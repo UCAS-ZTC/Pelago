@@ -1,4 +1,5 @@
 // Editorial Company SOUL.md editor block shared by frameless and classic Shared Bot Hub layouts.
+import { useEffect, useRef } from 'react'
 import { AlertTriangle, FileText, Loader2, Plus, RefreshCw, Save } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -41,6 +42,15 @@ export function ZtcSharedSoulEditor({
 }): React.JSX.Element {
   const t = useTranslate()
   const confirmDiscard = usePelagoUnsavedConfirm()
+  const editorRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const editor = editorRef.current
+    if (!editor || !onDiscard) {
+      return
+    }
+    editor.addEventListener('pelago-discard-confirmed', onDiscard)
+    return () => editor.removeEventListener('pelago-discard-confirmed', onDiscard)
+  }, [onDiscard])
   const dirty = soulDraft !== savedSoul || Boolean(conflict && soulDraft !== conflict.diskSoul)
   const lineCount = soulDraft.length === 0 ? 0 : soulDraft.split(/\r?\n/).length
   const charCount = soulDraft.length
@@ -95,6 +105,7 @@ export function ZtcSharedSoulEditor({
 
   return (
     <div
+      ref={editorRef}
       data-pelago-unsaved-dirty={dirty ? 'true' : undefined}
       className={cn(
         'flex flex-col gap-3',

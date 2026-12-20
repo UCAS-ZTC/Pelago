@@ -88,14 +88,16 @@ export const PELAGO_PIPELINE_RUN_METHODS = [
     params: PelagoPipelineRunsListParams,
     handler: async (params, context) => {
       const caller = await resolveRunCallerProvenance(context, params)
-      const runs = await context.runtime.pelagoPipelines.listRuns({
+      const filter = {
         pipelineId: params.pipelineId,
         status: params.status,
         limit: params.limit
-      })
-      if (caller.isOwner) {
-        return { runs }
       }
+      if (caller.isOwner) {
+        return context.runtime.pelagoPipelines.listRunsPage(filter)
+      }
+      // The unfiltered total must not be exposed to callers with scoped visibility.
+      const runs = await context.runtime.pelagoPipelines.listRuns(filter)
       const activeStep = caller.verifiedSessionId
         ? await context.runtime.pelagoPipelines.findActiveStepBySession(caller.verifiedSessionId)
         : null

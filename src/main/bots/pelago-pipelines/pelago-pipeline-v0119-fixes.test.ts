@@ -579,9 +579,32 @@ describe('v0.1.19 SOP Pipeline Engine & Built-in Blueprint Fixes', () => {
     expect(paused?.cursor.pendingApprovalTimeoutAt).toBe(clock + 60_000)
     expect(scheduledTimeouts).toEqual([clock + 60_000])
 
+    // The public history list is capped at 200. Newer pauses must not hide
+    // the next deadline or keep an older approval pending forever.
+    if (!paused) {
+      throw new Error('Expected a pending approval')
+    }
+    for (let i = 1; i <= 200; i++) {
+      await store.createRun({
+        ...paused,
+        runId: `newer-${i}`,
+        createdAt: clock + i,
+        cursor: { ...paused.cursor, pendingApprovalTimeoutAt: clock + 120_000 }
+      })
+    }
+    expect(await engine.expireTimedOutApprovals()).toEqual({
+      expiredCount: 0,
+      nextTimeoutAt: clock + 60_000
+    })
     clock += 65_000
     const check = await engine.expireTimedOutApprovals()
     expect(check.expiredCount).toBe(1)
+    expect(check.nextTimeoutAt).toBe(clock + 55_000)
+    expect((await engine.expireTimedOutApprovals()).expiredCount).toBe(0)
+    const page = await store.listRunsPage({ limit: 100 })
+    expect(page.runs).toHaveLength(100)
+    expect(page.total).toBe(201)
+    expect((await store.listRunsPage({ status: 'failed' })).total).toBe(1)
     const afterExpire = await store.getRun(started.runId)
     expect(afterExpire?.status).toBe('failed')
     expect(afterExpire?.errorMessage).toMatch(/timed out/i)

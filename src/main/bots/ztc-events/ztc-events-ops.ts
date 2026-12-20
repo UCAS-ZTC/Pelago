@@ -12,6 +12,7 @@ export const ZTC_EVENTS_OPS = [
   'appendEvent',
   'getEvent',
   'listEvents',
+  'listEventPage',
   'appendDispatch',
   'getTrace',
   'pruneOld'

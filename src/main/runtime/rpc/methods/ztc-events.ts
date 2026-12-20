@@ -75,9 +75,7 @@ export const ZTC_EVENTS_METHODS = [
     name: 'events.log.list',
     permission: 'workspace',
     params: ZtcEventLogListParams,
-    handler: async (params, context) => ({
-      events: await context.runtime.ztcEvents.engine.listEvents(params)
-    })
+    handler: async (params, context) => context.runtime.ztcEvents.engine.listEventPage(params)
   }),
   defineMethod({
     name: 'events.trace.get',

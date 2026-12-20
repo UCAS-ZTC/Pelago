@@ -135,12 +135,15 @@ export async function executePipelineRunLifecycle(args: {
       executeRemoteAgentStep: deps.executeRemoteAgentStep,
       evaluateGate: deps.evaluateGate,
       executeSubpipeline: args.executeSubpipeline,
-      applySinks: deps.applySinks,
+      applySinks: (...params) => {
+        controller.signal.throwIfAborted()
+        return deps.applySinks(...params)
+      },
       saveStep: async (step) => {
         if (!isActiveOwner()) {
-          return
+          throw controller.signal.reason ?? new Error('Pipeline execution superseded.')
         }
-        await store.saveStepExecution(step)
+        await store.saveStepExecution(step, true)
         deps.notifyChanged()
       },
       persistRunProgress: async (runState) => {
@@ -164,6 +167,9 @@ export async function executePipelineRunLifecycle(args: {
         deps.notifyChanged()
       },
       appendTrajectory: async (ev) => {
+        if (!isActiveOwner()) {
+          return
+        }
         await store.appendTrajectory({
           eventId: `ptraj_${randomUUID().slice(0, 12)}`,
           runId: ev.runId,
@@ -177,6 +183,7 @@ export async function executePipelineRunLifecycle(args: {
         })
       },
       emitStepEvent: async (type, _runState, data) => {
+        controller.signal.throwIfAborted()
         await emitIfLive(type, data, { ok: type !== 'pipeline.gate.failed', ...data })
       },
       isPauseRequested: async (runId) => (await store.getRun(runId))?.pauseRequested === true,
@@ -189,34 +196,39 @@ export async function executePipelineRunLifecycle(args: {
     }
     const finishedAt = now()
     const finalOutput = ctx.lastOutput ?? ctx.run.state
-    const settled = await store.updateRunState(claimed.runId, ['working'], {
-      status: 'completed',
-      state: ctx.run.state,
-      cursor: ctx.run.cursor,
-      artifactIds: ctx.run.artifactIds,
-      output: finalOutput,
-      totalCostUsd: ctx.run.totalCostUsd,
-      settledAt: finishedAt,
-      updatedAt: finishedAt
-    })
+    const settled = (
+      await store.commitRunTransition({
+        from: ['working'],
+        patch: {
+          status: 'completed',
+          state: ctx.run.state,
+          cursor: ctx.run.cursor,
+          artifactIds: ctx.run.artifactIds,
+          output: finalOutput,
+          totalCostUsd: ctx.run.totalCostUsd,
+          settledAt: finishedAt,
+          updatedAt: finishedAt
+        },
+        event: {
+          eventId: `ptraj_${randomUUID().slice(0, 12)}`,
+          runId: claimed.runId,
+          stepExecId: null,
+          nodeId: null,
+          iteration: null,
+          kind: 'run_settled',
+          summary: `Completed "${def.name}" · $${ctx.run.totalCostUsd.toFixed(4)}`,
+          data: {
+            status: 'completed',
+            costUsd: ctx.run.totalCostUsd,
+            artifactCount: ctx.run.artifactIds.length
+          },
+          createdAt: finishedAt
+        }
+      })
+    )?.run
     if (!settled) {
       return (await store.getRun(claimed.runId)) ?? ctx.run
     }
-    await store.appendTrajectory({
-      eventId: `ptraj_${randomUUID().slice(0, 12)}`,
-      runId: claimed.runId,
-      stepExecId: null,
-      nodeId: null,
-      iteration: null,
-      kind: 'run_settled',
-      summary: `Completed "${def.name}" · $${settled.totalCostUsd.toFixed(4)}`,
-      data: {
-        status: 'completed',
-        costUsd: settled.totalCostUsd,
-        artifactCount: settled.artifactIds.length
-      },
-      createdAt: finishedAt
-    })
     deps.notifyChanged()
     await emitIfLive(
       'pipeline.run.completed',
@@ -238,30 +250,36 @@ export async function executePipelineRunLifecycle(args: {
       return current
     }
     const message = error instanceof Error ? error.message : String(error)
-    const failed = await store.updateRunState(claimed.runId, ['working'], {
-      status: 'failed',
-      state: claimed.state,
-      cursor: claimed.cursor,
-      artifactIds: claimed.artifactIds,
-      errorMessage: message,
-      totalCostUsd: claimed.totalCostUsd,
-      settledAt: ts,
-      updatedAt: ts
-    })
+    const failed = (
+      await store.commitRunTransition({
+        from: ['working'],
+        patch: {
+          status: 'failed',
+          state: claimed.state,
+          cursor: claimed.cursor,
+          artifactIds: claimed.artifactIds,
+          errorMessage: message,
+          totalCostUsd: claimed.totalCostUsd,
+          settledAt: ts,
+          updatedAt: ts
+        },
+        event: {
+          eventId: `ptraj_${randomUUID().slice(0, 12)}`,
+          runId: claimed.runId,
+          stepExecId: null,
+          nodeId: claimed.cursor.activeNodeId ?? null,
+          iteration: null,
+          kind: 'run_settled',
+          summary: `Failed: ${message}`,
+          data: { status: 'failed', error: message },
+          createdAt: ts
+        },
+        closeSteps: { status: 'failed', reason: message, includeWaiting: true }
+      })
+    )?.run
     if (!failed) {
       return (await store.getRun(claimed.runId)) ?? claimed
     }
-    await store.appendTrajectory({
-      eventId: `ptraj_${randomUUID().slice(0, 12)}`,
-      runId: claimed.runId,
-      stepExecId: null,
-      nodeId: claimed.cursor.activeNodeId ?? null,
-      iteration: null,
-      kind: 'run_settled',
-      summary: `Failed: ${message}`,
-      data: { status: 'failed', error: message },
-      createdAt: ts
-    })
     deps.notifyChanged()
     await emitIfLive(
       'pipeline.run.failed',

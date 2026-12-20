@@ -42,6 +42,13 @@ export function subscribeSystemPowerLifecycle(listener: SystemPowerLifecycleList
   return () => listeners.delete(listener)
 }
 
+/** Subscribe to future wake events without treating startup as an OS resume. */
+export function subscribeSystemResume(onResume: () => void): () => void {
+  const listener = { onResume, onSuspend: () => {} }
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
 export function publishSystemSuspend(): void {
   state = 'suspended'
   suspends += 1

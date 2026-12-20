@@ -8,6 +8,7 @@ import type { PelagoPipelineRun } from '../../../../../../shared/ztc-bots/pelago
 const mocks = vi.hoisted(() => ({
   readZtcSharedHub: vi.fn(),
   saveZtcSharedSoul: vi.fn(),
+  addZtcSharedMemory: vi.fn(),
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
   toastInfo: vi.fn(),
@@ -23,6 +24,7 @@ vi.mock('sonner', () => ({
 }))
 
 vi.mock('./ztc-shared-bot-client', () => ({
+  addZtcSharedMemory: (...args: unknown[]) => mocks.addZtcSharedMemory(...args),
   readZtcSharedHub: (...args: unknown[]) => mocks.readZtcSharedHub(...args),
   saveZtcSharedSoul: (...args: unknown[]) => mocks.saveZtcSharedSoul(...args)
 }))
@@ -131,6 +133,139 @@ afterEach(() => {
 })
 
 describe('Lane 6 remediation guarantees', () => {
+  it('distinguishes interrupted and paused runs from a pending approval', () => {
+    const reasons = ['interrupted', 'owner_paused', 'human_approval', 'budget_locked'] as const
+    const runs = reasons.map((pausedReason, i) => ({
+      ...makePipelineRun(i, 'input-required'),
+      pausedReason
+    }))
+    render(<PelagoRecentRunsList runs={runs} onSelectRun={vi.fn()} />)
+    expect(screen.getByText('Interrupted')).toBeTruthy()
+    expect(screen.getByText('Paused')).toBeTruthy()
+    expect(screen.getByText('Waiting Approval')).toBeTruthy()
+    expect(screen.getByText('Budget locked')).toBeTruthy()
+  })
+
+  it('keeps edits back to the old value while a save is pending across navigation', async () => {
+    const hub = {
+      folder: '/tmp/pending/_shared',
+      soul: 'Original',
+      soulSignature: 'v1',
+      memory: '',
+      topics: [],
+      defaults: {},
+      sharedSkills: []
+    }
+    mocks.readZtcSharedHub.mockResolvedValue(hub)
+    const save = Promise.withResolvers<{ ok: boolean; soulSignature: string }>()
+    mocks.saveZtcSharedSoul.mockReturnValueOnce(save.promise)
+    const first = render(<ZtcSharedBotHubCard activeTab="instructions" />)
+    const input = await screen.findByDisplayValue('Original')
+    fireEvent.change(input, { target: { value: 'Saved v2' } })
+    fireEvent.click(screen.getByRole('button', { name: /Save/i }))
+    fireEvent.change(input, { target: { value: 'Original' } })
+    first.unmount()
+    save.resolve({ ok: true, soulSignature: 'v2' })
+    await save.promise
+    mocks.readZtcSharedHub.mockResolvedValue({ ...hub, soul: 'Saved v2', soulSignature: 'v2' })
+    render(<ZtcSharedBotHubCard activeTab="instructions" />)
+    expect(await screen.findByDisplayValue('Original')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Reload disk version/i })).toBeNull()
+  })
+  it('does not restore a draft after an explicit Escape discard', async () => {
+    mocks.readZtcSharedHub.mockResolvedValue({
+      folder: '/tmp/escape/_shared',
+      soul: 'Saved text',
+      soulSignature: 'v1',
+      memory: '',
+      topics: [],
+      defaults: {},
+      sharedSkills: []
+    })
+    const onEscape = vi.fn()
+    const confirm = vi.fn(async () => true)
+    const first = render(
+      <ConfirmationDialogContext.Provider value={confirm}>
+        <EscapeHarness onEscape={onEscape} dirty={false} />
+        <ZtcSharedBotHubCard activeTab="instructions" />
+      </ConfirmationDialogContext.Provider>
+    )
+    fireEvent.change(await screen.findByDisplayValue('Saved text'), {
+      target: { value: 'Discard me' }
+    })
+    fireEvent.keyDown(window, { key: 'Escape' })
+    await waitFor(() => expect(onEscape).toHaveBeenCalledTimes(1))
+    expect(confirm).toHaveBeenCalledOnce()
+    first.unmount()
+    render(<ZtcSharedBotHubCard activeTab="instructions" />)
+    expect(await screen.findByDisplayValue('Saved text')).toBeTruthy()
+  })
+
+  it('restores unsaved instructions after leaving the hub, preserving disk conflicts', async () => {
+    const hub = {
+      folder: '/tmp/journey/_shared',
+      soul: 'Original',
+      soulSignature: 'v1',
+      memory: '',
+      topics: [],
+      defaults: {},
+      sharedSkills: []
+    }
+    mocks.readZtcSharedHub.mockResolvedValue(hub)
+    const first = render(<ZtcSharedBotHubCard defaultTab="instructions" />)
+    fireEvent.change(await screen.findByDisplayValue('Original'), {
+      target: { value: '未保存的章程' }
+    })
+    first.unmount()
+    mocks.readZtcSharedHub.mockResolvedValue({ ...hub, soul: 'External', soulSignature: 'v2' })
+    const second = render(<ZtcSharedBotHubCard defaultTab="instructions" />)
+    expect(await screen.findByDisplayValue('未保存的章程')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Reload disk version/i }))
+    second.unmount()
+    render(<ZtcSharedBotHubCard defaultTab="instructions" />)
+    expect(await screen.findByDisplayValue('External')).toBeTruthy()
+  })
+
+  it('retains a quick-add draft across tabs, isolates hosts and clears it after save', async () => {
+    mocks.readZtcSharedHub.mockResolvedValue({
+      folder: '/tmp/journey/_shared',
+      soul: 'Original',
+      soulSignature: 'v1',
+      memory: '',
+      topics: [],
+      defaults: {},
+      sharedSkills: []
+    })
+    mocks.addZtcSharedMemory.mockResolvedValue({ alreadyInMemory: false })
+    const first = render(<ZtcSharedBotHubCard activeTab="memory" />)
+    fireEvent.change(await screen.findByLabelText('Add shared memory fact'), {
+      target: { value: '财务总监Q3' }
+    })
+    first.rerender(<ZtcSharedBotHubCard activeTab="instructions" />)
+    first.rerender(<ZtcSharedBotHubCard activeTab="memory" />)
+    expect(screen.getByDisplayValue('财务总监Q3')).toBeTruthy()
+    first.unmount()
+    const other = render(
+      <ZtcSharedBotHubCard
+        activeTab="memory"
+        target={{ kind: 'environment', environmentId: 'other' }}
+      />
+    )
+    expect(
+      ((await screen.findByLabelText('Add shared memory fact')) as HTMLInputElement).value
+    ).toBe('')
+    other.unmount()
+    const same = render(<ZtcSharedBotHubCard activeTab="memory" />)
+    const restored = await screen.findByDisplayValue('财务总监Q3')
+    fireEvent.submit(restored.closest('form')!)
+    await waitFor(() => expect(screen.queryByDisplayValue('财务总监Q3')).toBeNull())
+    same.unmount()
+    render(<ZtcSharedBotHubCard activeTab="memory" />)
+    expect(
+      ((await screen.findByLabelText('Add shared memory fact')) as HTMLInputElement).value
+    ).toBe('')
+  })
+
   it('[BS-P0-04] preserves soulDraft on disk conflict and supports Overwrite vs Reload', async () => {
     mocks.readZtcSharedHub.mockResolvedValue({
       folder: '/tmp/_shared',
@@ -241,8 +376,9 @@ describe('Lane 6 remediation guarantees', () => {
     const runs = Array.from({ length: 25 }, (_, i) =>
       makePipelineRun(i, i < 5 ? 'failed' : 'completed')
     )
-    render(<PelagoRecentRunsList runs={runs} maxItems={15} onSelectRun={vi.fn()} />)
+    render(<PelagoRecentRunsList runs={runs} maxItems={15} totalPipelines={2} totalRuns={105} onSelectRun={vi.fn()} />)
 
+    expect(screen.getByText('105')).toBeTruthy()
     expect(screen.getByText(/Showing 15 \/ 25/i)).toBeTruthy()
     const showMore = screen.getByRole('button', { name: /Show more \(10 remaining\)/i })
     fireEvent.click(showMore)

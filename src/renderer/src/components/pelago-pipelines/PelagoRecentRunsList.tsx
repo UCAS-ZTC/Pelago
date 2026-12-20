@@ -82,6 +82,7 @@ function triggerKindTag(
 
 export function PelagoRecentRunsList({
   runs,
+  totalRuns,
   maxItems = 15,
   fillHeight = false,
   totalPipelines,
@@ -89,6 +90,7 @@ export function PelagoRecentRunsList({
   onSelectRun
 }: {
   runs: readonly PelagoPipelineRun[]
+  totalRuns?: number
   maxItems?: number
   fillHeight?: boolean
   totalPipelines?: number
@@ -172,10 +174,12 @@ export function PelagoRecentRunsList({
           </div>
           <div className="pelago-inset-well rounded-lg px-2.5 py-2 text-center">
             <div className="font-mono text-sm font-semibold text-foreground tabular-nums">
-              {runs.length}
+              {totalRuns ?? runs.length}
             </div>
             <div className="truncate text-3xs text-muted-foreground">
-              {t('pelago.pipelines.summaryRuns', 'Runs')}
+              {totalRuns === undefined
+                ? t('pelago.pipelines.recentRuns', 'Recent Runs')
+                : t('pelago.pipelines.summaryRuns', 'Runs on record')}
             </div>
           </div>
         </div>
@@ -194,8 +198,8 @@ export function PelagoRecentRunsList({
                 adornment="trailing"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder={t('pelago.pipelines.searchRunsPlaceholder', 'Search runs…')}
-                aria-label={t('pelago.pipelines.searchRunsPlaceholder', 'Search runs…')}
+                placeholder={t('pelago.pipelines.searchRunsPlaceholder', 'Search recent runs…')}
+                aria-label={t('pelago.pipelines.searchRunsPlaceholder', 'Search recent runs…')}
               />
               {search ? (
                 <button
@@ -280,7 +284,8 @@ export function PelagoRecentRunsList({
           <p className="max-w-[34ch] leading-relaxed">
             {t(
               'pelago.pipelines.noRunsForFilter',
-              'No pipeline runs match the selected trigger filter.'
+              'No matching runs among the latest {{count}}.',
+              { count: runs.length }
             )}
           </p>
           <Button
@@ -328,7 +333,7 @@ export function PelagoRecentRunsList({
                       </div>
                     </div>
                     <Badge variant={pelagoTaskStateBadgeVariant(item.status)}>
-                      <span>{pelagoTaskStateLabel(t, item.status)}</span>
+                      <span>{pelagoTaskStateLabel(t, item.status, item.pausedReason)}</span>
                     </Badge>
                   </button>
                 </li>

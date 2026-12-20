@@ -45,6 +45,7 @@ export type PelagoA2aServerDeps = {
     pipelineId: string
     input: Record<string, unknown>
     callerTokenId: string
+    messageId?: string
     maxCostUsd: number
     correlationId?: string
   }) => Promise<PelagoPipelineRun>

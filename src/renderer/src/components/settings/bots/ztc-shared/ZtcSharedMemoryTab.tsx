@@ -2,6 +2,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Brain } from 'lucide-react'
 import { toast } from 'sonner'
+import { draftKey, memoryDrafts } from './shared-hub-drafts'
 import { PelagoEvidenceDrawer } from '@/components/pelago-evidence/PelagoEvidenceDrawer'
 import { Badge } from '@/components/ui/badge'
 import { useTranslate } from '@/i18n/use-translate'
@@ -34,6 +35,7 @@ import { ZtcSharedTopicEditor } from './ZtcSharedTopicEditor'
 const EMPTY_BOTS: readonly Bot[] = []
 
 type ZtcSharedMemoryTabProps = {
+  folder?: string
   memory: string
   topics: readonly string[]
   bots?: readonly Bot[]
@@ -50,7 +52,8 @@ export function ZtcSharedMemoryTab(props: ZtcSharedMemoryTabProps): React.JSX.El
     props.target && props.target.kind === 'environment'
       ? `env:${props.target.environmentId}`
       : 'local'
-  return <ZtcSharedMemoryTabInner key={targetKey} targetKey={targetKey} {...props} />
+  const scope = draftKey(targetKey, props.folder)
+  return <ZtcSharedMemoryTabInner key={scope} targetKey={scope} {...props} />
 }
 
 function ZtcSharedMemoryTabInner({
@@ -66,7 +69,10 @@ function ZtcSharedMemoryTabInner({
   onReload
 }: ZtcSharedMemoryTabProps & { targetKey: string }): React.JSX.Element {
   const t = useTranslate()
-  const [draft, setDraft] = useState('')
+  const draft = memoryDrafts.useDrafts((drafts) => drafts.get(targetKey) ?? '')
+  const setDraft = (text: string) => {
+    memoryDrafts.set(targetKey, text || undefined)
+  }
   const [query, setQuery] = useState('')
   const debouncedQuery = useDebouncedValue(query, 150)
   const [sourceFilter, setSourceFilter] = useState<string>('all')
@@ -202,10 +208,12 @@ function ZtcSharedMemoryTabInner({
     }
     await runAction(t('ztc.shared.memory.addFailed', 'Could not add shared memory'), async (callTarget) => {
       const res = await addZtcSharedMemory(trimmed, target)
+      if (memoryDrafts.get(callTarget) === draft) {
+        setDraft('')
+      }
       if (!isCurrent(callTarget)) {
         return
       }
-      setDraft('')
       toast.success(
         res.alreadyInMemory
           ? t('ztc.shared.memory.alreadyExists', 'Already in shared memory')

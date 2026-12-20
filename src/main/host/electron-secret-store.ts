@@ -49,7 +49,7 @@ export function assessSecretProtection(): SecretProtectionAssessment {
     }
   }
   // Availability probes the keyring; backend reads below do not.
-  if (!safeStorage.isEncryptionAvailable()) {
+  if (!guardedSafeStorage.isEncryptionAvailable()) {
     // Remediation differs by platform.
     if (process.platform !== 'linux') {
       return {

@@ -19,6 +19,7 @@ import {
   type PelagoPipelinesRpcTarget
 } from './pelago-pipelines-client'
 import { formatLocalizedPipelineRunError } from './pelago-pipeline-localized-messages'
+import { stepsForRunDisplay } from './pelago-pipeline-run-export'
 import {
   formatPipelineDuration,
   pelagoTaskStateBadgeVariant,
@@ -27,6 +28,7 @@ import {
 
 export function PelagoRunTrajectoryPanel({
   runs,
+  totalRuns,
   selectedRunId,
   bots,
   hostId,
@@ -41,6 +43,7 @@ export function PelagoRunTrajectoryPanel({
   onMutated
 }: {
   runs: readonly PelagoPipelineRun[]
+  totalRuns?: number
   selectedRunId: string | null
   bots: readonly Bot[]
   hostId: ExecutionHostId
@@ -108,6 +111,7 @@ export function PelagoRunTrajectoryPanel({
     return (
       <PelagoRecentRunsList
         runs={runs}
+        totalRuns={totalRuns}
         fillHeight={fillHeight}
         totalPipelines={totalPipelines}
         enabledPipelines={enabledPipelines}
@@ -149,7 +153,7 @@ export function PelagoRunTrajectoryPanel({
                       aria-hidden
                     />
                   ) : null}
-                  {pelagoTaskStateLabel(t, run.status)}
+                  {pelagoTaskStateLabel(t, run.status, run.pausedReason)}
                 </span>
               </Badge>
             ) : null}
@@ -220,7 +224,7 @@ export function PelagoRunTrajectoryPanel({
       ) : (
         <PelagoRunStepTimeline
           key={`timeline-${selectedRunId}`}
-          steps={steps}
+          steps={run ? stepsForRunDisplay(run, steps) : steps}
           bots={bots}
           artifacts={matchedDetail?.artifacts ?? []}
           nowMs={effectiveNowMs}

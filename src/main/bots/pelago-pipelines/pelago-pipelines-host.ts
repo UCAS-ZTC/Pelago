@@ -13,6 +13,7 @@ import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type { BotsDbWorkerClient } from '../db-worker/bots-db-worker-client'
 import { createCronStateFileStore } from './pelago-pipeline-cron-state-store'
 import { PelagoPipelineEngine } from './pelago-pipeline-engine'
+import { reconcilePipelineProposals } from './pelago-pipeline-history-repair'
 import { PelagoPipelineEvalRunner } from './pelago-pipeline-eval-runner'
 import {
   buildPelagoPipelineEngineDeps,
@@ -25,6 +26,8 @@ import type { PelagoPipelineRunsListFilter } from './pelago-pipelines-schema'
 export class PelagoPipelinesHost {
   private readonly stores = new Map<string, PelagoPipelinesRemote>()
   private disposed = false
+  private recoveryPending = false
+  private proposalRecoveryPending = false
   private unsubscribeEvents: (() => void) | null = null
   private unsubscribePower: (() => void) | null = null
   readonly engine: PelagoPipelineEngine
@@ -57,24 +60,39 @@ export class PelagoPipelinesHost {
     })
 
     this.scheduler = new PelagoPipelineScheduler({
-      listEnabledDefinitions: () => this.listDefinitions(true),
+      listEnabledDefinitions: async () => {
+        // Use the scheduler's serialized retry path on a transient startup failure.
+        if (this.recoveryPending) {
+          if (await this.hasActiveStore()) {
+            await this.engine.recoverInterruptedRuns()
+            this.proposalRecoveryPending = true
+          }
+          this.recoveryPending = false
+        }
+        return this.listDefinitions(true)
+      },
       countActiveRuns: async (pipelineId) =>
         (await this.hasActiveStore()) ? this.store().countActiveRuns(pipelineId) : 0,
-      checkApprovalTimeouts: async () =>
-        (await this.hasActiveStore())
-          ? this.engine.expireTimedOutApprovals()
-          : { expiredCount: 0, nextTimeoutAt: null },
+      checkApprovalTimeouts: async () => {
+        if (!(await this.hasActiveStore())) {
+          return { expiredCount: 0, nextTimeoutAt: null }
+        }
+        const result = await this.engine.expireTimedOutApprovals()
+        if (this.proposalRecoveryPending) {
+          try {
+            await reconcilePipelineProposals(this.store(), this.deps.runtime().pelagoOrg)
+            this.proposalRecoveryPending = false
+          } catch (error) {
+            // The organization DB may be locked independently of pipeline state.
+            console.warn('[pelago-pipelines] retrying approval reconciliation', error)
+            return { ...result, nextTimeoutAt: Math.min(result.nextTimeoutAt ?? Infinity, Date.now() + 60_000) }
+          }
+        }
+        return result
+      },
       stateStore: createCronStateFileStore(),
-      startScheduledRun: (def) =>
-        this.engine.startRun({
-          pipelineId: def.pipelineId,
-          input: def.schedule?.input ?? {},
-          worktreeId: def.schedule?.worktreeId ?? null,
-          triggerKind: 'schedule',
-          provenance: 'owner',
-          actsForOwner: true,
-          initiatedByBotId: def.ownerBotId
-        })
+      recordSkippedSlot: (id, slot) => this.store().claimCronSlot(id, slot),
+      startScheduledRun: (def, slot) => this.engine.startScheduledRun(def, slot)
     })
   }
 
@@ -99,8 +117,11 @@ export class PelagoPipelinesHost {
     try {
       await access(path)
       return true
-    } catch {
-      return false
+    } catch (error) {
+      if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+        return false
+      }
+      throw error
     }
   }
 
@@ -111,6 +132,7 @@ export class PelagoPipelinesHost {
     }
     const runtime = this.deps.runtime()
     if (!this.unsubscribeEvents) {
+      this.recoveryPending = true
       this.unsubscribeEvents = runtime.ztcEvents.engine.onEventEmitted((envelope) => {
         forwardBotTurnEventToPipelineEngine(this.engine, envelope)
       })
@@ -123,19 +145,14 @@ export class PelagoPipelinesHost {
         }
       })
     }
-    if (await this.hasActiveStore()) {
-      await this.engine.recoverInterruptedRuns().catch(() => 0)
-      await this.scheduler.sync().catch(() => undefined)
-    }
+    await this.scheduler.sync()
   }
 
   async syncSchedule(): Promise<void> {
     if (this.disposed) {
       return
     }
-    if (await this.hasActiveStore()) {
-      await this.scheduler.sync().catch(() => undefined)
-    }
+    await this.scheduler.sync()
   }
 
   hasActivePipelinesForSession(sessionId: string): boolean {
@@ -167,6 +184,10 @@ export class PelagoPipelinesHost {
 
   async listRuns(filter?: PelagoPipelineRunsListFilter): Promise<PelagoPipelineRun[]> {
     return (await this.hasActiveStore()) ? this.store().listRuns(filter) : []
+  }
+
+  async listRunsPage(filter?: PelagoPipelineRunsListFilter): Promise<{ runs: PelagoPipelineRun[]; total: number }> {
+    return (await this.hasActiveStore()) ? this.store().listRunsPage(filter) : { runs: [], total: 0 }
   }
 
   async getRun(runId: string): Promise<PelagoPipelineRun | null> {

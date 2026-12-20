@@ -97,7 +97,7 @@ export function startPelagoPipelineRun(
 export function listPelagoPipelineRuns(
   filter: { pipelineId?: string; limit?: number } = {},
   target: PelagoPipelinesRpcTarget = defaultTarget()
-): Promise<{ runs: PelagoPipelineRun[] }> {
+): Promise<{ runs: PelagoPipelineRun[]; total?: number }> {
   return callRuntimeRpc(target, 'pelago.pipelines.runs.list', filter)
 }
 

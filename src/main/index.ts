@@ -1,4 +1,5 @@
 import { app, clipboard, dialog, type BrowserWindow } from 'electron'
+import { prepareWindowsSafeStorage } from './host/safe-storage-availability'
 import { isRoutedOrcaDeepLink } from './startup/open-routing/orca-deep-link-url'
 import { createMacAppActivationHandler } from './window/activation/macos-app-activation'
 import {
@@ -212,7 +213,7 @@ if (preflightReady) {
   installMainProcessQuitHandlers()
   void app.whenReady().then(async () => {
     try {
-      await wslHostsGateReady
+      await Promise.all([wslHostsGateReady, prepareWindowsSafeStorage()])
       await initializeMainProcessReady({
         openMainWindow,
         handleMacAppActivation

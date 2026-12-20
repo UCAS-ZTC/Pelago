@@ -37,15 +37,17 @@ export function usePelagoDashboardEscape({
         return
       }
       event.preventDefault()
-      const hasUnsavedDirty = Boolean(document.querySelector('[data-pelago-unsaved-dirty="true"]'))
-      if (!hasUnsavedDirty) {
+      const dirtyEditor = document.querySelector('[data-pelago-unsaved-dirty="true"]')
+      if (!dirtyEditor) {
         onEscape()
         return
       }
       confirmingRef.current = true
       void confirmDiscard()
         .then((confirmed) => {
-          if (confirmed) {
+          if (confirmed && dirtyEditor.isConnected) {
+            // Editors that survive navigation must also honor an explicit discard.
+            dirtyEditor.dispatchEvent(new Event('pelago-discard-confirmed'))
             onEscape()
           }
         })

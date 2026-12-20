@@ -1,4 +1,5 @@
-import { app, powerMonitor } from 'electron'
+import { app } from 'electron'
+import { subscribeSystemResume } from '../../power/system-power-lifecycle'
 import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-paths'
 import type { OrcaRuntimeRpcServer } from '../../runtime/rpc/server/runtime-rpc'
 import { installRelayHost } from '../../runtime/mobile-cloud-relay/relay-host-install'
@@ -40,7 +41,7 @@ export function startMainProcessRelayService(runtimeRpc: OrcaRuntimeRpcServer): 
   syncMainProcessRelayHost(runtimeRpc)
   if (!relayResumeListenerInstalled) {
     relayResumeListenerInstalled = true
-    powerMonitor.on('resume', () => {
+    subscribeSystemResume(() => {
       if (isPelagoCloudCompatEnabled(state.store?.getSettings())) {
         state.core.relayHost?.ensureLive()
       }

@@ -59,7 +59,7 @@ export function emitZtcEvent(
 export function listZtcEventLog(
   filter: { type?: string; correlationId?: string; limit?: number } = {},
   target: ZtcEventsRpcTarget = defaultTarget()
-): Promise<{ events: ZtcEventEnvelope[] }> {
+): Promise<{ events: ZtcEventEnvelope[]; total?: number }> {
   return callRuntimeRpc(target, 'events.log.list', filter)
 }
 
@@ -98,6 +98,7 @@ export function useZtcEventsData(options?: {
 }): {
   rules: ZtcEventRule[]
   events: ZtcEventEnvelope[]
+  totalEvents?: number
   webhook: ZtcLocalWebhookStatus | null
   loading: boolean
   error: string | null
@@ -113,21 +114,32 @@ export function useZtcEventsData(options?: {
     [envId]
   )
   const [rules, setRules] = useState<ZtcEventRule[]>([])
-  const [events, setEvents] = useState<ZtcEventEnvelope[]>([])
+  const [log, setLog] = useState<{ events: ZtcEventEnvelope[]; total?: number }>({ events: [] })
   const [webhook, setWebhook] = useState<ZtcLocalWebhookStatus | null>(null)
   const [loading, setLoading] = useState(enabled)
   const [error, setError] = useState<string | null>(null)
   const seqRef = useRef(0)
-  const activeHostIdRef = useRef(hostId)
+  const scope = JSON.stringify([hostId, envId])
+  const [previousScope, setPreviousScope] = useState(scope)
+  if (previousScope !== scope) {
+    setPreviousScope(scope)
+    setRules([])
+    setLog({ events: [] })
+    setWebhook(null)
+    setError(null)
+    setLoading(enabled)
+  }
+  const activeScope = useRef<string | null>(null)
   useLayoutEffect(() => {
-    activeHostIdRef.current = hostId
-  }, [hostId])
+    seqRef.current += 1
+    activeScope.current = enabled ? scope : null
+    return () => {
+      activeScope.current = null
+    }
+  }, [scope, enabled])
 
   const refresh = useCallback(async () => {
-    if (!enabled || activeHostIdRef.current !== hostId) {
-      if (!enabled) {
-        setLoading(false)
-      }
+    if (!enabled || activeScope.current !== scope) {
       return
     }
     const seq = ++seqRef.current
@@ -139,15 +151,15 @@ export function useZtcEventsData(options?: {
             listZtcEventLog({ limit: 50 }, target),
             getZtcWebhookStatus(false, target)
           ])
-          if (seq !== seqRef.current || activeHostIdRef.current !== hostId) {
+          if (seq !== seqRef.current || activeScope.current !== scope) {
             return
           }
           setRules(rulesRes.rules)
-          setEvents(logRes.events)
+          setLog(logRes)
           setWebhook(webhookRes.webhook)
           setError(null)
         } catch (err) {
-          if (seq !== seqRef.current || activeHostIdRef.current !== hostId) {
+          if (seq !== seqRef.current || activeScope.current !== scope) {
             return
           }
           setError(
@@ -158,16 +170,15 @@ export function useZtcEventsData(options?: {
         }
       },
       () => {
-        if (seq === seqRef.current && activeHostIdRef.current === hostId) {
+        if (seq === seqRef.current && activeScope.current === scope) {
           setLoading(false)
         }
       }
     )
-  }, [enabled, hostId, t, target])
+  }, [enabled, scope, t, target])
 
   useEffect(() => {
     if (!enabled) {
-      seqRef.current += 1
       setLoading(false)
       return undefined
     }
@@ -175,5 +186,5 @@ export function useZtcEventsData(options?: {
     return onBotsChanged(() => void refresh(), hostId, { kinds: ['events'] })
   }, [enabled, hostId, refresh])
 
-  return { rules, events, webhook, loading, error, refresh }
+  return { rules, events: log.events, totalEvents: log.total, webhook, loading, error, refresh }
 }

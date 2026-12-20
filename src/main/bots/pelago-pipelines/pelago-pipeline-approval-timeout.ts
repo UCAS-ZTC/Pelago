@@ -58,49 +58,38 @@ export async function expireApprovalRunIfTimedOut(
   nextCursor.pendingApprovalTimeoutAt = null
 
   const errMsg = 'Human approval gate timed out.'
-  const expired = await store.updateRunState(run.runId, ['input-required'], {
-    status: 'failed',
-    pausedReason: null,
-    cursor: nextCursor,
-    errorMessage: errMsg,
-    settledAt: nowMs,
-    updatedAt: nowMs
+  const result = await store.commitRunTransition({
+    from: ['input-required'],
+    patch: {
+      status: 'failed',
+      pausedReason: null,
+      cursor: nextCursor,
+      errorMessage: errMsg,
+      settledAt: nowMs,
+      updatedAt: nowMs
+    },
+    gate: stepExecId ? { decision: 'rejected', reason: errMsg } : undefined,
+    event: {
+      eventId: `ptraj_${randomUUID().slice(0, 12)}`,
+      runId: run.runId,
+      stepExecId: stepExecId ?? null,
+      nodeId: run.cursor.pendingGateNodeId ?? run.cursor.activeNodeId ?? null,
+      iteration: null,
+      kind: 'run_settled',
+      summary: `Failed: ${errMsg}`,
+      data: { status: 'failed', reason: 'approval_timeout', timeoutAt },
+      createdAt: nowMs
+    }
   })
-  if (!expired) {
+  if (!result) {
     return null
   }
-  if (stepExecId) {
-    const step = await store.getStepExecution(stepExecId)
-    if (step) {
-      await store.updateStepExecutionStatus(stepExecId, ['input-required'], {
-        status: 'failed',
-        gateResult: {
-          ...(step.gateResult ?? { gateKind: 'human_approval', reason: '', evaluatedAt: nowMs }),
-          passed: false,
-          decision: 'rejected',
-          reason: errMsg,
-          evaluatedAt: nowMs
-        },
-        errorMessage: errMsg,
-        finishedAt: nowMs,
-        updatedAt: nowMs
-      })
-    }
-  }
+  const expired = result.run
   if (prevProposalId) {
-    await ctx.deps.settleApprovalProposal?.(prevProposalId, 'rejected', errMsg).catch(() => undefined)
+    await ctx.deps
+      .settleApprovalProposal?.(prevProposalId, 'rejected', errMsg)
+      .catch(() => undefined)
   }
-  await store.appendTrajectory({
-    eventId: `ptraj_${randomUUID().slice(0, 12)}`,
-    runId: run.runId,
-    stepExecId: stepExecId ?? null,
-    nodeId: run.cursor.pendingGateNodeId ?? run.cursor.activeNodeId ?? null,
-    iteration: null,
-    kind: 'run_settled',
-    summary: `Failed: ${errMsg}`,
-    data: { status: 'failed', reason: 'approval_timeout', timeoutAt },
-    createdAt: nowMs
-  })
   ctx.deps.notifyChanged()
   if (!expired.dryRunSinks) {
     await ctx.deps.emitEvent({
@@ -122,29 +111,16 @@ export async function expireTimedOutApprovalRuns(
   withRunLock: <T>(runId: string, fn: () => Promise<T>) => Promise<T>
 ): Promise<{ expiredCount: number; nextTimeoutAt: number | null }> {
   const store = ctx.deps.store()
-  const waiting = await store.listRuns({ status: 'input-required', limit: 200 })
-  const nowMs = ctx.now()
+  const { dueRunIds, nextTimeoutAt } = await store.readApprovalDeadlines(ctx.now())
   let expiredCount = 0
-  let nextTimeoutAt: number | null = null
 
-  for (const run of waiting) {
-    if (run.pausedReason !== 'human_approval') {
-      continue
-    }
-    const timeoutAt = run.cursor.pendingApprovalTimeoutAt
-    if (typeof timeoutAt !== 'number' || !Number.isFinite(timeoutAt)) {
-      continue
-    }
-    if (nowMs >= timeoutAt) {
-      const settled = await withRunLock(run.runId, async () => {
-        const latest = await store.getRun(run.runId)
-        return latest ? expireApprovalRunIfTimedOut(ctx, latest, ctx.now()) : null
-      })
-      if (settled) {
-        expiredCount += 1
-      }
-    } else if (nextTimeoutAt === null || timeoutAt < nextTimeoutAt) {
-      nextTimeoutAt = timeoutAt
+  for (const runId of dueRunIds) {
+    const settled = await withRunLock(runId, async () => {
+      const latest = await store.getRun(runId)
+      return latest ? expireApprovalRunIfTimedOut(ctx, latest, ctx.now()) : null
+    })
+    if (settled) {
+      expiredCount += 1
     }
   }
   return { expiredCount, nextTimeoutAt }
@@ -163,7 +139,12 @@ export async function runAgentStepWithRetry(args: {
   const maxAttempts = node.retryable === true ? 2 : 1
   for (let attempt = 1; ; attempt += 1) {
     try {
-      return await deps.executeAgentStep(ctx, node, stepRecord.stepExecId, buildPipelineEvalRoot(ctx))
+      return await deps.executeAgentStep(
+        ctx,
+        node,
+        stepRecord.stepExecId,
+        buildPipelineEvalRoot(ctx)
+      )
     } catch (stepErr) {
       if (attempt >= maxAttempts || !isRetryableAgentStepError(stepErr, ctx.signal)) {
         throw stepErr

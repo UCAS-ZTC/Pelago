@@ -88,6 +88,18 @@ function formatLeafValue(value: ZtcEventConditionLeaf['value']): string {
   return value === undefined ? '' : String(value)
 }
 
+// Changing only the operator must produce the same value as typing into its field.
+// In particular the evaluator rejects a scalar for "in" and numbers for "matches".
+export function parseGateOperand(op: ZtcEventPredicateOp, raw: string): unknown {
+  if (op === 'in' || op === 'not_in') {
+    return parseCommaList(raw).map(parseScalarValue)
+  }
+  if (op === 'startsWith' || op === 'matches' || op === 'contains') {
+    return raw
+  }
+  return parseScalarValue(raw)
+}
+
 export function PelagoPipelineJsonPathGateFields({
   node,
   gate,
@@ -101,6 +113,10 @@ export function PelagoPipelineJsonPathGateFields({
   const [reqKeysDraft, setReqKeysDraft] = useState<string | null>(null)
   const [valueDrafts, setValueDrafts] = useState<Record<number, string>>({})
   const { combinator, clauses } = decomposeCondition(gate.condition)
+  // Preserve each surviving input's DOM identity when a preceding row is removed.
+  const [rowKeys, setRowKeys] = useState(() =>
+    Array.from({ length: Math.max(12, clauses.length) }, (_, i) => `condition-${i}`)
+  )
   const requiredKeysText = reqKeysDraft ?? (gate.requiredKeys ?? []).join(', ')
 
   const clearValueDraft = (idx: number) => {
@@ -143,6 +159,7 @@ export function PelagoPipelineJsonPathGateFields({
       return
     }
     clearAllValueDrafts()
+    setRowKeys((keys) => [...keys.filter((_, i) => i !== idx), keys[idx]!])
     commitClauses(
       combinator,
       clauses.filter((_, i) => i !== idx)
@@ -195,10 +212,11 @@ export function PelagoPipelineJsonPathGateFields({
 
       <div className="flex flex-col gap-1.5">
         {clauses.map((clause, idx) => {
+          const rowKey = rowKeys[idx]
           if (!('path' in clause)) {
             return (
               <div
-                key={`nested-${idx}`}
+                key={rowKey}
                 className="flex items-center justify-between gap-2 rounded border border-border/70 bg-background/70 px-2 py-1 text-3xs text-muted-foreground"
               >
                 <span className="truncate font-mono">{JSON.stringify(clause)}</span>
@@ -220,7 +238,7 @@ export function PelagoPipelineJsonPathGateFields({
           const isListOp = clause.op === 'in' || clause.op === 'not_in'
           return (
             <div
-              key={`clause-${idx}`}
+              key={rowKey}
               className="grid grid-cols-1 items-center gap-1.5 @lg:grid-cols-[minmax(0,1fr)_5.5rem_minmax(0,1fr)_auto]"
             >
               <Input
@@ -241,7 +259,11 @@ export function PelagoPipelineJsonPathGateFields({
                   const nextLeaf: ZtcEventConditionLeaf =
                     parsedOp === 'exists' || parsedOp === '!exists'
                       ? { path: clause.path, op: parsedOp }
-                      : { ...clause, op: parsedOp }
+                      : {
+                          ...clause,
+                          op: parsedOp,
+                          value: parseGateOperand(parsedOp, valueDrafts[idx] ?? formatLeafValue(clause.value))
+                        }
                   updateClause(idx, nextLeaf)
                 }}
               >
@@ -271,10 +293,7 @@ export function PelagoPipelineJsonPathGateFields({
                   onChange={(e) => {
                     const raw = e.target.value
                     setValueDrafts((prev) => ({ ...prev, [idx]: raw }))
-                    const val = isListOp
-                      ? parseCommaList(raw).map(parseScalarValue)
-                      : parseScalarValue(raw)
-                    updateClause(idx, { ...clause, value: val })
+                    updateClause(idx, { ...clause, value: parseGateOperand(clause.op, raw) })
                   }}
                 />
               )}

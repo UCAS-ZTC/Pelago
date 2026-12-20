@@ -183,6 +183,14 @@ export class ZtcEventEngine {
     return this.deps.store().getTrace(correlationId)
   }
 
+  listEventPage(filter?: {
+    type?: string
+    correlationId?: string
+    limit?: number
+  }): Promise<{ events: ZtcEventEnvelope[]; total: number }> {
+    return this.deps.store().listEventPage(filter)
+  }
+
   async replay(
     eventId: string
   ): Promise<{ event: ZtcEventEnvelope; dispatches: ZtcEventDispatchRecord[] }> {

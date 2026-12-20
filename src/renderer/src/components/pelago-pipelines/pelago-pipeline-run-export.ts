@@ -25,7 +25,30 @@ export function safeReportFilename(name: string, runId: string, ext: 'md' | 'jso
   return `pelago-${slug}-${safeRunId}.${ext}`
 }
 
+// Older clients could cancel a run without closing its waiting approval.
+// Keep raw step records for JSON exports and the underlying audit trail.
+export function stepsForRunDisplay(
+  run: PelagoPipelineRun,
+  steps: readonly PelagoPipelineStepExecution[]
+): readonly PelagoPipelineStepExecution[] {
+  if (run.status !== 'canceled') {
+    return steps
+  }
+  return steps.map((step) =>
+    step.nodeKind === 'gate_step' && step.status === 'input-required'
+      ? { ...step, status: 'canceled', finishedAt: run.settledAt, errorMessage: run.errorMessage }
+      : step
+  )
+}
+
 export function formatStepOutputText(step: PelagoPipelineStepExecution): string | null {
+  if (step.nodeKind === 'gate_step' && step.status === 'canceled') {
+    return null
+  }
+  if (step.gateResult?.decision && !step.gateResult.capturedJson) {
+    const { passed, reason } = step.gateResult
+    return JSON.stringify({ ...step.output, passed, reason }, null, 2)
+  }
   if (!step.output) {
     return null
   }
@@ -63,7 +86,7 @@ export function formatPipelineRunReportMarkdown(
     lines.push('', '## Inputs', '', '```json', JSON.stringify(run.input, null, 2), '```')
   }
   lines.push('', '## Steps', '')
-  for (const step of steps) {
+  for (const step of stepsForRunDisplay(run, steps)) {
     const botLabel = step.botId ? (botById.get(step.botId) ?? step.botId) : null
     const usagePart = step.usage
       ? ` · tokens: ${step.usage.inputTokens} in / ${step.usage.outputTokens} out${step.usage.cachedTokens ? ` (${step.usage.cachedTokens} cached)` : ''}`
@@ -73,9 +96,12 @@ export function formatPipelineRunReportMarkdown(
       '',
       `- Mode: \`${step.executionMode}\`${botLabel ? ` · Bot: ${botLabel}` : ''}${step.modelUsed ? ` · Model: \`${step.modelUsed}\`` : ''} · Cost: \`$${step.costUsd.toFixed(4)}\`${usagePart}`
     )
-    if (step.gateResult) {
+    if (step.gateResult && step.status !== 'canceled') {
+      const outcome = step.status === 'input-required' ? 'PENDING'
+        : step.gateResult.simulated || step.gateResult.skipped ? 'SKIPPED'
+          : step.gateResult.passed ? 'PASS' : 'FAIL'
       lines.push(
-        `- Gate (\`${step.gateResult.gateKind}\`): **${step.gateResult.passed ? 'PASS' : 'FAIL'}** — ${step.gateResult.reason}`
+        `- Gate (\`${step.gateResult.gateKind}\`): **${outcome}** — ${step.gateResult.reason}`
       )
     }
     if (step.artifactIds.length > 0) {

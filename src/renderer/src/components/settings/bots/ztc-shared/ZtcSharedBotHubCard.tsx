@@ -109,7 +109,7 @@ export function ZtcSharedBotHubCard({
 
   const handleRefresh = () => {
     setRefreshTick((n) => n + 1)
-    void load(true)
+    void load()
   }
 
   const factCount = useMemo(() => (data ? parseBotMemoryFacts(data.memory).length : 0), [data])
@@ -154,7 +154,7 @@ export function ZtcSharedBotHubCard({
         className="flex items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-xs text-destructive"
       >
         <span>{error}</span>
-        <Button type="button" size="xs" variant="outline" onClick={() => void load(true)}>
+        <Button type="button" size="xs" variant="outline" onClick={() => void load()}>
           {t('ztc.shared.retry', 'Retry')}
         </Button>
       </div>
@@ -162,6 +162,7 @@ export function ZtcSharedBotHubCard({
 
   const memoryNode = data ? (
     <ZtcSharedMemoryTab
+      folder={data.folder}
       memory={data.memory}
       topics={data.topics}
       bots={bots}
@@ -170,7 +171,7 @@ export function ZtcSharedBotHubCard({
       target={stableTarget}
       offline={offline}
       inputRef={memoryInputRef}
-      onReload={() => load(true)}
+      onReload={() => load()}
     />
   ) : null
   const defaultsNode = data ? (
@@ -183,7 +184,7 @@ export function ZtcSharedBotHubCard({
       frameless={frameless}
       hideInheritanceToggles
       onUpdated={(next) => setData((prev) => (prev ? { ...prev, defaults: next } : prev))}
-      onSkillsChanged={() => load(true)}
+      onSkillsChanged={() => load()}
     />
   ) : null
   const modelsNode = data ? (

@@ -110,12 +110,12 @@ export function buildZtcEventPresets(
 ): { label: string; draft: ZtcRuleDraft }[] {
   return [
     {
-      label: t('ztc.events.editor.presetEval', 'Eval Regression -> Bot + Card'),
+      label: t('ztc.events.editor.presetEval', 'Eval regression → Update summary and wake employee'),
       draft: {
         name: t('ztc.events.editor.route.presetEvalName', 'Eval Return Router'),
         description: t(
           'ztc.events.editor.route.presetEvalDesc',
-          'Append score to a live chart card (0-token) and wake a bot when score < 90.'
+          'Update the summary card with the latest score (0 tokens) and wake an employee if the score is below 90.'
         ),
         eventTypes: ['automation.completed'],
         matchMode: 'all',

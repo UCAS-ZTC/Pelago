@@ -1,4 +1,5 @@
-import { ipcMain, powerMonitor } from 'electron'
+import { ipcMain } from 'electron'
+import { subscribeSystemResume } from '../../power/system-power-lifecycle'
 import { join } from 'node:path'
 import type { ConnectorCloud } from '../../connector-cloud/connector-cloud'
 import {
@@ -82,7 +83,7 @@ export function installMainProcessConnectorCloud(serve: boolean): void {
   }
   if (!connectorResumeListenerInstalled) {
     connectorResumeListenerInstalled = true
-    powerMonitor.on('resume', () => {
+    subscribeSystemResume(() => {
       if (isPelagoCloudCompatEnabled(state.store?.getSettings())) {
         activeConnectorHost?.refreshLinearLogins()
       }

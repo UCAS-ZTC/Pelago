@@ -20,6 +20,8 @@ import type {
 import { PelagoPipelineAgentStepFields } from './PelagoPipelineAgentStepFields'
 import { PelagoPipelineEvalDialog } from './PelagoPipelineEvalDialog'
 import { PelagoPipelineGateFields } from './PelagoPipelineGateFields'
+import { parseGateOperand } from './PelagoPipelineJsonPathGateFields'
+import { evaluateJsonCondition } from '../../../../shared/ztc-events/ztc-json-path-evaluator'
 import { PelagoPipelineLoopCard } from './PelagoPipelineLoopCard'
 import { PelagoPipelineSinksEditor } from './PelagoPipelineSinksEditor'
 import { PelagoPipelineSubpipelineFields } from './PelagoPipelineSubpipelineFields'
@@ -201,6 +203,9 @@ describe('Pelago v0.1.20 SOP Pipeline UI Fixes', () => {
     expect(screen.getByDisplayValue('output.risk')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /ANY \(OR\)/i }))
     expect(gateNode.gate.kind === 'json_path' && 'any' in gateNode.gate.condition).toBe(true)
+    const remaining = screen.getByDisplayValue('output.risk')
+    fireEvent.click(screen.getAllByRole('button', { name: 'Remove condition' })[0]!)
+    expect(screen.getByDisplayValue('output.risk')).toBe(remaining)
     unmount()
 
     // 2. Shell gate cwd + timeoutMs & human_approval timeoutMs.
@@ -478,6 +483,15 @@ describe('Pelago v0.1.20 SOP Pipeline UI Fixes', () => {
     fireEvent.blur(approvalInput)
     expect(approvalNode.gate.kind === 'human_approval' && approvalNode.gate.timeoutMs).toBe(5000)
     rApproval.unmount()
+  })
+
+  it('keeps gate operands compatible with the evaluator after an operator switch', () => {
+    for (const [op, raw, actual] of [
+      ['in', 'ok, verified', 'verified'], ['not_in', '1, 2', 3],
+      ['startsWith', '001', '00123'], ['matches', '123', '1234'], ['contains', 'false', 'falsehood']
+    ] as const) {
+      expect(evaluateJsonCondition({ path: 'x', op, value: parseGateOperand(op, raw) }, { x: actual })).toBe(true)
+    }
   })
 
   it('[P1-4] allows freely typing trailing comma in `in` and decimal point in `>=` json_path conditions', () => {

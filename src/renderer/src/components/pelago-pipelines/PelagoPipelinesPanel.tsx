@@ -62,7 +62,7 @@ function PelagoPipelinesWorkspace({
   const isWideRef = useRef(true)
   const [blueprintsNeedsA2a, setBlueprintsNeedsA2a] = useState(false)
 
-  const { pipelines, runs, loading, unsupported, error, refresh } = usePelagoPipelinesData({
+  const { pipelines, runs, totalRuns, loading, unsupported, error, refresh } = usePelagoPipelinesData({
     hostId,
     target,
     enabled: !offline
@@ -205,6 +205,7 @@ function PelagoPipelinesWorkspace({
   const renderTrajectoryPanel = (fillHeight = false) => (
     <PelagoRunTrajectoryPanel
       runs={runs}
+      totalRuns={totalRuns}
       selectedRunId={selectedRunId}
       bots={bots}
       hostId={hostId}

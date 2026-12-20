@@ -52,6 +52,7 @@ function eventDotClass(type: string, isLatest: boolean): string {
 
 export function ZtcEventStreamTimelineCard({
   events,
+  totalEvents,
   loading,
   offline = false,
   isCompanyDesk,
@@ -65,6 +66,7 @@ export function ZtcEventStreamTimelineCard({
   onSelectEvent
 }: {
   events: readonly ZtcEventEnvelope[]
+  totalEvents?: number
   loading: boolean
   offline?: boolean
   isCompanyDesk: boolean
@@ -198,10 +200,12 @@ export function ZtcEventStreamTimelineCard({
           </div>
           <div className="pelago-inset-well rounded-lg px-2 py-1.5 text-center">
             <div className="font-mono text-xs font-semibold text-foreground tabular-nums">
-              {events.length}
+              {totalEvents ?? events.length}
             </div>
             <div className="truncate text-3xs text-muted-foreground">
-              {t('ztc.events.summaryEvents', 'Events')}
+              {totalEvents === undefined
+                ? t('ztc.events.recentEvents', 'Recent events')
+                : t('ztc.events.summaryEvents', 'Events on record')}
             </div>
           </div>
         </div>
@@ -220,8 +224,8 @@ export function ZtcEventStreamTimelineCard({
               adornment="trailing"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder={t('ztc.events.searchStreamPlaceholder', 'Filter events…')}
-              aria-label={t('ztc.events.searchStreamPlaceholder', 'Filter events…')}
+              placeholder={t('ztc.events.searchStreamPlaceholder', 'Filter recent events…')}
+              aria-label={t('ztc.events.searchStreamPlaceholder', 'Filter recent events…')}
             />
             {search ? (
               <button
@@ -288,7 +292,7 @@ export function ZtcEventStreamTimelineCard({
           </div>
         ) : filteredEvents.length === 0 ? (
           <div className="flex flex-col items-center gap-2 py-8 text-center text-xs text-muted-foreground">
-            <p>{t('ztc.events.noEventsForFilter', 'No events match your search or status filter.')}</p>
+            <p>{t('ztc.events.noEventsForFilter', 'No matching events among the latest {{count}}.', { count: events.length })}</p>
             <Button
               type="button"
               size="xs"

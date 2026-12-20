@@ -30,7 +30,7 @@ import {
   formatLocalizedPipelineRunError
 } from './pelago-pipeline-localized-messages'
 import { formatStepOutputText } from './pelago-pipeline-run-export'
-import { formatPipelineDuration, formatPipelineDurationMs } from './pelago-pipeline-status-styles'
+import { formatPipelineDuration, formatPipelineDurationMs, pelagoTaskStateLabel } from './pelago-pipeline-status-styles'
 
 const EMPTY_ARTIFACTS: readonly PelagoVerifiedArtifactSummary[] = []
 
@@ -101,7 +101,9 @@ export function PelagoRunStepTimeline({
   onInspectEvidence: (evidence: ZtcEvidenceRef, title: string) => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const [selectedIterByNode, setSelectedIterByNode] = useState<Record<string, number>>({})
+  const [selectionByNode, setSelectionByNode] = useState<
+    Record<string, { index: number; latestId: string }>
+  >({})
   const [expandedStepIds, setExpandedStepIds] = useState<Record<string, boolean>>({})
   const groups = groupStepsByNode(steps)
   const botNameById = new Map(bots.map((b) => [b.id, b.name]))
@@ -119,11 +121,15 @@ export function PelagoRunStepTimeline({
     <ol className="relative flex flex-col gap-3 border-l border-border/80 pl-4">
       {groups.map((group) => {
         const latestIdx = group.attempts.length - 1
-        const chosenIdx = Math.min(selectedIterByNode[group.nodeId] ?? latestIdx, latestIdx)
+        const latestId = group.attempts[latestIdx]!.stepExecId
+        const selection = selectionByNode[group.nodeId]
+        const chosenIdx = selection?.latestId === latestId ? Math.min(selection.index, latestIdx) : latestIdx
+        const hasRetries = new Set(group.attempts.map((step) => step.iteration)).size < group.attempts.length
         const active = group.attempts[chosenIdx]!
         const isGate = active.nodeKind === 'gate_step'
         const botLabel = active.botId ? (botNameById.get(active.botId) ?? active.botId) : null
-        const summaryText = formatStepOutputText(active)
+        const canceledGate = isGate && active.status === 'canceled'
+        const summaryText = canceledGate ? '' : formatStepOutputText(active)
         const isLongOutput = Boolean(
           summaryText && (summaryText.length > 180 || summaryText.split('\n').length > 3)
         )
@@ -194,14 +200,17 @@ export function PelagoRunStepTimeline({
                 {group.attempts.length > 1 ? (
                   <div className="flex flex-wrap items-center gap-1">
                     {group.attempts.map((att, idx) => {
-                      const passed = att.status === 'completed'
+                      const marker = att.status === 'completed' ? '✓' : att.status === 'failed' ? '✗' : pelagoTaskStateLabel(t, att.status)
                       return (
                         <button
                           key={att.stepExecId}
                           type="button"
                           aria-pressed={idx === chosenIdx}
                           onClick={() =>
-                            setSelectedIterByNode((prev) => ({ ...prev, [group.nodeId]: idx }))
+                            setSelectionByNode((prev) => ({
+                              ...prev,
+                              [group.nodeId]: { index: idx, latestId }
+                            }))
                           }
                           className={cn(
                             'inline-flex items-center gap-0.5 rounded-md border px-1.5 py-0.5 text-3xs font-medium tabular-nums transition-colors',
@@ -212,8 +221,9 @@ export function PelagoRunStepTimeline({
                         >
                           <RefreshCw className="size-2.5" aria-hidden />
                           <span>
-                            {t('pelago.pipelines.iterPill', 'Iter {{n}}', { n: att.iteration })}{' '}
-                            {passed ? '✓' : '✗'}
+                            {t('pelago.pipelines.iterPill', 'Iter {{n}}', { n: att.iteration })}
+                            {hasRetries ? ` · #${idx + 1} ` : ' '}
+                            {marker}
                           </span>
                         </button>
                       )
@@ -233,7 +243,7 @@ export function PelagoRunStepTimeline({
               ) : null}
 
               {/* 0-Token Gate pass/fail callout */}
-              {active.gateResult ? (
+              {active.gateResult && !canceledGate ? (
                 <div
                   className={cn(
                     'flex flex-col gap-1 rounded-lg border px-2.5 py-2 text-2xs',
@@ -354,7 +364,7 @@ export function PelagoRunStepTimeline({
                 </div>
               ) : null}
 
-              {active.errorMessage && !active.gateResult ? (
+              {active.errorMessage && (!active.gateResult || canceledGate) ? (
                 <p className="rounded-md bg-destructive/10 px-2.5 py-1.5 text-2xs text-destructive">
                   {formatLocalizedPipelineRunError(t, active.errorMessage)}
                 </p>

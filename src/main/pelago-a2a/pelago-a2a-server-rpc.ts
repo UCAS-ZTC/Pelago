@@ -195,6 +195,19 @@ export async function dispatchA2aJsonRpc(
     )
   }
 
+  const submit = () => deps.startExternalPipelineRun({
+    pipelineId: sendReq.skillId,
+    input: sendReq.input,
+    callerTokenId: token.tokenId,
+    maxCostUsd: token.maxCostUsdPerRun,
+    correlationId: sendReq.contextId,
+    messageId: sendReq.messageId
+  }).catch((error: unknown) => {
+    if (error instanceof Error && error.name === 'A2aMessageConflictError') {
+      throw new PelagoA2aHttpError(409, -32009, error.message, { rpcId })
+    }
+    throw error
+  })
   if (method === 'message/stream') {
     const releaseSlot = ctx.reserveStreamSlot(token.tokenId)
     if (!releaseSlot) {
@@ -204,13 +217,7 @@ export async function dispatchA2aJsonRpc(
     }
     let started: PelagoPipelineRun
     try {
-      started = await deps.startExternalPipelineRun({
-        pipelineId: sendReq.skillId,
-        input: sendReq.input,
-        callerTokenId: token.tokenId,
-        maxCostUsd: token.maxCostUsdPerRun,
-        correlationId: sendReq.contextId
-      })
+      started = await submit()
     } finally {
       releaseSlot()
     }
@@ -228,13 +235,7 @@ export async function dispatchA2aJsonRpc(
     return
   }
 
-  const started = await deps.startExternalPipelineRun({
-    pipelineId: sendReq.skillId,
-    input: sendReq.input,
-    callerTokenId: token.tokenId,
-    maxCostUsd: token.maxCostUsdPerRun,
-    correlationId: sendReq.contextId
-  })
+  const started = await submit()
   const resultRun = sendReq.blocking
     ? await waitForBlockingA2aRun({
         res,

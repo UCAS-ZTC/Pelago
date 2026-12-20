@@ -238,6 +238,7 @@ export async function removePelagoA2aPeer(
 export async function sendToPelagoA2aPeer(
   deps: PelagoA2aPeerOpsDeps,
   input: {
+    messageId?: string
     peerId: string
     skillId?: string
     text: string
@@ -257,6 +258,7 @@ export async function sendToPelagoA2aPeer(
   const token = peer.authKind === 'bearer' ? await deps.vault.getPeerToken(peer.peerId) : null
   try {
     const task = await sendPelagoA2aPeerTask({
+      messageId: input.messageId,
       endpointUrl: peer.endpointUrl,
       allowPrivateNetwork: peer.allowPrivateNetwork,
       bearerToken: token,

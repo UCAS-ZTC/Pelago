@@ -57,6 +57,9 @@ describe('Pelago Windows release packaging overrides', () => {
     expect(cfg.protocols).toEqual([{ name: 'Pelago', schemes: ['pelago', 'orca'] }])
     expect(cfg.nsis?.shortcutName).toBe('Pelago')
     expect(cfg.nsis?.uninstallDisplayName).toBe('Pelago')
+    if (process.platform === 'win32') {
+      expect(cfg.nsis?.include).toBe(resolve(import.meta.dirname, '../../nsis/pelago-installer.nsh'))
+    }
     expect(cfg.nsis?.artifactName).toBe('Pelago-${version}-windows-setup.${ext}')
     expect(cfg.win?.verifyUpdateCodeSignature).toBe(false)
     expect(cfg.win?.signtoolOptions?.publisherName).toBeUndefined()

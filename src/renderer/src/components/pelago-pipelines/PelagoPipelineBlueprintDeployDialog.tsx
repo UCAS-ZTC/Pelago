@@ -23,6 +23,7 @@ import type { PelagoPipelineBlueprint } from './pelago-pipeline-blueprints'
 
 export function PelagoPipelineBlueprintDeployDialog({
   selectedBp,
+  missingRole,
   bots,
   roleBindings,
   enabledPeers,
@@ -35,6 +36,7 @@ export function PelagoPipelineBlueprintDeployDialog({
   onDeploy
 }: {
   selectedBp: PelagoPipelineBlueprint | null
+  missingRole: string | null
   bots: readonly Bot[]
   roleBindings: Record<string, string>
   enabledPeers: readonly PelagoA2aPeerConfig[]
@@ -78,7 +80,7 @@ export function PelagoPipelineBlueprintDeployDialog({
                     {t(slot.labelKey, slot.labelFallback)}
                   </span>
                   <Select
-                    value={roleBindings[slot.slotId] ?? '$chief'}
+                    value={roleBindings[slot.slotId] ?? slot.fallbackSelector}
                     onValueChange={(val) => onChangeRoleBinding(slot.slotId, val)}
                   >
                     <SelectTrigger
@@ -96,7 +98,7 @@ export function PelagoPipelineBlueprintDeployDialog({
                         {t('pelago.pipelines.targetManager', '$manager (Manager)')}
                       </SelectItem>
                       {bots.map((bot) => (
-                        <SelectItem key={bot.id} value={bot.id}>
+                        <SelectItem key={bot.id} value={bot.id} disabled={bot.paused}>
                           {bot.name}
                         </SelectItem>
                       ))}
@@ -104,6 +106,15 @@ export function PelagoPipelineBlueprintDeployDialog({
                   </Select>
                 </div>
               ))}
+              {missingRole ? (
+                <p role="alert" className="text-xs text-foreground">
+                  {t(
+                    'pelago.pipelines.bpUnstaffed',
+                    'Assign an active employee to {{role}} before running. You can still save this pipeline disabled.',
+                    { role: missingRole }
+                  )}
+                </p>
+              ) : null}
               {selectedBp.requiresA2aPeer ? (
                 enabledPeers.length > 0 ? (
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 px-3 py-2">
@@ -162,7 +173,7 @@ export function PelagoPipelineBlueprintDeployDialog({
           <Button
             size="sm"
             disabled={
-              deploying || offline || Boolean(selectedBp?.requiresA2aPeer && !effectivePeerId)
+              deploying || offline || missingRole !== null || Boolean(selectedBp?.requiresA2aPeer && !effectivePeerId)
             }
             onClick={() => onDeploy(true)}
           >

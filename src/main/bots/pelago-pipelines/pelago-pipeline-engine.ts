@@ -9,7 +9,7 @@ import {
 import type { PelagoPipelineEngineDeps, StartPipelineRunInput } from './pelago-pipeline-signals'
 import { expireTimedOutApprovalRuns } from './pelago-pipeline-approval-timeout'
 import { markPureOwnerEvalReplayRun } from './pelago-pipeline-dryrun-artifacts'
-import { buildInitialPipelineRun } from './pelago-pipeline-run-builder'
+import { a2aReceiptId, buildInitialPipelineRun, checkA2aReplay } from './pelago-pipeline-run-builder'
 import {
   cancelPipelineRun,
   decidePipelineGate,
@@ -151,7 +151,27 @@ export class PelagoPipelineEngine {
     this.sessions.failForBot(botId, reason)
   }
 
-  startRun(input: StartPipelineRunInput): Promise<PelagoPipelineRun> {
+  async startRun(input: StartPipelineRunInput): Promise<PelagoPipelineRun> {
+    const run = await this.admitRun(input)
+    if (!run) {
+      throw new Error('Pipeline admission failed.')
+    }
+    return run
+  }
+
+  startScheduledRun(def: PelagoPipelineDefinition, slot: number): Promise<PelagoPipelineRun | null> {
+    return this.admitRun({
+      pipelineId: def.pipelineId,
+      input: def.schedule?.input ?? {},
+      worktreeId: def.schedule?.worktreeId ?? null,
+      triggerKind: 'schedule',
+      provenance: 'owner',
+      actsForOwner: true,
+      initiatedByBotId: def.ownerBotId
+    }, slot)
+  }
+
+  private admitRun(input: StartPipelineRunInput, slot?: number): Promise<PelagoPipelineRun | null> {
     return this.withKeyLock('pipe:admit', async () => {
       const store = this.deps.store()
       const def = await store.getDefinition(input.pipelineId)
@@ -160,6 +180,13 @@ export class PelagoPipelineEngine {
       }
       if (!def.enabled && input.triggerKind !== 'eval_replay' && input.triggerKind !== 'owner') {
         throw new Error(`Pipeline "${def.name}" is disabled.`)
+      }
+      const receipt = a2aReceiptId(input)
+      if (receipt) {
+        const prior = await store.getRun(receipt)
+        if (prior) {
+          return checkA2aReplay(prior, input, def)
+        }
       }
       const depth = input.pipelineDepth ?? 0
       if (depth > PELAGO_MAX_PIPELINE_DEPTH) {
@@ -202,19 +229,24 @@ export class PelagoPipelineEngine {
       ) {
         markPureOwnerEvalReplayRun(run.runId)
       }
-      await store.createRun(run)
-      this.lastRunByPipeline.set(def.pipelineId, now)
-      await store.appendTrajectory({
+      const event = {
         eventId: `ptraj_${randomUUID().slice(0, 12)}`,
         runId: run.runId,
         stepExecId: null,
         nodeId: null,
         iteration: null,
-        kind: 'run_started',
+        kind: 'run_started' as const,
         summary: `Started "${def.name}" v${def.version}${run.dryRunSinks ? ' [dry-run eval]' : ''}`,
-        data: { triggerKind: run.triggerKind, provenance: run.provenance },
+        data: { triggerKind: run.triggerKind, provenance: run.provenance, ...(slot ? { dueMinute: slot } : {}) },
         createdAt: now
-      })
+      }
+      if (slot === undefined) {
+        await store.createRun(run, event)
+      } else if (!(await store.createScheduledRun(run, event, slot))) {
+        // The worker may have committed before the previous process exited.
+        return null
+      }
+      this.lastRunByPipeline.set(def.pipelineId, now)
       this.deps.notifyChanged()
       this.trackExecution(run, effectiveDef, input.skipShellGates === true)
       return run
@@ -258,7 +290,7 @@ export class PelagoPipelineEngine {
     )
   }
   recoverInterruptedRuns(): Promise<number> {
-    return recoverInterruptedPipelineRuns(this.controlContext())
+    return recoverInterruptedPipelineRuns(this.controlContext(), (id) => this.activeRunPromises.has(id))
   }
   dispose(): void {
     for (const ctrl of this.activeControllers.values()) {

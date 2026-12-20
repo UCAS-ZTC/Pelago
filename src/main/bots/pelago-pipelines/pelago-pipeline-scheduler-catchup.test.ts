@@ -2,7 +2,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { PelagoPipelineDefinition } from '../../../shared/ztc-bots/pelago-pipeline-contract'
 import { PelagoPipelineScheduleSchema } from '../../../shared/ztc-bots/pelago-pipeline-node-schema'
 import { createCronStateFileStore } from './pelago-pipeline-cron-state-store'
@@ -53,6 +53,49 @@ function makeScheduledDef(
 }
 
 describe('PelagoPipelineScheduler wake & restart catch-up', () => {
+  it('passes the missed cron minute, not the restart minute, and records intentional skips', async () => {
+    const call = vi.fn(async () => {})
+    const skipped = vi.fn(async () => {})
+    const minute = Date.UTC(2026, 5, 1, 9) / 60_000
+    const scheduler = new PelagoPipelineScheduler({
+      listEnabledDefinitions: async () => [makeScheduledDef(), makeScheduledDef({ pipelineId: 'busy' })],
+      countActiveRuns: async (id) => id === 'busy' ? 1 : 0,
+      startScheduledRun: call,
+      recordSkippedSlot: skipped,
+      now: () => Date.UTC(2026, 5, 1, 10)
+    })
+    try {
+      await scheduler.sync()
+      expect(call).toHaveBeenCalledWith(expect.objectContaining({ pipelineId: 'morning-brief' }), minute)
+      expect(skipped).toHaveBeenCalledWith('busy', minute)
+    } finally {
+      scheduler.dispose()
+    }
+  })
+
+  it('retries a failed slot write without launching the successful job twice', async () => {
+    vi.useFakeTimers()
+    const write = vi.fn(async () => {}).mockRejectedValueOnce(new Error('EBUSY'))
+    const start = vi.fn(async () => {})
+    const scheduler = new PelagoPipelineScheduler({
+      listEnabledDefinitions: async () => [makeScheduledDef()],
+      countActiveRuns: async () => 0,
+      startScheduledRun: start,
+      stateStore: { read: async () => ({}), write },
+      now: () => Date.UTC(2026, 5, 1, 10, 0, 0)
+    })
+    try {
+      await scheduler.sync()
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(write).toHaveBeenCalledTimes(2)
+      expect(write.mock.calls[1]).toEqual(write.mock.calls[0])
+      expect(start).toHaveBeenCalledOnce()
+    } finally {
+      scheduler.dispose()
+      vi.useRealTimers()
+    }
+  })
+
   it('validates catchUpWindowMinutes bounds [0..1440]', () => {
     expect(
       PelagoPipelineScheduleSchema.safeParse({
@@ -232,7 +275,10 @@ describe('PelagoPipelineScheduler wake & restart catch-up', () => {
       await scheduler.sync()
       expect(attempts).toBe(1)
       shouldFail = false
-      // Re-sync after failure: nextRunAt is future, test cold-start recovery on a fresh scheduler
+      // The next nominal slot is tomorrow. Retry the eligible missed slot now.
+      await scheduler.sync()
+      await scheduler.sync()
+      expect(attempts).toBe(2)
       scheduler.dispose()
 
       // Transient stateStore.read() failure defers cold catch-up instead of double-firing!

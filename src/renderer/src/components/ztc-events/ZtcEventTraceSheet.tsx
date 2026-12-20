@@ -1,5 +1,5 @@
 // Causal event trace drawer showing correlation chain, extracted result JSON, dispatches, and Replay.
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AlertTriangle, ExternalLink, Play, RefreshCw } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -92,20 +92,45 @@ export function ZtcEventTraceSheet({
   const [loading, setLoading] = useState(false)
   const [replayingId, setReplayingId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const scope = JSON.stringify([
+    target?.kind === 'environment' ? target.environmentId : null,
+    correlationId
+  ])
+  const generation = useRef<symbol | null>(null)
+  const request = useRef<symbol | null>(null)
+  useLayoutEffect(() => {
+    generation.current = Symbol()
+    setTrace(null)
+    setError(null)
+    setReplayingId(null)
+    setLoading(false)
+    return () => {
+      generation.current = null
+      request.current = null
+    }
+  }, [scope])
 
   const load = useCallback(async () => {
     if (!correlationId) {
       setTrace(null)
       return
     }
+    const seq = Symbol()
+    request.current = seq
     setLoading(true)
     await runWithFinally(
       async () => {
         try {
           const res = await getZtcEventTrace(correlationId, target)
+          if (seq !== request.current) {
+            return
+          }
           setTrace(res.trace)
           setError(null)
         } catch (err) {
+          if (seq !== request.current) {
+            return
+          }
           setError(
             formatPelagoUiError(
               err,
@@ -115,7 +140,11 @@ export function ZtcEventTraceSheet({
           )
         }
       },
-      () => setLoading(false)
+      () => {
+        if (seq === request.current) {
+          setLoading(false)
+        }
+      }
     )
   }, [correlationId, t, target])
 
@@ -124,23 +153,30 @@ export function ZtcEventTraceSheet({
   }, [load])
 
   const handleReplay = async (eventId: string) => {
+    const seq = generation.current
     setReplayingId(eventId)
     await runWithFinally(
       async () => {
         try {
           const res = await replayZtcEvent(eventId, target)
+          if (seq !== generation.current) {
+            return
+          }
           onReplayed?.(res.event.correlationId)
         } catch (err) {
+          if (seq !== generation.current) {
+            return
+          }
           setError(
-            formatPelagoUiError(
-              err,
-              t,
-              t('ztc.events.trace.replayFailed', 'Replay failed.')
-            )
+            formatPelagoUiError(err, t, t('ztc.events.trace.replayFailed', 'Replay failed.'))
           )
         }
       },
-      () => setReplayingId(null)
+      () => {
+        if (seq === generation.current) {
+          setReplayingId(null)
+        }
+      }
     )
   }
 
@@ -223,7 +259,7 @@ export function ZtcEventTraceSheet({
                     <Button
                       size="xs"
                       variant="outline"
-                      disabled={replayingId === event.eventId}
+                      disabled={replayingId !== null || loading}
                       onClick={() => void handleReplay(event.eventId)}
                     >
                       <Play className="size-3" />

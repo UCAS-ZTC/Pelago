@@ -1,4 +1,5 @@
 // Host driver for `remote_agent_step`: calls A2A peer and wraps outputs into local 0-token VerifiedArtifacts.
+import { createHash } from 'node:crypto'
 import type { PelagoA2aTask } from '../../../shared/pelago-a2a/pelago-a2a-contract'
 import {
   PELAGO_PIPELINE_MAX_STATE_BYTES,
@@ -153,7 +154,12 @@ export async function runPelagoRemoteAgentStep(args: {
   let peer: Awaited<ReturnType<typeof runtime.pelagoA2a.sendToPeer>>['peer']
   let task: Awaited<ReturnType<typeof runtime.pelagoA2a.sendToPeer>>['task']
   try {
+    // A retry gets a fresh stepExecId. Only an actual new loop iteration should
+    // submit a new logical message for this node in the same run.
+    const iterations = Object.entries(run.cursor.loopIterations).sort(([a], [b]) => a < b ? -1 : 1)
+    const digest = createHash('sha256').update(JSON.stringify([run.runId, node.id, iterations])).digest('hex')
     const sent = await runtime.pelagoA2a.sendToPeer({
+      messageId: `msg_${digest}`,
       peerId: node.peerId,
       skillId: node.skillId,
       text: safePrompt,

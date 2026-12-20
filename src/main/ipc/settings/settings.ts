@@ -3,6 +3,7 @@ import type { Store } from '../../persistence/loading-store/store'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import type { PersistedState } from '../../../shared/orca-profiles/persisted-state-types'
 import { registerLazySettingsImportAndAppIconHandlers } from './lazy-settings-import-and-app-icon-ipc'
+import { protectSharedDraft } from './shared-draft-storage'
 import type { AgentAwakeService } from '../../power/agent-awake-service'
 import { applyAutomaticUpdatesSetting } from '../../updater/updater-service-slot'
 import { readSettingsWithRuntimeEnvironmentPreference } from '../runtime-environments/catalog/runtime-environment-preference'
@@ -31,6 +32,7 @@ export function registerSettingsHandlers(
   agentAwakeService?: AgentAwakeService
 ): void {
   registerLazySettingsImportAndAppIconHandlers(store)
+  ipcMain.handle('settings:protectSharedDraft', protectSharedDraft)
   ipcMain.handle(
     'agentAwake:getStatus',
     () => agentAwakeService?.getStatus() ?? { mode: 'off', active: false }

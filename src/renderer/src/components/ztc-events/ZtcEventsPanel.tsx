@@ -2,6 +2,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Play, Plus, X, Zap } from 'lucide-react'
 import { toast } from 'sonner'
+import { useConfirmationDialog } from '@/components/dismiss/confirmation/confirmation-dialog-context'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
@@ -42,9 +43,10 @@ export function ZtcEventsPanel({
   offline?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
+  const confirm = useConfirmationDialog()
   const isCompanyDesk = usePelagoTopBarMounted()
   const inShell = usePelagoCompanyDeskMounted()
-  const { rules, events, webhook, loading, error, refresh } = useZtcEventsData({
+  const { rules, events, totalEvents, webhook, loading, error, refresh } = useZtcEventsData({
     hostId,
     target,
     enabled: !offline
@@ -162,13 +164,28 @@ export function ZtcEventsPanel({
 
   const handleEmitTestEvent = () =>
     runExclusive(async (callScope) => {
+      const confirmed = await confirm({
+        title: t('ztc.events.confirmTestTitle', 'Send a live test event?'),
+        description: t(
+          'ztc.events.confirmTestDescription',
+          'This records an automation.completed event with a score of 84.5. Matching rules will run and may update cards, wake employees or trigger other actions.'
+        ),
+        confirmLabel: t('ztc.events.emitTest', 'Emit Test Event'),
+        cancelLabel: t('pelago.common.cancel', 'Cancel')
+      })
+      if (!confirmed || !isCurrent(callScope)) {
+        return
+      }
       setNotice(null)
       try {
         const res = await emitZtcEvent(
           {
             type: 'automation.completed',
             subject: 'manual-test',
-            payload: { runId: `test-${Date.now().toString(36).slice(-4)}` },
+            payload: {
+              runId: `test-${Date.now().toString(36).slice(-4)}`,
+              automationName: t('ztc.events.manualTestName', 'Manual test')
+            },
             result: { status: 'regression', score: 84.5, ok: true }
           },
           target
@@ -302,6 +319,7 @@ export function ZtcEventsPanel({
 
         <ZtcEventStreamTimelineCard
           events={events}
+          totalEvents={totalEvents}
           loading={loading}
           offline={offline}
           isCompanyDesk={isCompanyDesk}

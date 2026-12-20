@@ -93,6 +93,7 @@ jobs:
             src/main/pelago-direct \
             src/main/pelago-grounding \
             src/main/pelago-a2a \
+            src/main/ipc/settings/shared-draft-storage.test.ts \
             src/main/bots/pelago-pipelines \
             src/main/bots/pelago-artifacts \
             src/main/bots/pelago-vault \
@@ -104,12 +105,15 @@ jobs:
             src/main/bots/pelago-org/pelago-delegation-supervisor.test.ts \
             src/main/bots/pelago-org/pelago-shared-memory-governance.test.ts \
             src/main/bots/ztc-shared/ztc-shared-turn-sync.test.ts \
+            src/main/bots/ztc-events \
             src/main/bots/bot-new-record.test.ts \
+            src/main/bots/bot-change-notices.test.ts \
             src/main/bots/bot-background-agents.test.ts \
             src/main/bots/bot-preamble-direct.test.ts \
             src/main/bots/tool-oauth/bot-tool-oauth.test.ts \
             src/main/cli/packaged-assets/bundled-cli-launcher-path.test.ts \
             src/main/ipc/orca-uninstall.test.ts \
+            src/main/runtime/rpc/methods/lazy-rpc-method-registry.test.ts \
             src/main/runtime/rpc/methods/pelago-model-finops-method.test.ts \
             src/main/runtime/rpc/methods/pelago-artifacts-methods.security.test.ts \
             src/main/runtime/rpc/methods/mcp-servers.test.ts \
@@ -117,6 +121,8 @@ jobs:
             src/main/startup/windows-startup/windows-app-data-path.test.ts \
             src/main/startup/open-routing/orca-protocol-registration.test.ts \
             src/main/startup/deep-link-state.test.ts \
+            src/main/power/system-resume-lifecycle.test.ts \
+            src/main/host/safe-storage-availability.test.ts \
             src/main/updater/lifecycle/windows-update-install-directory.test.ts \
             src/main/updater/releases/updater-release-feed-fetch.test.ts \
             src/main/updater/releases/updater-daemon-protocol-guard.test.ts \
@@ -166,6 +172,8 @@ jobs:
             src/renderer/src/components/settings/appearance/app-icon-cleanup.test.tsx \
             src/renderer/src/components/settings/automations/AutomationsSettingsPane.test.tsx \
             src/renderer/src/components/settings/bots/ztc-shared/PelagoModelHubAndRouteGroup.test.tsx \
+            src/renderer/src/components/settings/bots/ztc-shared/PelagoLane6Remediation.test.tsx \
+            src/renderer/src/components/settings/bots/ztc-shared/shared-hub-drafts.test.ts \
             src/renderer/src/components/settings/bots/ztc-shared/pelago-credential-vault-errors.test.tsx \
             src/renderer/src/components/settings/chat/chat-agent-lists-scroll.test.tsx \
             src/renderer/src/components/settings/cli/install/CliSection.test.tsx \
@@ -184,7 +192,7 @@ jobs:
             src/renderer/src/components/ztc-dashboard/PelagoAskChiefBar.test.tsx \
             src/renderer/src/components/ztc-dashboard/pelago-welcome-onboarding.test.tsx \
             src/renderer/src/components/ztc-dashboard/PelagoHomeBentoView.test.tsx \
-            src/renderer/src/components/ztc-events/ztc-webhook-and-presets.test.ts \
+            src/renderer/src/components/ztc-events \
             src/renderer/src/i18n/renderer-i18n-catalog-load.test.ts \
             src/renderer/src/pelago-shell/PelagoIdeAgentPanel.test.tsx \
             src/renderer/src/pelago-shell/PelagoIdeEditorStage.test.tsx \

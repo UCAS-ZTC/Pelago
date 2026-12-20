@@ -224,6 +224,11 @@ export class PelagoOrgStore {
     return row ? proposalRowToRecord(row) : null
   }
 
+  listPendingPipelineProposals(): PelagoGovernanceProposalRecord[] {
+    const sql = "SELECT * FROM pelago_governance_proposals WHERE status = 'pending' AND action = 'pipeline.gate_approval'"
+    return this.db.prepare(sql).all().map(proposalRowToRecord)
+  }
+
   listProposals(status?: PelagoProposalStatus, limit = 50): PelagoGovernanceProposalRecord[] {
     const cap = Math.max(1, Math.min(200, limit))
     const rows = status

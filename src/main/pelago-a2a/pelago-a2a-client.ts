@@ -85,6 +85,7 @@ async function sendA2aJsonRpc(input: {
   allowPrivateNetwork: boolean
   bearerToken?: string | null
   method: 'message/send' | 'tasks/get' | 'tasks/cancel'
+  messageId?: string
   params: Record<string, unknown>
   timeoutMs: number
   signal?: AbortSignal
@@ -107,7 +108,11 @@ async function sendA2aJsonRpc(input: {
       const res = await fetcher({
         url: input.endpointUrl,
         method: 'POST',
-        headers: { ...buildAuthHeaders(input.bearerToken), 'content-type': 'application/json' },
+        headers: {
+          ...buildAuthHeaders(input.bearerToken),
+          'content-type': 'application/json',
+          ...(input.messageId ? { 'Idempotency-Key': input.messageId } : {})
+        },
         body: Buffer.from(payload, 'utf8'),
         allowPrivateNetwork: input.allowPrivateNetwork,
         connectTimeoutMs: headerTimeout,
@@ -133,6 +138,7 @@ async function sendA2aJsonRpc(input: {
 
 /** Sends a task via SSE `message/stream` first (falling back to `message/send` + `tasks/get`), cascading `tasks/cancel` on abort/timeout. */
 export async function sendPelagoA2aPeerTask(input: {
+  messageId?: string
   endpointUrl: string
   allowPrivateNetwork: boolean
   bearerToken?: string | null
@@ -150,8 +156,9 @@ export async function sendPelagoA2aPeerTask(input: {
   if (input.data && Object.keys(input.data).length > 0) {
     parts.push({ kind: 'data', data: input.data })
   }
+  const messageId = input.messageId ?? `msg_${randomUUID()}`
   const sendParams: Record<string, unknown> = {
-    message: { role: 'user', messageId: `msg_${randomUUID().slice(0, 12)}`, parts },
+    message: { role: 'user', messageId, parts },
     ...(input.skillId ? { metadata: { skillId: input.skillId } } : {}),
     configuration: { blocking: true }
   }
@@ -183,6 +190,7 @@ export async function sendPelagoA2aPeerTask(input: {
             allowPrivateNetwork: input.allowPrivateNetwork,
             headers: {
               ...buildAuthHeaders(input.bearerToken, 'text/event-stream, application/json'),
+              'Idempotency-Key': messageId,
               'content-type': 'application/json'
             },
             params: sendParams,
@@ -211,6 +219,7 @@ export async function sendPelagoA2aPeerTask(input: {
       allowPrivateNetwork: input.allowPrivateNetwork,
       bearerToken: input.bearerToken,
       method: 'message/send',
+      messageId,
       params: sendParams,
       timeoutMs: Math.min(Math.max(250, deadline - Date.now()), 60_000),
       signal: input.signal,

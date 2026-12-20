@@ -25,7 +25,8 @@ export type PelagoPipelineCronStateStore = {
 export type PelagoPipelineSchedulerDeps = {
   listEnabledDefinitions: () => Promise<PelagoPipelineDefinition[]>
   countActiveRuns: (pipelineId: string) => Promise<number>
-  startScheduledRun: (def: PelagoPipelineDefinition) => Promise<unknown>
+  startScheduledRun: (def: PelagoPipelineDefinition, dueSlot: number) => Promise<unknown>
+  recordSkippedSlot?: (pipelineId: string, dueSlot: number) => Promise<unknown>
   checkApprovalTimeouts?: () => Promise<{ expiredCount: number; nextTimeoutAt: number | null }>
   stateStore?: PelagoPipelineCronStateStore
   now?: () => number
@@ -37,6 +38,7 @@ export class PelagoPipelineScheduler {
   private activeSync: Promise<void> | null = null
   private pendingResync = false
   private stateLoaded = false
+  private slotsDirty = false
   private readonly armedByPipeline = new Map<string, ArmedScheduleEntry>()
   private readonly lastFiredSlotByPipeline = new Map<string, number>()
   private readonly pendingColdCatchUp = new Set<string>()
@@ -83,7 +85,14 @@ export class PelagoPipelineScheduler {
 
   private async persistSlots(): Promise<void> {
     if (!this.deps.stateStore || this.disposed) { return }
-    await this.deps.stateStore.write(buildSlotSnapshot(this.lastFiredSlotByPipeline)).catch(() => undefined)
+    try {
+      await this.deps.stateStore.write(buildSlotSnapshot(this.lastFiredSlotByPipeline))
+      this.slotsDirty = false
+    } catch (error) {
+      // The job already started. Retry only its deduplication checkpoint.
+      this.slotsDirty = true
+      console.warn('[pelago-pipelines] could not persist cron checkpoint; retrying:', error)
+    }
   }
 
   /** Re-computes next due timestamps and awaits completion (even when concurrent syncs overlap). */
@@ -141,15 +150,20 @@ export class PelagoPipelineScheduler {
         return
       }
       this.lastFiredSlotByPipeline.set(def.pipelineId, dueSlot)
-      if (runningCount === 0) {
-        await this.deps.startScheduledRun(def)
-      }
+      await (runningCount === 0
+        ? this.deps.startScheduledRun(def, dueSlot)
+        : this.deps.recordSkippedSlot?.(def.pipelineId, dueSlot))
       await this.persistSlots()
     } catch (error) {
       if (prevSlot === undefined) {
         this.lastFiredSlotByPipeline.delete(def.pipelineId)
       } else {
         this.lastFiredSlotByPipeline.set(def.pipelineId, prevSlot)
+      }
+      // Retry a rolled-back admission only within the owner's catch-up window.
+      // The next scan recomputes the eligible minute and rechecks concurrency.
+      if (!this.disposed && (def.schedule?.catchUpWindowMinutes ?? 0) > 0) {
+        this.pendingColdCatchUp.add(def.pipelineId)
       }
       console.warn(`[pelago-pipelines] scheduled trigger failed for "${def.pipelineId}":`, error)
     }
@@ -160,14 +174,16 @@ export class PelagoPipelineScheduler {
     if (this.disposed) {
       return
     }
+    if (this.slotsDirty) {
+      await this.persistSlots()
+    }
     let defs: PelagoPipelineDefinition[]
     try {
       defs = await this.deps.listEnabledDefinitions()
     } catch (error) {
       console.warn('[pelago-pipelines] scheduler failed to read definitions; retrying soon:', error)
-      if (this.armedByPipeline.size > 0 && !this.disposed) {
-        this.armTimerAt(TRANSIENT_RETRY_DELAY_MS)
-      }
+      // An empty cron map says nothing about a pending approval or a cold start.
+      if (!this.disposed) { this.armTimerAt(TRANSIENT_RETRY_DELAY_MS) }
       return
     }
     if (this.disposed) {
@@ -177,7 +193,10 @@ export class PelagoPipelineScheduler {
     const approvalCheck = this.deps.checkApprovalTimeouts
       ? await this.deps
           .checkApprovalTimeouts()
-          .catch(() => ({ expiredCount: 0, nextTimeoutAt: null as number | null }))
+          .catch((error: unknown) => {
+            console.warn('[pelago-pipelines] approval scan failed; retrying soon:', error)
+            return { expiredCount: 0, nextTimeoutAt: this.now() + STATE_READ_RETRY_DELAY_MS }
+          })
       : { expiredCount: 0, nextTimeoutAt: null as number | null }
     if (this.disposed) {
       return
@@ -198,8 +217,11 @@ export class PelagoPipelineScheduler {
       if (shouldPersistCleanup) {
         await this.persistSlots()
       }
-      if (approvalCheck.nextTimeoutAt !== null && !this.disposed) {
-        this.armTimerAt(approvalCheck.nextTimeoutAt - this.now())
+      const next = this.slotsDirty
+        ? minTimestamp(approvalCheck.nextTimeoutAt, this.now() + TRANSIENT_RETRY_DELAY_MS)
+        : approvalCheck.nextTimeoutAt
+      if (next !== null && !this.disposed) {
+        this.armTimerAt(next - this.now())
       }
       return
     }
@@ -278,8 +300,11 @@ export class PelagoPipelineScheduler {
       }
     }
 
-    if (!dedupStateReady && this.pendingColdCatchUp.size > 0) {
+    if (this.pendingColdCatchUp.size > 0) {
       earliestNextTs = minTimestamp(earliestNextTs, this.now() + STATE_READ_RETRY_DELAY_MS)
+    }
+    if (this.slotsDirty) {
+      earliestNextTs = minTimestamp(earliestNextTs, this.now() + TRANSIENT_RETRY_DELAY_MS)
     }
     earliestNextTs = minTimestamp(earliestNextTs, approvalCheck.nextTimeoutAt)
     if (earliestNextTs !== null && !this.disposed) {

@@ -1,6 +1,8 @@
 // SQL DDL definitions for PelagoPipelinesStore (`bot-pipelines.sqlite`).
 
 export const PELAGO_PIPELINES_SCHEMA = `
+CREATE TABLE IF NOT EXISTS pipeline_data_migrations (name TEXT PRIMARY KEY);
+
 CREATE TABLE IF NOT EXISTS pipeline_definitions (
   pipeline_id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
@@ -17,6 +19,13 @@ CREATE TABLE IF NOT EXISTS pipeline_definitions (
   owner_bot_id TEXT,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
+);
+
+-- A schedule slot is the UTC minute due, even for a late catch-up.
+-- Independent of run retention so pruning cannot cause a second launch.
+CREATE TABLE IF NOT EXISTS pipeline_cron_slots (
+  pipeline_id TEXT PRIMARY KEY,
+  due_minute INTEGER NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS pipeline_runs (

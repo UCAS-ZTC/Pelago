@@ -1,0 +1,30 @@
+diff --git a/templates/nsis/installSection.nsh b/templates/nsis/installSection.nsh
+index 053772f..2403f75 100644
+--- a/templates/nsis/installSection.nsh
++++ b/templates/nsis/installSection.nsh
+@@ -18,2 +18,6 @@ StrCpy $appExe "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+   ${IfNot} ${Silent}
++    !ifmacrodef customInstallBanner
++      !insertmacro customInstallBanner
++      StrCmp $0 "shown" customBannerReady
++    !endif
+     !ifdef HEADER_ICO
+@@ -30 +34,4 @@ StrCpy $appExe "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
++    !ifmacrodef customInstallBanner
++      customBannerReady:
++    !endif
+     StrCpy $1 $hwndparent
+@@ -66,2 +73,8 @@ SetOutPath $INSTDIR
++!ifmacrodef customInstallStage
++  !insertmacro customInstallStage unpack
++!endif
+ !insertmacro installApplicationFiles
++!ifmacrodef customInstallStage
++  !insertmacro customInstallStage register
++!endif
+ !insertmacro registryAddInstallInfo
+@@ -85 +98,4 @@ ${endIf}
++!ifmacrodef customInstallStage
++  !insertmacro customInstallStage complete
++!endif
+ !macro doStartApp

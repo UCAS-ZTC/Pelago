@@ -1,6 +1,4 @@
 // SQLite store for Pelago SOP Pipelines, Runs, Trajectories, and Eval Reports. Runs inside bots DB worker only.
-import { mkdirSync } from 'node:fs'
-import { dirname } from 'node:path'
 import type {
   PelagoPipelineDefinition,
   PelagoPipelineEvalReport,
@@ -10,8 +8,9 @@ import type {
   PelagoPipelineTrajectoryEvent
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
 import type { PelagoTaskState } from '../../../shared/ztc-bots/pelago-verified-artifact-contract'
-import { hardenSqliteDatabaseFiles } from '../../sqlite/harden-database-files'
-import SyncDatabase from '../../sqlite/sync-database'
+import type SyncDatabase from '../../sqlite/sync-database'
+import { openPipelineDatabase, withPipelineTransaction } from './pelago-pipelines-database'
+import { applyRunTransition, type RunTransition } from './pelago-pipeline-transitions'
 import {
   prunePipelineEvalsRetention,
   prunePipelineRunsRetention,
@@ -23,12 +22,12 @@ import {
   casUpdatePipelineRun,
   casUpdateStepExecution,
   insertPipelineRun,
+  selectApprovalDeadlines,
   selectPipelineRun,
-  selectPipelineRuns,
+  selectPipelineRunsPage,
   upsertStepExecution
 } from './pelago-pipelines-run-store'
 import {
-  PELAGO_PIPELINES_SCHEMA,
   runRowToRecord,
   stepRowToRecord,
   type PelagoPipelineRunPatch,
@@ -43,11 +42,7 @@ import {
   upsertEvalReport
 } from './pelago-pipelines-trajectory-store'
 
-export type {
-  PelagoPipelineRunPatch,
-  PelagoPipelineRunsListFilter,
-  PelagoPipelineStepPatch
-} from './pelago-pipelines-schema'
+export type { PelagoPipelineRunPatch, PelagoPipelineRunsListFilter, PelagoPipelineStepPatch }
 
 export class PelagoPipelinesStore {
   private closed = false
@@ -55,44 +50,7 @@ export class PelagoPipelinesStore {
   private constructor(private readonly db: SyncDatabase) {}
 
   static open(path: string): PelagoPipelinesStore {
-    if (path !== ':memory:') {
-      mkdirSync(dirname(path), { recursive: true })
-    }
-    const db = new SyncDatabase(path)
-    db.pragma('journal_mode = WAL')
-    db.pragma('busy_timeout = 5000')
-    db.exec(PELAGO_PIPELINES_SCHEMA)
-    try {
-      db.exec('ALTER TABLE pipeline_definitions ADD COLUMN schedule_json TEXT')
-    } catch {
-      // Column already exists on fresh or migrated databases.
-    }
-    try {
-      db.exec('ALTER TABLE pipeline_step_executions ADD COLUMN usage_json TEXT')
-    } catch {
-      // Column already exists on fresh or migrated databases.
-    }
-    hardenSqliteDatabaseFiles(path)
-    return new PelagoPipelinesStore(db)
-  }
-
-  private runInTransaction<T>(fn: () => T): T {
-    if (this.db.isTransaction) {
-      return fn()
-    }
-    this.db.exec('BEGIN IMMEDIATE')
-    try {
-      const value = fn()
-      this.db.exec('COMMIT')
-      return value
-    } catch (error) {
-      try {
-        this.db.exec('ROLLBACK')
-      } catch {
-        // Ignore secondary rollback errors.
-      }
-      throw error
-    }
+    return new PelagoPipelinesStore(openPipelineDatabase(path))
   }
 
   dispose(): void {
@@ -126,7 +84,7 @@ export class PelagoPipelinesStore {
   }
 
   upsertDefinitionsAtomic(defs: readonly PelagoPipelineDefinition[]): PelagoPipelineDefinition[] {
-    return this.runInTransaction(() => defs.map((def) => upsertPipelineDefinition(this.db, def)))
+    return withPipelineTransaction(this.db, () => defs.map((def) => upsertPipelineDefinition(this.db, def)))
   }
 
   toggleDefinition(
@@ -160,9 +118,34 @@ export class PelagoPipelinesStore {
     )
   }
 
-  createRun(run: PelagoPipelineRun): PelagoPipelineRun {
-    return this.runInTransaction(() => {
+  claimCronSlot(pipelineId: string, minute: number): boolean {
+    if (!Number.isSafeInteger(minute) || minute <= 0) {
+      throw new Error('Invalid pipeline schedule minute.')
+    }
+    const result = this.db.prepare(
+      `INSERT INTO pipeline_cron_slots (pipeline_id, due_minute) VALUES (?, ?)
+       ON CONFLICT(pipeline_id) DO UPDATE SET due_minute = excluded.due_minute
+       WHERE excluded.due_minute > pipeline_cron_slots.due_minute`
+    ).run(pipelineId, minute)
+    return Number(result.changes) === 1
+  }
+
+  createScheduledRun(
+    run: PelagoPipelineRun,
+    event: RunTransition['event'],
+    minute: number
+  ): PelagoPipelineRun | null {
+    return withPipelineTransaction(this.db, () =>
+      this.claimCronSlot(run.pipelineId, minute) ? this.createRun(run, event) : null
+    )
+  }
+
+  createRun(run: PelagoPipelineRun, event?: RunTransition['event']): PelagoPipelineRun {
+    return withPipelineTransaction(this.db, () => {
       const inserted = insertPipelineRun(this.db, run)
+      if (event) {
+        this.appendTrajectory({ ...event, runId: run.runId })
+      }
       prunePipelineRunsRetention(this.db, Date.now())
       return inserted
     })
@@ -173,23 +156,25 @@ export class PelagoPipelinesStore {
   }
 
   listRuns(filter?: PelagoPipelineRunsListFilter): PelagoPipelineRun[] {
-    return selectPipelineRuns(this.db, filter)
+    return this.listRunsPage(filter).runs
+  }
+
+  listRunsPage(filter?: PelagoPipelineRunsListFilter): { runs: PelagoPipelineRun[]; total: number } {
+    return selectPipelineRunsPage(this.db, filter)
+  }
+
+  readApprovalDeadlines(nowMs: number): { dueRunIds: string[]; nextTimeoutAt: number | null } {
+    return selectApprovalDeadlines(this.db, nowMs)
   }
 
   countActiveRuns(pipelineId?: string): number {
-    const row = pipelineId
-      ? this.db
-          .prepare(
-            `SELECT COUNT(*) AS cnt FROM pipeline_runs
-              WHERE pipeline_id = ? AND status IN ('submitted', 'working')`
-          )
-          .get(pipelineId)
-      : this.db
-          .prepare(
-            `SELECT COUNT(*) AS cnt FROM pipeline_runs WHERE status IN ('submitted', 'working')`
-          )
-          .get()
-    return Number(row?.cnt ?? 0)
+    const sql = "SELECT COUNT(*) AS cnt FROM pipeline_runs WHERE status IN ('submitted', 'working')"
+    const query = this.db.prepare(pipelineId ? `${sql} AND pipeline_id = ?` : sql)
+    return Number((pipelineId ? query.get(pipelineId) : query.get())?.cnt ?? 0)
+  }
+
+  commitRunTransition(input: RunTransition): ReturnType<typeof applyRunTransition> {
+    return withPipelineTransaction(this.db, () => applyRunTransition(this, input))
   }
 
   listRecoverableRuns(): PelagoPipelineRun[] {
@@ -229,7 +214,10 @@ export class PelagoPipelinesStore {
     })
   }
 
-  saveStepExecution(step: PelagoPipelineStepExecution): PelagoPipelineStepExecution {
+  saveStepExecution(step: PelagoPipelineStepExecution, checkRun = false): PelagoPipelineStepExecution {
+    if (checkRun && !this.db.prepare("SELECT 1 FROM pipeline_runs WHERE run_id = ? AND status = 'working'").get(step.runId)) {
+      throw new Error('Pipeline is no longer running.')
+    }
     return upsertStepExecution(this.db, step)
   }
 
@@ -299,15 +287,16 @@ export class PelagoPipelinesStore {
     runId: string,
     status: PelagoTaskState,
     errorMessage: string | null,
-    now = Date.now()
+    now = Date.now(),
+    includeWaiting = false
   ): number {
     const res = this.db
       .prepare(
         `UPDATE pipeline_step_executions
             SET status = ?, error_message = COALESCE(error_message, ?), finished_at = ?, updated_at = ?
-          WHERE run_id = ? AND status IN ('submitted', 'working')`
+          WHERE run_id = ? AND (status IN ('submitted', 'working') OR (? = 1 AND status = 'input-required'))`
       )
-      .run(status, errorMessage, now, now, runId)
+      .run(status, errorMessage, now, now, runId, includeWaiting ? 1 : 0)
     return Number(res.changes)
   }
 
@@ -318,7 +307,7 @@ export class PelagoPipelinesStore {
     return selectTrajectoryEvents(this.db, runId, limit)
   }
   saveEvalReport(report: PelagoPipelineEvalReport): PelagoPipelineEvalReport {
-    return this.runInTransaction(() => {
+    return withPipelineTransaction(this.db, () => {
       const saved = upsertEvalReport(this.db, report)
       prunePipelineEvalsRetention(this.db, Date.now())
       return saved
@@ -326,5 +315,5 @@ export class PelagoPipelinesStore {
   }
   getEvalReport(evalId: string): PelagoPipelineEvalReport | null { return selectEvalReport(this.db, evalId) }
   listEvalReports(pipelineId?: string, limit?: number): PelagoPipelineEvalReport[] { return selectEvalReports(this.db, pipelineId, limit) }
-  pruneRetention(now = Date.now()): number { return this.runInTransaction(() => prunePipelineRunsRetention(this.db, now)) }
+  pruneRetention(now = Date.now()): number { return withPipelineTransaction(this.db, () => prunePipelineRunsRetention(this.db, now)) }
 }

@@ -8,6 +8,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { Bot } from '../../../../shared/bot-types'
+import { resolveDynamicOrgBotTarget } from '../../../../shared/ztc-bots/pelago-org-tree'
 import type { PelagoA2aPeerConfig } from '../../../../shared/pelago-a2a/pelago-a2a-contract'
 import type { PelagoPipelineDefinition } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 import { extractPipelineInputVariables } from '../../../../shared/ztc-bots/pelago-pipeline-input-vars'
@@ -57,6 +58,11 @@ export function PelagoPipelineBlueprintsStrip({
   const deployingRef = useRef(false)
 
   const enabledPeers = (a2aPeers ?? []).filter((p) => p.enabled)
+  // An owner starting a blueprint has no initiating bot for $manager.
+  const missingRole = selectedBp?.roles.find((slot) => {
+    const bot = resolveDynamicOrgBotTarget(bots, roleBindings[slot.slotId] ?? slot.fallbackSelector)
+    return !bot || bot.paused
+  })
   const effectivePeerId =
     selectedPeerId && enabledPeers.some((p) => p.peerId === selectedPeerId)
       ? selectedPeerId
@@ -88,7 +94,8 @@ export function PelagoPipelineBlueprintsStrip({
     if (!selectedBp || deployingRef.current) {
       return
     }
-    if (runImmediately && selectedBp.requiresA2aPeer && !effectivePeerId) {
+    const ready = !missingRole && (!selectedBp.requiresA2aPeer || Boolean(effectivePeerId))
+    if (offline || (runImmediately && !ready)) {
       return
     }
     deployingRef.current = true
@@ -108,7 +115,7 @@ export function PelagoPipelineBlueprintsStrip({
               pipelineId: existingIds.has(bp.id) ? undefined : bp.id,
               name: title,
               description: summary,
-              enabled: true,
+              enabled: ready,
               rootNode: bp.buildRootNode(bindings),
               ...(bp.defaultSchedule ? { schedule: bp.defaultSchedule } : {}),
               maxTotalCostUsd: 2
@@ -285,6 +292,7 @@ export function PelagoPipelineBlueprintsStrip({
 
       <PelagoPipelineBlueprintDeployDialog
         selectedBp={selectedBp}
+        missingRole={missingRole ? t(missingRole.labelKey, missingRole.labelFallback) : null}
         bots={bots}
         roleBindings={roleBindings}
         enabledPeers={enabledPeers}

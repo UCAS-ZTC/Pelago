@@ -201,6 +201,12 @@ export class ZtcEventsStore {
   listEvents(
     filter: { type?: string; correlationId?: string; limit?: number } = {}
   ): ZtcEventEnvelope[] {
+    return this.listEventPage(filter).events
+  }
+
+  listEventPage(
+    filter: { type?: string; correlationId?: string; limit?: number } = {}
+  ): { events: ZtcEventEnvelope[]; total: number } {
     const clauses: string[] = []
     const params: (string | number)[] = []
     if (filter.type) {
@@ -213,10 +219,13 @@ export class ZtcEventsStore {
     }
     const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : ''
     const limit = Math.min(200, Math.max(1, filter.limit ?? 50))
-    return this.db
-      .prepare(`SELECT * FROM event_log ${where} ORDER BY occurred_at DESC LIMIT ?`)
-      .all(...params, limit)
-      .map(eventRowToEnvelope)
+    const rows = this.db
+      .prepare(
+        `SELECT *, (SELECT COUNT(*) FROM event_log ${where}) AS matching_total
+         FROM event_log ${where} ORDER BY occurred_at DESC LIMIT ?`
+      )
+      .all(...params, ...params, limit)
+    return { events: rows.map(eventRowToEnvelope), total: Number(rows[0]?.matching_total ?? 0) }
   }
 
   appendDispatch(record: ZtcEventDispatchRecord): void {

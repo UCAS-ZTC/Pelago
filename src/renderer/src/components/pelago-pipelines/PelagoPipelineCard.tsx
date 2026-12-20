@@ -23,6 +23,7 @@ import { Switch } from '@/components/ui/switch'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import type { Bot } from '../../../../shared/bot-types'
+import { resolveDynamicOrgBotTarget } from '../../../../shared/ztc-bots/pelago-org-tree'
 import { pipelineContainsShellGate } from '../../../../shared/ztc-bots/pelago-pipeline-ast-checks'
 import type {
   PelagoPipelineDefinition,
@@ -43,6 +44,25 @@ export function formatPipelineCostCapUsd(usd: number): string {
     return usd.toFixed(4).replace(/0$/, '')
   }
   return usd.toFixed(2)
+}
+
+// Check only unconditional steps. Branches, subpipelines and department
+// selectors need runtime context that isn't available in the card.
+function unstaffedStep(node: PelagoPipelineNode, bots: readonly Bot[]): string | null {
+  if (node.kind === 'agent_step' && !/^(dept:|\$dept_head)/i.test(node.botTarget)) {
+    const bot = resolveDynamicOrgBotTarget(bots, node.botTarget)
+    return !bot || bot.paused ? node.title : null
+  }
+  const children = node.kind === 'sequence' ? node.steps
+    : node.kind === 'parallel' ? node.branches
+      : node.kind === 'loop' ? node.body : []
+  for (const child of children) {
+    const missing = unstaffedStep(child, bots)
+    if (missing) {
+      return missing
+    }
+  }
+  return null
 }
 
 function summarizeFlowPills(node: PelagoPipelineNode): FlowPill[] {
@@ -115,7 +135,7 @@ export function PelagoPipelineCard({
   const hasShell = pipelineContainsShellGate(pipeline.rootNode)
   const disabled = offline || runningBusy
 
-  const botHint = bots.length > 0 ? null : t('pelago.pipelines.noBotsHint', 'No employees yet')
+  const missingStep = unstaffedStep(pipeline.rootNode, bots)
 
   return (
     <article
@@ -166,7 +186,7 @@ export function PelagoPipelineCard({
           <div className="flex shrink-0 items-center gap-1.5">
             <Button
               size="xs"
-              disabled={disabled}
+              disabled={disabled || Boolean(missingStep)}
               onClick={onRun}
               aria-label={t('pelago.pipelines.runNow', 'Run')}
             >
@@ -227,13 +247,18 @@ export function PelagoPipelineCard({
               className="inline-flex items-center gap-1.5 rounded-md hover:text-foreground"
             >
               <Badge variant={pelagoTaskStateBadgeVariant(lastRun.status)}>
-                <span>{pelagoTaskStateLabel(t, lastRun.status)}</span>
+                <span>{pelagoTaskStateLabel(t, lastRun.status, lastRun.pausedReason)}</span>
               </Badge>
               <span className="font-mono tabular-nums">${lastRun.totalCostUsd.toFixed(4)}</span>
             </button>
           ) : (
-            <span>{botHint ?? t('pelago.pipelines.neverRun', 'No runs yet')}</span>
+            <span>{t('pelago.pipelines.neverRun', 'No runs yet')}</span>
           )}
+          {missingStep ? (
+            <span className="text-foreground">
+              {t('pelago.pipelines.unstaffedStep', 'Edit “{{step}}” to assign an active employee before running.', { step: missingStep })}
+            </span>
+          ) : null}
           {pipeline.maxTotalCostUsd !== null ? (
             <span className="tabular-nums">
               {t('pelago.pipelines.costCapLabel', 'Cap ${{usd}}', {

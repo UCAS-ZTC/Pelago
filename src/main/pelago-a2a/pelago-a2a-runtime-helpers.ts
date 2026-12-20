@@ -69,7 +69,8 @@ export function buildPelagoA2aServerDeps(args: {
         actsForOwner: false,
         correlationId: input.correlationId,
         maxTotalCostUsdOverride: input.maxCostUsd,
-        a2aCallerTokenId: input.callerTokenId
+        a2aCallerTokenId: input.callerTokenId,
+        a2aMessageId: input.messageId
       }),
     waitForRun: (runId) => args.runtime().pelagoPipelines.engine.waitForRun(runId),
     getRun: (runId) => args.runtime().pelagoPipelines.getRun(runId),

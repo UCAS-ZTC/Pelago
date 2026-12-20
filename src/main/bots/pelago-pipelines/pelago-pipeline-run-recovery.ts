@@ -51,34 +51,18 @@ export async function cancelPipelineRun(
 ): Promise<PelagoPipelineRun | null> {
   const store = ctx.deps.store()
   const ts = ctx.now()
-  const current = await store.getRun(runId)
   const msg = reason?.trim() || 'Canceled by owner.'
-  const canceled = await store.updateRunState(runId, ['submitted', 'working', 'input-required'], {
-    status: 'canceled',
-    pausedReason: null,
-    errorMessage: msg,
-    settledAt: ts,
-    updatedAt: ts
-  })
-  ctx.activeControllers.get(runId)?.abort(new Error(msg))
-  await store.settleActiveStepsForRun(runId, 'canceled', msg, ts)
-  if (canceled) {
-    if (current?.cursor.pendingApprovalProposalId) {
-      await ctx.deps
-        .settleApprovalProposal?.(current.cursor.pendingApprovalProposalId, 'rejected', msg)
-        .catch(() => undefined)
-    }
-    const pendingChildren = current?.cursor.pendingSubpipelineRunIds
-    if (pendingChildren) {
-      for (const childRunId of Object.values(pendingChildren)) {
-        if (childRunId && childRunId !== runId) {
-          await cancelPipelineRun(ctx, childRunId, `Parent pipeline canceled: ${msg}`).catch(
-            () => undefined
-          )
-        }
-      }
-    }
-    await store.appendTrajectory({
+  const result = await store.commitRunTransition({
+    from: ['submitted', 'working', 'input-required'],
+    patch: {
+      status: 'canceled',
+      pausedReason: null,
+      errorMessage: msg,
+      settledAt: ts,
+      updatedAt: ts
+    },
+    closeSteps: { status: 'canceled', reason: msg, includeWaiting: true },
+    event: {
       eventId: `ptraj_${randomUUID().slice(0, 12)}`,
       runId,
       stepExecId: null,
@@ -88,53 +72,92 @@ export async function cancelPipelineRun(
       summary: `Canceled: ${msg}`,
       data: { status: 'canceled' },
       createdAt: ts
-    })
-    ctx.deps.notifyChanged()
-    if (!canceled.dryRunSinks) {
-      await ctx.deps.emitEvent({
-        type: 'pipeline.run.canceled',
-        source: `pipeline:${canceled.pipelineId}`,
-        subject: runId,
-        correlationId: canceled.correlationId,
-        depth: canceled.pipelineDepth + 1,
-        payload: { runId, pipelineId: canceled.pipelineId, reason: canceled.errorMessage },
-        result: { ok: false, status: 'canceled' }
-      })
+    }
+  })
+  if (!result) {
+    return store.getRun(runId)
+  }
+  const { run: canceled, previousCursor } = result
+  ctx.activeControllers.get(runId)?.abort(new Error(msg))
+  ctx.activeControllers.delete(runId)
+  if (previousCursor.pendingApprovalProposalId) {
+    await ctx.deps
+      .settleApprovalProposal?.(previousCursor.pendingApprovalProposalId, 'rejected', msg)
+      .catch(() => undefined)
+  }
+  const pendingChildren = previousCursor.pendingSubpipelineRunIds
+  if (pendingChildren) {
+    for (const childRunId of Object.values(pendingChildren)) {
+      if (childRunId && childRunId !== runId) {
+        await cancelPipelineRun(ctx, childRunId, `Parent pipeline canceled: ${msg}`).catch(
+          () => undefined
+        )
+      }
     }
   }
-  return canceled ?? store.getRun(runId)
+  ctx.deps.notifyChanged()
+  if (!canceled.dryRunSinks) {
+    await ctx.deps.emitEvent({
+      type: 'pipeline.run.canceled',
+      source: `pipeline:${canceled.pipelineId}`,
+      subject: runId,
+      correlationId: canceled.correlationId,
+      depth: canceled.pipelineDepth + 1,
+      payload: { runId, pipelineId: canceled.pipelineId, reason: canceled.errorMessage },
+      result: { ok: false, status: 'canceled' }
+    })
+  }
+  return canceled
 }
 
-export async function recoverInterruptedPipelineRuns(ctx: PipelineControlContext): Promise<number> {
+export async function recoverInterruptedPipelineRuns(
+  ctx: PipelineControlContext,
+  isLive: (id: string) => boolean = (id) => ctx.activeControllers.has(id)
+): Promise<number> {
   const store = ctx.deps.store()
   const stale = await store.listRecoverableRuns()
-  const ts = ctx.now()
   let count = 0
   for (const run of stale) {
-    const paused = await store.updateRunState(run.runId, ['submitted', 'working'], {
-      status: 'input-required',
-      pausedReason: 'interrupted',
-      updatedAt: ts
-    })
-    if (paused) {
-      await store.settleActiveStepsForRun(
-        run.runId,
-        'failed',
-        'Host restarted while step was in flight.',
-        ts
-      )
-      count += 1
-      await store.appendTrajectory({
+    if (isLive(run.runId)) {
+      continue
+    }
+    // A crash can occur between persisting the gate checkpoint and setting
+    // input-required. Keep the original deadline and require a real decision.
+    const pendingId = run.cursor.pendingGateStepExecId
+    const step = pendingId ? await store.getStepExecution(pendingId) : null
+    const approval =
+      step?.runId === run.runId &&
+      step.status === 'input-required' &&
+      step.gateResult?.gateKind === 'human_approval'
+    const pausedReason = approval ? 'human_approval' : 'interrupted'
+    const ts = ctx.now()
+    if (isLive(run.runId)) {
+      continue
+    }
+    const paused = await store.commitRunTransition({
+      from: ['submitted', 'working'],
+      patch: { status: 'input-required', pausedReason, pauseRequested: false, updatedAt: ts },
+      closeSteps: {
+        status: 'failed',
+        reason: 'Host restarted while step was in flight.',
+        includeWaiting: !approval
+      },
+      event: {
         eventId: `ptraj_${randomUUID().slice(0, 12)}`,
         runId: run.runId,
-        stepExecId: null,
+        stepExecId: approval ? step.stepExecId : null,
         nodeId: run.cursor.activeNodeId ?? null,
         iteration: null,
         kind: 'run_paused',
-        summary: 'Host restarted while run was in flight — paused for owner resume.',
-        data: { pausedReason: 'interrupted' },
+        summary: approval
+          ? 'Host restarted while awaiting approval.'
+          : 'Host restarted while run was in flight — paused for owner resume.',
+        data: { pausedReason },
         createdAt: ts
-      })
+      }
+    })
+    if (paused) {
+      count += 1
     }
   }
   if (count > 0) {
@@ -230,40 +253,45 @@ export async function resumeTerminalPipelineRun(
   if (note?.trim()) {
     nextCursor.lastFeedback = note.trim()
   }
+  const preservedCount = nextCursor.completedNodeIds.length
   const claimed = await ctx.withAdmitLock(async () => {
     await assertPipelineConcurrencyForResume(store, def)
-    return store.updateRunState(run.runId, ['failed', 'canceled'], {
-      status: 'working',
-      pausedReason: null,
-      pauseRequested: false,
-      errorMessage: null,
-      settledAt: null,
-      cursor: nextCursor,
-      startedAt: run.startedAt ?? ts,
-      updatedAt: ts
-    })
+    return (
+      await store.commitRunTransition({
+        from: ['failed', 'canceled'],
+        patch: {
+          status: 'working',
+          pausedReason: null,
+          pauseRequested: false,
+          errorMessage: null,
+          settledAt: null,
+          cursor: nextCursor,
+          startedAt: run.startedAt ?? ts,
+          updatedAt: ts
+        },
+        event: {
+          eventId: `ptraj_${randomUUID().slice(0, 12)}`,
+          runId: run.runId,
+          stepExecId: null,
+          nodeId: nextCursor.activeNodeId ?? null,
+          iteration: null,
+          kind: 'run_resumed',
+          summary: note?.trim()
+            ? `Resumed from ${run.status} checkpoint (${preservedCount} done): ${note.trim().slice(0, 140)}`
+            : `Resumed from ${run.status} checkpoint (${preservedCount} completed step(s) preserved)`,
+          data: {
+            resumedFrom: run.status,
+            preservedCompletedNodes: preservedCount,
+            ...(note?.trim() ? { note: note.trim() } : {})
+          },
+          createdAt: ts
+        }
+      })
+    )?.run
   })
   if (!claimed) {
     return store.getRun(run.runId)
   }
-  const preservedCount = nextCursor.completedNodeIds.length
-  await store.appendTrajectory({
-    eventId: `ptraj_${randomUUID().slice(0, 12)}`,
-    runId: claimed.runId,
-    stepExecId: null,
-    nodeId: nextCursor.activeNodeId ?? null,
-    iteration: null,
-    kind: 'run_resumed',
-    summary: note?.trim()
-      ? `Resumed from ${run.status} checkpoint (${preservedCount} done): ${note.trim().slice(0, 140)}`
-      : `Resumed from ${run.status} checkpoint (${preservedCount} completed step(s) preserved)`,
-    data: {
-      resumedFrom: run.status,
-      preservedCompletedNodes: preservedCount,
-      ...(note?.trim() ? { note: note.trim() } : {})
-    },
-    createdAt: ts
-  })
   ctx.launchRun(claimed, effectiveDef, false, true)
   return claimed
 }

@@ -148,8 +148,18 @@ function inferLegacyGateReason(
 /** Localizes both structured `reasonCode` gate results and legacy persisted English gate reason strings. */
 export function formatLocalizedGateReason(
   t: Translate,
-  gateResult: Pick<PelagoPipelineGateResult, 'reason' | 'reasonCode' | 'reasonParams'>
+  gateResult: Pick<PelagoPipelineGateResult, 'reason' | 'reasonCode' | 'reasonParams' | 'decision' | 'decisionNote'>
 ): string {
+  // Older rows may still carry the original awaiting_approval code.
+  if (gateResult.reason === 'Human approval gate timed out.') {
+    return t('pelago.pipelines.runError.approvalTimedOut', 'Human approval gate timed out.')
+  }
+  if (gateResult.decision) {
+    const label = gateResult.decision === 'approved'
+      ? t('pelago.pipelines.gateReason.approved', 'Approved')
+      : t('pelago.pipelines.gateReason.rejected', 'Rejected')
+    return gateResult.decisionNote ? `${label} · ${gateResult.decisionNote}` : label
+  }
   if (gateResult.reasonCode) {
     const formatted = formatByGateReasonCode(t, gateResult.reasonCode, gateResult.reasonParams)
     if (formatted !== null) {

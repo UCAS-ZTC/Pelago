@@ -1,5 +1,6 @@
 // Semantic badge variant mapping, localized state labels, and duration formatting for SOP Pipelines UI.
 import type { Translate } from '@/i18n/use-translate'
+import type { PelagoPipelinePausedReason } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 import type { PelagoTaskState } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
 
 export type PelagoStatusBadgeVariant =
@@ -27,13 +28,26 @@ export function pelagoTaskStateBadgeVariant(status: PelagoTaskState): PelagoStat
   }
 }
 
-export function pelagoTaskStateLabel(t: Translate, status: PelagoTaskState): string {
+export function pelagoTaskStateLabel(
+  t: Translate,
+  status: PelagoTaskState,
+  pausedReason?: PelagoPipelinePausedReason | null
+): string {
   switch (status) {
     case 'submitted':
       return t('pelago.pipelines.state.submitted', 'Queued')
     case 'working':
       return t('pelago.pipelines.state.working', 'Running')
     case 'input-required':
+      if (pausedReason === 'interrupted') {
+        return t('pelago.pipelines.state.interrupted', 'Interrupted')
+      }
+      if (pausedReason === 'owner_paused') {
+        return t('pelago.pipelines.state.paused', 'Paused')
+      }
+      if (pausedReason === 'budget_locked') {
+        return t('pelago.pipelines.state.budgetLocked', 'Budget locked')
+      }
       return t('pelago.pipelines.state.inputRequired', 'Waiting Approval')
     case 'completed':
       return t('pelago.pipelines.state.completed', 'Completed')

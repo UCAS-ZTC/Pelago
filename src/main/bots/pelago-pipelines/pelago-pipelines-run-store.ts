@@ -60,10 +60,10 @@ export function selectPipelineRun(db: SyncDatabase, runId: string): PelagoPipeli
   return row ? runRowToRecord(row) : null
 }
 
-export function selectPipelineRuns(
+export function selectPipelineRunsPage(
   db: SyncDatabase,
   filter: PelagoPipelineRunsListFilter = {}
-): PelagoPipelineRun[] {
+): { runs: PelagoPipelineRun[]; total: number } {
   const clauses: string[] = []
   const params: (string | number)[] = []
   if (filter.pipelineId) {
@@ -76,10 +76,40 @@ export function selectPipelineRuns(
   }
   const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : ''
   const limit = Math.max(1, Math.min(200, filter.limit ?? 50))
-  return db
-    .prepare(`SELECT * FROM pipeline_runs ${where} ORDER BY created_at DESC LIMIT ?`)
-    .all(...params, limit)
-    .map(runRowToRecord)
+  // Count in the same SQLite snapshot without transferring older run payloads.
+  const rows = db
+    .prepare(
+      `SELECT *, (SELECT COUNT(*) FROM pipeline_runs ${where}) AS matching_total
+       FROM pipeline_runs ${where} ORDER BY created_at DESC LIMIT ?`
+    )
+    .all(...params, ...params, limit)
+  return { runs: rows.map(runRowToRecord), total: Number(rows[0]?.matching_total ?? 0) }
+}
+
+// History is paginated by creation time. The scheduler needs every pending
+// deadline, but only the IDs of expired runs need to cross the worker boundary.
+export function selectApprovalDeadlines(
+  db: SyncDatabase,
+  nowMs: number
+): { dueRunIds: string[]; nextTimeoutAt: number | null } {
+  const query = db.prepare(
+    `SELECT run_id, CASE WHEN json_valid(cursor_json)
+       THEN json_extract(cursor_json, '$.pendingApprovalTimeoutAt') END AS deadline
+     FROM pipeline_runs WHERE status = 'input-required' AND paused_reason = 'human_approval'`
+  )
+  const dueRunIds: string[] = []
+  let nextTimeoutAt: number | null = null
+  for (const { run_id, deadline } of query.iterate()) {
+    if (typeof deadline !== 'number' || !Number.isFinite(deadline)) {
+      continue
+    }
+    if (deadline <= nowMs) {
+      dueRunIds.push(String(run_id))
+    } else if (nextTimeoutAt === null || deadline < nextTimeoutAt) {
+      nextTimeoutAt = deadline
+    }
+  }
+  return { dueRunIds, nextTimeoutAt }
 }
 
 export function casUpdatePipelineRun(

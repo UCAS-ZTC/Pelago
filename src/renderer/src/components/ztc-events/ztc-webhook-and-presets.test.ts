@@ -21,6 +21,14 @@ describe('ZTC Local Webhook snippet formatting, preset matching & route action f
     expect(ZTC_LOCAL_WEBHOOK_DEFAULT_TOPIC).toBe('local.webhook')
   })
 
+  it('describes the actual summary card action and does not promise a chart', () => {
+    const preset = buildZtcEventPresets('bot-1', identityT as never)[0]!
+    const route = preset.draft.routes[0]!
+    expect(route.action.kind).toBe('upsert_card')
+    expect(preset.label + preset.draft.description + route.name).not.toMatch(/chart|append/i)
+    expect(preset.label).toMatch(/summary/i)
+  })
+
   it('formats a PowerShell-native Invoke-RestMethod command on win32 with single-quote escaping', () => {
     const cmd = buildLocalWebhookCurlSnippet({
       endpoint: 'http://127.0.0.1:47831/events/local.webhook',

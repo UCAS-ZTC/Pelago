@@ -23,6 +23,7 @@ export type ActiveA2aSseStream = {
 
 export type ParsedA2aSendParams = {
   skillId: string
+  messageId?: string
   input: Record<string, unknown>
   blocking: boolean
   contextId?: string
@@ -41,6 +42,13 @@ export function parseInboundA2aSendParams(
     params.message && typeof params.message === 'object' && !Array.isArray(params.message)
       ? (params.message as Record<string, unknown>)
       : null
+  const messageId = message?.messageId
+  if (messageId !== undefined && (
+    typeof messageId !== 'string' || !messageId.trim() ||
+    messageId.length > 256 || /\p{Cc}/u.test(messageId)
+  )) {
+    throw new PelagoA2aHttpError(400, -32602, 'Invalid A2A messageId.', { rpcId })
+  }
   const rawParts = Array.isArray(message?.parts) ? message.parts : []
   const textParts: string[] = []
   const dataPayload: Record<string, unknown> = Object.create(null) as Record<string, unknown>
@@ -116,7 +124,7 @@ export function parseInboundA2aSendParams(
       mergedInput.topic = joined
     }
   }
-  return { skillId, input: mergedInput, blocking, contextId }
+  return { skillId, input: mergedInput, blocking, contextId, messageId }
 }
 
 export async function streamA2aTaskUpdates(args: {

@@ -1,5 +1,6 @@
 // Input validation and initial run record builder for Pelago SOP pipeline launches.
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
+import { isDeepStrictEqual } from 'node:util'
 import type {
   PelagoPipelineCursor,
   PelagoPipelineDefinition,
@@ -9,6 +10,30 @@ import { hasForbiddenJsonKey } from '../../../shared/ztc-events/ztc-json-path-ev
 import type { StartPipelineRunInput } from './pelago-pipeline-engine'
 
 const MAX_PIPELINE_RUN_INPUT_BYTES = 65_536
+
+// The run's primary key is the durable receipt, committed with run_started.
+// Scope it to the authenticated caller and never persist the supplied ID verbatim.
+export function a2aReceiptId(input: StartPipelineRunInput): string | undefined {
+  if (input.triggerKind !== 'a2a' || !input.a2aCallerTokenId || !input.a2aMessageId) {
+    return undefined
+  }
+  const key = JSON.stringify([input.a2aCallerTokenId, input.a2aMessageId])
+  return `prun_${createHash('sha256').update(key).digest('hex').slice(0, 32)}`
+}
+
+export function checkA2aReplay(
+  prior: PelagoPipelineRun, input: StartPipelineRunInput, def: PelagoPipelineDefinition
+): PelagoPipelineRun {
+  if (prior.triggerKind !== 'a2a' || prior.cursor.a2aCallerTokenId !== input.a2aCallerTokenId ||
+      prior.pipelineId !== input.pipelineId ||
+      (input.correlationId !== undefined && prior.correlationId !== input.correlationId) ||
+      !isDeepStrictEqual(prior.input, { ...def.defaultState, ...input.input })) {
+    const error = new Error('A2A messageId was already used for a different request.')
+    error.name = 'A2aMessageConflictError'
+    throw error
+  }
+  return prior
+}
 
 export function buildInitialPipelineRun(params: {
   def: PelagoPipelineDefinition
@@ -61,7 +86,7 @@ export function buildInitialPipelineRun(params: {
   }
 
   const run: PelagoPipelineRun = {
-    runId: `prun_${randomUUID().replace(/-/g, '').slice(0, 16)}`,
+    runId: a2aReceiptId(input) ?? `prun_${randomUUID().replace(/-/g, '').slice(0, 16)}`,
     pipelineId: def.pipelineId,
     pipelineVersion: def.version,
     pipelineName: def.name,

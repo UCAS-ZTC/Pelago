@@ -10,6 +10,7 @@ import type {
 } from '../../../shared/terminal/appearance/terminal-config-import-preview'
 
 export type SettingsApi = {
+  protectSharedDraft?: (mode: 'seal' | 'open', key: string, data: string) => Promise<string | null>
   get: () => Promise<GlobalSettings>
   /** Blocking IPC for startup decisions that cannot wait for hydration; call sparingly. */
   getSync: () => GlobalSettings | null

@@ -41,6 +41,7 @@ export type StartPipelineRunInput = {
   modelOverrides?: PelagoPipelineModelOverride[]
   maxTotalCostUsdOverride?: number | null
   a2aCallerTokenId?: string | null
+  a2aMessageId?: string
 }
 
 export type PelagoPipelineEngineDeps = {

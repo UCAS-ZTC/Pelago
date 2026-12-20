@@ -1,6 +1,7 @@
 // Pelago (Built on Orca) packaging overrides for unsigned Windows self-builds published to UCAS-ZTC/Pelago.
 // Activated only when ZTC_ORCA_RELEASE=1 so upstream scripts and local dev builds stay unaffected.
 
+const { resolve } = require('node:path')
 const { isWindowsArm64Build } = require('./windows-package-architecture.cjs')
 
 const ZTC_RELEASE_OWNER = process.env.ZTC_RELEASE_OWNER?.trim() || 'UCAS-ZTC'
@@ -64,6 +65,9 @@ function applyZtcElectronBuilderOverrides(config) {
     },
     nsis: {
       ...config.nsis,
+      ...(applyWinProductName && process.platform === 'win32'
+        ? { include: resolve(__dirname, 'nsis', 'pelago-installer.nsh') }
+        : {}),
       artifactName: getPelagoWindowsInstallerArtifactName(process.env),
       shortcutName: 'Pelago',
       uninstallDisplayName: 'Pelago'

@@ -40,6 +40,7 @@ export function usePelagoPipelinesData(options?: {
     hostId: ExecutionHostId
     pipelines: PelagoPipelineDefinition[]
     runs: PelagoPipelineRun[]
+    totalRuns?: number
     unsupported: boolean
     error: string | null
   }>({ hostId, pipelines: [], runs: [], unsupported: false, error: null })
@@ -74,6 +75,7 @@ export function usePelagoPipelinesData(options?: {
             hostId: callHostId,
             pipelines: pipesRes.pipelines,
             runs: runsRes.runs,
+            totalRuns: runsRes.total,
             unsupported: false,
             error: null
           })
@@ -125,6 +127,7 @@ export function usePelagoPipelinesData(options?: {
   return {
     pipelines: sameHost ? dataState.pipelines : [],
     runs: sameHost ? dataState.runs : [],
+    totalRuns: sameHost ? dataState.totalRuns : undefined,
     loading,
     unsupported: sameHost ? dataState.unsupported : false,
     error: sameHost ? dataState.error : null,

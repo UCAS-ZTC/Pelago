@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // UI regression tests for Pelago v0.1.20 Event Rules & Local Webhook fixes: P0-11, P1-32, and P1-3.
 import { useState } from 'react'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type {
   ZtcEventRoute,
@@ -49,6 +49,51 @@ afterEach(() => {
 })
 
 describe('Pelago v0.1.20 Event Rules & Local Webhook UI Fixes', () => {
+  it('does not display a late trace under another event or reopen it after replay', async () => {
+    const trace = (id: string) => ({
+      trace: {
+        correlationId: id,
+        dispatches: [],
+        events: [
+          {
+            eventId: id,
+            correlationId: id,
+            source: `source-${id}`,
+            rootKey: id,
+            depth: 0,
+            type: 'custom',
+            occurredAt: Date.now(),
+            payload: {},
+            result: {}
+          }
+        ]
+      }
+    })
+    const older = Promise.withResolvers<ReturnType<typeof trace>>()
+    const replay = Promise.withResolvers<{ event: { correlationId: string } }>()
+    uiMocks.getTrace.mockReturnValueOnce(older.promise).mockResolvedValueOnce(trace('current'))
+    uiMocks.replayEvent.mockReturnValueOnce(replay.promise)
+    const onReplayed = vi.fn()
+    const sheet = (id: string | null) => (
+      <ZtcEventTraceSheet correlationId={id} onClose={vi.fn()} onReplayed={onReplayed} />
+    )
+    const view = render(sheet('older'))
+    view.rerender(sheet('current'))
+    expect(await screen.findByText('source-current')).toBeTruthy()
+    await act(async () => {
+      older.resolve(trace('older'))
+      await older.promise
+    })
+    expect(screen.queryByText('source-older')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Replay' }))
+    view.rerender(sheet(null))
+    await act(async () => {
+      replay.resolve({ event: { correlationId: 'late' } })
+      await replay.promise
+    })
+    expect(onReplayed).not.toHaveBeenCalled()
+  })
+
   it('[P0-11] renders workspace selector, subfolder cwd, and timeout inputs for run_command action', () => {
     const onChange = vi.fn()
     render(

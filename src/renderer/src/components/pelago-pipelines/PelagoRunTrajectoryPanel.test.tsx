@@ -49,6 +49,7 @@ vi.mock('./pelago-pipelines-client', () => ({
 import { PelagoRunStepTimeline } from './PelagoRunStepTimeline'
 import { PelagoRunTrajectoryActions } from './PelagoRunTrajectoryActions'
 import { PelagoRunTrajectoryPanel } from './PelagoRunTrajectoryPanel'
+import { formatPipelineRunReportJson, formatPipelineRunReportMarkdown } from './pelago-pipeline-run-export'
 
 function makeRun(
   runId: string,
@@ -100,6 +101,76 @@ afterEach(() => {
 })
 
 describe('PelagoRunTrajectoryPanel & Actions (D-01, D-04, D-14)', () => {
+  it('shows an orphaned waiting gate on an old canceled run as closed without altering the audit data', () => {
+    const run = makeRun('run-1', 'canceled', { createdAt: 1000, errorMessage: 'Canceled by owner.' })
+    const step = makeStep({
+      nodeKind: 'gate_step',
+      status: 'input-required',
+      gateResult: {
+        gateKind: 'human_approval',
+        passed: false,
+        reason: 'Awaiting human approval: Review',
+        evaluatedAt: 2000
+      },
+      output: { passed: false, reason: 'Awaiting human approval: Review' }
+    })
+    mocks.detailByRunId.set(run.runId, { run, steps: [step], artifacts: [] })
+    render(
+      <PelagoRunTrajectoryPanel
+        runs={[run]} selectedRunId={run.runId} bots={[]} hostId="local"
+        target={{ kind: 'local' }} offline={false} onSelectRun={vi.fn()}
+        onOpenEval={vi.fn()} onInspectEvidence={vi.fn()} onMutated={vi.fn()}
+      />
+    )
+    expect(screen.queryByText(/Awaiting human approval/i)).toBeNull()
+    const markdown = formatPipelineRunReportMarkdown(run, [step], [])
+    expect(markdown).not.toMatch(/input-required|PENDING|Awaiting human approval/)
+    expect(JSON.parse(formatPipelineRunReportJson(run, [step])).steps[0].status).toBe('input-required')
+  })
+
+  it('distinguishes retries of the same iteration and selects a newly started attempt', () => {
+    const first = makeStep({ status: 'failed', output: { summary: 'Initial result' } })
+    const second = makeStep({ stepExecId: 's2', status: 'failed' })
+    const third = makeStep({ stepExecId: 's3', output: { summary: 'Latest result' } })
+    const props = { bots: [], onInspectEvidence: vi.fn() }
+    const { rerender } = render(<PelagoRunStepTimeline steps={[first, second]} {...props} />)
+    const attempts = screen.getAllByRole('button', { name: /Iter 1/ })
+    fireEvent.click(attempts[0]!)
+    expect(screen.getByText('Initial result')).toBeTruthy()
+    rerender(<PelagoRunStepTimeline steps={[first, second, third]} {...props} />)
+    expect(screen.getByText('Latest result')).toBeTruthy()
+    expect(attempts[0]!.textContent).not.toBe(attempts[1]!.textContent)
+  })
+
+  it('prefers a saved decision to an outdated waiting code and output', () => {
+    const step = makeStep({
+      nodeKind: 'gate_step',
+      gateResult: {
+        gateKind: 'human_approval', decision: 'approved', passed: true, reason: 'Approved',
+        reasonCode: 'awaiting_approval', reasonParams: { title: 'Review' }, evaluatedAt: 2500
+      },
+      output: { passed: false, reason: 'Awaiting human approval: Review' }
+    })
+    render(<PelagoRunStepTimeline steps={[step]} bots={[]} onInspectEvidence={vi.fn()} />)
+    expect(screen.queryByText(/Awaiting human approval/i)).toBeNull()
+    expect(screen.getByText('Approved')).toBeTruthy()
+    const md = formatPipelineRunReportMarkdown(makeRun('run-1', 'completed', {createdAt: 1000}), [step], [])
+    expect(md).toContain('"passed": true')
+  })
+
+  it('does not report a canceled approval as a failed or outstanding check', () => {
+    const step = makeStep({
+      nodeKind: 'gate_step', status: 'canceled', errorMessage: 'Canceled by owner',
+      gateResult: {
+        gateKind: 'human_approval', passed: false, reason: 'Awaiting human approval: Review', evaluatedAt: 2000
+      },
+      output: { passed: false, reason: 'Awaiting human approval: Review' }
+    })
+    const md = formatPipelineRunReportMarkdown(makeRun('run-1', 'canceled', {createdAt: 1000}), [step], [])
+    expect(md).not.toMatch(/FAIL|Awaiting human approval/)
+    expect(md).toContain('Canceled by owner')
+  })
+
   it('[P0 D-01] uses distinct React keys for Actions and Timeline and renders only one toolbar targeting the active run on switch', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
     const activeRun = makeRun('run-active', 'working')

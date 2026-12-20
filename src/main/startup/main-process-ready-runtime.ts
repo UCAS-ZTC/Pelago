@@ -282,6 +282,18 @@ export async function initializeReadyRuntimeServices(): Promise<void> {
     await refuseRealtimeSchedulingUnderZeroRtTime()
   }
   await codexRolloutReady
+  // Core services share one lifetime. A broken disposer must not prevent
+  // unrelated stores and watchers from finishing their own cleanup.
+  const cleanups: (() => void)[] = []
+  app.once('will-quit', () => {
+    for (const cleanup of cleanups.splice(0)) {
+      try {
+        cleanup()
+      } catch (error) {
+        console.error('[startup] Desktop core shutdown cleanup failed', error)
+      }
+    }
+  })
   await composeDesktopCore(state.core, {
     store,
     paths: {
@@ -290,6 +302,6 @@ export async function initializeReadyRuntimeServices(): Promise<void> {
       isPackaged: app.isPackaged
     },
     native: desktopCoreNative(store),
-    registerCleanup: (cleanup) => app.once('will-quit', cleanup)
+    registerCleanup: (cleanup) => cleanups.push(cleanup)
   })
 }

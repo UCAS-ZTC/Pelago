@@ -90,16 +90,25 @@ export function useZtcCards(options?: {
   const [loading, setLoading] = useState(enabled)
   const [error, setError] = useState<string | null>(null)
   const seqRef = useRef(0)
-  const activeHostIdRef = useRef(hostId)
+  const scope = JSON.stringify([hostId, envId, botId, includeShared, tag])
+  const [previousScope, setPreviousScope] = useState(scope)
+  if (previousScope !== scope) {
+    setPreviousScope(scope)
+    setCards([])
+    setError(null)
+    setLoading(enabled)
+  }
+  const activeScope = useRef<string | null>(null)
   useLayoutEffect(() => {
-    activeHostIdRef.current = hostId
-  }, [hostId])
+    seqRef.current += 1
+    activeScope.current = enabled ? scope : null
+    return () => {
+      activeScope.current = null
+    }
+  }, [scope, enabled])
 
   const refresh = useCallback(async () => {
-    if (!enabled || activeHostIdRef.current !== hostId) {
-      if (!enabled) {
-        setLoading(false)
-      }
+    if (!enabled || activeScope.current !== scope) {
       return
     }
     const seq = ++seqRef.current
@@ -114,31 +123,32 @@ export function useZtcCards(options?: {
             },
             target
           )
-          if (seq !== seqRef.current || activeHostIdRef.current !== hostId) {
+          if (seq !== seqRef.current || activeScope.current !== scope) {
             return
           }
           setCards(result.cards)
           setError(null)
         } catch (err) {
-          if (seq !== seqRef.current || activeHostIdRef.current !== hostId) {
+          if (seq !== seqRef.current || activeScope.current !== scope) {
             return
           }
           setError(err instanceof Error ? err.message : 'Failed to load dashboard cards.')
         }
       },
       () => {
-        if (seq === seqRef.current && activeHostIdRef.current === hostId) {
+        if (seq === seqRef.current && activeScope.current === scope) {
           setLoading(false)
         }
       }
     )
-  }, [botId, enabled, hostId, includeShared, tag, target])
+  }, [botId, enabled, includeShared, scope, tag, target])
 
   useEffect(() => {
-    void refresh()
     if (!enabled) {
+      setLoading(false)
       return undefined
     }
+    void refresh()
     return onBotsChanged(() => void refresh(), hostId, {
       kinds: ['cards']
     })

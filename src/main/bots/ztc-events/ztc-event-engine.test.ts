@@ -55,6 +55,18 @@ describe('ZtcEventEngine & matcher invariants', () => {
     }
   })
 
+  it('reports retained and filtered event counts independently of the latest 50 entries', async () => {
+    const { engine } = setupHarness()
+    for (let i = 0; i < 55; i++) {
+      await engine.emit({ type: i < 3 ? 'first' : 'other', source: 'test' })
+    }
+    const page = await engine.listEventPage({ limit: 50 })
+    expect(page.events).toHaveLength(50)
+    expect(page.total).toBe(55)
+    expect((await engine.listEventPage({ type: 'first', limit: 1 })).total).toBe(3)
+    expect(await engine.listEventPage({ type: 'none' })).toEqual({ events: [], total: 0 })
+  })
+
   it('extracts trailing orca-result JSON blocks and blocks prototype path traversal', () => {
     const text = [
       'Early output:',

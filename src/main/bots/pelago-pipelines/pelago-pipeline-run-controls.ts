@@ -53,12 +53,16 @@ export async function resumePipelineRun(
     if (await expireApprovalRunIfTimedOut(ctx, run, ts)) {
       throw new Error('Human approval gate timed out and the run has failed.')
     }
-    throw new Error('This run is awaiting explicit human gate approval; use decideGate instead of resume.')
+    throw new Error(
+      'This run is awaiting explicit human gate approval; use decideGate instead of resume.'
+    )
   }
   if (run.cursor.pendingGateStepExecId) {
     const gateStep = await store.getStepExecution(run.cursor.pendingGateStepExecId)
     if (gateStep?.gateResult?.gateKind === 'human_approval') {
-      throw new Error('This run is awaiting explicit human gate approval; use decideGate instead of resume.')
+      throw new Error(
+        'This run is awaiting explicit human gate approval; use decideGate instead of resume.'
+      )
     }
     return decidePipelineGate(ctx, runId, 'approved', note)
   }
@@ -76,14 +80,38 @@ export async function resumePipelineRun(
   )
   const claimed = await ctx.withAdmitLock(async () => {
     await assertPipelineConcurrencyForResume(store, def)
-    return store.updateRunState(run.runId, ['input-required'], {
-      status: 'working',
-      pausedReason: null,
-      pauseRequested: false,
-      cursor: nextCursor,
-      startedAt: run.startedAt ?? ts,
-      updatedAt: ts
-    })
+    return (
+      await store.commitRunTransition({
+        from: ['input-required'],
+        patch: {
+          status: 'working',
+          pausedReason: null,
+          pauseRequested: false,
+          cursor: nextCursor,
+          startedAt: run.startedAt ?? ts,
+          updatedAt: ts
+        },
+        event: {
+          eventId: `ptraj_${randomUUID().slice(0, 12)}`,
+          runId,
+          stepExecId: null,
+          nodeId: escalatedLoopId ?? nextCursor.activeNodeId ?? null,
+          iteration:
+            shouldRetryLoop && escalatedLoopId ? nextCursor.loopIterations[escalatedLoopId] : null,
+          kind: 'run_resumed',
+          summary: shouldRetryLoop
+            ? `Feedback & Retry loop pass: ${nextCursor.lastFeedback?.slice(0, 140) ?? ''}`
+            : trimmedNote
+              ? `Resumed with note: ${trimmedNote.slice(0, 160)}`
+              : 'Resumed run',
+          data: {
+            ...(trimmedNote ? { note: trimmedNote } : {}),
+            ...(shouldRetryLoop ? { mode: 'retry', loopNodeId: escalatedLoopId } : {})
+          },
+          createdAt: ts
+        }
+      })
+    )?.run
   })
   if (!claimed) {
     return store.getRun(run.runId)
@@ -91,24 +119,6 @@ export async function resumePipelineRun(
   if (prevProposalId) {
     await ctx.deps.settleApprovalProposal?.(prevProposalId, 'approved', note).catch(() => undefined)
   }
-  await store.appendTrajectory({
-    eventId: `ptraj_${randomUUID().slice(0, 12)}`,
-    runId: claimed.runId,
-    stepExecId: null,
-    nodeId: escalatedLoopId ?? claimed.cursor.activeNodeId ?? null,
-    iteration: shouldRetryLoop && escalatedLoopId ? nextCursor.loopIterations[escalatedLoopId] : null,
-    kind: 'run_resumed',
-    summary: shouldRetryLoop
-      ? `Feedback & Retry loop pass: ${nextCursor.lastFeedback?.slice(0, 140) ?? ''}`
-      : trimmedNote
-        ? `Resumed with note: ${trimmedNote.slice(0, 160)}`
-        : 'Resumed run',
-    data: {
-      ...(trimmedNote ? { note: trimmedNote } : {}),
-      ...(shouldRetryLoop ? { mode: 'retry', loopNodeId: escalatedLoopId } : {})
-    },
-    createdAt: ts
-  })
   ctx.launchRun(claimed, applyPersistedCostCapForResume(def, claimed), false, true)
   return claimed
 }
@@ -139,40 +149,32 @@ export async function decidePipelineGate(
 
   if (stepExecId) {
     const step = await store.getStepExecution(stepExecId)
-    if (step) {
-      await store.updateStepExecutionStatus(stepExecId, ['input-required', 'failed'], {
-        status: decision === 'approved' ? 'completed' : 'failed',
-        gateResult: {
-          ...(step.gateResult ?? { gateKind: 'human_approval', reason: '', evaluatedAt: ts }),
-          passed: decision === 'approved',
-          decision,
-          ...(note?.trim() ? { decisionNote: note.trim() } : {}),
-          reason:
-            decision === 'approved'
-              ? `Approved${note?.trim() ? `: ${note.trim()}` : ''}`
-              : `Rejected${note?.trim() ? `: ${note.trim()}` : ''}`,
-          evaluatedAt: ts
-        },
-        finishedAt: ts,
-        updatedAt: ts
-      })
-      if (decision === 'approved') {
-        const enclosingLoop = def ? findEnclosingLoopId(def.rootNode, step.nodeId) : null
-        if (enclosingLoop) {
-          const done = nextCursor.completedLoopChildIds?.[enclosingLoop] ?? []
-          if (!done.includes(step.nodeId)) {
-            nextCursor.completedLoopChildIds = {
-              ...nextCursor.completedLoopChildIds,
-              [enclosingLoop]: [...done, step.nodeId]
-            }
+    if (!step || step.runId !== runId) {
+      throw new Error('Pending gate step is missing or belongs to a different run.')
+    }
+    if (decision === 'approved') {
+      const enclosingLoop = def ? findEnclosingLoopId(def.rootNode, step.nodeId) : null
+      if (enclosingLoop) {
+        const done = nextCursor.completedLoopChildIds?.[enclosingLoop] ?? []
+        if (!done.includes(step.nodeId)) {
+          nextCursor.completedLoopChildIds = {
+            ...nextCursor.completedLoopChildIds,
+            [enclosingLoop]: [...done, step.nodeId]
           }
-        } else if (!nextCursor.completedNodeIds.includes(step.nodeId)) {
-          nextCursor.completedNodeIds.push(step.nodeId)
         }
+      } else if (!nextCursor.completedNodeIds.includes(step.nodeId)) {
+        nextCursor.completedNodeIds.push(step.nodeId)
       }
     }
   }
 
+  const gate = stepExecId
+    ? {
+        decision,
+        note: note?.trim(),
+        reason: `${decision === 'approved' ? 'Approved' : 'Rejected'}${note?.trim() ? `: ${note.trim()}` : ''}`
+      }
+    : undefined
   nextCursor.pendingGateStepExecId = null
   nextCursor.pendingGateNodeId = null
   nextCursor.pendingApprovalProposalId = null
@@ -192,14 +194,33 @@ export async function decidePipelineGate(
     await ctx.awaitInactiveRun(runId)
     const claimed = await ctx.withAdmitLock(async () => {
       await assertPipelineConcurrencyForResume(store, def)
-      return store.updateRunState(runId, ['input-required'], {
-        status: 'working',
-        pausedReason: null,
-        pauseRequested: false,
-        cursor: finalCursor,
-        startedAt: run.startedAt ?? ts,
-        updatedAt: ts
-      })
+      return (
+        await store.commitRunTransition({
+          from: ['input-required'],
+          patch: {
+            status: 'working',
+            pausedReason: null,
+            pauseRequested: false,
+            cursor: finalCursor,
+            startedAt: run.startedAt ?? ts,
+            updatedAt: ts
+          },
+          event: {
+            eventId: `ptraj_${randomUUID().slice(0, 12)}`,
+            runId,
+            stepExecId: stepExecId ?? null,
+            nodeId: run.cursor.pendingGateNodeId ?? run.cursor.activeNodeId ?? null,
+            iteration: null,
+            kind: 'run_resumed',
+            summary: note?.trim()
+              ? `Gate approved: ${note.trim().slice(0, 160)}`
+              : 'Gate approved by owner',
+            data: { decision: 'approved', ...(note?.trim() ? { note: note.trim() } : {}) },
+            createdAt: ts
+          },
+          gate
+        })
+      )?.run
     })
     if (!claimed) {
       return store.getRun(runId)
@@ -209,50 +230,43 @@ export async function decidePipelineGate(
         .settleApprovalProposal?.(prevProposalId, 'approved', note)
         .catch(() => undefined)
     }
-    await store.appendTrajectory({
-      eventId: `ptraj_${randomUUID().slice(0, 12)}`,
-      runId,
-      stepExecId: stepExecId ?? null,
-      nodeId: run.cursor.pendingGateNodeId ?? run.cursor.activeNodeId ?? null,
-      iteration: null,
-      kind: 'run_resumed',
-      summary: note?.trim()
-        ? `Gate approved: ${note.trim().slice(0, 160)}`
-        : 'Gate approved by owner',
-      data: { decision: 'approved', ...(note?.trim() ? { note: note.trim() } : {}) },
-      createdAt: ts
-    })
     ctx.launchRun(claimed, applyPersistedCostCapForResume(def, claimed), false, true)
     return claimed
   }
 
   clearEscalatedLoopCursor(nextCursor)
   const errMsg = note?.trim() ? `Gate rejected: ${note.trim()}` : 'Gate rejected by owner.'
-  const rejected = await store.updateRunState(runId, ['input-required'], {
-    status: 'failed',
-    pausedReason: null,
-    cursor: nextCursor,
-    errorMessage: errMsg,
-    settledAt: ts,
-    updatedAt: ts
-  })
+  const rejected = (
+    await store.commitRunTransition({
+      from: ['input-required'],
+      patch: {
+        status: 'failed',
+        pausedReason: null,
+        cursor: nextCursor,
+        errorMessage: errMsg,
+        settledAt: ts,
+        updatedAt: ts
+      },
+      event: {
+        eventId: `ptraj_${randomUUID().slice(0, 12)}`,
+        runId,
+        stepExecId: stepExecId ?? null,
+        nodeId: run.cursor.pendingGateNodeId ?? run.cursor.activeNodeId ?? null,
+        iteration: null,
+        kind: 'run_settled',
+        summary: errMsg,
+        data: { status: 'failed', decision: 'rejected' },
+        createdAt: ts
+      },
+      gate
+    })
+  )?.run
   if (rejected) {
     if (prevProposalId) {
       await ctx.deps
         .settleApprovalProposal?.(prevProposalId, 'rejected', note)
         .catch(() => undefined)
     }
-    await store.appendTrajectory({
-      eventId: `ptraj_${randomUUID().slice(0, 12)}`,
-      runId,
-      stepExecId: stepExecId ?? null,
-      nodeId: run.cursor.pendingGateNodeId ?? run.cursor.activeNodeId ?? null,
-      iteration: null,
-      kind: 'run_settled',
-      summary: errMsg,
-      data: { status: 'failed', decision: 'rejected' },
-      createdAt: ts
-    })
     ctx.deps.notifyChanged()
     if (!rejected.dryRunSinks) {
       await ctx.deps.emitEvent({
