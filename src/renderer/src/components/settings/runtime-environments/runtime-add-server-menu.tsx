@@ -17,6 +17,9 @@ export function RuntimeAddServerMenu(): React.JSX.Element {
   const t = useTranslate()
   const { setDialog, addButtonRef } = useRuntimeServersPage()
   const openSettingsTarget = useAppStore((state) => state.openSettingsTarget)
+  const cloudCompatEnabled = useAppStore(
+    (state) => state.settings?.pelagoCloudCompatEnabled === true
+  )
   const canInstall = getManagedOrcadApi() !== undefined
   const label = t('auto.components.settings.serverList.addServer', 'Add server')
 
@@ -57,19 +60,21 @@ export function RuntimeAddServerMenu(): React.JSX.Element {
             {t('auto.components.settings.serverList.installViaSsh', 'Install via SSH')}
           </DropdownMenuItem>
         ) : null}
-        <DropdownMenuItem
-          onSelect={() =>
-            openSettingsTarget({
-              pane: 'experimental',
-              repoId: null,
-              sectionId: 'ephemeral-vms'
-            })
-          }
-        >
-          <Cloud />
-          {t('auto.components.settings.serverList.cloudVm', 'Cloud VM')}
-          <ArrowUpRight className="ml-auto" />
-        </DropdownMenuItem>
+        {cloudCompatEnabled ? (
+          <DropdownMenuItem
+            onSelect={() =>
+              openSettingsTarget({
+                pane: 'experimental',
+                repoId: null,
+                sectionId: 'ephemeral-vms'
+              })
+            }
+          >
+            <Cloud />
+            {t('auto.components.settings.serverList.cloudVm', 'Cloud VM')}
+            <ArrowUpRight className="ml-auto" />
+          </DropdownMenuItem>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   )

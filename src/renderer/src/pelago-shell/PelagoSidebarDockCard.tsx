@@ -55,7 +55,7 @@ export function PelagoSidebarDockCard({
           className="inline-flex h-6 min-w-0 flex-1 cursor-pointer items-center gap-1 rounded-lg px-1 text-2xs font-medium whitespace-nowrap text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
           <Gauge className="size-3 shrink-0 text-primary" aria-hidden />
-          <span className="truncate">{t('pelago.quotaBar.modelFabric', 'Model Fabric')}</span>
+          <span className="truncate">{t('pelago.quotaBar.modelFabric', 'Model Routing Center')}</span>
         </button>
 
         <PelagoStatusBarModeMenu

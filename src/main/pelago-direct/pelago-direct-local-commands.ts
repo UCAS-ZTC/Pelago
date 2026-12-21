@@ -29,6 +29,7 @@ export const PELAGO_DIRECT_HELP_TEXT = [
   '**Pelago Direct — Commands & Capabilities**',
   '',
   '- `/help` — Show this command reference locally (zero tokens).',
+  '- `/pipeline [list|run <id> [key=value ...]|status [runId]|pause|resume|approve|reject|cancel]` — Control SOP pipelines directly from chat (zero tokens).',
   '- `/clear` — Clear conversation context and start fresh in this chat.',
   '- `/mcp` — Inspect connected Host & Bot-private MCP servers or reconnect them.',
   '- `@mentions` — Mention workspace files or another bot directly in your message.',
@@ -43,7 +44,7 @@ export function isPelagoDirectHelpCommand(
   return text.trim().toLowerCase() === '/help' && !blocks.some((b) => b.type === 'image-ref')
 }
 
-export function emitPelagoDirectLocalHelpTurn(args: {
+export function emitPelagoDirectLocalReplyTurn(args: {
   sessionId: string
   turnId: string
   turnIdentity: ReturnType<typeof buildDirectJournalIdentity>
@@ -52,14 +53,20 @@ export function emitPelagoDirectLocalHelpTurn(args: {
   startedAt: number
   requestedAt: number
   sink: StructuredAgentSessionEventSink
+  replyText: string
+  itemPrefix?: string
 }): void {
   args.sink.appendItem(
-    buildDirectJournalIdentity('pelago-direct', args.sessionId, `pd-help:${randomUUID()}`),
+    buildDirectJournalIdentity(
+      'pelago-direct',
+      args.sessionId,
+      `${args.itemPrefix ?? 'pd-local'}:${randomUUID()}`
+    ),
     {
       kind: 'message',
       role: 'assistant',
       state: 'completed',
-      blocks: [{ type: 'text', text: PELAGO_DIRECT_HELP_TEXT }]
+      blocks: [{ type: 'text', text: args.replyText }]
     },
     { turnScope: args.turnScope }
   )
@@ -80,6 +87,23 @@ export function emitPelagoDirectLocalHelpTurn(args: {
     { turnScope: args.turnScope }
   )
   args.sink.publish()
+}
+
+export function emitPelagoDirectLocalHelpTurn(args: {
+  sessionId: string
+  turnId: string
+  turnIdentity: ReturnType<typeof buildDirectJournalIdentity>
+  turnScope: AgentJournalTurnScope
+  userItemId: string
+  startedAt: number
+  requestedAt: number
+  sink: StructuredAgentSessionEventSink
+}): void {
+  emitPelagoDirectLocalReplyTurn({
+    ...args,
+    replyText: PELAGO_DIRECT_HELP_TEXT,
+    itemPrefix: 'pd-help'
+  })
 }
 
 /**
@@ -153,7 +177,7 @@ export type PelagoDirectAttachedFilesCache = {
   files: Set<string>
 }
 
-/** Clamps non-owner turns strictly to `'ask'` so untrusted senders can never auto-approve edits. */
+/** Clamps non-owner or paused-bot turns strictly to `'ask'` so untrusted/paused actors never auto-approve edits. */
 export function resolveLiveDirectPermissionMode(input: {
   permissionChoice: AgentChatPermissionChoice
   getPermissionChoice?: () => AgentChatPermissionChoice
@@ -162,6 +186,9 @@ export function resolveLiveDirectPermissionMode(input: {
   fallbackBot: Bot | null
 }): PelagoDirectPermissionMode {
   const liveBot = input.readBot ? input.readBot() : input.fallbackBot
+  if (liveBot?.paused) {
+    return 'ask'
+  }
   const liveActsForOwner = input.readActsForOwner ? input.readActsForOwner() : liveBot === null
   if (!liveActsForOwner) {
     return 'ask'

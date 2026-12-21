@@ -181,12 +181,16 @@ function PelagoPipelinesWorkspace({
   })
 
   const handleTriggerRun = (pipe: PelagoPipelineDefinition, initialWorktreeId?: string | null) => {
+    const resolvedWorktreeId =
+      initialWorktreeId !== undefined
+        ? initialWorktreeId
+        : (pipe.defaultWorktreeId ?? pipe.schedule?.worktreeId ?? null)
     const vars = extractPipelineInputVariables(pipe.rootNode, pipe.defaultState)
     if (vars.length > 0) {
-      setRunInputRequest({ pipeline: pipe, initialWorktreeId })
+      setRunInputRequest({ pipeline: pipe, initialWorktreeId: resolvedWorktreeId })
       return
     }
-    void handleRunPipeline(pipe, {}, initialWorktreeId)
+    void handleRunPipeline(pipe, {}, resolvedWorktreeId)
   }
 
   if (unsupported) {

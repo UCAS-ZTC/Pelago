@@ -99,7 +99,7 @@ export function PelagoStatsFinopsSection({
                 'ztc.finops.upgradeRequired',
                 'This remote host needs Pelago v0.0.4 or newer to view model FinOps.'
               )
-            : msg || t('pelago.stats.finopsLoadFailed', 'Could not load Model Fabric FinOps.')
+            : msg || t('pelago.stats.finopsLoadFailed', 'Could not load Model Routing Center FinOps.')
         )
       } finally {
         if (mountedRef.current && seqRef.current === seq) {
@@ -155,7 +155,7 @@ export function PelagoStatsFinopsSection({
           <p className="text-xs text-muted-foreground">
             {t(
               'pelago.stats.finopsSubtitle',
-              'Live Pelago Direct & Model Fabric call volume, token usage, API spend, and routing savings.'
+              'Live Pelago Direct & Model Routing Center call volume, token usage, API spend, and routing savings.'
             )}
           </p>
         </div>
@@ -363,7 +363,7 @@ export function PelagoStatsFinopsSection({
                   <p className="py-2 text-xs text-muted-foreground">
                     {t(
                       'pelago.stats.byEmployeeEmpty',
-                      'Per-employee metrics appear here as employees complete Model Fabric turns.'
+                      'Per-employee metrics appear here as employees complete Model Routing Center turns.'
                     )}
                   </p>
                 ) : (

@@ -268,7 +268,7 @@ export default function ZtcDashboardPage(): React.JSX.Element {
                   onOpenTemplates={() => openModal('bot-templates')}
                   onOpenFolder={() =>
                     openModal('add-repo', {
-                      entryRequest: { hostId: activeHost.hostId, kind: 'pick' }
+                      entryRequest: { id: Date.now(), hostId: activeHost.hostId, kind: 'open' }
                     })
                   }
                   onToggleOverview={() => state.setShowOverview((prev) => !prev)}

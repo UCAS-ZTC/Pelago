@@ -209,6 +209,13 @@ export function mergeBranchCursorDelta(
       target.completedLoopChildIds = { ...target.completedLoopChildIds, [loopId]: merged }
     }
   }
+  if (initial.completedLoopChildIds && target.completedLoopChildIds) {
+    for (const loopId of Object.keys(initial.completedLoopChildIds)) {
+      if (isSafeParallelKey(loopId) && !(branch.completedLoopChildIds && Object.hasOwn(branch.completedLoopChildIds, loopId))) {
+        delete target.completedLoopChildIds[loopId]
+      }
+    }
+  }
   for (const [k, v] of Object.entries(branch.loopIterations)) {
     if (
       isSafeParallelKey(k) &&
@@ -217,10 +224,22 @@ export function mergeBranchCursorDelta(
       target.loopIterations[k] = v
     }
   }
+  for (const k of Object.keys(initial.loopIterations)) {
+    if (isSafeParallelKey(k) && !Object.hasOwn(branch.loopIterations, k)) {
+      delete target.loopIterations[k]
+    }
+  }
   if (branch.loopExtraIterations) {
     for (const [k, v] of Object.entries(branch.loopExtraIterations)) {
       if (isSafeParallelKey(k) && initial.loopExtraIterations?.[k] !== v) {
         target.loopExtraIterations = { ...target.loopExtraIterations, [k]: v }
+      }
+    }
+  }
+  if (initial.loopExtraIterations && target.loopExtraIterations) {
+    for (const k of Object.keys(initial.loopExtraIterations)) {
+      if (isSafeParallelKey(k) && !(branch.loopExtraIterations && Object.hasOwn(branch.loopExtraIterations, k))) {
+        delete target.loopExtraIterations[k]
       }
     }
   }

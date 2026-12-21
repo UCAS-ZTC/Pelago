@@ -18,14 +18,14 @@ import { verifyClaimsDeterministically } from '../../pelago-grounding/pelago-gro
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { resolveArtifactSourceInput } from '../pelago-artifacts/pelago-artifact-source-reader'
 import { isPureOwnerEvalReplayRun } from './pelago-pipeline-dryrun-artifacts'
-import type { RemoteStepExecOutcome } from './pelago-pipeline-signals'
+import { isUntrustedEventPipelineRun, type RemoteStepExecOutcome } from './pelago-pipeline-signals'
 
 function scrubRemoteValue(value: unknown, secrets: readonly string[], depth = 6): unknown {
   if (depth < 0) {
     return null
   }
   if (typeof value === 'string') {
-    return scrubDirectToolText(value, secrets)
+    return scrubA2aOutboundText(value, secrets)
   }
   if (Array.isArray(value)) {
     return value.map((item) => scrubRemoteValue(item, secrets, depth - 1))
@@ -33,7 +33,7 @@ function scrubRemoteValue(value: unknown, secrets: readonly string[], depth = 6)
   if (value && typeof value === 'object') {
     const out: Record<string, unknown> = {}
     for (const [k, v] of Object.entries(value)) {
-      if (k !== '__proto__' && k !== 'constructor' && k !== 'prototype') {
+      if (k !== '__proto__' && k !== 'constructor' && k !== 'prototype' && k !== 'absolutePath') {
         out[k] = scrubRemoteValue(v, secrets, depth - 1)
       }
     }
@@ -128,6 +128,23 @@ function decodeA2aTaskPayload(
 }
 
 /** Dispatches a `remote_agent_step` to a registered A2A peer and optionally grounds claims locally at 0 tokens. */
+function canonicalizeJson(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(canonicalizeJson)
+  }
+  if (value && typeof value === 'object') {
+    const sorted: Record<string, unknown> = {}
+    for (const key of Object.keys(value as Record<string, unknown>).sort()) {
+      const entry = (value as Record<string, unknown>)[key]
+      if (entry !== undefined) {
+        sorted[key] = canonicalizeJson(entry)
+      }
+    }
+    return sorted
+  }
+  return value
+}
+
 export async function runPelagoRemoteAgentStep(args: {
   runtime: OrcaRuntimeService
   run: PelagoPipelineRun
@@ -139,9 +156,9 @@ export async function runPelagoRemoteAgentStep(args: {
   signal: AbortSignal
 }): Promise<RemoteStepExecOutcome> {
   const { runtime, run, node, prompt, renderedInput, sourcePath, signal } = args
-  if (!run.actsForOwner) {
+  if (!run.actsForOwner || isUntrustedEventPipelineRun(run)) {
     throw new Error(
-      `External pipeline run cannot dispatch outbound remote A2A step "${node.title}".`
+      `External or untrusted pipeline run cannot dispatch outbound remote A2A step "${node.title}".`
     )
   }
   const vaultSecrets = await collectActiveModelFabricVaultSecrets().catch(() => [])
@@ -153,11 +170,27 @@ export async function runPelagoRemoteAgentStep(args: {
       : {}
   let peer: Awaited<ReturnType<typeof runtime.pelagoA2a.sendToPeer>>['peer']
   let task: Awaited<ReturnType<typeof runtime.pelagoA2a.sendToPeer>>['task']
+  const remotePayloadDigest = createHash('sha256')
+    .update(
+      JSON.stringify({
+        peerId: node.peerId,
+        skillId: node.skillId,
+        text: safePrompt,
+        data: canonicalizeJson(safeInput)
+      })
+    )
+    .digest('hex')
   try {
-    // A retry gets a fresh stepExecId. Only an actual new loop iteration should
-    // submit a new logical message for this node in the same run.
-    const iterations = Object.entries(run.cursor.loopIterations).sort(([a], [b]) => a < b ? -1 : 1)
-    const digest = createHash('sha256').update(JSON.stringify([run.runId, node.id, iterations])).digest('hex')
+    // Reuse messageId on identical crash/timeout recovery retries; mint a fresh
+    // ID on a new loop iteration, explicit resume from terminal failure, or
+    // changed request payload so peers never replay stale failures or throw 409.
+    const iterations = Object.entries(run.cursor.loopIterations).sort(([a], [b]) =>
+      a < b ? -1 : a > b ? 1 : 0
+    )
+    const resumeGen = run.cursor.resumeGeneration ?? 0
+    const digest = createHash('sha256')
+      .update(JSON.stringify([run.runId, node.id, iterations, resumeGen, remotePayloadDigest]))
+      .digest('hex')
     const sent = await runtime.pelagoA2a.sendToPeer({
       messageId: `msg_${digest}`,
       peerId: node.peerId,
@@ -236,6 +269,7 @@ export async function runPelagoRemoteAgentStep(args: {
         run.initiatedByBotId !== null ||
         (run.triggerKind === 'eval_replay' && !isPureOwnerEvalReplay) ||
         hasAgentTemplatedSourcePath,
+      actsForOwner: run.actsForOwner && !isUntrustedEventPipelineRun(run),
       callerBotId: callerBot?.id ?? run.initiatedByBotId,
       callerBotFolder: callerBot?.folder ?? null,
       includeSharedBrain: false

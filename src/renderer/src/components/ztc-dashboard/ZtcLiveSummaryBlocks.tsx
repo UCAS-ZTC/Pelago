@@ -1,5 +1,5 @@
 // Live built-in Tasks (Bot Items) and Routines (Automations) summary blocks for Hark-style cards.
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { CalendarClock, CheckCircle2, CircleDot, Play } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
@@ -40,14 +40,26 @@ export function ZtcLiveTasksBlock({
   const [showAll, setShowAll] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const seqRef = useRef(0)
+  const mountedRef = useRef(true)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
 
   const refresh = useCallback(async () => {
+    const seq = ++seqRef.current
     const scopedBots = hostId ? bots.filter((b) => b.hostId === hostId) : bots
     const targetBots = botId ? scopedBots.filter((b) => b.id === botId) : scopedBots
     if (targetBots.length === 0) {
-      setRows([])
-      setError(null)
-      setLoading(false)
+      if (mountedRef.current && seq === seqRef.current) {
+        setRows([])
+        setError(null)
+        setLoading(false)
+      }
       return
     }
     await runWithFinally(
@@ -83,6 +95,9 @@ export function ZtcLiveTasksBlock({
           )
           lists.push(...batch)
         }
+        if (!mountedRef.current || seq !== seqRef.current) {
+          return
+        }
         const merged = lists
           .flat()
           .toSorted((a, b) => b.item.lastActivityAt - a.item.lastActivityAt)
@@ -93,7 +108,11 @@ export function ZtcLiveTasksBlock({
             : null
         )
       },
-      () => setLoading(false)
+      () => {
+        if (mountedRef.current && seq === seqRef.current) {
+          setLoading(false)
+        }
+      }
     )
   }, [botId, bots, hostId, t])
 
@@ -125,7 +144,7 @@ export function ZtcLiveTasksBlock({
   if (rows.length === 0) {
     return (
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
-        <CheckCircle2 className="size-3.5 text-ztc-chart-2" />
+        <CheckCircle2 className="size-3.5 shrink-0 text-status-success" />
         <span>{t('ztc.cards.liveTasks.empty', 'No open bot tasks right now.')}</span>
       </div>
     )
@@ -157,20 +176,25 @@ export function ZtcLiveTasksBlock({
               ]
             })
           }
-          className="flex items-center justify-between gap-2 py-1.5 text-left transition-colors hover:bg-muted/40"
+          className="flex items-center justify-between gap-2 rounded-sm py-1.5 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <div className="flex min-w-0 items-center gap-2">
             <CircleDot
+              aria-hidden
               className={
                 item.status === 'needs_you'
-                  ? 'size-3.5 shrink-0 text-ztc-chart-3'
+                  ? 'size-3.5 shrink-0 text-status-warning-text'
                   : 'size-3.5 shrink-0 text-primary'
               }
             />
             <span className="truncate text-xs text-foreground">{item.title}</span>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
-            {!botId ? <Badge variant="referenceLabel">{botName}</Badge> : null}
+            {!botId ? (
+              <Badge variant="referenceLabel" className="max-w-28">
+                <span className="truncate">{botName}</span>
+              </Badge>
+            ) : null}
             <Badge variant={item.status === 'needs_you' ? 'warning' : 'secondary'}>
               {item.status.replace('_', ' ')}
             </Badge>
@@ -213,16 +237,32 @@ export function ZtcLiveRoutinesBlock({
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [runningId, setRunningId] = useState<string | null>(null)
+  const seqRef = useRef(0)
+  const mountedRef = useRef(true)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
 
   const refresh = useCallback(async () => {
+    const seq = ++seqRef.current
     await runWithFinally(
       async () => {
         try {
           const list = await listAutomationsForTarget(target ?? ownBotHost().target)
+          if (!mountedRef.current || seq !== seqRef.current) {
+            return
+          }
           const filtered = botId ? list.filter((entry) => entry.bot?.botId === botId) : list
           setAutomations(filtered.slice(0, limit))
           setError(null)
         } catch (err) {
+          if (!mountedRef.current || seq !== seqRef.current) {
+            return
+          }
           setAutomations([])
           setError(
             err instanceof Error
@@ -231,7 +271,11 @@ export function ZtcLiveRoutinesBlock({
           )
         }
       },
-      () => setLoading(false)
+      () => {
+        if (mountedRef.current && seq === seqRef.current) {
+          setLoading(false)
+        }
+      }
     )
   }, [botId, limit, t, target])
 
@@ -281,7 +325,7 @@ export function ZtcLiveRoutinesBlock({
   }
   if (automations.length === 0) {
     return (
-      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
         <span>{t('ztc.cards.liveRoutines.empty', 'No routines configured yet.')}</span>
         <Button size="xs" variant="outline" onClick={openAutomationsPage}>
           {t('ztc.cards.liveRoutines.openAutomations', 'Open Automations')}
@@ -334,8 +378,8 @@ export function ZtcLiveOverviewGrid({
 }): React.JSX.Element {
   const t = useTranslate()
   return (
-    <div className="grid grid-cols-1 gap-3 @[44rem]/rail-page:grid-cols-2 @[76rem]/rail-page:grid-cols-3">
-      <Card size="sm">
+    <div className="grid grid-cols-1 gap-3 @[44rem]/rail-page:grid-cols-2">
+      <Card size="sm" className="min-w-0 overflow-hidden">
         <CardHeader>
           <CardTitle>{t('ztc.commandCenter.liveTasksTitle', 'Live Bot Tasks')}</CardTitle>
         </CardHeader>
@@ -349,7 +393,7 @@ export function ZtcLiveOverviewGrid({
         </CardContent>
       </Card>
 
-      <Card size="sm">
+      <Card size="sm" className="min-w-0 overflow-hidden">
         <CardHeader>
           <CardTitle>
             {t('ztc.commandCenter.liveRoutinesTitle', 'Live Routines & Automations')}

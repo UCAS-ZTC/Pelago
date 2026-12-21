@@ -48,7 +48,7 @@ function recordDecision(
     },
     // Preserve captured JSON from a real check. Synthetic gate output is
     // restored into stepsById on resume and must match the final decision.
-    ...(result?.capturedJson
+    ...(result?.capturedJson && typeof result.capturedJson === 'object' && !Array.isArray(result.capturedJson)
       ? {}
       : { output: { ...step.output, passed: approved, reason: gate.reason } }),
     feedback: gate.note ?? null,

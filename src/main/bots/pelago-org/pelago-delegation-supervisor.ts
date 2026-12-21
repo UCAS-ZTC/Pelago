@@ -5,8 +5,12 @@ import type {
   PelagoDelegationNotifyPolicy,
   PelagoDelegationRecord
 } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import type { PelagoCodeDeliverySummary } from '../../../shared/ztc-bots/pelago-code-delivery-contract'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
-import { canIssuerDelegateGrant } from '../../../shared/ztc-bots/pelago-org-authority'
+import {
+  canIssuerDelegateGrant,
+  effectiveBotAuthority
+} from '../../../shared/ztc-bots/pelago-org-authority'
 import {
   PELAGO_DEFAULT_DELEGATION_TIMEOUT_MINUTES,
   PELAGO_DEFAULT_MAX_REVISIONS,
@@ -15,6 +19,7 @@ import {
   type PelagoGovernancePolicy
 } from '../../../shared/ztc-bots/pelago-org-schema'
 import { isOrgAncestor, resolveDynamicOrgBotTarget } from '../../../shared/ztc-bots/pelago-org-tree'
+import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
 import { BOT_ORCA_CLI } from '../bot-preamble'
 import {
   actOnPelagoDelegation,
@@ -54,6 +59,14 @@ export type PelagoSupervisorDeps = {
   }) => Promise<unknown>
   notifyChanged: () => void
   now?: () => number
+  botsRoot?: string | null
+  collectVaultSecrets?: () => Promise<readonly string[]>
+  collectCodeDelivery?: (
+    sessionId: string,
+    vaultSecrets: readonly string[],
+    options?: { sinceAt?: number }
+  ) => Promise<PelagoCodeDeliverySummary | null>
+  syncDelegationBriefingCard?: (delegation: PelagoDelegationRecord) => Promise<void>
 }
 
 export class PelagoDelegationSupervisor {
@@ -118,6 +131,9 @@ export class PelagoDelegationSupervisor {
     }
 
     const { policy, defaultTimeoutMinutes } = await this.deps.readPolicy()
+    if (input.issuerBot && !effectiveBotAuthority(input.issuerBot, policy).manageSubordinates) {
+      throw new Error(`${input.issuerBot.name} is not authorized to dispatch subordinate directives.`)
+    }
     const grantScopes = [...new Set(input.grantScopes ?? [])]
     if (input.issuerBot) {
       for (const scope of grantScopes) {
@@ -193,10 +209,18 @@ export class PelagoDelegationSupervisor {
     try {
       sessionId = await this.deps.startSubordinateSession(
         target,
-        buildPelagoDirectivePrompt(created, input.issuerBot)
+        buildPelagoDirectivePrompt(created, input.issuerBot, {
+          useNativeCollabTools: target.agent === 'pelago-direct'
+        })
       )
     } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error)
+      const vaultSecrets = this.deps.collectVaultSecrets
+        ? await this.deps.collectVaultSecrets().catch(() => [])
+        : []
+      const msg = scrubDirectToolText(
+        error instanceof Error ? error.message : String(error),
+        vaultSecrets
+      )
       const failNow = this.now()
       const failed = await store.updateDelegation(
         created.delegationId,
@@ -205,6 +229,7 @@ export class PelagoDelegationSupervisor {
       )
       this.deps.notifyChanged()
       if (failed) {
+        await this.deps.syncDelegationBriefingCard?.(failed).catch(() => undefined)
         await abortBatchSiblingsOnFailFast(
           this.deps,
           failed,
@@ -217,7 +242,6 @@ export class PelagoDelegationSupervisor {
     }
 
     const now = this.now()
-    // CAS on ['assigned'] so a sibling fail_fast_cancel or manual cancel during startSubordinateSession cannot be resurrected.
     const active = await store.updateDelegation(
       created.delegationId,
       { assigneeSessionId: sessionId, status: 'in_progress', lastActivityAt: now },
@@ -228,52 +252,29 @@ export class PelagoDelegationSupervisor {
       await this.deps.cancelSessionTurn?.(sessionId).catch(() => undefined)
       return (await store.getDelegation(created.delegationId)) ?? created
     }
-    if (parent) {
-      await store.touchDelegationActivity(parent.delegationId, now)
-    }
+    if (parent) { await store.touchDelegationActivity(parent.delegationId, now) }
     this.deps.notifyChanged()
+    await this.deps.syncDelegationBriefingCard?.(active).catch(() => undefined)
     await this.deps.emitEvent({
       type: 'delegation.assigned',
       source: input.issuerBot ? `bot:${input.issuerBot.id}` : 'owner',
       subject: active.delegationId,
       actorBotId: input.issuerBot?.id,
-      payload: {
-        delegationId: active.delegationId,
-        batchId: active.batchId,
-        assigneeBotId: target.id,
-        assigneeName: target.name,
-        title: active.title
-      },
+      payload: { delegationId: active.delegationId, batchId: active.batchId, assigneeBotId: target.id, assigneeName: target.name, title: active.title },
       result: { status: 'in_progress', delegationId: active.delegationId }
     })
     return active
   }
 
   /** Explicit subordinate completion report (`orca bot report`). */
-  async report(input: {
-    callerBot: Bot | null
-    callerSessionId?: string
-    delegationId?: string
-    summary: string
-    result?: Record<string, unknown>
-  }): Promise<PelagoDelegationRecord> {
+  async report(input: { callerBot: Bot | null; callerSessionId?: string; delegationId?: string; summary: string; result?: Record<string, unknown> }): Promise<PelagoDelegationRecord> {
     const store = this.deps.store()
     const lookup = input.delegationId
       ? await store.getDelegation(input.delegationId)
-      : input.callerSessionId
-        ? await store.findActiveDelegationBySession(input.callerSessionId)
-        : null
-    if (!lookup) {
-      throw new Error('No active delegation found for this report.')
-    }
+      : input.callerSessionId ? await store.findActiveDelegationBySession(input.callerSessionId) : null
+    if (!lookup) { throw new Error('No active delegation found for this report.') }
     return this.withKeyLock(`del:${lookup.delegationId}`, () =>
-      reportPelagoDelegationLocked(
-        this.deps,
-        this.now(),
-        this.reportedMidTurnSessions,
-        lookup.delegationId,
-        input
-      )
+      reportPelagoDelegationLocked(this.deps, this.now(), this.reportedMidTurnSessions, lookup.delegationId, input)
     )
   }
 

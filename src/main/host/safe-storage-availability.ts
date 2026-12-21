@@ -2,6 +2,7 @@ import { app, safeStorage } from 'electron'
 
 let withheldReason: string | null = null
 let windowsEncryptionReady = false
+let windowsProbeCompleted = false
 
 // Only Windows guarantees the synchronous provider after Electron ready.
 // Other platforms can require a keychain prompt and must respect the serve guard.
@@ -12,9 +13,11 @@ export async function prepareWindowsSafeStorage(): Promise<void> {
   }
   try {
     windowsEncryptionReady = await safeStorage.isAsyncEncryptionAvailable()
+    windowsProbeCompleted = true
   } catch {
     // A failed async probe must not disable the existing synchronous vault.
     windowsEncryptionReady = false
+    windowsProbeCompleted = false
   }
 }
 
@@ -49,7 +52,13 @@ export const guardedSafeStorage = {
     return (await safeStorage.decryptStringAsync(cipher)).result
   },
   isEncryptionAvailable(): boolean {
-    return withheldReason === null && (windowsEncryptionReady || safeStorage.isEncryptionAvailable())
+    if (withheldReason !== null) {
+      return false
+    }
+    if (windowsProbeCompleted) {
+      return windowsEncryptionReady
+    }
+    return safeStorage.isEncryptionAvailable()
   },
   encryptString(plainText: string): Buffer {
     if (withheldReason !== null) {

@@ -25,6 +25,7 @@ import type {
   ZtcEvidenceRef
 } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { PelagoVerificationBadge } from '../pelago-evidence/PelagoEvidenceDrawer'
+import { PelagoRunStepPromptBlock } from './PelagoRunStepPromptBlock'
 import {
   formatLocalizedGateReason,
   formatLocalizedPipelineRunError
@@ -131,12 +132,12 @@ export function PelagoRunStepTimeline({
         const canceledGate = isGate && active.status === 'canceled'
         const summaryText = canceledGate ? '' : formatStepOutputText(active)
         const isLongOutput = Boolean(
-          summaryText && (summaryText.length > 180 || summaryText.split('\n').length > 3)
+          summaryText && (summaryText.length > 80 || summaryText.split('\n').length > 3)
         )
         const isExpanded = Boolean(expandedStepIds[active.stepExecId])
 
         return (
-          <li key={group.nodeId} className="relative">
+          <li key={group.nodeId} className="relative min-w-0">
             <span
               className="absolute -left-[1.35rem] top-2.5 flex size-5 items-center justify-center rounded-full bg-background ring-2 ring-background"
               aria-hidden
@@ -146,7 +147,7 @@ export function PelagoRunStepTimeline({
 
             <div
               className={cn(
-                'flex flex-col gap-2 rounded-xl border p-3 shadow-xs',
+                'flex min-w-0 flex-col gap-2 overflow-hidden rounded-xl border p-3 shadow-xs',
                 isGate ? 'border-dashed bg-muted/20' : 'bg-card'
               )}
             >
@@ -165,7 +166,9 @@ export function PelagoRunStepTimeline({
                   <div className="mt-0.5 flex flex-wrap items-center gap-2 text-3xs text-muted-foreground">
                     {botLabel ? <span>{botLabel}</span> : null}
                     {active.modelUsed && !isGate ? (
-                      <span className="font-mono">{active.modelUsed}</span>
+                      <span className="min-w-0 break-words [overflow-wrap:anywhere] font-mono">
+                        {active.modelUsed}
+                      </span>
                     ) : null}
                     <span className="tabular-nums">
                       {active.nodeKind === 'parallel' && typeof active.input?.durationMs === 'number'
@@ -234,7 +237,7 @@ export function PelagoRunStepTimeline({
 
               {/* Injected rework feedback banner on iteration > 1 */}
               {active.feedback && !isGate ? (
-                <div className="rounded-md border border-[var(--status-warning-border)] bg-[var(--status-warning-background)] px-2.5 py-1.5 text-3xs text-foreground">
+                <div className="min-w-0 break-words [overflow-wrap:anywhere] rounded-md border border-[var(--status-warning-border)] bg-[var(--status-warning-background)] px-2.5 py-1.5 text-3xs text-foreground">
                   <span className="font-semibold">
                     {t('pelago.pipelines.reworkFeedbackLabel', 'Injected 0-Token Feedback:')}
                   </span>{' '}
@@ -242,29 +245,41 @@ export function PelagoRunStepTimeline({
                 </div>
               ) : null}
 
-              {/* 0-Token Gate pass/fail callout */}
-              {active.gateResult && !canceledGate ? (
+              {/* 0-Token Gate pass/fail/skipped callout */}
+              {active.gateResult && !canceledGate ? (() => {
+                const isSkippedGate = Boolean(active.gateResult.simulated || active.gateResult.skipped)
+                const isPassedGate = active.gateResult.passed && !isSkippedGate
+                return (
                 <div
                   className={cn(
                     'flex flex-col gap-1 rounded-lg border px-2.5 py-2 text-2xs',
-                    active.gateResult.passed
+                    isPassedGate
                       ? 'border-[var(--status-success-border)] bg-[var(--status-success-background)] text-foreground'
-                      : 'border-[var(--status-warning-border)] bg-[var(--status-warning-background)] text-foreground'
+                      : isSkippedGate
+                        ? 'border-border/70 bg-muted/40 text-foreground'
+                        : 'border-[var(--status-warning-border)] bg-[var(--status-warning-background)] text-foreground'
                   )}
                 >
                   <div className="flex items-center gap-1.5 font-medium">
-                    {active.gateResult.passed ? (
+                    {isPassedGate ? (
                       <ShieldCheck
                         className="size-3.5 shrink-0 text-[var(--status-success)]"
                         aria-hidden
                       />
                     ) : (
                       <ShieldAlert
-                        className="size-3.5 shrink-0 text-[var(--status-warning-foreground)]"
+                        className={cn(
+                          'size-3.5 shrink-0',
+                          isSkippedGate
+                            ? 'text-muted-foreground'
+                            : 'text-[var(--status-warning-foreground)]'
+                        )}
                         aria-hidden
                       />
                     )}
-                    <span>{formatLocalizedGateReason(t, active.gateResult)}</span>
+                    <span className="min-w-0 break-words [overflow-wrap:anywhere]">
+                      {formatLocalizedGateReason(t, active.gateResult)}
+                    </span>
                   </div>
                   {active.gateResult.ungroundedTexts &&
                   active.gateResult.ungroundedTexts.length > 0 ? (
@@ -277,7 +292,8 @@ export function PelagoRunStepTimeline({
                     </ul>
                   ) : null}
                 </div>
-              ) : null}
+                )
+              })() : null}
 
               {/* VerifiedArtifact Evidence Badges -> opens PelagoEvidenceDrawer! */}
               {active.artifactIds.length > 0 ? (
@@ -309,16 +325,20 @@ export function PelagoRunStepTimeline({
                 </div>
               ) : null}
 
+              <PelagoRunStepPromptBlock renderedPrompt={active.renderedPrompt} isGate={isGate} />
+
               {summaryText ? (
                 <div className="space-y-1">
-                  <p
-                    className={cn(
-                      'whitespace-pre-wrap break-words rounded-md bg-muted/30 px-2.5 py-1.5 text-2xs text-foreground',
-                      !isExpanded && 'line-clamp-3'
-                    )}
-                  >
-                    {summaryText}
-                  </p>
+                  <div className="rounded-md bg-muted/30 px-2.5 py-1.5">
+                    <p
+                      className={cn(
+                        'whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-2xs leading-relaxed text-foreground',
+                        isLongOutput && !isExpanded && 'line-clamp-4'
+                      )}
+                    >
+                      {summaryText}
+                    </p>
+                  </div>
                   <div className="flex items-center gap-1">
                     {isLongOutput ? (
                       <Button
@@ -365,7 +385,7 @@ export function PelagoRunStepTimeline({
               ) : null}
 
               {active.errorMessage && (!active.gateResult || canceledGate) ? (
-                <p className="rounded-md bg-destructive/10 px-2.5 py-1.5 text-2xs text-destructive">
+                <p className="min-w-0 break-words [overflow-wrap:anywhere] rounded-md bg-destructive/10 px-2.5 py-1.5 text-2xs text-destructive">
                   {formatLocalizedPipelineRunError(t, active.errorMessage)}
                 </p>
               ) : null}

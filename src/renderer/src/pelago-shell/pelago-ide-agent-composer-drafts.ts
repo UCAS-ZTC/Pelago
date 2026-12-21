@@ -9,6 +9,7 @@ export type PelagoIdeAgentComposerDraft = {
   draft: string
   selectedAgent?: TuiAgent
   agentMode?: 'agent' | 'plan' | 'ask'
+  personaBotId?: string | null
 }
 
 const MAX_COMPOSER_DRAFTS = 64
@@ -87,10 +88,19 @@ export function hydratePelagoIdeAgentComposerDraftsFromStorage(): void {
           ? ALL_TUI_AGENTS.find((candidate) => candidate === rec.selectedAgent)
           : undefined
       const agentMode = isValidMode(rec.agentMode) ? rec.agentMode : undefined
+      const personaBotId =
+        typeof rec.personaBotId === 'string' &&
+        rec.personaBotId.trim().length > 0 &&
+        rec.personaBotId.trim().length <= 256
+          ? rec.personaBotId.trim()
+          : rec.personaBotId === null
+            ? null
+            : undefined
       composerDraftByWorkspaceKey.set(key, {
         draft: draftText,
         ...(selectedAgent ? { selectedAgent } : {}),
-        ...(agentMode ? { agentMode } : {})
+        ...(agentMode ? { agentMode } : {}),
+        ...(personaBotId !== undefined ? { personaBotId } : {})
       })
     }
   } catch {
@@ -165,9 +175,11 @@ export function usePelagoIdeAgentComposerDraft(
   draft: string
   effectiveAgent: TuiAgent | null
   agentMode: 'agent' | 'plan' | 'ask'
+  personaBotId: string | null
   setDraft: (next: string) => void
   setSelectedAgent: (next: TuiAgent) => void
   setAgentMode: (next: 'agent' | 'plan' | 'ask') => void
+  setPersonaBotId: (next: string | null) => void
 } {
   const persisted = useSyncExternalStore(
     subscribePelagoIdeComposerDrafts,
@@ -192,12 +204,19 @@ export function usePelagoIdeAgentComposerDraft(
       updatePelagoIdeAgentComposerDraft(hostId, worktreeId, { agentMode: next }),
     [hostId, worktreeId]
   )
+  const setPersonaBotId = useCallback(
+    (next: string | null) =>
+      updatePelagoIdeAgentComposerDraft(hostId, worktreeId, { personaBotId: next }),
+    [hostId, worktreeId]
+  )
   return {
     draft: persisted.draft,
     effectiveAgent,
     agentMode: persisted.agentMode ?? 'agent',
+    personaBotId: persisted.personaBotId ?? null,
     setDraft,
     setSelectedAgent,
-    setAgentMode
+    setAgentMode,
+    setPersonaBotId
   }
 }

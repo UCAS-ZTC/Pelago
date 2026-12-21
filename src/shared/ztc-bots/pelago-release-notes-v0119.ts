@@ -42,11 +42,11 @@ export const PELAGO_V0119_RELEASE_NOTE: PelagoReleaseNoteEntry = {
       titleZh: 'Pelago Direct 零 CLI 能力补齐、FinOps 精准计费与代理支持',
       titleZhHant: 'Pelago Direct 零 CLI 能力補齊、FinOps 精準計費與代理支援',
       summaryEn:
-        'Restores cross-provider 429 failover and economy background routing for Pelago Direct, honors HTTPS_PROXY/HTTP_PROXY/ALL_PROXY, routes commit/PR/branch naming, dictation cleanup and avatar generation through Model Fabric, injects shared topic knowledge at session start, enforces daily quota units, provider pricing overrides and in-flight USD reserves, and shows real per-model spend.',
+        'Restores cross-provider 429 failover and economy background routing for Pelago Direct, honors HTTPS_PROXY/HTTP_PROXY/ALL_PROXY, routes commit/PR/branch naming, dictation cleanup and avatar generation through Model Routing Center, injects shared topic knowledge at session start, enforces daily quota units, provider pricing overrides and in-flight USD reserves, and shows real per-model spend.',
       summaryZh:
-        '恢复 Pelago Direct 跨商 429 容灾与后台经济路由，支持 HTTPS_PROXY/HTTP_PROXY/ALL_PROXY；Commit/PR/分支命名、听写润色与头像生成接入 Model Fabric；会话启动注入共享专题知识；每日配额单位、供应商定价覆盖与在途 USD 预扣真实生效，统计页按真实模型展示花费。',
+        '恢复 Pelago Direct 跨商 429 容灾与后台经济路由，支持 HTTPS_PROXY/HTTP_PROXY/ALL_PROXY；Commit/PR/分支命名、听写润色与头像生成接入 模型路由中心；会话启动注入共享专题知识；每日配额单位、供应商定价覆盖与在途 USD 预扣真实生效，统计页按真实模型展示花费。',
       summaryZhHant:
-        '恢復 Pelago Direct 跨商 429 容災與背景經濟路由，支援 HTTPS_PROXY／HTTP_PROXY／ALL_PROXY；Commit／PR／分支命名、聽寫潤飾與頭像生成接入 Model Fabric；工作階段啟動注入共享專題知識；每日配額單位、供應商定價覆寫與在途 USD 預扣真實生效，統計頁依真實模型展示花費。'
+        '恢復 Pelago Direct 跨商 429 容災與背景經濟路由，支援 HTTPS_PROXY／HTTP_PROXY／ALL_PROXY；Commit／PR／分支命名、聽寫潤飾與頭像生成接入 模型路由中心；工作階段啟動注入共享專題知識；每日配額單位、供應商定價覆寫與在途 USD 預扣真實生效，統計頁依真實模型展示花費。'
     },
     {
       titleEn: 'Engineering Mode, Isolation Gates, CLI & Full Chinese Localization',

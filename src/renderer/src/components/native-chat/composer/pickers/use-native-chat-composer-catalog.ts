@@ -8,6 +8,7 @@ import type {
 import { nativeChatSessionSkills } from '../../../../../../shared/native-chat/input/commands/native-chat-skill-visibility'
 import { structuredSessionSlashCommands } from '../../../../../../shared/agent-session/view/structured-agent-session-slash-menu'
 import { withNativeChatResumeCommand } from '@/components/native-chat/composer/pickers/use-native-chat-resume-command'
+import { withNativeChatPipelineCommand } from '@/components/native-chat/composer/pickers/use-native-chat-pipeline-command'
 import { withNativeChatSideChatRows } from '@/components/native-chat/composer/pickers/use-native-chat-side-chat-command'
 import type { NativeChatStructuredComposerTransport } from '@/components/native-chat/composer/submit/native-chat-structured-composer-transport'
 
@@ -32,11 +33,14 @@ export function useNativeChatComposerCatalog(
   const fork = structuredTransport?.fork !== undefined
   const sideChat = structuredTransport?.sideChat !== undefined
   const sideChatNotReady = structuredTransport?.sideChat?.notReadyReason ?? null
+  const supportsPipelineCommand =
+    agent === 'pelago-direct' ||
+    (structuredTransport?.runtime === 'local' && structuredTransport.runtimeEnvironmentId === null)
   const agentCommands = useMemo(() => {
     if (!structured) {
       return getVerifiedNativeChatCommands(agent)
     }
-    const commands = withNativeChatResumeCommand(
+    const baseCommands = withNativeChatResumeCommand(
       structuredSessionSlashCommands(
         agent,
         conversationCommands,
@@ -48,6 +52,9 @@ export function useNativeChatComposerCatalog(
       accountUsage,
       fork
     )
+    const commands = supportsPipelineCommand
+      ? withNativeChatPipelineCommand(baseCommands)
+      : baseCommands
     return sideChat ? withNativeChatSideChatRows(commands, sideChatNotReady) : commands
   }, [
     accountUsage,
@@ -55,6 +62,7 @@ export function useNativeChatComposerCatalog(
     fork,
     sideChat,
     sideChatNotReady,
+    supportsPipelineCommand,
     compactInstructions,
     conversationCommands,
     reported,

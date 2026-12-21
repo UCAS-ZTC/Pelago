@@ -61,6 +61,8 @@ describe('Pelago Windows release packaging overrides', () => {
       expect(cfg.nsis?.include).toBe(resolve(import.meta.dirname, '../../nsis/pelago-installer.nsh'))
     }
     expect(cfg.nsis?.artifactName).toBe('Pelago-${version}-windows-setup.${ext}')
+    expect(cfg.compression).toBe('maximum')
+    expect(cfg.publish?.releaseType).toBe('draft')
     expect(cfg.win?.verifyUpdateCodeSignature).toBe(false)
     expect(cfg.win?.signtoolOptions?.publisherName).toBeUndefined()
 

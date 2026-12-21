@@ -24,6 +24,17 @@ function createPelagoDirectAdapter(
     readRecord: (sessionId) => context.store.getRecord(sessionId),
     readBotForSession: (_sessionId, record) =>
       record ? (context.deps.resolveSessionBot?.(record) ?? null) : null,
+    isBotHome: context.deps.isBotHome,
+    isActiveStructuredWorkerSession: (sessionId: string) => {
+      if (context.deps.pelagoDirectCollab?.isActiveIsolatedPipelineSession?.(sessionId) === true) {
+        return true
+      }
+      if (!context.deps.hasOpenDispatch) {
+        return false
+      }
+      const rec = context.store.getRecord(sessionId)
+      return rec !== null && context.deps.hasOpenDispatch(rec) === true
+    },
     readGlobalDefaultModelFabric: context.deps.readGlobalDefaultModelFabric,
     resolveBotBudget: (bot) =>
       context.deps.resolveEffectiveBotBudget
@@ -38,6 +49,7 @@ function createPelagoDirectAdapter(
     isAttachmentUploadClaimed,
     readSessionActsForOwner: context.deps.readSessionActsForOwner,
     saveVerifiedArtifact: context.deps.saveVerifiedArtifact,
+    pelagoDirectCollab: context.deps.pelagoDirectCollab,
     onLifecycle: context.deliverLifecycle
   })
 }

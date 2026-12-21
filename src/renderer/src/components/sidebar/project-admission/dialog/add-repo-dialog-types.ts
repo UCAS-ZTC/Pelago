@@ -8,7 +8,7 @@ export type AddProjectMenuAction = 'browse' | 'clone' | 'create'
 export type AddRepoDialogEntryRequest =
   | {
       id: number
-      kind: 'clone' | 'create' | 'browse-runtime'
+      kind: 'open' | 'remote' | 'clone' | 'create' | 'browse-runtime'
       hostId: ExecutionHostId | null
     }
   | {

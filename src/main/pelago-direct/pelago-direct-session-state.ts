@@ -18,6 +18,10 @@ import {
   isPelagoDirectHelpCommand,
   type PelagoDirectAttachedFilesCache
 } from './pelago-direct-local-commands'
+import {
+  isPelagoDirectPipelineCommand,
+  runPelagoDirectLocalPipelineTurn
+} from './pelago-direct-pipeline-command'
 import { PelagoDirectMcpBridge } from './pelago-direct-mcp-bridge'
 import { resolvePelagoDirectSelection } from './pelago-direct-model-catalog'
 import { PelagoDirectPromptRegistry } from './pelago-direct-prompt-registry'
@@ -136,9 +140,9 @@ export class PelagoDirectSession {
   private async resolveDispatchTarget(
     input: DirectDispatchInput,
     bot: Bot | null,
-    isLocalHelp: boolean
+    isLocalCommand: boolean
   ) {
-    if (isLocalHelp) {
+    if (isLocalCommand) {
       return null
     }
     return resolvePelagoDirectSelection({
@@ -156,9 +160,13 @@ export class PelagoDirectSession {
     text: string
   ): Promise<AgentSessionDispatchOutcome> {
     const isLocalHelp = isPelagoDirectHelpCommand(text, input.body.blocks)
+    const isLocalPipeline =
+      !isLocalHelp &&
+      this.deps.pelagoDirectCollab?.hasActivePipelineSession?.(this.deps.sessionId) !== true &&
+      isPelagoDirectPipelineCommand(text, input.body)
     const bot = this.deps.readBot()
-    const resolved = await this.resolveDispatchTarget(input, bot, isLocalHelp)
-    if (!isLocalHelp && !resolved) {
+    const resolved = await this.resolveDispatchTarget(input, bot, isLocalHelp || isLocalPipeline)
+    if (!isLocalHelp && !isLocalPipeline && !resolved) {
       return rejectDirectDispatch('modelNotSelected')
     }
     const { interactionMode, effort } = resolveAndSyncDirectDispatchOptions(
@@ -193,46 +201,42 @@ export class PelagoDirectSession {
       )
       this.deps.sink.publish()
 
-      if (isLocalHelp || !resolved) {
+      if (isLocalHelp) {
         emitPelagoDirectLocalHelpTurn({
-          sessionId: this.deps.sessionId,
-          turnId,
-          turnIdentity,
-          turnScope,
-          userItemId,
-          startedAt,
-          requestedAt,
-          sink: this.deps.sink
+          sessionId: this.deps.sessionId, turnId, turnIdentity, turnScope, userItemId, startedAt, requestedAt, sink: this.deps.sink
         })
+        return { state: 'accepted', providerIdentity: userIdentity, ranOptions: Object.fromEntries(this.selected) }
+      }
+      if (isLocalPipeline || !resolved) {
+        const controller = new AbortController()
+        const done = runPelagoDirectLocalPipelineTurn({
+          sessionId: this.deps.sessionId,
+          workspaceId: this.deps.readRecord()?.location.workspaceId ?? null,
+          turnId, turnIdentity, turnScope, userItemId, startedAt, requestedAt, text,
+          botToolsToken: this.deps.botToolsToken, signal: controller.signal,
+          sink: this.deps.sink, readActsForOwner: this.deps.readActsForOwner,
+          pelagoDirectCollab: this.deps.pelagoDirectCollab, isEnded: () => this.endedEmitted,
+          onDone: () => {
+            if (this.activeTurn?.turnId === turnId) {
+              this.activeTurn = null
+            }
+          }
+        })
+        this.activeTurn = { turnId, controller, done }
         return { state: 'accepted', providerIdentity: userIdentity, ranOptions: Object.fromEntries(this.selected) }
       }
       const controller = new AbortController()
       const done = executePelagoDirectSessionTurn({
-        ...this.deps,
-        prompts: this.prompts,
-        alwaysAllowed: this.alwaysAllowed,
-        sessionAttachedCache: this.attachedFilesCache,
-        permissionChoice: this.permissionChoice,
+        ...this.deps, prompts: this.prompts, alwaysAllowed: this.alwaysAllowed,
+        sessionAttachedCache: this.attachedFilesCache, permissionChoice: this.permissionChoice,
         getPermissionChoice: () => this.permissionChoice,
-        turnId,
-        turnIdentity,
-        turnScope,
-        userItemId,
-        startedAt,
-        requestedAt,
-        text,
-        userBlocks: input.body.blocks,
-        selection: resolved.selection,
-        explicit: resolved.explicit,
+        turnId, turnIdentity, turnScope, userItemId, startedAt, requestedAt, text,
+        userBlocks: input.body.blocks, selection: resolved.selection, explicit: resolved.explicit,
         ...(effort ? { reasoningEffort: effort } : {}),
-        interactionMode,
-        skipIds: new Set([userItemId]),
-        bot,
+        interactionMode, skipIds: new Set([userItemId]), bot,
         worktreeId: this.deps.readRecord()?.location.workspaceId ?? null,
-        mcpBridge: this.mcpBridge,
-        shouldEmitCompactionNotice: this.shouldEmitCompactionNotice,
-        isEnded: () => this.endedEmitted,
-        controller,
+        mcpBridge: this.mcpBridge, shouldEmitCompactionNotice: this.shouldEmitCompactionNotice,
+        isEnded: () => this.endedEmitted, controller,
         onDone: () => {
           if (this.activeTurn?.turnId === turnId) {
             this.activeTurn = null

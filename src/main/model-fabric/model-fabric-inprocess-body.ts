@@ -110,7 +110,7 @@ export async function readSafeInProcessBody(
   const { provider } = opened.target
   if (deps.isClosed() || opened.controller.signal.aborted) {
     await opened.response.body?.cancel().catch(() => undefined)
-    throw new ModelFabricInProcessError('Model Fabric request aborted.', 499, provider.id)
+    throw new ModelFabricInProcessError('Model Routing Center request aborted.', 499, provider.id)
   }
   try {
     const buf = await readBoundedResponseBuffer(
@@ -119,7 +119,7 @@ export async function readSafeInProcessBody(
       opened.controller.signal
     )
     if (deps.isClosed() || opened.controller.signal.aborted) {
-      throw new ModelFabricInProcessError('Model Fabric request aborted.', 499, provider.id)
+      throw new ModelFabricInProcessError('Model Routing Center request aborted.', 499, provider.id)
     }
     return buf
   } catch (error) {

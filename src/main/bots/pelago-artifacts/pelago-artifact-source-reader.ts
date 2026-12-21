@@ -1,5 +1,6 @@
 // Async confined source-file reader for Pelago Verified Artifacts (zero sync fs, UNC/ADS/symlink/TOCTOU safe).
 import { basename, isAbsolute, relative, resolve } from 'node:path'
+import { folderWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
 import { PELAGO_ARTIFACT_MAX_SOURCE_BYTES } from '../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { assertWindowsUsableEntryName } from '../../filesystem/windows-entry-name'
 import { assertNoSymlinkBetween } from '../../pelago-direct/pelago-direct-path-primitives'
@@ -11,10 +12,12 @@ import {
   realpathAcrossWslDriveMount,
   windowsFsPath
 } from '../../wsl/filesystem/wsl-unc-drive-fs-path'
+import { resolveActivePelagoGroupContext } from '../pelago-org/pelago-group-context-registry'
 import { findRegisteredWorkspaceForPath } from '../pelago-registered-workspaces'
 import {
   assertNotInOtherBotHome,
   findMostSpecificArtifactRoot,
+  isInsideArtifactRoot,
   resolveArtifactAllowedRoots
 } from './pelago-artifact-source-roots'
 
@@ -70,6 +73,8 @@ export async function resolveArtifactSourceInput(args: {
   worktreeId?: string
   isAgentCaller: boolean
   callerBotId?: string | null
+  callerSessionId?: string | null
+  actsForOwner?: boolean
   callerBotFolder: string | null
   includeSharedBrain?: boolean
 }): Promise<GroundingSourceInput> {
@@ -81,6 +86,8 @@ export async function resolveArtifactSourceInput(args: {
     worktreeId,
     isAgentCaller,
     callerBotId,
+    callerSessionId,
+    actsForOwner,
     callerBotFolder,
     includeSharedBrain = true
   } = args
@@ -117,6 +124,8 @@ export async function resolveArtifactSourceInput(args: {
       worktreeId,
       isAgentCaller,
       callerBotId,
+      callerSessionId,
+      actsForOwner,
       botFolder: callerBotFolder,
       includeSharedBrain
     })
@@ -152,7 +161,7 @@ export async function resolveArtifactSourceInput(args: {
     )
   }
   if (isAgentCaller) {
-    await assertNotInOtherBotHome(runtime, callerBotId, realCandidate)
+    await assertNotInOtherBotHome(runtime, callerBotId, realCandidate, callerSessionId)
   }
 
   const workspacePath = matchedRoot
@@ -163,19 +172,31 @@ export async function resolveArtifactSourceInput(args: {
     : null
   if (
     isAgentCaller &&
-    matchedRegistered &&
     matchedRoot !== botOwnRoot &&
     workspacePath &&
     hasSensitiveExternalRelativePath(workspacePath)
   ) {
     throw new Error(
-      `Refusing to read sensitive file "${workspacePath}" from registered workspace.`
+      `Refusing to read sensitive file "${workspacePath}" from external workspace.`
     )
   }
-  const effectiveWorktreeId =
+  let effectiveWorktreeId =
     matchedRegistered && (!worktreeId || !worktreeRoot || matchedRoot !== worktreeRoot)
       ? matchedRegistered.worktreeId
       : worktreeId
+  if (callerSessionId && (!effectiveWorktreeId || !matchedRegistered)) {
+    const groupCtx = await resolveActivePelagoGroupContext(callerSessionId).catch(() => null)
+    if (groupCtx?.folderPath && groupCtx.folderWorkspaceId) {
+      const realGroupRoot = await realpathAcrossWslDriveMount(
+        windowsFsPath(resolve(groupCtx.folderPath))
+      )
+        .then(resolve)
+        .catch(() => null)
+      if (realGroupRoot && isInsideArtifactRoot(realGroupRoot, realCandidate)) {
+        effectiveWorktreeId = folderWorkspaceKey(groupCtx.folderWorkspaceId)
+      }
+    }
+  }
   const displayLabel = sourceLabel?.trim() || workspacePath || basename(realCandidate)
   const parsedDoc = await readGroundedDocumentFile(
     realCandidate,

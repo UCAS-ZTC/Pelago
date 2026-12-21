@@ -12,16 +12,26 @@ import {
   type PelagoDirectMcpToolMeta
 } from './pelago-direct-mcp-schema'
 import {
+  isPelagoDirectCollabToolName,
+  isReadOnlyDirectCollabToolName
+} from './pelago-direct-collab-tool-defs'
+import {
   isPelagoDirectToolName,
   PELAGO_DIRECT_TOOLS,
   type PelagoDirectInteractionMode,
   type PelagoDirectPermissionMode
 } from './pelago-direct-tool-definitions'
-import { isSafeSingleGovernedBotCommand } from './pelago-direct-bot-report-command'
+import {
+  isSafeIsolatedWorkerCheckCommand,
+  isSafeSingleGovernedBotCommand,
+  isSafeSingleStructuredWorkerCommand
+} from './pelago-direct-bot-report-command'
 
 export {
+  isSafeIsolatedWorkerCheckCommand,
   isSafeSingleBotReportCommand,
-  isSafeSingleGovernedBotCommand
+  isSafeSingleGovernedBotCommand,
+  isSafeSingleStructuredWorkerCommand
 } from './pelago-direct-bot-report-command'
 
 const STRICT_READ_ONLY_TOOLS = new Set(['read_file', 'list_files', 'grep'])
@@ -46,7 +56,8 @@ export function normalizeDirectPermissionMode(raw: string | undefined): PelagoDi
 export function toolsForDirectMode(
   readOnlyMode: ReadOnlySessionMode | null,
   interactionMode: PelagoDirectInteractionMode,
-  mcpTools: readonly PelagoDirectMcpToolMeta[] = []
+  mcpTools: readonly PelagoDirectMcpToolMeta[] = [],
+  collabTools: readonly ModelFabricIrTool[] = []
 ): readonly ModelFabricIrTool[] {
   if (readOnlyMode === 'reply-only') {
     return []
@@ -58,13 +69,14 @@ export function toolsForDirectMode(
   }
   // Plan mode is strictly local read-only planning; untrusted MCP tool annotations never bypass it.
   if (interactionMode === 'plan') {
-    return PELAGO_DIRECT_TOOLS.filter(
+    const base = PELAGO_DIRECT_TOOLS.filter(
       (t) => READ_ONLY_TOOLS.has(t.name) || t.name === 'ask_user_question'
     )
+    const roCollab = collabTools.filter((t) => isReadOnlyDirectCollabToolName(t.name))
+    return roCollab.length > 0 ? [...base, ...roCollab] : base
   }
-  return mcpTools.length > 0
-    ? [...PELAGO_DIRECT_TOOLS, ...mcpTools.map((t) => t.irTool)]
-    : PELAGO_DIRECT_TOOLS
+  const extra: ModelFabricIrTool[] = [...collabTools, ...mcpTools.map((t) => t.irTool)]
+  return extra.length > 0 ? [...PELAGO_DIRECT_TOOLS, ...extra] : PELAGO_DIRECT_TOOLS
 }
 
 function readStr(args: Record<string, unknown>, key: string): string {
@@ -97,7 +109,10 @@ export function classifyDirectToolPolicy(
     platform?: NodeJS.Platform
     mcpToolMeta?: ReadonlyMap<string, PelagoDirectMcpToolMeta>
     isBotSession?: boolean
+    isStructuredWorkerSession?: boolean
     actsForOwner?: boolean
+    hasCollabServices?: boolean
+    isAuthorizedSharedDeliverableWrite?: boolean
   }
 ): DirectToolPolicyVerdict {
   const mcpMeta = ctx.mcpToolMeta?.get(toolName)
@@ -139,6 +154,28 @@ export function classifyDirectToolPolicy(
       // Returned unsliced so `dispatchDirectToolCall` scrubs vault/regex secrets BEFORE truncating.
       detail: serializedArgs
     }
+  }
+  if (isPelagoDirectCollabToolName(toolName)) {
+    if (ctx.readOnlyMode === 'reply-only') {
+      return { decision: 'deny', reason: REPLY_ONLY_REFUSAL }
+    }
+    if (ctx.readOnlyMode === 'look-around') {
+      return { decision: 'deny', reason: LOOK_AROUND_REFUSAL }
+    }
+    if (!ctx.hasCollabServices || ctx.isBotSession !== true || ctx.actsForOwner !== true) {
+      return {
+        decision: 'deny',
+        reason: `Native collaboration tool "${toolName}" requires an owner-acting company employee home session.`
+      }
+    }
+    if (ctx.interactionMode === 'plan' && !isReadOnlyDirectCollabToolName(toolName)) {
+      return {
+        decision: 'deny',
+        reason: `Tool "${toolName}" is disabled in Plan mode (read-only planning).`
+      }
+    }
+    // Native collaboration tools are server-governed (RBAC + Mode A/B/C proposals); never stall on Ask-mode shell prompts.
+    return { decision: 'allow' }
   }
   if (!isPelagoDirectToolName(toolName)) {
     return { decision: 'deny', reason: `Unknown tool "${toolName}".` }
@@ -183,16 +220,46 @@ export function classifyDirectToolPolicy(
   if (ctx.permissionMode === 'accept-edits' && EDIT_TOOLS.has(toolName)) {
     return { decision: 'allow' }
   }
+  // Prevent delegated bots in default `ask` mode from deadlocking when writing deliverables
+  // into their canonical, owner-authorized Shared Deliverable Workspaces (deletes still ask).
+  if (
+    EDIT_TOOLS.has(toolName) &&
+    ctx.isBotSession === true &&
+    ctx.actsForOwner === true &&
+    ctx.isAuthorizedSharedDeliverableWrite === true
+  ) {
+    return { decision: 'allow' }
+  }
+  // Prevent isolated-worktree structured workers in default `ask` mode from deadlocking when editing
+  // code inside their own sandboxed git worktree (path sandbox already confines writes to launchDirectory; deletes still ask).
+  if (
+    EDIT_TOOLS.has(toolName) &&
+    ctx.isStructuredWorkerSession === true &&
+    ctx.actsForOwner === true &&
+    (ctx.permissionMode === 'accept-edits' || ctx.permissionMode === 'ask')
+  ) {
+    return { decision: 'allow' }
+  }
   const rawPath = readStr(args, 'path')
   const rawCmd = readStr(args, 'command')
   const rawCwd = readStr(args, 'cwd')
-  // Prevent delegated bots in `ask`/`accept-edits` mode from deadlocking on server-governed delegation/report CLI calls.
+  // Prevent delegated bots in `ask`/`accept-edits` mode from deadlocking on server-governed delegation/report/isolated-worker CLI calls.
   if (
     toolName === 'run_shell' &&
     ctx.isBotSession === true &&
-    ctx.actsForOwner !== false &&
+    ctx.actsForOwner === true &&
     (ctx.permissionMode === 'accept-edits' || ctx.permissionMode === 'ask') &&
     isSafeSingleGovernedBotCommand(rawCmd)
+  ) {
+    return { decision: 'allow' }
+  }
+  // Prevent isolated-worktree structured workers from deadlocking on `worker_done`/status reporting or safe local verification commands.
+  if (
+    toolName === 'run_shell' &&
+    ctx.isStructuredWorkerSession === true &&
+    ctx.actsForOwner === true &&
+    (ctx.permissionMode === 'accept-edits' || ctx.permissionMode === 'ask') &&
+    (isSafeSingleStructuredWorkerCommand(rawCmd) || isSafeIsolatedWorkerCheckCommand(rawCmd))
   ) {
     return { decision: 'allow' }
   }

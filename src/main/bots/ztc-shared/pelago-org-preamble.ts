@@ -1,6 +1,6 @@
 // Personalized hierarchical Org Chart, Department Charter/Memory & governance preamble builder per Bot.
 import { join } from 'node:path'
-import type { Bot } from '../../../shared/bot-types'
+import type { Bot, BotAgent } from '../../../shared/bot-types'
 import { soulSpecialty } from '../../../shared/bot-roster'
 import { redactSecretLike } from '../../../shared/crash-reporting/crash-report-redaction'
 import { fenceQuotedText, inlineUntrusted } from '../../../shared/quoted-text-fence'
@@ -23,6 +23,10 @@ import {
 } from '../../../shared/ztc-bots/pelago-org-tree'
 import { botHomeFolder, type BotHomeFilesystem } from '../bot-home'
 import { BOT_ORCA_CLI } from '../bot-preamble'
+import {
+  buildIsolatedCodeChangesHint,
+  buildPelagoHierarchyCommandHints
+} from './pelago-org-command-hints'
 import { readPelagoDepartmentMemory } from '../pelago-org/pelago-department-memory'
 import { listAuthorizedVaultMetadataForBot } from '../pelago-vault/pelago-credential-vault-store'
 import {
@@ -101,6 +105,7 @@ export async function buildPelagoVaultMetadataSection(
 
 export async function buildPelagoOrgRosterSection(input: {
   selfBotId: string
+  sessionAgent?: BotAgent
   allBots: readonly Bot[]
   departments?: readonly PelagoDepartmentRecord[]
   orgTerminology?: PelagoOrgTerminology
@@ -127,19 +132,29 @@ export async function buildPelagoOrgRosterSection(input: {
   const others = allBots.filter((entry) => entry.id !== selfBotId && !entry.paused).slice(0, 20)
 
   if (!self || !hasAnyOrgHierarchy(allBots, departments)) {
-    if (!includeTeamRoster || others.length === 0) {
+    if (!includeTeamRoster) {
       return null
     }
-    const lines = await Promise.all(
-      others.map((peer) => formatBotLine(peer, fs, botsRoot, deptById))
-    )
-    return [
-      '## Team Roster (Teammates on this computer)',
-      '',
-      ...lines,
-      '',
-      `Delegate or consult teammates directly with \`${BOT_ORCA_CLI} orchestration send --to bot:<name> --type question|handoff\` or \`@Name\` in Department / Squad channels.`
-    ].join('\n')
+    const out: string[] = []
+    if (others.length > 0) {
+      const lines = await Promise.all(
+        others.map((peer) => formatBotLine(peer, fs, botsRoot, deptById))
+      )
+      out.push(
+        '## Team Roster (Teammates on this computer)',
+        '',
+        ...lines,
+        '',
+        `Delegate or consult teammates directly with \`${BOT_ORCA_CLI} orchestration send --to bot:<name> --type question|handoff\` or \`@Name\` in Department / Squad channels.`
+      )
+    }
+    if (self) {
+      if (out.length > 0) {
+        out.push('')
+      }
+      out.push('### Code Delivery Workflow', buildIsolatedCodeChangesHint())
+    }
+    return out.length > 0 ? out.join('\n') : null
   }
 
   const selfOrg = normalizeBotOrg(self)
@@ -247,48 +262,15 @@ export async function buildPelagoOrgRosterSection(input: {
     )
   }
 
-  const commandHints: string[] = []
-  if (auth.manageSubordinates && directReports.length > 0) {
-    commandHints.push(
-      `- **Dispatch directives downward**: \`${BOT_ORCA_CLI} bot dispatch --to <subordinate|dept:Name> --title "<task>" --body "<details>" [--criteria "<done check>"] [--batch <batch-id> --expected-count <N> --notify each|batch_all|fail_fast_cancel] [--grant manage_own_rules,manage_own_soul]\` (pass \`--expected-count <N>\` for multi-task fan-out batches; use \`--notify fail_fast_cancel\` to abort active siblings and short-circuit wake immediately on any failure/escalation). Pelago's event engine automatically supervises subordinate runs and wakes you upon completion, failure, or stall — never poll subordinates.`,
-      `- **Supervise & accept/reject**: \`${BOT_ORCA_CLI} bot delegation list\`, \`${BOT_ORCA_CLI} bot delegation accept --id <D-xxx>\`, \`${BOT_ORCA_CLI} bot delegation reject --id <D-xxx> --feedback "<reason>"\`, \`${BOT_ORCA_CLI} bot delegation cancel --id <D-xxx>\`.`,
-      `- **Configure subordinates**: \`${BOT_ORCA_CLI} bot configure --bot <subordinate> --append-soul "<rule>" [--inherit-soul true|false] [--paused true|false]\`.`
-    )
-  }
-  if (auth.manageSharedHub) {
-    const modeNote =
-      policy === 'approval'
-        ? ' (Owner approval policy is active: global edits queue for one-click owner approval.)'
-        : ''
-    commandHints.push(
-      `- **Manage Departments & Channels**: \`${BOT_ORCA_CLI} bot dept list|create|update|delete|assign|sync-channel (...)\` (auto-syncs department channels once >=2 members belong to a department)${modeNote}`,
-      `- **Configure Team Shared Hub**: \`${BOT_ORCA_CLI} bot shared-soul get|set (--text "..." | --append "...")\`, \`${BOT_ORCA_CLI} bot shared-defaults get|set (...)\`, \`${BOT_ORCA_CLI} bot org tree|assign (...)\`${modeNote}`
-    )
-  }
-  if (selfDept && (auth.manageSharedHub || selfDept.headBotId === self.id)) {
-    const safeDeptId = inlineUntrusted(selfDept.deptId)
-    commandHints.push(
-      `- **Department Shared Memory**: \`${BOT_ORCA_CLI} bot dept memory-get --dept ${safeDeptId}\`, \`${BOT_ORCA_CLI} bot dept memory-set --dept ${safeDeptId} (--text "..." | --append "...")\`.`
-    )
-  }
-  if (auth.manageScopedEventRules) {
-    const wakeTargets = auth.manageEventRules
-      ? '<bot|$manager|$dept_head|$chief|dept:Name>'
-      : '<bot|$manager|$dept_head>'
-    commandHints.push(
-      `- **Configure Event Engine rules**: \`${BOT_ORCA_CLI} event rules upsert (--file <json> | --id <id> --name "..." --on <type> --wake-bot ${wakeTargets} --prompt "...")\`, \`${BOT_ORCA_CLI} event rules toggle --id <id> --enabled true|false\`, \`${BOT_ORCA_CLI} event rules remove <id>\`.`
-    )
-  }
-  if (directManager) {
-    commandHints.push(
-      `- **Report upward when finishing a directive**: \`${BOT_ORCA_CLI} bot report --delegation <D-xxx> --summary "<deliverable>" [--result-json '<json>']\`.`,
-      `- **Escalate blockers upward (do not spam ${inlineUntrusted(terms.ownerLabel)} directly)**: \`${BOT_ORCA_CLI} bot escalate --reason "<why blocked>" [--delegation <D-xxx>] [--severity warn|blocker]\`.`
-    )
-  } else if (selfOrg.role === 'chief') {
-    commandHints.push(
-      `- **${inlineUntrusted(terms.chiefLabel)} protocol**: When ${inlineUntrusted(terms.ownerLabel)} states team policies, org changes, automation goals, or multi-step initiatives, create/update departments, break work down and dispatch to subordinates or \`dept:<Name>\`, verify deliverables when Pelago wakes you, and present one concise executive brief + updated Dashboard cards.`
-    )
-  }
+  const commandHints = buildPelagoHierarchyCommandHints({
+    self,
+    sessionAgent: input.sessionAgent,
+    policy,
+    terms,
+    directManager,
+    directReports,
+    selfDept
+  })
 
   if (commandHints.length > 0) {
     sections.push('', '### Hierarchy & Governance Commands', ...commandHints)

@@ -92,6 +92,7 @@ function sanitizeBlueprintPipeline(
     ...pipeline,
     rootNode: sanitizeNodeHostRefs(pipeline.rootNode),
     ownerBotId: null,
+    defaultWorktreeId: null,
     schedule: pipeline.schedule ? { ...pipeline.schedule, enabled: false, worktreeId: null } : null
   }
 }

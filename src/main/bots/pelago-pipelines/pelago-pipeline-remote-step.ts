@@ -11,6 +11,8 @@ import {
   renderSafePromptFromContext
 } from '../../../shared/ztc-events/ztc-json-path-evaluator'
 import { scrubA2aOutboundText } from '../../pelago-a2a/pelago-a2a-card-projector'
+import { collectActiveModelFabricVaultSecrets } from '../../pelago-direct/pelago-direct-model-catalog'
+import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
 import { markPipelineNodeCompleted } from './pelago-pipeline-branch-node'
 import {
   applyStepSinksSafely,
@@ -68,7 +70,13 @@ export async function executeRemoteAgentStepNode(
   ctx.run.cursor.activeNodeId = node.id
   ctx.run.cursor.totalStepExecutions += 1
 
-  const evalRoot = buildPipelineEvalRoot(ctx)
+  const fullEvalRoot = buildPipelineEvalRoot(ctx)
+  // Never expose local host filesystem paths to outbound remote A2A prompts or input templates.
+  const remoteWorkspace =
+    fullEvalRoot.workspace && typeof fullEvalRoot.workspace === 'object'
+      ? { ...(fullEvalRoot.workspace as Record<string, unknown>), path: '' }
+      : {}
+  const evalRoot: Record<string, unknown> = { ...fullEvalRoot, workspace: remoteWorkspace }
   let prompt = renderSafePromptFromContext(node.promptTemplate, evalRoot)
   if (ctx.loopContext?.feedback) {
     const safeFeedback = scrubA2aOutboundText(ctx.loopContext.feedback, []).slice(0, 800)
@@ -98,10 +106,15 @@ export async function executeRemoteAgentStepNode(
     throw new Error(`Remote step "${node.title}" input payload invalid or exceeded 64 KiB cap.`)
   }
   const sourcePath = node.verifyAgainstSourcePathTemplate
-    ? renderSafeJsonTemplate(node.verifyAgainstSourcePathTemplate, evalRoot, startedAt).trim() ||
+    ? renderSafeJsonTemplate(node.verifyAgainstSourcePathTemplate, fullEvalRoot, startedAt).trim() ||
       null
     : null
 
+  const vaultSecrets = await collectActiveModelFabricVaultSecrets().catch(() => [])
+  const scrubbedPrompt = scrubA2aOutboundText(prompt, vaultSecrets).slice(0, 16_000)
+  const scrubbedFeedback = ctx.loopContext?.feedback
+    ? scrubDirectToolText(ctx.loopContext.feedback, vaultSecrets)
+    : null
   const stepRecord: PelagoPipelineStepExecution = {
     stepExecId,
     runId: ctx.run.runId,
@@ -117,11 +130,12 @@ export async function executeRemoteAgentStepNode(
     delegationId: null,
     sessionId: null,
     input: { peerId: node.peerId, skillId: node.skillId ?? null, iteration },
+    renderedPrompt: scrubbedPrompt,
     output: null,
     artifactIds: [],
     verification: null,
     gateResult: null,
-    feedback: ctx.loopContext?.feedback || null,
+    feedback: scrubbedFeedback,
     errorMessage: null,
     costUsd: 0,
     startedAt,

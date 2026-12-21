@@ -124,7 +124,7 @@ export async function applyApprovedBotConfigureProposal(
   const effectiveAgent = parsedAgent ?? prev.agent
   if (parsedFabric && !isManagedModelFabricAgent(effectiveAgent)) {
     throw new InvalidArgumentError(
-      `Agent "${effectiveAgent}" is native-only and cannot use Model Fabric routing.`
+      `Agent "${effectiveAgent}" is native-only and cannot use Model Routing Center routing.`
     )
   }
   const snapBot = (b: typeof prev, soul: string | null) =>
@@ -183,6 +183,9 @@ export async function applyApprovedBotConfigureProposal(
     await dropUnreadBotRequests(runtime, botId, 'paused')
     await runtime.pelagoOrg.onBotUnavailable(botId, `Subordinate ${prev.name} was paused.`)
     runtime.pelagoPipelines.onBotUnavailable(botId, `Bot ${prev.name} was paused.`)
+    void import('../bot-group-runtime')
+      .then(({ settleBotGroupPausedBot }) => settleBotGroupPausedBot(runtime, botId))
+      .catch(() => undefined)
   } else if (payload.paused === false && !saved.paused) {
     releaseHeldBotMail(runtime, saved)
   }

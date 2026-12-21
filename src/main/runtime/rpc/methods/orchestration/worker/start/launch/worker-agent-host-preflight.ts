@@ -5,8 +5,10 @@ import type { OrcaRuntimeService } from '../../../../../../orca-runtime'
 import { OrchestrationError } from '../../../../../../orchestration/orchestration-error'
 import {
   THIS_COMPUTER,
-  workerAgentNotInstalledMessage
+  workerAgentNotInstalledMessage,
+  workerPelagoDirectNotConfiguredMessage
 } from '../../../../../../orchestration/workers/launch/worker-agent-computer-words'
+import { isPelagoDirectReady } from '../../../../../../../pelago-direct/pelago-direct-model-catalog'
 import {
   joinWorkerStartWarnings,
   settleWorkerLaunchPreferencesForMode
@@ -117,7 +119,20 @@ export async function refuseUninstalledWorkerAgent(
   target: { agent: TuiAgent | undefined; repoSelector: string | undefined; terminal?: string }
 ): Promise<void> {
   const { agent, repoSelector } = target
-  if (!agent || target.terminal || !repoSelector) {
+  if (!agent || target.terminal) {
+    return
+  }
+  if (agent === 'pelago-direct') {
+    if (!(await isPelagoDirectReady())) {
+      throw new OrchestrationError(
+        WORKER_AGENT_UNAVAILABLE,
+        workerPelagoDirectNotConfiguredMessage(),
+        { effectsApplied: false, agent, reason: 'not_configured' }
+      )
+    }
+    return
+  }
+  if (!repoSelector) {
     return
   }
   const installed = await runtime

@@ -32,6 +32,11 @@ import type { WorkerStartInput } from './start/worker-start-input'
 import { withTerminalUsage } from './start/worker-start-terminal-usage'
 import { snapshotCoordinatorChatPermission } from './start/worker-chat-permission'
 import { prepareWorkerQuestionLink } from './start/worker-question-link'
+import { getContextBotCliAuth } from '../../../server/bot-cli-auth-tokens'
+import { sessionCallerOf } from '../../../../orchestration/addressing/orchestration-caller-identity'
+import { botOfSession } from '../../../../../bots/bot-session-tabs'
+import { actsForOwner } from '../../../../../../shared/bots/bot-acts-for'
+import { chatPaneKey } from '../../../../../external-conversations/external-conversation-chat'
 
 type WorkerStartContext = Pick<
   RpcContext,
@@ -69,6 +74,48 @@ export async function startWorker(
   startFollowUp?: WorkerFollowUp
 ): Promise<unknown> {
   const { runtime, orchestrationMutation, orchestrationCaller } = ctx
+  const botCliAuth = getContextBotCliAuth(ctx)
+  const callerSessionId = sessionCallerOf(orchestrationCaller)?.sessionId
+  const callerBot =
+    callerSessionId && runtime.bots ? botOfSession(runtime.bots, callerSessionId) : null
+  if (botCliAuth !== null || callerBot !== null) {
+    if (callerBot?.paused) {
+      throw new OrchestrationError(
+        'permission_denied',
+        'Paused company employees cannot start coding workers. No effects were applied.',
+        { effectsApplied: false }
+      )
+    }
+    const checkSessionId = callerSessionId ?? botCliAuth?.sessionId
+    if (checkSessionId) {
+      const checkDb = runtime.getOrchestrationDb()
+      const recorded = checkDb.getBotConversationActsFor(checkSessionId)?.actsFor
+      const external = runtime
+        .getExternalConversationSeam?.()
+        ?.replyTarget(chatPaneKey(checkSessionId))
+      const isOwner = recorded ? actsForOwner(recorded) : !external
+      if (!isOwner) {
+        throw new OrchestrationError(
+          'permission_denied',
+          'Company employee sessions acting for external connectors cannot start coding workers. No effects were applied.',
+          { effectsApplied: false }
+        )
+      }
+    }
+    const requestedWorktree = startParams.worktree ?? 'current'
+    if (
+      botCliAuth !== null &&
+      !startFollowUp &&
+      !startParams.terminal &&
+      requestedWorktree === 'current'
+    ) {
+      throw new OrchestrationError(
+        'invalid_argument',
+        'Company employees must start coding workers in an isolated worktree (--worktree new-child or --worktree new-top-level). No effects were applied.',
+        { effectsApplied: false }
+      )
+    }
+  }
   if (startParams.origin !== undefined && startParams.on) {
     throw new OrchestrationError(
       'invalid_argument',
@@ -128,7 +175,8 @@ export async function startWorker(
     parentPermission,
     chatLineage,
     helperCreator,
-    followUp
+    followUp,
+    isBotCliCaller: botCliAuth !== null
   })
   await stopHelperAfterStart(runtime, receipt, orchestrationMutation)
   const note = { itemUid: checked?.itemUid, chatLineage, terminal: params.terminal }

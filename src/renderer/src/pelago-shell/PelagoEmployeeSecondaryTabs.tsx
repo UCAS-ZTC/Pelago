@@ -16,8 +16,10 @@ import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { selectFolderWorkspaceOnHost } from '@/store/folder-workspaces/folder-workspace-record-index'
 import { useAppStore } from '@/store/index'
+import type { PelagoOrgRpcTarget } from '@/components/pelago-org/pelago-org-client'
 import type { Bot } from '../../../shared/bot-types'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
+import { PelagoEmployeeDeliverablesSection } from './PelagoEmployeeDeliverablesSection'
 import type { PelagoDrawerJumpFn } from './PelagoEmployeeOverviewTab'
 
 export function PelagoEmployeeMemoryTab({
@@ -118,6 +120,7 @@ export function PelagoEmployeeMemoryTab({
 
 export function PelagoEmployeeWorkspaceTab({
   bot,
+  target,
   hostLabel,
   worktreeId,
   offline,
@@ -125,6 +128,7 @@ export function PelagoEmployeeWorkspaceTab({
   onAfterNavigate
 }: {
   bot: Bot
+  target: PelagoOrgRpcTarget
   hostLabel: string | null
   worktreeId: string | null
   offline: boolean
@@ -229,6 +233,13 @@ export function PelagoEmployeeWorkspaceTab({
           </div>
         </div>
       </section>
+
+      <PelagoEmployeeDeliverablesSection
+        key={`${bot.hostId}:${bot.id}`}
+        bot={bot}
+        target={target}
+        offline={offline}
+      />
 
       <section className="space-y-2">
         <div className="flex items-center gap-1.5 text-3xs font-semibold uppercase tracking-wider text-muted-foreground">

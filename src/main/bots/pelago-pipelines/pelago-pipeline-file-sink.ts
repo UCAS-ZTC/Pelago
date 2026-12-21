@@ -3,7 +3,8 @@ import { constants as fsConstants } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { lstat, mkdir, open, realpath, rename, stat, unlink } from 'node:fs/promises'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
-import { parseWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
+import { folderWorkspaceKey, parseWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
 import { ZTC_SHARED_FOLDER_NAME } from '../../../shared/ztc-bots/ztc-shared-bot-contract'
 import { collectActiveModelFabricVaultSecrets } from '../../pelago-direct/pelago-direct-model-catalog'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
@@ -78,15 +79,28 @@ async function resolveSafeSinkRoot(
     const parsed = parseWorkspaceKey(worktreeId)
     let matchedPath: string | undefined
     if (parsed?.type === 'folder') {
-      matchedPath = runtime
+      const folder = runtime
         .listFolderWorkspaces?.()
-        .find((entry) => entry.id === parsed.folderWorkspaceId)?.folderPath
+        .find((entry) => entry.id === parsed.folderWorkspaceId)
+      const isBotHome = runtime.bots
+        .list()
+        .some(
+          (b) =>
+            b.folderWorkspaceId === parsed.folderWorkspaceId ||
+            folderWorkspaceKey(b.folderWorkspaceId) === worktreeId
+        )
+      if (folder && !folder.isArchived && !folder.orcadRetained && !folder.connectionId && !isBotHome) {
+        matchedPath = folder.folderPath
+      }
     } else {
       const targetId = parsed?.type === 'worktree' ? parsed.worktreeId : worktreeId
       const { worktrees } = await runtime
         .listManagedWorktrees(undefined, Number.MAX_SAFE_INTEGER)
         .catch(() => ({ worktrees: [] }))
-      matchedPath = worktrees.find((wt) => wt.id === targetId || wt.id === worktreeId)?.path
+      const wt = worktrees.find((entry) => entry.id === targetId || entry.id === worktreeId)
+      if (wt && !wt.isArchived && (!wt.hostId || wt.hostId === LOCAL_EXECUTION_HOST_ID)) {
+        matchedPath = wt.path
+      }
     }
     if (!matchedPath) {
       throw new Error(

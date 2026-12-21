@@ -75,4 +75,44 @@ describe('pelago-delegation CLI --expected-count', () => {
       ).rejects.toThrow(/--expected-count/i)
     }
   })
+
+  it('admits --deliverables and --deliverable in bot report spec and forwards deliverablePaths (F-01)', async () => {
+    const spec = findCommandSpec(COMMAND_SPECS, ['bot', 'report'])
+    expect(spec?.allowedFlags).toContain('deliverables')
+    expect(spec?.allowedFlags).toContain('deliverable')
+
+    const calls: { method: string; params: Record<string, unknown> }[] = []
+    await PELAGO_DELEGATION_HANDLERS['bot report']({
+      flags: new Map<string, string | boolean>([
+        ['delegation', 'D-202'],
+        ['summary', 'Finished Q4 analysis'],
+        ['deliverables', '/shared/q4.md,/shared/q4.csv'],
+        ['deliverable', '/shared/extra.md']
+      ]),
+      client: {
+        call: async (method: string, params: Record<string, unknown>) => {
+          calls.push({ method, params })
+          return {
+            result: {
+              delegation: {
+                delegationId: 'D-202',
+                status: 'submitted'
+              }
+            }
+          }
+        }
+      } as never,
+      cwd: '/',
+      json: false,
+      rawArgs: []
+    })
+
+    expect(calls).toHaveLength(1)
+    expect(calls[0]?.method).toBe('bots.delegation.report')
+    expect(calls[0]?.params).toMatchObject({
+      delegationId: 'D-202',
+      summary: 'Finished Q4 analysis',
+      deliverablePaths: ['/shared/q4.md', '/shared/q4.csv', '/shared/extra.md']
+    })
+  })
 })

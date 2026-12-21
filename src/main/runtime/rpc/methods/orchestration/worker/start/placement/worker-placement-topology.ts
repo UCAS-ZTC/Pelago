@@ -107,6 +107,8 @@ export async function createStructuredWorkerSessionForWorktree(args: {
   agent: TuiAgent
   dispatchId: string
   parentPermission: CoordinatorChatPermission | undefined
+  createsWorktree?: boolean
+  personaBotId?: string
   /** `--model`/`--effort`, matching a new chat picked onto that model; without `--model`, overlays the new-chat seed. */
   launchPreferences?: AgentLaunchPreferences
   effects: WorkerEffect[]
@@ -128,11 +130,19 @@ export async function createStructuredWorkerSessionForWorktree(args: {
     parentPermission?.mode === 'own' && parentPermission.agent !== args.agent
       ? undefined
       : parentPermission?.mode
+  // For newly created isolated worktrees running built-in Pelago Direct, promote default `ask`
+  // to `accept-edits` so isolated branch edits never stall while keeping user main repo untouched.
+  const effectiveMode =
+    args.agent === 'pelago-direct' &&
+    args.createsWorktree === true &&
+    (inheritedMode === undefined || inheritedMode === 'ask')
+      ? 'accept-edits'
+      : inheritedMode
   const options =
-    support && inheritedMode !== undefined
+    support && effectiveMode !== undefined
       ? {
           ...selection,
-          [AGENT_CHAT_PERMISSION_MODE_OPTION_ID]: savedChatPermissionMode(support, inheritedMode)
+          [AGENT_CHAT_PERMISSION_MODE_OPTION_ID]: savedChatPermissionMode(support, effectiveMode)
         }
       : selection
   const created = await createStructuredWorkerSession({
@@ -140,6 +150,7 @@ export async function createStructuredWorkerSessionForWorktree(args: {
     worktreeId: args.worktreeId,
     agent: args.agent,
     dispatchId: args.dispatchId,
+    ...(args.personaBotId ? { personaBotId: args.personaBotId } : {}),
     ...(options ? { options } : {})
   })
   args.effects.push({

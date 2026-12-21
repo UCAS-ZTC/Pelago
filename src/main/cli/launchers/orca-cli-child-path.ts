@@ -6,6 +6,7 @@ import { resolvePathEnvKey } from '../../pty/environment/windows-path-segment-me
 import { ensureLinuxTerminalOrcaCliShimDir } from './linux-terminal-orca-cli-shim'
 import { getBundledLauncherPath } from '../packaged-assets/bundled-cli-launcher-path'
 import { DEV_COMMAND_NAME } from '../installation/cli-install-constants'
+import { ensureDevLauncherSync } from './cli-dev-launcher'
 
 export type OrcaCliChildPathOptions = {
   isPackaged: boolean
@@ -61,6 +62,21 @@ export function prependOrcaCliDirToChildPath(
   // Development children must reach their build rather than a globally installed release.
   if (!opts.isPackaged) {
     const devCliBin = join(opts.userDataPath, 'cli', 'bin')
+    if (opts.platform === undefined && hasAppEnvironment()) {
+      const appEnv = getAppEnvironment()
+      if (appEnv.getPath('userData') === opts.userDataPath) {
+        try {
+          ensureDevLauncherSync({
+            platform,
+            userDataPath: opts.userDataPath,
+            execPath: process.execPath,
+            cliEntryPath: join(appEnv.getAppPath(), 'out', 'cli', 'index.js')
+          })
+        } catch {
+          // Best-effort dev shim provisioning; keep PATH pointing at devCliBin regardless.
+        }
+      }
+    }
     if (platform !== 'win32') {
       env.ORCA_CLI_BIN_DIR = devCliBin
     }
@@ -69,6 +85,9 @@ export function prependOrcaCliDirToChildPath(
     env[resolvePathEnvKey(env, platform)] = inheritedPath
       ? `${devCliBin}${pathDelimiter}${inheritedPath}`
       : devCliBin
+    if (opts.runtimeUserDataPath !== undefined) {
+      applyRuntimeUserDataPath(env, opts)
+    }
     return join(devCliBin, platform === 'win32' ? `${DEV_COMMAND_NAME}.cmd` : DEV_COMMAND_NAME)
   } else if (platform === 'linux') {
     // Managed children need bare `orca` to reach the CLI instead of GNOME's screen reader.

@@ -50,7 +50,7 @@ export function buildCapabilitySettingsSections(
       title: t('pelago.settings.models.title', 'Models & Keys'),
       description: t(
         'pelago.settings.models.description',
-        'Manage your own API keys, local Magpie / Ollama gateways, cross-provider route groups, and default model.'
+        'Manage your own API keys, local compatible / Ollama gateways, cross-provider route groups, and default model.'
       ),
       icon: Layers,
       searchEntries: getModelsPaneSearchEntries(t),

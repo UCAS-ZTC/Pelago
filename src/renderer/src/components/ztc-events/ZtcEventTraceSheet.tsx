@@ -92,10 +92,8 @@ export function ZtcEventTraceSheet({
   const [loading, setLoading] = useState(false)
   const [replayingId, setReplayingId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const scope = JSON.stringify([
-    target?.kind === 'environment' ? target.environmentId : null,
-    correlationId
-  ])
+  const envId = target?.kind === 'environment' ? target.environmentId : null
+  const scope = JSON.stringify([envId, correlationId])
   const generation = useRef<symbol | null>(null)
   const request = useRef<symbol | null>(null)
   useLayoutEffect(() => {
@@ -121,7 +119,10 @@ export function ZtcEventTraceSheet({
     await runWithFinally(
       async () => {
         try {
-          const res = await getZtcEventTrace(correlationId, target)
+          const resolvedTarget = envId
+            ? ({ kind: 'environment', environmentId: envId } as const)
+            : ({ kind: 'local' } as const)
+          const res = await getZtcEventTrace(correlationId, resolvedTarget)
           if (seq !== request.current) {
             return
           }
@@ -146,7 +147,7 @@ export function ZtcEventTraceSheet({
         }
       }
     )
-  }, [correlationId, t, target])
+  }, [correlationId, envId, t])
 
   useEffect(() => {
     void load()

@@ -166,6 +166,11 @@ const OPENCODE_COMMANDS: readonly SlashCommandSuggestion[] = [
 const PELAGO_DIRECT_COMMANDS: readonly SlashCommandSuggestion[] = [
   { name: 'clear', description: 'Clear conversation context and start fresh' },
   { name: 'mcp', description: 'Inspect or reconnect MCP servers' },
+  {
+    name: 'pipeline',
+    description: 'List, run, or control SOP pipelines',
+    argumentHint: 'list | run <id> [k=v] | status [runId]'
+  },
   { name: 'help', description: 'Show Pelago Direct commands and capabilities' }
 ]
 

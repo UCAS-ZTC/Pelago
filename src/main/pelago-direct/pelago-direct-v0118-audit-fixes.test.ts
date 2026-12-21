@@ -386,7 +386,8 @@ describe('Windows .cmd %* reparsing injection guard & bot wrapper refusal', () =
   it('blocks cmd.exe metacharacters [&|<>%^!] inside quotes and nested double quotes inside single quotes while allowing safe UTF-8 summaries', () => {
     const safeCommands = [
       'pelago bot report --delegation D-1 --summary "已完成核验（Q4_2025-v1.2），结果：通过！详见 ./report.md。"',
-      "orca bot report --task t-1 --summary 'Summary: step (1) done, see ./out/result_2025-12.md'",
+      'pelago bot report --delegation D-2 --summary "总营收 ¥4,820 万（同比 +28.4%、环比 +11.2%）；华东续约率 91.2%，超时占比 18%" --deliverables "D:\\Temp\\q4-verified-brief.md" --artifacts "art_6eb87cfc6b40450a"',
+      "orca bot report --task t-1 --summary 'Summary: step (1) done, conversion 91.2%, see ./out/result_2025-12.md'",
       'pelago bot dispatch --to bot-b --title "周报汇总：Q4、利润/成本" --body "请检查 (a_1) - (b_2)。" --json',
       'orca bot delegation accept --id D-9 --feedback "核验通过，数据准确。"'
     ]
@@ -400,6 +401,12 @@ describe('Windows .cmd %* reparsing injection guard & bot wrapper refusal', () =
       'orca bot report --summary "done > leak.txt"',
       'orca bot report --summary "done < secret.txt"',
       'orca bot report --summary "env %COMSPEC%"',
+      'orca bot report --summary "sneaky 100%COMSPEC%"',
+      'orca bot report --summary "sneaky 100%%"',
+      'orca bot report --summary "sneaky 100%~dp0"',
+      'orca bot report --summary "sneaky 100%:a=b"',
+      'orca bot report --summary "sneaky 100%1"',
+      'orca bot report --summary "sneaky % 100%"',
       'orca bot report --summary "escape ^& whoami"',
       'orca bot report --summary "delayed !PATH!"',
       "pelago bot report --summary 'done & whoami'",
@@ -526,7 +533,8 @@ describe('Pelago Direct standing instructions UI language passthrough', () => {
       bot,
       [bot],
       undefined,
-      'zh-CN'
+      'zh-CN',
+      'pelago-direct'
     )
     expect(refreshedZh.standingInstructions).toContain('LOCALE=zh-CN')
 
@@ -549,7 +557,14 @@ describe('Pelago Direct standing instructions UI language passthrough', () => {
       readUiLanguage: () => currentLang,
       botsRoot: join(dir, 'bots')
     })
-    expect(appendSpy).toHaveBeenLastCalledWith(expect.any(String), bot, [bot], undefined, 'en')
+    expect(appendSpy).toHaveBeenLastCalledWith(
+      expect.any(String),
+      bot,
+      [bot],
+      undefined,
+      'en',
+      'pelago-direct'
+    )
     expect(refreshedEn.standingInstructions).toContain('LOCALE=en')
 
     // Verify botStructuredSessionWiring exposes live readUiLanguage() from settings.

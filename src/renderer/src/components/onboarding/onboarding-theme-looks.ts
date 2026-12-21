@@ -9,6 +9,10 @@ import {
   disambiguatedContentPluginNames,
   disambiguatedPluginContentLabels
 } from '../plugins/presentation/plugin-name-disambiguation'
+import {
+  DEFAULT_TERMINAL_THEME_DARK,
+  DEFAULT_TERMINAL_THEME_LIGHT
+} from '../../../../shared/terminal-themes/terminal-theme-defaults'
 import { resolveTerminalPalette } from '../../../../shared/terminal-themes/terminal-theme-selection'
 import { TERMINAL_THEME_CATALOG } from '../../../../shared/terminal-themes/terminal-theme-catalog'
 import type { Translate } from '../../i18n/use-translate'
@@ -78,25 +82,25 @@ const TERMINAL_LOOKS: Record<ThemeLookBase, readonly string[]> = {
   ]
 }
 
-// Why literal colors: previews show Pelago's Option A built-in tokens while the other mode is painted.
+// Why literal colors: previews show Pelago's built-in Nebula Aura Light / Violet tokens while the other mode is painted.
 const BUILT_IN_CHROME: Record<ThemeLookBase, Omit<ThemeLookPalette, 'terminal'>> = {
   dark: {
-    background: '#0b1117',
-    sidebar: '#0f1720',
-    foreground: '#ecf2f8',
-    mutedForeground: '#93a4b8',
-    border: 'rgb(148 184 214 / 0.12)',
-    accent: '#183038',
-    primary: '#2dd4bf'
+    background: '#171320',
+    sidebar: '#12101c',
+    foreground: '#e8e4f0',
+    mutedForeground: '#a696c9',
+    border: '#3d3945',
+    accent: '#372135',
+    primary: '#e06baa'
   },
   light: {
-    background: '#f8f7f3',
-    sidebar: '#f1efe8',
-    foreground: '#0f172a',
-    mutedForeground: '#525e6f',
-    border: '#e4e0d5',
-    accent: '#e6f3f1',
-    primary: '#0b766c'
+    background: '#f2f1f8',
+    sidebar: '#e5e3f0',
+    foreground: '#2e2d3a',
+    mutedForeground: '#5a5473',
+    border: '#d7d6dd',
+    accent: '#eee6f2',
+    primary: '#7c3f9e'
   }
 }
 
@@ -136,7 +140,9 @@ function currentTerminal(
   base: ThemeLookBase
 ): ThemeLookPalette['terminal'] {
   const fallback =
-    TERMINAL_THEME_CATALOG[base === 'dark' ? 'Ghostty Default Style Dark' : 'Builtin Tango Light']
+    TERMINAL_THEME_CATALOG[
+      base === 'dark' ? DEFAULT_TERMINAL_THEME_DARK : DEFAULT_TERMINAL_THEME_LIGHT
+    ]
   return (
     terminalPalette(resolveTerminalPalette({ ...settings, theme: base }, base === 'dark').theme) ??
     terminalPalette(fallback)!

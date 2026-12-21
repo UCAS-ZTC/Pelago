@@ -77,21 +77,26 @@ export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter
         record
       )
       const initialBot = this.deps.readBotForSession?.(id, record) ?? null
-      const initialBotId = initialBot?.id ?? null
+      const isBotHomeSession = this.deps.isBotHome
+        ? this.deps.isBotHome(record.location.workspaceId)
+        : initialBot !== null && !record.personaBotId
+      const initialBotId = isBotHomeSession ? (initialBot?.id ?? null) : null
       const readBot = (): Bot | null =>
         this.deps.readBotForSession?.(id, this.deps.readRecord(id)) ?? null
       const readActsForOwner = createDirectActsForOwnerReader({
         sessionId: id,
         initialBotId,
-        readLiveBot: readBot,
+        readLiveBot: isBotHomeSession ? readBot : () => null,
         readSessionActsForOwner: this.deps.readSessionActsForOwner
       })
       const launchCtx = await prepareDirectSessionLaunchContext({
         sessionId: id, record, launchDirectory, spawnToken: input.spawnToken, initialBot,
+        isBotHomeSession,
         actsForOwner: readActsForOwner(), signal: startAbort.signal,
-        sources: this.deps.sources, listRegisteredWorkspaces: this.deps.listRegisteredWorkspaces
+        sources: this.deps.sources, listDepartments: this.deps.listDepartments,
+        listRegisteredWorkspaces: this.deps.listRegisteredWorkspaces
       })
-      const { readOnlyMode, standingInstructions, botToolsToken, readonlyAllowedDirs, readonlyAllowedWorkspaces } = launchCtx
+      const { readOnlyMode, standingInstructions, botToolsToken, readonlyAllowedDirs, writableAllowedDirs, readonlyAllowedWorkspaces } = launchCtx
       if (startAbort.signal.aborted) {
         throw new AgentSessionPreSpawnError(new Error('Pelago Direct closed while starting'))
       }
@@ -110,6 +115,7 @@ export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter
         readRecord: () => this.deps.readRecord(id),
         readBot,
         initialBotId,
+        isBotHomeSession,
         ...(botToolsToken ? { botToolsToken } : {}),
         ...(checkUploadClaimed
           ? { isAttachmentUploadClaimed: (uploadId: string) => checkUploadClaimed(id, uploadId) }
@@ -117,17 +123,23 @@ export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter
         readActsForOwner,
         readOnlyMode,
         standingInstructions,
-        refreshStandingInstructions: () =>
+        refreshStandingInstructions: (turnActsForOwner?: boolean) =>
           refreshDirectStandingInstructions({
             sessionId: id, record: this.deps.readRecord(id) ?? record, launchDirectory, readOnlyMode,
-            liveBot: readBot(), actsForOwner: readActsForOwner(),
+            liveBot: readBot(), isBotHomeSession,
+            actsForOwner:
+              turnActsForOwner === undefined
+                ? readActsForOwner()
+                : turnActsForOwner && readActsForOwner(),
             fallbackStandingInstructions: standingInstructions,
             fallbackReadonlyAllowedDirs: readonlyAllowedDirs,
+            fallbackWritableAllowedDirs: writableAllowedDirs,
             fallbackReadonlyAllowedWorkspaces: readonlyAllowedWorkspaces,
             sources: this.deps.sources, listBots: this.deps.listBots, listDepartments: this.deps.listDepartments,
             listRegisteredWorkspaces: this.deps.listRegisteredWorkspaces, readUiLanguage: this.deps.readUiLanguage
           }),
         readonlyAllowedDirs,
+        writableAllowedDirs,
         readonlyAllowedWorkspaces,
         initialOptions: input.options ?? {},
         initialPermissionMode: input.permissionMode
@@ -241,9 +253,10 @@ export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter
         ? await collectActiveModelFabricVaultSecrets().catch(() => [])
         : []
     const vaultSecrets = withDirectBotTokenSecret(baseSecrets, session.deps.botToolsToken)
+    const isHome = session.deps.isBotHomeSession === true
     return session.mcpBridge.manageMcp(operation, {
-      bot: session.deps.readBot(),
-      readBot: session.deps.readBot,
+      bot: isHome ? session.deps.readBot() : null,
+      readBot: isHome ? session.deps.readBot : undefined,
       readActsForOwner: session.deps.readActsForOwner,
       worktreeId: record.location.workspaceId,
       readOnlyMode: session.deps.readOnlyMode,

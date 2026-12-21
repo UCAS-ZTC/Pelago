@@ -16,6 +16,7 @@ import {
 import { SettingsSegmentedControl } from '../../form-controls/SettingsFormControls'
 import { translate } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
+import { usePelagoBuiltInPalette } from '@/pelago-shell/pelago-atelier-preferences'
 import { usePluginTerminalThemes, usePluginThemes } from '@/store/plugins/appearance/plugin-themes'
 import { PluginThemeSwatch, ThemeColorSwatch } from '../../../plugins/page/PluginThemeSwatch'
 import {
@@ -186,6 +187,7 @@ export function AppearanceThemeSlotSelect({
   updateSettings: (updates: Partial<GlobalSettings>) => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const palette = usePelagoBuiltInPalette()
   const allThemes = usePluginThemes()
   const themes = allThemes.filter((theme) => theme.base === base)
   const canBrowsePlugins = canBrowsePluginThemes(settings)
@@ -233,7 +235,15 @@ export function AppearanceThemeSlotSelect({
           {
             key: BUILT_IN,
             options: [
-              { value: BUILT_IN, label: builtInLabel(t) },
+              {
+                value: BUILT_IN,
+                label:
+                  palette === 'classic'
+                    ? builtInLabel(t)
+                    : base === 'dark'
+                      ? t('pelago.settings.builtInThemeDark', 'Built-in (Nebula Aura Violet)')
+                      : t('pelago.settings.builtInThemeLight', 'Built-in (Nebula Aura Light)')
+              },
               {
                 value: MATCH_TERMINAL_APP_THEME,
                 label: t(
@@ -323,6 +333,7 @@ export function CodeEditorThemeSelect({
   updateSettings: (updates: Partial<GlobalSettings>) => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const palette = usePelagoBuiltInPalette()
   const themes = usePluginThemes()
   const selected = findCodeEditorTheme(
     base === 'dark' ? settings.editorThemeDark : settings.editorThemeLight,
@@ -360,11 +371,17 @@ export function CodeEditorThemeSelect({
           options: [
             {
               value: 'light',
-              label: t('auto.components.settings.AppearancePane.fd89b5487c', 'Light')
+              label:
+                palette === 'classic'
+                  ? t('auto.components.settings.AppearancePane.fd89b5487c', 'Light')
+                  : t('ztc.onboarding.theme.pelagoIvory', 'Nebula Aura Light')
             },
             {
               value: 'dark',
-              label: t('auto.components.settings.AppearancePane.7d26ccabe8', 'Dark')
+              label:
+                palette === 'classic'
+                  ? t('auto.components.settings.AppearancePane.7d26ccabe8', 'Dark')
+                  : t('ztc.onboarding.theme.pelagoSlate', 'Nebula Aura Violet')
             }
           ]
         },

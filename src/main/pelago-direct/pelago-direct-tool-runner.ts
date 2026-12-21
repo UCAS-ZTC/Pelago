@@ -22,6 +22,7 @@ import {
 } from '../pelago-grounding/pelago-document-source-parser'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import { withDirectBotTokenSecret } from './pelago-direct-bot-token'
+import { isSafeSingleStructuredWorkerCommand } from './pelago-direct-bot-report-command'
 import {
   ensureSandboxedParentDir,
   resolveSandboxedDeletePath,
@@ -49,6 +50,7 @@ export type DirectToolRunContext = {
   launchDirectory: string
   sessionId: string
   botId?: string
+  isStructuredWorkerSession?: boolean
   worktreeId?: string | null
   spawnToken?: string
   botToolsToken?: string
@@ -58,6 +60,7 @@ export type DirectToolRunContext = {
   vaultSecrets?: readonly string[]
   readonlyAllowedDirs?: readonly string[]
   readonlyAllowedFiles?: readonly string[]
+  writableAllowedDirs?: readonly string[]
   readonlyAllowedWorkspaces?: readonly RegisteredReadableWorkspace[]
   allowedTiers?: readonly PelagoRoutableTier[]
   modelFabricService?: Pick<ModelFabricRuntimeService, 'streamIr' | 'completeIrText' | 'store'>
@@ -96,7 +99,8 @@ async function execReadFile(
   const rawPath = requiredString(args, 'path')
   const { targetPath, displayPath } = await resolveSandboxedReadPath(ctx.launchDirectory, rawPath, {
     readonlyAllowedDirs: ctx.readonlyAllowedDirs,
-    readonlyAllowedFiles: ctx.readonlyAllowedFiles
+    readonlyAllowedFiles: ctx.readonlyAllowedFiles,
+    writableAllowedDirs: ctx.writableAllowedDirs
   })
   const content =
     isPdfFilePath(targetPath) ||
@@ -147,7 +151,8 @@ async function execWriteFile(
   }
   const { realRoot, targetPath, displayPath } = await resolveSandboxedWritePath(
     ctx.launchDirectory,
-    rawPath
+    rawPath,
+    ctx.writableAllowedDirs?.length ? { writableAllowedDirs: ctx.writableAllowedDirs } : undefined
   )
   const fsTarget = windowsFsPath(targetPath)
   await ensureSandboxedParentDir(realRoot, fsTarget)
@@ -185,7 +190,8 @@ async function execEditFile(
   const replaceAll = args.replace_all === true
   const { realRoot, targetPath, displayPath } = await resolveSandboxedWritePath(
     ctx.launchDirectory,
-    rawPath
+    rawPath,
+    ctx.writableAllowedDirs?.length ? { writableAllowedDirs: ctx.writableAllowedDirs } : undefined
   )
   const fsTarget = windowsFsPath(targetPath)
   const before = await readDirectRegularTextFile(fsTarget, displayPath)
@@ -233,7 +239,8 @@ async function execDeleteFile(
   const rawPath = requiredString(args, 'path')
   const { realRoot, targetPath, displayPath } = await resolveSandboxedDeletePath(
     ctx.launchDirectory,
-    rawPath
+    rawPath,
+    ctx.writableAllowedDirs?.length ? { writableAllowedDirs: ctx.writableAllowedDirs } : undefined
   )
   const fsTarget = windowsFsPath(targetPath)
   ctx.signal?.throwIfAborted()
@@ -254,12 +261,7 @@ export async function executeDirectSandboxedTool(
     ...out,
     text: scrubDirectToolText(out.text, secrets),
     ...(out.diff
-      ? {
-          diff: {
-            path: scrubDirectToolText(out.diff.path, secrets),
-            patch: scrubDirectToolText(out.diff.patch, secrets)
-          }
-        }
+      ? { diff: { path: scrubDirectToolText(out.diff.path, secrets), patch: scrubDirectToolText(out.diff.patch, secrets) } }
       : {})
   })
   try {
@@ -282,12 +284,18 @@ export async function executeDirectSandboxedTool(
       case 'extract_grounded':
         return scrubOut(await execDirectExtractGrounded(args, ctx))
       case 'run_shell': {
+        const command = requiredString(args, 'command')
+        // Strip ambient Pelago RPC/CLI auth from non-orchestration shell commands inside isolated workers
+        // so repo test/build scripts cannot read or abuse `orca_botcli_*` credentials.
+        const stripAmbientOrcaAuth =
+          ctx.isStructuredWorkerSession === true && !isSafeSingleStructuredWorkerCommand(command)
         const res = await runDirectSandboxedShell({
           launchDirectory: ctx.launchDirectory,
           sessionId: ctx.sessionId,
           spawnToken: ctx.spawnToken,
           botToolsToken: liveBotToolsToken,
-          command: requiredString(args, 'command'),
+          stripAmbientOrcaAuth,
+          command,
           cwd: optionalString(args, 'cwd'),
           timeoutMs: optionalPositiveInt(args, 'timeout_ms'),
           signal: ctx.signal,

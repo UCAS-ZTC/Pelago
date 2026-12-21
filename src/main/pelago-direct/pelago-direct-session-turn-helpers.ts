@@ -19,8 +19,13 @@ import {
   mergeReadonlyAllowedDirs,
   type RegisteredReadableWorkspace
 } from '../bots/pelago-registered-workspaces'
+import {
+  appendSharedDeliverablesSection,
+  mergeUniqueAllowedDirs,
+  resolveSharedDeliverableZonesForBot,
+  splitSharedDeliverableDirs
+} from '../bots/pelago-shared-deliverables'
 import { evaluateLayeredBotBudgetStatus } from '../bots/pelago-model-routing/pelago-layered-budget'
-import { getHostModelFabricService } from '../model-fabric/model-fabric-runtime-service'
 import type {
   AgentSessionDispatchOutcome,
   StructuredAgentSessionLifecycleEvent
@@ -32,6 +37,7 @@ import {
   resolvePelagoDirectSelection
 } from './pelago-direct-model-catalog'
 import { discoverPelagoDirectSkills } from './pelago-direct-skills'
+export { generateDirectShortText } from './pelago-direct-turn-prompts'
 
 export function buildDirectEndedLifecycleEvent(args: {
   sessionId: string
@@ -199,13 +205,12 @@ export async function prepareDirectSessionLaunchContext(args: {
   record: AgentSessionRecord
   launchDirectory: string
   spawnToken: string
-  initialBot:
-    | (Pick<Bot, 'id' | 'paused'> &
-        Partial<Pick<Bot, 'inheritSharedSkills' | 'inheritSharedMemory'>>)
-    | null
+  initialBot: Bot | (Pick<Bot, 'id' | 'paused'> & Partial<Pick<Bot, 'inheritSharedSkills' | 'inheritSharedMemory' | 'org'>>) | null
+  isBotHomeSession?: boolean
   actsForOwner: boolean
   signal?: AbortSignal
   sources: StructuredAgentLaunchSources
+  listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
   listRegisteredWorkspaces?: () => Promise<readonly RegisteredReadableWorkspace[]>
   botsRoot?: string
 }): Promise<{
@@ -213,17 +218,27 @@ export async function prepareDirectSessionLaunchContext(args: {
   standingInstructions: string | null
   botToolsToken: string | undefined
   readonlyAllowedDirs: string[]
+  writableAllowedDirs: string[]
   readonlyAllowedWorkspaces: readonly RegisteredReadableWorkspace[]
 }> {
   await args.sources.prepareLaunch?.(args.record, args.launchDirectory)
   const readOnlyMode = args.sources.readOnlySession?.(args.sessionId) ?? null
   let skillsPrompt: string | null = null
   let readonlyAllowedDirs: string[] = []
+  let writableAllowedDirs: string[] = []
   let readonlyAllowedWorkspaces: readonly RegisteredReadableWorkspace[] = []
-  if (!toolFreeSession(readOnlyMode)) {
+  let sharedZones: Awaited<ReturnType<typeof resolveSharedDeliverableZonesForBot>> = []
+  const isBotHomeSession = args.isBotHomeSession ?? (args.initialBot !== null && !args.record.personaBotId)
+  const personaUnavailable =
+    !isBotHomeSession &&
+    Boolean(args.record.personaBotId) &&
+    (args.initialBot === null || args.initialBot.paused)
+  if (!toolFreeSession(readOnlyMode) && !personaUnavailable) {
     const linked = args.sources.resolveLinkedSkills
       ? await args.sources.resolveLinkedSkills(args.record)
       : { root: null, projects: [] }
+    // Pass `initialBot` directly (including persona-bound / bot-spawned workers) so bot/worker sessions
+    // honor `inheritSharedSkills` and NEVER inherit owner-private `~/.agents/skills` or `~/.claude/skills`.
     const discovered = await discoverPelagoDirectSkills({
       launchDirectory: args.launchDirectory,
       initialBot: args.initialBot,
@@ -232,21 +247,42 @@ export async function prepareDirectSessionLaunchContext(args: {
     })
     skillsPrompt = discovered.skillsPrompt
     readonlyAllowedDirs = discovered.readonlyAllowedDirs
-    if (args.initialBot !== null && args.actsForOwner === true && args.listRegisteredWorkspaces) {
-      readonlyAllowedWorkspaces = await args.listRegisteredWorkspaces().catch(() => [])
-      readonlyAllowedDirs = mergeReadonlyAllowedDirs(readonlyAllowedDirs, readonlyAllowedWorkspaces)
+    if (
+      isBotHomeSession &&
+      args.initialBot !== null &&
+      !args.initialBot.paused &&
+      args.actsForOwner === true
+    ) {
+      if (args.listRegisteredWorkspaces) {
+        readonlyAllowedWorkspaces = await args.listRegisteredWorkspaces().catch(() => [])
+        readonlyAllowedDirs = mergeReadonlyAllowedDirs(readonlyAllowedDirs, readonlyAllowedWorkspaces)
+      }
+      const departments = args.listDepartments ? await args.listDepartments().catch(() => []) : []
+      sharedZones = await resolveSharedDeliverableZonesForBot({
+        bot: args.initialBot as Bot,
+        actsForOwner: true,
+        sessionId: args.sessionId,
+        departments,
+        botsRoot: args.botsRoot
+      }).catch(() => [])
+      const split = splitSharedDeliverableDirs(sharedZones)
+      writableAllowedDirs = split.writableDirs
+      readonlyAllowedDirs = mergeUniqueAllowedDirs(readonlyAllowedDirs, split.readonlyDirs)
     }
   }
-  const standingInstructions =
+  const baseInstructions =
     (await args.sources.resolveInstructions?.(
       args.record,
       args.launchDirectory,
       skillsPrompt,
       true
     )) ?? null
+  const standingInstructions = baseInstructions?.includes('### Shared Deliverable Workspaces')
+    ? baseInstructions
+    : appendSharedDeliverablesSection(baseInstructions, sharedZones)
   let botToolsToken: string | undefined
   if (
-    !args.signal?.aborted && args.initialBot !== null && !args.initialBot.paused &&
+    !args.signal?.aborted && isBotHomeSession && args.initialBot !== null && !args.initialBot.paused &&
     args.actsForOwner === true && readOnlyMode === null && args.sources.resolveToolServers
   ) {
     try {
@@ -258,45 +294,5 @@ export async function prepareDirectSessionLaunchContext(args: {
       console.warn('[pelago-direct] bot tools token could not be resolved; continuing without bot CLI token', error)
     }
   }
-  return { readOnlyMode, standingInstructions, botToolsToken, readonlyAllowedDirs, readonlyAllowedWorkspaces }
-}
-
-/** CLI-free short text generation (e.g., automatic chat naming) over Model Fabric `completeIrText`. */
-export async function generateDirectShortText(input: {
-  prompt: string
-  shouldExecute?: () => boolean
-  botId?: string
-  explicitUserModelOption?: string
-  recordModelFabric?: AgentSessionRecord['modelFabric']
-  botModelFabric?: Bot['modelFabric']
-  savedModelOption?: string
-  globalDefaultModelFabric?: ModelFabricSelectionRef | null
-}): Promise<string | null> {
-  if (input.shouldExecute && !input.shouldExecute()) {
-    return null
-  }
-  const resolved = await resolvePelagoDirectSelection(input)
-  if (!resolved) {
-    return null
-  }
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort('generate-text-timeout'), 15_000)
-  timer.unref()
-  try {
-    const res = await getHostModelFabricService().completeIrText(
-      {
-        sessionId: `pd-name:${randomUUID()}`, ...(input.botId ? { botId: input.botId } : {}),
-        agent: 'pelago-direct', selection: resolved.selection, routingSource: 'pelago-direct-naming', signal: controller.signal
-      },
-      {
-        model: resolved.selection.modelId, system: [], tools: [], maxTokens: 120, stream: false,
-        messages: [{ role: 'user', parts: [{ kind: 'text', text: input.prompt }] }]
-      }
-    )
-    return res.text.trim() || null
-  } catch {
-    return null
-  } finally {
-    clearTimeout(timer)
-  }
+  return { readOnlyMode, standingInstructions, botToolsToken, readonlyAllowedDirs, writableAllowedDirs, readonlyAllowedWorkspaces }
 }

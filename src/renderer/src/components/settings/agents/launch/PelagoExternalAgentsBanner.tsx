@@ -53,7 +53,7 @@ export function PelagoExternalAgentsBanner({
           <p className="text-2xs leading-relaxed text-muted-foreground">
             {t(
               'pelago.settings.externalAgents.desc',
-              'Pelago uses its built-in Model Fabric (your own API keys & route groups) by default. Turn on specific external CLIs/IDEs below only if you want them to appear in chat model pickers and launch menus.'
+              'Pelago uses its built-in Model Routing Center (your own API keys & route groups) by default. Turn on specific external CLIs/IDEs below only if you want them to appear in chat model pickers and launch menus.'
             )}
           </p>
         </div>

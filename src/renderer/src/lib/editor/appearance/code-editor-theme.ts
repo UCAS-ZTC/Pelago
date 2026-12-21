@@ -2,6 +2,7 @@ import type { CodeEditorThemeChoice } from '../../../../../shared/plugins/appear
 import type { PluginThemeRegistration } from '../../../../../shared/plugins/artifacts/plugin-theme-artifact'
 import { pluginAppThemeCssFallback } from '../../../../../shared/plugins/artifacts/plugin-theme-css-fallbacks'
 import { derivePluginMonacoTheme, type PluginMonacoTheme } from './plugin-monaco-theme'
+import { NEBULA_AURA_TOKEN_COLORS } from './nebula-aura-token-colors'
 import type { AppThemePaint } from '../../../app-shell/appearance/document-theme'
 import {
   safePluginThemeTokens,
@@ -28,8 +29,23 @@ export type CodeEditorTheme = {
   override: CodeEditorThemeOverride | null
 }
 
-// Why Monaco's own vs / vs-dark colors: Orca's code surfaces must match what Monaco paints.
-const BUILT_IN_COLORS: Record<ThemeBase, CodeEditorColors> = {
+// Pelago's built-in default editor colors (Nebula Aura Light / Violet) plus classic Monaco fallbacks.
+const NEBULA_AURA_EDITOR_COLORS: Record<ThemeBase, CodeEditorColors> = {
+  light: {
+    background: '#f2f1f8',
+    foreground: '#2e2d3a',
+    mutedForeground: '#5a5473',
+    border: '#d7d6dd'
+  },
+  dark: {
+    background: '#171320',
+    foreground: '#e8e4f0',
+    mutedForeground: '#a696c9',
+    border: '#3d3945'
+  }
+}
+
+const CLASSIC_EDITOR_COLORS: Record<ThemeBase, CodeEditorColors> = {
   light: {
     background: '#fffffe',
     foreground: '#000000',
@@ -42,6 +58,13 @@ const BUILT_IN_COLORS: Record<ThemeBase, CodeEditorColors> = {
     mutedForeground: '#858585',
     border: '#454545'
   }
+}
+
+function builtInEditorColors(
+  base: ThemeBase,
+  builtInPalette: 'archipelago' | 'classic' = 'archipelago'
+): CodeEditorColors {
+  return builtInPalette === 'classic' ? CLASSIC_EDITOR_COLORS[base] : NEBULA_AURA_EDITOR_COLORS[base]
 }
 
 /** A saved choice's theme; null follows the app, also for a disabled or removed plugin. */
@@ -84,15 +107,34 @@ function readThemeToken(
   return rule.map(read).find(Boolean) ?? ''
 }
 
-function monacoColors(theme: PluginMonacoTheme, base: ThemeBase): CodeEditorColors {
+function monacoColors(
+  theme: PluginMonacoTheme,
+  base: ThemeBase,
+  builtInPalette: 'archipelago' | 'classic' = 'archipelago'
+): CodeEditorColors {
   const colors = theme.data.colors
-  const fallback = BUILT_IN_COLORS[base]
+  const fallback = builtInEditorColors(base, builtInPalette)
   return {
     background: colors['editor.background'] ?? fallback.background,
     foreground: colors['editor.foreground'] ?? fallback.foreground,
     mutedForeground: colors['editorLineNumber.foreground'] ?? fallback.mutedForeground,
     border: colors['editorWidget.border'] ?? fallback.border
   }
+}
+
+function builtInNebulaMonacoTheme(
+  base: ThemeBase,
+  readDocument: (token: string) => string,
+  probe: ColorProbe
+): PluginMonacoTheme | null {
+  const link = readDocument('--text-link').trim()
+  return derivePluginMonacoTheme({
+    base,
+    read: readDocument,
+    painted: link ? { '--text-link': link } : {},
+    probe,
+    tokenColors: NEBULA_AURA_TOKEN_COLORS[base]
+  })
 }
 
 /** The theme every Monaco surface uses for the app's current mode. */
@@ -106,8 +148,12 @@ export function resolveCodeEditorTheme(input: {
   /** A painted document CSS variable, for following the app theme. */
   readDocument: (token: string) => string
   probe: ColorProbe
+  /** Built-in surface palette; default (`'archipelago'`) uses built-in Nebula Aura Light / Violet. */
+  builtInPalette?: 'archipelago' | 'classic'
 }): CodeEditorTheme {
   const { appTheme, selected } = input
+  const palette = input.builtInPalette ?? 'archipelago'
+  const useBuiltInNebula = palette !== 'classic'
   const appBase: ThemeBase = input.dark ? 'dark' : 'light'
   const sameAsApp =
     selected === null ||
@@ -125,12 +171,50 @@ export function resolveCodeEditorTheme(input: {
             probe: input.probe,
             tokenColors: appTheme.tokenColors
           })
-        : null,
+        : useBuiltInNebula
+          ? builtInNebulaMonacoTheme(appBase, input.readDocument, input.probe)
+          : null,
       override: null
     }
   }
   if (typeof selected === 'string') {
-    return { monaco: null, override: { base: selected, colors: BUILT_IN_COLORS[selected] } }
+    const colors = builtInEditorColors(selected, palette)
+    const monaco = useBuiltInNebula
+      ? derivePluginMonacoTheme({
+          base: selected,
+          read: (token) => {
+            if (token === '--editor-surface' || token === '--background') {
+              return colors.background
+            }
+            if (token === '--foreground') {
+              return colors.foreground
+            }
+            if (token === '--muted-foreground') {
+              return colors.mutedForeground
+            }
+            if (token === '--border') {
+              return colors.border
+            }
+            if (token === '--accent') {
+              return selected === 'dark' ? '#372135' : '#eee6f2'
+            }
+            if (token === '--ring') {
+              return selected === 'dark' ? '#e06baa' : '#9b59b6'
+            }
+            if (token === '--popover') {
+              return selected === 'dark' ? '#241e35' : '#faf9fd'
+            }
+            if (token === '--text-link') {
+              return selected === 'dark' ? '#e06baa' : '#7c3f9e'
+            }
+            return ''
+          },
+          painted: { '--text-link': selected === 'dark' ? '#e06baa' : '#7c3f9e' },
+          probe: input.probe,
+          tokenColors: NEBULA_AURA_TOKEN_COLORS[selected]
+        })
+      : null
+    return { monaco, override: { base: selected, colors } }
   }
   // Why the theme's own tokens: the document shows the app theme. The same contrast gate as an
   // app theme drops unreadable ones; no built-ins, as the derivation has its own fallbacks.
@@ -146,7 +230,9 @@ export function resolveCodeEditorTheme(input: {
     monaco,
     override: {
       base: selected.base,
-      colors: monaco ? monacoColors(monaco, selected.base) : BUILT_IN_COLORS[selected.base]
+      colors: monaco
+        ? monacoColors(monaco, selected.base, palette)
+        : builtInEditorColors(selected.base, palette)
     }
   }
 }

@@ -193,7 +193,7 @@ export function PelagoSnapshotImportPreviewPanel({
           <span>
             {t(
               'pelago.snapshot.providersLegacySkipHint',
-              'Target host does not support Model Fabric yet — custom providers in this snapshot will be skipped.'
+              'Target host does not support Model Routing Center yet — custom providers in this snapshot will be skipped.'
             )}
           </span>
         </div>

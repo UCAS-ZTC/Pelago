@@ -1,6 +1,6 @@
 // ZTC shared defaults (~/.orca/bots/_shared/defaults.json) and compact team roster builder.
 import { join } from 'node:path'
-import { isBotAgent, BOT_MAX_SKILL_PROJECTS, type Bot } from '../../../shared/bot-types'
+import { isBotAgent, BOT_MAX_SKILL_PROJECTS, type Bot, type BotAgent } from '../../../shared/bot-types'
 import { getRepoRoutingConnectionId } from '../../../shared/execution-host/execution-host'
 import type { Repo } from '../../../shared/repository/repo-types'
 import type { BotCreateParams } from '../../../shared/rpc-contract/bots-params'
@@ -246,11 +246,13 @@ export async function buildZtcTeamRosterSection(
   fs: Pick<BotHomeFilesystem, 'readText'> = localBotHomeFilesystem,
   botsRoot: string = botsRootFolder(),
   departments?: readonly PelagoDepartmentRecord[],
-  locale?: string
+  locale?: string,
+  sessionAgent?: BotAgent
 ): Promise<string | null> {
   const defaults = await readZtcSharedDefaults(fs, botsRoot)
   return buildPelagoOrgRosterSection({
     selfBotId,
+    sessionAgent,
     allBots,
     departments,
     orgTerminology: defaults.orgTerminology,
@@ -267,7 +269,8 @@ export async function appendZtcTeamRoster(
   bot: Bot | null,
   allBots: readonly Bot[],
   listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>,
-  locale?: string
+  locale?: string,
+  sessionAgent?: BotAgent
 ): Promise<string | null> {
   if (!base || !bot) {
     return base
@@ -280,9 +283,15 @@ export async function appendZtcTeamRoster(
       ? [selfDeptId, ...ancestorDepartmentsOf(departments, selfDeptId).map((d) => d.deptId)]
       : selfDeptId
   const [roster, vaultSection] = await Promise.all([
-    buildZtcTeamRosterSection(bot.id, allBots, undefined, undefined, departments, locale).catch(
-      () => null
-    ),
+    buildZtcTeamRosterSection(
+      bot.id,
+      allBots,
+      undefined,
+      undefined,
+      departments,
+      locale,
+      sessionAgent
+    ).catch(() => null),
     buildPelagoVaultMetadataSection(bot.id, deptLineage).catch(() => null)
   ])
   const extras = [roster, vaultSection].filter((part): part is string => Boolean(part))

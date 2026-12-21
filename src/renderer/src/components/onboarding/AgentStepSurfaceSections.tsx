@@ -157,7 +157,7 @@ export function NoChatAgentsNotice({
         />{' '}
         {t(
           'pelago.direct.noCliHint',
-          'No CLI installed? Add an API key, Ollama, or local Magpie gateway in Model Fabric to chat right away with Pelago Direct.'
+          'No CLI installed? Add an API key, Ollama, or local compatible gateway in Model Routing Center to chat right away with Pelago Direct.'
         )}
       </AgentStepNotice>
     )

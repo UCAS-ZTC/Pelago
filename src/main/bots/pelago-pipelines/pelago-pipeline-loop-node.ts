@@ -34,8 +34,14 @@ function finalizeLoopCursor(
   inLoop: boolean
 ): void {
   markPipelineNodeCompleted(ctx, node.id, inLoop)
-  ctx.run.cursor.lastFeedback = null
-  ctx.run.cursor.lastUngroundedTexts = []
+  if (ctx.run.cursor.loopFeedbackById && Object.hasOwn(ctx.run.cursor.loopFeedbackById, node.id)) {
+    delete ctx.run.cursor.loopFeedbackById[node.id]
+  }
+  // Only wipe global lastFeedback when exiting an outermost loop so nested loops never clobber outer rework feedback.
+  if (!inLoop) {
+    ctx.run.cursor.lastFeedback = null
+    ctx.run.cursor.lastUngroundedTexts = []
+  }
   if (Object.hasOwn(ctx.run.cursor.loopIterations, node.id)) {
     delete ctx.run.cursor.loopIterations[node.id]
   }
@@ -55,7 +61,8 @@ function finalizeLoopCursor(
     clearDescendantLoopTransientState(
       child,
       ctx.run.cursor.branchChoices,
-      ctx.run.cursor.pendingSubpipelineRunIds
+      ctx.run.cursor.pendingSubpipelineRunIds,
+      ctx.run.cursor
     )
   }
 }
@@ -79,8 +86,13 @@ export async function executeLoopNode(
   const startIter = readOwnLoopIter(ctx.run.cursor.loopIterations, node.id)
   const effectiveMaxIterations =
     node.maxIterations + readOwnExtraIter(ctx.run.cursor.loopExtraIterations, node.id)
-  let feedback = ctx.run.cursor.lastFeedback ?? ''
-  let ungroundedTexts = ctx.run.cursor.lastUngroundedTexts ?? []
+  const savedLoopFb =
+    ctx.run.cursor.loopFeedbackById && Object.hasOwn(ctx.run.cursor.loopFeedbackById, node.id)
+      ? ctx.run.cursor.loopFeedbackById[node.id]
+      : undefined
+  let feedback = savedLoopFb?.feedback ?? (!inLoop ? (ctx.run.cursor.lastFeedback ?? '') : '')
+  let ungroundedTexts =
+    savedLoopFb?.ungroundedTexts ?? (!inLoop ? (ctx.run.cursor.lastUngroundedTexts ?? []) : [])
   const prevLoop = ctx.loopContext
 
   try {
@@ -98,7 +110,8 @@ export async function executeLoopNode(
           clearDescendantLoopTransientState(
             child,
             ctx.run.cursor.branchChoices,
-            ctx.run.cursor.pendingSubpipelineRunIds
+            ctx.run.cursor.pendingSubpipelineRunIds,
+            ctx.run.cursor
           )
         }
       }
@@ -122,8 +135,14 @@ export async function executeLoopNode(
             bounced = true
             feedback = err.feedback
             ungroundedTexts = err.ungroundedTexts
-            ctx.run.cursor.lastFeedback = feedback
-            ctx.run.cursor.lastUngroundedTexts = ungroundedTexts
+            ctx.run.cursor.loopFeedbackById = {
+              ...ctx.run.cursor.loopFeedbackById,
+              [node.id]: { feedback, ungroundedTexts }
+            }
+            if (!inLoop) {
+              ctx.run.cursor.lastFeedback = feedback
+              ctx.run.cursor.lastUngroundedTexts = ungroundedTexts
+            }
             ctx.run.cursor.completedLoopChildIds = {
               ...ctx.run.cursor.completedLoopChildIds,
               [node.id]: []
@@ -132,7 +151,8 @@ export async function executeLoopNode(
               clearDescendantLoopTransientState(
                 bodyChild,
                 ctx.run.cursor.branchChoices,
-                ctx.run.cursor.pendingSubpipelineRunIds
+                ctx.run.cursor.pendingSubpipelineRunIds,
+                ctx.run.cursor
               )
             }
             await deps.appendTrajectory({
@@ -164,6 +184,13 @@ export async function executeLoopNode(
           return
         }
         feedback = `Loop exit condition not yet satisfied after iteration ${iter}.`
+        ctx.run.cursor.loopFeedbackById = {
+          ...ctx.run.cursor.loopFeedbackById,
+          [node.id]: { feedback, ungroundedTexts }
+        }
+        if (!inLoop) {
+          ctx.run.cursor.lastFeedback = feedback
+        }
       }
 
       if (iter === effectiveMaxIterations) {

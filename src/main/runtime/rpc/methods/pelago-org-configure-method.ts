@@ -168,6 +168,9 @@ export const PELAGO_CONFIGURE_BOT_METHOD = defineMethod({
         target.id,
         `Subordinate ${target.name} was paused.`
       )
+      void import('../../../bots/bot-group-runtime')
+        .then(({ settleBotGroupPausedBot }) => settleBotGroupPausedBot(context.runtime, target.id))
+        .catch(() => undefined)
     } else if (params.paused === false && !bot.paused) {
       releaseHeldBotMail(context.runtime, bot)
     }

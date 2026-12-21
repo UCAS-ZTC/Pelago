@@ -19,6 +19,10 @@ import type {
 } from '../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { StepDriverOutcome } from './pelago-pipeline-step-driver'
 import type { PelagoPipelinesRemote } from './pelago-pipelines-ops'
+import {
+  buildPipelineWorkspaceEvalObject,
+  type PelagoPipelineWorkspaceContext
+} from './pelago-pipeline-workspace-binding'
 
 export type StartPipelineRunInput = {
   pipelineId: string
@@ -59,7 +63,10 @@ export type PelagoPipelineEngineDeps = {
     payload: Record<string, unknown>
     result: Record<string, unknown>
   }) => Promise<unknown>
-  canBotInvokePrivilegedPipeline?: (botId: string) => Promise<boolean>
+  canBotInvokePrivilegedPipeline?: (
+    botId: string,
+    scope?: { hasShell: boolean; hasWriteFile: boolean; hasRemote: boolean }
+  ) => Promise<boolean>
   createApprovalProposal?: (input: {
     run: PelagoPipelineRun
     title: string
@@ -80,6 +87,11 @@ export type PelagoPipelineEngineDeps = {
     maxIterations: number
   }) => Promise<string | null>
   onApprovalTimeoutScheduled?: (timeoutAt: number) => void
+  prepareRunWorkspace?: (
+    run: PelagoPipelineRun,
+    def: PelagoPipelineDefinition,
+    options?: { skipShellGates?: boolean }
+  ) => Promise<PelagoPipelineWorkspaceContext | null>
   notifyChanged: () => void
   now?: () => number
 }
@@ -134,6 +146,7 @@ export type PipelineNodeRuntimeState = {
     ungroundedTexts: string[]
   } | null
   skipShellGates: boolean
+  workspace?: PelagoPipelineWorkspaceContext | null
   signal: AbortSignal
 }
 
@@ -237,6 +250,7 @@ export function buildPipelineEvalRoot(ctx: PipelineNodeRuntimeState): Record<str
     },
     output: ctx.lastOutput ?? {},
     verification: ctx.lastVerification ?? {},
-    loop: ctx.loopContext ?? { iteration: 1, maxIterations: 1, feedback: '', ungroundedTexts: [] }
+    loop: ctx.loopContext ?? { iteration: 1, maxIterations: 1, feedback: '', ungroundedTexts: [] },
+    workspace: buildPipelineWorkspaceEvalObject(ctx.workspace)
   }
 }

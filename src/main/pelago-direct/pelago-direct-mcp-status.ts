@@ -161,7 +161,8 @@ export function isDirectMcpBotAccessDenied(
   if (initialBotId !== null) {
     return !latestBot || latestBot.id !== initialBotId || !ownerOk || latestBot.paused
   }
-  return Boolean(latestBot && (!ownerOk || latestBot.paused))
+  // A non-bot-home bridge (`initialBotId === null`) must NEVER accept a non-null Bot identity.
+  return latestBot !== null
 }
 
 export async function pruneStaleDirectMcpHandles(

@@ -17,7 +17,10 @@ import { botOfSession } from '../bot-session-tabs'
 import type { BotsDbWorkerClient } from '../db-worker/bots-db-worker-client'
 import { buildPelagoSupervisorDeps } from './pelago-delegation-session-cancel'
 import { PelagoDelegationSupervisor } from './pelago-delegation-supervisor'
-import { bindPelagoGroupContextResolver } from './pelago-group-context-registry'
+import {
+  bindPelagoGroupContextResolver,
+  resolveSafeGroupFolderPath
+} from './pelago-group-context-registry'
 import { pelagoOrgStoreFile, type PelagoOrgRemote } from './pelago-org-ops'
 import type {
   PelagoDepartmentUpsertRowInput,
@@ -46,6 +49,7 @@ export class PelagoOrgHost {
       db: Pick<BotsDbWorkerClient, 'org'>
       runtime: () => OrcaRuntimeService
       notify: () => void
+      readUiLanguage?: () => string | undefined
     }
   ) {
     this.supervisor = new PelagoDelegationSupervisor(
@@ -53,12 +57,15 @@ export class PelagoOrgHost {
         store: () => this.store(),
         listDepartments: () => this.listDepartments(),
         runtime: deps.runtime,
-        notify: deps.notify
+        notify: deps.notify,
+        readUiLanguage: deps.readUiLanguage
       })
     )
     this.unregisterGroupContext = bindPelagoGroupContextResolver({
       isDisposed: () => this.disposed,
       findRoom: (sessionId) => botGroupRoomOfSession(this.deps.runtime(), sessionId),
+      resolveGroupFolderPath: (group) =>
+        resolveSafeGroupFolderPath(this.deps.runtime().listFolderWorkspaces, group),
       getGroupMeta: (groupId) => this.getGroupMeta(groupId)
     })
   }
@@ -141,41 +148,31 @@ export class PelagoOrgHost {
     return this.store().findActiveDelegationBySession(sessionId)
   }
 
+  async findDelegationsForArtifact(artifactId: string, sessionId?: string | null): Promise<PelagoDelegationRecord[]> {
+    return (await this.hasActiveStore()) ? this.store().findDelegationsForArtifact(artifactId, sessionId) : []
+  }
+
   async onBotTurnFinished(input: {
-    botId: string
-    sessionId: string
-    outcome: string
-    assistantText?: string
-    structuredResult?: Record<string, unknown> | null
+    botId: string; sessionId: string; outcome: string; assistantText?: string; structuredResult?: Record<string, unknown> | null
   }): Promise<void> {
-    if (!(await this.hasActiveStore())) {
-      return
-    }
+    if (!(await this.hasActiveStore())) { return }
     await this.supervisor.onSubordinateTurnFinished(input).catch((error: unknown) => {
       console.warn('[pelago-org] subordinate turn supervision failed', error)
     })
   }
 
   async onBotRequestFailed(failure: StructuredAgentSessionRequestFailure): Promise<void> {
-    if (!(await this.hasActiveStore())) {
-      return
-    }
+    if (!(await this.hasActiveStore())) { return }
     const bot = botOfSession(this.deps.runtime().bots, failure.sessionId)
-    if (!bot) {
-      return
-    }
+    if (!bot) { return }
     await this.onBotTurnFinished({
-      botId: bot.id,
-      sessionId: failure.sessionId,
-      outcome: failure.outcome,
+      botId: bot.id, sessionId: failure.sessionId, outcome: failure.outcome,
       assistantText: failure.death?.reason ?? `Agent ${failure.agent} ${failure.outcome}.`
     })
   }
 
   async onBotUnavailable(botId: string, reason: string): Promise<void> {
-    if (!(await this.hasActiveStore())) {
-      return
-    }
+    if (!(await this.hasActiveStore())) { return }
     await this.supervisor.onSubordinateUnavailable(botId, reason).catch((error: unknown) => {
       console.warn('[pelago-org] subordinate unavailable hook failed', error)
     })
@@ -186,12 +183,9 @@ export class PelagoOrgHost {
     this.deps.notify()
     return saved
   }
-  recordAudit = (input: PelagoAuditAppendInput) =>
-    this.notifySaved(() => this.store().appendAudit(input))
-  listAudits = async (limit = 50) =>
-    (await this.hasActiveStore()) ? this.store().listAudits(limit) : []
-  getAudit = async (id: string) =>
-    (await this.hasActiveStore()) ? this.store().getAudit(id) : null
+  recordAudit = (input: PelagoAuditAppendInput) => this.notifySaved(() => this.store().appendAudit(input))
+  listAudits = async (limit = 50) => ((await this.hasActiveStore()) ? this.store().listAudits(limit) : [])
+  getAudit = async (id: string) => ((await this.hasActiveStore()) ? this.store().getAudit(id) : null)
   markAuditRolledBack = (id: string) => this.notifySaved(() => this.store().markAuditRolledBack(id))
   onProposalEvent(listener: (event: PelagoProposalLifecycleEvent) => void): () => void {
     this.proposalListeners.add(listener)
@@ -199,11 +193,7 @@ export class PelagoOrgHost {
   }
   private emitProposalEvent(event: PelagoProposalLifecycleEvent): void {
     for (const listener of this.proposalListeners) {
-      try {
-        listener(event)
-      } catch (err) {
-        console.warn('[pelago-org] proposal listener threw', err)
-      }
+      try { listener(event) } catch (err) { console.warn('[pelago-org] proposal listener threw', err) }
     }
   }
   createProposal = async (input: PelagoProposalCreateInput) => {
@@ -215,16 +205,12 @@ export class PelagoOrgHost {
     (await this.hasActiveStore()) ? this.store().listProposals(status, limit) : []
   listPendingPipelineProposals = async () =>
     (await this.hasActiveStore()) ? this.store().listPendingPipelineProposals() : []
-  getProposal = async (id: string) =>
-    (await this.hasActiveStore()) ? this.store().getProposal(id) : null
+  getProposal = async (id: string) => ((await this.hasActiveStore()) ? this.store().getProposal(id) : null)
   notifyProposalDecided(proposal: PelagoGovernanceProposalRecord): void {
     this.emitProposalEvent({ kind: 'decided', proposal })
   }
   decideProposal = async (
-    id: string,
-    decision: 'approved' | 'rejected',
-    note?: string | null,
-    options?: { silent?: boolean }
+    id: string, decision: 'approved' | 'rejected', note?: string | null, options?: { silent?: boolean }
   ) => {
     const saved = await this.notifySaved(() => this.store().decideProposal(id, decision, note))
     if (saved && !options?.silent) {
@@ -308,11 +294,8 @@ export class PelagoOrgHost {
 export function createRuntimePelagoOrg(
   runtime: OrcaRuntimeService,
   db: Pick<BotsDbWorkerClient, 'org'>,
-  notify: () => void
+  notify: () => void,
+  readUiLanguage?: () => string | undefined
 ): PelagoOrgHost {
-  return new PelagoOrgHost({
-    db,
-    runtime: () => runtime,
-    notify
-  })
+  return new PelagoOrgHost({ db, runtime: () => runtime, notify, readUiLanguage })
 }

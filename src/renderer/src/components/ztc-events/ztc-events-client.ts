@@ -120,9 +120,10 @@ export function useZtcEventsData(options?: {
   const [error, setError] = useState<string | null>(null)
   const seqRef = useRef(0)
   const scope = JSON.stringify([hostId, envId])
-  const [previousScope, setPreviousScope] = useState(scope)
-  if (previousScope !== scope) {
-    setPreviousScope(scope)
+  const stateKey = enabled ? scope : null
+  const [previousStateKey, setPreviousStateKey] = useState(stateKey)
+  if (previousStateKey !== stateKey) {
+    setPreviousStateKey(stateKey)
     setRules([])
     setLog({ events: [] })
     setWebhook(null)

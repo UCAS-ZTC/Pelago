@@ -87,7 +87,7 @@ describe('PelagoAskChiefBar', () => {
     expect(screen.getByText(/Atlas is paused/i)).toBeTruthy()
     const input = screen.getByLabelText(/Directive for Chief of Staff/i)
     fireEvent.change(input, { target: { value: 'Check blockers' } })
-    const submitBtn = screen.getByRole('button', { name: /Open Chief of Staff Chat/i })
+    const submitBtn = screen.getByRole('button', { name: /Send to Chief of Staff/i })
     expect((submitBtn as HTMLButtonElement).disabled).toBe(true)
 
     fireEvent.submit(input.closest('form')!)
@@ -105,7 +105,7 @@ describe('PelagoAskChiefBar', () => {
     })
   })
 
-  it('uses explicit Open Chief Chat label in chat mode and opens Home tab with draft', async () => {
+  it('sends directly in chat mode and opens Home tab with send option', async () => {
     mocks.openBotHomeTab.mockResolvedValue(true)
     render(
       <PelagoAskChiefBar
@@ -119,12 +119,12 @@ describe('PelagoAskChiefBar', () => {
     expect(screen.queryByText('Paused')).toBeNull()
     const input = screen.getByLabelText(/Directive for Chief of Staff/i)
     fireEvent.change(input, { target: { value: 'Review today status' } })
-    fireEvent.click(screen.getByRole('button', { name: /Open Chief of Staff Chat/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Send to Chief of Staff/i }))
 
     await waitFor(() => {
       expect(mocks.openBotHomeTab).toHaveBeenCalledWith(
         expect.objectContaining({ id: 'bot-chief' }),
-        { draft: 'Review today status' }
+        expect.objectContaining({ send: 'Review today status', onSent: expect.any(Function) })
       )
     })
   })
@@ -149,6 +149,30 @@ describe('PelagoAskChiefBar', () => {
       expect(mocks.updateBot).toHaveBeenCalled()
       expect(onDispatched).toHaveBeenCalled()
       expect(mocks.toastSuccess).toHaveBeenCalledWith(expect.stringContaining('Resumed Atlas'))
+    })
+    expect(mocks.toastError).not.toHaveBeenCalled()
+  })
+
+  it('clears prompt and warns (avoiding duplicate-send) when send succeeded via onSent but opening chat tab failed', async () => {
+    mocks.openBotHomeTab.mockImplementation(async (_bot: unknown, opts?: { onSent?: () => void }) => {
+      opts?.onSent?.()
+      return false
+    })
+    render(
+      <PelagoAskChiefBar
+        chiefBot={makeChief(false)}
+        target={{ kind: 'local' }}
+        onNavigateSection={vi.fn()}
+        onDispatched={vi.fn(async () => undefined)}
+      />
+    )
+    const input = screen.getByLabelText(/Directive for Chief of Staff/i) as HTMLInputElement
+    fireEvent.change(input, { target: { value: 'Ship Q4 plan' } })
+    fireEvent.click(screen.getByRole('button', { name: /Send to Chief of Staff/i }))
+
+    await waitFor(() => {
+      expect(input.value).toBe('')
+      expect(mocks.toastWarning).toHaveBeenCalled()
     })
     expect(mocks.toastError).not.toHaveBeenCalled()
   })

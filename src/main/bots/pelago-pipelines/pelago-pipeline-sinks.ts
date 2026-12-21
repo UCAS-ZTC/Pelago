@@ -140,7 +140,12 @@ export async function applyPipelineStepSinks(
         : sink.ownerBotId
           ? resolveRequiredBotId(sink.ownerBotId, deps.resolveBotId, `upsert_card:${sink.cardId}`)
           : ZTC_CARD_SHARED_OWNER_ID
-      if (!actsForOwner && (ownerBotId === ZTC_CARD_SHARED_OWNER_ID || !input.initiatedByBotId)) {
+      if (
+        !actsForOwner &&
+        (ownerBotId === ZTC_CARD_SHARED_OWNER_ID ||
+          !input.initiatedByBotId ||
+          ownerBotId !== input.initiatedByBotId)
+      ) {
         throw new Error('Only owner-authorized pipeline runs can write to Live Cards.')
       }
       const evidence = buildEvidenceRef(
@@ -186,7 +191,12 @@ export async function applyPipelineStepSinks(
         : sink.ownerBotId
           ? resolveRequiredBotId(sink.ownerBotId, deps.resolveBotId, `patch_card:${sink.cardId}`)
           : ZTC_CARD_SHARED_OWNER_ID
-      if (!actsForOwner && (ownerBotId === ZTC_CARD_SHARED_OWNER_ID || !input.initiatedByBotId)) {
+      if (
+        !actsForOwner &&
+        (ownerBotId === ZTC_CARD_SHARED_OWNER_ID ||
+          !input.initiatedByBotId ||
+          ownerBotId !== input.initiatedByBotId)
+      ) {
         throw new Error('Only owner-authorized pipeline runs can patch Live Cards.')
       }
       const evidence = buildEvidenceRef(

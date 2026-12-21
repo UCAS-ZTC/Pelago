@@ -181,7 +181,7 @@ export function parseProvidersFileList(
       : { version: 1 as const, providers }
   const checked = ModelFabricProvidersFileSchema.safeParse(payload)
   if (!checked.success) {
-    throw new Error(checked.error.issues[0]?.message ?? 'Invalid Model Fabric providers file.')
+    throw new Error(checked.error.issues[0]?.message ?? 'Invalid Model Routing Center providers file.')
   }
   return checked.data
 }

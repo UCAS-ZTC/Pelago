@@ -1,4 +1,4 @@
-// Static curated Model Fabric provider presets (zero scrapers).
+// Static curated Model Routing Center provider presets (zero scrapers).
 import type {
   ModelFabricAuthMode,
   ModelFabricPresetId,
@@ -26,7 +26,7 @@ export const MODEL_FABRIC_MAGPIE_DEFAULT_URL = 'http://127.0.0.1:3425'
 export const MODEL_FABRIC_PRESETS: readonly ModelFabricPreset[] = [
   {
     id: 'magpie-local',
-    label: 'Magpie (Local)',
+    label: 'Model Routing Center (Local)',
     defaultBaseUrl: MODEL_FABRIC_MAGPIE_DEFAULT_URL,
     defaultProtocol: 'openai-chat',
     supportedProtocols: ['openai-chat', 'anthropic-messages', 'openai-responses', 'gemini'],

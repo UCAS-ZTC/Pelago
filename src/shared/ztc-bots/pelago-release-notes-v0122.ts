@@ -10,11 +10,11 @@ export const PELAGO_V0122_RELEASE_NOTE: PelagoReleaseNoteEntry = {
   titleZhHant:
     '多輪真模型全鏈路壓測加固：專案工作區唯讀互通、A2A 前沿策略、純淨 FinOps 與特邀協作保護',
   descriptionEn:
-    'Hardens Pelago end-to-end across five live real-LLM stress rounds covering delegation supervision, multi-step SOP control flow, Model Fabric, A2A v0.2.5, and cross-sandbox snapshot migration: lets company bots safely read registered project workspaces (while blocking secrets & cross-bot homes), preserves active model order on syncModels, fixes SOP json_path condition symmetry & trilingual run errors, honors company externalMaxTier=frontier for A2A skills, stops budget-blocked turns from logging phantom FinOps calls, promotes delegations above audits in Org Rail, and preserves invited collaborators across department channel re-syncs.',
+    'Hardens Pelago end-to-end across five live real-LLM stress rounds covering delegation supervision, multi-step SOP control flow, Model Routing Center, A2A v0.2.5, and cross-sandbox snapshot migration: lets company bots safely read registered project workspaces (while blocking secrets & cross-bot homes), preserves active model order on syncModels, fixes SOP json_path condition symmetry & trilingual run errors, honors company externalMaxTier=frontier for A2A skills, stops budget-blocked turns from logging phantom FinOps calls, promotes delegations above audits in Org Rail, and preserves invited collaborators across department channel re-syncs.',
   descriptionZh:
-    '通过五轮隔离态真实大模型全链路极限压测（覆盖零 Token 监管、复杂 SOP 产线与冷重启签核、Model Fabric、A2A v0.2.5 与跨沙箱快照迁移），系统性修复 8 项隐蔽实战缺陷：打通公司员工只读访问已注册项目工作区（严守 .env/密钥与跨员工隔离边界），syncModels 保留既有启用模型与首选顺位，修复 SOP json_path 门控路径对称性与三语错误提示，修复公司级 externalMaxTier=frontier 被静默压回 balanced 导致 A2A 前沿技能受阻的问题，消除预算拦截产生的幽灵 FinOps 调用，优化组织治理栏审批层级并在部门频道重同步时完整保留特邀协作成员。',
+    '通过五轮隔离态真实大模型全链路极限压测（覆盖零 Token 监管、复杂 SOP 产线与冷重启签核、模型路由中心、A2A v0.2.5 与跨沙箱快照迁移），系统性修复 8 项隐蔽实战缺陷：打通公司员工只读访问已注册项目工作区（严守 .env/密钥与跨员工隔离边界），syncModels 保留既有启用模型与首选顺位，修复 SOP json_path 门控路径对称性与三语错误提示，修复公司级 externalMaxTier=frontier 被静默压回 balanced 导致 A2A 前沿技能受阻的问题，消除预算拦截产生的幽灵 FinOps 调用，优化组织治理栏审批层级并在部门频道重同步时完整保留特邀协作成员。',
   descriptionZhHant:
-    '透過五輪隔離態真實大模型全鏈路極限壓測（涵蓋零 Token 監管、複雜 SOP 產線與冷重啟簽核、Model Fabric、A2A v0.2.5 與跨沙盒快照遷移），系統性修復 8 項隱蔽實戰缺陷：打通公司員工唯讀存取已註冊專案工作區（嚴守 .env／金鑰與跨員工隔離邊界），syncModels 保留既有啟用模型與首選順位，修復 SOP json_path 門控路徑對稱性與三語錯誤提示，修復公司級 externalMaxTier=frontier 被靜默壓回 balanced 導致 A2A 前沿技能受阻的問題，消除預算攔截產生的幽靈 FinOps 呼叫，最佳化組織治理欄審批層級並於部門頻道重同步時完整保留特邀協作成員。',
+    '透過五輪隔離態真實大模型全鏈路極限壓測（涵蓋零 Token 監管、複雜 SOP 產線與冷重啟簽核、模型路由中心、A2A v0.2.5 與跨沙盒快照遷移），系統性修復 8 項隱蔽實戰缺陷：打通公司員工唯讀存取已註冊專案工作區（嚴守 .env／金鑰與跨員工隔離邊界），syncModels 保留既有啟用模型與首選順位，修復 SOP json_path 門控路徑對稱性與三語錯誤提示，修復公司級 externalMaxTier=frontier 被靜默壓回 balanced 導致 A2A 前沿技能受阻的問題，消除預算攔截產生的幽靈 FinOps 呼叫，最佳化組織治理欄審批層級並於部門頻道重同步時完整保留特邀協作成員。',
   releaseNotesUrl: `${PELAGO_RELEASES_URL}/tag/v0.1.22`,
   highlights: [
     {
@@ -22,11 +22,11 @@ export const PELAGO_V0122_RELEASE_NOTE: PelagoReleaseNoteEntry = {
       titleZh: '公司员工只读互通项目工作区（严防密钥泄露）与 syncModels 保序',
       titleZhHant: '公司員工唯讀互通專案工作區（嚴防金鑰外洩）與 syncModels 保序',
       summaryEn:
-        'Company bots and delegated tasks can now safely read registered local project/folder workspaces via read_file, list_files, grep, and extract_grounded (auto-binding worktreeId provenance and surfacing Folder Workspaces in pelago repo list), while strictly blocking .env/credential/key/database files, cross-bot homes, and external writes/shell execution. Model Fabric syncModels now appends newly discovered models disabled when an active model is already enabled, preserving user model order.',
+        'Company bots and delegated tasks can now safely read registered local project/folder workspaces via read_file, list_files, grep, and extract_grounded (auto-binding worktreeId provenance and surfacing Folder Workspaces in pelago repo list), while strictly blocking .env/credential/key/database files, cross-bot homes, and external writes/shell execution. Model Routing Center syncModels now appends newly discovered models disabled when an active model is already enabled, preserving user model order.',
       summaryZh:
-        '公司 AI 员工与委派任务现可通过 read_file / list_files / grep / extract_grounded 安全只读访问已注册的本地项目与目录工作区（自动回填 worktreeId 溯源归属，且 pelago repo list 完整列出目录工作区），同时零信任拦截 .env/密钥/证书/数据库、跨员工目录与外部写入/命令执行；Model Fabric 的 syncModels 在已有启用模型时以未启用状态追加新发现模型，不再覆盖首选顺位。',
+        '公司 AI 员工与委派任务现可通过 read_file / list_files / grep / extract_grounded 安全只读访问已注册的本地项目与目录工作区（自动回填 worktreeId 溯源归属，且 pelago repo list 完整列出目录工作区），同时零信任拦截 .env/密钥/证书/数据库、跨员工目录与外部写入/命令执行；模型路由中心 的 syncModels 在已有启用模型时以未启用状态追加新发现模型，不再覆盖首选顺位。',
       summaryZhHant:
-        '公司 AI 員工與委派任務現可透過 read_file / list_files / grep / extract_grounded 安全唯讀存取已註冊的本機專案與目錄工作區（自動回填 worktreeId 溯源歸屬，且 pelago repo list 完整列出目錄工作區），同時零信任攔截 .env／金鑰／憑證／資料庫、跨員工目錄與外部寫入／命令執行；Model Fabric 的 syncModels 於已有啟用模型時以未啟用狀態追加新發現模型，不再覆寫首選順位。'
+        '公司 AI 員工與委派任務現可透過 read_file / list_files / grep / extract_grounded 安全唯讀存取已註冊的本機專案與目錄工作區（自動回填 worktreeId 溯源歸屬，且 pelago repo list 完整列出目錄工作區），同時零信任攔截 .env／金鑰／憑證／資料庫、跨員工目錄與外部寫入／命令執行；模型路由中心 的 syncModels 於已有啟用模型時以未啟用狀態追加新發現模型，不再覆寫首選順位。'
     },
     {
       titleEn: 'SOP Gate Condition Symmetry, A2A Frontier Policy & Zero-Phantom FinOps',

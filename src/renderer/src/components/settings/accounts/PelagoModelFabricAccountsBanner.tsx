@@ -33,7 +33,7 @@ export function PelagoModelFabricAccountsBanner({
           </div>
           <div className="min-w-0 space-y-1">
             <h3 className="text-sm font-semibold text-foreground">
-              {t('pelago.accounts.modelFabricTitle', 'Pelago Model Fabric & API Keys')}
+              {t('pelago.accounts.modelFabricTitle', 'Pelago Model Routing Center & API Keys')}
             </h3>
             <p className="text-xs leading-relaxed text-muted-foreground">
               {t(
@@ -69,7 +69,7 @@ export function PelagoModelFabricAccountsBanner({
               <p className="text-2xs leading-relaxed text-muted-foreground">
                 {t(
                   'pelago.accounts.externalHiddenDesc',
-                  'Pelago Direct runs directly through Model Fabric without third-party CLI logins. If you opt in to external harnesses (Claude Code, Codex, Cursor, Copilot, OpenCode, etc.), their account panels appear here automatically.'
+                  'Pelago Direct runs directly through Model Routing Center without third-party CLI logins. If you opt in to external harnesses (Claude Code, Codex, Cursor, Copilot, OpenCode, etc.), their account panels appear here automatically.'
                 )}
               </p>
             </div>

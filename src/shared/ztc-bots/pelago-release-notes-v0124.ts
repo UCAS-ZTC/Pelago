@@ -21,7 +21,7 @@ export const PELAGO_V0124_RELEASE_NOTE: PelagoReleaseNoteEntry = {
       titleZh: '侧栏底部一体状态卡（0px 底部空条 + 42px 主舞台增高）',
       titleZhHant: '側欄底部一體狀態卡（0px 底部空列 + 42px 主舞台增高）',
       summaryEn:
-        'Docks Model Fabric, live employee readiness, attention badges, and Company/Engineering/Zen mode switching cleanly inside the expanded left sidebar footer when no external CLI quota meters are active — reclaiming 42px of vertical stage height with zero wasted horizontal flanks. Automatically falls back to the bottom-left frosted capsule when the sidebar collapses to rail/hidden, expands to a full quota bar when external CLI meters are enabled, and keeps the classic 24px compact bar intact.',
+        'Docks Model Routing Center, live employee readiness, attention badges, and Company/Engineering/Zen mode switching cleanly inside the expanded left sidebar footer when no external CLI quota meters are active — reclaiming 42px of vertical stage height with zero wasted horizontal flanks. Automatically falls back to the bottom-left frosted capsule when the sidebar collapses to rail/hidden, expands to a full quota bar when external CLI meters are enabled, and keeps the classic 24px compact bar intact.',
       summaryZh:
         '默认公司模式未开启外部 CLI 额度条时，将模型路由中心、在线/运行中员工数、待办提醒与体验模式菜单直接融入左侧展开侧栏底部，主舞台高度净增 42px 且彻底告别宽屏底栏两侧空白；侧栏折叠或隐藏时自动回退左下角悬浮胶囊，开启外部 CLI 额度条时自动展开完整额度栏，并完整保留经典 24px 紧凑底栏模式。',
       summaryZhHant:

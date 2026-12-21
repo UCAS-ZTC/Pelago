@@ -123,8 +123,25 @@ export class PelagoPipelineEngine {
     return this.sessions.hasActiveSession(sessionId)
   }
 
-  registerStepSession(runId: string, sessionId: string): void {
-    this.sessions.registerSession(runId, sessionId)
+  getBoundBotIdForSession(sessionId: string): string | null {
+    return this.sessions.getBoundBotId(sessionId)
+  }
+
+  isIsolatedWorktreeSession(sessionId: string): boolean {
+    return this.sessions.isIsolatedWorktreeSession(sessionId)
+  }
+
+  registerStepSession(
+    runId: string,
+    sessionId: string,
+    botId?: string,
+    isIsolatedWorktree = false
+  ): void {
+    this.sessions.registerSession(runId, sessionId, botId, isIsolatedWorktree)
+  }
+
+  unregisterStepSession(sessionId: string): void {
+    this.sessions.unregisterSession(sessionId)
   }
 
   waitForSessionTurn(
@@ -163,7 +180,7 @@ export class PelagoPipelineEngine {
     return this.admitRun({
       pipelineId: def.pipelineId,
       input: def.schedule?.input ?? {},
-      worktreeId: def.schedule?.worktreeId ?? null,
+      worktreeId: def.schedule?.worktreeId ?? def.defaultWorktreeId ?? null,
       triggerKind: 'schedule',
       provenance: 'owner',
       actsForOwner: true,
@@ -178,15 +195,15 @@ export class PelagoPipelineEngine {
       if (!def) {
         throw new Error(`Pipeline not found: ${input.pipelineId}`)
       }
-      if (!def.enabled && input.triggerKind !== 'eval_replay' && input.triggerKind !== 'owner') {
-        throw new Error(`Pipeline "${def.name}" is disabled.`)
-      }
       const receipt = a2aReceiptId(input)
       if (receipt) {
         const prior = await store.getRun(receipt)
         if (prior) {
           return checkA2aReplay(prior, input, def)
         }
+      }
+      if (!def.enabled && input.triggerKind !== 'eval_replay' && input.triggerKind !== 'owner') {
+        throw new Error(`Pipeline "${def.name}" is disabled.`)
       }
       const depth = input.pipelineDepth ?? 0
       if (depth > PELAGO_MAX_PIPELINE_DEPTH) {
@@ -208,6 +225,12 @@ export class PelagoPipelineEngine {
         store.countActiveRuns(def.pipelineId),
         store.countActiveRuns()
       ])
+      if (input.triggerKind === 'schedule' && def.schedule?.skipIfRunning !== false && activeForPipe > 0) {
+        if (slot !== undefined) {
+          await store.claimCronSlot(def.pipelineId, slot).catch(() => false)
+        }
+        return null
+      }
       if (activeForPipe >= def.maxConcurrentRuns) {
         throw new Error(
           `Pipeline "${def.name}" reached maxConcurrentRuns (${def.maxConcurrentRuns}).`
@@ -257,37 +280,19 @@ export class PelagoPipelineEngine {
     return this.activeRunPromises.get(runId) ?? this.deps.store().getRun(runId)
   }
   pauseRun(runId: string, interrupt = false): Promise<PelagoPipelineRun | null> {
-    return this.withKeyLock(`pipe:${runId}`, () =>
-      pausePipelineRun(this.controlContext(), runId, interrupt)
-    )
+    return this.withKeyLock(`pipe:${runId}`, () => pausePipelineRun(this.controlContext(), runId, interrupt))
   }
-  resumeRun(
-    runId: string,
-    note?: string,
-    options?: { mode?: 'retry' | 'accept' }
-  ): Promise<PelagoPipelineRun | null> {
-    return this.withKeyLock(`pipe:${runId}`, () =>
-      resumePipelineRun(this.controlContext(), runId, note, options)
-    )
+  resumeRun(runId: string, note?: string, options?: { mode?: 'retry' | 'accept' }): Promise<PelagoPipelineRun | null> {
+    return this.withKeyLock(`pipe:${runId}`, () => resumePipelineRun(this.controlContext(), runId, note, options))
   }
   expireTimedOutApprovals(): Promise<{ expiredCount: number; nextTimeoutAt: number | null }> {
-    return expireTimedOutApprovalRuns(this.controlContext(), (runId, fn) =>
-      this.withKeyLock(`pipe:${runId}`, fn)
-    )
+    return expireTimedOutApprovalRuns(this.controlContext(), (runId, fn) => this.withKeyLock(`pipe:${runId}`, fn))
   }
-  decideGate(
-    runId: string,
-    decision: 'approved' | 'rejected',
-    note?: string
-  ): Promise<PelagoPipelineRun | null> {
-    return this.withKeyLock(`pipe:${runId}`, () =>
-      decidePipelineGate(this.controlContext(), runId, decision, note)
-    )
+  decideGate(runId: string, decision: 'approved' | 'rejected', note?: string): Promise<PelagoPipelineRun | null> {
+    return this.withKeyLock(`pipe:${runId}`, () => decidePipelineGate(this.controlContext(), runId, decision, note))
   }
   cancelRun(runId: string, reason?: string): Promise<PelagoPipelineRun | null> {
-    return this.withKeyLock(`pipe:${runId}`, () =>
-      cancelPipelineRun(this.controlContext(), runId, reason)
-    )
+    return this.withKeyLock(`pipe:${runId}`, () => cancelPipelineRun(this.controlContext(), runId, reason))
   }
   recoverInterruptedRuns(): Promise<number> {
     return recoverInterruptedPipelineRuns(this.controlContext(), (id) => this.activeRunPromises.has(id))

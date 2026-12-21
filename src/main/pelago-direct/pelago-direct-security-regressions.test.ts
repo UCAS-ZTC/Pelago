@@ -547,7 +547,7 @@ describe('Sec M-1 & M-2: Excluded model enforcement, override fail-closed, empty
           completeIrText: vi.fn()
         } as never
       })
-    ).rejects.toThrow(/No ready Model Fabric provider matching the bot model policy/i)
+    ).rejects.toThrow(/No ready Model Routing Center provider matching the bot model policy/i)
   })
 
   it('returns unavailable: false only on ENOENT and fails closed (unavailable: true) on EACCES/EIO for pelago-org.sqlite', async () => {

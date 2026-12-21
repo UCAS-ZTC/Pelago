@@ -211,7 +211,12 @@ describe('PelagoArtifactsStore & source-reader security boundaries', () => {
         { id: 'fw-proj-1', name: '项目工作区 1', folderPath: projectFolder, projectGroupId: 'pg-1', isArchived: false },
         { id: 'fw-botb', name: 'Bot B', folderPath: otherBotDir, projectGroupId: 'pg-bots', isArchived: false }
       ],
-      bots: { list: () => [{ id: 'bot-b', folderWorkspaceId: 'fw-botb' }] }
+      bots: {
+        list: () => [
+          { id: 'bot-b', folderWorkspaceId: 'fw-botb' },
+          { id: 'bot-qa', folderWorkspaceId: 'fw-botqa' }
+        ]
+      }
     } as unknown as OrcaRuntimeService
 
     // Verified bot caller reads from registered Folder Workspace without passing worktreeId -> auto-infers `folder:fw-proj-1`.
@@ -220,6 +225,7 @@ describe('PelagoArtifactsStore & source-reader security boundaries', () => {
       filePath: specPath,
       isAgentCaller: true,
       callerBotId: 'bot-qa',
+      actsForOwner: true,
       callerBotFolder: null,
       includeSharedBrain: false
     })
@@ -234,6 +240,7 @@ describe('PelagoArtifactsStore & source-reader security boundaries', () => {
         filePath: envPath,
         isAgentCaller: true,
         callerBotId: 'bot-qa',
+        actsForOwner: true,
         callerBotFolder: null,
         includeSharedBrain: false
       })

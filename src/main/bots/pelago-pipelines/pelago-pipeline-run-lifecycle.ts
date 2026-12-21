@@ -78,6 +78,7 @@ export async function executePipelineRunLifecycle(args: {
     () => controller.abort(new Error(`Pipeline run exceeded maxDurationMs (${runTimeoutMs}ms).`)),
     runTimeoutMs
   )
+  runTimer.unref?.()
 
   try {
     deps.notifyChanged()
@@ -116,6 +117,24 @@ export async function executePipelineRunLifecycle(args: {
       }
     }
 
+    const workspace = deps.prepareRunWorkspace
+      ? await deps.prepareRunWorkspace(claimed, def, { skipShellGates })
+      : null
+    if (
+      workspace?.isIsolatedBranch &&
+      (workspace.effectiveWorktreeId !== claimed.cursor.isolatedWorktreeId ||
+        (workspace.baseCommit && workspace.baseCommit !== claimed.cursor.isolatedWorktreeBaseCommit))
+    ) {
+      claimed.cursor.isolatedWorktreeId = workspace.effectiveWorktreeId
+      if (workspace.baseCommit) {
+        claimed.cursor.isolatedWorktreeBaseCommit = workspace.baseCommit
+      }
+      await store.updateRunState(claimed.runId, ['working'], {
+        cursor: claimed.cursor,
+        updatedAt: now()
+      })
+    }
+
     const ctx: PipelineNodeRuntimeState = {
       run: claimed,
       definition: def,
@@ -127,6 +146,7 @@ export async function executePipelineRunLifecycle(args: {
       lastVerification: restoredVerification,
       loopContext: null,
       skipShellGates,
+      workspace,
       signal: controller.signal
     }
 
@@ -250,50 +270,34 @@ export async function executePipelineRunLifecycle(args: {
       return current
     }
     const message = error instanceof Error ? error.message : String(error)
-    const failed = (
-      await store.commitRunTransition({
-        from: ['working'],
-        patch: {
-          status: 'failed',
-          state: claimed.state,
-          cursor: claimed.cursor,
-          artifactIds: claimed.artifactIds,
-          errorMessage: message,
-          totalCostUsd: claimed.totalCostUsd,
-          settledAt: ts,
-          updatedAt: ts
-        },
-        event: {
-          eventId: `ptraj_${randomUUID().slice(0, 12)}`,
-          runId: claimed.runId,
-          stepExecId: null,
-          nodeId: claimed.cursor.activeNodeId ?? null,
-          iteration: null,
-          kind: 'run_settled',
-          summary: `Failed: ${message}`,
-          data: { status: 'failed', error: message },
-          createdAt: ts
-        },
-        closeSteps: { status: 'failed', reason: message, includeWaiting: true }
-      })
-    )?.run
-    if (!failed) {
+    const failedTransition = await store.commitRunTransition({
+      from: ['working'],
+      patch: {
+        status: 'failed', state: claimed.state, cursor: claimed.cursor,
+        artifactIds: claimed.artifactIds, errorMessage: message,
+        totalCostUsd: claimed.totalCostUsd, settledAt: ts, updatedAt: ts
+      },
+      event: {
+        eventId: `ptraj_${randomUUID().slice(0, 12)}`, runId: claimed.runId,
+        stepExecId: null, nodeId: claimed.cursor.activeNodeId ?? null, iteration: null,
+        kind: 'run_settled', summary: `Failed: ${message}`,
+        data: { status: 'failed', error: message }, createdAt: ts
+      },
+      closeSteps: { status: 'failed', reason: message, includeWaiting: true }
+    })
+    if (!failedTransition) {
       return (await store.getRun(claimed.runId)) ?? claimed
     }
+    const { run: failed, previousCursor } = failedTransition
+    if (previousCursor.pendingApprovalProposalId) {
+      await deps.settleApprovalProposal?.(previousCursor.pendingApprovalProposalId, 'rejected', message).catch(() => undefined)
+    }
     deps.notifyChanged()
-    await emitIfLive(
-      'pipeline.run.failed',
-      { error: message, pipelineName: def.name },
-      { ok: false, status: 'failed', error: message }
-    )
+    await emitIfLive('pipeline.run.failed', { error: message, pipelineName: def.name }, { ok: false, status: 'failed', error: message })
     return failed
   } finally {
     clearTimeout(runTimer)
-    if (claimed.dryRunSinks) {
-      clearDryRunArtifacts(claimed.runId)
-    }
-    if (activeControllers.get(claimed.runId) === controller) {
-      activeControllers.delete(claimed.runId)
-    }
+    if (claimed.dryRunSinks) { clearDryRunArtifacts(claimed.runId) }
+    if (activeControllers.get(claimed.runId) === controller) { activeControllers.delete(claimed.runId) }
   }
 }

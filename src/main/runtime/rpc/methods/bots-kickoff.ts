@@ -1,4 +1,4 @@
-import { BotChat } from '../../../../shared/rpc-contract/bots-params'
+import { BotChat, BotChatSend } from '../../../../shared/rpc-contract/bots-params'
 import type { Bot } from '../../../../shared/bot-types'
 import { botFirstKickoff } from '../../../../shared/bots/bot-import'
 import { releaseReplacedHomes } from '../../../bots/bot-home-chat-name'
@@ -6,6 +6,7 @@ import { retryBotKickoff } from '../../../bots/bot-kickoff-retry'
 import { BotSessionRefusedError } from '../../../bots/bot-session-refused-error'
 import { requireStructuredHost, runtimeBotChats } from '../../../bots/bot-chat-session'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
+import { localDesktopOwnerOnly } from './bots-caller-gates'
 
 /** A kickoff retry reads each send's fingerprint first, and the chat from its start only once that
  *  shows Orca's kickoff (and, on Try again, the owner's sends to check none reached the agent).
@@ -71,6 +72,62 @@ export const BOT_KICKOFF_METHODS = [
         }).catch((error: unknown) => console.warn('[bots] first-run kickoff retry failed:', error))
       }
       return { sessionId }
+    }
+  }),
+  defineMethod({
+    name: 'bots.chat.send',
+    permission: 'workspace',
+    params: BotChatSend,
+    handler: async (params, context) => {
+      localDesktopOwnerOnly(
+        context,
+        'Only the local desktop owner can send direct messages to a bot chat from Pelago.'
+      )
+      const { runtime } = context
+      runtime.bots.assertEnabled()
+      const bot = runtime.bots.list().find((entry) => entry.id === params.botId)
+      if (!bot) {
+        throw new InvalidArgumentError('bot_not_found')
+      }
+      if (bot.paused) {
+        throw new InvalidArgumentError(`Bot "${bot.name}" is paused. Resume it first.`)
+      }
+      const chats = runtimeBotChats(runtime)
+      const delivered = await chats.sendToChat(
+        bot.id,
+        params.text,
+        undefined,
+        {
+          beforeDelivery: () => {
+            const live = runtime.bots.list().find((entry) => entry.id === bot.id)
+            if (!live) {
+              throw new InvalidArgumentError('bot_not_found')
+            }
+            if (live.paused) {
+              throw new InvalidArgumentError(`Bot "${live.name}" is paused. Resume it first.`)
+            }
+            return true
+          }
+        },
+        {
+          ensureVisible: true,
+          onOpened: async (opened) => {
+            await releaseReplacedHomes(await requireStructuredHost(runtime), opened)
+          }
+        }
+      )
+      if (delivered.outcome.kind === 'refused') {
+        throw new BotSessionRefusedError(bot.agent, delivered.outcome.refusal)
+      }
+      if (
+        delivered.outcome.kind === 'sent' &&
+        delivered.outcome.submission?.dispatchState === 'rejected'
+      ) {
+        throw new InvalidArgumentError(
+          delivered.outcome.submission.reason || 'Message delivery was rejected by the bot session.'
+        )
+      }
+      return { sessionId: delivered.sessionId }
     }
   }),
   defineMethod({

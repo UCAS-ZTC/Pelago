@@ -89,7 +89,7 @@ export function PelagoCompactStatusBar({
           >
             <Gauge className="size-3 shrink-0 text-primary" aria-hidden />
             <span className="shrink-0 whitespace-nowrap">
-              {t('pelago.quotaBar.modelFabric', 'Model Fabric')}
+              {t('pelago.quotaBar.modelFabric', 'Model Routing Center')}
             </span>
           </button>
         ) : null}

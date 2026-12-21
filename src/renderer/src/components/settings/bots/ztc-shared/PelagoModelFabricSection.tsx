@@ -168,7 +168,7 @@ function ModelFabricSectionBody({
       <section className="rounded-xl border border-border bg-card p-4 text-2xs leading-relaxed text-muted-foreground pelago-surface-card">
         {t(
           'pelago.modelFabric.upgradeRequired',
-          'This remote host needs Pelago v0.1.0 or newer to manage custom BYOK providers and local Magpie gateways.'
+          'This remote host needs Pelago v0.1.0 or newer to manage custom BYOK providers and local compatible gateways.'
         )}
       </section>
     )
@@ -185,7 +185,7 @@ function ModelFabricSectionBody({
         <div className="min-w-[min(240px,100%)] flex-1 basis-[260px] space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-sm font-semibold text-foreground">
-              {t('pelago.modelFabric.title', 'Custom Providers & Local Magpie (Model Fabric)')}
+              {t('pelago.modelFabric.title', 'Custom Providers & Local Gateway (Model Routing Center)')}
             </h3>
             {status ? (
               <Badge variant={status.listening ? 'secondary' : 'outline'}>
@@ -213,7 +213,7 @@ function ModelFabricSectionBody({
             onClick={() => setAddDialog({ open: true, presetId: 'magpie-local', autoProbe: true })}
           >
             <Radar className="size-3.5" aria-hidden />
-            <span>{t('pelago.modelFabric.detectMagpieBtn', 'Detect Magpie')}</span>
+            <span>{t('pelago.modelFabric.detectMagpieBtn', 'Detect local gateway')}</span>
           </Button>
           <Button
             type="button"
@@ -261,7 +261,7 @@ function ModelFabricSectionBody({
           <p className="max-w-[72ch]">
             {t(
               'pelago.modelFabric.empty',
-              'No custom providers configured. Connect a local Magpie gateway (127.0.0.1:3425) or add your own API key.'
+              'No custom providers configured. Connect a local compatible gateway (127.0.0.1:3425) or add your own API key.'
             )}
           </p>
         </div>

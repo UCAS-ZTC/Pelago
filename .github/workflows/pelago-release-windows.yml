@@ -13,7 +13,7 @@ on:
         default: ''
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: pelago-release-windows-${{ github.ref }}
@@ -23,6 +23,8 @@ jobs:
   build-win:
     runs-on: windows-2022
     timeout-minutes: 90
+    permissions:
+      contents: write
     env:
       ORCA_BACKGROUND_LAUNCH: '1'
       NODE_OPTIONS: --max-old-space-size=4096
@@ -115,20 +117,26 @@ jobs:
         run: |
           set -euo pipefail
           node -e "
+            const path = require('node:path');
             const cfg = require('./config/electron-builder.config.cjs');
+            const pkg = require('./package.json');
             const expectedVersion = process.env.ZTC_BUILD_VERSION;
             const [expectedOwner, expectedRepo] = (process.env.GITHUB_REPOSITORY || 'UCAS-ZTC/Pelago').split('/');
+            if (pkg.version !== expectedVersion) throw new Error('package.json version ' + pkg.version + ' does not match release version ' + expectedVersion);
             if (cfg.productName !== 'Pelago') throw new Error('Unexpected productName: ' + cfg.productName);
+            if (cfg.compression !== 'maximum') throw new Error('Expected compression maximum, got: ' + cfg.compression);
             if (cfg.appId !== 'com.stablyai.orca') throw new Error('Expected in-place upgrade appId com.stablyai.orca, got: ' + cfg.appId);
             if (cfg.win?.executableName !== 'Orca') throw new Error('Expected preserved win.executableName Orca, got: ' + cfg.win?.executableName);
             if (cfg.extraMetadata?.productName) throw new Error('extraMetadata.productName must remain unset to preserve userData path');
             if (cfg.extraMetadata?.version !== expectedVersion) throw new Error('Unexpected version: ' + cfg.extraMetadata?.version);
+            if (path.basename(cfg.nsis?.include || '') !== 'pelago-installer.nsh') throw new Error('Expected nsis.include to end with pelago-installer.nsh, got: ' + cfg.nsis?.include);
             if (cfg.nsis?.artifactName !== 'Pelago-\${version}-windows-setup.\${ext}') throw new Error('Unexpected nsis.artifactName: ' + cfg.nsis?.artifactName);
             if (cfg.nsis?.shortcutName !== 'Pelago' || cfg.nsis?.uninstallDisplayName !== 'Pelago') throw new Error('Unexpected nsis brand names');
             if (cfg.publish?.owner !== expectedOwner || cfg.publish?.repo !== expectedRepo) throw new Error('Unexpected publish target: ' + JSON.stringify(cfg.publish));
+            if (cfg.publish?.releaseType !== 'draft') throw new Error('Expected publish.releaseType draft until assets are verified, got: ' + cfg.publish?.releaseType);
             if (cfg.win?.signtoolOptions?.publisherName) throw new Error('publisherName must be omitted for unsigned Pelago builds');
             if (cfg.win?.verifyUpdateCodeSignature !== false) throw new Error('verifyUpdateCodeSignature must be false');
-            console.log('Verified Pelago packaging config:', { productName: cfg.productName, version: cfg.extraMetadata.version, artifactName: cfg.nsis.artifactName, publish: cfg.publish });
+            console.log('Verified Pelago packaging config:', { productName: cfg.productName, version: cfg.extraMetadata.version, compression: cfg.compression, nsisInclude: cfg.nsis.include, artifactName: cfg.nsis.artifactName, publish: cfg.publish });
           "
 
       - name: Typecheck main process
@@ -165,23 +173,25 @@ jobs:
                 "" \
                 "See commit history for changes in \`${TAG}\` / 请查看提交记录了解 \`${TAG}\` 的具体更新内容。" > "$NOTES_FILE"
             fi
-            gh release create "$TAG" --repo "${GITHUB_REPOSITORY}" --target "${GITHUB_SHA}" --title "Pelago ${TAG}" --notes-file "$NOTES_FILE"
+            gh release create "$TAG" --draft --repo "${GITHUB_REPOSITORY}" --target "${GITHUB_SHA}" --title "Pelago ${TAG}" --notes-file "$NOTES_FILE"
           fi
 
-      - name: Package and publish Windows installer
-        uses: nick-fields/retry@v4
-        with:
-          timeout_minutes: 30
-          max_attempts: 2
-          retry_wait_seconds: 30
-          command: node $(if (Test-Path config/scripts/native-build/node-addons/ensure-native-runtime.mjs) { "config/scripts/native-build/node-addons/ensure-native-runtime.mjs" } else { "config/scripts/ensure-native-runtime.mjs" }) --runtime=electron; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; pnpm exec electron-builder --config config/electron-builder.config.cjs --win --publish always
+      - name: Package and upload Windows installer to draft release
+        shell: pwsh
+        timeout-minutes: 30
+        run: |
+          $ensureScript = if (Test-Path config/scripts/native-build/node-addons/ensure-native-runtime.mjs) { "config/scripts/native-build/node-addons/ensure-native-runtime.mjs" } else { "config/scripts/ensure-native-runtime.mjs" }
+          node $ensureScript --runtime=electron
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          pnpm exec electron-builder --config config/electron-builder.config.cjs --win --publish always
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ORCA_BUILD_COMMIT: ${{ github.sha }}
           ORCA_REUSE_PREPARED_NATIVE_RUNTIME: '1'
           EP_GH_IGNORE_TIME: 'true'
 
-      - name: Verify published Windows release assets
+      - name: Generate checksums, verify assets, and publish release
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -189,17 +199,75 @@ jobs:
           VERSION: ${{ steps.release_meta.outputs.version }}
         run: |
           set -euo pipefail
-          assets="$(gh release view "$TAG" --repo "${GITHUB_REPOSITORY}" --json assets --jq '.assets[].name')"
-          echo "Published assets on $TAG:"
-          echo "$assets"
           SETUP_EXE="Pelago-${VERSION}-windows-setup.exe"
-          for required in latest.yml "$SETUP_EXE" "${SETUP_EXE}.blockmap"; do
-            if ! grep -qx "$required" <<<"$assets"; then
-              echo "::error::Release $TAG is missing required asset: $required"
+          BLOCKMAP="${SETUP_EXE}.blockmap"
+          node --input-type=module <<'EOF'
+          import { createHash } from 'node:crypto';
+          import { createReadStream, readFileSync, statSync, writeFileSync } from 'node:fs';
+          import { join } from 'node:path';
+
+          const distDir = 'dist';
+          const version = process.env.VERSION;
+          const setupExe = `Pelago-${version}-windows-setup.exe`;
+          const blockmap = `${setupExe}.blockmap`;
+          const files = [setupExe, blockmap, 'latest.yml'];
+
+          async function hashFile(filePath, algo) {
+            const h = createHash(algo);
+            for await (const chunk of createReadStream(filePath)) h.update(chunk);
+            return h;
+          }
+
+          const lines = [];
+          for (const name of files) {
+            const full = join(distDir, name);
+            const size = statSync(full).size;
+            if (size <= 0) throw new Error(`Release asset is empty: ${full}`);
+            const sha256 = (await hashFile(full, 'sha256')).digest('hex');
+            lines.push(`${sha256}  ${name}`);
+          }
+          writeFileSync(join(distDir, 'SHA256SUMS.txt'), `${lines.join('\n')}\n`, 'utf8');
+
+          const latestYml = readFileSync(join(distDir, 'latest.yml'), 'utf8');
+          const pick = (key) => {
+            const m = latestYml.match(new RegExp(`^${key}:\\s*(.+?)\\s*$`, 'm'));
+            return m ? m[1].replace(/^['"]|['"]$/g, '') : '';
+          };
+          const ymlVersion = pick('version');
+          const ymlPath = pick('path');
+          const ymlSha512 = pick('sha512');
+          if (ymlVersion !== version) throw new Error(`latest.yml version mismatch: expected ${version}, got ${ymlVersion}`);
+          if (ymlPath !== setupExe) throw new Error(`latest.yml path mismatch: expected ${setupExe}, got ${ymlPath}`);
+          const actualSha512 = (await hashFile(join(distDir, setupExe), 'sha512')).digest('base64');
+          if (ymlSha512 !== actualSha512) throw new Error(`latest.yml sha512 mismatch against ${setupExe}`);
+          console.log('Verified local latest.yml and generated SHA256SUMS.txt for', setupExe);
+          EOF
+
+          # Upload SHA256SUMS.txt to the draft release with bounded retries.
+          for attempt in 1 2 3; do
+            if gh release upload "$TAG" "dist/SHA256SUMS.txt" --repo "${GITHUB_REPOSITORY}" --clobber; then
+              break
+            fi
+            if [[ "$attempt" -eq 3 ]]; then
+              echo "::error::Failed to upload SHA256SUMS.txt to draft release $TAG after 3 attempts"
+              exit 1
+            fi
+            sleep 15
+          done
+
+          assets_json="$(gh release view "$TAG" --repo "${GITHUB_REPOSITORY}" --json assets)"
+          echo "Draft assets on $TAG:"
+          echo "$assets_json" | jq -r '.assets[] | "\(.name) (\(.size) bytes)"'
+          for required in latest.yml "$SETUP_EXE" "$BLOCKMAP" SHA256SUMS.txt; do
+            local_size="$(node -p "require('node:fs').statSync('dist/' + process.argv[1]).size" "$required")"
+            size="$(echo "$assets_json" | jq -r --arg n "$required" '.assets[] | select(.name == $n) | .size // empty' | head -n1)"
+            if [[ -z "$size" || "$size" -le 0 || "$size" != "$local_size" ]]; then
+              echo "::error::Release $TAG asset mismatch for $required (remote=${size:-missing}, local=${local_size})"
               exit 1
             fi
           done
-          echo "All required Windows auto-update assets verified on $TAG."
+          gh release edit "$TAG" --repo "${GITHUB_REPOSITORY}" --draft=false
+          echo "Verified all Windows assets and published release $TAG."
 
       - name: Upload Windows installer artifacts
         if: always()
@@ -210,6 +278,7 @@ jobs:
             dist/Pelago-${{ steps.release_meta.outputs.version }}-windows-setup.exe
             dist/Pelago-${{ steps.release_meta.outputs.version }}-windows-setup.exe.blockmap
             dist/latest.yml
+            dist/SHA256SUMS.txt
           if-no-files-found: warn
           retention-days: 7
           compression-level: 0

@@ -24,6 +24,9 @@ export const PELAGO_PIPELINE_DEFAULT_STEP_TIMEOUT_MS = 3 * 60_000
 export const PELAGO_PIPELINE_STEP_MODES = ['auto', 'direct_http', 'delegation', 'headless'] as const
 export type PelagoPipelineStepExecutionMode = (typeof PELAGO_PIPELINE_STEP_MODES)[number]
 
+export const PELAGO_PIPELINE_PERSONA_MODES = ['inherit', 'stateless'] as const
+export type PelagoPipelinePersonaMode = (typeof PELAGO_PIPELINE_PERSONA_MODES)[number]
+
 export const PELAGO_PIPELINE_RESOLVED_MODES = [
   'delegation',
   'direct_http',
@@ -171,6 +174,8 @@ export type PelagoPipelineAgentStepNode = {
   /** Concrete botId or dynamic org selector (`$chief`, `$manager`, `$dept_head`, `dept:<id>`). */
   botTarget: string
   executionMode?: PelagoPipelineStepExecutionMode
+  /** `'inherit'` (default for owner runs) injects employee soul/charter/memory; `'stateless'` runs bare without private context. */
+  personaMode?: PelagoPipelinePersonaMode
   tier?: PelagoRoutableTier
   specialty?: PelagoModelSpecialty
   modelSpec?: string
@@ -285,6 +290,7 @@ export type PelagoPipelineDefinition = {
   enabled: boolean
   rootNode: PelagoPipelineSequenceNode
   defaultState: Record<string, unknown>
+  defaultWorktreeId?: string | null
   schedule?: PelagoPipelineSchedule | null
   maxTotalCostUsd: number | null
   maxDurationMs: number | null

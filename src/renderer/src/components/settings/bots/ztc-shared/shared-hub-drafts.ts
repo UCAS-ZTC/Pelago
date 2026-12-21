@@ -32,8 +32,19 @@ async function protect(mode: 'seal' | 'open', id: string, value: string): Promis
 
 // Serialize by scope and coalesce superseded edits. A delayed seal must never
 // undo a subsequent save or discard. Deletion does not require a keychain.
+const WRITE_DEBOUNCE_MS = 250
+const pendingTimers = new Map<string, ReturnType<typeof setTimeout>>()
+const pendingValues = new Map<string, unknown>()
+const lastWriteStartedAt = new Map<string, number>()
 const writes = new Map<string, Promise<void>>()
 function queueWrite(id: string, value: unknown): Promise<void> {
+  const existingTimer = pendingTimers.get(id)
+  if (existingTimer !== undefined) {
+    clearTimeout(existingTimer)
+    pendingTimers.delete(id)
+    pendingValues.delete(id)
+  }
+  lastWriteStartedAt.set(id, Date.now())
   const write = (writes.get(id) ?? Promise.resolve()).then(async () => {
     if (writes.get(id) !== write) {
       return
@@ -49,6 +60,42 @@ function queueWrite(id: string, value: unknown): Promise<void> {
   })
   writes.set(id, write)
   return write
+}
+
+function scheduleWrite(id: string, value: unknown): void {
+  if (value === undefined) {
+    void queueWrite(id, undefined)
+    return
+  }
+  const now = Date.now()
+  const elapsed = now - (lastWriteStartedAt.get(id) ?? 0)
+  // Leading write preserves crash durability and avoids dropping single edits;
+  // rapid subsequent keystrokes coalesce into one trailing IPC/encrypt/fsync.
+  if (elapsed >= WRITE_DEBOUNCE_MS && !pendingTimers.has(id)) {
+    void queueWrite(id, value)
+    return
+  }
+  pendingValues.set(id, value)
+  if (!pendingTimers.has(id)) {
+    const delay = Math.max(20, WRITE_DEBOUNCE_MS - elapsed)
+    pendingTimers.set(
+      id,
+      setTimeout(() => {
+        const nextVal = pendingValues.get(id)
+        pendingTimers.delete(id)
+        pendingValues.delete(id)
+        void queueWrite(id, nextVal)
+      }, delay)
+    )
+  }
+}
+
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('pagehide', () => {
+    for (const [id, val] of pendingValues.entries()) {
+      void queueWrite(id, val)
+    }
+  })
 }
 
 async function persist(id: string, sealed: string | undefined): Promise<void> {
@@ -81,7 +128,7 @@ function draftCache<T>(prefix: string, valid: (value: unknown) => value is T) {
   }
   function change(key: string, value?: T): void {
     update(key, value)
-    void queueWrite(prefix + key, value)
+    scheduleWrite(prefix + key, value)
   }
   return {
     useDrafts,
@@ -119,6 +166,8 @@ function draftCache<T>(prefix: string, valid: (value: unknown) => value is T) {
           }
         }
       } catch {
+        // Mark hydrated so repeated onBotsChanged refreshes don't re-toast or snap back drafts later.
+        hydrated.add(key)
         warnStorageFailure()
       }
     }

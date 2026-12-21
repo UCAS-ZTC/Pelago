@@ -15,6 +15,7 @@ const SECRET_PATTERNS = [
   /\bglpat-[A-Za-z0-9_-]{20,}\b/g,
   /\bsk-[A-Za-z0-9_-]{20,}\b/g,
   /\bplg_a2a_[0-9a-f]{24,}\b/gi,
+  /\borca_botcli_[0-9a-f]{24,}\b/gi,
   /\bxox[baprse]-[A-Za-z0-9-]{10,}/g,
   /\bAKIA[0-9A-Z]{16}\b/g,
   /\bBearer\s+[A-Za-z0-9._~+/-]{20,}/gi,

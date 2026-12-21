@@ -38,6 +38,7 @@ export function prepareQueuedMessageEditText(
       (hostSetsInteractionMode && agentSessionInteractionCommand(agent, text) !== null) ||
       (hostSetsGoals && isStructuredAgentSessionGoalCommand(text)) ||
       /^\/resume(?:\s|$)/i.test(text) ||
+      /^\/pipeline(?:\s|$)/i.test(text) ||
       (opensMcpPanel && /^\/mcp(?:\s|$)/i.test(text))
     )
 }

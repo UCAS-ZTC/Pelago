@@ -49,4 +49,38 @@ describe('classifyLinkedFile Windows denylist', () => {
     )
     expect(action).toBe('open')
   })
+
+  it('reveals Windows ADS paths and macro/active Office or HTML/SVG files instead of auto-opening (P1-2 S3)', () => {
+    const head = new TextEncoder().encode('plain text')
+    expect(
+      classifyLinkedFile(
+        {
+          names: ['C:\\repo\\report.txt:payload.exe'],
+          isFile: true,
+          isDirectory: false,
+          mode: 0o644,
+          head
+        },
+        'win32',
+        '.COM;.EXE;.BAT;.CMD'
+      )
+    ).toBe('reveal')
+
+    for (const ext of ['docm', 'xlsm', 'pptm', 'iqy', 'html', 'svg']) {
+      expect(
+        classifyLinkedFile(
+          {
+            names: [`C:\\repo\\deliverable.${ext}`],
+            isFile: true,
+            isDirectory: false,
+            mode: 0o644,
+            head
+          },
+          'win32',
+          '.COM;.EXE;.BAT;.CMD'
+        ),
+        `.${ext} should reveal`
+      ).toBe('reveal')
+    }
+  })
 })

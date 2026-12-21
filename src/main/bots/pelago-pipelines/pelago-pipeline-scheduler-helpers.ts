@@ -19,6 +19,21 @@ export type ArmedScheduleEntry = {
   nextRunAt: number
 }
 
+export function isNonRetryableScheduleError(error: unknown): boolean {
+  const msg = error instanceof Error ? error.message : String(error)
+  return (
+    msg.includes('is disabled') ||
+    msg.includes('Pipeline not found') ||
+    msg.includes('forbidden keys') ||
+    msg.includes('exceeds ') ||
+    msg.includes('Circular pipeline invocation') ||
+    msg.includes('exceeds limit') ||
+    msg.includes('maxConcurrentRuns') ||
+    msg.includes('in cooldown') ||
+    msg.includes('global concurrent pipeline limit')
+  )
+}
+
 export function tryComputeNextRun(
   cron: string,
   fromMs: number,

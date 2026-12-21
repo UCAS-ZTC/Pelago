@@ -46,14 +46,17 @@ type AddRepoDialogStepContentProps = {
   nestedGroupName: string
   createName: string
   createParent: string
+  createKind?: 'git' | 'folder'
   createError: string | null
   isCreating: boolean
   hostSelector?: ReactNode
+  hasRemoteHosts?: boolean
   /** A WSL host's Windows drive refusal, with its "Add on this computer" action. */
   windowsDriveNotice?: ReactNode
   actionsDisabled?: boolean
   manualCreateParentEntry?: boolean
   browseHostKind?: 'local' | 'runtime'
+  initialStartTab?: 'local' | 'remote'
   createDefaultParent: string
   createGitAvailability: GitAvailability
   createRuntimeParentStatus: 'idle' | 'checking' | 'failed'
@@ -62,6 +65,8 @@ type AddRepoDialogStepContentProps = {
   onOpenCloneStep: () => void
   onOpenCreateStep: () => void
   onOpenRemoteStep: (targetId?: string | null) => void
+  onOpenWorktreeComposer?: () => void
+  onCloseParent?: () => void
   onStopNestedScan: () => void
   onServerPathChange: (path: string) => void
   onAddServerPath: (kind: 'git' | 'folder') => void
@@ -80,8 +85,9 @@ type AddRepoDialogStepContentProps = {
   onOpenNestedRootFolder: () => void
   onCreateNameChange: (name: string) => void
   onCreateParentChange: (parent: string) => void
+  onCreateKindChange?: (kind: 'git' | 'folder') => void
   onPickCreateParent: () => void
-  onCreate: () => void
+  onCreate: (kindOverride?: 'git' | 'folder') => void
 }
 
 export function AddRepoDialogStepContent({
@@ -114,13 +120,16 @@ export function AddRepoDialogStepContent({
   nestedGroupName,
   createName,
   createParent,
+  createKind,
   createError,
   isCreating,
   hostSelector,
+  hasRemoteHosts = false,
   windowsDriveNotice,
   actionsDisabled = false,
   manualCreateParentEntry = isRuntimeEnvironmentActive,
   browseHostKind = 'local',
+  initialStartTab = 'local',
   createDefaultParent,
   createGitAvailability,
   createRuntimeParentStatus,
@@ -129,6 +138,8 @@ export function AddRepoDialogStepContent({
   onOpenCloneStep,
   onOpenCreateStep,
   onOpenRemoteStep,
+  onOpenWorktreeComposer,
+  onCloseParent,
   onStopNestedScan,
   onServerPathChange,
   onAddServerPath,
@@ -147,6 +158,7 @@ export function AddRepoDialogStepContent({
   onOpenNestedRootFolder,
   onCreateNameChange,
   onCreateParentChange,
+  onCreateKindChange,
   onPickCreateParent,
   onCreate
 }: AddRepoDialogStepContentProps): React.JSX.Element | null {
@@ -167,13 +179,17 @@ export function AddRepoDialogStepContent({
         nestedScanInProgress={nestedScanInProgress}
         nestedScanId={nestedScanId}
         hostSelector={hostSelector}
+        hasRemoteHosts={hasRemoteHosts}
         actionsDisabled={actionsDisabled}
         browseHostKind={browseHostKind}
+        initialTab={initialStartTab}
         offersServerSshHosts={serverSsh !== null}
         onBrowse={onBrowse}
         onOpenCloneStep={onOpenCloneStep}
         onOpenRemoteStep={onOpenRemoteStep}
         onOpenCreateStep={onOpenCreateStep}
+        onOpenWorktreeComposer={onOpenWorktreeComposer}
+        onCloseParent={onCloseParent}
         onStopNestedScan={onStopNestedScan}
       />
     )
@@ -259,6 +275,7 @@ export function AddRepoDialogStepContent({
       <CreateStep
         createName={createName}
         createParent={createParent}
+        createKind={createKind}
         createError={createError}
         isCreating={isCreating}
         defaultParent={createDefaultParent}
@@ -269,6 +286,7 @@ export function AddRepoDialogStepContent({
         runtimeEnvironmentId={activeRuntimeEnvironmentId}
         onNameChange={onCreateNameChange}
         onParentChange={onCreateParentChange}
+        onKindChange={onCreateKindChange}
         onPickParent={onPickCreateParent}
         onCreate={onCreate}
         submitDisabled={actionsDisabled}

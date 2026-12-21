@@ -16,7 +16,8 @@ export const RESERVED_EVAL_ROOT_KEYS = new Set([
   'prev',
   'output',
   'verification',
-  'loop'
+  'loop',
+  'workspace'
 ])
 
 /** Strips optional leading JSONPath root prefix (`$.`) and surrounding whitespace. */

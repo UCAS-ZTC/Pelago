@@ -107,7 +107,7 @@ export function ModelFabricPill({ bordered = true }: { bordered?: boolean }): Re
     >
       <span className="size-1.5 shrink-0 rounded-full bg-primary" aria-hidden />
       <span className="shrink-0 whitespace-nowrap">
-        {t('pelago.quotaBar.modelFabric', 'Model Fabric')}
+        {t('pelago.quotaBar.modelFabric', 'Model Routing Center')}
       </span>
     </button>
   )

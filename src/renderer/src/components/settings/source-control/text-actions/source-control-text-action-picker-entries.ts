@@ -220,7 +220,7 @@ export function textActionPickerEntryView(
                   ...item,
                   label: t(
                     'pelago.settings.sourceControlAi.defaultModelFabricModel',
-                    'Default Model Fabric model'
+                    'Default Model Routing Center model'
                   )
                 }
               : item

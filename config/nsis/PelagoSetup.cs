@@ -1,6 +1,7 @@
 // One-click Windows setup window. Compiled at package time with the Windows
 // .NET Framework compiler. Only the NSIS process can advance the installation.
 using System;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -11,6 +12,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
 
+[DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
 internal sealed class PelagoSetup : Form
 {
     [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr context);
@@ -23,14 +25,23 @@ internal sealed class PelagoSetup : Form
 
     static string Marker(string name) { return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ui-" + name); }
 
+    static bool IsOwnerExited(Process process)
+    {
+        try { return process.HasExited; }
+        catch (Win32Exception) { return true; }
+        catch (InvalidOperationException) { return true; }
+    }
+
     [STAThread]
     static void Main(string[] args)
     {
         if (args.Length != 3) return;
         try
         {
-            try { SetProcessDpiAwarenessContext(new IntPtr(-4)); }
-            catch (EntryPointNotFoundException) { SetProcessDPIAware(); }
+            bool dpiSet = false;
+            try { dpiSet = SetProcessDpiAwarenessContext(new IntPtr(-4)); }
+            catch (EntryPointNotFoundException) { }
+            if (!dpiSet) SetProcessDPIAware();
             Application.EnableVisualStyles();
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
             using (var owner = Process.GetProcessById(int.Parse(args[0], CultureInfo.InvariantCulture)))
@@ -39,7 +50,7 @@ internal sealed class PelagoSetup : Form
                 // Prepare the window before handing it off. On startup timeout
                 // NSIS keeps its default banner, so never show a second window.
                 File.WriteAllText(Marker("ready"), "");
-                for (int i = 0; i < 110 && !owner.HasExited; i++)
+                for (int i = 0; i < 110 && !IsOwnerExited(owner); i++)
                 {
                     if (File.Exists(Marker("show")))
                     {
@@ -49,29 +60,35 @@ internal sealed class PelagoSetup : Form
                     Thread.Sleep(20);
                 }
             }
-            File.WriteAllText(Marker("closed"), "");
         }
         catch (Exception)
         {
             // The installer owns errors and retries. Do not present a CLR dialog.
         }
+        finally
+        {
+            try { File.WriteAllText(Marker("closed"), ""); }
+            catch (Exception) { }
+        }
     }
 
     const int W = 600, H = 406;
+    const int WM_DPICHANGED = 0x02E0, WM_NCLBUTTONDBLCLK = 0x00A3, HTCAPTION = 2;
     readonly Process installer;
     readonly string version;
-    readonly bool update, chinese, traditional, motion;
+    readonly bool update, chinese, traditional, motion, highContrast;
     readonly Stopwatch clock = Stopwatch.StartNew();
     readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer();
     readonly Button minimize = new Button();
     readonly Image logo;
     readonly Font wordmark, headline, body, small;
-    readonly Color ink = Color.FromArgb(15, 35, 52), muted = Color.FromArgb(78, 97, 111);
-    readonly Color accent = Color.FromArgb(0, 119, 114);
+    Font minimizeFont;
+    readonly Color bg, ink, muted, accent, track, headerBg, headerInk, headerMuted, border;
     float scale;
     int stage = -1;
-    long lastCheck = -200, finishTime, stageTime;
-    bool leaving;
+    long lastCheck = -200, finishTime, stageTime, lastPaintedSecond = -1;
+    int lastPaintedStage = -1;
+    bool leaving, lastPaintedSlowHint;
 
     string T(string cn, string tw, string en) { return traditional ? tw : chinese ? cn : en; }
 
@@ -83,8 +100,18 @@ internal sealed class PelagoSetup : Form
         var culture = CultureInfo.CurrentUICulture;
         chinese = culture.TwoLetterISOLanguageName == "zh";
         traditional = chinese && (culture.Name == "zh-TW" || culture.Name == "zh-HK" || culture.Name == "zh-MO" || culture.Name.Contains("Hant"));
+        highContrast = SystemInformation.HighContrast;
         int animate;
-        motion = !SystemInformation.HighContrast && SystemParametersInfo(0x1042, 0, out animate, 0) && animate != 0;
+        motion = !highContrast && SystemParametersInfo(0x1042, 0, out animate, 0) && animate != 0;
+        bg = highContrast ? SystemColors.Window : Color.White;
+        ink = highContrast ? SystemColors.WindowText : Color.FromArgb(15, 35, 52);
+        muted = highContrast ? SystemColors.GrayText : Color.FromArgb(78, 97, 111);
+        accent = highContrast ? SystemColors.Highlight : Color.FromArgb(0, 119, 114);
+        track = highContrast ? SystemColors.GrayText : Color.FromArgb(222, 231, 234);
+        headerBg = highContrast ? SystemColors.Highlight : Color.FromArgb(24, 53, 77);
+        headerInk = highContrast ? SystemColors.HighlightText : Color.White;
+        headerMuted = highContrast ? SystemColors.HighlightText : Color.FromArgb(188, 218, 229);
+        border = highContrast ? SystemColors.WindowText : Color.FromArgb(44, 30, 61, 80);
         var font = T("Microsoft YaHei UI", "Microsoft JhengHei UI", "Segoe UI");
         wordmark = new Font("Segoe UI", 20, FontStyle.Bold, GraphicsUnit.Pixel);
         headline = new Font(font, 24, FontStyle.Bold, GraphicsUnit.Pixel);
@@ -95,50 +122,81 @@ internal sealed class PelagoSetup : Form
         using (var bitmap = new Bitmap(logo, 32, 32))
         {
             var handle = bitmap.GetHicon();
-            using (var icon = Icon.FromHandle(handle)) Icon = (Icon)icon.Clone();
-            DestroyIcon(handle);
+            try
+            {
+                using (var icon = Icon.FromHandle(handle)) Icon = (Icon)icon.Clone();
+            }
+            finally
+            {
+                DestroyIcon(handle);
+            }
         }
 
         FormBorderStyle = FormBorderStyle.None;
+        MaximizeBox = false;
         AutoScaleMode = AutoScaleMode.None;
         StartPosition = FormStartPosition.CenterScreen;
         DoubleBuffered = true;
-        BackColor = Color.White;
+        BackColor = bg;
         KeyPreview = true;
         minimize.AccessibleName = T("最小化", "最小化", "Minimize");
         minimize.FlatStyle = FlatStyle.Flat;
-        minimize.FlatAppearance.BorderSize = 0;
-        minimize.FlatAppearance.MouseOverBackColor = Color.FromArgb(47, 80, 103);
-        minimize.BackColor = Color.FromArgb(24, 53, 77);
-        minimize.ForeColor = Color.White;
-        minimize.Font = wordmark;
+        minimize.FlatAppearance.BorderSize = highContrast ? 1 : 0;
+        minimize.FlatAppearance.BorderColor = headerInk;
+        minimize.FlatAppearance.MouseOverBackColor = highContrast ? SystemColors.Window : Color.FromArgb(47, 80, 103);
+        minimize.BackColor = headerBg;
+        minimize.ForeColor = headerInk;
         minimize.Text = "−";
         minimize.Cursor = Cursors.Hand;
         minimize.Click += delegate { WindowState = FormWindowState.Minimized; };
         Controls.Add(minimize);
         int dpi = 96;
         try { dpi = GetDpiForWindow(Handle); } catch (EntryPointNotFoundException) { }
-        ResizeForDpi(dpi);
+        ApplyDpi(dpi, null);
         int corner = 2;
-        DwmSetWindowAttribute(Handle, 33, ref corner, 4);
-        timer.Interval = motion ? 33 : 125;
+        try { DwmSetWindowAttribute(Handle, 33, ref corner, 4); }
+        catch (DllNotFoundException) { }
+        catch (EntryPointNotFoundException) { }
+        timer.Interval = motion ? 33 : 200;
         timer.Tick += delegate { RefreshStatus(); };
         Shown += delegate { RefreshStatus(); timer.Start(); };
     }
 
     [DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr icon);
 
-    void ResizeForDpi(int dpi)
+    void ApplyDpi(int dpi, Point? suggestedLocation)
     {
-        scale = Math.Max(1, dpi / 96f);
-        ClientSize = new Size((int)(W * scale), (int)(H * scale));
+        float nextScale = dpi > 0 ? Math.Max(1, dpi / 96f) : 1f;
+        bool scaleChanged = minimizeFont == null || Math.Abs(nextScale - scale) > 0.001f;
+        scale = nextScale;
+        Size targetSize = new Size((int)(W * scale), (int)(H * scale));
+        if (suggestedLocation.HasValue) Bounds = new Rectangle(suggestedLocation.Value, targetSize);
+        else ClientSize = targetSize;
         minimize.Bounds = new Rectangle((int)(546 * scale), (int)(16 * scale), (int)(36 * scale), (int)(32 * scale));
+        if (scaleChanged)
+        {
+            var nextFont = new Font("Segoe UI", 20 * scale, FontStyle.Bold, GraphicsUnit.Pixel);
+            var previous = minimizeFont;
+            minimizeFont = nextFont;
+            minimize.Font = nextFont;
+            if (previous != null) previous.Dispose();
+        }
     }
 
     protected override void WndProc(ref Message m)
     {
+        if (m.Msg == WM_NCLBUTTONDBLCLK && m.WParam.ToInt64() == HTCAPTION) return;
         base.WndProc(ref m);
-        if (m.Msg == 0x02e0 && minimize != null) ResizeForDpi(m.WParam.ToInt32() & 65535);
+        if (m.Msg == WM_DPICHANGED && minimize != null)
+        {
+            int dpi = (int)(m.WParam.ToInt64() & 0xFFFF);
+            Point? suggested = null;
+            if (m.LParam != IntPtr.Zero)
+            {
+                suggested = new Point(Marshal.ReadInt32(m.LParam, 0), Marshal.ReadInt32(m.LParam, 4));
+            }
+            ApplyDpi(dpi, suggested);
+        }
     }
 
     protected override void OnMouseDown(MouseEventArgs e)
@@ -167,7 +225,7 @@ internal sealed class PelagoSetup : Form
         if (ms - lastCheck >= 90)
         {
             lastCheck = ms;
-            if (installer.HasExited || (stage == 3 && ms - finishTime > 480))
+            if (IsOwnerExited(installer) || File.Exists(Marker("abort")) || (stage == 3 && ms - finishTime > 480))
             {
                 leaving = true;
                 Close();
@@ -184,7 +242,18 @@ internal sealed class PelagoSetup : Form
                 AccessibilityNotifyClients(AccessibleEvents.NameChange, -1);
             }
         }
-        if (WindowState != FormWindowState.Minimized) Invalidate();
+        if (WindowState != FormWindowState.Minimized)
+        {
+            long elapsedSecond = ms / 1000;
+            bool slowHint = ms - stageTime > 45000;
+            if (motion || elapsedSecond != lastPaintedSecond || stage != lastPaintedStage || slowHint != lastPaintedSlowHint)
+            {
+                lastPaintedSecond = elapsedSecond;
+                lastPaintedStage = stage;
+                lastPaintedSlowHint = slowHint;
+                Invalidate();
+            }
+        }
     }
 
     string TitleText()
@@ -207,9 +276,11 @@ internal sealed class PelagoSetup : Form
         return T("正在解压并写入应用文件。你可以最小化窗口，继续手头的工作。", "正在解壓縮並寫入應用程式。你可以最小化視窗，繼續手邊的工作。", "Unpacking files. You can minimize this window and keep working.");
     }
 
-    static void Label(Graphics g, string text, Font font, Color color, float x, float y)
+    static void Label(Graphics g, string text, Font font, Color color, float x, float y, float width, float height = 36f)
     {
-        using (var brush = new SolidBrush(color)) g.DrawString(text, font, brush, x, y);
+        using (var brush = new SolidBrush(color))
+        using (var format = new StringFormat { FormatFlags = StringFormatFlags.NoWrap, Trimming = StringTrimming.EllipsisCharacter })
+            g.DrawString(text, font, brush, new RectangleF(x, y, width, height), format);
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -220,22 +291,31 @@ internal sealed class PelagoSetup : Form
         g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
         var ms = clock.ElapsedMilliseconds;
         double t = motion ? ms / 1000.0 : 0;
-        Seascape.Draw(g, t);
+        if (highContrast)
+        {
+            using (var headerBrush = new SolidBrush(headerBg)) g.FillRectangle(headerBrush, 0, 0, W, 213);
+        }
+        else
+        {
+            Seascape.Draw(g, t);
+        }
         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
         g.DrawImage(logo, 21, 12, 40, 40);
-        Label(g, "Pelago", wordmark, Color.White, 65, 17);
-        Label(g, version, small, Color.FromArgb(188, 218, 229), 146, 24);
-        Label(g, TitleText(), headline, ink, 31, 233);
-        Label(g, Hint(ms), body, muted, 33, 276);
+        Label(g, "Pelago", wordmark, headerInk, 65, 17, 160, 30);
+        float wordmarkWidth = g.MeasureString("Pelago", wordmark, PointF.Empty, StringFormat.GenericTypographic).Width;
+        float versionX = 65 + wordmarkWidth + 10;
+        Label(g, version, small, headerMuted, versionX, 24, Math.Max(40, 536 - versionX), 24);
+        Label(g, TitleText(), headline, ink, 31, 233, 480, 34);
+        Label(g, Hint(ms), body, muted, 33, 276, 534, 28);
         var elapsed = TimeSpan.FromMilliseconds(ms);
-        Label(g, ((int)elapsed.TotalMinutes).ToString("00") + ":" + elapsed.Seconds.ToString("00"), body, muted, 522, 244);
+        Label(g, ((int)elapsed.TotalMinutes).ToString("00") + ":" + elapsed.Seconds.ToString("00"), body, muted, 522, 244, 54, 24);
         var titles = new[] { T("准备", "準備", "Prepare"), T("安装文件", "安裝檔案", "Install files"), T("完成设置", "完成設定", "Finish setup") };
         for (int i = 0; i < 3; ++i)
         {
             int x = 36 + 180 * i;
             bool active = stage == i, done = stage > i;
             var color = active || done ? accent : muted;
-            using (var pen = new Pen(done ? accent : Color.FromArgb(222, 231, 234), 5))
+            using (var pen = new Pen(done ? accent : track, 5))
             {
                 pen.StartCap = pen.EndCap = LineCap.Round;
                 g.DrawLine(pen, x, 325, x + 166, 325);
@@ -253,9 +333,9 @@ internal sealed class PelagoSetup : Form
                 else if (active) using (var dot = new SolidBrush(color)) g.FillEllipse(dot, x + 1, 354, 10, 10);
                 else g.DrawEllipse(pen, x + 1, 354, 10, 10);
             }
-            Label(g, titles[i], body, color, x + 19, 348);
+            Label(g, titles[i], body, color, x + 19, 348, 152, 24);
         }
-        using (var edge = new Pen(Color.FromArgb(44, 30, 61, 80))) g.DrawRectangle(edge, 0, 0, W - 1, H - 1);
+        using (var edge = new Pen(border)) g.DrawRectangle(edge, 0, 0, W - 1, H - 1);
     }
 
     protected override void Dispose(bool disposing)
@@ -264,6 +344,7 @@ internal sealed class PelagoSetup : Form
         {
             timer.Dispose();
             logo.Dispose();
+            if (minimizeFont != null) minimizeFont.Dispose();
             wordmark.Dispose(); body.Dispose(); headline.Dispose(); small.Dispose();
         }
         base.Dispose(disposing);

@@ -32,6 +32,8 @@ import { readZtcSharedDefaults } from './ztc-shared-defaults-and-skills'
 import {
   ZTC_SHARED_BOT_RULE_LINES,
   ZTC_SHARED_BOT_TOOL_LINES,
+  ztcSharedBotRuleLines,
+  ztcSharedBotToolLines,
   buildGroupAndTerminologyTurnUpdates,
   buildSharedFilesTurnUpdates,
   buildZtcSharedPreambleParts,
@@ -46,6 +48,8 @@ import {
 export {
   ZTC_SHARED_BOT_RULE_LINES,
   ZTC_SHARED_BOT_TOOL_LINES,
+  ztcSharedBotRuleLines,
+  ztcSharedBotToolLines,
   buildZtcSharedPreambleParts,
   quotedZtcSharedMemory,
   type ZtcSharedBotFlags

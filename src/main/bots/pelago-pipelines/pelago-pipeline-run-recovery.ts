@@ -7,6 +7,10 @@ import {
   type PelagoPipelineDefinition,
   type PelagoPipelineRun
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
+import {
+  ensureRecoveredApprovalProposal,
+  findPendingApprovalStepForRecovery
+} from './pelago-pipeline-recovery-helpers'
 import type { PipelineControlContext } from './pelago-pipeline-run-controls'
 import { PipelinePauseSignal } from './pelago-pipeline-signals'
 
@@ -121,32 +125,26 @@ export async function recoverInterruptedPipelineRuns(
     if (isLive(run.runId)) {
       continue
     }
-    // A crash can occur between persisting the gate checkpoint and setting
-    // input-required. Keep the original deadline and require a real decision.
-    const pendingId = run.cursor.pendingGateStepExecId
-    const step = pendingId ? await store.getStepExecution(pendingId) : null
-    const approval =
-      step?.runId === run.runId &&
-      step.status === 'input-required' &&
-      step.gateResult?.gateKind === 'human_approval'
+    const step = await findPendingApprovalStepForRecovery(store, run)
+    const approval = Boolean(step)
     const pausedReason = approval ? 'human_approval' : 'interrupted'
     const ts = ctx.now()
     if (isLive(run.runId)) {
       continue
     }
+    const nextCursor =
+      approval && step && !run.cursor.pendingGateStepExecId
+        ? { ...run.cursor, pendingGateStepExecId: step.stepExecId, pendingGateNodeId: step.nodeId }
+        : run.cursor
     const paused = await store.commitRunTransition({
       from: ['submitted', 'working'],
-      patch: { status: 'input-required', pausedReason, pauseRequested: false, updatedAt: ts },
-      closeSteps: {
-        status: 'failed',
-        reason: 'Host restarted while step was in flight.',
-        includeWaiting: !approval
-      },
+      patch: { status: 'input-required', pausedReason, pauseRequested: false, cursor: nextCursor, updatedAt: ts },
+      closeSteps: { status: 'failed', reason: 'Host restarted while step was in flight.', includeWaiting: !approval },
       event: {
         eventId: `ptraj_${randomUUID().slice(0, 12)}`,
         runId: run.runId,
-        stepExecId: approval ? step.stepExecId : null,
-        nodeId: run.cursor.activeNodeId ?? null,
+        stepExecId: approval && step ? step.stepExecId : null,
+        nodeId: approval && step ? step.nodeId : (run.cursor.activeNodeId ?? null),
         iteration: null,
         kind: 'run_paused',
         summary: approval
@@ -157,6 +155,9 @@ export async function recoverInterruptedPipelineRuns(
       }
     })
     if (paused) {
+      if (approval && step) {
+        await ensureRecoveredApprovalProposal(ctx, store, paused.run, step)
+      }
       count += 1
     }
   }
@@ -250,8 +251,17 @@ export async function resumeTerminalPipelineRun(
   nextCursor.pendingApprovalTimeoutAt = null
   clearEscalatedLoopCursor(nextCursor)
   nextCursor.pendingSubpipelineRunIds = undefined
+  nextCursor.resumeGeneration = (nextCursor.resumeGeneration ?? 0) + 1
   if (note?.trim()) {
-    nextCursor.lastFeedback = note.trim()
+    const trimmed = note.trim()
+    nextCursor.lastFeedback = trimmed
+    if (nextCursor.loopFeedbackById) {
+      const updatedLoopFb = { ...nextCursor.loopFeedbackById }
+      for (const loopId of Object.keys(nextCursor.loopIterations)) {
+        updatedLoopFb[loopId] = { feedback: trimmed, ungroundedTexts: [] }
+      }
+      nextCursor.loopFeedbackById = updatedLoopFb
+    }
   }
   const preservedCount = nextCursor.completedNodeIds.length
   const claimed = await ctx.withAdmitLock(async () => {

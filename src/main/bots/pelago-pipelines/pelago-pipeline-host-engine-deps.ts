@@ -21,6 +21,7 @@ import { writePipelineSinkFile } from './pelago-pipeline-file-sink'
 import { isUntrustedEventPipelineRun } from './pelago-pipeline-signals'
 import { applyPipelineStepSinks } from './pelago-pipeline-sinks'
 import { executePipelineAgentStep } from './pelago-pipeline-step-driver'
+import { resolvePipelineRunWorkspaceContext } from './pelago-pipeline-workspace-binding'
 import type { PelagoPipelinesRemote } from './pelago-pipelines-ops'
 
 export function buildPelagoPipelineEngineDeps(args: {
@@ -32,23 +33,22 @@ export function buildPelagoPipelineEngineDeps(args: {
 }): PelagoPipelineEngineDeps {
   return {
     store: args.store,
+    prepareRunWorkspace: (run, def, options) =>
+      resolvePipelineRunWorkspaceContext(args.runtime(), run, def, options),
     executeAgentStep: async (ctx, node, stepExecId, evalRoot) => {
       const runtime = args.runtime()
-      const departments = runtime.pelagoOrg.listDepartmentsCached()
       return executePipelineAgentStep({
-        runtime,
-        run: ctx.run,
-        node,
-        stepExecId,
-        evalRoot,
-        departments,
-        signal: ctx.signal,
-        onSessionBound: async (sessionId, botId) => {
-          args.engine().registerStepSession(ctx.run.runId, sessionId)
-          await args.store().updateStepExecutionStatus(stepExecId, ['submitted', 'working'], {
-            sessionId,
-            botId
-          })
+        runtime, run: ctx.run, node, stepExecId, evalRoot,
+        departments: runtime.pelagoOrg.listDepartmentsCached(),
+        workspace: ctx.workspace, signal: ctx.signal,
+        onPromptRendered: async (renderedPrompt) => {
+          await args.store().updateStepExecutionStatus(stepExecId, ['submitted', 'working'], { renderedPrompt }).catch(() => undefined)
+        },
+        preRegisterSession: (sessionId, botId, isIso) => args.engine().registerStepSession(ctx.run.runId, sessionId, botId, isIso),
+        unregisterSession: (sessionId) => args.engine().unregisterStepSession(sessionId),
+        onSessionBound: async (sessionId, botId, isIso) => {
+          args.engine().registerStepSession(ctx.run.runId, sessionId, botId, isIso)
+          await args.store().updateStepExecutionStatus(stepExecId, ['submitted', 'working'], { sessionId, botId })
         },
         waitForSessionTurn: (botId, sessionId, timeoutMs, signal) =>
           args.engine().waitForSessionTurn(ctx.run.runId, botId, sessionId, timeoutMs, signal)
@@ -76,11 +76,12 @@ export function buildPelagoPipelineEngineDeps(args: {
           evaluatedAt: Date.now()
         }
       }
+      const effectiveWorktreeId = ctx.workspace?.effectiveWorktreeId ?? ctx.run.worktreeId
       const cwdRoots =
         node.gate.kind === 'shell'
           ? await resolvePipelineShellCwdRoots(
               runtime,
-              ctx.run.worktreeId,
+              effectiveWorktreeId,
               isUntrustedEventPipelineRun(ctx.run) ? 'event' : ctx.run.triggerKind
             )
           : undefined
@@ -155,7 +156,7 @@ export function buildPelagoPipelineEngineDeps(args: {
           writeFile: (fileSink) =>
             writePipelineSinkFile({
               runtime,
-              worktreeId: ctx.run.worktreeId,
+              worktreeId: ctx.workspace?.effectiveWorktreeId ?? ctx.run.worktreeId,
               actsForOwner: ctx.run.actsForOwner,
               relativePath: fileSink.relativePath,
               content: fileSink.content,
@@ -175,14 +176,20 @@ export function buildPelagoPipelineEngineDeps(args: {
       )
     },
     emitEvent: (ev) => args.runtime().ztcEvents.engine.emit(ev),
-    canBotInvokePrivilegedPipeline: async (botId) => {
-      const runtime = args.runtime()
-      const bot = runtime.bots.list().find((b) => b.id === botId)
-      if (!bot) {
+    canBotInvokePrivilegedPipeline: async (botId, scope) => {
+      const bot = args.runtime().bots.list().find((b) => b.id === botId)
+      if (!bot || bot.paused) {
         return false
       }
-      const defaults = await readZtcSharedDefaults().catch(() => null)
-      return effectiveBotAuthority(bot, defaults?.governancePolicy ?? 'balanced').manageEventRules
+      const policy = (await readZtcSharedDefaults().catch(() => null))?.governancePolicy ?? 'approval'
+      if (policy === 'approval') {
+        return false
+      }
+      const auth = effectiveBotAuthority(bot, policy)
+      return (
+        auth.manageEventRules &&
+        !((scope?.hasShell || scope?.hasWriteFile || scope?.hasRemote) && auth.requiresOwnerApprovalForShellRules)
+      )
     },
     createApprovalProposal: async ({ run, title, prompt, stepExecId }) => {
       const runtime = args.runtime()

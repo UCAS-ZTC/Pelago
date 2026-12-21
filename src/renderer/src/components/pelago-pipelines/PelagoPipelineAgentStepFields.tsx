@@ -20,9 +20,11 @@ import {
 } from '../../../../shared/ztc-bots/pelago-model-registry-schema'
 import {
   PELAGO_PIPELINE_OUTPUT_MODES,
+  PELAGO_PIPELINE_PERSONA_MODES,
   PELAGO_PIPELINE_STEP_MODES,
   type PelagoPipelineAgentStepNode,
   type PelagoPipelineOutputMode,
+  type PelagoPipelinePersonaMode,
   type PelagoPipelineStepExecutionMode
 } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 import {
@@ -35,7 +37,9 @@ const PROMPT_CHIPS = [
   '{{input.topic}}',
   '{{prev.summary}}',
   '{{prev.artifactId}}',
-  '{{loop.feedback}}'
+  '{{loop.feedback}}',
+  '{{workspace.path}}',
+  '{{workspace.branch}}'
 ] as const
 
 function parseOutputMode(raw: string): PelagoPipelineOutputMode {
@@ -44,6 +48,10 @@ function parseOutputMode(raw: string): PelagoPipelineOutputMode {
 
 function parseExecutionMode(raw: string): PelagoPipelineStepExecutionMode {
   return PELAGO_PIPELINE_STEP_MODES.find((m) => m === raw) ?? 'auto'
+}
+
+function parsePersonaMode(raw: string): PelagoPipelinePersonaMode {
+  return PELAGO_PIPELINE_PERSONA_MODES.find((m) => m === raw) ?? 'inherit'
 }
 
 export function PelagoPipelineAgentStepFields({
@@ -118,40 +126,110 @@ export function PelagoPipelineAgentStepFields({
         </Select>
       </div>
 
+      <div className="grid grid-cols-1 gap-2 @md:grid-cols-2">
+        <div className="flex flex-col gap-1">
+          <Select
+            value={node.executionMode ?? 'auto'}
+            onValueChange={(val) => onChange({ ...node, executionMode: parseExecutionMode(val) })}
+          >
+            <SelectTrigger size="sm" density="compact" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="auto">
+                {t('pelago.pipelines.execAuto', 'Execution: Auto')}
+              </SelectItem>
+              <SelectItem value="direct_http">
+                {t('pelago.pipelines.execDirectHttp', 'Execution: Direct HTTP (Eval & A2A)')}
+              </SelectItem>
+              <SelectItem value="delegation">
+                {t('pelago.pipelines.execDelegation', 'Execution: Tool Delegation')}
+              </SelectItem>
+              <SelectItem value="headless">
+                {t('pelago.pipelines.execHeadless', 'Execution: Headless Subrun')}
+              </SelectItem>
+            </SelectContent>
+          </Select>
+          <p className="text-3xs text-muted-foreground">
+            {node.executionMode === 'direct_http'
+              ? t(
+                  'pelago.pipelines.execDirectHttpHint',
+                  'Model Routing Center HTTP — eligible for Sandbox Eval and read-only A2A (when stateless & no sinks/shell gates).'
+                )
+              : t(
+                  'pelago.pipelines.execAutoHint',
+                  'Select Direct HTTP for zero-side-effect Sandbox Eval, or Tool Delegation to edit code in the bound workspace.'
+                )}
+          </p>
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <Select
+            value={node.personaMode ?? 'inherit'}
+            onValueChange={(val) => onChange({ ...node, personaMode: parsePersonaMode(val) })}
+          >
+            <SelectTrigger
+              size="sm"
+              density="compact"
+              className="w-full"
+              aria-label={t('pelago.pipelines.personaModeLabel', 'Employee Persona & Memory')}
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="inherit">
+                {t('pelago.pipelines.personaInherit', 'Persona: Inherit Soul & Dept Memory')}
+              </SelectItem>
+              <SelectItem value="stateless">
+                {t('pelago.pipelines.personaStateless', 'Persona: Stateless Pure Task (A2A Safe)')}
+              </SelectItem>
+            </SelectContent>
+          </Select>
+          <p className="text-3xs text-muted-foreground">
+            {node.personaMode === 'stateless'
+              ? t(
+                  'pelago.pipelines.personaStatelessHint',
+                  'Zero private soul or memory injected — safe for external/cross-instance skills.'
+                )
+              : t(
+                  'pelago.pipelines.personaInheritHint',
+                  'Injects employee SOUL, company charter & department memory on local owner runs.'
+                )}
+          </p>
+        </div>
+      </div>
+
       <div className="flex flex-col gap-1">
-        <Select
-          value={node.executionMode ?? 'auto'}
-          onValueChange={(val) => onChange({ ...node, executionMode: parseExecutionMode(val) })}
-        >
-          <SelectTrigger size="sm" density="compact" className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="auto">
-              {t('pelago.pipelines.execAuto', 'Execution: Auto')}
-            </SelectItem>
-            <SelectItem value="direct_http">
-              {t('pelago.pipelines.execDirectHttp', 'Execution: Direct HTTP (Eval & A2A)')}
-            </SelectItem>
-            <SelectItem value="delegation">
-              {t('pelago.pipelines.execDelegation', 'Execution: Tool Delegation')}
-            </SelectItem>
-            <SelectItem value="headless">
-              {t('pelago.pipelines.execHeadless', 'Execution: Headless Subrun')}
-            </SelectItem>
-          </SelectContent>
-        </Select>
-        <p className="text-3xs text-muted-foreground">
-          {node.executionMode === 'direct_http'
-            ? t(
-                'pelago.pipelines.execDirectHttpHint',
-                'Stateless Model Fabric HTTP — eligible for Sandbox Eval and read-only A2A (when no sinks or shell gates).'
-              )
-            : t(
-                'pelago.pipelines.execAutoHint',
-                'Select Direct HTTP for zero-side-effect Sandbox Eval or Cross-Team A2A exposure.'
-              )}
-        </p>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="shrink-0 text-3xs text-muted-foreground">
+            {t('pelago.pipelines.outputKeyLabel', 'Output Key (state):')}
+          </span>
+          <Input
+            variant="code"
+            density="compact"
+            className="min-w-36 flex-1"
+            aria-label={t('pelago.pipelines.outputKeyLabel', 'Output Key (state):')}
+            value={node.outputKey ?? ''}
+            placeholder={t('pelago.pipelines.outputKeyPlaceholder', 'e.g. summary_report -> {{state.summary_report}}')}
+            onChange={(e) => {
+              const cleaned = e.target.value.trim()
+              onChange({ ...node, outputKey: cleaned || undefined })
+            }}
+          />
+          {node.outputKey ? (
+            <span className="max-w-full truncate rounded border border-border/70 bg-muted/30 px-1.5 py-0.5 font-mono text-3xs text-muted-foreground">
+              {`{{state.${node.outputKey}}}`}
+            </span>
+          ) : null}
+        </div>
+        {node.outputKey && !/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(node.outputKey) ? (
+          <p role="alert" className="text-3xs text-destructive">
+            {t(
+              'pelago.pipelines.outputKeyInvalid',
+              'Use letters, digits, or underscores starting with a letter/underscore.'
+            )}
+          </p>
+        ) : null}
       </div>
 
       {node.outputMode === 'verified_artifact' ? (

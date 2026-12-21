@@ -147,6 +147,10 @@
         "neverHeading_one": "{{count}} 個網站設為永不儲存",
         "importInvalid_one": "{{count}} 列無法讀取",
         "imported_one": "已匯入 {{count}} 個密碼"
+      },
+      "userAgent": {
+        "resetRequiredCommand": "透過命令列重設：pelago browser identity set --mode <mode> --reset",
+        "serverPagesNote": "「伺服器（串流）」頁面使用該伺服器的設定；請在伺服器上執行 pelago browser identity set 變更。"
       }
     },
     "agents": {
@@ -269,7 +273,11 @@
       "hookTargets": {
         "agents_one": "1 個代理程式",
         "sshHosts_one": "1 個 SSH 主機"
-      }
+      },
+      "rows": {
+        "service": "<cmd>pelago serve</cmd> 伺服器"
+      },
+      "searchDescription": "移除代理程式鉤子、pelago 指令、pelago serve 伺服器，以及 SSH 主機上的鉤子。"
     },
     "notifications": {
       "dockUnreadBadge": {
@@ -933,7 +941,9 @@
         "RemoteServerUpdateStatus": {
           "pinnedUpdateUnsupportedHelp": "遠端更新已關閉：此伺服器版本過舊，無法套用團隊的更新原則。請先在伺服器上手動更新一次 Pelago，以啟用自動更新。",
           "updatesDisabledByPolicyHelp": "遠端更新已關閉：你的團隊已停用 Pelago 更新。",
-          "managedOverSshRowMenuHelp": "此桌面端透過 SSH 更新該伺服器。請在「設定 → 遠端伺服器」中開啟它的 ⋯ 選單，然後選擇「更新此主機上的 Pelago」。"
+          "managedOverSshRowMenuHelp": "此桌面端透過 SSH 更新該伺服器。請在「設定 → 遠端伺服器」中開啟它的 ⋯ 選單，然後選擇「更新此主機上的 Pelago」。",
+          "nodeServerHelp": "遠端更新已關閉：此伺服器執行 Pelago 時沒有內建更新程式，Pelago 的 Node 伺服器（背景服務）就是如此。請在伺服器上安裝較新的 Pelago 版本，然後重新啟動 pelago serve。",
+          "headlessServeHelp": "遠端更新已關閉：此伺服器執行 pelago serve 時沒有更新監督程式，因此無法自行以新版本重新啟動。請在伺服器上更新 Pelago，然後重新啟動其服務。"
         },
         "SshPaneToolbar": {
           "hostCount_one": "{{count}} 台主機"
@@ -974,7 +984,9 @@
           "optionsFilterCount_one": "工作區選項（{{count}} 個篩選條件）"
         },
         "WorktreeCardMeta": {
-          "cliCreated": "由 CLI 建立"
+          "cliCreated": "由 CLI 建立",
+          "cliCreatedFromAgent": "由代理程式透過 `pelago worktree create` 建立",
+          "cliCreatedFromShell": "透過 `pelago worktree create` 建立"
         },
         "RemoveFolderDialog": {
           "removeDescriptionSsh": "此操作僅將 {{name}} 從 Pelago 中移除。檔案仍保留在 {{host}} 上 — 重新新增該 SSH 主機即可恢復。",
@@ -1800,6 +1812,13 @@
         "7b4d9e1f2a": "以 {{value0}} 重新登入上游相容雲帳號，以恢復線上產物、雲端中繼（可選）與技能分享",
         "5a1c8d3e6f": "重新登入上游相容雲帳號，以恢復線上產物、雲端中繼（可選）與技能分享",
         "6e3f1a9c5b": "雲端中繼（可選）"
+      },
+      "feature": {
+        "tips": {
+          "FeatureTipsModal": {
+            "ce13a742d0": "在 PATH 中註冊了 `pelago`。"
+          }
+        }
       }
     },
     "App": {
@@ -2445,7 +2464,8 @@
       "recentEvents": "近期事件",
       "summaryEvents": "已記錄事件",
       "webhookOn": "已開啟",
-      "webhookOff": "已關閉"
+      "webhookOff": "已關閉",
+      "loadingEvents": "正在載入事件…"
     },
     "shared": {
       "hubTitle": "團隊共享中心",
@@ -2575,6 +2595,9 @@
       "title": "共享大腦",
       "discardSoulDesc": "你對公司憲章（SOUL.md）未儲存的變更將會遺失。",
       "discardSoulTitle": "放棄未儲存的 SOUL.md 編輯？",
+      "hostSwitchDirtyTitle": "放棄未儲存的 SOUL.md 編輯？",
+      "hostSwitchDirtyDesc": "切換主機時 SOUL.md 仍有未儲存編輯。你可以放棄修改，或保留草稿以便返回該主機時繼續編輯。",
+      "soulDraftKeptForHost": "已為上一個主機保留未儲存的 SOUL.md 草稿。",
       "soulConflictDetail": "自開啟以來，其他工作階段或員工已更新 SOUL.md。請選擇以你的草稿覆蓋磁碟檔案，或重新載入最新磁碟版本。",
       "soulConflictOverwrite": "以我的草稿覆蓋",
       "draftStorageFailed": "本機草稿儲存空間無法使用，關閉前請儲存修改。",
@@ -3404,12 +3427,12 @@
       "theme": {
         "followSystem": "跟隨系統",
         "heading": "選擇工作區主題",
-        "hint": "內建 Pelago 標誌主題（群島）與全部 4 套 Nebula Aura 變體，更多配色可隨時在「設定 → 外觀」切換。",
+        "hint": "Nebula Aura Light 與 Violet 已內建為 Pelago 預設淺色/深色主題，另附可選的 Dark 與 Midnight 變體，可隨時在「設定 → 外觀」切換。",
         "modeDark": "深色",
         "modeLight": "淺色",
-        "pelagoIvory": "Pelago 象牙白",
-        "pelagoSlate": "Pelago 深岩灰",
-        "sourceSignature": "Pelago 標誌主題",
+        "pelagoIvory": "Nebula Aura Light",
+        "pelagoSlate": "Nebula Aura Violet",
+        "sourceSignature": "Pelago 預設主題",
         "subtitle": "選擇介面語言與視覺配色，點擊卡片即可即時預覽全站效果。"
       }
     },
@@ -4583,7 +4606,8 @@
         "signedOut": "請登入上游相容雲帳號以連線 Linear",
         "unreachable": "無法連線至雲端中繼（可選）。請檢查網路連線，然後重試",
         "wrongAccount": "此登入是從另一個上游相容雲帳號發起的。請從目前帳號重新連線 Linear"
-      }
+      },
+      "howToAsk": "在議題中提及 <code>@Pelago {{handle}}</code>，或新增標籤 <code>bot:{{handle}}</code>。"
     }
   },
   "components": {
@@ -4765,7 +4789,8 @@
       "orcaAccount": {
         "server": {
           "sectionDescription": "{{host}} 可選使用的雲端帳戶，用於 Slack、GitHub、Linear 與雲端 Webhook。",
-          "unread": "無法讀取 {{host}} 的上游相容雲帳號。請更新或重新連線 {{host}}"
+          "unread": "無法讀取 {{host}} 的上游相容雲帳號。請更新或重新連線 {{host}}",
+          "signInThere": "在 {{host}} 上執行 `pelago auth login` 來登入。"
         }
       },
       "terminal": {
@@ -4933,6 +4958,42 @@
     }
   },
   "pelago": {
+    "workspaceHub": {
+      "title": "開啟或建立工作區",
+      "tabLabel": "工作區位置",
+      "tabLocal": "本機",
+      "tabRemote": "遠端 / 線上",
+      "newWorktreeTitle": "新建隔離 Worktree",
+      "newWorktreeDesc": "為平行開發建立獨立的分支或任務工作區。",
+      "addSshTitle": "新增 SSH 主機",
+      "addSshDesc": "透過 ~/.ssh/config 或 SSH 憑證連線遠端伺服器或開發機。",
+      "addServerTitle": "連線遠端 Pelago 伺服器",
+      "addServerDesc": "透過配對連結連線另一台電腦上的 Pelago（無需 SSH）。",
+      "addWslTitle": "新增 WSL 2 發行版",
+      "addWslDesc": "在本機 Windows 子系統 Linux 發行版中執行 Pelago 執行環境。",
+      "browseSelectedHost": "瀏覽所選主機上的資料夾",
+      "browseSelectedHostDesc": "在目前選取的遠端伺服器上開啟、複製或建立工作區。",
+      "cloudVmTitle": "設定雲端 VM",
+      "cloudVmDesc": "在實驗性設定中管理暫時性雲端虛擬機配方。",
+      "sshHint": "提示：可在上方直接選擇既有 SSH 主機連線，或配對遠端 Pelago 伺服器以在遠端瀏覽、複製與建立專案。",
+      "sshHintEmpty": "尚未連線任何遠端主機。在上方新增 SSH 主機或配對遠端 Pelago 伺服器後，即可直接瀏覽、複製並開啟遠端工作區。",
+      "plainFolder": "一般資料夾",
+      "createPlainFolder": "建立資料夾",
+      "gitMissingPlainFolderFallback": "目前主機未偵測到 Git，將改為建立一般本機資料夾。",
+      "openFolderMenu": "開啟資料夾 / 專案…",
+      "newProjectMenu": "新建資料夾 / 專案…",
+      "cloneMenu": "從 URL 複製儲存庫…",
+      "connectRemoteMenu": "連線遠端主機（SSH / 伺服器）…",
+      "newWorktreeMenu": "新建隔離 Worktree…",
+      "cmdOpenFolderTitle": "開啟資料夾 / 專案",
+      "cmdOpenFolderDesc": "開啟本機 Git 儲存庫或一般資料夾，或切換至遠端 / 線上工作區。",
+      "cmdNewProjectTitle": "新建本機資料夾 / 專案",
+      "cmdNewProjectDesc": "新建 Git 儲存庫或一般本機工作區資料夾。",
+      "cmdCloneTitle": "從 URL 複製儲存庫",
+      "cmdCloneDesc": "將遠端 Git 儲存庫複製到本機或遠端伺服器目錄。",
+      "cmdRemoteTitle": "連線遠端主機（SSH / 伺服器）",
+      "cmdRemoteDesc": "連線 SSH 主機、遠端 Pelago 伺服器或 WSL 2 發行版。"
+    },
     "account": {
       "compatBadge": "相容 · 可選",
       "compatTitle": "可選 · 第三方上游相容中繼（onorca.dev）",
@@ -5024,7 +5085,8 @@
         "resumeFailed": "恢復 {{name}} 失敗。",
         "chipSummaryShort": "今日進度與阻塞彙整",
         "chipEventRuleShort": "任務失敗告警規則",
-        "chipSharedSoulShort": "審閱團隊共享指令"
+        "chipSharedSoulShort": "審閱團隊共享指令",
+        "sentButOpenFailed": "已傳送給 {{name}}，但目前未能開啟對應聊天視窗。"
       },
       "sampleCardBadge": "範例卡片",
       "bento": {
@@ -5151,6 +5213,14 @@
       "sharedInstructions": "全域指令",
       "workspaceDir": "工作目錄",
       "hostLabel": "執行主機",
+      "deliverablesAndEvidence": "交付物與證據",
+      "deliverablesLoading": "正在載入交付物與核驗證據…",
+      "deliverablesOffline": "目前主機離線，重新連線後可檢視共享交付檔案與核驗證據。",
+      "deliverablesLoadError": "暫時無法載入核驗證據產物。",
+      "deliverablesEmpty": "該員工暫未關聯共享交付檔案或核驗證據產物。",
+      "deliverablesRefresh": "重新整理交付物",
+      "deliverablesDelegationSection": "任務交付檔案",
+      "deliverablesArtifactsSection": "核驗證據產物",
       "relatedViews": "相關檢視",
       "channelThread": "話題"
     },
@@ -5277,6 +5347,20 @@
       "closeAgentPanel": "隱藏 AI Agent 面板",
       "agentWelcomeTitle": "在目前程式碼庫中撰寫、修改與審查",
       "agentWelcomeDesc": "直接描述需求，由 AI 開發助手協作編輯檔案、執行檢查或審查 Diff；切回公司模式時任務於背景持續執行不中斷。",
+      "employeeSelector": {
+        "general": "通用助手",
+        "generalDesc": "不附帶公司員工人設與記憶的通用開發助手",
+        "heading": "協作員工身分",
+        "tooltip": "選擇由哪位公司員工協助目前程式碼庫（自動攜帶角色規範、公司憲章與部門記憶）",
+        "switchNote": "切換或解綁員工身分將平滑開啟新對話，避免不同員工記憶串味。",
+        "switchedToEmployee": "已指派「{{name}}」協助目前程式碼庫。",
+        "switchedToGeneral": "已切換為通用助手。",
+        "unavailableNotice": "原指派員工已暫停或移除，目前已退回為通用助手。",
+        "unbind": "重設",
+        "boundBadge": "目前員工：{{name}}",
+        "welcomeDescBound": "「{{name}}」將帶著公司憲章、部門共享記憶與角色規範直接協助你開發目前程式碼庫。",
+        "unavailableLabel": "不可用員工"
+      },
       "promptExplainFile": "解釋 {{file}} 的核心邏輯與流程",
       "promptRepoOverview": "梳理目前程式碼庫結構與進入點檔案",
       "promptReviewDiff": "審查目前 Git 變更中的潛在問題",
@@ -5341,9 +5425,11 @@
       "avatarMonogram": "幾何徽章",
       "avatarMascot": "卡通形象",
       "paletteTitle": "內建介面配色",
-      "paletteDesc": "未啟用外掛主題時，可在溫暖「群島配色」與中性「經典黑白」之間切換。",
-      "paletteArchipelago": "群島配色",
+      "paletteDesc": "未啟用外掛主題時，預設使用內建 Nebula Aura（淺色 Light / 深色 Violet），也可切回中性「經典黑白」。",
+      "paletteArchipelago": "Nebula Aura",
       "paletteClassic": "經典黑白",
+      "builtInThemeLight": "內建（Nebula Aura Light）",
+      "builtInThemeDark": "內建（Nebula Aura Violet）",
       "groups": {
         "companyAppearance": "公司與外觀",
         "modelsQuotas": "模型與額度",
@@ -5365,15 +5451,15 @@
       },
       "models": {
         "title": "模型與路由",
-        "description": "管理你自己的 API 金鑰池、本機 Magpie / Ollama 閘道、跨廠商路由組與全域預設模型。",
+        "description": "管理你自己的 API 金鑰池、本機相容 / Ollama 閘道、跨廠商路由組與全域預設模型。",
         "tiersDesc": "設定經濟 / 均衡 / 前沿模型層級、預算上限與分員工費用統計。",
-        "openHubBtn": "開啟模型中心",
+        "openHubBtn": "開啟模型路由中心",
         "externalEnginesTitle": "外部 IDE / CLI 引擎",
         "externalEnginesCount": "目前已開啟 {{count}} 個可選外部 IDE/CLI 引擎。",
         "externalEnginesNone": "所有外部 IDE 預設關閉。僅當需要時可前往開啟 Claude Code、Codex、Cursor 等引擎。",
         "manageExternalBtn": "按需開啟",
         "searchProviders": "API 金鑰與自訂廠商",
-        "searchProvidersDesc": "為 OpenAI、Anthropic、Gemini、DeepSeek、Ollama、OpenRouter 或本機 Magpie 新增加密 API 金鑰。",
+        "searchProvidersDesc": "為 OpenAI、Anthropic、Gemini、DeepSeek、Ollama、OpenRouter 或本機相容閘道新增加密 API 金鑰。",
         "searchRouteGroups": "模型路由組與故障轉移",
         "searchRouteGroupsDesc": "組合多廠商模型與多金鑰池，支援順序、輪詢、智慧、最低價與控速路由策略。",
         "openStatsBtn": "統計與用量"
@@ -5542,7 +5628,7 @@
       "drawerAria": "頻道上下文",
       "closeDrawer": "關閉頻道上下文抽屜",
       "tabDept": "部門",
-      "tabArtifacts": "產物",
+      "tabArtifacts": "檔案",
       "replyAll": "全員回應",
       "replyLead": "主責：{{name}}",
       "replyAssigned": "指定回應",
@@ -5572,7 +5658,28 @@
       "viewAllArtifactsCount": "檢視全部 {{count}} 份產物",
       "invitedCollaborator": "特邀協作",
       "showLessMembers": "收合",
-      "moreMembers": "另外 {{count}} 人"
+      "moreMembers": "另外 {{count}} 人",
+      "deptMemoryTitle": "部門專屬記憶",
+      "deptMemoryDesc": "自動注入「{{name}}」全體成員的下一輪上下文，即時生效。",
+      "deptMemoryLoading": "正在載入部門記憶…",
+      "memoryOffline": "主機已離線，重新連線後即可檢視與編輯部門記憶。",
+      "memoryBudgetLabel": "注入上限進度",
+      "memoryOverBudget": "已超出 {{limit}} 字自動注入上限，超出部分將在上下文注入時截斷。",
+      "loadingShort": "載入中…",
+      "resetShort": "重設",
+      "saveMemoryShort": "儲存記憶",
+      "channelPurposeTitle": "頻道協作宗旨",
+      "channelPurposeDesc": "目前頻道未綁定具體部門，可在此維護共享目標、規範與交接約定，將自動注入頻道內所有成員。",
+      "channelPurposePlaceholder": "例如：本小組的階段目標、交付物格式、評審約定…",
+      "savePurposeShort": "儲存宗旨",
+      "purposeSaved": "頻道宗旨已儲存。",
+      "sharedFilesTitle": "共享工作區檔案",
+      "filesLoadFailed": "無法載入共享工作區檔案。",
+      "filesOffline": "主機已離線，重新連線後可檢視共享工作區最新檔案。",
+      "filesLoading": "正在載入共享檔案…",
+      "filesEmpty": "目前頻道共享工作區暫無檔案。成員寫入交付物後將自動顯示於此。",
+      "revealFileInFolder": "在資料夾中顯示",
+      "filesTruncated": "僅顯示最近更新的檔案。"
     },
     "quotaBar": {
       "styleTitle": "額度狀態列形態",
@@ -5622,7 +5729,22 @@
       "delegation": {
         "botUnavailable": "無法在目前主機找到員工 {{name}}。",
         "openSession": "開啟會話",
-        "openChat": "開啟對話"
+        "openChat": "開啟對話",
+        "copiedDeliverablePath": "已複製交付檔案路徑。",
+        "inspectEvidence": "檢視核驗證據 {{id}}",
+        "fullReportFile": "完整回報文稿",
+        "copyDeliverablePathTitle": "複製路徑：{{path}}",
+        "openDeliverableFileTitle": "開啟檔案：{{path}}",
+        "openDeliverableFallbackCopied": "無法直接開啟檔案，已自動複製路徑。",
+        "codeFilesCountOne": "1 個檔案",
+        "codeFilesCount": "{{count}} 個檔案",
+        "codeChecksSummary": "檢查 {{passed}}/{{total}}",
+        "reviewInEngineering": "在工程模式評審",
+        "reviewInEngineeringFailed": "無法在工程模式開啟該程式碼分支，對應隔離工作區可能已被移除。"
+      },
+      "role": {
+        "chief": "總助",
+        "lead": "主管"
       },
       "inspector": {
         "deleteBtn": "刪除 / 解僱員工",
@@ -6034,19 +6156,19 @@
     },
     "direct": {
       "agentName": "Pelago Direct",
-      "noCliHint": "尚未安裝外部 CLI？可在「設定 → 模型與路由」中新增自有 API 金鑰、Ollama 或本機 Magpie 閘道，直接透過內建 Pelago Direct 開始對話。",
+      "noCliHint": "尚未安裝外部 CLI？可在「設定 → 模型與路由」中新增自有 API 金鑰、Ollama 或本機相容閘道，直接透過內建 Pelago Direct 開始對話。",
       "openModelFabric": "設定 API 金鑰 / Ollama…",
       "noReadyModel": "Pelago Direct 尚未設定可用模型來源。請前往「共享大腦 → 模型路由」新增 API 金鑰或本機 Ollama 模型，或在下方切換其他程式設計智能體。"
     },
     "modelFabric": {
-      "title": "自訂供應商與本機 Magpie（模型路由中心）",
+      "title": "自訂供應商與模型路由中心",
       "desc": "自訂端點、加密多金鑰路由（順序 / 輪詢 / 智慧 / 限流控速）、跨供應商路由群組、快取親和與四協定本機迴路互轉（Anthropic · OpenAI · Responses · Gemini）。",
-      "detectMagpieBtn": "偵測 Magpie",
+      "detectMagpieBtn": "偵測本機閘道",
       "addProviderBtn": "新增供應商",
       "loadFailed": "載入自訂供應商失敗。",
       "loading": "正在載入自訂供應商…",
-      "empty": "尚未設定自訂供應商。可一鍵連線本機 Magpie（127.0.0.1:3425）或新增自有 API 金鑰。",
-      "upgradeRequired": "此遠端主機需升級至 Pelago v0.1.0 或更新版本，方可管理自訂供應商與本機 Magpie。",
+      "empty": "尚未設定自訂供應商。可一鍵連線本機相容閘道（127.0.0.1:3425）或新增自有 API 金鑰。",
+      "upgradeRequired": "此遠端主機需升級至 Pelago v0.1.0 或更新版本，方可管理自訂供應商與本機相容閘道。",
       "requiresChatSurface": "自訂模型路由需要目前主機啟用原生對話模式。",
       "groupBadge": "路由群組",
       "backupRecovered": "偵測到設定檔寫入中斷，已自動從上次可用備份還原。",
@@ -6105,13 +6227,13 @@
         "port": "連接埠",
         "probeBtn": "偵測並掃描 /v1/models",
         "found": "已連線（{{ms}} ms）· {{models}} 個模型（{{groups}} 個路由群組）",
-        "notFound": "此連接埠未偵測到本機 Magpie 回應，仍可先儲存並稍後同步。",
-        "readOnlyHint": "唯讀 HTTP 橋接：Pelago 絕不修改 Magpie 設定，亦不接管其行程。",
+        "notFound": "此連接埠未偵測到本機相容閘道回應，仍可先儲存並稍後同步。",
+        "readOnlyHint": "唯讀 HTTP 橋接：Pelago 絕不修改外部閘道設定，亦不接管其行程生命週期。",
         "detectFailed": "偵測失敗。"
       },
       "add": {
         "title": "新增模型供應商",
-        "desc": "連線本機 Magpie 閘道，或新增加密儲存的自有 API 端點。",
+        "desc": "連線本機相容閘道，或新增加密儲存的自有 API 端點。",
         "submitBtn": "新增供應商",
         "createdToast": "已新增供應商「{{label}}」。",
         "createFailed": "新增供應商失敗。",
@@ -6281,7 +6403,7 @@
         "showMore": "顯示更多（剩餘 {{remaining}} 項）"
       },
       "picker": {
-        "title": "模型來源（BYOK / Magpie）",
+        "title": "模型來源（BYOK / 模型路由中心）",
         "nativeBadge": "原生 CLI",
         "nativeOption": "使用原生 CLI 模型（預設）",
         "customModelId": "手動輸入自訂模型 ID…",
@@ -6317,7 +6439,7 @@
         "keyTooLong": "API 金鑰超出最大長度限制。"
       },
       "preset": {
-        "magpie-local": "Magpie（本機）",
+        "magpie-local": "模型路由中心（本機相容閘道）",
         "dashscope": "阿里雲通義千問（DashScope）",
         "zhipu": "智譜 GLM",
         "moonshot": "Moonshot Kimi",
@@ -6328,7 +6450,7 @@
         "title": "我的模型與路由組",
         "manageBtn": "管理",
         "emptyTitle": "尚未設定模型 API 金鑰或路由組",
-        "emptyDesc": "新增你自己的 API 金鑰（OpenAI、Anthropic、Gemini、DeepSeek、Ollama、本機 Magpie）或組建跨廠商路由組即可直接對話。如需外部 IDE 引擎可在設定中按需開啟。",
+        "emptyDesc": "新增你自己的 API 金鑰（OpenAI、Anthropic、Gemini、DeepSeek、Ollama、本機相容閘道）或組建跨廠商路由組即可直接對話。如需外部 IDE 引擎可在設定中按需開啟。",
         "addKeyCta": "新增 API 金鑰 / 路由組",
         "externalIdesCta": "開啟外部 IDE 引擎",
         "searchPlaceholder": "搜尋我的模型或路由組…",
@@ -6474,8 +6596,8 @@
       "bpResearchSummary": "抽取帶原文座標的結論，0 Token 自動打回未落地幻覺（最多 2 輪），通過後發布帶證據徽標的即時簡報卡。",
       "bpResearchFlow": "情報員 (extract_grounded) -> 0-Token 門 >= 90% ↻2 -> 即時卡片 + 證據",
       "bpCodeTitle": "編碼、並行評審與自動修復環",
-      "bpCodeSummary": "研發實作改動，並行 QA 與品質檢查驗證，0-Token 評分門未達標自動退回重做（最多 3 輪），耗盡自動升級總裁助理。",
-      "bpCodeFlow": "研發 -> 並行 [QA 審查 || 風險檢查] -> 0-Token 評分門 ↻3",
+      "bpCodeSummary": "研發在隔離程式碼分支真實改程式碼，0-Token Shell 測試門跑檢查，並行 QA 與安全審查讀取真實 Diff 評審，未達標帶失敗日誌自動退回重做（最多 3 輪）。",
+      "bpCodeFlow": "隔離分支研發 -> Shell 測試門 -> 並行 [QA 審查 || 安全稽核] -> 0-Token 綜合門 ↻3",
       "bpBriefingTitle": "多源並行彙整 -> 共享大腦",
       "bpBriefingSummary": "多路經濟檔情報員並發採集，過 0-Token 覆蓋門後由總裁助理統稿寫入即時卡片與共享大腦。",
       "bpBriefingFlow": "並行經濟檔情報員 → 覆蓋門 → 總裁助理統稿 → 卡片 + 記憶",
@@ -6521,6 +6643,48 @@
       "maxConcLabel": "最大併發執行數",
       "addAgentStep": "員工步驟",
       "addParallel": "並行分支組",
+      "addSequence": "順序步驟組",
+      "newSequenceTitle": "順序步驟組",
+      "addChildNode": "新增節點…",
+      "addNestedNode": "新增組合節點…",
+      "addNestedBranch": "新增巢狀分支…",
+      "nodeGroupSteps": "執行步驟與品質門",
+      "nodeGroupComposite": "組合控制流容器",
+      "maxNestingReached": "已達最大巢狀深度",
+      "nodeIdLabel": "步驟識別:",
+      "nodeIdPlaceholder": "例如 fetch_metrics",
+      "nodeIdInvalid": "識別須以字母或數字開頭，僅允許字母、數字與 . _ : -。",
+      "nodeIdDuplicate": "目前產線中存在重複的步驟識別。",
+      "copyStepRefTip": "複製下游變數參照",
+      "refCopied": "已複製 {{ref}}",
+      "personaModeLabel": "員工人設與記憶模式",
+      "personaInherit": "人設：繼承員工靈魂與部門記憶",
+      "personaStateless": "人設：無狀態純任務（對外暴露安全）",
+      "personaInheritHint": "本機主人執行時自動注入員工人設、公司憲章與所屬部門規範/記憶。",
+      "personaStatelessHint": "不注入任何私域記憶或人設，適用於跨實例唯讀技能對外暴露。",
+      "outputKeyPlaceholder": "例如 summary_report -> {{state.summary_report}}",
+      "shellExpectedExitCodeLabel": "預期結束碼 (0–255)",
+      "shellCaptureJsonLabel": "0-Token 擷取標準輸出 JSON（下游可用 {{steps.<id>.<field>}} 參照）",
+      "shellCaptureJsonExample": "範例：node -e \"console.log(JSON.stringify({ok:true,count:3}))\" → {{ref}}",
+      "slashTextOnly": "流水線指令僅支援純文字，請先移除附件後再傳送。",
+      "slashListSummary": "共 {{pipelines}} 條 SOP 流水線 · 最近 {{runs}} 次執行",
+      "slashNotFound": "找不到流水線：{{id}}",
+      "slashAmbiguous": "存在多條同名流水線「{{id}}」，請使用精確流水線 ID。",
+      "slashDisabled": "流水線「{{name}}」已停用。",
+      "slashStarted": "已啟動流水線 {{name}}（{{runId}}）",
+      "slashRunNotFound": "找不到執行記錄：{{id}}",
+      "slashPaused": "已請求暫停 {{id}}",
+      "slashResumed": "已恢復執行 {{id}}",
+      "slashCanceled": "已取消執行 {{id}}",
+      "slashFailed": "流水線指令執行失敗：{{error}}",
+      "outputKeyInvalid": "僅支援以字母或底線開頭的字母、數字與底線。",
+      "gateFeedbackTemplateLabel": "退回返工回饋範本（可選）",
+      "showRenderedPrompt": "完整渲染提示詞",
+      "hideRenderedPrompt": "收合渲染提示詞",
+      "showGatePrompt": "渲染後指令 / 提示詞",
+      "hideGatePrompt": "收合指令 / 提示詞",
+      "copyPrompt": "複製提示詞",
+      "promptCopied": "已複製提示詞。",
       "addLoop": "Maker-Checker 環",
       "addGate": "0-Token 品質門",
       "newParallelTitle": "並行扇出組",
@@ -6724,6 +6888,7 @@
       "importShellGateTransitive": "（透過子產線 {{id}} 間接呼叫）",
       "bpA2aPeerLabel": "遠端 A2A 對端節點",
       "unstaffedStep": "請編輯「{{step}}」並指定在職員工後再執行。",
+      "noEmployeesToRun": "請先招募一名在職員工後再執行「{{step}}」。",
       "bpUnstaffed": "請先為「{{role}}」指定在職員工。也可先建立產線，暫不啟用。",
       "bpNoA2aPeers": "目前主機尚未註冊已啟用的 A2A 對端。你可以先建立藍圖，待在跨團隊 A2A 中配對後再執行。",
       "pickFileFailed": "無法取得本機檔案路徑。",
@@ -6931,14 +7096,17 @@
         },
         "code": {
           "loopTitle": "開發—核驗—修復迴圈",
-          "builderTitle": "實作與修復",
-          "builderPrompt": "請實作以下任務：{{input.task}}。如存在上一輪評審或門控回饋，請一併修復：{{loop.feedback}}",
-          "parallelTitle": "並行程式碼評審與風險檢查",
-          "qaTitle": "QA 程式碼審查",
-          "qaPrompt": "請審查本次改動並回傳嚴格 JSON {\"ok\": boolean, \"score\": 0-100, \"summary\": \"...\"}：{{prev.summary}}",
-          "secTitle": "安全與回歸檢查",
-          "secPrompt": "請檢查安全邊界與回歸風險，並回傳嚴格 JSON {\"ok\": boolean, \"risks\": []}：{{prev.summary}}",
-          "gateTitle": "0-Token 評分門（≥ 90 分）"
+          "builderTitle": "隔離分支實作與修復",
+          "builderPrompt": "工作區：{{workspace.name}}（分支：{{workspace.branch}}，路徑：{{workspace.path}}）。\n請實作以下任務：{{input.task}}。\n如存在上一輪測試或評審回饋，請一併修復：{{loop.feedback}}\n請在目前隔離分支中直接修改程式碼並執行測試確認通過，最後回傳嚴格 JSON {\"summary\": \"...\", \"filesChanged\": [\"...\"]}。",
+          "testGateTitle": "0-Token 自動化測試門控",
+          "testGateFeedback": "隔離分支中的自動化測試指令未通過，請依據錯誤輸出修復所有失敗用例後再提交評審。",
+          "parallelTitle": "並行 Diff 評審與安全稽核",
+          "qaTitle": "QA Diff 審查",
+          "qaPrompt": "請根據分支 {{workspace.branch}} 的真實程式碼 Diff 審查任務「{{input.task}}」。\n變更檔案：\n{{steps.builder-step.codeDelivery.changedFilesSummary}}\n\nGit Diff：\n{{steps.builder-step.codeDelivery.diffPreview}}\n\n開發者摘要：{{steps.builder-step.summary}}\n自動化測試結果：{{steps.test-gate.reason}}\n請回傳嚴格 JSON：{\"ok\": boolean, \"score\": 0-100, \"summary\": \"...\"}。",
+          "secTitle": "安全與回歸稽核",
+          "secPrompt": "請稽核分支 {{workspace.branch}} 的真實 Git Diff，排查安全漏洞、金鑰外洩或回歸風險。\n變更檔案：\n{{steps.builder-step.codeDelivery.changedFilesSummary}}\n\nGit Diff：\n{{steps.builder-step.codeDelivery.diffPreview}}\n請回傳嚴格 JSON：{\"ok\": boolean, \"risks\": [\"...\"]}。",
+          "gateTitle": "0-Token 質檢 + 安全門（≥ 85 分）",
+          "qualityGateFeedback": "質檢或安全評審未通過。QA 回饋：{{steps.qa-review.summary}} | 安全風險：{{steps.sec-audit.risks}}"
         },
         "briefing": {
           "parallelTitle": "並行經濟檔情報採集",
@@ -7022,7 +7190,10 @@
       "importJson": "匯入 JSON",
       "summarySaved": "已儲存",
       "summaryEnabled": "已啟用",
-      "summaryRuns": "執行紀錄"
+      "summaryRuns": "執行紀錄",
+      "empty": "尚未設定任何 SOP 產線。",
+      "slashApproved": "已核准執行 {{id}}",
+      "slashRejected": "已駁回執行 {{id}}"
     },
     "a2a": {
       "loadFailed": "載入跨團隊 A2A 設定失敗。",
@@ -7156,7 +7327,7 @@
         "blueprintBotsOnlyToastOne": "已為「{{name}}」建立 1 名初始員工。"
       },
       "theme": {
-        "hintBuiltIn": "內建 Pelago 經典主題（象牙白 / 深岩灰）及精選內建配色，可隨時在「設定 → 外觀」中調整。"
+        "hintBuiltIn": "Nebula Aura Light 與 Violet 已內建為 Pelago 預設淺色/深色主題，無需從外掛市集安裝，可隨時在「設定 → 外觀」中調整。"
       }
     },
     "meta": {
@@ -7918,6 +8089,16 @@
   "chats": {
     "delete": {
       "updateHost": "請更新 {{host}} 上的 Pelago，才能刪除聊天"
+    }
+  },
+  "profileState": {
+    "startupFailure": {
+      "publicationMoveData": "在檢查資料夾權限，或將整個 Pelago 資料目錄移至支援硬連結的可寫入本機檔案系統（例如 APFS、NTFS 或 ext4）之前，請關閉 Pelago 和背景服務。"
+    }
+  },
+  "runtimeRpc": {
+    "startupFailure": {
+      "detail": "Pelago 仍可正常運作，但在此工作階段中無法使用 pelago status、pelago terminal 和 orchestration 等命令。\n\n{{guidance}}\n\n原因：{{cause}}"
     }
   }
 }

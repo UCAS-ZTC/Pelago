@@ -290,7 +290,7 @@ export async function executeWelcomeLaunchOps(args: {
     toast.warning(
       t(
         'pelago.onboarding.launch.fabricNotReadyNotice',
-        'No Model Fabric provider is ready yet — add an API key or local model in Models & Keys before chatting with Pelago Direct employees.'
+        'No Model Routing Center provider is ready yet — add an API key or local model in Models & Keys before chatting with Pelago Direct employees.'
       )
     )
   }

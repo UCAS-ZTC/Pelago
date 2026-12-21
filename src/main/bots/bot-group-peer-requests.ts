@@ -52,6 +52,9 @@ export async function groupPeerScope(
   if (!root || !turn || !activeAt(group, sessionId, root.rootSequence)) {
     throw new Error('The original group request is stopped or cannot be verified.')
   }
+  if (message?.synthesis) {
+    throw new Error('Peer requests are locked during a final synthesis turn.')
+  }
   const original = groups.store.message(root.rootRequestId)
   if (
     !original ||

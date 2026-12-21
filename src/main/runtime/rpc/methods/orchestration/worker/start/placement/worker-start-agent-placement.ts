@@ -64,6 +64,8 @@ type WorkerAgentPlacementArgs = {
   /** Decided before the dispatch record; for an existing worktree, already settled on its host. */
   mode: WorkerStartModeReceipt
   parentPermission: CoordinatorChatPermission | undefined
+  createsWorktree?: boolean
+  spawningBotId?: string
   agent: TuiAgent | undefined
   launch: {
     preferences: AgentLaunchPreferences | undefined
@@ -265,6 +267,8 @@ function workerSurfaceFactory(
         agent,
         dispatchId: args.dispatchId,
         parentPermission: args.parentPermission,
+        createsWorktree: args.createsWorktree,
+        ...(args.spawningBotId ? { personaBotId: args.spawningBotId } : {}),
         ...(args.launch.preferences ? { launchPreferences: args.launch.preferences } : {}),
         effects: args.effects
       })

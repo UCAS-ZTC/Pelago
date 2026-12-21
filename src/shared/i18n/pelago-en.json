@@ -93,7 +93,7 @@
     },
     "onboarding": {
       "step3": {
-        "simpleHint": "Company Desk sidebar + Pelago Model Fabric cost & quota workspace."
+        "simpleHint": "Company Desk sidebar + Pelago Model Routing Center cost & quota workspace."
       },
       "launch": {
         "blueprintBlankNamed": "Blank (1 {{chief}})",
@@ -228,7 +228,8 @@
       "recentEvents": "Recent events",
       "summaryEvents": "Events on record",
       "webhookOn": "ON",
-      "webhookOff": "OFF"
+      "webhookOff": "OFF",
+      "loadingEvents": "Loading events…"
     },
     "shared": {
       "defaults": {
@@ -286,6 +287,9 @@
       "title": "Shared Brain",
       "discardSoulDesc": "Your unsaved changes to shared instructions will be lost.",
       "discardSoulTitle": "Discard unsaved SOUL.md edits?",
+      "hostSwitchDirtyTitle": "Discard unsaved SOUL.md edits?",
+      "hostSwitchDirtyDesc": "You switched hosts with unsaved SOUL.md edits. Discard them, or keep editing to cache your draft until you return.",
+      "soulDraftKeptForHost": "Unsaved SOUL.md draft kept for the previous host.",
       "soulConflictDetail": "Another session or employee updated SOUL.md since you opened it. Choose whether to overwrite disk with your draft or reload the latest disk version.",
       "soulConflictOverwrite": "Overwrite with my draft",
       "draftStorageFailed": "Draft recovery storage is unavailable. Save your edits before closing.",
@@ -377,7 +381,7 @@
     "modelRegistry": {
       "ownerOnlyFootnote": "Founder editable only. Employees can only inspect permitted models and cannot alter tiers.",
       "companyBudgetTitle": "Company Aggregate Budget Guardrails",
-      "companyBudgetHint": "Enforced across all employees on Pelago Direct, SOP Pipelines & Model Fabric Gateway.",
+      "companyBudgetHint": "Enforced across all employees on Pelago Direct, SOP Pipelines & Model Routing Center Gateway.",
       "companyBudgetSave": "Save Caps",
       "companyBudgetInvalid": "Budget caps must be positive finite numbers.",
       "companyBudgetSoftGtHard": "Daily soft warning must be less than or equal to daily hard cap.",
@@ -390,7 +394,8 @@
         "desc": "This clears every custom tier, specialty tag, billing override, wildcard rule, and configured tier/specialty chain, restoring built-in defaults."
       },
       "showingCount": "Showing {{shown}} / {{total}} models",
-      "showMore": "Show more ({{remaining}} remaining)"
+      "showMore": "Show more ({{remaining}} remaining)",
+      "dailyHardQuotaHint": "Weighted request units across Pelago Direct, Model Routing Center API, and subscription calls (excludes free local models)."
     },
     "modelSwitch": {
       "botToolsOffWarning": "{{agent}} does not support loading external MCP tools per session; some employee tools are temporarily unavailable."
@@ -449,7 +454,9 @@
           "4e8f5710d3": "Couldn't restart Pelago."
         },
         "WorktreeCardMeta": {
-          "cliCreated": "Created by CLI"
+          "cliCreated": "Created by CLI",
+          "cliCreatedFromAgent": "Created by an agent via `pelago worktree create`",
+          "cliCreatedFromShell": "Created via `pelago worktree create`"
         },
         "SidebarWorkspaceOptionsMenu": {
           "folderPathOnly": "Folder path",
@@ -914,6 +921,10 @@
         "WslCliRegistration": {
           "d8216eb22e": "This removes the WSL shell command. Pelago itself remains installed on Windows.",
           "7ee4e52b99": "Pelago will register {{value0}} so the command works from WSL terminals."
+        },
+        "RemoteServerUpdateStatus": {
+          "nodeServerHelp": "Remote updates are off: this server runs Pelago without its built-in updater, as Pelago’s Node server (background server) does. Install the newer Pelago release on the server, then restart pelago serve.",
+          "headlessServeHelp": "Remote updates are off: this server runs pelago serve without an update supervisor, so it cannot restart itself into a new version. Update Pelago on the server, then restart its service."
         }
       },
       "setup": {
@@ -1133,6 +1144,13 @@
         "alreadyOpen": "Another Pelago window already has a plain SSH terminal open to this host.",
         "terminalUnavailable": "Pelago couldn’t open a terminal here.",
         "openHint": "Keeps you working on the host while Pelago can’t set up there."
+      },
+      "feature": {
+        "tips": {
+          "FeatureTipsModal": {
+            "ce13a742d0": "Registered `pelago` in PATH."
+          }
+        }
       }
     },
     "hooks": {
@@ -1179,7 +1197,8 @@
     "settings": {
       "orcaAccount": {
         "server": {
-          "sectionDescription": "Optional cloud account that {{host}} uses for Slack, GitHub, Linear, and cloud webhooks."
+          "sectionDescription": "Optional cloud account that {{host}} uses for Slack, GitHub, Linear, and cloud webhooks.",
+          "signInThere": "Run `pelago auth login` on {{host}} to sign it in."
         }
       },
       "terminal": {
@@ -1331,6 +1350,10 @@
     "browser": {
       "passwords": {
         "deleteAllFailed": "Could not delete password data"
+      },
+      "userAgent": {
+        "resetRequiredCommand": "Reset it from the command line: pelago browser identity set --mode <mode> --reset",
+        "serverPagesNote": "Server (streamed) pages use that server's identity; set it there with pelago browser identity set."
       }
     },
     "shortcuts": {
@@ -1361,6 +1384,23 @@
     "uninstall": {
       "summary": {
         "service": "the <cmd>pelago serve</cmd> server"
+      },
+      "rows": {
+        "service": "<cmd>pelago serve</cmd> server"
+      },
+      "searchDescription": "Remove agent hooks, the pelago command, the pelago serve server and hooks on SSH hosts."
+    },
+    "deleteAccount": {
+      "error": {
+        "previewDetail": "Try again, or contact <mail>Pelago support</mail>.",
+        "alreadyFrozenDetail": "Contact <mail>Pelago support</mail> for help.",
+        "afterFreezeDetail": "We’ve been notified. Check your email or contact <mail>Pelago support</mail>.",
+        "afterFreezeToast": "We’ve been notified. Check your email or contact Pelago support.",
+        "unknownOutcomeDetail": "Check your email or check again before retrying. Questions: <mail>Pelago support</mail>.",
+        "startDetail": "Nothing was changed. Try again, or contact <mail>Pelago support</mail>."
+      },
+      "blocker": {
+        "emailSupport": "Contact Pelago support"
       }
     }
   },
@@ -1455,6 +1495,9 @@
     },
     "new": {
       "title": "New AI Employee"
+    },
+    "linear": {
+      "howToAsk": "Mention <code>@Pelago {{handle}}</code> on an issue, or add the label <code>bot:{{handle}}</code>."
     }
   },
   "browser": {
@@ -1495,6 +1538,42 @@
     }
   },
   "pelago": {
+    "workspaceHub": {
+      "title": "Open or create a workspace",
+      "tabLabel": "Workspace location",
+      "tabLocal": "Local",
+      "tabRemote": "Remote / Online",
+      "newWorktreeTitle": "New isolated worktree",
+      "newWorktreeDesc": "Create a separate branch or task workspace for parallel work.",
+      "addSshTitle": "Add SSH host",
+      "addSshDesc": "Connect to a remote server or dev box via ~/.ssh/config or SSH credentials.",
+      "addServerTitle": "Connect remote Pelago server",
+      "addServerDesc": "Pair with Pelago running on another machine using an access link (no SSH required).",
+      "addWslTitle": "Add WSL 2 distro",
+      "addWslDesc": "Run a Pelago runtime inside a local Windows Subsystem for Linux distro.",
+      "browseSelectedHost": "Browse folders on selected host",
+      "browseSelectedHostDesc": "Open, clone, or create a workspace on the currently selected remote server.",
+      "cloudVmTitle": "Configure Cloud VM",
+      "cloudVmDesc": "Manage ephemeral cloud VM recipes in Experimental settings.",
+      "sshHint": "Tip: Pick an existing SSH host above to connect directly, or pair a remote Pelago server to browse, clone, and create projects remotely.",
+      "sshHintEmpty": "No remote hosts connected yet. Add an SSH host or pair a remote Pelago server above to browse, clone, and open remote workspaces.",
+      "plainFolder": "Plain folder",
+      "createPlainFolder": "Create folder",
+      "gitMissingPlainFolderFallback": "Git is unavailable on this host — creating a plain local folder instead.",
+      "openFolderMenu": "Open Folder / Project…",
+      "newProjectMenu": "New Folder / Project…",
+      "cloneMenu": "Clone from URL…",
+      "connectRemoteMenu": "Connect Remote (SSH / Server)…",
+      "newWorktreeMenu": "New Isolated Worktree…",
+      "cmdOpenFolderTitle": "Open Folder / Project",
+      "cmdOpenFolderDesc": "Open a local Git repo or folder, or switch to Remote / Online workspaces.",
+      "cmdNewProjectTitle": "New Local Folder / Project",
+      "cmdNewProjectDesc": "Create a new Git repository or plain local workspace folder.",
+      "cmdCloneTitle": "Clone Repository from URL",
+      "cmdCloneDesc": "Clone a remote Git repository into a local or remote server folder.",
+      "cmdRemoteTitle": "Connect Remote (SSH / Server)",
+      "cmdRemoteDesc": "Connect an SSH host, remote Pelago server, or WSL 2 distro."
+    },
     "account": {
       "compatBadge": "Compat · Optional",
       "compatTitle": "Optional upstream compatibility relay (onorca.dev)",
@@ -1581,7 +1660,8 @@
         "resumeFailed": "Failed to resume {{name}}.",
         "chipSummaryShort": "Daily summary & blockers",
         "chipEventRuleShort": "Failure alert rule",
-        "chipSharedSoulShort": "Audit shared instructions"
+        "chipSharedSoulShort": "Audit shared instructions",
+        "sentButOpenFailed": "Sent to {{name}}, but could not open its chat right now."
       },
       "sampleCardBadge": "Sample card",
       "bento": {
@@ -1708,6 +1788,14 @@
       "sharedInstructions": "Instructions",
       "workspaceDir": "Workspace Directory",
       "hostLabel": "Host",
+      "deliverablesAndEvidence": "Deliverables & Evidence",
+      "deliverablesLoading": "Loading deliverables & verified evidence…",
+      "deliverablesOffline": "Host offline — reconnect to view shared deliverables and verified evidence.",
+      "deliverablesLoadError": "Could not load verified evidence right now.",
+      "deliverablesEmpty": "No shared deliverables or verified evidence linked to this employee yet.",
+      "deliverablesRefresh": "Refresh deliverables",
+      "deliverablesDelegationSection": "Delegation Deliverables",
+      "deliverablesArtifactsSection": "Verified Evidence",
       "relatedViews": "Related Views",
       "channelThread": "Thread"
     },
@@ -1828,9 +1916,24 @@
       "resizeAgentPanel": "Resize AI Agent panel",
       "agentTitle": "AI Coding Agent",
       "newAgentChat": "New agent chat",
+      "noCodingAgent": "No coding agent",
       "closeAgentPanel": "Hide AI Agent panel",
       "agentWelcomeTitle": "Build, edit & review in this workspace",
       "agentWelcomeDesc": "Ask the coding agent to edit files, run checks, or review diffs. Switching to Company Mode keeps tasks running uninterrupted.",
+      "employeeSelector": {
+        "general": "General Assistant",
+        "generalDesc": "Neutral coding assistant without company persona",
+        "heading": "Workspace Assistant Identity",
+        "tooltip": "Choose which company employee assists this workspace (carries role, company charter & department memory).",
+        "switchNote": "Switching identity starts a clean conversation to prevent cross-employee memory bleed.",
+        "switchedToEmployee": "Assigned {{name}} to assist this workspace.",
+        "switchedToGeneral": "Switched to General Assistant for this workspace.",
+        "unavailableNotice": "Assigned employee is paused or removed; running as General Assistant.",
+        "unbind": "Reset",
+        "boundBadge": "Employee: {{name}}",
+        "welcomeDescBound": "{{name}} carries your company charter, department memory, and role conventions directly into this codebase.",
+        "unavailableLabel": "Unavailable employee"
+      },
       "promptExplainFile": "Explain {{file}} and its key flow",
       "promptRepoOverview": "Summarize this repository structure",
       "promptReviewDiff": "Review current Git changes for bugs",
@@ -1847,8 +1950,8 @@
       "modeAsk": "Ask",
       "sendPrompt": "Send to AI Agent",
       "chatPlaceholder": "Ask about this repo, @ to mention files or teammates, / for commands",
-      "directNeedsProvider": "No Model Fabric provider is configured yet. Add an API key or local Ollama model, or switch to another coding agent below.",
-      "configureModelFabric": "Configure Model Fabric",
+      "directNeedsProvider": "No Model Routing Center provider is configured yet. Add an API key or local Ollama model, or switch to another coding agent below.",
+      "configureModelFabric": "Configure Model Routing Center",
       "newFileEmpty": "Enter a file name (e.g. src/utils.ts or main.py).",
       "newFileInvalidPath": "Path must stay inside the active workspace without leading slashes or \"..\".",
       "newFileDirectoryPath": "Enter a file name, not a trailing folder slash.",
@@ -1860,7 +1963,7 @@
       "newFilePathPlaceholder": "src/utils.ts, script.py, config.json…",
       "createFileAction": "Create",
       "newMarkdownNote": "Markdown Note",
-      "activeDirectNeedsProvider": "No Model Fabric provider is configured. Add an API key or local Ollama model to continue this Pelago Direct session, or start a new chat with another agent.",
+      "activeDirectNeedsProvider": "No Model Routing Center provider is configured. Add an API key or local Ollama model to continue this Pelago Direct session, or start a new chat with another agent.",
       "agentTurn1Placeholder": "Plan, Build, or describe a code change…",
       "confirmNewChat": "Start new?",
       "activeFileLabel": "Open file:",
@@ -1883,9 +1986,11 @@
       "avatarMonogram": "Monogram",
       "avatarMascot": "Mascot",
       "paletteTitle": "Built-in surface palette",
-      "paletteDesc": "Choose warm Archipelago surfaces or neutral Classic monochrome when no plugin theme is active.",
-      "paletteArchipelago": "Archipelago",
+      "paletteDesc": "Use built-in Nebula Aura (Light / Violet) or neutral Classic monochrome when no plugin theme is active.",
+      "paletteArchipelago": "Nebula Aura",
       "paletteClassic": "Classic",
+      "builtInThemeLight": "Built-in (Nebula Aura Light)",
+      "builtInThemeDark": "Built-in (Nebula Aura Violet)",
       "groups": {
         "companyAppearance": "Company & Appearance",
         "modelsQuotas": "Models & Quotas",
@@ -1901,21 +2006,21 @@
         "title": "External IDE / CLI Engines (Optional · Off by Default)",
         "enabledBadge": "{{count}} enabled",
         "noneBadge": "All off · Clean UI",
-        "desc": "Pelago uses its built-in Model Fabric (your own API keys & route groups) by default. Turn on specific external CLIs/IDEs below only if you want them to appear in chat model pickers and launch menus.",
+        "desc": "Pelago uses its built-in Model Routing Center (your own API keys & route groups) by default. Turn on specific external CLIs/IDEs below only if you want them to appear in chat model pickers and launch menus.",
         "openModelsBtn": "Models & Keys",
         "disableAllBtn": "Disable all"
       },
       "models": {
         "title": "Models & Keys",
-        "description": "Manage your own API keys, local Magpie / Ollama gateways, cross-provider route groups, and default model.",
+        "description": "Manage your own API keys, local compatible / Ollama gateways, cross-provider route groups, and default model.",
         "tiersDesc": "Configure Economy / Balanced / Frontier tiers, budgets, and per-employee cost analytics.",
-        "openHubBtn": "Open Hub",
+        "openHubBtn": "Open Model Routing Center",
         "externalEnginesTitle": "External IDE / CLI Engines",
         "externalEnginesCount": "{{count}} optional external IDE/CLI engine(s) currently enabled in pickers.",
         "externalEnginesNone": "All external IDEs are off by default. Turn on Claude Code, Codex, Cursor, etc. only if needed.",
         "manageExternalBtn": "Manage",
         "searchProviders": "API Keys & Custom Providers",
-        "searchProvidersDesc": "Add encrypted API keys for OpenAI, Anthropic, Gemini, DeepSeek, Ollama, OpenRouter, or local Magpie.",
+        "searchProvidersDesc": "Add encrypted API keys for OpenAI, Anthropic, Gemini, DeepSeek, Ollama, OpenRouter, or a local compatible gateway.",
         "searchRouteGroups": "Model Route Groups & Failover",
         "searchRouteGroupsDesc": "Combine multiple models and keys with Order, Rotate, Smart, Cheapest, or Pace routing.",
         "openStatsBtn": "Stats & Usage"
@@ -1944,7 +2049,7 @@
         "argsNone": "No args",
         "argsRepoCustom": "Repository custom args",
         "argsGlobalCustom": "Global custom args",
-        "defaultModelFabricModel": "Default Model Fabric model",
+        "defaultModelFabricModel": "Default Model Routing Center model",
         "actions": {
           "commitMessage": "Commit message",
           "pullRequest": "Pull request details",
@@ -2025,7 +2130,7 @@
       "checklistTitle": "Quick Launch Checklist",
       "checklistHint": "4 steps to go live",
       "stepModelsTitle": "Configure Model Routing",
-      "stepModelsDesc": "Add API keys or local Magpie gateway and set Economy / Balanced / Frontier tiers.",
+      "stepModelsDesc": "Add API keys or a local compatible gateway and set Economy / Balanced / Frontier tiers.",
       "stepHireTitle": "Hire Chief / First Employee",
       "stepHireDesc": "Pick a ready-made role template or create a custom specialist with persistent memory.",
       "stepBrainTitle": "Set Company Charter & Shared Memory",
@@ -2084,7 +2189,28 @@
       "viewAllArtifactsCount": "View all {{count}} artifacts",
       "invitedCollaborator": "Invited",
       "showLessMembers": "Show less",
-      "moreMembers": "+{{count}} more"
+      "moreMembers": "+{{count}} more",
+      "deptMemoryTitle": "Department Memory",
+      "deptMemoryDesc": "Automatically injected into members of {{name}} on their next turn.",
+      "deptMemoryLoading": "Loading department memory…",
+      "memoryOffline": "Host is offline. Reconnect to view or edit department memory.",
+      "memoryBudgetLabel": "Injection budget",
+      "memoryOverBudget": "Exceeds the {{limit}}-character auto-injection cap; trailing content will be truncated in context.",
+      "loadingShort": "Loading…",
+      "resetShort": "Reset",
+      "saveMemoryShort": "Save memory",
+      "channelPurposeTitle": "Channel Working Agreement",
+      "channelPurposeDesc": "This channel is not bound to a specific department. Record shared goals, rules, or handoff conventions injected into every member here.",
+      "channelPurposePlaceholder": "e.g. Objective of this squad, deliverable format, review expectations…",
+      "savePurposeShort": "Save agreement",
+      "purposeSaved": "Channel purpose saved.",
+      "sharedFilesTitle": "Shared Workspace Files",
+      "filesLoadFailed": "Could not load shared workspace files.",
+      "filesOffline": "Host is offline. Reconnect to view live channel workspace files.",
+      "filesLoading": "Loading workspace files…",
+      "filesEmpty": "No files in this channel workspace yet. Files written by channel members will appear here automatically.",
+      "revealFileInFolder": "Show in folder",
+      "filesTruncated": "Showing the most recently updated files."
     },
     "quotaBar": {
       "styleTitle": "Quota bar style",
@@ -2101,7 +2227,7 @@
       "unitRemaining": "Show remaining %",
       "unitUsed": "Show used %",
       "inactiveHint": "Selecting a style activates Company Mode so changes appear immediately.",
-      "modelFabric": "Model Fabric",
+      "modelFabric": "Model Routing Center",
       "activeBots": "{{count}} ready",
       "workingBots": "{{working}} working · {{total}} online",
       "delegationsActive": "{{count}} collaborating",
@@ -2132,7 +2258,22 @@
       "delegation": {
         "botUnavailable": "Could not locate {{name}} on this host.",
         "openSession": "Open Session",
-        "openChat": "Open Chat"
+        "openChat": "Open Chat",
+        "copiedDeliverablePath": "Copied deliverable file path.",
+        "inspectEvidence": "Inspect verified evidence {{id}}",
+        "fullReportFile": "Full Report",
+        "copyDeliverablePathTitle": "Copy path: {{path}}",
+        "openDeliverableFileTitle": "Open file: {{path}}",
+        "openDeliverableFallbackCopied": "Could not open file directly; copied its path instead.",
+        "codeFilesCountOne": "1 file",
+        "codeFilesCount": "{{count}} files",
+        "codeChecksSummary": "Checks {{passed}}/{{total}}",
+        "reviewInEngineering": "Review in Engineering",
+        "reviewInEngineeringFailed": "Could not open that code branch in Engineering Mode — the worktree may have been removed."
+      },
+      "role": {
+        "chief": "Chief",
+        "lead": "Lead"
       },
       "inspector": {
         "deleteBtn": "Delete Employee",
@@ -2500,7 +2641,7 @@
       "diffProviders": "Providers: +{{add}} / ~{{update}}",
       "diffRouteGroups": "Route groups: +{{add}} / ~{{update}}",
       "providersMissingKeysWarn": "{{count}} imported provider(s) require API keys after import (zero keys are stored in snapshots).",
-      "providersLegacySkipHint": "Target host does not support Model Fabric yet — custom providers in this snapshot will be skipped.",
+      "providersLegacySkipHint": "Target host does not support Model Routing Center yet — custom providers in this snapshot will be skipped.",
       "importedWithProvidersToast": "Imported snapshot ({{depts}} departments, {{rules}} rules, {{facts}} shared facts, {{providers}} providers).",
       "importedWithLegacyProvidersToast": "Imported snapshot ({{depts}} departments, {{rules}} rules, {{facts}} shared facts; {{providers}} providers skipped on older host).",
       "diffPipelines": "SOP Pipelines",
@@ -2519,26 +2660,26 @@
         "routeGroups": "{{count}} route groups"
       },
       "importedSummaryToast": "Imported snapshot ({{details}}).",
-      "importedSummaryWithLegacyToast": "Imported snapshot ({{details}}; {{skipped}} Model Fabric items skipped on older host).",
+      "importedSummaryWithLegacyToast": "Imported snapshot ({{details}}; {{skipped}} Model Routing Center items skipped on older host).",
       "autonomousPolicyWarn": "Warning: this snapshot weakens governance policy from {{from}} to {{to}} (employees can execute broader org & config changes without owner approval).",
       "includeAutonomousPolicy": "Allow switching governance policy from {{from}} to {{to}} (skipped by default for safety)"
     },
     "direct": {
       "agentName": "Pelago Direct",
-      "noCliHint": "No CLI installed? Add an API key, Ollama, or local Magpie gateway in Model Fabric to chat right away with Pelago Direct.",
+      "noCliHint": "No CLI installed? Add an API key, Ollama, or local compatible gateway in Model Routing Center to chat right away with Pelago Direct.",
       "openModelFabric": "Connect API key / Ollama…",
-      "noReadyModel": "No enabled Model Fabric provider is ready for Pelago Direct. Open Shared Brain → Model Routing to add an API key or local Ollama model, or switch to another coding agent below."
+      "noReadyModel": "No enabled Model Routing Center provider is ready for Pelago Direct. Open Shared Brain → Model Routing to add an API key or local Ollama model, or switch to another coding agent below."
     },
     "modelFabric": {
-      "title": "Custom Providers & Local Magpie (Model Fabric)",
+      "title": "Custom Providers & Model Routing Center",
       "desc": "Custom endpoints, encrypted multi-key routing (Order/Rotate/Smart/Pace), cross-provider route groups, cache affinity, and 4-dialect loopback bridging (Anthropic · OpenAI · Responses · Gemini).",
-      "detectMagpieBtn": "Detect Magpie",
+      "detectMagpieBtn": "Detect local gateway",
       "addProviderBtn": "Add provider",
       "loadFailed": "Failed to load custom providers.",
       "loading": "Loading custom providers…",
-      "empty": "No custom providers configured. Connect a local Magpie gateway (127.0.0.1:3425) or add your own API key.",
-      "upgradeRequired": "This remote host needs Pelago v0.1.0 or newer to manage custom BYOK providers and local Magpie gateways.",
-      "requiresChatSurface": "Custom Model Fabric routing requires native chat mode on this host.",
+      "empty": "No custom providers configured. Connect a local compatible gateway (127.0.0.1:3425) or add your own API key.",
+      "upgradeRequired": "This remote host needs Pelago v0.1.0 or newer to manage custom BYOK providers and local compatible gateways.",
+      "requiresChatSurface": "Custom Model Routing Center routing requires native chat mode on this host.",
       "groupBadge": "Group",
       "backupRecovered": "Provider configuration was automatically restored from its last-good backup after a torn write.",
       "toggleAria": "Enable {{label}}",
@@ -2596,13 +2737,13 @@
         "port": "Port",
         "probeBtn": "Detect & scan /v1/models",
         "found": "Connected ({{ms}} ms) · {{models}} models ({{groups}} route groups)",
-        "notFound": "Local Magpie not responding on this port. You can still save and sync later.",
-        "readOnlyHint": "Read-only HTTP bridge: Pelago never modifies Magpie config or manages its process.",
+        "notFound": "No local compatible gateway response on this port. You can still save and sync later.",
+        "readOnlyHint": "Read-only HTTP bridge: Pelago never modifies external gateway config or manages its process lifecycle.",
         "detectFailed": "Detection failed."
       },
       "add": {
         "title": "Add Model Provider",
-        "desc": "Connect a local Magpie gateway or add an encrypted BYOK endpoint.",
+        "desc": "Connect a local compatible gateway or add an encrypted BYOK endpoint.",
         "submitBtn": "Add provider",
         "createdToast": "Provider \"{{label}}\" added.",
         "createFailed": "Could not add provider.",
@@ -2681,7 +2822,7 @@
         "discardTitle": "Discard unsaved route group changes?"
       },
       "inline": {
-        "title": "Model Fabric / Custom Models",
+        "title": "Model Routing Center / Custom Models",
         "clearBtn": "Back to native",
         "optedOutHint": "Using native CLI for this chat",
         "inheritDefaultBtn": "Use bot default",
@@ -2690,7 +2831,7 @@
         "searchAria": "Search custom models",
         "searchPlaceholder": "Filter custom models…",
         "noMatches": "No custom models match your filter.",
-        "remoteUnsupported": "This remote host needs Pelago v0.1.1 or newer for per-chat Model Fabric routing.",
+        "remoteUnsupported": "This remote host needs Pelago v0.1.1 or newer for per-chat Model Routing Center routing.",
         "emptyCta": "Add API Key / Route Group…"
       },
       "keys": {
@@ -2772,22 +2913,22 @@
         "showMore": "Show more ({{remaining}} remaining)"
       },
       "picker": {
-        "title": "Model Source (BYOK / Magpie)",
+        "title": "Model Source (BYOK / Model Routing Center)",
         "nativeBadge": "Native CLI",
         "nativeOption": "Use native CLI model (default)",
         "customModelId": "Enter custom model ID…",
         "saved": "Employee model source updated.",
         "warnMissing": "Selected provider was deleted. Pick another model or revert to Native CLI.",
-        "warnDisabled": "Selected provider is disabled in Model Fabric.",
+        "warnDisabled": "Selected provider is disabled in Model Routing Center.",
         "warnNoKey": "Selected provider has no active API keys. Add a key in Shared Brain → Model Routing.",
         "harnessTitle": "Execution Harness",
         "incompatibleShort": "incompatible",
         "nativeOnly": "Native only",
-        "nativeOnlyNote": "This harness runs native CLI only and cannot route through Model Fabric. Choose Pelago Direct, Claude, Codex, or Antigravity below.",
+        "nativeOnlyNote": "This harness runs native CLI only and cannot route through Model Routing Center. Choose Pelago Direct, Claude, Codex, or Antigravity below.",
         "applyCustomModelBtn": "Apply",
         "manualModelAria": "Custom model ID",
         "directDefaultBadge": "Pelago Direct",
-        "directDefaultOption": "Use global default Pelago Direct / Model Fabric model",
+        "directDefaultOption": "Use global default Pelago Direct / Model Routing Center model",
         "warnMissingDirect": "Selected provider was deleted. Pick another model or revert to the global default.",
         "searchPlaceholder": "Search provider or model…",
         "showMoreModels": "Show {{count}} more models…"
@@ -2808,7 +2949,7 @@
         "keyTooLong": "API key exceeds maximum length."
       },
       "preset": {
-        "magpie-local": "Magpie (Local)",
+        "magpie-local": "Model Routing Center (Local)",
         "dashscope": "Alibaba Qwen (DashScope)",
         "zhipu": "Zhipu GLM",
         "moonshot": "Moonshot Kimi",
@@ -2819,7 +2960,7 @@
         "title": "My Models & Route Groups",
         "manageBtn": "Manage",
         "emptyTitle": "No API keys or route groups yet",
-        "emptyDesc": "Add your own API keys (OpenAI, Anthropic, Gemini, DeepSeek, Ollama, local Magpie) or build cross-provider route groups. Optional external IDEs can be enabled in Settings.",
+        "emptyDesc": "Add your own API keys (OpenAI, Anthropic, Gemini, DeepSeek, Ollama, local compatible gateway) or build cross-provider route groups. Optional external IDEs can be enabled in Settings.",
         "addKeyCta": "Add API Key / Route Group",
         "externalIdesCta": "Enable External IDE Engines",
         "searchPlaceholder": "Search models or route groups…",
@@ -2964,8 +3105,8 @@
       "bpResearchSummary": "Extracts source-grounded claims, bounces ungrounded items at 0 tokens (max 2x), and publishes a Briefing Live Card with Evidence badge.",
       "bpResearchFlow": "Scout (extract_grounded) -> 0-Token Gate >= 90% x2 -> Live Card + Evidence",
       "bpCodeTitle": "Code, Parallel Review & Fix Loop",
-      "bpCodeSummary": "Builder implements changes, parallel QA + 0-token gate verify quality, auto-reworks up to 3 iterations, and escalates to Chief on exhaustion.",
-      "bpCodeFlow": "Builder -> Parallel [QA Review || Static Check] -> 0-Token Gate x3",
+      "bpCodeSummary": "Builder edits code in an isolated branch, a 0-token shell test gate runs checks, parallel QA + Security review the real diff, and failures auto-rework up to 3 times.",
+      "bpCodeFlow": "Isolated Builder -> Shell Test Gate -> Parallel [QA Diff || Sec Audit] -> Gate x3",
       "bpBriefingTitle": "Multi-Source Briefing -> Shared Brain",
       "bpBriefingSummary": "Parallel economy scouts gather updates simultaneously, pass a 0-token coverage gate, then Chief Editor synthesizes to Live Card & Shared Brain.",
       "bpBriefingFlow": "Parallel Economy Scouts -> Coverage Gate -> Chief Editor -> Card + Memory",
@@ -3011,6 +3152,57 @@
       "maxConcLabel": "Max Concurrent Runs",
       "addAgentStep": "Agent Step",
       "addParallel": "Parallel Group",
+      "addSequence": "Step Sequence",
+      "newSequenceTitle": "Step Sequence",
+      "addChildNode": "Add Node…",
+      "addNestedNode": "Add Nested…",
+      "addNestedBranch": "Add Nested Branch…",
+      "nodeGroupSteps": "Steps & Gates",
+      "nodeGroupComposite": "Composite Control Flow",
+      "maxNestingReached": "Max nesting depth reached",
+      "nodeIdLabel": "Step ID:",
+      "nodeIdPlaceholder": "e.g. fetch_metrics",
+      "nodeIdInvalid": "ID must start with a letter/digit (a-z, 0-9, ._:-).",
+      "nodeIdDuplicate": "Duplicate step ID in this pipeline.",
+      "copyStepRefTip": "Copy downstream template reference",
+      "refCopied": "Copied {{ref}}",
+      "personaModeLabel": "Employee Persona & Memory",
+      "personaInherit": "Persona: Inherit Soul & Dept Memory",
+      "personaStateless": "Persona: Stateless Pure Task (A2A Safe)",
+      "personaInheritHint": "Injects employee SOUL, company charter & department memory on local owner runs.",
+      "personaStatelessHint": "Zero private soul or memory injected — safe for external/cross-instance skills.",
+      "outputKeyPlaceholder": "e.g. summary_report -> {{state.summary_report}}",
+      "shellExpectedExitCodeLabel": "Expected Exit Code (0–255)",
+      "shellCaptureJsonLabel": "0-Token capture JSON from stdout (reference fields via {{steps.<id>.<field>}})",
+      "shellCaptureJsonExample": "Example: node -e \"console.log(JSON.stringify({ok:true,count:3}))\" -> {{ref}}",
+      "approvalTitleLabel": "Approval Title",
+      "approvalTimeoutLabel": "Auto-Timeout (ms, optional)",
+      "approvalPromptLabel": "Prompt Summary Template (optional)",
+      "escalateTargetLabel": "Escalate To:",
+      "escalateTargetDefault": "Owner / Default Escalation",
+      "shellCommandLabel": "Command",
+      "shellCwdLabel": "Working Directory (optional)",
+      "shellTimeoutLabel": "Timeout (ms)",
+      "stepRetryableLabel": "Retry transient errors",
+      "slashTextOnly": "Pipeline commands take text only. Remove attachments and try again.",
+      "slashListSummary": "{{pipelines}} SOP pipeline(s) · {{runs}} recent run(s)",
+      "slashNotFound": "Pipeline not found: {{id}}",
+      "slashAmbiguous": "Multiple pipelines match \"{{id}}\". Use exact pipeline ID.",
+      "slashDisabled": "Pipeline \"{{name}}\" is disabled.",
+      "slashStarted": "Started {{name}} ({{runId}})",
+      "slashRunNotFound": "Pipeline run not found: {{id}}",
+      "slashPaused": "Paused {{id}}",
+      "slashResumed": "Resumed {{id}}",
+      "slashCanceled": "Canceled {{id}}",
+      "slashFailed": "Pipeline command failed: {{error}}",
+      "outputKeyInvalid": "Use letters, digits, or underscores starting with a letter/underscore.",
+      "gateFeedbackTemplateLabel": "Rework Feedback Template (optional)",
+      "showRenderedPrompt": "Rendered Prompt",
+      "hideRenderedPrompt": "Hide Rendered Prompt",
+      "showGatePrompt": "Rendered Command / Prompt",
+      "hideGatePrompt": "Hide Rendered Command / Prompt",
+      "copyPrompt": "Copy Prompt",
+      "promptCopied": "Prompt copied.",
       "addLoop": "Maker-Checker Loop",
       "addGate": "0-Token Gate",
       "newParallelTitle": "Parallel Fan-Out",
@@ -3214,6 +3406,7 @@
       "importShellGateTransitive": "(via subpipeline {{id}})",
       "bpA2aPeerLabel": "Remote A2A Peer",
       "unstaffedStep": "Edit “{{step}}” to assign an active employee before running.",
+      "noEmployeesToRun": "Hire an active employee before running “{{step}}”.",
       "bpUnstaffed": "Assign an active employee to {{role}} before running. You can still save this pipeline disabled.",
       "bpNoA2aPeers": "No enabled A2A peers registered on this host yet. You can create the blueprint now and bind a peer after configuring Cross-Team A2A.",
       "pickFileFailed": "Could not resolve local file path.",
@@ -3234,7 +3427,7 @@
       "execDirectHttp": "Execution: Direct HTTP (Eval & A2A)",
       "execDelegation": "Execution: Tool Delegation",
       "execHeadless": "Execution: Headless Subrun",
-      "execDirectHttpHint": "Stateless Model Fabric HTTP — eligible for Sandbox Eval and read-only A2A (when no sinks or shell gates).",
+      "execDirectHttpHint": "Stateless Model Routing Center HTTP — eligible for Sandbox Eval and read-only A2A (when no sinks or shell gates).",
       "execAutoHint": "Select Direct HTTP for zero-side-effect Sandbox Eval or Cross-Team A2A exposure.",
       "sinksTitle": "Output Sinks",
       "sinkAddCard": "Card",
@@ -3363,14 +3556,17 @@
         },
         "code": {
           "loopTitle": "Build-Verify-Fix Loop",
-          "builderTitle": "Implement & Fix",
-          "builderPrompt": "Implement task: {{input.task}}. Previous gate/review feedback (if any): {{loop.feedback}}",
-          "parallelTitle": "Parallel Review & Risk Audit",
-          "qaTitle": "QA Code Review",
-          "qaPrompt": "Review changes and return JSON {\"ok\": boolean, \"score\": 0-100, \"summary\": \"...\"}: {{prev.summary}}",
-          "secTitle": "Security & Regression Check",
-          "secPrompt": "Check security boundaries and regressions; return JSON {\"ok\": boolean, \"risks\": []}: {{prev.summary}}",
-          "gateTitle": "0-Token Score >= 90 Gate"
+          "builderTitle": "Implement & Fix in Isolated Branch",
+          "builderPrompt": "Workspace: {{workspace.name}} (branch: {{workspace.branch}}, path: {{workspace.path}}).\nImplement task: {{input.task}}.\nPrevious test/review feedback (if any): {{loop.feedback}}\nEdit files directly in this isolated branch, run tests to confirm, and return JSON {\"summary\": \"...\", \"filesChanged\": [\"...\"]}.",
+          "testGateTitle": "0-Token Test & Build Check",
+          "testGateFeedback": "Automated check command failed in the isolated branch. Inspect the error output and fix all failing tests before review.",
+          "parallelTitle": "Parallel Diff Review & Security Audit",
+          "qaTitle": "QA Diff Review",
+          "qaPrompt": "Review the REAL code diff for task \"{{input.task}}\" on branch {{workspace.branch}}.\nChanged files:\n{{steps.builder-step.codeDelivery.changedFilesSummary}}\n\nGit diff:\n{{steps.builder-step.codeDelivery.diffPreview}}\n\nBuilder summary: {{steps.builder-step.summary}}\nAutomated check: {{steps.test-gate.reason}}\nReturn strict JSON: {\"ok\": boolean, \"score\": 0-100, \"summary\": \"...\"}.",
+          "secTitle": "Security & Regression Audit",
+          "secPrompt": "Audit the REAL git diff on branch {{workspace.branch}} for security vulnerabilities, secret leaks, or regressions.\nChanged files:\n{{steps.builder-step.codeDelivery.changedFilesSummary}}\n\nGit diff:\n{{steps.builder-step.codeDelivery.diffPreview}}\nReturn strict JSON: {\"ok\": boolean, \"risks\": [\"...\"]}.",
+          "gateTitle": "0-Token QA + Security Gate (>= 85)",
+          "qualityGateFeedback": "Review gate rejected changes. QA feedback: {{steps.qa-review.summary}} | Security risks: {{steps.sec-audit.risks}}"
         },
         "briefing": {
           "parallelTitle": "Parallel Economy Scouts",
@@ -3454,7 +3650,10 @@
       "importJson": "Import JSON",
       "summarySaved": "Saved",
       "summaryEnabled": "Enabled",
-      "summaryRuns": "Runs on record"
+      "summaryRuns": "Runs on record",
+      "empty": "No SOP pipelines configured yet.",
+      "slashApproved": "Approved {{id}}",
+      "slashRejected": "Rejected {{id}}"
     },
     "a2a": {
       "loadFailed": "Failed to load Cross-Team A2A settings.",
@@ -3568,14 +3767,14 @@
         "blueprintWithBotsToast": "Deployed “{{name}}” ({{units}} units, {{bots}} employees).",
         "blueprintBotsOnlyToast": "Created {{bots}} starter employees for “{{name}}”.",
         "chiefSkippedNoModel": "Skipped automatic Chief of Staff creation because no model provider is configured yet. Add a provider in Models & Keys, then hire your Chief anytime.",
-        "fabricNotReadyNotice": "No Model Fabric provider is ready yet — add an API key or local model in Models & Keys before chatting with Pelago Direct employees.",
+        "fabricNotReadyNotice": "No Model Routing Center provider is ready yet — add an API key or local model in Models & Keys before chatting with Pelago Direct employees.",
         "blueprintWithOneUnitOneBotToast": "Deployed “{{name}}” (1 unit, 1 employee).",
         "blueprintWithOneBotToast": "Deployed “{{name}}” ({{units}} units, 1 employee).",
         "blueprintWithOneUnitToast": "Deployed “{{name}}” (1 unit, {{bots}} employees).",
         "blueprintBotsOnlyToastOne": "Created 1 starter employee for “{{name}}”."
       },
       "theme": {
-        "hintBuiltIn": "Includes built-in Pelago Signature themes (Ivory & Slate) and curated built-in palettes. Customize colors anytime in Settings → Appearance."
+        "hintBuiltIn": "Nebula Aura Light and Violet are built in as Pelago’s default light and dark themes — no plugin marketplace required. Customize anytime in Settings → Appearance."
       }
     },
     "meta": {
@@ -3817,24 +4016,24 @@
       "contributeTranslations": "Localization guide on GitHub…"
     },
     "accounts": {
-      "modelFabricTitle": "Pelago Model Fabric & API Keys",
+      "modelFabricTitle": "Pelago Model Routing Center & API Keys",
       "modelFabricDesc": "Configure API keys, custom endpoints, local Ollama models, and fallback route groups for DeepSeek, OpenAI, Anthropic, Gemini, MiniMax, and Qwen inside Shared Brain → Model Routing.",
       "openModelFabric": "Open Model Routing",
       "externalHiddenTitle": "External CLI & IDE accounts are hidden",
-      "externalHiddenDesc": "Pelago Direct runs directly through Model Fabric without third-party CLI logins. If you opt in to external harnesses (Claude Code, Codex, Cursor, Copilot, OpenCode, etc.), their account panels appear here automatically.",
+      "externalHiddenDesc": "Pelago Direct runs directly through Model Routing Center without third-party CLI logins. If you opt in to external harnesses (Claude Code, Codex, Cursor, Copilot, OpenCode, etc.), their account panels appear here automatically.",
       "openAgentsSettings": "Settings → Agents"
     },
     "stats": {
-      "tabPelagoFabric": "Pelago Direct & Model Fabric",
-      "finopsSubtitle": "Live Pelago Direct & Model Fabric call volume, token usage, API spend, and routing savings.",
-      "finopsLoadFailed": "Could not load Model Fabric FinOps.",
+      "tabPelagoFabric": "Pelago Direct & Model Routing Center",
+      "finopsSubtitle": "Live Pelago Direct & Model Routing Center call volume, token usage, API spend, and routing savings.",
+      "finopsLoadFailed": "Could not load Model Routing Center FinOps.",
       "kpiCalls": "Model calls",
       "kpiTokens": "Total tokens",
       "kpiSpend": "Total spend",
       "kpiSavings": "Est. savings",
       "byModelTitle": "Breakdown by Model / Provider",
       "byEmployeeTitle": "Breakdown by AI Employee",
-      "byEmployeeEmpty": "Per-employee metrics appear here as employees complete Model Fabric turns."
+      "byEmployeeEmpty": "Per-employee metrics appear here as employees complete Model Routing Center turns."
     },
     "sessionHistory": {
       "directNoticeTitle": "Session History indexes external CLI transcripts",
@@ -4066,5 +4265,15 @@
   },
   "languages": {
     "browseOnlineLabel": "View Pelago localization guide on GitHub (UCAS-ZTC/Pelago)"
+  },
+  "profileState": {
+    "startupFailure": {
+      "publicationMoveData": "Close Pelago and the background server before checking folder permissions or moving the complete Pelago data directory to a writable local filesystem that supports hard links, such as APFS, NTFS, or ext4."
+    }
+  },
+  "runtimeRpc": {
+    "startupFailure": {
+      "detail": "Pelago will continue to work, but commands such as pelago status, pelago terminal, and orchestration are unavailable for this session.\n\n{{guidance}}\n\nCause: {{cause}}"
+    }
   }
 }

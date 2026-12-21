@@ -8,6 +8,10 @@ import {
   PelagoArtifactVerifyParams
 } from '../../../../shared/ztc-bots/pelago-verified-artifact-rpc-params'
 import { resolveExtractBudgetGuard } from '../../../bots/pelago-model-routing/pelago-extract-budget-guard'
+import {
+  canBotReadArtifact,
+  filterAuthorizedArtifactsForBot
+} from '../../../bots/pelago-artifacts/pelago-artifact-access'
 import { authorizePelagoGovernance } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import { getHostModelFabricService } from '../../../model-fabric/model-fabric-runtime-service'
 import { collectActiveModelFabricVaultSecrets } from '../../../pelago-direct/pelago-direct-model-catalog'
@@ -20,6 +24,7 @@ import { defineMethod, InvalidArgumentError } from '../core'
 import {
   normalizeFactTextForProvenance,
   requireArtifactCaller,
+  resolveArtifactCallerActsForOwner,
   resolveArtifactSourceForCaller
 } from './pelago-artifacts-caller-auth'
 import { PELAGO_ARTIFACTS_OFFICE_PREVIEW_METHOD } from './pelago-artifacts-office-preview'
@@ -60,9 +65,9 @@ export const PELAGO_ARTIFACTS_METHODS = [
           producerKind,
           producerBotId: resolved.callerBot?.id ?? null,
           sessionId: resolved.verifiedSessionId ?? null,
-          taskId: activeStep?.stepExecId ?? params.taskId ?? null,
-          contextId: activeStep?.runId ?? params.contextId ?? null,
-          worktreeId: source.worktreeId ?? params.worktreeId ?? null,
+          taskId: activeStep?.stepExecId ?? (resolved.isAgentCaller ? null : (params.taskId ?? null)),
+          contextId: activeStep?.runId ?? (resolved.isAgentCaller ? null : (params.contextId ?? null)),
+          worktreeId: source.worktreeId ?? (resolved.isAgentCaller ? null : (params.worktreeId ?? null)),
           groundingPolicy: params.groundingPolicy ?? 'annotate',
           vaultSecrets,
           source,
@@ -109,9 +114,9 @@ export const PELAGO_ARTIFACTS_METHODS = [
           producerKind,
           producerBotId: resolved.callerBot?.id ?? null,
           sessionId: resolved.verifiedSessionId ?? null,
-          taskId: activeStep?.stepExecId ?? params.taskId ?? null,
-          contextId: activeStep?.runId ?? params.contextId ?? null,
-          worktreeId: source.worktreeId ?? params.worktreeId ?? null,
+          taskId: activeStep?.stepExecId ?? (resolved.isAgentCaller ? null : (params.taskId ?? null)),
+          contextId: activeStep?.runId ?? (resolved.isAgentCaller ? null : (params.contextId ?? null)),
+          worktreeId: source.worktreeId ?? (resolved.isAgentCaller ? null : (params.worktreeId ?? null)),
           groundingPolicy: params.groundingPolicy ?? 'annotate',
           vaultSecrets,
           source,
@@ -141,14 +146,16 @@ export const PELAGO_ARTIFACTS_METHODS = [
       if (!artifact) {
         return { artifact: null, freshness: [] }
       }
-      if (resolved.isAgentCaller && artifact.producerBotId !== resolved.callerBot?.id) {
-        const allowPipelineRead =
-          Boolean(artifact.contextId && resolved.verifiedSessionId) &&
-          (await context.runtime.pelagoPipelines.isSessionActiveInPipelineRun(
-            resolved.verifiedSessionId!,
-            artifact.contextId!
-          ))
-        if (!allowPipelineRead) {
+      if (resolved.isAgentCaller && resolved.callerBot) {
+        const actsForOwner = await resolveArtifactCallerActsForOwner(context, resolved)
+        const allowed = await canBotReadArtifact({
+          runtime: context.runtime,
+          callerBot: resolved.callerBot,
+          verifiedSessionId: resolved.verifiedSessionId,
+          actsForOwner,
+          artifact
+        })
+        if (!allowed) {
           return { artifact: null, freshness: [] }
         }
       }
@@ -165,9 +172,30 @@ export const PELAGO_ARTIFACTS_METHODS = [
     params: PelagoArtifactListParams,
     handler: async (params, context) => {
       const resolved = requireArtifactCaller(context, params, 'pelago.artifacts.list')
+      if (resolved.isAgentCaller && resolved.callerBot) {
+        const actsForOwner = await resolveArtifactCallerActsForOwner(context, resolved)
+        const requestedLimit = params.limit ?? 50
+        const candidates = await context.runtime.pelagoArtifacts.list({
+          botId: params.botId,
+          taskId: params.taskId,
+          contextId: params.contextId,
+          worktreeId: params.worktreeId,
+          producerKind: params.producerKind,
+          verdict: params.verdict,
+          limit: Math.min(200, Math.max(requestedLimit * 3, 60))
+        })
+        const authorized = await filterAuthorizedArtifactsForBot({
+          runtime: context.runtime,
+          callerBot: resolved.callerBot,
+          verifiedSessionId: resolved.verifiedSessionId,
+          actsForOwner,
+          artifacts: candidates
+        })
+        return { artifacts: authorized.slice(0, requestedLimit) }
+      }
       return {
         artifacts: await context.runtime.pelagoArtifacts.list({
-          botId: resolved.isAgentCaller ? resolved.callerBot?.id : params.botId,
+          botId: params.botId,
           taskId: params.taskId,
           contextId: params.contextId,
           worktreeId: params.worktreeId,

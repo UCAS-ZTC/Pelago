@@ -25,6 +25,8 @@ import type { BotGroupRuntime } from './bot-group-runtime'
 import { settleDeadGroupMailTurns } from './bot-group-dead-mail-turns'
 import { reserveGroupTurns } from './bot-group-turn-reservation'
 import { botGroupTurnBody } from './bot-group-turn-body'
+import { reserveFanoutConvergenceAfterSettlement } from './bot-group-convergence'
+import { resolveBotGroupFolderPath } from './bot-group-files'
 import { deliverRemoteAsks } from './bot-group-remote'
 import { collectRemoteAnswers, presentPageAnswers } from './bot-group-remote-answers'
 import { remoteAsksFor } from './bot-group-remote-question'
@@ -167,6 +169,17 @@ export function assertGroupQueuedMessageAllowed(
   } catch (error) {
     recordTurnError(groups, message.id, operationId, error)
     groups.changed(message.groupId)
+    if (message.fanoutParentOpId) {
+      void reserveFanoutConvergenceAfterSettlement(groups, message.id, operationId)
+        .then((synthesis) => {
+          if (synthesis) {
+            for (const synthesisTurn of synthesis.turns) {
+              void deliverTurn(groups, synthesis, synthesisTurn)
+            }
+          }
+        })
+        .catch(() => undefined)
+    }
     throw error
   }
 }
@@ -237,16 +250,45 @@ export async function deliverTurn(
     }
     const beforeRun = () => assertTurnActive(groups, message, turn, run)
     beforeRun()
-    // A hand-off serves the person's post it continues, whose words and images it carries.
-    const original =
-      (message.mentioned && message.rootRequestId && groups.store.message(message.rootRequestId)) ||
-      message
+    // A hand-off or synthesis serves the root post it continues; fail closed if a referenced root is missing
+    // so an automation/event/item root can never lose its memorySource attribution.
+    let original: BotGroupMessage = message
+    if ((message.mentioned || message.synthesis) && message.rootRequestId) {
+      const resolvedRoot = groups.store.message(message.rootRequestId)
+      if (!resolvedRoot) {
+        throw new BotFailureError('groupRequestUnverifiable')
+      }
+      original = resolvedRoot
+    }
+    const groupRecord = groups.store.get(message.groupId)
+    const liveRoom = groups.store.room(message.groupId, message.threadId)
+    const botById = new Map(groups.runtime.bots.list().map((b) => [b.id, b]))
+    const roomMembers = liveRoom.members.flatMap((member) => {
+      const b = botById.get(member.botId)
+      if (!b) {
+        return []
+      }
+      return [
+        {
+          name: b.name,
+          title: b.org?.title ?? null,
+          role: b.org?.role ?? null,
+          paused: b.paused,
+          isSelf: b.id === turn.botId
+        }
+      ]
+    })
+    const sharedWorkspacePath = await resolveBotGroupFolderPath(groups.runtime, groupRecord).catch(
+      () => null
+    )
     const body = botGroupTurnBody({
       message,
       original,
       botName: turn.botName,
-      roomName: groups.store.get(message.groupId).name,
+      roomName: groupRecord.name,
       context,
+      roomMembers,
+      sharedWorkspacePath,
       run
     })
     const outcome = await sendAgentTurn({
@@ -271,6 +313,17 @@ export async function deliverTurn(
     return agentSessionSendBodyFingerprint(turn.sessionId, body)
   } catch (error) {
     recordTurnError(groups, message.id, turn.operationId, error)
+    if (message.fanoutParentOpId) {
+      void reserveFanoutConvergenceAfterSettlement(groups, message.id, turn.operationId)
+        .then((synthesis) => {
+          if (synthesis) {
+            for (const synthesisTurn of synthesis.turns) {
+              void deliverTurn(groups, synthesis, synthesisTurn)
+            }
+          }
+        })
+        .catch(() => undefined)
+    }
     return undefined
   } finally {
     groups.store.delivered([turn.operationId])

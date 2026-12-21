@@ -17,6 +17,7 @@ import type {
   PelagoPipelineDefinition,
   PelagoPipelineRemoteAgentStepNode
 } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
+import { PelagoPipelineNodeIdEditor } from './PelagoPipelineNodeControls'
 
 export {
   PelagoPipelineSubpipelineCard,
@@ -27,6 +28,8 @@ export type PelagoPipelineComposerContext = {
   availablePipelines?: readonly PelagoPipelineDefinition[]
   selfPipelineId?: string | null
   a2aPeers?: readonly PelagoA2aPeerConfig[]
+  getNodeKey?: (nodeId: string) => string
+  renameNodeKey?: (oldId: string, newId: string) => void
 }
 
 const CUSTOM_SELECT_VALUE = '__custom__'
@@ -35,19 +38,21 @@ const ITEM_PREFIX = 'item:'
 export function PelagoPipelineRemoteStepCard({
   node,
   index,
+  allNodeIds,
   headerControls,
   composerContext,
   onChange
 }: {
   node: PelagoPipelineRemoteAgentStepNode
   index: number
+  allNodeIds?: ReadonlySet<string>
   headerControls: React.ReactNode
   composerContext?: PelagoPipelineComposerContext
   onChange: (next: PelagoPipelineRemoteAgentStepNode) => void
 }): React.JSX.Element {
   const t = useTranslate()
   return (
-    <div className="@container flex flex-col gap-2 rounded-xl border border-primary/30 bg-card p-3 shadow-xs">
+    <div className="@container flex min-w-0 flex-col gap-2 rounded-xl border border-primary/30 bg-card p-3 shadow-xs">
       <div className="flex flex-wrap items-center gap-2">
         <Badge variant="outline">
           <span className="font-mono tabular-nums">{index + 1}</span>
@@ -65,6 +70,14 @@ export function PelagoPipelineRemoteStepCard({
         </Badge>
         {headerControls}
       </div>
+      <PelagoPipelineNodeIdEditor
+        nodeId={node.id}
+        allNodeIds={allNodeIds}
+        onRename={(id) => {
+          composerContext?.renameNodeKey?.(node.id, id)
+          onChange({ ...node, id })
+        }}
+      />
       <PelagoPipelineRemoteStepFields
         node={node}
         composerContext={composerContext}

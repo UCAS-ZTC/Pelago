@@ -208,7 +208,7 @@ export function formatSnapshotImportedToast(
     if (skippedTotal > 0) {
       return t(
         'pelago.snapshot.importedSummaryWithLegacyToast',
-        'Imported snapshot ({{details}}; {{skipped}} Model Fabric items skipped on older host).',
+        'Imported snapshot ({{details}}; {{skipped}} Model Routing Center items skipped on older host).',
         { details: parts.join(', '), skipped: skippedTotal }
       )
     }

@@ -1,6 +1,57 @@
 import type { TerminalThemeMap } from './types'
 
 export const DEFAULT_TERMINAL_THEMES: TerminalThemeMap = {
+  // Built-in Pelago defaults adapted from Nebula Aura Theme (MIT) / Omni (MIT, Rocketseat); see NOTICE.
+  'Nebula Aura Violet': {
+    background: '#171320',
+    foreground: '#e8e4f0',
+    cursor: '#e8e4f0',
+    cursorAccent: '#171320',
+    selectionBackground: '#4b3361',
+    selectionForeground: '#f8f6fc',
+    black: '#12101c',
+    red: '#e06baa',
+    green: '#6ee7a8',
+    yellow: '#e8dc78',
+    blue: '#67cfe9',
+    magenta: '#a78bfa',
+    cyan: '#8ae8dc',
+    white: '#e8e4f0',
+    brightBlack: '#7a6e98',
+    brightRed: '#f07898',
+    brightGreen: '#7ef8b8',
+    brightYellow: '#f0e888',
+    brightBlue: '#78d8f8',
+    brightMagenta: '#b89bfa',
+    brightCyan: '#a8ffff',
+    brightWhite: '#f8f6fc'
+  },
+
+  'Nebula Aura Light': {
+    background: '#f2f1f8',
+    foreground: '#2e2d3a',
+    cursor: '#2e2d3a',
+    cursorAccent: '#f2f1f8',
+    selectionBackground: '#ddd0eb',
+    selectionForeground: '#2e2d3a',
+    black: '#2e2d3a',
+    red: '#b82d4d',
+    green: '#257a52',
+    yellow: '#945f08',
+    blue: '#3d5ec9',
+    magenta: '#7c3fb8',
+    cyan: '#176fa3',
+    white: '#696381',
+    brightBlack: '#5f5977',
+    brightRed: '#a1213f',
+    brightGreen: '#1d6644',
+    brightYellow: '#804f04',
+    brightBlue: '#2f4db3',
+    brightMagenta: '#6a2fa3',
+    brightCyan: '#115b87',
+    brightWhite: '#46415c'
+  },
+
   // Most colors come from Ghostty. Orca raises dark selection contrast because Ghostty's
   // original #3e4451 blends into Codex-style gray instruction blocks.
   'Ghostty Default Style Dark': {

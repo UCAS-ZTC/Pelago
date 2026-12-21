@@ -348,7 +348,9 @@ export function PelagoWelcomeDialog({
             onBrowseTemplates={() => suspendAndOpenChild(() => openModal('bot-templates'))}
             onAddProject={() =>
               suspendAndOpenChild(() =>
-                openModal('add-repo', { entryRequest: { hostId: resolvedHostId, kind: 'pick' } })
+                openModal('add-repo', {
+                  entryRequest: { id: Date.now(), hostId: resolvedHostId, kind: 'open' }
+                })
               )
             }
           />

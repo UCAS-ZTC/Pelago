@@ -19,7 +19,7 @@ export function resolveInitialComposerWorktreeId(
 ): string {
   // Never overwrite an unbound existing scheduled pipeline with defaultWorktreeId on edit.
   if (editing) {
-    return editing.schedule?.worktreeId ?? SHARED_EXPORTS_WORKTREE_VALUE
+    return editing.defaultWorktreeId ?? editing.schedule?.worktreeId ?? SHARED_EXPORTS_WORKTREE_VALUE
   }
   return defaultWorktreeId ?? SHARED_EXPORTS_WORKTREE_VALUE
 }
@@ -35,6 +35,7 @@ export type ComposerPayloadValidationResult =
         enabled: boolean
         rootNode: PelagoPipelineSequenceNode
         defaultState: Record<string, unknown>
+        defaultWorktreeId: string | null
         schedule: PelagoPipelineSchedule | null
         maxTotalCostUsd: number | null
         maxConcurrentRuns: number
@@ -147,6 +148,7 @@ export function buildComposerUpsertPayload(params: {
       enabled: params.editing?.enabled ?? true,
       rootNode: params.rootNode,
       defaultState,
+      defaultWorktreeId: chosenWorktreeId,
       schedule: nextSchedule,
       maxTotalCostUsd: validatedCost,
       maxConcurrentRuns: parsedConc

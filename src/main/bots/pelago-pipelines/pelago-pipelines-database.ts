@@ -37,8 +37,14 @@ export function openPipelineDatabase(path: string): SyncDatabase {
       if (!db.prepare("SELECT 1 FROM pragma_table_info('pipeline_definitions') WHERE name = 'schedule_json'").get()) {
         db.exec('ALTER TABLE pipeline_definitions ADD COLUMN schedule_json TEXT')
       }
+      if (!db.prepare("SELECT 1 FROM pragma_table_info('pipeline_definitions') WHERE name = 'default_worktree_id'").get()) {
+        db.exec('ALTER TABLE pipeline_definitions ADD COLUMN default_worktree_id TEXT')
+      }
       if (!db.prepare("SELECT 1 FROM pragma_table_info('pipeline_step_executions') WHERE name = 'usage_json'").get()) {
         db.exec('ALTER TABLE pipeline_step_executions ADD COLUMN usage_json TEXT')
+      }
+      if (!db.prepare("SELECT 1 FROM pragma_table_info('pipeline_step_executions') WHERE name = 'rendered_prompt'").get()) {
+        db.exec('ALTER TABLE pipeline_step_executions ADD COLUMN rendered_prompt TEXT')
       }
       repairPipelineHistory(db)
     })

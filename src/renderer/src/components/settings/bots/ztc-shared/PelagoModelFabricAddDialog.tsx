@@ -105,7 +105,7 @@ export function PelagoModelFabricAddDialog({
             <DialogDescription>
               {t(
                 'pelago.modelFabric.add.desc',
-                'Connect a local Magpie gateway or add an encrypted BYOK endpoint.'
+                'Connect a local compatible gateway or add an encrypted BYOK endpoint.'
               )}
             </DialogDescription>
           </DialogHeader>

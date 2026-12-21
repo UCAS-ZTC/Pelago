@@ -45,21 +45,28 @@
 ; OUT: the link's stored target path (read without resolving), or "" if it can't be read.
 !macro ORCA_READ_SHORTCUT_TARGET LINK OUT
   StrCpy ${OUT} ""
-  System::Call 'ole32::CoCreateInstance(g "${ORCA_CLSID_SHELL_LINK}", p 0, i 1, g "${ORCA_IID_SHELL_LINK_W}", *p .R1) i .R0'
-  ${if} $R0 == 0
-    System::Call '$R1->0(g "${ORCA_IID_PERSIST_FILE}", *p .R2) i .R0'
+  ; Refuse to follow NTFS reparse points / symlinks (FILE_ATTRIBUTE_REPARSE_POINT = 0x400).
+  System::Call 'kernel32::GetFileAttributesW(w "${LINK}") i .R0'
+  ${if} $R0 != -1
+    IntOp $R0 $R0 & 0x400
     ${if} $R0 == 0
-      ; IPersistFile::Load, then IShellLinkW::GetPath.
-      System::Call '$R2->5(w "${LINK}", i 0) i .R0'
+      System::Call 'ole32::CoCreateInstance(g "${ORCA_CLSID_SHELL_LINK}", p 0, i 1, g "${ORCA_IID_SHELL_LINK_W}", *p .R1) i .R0'
       ${if} $R0 == 0
-        System::Call '$R1->3(w .R3, i ${NSIS_MAX_STRLEN}, p 0, i 0) i .R0'
+        System::Call '$R1->0(g "${ORCA_IID_PERSIST_FILE}", *p .R2) i .R0'
         ${if} $R0 == 0
-          StrCpy ${OUT} $R3
+          ; IPersistFile::Load, then IShellLinkW::GetPath.
+          System::Call '$R2->5(w "${LINK}", i 0) i .R0'
+          ${if} $R0 == 0
+            System::Call '$R1->3(w .R3, i ${NSIS_MAX_STRLEN}, p 0, i 0) i .R0'
+            ${if} $R0 == 0
+              StrCpy ${OUT} $R3
+            ${endIf}
+          ${endIf}
+          System::Call '$R2->2()'
         ${endIf}
+        System::Call '$R1->2()'
       ${endIf}
-      System::Call '$R2->2()'
     ${endIf}
-    System::Call '$R1->2()'
   ${endIf}
 !macroend
 
@@ -80,7 +87,14 @@
     IntOp $R2 0 - $R2
     StrCpy $R0 $R4 "" $R2
     ${if} $R0 == $R1
-      !insertmacro ORCA_REWRITE_SHORTCUT $R5
+      ; Re-verify reparse-point attribute immediately before rewriting.
+      System::Call 'kernel32::GetFileAttributesW(w R5) i .R0'
+      ${if} $R0 != -1
+        IntOp $R0 $R0 & 0x400
+        ${if} $R0 == 0
+          !insertmacro ORCA_REWRITE_SHORTCUT $R5
+        ${endIf}
+      ${endIf}
     ${endIf}
   ${endIf}
   Pop $R5
@@ -166,11 +180,11 @@
   !insertmacro ORCA_REGISTER_DOCUMENT_OPEN_WITH ".tsv" "${TABULAR_PROGID}"
   !insertmacro ORCA_REPAIR_MOVED_SHORTCUT "$newStartMenuLink"
   !insertmacro ORCA_REPAIR_MOVED_SHORTCUT "$newDesktopLink"
-  !insertmacro ORCA_REPAIR_MOVED_SHORTCUT "$QUICKLAUNCH\User Pinned\TaskBar\${SHORTCUT_NAME}.lnk"
   !insertmacro PELAGO_REFRESH_SHORTCUT_DESCRIPTION "$newStartMenuLink"
   !insertmacro PELAGO_REFRESH_SHORTCUT_DESCRIPTION "$newDesktopLink"
   ; Avoid writing into user-writable %APPDATA% while running elevated per-machine ($installMode == "all").
   ${if} $installMode != "all"
+    !insertmacro ORCA_REPAIR_MOVED_SHORTCUT "$QUICKLAUNCH\User Pinned\TaskBar\${SHORTCUT_NAME}.lnk"
     !insertmacro PELAGO_REFRESH_SHORTCUT_DESCRIPTION "$QUICKLAUNCH\User Pinned\TaskBar\${SHORTCUT_NAME}.lnk"
     ${if} $oldShortcutName != ""
     ${andIf} $oldShortcutName != "${SHORTCUT_NAME}"
@@ -279,17 +293,17 @@
         SetShellVarContext all
       ${endIf}
     ${endIf}
+    ; Remove document ProgIDs/OpenWithProgids only on real uninstall so a failed update preserves them.
+    DeleteRegKey SHELL_CONTEXT "Software\Classes\${MARKDOWN_PROGID}"
+    DeleteRegKey SHELL_CONTEXT "Software\Classes\${TABULAR_PROGID}"
+    !insertmacro ORCA_UNREGISTER_DOCUMENT_OPEN_WITH ".md" "${MARKDOWN_PROGID}"
+    !insertmacro ORCA_UNREGISTER_DOCUMENT_OPEN_WITH ".markdown" "${MARKDOWN_PROGID}"
+    !insertmacro ORCA_UNREGISTER_DOCUMENT_OPEN_WITH ".mdx" "${MARKDOWN_PROGID}"
+    !insertmacro ORCA_UNREGISTER_DOCUMENT_OPEN_WITH ".csv" "${TABULAR_PROGID}"
+    !insertmacro ORCA_UNREGISTER_DOCUMENT_OPEN_WITH ".tsv" "${TABULAR_PROGID}"
+    System::Call "shell32::SHChangeNotify(i,i,i,i) (0x08000000, 0x1000, 0, 0)"
     Pop $2
     Pop $1
     Pop $0
   ${endIf}
-  ; customInstall rewrites associations on every update, so remove them during uninstallOldVersion too.
-  DeleteRegKey SHELL_CONTEXT "Software\Classes\${MARKDOWN_PROGID}"
-  DeleteRegKey SHELL_CONTEXT "Software\Classes\${TABULAR_PROGID}"
-  !insertmacro ORCA_UNREGISTER_DOCUMENT_OPEN_WITH ".md" "${MARKDOWN_PROGID}"
-  !insertmacro ORCA_UNREGISTER_DOCUMENT_OPEN_WITH ".markdown" "${MARKDOWN_PROGID}"
-  !insertmacro ORCA_UNREGISTER_DOCUMENT_OPEN_WITH ".mdx" "${MARKDOWN_PROGID}"
-  !insertmacro ORCA_UNREGISTER_DOCUMENT_OPEN_WITH ".csv" "${TABULAR_PROGID}"
-  !insertmacro ORCA_UNREGISTER_DOCUMENT_OPEN_WITH ".tsv" "${TABULAR_PROGID}"
-  System::Call "shell32::SHChangeNotify(i,i,i,i) (0x08000000, 0x1000, 0, 0)"
 !macroend

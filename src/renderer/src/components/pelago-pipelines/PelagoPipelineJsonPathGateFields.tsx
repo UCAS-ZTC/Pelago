@@ -159,7 +159,10 @@ export function PelagoPipelineJsonPathGateFields({
       return
     }
     clearAllValueDrafts()
-    setRowKeys((keys) => [...keys.filter((_, i) => i !== idx), keys[idx]!])
+    setRowKeys((keys) => {
+      const removed = keys[idx] ?? `condition-extra-${Date.now()}-${idx}`
+      return [...keys.filter((_, i) => i !== idx), removed]
+    })
     commitClauses(
       combinator,
       clauses.filter((_, i) => i !== idx)
@@ -212,7 +215,7 @@ export function PelagoPipelineJsonPathGateFields({
 
       <div className="flex flex-col gap-1.5">
         {clauses.map((clause, idx) => {
-          const rowKey = rowKeys[idx]
+          const rowKey = rowKeys[idx] ?? `condition-fallback-${idx}`
           if (!('path' in clause)) {
             return (
               <div

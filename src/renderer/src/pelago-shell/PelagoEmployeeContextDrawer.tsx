@@ -193,6 +193,7 @@ export function PelagoEmployeeContextDrawer({
         ) : (
           <PelagoEmployeeWorkspaceTab
             bot={bot}
+            target={target}
             hostLabel={hostLabel}
             worktreeId={worktreeId}
             offline={offline}

@@ -124,7 +124,7 @@ export function createOrFocusDashboardPopout(
     title: translateMain('native.dialog.dashboardTitle', 'Pelago Agent Dashboard'),
     show: false,
     autoHideMenuBar: true,
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0a0a0a' : '#ffffff',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#171320' : '#f2f1f8',
     // Use native movable/closable chrome on every platform; the popout renders no custom titlebar.
     webPreferences: {
       preload: desktopPreloadPath(),

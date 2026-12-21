@@ -86,6 +86,23 @@ export function listBotGroupRoomMessages(
     .map((row) => messageRowFromDb(this, row))
 }
 
+export function listBotGroupRootMessages(
+  this: OrchestrationDbConnection,
+  groupId: string,
+  threadId: string | undefined,
+  rootRequestId: string
+): BotGroupMessage[] {
+  return this.db
+    .prepare(
+      `SELECT sequence, record FROM bot_group_messages WHERE group_id = ?
+         AND coalesce(json_extract(record, '$.threadId'), '') = ?
+         AND (id = ? OR json_extract(record, '$.rootRequestId') = ?)
+         ORDER BY sequence ASC`
+    )
+    .all(groupId, threadId ?? '', rootRequestId, rootRequestId)
+    .map((row) => messageRowFromDb(this, row))
+}
+
 export function getBotGroupMessage(
   this: OrchestrationDbConnection,
   id: string
@@ -295,6 +312,7 @@ export function listBotGroupIdsWithUnreadRoomMail(this: OrchestrationDb): string
 export type BotGroupMessagesDbMethods = {
   listBotGroupMessages: typeof listBotGroupMessages
   listBotGroupRoomMessages: typeof listBotGroupRoomMessages
+  listBotGroupRootMessages: typeof listBotGroupRootMessages
   getBotGroupMessage: typeof getBotGroupMessage
   getBotGroupRemoteAskMessage: typeof getBotGroupRemoteAskMessage
   getBotGroupOperationMessage: typeof getBotGroupOperationMessage

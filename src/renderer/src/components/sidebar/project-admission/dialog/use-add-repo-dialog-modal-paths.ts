@@ -25,7 +25,11 @@ function readModalEntryRequest(value: unknown): AddRepoDialogEntryRequest | null
     return null
   }
   if (
-    (record.kind === 'clone' || record.kind === 'create' || record.kind === 'browse-runtime') &&
+    (record.kind === 'open' ||
+      record.kind === 'remote' ||
+      record.kind === 'clone' ||
+      record.kind === 'create' ||
+      record.kind === 'browse-runtime') &&
     (record.hostId === null || isExecutionHostId(record.hostId))
   ) {
     return { id: record.id, kind: record.kind, hostId: record.hostId }

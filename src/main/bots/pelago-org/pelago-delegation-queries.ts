@@ -265,3 +265,46 @@ export function listStallCandidateRows(
     .all(now)
     .map(delegationRowToRecord)
 }
+
+/** Finds delegations referencing `artifactId` in `result_json` or executed in `sessionId`. */
+export function findDelegationsForArtifactRow(
+  db: SyncDatabase,
+  artifactId: string,
+  sessionId?: string | null
+): PelagoDelegationRecord[] {
+  const escaped = artifactId.replace(/[\\%_]/g, '\\$&')
+  const likePattern = `%"${escaped}"%`
+  const rows = sessionId
+    ? db
+        .prepare(
+          `SELECT * FROM pelago_delegations
+           WHERE (result_json LIKE ? ESCAPE '\\' OR assignee_session_id = ?)
+           ORDER BY updated_at DESC LIMIT 40`
+        )
+        .all(likePattern, sessionId)
+    : db
+        .prepare(
+          `SELECT * FROM pelago_delegations
+           WHERE result_json LIKE ? ESCAPE '\\'
+           ORDER BY updated_at DESC LIMIT 40`
+        )
+        .all(likePattern)
+  return rows.map(delegationRowToRecord).filter((record) => {
+    if (sessionId && record.assigneeSessionId === sessionId) {
+      return true
+    }
+    if (!record.resultJson) {
+      return false
+    }
+    try {
+      const parsed: unknown = JSON.parse(record.resultJson)
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return false
+      }
+      const ids = (parsed as Record<string, unknown>).artifactIds
+      return Array.isArray(ids) && ids.some((entry) => entry === artifactId)
+    } catch {
+      return false
+    }
+  })
+}

@@ -60,6 +60,8 @@ export type PelagoPipelineStepExecution = {
   delegationId: string | null
   sessionId: string | null
   input: Record<string, unknown> | null
+  /** Secret-scrubbed final rendered prompt (or gate command/prompt) sent to this step, for run-trace debugging. */
+  renderedPrompt?: string | null
   output: Record<string, unknown> | null
   artifactIds: string[]
   verification: PelagoVerificationSummary | null
@@ -111,8 +113,18 @@ export type PelagoPipelineCursor = {
   pendingSubpipelineRunIds?: Record<string, string>
   /** Inbound A2A client tokenId owning this run (prevents cross-caller IDOR across restarts). */
   a2aCallerTokenId?: string | null
+  /** SHA-256 digest of the canonical raw A2A request input (immune to later defaultState edits). */
+  a2aRawInputDigest?: string | null
+  /** Incremented on explicit resume from a terminal failed/canceled state so remote A2A retries get a fresh messageId. */
+  resumeGeneration?: number
   /** Persisted effective cost cap (e.g. from A2A token or parent remaining budget) enforced across pause/resume. */
   effectiveMaxTotalCostUsd?: number | null
+  /** Run-scoped isolated git worktree ID auto-provisioned when a coding pipeline targets a repo main worktree. */
+  isolatedWorktreeId?: string | null
+  /** Initial HEAD commit SHA captured when the run-scoped isolated branch was created (for committed diffs). */
+  isolatedWorktreeBaseCommit?: string | null
+  /** Scoped rework feedback per loop node ID so nested inner loops never clobber outer loop feedback across pause/resume. */
+  loopFeedbackById?: Record<string, { feedback: string; ungroundedTexts: string[] }>
   ancestorPipelineIds?: string[]
   totalStepExecutions: number
 }

@@ -84,7 +84,7 @@ export function PelagoA2aActivityCard({
                   </div>
                 </div>
                 <Badge variant={pelagoTaskStateBadgeVariant(run.status)}>
-                  <span>{pelagoTaskStateLabel(t, run.status)}</span>
+                  <span>{pelagoTaskStateLabel(t, run.status, run.pausedReason)}</span>
                 </Badge>
               </li>
             )

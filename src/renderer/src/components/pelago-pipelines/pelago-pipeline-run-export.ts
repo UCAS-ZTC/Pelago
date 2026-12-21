@@ -45,9 +45,18 @@ export function formatStepOutputText(step: PelagoPipelineStepExecution): string 
   if (step.nodeKind === 'gate_step' && step.status === 'canceled') {
     return null
   }
-  if (step.gateResult?.decision && !step.gateResult.capturedJson) {
-    const { passed, reason } = step.gateResult
-    return JSON.stringify({ ...step.output, passed, reason }, null, 2)
+  if (step.gateResult?.decision) {
+    const { passed, reason, decisionNote, capturedJson } = step.gateResult
+    const hasCapturedObject = Boolean(
+      capturedJson && typeof capturedJson === 'object' && !Array.isArray(capturedJson)
+    )
+    if (!hasCapturedObject) {
+      return JSON.stringify(
+        { ...step.output, passed, reason, ...(decisionNote ? { decisionNote } : {}) },
+        null,
+        2
+      )
+    }
   }
   if (!step.output) {
     return null
@@ -99,9 +108,15 @@ export function formatPipelineRunReportMarkdown(
     if (step.gateResult && step.status !== 'canceled') {
       const outcome = step.status === 'input-required' ? 'PENDING'
         : step.gateResult.simulated || step.gateResult.skipped ? 'SKIPPED'
-          : step.gateResult.passed ? 'PASS' : 'FAIL'
+          : step.gateResult.decision === 'approved' ? 'APPROVED'
+            : step.gateResult.decision === 'rejected' ? 'REJECTED'
+              : step.gateResult.passed ? 'PASS' : 'FAIL'
+      const reasonText =
+        step.gateResult.decision
+          ? `${step.gateResult.decision === 'approved' ? 'Approved' : 'Rejected'}${step.gateResult.decisionNote ? ` · ${step.gateResult.decisionNote}` : ''}`
+          : step.gateResult.reason
       lines.push(
-        `- Gate (\`${step.gateResult.gateKind}\`): **${outcome}** — ${step.gateResult.reason}`
+        `- Gate (\`${step.gateResult.gateKind}\`): **${outcome}** — ${reasonText}`
       )
     }
     if (step.artifactIds.length > 0) {

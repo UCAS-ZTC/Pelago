@@ -134,11 +134,11 @@ describe('Pelago Welcome Onboarding & Blueprint Starter Deployment', () => {
     )
     expect(screen.queryByText(/compact 3-step quick-start bar/i)).toBeNull()
     expect(screen.queryByText(/12-provider model quota dock/i)).toBeNull()
-    expect(screen.getByText(/Model Fabric/i)).toBeTruthy()
+    expect(screen.getByText(/Model Routing Center/i)).toBeTruthy()
     expect(screen.getByText(/Start from Briefing/i)).toBeTruthy()
   })
 
-  it('shows honest built-in theme copy without promising unloaded Nebula Aura plugins (P1-38b)', () => {
+  it('shows built-in Nebula Aura Light & Violet defaults without promising unloaded plugin variants', () => {
     render(
       <PelagoWelcomeThemeStep
         settings={
@@ -146,9 +146,9 @@ describe('Pelago Welcome Onboarding & Blueprint Starter Deployment', () => {
             theme: 'dark',
             uiLanguage: 'en',
             pluginSystemEnabled: false,
-            terminalThemeDark: 'Ghostty Default Style Dark',
-            terminalThemeLight: 'Builtin Tango Light',
-            terminalUseSeparateLightTheme: false
+            terminalThemeDark: 'Nebula Aura Violet',
+            terminalThemeLight: 'Nebula Aura Light',
+            terminalUseSeparateLightTheme: true
           } as never
         }
         baseline={
@@ -156,9 +156,9 @@ describe('Pelago Welcome Onboarding & Blueprint Starter Deployment', () => {
             theme: 'dark',
             pluginAppThemeDark: null,
             pluginAppThemeLight: null,
-            terminalThemeDark: 'Ghostty Default Style Dark',
-            terminalThemeLight: 'Builtin Tango Light',
-            terminalUseSeparateLightTheme: false,
+            terminalThemeDark: 'Nebula Aura Violet',
+            terminalThemeLight: 'Nebula Aura Light',
+            terminalUseSeparateLightTheme: true,
             terminalColorOverrides: undefined,
             terminalColorOverridesLight: undefined,
             terminalPluginPalettes: []
@@ -169,10 +169,10 @@ describe('Pelago Welcome Onboarding & Blueprint Starter Deployment', () => {
         onSelectLanguage={vi.fn()}
       />
     )
-    expect(screen.queryByText(/Nebula Aura/i)).toBeNull()
-    expect(screen.getByText(/Pelago Ivory/i)).toBeTruthy()
-    expect(screen.getByText(/Pelago Slate/i)).toBeTruthy()
-    expect(screen.getByText(/built-in Pelago Signature themes/i)).toBeTruthy()
+    expect(screen.getByRole('radio', { name: /Nebula Aura Light/i })).toBeTruthy()
+    expect(screen.getByRole('radio', { name: /Nebula Aura Violet/i })).toBeTruthy()
+    expect(screen.queryByRole('radio', { name: /Nebula Aura Midnight/i })).toBeNull()
+    expect(screen.getByText(/no plugin marketplace required/i)).toBeTruthy()
   })
 
   it('invokes onSkipStep on step 3 and uses real Settings paths on step 2 (P2-54c)', () => {
@@ -304,7 +304,7 @@ describe('Pelago Welcome Onboarding & Blueprint Starter Deployment', () => {
       })
     )
     expect(mocks.toastWarning).toHaveBeenCalledWith(
-      expect.stringContaining('No Model Fabric provider is ready yet')
+      expect.stringContaining('No Model Routing Center provider is ready yet')
     )
   })
 
@@ -417,7 +417,7 @@ describe('Pelago Welcome Onboarding & Blueprint Starter Deployment', () => {
       )
     })
     expect(mocks.toastWarning).toHaveBeenCalledWith(
-      expect.stringContaining('configure a Model Fabric provider')
+      expect.stringContaining('configure a Model Routing Center provider')
     )
   })
 
@@ -427,7 +427,7 @@ describe('Pelago Welcome Onboarding & Blueprint Starter Deployment', () => {
         focus="both"
         mode="simple"
         onSelectMode={vi.fn()}
-        themeLabel="Pelago Ivory"
+        themeLabel="Nebula Aura Light"
         blueprintLabel="Blank (1 COO)"
         terminologyLabel="Modern Corporate"
         chiefLabel="COO"

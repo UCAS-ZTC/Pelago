@@ -112,10 +112,15 @@ export class PelagoPipelinesStore {
   }
 
   deleteDefinition(pipelineId: string): boolean {
-    return (
-      this.db.prepare('DELETE FROM pipeline_definitions WHERE pipeline_id = ?').run(pipelineId)
-        .changes > 0
-    )
+    return withPipelineTransaction(this.db, () => {
+      const deleted =
+        this.db.prepare('DELETE FROM pipeline_definitions WHERE pipeline_id = ?').run(pipelineId)
+          .changes > 0
+      if (deleted) {
+        this.db.prepare('DELETE FROM pipeline_cron_slots WHERE pipeline_id = ?').run(pipelineId)
+      }
+      return deleted
+    })
   }
 
   claimCronSlot(pipelineId: string, minute: number): boolean {
@@ -215,7 +220,14 @@ export class PelagoPipelinesStore {
   }
 
   saveStepExecution(step: PelagoPipelineStepExecution, checkRun = false): PelagoPipelineStepExecution {
-    if (checkRun && !this.db.prepare("SELECT 1 FROM pipeline_runs WHERE run_id = ? AND status = 'working'").get(step.runId)) {
+    if (
+      checkRun &&
+      !this.db
+        .prepare(
+          "SELECT 1 FROM pipeline_runs WHERE run_id = ? AND (status = 'working' OR (status = 'input-required' AND paused_reason = 'owner_paused'))"
+        )
+        .get(step.runId)
+    ) {
       throw new Error('Pipeline is no longer running.')
     }
     return upsertStepExecution(this.db, step)

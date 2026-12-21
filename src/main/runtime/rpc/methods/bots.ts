@@ -71,6 +71,9 @@ async function updateBot(params: BotUpdateParams, context: RpcContext) {
     await dropUnreadBotRequests(context.runtime, bot.id, 'paused')
     void context.runtime.pelagoOrg.onBotUnavailable(bot.id, `${bot.name} was paused.`)
     context.runtime.pelagoPipelines.onBotUnavailable(bot.id, `${bot.name} was paused.`)
+    void import('../../../bots/bot-group-runtime')
+      .then(({ settleBotGroupPausedBot }) => settleBotGroupPausedBot(context.runtime, bot.id))
+      .catch(() => undefined)
   } else if (params.updates.paused === false && !bot.paused) {
     // Every resume, not only a seen transition: a pause still being saved reads as unpaused here.
     releaseHeldBotMail(context.runtime, bot)

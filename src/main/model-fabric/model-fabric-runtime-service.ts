@@ -73,7 +73,7 @@ export class ModelFabricRuntimeService {
   }): Promise<SessionModelFabricLaunchEnv> {
     const assertOpen = () => {
       if (this.closed) {
-        throw new Error('Model Fabric service is closed.')
+        throw new Error('Model Routing Center service is closed.')
       }
     }
     assertOpen()
@@ -177,7 +177,7 @@ export class ModelFabricRuntimeService {
       this.gateway.revokeSession(token)
     }
     if (inprocPred) {
-      this.gateway.abortInProcessWhere(inprocPred, 'Model Fabric route updated.')
+      this.gateway.abortInProcessWhere(inprocPred, 'Model Routing Center route updated.')
     }
   }
   revokeProvider = (pid: string): void => {

@@ -124,6 +124,6 @@ function claimFailure(
         'reconnect.'
   return {
     state: 'failed',
-    message: `orcad could not claim this host's ${RELAY_REMOTE_DIR}: ${what}. ${advice}`
+    message: `Pelago server could not claim this host's ${RELAY_REMOTE_DIR}: ${what}. ${advice}`
   }
 }

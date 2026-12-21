@@ -5,6 +5,8 @@ import type {
   PelagoPipelineStepExecution
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
 import { renderSafeJsonTemplate } from '../../../shared/ztc-events/ztc-json-path-evaluator'
+import { collectActiveModelFabricVaultSecrets } from '../../pelago-direct/pelago-direct-model-catalog'
+import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
 import {
   PipelineLoopBounceSignal,
   PipelinePauseSignal,
@@ -31,6 +33,17 @@ export async function executeGateStepNode(
   const finishedAt = now()
   const isHumanApproval = node.gate.kind === 'human_approval'
   const isSimulatedSkip = gateResult.skipped === true || gateResult.simulated === true
+  const vaultSecrets = await collectActiveModelFabricVaultSecrets().catch(() => [])
+  const scrub = (raw: string): string => scrubDirectToolText(raw, vaultSecrets)
+  let renderedGatePrompt: string | null = null
+  if (node.gate.kind === 'shell') {
+    const rawCmd = renderSafeJsonTemplate(node.gate.command, evalRoot, finishedAt).trim()
+    renderedGatePrompt = rawCmd ? scrub(rawCmd).slice(0, 8_000) : null
+  } else if (node.gate.kind === 'human_approval' && node.gate.promptTemplate) {
+    const rawPrompt = renderSafeJsonTemplate(node.gate.promptTemplate, evalRoot, finishedAt).trim()
+    renderedGatePrompt = rawPrompt ? scrub(rawPrompt).slice(0, 8_000) : null
+  }
+  const safeReason = scrub(gateResult.reason)
 
   const stepRecord: PelagoPipelineStepExecution = {
     stepExecId,
@@ -51,6 +64,7 @@ export async function executeGateStepNode(
     delegationId: null,
     sessionId: null,
     input: { gateKind: node.gate.kind, onFail: node.onFail },
+    renderedPrompt: renderedGatePrompt,
     output: gateResult.capturedJson ?? {
       passed: gateResult.passed,
       ...(isSimulatedSkip ? { simulated: true, skipped: true } : {}),
@@ -59,8 +73,8 @@ export async function executeGateStepNode(
     artifactIds: [],
     verification: ctx.lastVerification,
     gateResult,
-    feedback: gateResult.passed || isSimulatedSkip ? null : gateResult.reason,
-    errorMessage: gateResult.passed || isSimulatedSkip || isHumanApproval ? null : gateResult.reason,
+    feedback: gateResult.passed || isSimulatedSkip ? null : safeReason,
+    errorMessage: gateResult.passed || isSimulatedSkip || isHumanApproval ? null : safeReason,
     costUsd: 0,
     startedAt,
     finishedAt: isHumanApproval ? null : finishedAt,
@@ -93,11 +107,10 @@ export async function executeGateStepNode(
   })
 
   if (isHumanApproval && node.gate.kind === 'human_approval') {
-    const renderedTitle =
+    const renderedTitle = scrub(
       renderSafeJsonTemplate(node.gate.title, evalRoot, finishedAt).trim() || node.gate.title
-    const renderedPrompt = node.gate.promptTemplate
-      ? renderSafeJsonTemplate(node.gate.promptTemplate, evalRoot, finishedAt)
-      : gateResult.reason
+    )
+    const renderedPrompt = renderedGatePrompt ?? safeReason
     const timeoutAt =
       typeof node.gate.timeoutMs === 'number' &&
       Number.isFinite(node.gate.timeoutMs) &&
@@ -144,17 +157,17 @@ export async function executeGateStepNode(
     ctx.run.cursor.pendingGateStepExecId = stepExecId
     ctx.run.cursor.pendingGateNodeId = node.id
     await deps.persistRunProgress(ctx.run)
-    throw new PipelinePauseSignal('gate_escalated', stepExecId, node.title, gateResult.reason)
+    throw new PipelinePauseSignal('gate_escalated', stepExecId, scrub(node.title), safeReason)
   }
   if (node.onFail === 'loop_continue' && inLoop) {
     const customFeedback = node.feedbackTemplate
-      ? renderSafeJsonTemplate(node.feedbackTemplate, evalRoot, finishedAt)
+      ? scrub(renderSafeJsonTemplate(node.feedbackTemplate, evalRoot, finishedAt))
       : ''
-    const ungrounded = gateResult.ungroundedTexts ?? []
+    const ungrounded = (gateResult.ungroundedTexts ?? []).map(scrub)
     const ungroundedNote =
       ungrounded.length > 0 ? ` Ungrounded claims to fix: ${ungrounded.join(' | ')}` : ''
-    const feedback = [customFeedback, gateResult.reason, ungroundedNote].filter(Boolean).join(' ')
+    const feedback = [customFeedback, safeReason, ungroundedNote].filter(Boolean).join(' ')
     throw new PipelineLoopBounceSignal(feedback, ungrounded, gateResult)
   }
-  throw new Error(`Gate "${node.title}" failed: ${gateResult.reason}`)
+  throw new Error(`Gate "${node.title}" failed: ${safeReason}`)
 }

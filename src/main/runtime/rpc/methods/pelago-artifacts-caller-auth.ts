@@ -1,6 +1,8 @@
 // Caller authentication and host-path confinement guards for `pelago.artifacts.*` RPC methods.
 import { parseBotMemoryFacts } from '../../../../shared/bot-memory-lines'
+import { botTurnFor } from '../../../bots/bot-turn-for'
 import { resolveArtifactSourceInput } from '../../../bots/pelago-artifacts/pelago-artifact-source-reader'
+import { resolveWorktreeRootPath } from '../../../bots/pelago-artifacts/pelago-artifact-source-roots'
 import {
   isLocalHumanCliCaller,
   resolveCallerBotFromRpc
@@ -30,6 +32,23 @@ export function isUnconfinedLocalOwnerCaller(
   return !isAgentCaller && !context.plugin && context.pairedDeviceId === undefined
 }
 
+export async function resolveArtifactCallerActsForOwner(
+  context: RpcContext,
+  resolved: ReturnType<typeof requireArtifactCaller>
+): Promise<boolean> {
+  if (!resolved.isAgentCaller) {
+    return true
+  }
+  if (!resolved.callerBot || resolved.callerBot.paused || !resolved.verifiedSessionId) {
+    return false
+  }
+  return (
+    (await botTurnFor(context.runtime, resolved.verifiedSessionId, {
+      verifiedSessionId: resolved.verifiedSessionId
+    }).catch(() => 'none')) === 'owner'
+  )
+}
+
 export function assertAuthorizedArtifactFilePath(args: {
   filePath?: string
   worktreeId?: string
@@ -46,7 +65,7 @@ export function assertAuthorizedArtifactFilePath(args: {
   }
 }
 
-export function resolveArtifactSourceForCaller(args: {
+export async function resolveArtifactSourceForCaller(args: {
   context: RpcContext
   params: {
     filePath?: string
@@ -58,12 +77,33 @@ export function resolveArtifactSourceForCaller(args: {
 }) {
   const { context, params, resolved } = args
   const unconfinedLocalOwner = isUnconfinedLocalOwnerCaller(context, resolved.isAgentCaller)
+  const confinedCaller = !unconfinedLocalOwner
   assertAuthorizedArtifactFilePath({
     filePath: params.filePath,
     worktreeId: params.worktreeId,
     unconfinedLocalOwner,
     hasCallerBot: Boolean(resolved.callerBot)
   })
+  const actsForOwner = !confinedCaller
+    ? true
+    : resolved.callerBot && resolved.verifiedSessionId
+      ? (await botTurnFor(context.runtime, resolved.verifiedSessionId, {
+          verifiedSessionId: resolved.verifiedSessionId
+        }).catch(() => 'none')) === 'owner'
+      : false
+  // For inline-text agent calls that pass `worktreeId`, validate workspace authorization before stamping it.
+  if (confinedCaller && !params.filePath && params.worktreeId) {
+    const validatedRoot = await resolveWorktreeRootPath(
+      context.runtime,
+      params.worktreeId,
+      true,
+      resolved.callerBot?.id ?? null,
+      resolved.verifiedSessionId ?? null
+    )
+    if (!validatedRoot) {
+      throw new InvalidArgumentError(`Workspace "${params.worktreeId}" could not be resolved.`)
+    }
+  }
   return resolveArtifactSourceInput({
     runtime: context.runtime,
     filePath: params.filePath,
@@ -71,8 +111,10 @@ export function resolveArtifactSourceForCaller(args: {
     sourceLabel: params.sourceLabel,
     worktreeId: params.worktreeId,
     // Enforce allowedRoots containment for agents, paired mobile devices, and plugins.
-    isAgentCaller: !unconfinedLocalOwner,
+    isAgentCaller: confinedCaller,
+    actsForOwner,
     callerBotId: resolved.callerBot?.id ?? null,
+    callerSessionId: resolved.verifiedSessionId ?? null,
     callerBotFolder: resolved.callerBot?.folder ?? null
   })
 }

@@ -103,7 +103,7 @@ export async function runLocalMagpieDetection(params: { port?: number; apiKey?: 
   const probe = await probeModelFabricProvider({
     provider: {
       id: 'magpie-probe',
-      label: 'Magpie (Local)',
+      label: 'Model Routing Center (Local)',
       presetId: 'magpie-local',
       protocol: 'openai-chat',
       baseUrl,
@@ -115,7 +115,7 @@ export async function runLocalMagpieDetection(params: { port?: number; apiKey?: 
       createdAt: 0,
       updatedAt: 0
     },
-    keys: rawKey ? [{ keyId: 'k', label: 'Magpie', secret: rawKey }] : [],
+    keys: rawKey ? [{ keyId: 'k', label: 'Model Routing Center', secret: rawKey }] : [],
     timeoutMs: 4_000
   })
   return {

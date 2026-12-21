@@ -2,53 +2,42 @@
 import type { BotGroupMessage } from '../../shared/bots/bot-group'
 import type { BotGroupStore } from './bot-group-store'
 
-/** Maximum automated bot-to-bot @mention handoff hops per human root post before stopping. */
+/** Maximum automated bot-to-bot @mention handoff depth per branch under one human root post. */
 export const MAX_GROUP_MENTION_HANDOFF_HOPS = 3
+/** Separate total automated handoff ceiling per human root post to bound wide parallel fan-out amplification. */
+export const MAX_GROUP_MENTION_HANDOFFS_PER_ROOT = 12
 
-const PAGE_LIMIT = 100
-const MAX_SCAN_PAGES = 10
-
-function collectRootRequestMessages(
+export function collectRootRequestMessages(
   store: BotGroupStore,
   groupId: string,
   threadId: string | undefined,
   rootRequestId: string,
-  rootSequence: number,
+  _rootSequence: number,
   root: BotGroupMessage,
-  currentMessage: BotGroupMessage
+  currentMessage?: BotGroupMessage
 ): BotGroupMessage[] {
-  const byId = new Map<string, BotGroupMessage>([
-    [root.id, root],
-    [currentMessage.id, currentMessage]
-  ])
-  let beforeSequence = Number.MAX_SAFE_INTEGER
-  for (let page = 0; page < MAX_SCAN_PAGES; page += 1) {
-    const batch = store.roomMessages(groupId, threadId, PAGE_LIMIT, beforeSequence)
-    if (batch.length === 0) {
-      break
-    }
-    for (const entry of batch) {
-      if (entry.id === rootRequestId || entry.rootRequestId === rootRequestId) {
-        byId.set(entry.id, entry)
-      }
-    }
-    const earliest = batch[0]!.sequence
-    if (earliest <= rootSequence || batch.length < PAGE_LIMIT) {
-      break
-    }
-    beforeSequence = earliest
+  const byId = new Map<string, BotGroupMessage>([[root.id, root]])
+  if (currentMessage) {
+    byId.set(currentMessage.id, currentMessage)
   }
-  return [...byId.values()]
+  for (const entry of store.rootMessages(groupId, threadId, rootRequestId)) {
+    byId.set(entry.id, entry)
+  }
+  return [...byId.values()].toSorted((left, right) => left.sequence - right.sequence)
 }
 
 export type GroupMentionHandoffState = {
+  /** Per-branch hop depth of `message` (never inflated by unrelated sibling branches). */
   currentHops: number
+  /** Total automated mention handoff messages created under `rootRequestId`. */
+  totalHandoffs: number
+  /** Bots that have already spoken or been handed off under `rootRequestId`. */
   visitedBotIds: Set<string>
 }
 
 /**
- * Computes the current handoff hop depth and the set of bots that have already spoken or been
- * handed off under `rootRequestId` (reset naturally on every new human root post).
+ * Computes the per-branch handoff hop depth, total handoffs, and visited bot set under
+ * `rootRequestId` (reset naturally on every new human root post).
  */
 export function collectRootRequestHandoffState(
   store: BotGroupStore,
@@ -73,8 +62,8 @@ export function collectRootRequestHandoffState(
     message
   )
   const visitedBotIds = new Set<string>([speakerBotId])
-  let maxMentionedHop = 0
   let speakerMentionedHop = 0
+  let totalHandoffs = 0
   for (const entry of related) {
     for (const turn of entry.turns) {
       visitedBotIds.add(turn.botId)
@@ -82,14 +71,12 @@ export function collectRootRequestHandoffState(
         visitedBotIds.add(handedId)
       }
     }
-    if (entry.mentioned) {
+    if (entry.mentioned && !entry.synthesis) {
+      totalHandoffs += 1
       if (entry.requester) {
         visitedBotIds.add(entry.requester.id)
       }
       const entryHop = entry.handoffs ?? 1
-      if (entryHop > maxMentionedHop) {
-        maxMentionedHop = entryHop
-      }
       if (
         entry.turns.some((turn) => turn.botId === speakerBotId) &&
         entryHop > speakerMentionedHop
@@ -98,15 +85,16 @@ export function collectRootRequestHandoffState(
       }
     }
   }
+  // Per-branch depth: root starts at 0; each hop records its own branch depth in `entry.handoffs`.
   const chainHop =
     message.id === rootRequestId
       ? 0
       : message.mentioned
         ? (message.handoffs ?? 1)
         : speakerMentionedHop
-  const rootHops = Math.max(root.handoffs ?? 0, maxMentionedHop)
   return {
-    currentHops: Math.max(chainHop, rootHops),
+    currentHops: chainHop,
+    totalHandoffs,
     visitedBotIds
   }
 }

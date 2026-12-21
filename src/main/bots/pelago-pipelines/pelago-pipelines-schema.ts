@@ -56,6 +56,7 @@ export type PelagoPipelineStepPatch = {
   modelUsed?: string | null
   delegationId?: string | null
   sessionId?: string | null
+  renderedPrompt?: string | null
   output?: Record<string, unknown> | null
   artifactIds?: string[]
   verification?: PelagoVerificationSummary | null
@@ -153,6 +154,7 @@ export function definitionRowToRecord(row: Record<string, unknown>): PelagoPipel
     enabled: Number(row.enabled ?? 1) === 1,
     rootNode,
     defaultState: parseJson<Record<string, unknown>>(row.default_state_json, {}),
+    defaultWorktreeId: typeof row.default_worktree_id === 'string' ? row.default_worktree_id : null,
     schedule: parseJson<PelagoPipelineSchedule | null>(row.schedule_json, null),
     maxTotalCostUsd: typeof row.max_total_cost_usd === 'number' ? row.max_total_cost_usd : null,
     maxDurationMs: typeof row.max_duration_ms === 'number' ? row.max_duration_ms : null,
@@ -255,6 +257,7 @@ export function stepRowToRecord(row: Record<string, unknown>): PelagoPipelineSte
     delegationId: typeof row.delegation_id === 'string' ? row.delegation_id : null,
     sessionId: typeof row.session_id === 'string' ? row.session_id : null,
     input: parseJson<Record<string, unknown> | null>(row.input_json, null),
+    renderedPrompt: typeof row.rendered_prompt === 'string' ? row.rendered_prompt : null,
     output: parseJson<Record<string, unknown> | null>(row.output_json, null),
     artifactIds: parseJson<string[]>(row.artifact_ids_json, []),
     verification: parseJson<PelagoVerificationSummary | null>(row.verification_json, null),

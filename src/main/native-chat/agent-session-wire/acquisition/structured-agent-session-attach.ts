@@ -62,6 +62,7 @@ export type AgentSessionAttachParams = {
   }
   options?: Readonly<Record<string, string>>
   modelFabric?: { providerId: string; modelId: string } | null
+  personaBotId?: string
   /** Exclude tab placement from conversation identity/fingerprints. */
   surfaceTabId?: string
   launchArgs?: string[]
@@ -216,6 +217,9 @@ export function reserveRequestFor(input: {
     ...(params.options ? { options: params.options, models: input.models } : {}),
     ...(params.envelope.expectedRuntimeFence === null && params.modelFabric !== undefined
       ? { modelFabric: params.modelFabric }
+      : {}),
+    ...(params.envelope.expectedRuntimeFence === null && params.personaBotId
+      ? { personaBotId: params.personaBotId }
       : {}),
     ...(params.envelope.expectedRuntimeFence === null && params.surfaceTabId
       ? { surfaceTabId: params.surfaceTabId }

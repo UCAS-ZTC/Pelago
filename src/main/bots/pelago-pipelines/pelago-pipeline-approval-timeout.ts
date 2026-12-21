@@ -213,8 +213,16 @@ export function buildResumedPipelineCursor(
     (options?.mode === 'retry' || (options?.mode !== 'accept' && trimmedNote.length > 0))
   if (shouldRetryLoop && escalatedLoopId) {
     nextCursor.escalatedLoopNodeId = null
-    nextCursor.lastFeedback =
+    const retryFeedback =
       trimmedNote || cursor.lastFeedback || 'Owner requested another revision pass.'
+    nextCursor.lastFeedback = retryFeedback
+    nextCursor.loopFeedbackById = {
+      ...nextCursor.loopFeedbackById,
+      [escalatedLoopId]: {
+        feedback: retryFeedback,
+        ungroundedTexts: []
+      }
+    }
     const prevIter =
       typeof nextCursor.loopIterations[escalatedLoopId] === 'number'
         ? nextCursor.loopIterations[escalatedLoopId]!

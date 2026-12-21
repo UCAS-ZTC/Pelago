@@ -6,6 +6,7 @@ import { agentSessionRefusalError } from '../../../../../../shared/agent-session
 import { agentSessionFingerprintConflict } from '../../../../../../shared/agent-session/lifecycle/operations/agent-session-mutation-envelope'
 import { AGENT_SESSION_CREATE_MESSAGE_RUNTIME_CAPABILITY } from '../../../../../../shared/agent-session/lifecycle/operations/agent-session-create-capabilities'
 import type { RpcContext } from '../../../core'
+import { getContextBotCliAuth } from '../../../server/bot-cli-auth-tokens'
 import {
   ensureStructuredHostInstalled as ensureHostInstalled,
   requireStructuredHost as requireHost,
@@ -99,6 +100,21 @@ async function resolveAndCommitStructuredAgentSessionCreate(
       if (conflict) {
         return { refusal: conflict }
       }
+      if (
+        params.personaBotId !== undefined &&
+        (getContextBotCliAuth(ctx) !== null ||
+          ctx.pairedDeviceId !== undefined ||
+          (ctx.caller?.kind !== 'desktop' &&
+            !(ctx.caller?.kind === 'local-cli' && !ctx.orchestrationCaller)))
+      ) {
+        return {
+          refusal: {
+            code: 'agent_session_operation_invalid' as const,
+            details: { reason: 'requestMalformed' as const },
+            message: 'Company employee persona binding requires the local owner desktop or CLI.'
+          }
+        }
+      }
       return prepareStructuredAgentSessionCreateForWorktree({
         runtime: ctx.runtime,
         ensureHost: async () => {
@@ -116,6 +132,7 @@ async function resolveAndCommitStructuredAgentSessionCreate(
         ...(params.optionsMode ? { optionsMode: params.optionsMode } : {}),
         ...(params.options ? { options: params.options } : {}),
         ...(params.modelFabric ? { modelFabric: params.modelFabric } : {}),
+        ...(params.personaBotId ? { personaBotId: params.personaBotId } : {}),
         ...(params.firstMessage ? { firstMessage: params.firstMessage } : {}),
         atRest: Boolean(
           params.forkFrom ||

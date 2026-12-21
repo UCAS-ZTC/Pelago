@@ -105,7 +105,7 @@ export class ModelFabricLoopbackGateway {
   /** Lazily binds `127.0.0.1:0` on first grant and returns an isolated ephemeral session token. */
   async grantSession(input: ModelFabricSessionGrantInput): Promise<ModelFabricSessionGrant> {
     if (this.closed) {
-      throw new Error('Model Fabric gateway is closed.')
+      throw new Error('Model Routing Center gateway is closed.')
     }
     const port = await this.listen()
     const token = `pmf_${randomBytes(24).toString('base64url')}`
@@ -164,7 +164,7 @@ export class ModelFabricLoopbackGateway {
   revokeSession(token: string): void {
     this.grants.delete(token)
     this.thoughtSignatures.deleteSession(token)
-    this.abortWhere((meta) => meta.token === token, 'Model Fabric session revoked.')
+    this.abortWhere((meta) => meta.token === token, 'Model Routing Center session revoked.')
   }
 
   revokeBot(botId: string): void {
@@ -175,14 +175,14 @@ export class ModelFabricLoopbackGateway {
         this.thoughtSignatures.deleteSession(token)
       }
     }
-    this.abortWhere((meta) => meta.botId === botId, 'Bot revoked from Model Fabric.')
+    this.abortWhere((meta) => meta.botId === botId, 'Bot revoked from Model Routing Center.')
   }
 
   close(): void {
     this.closed = true
     this.listenEpoch += 1
     this.affinity.flush()
-    this.abortWhere(() => true, 'Model Fabric gateway closed.')
+    this.abortWhere(() => true, 'Model Routing Center gateway closed.')
     this.inflight.clear()
     this.grants.clear()
     this.thoughtSignatures.clear()
@@ -215,7 +215,7 @@ export class ModelFabricLoopbackGateway {
         server.closeAllConnections()
         server.close()
         this.clearPendingListen(epoch)
-        throw new Error('Model Fabric gateway closed during startup.')
+        throw new Error('Model Routing Center gateway closed during startup.')
       }
       this.server = server
       this.port = port

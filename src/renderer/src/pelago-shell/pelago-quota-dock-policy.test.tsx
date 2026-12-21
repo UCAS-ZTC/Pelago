@@ -220,7 +220,7 @@ describe('Pelago quota dock, sidebar pill, and shell preferences under Plan A', 
     rerender(
       <PelagoFloatingQuotaCapsule controller={emptyController} onContextMenuCapture={vi.fn()} />
     )
-    expect(screen.getByRole('button', { name: 'Model Fabric' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Model Routing Center' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Model Quotas' })).toBeNull()
 
     const { container } = render(<PelagoSidebarQuotasPill hostId="local" />)

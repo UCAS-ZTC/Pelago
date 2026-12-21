@@ -7,7 +7,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ModelFabricProvider } from '../../shared/model-fabric/model-fabric-schemas'
 import type { ModelFabricIrMessage, ModelFabricIrRequest } from '../model-fabric/model-fabric-ir-types'
 import { collectPelagoDirectSessionAttachmentFiles } from './pelago-direct-attachment-files'
-import { isSafeSingleGovernedBotCommand } from './pelago-direct-bot-report-command'
+import {
+  isSafeSingleGovernedBotCommand,
+  parseSafeGovernedBotCommandArgv
+} from './pelago-direct-bot-report-command'
 import { compactLiveTurnMessages, estimateIrMessageBytes } from './pelago-direct-context-compaction'
 import { readDirectRegularTextFile } from './pelago-direct-file-io'
 import { rebuildDirectMcpServerToolOwners } from './pelago-direct-mcp-registry'
@@ -150,6 +153,18 @@ describe('[P0-2] Chinese bot report/escalate & governed bot delegation commands'
       'orca bot delegation accept --delegation del-101 --feedback "已接单，预计30分钟完成"',
       'orca bot delegation reject --id del-102 --feedback "缺少生产权限"',
       'orca bot delegation cancel --id del-103 --feedback "需求变更"',
+      'orca bot list',
+      'pelago bot list --json',
+      'orca bot org tree --json',
+      'pelago bot dept list --json',
+      'pelago bot item list --all --json',
+      'pelago bot item show 12 --json',
+      'pelago bot item add --title "整理Q4经营简报" --description "含营收与续约风险" --status in-progress --json',
+      'pelago bot item set 12 --expected-version 2 --status in-progress --comment "已接手处理"',
+      'pelago bot item comment item_12 --text "补充最新核验进展"',
+      'pelago bot item done 12 --note "简报已写入共享交付区"',
+      'pelago bot item cancel 12 --reason "任务已合并至主简报"',
+      'pelago bot report --help',
       ...(process.platform !== 'win32'
         ? ['"${ORCA_CLI_COMMAND:-orca}" bot report --task t-9 --summary "中文汇报通过"']
         : [])
@@ -157,6 +172,21 @@ describe('[P0-2] Chinese bot report/escalate & governed bot delegation commands'
     for (const cmd of allowedCommands) {
       expect(isSafeSingleGovernedBotCommand(cmd), `must allow: ${cmd}`).toBe(true)
     }
+    expect(
+      parseSafeGovernedBotCommandArgv(
+        'pelago bot report --delegation D-7 --summary "营收 +28.4%、续约 91.2%" --deliverables "D:\\Temp\\q4.md"'
+      )
+    ).toEqual([
+      'bot',
+      'report',
+      '--delegation',
+      'D-7',
+      '--summary',
+      '营收 +28.4%、续约 91.2%',
+      '--deliverables',
+      'D:\\Temp\\q4.md'
+    ])
+    expect(parseSafeGovernedBotCommandArgv('pelago bot report --summary "env %COMSPEC%"')).toBeNull()
 
     const rejectedCommands = [
       'orca bot report --summary "$(whoami)"',
@@ -169,7 +199,22 @@ describe('[P0-2] Chinese bot report/escalate & governed bot delegation commands'
       'orca bot report --summary "ok"\u2028whoami',
       'orca bot report --summary \u201C中文弯引号\u201D',
       'orca bot delegation delete --id del-1',
-      'orca bot list'
+      'orca bot delete --id b-1',
+      'orca bot org assign --bot b-1 --role chief',
+      'pelago bot item link 12 file:/etc/passwd',
+      'pelago bot item add --title "x" --description-file /etc/passwd',
+      'pelago bot item comment 12 --text "hi" --file /etc/passwd',
+      'pelago bot item set 12 --comment-file /etc/passwd',
+      'pelago bot item done 12 --note-file /etc/passwd',
+      'pelago bot item cancel 12 --reason-file /etc/passwd',
+      'pelago bot item comment 12 --text --file=/etc/passwd --text ok',
+      'pelago bot item comment 12 --text "--file=/etc/passwd" --text ok',
+      'pelago bot item add --description "--description-file=/etc/passwd" --title ok',
+      'orca bot report --summary "--environment=remote" --summary ok',
+      'pelago bot item show @splat',
+      'pelago bot item show ../12',
+      'pelago bot item done _badid',
+      'pelago bot list --environment remote'
     ]
     for (const cmd of rejectedCommands) {
       expect(isSafeSingleGovernedBotCommand(cmd), `must reject: ${cmd}`).toBe(false)

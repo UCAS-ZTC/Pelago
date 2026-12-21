@@ -42,7 +42,7 @@ export const PELAGO_V0118_RELEASE_NOTE: PelagoReleaseNoteEntry = {
       titleZh: '清零假/死入口、本地产物手工核验与真实 FinOps 统计页',
       titleZhHant: '清零假／死入口、本機產物手工核驗與真實 FinOps 統計頁',
       summaryEn:
-        'Closes all 4 Plugins bypasses, gates cloud Share-as-Artifact buttons while adding a full Manual Verify/Extract Local File dialog to Verified Artifacts, replaces the dead standalone mobile QR trap with live Feishu/Telegram IM status, aligns Accounts/Agents/Chat/Session History with Plan A, and wires Stats directly to Pelago Model Fabric FinOps.',
+        'Closes all 4 Plugins bypasses, gates cloud Share-as-Artifact buttons while adding a full Manual Verify/Extract Local File dialog to Verified Artifacts, replaces the dead standalone mobile QR trap with live Feishu/Telegram IM status, aligns Accounts/Agents/Chat/Session History with Plan A, and wires Stats directly to Pelago Model Routing Center FinOps.',
       summaryZh:
         '封堵 4 处 Plugins 绕过入口，隐藏云端「分享为产物」并在本地可信产物页补齐手工提取/0-Token 核验文件功能；独立版手机页移除失效二维码全面聚焦飞书/Telegram 实时状态；对齐账户/代理/聊天/会话历史设置并让统计页直连真实 FinOps 账本。',
       summaryZhHant:

@@ -43,15 +43,24 @@ export function ZtcSharedSoulEditor({
   const t = useTranslate()
   const confirmDiscard = usePelagoUnsavedConfirm()
   const editorRef = useRef<HTMLDivElement>(null)
+  const savingRef = useRef(saving)
+  savingRef.current = saving
+  const onDiscardRef = useRef(onDiscard)
+  onDiscardRef.current = onDiscard
   useEffect(() => {
     const editor = editorRef.current
-    if (!editor || !onDiscard) {
+    if (!editor) {
       return
     }
-    editor.addEventListener('pelago-discard-confirmed', onDiscard)
-    return () => editor.removeEventListener('pelago-discard-confirmed', onDiscard)
-  }, [onDiscard])
-  const dirty = soulDraft !== savedSoul || Boolean(conflict && soulDraft !== conflict.diskSoul)
+    const handleEvent = () => {
+      if (!savingRef.current) {
+        onDiscardRef.current?.()
+      }
+    }
+    editor.addEventListener('pelago-discard-confirmed', handleEvent)
+    return () => editor.removeEventListener('pelago-discard-confirmed', handleEvent)
+  }, [])
+  const dirty = conflict ? soulDraft !== conflict.diskSoul : soulDraft !== savedSoul
   const lineCount = soulDraft.length === 0 ? 0 : soulDraft.split(/\r?\n/).length
   const charCount = soulDraft.length
   const showStarterPresets = soulDraft.trim().length === 0

@@ -138,7 +138,7 @@ export const AVAILABILITY_PIECES: Record<
     values?.agent === translate('pelago.direct.agentName', 'Pelago Direct')
       ? translate(
           'pelago.direct.noReadyModel',
-          'No enabled Model Fabric provider is ready for Pelago Direct. Open Shared Brain → Model Routing to add an API key or local Ollama model, or switch to another coding agent below.'
+          'No enabled Model Routing Center provider is ready for Pelago Direct. Open Shared Brain → Model Routing to add an API key or local Ollama model, or switch to another coding agent below.'
         )
       : translate(
           'components.native-chat.failureWords.modelNotSelected',

@@ -99,13 +99,27 @@ async function writeTextToClipboard(text: string): Promise<void> {
 /** Two-step inline confirmation for resetting an active IDE agent session so accidental clicks never wipe chat history. */
 export function PelagoIdeAgentResetControl({
   hasActiveSession,
-  onConfirmReset
+  onConfirmReset,
+  onConfirmingChange
 }: {
   hasActiveSession: boolean
   onConfirmReset: () => void
+  onConfirmingChange?: (confirming: boolean) => void
 }): React.JSX.Element {
   const t = useTranslate()
   const [confirming, setConfirming] = useState(false)
+  const onConfirmingChangeRef = useRef(onConfirmingChange)
+  onConfirmingChangeRef.current = onConfirmingChange
+
+  useEffect(() => {
+    onConfirmingChangeRef.current?.(hasActiveSession && confirming)
+  }, [confirming, hasActiveSession])
+
+  useEffect(() => {
+    return () => {
+      onConfirmingChangeRef.current?.(false)
+    }
+  }, [])
 
   useEffect(() => {
     if (!hasActiveSession && confirming) {
@@ -185,6 +199,16 @@ export function PelagoIdeActiveFileChip({
   const t = useTranslate()
   const [copied, setCopied] = useState(false)
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const mountedRef = useRef(true)
+  const latestPathRef = useRef(relativePath)
+  latestPathRef.current = relativePath
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
 
   useEffect(() => {
     setCopied(false)
@@ -201,9 +225,13 @@ export function PelagoIdeActiveFileChip({
   }
 
   const handleCopyRef = () => {
-    const refText = `@${relativePath}`
+    const requestedPath = relativePath
+    const refText = `@${requestedPath}`
     void writeTextToClipboard(refText)
       .then(() => {
+        if (!mountedRef.current || latestPathRef.current !== requestedPath) {
+          return
+        }
         setCopied(true)
         toast.success(
           t('pelago.ide.copiedAtFileRef', 'Copied {{ref}} — paste in chat to reference it.', {
@@ -215,11 +243,15 @@ export function PelagoIdeActiveFileChip({
         }
         copiedTimerRef.current = setTimeout(() => {
           copiedTimerRef.current = null
-          setCopied(false)
+          if (mountedRef.current) {
+            setCopied(false)
+          }
         }, 1_800)
       })
       .catch(() => {
-        toast.error(t('pelago.ide.copyAtFileFailed', 'Could not copy file reference.'))
+        if (mountedRef.current) {
+          toast.error(t('pelago.ide.copyAtFileFailed', 'Could not copy file reference.'))
+        }
       })
   }
 
@@ -269,35 +301,57 @@ export function PelagoIdeActiveFileChip({
 /** Empty-state welcome block and quick starter prompts for PelagoIdeAgentPanel before Turn 1. */
 export function PelagoIdeAgentEmptyWelcome({
   effectiveAgent,
+  boundEmployeeName = null,
   quickPrompts,
   disabled,
   onSelectPrompt
 }: {
   effectiveAgent: TuiAgent | null
+  boundEmployeeName?: string | null
   quickPrompts: readonly string[]
   disabled: boolean
   onSelectPrompt: (prompt: string) => void
 }): React.JSX.Element {
   const t = useTranslate()
   return (
-    <div className="scrollbar-sleek flex min-h-0 flex-1 flex-col justify-end gap-4 overflow-y-auto px-4 py-5">
-      <div className="space-y-1.5">
-        <div className="inline-flex items-center gap-1.5 rounded-full border border-sidebar-border bg-sidebar-accent/55 px-2.5 py-0.5 text-3xs font-medium text-sidebar-foreground/85">
-          <BotIcon className="size-3 text-primary" aria-hidden />
-          <span>
-            {effectiveAgent
-              ? getAgentLabel(effectiveAgent)
-              : t('pelago.ide.noCodingAgent', 'No coding agent')}
-          </span>
+    <div className="scrollbar-sleek flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-5">
+      <div className="mt-auto space-y-1.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <div className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-sidebar-border bg-sidebar-accent/55 px-2.5 py-0.5 text-3xs font-medium text-sidebar-foreground/85">
+            <BotIcon className="size-3 shrink-0 text-primary" aria-hidden />
+            <span className="truncate">
+              {effectiveAgent
+                ? getAgentLabel(effectiveAgent)
+                : t('pelago.ide.noCodingAgent', 'No coding agent')}
+            </span>
+          </div>
+          {boundEmployeeName ? (
+            <div
+              data-pelago-ide-welcome-bound-employee=""
+              className="inline-flex max-w-full items-center gap-1 rounded-full border border-primary/35 bg-primary/10 px-2.5 py-0.5 text-3xs font-medium text-foreground"
+            >
+              <span className="truncate">
+                {t('pelago.ide.employeeSelector.boundBadge', 'Employee: {{name}}', {
+                  name: boundEmployeeName
+                })}
+              </span>
+            </div>
+          ) : null}
         </div>
         <h2 className="text-sm font-semibold tracking-tight text-sidebar-foreground">
           {t('pelago.ide.agentWelcomeTitle', 'Build, edit & review in this workspace')}
         </h2>
         <p className="text-xs leading-relaxed text-sidebar-foreground/70">
-          {t(
-            'pelago.ide.agentWelcomeDesc',
-            'Ask the coding agent to edit files, run checks, or review diffs. Switching to Company Mode keeps tasks running uninterrupted.'
-          )}
+          {boundEmployeeName
+            ? t(
+                'pelago.ide.employeeSelector.welcomeDescBound',
+                '{{name}} carries your company charter, department memory, and role conventions directly into this codebase.',
+                { name: boundEmployeeName }
+              )
+            : t(
+                'pelago.ide.agentWelcomeDesc',
+                'Ask the coding agent to edit files, run checks, or review diffs. Switching to Company Mode keeps tasks running uninterrupted.'
+              )}
         </p>
       </div>
 

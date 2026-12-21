@@ -19,6 +19,7 @@ import {
 } from '../../shared/execution-host/execution-host'
 import type { BotWorkspacePlace } from '../../shared/bots/bot-spawned-agent-mute'
 import { listeningClients } from './orchestration/federation/client-asks/client-ask-listeners'
+import { createPelagoDirectCollabServices } from '../pelago-direct/pelago-direct-collab-services'
 import { OrcaRuntimeWithBots } from './orca-runtime-bots'
 
 /** The bot side of the structured chat host and phone attention, layered on the bots it reads. */
@@ -93,6 +94,8 @@ export abstract class OrcaRuntimeWithBotSessionHost extends OrcaRuntimeWithBots 
       }),
       assertQueuedMessageAllowed: (sessionId: string, messageId: string) =>
         this.assertStructuredQueuedMessageAllowed(sessionId, messageId),
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: concrete runtime subclass is OrcaRuntimeService.
+      pelagoDirectCollab: createPelagoDirectCollabServices(this as unknown as OrcaRuntimeService),
       onMessageAdmitted: (message: AdmittedMessage) => this.onChatMessageAdmitted(message),
       // The read gate's group membership, so published command availability follows it.
       sessionMembershipCurrent: (sessionId: string) =>

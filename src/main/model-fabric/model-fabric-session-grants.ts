@@ -44,7 +44,7 @@ export class SessionGrantRegistry {
 
   assertEpochsFresh(keys: readonly string[], snapshot: ReadonlyMap<string, number>): void {
     if (keys.some((k) => (this.epochs.get(k) ?? 0) !== (snapshot.get(k) ?? 0))) {
-      throw new Error('Model Fabric session launch was invalidated by a concurrent update.')
+      throw new Error('Model Routing Center session launch was invalidated by a concurrent update.')
     }
   }
 

@@ -219,7 +219,8 @@ function QuickTabBody({
       : undefined
   const quickAgentSurface = quickAgentPick.agent === quickAgent ? quickAgentPick.surface : undefined
   const launchSelection = observation.selectionFor(quickAgent, quickAgentSurface)
-  const createDisabled = formDisabled || !launchSelection.ready
+  // Blank Terminal creates a workspace with no agent attached, so unrelated agent readiness must not block it.
+  const createDisabled = formDisabled || (quickAgent !== null && !launchSelection.ready)
 
   const handleQuickAgentChange = useCallback(
     (agent: TuiAgent | null, surface?: AgentLaunchSurface, draft?: AgentPickerDraft, entry?: AgentPickerEntry) => {

@@ -38,15 +38,90 @@
     pelagoBannerEnd:
   !macroend
 
+  !macro PELAGO_CHECK_NONEMPTY_FILE PATH OUT
+    ; Sets OUT to "1" only when PATH exists, is not a directory, and has non-zero 64-bit size.
+    Push $R0
+    Push $R1
+    Push $R2
+    Push $R3
+    Push $R4
+    StrCpy ${OUT} "0"
+    System::Alloc 36
+    Pop $R1
+    ${If} $R1 != 0
+      System::Call 'kernel32::GetFileAttributesExW(w "${PATH}", i 0, p $R1) i .R0'
+      ${If} $R0 != 0
+        System::Call '*$R1(i .R4, &v24, i .R2, i .R3)'
+        IntOp $R4 $R4 & 0x10
+        ${If} $R4 == 0
+          ${If} $R2 != 0
+          ${OrIf} $R3 != 0
+            StrCpy ${OUT} "1"
+          ${EndIf}
+        ${EndIf}
+      ${EndIf}
+      System::Free $R1
+    ${EndIf}
+    Pop $R4
+    Pop $R3
+    Pop $R2
+    Pop $R1
+    Pop $R0
+  !macroend
+
+  !macro PELAGO_WAIT_BANNER_CLOSE
+    ; Bound the wait so a blocked UI helper can never stall setup completion or error exit.
+    Push $0
+    StrCpy $0 0
+    ${DoWhile} $0 < 40
+      ${If} ${FileExists} "$PLUGINSDIR\ui-closed"
+        ${ExitDo}
+      ${EndIf}
+      Sleep 25
+      IntOp $0 $0 + 1
+    ${Loop}
+    Pop $0
+  !macroend
+
   !macro customInstallStage PHASE
-    ; Never let the banner claim success for a missing installation.
+    ; Never let the banner claim success for a missing or truncated installation.
     !if "${PHASE}" == "register"
-      ${IfNot} ${FileExists} "$appExe"
-      ${OrIfNot} ${FileExists} "$INSTDIR\resources\app.asar"
+      Push $1
+      Push $2
+      Push $3
+      Push $4
+      !insertmacro PELAGO_CHECK_NONEMPTY_FILE "$appExe" $1
+      !insertmacro PELAGO_CHECK_NONEMPTY_FILE "$INSTDIR\resources\app.asar" $2
+      !insertmacro PELAGO_CHECK_NONEMPTY_FILE "$INSTDIR\resources\bin\orca.exe" $3
+      !insertmacro PELAGO_CHECK_NONEMPTY_FILE "$INSTDIR\resources\bin\pelago.exe" $4
+      ${If} $1 != "1"
+      ${OrIf} $2 != "1"
+      ${OrIf} $3 != "1"
+      ${OrIf} $4 != "1"
+      ${OrIfNot} ${FileExists} "$INSTDIR\resources\app.asar.unpacked\*.*"
+        Pop $4
+        Pop $3
+        Pop $2
+        Pop $1
+        ${If} $pelagoBanner == "shown"
+          Push $0
+          ClearErrors
+          FileOpen $0 "$PLUGINSDIR\ui-abort" w
+          ${IfNot} ${Errors}
+            FileClose $0
+          ${EndIf}
+          !insertmacro PELAGO_WAIT_BANNER_CLOSE
+          ClearErrors
+          Pop $0
+        ${EndIf}
         MessageBox MB_OK|MB_ICONSTOP "$(decompressionFailed)" /SD IDOK
         SetErrorLevel 2
         Quit
       ${EndIf}
+      Pop $4
+      Pop $3
+      Pop $2
+      Pop $1
     !endif
     ${If} $pelagoBanner == "shown"
       Push $0
@@ -56,14 +131,7 @@
         FileClose $0
       ${EndIf}
       !if "${PHASE}" == "complete"
-        ; Bound the final acknowledgement. A blocked UI must not block setup.
-        StrCpy $0 0
-        pelagoFinish:
-          IfFileExists "$PLUGINSDIR\ui-closed" pelagoFinished
-          Sleep 25
-          IntOp $0 $0 + 1
-          IntCmp $0 40 pelagoFinished pelagoFinish pelagoFinished
-        pelagoFinished:
+        !insertmacro PELAGO_WAIT_BANNER_CLOSE
       !endif
       ClearErrors
       Pop $0

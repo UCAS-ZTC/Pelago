@@ -20,6 +20,7 @@ import {
   claimBatchNotificationRow,
   createDelegationRow,
   findActiveDelegationBySessionRow,
+  findDelegationsForArtifactRow,
   getDelegationRow,
   hasOpenChildDelegationsRow,
   hasSweepableDelegationsRow,
@@ -274,32 +275,18 @@ export class PelagoOrgStore {
     createDelegationRow(this.db, i, now)
   getDelegation = (id: string) => getDelegationRow(this.db, id)
   findActiveDelegationBySession = (id: string) => findActiveDelegationBySessionRow(this.db, id)
+  findDelegationsForArtifact = (artifactId: string, sessionId?: string | null) =>
+    findDelegationsForArtifactRow(this.db, artifactId, sessionId)
   updateDelegation = (
-    id: string,
-    patch: PelagoDelegationUpdatePatch,
-    now = Date.now(),
-    expected?: readonly PelagoDelegationStatus[]
+    id: string, patch: PelagoDelegationUpdatePatch, now = Date.now(), expected?: readonly PelagoDelegationStatus[]
   ) => updateDelegationRow(this.db, id, patch, now, expected)
   listDelegations = (
-    filter: {
-      botId?: string
-      batchId?: string
-      parentDelegationId?: string
-      activeOnly?: boolean
-      limit?: number
-    } = {}
+    filter: { botId?: string; batchId?: string; parentDelegationId?: string; activeOnly?: boolean; limit?: number } = {}
   ) => listDelegationRows(this.db, filter)
-  listBatchDelegations = (scope: {
-    batchId: string
-    issuerBotId: string | null
-    parentDelegationId: string | null
-  }) => listBatchDelegationsRow(this.db, scope)
-  claimBatchNotification = (scope: {
-    batchId: string
-    issuerBotId: string | null
-    parentDelegationId: string | null
-    now?: number
-  }) => claimBatchNotificationRow(this.db, scope)
+  listBatchDelegations = (scope: { batchId: string; issuerBotId: string | null; parentDelegationId: string | null }) =>
+    listBatchDelegationsRow(this.db, scope)
+  claimBatchNotification = (scope: { batchId: string; issuerBotId: string | null; parentDelegationId: string | null; now?: number }) =>
+    claimBatchNotificationRow(this.db, scope)
   hasOpenChildDelegations = (parentId: string) => hasOpenChildDelegationsRow(this.db, parentId)
   hasSweepableDelegations = () => hasSweepableDelegationsRow(this.db)
   touchDelegationActivity = (id: string, now = Date.now()) =>

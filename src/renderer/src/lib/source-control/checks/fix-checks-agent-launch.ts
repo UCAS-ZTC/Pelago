@@ -127,7 +127,7 @@ async function pickExistingWorktreeAgent(
           )
         : translate(
             'auto.lib.fix.checks.agent.launch.2ebf794906',
-            'No enabled AI agent is ready on this workspace host. Configure Model Fabric for Pelago Direct or enable an external coding CLI in Settings.'
+            'No enabled AI agent is ready on this workspace host. Configure Model Routing Center for Pelago Direct or enable an external coding CLI in Settings.'
           )
     )
   }

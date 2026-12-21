@@ -33,6 +33,10 @@ import {
 } from './pelago-pipeline-session-routing'
 import { isUntrustedEventPipelineRun } from './pelago-pipeline-signals'
 import {
+  collectPipelineStepCodeDelivery,
+  type PelagoPipelineWorkspaceContext
+} from './pelago-pipeline-workspace-binding'
+import {
   parseJsonOrTextOutput,
   renderPipelineStepPrompt,
   resolveModelOverrideForStep,
@@ -47,6 +51,7 @@ export type StepDriverOutcome = {
   modelUsed: string | null
   sessionId: string | null
   delegationId: string | null
+  renderedPrompt?: string | null
   output: Record<string, unknown>
   artifactIds: string[]
   verification: PelagoVerificationSummary | null
@@ -83,8 +88,16 @@ export async function executePipelineAgentStep(args: {
   stepExecId: string
   evalRoot: Record<string, unknown>
   departments: readonly PelagoDepartmentRecord[]
+  workspace?: PelagoPipelineWorkspaceContext | null
   signal: AbortSignal
-  onSessionBound: (sessionId: string, botId: string) => Promise<void>
+  onPromptRendered?: (renderedPrompt: string) => Promise<void>
+  preRegisterSession?: (sessionId: string, botId: string, isIsolatedWorktree: boolean) => void
+  unregisterSession?: (sessionId: string) => void
+  onSessionBound: (
+    sessionId: string,
+    botId: string,
+    isIsolatedWorktree?: boolean
+  ) => Promise<void>
   waitForSessionTurn: StepSessionWaiter
 }): Promise<StepDriverOutcome> {
   const { runtime, run, node, stepExecId, evalRoot, signal } = args
@@ -131,6 +144,8 @@ export async function executePipelineAgentStep(args: {
   const vaultSecrets = await collectActiveModelFabricVaultSecrets().catch(() => [])
   const timeoutMs = node.timeoutMs ?? PELAGO_PIPELINE_DEFAULT_STEP_TIMEOUT_MS
   const prompt = renderPipelineStepPrompt(node.promptTemplate, evalRoot)
+  const scrubbedRenderedPrompt = scrubDirectToolText(prompt, vaultSecrets).slice(0, 16_000)
+  await args.onPromptRendered?.(scrubbedRenderedPrompt).catch(() => undefined)
   const extracted = await tryExecuteGroundedExtractStep({
     runtime,
     run,
@@ -149,7 +164,7 @@ export async function executePipelineAgentStep(args: {
     signal
   })
   if (extracted) {
-    return extracted
+    return { ...extracted, renderedPrompt: scrubbedRenderedPrompt }
   }
 
   if (!shouldPreferDelegation(node)) {
@@ -158,6 +173,7 @@ export async function executePipelineAgentStep(args: {
       run,
       node,
       bot,
+      departments: args.departments,
       stepExecId,
       prompt,
       policyCeiling,
@@ -169,7 +185,7 @@ export async function executePipelineAgentStep(args: {
       parseOutput: parseJsonOrTextOutput
     })
     if (direct) {
-      return direct
+      return { ...direct, renderedPrompt: scrubbedRenderedPrompt }
     }
   }
 
@@ -204,32 +220,48 @@ export async function executePipelineAgentStep(args: {
   const actsFor = hasInteractiveOwnerAuthority
     ? { actsFor: [...OWNER_ACTS_FOR] }
     : { actsFor: [{ kind: 'unknown' as const }] }
-  const sessionId = await startBotSession(runtime, sessionRoute.bot, {
-    ...(sessionRoute.sessionId ? { sessionId: sessionRoute.sessionId } : {}),
-    background: true,
-    actsFor,
-    ...(sessionRoute.modelFabric !== undefined ? { modelFabric: sessionRoute.modelFabric } : {}),
-    message: {
-      text: prompt,
-      clientMessageId: `pelago-pipe-${stepExecId}-${randomUUID().slice(0, 8)}`
-    }
-  })
-  await syncLiveSessionTurnRouting(runtime, sessionId, sessionRoute)
-  await args.onSessionBound(sessionId, bot.id)
-
-  const onAbort = () => {
-    void requireStructuredHost(runtime)
-      .then((host) => stopChat(host, { sessionId }))
-      .catch(() => undefined)
-  }
-  if (signal.aborted) {
-    onAbort()
-    throw new Error(
-      signal.reason instanceof Error ? signal.reason.message : 'Pipeline step aborted.'
-    )
-  }
-  signal.addEventListener('abort', onAbort, { once: true })
+  const workspaceOverride =
+    hasInteractiveOwnerAuthority && args.workspace
+      ? { worktreeSelector: args.workspace.workspaceSelector, personaBotId: bot.id }
+      : undefined
+  const isIsolatedWorktree = Boolean(
+    workspaceOverride && args.workspace?.isGitWorktree && args.workspace.isIsolatedBranch
+  )
+  // Pre-mint, pre-register & persist boundSessionId BEFORE startBotSession so Turn 1 sees active step & worker policy!
+  const boundSessionId = sessionRoute.sessionId ?? randomUUID()
+  args.preRegisterSession?.(boundSessionId, bot.id, isIsolatedWorktree)
+  let sessionId = boundSessionId
+  let onAbort: (() => void) | null = null
   try {
+    await args.onSessionBound(boundSessionId, bot.id, isIsolatedWorktree)
+    sessionId = await startBotSession(runtime, sessionRoute.bot, {
+      sessionId: boundSessionId,
+      background: true,
+      actsFor,
+      ...(workspaceOverride ? { workspaceOverride } : {}),
+      ...(sessionRoute.modelFabric !== undefined ? { modelFabric: sessionRoute.modelFabric } : {}),
+      message: {
+        text: prompt,
+        clientMessageId: `pelago-pipe-${stepExecId}-${randomUUID().slice(0, 8)}`
+      }
+    })
+    if (sessionId !== boundSessionId) {
+      await args.onSessionBound(sessionId, bot.id, isIsolatedWorktree)
+    }
+    await syncLiveSessionTurnRouting(runtime, sessionId, sessionRoute)
+
+    onAbort = () => {
+      void requireStructuredHost(runtime)
+        .then((host) => stopChat(host, { sessionId }))
+        .catch(() => undefined)
+    }
+    if (signal.aborted) {
+      onAbort()
+      throw new Error(
+        signal.reason instanceof Error ? signal.reason.message : 'Pipeline step aborted.'
+      )
+    }
+    signal.addEventListener('abort', onAbort, { once: true })
     const settled = await args.waitForSessionTurn(bot.id, sessionId, timeoutMs, signal)
     if (!settled.ok) {
       if (settled.error && /timed out/i.test(settled.error)) {
@@ -242,36 +274,38 @@ export async function executePipelineAgentStep(args: {
       settled.structuredResult && !hasForbiddenJsonKey(settled.structuredResult)
         ? scrubStructuredValue(settled.structuredResult, vaultSecrets)
         : null
-    const output =
+    const baseOutput =
       scrubbedStructured &&
       typeof scrubbedStructured === 'object' &&
       !Array.isArray(scrubbedStructured)
         ? { ...scrubbedStructured, summary: cleanText.slice(0, 2_000) }
         : parseJsonOrTextOutput(cleanText)
-    const sessionArtifacts = await runtime.pelagoArtifacts
-      .list({ sessionId, limit: 20 })
-      .catch(() => [])
+    const codeDelivery = workspaceOverride
+      ? await collectPipelineStepCodeDelivery({ workspace: args.workspace, sessionId, vaultSecrets }).catch(() => null)
+      : null
+    const output = codeDelivery ? { ...baseOutput, codeDelivery } : baseOutput
+    const sessionArtifacts = await runtime.pelagoArtifacts.list({ sessionId, limit: 20 }).catch(() => [])
     let sessionCostUsd = 0
     try {
-      sessionCostUsd = getHostModelLedgerStore().readSessionSpendUsd(
-        sessionId,
-        Math.max(0, stepStartedAtMs - 1_000)
-      )
+      sessionCostUsd = getHostModelLedgerStore().readSessionSpendUsd(sessionId, Math.max(0, stepStartedAtMs - 1_000))
     } catch {
       sessionCostUsd = 0
     }
     return {
       executionMode: node.executionMode === 'headless' ? 'headless' : 'delegation',
-      botId: bot.id,
-      modelUsed: sessionRoute.modelUsed,
-      sessionId,
-      delegationId: null,
-      output,
+      botId: bot.id, modelUsed: sessionRoute.modelUsed, sessionId, delegationId: null,
+      renderedPrompt: scrubbedRenderedPrompt, output,
       artifactIds: sessionArtifacts.map((a) => a.artifactId),
       verification: aggregateVerificationSummaries(sessionArtifacts.map((a) => a.verification)),
       costUsd: sessionCostUsd
     }
   } finally {
-    signal.removeEventListener('abort', onAbort)
+    if (onAbort) {
+      signal.removeEventListener('abort', onAbort)
+    }
+    args.unregisterSession?.(boundSessionId)
+    if (sessionId !== boundSessionId) {
+      args.unregisterSession?.(sessionId)
+    }
   }
 }

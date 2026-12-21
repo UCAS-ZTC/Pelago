@@ -34,6 +34,7 @@ import {
   getBotGroupWorkerOperation,
   listBotGroupMessages,
   listBotGroupRoomMessages,
+  listBotGroupRootMessages,
   listPendingBotGroupTurns,
   markBotGroupOperationsDelivered,
   retargetBotGroupMessage,
@@ -62,6 +63,7 @@ type BotGroupStoreBackendKeys =
   | 'deleteBotGroup'
   | 'listBotGroupMessages'
   | 'listBotGroupRoomMessages'
+  | 'listBotGroupRootMessages'
   | 'getBotGroupMessage'
   | 'getBotGroupRemoteAskMessage'
   | 'getBotGroupOperationMessage'
@@ -107,6 +109,8 @@ function createRawDatabaseBackend(db: Database): BotGroupStoreBackend {
       listBotGroupMessages.call(conn, groupId, limit, beforeSequence),
     listBotGroupRoomMessages: (groupId, threadId, limit, beforeSequence) =>
       listBotGroupRoomMessages.call(conn, groupId, threadId, limit, beforeSequence),
+    listBotGroupRootMessages: (groupId, threadId, rootRequestId) =>
+      listBotGroupRootMessages.call(conn, groupId, threadId, rootRequestId),
     getBotGroupMessage: (id) => getBotGroupMessage.call(conn, id),
     getBotGroupRemoteAskMessage: (requestId) => getBotGroupRemoteAskMessage.call(conn, requestId),
     getBotGroupOperationMessage: (operationId) =>
@@ -240,6 +244,15 @@ export class BotGroupStore {
     beforeSequence = Number.MAX_SAFE_INTEGER
   ): BotGroupMessage[] {
     return this.backend.listBotGroupRoomMessages(groupId, threadId, limit, beforeSequence)
+  }
+
+  /** All messages belonging to `rootRequestId` in one room/thread, ordered by sequence ascending. */
+  rootMessages(
+    groupId: string,
+    threadId: string | undefined,
+    rootRequestId: string
+  ): BotGroupMessage[] {
+    return this.backend.listBotGroupRootMessages(groupId, threadId, rootRequestId)
   }
 
   message(id: string): BotGroupMessage | null {

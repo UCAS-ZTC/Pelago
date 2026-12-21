@@ -262,6 +262,11 @@ export function ZtcEventStreamTimelineCard({
 
       <div className="scrollbar-sleek flex min-h-0 flex-1 flex-col overflow-y-auto p-3">
         {events.length === 0 ? (
+          loading ? (
+            <div className="pelago-empty-stage flex flex-1 flex-col items-center justify-center gap-2 rounded-lg px-4 py-10 text-center text-xs text-muted-foreground">
+              {t('ztc.events.loadingEvents', 'Loading events…')}
+            </div>
+          ) : (
           <div className="pelago-empty-stage flex flex-1 flex-col items-center justify-center gap-3 rounded-lg px-4 py-10 text-center">
             <div className="flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary ring-1 ring-primary/15">
               <Radio className="size-4.5" aria-hidden />
@@ -290,6 +295,7 @@ export function ZtcEventStreamTimelineCard({
               </Button>
             ) : null}
           </div>
+          )
         ) : filteredEvents.length === 0 ? (
           <div className="flex flex-col items-center gap-2 py-8 text-center text-xs text-muted-foreground">
             <p>{t('ztc.events.noEventsForFilter', 'No matching events among the latest {{count}}.', { count: events.length })}</p>

@@ -41,7 +41,7 @@ export function acquireModelRunSlot(
   const depth = getModelRunDepth(callerSessionId) + 1
   if (depth > PELAGO_MAX_MODEL_RUN_DEPTH) {
     throw new InvalidArgumentError(
-      `Nested \`orca bot model run\` limit reached (maxDepth=${PELAGO_MAX_MODEL_RUN_DEPTH}). Handle this subtask directly.`
+      `Nested \`pelago bot model run\` limit reached (maxDepth=${PELAGO_MAX_MODEL_RUN_DEPTH}). Handle this subtask directly.`
     )
   }
   let active = botActiveRuns.get(botId)
@@ -51,7 +51,7 @@ export function acquireModelRunSlot(
   }
   if (active.size >= PELAGO_MAX_CONCURRENT_MODEL_RUNS) {
     throw new InvalidArgumentError(
-      `Concurrent \`orca bot model run\` limit reached (${PELAGO_MAX_CONCURRENT_MODEL_RUNS} active for this bot). Wait for a running subtask to finish.`
+      `Concurrent \`pelago bot model run\` limit reached (${PELAGO_MAX_CONCURRENT_MODEL_RUNS} active for this bot). Wait for a running subtask to finish.`
     )
   }
   active.add(childSessionId)

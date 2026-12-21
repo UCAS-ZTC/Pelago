@@ -36,6 +36,7 @@ import { resolveUncommittedStructuredCreate } from './structured-agent-session-p
 import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../../../shared/workspace-layout/layout-owner-switch'
 import { structuredAgentSessionClosedBeforeCreate } from './structured-agent-session-close-before-create'
 import type { ChatTabPlacement } from '../../../../session-tabs/chat/agent-session-tab-layout'
+import { isNativeLocalLocation } from '../../../../../../shared/execution-host/execution-host'
 import type { ModelFabricSelectionRef } from '../../../../../../shared/model-fabric/model-fabric-identifiers'
 
 export type PreparedStructuredAgentSessionCreate = {
@@ -72,6 +73,7 @@ export async function prepareStructuredAgentSessionCreateForWorktree(args: {
   optionsMode?: 'replace-model-selection'
   options?: Readonly<Record<string, string>>
   modelFabric?: ModelFabricSelectionRef | null
+  personaBotId?: string
   /** Use the caller-reserved tab id at publication; absent, derive the legacy id. Keep it outside launch fingerprints. */
   tabId?: string
   firstMessage?: StructuredAgentSessionFirstMessage
@@ -116,6 +118,7 @@ export async function prepareStructuredAgentSessionCreateForWorktree(args: {
     !args.firstMessage &&
     !args.options &&
     args.modelFabric === undefined &&
+    args.personaBotId === undefined &&
     priorOperation?.fingerprint === attachFingerprint
   const atRest =
     args.atRest !== undefined &&
@@ -128,6 +131,50 @@ export async function prepareStructuredAgentSessionCreateForWorktree(args: {
     structuredAgentSessionOptionOverridesRefusal(host.deps.agents, args.agent, args.options)
   if (refusal) {
     throw new AgentSessionRefusalError(refusal)
+  }
+  if (args.personaBotId !== undefined) {
+    if (!isNativeLocalLocation(resolved.location)) {
+      throw new AgentSessionRefusalError(
+        refuse(
+          'agent_session_operation_invalid',
+          { reason: 'requestMalformed' },
+          'Company employee persona binding is only supported on native local workspaces.'
+        )
+      )
+    }
+    if (host.deps.isBotHome?.(resolved.location.workspaceId)) {
+      throw new AgentSessionRefusalError(
+        refuse(
+          'agent_session_operation_invalid',
+          { reason: 'requestMalformed' },
+          'Cannot bind a separate employee persona onto a bot home workspace.'
+        )
+      )
+    }
+    const isExactReplay =
+      priorOperation?.outcome.status === 'succeeded' &&
+      priorOperation.fingerprint === hostFingerprint
+    if (!isExactReplay) {
+      const targetBot = args.runtime.bots?.list?.().find((b) => b.id === args.personaBotId)
+      if (!targetBot) {
+        throw new AgentSessionRefusalError(
+          refuse(
+            'agent_session_operation_invalid',
+            { reason: 'requestMalformed' },
+            `Company employee not found: ${args.personaBotId}.`
+          )
+        )
+      }
+      if (targetBot.paused) {
+        throw new AgentSessionRefusalError(
+          refuse(
+            'agent_session_operation_invalid',
+            { reason: 'requestMalformed' },
+            `Company employee "${targetBot.name}" is paused.`
+          )
+        )
+      }
+    }
   }
   const { agent: _agent, provider: _provider, hostLaunchDirectory, ...resolvedAttach } = resolved
   const picked = resolveCreatePickedOptions({
@@ -144,6 +191,7 @@ export async function prepareStructuredAgentSessionCreateForWorktree(args: {
       ...resolvedAttach,
       ...(picked ? { options: picked } : {}),
       ...(args.modelFabric !== undefined ? { modelFabric: args.modelFabric } : {}),
+      ...(args.personaBotId ? { personaBotId: args.personaBotId } : {}),
       ...(args.tabId ? { surfaceTabId: args.tabId } : {}),
       provider: resolved.provider,
       agent: resolved.agent,
@@ -277,6 +325,7 @@ export async function createStructuredAgentSessionForWorktree(args: {
   optionsMode?: 'replace-model-selection'
   options?: Readonly<Record<string, string>>
   modelFabric?: ModelFabricSelectionRef | null
+  personaBotId?: string
   tabId?: string
   /** Create without starting the agent; its first message starts it. */
   atRest?: true

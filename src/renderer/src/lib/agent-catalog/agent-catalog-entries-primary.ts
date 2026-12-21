@@ -142,7 +142,7 @@ export function primaryAgentCatalogEntries(): AgentCatalogEntry[] {
       id: 'pelago-direct',
       label: translate('pelago.direct.agentName', 'Pelago Direct'),
       cmd: 'pelago-direct',
-      searchAliases: ['pelago', 'direct', 'byok', 'http', 'ollama', 'magpie'],
+      searchAliases: ['pelago', 'direct', 'byok', 'http', 'ollama'],
       homepageUrl: 'https://github.com/UCAS-ZTC/Pelago'
     }
   ]

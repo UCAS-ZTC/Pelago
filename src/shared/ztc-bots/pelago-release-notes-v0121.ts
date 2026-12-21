@@ -20,11 +20,11 @@ export const PELAGO_V0121_RELEASE_NOTE: PelagoReleaseNoteEntry = {
       titleZh: '核心可靠性：清零主进程启动崩溃、SOP 本地定价熔断与 GBK 编辑器无乱码',
       titleZhHant: '核心可靠性：清零主程序啟動崩潰、SOP 本機定價熔斷與 GBK 編輯器無亂碼',
       summaryEn:
-        'Eliminates the bundled pelagoOrgHooks circular TDZ crash; enforces explicit model pricing on loopback/local gateways (127.0.0.1 / Magpie / OneAPI) across SOP direct_http steps, Grounded Extract usage accounting, maxTotalCostUsd safety caps and Model-Swap Eval FinOps savings; decodes GB18030/GBK/UTF-16 text cleanly in Monaco; preserves CJK export filenames, full runIds and safe 60s download blobs with toasts.',
+        'Eliminates the bundled pelagoOrgHooks circular TDZ crash; enforces explicit model pricing on loopback/local gateways (127.0.0.1 / local compatible gateway / OneAPI) across SOP direct_http steps, Grounded Extract usage accounting, maxTotalCostUsd safety caps and Model-Swap Eval FinOps savings; decodes GB18030/GBK/UTF-16 text cleanly in Monaco; preserves CJK export filenames, full runIds and safe 60s download blobs with toasts.',
       summaryZh:
-        '根除打包后主进程 pelagoOrgHooks 循环初始化崩溃；为 127.0.0.1 / Magpie / OneAPI 等配置显式定价的本地网关恢复 SOP 真实计费、maxTotalCostUsd 成本上限硬熔断、溯源提取实测 Token 落账与换模对比降本计算；Monaco 编辑器原生解码 GB18030/GBK/UTF-16 文件告别乱码；轨迹/蓝图导出保留中文文件名与完整 runId，延长安全下载有效期并补齐 Toast 反馈。',
+        '根除打包后主进程 pelagoOrgHooks 循环初始化崩溃；为 127.0.0.1 / 本地兼容网关 / OneAPI 等配置显式定价的本地网关恢复 SOP 真实计费、maxTotalCostUsd 成本上限硬熔断、溯源提取实测 Token 落账与换模对比降本计算；Monaco 编辑器原生解码 GB18030/GBK/UTF-16 文件告别乱码；轨迹/蓝图导出保留中文文件名与完整 runId，延长安全下载有效期并补齐 Toast 反馈。',
       summaryZhHant:
-        '根除打包後主程序 pelagoOrgHooks 循環初始化崩潰；為 127.0.0.1 / Magpie / OneAPI 等配置顯式定價的本機閘道恢復 SOP 真實計費、maxTotalCostUsd 成本上限硬熔斷、溯源提取實測 Token 落帳與換模對比降本計算；Monaco 編輯器原生解碼 GB18030/GBK/UTF-16 檔案告別亂碼；軌跡／藍圖匯出保留中文檔名與完整 runId，延長安全下載有效期並補齊 Toast 回饋。'
+        '根除打包後主程序 pelagoOrgHooks 循環初始化崩潰；為 127.0.0.1 / 本機相容閘道 / OneAPI 等配置顯式定價的本機閘道恢復 SOP 真實計費、maxTotalCostUsd 成本上限硬熔斷、溯源提取實測 Token 落帳與換模對比降本計算；Monaco 編輯器原生解碼 GB18030/GBK/UTF-16 檔案告別亂碼；軌跡／藍圖匯出保留中文檔名與完整 runId，延長安全下載有效期並補齊 Toast 回饋。'
     },
     {
       titleEn: 'Company OS: 1-Click Blueprints, Governance Escalation Closure & War Room Artifacts',
@@ -42,7 +42,7 @@ export const PELAGO_V0121_RELEASE_NOTE: PelagoReleaseNoteEntry = {
       titleZh: '工程模式首轮后模式切换、全局弹窗零阻塞与 960px 窄屏打磨',
       titleZhHant: '工程模式首輪後模式切換、全域彈窗零阻塞與 960px 窄螢幕打磨',
       summaryEn:
-        'Keeps the Agent / Plan / Ask switcher live after Turn 1 in the Engineering Mode AI panel; adds !important pointer-events-none on closing Radix Dialog/Sheet overlays to beat inline pointer-events:auto and end post-close click freezes; deduplicates mixed Windows backslash/slash editor tabs; hides the floating terminal button in Engineering Mode and fixes 960x700 Model Fabric header wrapping and bottom terminal toolbar spacing.',
+        'Keeps the Agent / Plan / Ask switcher live after Turn 1 in the Engineering Mode AI panel; adds !important pointer-events-none on closing Radix Dialog/Sheet overlays to beat inline pointer-events:auto and end post-close click freezes; deduplicates mixed Windows backslash/slash editor tabs; hides the floating terminal button in Engineering Mode and fixes 960x700 Model Routing Center header wrapping and bottom terminal toolbar spacing.',
       summaryZh:
         '工程模式右侧 AI 编程助手首轮对话后持续保留并实时同步 Agent / Plan / Ask 模式切换器；在 Radix Dialog/Sheet 退出态启用强制 pointer-events-none 覆盖内联样式，彻底消除关闭弹窗后短暂吞点击；Windows 混用正反斜杠路径不再打开重复标签页；工程模式隐藏遮挡输入栏的悬浮终端按钮，并修复 960x700 下模型供应商区挤压与底部终端按钮重叠。',
       summaryZhHant:

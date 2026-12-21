@@ -163,7 +163,7 @@ export const PELAGO_ORG_COMMAND_SPECS: CommandSpec[] = [
     path: ['bot', 'dispatch'],
     summary: 'Dispatch a top-down directive from a superior bot (or owner) to a subordinate',
     usage:
-      'orca bot dispatch --to <subordinate> --title <str> --body <str> [--criteria <str>] [--batch <id>] [--expected-count <n>] [--parent <D-xxx>] [--notify each|batch_all] [--grant manage_own_rules,manage_own_soul] [--tier economy|balanced|frontier] [--specialty <tag>] [--timeout-minutes <n>] [--max-revisions <1..10>] [--json]',
+      'orca bot dispatch --to <subordinate> --title <str> --body <str> [--criteria <str>] [--batch <id>] [--expected-count <n>] [--parent <D-xxx>] [--notify each|batch_all|fail_fast_cancel] [--grant manage_own_rules,manage_own_soul] [--tier economy|balanced|frontier] [--specialty <tag>] [--timeout-minutes <n>] [--max-revisions <1..10>] [--json]',
     allowedFlags: [
       ...GLOBAL_FLAGS,
       'to',
@@ -185,8 +185,16 @@ export const PELAGO_ORG_COMMAND_SPECS: CommandSpec[] = [
     path: ['bot', 'report'],
     summary: 'Report structured completion of an assigned delegation upward to your superior',
     usage:
-      'orca bot report [--delegation <D-xxx>] --summary <deliverable> [--result-json <json>] [--artifacts <art_1,art_2>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'delegation', 'summary', 'result-json', 'artifacts']
+      'orca bot report [--delegation <D-xxx>] --summary <deliverable> [--deliverables <path1,path2>] [--artifacts <art_1,art_2>] [--result-json <json>] [--json]',
+    allowedFlags: [
+      ...GLOBAL_FLAGS,
+      'delegation',
+      'summary',
+      'result-json',
+      'artifacts',
+      'deliverables',
+      'deliverable'
+    ]
   },
   {
     path: ['bot', 'escalate'],

@@ -172,7 +172,7 @@ export async function launchStructuredAgentSession(
     throw new StructuredAgentSessionCreateRefusalError(
       translate(
         'pelago.modelFabric.inline.remoteUnsupported',
-        'This remote host needs Pelago v0.1.1 or newer for per-chat Model Fabric routing.'
+        'This remote host needs Pelago v0.1.1 or newer for per-chat Model Routing Center routing.'
       ),
       'structured_agent_session_unsupported'
     )

@@ -4,7 +4,9 @@ import type {
   PelagoDelegationRecord,
   PelagoDelegationStatus
 } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import { effectiveBotAuthority } from '../../../shared/ztc-bots/pelago-org-authority'
 import { isOrgAncestor, resolveEscalationTargetBot } from '../../../shared/ztc-bots/pelago-org-tree'
+import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
 import { BOT_ORCA_CLI } from '../bot-preamble'
 import { buildPelagoEscalationPrompt, buildPelagoReworkPrompt } from './pelago-delegation-prompts'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
@@ -65,6 +67,10 @@ export async function escalatePelagoDelegation(
   if (record && record.assigneeBotId !== input.callerBot.id) {
     throw new Error(`Delegation ${record.delegationId} is assigned to another bot.`)
   }
+  const vaultSecrets = deps.collectVaultSecrets
+    ? await deps.collectVaultSecrets().catch(() => [])
+    : []
+  const safeReason = scrubDirectToolText(input.reason, vaultSecrets)
   const severity = input.severity ?? 'blocker'
   let updated: PelagoDelegationRecord | null = record
   if (record) {
@@ -73,14 +79,14 @@ export async function escalatePelagoDelegation(
       updated =
         (await store.updateDelegation(
           record.delegationId,
-          { lastError: input.reason, lastActivityAt: now },
+          { lastError: safeReason, lastActivityAt: now },
           now,
           RECOVERABLE_DELEGATION_STATUSES
         )) ?? record
     } else {
       const transitioned = await store.updateDelegation(
         record.delegationId,
-        { status: 'escalated', lastError: input.reason, settledAt: now, lastActivityAt: now },
+        { status: 'escalated', lastError: safeReason, settledAt: now, lastActivityAt: now },
         now,
         RECOVERABLE_DELEGATION_STATUSES
       )
@@ -103,6 +109,9 @@ export async function escalatePelagoDelegation(
     : { bot: resolveEscalationTargetBot(bots, input.callerBot.id, departments), sessionId: null }
 
   deps.notifyChanged()
+  if (updated) {
+    await deps.syncDelegationBriefingCard?.(updated).catch(() => undefined)
+  }
   await deps.emitEvent({
     type: 'delegation.escalated',
     source: `bot:${input.callerBot.id}`,
@@ -113,20 +122,22 @@ export async function escalatePelagoDelegation(
       targetBotId: target.bot?.id ?? null,
       severity
     },
-    result: { ok: false, status: severity === 'warn' ? 'warn' : 'escalated', reason: input.reason }
+    result: { ok: false, status: severity === 'warn' ? 'warn' : 'escalated', reason: safeReason }
   })
 
   let suppressDirectWake = false
   if (updated && severity === 'blocker') {
-    await abortBatchSiblingsOnFailFast(deps, updated, input.reason, now)
+    await abortBatchSiblingsOnFailFast(deps, updated, safeReason, now)
     const barrierStatus = await notifyBatchBarrierIfComplete(deps, updated, now)
-    suppressDirectWake = barrierStatus === 'fired' || barrierStatus === 'already_notified'
+    suppressDirectWake =
+      barrierStatus === 'fired' ||
+      (barrierStatus === 'already_notified' && updated.revisionCount === 0)
   }
   if (target.bot && !suppressDirectWake) {
     const prompt = buildPelagoEscalationPrompt(
       input.callerBot.name,
       severity,
-      input.reason,
+      safeReason,
       updated?.delegationId ?? null
     )
     await deps.sendToBotSession(target.bot, target.sessionId, prompt)
@@ -151,14 +162,21 @@ export async function actOnPelagoDelegation(
   }
   const bots = deps.listBots()
   const departments = deps.listDepartments ? await deps.listDepartments() : undefined
-  if (
-    input.callerBot &&
-    record.issuerBotId !== input.callerBot.id &&
-    !isOrgAncestor(bots, input.callerBot.id, record.assigneeBotId, departments)
-  ) {
-    throw new Error(
-      `Only the issuing superior or owner can ${input.action} ${record.delegationId}.`
-    )
+  if (input.callerBot) {
+    const { policy } = await deps.readPolicy()
+    if (!effectiveBotAuthority(input.callerBot, policy).manageSubordinates) {
+      throw new Error(
+        `${input.callerBot.name} does not hold subordinate supervision authority to ${input.action} ${record.delegationId}.`
+      )
+    }
+    if (
+      record.issuerBotId !== input.callerBot.id &&
+      !isOrgAncestor(bots, input.callerBot.id, record.assigneeBotId, departments)
+    ) {
+      throw new Error(
+        `Only the issuing superior or owner can ${input.action} ${record.delegationId}.`
+      )
+    }
   }
 
   if (input.action === 'accept' || input.action === 'cancel') {
@@ -179,6 +197,7 @@ export async function actOnPelagoDelegation(
       await store.touchDelegationActivity(settled.parentDelegationId, now)
     }
     deps.notifyChanged()
+    await deps.syncDelegationBriefingCard?.(settled).catch(() => undefined)
     await deps.emitEvent({
       type: `delegation.${status}`,
       source: input.callerBot ? `bot:${input.callerBot.id}` : 'owner',
@@ -207,20 +226,13 @@ export async function actOnPelagoDelegation(
     const reason = `Exceeded maximum rework revisions (${record.maxRevisions}).`
     const escalated = await store.updateDelegation(
       record.delegationId,
-      {
-        status: 'escalated',
-        lastError: reason,
-        feedback: input.feedback ?? null,
-        settledAt: now,
-        lastActivityAt: now
-      },
+      { status: 'escalated', lastError: reason, feedback: input.feedback ?? null, settledAt: now, lastActivityAt: now },
       now,
       REJECTABLE_STATUSES
     )
-    if (!escalated) {
-      throw new Error(`Delegation ${record.delegationId} state changed concurrently.`)
-    }
+    if (!escalated) { throw new Error(`Delegation ${record.delegationId} state changed concurrently.`) }
     deps.notifyChanged()
+    await deps.syncDelegationBriefingCard?.(escalated).catch(() => undefined)
     await deps.emitEvent({
       type: 'delegation.escalated',
       source: input.callerBot ? `bot:${input.callerBot.id}` : 'owner',
@@ -231,59 +243,57 @@ export async function actOnPelagoDelegation(
     })
     await abortBatchSiblingsOnFailFast(deps, escalated, reason, now)
     const barrierStatus = await notifyBatchBarrierIfComplete(deps, escalated, now)
-    if (barrierStatus === 'pending' || barrierStatus === 'not_batch') {
+    if (barrierStatus !== 'fired' && !(barrierStatus === 'already_notified' && escalated.revisionCount === 0)) {
       await wakeDelegationSuperior(deps, escalated, 'escalated', reason)
     }
     return escalated
   }
 
+  const assignee = bots.find((entry) => entry.id === record.assigneeBotId)
+  if (!assignee || assignee.paused) {
+    throw new Error(`Cannot request rework on ${record.delegationId}: assignee is currently paused or unavailable.`)
+  }
   let rejected = await store.updateDelegation(
     record.delegationId,
     {
-      status: 'in_progress',
-      revisionCount: nextRevision,
-      feedback: input.feedback ?? 'Rework requested.',
-      lastError: null,
-      stallNotifiedAt: null,
-      settledAt: null,
-      lastActivityAt: now
+      status: 'in_progress', revisionCount: nextRevision, summary: null, resultJson: null,
+      feedback: input.feedback ?? 'Rework requested.', lastError: null, stallNotifiedAt: null,
+      settledAt: null, lastActivityAt: now
     },
     now,
     REJECTABLE_STATUSES
   )
-  if (!rejected) {
-    throw new Error(`Delegation ${record.delegationId} state changed concurrently.`)
-  }
-  const assignee = bots.find((entry) => entry.id === record.assigneeBotId)
-  if (assignee && !assignee.paused) {
-    const deliveredSessionId = await deps.sendToBotSession(
-      assignee,
-      record.assigneeSessionId,
-      buildPelagoReworkPrompt(
-        record.delegationId,
-        nextRevision,
-        record.maxRevisions,
-        input.feedback ?? `Please revise and resubmit via \`${BOT_ORCA_CLI} bot report\`.`
-      )
-    )
-    // Keep assigneeSessionId aligned if rework fell back from a closed session to Home Chat.
+  if (!rejected) { throw new Error(`Delegation ${record.delegationId} state changed concurrently.`) }
+  const defaultReworkHint =
+    assignee.agent === 'pelago-direct'
+      ? 'Please revise and resubmit via the native `delegation_report` tool.'
+      : `Please revise and resubmit via \`${BOT_ORCA_CLI} bot report\`.`
+  let deliveryError: unknown = null
+  try {
+    const prompt = buildPelagoReworkPrompt(record.delegationId, nextRevision, record.maxRevisions, input.feedback ?? defaultReworkHint)
+    const deliveredSessionId = await deps.sendToBotSession(assignee, record.assigneeSessionId, prompt)
     if (deliveredSessionId && deliveredSessionId !== rejected.assigneeSessionId) {
-      rejected =
-        (await store.updateDelegation(
-          rejected.delegationId,
-          { assigneeSessionId: deliveredSessionId, lastActivityAt: now },
-          now
-        )) ?? rejected
+      rejected = (await store.updateDelegation(rejected.delegationId, { assigneeSessionId: deliveredSessionId, lastActivityAt: now }, now)) ?? rejected
     }
+  } catch (error) {
+    deliveryError = error
+    const errText = error instanceof Error ? error.message.slice(0, 600) : String(error).slice(0, 600)
+    rejected = (await store.updateDelegation(
+      rejected.delegationId,
+      { status: 'failed', lastError: `Failed to deliver rework prompt: ${errText}`, settledAt: now, lastActivityAt: now },
+      now
+    )) ?? rejected
   }
   deps.notifyChanged()
+  await deps.syncDelegationBriefingCard?.(rejected).catch(() => undefined)
   await deps.emitEvent({
-    type: 'delegation.rejected',
+    type: deliveryError ? 'delegation.failed' : 'delegation.rejected',
     source: input.callerBot ? `bot:${input.callerBot.id}` : 'owner',
     subject: rejected.delegationId,
     actorBotId: input.callerBot?.id,
     payload: { delegationId: rejected.delegationId, revisionCount: nextRevision },
-    result: { status: 'in_progress', revisionCount: nextRevision }
+    result: { status: rejected.status, revisionCount: nextRevision }
   })
+  if (deliveryError) { throw deliveryError }
   return rejected
 }

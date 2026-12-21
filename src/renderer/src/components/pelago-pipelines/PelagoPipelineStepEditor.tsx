@@ -1,11 +1,14 @@
 // Connected Vertical Step Spine editors for Agent Step, Parallel Fan-Out, Maker-Checker Loop, and Gate nodes.
-import { ArrowDown, ArrowUp, GitFork, Plus, ShieldCheck, Trash2, User } from 'lucide-react'
+import { ArrowDown, ArrowUp, GitFork, ListOrdered, Plus, ShieldCheck, Trash2, User } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useTranslate } from '@/i18n/use-translate'
 import type { Bot } from '../../../../shared/bot-types'
-import type { PelagoPipelineNode } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
+import {
+  PELAGO_MAX_PARALLEL_BRANCHES,
+  type PelagoPipelineNode
+} from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 import {
   PelagoPipelineRemoteStepCard,
   PelagoPipelineSubpipelineCard,
@@ -15,6 +18,10 @@ import { PelagoPipelineAgentStepFields } from './PelagoPipelineAgentStepFields'
 import { PelagoPipelineBranchCard } from './PelagoPipelineBranchCard'
 import { PelagoPipelineGateFields } from './PelagoPipelineGateFields'
 import { PelagoPipelineLoopCard } from './PelagoPipelineLoopCard'
+import {
+  PelagoPipelineAddChildMenu,
+  PelagoPipelineNodeIdEditor
+} from './PelagoPipelineNodeControls'
 import { createDefaultAgentStep, reorderList } from './pelago-pipeline-step-helpers'
 
 export { createDefaultAgentStep, nextPelagoNodeId } from './pelago-pipeline-step-helpers'
@@ -25,6 +32,8 @@ export function PelagoPipelineStepEditor({
   total,
   bots,
   composerContext,
+  depth = 1,
+  allNodeIds,
   insideLoop = false,
   canRemove,
   onChange,
@@ -36,6 +45,8 @@ export function PelagoPipelineStepEditor({
   total: number
   bots: readonly Bot[]
   composerContext?: PelagoPipelineComposerContext
+  depth?: number
+  allNodeIds?: ReadonlySet<string>
   insideLoop?: boolean
   canRemove?: boolean
   onChange: (next: PelagoPipelineNode) => void
@@ -43,6 +54,11 @@ export function PelagoPipelineStepEditor({
   onRemove: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const keyFor = (id: string): string => composerContext?.getNodeKey?.(id) ?? id
+  const renameCurrentNode = (nextId: string) => {
+    composerContext?.renameNodeKey?.(node.id, nextId)
+    onChange({ ...node, id: nextId })
+  }
 
   const headerControls = (
     <div className="flex shrink-0 items-center gap-0.5">
@@ -82,7 +98,7 @@ export function PelagoPipelineStepEditor({
 
   if (node.kind === 'gate_step') {
     return (
-      <div className="flex flex-col gap-2 rounded-xl border bg-card p-3 shadow-xs">
+      <div className="flex min-w-0 flex-col gap-2 rounded-xl border bg-card p-3 shadow-xs">
         <div className="flex items-center gap-2">
           <Badge variant="outline">
             <span className="font-mono tabular-nums">{index + 1}</span>
@@ -97,6 +113,11 @@ export function PelagoPipelineStepEditor({
           />
           {headerControls}
         </div>
+        <PelagoPipelineNodeIdEditor
+          nodeId={node.id}
+          allNodeIds={allNodeIds}
+          onRename={renameCurrentNode}
+        />
         <PelagoPipelineGateFields node={node} insideLoop={insideLoop} onChange={onChange} />
       </div>
     )
@@ -104,7 +125,7 @@ export function PelagoPipelineStepEditor({
 
   if (node.kind === 'parallel') {
     return (
-      <div className="flex flex-col gap-2.5 rounded-xl border border-border bg-card p-3 shadow-xs">
+      <div className="flex min-w-0 flex-col gap-2.5 rounded-xl border border-border bg-card p-3 shadow-xs">
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="outline">
             <span className="font-mono tabular-nums">{index + 1}</span>
@@ -124,15 +145,22 @@ export function PelagoPipelineStepEditor({
           </Badge>
           {headerControls}
         </div>
+        <PelagoPipelineNodeIdEditor
+          nodeId={node.id}
+          allNodeIds={allNodeIds}
+          onRename={renameCurrentNode}
+        />
         <div className="grid grid-cols-1 gap-2 @xl:grid-cols-2">
           {node.branches.map((branch, bIdx) => (
             <PelagoPipelineStepEditor
-              key={branch.id}
+              key={keyFor(branch.id)}
               node={branch}
               index={bIdx}
               total={node.branches.length}
               bots={bots}
               composerContext={composerContext}
+              depth={depth + 1}
+              allNodeIds={allNodeIds}
               insideLoop={insideLoop}
               onChange={(updated) =>
                 onChange({
@@ -150,24 +178,33 @@ export function PelagoPipelineStepEditor({
             />
           ))}
         </div>
-        {node.branches.length < 5 ? (
-          <Button
-            size="xs"
-            variant="outline"
-            className="self-start"
-            onClick={() =>
-              onChange({
-                ...node,
-                branches: [
-                  ...node.branches,
-                  createDefaultAgentStep(node.branches.length + 1, '$chief', t)
-                ]
-              })
-            }
-          >
-            <Plus className="size-3" aria-hidden />
-            {t('pelago.pipelines.addBranch', 'Add Branch')}
-          </Button>
+        {node.branches.length < PELAGO_MAX_PARALLEL_BRANCHES ? (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button
+              size="xs"
+              variant="outline"
+              onClick={() =>
+                onChange({
+                  ...node,
+                  branches: [
+                    ...node.branches,
+                    createDefaultAgentStep(node.branches.length + 1, '$chief', t)
+                  ]
+                })
+              }
+            >
+              <Plus className="size-3" aria-hidden />
+              {t('pelago.pipelines.addBranch', 'Add Branch')}
+            </Button>
+            <PelagoPipelineAddChildMenu
+              depth={depth}
+              nextIndex={node.branches.length + 1}
+              insideLoop={insideLoop}
+              label={t('pelago.pipelines.addNestedBranch', 'Add Nested Branch…')}
+              variant="ghost"
+              onAdd={(child) => onChange({ ...node, branches: [...node.branches, child] })}
+            />
+          </div>
         ) : null}
       </div>
     )
@@ -179,16 +216,21 @@ export function PelagoPipelineStepEditor({
         node={node}
         index={index}
         bots={bots}
+        depth={depth}
+        allNodeIds={allNodeIds}
         headerControls={headerControls}
+        onRenameId={renameCurrentNode}
         onChange={onChange}
         renderChild={(child, cIdx, childTotal, cb) => (
           <PelagoPipelineStepEditor
-            key={child.id}
+            key={keyFor(child.id)}
             node={child}
             index={cIdx}
             total={childTotal}
             bots={bots}
             composerContext={composerContext}
+            depth={depth + 1}
+            allNodeIds={allNodeIds}
             insideLoop
             {...cb}
           />
@@ -202,17 +244,23 @@ export function PelagoPipelineStepEditor({
       <PelagoPipelineBranchCard
         node={node}
         index={index}
+        depth={depth}
+        allNodeIds={allNodeIds}
+        insideLoop={insideLoop}
         headerControls={headerControls}
+        onRenameId={renameCurrentNode}
         createDefaultStep={(stepIdx) => createDefaultAgentStep(stepIdx, '$chief', t)}
         onChange={onChange}
         renderChild={(child, cIdx, childTotal, cb) => (
           <PelagoPipelineStepEditor
-            key={child.id}
+            key={keyFor(child.id)}
             node={child}
             index={cIdx}
             total={childTotal}
             bots={bots}
             composerContext={composerContext}
+            depth={depth + 1}
+            allNodeIds={allNodeIds}
             insideLoop={insideLoop}
             {...cb}
           />
@@ -225,6 +273,7 @@ export function PelagoPipelineStepEditor({
       <PelagoPipelineSubpipelineCard
         node={node}
         index={index}
+        allNodeIds={allNodeIds}
         headerControls={headerControls}
         composerContext={composerContext}
         onChange={onChange}
@@ -236,6 +285,7 @@ export function PelagoPipelineStepEditor({
       <PelagoPipelineRemoteStepCard
         node={node}
         index={index}
+        allNodeIds={allNodeIds}
         headerControls={headerControls}
         composerContext={composerContext}
         onChange={onChange}
@@ -245,32 +295,64 @@ export function PelagoPipelineStepEditor({
 
   if (node.kind === 'sequence') {
     return (
-      <div className="flex flex-col gap-2 rounded-xl border bg-card p-3">
-        {node.steps.map((s, sIdx) => (
-          <PelagoPipelineStepEditor
-            key={s.id}
-            node={s}
-            index={sIdx}
-            total={node.steps.length}
-            bots={bots}
-            composerContext={composerContext}
-            insideLoop={insideLoop}
-            onChange={(updated) =>
-              onChange({ ...node, steps: node.steps.map((it, i) => (i === sIdx ? updated : it)) })
-            }
-            onMove={(delta) => onChange({ ...node, steps: reorderList(node.steps, sIdx, delta) })}
-            onRemove={() =>
-              node.steps.length > 1 &&
-              onChange({ ...node, steps: node.steps.filter((_, i) => i !== sIdx) })
-            }
+      <div className="flex min-w-0 flex-col gap-2 rounded-xl border bg-card p-3 shadow-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="outline">
+            <span className="font-mono tabular-nums">{index + 1}</span>
+          </Badge>
+          <ListOrdered className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+          <Input
+            variant="name"
+            density="compact"
+            className="h-7 min-w-32 flex-1"
+            value={node.title ?? ''}
+            placeholder={t('pelago.pipelines.newSequenceTitle', 'Step Sequence')}
+            onChange={(e) => onChange({ ...node, title: e.target.value || undefined })}
           />
-        ))}
+          {headerControls}
+        </div>
+        <PelagoPipelineNodeIdEditor
+          nodeId={node.id}
+          allNodeIds={allNodeIds}
+          onRename={renameCurrentNode}
+        />
+        <div className="flex flex-col gap-2 border-l-2 border-border pl-3">
+          {node.steps.map((s, sIdx) => (
+            <PelagoPipelineStepEditor
+              key={keyFor(s.id)}
+              node={s}
+              index={sIdx}
+              total={node.steps.length}
+              bots={bots}
+              composerContext={composerContext}
+              depth={depth + 1}
+              allNodeIds={allNodeIds}
+              insideLoop={insideLoop}
+              onChange={(updated) =>
+                onChange({ ...node, steps: node.steps.map((it, i) => (i === sIdx ? updated : it)) })
+              }
+              onMove={(delta) => onChange({ ...node, steps: reorderList(node.steps, sIdx, delta) })}
+              onRemove={() =>
+                node.steps.length > 1 &&
+                onChange({ ...node, steps: node.steps.filter((_, i) => i !== sIdx) })
+              }
+            />
+          ))}
+        </div>
+        <div className="pl-3">
+          <PelagoPipelineAddChildMenu
+            depth={depth}
+            nextIndex={node.steps.length + 1}
+            insideLoop={insideLoop}
+            onAdd={(child) => onChange({ ...node, steps: [...node.steps, child] })}
+          />
+        </div>
       </div>
     )
   }
 
   return (
-    <div className="flex flex-col gap-2.5 rounded-xl border bg-card p-3 shadow-xs">
+    <div className="flex min-w-0 flex-col gap-2.5 rounded-xl border bg-card p-3 shadow-xs">
       <div className="flex items-center gap-2">
         <Badge variant="outline">
           <span className="font-mono tabular-nums">{index + 1}</span>
@@ -285,6 +367,11 @@ export function PelagoPipelineStepEditor({
         />
         {headerControls}
       </div>
+      <PelagoPipelineNodeIdEditor
+        nodeId={node.id}
+        allNodeIds={allNodeIds}
+        onRename={renameCurrentNode}
+      />
       <PelagoPipelineAgentStepFields node={node} bots={bots} onChange={onChange} />
     </div>
   )

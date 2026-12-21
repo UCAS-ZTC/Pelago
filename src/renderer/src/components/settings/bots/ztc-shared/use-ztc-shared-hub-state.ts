@@ -98,7 +98,8 @@ export function useZtcSharedHubState({ hostId, stableTarget, targetKey, offline 
               return
             }
             const draft = soulDrafts.get(key)
-            const conflict = draft && draft.text !== hub.soul && draft.soul !== hub.soul
+            // Ignore self-triggered refresh notifications while our own save IPC is still in flight.
+            const conflict = draft && !pendingSoulSaves.has(key) && draft.text !== hub.soul && draft.soul !== hub.soul
             const next = conflict
               ? { ...hub, soul: draft.soul, soulSignature: draft.soulSignature }
               : hub

@@ -253,7 +253,7 @@ describe('[P0-8] Plan A Settings Alignment across Accounts, Stats, Agents, Chat,
       />
     )
 
-    expect(screen.getByText(/Pelago Model Fabric & API Keys/i)).toBeTruthy()
+    expect(screen.getByText(/Pelago Model Routing Center & API Keys/i)).toBeTruthy()
     expect(screen.getByRole('button', { name: /Open Model Routing/i })).toBeTruthy()
     expect(screen.getByText(/External CLI & IDE accounts are hidden/i)).toBeTruthy()
     expect(screen.queryByTestId('claude-accounts-section')).toBeNull()
@@ -309,7 +309,9 @@ describe('[P0-8] Plan A Settings Alignment across Accounts, Stats, Agents, Chat,
     expect(optedInTitles.has(getClaudeSubagentNavigationTitle())).toBe(true)
 
     const planAAccounts = buildPlanAAccountsSearchEntries([])
-    expect(planAAccounts.map((entry) => entry.title)).toEqual(['Pelago Model Fabric & API Keys'])
+    expect(planAAccounts.map((entry) => entry.title)).toEqual([
+      'Pelago Model Routing Center & API Keys'
+    ])
 
     const claudeAccounts = buildPlanAAccountsSearchEntries(['claude'])
     expect(claudeAccounts.some((entry) => /claude/i.test(entry.title))).toBe(true)

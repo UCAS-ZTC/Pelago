@@ -256,7 +256,17 @@ export function PelagoPipelineCard({
           )}
           {missingStep ? (
             <span className="text-foreground">
-              {t('pelago.pipelines.unstaffedStep', 'Edit “{{step}}” to assign an active employee before running.', { step: missingStep })}
+              {bots.length === 0
+                ? t(
+                    'pelago.pipelines.noEmployeesToRun',
+                    'Hire an active employee before running “{{step}}”.',
+                    { step: missingStep }
+                  )
+                : t(
+                    'pelago.pipelines.unstaffedStep',
+                    'Edit “{{step}}” to assign an active employee before running.',
+                    { step: missingStep }
+                  )}
             </span>
           ) : null}
           {pipeline.maxTotalCostUsd !== null ? (

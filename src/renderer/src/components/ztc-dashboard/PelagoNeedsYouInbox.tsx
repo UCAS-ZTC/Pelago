@@ -9,9 +9,14 @@ import { useTranslate } from '@/i18n/use-translate'
 import { reviewAccessRequest } from '@/lib/bot-access-requests'
 import { openBotHomeTab } from '@/lib/bot-catalog'
 import { runWithFinally } from '@/lib/run-with-finally'
+import { openWorktreeDiffInEngineeringMode } from '@/pelago-shell/pelago-engineering-review-jump'
 import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-core'
 import type { Bot } from '../../../../shared/bot-types'
-import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  type ExecutionHostId
+} from '../../../../shared/execution-host/execution-host'
+import type { PelagoCodeDeliverySummary } from '../../../../shared/ztc-bots/pelago-code-delivery-contract'
 import {
   actOnPelagoDelegationRpc,
   decidePelagoProposal,
@@ -57,6 +62,7 @@ export function PelagoNeedsYouInbox({
   const [filter, setFilter] = useState<InboxFilter>('all')
   const [selectedIdx, setSelectedIdx] = useState(0)
   const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(() => new Set())
+  const busyIdsRef = useRef<Set<string>>(new Set())
   const mountedRef = useRef(true)
 
   useEffect(() => {
@@ -103,18 +109,15 @@ export function PelagoNeedsYouInbox({
   const safeIdx = filtered.length === 0 ? 0 : Math.min(selectedIdx, filtered.length - 1)
 
   const markBusy = (id: string, busy: boolean) => {
+    if (busy) {
+      busyIdsRef.current.add(id)
+    } else {
+      busyIdsRef.current.delete(id)
+    }
     if (!mountedRef.current) {
       return
     }
-    setBusyIds((prev) => {
-      const next = new Set(prev)
-      if (busy) {
-        next.add(id)
-      } else {
-        next.delete(id)
-      }
-      return next
-    })
+    setBusyIds(new Set(busyIdsRef.current))
   }
 
   const selectFilter = (next: InboxFilter) => {
@@ -124,6 +127,9 @@ export function PelagoNeedsYouInbox({
 
   const decideProposal = async (proposalId: string, decision: 'approved' | 'rejected') => {
     const key = `approval:${proposalId}`
+    if (busyIdsRef.current.has(key)) {
+      return
+    }
     markBusy(key, true)
     await runWithFinally(
       async () => {
@@ -145,8 +151,40 @@ export function PelagoNeedsYouInbox({
     )
   }
 
+  const reviewCodeDelivery = async (
+    itemId: string,
+    codeDelivery: PelagoCodeDeliverySummary,
+    assigneeBotId: string
+  ) => {
+    if (busyIdsRef.current.has(itemId)) {
+      return
+    }
+    markBusy(itemId, true)
+    await runWithFinally(
+      async () => {
+        const opened = await openWorktreeDiffInEngineeringMode({
+          codeDelivery,
+          hostId,
+          bindBotId: assigneeBotId
+        }).catch(() => false)
+        if (!opened) {
+          toast.error(
+            t(
+              'pelago.org.delegation.reviewInEngineeringFailed',
+              'Could not open that code branch in Engineering Mode — the worktree may have been removed.'
+            )
+          )
+        }
+      },
+      () => markBusy(itemId, false)
+    )
+  }
+
   const acceptDelegation = async (delegationId: string) => {
     const key = `delegation:${delegationId}`
+    if (busyIdsRef.current.has(key)) {
+      return
+    }
     markBusy(key, true)
     await runWithFinally(
       async () => {
@@ -248,7 +286,7 @@ export function PelagoNeedsYouInbox({
         }
       >
         <div className="flex min-w-0 items-center gap-2">
-          <CheckCircle2 className="size-3.5 shrink-0 text-ztc-chart-2" />
+          <CheckCircle2 className="size-3.5 shrink-0 text-status-success" />
           <span className="leading-snug">
             {t(
               'ztc.home.inbox.allClear',
@@ -278,9 +316,11 @@ export function PelagoNeedsYouInbox({
             {t('ztc.home.inbox.title', 'Needs You')}
           </span>
           <Badge variant="default">{items.length}</Badge>
-          <span className="hidden text-2xs text-muted-foreground sm:inline">
-            {t('ztc.home.inbox.keyboardHint', '↑/↓ select · Enter open')}
-          </span>
+          {!bentoCompanion ? (
+            <span className="hidden text-2xs text-muted-foreground sm:inline">
+              {t('ztc.home.inbox.keyboardHint', '↑/↓ select · Enter open')}
+            </span>
+          ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-1">
           <Button
@@ -344,6 +384,7 @@ export function PelagoNeedsYouInbox({
             item={item}
             selected={idx === safeIdx}
             busy={busyIds.has(item.id)}
+            canOpenEngineeringReview={hostId === LOCAL_EXECUTION_HOST_ID}
             onFocusRow={() => setSelectedIdx(idx)}
             onActivate={() => {
               setSelectedIdx(idx)
@@ -351,6 +392,9 @@ export function PelagoNeedsYouInbox({
             }}
             onDecideProposal={(id, decision) => void decideProposal(id, decision)}
             onAcceptDelegation={(id) => void acceptDelegation(id)}
+            onReviewCodeDelivery={(delivery, botId) =>
+              void reviewCodeDelivery(item.id, delivery, botId)
+            }
           />
         ))}
       </ul>

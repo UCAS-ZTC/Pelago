@@ -23,34 +23,14 @@ export function insertPipelineRun(db: SyncDatabase, run: PelagoPipelineRun): Pel
       error_message, total_cost_usd, started_at, updated_at, settled_at, created_at
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
-    run.runId,
-    run.pipelineId,
-    run.pipelineVersion,
-    run.pipelineName,
-    run.status,
-    run.pausedReason,
-    run.pauseRequested ? 1 : 0,
-    run.triggerKind,
-    run.provenance,
-    run.actsForOwner ? 1 : 0,
-    run.initiatedByBotId,
-    run.correlationId,
-    run.parentRunId,
-    run.pipelineDepth,
-    run.dryRunSinks ? 1 : 0,
-    JSON.stringify(run.modelOverrides),
-    run.worktreeId,
-    JSON.stringify(run.input),
-    JSON.stringify(run.state),
-    JSON.stringify(run.cursor),
-    JSON.stringify(run.artifactIds),
-    run.output ? JSON.stringify(run.output) : null,
-    run.errorMessage,
-    run.totalCostUsd,
-    run.startedAt,
-    run.updatedAt,
-    run.settledAt,
-    run.createdAt
+    run.runId, run.pipelineId, run.pipelineVersion, run.pipelineName, run.status,
+    run.pausedReason, run.pauseRequested ? 1 : 0, run.triggerKind, run.provenance,
+    run.actsForOwner ? 1 : 0, run.initiatedByBotId, run.correlationId, run.parentRunId,
+    run.pipelineDepth, run.dryRunSinks ? 1 : 0, JSON.stringify(run.modelOverrides),
+    run.worktreeId, JSON.stringify(run.input), JSON.stringify(run.state),
+    JSON.stringify(run.cursor), JSON.stringify(run.artifactIds),
+    run.output ? JSON.stringify(run.output) : null, run.errorMessage, run.totalCostUsd,
+    run.startedAt, run.updatedAt, run.settledAt, run.createdAt
   )
   return run
 }
@@ -182,9 +162,9 @@ export function upsertStepExecution(
     `INSERT INTO pipeline_step_executions (
       step_exec_id, run_id, node_id, node_title, node_kind, iteration, attempt,
       status, execution_mode, bot_id, model_used, delegation_id, session_id,
-      input_json, output_json, artifact_ids_json, verification_json, gate_result_json,
+      input_json, rendered_prompt, output_json, artifact_ids_json, verification_json, gate_result_json,
       feedback, error_message, cost_usd, usage_json, started_at, finished_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(step_exec_id) DO UPDATE SET
       attempt = excluded.attempt,
       status = excluded.status,
@@ -193,6 +173,7 @@ export function upsertStepExecution(
       model_used = excluded.model_used,
       delegation_id = excluded.delegation_id,
       session_id = excluded.session_id,
+      rendered_prompt = COALESCE(excluded.rendered_prompt, pipeline_step_executions.rendered_prompt),
       output_json = excluded.output_json,
       artifact_ids_json = excluded.artifact_ids_json,
       verification_json = excluded.verification_json,
@@ -219,6 +200,7 @@ export function upsertStepExecution(
     step.delegationId,
     step.sessionId,
     step.input ? JSON.stringify(step.input) : null,
+    step.renderedPrompt ?? null,
     step.output ? JSON.stringify(step.output) : null,
     JSON.stringify(step.artifactIds),
     step.verification ? JSON.stringify(step.verification) : null,
@@ -263,6 +245,9 @@ export function casUpdateStepExecution(
   }
   if (patch.sessionId !== undefined) {
     push('session_id', patch.sessionId)
+  }
+  if (patch.renderedPrompt !== undefined) {
+    push('rendered_prompt', patch.renderedPrompt)
   }
   if (patch.output !== undefined) {
     push('output_json', patch.output ? JSON.stringify(patch.output) : null)

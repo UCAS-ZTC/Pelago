@@ -1,5 +1,5 @@
 import { View } from 'react-native'
-import { CornerDownRight, Pause } from 'lucide-react-native'
+import { CornerDownRight, Info, Layers, Pause } from 'lucide-react-native'
 import type { BotGroupMessage } from '../../../src/shared/bots/bot-group'
 import {
   botGroupPeerLine,
@@ -34,6 +34,44 @@ function peerLineText(t: Translate, line: BotGroupPeerLine): string {
         'Paused after {{count}} hand-offs. Reply to continue.',
         line
       )
+    case 'synthesis': {
+      const sources = line.sources.join(', ')
+      return sources
+        ? t('bots.groups.peerSynthesisFrom', '{{bot}} synthesized outputs from {{sources}}', {
+            bot: line.bot,
+            sources
+          })
+        : t('bots.groups.peerSynthesis', '{{bot}} synthesized team outputs', { bot: line.bot })
+    }
+    case 'notice': {
+      const targets = line.targets.join(', ')
+      if (line.reason === 'hop_limit') {
+        return t(
+          'bots.groups.handoffNoticeHopLimit',
+          'Automated relay limit reached ({{maxHops}} hops): {{speaker}} mentioned {{targets}}, not woken automatically. Reply to continue.',
+          { speaker: line.speaker, targets, maxHops: line.maxHops ?? 3 }
+        )
+      }
+      if (line.reason === 'synthesis_locked') {
+        return t(
+          'bots.groups.handoffNoticeSynthesisLocked',
+          'Final synthesis turn locked: {{speaker}} mentioned {{targets}} without starting another relay. Reply to dispatch further.',
+          { speaker: line.speaker, targets }
+        )
+      }
+      if (line.reason === 'member_paused') {
+        return t(
+          'bots.groups.handoffNoticeMemberPaused',
+          'Employee paused: {{speaker}} mentioned {{targets}}, not woken automatically.',
+          { speaker: line.speaker, targets }
+        )
+      }
+      return t(
+        'bots.groups.handoffNoticeLoopBlocked',
+        'Loop guard active: {{speaker}} mentioned {{targets}}, who already participated in this request.',
+        { speaker: line.speaker, targets }
+      )
+    }
   }
 }
 
@@ -52,7 +90,10 @@ function marked(line: BotGroupPeerLine): BotGroupPeerLine {
     case 'followed':
     case 'items':
       return { ...line, bot: mark(line.bot) }
+    case 'synthesis':
+      return { ...line, bot: mark(line.bot) }
     case 'paused':
+    case 'notice':
       return line
   }
 }
@@ -65,14 +106,21 @@ export function MobileBotGroupPeerRequestLine({ message }: { message: BotGroupMe
   const line = botGroupPeerLine(message)
   const parts = peerLineText(t, marked(line)).split(MARK)
   const [before, first, between, second, after] = parts
-  const Icon = line.kind === 'paused' ? Pause : CornerDownRight
+  const Icon =
+    line.kind === 'paused'
+      ? Pause
+      : line.kind === 'synthesis'
+        ? Layers
+        : line.kind === 'notice'
+          ? Info
+          : CornerDownRight
   return (
     <View style={messageStyles.row}>
       <MobileNativeChatEventRow
         icon={<Icon size={14} color={colors.textMuted} strokeWidth={2} />}
         label={parts.join('')}
         fontScale={1}
-        wordsLines={2}
+        wordsLines={line.kind === 'notice' ? 3 : 2}
       >
         {/* Words, a name, words, a name, words: at most two names, in whatever order the language puts them. */}
         {before}

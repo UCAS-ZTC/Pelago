@@ -191,7 +191,11 @@ export function PelagoOrgSearchJumpBar({
             } else if (event.key === 'ArrowUp') {
               event.preventDefault()
               setActiveIndex((idx) => (idx - 1 + matches.length) % matches.length)
-            } else if (event.key === 'Enter') {
+            } else if (
+              event.key === 'Enter' &&
+              !event.nativeEvent.isComposing &&
+              event.keyCode !== 229
+            ) {
               event.preventDefault()
               const chosen = matches[safeIndex]
               if (chosen) {

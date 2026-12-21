@@ -348,7 +348,7 @@ export function AgentSessionContinuationDialog({
             <DialogError>
               {t(
                 'pelago.modelFabric.requiresChatSurface',
-                'Custom Model Fabric routing requires native chat mode on this host.'
+                'Custom Model Routing Center routing requires native chat mode on this host.'
               )}
             </DialogError>
           ) : null}

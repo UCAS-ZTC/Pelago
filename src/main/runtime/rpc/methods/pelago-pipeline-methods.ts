@@ -9,6 +9,7 @@ import {
   PelagoPipelineUpsertParams
 } from '../../../../shared/ztc-bots/pelago-pipeline-rpc-params'
 import { authorizePelagoGovernance } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
+import { isPipelineAuthorizedForBot } from '../../../bots/pelago-pipelines/pelago-pipeline-bot-auth'
 import { PELAGO_MAX_SCHEDULED_PIPELINES } from '../../../bots/pelago-pipelines/pelago-pipeline-scheduler'
 import {
   analyzePipelineSecurityScope,
@@ -27,7 +28,8 @@ function redactPipelineForRestrictedBot(def: PelagoPipelineDefinition): PelagoPi
   return {
     ...def,
     defaultState: {},
-    ...(def.schedule ? { schedule: { ...def.schedule, input: undefined } } : {})
+    defaultWorktreeId: null,
+    ...(def.schedule ? { schedule: { ...def.schedule, input: undefined, worktreeId: null } } : {})
   }
 }
 
@@ -82,14 +84,32 @@ export const PELAGO_PIPELINE_METHODS = [
       if (caller.isOwner) {
         return { pipelines }
       }
-      const defaults = await readZtcSharedDefaults().catch(() => null)
-      const auth = caller.callerBot
-        ? effectiveBotAuthority(caller.callerBot, defaults?.governancePolicy ?? 'balanced')
-        : null
+      if (!caller.actsForOwner || !caller.callerBot || caller.callerBot.paused) {
+        return { pipelines: [] }
+      }
+      const [defaults, allDefs, departments] = await Promise.all([
+        readZtcSharedDefaults().catch(() => null),
+        context.runtime.pelagoPipelines.listDefinitions(false),
+        context.runtime.pelagoOrg.listDepartments().catch(() => [])
+      ])
+      const auth = effectiveBotAuthority(caller.callerBot, defaults?.governancePolicy ?? 'approval')
+      if (auth.manageEventRules) {
+        return { pipelines }
+      }
+      const bots = context.runtime.bots.list()
       return {
-        pipelines: auth?.manageEventRules
-          ? pipelines
-          : pipelines.map(redactPipelineForRestrictedBot)
+        pipelines: pipelines
+          .filter((def) =>
+            isPipelineAuthorizedForBot({
+              callerBot: caller.callerBot!,
+              def,
+              scope: analyzePipelineSecurityScope(allDefs, def.rootNode, def.pipelineId),
+              bots,
+              departments,
+              manageEventRules: false
+            })
+          )
+          .map(redactPipelineForRestrictedBot)
       }
     }
   }),
@@ -104,12 +124,28 @@ export const PELAGO_PIPELINE_METHODS = [
       if (!pipeline || caller.isOwner) {
         return { pipeline }
       }
-      const defaults = await readZtcSharedDefaults().catch(() => null)
-      const auth = caller.callerBot
-        ? effectiveBotAuthority(caller.callerBot, defaults?.governancePolicy ?? 'balanced')
-        : null
+      if (!caller.actsForOwner || !caller.callerBot || caller.callerBot.paused) {
+        return { pipeline: null }
+      }
+      const [defaults, allDefs, departments] = await Promise.all([
+        readZtcSharedDefaults().catch(() => null),
+        context.runtime.pelagoPipelines.listDefinitions(false),
+        context.runtime.pelagoOrg.listDepartments().catch(() => [])
+      ])
+      const auth = effectiveBotAuthority(caller.callerBot, defaults?.governancePolicy ?? 'approval')
+      if (auth.manageEventRules) {
+        return { pipeline }
+      }
+      const allowed = isPipelineAuthorizedForBot({
+        callerBot: caller.callerBot,
+        def: pipeline,
+        scope: analyzePipelineSecurityScope(allDefs, pipeline.rootNode, pipeline.pipelineId),
+        bots: context.runtime.bots.list(),
+        departments,
+        manageEventRules: false
+      })
       return {
-        pipeline: auth?.manageEventRules ? pipeline : redactPipelineForRestrictedBot(pipeline)
+        pipeline: allowed ? redactPipelineForRestrictedBot(pipeline) : null
       }
     }
   }),
@@ -191,6 +227,10 @@ export const PELAGO_PIPELINE_METHODS = [
         params.description === null || params.description === ''
           ? null
           : (params.description ?? existing?.description ?? null)
+      const nextDefaultWorktreeId =
+        params.defaultWorktreeId !== undefined
+          ? params.defaultWorktreeId
+          : (existing?.defaultWorktreeId ?? null)
       const definition: PelagoPipelineDefinition = {
         pipelineId,
         name: params.name,
@@ -199,6 +239,7 @@ export const PELAGO_PIPELINE_METHODS = [
         enabled: params.enabled ?? existing?.enabled ?? true,
         rootNode: params.rootNode,
         defaultState: params.defaultState ?? existing?.defaultState ?? {},
+        defaultWorktreeId: nextDefaultWorktreeId,
         schedule: nextSchedule,
         maxTotalCostUsd:
           params.maxTotalCostUsd !== undefined

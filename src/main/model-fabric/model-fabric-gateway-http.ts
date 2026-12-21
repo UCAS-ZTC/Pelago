@@ -70,7 +70,7 @@ export function bindLoopbackGatewayServer(params: {
         server.closeAllConnections()
         server.close()
         params.onStartupError()
-        reject(new Error('Model Fabric gateway closed during startup.'))
+        reject(new Error('Model Routing Center gateway closed during startup.'))
         return
       }
       const addr = server.address()

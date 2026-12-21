@@ -12,7 +12,8 @@ export const NOT_A_REGULAR_FILE_MESSAGE = 'Not a regular file'
 
 // O_NONBLOCK prevents FIFO-open hangs; regular files ignore it and Windows omits it.
 export const LOCAL_READ_OPEN_FLAGS = constants.O_RDONLY | (constants.O_NONBLOCK ?? 0)
-const LOCAL_WRITE_PROBE_FLAGS = constants.O_WRONLY | (constants.O_NONBLOCK ?? 0)
+const LOCAL_WRITE_PROBE_FLAGS =
+  constants.O_WRONLY | (constants.O_NONBLOCK ?? 0) | (constants.O_NOFOLLOW ?? 0)
 const READ_CHUNK_BYTES = 1024 * 1024
 
 export class FileTooLargeError extends Error {}

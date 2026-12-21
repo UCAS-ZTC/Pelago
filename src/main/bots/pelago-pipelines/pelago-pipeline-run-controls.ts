@@ -142,10 +142,15 @@ export async function decidePipelineGate(
   if (expired) {
     throw new Error('Human approval gate timed out and the run has failed.')
   }
-  const stepExecId = run.cursor.pendingGateStepExecId
-  const prevProposalId = run.cursor.pendingApprovalProposalId
-  const def = await store.getDefinition(run.pipelineId)
-  const nextCursor = structuredClone(run.cursor)
+  await ctx.awaitInactiveRun(runId)
+  const freshRun = (await store.getRun(runId)) ?? run
+  if (freshRun.status !== 'input-required') {
+    return freshRun
+  }
+  const stepExecId = freshRun.cursor.pendingGateStepExecId
+  const prevProposalId = freshRun.cursor.pendingApprovalProposalId
+  const def = await store.getDefinition(freshRun.pipelineId)
+  const nextCursor = structuredClone(freshRun.cursor)
 
   if (stepExecId) {
     const step = await store.getStepExecution(stepExecId)
@@ -189,9 +194,8 @@ export async function decidePipelineGate(
 
   if (decision === 'approved') {
     if (!def) {
-      throw new Error(`Pipeline definition ${run.pipelineId} not found.`)
+      throw new Error(`Pipeline definition ${freshRun.pipelineId} not found.`)
     }
-    await ctx.awaitInactiveRun(runId)
     const claimed = await ctx.withAdmitLock(async () => {
       await assertPipelineConcurrencyForResume(store, def)
       return (
@@ -202,14 +206,14 @@ export async function decidePipelineGate(
             pausedReason: null,
             pauseRequested: false,
             cursor: finalCursor,
-            startedAt: run.startedAt ?? ts,
+            startedAt: freshRun.startedAt ?? ts,
             updatedAt: ts
           },
           event: {
             eventId: `ptraj_${randomUUID().slice(0, 12)}`,
             runId,
             stepExecId: stepExecId ?? null,
-            nodeId: run.cursor.pendingGateNodeId ?? run.cursor.activeNodeId ?? null,
+            nodeId: freshRun.cursor.pendingGateNodeId ?? freshRun.cursor.activeNodeId ?? null,
             iteration: null,
             kind: 'run_resumed',
             summary: note?.trim()

@@ -82,6 +82,15 @@ export async function reconcilePipelineProposals(
       (step.status === 'failed' && step.gateResult?.decision === 'rejected')
     ) {
       await org.decideProposal(proposal.proposalId, step.gateResult.decision, step.gateResult.decisionNote)
+    } else if (
+      step.status === 'failed' &&
+      (run.status === 'failed' || run.status === 'canceled')
+    ) {
+      await org.decideProposal(
+        proposal.proposalId,
+        'rejected',
+        step.errorMessage ?? run.errorMessage
+      )
     }
   }
 }

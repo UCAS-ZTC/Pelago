@@ -50,7 +50,12 @@ export async function runPelagoDirectTurnLoop(
   const mcpTools = params.mcpTools ?? []
   const mcpToolMeta =
     mcpTools.length > 0 ? new Map(mcpTools.map((meta) => [meta.qualifiedName, meta])) : undefined
-  const tools = toolsForDirectMode(params.readOnlyMode, params.interactionMode, mcpTools)
+  const tools = toolsForDirectMode(
+    params.readOnlyMode,
+    params.interactionMode,
+    mcpTools,
+    params.collabTools ?? []
+  )
   const messages: ModelFabricIrMessage[] = [
     ...params.history.map((m) => ({ role: m.role, parts: [...m.parts] })),
     { role: 'user', parts: [...params.userParts] }
@@ -162,7 +167,7 @@ export async function runPelagoDirectTurnLoop(
       return failed(
         iteration,
         scrubDirectToolText(
-          error instanceof Error ? error.message : 'Model Fabric stream failed.',
+          error instanceof Error ? error.message : 'Model Routing Center stream failed.',
           secrets
         )
       )

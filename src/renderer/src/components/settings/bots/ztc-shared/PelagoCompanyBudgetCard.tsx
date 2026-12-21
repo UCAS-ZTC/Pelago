@@ -124,7 +124,7 @@ function CompanyBudgetFormInner({
           <span className="text-3xs text-muted-foreground">
             {t(
               'ztc.modelRegistry.companyBudgetHint',
-              'Enforced across all employees on Pelago Direct, SOP Pipelines & Model Fabric Gateway.'
+              'Enforced across all employees on Pelago Direct, SOP Pipelines & Model Routing Center.'
             )}
           </span>
         </div>
@@ -191,7 +191,7 @@ function CompanyBudgetFormInner({
             htmlFor={`${idPrefix}-dq`}
             title={t(
               'ztc.modelRegistry.dailyHardQuotaHint',
-              'Weighted request units across Pelago Direct, Model Fabric API, and subscription calls (excludes free local models).'
+              'Weighted request units across Pelago Direct, Model Routing Center API, and subscription calls (excludes free local models).'
             )}
           >
             {t('ztc.modelRegistry.dailyHardQuota', 'Daily hard quota (u)')}

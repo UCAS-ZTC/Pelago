@@ -119,7 +119,7 @@ export function PelagoIdeActiveAgentBody({
           <p className="font-medium text-destructive">
             {t(
               'pelago.ide.activeDirectNeedsProvider',
-              'No Model Fabric provider is configured. Add an API key or local Ollama model to continue this Pelago Direct session, or start a new chat with another agent.'
+              'No Model Routing Center provider is configured. Add an API key or local Ollama model to continue this Pelago Direct session, or start a new chat with another agent.'
             )}
           </p>
           <div className="flex flex-wrap items-center gap-1.5">
@@ -131,7 +131,7 @@ export function PelagoIdeActiveAgentBody({
                 className="inline-flex cursor-pointer items-center gap-1 rounded border border-sidebar-border bg-background px-2 py-0.5 text-3xs font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <SlidersHorizontal className="size-3" aria-hidden />
-                <span>{t('pelago.ide.configureModelFabric', 'Configure Model Fabric')}</span>
+                <span>{t('pelago.ide.configureModelFabric', 'Configure Model Routing Center')}</span>
               </button>
             ) : null}
             {onStartNewSession ? (

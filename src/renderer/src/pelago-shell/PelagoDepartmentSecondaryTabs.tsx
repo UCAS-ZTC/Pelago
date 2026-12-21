@@ -1,5 +1,5 @@
 // Memory & Workspace/Artifacts tab panels for PelagoDepartmentContextDrawer.
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   BookOpen,
   Brain,
@@ -13,69 +13,122 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { botErrorMessage, botFolderDisplay } from '@/components/bots/bot-presentation'
+import type { PelagoOrgRpcTarget } from '@/components/pelago-org/pelago-org-client'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { startBotGroupThread } from '@/lib/bot-group-catalog'
+import { botHostTarget } from '@/lib/bot-hosts'
 import { runWithFinally } from '@/lib/run-with-finally'
 import { selectFolderWorkspaceOnHost } from '@/store/folder-workspaces/folder-workspace-record-index'
 import { useAppStore } from '@/store/index'
 import type { Bot } from '../../../shared/bot-types'
 import type { BotGroup } from '../../../shared/bots/bot-group'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
+import type {
+  PelagoDepartmentRecord,
+  PelagoGroupMetaRecord
+} from '../../../shared/ztc-bots/pelago-department-schema'
+import { ChannelPurposeEditor } from './PelagoChannelPurposeEditor'
 import { PelagoDepartmentArtifactsSection } from './PelagoDepartmentArtifactsSection'
+import { PelagoDepartmentFilesSection } from './PelagoDepartmentFilesSection'
+import {
+  DEPARTMENT_MEMORY_INJECTION_LIMIT,
+  DepartmentMemoryEditor
+} from './PelagoDepartmentMemoryEditor'
 import type { PelagoDrawerJumpFn } from './PelagoEmployeeOverviewTab'
 
+export { DEPARTMENT_MEMORY_INJECTION_LIMIT }
+
+function safeOrgTarget(hostId: BotGroup['hostId']): PelagoOrgRpcTarget | null {
+  try {
+    return botHostTarget(hostId)
+  } catch {
+    return null
+  }
+}
+
 export function PelagoDepartmentMemoryTab({
+  group,
+  linkedDept,
+  groupMeta,
+  offline,
   onJump
 }: {
+  group?: BotGroup
+  linkedDept?: PelagoDepartmentRecord | null
+  groupMeta?: PelagoGroupMetaRecord | null
+  offline?: boolean
   onJump: PelagoDrawerJumpFn
 }): React.JSX.Element {
   const t = useTranslate()
+  const hostId = group?.hostId ?? LOCAL_EXECUTION_HOST_ID
+  const target = useMemo(() => safeOrgTarget(hostId), [hostId])
+
   return (
-    <section className="space-y-2">
-      <div className="flex items-center gap-1.5 text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
-        <Brain className="size-3" aria-hidden />
-        <span>{t('pelago.desk.memoryScope', 'Shared Context')}</span>
-      </div>
-      <div className="space-y-2.5 rounded-xl border border-border/80 bg-background/60 p-3">
-        <p className="text-2xs leading-relaxed text-muted-foreground">
-          {t(
-            'pelago.warroom.memoryHint',
-            'Every member in this channel shares company-wide conventions and team memory entries managed in Shared Brain.'
-          )}
-        </p>
-        <div className="flex flex-wrap gap-1.5">
-          <Button
-            type="button"
-            size="xs"
-            variant="outline"
-            onClick={() =>
-              onJump((s) => {
-                s.setZtcSharedHubTab('memory')
-                s.openZtcDashboardPage('shared')
-              })
-            }
-          >
-            <Brain className="size-3" aria-hidden />
-            <span>{t('pelago.nav.sharedBrain', 'Shared Brain')}</span>
-          </Button>
-          <Button
-            type="button"
-            size="xs"
-            variant="ghost"
-            onClick={() =>
-              onJump((s) => {
-                s.setZtcSharedHubTab('instructions')
-                s.openZtcDashboardPage('shared')
-              })
-            }
-          >
-            <BookOpen className="size-3" aria-hidden />
-            <span>{t('pelago.desk.sharedInstructions', 'Instructions')}</span>
-          </Button>
+    <>
+      {linkedDept && group ? (
+        <DepartmentMemoryEditor
+          key={`${group.hostId}:${linkedDept.deptId}`}
+          dept={linkedDept}
+          hostId={group.hostId}
+          target={target}
+          offline={Boolean(offline)}
+        />
+      ) : group ? (
+        <ChannelPurposeEditor
+          key={`${group.hostId}:${group.id}`}
+          group={group}
+          groupMeta={groupMeta ?? null}
+          target={target}
+          offline={Boolean(offline)}
+        />
+      ) : null}
+
+      <section className="space-y-2">
+        <div className="flex items-center gap-1.5 text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
+          <Brain className="size-3" aria-hidden />
+          <span>{t('pelago.desk.memoryScope', 'Shared Context')}</span>
         </div>
-      </div>
-    </section>
+        <div className="space-y-2.5 rounded-xl border border-border/80 bg-background/60 p-3">
+          <p className="text-2xs leading-relaxed text-muted-foreground">
+            {t(
+              'pelago.warroom.memoryHint',
+              'Every member in this channel shares company-wide conventions and team memory entries managed in Shared Brain.'
+            )}
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              onClick={() =>
+                onJump((s) => {
+                  s.setZtcSharedHubTab('memory')
+                  s.openZtcDashboardPage('shared')
+                })
+              }
+            >
+              <Brain className="size-3" aria-hidden />
+              <span>{t('pelago.nav.sharedBrain', 'Shared Brain')}</span>
+            </Button>
+            <Button
+              type="button"
+              size="xs"
+              variant="ghost"
+              onClick={() =>
+                onJump((s) => {
+                  s.setZtcSharedHubTab('instructions')
+                  s.openZtcDashboardPage('shared')
+                })
+              }
+            >
+              <BookOpen className="size-3" aria-hidden />
+              <span>{t('pelago.desk.sharedInstructions', 'Instructions')}</span>
+            </Button>
+          </div>
+        </div>
+      </section>
+    </>
   )
 }
 
@@ -173,6 +226,12 @@ export function PelagoDepartmentWorkspaceTab({
 
   return (
     <>
+      <PelagoDepartmentFilesSection
+        key={`${group.hostId}:${group.id}`}
+        group={group}
+        offline={offline}
+      />
+
       <PelagoDepartmentArtifactsSection
         group={group}
         roomGroup={roomGroup}

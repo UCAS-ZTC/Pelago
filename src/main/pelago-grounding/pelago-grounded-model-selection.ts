@@ -86,7 +86,7 @@ export async function resolveExtractionModelSelection(
       }
       const provider = readyProviders.find((p) => p.id === providerId)
       if (!provider) {
-        throw new Error(`Model Fabric provider "${providerId}" is not enabled or ready.`)
+        throw new Error(`Model Routing Center provider "${providerId}" is not enabled or ready.`)
       }
       const listed = provider.models.find((m) => m.id === modelId)
       if (!listed || listed.enabled === false) {
@@ -131,7 +131,7 @@ export async function resolveExtractionModelSelection(
       }
     }
     throw new Error(
-      `Requested modelSpec "${trimmedSpec}" was not found on any ready Model Fabric provider.`
+      `Requested modelSpec "${trimmedSpec}" was not found on any ready Model Routing Center provider.`
     )
   }
 
@@ -159,6 +159,6 @@ export async function resolveExtractionModelSelection(
   }
 
   throw new Error(
-    'No ready Model Fabric provider matching the bot model policy is configured for LLM extraction. Configure a provider in Shared Brain -> Model Routing, or use 0-Token verification (`pelago.artifacts.verify`).'
+    'No ready Model Routing Center provider matching the bot model policy is configured for LLM extraction. Configure a provider in Shared Brain -> Model Routing, or use 0-Token verification (`pelago.artifacts.verify`).'
   )
 }

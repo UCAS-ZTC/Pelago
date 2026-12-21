@@ -51,7 +51,10 @@ import {
   refreshBots
 } from './bot-host-refresh'
 import { botHostTarget, botTarget, callBotRpc, ownBotHost, type BotRef } from './bot-hosts'
-import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  type ExecutionHostId
+} from '../../../shared/execution-host/execution-host'
 import {
   getRuntimeTargetHostId,
   runtimeTargetEnvironmentId
@@ -120,6 +123,12 @@ function createBotHomesSelector(
 export function useHostBots(hostId: ExecutionHostId): readonly Bot[] {
   const read = (): readonly Bot[] => readHostBots(hostId)
   return useSyncExternalStore(subscribe, read, read)
+}
+
+/** True once the local execution host has published at least one bot-catalog snapshot. */
+export function useLocalBotsLoaded(): boolean {
+  const hostIds = useSyncExternalStore(subscribe, readBotHostIds, readBotHostIds)
+  return hostIds.includes(LOCAL_EXECUTION_HOST_ID)
 }
 
 const readNoBot = (): null => null
@@ -274,6 +283,24 @@ export async function openBotChat(bot: BotRef, rpc?: BotRpcOptions): Promise<str
   return sessionId
 }
 
+/** Sends a direct owner message into the bot's Home Chat (creating/showing it first) and returns its session id. */
+export async function sendBotChatMessage(
+  bot: BotRef,
+  text: string,
+  rpc?: BotRpcOptions
+): Promise<string> {
+  const { sessionId } = await callBotRpc<{ sessionId: string }>(
+    bot,
+    'bots.chat.send',
+    { botId: bot.id, text },
+    rpc
+  )
+  await refreshBotHost(bot.hostId).catch((error: unknown) => {
+    console.warn('Bot chat sent, but failed to refresh bot catalog:', error)
+  })
+  return sessionId
+}
+
 /** A new Home Chat; the old one stops, leaves the tab bar and stays in history. */
 export async function newBotHomeChat(bot: BotRef): Promise<string> {
   const { sessionId } = await callBotRpc<{ sessionId: string }>(bot, 'bots.chat.reset', {
@@ -329,25 +356,34 @@ export function openBotHome(bot: Bot): boolean {
 
 /**
  * The bot's page on its Home tab, whatever tab was last open there. False when its home can't open yet.
- * `draft` is added to Home's unsent message, never sent, and its composer takes focus.
+ * `send` submits the message directly into Home Chat and opens it; `draft` only pre-fills the composer.
  */
 export async function openBotHomeTab(
   bot: Bot,
-  options?: { draft?: string; rpc?: BotRpcOptions }
+  options?: { draft?: string; send?: string; onSent?: () => void; rpc?: BotRpcOptions }
 ): Promise<boolean> {
   cancelPendingBotThreadOpen()
+  const directSend = options?.send?.trim()
   // Home exists before the page opens, so the page lands on it rather than on a new terminal.
-  const chatSessionId = await openBotChat(bot, options?.rpc).catch((error: unknown) => {
-    if (options?.rpc) {
-      throw error
-    }
-    console.error('Failed to open the bot chat:', error)
-    return null
-  })
+  const chatSessionId = directSend
+    ? await sendBotChatMessage(bot, directSend, options?.rpc)
+    : await openBotChat(bot, options?.rpc).catch((error: unknown) => {
+        if (options?.rpc) {
+          throw error
+        }
+        console.error('Failed to open the bot chat:', error)
+        return null
+      })
+  if (directSend && chatSessionId) {
+    options?.onSent?.()
+  }
   // The home must be in the catalog before it can open.
   await useAppStore
     .getState()
     .fetchFolderWorkspaces({ runtimeEnvironmentId: runtimeTargetEnvironmentId(botTarget(bot)) })
+    .catch((error: unknown) => {
+      console.warn('Failed to refresh folder workspaces before opening bot home:', error)
+    })
   if (!openBotHome(bot)) {
     return false
   }
@@ -357,7 +393,7 @@ export async function openBotHomeTab(
     if (!activateStructuredAgentSessionById({ worktreeId, sessionId: chatSessionId })) {
       activateStructuredAgentSessionTabOnOwner(worktreeId, chatSessionId)
     }
-    if (options?.draft) {
+    if (!directSend && options?.draft) {
       appendNativeChatDraftCache(structuredAgentSessionDraftScopeKey(chatSessionId), options.draft)
       // The draft lands once, here: the cache reaches a mounted composer and seeds one that mounts
       // later. The focus request after the activation only puts the caret after it, adding nothing.

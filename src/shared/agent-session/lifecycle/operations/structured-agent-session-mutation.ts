@@ -56,6 +56,7 @@ export function structuredAgentSessionCreateFingerprint(input: {
   optionsMode?: 'replace-model-selection'
   options?: Readonly<Record<string, string>>
   modelFabric?: ModelFabricSelectionRef
+  personaBotId?: string
 }): string {
   return structuredAgentSessionPayloadFingerprint({
     method: 'agentSession.create',
@@ -71,7 +72,8 @@ export function structuredAgentSessionCreateFingerprint(input: {
       firstMessage: input.firstMessage,
       optionsMode: input.optionsMode,
       options: input.options,
-      ...(input.modelFabric !== undefined ? { modelFabric: input.modelFabric } : {})
+      ...(input.modelFabric !== undefined ? { modelFabric: input.modelFabric } : {}),
+      ...(input.personaBotId !== undefined ? { personaBotId: input.personaBotId } : {})
     }
   })
 }

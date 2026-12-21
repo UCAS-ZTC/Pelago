@@ -151,7 +151,7 @@ export async function generateAvatarViaModelFabric(input: {
   let timedOut = false
   const timer = setTimeout(() => {
     timedOut = true
-    timeoutCtrl.abort(new Error('Model Fabric image generation timed out.'))
+    timeoutCtrl.abort(new Error('Model Routing Center image generation timed out.'))
   }, IMAGE_GEN_TIMEOUT_MS)
   timer.unref?.()
   const combinedSignal = AbortSignal.any([input.signal, timeoutCtrl.signal])

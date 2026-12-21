@@ -276,7 +276,7 @@ export function PelagoModelFabricInlineSection({
           )}
           <Layers className="size-3 shrink-0" aria-hidden />
           <span className="truncate">
-            {t('pelago.modelFabric.inline.title', 'Model Fabric / Custom Models')}
+            {t('pelago.modelFabric.inline.title', 'Model Routing Center / Custom Models')}
           </span>
         </span>
         {activeSelection ? (

@@ -40,6 +40,7 @@ export type DirectSearchToolOutput = {
 export type DirectSearchToolContext = {
   launchDirectory: string
   readonlyAllowedDirs?: readonly string[]
+  writableAllowedDirs?: readonly string[]
   signal?: AbortSignal
 }
 
@@ -154,7 +155,12 @@ export async function execDirectListFiles(
   const { realRoot, dirPath, displayPath, isExternalReadonly } = await resolveSandboxedDirPath(
     ctx.launchDirectory,
     optionalString(args, 'path'),
-    ctx.readonlyAllowedDirs?.length ? { readonlyAllowedDirs: ctx.readonlyAllowedDirs } : undefined
+    ctx.readonlyAllowedDirs?.length || ctx.writableAllowedDirs?.length
+      ? {
+          readonlyAllowedDirs: ctx.readonlyAllowedDirs,
+          writableAllowedDirs: ctx.writableAllowedDirs
+        }
+      : undefined
   )
   const query = optionalString(args, 'query')?.trim().toLowerCase()
   const limit = Math.min(
@@ -228,7 +234,10 @@ export async function execDirectListFiles(
       : `${realRoot} (${displayPath})`
     : toDisplayRelPath(realRoot, dirPath)
   if (shown.length === 0) {
-    return { text: `No files found under ${relLabel}.${suffix}`, isError: false }
+    return {
+      text: `No files found under ${relLabel}. (Directory is currently empty; do not use run_shell ls/dir to re-check.)${suffix}`,
+      isError: false
+    }
   }
   return {
     text: `Files under ${relLabel} (${shown.length}/${all.length}):\n${shown.join('\n')}${suffix}`,
@@ -251,7 +260,12 @@ export async function execDirectGrep(
   const { dirPath, displayPath, isExternalReadonly } = await resolveSandboxedDirPath(
     ctx.launchDirectory,
     optionalString(args, 'path'),
-    ctx.readonlyAllowedDirs?.length ? { readonlyAllowedDirs: ctx.readonlyAllowedDirs } : undefined
+    ctx.readonlyAllowedDirs?.length || ctx.writableAllowedDirs?.length
+      ? {
+          readonlyAllowedDirs: ctx.readonlyAllowedDirs,
+          writableAllowedDirs: ctx.writableAllowedDirs
+        }
+      : undefined
   )
   const maxResults = Math.min(
     MAX_GREP_RESULTS,

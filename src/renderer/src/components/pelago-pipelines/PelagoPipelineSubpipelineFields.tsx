@@ -15,6 +15,7 @@ import { Switch } from '@/components/ui/switch'
 import { useTranslate } from '@/i18n/use-translate'
 import type { PelagoPipelineSubpipelineNode } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 import type { PelagoPipelineComposerContext } from './PelagoPipelineAdvancedNodeFields'
+import { PelagoPipelineNodeIdEditor } from './PelagoPipelineNodeControls'
 
 const CUSTOM_SELECT_VALUE = '__custom__'
 const ITEM_PREFIX = 'item:'
@@ -47,18 +48,20 @@ function rowsToInputTemplate(rows: readonly InputRow[]): Record<string, string> 
 export function PelagoPipelineSubpipelineCard({
   node,
   index,
+  allNodeIds,
   headerControls,
   composerContext,
   onChange
 }: {
   node: PelagoPipelineSubpipelineNode
   index: number
+  allNodeIds?: ReadonlySet<string>
   headerControls: React.ReactNode
   composerContext?: PelagoPipelineComposerContext
   onChange: (next: PelagoPipelineSubpipelineNode) => void
 }): React.JSX.Element {
   return (
-    <div className="@container flex flex-col gap-2 rounded-xl border bg-card p-3 shadow-xs">
+    <div className="@container flex min-w-0 flex-col gap-2 rounded-xl border bg-card p-3 shadow-xs">
       <div className="flex items-center gap-2">
         <Badge variant="outline">
           <span className="font-mono tabular-nums">{index + 1}</span>
@@ -73,6 +76,14 @@ export function PelagoPipelineSubpipelineCard({
         />
         {headerControls}
       </div>
+      <PelagoPipelineNodeIdEditor
+        nodeId={node.id}
+        allNodeIds={allNodeIds}
+        onRename={(id) => {
+          composerContext?.renameNodeKey?.(node.id, id)
+          onChange({ ...node, id })
+        }}
+      />
       <PelagoPipelineSubpipelineFields
         node={node}
         composerContext={composerContext}

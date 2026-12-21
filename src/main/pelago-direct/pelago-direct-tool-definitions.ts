@@ -86,11 +86,16 @@ export const PELAGO_DIRECT_TOOLS: readonly ModelFabricIrTool[] = [
   },
   {
     name: 'write_file',
-    description: 'Create or overwrite a UTF-8 text file inside the workspace.',
+    description:
+      'Create or overwrite a UTF-8 text file inside the workspace or an authorized Shared Deliverable Workspace (by absolute path).',
     inputSchema: {
       type: 'object',
       properties: {
-        path: { type: 'string', description: 'Workspace-relative destination path.' },
+        path: {
+          type: 'string',
+          description:
+            'Workspace-relative path, or absolute path inside an authorized Shared Deliverable Workspace.'
+        },
         content: { type: 'string', description: 'Full UTF-8 file contents to write.' }
       },
       required: ['path', 'content']
@@ -98,11 +103,16 @@ export const PELAGO_DIRECT_TOOLS: readonly ModelFabricIrTool[] = [
   },
   {
     name: 'edit_file',
-    description: 'Replace an exact text snippet inside an existing workspace file and emit a diff.',
+    description:
+      'Replace an exact text snippet inside an existing file in the workspace or an authorized Shared Deliverable Workspace and emit a diff.',
     inputSchema: {
       type: 'object',
       properties: {
-        path: { type: 'string', description: 'Workspace-relative file path.' },
+        path: {
+          type: 'string',
+          description:
+            'Workspace-relative path, or absolute path inside an authorized Shared Deliverable Workspace.'
+        },
         old_text: { type: 'string', description: 'Exact text to find and replace.' },
         new_text: { type: 'string', description: 'Replacement text.' },
         replace_all: { type: 'boolean', description: 'Replace every occurrence (default false).' }
@@ -112,18 +122,24 @@ export const PELAGO_DIRECT_TOOLS: readonly ModelFabricIrTool[] = [
   },
   {
     name: 'delete_file',
-    description: 'Delete a regular file inside the workspace (never directories or symlinks).',
+    description:
+      'Delete a regular file inside the workspace or an authorized Shared Deliverable Workspace (never directories or symlinks).',
     inputSchema: {
       type: 'object',
       properties: {
-        path: { type: 'string', description: 'Workspace-relative file path to delete.' }
+        path: {
+          type: 'string',
+          description:
+            'Workspace-relative path, or absolute path inside an authorized Shared Deliverable Workspace.'
+        }
       },
       required: ['path']
     }
   },
   {
     name: 'run_shell',
-    description: 'Run a shell command inside the workspace directory with a bounded timeout.',
+    description:
+      'Run a shell command inside the workspace directory with a bounded timeout. In default Ask mode, arbitrary shell commands pause the whole turn waiting for manual owner approval—do NOT use run_shell for ls/dir/find/tree/cat/head/date/pwd or probing parent folders; always use list_files, read_file, and grep instead. When invoking governed `pelago bot ...` commands, run ONE single standalone command per call (never chain with `&&`, `;`, or `|`, and avoid double quotes inside single quotes—save rich/structured outputs into shared deliverable files instead).',
     inputSchema: {
       type: 'object',
       properties: {

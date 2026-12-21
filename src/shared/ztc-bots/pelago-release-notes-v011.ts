@@ -3,15 +3,15 @@ import { PELAGO_RELEASES_URL, type PelagoReleaseNoteEntry } from './pelago-relea
 export const PELAGO_V011_RELEASE_NOTE: PelagoReleaseNoteEntry = {
   version: '0.1.1',
   tag: 'v0.1.1',
-  titleEn: 'Model Fabric v2: 4x4 Protocol IR, Smart Routing, Route Groups & Inline Switchers',
-  titleZh: 'Model Fabric v2：四协议全矩阵互转、智能路由、路由组与内联切换',
-  titleZhHant: 'Model Fabric v2：四協定全矩陣互轉、智慧路由、路由群組與內嵌切換',
+  titleEn: 'Model Routing Center v2: 4x4 Protocol IR, Smart Routing, Route Groups & Inline Switchers',
+  titleZh: '模型路由中心 v2：四协议全矩阵互转、智能路由、路由组与内联切换',
+  titleZhHant: '模型路由中心 v2：四協定全矩陣互轉、智慧路由、路由群組與內嵌切換',
   descriptionEn:
-    'Upgrades Model Fabric to a pure-TypeScript 4x4 hub-and-spoke canonical IR across Anthropic Messages, OpenAI Chat, OpenAI Responses, and Gemini; adds official HTTP rate-limit header ingestion, SQLite-persisted 5m/1h prompt-cache affinity with 2x Anthropic 1h cache billing, Order/Rotate/Smart/Pace multi-key scheduling, cross-provider Route Groups (including Cheapest), and dedicated inline Model Fabric / Custom Models switchers across workspace chats, Employee Home Chats, and new-tab launchers.',
+    'Upgrades Model Routing Center to a pure-TypeScript 4x4 hub-and-spoke canonical IR across Anthropic Messages, OpenAI Chat, OpenAI Responses, and Gemini; adds official HTTP rate-limit header ingestion, SQLite-persisted 5m/1h prompt-cache affinity with 2x Anthropic 1h cache billing, Order/Rotate/Smart/Pace multi-key scheduling, cross-provider Route Groups (including Cheapest), and dedicated inline Model Routing Center / Custom Models switchers across workspace chats, Employee Home Chats, and new-tab launchers.',
   descriptionZh:
-    '将 Model Fabric 升级为纯 TypeScript 4×4 星型规范 IR，打通 Anthropic Messages、OpenAI Chat、OpenAI Responses 与 Gemini 任意流式互转；新增官方限流响应头解析、SQLite 持久化 5m/1h 缓存亲和与 Anthropic 1h 缓存 2× 精确计费、Order/Rotate/Smart/Pace 多密钥调度、跨供应商路由组（含 Cheapest 最省成本），以及普通工作区对话、员工主对话与新建标签菜单中的专属内联切换器。',
+    '将 模型路由中心 升级为纯 TypeScript 4×4 星型规范 IR，打通 Anthropic Messages、OpenAI Chat、OpenAI Responses 与 Gemini 任意流式互转；新增官方限流响应头解析、SQLite 持久化 5m/1h 缓存亲和与 Anthropic 1h 缓存 2× 精确计费、Order/Rotate/Smart/Pace 多密钥调度、跨供应商路由组（含 Cheapest 最省成本），以及普通工作区对话、员工主对话与新建标签菜单中的专属内联切换器。',
   descriptionZhHant:
-    '將 Model Fabric 升級為純 TypeScript 4×4 星型規範 IR，打通 Anthropic Messages、OpenAI Chat、OpenAI Responses 與 Gemini 任意串流互轉；新增官方限流回應標頭解析、SQLite 持久化 5m/1h 快取親和與 Anthropic 1h 快取 2× 精確計費、Order/Rotate/Smart/Pace 多金鑰排程、跨供應商路由群組（含 Cheapest 最省成本），以及一般工作區對話、員工主對話與新增分頁選單中的專屬內嵌切換器。',
+    '將 模型路由中心 升級為純 TypeScript 4×4 星型規範 IR，打通 Anthropic Messages、OpenAI Chat、OpenAI Responses 與 Gemini 任意串流互轉；新增官方限流回應標頭解析、SQLite 持久化 5m/1h 快取親和與 Anthropic 1h 快取 2× 精確計費、Order/Rotate/Smart/Pace 多金鑰排程、跨供應商路由群組（含 Cheapest 最省成本），以及一般工作區對話、員工主對話與新增分頁選單中的專屬內嵌切換器。',
   releaseNotesUrl: `${PELAGO_RELEASES_URL}/tag/v0.1.1`,
   highlights: [
     {
@@ -52,11 +52,11 @@ export const PELAGO_V011_RELEASE_NOTE: PelagoReleaseNoteEntry = {
       titleZh: '统一会话级路由通路与全场景内联切换器',
       titleZhHant: '統一工作階段路由通路與全場景內嵌切換器',
       summaryEn:
-        'Adds tri-state session modelFabric routing (explicit, native opt-out, inherit) with capability gating for older remote hosts, atomic lease-checked runtimeFence bumps, token revocation, and native handle-pool isolation. Mounts a dedicated provider-first Model Fabric / Custom Models collapsible section in regular workspace chats, Employee Home Chats, and the workspace + new-tab menu without writing workspace runs to the company FinOps ledger.',
+        'Adds tri-state session modelFabric routing (explicit, native opt-out, inherit) with capability gating for older remote hosts, atomic lease-checked runtimeFence bumps, token revocation, and native handle-pool isolation. Mounts a dedicated provider-first Model Routing Center / Custom Models collapsible section in regular workspace chats, Employee Home Chats, and the workspace + new-tab menu without writing workspace runs to the company FinOps ledger.',
       summaryZh:
-        '引入三态会话级 modelFabric 字段与远端主机能力位门控，通过原子 lease 校验推进 runtimeFence、吊销旧令牌并隔离原生句柄池；在普通工作区对话、员工主对话输入框切换弹窗与工作区 + 新建标签菜单中新增专属供应商优先「Model Fabric / 自定义模型」折叠分区，且工作区会话绝不写入公司 FinOps 账本。',
+        '引入三态会话级 modelFabric 字段与远端主机能力位门控，通过原子 lease 校验推进 runtimeFence、吊销旧令牌并隔离原生句柄池；在普通工作区对话、员工主对话输入框切换弹窗与工作区 + 新建标签菜单中新增专属供应商优先「模型路由中心 / 自定义模型」折叠分区，且工作区会话绝不写入公司 FinOps 账本。',
       summaryZhHant:
-        '引入三態工作階段 modelFabric 欄位與遠端主機能力位元閘門，透過原子 lease 檢核推進 runtimeFence、撤銷舊權杖並隔離原生控制代碼池；於一般工作區對話、員工主對話輸入框切換彈窗與工作區 + 新增分頁選單新增專屬供應商優先「Model Fabric / 自訂模型」收合分區，且工作區工作階段絕不寫入公司 FinOps 帳本。'
+        '引入三態工作階段 modelFabric 欄位與遠端主機能力位元閘門，透過原子 lease 檢核推進 runtimeFence、撤銷舊權杖並隔離原生控制代碼池；於一般工作區對話、員工主對話輸入框切換彈窗與工作區 + 新增分頁選單新增專屬供應商優先「模型路由中心 / 自訂模型」收合分區，且工作區工作階段絕不寫入公司 FinOps 帳本。'
     }
   ]
 }

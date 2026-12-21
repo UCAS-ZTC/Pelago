@@ -42,13 +42,14 @@ export function parseInboundA2aSendParams(
     params.message && typeof params.message === 'object' && !Array.isArray(params.message)
       ? (params.message as Record<string, unknown>)
       : null
-  const messageId = message?.messageId
-  if (messageId !== undefined && (
-    typeof messageId !== 'string' || !messageId.trim() ||
-    messageId.length > 256 || /\p{Cc}/u.test(messageId)
+  const rawMessageId = message?.messageId
+  if (rawMessageId !== undefined && (
+    typeof rawMessageId !== 'string' || !rawMessageId.trim() ||
+    rawMessageId.length > 256 || /\p{Cc}/u.test(rawMessageId)
   )) {
     throw new PelagoA2aHttpError(400, -32602, 'Invalid A2A messageId.', { rpcId })
   }
+  const messageId = typeof rawMessageId === 'string' ? rawMessageId.trim() : undefined
   const rawParts = Array.isArray(message?.parts) ? message.parts : []
   const textParts: string[] = []
   const dataPayload: Record<string, unknown> = Object.create(null) as Record<string, unknown>

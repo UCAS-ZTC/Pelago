@@ -22,6 +22,10 @@ import {
 import { DEFAULT_SOURCE_CONTROL_GROUP_ORDER } from '../source-control/listing/source-control-group-order'
 import { DESKTOP_TERMINAL_SCROLLBACK_ROWS_DEFAULT } from '../terminal/replay/terminal-scrollback-policy'
 import { NESTED_WORKER_MAX_DEPTH_DEFAULT } from '../orchestration/workers/nested-worker-depth'
+import {
+  DEFAULT_TERMINAL_THEME_DARK,
+  DEFAULT_TERMINAL_THEME_LIGHT
+} from '../terminal-themes/terminal-theme-defaults'
 import { getDefaultWorkspaceCleanupRules } from '../workspace-cleanup/workspace-cleanup-policy'
 
 export function buildDefaultSettings(args: {
@@ -102,14 +106,14 @@ export function buildDefaultSettings(args: {
     terminalCursorStyle: 'block',
     terminalCursorStyleDefaultedToBlock: true,
     terminalCursorBlink: true,
-    terminalThemeDark: 'Ghostty Default Style Dark',
-    terminalDividerColorDark: '#3f3f46',
+    terminalThemeDark: DEFAULT_TERMINAL_THEME_DARK,
+    terminalDividerColorDark: '#3d3945',
     terminalUseSeparateLightTheme: true,
     terminalColorOverridesSplit: true,
-    terminalThemeLight: 'Builtin Tango Light',
+    terminalThemeLight: DEFAULT_TERMINAL_THEME_LIGHT,
     claudeCodeThemeSync: false,
     terminalCustomThemes: [],
-    terminalDividerColorLight: '#d4d4d8',
+    terminalDividerColorLight: '#d7d6dd',
     terminalInactivePaneOpacity: args.terminalInactivePaneOpacity,
     terminalActivePaneOpacity: 1,
     terminalPaneOpacityTransitionMs: 140,

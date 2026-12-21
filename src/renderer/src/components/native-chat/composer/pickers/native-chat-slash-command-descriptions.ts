@@ -69,6 +69,13 @@ const SHARED_SLASH_COMMAND_DESCRIPTIONS: SlashCommandDescriptionCopy = {
   mcp: {
     'Manage MCP servers': () =>
       translate('components.native-chat.slashCommandDescriptions.mcpManage', 'Manage MCP servers')
+  },
+  pipeline: {
+    'List, run, or control SOP pipelines': () =>
+      translate(
+        'components.native-chat.slashCommandDescriptions.pipeline',
+        'List, run, or control SOP pipelines'
+      )
   }
 }
 

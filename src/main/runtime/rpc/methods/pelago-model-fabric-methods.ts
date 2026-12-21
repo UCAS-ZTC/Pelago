@@ -33,7 +33,7 @@ import { getHostModelFabricService } from '../../../model-fabric/model-fabric-ru
 import { isAgentRpcCaller } from '../callers/rpc-caller-identity'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
 
-const OWNER_REFUSAL = 'Only the owner can access or manage Model Fabric providers, keys, or probes.'
+const OWNER_REFUSAL = 'Only the owner can access or manage Model Routing Center providers, keys, or probes.'
 const PATH_LIKE_RE = /(?:[A-Za-z]:\\|\/(?:Users|home|var|etc|tmp|opt)\/)[^\s"'`]+/g
 
 function requireModelFabricOwner(context: RpcContext): void {
@@ -48,17 +48,17 @@ function mapStoreError(error: unknown): never {
   }
   if (error instanceof LastGoodHandEditedError) {
     throw new InvalidArgumentError(
-      'Model Fabric config file contains invalid hand-edited JSON; fix or remove it to proceed.'
+      'Model Routing Center config file contains invalid hand-edited JSON; fix or remove it to proceed.'
     )
   }
   if (error instanceof LastGoodUnreadableError) {
     throw new InvalidArgumentError(
-      'Model Fabric config or encrypted key vault could not be read on this host.'
+      'Model Routing Center config or encrypted key vault could not be read on this host.'
     )
   }
-  const raw = error instanceof Error ? error.message : 'Model Fabric operation failed.'
+  const raw = error instanceof Error ? error.message : 'Model Routing Center operation failed.'
   const sanitized = scrubUrlSecrets(raw).replace(PATH_LIKE_RE, '<path>').slice(0, 300)
-  throw new InvalidArgumentError(sanitized || 'Model Fabric operation failed.')
+  throw new InvalidArgumentError(sanitized || 'Model Routing Center operation failed.')
 }
 
 async function revokeIfNoActiveKeys(provider: ModelFabricProvider): Promise<void> {

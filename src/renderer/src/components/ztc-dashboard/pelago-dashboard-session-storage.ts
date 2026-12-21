@@ -2,6 +2,24 @@
 
 export type AskChiefDraftMode = 'chat' | 'dispatch'
 
+/** Derives a concise executive title from a free-form Ask Chief directive without chopping mid-word. */
+export function deriveAskChiefDirectiveTitle(trimmed: string): string {
+  const firstLine = (trimmed.split(/\r?\n/, 1)[0] ?? '').trim()
+  const chars = Array.from(firstLine)
+  if (chars.length <= 54) {
+    return firstLine
+  }
+  const clauseMatch = /^([^：:。；;（(]{8,54})(?=[：:。；;（(])/u.exec(firstLine)
+  if (clauseMatch?.[1]?.trim()) {
+    return clauseMatch[1].trim()
+  }
+  const rawSlice = chars.slice(0, 53).join('').trimEnd()
+  const cleanWordSlice = /[A-Za-z0-9]$/.test(rawSlice)
+    ? rawSlice.replace(/\s+[A-Za-z0-9_-]{1,12}$/, '').trimEnd() || rawSlice
+    : rawSlice
+  return `${cleanWordSlice}…`
+}
+
 export type PersistedDashboardFilters = {
   ownerFilter: string
   tagFilter: string | null

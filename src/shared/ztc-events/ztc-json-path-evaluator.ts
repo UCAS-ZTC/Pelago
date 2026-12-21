@@ -222,6 +222,11 @@ export function bindSafeShellTemplateEnv(
       i += 2
       continue
     }
+    if (platform === 'win32' && inDoubleQuotes && ch === '\\' && template[i + 1] === '"') {
+      out += '\\"'
+      i += 2
+      continue
+    }
     if (ch === "'" && !inDoubleQuotes) {
       inSingleQuotes = !inSingleQuotes
       out += ch
@@ -247,16 +252,18 @@ export function bindSafeShellTemplateEnv(
         const varName = `PELAGO_ARG_${idx}`
         idx += 1
         const raw = resolveSafeJsonTemplateValue(expr, root, nowMs)
+        const nextCh = template[closeIdx + 2] ?? ''
         // On Windows `cmd.exe` expands `%VAR%` before parsing quotes/metacharacters, so scrub metachars too.
+        // Only double trailing backslashes when the expanded value directly precedes a closing quote.
+        const followedByQuote = !inDoubleQuotes || nextCh === '"'
         envVars[varName] =
           platform === 'win32'
             ? raw
                 .replace(/[\r\n\0]/g, ' ')
                 .replace(/[%!"^&|<>()]/g, '')
-                .replace(/\\+$/, (slashes) => `${slashes}${slashes}`)
+                .replace(/\\+$/, (slashes) => (followedByQuote ? `${slashes}${slashes}` : slashes))
             : raw.replace(/\0/g, '')
         if (inDoubleQuotes) {
-          const nextCh = template[closeIdx + 2] ?? ''
           out +=
             platform === 'win32'
               ? `%${varName}%`

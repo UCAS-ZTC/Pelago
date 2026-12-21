@@ -6,7 +6,9 @@ import {
   PelagoDelegationListParams,
   PelagoDelegationReportParams
 } from '../../../../shared/ztc-bots/pelago-delegation-contract'
+import { isOrgAncestor } from '../../../../shared/ztc-bots/pelago-org-tree'
 import { botTurnFor } from '../../../bots/bot-turn-for'
+import { enrichDelegationReportResult } from '../../../bots/pelago-org/pelago-delegation-report-enrichment'
 import {
   isLocalHumanCliCaller,
   resolveCallerBotFromRpc
@@ -31,6 +33,30 @@ function requireOwnerOrResolvedBot(
   return resolved
 }
 
+async function assertActiveOwnerBotCaller(
+  runtime: Parameters<typeof botTurnFor>[0],
+  callerBot: { id: string; name: string; paused?: boolean } | null,
+  verifiedSessionId: string | undefined,
+  operation: string
+): Promise<void> {
+  if (!callerBot) {
+    return
+  }
+  if (callerBot.paused) {
+    throw new InvalidArgumentError(
+      `Paused bot "${callerBot.name}" cannot call ${operation}.`
+    )
+  }
+  const turnFor = verifiedSessionId
+    ? await botTurnFor(runtime, verifiedSessionId, { verifiedSessionId })
+    : 'none'
+  if (turnFor !== 'owner') {
+    throw new InvalidArgumentError(
+      `${operation} requires verified owner turn provenance (blocked for external triggers).`
+    )
+  }
+}
+
 export const PELAGO_DELEGATION_METHODS = [
   defineMethod({
     name: 'bots.delegation.dispatch',
@@ -43,17 +69,13 @@ export const PELAGO_DELEGATION_METHODS = [
         params,
         'bots.delegation.dispatch'
       )
-      // Fail closed on Gate 1: bot callers MUST supply a verified session whose running turn acts for the owner.
-      if (callerBot) {
-        const turnFor = verifiedSessionId
-          ? await botTurnFor(runtime, verifiedSessionId, { verifiedSessionId })
-          : 'none'
-        if (turnFor !== 'owner') {
-          throw new InvalidArgumentError(
-            'Delegations cannot be dispatched without verified owner turn provenance.'
-          )
-        }
-      }
+      // Fail closed on Gate 1: bot callers MUST be unpaused with verified owner turn provenance.
+      await assertActiveOwnerBotCaller(
+        runtime,
+        callerBot,
+        verifiedSessionId,
+        'bots.delegation.dispatch'
+      )
       runtime.pelagoOrg.armStallWatchdog()
       const routingHint =
         params.tier || params.specialty
@@ -99,68 +121,22 @@ export const PELAGO_DELEGATION_METHODS = [
         params,
         'bots.delegation.report'
       )
+      await assertActiveOwnerBotCaller(
+        context.runtime,
+        callerBot,
+        verifiedSessionId,
+        'bots.delegation.report'
+      )
       try {
-        let enrichedResult = params.result
-        if (params.artifactIds && params.artifactIds.length > 0) {
-          if (callerBot && params.delegationId) {
-            const targetDelegation = await context.runtime.pelagoOrg
-              .store()
-              .getDelegation(params.delegationId)
-            if (!targetDelegation) {
-              throw new InvalidArgumentError(`Delegation not found: ${params.delegationId}`)
-            }
-            if (targetDelegation.assigneeBotId !== callerBot.id) {
-              throw new InvalidArgumentError('Only the assigned bot can report on this delegation.')
-            }
-          }
-          const uniqueIds = [...new Set(params.artifactIds.map((id) => id.trim()).filter(Boolean))]
-          const summaries = await context.runtime.pelagoArtifacts.getManySummaries(uniqueIds)
-          const foundIds = new Set(summaries.map((s) => s.artifactId))
-          const missing = uniqueIds.filter((id) => !foundIds.has(id))
-          if (missing.length > 0) {
-            throw new InvalidArgumentError(
-              `Verified artifact(s) not found or expired: ${missing.join(', ')}`
-            )
-          }
-          if (callerBot) {
-            const foreign = summaries.filter((s) => s.producerBotId !== callerBot.id)
-            if (foreign.length > 0) {
-              throw new InvalidArgumentError(
-                'Bots can only attach artifacts they produced to a delegation report.'
-              )
-            }
-          }
-          const totalClaims = summaries.reduce((acc, a) => acc + a.verification.totalClaims, 0)
-          const groundedCount = summaries.reduce((acc, a) => acc + a.verification.groundedCount, 0)
-          const ungroundedCount = summaries.reduce(
-            (acc, a) => acc + a.verification.ungroundedCount,
-            0
-          )
-          const allSchemaValid = summaries.every((a) => a.verification.schemaValid)
-          const groundingRate =
-            totalClaims > 0 ? Number((groundedCount / totalClaims).toFixed(4)) : 0
-          const verdict =
-            totalClaims === 0
-              ? 'unverified'
-              : ungroundedCount === 0 && allSchemaValid
-                ? 'verified'
-                : groundedCount > 0
-                  ? 'partial'
-                  : 'ungrounded'
-          enrichedResult = {
-            ...params.result,
-            artifactIds: uniqueIds,
-            verification: {
-              artifactCount: summaries.length,
-              totalClaims,
-              groundedCount,
-              ungroundedCount,
-              groundingRate,
-              schemaValid: allSchemaValid,
-              verdict
-            }
-          }
-        }
+        const enrichedResult = await enrichDelegationReportResult({
+          runtime: context.runtime,
+          callerBot,
+          verifiedSessionId,
+          delegationId: params.delegationId,
+          result: params.result,
+          artifactIds: params.artifactIds,
+          deliverablePaths: params.deliverablePaths
+        })
         const delegation = await context.runtime.pelagoOrg.supervisor.report({
           callerBot,
           callerSessionId: verifiedSessionId,
@@ -186,6 +162,12 @@ export const PELAGO_DELEGATION_METHODS = [
           'Escalation must be called from an active bot session (caller bot not resolved).'
         )
       }
+      await assertActiveOwnerBotCaller(
+        context.runtime,
+        callerBot,
+        verifiedSessionId,
+        'bots.delegation.escalate'
+      )
       try {
         const outcome = await context.runtime.pelagoOrg.supervisor.escalate({
           callerBot,
@@ -210,7 +192,17 @@ export const PELAGO_DELEGATION_METHODS = [
     permission: 'workspace',
     params: PelagoDelegationActionParams,
     handler: async (params, context) => {
-      const { callerBot } = requireOwnerOrResolvedBot(context, params, 'bots.delegation.action')
+      const { callerBot, verifiedSessionId } = requireOwnerOrResolvedBot(
+        context,
+        params,
+        'bots.delegation.action'
+      )
+      await assertActiveOwnerBotCaller(
+        context.runtime,
+        callerBot,
+        verifiedSessionId,
+        'bots.delegation.action'
+      )
       try {
         const delegation = await context.runtime.pelagoOrg.supervisor.actOnDelegation({
           callerBot,
@@ -232,13 +224,40 @@ export const PELAGO_DELEGATION_METHODS = [
     name: 'bots.delegation.list',
     permission: 'workspace',
     params: PelagoDelegationListParams,
-    handler: async (params, context) => ({
-      delegations: await context.runtime.pelagoOrg.listDelegations({
+    handler: async (params, context) => {
+      const { callerBot, verifiedSessionId } = requireOwnerOrResolvedBot(
+        context,
+        params,
+        'bots.delegation.list'
+      )
+      await assertActiveOwnerBotCaller(
+        context.runtime,
+        callerBot,
+        verifiedSessionId,
+        'bots.delegation.list'
+      )
+      const all = await context.runtime.pelagoOrg.listDelegations({
         botId: params.botId,
         batchId: params.batchId,
         activeOnly: params.activeOnly,
-        limit: params.limit
+        limit: callerBot ? Math.max(params.limit ?? 50, 200) : params.limit
       })
-    })
+      if (!callerBot) {
+        return { delegations: all }
+      }
+      const bots = context.runtime.bots?.list?.() ?? []
+      const departments = context.runtime.pelagoOrg.listDepartments
+        ? await context.runtime.pelagoOrg.listDepartments().catch(() => [])
+        : []
+      const scoped = all.filter(
+        (del) =>
+          del.assigneeBotId === callerBot.id ||
+          del.issuerBotId === callerBot.id ||
+          isOrgAncestor(bots, callerBot.id, del.assigneeBotId, departments)
+      )
+      return {
+        delegations: params.limit ? scoped.slice(0, params.limit) : scoped
+      }
+    }
   })
 ] as const

@@ -20,11 +20,11 @@ export const PELAGO_V017_RELEASE_NOTE: PelagoReleaseNoteEntry = {
       titleZh: '声明式 SOP 产线与 Maker-Checker 自动返工循环',
       titleZhHant: '宣告式 SOP 產線與 Maker-Checker 自動返工循環',
       summaryEn:
-        'A native TypeScript state machine runs Sequential, Parallel (0-token join barrier), and bounded Loop steps with pause, resume-with-note, human approval, cancel, and crash-safe resume after host restart. Smart dual-track execution routes text/JSON steps to in-process Model Fabric, tool-heavy coding steps to background employee sessions, and verified-artifact steps to native source-grounded extraction — all under company/department/employee model policies and a per-run USD cost cap.',
+        'A native TypeScript state machine runs Sequential, Parallel (0-token join barrier), and bounded Loop steps with pause, resume-with-note, human approval, cancel, and crash-safe resume after host restart. Smart dual-track execution routes text/JSON steps to in-process Model Routing Center, tool-heavy coding steps to background employee sessions, and verified-artifact steps to native source-grounded extraction — all under company/department/employee model policies and a per-run USD cost cap.',
       summaryZh:
-        '原生 TypeScript 状态机驱动顺序、并行（0-Token 汇合屏障）与有界循环三类编排原语，支持暂停、带指令恢复、人工签核、取消以及宿主重启后断点续跑；智能双轨执行将文本/JSON 步骤交给进程内 Model Fabric 直连、工具型编码步骤交给后台员工会话、可信产物步骤交给原生原文溯源抽取，并全程遵守公司/部门/员工三层模型策略与单次运行美元成本上限。',
+        '原生 TypeScript 状态机驱动顺序、并行（0-Token 汇合屏障）与有界循环三类编排原语，支持暂停、带指令恢复、人工签核、取消以及宿主重启后断点续跑；智能双轨执行将文本/JSON 步骤交给进程内模型路由中心直连、工具型编码步骤交给后台员工会话、可信产物步骤交给原生原文溯源抽取，并全程遵守公司/部门/员工三层模型策略与单次运行美元成本上限。',
       summaryZhHant:
-        '原生 TypeScript 狀態機驅動循序、平行（0-Token 匯合屏障）與有界循環三類編排原語，支援暫停、帶指示恢復、人工簽核、取消以及主機重啟後斷點續跑；智慧雙軌執行將文字/JSON 步驟交給行程內 Model Fabric 直連、工具型編碼步驟交給背景員工工作階段、可信產物步驟交給原生原文溯源抽取，並全程遵守公司/部門/員工三層模型策略與單次執行美元成本上限。'
+        '原生 TypeScript 狀態機驅動循序、平行（0-Token 匯合屏障）與有界循環三類編排原語，支援暫停、帶指示恢復、人工簽核、取消以及主機重啟後斷點續跑；智慧雙軌執行將文字/JSON 步驟交給行程內模型路由中心直連、工具型編碼步驟交給背景員工工作階段、可信產物步驟交給原生原文溯源抽取，並全程遵守公司/部門/員工三層模型策略與單次執行美元成本上限。'
     },
     {
       titleEn: '0-Token Quality Gates & Live Trajectory Inspector',

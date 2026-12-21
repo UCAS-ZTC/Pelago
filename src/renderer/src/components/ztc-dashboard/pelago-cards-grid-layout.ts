@@ -22,18 +22,34 @@ export function resolveAdaptiveCardsGridClass(
   return 'grid grid-flow-dense grid-cols-1 gap-3.5 @[46rem]/rail-page:grid-cols-2 @[78rem]/rail-page:grid-cols-3 @[104rem]/rail-page:grid-cols-4'
 }
 
-/** Simulates grid-flow-dense remainder before the final card so trailing orphans fill dead tracks. */
-function trailingCardSpanForCols(cards: readonly ZtcCardRecord[], cols: 2 | 3 | 4): 1 | 2 | 3 | 4 {
-  let filled = 0
-  for (let i = 0; i < cards.length - 1; i += 1) {
-    const span = cards[i]!.span
-    const width = span === 'full' ? cols : Math.min(cols, span)
-    filled = width === cols ? 0 : (filled + width) % cols
+/**
+ * Simulates CSS `grid-flow-dense` packing for `cards` across `cols` tracks and expands the last
+ * card of any under-filled row so mixed `span: 1` / `span: 2` layouts never leave dead half-rows.
+ */
+function computeDenseRowSpans(cards: readonly ZtcCardRecord[], cols: 2 | 3 | 4): number[] {
+  const spans = cards.map((card) =>
+    card.span === 'full' ? cols : Math.min(cols, Math.max(1, card.span))
+  )
+  const rows: { used: number; lastIndex: number }[] = []
+  for (let i = 0; i < spans.length; i += 1) {
+    const w = spans[i]!
+    const target = rows.find((row) => row.used + w <= cols)
+    if (target) {
+      target.used += w
+      target.lastIndex = i
+    } else {
+      rows.push({ used: w, lastIndex: i })
+    }
   }
-  const rem = cols - filled
-  return rem === 4 ? 4 : rem === 3 ? 3 : rem === 2 ? 2 : 1
+  for (const row of rows) {
+    if (row.used < cols) {
+      spans[row.lastIndex] = spans[row.lastIndex]! + (cols - row.used)
+    }
+  }
+  return spans
 }
 
+const SPAN_2 = ['', '@[46rem]/rail-page:col-span-1', '@[46rem]/rail-page:col-span-2'] as const
 const SPAN_3 = [
   '',
   '@[78rem]/rail-page:col-span-1',
@@ -59,15 +75,12 @@ export function cardGridSpanClass(
   if (cards.length === 2) {
     return ''
   }
-  if (index !== cards.length - 1) {
-    return card.span === 2 ? '@[46rem]/rail-page:col-span-2' : ''
-  }
-  const s2 = trailingCardSpanForCols(cards, 2)
-  const s3 = Math.min(trailingCardSpanForCols(cards, 3), 3) as 1 | 2 | 3
-  const s4 = cards.length >= 4 ? trailingCardSpanForCols(cards, 4) : 0
+  const s2 = computeDenseRowSpans(cards, 2)[index] ?? 1
+  const s3 = computeDenseRowSpans(cards, 3)[index] ?? 1
+  const s4 = cards.length >= 4 ? (computeDenseRowSpans(cards, 4)[index] ?? 1) : 0
   return [
-    s2 === 2 ? '@[46rem]/rail-page:col-span-2' : '',
-    s3 > 1 ? SPAN_3[s3] : s2 === 2 ? SPAN_3[1] : '',
+    s2 > 1 ? SPAN_2[s2] : '',
+    s3 > 1 ? SPAN_3[s3] : s2 > 1 ? SPAN_3[1] : '',
     s4 > 1 ? SPAN_4[s4] : s4 === 1 && s3 > 1 ? SPAN_4[1] : ''
   ]
     .filter(Boolean)

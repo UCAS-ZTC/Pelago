@@ -40,7 +40,7 @@ it('keeps manual run unavailable until an unstaffed saved blueprint can resolve 
   const { rerender } = render(card([]))
   const button = screen.getByRole('button', { name: 'Run' })
   expect(button.hasAttribute('disabled')).toBe(true)
-  expect(screen.getByText(/assign an active employee/i)).toBeTruthy()
+  expect(screen.getByText(/hire an active employee/i)).toBeTruthy()
   rerender(card([{ id: 'c1', name: 'Chief', org: { role: 'chief' } } as Bot]))
   fireEvent.click(button)
   expect(onRun).toHaveBeenCalledOnce()

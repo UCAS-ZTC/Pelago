@@ -1,0 +1,270 @@
+// Flat 4-dialect-safe JSON Schemas (Anthropic / OpenAI / Responses / Gemini) for Pelago Direct native collaboration tools.
+import type { Bot } from '../../shared/bot-types'
+import { effectiveBotAuthority } from '../../shared/ztc-bots/pelago-org-authority'
+import { PELAGO_ROUTABLE_TIERS } from '../../shared/ztc-bots/pelago-model-registry-schema'
+import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
+import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
+import type { ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
+import type { PelagoDirectInteractionMode } from './pelago-direct-tool-definitions'
+import { PELAGO_DIRECT_PIPELINE_AND_MEMORY_TOOLS } from './pelago-direct-collab-tool-defs-ops'
+
+export const PELAGO_DIRECT_COLLAB_TOOL_NAMES = [
+  'delegation_dispatch',
+  'delegation_report',
+  'delegation_escalate',
+  'delegation_action',
+  'delegation_list',
+  'dashboard_card_upsert',
+  'pipeline_list',
+  'pipeline_run',
+  'pipeline_run_status',
+  'shared_memory_read',
+  'shared_memory_write'
+] as const
+
+export type PelagoDirectCollabToolName = (typeof PELAGO_DIRECT_COLLAB_TOOL_NAMES)[number]
+
+const COLLAB_TOOL_NAME_SET: ReadonlySet<string> = new Set(PELAGO_DIRECT_COLLAB_TOOL_NAMES)
+const READ_ONLY_COLLAB_TOOLS: ReadonlySet<PelagoDirectCollabToolName> = new Set([
+  'delegation_list',
+  'pipeline_list',
+  'pipeline_run_status',
+  'shared_memory_read'
+])
+const MANAGER_ONLY_COLLAB_TOOLS: ReadonlySet<PelagoDirectCollabToolName> = new Set([
+  'delegation_dispatch',
+  'delegation_action'
+])
+
+export function isPelagoDirectCollabToolName(name: string): name is PelagoDirectCollabToolName {
+  return COLLAB_TOOL_NAME_SET.has(name)
+}
+
+export function isReadOnlyDirectCollabToolName(name: string): boolean {
+  return isPelagoDirectCollabToolName(name) && READ_ONLY_COLLAB_TOOLS.has(name)
+}
+
+/** 11 structured native collaboration tools (strictly flat schemas: no oneOf/anyOf/$ref). */
+export const PELAGO_DIRECT_COLLAB_TOOLS: readonly ModelFabricIrTool[] = [
+  {
+    name: 'delegation_dispatch',
+    description:
+      'Dispatch a supervised directive downward to a subordinate or department (`dept:<Name>`). Pelago automatically tracks progress and wakes you upon completion, failure, or stall.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        to_bot: {
+          type: 'string',
+          description: 'Subordinate bot name/ID, or `dept:<DepartmentName>`.'
+        },
+        title: { type: 'string', description: 'Short directive title (<= 120 chars).' },
+        body: {
+          type: 'string',
+          description: 'Full detailed task instructions (multiline and Chinese punctuation fully supported).'
+        },
+        acceptance_criteria: {
+          type: 'string',
+          description: 'Optional objective criteria defining when this task is complete.'
+        },
+        batch_id: {
+          type: 'string',
+          description: 'Optional batch identifier shared across parallel fan-out tasks.'
+        },
+        expected_count: {
+          type: 'integer',
+          description: 'Total tasks in this parallel batch (used with batch_id).'
+        },
+        parent_delegation_id: {
+          type: 'string',
+          description: 'Optional parent delegation ID (`D-...`) when breaking down a larger directive.'
+        },
+        notify_policy: {
+          type: 'string',
+          enum: ['each', 'batch_all', 'fail_fast_cancel'],
+          description: 'When to wake you: `each`, `batch_all`, or `fail_fast_cancel`.'
+        },
+        tier: {
+          type: 'string',
+          enum: [...PELAGO_ROUTABLE_TIERS],
+          description: 'Optional preferred model tier hint for the subordinate.'
+        },
+        specialty: { type: 'string', description: 'Optional task specialty hint.' },
+        timeout_minutes: { type: 'integer', description: 'Optional stall timeout in minutes.' }
+      },
+      required: ['to_bot', 'title', 'body']
+    }
+  },
+  {
+    name: 'delegation_report',
+    description:
+      'Submit your completed deliverable report upward for an assigned delegation. Prefer this native tool over shell commands.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        delegation_id: {
+          type: 'string',
+          description: 'Optional delegation ID (`D-...`); defaults to the active delegation bound to this session.'
+        },
+        summary: {
+          type: 'string',
+          description: 'Concise, clear deliverable summary (multiline & quotes supported).'
+        },
+        deliverable_paths: {
+          type: 'array',
+          description: 'Optional absolute paths of deliverable files written into your workspace or Shared Deliverable Workspaces.',
+          items: { type: 'string' }
+        },
+        artifact_ids: {
+          type: 'array',
+          description: 'Optional VerifiedArtifact IDs (`art_...`) produced by `extract_grounded` or received from subordinates.',
+          items: { type: 'string' }
+        }
+      },
+      required: ['summary']
+    }
+  },
+  {
+    name: 'delegation_escalate',
+    description: 'Escalate a blocker or warning upward to your direct manager or owner.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        delegation_id: {
+          type: 'string',
+          description: 'Optional delegation ID (`D-...`) currently blocked.'
+        },
+        reason: { type: 'string', description: 'Clear explanation of the blocker and what is needed.' },
+        severity: {
+          type: 'string',
+          enum: ['warn', 'blocker'],
+          description: 'Escalation severity (default `blocker`).'
+        }
+      },
+      required: ['reason']
+    }
+  },
+  {
+    name: 'delegation_action',
+    description: 'Accept, reject (with rework feedback), or cancel a subordinate delegation.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        delegation_id: { type: 'string', description: 'Target delegation ID (`D-...`).' },
+        action: {
+          type: 'string',
+          enum: ['accept', 'reject', 'cancel'],
+          description: 'Settlement action to take.'
+        },
+        feedback: {
+          type: 'string',
+          description: 'Rework feedback (required when rejecting) or cancellation reason.'
+        }
+      },
+      required: ['delegation_id', 'action']
+    }
+  },
+  {
+    name: 'delegation_list',
+    description: 'List delegations visible to you (assigned to you, issued by you, or within your reporting tree).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        batch_id: { type: 'string', description: 'Optional batch ID filter.' },
+        active_only: { type: 'boolean', description: 'Return only active/in-progress delegations.' },
+        limit: { type: 'integer', description: 'Maximum rows to return (default 20, max 50).' }
+      }
+    }
+  },
+  {
+    name: 'dashboard_card_upsert',
+    description:
+      'Create or update a live executive Briefing Dashboard card visible to the owner on the Company Mode Home page.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        card_id: {
+          type: 'string',
+          description: 'Stable slug ID matching `[a-z0-9][a-z0-9_-]{0,63}` (e.g. `q4-executive-brief`).'
+        },
+        title: { type: 'string', description: 'Clear card title.' },
+        subtitle: { type: 'string', description: 'Optional short subtitle or timestamp context.' },
+        status: {
+          type: 'string',
+          enum: ['ok', 'warn', 'error', 'info', 'neutral'],
+          description: 'Visual status tone (default `info`).'
+        },
+        markdown: {
+          type: 'string',
+          description: 'Structured Markdown summary body rendered inside the card.'
+        },
+        metrics: {
+          type: 'array',
+          description: 'Optional KPI metrics displayed as compact tiles.',
+          items: {
+            type: 'object',
+            properties: {
+              label: { type: 'string', description: 'Metric label.' },
+              value: { type: 'string', description: 'Formatted metric value.' },
+              delta: { type: 'string', description: 'Optional delta string (e.g. `+12%`).' },
+              trend: { type: 'string', enum: ['up', 'down', 'flat'] }
+            },
+            required: ['label', 'value']
+          }
+        },
+        tags: {
+          type: 'array',
+          description: 'Optional short topic tags (up to 6).',
+          items: { type: 'string' }
+        },
+        shared: {
+          type: 'boolean',
+          description: 'Publish into shared company briefing feed instead of only your employee scope.'
+        },
+        span: {
+          type: 'integer',
+          enum: [1, 2],
+          description: 'Card column width: `1` (normal) or `2` (wide).'
+        }
+      },
+      required: ['card_id', 'title']
+    }
+  },
+  ...PELAGO_DIRECT_PIPELINE_AND_MEMORY_TOOLS
+]
+
+/** Selects role- and mode-scoped native collaboration tools for a bot-home Pelago Direct session. */
+export function selectDirectCollabToolsForSession(input: {
+  bot: Bot | null
+  isBotHomeSession: boolean
+  actsForOwner: boolean
+  hasCollabServices: boolean
+  policy?: PelagoGovernancePolicy
+  readOnlyMode: ReadOnlySessionMode | null
+  interactionMode: PelagoDirectInteractionMode
+}): readonly ModelFabricIrTool[] {
+  if (
+    !input.hasCollabServices ||
+    !input.isBotHomeSession ||
+    !input.actsForOwner ||
+    !input.bot ||
+    input.bot.paused ||
+    input.readOnlyMode !== null
+  ) {
+    return []
+  }
+  const policy = input.policy ?? 'balanced'
+  const auth = effectiveBotAuthority(input.bot, policy)
+  const canManageSubs = auth.manageSubordinates
+  const planOnly = input.interactionMode === 'plan'
+
+  return PELAGO_DIRECT_COLLAB_TOOLS.filter((tool) => {
+    const name = tool.name as PelagoDirectCollabToolName
+    if (planOnly && !READ_ONLY_COLLAB_TOOLS.has(name)) {
+      return false
+    }
+    if (MANAGER_ONLY_COLLAB_TOOLS.has(name) && !canManageSubs) {
+      return false
+    }
+    return true
+  })
+}

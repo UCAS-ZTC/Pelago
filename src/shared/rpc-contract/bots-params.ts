@@ -64,6 +64,14 @@ export const BotChatsSeen = lazyZodSchema(() =>
 /** The bot's Chat: open it (created on first use), or reset it to a new conversation. */
 export const BotChat = lazyZodSchema(() => z.object({ botId: requiredString('Missing bot id') }))
 
+/** Owner-only direct send into a bot's Home Chat (e.g. Pelago Home "Ask Chief" bar). */
+export const BotChatSend = lazyZodSchema(() =>
+  BotChat.extend({
+    text: z.string().trim().min(1, 'Missing message text').max(100_000)
+  })
+)
+export type BotChatSendParams = z.infer<typeof BotChatSend>
+
 /** New Home Chat. `orca bot new-chat` from a bot's own chat names it by that chat instead. */
 export const BotChatReset = lazyZodSchema(() =>
   z.object({

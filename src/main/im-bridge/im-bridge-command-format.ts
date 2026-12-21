@@ -258,7 +258,7 @@ export function formatImStatusReply(input: {
 
 export function formatImModelInspectReply(bot: Bot): string {
   const modelDesc = bot.modelFabric
-    ? `${bot.agent} · Model Fabric ${bot.modelFabric.providerId}/${bot.modelFabric.modelId}`
+    ? `${bot.agent} · Model Routing Center ${bot.modelFabric.providerId}/${bot.modelFabric.modelId}`
     : `${bot.agent}${bot.launch?.model ? ` / ${bot.launch.model}` : ''}`
   return `**${sanitizeImInlineText(bot.name, 64)}** current model: \`${sanitizeImInlineText(modelDesc, 128)}\``
 }

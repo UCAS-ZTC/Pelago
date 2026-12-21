@@ -39,6 +39,23 @@ export function pelagoDepartmentMemoryPath(deptId: string, botsRoot?: string): s
     : join(folder, PELAGO_DEPARTMENT_MEMORY_FILE)
 }
 
+const departmentMemoryLocks = new Map<string, Promise<unknown>>()
+
+/** Serializes read-modify-write operations on `_departments/<deptId>/MEMORY.md` across RPC and native tool callers. */
+export function withPelagoDepartmentMemoryLock<T>(
+  deptId: string,
+  fn: () => Promise<T>
+): Promise<T> {
+  const prev = departmentMemoryLocks.get(deptId) ?? Promise.resolve()
+  const next = prev.catch(() => undefined).then(fn)
+  departmentMemoryLocks.set(deptId, next)
+  return next.finally(() => {
+    if (departmentMemoryLocks.get(deptId) === next) {
+      departmentMemoryLocks.delete(deptId)
+    }
+  })
+}
+
 export async function readPelagoDepartmentMemory(
   deptId: string,
   fs: Pick<BotHomeFilesystem, 'readText'> = localBotHomeFilesystem,

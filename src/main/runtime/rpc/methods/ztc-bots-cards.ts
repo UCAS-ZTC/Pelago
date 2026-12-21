@@ -68,44 +68,31 @@ function resolveCardOwner(
 }
 
 function findCardAction(card: ZtcCardRecord, actionId: string): ZtcCardAction | null {
-  const top = card.actions.find((entry) => entry.id === actionId)
-  if (top) {
-    return top
-  }
+  const match = (list?: readonly ZtcCardAction[]) => list?.find((entry) => entry.id === actionId) ?? null
+  const top = match(card.actions)
+  if (top) { return top }
   for (const block of card.blocks) {
-    if (block.type === 'metrics') {
-      for (const item of block.items) {
-        const hit = item.drillDown?.actions?.find((entry) => entry.id === actionId)
-        if (hit) {
-          return hit
-        }
-      }
+    if (block.type === 'metrics' || block.type === 'progress') {
+      for (const item of block.items) { const hit = match(item.drillDown?.actions); if (hit) { return hit } }
     } else if (block.type === 'chart') {
-      for (const series of block.series) {
-        for (const point of series.points) {
-          const hit = point.drillDown?.actions?.find((entry) => entry.id === actionId)
-          if (hit) {
-            return hit
-          }
-        }
+      for (const s of block.series) {
+        for (const p of s.points) { const hit = match(p.drillDown?.actions); if (hit) { return hit } }
       }
     } else if (block.type === 'table') {
-      for (const row of block.rows) {
-        const hit = row.drillDown?.actions?.find((entry) => entry.id === actionId)
-        if (hit) {
-          return hit
-        }
-      }
-    } else if (block.type === 'progress') {
-      for (const item of block.items) {
-        const hit = item.drillDown?.actions?.find((entry) => entry.id === actionId)
-        if (hit) {
-          return hit
-        }
-      }
+      for (const row of block.rows) { const hit = match(row.drillDown?.actions); if (hit) { return hit } }
     }
   }
   return null
+}
+
+const RESERVED_DIRECTIVE_CARD_PREFIX = /^directive-/i
+
+function assertBotMayMutateCardId(cardId: string, isAgent: boolean): void {
+  if (isAgent && RESERVED_DIRECTIVE_CARD_PREFIX.test(cardId.trim())) {
+    throw new InvalidArgumentError(
+      'Card IDs starting with "directive-" are reserved for server-managed directive briefings.'
+    )
+  }
 }
 
 export const ZTC_BOTS_CARDS_METHODS = [
@@ -114,12 +101,32 @@ export const ZTC_BOTS_CARDS_METHODS = [
     permission: 'workspace',
     params: ZtcCardsListParams,
     handler: async (params, context) => {
-      const ownerBotId =
+      const isAgent = Boolean(context.caller && isAgentRpcCaller(context.caller))
+      const callerBot = isAgent
+        ? botOfCaller(context.runtime, undefined, context.pairedDeviceId)
+        : null
+      const requestedOwnerBotId =
         params.botId && params.botId !== ZTC_CARD_SHARED_OWNER_ID
           ? (resolveBotBySelector(context.runtime, params.botId)?.id ?? params.botId)
           : params.botId
+      if (isAgent) {
+        if (
+          requestedOwnerBotId &&
+          requestedOwnerBotId !== ZTC_CARD_SHARED_OWNER_ID &&
+          requestedOwnerBotId !== callerBot?.id
+        ) {
+          return { cards: [] }
+        }
+        const cards = await context.runtime.botCards.list({
+          ownerBotId: requestedOwnerBotId ?? callerBot?.id ?? ZTC_CARD_SHARED_OWNER_ID,
+          includeShared:
+            requestedOwnerBotId === undefined ? params.includeShared !== false : params.includeShared,
+          ...(params.tag ? { tag: params.tag } : {})
+        })
+        return { cards }
+      }
       const cards = await context.runtime.botCards.list({
-        ...(ownerBotId ? { ownerBotId } : {}),
+        ...(requestedOwnerBotId ? { ownerBotId: requestedOwnerBotId } : {}),
         ...(params.includeShared !== undefined ? { includeShared: params.includeShared } : {}),
         ...(params.tag ? { tag: params.tag } : {})
       })
@@ -131,9 +138,13 @@ export const ZTC_BOTS_CARDS_METHODS = [
     permission: 'workspace',
     params: ZtcCardGetParams,
     handler: async (params, context) => {
-      const { ownerBotId } = resolveCardOwner(context.runtime, params, context, {
+      const isAgent = Boolean(context.caller && isAgentRpcCaller(context.caller))
+      const { ownerBotId, callerBotId } = resolveCardOwner(context.runtime, params, context, {
         allowOrphanOwner: true
       })
+      if (isAgent && ownerBotId !== ZTC_CARD_SHARED_OWNER_ID && ownerBotId !== callerBotId) {
+        return { card: null }
+      }
       const card = await context.runtime.botCards.get(ownerBotId, params.cardId)
       return { card }
     }
@@ -143,6 +154,8 @@ export const ZTC_BOTS_CARDS_METHODS = [
     permission: 'workspace',
     params: ZtcCardUpsertParams,
     handler: async (params, context) => {
+      const isAgent = Boolean(context.caller && isAgentRpcCaller(context.caller))
+      assertBotMayMutateCardId(params.cardId, isAgent)
       const { ownerBotId, callerBotId } = resolveCardOwner(context.runtime, params, context, {
         write: true
       })
@@ -171,6 +184,7 @@ export const ZTC_BOTS_CARDS_METHODS = [
     permission: 'workspace',
     params: ZtcCardPatchPointParams,
     handler: async (params, context) => {
+      assertBotMayMutateCardId(params.cardId, Boolean(context.caller && isAgentRpcCaller(context.caller)))
       const { ownerBotId, callerBotId } = resolveCardOwner(context.runtime, params, context, {
         write: true
       })
@@ -217,6 +231,7 @@ export const ZTC_BOTS_CARDS_METHODS = [
     permission: 'workspace',
     params: ZtcCardRemoveParams,
     handler: async (params, context) => {
+      assertBotMayMutateCardId(params.cardId, Boolean(context.caller && isAgentRpcCaller(context.caller)))
       const { ownerBotId } = resolveCardOwner(context.runtime, params, context, {
         write: true,
         allowOrphanOwner: true

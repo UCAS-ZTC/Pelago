@@ -4,12 +4,17 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useTranslate } from '@/i18n/use-translate'
-import type {
-  PelagoPipelineAgentStepNode,
-  PelagoPipelineBranchNode,
-  PelagoPipelineNode
+import {
+  PELAGO_MAX_AST_NESTING,
+  type PelagoPipelineAgentStepNode,
+  type PelagoPipelineBranchNode,
+  type PelagoPipelineNode
 } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 import { PelagoPipelineBranchConditionFields } from './PelagoPipelineBranchConditionFields'
+import {
+  PelagoPipelineAddChildMenu,
+  PelagoPipelineNodeIdEditor
+} from './PelagoPipelineNodeControls'
 
 function reorder<T>(items: readonly T[], idx: number, delta: -1 | 1): T[] {
   const targetIdx = idx + delta
@@ -25,14 +30,22 @@ function reorder<T>(items: readonly T[], idx: number, delta: -1 | 1): T[] {
 export function PelagoPipelineBranchCard({
   node,
   index,
+  depth = 1,
+  allNodeIds,
+  insideLoop = false,
   headerControls,
+  onRenameId,
   createDefaultStep,
   renderChild,
   onChange
 }: {
   node: PelagoPipelineBranchNode
   index: number
+  depth?: number
+  allNodeIds?: ReadonlySet<string>
+  insideLoop?: boolean
   headerControls: React.ReactNode
+  onRenameId?: (nextId: string) => void
   createDefaultStep: (idx: number) => PelagoPipelineAgentStepNode
   renderChild: (
     child: PelagoPipelineNode,
@@ -48,9 +61,10 @@ export function PelagoPipelineBranchCard({
   onChange: (next: PelagoPipelineBranchNode) => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const canAddLeaf = depth < PELAGO_MAX_AST_NESTING
   const elseSteps = node.elseSteps ?? []
   return (
-    <div className="flex flex-col gap-2.5 rounded-xl border border-border bg-card p-3 shadow-xs">
+    <div className="flex min-w-0 flex-col gap-2.5 rounded-xl border border-border bg-card p-3 shadow-xs">
       <div className="flex flex-wrap items-center gap-2">
         <Badge variant="outline">
           <span className="font-mono tabular-nums">{index + 1}</span>
@@ -68,6 +82,11 @@ export function PelagoPipelineBranchCard({
         </Badge>
         {headerControls}
       </div>
+      <PelagoPipelineNodeIdEditor
+        nodeId={node.id}
+        allNodeIds={allNodeIds}
+        onRename={(id) => (onRenameId ? onRenameId(id) : onChange({ ...node, id }))}
+      />
       <PelagoPipelineBranchConditionFields node={node} onChange={onChange} />
       <div className="flex flex-col gap-1.5 border-l-2 border-primary/40 pl-3">
         <span className="text-3xs font-semibold text-muted-foreground">
@@ -87,20 +106,30 @@ export function PelagoPipelineBranchCard({
               onChange({ ...node, thenSteps: node.thenSteps.filter((_, idx) => idx !== cIdx) })
           })
         )}
-        <Button
-          size="xs"
-          variant="outline"
-          className="self-start"
-          onClick={() =>
-            onChange({
-              ...node,
-              thenSteps: [...node.thenSteps, createDefaultStep(node.thenSteps.length + 1)]
-            })
-          }
-        >
-          <Plus className="size-3" aria-hidden />
-          {t('pelago.pipelines.addThenStep', 'Add Then Step')}
-        </Button>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button
+            size="xs"
+            variant="outline"
+            disabled={!canAddLeaf}
+            onClick={() =>
+              onChange({
+                ...node,
+                thenSteps: [...node.thenSteps, createDefaultStep(node.thenSteps.length + 1)]
+              })
+            }
+          >
+            <Plus className="size-3" aria-hidden />
+            {t('pelago.pipelines.addThenStep', 'Add Then Step')}
+          </Button>
+          <PelagoPipelineAddChildMenu
+            depth={depth}
+            nextIndex={node.thenSteps.length + 1}
+            insideLoop={insideLoop}
+            label={t('pelago.pipelines.addNestedNode', 'Add Nested…')}
+            variant="ghost"
+            onAdd={(child) => onChange({ ...node, thenSteps: [...node.thenSteps, child] })}
+          />
+        </div>
       </div>
       <div className="flex flex-col gap-1.5 border-l-2 border-border pl-3">
         <span className="text-3xs font-semibold text-muted-foreground">
@@ -121,20 +150,30 @@ export function PelagoPipelineBranchCard({
             }
           })
         )}
-        <Button
-          size="xs"
-          variant="ghost"
-          className="self-start"
-          onClick={() =>
-            onChange({
-              ...node,
-              elseSteps: [...elseSteps, createDefaultStep(elseSteps.length + 1)]
-            })
-          }
-        >
-          <Plus className="size-3" aria-hidden />
-          {t('pelago.pipelines.addElseStep', 'Add Else Step')}
-        </Button>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button
+            size="xs"
+            variant="ghost"
+            disabled={!canAddLeaf}
+            onClick={() =>
+              onChange({
+                ...node,
+                elseSteps: [...elseSteps, createDefaultStep(elseSteps.length + 1)]
+              })
+            }
+          >
+            <Plus className="size-3" aria-hidden />
+            {t('pelago.pipelines.addElseStep', 'Add Else Step')}
+          </Button>
+          <PelagoPipelineAddChildMenu
+            depth={depth}
+            nextIndex={elseSteps.length + 1}
+            insideLoop={insideLoop}
+            label={t('pelago.pipelines.addNestedNode', 'Add Nested…')}
+            variant="ghost"
+            onAdd={(child) => onChange({ ...node, elseSteps: [...elseSteps, child] })}
+          />
+        </div>
       </div>
     </div>
   )

@@ -244,7 +244,15 @@ export async function attemptA2aStreamSend(input: {
     await res.body?.cancel().catch(() => undefined)
     return { unsupported: true }
   }
-  const body = await readBoundedA2aResponseJson(res)
+  let body: unknown
+  try {
+    body = await readBoundedA2aResponseJson(res)
+  } catch (error) {
+    if (!res.ok) {
+      throw new Error(`Remote A2A message/stream returned HTTP ${res.status}.`, { cause: error })
+    }
+    throw error
+  }
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     // A malformed acknowledgement does not mean the peer rejected the submission.
     throw new Error(`Remote A2A message/stream returned no valid result (HTTP ${res.status}).`)

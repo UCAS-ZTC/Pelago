@@ -3,6 +3,7 @@ import {
   botGroupCompletedReply,
   botGroupTurnItems,
   botGroupTurnOperation,
+  botTurnFailureText,
   isBotGroupMemberSession
 } from '../../shared/bots/bot-group'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
@@ -10,6 +11,8 @@ import type { BotGroupReplyIntent } from '../runtime/orchestration/db/bot-groups
 import { isHostShuttingDown } from '../startup/quit/host-shutdown-state'
 import { requireStructuredHost } from './bot-chat-session'
 import { runtimeBotGroups, type BotGroupRuntime } from './bot-group-runtime'
+import { reserveFanoutConvergenceAfterSettlement } from './bot-group-convergence'
+import { deliverTurn } from './bot-group-delivery'
 import { handOffGroupMentions } from './bot-group-mention-handoffs'
 
 /** A member's turn `turnId` ended: if it finished with a reply, that reply is the room's newest
@@ -106,26 +109,51 @@ async function settleReply(
   ) {
     return
   }
-  const finished = ended?.completed
-    ? botGroupCompletedReply(botGroupTurnItems(snapshot, operationId, turn.workerDispatchIds))
-    : null
+  const turnItems = botGroupTurnItems(snapshot, operationId, turn.workerDispatchIds)
+  const finished = ended?.completed ? botGroupCompletedReply(turnItems) : null
+  const room = groups.store.room(groupId, threadId)
+  const rootSequence = message.rootSequence ?? message.sequence
+  const memberStopped = !room.members.some(
+    (member) =>
+      member.sessionId === turn.sessionId && (member.stoppedThroughSequence ?? 0) < rootSequence
+  )
+  const failureError =
+    !finished && !ended?.completed && !memberStopped ? botTurnFailureText(turnItems) : null
   // Saved now, while the chat is open, so later posts never reopen it to quote this reply.
   groups.store.update({
     ...message,
     turns: message.turns.map((candidate) =>
-      candidate === turn ? { ...candidate, reply: finished?.text ?? null } : candidate
+      candidate === turn
+        ? {
+            ...candidate,
+            reply: finished?.text ?? null,
+            ...(failureError && candidate.error === undefined ? { error: failureError } : {})
+          }
+        : candidate
     )
   })
   if (!finished) {
+    groups.changed(groupId)
+    if (message.fanoutParentOpId) {
+      const synthesis = await reserveFanoutConvergenceAfterSettlement(
+        groups,
+        message.id,
+        turn.operationId
+      )
+      if (synthesis) {
+        for (const synthesisTurn of synthesis.turns) {
+          void deliverTurn(groups, synthesis, synthesisTurn)
+        }
+      }
+    }
     return
   }
-  const kept = groups.store.setLatest(
+  groups.store.setLatest(
     groupId,
     { authorName: turn.botName, text: finished.text, at: finished.completedAt ?? endedAt },
     { after, reply }
   )
-  if (kept) {
-    groups.changed(groupId)
-  }
+  // Always notify the room so transcript and live shared workspace files refresh immediately.
+  groups.changed(groupId)
   await handOffGroupMentions(groups, message, turn, { full: finished.full, saved: finished.text })
 }

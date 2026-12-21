@@ -100,7 +100,7 @@ export function PelagoGovernanceAuditCard({
         </div>
       </CardHeader>
       <CardContent>
-        <div className="scrollbar-sleek flex max-h-96 flex-col gap-2 overflow-y-auto">
+        <div className="scrollbar-sleek flex min-w-0 max-h-96 flex-col gap-2 overflow-x-hidden overflow-y-auto">
           {audits.length === 0 ? (
             <p className="py-3 text-center text-xs text-muted-foreground">
               {t('ztc.org.audit.empty', 'No bot-applied governance edits recorded yet.')}

@@ -117,6 +117,7 @@ export function PelagoPipelineBlueprintsStrip({
               description: summary,
               enabled: ready,
               rootNode: bp.buildRootNode(bindings),
+              ...(bp.defaultState ? { defaultState: bp.defaultState } : {}),
               ...(bp.defaultSchedule ? { schedule: bp.defaultSchedule } : {}),
               maxTotalCostUsd: 2
             },

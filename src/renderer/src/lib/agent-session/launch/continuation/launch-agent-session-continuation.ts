@@ -172,7 +172,7 @@ export async function launchAgentSessionContinuation({
     toast.error(
       translate(
         'pelago.modelFabric.requiresChatSurface',
-        'Custom Model Fabric routing requires native chat mode on this host.'
+        'Custom Model Routing Center routing requires native chat mode on this host.'
       )
     )
     return false

@@ -16,6 +16,10 @@ export function workerAgentNotInstalledMessage(agent: TuiAgent, computer: string
   return `${name} isn't installed on ${computer}, so no worker was started there. Install ${name} on ${computer}, or start the worker with another --agent.`
 }
 
+export function workerPelagoDirectNotConfiguredMessage(): string {
+  return 'Pelago Direct has no runnable model configured in Model Routing Center, so no worker was started. Add a provider API key or local model in Model Routing Center, or start the worker with another --agent.'
+}
+
 /** Null for a value that names no agent Orca launches. */
 export function workerAgentSignInMessage(agent: unknown, computer: string): string | null {
   if (!isTuiAgent(agent)) {

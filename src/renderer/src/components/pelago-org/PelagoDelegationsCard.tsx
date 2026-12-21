@@ -2,11 +2,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { Activity, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
+import { PelagoEvidenceDrawer } from '@/components/pelago-evidence/PelagoEvidenceDrawer'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
+import type { ZtcEvidenceRef } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { PelagoDelegationRow } from './PelagoDelegationRow'
 import { openDelegationAssigneeSession } from './pelago-delegation-session-open'
 import { actOnPelagoDelegationRpc, type PelagoOrgRpcTarget } from './pelago-org-client'
@@ -35,6 +37,10 @@ export function PelagoDelegationsCard({
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [reworkOpenId, setReworkOpenId] = useState<string | null>(null)
   const [reworkFeedback, setReworkFeedback] = useState('')
+  const [selectedEvidence, setSelectedEvidence] = useState<{
+    evidence: ZtcEvidenceRef
+    title: string
+  } | null>(null)
 
   const handleAction = async (
     item: PelagoDelegationRecord,
@@ -142,6 +148,7 @@ export function PelagoDelegationsCard({
                   item={item}
                   issuerName={issuerName}
                   assigneeName={assigneeName}
+                  canOpenLocalFile={target.kind === 'local'}
                   busy={busyIds.has(item.delegationId)}
                   expanded={expanded}
                   reworkOpen={reworkOpenId === item.delegationId}
@@ -149,6 +156,9 @@ export function PelagoDelegationsCard({
                   onToggleExpand={() => setExpandedId(expanded ? null : item.delegationId)}
                   onOpenSession={() => void handleOpenSession(item, assigneeName)}
                   onAction={(action, feedback) => void handleAction(item, action, feedback)}
+                  onInspectArtifact={(evidence) =>
+                    setSelectedEvidence({ evidence, title: item.title })
+                  }
                   onReworkOpenChange={(open) => {
                     setReworkOpenId(open ? item.delegationId : null)
                     if (!open) {
@@ -162,6 +172,12 @@ export function PelagoDelegationsCard({
           )}
         </div>
       </CardContent>
+      <PelagoEvidenceDrawer
+        evidence={selectedEvidence?.evidence ?? null}
+        title={selectedEvidence?.title}
+        target={target}
+        onClose={() => setSelectedEvidence(null)}
+      />
     </Card>
   )
 }

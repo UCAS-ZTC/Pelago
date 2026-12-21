@@ -126,7 +126,7 @@ export const COMMIT_MESSAGE_AGENT_SPECS: Partial<Record<TuiAgent, CommitMessageA
     modelFlag: [{ aliases: ['--model'] }],
     effortFlag: [],
     modelSource: 'dynamic',
-    models: [{ id: 'default', label: 'Default Model Fabric model' }],
+    models: [{ id: 'default', label: 'Default Model Routing Center model' }],
     defaultModelId: 'default'
   },
   omp: {

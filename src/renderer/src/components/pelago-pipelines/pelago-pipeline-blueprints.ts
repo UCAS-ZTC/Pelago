@@ -41,6 +41,8 @@ export type PelagoPipelineBlueprint = {
   requiresA2aPeer?: boolean
   /** Optional disarmed schedule template pre-populated when deploying the blueprint (always enabled: false for zero-idle). */
   defaultSchedule?: PelagoPipelineSchedule
+  /** Optional initial defaultState pre-populated when deploying the blueprint. */
+  defaultState?: Record<string, unknown>
   roles: readonly PelagoPipelineBlueprintRoleSlot[]
   buildRootNode: (
     roleTargets: Readonly<Record<string, string>>,
@@ -78,10 +80,13 @@ export const PELAGO_PIPELINE_BLUEPRINTS: readonly PelagoPipelineBlueprint[] = [
     titleFallback: 'Code, Parallel Review & Fix Loop',
     summaryKey: 'pelago.pipelines.bpCodeSummary',
     summaryFallback:
-      'Builder implements changes, parallel QA + 0-token gate verify quality, auto-reworks up to 3 iterations, and escalates to Chief on exhaustion.',
+      'Builder edits code in an isolated branch, a 0-token shell test gate runs checks, parallel QA + Security review the real diff, and failures auto-rework up to 3 times.',
     flowPreviewKey: 'pelago.pipelines.bpCodeFlow',
-    flowPreviewFallback: 'Builder → Parallel [QA Review || Static Check] → 0-Token Gate ↻3',
-    hasShellGate: false,
+    flowPreviewFallback: 'Isolated Builder → Shell Test Gate → Parallel [QA Diff || Sec Audit] → Gate ↻3',
+    hasShellGate: true,
+    defaultState: {
+      task: 'Implement the requested change and ensure unit tests pass.'
+    },
     roles: [
       {
         slotId: 'builder',

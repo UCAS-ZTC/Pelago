@@ -173,7 +173,7 @@ export function PelagoDepartmentContextDrawer({
                   type="button"
                   role="tab"
                   aria-selected={selected}
-                  aria-controls={selected ? `${baseId}-panel-${tab.id}` : undefined}
+                  aria-controls={tab.id !== 'workspace' || selected ? `${baseId}-panel-${tab.id}` : undefined}
                   tabIndex={selected ? 0 : -1}
                   onClick={() => setActiveTab(tab.id)}
                   onKeyDown={(event) => onTabKeyDown(event, index)}
@@ -201,16 +201,17 @@ export function PelagoDepartmentContextDrawer({
         </div>
 
         <div
-          key={activeTab}
-          id={`${baseId}-panel-${activeTab}`}
+          id={`${baseId}-panel-dept`}
           role="tabpanel"
-          aria-labelledby={`${baseId}-tab-${activeTab}`}
-          tabIndex={0}
-          className="scrollbar-sleek flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto p-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          aria-labelledby={`${baseId}-tab-dept`}
+          hidden={activeTab !== 'dept'}
+          tabIndex={activeTab === 'dept' ? 0 : -1}
+          className={cn(
+            'scrollbar-sleek min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto p-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+            activeTab === 'dept' ? 'flex' : 'hidden'
+          )}
         >
-          {activeTab === 'dept' ? (
-            <>
-              <section className="flex items-start gap-3 rounded-xl border border-border/80 bg-muted/20 p-3">
+            <section className="flex items-start gap-3 rounded-xl border border-border/80 bg-muted/20 p-3">
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-border bg-card text-primary">
                   <Hash className="size-4" aria-hidden />
                 </span>
@@ -364,26 +365,33 @@ export function PelagoDepartmentContextDrawer({
                   </div>
                 </div>
               </section>
-            </>
-          ) : activeTab === 'memory' ? (
-            <PelagoDepartmentMemoryTab onJump={jumpTo} />
-          ) : (
-            <PelagoDepartmentWorkspaceTab
-              group={group}
-              roomGroup={roomGroup}
-              sameHostBots={sameHostBots}
-              hostLabel={hostLabel}
-              worktreeId={worktreeId}
-              offline={offline}
-              onJump={jumpTo}
-              onAfterNavigate={onAfterNavigate}
-            />
-          )}
         </div>
+
+        {/* Keep Memory panel mounted across drawer tab switches so unsaved memory/purpose edits are never lost. */}
+        <div
+          id={`${baseId}-panel-memory`} role="tabpanel" aria-labelledby={`${baseId}-tab-memory`}
+          hidden={activeTab !== 'memory'} tabIndex={activeTab === 'memory' ? 0 : -1}
+          className={cn(
+            'scrollbar-sleek min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto p-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+            activeTab === 'memory' ? 'flex' : 'hidden'
+          )}
+        >
+          <PelagoDepartmentMemoryTab group={group} linkedDept={linkedDept} groupMeta={groupMeta} offline={offline} onJump={jumpTo} />
+        </div>
+
+        {activeTab === 'workspace' ? (
+          <div
+            id={`${baseId}-panel-workspace`} role="tabpanel" aria-labelledby={`${baseId}-tab-workspace`} tabIndex={0}
+            className="scrollbar-sleek flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto p-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          >
+            <PelagoDepartmentWorkspaceTab
+              group={group} roomGroup={roomGroup} sameHostBots={sameHostBots} hostLabel={hostLabel}
+              worktreeId={worktreeId} offline={offline} onJump={jumpTo} onAfterNavigate={onAfterNavigate}
+            />
+          </div>
+        ) : null}
       </aside>
-      {managing ? (
-        <LazyBotGroupMembersDialog group={group} onClose={() => setManaging(false)} />
-      ) : null}
+      {managing ? <LazyBotGroupMembersDialog group={group} onClose={() => setManaging(false)} /> : null}
     </>
   )
 }

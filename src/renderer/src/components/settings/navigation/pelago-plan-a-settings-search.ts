@@ -64,13 +64,13 @@ export function buildPlanAAccountsSearchEntries(
   const hasExternalAgents = hasAnyEnabledExternalAgents(enabledExternalAgents)
   const entries: SettingsSearchEntry[] = [
     {
-      title: t('pelago.accounts.modelFabricTitle', 'Pelago Model Fabric & API Keys'),
+      title: t('pelago.accounts.modelFabricTitle', 'Pelago Model Routing Center & API Keys'),
       description: t(
         'pelago.accounts.modelFabricDesc',
         'Configure API keys, custom endpoints, local Ollama models, and fallback route groups for DeepSeek, OpenAI, Anthropic, Gemini, MiniMax, and Qwen inside Shared Brain → Model Routing.'
       ),
       keywords: [
-        'model fabric',
+        'model routing center',
         'model routing',
         'api key',
         'deepseek',

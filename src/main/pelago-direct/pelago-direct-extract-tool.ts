@@ -1,18 +1,22 @@
 // Sandboxed `extract_grounded` built-in tool for Pelago Direct (LLM extraction + 0-Token verification).
-import { basename } from 'node:path'
+import { basename, resolve } from 'node:path'
+import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import {
   PELAGO_ARTIFACT_MAX_SOURCE_BYTES,
   type PelagoClaimInput,
   type PelagoSpanAttributeValue,
   type PelagoVerifiedArtifact
 } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
+import { resolveActivePelagoGroupContext } from '../bots/pelago-org/pelago-group-context-registry'
 import { findRegisteredWorkspaceForPath } from '../bots/pelago-registered-workspaces'
+import { isDescendantOrEqual } from '../filesystem/local-file-io/filesystem-path-containment'
 import type { ModelFabricRuntimeService } from '../model-fabric/model-fabric-runtime-service'
 import {
   extractGroundedWithModelFabric,
   verifyClaimsDeterministically
 } from '../pelago-grounding/pelago-grounded-extractor'
 import { readGroundedDocumentFile } from '../pelago-grounding/pelago-document-source-parser'
+import { realpathAcrossWslDriveMount, windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 import { resolveSandboxedReadPath } from './pelago-direct-path-sandbox'
 import type { DirectToolExecutionOutput, DirectToolRunContext } from './pelago-direct-tool-runner'
 
@@ -179,7 +183,8 @@ export async function execDirectExtractGrounded(
   if (rawFilePath) {
     const resolved = await resolveSandboxedReadPath(ctx.launchDirectory, rawFilePath, {
       readonlyAllowedDirs: ctx.readonlyAllowedDirs,
-      readonlyAllowedFiles: ctx.readonlyAllowedFiles
+      readonlyAllowedFiles: ctx.readonlyAllowedFiles,
+      writableAllowedDirs: ctx.writableAllowedDirs
     })
     const parsedDoc = await readGroundedDocumentFile(
       resolved.targetPath,
@@ -192,6 +197,18 @@ export async function execDirectExtractGrounded(
     )
     if (matchedWorkspace) {
       effectiveWorktreeId = matchedWorkspace.worktreeId
+    } else if (ctx.sessionId) {
+      const groupCtx = await resolveActivePelagoGroupContext(ctx.sessionId).catch(() => null)
+      if (groupCtx?.folderPath && groupCtx.folderWorkspaceId) {
+        const realGroupRoot = await realpathAcrossWslDriveMount(
+          windowsFsPath(resolve(groupCtx.folderPath))
+        )
+          .then(resolve)
+          .catch(() => null)
+        if (realGroupRoot && isDescendantOrEqual(resolved.targetPath, realGroupRoot)) {
+          effectiveWorktreeId = folderWorkspaceKey(groupCtx.folderWorkspaceId)
+        }
+      }
     }
     sourceText = parsedDoc.text
     mediaType = parsedDoc.mediaType
@@ -222,6 +239,18 @@ export async function execDirectExtractGrounded(
   const instructions =
     typeof args.instructions === 'string' ? args.instructions.trim().slice(0, 4_000) : ''
 
+  const sourceSpec = {
+    kind: sourceKind,
+    label: sourceLabel,
+    text: sourceText,
+    ...(mediaType ? { mediaType } : {}),
+    ...(pageCount !== undefined ? { pageCount } : {}),
+    ...(rawFileSha256 ? { rawFileSha256 } : {}),
+    ...(pageLineRanges ? { pageLineRanges } : {}),
+    ...(workspacePath ? { workspacePath } : {}),
+    ...(absolutePath ? { absolutePath } : {}),
+    ...(effectiveWorktreeId ? { worktreeId: effectiveWorktreeId } : {})
+  }
   let artifact: PelagoVerifiedArtifact
   if (claims) {
     artifact = verifyClaimsDeterministically({
@@ -232,18 +261,7 @@ export async function execDirectExtractGrounded(
       worktreeId: effectiveWorktreeId,
       groundingPolicy,
       vaultSecrets: ctx.vaultSecrets,
-      source: {
-        kind: sourceKind,
-        label: sourceLabel,
-        text: sourceText,
-        ...(mediaType ? { mediaType } : {}),
-        ...(pageCount !== undefined ? { pageCount } : {}),
-        ...(rawFileSha256 ? { rawFileSha256 } : {}),
-        ...(pageLineRanges ? { pageLineRanges } : {}),
-        ...(workspacePath ? { workspacePath } : {}),
-        ...(absolutePath ? { absolutePath } : {}),
-        ...(effectiveWorktreeId ? { worktreeId: effectiveWorktreeId } : {})
-      },
+      source: sourceSpec,
       claims
     })
   } else {
@@ -256,11 +274,10 @@ export async function execDirectExtractGrounded(
     const svc = ctx.modelFabricService
     if (!svc) {
       return {
-        text: 'extract_grounded requires Model Fabric service for LLM extraction (or pass "claims" for 0-token verification).',
+        text: 'extract_grounded requires Model Routing Center service for LLM extraction (or pass "claims" for 0-token verification).',
         isError: true
       }
     }
-    const passes = args.passes === 2 ? 2 : 1
     artifact = await extractGroundedWithModelFabric({
       title,
       producerKind: 'pelago_direct',
@@ -269,21 +286,10 @@ export async function execDirectExtractGrounded(
       worktreeId: effectiveWorktreeId,
       groundingPolicy,
       vaultSecrets: ctx.vaultSecrets,
-      source: {
-        kind: sourceKind,
-        label: sourceLabel,
-        text: sourceText,
-        ...(mediaType ? { mediaType } : {}),
-        ...(pageCount !== undefined ? { pageCount } : {}),
-        ...(rawFileSha256 ? { rawFileSha256 } : {}),
-        ...(pageLineRanges ? { pageLineRanges } : {}),
-        ...(workspacePath ? { workspacePath } : {}),
-        ...(absolutePath ? { absolutePath } : {}),
-        ...(effectiveWorktreeId ? { worktreeId: effectiveWorktreeId } : {})
-      },
+      source: sourceSpec,
       instructions,
       classes: parseClassesArg(args.classes),
-      passes,
+      passes: args.passes === 2 ? 2 : 1,
       modelSpec: typeof args.model_spec === 'string' ? args.model_spec.trim() : undefined,
       ...(ctx.allowedTiers ? { allowedTiers: ctx.allowedTiers } : {}),
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: DirectToolRunContext supplies the live ModelFabricRuntimeService subset (`completeIrText` + `store`) required by extractGroundedWithModelFabric.

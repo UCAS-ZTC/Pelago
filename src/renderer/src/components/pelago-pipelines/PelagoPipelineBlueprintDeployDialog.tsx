@@ -94,9 +94,6 @@ export function PelagoPipelineBlueprintDeployDialog({
                       <SelectItem value="$chief">
                         {t('pelago.pipelines.targetChief', '$chief (Chief of Staff)')}
                       </SelectItem>
-                      <SelectItem value="$manager">
-                        {t('pelago.pipelines.targetManager', '$manager (Manager)')}
-                      </SelectItem>
                       {bots.map((bot) => (
                         <SelectItem key={bot.id} value={bot.id} disabled={bot.paused}>
                           {bot.name}

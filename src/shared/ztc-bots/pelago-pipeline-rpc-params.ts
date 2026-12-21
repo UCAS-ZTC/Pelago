@@ -42,6 +42,7 @@ export const PelagoPipelineUpsertParams = lazyZodSchema(() =>
       .record(z.string(), z.unknown())
       .refine(isSafeBoundedRecord(MAX_INPUT_JSON_CHARS), 'defaultState invalid or too large')
       .optional(),
+    defaultWorktreeId: z.string().trim().min(1).max(200).nullable().optional(),
     schedule: PelagoPipelineScheduleSchema.nullable().optional(),
     maxTotalCostUsd: z.number().min(0.001).max(500).nullable().optional(),
     maxDurationMs: z

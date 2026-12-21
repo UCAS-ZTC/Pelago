@@ -142,13 +142,15 @@ export const PelagoDepartmentSyncChannelParams = lazyZodSchema(() =>
   })
 )
 
+export const PELAGO_GROUP_PURPOSE_MAX_CHARS = 500
+
 export const PelagoGroupMetaSetParams = lazyZodSchema(() =>
   z.strictObject({
     groupId: z.string().trim().min(1),
     kind: z.enum(PELAGO_GROUP_KINDS).optional(),
     customKindLabel: SafeLabelSchema(24).nullable().optional(),
     leaderBotId: z.string().trim().min(1).nullable().optional(),
-    purpose: z.string().trim().max(500).nullable().optional(),
+    purpose: z.string().trim().max(PELAGO_GROUP_PURPOSE_MAX_CHARS).nullable().optional(),
     ...pelagoBotCallerFields()
   })
 )

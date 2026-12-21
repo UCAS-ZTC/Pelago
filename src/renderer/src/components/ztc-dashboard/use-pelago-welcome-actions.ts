@@ -154,7 +154,7 @@ export function usePelagoWelcomeActions(params: WelcomeActionsParams) {
             toast.warning(
               t(
                 'pelago.onboarding.launch.fabricNotReadyNotice',
-                'Chief of Staff created — configure a Model Fabric provider in Settings → Model Hub before starting the first chat.'
+                'Chief of Staff created — configure a Model Routing Center provider in Settings → Model Routing Center before starting the first chat.'
               )
             )
           }

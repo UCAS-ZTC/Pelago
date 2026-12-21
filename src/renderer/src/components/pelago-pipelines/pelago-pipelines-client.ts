@@ -42,6 +42,7 @@ export function upsertPelagoPipeline(
     enabled?: boolean
     rootNode: PelagoPipelineSequenceNode
     defaultState?: Record<string, unknown>
+    defaultWorktreeId?: string | null
     maxTotalCostUsd?: number | null
     maxDurationMs?: number | null
     maxConcurrentRuns?: number

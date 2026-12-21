@@ -7,6 +7,7 @@ import {
   STATE_READ_RETRY_DELAY_MS,
   TRANSIENT_RETRY_DELAY_MS,
   buildSlotSnapshot,
+  isNonRetryableScheduleError,
   minTimestamp,
   pruneInactivePipelineSlots,
   resolveColdCatchUpSlot,
@@ -160,9 +161,7 @@ export class PelagoPipelineScheduler {
       } else {
         this.lastFiredSlotByPipeline.set(def.pipelineId, prevSlot)
       }
-      // Retry a rolled-back admission only within the owner's catch-up window.
-      // The next scan recomputes the eligible minute and rechecks concurrency.
-      if (!this.disposed && (def.schedule?.catchUpWindowMinutes ?? 0) > 0) {
+      if (!this.disposed && !isNonRetryableScheduleError(error) && (def.schedule?.catchUpWindowMinutes ?? 0) > 0) {
         this.pendingColdCatchUp.add(def.pipelineId)
       }
       console.warn(`[pelago-pipelines] scheduled trigger failed for "${def.pipelineId}":`, error)

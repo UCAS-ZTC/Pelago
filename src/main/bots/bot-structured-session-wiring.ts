@@ -22,6 +22,10 @@ import { sessionHostMcpDelivered } from '../mcp-servers/session-host-mcp-deliver
 import { createBotTurnContext } from './bot-turn-context'
 import { withZtcSharedTurnContext } from './ztc-shared/ztc-shared-turn-sync'
 import {
+  appendSharedDeliverablesSection,
+  resolveSharedDeliverableZonesForBot
+} from './pelago-shared-deliverables'
+import {
   appendZtcTeamRoster,
   syncZtcSharedSkillsForBot
 } from './ztc-shared/ztc-shared-defaults-and-skills'
@@ -29,7 +33,7 @@ import { ztcBotSharedSkillsEnabled } from '../../shared/ztc-bots/ztc-shared-bot-
 import type { TurnEndedVerdict } from '../native-chat/agent-session-wire/structured-agent-session-turn-context'
 import type { BotChatJournal } from './bot-turn-rows'
 import type { BotRecentChatsSection } from './bot-recent-chats'
-import { BOT_FIRST_RUN_RULES } from './bot-preamble'
+import { BOT_FIRST_RUN_RULES, botSessionAgent } from './bot-preamble'
 import { linkBotOwnSkills } from './bot-own-skills'
 import { botSessionInstructions } from './bot-session-instructions'
 import { createBotSessionMentions } from './bot-session-mentions'
@@ -51,7 +55,9 @@ import type { Repo } from '../../shared/repository/repo-types'
 import type { PelagoDepartmentRecord } from '../../shared/ztc-bots/pelago-department-schema'
 import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
+import { isNativeLocalLocation } from '../../shared/execution-host/execution-host'
 import { mintPelagoDirectBotIdentityTools } from '../pelago-direct/pelago-direct-bot-token'
+import { buildPelagoEmployeeIdePersona } from './pelago-employee-ide-persona'
 import {
   appendRegisteredWorkspacesSection,
   createStoreRegisteredWorkspacesLister,
@@ -190,8 +196,23 @@ export function botStructuredSessionWiring(deps: {
       }
     })
   }
-  const botOfRecord = (record: AgentSessionRecord): Bot | null =>
+  /** Strictly matches bot-home workspaces (owns botToolsToken, shared deliverables & home skills). */
+  const homeBotOfRecord = (record: AgentSessionRecord): Bot | null =>
     lookup.byHome(record.location.workspaceId)
+  /** Resolves either the bot-home owner or a non-home code workspace's bound company employee persona. */
+  const personaBotOfRecord = (record: AgentSessionRecord): Bot | null => {
+    const home = homeBotOfRecord(record)
+    if (home) {
+      return home
+    }
+    if (record.personaBotId && isNativeLocalLocation(record.location)) {
+      const bound = botById(record.personaBotId)
+      if (bound && !bound.paused) {
+        return bound
+      }
+    }
+    return null
+  }
   const sessionBotIds = new Map<string, string>()
   const liveDisabledHostMcpIds = (sessionId: string): readonly string[] | undefined => {
     const botId = sessionBotIds.get(sessionId)
@@ -208,13 +229,40 @@ export function botStructuredSessionWiring(deps: {
   })
   return {
     resolveSessionInstructions: async (record, launchDirectory, linkedSkills, eachStart) => {
-      const bot = botOfRecord(record)
-      const base = await botSessionInstructions(turnContext, bot ? [bot] : [], { ...record, instructionsEachStart: eachStart }, launchDirectory, linkedSkills)
-      const withRoster = await appendZtcTeamRoster(base, bot, deps.store().getBots?.() ?? [], deps.listDepartments, readUiLanguage())
-      if (!withRoster || !bot || (deps.readSessionActsForOwner && !deps.readSessionActsForOwner(record.sessionId))) {
+      const homeBot = homeBotOfRecord(record)
+      if (!homeBot) {
+        const personaBot = personaBotOfRecord(record)
+        if (!personaBot) {
+          return linkedSkills?.trim() ? linkedSkills : null
+        }
+        const departments = deps.listDepartments ? await deps.listDepartments().catch(() => []) : []
+        return buildPelagoEmployeeIdePersona({
+          bot: personaBot,
+          departments,
+          linkedSkills
+        })
+      }
+      const base = await botSessionInstructions(turnContext, [homeBot], { ...record, instructionsEachStart: eachStart }, launchDirectory, linkedSkills)
+      const withRoster = await appendZtcTeamRoster(
+        base,
+        homeBot,
+        deps.store().getBots?.() ?? [],
+        deps.listDepartments,
+        readUiLanguage(),
+        botSessionAgent(homeBot.agent, record.provider)
+      )
+      if (!withRoster || !deps.readSessionActsForOwner?.(record.sessionId)) {
         return withRoster
       }
-      return appendRegisteredWorkspacesSection(withRoster, await listRegisteredWorkspaces().catch(() => []))
+      const departments = deps.listDepartments ? await deps.listDepartments().catch(() => []) : []
+      const sharedZones = await resolveSharedDeliverableZonesForBot({
+        bot: homeBot,
+        actsForOwner: true,
+        sessionId: record.sessionId,
+        departments
+      }).catch(() => [])
+      const withShared = appendSharedDeliverablesSection(withRoster, sharedZones)
+      return appendRegisteredWorkspacesSection(withShared, await listRegisteredWorkspaces().catch(() => []))
     },
     // The agent turned its roots down after launch: its next turn gets the list.
     reportSessionLinkedSkills: (sessionId, linkedSkills) => {
@@ -226,7 +274,7 @@ export function botStructuredSessionWiring(deps: {
     },
     // Every launch of a bot's chat, Look around too: a copy left in its config would be readable by it.
     prepareSessionLaunch: async (record) => {
-      const bot = botOfRecord(record)
+      const bot = homeBotOfRecord(record)
       if (bot) {
         await deps.scrubToolSecrets?.(bot)
         await linkBotOwnSkills(botHomeFolder(bot)).catch((e: unknown) =>
@@ -240,7 +288,7 @@ export function botStructuredSessionWiring(deps: {
     ...createBotModelFabricSessionWiring({
       botById,
       listBots: () => deps.store().getBots?.() ?? [],
-      botOfRecord,
+      botOfRecord: personaBotOfRecord,
       readSettings: () => deps.store().getSettings?.(),
       listDepartments: deps.listDepartments,
       saveVerifiedArtifact: deps.saveVerifiedArtifact
@@ -252,7 +300,7 @@ export function botStructuredSessionWiring(deps: {
     listRegisteredWorkspaces,
     // Every session: a bot's own tools in its home, and the host's MCP servers where they're on.
     resolveSessionToolServers: async (record, launchDirectory, relays, spawnToken) => {
-      const bot = botOfRecord(record)
+      const bot = homeBotOfRecord(record)
       if (record.provider === 'pelago-direct') {
         return mintPelagoDirectBotIdentityTools(bot, launchDirectory)
       }
@@ -262,8 +310,8 @@ export function botStructuredSessionWiring(deps: {
       const { tools, launched } = await sessionMcpLaunchTools(bot, record, launchDirectory, {
         relays,
         ...(spawnToken ? { spawnToken } : {}),
-        isHostMcpEnabled: () => ztcBotHostMcpEnabled(botOfRecord(record)?.hostMcpServers),
-        getDisabledHostMcpIds: () => botOfRecord(record)?.disabledHostMcpIds
+        isHostMcpEnabled: () => ztcBotHostMcpEnabled(homeBotOfRecord(record)?.hostMcpServers),
+        getDisabledHostMcpIds: () => homeBotOfRecord(record)?.disabledHostMcpIds
       })
       void (launched
         ? launchedTools.set(record.sessionId, launched)
@@ -285,11 +333,11 @@ export function botStructuredSessionWiring(deps: {
       }
     },
     prepareSessionLinkedSkills: async (record) => {
-      const bot = botOfRecord(record)
+      const bot = homeBotOfRecord(record)
       return bot ? syncLinkedSkills(bot) : NO_LINKED_SKILLS
     },
     resolveSessionLinkedSkills: async (record) => {
-      const bot = botOfRecord(record)
+      const bot = homeBotOfRecord(record)
       if (!bot) {
         return NO_LINKED_SKILLS
       }

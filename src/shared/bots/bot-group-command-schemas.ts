@@ -68,3 +68,18 @@ export const BotGroupRenameThread = lazyZodSchema(() =>
 )
 
 export const BotGroupDelete = GroupId
+
+export const BotGroupListFiles = lazyZodSchema(() =>
+  GroupId.extend({
+    limit: z.number().int().min(1).max(200).optional()
+  })
+)
+
+export type BotGroupSharedFileEntry = {
+  relativePath: string
+  name: string
+  sizeBytes: number
+  updatedAt: number
+  /** Local filesystem absolute path (populated only for local desktop owner calls). */
+  fullPath?: string
+}

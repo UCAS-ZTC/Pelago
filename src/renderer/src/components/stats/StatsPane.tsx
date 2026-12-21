@@ -79,7 +79,7 @@ const USAGE_ANALYTICS_OPTIONS = [
   {
     id: 'pelago',
     get label() {
-      return translate('pelago.stats.tabPelagoFabric', 'Pelago Direct & Model Fabric')
+      return translate('pelago.stats.tabPelagoFabric', 'Pelago Direct & Model Routing Center')
     }
   },
   {
@@ -244,7 +244,7 @@ function StatsPaneContent({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="text-sm font-semibold text-foreground">
             {activeUsageOption.id === 'pelago'
-              ? t('pelago.stats.tabPelagoFabric', 'Pelago Direct & Model Fabric')
+              ? t('pelago.stats.tabPelagoFabric', 'Pelago Direct & Model Routing Center')
               : t('auto.components.stats.StatsPane.c79f073d4c', 'Usage Analytics')}
           </h3>
           {usageOptions.length > 1 ? (

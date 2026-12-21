@@ -118,7 +118,7 @@ export async function completeIrInProcess(
     const response = parseResponseToIr(provider.protocol, json, modelId)
     const isAlive = () => !deps.isClosed() && !opened.controller.signal.aborted
     if (!isAlive()) {
-      throw new ModelFabricInProcessError('Model Fabric request aborted.', 499, provider.id)
+      throw new ModelFabricInProcessError('Model Routing Center request aborted.', 499, provider.id)
     }
     if (opened.sigKey) {
       recordResponseThoughtSignatures(response, (callId, sig) => {
@@ -192,7 +192,7 @@ export async function streamIrInProcess(
     let finishedCleanly = false
     try {
       if (!isAlive()) {
-        throw new ModelFabricInProcessError('Model Fabric request aborted.', 499, provider.id)
+        throw new ModelFabricInProcessError('Model Routing Center request aborted.', 499, provider.id)
       }
       let source: AsyncIterable<ModelFabricStreamEvent>
       if (isSse && opened.response.body) {
@@ -221,7 +221,7 @@ export async function streamIrInProcess(
       }
       for await (const ev of source) {
         if (!isSse && !isAlive()) {
-          throw new ModelFabricInProcessError('Model Fabric request aborted.', 499, provider.id)
+          throw new ModelFabricInProcessError('Model Routing Center request aborted.', 499, provider.id)
         }
         if (ev.kind === 'block_start' && ev.blockKind === 'tool_call' && ev.callId) {
           blockCallIds.set(ev.blockKey, ev.callId)

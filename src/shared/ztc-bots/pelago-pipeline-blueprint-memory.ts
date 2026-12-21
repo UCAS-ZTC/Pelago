@@ -48,9 +48,44 @@ export function stripHostLocalSinkIds(sink: PelagoPipelineStepSink): PelagoPipel
   return sink
 }
 
+function stripHostLocalPath(value: string | undefined): string | undefined {
+  if (!value?.trim()) {
+    return value
+  }
+  const t = value.trim()
+  // Strip static host-local absolute paths (Windows drive, UNC, POSIX root) while keeping `{{...}}` templates portable.
+  if (t.includes('{{')) {
+    return value
+  }
+  if (/^(?:[A-Za-z]:[\\/]|\\\\|\/)/.test(t)) {
+    return undefined
+  }
+  return value
+}
+
 export function sanitizeNodeHostRefs<T extends PelagoPipelineNode>(node: T): T {
-  if (node.kind === 'agent_step' || node.kind === 'remote_agent_step') {
-    return node.sinks?.length ? { ...node, sinks: node.sinks.map(stripHostLocalSinkIds) } : node
+  if (node.kind === 'agent_step') {
+    const nextExtract = node.extractConfig
+      ? { ...node.extractConfig, filePathTemplate: stripHostLocalPath(node.extractConfig.filePathTemplate) }
+      : undefined
+    return {
+      ...node,
+      ...(nextExtract ? { extractConfig: nextExtract } : {}),
+      ...(node.sinks?.length ? { sinks: node.sinks.map(stripHostLocalSinkIds) } : {})
+    }
+  }
+  if (node.kind === 'remote_agent_step') {
+    return {
+      ...node,
+      ...(node.verifyAgainstSourcePathTemplate !== undefined
+        ? { verifyAgainstSourcePathTemplate: stripHostLocalPath(node.verifyAgainstSourcePathTemplate) }
+        : {}),
+      ...(node.sinks?.length ? { sinks: node.sinks.map(stripHostLocalSinkIds) } : {})
+    }
+  }
+  if (node.kind === 'gate_step' && node.gate.kind === 'shell' && node.gate.cwd) {
+    const safeCwd = stripHostLocalPath(node.gate.cwd)
+    return { ...node, gate: { ...node.gate, cwd: safeCwd } }
   }
   if (node.kind === 'sequence') {
     return { ...node, steps: node.steps.map(sanitizeNodeHostRefs) }

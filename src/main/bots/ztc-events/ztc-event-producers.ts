@@ -30,7 +30,13 @@ export function resolveBotForZtcEventSession(
     return direct
   }
   const member = botGroupRoomOfSession(runtime, callerSessionId)?.member
-  return member ? (runtime.bots.list().find((entry) => entry.id === member.botId) ?? null) : null
+  if (member) {
+    return runtime.bots.list().find((entry) => entry.id === member.botId) ?? null
+  }
+  const pipelineBotId = runtime.pelagoPipelines?.getBoundBotIdForSession?.(callerSessionId)
+  return pipelineBotId
+    ? (runtime.bots.list().find((entry) => entry.id === pipelineBotId) ?? null)
+    : null
 }
 
 /** Wraps AutomationService.markDispatchResult so every finalized run emits once to ZtcEventEngine. */

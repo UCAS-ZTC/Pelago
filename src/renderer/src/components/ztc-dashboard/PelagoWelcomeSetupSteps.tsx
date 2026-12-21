@@ -262,7 +262,7 @@ export function PelagoWelcomeReadyStep({
       badge: t('ztc.mode.recommended', 'Default'),
       hint: t(
         'ztc.onboarding.step3.simpleHint',
-        'Company Desk sidebar + Pelago Model Fabric cost & quota workspace.'
+        'Company Desk sidebar + Pelago Model Routing Center cost & quota workspace.'
       )
     },
     {

@@ -1,5 +1,6 @@
 // Shared preamble copy, bounded `_shared/memory/*.md` formatter, group-purpose & terminology helpers.
 import { redactSecretLike } from '../../../shared/crash-reporting/crash-report-redaction'
+import type { BotAgent } from '../../../shared/bot-types'
 import { fenceQuotedText, inlineUntrusted } from '../../../shared/quoted-text-fence'
 import {
   resolvePelagoOrgTerminology,
@@ -92,6 +93,29 @@ export const ZTC_SHARED_BOT_RULE_LINES: readonly string[] = [
   `- Event-driven handoffs: when finishing an automation or workflow task that other bots or rules may react to, emit a clean JSON return value using \`${BOT_ORCA_CLI} bot return --data '{...}'\` or a trailing \`\`\`orca-result block with explicit status/metrics fields.`,
   `- Smart model selection: models are your tools, not your identity. Prefer \`--tier\` (\`economy\` for upward reporting/summaries/drafts, \`balanced\` for daily work, \`frontier\` for hard coding/debugging/architecture) or \`--specialty\` over raw model IDs. Use \`${BOT_ORCA_CLI} bot model run\` for parallel or standalone subtasks to preserve your main conversation KV cache; use \`${BOT_ORCA_CLI} bot model switch\` only when a multi-turn discussion stays on the new model (\`--scope default\` requires owner approval under governance).`
 ]
+
+const PELAGO_DIRECT_SHARED_TOOL_LINES: readonly string[] = [
+  `- Native Pelago Collaboration Tools (preferred over shell CLI — zero quoting or approval friction): \`delegation_dispatch\`, \`delegation_report\`, \`delegation_escalate\`, \`delegation_action\`, \`delegation_list\`, \`dashboard_card_upsert\`, \`pipeline_list\`, \`pipeline_run\`, \`pipeline_run_status\`, \`shared_memory_read\`, \`shared_memory_write\`.`,
+  `- Shared & department memory: use \`shared_memory_read\` (\`scope: "company" | "department"\`, optional \`department_id\` / \`query\`) and \`shared_memory_write\` (\`scope: "company" | "department"\`, \`mode: "append" | "replace"\`, \`text\`, optional \`department_id\` / \`reason\`).`,
+  `- Live Dashboard briefing cards: use \`dashboard_card_upsert\` (\`card_id\`, \`title\`, optional \`subtitle\`, \`status\`, \`markdown\`, \`metrics\`, \`tags\`, \`shared\`, \`span\`) to publish KPIs and structured Markdown briefs directly on Home.`,
+  `- Automation pipelines: discover and run company workflows with \`pipeline_list\`, \`pipeline_run\`, and \`pipeline_run_status\`.`,
+  `- Result-driven Event Engine & Multi-Model Toolbox: emit custom events via \`${BOT_ORCA_CLI} event emit <type> --payload '<json>'\` or return a trailing \`\`\`orca-result JSON block; inspect or invoke model tiers via \`${BOT_ORCA_CLI} bot model catalog|run|switch\`.`
+]
+
+const PELAGO_DIRECT_SHARED_RULE_LINES: readonly string[] = [
+  `- Shared vs. private memory: prefer native \`shared_memory_write\` to record owner-wide conventions, team decisions, or department memory so teammates share them immediately; keep role-specific notes in your own MEMORY.md. Never store secrets in shared memory.`,
+  `- Live Dashboard cards: when delivering executive briefings, tracking initiatives, metrics, or tables for the owner, publish or update a Home briefing card directly with \`dashboard_card_upsert\`.`,
+  `- Event-driven handoffs: when finishing an automation or workflow task that other bots or rules may react to, emit a clean JSON return value using a trailing \`\`\`orca-result block with explicit status/metrics fields.`,
+  `- Native collaboration first: always prefer native Pelago tools (\`delegation_*\`, \`dashboard_card_upsert\`, \`pipeline_*\`, \`shared_memory_*\`) over assembling \`${BOT_ORCA_CLI} bot ...\` shell commands.`
+]
+
+export function ztcSharedBotToolLines(agent?: BotAgent): readonly string[] {
+  return agent === 'pelago-direct' ? PELAGO_DIRECT_SHARED_TOOL_LINES : ZTC_SHARED_BOT_TOOL_LINES
+}
+
+export function ztcSharedBotRuleLines(agent?: BotAgent): readonly string[] {
+  return agent === 'pelago-direct' ? PELAGO_DIRECT_SHARED_RULE_LINES : ZTC_SHARED_BOT_RULE_LINES
+}
 
 /** Builds a fenced Channel Purpose section for a group chat member preamble or hot-reload update. */
 export function buildPelagoGroupPurposeSection(input: {
@@ -294,17 +318,12 @@ export function formatZtcSharedTopicsPreamble(
     return null
   }
 
-  const sections: string[] = [
-    '### Shared Topic Knowledge (~/.orca/bots/_shared/memory/)',
-    SHARED_TOPICS_LABEL
-  ]
+  const sections: string[] = ['### Shared Topic Knowledge (~/.orca/bots/_shared/memory/)', SHARED_TOPICS_LABEL]
   if (inlineBlocks.length > 0) {
     sections.push(inlineBlocks.join('\n\n'))
   }
   if (indexedOnly.length > 0) {
-    sections.push(
-      `Additional shared topic files (use \`${BOT_ORCA_CLI} bot shared-memory search\` or read \`~/.orca/bots/_shared/memory/<file>\` when relevant):\n${indexedOnly.join('\n')}`
-    )
+    sections.push(`Additional shared topic files (use \`${BOT_ORCA_CLI} bot shared-memory search\` or read \`~/.orca/bots/_shared/memory/<file>\` when relevant):\n${indexedOnly.join('\n')}`)
   }
   return sections.join('\n\n')
 }

@@ -226,7 +226,8 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithLinearCommands 
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: OrcaRuntimeWithBots is only instantiated as OrcaRuntimeService; PelagoOrgHost reads runtime lazily.
     this as unknown as Parameters<typeof createRuntimePelagoOrg>[0],
     this.botsDb,
-    () => this.botChangeNotices.changed({ kinds: ['org'] })
+    () => this.botChangeNotices.changed({ kinds: ['org'] }),
+    () => this.store?.getSettings?.()?.uiLanguage
   )
 
   /** Pelago Phase 2 declarative SOP pipelines, 0-token quality gates, and model-swap eval host. */

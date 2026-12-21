@@ -61,14 +61,18 @@ export async function executeSubpipelineChildRun(
     )
   }
 
-  // Prevent unprivileged bots (running on an owner turn) from smuggling shell/file/shared/IM/remote pipelines via a wrapper.
-  if (
-    ctx.run.triggerKind === 'bot' &&
-    ctx.run.initiatedByBotId &&
-    isPrivilegedChild &&
-    host.deps.canBotInvokePrivilegedPipeline
-  ) {
-    const allowed = await host.deps.canBotInvokePrivilegedPipeline(ctx.run.initiatedByBotId)
+  // Prevent unprivileged bots (including multi-hop bot -> subpipeline -> subpipeline chains) from smuggling privileged pipelines.
+  const isBotOriginated =
+    Boolean(ctx.run.initiatedByBotId) &&
+    !ctx.run.initiatedByBotId!.startsWith('event:') &&
+    ctx.run.triggerKind !== 'owner' &&
+    ctx.run.triggerKind !== 'schedule'
+  if (isBotOriginated && isPrivilegedChild && host.deps.canBotInvokePrivilegedPipeline) {
+    const allowed = await host.deps.canBotInvokePrivilegedPipeline(ctx.run.initiatedByBotId!, {
+      hasShell: scope.hasShell,
+      hasWriteFile: scope.hasWriteFile,
+      hasRemote: scope.hasRemote
+    })
     if (!allowed) {
       throw new Error(
         `Bot caller is not authorized to invoke privileged subpipeline "${childDef.name}".`
@@ -96,7 +100,10 @@ export async function executeSubpipelineChildRun(
     childRun = await host.startRun({
       pipelineId: node.pipelineId,
       input: renderedInput,
-      worktreeId: node.inheritWorktree === false ? null : ctx.run.worktreeId,
+      worktreeId:
+        node.inheritWorktree === false
+          ? null
+          : (ctx.workspace?.effectiveWorktreeId ?? ctx.run.worktreeId),
       triggerKind: ctx.run.triggerKind === 'eval_replay' ? 'eval_replay' : 'subpipeline',
       provenance: ctx.run.provenance,
       actsForOwner: ctx.run.actsForOwner,

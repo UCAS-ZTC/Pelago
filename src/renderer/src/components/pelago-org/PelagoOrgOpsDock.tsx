@@ -266,6 +266,7 @@ export function PelagoOrgOpsDock({
 
       {showDelegations ? (
         <PelagoDelegationsCard
+          key={hostId}
           target={target}
           delegations={delegations}
           botNameById={botNameById}

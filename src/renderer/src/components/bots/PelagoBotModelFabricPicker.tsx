@@ -210,7 +210,7 @@ function PickerBody({
         <Label htmlFor={selectId} variant="settings">
           <span className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground">
             <Layers className="size-3.5 text-muted-foreground" aria-hidden />
-            <span>{t('pelago.modelFabric.picker.title', 'Model Source (BYOK / Magpie)')}</span>
+            <span>{t('pelago.modelFabric.picker.title', 'Model Source (BYOK / Model Routing Center)')}</span>
           </span>
         </Label>
         {value ? (
@@ -312,7 +312,7 @@ function PickerBody({
               : providerDisabled
                 ? t(
                     'pelago.modelFabric.picker.warnDisabled',
-                    'Selected provider is disabled in Model Fabric.'
+                    'Selected provider is disabled in Model Routing Center.'
                   )
                 : t(
                     'pelago.modelFabric.picker.warnNoKey',

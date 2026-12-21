@@ -140,7 +140,8 @@ export const CreateIntentParams = lazyZodSchema(() =>
         .optional(),
       options: AgentSessionOptions.optional(),
       optionsMode: z.literal('replace-model-selection').optional(),
-      modelFabric: ModelFabricSelectionSchema.optional()
+      modelFabric: ModelFabricSelectionSchema.optional(),
+      personaBotId: Identifier('Invalid persona bot id').optional()
     })
     .strict()
 )

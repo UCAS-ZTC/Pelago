@@ -1,6 +1,6 @@
 // Compact Cursor-style top-left project & worktree switcher dropdown inside the Engineering IDE titlebar.
 import { useMemo } from 'react'
-import { Check, ChevronDown, Folder, FolderGit2, FolderOpen } from 'lucide-react'
+import { Check, ChevronDown, Folder, FolderGit2, FolderOpen, FolderPlus, GitBranchPlus, Globe, Server } from 'lucide-react'
 import { isBotOrGroupHomeWorkspace } from '@/components/app-rail/pelago-code-workspace-switch'
 import {
   DropdownMenu,
@@ -104,7 +104,7 @@ export function PelagoIdeWorkspaceSwitcher({
           <ChevronDown className="size-3 shrink-0 text-sidebar-foreground/60" aria-hidden />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent side="bottom" align="start" sideOffset={6} className="w-64">
+      <DropdownMenuContent side="bottom" align="start" sideOffset={6} className="w-72">
         <DropdownMenuLabel>{t('pelago.nav.projects', 'Projects')}</DropdownMenuLabel>
         {workspaceItems.map((entry) => {
           const isCurrent =
@@ -133,6 +133,69 @@ export function PelagoIdeWorkspaceSwitcher({
             </DropdownMenuItem>
           )
         })}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          onSelect={() =>
+            useAppStore.getState().openModal('add-repo', {
+              entryRequest: {
+                id: Date.now(),
+                kind: 'open',
+                hostId: activeExecutionHostId ?? LOCAL_EXECUTION_HOST_ID
+              }
+            })
+          }
+        >
+          <FolderOpen className="size-3.5 shrink-0" aria-hidden />
+          <span>{t('pelago.workspaceHub.openFolderMenu', 'Open Folder / Project…')}</span>
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onSelect={() =>
+            useAppStore.getState().openModal('add-repo', {
+              entryRequest: {
+                id: Date.now(),
+                kind: 'create',
+                hostId: activeExecutionHostId ?? LOCAL_EXECUTION_HOST_ID
+              }
+            })
+          }
+        >
+          <FolderPlus className="size-3.5 shrink-0" aria-hidden />
+          <span>{t('pelago.workspaceHub.newProjectMenu', 'New Folder / Project…')}</span>
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onSelect={() =>
+            useAppStore.getState().openModal('add-repo', {
+              entryRequest: {
+                id: Date.now(),
+                kind: 'clone',
+                hostId: activeExecutionHostId ?? LOCAL_EXECUTION_HOST_ID
+              }
+            })
+          }
+        >
+          <Globe className="size-3.5 shrink-0" aria-hidden />
+          <span>{t('pelago.workspaceHub.cloneMenu', 'Clone from URL…')}</span>
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onSelect={() =>
+            useAppStore.getState().openModal('add-repo', {
+              entryRequest: {
+                id: Date.now(),
+                kind: 'remote',
+                hostId: activeExecutionHostId ?? LOCAL_EXECUTION_HOST_ID
+              }
+            })
+          }
+        >
+          <Server className="size-3.5 shrink-0" aria-hidden />
+          <span>{t('pelago.workspaceHub.connectRemoteMenu', 'Connect Remote (SSH / Server)…')}</span>
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onSelect={() => useAppStore.getState().openModal('new-workspace-composer')}
+        >
+          <GitBranchPlus className="size-3.5 shrink-0" aria-hidden />
+          <span>{t('pelago.workspaceHub.newWorktreeMenu', 'New Isolated Worktree…')}</span>
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onSelect={() => {

@@ -14,6 +14,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoDelegationGrantScope } from '../../../../shared/ztc-bots/pelago-org-schema'
+import type { ZtcEvidenceRef } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
+import { PelagoDelegationDeliverablesStrip } from './PelagoDelegationDeliverablesStrip'
 import { formatLocalizedDelegationNote } from './pelago-delegation-localized-messages'
 
 const GRANT_FALLBACKS: Record<PelagoDelegationGrantScope, string> = {
@@ -64,6 +66,7 @@ export function PelagoDelegationRow({
   item,
   issuerName,
   assigneeName,
+  canOpenLocalFile = false,
   busy,
   expanded,
   reworkOpen,
@@ -71,12 +74,14 @@ export function PelagoDelegationRow({
   onToggleExpand,
   onOpenSession,
   onAction,
+  onInspectArtifact,
   onReworkOpenChange,
   onReworkFeedbackChange
 }: {
   item: PelagoDelegationRecord
   issuerName: string
   assigneeName: string
+  canOpenLocalFile?: boolean
   busy: boolean
   expanded: boolean
   reworkOpen: boolean
@@ -84,6 +89,7 @@ export function PelagoDelegationRow({
   onToggleExpand: () => void
   onOpenSession: () => void
   onAction: (action: 'accept' | 'reject' | 'cancel', feedback?: string) => void
+  onInspectArtifact?: (evidence: ZtcEvidenceRef) => void
   onReworkOpenChange: (open: boolean) => void
   onReworkFeedbackChange: (value: string) => void
 }): React.JSX.Element {
@@ -146,19 +152,6 @@ export function PelagoDelegationRow({
               </span>
             </Badge>
           ) : null}
-          {item.assigneeSessionId || item.assigneeBotId ? (
-            <button
-              type="button"
-              onClick={onOpenSession}
-              className="min-w-0 max-w-full break-words text-left text-xs font-medium text-foreground underline-offset-2 hover:underline focus-visible:rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              {item.title}
-            </button>
-          ) : (
-            <span className="min-w-0 max-w-full break-words text-xs font-medium text-foreground">
-              {item.title}
-            </span>
-          )}
         </div>
         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1">
           {item.assigneeSessionId || item.assigneeBotId ? (
@@ -249,6 +242,20 @@ export function PelagoDelegationRow({
         </div>
       </div>
 
+      {item.assigneeSessionId || item.assigneeBotId ? (
+        <button
+          type="button"
+          onClick={onOpenSession}
+          className="min-w-0 max-w-full cursor-pointer break-words text-left text-xs font-medium leading-snug text-foreground underline-offset-2 hover:underline focus-visible:rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {item.title}
+        </button>
+      ) : (
+        <div className="min-w-0 max-w-full break-words text-xs font-medium leading-snug text-foreground">
+          {item.title}
+        </div>
+      )}
+
       <div className="min-w-0 break-words text-2xs text-muted-foreground">
         {issuerName} → {assigneeName}
         {item.grantScopes.length > 0
@@ -267,6 +274,14 @@ export function PelagoDelegationRow({
           {item.summary}
         </p>
       ) : null}
+
+      <PelagoDelegationDeliverablesStrip
+        resultJson={item.resultJson}
+        assigneeBotId={item.assigneeBotId}
+        expanded={expanded}
+        canOpenLocalFile={canOpenLocalFile}
+        onInspectArtifact={onInspectArtifact}
+      />
 
       {item.lastError ? (
         <p

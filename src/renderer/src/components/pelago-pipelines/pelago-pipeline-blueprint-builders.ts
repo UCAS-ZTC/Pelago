@@ -111,49 +111,71 @@ export function buildCodeReviewLoopRoot(
           {
             id: 'builder-step',
             kind: 'agent_step',
-            title: t('pelago.pipelines.bp.code.builderTitle', 'Implement & Fix'),
+            title: t('pelago.pipelines.bp.code.builderTitle', 'Implement & Fix in Isolated Branch'),
             botTarget: roles.builder ?? '$chief',
             executionMode: 'delegation',
+            personaMode: 'inherit',
             tier: 'frontier',
             specialty: 'coding',
             outputMode: 'json',
             outputKey: 'build',
             promptTemplate: t(
               'pelago.pipelines.bp.code.builderPrompt',
-              'Implement task: {{input.task}}. Previous gate/review feedback (if any): {{loop.feedback}}'
+              'Workspace: {{workspace.name}} (branch: {{workspace.branch}}, path: {{workspace.path}}).\nImplement task: {{input.task}}.\nPrevious test/review feedback (if any): {{loop.feedback}}\nEdit files directly in this isolated branch, run tests to confirm, and return JSON {"summary": "...", "filesChanged": ["..."]}.'
+            )
+          },
+          {
+            id: 'test-gate',
+            kind: 'gate_step',
+            title: t('pelago.pipelines.bp.code.testGateTitle', '0-Token Test & Build Check'),
+            gate: {
+              kind: 'shell',
+              command: 'npm test',
+              expectedExitCode: 0,
+              timeoutMs: 60_000
+            },
+            onFail: 'loop_continue',
+            feedbackTemplate: t(
+              'pelago.pipelines.bp.code.testGateFeedback',
+              'Automated check command failed in the isolated branch. Inspect the error output and fix all failing tests before review.'
             )
           },
           {
             id: 'parallel-verify',
             kind: 'parallel',
-            title: t('pelago.pipelines.bp.code.parallelTitle', 'Parallel Review & Risk Audit'),
+            title: t('pelago.pipelines.bp.code.parallelTitle', 'Parallel Diff Review & Security Audit'),
             joinPolicy: 'all',
             branches: [
               {
                 id: 'qa-review',
                 kind: 'agent_step',
-                title: t('pelago.pipelines.bp.code.qaTitle', 'QA Code Review'),
+                title: t('pelago.pipelines.bp.code.qaTitle', 'QA Diff Review'),
                 botTarget: roles.reviewer ?? '$chief',
                 executionMode: 'direct_http',
+                personaMode: 'inherit',
                 tier: 'balanced',
                 specialty: 'debugging',
                 outputMode: 'json',
+                outputKey: 'qaReview',
                 promptTemplate: t(
                   'pelago.pipelines.bp.code.qaPrompt',
-                  'Review changes and return JSON {"ok": boolean, "score": 0-100, "summary": "..."}: {{prev.summary}}'
+                  'Review the REAL code diff for task "{{input.task}}" on branch {{workspace.branch}}.\nChanged files:\n{{steps.builder-step.codeDelivery.changedFilesSummary}}\n\nGit diff:\n{{steps.builder-step.codeDelivery.diffPreview}}\n\nBuilder summary: {{steps.builder-step.summary}}\nAutomated check: {{steps.test-gate.reason}}\nReturn strict JSON: {"ok": boolean, "score": 0-100, "summary": "..."}.'
                 )
               },
               {
                 id: 'sec-audit',
                 kind: 'agent_step',
-                title: t('pelago.pipelines.bp.code.secTitle', 'Security & Regression Check'),
+                title: t('pelago.pipelines.bp.code.secTitle', 'Security & Regression Audit'),
                 botTarget: roles.reviewer ?? '$chief',
                 executionMode: 'direct_http',
+                personaMode: 'inherit',
                 tier: 'economy',
+                specialty: 'debugging',
                 outputMode: 'json',
+                outputKey: 'secAudit',
                 promptTemplate: t(
                   'pelago.pipelines.bp.code.secPrompt',
-                  'Check security boundaries and regressions; return JSON {"ok": boolean, "risks": []}: {{prev.summary}}'
+                  'Audit the REAL git diff on branch {{workspace.branch}} for security vulnerabilities, secret leaks, or regressions.\nChanged files:\n{{steps.builder-step.codeDelivery.changedFilesSummary}}\n\nGit diff:\n{{steps.builder-step.codeDelivery.diffPreview}}\nReturn strict JSON: {"ok": boolean, "risks": ["..."]}.'
                 )
               }
             ]
@@ -161,17 +183,22 @@ export function buildCodeReviewLoopRoot(
           {
             id: 'quality-gate',
             kind: 'gate_step',
-            title: t('pelago.pipelines.bp.code.gateTitle', '0-Token Score >= 90 Gate'),
+            title: t('pelago.pipelines.bp.code.gateTitle', '0-Token QA + Security Gate'),
             gate: {
               kind: 'json_path',
               condition: {
                 all: [
                   { path: 'steps.qa-review.ok', op: '=', value: true },
-                  { path: 'steps.qa-review.score', op: '>=', value: 90 }
+                  { path: 'steps.qa-review.score', op: '>=', value: 85 },
+                  { path: 'steps.sec-audit.ok', op: '=', value: true }
                 ]
               }
             },
-            onFail: 'loop_continue'
+            onFail: 'loop_continue',
+            feedbackTemplate: t(
+              'pelago.pipelines.bp.code.qualityGateFeedback',
+              'Review gate rejected changes. QA feedback: {{steps.qa-review.summary}} | Security risks: {{steps.sec-audit.risks}}'
+            )
           }
         ]
       }

@@ -35,7 +35,7 @@ export function PelagoShellLayoutSetting({
   const paletteTitle = t('pelago.settings.paletteTitle', 'Built-in surface palette')
   const paletteDesc = t(
     'pelago.settings.paletteDesc',
-    'Choose warm Archipelago surfaces or neutral Classic monochrome when no plugin theme is active.'
+    'Use built-in Nebula Aura (Light / Violet) or neutral Classic monochrome when no plugin theme is active.'
   )
   return (
     <>
@@ -84,7 +84,7 @@ export function PelagoShellLayoutSetting({
               options={[
                 {
                   value: 'archipelago',
-                  label: t('pelago.settings.paletteArchipelago', 'Archipelago')
+                  label: t('pelago.settings.paletteArchipelago', 'Nebula Aura')
                 },
                 {
                   value: 'classic',

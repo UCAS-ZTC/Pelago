@@ -2,8 +2,10 @@
 import { access } from 'node:fs/promises'
 import { join } from 'node:path'
 import { runProcess } from '@orca/process-host'
+import { getAppEnvironment, hasAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import { decodeWindowsShellOutput } from '../windows/windows-shell-output-decoding'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
+import { parseSafeGovernedCliCommandArgv } from './pelago-direct-bot-report-command'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import { resolveSandboxedDirPath } from './pelago-direct-path-sandbox'
 import {
@@ -84,11 +86,42 @@ export type DirectShellResult = {
   isError: boolean
 }
 
+async function resolveDirectGovernedCliInvocation(
+  command: string,
+  env: Record<string, string>
+): Promise<{ program: string; args: string[]; env: Record<string, string> } | null> {
+  const argv = parseSafeGovernedCliCommandArgv(command)
+  if (!argv || !hasAppEnvironment()) {
+    return null
+  }
+  const app = getAppEnvironment()
+  if (app.isPackaged()) {
+    const launcher = env.ORCA_CLI_COMMAND?.trim()
+    if (launcher && !/\.(?:cmd|bat)$/i.test(launcher) && (await fileExistsAsync(launcher))) {
+      return { program: launcher, args: argv, env }
+    }
+    return null
+  }
+  const devCliEntry = join(app.getAppPath(), 'out', 'cli', 'index.js')
+  if (await fileExistsAsync(devCliEntry)) {
+    const nextEnv: Record<string, string> = { ...env, ELECTRON_RUN_AS_NODE: '1' }
+    delete nextEnv.NODE_OPTIONS
+    delete nextEnv.NODE_REPL_EXTERNAL_MODULE
+    return {
+      program: process.execPath,
+      args: [devCliEntry, ...argv],
+      env: nextEnv
+    }
+  }
+  return null
+}
+
 export async function runDirectSandboxedShell(args: {
   launchDirectory: string
   sessionId: string
   spawnToken?: string
   botToolsToken?: string
+  stripAmbientOrcaAuth?: boolean
   command: string
   cwd?: string
   timeoutMs?: number
@@ -113,21 +146,26 @@ export async function runDirectSandboxedShell(args: {
   const secrets = sessionBotToken
     ? [...(args.vaultSecrets ?? []), sessionBotToken]
     : (args.vaultSecrets ?? [])
+  const stripAuth = args.stripAmbientOrcaAuth === true
   const env = await buildSealedDirectShellEnv({
     sessionId: args.sessionId,
-    spawnToken: args.spawnToken,
-    botToolsToken: sessionBotToken,
+    spawnToken: stripAuth ? undefined : args.spawnToken,
+    botToolsToken: stripAuth ? undefined : sessionBotToken,
     baseEnv: args.baseEnv,
     vaultSecrets: secrets
   })
-  const invocation = await resolveShellInvocation(command)
+  const directCli =
+    !stripAuth && args.spawnToken
+      ? await resolveDirectGovernedCliInvocation(command, env)
+      : null
+  const invocation = directCli ?? { ...(await resolveShellInvocation(command)), env }
 
   const res = await runProcess(
     {
       program: invocation.program,
       args: invocation.args,
       cwd: windowsFsPath(dirPath),
-      env,
+      env: invocation.env,
       timeoutMs,
       maxOutputBytes: DIRECT_SHELL_MAX_CAPTURE_BYTES,
       captureStdoutAsBytes: true,

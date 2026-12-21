@@ -9,7 +9,7 @@ import { assertWindowsUsableEntryName } from '../filesystem/windows-entry-name'
 import { realpathAcrossWslDriveMount, windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 
 const CONTROL_CHAR_RE = /\p{Cc}/u
-const DEVICE_OR_VERBATIM_RE = /^[\\/]{2}[?.](?:[\\/]|$)/
+const UNC_OR_DEVICE_PATH_RE = /^[\\/]{2}/
 const WIN_DRIVE_RELATIVE_RE = /^[A-Za-z]:(?![\\/])/
 
 export class PathSandboxError extends Error {
@@ -51,8 +51,8 @@ export function assertCleanRawPath(rawPath: string): string {
   if (rawPath.includes('\0') || CONTROL_CHAR_RE.test(rawPath)) {
     throw new PathSandboxError('Path cannot contain NUL or control characters.')
   }
-  if (DEVICE_OR_VERBATIM_RE.test(rawPath)) {
-    throw new PathSandboxError('Device or verbatim UNC paths are not allowed.')
+  if (UNC_OR_DEVICE_PATH_RE.test(rawPath)) {
+    throw new PathSandboxError('UNC, network share, and device paths are not allowed.')
   }
   if (process.platform === 'win32' && WIN_DRIVE_RELATIVE_RE.test(rawPath)) {
     throw new PathSandboxError('Drive-relative Windows paths are not allowed.')

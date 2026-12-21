@@ -1,0 +1,132 @@
+// Typed host-side service bridge contract for Pelago Direct's structured native collaboration tools.
+import type { PelagoDelegationNotifyPolicy } from '../../shared/ztc-bots/pelago-delegation-contract'
+import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
+import type { PelagoRoutableTier } from '../../shared/ztc-bots/pelago-model-registry-schema'
+import type { ZtcCardStatus } from '../../shared/ztc-cards/ztc-card-types'
+
+export type PelagoDirectCollabCaller = {
+  sessionId: string
+  initialBotId: string
+}
+
+export type PelagoDirectCollabMetricInput = {
+  label: string
+  value: string
+  delta?: string
+  trend?: 'up' | 'down' | 'flat'
+}
+
+export type PelagoDirectCollabServices = {
+  readGovernancePolicy: () => Promise<PelagoGovernancePolicy>
+  isOwnerActingTurn?: (sessionId: string) => Promise<boolean>
+  isActiveIsolatedPipelineSession?: (sessionId: string) => boolean
+  hasActivePipelineSession?: (sessionId: string) => boolean
+  executeOwnerPipelineSlashCommand?: (input: {
+    sessionId: string
+    workspaceId: string | null
+    rawText: string
+    botToolsToken?: string
+  }) => Promise<{ replyText: string; startedRunId?: string }>
+  dispatchDelegation: (
+    caller: PelagoDirectCollabCaller,
+    input: {
+      toBot: string
+      title: string
+      body: string
+      acceptanceCriteria?: string
+      batchId?: string
+      expectedCount?: number
+      parentDelegationId?: string
+      notifyPolicy?: PelagoDelegationNotifyPolicy
+      tier?: PelagoRoutableTier
+      specialty?: string
+      timeoutMinutes?: number
+    }
+  ) => Promise<Record<string, unknown>>
+  reportDelegation: (
+    caller: PelagoDirectCollabCaller,
+    input: {
+      delegationId?: string
+      summary: string
+      deliverablePaths?: string[]
+      artifactIds?: string[]
+    }
+  ) => Promise<Record<string, unknown>>
+  escalateDelegation: (
+    caller: PelagoDirectCollabCaller,
+    input: {
+      delegationId?: string
+      reason: string
+      severity?: 'warn' | 'blocker'
+    }
+  ) => Promise<Record<string, unknown>>
+  actOnDelegation: (
+    caller: PelagoDirectCollabCaller,
+    input: {
+      delegationId: string
+      action: 'accept' | 'reject' | 'cancel'
+      feedback?: string
+    }
+  ) => Promise<Record<string, unknown>>
+  listDelegations: (
+    caller: PelagoDirectCollabCaller,
+    input: {
+      batchId?: string
+      activeOnly?: boolean
+      limit?: number
+    }
+  ) => Promise<Record<string, unknown>>
+  upsertDashboardCard: (
+    caller: PelagoDirectCollabCaller,
+    input: {
+      cardId: string
+      title: string
+      subtitle?: string
+      status?: ZtcCardStatus
+      markdown?: string
+      metrics?: PelagoDirectCollabMetricInput[]
+      tags?: string[]
+      shared?: boolean
+      span?: 1 | 2
+    }
+  ) => Promise<Record<string, unknown>>
+  listPipelines: (
+    caller: PelagoDirectCollabCaller,
+    input: { enabledOnly?: boolean }
+  ) => Promise<Record<string, unknown>>
+  runPipeline: (
+    caller: PelagoDirectCollabCaller,
+    input: {
+      pipelineId: string
+      input?: Record<string, unknown>
+      worktreeId?: string | null
+    }
+  ) => Promise<Record<string, unknown>>
+  getPipelineRunStatus: (
+    caller: PelagoDirectCollabCaller,
+    input: {
+      runId?: string
+      pipelineId?: string
+      limit?: number
+    }
+  ) => Promise<Record<string, unknown>>
+  readSharedMemory: (
+    caller: PelagoDirectCollabCaller,
+    input: {
+      scope: 'company' | 'department'
+      departmentId?: string
+      query?: string
+    }
+  ) => Promise<Record<string, unknown>>
+  writeSharedMemory: (
+    caller: PelagoDirectCollabCaller,
+    input: {
+      scope: 'company' | 'department'
+      mode?: 'append' | 'replace'
+      text: string
+      departmentId?: string
+      reason?: string
+      artifactId?: string
+    }
+  ) => Promise<Record<string, unknown>>
+}

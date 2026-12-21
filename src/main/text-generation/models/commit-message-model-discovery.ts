@@ -76,7 +76,7 @@ export async function discoverModelsLocal(
               : {}),
             ...(m.defaultEffort ? { defaultThinkingLevel: m.defaultEffort } : {})
           }))
-        : [{ id: 'default', label: 'Default Model Fabric model', isDefault: true }]
+        : [{ id: 'default', label: 'Default Model Routing Center model', isDefault: true }]
     const resolvedDefault = defaultModelId ?? mapped[0]?.id ?? 'default'
     if (spec) {
       return staticModelDiscoveryResult(spec, mapped, resolvedDefault, 'probe')

@@ -21,7 +21,7 @@ export const PELAGO_V0115_RELEASE_NOTE: PelagoReleaseNoteEntry = {
       titleZh: '部门内原地「新建员工」与智能/默认混合章程生成',
       titleZhHant: '部門內原地「新增員工」與智慧／預設混合章程產生',
       summaryEn:
-        'Create employees straight from any department card, inspector drawer, or sidebar group with atomic pre-kickoff department assignment and channel sync. Blank charters instantly fill with tailored trilingual archetype defaults and refine via Model Fabric in the background with compare-and-swap protection so manual edits are never overwritten.',
+        'Create employees straight from any department card, inspector drawer, or sidebar group with atomic pre-kickoff department assignment and channel sync. Blank charters instantly fill with tailored trilingual archetype defaults and refine via Model Routing Center in the background with compare-and-swap protection so manual edits are never overwritten.',
       summaryZh:
         '在组织架构部门卡片、检查器及侧边栏分组均可一键原地新建员工，原子前置完成部门归属与频道同步；新建部门留空章程时零延迟填入对应业务原型默认规则，模型可用时后台 AI 细化且通过服务端乐观锁保护绝不覆盖手写内容。',
       summaryZhHant:

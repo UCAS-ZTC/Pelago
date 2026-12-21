@@ -79,7 +79,7 @@ function applyZtcElectronBuilderOverrides(config) {
       provider: 'github',
       owner: ZTC_RELEASE_OWNER,
       repo: ZTC_RELEASE_REPO,
-      releaseType: 'release'
+      releaseType: 'draft'
     }
   }
 }

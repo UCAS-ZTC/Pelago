@@ -97,6 +97,17 @@ export const PelagoDelegationReportParams = lazyZodSchema(() =>
     summary: z.string().trim().min(1).max(16_000),
     result: z.record(z.string(), z.unknown()).optional(),
     artifactIds: z.array(z.string().regex(PELAGO_ARTIFACT_ID_PATTERN)).max(20).optional(),
+    deliverablePaths: z
+      .array(
+        z
+          .string()
+          .trim()
+          .min(1)
+          .max(512)
+          .refine((p) => !/[\0\r\n]/.test(p), 'Deliverable path cannot contain control characters.')
+      )
+      .max(20)
+      .optional(),
     ...pelagoBotCallerFields()
   })
 )

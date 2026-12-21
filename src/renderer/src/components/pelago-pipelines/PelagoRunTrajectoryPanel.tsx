@@ -121,7 +121,15 @@ export function PelagoRunTrajectoryPanel({
   }
 
   const steps = matchedDetail?.steps ?? []
-  const gatesPassed = steps.filter((s) => s.nodeKind === 'gate_step' && s.gateResult?.passed).length
+  const displaySteps = run ? stepsForRunDisplay(run, steps) : steps
+  const gatesPassed = displaySteps.filter(
+    (s) =>
+      s.nodeKind === 'gate_step' &&
+      s.status !== 'canceled' &&
+      s.gateResult?.passed &&
+      !s.gateResult.simulated &&
+      !s.gateResult.skipped
+  ).length
 
   return (
     <section

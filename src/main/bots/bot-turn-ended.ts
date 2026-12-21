@@ -121,13 +121,21 @@ export function botSessionHooks(runtime: OrcaRuntimeService): BotSessionHooks {
     turnEnded: (sessionId, turnId, ended) => botTurnEnded(runtime, sessionId, turnId, ended),
     turnReplied: (sessionId, turnId) => botTurnReplied(runtime, sessionId, turnId),
     requestFailed: (failure) => {
+      const errorText = failure.death?.reason ?? `Agent ${failure.agent} ${failure.outcome}.`
       void runtime.pelagoOrg.onBotRequestFailed(failure)
       runtime.pelagoPipelines.engine.onSessionTurnSettled({
         sessionId: failure.sessionId,
         ok: false,
         text: '',
-        error: failure.death?.reason ?? `Agent ${failure.agent} ${failure.outcome}.`
+        error: errorText
       })
+      void import('./bot-group-runtime')
+        .then(({ settleBotGroupFailedRequest }) =>
+          settleBotGroupFailedRequest(runtime, failure.sessionId, errorText)
+        )
+        .catch((error: unknown) =>
+          console.warn('[bot-groups] could not settle failed group turn', error)
+        )
       handleBotRequestFailureFailover(runtime, failure)
       void import('../runtime/rpc/methods/orchestration/messaging/bot-request-outcome')
         .then(({ settleBotRequestFailure }) => settleBotRequestFailure(runtime, failure))

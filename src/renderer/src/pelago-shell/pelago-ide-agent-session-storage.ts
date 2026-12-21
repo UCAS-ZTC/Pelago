@@ -10,6 +10,8 @@ export type PelagoIdeAgentSessionRecord = {
   title: string
   hostId: ExecutionHostId
   worktreeId: string
+  personaBotId?: string
+  personaBotName?: string
 }
 
 export const MAX_ACTIVE_IDE_SESSIONS = 64
@@ -113,7 +115,11 @@ export function hydratePersistedIdeSessions(
           agent,
           title: rec.title,
           hostId: rec.hostId as ExecutionHostId,
-          worktreeId: rec.worktreeId
+          worktreeId: rec.worktreeId,
+          ...(isNonEmptyBoundedString(rec.personaBotId) ? { personaBotId: rec.personaBotId } : {}),
+          ...(isNonEmptyBoundedString(rec.personaBotName)
+            ? { personaBotName: rec.personaBotName }
+            : {})
         }
         const wsKey = pelagoIdeAgentWorkspaceKey(record.hostId, record.worktreeId)
         sessionByWorkspaceKey.set(wsKey, record)

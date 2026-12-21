@@ -33,13 +33,15 @@ export function PelagoIdeChangedFilesBar({
   return (
     <div
       data-pelago-ide-changed-files=""
-      className="flex items-center justify-between rounded-lg border border-sidebar-border bg-background/70 px-2.5 py-1.5 text-2xs"
+      className="flex items-center justify-between gap-2 rounded-lg border border-sidebar-border bg-background/70 px-2.5 py-1.5 text-2xs"
     >
-      <span className="inline-flex items-center gap-1.5 font-medium text-sidebar-foreground/85 tabular-nums">
-        <FileDiff className="size-3.5 text-primary" aria-hidden />
-        {t('pelago.ide.changedFilesCount', '{{count}} files changed', {
-          count: gitChangedCount
-        })}
+      <span className="inline-flex min-w-0 items-center gap-1.5 font-medium text-sidebar-foreground/85 tabular-nums">
+        <FileDiff className="size-3.5 shrink-0 text-primary" aria-hidden />
+        <span className="truncate">
+          {t('pelago.ide.changedFilesCount', '{{count}} files changed', {
+            count: gitChangedCount
+          })}
+        </span>
       </span>
       <Tooltip>
         <TooltipTrigger asChild>
@@ -47,7 +49,7 @@ export function PelagoIdeChangedFilesBar({
             type="button"
             data-pelago-ide-review-btn=""
             onClick={onReviewChanges}
-            className="cursor-pointer rounded border border-sidebar-border bg-sidebar-accent/70 px-2 py-0.5 text-3xs font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+            className="shrink-0 cursor-pointer whitespace-nowrap rounded border border-sidebar-border bg-sidebar-accent/70 px-2 py-0.5 text-3xs font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
           >
             {t('pelago.ide.reviewChanges', 'Review')}
           </button>
@@ -197,7 +199,7 @@ export function PelagoIdeAgentComposer({
             {launchError ??
               t(
                 'pelago.ide.directNeedsProvider',
-                'No Model Fabric provider is configured yet. Add an API key or local Ollama model, or switch to another coding agent below.'
+                'No Model Routing Center provider is configured yet. Add an API key or local Ollama model, or switch to another coding agent below.'
               )}
           </p>
           {onOpenModelFabricSettings ? (
@@ -209,7 +211,7 @@ export function PelagoIdeAgentComposer({
               className="inline-flex cursor-pointer items-center gap-1 rounded border border-sidebar-border bg-background px-2 py-0.5 text-3xs font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <SlidersHorizontal className="size-3" aria-hidden />
-              <span>{t('pelago.ide.configureModelFabric', 'Configure Model Fabric')}</span>
+              <span>{t('pelago.ide.configureModelFabric', 'Configure Model Routing Center')}</span>
             </button>
           ) : null}
         </div>
@@ -251,7 +253,7 @@ export function PelagoIdeAgentComposer({
           className="w-full resize-none bg-transparent text-xs leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none"
         />
 
-        <div className="flex items-center justify-between gap-2 pt-0.5">
+        <div className="flex items-end justify-between gap-2 pt-0.5">
           <div className="flex min-w-0 flex-wrap items-center gap-1">
             <PelagoIdeAgentModeSelector
               agentMode={agentMode}
@@ -329,7 +331,7 @@ export function PelagoIdeAgentComposer({
             className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full bg-foreground text-background transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-35"
           >
             {starting ? (
-              <Loader2 className="size-3.5 animate-spin" aria-hidden />
+              <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
             ) : (
               <ArrowUp className="size-3.5" aria-hidden />
             )}

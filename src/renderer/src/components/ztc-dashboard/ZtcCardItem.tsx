@@ -195,15 +195,17 @@ export function ZtcCardItem({
       onDragLeave={reorder ? reorder.onDragLeave : undefined}
       onDrop={reorder ? reorder.onDrop : undefined}
       className={cn(
-        'pelago-surface-card h-full overflow-hidden rounded-xl transition-shadow',
-        card.pinned && 'border-t-2 border-t-primary/70',
+        'h-full rounded-xl transition-shadow',
         reorder?.isDropTarget && 'ring-2 ring-ring'
       )}
     >
-      <Card size="sm" className="flex h-full flex-col">
+      <Card size="sm" className="relative flex h-full flex-col overflow-hidden">
+        {card.pinned ? (
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-primary/70" aria-hidden />
+        ) : null}
         <CardHeader>
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <div className="flex min-w-0 items-start justify-between gap-2">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
               {showReorderControls && reorder ? (
                 <button
                   type="button"
@@ -240,7 +242,9 @@ export function ZtcCardItem({
                 className={cn('size-2 shrink-0 rounded-full', cardStatusDotClass(card.status))}
                 aria-hidden
               />
-              <CardTitle>{card.title}</CardTitle>
+              <CardTitle className="min-w-0 max-w-full">
+                <span className="block break-words leading-snug">{card.title}</span>
+              </CardTitle>
               {card.tags.includes('playbook-sample') ? (
                 <Badge variant="secondary">
                   {t('pelago.home.sampleCardBadge', 'Sample card')}
@@ -281,16 +285,22 @@ export function ZtcCardItem({
               onCancelRemove={() => setConfirmRemove(false)}
             />
           </div>
-          {card.subtitle ? <CardDescription>{card.subtitle}</CardDescription> : null}
-          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-            <Badge variant="referenceLabel">
-              {card.ownerBotId === ZTC_CARD_SHARED_OWNER_ID
-                ? t('ztc.cards.shared', 'Shared')
-                : ownerLabel}
+          {card.subtitle ? (
+            <CardDescription className="min-w-0">
+              <span className="block break-words">{card.subtitle}</span>
+            </CardDescription>
+          ) : null}
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5 pt-0.5">
+            <Badge variant="referenceLabel" className="max-w-full">
+              <span className="truncate">
+                {card.ownerBotId === ZTC_CARD_SHARED_OWNER_ID
+                  ? t('ztc.cards.shared', 'Shared')
+                  : ownerLabel}
+              </span>
             </Badge>
             {card.tags.map((tag) => (
-              <Badge key={tag} variant="referenceLabel">
-                #{tag}
+              <Badge key={tag} variant="referenceLabel" className="max-w-full">
+                <span className="truncate">#{tag}</span>
               </Badge>
             ))}
             <span className="ml-auto text-3xs text-muted-foreground tabular-nums">

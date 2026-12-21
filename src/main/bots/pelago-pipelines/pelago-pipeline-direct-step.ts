@@ -1,5 +1,6 @@
 // In-process Model Fabric `direct_http` step executor with strict tier ceiling and excluded-model validation.
 import type { Bot } from '../../../shared/bot-types'
+import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import {
   parseModelSpecParts,
   type ParsedModelSpecParts
@@ -27,6 +28,7 @@ import { readModelCatalogOverrides } from '../pelago-model-routing/pelago-model-
 import { resolveBotModelRouteRuntime } from '../pelago-model-routing/pelago-model-router-runtime'
 import { sanitizeUntrustedSubrunText } from '../pelago-model-routing/pelago-model-subrun-io'
 import { recordSubrunModelUsageSafe } from '../pelago-model-routing/pelago-model-usage-recorder'
+import { buildPelagoPipelineDirectSystemPrompt } from './pelago-pipeline-direct-persona'
 import { isUntrustedEventPipelineRun } from './pelago-pipeline-signals'
 import type { StepDriverOutcome } from './pelago-pipeline-step-driver'
 
@@ -54,6 +56,7 @@ export async function tryExecuteDirectHttpPipelineStep(args: {
   run: PelagoPipelineRun
   node: PelagoPipelineAgentStepNode
   bot: Bot
+  departments?: readonly PelagoDepartmentRecord[]
   stepExecId: string
   prompt: string
   policyCeiling: PelagoRoutableTier
@@ -84,7 +87,7 @@ export async function tryExecuteDirectHttpPipelineStep(args: {
   if (!providerId || !modelId) {
     if (node.executionMode === 'direct_http') {
       throw new Error(
-        `Step "${node.title}" requires direct_http mode, but no Model Fabric HTTP route is available for bot "${bot.name}".`
+        `Step "${node.title}" requires direct_http mode, but no Model Routing Center HTTP route is available for bot "${bot.name}".`
       )
     }
     return null
@@ -119,6 +122,13 @@ export async function tryExecuteDirectHttpPipelineStep(args: {
   const timer = setTimeout(() => stepController.abort(new Error('Step timed out')), args.timeoutMs)
   const onParentAbort = () => stepController.abort(signal.reason)
   signal.addEventListener('abort', onParentAbort, { once: true })
+  const systemPrompt = await buildPelagoPipelineDirectSystemPrompt({
+    run,
+    node,
+    bot,
+    departments: args.departments ?? [],
+    vaultSecrets: args.vaultSecrets
+  })
   const syntheticSessionId = `pipe-${stepExecId}`
   try {
     const result = await svc.completeIrText(
@@ -134,13 +144,7 @@ export async function tryExecuteDirectHttpPipelineStep(args: {
       },
       {
         model: modelId,
-        system: [
-          `You are ${bot.name}. Complete this pipeline step cleanly and concisely.${
-            node.outputMode === 'json'
-              ? ' Respond with a valid JSON object (or an ```orca-result JSON fence).'
-              : ''
-          }`
-        ],
+        system: systemPrompt,
         messages: [{ role: 'user', parts: [{ kind: 'text', text: prompt }] }],
         tools: [],
         stream: false

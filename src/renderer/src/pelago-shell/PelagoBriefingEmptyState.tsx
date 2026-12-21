@@ -40,7 +40,7 @@ export function PelagoBriefingEmptyState({
       title: t('pelago.briefing.stepModelsTitle', 'Configure Model Routing'),
       desc: t(
         'pelago.briefing.stepModelsDesc',
-        'Add API keys or local Magpie gateway and set Economy / Balanced / Frontier tiers.'
+        'Add API keys or a local compatible gateway and set Economy / Balanced / Frontier tiers.'
       ),
       onClick: onOpenModelRegistry ?? onOpenSharedBrain ?? onHireEmployee
     },

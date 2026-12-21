@@ -1,5 +1,6 @@
 // Stall watchdog sweep and unavailable-subordinate fail-fast escalation handlers.
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
 import {
   ACTIVE_DELEGATION_STATUS_SET,
@@ -40,6 +41,7 @@ export async function sweepStalledPelagoDelegations(
       continue
     }
     updated.push(stalled)
+    await deps.syncDelegationBriefingCard?.(stalled).catch(() => undefined)
     await deps.emitEvent({
       type: 'delegation.stalled',
       source: `bot:${candidate.assigneeBotId}`,
@@ -60,7 +62,10 @@ export async function sweepStalledPelagoDelegations(
     const stallReason = stalled.lastError ?? 'Timed out'
     await abortBatchSiblingsOnFailFast(deps, stalled, stallReason, now)
     const barrierStatus = await notifyBatchBarrierIfComplete(deps, stalled, now)
-    if (barrierStatus === 'pending' || barrierStatus === 'not_batch') {
+    if (
+      barrierStatus !== 'fired' &&
+      !(barrierStatus === 'already_notified' && stalled.revisionCount === 0)
+    ) {
       await wakeDelegationSuperior(deps, stalled, 'stalled', stallReason)
     }
   }
@@ -77,6 +82,10 @@ export async function handleUnavailableSubordinate(
   reason: string
 ): Promise<void> {
   const store = deps.store()
+  const vaultSecrets = deps.collectVaultSecrets
+    ? await deps.collectVaultSecrets().catch(() => [])
+    : []
+  const safeReason = scrubDirectToolText(reason, vaultSecrets)
   const open = (await store.listDelegations({ botId, activeOnly: true })).filter(
     (item) => item.assigneeBotId === botId && ACTIVE_DELEGATION_STATUS_SET.has(item.status)
   )
@@ -84,7 +93,7 @@ export async function handleUnavailableSubordinate(
   for (const item of open) {
     const escalated = await store.updateDelegation(
       item.delegationId,
-      { status: 'escalated', lastError: reason, settledAt: now, lastActivityAt: now },
+      { status: 'escalated', lastError: safeReason, settledAt: now, lastActivityAt: now },
       now,
       ['assigned', 'in_progress', 'rejected']
     )
@@ -95,18 +104,22 @@ export async function handleUnavailableSubordinate(
     if (escalated.parentDelegationId) {
       await store.touchDelegationActivity(escalated.parentDelegationId, now)
     }
+    await deps.syncDelegationBriefingCard?.(escalated).catch(() => undefined)
     await deps.emitEvent({
       type: 'delegation.escalated',
       source: `bot:${botId}`,
       subject: item.delegationId,
       actorBotId: botId,
-      payload: { delegationId: item.delegationId, reason },
-      result: { ok: false, status: 'escalated', reason }
+      payload: { delegationId: item.delegationId, reason: safeReason },
+      result: { ok: false, status: 'escalated', reason: safeReason }
     })
-    await abortBatchSiblingsOnFailFast(deps, escalated, reason, now)
+    await abortBatchSiblingsOnFailFast(deps, escalated, safeReason, now)
     const barrierStatus = await notifyBatchBarrierIfComplete(deps, escalated, now)
-    if (barrierStatus === 'pending' || barrierStatus === 'not_batch') {
-      await wakeDelegationSuperior(deps, escalated, 'escalated', reason)
+    if (
+      barrierStatus !== 'fired' &&
+      !(barrierStatus === 'already_notified' && escalated.revisionCount === 0)
+    ) {
+      await wakeDelegationSuperior(deps, escalated, 'escalated', safeReason)
     }
   }
   if (changed > 0) {

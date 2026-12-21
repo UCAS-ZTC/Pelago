@@ -143,6 +143,8 @@ export type AgentSessionRecord = AgentSessionProviderSwitchFields & {
   options?: Record<string, string>
   /** Session-scoped Model Fabric route: object = explicit BYOK/group, null = native opt-out, absent = inherit. */
   modelFabric?: ModelFabricSelectionRef | null
+  /** Optional company employee bot ID bound as persona/ledger owner on a non-home code workspace. */
+  personaBotId?: string
   /** The permission mode the user chose; Orca's, so a provider's options answer never replaces it. */
   permissionMode?: string
   usageLimitContinueCancel?: { turnItemId: string; resetsAt: number }
@@ -326,6 +328,7 @@ export function isPersistedAgentSessionObservationRecord(
         isBoundedString(record.launchDirectory, MAX_PATH_LENGTH)) &&
       (record.options === undefined || isAgentSessionOptions(record.options)) &&
       isOptionalModelFabricSelection(record.modelFabric) &&
+      (record.personaBotId === undefined || isBoundedString(record.personaBotId, MAX_ID_LENGTH)) &&
       (record.permissionMode === undefined ||
         isBoundedString(record.permissionMode, MAX_ID_LENGTH)) &&
       isOptionalUsageLimitContinueCancel(record.usageLimitContinueCancel) &&

@@ -90,24 +90,33 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
     const grantScopes = parseGrantScopes(getOptionalStringFlag(flags, 'grant'))
     const tier = getOptionalStringFlag(flags, 'tier')?.trim()
     const specialty = getOptionalStringFlag(flags, 'specialty')?.trim()
-    const timeoutRaw = getOptionalStringFlag(flags, 'timeout-minutes')
-    const timeoutMinutes = timeoutRaw ? Number.parseInt(timeoutRaw, 10) : undefined
-    if (timeoutMinutes !== undefined && (!Number.isFinite(timeoutMinutes) || timeoutMinutes < 1)) {
-      throw new RuntimeClientError(
-        'invalid_argument',
-        '--timeout-minutes must be a positive integer.'
-      )
+    const timeoutRaw = getOptionalStringFlag(flags, 'timeout-minutes')?.trim()
+    let timeoutMinutes: number | undefined
+    if (timeoutRaw !== undefined) {
+      if (!/^\d+$/.test(timeoutRaw)) {
+        throw new RuntimeClientError('invalid_argument', '--timeout-minutes must be a positive integer.')
+      }
+      timeoutMinutes = Number.parseInt(timeoutRaw, 10)
+      if (!Number.isSafeInteger(timeoutMinutes) || timeoutMinutes < 1) {
+        throw new RuntimeClientError('invalid_argument', '--timeout-minutes must be a positive integer.')
+      }
     }
-    const maxRevRaw = getOptionalStringFlag(flags, 'max-revisions')
-    const maxRevisions = maxRevRaw ? Number.parseInt(maxRevRaw, 10) : undefined
-    if (
-      maxRevisions !== undefined &&
-      (!Number.isFinite(maxRevisions) || maxRevisions < 1 || maxRevisions > 10)
-    ) {
-      throw new RuntimeClientError(
-        'invalid_argument',
-        '--max-revisions must be an integer between 1 and 10.'
-      )
+    const maxRevRaw = getOptionalStringFlag(flags, 'max-revisions')?.trim()
+    let maxRevisions: number | undefined
+    if (maxRevRaw !== undefined) {
+      if (!/^\d+$/.test(maxRevRaw)) {
+        throw new RuntimeClientError(
+          'invalid_argument',
+          '--max-revisions must be an integer between 1 and 10.'
+        )
+      }
+      maxRevisions = Number.parseInt(maxRevRaw, 10)
+      if (!Number.isSafeInteger(maxRevisions) || maxRevisions < 1 || maxRevisions > 10) {
+        throw new RuntimeClientError(
+          'invalid_argument',
+          '--max-revisions must be an integer between 1 and 10.'
+        )
+      }
     }
 
     const res = await callBots<{ delegation: PelagoDelegationRecord }>(
@@ -159,6 +168,23 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
         )
       }
     }
+    const rawDeliverablesFlag = getOptionalStringFlag(flags, 'deliverables')
+    const rawDeliverableFlag = getOptionalStringFlag(flags, 'deliverable')
+    let deliverablePaths: string[] | undefined
+    if (rawDeliverablesFlag !== undefined || rawDeliverableFlag !== undefined) {
+      const pluralEntries = rawDeliverablesFlag
+        ? rawDeliverablesFlag.split(',').map((p) => p.trim()).filter(Boolean)
+        : []
+      // Keep singular `--deliverable` unsplit so file paths containing commas remain intact.
+      const singleEntry = rawDeliverableFlag?.trim() ? [rawDeliverableFlag.trim()] : []
+      deliverablePaths = [...new Set([...pluralEntries, ...singleEntry])]
+      if (deliverablePaths.length === 0) {
+        throw new RuntimeClientError(
+          'invalid_argument',
+          '--deliverables must contain at least one file path.'
+        )
+      }
+    }
     const res = await callBots<{ delegation: PelagoDelegationRecord }>(
       client,
       'bots.delegation.report',
@@ -167,6 +193,7 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
         summary,
         ...(result ? { result } : {}),
         ...(artifactIds?.length ? { artifactIds } : {}),
+        ...(deliverablePaths?.length ? { deliverablePaths } : {}),
         ...pelagoCliBotCaller()
       }
     )

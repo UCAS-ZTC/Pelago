@@ -9,6 +9,13 @@ import {
   mergeReadonlyAllowedDirs,
   type RegisteredReadableWorkspace
 } from '../bots/pelago-registered-workspaces'
+import {
+  appendSharedDeliverablesSection,
+  mergeUniqueAllowedDirs,
+  resolveSharedDeliverableZonesForBot,
+  splitSharedDeliverableDirs,
+  type SharedDeliverableZone
+} from '../bots/pelago-shared-deliverables'
 import { appendZtcTeamRoster } from '../bots/ztc-shared/ztc-shared-defaults-and-skills'
 import type { StructuredAgentLaunchSources } from '../runtime/agent-session/launch/structured-agent-launch-composition'
 import { discoverPelagoDirectSkills } from './pelago-direct-skills'
@@ -16,6 +23,7 @@ import { discoverPelagoDirectSkills } from './pelago-direct-skills'
 export type DirectStandingInstructionsSnapshot = {
   standingInstructions: string | null
   readonlyAllowedDirs?: readonly string[]
+  writableAllowedDirs?: readonly string[]
   readonlyAllowedWorkspaces?: readonly RegisteredReadableWorkspace[]
 }
 
@@ -23,16 +31,19 @@ export function resolveStandingInstructionsSnapshot(
   refreshed: DirectStandingInstructionsSnapshot | string | null,
   fallbackInstructions: string | null,
   fallbackDirs: readonly string[] | undefined,
-  fallbackWorkspaces?: readonly RegisteredReadableWorkspace[]
+  fallbackWorkspaces?: readonly RegisteredReadableWorkspace[],
+  fallbackWritableDirs?: readonly string[]
 ): {
   standingInstructions: string | null
   readonlyAllowedDirs: readonly string[] | undefined
+  writableAllowedDirs: readonly string[] | undefined
   readonlyAllowedWorkspaces: readonly RegisteredReadableWorkspace[] | undefined
 } {
   if (typeof refreshed === 'string') {
     return {
       standingInstructions: refreshed,
       readonlyAllowedDirs: fallbackDirs,
+      writableAllowedDirs: fallbackWritableDirs,
       readonlyAllowedWorkspaces: fallbackWorkspaces
     }
   }
@@ -40,12 +51,14 @@ export function resolveStandingInstructionsSnapshot(
     return {
       standingInstructions: refreshed.standingInstructions,
       readonlyAllowedDirs: refreshed.readonlyAllowedDirs ?? fallbackDirs,
+      writableAllowedDirs: refreshed.writableAllowedDirs ?? fallbackWritableDirs,
       readonlyAllowedWorkspaces: refreshed.readonlyAllowedWorkspaces ?? fallbackWorkspaces
     }
   }
   return {
     standingInstructions: fallbackInstructions,
     readonlyAllowedDirs: fallbackDirs,
+    writableAllowedDirs: fallbackWritableDirs,
     readonlyAllowedWorkspaces: fallbackWorkspaces
   }
 }
@@ -62,9 +75,11 @@ export async function refreshDirectStandingInstructions(args: {
   launchDirectory: string
   readOnlyMode: ReadOnlySessionMode | null
   liveBot: Bot | null
+  isBotHomeSession?: boolean
   actsForOwner?: boolean
   fallbackStandingInstructions: string | null
   fallbackReadonlyAllowedDirs?: readonly string[]
+  fallbackWritableAllowedDirs?: readonly string[]
   fallbackReadonlyAllowedWorkspaces?: readonly RegisteredReadableWorkspace[]
   sources: StructuredAgentLaunchSources
   listBots?: () => readonly Bot[]
@@ -74,21 +89,37 @@ export async function refreshDirectStandingInstructions(args: {
   botsRoot?: string
 }): Promise<DirectStandingInstructionsSnapshot> {
   const { record, launchDirectory, readOnlyMode, liveBot } = args
+  const isBotHomeSession = args.isBotHomeSession ?? (liveBot !== null && !record?.personaBotId)
   if (!record) {
     return {
       standingInstructions: args.fallbackStandingInstructions,
-      readonlyAllowedDirs: args.fallbackReadonlyAllowedDirs,
-      readonlyAllowedWorkspaces: args.fallbackReadonlyAllowedWorkspaces
+      readonlyAllowedDirs: args.actsForOwner === true ? args.fallbackReadonlyAllowedDirs : [],
+      writableAllowedDirs:
+        isBotHomeSession && liveBot !== null && !liveBot.paused && args.actsForOwner === true
+          ? args.fallbackWritableAllowedDirs
+          : [],
+      readonlyAllowedWorkspaces:
+        isBotHomeSession && args.actsForOwner === true ? args.fallbackReadonlyAllowedWorkspaces : []
     }
   }
+  const personaUnavailable =
+    !isBotHomeSession && Boolean(record.personaBotId) && (liveBot === null || liveBot.paused)
   let skillsPrompt: string | null = null
-  let readonlyAllowedDirs: readonly string[] = args.fallbackReadonlyAllowedDirs ?? []
+  let readonlyAllowedDirs: readonly string[] = personaUnavailable
+    ? []
+    : (args.fallbackReadonlyAllowedDirs ?? [])
+  let writableAllowedDirs: readonly string[] = isBotHomeSession
+    ? (args.fallbackWritableAllowedDirs ?? [])
+    : []
   let readonlyAllowedWorkspaces: readonly RegisteredReadableWorkspace[] = []
-  if (!toolFreeSession(readOnlyMode)) {
+  let sharedZones: SharedDeliverableZone[] = []
+  if (!toolFreeSession(readOnlyMode) && !personaUnavailable) {
     try {
       const linked = args.sources.resolveLinkedSkills
         ? await args.sources.resolveLinkedSkills(record)
         : { root: null, projects: [] }
+      // Pass `liveBot` directly (including persona-bound / bot-spawned workers) so bot/worker sessions
+      // honor `inheritSharedSkills` and NEVER inherit owner-private `~/.agents/skills` or `~/.claude/skills`.
       const discovered = await discoverPelagoDirectSkills({
         launchDirectory,
         initialBot: liveBot,
@@ -100,17 +131,33 @@ export async function refreshDirectStandingInstructions(args: {
     } catch {
       // Keep prior readonlyAllowedDirs on transient filesystem error.
     }
-    if (liveBot !== null && args.actsForOwner !== false && args.listRegisteredWorkspaces) {
-      readonlyAllowedWorkspaces = await args
-        .listRegisteredWorkspaces()
-        .catch(() => args.fallbackReadonlyAllowedWorkspaces ?? [])
-      readonlyAllowedDirs = mergeReadonlyAllowedDirs(readonlyAllowedDirs, readonlyAllowedWorkspaces)
+    if (isBotHomeSession && liveBot !== null && !liveBot.paused && args.actsForOwner === true) {
+      if (args.listRegisteredWorkspaces) {
+        readonlyAllowedWorkspaces = await args
+          .listRegisteredWorkspaces()
+          .catch(() => args.fallbackReadonlyAllowedWorkspaces ?? [])
+        readonlyAllowedDirs = mergeReadonlyAllowedDirs(readonlyAllowedDirs, readonlyAllowedWorkspaces)
+      }
+      const departments = args.listDepartments ? await args.listDepartments().catch(() => []) : []
+      sharedZones = await resolveSharedDeliverableZonesForBot({
+        bot: liveBot,
+        actsForOwner: true,
+        sessionId: args.sessionId,
+        departments,
+        botsRoot: args.botsRoot
+      }).catch(() => [])
+      const split = splitSharedDeliverableDirs(sharedZones)
+      writableAllowedDirs = split.writableDirs
+      readonlyAllowedDirs = mergeUniqueAllowedDirs(readonlyAllowedDirs, split.readonlyDirs)
+    } else {
+      writableAllowedDirs = []
     }
   } else {
     readonlyAllowedDirs = []
+    writableAllowedDirs = []
   }
 
-  if (liveBot) {
+  if (isBotHomeSession && liveBot) {
     try {
       const basePreamble = await botSessionPreamble([liveBot], {
         sessionId: record.sessionId,
@@ -126,14 +173,17 @@ export async function refreshDirectStandingInstructions(args: {
           liveBot,
           allBots,
           args.listDepartments,
-          args.readUiLanguage?.()
+          args.readUiLanguage?.(),
+          'pelago-direct'
         )
+        const withShared = appendSharedDeliverablesSection(refreshed ?? withSkills, sharedZones)
         return {
           standingInstructions: appendRegisteredWorkspacesSection(
-            refreshed ?? withSkills,
+            withShared,
             readonlyAllowedWorkspaces
           ),
           readonlyAllowedDirs,
+          writableAllowedDirs,
           readonlyAllowedWorkspaces
         }
       }
@@ -143,6 +193,7 @@ export async function refreshDirectStandingInstructions(args: {
     return {
       standingInstructions: args.fallbackStandingInstructions,
       readonlyAllowedDirs,
+      writableAllowedDirs,
       readonlyAllowedWorkspaces
     }
   }
@@ -152,11 +203,17 @@ export async function refreshDirectStandingInstructions(args: {
       const refreshed =
         (await args.sources.resolveInstructions(record, launchDirectory, skillsPrompt, true)) ??
         null
-      return { standingInstructions: refreshed, readonlyAllowedDirs, readonlyAllowedWorkspaces }
+      return {
+        standingInstructions: refreshed,
+        readonlyAllowedDirs,
+        writableAllowedDirs: [],
+        readonlyAllowedWorkspaces
+      }
     } catch {
       return {
         standingInstructions: args.fallbackStandingInstructions,
         readonlyAllowedDirs,
+        writableAllowedDirs: [],
         readonlyAllowedWorkspaces
       }
     }
@@ -165,6 +222,7 @@ export async function refreshDirectStandingInstructions(args: {
   return {
     standingInstructions: skillsPrompt ?? args.fallbackStandingInstructions,
     readonlyAllowedDirs,
+    writableAllowedDirs: [],
     readonlyAllowedWorkspaces
   }
 }

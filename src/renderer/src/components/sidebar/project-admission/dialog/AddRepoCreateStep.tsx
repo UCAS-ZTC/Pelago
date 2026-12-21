@@ -1,5 +1,5 @@
 import React, { useMemo, useState, type ReactNode } from 'react'
-import { ChevronDown, GitBranch, Loader2 } from 'lucide-react'
+import { ChevronDown, Folder, GitBranch, Loader2 } from 'lucide-react'
 import { DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -20,6 +20,7 @@ const CREATE_PROJECT_NAME_PLACEHOLDER = 'project-name'
 type CreateStepProps = {
   createName: string
   createParent: string
+  createKind?: 'git' | 'folder'
   createError: string | null
   isCreating: boolean
   defaultParent?: string
@@ -34,13 +35,15 @@ type CreateStepProps = {
   notice?: ReactNode
   onNameChange: (value: string) => void
   onParentChange: (value: string) => void
+  onKindChange?: (kind: 'git' | 'folder') => void
   onPickParent: () => void
-  onCreate: () => void
+  onCreate: (kindOverride?: 'git' | 'folder') => void
 }
 
 export function CreateStep({
   createName,
   createParent,
+  createKind = 'git',
   createError,
   isCreating,
   defaultParent = '',
@@ -53,6 +56,7 @@ export function CreateStep({
   notice,
   onNameChange,
   onParentChange,
+  onKindChange,
   onPickParent,
   onCreate
 }: CreateStepProps): React.JSX.Element {
@@ -60,13 +64,14 @@ export function CreateStep({
   const [browsingParent, setBrowsingParent] = useState(false)
   // Remote hosts need typed paths; expose Location so creation does not appear blocked.
   const [advancedOpen, setAdvancedOpen] = useState(manualParentEntry)
+  const effectiveKind: 'git' | 'folder' =
+    createKind === 'git' && gitAvailability === 'unavailable' ? 'folder' : createKind
 
-  // Unknown probe results must not block creation; require a confirmed Git miss.
+  // Plain folders never depend on Git availability; Git repos require Git when probe confirms it's missing.
   const canSubmit =
     createName.trim().length > 0 &&
     createParent.trim().length > 0 &&
-    gitAvailability !== 'checking' &&
-    gitAvailability !== 'unavailable' &&
+    (effectiveKind === 'folder' || (gitAvailability !== 'checking' && gitAvailability !== 'unavailable')) &&
     !parentDefaultPending &&
     !isCreating &&
     !submitDisabled
@@ -103,9 +108,12 @@ export function CreateStep({
     const name = createName.trim() || CREATE_PROJECT_NAME_PLACEHOLDER
     return createParent.trim() ? joinCreateProjectPath(createParent, name) : ''
   }, [createName, createParent])
-  const kindLabel = t('auto.components.sidebar.AddRepoCreateStep.11fd2a7db8', 'Git repository')
+  const kindLabel =
+    effectiveKind === 'folder'
+      ? t('pelago.workspaceHub.plainFolder', 'Plain folder')
+      : t('auto.components.sidebar.AddRepoCreateStep.11fd2a7db8', 'Git repository')
   const showGitFallback = gitAvailability === 'unavailable'
-  const showGitChecking = gitAvailability === 'checking'
+  const showGitChecking = effectiveKind === 'git' && gitAvailability === 'checking'
   const showRuntimeMissingParent =
     runtimeEnvironmentId && !createParent.trim() && runtimeParentStatus !== 'checking'
 
@@ -129,7 +137,7 @@ export function CreateStep({
         <DialogDescription>
           {t(
             'auto.components.sidebar.AddRepoCreateStep.b100311784',
-            'Name it and Orca will create a real project with sensible defaults.'
+            'Name it and Pelago will create a real project with sensible defaults.'
           )}
         </DialogDescription>
       </DialogHeader>
@@ -155,6 +163,37 @@ export function CreateStep({
             spellCheck={false}
           />
         </div>
+        {onKindChange ? (
+          <div className="grid grid-cols-2 gap-1 rounded-lg border border-border/70 bg-muted/50 p-1">
+            {(['git', 'folder'] as const).map((kindOption) => {
+              const selected = effectiveKind === kindOption
+              const gitUnavailable = kindOption === 'git' && gitAvailability === 'unavailable'
+              return (
+                <button
+                  key={kindOption}
+                  type="button"
+                  disabled={isCreating || gitUnavailable}
+                  onClick={() => onKindChange(kindOption)}
+                  className={cn(
+                    'inline-flex items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors disabled:opacity-50',
+                    selected
+                      ? 'bg-background text-foreground shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground'
+                  )}
+                >
+                  {kindOption === 'git' ? (
+                    <GitBranch className="size-3.5" aria-hidden />
+                  ) : (
+                    <Folder className="size-3.5" aria-hidden />
+                  )}
+                  {kindOption === 'git'
+                    ? t('auto.components.sidebar.AddRepoCreateStep.11fd2a7db8', 'Git repository')
+                    : t('pelago.workspaceHub.plainFolder', 'Plain folder')}
+                </button>
+              )
+            })}
+          </div>
+        ) : null}
         <div className="min-w-0 rounded-md border border-border bg-muted/30">
           <button
             type="button"
@@ -185,10 +224,10 @@ export function CreateStep({
                   )}
                 </p>
               ) : showGitFallback ? (
-                <p className="mt-0.5 text-[11px] text-destructive">
+                <p className="mt-0.5 text-[11px] text-muted-foreground">
                   {t(
-                    'auto.components.sidebar.AddRepoCreateStep.fe1e616c5b',
-                    'Git is required to create a project.'
+                    'pelago.workspaceHub.gitMissingPlainFolderFallback',
+                    'Git is unavailable on this host — creating a plain local folder instead.'
                   )}
                 </p>
               ) : showRuntimeMissingParent ? (
@@ -244,10 +283,12 @@ export function CreateStep({
           </p>
         )}
 
-        <Button onClick={onCreate} disabled={!canSubmit} size="lg" className="w-full">
+        <Button onClick={() => onCreate(effectiveKind)} disabled={!canSubmit} size="lg" className="w-full">
           {isCreating
             ? t('auto.components.sidebar.AddRepoCreateStep.85085d74d2', 'Creating…')
-            : t('auto.components.sidebar.AddRepoCreateStep.45b7c26034', 'Create project')}
+            : effectiveKind === 'folder'
+              ? t('pelago.workspaceHub.createPlainFolder', 'Create folder')
+              : t('auto.components.sidebar.AddRepoCreateStep.45b7c26034', 'Create project')}
         </Button>
       </div>
     </>

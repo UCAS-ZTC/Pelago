@@ -108,16 +108,9 @@ export default React.memo(function AddRepoDialog({ hosted }: AddRepoDialogProps)
     selectedRuntimeEnvironmentId
   )
   const {
-    createName,
-    createParent,
-    createError,
-    isCreating,
-    setCreateName,
-    setCreateParent,
-    setCreateError,
-    resetCreateState,
-    handlePickParent,
-    handleCreate
+    createName, createParent, createKind, createError, isCreating,
+    setCreateName, setCreateParent, setCreateKind, setCreateError,
+    resetCreateState, handlePickParent, handleCreate
   } = useCreateRepo(
     fetchWorktrees,
     closeForFolderHandoff,
@@ -284,7 +277,10 @@ export default React.memo(function AddRepoDialog({ hosted }: AddRepoDialogProps)
   }
 
   const startStepNotice = windowsDrive.notice ?? wslHostOffer.notice(handleAddLocalPath)
-  const directEntry = modalPaths.entryRequest !== null
+  const directEntry =
+    modalPaths.entryRequest !== null &&
+    modalPaths.entryRequest.kind !== 'open' &&
+    modalPaths.entryRequest.kind !== 'remote'
   const suppressStartStep = modalPaths.entryRequest?.kind === 'picked-local-paths'
   const chromeOpen = isOpen && (!suppressStartStep || step !== 'add' || startStepNotice !== null)
 
@@ -329,12 +325,19 @@ export default React.memo(function AddRepoDialog({ hosted }: AddRepoDialogProps)
         nestedGroupName={nestedGroupName}
         createName={createName}
         createParent={createParent}
+        createKind={createKind}
         createError={createError}
         isCreating={isCreating}
         hostSelector={<AddRepoHostSelectorSlot hostSelection={hostSelection} />}
+        hasRemoteHosts={hostSelection.hostOptions.length > 1}
         windowsDriveNotice={startStepNotice}
         actionsDisabled={!hostSelection.selectedHostId}
         browseHostKind={hostSelection.selectedParsedHost?.kind === 'local' ? 'local' : 'runtime'}
+        initialStartTab={modalPaths.entryRequest?.kind === 'remote' ? 'remote' : 'local'}
+        onOpenWorktreeComposer={
+          hosted ? undefined : () => { closeModal(); resetState(); openModal('new-workspace-composer') }
+        }
+        onCloseParent={() => { closeModal(); resetState() }}
         createDefaultParent={createDefaultParent}
         createGitAvailability={createGitAvailability}
         createRuntimeParentStatus={createRuntimeParentStatus}
@@ -396,6 +399,7 @@ export default React.memo(function AddRepoDialog({ hosted }: AddRepoDialogProps)
           setCreateParent(value)
           setCreateError(null)
         }}
+        onCreateKindChange={setCreateKind}
         onPickCreateParent={() => {
           void handlePickParent().then((dir) => {
             if (dir) {

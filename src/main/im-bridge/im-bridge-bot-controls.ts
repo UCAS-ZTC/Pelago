@@ -65,15 +65,15 @@ export async function switchImBotModel(
       .store.getProvider(spec.modelFabric.providerId)
       .catch(() => null)
     if (!provider) {
-      return `Model Fabric provider \`${sanitizeImInlineText(spec.modelFabric.providerId, 64)}\` not found. Configure it in Pelago Desktop first.`
+      return `Model Routing Center provider \`${sanitizeImInlineText(spec.modelFabric.providerId, 64)}\` not found. Configure it in Pelago Desktop first.`
     }
     if (!provider.enabled) {
-      return `Model Fabric provider \`${sanitizeImInlineText(provider.label, 64)}\` is currently disabled.`
+      return `Model Routing Center provider \`${sanitizeImInlineText(provider.label, 64)}\` is currently disabled.`
     }
   } else if (spec.agent === 'pelago-direct') {
     const ready = await isPelagoDirectReady().catch(() => false)
     if (!ready) {
-      return 'Pelago Direct has no ready Model Fabric provider yet. Add a provider and API key in Pelago Desktop first.'
+      return 'Pelago Direct has no ready Model Routing Center provider yet. Add a provider and API key in Pelago Desktop first.'
     }
   }
   let previous: Bot | undefined

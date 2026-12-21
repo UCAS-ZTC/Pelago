@@ -11,6 +11,7 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select'
+import { Switch } from '@/components/ui/switch'
 import { useTranslate } from '@/i18n/use-translate'
 import type {
   PelagoPipelineGateSpec,
@@ -257,7 +258,7 @@ export function PelagoPipelineGateFields({
             placeholder="pnpm test --run"
             onChange={(e) => onChange({ ...node, gate: { ...gate, command: e.target.value } })}
           />
-          <div className="grid grid-cols-1 gap-2 @md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2 @md:grid-cols-3">
             <label className="flex flex-col gap-1">
               <span className="text-3xs text-muted-foreground">
                 {t('pelago.pipelines.shellCwdLabel', 'Working Subfolder (optional)')}
@@ -277,6 +278,22 @@ export function PelagoPipelineGateFields({
             </label>
             <label className="flex flex-col gap-1">
               <span className="text-3xs text-muted-foreground">
+                {t('pelago.pipelines.shellExpectedExitCodeLabel', 'Expected Exit Code (0–255)')}
+              </span>
+              <Input
+                density="compact"
+                type="number"
+                min={0}
+                max={255}
+                value={gate.expectedExitCode ?? 0}
+                onChange={(e) => {
+                  const parsed = Math.max(0, Math.min(255, Math.round(Number(e.target.value) || 0)))
+                  onChange({ ...node, gate: { ...gate, expectedExitCode: parsed } })
+                }}
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-3xs text-muted-foreground">
                 {t('pelago.pipelines.shellTimeoutLabel', 'Timeout (ms, 500–120000)')}
               </span>
               <Input
@@ -292,6 +309,36 @@ export function PelagoPipelineGateFields({
               />
             </label>
           </div>
+          <label className="flex w-fit cursor-pointer items-center gap-2 text-3xs text-muted-foreground">
+            <Switch
+              checked={gate.captureJsonStdout === true}
+              onCheckedChange={(checked) =>
+                onChange({
+                  ...node,
+                  gate: { ...gate, captureJsonStdout: checked ? true : undefined }
+                })
+              }
+              aria-label={t(
+                'pelago.pipelines.shellCaptureJsonLabel',
+                '0-Token capture JSON from stdout'
+              )}
+            />
+            <span>
+              {t(
+                'pelago.pipelines.shellCaptureJsonLabel',
+                '0-Token capture JSON from stdout (reference fields via {{steps.<id>.<field>}})'
+              )}
+            </span>
+          </label>
+          {gate.captureJsonStdout ? (
+            <p className="min-w-0 break-words [overflow-wrap:anywhere] rounded border border-border/60 bg-muted/25 px-2 py-1 font-mono text-3xs text-muted-foreground">
+              {t(
+                'pelago.pipelines.shellCaptureJsonExample',
+                'Example: node -e "console.log(JSON.stringify({ok:true,count:3}))" → {{ref}}',
+                { ref: `{{steps.${node.id}.count}}` }
+              )}
+            </p>
+          ) : null}
           <p className="text-3xs text-muted-foreground">
             {t(
               'pelago.pipelines.shellGateGovernanceNote',
@@ -342,16 +389,25 @@ export function PelagoPipelineGateFields({
               density="compact"
               value={gate.promptTemplate ?? ''}
               placeholder="{{prev.summary}}"
-              onChange={(e) =>
-                onChange({
-                  ...node,
-                  gate: { ...gate, promptTemplate: e.target.value || undefined }
-                })
-              }
+              onChange={(e) => onChange({ ...node, gate: { ...gate, promptTemplate: e.target.value || undefined } })}
             />
           </label>
         </div>
       )}
+      {node.onFail === 'loop_continue' ? (
+        <label className="flex flex-col gap-1">
+          <span className="text-3xs text-muted-foreground">
+            {t('pelago.pipelines.gateFeedbackTemplateLabel', 'Rework Feedback Template (optional)')}
+          </span>
+          <Input
+            variant="code"
+            density="compact"
+            value={node.feedbackTemplate ?? ''}
+            placeholder="{{steps.qa-review.summary}}"
+            onChange={(e) => onChange({ ...node, feedbackTemplate: e.target.value || undefined })}
+          />
+        </label>
+      ) : null}
     </div>
   )
 }

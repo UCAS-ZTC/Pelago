@@ -20,12 +20,33 @@ import {
   resolveAllowedExternalReadPath,
   type DirectReadSandboxOptions
 } from './pelago-direct-readonly-allowlist'
+import {
+  resolveAllowedExternalDeletePath,
+  resolveAllowedExternalWritePath,
+  type DirectWriteSandboxOptions
+} from './pelago-direct-writable-allowlist'
 
 export {
   assertNoSymlinkBetween,
   PathSandboxError,
   toDisplayRelPath,
-  type DirectReadSandboxOptions
+  type DirectReadSandboxOptions,
+  type DirectWriteSandboxOptions
+}
+
+function combinedExternalReadOptions(
+  options?: DirectReadSandboxOptions & DirectWriteSandboxOptions
+): DirectReadSandboxOptions | undefined {
+  if (!options) {
+    return undefined
+  }
+  const dirs = [...(options.readonlyAllowedDirs ?? []), ...(options.writableAllowedDirs ?? [])]
+  return {
+    ...(dirs.length > 0 ? { readonlyAllowedDirs: dirs } : {}),
+    ...(options.readonlyAllowedFiles?.length
+      ? { readonlyAllowedFiles: options.readonlyAllowedFiles }
+      : {})
+  }
 }
 
 async function resolveRootAndCandidate(
@@ -60,19 +81,20 @@ async function resolveRootAndCandidate(
 export async function resolveSandboxedReadPath(
   launchDirectory: string,
   rawPath: string,
-  options?: DirectReadSandboxOptions
+  options?: DirectReadSandboxOptions & DirectWriteSandboxOptions
 ): Promise<{ realRoot: string; targetPath: string; displayPath: string }> {
   let rootResult: { realRoot: string; resolved: string; realTarget: string }
   try {
     rootResult = await resolveRootAndCandidate(launchDirectory, rawPath)
   } catch (error) {
+    const extOptions = combinedExternalReadOptions(options)
     if (
       error instanceof PathSandboxError &&
-      options &&
-      ((options.readonlyAllowedDirs && options.readonlyAllowedDirs.length > 0) ||
-        (options.readonlyAllowedFiles && options.readonlyAllowedFiles.length > 0))
+      extOptions &&
+      ((extOptions.readonlyAllowedDirs && extOptions.readonlyAllowedDirs.length > 0) ||
+        (extOptions.readonlyAllowedFiles && extOptions.readonlyAllowedFiles.length > 0))
     ) {
-      const allowed = await resolveAllowedExternalReadPath(rawPath, options)
+      const allowed = await resolveAllowedExternalReadPath(rawPath, extOptions)
       if (allowed) {
         return allowed
       }
@@ -99,7 +121,7 @@ export async function resolveSandboxedReadPath(
 export async function resolveSandboxedDirPath(
   launchDirectory: string,
   rawPath?: string,
-  options?: DirectReadSandboxOptions
+  options?: DirectReadSandboxOptions & DirectWriteSandboxOptions
 ): Promise<{
   realRoot: string
   dirPath: string
@@ -115,8 +137,9 @@ export async function resolveSandboxedDirPath(
   try {
     rootResult = await resolveRootAndCandidate(launchDirectory, rawPath)
   } catch (error) {
-    if (error instanceof PathSandboxError && options?.readonlyAllowedDirs?.length) {
-      const allowed = await resolveAllowedExternalReadDirPath(rawPath, options)
+    const extOptions = combinedExternalReadOptions(options)
+    if (error instanceof PathSandboxError && extOptions?.readonlyAllowedDirs?.length) {
+      const allowed = await resolveAllowedExternalReadDirPath(rawPath, extOptions)
       if (allowed) {
         return { ...allowed, isExternalReadonly: true }
       }
@@ -151,9 +174,22 @@ function assertNotProtectedBotToolsPath(
 /** Resolves a file path for creation or overwrite; forbids symlinks, junctions & unsafe Windows names. */
 export async function resolveSandboxedWritePath(
   launchDirectory: string,
-  rawPath: string
+  rawPath: string,
+  options?: DirectWriteSandboxOptions
 ): Promise<{ realRoot: string; targetPath: string; displayPath: string }> {
-  const { realRoot, resolved, realTarget } = await resolveRootAndCandidate(launchDirectory, rawPath)
+  let rootResult: { realRoot: string; resolved: string; realTarget: string }
+  try {
+    rootResult = await resolveRootAndCandidate(launchDirectory, rawPath)
+  } catch (error) {
+    if (error instanceof PathSandboxError && options?.writableAllowedDirs?.length) {
+      const allowed = await resolveAllowedExternalWritePath(rawPath, options)
+      if (allowed) {
+        return allowed
+      }
+    }
+    throw error
+  }
+  const { realRoot, resolved, realTarget } = rootResult
   if (realTarget === realRoot) {
     throw new PathSandboxError('Cannot overwrite the workspace root directory.')
   }
@@ -229,9 +265,22 @@ export async function ensureSandboxedParentDir(
 /** Resolves an existing regular file for deletion; forbids root, directories, symlinks & junctions. */
 export async function resolveSandboxedDeletePath(
   launchDirectory: string,
-  rawPath: string
+  rawPath: string,
+  options?: DirectWriteSandboxOptions
 ): Promise<{ realRoot: string; targetPath: string; displayPath: string }> {
-  const { realRoot, resolved, realTarget } = await resolveRootAndCandidate(launchDirectory, rawPath)
+  let rootResult: { realRoot: string; resolved: string; realTarget: string }
+  try {
+    rootResult = await resolveRootAndCandidate(launchDirectory, rawPath)
+  } catch (error) {
+    if (error instanceof PathSandboxError && options?.writableAllowedDirs?.length) {
+      const allowed = await resolveAllowedExternalDeletePath(rawPath, options)
+      if (allowed) {
+        return allowed
+      }
+    }
+    throw error
+  }
+  const { realRoot, resolved, realTarget } = rootResult
   if (realTarget === realRoot) {
     throw new PathSandboxError('Cannot delete the workspace root directory.')
   }

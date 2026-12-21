@@ -5,9 +5,9 @@ export const PELAGO_V0114_RELEASE_NOTE: PelagoReleaseNoteEntry = {
   version: '0.1.14',
   tag: 'v0.1.14',
   titleEn:
-    'Model Fabric First & Opt-In External IDEs, Multi-Key Routing/Probe, Full Brand Sweep & IDE Sidebar Isolation',
-  titleZh: 'Model Fabric 优先与外部 IDE 按需开启、多密钥测活路由、全面品牌净化与工程助手隔离',
-  titleZhHant: 'Model Fabric 優先與外部 IDE 按需開啟、多金鑰測活路由、全面品牌淨化與工程助手隔離',
+    'Model Routing Center First & Opt-In External IDEs, Multi-Key Routing/Probe, Full Brand Sweep & IDE Sidebar Isolation',
+  titleZh: '模型路由中心 优先与外部 IDE 按需开启、多密钥测活路由、全面品牌净化与工程助手隔离',
+  titleZhHant: '模型路由中心 優先與外部 IDE 按需開啟、多金鑰測活路由、全面品牌淨化與工程助手隔離',
   descriptionEn:
     'Refocuses Pelago around user-owned models and keys with zero new dependencies: 10+ external IDE/CLI engines are now hidden by default and opt-in under Settings -> Agents, My Models & Route Groups leads as Tab #1 in the chat switcher, and Models & Keys is promoted to the left sidebar and Settings. Adds masked multi-key batch import, 1-click connectivity latency probing, and global default model/route-group binding; completes a full legacy brand sweep including Windows desktop shortcut tooltip refresh; isolates the Engineering Mode right AI sidebar from the bottom terminal dock; and delivers lossless 1-click Shared Memory rollback plus .pelago.json v2 per-bot SOUL.md export.',
   descriptionZh:
@@ -17,9 +17,9 @@ export const PELAGO_V0114_RELEASE_NOTE: PelagoReleaseNoteEntry = {
   releaseNotesUrl: `${PELAGO_RELEASES_URL}/tag/v0.1.14`,
   highlights: [
     {
-      titleEn: 'Model Fabric First & Opt-In External IDE/CLI Engines',
-      titleZh: 'Model Fabric 优先与外部 IDE / CLI 按需开启',
-      titleZhHant: 'Model Fabric 優先與外部 IDE / CLI 按需開啟',
+      titleEn: 'Model Routing Center First & Opt-In External IDE/CLI Engines',
+      titleZh: '模型路由中心 优先与外部 IDE / CLI 按需开启',
+      titleZhHant: '模型路由中心 優先與外部 IDE / CLI 按需開啟',
       summaryEn:
         'Hides unconfigured external IDE/CLI engines by default so fresh workspaces stay focused on Pelago Direct and your own providers; enable any external engine individually (or disable all in one click) in Settings -> Agents. Promotes My Models & Route Groups to Tab #1 in the model switcher and adds Models & Keys to the left sidebar and Settings.',
       summaryZh:

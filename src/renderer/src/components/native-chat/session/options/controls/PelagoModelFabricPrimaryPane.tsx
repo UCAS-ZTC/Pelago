@@ -250,7 +250,7 @@ export function PelagoModelFabricPrimaryPane({
             <p className="text-2xs leading-relaxed text-muted-foreground">
               {t(
                 'pelago.modelFabric.switcher.emptyDesc',
-                'Add your own API keys (OpenAI, Anthropic, Gemini, DeepSeek, Ollama, local Magpie) or build cross-provider route groups. Optional external IDEs can be enabled in Settings.'
+                'Add your own API keys (OpenAI, Anthropic, Gemini, DeepSeek, Ollama, local compatible gateway) or build cross-provider route groups. Optional external IDEs can be enabled in Settings.'
               )}
             </p>
           </div>

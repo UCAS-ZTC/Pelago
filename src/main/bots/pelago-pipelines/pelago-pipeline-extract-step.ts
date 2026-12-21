@@ -53,9 +53,9 @@ export async function tryExecuteGroundedExtractStep(args: {
   const filePath = cfg.filePathTemplate
     ? renderSafeJsonTemplate(cfg.filePathTemplate, evalRoot).trim() || undefined
     : undefined
-  if (filePath && !run.actsForOwner) {
+  if (filePath && (!run.actsForOwner || isUntrustedEventPipelineRun(run))) {
     throw new Error(
-      `External pipeline runs cannot extract local files for step "${node.title}". Use inline textTemplate instead.`
+      `External or untrusted pipeline runs cannot extract local files for step "${node.title}". Use inline textTemplate instead.`
     )
   }
   const rawText = cfg.textTemplate
@@ -92,6 +92,7 @@ export async function tryExecuteGroundedExtractStep(args: {
       run.initiatedByBotId !== null ||
       (run.triggerKind === 'eval_replay' && !isPureOwnerEvalReplay) ||
       hasAgentTemplatedFilePath,
+    actsForOwner: run.actsForOwner && !isUntrustedEventPipelineRun(run),
     callerBotId: bot.id,
     callerBotFolder: bot.folder
   })

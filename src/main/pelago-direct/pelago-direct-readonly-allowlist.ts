@@ -107,7 +107,13 @@ async function tryResolveAllowedFile(
   cleaned: string,
   allowedFiles: readonly string[]
 ): Promise<{ realRoot: string; targetPath: string; displayPath: string } | null> {
+  if (/^[\\/]{2}/.test(cleaned)) {
+    return null
+  }
   const candidateAbs = resolve(windowsFsPath(cleaned))
+  if (/^[\\/]{2}/.test(candidateAbs)) {
+    return null
+  }
   const realCandidate = await canonicalAcrossWsl(candidateAbs).catch(() => null)
   for (const allowedFile of allowedFiles) {
     if (!allowedFile || !isAbsolute(allowedFile)) {
@@ -152,7 +158,13 @@ async function matchAllowedDirCandidate(
   cleaned: string,
   allowedDirs: readonly string[]
 ): Promise<{ realAllowedDir: string; realTarget: string; fsTarget: string } | null> {
+  if (/^[\\/]{2}/.test(cleaned)) {
+    return null
+  }
   const candidateAbs = resolve(windowsFsPath(cleaned))
+  if (/^[\\/]{2}/.test(candidateAbs)) {
+    return null
+  }
   const realCandidate = await canonicalAcrossWsl(candidateAbs).catch(() => null)
   for (const allowedDir of allowedDirs) {
     if (!allowedDir || !isAbsolute(allowedDir)) {

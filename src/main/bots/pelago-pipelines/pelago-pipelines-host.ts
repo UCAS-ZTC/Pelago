@@ -159,6 +159,14 @@ export class PelagoPipelinesHost {
     return this.engine.hasActivePipelinesForSession(sessionId)
   }
 
+  getBoundBotIdForSession(sessionId: string): string | null {
+    return this.engine.getBoundBotIdForSession(sessionId)
+  }
+
+  isIsolatedWorktreeSession(sessionId: string): boolean {
+    return this.engine.isIsolatedWorktreeSession(sessionId)
+  }
+
   async findActiveStepBySession(sessionId: string): Promise<PelagoPipelineStepExecution | null> {
     if (!(await this.hasActiveStore())) {
       return null

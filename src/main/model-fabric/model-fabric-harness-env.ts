@@ -82,7 +82,7 @@ export function buildHarnessModelFabricEnv(params: {
   const cap = getHarnessByokCapability(agent)
   if (cap.byokMode !== 'managed') {
     throw new Error(
-      `Harness "${agent}" is native-only (${cap.reason}) and does not support custom Model Fabric endpoints.`
+      `Harness "${agent}" is native-only (${cap.reason}) and does not support custom Model Routing Center endpoints.`
     )
   }
   if (!isHarnessCompatibleWithProtocol(agent, upstreamProtocol)) {
@@ -133,7 +133,7 @@ export function buildHarnessModelFabricEnv(params: {
       }
     }
     default: {
-      throw new Error(`Harness "${agent}" is not managed by Model Fabric.`)
+      throw new Error(`Harness "${agent}" is not managed by Model Routing Center.`)
     }
   }
 }

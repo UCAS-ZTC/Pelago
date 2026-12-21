@@ -214,11 +214,17 @@ export function botChatSessions(deps: BotChatDependencies) {
     botId: string,
     text: string,
     from?: BotChatSender,
-    run?: BotRunFields
+    run?: BotRunFields,
+    options?: { ensureVisible?: boolean; onOpened?: (bot: Bot) => Promise<void> }
   ): Promise<Delivered> =>
-    deliverUnderLock(botId, async (host, bot, admitting) =>
-      deliver(host, admitting, botId, await open(host, bot), text, from, run)
-    )
+    deliverUnderLock(botId, async (host, bot, admitting) => {
+      const openedId = await open(host, bot)
+      const sessionId = options?.ensureVisible ? await shown(host, bot, openedId) : openedId
+      if (options?.onOpened) {
+        await options.onOpened(bot)
+      }
+      return deliver(host, admitting, botId, sessionId, text, from, run)
+    })
 
   /** As `sendToChat`, into another of the bot's chats the caller already checked takes mail. */
   const sendToSession = (
@@ -272,6 +278,8 @@ export async function startBotSession(
     refuseDuringShutdown?: true
     /** Explicit session-level Model Fabric override (`null` opts out of `bot.modelFabric`). */
     modelFabric?: Bot['modelFabric'] | null
+    /** Optional non-home project workspace target + persona binding (used by workspace-bound SOP pipeline steps). */
+    workspaceOverride?: { worktreeSelector: string; personaBotId: string }
   } & InProcessCreateOptions = {}
 ): Promise<string> {
   const sessionId = input.sessionId ?? randomUUID()
@@ -294,35 +302,21 @@ export async function startBotSession(
     ? createBackgroundStructuredAgentSession
     : createStructuredAgentSessionForWorktree
   const created = await create({
-    runtime,
-    ensureHost: host,
-    caller: { callerKey: `bot:${bot.id}` },
+    runtime, ensureHost: host, caller: { callerKey: `bot:${bot.id}` },
     envelope: {
-      sessionId,
-      clientOperationId: mintAgentSessionOperationId(Date.now()),
-      expectedRuntimeFence: null,
-      payloadFingerprint: ''
+      sessionId, clientOperationId: mintAgentSessionOperationId(Date.now()),
+      expectedRuntimeFence: null, payloadFingerprint: ''
     },
-    worktree: botWorkspaceSelector(bot),
+    worktree: input.workspaceOverride ? input.workspaceOverride.worktreeSelector : botWorkspaceSelector(bot),
+    ...(input.workspaceOverride ? { personaBotId: input.workspaceOverride.personaBotId } : {}),
     agent: bot.agent,
-    ...(launch.model || input.background
-      ? { optionsMode: 'replace-model-selection' as const }
-      : {}),
+    ...(launch.model || input.background ? { optionsMode: 'replace-model-selection' as const } : {}),
     ...(Object.keys(options).length || input.background ? { options } : {}),
     ...(input.modelFabric !== undefined ? { modelFabric: input.modelFabric } : {}),
-    ...(input.message
-      ? {
-          firstMessage: {
-            clientMessageId: input.message.clientMessageId,
-            body: botMessageBody(input.message.text, input.message.run)
-          }
-        }
-      : {}),
+    ...(input.message ? { firstMessage: { clientMessageId: input.message.clientMessageId, body: botMessageBody(input.message.text, input.message.run) } } : {}),
     userConversationName: input.userConversationName,
-    beforeFirstMessage: input.beforeFirstMessage,
-    beforeDelivery: input.beforeDelivery,
-    atRest: true,
-    activate: false
+    beforeFirstMessage: input.beforeFirstMessage, beforeDelivery: input.beforeDelivery,
+    atRest: true, activate: false
   })
   // An at-rest chat whose tab was unconfirmed still exists, and showing it publishes the tab again;
   // a first message would stay undelivered, so that start fails.

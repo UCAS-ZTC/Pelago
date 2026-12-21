@@ -36,21 +36,27 @@ export function markPipelineNodeCompleted(
   }
 }
 
-/** Clears transient per-iteration branch choices and subpipeline pointers under a node. */
+/** Clears transient per-iteration branch choices, subpipeline pointers, and nested loop state under a node. */
 export function clearDescendantLoopTransientState(
   node: PelagoPipelineNode,
   branchChoices: Record<string, 'then' | 'else'> | undefined,
-  pendingSubpipelines: Record<string, string> | undefined
+  pendingSubpipelines: Record<string, string> | undefined,
+  nestedLoops?: {
+    loopIterations?: Record<string, number>
+    loopExtraIterations?: Record<string, number>
+    completedLoopChildIds?: Record<string, string[]>
+    loopFeedbackById?: Record<string, { feedback: string; ungroundedTexts: string[] }>
+  }
 ): void {
   if (node.kind === 'branch') {
     if (branchChoices && Object.hasOwn(branchChoices, node.id)) {
       delete branchChoices[node.id]
     }
     for (const child of node.thenSteps) {
-      clearDescendantLoopTransientState(child, branchChoices, pendingSubpipelines)
+      clearDescendantLoopTransientState(child, branchChoices, pendingSubpipelines, nestedLoops)
     }
     for (const child of node.elseSteps ?? []) {
-      clearDescendantLoopTransientState(child, branchChoices, pendingSubpipelines)
+      clearDescendantLoopTransientState(child, branchChoices, pendingSubpipelines, nestedLoops)
     }
     return
   }
@@ -62,19 +68,37 @@ export function clearDescendantLoopTransientState(
   }
   if (node.kind === 'sequence') {
     for (const child of node.steps) {
-      clearDescendantLoopTransientState(child, branchChoices, pendingSubpipelines)
+      clearDescendantLoopTransientState(child, branchChoices, pendingSubpipelines, nestedLoops)
     }
     return
   }
   if (node.kind === 'parallel') {
     for (const child of node.branches) {
-      clearDescendantLoopTransientState(child, branchChoices, pendingSubpipelines)
+      clearDescendantLoopTransientState(child, branchChoices, pendingSubpipelines, nestedLoops)
     }
     return
   }
   if (node.kind === 'loop') {
+    if (nestedLoops?.loopIterations && Object.hasOwn(nestedLoops.loopIterations, node.id)) {
+      delete nestedLoops.loopIterations[node.id]
+    }
+    if (
+      nestedLoops?.loopExtraIterations &&
+      Object.hasOwn(nestedLoops.loopExtraIterations, node.id)
+    ) {
+      delete nestedLoops.loopExtraIterations[node.id]
+    }
+    if (
+      nestedLoops?.completedLoopChildIds &&
+      Object.hasOwn(nestedLoops.completedLoopChildIds, node.id)
+    ) {
+      delete nestedLoops.completedLoopChildIds[node.id]
+    }
+    if (nestedLoops?.loopFeedbackById && Object.hasOwn(nestedLoops.loopFeedbackById, node.id)) {
+      delete nestedLoops.loopFeedbackById[node.id]
+    }
     for (const child of node.body) {
-      clearDescendantLoopTransientState(child, branchChoices, pendingSubpipelines)
+      clearDescendantLoopTransientState(child, branchChoices, pendingSubpipelines, nestedLoops)
     }
   }
 }

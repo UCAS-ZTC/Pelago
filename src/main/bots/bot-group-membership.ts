@@ -6,6 +6,7 @@ import {
   type BotGroup,
   type BotGroupCreate,
   type BotGroupMember,
+  type BotGroupMessage,
   type BotGroupUpdate
 } from '../../shared/bots/bot-group'
 import { indexFrozenBotGroupJournal } from './bot-group-frozen-turn-items'
@@ -15,6 +16,7 @@ import { requireStructuredHost, startBotSession } from './bot-chat-session'
 import type { BotGroupRuntime } from './bot-group-runtime'
 import * as remote from './bot-group-remote'
 import { closeMemberChat } from './bot-mail-chat'
+import { tryConvergeFanoutLocked } from './bot-group-convergence'
 import { publishMembershipRevocation } from './bot-group-membership-revocation'
 
 /** The bots behind these ids, refusing duplicates and bots this host cannot run in a room. */
@@ -110,7 +112,7 @@ export async function updateBotGroup(
         // A remote member answers when mentioned or in "all"; the default stays on this computer.
         throw new BotFailureError('groupReplierGone')
       }
-      return await retireMembers(groups, {
+      const result = await retireMembers(groups, {
         ...previous,
         name: input.name ?? previous.name,
         members: roster(previous.members, joining[0] ?? []),
@@ -123,10 +125,14 @@ export async function updateBotGroup(
         }),
         replyMode
       })
+      return result
     } catch (error) {
       await closeSessions(groups, joining.flat())
       throw error
     }
+  }).then(({ group, syntheses }) => {
+    deliverSyntheses(groups, syntheses)
+    return group
   })
 }
 
@@ -134,10 +140,10 @@ export async function updateBotGroup(
 export async function removeBotFromGroups(groups: BotGroupRuntime, botId: string): Promise<void> {
   const staying = (member: BotGroupMember) => member.botId !== botId
   for (const { id } of groups.store.list()) {
-    await runKeyedSerializedOperation(groups.queues, id, async () => {
+    const syntheses = await runKeyedSerializedOperation(groups.queues, id, async () => {
       const previous = groups.store.get(id)
       if (!previous.members.every(staying)) {
-        await retireMembers(groups, {
+        const result = await retireMembers(groups, {
           ...previous,
           members: previous.members.filter(staying),
           ...(previous.threads && {
@@ -147,9 +153,27 @@ export async function removeBotFromGroups(groups: BotGroupRuntime, botId: string
             }))
           })
         })
+        return result.syntheses
+      }
+      return []
+    })
+    deliverSyntheses(groups, syntheses)
+  }
+}
+
+function deliverSyntheses(groups: BotGroupRuntime, syntheses: readonly BotGroupMessage[]): void {
+  if (syntheses.length === 0) {
+    return
+  }
+  void import('./bot-group-delivery')
+    .then(({ deliverTurn }) => {
+      for (const synthesis of syntheses) {
+        for (const synthesisTurn of synthesis.turns) {
+          void deliverTurn(groups, synthesis, synthesisTurn)
+        }
       }
     })
-  }
+    .catch(() => undefined)
 }
 
 /** Another room in the group: every current member on a fresh session, as a new chat starts. */
@@ -200,7 +224,10 @@ export function deleteBotGroup(groups: BotGroupRuntime, groupId: string): Promis
 
 /** Saves `next` as the following revision; members it dropped keep their turns frozen as
  *  they stood, and their sessions close. A default that left falls back to mentions only. */
-async function retireMembers(groups: BotGroupRuntime, next: BotGroup): Promise<BotGroup> {
+async function retireMembers(
+  groups: BotGroupRuntime,
+  next: BotGroup
+): Promise<{ group: BotGroup; syntheses: BotGroupMessage[] }> {
   const previous = groups.store.get(next.id)
   const { replyMode } = next
   const group: BotGroup = {
@@ -222,11 +249,19 @@ async function retireMembers(groups: BotGroupRuntime, next: BotGroup): Promise<B
   if (leaving.length === 0) {
     groups.store.put(group)
     groups.changed()
-    return group
+    return { group, syntheses: [] }
   }
   const host = await requireStructuredHost(groups.runtime)
   const frozen = new Map<string, ReturnType<typeof indexFrozenBotGroupJournal>>()
   const messages = groups.store.messages(group.id, Number.MAX_SAFE_INTEGER)
+  // Track the latest rootRequestId per room/thread so retiring a member never wakes Lead for days-old abandoned fan-outs.
+  const latestRootByThread = new Map<string, string>()
+  for (const message of messages) {
+    const threadKey = message.threadId ?? ''
+    if (message.author.kind === 'owner' || message.fromItems || message.fromReports) {
+      latestRootByThread.set(threadKey, message.id)
+    }
+  }
   for (const { sessionId } of leaving) {
     // Only the turns the member ran in this room, and the rows that place them.
     const operationIds = messages.flatMap((message) =>
@@ -237,12 +272,44 @@ async function retireMembers(groups: BotGroupRuntime, next: BotGroup): Promise<B
     ).operationWindow({ operationIds })
     frozen.set(sessionId, indexFrozenBotGroupJournal(snapshot))
   }
+  const retiredFanouts: {
+    groupId: string
+    threadId: string | undefined
+    rootRequestId: string
+    rootSequence: number
+    fanoutParentOpId: string
+    triggerBotId: string
+    triggerBotName: string
+  }[] = []
   groups.store.transaction(() => {
     groups.store.put(group)
     for (const message of groups.store.messages(group.id, Number.MAX_SAFE_INTEGER)) {
       const retired = message.turns.filter((turn) => frozen.has(turn.sessionId))
       if (retired.length === 0) {
         continue
+      }
+      const rootId = message.rootRequestId ?? message.id
+      const unsettledRetired = retired.find(
+        (turn) =>
+          turn.handedOff === undefined &&
+          turn.error === undefined &&
+          turn.reply === undefined &&
+          !turn.revoked
+      )
+      if (
+        message.fanoutParentOpId &&
+        unsettledRetired &&
+        latestRootByThread.get(message.threadId ?? '') === rootId
+      ) {
+        retiredFanouts.push({
+          groupId: message.groupId,
+          threadId: message.threadId,
+          rootRequestId: rootId,
+          rootSequence: message.rootSequence ?? message.sequence,
+          fanoutParentOpId: message.fanoutParentOpId,
+          triggerBotId: unsettledRetired.botId,
+          triggerBotName: unsettledRetired.botName
+        })
       }
       // A retired turn is owed nothing more, so its pending send goes with it.
       groups.store.delivered(retired.map((turn) => turn.operationId))
@@ -263,8 +330,20 @@ async function retireMembers(groups: BotGroupRuntime, next: BotGroup): Promise<B
   })
   publishMembershipRevocation(leaving)
   await closeSessions(groups, leaving)
+  const syntheses: BotGroupMessage[] = []
+  const seenFanouts = new Set<string>()
+  for (const fanout of retiredFanouts) {
+    if (seenFanouts.has(fanout.fanoutParentOpId)) {
+      continue
+    }
+    seenFanouts.add(fanout.fanoutParentOpId)
+    const synthesis = await tryConvergeFanoutLocked(groups, fanout).catch(() => null)
+    if (synthesis) {
+      syntheses.push(synthesis)
+    }
+  }
   groups.changed()
-  return group
+  return { group, syntheses }
 }
 
 /** Each room remembers the sessions that left it, so its Session History rows still open it. */

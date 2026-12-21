@@ -12,10 +12,15 @@ import {
 } from '@/components/ui/select'
 import { useTranslate } from '@/i18n/use-translate'
 import type { Bot } from '../../../../shared/bot-types'
-import type {
-  PelagoPipelineLoopNode,
-  PelagoPipelineNode
+import {
+  PELAGO_MAX_AST_NESTING,
+  type PelagoPipelineLoopNode,
+  type PelagoPipelineNode
 } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
+import {
+  PelagoPipelineAddChildMenu,
+  PelagoPipelineNodeIdEditor
+} from './PelagoPipelineNodeControls'
 import {
   createDefaultAgentStep,
   nextPelagoNodeId,
@@ -29,14 +34,20 @@ export function PelagoPipelineLoopCard({
   node,
   index,
   bots,
+  depth = 1,
+  allNodeIds,
   headerControls,
+  onRenameId,
   onChange,
   renderChild
 }: {
   node: PelagoPipelineLoopNode
   index: number
   bots: readonly Bot[]
+  depth?: number
+  allNodeIds?: ReadonlySet<string>
   headerControls: React.ReactNode
+  onRenameId?: (nextId: string) => void
   onChange: (next: PelagoPipelineLoopNode) => void
   renderChild: (
     child: PelagoPipelineNode,
@@ -50,9 +61,10 @@ export function PelagoPipelineLoopCard({
   ) => React.ReactNode
 }): React.JSX.Element {
   const t = useTranslate()
+  const canAddLeaf = depth < PELAGO_MAX_AST_NESTING
 
   return (
-    <div className="flex flex-col gap-2.5 rounded-xl border border-[var(--status-warning-border)] bg-[var(--status-warning-background)] p-3 shadow-xs">
+    <div className="flex min-w-0 flex-col gap-2.5 rounded-xl border border-[var(--status-warning-border)] bg-[var(--status-warning-background)] p-3 shadow-xs">
       <div className="flex flex-wrap items-center gap-2">
         <Badge variant="outline">
           <span className="font-mono tabular-nums">{index + 1}</span>
@@ -108,6 +120,11 @@ export function PelagoPipelineLoopCard({
         </Select>
         {headerControls}
       </div>
+      <PelagoPipelineNodeIdEditor
+        nodeId={node.id}
+        allNodeIds={allNodeIds}
+        onRename={(id) => (onRenameId ? onRenameId(id) : onChange({ ...node, id }))}
+      />
 
       {node.onExhausted === 'escalate' ? (
         <div className="flex flex-wrap items-center gap-2 rounded-md border border-border/60 bg-background/70 px-2.5 py-1.5">
@@ -126,7 +143,7 @@ export function PelagoPipelineLoopCard({
             <SelectTrigger
               size="sm"
               density="compact"
-              className="h-7 w-56"
+              className="h-7 w-full max-w-56"
               aria-label={t('pelago.pipelines.escalateTargetLabel', 'Escalate To:')}
             >
               <SelectValue />
@@ -171,6 +188,7 @@ export function PelagoPipelineLoopCard({
         <Button
           size="xs"
           variant="outline"
+          disabled={!canAddLeaf}
           onClick={() =>
             onChange({
               ...node,
@@ -184,6 +202,7 @@ export function PelagoPipelineLoopCard({
         <Button
           size="xs"
           variant="outline"
+          disabled={!canAddLeaf}
           onClick={() =>
             onChange({
               ...node,
@@ -203,6 +222,14 @@ export function PelagoPipelineLoopCard({
           <ShieldCheck className="size-3" aria-hidden />
           {t('pelago.pipelines.addLoopGate', 'Add 0-Token Gate')}
         </Button>
+        <PelagoPipelineAddChildMenu
+          depth={depth}
+          nextIndex={node.body.length + 1}
+          insideLoop
+          label={t('pelago.pipelines.addNestedNode', 'Add Nested…')}
+          variant="ghost"
+          onAdd={(child) => onChange({ ...node, body: [...node.body, child] })}
+        />
       </div>
     </div>
   )

@@ -9,11 +9,18 @@ const mocks = vi.hoisted(() => ({
   openBotHomeTab: vi.fn(),
   readHostBots: vi.fn(),
   refreshBotHost: vi.fn(),
-  actOnPelagoDelegationRpc: vi.fn()
+  actOnPelagoDelegationRpc: vi.fn(),
+  lastDrawerEvidence: null as unknown
 }))
 
 vi.mock('sonner', () => ({
   toast: { success: vi.fn(), error: vi.fn() }
+}))
+vi.mock('@/components/pelago-evidence/PelagoEvidenceDrawer', () => ({
+  PelagoEvidenceDrawer: ({ evidence }: { evidence: { artifactId: string } | null }) => {
+    mocks.lastDrawerEvidence = evidence
+    return evidence ? <div data-testid="mock-evidence-drawer">{evidence.artifactId}</div> : null
+  }
 }))
 vi.mock('@/components/bots/bot-session-open', () => ({
   openBotChatTab: (...args: unknown[]) => mocks.openBotChatTab(...args)
@@ -166,5 +173,68 @@ describe('PelagoDelegationsCard session jump', () => {
       )
     })
     expect(onChanged).toHaveBeenCalledTimes(1)
+  })
+
+  it('renders clickable verified evidence artifacts, opens safe deliverables, and reveals unsafe extensions in file manager (P1-1)', async () => {
+    const openFilePath = vi.fn(async () => true)
+    const openInFileManager = vi.fn(async () => ({ ok: true }))
+    const writeClipboardText = vi.fn(async () => {})
+    const prevApi = (window as unknown as { api?: unknown }).api
+    ;(window as unknown as { api?: unknown }).api = {
+      ...(typeof prevApi === 'object' && prevApi ? prevApi : {}),
+      shell: { openFilePath, openInFileManager },
+      ui: { writeClipboardText }
+    }
+    try {
+      render(
+        <PelagoDelegationsCard
+          target={{ kind: 'local' }}
+          delegations={[
+            makeDelegation({
+              delegationId: 'D-deliv',
+              status: 'submitted',
+              summary: 'Completed Q4 synthesis.',
+              resultJson: JSON.stringify({
+                artifactIds: ['art_beef1234'],
+                deliverablePaths: [
+                  '/shared/deliverables/q4-report.md',
+                  '/shared/deliverables/query.iqy'
+                ],
+                fullReportPath: '/shared/deliverables/delegations/D-deliv-report.md',
+                verification: {
+                  verdict: 'verified',
+                  groundedCount: 3,
+                  totalClaims: 3
+                }
+              })
+            })
+          ]}
+          botNameById={new Map([['bot-qa', 'QA Bot']])}
+          onChanged={vi.fn(async () => {})}
+        />
+      )
+
+      const fileBtn = screen.getByText('q4-report.md').closest('button')!
+      expect(fileBtn).toBeTruthy()
+      expect(screen.getByText('Full Report')).toBeTruthy()
+      fireEvent.click(fileBtn)
+      await waitFor(() => {
+        expect(openFilePath).toHaveBeenCalledWith('/shared/deliverables/q4-report.md', 'local')
+      })
+
+      // Active-content extension (.iqy) must reveal in file manager instead of calling openFilePath.
+      const iqyBtn = screen.getByText('query.iqy').closest('button')!
+      fireEvent.click(iqyBtn)
+      await waitFor(() => {
+        expect(openInFileManager).toHaveBeenCalledWith('/shared/deliverables/query.iqy', 'local')
+      })
+      expect(openFilePath).toHaveBeenCalledTimes(1)
+
+      const artifactBtn = screen.getByRole('button', { name: /art_beef1234/i })
+      fireEvent.click(artifactBtn)
+      expect(screen.getByTestId('mock-evidence-drawer').textContent).toBe('art_beef1234')
+    } finally {
+      ;(window as unknown as { api?: unknown }).api = prevApi
+    }
   })
 })

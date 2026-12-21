@@ -35,6 +35,8 @@ export async function launchPelagoIdeAgentSession({
   agent,
   agentMode,
   defaultModelFabric,
+  personaBotId,
+  personaBotName,
   activeRelativePath,
   prompt,
   isCurrent
@@ -45,6 +47,8 @@ export async function launchPelagoIdeAgentSession({
   agent: TuiAgent
   agentMode: IdeAgentMode
   defaultModelFabric?: ModelFabricSelectionRef | null
+  personaBotId?: string | null
+  personaBotName?: string | null
   activeRelativePath: string | null
   prompt: string
   isCurrent: () => boolean
@@ -74,8 +78,10 @@ export async function launchPelagoIdeAgentSession({
   if (agentMode !== 'agent') {
     launchOptions.interactionMode = 'plan'
   }
+  const effectivePersonaBotId =
+    target.kind === 'local' && personaBotId?.trim() ? personaBotId.trim() : undefined
   const normalizedDefault =
-    target.kind === 'local' && agent === 'pelago-direct'
+    target.kind === 'local' && agent === 'pelago-direct' && !effectivePersonaBotId
       ? normalizePelagoDefaultModelFabric(defaultModelFabric)
       : null
   if (normalizedDefault) {
@@ -87,6 +93,7 @@ export async function launchPelagoIdeAgentSession({
     agent,
     ...(supportsTabId ? { tabId } : {}),
     ...(Object.keys(launchOptions).length > 0 ? { options: launchOptions } : {}),
+    ...(effectivePersonaBotId ? { personaBotId: effectivePersonaBotId } : {}),
     ...(supportsCreateMessage
       ? { firstMessage: { clientMessageId: createBrowserUuid(), body: messageBody } }
       : {}),
@@ -154,7 +161,11 @@ export async function launchPelagoIdeAgentSession({
     agent,
     title: cleanTitle,
     hostId,
-    worktreeId
+    worktreeId,
+    ...(effectivePersonaBotId ? { personaBotId: effectivePersonaBotId } : {}),
+    ...(effectivePersonaBotId && personaBotName?.trim()
+      ? { personaBotName: personaBotName.trim() }
+      : {})
   })
   return { ok: true }
 }

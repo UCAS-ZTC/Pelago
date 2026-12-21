@@ -82,6 +82,9 @@ export const PELAGO_AVATAR_STYLE_KEYWORDS: string[] = [
 
 export const PELAGO_PALETTE_KEYWORDS: string[] = [
   'pelago',
+  'nebula',
+  'aura',
+  'violet',
   'archipelago',
   'classic',
   'monochrome',
@@ -89,8 +92,7 @@ export const PELAGO_PALETTE_KEYWORDS: string[] = [
   'theme',
   '配色',
   '黑白',
-  '群岛',
-  '群島'
+  '默认主题'
 ]
 
 export const getPelagoQuotaBarSearchEntries = createLocalizedCatalog((): SettingsSearchEntry[] => [
@@ -134,7 +136,7 @@ export const getPelagoShellAppearanceSearchEntries = createLocalizedCatalog(
       title: translate('pelago.settings.paletteTitle', 'Built-in surface palette'),
       description: translate(
         'pelago.settings.paletteDesc',
-        'Choose warm Archipelago surfaces or neutral Classic monochrome when no plugin theme is active.'
+        'Use built-in Nebula Aura (Light / Violet) or neutral Classic monochrome when no plugin theme is active.'
       ),
       keywords: [...PELAGO_PALETTE_KEYWORDS]
     }

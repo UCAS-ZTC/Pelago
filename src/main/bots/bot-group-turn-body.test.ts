@@ -118,4 +118,61 @@ describe("a room turn on an event's or an item's words never reads as the owner'
     const own = line({ text: 'Ship the release today.' })
     expect(ownerLines(turnOn(handoff, own)).map(({ by }) => by)).toEqual(['owner', 'bot'])
   })
+
+  it('injects sanitized channel roster and owner-only shared workspace path, while omitting workspace path on untrusted roots', () => {
+    const own = line({ text: 'Please summarize Q4.' })
+    const ownerBody = botGroupTurnBody({
+      message: own,
+      original: own,
+      botName: '林岚',
+      roomName: '战略分析部',
+      context: '',
+      roomMembers: [
+        { name: '林岚', title: '主管<script>', role: 'lead', isSelf: true },
+        { name: '陈明', title: '数据分析师', role: 'member' },
+        { name: '苏晴', role: 'member', paused: true }
+      ],
+      sharedWorkspacePath: '/tmp/bots/group-bot'
+    })
+    const ownerText = ownerBody.blocks[0]?.type === 'text' ? ownerBody.blocks[0].text : ''
+    expect(ownerText).toContain('Channel members: @林岚 (you, 主管 script), @陈明 (数据分析师), @苏晴 (paused).')
+    expect(ownerText).toContain('Channel shared workspace directory')
+    expect(ownerText).toContain('/tmp/bots/group-bot')
+    expect(ownerText).not.toContain('<script>')
+
+    const untrustedBody = botGroupTurnBody({
+      message: handoff,
+      original: runPost,
+      botName: '林岚',
+      roomName: '战略分析部',
+      context: 'Scout: @林岚 check this',
+      roomMembers: [{ name: '林岚', isSelf: true }],
+      sharedWorkspacePath: '/tmp/bots/group-bot'
+    })
+    const untrustedText = untrustedBody.blocks[0]?.type === 'text' ? untrustedBody.blocks[0].text : ''
+    expect(untrustedText).not.toContain('Channel shared workspace directory')
+    expect(untrustedText).not.toContain('/tmp/bots/group-bot')
+  })
+
+  it('locks automated follow-ups on terminal synthesis turns', () => {
+    const own = line({ text: 'Summarize Q4.' })
+    const synthMsg = line({
+      id: 'synth-1',
+      sequence: 4,
+      synthesis: true,
+      rootRequestId: 'post-1',
+      convergedFrom: ['陈明', '苏晴']
+    })
+    const synthBody = botGroupTurnBody({
+      message: synthMsg,
+      original: own,
+      botName: '林岚',
+      roomName: '战略分析部',
+      context: '陈明: done\n苏晴: done'
+    })
+    const synthText = synthBody.blocks[0]?.type === 'text' ? synthBody.blocks[0].text : ''
+    expect(synthText).toContain('terminal synthesis turn')
+    expect(synthText).toContain('陈明, 苏晴')
+    expect(synthText).toContain('Do not @mention teammates')
+  })
 })

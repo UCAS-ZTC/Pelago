@@ -61,7 +61,7 @@ export function createOrFocusWorkspaceSpaceWindow(
     title: translateMain('native.dialog.spaceTitle', 'Pelago Space Beta'),
     show: false,
     autoHideMenuBar: true,
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0a0a0a' : '#ffffff',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#171320' : '#f2f1f8',
     webPreferences: {
       preload: desktopPreloadPath(),
       sandbox: true,

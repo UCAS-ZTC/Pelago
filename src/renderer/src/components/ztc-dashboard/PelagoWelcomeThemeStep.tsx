@@ -1,4 +1,4 @@
-// Step 1 of Pelago's unified 4-step onboarding wizard: instant visual theme & language picker (Archipelago + Nebula Aura).
+// Step 1 of Pelago's unified 4-step onboarding wizard: instant visual theme & language picker (built-in Nebula Aura Light/Violet + optional variants).
 import { useMemo, useRef, type KeyboardEvent } from 'react'
 import { Check, Globe, Monitor, Palette } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
@@ -30,12 +30,8 @@ import {
 } from '../onboarding/onboarding-theme-look-settings'
 
 const NEBULA_PLUGIN_KEY = 'stablyai.orca-nebula-aura-theme'
-const NEBULA_ORDER: readonly string[] = [
-  'nebula-aura-light',
-  'nebula-aura-dark',
-  'nebula-aura-violet',
-  'nebula-aura-midnight'
-]
+const BUILT_IN_NEBULA_SLUGS = new Set(['nebula-aura-light', 'nebula-aura-violet'])
+const NEBULA_ORDER: readonly string[] = ['nebula-aura-dark', 'nebula-aura-midnight']
 const FALLBACK_BUILTIN_PALETTES: readonly string[] = [
   'Catppuccin Latte',
   'Rose Pine Dawn',
@@ -48,6 +44,15 @@ const LANGUAGE_CHOICES: readonly { id: BuiltInUiLanguage; label: string }[] = [
   { id: UI_LANGUAGE_CHINESE_TRADITIONAL, label: '繁體中文' },
   { id: UI_LANGUAGE_ENGLISH, label: 'English' }
 ]
+
+function isBuiltInNebulaVariant(id: string): boolean {
+  for (const slug of BUILT_IN_NEBULA_SLUGS) {
+    if (id === slug || id.endsWith(`:${slug}`) || id.endsWith(`/${slug}`)) {
+      return true
+    }
+  }
+  return false
+}
 
 function nebulaSortRank(id: string): number {
   const idx = NEBULA_ORDER.findIndex(
@@ -63,7 +68,7 @@ export function resolveActiveThemeSummaryLabel(
   systemPrefersDark: boolean
 ): string {
   if (!settings) {
-    return t('ztc.onboarding.theme.pelagoIvory', 'Pelago Ivory')
+    return t('ztc.onboarding.theme.pelagoIvory', 'Nebula Aura Light')
   }
   const prefersDark =
     settings.theme === 'dark' || (settings.theme === 'system' && systemPrefersDark)
@@ -80,8 +85,8 @@ export function resolveActiveThemeSummaryLabel(
     }
   }
   return prefersDark
-    ? t('ztc.onboarding.theme.pelagoSlate', 'Pelago Slate')
-    : t('ztc.onboarding.theme.pelagoIvory', 'Pelago Ivory')
+    ? t('ztc.onboarding.theme.pelagoSlate', 'Nebula Aura Violet')
+    : t('ztc.onboarding.theme.pelagoIvory', 'Nebula Aura Light')
 }
 
 export function PelagoWelcomeThemeStep({
@@ -117,12 +122,12 @@ export function PelagoWelcomeThemeStep({
     }
     const lookBaseline: GlobalSettings = baseline ? { ...settings, ...baseline } : settings
     const labels = {
-      orca: t('ztc.onboarding.theme.sourceSignature', 'Pelago Signature'),
+      orca: t('ztc.onboarding.theme.sourceSignature', 'Pelago Default'),
       community: t('components.onboarding.theme.looks.sourceCommunity', 'Terminal palette'),
       builtIn: (base: ThemeLookBase) =>
         base === 'dark'
-          ? t('ztc.onboarding.theme.pelagoSlate', 'Pelago Slate')
-          : t('ztc.onboarding.theme.pelagoIvory', 'Pelago Ivory')
+          ? t('ztc.onboarding.theme.pelagoSlate', 'Nebula Aura Violet')
+          : t('ztc.onboarding.theme.pelagoIvory', 'Nebula Aura Light')
     }
     const lightLooks = buildThemeLooks(
       { base: 'light', pluginThemes, pluginTerminalThemes, baseline: lookBaseline, labels },
@@ -134,8 +139,14 @@ export function PelagoWelcomeThemeStep({
     )
     const builtInLight = lightLooks.find((l) => l.id === builtInThemeLookId('light'))
     const builtInDark = darkLooks.find((l) => l.id === builtInThemeLookId('dark'))
+    // Exclude Light & Violet from plugin cards since both are built into Pelago as defaults.
     const nebulaLooks = [...lightLooks, ...darkLooks]
-      .filter((l) => l.kind === 'plugin' && l.theme.pluginKey === NEBULA_PLUGIN_KEY)
+      .filter(
+        (l) =>
+          l.kind === 'plugin' &&
+          l.theme.pluginKey === NEBULA_PLUGIN_KEY &&
+          !isBuiltInNebulaVariant(l.id)
+      )
       .toSorted((a, b) => nebulaSortRank(a.id) - nebulaSortRank(b.id))
     const fallbackPalettes =
       nebulaLooks.length > 0
@@ -328,7 +339,7 @@ export function PelagoWelcomeThemeStep({
                   </span>
                   <span className="block truncate text-3xs text-muted-foreground">
                     {look.kind === 'built-in'
-                      ? t('ztc.onboarding.theme.sourceSignature', 'Pelago Signature')
+                      ? t('ztc.onboarding.theme.sourceSignature', 'Pelago Default')
                       : look.source}
                   </span>
                 </span>
@@ -353,11 +364,11 @@ export function PelagoWelcomeThemeStep({
         {hasNebulaLooks
           ? t(
               'ztc.onboarding.theme.hint',
-              'Includes Pelago Signature (Archipelago) and all 4 bundled Nebula Aura variants. More palettes are available anytime in Settings → Appearance.'
+              'Nebula Aura Light and Violet are built in as Pelago’s default themes, with optional bundled Dark and Midnight variants. Customize anytime in Settings → Appearance.'
             )
           : t(
               'pelago.onboarding.theme.hintBuiltIn',
-              'Includes built-in Pelago Signature themes (Ivory & Slate) and curated built-in palettes. Customize colors anytime in Settings → Appearance.'
+              'Nebula Aura Light and Violet are built in as Pelago’s default light and dark themes — no plugin marketplace required. Customize anytime in Settings → Appearance.'
             )}
       </p>
     </div>

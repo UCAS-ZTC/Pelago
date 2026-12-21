@@ -10,15 +10,20 @@ import type { RegisteredReadableWorkspace } from '../bots/pelago-registered-work
 import type {
   ModelFabricIrMessage,
   ModelFabricIrPart,
+  ModelFabricIrTool,
   ModelFabricIrUsage
 } from '../model-fabric/model-fabric-ir-types'
+import type { PelagoDirectCollabServices } from './pelago-direct-collab-types'
 import type { ModelFabricRuntimeService } from '../model-fabric/model-fabric-runtime-service'
 import {
   buildDirectContextUsage,
   resolveDirectContextWindowTokens
 } from './pelago-direct-context-usage'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
-import type { DirectReadSandboxOptions } from './pelago-direct-path-sandbox'
+import type {
+  DirectReadSandboxOptions,
+  DirectWriteSandboxOptions
+} from './pelago-direct-path-sandbox'
 import type { PelagoDirectPromptRegistry } from './pelago-direct-prompt-registry'
 import type {
   DirectStreamIterationResult,
@@ -30,11 +35,19 @@ import type {
 } from './pelago-direct-tool-definitions'
 import { dispatchDirectToolCall } from './pelago-direct-tool-dispatch'
 
-export type PelagoDirectTurnParams = DirectReadSandboxOptions & {
+export type PelagoDirectTurnParams = DirectReadSandboxOptions &
+  DirectWriteSandboxOptions & {
   sessionId: string
   agent: BotAgent
   botId?: string
+  initialBotId?: string | null
+  isBotHomeSession?: boolean
+  isStructuredWorkerSession?: boolean
+  getIsStructuredWorkerSession?: () => boolean
   actsForOwner?: boolean
+  getActsForOwner?: () => boolean
+  pelagoDirectCollab?: PelagoDirectCollabServices
+  collabTools?: readonly ModelFabricIrTool[]
   worktreeId?: string | null
   fence?: number
   spawnToken?: string
@@ -155,8 +168,19 @@ export async function executeDirectIterationTools(input: {
     if (params.signal.aborted) {
       return 'interrupted'
     }
+    const liveActsForOwner = params.getActsForOwner
+      ? params.getActsForOwner()
+      : params.actsForOwner
+    const liveStructuredWorker = params.getIsStructuredWorkerSession
+      ? params.getIsStructuredWorkerSession()
+      : params.isStructuredWorkerSession === true
     const dispatched = await dispatchDirectToolCall(call, {
       ...params,
+      isStructuredWorkerSession: liveStructuredWorker,
+      actsForOwner: liveActsForOwner,
+      ...(liveActsForOwner !== true
+        ? { writableAllowedDirs: [], readonlyAllowedWorkspaces: [] }
+        : {}),
       permissionMode: params.getPermissionMode ? params.getPermissionMode() : params.permissionMode,
       secrets,
       modelFabricService:

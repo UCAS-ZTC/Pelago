@@ -7,6 +7,12 @@ import type {
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import { resolveEscalationTargetBot } from '../../../shared/ztc-bots/pelago-org-tree'
 import {
+  DELEGATION_BATCH_INLINE_SUMMARY_CHARS,
+  mergeDelegationResultJson,
+  parseDelegationDeliverables,
+  persistFullDelegationReport
+} from './pelago-delegation-deliverables'
+import {
   buildPelagoBatchCompletePrompt,
   buildPelagoSuperiorWakePrompt,
   type PelagoSuperiorWakeKind
@@ -64,7 +70,8 @@ export async function wakeDelegationSuperior(
     delegation,
     assignee?.name ?? delegation.assigneeBotId,
     kind,
-    detail
+    detail,
+    { useNativeCollabTools: target.bot.agent === 'pelago-direct' }
   )
   await deps.sendToBotSession(target.bot, target.sessionId, prompt)
 }
@@ -114,6 +121,7 @@ export async function abortBatchSiblingsOnFailFast(
     if (canceled.assigneeSessionId && deps.cancelSessionTurn) {
       await deps.cancelSessionTurn(canceled.assigneeSessionId).catch(() => undefined)
     }
+    await deps.syncDelegationBriefingCard?.(canceled).catch(() => undefined)
     await deps.emitEvent({
       type: 'delegation.canceled',
       source: `batch:${trigger.batchId}`,
@@ -193,10 +201,44 @@ export async function notifyBatchBarrierIfComplete(
     return 'fired'
   }
   const botsById = new Map(bots.map((bot) => [bot.id, bot.name]))
+  const botObjById = new Map(bots.map((bot) => [bot.id, bot]))
+  const vaultSecrets = deps.collectVaultSecrets
+    ? await deps.collectVaultSecrets().catch(() => [])
+    : []
+  const enrichedSiblings = await Promise.all(
+    siblings.map(async (item) => {
+      const text = item.summary?.trim() ?? ''
+      if (
+        text.length <= DELEGATION_BATCH_INLINE_SUMMARY_CHARS ||
+        parseDelegationDeliverables(item.resultJson).fullReportPath
+      ) {
+        return item
+      }
+      const persistedPath = await persistFullDelegationReport({
+        delegation: item,
+        assigneeBot: botObjById.get(item.assigneeBotId) ?? null,
+        issuerBot: item.issuerBotId ? (botObjById.get(item.issuerBotId) ?? null) : null,
+        departments,
+        fullText: text,
+        botsRoot: deps.botsRoot,
+        vaultSecrets
+      })
+      if (!persistedPath) {
+        return item
+      }
+      const nextResultJson = mergeDelegationResultJson(item.resultJson, {
+        fullReportPath: persistedPath
+      })
+      await store.updateDelegation(item.delegationId, { resultJson: nextResultJson }, now).catch(() => null)
+      return { ...item, resultJson: nextResultJson }
+    })
+  )
   await deps.sendToBotSession(
     target.bot,
     target.sessionId,
-    buildPelagoBatchCompletePrompt(delegation.batchId, siblings, botsById)
+    buildPelagoBatchCompletePrompt(delegation.batchId, enrichedSiblings, botsById, {
+      useNativeCollabTools: target.bot.agent === 'pelago-direct'
+    })
   )
   return 'fired'
 }

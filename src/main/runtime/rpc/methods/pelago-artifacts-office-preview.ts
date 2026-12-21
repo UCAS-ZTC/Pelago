@@ -1,5 +1,6 @@
 // Confined read-only Office preview RPC method (`pelago.artifacts.previewOffice`) for DOCX/XLSX/PPTX files.
 import { PelagoArtifactPreviewOfficeParams } from '../../../../shared/ztc-bots/pelago-verified-artifact-rpc-params'
+import { botTurnFor } from '../../../bots/bot-turn-for'
 import { resolveArtifactSourceInput } from '../../../bots/pelago-artifacts/pelago-artifact-source-reader'
 import {
   isLocalHumanCliCaller,
@@ -42,13 +43,23 @@ export const PELAGO_ARTIFACTS_OFFICE_PREVIEW_METHOD = defineMethod({
     }
     const vaultSecrets = await collectActiveModelFabricVaultSecrets().catch(() => [])
     try {
+      const actsForOwner =
+        !isAgentCaller && !isPairedRemote
+          ? true
+          : isAgentCaller && resolved.callerBot && resolved.verifiedSessionId
+            ? (await botTurnFor(context.runtime, resolved.verifiedSessionId, {
+                verifiedSessionId: resolved.verifiedSessionId
+              }).catch(() => 'none')) === 'owner'
+            : false
       const source = await resolveArtifactSourceInput({
         runtime: context.runtime,
         filePath: params.filePath,
         worktreeId: params.worktreeId,
         // Confine agent callers and paired remote devices; local desktop/CLI owners may preview external verified Office files.
         isAgentCaller: isAgentCaller || isPairedRemote,
+        actsForOwner,
         callerBotId: resolved.callerBot?.id ?? null,
+        callerSessionId: resolved.verifiedSessionId ?? null,
         callerBotFolder: resolved.callerBot?.folder ?? null,
         includeSharedBrain: !isPairedRemote
       })

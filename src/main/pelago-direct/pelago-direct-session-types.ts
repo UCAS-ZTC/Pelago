@@ -26,6 +26,7 @@ import type { PelagoDirectMcpBridge } from './pelago-direct-mcp-bridge'
 import type { PelagoDirectPromptRegistry } from './pelago-direct-prompt-registry'
 import type { DirectStandingInstructionsSnapshot } from './pelago-direct-standing-instructions'
 import type { PelagoDirectInteractionMode } from './pelago-direct-tool-definitions'
+import type { PelagoDirectCollabServices } from './pelago-direct-collab-types'
 
 export type PelagoDirectSessionDeps = {
   sessionId: string
@@ -39,6 +40,8 @@ export type PelagoDirectSessionDeps = {
   readBot: () => Bot | null
   readGlobalDefaultModelFabric?: () => ModelFabricSelectionRef | null
   initialBotId?: string | null
+  isBotHomeSession?: boolean
+  isActiveStructuredWorkerSession?: (sessionId: string) => boolean
   botToolsToken?: string
   readActsForOwner?: () => boolean
   resolveBotBudget?: (bot: Bot) => Promise<PelagoModelBudget | undefined>
@@ -46,10 +49,14 @@ export type PelagoDirectSessionDeps = {
   listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
   listBots?: () => readonly Bot[]
   saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
+  pelagoDirectCollab?: PelagoDirectCollabServices
   readOnlyMode: ReadOnlySessionMode | null
   standingInstructions: string | null
-  refreshStandingInstructions?: () => Promise<DirectStandingInstructionsSnapshot | string | null>
+  refreshStandingInstructions?: (
+    actsForOwner?: boolean
+  ) => Promise<DirectStandingInstructionsSnapshot | string | null>
   readonlyAllowedDirs?: readonly string[]
+  writableAllowedDirs?: readonly string[]
   readonlyAllowedWorkspaces?: readonly RegisteredReadableWorkspace[]
   attachmentStoreRoot?: string | null
   isAttachmentUploadClaimed?: SessionUploadClaimChecker
@@ -65,6 +72,8 @@ export type PelagoDirectAdapterDeps = {
   ) => Pick<AgentSessionJournalReads, 'contextFloor' | 'visitItems' | 'cursor'>
   readRecord: (sessionId: string) => AgentSessionRecord | null
   readBotForSession?: (sessionId: string, record: AgentSessionRecord | null) => Bot | null
+  isBotHome?: (workspaceId: string) => boolean
+  isActiveStructuredWorkerSession?: (sessionId: string) => boolean
   readGlobalDefaultModelFabric?: () => ModelFabricSelectionRef | null
   resolveBotBudget?: (bot: Bot) => Promise<PelagoModelBudget | undefined>
   resolveBotAllowedTiers?: (bot: Bot) => Promise<readonly PelagoRoutableTier[]>
@@ -76,6 +85,7 @@ export type PelagoDirectAdapterDeps = {
   isAttachmentUploadClaimed?: AttachmentUploadClaimChecker
   readSessionActsForOwner?: (sessionId: string) => boolean
   saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
+  pelagoDirectCollab?: PelagoDirectCollabServices
   onLifecycle: (event: StructuredAgentSessionLifecycleEvent) => void
 }
 
@@ -90,8 +100,11 @@ export type RunPelagoDirectSessionTurnParams = {
   alwaysAllowed: Set<string>
   readOnlyMode: ReadOnlySessionMode | null
   standingInstructions: string | null
-  refreshStandingInstructions?: () => Promise<DirectStandingInstructionsSnapshot | string | null>
+  refreshStandingInstructions?: (
+    actsForOwner?: boolean
+  ) => Promise<DirectStandingInstructionsSnapshot | string | null>
   readonlyAllowedDirs?: readonly string[]
+  writableAllowedDirs?: readonly string[]
   readonlyAllowedWorkspaces?: readonly RegisteredReadableWorkspace[]
   attachmentStoreRoot?: string | null
   isAttachmentUploadClaimed?: SessionUploadClaimChecker
@@ -113,6 +126,9 @@ export type RunPelagoDirectSessionTurnParams = {
   skipIds: ReadonlySet<string>
   bot: Bot | null
   initialBotId?: string | null
+  isBotHomeSession?: boolean
+  isActiveStructuredWorkerSession?: (sessionId: string) => boolean
+  readRecord?: () => AgentSessionRecord | null
   botToolsToken?: string
   readBot?: () => Bot | null
   readActsForOwner?: () => boolean
@@ -122,6 +138,7 @@ export type RunPelagoDirectSessionTurnParams = {
   listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
   listBots?: () => readonly Bot[]
   saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
+  pelagoDirectCollab?: PelagoDirectCollabServices
   mcpBridge?: PelagoDirectMcpBridge
   shouldEmitCompactionNotice?: (floorKey: string, count: number) => boolean
   isEnded: () => boolean

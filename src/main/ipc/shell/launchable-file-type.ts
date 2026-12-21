@@ -58,6 +58,29 @@ const ARCHIVE_EXTENSIONS: ReadonlySet<string> = new Set([
   'nupkg'
 ])
 
+// Macro-enabled Office, web-query, and active HTML/SVG files that must never auto-launch via OS shell.
+const ACTIVE_DOCUMENT_EXTENSIONS: ReadonlySet<string> = new Set([
+  'docm',
+  'xlsm',
+  'pptm',
+  'dotm',
+  'xltm',
+  'xlam',
+  'ppam',
+  'iqy',
+  'slk',
+  'html',
+  'htm',
+  'xhtml',
+  'mhtml',
+  'svg'
+])
+
+function hasWindowsAlternateDataStream(name: string): boolean {
+  const rest = /^[A-Za-z]:[\\/]/.test(name) ? name.slice(2) : name
+  return rest.includes(':')
+}
+
 function fileExtension(name: string, platform: NodeJS.Platform): string {
   if (platform === 'win32') {
     // Windows ignores trailing dots/spaces, and `a.exe:stream` still has the base file's type.
@@ -157,7 +180,13 @@ export function classifyLinkedFile(
   if (!isFile) {
     return 'reveal'
   }
+  if (platform === 'win32' && names.some((name) => hasWindowsAlternateDataStream(name))) {
+    return 'reveal'
+  }
   if (extensions.some((extension) => ARCHIVE_EXTENSIONS.has(extension))) {
+    return 'reveal'
+  }
+  if (extensions.some((extension) => ACTIVE_DOCUMENT_EXTENSIONS.has(extension))) {
     return 'reveal'
   }
   if (launchableByName) {

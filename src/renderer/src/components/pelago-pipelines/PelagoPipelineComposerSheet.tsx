@@ -1,5 +1,5 @@
 // Right-side Sheet Visual Step Spine Composer for creating and editing Pelago SOP Pipelines (0 graph library).
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
 import { ArrowDown, Loader2, Play, Save } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
@@ -12,6 +12,7 @@ import { PelagoPipelineDefaultStateEditor } from './PelagoPipelineDefaultStateEd
 import { PelagoPipelineWorkspaceSelect } from './PelagoPipelineRunInputDialog'
 import { PelagoPipelineStepEditor } from './PelagoPipelineStepEditor'
 import { TOP_LEVEL_NODE_BUTTONS } from './pelago-pipeline-composer-helpers'
+import { collectAllPipelineNodeIds } from './pelago-pipeline-step-helpers'
 import type { PelagoPipelineComposerDraft } from './pelago-pipeline-run-focus'
 import type { PelagoPipelinesRpcTarget } from './pelago-pipelines-client'
 import { usePelagoPipelineComposerState } from './use-pelago-pipeline-composer-state'
@@ -50,11 +51,33 @@ export function PelagoPipelineComposerSheet({
     onSaved,
     onRunPipeline
   })
+  const allNodeIds = useMemo(() => collectAllPipelineNodeIds(state.rootNode), [state.rootNode])
+  const nodeKeyMapRef = useRef<Map<string, string>>(new Map())
+  const nextNodeKeySeqRef = useRef(1)
   const composerContext = useMemo(
     () => ({
       availablePipelines,
       selfPipelineId: editing?.pipelineId ?? null,
-      a2aPeers
+      a2aPeers,
+      getNodeKey: (nodeId: string): string => {
+        const existing = nodeKeyMapRef.current.get(nodeId)
+        if (existing) {
+          return existing
+        }
+        const minted = `nk_${nextNodeKeySeqRef.current++}`
+        nodeKeyMapRef.current.set(nodeId, minted)
+        return minted
+      },
+      renameNodeKey: (oldId: string, newId: string): void => {
+        if (oldId === newId) {
+          return
+        }
+        const existing = nodeKeyMapRef.current.get(oldId)
+        if (existing) {
+          nodeKeyMapRef.current.delete(oldId)
+          nodeKeyMapRef.current.set(newId, existing)
+        }
+      }
     }),
     [availablePipelines, editing?.pipelineId, a2aPeers]
   )
@@ -120,7 +143,7 @@ export function PelagoPipelineComposerSheet({
           />
           <div className="flex flex-col gap-1.5">
             {state.rootNode.steps.map((step, idx) => (
-              <div key={step.id} className="flex flex-col items-stretch">
+              <div key={composerContext.getNodeKey(step.id)} className="flex flex-col items-stretch">
                 {idx > 0 ? (
                   <div className="flex justify-center py-0.5 text-muted-foreground/60">
                     <ArrowDown className="size-3.5" aria-hidden />
@@ -132,6 +155,8 @@ export function PelagoPipelineComposerSheet({
                   total={state.rootNode.steps.length}
                   bots={bots}
                   composerContext={composerContext}
+                  depth={1}
+                  allNodeIds={allNodeIds}
                   onChange={(updated) =>
                     state.setRootNode((prev) => ({
                       ...prev,

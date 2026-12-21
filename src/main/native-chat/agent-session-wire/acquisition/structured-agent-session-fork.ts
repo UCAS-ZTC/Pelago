@@ -131,6 +131,8 @@ export async function prepareStructuredAgentSessionFork(
         ? { [AGENT_CHAT_PERMISSION_MODE_OPTION_ID]: record.permissionMode }
         : {})
     },
+    ...(record.modelFabric !== undefined ? { modelFabric: record.modelFabric } : {}),
+    ...(record.personaBotId ? { personaBotId: record.personaBotId } : {}),
     ...(record.launchArgs ? { launchArgs: record.launchArgs } : {}),
     adopt: { providerHandle, conversationName: title }
   }

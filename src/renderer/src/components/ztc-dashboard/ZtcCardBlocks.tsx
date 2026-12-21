@@ -85,7 +85,7 @@ function SortableTableBlock({
                     <button
                       type="button"
                       onClick={() => toggleSort(col.key)}
-                      className="inline-flex items-center gap-1 hover:text-foreground"
+                      className="inline-flex items-center gap-1 rounded-xs hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <span>{col.label}</span>
                       {sort?.key === col.key ? (
@@ -210,17 +210,17 @@ export function ZtcCardBlocks({
                 const spark = item.sparkline ? buildSparklinePath(item.sparkline, 64, 20) : ''
                 const clickable = Boolean(detail && onSelectDrillDown)
                 const content = (
-                  <div className="flex flex-col gap-1">
-                    <div className="flex items-center justify-between gap-1 text-2xs text-muted-foreground">
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <div className="flex min-w-0 items-center justify-between gap-1 text-2xs text-muted-foreground">
                       <span className="truncate">{item.label}</span>
                       {clickable ? <ChevronRight className="size-3 shrink-0" /> : null}
                     </div>
-                    <div className="flex items-end justify-between gap-2">
-                      <div className="text-base font-semibold tracking-tight text-foreground tabular-nums">
+                    <div className="flex min-w-0 items-end justify-between gap-2">
+                      <div className="min-w-0 truncate text-base font-semibold tracking-tight text-foreground tabular-nums">
                         {item.value}
                       </div>
                       {spark ? (
-                        <svg width={64} height={20} viewBox="0 0 64 20" aria-hidden>
+                        <svg width={64} height={20} viewBox="0 0 64 20" className="shrink-0" aria-hidden>
                           <path
                             d={spark}
                             fill="none"
@@ -233,15 +233,15 @@ export function ZtcCardBlocks({
                       ) : null}
                     </div>
                     {item.delta ? (
-                      <div className="inline-flex items-center gap-0.5 text-2xs text-muted-foreground tabular-nums">
+                      <div className="inline-flex min-w-0 max-w-full items-center gap-0.5 text-2xs text-muted-foreground tabular-nums">
                         {item.trend === 'up' ? (
-                          <ArrowUp className="size-3 text-ztc-chart-2" />
+                          <ArrowUp className="size-3 shrink-0 text-status-success" />
                         ) : item.trend === 'down' ? (
-                          <ArrowDown className="size-3 text-destructive" />
+                          <ArrowDown className="size-3 shrink-0 text-destructive" />
                         ) : item.trend === 'flat' ? (
-                          <Minus className="size-3" />
+                          <Minus className="size-3 shrink-0" />
                         ) : null}
-                        <span>{item.delta}</span>
+                        <span className="truncate">{item.delta}</span>
                       </div>
                     ) : null}
                   </div>
@@ -251,14 +251,14 @@ export function ZtcCardBlocks({
                     key={itemKey}
                     type="button"
                     onClick={() => onSelectDrillDown?.(detail!)}
-                    className="rounded-md border border-border/70 bg-muted/25 p-2.5 text-left transition-colors hover:bg-muted/55"
+                    className="min-w-0 rounded-md border border-border/70 bg-muted/25 p-2.5 text-left transition-colors hover:bg-muted/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     {content}
                   </button>
                 ) : (
                   <div
                     key={itemKey}
-                    className="rounded-md border border-border/70 bg-muted/20 p-2.5"
+                    className="min-w-0 rounded-md border border-border/70 bg-muted/20 p-2.5"
                   >
                     {content}
                   </div>
@@ -321,7 +321,7 @@ export function ZtcCardBlocks({
                     key={itemKey}
                     type="button"
                     onClick={() => onSelectDrillDown?.(detail!)}
-                    className="rounded-md p-1 text-left transition-colors hover:bg-muted/45"
+                    className="w-full min-w-0 rounded-md p-1 text-left transition-colors hover:bg-muted/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     {body}
                   </button>

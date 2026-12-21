@@ -248,6 +248,7 @@ export function PelagoOrgGovernanceRail({
             </div>
             <div data-pelago-rail-section="delegations" className="min-w-0">
               <PelagoDelegationsCard
+                key={hostId}
                 target={target}
                 delegations={delegations}
                 botNameById={botNameById}

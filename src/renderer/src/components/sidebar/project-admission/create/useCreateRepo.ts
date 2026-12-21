@@ -42,6 +42,7 @@ export function useCreateRepo(
   const { onWindowsDriveRefusal } = options
   const [createName, setCreateName] = useState('')
   const [createParent, setCreateParent] = useState('')
+  const [createKind, setCreateKind] = useState<'git' | 'folder'>('git')
   const [createError, setCreateError] = useState<string | null>(null)
   const [isCreating, setIsCreating] = useState(false)
   const mountedRef = useMountedRef()
@@ -56,6 +57,7 @@ export function useCreateRepo(
     createGenRef.current++
     setCreateName('')
     setCreateParent('')
+    setCreateKind('git')
     setCreateError(null)
     setIsCreating(false)
   }, [])
@@ -81,7 +83,7 @@ export function useCreateRepo(
     return null
   }, [mountedRef, options.runtimeEnvironmentId])
 
-  const handleCreate = useCallback(async () => {
+  const handleCreate = useCallback(async (kindOverride?: 'git' | 'folder') => {
     const name = createName.trim()
     const parentPath = createParent.trim()
     // Block unresolved hosts so creation cannot silently fall back to this computer.
@@ -98,7 +100,7 @@ export function useCreateRepo(
     setCreateError(null)
     try {
       const target = resolveAddRepoRuntimeTarget(options.runtimeEnvironmentId)
-      const createKind = 'git' as const
+      const effectiveKind = kindOverride ?? createKind
       const result =
         target.kind === 'environment'
           ? await callRuntimeRpc<
@@ -109,7 +111,7 @@ export function useCreateRepo(
               {
                 parentPath,
                 name,
-                kind: createKind
+                kind: effectiveKind
               },
               // Creating a repo is the user's act: it may wake an idle-stopped WSL host (#46567).
               { timeoutMs: 60_000, wake: true }
@@ -117,7 +119,7 @@ export function useCreateRepo(
           : await window.api.repos.create({
               parentPath,
               name,
-              kind: createKind
+              kind: effectiveKind
             })
       if (!isCurrent()) {
         return
@@ -205,6 +207,7 @@ export function useCreateRepo(
       }
     }
   }, [
+    createKind,
     createName,
     createParent,
     fetchWorktrees,
@@ -219,10 +222,12 @@ export function useCreateRepo(
   return {
     createName,
     createParent,
+    createKind,
     createError,
     isCreating,
     setCreateName,
     setCreateParent,
+    setCreateKind,
     setCreateError,
     resetCreateState,
     handlePickParent,

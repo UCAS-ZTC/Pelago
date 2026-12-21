@@ -149,7 +149,7 @@ export const PelagoModelRefSchema = lazyZodSchema(() =>
     providerId: z
       .string()
       .trim()
-      .refine(isSafeModelFabricProviderId, 'Invalid Model Fabric provider ID.')
+      .refine(isSafeModelFabricProviderId, 'Invalid Model Routing Center provider ID.')
       .optional(),
     model: z
       .string()

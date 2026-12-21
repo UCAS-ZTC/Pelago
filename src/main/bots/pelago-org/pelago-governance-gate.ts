@@ -246,7 +246,7 @@ export function evaluatePelagoGovernanceAccess(
   if (action === 'bot.create') {
     if (!auth.manageSubordinates) {
       return deny(
-        `${bot.name} cannot create subordinate bots. Propose one with \`orca bot create --offer\`.`
+        `${bot.name} cannot create subordinate bots. Propose one with \`pelago bot create --offer\`.`
       )
     }
     return auth.allowAutoCreateSubordinates && !auth.requiresOwnerApprovalForGlobalConfig

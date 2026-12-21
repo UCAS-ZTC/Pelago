@@ -1,0 +1,19 @@
+Pelago Built-In Default Themes Attribution Notice
+==================================================
+
+Pelago's built-in default Light ("Nebula Aura Light") and Dark ("Nebula Aura Violet")
+themes (UI palette, terminal ANSI palette, and editor syntax token colors) are adapted
+from:
+
+1. Nebula Aura Theme
+   https://github.com/luismpenholato/nebula-aura-theme
+   Copyright (c) Luis Mauro Penholato
+   Licensed under the MIT License.
+
+2. Omni for Visual Studio Code (inspiration for Nebula Aura Theme)
+   https://github.com/getomni/visual-studio-code
+   Copyright (c) Rocketseat
+   Licensed under the MIT License.
+
+Pelago is not affiliated with Rocketseat, the Omni Theme project, Luis Mauro Penholato,
+Microsoft, Visual Studio Code, Cursor, or Antigravity.

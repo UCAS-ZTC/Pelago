@@ -5,26 +5,29 @@ import type { Bot } from '../../../shared/bot-types'
 import { OWNER_ACTS_FOR } from '../../../shared/bots/bot-acts-for'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
+import { isOrcaSessionId } from '../../../shared/agent-session/identity/orca-session-address'
+import { canonicalOrcaSessionId } from '../../runtime/orchestration/addressing/session-lineage/canonical-orca-session-id'
 import { mintAgentSessionOperationId } from '../../runtime/orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { runtimeBotChats, startBotSession } from '../bot-chat-session'
 import { botGroupRoomOfSession } from '../bot-group-runtime'
+import { collectActiveModelFabricVaultSecrets } from '../../pelago-direct/pelago-direct-model-catalog'
 import { readZtcSharedDefaults } from '../ztc-shared/ztc-shared-defaults-and-skills'
+import { collectCodeDeliveryForSession } from './pelago-code-delivery-summary'
+import { syncOwnerDelegationBriefingCard } from './pelago-delegation-briefing-card'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
 import { enrichPelagoEventActor } from './pelago-event-hooks'
 import type { PelagoOrgRemote } from './pelago-org-ops'
 
-export async function cancelPelagoDelegationSessionTurn(
-  runtime: OrcaRuntimeService,
-  sessionId: string
-): Promise<void> {
-  // Never send an untargeted cancel to a shared Bot Home Chat or group room (could abort an unrelated Owner turn).
-  if (
-    botGroupRoomOfSession(runtime, sessionId) ||
-    runtime.bots.list().some((bot) => bot.chatSessionId === sessionId)
-  ) {
-    return
+function expandSessionLineageIds(sessionId: string): string[] {
+  if (!sessionId.trim()) {
+    return []
   }
+  const canonical = isOrcaSessionId(sessionId) ? canonicalOrcaSessionId(sessionId) : sessionId
+  return canonical !== sessionId ? [sessionId, canonical] : [sessionId]
+}
+
+async function cancelSingleStructuredSession(sessionId: string): Promise<void> {
   const host = getStructuredAgentSessionHost()
   const conv = host?.deps.store.getConversation(sessionId)
   if (!host || !conv) {
@@ -49,11 +52,44 @@ export async function cancelPelagoDelegationSessionTurn(
     .catch(() => undefined)
 }
 
+export async function cancelPelagoDelegationSessionTurn(
+  runtime: OrcaRuntimeService,
+  sessionId: string
+): Promise<void> {
+  // Never send an untargeted cancel to a shared Bot Home Chat or group room (could abort an unrelated Owner turn).
+  if (
+    botGroupRoomOfSession(runtime, sessionId) ||
+    runtime.bots.list().some((bot) => bot.chatSessionId === sessionId)
+  ) {
+    return
+  }
+  const sessionIds = expandSessionLineageIds(sessionId)
+  const db = runtime.getExistingOrchestrationDb?.()
+  const activeWorkerSessionIds = new Set<string>()
+  if (db && sessionIds.length > 0) {
+    const links = db.listDispatchLinksCreatedByAny({ orcaSessionIds: sessionIds, paneKeys: [] })
+    for (const link of links) {
+      if (
+        (link.status === 'pending' || link.status === 'dispatched') &&
+        link.assigneeOrcaSessionId &&
+        link.assigneeOrcaSessionId !== sessionId
+      ) {
+        activeWorkerSessionIds.add(link.assigneeOrcaSessionId)
+      }
+    }
+  }
+  await Promise.all([
+    cancelSingleStructuredSession(sessionId),
+    ...[...activeWorkerSessionIds].map((workerSid) => cancelSingleStructuredSession(workerSid))
+  ])
+}
+
 export function buildPelagoSupervisorDeps(input: {
   store: () => PelagoOrgRemote
   listDepartments: () => Promise<PelagoDepartmentRecord[]>
   runtime: () => OrcaRuntimeService
   notify: () => void
+  readUiLanguage?: () => string | undefined
 }): PelagoSupervisorDeps {
   return {
     store: input.store,
@@ -103,8 +139,10 @@ export function buildPelagoSupervisorDeps(input: {
         if (!db) {
           return false
         }
+        const sessionIds = expandSessionLineageIds(sessionId)
         return (
-          db.listDispatchesCreatedByAny({ orcaSessionIds: [sessionId], paneKeys: [] }, 0).length > 0
+          sessionIds.length > 0 &&
+          db.listDispatchesCreatedByAny({ orcaSessionIds: sessionIds, paneKeys: [] }, 0).length > 0
         )
       } catch {
         return false
@@ -112,6 +150,23 @@ export function buildPelagoSupervisorDeps(input: {
     },
     emitEvent: (ev) =>
       input.runtime().ztcEvents.engine.emit(enrichPelagoEventActor(input.runtime(), ev)),
-    notifyChanged: input.notify
+    notifyChanged: input.notify,
+    collectVaultSecrets: () => collectActiveModelFabricVaultSecrets().catch(() => []),
+    collectCodeDelivery: (sessionId, vaultSecrets, options) =>
+      collectCodeDeliveryForSession(input.runtime(), sessionId, vaultSecrets, options).catch(
+        () => null
+      ),
+    syncDelegationBriefingCard: (delegation) =>
+      syncOwnerDelegationBriefingCard(
+        {
+          store: input.store(),
+          listBots: () => input.runtime().bots.list(),
+          upsertCard: (card) => input.runtime().botCards.upsert(card),
+          removeCard: (ownerBotId, cardId) => input.runtime().botCards.remove(ownerBotId, cardId),
+          readUiLanguage: input.readUiLanguage,
+          collectVaultSecrets: () => collectActiveModelFabricVaultSecrets().catch(() => [])
+        },
+        delegation
+      )
   }
 }

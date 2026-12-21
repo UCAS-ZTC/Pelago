@@ -34,6 +34,8 @@ export type StructuredAgentSessionCreateParams = {
   options?: Readonly<Record<string, string>>
   /** Sent only to a host advertising `AGENT_SESSION_MODEL_FABRIC_CAPABILITY`. */
   modelFabric?: ModelFabricSelectionRef
+  /** Optional company employee bot ID bound as persona/ledger owner for code workspaces. */
+  personaBotId?: string
   /** Sent only to a host advertising `AGENT_SESSION_CREATE_TAB_PLACEMENT_RUNTIME_CAPABILITY`. */
   tabPlacement?: { groupId?: string; afterTabId?: string }
 }
@@ -58,12 +60,16 @@ export function structuredAgentSessionCreateParams(args: {
   optionsMode?: 'replace-model-selection'
   options?: Readonly<Record<string, string>>
   modelFabric?: ModelFabricSelectionRef
+  personaBotId?: string
   /** A display hint, outside the fingerprint: a retry may name a place that moved. */
   tabPlacement?: StructuredAgentSessionCreateParams['tabPlacement']
   randomUuid: () => string
   now?: number
 }): StructuredAgentSessionCreateParams {
-  if (args.forkFrom && (args.resumeFrom || args.options || args.optionsMode || args.modelFabric)) {
+  if (
+    args.forkFrom &&
+    (args.resumeFrom || args.options || args.optionsMode || args.modelFabric || args.personaBotId)
+  ) {
     throw new Error('A fork inherits its source options and cannot also resume a conversation.')
   }
   const fields = {
@@ -75,7 +81,8 @@ export function structuredAgentSessionCreateParams(args: {
     ...(args.firstMessage ? { firstMessage: args.firstMessage } : {}),
     ...(args.optionsMode ? { optionsMode: args.optionsMode } : {}),
     ...(args.options ? { options: args.options } : {}),
-    ...(args.modelFabric ? { modelFabric: args.modelFabric } : {})
+    ...(args.modelFabric ? { modelFabric: args.modelFabric } : {}),
+    ...(args.personaBotId ? { personaBotId: args.personaBotId } : {})
   }
   return {
     envelope: {

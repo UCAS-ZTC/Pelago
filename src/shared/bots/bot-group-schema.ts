@@ -98,6 +98,23 @@ export const BotGroupMessageImageSchema = lazyZodSchema(() =>
   })
 )
 
+export const BotGroupHandoffNoticeReasonSchema = z.enum([
+  'hop_limit',
+  'loop_blocked',
+  'synthesis_locked',
+  'member_paused'
+])
+
+export const BotGroupHandoffNoticeSchema = lazyZodSchema(() =>
+  z.object({
+    reason: BotGroupHandoffNoticeReasonSchema,
+    speakerBotId: z.string().min(1),
+    speakerName: z.string().min(1),
+    targetNames: z.array(z.string().min(1)).max(32),
+    maxHops: z.number().int().positive().optional()
+  })
+)
+
 export const BotGroupMessageSchema = lazyZodSchema(() =>
   z.object({
     id: z.string().min(1),
@@ -124,6 +141,14 @@ export const BotGroupMessageSchema = lazyZodSchema(() =>
     handoffs: z.number().int().nonnegative().optional(),
     /** Woken by an `@Name` in the requester's reply. */
     mentioned: z.literal(true).optional(),
+    /** Terminal fan-in synthesis turn back to the dispatcher; automated outward hand-offs are locked. */
+    synthesis: z.literal(true).optional(),
+    /** Dispatcher turn operationId that fanned out this specialist branch for convergence tracking. */
+    fanoutParentOpId: z.string().min(1).optional(),
+    /** Specialist names whose settled branches fed this terminal synthesis turn. */
+    convergedFrom: z.array(z.string().min(1)).max(32).optional().catch(undefined),
+    /** Lightweight transparent notice when an automated mention hand-off was blocked; starts no turn. */
+    handoffNotice: BotGroupHandoffNoticeSchema.optional().catch(undefined),
     /** Legacy: the paused line older builds saved after a hand-off cap; it starts no turn. */
     pausedAfter: z.number().int().positive().optional(),
     /** A member's line for a change to its items made outside the room, such as the owner's answer: a
@@ -155,6 +180,8 @@ export const BotGroupMessageSchema = lazyZodSchema(() =>
   })
 )
 
+export type BotGroupHandoffNoticeReason = z.infer<typeof BotGroupHandoffNoticeReasonSchema>
+export type BotGroupHandoffNotice = z.infer<typeof BotGroupHandoffNoticeSchema>
 export type BotGroupRemoteAsk = z.infer<typeof BotGroupRemoteAskSchema>
 export type BotGroupTurn = z.infer<typeof BotGroupTurnSchema>
 export type BotGroupMessageImage = z.infer<typeof BotGroupMessageImageSchema>

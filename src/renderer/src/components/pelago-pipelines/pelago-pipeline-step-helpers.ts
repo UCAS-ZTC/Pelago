@@ -60,6 +60,26 @@ export type ComposerTopLevelNodeKind =
   | 'branch'
   | 'subpipeline'
   | 'remote_agent_step'
+  | 'sequence'
+
+export function collectAllPipelineNodeIds(node: PelagoPipelineNode): Set<string> {
+  const ids = new Set<string>()
+  const walk = (n: PelagoPipelineNode) => {
+    ids.add(n.id)
+    if (n.kind === 'sequence') {
+      n.steps.forEach(walk)
+    } else if (n.kind === 'parallel') {
+      n.branches.forEach(walk)
+    } else if (n.kind === 'loop') {
+      n.body.forEach(walk)
+    } else if (n.kind === 'branch') {
+      n.thenSteps.forEach(walk)
+      n.elseSteps?.forEach(walk)
+    }
+  }
+  walk(node)
+  return ids
+}
 
 export function createComposerTopLevelNode(
   kind: ComposerTopLevelNodeKind,
@@ -106,6 +126,14 @@ export function createComposerTopLevelNode(
       title: t('pelago.pipelines.newParallelTitle', 'Parallel Fan-Out'),
       joinPolicy: 'all',
       branches: [createDefaultAgentStep(1, '$chief', t), createDefaultAgentStep(2, '$chief', t)]
+    }
+  }
+  if (kind === 'sequence') {
+    return {
+      id: nextPelagoNodeId('seq'),
+      kind: 'sequence',
+      title: t('pelago.pipelines.newSequenceTitle', 'Step Sequence'),
+      steps: [createDefaultAgentStep(1, '$chief', t)]
     }
   }
   if (kind === 'loop') {

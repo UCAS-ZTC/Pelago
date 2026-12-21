@@ -3,17 +3,16 @@ import type {
   PelagoPipelineDefinition,
   PelagoPipelineRun
 } from '../../shared/ztc-bots/pelago-pipeline-contract'
+import {
+  MAX_PIPELINE_SLASH_NOTE_LEN,
+  parsePipelineRunArgs,
+  type ParsedPipelineRunArgs
+} from '../../shared/ztc-bots/pelago-pipeline-slash-parser'
 import { sanitizeImInlineText } from './im-bridge-command-format'
 import type { ImCommandResult } from './im-bridge-command-router'
 import type { ImSlashCommand } from './im-bridge-inbound-types'
 
-const MAX_IM_PIPELINE_ARGS = 20
-const MAX_IM_PIPELINE_ARG_VALUE_LEN = 2_000
-const MAX_IM_PIPELINE_RESUME_NOTE_LEN = 2_000
-const PIPELINE_ARG_KEY_RE = /^[A-Za-z_][A-Za-z0-9_.-]{0,63}$/
-const FORBIDDEN_ARG_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
-// Reject all C0/C1 Unicode control characters except `\t` and `\n`.
-const UNSAFE_ARG_CTRL_RE = /(?!\n|\t)\p{Cc}/u
+const MAX_IM_PIPELINE_RESUME_NOTE_LEN = MAX_PIPELINE_SLASH_NOTE_LEN
 
 export type ImPipelineCommandDeps = {
   listPipelines: () => Promise<readonly PelagoPipelineDefinition[]>
@@ -30,112 +29,11 @@ export type ImPipelineCommandDeps = {
   cancelRun: (runId: string) => Promise<PelagoPipelineRun | null>
 }
 
-export type ParsedImPipelineRunArgs =
-  | { ok: true; pipelineId: string; input: Record<string, string> }
-  | { ok: false; error: string }
-
-function scanQuotedValue(
-  raw: string,
-  start: number,
-  quote: '"' | "'"
-): { value: string; next: number } | null {
-  let out = ''
-  let i = start + 1
-  while (i < raw.length) {
-    const ch = raw[i]!
-    if (quote === '"' && ch === '\\' && i + 1 < raw.length) {
-      const esc = raw[i + 1]!
-      out += esc === 'n' ? '\n' : esc === 't' ? '\t' : esc
-      i += 2
-      continue
-    }
-    if (ch === quote) {
-      return { value: out, next: i + 1 }
-    }
-    out += ch
-    i += 1
-  }
-  return null
-}
+export type ParsedImPipelineRunArgs = ParsedPipelineRunArgs
 
 /** Parses `run <pipeline-id> [key=value ...]` supporting single/double-quoted values without regex backtracking. */
 export function parseImPipelineRunCommand(rawArgs: string): ParsedImPipelineRunArgs {
-  const trimmed = rawArgs.trim()
-  const afterRun = trimmed.replace(/^run\b/i, '').trim()
-  if (!afterRun) {
-    return { ok: false, error: 'Missing pipeline ID.' }
-  }
-  let idx = 0
-  while (idx < afterRun.length && !/\s/.test(afterRun[idx]!)) {
-    idx += 1
-  }
-  const pipelineId = afterRun.slice(0, idx).trim()
-  if (!pipelineId) {
-    return { ok: false, error: 'Missing pipeline ID.' }
-  }
-  const input: Record<string, string> = {}
-  let pairCount = 0
-  while (idx < afterRun.length) {
-    while (idx < afterRun.length && /\s/.test(afterRun[idx]!)) {
-      idx += 1
-    }
-    if (idx >= afterRun.length) {
-      break
-    }
-    const eqIdx = afterRun.indexOf('=', idx)
-    if (eqIdx <= idx) {
-      return {
-        ok: false,
-        error: 'Invalid argument syntax. Use `key=value` or `key="quoted value"`.'
-      }
-    }
-    const key = afterRun.slice(idx, eqIdx)
-    if (!PIPELINE_ARG_KEY_RE.test(key) || FORBIDDEN_ARG_KEYS.has(key)) {
-      return {
-        ok: false,
-        error: `Invalid input key "${sanitizeImInlineText(key, 32)}".`
-      }
-    }
-    pairCount += 1
-    if (pairCount > MAX_IM_PIPELINE_ARGS) {
-      return { ok: false, error: `Too many input arguments (max ${MAX_IM_PIPELINE_ARGS}).` }
-    }
-    idx = eqIdx + 1
-    let value = ''
-    if (idx < afterRun.length && (afterRun[idx] === '"' || afterRun[idx] === "'")) {
-      const scanned = scanQuotedValue(afterRun, idx, afterRun[idx] as '"' | "'")
-      if (!scanned) {
-        return { ok: false, error: `Unterminated quote in value for "${key}".` }
-      }
-      value = scanned.value
-      idx = scanned.next
-      if (idx < afterRun.length && !/\s/.test(afterRun[idx]!)) {
-        return { ok: false, error: `Unexpected characters after closing quote for "${key}".` }
-      }
-    } else {
-      const valStart = idx
-      while (idx < afterRun.length && !/\s/.test(afterRun[idx]!)) {
-        idx += 1
-      }
-      value = afterRun.slice(valStart, idx)
-    }
-    if (value.length > MAX_IM_PIPELINE_ARG_VALUE_LEN) {
-      return {
-        ok: false,
-        error: `Value for "${key}" exceeds ${MAX_IM_PIPELINE_ARG_VALUE_LEN} characters.`
-      }
-    }
-    if (UNSAFE_ARG_CTRL_RE.test(value)) {
-      return { ok: false, error: `Value for "${key}" contains unsupported control characters.` }
-    }
-    Object.defineProperty(input, key, {
-      value,
-      enumerable: true,
-      writable: true,
-      configurable: true
-    })
-  }
-  return { ok: true, pipelineId, input }
+  return parsePipelineRunArgs(rawArgs)
 }
 
 export async function handleImPipelineCommand(

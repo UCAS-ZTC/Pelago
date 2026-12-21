@@ -91,9 +91,10 @@ export function useZtcCards(options?: {
   const [error, setError] = useState<string | null>(null)
   const seqRef = useRef(0)
   const scope = JSON.stringify([hostId, envId, botId, includeShared, tag])
-  const [previousScope, setPreviousScope] = useState(scope)
-  if (previousScope !== scope) {
-    setPreviousScope(scope)
+  const stateKey = enabled ? scope : null
+  const [previousStateKey, setPreviousStateKey] = useState(stateKey)
+  if (previousStateKey !== stateKey) {
+    setPreviousStateKey(stateKey)
     setCards([])
     setError(null)
     setLoading(enabled)
@@ -160,15 +161,15 @@ export function useZtcCards(options?: {
 export function cardStatusDotClass(status: ZtcCardStatus): string {
   switch (status) {
     case 'ok':
-      return 'bg-ztc-chart-2'
+      return 'bg-status-success'
     case 'warn':
-      return 'bg-ztc-chart-3'
+      return 'bg-status-warning'
     case 'error':
       return 'bg-destructive'
     case 'info':
       return 'bg-primary'
     case 'running':
-      return 'bg-primary animate-pulse'
+      return 'bg-primary animate-pulse motion-reduce:animate-none'
     case 'neutral':
       return 'bg-muted-foreground/50'
   }

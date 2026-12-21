@@ -7,7 +7,12 @@ import type {
   RunRow,
   TaskRow
 } from '../../../../../orchestration/db/orchestration-records'
-import type { OrchestrationEntryCaller } from '../../../../../orchestration/addressing/orchestration-caller-identity'
+import {
+  sessionCallerOf,
+  type OrchestrationEntryCaller
+} from '../../../../../orchestration/addressing/orchestration-caller-identity'
+import { botOfSession } from '../../../../../../bots/bot-session-tabs'
+import { getStructuredAgentSessionHost } from '../../../../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { OrchestrationPartyIdentity as OrchestrationCallerIdentity } from '../../../../../../../shared/orchestration/mailbox/orchestration-party-identity'
 import { resolveDispatchCallerWorktreeId } from '../../orchestration-caller-workspace'
 import {
@@ -48,6 +53,7 @@ import {
 } from '../../../../../orchestration/workers/launch/worker-start-card'
 import { rebindReusedStructuredWorker } from '../../structured-workers/orchestration-structured-worker-session'
 import { placedWorkerParty, type WorkerFollowUp } from '../follow-up/worker-follow-up-placement'
+import { OrchestrationError } from '../../../../../orchestration/orchestration-error'
 
 export async function startLocalWorker(args: {
   params: WorkerStartInput
@@ -68,6 +74,8 @@ export async function startLocalWorker(args: {
   /** Set when a worker starts its own helper; the helper reports to this Dispatch. */
   helperCreator?: DispatchContextRow
   followUp?: WorkerFollowUp
+  /** True when invoked via bot CLI auth token so primary/main worktrees are never targeted directly. */
+  isBotCliCaller?: boolean
 }): Promise<unknown> {
   const { runtime, db, coordinator, callerSession, orchestrationMutation, followUp } = args
   const recordStart = prepareWorkerStartCard(runtime, callerSession)
@@ -112,6 +120,26 @@ export async function startLocalWorker(args: {
     await refuseUnmatchedWorkerSelector(targetLabel, () =>
       resolveExistingWorkerWorkspace(runtime, creationTarget, existingWorktree)
     )
+  const callerSessionIdForGuard = sessionCallerOf(callerSession)?.sessionId
+  const callerIsBot =
+    args.isBotCliCaller === true ||
+    Boolean(
+      callerSessionIdForGuard &&
+        runtime.bots &&
+        botOfSession(runtime.bots, callerSessionIdForGuard) !== null
+    )
+  if (callerIsBot && !createsWorktree && !followUp && resolvedWorktree) {
+    const existingInfo = await runtime
+      .showManagedWorktree?.(`id:${resolvedWorktree.id}`)
+      .catch(() => null)
+    if (existingInfo?.isMainWorktree) {
+      throw new OrchestrationError(
+        'permission_denied',
+        'Company employees cannot start a coding worker directly on a repository primary/main branch; use --worktree new-child or --worktree new-top-level. No effects were applied.',
+        { effectsApplied: false }
+      )
+    }
+  }
   if (terminal) {
     await assertExplicitWorkerUsable({
       runtime,
@@ -181,6 +209,19 @@ export async function startLocalWorker(args: {
     })
   }
   try {
+    const callerSessionId = sessionCallerOf(callerSession)?.sessionId
+    const callerBot =
+      callerSessionId && runtime.bots
+        ? (botOfSession(runtime.bots, callerSessionId) ??
+          (() => {
+            const callerPersonaId =
+              getStructuredAgentSessionHost()?.deps.store.getRecord(callerSessionId)?.personaBotId
+            return callerPersonaId
+              ? (runtime.bots.list().find((b) => b.id === callerPersonaId && !b.paused) ?? null)
+              : null
+          })())
+        : null
+    const spawningBotId = callerBot && !callerBot.paused ? callerBot.id : undefined
     placed = await placeWorkerAgent({
       runtime,
       db,
@@ -193,6 +234,8 @@ export async function startLocalWorker(args: {
       resolvedWorktree,
       mode,
       parentPermission: args.parentPermission,
+      createsWorktree,
+      ...(spawningBotId ? { spawningBotId } : {}),
       agent,
       launch,
       effects,

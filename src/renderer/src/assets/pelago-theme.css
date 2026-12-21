@@ -1,48 +1,50 @@
-/* Pelago v0.0.5 Signature Theme Overlay — Option A ("Archipelago")
- * Warm Paper Ivory (Light) + Deep Abyssal Slate (Dark) with Archipelago Teal / Indigo / Amber accents.
+/* Pelago Built-In Default Theme Overlay — Nebula Aura Light & Nebula Aura Violet.
+ * Adapted from Nebula Aura Theme (MIT, Luis Mauro Penholato) / Omni (MIT, Rocketseat); see NOTICE.
  * Loaded immediately after main.css so upstream main.css stays untouched; inline plugin theme variables
  * still take highest specificity, and `[data-pelago-theme='classic']` cleanly reverts to monochrome.
  */
 
 :root:not([data-pelago-theme='classic']) {
-  --background: #f9f8f5;
-  --editor-surface: #ffffff;
-  --foreground: #0f172a;
-  --card: #ffffff;
-  --card-foreground: #0f172a;
-  --popover: #ffffff;
-  --popover-foreground: #0f172a;
-  --floating-surface: rgba(255, 255, 255, 0.88);
-  --dialog-surface: rgba(255, 255, 255, 0.97);
-  --floating-border-default: rgb(15 23 42 / 0.11);
-  --menu-border-default: rgb(15 23 42 / 0.08);
-  --menu-separator-default: rgb(15 23 42 / 0.07);
+  --background: #f2f1f8;
+  --editor-surface: #f2f1f8;
+  --foreground: #2e2d3a;
+  --card: #faf9fd;
+  --card-foreground: #2e2d3a;
+  --popover: #faf9fd;
+  --popover-foreground: #2e2d3a;
+  --floating-surface: rgba(250, 249, 253, 0.9);
+  --dialog-surface: rgba(250, 249, 253, 0.98);
+  --floating-border-default: rgb(46 45 58 / 0.14);
+  --menu-border-default: rgb(46 45 58 / 0.09);
+  --menu-separator-default: rgb(46 45 58 / 0.08);
 
-  /* WCAG AA verified: #ffffff on #0b766c = 5.49:1 */
-  --primary: #0b766c;
+  /* WCAG AA verified: #ffffff on #7c3f9e = 6.86:1 */
+  --primary: #7c3f9e;
   --primary-foreground: #ffffff;
-  --secondary: #efede6;
-  --secondary-foreground: #1e293b;
-  --muted: #f1efe8;
-  --muted-foreground: #525e6f;
-  --accent: #e6f3f1;
-  --accent-foreground: #0b5e56;
-  --border: #e2ddd1;
-  --input: #dcd7ca;
-  --ring: #0d9488;
+  --secondary: #e0dcf0;
+  --secondary-foreground: #2e2d3a;
+  --muted: #e7e5f0;
+  --muted-foreground: #5a5473;
+  --accent: #eee6f2;
+  --accent-foreground: #61347b;
+  --border: #d7d6dd;
+  --input: #cfced6;
+  --ring: #9b59b6;
+  --text-link: #7c3f9e;
+  --theme-accent-foreground: #ffffff;
 
   --terminal-pane-locate: var(--primary);
-  --ai-action-accent: var(--chart-2);
+  --ai-action-accent: var(--chart-1);
   --unread: var(--primary);
   --unread-inverse: color-mix(in srgb, var(--primary) 75%, white);
   --activity-bell-dot: var(--primary);
 
-  --chart-1: #0d9488;
-  --chart-2: #4f46e5;
-  --chart-3: #c66a07;
-  --chart-4: #059669;
-  --chart-5: #e11d48;
-  /* Inherit --chart-1..5 dynamically so inline plugin themes (e.g. Nebula Aura) harmonize Pelago SVGs. */
+  --chart-1: #6b5bd4;
+  --chart-2: #176fa3;
+  --chart-3: #3d9a6e;
+  --chart-4: #9a8a2e;
+  --chart-5: #4a6fa5;
+  /* Inherit --chart-1..5 dynamically so inline plugin themes harmonize Pelago SVGs. */
   --ztc-chart-1: var(--chart-1);
   --ztc-chart-2: var(--chart-2);
   --ztc-chart-3: var(--chart-3);
@@ -50,66 +52,80 @@
   --ztc-chart-5: var(--chart-5);
   --ztc-chart-6: color-mix(in srgb, var(--chart-1) 55%, var(--chart-2));
 
-  --worktree-sidebar: #f1efe8;
-  --worktree-sidebar-foreground: #0f172a;
-  --worktree-sidebar-accent: #dfeeea;
-  --worktree-sidebar-accent-foreground: #0b5e56;
-  --worktree-sidebar-border: #e2ddd1;
-  --worktree-sidebar-section-divider: #d3cdbf;
-  --worktree-sidebar-ring: #0d9488;
+  --worktree-sidebar: #e5e3f0;
+  --worktree-sidebar-foreground: #2e2d3a;
+  --worktree-sidebar-accent: #eee6f2;
+  --worktree-sidebar-accent-foreground: #61347b;
+  --worktree-sidebar-border: #d7d6dd;
+  --worktree-sidebar-section-divider: #c7c6ce;
+  --worktree-sidebar-ring: #9b59b6;
 
-  --sidebar: #eeebe3;
-  --sidebar-foreground: #0f172a;
-  --sidebar-primary: #0b766c;
+  --sidebar: #e5e3f0;
+  --sidebar-foreground: #2e2d3a;
+  --sidebar-primary: #7c3f9e;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #e6f3f1;
-  --sidebar-accent-foreground: #0b5e56;
-  --sidebar-border: #e2ddd1;
-  --sidebar-ring: #0d9488;
+  --sidebar-accent: #eee6f2;
+  --sidebar-accent-foreground: #61347b;
+  --sidebar-border: #d7d6dd;
+  --sidebar-ring: #9b59b6;
 
-  --split-divider: #9aa3af;
+  --tab-bar: #e5e3f0;
+  --tab-active: #f2f1f8;
+  --tab-active-foreground: #2e2d3a;
+  --tab-active-indicator: #7c3f9e;
+  --tab-inactive: #e5e3f0;
+  --tab-inactive-foreground: #5a5473;
+
+  --git-decoration-added: #257a52;
+  --git-decoration-modified: #176fa3;
+  --git-decoration-deleted: #c04a5a;
+  --git-decoration-untracked: #257a52;
+
+  --split-divider: #868299;
   --split-divider-hover: var(--primary);
   --tab-contrast-mix: 6%;
 }
 
 :root.dark:not([data-pelago-theme='classic']) {
-  --background: #101822;
-  --editor-surface: #101822;
-  --foreground: #ecf2f8;
-  --card: #15202d;
-  --card-foreground: #ecf2f8;
-  --popover: #182534;
-  --popover-foreground: #ecf2f8;
-  --floating-surface: rgba(11, 17, 23, 0.86);
-  --dialog-surface: rgba(18, 28, 38, 0.96);
-  --floating-border-default: rgb(148 184 214 / 0.16);
-  --menu-border-default: rgb(148 184 214 / 0.12);
-  --menu-separator-default: rgb(148 184 214 / 0.12);
+  --background: #171320;
+  --editor-surface: #171320;
+  --foreground: #e8e4f0;
+  --card: #1f1a2e;
+  --card-foreground: #e8e4f0;
+  --popover: #241e35;
+  --popover-foreground: #e8e4f0;
+  --floating-surface: rgba(36, 30, 53, 0.9);
+  --dialog-surface: rgba(36, 30, 53, 0.97);
+  --floating-border-default: rgb(232 228 240 / 0.16);
+  --menu-border-default: rgb(232 228 240 / 0.12);
+  --menu-separator-default: rgb(232 228 240 / 0.12);
 
-  /* WCAG AAA verified: #052623 on #2dd4bf = 8.63:1 */
-  --primary: #2dd4bf;
-  --primary-foreground: #052623;
-  --secondary: #1a2634;
-  --secondary-foreground: #e2ebf3;
-  --muted: #17222e;
-  --muted-foreground: #93a4b8;
-  --accent: #183038;
-  --accent-foreground: #e6f9f6;
-  --border: rgb(148 184 214 / 0.12);
-  --input: rgb(148 184 214 / 0.2);
-  --ring: #2dd4bf;
+  /* WCAG AA verified: #12101c on #e06baa = 6.14:1 */
+  --primary: #e06baa;
+  --primary-foreground: #12101c;
+  --secondary: #312a47;
+  --secondary-foreground: #e8e4f0;
+  --muted: #1c1728;
+  --muted-foreground: #a696c9;
+  --accent: #372135;
+  --accent-foreground: #f6d6e7;
+  --border: #3d3945;
+  --input: #413d4a;
+  --ring: #e06baa;
+  --text-link: #e06baa;
+  --theme-accent-foreground: #12101c;
 
   --terminal-pane-locate: var(--primary);
-  --ai-action-accent: var(--chart-2);
+  --ai-action-accent: var(--chart-1);
   --unread: var(--primary);
   --unread-inverse: var(--primary);
   --activity-bell-dot: var(--primary);
 
-  --chart-1: #2dd4bf;
-  --chart-2: #818cf8;
-  --chart-3: #fbbf24;
-  --chart-4: #34d399;
-  --chart-5: #fb7185;
+  --chart-1: #a78bfa;
+  --chart-2: #8ae8dc;
+  --chart-3: #6ee7a8;
+  --chart-4: #e8dc78;
+  --chart-5: #67cfe9;
   --ztc-chart-1: var(--chart-1);
   --ztc-chart-2: var(--chart-2);
   --ztc-chart-3: var(--chart-3);
@@ -117,24 +133,37 @@
   --ztc-chart-5: var(--chart-5);
   --ztc-chart-6: color-mix(in srgb, var(--chart-1) 55%, var(--chart-2));
 
-  --worktree-sidebar: #0f1720;
-  --worktree-sidebar-foreground: #e6eef6;
-  --worktree-sidebar-accent: #162d35;
-  --worktree-sidebar-accent-foreground: #99f6e4;
-  --worktree-sidebar-border: rgb(148 184 214 / 0.11);
-  --worktree-sidebar-section-divider: rgb(148 184 214 / 0.18);
-  --worktree-sidebar-ring: #2dd4bf;
+  --worktree-sidebar: #12101c;
+  --worktree-sidebar-foreground: #e8e4f0;
+  --worktree-sidebar-accent: #372135;
+  --worktree-sidebar-accent-foreground: #f6d6e7;
+  --worktree-sidebar-border: #3d3945;
+  --worktree-sidebar-section-divider: #45414e;
+  --worktree-sidebar-ring: #e06baa;
 
-  --sidebar: #0b1118;
-  --sidebar-foreground: #e6eef6;
-  --sidebar-primary: #2dd4bf;
-  --sidebar-primary-foreground: #052623;
-  --sidebar-accent: #162d35;
-  --sidebar-accent-foreground: #99f6e4;
-  --sidebar-border: rgb(148 184 214 / 0.11);
-  --sidebar-ring: #2dd4bf;
+  --sidebar: #12101c;
+  --sidebar-foreground: #e8e4f0;
+  --sidebar-primary: #e06baa;
+  --sidebar-primary-foreground: #12101c;
+  --sidebar-accent: #372135;
+  --sidebar-accent-foreground: #f6d6e7;
+  --sidebar-border: #3d3945;
+  --sidebar-ring: #e06baa;
 
-  --split-divider: #3b4f64;
+  --tab-bar: #12101c;
+  --tab-active: #171320;
+  --tab-active-foreground: #e8e4f0;
+  --tab-active-indicator: #e06baa;
+  --tab-inactive: #12101c;
+  --tab-inactive-foreground: #a696c9;
+
+  --git-decoration-added: #6ee7a8;
+  --git-decoration-modified: #67cfe9;
+  --git-decoration-deleted: #f07188;
+  --git-decoration-untracked: #6ee7a8;
+
+  /* >= 3.2:1 against --card (#1f1a2e) */
+  --split-divider: #73668c;
   --split-divider-hover: var(--primary);
   --tab-contrast-mix: 11%;
 }

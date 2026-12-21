@@ -9,11 +9,13 @@ import {
   PelagoPipelineRunStartParams,
   PelagoPipelineRunsListParams
 } from '../../../../shared/ztc-bots/pelago-pipeline-rpc-params'
+import { assertBotAuthorizedForPipelineRun } from '../../../bots/pelago-pipelines/pelago-pipeline-bot-auth'
 import { analyzePipelineSecurityScope } from '../../../bots/pelago-pipelines/pelago-pipeline-security-scope'
 import { readZtcSharedDefaults } from '../../../bots/ztc-shared/ztc-shared-defaults-and-skills'
 import { defineMethod, InvalidArgumentError } from '../core'
 import { resolveRunCallerProvenance } from './pelago-pipeline-caller-provenance'
 import { PELAGO_PIPELINE_EVAL_METHODS } from './pelago-pipeline-eval-methods'
+import { redactRunForBotCaller, redactStepsForBotCaller } from './pelago-pipeline-run-redaction'
 
 export const PELAGO_PIPELINE_RUN_METHODS = [
   defineMethod({
@@ -39,35 +41,41 @@ export const PELAGO_PIPELINE_RUN_METHODS = [
         }
       }
 
+      let botCanManageEventRules = false
       if (!caller.isOwner) {
-        if (params.modelOverrides && params.modelOverrides.length > 0) {
-          throw new InvalidArgumentError('Only the owner can pass modelOverrides to pipeline runs.')
-        }
-        if (
-          scope &&
-          (scope.hasShell ||
-            scope.hasWriteFile ||
-            scope.hasIm ||
-            scope.hasSharedSink ||
-            scope.hasRemote ||
-            scope.unresolvedChildIds.length > 0)
-        ) {
-          const defaults = await readZtcSharedDefaults().catch(() => null)
-          const policy = defaults?.governancePolicy ?? 'balanced'
-          const auth = caller.callerBot ? effectiveBotAuthority(caller.callerBot, policy) : null
-          if (!caller.actsForOwner || !auth?.manageEventRules) {
-            throw new InvalidArgumentError(
-              'Pipelines with shell gates, IM/shared sinks, or remote A2A steps require owner authorization.'
-            )
-          }
+        const [defaults, departments] = await Promise.all([
+          readZtcSharedDefaults().catch(() => null),
+          context.runtime.pelagoOrg.listDepartments().catch(() => [])
+        ])
+        const activeInPipelineSession = caller.verifiedSessionId
+          ? Boolean(context.runtime.pelagoPipelines.hasActivePipelinesForSession(caller.verifiedSessionId))
+          : false
+        try {
+          botCanManageEventRules = assertBotAuthorizedForPipelineRun({
+            callerBot: caller.callerBot,
+            actsForOwner: caller.actsForOwner,
+            def,
+            scope,
+            worktreeId: params.worktreeId,
+            hasModelOverrides: Boolean(params.modelOverrides && params.modelOverrides.length > 0),
+            activeInPipelineSession,
+            policy: defaults?.governancePolicy ?? 'approval',
+            bots: context.runtime.bots.list(),
+            departments
+          }).botCanManageEventRules
+        } catch (error) {
+          throw new InvalidArgumentError(error instanceof Error ? error.message : String(error))
         }
       }
 
       try {
+        const canInheritDefaultWs = caller.isOwner || botCanManageEventRules
+        const effectiveWorktreeId =
+          params.worktreeId ?? (canInheritDefaultWs ? (def?.defaultWorktreeId ?? null) : null)
         const run = await context.runtime.pelagoPipelines.engine.startRun({
           pipelineId: params.pipelineId,
           input: params.input ?? {},
-          worktreeId: params.worktreeId ?? null,
+          worktreeId: effectiveWorktreeId,
           triggerKind: caller.isOwner ? 'owner' : 'bot',
           provenance: caller.provenance,
           actsForOwner: caller.actsForOwner,
@@ -75,7 +83,7 @@ export const PELAGO_PIPELINE_RUN_METHODS = [
           dryRunSinks: params.dryRunSinks === true,
           modelOverrides: caller.isOwner ? (params.modelOverrides ?? []) : []
         })
-        return { run }
+        return { run: caller.isOwner ? run : redactRunForBotCaller(run, botCanManageEventRules) }
       } catch (error) {
         throw new InvalidArgumentError(error instanceof Error ? error.message : String(error))
       }
@@ -96,15 +104,23 @@ export const PELAGO_PIPELINE_RUN_METHODS = [
       if (caller.isOwner) {
         return context.runtime.pelagoPipelines.listRunsPage(filter)
       }
+      if (!caller.actsForOwner) {
+        return { runs: [] }
+      }
+      const defaults = await readZtcSharedDefaults().catch(() => null)
+      const canSeeSecrets = Boolean(
+        caller.callerBot &&
+          effectiveBotAuthority(caller.callerBot, defaults?.governancePolicy ?? 'approval').manageEventRules
+      )
       // The unfiltered total must not be exposed to callers with scoped visibility.
       const runs = await context.runtime.pelagoPipelines.listRuns(filter)
       const activeStep = caller.verifiedSessionId
         ? await context.runtime.pelagoPipelines.findActiveStepBySession(caller.verifiedSessionId)
         : null
       return {
-        runs: runs.filter(
-          (r) => r.initiatedByBotId === caller.callerBotId || r.runId === activeStep?.runId
-        )
+        runs: runs
+          .filter((r) => r.initiatedByBotId === caller.callerBotId || r.runId === activeStep?.runId)
+          .map((r) => redactRunForBotCaller(r, canSeeSecrets))
       }
     }
   }),
@@ -120,12 +136,17 @@ export const PELAGO_PIPELINE_RUN_METHODS = [
       if (!run) {
         return { run: null, steps: [], trajectory: [], artifacts: [] }
       }
-      if (!caller.isOwner && run.initiatedByBotId !== caller.callerBotId) {
-        const activeInRun = caller.verifiedSessionId
-          ? await host.isSessionActiveInPipelineRun(caller.verifiedSessionId, run.runId)
-          : false
-        if (!activeInRun) {
+      if (!caller.isOwner) {
+        if (!caller.actsForOwner) {
           return { run: null, steps: [], trajectory: [], artifacts: [] }
+        }
+        if (run.initiatedByBotId !== caller.callerBotId) {
+          const activeInRun = caller.verifiedSessionId
+            ? await host.isSessionActiveInPipelineRun(caller.verifiedSessionId, run.runId)
+            : false
+          if (!activeInRun) {
+            return { run: null, steps: [], trajectory: [], artifacts: [] }
+          }
         }
       }
       const [steps, trajectory, artifacts] = await Promise.all([
@@ -135,7 +156,20 @@ export const PELAGO_PIPELINE_RUN_METHODS = [
           ? context.runtime.pelagoArtifacts.getManySummaries(run.artifactIds).catch(() => [])
           : Promise.resolve([])
       ])
-      return { run, steps, trajectory, artifacts }
+      if (caller.isOwner) {
+        return { run, steps, trajectory, artifacts }
+      }
+      const defaults = await readZtcSharedDefaults().catch(() => null)
+      const canSeeAll = Boolean(
+        caller.callerBot &&
+          effectiveBotAuthority(caller.callerBot, defaults?.governancePolicy ?? 'approval').manageEventRules
+      )
+      return {
+        run: redactRunForBotCaller(run, canSeeAll),
+        steps: redactStepsForBotCaller(steps, caller.callerBotId, canSeeAll),
+        trajectory: canSeeAll ? trajectory : [],
+        artifacts
+      }
     }
   }),
 

@@ -135,7 +135,7 @@ export function PelagoProposalsAndAuditCard({
       <CardHeader>
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
-            <ShieldQuestion className="size-4 shrink-0 text-ztc-chart-3" aria-hidden />
+            <ShieldQuestion className="size-4 shrink-0 text-status-warning-text" aria-hidden />
             <div className="min-w-0">
               <CardTitle>{t('ztc.org.proposals.title', 'Pending Owner Approvals')}</CardTitle>
               <CardDescription>
@@ -150,7 +150,7 @@ export function PelagoProposalsAndAuditCard({
         </div>
       </CardHeader>
       <CardContent>
-        <div className="scrollbar-sleek flex max-h-96 flex-col gap-2 overflow-y-auto">
+        <div className="scrollbar-sleek flex min-w-0 max-h-96 flex-col gap-2 overflow-x-hidden overflow-y-auto">
           {proposals.length === 0 ? (
             <p className="py-3 text-center text-xs text-muted-foreground">
               {t('ztc.org.proposals.empty', 'No pending proposals awaiting your approval.')}

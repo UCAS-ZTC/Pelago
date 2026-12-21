@@ -17,6 +17,7 @@ export function assertValidStructuredCreateIntentArgs(args: {
   options?: unknown
   optionsMode?: unknown
   modelFabric?: ModelFabricSelectionRef | null
+  personaBotId?: string
   atRest?: boolean
 }): void {
   if (
@@ -25,6 +26,7 @@ export function assertValidStructuredCreateIntentArgs(args: {
         args.options ||
         args.optionsMode ||
         args.modelFabric !== undefined ||
+        args.personaBotId !== undefined ||
         args.atRest !== true)) ||
     (args.modelFabric && !isManagedModelFabricAgent(args.agent))
   ) {
@@ -68,6 +70,7 @@ export function structuredAgentSessionCreateIntentFingerprint(params: {
   optionsMode?: 'replace-model-selection'
   options?: Readonly<Record<string, string>>
   modelFabric?: ModelFabricSelectionRef | null
+  personaBotId?: string
   userConversationName?: string
 }): string {
   return computeAgentSessionPayloadFingerprint({
@@ -83,6 +86,7 @@ export function structuredAgentSessionCreateIntentFingerprint(params: {
       optionsMode: params.optionsMode,
       options: params.options,
       ...(params.modelFabric !== undefined ? { modelFabric: params.modelFabric } : {}),
+      ...(params.personaBotId !== undefined ? { personaBotId: params.personaBotId } : {}),
       userConversationName: params.userConversationName
     }
   })

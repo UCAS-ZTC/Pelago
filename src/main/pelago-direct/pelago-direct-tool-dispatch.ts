@@ -21,7 +21,10 @@ import {
   buildDirectLlmToolText,
   scrubDirectToolText
 } from './pelago-direct-output-sanitizer'
-import type { DirectReadSandboxOptions } from './pelago-direct-path-sandbox'
+import type {
+  DirectReadSandboxOptions,
+  DirectWriteSandboxOptions
+} from './pelago-direct-path-sandbox'
 import type { PelagoDirectPromptRegistry } from './pelago-direct-prompt-registry'
 import type { PelagoDirectEventSink, PendingDirectToolCall } from './pelago-direct-stream-iteration'
 import {
@@ -29,18 +32,27 @@ import {
   type PelagoDirectInteractionMode,
   type PelagoDirectPermissionMode
 } from './pelago-direct-tool-definitions'
+import { executeDirectCollabTool } from './pelago-direct-collab-executor'
+import { isPelagoDirectCollabToolName } from './pelago-direct-collab-tool-defs'
+import type { PelagoDirectCollabServices } from './pelago-direct-collab-types'
 import { classifyDirectToolPolicy } from './pelago-direct-tool-policy'
+import { resolveAllowedExternalWritePath } from './pelago-direct-writable-allowlist'
 import {
   executeDirectAskUserQuestion,
   requestDirectToolApproval
 } from './pelago-direct-tool-prompts'
 import { executeDirectSandboxedTool } from './pelago-direct-tool-runner'
 
-export type DirectToolDispatchContext = DirectReadSandboxOptions & {
+export type DirectToolDispatchContext = DirectReadSandboxOptions &
+  DirectWriteSandboxOptions & {
   sessionId: string
   agent: BotAgent
   botId?: string
+  initialBotId?: string | null
+  isBotHomeSession?: boolean
+  isStructuredWorkerSession?: boolean
   actsForOwner?: boolean
+  pelagoDirectCollab?: PelagoDirectCollabServices
   worktreeId?: string | null
   spawnToken?: string
   botToolsToken?: string
@@ -134,14 +146,34 @@ export async function dispatchDirectToolCall(
     return makeToolResult(call, errText, true, ctx.secrets)
   }
 
+  const isBotSession = ctx.isBotHomeSession === true
+  let isAuthorizedSharedDeliverableWrite = false
+  if (
+    (call.name === 'write_file' || call.name === 'edit_file') &&
+    isBotSession &&
+    ctx.actsForOwner === true &&
+    ctx.writableAllowedDirs &&
+    ctx.writableAllowedDirs.length > 0 &&
+    typeof parsed.value.path === 'string' &&
+    parsed.value.path.trim().length > 0
+  ) {
+    isAuthorizedSharedDeliverableWrite =
+      (await resolveAllowedExternalWritePath(parsed.value.path.trim(), {
+        writableAllowedDirs: ctx.writableAllowedDirs
+      }).catch(() => null)) !== null
+  }
+
   const verdict = classifyDirectToolPolicy(call.name, parsed.value, {
     permissionMode: ctx.permissionMode,
     interactionMode: ctx.interactionMode,
     readOnlyMode: ctx.readOnlyMode,
     alwaysAllowed: ctx.alwaysAllowed,
     mcpToolMeta: ctx.mcpToolMeta,
-    isBotSession: Boolean(ctx.botId),
-    actsForOwner: ctx.actsForOwner
+    isBotSession,
+    isStructuredWorkerSession: ctx.isStructuredWorkerSession === true,
+    actsForOwner: ctx.actsForOwner,
+    hasCollabServices: Boolean(ctx.pelagoDirectCollab),
+    isAuthorizedSharedDeliverableWrite
   })
   if (verdict.decision === 'deny') {
     emitToolRow('failed', verdict.reason)
@@ -194,6 +226,21 @@ export async function dispatchDirectToolCall(
         mcpOut.text
       )
       return makeToolResult(call, fenced, mcpOut.isError, ctx.secrets)
+    }
+
+    if (isPelagoDirectCollabToolName(call.name)) {
+      const collabOut = await executeDirectCollabTool(call.name, parsed.value, {
+        sessionId: ctx.sessionId,
+        initialBotId: ctx.initialBotId ?? null,
+        services: ctx.pelagoDirectCollab,
+        secrets: ctx.secrets
+      })
+      if (ctx.signal.aborted) {
+        emitToolRow('failed', collabOut.text || 'Collaboration tool call interrupted.', 'interrupted')
+        return { kind: 'interrupted' }
+      }
+      emitToolRow(collabOut.isError ? 'failed' : 'completed', collabOut.text)
+      return makeToolResult(call, collabOut.text, collabOut.isError, ctx.secrets)
     }
 
     if (!isPelagoDirectToolName(call.name) || call.name === 'ask_user_question') {

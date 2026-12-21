@@ -10,12 +10,16 @@ import { runtimeBotGroups } from '../../../bots/bot-group-runtime'
 import { generatePelagoDepartmentCharter } from '../../../bots/pelago-org/pelago-department-charter-ai'
 import {
   readPelagoDepartmentMemory,
+  withPelagoDepartmentMemoryLock,
   writePelagoDepartmentMemory
 } from '../../../bots/pelago-org/pelago-department-memory'
 import { authorizePelagoGovernance } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { defineMethod, InvalidArgumentError } from '../core'
+import { getContextBotCliAuth } from '../server/bot-cli-auth-tokens'
 import { localDesktopOwnerOnly } from './bots-caller-gates'
+import { collectAuthorizedDepartmentsForDeliverables } from '../../../bots/pelago-shared-deliverables'
+import { resolveBotForZtcEventSession } from '../../../bots/ztc-events/ztc-event-producers'
 
 export type DeptGate = Awaited<ReturnType<typeof authorizePelagoGovernance>>
 export type BotDeptGate = Extract<DeptGate, { actorKind: 'bot' }>
@@ -132,6 +136,26 @@ export const PELAGO_DEPARTMENT_AUX_METHODS = [
       if (!(await context.runtime.pelagoOrg.getDepartment(params.deptId))) {
         throw new InvalidArgumentError(`Department not found: ${params.deptId}`)
       }
+      const botCliAuth = getContextBotCliAuth(context)
+      if (botCliAuth !== null) {
+        const callerBot =
+          botCliAuth.kind === 'session'
+            ? resolveBotForZtcEventSession(
+                context.runtime,
+                botCliAuth.sessionId,
+                context.pairedDeviceId
+              )
+            : null
+        const departments = await context.runtime.pelagoOrg.listDepartments().catch(() => [])
+        const authorized = callerBot
+          ? collectAuthorizedDepartmentsForDeliverables(callerBot, departments)
+          : []
+        if (!authorized.some((dept) => dept.deptId === params.deptId)) {
+          throw new InvalidArgumentError(
+            `Not authorized to read department MEMORY.md for ${params.deptId}.`
+          )
+        }
+      }
       return { deptId: params.deptId, text: await readPelagoDepartmentMemory(params.deptId) }
     }
   }),
@@ -160,19 +184,21 @@ export const PELAGO_DEPARTMENT_AUX_METHODS = [
           { deptId: params.deptId, text: params.text }
         )
       }
-      const prev = await readPelagoDepartmentMemory(params.deptId)
-      const text = await writePelagoDepartmentMemory(params.deptId, params.text)
-      await recordDepartmentAudit(
-        context.runtime,
-        gate,
-        'department.memory.set',
-        params.deptId,
-        `Updated department MEMORY.md for "${dept.name}"`,
-        params.reason,
-        { deptId: params.deptId, text: prev },
-        { deptId: params.deptId, text }
-      )
-      return { deptId: params.deptId, text }
+      return withPelagoDepartmentMemoryLock(params.deptId, async () => {
+        const prev = await readPelagoDepartmentMemory(params.deptId)
+        const text = await writePelagoDepartmentMemory(params.deptId, params.text)
+        await recordDepartmentAudit(
+          context.runtime,
+          gate,
+          'department.memory.set',
+          params.deptId,
+          `Updated department MEMORY.md for "${dept.name}"`,
+          params.reason,
+          { deptId: params.deptId, text: prev },
+          { deptId: params.deptId, text }
+        )
+        return { deptId: params.deptId, text }
+      })
     }
   }),
 

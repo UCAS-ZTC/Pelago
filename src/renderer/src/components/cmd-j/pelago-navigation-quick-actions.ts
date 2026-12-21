@@ -29,6 +29,7 @@ import {
 import { switchPelagoWorkspaceTier } from '@/pelago-shell/pelago-mode-workspace-memory'
 import { useAppStore } from '@/store/index'
 import { getPelagoExperienceModeQuickActions } from './pelago-experience-mode-quick-actions'
+import { getPelagoWorkspaceQuickActions } from './pelago-workspace-quick-actions'
 import type { CmdJQuickAction } from './quick-actions'
 
 type StoreState = ReturnType<typeof useAppStore.getState>
@@ -76,6 +77,7 @@ export function getPelagoNavigationQuickActions(): CmdJQuickAction[] {
   const webClient = isWebClientLocation()
   const nav = (fn: (state: StoreState) => void) => () => navigatePelago(fn)
   return [
+    ...getPelagoWorkspaceQuickActions(),
     makeAction(
       'pelago-open-home',
       'ztc.cmdJ.openHomeTitle',

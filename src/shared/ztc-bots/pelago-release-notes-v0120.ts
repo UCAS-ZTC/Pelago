@@ -8,7 +8,7 @@ export const PELAGO_V0120_RELEASE_NOTE: PelagoReleaseNoteEntry = {
   titleZh: '用户视角全链路深度修复、代理与溯源加固及工程模式全面打磨',
   titleZhHant: '使用者視角全鏈路深度修復、代理與溯源加固及工程模式全面打磨',
   descriptionEn:
-    'Closes every non-mobile defect found by a 7-agent user-perspective audit and two independent cross-reviews: unlocks local non-image attachments and Chinese governed delegation in Pelago Direct, fixes 429 failover, reasoning-model switches and per-turn Shared Brain refresh, wires system proxy across Model Fabric/IM/A2A, restores packaged PDF CMaps and bidirectional grounding, repairs SOP parallel/resume/Eval, closes Engineering Mode zero-CLI and shortcut gaps, and completes 100% zh/zh-Hant coverage.',
+    'Closes every non-mobile defect found by a 7-agent user-perspective audit and two independent cross-reviews: unlocks local non-image attachments and Chinese governed delegation in Pelago Direct, fixes 429 failover, reasoning-model switches and per-turn Shared Brain refresh, wires system proxy across Model Routing Center/IM/A2A, restores packaged PDF CMaps and bidirectional grounding, repairs SOP parallel/resume/Eval, closes Engineering Mode zero-CLI and shortcut gaps, and completes 100% zh/zh-Hant coverage.',
   descriptionZh:
     '闭环修复 7 路用户视角深度审计及 2 路独立交叉审核发现的全部非移动端缺陷：打通 Pelago Direct 本机非图片附件与中文委派放行，修复 429 跨商容灾、推理切模与每轮共享大脑刷新，全链路接入系统代理，恢复打包版中文 PDF CMap 与双向溯源拦截，修复 SOP 并行/续跑/换模评估，补齐工程模式零 CLI 与快捷键闭环，并实现全仓简繁中文 100% 覆盖。',
   descriptionZhHant:
@@ -16,9 +16,9 @@ export const PELAGO_V0120_RELEASE_NOTE: PelagoReleaseNoteEntry = {
   releaseNotesUrl: `${PELAGO_RELEASES_URL}/tag/v0.1.20`,
   highlights: [
     {
-      titleEn: 'Pelago Direct, Model Fabric, Proxy & FinOps Closure',
-      titleZh: 'Pelago Direct、Model Fabric、系统代理与 FinOps 闭环',
-      titleZhHant: 'Pelago Direct、Model Fabric、系統代理與 FinOps 閉環',
+      titleEn: 'Pelago Direct, Model Routing Center, Proxy & FinOps Closure',
+      titleZh: 'Pelago Direct、模型路由中心、系统代理与 FinOps 闭环',
+      titleZhHant: 'Pelago Direct、模型路由中心、系統代理與 FinOps 閉環',
       summaryEn:
         'Owner-attached local PDF/Office/CSV files work read-only with strict sandbox & anti-escalation guards; Chinese bot report/delegation commands no longer deadlock; 429 failover, sticky effort cleanup, per-turn Shared Brain refresh, system proxy routing, 401/403 key rotation, aborted-stream billing, Model Hub overrides and cacheReadTokens stats are all fixed.',
       summaryZh:

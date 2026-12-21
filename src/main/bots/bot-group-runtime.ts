@@ -24,12 +24,19 @@ import {
   updateBotGroup
 } from './bot-group-membership'
 import {
+  reconcileStartupFanoutConvergence,
+  reserveConvergenceForPausedBot,
+  settleFailedGroupSessionTurn
+} from './bot-group-convergence'
+import {
   assertGroupQueuedMessageAllowed,
+  deliverTurn,
   readBotGroup,
   resumePendingGroupDeliveries,
   sendBotGroupMessage,
   type SendBotGroupMessageOptions
 } from './bot-group-delivery'
+import { handOffGroupMentions, noteGroupTurnMailed } from './bot-group-mention-handoffs'
 import { stopBotGroup } from './bot-group-stop'
 import { renameBotGroupThread } from './bot-group-thread-rename'
 import { pausedBotChatHoldsMail } from './bot-paused-mail'
@@ -44,7 +51,6 @@ import {
 } from './bot-group-peer-requests'
 import type { MessageRow } from '../runtime/orchestration/db/orchestration-records'
 import { groupAnswerTurn, saveGroupPeerAnswer } from './bot-group-peer-answer'
-import { noteGroupTurnMailed } from './bot-group-mention-handoffs'
 import { botGroupRoomChat } from './bot-group-automation-run'
 import { nameBotGroupMemberChats } from './bot-group-member-chat-names'
 import type { BotChatLookup } from '../runtime/integrations/automations/runtime-automation-target'
@@ -147,6 +153,41 @@ export function assertNotBotGroupHomeFolderWorkspace(
   }
 }
 
+/** Handles provider/runtime failure on a bot-group session by recording error & settling pending fan-out convergence. */
+export async function settleBotGroupFailedRequest(
+  runtime: OrcaRuntimeService,
+  sessionId: string,
+  errorText: string
+): Promise<void> {
+  if (!isBotGroupMemberSession(sessionId)) {
+    return
+  }
+  const groups = runtimeBotGroups(runtime)
+  const synthesis = await settleFailedGroupSessionTurn(groups, sessionId, errorText)
+  if (synthesis) {
+    for (const turn of synthesis.turns) {
+      void deliverTurn(groups, synthesis, turn)
+    }
+  }
+}
+
+/** Converges any active War Room fan-outs waiting on a bot that was just paused. */
+export async function settleBotGroupPausedBot(
+  runtime: OrcaRuntimeService,
+  botId: string
+): Promise<void> {
+  if (!runtime.bots.enabled()) {
+    return
+  }
+  const groups = runtimeBotGroups(runtime)
+  const syntheses = await reserveConvergenceForPausedBot(groups, botId)
+  for (const synthesis of syntheses) {
+    for (const turn of synthesis.turns) {
+      void deliverTurn(groups, synthesis, turn)
+    }
+  }
+}
+
 export function startBotGroupsSoon(runtime: OrcaRuntimeService, isCurrent: () => boolean): void {
   setTimeout(() => {
     // A database closed before this ran (shutdown, tests) has nothing left to start.
@@ -161,6 +202,13 @@ export function startBotGroupsSoon(runtime: OrcaRuntimeService, isCurrent: () =>
         void migrateBotGroupHomes(groups)
           .catch(warn)
           .then(() => groups.resumePending())
+          .catch(warn)
+          .then(() =>
+            reconcileStartupFanoutConvergence(groups, isCurrent, {
+              handOff: (message, turn, reply) => handOffGroupMentions(groups, message, turn, reply),
+              deliver: (message, turn) => deliverTurn(groups, message, turn)
+            })
+          )
           .catch(warn)
           // Chats made before member chats were named after their room.
           .then(() => nameBotGroupMemberChats(groups, undefined, { kept: true }))

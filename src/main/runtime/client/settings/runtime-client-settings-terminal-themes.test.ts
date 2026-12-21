@@ -55,7 +55,7 @@ describe('host terminal theme settings over settings.get / settings.update', () 
       terminalThemeLight: DEFAULT_TERMINAL_THEME_LIGHT,
       terminalUseSeparateLightTheme: true
     })
-    expect(readMobileTheme()?.theme.background).toBe('#282c34')
+    expect(readMobileTheme()?.theme.background).toBe('#171320')
 
     const parsed = SettingsUpdate.parse({
       terminalThemeDark: 'Dracula',

@@ -164,6 +164,7 @@ export function buildA2aReadOnlyBriefRoot(
         title: t('pelago.pipelines.bp.a2aReadOnly.draftTitle', 'Synthesize Read-Only Structured Brief'),
         botTarget: roles.analyst ?? '$chief',
         executionMode: 'direct_http',
+        personaMode: 'stateless',
         tier: 'economy',
         outputMode: 'json',
         outputKey: 'brief',

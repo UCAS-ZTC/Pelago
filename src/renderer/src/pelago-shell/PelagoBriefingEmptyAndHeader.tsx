@@ -86,19 +86,19 @@ export function PelagoBriefingHeader({
           : 'flex flex-wrap items-end justify-between gap-3'
       }
     >
-      <div className="space-y-0.5">
+      <div className="min-w-0 space-y-0.5">
         <h2
           className={
             centered
-              ? 'text-xl font-semibold tracking-tight text-foreground'
-              : 'text-lg font-semibold tracking-tight text-foreground'
+              ? 'break-words text-xl font-semibold tracking-tight text-foreground'
+              : 'break-words text-lg font-semibold tracking-tight text-foreground'
           }
         >
           {t(greeting.key, greeting.fallback, { name: founder.label })}
         </h2>
         <p className="text-xs text-muted-foreground tabular-nums">{summary}</p>
       </div>
-      <div className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
         {digestSlot}
         <Button
           type="button"
@@ -118,7 +118,10 @@ export function PelagoBriefingHeader({
           aria-label={t('ztc.commandCenter.refresh', 'Refresh dashboard')}
           onClick={onRefresh}
         >
-          <RefreshCw className={refreshBusy ? 'size-3.5 animate-spin' : 'size-3.5'} aria-hidden />
+          <RefreshCw
+            className={refreshBusy ? 'size-3.5 animate-spin motion-reduce:animate-none' : 'size-3.5'}
+            aria-hidden
+          />
         </Button>
       </div>
     </div>

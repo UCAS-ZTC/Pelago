@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react'
-import { FolderOpen, Globe, Monitor, Plus } from 'lucide-react'
+import { FolderOpen, Globe, Plus } from 'lucide-react'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 
@@ -9,7 +9,7 @@ export type AddRepoLocalStartActionHandlers = {
   onOpenRemoteStep: () => void
   onOpenCreateStep: () => void
   browseHostKind?: 'local' | 'runtime'
-  /** A paired server is selected, whose own SSH hosts the dialog explains instead of offering. */
+  /** Kept for caller compatibility; server SSH guidance now lives in the Remote tab. */
   offersServerSshHosts?: boolean
 }
 
@@ -26,10 +26,8 @@ export function getAddRepoLocalStartActions(
   {
     onBrowse,
     onOpenCloneStep,
-    onOpenRemoteStep,
     onOpenCreateStep,
-    browseHostKind = 'local',
-    offersServerSshHosts = false
+    browseHostKind = 'local'
   }: AddRepoLocalStartActionHandlers,
   t: Translate = translate
 ): {
@@ -53,23 +51,6 @@ export function getAddRepoLocalStartActions(
     onClick: onBrowse
   }
 
-  // Server-owned SSH projects need their own managed servers; explain that route instead of enabling unsupported adds.
-  const remote = offersServerSshHosts
-    ? {
-        kind: 'remote' as const,
-        icon: Monitor,
-        title: t(
-          'auto.components.sidebar.add.repo.local.start.actions.serverSshTitle',
-          "Project on this server's SSH host"
-        ),
-        description: t(
-          'auto.components.sidebar.add.repo.local.start.actions.serverSshAddOnThisComputer',
-          'Not available from a server. Add the SSH host on this computer to open its projects.'
-        ),
-        disabled: true,
-        onClick: onOpenRemoteStep
-      }
-    : null
   const clone = {
     kind: 'clone' as const,
     icon: Globe,
@@ -94,7 +75,5 @@ export function getAddRepoLocalStartActions(
     onClick: onOpenCreateStep
   }
 
-  const secondaryActions = remote ? [clone, remote, create] : [clone, create]
-
-  return { primaryAction, secondaryActions }
+  return { primaryAction, secondaryActions: [clone, create] }
 }

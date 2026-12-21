@@ -15,6 +15,7 @@ import type { Bot } from '../../../../shared/bot-types'
 import { dispatchPelagoDelegation, type PelagoOrgRpcTarget } from '../pelago-org/pelago-org-client'
 import { usePelagoOrgTerminology } from '../pelago-org/pelago-org-display'
 import {
+  deriveAskChiefDirectiveTitle,
   readAskChiefDraft,
   writeAskChiefDraft,
   type AskChiefDraftMode
@@ -46,6 +47,7 @@ export function PelagoAskChiefBar({
   const [submitting, setSubmitting] = useState(false)
   const [resuming, setResuming] = useState(false)
   const submittingRef = useRef(false)
+  const resumingRef = useRef(false)
   const mountedRef = useRef(true)
   const chiefPaused = Boolean(chiefBot?.paused)
 
@@ -79,9 +81,10 @@ export function PelagoAskChiefBar({
   ]
 
   const handleResumeChief = async () => {
-    if (!chiefBot || resuming) {
+    if (!chiefBot || resuming || resumingRef.current) {
       return
     }
+    resumingRef.current = true
     setResuming(true)
     await runWithFinally(
       async () => {
@@ -108,6 +111,7 @@ export function PelagoAskChiefBar({
         }
       },
       () => {
+        resumingRef.current = false
         if (mountedRef.current) {
           setResuming(false)
         }
@@ -137,8 +141,7 @@ export function PelagoAskChiefBar({
       async () => {
         try {
           if (mode === 'dispatch') {
-            const firstLine = trimmed.split(/\r?\n/, 1)[0] ?? ''
-            const title = Array.from(firstLine).slice(0, 72).join('')
+            const title = deriveAskChiefDirectiveTitle(trimmed)
             await dispatchPelagoDelegation(
               {
                 toBot: chiefBot.id,
@@ -147,11 +150,11 @@ export function PelagoAskChiefBar({
               },
               target
             )
+            // Always clear persisted draft synchronously so an immediate unmount cannot resurrect it.
+            writeAskChiefDraft(draftHostKey, '', mode)
             if (mountedRef.current) {
               setPrompt('')
               await onDispatched()
-            } else {
-              writeAskChiefDraft(draftHostKey, '', mode)
             }
             toast.success(
               t(
@@ -161,13 +164,30 @@ export function PelagoAskChiefBar({
               )
             )
           } else {
-            const opened = await openBotHomeTab(chiefBot, { draft: trimmed })
-            if (opened) {
+            let sentConfirmed = false
+            const clearDraftOnSent = () => {
+              sentConfirmed = true
+              writeAskChiefDraft(draftHostKey, '', mode)
               if (mountedRef.current) {
                 setPrompt('')
-              } else {
-                writeAskChiefDraft(draftHostKey, '', mode)
               }
+            }
+            const opened = await openBotHomeTab(chiefBot, {
+              send: trimmed,
+              onSent: clearDraftOnSent
+            })
+            if (opened) {
+              if (!sentConfirmed) {
+                clearDraftOnSent()
+              }
+            } else if (sentConfirmed) {
+              toast.warning(
+                t(
+                  'pelago.home.askChief.sentButOpenFailed',
+                  'Sent to {{name}}, but could not open its chat right now.',
+                  { name: chiefBot.name }
+                )
+              )
             } else {
               toast.error(
                 t('ztc.home.askChief.openChatFailed', 'Could not open {{name}}’s chat right now.', {
@@ -247,16 +267,16 @@ export function PelagoAskChiefBar({
       : 'rounded-md px-2 py-0.5 text-2xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
 
   return (
-    <div className="pelago-hero-card flex h-full flex-col gap-3.5 rounded-xl border border-primary/20 bg-card p-4 shadow-xs sm:p-5">
+    <div className="pelago-hero-card flex flex-col gap-3.5 rounded-xl border border-primary/20 bg-card p-4 shadow-xs sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+        <div className="flex min-w-0 items-center gap-2 text-xs font-semibold text-foreground">
           <span
-            className="flex size-6 shrink-0 items-center justify-center rounded-lg bg-ztc-chart-3/12 text-ztc-chart-3"
+            className="flex size-6 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary"
             aria-hidden
           >
             <Crown className="size-3.5" />
           </span>
-          <span>
+          <span className="truncate">
             {t('ztc.home.askChief.heading', 'Direct {{label}} · {{name}}', {
               label: terms.chiefLabel,
               name: chiefBot.name
@@ -349,7 +369,7 @@ export function PelagoAskChiefBar({
           aria-label={t('ztc.home.askChief.inputAria', 'Directive for {{label}}', {
             label: terms.chiefLabel
           })}
-          className="min-w-0 flex-1"
+          className="min-w-44 flex-1"
         />
         <Button
           type="submit"
@@ -364,7 +384,7 @@ export function PelagoAskChiefBar({
           <span>
             {mode === 'dispatch'
               ? t('ztc.home.askChief.sendDispatch', 'Dispatch')
-              : t('pelago.home.askChief.openChatBtn', 'Open {{label}} Chat', {
+              : t('ztc.home.askChief.sendChat', 'Send to {{label}}', {
                   label: terms.chiefLabel
                 })}
           </span>

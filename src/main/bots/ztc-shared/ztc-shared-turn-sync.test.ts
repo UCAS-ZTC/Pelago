@@ -554,11 +554,25 @@ describe('ZTC shared prompt and shared memory engine', () => {
     expect(leadSection).toContain('Ship reliable releases with full test coverage.')
     expect(leadSection).toContain('Release freeze is Friday 17:00 UTC')
     expect(leadSection).toContain('Your Direct Reports')
-    expect(leadSection).toContain('--expected-count <N>')
+    expect(leadSection).toContain('delegation_dispatch')
+    expect(leadSection).toContain('expected_count')
     expect(leadSection).toContain('fail_fast_cancel')
     expect(leadSection).not.toContain('Peers & Other Teammates')
     expect(leadSection).not.toContain('Mira')
     expect(leadSection).not.toContain('Company Department Directory')
+
+    // External (non-pelago-direct) leads still receive the CLI `--expected-count <N>` batch dispatch hints.
+    const externalLead = { ...lead, agent: 'claude' as const }
+    const externalLeadSection = await buildZtcTeamRosterSection(
+      externalLead.id,
+      [chief, externalLead, engMember, peer],
+      localBotHomeFilesystem,
+      root,
+      [engDept],
+      'en'
+    )
+    expect(externalLeadSection).toContain('--expected-count <N>')
+    expect(externalLeadSection).toContain('fail_fast_cancel')
 
     // Flat (non-hierarchy) roster IS suppressed when injectTeamRoster=false.
     const flatMemberA = makeBot('flat-a', 'FlatA', { role: 'member', managerBotId: null })

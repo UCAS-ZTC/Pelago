@@ -85,7 +85,7 @@ export async function openInProcessUpstream(
   stream: boolean
 ): Promise<OpenedInProcessResponse> {
   if (deps.isClosed()) {
-    throw new ModelFabricInProcessError('Model Fabric service is closed.', 503)
+    throw new ModelFabricInProcessError('Model Routing Center service is closed.', 503)
   }
   const startRevokeVersion = deps.revokeVersion()
   const { controller, unlink } = linkAbortController(meta.signal)
@@ -106,7 +106,7 @@ export async function openInProcessUpstream(
   try {
     const plan = await resolveGatewayGrantPlan(deps.store, meta.selection)
     if (deps.isClosed() || controller.signal.aborted) {
-      throw new ModelFabricInProcessError('Model Fabric request aborted.', 499)
+      throw new ModelFabricInProcessError('Model Routing Center request aborted.', 499)
     }
     if (plan.kind === 'error') {
       throw new ModelFabricInProcessError(plan.message, plan.status, meta.selection.providerId)
@@ -114,7 +114,7 @@ export async function openInProcessUpstream(
     if (plan.kind === 'group') {
       inflightMeta.memberProviderIds = new Set(plan.targets.map((t) => t.provider.id))
       if (deps.revokeVersion() !== startRevokeVersion) {
-        throw new ModelFabricInProcessError('Model Fabric route changed during dispatch.', 499)
+        throw new ModelFabricInProcessError('Model Routing Center route changed during dispatch.', 499)
       }
     }
     const approxInputTokens = estimateApproxInputTokens(
@@ -195,7 +195,7 @@ export async function openInProcessUpstream(
         })
         if (deps.isClosed() || controller.signal.aborted) {
           await dispatched.response.body?.cancel().catch(() => undefined)
-          throw new ModelFabricInProcessError('Model Fabric request aborted.', 499, provider.id)
+          throw new ModelFabricInProcessError('Model Routing Center request aborted.', 499, provider.id)
         }
         const status = dispatched.response.status
         if (hasMoreTargets && (isFailoverStatusCode(status) || status === 401 || status === 403)) {
@@ -227,7 +227,7 @@ export async function openInProcessUpstream(
         }
         if (deps.isClosed() || controller.signal.aborted) {
           await dispatched.response.body?.cancel().catch(() => undefined)
-          throw new ModelFabricInProcessError('Model Fabric request aborted.', 499, provider.id)
+          throw new ModelFabricInProcessError('Model Routing Center request aborted.', 499, provider.id)
         }
         return {
           plan,

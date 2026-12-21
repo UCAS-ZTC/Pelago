@@ -66,6 +66,8 @@ export type AgentSessionReserveRequest = {
   options?: Readonly<Record<string, string>>
   /** Initial session-scoped Model Fabric route override (`null` = explicit native opt-out). */
   modelFabric?: AgentSessionRecord['modelFabric']
+  /** Optional company employee bot ID bound as persona/ledger owner on a code workspace. */
+  personaBotId?: AgentSessionRecord['personaBotId']
   /** Saved catalog rows those options are admitted against; transient, never written. */
   models?: AgentSessionAdmissionModels
   /** Reserved tab ids are checked before spawn and claimed only when the tab publishes. */
@@ -160,6 +162,14 @@ export function validateAgentSessionReservationInput(request: AgentSessionReserv
   }
   if (!isOptionalModelFabricSelection(request.modelFabric)) {
     throw new Error('agent_session_model_fabric_invalid')
+  }
+  if (
+    request.personaBotId !== undefined &&
+    (typeof request.personaBotId !== 'string' ||
+      request.personaBotId.length === 0 ||
+      request.personaBotId.length > 512)
+  ) {
+    throw new Error('agent_session_persona_bot_invalid')
   }
 }
 

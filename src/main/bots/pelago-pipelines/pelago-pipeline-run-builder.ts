@@ -21,13 +21,41 @@ export function a2aReceiptId(input: StartPipelineRunInput): string | undefined {
   return `prun_${createHash('sha256').update(key).digest('hex').slice(0, 32)}`
 }
 
+export function computeA2aRawInputDigest(rawInput: Record<string, unknown> | undefined): string {
+  const normalized = JSON.stringify(sortJsonKeys(rawInput ?? {}))
+  return createHash('sha256').update(normalized).digest('hex')
+}
+
+function sortJsonKeys(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(sortJsonKeys)
+  }
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {}
+    for (const key of Object.keys(value as Record<string, unknown>).sort()) {
+      const entry = (value as Record<string, unknown>)[key]
+      if (entry !== undefined) {
+        out[key] = sortJsonKeys(entry)
+      }
+    }
+    return out
+  }
+  return value
+}
+
 export function checkA2aReplay(
   prior: PelagoPipelineRun, input: StartPipelineRunInput, def: PelagoPipelineDefinition
 ): PelagoPipelineRun {
+  const inputMatches = prior.cursor.a2aRawInputDigest
+    ? prior.cursor.a2aRawInputDigest === computeA2aRawInputDigest(input.input)
+    : isDeepStrictEqual(
+        sortJsonKeys(prior.input),
+        sortJsonKeys({ ...def.defaultState, ...input.input })
+      )
   if (prior.triggerKind !== 'a2a' || prior.cursor.a2aCallerTokenId !== input.a2aCallerTokenId ||
       prior.pipelineId !== input.pipelineId ||
       (input.correlationId !== undefined && prior.correlationId !== input.correlationId) ||
-      !isDeepStrictEqual(prior.input, { ...def.defaultState, ...input.input })) {
+      !inputMatches) {
     const error = new Error('A2A messageId was already used for a different request.')
     error.name = 'A2aMessageConflictError'
     throw error
@@ -73,6 +101,9 @@ export function buildInitialPipelineRun(params: {
     completedNodeIds: [],
     loopIterations: {},
     ...(input.a2aCallerTokenId ? { a2aCallerTokenId: input.a2aCallerTokenId } : {}),
+    ...(input.triggerKind === 'a2a' && input.a2aMessageId
+      ? { a2aRawInputDigest: computeA2aRawInputDigest(input.input) }
+      : {}),
     ...(typeof input.maxTotalCostUsdOverride === 'number' &&
     Number.isFinite(input.maxTotalCostUsdOverride) &&
     typeof effectiveDef.maxTotalCostUsd === 'number'
@@ -102,7 +133,15 @@ export function buildInitialPipelineRun(params: {
     pipelineDepth: depth,
     dryRunSinks: input.dryRunSinks === true,
     modelOverrides: input.modelOverrides ?? [],
-    worktreeId: input.worktreeId ?? null,
+    worktreeId:
+      input.worktreeId !== undefined
+        ? input.worktreeId
+        : input.provenance === 'owner' &&
+            input.actsForOwner &&
+            input.triggerKind !== 'a2a' &&
+            input.untrustedEventSource !== true
+          ? (def.defaultWorktreeId ?? null)
+          : null,
     input: effectiveInput,
     state: structuredClone(clonedDefaultState),
     cursor,

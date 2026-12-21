@@ -142,7 +142,8 @@ const NATIVE_CHAT_AGENT_PROFILES: Record<NativeChatAgent, NativeChatAgentProfile
     skillPrefix: '/',
     skillSourceOwner: 'pelago-direct',
     readsProjectSkillFoldersOf: ['claude'],
-    keepsScannedSkills: true
+    keepsScannedSkills: true,
+    textDrivenCommands: ['help']
   }
 }
 

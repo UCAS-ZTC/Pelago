@@ -182,7 +182,7 @@ export function PelagoDepartmentCharterField({
                   'pelago.dept.charterGeneratedAi',
                   'Drafted with AI ({{model}}). Feel free to edit.',
                   {
-                    model: res.modelLabel ?? 'Model Fabric'
+                    model: res.modelLabel ?? t('pelago.quotaBar.modelFabric', 'Model Routing Center')
                   }
                 )
               : t(

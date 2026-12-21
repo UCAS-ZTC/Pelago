@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type ComponentType, type ReactNode, type Ref } from 'react'
-import { CircleStop, Loader2 } from 'lucide-react'
+import { CircleStop, GitBranchPlus, Loader2 } from 'lucide-react'
 import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { ShortcutKeyCombo } from '@/components/ui/ShortcutKeyCombo'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/class-names'
 import { getAddRepoLocalStartActions } from './add-repo-local-start-actions'
+import { PelagoWorkspaceRemoteQuickPanel } from './PelagoWorkspaceRemoteQuickPanel'
 import { useTranslate } from '@/i18n/use-translate'
 
 type AddRepoNestedScanProgressNoticeProps = {
@@ -61,14 +62,18 @@ type AddRepoLocalStartStepProps = {
   nestedScanInProgress: boolean
   nestedScanId: string | null
   hostSelector?: ReactNode
+  hasRemoteHosts?: boolean
   notice?: ReactNode
   actionsDisabled?: boolean
   browseHostKind?: 'local' | 'runtime'
   offersServerSshHosts?: boolean
+  initialTab?: 'local' | 'remote'
   onBrowse: () => void
   onOpenCloneStep: () => void
   onOpenRemoteStep: () => void
   onOpenCreateStep: () => void
+  onOpenWorktreeComposer?: () => void
+  onCloseParent?: () => void
   onStopNestedScan: () => void
 }
 
@@ -79,17 +84,27 @@ export function AddRepoLocalStartStep({
   nestedScanInProgress,
   nestedScanId,
   hostSelector,
+  hasRemoteHosts = false,
   notice,
   actionsDisabled = false,
   browseHostKind = 'local',
   offersServerSshHosts,
+  initialTab = 'local',
   onBrowse,
   onOpenCloneStep,
   onOpenRemoteStep,
   onOpenCreateStep,
+  onOpenWorktreeComposer,
+  onCloseParent,
   onStopNestedScan
 }: AddRepoLocalStartStepProps): React.JSX.Element {
   const t = useTranslate()
+  const [hubTab, setHubTab] = useState<'local' | 'remote'>(initialTab)
+  const [prevInitialTab, setPrevInitialTab] = useState(initialTab)
+  if (prevInitialTab !== initialTab) {
+    setPrevInitialTab(initialTab)
+    setHubTab(initialTab)
+  }
   const browseActionRef = useRef<HTMLButtonElement | null>(null)
   const actionsRef = useRef<HTMLDivElement | null>(null)
   const actionsUnavailable = isAdding || actionsDisabled
@@ -154,20 +169,61 @@ export function AddRepoLocalStartStep({
     <>
       <DialogHeader>
         <DialogTitle>
-          {t('auto.components.sidebar.AddRepoStartSteps.d13757911c', 'Add a project')}
+          {t('pelago.workspaceHub.title', 'Open or create a workspace')}
         </DialogTitle>
         {repoCount === 0 ? (
           <DialogDescription>
             {t(
               'auto.components.sidebar.AddRepoStartSteps.acf895cb42',
-              'Add a project to get started with Orca.'
+              'Add a project to get started with Pelago.'
             )}
           </DialogDescription>
         ) : null}
       </DialogHeader>
 
       <div
-        className="space-y-3 pt-2"
+        role="tablist"
+        aria-label={t('pelago.workspaceHub.tabLabel', 'Workspace location')}
+        className="mt-2 grid grid-cols-2 gap-1 rounded-lg border border-border/70 bg-muted/50 p-1"
+      >
+        {(['local', 'remote'] as const).map((tab) => {
+          const active = hubTab === tab
+          return (
+            <button
+              key={tab}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setHubTab(tab)}
+              className={cn(
+                'rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                active
+                  ? 'bg-background text-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground'
+              )}
+            >
+              {tab === 'local'
+                ? t('pelago.workspaceHub.tabLocal', 'Local')
+                : t('pelago.workspaceHub.tabRemote', 'Remote / Online')}
+            </button>
+          )
+        })}
+      </div>
+
+      {hubTab === 'remote' ? (
+        <div className="pt-3">
+          <PelagoWorkspaceRemoteQuickPanel
+            hostSelector={hostSelector}
+            hasRemoteHosts={hasRemoteHosts}
+            browseHostKind={browseHostKind}
+            actionsDisabled={actionsUnavailable}
+            onOpenHostBrowse={browseHostKind === 'runtime' ? onBrowse : undefined}
+            onCloseParent={onCloseParent}
+          />
+        </div>
+      ) : (
+      <div
+        className="space-y-3 pt-3"
         ref={actionsRef}
         onBlur={handleActionsBlur}
         onKeyDown={handleArrowNavigation}
@@ -202,10 +258,25 @@ export function AddRepoLocalStartStep({
                 onFocus={() => setSelectedKind(action.kind)}
                 className={cn(
                   index === 0 ? 'rounded-t-md' : 'border-t border-border/70',
-                  index === secondaryActions.length - 1 && 'rounded-b-md'
+                  index === secondaryActions.length - 1 && !onOpenWorktreeComposer && 'rounded-b-md'
                 )}
               />
             ))}
+            {onOpenWorktreeComposer ? (
+              <AddRepoSecondaryStartAction
+                icon={GitBranchPlus}
+                title={t('pelago.workspaceHub.newWorktreeTitle', 'New isolated worktree')}
+                description={t(
+                  'pelago.workspaceHub.newWorktreeDesc',
+                  'Create a separate branch or task workspace for parallel work.'
+                )}
+                disabled={actionsUnavailable}
+                selected={visibleSelectedKind === 'worktree'}
+                onClick={onOpenWorktreeComposer}
+                onFocus={() => setSelectedKind('worktree')}
+                className="rounded-b-md border-t border-border/70"
+              />
+            ) : null}
           </div>
         </div>
 
@@ -218,6 +289,7 @@ export function AddRepoLocalStartStep({
           />
         ) : null}
       </div>
+      )}
     </>
   )
 }

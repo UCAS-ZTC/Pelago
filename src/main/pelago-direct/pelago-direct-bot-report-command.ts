@@ -1,27 +1,15 @@
-// Strict UTF-8 single-command validator for governed `orca|pelago bot (report|escalate|dispatch|delegation)` calls.
-import { ORCA_CLI_SHELL_LAUNCHER } from '../../shared/cli/orca-cli-display-command'
-
-const MAX_BOT_COMMAND_CHARS = 8_192
-
-// Reject ALL control chars (C0/DEL/C1 including \n, \r, \t, \u0085), Unicode line/paragraph
-// separators (\u2028, \u2029), NBSP (\u00A0), curly smart quotes (\u2018-\u201F, \u2032-\u2033),
-// and bidi/invisible format controls (\u200B-\u200F, \u202A-\u202E, \u2060-\u206F, \uFEFF).
-const FORBIDDEN_UNIVERSAL_CHARS_RE =
-  /[\p{Cc}\u00a0\u200b-\u200f\u2018-\u201f\u2028\u2029\u202a-\u202e\u2032\u2033\u2060-\u206f\ufeff`]/u
-
-// Unquoted characters forbidden in POSIX or PowerShell (separators, redirects, expansions, globs,
-// subshells, PowerShell splatting/type literals, non-ASCII whitespace, and PowerShell dash confusables).
-const FORBIDDEN_UNQUOTED_CHARS_RE =
-  /[;|&$`><(){}[\]~*?#\\!^%\u1680\u2000-\u200a\u2013-\u2015\u202f\u205f\u3000]/
-
-// Windows cmd.exe metacharacters dangerous even inside quotes during `.cmd` `%*` reparsing
-// (single quotes are not delimiters in cmd.exe; `%VAR%`/`!VAR!` expand inside double quotes too).
-const FORBIDDEN_QUOTED_CMD_METACHARS_RE = /[&|<>%^!]/
-
-type FlagSpec = {
-  valueFlags: ReadonlySet<string>
-  boolFlags: ReadonlySet<string>
-}
+// Strict UTF-8 single-command validator for governed `orca|pelago bot (report|escalate|dispatch|delegation|artifact)` calls.
+import { PELAGO_ARTIFACT_ID_PATTERN } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
+import {
+  parseGovernedTokens,
+  tokenizeStrictSingleCommand,
+  validateGovernedFlags as validateFlags
+} from './pelago-direct-command-tokenizer'
+import {
+  matchGovernedWorkspaceOrOrchestrationCommand,
+  matchIsolatedWorkerCheckTokens,
+  type GovernedFlagSpec as FlagSpec
+} from './pelago-direct-worker-command'
 
 const REPORT_SPEC: FlagSpec = {
   valueFlags: new Set([
@@ -30,8 +18,20 @@ const REPORT_SPEC: FlagSpec = {
     '--task',
     '--summary',
     '--result-json',
-    '--artifacts'
+    '--artifacts',
+    '--deliverables',
+    '--deliverable'
   ]),
+  boolFlags: new Set(['--json'])
+}
+
+const ARTIFACT_SHOW_SPEC: FlagSpec = {
+  valueFlags: new Set(['--artifact-id']),
+  boolFlags: new Set(['--json', '--freshness', '--no-snapshot'])
+}
+
+const ARTIFACT_LIST_SPEC: FlagSpec = {
+  valueFlags: new Set(['--bot', '--task', '--context', '--worktree', '--verdict', '--limit']),
   boolFlags: new Set(['--json'])
 }
 
@@ -75,149 +75,77 @@ const DELEGATION_MUTATE_SPEC: FlagSpec = {
   boolFlags: new Set(['--json'])
 }
 
+const BOT_ITEM_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/
+
+const BOT_LIST_SPEC: FlagSpec = {
+  valueFlags: new Set([]),
+  boolFlags: new Set(['--json'])
+}
+
+const BOT_ITEM_LIST_SPEC: FlagSpec = {
+  valueFlags: new Set(['--bot', '--status', '--chat', '--link', '--limit', '--cursor']),
+  boolFlags: new Set(['--all', '--here', '--json'])
+}
+
+const BOT_ITEM_SHOW_SPEC: FlagSpec = {
+  valueFlags: new Set(['--id', '--after']),
+  boolFlags: new Set(['--json'])
+}
+
+// Explicitly exclude file-reading/attaching flags (`--file`, `--*-file`) from auto-allow in `ask` mode.
+const BOT_ITEM_ADD_SPEC: FlagSpec = {
+  valueFlags: new Set(['--title', '--description', '--done-means', '--status', '--link', '--for', '--chat']),
+  boolFlags: new Set(['--json'])
+}
+
+const BOT_ITEM_SET_SPEC: FlagSpec = {
+  valueFlags: new Set([
+    '--id',
+    '--expected-version',
+    '--title',
+    '--description',
+    '--done-means',
+    '--status',
+    '--note',
+    '--reason',
+    '--comment'
+  ]),
+  boolFlags: new Set(['--json'])
+}
+
+const BOT_ITEM_COMMENT_SPEC: FlagSpec = {
+  valueFlags: new Set(['--id', '--text']),
+  boolFlags: new Set(['--json'])
+}
+
+const BOT_ITEM_DONE_SPEC: FlagSpec = {
+  valueFlags: new Set(['--id', '--note']),
+  boolFlags: new Set(['--json'])
+}
+
+const BOT_ITEM_CANCEL_SPEC: FlagSpec = {
+  valueFlags: new Set(['--id', '--reason']),
+  boolFlags: new Set(['--json'])
+}
+
+const BOT_ITEM_SUB_SPECS: Readonly<
+  Record<string, { spec: FlagSpec; allowPositionalId?: boolean }>
+> = {
+  list: { spec: BOT_ITEM_LIST_SPEC },
+  show: { spec: BOT_ITEM_SHOW_SPEC, allowPositionalId: true },
+  add: { spec: BOT_ITEM_ADD_SPEC },
+  set: { spec: BOT_ITEM_SET_SPEC, allowPositionalId: true },
+  comment: { spec: BOT_ITEM_COMMENT_SPEC, allowPositionalId: true },
+  done: { spec: BOT_ITEM_DONE_SPEC, allowPositionalId: true },
+  cancel: { spec: BOT_ITEM_CANCEL_SPEC, allowPositionalId: true }
+}
+
 const DELEGATION_SUB_SPECS: Readonly<Record<string, FlagSpec>> = {
   list: DELEGATION_LIST_SPEC,
   show: DELEGATION_SHOW_SPEC,
   accept: DELEGATION_MUTATE_SPEC,
   reject: DELEGATION_MUTATE_SPEC,
   cancel: DELEGATION_MUTATE_SPEC
-}
-
-type ParsedToken = {
-  text: string
-  wasQuoted: boolean
-  firstQuoteOffset: number
-}
-
-function tokenizeStrictSingleCommand(raw: string): ParsedToken[] | null {
-  if (!raw || raw.length > MAX_BOT_COMMAND_CHARS || FORBIDDEN_UNIVERSAL_CHARS_RE.test(raw)) {
-    return null
-  }
-  // Defense in depth: forbid command/parameter substitution openers everywhere (even inside single quotes).
-  if (raw.includes('$(') || raw.includes('${')) {
-    return null
-  }
-  const tokens: ParsedToken[] = []
-  let current = ''
-  let inToken = false
-  let tokenQuoted = false
-  let firstQuoteOffset = -1
-  let quote: "'" | '"' | null = null
-
-  for (let i = 0; i < raw.length; i += 1) {
-    const ch = raw[i]!
-    if (quote !== null) {
-      if (ch === quote) {
-        quote = null
-        continue
-      }
-      if (FORBIDDEN_QUOTED_CMD_METACHARS_RE.test(ch)) {
-        return null
-      }
-      if (quote === "'") {
-        // cmd.exe ignores single quotes, so an embedded `"` flips cmd.exe's quoting state.
-        if (ch === '"') {
-          return null
-        }
-      } else {
-        // Inside double quotes, `$` triggers expansion in both POSIX sh and PowerShell.
-        if (ch === '$') {
-          return null
-        }
-        // Prevent POSIX vs PowerShell backslash-quote escape desync (`\"` or `\\`).
-        if (ch === '\\' && (raw[i + 1] === '"' || raw[i + 1] === '\\')) {
-          return null
-        }
-      }
-      current += ch
-      continue
-    }
-    if (ch === "'" || ch === '"') {
-      quote = ch
-      inToken = true
-      if (!tokenQuoted) {
-        tokenQuoted = true
-        firstQuoteOffset = current.length
-      }
-      continue
-    }
-    if (ch === ' ') {
-      if (inToken) {
-        tokens.push({ text: current, wasQuoted: tokenQuoted, firstQuoteOffset })
-        current = ''
-        inToken = false
-        tokenQuoted = false
-        firstQuoteOffset = -1
-      }
-      continue
-    }
-    if (FORBIDDEN_UNQUOTED_CHARS_RE.test(ch)) {
-      return null
-    }
-    current += ch
-    inToken = true
-  }
-  if (quote !== null) {
-    return null
-  }
-  if (inToken) {
-    tokens.push({ text: current, wasQuoted: tokenQuoted, firstQuoteOffset })
-  }
-  return tokens
-}
-
-function parseGovernedTokens(rawCommand: string): ParsedToken[] | null {
-  const trimmed = rawCommand.trim()
-  if (!trimmed || trimmed.length > MAX_BOT_COMMAND_CHARS) {
-    return null
-  }
-  if (process.platform !== 'win32' && trimmed.startsWith(`${ORCA_CLI_SHELL_LAUNCHER} `)) {
-    const rest = trimmed.slice(ORCA_CLI_SHELL_LAUNCHER.length + 1).trimStart()
-    const restTokens = tokenizeStrictSingleCommand(rest)
-    if (!restTokens) {
-      return null
-    }
-    return [{ text: 'orca', wasQuoted: false, firstQuoteOffset: -1 }, ...restTokens]
-  }
-  return tokenizeStrictSingleCommand(trimmed)
-}
-
-function validateFlags(
-  tokens: readonly ParsedToken[],
-  startIdx: number,
-  spec: FlagSpec
-): boolean {
-  for (let i = startIdx; i < tokens.length; i += 1) {
-    const tok = tokens[i]!
-    // Block PowerShell splatting (`@args`) and stop-parsing (`--%`).
-    if (!tok.wasQuoted && (tok.text.startsWith('@') || tok.text === '--%')) {
-      return false
-    }
-    if (!tok.wasQuoted && spec.boolFlags.has(tok.text)) {
-      continue
-    }
-    if (!tok.wasQuoted && spec.valueFlags.has(tok.text)) {
-      const valueTok = tokens[i + 1]
-      if (
-        !valueTok ||
-        (!valueTok.wasQuoted && (valueTok.text.startsWith('@') || valueTok.text === '--%'))
-      ) {
-        return false
-      }
-      i += 1
-      continue
-    }
-    const eqIdx = tok.text.indexOf('=')
-    if (
-      eqIdx > 0 &&
-      (!tok.wasQuoted || tok.firstQuoteOffset > eqIdx) &&
-      spec.valueFlags.has(tok.text.slice(0, eqIdx))
-    ) {
-      continue
-    }
-    return false
-  }
-  return true
 }
 
 function matchGovernedCommand(
@@ -232,20 +160,57 @@ function matchGovernedCommand(
   if (!bin || !group || !sub || bin.wasQuoted || group.wasQuoted || sub.wasQuoted) {
     return false
   }
-  if ((bin.text !== 'orca' && bin.text !== 'pelago') || group.text !== 'bot') {
+  if (bin.text !== 'orca' && bin.text !== 'pelago' && bin.text !== 'orca-dev') {
+    return false
+  }
+  if (allowDelegationOps && group.text !== 'bot') {
+    return matchGovernedWorkspaceOrOrchestrationCommand(tokens, 'bot', validateFlags)
+  }
+  if (group.text !== 'bot') {
     return false
   }
   if (sub.text === 'report') {
-    return validateFlags(tokens, 3, REPORT_SPEC)
+    return validateFlags(tokens, 3, REPORT_SPEC, allowDelegationOps)
   }
   if (sub.text === 'escalate') {
-    return validateFlags(tokens, 3, ESCALATE_SPEC)
+    return validateFlags(tokens, 3, ESCALATE_SPEC, allowDelegationOps)
   }
   if (!allowDelegationOps) {
     return false
   }
   if (sub.text === 'dispatch') {
-    return validateFlags(tokens, 3, DISPATCH_SPEC)
+    return validateFlags(tokens, 3, DISPATCH_SPEC, true)
+  }
+  if (sub.text === 'list') {
+    return validateFlags(tokens, 3, BOT_LIST_SPEC, true)
+  }
+  if (sub.text === 'org' || sub.text === 'dept') {
+    const action = tokens[3]
+    if (!action || action.wasQuoted) {
+      return false
+    }
+    if ((sub.text === 'org' && action.text === 'tree') || (sub.text === 'dept' && action.text === 'list')) {
+      return validateFlags(tokens, 4, BOT_LIST_SPEC, true)
+    }
+    return false
+  }
+  if (sub.text === 'item') {
+    const action = tokens[3]
+    if (!action || action.wasQuoted) {
+      return false
+    }
+    const entry = BOT_ITEM_SUB_SPECS[action.text]
+    if (!entry) {
+      return false
+    }
+    const arg4 = tokens[4]
+    if (entry.allowPositionalId && arg4 && !arg4.text.startsWith('-')) {
+      if (!BOT_ITEM_ID_PATTERN.test(arg4.text)) {
+        return false
+      }
+      return validateFlags(tokens, 5, entry.spec, true)
+    }
+    return validateFlags(tokens, 4, entry.spec, true)
   }
   if (sub.text === 'delegation') {
     const action = tokens[3]
@@ -256,7 +221,29 @@ function matchGovernedCommand(
     if (!spec) {
       return false
     }
-    return validateFlags(tokens, 4, spec)
+    return validateFlags(tokens, 4, spec, true)
+  }
+  if (sub.text === 'artifact') {
+    const action = tokens[3]
+    if (!action || action.wasQuoted) {
+      return false
+    }
+    if (action.text === 'list') {
+      return validateFlags(tokens, 4, ARTIFACT_LIST_SPEC, true)
+    }
+    if (action.text === 'show') {
+      // Allow optional positional artifact ID (`pelago bot artifact show art_xxx [--json]`),
+      // strictly matching `PELAGO_ARTIFACT_ID_PATTERN` (blocks PowerShell `@splat` / `--%`).
+      const arg4 = tokens[4]
+      if (arg4 && !arg4.text.startsWith('-')) {
+        if (!PELAGO_ARTIFACT_ID_PATTERN.test(arg4.text)) {
+          return false
+        }
+        return validateFlags(tokens, 5, ARTIFACT_SHOW_SPEC, true)
+      }
+      return validateFlags(tokens, 4, ARTIFACT_SHOW_SPEC, true)
+    }
+    return false
   }
   return false
 }
@@ -276,5 +263,57 @@ export function isSafeSingleBotReportCommand(rawCommand: string): boolean {
  */
 export function isSafeSingleGovernedBotCommand(rawCommand: string): boolean {
   return matchGovernedCommand(rawCommand, true)
+}
+
+/**
+ * Strict UTF-8 single-command parser for verified structured worker orchestration commands
+ * (`orchestration send --type worker_done|escalation|status`, `task-update`, `check`, `ask`).
+ */
+export function isSafeSingleStructuredWorkerCommand(rawCommand: string): boolean {
+  const tokens = parseGovernedTokens(rawCommand)
+  if (!tokens || tokens.length < 3) {
+    return false
+  }
+  const [bin, group] = tokens
+  if (!bin || !group || bin.wasQuoted || group.wasQuoted) {
+    return false
+  }
+  if (bin.text !== 'orca' && bin.text !== 'pelago' && bin.text !== 'orca-dev') {
+    return false
+  }
+  return matchGovernedWorkspaceOrOrchestrationCommand(tokens, 'worker', validateFlags)
+}
+
+/**
+ * Strict single-command allowlist for non-destructive local verification & local-branch git commands
+ * executed inside an isolated git worktree worker (no shell chaining, no network/remote git, no `..`).
+ */
+export function isSafeIsolatedWorkerCheckCommand(rawCommand: string): boolean {
+  const trimmed = rawCommand.trim()
+  if (!trimmed || trimmed.length > 2_048) {
+    return false
+  }
+  const tokens = tokenizeStrictSingleCommand(trimmed)
+  return tokens ? matchIsolatedWorkerCheckTokens(tokens) : false
+}
+
+/**
+ * Parses a validated governed `orca|pelago` CLI command (`bot ...`, `repo list`, `worktree ps`,
+ * or `orchestration ...`) into a direct argv array (excluding binary name) for zero-shell execution.
+ */
+export function parseSafeGovernedCliCommandArgv(rawCommand: string): string[] | null {
+  if (!matchGovernedCommand(rawCommand, true) && !isSafeSingleStructuredWorkerCommand(rawCommand)) {
+    return null
+  }
+  const tokens = parseGovernedTokens(rawCommand)
+  if (!tokens || tokens.length < 3) {
+    return null
+  }
+  return tokens.slice(1).map((tok) => tok.text)
+}
+
+/** Backwards-compatible alias for `parseSafeGovernedCliCommandArgv`. */
+export function parseSafeGovernedBotCommandArgv(rawCommand: string): string[] | null {
+  return parseSafeGovernedCliCommandArgv(rawCommand)
 }
 

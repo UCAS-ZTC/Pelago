@@ -262,7 +262,7 @@ export function sendGatewayCaughtError(
   } else if (error instanceof CrossProtocolUnsupportedError) {
     sendGatewayJsonError(res, error.status, error.message, errStyle)
   } else if (!res.headersSent) {
-    const raw = error instanceof Error ? error.message : 'Model Fabric gateway error.'
+    const raw = error instanceof Error ? error.message : 'Model Routing Center gateway error.'
     sendGatewayJsonError(res, 502, redactSecretsFromText(raw, activeSecrets), errStyle)
   } else if (!res.writableEnded) {
     res.destroy()
