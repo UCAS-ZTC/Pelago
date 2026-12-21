@@ -28,6 +28,7 @@ import { PELAGO_V0122_RELEASE_NOTE } from './pelago-release-notes-v0122'
 import { PELAGO_V0123_RELEASE_NOTE } from './pelago-release-notes-v0123'
 import { PELAGO_V0124_RELEASE_NOTE } from './pelago-release-notes-v0124'
 import { PELAGO_V0125_RELEASE_NOTE } from './pelago-release-notes-v0125'
+import { PELAGO_V0126_RELEASE_NOTE } from './pelago-release-notes-v0126'
 
 export { PELAGO_RELEASES_URL, type PelagoReleaseHighlight, type PelagoReleaseNoteEntry }
 
@@ -35,6 +36,7 @@ export const PELAGO_ISSUES_URL = 'https://github.com/UCAS-ZTC/Pelago/issues'
 export const PELAGO_NEW_ISSUE_URL = 'https://github.com/UCAS-ZTC/Pelago/issues/new'
 
 export const PELAGO_RELEASE_NOTES: readonly PelagoReleaseNoteEntry[] = [
+  PELAGO_V0126_RELEASE_NOTE,
   PELAGO_V0125_RELEASE_NOTE,
   PELAGO_V0124_RELEASE_NOTE,
   PELAGO_V0123_RELEASE_NOTE,
@@ -74,11 +76,11 @@ export const PELAGO_RELEASE_NOTES: readonly PelagoReleaseNoteEntry[] = [
         titleZh: '纯 TS 中英文原生溯源引擎与数值完整性守门',
         titleZhHant: '純 TS 中英文原生溯源引擎與數值完整性守門',
         summaryEn:
-          'Features a boundary-aware dynamic document chunker, NFKC + CJK tokenizer preserving exact CRLF/UTF-16 offsets, and a 4-tier WordAligner (exact -> boundary -> inverted-index windowed LCS fuzzy -> ungrounded). Rejects numeric hallucinations (18.5% -> 81.5%), sign inversions (-18.5 -> 18.5), Chinese numeral tampering, and currency/unit swaps. Supports both Model Fabric LLM extraction and a 0-Token deterministic verification path usable by all 24 harnesses.',
+          'Features a boundary-aware dynamic document chunker, NFKC + CJK tokenizer preserving exact CRLF/UTF-16 offsets, and a 4-tier WordAligner (exact -> boundary -> inverted-index windowed LCS fuzzy -> ungrounded). Rejects numeric hallucinations (18.5% -> 81.5%), sign inversions (-18.5 -> 18.5), Chinese numeral tampering, and currency/unit swaps. Supports both Model Routing Center LLM extraction and a 0-Token deterministic verification path usable by all 24 harnesses.',
         summaryZh:
-          '内置边界感知动态分块器、保留原始 CRLF/UTF-16 偏移的 CJK+NFKC 分词器与 4 级瀑布式对齐引擎（精确 → 边界 → 倒排窗口 LCS 模糊 → 未落地），严格拦截数字换位、正负号翻转、子串截断、中文数字篡改与单位替换；同时支持 Model Fabric 抽取与全 24 种引擎通用的 0-Token 确定性核验通路。',
+          '内置边界感知动态分块器、保留原始 CRLF/UTF-16 偏移的 CJK+NFKC 分词器与 4 级瀑布式对齐引擎（精确 → 边界 → 倒排窗口 LCS 模糊 → 未落地），严格拦截数字换位、正负号翻转、子串截断、中文数字篡改与单位替换；同时支持模型路由中心抽取与全 24 种引擎通用的 0-Token 确定性核验通路。',
         summaryZhHant:
-          '內建邊界感知動態分塊器、保留原始 CRLF/UTF-16 偏移的 CJK+NFKC 分詞器與 4 級瀑布式對齊引擎（精確 → 邊界 → 倒排視窗 LCS 模糊 → 未落地），嚴格攔截數字換位、正負號翻轉、子字串截斷、中文數字竄改與單位替換；同時支援 Model Fabric 抽取與全 24 種引擎通用的 0-Token 確定性核驗通路。'
+          '內建邊界感知動態分塊器、保留原始 CRLF/UTF-16 偏移的 CJK+NFKC 分詞器與 4 級瀑布式對齊引擎（精確 → 邊界 → 倒排視窗 LCS 模糊 → 未落地），嚴格攔截數字換位、正負號翻轉、子字串截斷、中文數字竄改與單位替換；同時支援模型路由中心抽取與全 24 種引擎通用的 0-Token 確定性核驗通路。'
       },
       {
         titleEn: 'Off-Main-Thread VerifiedArtifact Store, Pelago Direct Tool & CLI',
