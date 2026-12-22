@@ -4,20 +4,22 @@ import { writeFileDurable } from '../filesystem/durable-file-write'
 import { assertLocalWriteTargetIsRegularFile } from '../filesystem/local-file-io/local-regular-file-read'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 import {
-  buildBoundedDirectDiff, buildDirectTmpWritePath, MAX_DIRECT_READ_FILE_BYTES, MAX_DIRECT_WRITE_FILE_BYTES,
+  buildBoundedDirectDiff, buildDirectTmpWritePath, MAX_DIRECT_WRITE_FILE_BYTES,
   readDirectPriorForWrite, readDirectRegularTextFile, verifyDirectTargetBeforeMutate, type DirectToolDiff
 } from './pelago-direct-file-io'
-import { isDocxFilePath, isPdfFilePath, isPptxFilePath, isXlsxFilePath, readGroundedDocumentFile } from '../pelago-grounding/pelago-document-source-parser'
+import { execDirectReadFile } from './pelago-direct-read-doc'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import { withDirectBotTokenSecret } from './pelago-direct-bot-token'
 import { isSafeSingleStructuredWorkerCommand } from './pelago-direct-bot-report-command'
-import { ensureSandboxedParentDir, resolveSandboxedDeletePath, resolveSandboxedReadPath, resolveSandboxedWritePath } from './pelago-direct-path-sandbox'
+import { ensureSandboxedParentDir, resolveSandboxedDeletePath, resolveSandboxedWritePath } from './pelago-direct-path-sandbox'
+import type { ModelFabricSelectionRef } from '../../shared/model-fabric/model-fabric-identifiers'
 import type { NativeChatWebSearchResult } from '../../shared/native-chat/tools/native-chat-tool-identity'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import type { PelagoRoutableTier } from '../../shared/ztc-bots/pelago-model-registry-schema'
 import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import type { RegisteredReadableWorkspace } from '../bots/pelago-registered-workspaces'
+import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
 import type { ModelFabricRuntimeService } from '../model-fabric/model-fabric-runtime-service'
 import { execDirectExtractGrounded } from './pelago-direct-extract-tool'
 import { execDirectGrep, execDirectListFiles } from './pelago-direct-search-tools'
@@ -49,6 +51,7 @@ export type DirectToolRunContext = {
   sessionId: string
   botId?: string
   actsForOwner?: boolean
+  readOnlyMode?: ReadOnlySessionMode | null
   isStructuredWorkerSession?: boolean
   governancePolicy?: PelagoGovernancePolicy
   worktreeId?: string | null
@@ -64,6 +67,7 @@ export type DirectToolRunContext = {
   writableAllowedDirs?: readonly string[]
   readonlyAllowedWorkspaces?: readonly RegisteredReadableWorkspace[]
   allowedTiers?: readonly PelagoRoutableTier[]
+  activeSelection?: ModelFabricSelectionRef
   webAccessPolicy?: PelagoWebAccessPolicy
   modelFabricService?: Pick<ModelFabricRuntimeService, 'streamIr' | 'completeIrText' | 'store'>
   checkBudgetHardLocked?: () => Promise<string | null> | string | null
@@ -92,35 +96,6 @@ function optionalPositiveInt(args: Record<string, unknown>, key: string): number
     throw new Error(`Argument "${key}" must be an integer >= 1.`)
   }
   return Math.floor(val)
-}
-
-async function execReadFile(
-  args: Record<string, unknown>,
-  ctx: DirectToolRunContext
-): Promise<DirectToolExecutionOutput> {
-  const rawPath = requiredString(args, 'path')
-  const { targetPath, displayPath } = await resolveSandboxedReadPath(ctx.launchDirectory, rawPath, {
-    readonlyAllowedDirs: ctx.readonlyAllowedDirs,
-    readonlyAllowedFiles: ctx.readonlyAllowedFiles,
-    writableAllowedDirs: ctx.writableAllowedDirs
-  })
-  const content =
-    isPdfFilePath(targetPath) || isDocxFilePath(targetPath) || isXlsxFilePath(targetPath) || isPptxFilePath(targetPath)
-      ? (await readGroundedDocumentFile(targetPath, displayPath, MAX_DIRECT_READ_FILE_BYTES)).text
-      : await readDirectRegularTextFile(targetPath, displayPath)
-  const start = optionalPositiveInt(args, 'start_line') ?? 1
-  const requestedEnd = optionalPositiveInt(args, 'end_line')
-  if (requestedEnd !== undefined && requestedEnd < start) {
-    return { text: `read_file failed: end_line (${requestedEnd}) cannot be less than start_line (${start}).`, isError: true }
-  }
-  if (content.length === 0) { return { text: `File: ${displayPath} (empty file, 0 lines)`, isError: false } }
-  const lines = content.split(/\r?\n/)
-  const total = lines.length
-  const end = Math.min(total, requestedEnd ?? total)
-  if (start > total) { return { text: `${displayPath}: start_line ${start} is beyond EOF (${total} lines).`, isError: false } }
-  const numbered: string[] = []
-  for (let i = start; i <= end; i += 1) { numbered.push(`${i}: ${lines[i - 1] ?? ''}`) }
-  return { text: `File: ${displayPath} (lines ${start}-${end} of ${total})\n${numbered.join('\n')}`, isError: false }
 }
 
 async function execWriteFile(
@@ -260,7 +235,7 @@ export async function executeDirectSandboxedTool(
     }
     switch (name) {
       case 'read_file':
-        return scrubOut(await execReadFile(args, ctx))
+        return scrubOut(await execDirectReadFile(args, ctx))
       case 'list_files':
         return scrubOut(await execDirectListFiles(args, ctx))
       case 'grep':

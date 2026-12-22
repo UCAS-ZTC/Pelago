@@ -5,6 +5,11 @@ import { lstat, open, realpath } from 'node:fs/promises'
 import { dirname, extname, join } from 'node:path'
 import { createTwoFilesPatch } from 'diff'
 import iconv from 'iconv-lite'
+import {
+  detectLegacyOfficeFormat,
+  formatLegacyOfficeConversionHint,
+  hasOle2CompoundHeader
+} from '../../shared/ztc-bots/pelago-legacy-office'
 import { isENOENT } from '../filesystem/local-file-io/filesystem-path-containment'
 import { readLocalFileBounded } from '../filesystem/local-file-io/local-regular-file-read'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
@@ -17,32 +22,7 @@ const UTF8_FATAL_DECODER = new TextDecoder('utf-8', { fatal: true })
 const UTF16LE_FATAL_DECODER = new TextDecoder('utf-16le', { fatal: true })
 const UTF16BE_FATAL_DECODER = new TextDecoder('utf-16be', { fatal: true })
 
-const LEGACY_OFFICE_MODERN_EXT: Readonly<Record<string, string>> = {
-  '.doc': '.docx',
-  '.xls': '.xlsx',
-  '.ppt': '.pptx'
-}
 const GB18030_FALLBACK_EXTS = new Set(['.csv', '.tsv', '.txt'])
-
-function hasOle2CompoundHeader(buf: Buffer): boolean {
-  return (
-    buf.byteLength >= 8 &&
-    buf[0] === 0xd0 &&
-    buf[1] === 0xcf &&
-    buf[2] === 0x11 &&
-    buf[3] === 0xe0 &&
-    buf[4] === 0xa1 &&
-    buf[5] === 0xb1 &&
-    buf[6] === 0x1a &&
-    buf[7] === 0xe1
-  )
-}
-
-function legacyOfficeError(displayPath: string, ext: string, modernExt: string): Error {
-  return new Error(
-    `Legacy binary Office file "${displayPath}" (${ext}) is not directly supported; please re-save it as ${modernExt} and try again. / 暂不支持直接读取旧版二进制 Office 格式（${ext}），请先另存为 ${modernExt} 后再试。`
-  )
-}
 
 function tryDecodeUtf16WithBom(buf: Buffer): string | null {
   if (buf.byteLength < 2) {
@@ -88,18 +68,19 @@ export function decodeDirectTextBuffer(
   targetPath: string,
   displayPath: string
 ): string {
-  const ext = (extname(displayPath) || extname(targetPath)).toLowerCase()
-  const modernExt = LEGACY_OFFICE_MODERN_EXT[ext]
-  if (modernExt && hasOle2CompoundHeader(buf)) {
-    throw legacyOfficeError(displayPath, ext, modernExt)
+  const ext = (extname(targetPath) || extname(displayPath)).toLowerCase()
+  const legacyByExt = detectLegacyOfficeFormat({ ext })
+  if (legacyByExt && hasOle2CompoundHeader(buf)) {
+    throw new Error(formatLegacyOfficeConversionHint(displayPath, legacyByExt, 'bilingual'))
   }
   const utf16Text = tryDecodeUtf16WithBom(buf)
   if (utf16Text !== null) {
     return utf16Text
   }
   if (buf.includes(0)) {
-    if (modernExt) {
-      throw legacyOfficeError(displayPath, ext, modernExt)
+    const legacy = legacyByExt ?? detectLegacyOfficeFormat({ bytes: buf })
+    if (legacy) {
+      throw new Error(formatLegacyOfficeConversionHint(displayPath, legacy, 'bilingual'))
     }
     throw new Error(`File "${displayPath}" appears to be binary (${buf.byteLength} bytes).`)
   }
@@ -112,8 +93,8 @@ export function decodeDirectTextBuffer(
         return decoded
       }
     }
-    if (modernExt) {
-      throw legacyOfficeError(displayPath, ext, modernExt)
+    if (legacyByExt) {
+      throw new Error(formatLegacyOfficeConversionHint(displayPath, legacyByExt, 'bilingual'))
     }
     throw new Error(`File "${displayPath}" is not valid UTF-8 text.`)
   }

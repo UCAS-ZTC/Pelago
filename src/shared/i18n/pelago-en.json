@@ -2014,6 +2014,10 @@
       "webSnapshotUnverified": "Web snapshot · Unverified",
       "webVerifiedBadge": "Verified web evidence",
       "webSnapshotHint": "Archived webpage snapshot (0 claims verified yet). Run grounded verification on this artifact to check key numbers and highlight verbatim passages.",
+      "visionOcrBadge": "Vision OCR",
+      "visionOcrMixedBadge": "Mixed · Vision OCR",
+      "visionOcrNotice": "Scanned / image-only PDF transcribed via Vision OCR{{pages}}{{model}}. Citations align to the recognized text; verify fine print against the original scan if needed.",
+      "visionOcrMixedNotice": "Some pages had no native text layer and were transcribed via Vision OCR{{pages}}{{model}}. Please double-check critical figures against the original scan.",
       "scrollToReveal": "Scroll to row"
     },
     "ide": {

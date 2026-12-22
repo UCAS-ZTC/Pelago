@@ -73,6 +73,9 @@ export type PelagoArtifactSourceKind = (typeof PELAGO_ARTIFACT_SOURCE_KINDS)[num
 export const PELAGO_GROUNDING_POLICIES = ['annotate', 'strict'] as const
 export type PelagoGroundingPolicy = (typeof PELAGO_GROUNDING_POLICIES)[number]
 
+export const PELAGO_EXTRACTION_METHODS = ['text_layer', 'vision_ocr', 'mixed'] as const
+export type PelagoExtractionMethod = (typeof PELAGO_EXTRACTION_METHODS)[number]
+
 export type PelagoArtifactPart =
   | {
       kind: 'text'
@@ -111,6 +114,12 @@ export type PelagoArtifactSource = {
   rawFileSha256?: string
   mediaType?: string
   pageCount?: number
+  /** How text was obtained for binary docs (`text_layer`, `vision_ocr`, or `mixed` scanned+text pages). */
+  extractionMethod?: PelagoExtractionMethod
+  /** Vision model identifier (e.g. `provider/model`) when Vision OCR extracted scanned PDF pages. */
+  ocrModel?: string
+  /** 1-based page numbers that were transcribed via Vision OCR. */
+  ocrPages?: number[]
   charLength: number
   /** Bounded scrubbed snapshot so Company Mode, Remote Hosts, and Mobile can highlight without local disk access. */
   snapshotText?: string

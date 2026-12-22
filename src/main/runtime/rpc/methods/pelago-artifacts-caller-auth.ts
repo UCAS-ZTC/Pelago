@@ -3,6 +3,7 @@ import { parseBotMemoryFacts } from '../../../../shared/bot-memory-lines'
 import { botTurnFor } from '../../../bots/bot-turn-for'
 import { resolveArtifactSourceInput } from '../../../bots/pelago-artifacts/pelago-artifact-source-reader'
 import { resolveWorktreeRootPath } from '../../../bots/pelago-artifacts/pelago-artifact-source-roots'
+import type { PdfVisionOcrContext } from '../../../pelago-grounding/pelago-pdf-vision-ocr'
 import {
   isLocalHumanCliCaller,
   resolveCallerBotFromRpc
@@ -74,6 +75,7 @@ export async function resolveArtifactSourceForCaller(args: {
     worktreeId?: string
   }
   resolved: ReturnType<typeof requireArtifactCaller>
+  visionOcr?: PdfVisionOcrContext
 }) {
   const { context, params, resolved } = args
   const unconfinedLocalOwner = isUnconfinedLocalOwnerCaller(context, resolved.isAgentCaller)
@@ -115,7 +117,8 @@ export async function resolveArtifactSourceForCaller(args: {
     actsForOwner,
     callerBotId: resolved.callerBot?.id ?? null,
     callerSessionId: resolved.verifiedSessionId ?? null,
-    callerBotFolder: resolved.callerBot?.folder ?? null
+    callerBotFolder: resolved.callerBot?.folder ?? null,
+    ...(args.visionOcr ? { visionOcr: args.visionOcr } : {})
   })
 }
 

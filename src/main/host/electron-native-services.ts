@@ -10,6 +10,7 @@ import { setWorktreeWatcherRemoval } from '../workspaces/removal/worktree-watche
 import { desktopWorktreeWatcherRemoval } from '../ipc/filesystem/watchers/filesystem-watcher'
 import { setDefaultProxySessionResolver } from '../network/electron-default-proxy-session'
 import { setHostDynamicWebRenderer } from '../pelago-direct/pelago-direct-web-render'
+import { setHostPdfPageRasterizer } from '../pelago-grounding/pelago-pdf-rasterizer'
 import { renderDynamicWebPageWithElectron } from './electron-offscreen-web-render'
 import {
   installElectronHeavyWorkerHost,
@@ -34,6 +35,12 @@ export function installElectronNativeServices(): void {
   setWorktreeWatcherRemoval(desktopWorktreeWatcherRemoval)
   // Desktop supplies ephemeral offscreen Chromium rendering for JS/SPA pages; headless Node falls back gracefully.
   setHostDynamicWebRenderer(renderDynamicWebPageWithElectron)
+  // Desktop supplies zero-network offscreen PDF page rasterization for scanned PDF Vision OCR fallback (lazy-loaded).
+  setHostPdfPageRasterizer((req) =>
+    import('./electron-offscreen-pdf-rasterizer').then((module) =>
+      module.rasterizePdfPagesWithElectron(req)
+    )
+  )
   installElectronJournalReaderHost()
   installElectronHeavyWorkerHost()
 }

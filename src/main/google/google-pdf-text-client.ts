@@ -8,6 +8,8 @@ import {
   resolveWorkerThreadEntryPath
 } from '../worker-threads/worker-thread-entry-path'
 import type {
+  PdfOutlineItem,
+  PdfPageCharCount,
   PdfPageLineRange,
   PdfTextExtractOptions,
   PdfTextWorkerRequest,
@@ -32,7 +34,14 @@ export async function pdfTextViaWorker(
   data: Uint8Array,
   options?: PdfTextExtractOptions,
   timeoutMs = WORKER_TIMEOUT_MS
-): Promise<{ text: string; pages: number; pageLineRanges: PdfPageLineRange[] }> {
+): Promise<{
+  text: string
+  pages: number
+  pageLineRanges: PdfPageLineRange[]
+  truncated: boolean
+  pageCharCounts: PdfPageCharCount[]
+  outline?: PdfOutlineItem[]
+}> {
   queue ??= new WorkerThreadRequestQueue({
     factory: createWorker,
     idleTeardownMs: IDLE_TEARDOWN_MS,
@@ -47,5 +56,12 @@ export async function pdfTextViaWorker(
   if (!response.ok) {
     throw new Error(response.error)
   }
-  return { text: response.text, pages: response.pages, pageLineRanges: response.pageLineRanges }
+  return {
+    text: response.text,
+    pages: response.pages,
+    pageLineRanges: response.pageLineRanges,
+    truncated: response.truncated,
+    pageCharCounts: response.pageCharCounts,
+    ...(response.outline?.length ? { outline: response.outline } : {})
+  }
 }

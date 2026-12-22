@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AlertCircle, ExternalLink, FileCheck2, FileText, Loader2, RefreshCw } from 'lucide-react'
 import { PelagoEvidenceDrawer } from '@/components/pelago-evidence/PelagoEvidenceDrawer'
 import { PelagoVerificationBadge } from '@/components/pelago-evidence/PelagoVerificationBadge'
+import { PelagoVisionOcrBadge } from '@/components/pelago-evidence/PelagoVisionOcrBadge'
 import {
   listPelagoVerifiedArtifacts,
   type PelagoArtifactsRuntimeTarget
@@ -253,18 +254,27 @@ export function PelagoDepartmentArtifactsSection({
                         <span className="line-clamp-2 min-w-0 flex-1 break-words text-xs font-medium text-foreground">
                           {item.title}
                         </span>
-                        {item.metadata?.provider === 'pelago_web_fetch' &&
-                        item.verification.totalClaims === 0 ? (
-                          <Badge variant="secondary">
-                            {t('pelago.evidence.webSnapshotUnverified', 'Web snapshot · Unverified')}
-                          </Badge>
-                        ) : (
-                          <PelagoVerificationBadge
-                            verdict={item.verification.verdict}
-                            groundedCount={item.verification.groundedCount}
-                            totalClaims={item.verification.totalClaims}
+                        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1">
+                          {item.metadata?.provider === 'pelago_web_fetch' &&
+                          item.verification.totalClaims === 0 ? (
+                            <Badge variant="secondary">
+                              {t('pelago.evidence.webSnapshotUnverified', 'Web snapshot · Unverified')}
+                            </Badge>
+                          ) : (
+                            <PelagoVerificationBadge
+                              verdict={item.verification.verdict}
+                              groundedCount={item.verification.groundedCount}
+                              totalClaims={item.verification.totalClaims}
+                            />
+                          )}
+                          <PelagoVisionOcrBadge
+                            method={
+                              typeof item.metadata?.extractionMethod === 'string'
+                                ? item.metadata.extractionMethod
+                                : undefined
+                            }
                           />
-                        )}
+                        </div>
                       </div>
                       <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-3xs text-muted-foreground">
                         <span className="truncate">{producerLabel}</span>

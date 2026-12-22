@@ -158,12 +158,13 @@ export function createDirectContextUsageRecorder(params: PelagoDirectTurnParams)
 
 export async function executeDirectIterationTools(input: {
   params: PelagoDirectTurnParams
+  activeSelection?: ModelFabricSelectionRef
   iterOut: DirectStreamIterationResult
   messages: ModelFabricIrMessage[]
   secrets: readonly string[]
   mcpToolMeta?: ReadonlyMap<string, PelagoDirectMcpToolMeta>
 }): Promise<'continue' | 'interrupted'> {
-  const { params, iterOut, messages, secrets, mcpToolMeta } = input
+  const { params, activeSelection, iterOut, messages, secrets, mcpToolMeta } = input
   const assistantParts: ModelFabricIrPart[] = [
     ...iterOut.thinkingParts,
     ...iterOut.textParts,
@@ -191,6 +192,7 @@ export async function executeDirectIterationTools(input: {
       : params.isStructuredWorkerSession === true
     const dispatched = await dispatchDirectToolCall(call, {
       ...params,
+      activeSelection: activeSelection ?? params.selection,
       isStructuredWorkerSession: liveStructuredWorker,
       actsForOwner: liveActsForOwner,
       ...(liveActsForOwner !== true

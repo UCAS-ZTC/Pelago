@@ -1,14 +1,24 @@
 // A PDF's text, extracted off-main-thread with streaming decompression-bomb caps & per-page cleanup.
-import { access } from 'node:fs/promises'
-import { createRequire } from 'node:module'
-import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { clampUtf8TextPrefix } from '../../shared/text/utf8-byte-limits'
-import type { PdfPageLineRange, PdfTextExtractOptions } from './google-pdf-text-worker-protocol'
+import {
+  buildPdfJsAssetCandidateRoots,
+  resolvePdfJsAssetPaths,
+  resolvePdfJsAssetPathsFromRoots,
+  type PdfJsAssetPaths
+} from './google-pdf-asset-paths'
+import { extractPdfOutlineBounded } from './google-pdf-outline'
+import type {
+  PdfOutlineItem,
+  PdfPageCharCount,
+  PdfPageLineRange,
+  PdfTextExtractOptions
+} from './google-pdf-text-worker-protocol'
 
-export type PdfJsAssetPaths = {
-  cMapUrl?: string
-  standardFontDataUrl?: string
+export {
+  buildPdfJsAssetCandidateRoots,
+  resolvePdfJsAssetPaths,
+  resolvePdfJsAssetPathsFromRoots,
+  type PdfJsAssetPaths
 }
 
 export type PdfTextResult = {
@@ -16,95 +26,8 @@ export type PdfTextResult = {
   pages: number
   pageLineRanges: PdfPageLineRange[]
   truncated: boolean
-}
-
-let cachedAssetPathsPromise: Promise<PdfJsAssetPaths> | null = null
-
-const toSlashDir = (dir: string): string => `${dir.replace(/\\/g, '/').replace(/\/?$/, '/')}`
-
-function expandUnpackedVariants(dir: string): string[] {
-  const out = [dir]
-  const replaced = dir.replace(/app\.asar(?=[\\/]|$)/i, 'app.asar.unpacked')
-  if (replaced !== dir) {
-    out.unshift(replaced)
-  }
-  return out
-}
-
-export function buildPdfJsAssetCandidateRoots(options?: {
-  pkgDir?: string | null
-  moduleUrl?: string
-  resourcesPath?: string | null
-  cwd?: string
-}): string[] {
-  const roots: string[] = []
-  const add = (dir: string | null | undefined) => {
-    if (!dir) { return }
-    for (const candidate of expandUnpackedVariants(dir)) {
-      if (!roots.includes(candidate)) { roots.push(candidate) }
-    }
-  }
-  add(options?.pkgDir)
-  const moduleUrl = options?.moduleUrl ?? import.meta.url
-  try {
-    const hereDir = dirname(fileURLToPath(moduleUrl))
-    add(resolve(hereDir, '../renderer'))
-    add(resolve(hereDir, '../../renderer'))
-    add(resolve(hereDir, '../../../renderer'))
-  } catch { /* ignore non-file URLs */ }
-  const resourcesPath =
-    options?.resourcesPath !== undefined
-      ? options.resourcesPath
-      : (Reflect.get(process, 'resourcesPath') as string | undefined)
-  if (typeof resourcesPath === 'string' && resourcesPath.trim()) {
-    add(join(resourcesPath, 'app.asar.unpacked', 'out', 'renderer'))
-    add(join(resourcesPath, 'app', 'out', 'renderer'))
-    add(join(resourcesPath, 'out', 'renderer'))
-  }
-  const cwd = options?.cwd ?? process.cwd()
-  if (cwd) { add(join(cwd, 'out', 'renderer')) }
-  return roots
-}
-
-export async function resolvePdfJsAssetPathsFromRoots(
-  candidateRoots: readonly string[],
-  existsDir: (dir: string) => Promise<boolean> = (dir) => access(dir).then(() => true, () => false)
-): Promise<PdfJsAssetPaths> {
-  let cMapUrl: string | undefined
-  let standardFontDataUrl: string | undefined
-  for (const root of candidateRoots) {
-    if (!cMapUrl) {
-      const cmapsDir = join(root, 'cmaps')
-      if (await existsDir(cmapsDir)) { cMapUrl = toSlashDir(cmapsDir) }
-    }
-    if (!standardFontDataUrl) {
-      const fontsDir = join(root, 'standard_fonts')
-      if (await existsDir(fontsDir)) { standardFontDataUrl = toSlashDir(fontsDir) }
-    }
-    if (cMapUrl && standardFontDataUrl) { break }
-  }
-  return {
-    ...(cMapUrl ? { cMapUrl } : {}),
-    ...(standardFontDataUrl ? { standardFontDataUrl } : {})
-  }
-}
-
-export async function resolvePdfJsAssetPaths(): Promise<PdfJsAssetPaths> {
-  if (cachedAssetPathsPromise) {
-    return cachedAssetPathsPromise
-  }
-  cachedAssetPathsPromise = (async () => {
-    let pkgDir: string | null = null
-    try {
-      const req = createRequire(import.meta.url)
-      pkgDir = dirname(req.resolve('pdfjs-dist/package.json'))
-    } catch {
-      pkgDir = null
-    }
-    const candidates = buildPdfJsAssetCandidateRoots({ pkgDir })
-    return resolvePdfJsAssetPathsFromRoots(candidates)
-  })()
-  return cachedAssetPathsPromise
+  pageCharCounts: PdfPageCharCount[]
+  outline?: PdfOutlineItem[]
 }
 
 const DEFAULT_MAX_PAGES = 500
@@ -122,11 +45,13 @@ function escapeSpoofedPageHeaders(raw: string): string {
 function countNewlines(text: string): number {
   let count = 0
   for (let i = 0; i < text.length; i += 1) {
-    if (text.charCodeAt(i) === 10) {
-      count += 1
-    }
+    if (text.charCodeAt(i) === 10) { count += 1 }
   }
   return count
+}
+
+function countNonWhitespaceChars(text: string): number {
+  return text.replace(/\s+/g, '').length
 }
 
 async function readPageTextBounded(
@@ -218,15 +143,30 @@ export async function pdfText(
   try {
     const doc = await task.promise
     const totalPages = doc.numPages
-    const pageLimit = Math.min(totalPages, maxPages)
+    if (totalPages <= 0) {
+      return { text: '', pages: 0, pageLineRanges: [], truncated: false, pageCharCounts: [] }
+    }
+    const reqStart = options.startPage !== undefined ? Math.floor(options.startPage) : 1
+    if (reqStart > totalPages) {
+      throw new Error(`Requested start_page (${reqStart}) exceeds PDF page count (${totalPages}).`)
+    }
+    const firstPage = Math.max(1, reqStart)
+    const rawEnd = options.endPage !== undefined ? Math.floor(options.endPage) : totalPages
+    if (options.endPage !== undefined && rawEnd < firstPage) {
+      throw new Error(`Requested end_page (${rawEnd}) cannot be less than start_page (${firstPage}).`)
+    }
+    const requestedEnd = Math.max(firstPage, Math.min(totalPages, rawEnd))
+    const lastPage = Math.min(requestedEnd, firstPage + maxPages - 1)
+    const outline = options.includeOutline ? await extractPdfOutlineBounded(doc) : undefined
     const blocks: string[] = []
     const pageLineRanges: PdfPageLineRange[] = []
+    const pageCharCounts: PdfPageCharCount[] = []
     let usedBytes = 0
     let currentLine = 1
     let extractedChars = 0
-    let truncated = totalPages > maxPages
+    let truncated = requestedEnd > lastPage
 
-    for (let number = 1; number <= pageLimit; number += 1) {
+    for (let number = firstPage; number <= lastPage; number += 1) {
       const sep = blocks.length > 0 ? '\n\n' : ''
       const sepBytes = Buffer.byteLength(sep, 'utf8')
       const remaining = maxTextBytes - usedBytes - sepBytes
@@ -239,26 +179,21 @@ export async function pdfText(
       try {
         const readRes = await readPageTextBounded(page, remaining)
         rawPage = readRes.text
-        if (readRes.truncated) {
-          truncated = true
-        }
+        if (readRes.truncated) { truncated = true }
       } finally {
         page.cleanup()
       }
-      let normalized = rawPage
-        .replace(/[ \t]+\n/g, '\n')
-        .replace(/\n{3,}/g, '\n\n')
-        .trim()
-      if (escapeHeaders && normalized) {
-        normalized = escapeSpoofedPageHeaders(normalized)
-      }
-      extractedChars += normalized.length
+      let normalized = rawPage.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim()
+      if (escapeHeaders && normalized) { normalized = escapeSpoofedPageHeaders(normalized) }
       const header = `--- ${headerPrefix} ${number} ---\n`
       const headerBytes = Buffer.byteLength(header, 'utf8')
       if (headerBytes >= remaining) {
         truncated = true
         break
       }
+      const nonWsChars = countNonWhitespaceChars(normalized)
+      extractedChars += nonWsChars
+      pageCharCounts.push({ page: number, chars: nonWsChars })
       let block = `${header}${normalized}`
       const blockBytes = Buffer.byteLength(block, 'utf8')
       let blockTruncated = false
@@ -267,25 +202,28 @@ export async function pdfText(
         blockTruncated = true
         truncated = true
       }
-      if (sep) {
-        currentLine += 2
-      }
+      if (sep) { currentLine += 2 }
       const lineStart = currentLine
       const lineEnd = lineStart + countNewlines(block)
       blocks.push(block)
       pageLineRanges.push({ page: number, lineStart, lineEnd })
       currentLine = lineEnd
       usedBytes += sepBytes + Buffer.byteLength(block, 'utf8')
-      if (blockTruncated) {
-        break
-      }
+      if (blockTruncated) { break }
     }
-    if (extractedChars === 0) {
+    if (extractedChars === 0 && options.allowEmptyText !== true) {
       throw new Error(
         `PDF contains no extractable text layer across ${totalPages} page(s) (scanned or image-only PDF). Run OCR before extracting.`
       )
     }
-    return { text: blocks.join('\n\n'), pages: totalPages, pageLineRanges, truncated }
+    return {
+      text: blocks.join('\n\n'),
+      pages: totalPages,
+      pageLineRanges,
+      truncated,
+      pageCharCounts,
+      ...(outline?.length ? { outline } : {})
+    }
   } finally {
     await task.destroy().catch(() => undefined)
   }

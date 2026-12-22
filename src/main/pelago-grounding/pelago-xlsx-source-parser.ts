@@ -1,6 +1,7 @@
 // Pure-TS zero-dependency XLSX workbook extractor for Pelago 0-Token Source Grounding (linear O(N) XML scan).
 import { PELAGO_ARTIFACT_MAX_SOURCE_BYTES } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { sha256Buffer } from './pelago-document-source-constants'
+import { formatXlsxDocumentMap, type XlsxSheetSummary } from './pelago-document-index'
 import { cleanInlineCell } from './pelago-ooxml-source-parser'
 import {
   decodeXmlEntities,
@@ -127,17 +128,19 @@ function sanitizeSheetRowLine(line: string): string {
   return /^=== Sheet: .+ ===$/.test(line) ? line.replace(/^===/, '= ==') : line
 }
 
-/** Extracts sheet-delimited TSV text from a local `.xlsx` workbook (0-token grounding & cell indexing ready). */
+/** Extracts sheet-delimited TSV text and workbook structure map from a local `.xlsx` workbook. */
 export function extractXlsxGroundingSource(
   data: Uint8Array,
   label = 'workbook.xlsx',
-  maxTextBytes = PELAGO_ARTIFACT_MAX_SOURCE_BYTES
+  maxTextBytes = PELAGO_ARTIFACT_MAX_SOURCE_BYTES,
+  options?: { sheetName?: string }
 ): {
   text: string
   mediaType: string
   pageCount: number
   rawFileSha256: string
   truncated?: boolean
+  documentMap?: string
 } {
   const zip = openOoxmlZipArchive(data, label)
   const wbXml = zip.readXmlEntry('xl/workbook.xml')
@@ -149,6 +152,32 @@ export function extractXlsxGroundingSource(
   const dateStyles = parseExcelWorkbookDateStyles(wbXml, stylesXml)
   const numberFormats = parseExcelWorkbookNumberFormats(stylesXml)
   const sharedStrings = parseXlsxSharedStrings(zip.readXmlEntry('xl/sharedStrings.xml'))
+  const requestedSheet = options?.sheetName?.trim()
+  let targetSheets = sheets
+  let activeSheetName: string | undefined
+  if (requestedSheet) {
+    const lowerReq = requestedSheet.toLowerCase()
+    const exact = sheets.find((s) => s.name.trim().toLowerCase() === lowerReq)
+    let matched = exact
+    if (!matched) {
+      const partials = sheets.filter((s) => s.name.toLowerCase().includes(lowerReq))
+      if (partials.length > 1) {
+        throw new Error(
+          `Worksheet "${requestedSheet}" is ambiguous in "${label}". Matching sheets: ${partials.map((s) => `"${s.name}"`).join(', ')}. Specify the exact sheet name.`
+        )
+      }
+      matched = partials[0]
+    }
+    if (!matched) {
+      throw new Error(
+        `Worksheet "${requestedSheet}" not found in "${label}". Available sheets: ${sheets.map((s) => `"${s.name}"`).join(', ')}.`
+      )
+    }
+    targetSheets = [matched]
+    activeSheetName = matched.name
+  }
+  const targetSet = new Set(targetSheets.map((s) => s.path))
+  const sheetSummaries: XlsxSheetSummary[] = []
   const outLines: string[] = []
   let byteBudget = maxTextBytes
   let truncated = false
@@ -165,32 +194,34 @@ export function extractXlsxGroundingSource(
   }
 
   for (const sheet of sheets) {
-    if (byteBudget <= 0) {
-      truncated = true
-      break
-    }
     const xml = zip.readXmlEntry(sheet.path)
     if (!xml) {
       continue
     }
+    const emitThisSheet = targetSet.has(sheet.path)
     const safeSheetName = sheet.name.replace(/===/g, '').trim() || 'Sheet'
-    if (!appendLine(`=== Sheet: ${safeSheetName} ===`)) {
-      break
+    let canEmit = emitThisSheet && byteBudget > 0
+    if (emitThisSheet && !canEmit) {
+      truncated = true
+    } else if (canEmit && !appendLine(`=== Sheet: ${safeSheetName} ===`)) {
+      canEmit = false
     }
-    const merges = parseWorksheetMergeCells(xml, MAX_XLSX_ROWS_PER_SHEET, MAX_XLSX_COLS)
+    const merges = canEmit ? parseWorksheetMergeCells(xml, MAX_XLSX_ROWS_PER_SHEET, MAX_XLSX_COLS) : null
     const mergedAnchorValues = new Map<string, string>()
     let expectedRowNum = 1
     let rowCount = 0
+    let nonEmptyRows = 0
+    let maxColSeen = 0
+    let headers: string[] = []
     scanXmlElements(xml, ROW_TAGS, (row) => {
-      if (rowCount >= MAX_XLSX_ROWS_PER_SHEET || byteBudget <= 0) {
+      if (rowCount >= MAX_XLSX_ROWS_PER_SHEET) {
+        if (emitThisSheet) { truncated = true }
         return false
       }
       const rawRowAttr = extractXmlAttr(row.attrs, 'r')
       const parsedRowNum = rawRowAttr ? Number.parseInt(rawRowAttr, 10) : Number.NaN
       const excelRowNum =
-        Number.isInteger(parsedRowNum) && parsedRowNum >= expectedRowNum
-          ? parsedRowNum
-          : expectedRowNum
+        Number.isInteger(parsedRowNum) && parsedRowNum >= expectedRowNum ? parsedRowNum : expectedRowNum
       const cols: string[] = []
       if (row.inner) {
         let fallbackCol = 0
@@ -201,24 +232,14 @@ export function extractXlsxGroundingSource(
             const ref = extractXmlAttr(cell.attrs, 'r')
             const colIdx = ref ? colLettersToZeroIndex(ref) : fallbackCol
             fallbackCol = colIdx >= 0 ? colIdx + 1 : fallbackCol + 1
-            if (colIdx < 0 || colIdx >= MAX_XLSX_COLS) {
-              return true
-            }
-            const val = readCellText(
-              cell.attrs,
-              cell.inner,
-              sharedStrings,
-              dateStyles,
-              numberFormats
-            )
+            if (colIdx < 0 || colIdx >= MAX_XLSX_COLS) { return true }
+            const val = readCellText(cell.attrs, cell.inner, sharedStrings, dateStyles, numberFormats)
             if (val) {
-              while (cols.length <= colIdx) {
-                cols.push('')
-              }
+              while (cols.length <= colIdx) { cols.push('') }
               cols[colIdx] = val
-              const anchorKey = `${excelRowNum}:${colIdx}`
-              if (merges.anchorKeys.has(anchorKey)) {
-                mergedAnchorValues.set(anchorKey, val)
+              if (merges) {
+                const anchorKey = `${excelRowNum}:${colIdx}`
+                if (merges.anchorKeys.has(anchorKey)) { mergedAnchorValues.set(anchorKey, val) }
               }
             }
             return true
@@ -226,37 +247,45 @@ export function extractXlsxGroundingSource(
           MAX_XLSX_CELLS_PER_ROW
         )
       }
-      const followers = merges.followersByRow.get(excelRowNum)
+      const followers = merges?.followersByRow.get(excelRowNum)
       if (followers) {
         for (const { col, anchorKey } of followers) {
           const inherited = mergedAnchorValues.get(anchorKey)
           if (inherited && !cols[col]) {
-            while (cols.length <= col) {
-              cols.push('')
-            }
+            while (cols.length <= col) { cols.push('') }
             cols[col] = inherited
           }
         }
       }
       if (cols.some(Boolean)) {
         if (excelRowNum > MAX_XLSX_ROWS_PER_SHEET) {
+          if (emitThisSheet) { truncated = true }
           return false
         }
-        while (expectedRowNum < excelRowNum) {
-          if (!appendLine('')) {
-            return false
+        nonEmptyRows += 1
+        maxColSeen = Math.max(maxColSeen, cols.length)
+        if (headers.length === 0) {
+          headers = cols.filter(Boolean).slice(0, 8).map((c) => c.slice(0, 40))
+        }
+        if (canEmit) {
+          while (expectedRowNum < excelRowNum) {
+            if (!appendLine('')) { canEmit = false; break }
+            expectedRowNum += 1
+            rowCount += 1
           }
-          expectedRowNum += 1
+          if (canEmit) {
+            rowCount += 1
+            expectedRowNum += 1
+            if (!appendLine(sanitizeSheetRowLine(cols.join('\t')))) { canEmit = false }
+          }
+        } else {
           rowCount += 1
-        }
-        rowCount += 1
-        expectedRowNum += 1
-        if (!appendLine(sanitizeSheetRowLine(cols.join('\t')))) {
-          return false
+          expectedRowNum = excelRowNum + 1
         }
       }
       return true
     })
+    sheetSummaries.push({ name: safeSheetName, rows: nonEmptyRows, cols: maxColSeen, headers })
   }
 
   return {
@@ -264,6 +293,7 @@ export function extractXlsxGroundingSource(
     mediaType: XLSX_MEDIA_TYPE,
     pageCount: sheets.length,
     rawFileSha256: sha256Buffer(data),
-    ...(truncated ? { truncated: true } : {})
+    ...(truncated ? { truncated: true } : {}),
+    documentMap: formatXlsxDocumentMap({ label, sheets: sheetSummaries, activeSheet: activeSheetName })
   }
 }

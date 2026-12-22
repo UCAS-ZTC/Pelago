@@ -2,9 +2,11 @@
 import type { NativeChatWebSearchResult } from '../../shared/native-chat/tools/native-chat-tool-identity'
 import { DEFAULT_ZTC_SHARED_BOT_DEFAULTS } from '../../shared/ztc-bots/ztc-shared-defaults-schema'
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
+import type { PelagoExtractionMethod } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { PdfTextExtractorFn } from '../pelago-grounding/pelago-document-source-parser'
 import type { DocumentPageLineRange } from '../pelago-grounding/pelago-tabular-source-parser'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
+import { buildDirectVisionOcrContext } from './pelago-direct-read-doc'
 import type { DirectToolExecutionOutput, DirectToolRunContext } from './pelago-direct-tool-runner'
 import {
   extractHostedWebDocument,
@@ -78,14 +80,8 @@ export async function execDirectWebSearch(
   const maxResults = parseOptionalInt(args.max_results, 1, 8, 5)
   const domains = parseOptionalDomainsArg(args.domains)
   const outcome = await executeControlledWebSearch({
-    query,
-    maxResults,
-    domains,
-    domainPolicy: policy,
-    vaultSecrets: secrets,
-    signal: ctx.signal,
-    searchConfig: fetchOptions?.searchConfig,
-    fetchOptions
+    query, maxResults, domains, domainPolicy: policy, vaultSecrets: secrets,
+    signal: ctx.signal, searchConfig: fetchOptions?.searchConfig, fetchOptions
   })
   if (outcome.results.length === 0) {
     const note =
@@ -99,28 +95,18 @@ export async function execDirectWebSearch(
       webAuditMeta: { provider: outcome.provider }
     }
   }
-  const lines = [
-    `Web search (${outcome.provider}) for "${scrubDirectToolText(outcome.query, secrets)}" — ${outcome.results.length} result(s):`
-  ]
+  const lines = [`Web search (${outcome.provider}) for "${scrubDirectToolText(outcome.query, secrets)}" — ${outcome.results.length} result(s):`]
   for (let i = 0; i < outcome.results.length; i += 1) {
     const r = outcome.results[i]!
-    lines.push(`${i + 1}. ${r.title}`)
-    lines.push(`   URL: ${r.url}`)
-    if (r.snippet) {
-      lines.push(`   Snippet: ${r.snippet}`)
-    }
+    lines.push(`${i + 1}. ${r.title}`, `   URL: ${r.url}`)
+    if (r.snippet) { lines.push(`   Snippet: ${r.snippet}`) }
   }
   if (outcome.filteredOutCount > 0) {
     lines.push(`(Filtered ${outcome.filteredOutCount} result(s) outside allowed public domain policy.)`)
   }
-  const webSearchResults: NativeChatWebSearchResult[] = outcome.results.slice(0, 5).map((r) => ({
-    title: r.title,
-    url: r.url
-  }))
+  const webSearchResults: NativeChatWebSearchResult[] = outcome.results.slice(0, 5).map((r) => ({ title: r.title, url: r.url }))
   return {
-    text: lines.join('\n'),
-    isError: false,
-    webSearchResults,
+    text: lines.join('\n'), isError: false, webSearchResults,
     untrustedSourceLabel: `Web search results (${outcome.provider}) for "${query.slice(0, 80)}"`,
     webAuditMeta: { provider: outcome.provider }
   }
@@ -180,6 +166,9 @@ export async function execDirectWebFetch(
   let truncated = truncatedByByteCap
   let pageCount: number | undefined
   let rawFileSha256: string | undefined
+  let extractionMethod: PelagoExtractionMethod | undefined
+  let ocrModel: string | undefined
+  let ocrPages: number[] | undefined
   let pageLineRanges: readonly DocumentPageLineRange[] | undefined
 
   if (fetched.detectedDocumentKind && fetched.rawBytes) {
@@ -194,21 +183,27 @@ export async function execDirectWebFetch(
       bytes: fetched.rawBytes,
       kind: fetched.detectedDocumentKind,
       finalUrl: fetched.finalUrl,
-      extractPdf: fetchOptions?.extractPdf
+      extractPdf: fetchOptions?.extractPdf,
+      visionOcr: buildDirectVisionOcrContext(ctx, { maxOcrPages: 3 })
     })
     fetchChannel = 'document_parser'
     mediaType = parsedDoc.mediaType ?? mediaType
     pageCount = parsedDoc.pageCount
     rawFileSha256 = parsedDoc.rawFileSha256
+    extractionMethod = parsedDoc.extractionMethod
+    ocrModel = parsedDoc.ocrModel
+    ocrPages = parsedDoc.ocrPages
     pageLineRanges = parsedDoc.pageLineRanges
     safeTitle = scrubDirectToolText(parsedDoc.label, secrets)
     safeDesc = parsedDoc.truncationWarning ? scrubDirectToolText(parsedDoc.truncationWarning, secrets) : ''
     snapshotText = scrubDirectToolText(parsedDoc.text, secrets)
     truncated = Boolean(parsedDoc.truncated) || snapshotText.length > maxChars
+    const mapPrefix = parsedDoc.documentMap ? `${scrubDirectToolText(parsedDoc.documentMap, secrets)}\n\n` : ''
+    const bodyLimit = Math.max(500, maxChars - mapPrefix.length)
     safeText =
-      snapshotText.length > maxChars
-        ? `${snapshotText.slice(0, maxChars).trimEnd()}\n\n[truncated]`
-        : snapshotText
+      snapshotText.length > bodyLimit
+        ? `${mapPrefix}${snapshotText.slice(0, bodyLimit).trimEnd()}\n\n[truncated]`
+        : `${mapPrefix}${snapshotText}`
   } else {
     let extracted = extractReadableWebContent(fetched.bodyText, fetched.contentType, fetched.finalUrl, maxChars)
     const antiBotWall = isAntiBotShellHtml(fetched.bodyText)
@@ -270,41 +265,17 @@ export async function execDirectWebFetch(
 
   const artifactId = saveEvidence
     ? await persistWebSnapshotArtifact({
-        saveVerifiedArtifact: ctx.saveVerifiedArtifact,
-        sessionId: ctx.sessionId,
-        botId: ctx.botId,
-        worktreeId: ctx.worktreeId,
-        secrets,
-        label,
-        description: safeDesc,
-        finalUrl,
-        domain,
-        fetchedAt,
-        status: fetched.status,
-        mediaType,
-        fetchChannel,
-        truncated,
-        truncatedByByteCap,
-        pageCount,
-        rawFileSha256,
-        pageLineRanges,
-        snapshotText
+        saveVerifiedArtifact: ctx.saveVerifiedArtifact, sessionId: ctx.sessionId, botId: ctx.botId,
+        worktreeId: ctx.worktreeId, secrets, label, description: safeDesc, finalUrl, domain,
+        fetchedAt, status: fetched.status, mediaType, fetchChannel, truncated, truncatedByByteCap,
+        pageCount, rawFileSha256, extractionMethod, ocrModel, ocrPages, pageLineRanges, snapshotText
       })
     : undefined
 
   return {
     text: formatWebFetchToolOutput({
-      title: safeTitle,
-      description: safeDesc,
-      finalUrl,
-      domain,
-      status: fetched.status,
-      fetchChannel,
-      fetchedAt,
-      pageCount,
-      truncatedByByteCap,
-      artifactId,
-      text: safeText
+      title: safeTitle, description: safeDesc, finalUrl, domain, status: fetched.status,
+      fetchChannel, fetchedAt, pageCount, truncatedByByteCap, artifactId, text: safeText
     }),
     isError: false,
     webSearchResults: [{ title: label.slice(0, 160), url: finalUrl }],

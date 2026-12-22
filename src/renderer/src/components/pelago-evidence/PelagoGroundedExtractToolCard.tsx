@@ -10,6 +10,7 @@ import type {
   PelagoVerificationSummary
 } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { PelagoEvidenceDrawer, PelagoVerificationBadge } from './PelagoEvidenceDrawer'
+import { PelagoVisionOcrBadge } from './PelagoVisionOcrBadge'
 import {
   resolveArtifactsTargetHostId,
   type PelagoArtifactsRuntimeTarget
@@ -22,6 +23,9 @@ export type GroundedExtractToolPayload = {
   sourceKind?: string
   sourceLabel: string
   sourceUrl?: string
+  extractionMethod?: string
+  ocrModel?: string
+  ocrPages?: number[]
   verification: PelagoVerificationSummary
   spans: {
     spanId: string
@@ -113,6 +117,7 @@ export function PelagoGroundedExtractToolCard({
             groundedCount={v.groundedCount}
             totalClaims={v.totalClaims}
           />
+          <PelagoVisionOcrBadge method={payload.extractionMethod} />
         </div>
         <Button type="button" size="xs" variant="outline" onClick={() => setDrawerOpen(true)}>
           <Sparkles className="size-3 text-primary" aria-hidden />

@@ -2,6 +2,7 @@
 import { basename } from 'node:path'
 import {
   PELAGO_ARTIFACT_MAX_SOURCE_BYTES,
+  type PelagoExtractionMethod,
   type PelagoVerifiedArtifact
 } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { resolveActivePelagoGroupContext } from '../bots/pelago-org/pelago-group-context-registry'
@@ -16,6 +17,7 @@ import {
   type ParsedDocumentSource,
   type PdfTextExtractorFn
 } from '../pelago-grounding/pelago-document-source-parser'
+import type { PdfVisionOcrContext } from '../pelago-grounding/pelago-pdf-vision-ocr'
 import { verifyClaimsDeterministically } from '../pelago-grounding/pelago-grounded-artifact-builder'
 import type { DocumentPageLineRange } from '../pelago-grounding/pelago-tabular-source-parser'
 import { BIDI_INVISIBLE_RE } from './pelago-direct-web-html-scan'
@@ -49,7 +51,7 @@ function extensionFromPathname(pathname: string): string {
   return clean.slice(dot)
 }
 
-function extensionFromDisposition(contentDisposition: string): string {
+export function extensionFromDisposition(contentDisposition: string): string {
   const m =
     /filename\*\s*=\s*(?:utf-8''|UTF-8'')([^;\r\n]+)/i.exec(contentDisposition) ??
     /filename\s*=\s*"?([^";\r\n]+)"?/i.exec(contentDisposition)
@@ -123,6 +125,7 @@ export async function extractHostedWebDocument(args: {
   finalUrl: string
   maxTextBytes?: number
   extractPdf?: PdfTextExtractorFn
+  visionOcr?: PdfVisionOcrContext
 }): Promise<ParsedDocumentSource & { label: string }> {
   const maxTextBytes = args.maxTextBytes ?? PELAGO_ARTIFACT_MAX_SOURCE_BYTES
   let label = `document.${args.kind}`
@@ -141,7 +144,10 @@ export async function extractHostedWebDocument(args: {
   let parsed: ParsedDocumentSource
   switch (args.kind) {
     case 'pdf':
-      parsed = await extractPdfGroundingSource(args.bytes, label, maxTextBytes, args.extractPdf)
+      parsed = await extractPdfGroundingSource(args.bytes, label, maxTextBytes, args.extractPdf, {
+        includeDocumentMap: true,
+        visionOcr: args.visionOcr
+      })
       break
     case 'docx':
       parsed = extractDocxGroundingSource(args.bytes, label, maxTextBytes)
@@ -175,6 +181,9 @@ export async function persistWebSnapshotArtifact(input: {
   truncatedByByteCap: boolean
   pageCount?: number
   rawFileSha256?: string
+  extractionMethod?: PelagoExtractionMethod
+  ocrModel?: string
+  ocrPages?: readonly number[]
   pageLineRanges?: readonly DocumentPageLineRange[]
   snapshotText: string
 }): Promise<string | undefined> {
@@ -200,6 +209,9 @@ export async function persistWebSnapshotArtifact(input: {
         mediaType: input.mediaType,
         ...(input.pageCount !== undefined ? { pageCount: input.pageCount } : {}),
         ...(input.rawFileSha256 ? { rawFileSha256: input.rawFileSha256 } : {}),
+        ...(input.extractionMethod ? { extractionMethod: input.extractionMethod } : {}),
+        ...(input.ocrModel ? { ocrModel: input.ocrModel } : {}),
+        ...(input.ocrPages?.length ? { ocrPages: input.ocrPages } : {}),
         ...(input.pageLineRanges ? { pageLineRanges: input.pageLineRanges } : {}),
         text: input.snapshotText
       },

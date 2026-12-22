@@ -1,4 +1,9 @@
 // SSRF-hardened, redirect-validating, proxy-aware HTTP(S) client for Pelago Direct web_search & web_fetch.
+import { extname } from 'node:path'
+import {
+  detectLegacyOfficeFormat,
+  formatLegacyOfficeConversionHint
+} from '../../shared/ztc-bots/pelago-legacy-office'
 import {
   readFetchResponseBytesUpToLimit,
   readFetchResponseBytesWithinLimit
@@ -11,6 +16,7 @@ import { stripBracketsAndZone } from '../model-fabric/model-fabric-ip-parsing'
 import { collectInternalControlLoopbackPorts } from './pelago-direct-vault-precheck'
 import {
   detectSupportedWebDocumentKind,
+  extensionFromDisposition,
   hasValidDocumentMagicBytes,
   WEB_FETCH_MAX_DOC_BYTES,
   type SupportedWebDocumentKind
@@ -231,45 +237,49 @@ export async function guardedWebFetch(
         : null
     if (docKind) {
       const bytes = await readFetchResponseBytesWithinLimit(response, WEB_FETCH_MAX_DOC_BYTES)
-      // If Content-Type was omitted on a `.pdf` URL and the server returned HTML, fall back cleanly to HTML decoding.
       if (!contentType.trim() && !hasValidDocumentMagicBytes(bytes, docKind)) {
+        const ole2Fallback = detectLegacyOfficeFormat({ bytes })
+        if (ole2Fallback) {
+          throw new Error(formatLegacyOfficeConversionHint(currentUrl.pathname || currentUrl.hostname, ole2Fallback, 'bilingual'))
+        }
         const clamped = bytes.byteLength > maxBytes ? bytes.subarray(0, maxBytes) : bytes
         const truncatedHtml = bytes.byteLength > maxBytes
         const decoded = detectCharsetAndDecode(clamped, 'text/html', { trimmedAtByteCap: truncatedHtml })
         return {
-          url: rawUrl.trim(),
-          finalUrl: currentUrl.toString(),
-          status: response.status,
-          contentType: 'text/html',
-          charset: decoded.charset,
-          bodyText: decoded.text,
-          byteLength: clamped.byteLength,
-          redirectCount,
-          ...(truncatedHtml ? { truncatedByByteCap: true } : {})
+          url: rawUrl.trim(), finalUrl: currentUrl.toString(), status: response.status,
+          contentType: 'text/html', charset: decoded.charset, bodyText: decoded.text,
+          byteLength: clamped.byteLength, redirectCount, ...(truncatedHtml ? { truncatedByByteCap: true } : {})
         }
       }
       return {
-        url: rawUrl.trim(),
-        finalUrl: currentUrl.toString(),
-        status: response.status,
-        contentType,
-        charset: 'binary',
-        bodyText: '',
-        byteLength: bytes.byteLength,
-        redirectCount,
-        detectedDocumentKind: docKind,
-        rawBytes: bytes
+        url: rawUrl.trim(), finalUrl: currentUrl.toString(), status: response.status,
+        contentType, charset: 'binary', bodyText: '', byteLength: bytes.byteLength,
+        redirectCount, detectedDocumentKind: docKind, rawBytes: bytes
       }
     }
-    if (response.status >= 200 && response.status < 300 && !isSupportedTextContentType(contentType)) {
-      await response.body?.cancel().catch(() => undefined)
-      throw new Error(
-        `Unsupported binary content type "${contentType.split(';', 1)[0]?.trim().slice(0, 80) || 'binary'}" for webpage reader.`
-      )
+    if (response.status >= 200 && response.status < 300) {
+      const bareMime = contentType.split(';', 1)[0]?.trim().toLowerCase() ?? ''
+      const isGeneric = !bareMime || ['application/octet-stream', 'binary/octet-stream', 'application/download', 'application/zip', 'text/plain'].includes(bareMime)
+      const candidateExt = isGeneric ? extname(currentUrl.pathname) || extensionFromDisposition(contentDisposition) : ''
+      const legacyWebDoc = detectLegacyOfficeFormat({ ext: candidateExt, mime: contentType })
+      if (legacyWebDoc) {
+        await response.body?.cancel().catch(() => undefined)
+        throw new Error(formatLegacyOfficeConversionHint(currentUrl.pathname || currentUrl.hostname, legacyWebDoc, 'bilingual'))
+      }
+      if (!isSupportedTextContentType(contentType)) {
+        await response.body?.cancel().catch(() => undefined)
+        throw new Error(`Unsupported binary content type "${bareMime.slice(0, 80) || 'binary'}" for webpage reader.`)
+      }
     }
     const readRes = options.truncateOversizedText
       ? await readFetchResponseBytesUpToLimit(response, maxBytes)
       : { bytes: await readFetchResponseBytesWithinLimit(response, maxBytes), truncated: false }
+    if (response.status >= 200 && response.status < 300) {
+      const ole2Body = detectLegacyOfficeFormat({ bytes: readRes.bytes })
+      if (ole2Body) {
+        throw new Error(formatLegacyOfficeConversionHint(currentUrl.pathname || currentUrl.hostname, ole2Body, 'bilingual'))
+      }
+    }
     const decoded = detectCharsetAndDecode(readRes.bytes, contentType, {
       trimmedAtByteCap: readRes.truncated
     })

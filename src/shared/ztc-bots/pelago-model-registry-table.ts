@@ -94,7 +94,7 @@ export const BUILTIN_HEURISTIC_RULES: readonly BuiltinModelRule[] = [
   {
     pattern: '*::*o4-mini*',
     tier: 'balanced',
-    specialties: ['reasoning', 'coding', 'speed'],
+    specialties: ['reasoning', 'coding', 'speed', 'vision'],
     pricing: { inputPer1MUsd: 1.1, outputPer1MUsd: 4.4, cacheReadPer1MUsd: 0.275 }
   },
   {
@@ -126,7 +126,7 @@ export const BUILTIN_HEURISTIC_RULES: readonly BuiltinModelRule[] = [
   {
     pattern: '*::*opus*',
     tier: 'frontier',
-    specialties: ['coding', 'debugging', 'reasoning', 'writing', 'tool_use'],
+    specialties: ['coding', 'debugging', 'reasoning', 'writing', 'tool_use', 'vision'],
     quotaWeight: 5,
     pricing: { inputPer1MUsd: 15, outputPer1MUsd: 75, cacheReadPer1MUsd: 1.5 }
   },
@@ -171,7 +171,7 @@ export const BUILTIN_HEURISTIC_RULES: readonly BuiltinModelRule[] = [
   {
     pattern: '*::*gpt-5*-pro*',
     tier: 'frontier',
-    specialties: ['reasoning', 'coding', 'debugging', 'tool_use'],
+    specialties: ['reasoning', 'coding', 'debugging', 'tool_use', 'vision'],
     quotaWeight: 6,
     pricing: { inputPer1MUsd: 15, outputPer1MUsd: 120, cacheReadPer1MUsd: 3.75 }
   },
@@ -185,19 +185,19 @@ export const BUILTIN_HEURISTIC_RULES: readonly BuiltinModelRule[] = [
   {
     pattern: '*::*gpt-5*-mini*',
     tier: 'economy',
-    specialties: ['speed', 'coding', 'tool_use'],
+    specialties: ['speed', 'coding', 'tool_use', 'vision'],
     pricing: { inputPer1MUsd: 0.25, outputPer1MUsd: 2, cacheReadPer1MUsd: 0.025 }
   },
   {
     pattern: '*::*gpt-4.1-nano*',
     tier: 'economy',
-    specialties: ['speed'],
+    specialties: ['speed', 'vision'],
     pricing: { inputPer1MUsd: 0.1, outputPer1MUsd: 0.4, cacheReadPer1MUsd: 0.025 }
   },
   {
     pattern: '*::*gpt-4.1-mini*',
     tier: 'economy',
-    specialties: ['speed', 'coding', 'tool_use'],
+    specialties: ['speed', 'coding', 'tool_use', 'vision'],
     pricing: { inputPer1MUsd: 0.4, outputPer1MUsd: 1.6, cacheReadPer1MUsd: 0.1 }
   },
   {
@@ -237,42 +237,42 @@ export const BUILTIN_HEURISTIC_RULES: readonly BuiltinModelRule[] = [
   {
     pattern: '*::o3',
     tier: 'frontier',
-    specialties: ['reasoning', 'debugging', 'coding'],
+    specialties: ['reasoning', 'debugging', 'coding', 'vision'],
     quotaWeight: 4,
     pricing: { inputPer1MUsd: 2, outputPer1MUsd: 8, cacheReadPer1MUsd: 0.5 }
   },
   {
     pattern: '*::o3-*',
     tier: 'frontier',
-    specialties: ['reasoning', 'debugging', 'coding'],
+    specialties: ['reasoning', 'debugging', 'coding', 'vision'],
     quotaWeight: 4,
     pricing: { inputPer1MUsd: 2, outputPer1MUsd: 8, cacheReadPer1MUsd: 0.5 }
   },
   {
     pattern: '*::*/o3',
     tier: 'frontier',
-    specialties: ['reasoning', 'debugging', 'coding'],
+    specialties: ['reasoning', 'debugging', 'coding', 'vision'],
     quotaWeight: 4,
     pricing: { inputPer1MUsd: 2, outputPer1MUsd: 8, cacheReadPer1MUsd: 0.5 }
   },
   {
     pattern: '*::*/o3-*',
     tier: 'frontier',
-    specialties: ['reasoning', 'debugging', 'coding'],
+    specialties: ['reasoning', 'debugging', 'coding', 'vision'],
     quotaWeight: 4,
     pricing: { inputPer1MUsd: 2, outputPer1MUsd: 8, cacheReadPer1MUsd: 0.5 }
   },
   {
     pattern: '*::*-o3',
     tier: 'frontier',
-    specialties: ['reasoning', 'debugging', 'coding'],
+    specialties: ['reasoning', 'debugging', 'coding', 'vision'],
     quotaWeight: 4,
     pricing: { inputPer1MUsd: 2, outputPer1MUsd: 8, cacheReadPer1MUsd: 0.5 }
   },
   {
     pattern: '*::*-o3-*',
     tier: 'frontier',
-    specialties: ['reasoning', 'debugging', 'coding'],
+    specialties: ['reasoning', 'debugging', 'coding', 'vision'],
     quotaWeight: 4,
     pricing: { inputPer1MUsd: 2, outputPer1MUsd: 8, cacheReadPer1MUsd: 0.5 }
   },

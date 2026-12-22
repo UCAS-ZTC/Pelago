@@ -4,6 +4,7 @@ import { dirname, extname, isAbsolute, join, relative, resolve } from 'node:path
 import type { Plugin } from 'vite'
 
 export const PDFJS_VIEWER_ASSET_DIRS = ['cmaps', 'standard_fonts', 'wasm'] as const
+export const PDFJS_OFFSCREEN_RUNTIME_FILES = ['pdf.min.mjs', 'pdf.worker.min.mjs'] as const
 
 function isAssetDirectory(
   value: string | undefined
@@ -27,10 +28,20 @@ function assetPath(root: string, pathname: string): string | undefined {
   }
   const parts = decoded.split('/').filter(Boolean)
   const directory = parts[0]
-  if (parts.length < 2 || !isAssetDirectory(directory)) {
+  if (parts.length < 2) {
     return undefined
   }
   if (parts.some((part) => part === '.' || part === '..' || part.includes('\\'))) {
+    return undefined
+  }
+  if (directory === 'pdfjs' && parts.length === 2) {
+    const file = parts[1]!
+    if (!PDFJS_OFFSCREEN_RUNTIME_FILES.some((allowed) => allowed === file)) {
+      return undefined
+    }
+    return resolve(root, 'build', file)
+  }
+  if (!isAssetDirectory(directory)) {
     return undefined
   }
   const candidate = resolve(root, ...parts)
@@ -50,9 +61,25 @@ function copyAssets(root: string, outputDir: string): void {
     }
     cpSync(source, join(outputDir, directory), {
       recursive: true,
-      // Electron and modern browsers always support WebAssembly; skip JS fallback bundles.
-      filter: (src) => !src.endsWith('_nowasm_fallback.js')
+      // Skip JS fallback bundles, unused QuickJS PDF-script interpreter, and license blobs.
+      filter: (src) => {
+        const lower = src.replace(/\\/g, '/').toLowerCase()
+        return (
+          !lower.endsWith('_nowasm_fallback.js') &&
+          !lower.includes('/quickjs-eval.') &&
+          !lower.includes('/license_')
+        )
+      }
     })
+  }
+  const runtimeDir = join(outputDir, 'pdfjs')
+  mkdirSync(runtimeDir, { recursive: true })
+  for (const file of PDFJS_OFFSCREEN_RUNTIME_FILES) {
+    const source = join(root, 'build', file)
+    if (!existsSync(source)) {
+      throw new Error(`[pdfjs-viewer-assets] missing ${source}`)
+    }
+    cpSync(source, join(runtimeDir, file))
   }
 }
 
@@ -87,7 +114,11 @@ export function createPdfjsViewerAssetsPlugin(root = pdfjsRoot()): Plugin {
         response.setHeader('Content-Length', size)
         response.setHeader(
           'Content-Type',
-          extname(filePath) === '.wasm' ? 'application/wasm' : 'application/octet-stream'
+          extname(filePath) === '.wasm'
+            ? 'application/wasm'
+            : extname(filePath) === '.mjs'
+              ? 'text/javascript; charset=utf-8'
+              : 'application/octet-stream'
         )
         if (request.method === 'HEAD') {
           response.end()

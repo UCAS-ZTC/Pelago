@@ -21,6 +21,13 @@ const CONNECTOR_AVATAR_CUSTOM_SCHEME: Electron.CustomScheme = {
   privileges: { standard: true, secure: true }
 }
 
+export const PELAGO_PDF_RASTER_SCHEME = 'pelago-pdf-raster'
+
+const PELAGO_PDF_RASTER_CUSTOM_SCHEME: Electron.CustomScheme = {
+  scheme: PELAGO_PDF_RASTER_SCHEME,
+  privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true }
+}
+
 /** Registered with doc preview's in one call: each registerSchemesAsPrivileged call replaces the last. */
 export const PRIVILEGED_CUSTOM_SCHEMES: Electron.CustomScheme[] = [
   MEDIA_PREVIEW_CUSTOM_SCHEME,
@@ -28,5 +35,6 @@ export const PRIVILEGED_CUSTOM_SCHEMES: Electron.CustomScheme[] = [
   BROWSER_EXTENSION_API_CUSTOM_SCHEME,
   PLUGIN_IMAGE_CUSTOM_SCHEME,
   PLUGIN_FRAME_CUSTOM_SCHEME,
-  CONNECTOR_AVATAR_CUSTOM_SCHEME
+  CONNECTOR_AVATAR_CUSTOM_SCHEME,
+  PELAGO_PDF_RASTER_CUSTOM_SCHEME
 ]

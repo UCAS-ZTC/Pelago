@@ -5422,7 +5422,11 @@
       "webSourceBadge": "网页快照",
       "webSnapshotUnverified": "网页快照 · 待核验",
       "webVerifiedBadge": "已核验网页证据",
-      "webSnapshotHint": "已归档的网页原文快照（尚未核验具体论断）。对该产物执行原文核验后，即可逐条核对关键数字并高亮定位出处。"
+      "webSnapshotHint": "已归档的网页原文快照（尚未核验具体论断）。对该产物执行原文核验后，即可逐条核对关键数字并高亮定位出处。",
+      "visionOcrBadge": "视觉识图提取",
+      "visionOcrMixedBadge": "混合 · 视觉识图",
+      "visionOcrNotice": "本扫描版 / 图片型 PDF 无内嵌文字层，已自动通过视觉识图模型提取文字{{pages}}{{model}}；定位高亮基于识图文本，关键金额或细则可对照原件复核。",
+      "visionOcrMixedNotice": "本文档部分页面无内嵌文字层，已自动通过视觉识图补全{{pages}}{{model}}；建议对照扫描原件复核关键数字。"
     },
     "ide": {
       "activityBarAria": "工程 IDE 导航",

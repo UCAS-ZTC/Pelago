@@ -2,6 +2,10 @@
 import { basename, extname } from 'node:path'
 import type { ImBridgeChannelId } from '../../shared/im-bridge/im-bridge-schemas'
 import type { NativeChatBlock } from '../../shared/native-chat/native-chat-types'
+import {
+  detectLegacyOfficeFormat,
+  formatLegacyOfficeConversionHint
+} from '../../shared/ztc-bots/pelago-legacy-office'
 import { detectImageMagicMime } from '../pelago-direct/pelago-direct-image-decode'
 import { isSensitiveExternalPathSegment } from '../pelago-direct/pelago-direct-readonly-allowlist'
 import { imCopy, type ImBridgeLocale } from './im-bridge-i18n'
@@ -23,7 +27,6 @@ export const IM_BLOCKED_EXTENSIONS = new Set([
 
 export const IM_BLOCKED_BASENAME_RE =
   /^(?:\.env(?:\..+)?|id_rsa|id_ed25519|id_ecdsa|id_dsa|pelago-.*keys\.enc.*|pelago-web-search-config\.json|pelago-credential-vault.*|bot-tool-credentials.*|pelago-model-providers\.json|orca-runtime\.json)$/i
-const LEGACY_OFFICE_EXTS = new Set(['.doc', '.xls', '.ppt'])
 export const IM_OOXML_EXTS = new Set(['.docx', '.xlsx', '.pptx'])
 export const IM_TEXT_DOCUMENT_EXTS = new Set([
   '.txt', '.md', '.markdown', '.csv', '.tsv', '.json', '.yaml', '.yml', '.log'
@@ -83,9 +86,6 @@ export function isValidOoxmlZip(b: Uint8Array): boolean {
   return Buffer.from(b.buffer, b.byteOffset, b.byteLength).includes(OOXML_CONTENT_TYPES_NEEDLE)
 }
 
-const isLegacyOle2Header = (b: Uint8Array): boolean =>
-  b.byteLength >= 8 && b[0] === 0xd0 && b[1] === 0xcf && b[2] === 0x11 && b[3] === 0xe0
-
 /** Scans the full buffer for NUL bytes (rejecting binary payloads and UTF-16 BOM binaries that evade UTF-8 scrubbers). */
 export function hasExcessiveNullBytes(bytes: Uint8Array): boolean {
   if (
@@ -112,23 +112,30 @@ export function sanitizeSafeFileName(raw: string, fallbackExt: string): string {
   return extname(cleaned) ? cleaned : `${cleaned}${fallbackExt}`
 }
 
-/** Validates downloaded attachment bytes by magic header + strict extension allowlist. */
+/** Validates downloaded attachment bytes by magic header + strict extension allowlist (checking both raw and sanitized names). */
 export function classifyAndValidateAttachmentBytes(input: {
   bytes: Uint8Array
   fileName: string
   declaredKind: 'image' | 'file'
+  contentType?: string | null
 }): { ok: true; kind: 'image' | 'file'; fileName: string; mediaType: string } | { ok: false; reason: string } {
   if (input.bytes.byteLength === 0) {
     return { ok: false, reason: 'Empty attachment.' }
   }
-  const base = basename(input.fileName.replace(/\\/g, '/'))
-  const ext = extname(base).toLowerCase()
+  const rawBase = basename(input.fileName.replace(/\\/g, '/'))
+  const sanitizedBase = sanitizeSafeFileName(rawBase, '')
+  const rawExt = extname(rawBase).toLowerCase()
+  const ext = extname(sanitizedBase).toLowerCase()
+  const base = sanitizedBase
   if (
+    IM_BLOCKED_EXTENSIONS.has(rawExt) ||
     IM_BLOCKED_EXTENSIONS.has(ext) ||
+    IM_BLOCKED_BASENAME_RE.test(rawBase) ||
     IM_BLOCKED_BASENAME_RE.test(base) ||
+    isSensitiveExternalPathSegment(rawBase) ||
     isSensitiveExternalPathSegment(base)
   ) {
-    return { ok: false, reason: `File type "${ext || base}" is blocked for security.` }
+    return { ok: false, reason: `File type "${ext || rawExt || base}" is blocked for security.` }
   }
   const magicImg = detectImageMagicMime(input.bytes)
   if (magicImg) {
@@ -148,17 +155,24 @@ export function classifyAndValidateAttachmentBytes(input: {
   if (input.bytes.byteLength > IM_MAX_DOCUMENT_BYTES) {
     return { ok: false, reason: 'Document exceeds 10 MB limit.' }
   }
-  if (isLegacyOle2Header(input.bytes) || LEGACY_OFFICE_EXTS.has(ext)) {
+  const legacyOffice =
+    detectLegacyOfficeFormat({ ext, mime: input.contentType ?? undefined, bytes: input.bytes }) ??
+    detectLegacyOfficeFormat({ ext: rawExt })
+  if (legacyOffice) {
     return {
       ok: false,
-      reason: 'Legacy binary Office (.doc/.xls/.ppt) is unsupported; please re-save as .docx/.xlsx/.pptx or PDF.'
+      reason: formatLegacyOfficeConversionHint(base, legacyOffice, 'bilingual')
     }
   }
   if (isPdfHeader(input.bytes) || ext === '.pdf') {
     if (!isPdfHeader(input.bytes)) {
       return { ok: false, reason: 'File has .pdf extension but invalid PDF header.' }
     }
-    return { ok: true, kind: 'file', fileName: sanitizeSafeFileName(base, '.pdf'), mediaType: 'application/pdf' }
+    const safePdfName =
+      ext === '.pdf'
+        ? sanitizeSafeFileName(base, '.pdf')
+        : sanitizeSafeFileName(`${base.replace(/\.[^.]+$/, '')}.pdf`, '.pdf')
+    return { ok: true, kind: 'file', fileName: safePdfName, mediaType: 'application/pdf' }
   }
   if (IM_OOXML_EXTS.has(ext)) {
     if (!isValidOoxmlZip(input.bytes)) {
@@ -205,7 +219,8 @@ export async function ingestImInboundAttachments(input: {
       const validated = classifyAndValidateAttachmentBytes({
         bytes: downloaded.bytes,
         fileName: candidateName,
-        declaredKind: att.kind
+        declaredKind: att.kind,
+        contentType: downloaded.contentType
       })
       if (!validated.ok) {
         warnings.push(`${candidateName}: ${validated.reason}`)

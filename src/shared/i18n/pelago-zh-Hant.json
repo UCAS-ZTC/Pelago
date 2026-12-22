@@ -5422,7 +5422,11 @@
       "webSourceBadge": "網頁快照",
       "webSnapshotUnverified": "網頁快照 · 待核驗",
       "webVerifiedBadge": "已核驗網頁證據",
-      "webSnapshotHint": "已歸檔的網頁原文快照（尚未核驗具體論斷）。對該產物執行原文核驗後，即可逐條核對關鍵數字並高亮定位出處。"
+      "webSnapshotHint": "已歸檔的網頁原文快照（尚未核驗具體論斷）。對該產物執行原文核驗後，即可逐條核對關鍵數字並高亮定位出處。",
+      "visionOcrBadge": "視覺識圖擷取",
+      "visionOcrMixedBadge": "混合 · 視覺識圖",
+      "visionOcrNotice": "本掃描版／圖片型 PDF 無內嵌文字層，已自動透過視覺識圖模型擷取文字{{pages}}{{model}}；定位高亮基於識圖文字，關鍵金額或細則可對照原件複核。",
+      "visionOcrMixedNotice": "本文件部分頁面無內嵌文字層，已自動透過視覺識圖補全{{pages}}{{model}}；建議對照掃描原件複核關鍵數字。"
     },
     "ide": {
       "activityBarAria": "工程 IDE 導覽",

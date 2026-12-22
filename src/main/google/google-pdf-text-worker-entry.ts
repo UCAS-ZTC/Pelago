@@ -13,13 +13,16 @@ const port = parentPort
 
 port.on('message', (request: PdfTextWorkerRequest) => {
   void pdfText(request.data, request.options).then(
-    ({ text, pages, pageLineRanges }) => {
+    ({ text, pages, pageLineRanges, truncated, pageCharCounts, outline }) => {
       const response: PdfTextWorkerResponse = {
         id: request.id,
         ok: true,
         text,
         pages,
-        pageLineRanges
+        pageLineRanges,
+        truncated,
+        pageCharCounts,
+        ...(outline?.length ? { outline } : {})
       }
       port.postMessage(response)
     },

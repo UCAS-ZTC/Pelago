@@ -2,6 +2,7 @@
 import type { Bot } from '../../../shared/bot-types'
 import type { PelagoRoutableTier } from '../../../shared/ztc-bots/pelago-model-registry-schema'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { resolveCompanyAllowedTiers } from '../../pelago-direct/pelago-direct-model-policy'
 import { evaluateLayeredBotBudgetStatus } from './pelago-layered-budget'
 import { readCompanyModelPolicy } from './pelago-model-registry-store'
 import { loadEffectiveModelPolicyForBot } from './pelago-model-router-runtime'
@@ -16,6 +17,7 @@ export async function resolveExtractBudgetGuard(
   if (!callerBot) {
     const companyPolicy = await readCompanyModelPolicy()
     return {
+      allowedTiers: resolveCompanyAllowedTiers(companyPolicy),
       checkBudgetHardLocked: () => {
         const c = evaluateLayeredBotBudgetStatus({ bot: null, companyPolicy })
         return c.hardLocked

@@ -256,6 +256,7 @@ export async function runPelagoDirectTurnLoop(
 
     const batchOutcome = await executeDirectIterationTools({
       params,
+      activeSelection,
       iterOut,
       messages,
       secrets,

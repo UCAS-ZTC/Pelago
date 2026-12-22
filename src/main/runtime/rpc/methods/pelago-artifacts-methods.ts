@@ -39,14 +39,19 @@ export const PELAGO_ARTIFACTS_METHODS = [
       const { runtime } = context
       const vaultSecrets = await collectActiveModelFabricVaultSecrets().catch(() => [])
       try {
-        const source = await resolveArtifactSourceForCaller({ context, params, resolved })
         const svc = getHostModelFabricService()
         svc.setBotResolver((botId) => runtime.bots.list().find((b) => b.id === botId))
-
-        const { allowedTiers, checkBudgetHardLocked } = await resolveExtractBudgetGuard(
-          runtime,
-          resolved.callerBot ?? null
-        )
+        const { allowedTiers, checkBudgetHardLocked } = await resolveExtractBudgetGuard(runtime, resolved.callerBot ?? null)
+        const actsForOwner = await resolveArtifactCallerActsForOwner(context, resolved)
+        const allowVisionOcr = actsForOwner && resolved.callerBot?.paused !== true
+        const visionOcr = allowVisionOcr
+          ? {
+              modelFabricService: svc, allowedTiers, vaultSecrets, checkBudgetHardLocked,
+              ...(resolved.callerBot?.id ? { botId: resolved.callerBot.id } : {}),
+              ...(resolved.verifiedSessionId ? { sessionId: resolved.verifiedSessionId } : {})
+            }
+          : undefined
+        const source = await resolveArtifactSourceForCaller({ context, params, resolved, visionOcr })
 
         const activeStep = resolved.verifiedSessionId
           ? await runtime.pelagoPipelines
@@ -97,6 +102,7 @@ export const PELAGO_ARTIFACTS_METHODS = [
       const { runtime } = context
       const vaultSecrets = await collectActiveModelFabricVaultSecrets().catch(() => [])
       try {
+        // Keep `pelago.artifacts.verify` strictly 0-Token deterministic (never trigger paid Vision OCR).
         const source = await resolveArtifactSourceForCaller({ context, params, resolved })
         const activeStep = resolved.verifiedSessionId
           ? await runtime.pelagoPipelines

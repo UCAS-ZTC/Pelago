@@ -2,7 +2,16 @@
 import { extname } from 'node:path'
 import { PELAGO_ARTIFACT_MAX_SOURCE_BYTES } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { sha256Buffer } from './pelago-document-source-constants'
-import { decodeXmlEntities, scanXmlElements, stripXmlElements } from './pelago-ooxml-xml-scan'
+import {
+  formatDocxDocumentMap,
+  type DocxHeadingEntry
+} from './pelago-document-index'
+import {
+  decodeXmlEntities,
+  extractXmlAttr,
+  scanXmlElements,
+  stripXmlElements
+} from './pelago-ooxml-xml-scan'
 import { openOoxmlZipArchive } from './pelago-ooxml-zip'
 
 import { isPptxFilePath } from './pelago-pptx-source-parser'
@@ -25,7 +34,37 @@ const DOCX_TR_TAGS = new Set(['tr'])
 const DOCX_TC_TAGS = new Set(['tc'])
 const DOCX_P_TAGS = new Set(['p'])
 const DOCX_INLINE_TAGS = new Set(['t', 'tab', 'br', 'cr'])
+const DOCX_PSTYLE_TAGS = new Set(['pStyle', 'outlineLvl'])
 const FALLBACK_TAGS = new Set(['Fallback'])
+
+function detectDocxHeadingLevel(paragraphXml: string): number | null {
+  let level: number | null = null
+  scanXmlElements(paragraphXml, DOCX_PSTYLE_TAGS, (el) => {
+    const val = extractXmlAttr(el.attrs, 'w:val') ?? extractXmlAttr(el.attrs, 'val') ?? ''
+    if (!val) {
+      return true
+    }
+    if (el.localName === 'outlineLvl') {
+      const n = Number.parseInt(val, 10)
+      if (Number.isInteger(n) && n >= 0 && n <= 5) {
+        level = n + 1
+        return false
+      }
+    } else {
+      const m = /^(?:heading|标题|標題)\s*([1-6])$/i.exec(val.trim())
+      if (m) {
+        level = Number.parseInt(m[1]!, 10)
+        return false
+      }
+      if (/^(?:title|subtitle)$/i.test(val.trim())) {
+        level = 1
+        return false
+      }
+    }
+    return true
+  })
+  return level
+}
 
 export function isDocxFilePath(filePath: string): boolean {
   return extname(filePath).toLowerCase() === '.docx'
@@ -95,7 +134,7 @@ function partNumericSortKey(entryPath: string): number {
 
 function extractDocxPartBlocks(
   rawXml: string,
-  pushLine: (line: string) => boolean,
+  pushLine: (line: string, headingLevel?: number | null) => boolean,
   hasBudget: () => boolean
 ): void {
   const cleanDocXml = stripXmlElements(rawXml, FALLBACK_TAGS)
@@ -133,7 +172,7 @@ function extractDocxPartBlocks(
         })
       } else if (block.localName === 'p' && block.inner) {
         const text = extractDocxParagraphText(block.inner)
-        if (text && !pushLine(text)) {
+        if (text && !pushLine(text, detectDocxHeadingLevel(block.inner))) {
           return false
         }
       }
@@ -143,36 +182,50 @@ function extractDocxPartBlocks(
   )
 }
 
-/** Extracts normalized paragraphs, tables, headers, and footers from a local `.docx` buffer (0-token grounding ready). */
+/** Extracts normalized paragraphs, tables, headings outline, headers, and footers from a local `.docx` buffer. */
 export function extractDocxGroundingSource(
   data: Uint8Array,
   label = 'document.docx',
   maxTextBytes = PELAGO_ARTIFACT_MAX_SOURCE_BYTES
-): { text: string; mediaType: string; rawFileSha256: string; truncated?: boolean } {
+): {
+  text: string
+  mediaType: string
+  rawFileSha256: string
+  truncated?: boolean
+  documentMap?: string
+} {
   const zip = openOoxmlZipArchive(data, label)
   const docXml = zip.readXmlEntry('word/document.xml')
   if (!docXml) {
     throw new Error(`"${label}" is not a valid Word .docx document (missing word/document.xml).`)
   }
   const lines: string[] = []
+  const headings: DocxHeadingEntry[] = []
+  let lineCount = 0
   let byteBudget = maxTextBytes
   let truncated = false
-  const pushLine = (line: string): boolean => {
+  const pushLine = (line: string, headingLevel?: number | null): boolean => {
     const clean = line.replace(/\p{Cc}/gu, (ch) => (ch === '\t' || ch === '\n' ? ch : '')).trim()
     if (!clean) {
       return true
     }
+    const startLine = lineCount + 1
     const cost = Buffer.byteLength(clean, 'utf8') + 1
     if (cost > byteBudget) {
       const clipped = clampUtf8Text(clean, Math.max(0, byteBudget - 1)).trim()
       if (clipped) {
         lines.push(clipped)
+        lineCount += clipped.split('\n').length
       }
       byteBudget = 0
       truncated = true
       return false
     }
     lines.push(clean)
+    if (headingLevel && headings.length < 60) {
+      headings.push({ level: headingLevel, line: startLine, text: clean.split('\n', 1)[0] ?? clean })
+    }
+    lineCount += clean.split('\n').length
     byteBudget -= cost
     return true
   }
@@ -210,10 +263,15 @@ export function extractDocxGroundingSource(
     }
   }
 
+  const documentMap =
+    headings.length > 0 || lineCount > 80 || truncated
+      ? formatDocxDocumentMap({ label, totalLines: lineCount, headings })
+      : undefined
   return {
     text: lines.join('\n'),
     mediaType: DOCX_MEDIA_TYPE,
     rawFileSha256: sha256Buffer(data),
-    ...(truncated ? { truncated: true } : {})
+    ...(truncated ? { truncated: true } : {}),
+    ...(documentMap ? { documentMap } : {})
   }
 }

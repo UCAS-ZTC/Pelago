@@ -13,6 +13,7 @@ import { openEvidenceSourceInEditor, type PelagoArtifactFreshnessItem } from './
 import { detectOfficePreviewKind } from './pelago-office-preview-model'
 import { buildHighlightedSegments } from './pelago-highlight-segments'
 import { PelagoOfficeSnapshotView } from './PelagoOfficeSnapshotView'
+import { PelagoVisionOcrBanner } from './PelagoVisionOcrBadge'
 
 export function PelagoSourceHighlightViewer({
   source,
@@ -92,36 +93,19 @@ export function PelagoSourceHighlightViewer({
   }, [effectiveActiveId, fullDocument])
 
   const safeSourceUrlMeta = useMemo(() => {
-    if (!source.url?.trim()) {
-      return null
-    }
+    if (!source.url?.trim()) { return null }
     try {
       const parsed = new URL(source.url.trim())
       const host = parsed.hostname.replace(/^\[(.*)\]$/, '$1').toLowerCase().replace(/\.+$/, '')
       const isPrivateHost =
-        !host ||
-        !host.includes('.') ||
-        host === 'localhost' ||
-        host.endsWith('.localhost') ||
-        host.endsWith('.local') ||
-        host.endsWith('.localdomain') ||
-        host.endsWith('.internal') ||
+        !host || !host.includes('.') || host === 'localhost' || host.endsWith('.localhost') ||
+        host.endsWith('.local') || host.endsWith('.localdomain') || host.endsWith('.internal') ||
         /^(?:127\.|10\.|169\.254\.|192\.168\.|0\.|172\.(?:1[6-9]|2\d|3[01])\.|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/.test(host) ||
-        host === '::1' ||
-        host.startsWith('fe80:') ||
-        host.startsWith('fc') ||
-        host.startsWith('fd')
-      if (
-        (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
-        !parsed.username &&
-        !parsed.password &&
-        !isPrivateHost
-      ) {
+        host === '::1' || host.startsWith('fe80:') || host.startsWith('fc') || host.startsWith('fd')
+      if ((parsed.protocol === 'http:' || parsed.protocol === 'https:') && !parsed.username && !parsed.password && !isPrivateHost) {
         return { url: parsed.toString(), host }
       }
-    } catch {
-      return null
-    }
+    } catch { return null }
     return null
   }, [source.url])
   const safeSourceUrl = safeSourceUrlMeta?.url ?? null
@@ -302,6 +286,12 @@ export function PelagoSourceHighlightViewer({
           ) : null}
         </div>
       </div>
+
+      <PelagoVisionOcrBanner
+        method={source.extractionMethod}
+        ocrModel={source.ocrModel}
+        ocrPages={source.ocrPages}
+      />
 
       {freshness && (freshness.status === 'stale' || freshness.status === 'missing') ? (
         <div

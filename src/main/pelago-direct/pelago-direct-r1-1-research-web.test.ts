@@ -133,7 +133,7 @@ describe('R1-1 Research-Grade Web Engine & Real Web Grounding', () => {
 
         const saved = await store.saveConfig({
           provider: 'tavily',
-          apiKey: 'tvly-secret-token-987654'
+          apiKey: 'tvly-fixture-test-987654' // ztc-privacy-allow
         })
         expect(saved.provider).toBe('tavily')
         expect(saved.providers.tavily.hasKey).toBe(true)
@@ -141,10 +141,10 @@ describe('R1-1 Research-Grade Web Engine & Real Web Grounding', () => {
 
         const runtimeCfg = await store.resolveRuntimeConfig()
         expect(runtimeCfg.provider).toBe('tavily')
-        expect(runtimeCfg.apiKey).toBe('tvly-secret-token-987654')
+        expect(runtimeCfg.apiKey).toBe('tvly-fixture-test-987654') // ztc-privacy-allow
 
         const secrets = await store.listAllSecrets()
-        expect(secrets).toContain('tvly-secret-token-987654')
+        expect(secrets).toContain('tvly-fixture-test-987654') // ztc-privacy-allow
 
         const cleared = await store.saveConfig({ keyProvider: 'tavily', clearKey: true })
         expect(cleared.providers.tavily.hasKey).toBe(false)
@@ -629,7 +629,7 @@ describe('R1-1 Research-Grade Web Engine & Real Web Grounding', () => {
         executeControlledWebSearch({
           query: 'bocha error test',
           domainPolicy: { allowedDomains: [], blockedDomains: [] },
-          searchConfig: { provider: 'bocha', apiKey: 'bocha-live-key-123456' },
+          searchConfig: { provider: 'bocha', apiKey: 'bocha-fixture-test-123456' }, // ztc-privacy-allow
           fetchOptions: {
             customTransport: async () =>
               new Response(JSON.stringify({ code: 403, msg: 'Insufficient balance', data: null }), {

@@ -47,6 +47,9 @@ export type GroundingSourceInput = {
   pageCount?: number
   rawFileSha256?: string
   pageLineRanges?: readonly DocumentPageLineRange[]
+  extractionMethod?: PelagoArtifactSource['extractionMethod']
+  ocrModel?: string
+  ocrPages?: readonly number[]
 }
 
 export type GroundingMetaInput = {
@@ -110,6 +113,9 @@ export function buildSanitizedSource(
     ...(input.mediaType ? { mediaType: input.mediaType } : {}),
     ...(input.pageCount !== undefined ? { pageCount: input.pageCount } : {}),
     ...(input.rawFileSha256 ? { rawFileSha256: input.rawFileSha256 } : {}),
+    ...(input.extractionMethod ? { extractionMethod: input.extractionMethod } : {}),
+    ...(input.ocrModel ? { ocrModel: scrubDirectToolText(input.ocrModel, vaultSecrets).slice(0, 140) } : {}),
+    ...(input.ocrPages?.length ? { ocrPages: input.ocrPages.slice(0, 200) } : {}),
     contentSha256: sha256Text(input.text),
     charLength: scrubbedText.length,
     snapshotText
@@ -202,9 +208,22 @@ export function buildVerifiedArtifactRecord(args: {
   const cleanDesc = meta.description?.trim()
     ? scrubDirectToolText(meta.description.trim(), vaultSecrets).slice(0, 500)
     : null
+  const mergedMetadata: Record<string, unknown> | undefined =
+    meta.metadata || (source.extractionMethod && source.extractionMethod !== 'text_layer')
+      ? {
+          ...meta.metadata,
+          ...(source.extractionMethod && source.extractionMethod !== 'text_layer'
+            ? {
+                extractionMethod: source.extractionMethod,
+                ...(source.ocrModel ? { ocrModel: source.ocrModel } : {}),
+                ...(source.ocrPages?.length ? { ocrPageCount: source.ocrPages.length } : {})
+              }
+            : {})
+        }
+      : undefined
   const cleanMetadata =
-    meta.metadata && typeof meta.metadata === 'object'
-      ? scrubRecordDeep(meta.metadata, vaultSecrets)
+    mergedMetadata && typeof mergedMetadata === 'object'
+      ? scrubRecordDeep(mergedMetadata, vaultSecrets)
       : undefined
 
   const now = Date.now()

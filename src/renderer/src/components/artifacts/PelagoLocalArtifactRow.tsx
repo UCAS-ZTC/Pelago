@@ -11,6 +11,7 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import { PelagoVerificationBadge } from '@/components/pelago-evidence/PelagoVerificationBadge'
+import { PelagoVisionOcrBadge } from '@/components/pelago-evidence/PelagoVisionOcrBadge'
 import { useIntlLocale, useTranslate, type Translate } from '@/i18n/use-translate'
 import { uiDateTimeFormat } from '@/i18n/ui-intl-formatters'
 import type {
@@ -93,6 +94,13 @@ export function PelagoLocalArtifactRow({
               <span className="font-mono text-3xs tabular-nums text-muted-foreground">{coverage}</span>
             </>
           )}
+          <PelagoVisionOcrBadge
+            method={
+              typeof item.metadata?.extractionMethod === 'string'
+                ? item.metadata.extractionMethod
+                : undefined
+            }
+          />
         </div>
         {item.description ? (
           <p className="line-clamp-2 text-xs leading-5 text-muted-foreground">{item.description}</p>

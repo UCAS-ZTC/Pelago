@@ -23,6 +23,7 @@ import {
   parseMetadataPageLineRanges
 } from './pelago-direct-extract-args'
 import { resolveSandboxedReadPath } from './pelago-direct-path-sandbox'
+import { buildDirectVisionOcrContext } from './pelago-direct-read-doc'
 import type { DirectToolExecutionOutput, DirectToolRunContext } from './pelago-direct-tool-runner'
 
 /**
@@ -65,7 +66,12 @@ export async function execDirectExtractGrounded(
   let mediaType: string | undefined
   let pageCount: number | undefined
   let rawFileSha256: string | undefined
+  let extractionMethod: Awaited<ReturnType<typeof readGroundedDocumentFile>>['extractionMethod']
+  let ocrModel: string | undefined
+  let ocrPages: number[] | undefined
   let pageLineRanges: Awaited<ReturnType<typeof readGroundedDocumentFile>>['pageLineRanges']
+  let docTruncated = false
+  let docTruncationWarning: string | undefined
   let effectiveWorktreeId: string | null = ctx.worktreeId ?? null
   let effectiveContextId: string | null = null
   let extraMetadata: Record<string, unknown> | undefined
@@ -113,6 +119,9 @@ export async function execDirectExtractGrounded(
     absolutePath = undefined
     mediaType = primarySource.mediaType
     pageCount = primarySource.pageCount
+    extractionMethod = primarySource.extractionMethod
+    ocrModel = primarySource.ocrModel
+    ocrPages = primarySource.ocrPages
     rawFileSha256 =
       primarySource.kind === 'web_page' && !snapshotWasTruncated
         ? primarySource.rawFileSha256
@@ -139,11 +148,20 @@ export async function execDirectExtractGrounded(
       readonlyAllowedFiles: ctx.readonlyAllowedFiles,
       writableAllowedDirs: ctx.writableAllowedDirs
     })
+    const optPage = (v: unknown): number | undefined =>
+      typeof v === 'number' && Number.isFinite(v) && Math.floor(v) >= 1 ? Math.floor(v) : undefined
+    const startPage = optPage(args.start_page)
+    const endPage = optPage(args.end_page)
+    if (startPage !== undefined && endPage !== undefined && endPage < startPage) {
+      return { text: `extract_grounded failed: end_page (${endPage}) cannot be less than start_page (${startPage}).`, isError: true }
+    }
+    const sheetName = typeof args.sheet_name === 'string' && args.sheet_name.trim() ? args.sheet_name.trim() : undefined
     const parsedDoc = await readGroundedDocumentFile(
-      resolved.targetPath,
-      resolved.displayPath,
-      PELAGO_ARTIFACT_MAX_SOURCE_BYTES
+      resolved.targetPath, resolved.displayPath, PELAGO_ARTIFACT_MAX_SOURCE_BYTES, undefined,
+      { startPage, endPage, sheetName, visionOcr: buildDirectVisionOcrContext(ctx) }
     )
+    docTruncated = parsedDoc.truncated === true
+    docTruncationWarning = parsedDoc.truncationWarning
     const matchedWorkspace = findRegisteredWorkspaceForPath(
       ctx.readonlyAllowedWorkspaces,
       resolved.realRoot
@@ -167,6 +185,9 @@ export async function execDirectExtractGrounded(
     mediaType = parsedDoc.mediaType
     pageCount = parsedDoc.pageCount
     rawFileSha256 = parsedDoc.rawFileSha256
+    extractionMethod = parsedDoc.extractionMethod
+    ocrModel = parsedDoc.ocrModel
+    ocrPages = parsedDoc.ocrPages
     pageLineRanges = parsedDoc.pageLineRanges
     sourceKind = 'file'
     workspacePath = resolved.displayPath
@@ -208,6 +229,9 @@ export async function execDirectExtractGrounded(
     ...(mediaType ? { mediaType } : {}),
     ...(pageCount !== undefined ? { pageCount } : {}),
     ...(rawFileSha256 ? { rawFileSha256 } : {}),
+    ...(extractionMethod ? { extractionMethod } : {}),
+    ...(ocrModel ? { ocrModel } : {}),
+    ...(ocrPages?.length ? { ocrPages } : {}),
     ...(pageLineRanges ? { pageLineRanges } : {}),
     ...(workspacePath ? { workspacePath } : {}),
     ...(absolutePath ? { absolutePath } : {}),
@@ -279,7 +303,10 @@ export async function execDirectExtractGrounded(
   }
 
   return {
-    text: formatDirectExtractResult(persisted),
+    text: formatDirectExtractResult(persisted, {
+      truncated: docTruncated,
+      truncationWarning: docTruncationWarning
+    }),
     isError: false
   }
 }

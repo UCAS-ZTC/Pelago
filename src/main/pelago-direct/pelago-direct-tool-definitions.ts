@@ -35,7 +35,7 @@ export const PELAGO_DIRECT_TOOLS: readonly ModelFabricIrTool[] = [
   {
     name: 'read_file',
     description:
-      'Read a text/document file inside the workspace (or an authorized read-only project workspace / attachment) with optional 1-based line range.',
+      'Read a text/document file (including PDF with automatic Vision OCR for scanned pages, DOCX, XLSX, PPTX, CSV/TSV) inside the workspace or an authorized project/attachment. Long documents automatically include a Document Map (TOC/pages/worksheets) and support targeted slicing via start_page/end_page, sheet_name, start_line/end_line, or outline_only.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -45,7 +45,24 @@ export const PELAGO_DIRECT_TOOLS: readonly ModelFabricIrTool[] = [
             'Workspace-relative path, or absolute path inside an authorized read-only project workspace / attachment.'
         },
         start_line: { type: 'integer', description: '1-based inclusive start line.' },
-        end_line: { type: 'integer', description: '1-based inclusive end line.' }
+        end_line: { type: 'integer', description: '1-based inclusive end line.' },
+        start_page: {
+          type: 'integer',
+          description: 'Optional 1-based inclusive start page (PDF) or slide (PPTX).'
+        },
+        end_page: {
+          type: 'integer',
+          description: 'Optional 1-based inclusive end page (PDF) or slide (PPTX).'
+        },
+        sheet_name: {
+          type: 'string',
+          description: 'Optional worksheet name filter for Excel (.xlsx) workbooks.'
+        },
+        outline_only: {
+          type: 'boolean',
+          description:
+            'When true, return only the lightweight Document Map (TOC, page count, headings, or sheet dimensions) without full body text.'
+        }
       },
       required: ['path']
     }
@@ -192,6 +209,18 @@ export const PELAGO_DIRECT_TOOLS: readonly ModelFabricIrTool[] = [
           type: 'string',
           description:
             'Workspace-relative source file path, or absolute path inside an authorized read-only project workspace / attachment.'
+        },
+        start_page: {
+          type: 'integer',
+          description: 'Optional 1-based start page/slide when grounding a specific slice of a long PDF/PPTX file_path.'
+        },
+        end_page: {
+          type: 'integer',
+          description: 'Optional 1-based end page/slide when grounding a specific slice of a long PDF/PPTX file_path.'
+        },
+        sheet_name: {
+          type: 'string',
+          description: 'Optional worksheet name when grounding a specific sheet of an XLSX file_path.'
         },
         text: { type: 'string', description: 'Inline source text (alternative to file_path and artifact_id).' },
         artifact_id: {

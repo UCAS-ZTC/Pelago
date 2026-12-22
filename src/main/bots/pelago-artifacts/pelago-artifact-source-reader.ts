@@ -6,6 +6,7 @@ import { assertWindowsUsableEntryName } from '../../filesystem/windows-entry-nam
 import { assertNoSymlinkBetween } from '../../pelago-direct/pelago-direct-path-primitives'
 import { hasSensitiveExternalRelativePath } from '../../pelago-direct/pelago-direct-readonly-allowlist'
 import { readGroundedDocumentFile } from '../../pelago-grounding/pelago-document-source-parser'
+import type { PdfVisionOcrContext } from '../../pelago-grounding/pelago-pdf-vision-ocr'
 import type { GroundingSourceInput } from '../../pelago-grounding/pelago-grounded-artifact-builder'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import {
@@ -77,6 +78,7 @@ export async function resolveArtifactSourceInput(args: {
   actsForOwner?: boolean
   callerBotFolder: string | null
   includeSharedBrain?: boolean
+  visionOcr?: PdfVisionOcrContext
 }): Promise<GroundingSourceInput> {
   const {
     runtime,
@@ -201,7 +203,9 @@ export async function resolveArtifactSourceInput(args: {
   const parsedDoc = await readGroundedDocumentFile(
     realCandidate,
     displayLabel,
-    PELAGO_ARTIFACT_MAX_SOURCE_BYTES
+    PELAGO_ARTIFACT_MAX_SOURCE_BYTES,
+    undefined,
+    args.visionOcr ? { visionOcr: args.visionOcr } : undefined
   )
 
   return {
@@ -211,6 +215,9 @@ export async function resolveArtifactSourceInput(args: {
     ...(parsedDoc.mediaType ? { mediaType: parsedDoc.mediaType } : {}),
     ...(parsedDoc.pageCount !== undefined ? { pageCount: parsedDoc.pageCount } : {}),
     ...(parsedDoc.rawFileSha256 ? { rawFileSha256: parsedDoc.rawFileSha256 } : {}),
+    ...(parsedDoc.extractionMethod ? { extractionMethod: parsedDoc.extractionMethod } : {}),
+    ...(parsedDoc.ocrModel ? { ocrModel: parsedDoc.ocrModel } : {}),
+    ...(parsedDoc.ocrPages?.length ? { ocrPages: parsedDoc.ocrPages } : {}),
     ...(parsedDoc.pageLineRanges ? { pageLineRanges: parsedDoc.pageLineRanges } : {}),
     ...(workspacePath ? { workspacePath } : {}),
     absolutePath: realCandidate,

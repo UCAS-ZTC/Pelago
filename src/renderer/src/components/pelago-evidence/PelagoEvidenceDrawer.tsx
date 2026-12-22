@@ -21,6 +21,7 @@ import { PelagoEvidenceFilterBar } from './PelagoEvidenceFilterBar'
 import { detectOfficePreviewKind, extractSheetAndColumn } from './pelago-office-preview-model'
 import { PelagoSourceHighlightViewer } from './PelagoSourceHighlightViewer'
 import { PelagoVerificationBadge } from './PelagoVerificationBadge'
+import { PelagoVisionOcrBadge } from './PelagoVisionOcrBadge'
 
 export { PelagoVerificationBadge }
 
@@ -188,7 +189,7 @@ export function PelagoEvidenceSection({
       className="space-y-3 border-t border-border/70 pt-3"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <span className="text-xs font-semibold text-foreground">
             {t('pelago.evidence.sectionTitle', 'Source Grounding Evidence')}
           </span>
@@ -210,6 +211,14 @@ export function PelagoEvidenceSection({
               />
             </>
           )}
+          <PelagoVisionOcrBadge
+            method={
+              source?.extractionMethod ??
+              (typeof artifact.metadata?.extractionMethod === 'string'
+                ? artifact.metadata.extractionMethod
+                : undefined)
+            }
+          />
         </div>
         {!isWebSnapshotOnly ? (
           <span className="font-mono text-3xs tabular-nums text-muted-foreground">

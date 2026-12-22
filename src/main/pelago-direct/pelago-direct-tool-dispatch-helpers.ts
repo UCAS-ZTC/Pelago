@@ -1,6 +1,7 @@
 // Shared types and shared-deliverable path authorization helpers for Pelago Direct tool dispatch.
 import type { AgentJournalTurnScope } from '../../shared/agent-session/journal/agent-session-journal-turn-scope'
 import type { BotAgent } from '../../shared/bot-types'
+import type { ModelFabricSelectionRef } from '../../shared/model-fabric/model-fabric-identifiers'
 import type { PelagoRoutableTier } from '../../shared/ztc-bots/pelago-model-registry-schema'
 import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
@@ -53,6 +54,7 @@ export type DirectToolDispatchContext = DirectReadSandboxOptions &
     resolveCallerVaultScope?: () => Promise<VaultProxyCallerScope>
     vaultProxyEnabled?: boolean
     allowedTiers?: readonly PelagoRoutableTier[]
+    activeSelection?: ModelFabricSelectionRef
     webAccessPolicy?: PelagoWebAccessPolicy
     getWebAccessPolicy?: () => Promise<PelagoWebAccessPolicy>
     readonlyAllowedWorkspaces?: readonly RegisteredReadableWorkspace[]

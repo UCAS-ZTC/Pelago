@@ -31,6 +31,48 @@ export const BUILTIN_HEURISTIC_RULES_EXTRA: readonly BuiltinModelRule[] = [
     pricing: { inputPer1MUsd: 0.4, outputPer1MUsd: 1.6, cacheReadPer1MUsd: 0.08 }
   },
   {
+    pattern: '*::*qwen*vl*',
+    tier: 'balanced',
+    specialties: ['vision', 'writing', 'tool_use'],
+    pricing: { inputPer1MUsd: 0.4, outputPer1MUsd: 1.2, cacheReadPer1MUsd: 0.08 }
+  },
+  {
+    pattern: '*::*glm-4v*',
+    tier: 'balanced',
+    specialties: ['vision', 'writing', 'tool_use'],
+    pricing: { inputPer1MUsd: 0.5, outputPer1MUsd: 2, cacheReadPer1MUsd: 0.1 }
+  },
+  {
+    pattern: '*::*glm-4.1v*',
+    tier: 'balanced',
+    specialties: ['vision', 'writing', 'tool_use'],
+    pricing: { inputPer1MUsd: 0.5, outputPer1MUsd: 2, cacheReadPer1MUsd: 0.1 }
+  },
+  {
+    pattern: '*::*glm-4.5v*',
+    tier: 'balanced',
+    specialties: ['vision', 'writing', 'tool_use'],
+    pricing: { inputPer1MUsd: 0.5, outputPer1MUsd: 2, cacheReadPer1MUsd: 0.1 }
+  },
+  {
+    pattern: '*::*glm-4.6v*',
+    tier: 'balanced',
+    specialties: ['vision', 'writing', 'tool_use'],
+    pricing: { inputPer1MUsd: 0.5, outputPer1MUsd: 2, cacheReadPer1MUsd: 0.1 }
+  },
+  {
+    pattern: '*::*glm-4*-vision*',
+    tier: 'balanced',
+    specialties: ['vision', 'writing', 'tool_use'],
+    pricing: { inputPer1MUsd: 0.5, outputPer1MUsd: 2, cacheReadPer1MUsd: 0.1 }
+  },
+  {
+    pattern: '*::*kimi-k2.5*',
+    tier: 'balanced',
+    specialties: ['coding', 'long_context', 'writing', 'tool_use', 'vision'],
+    pricing: { inputPer1MUsd: 0.6, outputPer1MUsd: 2.5, cacheReadPer1MUsd: 0.15 }
+  },
+  {
     pattern: '*::*kimi-k2*',
     tier: 'balanced',
     specialties: ['coding', 'long_context', 'writing', 'tool_use'],
@@ -51,7 +93,7 @@ export const BUILTIN_HEURISTIC_RULES_EXTRA: readonly BuiltinModelRule[] = [
   {
     pattern: '*::*grok-4*',
     tier: 'balanced',
-    specialties: ['coding', 'reasoning', 'speed'],
+    specialties: ['coding', 'reasoning', 'speed', 'vision'],
     pricing: { inputPer1MUsd: 3, outputPer1MUsd: 15, cacheReadPer1MUsd: 0.75 }
   },
   {
@@ -65,13 +107,13 @@ export const BUILTIN_HEURISTIC_RULES_EXTRA: readonly BuiltinModelRule[] = [
   {
     pattern: '*::*haiku*',
     tier: 'economy',
-    specialties: ['speed', 'tool_use'],
+    specialties: ['speed', 'tool_use', 'vision'],
     pricing: { inputPer1MUsd: 0.8, outputPer1MUsd: 4, cacheReadPer1MUsd: 0.08 }
   },
   {
     pattern: '*::*flash*',
     tier: 'economy',
-    specialties: ['speed', 'vision', 'long_context'],
+    specialties: ['speed', 'long_context'],
     pricing: { inputPer1MUsd: 0.3, outputPer1MUsd: 2.5, cacheReadPer1MUsd: 0.075 }
   },
   { pattern: '*::*-nano*', tier: 'economy', specialties: ['speed'] },

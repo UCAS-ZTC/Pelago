@@ -4,11 +4,12 @@ export function raceRenderWithDeadline<T>(
   deadline: number,
   signal: AbortSignal | undefined,
   crashed: Promise<never>,
-  timeoutMsg: string
+  timeoutMsg: string,
+  abortMsg = 'Dynamic webpage render aborted.'
 ): Promise<T> {
   const remaining = deadline - Date.now()
   if (signal?.aborted) {
-    return Promise.reject(new Error('Dynamic webpage render aborted.'))
+    return Promise.reject(new Error(abortMsg))
   }
   if (remaining <= 0) {
     return Promise.reject(new Error(timeoutMsg))
@@ -26,7 +27,7 @@ export function raceRenderWithDeadline<T>(
     }
     const timer = setTimeout(() => done(() => reject(new Error(timeoutMsg))), remaining)
     timer.unref?.()
-    const onAbort = () => done(() => reject(new Error('Dynamic webpage render aborted.')))
+    const onAbort = () => done(() => reject(new Error(abortMsg)))
     signal?.addEventListener('abort', onAbort, { once: true })
     promise.then(
       (v) => done(() => resolve(v)),

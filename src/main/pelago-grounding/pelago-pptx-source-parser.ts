@@ -2,6 +2,7 @@
 import { extname, posix } from 'node:path'
 import { PELAGO_ARTIFACT_MAX_SOURCE_BYTES } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { sha256Buffer } from './pelago-document-source-constants'
+import { formatPptxDocumentMap, type PptxSlideSummary } from './pelago-document-index'
 import {
   decodeXmlEntities,
   extractXmlAttr,
@@ -132,11 +133,12 @@ function sanitizeSlideLine(line: string): string {
   return /^--- Slide \d+ ---$/.test(line) ? line.replace(/^---/, '- --') : line
 }
 
-/** Extracts slide-delimited text, speaker notes, and 1-based slide line ranges from a local `.pptx` buffer. */
+/** Extracts slide-delimited text, speaker notes, slide index map, and 1-based slide line ranges from `.pptx`. */
 export function extractPptxGroundingSource(
   data: Uint8Array,
   label = 'presentation.pptx',
-  maxTextBytes = PELAGO_ARTIFACT_MAX_SOURCE_BYTES
+  maxTextBytes = PELAGO_ARTIFACT_MAX_SOURCE_BYTES,
+  options?: { startSlide?: number; endSlide?: number }
 ): {
   text: string
   mediaType: string
@@ -144,15 +146,27 @@ export function extractPptxGroundingSource(
   rawFileSha256: string
   pageLineRanges: DocumentPageLineRange[]
   truncated?: boolean
+  documentMap?: string
 } {
   const zip = openOoxmlZipArchive(data, label)
   const slidePaths = resolvePresentationSlides(zip)
   if (slidePaths.length === 0) {
     throw new Error(`"${label}" is not a valid PowerPoint .pptx presentation (no slides found).`)
   }
+  const reqStart = options?.startSlide !== undefined ? Math.floor(options.startSlide) : 1
+  if (reqStart > slidePaths.length) {
+    throw new Error(`Requested start_page (${reqStart}) exceeds presentation slide count (${slidePaths.length}).`)
+  }
+  const firstSlide = Math.max(1, reqStart)
+  const rawEnd = options?.endSlide !== undefined ? Math.floor(options.endSlide) : slidePaths.length
+  if (options?.endSlide !== undefined && rawEnd < firstSlide) {
+    throw new Error(`Requested end_page (${rawEnd}) cannot be less than start_page (${firstSlide}).`)
+  }
+  const lastSlide = Math.max(firstSlide, Math.min(slidePaths.length, rawEnd))
 
   const outLines: string[] = []
   const pageLineRanges: DocumentPageLineRange[] = []
+  const slideSummaries: PptxSlideSummary[] = []
   let byteBudget = maxTextBytes
   let truncated = false
   const pushLine = (line: string): boolean => {
@@ -168,87 +182,70 @@ export function extractPptxGroundingSource(
   }
 
   for (let sIdx = 0; sIdx < slidePaths.length; sIdx += 1) {
-    if (byteBudget <= 0) {
-      break
-    }
     const xml = zip.readXmlEntry(slidePaths[sIdx]!)
-    if (!xml) {
-      continue
-    }
+    if (!xml) { continue }
     const slideNum = sIdx + 1
-    const lineStart = outLines.length + 1
-    if (!pushLine(`--- Slide ${slideNum} ---`)) {
-      break
-    }
-
+    const inRange = slideNum >= firstSlide && slideNum <= lastSlide
     const cleanSlideXml = stripXmlElements(xml, FALLBACK_TAGS)
+    let firstTitle = ''
+    let canEmit = inRange && byteBudget > 0
+    if (inRange && !canEmit) { truncated = true }
+    const lineStart = outLines.length + 1
+    if (canEmit && !pushLine(`--- Slide ${slideNum} ---`)) { canEmit = false }
+
     scanXmlElements(
       cleanSlideXml,
       SLIDE_BLOCK_TAGS,
       (block) => {
-        if (byteBudget <= 0) {
-          return false
-        }
-        if (block.localName === 'tbl' && block.inner) {
+        if (!canEmit && firstTitle) { return false }
+        if (block.localName === 'tbl' && block.inner && canEmit) {
           scanXmlElements(block.inner, TR_TAGS, (row) => {
-            if (!row.inner || byteBudget <= 0) {
-              return byteBudget > 0
-            }
+            if (!row.inner || !canEmit) { return canEmit }
             const cells: string[] = []
             scanXmlElements(row.inner, TC_TAGS, (cell) => {
-              if (!cell.inner) {
-                cells.push('')
-                return
-              }
+              if (!cell.inner) { cells.push(''); return }
               const paras: string[] = []
               scanXmlElements(cell.inner, P_TAGS, (p) => {
                 const txt = extractSlideParagraphText(p.inner)
-                if (txt) {
-                  paras.push(txt)
-                }
+                if (txt) { paras.push(txt) }
               })
               cells.push(cleanInlineSlideCell(paras.join(' ')))
             })
             if (cells.some(Boolean) && !pushLine(sanitizeSlideLine(cells.join('\t')))) {
+              canEmit = false
               return false
             }
             return true
           })
         } else if (block.localName === 'p' && block.inner) {
           const txt = extractSlideParagraphText(block.inner)
-          if (txt && !pushLine(sanitizeSlideLine(txt))) {
-            return false
+          if (txt) {
+            if (!firstTitle) { firstTitle = txt.slice(0, 90) }
+            if (canEmit && !pushLine(sanitizeSlideLine(txt))) { canEmit = false }
           }
         }
-        return byteBudget > 0
+        return canEmit || !firstTitle
       },
       MAX_PPTX_BLOCKS_PER_SLIDE
     )
 
-    if (byteBudget > 0) {
+    if (canEmit) {
       const notesPath = resolveSlideNotesPath(zip, slidePaths[sIdx]!)
       const notesXml = notesPath ? zip.readXmlEntry(notesPath) : null
       if (notesXml) {
-        const notesLines = extractPptxNotesLines(
-          notesXml,
-          extractSlideParagraphText,
-          MAX_PPTX_BLOCKS_PER_SLIDE
-        )
+        const notesLines = extractPptxNotesLines(notesXml, extractSlideParagraphText, MAX_PPTX_BLOCKS_PER_SLIDE)
         if (notesLines.length > 0 && pushLine('[Speaker Notes]')) {
           for (const nl of notesLines) {
-            if (!pushLine(sanitizeSlideLine(nl))) {
-              break
-            }
+            if (!pushLine(sanitizeSlideLine(nl))) { break }
           }
         }
       }
     }
 
-    pageLineRanges.push({
-      page: slideNum,
-      lineStart,
-      lineEnd: outLines.length
-    })
+    slideSummaries.push({ slide: slideNum, title: firstTitle })
+    if (inRange && outLines.length >= lineStart) {
+      pageLineRanges.push({ page: slideNum, lineStart, lineEnd: outLines.length })
+    }
   }
 
   return {
@@ -257,6 +254,12 @@ export function extractPptxGroundingSource(
     pageCount: slidePaths.length,
     rawFileSha256: sha256Buffer(data),
     pageLineRanges,
-    ...(truncated ? { truncated: true } : {})
+    ...(truncated ? { truncated: true } : {}),
+    documentMap: formatPptxDocumentMap({
+      label,
+      totalSlides: slidePaths.length,
+      slides: slideSummaries,
+      ...(firstSlide > 1 || lastSlide < slidePaths.length ? { range: { start: firstSlide, end: lastSlide } } : {})
+    })
   }
 }

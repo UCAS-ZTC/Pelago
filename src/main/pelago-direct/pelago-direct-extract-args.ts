@@ -137,7 +137,10 @@ export function parseMetadataPageLineRanges(
   return out.length > 0 ? out : undefined
 }
 
-export function formatDirectExtractResult(artifact: PelagoVerifiedArtifact): string {
+export function formatDirectExtractResult(
+  artifact: PelagoVerifiedArtifact,
+  opts?: { truncated?: boolean; truncationWarning?: string }
+): string {
   const primary = artifact.sources[0]
   const payload = {
     pelagoGroundedExtract: true,
@@ -146,6 +149,15 @@ export function formatDirectExtractResult(artifact: PelagoVerifiedArtifact): str
     sourceKind: primary?.kind ?? 'inline_text',
     sourceLabel: primary?.label ?? artifact.title,
     ...(primary?.url ? { sourceUrl: primary.url } : {}),
+    ...(primary?.extractionMethod && primary.extractionMethod !== 'text_layer'
+      ? {
+          extractionMethod: primary.extractionMethod,
+          ...(primary.ocrModel ? { ocrModel: primary.ocrModel } : {}),
+          ...(primary.ocrPages?.length ? { ocrPages: primary.ocrPages } : {})
+        }
+      : {}),
+    ...(opts?.truncated ? { truncated: true } : {}),
+    ...(opts?.truncationWarning ? { truncationWarning: opts.truncationWarning } : {}),
     workspacePath: primary?.workspacePath ?? null,
     verification: artifact.verification,
     spans: artifact.spans.slice(0, 80).map((span) => ({
