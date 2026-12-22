@@ -248,6 +248,11 @@ export async function applyDepartmentUpsert(
   if (touchedDeptIds.size > 0) {
     await syncAffectedPelagoDepartmentChannels(runtime, [...touchedDeptIds])
   }
+  await import('../../pelago-direct/pelago-direct-mcp-registry')
+    .then(({ invalidatePelagoDirectMcpForVaultBindings }) =>
+      invalidatePelagoDirectMcpForVaultBindings()
+    )
+    .catch(() => undefined)
   const latest = (await runtime.pelagoOrg.getDepartment(saved.deptId)) ?? saved
   return {
     department: latest,

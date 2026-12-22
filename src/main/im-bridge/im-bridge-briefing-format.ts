@@ -83,10 +83,25 @@ export function subscribedBriefingChannels(config: ImBridgeConfigFile): Briefing
   return targets
 }
 
+export function formatMorningBriefingTitle(
+  todayKey: string,
+  locale: 'en' | 'zh' | 'zh-Hant' = 'en'
+): string {
+  if (locale === 'zh') {
+    return `Pelago 每日经营简报 · ${todayKey}`
+  }
+  if (locale === 'zh-Hant') {
+    return `Pelago 每日經營簡報 · ${todayKey}`
+  }
+  return `Pelago Morning Briefing · ${todayKey}`
+}
+
 export async function buildDailyBriefingText(
   deps: BriefingDigestDataDeps,
-  now: number
+  now: number,
+  locale: 'en' | 'zh' | 'zh-Hant' = 'en'
 ): Promise<{ text: string; secrets: readonly string[] }> {
+  let execErr: unknown = null
   if (deps.buildExecutiveBriefing) {
     try {
       const generated = await deps.buildExecutiveBriefing({ period: 'daily', now })
@@ -96,18 +111,18 @@ export async function buildDailyBriefingText(
           secrets: generated.secrets
         }
       }
-    } catch {
-      // Fall back to deterministic zero-token briefing counts if executive service fails.
+    } catch (err) {
+      execErr = err
     }
   }
   const windowStart = now - PELAGO_DIGEST_WINDOW_MS.daily
   const eventLimit = 200
-  let degraded = false
+  let degradedCount = 0
   const safe = async <T>(fn: () => Promise<T>, fallback: T): Promise<T> => {
     try {
       return await fn()
     } catch {
-      degraded = true
+      degradedCount += 1
       return fallback
     }
   }
@@ -118,6 +133,11 @@ export async function buildDailyBriefingText(
     safe(() => deps.listEventRules(), []),
     deps.collectSecrets().catch(() => [])
   ])
+  if (execErr && degradedCount >= 4) {
+    // Propagate total store outage so ImBridgeBriefingScheduler enters retry backoff instead of sending all-zeros.
+    throw execErr
+  }
+  const degraded = degradedCount > 0
   const bots = deps.listBots().map((b) => ({ id: b.id, name: b.name, paused: Boolean(b.paused) }))
   const { stats } = buildPelagoOperatingDigest({
     period: 'daily',
@@ -131,7 +151,7 @@ export async function buildDailyBriefingText(
     rules
   })
   return {
-    text: scrubDirectToolText(formatImBriefingReply('daily', stats, degraded), secrets),
+    text: scrubDirectToolText(formatImBriefingReply('daily', stats, degraded, locale), secrets),
     secrets
   }
 }

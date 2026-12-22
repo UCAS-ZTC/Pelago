@@ -13,6 +13,17 @@ import {
   readDirectArgStr,
   resolveFileTargetForAudit
 } from './pelago-direct-tool-exec-audit'
+import {
+  classifyWebAccessGovernanceGate,
+  extractWebAccessProposalFields
+} from './pelago-direct-web-governance'
+import { isPelagoDirectWebToolName } from './pelago-direct-web-tool-defs'
+import {
+  precheckAndAuditVaultProxy,
+  type VaultProxyPrecheckSuccess
+} from './pelago-direct-vault-executor'
+import { extractVaultProxyProposalFields } from './pelago-direct-vault-governance'
+import { isPelagoDirectVaultProxyToolName } from './pelago-direct-vault-tool-defs'
 
 export {
   capturePreExecutionAuditState,
@@ -70,21 +81,31 @@ export async function evaluateExecutionGovernanceGate(
     isIsolatedGitWorktree,
     actsForOwner: ctx.actsForOwner === true,
     isAuthorizedSharedDeliverableWrite: isAuthorizedSharedDeliverableMutation,
-    mcpMeta
+    mcpMeta,
+    webAccessPolicy: ctx.webAccessPolicy,
+    vaultSecrets: ctx.secrets
   })
 
   if (decision.mode === 'pass') {
+    const actorBotId = ctx.botId ?? ctx.initialBotId ?? undefined
+    if (actorBotId && bridge?.isBotActive && !bridge.isBotActive(actorBotId)) {
+      return { kind: 'deny', reason: 'Employee is currently paused or unavailable; refusing to execute.' }
+    }
     return { kind: 'pass', governancePolicy }
   }
-  if (decision.mode === 'deny') {
-    return { kind: 'deny', reason: decision.reason }
+  if (decision.mode === 'deny') { return { kind: 'deny', reason: decision.reason } }
+  if (!bridge) {
+    return { kind: 'deny', reason: 'Execution governance approval bridge is unavailable; refusing unapproved action.' }
   }
 
-  if (!bridge) {
-    return {
-      kind: 'deny',
-      reason: 'Execution governance approval bridge is unavailable; refusing unapproved action.'
-    }
+  let precheckedVault: VaultProxyPrecheckSuccess | null = null
+  if (isPelagoDirectVaultProxyToolName(call.name)) {
+    const pre = await precheckAndAuditVaultProxy({
+      args: parsedArgs, ctx: { ...ctx, vaultSecrets: ctx.secrets }, baseSecrets: ctx.secrets,
+      auditReason: 'precheck_denied', actorBotId: ctx.botId ?? ctx.initialBotId ?? undefined
+    })
+    if (!pre.ok) { return { kind: 'deny', reason: pre.reason } }
+    precheckedVault = pre
   }
 
   const isFsMutation =
@@ -120,22 +141,35 @@ export async function evaluateExecutionGovernanceGate(
     decision.action === 'exec.git_commit' && preGitCheck
       ? `${preGitCheck.branch}@${preGitCheck.beforeHeadOid}`
       : null
+  const vaultPriorAnchor = precheckedVault
+    ? JSON.stringify([precheckedVault.entryId, precheckedVault.entryUpdatedAt, precheckedVault.secretSlot, precheckedVault.authScheme, precheckedVault.headerName])
+    : null
   const fingerprint = computeExecutionApprovalFingerprint({
-    sessionId: ctx.sessionId,
-    toolName: call.name,
-    targetPath: resolvedFile?.absPath ?? decision.targetId,
-    argsJson: call.argsJson,
-    priorSha256: preApprovalSnap?.sha256 ?? gitPriorAnchor
+    sessionId: ctx.sessionId, toolName: call.name, targetPath: resolvedFile?.absPath ?? decision.targetId,
+    argsJson: call.argsJson, priorSha256: preApprovalSnap?.sha256 ?? gitPriorAnchor ?? vaultPriorAnchor
   })
 
   const actorBotId = ctx.botId ?? ctx.initialBotId ?? undefined
+  const webFields = extractWebAccessProposalFields(call.name, parsedArgs)
+  const vaultFields = isPelagoDirectVaultProxyToolName(call.name)
+    ? {
+        ...extractVaultProxyProposalFields(call.name, parsedArgs),
+        ...(precheckedVault ? { vaultEntryId: precheckedVault.entryId, vaultEntryLabel: precheckedVault.entryLabel, httpMethod: precheckedVault.method, domain: precheckedVault.host } : {})
+      }
+    : {}
   const approval = await bridge.requestApproval({
     sessionId: ctx.sessionId,
     botId: actorBotId,
     action: decision.action,
     toolName: call.name,
-    targetId: resolvedFile?.displayPath ?? decision.targetId,
-    summary: decision.summary,
+    targetId:
+      resolvedFile?.displayPath ??
+      (precheckedVault
+        ? `${precheckedVault.entryLabel}@${precheckedVault.host}`
+        : decision.targetId),
+    summary: precheckedVault
+      ? `Proxy ${precheckedVault.method} ${precheckedVault.host} via ${precheckedVault.entryLabel}`
+      : decision.summary,
     impactSummary: decision.impactSummary,
     irreversible: decision.irreversible || preApprovalSnap?.irreversible === true,
     ...(resolvedFile
@@ -150,6 +184,8 @@ export async function evaluateExecutionGovernanceGate(
           mcpTool: mcpMeta.displayToolName
         }
       : {}),
+    ...webFields,
+    ...vaultFields,
     argsPreview: decision.preview,
     ...(diffPreview ? { diffPreview } : {}),
     fingerprint,
@@ -173,11 +209,53 @@ export async function evaluateExecutionGovernanceGate(
     }
   }
 
-  // Re-verify live bot active status after approval wait (paused/deleted bot must never resume execution).
+  // Re-verify live bot active status & live web access policy after approval wait (TOCTOU guard).
   if (actorBotId && bridge.isBotActive && !bridge.isBotActive(actorBotId)) {
     return {
       kind: 'deny',
       reason: 'Employee was paused or removed while awaiting approval; refusing to execute.'
+    }
+  }
+  if (isPelagoDirectWebToolName(call.name) && ctx.getWebAccessPolicy) {
+    const liveWebPolicy = await ctx
+      .getWebAccessPolicy()
+      .catch(() => ({ enabled: false, allowedDomains: [], blockedDomains: [] }))
+    const postDecision = classifyWebAccessGovernanceGate({
+      toolName: call.name,
+      args: parsedArgs,
+      governancePolicy: 'balanced',
+      actsForOwner: ctx.actsForOwner === true,
+      webAccessPolicy: liveWebPolicy,
+      vaultSecrets: ctx.secrets
+    })
+    if (postDecision?.mode === 'deny') {
+      return { kind: 'deny', reason: postDecision.reason }
+    }
+  }
+  if (isPelagoDirectVaultProxyToolName(call.name)) {
+    const postVault = await precheckAndAuditVaultProxy({
+      args: parsedArgs,
+      ctx: { ...ctx, vaultSecrets: ctx.secrets },
+      baseSecrets: ctx.secrets,
+      auditReason: 'post_approval_revoked',
+      actorBotId
+    })
+    if (!postVault.ok) {
+      return { kind: 'deny', reason: postVault.reason }
+    }
+    if (
+      precheckedVault &&
+      (postVault.entryId !== precheckedVault.entryId ||
+        postVault.entryUpdatedAt !== precheckedVault.entryUpdatedAt ||
+        postVault.secretSlot !== precheckedVault.secretSlot ||
+        postVault.authScheme !== precheckedVault.authScheme ||
+        postVault.headerName !== precheckedVault.headerName)
+    ) {
+      return {
+        kind: 'deny',
+        reason:
+          'Vault credential target or injection configuration changed while awaiting Founder approval; refusing stale proxy call.'
+      }
     }
   }
 

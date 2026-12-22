@@ -84,7 +84,8 @@ describe('P1-4 Native Pelago Direct Collaboration Tools', () => {
       'pipeline_run',
       'pipeline_run_status',
       'shared_memory_read',
-      'shared_memory_write'
+      'shared_memory_write',
+      'im_send_file'
     ])
     for (const def of PELAGO_DIRECT_COLLAB_TOOLS) {
       expect((def.description ?? '').trim().length).toBeGreaterThan(10)

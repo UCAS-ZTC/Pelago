@@ -8,20 +8,23 @@ import { parseJsonRecord, toJsonRecord } from './feishu-ws-frame-reassembler'
 import {
   classifyFeishuUnsupportedAttachment,
   classifyTelegramUnsupportedAttachment,
+  extractFeishuDirectAttachment,
   extractFeishuPost,
+  extractTelegramAttachments,
+  type ImInboundAttachment,
   type ImUnsupportedAttachmentKind
 } from './im-bridge-inbound-media'
 import type { TelegramMessage } from './telegram-bot-types'
 
-export type { ImUnsupportedAttachmentKind }
+export type { ImInboundAttachment, ImUnsupportedAttachmentKind }
 
 export const IM_UNSUPPORTED_ATTACHMENT_NOTICE =
-  '当前 IM 桥接仅支持文本消息；请发送文字指令，或回到 Pelago 桌面端处理图片与文件。\n' +
-  'IM Bridge currently supports text messages only. Please send a text prompt or use Pelago Desktop for images and files.'
+  '当前 IM 桥接支持文字、图片（PNG/JPG/GIF/WebP）与文档（PDF/Word/Excel/PPT/CSV/Markdown/TXT）；暂不支持语音、视频或表情包，请改发支持的格式或在 Pelago 桌面端处理。\n' +
+  'IM Bridge supports text, images, and documents (PDF/DOCX/XLSX/PPTX/CSV/MD/TXT). Audio, video, and stickers are not supported yet.'
 
 export const IM_CAPTION_ATTACHMENT_IGNORED_NOTICE =
-  '提示：当前 IM 桥接暂不支持读取图片或文件附件，已仅将文字说明发送给员工；如需处理附件请使用 Pelago 桌面端。\n' +
-  'Note: IM Bridge cannot inspect image/file attachments yet—only your caption text was forwarded. Use Pelago Desktop for attachments.'
+  '提示：该消息包含暂不支持的媒体类型（如语音/视频/表情包），已将文字说明与可读取的图片/文档转发给员工。\n' +
+  'Note: Unsupported media (audio/video/sticker) was skipped; your text and supported attachments were forwarded.'
 
 export type ImInboundMessage = {
   channel: ImBridgeChannelId
@@ -30,7 +33,10 @@ export type ImInboundMessage = {
   chatId: string
   isPrivateChat: boolean
   messageId: string
+  /** Optional parent message id when the owner explicitly replied to an earlier IM card/message. */
+  replyToMessageId?: string
   text: string
+  attachments?: ImInboundAttachment[]
   unsupportedAttachment?: ImUnsupportedAttachmentKind
   timestampMs: number
 }
@@ -90,19 +96,33 @@ export function parseFeishuInboundMessage(
   const msgType = typeof message.message_type === 'string' ? message.message_type : ''
   const contentRaw = typeof message.content === 'string' ? message.content : ''
   const contentObj = parseJsonRecord(contentRaw)
+  const parentId =
+    typeof message.parent_id === 'string' && message.parent_id.trim()
+      ? message.parent_id.trim()
+      : typeof message.root_id === 'string' && message.root_id.trim()
+        ? message.root_id.trim()
+        : undefined
   let text = ''
-  let embeddedAttachment: ImUnsupportedAttachmentKind | null = null
+  let attachments: ImInboundAttachment[] = []
+  let embeddedUnsupported: ImUnsupportedAttachmentKind | null = null
   if (msgType === 'text' && typeof contentObj?.text === 'string') {
     text = contentObj.text
   } else if (msgType === 'post' && contentObj) {
     const post = extractFeishuPost(contentObj)
     text = post.text
-    embeddedAttachment = post.embeddedAttachment
+    attachments = post.attachments
+    embeddedUnsupported = post.embeddedUnsupported
+  } else {
+    const direct = extractFeishuDirectAttachment(msgType, contentObj)
+    if (direct) {
+      attachments = [direct]
+    }
   }
   text = text.replace(FEISHU_MENTION_TAG_RE, '').trim()
   const unsupportedAttachment =
-    embeddedAttachment ?? (text ? null : classifyFeishuUnsupportedAttachment(msgType))
-  if (!text && !unsupportedAttachment) {
+    embeddedUnsupported ??
+    (attachments.length > 0 || text ? null : classifyFeishuUnsupportedAttachment(msgType))
+  if (!text && attachments.length === 0 && !unsupportedAttachment) {
     return null
   }
   return {
@@ -111,7 +131,9 @@ export function parseFeishuInboundMessage(
     chatId,
     isPrivateChat: message.chat_type === 'p2p',
     messageId,
+    ...(parentId ? { replyToMessageId: parentId } : {}),
     text,
+    ...(attachments.length > 0 ? { attachments } : {}),
     ...(unsupportedAttachment ? { unsupportedAttachment } : {}),
     timestampMs: parseFeishuTimestampMs(message.create_time)
   }
@@ -123,10 +145,15 @@ export function parseTelegramInboundMessage(msg: TelegramMessage): ImInboundMess
     return null
   }
   const text = (msg.text ?? msg.caption ?? '').trim()
+  const attachments = extractTelegramAttachments(msg)
   const unsupportedAttachment = classifyTelegramUnsupportedAttachment(msg)
-  if (!text && !unsupportedAttachment) {
+  if (!text && attachments.length === 0 && !unsupportedAttachment) {
     return null
   }
+  const replyToMessageId =
+    typeof msg.reply_to_message?.message_id === 'number'
+      ? String(msg.reply_to_message.message_id)
+      : undefined
   const nameParts = [msg.from.first_name, msg.from.last_name].filter(
     (s): s is string => typeof s === 'string' && s.trim().length > 0
   )
@@ -144,7 +171,9 @@ export function parseTelegramInboundMessage(msg: TelegramMessage): ImInboundMess
     chatId: String(msg.chat.id),
     isPrivateChat: msg.chat.type === 'private',
     messageId: String(msg.message_id),
+    ...(replyToMessageId ? { replyToMessageId } : {}),
     text,
+    ...(attachments.length > 0 ? { attachments } : {}),
     ...(unsupportedAttachment ? { unsupportedAttachment } : {}),
     timestampMs
   }

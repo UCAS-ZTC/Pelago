@@ -266,7 +266,8 @@ describe('exportSnapshotTopicsAndBots per-bot SOUL.md export', () => {
         updates: {
           modelPolicy: null,
           permissionMode: null,
-          modelFabric: null
+          modelFabric: null,
+          webAccessEnabled: null
         }
       })
     )

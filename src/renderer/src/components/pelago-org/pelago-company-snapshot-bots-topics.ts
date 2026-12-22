@@ -105,7 +105,8 @@ export async function exportSnapshotTopicsAndBots(
         ? { inheritSharedSkills: bot.inheritSharedSkills }
         : {}),
       ...(bot.modelPolicy != null ? { modelPolicy: bot.modelPolicy } : {}),
-      ...(bot.modelFabric != null ? { modelFabric: bot.modelFabric } : {})
+      ...(bot.modelFabric != null ? { modelFabric: bot.modelFabric } : {}),
+      ...(bot.webAccessEnabled !== undefined ? { webAccessEnabled: bot.webAccessEnabled } : {})
     }
   })
 
@@ -268,6 +269,11 @@ export async function importSnapshotTopicsAndBots(args: {
         ? { modelFabric: spec.modelFabric }
         : mode === 'replace'
           ? { modelFabric: null }
+          : {}),
+      ...(spec.webAccessEnabled !== undefined
+        ? { webAccessEnabled: spec.webAccessEnabled }
+        : mode === 'replace'
+          ? { webAccessEnabled: null }
           : {})
     }
     if (Object.keys(botUpdates).length > 0) {

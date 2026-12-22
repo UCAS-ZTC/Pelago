@@ -200,16 +200,36 @@ export function PelagoImPairingBanner({
       </div>
 
       {owner ? (
-        <div className="flex min-w-0 flex-wrap items-center gap-2 text-2xs text-muted-foreground">
-          <span className="min-w-0 break-all font-medium text-foreground">
-            {owner.ownerDisplayName ?? owner.ownerUserId}
-          </span>
-          {owner.ownerDisplayName && owner.ownerDisplayName !== owner.ownerUserId ? (
-            <span className="min-w-0 break-all font-mono text-3xs">({owner.ownerUserId})</span>
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 text-2xs text-muted-foreground">
+            <span className="min-w-0 break-all font-medium text-foreground">
+              {owner.ownerDisplayName ?? owner.ownerUserId}
+            </span>
+            {owner.ownerDisplayName && owner.ownerDisplayName !== owner.ownerUserId ? (
+              <span className="min-w-0 break-all font-mono text-3xs">({owner.ownerUserId})</span>
+            ) : null}
+            <Badge variant="outline">
+              {t('pelago.imBridge.pairing.p2pOnlyBadge', 'P2P DM only')}
+            </Badge>
+          </div>
+          {(status.pendingReplyCount ?? 0) > 0 || (status.pendingPromptCount ?? 0) > 0 ? (
+            <div className="flex flex-wrap items-center gap-1.5 text-3xs text-muted-foreground tabular-nums">
+              {(status.pendingReplyCount ?? 0) > 0 ? (
+                <Badge variant="secondary">
+                  {t('pelago.imBridge.pairing.pendingReplies', '{{count}} pending replies', {
+                    count: status.pendingReplyCount ?? 0
+                  })}
+                </Badge>
+              ) : null}
+              {(status.pendingPromptCount ?? 0) > 0 ? (
+                <Badge variant="secondary">
+                  {t('pelago.imBridge.pairing.pendingPrompts', '{{count}} awaiting answers', {
+                    count: status.pendingPromptCount ?? 0
+                  })}
+                </Badge>
+              ) : null}
+            </div>
           ) : null}
-          <Badge variant="outline">
-            {t('pelago.imBridge.pairing.p2pOnlyBadge', 'P2P DM only')}
-          </Badge>
         </div>
       ) : pairingActive && matchedActiveCode ? (
         <div className="flex flex-col gap-2 rounded-md border border-border bg-card p-2.5">

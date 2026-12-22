@@ -15,6 +15,9 @@ export function toVaultSummary(entry: StoredVaultEntry): PelagoCredentialVaultSu
     tags: [...entry.tags],
     authorizedDepartmentIds: [...entry.authorizedDepartmentIds],
     authorizedBotIds: [...entry.authorizedBotIds],
+    ...(entry.proxy
+      ? { proxy: { ...entry.proxy, allowedHosts: [...entry.proxy.allowedHosts] } }
+      : {}),
     hasSecret: Boolean(entry.secretValue),
     hasSecondarySecret: Boolean(entry.secondarySecret),
     hasRecoveryNotes: Boolean(entry.recoveryNotes)

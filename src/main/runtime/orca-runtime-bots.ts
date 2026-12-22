@@ -252,7 +252,8 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithLinearCommands 
   readonly imBridge = createRuntimeImBridge(
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: OrcaRuntimeWithBots is only instantiated as OrcaRuntimeService; ImBridgeRuntimeService reads runtime lazily.
     this as unknown as Parameters<typeof createRuntimeImBridge>[0],
-    () => this.botChangeNotices.changed({ kinds: ['imBridge'] })
+    () => this.botChangeNotices.changed({ kinds: ['imBridge'] }),
+    this.botsDb
   )
 
   private readonly botJournal = journaledItemsNotice(this, (scope) =>
@@ -355,6 +356,7 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithLinearCommands 
     for (const stop of this.stopSettingsChangeSources) {
       stop()
     }
+    await this.imBridge.flushPersistence().catch(() => undefined)
     this.imBridge.dispose()
     await this.pelagoA2a.dispose().catch(() => undefined)
     this.botChangeNotices.dispose()

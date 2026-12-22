@@ -22,6 +22,8 @@ import {
   isPelagoPipelinesOp
 } from '../pelago-pipelines/pelago-pipelines-ops'
 import { PelagoPipelinesStore } from '../pelago-pipelines/pelago-pipelines-store'
+import { callImBridgeDbOp, isImBridgeDbOp } from '../../im-bridge/im-bridge-sqlite-ops'
+import { ImBridgeSqliteStore } from '../../im-bridge/im-bridge-sqlite-store'
 import type {
   BotsDbStoreName,
   BotsDbWorkerRequest,
@@ -119,6 +121,18 @@ function openPipelines(path: string): OpenStore {
   }
 }
 
+function openImBridge(path: string): OpenStore {
+  const store = ImBridgeSqliteStore.open(path)
+  return {
+    call: (op, args) =>
+      isImBridgeDbOp(op)
+        ? { found: true, value: callImBridgeDbOp(store, op, args) }
+        : { found: false },
+    shrinkMemory: () => store.shrinkMemory(),
+    dispose: () => store.dispose()
+  }
+}
+
 /** Each store this worker hosts, by the name requests carry. */
 const STORES: Record<BotsDbStoreName, (path: string) => OpenStore> = {
   items: openItems,
@@ -127,7 +141,8 @@ const STORES: Record<BotsDbStoreName, (path: string) => OpenStore> = {
   events: openEvents,
   org: openOrg,
   artifacts: openArtifacts,
-  pipelines: openPipelines
+  pipelines: openPipelines,
+  imBridge: openImBridge
 }
 
 const opened = new Map<string, OpenStore>()

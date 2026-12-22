@@ -36,7 +36,8 @@ const OWNER_ONLY_BOT_KEYS = [
   'github',
   'lookAround',
   'tidyUp',
-  'offerAnswer'
+  'offerAnswer',
+  'webAccessEnabled'
 ] as const
 
 /** Buttons in the owner's Orca; an agent's CLI or bot-cli token never presses them. */

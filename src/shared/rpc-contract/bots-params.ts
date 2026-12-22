@@ -208,6 +208,7 @@ export function applyBotUpdates(bot: Bot, updates: BotHostUpdates): Bot {
     launchByAgent,
     modelPolicy,
     modelFabric,
+    webAccessEnabled,
     org,
     removeMember,
     removeMembers,
@@ -333,6 +334,11 @@ export function applyBotUpdates(bot: Bot, updates: BotHostUpdates): Bot {
     getHarnessByokCapability(next.agent).byokMode === 'native-only'
   ) {
     delete next.modelFabric
+  }
+  if (webAccessEnabled === null) {
+    delete next.webAccessEnabled
+  } else if (webAccessEnabled !== undefined) {
+    next.webAccessEnabled = webAccessEnabled
   }
   if (org === null) {
     delete next.org

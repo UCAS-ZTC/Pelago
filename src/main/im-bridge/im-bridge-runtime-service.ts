@@ -1,10 +1,12 @@
 // Top-level runtime service wiring Feishu/Telegram transports, pairing, commands, chat, approvals & events.
+import { dirname } from 'node:path'
 import type {
   ImBridgeActivePairingInfo,
   ImBridgeChannelId,
   ImBridgeSnapshot
 } from '../../shared/im-bridge/im-bridge-schemas'
 import type { ZtcEventEnvelope } from '../../shared/ztc-events/ztc-event-types'
+import type { BotsDbWorkerClient } from '../bots/db-worker/bots-db-worker-client'
 import { subscribeSystemPowerLifecycle } from '../power/system-power-lifecycle'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type { ImBridgeApprovalSync } from './im-bridge-approval-sync'
@@ -14,10 +16,12 @@ import type { ImBridgeChatRouter } from './im-bridge-chat-router'
 import type { ImBridgeCommandRouter } from './im-bridge-command-router'
 import {
   createImBridgeConfigStore,
+  defaultImBridgeConfigPath,
   type FeishuConfigUpdateInput,
   type ImBridgeConfigStore,
   type TelegramConfigUpdateInput
 } from './im-bridge-config-store'
+import { imBridgeStoreFile, type ImBridgeDbRemote } from './im-bridge-sqlite-ops'
 import { ImBridgeEventPush } from './im-bridge-event-push'
 import {
   assertImChannelReadyForPairing,
@@ -47,18 +51,21 @@ export class ImBridgeRuntimeService {
 
   private started = false
   private disposed = false
+  private readonly durableDb?: ImBridgeDbRemote
   private stopPowerWatch: (() => void) | null = null
   private reconcileQueue: Promise<void> = Promise.resolve()
 
   constructor(
     private readonly runtime: () => OrcaRuntimeService,
     private readonly notifyChanged: () => void,
-    options?: { configStore?: ImBridgeConfigStore }
+    options?: { configStore?: ImBridgeConfigStore; db?: ImBridgeDbRemote }
   ) {
     this.configStore = options?.configStore ?? createImBridgeConfigStore()
+    this.durableDb = options?.db
     this.pairing = new ImBridgePairingStore(this.configStore)
 
     const collectSecrets = () => collectMergedImSecrets(this.configStore)
+    const persistState = !options?.configStore
 
     this.transports = createRuntimeImBridgeTransports({
       configStore: this.configStore,
@@ -68,7 +75,8 @@ export class ImBridgeRuntimeService {
       getBriefingScheduler: () => this.briefingScheduler,
       isDisposed: () => this.disposed,
       notifyChanged: this.notifyChanged,
-      persistState: !options?.configStore
+      persistState,
+      db: this.durableDb
     })
 
     this.approvalSync = createRuntimeImBridgeApprovalSync({
@@ -76,13 +84,18 @@ export class ImBridgeRuntimeService {
       configStore: this.configStore,
       transports: this.transports,
       collectSecrets,
-      persistState: !options?.configStore
+      persistState,
+      db: this.durableDb,
+      onPendingChanged: this.notifyChanged
     })
 
     this.chatRouter = createRuntimeImBridgeChatRouter({
       runtime: this.runtime,
       transports: this.transports,
-      collectSecrets
+      collectSecrets,
+      db: this.durableDb,
+      isSessionAwaitingPrompt: (sid) => this.approvalSync.isSessionAwaitingPrompt(sid),
+      onPendingChanged: this.notifyChanged
     })
 
     this.commandRouter = createRuntimeImBridgeCommandRouter({
@@ -109,7 +122,8 @@ export class ImBridgeRuntimeService {
       configStore: this.configStore,
       transports: this.transports,
       collectSecrets,
-      persistState: !options?.configStore
+      persistState,
+      db: this.durableDb
     })
   }
 
@@ -124,8 +138,11 @@ export class ImBridgeRuntimeService {
     if (!this.disposed) {
       this.transports.notifyHostWake()
       this.briefingScheduler.notifyHostWake()
+      void this.chatRouter.reconcilePendingNow().catch(() => undefined)
     }
   }
+
+  flushPersistence = (): Promise<void> => this.approvalSync.flushPersistence()
 
   dispose(): void {
     if (this.disposed) {
@@ -183,19 +200,21 @@ export class ImBridgeRuntimeService {
       if (!anyEnabled && !this.started) {
         return
       }
-      if (anyEnabled) {
-        this.ensureSubsystemsStarted()
-      }
       const [feishuSecret, telegramSecret] = await Promise.all([
         this.configStore.vault.getSecret('feishu').catch(() => null),
         this.configStore.vault.getSecret('telegram').catch(() => null)
       ])
       if (!this.disposed) {
+        // Reconcile transports BEFORE starting subsystems so recovered pending replies/cards find live clients.
         this.transports.reconcile(
           config,
           { feishu: feishuSecret, telegram: telegramSecret },
           forceChannel
         )
+        if (anyEnabled) {
+          this.ensureSubsystemsStarted()
+          void this.chatRouter.reconcilePendingNow().catch(() => undefined)
+        }
         this.briefingScheduler.sync(config)
       }
     })
@@ -224,7 +243,10 @@ export class ImBridgeRuntimeService {
     buildImBridgeSnapshot({
       configStore: this.configStore,
       transports: this.transports,
-      pairing: this.pairing
+      pairing: this.pairing,
+      getPendingReplyCounts: () => this.chatRouter.getPendingReplyCounts(),
+      getPendingPromptCounts: () => this.approvalSync.getPendingPromptCounts(),
+      durableStoreReady: Boolean(this.durableDb)
     })
 
   async updateFeishu(patch: FeishuConfigUpdateInput): Promise<ImBridgeSnapshot> {
@@ -237,21 +259,16 @@ export class ImBridgeRuntimeService {
     return this.finishMutated()
   }
 
-  private assertAlive(): void {
-    if (this.disposed) {
-      throw new Error('IM Bridge service is stopped.')
-    }
-  }
+  private assertAlive(): void { if (this.disposed) { throw new Error('IM Bridge service is stopped.') } }
 
-  startPairing(
-    channel: ImBridgeChannelId
-  ): Promise<{ pairing: ImBridgeActivePairingInfo; snapshot: ImBridgeSnapshot }> {
+  startPairing(channel: ImBridgeChannelId): Promise<{ pairing: ImBridgeActivePairingInfo; snapshot: ImBridgeSnapshot }> {
     return this.runSerialized(async () => {
       this.assertAlive()
       await assertImChannelReadyForPairing(this.configStore, channel)
       this.assertAlive()
       this.ensureSubsystemsStarted()
       this.approvalSync.invalidateChannel(channel)
+      this.chatRouter.invalidateChannel(channel)
       const pairing = this.pairing.startPairing(channel)
       this.notifyChanged()
       return { pairing, snapshot: await this.getSnapshot() }
@@ -262,6 +279,7 @@ export class ImBridgeRuntimeService {
     return this.runSerialized(async () => {
       this.assertAlive()
       this.approvalSync.invalidateChannel(channel)
+      this.chatRouter.invalidateChannel(channel)
       await this.pairing.revokePairing(channel)
       const { config } = await this.configStore.readConfig()
       this.briefingScheduler.sync(config)
@@ -270,34 +288,26 @@ export class ImBridgeRuntimeService {
     })
   }
 
-  testSend = (
-    channel: ImBridgeChannelId,
-    message?: string
-  ): Promise<{ ok: true; messageId: string }> =>
+  testSend = (channel: ImBridgeChannelId, message?: string): Promise<{ ok: true; messageId: string }> =>
     deliverOwnerImTestMessage(
-      {
-        configStore: this.configStore,
-        transports: this.transports,
-        reconcile: () => this.reconcileTransports(),
-        notifyChanged: this.notifyChanged
-      },
-      channel,
-      message
+      { configStore: this.configStore, transports: this.transports, reconcile: () => this.reconcileTransports(), notifyChanged: this.notifyChanged },
+      channel, message
     )
 
   sendBriefing = async (channel: ImBridgeChannelId): Promise<{ ok: true }> => {
-    this.assertAlive()
-    await this.reconcileTransports()
+    this.assertAlive(); await this.reconcileTransports()
     const res = await this.briefingScheduler.sendBriefingNow(channel)
     this.notifyChanged()
     return res
   }
 
-  reconnect = (channel?: ImBridgeChannelId): Promise<ImBridgeSnapshot> =>
-    this.finishMutated(channel ?? 'all')
+  reconnect = (channel?: ImBridgeChannelId): Promise<ImBridgeSnapshot> => this.finishMutated(channel ?? 'all')
 }
 
 export const createRuntimeImBridge = (
-  runtime: OrcaRuntimeService,
-  notifyChanged: () => void
-): ImBridgeRuntimeService => new ImBridgeRuntimeService(() => runtime, notifyChanged)
+  runtime: OrcaRuntimeService, notifyChanged: () => void, botsDb?: BotsDbWorkerClient
+): ImBridgeRuntimeService =>
+  new ImBridgeRuntimeService(
+    () => runtime, notifyChanged,
+    botsDb ? { db: botsDb.imBridge(imBridgeStoreFile(dirname(defaultImBridgeConfigPath()))) } : undefined
+  )

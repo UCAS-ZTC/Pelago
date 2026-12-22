@@ -1,0 +1,147 @@
+// Host-side handler for built-in `im_send_file` tool (sandboxed, vault-scrubbed, owner-authorized IM file return).
+import type { Bot } from '../../shared/bot-types'
+import { IM_BRIDGE_CHANNELS, type ImBridgeChannelId } from '../../shared/im-bridge/im-bridge-schemas'
+import { botHomeFolder } from '../bots/bot-home'
+import { collectActiveModelFabricVaultSecrets } from '../pelago-direct/pelago-direct-model-catalog'
+import { scrubVaultProxyText } from '../pelago-direct/pelago-direct-vault-scrubber'
+import type { OrcaRuntimeService } from '../runtime/orca-runtime'
+import { IM_MAX_OUTBOUND_FILES_PER_TURN, prepareImOutboundFile } from './im-bridge-outbound-file'
+
+const BURST_WINDOW_MS = 60_000
+const sendTimestampsBySession = new Map<string, number[]>()
+
+function checkSessionFileBurst(sessionId: string, now = Date.now()): boolean {
+  const recent = (sendTimestampsBySession.get(sessionId) ?? []).filter((ts) => now - ts < BURST_WINDOW_MS)
+  if (recent.length >= IM_MAX_OUTBOUND_FILES_PER_TURN) {
+    sendTimestampsBySession.set(sessionId, recent)
+    return false
+  }
+  recent.push(now)
+  sendTimestampsBySession.set(sessionId, recent)
+  if (sendTimestampsBySession.size > 256) {
+    const oldestKey = sendTimestampsBySession.keys().next().value
+    if (oldestKey) {
+      sendTimestampsBySession.delete(oldestKey)
+    }
+  }
+  return true
+}
+
+export async function sendCollabImFile(
+  runtime: OrcaRuntimeService,
+  callerBot: Bot,
+  sessionId: string,
+  input: {
+    path: string
+    caption?: string
+    channel?: ImBridgeChannelId
+    cwd: string
+    allowedRoots?: readonly string[]
+    readonlyAllowedFiles?: readonly string[]
+    secrets?: readonly string[]
+  }
+): Promise<Record<string, unknown>> {
+  const { config } = await runtime.imBridge.configStore.readConfig()
+  const activePending = runtime.imBridge.chatRouter.findActiveTargetForSession(sessionId)
+  const targetChannels: {
+    channel: ImBridgeChannelId
+    dmChatId: string
+    replyToMessageId?: string
+  }[] = []
+  if (input.channel) {
+    const chCfg = config[input.channel]
+    if (!chCfg.enabled || !chCfg.pairedOwner) {
+      throw new Error(`IM channel "${input.channel}" is not enabled and paired with the owner.`)
+    }
+    targetChannels.push({
+      channel: input.channel,
+      dmChatId: chCfg.pairedOwner.dmChatId,
+      ...(activePending?.channel === input.channel && activePending.replyToMessageId
+        ? { replyToMessageId: activePending.replyToMessageId }
+        : {})
+    })
+  } else if (activePending) {
+    const chCfg = config[activePending.channel]
+    if (chCfg.enabled && chCfg.pairedOwner?.dmChatId === activePending.dmChatId) {
+      targetChannels.push(activePending)
+    }
+  }
+  if (targetChannels.length === 0) {
+    const enabledPaired: { channel: ImBridgeChannelId; dmChatId: string }[] = []
+    for (const ch of IM_BRIDGE_CHANNELS) {
+      const chCfg = config[ch]
+      if (chCfg.enabled && chCfg.pairedOwner) {
+        enabledPaired.push({ channel: ch, dmChatId: chCfg.pairedOwner.dmChatId })
+      }
+    }
+    if (enabledPaired.length > 1) {
+      throw new Error(
+        'Multiple IM channels (Feishu & Telegram) are paired; pass explicit "channel" ("feishu" or "telegram") when sending files outside an active IM conversation.'
+      )
+    }
+    targetChannels.push(...enabledPaired)
+  }
+  if (targetChannels.length === 0) {
+    throw new Error('No enabled and paired IM channel (Feishu/Telegram) is available to receive files.')
+  }
+  if (!checkSessionFileBurst(sessionId)) {
+    throw new Error(`Rate limit reached: at most ${IM_MAX_OUTBOUND_FILES_PER_TURN} files per minute.`)
+  }
+  const [globalSecrets, imSecrets] = await Promise.all([
+    collectActiveModelFabricVaultSecrets().catch(() => []),
+    runtime.imBridge.configStore.vault.listAllSecrets().catch(() => [])
+  ])
+  const secrets = [...new Set([...(input.secrets ?? []), ...globalSecrets, ...imSecrets])]
+  const homeDir = botHomeFolder(callerBot)
+  const allowedRoots = [
+    ...new Set([input.cwd, homeDir, ...(input.allowedRoots ?? [])].filter(Boolean))
+  ]
+  const prepared = await prepareImOutboundFile({
+    rawPath: input.path,
+    cwd: input.cwd || homeDir,
+    allowedRoots,
+    readonlyAllowedFiles: input.readonlyAllowedFiles,
+    secrets
+  })
+  if (!prepared.ok) {
+    throw new Error(prepared.error)
+  }
+  const safeCaption = input.caption?.trim()
+    ? scrubVaultProxyText(input.caption.trim(), secrets).slice(0, 800)
+    : undefined
+  const sent: { channel: ImBridgeChannelId; messageId: string }[] = []
+  const errors: string[] = []
+  for (const target of targetChannels) {
+    try {
+      const msgId = await runtime.imBridge.transports.sendMedia({
+        channel: target.channel,
+        dmChatId: target.dmChatId,
+        replyToMessageId: target.replyToMessageId,
+        kind: prepared.kind,
+        bytes: prepared.bytes,
+        fileName: prepared.fileName,
+        mediaType: prepared.mediaType,
+        caption: safeCaption
+      })
+      if (msgId) {
+        sent.push({ channel: target.channel, messageId: msgId })
+      }
+    } catch (err) {
+      errors.push(`${target.channel}: ${err instanceof Error ? err.message : String(err)}`)
+    }
+  }
+  if (sent.length === 0) {
+    throw new Error(
+      errors.length > 0
+        ? `Failed to deliver file over IM (${errors.join('; ')}).`
+        : 'IM channel transport is not currently connected; file was not sent.'
+    )
+  }
+  return {
+    ok: true,
+    fileName: prepared.fileName,
+    kind: prepared.kind,
+    bytes: prepared.bytes.byteLength,
+    delivered: sent
+  }
+}

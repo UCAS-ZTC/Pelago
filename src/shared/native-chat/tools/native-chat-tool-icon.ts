@@ -73,6 +73,9 @@ const CATEGORY_BY_ROW_WORD = new Map<string, NativeChatToolCategory>([
   ['read_file', 'read'],
   ['list_files', 'listFiles'],
   ['extract_grounded', 'search'],
+  ['vault_list_credentials', 'mcpToolCall'],
+  ['vault_http_request', 'mcpToolCall'],
+  ['im_send_file', 'mcpToolCall'],
   // Claude Task lasts through child execution; Codex spawn_agent returns at launch, so only its roster represents ongoing work.
   ['task', 'subAgentActivity'],
   // Claude's transcript alias of Task.
@@ -80,6 +83,7 @@ const CATEGORY_BY_ROW_WORD = new Map<string, NativeChatToolCategory>([
   // OpenCode 2.x's name for its task tool.
   ['subagent', 'subAgentActivity'],
   ['webfetch', 'webSearch'],
+  ['web_fetch', 'webSearch'],
   ['todowrite', 'todoList'],
   ['update_plan', 'todoList'],
   ['web search', 'webSearch'],

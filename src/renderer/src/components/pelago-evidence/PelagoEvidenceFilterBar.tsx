@@ -132,7 +132,7 @@ export function PelagoEvidenceFilterBar({
                 aria-pressed={effectiveSelectedSheet === sheet}
                 onClick={() => onSelectSheet(effectiveSelectedSheet === sheet ? null : sheet)}
                 className={cn(
-                  'rounded-full border px-2 py-0.5 font-mono text-3xs transition-colors',
+                  'max-w-44 truncate rounded-full border px-2 py-0.5 font-mono text-3xs transition-colors',
                   effectiveSelectedSheet === sheet
                     ? 'border-primary/60 bg-primary/10 text-foreground'
                     : 'border-border bg-card text-muted-foreground hover:text-foreground'

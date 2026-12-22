@@ -7,6 +7,10 @@ import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { InvalidArgumentError } from '../../runtime/rpc/core'
 import { runtimeBotGroups } from '../bot-group-runtime'
 import { getHostPelagoCredentialVaultStore } from '../pelago-vault/pelago-credential-vault-store'
+import {
+  invalidatePelagoDirectMcpForBot,
+  invalidatePelagoDirectMcpForVaultBindings
+} from '../../pelago-direct/pelago-direct-mcp-registry'
 import { syncAffectedPelagoDepartmentChannels } from './pelago-department-channel-sync'
 import {
   deletePelagoDepartmentMemory,
@@ -144,6 +148,7 @@ export async function applyDepartmentDelete(
   await getHostPelagoCredentialVaultStore()
     .pruneDeletedDepartmentAcl(deptId)
     .catch(() => {})
+  await invalidatePelagoDirectMcpForVaultBindings().catch(() => {})
   await deletePelagoDepartmentMemory(deptId).catch(() => {})
   const botSnapshots: BotOrgSnap[] = []
   for (const bot of runtime.bots.list()) {
@@ -256,6 +261,7 @@ export async function applyDepartmentMemberAssign(
     throw error
   }
   await syncAffectedPelagoDepartmentChannels(runtime, [...touchedDeptIds])
+  await Promise.allSettled(botSnapshots.map((snap) => invalidatePelagoDirectMcpForBot(snap.botId)))
   return {
     updatedCount: botSnapshots.length,
     before: { botSnapshots },

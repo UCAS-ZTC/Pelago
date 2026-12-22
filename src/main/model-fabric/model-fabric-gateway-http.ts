@@ -1,5 +1,9 @@
 // Low-level HTTP frame I/O, strict Host/token checks, header filtering, and scrubbed error replies.
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
+import {
+  registerInternalLoopbackControlPort,
+  unregisterInternalLoopbackControlPort
+} from '../pelago-direct/internal-loopback-ports'
 import type { Duplex } from 'node:stream'
 import type { BotAgent } from '../../shared/bots/bot-agent-ids'
 import type { ModelFabricProtocol } from '../../shared/model-fabric/model-fabric-identifiers'
@@ -82,6 +86,10 @@ export function bindLoopbackGatewayServer(params: {
       const addr = server.address()
       server.unref()
       port = addr && typeof addr === 'object' ? addr.port : 0
+      if (port > 0) {
+        registerInternalLoopbackControlPort(port)
+        server.once('close', () => unregisterInternalLoopbackControlPort(port))
+      }
       resolve({ server, port })
     })
   })

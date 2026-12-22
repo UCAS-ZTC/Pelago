@@ -6,7 +6,10 @@ import type {
 } from '../../shared/agent-session/journal/agent-session-journal-types'
 import { agentSessionPromptQuestions } from '../../shared/agent-session/requests/prompts/agent-session-question-answer'
 import { sliceAtCodeUnitLimit } from '../../shared/text/surrogate-safe-text-slice'
-import type { PelagoGovernanceProposalRecord } from '../../shared/ztc-bots/pelago-governance-contract'
+import {
+  isPelagoIrreversibleGovernanceAction,
+  type PelagoGovernanceProposalRecord
+} from '../../shared/ztc-bots/pelago-governance-contract'
 import { scrubDirectToolText } from '../pelago-direct/pelago-direct-output-sanitizer'
 import {
   buildFeishuCard20,
@@ -15,6 +18,7 @@ import {
   type FeishuCardTemplate
 } from './feishu-card-builder'
 import { sanitizeImInlineText } from './im-bridge-command-format'
+import { imCopy, type ImBridgeLocale } from './im-bridge-i18n'
 import type { TelegramInlineButton } from './telegram-bot-types'
 
 export type ImApprovalCardAction = {
@@ -54,11 +58,33 @@ export function renderTelegramApprovalMessage(payload: ImRenderedCardPayload): {
 } {
   const footer = payload.footerNote ? `\n\n${payload.footerNote}` : ''
   const text = `**${payload.title}**\n\n${payload.markdown}${footer}`
-  const row: TelegramInlineButton[] = payload.actions.map((act) => ({
-    text: act.label,
-    callback_data: act.token
-  }))
-  return { text, buttons: row.length > 0 ? [row] : [] }
+  if (payload.actions.length === 0) {
+    return { text, buttons: [] }
+  }
+  if (payload.actions.length <= 3) {
+    return {
+      text,
+      buttons: [payload.actions.map((act) => ({ text: act.label, callback_data: act.token }))]
+    }
+  }
+  const rows: TelegramInlineButton[][] = []
+  const optionActs = payload.actions.filter((a) => a.id.startsWith('opt_') || a.id.startsWith('tog_'))
+  const controlActs = payload.actions.filter(
+    (a) => !a.id.startsWith('opt_') && !a.id.startsWith('tog_')
+  )
+  for (let i = 0; i < optionActs.length; i += 2) {
+    rows.push(
+      optionActs.slice(i, i + 2).map((act) => ({ text: act.label, callback_data: act.token }))
+    )
+  }
+  if (controlActs.length > 0) {
+    for (let i = 0; i < controlActs.length; i += 3) {
+      rows.push(
+        controlActs.slice(i, i + 3).map((act) => ({ text: act.label, callback_data: act.token }))
+      )
+    }
+  }
+  return { text, buttons: rows }
 }
 
 /** Selects allow/deny options preferring `reject_once`/`reject_always` before cancel fallback (keeps Codex/AGY turns alive). */
@@ -91,8 +117,13 @@ export function buildGovernanceProposalCard(input: {
   secrets: readonly string[]
   actions?: readonly ImApprovalCardAction[]
   resolvedBanner?: string
+  desktopOnly?: boolean
+  awaitingRetryNote?: boolean
+  isHumanApproval?: boolean
+  locale?: ImBridgeLocale
 }): ImRenderedCardPayload {
-  const { proposal, secrets, resolvedBanner } = input
+  const { proposal, secrets, resolvedBanner, desktopOnly, awaitingRetryNote } = input
+  const copy = imCopy(input.locale)
   const actor = sanitizeImInlineText(scrubDirectToolText(proposal.actorBotName, secrets), 64)
   const summary = sanitizeImInlineText(scrubDirectToolText(proposal.summary, secrets), 300)
   const reason = proposal.reason
@@ -107,59 +138,83 @@ export function buildGovernanceProposalCard(input: {
   } catch {
     parsedPayload = null
   }
+  const str = (key: string) =>
+    typeof parsedPayload?.[key] === 'string' ? (parsedPayload[key] as string).trim() : ''
   const isIrreversible =
-    parsedPayload?.irreversible === true ||
-    proposal.action === 'exec.shell' ||
-    proposal.action === 'exec.mcp_tool'
-  const cwdRaw = typeof parsedPayload?.cwd === 'string' ? parsedPayload.cwd.trim() : ''
+    parsedPayload?.irreversible === true || isPelagoIrreversibleGovernanceAction(proposal.action)
+  const isHumanApproval =
+    input.isHumanApproval ??
+    (proposal.action === 'pipeline.gate_approval' && str('pausedReason') !== 'gate_escalated')
+  const cwdRaw = str('cwd')
+  const runIdRaw = str('runId')
+  const vaultMethod = str('httpMethod')
+  const vaultLabel = str('vaultEntryLabel')
   const previewRaw =
-    typeof parsedPayload?.command === 'string'
-      ? parsedPayload.command
-      : typeof parsedPayload?.diffPreview === 'string' && parsedPayload.diffPreview.trim()
-        ? parsedPayload.diffPreview
-        : typeof parsedPayload?.displayPath === 'string'
-          ? parsedPayload.displayPath
-          : typeof parsedPayload?.argsPreview === 'string'
-            ? parsedPayload.argsPreview
-            : ''
+    str('command') ||
+    (proposal.action === 'pipeline.gate_approval' ? str('prompt') : '') ||
+    (proposal.action === 'exec.vault_proxy' && str('argsPreview')) ||
+    (proposal.action === 'exec.vault_proxy' && str('url')
+      ? `${vaultMethod || 'GET'} ${str('url')}${vaultLabel ? ` [${vaultLabel}]` : ''}`
+      : '') ||
+    str('url') ||
+    str('query') ||
+    str('diffPreview') ||
+    str('displayPath') ||
+    str('argsPreview')
   const lines = [
-    `**Actor**: ${actor}`,
-    `**Action**: \`${proposal.action}\``,
-    `**Summary**: ${summary}`
+    `**${copy.actor}**: ${actor}`,
+    `**${copy.action}**: \`${proposal.action}\``,
+    `**${copy.summary}**: ${summary}`
   ]
+  if (runIdRaw) {
+    lines.push(`**${copy.pipelineRun}**: \`${sanitizeImInlineText(scrubDirectToolText(runIdRaw, secrets), 64)}\``)
+  }
   if (cwdRaw) {
-    lines.push(`**CWD**: \`${sanitizeImInlineText(scrubDirectToolText(cwdRaw, secrets), 160)}\``)
+    lines.push(`**${copy.cwd}**: \`${sanitizeImInlineText(scrubDirectToolText(cwdRaw, secrets), 160)}\``)
   }
   if (isIrreversible && !resolvedBanner) {
-    lines.push(
-      '**⚠️ Warning**: Irreversible external/terminal action — cannot be automatically rolled back. Please double-check before approving.'
-    )
+    lines.push(copy.irreversibleWarning)
   }
   if (reason) {
-    lines.push(`**Reason**: ${reason}`)
+    lines.push(`**${copy.reason}**: ${reason}`)
   }
   if (previewRaw.trim()) {
     const scrubbedPreview = scrubDirectToolText(previewRaw.trim(), secrets)
     const truncated = scrubbedPreview.length > 800
     const cleanPreview = escapeCodeFenceBody(sliceAtCodeUnitLimit(scrubbedPreview, 800))
     const suffix = truncated
-      ? `\n[TRUNCATED: +${Buffer.byteLength(scrubbedPreview.slice(800), 'utf8')} bytes omitted — inspect full request on Desktop]`
+      ? `\n[TRUNCATED: +${Buffer.byteLength(scrubbedPreview.slice(800), 'utf8')} bytes omitted]`
       : ''
     lines.push('', `\`\`\`\n${cleanPreview}${suffix}\n\`\`\``)
   }
-  if (resolvedBanner) {
-    lines.push('', `**Status**: ${resolvedBanner}`)
+  if (desktopOnly && !resolvedBanner) {
+    lines.push('', copy.desktopRequired)
   }
-  return {
-    title: resolvedBanner
-      ? `Governance Resolved · ${proposal.proposalId.slice(0, 8)}`
+  if (awaitingRetryNote && !resolvedBanner) {
+    lines.push('', copy.awaitingNoteBody(isHumanApproval))
+  }
+  if (resolvedBanner) {
+    lines.push('', `**${copy.status}**: ${resolvedBanner}`)
+  }
+  const titleKind = resolvedBanner
+    ? 'resolved'
+    : desktopOnly
+      ? 'desktop'
       : isIrreversible
-        ? `⚠️ Irreversible Approval · ${proposal.proposalId.slice(0, 8)}`
-        : `Governance Approval · ${proposal.proposalId.slice(0, 8)}`,
+        ? 'irreversible'
+        : 'normal'
+  return {
+    title: copy.govTitle(proposal.proposalId.slice(0, 8), titleKind),
     markdown: lines.join('\n'),
     template: resolvedBanner ? 'grey' : isIrreversible ? 'red' : 'orange',
-    footerNote: resolvedBanner ?? 'Tap below or review inside Pelago Desktop.',
-    actions: resolvedBanner ? [] : (input.actions ?? [])
+    footerNote:
+      resolvedBanner ??
+      (desktopOnly
+        ? copy.desktopRequiredFooter
+        : awaitingRetryNote
+          ? copy.awaitingNoteFooter
+          : copy.defaultGovFooter),
+    actions: resolvedBanner || desktopOnly ? [] : (input.actions ?? [])
   }
 }
 

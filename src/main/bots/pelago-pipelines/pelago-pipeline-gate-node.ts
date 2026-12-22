@@ -149,6 +149,7 @@ export async function executeGateStepNode(
     nodeId: node.id,
     nodeTitle: node.title,
     gateKind: node.gate.kind,
+    onFail: node.onFail,
     reason: gateResult.reason,
     ungroundedTexts: gateResult.ungroundedTexts ?? []
   })

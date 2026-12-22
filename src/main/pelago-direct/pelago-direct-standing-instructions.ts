@@ -174,7 +174,8 @@ export async function refreshDirectStandingInstructions(args: {
           allBots,
           args.listDepartments,
           args.readUiLanguage?.(),
-          'pelago-direct'
+          'pelago-direct',
+          args.actsForOwner === true && !liveBot.paused
         )
         const withShared = appendSharedDeliverablesSection(refreshed ?? withSkills, sharedZones)
         return {

@@ -671,7 +671,7 @@ describe('ImBridgeCommandRouter & ImBridgeChatRouter', () => {
     router.dispose()
   })
 
-  it('replies politely to verified paired owner non-text attachments on Feishu & Telegram while staying silent for unpaired senders & groups', async () => {
+  it('parses supported images/docs into attachments and replies politely to unsupported media while staying silent for unpaired senders & groups', async () => {
     const feishuImg = parseFeishuInboundMessage('im.message.receive_v1', {
       event: {
         sender: { sender_type: 'user', sender_id: { open_id: 'ou_owner_1' } },
@@ -684,8 +684,24 @@ describe('ImBridgeCommandRouter & ImBridgeChatRouter', () => {
         }
       }
     })
-    expect(feishuImg?.unsupportedAttachment).toBe('image')
+    expect(feishuImg?.unsupportedAttachment).toBeUndefined()
+    expect(feishuImg?.attachments?.[0]).toMatchObject({ kind: 'image', feishuKey: 'img_v3_1' })
     expect(feishuImg?.text).toBe('')
+
+    const feishuAudio = parseFeishuInboundMessage('im.message.receive_v1', {
+      event: {
+        sender: { sender_type: 'user', sender_id: { open_id: 'ou_owner_1' } },
+        message: {
+          message_id: 'om_aud_1',
+          chat_id: 'oc_dm_1',
+          chat_type: 'p2p',
+          message_type: 'audio',
+          content: JSON.stringify({ file_key: 'aud_1' })
+        }
+      }
+    })
+    expect(feishuAudio?.unsupportedAttachment).toBe('audio')
+    expect(feishuAudio?.text).toBe('')
 
     const feishuEmptyText = parseFeishuInboundMessage('im.message.receive_v1', {
       event: {
@@ -707,7 +723,16 @@ describe('ImBridgeCommandRouter & ImBridgeChatRouter', () => {
       chat: { id: 777, type: 'private' },
       photo: [{ file_id: 'abc' }]
     })
-    expect(tgPhotoNoCaption?.unsupportedAttachment).toBe('image')
+    expect(tgPhotoNoCaption?.unsupportedAttachment).toBeUndefined()
+    expect(tgPhotoNoCaption?.attachments?.[0]).toMatchObject({ kind: 'image', telegramFileId: 'abc' })
+
+    const tgVoiceNoCaption = parseTelegramInboundMessage({
+      message_id: 210,
+      from: { id: 777, is_bot: false, first_name: 'Owner' },
+      chat: { id: 777, type: 'private' },
+      voice: { file_id: 'voice_1' }
+    })
+    expect(tgVoiceNoCaption?.unsupportedAttachment).toBe('audio')
 
     // Sec L-1: prototype keys on Feishu message_type map safely to 'media'.
     const feishuProto = parseFeishuInboundMessage('im.message.receive_v1', {
@@ -724,15 +749,15 @@ describe('ImBridgeCommandRouter & ImBridgeChatRouter', () => {
     })
     expect(feishuProto?.unsupportedAttachment).toBe('media')
 
-    const tgPhotoWithCaption = parseTelegramInboundMessage({
+    const tgVoiceWithCaption = parseTelegramInboundMessage({
       message_id: 22,
       from: { id: 777, is_bot: false, first_name: 'Owner' },
       chat: { id: 777, type: 'private' },
       caption: 'Summarize this',
-      photo: [{ file_id: 'abc' }]
+      voice: { file_id: 'voice_2' }
     })
-    expect(tgPhotoWithCaption?.unsupportedAttachment).toBe('image')
-    expect(tgPhotoWithCaption?.text).toBe('Summarize this')
+    expect(tgVoiceWithCaption?.unsupportedAttachment).toBe('audio')
+    expect(tgVoiceWithCaption?.text).toBe('Summarize this')
 
     const tgServiceEvent = parseTelegramInboundMessage({
       message_id: 23,
@@ -764,11 +789,11 @@ describe('ImBridgeCommandRouter & ImBridgeChatRouter', () => {
       notifyChanged: vi.fn()
     } as unknown as Parameters<typeof dispatchInboundImMessage>[0]
 
-    await dispatchInboundImMessage(deps, feishuImg!)
-    await dispatchInboundImMessage(deps, tgPhotoNoCaption!)
-    await dispatchInboundImMessage(deps, { ...feishuImg!, senderUserId: 'ou_stranger', messageId: 'om_stranger' })
+    await dispatchInboundImMessage(deps, feishuAudio!)
+    await dispatchInboundImMessage(deps, tgVoiceNoCaption!)
+    await dispatchInboundImMessage(deps, { ...feishuAudio!, senderUserId: 'ou_stranger', messageId: 'om_stranger' })
     await dispatchInboundImMessage(deps, {
-      ...tgPhotoNoCaption!,
+      ...tgVoiceNoCaption!,
       chatId: '-100999',
       isPrivateChat: false,
       messageId: '24'
@@ -779,8 +804,8 @@ describe('ImBridgeCommandRouter & ImBridgeChatRouter', () => {
       { channel: 'telegram', dmChatId: '777', text: IM_UNSUPPORTED_ATTACHMENT_NOTICE }
     ])
 
-    // Bug #13: Telegram photo WITH caption notifies that attachment was ignored AND still delivers caption text.
-    await dispatchInboundImMessage(deps, tgPhotoWithCaption!)
+    // Bug #13: Telegram unsupported voice WITH caption notifies that attachment was ignored AND still delivers caption text.
+    await dispatchInboundImMessage(deps, tgVoiceWithCaption!)
     expect(chatDispatch).toHaveBeenCalledTimes(1)
     expect(sentReplies[2]).toEqual({
       channel: 'telegram',

@@ -1,8 +1,12 @@
 // Execution-layer Company Governance Mode (A/B/C) classifier & TOCTOU fingerprint helper for Pelago Direct.
 import { createHash } from 'node:crypto'
+import { basename } from 'node:path'
 import type { PelagoExecutionGovernanceAction } from '../../shared/ztc-bots/pelago-governance-contract'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
+import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import { isGitCommitShellCommand } from '../bots/pelago-org/pelago-exec-git-rollback'
+import { classifyVaultProxyGovernanceGate } from './pelago-direct-vault-governance'
+import { classifyWebAccessGovernanceGate } from './pelago-direct-web-governance'
 import {
   isSafeIsolatedWorkerCheckCommand,
   isSafeSingleGovernedBotCommand,
@@ -158,17 +162,28 @@ export function classifyExecutionGovernanceGate(input: {
   actsForOwner: boolean
   isAuthorizedSharedDeliverableWrite: boolean
   mcpMeta?: PelagoDirectMcpToolMeta
+  webAccessPolicy?: PelagoWebAccessPolicy
+  vaultSecrets?: readonly string[]
   platform?: NodeJS.Platform
 }): ExecutionGovernanceDecision {
   // Engineering Mode personal IDE chats are governed by standard user IDE controls, not Company bot governance.
   if (!input.isCompanyBot) {
     return { mode: 'pass' }
   }
+  const webDecision = classifyWebAccessGovernanceGate(input)
+  if (webDecision) {
+    return webDecision
+  }
+  const vaultDecision = classifyVaultProxyGovernanceGate(input)
+  if (vaultDecision) {
+    return vaultDecision
+  }
 
   const isMcp = Boolean(input.mcpMeta)
   const isMutatingFs = MUTATING_FS_TOOLS.has(input.toolName)
   const isShell = input.toolName === 'run_shell'
-  if (!isMcp && !isMutatingFs && !isShell) {
+  const isImSendFile = input.toolName === 'im_send_file'
+  if (!isMcp && !isMutatingFs && !isShell && !isImSendFile) {
     return { mode: 'pass' }
   }
 
@@ -186,6 +201,21 @@ export function classifyExecutionGovernanceGate(input: {
   // Mode B (autonomous): respect per-bot permissionMode & existing sandbox redlines without blocking smooth flow.
   if (input.governancePolicy === 'autonomous') {
     return { mode: 'pass' }
+  }
+
+  if (isImSendFile) {
+    if (input.governancePolicy !== 'approval') { return { mode: 'pass' } }
+    const base = basename(readStr(input.args, 'path')) || 'file'
+    const ch = readStr(input.args, 'channel') || 'auto'
+    return {
+      mode: 'governance_proposal',
+      action: 'exec.mcp_tool',
+      targetId: `im_send_file:${base}`.slice(0, 120),
+      summary: `Send file "${base}" via IM (${ch})`,
+      irreversible: true,
+      impactSummary: 'Files delivered to Feishu/Telegram cannot be automatically recalled by Pelago.',
+      preview: `${base} -> ${ch}`
+    }
   }
 
   // MCP / External tool calls: NEVER trust untrusted server `readOnlyHint` to bypass Mode C or Mode A!
@@ -247,59 +277,33 @@ export function classifyExecutionGovernanceGate(input: {
 
   // Shell commands (`run_shell`)
   const rawCmd = readStr(input.args, 'command')
-  if (!rawCmd) {
-    return { mode: 'pass' }
-  }
-  if (isStrictReadOnlyShellCommand(rawCmd)) {
-    return { mode: 'pass' }
-  }
+  if (!rawCmd || isStrictReadOnlyShellCommand(rawCmd)) { return { mode: 'pass' } }
   const isSafeLocalCommit = isGitCommitShellCommand(rawCmd)
-
-  // Mode C (Strict): gate EVERY non-readonly shell command (including git commit, npm test, worker-start!).
   if (input.governancePolicy === 'approval') {
     if (isSafeLocalCommit && (input.isStructuredWorkerSession || input.isIsolatedGitWorktree)) {
       return {
-        mode: 'governance_proposal',
-        action: 'exec.git_commit',
-        targetId: rawCmd.slice(0, 120),
-        summary: 'Commit code changes in isolated branch',
-        irreversible: false,
-        impactSummary:
-          'Creates a local commit on the isolated branch (can be safely reverted via Audit Rollback; never pushes to main).',
+        mode: 'governance_proposal', action: 'exec.git_commit', targetId: rawCmd.slice(0, 120),
+        summary: 'Commit code changes in isolated branch', irreversible: false,
+        impactSummary: 'Creates a local commit on the isolated branch (can be safely reverted via Audit Rollback; never pushes to main).',
         preview: rawCmd
       }
     }
     return {
-      mode: 'governance_proposal',
-      action: 'exec.shell',
-      targetId: rawCmd.slice(0, 120),
-      summary: `Run terminal command: ${rawCmd.slice(0, 96)}`,
-      irreversible: true,
-      impactSummary:
-        'Terminal commands may have arbitrary side effects and cannot be automatically rolled back.',
+      mode: 'governance_proposal', action: 'exec.shell', targetId: rawCmd.slice(0, 120),
+      summary: `Run terminal command: ${rawCmd.slice(0, 96)}`, irreversible: true,
+      impactSummary: 'Terminal commands may have arbitrary side effects and cannot be automatically rolled back.',
       preview: rawCmd
     }
   }
-
-  // Mode A (balanced): allow safe governed bot CLI + isolated worker checks/commits; gate arbitrary shell commands into Unified Inbox!
   if (
     isSafeSingleGovernedBotCommand(rawCmd) ||
-    (input.isStructuredWorkerSession &&
-      (isSafeSingleStructuredWorkerCommand(rawCmd) || isSafeIsolatedWorkerCheckCommand(rawCmd)))
-  ) {
-    return { mode: 'pass' }
-  }
-  if (input.permissionMode === 'full-access') {
-    return { mode: 'pass' }
-  }
+    (input.isStructuredWorkerSession && (isSafeSingleStructuredWorkerCommand(rawCmd) || isSafeIsolatedWorkerCheckCommand(rawCmd))) ||
+    input.permissionMode === 'full-access'
+  ) { return { mode: 'pass' } }
   return {
-    mode: 'governance_proposal',
-    action: 'exec.shell',
-    targetId: rawCmd.slice(0, 120),
-    summary: `Run terminal command: ${rawCmd.slice(0, 96)}`,
-    irreversible: true,
-    impactSummary:
-      'Terminal commands may have arbitrary side effects and cannot be automatically rolled back.',
+    mode: 'governance_proposal', action: 'exec.shell', targetId: rawCmd.slice(0, 120),
+    summary: `Run terminal command: ${rawCmd.slice(0, 96)}`, irreversible: true,
+    impactSummary: 'Terminal commands may have arbitrary side effects and cannot be automatically rolled back.',
     preview: rawCmd
   }
 }

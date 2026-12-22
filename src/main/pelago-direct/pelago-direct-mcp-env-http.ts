@@ -15,6 +15,10 @@ import {
   isBlockedSecretEnvName,
   matchesActiveSecret
 } from './pelago-direct-shell-runner'
+import { isForbiddenVaultInjectionEnvKey } from './pelago-direct-mcp-vault-scope'
+import { isPrivateOrLoopbackHostname } from '../../shared/ztc-bots/pelago-credential-vault-proxy'
+import { stripBracketsAndZone } from '../model-fabric/model-fabric-ip-parsing'
+import { isLoopbackIp } from './pelago-direct-web-url-guard'
 
 const MAX_HTTP_RESPONSE_BYTES = 4 * 1024 * 1024
 const INTERNAL_PRIVILEGE_ENV_NAMES = new Set([
@@ -35,12 +39,20 @@ const DELETE_UPPER = new Set([
   ...INTERNAL_PRIVILEGE_ENV_NAMES
 ])
 
-/** Builds a sealed stdio MCP env stripped of Orca/Pelago identity vars, vendor keys, and active vault secrets. */
+/** Builds a sealed stdio MCP env stripped of Orca/Pelago identity vars, vendor keys, and active vault secrets.
+ *  Keys listed in `vaultInjectedEnvKeys` were explicitly resolved from authorized Vault entries at launch time
+ *  and may carry vendor/app token names (while still forbidding Orca/Pelago/runtime privilege env vars). */
 export async function buildSealedDirectMcpStdioEnv(
   userEnv: Readonly<Record<string, string>> | undefined,
   vaultSecrets: readonly string[] = [],
-  baseEnvOverride?: NodeJS.ProcessEnv
+  baseEnvOverride?: NodeJS.ProcessEnv,
+  vaultInjectedEnvKeys: readonly string[] = []
 ): Promise<Record<string, string>> {
+  const allowVaultInjectedUpper = new Set(
+    vaultInjectedEnvKeys
+      .map((k) => k.trim().toUpperCase())
+      .filter((k) => k.length > 0 && !DELETE_UPPER.has(k) && !isForbiddenVaultInjectionEnvKey(k))
+  )
   const shellEnv = baseEnvOverride ?? (await hostShellEnvironment())
   const base = structuredAgentBaseEnvironment({
     shellEnv,
@@ -74,15 +86,20 @@ export async function buildSealedDirectMcpStdioEnv(
       if (typeof v !== 'string') {
         continue
       }
-      const upper = k.toUpperCase()
-      if (DELETE_UPPER.has(upper) || isBlockedSecretEnvName(k)) {
+      const trimmedKey = k.trim()
+      if (!trimmedKey || trimmedKey !== k || /\p{Cc}/u.test(k)) {
         continue
       }
-      safeUserEnv[k] = v
+      const upper = trimmedKey.toUpperCase()
+      const vaultAllowed = allowVaultInjectedUpper.has(upper)
+      if (DELETE_UPPER.has(upper) || (isBlockedSecretEnvName(trimmedKey) && !vaultAllowed)) {
+        continue
+      }
+      safeUserEnv[trimmedKey] = v
     }
     merged = overlayEnvironmentVariables(sanitized, safeUserEnv, process.platform)
   }
-  return dedupeWin32EnvKeys(merged, DELETE_UPPER)
+  return dedupeWin32EnvKeys(merged, DELETE_UPPER, allowVaultInjectedUpper)
 }
 
 function capResponseBodyBytes(response: Response, maxBytes: number): Response {
@@ -109,12 +126,36 @@ function capResponseBodyBytes(response: Response, maxBytes: number): Response {
 
 export function createGuardedMcpHttpFetch(options?: {
   allowPrivateNetwork?: boolean
+  rejectRedirects?: boolean
+  pinnedOrigin?: string
+  forbiddenLoopbackPorts?: ReadonlySet<number>
+  enforceHttpsForPublic?: boolean
 }): typeof fetch {
   const guarded = createGuardedUpstreamFetch()
   const allowPrivateNetwork = options?.allowPrivateNetwork === true
+  const rejectRedirects = options?.rejectRedirects === true
+  const pinnedOrigin = options?.pinnedOrigin
+  const forbiddenLoopbackPorts = options?.forbiddenLoopbackPorts
+  const enforceHttpsForPublic = options?.enforceHttpsForPublic === true
   return async (input, init) => {
     const rawUrl =
       typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+    const parsed = new URL(rawUrl)
+    if (pinnedOrigin && parsed.origin !== pinnedOrigin) {
+      throw new Error(`MCP request origin "${parsed.origin}" deviated from pinned origin "${pinnedOrigin}".`)
+    }
+    const bare = stripBracketsAndZone(parsed.hostname).toLowerCase().replace(/\.+$/, '')
+    const isLoopback = bare === 'localhost' || bare.endsWith('.localhost') || isLoopbackIp(bare)
+    if (isLoopback && !allowPrivateNetwork) {
+      throw new Error('MCP request to loopback host is blocked unless private network access is enabled.')
+    }
+    const portNum = parsed.port ? Number.parseInt(parsed.port, 10) : parsed.protocol === 'https:' ? 443 : 80
+    if (isLoopback && forbiddenLoopbackPorts?.has(portNum)) {
+      throw new Error('MCP request to Pelago internal control-plane loopback port is blocked.')
+    }
+    if (enforceHttpsForPublic && !isPrivateOrLoopbackHostname(bare) && parsed.protocol !== 'https:') {
+      throw new Error('Vault-authenticated MCP requests to public hosts require https://.')
+    }
     const methodRaw = (
       init?.method ?? (input instanceof Request ? input.method : 'GET')
     ).toUpperCase()
@@ -147,6 +188,10 @@ export function createGuardedMcpHttpFetch(options?: {
       signal: init?.signal ?? undefined,
       allowPrivateNetwork
     })
+    if (rejectRedirects && res.status >= 300 && res.status < 400) {
+      await res.body?.cancel().catch(() => undefined)
+      throw new Error(`MCP upstream redirect (${res.status}) blocked to protect injected vault credentials.`)
+    }
     return capResponseBodyBytes(res, MAX_HTTP_RESPONSE_BYTES)
   }
 }

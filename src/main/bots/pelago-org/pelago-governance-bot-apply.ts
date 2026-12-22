@@ -19,6 +19,7 @@ import { syncBotActiveSessionsAfterModelUpdate } from '../pelago-bot-provider-sw
 import { syncZtcSharedSkillsForBot } from '../ztc-shared/ztc-shared-defaults-and-skills'
 import { syncAffectedPelagoDepartmentChannels } from './pelago-department-channel-sync'
 import { buildBotOrgRecord } from './pelago-department-mutations'
+import { invalidatePelagoDirectMcpForBot } from '../../pelago-direct/pelago-direct-mcp-registry'
 
 export type BotGovernanceApplyResult = {
   beforeJson: string | null
@@ -73,6 +74,9 @@ export async function applyApprovedBotOrgAssignProposal(
     prev.org?.departmentId,
     saved.org?.departmentId
   ])
+  if (prev.org?.departmentId !== saved.org?.departmentId) {
+    await invalidatePelagoDirectMcpForBot(saved.id).catch(() => {})
+  }
   return {
     beforeJson: JSON.stringify({
       org: prev.org ?? null,

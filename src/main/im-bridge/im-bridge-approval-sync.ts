@@ -1,42 +1,30 @@
-// Bidirectional real-time sync for Company Governance Proposals & Inline Agent Tool Approvals/Questions.
+// Bidirectional real-time sync for Governance Proposals, Pipeline Gates & Interactive IM Q&A.
 import { randomUUID } from 'node:crypto'
-import type { ImBridgeChannelId } from '../../shared/im-bridge/im-bridge-schemas'
+import { BoundedMap } from '../../shared/collections/bounded-map'
+import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
+import type { ImBridgeChannelId, ImBridgeOwnerBinding } from '../../shared/im-bridge/im-bridge-schemas'
 import type { PelagoGovernanceProposalRecord } from '../../shared/ztc-bots/pelago-governance-contract'
 import type { PelagoProposalLifecycleEvent } from '../bots/pelago-org/pelago-org-host'
 import { readZtcSharedDefaults } from '../bots/ztc-shared/ztc-shared-defaults-and-skills'
-import {
-  getStructuredAgentSessionHost,
-  onStructuredAgentSessionHostChanged
-} from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
+import { getStructuredAgentSessionHost, onStructuredAgentSessionHostChanged } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { collectActiveModelFabricVaultSecrets } from '../pelago-direct/pelago-direct-model-catalog'
+import { collectPendingInlineApprovals, type ImApprovalSyncHost, type ImCallbackTapOutcome, type ImMarkResolvedOptions } from './im-bridge-approval-executor'
 import {
-  collectPendingInlineApprovals,
-  executeImApprovalCallback,
-  type ImApprovalSyncHost,
-  type ImCallbackTapOutcome,
-  type ImMarkResolvedOptions
-} from './im-bridge-approval-executor'
-import {
-  createImApprovalPersistenceController,
-  formatProposalDecidedBanner,
-  reconcileSessionPendingPrompts,
-  repushPendingApprovalsForChannel,
-  resolveClosedSessionApprovalCards,
-  subscribeImApprovalHost,
-  type ImApprovalPersistenceController
+  createImApprovalPersistenceController, formatProposalDecidedBanner, reconcileHydratedGovernanceCards,
+  reconcileSessionPendingPrompts, repushPendingApprovalsForChannel, resolveClosedSessionApprovalCards,
+  subscribeImApprovalHost, type ImApprovalPersistenceController
 } from './im-bridge-approval-persistence'
 import { publishGovernanceProposalCards, publishInlinePromptCards } from './im-bridge-approval-publisher'
 import {
-  dropTrackedChannelMessages,
-  handleImApprovalCallbackTap,
-  recordTrackedApprovalMessage,
-  resolveTrackedApprovalCards,
-  type ImApprovalDeliveryMessage,
-  type ImApprovalSyncDeps,
-  type TrackedImApprovalRecord
+  dropTrackedChannelMessages, handleImApprovalCallbackTap, recordTrackedApprovalMessage, resolveTrackedApprovalCards,
+  type ImApprovalDeliveryMessage, type ImApprovalSyncDeps, type TrackedImApprovalRecord
 } from './im-bridge-approval-tracking'
 import { ImBridgeCallbackRegistry } from './im-bridge-callback-registry'
 import type { ImPendingInlineApprovalSummary } from './im-bridge-command-router'
+import { dispatchApprovalCallbackEntry } from './im-bridge-governance-cards'
+import type { ImInboundMessage } from './im-bridge-inbound-types'
+import { ImInteractivePromptStore } from './im-bridge-interactive-store'
+import { consumeOwnerInteractiveTextReply, type ImTextReplyConsumeResult } from './im-bridge-interactive-text'
 import type { ImRenderedCardPayload } from './im-bridge-prompt-cards'
 
 export type { ImApprovalSyncHost, ImCallbackTapOutcome } from './im-bridge-approval-executor'
@@ -48,10 +36,12 @@ const promptTargetKey = (sessionId: string, itemId: string): string =>
 
 export class ImBridgeApprovalSync {
   readonly callbacks = new ImBridgeCallbackRegistry()
+  readonly interactivePrompts: ImInteractivePromptStore
   private readonly tracked = new Map<string, TrackedImApprovalRecord>()
   private readonly knownPendingBySession = new Map<string, Set<string>>()
   private readonly resolvingFromIm = new Set<string>()
-  private readonly decidedGovKeys = new Set<string>()
+  private readonly targetQueues = new Map<string, Promise<void>>()
+  private readonly decidedGovKeys = new BoundedMap<string, true>({ maxEntries: 512 })
   private readonly channelGen: Record<ImBridgeChannelId, number> = { feishu: 0, telegram: 0 }
   private readonly subscriberId = `pelago-im-approvals:${randomUUID()}`
   private attachedHost: ImApprovalSyncHost | null = null
@@ -62,6 +52,7 @@ export class ImBridgeApprovalSync {
   private disposed = false
 
   constructor(private readonly deps: ImApprovalSyncDeps) {
+    this.interactivePrompts = new ImInteractivePromptStore(deps.db)
     this.persistence = createImApprovalPersistenceController({
       stateStore: deps.stateStore,
       callbacks: this.callbacks,
@@ -72,12 +63,26 @@ export class ImBridgeApprovalSync {
   }
 
   flushPersistence = (): Promise<void> => this.persistence.flushPersistence()
+  isSessionAwaitingPrompt = (sessionId: string): boolean =>
+    (this.knownPendingBySession.get(sessionId)?.size ?? 0) > 0
+  getPendingPromptCounts = (): Record<ImBridgeChannelId, number> =>
+    this.interactivePrompts.getPendingCounts()
 
   start(): void {
     if (this.disposed) {
       return
     }
-    void this.persistence.ensureHydrated()
+    void Promise.all([this.persistence.ensureHydrated(), this.interactivePrompts.ensureHydrated()])
+      .then(() =>
+        this.disposed
+          ? undefined
+          : reconcileHydratedGovernanceCards({
+              tracked: this.tracked,
+              listPendingProposals: this.deps.listPendingProposals,
+              markResolved: (k, b) => this.markResolved(k, b)
+            })
+      )
+      .catch(() => undefined)
     this.stopProposals ??= this.deps.onProposalEvent((ev) => {
       void this.handleProposalLifecycle(ev).catch(() => undefined)
     })
@@ -92,6 +97,7 @@ export class ImBridgeApprovalSync {
   }
 
   dispose(): void {
+    void this.persistence.flushPersistence()
     this.disposed = true
     this.channelGen.feishu += 1
     this.channelGen.telegram += 1
@@ -100,18 +106,20 @@ export class ImBridgeApprovalSync {
     this.stopCompletions?.()
     this.stopProposals = this.stopHostWatch = this.stopCompletions = this.attachedHost = null
     this.callbacks.clear()
+    this.interactivePrompts.clear()
     this.tracked.clear()
     this.knownPendingBySession.clear()
     this.resolvingFromIm.clear()
     this.decidedGovKeys.clear()
   }
 
-  /** Revokes all pending callback tokens & tracked card handles for a channel (e.g. on unpair). */
   invalidateChannel(channel: ImBridgeChannelId): void {
     this.channelGen[channel] += 1
     this.callbacks.invalidateChannel(channel)
+    this.interactivePrompts.invalidateChannel(channel)
     dropTrackedChannelMessages(this.tracked, channel)
     this.persistence.enqueuePersist()
+    this.deps.onPendingChanged?.()
   }
 
   private attachHost(host: ImApprovalSyncHost | null): void {
@@ -148,17 +156,16 @@ export class ImBridgeApprovalSync {
     }
     const key = govTargetKey(ev.proposal.proposalId)
     if (ev.kind === 'decided') {
-      this.decidedGovKeys.add(key)
+      this.decidedGovKeys.set(key, true)
       if (!this.resolvingFromIm.has(key)) {
         await this.markResolved(key, formatProposalDecidedBanner(ev.proposal, await this.getSecrets()))
       }
       return
     }
     this.decidedGovKeys.delete(key)
-    if (ev.silentImPush) {
-      return
+    if (!ev.silentImPush) {
+      await this.pushGovernanceProposal(ev.proposal)
     }
-    await this.pushGovernanceProposal(ev.proposal)
   }
 
   private currentHost = (): ImApprovalSyncHost | null =>
@@ -174,8 +181,7 @@ export class ImBridgeApprovalSync {
       callbacks: this.callbacks,
       sendApprovalCard: this.deps.sendApprovalCard,
       updateApprovalCard: this.deps.updateApprovalCard,
-      isChannelStillValid: (ch: ImBridgeChannelId) =>
-        !this.disposed && this.channelGen[ch] === startGen[ch],
+      isChannelStillValid: (ch: ImBridgeChannelId) => !this.disposed && this.channelGen[ch] === startGen[ch],
       isTargetStillLive,
       onDelivered: (card: ImRenderedCardPayload, msg: ImApprovalDeliveryMessage) => {
         recordTrackedApprovalMessage(this.tracked, key, card, msg)
@@ -191,13 +197,9 @@ export class ImBridgeApprovalSync {
     const startGen = { ...this.channelGen }
     const [config, secrets] = await Promise.all([this.deps.readConfig(), this.getSecrets()])
     const key = govTargetKey(proposal.proposalId)
-    const live = () => !this.disposed && !this.decidedGovKeys.has(key)
     return publishGovernanceProposalCards({
-      proposal,
-      config,
-      onlyChannel,
-      secrets,
-      ...this.commonPublishDeps(key, startGen, live)
+      proposal, config, onlyChannel, secrets, locale: this.deps.getLocale?.(),
+      ...this.commonPublishDeps(key, startGen, () => !this.disposed && !this.decidedGovKeys.has(key))
     })
   }
 
@@ -209,83 +211,82 @@ export class ImBridgeApprovalSync {
       await this.pushInlinePrompt(host, sid, id)
     }
   }
-  private reconcileSessionPrompts(
-    host: ImApprovalSyncHost,
-    sid: string,
-    pendingIds: readonly string[]
-  ): Promise<void> {
+
+  private reconcileSessionPrompts(host: ImApprovalSyncHost, sid: string, pendingIds: readonly string[]): Promise<void> {
     return reconcileSessionPendingPrompts({
-      sessionId: sid,
-      pendingIds,
-      knownPendingBySession: this.knownPendingBySession,
-      resolvingFromIm: this.resolvingFromIm,
-      promptTargetKey,
+      sessionId: sid, pendingIds, knownPendingBySession: this.knownPendingBySession,
+      resolvingFromIm: this.resolvingFromIm, promptTargetKey,
       markResolved: (key, banner) => this.markResolved(key, banner),
       pushInlinePrompt: (itemId) => this.pushInlinePrompt(host, sid, itemId)
     })
   }
 
   private async pushInlinePrompt(
-    host: ImApprovalSyncHost,
-    sessionId: string,
-    itemId: string,
-    onlyChannel?: ImBridgeChannelId
+    host: ImApprovalSyncHost, sessionId: string, itemId: string, onlyChannel?: ImBridgeChannelId
   ): Promise<number> {
     const startGen = { ...this.channelGen }
     const botName = this.deps.botNameForSession(sessionId)
     const [config, secrets, sharedDefaults] = await Promise.all([
-      this.deps.readConfig(),
-      this.getSecrets(),
+      this.deps.readConfig(), this.getSecrets(),
       botName ? readZtcSharedDefaults().catch(() => null) : Promise.resolve(null)
     ])
     const key = promptTargetKey(sessionId, itemId)
-    return publishInlinePromptCards({
-      host,
-      sessionId,
-      itemId,
-      config,
-      onlyChannel,
-      secrets,
-      botName,
+    const sent = await publishInlinePromptCards({
+      host, sessionId, itemId, config, onlyChannel, secrets, botName,
       suppressAlwaysAllow: Boolean(botName && sharedDefaults?.governancePolicy === 'approval'),
-      ...this.commonPublishDeps(
-        key,
-        startGen,
-        () => !this.disposed && Boolean(this.knownPendingBySession.get(sessionId)?.has(itemId))
-      )
+      interactivePrompts: this.interactivePrompts, locale: this.deps.getLocale?.(),
+      ...this.commonPublishDeps(key, startGen, () => !this.disposed && Boolean(this.knownPendingBySession.get(sessionId)?.has(itemId)))
     })
+    if (sent > 0) {
+      this.deps.onPendingChanged?.()
+    }
+    return sent
   }
 
-  /** Marks an approval resolved on Desktop or IM, invalidating tokens and disabling buttons everywhere. */
-  markResolved = async (
-    targetKey: string, banner: string, options?: ImMarkResolvedOptions
-  ): Promise<ImRenderedCardPayload | undefined> => {
+  markResolved = async (targetKey: string, banner: string, options?: ImMarkResolvedOptions): Promise<ImRenderedCardPayload | undefined> => {
     await this.persistence.ensureHydrated()
+    await this.interactivePrompts.deleteTarget(targetKey)
     const result = await resolveTrackedApprovalCards({
       targetKey, banner, callbacks: this.callbacks, tracked: this.tracked,
       updateApprovalCard: this.deps.updateApprovalCard, options
     })
     this.persistence.enqueuePersist()
+    this.deps.onPendingChanged?.()
     return result
   }
 
   listPendingInlineApprovals = (): Promise<ImPendingInlineApprovalSummary[]> =>
     collectPendingInlineApprovals(this.currentHost(), this.knownPendingBySession, this.deps.botNameForSession)
 
-  /** Handles an owner button tap from Feishu `card.action.trigger` or Telegram `callback_query`. */
+  private withTargetLock = <T>(targetKey: string, fn: () => Promise<T>): Promise<T> =>
+    runKeyedSerializedOperation(this.targetQueues, targetKey, fn)
+
+  tryHandleOwnerTextReply = (msg: ImInboundMessage, owner: ImBridgeOwnerBinding): Promise<ImTextReplyConsumeResult> =>
+    consumeOwnerInteractiveTextReply({
+      msg, owner, prompts: this.interactivePrompts, callbacks: this.callbacks, getHost: this.currentHost,
+      getSecrets: this.getSecrets, updateApprovalCard: this.deps.updateApprovalCard,
+      markResolved: this.markResolved, withTargetLock: this.withTargetLock,
+      retryPipelineGateWithNote: this.deps.retryPipelineGateWithNote, locale: this.deps.getLocale?.()
+    })
+
   async handleCallbackTap(input: {
     channel: ImBridgeChannelId; senderUserId: string; chatId?: string; messageId?: string; token: string
   }): Promise<ImCallbackTapOutcome> {
-    await this.persistence.ensureHydrated()
+    await Promise.all([this.persistence.ensureHydrated(), this.interactivePrompts.ensureHydrated()])
+    const locale = this.deps.getLocale?.()
     return handleImApprovalCallbackTap({
-      tap: input, readConfig: this.deps.readConfig, getSecrets: () => this.getSecrets(),
+      tap: input, readConfig: this.deps.readConfig, getSecrets: this.getSecrets,
       listPendingProposals: this.deps.listPendingProposals, callbacks: this.callbacks, tracked: this.tracked,
       resolvingFromIm: this.resolvingFromIm, knownPendingBySession: this.knownPendingBySession,
       updateApprovalCard: this.deps.updateApprovalCard, markResolved: (key, banner) => this.markResolved(key, banner),
-      runCallback: (entry, originMessageId, refreshGovernanceAfterError) =>
-        executeImApprovalCallback({
-          entry, originMessageId, decideProposal: this.deps.decideProposal,
-          refreshGovernanceAfterError, getHost: this.currentHost, markResolved: this.markResolved
+      withTargetLock: this.withTargetLock, locale,
+      runCallback: async (entry, originMessageId, refreshGovernanceAfterError) =>
+        dispatchApprovalCallbackEntry({
+          entry, originMessageId, dmChatId: input.chatId ?? '', secrets: await this.getSecrets(),
+          callbacks: this.callbacks, prompts: this.interactivePrompts,
+          listPendingProposals: this.deps.listPendingProposals, decideProposal: this.deps.decideProposal,
+          refreshGovernanceAfterError, getHost: this.currentHost, markResolved: this.markResolved,
+          onInteractiveUpdated: () => this.persistence.enqueuePersist(), locale
         })
     })
   }

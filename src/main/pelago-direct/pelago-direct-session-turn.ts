@@ -1,7 +1,9 @@
 // Executes and settles one Pelago Direct turn row (`running` -> `completed` | `interrupted`).
 import type { AgentSessionContextUsage } from '../../shared/agent-session/conversation-context/agent-session-context-usage'
 import type { NativeChatBlock } from '../../shared/native-chat/native-chat-types'
+import { resolveEffectiveWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import { readCompanyModelPolicy } from '../bots/pelago-model-routing/pelago-model-registry-store'
+import { readZtcSharedDefaults } from '../bots/ztc-shared/ztc-shared-defaults-and-skills'
 import { getHostModelFabricService } from '../model-fabric/model-fabric-runtime-service'
 import {
   MAX_DIRECT_IMAGES_PER_TURN,
@@ -12,6 +14,7 @@ import {
   scrubReplayedIrMessages
 } from './pelago-direct-journal-replay'
 import { sanitizeMcpSingleLineLabel } from './pelago-direct-mcp-schema'
+import { createDirectTurnVaultScopeResolver } from './pelago-direct-mcp-vault-scope'
 import { collectActiveModelFabricVaultSecrets } from './pelago-direct-model-catalog'
 import {
   enforcePelagoDirectModelPolicy,
@@ -27,26 +30,15 @@ import {
 } from './pelago-direct-local-commands'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import {
-  buildDirectBudgetCheck,
-  buildDirectProviderHandleLink,
-  extractDirectUserText,
-  rejectDirectDispatch
+  buildDirectBudgetCheck, buildDirectProviderHandleLink, extractDirectUserText, rejectDirectDispatch
 } from './pelago-direct-session-turn-helpers'
 import { resolveStructuredWorkerIdentityForSession } from '../runtime/orchestration/terminal-authority/structured-sessions/structured-worker-authority'
 import { selectDirectCollabToolsForSession } from './pelago-direct-collab-tool-defs'
 import type { RunPelagoDirectSessionTurnParams } from './pelago-direct-session-types'
-import {
-  buildDirectTurnSystemPrompts,
-  resolveDirectTurnAccessSnapshot
-} from './pelago-direct-turn-prompts'
+import { buildDirectTurnSystemPrompts, resolveDirectTurnAccessSnapshot } from './pelago-direct-turn-prompts'
 import { runPelagoDirectTurnLoop } from './pelago-direct-turn-loop'
 
-export {
-  buildDirectProviderHandleLink,
-  extractDirectUserText,
-  rejectDirectDispatch,
-  type RunPelagoDirectSessionTurnParams
-}
+export { buildDirectProviderHandleLink, extractDirectUserText, rejectDirectDispatch, type RunPelagoDirectSessionTurnParams }
 
 /** Replays journal history, resolves attachments, enforces budgets & MCP diagnostics, runs the loop, and settles `turn`. */
 export async function executePelagoDirectSessionTurn(
@@ -77,7 +69,7 @@ export async function executePelagoDirectSessionTurn(
     // Fail closed for bot-home sessions when readActsForOwner is not wired OR when turn-level botTurnFor is non-owner.
     const conversationActsForOwner = args.readActsForOwner
       ? args.readActsForOwner()
-      : !isBotHomeSession || liveBot === null
+      : !isBotHomeSession && liveBot === null
     const turnActsForOwner =
       conversationActsForOwner && isBotHomeSession && args.pelagoDirectCollab?.isOwnerActingTurn
         ? await args.pelagoDirectCollab.isOwnerActingTurn(args.sessionId).catch(() => false)
@@ -116,7 +108,8 @@ export async function executePelagoDirectSessionTurn(
         args.mcpBridge
           ? ((mcpPrepared = true), args.mcpBridge.prepareForTurn({
               bot: isBotHomeSession ? liveBot : null, readBot: isBotHomeSession ? args.readBot : undefined,
-              readActsForOwner: readEffectiveActsForOwner, worktreeId: args.worktreeId ?? null,
+              readActsForOwner: readEffectiveActsForOwner, listDepartments: args.listDepartments,
+              worktreeId: args.worktreeId ?? null,
               readOnlyMode: args.readOnlyMode, vaultSecrets, signal: args.controller.signal
             }))
           : Promise.resolve({ tools: [], metaByName: new Map(), failedServers: [], extraSecrets: [] }),
@@ -158,29 +151,33 @@ export async function executePelagoDirectSessionTurn(
     if (policyResult.downgraded) { emitNotice(policyResult.notice) }
     const scrubbedHistory = scrubReplayedIrMessages(replay.messages, vaultSecrets)
     const hasExposedMcp = args.interactionMode !== 'plan' && mcpSnap.tools.length > 0
-    const systemPrompts = buildDirectTurnSystemPrompts({ hasExposedMcp, liveStandingInstructions })
-    const checkBudgetHardLocked = buildDirectBudgetCheck(
-      liveBot,
-      effectiveBudget,
-      companyPolicy,
-      emitNotice,
-      {
-        departments: deptSnap.departments,
-        departmentsUnavailable: deptSnap.unavailable,
-        allBots: args.listBots?.()
+    const readLiveWebAccessPolicy = async () => {
+      const scopedBot = !personaUnavailable ? (args.readBot ? args.readBot() : args.bot) : null
+      if (args.pelagoDirectCollab?.readWebAccessPolicy) {
+        return args.pelagoDirectCollab.readWebAccessPolicy(scopedBot).catch(() => ({ enabled: false, allowedDomains: [], blockedDomains: [] }))
       }
-    )
-    const governancePolicy = args.pelagoDirectCollab
-      ? await args.pelagoDirectCollab.readGovernancePolicy().catch(() => 'approval' as const)
-      : 'approval'
+      return readZtcSharedDefaults()
+        .then((defaults) => resolveEffectiveWebAccessPolicy(defaults, scopedBot))
+        .catch(() => ({ enabled: false, allowedDomains: [], blockedDomains: [] }))
+    }
+    const [governancePolicy, webAccessPolicy] = await Promise.all([
+      args.pelagoDirectCollab ? args.pelagoDirectCollab.readGovernancePolicy().catch(() => 'approval' as const) : Promise.resolve('approval' as const),
+      readLiveWebAccessPolicy()
+    ])
+    const hasWebAccess = webAccessPolicy.enabled && args.readOnlyMode === null && actsForOwner
+    const hasVaultProxy = args.readOnlyMode === null && actsForOwner && !personaUnavailable
+    const resolveCallerVaultScope = createDirectTurnVaultScopeResolver({
+      readBot: args.readBot, fallbackBot: args.bot, initialBotId: args.initialBotId ?? null,
+      isBotHomeSession, hasBoundPersona, isStructuredWorkerSession, personaUnavailable,
+      readEffectiveActsForOwner, listDepartments: args.listDepartments
+    })
+    const systemPrompts = buildDirectTurnSystemPrompts({ hasExposedMcp, hasWebAccess, hasVaultProxy, liveStandingInstructions })
+    const checkBudgetHardLocked = buildDirectBudgetCheck(liveBot, effectiveBudget, companyPolicy, emitNotice, {
+      departments: deptSnap.departments, departmentsUnavailable: deptSnap.unavailable, allBots: args.listBots?.()
+    })
     const collabTools = selectDirectCollabToolsForSession({
-      bot: liveBot,
-      isBotHomeSession,
-      actsForOwner,
-      hasCollabServices: Boolean(args.pelagoDirectCollab),
-      policy: governancePolicy,
-      readOnlyMode: args.readOnlyMode,
-      interactionMode: args.interactionMode
+      bot: liveBot, isBotHomeSession, actsForOwner, hasCollabServices: Boolean(args.pelagoDirectCollab),
+      policy: governancePolicy, readOnlyMode: args.readOnlyMode, interactionMode: args.interactionMode
     })
     const res = await runPelagoDirectTurnLoop({
       sessionId: args.sessionId,
@@ -202,13 +199,12 @@ export async function executePelagoDirectSessionTurn(
       ...(args.pelagoDirectCollab ? { pelagoDirectCollab: args.pelagoDirectCollab } : {}),
       ...(collabTools.length > 0 ? { collabTools } : {}),
       getActsForOwner: () => {
-        if (!actsForOwner) {
-          return false
-        }
-        const currentBot = isBotHomeSession ? (args.readBot ? args.readBot() : args.bot) : null
+        if (!actsForOwner) { return false }
+        const currentBot = args.readBot ? args.readBot() : args.bot
+        if ((isBotHomeSession || hasBoundPersona) && currentBot === null) { return false }
         const liveOwner = args.readActsForOwner
           ? args.readActsForOwner()
-          : currentBot === null
+          : !isBotHomeSession && currentBot === null
         return liveOwner && (!currentBot || !currentBot.paused)
       },
       worktreeId: args.worktreeId ?? null,
@@ -253,12 +249,16 @@ export async function executePelagoDirectSessionTurn(
       modelFabricService: getHostModelFabricService(),
       signal: args.controller.signal,
       vaultSecrets,
+      resolveCallerVaultScope,
+      vaultProxyEnabled: hasVaultProxy,
       ...(liveReadonlyAllowedDirs?.length ? { readonlyAllowedDirs: liveReadonlyAllowedDirs } : {}),
       ...(liveWritableAllowedDirs?.length ? { writableAllowedDirs: liveWritableAllowedDirs } : {}),
       ...(liveReadonlyAllowedWorkspaces?.length ? { readonlyAllowedWorkspaces: liveReadonlyAllowedWorkspaces } : {}),
       ...(readonlyAllowedFiles.length > 0 ? { readonlyAllowedFiles } : {}),
       ...(getBotToolsToken ? { getBotToolsToken } : {}),
       ...(allowedTiers ? { allowedTiers } : {}),
+      webAccessPolicy,
+      getWebAccessPolicy: readLiveWebAccessPolicy,
       ...(checkBudgetHardLocked ? { checkBudgetHardLocked } : {}),
       ...(args.saveVerifiedArtifact ? { saveVerifiedArtifact: args.saveVerifiedArtifact } : {}),
       ...(hasExposedMcp && args.mcpBridge

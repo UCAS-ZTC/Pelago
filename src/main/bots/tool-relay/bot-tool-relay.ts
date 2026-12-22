@@ -57,6 +57,11 @@ export class BotToolRelay {
     private readonly processes: () => sharedProcesses.RelayProcesses | null = () => null
   ) {}
 
+  /** Current loopback relay port (0 when not listening). */
+  get listeningPort(): number {
+    return this.port
+  }
+
   /** Current host-MCP revocation generation for `owner`; pass to `grant` to guard async reads. */
   hostRevocationGeneration(owner: string): number {
     return this.kept.hostRevocationGeneration(owner)

@@ -1,26 +1,17 @@
 // Replays Pelago Direct IR conversation history directly from `session.journal.reads` with deterministic compaction.
 import { isRootAgentJournalItem } from '../../shared/agent-session/journal/agent-session-journal-producer'
-import type {
-  AgentJournalItemBody,
-  AgentJournalMessageItem,
-  AgentJournalRenderItem
-} from '../../shared/agent-session/journal/agent-session-journal-types'
+import { untrustedContent } from '../../shared/quoted-text-fence'
+import { isPelagoDirectWebToolName } from './pelago-direct-web-tool-defs'
+import { isPelagoDirectVaultProxyToolName } from './pelago-direct-vault-tool-defs'
+import type { AgentJournalItemBody, AgentJournalMessageItem, AgentJournalRenderItem } from '../../shared/agent-session/journal/agent-session-journal-types'
 import { getRuntimePathBasename } from '../../shared/file-access/cross-platform-path'
 import { clampUtf8TextPrefix } from '../../shared/text/utf8-byte-limits'
 import { hasForbiddenJsonKey } from '../../shared/ztc-bots/pelago-company-snapshot-json-guard'
 import type { ModelFabricIrMessage, ModelFabricIrPart } from '../model-fabric/model-fabric-ir-types'
 import type { AgentSessionJournalReads } from '../native-chat/agent-session-journal/journal-reads'
-import {
-  DEFAULT_COMPACTION_DIGEST_MAX_BYTES,
-  buildCompactedHistoryDigest,
-  estimateIrMessageBytes,
-  scrubReplayedIrMessages
-} from './pelago-direct-context-compaction'
+import { DEFAULT_COMPACTION_DIGEST_MAX_BYTES, buildCompactedHistoryDigest, estimateIrMessageBytes, scrubReplayedIrMessages } from './pelago-direct-context-compaction'
 import { boundUtf8HeadTail } from './pelago-direct-output-sanitizer'
-import {
-  hydrateRecentReplayImages,
-  type DirectJournalImageReplayOptions
-} from './pelago-direct-replay-images'
+import { hydrateRecentReplayImages, type DirectJournalImageReplayOptions } from './pelago-direct-replay-images'
 
 export { scrubReplayedIrMessages, type DirectJournalImageReplayOptions }
 
@@ -112,33 +103,18 @@ function safeValidToolArgsJson(input: unknown): string {
   }
 }
 
-function pushMergedMessage(
-  out: ModelFabricIrMessage[],
-  role: 'user' | 'assistant',
-  parts: readonly ModelFabricIrPart[]
-): void {
-  if (parts.length === 0) {
-    return
-  }
+function pushMergedMessage(out: ModelFabricIrMessage[], role: 'user' | 'assistant', parts: readonly ModelFabricIrPart[]): void {
+  if (parts.length === 0) { return }
   const prev = out.at(-1)
-  if (prev && prev.role === role) {
-    prev.parts.push(...parts)
-    return
-  }
+  if (prev && prev.role === role) { prev.parts.push(...parts); return }
   out.push({ role, parts: [...parts] })
 }
 
 function uniqueCallId(base: string, itemId: string, seen: Set<string>): string {
-  if (!seen.has(base)) {
-    seen.add(base)
-    return base
-  }
+  if (!seen.has(base)) { seen.add(base); return base }
   let candidate = `${base}_${itemId}`
   let n = 2
-  while (seen.has(candidate)) {
-    candidate = `${base}_${itemId}_${n}`
-    n += 1
-  }
+  while (seen.has(candidate)) { candidate = `${base}_${itemId}_${n}`; n += 1 }
   seen.add(candidate)
   return candidate
 }
@@ -181,11 +157,22 @@ export function journalItemsToIrMessagesWithMeta(
       const rawCallId = body.callId?.trim() || `replay_${item.itemId}`
       const callId = uniqueCallId(rawCallId, item.itemId, seenCallIds)
       const argsJson = safeValidToolArgsJson(body.input)
-      const outputText = body.output?.head
+      const rawOutputText = body.output?.head
         ? boundUtf8HeadTail(body.output.head, toolCap).text
         : body.state === 'failed'
           ? '(tool call failed)'
           : '(ok)'
+      const needsUntrustedFence =
+        Boolean(body.output?.head) &&
+        (isPelagoDirectWebToolName(body.name) ||
+          isPelagoDirectVaultProxyToolName(body.name) ||
+          body.name.startsWith('mcp__'))
+      const outputText = needsUntrustedFence
+        ? untrustedContent(
+            `Replayed external ${body.name} output`,
+            rawOutputText.replace(/>{32,}/g, '>>>')
+          )
+        : rawOutputText
       const callMsg: ModelFabricIrMessage = {
         role: 'assistant',
         parts: [{ kind: 'tool_call', id: callId, name: body.name, argsJson, callKind: 'function' }]

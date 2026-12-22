@@ -1,6 +1,7 @@
 // Typed host-side service bridge contract for Pelago Direct's structured native collaboration tools.
 import type { PelagoDelegationNotifyPolicy } from '../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
+import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import type {
   PelagoModelSpecialty,
   PelagoRoutableTier
@@ -22,6 +23,7 @@ export type PelagoDirectCollabMetricInput = {
 
 export type PelagoDirectCollabServices = {
   readGovernancePolicy: () => Promise<PelagoGovernancePolicy>
+  readWebAccessPolicy?: (bot?: { webAccessEnabled?: boolean } | null) => Promise<PelagoWebAccessPolicy>
   executionGovernance?: PelagoDirectExecutionGovernanceBridge
   isOwnerActingTurn?: (sessionId: string) => Promise<boolean>
   isActiveIsolatedPipelineSession?: (sessionId: string) => boolean
@@ -133,6 +135,18 @@ export type PelagoDirectCollabServices = {
       departmentId?: string
       reason?: string
       artifactId?: string
+    }
+  ) => Promise<Record<string, unknown>>
+  sendImFile?: (
+    caller: PelagoDirectCollabCaller,
+    input: {
+      path: string
+      caption?: string
+      channel?: 'feishu' | 'telegram'
+      cwd: string
+      allowedRoots?: readonly string[]
+      readonlyAllowedFiles?: readonly string[]
+      secrets?: readonly string[]
     }
   ) => Promise<Record<string, unknown>>
 }

@@ -32,12 +32,14 @@ const ACTION_FALLBACKS: Record<PelagoGovernanceAction, string> = {
   'exec.file_delete': 'Delete File',
   'exec.git_commit': 'Commit Code Branch',
   'exec.shell': 'Run Terminal Command',
-  'exec.mcp_tool': 'Call External MCP Tool'
+  'exec.mcp_tool': 'Call External MCP Tool',
+  'exec.web_access': 'Controlled Web Access',
+  'exec.vault_proxy': 'Controlled Vault Proxy'
 }
 
 const APPROVED_PREFIX_RE = /^\[Approved\s+([^\]]+)\]\s*/i
 const BACKEND_ENGLISH_TEMPLATE_RE =
-  /^(?:Update|Updated|Create|Created|Set|Edit|Edited|Undo|Undid|Upsert|Upserted|Enable|Enabled|Disable|Disabled|Delete|Deleted|Configure|Configured|Assign|Assigned|Approve|Approved|Toggle|Toggled|Remove|Removed|Save|Saved|Modify|Modified|Write|Written|Run|Ran|Call|Called|Execute|Executed|Commit|Committed)\b/i
+  /^(?:Update|Updated|Create|Created|Set|Edit|Edited|Undo|Undid|Upsert|Upserted|Enable|Enabled|Disable|Disabled|Delete|Deleted|Configure|Configured|Assign|Assigned|Approve|Approved|Toggle|Toggled|Remove|Removed|Save|Saved|Modify|Modified|Write|Written|Run|Ran|Call|Called|Execute|Executed|Commit|Committed|Fetch|Fetched|Search|Searched|Web\s+search|Proxy|Proxied)\b/i
 const QUOTED_TOKEN_RE = /"([^"\n]{1,64})"/
 const GENERIC_TARGET_IDS = new Set(['global', 'shared', 'shared_soul', 'shared_defaults', 'shared_memory'])
 
@@ -273,6 +275,34 @@ function extractDetailHint(
       const tool = cleanSnippet(payload?.mcpTool, 40) ?? cleanSnippet(after?.tool, 40)
       return srv && tool ? `${srv}/${tool}` : target
     }
+    case 'exec.web_access': {
+      return (
+        cleanSnippet(payload?.url, 72) ??
+        cleanSnippet(payload?.query, 64) ??
+        cleanSnippet(payload?.domain, 48) ??
+        cleanSnippet(after?.url, 72) ??
+        cleanSnippet(after?.query, 64) ??
+        cleanSnippet(after?.domain, 48) ??
+        target
+      )
+    }
+    case 'exec.vault_proxy': {
+      const method = cleanSnippet(payload?.httpMethod, 12) ?? cleanSnippet(after?.httpMethod, 12)
+      const label =
+        cleanSnippet(payload?.vaultEntryLabel, 36) ?? cleanSnippet(after?.vaultEntryLabel, 36)
+      const host =
+        cleanSnippet(payload?.domain, 48) ??
+        cleanSnippet(after?.domain, 48) ??
+        cleanSnippet(payload?.url, 64) ??
+        cleanSnippet(after?.url, 64)
+      if (method && host && label) {
+        return `${method} ${host} · ${label}`
+      }
+      if (host && label) {
+        return `${host} · ${label}`
+      }
+      return host ?? label ?? target
+    }
   }
 }
 
@@ -316,16 +346,32 @@ export function extractExecutionProposalPreview(
     }
     return null
   }
+  const vaultMethod =
+    typeof payload.httpMethod === 'string' && payload.httpMethod.trim()
+      ? payload.httpMethod.trim()
+      : ''
+  const vaultLabel =
+    typeof payload.vaultEntryLabel === 'string' && payload.vaultEntryLabel.trim()
+      ? payload.vaultEntryLabel.trim()
+      : ''
   const raw =
     typeof payload.command === 'string' && payload.command.trim()
       ? payload.command.trim()
-      : typeof payload.diffPreview === 'string' && payload.diffPreview.trim()
-        ? payload.diffPreview.trim()
-        : typeof payload.displayPath === 'string' && payload.displayPath.trim()
-          ? payload.displayPath.trim()
-          : typeof payload.argsPreview === 'string' && payload.argsPreview.trim()
-            ? payload.argsPreview.trim()
-            : null
+      : proposal.action === 'exec.vault_proxy' &&
+          typeof payload.url === 'string' &&
+          payload.url.trim()
+        ? `${vaultMethod || 'GET'} ${payload.url.trim()}${vaultLabel ? ` [${vaultLabel}]` : ''}`
+        : typeof payload.url === 'string' && payload.url.trim()
+          ? payload.url.trim()
+          : typeof payload.query === 'string' && payload.query.trim()
+            ? payload.query.trim()
+            : typeof payload.diffPreview === 'string' && payload.diffPreview.trim()
+              ? payload.diffPreview.trim()
+              : typeof payload.displayPath === 'string' && payload.displayPath.trim()
+                ? payload.displayPath.trim()
+                : typeof payload.argsPreview === 'string' && payload.argsPreview.trim()
+                  ? payload.argsPreview.trim()
+                  : null
   if (!raw) {
     return null
   }
@@ -360,6 +406,22 @@ export function formatGovernanceReason(
       : t(
           'ztc.org.proposals.impactMcp',
           'External MCP or extension calls cannot be automatically rolled back.'
+        )
+  }
+  if (/^Outbound web (?:requests|search queries)/i.test(trimmed)) {
+    return irreversibleBannerShown
+      ? null
+      : t(
+          'ztc.org.proposals.impactWebAccess',
+          'Outbound web requests cannot be automatically rolled back once sent; localhost/intranet/metadata targets remain strictly blocked.'
+        )
+  }
+  if (/^Authenticated credential proxy requests/i.test(trimmed)) {
+    return irreversibleBannerShown
+      ? null
+      : t(
+          'ztc.org.proposals.impactVaultProxy',
+          'Authenticated credential proxy requests call external APIs on your behalf and cannot be rolled back once sent; plaintext tokens are never disclosed to the model.'
         )
   }
   if (/^A pre-write snapshot will be captured/i.test(trimmed)) {

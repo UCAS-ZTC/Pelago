@@ -105,6 +105,20 @@ export class TelegramBotClient {
     return this.rpc.answerCallbackQuery(callbackQueryId, text, showAlert, signal)
   }
 
+  downloadFile = (input: { fileId: string; maxBytes: number; signal?: AbortSignal }) =>
+    this.rpc.downloadFile(input)
+
+  sendMedia = (input: {
+    kind: 'photo' | 'document'
+    chatId: string | number
+    bytes: Uint8Array
+    fileName: string
+    contentType: string
+    caption?: string
+    replyToMessageId?: number
+    signal?: AbortSignal
+  }) => this.rpc.sendMedia(input)
+
   start(): void {
     if (!this.stopped) {
       return

@@ -2,6 +2,11 @@
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js'
 import type { BotToolServer } from '../../shared/bot-tools'
+import type {
+  PelagoCredentialVaultStore,
+  VaultProxyCallerScope
+} from '../bots/pelago-vault/pelago-credential-vault-store'
+import type { BoundMcpVaultEntry } from './pelago-direct-mcp-vault-scope'
 import {
   formatMcpCallToolResult,
   PELAGO_DIRECT_MAX_MCP_TOOLS_PER_SERVER
@@ -10,7 +15,10 @@ import {
   createDirectMcpTransport,
   terminateDirectMcpStdioChild
 } from './pelago-direct-mcp-transport'
-import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
+import {
+  expandSecretScrubVariants,
+  scrubVaultProxyText
+} from './pelago-direct-vault-scrubber'
 
 const CONNECT_TIMEOUT_MS = 15_000
 const CALL_TIMEOUT_MS = 60_000
@@ -30,6 +38,9 @@ export type PelagoDirectMcpServerHandle = {
   readonly digest: string
   readonly tools: readonly RawMcpListedTool[]
   readonly extraSecrets: readonly string[]
+  readonly boundVaultBindings: readonly BoundMcpVaultEntry[]
+  readonly vaultRevision: number
+  readonly vaultScopeKey: string
   isAlive: () => boolean
   callTool: (
     rawToolName: string,
@@ -52,6 +63,8 @@ export type PelagoDirectMcpConnectContext = {
   hostRevocationGeneration?: number
   verifyBeforeGrant?: () => void
   vaultSecrets?: readonly string[]
+  callerVaultScope?: VaultProxyCallerScope
+  vaultStore?: PelagoCredentialVaultStore
   signal?: AbortSignal
   createTransport?: (server: BotToolServer) => Promise<Transport>
 }
@@ -127,7 +140,16 @@ export async function connectPelagoDirectMcpServer(
   const { Client } = await import('@modelcontextprotocol/sdk/client/index.js')
   let alive = true
   const source = ctx.source ?? 'host'
-  const { transport, child, relayToken } = await createDirectMcpTransport({
+  const {
+    transport,
+    child,
+    relayToken,
+    boundVaultBindings,
+    vaultRevision,
+    vaultScopeKey,
+    injectedVaultSecrets,
+    basicLogins
+  } = await createDirectMcpTransport({
     ...ctx,
     credentialScope: source,
     allowHostRelay: ctx.allowHostRelay,
@@ -135,11 +157,15 @@ export async function connectPelagoDirectMcpServer(
       alive = false
     }
   })
+  const expandedInjected = expandSecretScrubVariants(injectedVaultSecrets, basicLogins)
   const extraSecrets = [
-    ...(relayToken ? [relayToken] : []),
-    ...(!('url' in ctx.server)
-      ? Object.values(ctx.server.env ?? {}).filter((v) => v.length >= 6)
-      : [])
+    ...new Set([
+      ...(relayToken ? [relayToken] : []),
+      ...expandedInjected,
+      ...(!('url' in ctx.server)
+        ? Object.values(ctx.server.env ?? {}).filter((v) => v.length >= 6)
+        : [])
+    ])
   ]
   const allSecrets = [...(ctx.vaultSecrets ?? []), ...extraSecrets]
   const client = new Client({ name: 'pelago-direct', version: '1.0.0' }, { capabilities: {} })
@@ -177,7 +203,7 @@ export async function connectPelagoDirectMcpServer(
   }
   // Do NOT flip `alive = false` on non-fatal out-of-band Streamable HTTP errors (e.g. GET SSE 400/501).
   transport.onerror = (error) => {
-    const safeMsg = scrubDirectToolText(error.message, allSecrets).slice(0, 300)
+    const safeMsg = scrubVaultProxyText(error.message, injectedVaultSecrets, basicLogins, allSecrets).slice(0, 300)
     console.warn(`[pelago-direct-mcp] transport warning (${ctx.server.name}): ${safeMsg}`)
   }
   if (child) {
@@ -197,6 +223,9 @@ export async function connectPelagoDirectMcpServer(
       digest: ctx.digest,
       tools,
       extraSecrets,
+      boundVaultBindings,
+      vaultRevision,
+      vaultScopeKey,
       isAlive: () => alive && closePromise === null,
       callTool: async (rawToolName, args, signal) => {
         if (!alive || closePromise !== null) {
@@ -208,13 +237,19 @@ export async function connectPelagoDirectMcpServer(
             signal: callGuard.signal,
             timeout: CALL_TIMEOUT_MS
           })
-          return formatMcpCallToolResult(result)
+          const formatted = formatMcpCallToolResult(result)
+          return {
+            ...formatted,
+            text: scrubVaultProxyText(formatted.text, injectedVaultSecrets, basicLogins, allSecrets)
+          }
         } catch (error) {
           if (signal?.aborted) {
             throw error
           }
-          const msg = scrubDirectToolText(
+          const msg = scrubVaultProxyText(
             error instanceof Error ? error.message : String(error),
+            injectedVaultSecrets,
+            basicLogins,
             allSecrets
           )
           return {
@@ -229,7 +264,8 @@ export async function connectPelagoDirectMcpServer(
     }
   } catch (error) {
     await close()
-    throw error
+    const rawMsg = error instanceof Error ? error.message : String(error)
+    throw new Error(scrubVaultProxyText(rawMsg, injectedVaultSecrets, basicLogins, allSecrets))
   } finally {
     connectGuard.cleanup()
   }

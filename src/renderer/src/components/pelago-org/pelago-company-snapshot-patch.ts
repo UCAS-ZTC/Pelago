@@ -36,7 +36,8 @@ const SNAPSHOT_BOOLEAN_DEFAULT_KEYS = [
   'defaultInheritSharedSoul',
   'defaultInheritSharedMemory',
   'defaultInheritSharedSkills',
-  'injectTeamRoster'
+  'injectTeamRoster',
+  'defaultWebAccessEnabled'
 ] as const
 
 type SnapshotBooleanDefaultKey = (typeof SNAPSHOT_BOOLEAN_DEFAULT_KEYS)[number]
@@ -55,6 +56,12 @@ export function readDefinedDefaultKeys(defaults: ZtcSharedBotDefaults): Set<stri
     }
     if (typeof val === 'boolean' && key in factory) {
       if (val !== factory[key]) {
+        customized.add(key)
+      }
+      continue
+    }
+    if (Array.isArray(val) && Array.isArray(factory[key])) {
+      if (val.length > 0) {
         customized.add(key)
       }
       continue
@@ -97,6 +104,12 @@ export function pickDefaultsPatch(
     ) {
       ;(patch as Record<SnapshotBooleanDefaultKey, boolean>)[key] = nextVal
     }
+  }
+  if (incoming.webAccessAllowedDomains?.length && !customized.has('webAccessAllowedDomains')) {
+    patch.webAccessAllowedDomains = incoming.webAccessAllowedDomains
+  }
+  if (incoming.webAccessBlockedDomains?.length && !customized.has('webAccessBlockedDomains')) {
+    patch.webAccessBlockedDomains = incoming.webAccessBlockedDomains
   }
   return patch
 }

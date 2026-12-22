@@ -184,6 +184,8 @@ export const BotSchema = lazyZodSchema(() =>
     hostMcpServers: z.boolean().optional().catch(undefined),
     /** Host MCP server ids or names muted for this bot while hostMcpServers is enabled. */
     disabledHostMcpIds: ZtcBotDisabledHostMcpIdsSchema,
+    /** Per-bot override for built-in controlled web search/fetch; absent inherits company default. */
+    webAccessEnabled: z.boolean().optional().catch(undefined),
     /** ZTC shared layer inheritance flags; absent means enabled (opt-out). */
     inheritSharedSoul: z.boolean().optional().catch(undefined),
     inheritSharedMemory: z.boolean().optional().catch(undefined),

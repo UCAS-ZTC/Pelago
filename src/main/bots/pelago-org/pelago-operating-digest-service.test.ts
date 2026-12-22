@@ -192,7 +192,7 @@ describe('generatePelagoOperatingDigestOnHost (P2-1)', () => {
     expect(res.aiNarrative).not.toContain('tok-super-secret-value-9999')
     expect(res.aiNarrative).not.toContain('https://evil.example')
     expect(res.aiNarrative).not.toContain('<at')
-    expect(res.imMarkdown).toContain('Pelago Morning Executive Briefing')
+    expect(res.imMarkdown).toContain('Pelago 每日 AI 经营简报')
     expect(res.imMarkdown).not.toContain('tok-super-secret-value-9999')
     expect(res.imMarkdown).not.toContain('https://evil.example')
 

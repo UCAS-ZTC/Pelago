@@ -74,7 +74,16 @@ export function formatPelagoVaultUnavailableReason(
   return keychainUnavailableCopy(t)
 }
 
-/** Localizes known vault RPC errors (keychain unavailable, mock keychain, ACL/payment guards). */
+const DUPLICATE_ALIAS_RE = /Vault alias "([^"]+)" is already used by "([^"]+)"/i
+const INVALID_HEADER_RE = /Invalid custom auth header name/i
+const INVALID_QUERY_RE = /Invalid auth query parameter name/i
+const INVALID_URL_RE = /URL must start with http:\/\/ or https:\/\//i
+const PROXY_HOSTS_REQUIRED_RE = /requires at least one valid allowed host/i
+const VAULT_LIMIT_RE = /Maximum of \d+ vault entries reached/i
+const VAULT_CORRUPT_RE = /decrypt or parse credential vault|vault payload is malformed|Unrecognized encrypted/i
+const GENERIC_VAULT_OP_FAILED_RE = /^Pelago Credential Vault operation failed\.?$/i
+
+/** Localizes known vault RPC errors (keychain unavailable, mock keychain, ACL/payment/proxy guards). */
 export function formatPelagoVaultError(error: unknown, t: Translate, fallback: string): string {
   const raw = error instanceof Error ? error.message : typeof error === 'string' ? error : ''
   const message = raw.trim()
@@ -104,6 +113,50 @@ export function formatPelagoVaultError(error: unknown, t: Translate, fallback: s
       'pelago.vault.paymentBlocked',
       'Payment cards, bank passwords, and crypto seed phrases are not permitted in Pelago Vault.'
     )
+  }
+  const dupMatch = DUPLICATE_ALIAS_RE.exec(message)
+  if (dupMatch) {
+    return t(
+      'pelago.vault.duplicateAliasError',
+      'Alias "{{alias}}" is already used by "{{owner}}". Choose a unique alias.',
+      { alias: dupMatch[1]!, owner: dupMatch[2]! }
+    )
+  }
+  if (INVALID_HEADER_RE.test(message)) {
+    return t(
+      'pelago.vault.invalidHeaderNameError',
+      'Invalid or forbidden custom HTTP header name (use letters, digits, hyphens, or underscores; Host/Cookie are forbidden).'
+    )
+  }
+  if (INVALID_QUERY_RE.test(message)) {
+    return t(
+      'pelago.vault.invalidQueryParamError',
+      'Invalid query parameter name (use letters, digits, dots, hyphens, or underscores).'
+    )
+  }
+  if (INVALID_URL_RE.test(message)) {
+    return t(
+      'pelago.vault.invalidUrlError',
+      'Sign-in URL must start with http:// or https:// without embedded credentials.'
+    )
+  }
+  if (PROXY_HOSTS_REQUIRED_RE.test(message)) {
+    return t(
+      'pelago.vault.proxyHostsRequired',
+      'Enter at least one valid allowed host before enabling Controlled Execution Proxy.'
+    )
+  }
+  if (VAULT_LIMIT_RE.test(message)) {
+    return t('pelago.vault.limitReachedError', 'Maximum number of credential vault entries reached.')
+  }
+  if (VAULT_CORRUPT_RE.test(message)) {
+    return t(
+      'pelago.vault.corruptVaultError',
+      'Could not decrypt or parse the local credential vault.'
+    )
+  }
+  if (GENERIC_VAULT_OP_FAILED_RE.test(message)) {
+    return fallback
   }
   return message
 }

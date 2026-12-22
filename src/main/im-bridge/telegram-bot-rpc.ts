@@ -10,6 +10,11 @@ import {
   type UpstreamFetchFn
 } from '../model-fabric/model-fabric-pinned-fetch'
 import {
+  downloadTelegramFile,
+  sendTelegramMediaUpload,
+  type TelegramMediaContext
+} from './telegram-bot-media'
+import {
   TelegramApiEnvelopeSchema,
   TelegramApiError,
   TelegramMessageSchema,
@@ -253,5 +258,37 @@ export class TelegramBotRpcTransport {
       },
       { signal }
     )
+  }
+
+  private mediaCtx(): TelegramMediaContext {
+    return {
+      baseUrl: this.baseUrl,
+      botToken: this.botToken,
+      allowPrivateNetwork: this.allowPrivateNetwork,
+      fetchUpstream: this.fetchUpstream,
+      redactToken: (t) => this.redactToken(t),
+      callMethod: (m, s, p, o) => this.callMethod(m, s, p, o)
+    }
+  }
+
+  downloadFile(input: {
+    fileId: string
+    maxBytes: number
+    signal?: AbortSignal
+  }): Promise<{ bytes: Uint8Array; filePath: string; contentType: string | null }> {
+    return downloadTelegramFile(this.mediaCtx(), input)
+  }
+
+  sendMedia(input: {
+    kind: 'photo' | 'document'
+    chatId: string | number
+    bytes: Uint8Array
+    fileName: string
+    contentType: string
+    caption?: string
+    replyToMessageId?: number
+    signal?: AbortSignal
+  }): Promise<{ messageId: number }> {
+    return sendTelegramMediaUpload(this.mediaCtx(), input)
   }
 }

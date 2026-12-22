@@ -9,7 +9,10 @@ import type { PelagoOperatingDigestMode } from '../../../shared/ztc-bots/ztc-sha
 export function normalizeHostDigestLocale(raw: string | null | undefined): PelagoDigestLocale {
   const normalized = (raw ?? '').trim().toLowerCase()
   if (normalized.startsWith('zh')) {
-    return normalized.includes('hant') || normalized.includes('tw') || normalized.includes('hk')
+    return normalized.includes('hant') ||
+      normalized.includes('tw') ||
+      normalized.includes('hk') ||
+      normalized.includes('mo')
       ? 'zh-Hant'
       : 'zh'
   }

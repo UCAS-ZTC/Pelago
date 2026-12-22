@@ -29,9 +29,10 @@ const PUSH_ITEMS: readonly PushToggleItem[] = [
   {
     key: 'inlineToolApprovals',
     labelKey: 'pelago.imBridge.push.inlineTitle',
-    labelFallback: 'Agent tool approvals & questions',
+    labelFallback: 'Tool approvals, Q&A & pipeline gates',
     descKey: 'pelago.imBridge.push.inlineDesc',
-    descFallback: 'Real-time file edit, shell approval & single-choice cards'
+    descFallback:
+      'Real-time file/shell approvals, multi-select & free-text Q&A, and pipeline approval gates'
   },
   {
     key: 'failFastAlerts',
@@ -109,7 +110,7 @@ export function PelagoImPushToggles({
             {item.key === 'briefingDigests' && (onBriefingTimeChange || onSendBriefingNow) ? (
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2">
                 {onBriefingTimeChange ? (
-                  <label className="inline-flex items-center gap-1.5 text-2xs text-muted-foreground">
+                  <label className="inline-flex min-w-0 flex-wrap items-center gap-1.5 text-2xs text-muted-foreground">
                     <Clock className="size-3 shrink-0" aria-hidden />
                     <span>{t('pelago.imBridge.push.briefingTimeLabel', 'Daily send time')}</span>
                     <input
@@ -140,7 +141,12 @@ export function PelagoImPushToggles({
                 ) : null}
                 {digestMode && onDigestModeChange ? (
                   <div className="flex w-full flex-wrap items-center justify-between gap-2 pt-1 text-2xs text-muted-foreground">
-                    <span>{t('pelago.imBridge.push.briefingModeLabel', 'Briefing style')}</span>
+                    <span>
+                      {t(
+                        'pelago.imBridge.push.briefingModeLabel',
+                        'Briefing style (shared across channels)'
+                      )}
+                    </span>
                     <div
                       role="group"
                       aria-label={t('pelago.imBridge.push.briefingModeLabel', 'Briefing style')}

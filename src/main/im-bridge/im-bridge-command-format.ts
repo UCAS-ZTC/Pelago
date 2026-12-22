@@ -172,7 +172,7 @@ export function formatImPairingOutcome(outcome: ImPairingVerifyOutcome): {
   if (outcome.status === 'expired' || outcome.status === 'no_active_code') {
     return {
       replyText:
-        'No active pairing code found or code expired. Click "Generate Pairing Code" in Pelago Desktop.'
+        'No active pairing code found or code expired. Click "Generate 6-digit code" in Pelago Desktop.'
     }
   }
   if (outcome.status === 'invalid_sender' || outcome.status === 'group_rejected') {
@@ -204,8 +204,39 @@ export function parseImBriefingArgs(args: readonly string[]): {
 export function formatImBriefingReply(
   period: PelagoDigestPeriod,
   stats: PelagoOperatingDigestStats,
-  degraded: boolean
+  degraded: boolean,
+  locale: 'en' | 'zh' | 'zh-Hant' = 'en'
 ): string {
+  if (locale === 'zh') {
+    const title = period === 'weekly' ? '**Pelago 7 天经营数据概览**' : '**Pelago 24 小时经营数据概览**'
+    const lines = [
+      title,
+      '',
+      `- **在岗员工**：${stats.activeBots} 在岗 / 共 ${stats.totalBots} 名（${stats.pausedBots} 已暂停）`,
+      `- **任务委派**：已完成 ${stats.completedDelegations} · 进行中 ${stats.activeDelegations} · 失败 ${stats.failedDelegations} · 停滞 ${stats.stalledDelegations}`,
+      `- **治理审批**：${stats.pendingProposals} 项待创始人拍板`,
+      `- **事件引擎**：${stats.totalEvents} 条事件（失败 ${stats.failureEvents}）· ${stats.activeRules} 条启用规则（已熔断 ${stats.circuitBrokenRules}）`
+    ]
+    if (degraded) {
+      lines.push('', '（部分历史统计数据源暂时不可用。）')
+    }
+    return lines.join('\n')
+  }
+  if (locale === 'zh-Hant') {
+    const title = period === 'weekly' ? '**Pelago 7 天經營數據概覽**' : '**Pelago 24 小時經營數據概覽**'
+    const lines = [
+      title,
+      '',
+      `- **在崗員工**：${stats.activeBots} 在崗 / 共 ${stats.totalBots} 名（${stats.pausedBots} 已暫停）`,
+      `- **任務委派**：已完成 ${stats.completedDelegations} · 進行中 ${stats.activeDelegations} · 失敗 ${stats.failedDelegations} · 停滯 ${stats.stalledDelegations}`,
+      `- **治理審批**：${stats.pendingProposals} 項待創始人拍板`,
+      `- **事件引擎**：${stats.totalEvents} 條事件（失敗 ${stats.failureEvents}）· ${stats.activeRules} 條啟用規則（已熔斷 ${stats.circuitBrokenRules}）`
+    ]
+    if (degraded) {
+      lines.push('', '（部分歷史統計資料源暫時不可用。）')
+    }
+    return lines.join('\n')
+  }
   const title =
     period === 'weekly'
       ? '**Pelago 7-Day Operating Briefing**'

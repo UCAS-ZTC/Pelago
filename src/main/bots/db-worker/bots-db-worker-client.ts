@@ -25,6 +25,7 @@ import {
   PELAGO_PIPELINES_OPS,
   type PelagoPipelinesRemote
 } from '../pelago-pipelines/pelago-pipelines-ops'
+import { IM_BRIDGE_DB_OPS, type ImBridgeDbRemote } from '../../im-bridge/im-bridge-sqlite-ops'
 import type {
   BotsDbStoreName,
   BotsDbWorkerRequest,
@@ -173,6 +174,18 @@ export class BotsDbWorkerClient {
     )
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: each op forwards its own arguments to the store method of that name.
     return remote as unknown as PelagoPipelinesRemote
+  }
+
+  /** The Pelago IM Bridge durable pending replies, interactive prompts, approvals, and KV store in `path`. */
+  imBridge(path: string): ImBridgeDbRemote {
+    const remote = Object.fromEntries(
+      IM_BRIDGE_DB_OPS.map((op) => [
+        op,
+        (...args: unknown[]) => this.call('imBridge', path, op, args)
+      ])
+    )
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: each op forwards its own arguments to the store method of that name.
+    return remote as unknown as ImBridgeDbRemote
   }
 
   dispose(): void {

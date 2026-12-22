@@ -534,7 +534,8 @@ describe('Pelago Direct standing instructions UI language passthrough', () => {
       [bot],
       undefined,
       'zh-CN',
-      'pelago-direct'
+      'pelago-direct',
+      false
     )
     expect(refreshedZh.standingInstructions).toContain('LOCALE=zh-CN')
 
@@ -563,7 +564,8 @@ describe('Pelago Direct standing instructions UI language passthrough', () => {
       [bot],
       undefined,
       'en',
-      'pelago-direct'
+      'pelago-direct',
+      false
     )
     expect(refreshedEn.standingInstructions).toContain('LOCALE=en')
 

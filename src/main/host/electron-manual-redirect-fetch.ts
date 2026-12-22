@@ -40,13 +40,38 @@ export function fetchWithElectronManualRedirects(
       credentials: 'omit',
       ...(session ? { session } : {})
     })
+    if (init.headers) {
+      const hdrs = new Headers(init.headers)
+      hdrs.forEach((value, key) => {
+        if (key.toLowerCase() !== 'host') {
+          request.setHeader(key, value)
+        }
+      })
+    }
+    let settled = false
+    const onAbortBeforeResponse = (): void => {
+      fail(signal?.reason ?? new Error('Request aborted.'))
+    }
+    const detachInitialAbort = (): void => {
+      signal?.removeEventListener('abort', onAbortBeforeResponse)
+    }
     const fail = (error: unknown): void => {
+      if (settled) {
+        return
+      }
+      settled = true
+      detachInitialAbort()
       request.abort()
       reject(error)
     }
-    signal?.addEventListener('abort', () => fail(signal.reason), { once: true })
+    signal?.addEventListener('abort', onAbortBeforeResponse, { once: true })
     request.on('redirect', (statusCode, _method, redirectUrl, responseHeaders) => {
+      if (settled) {
+        return
+      }
       try {
+        settled = true
+        detachInitialAbort()
         const headers = new Headers({ location: redirectUrl })
         for (const [key, values] of Object.entries(responseHeaders)) {
           headers.set(key, values.join(', '))
@@ -54,22 +79,38 @@ export function fetchWithElectronManualRedirects(
         resolve(new Response(null, { headers, status: statusCode }))
         request.abort()
       } catch (error) {
-        fail(error)
+        request.abort()
+        reject(error)
       }
     })
     request.on('response', (response) => {
+      if (settled) {
+        if (response instanceof Readable) {
+          response.destroy()
+        }
+        return
+      }
       if (!(response instanceof Readable)) {
         fail(new TypeError('Electron response is not a readable stream'))
         return
       }
       try {
+        settled = true
+        detachInitialAbort()
         const headers = new Headers()
         for (const [key, value] of Object.entries(response.headers)) {
           headers.set(key, Array.isArray(value) ? value.join(', ') : value)
         }
         const body = NULL_BODY_STATUSES.has(response.statusCode) ? null : webBody(response, request)
         // Caller deadlines and late errors must also end stalled bodies.
-        signal?.addEventListener('abort', () => response.destroy(signal.reason), { once: true })
+        const onBodyAbort = (): void => {
+          response.destroy(signal?.reason instanceof Error ? signal.reason : new Error('Request aborted.'))
+          request.abort()
+        }
+        if (signal && body) {
+          signal.addEventListener('abort', onBodyAbort, { once: true })
+          response.once('close', () => signal.removeEventListener('abort', onBodyAbort))
+        }
         request.on('error', (error) => response.destroy(error))
         resolve(new Response(body, { headers, status: response.statusCode }))
         if (!body) {
@@ -78,10 +119,11 @@ export function fetchWithElectronManualRedirects(
         }
       } catch (error) {
         response.destroy()
-        fail(error)
+        request.abort()
+        reject(error)
       }
     })
-    request.on('error', reject)
+    request.on('error', (error) => fail(error))
     request.end()
   })
 }

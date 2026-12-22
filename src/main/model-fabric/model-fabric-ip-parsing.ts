@@ -86,6 +86,10 @@ export function unwrapEmbeddedIpv4(b: Uint8Array): { ip: string; mapped: boolean
   if (isAllZeroRange(b, 0, 10) && b[10] === 0xff && b[11] === 0xff) {
     return { ip: bytesToIpv4(b, 12), mapped: true }
   }
+  // RFC 2765 SIIT IPv4-translated (`::ffff:0:0/96`)
+  if (isAllZeroRange(b, 0, 8) && b[8] === 0xff && b[9] === 0xff && b[10] === 0 && b[11] === 0) {
+    return { ip: bytesToIpv4(b, 12), mapped: false }
+  }
   if (
     b[0] === 0x00 &&
     b[1] === 0x64 &&

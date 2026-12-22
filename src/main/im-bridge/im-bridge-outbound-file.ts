@@ -1,0 +1,199 @@
+// Fortress-hardened sandboxed & secret-scrubbed outbound file preparation for Bot -> IM delivery.
+import { constants as fsConstants } from 'node:fs'
+import { lstat, open, realpath } from 'node:fs/promises'
+import { basename, extname, relative } from 'node:path'
+import { detectImageMagicMime } from '../pelago-direct/pelago-direct-image-decode'
+import { resolveSandboxedReadPath } from '../pelago-direct/pelago-direct-path-sandbox'
+import {
+  hasSensitiveExternalRelativePath,
+  isSensitiveExternalPathSegment
+} from '../pelago-direct/pelago-direct-readonly-allowlist'
+import { expandSecretScrubVariants, scrubVaultProxyText } from '../pelago-direct/pelago-direct-vault-scrubber'
+import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
+import {
+  IM_BLOCKED_BASENAME_RE,
+  IM_BLOCKED_EXTENSIONS,
+  IM_MAX_DOCUMENT_BYTES,
+  IM_MAX_IMAGE_BYTES,
+  IM_MIME_BY_EXT,
+  IM_OOXML_EXTS,
+  IM_TEXT_DOCUMENT_EXTS,
+  hasExcessiveNullBytes,
+  isPdfHeader,
+  isValidOoxmlZip
+} from './im-bridge-attachments'
+
+export const IM_MAX_OUTBOUND_FILES_PER_TURN = 5
+
+function buildNoFollowReadFlags(): number {
+  let flags = fsConstants.O_RDONLY
+  if (typeof fsConstants.O_NONBLOCK === 'number') {
+    flags |= fsConstants.O_NONBLOCK
+  }
+  if (typeof fsConstants.O_NOFOLLOW === 'number') {
+    flags |= fsConstants.O_NOFOLLOW
+  }
+  return flags
+}
+
+function normalizeWinPath(p: string): string {
+  return p.replace(/^\\\\\?\\/, '').toLowerCase()
+}
+
+async function readRegularFileNoFollowPinned(targetPath: string, maxBytes: number): Promise<Uint8Array> {
+  const fsTarget = windowsFsPath(targetPath)
+  const isWin = process.platform === 'win32'
+  let preLstat: Awaited<ReturnType<typeof lstat>> | null = null
+  let preReal: string | null = null
+  if (isWin) {
+    preLstat = await lstat(fsTarget, { bigint: true })
+    if (preLstat.isSymbolicLink()) {
+      throw new Error('Refusing to send symbolic link.')
+    }
+    if (!preLstat.isFile()) {
+      throw new Error('Target path is not a regular file.')
+    }
+    preReal = await realpath(fsTarget)
+  }
+  const fh = await open(fsTarget, buildNoFollowReadFlags())
+  try {
+    const st = await fh.stat({ bigint: true })
+    if (!st.isFile()) {
+      throw new Error('Target path is not a regular file.')
+    }
+    if (isWin && preLstat && preReal !== null) {
+      if (st.dev !== preLstat.dev || st.ino !== preLstat.ino) {
+        throw new Error('File changed during open; refusing send.')
+      }
+      const postReal = await realpath(fsTarget)
+      if (normalizeWinPath(postReal) !== normalizeWinPath(preReal)) {
+        throw new Error('File path changed during open; refusing send.')
+      }
+    }
+    const size = Number(st.size)
+    if (size === 0) {
+      throw new Error('File is empty.')
+    }
+    if (size > maxBytes) {
+      throw new Error(`File exceeds ${Math.round(maxBytes / (1024 * 1024))} MB IM upload limit.`)
+    }
+    const buf = Buffer.allocUnsafe(size)
+    const { bytesRead } = await fh.read(buf, 0, size, 0)
+    return new Uint8Array(buf.buffer, buf.byteOffset, bytesRead)
+  } finally {
+    await fh.close()
+  }
+}
+
+function binaryContainsVaultSecret(bytes: Uint8Array, secrets: readonly string[]): boolean {
+  const expanded = expandSecretScrubVariants(secrets)
+  if (expanded.length === 0) {
+    return false
+  }
+  const buf = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  for (const needle of expanded) {
+    if (needle.length >= 8 && buf.includes(Buffer.from(needle, 'utf8'))) {
+      return true
+    }
+  }
+  return false
+}
+
+/** Validates, sandbox-checks (UNC/ADS/symlink/TOCTOU/FIFO-safe), allowlists & scrubs a local file for IM delivery. */
+export async function prepareImOutboundFile(input: {
+  rawPath: string
+  cwd: string
+  allowedRoots: readonly string[]
+  readonlyAllowedFiles?: readonly string[]
+  secrets: readonly string[]
+}): Promise<
+  | {
+      ok: true
+      kind: 'image' | 'file'
+      fileName: string
+      mediaType: string
+      bytes: Uint8Array
+      realPath: string
+    }
+  | { ok: false; error: string }
+> {
+  const trimmed = input.rawPath.trim()
+  if (!trimmed) {
+    return { ok: false, error: 'File path is required.' }
+  }
+  let resolved: { realRoot: string; targetPath: string; displayPath: string }
+  try {
+    resolved = await resolveSandboxedReadPath(input.cwd, trimmed, {
+      readonlyAllowedDirs: input.allowedRoots,
+      readonlyAllowedFiles: input.readonlyAllowedFiles
+    })
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) }
+  }
+  const targetReal = resolved.targetPath
+  const name = basename(targetReal)
+  const ext = extname(name).toLowerCase()
+  const relToRoot = relative(resolved.realRoot, targetReal)
+  if (
+    IM_BLOCKED_EXTENSIONS.has(ext) ||
+    IM_BLOCKED_BASENAME_RE.test(name) ||
+    isSensitiveExternalPathSegment(name) ||
+    hasSensitiveExternalRelativePath(relToRoot)
+  ) {
+    return { ok: false, error: `Sending file "${name}" is blocked by security policy.` }
+  }
+  let rawBytes: Uint8Array
+  try {
+    rawBytes = await readRegularFileNoFollowPinned(targetReal, IM_MAX_DOCUMENT_BYTES)
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) }
+  }
+  const magicImg = detectImageMagicMime(rawBytes)
+  if (magicImg) {
+    if (rawBytes.byteLength > IM_MAX_IMAGE_BYTES) {
+      return { ok: false, error: `Image "${name}" exceeds 5 MB IM image limit.` }
+    }
+    if (binaryContainsVaultSecret(rawBytes, input.secrets)) {
+      return { ok: false, error: `Refusing to send "${name}": payload contains a protected secret.` }
+    }
+    return { ok: true, kind: 'image', fileName: name, mediaType: magicImg, bytes: rawBytes, realPath: targetReal }
+  }
+  if (ext === '.pdf' && isPdfHeader(rawBytes)) {
+    if (binaryContainsVaultSecret(rawBytes, input.secrets)) {
+      return { ok: false, error: `Refusing to send "${name}": PDF contains a protected secret.` }
+    }
+    return { ok: true, kind: 'file', fileName: name, mediaType: 'application/pdf', bytes: rawBytes, realPath: targetReal }
+  }
+  if (IM_OOXML_EXTS.has(ext) && isValidOoxmlZip(rawBytes)) {
+    if (binaryContainsVaultSecret(rawBytes, input.secrets)) {
+      return { ok: false, error: `Refusing to send "${name}": document contains a protected secret.` }
+    }
+    return {
+      ok: true,
+      kind: 'file',
+      fileName: name,
+      mediaType: IM_MIME_BY_EXT[ext] ?? 'application/octet-stream',
+      bytes: rawBytes,
+      realPath: targetReal
+    }
+  }
+  if (IM_TEXT_DOCUMENT_EXTS.has(ext)) {
+    if (hasExcessiveNullBytes(rawBytes)) {
+      return { ok: false, error: `Refusing to send "${name}": binary or UTF-16 payload is not allowed as UTF-8 text.` }
+    }
+    const scrubbed = scrubVaultProxyText(Buffer.from(rawBytes).toString('utf8'), input.secrets)
+    const scrubbedBuf = Buffer.from(scrubbed, 'utf8')
+    return {
+      ok: true,
+      kind: 'file',
+      fileName: name,
+      mediaType: IM_MIME_BY_EXT[ext] ?? 'text/plain; charset=utf-8',
+      bytes: new Uint8Array(scrubbedBuf.buffer, scrubbedBuf.byteOffset, scrubbedBuf.byteLength),
+      realPath: targetReal
+    }
+  }
+  return {
+    ok: false,
+    error: `File type "${ext || name}" is not allowed for IM file delivery. Supported: PNG/JPG/GIF/WebP, PDF, DOCX, XLSX, PPTX, MD, TXT, CSV, TSV, JSON, YAML, LOG.`
+  }
+}

@@ -1,5 +1,9 @@
 // LAN IPv4 discovery, Host-header validation, and Electron system-proxy-aware A2A upstream transport.
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
+import {
+  registerInternalLoopbackControlPort,
+  unregisterInternalLoopbackControlPort
+} from '../pelago-direct/internal-loopback-ports'
 import { isIP } from 'node:net'
 import { networkInterfaces } from 'node:os'
 import {
@@ -227,6 +231,10 @@ export function bindA2aHttpServer(args: {
       server.on('error', (err) => args.onRuntimeError(err.message))
       const addr = server.address()
       const boundPort = typeof addr === 'object' && addr ? addr.port : args.port
+      if (boundPort > 0) {
+        registerInternalLoopbackControlPort(boundPort)
+        server.once('close', () => unregisterInternalLoopbackControlPort(boundPort))
+      }
       resolve({ server, port: boundPort })
     })
   })

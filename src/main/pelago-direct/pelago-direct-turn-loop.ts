@@ -53,11 +53,19 @@ export async function runPelagoDirectTurnLoop(
   const mcpTools = params.mcpTools ?? []
   const mcpToolMeta =
     mcpTools.length > 0 ? new Map(mcpTools.map((meta) => [meta.qualifiedName, meta])) : undefined
+  const webAccessEnabled =
+    (params.webAccessPolicy?.enabled ?? true) &&
+    (!params.isBotHomeSession || params.actsForOwner === true)
+  const vaultProxyEnabled =
+    params.vaultProxyEnabled ??
+    (params.actsForOwner === true && Boolean(params.resolveCallerVaultScope))
   const tools = toolsForDirectMode(
     params.readOnlyMode,
     params.interactionMode,
     mcpTools,
-    params.collabTools ?? []
+    params.collabTools ?? [],
+    webAccessEnabled,
+    vaultProxyEnabled
   )
   const messages: ModelFabricIrMessage[] = [
     ...params.history.map((m) => ({ role: m.role, parts: [...m.parts] })),

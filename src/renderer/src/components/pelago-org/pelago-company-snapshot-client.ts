@@ -259,7 +259,16 @@ export async function exportPelagoCompanySnapshotFromHost(target: PelagoOrgRpcTa
       ...(d.defaultInheritSharedSkills !== undefined
         ? { defaultInheritSharedSkills: d.defaultInheritSharedSkills }
         : {}),
-      ...(d.injectTeamRoster !== undefined ? { injectTeamRoster: d.injectTeamRoster } : {})
+      ...(d.injectTeamRoster !== undefined ? { injectTeamRoster: d.injectTeamRoster } : {}),
+      ...(d.defaultWebAccessEnabled !== undefined
+        ? { defaultWebAccessEnabled: d.defaultWebAccessEnabled }
+        : {}),
+      ...(d.webAccessAllowedDomains?.length
+        ? { webAccessAllowedDomains: d.webAccessAllowedDomains }
+        : {}),
+      ...(d.webAccessBlockedDomains?.length
+        ? { webAccessBlockedDomains: d.webAccessBlockedDomains }
+        : {})
     },
     eventRules,
     ...(snapshotPipelines ? { pipelines: snapshotPipelines } : {}),

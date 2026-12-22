@@ -203,6 +203,8 @@ export const BotUpdate = lazyZodSchema(() =>
         offerAnswer: BotOfferAnswerUpdateSchema.optional(),
         itemsStale: BotItemsStaleSchema.optional(),
         slackMirror: z.boolean().optional(),
+        /** null clears the per-bot override back to inheriting company defaultWebAccessEnabled. */
+        webAccessEnabled: z.boolean().nullable().optional(),
         inheritSharedSoul: z.boolean().optional(),
         inheritSharedMemory: z.boolean().optional(),
         inheritSharedSkills: z.boolean().optional(),

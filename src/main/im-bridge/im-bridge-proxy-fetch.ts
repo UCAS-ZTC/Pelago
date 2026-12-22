@@ -19,11 +19,14 @@ import { getMainHttpClient } from '../network/http-client'
 const DEFAULT_CONNECT_TIMEOUT_MS = 30_000
 
 export function isDirectProxyResolution(resolved: string): boolean {
-  return resolved
+  const parts = resolved
     .split(';')
     .map((s) => s.trim().toUpperCase())
     .filter((s) => s.length > 0)
-    .every((p) => p === 'DIRECT')
+  if (parts.length === 0 || parts[0] === 'DIRECT') {
+    return true
+  }
+  return !/^(?:PROXY|HTTPS|SOCKS|SOCKS4|SOCKS5)\s+\S+/.test(parts[0]!)
 }
 
 function abortReasonOf(signal: AbortSignal): Error {

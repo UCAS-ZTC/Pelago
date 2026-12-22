@@ -10,7 +10,9 @@ export const PELAGO_EXECUTION_GOVERNANCE_ACTIONS = [
   'exec.file_delete',
   'exec.git_commit',
   'exec.shell',
-  'exec.mcp_tool'
+  'exec.mcp_tool',
+  'exec.web_access',
+  'exec.vault_proxy'
 ] as const
 export type PelagoExecutionGovernanceAction =
   (typeof PELAGO_EXECUTION_GOVERNANCE_ACTIONS)[number]
@@ -42,7 +44,9 @@ export type PelagoGovernanceAction = (typeof PELAGO_GOVERNANCE_ACTIONS)[number]
 export const PELAGO_IRREVERSIBLE_GOVERNANCE_ACTIONS: ReadonlySet<PelagoGovernanceAction> = new Set([
   'pipeline.gate_approval',
   'exec.shell',
-  'exec.mcp_tool'
+  'exec.mcp_tool',
+  'exec.web_access',
+  'exec.vault_proxy'
 ])
 
 export function isPelagoExecutionGovernanceAction(
@@ -66,6 +70,12 @@ export type PelagoExecProposalPayload = {
   cwd?: string
   mcpServer?: string
   mcpTool?: string
+  url?: string
+  query?: string
+  domain?: string
+  vaultEntryId?: string
+  vaultEntryLabel?: string
+  httpMethod?: string
   argsPreview: string
   diffPreview?: string
   irreversible: boolean

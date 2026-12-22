@@ -3,8 +3,10 @@ import type { AgentJournalTurnScope } from '../../shared/agent-session/journal/a
 import type { BotAgent } from '../../shared/bot-types'
 import type { PelagoRoutableTier } from '../../shared/ztc-bots/pelago-model-registry-schema'
 import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
+import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
 import type { RegisteredReadableWorkspace } from '../bots/pelago-registered-workspaces'
+import type { VaultProxyCallerScope } from '../bots/pelago-vault/pelago-credential-vault-store'
 import type { ModelFabricIrPart } from '../model-fabric/model-fabric-ir-types'
 import type { ModelFabricRuntimeService } from '../model-fabric/model-fabric-runtime-service'
 import type { PelagoDirectCollabServices } from './pelago-direct-collab-types'
@@ -48,7 +50,11 @@ export type DirectToolDispatchContext = DirectReadSandboxOptions &
     sink: PelagoDirectEventSink
     signal: AbortSignal
     secrets: readonly string[]
+    resolveCallerVaultScope?: () => Promise<VaultProxyCallerScope>
+    vaultProxyEnabled?: boolean
     allowedTiers?: readonly PelagoRoutableTier[]
+    webAccessPolicy?: PelagoWebAccessPolicy
+    getWebAccessPolicy?: () => Promise<PelagoWebAccessPolicy>
     readonlyAllowedWorkspaces?: readonly RegisteredReadableWorkspace[]
     baseEnv?: Readonly<Record<string, string | undefined>>
     modelFabricService?: Pick<ModelFabricRuntimeService, 'streamIr' | 'completeIrText' | 'store'>

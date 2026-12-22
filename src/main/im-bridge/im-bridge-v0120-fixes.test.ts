@@ -433,7 +433,30 @@ describe('P2-52a: Feishu post mixed media, card fallback/escaping, Telegram HTML
     })
     expect(parsed).not.toBeNull()
     expect(parsed?.text).toContain('Please check this chart')
-    expect(parsed?.unsupportedAttachment).toBe('image')
+    expect(parsed?.unsupportedAttachment).toBeUndefined()
+    expect(parsed?.attachments?.[0]).toMatchObject({ kind: 'image', feishuKey: 'img_v3_demo' })
+
+    const parsedMediaPost = parseFeishuInboundMessage('im.message.receive_v1', {
+      event: {
+        sender: { sender_type: 'user', sender_id: { open_id: 'ou_1' } },
+        message: {
+          chat_id: 'oc_1',
+          chat_type: 'p2p',
+          message_id: 'om_2',
+          message_type: 'post',
+          create_time: '1700000000001',
+          content: JSON.stringify({
+            zh_cn: {
+              content: [
+                [{ tag: 'text', text: 'Video clip' }],
+                [{ tag: 'media', file_key: 'vid_demo' }]
+              ]
+            }
+          })
+        }
+      }
+    })
+    expect(parsedMediaPost?.unsupportedAttachment).toBe('media')
   })
 
   it('falls back to plain text when Feishu interactive card delivery fails and escapes footerNote', async () => {

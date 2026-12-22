@@ -267,11 +267,18 @@ export function PelagoEmployeeDeliverablesSection({
                         <span className="min-w-0 flex-1 truncate text-2xs font-medium text-foreground">
                           {artifact.title}
                         </span>
-                        <PelagoVerificationBadge
-                          verdict={artifact.verification.verdict}
-                          groundedCount={artifact.verification.groundedCount}
-                          totalClaims={artifact.verification.totalClaims}
-                        />
+                        {artifact.metadata?.provider === 'pelago_web_fetch' &&
+                        artifact.verification.totalClaims === 0 ? (
+                          <Badge variant="outline">
+                            {t('pelago.evidence.webSourceBadge', 'Web snapshot')}
+                          </Badge>
+                        ) : (
+                          <PelagoVerificationBadge
+                            verdict={artifact.verification.verdict}
+                            groundedCount={artifact.verification.groundedCount}
+                            totalClaims={artifact.verification.totalClaims}
+                          />
+                        )}
                       </div>
                       <span className="truncate font-mono text-3xs text-muted-foreground">
                         {artifact.artifactId}

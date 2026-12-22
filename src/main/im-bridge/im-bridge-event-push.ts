@@ -48,6 +48,10 @@ export function classifyBuiltInImPush(
   secrets: readonly string[] = []
 ): BuiltinPushClassification | null {
   if (event.type === 'pipeline.run.paused' && event.payload.pausedReason === 'gate_escalated') {
+    // Subpipeline parent pauses delegate approval to the child run; skip misleading parent approve command.
+    if (event.payload.skipApprovalProposal === true) {
+      return null
+    }
     const rawName =
       readStringField(event.payload, 'pipelineName') ||
       readStringField(event.payload, 'pipelineId') ||
@@ -76,13 +80,19 @@ export function classifyBuiltInImPush(
     if (event.type === 'bot.turn.failed' && event.payload.delegationHandled === true) {
       return null
     }
+    if (
+      event.type === 'pipeline.gate.failed' &&
+      (event.payload.onFail === 'loop_continue' || event.payload.onFail === 'pause')
+    ) {
+      return null
+    }
     const rawReason =
       readStringField(event.result, 'error') ||
       readStringField(event.result, 'reason') ||
       readStringField(event.payload, 'reason') ||
       readStringField(event.result, 'outputPreview') ||
       'Execution failed.'
-    const rawSubject = readStringField(event.payload, 'title') || event.subject || event.source
+    const rawSubject = readStringField(event.payload, 'title') || event.subject || event.source || 'Pelago'
     const safeSubject = sanitizeImInlineText(scrub(rawSubject, secrets), 96)
     const safeReason = sliceAtCodeUnitLimit(scrub(rawReason, secrets).trim(), 600)
     return {
@@ -226,8 +236,17 @@ export class ImBridgeEventPush {
       return
     }
     const targets: { channel: ImBridgeChannelId; dmChatId: string }[] = []
+    const hasApprovalCard =
+      event.type === 'pipeline.run.paused' &&
+      event.payload.pausedReason === 'gate_escalated' &&
+      typeof event.payload.approvalProposalId === 'string' &&
+      event.payload.approvalProposalId.length > 0
     for (const ch of IM_BRIDGE_CHANNELS) {
       const cfg = config[ch]
+      if (hasApprovalCard && cfg.pushSubscriptions.governanceApprovals) {
+        // Skip duplicate escalation notice on channels that already received the interactive gate card.
+        continue
+      }
       if (cfg.enabled && cfg.pairedOwner && cfg.pushSubscriptions[toggle]) {
         targets.push({ channel: ch, dmChatId: cfg.pairedOwner.dmChatId })
       }

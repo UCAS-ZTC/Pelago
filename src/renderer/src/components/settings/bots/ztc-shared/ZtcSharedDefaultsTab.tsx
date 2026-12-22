@@ -33,6 +33,7 @@ import {
   ZtcSharedDefaultsProjectsSection
 } from './ZtcSharedDefaultsProjectsSection'
 import { ZtcSharedDefaultsSkillsPool } from './ZtcSharedDefaultsSkillsPool'
+import { ZtcSharedWebAccessSection } from './ZtcSharedWebAccessSection'
 
 export { formatRepoSkillLabel }
 
@@ -87,14 +88,16 @@ export function ZtcSharedDefaultsTab({
     }
   }
 
-  const patch = async (updates: Partial<ZtcSharedBotDefaults>): Promise<void> => {
+  const patch = async (updates: Partial<ZtcSharedBotDefaults>): Promise<boolean> => {
     setSaving(true)
+    let ok = false
     await runWithFinally(
       async () => {
         try {
           const saved = await saveZtcSharedDefaults(updates, target)
           onUpdated(saved.defaults)
           toast.success(t('ztc.shared.defaults.saved', 'Shared bot defaults saved'))
+          ok = true
         } catch (error: unknown) {
           toast.error(
             error instanceof Error
@@ -105,6 +108,7 @@ export function ZtcSharedDefaultsTab({
       },
       () => setSaving(false)
     )
+    return ok
   }
 
   const toggleProject = (repoId: string, checked: boolean): void => {
@@ -374,6 +378,13 @@ export function ZtcSharedDefaultsTab({
           ) : null}
         </div>
         </div>
+
+        <ZtcSharedWebAccessSection
+          defaults={defaults}
+          frameless={frameless}
+          disabled={controlsDisabled}
+          onPatch={patch}
+        />
 
         {!defaults.linkAllLocalProjects && localRepos.length > 0 ? (
           <ZtcSharedDefaultsProjectsSection

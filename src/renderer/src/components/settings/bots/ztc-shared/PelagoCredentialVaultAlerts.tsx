@@ -65,7 +65,7 @@ export function PelagoCredentialVaultAlerts({
           role="alert"
           className="flex items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-xs text-destructive"
         >
-          <span className="min-w-0 truncate">{error}</span>
+          <span className="min-w-0 break-words">{error}</span>
           <Button type="button" size="xs" variant="outline" onClick={onRetry}>
             <RefreshCw className="size-3" aria-hidden />
             <span>{t('pelago.common.retry', 'Retry')}</span>
@@ -76,11 +76,11 @@ export function PelagoCredentialVaultAlerts({
       {orgError && isStronglyEncrypted ? (
         <div
           role="alert"
-          className="flex items-center justify-between gap-2 rounded-lg border border-[var(--status-warning-border)] bg-[var(--status-warning-background)] px-3 py-2 text-2xs text-foreground"
+          className="flex items-center justify-between gap-2 rounded-lg border border-status-warning-border bg-status-warning-background px-3 py-2 text-2xs text-foreground"
         >
           <span className="flex min-w-0 items-center gap-1.5">
             <AlertTriangle className="size-3.5 shrink-0" aria-hidden />
-            <span className="truncate">{orgError}</span>
+            <span className="min-w-0 break-words">{orgError}</span>
           </span>
           <Button type="button" size="xs" variant="outline" onClick={onRetry}>
             <RefreshCw className="size-3" aria-hidden />

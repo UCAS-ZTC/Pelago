@@ -41,6 +41,8 @@ export type GroundingSourceInput = {
   workspacePath?: string
   absolutePath?: string
   worktreeId?: string
+  url?: string
+  fetchedAt?: number
   mediaType?: string
   pageCount?: number
   rawFileSha256?: string
@@ -80,6 +82,20 @@ export function buildSanitizedSource(
   const snapshotText = clampUtf8TextPrefix(scrubbedText, PELAGO_ARTIFACT_MAX_SNAPSHOT_BYTES)
   const cleanLabel =
     scrubDirectToolText(input.label.trim(), vaultSecrets).slice(0, 200) || 'document'
+  const safeUrl = (() => {
+    if (!input.url?.trim()) {
+      return undefined
+    }
+    try {
+      const parsed = new URL(input.url.trim())
+      if ((parsed.protocol === 'http:' || parsed.protocol === 'https:') && !parsed.username && !parsed.password) {
+        return scrubDirectToolText(parsed.toString(), vaultSecrets).slice(0, 1_024)
+      }
+    } catch {
+      return undefined
+    }
+    return undefined
+  })()
   const source: PelagoArtifactSource = {
     sourceId: `src_${randomUUID().slice(0, 8)}`,
     kind: input.kind,
@@ -87,6 +103,10 @@ export function buildSanitizedSource(
     ...(input.workspacePath ? { workspacePath: input.workspacePath } : {}),
     ...(input.absolutePath ? { absolutePath: input.absolutePath } : {}),
     ...(input.worktreeId ? { worktreeId: input.worktreeId } : {}),
+    ...(safeUrl ? { url: safeUrl } : {}),
+    ...(typeof input.fetchedAt === 'number' && Number.isFinite(input.fetchedAt)
+      ? { fetchedAt: input.fetchedAt }
+      : {}),
     ...(input.mediaType ? { mediaType: input.mediaType } : {}),
     ...(input.pageCount !== undefined ? { pageCount: input.pageCount } : {}),
     ...(input.rawFileSha256 ? { rawFileSha256: input.rawFileSha256 } : {}),

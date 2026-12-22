@@ -1,33 +1,15 @@
 // Accessible character-offset source highlight viewer with passage/full-doc modes and mode-aware editor jump.
 import { useEffect, useMemo, useRef, useState } from 'react'
-import {
-  AlertTriangle,
-  ChevronLeft,
-  ChevronRight,
-  Code2,
-  FileText,
-  Maximize2,
-  Minimize2
-} from 'lucide-react'
+import { AlertTriangle, ChevronLeft, ChevronRight, Code2, ExternalLink, FileText, Globe, Maximize2, Minimize2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { useTranslate } from '@/i18n/use-translate'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
-import {
-  LOCAL_EXECUTION_HOST_ID,
-  type ExecutionHostId
-} from '../../../../shared/execution-host/execution-host'
-import type {
-  PelagoArtifactProducerKind,
-  PelagoArtifactSource,
-  PelagoGroundingSpan
-} from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
+import { LOCAL_EXECUTION_HOST_ID, type ExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import type { PelagoArtifactProducerKind, PelagoArtifactSource, PelagoGroundingSpan } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { usePelagoWorkspaceTier } from '@/app-shell/appearance/pelago-experience-mode-store'
-import {
-  openEvidenceSourceInEditor,
-  type PelagoArtifactFreshnessItem
-} from './pelago-artifacts-client'
+import { openEvidenceSourceInEditor, type PelagoArtifactFreshnessItem } from './pelago-artifacts-client'
 import { detectOfficePreviewKind } from './pelago-office-preview-model'
 import { buildHighlightedSegments } from './pelago-highlight-segments'
 import { PelagoOfficeSnapshotView } from './PelagoOfficeSnapshotView'
@@ -54,6 +36,7 @@ export function PelagoSourceHighlightViewer({
   onJumpedToEditor?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const intlLocale = useIntlLocale()
   const tier = usePelagoWorkspaceTier()
   const [fullDocument, setFullDocument] = useState(false)
   const activeMarkRef = useRef<HTMLElement | null>(null)
@@ -78,8 +61,8 @@ export function PelagoSourceHighlightViewer({
 
   const fullText = source.snapshotText ?? ''
   const officeKind = useMemo(
-    () => detectOfficePreviewKind(source.mediaType, source.label),
-    [source.label, source.mediaType]
+    () => (source.kind === 'web_page' ? null : detectOfficePreviewKind(source.mediaType, source.label)),
+    [source.kind, source.label, source.mediaType]
   )
   const snapshotTruncated = fullText.length > 0 && source.charLength > fullText.length
   const fullSegments = useMemo(
@@ -101,6 +84,52 @@ export function PelagoSourceHighlightViewer({
       })
     }
   }, [effectiveActiveId, fullDocument])
+
+  const safeSourceUrlMeta = useMemo(() => {
+    if (!source.url?.trim()) {
+      return null
+    }
+    try {
+      const parsed = new URL(source.url.trim())
+      const host = parsed.hostname.replace(/^\[(.*)\]$/, '$1').toLowerCase().replace(/\.+$/, '')
+      const isPrivateHost =
+        !host ||
+        !host.includes('.') ||
+        host === 'localhost' ||
+        host.endsWith('.localhost') ||
+        host.endsWith('.local') ||
+        host.endsWith('.localdomain') ||
+        host.endsWith('.internal') ||
+        /^(?:127\.|10\.|169\.254\.|192\.168\.|0\.|172\.(?:1[6-9]|2\d|3[01])\.|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/.test(host) ||
+        host === '::1' ||
+        host.startsWith('fe80:') ||
+        host.startsWith('fc') ||
+        host.startsWith('fd')
+      if (
+        (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+        !parsed.username &&
+        !parsed.password &&
+        !isPrivateHost
+      ) {
+        return { url: parsed.toString(), host }
+      }
+    } catch {
+      return null
+    }
+    return null
+  }, [source.url])
+  const safeSourceUrl = safeSourceUrlMeta?.url ?? null
+  const isWebSource = source.kind === 'web_page' || Boolean(safeSourceUrl)
+  const fetchedAtLabel = useMemo(() => {
+    if (!isWebSource || typeof source.fetchedAt !== 'number' || !Number.isFinite(source.fetchedAt)) {
+      return null
+    }
+    try {
+      return new Date(source.fetchedAt).toLocaleString(intlLocale)
+    } catch {
+      return null
+    }
+  }, [intlLocale, isWebSource, source.fetchedAt])
 
   const canJumpToEditor = Boolean(
     source.kind === 'file' &&
@@ -143,14 +172,31 @@ export function PelagoSourceHighlightViewer({
   return (
     <div className="space-y-2 rounded-lg border border-border bg-card p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-1.5">
-          <FileText className="size-3.5 shrink-0 text-primary" aria-hidden />
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          {isWebSource ? (
+            <Globe className="size-3.5 shrink-0 text-primary" aria-hidden />
+          ) : (
+            <FileText className="size-3.5 shrink-0 text-primary" aria-hidden />
+          )}
           <span
             className="truncate font-mono text-2xs font-medium text-foreground"
-            title={source.label}
+            title={safeSourceUrl ?? source.label}
           >
             {source.label}
           </span>
+          {isWebSource ? (
+            <Badge variant="outline">{t('pelago.evidence.webSourceBadge', 'Web snapshot')}</Badge>
+          ) : null}
+          {safeSourceUrlMeta?.host ? (
+            <span className="truncate font-mono text-3xs text-muted-foreground">
+              {safeSourceUrlMeta.host}
+            </span>
+          ) : null}
+          {fetchedAtLabel ? (
+            <span className="font-mono text-3xs tabular-nums text-muted-foreground">
+              {fetchedAtLabel}
+            </span>
+          ) : null}
           {activeSpan?.pageNumber != null ? (
             <Badge variant="outline">
               <span className="font-mono tabular-nums">
@@ -221,6 +267,27 @@ export function PelagoSourceHighlightViewer({
               )}
             </Button>
           ) : null}
+          {safeSourceUrl ? (
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              onClick={() => {
+                if (typeof window !== 'undefined' && window.api?.shell?.openUrl) {
+                  void window.api.shell.openUrl(safeSourceUrl).catch(() => {
+                    toast.error(
+                      t('pelago.evidence.openWebFailed', 'Could not open webpage in browser.')
+                    )
+                  })
+                } else if (typeof window !== 'undefined') {
+                  window.open(safeSourceUrl, '_blank', 'noopener,noreferrer')
+                }
+              }}
+            >
+              <ExternalLink className="size-3" aria-hidden />
+              <span>{t('pelago.evidence.openWebSource', 'Open webpage')}</span>
+            </Button>
+          ) : null}
           {canJumpToEditor ? (
             <Button type="button" size="xs" variant="outline" onClick={handleJumpToEditor}>
               <Code2 className="size-3" aria-hidden />
@@ -257,10 +324,15 @@ export function PelagoSourceHighlightViewer({
         >
           <AlertTriangle className="size-3.5 shrink-0 text-status-warning" aria-hidden />
           <span>
-            {t(
-              'pelago.evidence.snapshotTruncated',
-              'Inline snapshot shows the first 256 KiB. Use "Locate in editor" for spans further down the file.'
-            )}
+            {canJumpToEditor
+              ? t(
+                  'pelago.evidence.snapshotTruncated',
+                  'Inline snapshot shows the first 256 KiB. Use "Locate in editor" for spans further down the file.'
+                )
+              : t(
+                  'pelago.evidence.snapshotTruncatedWeb',
+                  'Inline snapshot shows the first 256 KiB of the captured source.'
+                )}
           </span>
         </div>
       ) : null}
@@ -312,6 +384,10 @@ export function PelagoSourceHighlightViewer({
             {activeSpan.matchedText}
           </mark>
           {activeSpan.contextAfter ? <span>{`${activeSpan.contextAfter}…`}</span> : null}
+        </div>
+      ) : fullText ? (
+        <div className="rounded-md border border-border/70 bg-muted/30 p-3 font-mono text-2xs leading-relaxed whitespace-pre-wrap break-words text-foreground/85">
+          {fullText.length > 600 ? `${fullText.slice(0, 600).trimEnd()}…` : fullText}
         </div>
       ) : (
         <p className="text-2xs text-muted-foreground">

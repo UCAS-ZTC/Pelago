@@ -14,6 +14,7 @@ import {
   PelagoOrgTerminologySchema,
   type PelagoOrgTerminology
 } from './pelago-org-terminology'
+import { PELAGO_WEB_ACCESS_MAX_DOMAINS } from './pelago-web-access-policy'
 
 export const PELAGO_OPERATING_DIGEST_MODES = ['ai', 'zero_token'] as const
 export type PelagoOperatingDigestMode = (typeof PELAGO_OPERATING_DIGEST_MODES)[number]
@@ -34,6 +35,17 @@ export const ZtcSharedBotDefaultsSchema = lazyZodSchema(() =>
     linkAllLocalProjects: z.boolean().optional().catch(undefined),
     defaultGoogleEnabled: z.boolean().optional().catch(undefined),
     defaultHostMcpEnabled: z.boolean().optional().catch(undefined),
+    defaultWebAccessEnabled: z.boolean().optional().catch(undefined),
+    webAccessAllowedDomains: z
+      .array(z.string().min(1).max(255))
+      .max(PELAGO_WEB_ACCESS_MAX_DOMAINS)
+      .optional()
+      .catch(undefined),
+    webAccessBlockedDomains: z
+      .array(z.string().min(1).max(255))
+      .max(PELAGO_WEB_ACCESS_MAX_DOMAINS)
+      .optional()
+      .catch(undefined),
     defaultInheritSharedSoul: z.boolean().optional().catch(undefined),
     defaultInheritSharedMemory: z.boolean().optional().catch(undefined),
     defaultInheritSharedSkills: z.boolean().optional().catch(undefined),
@@ -54,6 +66,9 @@ export const DEFAULT_ZTC_SHARED_BOT_DEFAULTS: Required<
     | 'linkAllLocalProjects'
     | 'defaultGoogleEnabled'
     | 'defaultHostMcpEnabled'
+    | 'defaultWebAccessEnabled'
+    | 'webAccessAllowedDomains'
+    | 'webAccessBlockedDomains'
     | 'defaultInheritSharedSoul'
     | 'defaultInheritSharedMemory'
     | 'defaultInheritSharedSkills'
@@ -73,6 +88,9 @@ export const DEFAULT_ZTC_SHARED_BOT_DEFAULTS: Required<
   linkAllLocalProjects: false,
   defaultGoogleEnabled: true,
   defaultHostMcpEnabled: true,
+  defaultWebAccessEnabled: true,
+  webAccessAllowedDomains: [],
+  webAccessBlockedDomains: [],
   defaultInheritSharedSoul: true,
   defaultInheritSharedMemory: true,
   defaultInheritSharedSkills: true,
@@ -99,6 +117,15 @@ export const ZtcSharedBotDefaultsInputSchema = lazyZodSchema(() =>
     linkAllLocalProjects: z.boolean().optional(),
     defaultGoogleEnabled: z.boolean().optional(),
     defaultHostMcpEnabled: z.boolean().optional(),
+    defaultWebAccessEnabled: z.boolean().optional(),
+    webAccessAllowedDomains: z
+      .array(z.string().min(1).max(255))
+      .max(PELAGO_WEB_ACCESS_MAX_DOMAINS)
+      .optional(),
+    webAccessBlockedDomains: z
+      .array(z.string().min(1).max(255))
+      .max(PELAGO_WEB_ACCESS_MAX_DOMAINS)
+      .optional(),
     defaultInheritSharedSoul: z.boolean().optional(),
     defaultInheritSharedMemory: z.boolean().optional(),
     defaultInheritSharedSkills: z.boolean().optional(),

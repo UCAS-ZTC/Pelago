@@ -3,6 +3,7 @@ import { redactSecretLike } from '../../shared/crash-reporting/crash-report-reda
 import type { ImBridgeChannelId } from '../../shared/im-bridge/im-bridge-schemas'
 import { sliceAtCodeUnitLimit } from '../../shared/text/surrogate-safe-text-slice'
 import { buildFeishuCard20, type FeishuCardTemplate } from './feishu-card-builder'
+import { sanitizeImInlineText } from './im-bridge-command-format'
 import type { FeishuRestClient } from './feishu-rest-client'
 import type { FeishuCardActionResponse } from './feishu-ws-client'
 import { toJsonRecord } from './feishu-ws-frame-reassembler'
@@ -20,7 +21,7 @@ import type {
 
 export const TELEGRAM_IM_BOT_COMMANDS: readonly TelegramBotCommand[] = [
   { command: 'status', description: 'Show company employees & pending approvals' },
-  { command: 'briefing', description: 'Zero-token 24h or 7d operating briefing' },
+  { command: 'briefing', description: 'AI executive briefing or fast 24h/7d operating digest' },
   { command: 'approvals', description: 'List & re-send pending approval cards' },
   { command: 'to', description: 'Switch default target employee' },
   { command: 'stop', description: 'Cancel active turn on target employee' },
@@ -179,7 +180,8 @@ export async function deliverImTextOrMarkdown(
   if (!clients.telegram) {
     return null
   }
-  const body = input.title ? `**${input.title}**\n\n${input.text}` : input.text
+  const safeTitle = input.title ? sanitizeImInlineText(input.title, 120) : ''
+  const body = safeTitle ? `**${safeTitle}**\n\n${input.text}` : input.text
   const replyNum =
     input.replyToMessageId && /^\d+$/.test(input.replyToMessageId)
       ? Number.parseInt(input.replyToMessageId, 10)

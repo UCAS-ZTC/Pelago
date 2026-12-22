@@ -97,6 +97,12 @@ export function vaultAuditActionLabel(
       return t('pelago.vault.audit.copied', 'Copied')
     case 'acl_changed':
       return t('pelago.vault.audit.aclChanged', 'Access updated')
+    case 'proxy_used':
+      return t('pelago.vault.audit.proxyUsed', 'Proxy call')
+    case 'proxy_denied':
+      return t('pelago.vault.audit.proxyDenied', 'Proxy blocked')
+    case 'mcp_injected':
+      return t('pelago.vault.audit.mcpInjected', 'MCP injected')
   }
 }
 
@@ -146,6 +152,61 @@ export function formatVaultAuditDetail(
             ? t('pelago.vault.auditVisBots', 'Employees')
             : vis
     return t('pelago.vault.auditDetailVisibility', 'Access: {{value}}', { value: visLabel })
+  }
+  if (raw.startsWith('pruned_dept=')) {
+    return t('pelago.vault.auditPrunedDept', 'Removed deleted department access')
+  }
+  if (raw.startsWith('pruned_bot=')) {
+    return t('pelago.vault.auditPrunedBot', 'Removed deleted employee access')
+  }
+  if (raw.includes('host=') || raw.includes('mcp=') || raw.includes('reason=') || raw.includes('method=')) {
+    const kv = new Map<string, string>()
+    for (const part of raw.split(/\s+/)) {
+      const eq = part.indexOf('=')
+      if (eq > 0) {
+        kv.set(part.slice(0, eq), part.slice(eq + 1))
+      }
+    }
+    const mcp = kv.get('mcp')
+    const host = kv.get('host')
+    const method = kv.get('method')
+    const status = kv.get('status')
+    const reason = kv.get('reason')
+    const segments: string[] = []
+    if (mcp) {
+      segments.push(`MCP ${mcp}`)
+    }
+    if (method && host) {
+      segments.push(`${method} ${host}`)
+    } else if (method) {
+      segments.push(method)
+    } else if (host) {
+      segments.push(host)
+    }
+    if (status) {
+      segments.push(`HTTP ${status}`)
+    }
+    if (reason) {
+      const reasonMap: Record<string, string> = {
+        unauthorized: t('pelago.vault.auditReasonRevoked', 'Unauthorized / revoked'),
+        post_approval_revoked: t('pelago.vault.auditReasonRevoked', 'Unauthorized / revoked'),
+        precheck_denied: t('pelago.vault.auditReasonPrecheck', 'Blocked by pre-execution policy'),
+        blocked_or_failed: t('pelago.vault.auditReasonFailed', 'Blocked or request failed'),
+        read_only: t('pelago.vault.auditReasonReadOnly', 'Read-only policy'),
+        host_not_allowed: t('pelago.vault.auditReasonHost', 'Host not allowed'),
+        proxy_disabled: t('pelago.vault.auditReasonProxyOff', 'Proxy disabled'),
+        missing_secret: t('pelago.vault.auditReasonMissingSecret', 'Secret field empty'),
+        unavailable: t('pelago.vault.auditReasonUnavailable', 'Vault locked')
+      }
+      segments.push(
+        reason.startsWith('revoked_')
+          ? t('pelago.vault.auditReasonRevoked', 'Unauthorized / revoked')
+          : (reasonMap[reason] ?? reason)
+      )
+    }
+    if (segments.length > 0) {
+      return segments.join(' · ')
+    }
   }
   return raw
 }

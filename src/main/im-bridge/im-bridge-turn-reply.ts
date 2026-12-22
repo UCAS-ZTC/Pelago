@@ -5,6 +5,7 @@ import type {
   AgentJournalRenderItem,
   AgentJournalSubmission
 } from '../../shared/agent-session/journal/agent-session-journal-types'
+import type { NativeChatBlock } from '../../shared/native-chat/native-chat-types'
 import { createStructuredAgentSessionOperationId } from '../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
 import { structuredAgentSessionTurnReply } from '../../shared/agent-session/requests/structured-agent-session-turn-reply'
 import type { AgentSessionTurnCompletion } from '../../shared/agent-session/view/agent-session-turn-completion-wire'
@@ -18,6 +19,8 @@ import {
   endedChatTurnRow,
   readEndedChatTurnOpener
 } from '../external-conversations/external-conversation-turn-opener'
+import type { JournalItemFilter } from '../native-chat/agent-session-journal/journal-reads'
+import type { JournalItemLinkageVisitor } from '../native-chat/agent-session-journal/journal-store-contracts'
 import { scrubDirectToolText } from '../pelago-direct/pelago-direct-output-sanitizer'
 import {
   sendAgentTurn,
@@ -41,6 +44,8 @@ export type ImTurnJournalReader = {
   canonicalItemIds?: (
     itemIds: readonly string[]
   ) => Promise<readonly { itemId: string; canonicalItemId: string }[]>
+  newestTurn?: () => Promise<{ turnId?: string; itemId?: string; state?: string; outcome?: string; steered?: boolean } | null>
+  visitItems?: (filter: JournalItemFilter, visit: JournalItemLinkageVisitor) => Promise<void>
 }
 
 /** Builds a verified owner `ConnectorMessageAsker` ONLY after P2P pairing verification has succeeded. */
@@ -169,9 +174,14 @@ export function sendVerifiedOwnerConnectorTurn(input: {
   channel: ImBridgeChannelId
   botId: string
   promptText: string
+  blocks?: readonly NativeChatBlock[]
   asker: ConnectorMessageAsker
   runtimeFence: number
 }): Promise<StructuredSessionTurnOutcome> {
+  const blocks: NativeChatBlock[] =
+    input.blocks && input.blocks.length > 0
+      ? [...input.blocks]
+      : [{ type: 'text', text: input.promptText }]
   return sendAgentTurn({
     kind: 'structured-session',
     host: input.host,
@@ -182,7 +192,7 @@ export function sendVerifiedOwnerConnectorTurn(input: {
       body: {
         kind: 'message',
         role: 'user',
-        blocks: [{ type: 'text', text: input.promptText }],
+        blocks,
         origin: 'connector',
         asker: input.asker
       },
@@ -203,21 +213,19 @@ export type PendingImDelivery = {
   botId: string
   botName: string
   createdAt: number
+  lastProgressAt?: number
+  progressCount?: number
 }
 
-const PENDING_TURN_TTL_MS = 30 * 60_000
+export const PENDING_TURN_TTL_MS = 24 * 60 * 60_000
 
 export function prunePendingImDeliveries(
   map: Map<string, PendingImDelivery[]>,
-  sessionId: string
+  sessionId: string,
+  now = Date.now()
 ): PendingImDelivery[] {
-  const now = Date.now()
   const list = (map.get(sessionId) ?? []).filter((e) => now - e.createdAt < PENDING_TURN_TTL_MS)
-  if (list.length === 0) {
-    map.delete(sessionId)
-  } else {
-    map.set(sessionId, list)
-  }
+  if (list.length === 0) { map.delete(sessionId) } else { map.set(sessionId, list) }
   return list
 }
 
@@ -227,15 +235,9 @@ export function removePendingImDelivery(
   deliveryId: string
 ): void {
   const queue = map.get(sessionId)
-  if (!queue) {
-    return
-  }
+  if (!queue) { return }
   const next = queue.filter((e) => e.id !== deliveryId)
-  if (next.length === 0) {
-    map.delete(sessionId)
-  } else {
-    map.set(sessionId, next)
-  }
+  if (next.length === 0) { map.delete(sessionId) } else { map.set(sessionId, next) }
 }
 
 export type ImReplyDeliverFn = (input: {
@@ -255,7 +257,7 @@ export async function deliverCompletedImReplies(args: {
   failed: boolean
   secrets: readonly string[]
   deliverReply: ImReplyDeliverFn
-}): Promise<void> {
+}): Promise<{ deliveredIds: string[]; failedIds: string[] }> {
   const outcomes = await Promise.allSettled(
     args.entries.map((entry) =>
       args.deliverReply({
@@ -268,19 +270,22 @@ export async function deliverCompletedImReplies(args: {
       })
     )
   )
+  const deliveredIds: string[] = []
+  const failedIds: string[] = []
   for (let i = 0; i < outcomes.length; i += 1) {
     const outcome = outcomes[i]!
-    if (outcome.status !== 'rejected') {
+    const entry = args.entries[i]!
+    if (outcome.status === 'fulfilled') {
+      deliveredIds.push(entry.id)
       continue
     }
-    const entry = args.entries[i]!
     const rawReason =
       outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason)
     const safeReason = scrubDirectToolText(rawReason, args.secrets).slice(0, 200)
     console.warn(
       `[im-bridge] turn reply delivery failed (${entry.channel}/${entry.botName}): ${safeReason}`
     )
-    await args
+    const fallbackOk = await args
       .deliverReply({
         channel: entry.channel,
         dmChatId: entry.dmChatId,
@@ -290,6 +295,13 @@ export async function deliverCompletedImReplies(args: {
         failed: true,
         plainTextFallback: true
       })
-      .catch(() => undefined)
+      .then(() => true)
+      .catch(() => false)
+    if (fallbackOk) {
+      deliveredIds.push(entry.id)
+    } else {
+      failedIds.push(entry.id)
+    }
   }
+  return { deliveredIds, failedIds }
 }

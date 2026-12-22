@@ -4,39 +4,33 @@ import { writeFileDurable } from '../filesystem/durable-file-write'
 import { assertLocalWriteTargetIsRegularFile } from '../filesystem/local-file-io/local-regular-file-read'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 import {
-  buildBoundedDirectDiff,
-  buildDirectTmpWritePath,
-  MAX_DIRECT_READ_FILE_BYTES,
-  MAX_DIRECT_WRITE_FILE_BYTES,
-  readDirectPriorForWrite,
-  readDirectRegularTextFile,
-  verifyDirectTargetBeforeMutate,
-  type DirectToolDiff
+  buildBoundedDirectDiff, buildDirectTmpWritePath, MAX_DIRECT_READ_FILE_BYTES, MAX_DIRECT_WRITE_FILE_BYTES,
+  readDirectPriorForWrite, readDirectRegularTextFile, verifyDirectTargetBeforeMutate, type DirectToolDiff
 } from './pelago-direct-file-io'
-import {
-  isDocxFilePath,
-  isPdfFilePath,
-  isPptxFilePath,
-  isXlsxFilePath,
-  readGroundedDocumentFile
-} from '../pelago-grounding/pelago-document-source-parser'
+import { isDocxFilePath, isPdfFilePath, isPptxFilePath, isXlsxFilePath, readGroundedDocumentFile } from '../pelago-grounding/pelago-document-source-parser'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import { withDirectBotTokenSecret } from './pelago-direct-bot-token'
 import { isSafeSingleStructuredWorkerCommand } from './pelago-direct-bot-report-command'
-import {
-  ensureSandboxedParentDir,
-  resolveSandboxedDeletePath,
-  resolveSandboxedReadPath,
-  resolveSandboxedWritePath
-} from './pelago-direct-path-sandbox'
+import { ensureSandboxedParentDir, resolveSandboxedDeletePath, resolveSandboxedReadPath, resolveSandboxedWritePath } from './pelago-direct-path-sandbox'
+import type { NativeChatWebSearchResult } from '../../shared/native-chat/tools/native-chat-tool-identity'
+import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import type { PelagoRoutableTier } from '../../shared/ztc-bots/pelago-model-registry-schema'
 import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
+import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import type { RegisteredReadableWorkspace } from '../bots/pelago-registered-workspaces'
 import type { ModelFabricRuntimeService } from '../model-fabric/model-fabric-runtime-service'
 import { execDirectExtractGrounded } from './pelago-direct-extract-tool'
 import { execDirectGrep, execDirectListFiles } from './pelago-direct-search-tools'
 import { runDirectSandboxedShell } from './pelago-direct-shell-runner'
 import type { PelagoDirectToolName } from './pelago-direct-tool-definitions'
+import { execDirectWebFetch, execDirectWebSearch } from './pelago-direct-web-executor'
+import type { PelagoWebAuditMeta } from './pelago-direct-web-governance'
+import {
+  execDirectVaultHttpRequest,
+  execDirectVaultListCredentials
+} from './pelago-direct-vault-executor'
+import type { PelagoVaultProxyAuditMeta } from './pelago-direct-vault-governance'
+import type { VaultProxyCallerScope } from '../bots/pelago-vault/pelago-credential-vault-store'
 
 export type { DirectToolDiff }
 
@@ -44,13 +38,19 @@ export type DirectToolExecutionOutput = {
   text: string
   isError: boolean
   diff?: DirectToolDiff
+  webSearchResults?: NativeChatWebSearchResult[]
+  untrustedSourceLabel?: string
+  webAuditMeta?: PelagoWebAuditMeta
+  vaultAuditMeta?: PelagoVaultProxyAuditMeta
 }
 
 export type DirectToolRunContext = {
   launchDirectory: string
   sessionId: string
   botId?: string
+  actsForOwner?: boolean
   isStructuredWorkerSession?: boolean
+  governancePolicy?: PelagoGovernancePolicy
   worktreeId?: string | null
   spawnToken?: string
   botToolsToken?: string
@@ -58,11 +58,13 @@ export type DirectToolRunContext = {
   signal?: AbortSignal
   baseEnv?: Readonly<Record<string, string | undefined>>
   vaultSecrets?: readonly string[]
+  resolveCallerVaultScope?: () => Promise<VaultProxyCallerScope>
   readonlyAllowedDirs?: readonly string[]
   readonlyAllowedFiles?: readonly string[]
   writableAllowedDirs?: readonly string[]
   readonlyAllowedWorkspaces?: readonly RegisteredReadableWorkspace[]
   allowedTiers?: readonly PelagoRoutableTier[]
+  webAccessPolicy?: PelagoWebAccessPolicy
   modelFabricService?: Pick<ModelFabricRuntimeService, 'streamIr' | 'completeIrText' | 'store'>
   checkBudgetHardLocked?: () => Promise<string | null> | string | null
   saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
@@ -70,9 +72,7 @@ export type DirectToolRunContext = {
 
 function requiredString(args: Record<string, unknown>, key: string): string {
   const val = args[key]
-  if (typeof val !== 'string') {
-    throw new Error(`Missing or invalid string argument "${key}".`)
-  }
+  if (typeof val !== 'string') { throw new Error(`Missing or invalid string argument "${key}".`) }
   return val
 }
 
@@ -83,9 +83,7 @@ function optionalString(args: Record<string, unknown>, key: string): string | un
 
 function optionalPositiveInt(args: Record<string, unknown>, key: string): number | undefined {
   const val = args[key]
-  if (val === undefined) {
-    return undefined
-  }
+  if (val === undefined) { return undefined }
   if (typeof val !== 'number' || !Number.isFinite(val) || Math.floor(val) < 1) {
     throw new Error(`Argument "${key}" must be an integer >= 1.`)
   }
@@ -112,31 +110,16 @@ async function execReadFile(
   const start = optionalPositiveInt(args, 'start_line') ?? 1
   const requestedEnd = optionalPositiveInt(args, 'end_line')
   if (requestedEnd !== undefined && requestedEnd < start) {
-    return {
-      text: `read_file failed: end_line (${requestedEnd}) cannot be less than start_line (${start}).`,
-      isError: true
-    }
+    return { text: `read_file failed: end_line (${requestedEnd}) cannot be less than start_line (${start}).`, isError: true }
   }
-  if (content.length === 0) {
-    return { text: `File: ${displayPath} (empty file, 0 lines)`, isError: false }
-  }
+  if (content.length === 0) { return { text: `File: ${displayPath} (empty file, 0 lines)`, isError: false } }
   const lines = content.split(/\r?\n/)
   const total = lines.length
   const end = Math.min(total, requestedEnd ?? total)
-  if (start > total) {
-    return {
-      text: `${displayPath}: start_line ${start} is beyond EOF (${total} lines).`,
-      isError: false
-    }
-  }
+  if (start > total) { return { text: `${displayPath}: start_line ${start} is beyond EOF (${total} lines).`, isError: false } }
   const numbered: string[] = []
-  for (let i = start; i <= end; i += 1) {
-    numbered.push(`${i}: ${lines[i - 1] ?? ''}`)
-  }
-  return {
-    text: `File: ${displayPath} (lines ${start}-${end} of ${total})\n${numbered.join('\n')}`,
-    isError: false
-  }
+  for (let i = start; i <= end; i += 1) { numbered.push(`${i}: ${lines[i - 1] ?? ''}`) }
+  return { text: `File: ${displayPath} (lines ${start}-${end} of ${total})\n${numbered.join('\n')}`, isError: false }
 }
 
 async function execWriteFile(
@@ -260,6 +243,15 @@ export async function executeDirectSandboxedTool(
   const scrubOut = (out: DirectToolExecutionOutput): DirectToolExecutionOutput => ({
     ...out,
     text: scrubDirectToolText(out.text, secrets),
+    ...(out.webSearchResults
+      ? {
+          webSearchResults: out.webSearchResults.map((r) => ({
+            ...r,
+            ...(r.title ? { title: scrubDirectToolText(r.title, secrets) } : {}),
+            url: scrubDirectToolText(r.url, secrets)
+          }))
+        }
+      : {}),
     ...(out.diff
       ? { diff: { path: scrubDirectToolText(out.diff.path, secrets), patch: scrubDirectToolText(out.diff.patch, secrets) } }
       : {})
@@ -283,6 +275,14 @@ export async function executeDirectSandboxedTool(
         return scrubOut(await execDeleteFile(args, ctx))
       case 'extract_grounded':
         return scrubOut(await execDirectExtractGrounded(args, ctx))
+      case 'web_search':
+        return scrubOut(await execDirectWebSearch(args, ctx, secrets))
+      case 'web_fetch':
+        return scrubOut(await execDirectWebFetch(args, ctx, secrets))
+      case 'vault_list_credentials':
+        return scrubOut(await execDirectVaultListCredentials(ctx, secrets))
+      case 'vault_http_request':
+        return scrubOut(await execDirectVaultHttpRequest(args, ctx, secrets))
       case 'run_shell': {
         const command = requiredString(args, 'command')
         // Strip ambient Pelago RPC/CLI auth from non-orchestration shell commands inside isolated workers

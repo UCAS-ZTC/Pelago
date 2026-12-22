@@ -6,7 +6,6 @@ import {
   type ImBridgeConfigFile,
   type ImBridgeConnectionState
 } from '../../shared/im-bridge/im-bridge-schemas'
-import type { FeishuCardTemplate } from './feishu-card-builder'
 import { FeishuRestClient } from './feishu-rest-client'
 import { FeishuWsClient } from './feishu-ws-client'
 import type { ImCallbackTapOutcome } from './im-bridge-approval-sync'
@@ -26,7 +25,10 @@ import {
   parseTelegramInboundMessage,
   type ImInboundMessage
 } from './im-bridge-inbound-types'
-import type { ImRenderedCardPayload } from './im-bridge-prompt-cards'
+import {
+  deliverImMediaAttachment,
+  downloadImInboundAttachment
+} from './im-bridge-media-delivery'
 import { createImUpstreamFetch } from './im-bridge-proxy-fetch'
 import type { TelegramOffsetStore } from './im-bridge-state-store'
 import { TelegramBotClient } from './telegram-bot-client'
@@ -262,34 +264,17 @@ export class ImBridgeChannelTransports {
     this.telegram?.notifyHostWake()
   }
 
-  sendTextOrMarkdown(input: {
-    channel: ImBridgeChannelId
-    dmChatId: string
-    replyToMessageId?: string
-    title?: string
-    text: string
-    markdown?: boolean
-    template?: FeishuCardTemplate
-  }): Promise<string | null> {
-    return deliverImTextOrMarkdown(this.activeClients(), input)
-  }
+  sendTextOrMarkdown = (
+    input: Parameters<typeof deliverImTextOrMarkdown>[1]
+  ): Promise<string | null> => deliverImTextOrMarkdown(this.activeClients(), input)
 
-  sendApprovalCard(input: {
-    channel: ImBridgeChannelId
-    dmChatId: string
-    card: ImRenderedCardPayload
-  }): Promise<string | null> {
-    return deliverImApprovalCard(this.activeClients(), input)
-  }
+  sendApprovalCard = (
+    input: Parameters<typeof deliverImApprovalCard>[1]
+  ): Promise<string | null> => deliverImApprovalCard(this.activeClients(), input)
 
-  updateApprovalCard(input: {
-    channel: ImBridgeChannelId
-    dmChatId: string
-    messageId: string
-    card: ImRenderedCardPayload
-  }): Promise<void> {
-    return patchImApprovalCard(this.activeClients(), input)
-  }
+  updateApprovalCard = (
+    input: Parameters<typeof patchImApprovalCard>[1]
+  ): Promise<void> => patchImApprovalCard(this.activeClients(), input)
 
   deliverNotice(input: {
     channel: ImBridgeChannelId
@@ -307,4 +292,14 @@ export class ImBridgeChannelTransports {
       template: feishuTemplateForSeverity(input.severity)
     })
   }
+
+  downloadAttachment = (
+    input: Parameters<typeof downloadImInboundAttachment>[1]
+  ): ReturnType<typeof downloadImInboundAttachment> =>
+    downloadImInboundAttachment(this.activeClients(), input)
+
+  sendMedia = (
+    input: Parameters<typeof deliverImMediaAttachment>[1]
+  ): ReturnType<typeof deliverImMediaAttachment> =>
+    deliverImMediaAttachment(this.activeClients(), input)
 }

@@ -267,7 +267,8 @@ export async function generatePelagoOperatingDigestOnHost(
         ? formatDigestFallbackNote(locale, fallbackReason)
         : null,
     pendingProposals: snapshot.pendingProposals,
-    secrets: snapshot.secrets
+    secrets: snapshot.secrets,
+    locale
   })
 
   return {

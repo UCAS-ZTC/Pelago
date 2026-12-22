@@ -245,6 +245,8 @@ export type ImBridgeChannelRuntimeStatus = {
   botIdentity?: string
   pairedOwner: ImBridgeOwnerBinding | null
   activePairing: { expiresAt: number; attemptsRemaining: number } | null
+  pendingReplyCount?: number
+  pendingPromptCount?: number
 }
 
 export type ImBridgeSnapshot = {
@@ -252,6 +254,7 @@ export type ImBridgeSnapshot = {
   telegram: ImBridgeChannelPublicConfig<TelegramChannelStoredConfig>
   statuses: Record<ImBridgeChannelId, ImBridgeChannelRuntimeStatus>
   vaultProtected: boolean
+  durableStoreReady?: boolean
   recoveredFromBackup: boolean
   recoveryReason?: string
 }

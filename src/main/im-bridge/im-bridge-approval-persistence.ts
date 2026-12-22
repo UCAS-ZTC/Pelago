@@ -32,7 +32,7 @@ export function createImApprovalPersistenceController(args: {
       hydratePromise = Promise.resolve()
       return hydratePromise
     }
-    hydratePromise = store
+    const p = store
       .load()
       .then((snap) => {
         if (args.isDisposed()) {
@@ -49,8 +49,13 @@ export function createImApprovalPersistenceController(args: {
           }
         }
       })
-      .catch(() => undefined)
-    return hydratePromise
+      .catch(() => {
+        if (hydratePromise === p) {
+          hydratePromise = null
+        }
+      })
+    hydratePromise = p
+    return p
   }
 
   const enqueuePersist = (): void => {
@@ -179,6 +184,28 @@ export function resolveClosedSessionApprovalCards(
   for (const key of Array.from(tracked.keys())) {
     if (key.startsWith(prefix)) {
       void markResolved(key, 'Session closed.').catch(() => undefined)
+    }
+  }
+}
+
+/** Reconciles hydrated `gov:*` cards after desktop restart against currently pending proposals. */
+export async function reconcileHydratedGovernanceCards(args: {
+  tracked: ReadonlyMap<string, TrackedImApprovalRecord>
+  listPendingProposals: () => Promise<readonly PelagoGovernanceProposalRecord[]>
+  markResolved: (key: string, banner: string) => Promise<unknown>
+}): Promise<void> {
+  const govKeys = Array.from(args.tracked.keys()).filter((k) => k.startsWith('gov:'))
+  if (govKeys.length === 0) {
+    return
+  }
+  const pending = await args.listPendingProposals().catch(() => null)
+  if (!pending) {
+    return
+  }
+  const liveIds = new Set(pending.map((p) => `gov:${p.proposalId}`))
+  for (const key of govKeys) {
+    if (!liveIds.has(key)) {
+      await args.markResolved(key, 'Resolved or expired during desktop restart.').catch(() => undefined)
     }
   }
 }

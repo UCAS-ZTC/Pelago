@@ -144,6 +144,9 @@ export async function executeImApprovalCallback(input: {
     }
   }
 
+  if (entry.targetKind !== 'inline_approval' && entry.targetKind !== 'inline_question') {
+    return { ok: false, toastType: 'warning', toastText: 'Unsupported action.' }
+  }
   const host = getHost()
   if (!host) {
     return { ok: false, toastType: 'error', toastText: 'Session host is not active.' }

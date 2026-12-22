@@ -182,8 +182,10 @@ export async function rollbackPelagoAuditRecordWithDetail(
       }
       case 'exec.shell':
       case 'exec.mcp_tool':
+      case 'exec.web_access':
+      case 'exec.vault_proxy':
         throw new InvalidArgumentError(
-          'External terminal commands and MCP tool actions are irreversible and cannot be automatically rolled back.'
+          'External terminal commands, MCP tools, outbound web requests, and controlled vault proxy calls are irreversible and cannot be automatically rolled back.'
         )
     }
 

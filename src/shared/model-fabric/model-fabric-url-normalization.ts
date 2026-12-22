@@ -56,10 +56,10 @@ export function isExplicitLoopbackHost(hostname: string): boolean {
 /** Rejects `*.localhost` (WebKit DNS hazard), `localhost.`, and well-known cloud metadata hostnames. */
 export function isForbiddenHostLabel(hostname: string): boolean {
   const unbracketed = hostname.replace(/^\[(.*)\]$/, '$1').toLowerCase()
-  if (unbracketed === 'localhost.') {
+  const bare = trimTrailingDots(unbracketed)
+  if (bare === 'localhost' && unbracketed !== 'localhost') {
     return true
   }
-  const bare = trimTrailingDots(unbracketed)
   return (
     bare.endsWith('.localhost') ||
     bare === 'metadata.google.internal' ||

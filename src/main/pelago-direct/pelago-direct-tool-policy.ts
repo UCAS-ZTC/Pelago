@@ -21,11 +21,15 @@ import {
   type PelagoDirectInteractionMode,
   type PelagoDirectPermissionMode
 } from './pelago-direct-tool-definitions'
+import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import {
   isSafeIsolatedWorkerCheckCommand,
   isSafeSingleGovernedBotCommand,
   isSafeSingleStructuredWorkerCommand
 } from './pelago-direct-bot-report-command'
+import { PELAGO_DIRECT_WEB_TOOLS } from './pelago-direct-web-tool-defs'
+import { PELAGO_DIRECT_VAULT_TOOLS } from './pelago-direct-vault-tool-defs'
+import { classifyWebAndVaultDirectToolPolicy } from './pelago-direct-vault-governance'
 
 export {
   isSafeIsolatedWorkerCheckCommand,
@@ -57,7 +61,9 @@ export function toolsForDirectMode(
   readOnlyMode: ReadOnlySessionMode | null,
   interactionMode: PelagoDirectInteractionMode,
   mcpTools: readonly PelagoDirectMcpToolMeta[] = [],
-  collabTools: readonly ModelFabricIrTool[] = []
+  collabTools: readonly ModelFabricIrTool[] = [],
+  webAccessEnabled = true,
+  vaultProxyEnabled = false
 ): readonly ModelFabricIrTool[] {
   if (readOnlyMode === 'reply-only') {
     return []
@@ -67,15 +73,23 @@ export function toolsForDirectMode(
       (t) => STRICT_READ_ONLY_TOOLS.has(t.name) || t.name === 'run_shell'
     )
   }
-  // Plan mode is strictly local read-only planning; untrusted MCP tool annotations never bypass it.
+  const webTools = webAccessEnabled ? PELAGO_DIRECT_WEB_TOOLS : []
+  const vaultTools = vaultProxyEnabled ? PELAGO_DIRECT_VAULT_TOOLS : []
+  // Plan mode is strictly read-only planning; untrusted MCP tool annotations never bypass it.
   if (interactionMode === 'plan') {
     const base = PELAGO_DIRECT_TOOLS.filter(
       (t) => READ_ONLY_TOOLS.has(t.name) || t.name === 'ask_user_question'
     )
     const roCollab = collabTools.filter((t) => isReadOnlyDirectCollabToolName(t.name))
-    return roCollab.length > 0 ? [...base, ...roCollab] : base
+    const roVault = vaultTools.filter((t) => t.name === 'vault_list_credentials')
+    return [...base, ...webTools, ...roVault, ...roCollab]
   }
-  const extra: ModelFabricIrTool[] = [...collabTools, ...mcpTools.map((t) => t.irTool)]
+  const extra: ModelFabricIrTool[] = [
+    ...webTools,
+    ...vaultTools,
+    ...collabTools,
+    ...mcpTools.map((t) => t.irTool)
+  ]
   return extra.length > 0 ? [...PELAGO_DIRECT_TOOLS, ...extra] : PELAGO_DIRECT_TOOLS
 }
 
@@ -111,12 +125,20 @@ export function classifyDirectToolPolicy(
     isBotSession?: boolean
     isStructuredWorkerSession?: boolean
     actsForOwner?: boolean
+    vaultProxyEnabled?: boolean
     hasCollabServices?: boolean
     isAuthorizedSharedDeliverableWrite?: boolean
+    webAccessPolicy?: PelagoWebAccessPolicy
   }
 ): DirectToolPolicyVerdict {
   const mcpMeta = ctx.mcpToolMeta?.get(toolName)
   if (mcpMeta) {
+    if (ctx.actsForOwner === false) {
+      return {
+        decision: 'deny',
+        reason: `MCP tool "${mcpMeta.serverName}/${mcpMeta.displayToolName}" is blocked on external/untrusted triggers (requires verified owner provenance).`
+      }
+    }
     if (ctx.readOnlyMode === 'reply-only') {
       return { decision: 'deny', reason: REPLY_ONLY_REFUSAL }
     }
@@ -201,6 +223,10 @@ export function classifyDirectToolPolicy(
       return { decision: 'allow' }
     }
     return { decision: 'deny', reason: LOOK_AROUND_REFUSAL }
+  }
+  const webOrVaultVerdict = classifyWebAndVaultDirectToolPolicy(toolName, args, ctx)
+  if (webOrVaultVerdict) {
+    return webOrVaultVerdict
   }
   if (READ_ONLY_TOOLS.has(toolName) || toolName === 'ask_user_question') {
     return { decision: 'allow' }

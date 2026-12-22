@@ -29,6 +29,8 @@ import {
   revealPelagoVaultSecret,
   vaultCategoryLabel
 } from './pelago-credential-vault-client'
+import { formatPelagoVaultError } from './pelago-credential-vault-errors'
+import { PelagoCredentialVaultProxyStrip } from './PelagoCredentialVaultProxyFields'
 import type { ZtcSharedRuntimeTarget } from './ztc-shared-bot-client'
 
 const REVEAL_AUTO_HIDE_MS = 15_000
@@ -126,9 +128,7 @@ export function PelagoCredentialVaultEntryCard({
     } catch (err) {
       if (mountedRef.current) {
         toast.error(
-          err instanceof Error
-            ? err.message
-            : t('pelago.vault.revealFailed', 'Could not decrypt entry.')
+          formatPelagoVaultError(err, t, t('pelago.vault.revealFailed', 'Could not decrypt entry.'))
         )
       }
     } finally {
@@ -172,9 +172,7 @@ export function PelagoCredentialVaultEntryCard({
       }
     } catch (err) {
       if (mountedRef.current) {
-        toast.error(
-          err instanceof Error ? err.message : t('pelago.vault.copyFailed', 'Copy failed.')
-        )
+        toast.error(formatPelagoVaultError(err, t, t('pelago.vault.copyFailed', 'Copy failed.')))
       }
     } finally {
       if (mountedRef.current) {
@@ -191,57 +189,57 @@ export function PelagoCredentialVaultEntryCard({
     }
     void navigator.clipboard
       .writeText(entry.loginIdentifier)
-      .then(() => {
-        toast.success(t('pelago.vault.loginCopied', 'Account ID copied.'))
-      })
-      .catch(() => {
-        toast.error(t('pelago.vault.copyFailed', 'Copy failed.'))
-      })
+      .then(() => toast.success(t('pelago.vault.loginCopied', 'Account ID copied.')))
+      .catch(() => toast.error(t('pelago.vault.copyFailed', 'Copy failed.')))
   }
 
   const handleConfirmDelete = async () => {
     hideNow()
     setBusy(true)
-    try {
-      await onDelete(entry)
-    } finally {
-      if (mountedRef.current) {
-        setBusy(false)
-      }
-    }
+    try { await onDelete(entry) } finally { if (mountedRef.current) { setBusy(false) } }
   }
 
   const formatAclNames = (ids: readonly string[], nameMap: ReadonlyMap<string, string>) => {
     const shown = ids.slice(0, 2).map((id) => nameMap.get(id) ?? id)
-    const extra = ids.length - shown.length
-    return extra > 0 ? `${shown.join(', ')} +${extra}` : shown.join(', ')
+    return ids.length > shown.length ? `${shown.join(', ')} +${ids.length - shown.length}` : shown.join(', ')
   }
 
   const hasAnySecret = entry.hasSecret || entry.hasSecondarySecret || entry.hasRecoveryNotes
   const hasAuthorizedTargets =
     (entry.visibility === 'departments' && entry.authorizedDepartmentIds.length > 0) ||
     (entry.visibility === 'bots' && entry.authorizedBotIds.length > 0)
+  const hasProxyEnabled = Boolean(entry.proxy?.enabled && entry.proxy.allowedHosts.length > 0)
   const aclText =
     entry.visibility === 'departments' && entry.authorizedDepartmentIds.length > 0
-      ? t('pelago.vault.aclDepts', 'Meta only · {{names}}', {
-          names: formatAclNames(entry.authorizedDepartmentIds, deptNameById)
-        })
-      : entry.visibility === 'bots' && entry.authorizedBotIds.length > 0
-        ? t('pelago.vault.aclBots', 'Meta only · {{names}}', {
-            names: formatAclNames(entry.authorizedBotIds, botNameById)
+      ? hasProxyEnabled
+        ? t('pelago.vault.aclDeptsProxy', 'Proxy · {{names}}', {
+            names: formatAclNames(entry.authorizedDepartmentIds, deptNameById)
           })
+        : t('pelago.vault.aclDepts', 'Meta only · {{names}}', {
+            names: formatAclNames(entry.authorizedDepartmentIds, deptNameById)
+          })
+      : entry.visibility === 'bots' && entry.authorizedBotIds.length > 0
+        ? hasProxyEnabled
+          ? t('pelago.vault.aclBotsProxy', 'Proxy · {{names}}', {
+              names: formatAclNames(entry.authorizedBotIds, botNameById)
+            })
+          : t('pelago.vault.aclBots', 'Meta only · {{names}}', {
+              names: formatAclNames(entry.authorizedBotIds, botNameById)
+            })
         : t('pelago.vault.aclOwnerOnly', 'Private (Owner only)')
 
   return (
-    <div className="flex flex-col gap-2.5 rounded-xl border border-border bg-card p-3.5 shadow-2xs">
-      <div className="flex items-start justify-between gap-2">
+    <div className="flex min-w-0 flex-col gap-2.5 rounded-xl border border-border bg-card p-3.5 shadow-2xs">
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary/10">
             <CategoryIcon category={entry.category} />
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="truncate text-xs font-semibold text-foreground">{entry.label}</span>
+              <span className="min-w-0 max-w-full truncate text-xs font-semibold text-foreground" title={entry.label}>
+                {entry.label}
+              </span>
               <Badge variant="secondary">{vaultCategoryLabel(entry.category, t)}</Badge>
               <Badge variant="outline" className="max-w-full">
                 {!hasAuthorizedTargets ? (
@@ -253,7 +251,7 @@ export function PelagoCredentialVaultEntryCard({
               </Badge>
             </div>
             <div className="mt-0.5 flex flex-wrap items-center gap-2 text-2xs text-muted-foreground">
-              <span>{entry.serviceName}</span>
+              <span className="min-w-0 max-w-full truncate">{entry.serviceName}</span>
               <span>·</span>
               <button
                 type="button"
@@ -326,8 +324,10 @@ export function PelagoCredentialVaultEntryCard({
       </div>
 
       {entry.notesNonSecret ? (
-        <p className="text-2xs text-muted-foreground">{entry.notesNonSecret}</p>
+        <p className="break-words text-2xs text-muted-foreground">{entry.notesNonSecret}</p>
       ) : null}
+
+      <PelagoCredentialVaultProxyStrip entry={entry} />
 
       {hasAnySecret ? (
         <div className="flex flex-col gap-2 rounded-lg border border-border/70 bg-muted/25 px-3 py-2">
@@ -397,7 +397,7 @@ export function PelagoCredentialVaultEntryCard({
                 ] as const
               ).map(([val, lbl]) =>
                 val ? (
-                  <div key={lbl} className="break-words">
+                  <div key={lbl} className="break-all">
                     <span className="text-muted-foreground">{lbl}: </span>
                     {val}
                   </div>

@@ -6,14 +6,19 @@ import type {
 import type { PelagoGovernanceProposalRecord } from '../../shared/ztc-bots/pelago-governance-contract'
 import type { PelagoProposalLifecycleEvent } from '../bots/pelago-org/pelago-org-host'
 import type { DecidePelagoProposalResult } from '../bots/pelago-org/pelago-proposal-decision'
+import type { ImBridgeDbRemote } from './im-bridge-sqlite-ops'
 import type {
   ImApprovalSyncHost,
   ImCallbackTapOutcome,
   ImMarkResolvedOptions
 } from './im-bridge-approval-executor'
 import type { ImBridgeCallbackRegistry, StoredImCallbackEntry } from './im-bridge-callback-registry'
-import { buildGovernanceProposalCard, type ImRenderedCardPayload } from './im-bridge-prompt-cards'
+import { refreshGovernanceCardsInPlace } from './im-bridge-governance-cards'
+import type { ImBridgeLocale } from './im-bridge-i18n'
+import type { ImRenderedCardPayload } from './im-bridge-prompt-cards'
 import type { ImBridgeApprovalStateStore } from './im-bridge-state-store'
+
+export { makeGovernanceCardForOwner, refreshGovernanceCardsInPlace } from './im-bridge-governance-cards'
 
 export type ImApprovalDeliveryMessage = {
   channel: ImBridgeChannelId
@@ -56,6 +61,16 @@ export type ImApprovalSyncDeps = {
   updateApprovalCard: ImApprovalCardUpdater
   collectSecrets?: () => Promise<string[]>
   stateStore?: ImBridgeApprovalStateStore
+  db?: ImBridgeDbRemote
+  retryPipelineGateWithNote?: (args: {
+    proposalId: string
+    runId: string
+    expectedStepExecId?: string
+    note: string
+    channel: ImBridgeChannelId
+  }) => Promise<{ ok: true; message: string } | { ok: false; message: string }>
+  getLocale?: () => ImBridgeLocale
+  onPendingChanged?: () => void
 }
 
 export function buildResolvedApprovalCard(
@@ -69,36 +84,6 @@ export function buildResolvedApprovalCard(
     markdown: `${base.markdown}\n\n**Status**: ${banner}`,
     actions: []
   }
-}
-
-export function makeGovernanceCardForOwner(input: {
-  proposal: PelagoGovernanceProposalRecord
-  channel: ImBridgeChannelId
-  ownerUserId: string
-  targetKey: string
-  secrets: readonly string[]
-  callbacks: ImBridgeCallbackRegistry
-}): ImRenderedCardPayload {
-  const approveTok = input.callbacks.issue(input.channel, input.ownerUserId, {
-    targetKind: 'governance',
-    targetKey: input.targetKey,
-    proposalId: input.proposal.proposalId,
-    decision: 'approved'
-  })
-  const rejectTok = input.callbacks.issue(input.channel, input.ownerUserId, {
-    targetKind: 'governance',
-    targetKey: input.targetKey,
-    proposalId: input.proposal.proposalId,
-    decision: 'rejected'
-  })
-  return buildGovernanceProposalCard({
-    proposal: input.proposal,
-    secrets: input.secrets,
-    actions: [
-      { id: 'approve', label: 'Approve', style: 'primary', token: approveTok },
-      { id: 'reject', label: 'Reject', style: 'danger', token: rejectTok }
-    ]
-  })
 }
 
 export function recordTrackedApprovalMessage(
@@ -189,6 +174,8 @@ export async function handleImApprovalCallbackTap(input: {
     refreshGovernanceAfterError: (proposalId: string) => Promise<ImRenderedCardPayload | undefined>
   ) => Promise<ImCallbackTapOutcome>
   markResolved: (targetKey: string, banner: string) => Promise<ImRenderedCardPayload | undefined>
+  withTargetLock?: <T>(targetKey: string, fn: () => Promise<T>) => Promise<T>
+  locale?: ImBridgeLocale
 }): Promise<ImCallbackTapOutcome> {
   const config = await input.readConfig().catch(() => null)
   const chCfg = config?.[input.tap.channel]
@@ -201,95 +188,61 @@ export async function handleImApprovalCallbackTap(input: {
   ) {
     return { ok: false, toastType: 'warning', toastText: 'Unauthorized action.' }
   }
-  const consumed = input.callbacks.consume(
-    input.tap.token,
-    input.tap.channel,
-    input.tap.senderUserId
-  )
-  if (!consumed.ok) {
-    return {
-      ok: false,
-      toastType: 'warning',
-      toastText:
-        consumed.reason === 'unauthorized'
-          ? 'Unauthorized action.'
-          : 'Approval already resolved or expired.'
-    }
-  }
-  const { entry } = consumed
-  input.resolvingFromIm.add(entry.targetKey)
-  try {
-    return await input.runCallback(entry, input.tap.messageId, async (proposalId) => {
-      const pending = (await input.listPendingProposals().catch(() => [])).find(
-        (p) => p.proposalId === proposalId
-      )
-      if (!pending) {
-        return undefined
+  const peekedTargetKey = input.callbacks.exportEntries().find((e) => e.token === input.tap.token)?.targetKey
+  const runSerialized =
+    peekedTargetKey && input.withTargetLock
+      ? <T>(fn: () => Promise<T>) => input.withTargetLock!(peekedTargetKey, fn)
+      : <T>(fn: () => Promise<T>) => fn()
+  return runSerialized(async () => {
+    const consumed = input.callbacks.consume(
+      input.tap.token,
+      input.tap.channel,
+      input.tap.senderUserId
+    )
+    if (!consumed.ok) {
+      return {
+        ok: false,
+        toastType: 'warning',
+        toastText:
+          consumed.reason === 'unauthorized'
+            ? 'Unauthorized action.'
+            : 'Approval already resolved or expired.'
       }
-      const [latestCfg, secrets] = await Promise.all([input.readConfig(), input.getSecrets()])
-      return refreshGovernanceCardsInPlace({
-        proposal: pending,
-        targetKey: entry.targetKey,
-        config: latestCfg,
-        secrets,
-        callbacks: input.callbacks,
-        tracked: input.tracked,
-        updateApprovalCard: input.updateApprovalCard,
-        originChannel: entry.channel
+    }
+    const { entry } = consumed
+    input.resolvingFromIm.add(entry.targetKey)
+    try {
+      return await input.runCallback(entry, input.tap.messageId, async (proposalId) => {
+        const pending = (await input.listPendingProposals().catch(() => [])).find(
+          (p) => p.proposalId === proposalId
+        )
+        if (!pending) {
+          return undefined
+        }
+        const [latestCfg, secrets] = await Promise.all([input.readConfig(), input.getSecrets()])
+        return refreshGovernanceCardsInPlace({
+          proposal: pending,
+          targetKey: entry.targetKey,
+          config: latestCfg,
+          secrets,
+          callbacks: input.callbacks,
+          tracked: input.tracked,
+          updateApprovalCard: input.updateApprovalCard,
+          originChannel: entry.channel,
+          locale: input.locale
+        })
       })
-    })
-  } finally {
-    input.resolvingFromIm.delete(entry.targetKey)
-    if (
-      entry.targetKind !== 'governance' &&
-      input.tracked.has(entry.targetKey) &&
-      !input.knownPendingBySession.get(entry.sessionId)?.has(entry.itemId)
-    ) {
-      void input.markResolved(entry.targetKey, 'Resolved in Pelago Desktop.').catch(() => undefined)
+    } finally {
+      input.resolvingFromIm.delete(entry.targetKey)
+      if (
+        entry.targetKind !== 'governance' &&
+        entry.targetKind !== 'governance_retry_note' &&
+        entry.targetKind !== 'governance_retry_note_cancel' &&
+        input.tracked.has(entry.targetKey) &&
+        !input.knownPendingBySession.get(entry.sessionId)?.has(entry.itemId)
+      ) {
+        void input.markResolved(entry.targetKey, 'Resolved in Pelago Desktop.').catch(() => undefined)
+      }
     }
-  }
-}
-
-/** Re-issues fresh callback tokens & refreshes tracked governance cards in place after apply rollback. */
-export async function refreshGovernanceCardsInPlace(input: {
-  proposal: PelagoGovernanceProposalRecord
-  targetKey: string
-  config: ImBridgeConfigFile
-  secrets: readonly string[]
-  callbacks: ImBridgeCallbackRegistry
-  tracked: Map<string, TrackedImApprovalRecord>
-  updateApprovalCard: ImApprovalCardUpdater
-  originChannel?: ImBridgeChannelId
-}): Promise<ImRenderedCardPayload | undefined> {
-  const rec = input.tracked.get(input.targetKey)
-  if (!rec) {
-    return undefined
-  }
-  let originCard: ImRenderedCardPayload | undefined
-  for (const msg of rec.messages) {
-    const owner = input.config[msg.channel].pairedOwner
-    if (!owner || owner.dmChatId !== msg.dmChatId) {
-      continue
-    }
-    const freshCard = makeGovernanceCardForOwner({
-      proposal: input.proposal,
-      channel: msg.channel,
-      ownerUserId: owner.ownerUserId,
-      targetKey: input.targetKey,
-      secrets: input.secrets,
-      callbacks: input.callbacks
-    })
-    if (msg.channel === input.originChannel) {
-      originCard = freshCard
-    }
-    await input
-      .updateApprovalCard({
-        channel: msg.channel,
-        dmChatId: msg.dmChatId,
-        messageId: msg.messageId,
-        card: freshCard
-      })
-      .catch(() => undefined)
-  }
-  return originCard
+  })
 }

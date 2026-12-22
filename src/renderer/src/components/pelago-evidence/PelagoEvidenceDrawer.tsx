@@ -179,6 +179,7 @@ export function PelagoEvidenceSection({
   const source = artifact.sources[sourceIdx] ?? artifact.sources[0]
   const sourceSpans = scopedSpans.filter((s) => s.sourceIndex === sourceIdx)
   const sourceFreshness = freshness.find((f) => f.sourceIndex === sourceIdx)
+  const isWebSnapshotOnly = source?.kind === 'web_page' && v.totalClaims === 0
 
   return (
     <section
@@ -191,15 +192,19 @@ export function PelagoEvidenceSection({
           <span className="text-xs font-semibold text-foreground">
             {t('pelago.evidence.sectionTitle', 'Source Grounding Evidence')}
           </span>
-          <PelagoVerificationBadge
-            verdict={v.verdict}
-            groundedCount={v.groundedCount}
-            totalClaims={v.totalClaims}
-          />
+          {!isWebSnapshotOnly ? (
+            <PelagoVerificationBadge
+              verdict={v.verdict}
+              groundedCount={v.groundedCount}
+              totalClaims={v.totalClaims}
+            />
+          ) : null}
         </div>
-        <span className="font-mono text-3xs tabular-nums text-muted-foreground">
-          {`${Math.round(v.groundingRate * 100)}%`}
-        </span>
+        {!isWebSnapshotOnly ? (
+          <span className="font-mono text-3xs tabular-nums text-muted-foreground">
+            {`${Math.round(v.groundingRate * 100)}%`}
+          </span>
+        ) : null}
       </div>
 
       {source ? (
@@ -217,38 +222,42 @@ export function PelagoEvidenceSection({
         />
       ) : null}
 
-      <PelagoEvidenceFilterBar
-        filter={filter}
-        counts={baseCounts}
-        availablePages={availablePages}
-        effectiveSelectedPage={effectiveSelectedPage}
-        pagePrefix={
-          source && detectOfficePreviewKind(source.mediaType, source.label) === 'pptx' ? 'S.' : 'P.'
-        }
-        availableSheets={availableSheets}
-        effectiveSelectedSheet={effectiveSelectedSheet}
-        onSelectFilter={(id) => {
-          setFilter(id)
-          if (id === 'ungrounded') {
-            setSelectedPage(null)
-            setSelectedSheet(null)
+      {!isWebSnapshotOnly ? (
+        <PelagoEvidenceFilterBar
+          filter={filter}
+          counts={baseCounts}
+          availablePages={availablePages}
+          effectiveSelectedPage={effectiveSelectedPage}
+          pagePrefix={
+            source && source.kind !== 'web_page' && detectOfficePreviewKind(source.mediaType, source.label) === 'pptx'
+              ? 'S.'
+              : 'P.'
           }
-        }}
-        onSelectPage={(pg) => {
-          if (pg !== null && filter === 'ungrounded') {
-            setFilter('all')
-          }
-          setSelectedPage(pg)
-        }}
-        onSelectSheet={(sheet) => {
-          if (sheet !== null && filter === 'ungrounded') {
-            setFilter('all')
-          }
-          setSelectedSheet(sheet)
-        }}
-      />
+          availableSheets={availableSheets}
+          effectiveSelectedSheet={effectiveSelectedSheet}
+          onSelectFilter={(id) => {
+            setFilter(id)
+            if (id === 'ungrounded') {
+              setSelectedPage(null)
+              setSelectedSheet(null)
+            }
+          }}
+          onSelectPage={(pg) => {
+            if (pg !== null && filter === 'ungrounded') {
+              setFilter('all')
+            }
+            setSelectedPage(pg)
+          }}
+          onSelectSheet={(sheet) => {
+            if (sheet !== null && filter === 'ungrounded') {
+              setFilter('all')
+            }
+            setSelectedSheet(sheet)
+          }}
+        />
+      ) : null}
 
-      {scopedSpans.length === 0 ? (
+      {isWebSnapshotOnly ? null : scopedSpans.length === 0 ? (
         <p className="rounded-lg border border-dashed border-border bg-muted/20 p-3 text-2xs text-muted-foreground">
           {t('pelago.evidence.noMatchingSpans', 'No spans match this filter.')}
         </p>
@@ -271,13 +280,13 @@ export function PelagoEvidenceSection({
                   )}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                       <Badge variant="outline">{span.extractionClass}</Badge>
                       <Badge variant={alignmentBadgeVariant(span.alignmentStatus)}>
                         {alignmentStatusLabel(span.alignmentStatus, t)}
                       </Badge>
                     </div>
-                    <span className="font-mono text-3xs tabular-nums text-muted-foreground">
+                    <span className="min-w-0 break-all font-mono text-3xs tabular-nums text-muted-foreground">
                       {span.pageNumber != null
                         ? `${
                             detectOfficePreviewKind(
@@ -304,7 +313,7 @@ export function PelagoEvidenceSection({
                       {Object.entries(span.attributes).map(([k, val]) => (
                         <span
                           key={k}
-                          className="rounded bg-muted px-1.5 py-0.5 font-mono text-3xs text-muted-foreground"
+                          className="max-w-full break-all rounded bg-muted px-1.5 py-0.5 font-mono text-3xs text-muted-foreground"
                         >
                           {`${k}: ${String(val)}`}
                         </span>

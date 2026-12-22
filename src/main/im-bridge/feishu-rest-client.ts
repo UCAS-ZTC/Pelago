@@ -5,6 +5,15 @@ import {
   type UpstreamFetchFn
 } from '../model-fabric/model-fabric-pinned-fetch'
 import type { FeishuCard20Document } from './feishu-card-builder'
+import {
+  assertSafeFeishuPathToken,
+  downloadFeishuMessageResource,
+  sendFeishuMediaMessage,
+  uploadFeishuFile,
+  uploadFeishuImage,
+  type FeishuMediaContext,
+  type FeishuUploadFileType
+} from './feishu-rest-media'
 import { parseJsonRecord, toJsonRecord } from './feishu-ws-frame-reassembler'
 
 export {
@@ -227,9 +236,10 @@ export class FeishuRestClient {
     content: Record<string, unknown>,
     signal?: AbortSignal
   ): Promise<{ messageId: string }> {
+    const safeId = assertSafeFeishuPathToken(parentMessageId, 'parent_message_id')
     const data = await this.requestAuthed(
       'POST',
-      `/open-apis/im/v1/messages/${encodeURIComponent(parentMessageId)}/reply`,
+      `/open-apis/im/v1/messages/${encodeURIComponent(safeId)}/reply`,
       { msg_type: msgType, content: JSON.stringify(content) },
       signal
     )
@@ -242,11 +252,51 @@ export class FeishuRestClient {
     card: FeishuCard20Document | Record<string, unknown>,
     signal?: AbortSignal
   ): Promise<void> {
+    const safeId = assertSafeFeishuPathToken(messageId, 'message_id')
     await this.requestAuthed(
       'PATCH',
-      `/open-apis/im/v1/messages/${encodeURIComponent(messageId)}`,
+      `/open-apis/im/v1/messages/${encodeURIComponent(safeId)}`,
       { content: JSON.stringify(card) },
       signal
     )
   }
+
+  private mediaCtx(): FeishuMediaContext {
+    return {
+      baseUrl: this.baseUrl,
+      allowPrivateNetwork: this.allowPrivateNetwork,
+      fetchUpstream: this.fetchUpstream,
+      getTenantAccessToken: (s, f) => this.getTenantAccessToken(s, f),
+      redactSecret: (t) => this.redactSecret(t),
+      requestAuthed: (m, p, body, sig) => this.requestAuthed(m, p, body, sig)
+    }
+  }
+
+  downloadMessageResource = (input: {
+    messageId: string
+    fileKey: string
+    type: 'image' | 'file'
+    maxBytes: number
+    signal?: AbortSignal
+  }) => downloadFeishuMessageResource(this.mediaCtx(), input)
+
+  uploadImage = (input: { bytes: Uint8Array; fileName: string; contentType: string; signal?: AbortSignal }) =>
+    uploadFeishuImage(this.mediaCtx(), input)
+
+  uploadFile = (input: {
+    bytes: Uint8Array
+    fileName: string
+    contentType: string
+    fileType?: FeishuUploadFileType
+    signal?: AbortSignal
+  }) => uploadFeishuFile(this.mediaCtx(), input)
+
+  sendMediaMessage = (input: {
+    receiveId: string
+    msgType: 'image' | 'file'
+    key: string
+    replyToMessageId?: string
+    receiveIdType?: 'chat_id' | 'open_id'
+    signal?: AbortSignal
+  }) => sendFeishuMediaMessage(this.mediaCtx(), input)
 }

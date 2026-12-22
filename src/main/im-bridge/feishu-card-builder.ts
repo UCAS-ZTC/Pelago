@@ -42,26 +42,32 @@ function assembleCard20(params: {
 }): FeishuCard20Document {
   const elements: Record<string, unknown>[] = [{ tag: 'markdown', content: params.markdown }]
   if (params.buttons && params.buttons.length > 0) {
-    const columns = params.buttons.slice(0, 6).map((btn, index) => ({
-      tag: 'column',
-      width: 'auto',
-      elements: [
-        {
-          tag: 'button',
-          element_id: safeCardElementId(index, btn.id),
-          text: { tag: 'plain_text', content: sliceAtCodeUnitLimit(btn.label, 32) },
-          type: btn.style === 'primary' ? 'primary' : btn.style === 'danger' ? 'danger' : 'default',
-          disabled: btn.disabled === true,
-          behaviors: [{ type: 'callback', value: btn.callbackValue }]
-        }
-      ]
-    }))
-    elements.push({
-      tag: 'column_set',
-      flex_mode: 'none',
-      horizontal_spacing: 'small',
-      columns
-    })
+    const capped = params.buttons.slice(0, 12)
+    const rowSize = capped.length <= 4 ? capped.length : 3
+    for (let start = 0; start < capped.length; start += rowSize) {
+      const slice = capped.slice(start, start + rowSize)
+      const columns = slice.map((btn, offset) => ({
+        tag: 'column',
+        width: 'auto',
+        elements: [
+          {
+            tag: 'button',
+            element_id: safeCardElementId(start + offset, btn.id),
+            text: { tag: 'plain_text', content: sliceAtCodeUnitLimit(btn.label, 32) },
+            type:
+              btn.style === 'primary' ? 'primary' : btn.style === 'danger' ? 'danger' : 'default',
+            disabled: btn.disabled === true,
+            behaviors: [{ type: 'callback', value: btn.callbackValue }]
+          }
+        ]
+      }))
+      elements.push({
+        tag: 'column_set',
+        flex_mode: 'none',
+        horizontal_spacing: 'small',
+        columns
+      })
+    }
   }
   if (params.footerNote) {
     elements.push({

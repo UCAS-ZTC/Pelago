@@ -67,6 +67,9 @@ function isValidCallbackEntry(raw: unknown): raw is StoredImCallbackEntry {
       typeof o.proposalId === 'string' && (o.decision === 'approved' || o.decision === 'rejected')
     )
   }
+  if (o.targetKind === 'governance_retry_note') {
+    return typeof o.proposalId === 'string' && typeof o.runId === 'string'
+  }
   if (o.targetKind === 'inline_approval') {
     return (
       typeof o.sessionId === 'string' &&
@@ -74,7 +77,7 @@ function isValidCallbackEntry(raw: unknown): raw is StoredImCallbackEntry {
       typeof o.actionLabel === 'string'
     )
   }
-  if (o.targetKind === 'inline_question') {
+  if (o.targetKind === 'inline_question' || o.targetKind === 'inline_question_toggle') {
     return (
       typeof o.sessionId === 'string' &&
       typeof o.itemId === 'string' &&
@@ -82,6 +85,16 @@ function isValidCallbackEntry(raw: unknown): raw is StoredImCallbackEntry {
       typeof o.optionId === 'string' &&
       typeof o.actionLabel === 'string'
     )
+  }
+  if (o.targetKind === 'inline_question_submit' || o.targetKind === 'inline_question_text') {
+    return (
+      typeof o.sessionId === 'string' &&
+      typeof o.itemId === 'string' &&
+      typeof o.questionId === 'string'
+    )
+  }
+  if (o.targetKind === 'inline_question_cancel') {
+    return typeof o.sessionId === 'string' && typeof o.itemId === 'string'
   }
   return false
 }
@@ -145,8 +158,10 @@ export function createImBridgeApprovalStateStore(filePath: string): ImBridgeAppr
         }
         const liveCallbacks = res.value.callbacks.filter((c) => c.expiresAt > now)
         const liveKeys = new Set(liveCallbacks.map((c) => c.targetKey))
-        // Keep tracked handles that still have live callbacks (auto-prunes expired cards on restart).
-        const liveTracked = res.value.tracked.filter((t) => liveKeys.has(t.targetKey))
+        // Keep tracked handles with live callbacks OR zero-button cards (e.g. desktopOnly / free-text prompts).
+        const liveTracked = res.value.tracked.filter(
+          (t) => liveKeys.has(t.targetKey) || t.snapshotCard.actions.length === 0
+        )
         return { version: 1, callbacks: liveCallbacks, tracked: liveTracked }
       }),
     save: (snapshot) =>

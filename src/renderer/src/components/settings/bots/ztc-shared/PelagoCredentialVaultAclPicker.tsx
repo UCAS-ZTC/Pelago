@@ -298,7 +298,7 @@ export function PelagoCredentialVaultAclPicker({
                   aria-pressed={picked}
                   onClick={() => onToggleDept(dept.deptId)}
                   className={cn(
-                    'rounded-md border px-2 py-1 text-2xs transition-colors',
+                    'max-w-full truncate rounded-md border px-2 py-1 text-2xs transition-colors',
                     picked
                       ? 'border-primary/60 bg-primary/10 font-medium text-foreground'
                       : 'border-border bg-card text-muted-foreground hover:bg-accent'
@@ -330,7 +330,7 @@ export function PelagoCredentialVaultAclPicker({
                   aria-pressed={picked}
                   onClick={() => onToggleBot(bot.id)}
                   className={cn(
-                    'rounded-md border px-2 py-1 text-2xs transition-colors',
+                    'max-w-full truncate rounded-md border px-2 py-1 text-2xs transition-colors',
                     picked
                       ? 'border-primary/60 bg-primary/10 font-medium text-foreground'
                       : 'border-border bg-card text-muted-foreground hover:bg-accent'

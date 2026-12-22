@@ -47,7 +47,7 @@ export const REGEX_SECRET_RULES: readonly SecretRule[] = [
   {
     kind: 'webhook_url',
     pattern:
-      /([?&](?:token|api_key|apikey|access_token|secret|webhook_secret|key)=)(?!\[REDACTED\])[^&#\s"'<>]{6,}/gi,
+      /([?&](?:token|api_key|apikey|access_token|secret|webhook_secret|key)=)(?!\[REDACTED\]|\$\{vault:)[^&#\s"'<>]{6,}/gi,
     redact: (match) => `${match.slice(0, match.indexOf('=') + 1)}[REDACTED]`
   },
   {
@@ -175,6 +175,8 @@ const UNTRUSTED_MAP_FIELD_RE = new RegExp(
 const SECRET_OBJECT_KEY_RE =
   /(?:api[-_]?key|secret|token|password|passwd|authorization|webhook[-_]?secret|private[-_]?key)$/i
 const PURE_TEMPLATE_EXPR_RE = /^\{\{[A-Za-z0-9_.\- ]+\}\}$/
+const PURE_VAULT_REF_EXPR_RE =
+  /^(?:(?:Bearer|Basic)\s+)?\$\{vault:[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}(?::(?:secret|secondary|login))?\}$/i
 
 /** True when `fieldPath` lies inside an untrusted map (`defaultState`/`schedule.input`/`inputTemplate`) under a secret-named key. */
 export function isSecretMapLeafValue(fieldPath: string, keyName: string, value: string): boolean {
@@ -183,6 +185,9 @@ export function isSecretMapLeafValue(fieldPath: string, keyName: string, value: 
   }
   const trimmed = value.trim()
   return (
-    trimmed.length > 0 && trimmed !== '[REDACTED_SECRET]' && !PURE_TEMPLATE_EXPR_RE.test(trimmed)
+    trimmed.length > 0 &&
+    trimmed !== '[REDACTED_SECRET]' &&
+    !PURE_TEMPLATE_EXPR_RE.test(trimmed) &&
+    !PURE_VAULT_REF_EXPR_RE.test(trimmed)
   )
 }

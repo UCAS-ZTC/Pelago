@@ -13,6 +13,11 @@ import { botHomeFolder } from '../bots/bot-home'
 import { botToolRelay } from '../bots/tool-relay/bot-tool-relay'
 import { MCP_HOST_LIST_RELAY_OWNER } from '../bots/tool-relay/bot-tool-relay-grants'
 import {
+  getPelagoVaultRevision,
+  type PelagoCredentialVaultStore,
+  type VaultProxyCallerScope
+} from '../bots/pelago-vault/pelago-credential-vault-store'
+import {
   connectPelagoDirectMcpServer,
   type PelagoDirectMcpServerHandle
 } from './pelago-direct-mcp-client'
@@ -76,6 +81,8 @@ export async function connectDirectMcpServerBatch(input: {
   initialBotId: string | null
   hostRevGen?: number
   vaultSecrets: readonly string[]
+  callerVaultScope?: VaultProxyCallerScope
+  vaultStore?: PelagoCredentialVaultStore
   signal?: AbortSignal
   isDisposed: () => boolean
   readLiveBot: () => Bot | null
@@ -120,6 +127,8 @@ export async function connectDirectMcpServerBatch(input: {
               hostRevGen: input.hostRevGen
             }),
           vaultSecrets: input.vaultSecrets,
+          callerVaultScope: input.callerVaultScope,
+          vaultStore: input.vaultStore,
           signal: input.signal,
           createTransport: input.createTransport
         })
@@ -129,14 +138,29 @@ export async function connectDirectMcpServerBatch(input: {
       const server = batch[j]!
       const res = results[j]!
       if (res.status === 'fulfilled') {
-        if (input.isDisposed() || input.signal?.aborted) {
-          await res.value.close()
+        const handle = res.value
+        const vaultDrifted =
+          handle.boundVaultBindings.length > 0 && handle.vaultRevision !== getPelagoVaultRevision()
+        const botRevoked =
+          input.initialBotId !== null &&
+          isDirectMcpHandleRevoked({
+            boundBotId: input.initialBotId,
+            liveBot: input.readLiveBot(),
+            actsForOwner: input.readActsForOwner(),
+            handle
+          })
+        if (input.isDisposed() || input.signal?.aborted || vaultDrifted || botRevoked) {
+          await handle.close()
+          if (vaultDrifted || botRevoked) {
+            failedServers.push(server.name)
+            input.lastFailedErrors.set(server.name, 'MCP vault or bot authorization was revoked during connect.')
+          }
         } else {
           const prior = input.handles.get(server.name)
-          if (prior && prior !== res.value) {
+          if (prior && prior !== handle) {
             await prior.close()
           }
-          input.handles.set(server.name, res.value)
+          input.handles.set(server.name, handle)
           input.lastFailedErrors.delete(server.name)
         }
       } else {
@@ -167,20 +191,47 @@ export function isDirectMcpBotAccessDenied(
 
 export async function pruneStaleDirectMcpHandles(
   handles: Map<string, PelagoDirectMcpServerHandle>,
-  snapshot: PelagoDirectMcpLaunchSnapshot
+  snapshot: PelagoDirectMcpLaunchSnapshot,
+  currentVaultScopeKey?: string
 ): Promise<void> {
   const desiredByName = new Map(snapshot.servers.map((s) => [s.name, s]))
   const stale: PelagoDirectMcpServerHandle[] = []
   for (const [name, handle] of handles) {
     const exp = Object.hasOwn(snapshot.digests, name) ? snapshot.digests[name] : ''
     const src = snapshot.serverSources?.get(name) ?? 'host'
+    const vaultStale =
+      handle.boundVaultBindings.length > 0 &&
+      (handle.vaultRevision !== getPelagoVaultRevision() ||
+        (currentVaultScopeKey !== undefined && handle.vaultScopeKey !== currentVaultScopeKey))
     if (
       !desiredByName.has(name) ||
       !handle.isAlive() ||
       handle.digest !== exp ||
-      handle.source !== src
+      handle.source !== src ||
+      vaultStale
     ) {
       handles.delete(name)
+      stale.push(handle)
+    }
+  }
+  if (stale.length > 0) {
+    await Promise.allSettled(stale.map((h) => h.close()))
+  }
+}
+
+export async function closeVaultBoundDirectMcpHandles(
+  handles: Map<string, PelagoDirectMcpServerHandle>,
+  toolOwners: Map<string, { serverName: string; rawToolName: string }>
+): Promise<void> {
+  const stale: PelagoDirectMcpServerHandle[] = []
+  for (const [name, handle] of handles) {
+    if (handle.boundVaultBindings.length > 0) {
+      handles.delete(name)
+      for (const [qualified, owner] of toolOwners) {
+        if (owner.serverName === name) {
+          toolOwners.delete(qualified)
+        }
+      }
       stale.push(handle)
     }
   }

@@ -48,6 +48,12 @@ export type PelagoDirectExecutionGovernanceBridge = {
     cwd?: string
     mcpServer?: string
     mcpTool?: string
+    url?: string
+    query?: string
+    domain?: string
+    vaultEntryId?: string
+    vaultEntryLabel?: string
+    httpMethod?: string
     argsPreview: string
     diffPreview?: string
     fingerprint: string
@@ -97,7 +103,7 @@ export type PelagoDirectExecutionGovernanceBridge = {
   recordIrreversibleAudit: (input: {
     sessionId: string
     botId?: string
-    action: 'exec.shell' | 'exec.mcp_tool'
+    action: 'exec.shell' | 'exec.mcp_tool' | 'exec.web_access' | 'exec.vault_proxy'
     targetId: string
     summary: string
     details: Record<string, unknown>

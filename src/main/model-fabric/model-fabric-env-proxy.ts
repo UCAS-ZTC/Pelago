@@ -48,6 +48,7 @@ export async function sendEnvProxyRequest(
         headers: input.headers,
         body: input.body ? Buffer.from(input.body) : undefined,
         redirect: 'manual',
+        credentials: 'omit',
         signal: input.signal
       })
     }

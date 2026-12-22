@@ -9,10 +9,7 @@ import {
 import type { ZtcCardStatus } from '../../shared/ztc-cards/ztc-card-types'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import type { PelagoDirectCollabToolName } from './pelago-direct-collab-tool-defs'
-import type {
-  PelagoDirectCollabMetricInput,
-  PelagoDirectCollabServices
-} from './pelago-direct-collab-types'
+import type { PelagoDirectCollabMetricInput, PelagoDirectCollabServices } from './pelago-direct-collab-types'
 
 function reqStr(args: Record<string, unknown>, key: string): string {
   const val = args[key]
@@ -21,11 +18,8 @@ function reqStr(args: Record<string, unknown>, key: string): string {
   }
   return val.trim()
 }
-
-function optStr(args: Record<string, unknown>, key: string): string | undefined {
-  const val = args[key]
-  return typeof val === 'string' && val.trim().length > 0 ? val.trim() : undefined
-}
+const optStr = (args: Record<string, unknown>, key: string): string | undefined =>
+  typeof args[key] === 'string' && args[key].trim().length > 0 ? args[key].trim() : undefined
 
 function optInt(args: Record<string, unknown>, key: string): number | undefined {
   const val = args[key]
@@ -65,8 +59,7 @@ function parseMetrics(raw: unknown): PelagoDirectCollabMetricInput[] | undefined
     if (typeof rec.label !== 'string' || !rec.label.trim() || typeof rec.value !== 'string' || !rec.value.trim()) {
       continue
     }
-    const trend =
-      rec.trend === 'up' || rec.trend === 'down' || rec.trend === 'flat' ? rec.trend : undefined
+    const trend = rec.trend === 'up' || rec.trend === 'down' || rec.trend === 'flat' ? rec.trend : undefined
     out.push({
       label: rec.label.trim(),
       value: rec.value.trim(),
@@ -84,7 +77,6 @@ function reqBoundedStr(args: Record<string, unknown>, key: string, maxLen: numbe
   }
   return value
 }
-
 function optBoundedStr(args: Record<string, unknown>, key: string, maxLen: number): string | undefined {
   const value = optStr(args, key)
   if (value !== undefined && value.length > maxLen) {
@@ -92,25 +84,14 @@ function optBoundedStr(args: Record<string, unknown>, key: string, maxLen: numbe
   }
   return value
 }
-
-function optBoundedInt(
-  args: Record<string, unknown>,
-  key: string,
-  min: number,
-  max: number
-): number | undefined {
+function optBoundedInt(args: Record<string, unknown>, key: string, min: number, max: number): number | undefined {
   const value = optInt(args, key)
   if (value !== undefined && (value < min || value > max)) {
     throw new Error(`Argument "${key}" must be an integer between ${min} and ${max}.`)
   }
   return value
 }
-
-function optEnum<T extends string>(
-  args: Record<string, unknown>,
-  key: string,
-  allowed: readonly T[]
-): T | undefined {
+function optEnum<T extends string>(args: Record<string, unknown>, key: string, allowed: readonly T[]): T | undefined {
   const raw = args[key]
   if (raw === undefined || raw === null || raw === '') {
     return undefined
@@ -156,6 +137,9 @@ export async function executeDirectCollabTool(
     initialBotId?: string | null
     services?: PelagoDirectCollabServices
     secrets: readonly string[]
+    cwd?: string
+    allowedRoots?: readonly string[]
+    readonlyAllowedFiles?: readonly string[]
   }
 ): Promise<{ text: string; isError: boolean }> {
   const scrub = (raw: string) => scrubDirectToolText(raw, ctx.secrets)
@@ -297,6 +281,20 @@ export async function executeDirectCollabTool(
         })
         break
       }
+      case 'im_send_file':
+        if (!ctx.services.sendImFile) {
+          throw new Error('IM file delivery service is unavailable in this session.')
+        }
+        result = await ctx.services.sendImFile(caller, {
+          path: reqBoundedStr(args, 'path', 512),
+          caption: optBoundedStr(args, 'caption', 800),
+          channel: optEnum(args, 'channel', ['feishu', 'telegram'] as const),
+          cwd: ctx.cwd ?? '',
+          allowedRoots: ctx.allowedRoots,
+          readonlyAllowedFiles: ctx.readonlyAllowedFiles,
+          secrets: ctx.secrets
+        })
+        break
     }
     return { text: scrub(JSON.stringify(result, null, 2)), isError: false }
   } catch (error) {

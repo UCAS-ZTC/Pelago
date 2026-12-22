@@ -1,9 +1,9 @@
-// Bidirectional IM employee chat router: verified owner connector stamping + exact turn reply delivery.
+// Bidirectional IM employee chat router: durable SQLite pending replies, attachments & progress heartbeats.
 import { randomUUID } from 'node:crypto'
 import type { AgentSessionTurnCompletionEvent } from '../../shared/agent-session/view/agent-session-turn-completion-wire'
 import type { Bot } from '../../shared/bot-types'
 import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
-import type { ImBridgeOwnerBinding } from '../../shared/im-bridge/im-bridge-schemas'
+import type { ImBridgeChannelId, ImBridgeOwnerBinding } from '../../shared/im-bridge/im-bridge-schemas'
 import type { PelagoDepartmentRecord } from '../../shared/ztc-bots/pelago-department-schema'
 import type { StructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-host'
 import {
@@ -11,8 +11,20 @@ import {
   onStructuredAgentSessionHostChanged
 } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { collectActiveModelFabricVaultSecrets } from '../pelago-direct/pelago-direct-model-catalog'
-import { scrubDirectToolText } from '../pelago-direct/pelago-direct-output-sanitizer'
 import type { StructuredAgentTurnHost } from '../runtime/orchestration/turn-delivery/send-agent-turn'
+import type { InboundAttachmentDownloader } from './im-bridge-attachments'
+import { stageAndAdmitImOwnerTurn } from './im-bridge-chat-dispatch'
+import {
+  DEFAULT_PROGRESS_INTERVAL_MS,
+  emitLongTaskProgressHeartbeats,
+  processCompletedImTurnEvent
+} from './im-bridge-chat-progress'
+import {
+  hydratePendingRepliesFromDb,
+  reconcileSessionPendingReplies,
+  type OwnerTargetVerifier
+} from './im-bridge-chat-recovery'
+import type { ImBridgeLocale } from './im-bridge-i18n'
 import {
   IM_UNSUPPORTED_ATTACHMENT_NOTICE,
   parseImAtMentionPrefix,
@@ -20,14 +32,9 @@ import {
   type ImInboundMessage
 } from './im-bridge-inbound-types'
 import { isVerifiedPairedOwnerMessage } from './im-bridge-pairing-store'
+import type { ImBridgeDbRemote } from './im-bridge-sqlite-ops'
 import {
-  buildVerifiedOwnerImAsker,
-  deliverCompletedImReplies,
-  formatCompletedImTurnText,
-  prunePendingImDeliveries,
-  readCompletedImTurnSnapshot,
-  removePendingImDelivery,
-  sendVerifiedOwnerConnectorTurn,
+  PENDING_TURN_TTL_MS,
   type ImReplyDeliverFn,
   type ImTurnJournalReader,
   type PendingImDelivery
@@ -35,17 +42,13 @@ import {
 
 export { buildVerifiedOwnerImAsker } from './im-bridge-turn-reply'
 
-const MAX_PENDING_PER_SESSION = 16
 const MAX_MESSAGE_ID_CHARS = 2000
+const PROGRESS_POLL_TICK_MS = 60_000
 
 export type ImChatRouterHost = StructuredAgentTurnHost &
   Pick<StructuredAgentSessionHost, 'subscribeTurnCompletions'> & {
     journalReads: (sessionId: string) => Promise<ImTurnJournalReader>
-    deps: {
-      store: {
-        requireWritableRecord: (sessionId: string) => { lease: { runtimeFence: number } }
-      }
-    }
+    deps: { store: { requireWritableRecord: (sessionId: string) => { lease: { runtimeFence: number } } } }
   }
 
 export type ImChatRouterDeps = {
@@ -56,11 +59,15 @@ export type ImChatRouterDeps = {
   getHost?: () => ImChatRouterHost | null
   onHostChanged?: (listener: () => void) => () => void
   deliverReply: ImReplyDeliverFn
+  downloadAttachment?: InboundAttachmentDownloader
+  storeAttachmentFile?: (name: string, bytes: Uint8Array) => Promise<string>
   collectSecrets?: () => Promise<string[]>
-}
-
-function isRetryableFenceRefusal(code: string): boolean {
-  return code === 'agent_session_conflict' || code === 'continuation_superseded'
+  verifyOwnerTarget?: OwnerTargetVerifier
+  getLocale?: () => ImBridgeLocale
+  db?: ImBridgeDbRemote
+  isSessionAwaitingPrompt?: (sessionId: string) => boolean
+  progressIntervalMs?: number
+  onPendingChanged?: () => void
 }
 
 export class ImBridgeChatRouter {
@@ -70,40 +77,124 @@ export class ImBridgeChatRouter {
   private attachedHost: ImChatRouterHost | null = null
   private unsubscribeCompletions: (() => void) | null = null
   private stopHostWatch: (() => void) | null = null
+  private progressTimer: ReturnType<typeof setInterval> | null = null
+  private hydratedPromise: Promise<void> | null = null
   private disposed = false
 
   constructor(private readonly deps: ImChatRouterDeps) {}
 
   start(): void {
-    if (this.disposed) {
-      return
-    }
+    if (this.disposed) { return }
+    void this.ensureHydratedAndRecover()
     this.attachToHost((this.deps.getHost ?? getStructuredAgentSessionHost)())
     const watch = this.deps.onHostChanged ?? onStructuredAgentSessionHostChanged
     if (!this.stopHostWatch) {
       this.stopHostWatch = watch(() => {
         if (!this.disposed) {
           this.attachToHost((this.deps.getHost ?? getStructuredAgentSessionHost)())
+          void this.reconcilePendingNow().catch(() => undefined)
         }
       })
     }
+    this.armProgressTimer()
   }
 
   dispose(): void {
     this.disposed = true
-    this.stopHostWatch?.()
-    this.stopHostWatch = null
-    this.unsubscribeCompletions?.()
-    this.unsubscribeCompletions = null
+    if (this.progressTimer) { clearInterval(this.progressTimer); this.progressTimer = null }
+    this.stopHostWatch?.(); this.stopHostWatch = null
+    this.unsubscribeCompletions?.(); this.unsubscribeCompletions = null
     this.attachedHost = null
     this.pendingBySession.clear()
   }
 
-  private attachToHost(host: ImChatRouterHost | null): void {
-    if (this.disposed) {
-      return
+  invalidateChannel(channel: ImBridgeChannelId): void {
+    for (const [sid, list] of this.pendingBySession.entries()) {
+      const kept = list.filter((e) => e.channel !== channel)
+      if (kept.length === 0) { this.pendingBySession.delete(sid) } else { this.pendingBySession.set(sid, kept) }
     }
-    if (host && this.attachedHost === host && this.unsubscribeCompletions) {
+    void this.deps.db?.deletePendingRepliesForChannel(channel).catch(() => undefined)
+    this.deps.onPendingChanged?.()
+  }
+
+  findActiveTargetForSession(sessionId: string): { channel: ImBridgeChannelId; dmChatId: string; replyToMessageId?: string } | null {
+    const latest = this.pendingBySession.get(sessionId)?.at(-1)
+    if (!latest) { return null }
+    return { channel: latest.channel, dmChatId: latest.dmChatId, ...(latest.replyToMessageId ? { replyToMessageId: latest.replyToMessageId } : {}) }
+  }
+
+  getPendingReplyCounts(now = Date.now()): Record<ImBridgeChannelId, number> {
+    const counts: Record<ImBridgeChannelId, number> = { feishu: 0, telegram: 0 }
+    for (const list of this.pendingBySession.values()) {
+      for (const item of list) {
+        if (now - item.createdAt <= PENDING_TURN_TTL_MS) { counts[item.channel] += 1 }
+      }
+    }
+    return counts
+  }
+
+  async reconcilePendingNow(now = Date.now()): Promise<number> {
+    await this.ensureHydrated()
+    const host = this.attachedHost ?? (this.deps.getHost ?? getStructuredAgentSessionHost)()
+    if (!host || this.disposed) { return 0 }
+    this.attachToHost(host)
+    let delivered = 0
+    for (const sessionId of Array.from(this.pendingBySession.keys())) {
+      if (this.disposed) { break }
+      delivered += await runKeyedSerializedOperation(this.completionQueues, sessionId, () =>
+        reconcileSessionPendingReplies({
+          sessionId, host, pendingBySession: this.pendingBySession, db: this.deps.db,
+          deliverReply: this.deps.deliverReply, verifyOwnerTarget: this.deps.verifyOwnerTarget,
+          locale: this.deps.getLocale?.(),
+          collectSecrets: () => (this.deps.collectSecrets ?? collectActiveModelFabricVaultSecrets)().catch(() => []),
+          ensureBotChatSession: this.deps.ensureBotChatSession,
+          isDisposed: () => this.disposed, onPendingChanged: this.deps.onPendingChanged
+        })
+      ).catch(() => 0)
+    }
+    await this.runProgressCheck(now)
+    return delivered
+  }
+
+  async runProgressCheck(now = Date.now()): Promise<number> {
+    if (this.disposed || this.pendingBySession.size === 0) { return 0 }
+    return emitLongTaskProgressHeartbeats({
+      pendingBySession: this.pendingBySession, db: this.deps.db,
+      deliverProgress: async (r) => { await this.deps.deliverReply(r) },
+      verifyOwnerTarget: this.deps.verifyOwnerTarget,
+      isSessionAwaitingPrompt: this.deps.isSessionAwaitingPrompt,
+      locale: this.deps.getLocale?.(),
+      progressIntervalMs: this.deps.progressIntervalMs ?? DEFAULT_PROGRESS_INTERVAL_MS,
+      now, isDisposed: () => this.disposed
+    })
+  }
+
+  private ensureHydrated(): Promise<void> {
+    if (!this.hydratedPromise) {
+      const p = hydratePendingRepliesFromDb(this.deps.db, this.pendingBySession)
+        .then((n) => { if (n > 0) { this.deps.onPendingChanged?.() } })
+        .catch(() => { if (this.hydratedPromise === p) { this.hydratedPromise = null } })
+      this.hydratedPromise = p
+    }
+    return this.hydratedPromise
+  }
+
+  private async ensureHydratedAndRecover(): Promise<void> {
+    await this.ensureHydrated()
+    if (!this.disposed && this.pendingBySession.size > 0) { await this.reconcilePendingNow().catch(() => undefined) }
+  }
+
+  private armProgressTimer(): void {
+    if (this.progressTimer || this.disposed) { return }
+    const interval = this.deps.progressIntervalMs ?? DEFAULT_PROGRESS_INTERVAL_MS
+    if (interval <= 0) { return }
+    const tickMs = Math.max(5_000, Math.min(PROGRESS_POLL_TICK_MS, interval))
+    this.progressTimer = setInterval(() => { void this.reconcilePendingNow().catch(() => undefined) }, tickMs)
+    this.progressTimer.unref?.()
+  }
+
+  private attachToHost(host: ImChatRouterHost | null): void {
+    if (this.disposed || (host && this.attachedHost === host && this.unsubscribeCompletions)) {
       return
     }
     this.unsubscribeCompletions?.()
@@ -113,9 +204,7 @@ export class ImBridgeChatRouter {
       return
     }
     this.unsubscribeCompletions = host.subscribeTurnCompletions({
-      id: this.subscriberId,
-      includeHeld: true,
-      includePrompts: true,
+      id: this.subscriberId, includeHeld: true, includePrompts: true,
       emit: (event) => {
         if (event.type === 'end') {
           if (this.attachedHost === host) {
@@ -127,8 +216,7 @@ export class ImBridgeChatRouter {
         if (event.type !== 'completion') {
           return
         }
-        const sid = event.completion.sessionId
-        void runKeyedSerializedOperation(this.completionQueues, sid, () =>
+        void runKeyedSerializedOperation(this.completionQueues, event.completion.sessionId, () =>
           this.handleTurnCompletionEvent(host, event)
         ).catch((err: unknown) => {
           console.warn('[im-bridge] turn completion delivery failed', err)
@@ -136,20 +224,23 @@ export class ImBridgeChatRouter {
       },
       onClosed: (sessionId) => {
         this.pendingBySession.delete(sessionId)
+        void this.deps.db?.deletePendingRepliesForSession(sessionId).catch(() => undefined)
+        this.deps.onPendingChanged?.()
       }
     })
   }
 
-  /** Dispatches a verified owner DM to the resolved employee's Home Chat with explicit connector owner stamping. */
   async dispatchOwnerMessage(input: {
     msg: ImInboundMessage
     owner: ImBridgeOwnerBinding
     defaultBotId?: string
-  }): Promise<{ ok: true; bot: Bot; sessionId: string } | { ok: false; error: string }> {
+  }): Promise<{ ok: true; bot: Bot; sessionId: string; attachmentWarnings?: string[] } | { ok: false; error: string }> {
     if (!isVerifiedPairedOwnerMessage(input.owner, input.msg)) {
       return { ok: false, error: 'Unauthorized sender.' }
     }
-    if (!input.msg.text.trim()) {
+    await this.ensureHydrated()
+    const hasText = input.msg.text.trim().length > 0
+    if (!hasText && !(input.msg.attachments && input.msg.attachments.length > 0)) {
       return { ok: false, error: IM_UNSUPPORTED_ATTACHMENT_NOTICE }
     }
     const cleanMsgId = input.msg.messageId.trim()
@@ -158,12 +249,10 @@ export class ImBridgeChatRouter {
     }
     const bots = this.deps.listBots()
     const departments = await this.deps.listDepartments().catch(() => [])
-    const mention = parseImAtMentionPrefix(input.msg.text)
+    const mention = hasText ? parseImAtMentionPrefix(input.msg.text) : null
     const bot = resolveDefaultImBot(bots, {
-      overrideSelector: mention?.selector,
-      activeBotId: input.owner.activeBotId,
-      defaultBotId: input.defaultBotId,
-      departments
+      overrideSelector: mention?.selector, activeBotId: input.owner.activeBotId,
+      defaultBotId: input.defaultBotId, departments
     })
     if (!bot) {
       return {
@@ -176,119 +265,27 @@ export class ImBridgeChatRouter {
     if (bot.paused) {
       return { ok: false, error: `Employee "${bot.name}" is currently paused.` }
     }
-    const promptText = mention ? mention.body : input.msg.text
-    const asker = buildVerifiedOwnerImAsker(input.msg.channel, input.owner, cleanMsgId)
-    const messageRef = asker.messageRef ?? `${input.msg.channel}:${cleanMsgId}`
-
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      let sessionId = ''
-      let pendingId = ''
-      try {
-        sessionId = await this.deps.ensureBotChatSession(bot.id)
-        const host = await this.deps.requireHost()
-        if (this.disposed) {
-          return { ok: false, error: 'IM bridge stopped.' }
-        }
-        this.attachToHost(host)
-        const queue = prunePendingImDeliveries(this.pendingBySession, sessionId)
-        if (queue.some((entry) => entry.messageRef === messageRef)) {
-          return { ok: true, bot, sessionId }
-        }
-        if (queue.length >= MAX_PENDING_PER_SESSION) {
-          return { ok: false, error: `Too many pending messages queued for "${bot.name}".` }
-        }
-        const fence = host.deps.store.requireWritableRecord(sessionId).lease.runtimeFence
-        pendingId = randomUUID()
-        queue.push({
-          id: pendingId,
-          messageRef,
-          channel: input.msg.channel,
-          dmChatId: input.owner.dmChatId,
-          replyToMessageId: cleanMsgId,
-          botId: bot.id,
-          botName: bot.name,
-          createdAt: Date.now()
-        })
-        this.pendingBySession.set(sessionId, queue)
-        const outcome = await sendVerifiedOwnerConnectorTurn({
-          host,
-          sessionId,
-          channel: input.msg.channel,
-          botId: bot.id,
-          promptText,
-          asker,
-          runtimeFence: fence
-        })
-        if (outcome.kind === 'refused') {
-          removePendingImDelivery(this.pendingBySession, sessionId, pendingId)
-          if (attempt === 0 && isRetryableFenceRefusal(outcome.refusal.code)) {
-            continue
-          }
-          return {
-            ok: false,
-            error: `Failed to deliver to ${bot.name}: ${outcome.refusal.message}`
-          }
-        }
-        return { ok: true, bot, sessionId }
-      } catch (err) {
-        if (sessionId && pendingId) {
-          removePendingImDelivery(this.pendingBySession, sessionId, pendingId)
-        }
-        return {
-          ok: false,
-          error: `Failed to deliver to ${bot.name}: ${err instanceof Error ? err.message : String(err)}`
-        }
-      }
-    }
-    return { ok: false, error: `Failed to deliver to ${bot.name}: session conflict.` }
+    return stageAndAdmitImOwnerTurn({
+      msg: input.msg, owner: input.owner, bot, promptText: mention ? mention.body : input.msg.text,
+      cleanMsgId, pendingBySession: this.pendingBySession, db: this.deps.db,
+      downloadAttachment: this.deps.downloadAttachment, storeAttachmentFile: this.deps.storeAttachmentFile,
+      locale: this.deps.getLocale?.(),
+      ensureBotChatSession: this.deps.ensureBotChatSession, requireHost: this.deps.requireHost,
+      attachToHost: (h) => this.attachToHost(h), isDisposed: () => this.disposed,
+      onPendingChanged: this.deps.onPendingChanged
+    })
   }
 
   private async handleTurnCompletionEvent(
     host: ImChatRouterHost,
     event: Extract<AgentSessionTurnCompletionEvent, { type: 'completion' }>
   ): Promise<void> {
-    if (this.disposed) {
-      return
-    }
-    const { completion } = event
-    // Do NOT prematurely complete a turn paused on an inline tool approval or question.
-    if (completion.awaitingUser && completion.outcome === 'success') {
-      return
-    }
-    const queue = prunePendingImDeliveries(this.pendingBySession, completion.sessionId)
-    if (queue.length === 0) {
-      return
-    }
-    const read = await readCompletedImTurnSnapshot(
-      (sid) => host.journalReads(sid),
-      completion.sessionId,
-      completion.turnId,
-      completion.journalCursor
-    )
-    if (!read.ok || this.disposed) {
-      return
-    }
-    const matched = queue.filter((entry) => read.matchedRefs.has(entry.messageRef))
-    if (matched.length === 0) {
-      return
-    }
-    for (const entry of matched) {
-      removePendingImDelivery(this.pendingBySession, completion.sessionId, entry.id)
-    }
-    const { text: combined, failed } = formatCompletedImTurnText(completion, read.rawReply)
-    const secrets = await (
-      this.deps.collectSecrets ?? collectActiveModelFabricVaultSecrets
-    )().catch(() => [])
-    if (this.disposed) {
-      return
-    }
-    const safeReply = scrubDirectToolText(combined, secrets)
-    await deliverCompletedImReplies({
-      entries: matched,
-      safeReply,
-      failed,
-      secrets,
-      deliverReply: this.deps.deliverReply
+    await this.ensureHydrated()
+    await processCompletedImTurnEvent({
+      host, event, pendingBySession: this.pendingBySession, db: this.deps.db,
+      deliverReply: this.deps.deliverReply, verifyOwnerTarget: this.deps.verifyOwnerTarget,
+      collectSecrets: () => (this.deps.collectSecrets ?? collectActiveModelFabricVaultSecrets)(),
+      isDisposed: () => this.disposed, onPendingChanged: this.deps.onPendingChanged
     })
   }
 }

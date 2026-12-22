@@ -23,6 +23,7 @@ import type {
   BotTools
 } from '../../../../../shared/bot-tools'
 import { BotHostMcpServersRow } from './BotHostMcpServersRow'
+import { BotWebAccessRow } from './BotWebAccessRow'
 import { SettingsSubsectionHeader } from '../form-controls/SettingsFormControls'
 import { ComposioToolRow } from '@/components/bots/composio/ComposioToolRow'
 import { BotToolLogo } from '@/components/bots/apps/BotToolAppRow'
@@ -245,6 +246,7 @@ export function BotToolsSection({ bot }: { bot: Bot }): React.JSX.Element {
         }
       />
       <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card shadow-xs">
+        {bot.agent === 'pelago-direct' ? <BotWebAccessRow bot={bot} /> : null}
         {/* Present only from a host that serves MCP servers. */}
         {tools?.hostMcpServers !== undefined ? (
           <BotHostMcpServersRow bot={bot} enabled={tools.hostMcpServers} />

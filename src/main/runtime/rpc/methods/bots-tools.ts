@@ -37,6 +37,7 @@ import { structuredAgentRuntimeMetadata } from '../../agent-session/installation
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { appendOrcaChatCard } from '../../orca-chat-card'
 import { invalidatePelagoDirectMcpForBot } from '../../../pelago-direct/pelago-direct-mcp-bridge'
+import { hasVaultRefToken } from '../../../../shared/ztc-bots/pelago-credential-vault-proxy'
 import { defineMethod, InvalidArgumentError } from '../core'
 import { refuseFromLook, targetBot } from './bots-tools-target'
 
@@ -144,6 +145,22 @@ export function botToolServerOf(source: string, name?: string): BotToolServer {
   return { ...parsed, name: name ?? parsed.name }
 }
 
+function rejectVaultRefInBotPrivateTool(config: {
+  env?: Record<string, string> | readonly { value?: string }[]
+  headers?: Record<string, string> | readonly { value?: string }[]
+}): void {
+  const extract = (
+    src: Record<string, string> | readonly { value?: string }[] | undefined
+  ): (string | undefined)[] =>
+    !src ? [] : Array.isArray(src) ? src.map((item) => item.value) : Object.values(src)
+  const vals = [...extract(config.env), ...extract(config.headers)]
+  if (vals.some((v) => hasVaultRefToken(v))) {
+    throw new InvalidArgumentError(
+      'Vault credential references (${vault:...}) are only permitted on owner-configured Host MCP servers in Settings -> MCP Servers.'
+    )
+  }
+}
+
 export const BOT_TOOLS_METHODS = [
   defineMethod({
     name: 'bots.tools.list',
@@ -198,6 +215,9 @@ export const BOT_TOOLS_METHODS = [
         'config' in params
           ? resolveBotToolInput(params.config)
           : botToolServerOf(params.source, params.name)
+      rejectVaultRefInBotPrivateTool(
+        'url' in given ? { headers: given.headers } : { env: given.env }
+      )
       const cli = await botToolsHome(context.runtime, bot)
       const tool = await ownedSignIn.addSortedBotTool(cli, given, context.signal)
       // Added from the bot's chat: the chat shows it, with its sign-in and a way to remove it.
@@ -244,6 +264,9 @@ export const BOT_TOOLS_METHODS = [
     handler: async (params, context) => {
       refuseFromLook(params, context)
       const bot = targetBot(params, context)
+      rejectVaultRefInBotPrivateTool(
+        'url' in params.config ? { headers: params.config.headers } : { env: params.config.env }
+      )
       const cli = await botToolsHome(context.runtime, bot)
       const server = await botToolsHost.updateBotTool(
         cli,

@@ -15,6 +15,19 @@ export type ImCallbackPayload =
       decision: 'approved' | 'rejected'
     }
   | {
+      targetKind: 'governance_retry_note'
+      targetKey: string
+      proposalId: string
+      runId: string
+      expectedStepExecId?: string
+      isHumanApproval?: boolean
+    }
+  | {
+      targetKind: 'governance_retry_note_cancel'
+      targetKey: string
+      proposalId: string
+    }
+  | {
       targetKind: 'inline_approval'
       targetKey: string
       sessionId: string
@@ -32,6 +45,44 @@ export type ImCallbackPayload =
       optionId: string
       actionLabel: string
     }
+  | {
+      targetKind: 'inline_question_toggle'
+      targetKey: string
+      sessionId: string
+      itemId: string
+      questionId: string
+      optionId: string
+      actionLabel: string
+    }
+  | {
+      targetKind: 'inline_question_submit'
+      targetKey: string
+      sessionId: string
+      itemId: string
+      questionId: string
+    }
+  | {
+      targetKind: 'inline_question_text'
+      targetKey: string
+      sessionId: string
+      itemId: string
+      questionId: string
+    }
+  | {
+      targetKind: 'inline_question_cancel'
+      targetKey: string
+      sessionId: string
+      itemId: string
+    }
+
+function isNonTerminalCallbackKind(kind: ImCallbackPayload['targetKind']): boolean {
+  return (
+    kind === 'inline_question_toggle' ||
+    kind === 'inline_question_text' ||
+    kind === 'governance_retry_note' ||
+    kind === 'governance_retry_note_cancel'
+  )
+}
 
 export type StoredImCallbackEntry = ImCallbackPayload & {
   token: string
@@ -106,7 +157,7 @@ export class ImBridgeCallbackRegistry {
   ): string {
     const token = `im:${randomBytes(9).toString('base64url')}`
     const defaultTtl =
-      payload.targetKind === 'governance'
+      payload.targetKind === 'governance' || payload.targetKind === 'governance_retry_note'
         ? GOVERNANCE_CALLBACK_TTL_MS
         : INLINE_PROMPT_CALLBACK_TTL_MS
     const entry: StoredImCallbackEntry = {
@@ -144,7 +195,9 @@ export class ImBridgeCallbackRegistry {
       this.invalidateTarget(entry.targetKey)
       return { ok: false, reason: 'expired' }
     }
-    this.invalidateTarget(entry.targetKey)
+    if (!isNonTerminalCallbackKind(entry.targetKind)) {
+      this.invalidateTarget(entry.targetKey)
+    }
     return { ok: true, entry }
   }
 
@@ -159,6 +212,28 @@ export class ImBridgeCallbackRegistry {
     }
     this.tokensByTarget.delete(targetKey)
     this.onChange?.()
+  }
+
+  /** Invalidates every issued token for `(targetKey, channel)` only, preserving sibling channels' cards. */
+  invalidateTargetChannel(targetKey: string, channel: ImBridgeChannelId): void {
+    const set = this.tokensByTarget.get(targetKey)
+    if (!set) {
+      return
+    }
+    let removed = false
+    for (const tok of Array.from(set)) {
+      if (this.byToken.get(tok)?.channel === channel) {
+        this.byToken.delete(tok)
+        set.delete(tok)
+        removed = true
+      }
+    }
+    if (set.size === 0) {
+      this.tokensByTarget.delete(targetKey)
+    }
+    if (removed) {
+      this.onChange?.()
+    }
   }
 
   /** Invalidates every issued token bound to a specific channel (e.g. on revokePairing / re-pair). */

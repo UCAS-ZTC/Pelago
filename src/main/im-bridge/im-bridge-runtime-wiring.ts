@@ -1,13 +1,16 @@
-// Runtime wiring factory building ImBridgeCommandRouter bound to live OrcaRuntimeService.
+// Runtime wiring factory connecting IM Bridge transports, SQLite durability, approvals, chat & briefings.
 import { dirname, join } from 'node:path'
-import type { PelagoDigestLocale } from '../../shared/ztc-bots/pelago-operating-digest-rpc'
-import { generatePelagoOperatingDigestOnHost } from '../bots/pelago-org/pelago-operating-digest-service'
-import { normalizeHostDigestLocale } from '../bots/pelago-org/pelago-operating-digest-labels'
 import type { ImBridgeChannelId } from '../../shared/im-bridge/im-bridge-schemas'
+import type { PelagoDigestLocale } from '../../shared/ztc-bots/pelago-operating-digest-rpc'
 import { runtimeBotChats } from '../bots/bot-chat-session'
 import { botOfSessionOrPersona } from '../bots/bot-session-tabs'
 import { requireStructuredHost } from '../bots/bot-structured-host'
+import { normalizeHostDigestLocale } from '../bots/pelago-org/pelago-operating-digest-labels'
+import { generatePelagoOperatingDigestOnHost } from '../bots/pelago-org/pelago-operating-digest-service'
 import { decideAndApplyPelagoProposal } from '../bots/pelago-org/pelago-proposal-decision'
+import { getMainSystemLocale, mainI18n } from '../i18n/main-i18n'
+import { sanitizeImInlineText } from './im-bridge-command-format'
+import { retryRuntimePipelineGateWithNote } from './im-bridge-gate-retry'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { ImBridgeApprovalSync } from './im-bridge-approval-sync'
 import { ImBridgeBriefingScheduler } from './im-bridge-briefing-scheduler'
@@ -20,14 +23,35 @@ import { ImBridgeChannelTransports } from './im-bridge-channel-transports'
 import { ImBridgeChatRouter } from './im-bridge-chat-router'
 import { ImBridgeCommandRouter } from './im-bridge-command-router'
 import { defaultImBridgeConfigPath, type ImBridgeConfigStore } from './im-bridge-config-store'
+import {
+  createSqliteApprovalStateStore,
+  createSqliteBriefingDateStore,
+  createSqliteTelegramOffsetStore
+} from './im-bridge-durable-adapters'
 import { dispatchInboundImMessage } from './im-bridge-owner-dispatch'
 import type { ImBridgePairingStore } from './im-bridge-pairing-store'
+import type { ImBridgeDbRemote } from './im-bridge-sqlite-ops'
 import {
   createImBridgeApprovalStateStore,
   createTelegramOffsetStore,
   defaultImBridgeApprovalsStatePath,
   defaultImBridgeTelegramOffsetPath
 } from './im-bridge-state-store'
+
+export function resolveRuntimeDigestLocale(runtime: OrcaRuntimeService): PelagoDigestLocale {
+  try {
+    const settings = (
+      runtime as unknown as { store?: { getSettings?: () => { uiLanguage?: string } } }
+    ).store?.getSettings?.()
+    const raw = settings?.uiLanguage
+    if (!raw || raw === 'system') {
+      return normalizeHostDigestLocale(mainI18n.language || getMainSystemLocale())
+    }
+    return normalizeHostDigestLocale(raw)
+  } catch {
+    return normalizeHostDigestLocale(mainI18n.language || getMainSystemLocale())
+  }
+}
 
 export function createRuntimeImBridgeTransports(args: {
   configStore: ImBridgeConfigStore
@@ -38,7 +62,9 @@ export function createRuntimeImBridgeTransports(args: {
   isDisposed: () => boolean
   notifyChanged: () => void
   persistState: boolean
+  db?: ImBridgeDbRemote
 }): ImBridgeChannelTransports {
+  const legacyOffsetPath = defaultImBridgeTelegramOffsetPath(defaultImBridgeConfigPath())
   const transports = new ImBridgeChannelTransports({
     onInboundMessage: (msg) =>
       args.isDisposed()
@@ -48,6 +74,7 @@ export function createRuntimeImBridgeTransports(args: {
               configStore: args.configStore,
               commandRouter: args.getCommandRouter(),
               chatRouter: args.getChatRouter(),
+              approvalSync: args.getApprovalSync(),
               transports,
               notifyChanged: () => {
                 args.notifyChanged()
@@ -72,9 +99,9 @@ export function createRuntimeImBridgeTransports(args: {
     onStatusChanged: () => args.notifyChanged(),
     ...(args.persistState
       ? {
-          telegramOffsetStore: createTelegramOffsetStore(
-            defaultImBridgeTelegramOffsetPath(defaultImBridgeConfigPath())
-          )
+          telegramOffsetStore: args.db
+            ? createSqliteTelegramOffsetStore(args.db, legacyOffsetPath)
+            : createTelegramOffsetStore(legacyOffsetPath)
         }
       : {})
   })
@@ -87,22 +114,29 @@ export function createRuntimeImBridgeApprovalSync(args: {
   transports: ImBridgeChannelTransports
   collectSecrets: () => Promise<string[]>
   persistState: boolean
+  db?: ImBridgeDbRemote
+  onPendingChanged: () => void
 }): ImBridgeApprovalSync {
+  const legacyApprovalsPath = defaultImBridgeApprovalsStatePath(defaultImBridgeConfigPath())
   return new ImBridgeApprovalSync({
     readConfig: async () => (await args.configStore.readConfig()).config,
     onProposalEvent: (listener) => args.runtime().pelagoOrg.onProposalEvent(listener),
     decideProposal: (input) =>
       decideAndApplyPelagoProposal(args.runtime(), { ...input, origin: 'im-bridge' }),
-    listPendingProposals: () => args.runtime().pelagoOrg.listProposals('pending', 20),
+    listPendingProposals: () => args.runtime().pelagoOrg.listProposals('pending', 200),
     botNameForSession: (sid) => botOfSessionOrPersona(args.runtime().bots, sid)?.name,
     sendApprovalCard: (input) => args.transports.sendApprovalCard(input),
     updateApprovalCard: (input) => args.transports.updateApprovalCard(input),
     collectSecrets: args.collectSecrets,
+    db: args.db,
+    getLocale: () => resolveRuntimeDigestLocale(args.runtime()),
+    onPendingChanged: args.onPendingChanged,
+    retryPipelineGateWithNote: (input) => retryRuntimePipelineGateWithNote(args.runtime(), input),
     ...(args.persistState
       ? {
-          stateStore: createImBridgeApprovalStateStore(
-            defaultImBridgeApprovalsStatePath(defaultImBridgeConfigPath())
-          )
+          stateStore: args.db
+            ? createSqliteApprovalStateStore(args.db, legacyApprovalsPath)
+            : createImBridgeApprovalStateStore(legacyApprovalsPath)
         }
       : {})
   })
@@ -112,44 +146,37 @@ export function createRuntimeImBridgeChatRouter(args: {
   runtime: () => OrcaRuntimeService
   transports: ImBridgeChannelTransports
   collectSecrets: () => Promise<string[]>
+  db?: ImBridgeDbRemote
+  isSessionAwaitingPrompt: (sessionId: string) => boolean
+  onPendingChanged: () => void
 }): ImBridgeChatRouter {
   return new ImBridgeChatRouter({
     listBots: () => args.runtime().bots.list(),
     listDepartments: () => args.runtime().pelagoOrg.listDepartments(),
     ensureBotChatSession: (botId) => runtimeBotChats(args.runtime()).ensure(botId),
     requireHost: () => requireStructuredHost(args.runtime()),
-    deliverReply: async ({
-      channel,
-      dmChatId,
-      replyToMessageId,
-      botName,
-      text,
-      failed,
-      plainTextFallback
-    }) => {
-      await args.transports.sendTextOrMarkdown({
-        channel,
-        dmChatId,
-        replyToMessageId,
-        ...(plainTextFallback ? {} : { title: failed ? `${botName} · Error` : botName }),
-        text,
-        markdown: !plainTextFallback,
-        template: failed ? 'red' : 'blue'
+    downloadAttachment: (input) => args.transports.downloadAttachment(input),
+    deliverReply: async ({ channel, dmChatId, replyToMessageId, botName, text, failed, plainTextFallback }) => {
+      const safeBot = sanitizeImInlineText(botName, 48) || 'Agent'
+      const msgId = await args.transports.sendTextOrMarkdown({
+        channel, dmChatId, replyToMessageId,
+        ...(plainTextFallback ? {} : { title: failed ? `${safeBot} · Error` : safeBot }),
+        text, markdown: !plainTextFallback, template: failed ? 'red' : 'blue'
       })
+      if (!msgId) {
+        throw new Error(`Channel "${channel}" transport is not connected.`)
+      }
     },
-    collectSecrets: args.collectSecrets
+    verifyOwnerTarget: async (channel, dmChatId) => {
+      const { config } = await args.runtime().imBridge.configStore.readConfig()
+      return Boolean(config[channel].enabled && config[channel].pairedOwner?.dmChatId === dmChatId)
+    },
+    getLocale: () => resolveRuntimeDigestLocale(args.runtime()),
+    collectSecrets: args.collectSecrets,
+    db: args.db,
+    isSessionAwaitingPrompt: args.isSessionAwaitingPrompt,
+    onPendingChanged: args.onPendingChanged
   })
-}
-
-function resolveRuntimeDigestLocale(runtime: OrcaRuntimeService): PelagoDigestLocale {
-  try {
-    const settings = (
-      runtime as unknown as { store?: { getSettings?: () => { uiLanguage?: string } } }
-    ).store?.getSettings?.()
-    return normalizeHostDigestLocale(settings?.uiLanguage)
-  } catch {
-    return 'en'
-  }
 }
 
 export function createRuntimeImBridgeCommandRouter(args: {
@@ -187,7 +214,7 @@ export function createRuntimeImBridgeCommandRouter(args: {
         period,
         ...(mode ? { mode } : {}),
         locale: resolveRuntimeDigestLocale(rt),
-        upsertCard: false
+        upsertCard: period === 'daily'
       })
       return res.imMarkdown
     },
@@ -210,6 +237,7 @@ export function createRuntimeImBridgeCommandRouter(args: {
       cancelRun: (runId) =>
         args.runtime().pelagoPipelines.engine.cancelRun(runId, 'Canceled via IM')
     },
+    getLocale: () => resolveRuntimeDigestLocale(args.runtime()),
     getTelegramBotUsername: () =>
       args.transports.getMetrics('telegram').botIdentity?.replace(/^@/, ''),
     collectSecrets: args.collectSecrets
@@ -222,7 +250,12 @@ export function createRuntimeImBridgeBriefingScheduler(args: {
   transports: ImBridgeChannelTransports
   collectSecrets: () => Promise<string[]>
   persistState: boolean
+  db?: ImBridgeDbRemote
 }): ImBridgeBriefingScheduler {
+  const legacyBriefingPath = join(
+    dirname(defaultImBridgeConfigPath()),
+    'pelago-im-bridge-briefing-state.json'
+  )
   return new ImBridgeBriefingScheduler({
     readConfig: async () => (await args.configStore.readConfig()).config,
     listBots: () => args.runtime().bots.list(),
@@ -233,13 +266,14 @@ export function createRuntimeImBridgeBriefingScheduler(args: {
         (ev) => ev.occurredAt >= sinceMs
       ),
     listEventRules: () => args.runtime().ztcEvents.engine.listRules(),
+    getLocale: () => resolveRuntimeDigestLocale(args.runtime()),
     buildExecutiveBriefing: async ({ period, now }) => {
       const rt = args.runtime()
       const [res, secrets] = await Promise.all([
         generatePelagoOperatingDigestOnHost(rt, {
           period,
           locale: resolveRuntimeDigestLocale(rt),
-          upsertCard: false,
+          upsertCard: true,
           now
         }),
         args.collectSecrets().catch(() => [])
@@ -250,12 +284,9 @@ export function createRuntimeImBridgeBriefingScheduler(args: {
       args.transports.sendTextOrMarkdown({ ...input, markdown: true, template: 'blue' }),
     collectSecrets: args.collectSecrets,
     ...(args.persistState
-      ? {
-          stateFilePath: join(
-            dirname(defaultImBridgeConfigPath()),
-            'pelago-im-bridge-briefing-state.json'
-          )
-        }
+      ? args.db
+        ? { dateStore: createSqliteBriefingDateStore(args.db, legacyBriefingPath) }
+        : { stateFilePath: legacyBriefingPath }
       : {})
   })
 }

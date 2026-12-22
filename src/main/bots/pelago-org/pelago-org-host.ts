@@ -277,6 +277,11 @@ export class PelagoOrgHost {
     if (rows && !this.disposed && this.departmentsGenByPath.get(path) === gen) {
       this.departmentsByPath.set(path, rows)
     }
+    void import('../../pelago-direct/pelago-direct-mcp-registry')
+      .then(({ invalidatePelagoDirectMcpForVaultBindings }) =>
+        invalidatePelagoDirectMcpForVaultBindings()
+      )
+      .catch(() => undefined)
     this.deps.notify()
     return res
   }

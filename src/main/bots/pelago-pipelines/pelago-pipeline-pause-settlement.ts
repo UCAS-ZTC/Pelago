@@ -122,6 +122,10 @@ export async function settlePausedPipelineRun(args: {
       pipelineName: def.name,
       title: error.approvalTitle ?? def.name,
       prompt: error.approvalPrompt ?? error.message,
+      ...(error.options?.skipApprovalProposal ? { skipApprovalProposal: true } : {}),
+      ...(claimed.cursor.pendingApprovalProposalId
+        ? { approvalProposalId: claimed.cursor.pendingApprovalProposalId }
+        : {}),
       ...(approvalTimeoutAt ? { timeoutAt: approvalTimeoutAt } : {})
     },
     {

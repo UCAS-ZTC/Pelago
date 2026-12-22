@@ -129,8 +129,38 @@ export function nativeChatToolLineLabel(
     verb = phaseVerb(phase, { running: 'searching', completed: 'searched', failed: 'triedSearch' })
   } else if (category === 'listFiles') {
     verb = phaseVerb(phase, { running: 'listing', completed: 'listed', failed: 'triedList' })
+  } else if (category === 'mcpToolCall') {
+    const lowerName = call.name.trim().toLowerCase()
+    if (lowerName === 'vault_http_request') {
+      const rawUrl = nativeChatToolInputText(call.input, 'url') ?? target
+      const ref = nativeChatToolInputText(call.input, 'credential_ref')
+      const method = (nativeChatToolInputText(call.input, 'method') ?? 'GET').toUpperCase()
+      let safeUrl = rawUrl.replace(/^[a-z][a-z\d+.-]*:\/\//i, '').split(/[?#]/)[0] ?? rawUrl
+      try {
+        const parsed = new URL(rawUrl)
+        safeUrl = `${parsed.host}${parsed.pathname === '/' ? '' : parsed.pathname}`
+      } catch {
+        // Keep stripped fallback when URL is partial.
+      }
+      target = ref ? `${method} ${safeUrl} (${ref})` : `${method} ${safeUrl}`
+      title = safeUrl
+      verb = phaseVerb(phase, { running: 'fetching', completed: 'fetched', failed: 'triedFetch' })
+    } else if (lowerName === 'vault_list_credentials') {
+      target = 'Credential Archive'
+      title = 'Credential Archive'
+      verb = phaseVerb(phase, { running: 'listing', completed: 'listed', failed: 'triedList' })
+    } else if (lowerName === 'im_send_file') {
+      const rawPath = nativeChatToolInputText(call.input, 'path') ?? filePath ?? ''
+      const base = rawPath.split(/[\\/]/).findLast((part) => part.length > 0) || 'file'
+      const ch = nativeChatToolInputText(call.input, 'channel')
+      const chLabel = ch === 'feishu' ? 'Feishu' : ch === 'telegram' ? 'Telegram' : 'IM'
+      target = `${base} → ${chLabel}`
+      title = target
+      verb = phaseVerb(phase, { running: 'running', completed: 'ran', failed: 'triedEdit' })
+    }
   } else if (category === 'webSearch') {
-    if (call.name.trim().toLowerCase() === 'webfetch') {
+    const lowerName = call.name.trim().toLowerCase()
+    if (lowerName === 'webfetch' || lowerName === 'web_fetch') {
       const url = nativeChatToolInputText(call.input, 'url') ?? target
       target = url.replace(/^[a-z][a-z\d+.-]*:\/\//i, '')
       title = url

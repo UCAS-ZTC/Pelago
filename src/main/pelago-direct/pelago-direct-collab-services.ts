@@ -2,6 +2,7 @@
 import type { Bot } from '../../shared/bot-types'
 import { effectiveBotAuthority } from '../../shared/ztc-bots/pelago-org-authority'
 import { isOrgAncestor, normalizeBotOrg } from '../../shared/ztc-bots/pelago-org-tree'
+import { resolveEffectiveWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import {
   ZTC_CARD_SHARED_OWNER_ID,
   ZtcCardUpsertParams,
@@ -22,6 +23,7 @@ import {
 } from './pelago-direct-collab-pipeline-ops'
 import { executeOwnerPipelineSlashCommand } from './pelago-direct-pipeline-command'
 import { createPelagoDirectExecutionGovernanceBridge } from './pelago-direct-exec-governance'
+import { sendCollabImFile } from '../im-bridge/im-bridge-collab-send-file'
 import type {
   PelagoDirectCollabCaller,
   PelagoDirectCollabServices
@@ -71,6 +73,10 @@ export function createPelagoDirectCollabServices(
     readGovernancePolicy: async () => {
       const defaults = await readZtcSharedDefaults().catch(() => null)
       return defaults?.governancePolicy ?? 'approval'
+    },
+    readWebAccessPolicy: async (bot) => {
+      const defaults = await readZtcSharedDefaults().catch(() => null)
+      return resolveEffectiveWebAccessPolicy(defaults, bot)
     },
     executionGovernance,
 
@@ -287,29 +293,17 @@ export function createPelagoDirectCollabServices(
       return { ok: true, cardId: card.cardId, ownerBotId: card.ownerBotId, version: card.version, status: card.status }
     },
 
-    listPipelines: async (caller, input) => {
-      const callerBot = await requireVerifiedOwnerBot(runtime, caller)
-      return listCollabPipelines(runtime, callerBot, input)
-    },
-
-    runPipeline: async (caller, input) => {
-      const callerBot = await requireVerifiedOwnerBot(runtime, caller)
-      return runCollabPipeline(runtime, callerBot, caller.sessionId, input)
-    },
-
-    getPipelineRunStatus: async (caller, input) => {
-      const callerBot = await requireVerifiedOwnerBot(runtime, caller)
-      return getCollabPipelineRunStatus(runtime, callerBot, caller.sessionId, input)
-    },
-
-    readSharedMemory: async (caller, input) => {
-      const callerBot = await requireVerifiedOwnerBot(runtime, caller)
-      return readCollabSharedMemory(runtime, callerBot, input)
-    },
-
-    writeSharedMemory: async (caller, input) => {
-      const callerBot = await requireVerifiedOwnerBot(runtime, caller)
-      return writeCollabSharedMemory(runtime, callerBot, caller.sessionId, input)
-    }
+    listPipelines: async (caller, input) =>
+      listCollabPipelines(runtime, await requireVerifiedOwnerBot(runtime, caller), input),
+    runPipeline: async (caller, input) =>
+      runCollabPipeline(runtime, await requireVerifiedOwnerBot(runtime, caller), caller.sessionId, input),
+    getPipelineRunStatus: async (caller, input) =>
+      getCollabPipelineRunStatus(runtime, await requireVerifiedOwnerBot(runtime, caller), caller.sessionId, input),
+    readSharedMemory: async (caller, input) =>
+      readCollabSharedMemory(runtime, await requireVerifiedOwnerBot(runtime, caller), input),
+    writeSharedMemory: async (caller, input) =>
+      writeCollabSharedMemory(runtime, await requireVerifiedOwnerBot(runtime, caller), caller.sessionId, input),
+    sendImFile: async (caller, input) =>
+      sendCollabImFile(runtime, await requireVerifiedOwnerBot(runtime, caller), caller.sessionId, input)
   }
 }

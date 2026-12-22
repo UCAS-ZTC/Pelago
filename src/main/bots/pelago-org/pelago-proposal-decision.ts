@@ -23,6 +23,10 @@ const DESKTOP_ONLY_PROPOSAL_ACTIONS: ReadonlySet<PelagoGovernanceAction> = new S
   'shared_defaults.set'
 ])
 
+export function isDesktopOnlyGovernanceProposalAction(action: PelagoGovernanceAction): boolean {
+  return DESKTOP_ONLY_PROPOSAL_ACTIONS.has(action)
+}
+
 export type ProposalDecisionOrigin = 'desktop' | 'paired-device' | 'im-bridge'
 
 export type DecidePelagoProposalResult =
@@ -34,6 +38,23 @@ export type DecidePelagoProposalResult =
   | { ok: false; code: 'not_found' | 'already_decided'; message: string; existingStatus?: string }
 
 /** Atomically decides a pending proposal, applies approved changes, and cleanly settles stale execution waiters. */
+function extractGateRunId(payloadJson: string): { runId: string; expectedStepExecId: string } {
+  try {
+    const raw: unknown = JSON.parse(payloadJson)
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+      const rec = raw as Record<string, unknown>
+      return {
+        runId: typeof rec.runId === 'string' ? rec.runId.trim() : '',
+        expectedStepExecId:
+          typeof rec.expectedStepExecId === 'string' ? rec.expectedStepExecId.trim() : ''
+      }
+    }
+  } catch {
+    // Malformed payload JSON falls through cleanly.
+  }
+  return { runId: '', expectedStepExecId: '' }
+}
+
 export async function decideAndApplyPelagoProposal(
   runtime: OrcaRuntimeService,
   input: {
@@ -67,10 +88,13 @@ export async function decideAndApplyPelagoProposal(
   }
   if (
     origin === 'paired-device' &&
-    (existing.action === 'exec.shell' || existing.action === 'exec.mcp_tool')
+    (existing.action === 'exec.shell' ||
+      existing.action === 'exec.mcp_tool' ||
+      existing.action === 'exec.web_access' ||
+      existing.action === 'exec.vault_proxy')
   ) {
     throw new InvalidArgumentError(
-      'Irreversible terminal or external MCP execution requests must be approved on the desktop host or verified IM bridge.'
+      'Irreversible terminal, MCP, outbound web, or vault proxy execution requests must be approved on the desktop host or verified IM bridge.'
     )
   }
 
@@ -129,6 +153,19 @@ export async function decideAndApplyPelagoProposal(
         if (closed) {
           runtime.pelagoOrg.notifyProposalDecided(closed)
         }
+      } else if (decided.action === 'pipeline.gate_approval') {
+        const runId = extractGateRunId(decided.payloadJson).runId
+        const latestRun = runId ? await runtime.pelagoPipelines.getRun(runId).catch(() => null) : null
+        if (!latestRun || latestRun.status !== 'input-required') {
+          const closed = await runtime.pelagoOrg
+            .decideProposal(decided.proposalId, 'rejected', 'Pipeline gate expired or no longer awaiting approval.', {
+              silent: true
+            })
+            .catch(() => null)
+          if (closed) {
+            runtime.pelagoOrg.notifyProposalDecided(closed)
+          }
+        }
       }
       throw error
     }
@@ -140,21 +177,30 @@ export async function decideAndApplyPelagoProposal(
     })
   }
   if (input.decision === 'rejected' && decided.action === 'pipeline.gate_approval') {
-    try {
-      const parsed: unknown = JSON.parse(decided.payloadJson)
-      const runId =
-        parsed && typeof parsed === 'object' && 'runId' in parsed && typeof parsed.runId === 'string'
-          ? parsed.runId
-          : ''
-      if (runId) {
-        await runtime.pelagoPipelines.engine.decideGate(
-          runId,
-          'rejected',
-          input.note ?? undefined
-        )
+    const { runId, expectedStepExecId } = extractGateRunId(decided.payloadJson)
+    if (runId) {
+      try {
+        const liveRun = await runtime.pelagoPipelines.getRun(runId)
+        const matchingGate =
+          liveRun &&
+          liveRun.status === 'input-required' &&
+          (liveRun.pausedReason === 'human_approval' || liveRun.pausedReason === 'gate_escalated') &&
+          (!liveRun.cursor.pendingApprovalProposalId ||
+            liveRun.cursor.pendingApprovalProposalId === decided.proposalId) &&
+          (expectedStepExecId || null) === (liveRun.cursor.pendingGateStepExecId ?? null)
+        if (matchingGate) {
+          await runtime.pelagoPipelines.engine.decideGate(runId, 'rejected', input.note ?? undefined)
+        }
+      } catch (error) {
+        const latestRun = await runtime.pelagoPipelines.getRun(runId).catch(() => null)
+        if (!latestRun || latestRun.status !== 'input-required') {
+          // Run already timed out or settled; keep proposal closed as rejected instead of zombie pending.
+          runtime.pelagoOrg.notifyProposalDecided(decided)
+          return { ok: true, proposal: decided, audit: null }
+        }
+        await runtime.pelagoOrg.revertProposalToPending(input.proposalId)
+        throw error
       }
-    } catch {
-      // Best-effort gate rejection propagation.
     }
   }
   runtime.pelagoOrg.notifyProposalDecided(decided)

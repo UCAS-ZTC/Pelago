@@ -135,7 +135,8 @@
       "chart": {
         "noPositiveData": "No positive data points to display.",
         "ariaChart": "Chart"
-      }
+      },
+      "cancel": "Cancel"
     },
     "events": {
       "editor": {
@@ -345,6 +346,8 @@
         "irreversibleWarn": "Irreversible external or terminal action — cannot be automatically rolled back. Please double-check before approving.",
         "impactShell": "Terminal commands cannot be automatically rolled back.",
         "impactMcp": "External MCP or extension calls cannot be automatically rolled back.",
+        "impactWebAccess": "Outbound web requests cannot be automatically rolled back once sent; localhost/intranet/metadata targets remain strictly blocked.",
+        "impactVaultProxy": "Authenticated credential proxy requests call external APIs on your behalf and cannot be rolled back once sent; plaintext tokens are never disclosed to the model.",
         "impactFileWrite": "A pre-write snapshot will be captured so this file change can be rolled back in 1 click.",
         "impactFileDelete": "File deletion will be snapshotted prior to removal and can be rolled back if under 2 MB.",
         "impactGitCommit": "Creates a local commit on the isolated branch (safely revertible via Audit Rollback; never pushes to main).",
@@ -363,7 +366,9 @@
         "exec.file_delete": "Delete File",
         "exec.git_commit": "Commit Code Branch",
         "exec.shell": "Run Terminal Command",
-        "exec.mcp_tool": "Call External MCP Tool"
+        "exec.mcp_tool": "Call External MCP Tool",
+        "exec.web_access": "Controlled Web Access",
+        "exec.vault_proxy": "Controlled Vault Proxy"
       },
       "dispatchDialog": {
         "batchLabel": "Batch ID (optional)",
@@ -1368,7 +1373,11 @@
         "staleTerminalsAllBusy_other": "{{count}} running sessions are still working. Restart them when idle to reconnect Pelago’s MCP servers."
       },
       "refresh": "Refresh",
-      "backToList": "Back to MCP servers"
+      "backToList": "Back to MCP servers",
+      "connection": {
+        "allowPrivateNetwork": "Allow private / LAN network access",
+        "allowPrivateNetworkHint": "Enable when an intranet domain resolves to a private IP (e.g. 10.x / 192.168.x / Tailscale). Cloud metadata endpoints remain blocked."
+      }
     },
     "integrations": {
       "gitea": {
@@ -1973,6 +1982,8 @@
       "sourceStale": "Source file has changed since extraction; showing the verified snapshot.",
       "sourceMissing": "Original file is no longer on disk; showing the verified snapshot.",
       "snapshotTruncated": "Inline snapshot shows the first 256 KiB. Use \"Locate in editor\" for spans further down the file.",
+      "snapshotTruncatedWeb": "Inline snapshot shows the first 256 KiB of the captured source.",
+      "openWebFailed": "Could not open webpage in browser.",
       "noGroundedPassage": "No grounded passage available for this selection.",
       "inspectSource": "Inspect highlights",
       "memoryFilterAria": "Filter by provenance",
@@ -1997,7 +2008,10 @@
       "alignmentFuzzy": "Fuzzy",
       "alignmentUngrounded": "Ungrounded",
       "slideNumber": "Slide {{n}}",
-      "slideIntro": "Intro"
+      "slideIntro": "Intro",
+      "openWebSource": "Open webpage",
+      "webSourceBadge": "Web snapshot",
+      "scrollToReveal": "Scroll to row"
     },
     "ide": {
       "activityBarAria": "Engineering IDE navigation",
@@ -3213,9 +3227,13 @@
       "secretSavedPlaceholder": "Saved (••••{{tail}}) — leave blank to keep",
       "overview": {
         "title": "Official IM Remote Control",
-        "desc": "Control your Pelago company directly from Feishu or Telegram 1-on-1 DMs using official outbound connections — no public IP, reverse proxy, or cloud relay needed.",
+        "desc": "Control your Pelago company directly from Feishu or Telegram 1-on-1 DMs using official outbound connections — supporting bidirectional image/PDF/Office attachments, restart-safe long-task replies, interactive multi-select & free-text Q&A, pipeline gate approvals, and AI executive morning briefings.",
         "vaultSealed": "OS Keyring Vault",
         "vaultPlaintext": "Vault unsealed on host",
+        "durableQueue": "Crash-Safe Queue",
+        "capAttachments": "Image / PDF / Office Attachments",
+        "capDurable": "Restart-Safe Long Tasks & Progress",
+        "capInteractive": "Multi-Select, Free-Text & Pipeline Gates",
         "commandsLabel": "Remote commands:"
       },
       "status": {
@@ -3235,7 +3253,8 @@
         "advancedNetwork": "Advanced endpoint options",
         "customBaseUrlLabel": "Custom API Base URL (optional)",
         "allowPrivateNetLabel": "Allow private LAN / localhost endpoint",
-        "vaultStored": "Secret in OS vault"
+        "vaultStored": "Secret in OS vault",
+        "useSystemProxyLabel": "Use system / app HTTP proxy (for WebSocket and API)"
       },
       "feishu": {
         "title": "Feishu / Lark",
@@ -3269,6 +3288,8 @@
         "regenerateCode": "Regenerate code",
         "generateCode": "Generate 6-digit code",
         "p2pOnlyBadge": "P2P DM only",
+        "pendingReplies": "{{count}} pending replies",
+        "pendingPrompts": "{{count}} awaiting answers",
         "copied": "Copied",
         "copyCommand": "Copy /pair",
         "codeInstructions": "Send {{cmd}} in a 1-on-1 direct message to your bot within 5 minutes. Group chats are silently ignored.",
@@ -3281,8 +3302,8 @@
         "sectionTitle": "Built-in pushes",
         "governanceTitle": "Governance proposals",
         "governanceDesc": "Approve or reject team org and rule proposals remotely",
-        "inlineTitle": "Agent tool approvals & questions",
-        "inlineDesc": "Real-time file edit, shell approval & single-choice cards",
+        "inlineTitle": "Tool approvals, Q&A & pipeline gates",
+        "inlineDesc": "Real-time file/shell approvals, multi-select & free-text Q&A, and pipeline approval gates",
         "failFastTitle": "Fail-fast & stall alerts",
         "failFastDesc": "Instant alerts when a delegation or agent turn fails or stalls",
         "delegationsTitle": "Delegation completion summaries",
@@ -3291,7 +3312,7 @@
         "briefingDesc": "Push your daily operating briefing (AI executive summary or 0-token counts) at your local time to DM",
         "briefingTimeLabel": "Daily send time",
         "sendBriefingNow": "Send briefing now",
-        "briefingModeLabel": "Briefing style"
+        "briefingModeLabel": "Briefing style (shared across channels)"
       },
       "toast": {
         "saved": "IM channel settings saved",
@@ -4033,7 +4054,7 @@
       "encryptedBadge": "OS Keychain / DPAPI Encrypted",
       "auditBtn": "Audit Log",
       "addBtn": "Add Credential",
-      "securitySummary": "Store non-payment logins (Google, Email, Social Media, Dev Services) sealed locally outside bot folders. Never exported in snapshots, never disclosed in plaintext to AI tools; authorized employees see only account name & login ID metadata. Bank cards, payment PINs, and crypto seed phrases are blocked.",
+      "securitySummary": "Store non-payment logins and API tokens sealed locally outside bot folders. Never exported in snapshots and never disclosed in plaintext to AI models or tools — enable Controlled Execution Proxy or use  in Host MCP servers so authorized employees invoke bound services locally with immediate department revocation. Bank cards, payment PINs, and crypto seed phrases are blocked.",
       "unavailableTitle": "OS encryption is unavailable — Vault locked",
       "unavailableDesc": "Pelago refuses to store personal credentials without OS keychain/DPAPI encryption.",
       "loadFailed": "Failed to load credential vault.",
@@ -4060,7 +4081,10 @@
         "deleted": "Deleted",
         "revealed": "Revealed",
         "copied": "Copied",
-        "aclChanged": "Access updated"
+        "aclChanged": "Access updated",
+        "proxyUsed": "Proxy call",
+        "proxyDenied": "Proxy blocked",
+        "mcpInjected": "MCP injected"
       },
       "editTitle": "Edit Credential Entry",
       "addTitle": "Add Credential Entry",
@@ -4098,6 +4122,8 @@
       "saveNewBtn": "Save Encrypted",
       "revealFailed": "Could not decrypt entry.",
       "copiedToast": "Copied to clipboard (auto-clears in {{sec}}s).",
+      "copiedPlainToast": "Copied to clipboard (clear manually when finished).",
+      "copyRecoveryNotes": "Copy 2FA / Note (30s)",
       "copyFailed": "Copy failed.",
       "loginCopied": "Account ID copied.",
       "aclDepts": "Meta only · {{names}}",
@@ -4133,7 +4159,67 @@
       "noAclMatches": "No matching items.",
       "orgLoadFailed": "Could not load department names; showing department IDs.",
       "searchBotsPlaceholder": "Filter employees…",
-      "searchDeptsPlaceholder": "Filter departments…"
+      "searchDeptsPlaceholder": "Filter departments…",
+      "aliasLabel": "Reference Alias (optional, for Proxy & MCP)",
+      "aliasPlaceholder": "e.g. github_api or linear_token",
+      "aliasInvalid": "Use lowercase letters, digits, underscores, or hyphens (start with a letter or digit).",
+      "aliasHint": "Use {{ref}} in Host MCP env/headers or let authorized employees call bound APIs via the proxy alias — plaintext is injected locally and never shown to AI.",
+      "proxyEnableLabel": "Enable Controlled Execution Proxy (Zero-Plaintext HTTP & Host MCP)",
+      "proxyEnableDesc": "Allows authorized employees to invoke bound external HTTP APIs and Host MCP servers with local host-side credential injection — plaintext secrets are never exposed to AI models or transcripts.",
+      "allowedHostsLabel": "Bound Allowed Hosts (required)",
+      "allowedHostsPlaceholder": "e.g. api.github.com, *.linear.app",
+      "allowedHostsInvalid": "Invalid host rule(s): {{hosts}}",
+      "allowedHostsHint": "Comma-separated exact domains, *.suffix wildcards, or explicit host:port (required for local/loopback targets when private hosts are enabled). Redirects are refused.",
+      "authSchemeLabel": "Injection Mode",
+      "schemeBearer": "Authorization: Bearer",
+      "schemeHeader": "Custom HTTP Header",
+      "schemeBasic": "HTTP Basic (Account + Secret)",
+      "schemeQuery": "URL Query Parameter",
+      "schemeBearerShort": "Bearer",
+      "schemeHeaderShort": "Header",
+      "schemeBasicShort": "Basic",
+      "schemeQueryShort": "Query",
+      "secretSlotLabel": "Injected Secret Field",
+      "slotPrimary": "Primary Password / Key",
+      "slotSecondary": "Secondary Token / API Key",
+      "customHeaderLabel": "Header Name",
+      "customQueryLabel": "Query Parameter Name",
+      "allowWriteMethods": "Allow write methods (POST / PUT / PATCH / DELETE)",
+      "allowPrivateNetwork": "Allow private / LAN / localhost hosts",
+      "proxyHostsRequired": "Enter at least one valid allowed host before enabling Controlled Execution Proxy.",
+      "proxyHeaderRequired": "Specify the header or query parameter name for this injection mode.",
+      "refCopied": "Copied reference {{ref}} (no plaintext secret).",
+      "copyRefHint": "Copy non-secret vault reference for MCP or Proxy",
+      "proxyActiveBadge": "Proxy · {{scheme}} · {{mode}}",
+      "proxyReadWrite": "Read/Write",
+      "proxyReadOnly": "Read-only",
+      "proxyOffHint": "Metadata only · Proxy & MCP off",
+      "aclDeptsProxy": "Proxy · {{names}}",
+      "aclBotsProxy": "Proxy · {{names}}",
+      "auditReasonRevoked": "Unauthorized / revoked",
+      "auditReasonPrecheck": "Blocked by pre-execution policy",
+      "auditReasonFailed": "Blocked or request failed",
+      "auditReasonReadOnly": "Read-only policy",
+      "auditReasonHost": "Host not allowed",
+      "auditReasonProxyOff": "Proxy disabled",
+      "auditReasonMissingSecret": "Secret field empty",
+      "auditReasonUnavailable": "Vault locked",
+      "auditPrunedDept": "Removed deleted department access",
+      "auditPrunedBot": "Removed deleted employee access",
+      "proxyEmptySlotWarn": "The selected secret field is currently empty. Fill in the secret above or switch the Injected Secret Field.",
+      "allowedHostsOverflow": "At most {{max}} allowed hosts can be configured.",
+      "duplicateAliasError": "Alias \"{{alias}}\" is already used by \"{{owner}}\". Choose a unique alias.",
+      "invalidHeaderNameError": "Invalid or forbidden custom HTTP header name (use letters, digits, hyphens, or underscores; Host/Cookie are forbidden).",
+      "invalidQueryParamError": "Invalid query parameter name (use letters, digits, dots, hyphens, or underscores).",
+      "invalidUrlError": "Sign-in URL must start with http:// or https:// without embedded credentials.",
+      "limitReachedError": "Maximum number of credential vault entries reached.",
+      "corruptVaultError": "Could not decrypt or parse the local credential vault.",
+      "insertVaultRefAria": "Insert Credential Archive reference",
+      "insertVaultRefTitle": "Insert ${vault:<alias>} reference from Credential Archive",
+      "pickerTitle": "Insert Vault Reference",
+      "pickerDesc": "Injects the real secret locally at runtime only for authorized employees.",
+      "pickerEmpty": "No proxy-enabled vault credentials yet. Enable Controlled Execution Proxy in Company -> Credential Archive.",
+      "mcpRefHint": "Supports {{ref}} placeholders resolved locally per authorized employee."
     },
     "modal": {
       "botTemplatesCrash": "Could not open employee creation dialog. Please try again."
@@ -4315,6 +4401,27 @@
     "repoKind": {
       "folder": "Folder",
       "git": "Git"
+    },
+    "webAccess": {
+      "sectionTitle": "Controlled Web Research (Built-in Employees)",
+      "companyDefaultLabel": "Enable controlled web search & webpage reading by default",
+      "companyDefaultDesc": "Built-in employees can search public info and read webpages with zero external plugins. Localhost/intranet/metadata IPs are always blocked, content is injection-fenced, and Strict Mode (C) gates outbound requests for Founder approval.",
+      "allowedDomainsLabel": "Allowed domains (optional allowlist)",
+      "allowedDomainsPlaceholder": "Empty = all public domains (e.g. github.com, docs.python.org)",
+      "allowedDomainsHint": "Leave empty to allow all public domains; add suffixes to restrict research to trusted sites only.",
+      "blockedDomainsLabel": "Blocked domains (denylist)",
+      "blockedDomainsPlaceholder": "e.g. example-blocked.com, untrusted.site",
+      "blockedDomainsHint": "Comma-separated domain suffixes blocked across web search and webpage reading (denylist always wins).",
+      "resetDomains": "Reset",
+      "saveDomains": "Save domain rules",
+      "botRowTitle": "Built-in web search & webpage reader",
+      "botRowDesc": "Zero-plugin controlled public web search & page extraction with SSRF/intranet blocking and evidence snapshots.",
+      "botSaved": "Employee web-access setting saved",
+      "modeInherit": "Follow company default",
+      "modeEnabled": "Enabled",
+      "modeDisabled": "Disabled",
+      "invalidDomainsWarning": "Invalid domain entries (IPs/local hosts are not allowed here): {{items}}",
+      "remoteHostDisabled": "Web-access policy can only be edited on the local host."
     }
   },
   "crashReport": {

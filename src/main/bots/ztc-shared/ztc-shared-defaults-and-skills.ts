@@ -11,6 +11,10 @@ import {
   normalizeOrgTerminology,
   type PelagoOrgTerminologyInput
 } from '../../../shared/ztc-bots/pelago-org-terminology'
+import {
+  normalizeWebDomainList,
+  sameNormalizedWebDomains
+} from '../../../shared/ztc-bots/pelago-web-access-policy'
 import { findChiefBot } from '../../../shared/ztc-bots/pelago-org-tree'
 import { ZTC_SHARED_DEFAULTS_FILE } from '../../../shared/ztc-bots/ztc-shared-bot-contract'
 import {
@@ -49,8 +53,25 @@ export const pelagoOrgHooks = {
     store: Parameters<typeof promotePelagoOrphanSubordinates>[0],
     bot: Parameters<typeof promotePelagoOrphanSubordinates>[1]
   ): void => promotePelagoOrphanSubordinates(store, bot),
-  onBotUpdated: (prev: Bot, next: Bot): void => revokeHostModelFabricIfBotChanged(prev, next),
-  onBotDeleting: (botId: string): void => revokeHostModelFabricBotIfActive(botId)
+  onBotUpdated: (prev: Bot, next: Bot): void => {
+    revokeHostModelFabricIfBotChanged(prev, next)
+    if (prev.paused !== next.paused || prev.org?.departmentId !== next.org?.departmentId) {
+      void import('../pelago-vault/pelago-credential-vault-proxy-resolver')
+        .then(({ notifyPelagoVaultChanged }) =>
+          notifyPelagoVaultChanged('bot_org_or_pause', next.id)
+        )
+        .catch(() => undefined)
+      void import('../../pelago-direct/pelago-direct-mcp-registry')
+        .then(({ invalidatePelagoDirectMcpForBot }) => invalidatePelagoDirectMcpForBot(next.id))
+        .catch(() => undefined)
+    }
+  },
+  onBotDeleting: (botId: string): void => {
+    revokeHostModelFabricBotIfActive(botId)
+    void import('../../pelago-direct/pelago-direct-mcp-registry')
+      .then(({ invalidatePelagoDirectMcpForBot }) => invalidatePelagoDirectMcpForBot(botId))
+      .catch(() => undefined)
+  }
 }
 
 export function normalizeZtcSharedDefaults(
@@ -68,6 +89,9 @@ export function normalizeZtcSharedDefaults(
     linkAllLocalProjects: raw?.linkAllLocalProjects === true,
     defaultGoogleEnabled: raw?.defaultGoogleEnabled !== false,
     defaultHostMcpEnabled: raw?.defaultHostMcpEnabled !== false,
+    defaultWebAccessEnabled: raw?.defaultWebAccessEnabled !== false,
+    webAccessAllowedDomains: normalizeWebDomainList(raw?.webAccessAllowedDomains),
+    webAccessBlockedDomains: normalizeWebDomainList(raw?.webAccessBlockedDomains),
     defaultInheritSharedSoul: raw?.defaultInheritSharedSoul !== false,
     defaultInheritSharedMemory: raw?.defaultInheritSharedMemory !== false,
     defaultInheritSharedSkills: raw?.defaultInheritSharedSkills !== false,
@@ -113,6 +137,12 @@ export function defaultsPatchTouchesPrivilegePolicy(
     patch.orgTerminology !== undefined ||
     (patch.defaultHostMcpEnabled !== undefined &&
       patch.defaultHostMcpEnabled !== before.defaultHostMcpEnabled) ||
+    (patch.defaultWebAccessEnabled !== undefined &&
+      patch.defaultWebAccessEnabled !== before.defaultWebAccessEnabled) ||
+    (patch.webAccessAllowedDomains !== undefined &&
+      !sameNormalizedWebDomains(patch.webAccessAllowedDomains, before.webAccessAllowedDomains)) ||
+    (patch.webAccessBlockedDomains !== undefined &&
+      !sameNormalizedWebDomains(patch.webAccessBlockedDomains, before.webAccessBlockedDomains)) ||
     (patch.linkAllLocalProjects !== undefined &&
       patch.linkAllLocalProjects !== before.linkAllLocalProjects) ||
     (patch.operatingDigestMode !== undefined &&
@@ -191,29 +221,16 @@ export async function applyZtcSharedDefaultsToDraft(
       next.skillProjects = picked.slice(0, BOT_MAX_SKILL_PROJECTS)
     }
   }
-  if (!defaults.defaultGoogleEnabled) {
-    next.google = false
-  }
-  if (!defaults.defaultHostMcpEnabled) {
-    next.hostMcpServers = false
-  }
-  if (!defaults.defaultInheritSharedSoul) {
-    next.inheritSharedSoul = false
-  }
-  if (!defaults.defaultInheritSharedMemory) {
-    next.inheritSharedMemory = false
-  }
-  if (!defaults.defaultInheritSharedSkills) {
-    next.inheritSharedSkills = false
-  }
+  if (!defaults.defaultGoogleEnabled) { next.google = false }
+  if (!defaults.defaultHostMcpEnabled) { next.hostMcpServers = false }
+  if (!defaults.defaultInheritSharedSoul) { next.inheritSharedSoul = false }
+  if (!defaults.defaultInheritSharedMemory) { next.inheritSharedMemory = false }
+  if (!defaults.defaultInheritSharedSkills) { next.inheritSharedSkills = false }
   if (input.org) {
     next.org = input.org
   } else if (options.existingBots && options.existingBots.length > 0) {
-    const chief =
-      findChiefBot(options.existingBots, { activeOnly: true }) ?? findChiefBot(options.existingBots)
-    if (chief && chief.id !== draft.id) {
-      next.org = { role: 'member', managerBotId: chief.id }
-    }
+    const chief = findChiefBot(options.existingBots, { activeOnly: true }) ?? findChiefBot(options.existingBots)
+    if (chief && chief.id !== draft.id) { next.org = { role: 'member', managerBotId: chief.id } }
   }
   return next
 }
@@ -225,45 +242,28 @@ export async function applyZtcSharedDefaultsForCreate(
   deps: {
     filesystem: Pick<BotHomeFilesystem, 'readText'>
     botsRoot: () => string
-    getStore: () => {
-      getSettings?: () => { defaultTuiAgent?: string | null }
-      getRepos?: () => readonly Repo[]
-      getBots?: () => readonly Bot[]
-    } | null
+    getStore: () => { getSettings?: () => { defaultTuiAgent?: string | null }; getRepos?: () => readonly Repo[]; getBots?: () => readonly Bot[] } | null
   }
 ): Promise<Omit<Bot, 'folder' | 'folderWorkspaceId'>> {
   const store = deps.getStore()
   return applyZtcSharedDefaultsToDraft(draft, input, {
-    fs: deps.filesystem,
-    botsRoot: deps.botsRoot(),
+    fs: deps.filesystem, botsRoot: deps.botsRoot(),
     hostDefaultAgent: store?.getSettings?.()?.defaultTuiAgent ?? null,
-    repos: store?.getRepos?.() ?? [],
-    existingBots: store?.getBots?.() ?? []
+    repos: store?.getRepos?.() ?? [], existingBots: store?.getBots?.() ?? []
   })
 }
 
 /** Builds a personalized Org Position, Department Context & Team Roster section for prompt awareness. */
 export async function buildZtcTeamRosterSection(
-  selfBotId: string,
-  allBots: readonly Bot[],
+  selfBotId: string, allBots: readonly Bot[],
   fs: Pick<BotHomeFilesystem, 'readText'> = localBotHomeFilesystem,
   botsRoot: string = botsRootFolder(),
-  departments?: readonly PelagoDepartmentRecord[],
-  locale?: string,
-  sessionAgent?: BotAgent
+  departments?: readonly PelagoDepartmentRecord[], locale?: string, sessionAgent?: BotAgent
 ): Promise<string | null> {
   const defaults = await readZtcSharedDefaults(fs, botsRoot)
   return buildPelagoOrgRosterSection({
-    selfBotId,
-    sessionAgent,
-    allBots,
-    departments,
-    orgTerminology: defaults.orgTerminology,
-    locale,
-    includeTeamRoster: defaults.injectTeamRoster,
-    policy: defaults.governancePolicy,
-    fs,
-    botsRoot
+    selfBotId, sessionAgent, allBots, departments, orgTerminology: defaults.orgTerminology,
+    locale, includeTeamRoster: defaults.injectTeamRoster, policy: defaults.governancePolicy, fs, botsRoot
   })
 }
 
@@ -273,7 +273,8 @@ export async function appendZtcTeamRoster(
   allBots: readonly Bot[],
   listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>,
   locale?: string,
-  sessionAgent?: BotAgent
+  sessionAgent?: BotAgent,
+  includeVaultMetadata = true
 ): Promise<string | null> {
   if (!base || !bot) {
     return base
@@ -287,7 +288,9 @@ export async function appendZtcTeamRoster(
       : selfDeptId
   const [roster, vaultSection] = await Promise.all([
     buildZtcTeamRosterSection(bot.id, allBots, undefined, undefined, departments, locale, sessionAgent).catch(() => null),
-    buildPelagoVaultMetadataSection(bot.id, deptLineage).catch(() => null)
+    includeVaultMetadata
+      ? buildPelagoVaultMetadataSection(bot.id, deptLineage).catch(() => null)
+      : Promise.resolve(null)
   ])
   const extras = [roster, vaultSection].filter((part): part is string => Boolean(part))
   return extras.length > 0 ? `${base}\n\n${extras.join('\n\n')}` : base

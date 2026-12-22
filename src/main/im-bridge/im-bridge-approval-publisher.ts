@@ -18,10 +18,15 @@ import {
 } from './im-bridge-approval-tracking'
 import type { ImBridgeCallbackRegistry } from './im-bridge-callback-registry'
 import { sanitizeImInlineText } from './im-bridge-command-format'
+import type { ImBridgeLocale } from './im-bridge-i18n'
+import {
+  buildQuestionWizardState,
+  renderQuestionWizardCard,
+  type ImInteractivePromptStore,
+  type ImQuestionWizardState
+} from './im-bridge-interactive-questions'
 import {
   buildInlineApprovalCard,
-  buildInlineQuestionCard,
-  extractSingleChoiceQuestion,
   pickInlineApprovalOptions,
   type ImApprovalCardAction,
   type ImRenderedCardPayload
@@ -47,6 +52,7 @@ export function buildInlinePromptCardForOwner(input: {
   secrets: readonly string[]
   callbacks: ImBridgeCallbackRegistry
   suppressAlwaysAllow?: boolean
+  locale?: ImBridgeLocale
 }): ImRenderedCardPayload | null {
   const { channel, ownerUserId, sessionId, itemId, targetKey, botName, item, secrets, callbacks } =
     input
@@ -104,32 +110,9 @@ export function buildInlinePromptCardForOwner(input: {
     return buildInlineApprovalCard({ botName, item: item.body, secrets, actions })
   }
   if (item.body.kind === 'question') {
-    const single = extractSingleChoiceQuestion(item.body)
-    const actions: ImApprovalCardAction[] = single
-      ? single.options.map((opt, idx) => {
-          const label = safeOptionLabel(opt.label, `Option ${idx + 1}`, secrets)
-          return {
-            id: `opt_${idx}`,
-            label,
-            style: idx === 0 ? 'primary' : 'default',
-            token: callbacks.issue(channel, ownerUserId, {
-              targetKind: 'inline_question',
-              targetKey,
-              sessionId,
-              itemId,
-              questionId: single.questionId,
-              optionId: opt.id,
-              actionLabel: label
-            })
-          }
-        })
-      : []
-    return buildInlineQuestionCard({
-      botName,
-      item: item.body,
-      secrets,
-      actions,
-      desktopOnly: !single
+    const wizardState = buildQuestionWizardState({ sessionId, itemId, botName, item: item.body, secrets })
+    return renderQuestionWizardCard({
+      state: wizardState, channel, ownerUserId, targetKey, secrets, callbacks, locale: input.locale
     })
   }
   return null
@@ -206,6 +189,7 @@ export async function publishGovernanceProposalCards(input: {
   isChannelStillValid: (channel: ImBridgeChannelId) => boolean
   isTargetStillLive: () => boolean
   onDelivered: (card: ImRenderedCardPayload, msg: ImApprovalDeliveryMessage) => void
+  locale?: ImBridgeLocale
 }): Promise<number> {
   const targets = eligibleImApprovalChannels(input.config, 'governanceApprovals', input.onlyChannel)
   let sentCount = 0
@@ -219,7 +203,8 @@ export async function publishGovernanceProposalCards(input: {
       ownerUserId: owner.ownerUserId,
       targetKey: input.targetKey,
       secrets: input.secrets,
-      callbacks: input.callbacks
+      callbacks: input.callbacks,
+      locale: input.locale
     })
     if (
       await deliverIfStillLive({
@@ -252,6 +237,8 @@ export async function publishInlinePromptCards(input: {
   isChannelStillValid: (channel: ImBridgeChannelId) => boolean
   isTargetStillLive: () => boolean
   onDelivered: (card: ImRenderedCardPayload, msg: ImApprovalDeliveryMessage) => void
+  interactivePrompts?: ImInteractivePromptStore
+  locale?: ImBridgeLocale
 }): Promise<number> {
   const targets = eligibleImApprovalChannels(input.config, 'inlineToolApprovals', input.onlyChannel)
   if (targets.length === 0) {
@@ -265,33 +252,39 @@ export async function publishInlinePromptCards(input: {
   ) {
     return 0
   }
+  const wizardTemplate: ImQuestionWizardState | null =
+    item.body.kind === 'question'
+      ? buildQuestionWizardState({
+          sessionId: input.sessionId, itemId: input.itemId, botName: input.botName, item: item.body, secrets: input.secrets
+        })
+      : null
   let sentCount = 0
   for (const { channel, owner } of targets) {
     if (!input.isChannelStillValid(channel) || !input.isTargetStillLive()) {
       continue
     }
     const card = buildInlinePromptCardForOwner({
-      channel,
-      ownerUserId: owner.ownerUserId,
-      sessionId: input.sessionId,
-      itemId: input.itemId,
-      targetKey: input.targetKey,
-      botName: input.botName,
-      item,
-      secrets: input.secrets,
-      callbacks: input.callbacks,
-      suppressAlwaysAllow: input.suppressAlwaysAllow
+      channel, ownerUserId: owner.ownerUserId, sessionId: input.sessionId, itemId: input.itemId,
+      targetKey: input.targetKey, botName: input.botName, item, secrets: input.secrets,
+      callbacks: input.callbacks, suppressAlwaysAllow: input.suppressAlwaysAllow, locale: input.locale
     })
+    let deliveredMsgId: string | null = null
     if (
       card &&
       (await deliverIfStillLive({
-        ...input,
-        channel,
-        dmChatId: owner.dmChatId,
-        card,
-        staleBanner: 'Already resolved in Pelago Desktop.'
+        ...input, channel, dmChatId: owner.dmChatId, card, staleBanner: 'Already resolved in Pelago Desktop.',
+        onDelivered: (c, msg) => {
+          deliveredMsgId = msg.messageId
+          input.onDelivered(c, msg)
+        }
       }))
     ) {
+      if (wizardTemplate && input.interactivePrompts && deliveredMsgId) {
+        await input.interactivePrompts.save({
+          targetKey: input.targetKey, channel, dmChatId: owner.dmChatId, ownerUserId: owner.ownerUserId,
+          state: { ...wizardTemplate, answers: {} }, cardMessageId: deliveredMsgId
+        })
+      }
       sentCount += 1
     }
   }

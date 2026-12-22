@@ -19,7 +19,8 @@ export const PELAGO_DIRECT_COLLAB_TOOL_NAMES = [
   'pipeline_run',
   'pipeline_run_status',
   'shared_memory_read',
-  'shared_memory_write'
+  'shared_memory_write',
+  'im_send_file'
 ] as const
 
 export type PelagoDirectCollabToolName = (typeof PELAGO_DIRECT_COLLAB_TOOL_NAMES)[number]

@@ -6,6 +6,7 @@ import { mcpServerWorkspaceKeyOf } from '../../shared/mcp-servers/mcp-servers'
 import { ztcBotHostMcpEnabled } from '../../shared/ztc-bot-host-mcp-default'
 import { botHomeFolder } from '../bots/bot-home'
 import { botToolEntries, readBotToolsSnapshot, type BotToolsSnapshot } from '../bots/bot-tools-file'
+import { subscribePelagoVaultChanges } from '../bots/pelago-vault/pelago-credential-vault-store'
 import { mcpHostListFolder } from '../mcp-servers/mcp-host-list-folder'
 import {
   mcpServerEntriesForLaunch,
@@ -107,11 +108,27 @@ export type PelagoDirectMcpLaunchSnapshot = {
 export type DirectMcpRegistrableBridge = {
   readonly boundBotId: string | null
   closeIdleOrRevokedHandles: () => Promise<void>
+  closeVaultBoundHandles: () => Promise<void>
 }
 
 const LIVE_BRIDGES = new Set<DirectMcpRegistrableBridge>()
+let vaultChangeSubscribed = false
+
+function ensureVaultChangeSubscription(): void {
+  if (vaultChangeSubscribed) {
+    return
+  }
+  vaultChangeSubscribed = true
+  subscribePelagoVaultChanges((reason) => {
+    if (reason === 'created') {
+      return
+    }
+    void invalidatePelagoDirectMcpForVaultBindings()
+  })
+}
 
 export function registerDirectMcpBridge(bridge: DirectMcpRegistrableBridge): void {
+  ensureVaultChangeSubscription()
   LIVE_BRIDGES.add(bridge)
 }
 
@@ -123,6 +140,11 @@ export function unregisterDirectMcpBridge(bridge: DirectMcpRegistrableBridge): v
 export async function invalidatePelagoDirectMcpForBot(botId: string): Promise<void> {
   const targets = [...LIVE_BRIDGES].filter((bridge) => bridge.boundBotId === botId)
   await Promise.allSettled(targets.map((bridge) => bridge.closeIdleOrRevokedHandles()))
+}
+
+/** Immediately closes vault-bound MCP handles across all active Pelago Direct sessions (on vault ACL/secret/dept changes). */
+export async function invalidatePelagoDirectMcpForVaultBindings(): Promise<void> {
+  await Promise.allSettled([...LIVE_BRIDGES].map((bridge) => bridge.closeVaultBoundHandles()))
 }
 
 function digestBotPrivateServer(server: BotToolServer, snapshot: BotToolsSnapshot): string {

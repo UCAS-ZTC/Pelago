@@ -96,5 +96,29 @@ export const PELAGO_DIRECT_PIPELINE_AND_MEMORY_TOOLS: readonly ModelFabricIrTool
       },
       required: ['scope', 'text']
     }
+  },
+  {
+    name: 'im_send_file',
+    description:
+      'Send a generated report, document, spreadsheet, or image from your workspace or deliverables folder directly back to the owner via paired IM (Feishu/Telegram). Secrets are scrubbed automatically.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        path: {
+          type: 'string',
+          description: 'Workspace-relative or authorized deliverable file path to send (<= 10 MB; images <= 5 MB).'
+        },
+        caption: {
+          type: 'string',
+          description: 'Optional short summary caption sent along with the file.'
+        },
+        channel: {
+          type: 'string',
+          enum: ['feishu', 'telegram'],
+          description: 'Optional specific IM channel; omit to reply automatically on the active paired channel.'
+        }
+      },
+      required: ['path']
+    }
   }
 ]

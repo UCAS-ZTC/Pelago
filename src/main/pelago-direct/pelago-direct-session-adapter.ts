@@ -258,6 +258,7 @@ export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter
       bot: isHome ? session.deps.readBot() : null,
       readBot: isHome ? session.deps.readBot : undefined,
       readActsForOwner: session.deps.readActsForOwner,
+      listDepartments: session.deps.listDepartments,
       worktreeId: record.location.workspaceId,
       readOnlyMode: session.deps.readOnlyMode,
       vaultSecrets

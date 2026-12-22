@@ -74,13 +74,22 @@ export function formatActiveToolLabel(descriptor: NativeChatActiveToolDescriptor
     .replaceAll('{{toolName}}', descriptor.toolName)
 }
 
+const FRIENDLY_BUILTIN_TOOL_NAMES: Readonly<Record<string, string>> = {
+  im_send_file: 'IM File Send',
+  vault_http_request: 'Vault Proxy',
+  vault_list_credentials: 'Credential Archive',
+  web_search: 'Web Search',
+  web_fetch: 'Web Fetch'
+}
+
 /** Tense-free command/tool arguments; surrounding activity text carries state so this never claims a just-finished call still runs. */
 export function describeLatestToolCall(call: NativeChatToolCallBlock): string {
   const { toolName, preview, isCommand } = describeActiveToolCall(call)
   if (isCommand) {
     return preview || toolName
   }
-  return preview ? `${toolName} ${preview}` : toolName
+  const friendly = FRIENDLY_BUILTIN_TOOL_NAMES[toolName.trim().toLowerCase()] ?? toolName
+  return preview ? `${friendly} ${preview}` : friendly
 }
 
 /** Newest active call; lifecycle-less blocks count only during a known working turn so restored orphan calls cannot spin forever. */

@@ -70,6 +70,9 @@ describe('bots.update & bots.avatar.upload cross-bot and owner gates (P0-12a-par
       { github: null },
       { lookAround: { on: true } },
       { tidyUp: { on: true } },
+      { webAccessEnabled: true },
+      { webAccessEnabled: false },
+      { webAccessEnabled: null },
       {
         offerAnswer: {
           offerId: 'offer-1',

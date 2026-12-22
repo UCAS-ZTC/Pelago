@@ -19,7 +19,6 @@ import type {
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
 import { ZTC_CARD_SHARED_OWNER_ID, type ZtcCardRecord } from '../../../shared/ztc-cards/ztc-card-types'
 import type { ZtcEventEnvelope, ZtcEventRule } from '../../../shared/ztc-events/ztc-event-types'
-import { formatImBriefingReply, sanitizeImInlineText } from '../../im-bridge/im-bridge-command-format'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
 import { collectActiveModelFabricVaultSecrets } from '../../pelago-direct/pelago-direct-vault-secrets'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
@@ -259,37 +258,4 @@ export function buildOperatingDigestPromptPacket(args: {
   ].join('\n')
 }
 
-export function formatOperatingDigestImMarkdown(args: {
-  period: PelagoDigestPeriod
-  stats: PelagoOperatingDigestStats
-  degraded: boolean
-  aiNarrative: string | null
-  authorName: string | null
-  fallbackNote: string | null
-  pendingProposals: readonly PelagoGovernanceProposalRecord[]
-  secrets: readonly string[]
-}): string {
-  const parts: string[] = []
-  if (args.aiNarrative?.trim()) {
-    const header = args.authorName
-      ? `**${args.period === 'weekly' ? 'Pelago 7-Day Executive Briefing' : 'Pelago Morning Executive Briefing'}** · ${sanitizeImInlineText(args.authorName, 48)}`
-      : `**${args.period === 'weekly' ? 'Pelago 7-Day Executive Briefing' : 'Pelago Morning Executive Briefing'}**`
-    parts.push(header, '', sliceAtCodeUnitLimit(args.aiNarrative.trim(), 2_200), '', '---', '')
-  }
-  parts.push(formatImBriefingReply(args.period, args.stats, args.degraded))
-  if (args.stats.finopsCalls > 0) {
-    parts.push(
-      `- **Model Routing Center**: ${args.stats.finopsCalls} calls (measured $${args.stats.finopsMeasuredUsd.toFixed(4)} · est. $${args.stats.finopsEstimatedUsd.toFixed(4)})`
-    )
-  }
-  if (args.pendingProposals.length > 0 && !args.aiNarrative) {
-    parts.push('', '**Pending Decisions:**')
-    for (const p of args.pendingProposals.slice(0, 3)) {
-      parts.push(`- ${sanitizeImInlineText(p.actorBotName, 40)}: ${sanitizeImInlineText(p.summary, 120)}`)
-    }
-  }
-  if (args.fallbackNote) {
-    parts.push('', args.fallbackNote.replace(/^>\s*/, ''))
-  }
-  return scrubDirectToolText(parts.join('\n'), args.secrets)
-}
+export { formatOperatingDigestImMarkdown } from './pelago-operating-digest-im'

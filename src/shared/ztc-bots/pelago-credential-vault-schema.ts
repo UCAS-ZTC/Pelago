@@ -8,6 +8,11 @@ import {
   type PelagoVaultCategory,
   type PelagoVaultVisibility
 } from './pelago-credential-vault-guard'
+import {
+  PelagoVaultAliasSchema,
+  PelagoVaultProxyConfigSchema,
+  type PelagoVaultProxyConfig
+} from './pelago-credential-vault-proxy'
 
 export {
   PELAGO_VAULT_CATEGORIES,
@@ -15,6 +20,7 @@ export {
   type PelagoVaultCategory,
   type PelagoVaultVisibility
 } from './pelago-credential-vault-guard'
+export * from './pelago-credential-vault-proxy'
 
 const CONTROL_CHAR_INLINE = /[\p{Cc}]/u
 const VAULT_ENTRY_ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,63}$/
@@ -56,6 +62,7 @@ const SafeUrlSchema = lazyZodSchema(() =>
 
 export type PelagoCredentialVaultSummary = {
   id: string
+  alias?: string | null
   label: string
   category: PelagoVaultCategory
   serviceName: string
@@ -66,6 +73,7 @@ export type PelagoCredentialVaultSummary = {
   visibility: PelagoVaultVisibility
   authorizedDepartmentIds: string[]
   authorizedBotIds: string[]
+  proxy?: PelagoVaultProxyConfig | null
   hasSecret: boolean
   hasSecondarySecret: boolean
   hasRecoveryNotes: boolean
@@ -81,11 +89,13 @@ export type PelagoCredentialVaultSecretFields = {
 
 export type PelagoCredentialVaultBotMeta = {
   id: string
+  alias?: string | null
   label: string
   category: PelagoVaultCategory
   serviceName: string
   loginIdentifier: string
   url: string | null
+  proxy?: PelagoVaultProxyConfig | null
 }
 
 export type PelagoCredentialVaultAuditAction =
@@ -95,6 +105,9 @@ export type PelagoCredentialVaultAuditAction =
   | 'revealed'
   | 'copied'
   | 'acl_changed'
+  | 'proxy_used'
+  | 'proxy_denied'
+  | 'mcp_injected'
 
 export type PelagoCredentialVaultAuditEntry = {
   id: string
@@ -110,6 +123,7 @@ export const PelagoVaultListParams = lazyZodSchema(() => z.strictObject({}))
 export const PelagoVaultUpsertParams = lazyZodSchema(() =>
   z.strictObject({
     id: PelagoVaultEntryIdSchema.optional(),
+    alias: PelagoVaultAliasSchema.nullable().optional(),
     label: SafeInlineText(80).refine((v) => v.length >= 1, 'Label is required.'),
     category: z.enum(PELAGO_VAULT_CATEGORIES),
     serviceName: SafeInlineText(80).refine((v) => v.length >= 1, 'Service name is required.'),
@@ -123,6 +137,7 @@ export const PelagoVaultUpsertParams = lazyZodSchema(() =>
     visibility: z.enum(PELAGO_VAULT_VISIBILITIES).optional(),
     authorizedDepartmentIds: z.array(PelagoDepartmentIdSchema).max(50).optional(),
     authorizedBotIds: z.array(z.string().trim().min(1).max(64)).max(100).optional(),
+    proxy: PelagoVaultProxyConfigSchema.nullable().optional(),
     /** When undefined on edit, existing encrypted secret is preserved; null clears it; string replaces it. */
     secretValue: z.string().max(4096).nullable().optional(),
     secondarySecret: z.string().max(4096).nullable().optional(),

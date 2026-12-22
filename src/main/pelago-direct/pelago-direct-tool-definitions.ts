@@ -16,7 +16,11 @@ export const PELAGO_DIRECT_TOOL_NAMES = [
   'delete_file',
   'run_shell',
   'ask_user_question',
-  'extract_grounded'
+  'extract_grounded',
+  'web_search',
+  'web_fetch',
+  'vault_list_credentials',
+  'vault_http_request'
 ] as const
 export type PelagoDirectToolName = (typeof PELAGO_DIRECT_TOOL_NAMES)[number]
 

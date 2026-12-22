@@ -1,44 +1,27 @@
 // Zero-idle daily morning operating digest scheduler (configurable local HH:MM, wake retry backoff).
-import type {
-  ImBridgeChannelId,
-  ImBridgeConfigFile
-} from '../../shared/im-bridge/im-bridge-schemas'
+import type { ImBridgeChannelId, ImBridgeConfigFile } from '../../shared/im-bridge/im-bridge-schemas'
 import { scrubDirectToolText } from '../pelago-direct/pelago-direct-output-sanitizer'
 import {
-  buildDailyBriefingText,
-  computeDailyBriefingSlot,
-  loadDeliveredBriefingDates,
-  localDateKey,
-  saveDeliveredBriefingDates,
-  subscribedBriefingChannels,
-  type BriefingDigestDataDeps
+  buildDailyBriefingText, computeDailyBriefingSlot, formatMorningBriefingTitle,
+  loadDeliveredBriefingDates, localDateKey, saveDeliveredBriefingDates,
+  subscribedBriefingChannels, type BriefingDigestDataDeps
 } from './im-bridge-briefing-format'
+import type { ImBridgeBriefingDateStore } from './im-bridge-durable-adapters'
 
 export { computeDailyBriefingSlot }
 
 const MAX_SLICE_MS = 6 * 60 * 60_000
 const MORNING_CATCHUP_WINDOW_MS = 3 * 60 * 60_000
-export const DEFAULT_BRIEFING_RETRY_DELAYS_MS: readonly number[] = [
-  2 * 60_000,
-  5 * 60_000,
-  15 * 60_000
-]
+export const DEFAULT_BRIEFING_RETRY_DELAYS_MS: readonly number[] = [2 * 60_000, 5 * 60_000, 15 * 60_000]
 
-type BriefingRetryState = {
-  dateKey: string
-  attempts: number
-  nextRetryAt: number
-}
+type BriefingRetryState = { dateKey: string; attempts: number; nextRetryAt: number }
 
 export type ImBridgeBriefingSchedulerDeps = BriefingDigestDataDeps & {
   readConfig: () => Promise<ImBridgeConfigFile>
-  deliverBriefing: (input: {
-    channel: ImBridgeChannelId
-    dmChatId: string
-    title: string
-    text: string
-  }) => Promise<unknown>
+  deliverBriefing: (input: { channel: ImBridgeChannelId; dmChatId: string; title: string; text: string }) => Promise<unknown>
   stateFilePath?: string
+  dateStore?: ImBridgeBriefingDateStore
+  getLocale?: () => 'en' | 'zh' | 'zh-Hant'
   now?: () => number
   retryDelaysMs?: readonly number[]
 }
@@ -128,11 +111,12 @@ export class ImBridgeBriefingScheduler {
     }
     const now = this.currentTime()
     const todayKey = localDateKey(now)
-    const { text } = await buildDailyBriefingText(this.deps, now)
+    const locale = this.deps.getLocale?.() ?? 'en'
+    const { text } = await buildDailyBriefingText(this.deps, now, locale)
     const sent = await this.deps.deliverBriefing({
       channel,
       dmChatId: cfg.pairedOwner.dmChatId,
-      title: `Pelago Morning Briefing · ${todayKey}`,
+      title: formatMorningBriefingTitle(todayKey, locale),
       text
     })
     if (sent === null || sent === false) {
@@ -221,11 +205,19 @@ export class ImBridgeBriefingScheduler {
     if (this.stateLoaded) {
       return
     }
-    this.stateLoaded = true
+    if (this.deps.dateStore) {
+      await this.deps.dateStore.load(this.deliveredDateByChannel)
+      this.stateLoaded = true
+      return
+    }
     await loadDeliveredBriefingDates(this.deps.stateFilePath, this.deliveredDateByChannel)
+    this.stateLoaded = true
   }
 
   private persistDeliveredState(): Promise<void> {
+    if (this.deps.dateStore) {
+      return this.deps.dateStore.save(this.deliveredDateByChannel)
+    }
     return saveDeliveredBriefingDates(this.deps.stateFilePath, this.deliveredDateByChannel)
   }
 
@@ -252,7 +244,22 @@ export class ImBridgeBriefingScheduler {
       if (dueTargets.length === 0) {
         return
       }
-      const { text, secrets } = await buildDailyBriefingText(this.deps, now)
+      const locale = this.deps.getLocale?.() ?? 'en'
+      let built: { text: string; secrets: readonly string[] }
+      try {
+        built = await buildDailyBriefingText(this.deps, now, locale)
+      } catch (err) {
+        for (const target of dueTargets) {
+          if (this.syncGen === gen) {
+            const { todaySlotMs } = computeDailyBriefingSlot(now, target.briefingTime)
+            this.recordDeliveryFailure(target.channel, todayKey, todaySlotMs, now)
+          }
+        }
+        console.warn('[im-bridge] daily briefing synthesis failed', err)
+        return
+      }
+      const { text, secrets } = built
+      const title = formatMorningBriefingTitle(todayKey, locale)
       for (const target of dueTargets) {
         if (this.disposed || this.syncGen !== gen) {
           break
@@ -268,12 +275,7 @@ export class ImBridgeBriefingScheduler {
         }
         const { todaySlotMs } = computeDailyBriefingSlot(now, target.briefingTime)
         try {
-          const sent = await this.deps.deliverBriefing({
-            channel: target.channel,
-            dmChatId: target.dmChatId,
-            title: `Pelago Morning Briefing · ${todayKey}`,
-            text
-          })
+          const sent = await this.deps.deliverBriefing({ channel: target.channel, dmChatId: target.dmChatId, title, text })
           if (sent !== null && sent !== false) {
             this.deliveredDateByChannel.set(target.channel, todayKey)
             this.retryStateByChannel.delete(target.channel)
@@ -285,10 +287,7 @@ export class ImBridgeBriefingScheduler {
           if (this.syncGen === gen) {
             this.recordDeliveryFailure(target.channel, todayKey, todaySlotMs, now)
           }
-          const safeMsg = scrubDirectToolText(
-            err instanceof Error ? err.message : String(err),
-            secrets
-          )
+          const safeMsg = scrubDirectToolText(err instanceof Error ? err.message : String(err), secrets)
           console.warn(`[im-bridge] daily briefing push failed (${target.channel}): ${safeMsg}`)
         }
       }

@@ -106,11 +106,19 @@ export function matchesActiveSecret(
 
 export function dedupeWin32EnvKeys(
   env: Record<string, string>,
-  extraDeleteUpper: ReadonlySet<string>
+  extraDeleteUpper: ReadonlySet<string>,
+  allowVaultInjectedUpper?: ReadonlySet<string>
 ): Record<string, string> {
   if (process.platform !== 'win32') {
     for (const key of Object.keys(env)) {
-      if (extraDeleteUpper.has(key.toUpperCase())) {
+      const trimmed = key.trim()
+      const upper = trimmed.toUpperCase()
+      if (
+        trimmed !== key ||
+        /\p{Cc}/u.test(key) ||
+        extraDeleteUpper.has(upper) ||
+        (isBlockedSecretEnvName(trimmed) && !allowVaultInjectedUpper?.has(upper))
+      ) {
         delete env[key]
       }
     }
@@ -119,8 +127,14 @@ export function dedupeWin32EnvKeys(
   const seen = new Map<string, string>()
   const out: Record<string, string> = {}
   for (const [key, val] of Object.entries(env)) {
-    const upper = key.toUpperCase()
-    if (extraDeleteUpper.has(upper) || isBlockedSecretEnvName(key)) {
+    const trimmed = key.trim()
+    const upper = trimmed.toUpperCase()
+    if (
+      trimmed !== key ||
+      /\p{Cc}/u.test(key) ||
+      extraDeleteUpper.has(upper) ||
+      (isBlockedSecretEnvName(trimmed) && !allowVaultInjectedUpper?.has(upper))
+    ) {
       continue
     }
     const prev = seen.get(upper)

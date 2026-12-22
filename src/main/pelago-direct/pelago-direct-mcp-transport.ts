@@ -22,11 +22,21 @@ import {
   stripBracketsAndZone
 } from '../model-fabric/model-fabric-ip-parsing'
 import {
+  getPelagoVaultRevision,
+  type PelagoCredentialVaultStore,
+  type VaultProxyCallerScope
+} from '../bots/pelago-vault/pelago-credential-vault-store'
+import {
   buildSealedDirectMcpStdioEnv,
   createGuardedMcpHttpFetch,
   resolveDirectMcpStdioProgram
 } from './pelago-direct-mcp-env-http'
-import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
+import {
+  resolveDirectMcpVaultBindings,
+  type BoundMcpVaultEntry
+} from './pelago-direct-mcp-vault'
+import { collectInternalControlLoopbackPorts } from './pelago-direct-vault-precheck'
+import { scrubVaultProxyText } from './pelago-direct-vault-scrubber'
 
 export { buildSealedDirectMcpStdioEnv } from './pelago-direct-mcp-env-http'
 
@@ -90,6 +100,8 @@ export type DirectMcpTransportContext = {
   hostRevocationGeneration?: number
   verifyBeforeGrant?: () => void
   vaultSecrets?: readonly string[]
+  callerVaultScope?: VaultProxyCallerScope
+  vaultStore?: PelagoCredentialVaultStore
   signal?: AbortSignal
   onProcessError?: (message: string) => void
   createTransport?: (server: BotToolServer) => Promise<Transport>
@@ -99,6 +111,11 @@ export type DirectMcpTransportResult = {
   transport: Transport
   child?: ChildProcessWithoutNullStreams
   relayToken?: string
+  boundVaultBindings: BoundMcpVaultEntry[]
+  vaultRevision: number
+  vaultScopeKey: string
+  injectedVaultSecrets: string[]
+  basicLogins: string[]
 }
 
 export async function terminateDirectMcpStdioChild(
@@ -141,7 +158,14 @@ export async function createDirectMcpTransport(
     throw new Error('Aborted before connecting MCP transport.')
   }
   if (ctx.createTransport) {
-    return { transport: await ctx.createTransport(ctx.server) }
+    return {
+      transport: await ctx.createTransport(ctx.server),
+      boundVaultBindings: [],
+      vaultRevision: getPelagoVaultRevision(),
+      vaultScopeKey: '',
+      injectedVaultSecrets: [],
+      basicLogins: []
+    }
   }
   const { server } = ctx
   const relayOwner = ctx.relayOwner ?? MCP_HOST_LIST_RELAY_OWNER
@@ -153,6 +177,14 @@ export async function createDirectMcpTransport(
   if (scope === 'bot' && !ctx.botFolder) {
     throw new Error('Bot MCP relay access requires a bot home folder.')
   }
+  const vaultBindings = await resolveDirectMcpVaultBindings({
+    server,
+    scope,
+    hostFolder: ctx.hostFolder,
+    botFolder: ctx.botFolder,
+    callerScope: ctx.callerVaultScope ?? { botId: null, departmentIds: [], isLocalDesktopOwner: false },
+    vaultStore: ctx.vaultStore
+  })
   const relayFolders = {
     ...(ctx.botFolder ? { bot: ctx.botFolder } : {}),
     ...(allowHostRelay ? { host: ctx.hostFolder } : {})
@@ -162,89 +194,111 @@ export async function createDirectMcpTransport(
       ? { hostRevocationGeneration: ctx.hostRevocationGeneration }
       : {}
 
-  if (ctx.sharedProcessId && !('url' in server)) {
-    if (!allowHostRelay) {
-      throw new Error('Shared Host MCP process access is disabled for this bot.')
-    }
-    const { StreamableHTTPClientTransport } =
-      await import('@modelcontextprotocol/sdk/client/streamableHttp.js')
+  const baseResult = (extra?: Partial<DirectMcpTransportResult>) => ({
+    boundVaultBindings: [] as BoundMcpVaultEntry[],
+    vaultRevision: vaultBindings.vaultRevision,
+    vaultScopeKey: vaultBindings.vaultScopeKey,
+    injectedVaultSecrets: [] as string[],
+    basicLogins: [] as string[],
+    ...extra
+  })
+
+  // Never share a pooled Host MCP stdio child process when `${vault:...}` credentials are resolved per bot/dept.
+  if (ctx.sharedProcessId && !('url' in server) && !vaultBindings.hasVaultRefs) {
+    if (!allowHostRelay) { throw new Error('Shared Host MCP process access is disabled for this bot.') }
+    const { StreamableHTTPClientTransport } = await import('@modelcontextprotocol/sdk/client/streamableHttp.js')
     ctx.verifyBeforeGrant?.()
     const { origin, token } = await botToolRelay.grant(relayOwner, relayFolders, grantOpts)
-    const url = new URL(relayProcessUrl(origin, ctx.sharedProcessId, true))
     return {
-      transport: new StreamableHTTPClientTransport(url, {
+      ...baseResult({ relayToken: token }),
+      transport: new StreamableHTTPClientTransport(new URL(relayProcessUrl(origin, ctx.sharedProcessId, true)), {
         requestInit: { headers: { authorization: `Bearer ${token}` } }
-      }),
-      relayToken: token
-    }
-  }
-
-  if ('url' in server) {
-    const { StreamableHTTPClientTransport } =
-      await import('@modelcontextprotocol/sdk/client/streamableHttp.js')
-    if (server.credential) {
-      ctx.verifyBeforeGrant?.()
-      const { origin, token } = await botToolRelay.grant(relayOwner, relayFolders, grantOpts)
-      const url = new URL(relayToolUrl(origin, scope, server.credential, true))
-      return {
-        transport: new StreamableHTTPClientTransport(url, {
-          requestInit: { headers: { authorization: `Bearer ${token}` } }
-        }),
-        relayToken: token
-      }
-    }
-    if (Object.keys(server.headers ?? {}).length > 0) {
-      throw new Error(
-        `MCP server "${server.name}" has unmigrated inline headers; migrate credentials in Settings -> MCP Servers.`
-      )
-    }
-    const parsed = new URL(server.url)
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-      throw new Error(`Unsupported MCP URL protocol "${parsed.protocol}".`)
-    }
-    if (parsed.username || parsed.password) {
-      throw new Error('MCP URL cannot embed credentials.')
-    }
-    const allowPrivateNetwork = shouldAllowPrivateMcpNetwork(parsed, {
-      server,
-      allowPrivateNetwork: ctx.allowPrivateNetwork
-    })
-    return {
-      transport: new StreamableHTTPClientTransport(parsed, {
-        fetch: createGuardedMcpHttpFetch({ allowPrivateNetwork })
       })
     }
   }
 
-  const env = await buildSealedDirectMcpStdioEnv(server.env, ctx.vaultSecrets)
+  if ('url' in server) {
+    const { StreamableHTTPClientTransport } = await import('@modelcontextprotocol/sdk/client/streamableHttp.js')
+    if (vaultBindings.hasVaultRefs && vaultBindings.httpUrl) {
+      ctx.verifyBeforeGrant?.()
+      if (vaultBindings.vaultRevision !== getPelagoVaultRevision()) {
+        throw new Error('Vault permissions changed before connecting MCP server.')
+      }
+      const parsed = new URL(vaultBindings.httpUrl)
+      return {
+        transport: new StreamableHTTPClientTransport(parsed, {
+          requestInit: { headers: vaultBindings.httpHeaders },
+          fetch: createGuardedMcpHttpFetch({
+            allowPrivateNetwork: vaultBindings.allowPrivateNetwork, rejectRedirects: true,
+            pinnedOrigin: parsed.origin, forbiddenLoopbackPorts: collectInternalControlLoopbackPorts(), enforceHttpsForPublic: true
+          })
+        }),
+        boundVaultBindings: vaultBindings.boundVaultBindings, vaultRevision: vaultBindings.vaultRevision,
+        vaultScopeKey: vaultBindings.vaultScopeKey, injectedVaultSecrets: vaultBindings.injectedSecrets, basicLogins: vaultBindings.basicLogins
+      }
+    }
+    if (server.credential) {
+      ctx.verifyBeforeGrant?.()
+      const { origin, token } = await botToolRelay.grant(relayOwner, relayFolders, grantOpts)
+      return {
+        ...baseResult({ relayToken: token }),
+        transport: new StreamableHTTPClientTransport(new URL(relayToolUrl(origin, scope, server.credential, true)), {
+          requestInit: { headers: { authorization: `Bearer ${token}` } }
+        })
+      }
+    }
+    if (Object.keys(server.headers ?? {}).length > 0) {
+      throw new Error(`MCP server "${server.name}" has unmigrated inline headers; migrate credentials in Settings -> MCP Servers.`)
+    }
+    const parsed = new URL(server.url)
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') { throw new Error(`Unsupported MCP URL protocol "${parsed.protocol}".`) }
+    if (parsed.username || parsed.password) { throw new Error('MCP URL cannot embed credentials.') }
+    const allowPrivateNetwork = shouldAllowPrivateMcpNetwork(parsed, { server, allowPrivateNetwork: ctx.allowPrivateNetwork })
+    return {
+      ...baseResult(),
+      transport: new StreamableHTTPClientTransport(parsed, {
+        fetch: createGuardedMcpHttpFetch({ allowPrivateNetwork, forbiddenLoopbackPorts: collectInternalControlLoopbackPorts() })
+      })
+    }
+  }
+
+  const effectiveStdioEnv = vaultBindings.hasVaultRefs ? vaultBindings.stdioEnv : server.env
+  const env = await buildSealedDirectMcpStdioEnv(effectiveStdioEnv, ctx.vaultSecrets, undefined, vaultBindings.vaultInjectedEnvKeys)
   const cwd = homedir()
   const program = await resolveDirectMcpStdioProgram(server.command, env, cwd)
-  if (ctx.signal?.aborted) {
-    throw new Error('Aborted before spawning MCP stdio server.')
+  if (ctx.signal?.aborted) { throw new Error('Aborted before spawning MCP stdio server.') }
+  ctx.verifyBeforeGrant?.()
+  if (vaultBindings.hasVaultRefs && vaultBindings.vaultRevision !== getPelagoVaultRevision()) {
+    throw new Error('Vault permissions changed before spawning MCP stdio server.')
   }
   const child = spawnProcess({
-    program,
-    args: [...server.args],
-    cwd,
-    env,
-    stdio: 'pipe',
-    detached: process.platform !== 'win32',
-    timeoutMs: null
+    program, args: [...server.args], cwd, env, stdio: 'pipe', detached: process.platform !== 'win32', timeoutMs: null
   })
-  const secrets = [
-    ...(ctx.vaultSecrets ?? []),
-    ...Object.values(server.env ?? {}).filter((v) => v.length >= 6)
-  ]
+  const baseSecrets = [...(ctx.vaultSecrets ?? []), ...Object.values(effectiveStdioEnv ?? {}).filter((v) => v.length >= 6)]
+  const scrubChildLine = (raw: string): string =>
+    scrubVaultProxyText(raw, vaultBindings.injectedSecrets, vaultBindings.basicLogins, baseSecrets)
   child.on('error', (error) => {
-    const safeMsg = scrubDirectToolText(error.message, secrets).slice(0, 300)
+    const safeMsg = scrubChildLine(error.message).slice(0, 300)
     console.warn(`[pelago-direct-mcp] stdio error (${server.name}): ${safeMsg}`)
     ctx.onProcessError?.(safeMsg)
   })
-  child.stderr.on('data', (chunk: Buffer) => {
-    const line = scrubDirectToolText(chunk.toString('utf8'), secrets).trim().slice(0, 300)
-    if (line) {
-      console.warn(`[pelago-direct-mcp:${server.name}] ${line}`)
+  let stderrBuf = ''
+  const flushStderrLines = (final = false): void => {
+    const parts = stderrBuf.split(/\r?\n/)
+    stderrBuf = final ? '' : (parts.pop() ?? '').slice(0, 4096)
+    for (const rawLine of parts) {
+      const line = scrubChildLine(rawLine).trim().slice(0, 300)
+      if (line) { console.warn(`[pelago-direct-mcp:${server.name}] ${line}`) }
     }
+  }
+  child.stderr.on('data', (chunk: Buffer) => {
+    stderrBuf = `${stderrBuf}${chunk.toString('utf8')}`.slice(-8192)
+    if (stderrBuf.includes('\n') || stderrBuf.length >= 4096) { flushStderrLines(false) }
   })
-  return { transport: new ChildStdioMcpTransport(child), child }
+  child.stderr.on('end', () => flushStderrLines(true))
+  return {
+    transport: new ChildStdioMcpTransport(child), child,
+    boundVaultBindings: vaultBindings.boundVaultBindings, vaultRevision: vaultBindings.vaultRevision,
+    vaultScopeKey: vaultBindings.vaultScopeKey, injectedVaultSecrets: vaultBindings.injectedSecrets, basicLogins: vaultBindings.basicLogins
+  }
 }

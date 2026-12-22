@@ -1,4 +1,5 @@
 // Pre/post execution audit snapshot capture and diff preview helpers for Pelago Direct tools.
+import { basename } from 'node:path'
 import type {
   PelagoExecFileBeforeSnapshot,
   PelagoExecGitBeforeSnapshot
@@ -17,6 +18,14 @@ import {
 } from './pelago-direct-path-sandbox'
 import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
 import type { DirectToolDispatchContext } from './pelago-direct-tool-dispatch'
+import {
+  recordWebAccessPostAudit,
+  type PelagoWebAuditMeta
+} from './pelago-direct-web-governance'
+import {
+  recordVaultProxyPostAudit,
+  type PelagoVaultProxyAuditMeta
+} from './pelago-direct-vault-governance'
 
 export type PreExecutionAuditState = {
   approvedProposalId?: string
@@ -163,7 +172,13 @@ export async function recordPostExecutionAudit(
   parsedArgs: Record<string, unknown>,
   ctx: DirectToolDispatchContext,
   pre: PreExecutionAuditState,
-  outcome: { isError: boolean; interrupted?: boolean; diffPatch?: string }
+  outcome: {
+    isError: boolean
+    interrupted?: boolean
+    diffPatch?: string
+    webAuditMeta?: PelagoWebAuditMeta
+    vaultAuditMeta?: PelagoVaultProxyAuditMeta
+  }
 ): Promise<void> {
   const isCompanyBot = isCompanyBotContext(ctx)
   const bridge = ctx.pelagoDirectCollab?.executionGovernance
@@ -202,6 +217,47 @@ export async function recordPostExecutionAudit(
     return
   }
 
+  if (
+    await recordWebAccessPostAudit({
+      bridge,
+      sessionId: ctx.sessionId,
+      botId,
+      toolName: call.name,
+      args: parsedArgs,
+      approvedProposalId: pre.approvedProposalId,
+      secrets: ctx.secrets,
+      outcome
+    })
+  ) {
+    return
+  }
+  if (
+    await recordVaultProxyPostAudit({
+      bridge,
+      sessionId: ctx.sessionId,
+      botId,
+      toolName: call.name,
+      args: parsedArgs,
+      approvedProposalId: pre.approvedProposalId,
+      secrets: ctx.secrets,
+      outcome
+    })
+  ) {
+    return
+  }
+
+  if (call.name === 'im_send_file') {
+    const fileBase = basename(readDirectArgStr(parsedArgs, 'path')) || 'file'
+    await bridge.recordIrreversibleAudit({
+      sessionId: ctx.sessionId, botId, action: 'exec.mcp_tool',
+      targetId: `im_send_file:${fileBase}`.slice(0, 120),
+      summary: `Sent file "${fileBase}" via IM Bridge`,
+      details: { server: 'im_bridge', tool: 'im_send_file', fileName: fileBase, channel: readDirectArgStr(parsedArgs, 'channel') || 'auto', isError: outcome.isError, ...(outcome.interrupted ? { interrupted: true } : {}) },
+      approvedProposalId: pre.approvedProposalId, extraSecrets: ctx.secrets
+    })
+    return
+  }
+
   const mcpMeta = ctx.mcpToolMeta?.get(call.name)
   if (mcpMeta) {
     const safeServer = sanitizeMcpSingleLineLabel(mcpMeta.serverName, 64) || 'mcp'
@@ -228,39 +284,17 @@ export async function recordPostExecutionAudit(
     const command = readDirectArgStr(parsedArgs, 'command')
     if (!outcome.isError && !outcome.interrupted && pre.gitBefore) {
       const recordedGit = await bridge.recordGitCommitAudit({
-        sessionId: ctx.sessionId,
-        botId,
-        before: pre.gitBefore,
-        command,
-        approvedProposalId: pre.approvedProposalId,
-        extraSecrets: ctx.secrets
+        sessionId: ctx.sessionId, botId, before: pre.gitBefore, command,
+        approvedProposalId: pre.approvedProposalId, extraSecrets: ctx.secrets
       })
-      if (recordedGit) {
-        return
-      }
+      if (recordedGit) { return }
     }
-    if (
-      !command ||
-      isStrictReadOnlyShellCommand(command) ||
-      isSafeSingleGovernedBotCommand(command) ||
-      isSafeSingleStructuredWorkerCommand(command)
-    ) {
-      return
-    }
+    if (!command || isStrictReadOnlyShellCommand(command) || isSafeSingleGovernedBotCommand(command) || isSafeSingleStructuredWorkerCommand(command)) { return }
     await bridge.recordIrreversibleAudit({
-      sessionId: ctx.sessionId,
-      botId,
-      action: 'exec.shell',
-      targetId: command.slice(0, 120),
-      summary: `Ran terminal command: ${command.slice(0, 96)}`,
-      details: {
-        command,
-        cwd: readDirectArgStr(parsedArgs, 'cwd') || undefined,
-        isError: outcome.isError,
-        ...(outcome.interrupted ? { interrupted: true } : {})
-      },
-      approvedProposalId: pre.approvedProposalId,
-      extraSecrets: ctx.secrets
+      sessionId: ctx.sessionId, botId, action: 'exec.shell',
+      targetId: command.slice(0, 120), summary: `Ran terminal command: ${command.slice(0, 96)}`,
+      details: { command, cwd: readDirectArgStr(parsedArgs, 'cwd') || undefined, isError: outcome.isError, ...(outcome.interrupted ? { interrupted: true } : {}) },
+      approvedProposalId: pre.approvedProposalId, extraSecrets: ctx.secrets
     })
   }
 }

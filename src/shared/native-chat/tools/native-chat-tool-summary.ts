@@ -22,7 +22,7 @@ const PRIMARY_ARG_KEYS = [
   'url',
   'description'
 ] as const
-const BRIEF_ARG_KEYS = ['query', 'pattern', 'directory', 'command', 'cmd'] as const
+const BRIEF_ARG_KEYS = ['query', 'pattern', 'directory', 'command', 'cmd', 'url'] as const
 const COMMAND_ARG_KEYS = ['command', 'cmd'] as const
 export const MAX_TOOL_DETAIL_LENGTH = 4000
 
@@ -290,6 +290,9 @@ export function formatToolInputPreview(input: unknown): string {
   }
   if (typeof input !== 'object') {
     return String(input)
+  }
+  if (!Array.isArray(input) && Object.keys(input).length === 0) {
+    return ''
   }
   try {
     return JSON.stringify(boundedPreviewValue(input, 0, new WeakSet<object>())) ?? ''

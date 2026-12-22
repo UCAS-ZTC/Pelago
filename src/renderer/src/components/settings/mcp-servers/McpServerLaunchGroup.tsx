@@ -205,7 +205,7 @@ export function McpServerLaunchGroup({
             className="flex items-center gap-2 py-3 text-sm text-muted-foreground"
             role="status"
           >
-            <Loader2 className="size-4 animate-spin" />
+            <Loader2 className="size-4 animate-spin motion-reduce:animate-none" />
             <span>{t('settings.mcpServers.launch.loading', 'Reading server details…')}</span>
           </div>
         ) : null}
@@ -282,7 +282,7 @@ export function McpServerLaunchGroup({
           save()
         }}
       >
-        <fieldset disabled={readOnly || saving} className="space-y-3 py-4">
+        <fieldset disabled={readOnly || saving} className="min-w-0 space-y-3 py-4">
           <Field label={t('settings.mcpServers.launch.name', 'Name')}>
             {(fieldId) => (
               <Input
@@ -342,6 +342,7 @@ export function McpServerLaunchGroup({
                     kind="variable"
                     dense
                     locked
+                    allowVaultPicker={target.kind === 'local'}
                     rows={draft.env}
                     onChange={(env) => setDraft({ ...draft, env })}
                   />
@@ -368,6 +369,7 @@ export function McpServerLaunchGroup({
                     kind="header"
                     dense
                     locked
+                    allowVaultPicker={target.kind === 'local'}
                     rows={draft.headers}
                     onChange={(headers) => setDraft({ ...draft, headers })}
                   />

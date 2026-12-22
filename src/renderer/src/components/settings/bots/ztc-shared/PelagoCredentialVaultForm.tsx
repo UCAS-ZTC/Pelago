@@ -31,6 +31,12 @@ import {
   PelagoCredentialVaultAclPicker,
   PelagoCredentialVaultSecretInputs
 } from './PelagoCredentialVaultAclPicker'
+import {
+  initialVaultProxyFormState,
+  PelagoCredentialVaultProxyFields,
+  validateAndBuildVaultProxyPayload,
+  type VaultProxyFormState
+} from './PelagoCredentialVaultProxyFields'
 import type { ZtcSharedRuntimeTarget } from './ztc-shared-bot-client'
 
 export function PelagoCredentialVaultForm({
@@ -75,40 +81,38 @@ export function PelagoCredentialVaultForm({
   )
   const [deptIds, setDeptIds] = useState<string[]>(editing?.authorizedDepartmentIds ?? [])
   const [botIds, setBotIds] = useState<string[]>(editing?.authorizedBotIds ?? [])
+  const [proxyState, setProxyState] = useState<VaultProxyFormState>(() =>
+    initialVaultProxyFormState(editing)
+  )
+
+  const hasEffectivePrimary = secretValue.length > 0 || (Boolean(editing?.hasSecret) && !clearSecret)
+  const hasEffectiveSecondary = secondarySecret.length > 0 || (Boolean(editing?.hasSecondarySecret) && !clearSecondary)
+  const proxyCheck = validateAndBuildVaultProxyPayload(proxyState, { hasPrimary: hasEffectivePrimary, hasSecondary: hasEffectiveSecondary })
+  const { aliasInvalid, hasInvalidHosts, hostsOverflow, missingProxyHosts, missingProxyHeader, invalidProxyHeader, missingSelectedSecret } = proxyCheck
+  const urlInvalid = (() => {
+    const trimmed = url.trim()
+    if (!trimmed) { return false }
+    try {
+      const parsed = new URL(trimmed)
+      return (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || Boolean(parsed.username || parsed.password)
+    } catch { return true }
+  })()
 
   const snapshot = JSON.stringify({
-    category,
-    label,
-    serviceName,
-    loginIdentifier,
-    url,
-    notesNonSecret,
-    secretValue,
-    secondarySecret,
-    recoveryNotes,
-    clearSecret,
-    clearSecondary,
-    clearRecovery,
-    visibility,
-    deptIds,
-    botIds
+    category, label, serviceName, loginIdentifier, url, notesNonSecret,
+    secretValue, secondarySecret, recoveryNotes, clearSecret, clearSecondary,
+    clearRecovery, visibility, deptIds, botIds, alias: proxyCheck.alias, proxy: proxyCheck.proxy
   })
   const [initialSnapshot] = useState(snapshot)
   const isDirty = snapshot !== initialSnapshot
-  useEffect(() => {
-    onDirtyChange(isDirty)
-  }, [isDirty, onDirtyChange])
+  useEffect(() => { onDirtyChange(isDirty) }, [isDirty, onDirtyChange])
 
   const missingAclTarget =
     (visibility === 'departments' && deptIds.length === 0) ||
     (visibility === 'bots' && botIds.length === 0)
 
   const guardCheck = detectForbiddenPaymentCredential({
-    label,
-    serviceName,
-    loginIdentifier,
-    url,
-    notesNonSecret,
+    label, serviceName, loginIdentifier, url, notesNonSecret,
     secretValue: clearSecret ? '' : secretValue,
     secondarySecret: clearSecondary ? '' : secondarySecret,
     recoveryNotes: clearRecovery ? '' : recoveryNotes
@@ -120,26 +124,25 @@ export function PelagoCredentialVaultForm({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!label.trim() || !serviceName.trim() || !loginIdentifier.trim()) {
-      toast.error(t('pelago.vault.requiredFields', 'Fill in Label, Service, and Account ID.'))
-      return
-    }
-    if (missingAclTarget) {
-      toast.error(
-        t(
-          'pelago.vault.selectAclTarget',
-          'Select at least one department or employee, or switch visibility to Founder Private Only.'
-        )
-      )
-      return
-    }
-    if (guardCheck.blocked) {
-      toast.error(
-        t(
-          'pelago.vault.paymentBlocked',
-          'Payment cards, bank passwords, and crypto seed phrases are not permitted in Pelago Vault.'
-        )
-      )
+    const validationError = !label.trim() || !serviceName.trim() || !loginIdentifier.trim()
+      ? t('pelago.vault.requiredFields', 'Fill in Label, Service, and Account ID.')
+      : missingAclTarget
+        ? t('pelago.vault.selectAclTarget', 'Select at least one department or employee, or switch visibility to Founder Private Only.')
+        : guardCheck.blocked
+          ? t('pelago.vault.paymentBlocked', 'Payment cards, bank passwords, and crypto seed phrases are not permitted in Pelago Vault.')
+          : urlInvalid
+            ? t('pelago.vault.invalidUrlError', 'Sign-in URL must start with http:// or https:// without embedded credentials.')
+            : aliasInvalid
+              ? t('pelago.vault.aliasInvalid', 'Use lowercase letters, digits, underscores, or hyphens (start with a letter or digit).')
+              : missingProxyHosts || hasInvalidHosts || hostsOverflow
+                ? t('pelago.vault.proxyHostsRequired', 'Enter at least one valid allowed host before enabling Controlled Execution Proxy.')
+                : missingProxyHeader || invalidProxyHeader
+                  ? t('pelago.vault.proxyHeaderRequired', 'Specify a valid header or query parameter name for this injection mode.')
+                  : missingSelectedSecret
+                    ? t('pelago.vault.proxyEmptySlotWarn', 'The selected secret field is currently empty. Fill in the secret above or switch the Injected Secret Field.')
+                    : null
+    if (validationError) {
+      toast.error(validationError)
       return
     }
     onSavingChange(true)
@@ -150,6 +153,7 @@ export function PelagoCredentialVaultForm({
             {
               ...(editing ? { id: editing.id } : {}),
               label: label.trim(),
+              alias: proxyCheck.alias,
               category,
               serviceName: serviceName.trim(),
               loginIdentifier: loginIdentifier.trim(),
@@ -158,6 +162,7 @@ export function PelagoCredentialVaultForm({
               visibility,
               authorizedDepartmentIds: visibility === 'departments' ? deptIds : [],
               authorizedBotIds: visibility === 'bots' ? botIds : [],
+              proxy: proxyCheck.proxy,
               ...(clearSecret
                 ? { secretValue: null }
                 : secretValue.length > 0
@@ -230,7 +235,7 @@ export function PelagoCredentialVaultForm({
       ) : null}
 
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-        <div className="flex flex-col gap-1">
+        <div className="flex min-w-0 flex-col gap-1">
           <Label htmlFor="vault-category">{t('pelago.vault.categoryLabel', 'Category')}</Label>
           <Select value={category} onValueChange={(v) => setCategory(v as PelagoVaultCategory)}>
             <SelectTrigger id="vault-category" className="w-full" size="sm" density="compact">
@@ -245,7 +250,7 @@ export function PelagoCredentialVaultForm({
             </SelectContent>
           </Select>
         </div>
-        <div className="flex flex-col gap-1">
+        <div className="flex min-w-0 flex-col gap-1">
           <Label htmlFor="vault-label">{t('pelago.vault.entryLabel', 'Entry Name')}</Label>
           <Input
             id="vault-label"
@@ -260,7 +265,7 @@ export function PelagoCredentialVaultForm({
       </div>
 
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-        <div className="flex flex-col gap-1">
+        <div className="flex min-w-0 flex-col gap-1">
           <Label htmlFor="vault-service">{t('pelago.vault.serviceLabel', 'Platform / Service')}</Label>
           <Input
             id="vault-service"
@@ -271,7 +276,7 @@ export function PelagoCredentialVaultForm({
             placeholder={t('pelago.vault.servicePlaceholder', 'e.g. Google / Gmail / Xiaohongshu')}
           />
         </div>
-        <div className="flex flex-col gap-1">
+        <div className="flex min-w-0 flex-col gap-1">
           <Label htmlFor="vault-login">
             {t('pelago.vault.loginLabel', 'Account / Email / Username')}
           </Label>
@@ -292,10 +297,16 @@ export function PelagoCredentialVaultForm({
           id="vault-url"
           density="compact"
           maxLength={512}
+          aria-invalid={urlInvalid}
           value={url}
           onChange={(e) => setUrl(e.target.value)}
           placeholder="https://accounts.google.com"
         />
+        {urlInvalid ? (
+          <p className="text-3xs text-destructive">
+            {t('pelago.vault.invalidUrlError', 'Sign-in URL must start with http:// or https:// without embedded credentials.')}
+          </p>
+        ) : null}
       </div>
 
       <PelagoCredentialVaultSecretInputs
@@ -335,6 +346,13 @@ export function PelagoCredentialVaultForm({
         />
       </div>
 
+      <PelagoCredentialVaultProxyFields
+        state={proxyState}
+        hasEffectivePrimary={hasEffectivePrimary}
+        hasEffectiveSecondary={hasEffectiveSecondary}
+        onChange={(patch) => setProxyState((prev) => ({ ...prev, ...patch }))}
+      />
+
       <PelagoCredentialVaultAclPicker
         visibility={visibility}
         departments={departments}
@@ -356,12 +374,20 @@ export function PelagoCredentialVaultForm({
             saving ||
             guardCheck.blocked ||
             missingAclTarget ||
+            urlInvalid ||
+            aliasInvalid ||
+            hasInvalidHosts ||
+            hostsOverflow ||
+            missingProxyHosts ||
+            missingProxyHeader ||
+            invalidProxyHeader ||
+            missingSelectedSecret ||
             !label.trim() ||
             !serviceName.trim() ||
             !loginIdentifier.trim()
           }
         >
-          {saving ? <Loader2 className="size-3.5 animate-spin" /> : null}
+          {saving ? <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" /> : null}
           <span>
             {editing
               ? t('ztc.org.saveBtn', 'Save')

@@ -65,6 +65,7 @@ export type ImCommandRouterDeps = {
     period: PelagoDigestPeriod
     mode?: PelagoOperatingDigestMode
   }) => Promise<string>
+  getLocale?: () => 'en' | 'zh' | 'zh-Hant'
   collectSecrets?: () => Promise<string[]>
   getTelegramBotUsername?: () => string | undefined
 }
@@ -224,7 +225,11 @@ export class ImBridgeCommandRouter {
       period, now, eventsTruncated: events.length >= eventLimit, eventFetchLimit: eventLimit,
       bots, delegations, pendingProposalCount: proposals.length, events, rules
     })
-    return { handled: true, markdown: true, replyText: formatImBriefingReply(period, stats, degraded.flag) }
+    return {
+      handled: true,
+      markdown: true,
+      replyText: formatImBriefingReply(period, stats, degraded.flag, this.deps.getLocale?.() ?? 'en')
+    }
   }
 
   private async handleApprovals(channel: ImInboundMessage['channel']): Promise<ImCommandResult> {
@@ -251,68 +256,35 @@ export class ImBridgeCommandRouter {
     }
   }
 
-  private async handleSwitchTarget(
-    channel: ImInboundMessage['channel'],
-    cmd: ImSlashCommand
-  ): Promise<ImCommandResult> {
-    if (!cmd.rawArgs) {
-      return { handled: true, replyText: 'Usage: /to <employee-name-or-$chief>' }
-    }
+  private async handleSwitchTarget(channel: ImInboundMessage['channel'], cmd: ImSlashCommand): Promise<ImCommandResult> {
+    if (!cmd.rawArgs) { return { handled: true, replyText: 'Usage: /to <employee-name-or-$chief>' } }
     const departments = await this.deps.listDepartments().catch(() => [])
     const bot = resolveImBotBySelector(this.deps.listBots(), cmd.rawArgs, departments)
-    if (!bot) {
-      return {
-        handled: true,
-        replyText: `Employee not found: ${sanitizeImInlineText(cmd.rawArgs, 64)}`
-      }
-    }
+    if (!bot) { return { handled: true, replyText: `Employee not found: ${sanitizeImInlineText(cmd.rawArgs, 64)}` } }
     await this.deps.setActiveBotId(channel, bot.id)
-    return {
-      handled: true,
-      markdown: true,
-      replyText: `Target employee switched to **${sanitizeImInlineText(bot.name, 64)}** (\`${bot.agent}\`).`
-    }
+    return { handled: true, markdown: true, replyText: `Target employee switched to **${sanitizeImInlineText(bot.name, 64)}** (\`${bot.agent}\`).` }
   }
 
-  private async handleStop(
-    cmd: ImSlashCommand,
-    context: { activeBotId?: string; defaultBotId?: string }
-  ): Promise<ImCommandResult> {
+  private async handleStop(cmd: ImSlashCommand, context: { activeBotId?: string; defaultBotId?: string }): Promise<ImCommandResult> {
     const departments = await this.deps.listDepartments().catch(() => [])
     const bot = resolveDefaultImBot(this.deps.listBots(), {
-      overrideSelector: cmd.rawArgs || undefined,
-      activeBotId: context.activeBotId,
-      defaultBotId: context.defaultBotId,
-      departments
+      overrideSelector: cmd.rawArgs || undefined, activeBotId: context.activeBotId, defaultBotId: context.defaultBotId, departments
     })
-    if (!bot) {
-      return { handled: true, replyText: 'No matching employee found to stop.' }
-    }
+    if (!bot) { return { handled: true, replyText: 'No matching employee found to stop.' } }
     const res = await this.deps.stopBotSession(bot)
     return { handled: true, replyText: res.message }
   }
 
-  private async handleModel(
-    cmd: ImSlashCommand,
-    context: { activeBotId?: string; defaultBotId?: string }
-  ): Promise<ImCommandResult> {
+  private async handleModel(cmd: ImSlashCommand, context: { activeBotId?: string; defaultBotId?: string }): Promise<ImCommandResult> {
     const bots = this.deps.listBots()
     const departments = await this.deps.listDepartments().catch(() => [])
     const { bot: targetBot, rawSpec } = resolveModelCommandArgs(bots, departments, cmd, context)
-    if (!targetBot) {
-      return { handled: true, replyText: 'Employee not found for /model.' }
-    }
-    if (!rawSpec) {
-      return { handled: true, markdown: true, replyText: formatImModelInspectReply(targetBot) }
-    }
+    if (!targetBot) { return { handled: true, replyText: 'Employee not found for /model.' } }
+    if (!rawSpec) { return { handled: true, markdown: true, replyText: formatImModelInspectReply(targetBot) } }
     const parsed = parseImModelSpec(rawSpec)
     if (!parsed) {
-      return {
-        handled: true,
-        replyText: `Invalid model spec "${sanitizeImInlineText(rawSpec, 64)}". Examples: claude, codex, pelago-direct, deepseek/deepseek-chat`
-      }
+      return { handled: true, replyText: `Invalid model spec "${sanitizeImInlineText(rawSpec, 64)}". Examples: claude, codex, pelago-direct, deepseek/deepseek-chat` }
     }
-    const summary = await this.deps.switchBotModel(targetBot, parsed)
-    return { handled: true, markdown: true, replyText: summary }
+    return { handled: true, markdown: true, replyText: await this.deps.switchBotModel(targetBot, parsed) }
   }
 }

@@ -102,10 +102,10 @@ function wrapSpanSubstring(span: HTMLElement, startOffset: number, endOffset: nu
   }
   const mark = doc.createElement('mark')
   mark.setAttribute(PDF_REVEAL_MARK_ATTR, 'true')
-  mark.style.backgroundColor = 'rgba(250, 204, 21, 0.45)'
+  mark.style.backgroundColor = 'color-mix(in srgb, var(--markdown-search-match) 42%, transparent)'
   mark.style.color = 'inherit'
   mark.style.borderRadius = '2px'
-  mark.style.boxShadow = '0 0 0 1px rgba(234, 179, 8, 0.85)'
+  mark.style.boxShadow = '0 0 0 1px color-mix(in srgb, var(--annotation-highlight) 85%, transparent)'
   mark.textContent = text.slice(safeStart, safeEnd)
   frag.appendChild(mark)
   if (safeEnd < text.length) {

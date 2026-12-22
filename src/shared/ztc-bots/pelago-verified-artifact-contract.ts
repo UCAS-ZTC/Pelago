@@ -61,7 +61,13 @@ export const PELAGO_ARTIFACT_PRODUCER_KINDS = [
 ] as const
 export type PelagoArtifactProducerKind = (typeof PELAGO_ARTIFACT_PRODUCER_KINDS)[number]
 
-export const PELAGO_ARTIFACT_SOURCE_KINDS = ['file', 'inline_text', 'chat_message', 'card'] as const
+export const PELAGO_ARTIFACT_SOURCE_KINDS = [
+  'file',
+  'inline_text',
+  'chat_message',
+  'card',
+  'web_page'
+] as const
 export type PelagoArtifactSourceKind = (typeof PELAGO_ARTIFACT_SOURCE_KINDS)[number]
 
 export const PELAGO_GROUNDING_POLICIES = ['annotate', 'strict'] as const
@@ -96,6 +102,10 @@ export type PelagoArtifactSource = {
   workspacePath?: string
   absolutePath?: string
   worktreeId?: string
+  /** Public HTTP(S) URL for `web_page` evidence snapshots. */
+  url?: string
+  /** Epoch ms when the web snapshot was fetched. */
+  fetchedAt?: number
   contentSha256: string
   /** For binary documents (e.g. PDF), SHA-256 of raw file bytes on disk for accurate freshness checks. */
   rawFileSha256?: string

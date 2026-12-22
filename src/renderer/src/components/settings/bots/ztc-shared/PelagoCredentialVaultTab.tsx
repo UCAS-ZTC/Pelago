@@ -215,7 +215,15 @@ export function PelagoCredentialVaultTab({
       if (!q) {
         return true
       }
-      return [entry.label, entry.serviceName, entry.loginIdentifier, entry.url ?? '', entry.notesNonSecret ?? '']
+      return [
+        entry.label,
+        entry.alias ?? '',
+        entry.serviceName,
+        entry.loginIdentifier,
+        entry.url ?? '',
+        entry.notesNonSecret ?? '',
+        ...(entry.proxy?.allowedHosts ?? [])
+      ]
         .join(' ')
         .toLowerCase()
         .includes(q)
@@ -238,7 +246,7 @@ export function PelagoCredentialVaultTab({
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3.5">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3.5">
       <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4 pelago-surface-card">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -278,7 +286,7 @@ export function PelagoCredentialVaultTab({
         <p className="max-w-[72ch] text-2xs leading-relaxed text-muted-foreground">
           {t(
             'pelago.vault.securitySummary',
-            'Store non-payment logins (Google, Email, Social Media, Dev Services) sealed locally outside bot folders. Never exported in snapshots, never disclosed in plaintext to AI tools; authorized employees see only account name & login ID metadata. Bank cards, payment PINs, and crypto seed phrases are blocked.'
+            'Store non-payment logins and API tokens sealed locally outside bot folders. Never exported in snapshots and never disclosed in plaintext to AI models or tools — enable Controlled Execution Proxy or use ${vault:<alias>} in Host MCP servers so authorized employees invoke bound services locally with immediate department revocation. Bank cards, payment PINs, and crypto seed phrases are blocked.'
           )}
         </p>
       </div>
@@ -330,7 +338,7 @@ export function PelagoCredentialVaultTab({
                 {filteredEntries.map((entry) => (
                   <div
                     key={entry.id}
-                    className="rounded-xl border border-border bg-card pelago-surface-card [&>div]:border-0 [&>div]:bg-transparent [&>div]:shadow-none"
+                    className="min-w-0 rounded-xl border border-border bg-card pelago-surface-card [&>div]:border-0 [&>div]:bg-transparent [&>div]:shadow-none"
                   >
                     <PelagoCredentialVaultEntryCard
                       entry={entry}

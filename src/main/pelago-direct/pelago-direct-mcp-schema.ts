@@ -107,12 +107,8 @@ function sanitizeSchemaMap(
   const out: Record<string, unknown> = {}
   let count = 0
   for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
-    if (FORBIDDEN_KEYS.has(k)) {
-      continue
-    }
-    if (count++ >= MAX_SCHEMA_PROPERTIES) {
-      break
-    }
+    if (FORBIDDEN_KEYS.has(k) || (secrets.length > 0 && scrubDirectToolText(k, secrets) !== k)) { continue }
+    if (count++ >= MAX_SCHEMA_PROPERTIES) { break }
     setSafe(out, k, sanitizeSchemaNode(v, depth + 1, secrets))
   }
   return out
@@ -174,7 +170,11 @@ function sanitizeSchemaNode(
     } else if (key === 'required' && Array.isArray(val)) {
       const req = val
         .filter(
-          (it): it is string => typeof it === 'string' && it.length > 0 && !FORBIDDEN_KEYS.has(it)
+          (it): it is string =>
+            typeof it === 'string' &&
+            it.length > 0 &&
+            !FORBIDDEN_KEYS.has(it) &&
+            (secrets.length === 0 || scrubDirectToolText(it, secrets) === it)
         )
         .slice(0, MAX_SCHEMA_PROPERTIES)
       if (req.length > 0) {
@@ -217,7 +217,7 @@ function sanitizeSchemaNode(
     ) {
       setSafe(out, key, val)
     } else if (STRING_KEYS.has(key) && typeof val === 'string' && val.length > 0) {
-      setSafe(out, key, val.slice(0, MAX_SCHEMA_STRING_LEN))
+      setSafe(out, key, scrubDirectToolText(val, secrets).slice(0, MAX_SCHEMA_STRING_LEN))
     }
   }
   if (Array.isArray(out.required) && out.properties && typeof out.properties === 'object') {
@@ -290,9 +290,10 @@ export function buildPelagoDirectMcpToolMeta(params: {
 }): PelagoDirectMcpToolMeta {
   const { serverName, rawTool, usedNames } = params
   const secrets = params.secrets ?? []
-  const displayServer = sanitizeMcpSingleLineLabel(serverName, 64) || 'mcp'
-  const displayToolName = sanitizeMcpSingleLineLabel(rawTool.name, 128) || 'tool'
-  const qualifiedName = buildQualifiedMcpToolName(serverName, rawTool.name, usedNames)
+  const safeToolName = scrubDirectToolText(rawTool.name, secrets)
+  const displayServer = sanitizeMcpSingleLineLabel(scrubDirectToolText(serverName, secrets), 64) || 'mcp'
+  const displayToolName = sanitizeMcpSingleLineLabel(safeToolName, 128) || 'tool'
+  const qualifiedName = buildQualifiedMcpToolName(displayServer, safeToolName, usedNames)
   const rawDesc =
     typeof rawTool.description === 'string'
       ? sanitizeMcpSingleLineLabel(scrubDirectToolText(rawTool.description, secrets), 960)

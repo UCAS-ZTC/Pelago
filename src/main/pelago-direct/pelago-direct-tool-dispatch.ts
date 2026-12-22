@@ -1,6 +1,7 @@
 // Per-call policy gate, CAS approval/question prompts, journal revision, and diff emission.
 import { randomUUID } from 'node:crypto'
 import type { AgentJournalToolCallItem } from '../../shared/agent-session/journal/agent-session-journal-types'
+import type { NativeChatWebSearchResult } from '../../shared/native-chat/tools/native-chat-tool-identity'
 import { untrustedContent } from '../../shared/quoted-text-fence'
 import {
   buildDirectJournalIdentity,
@@ -8,12 +9,15 @@ import {
   scrubAndBoundDirectInput
 } from './pelago-direct-journal-input'
 import {
+  boundUtf8HeadTail,
   buildDirectJournalPayload,
   buildDirectLlmToolText,
+  DIRECT_LLM_RESULT_BYTES,
   scrubDirectToolText
 } from './pelago-direct-output-sanitizer'
 import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
 import { isPelagoDirectToolName } from './pelago-direct-tool-definitions'
+import { isPelagoDirectWebToolName } from './pelago-direct-web-tool-defs'
 import { executeDirectCollabTool } from './pelago-direct-collab-executor'
 import { isPelagoDirectCollabToolName } from './pelago-direct-collab-tool-defs'
 import { classifyDirectToolPolicy } from './pelago-direct-tool-policy'
@@ -74,7 +78,8 @@ export async function dispatchDirectToolCall(
   const emitToolRow = (
     state: AgentJournalToolCallItem['state'],
     rawOutput?: string,
-    endedAs?: AgentJournalToolCallItem['endedAs']
+    endedAs?: AgentJournalToolCallItem['endedAs'],
+    webSearchResults?: readonly NativeChatWebSearchResult[]
   ): void => {
     const output = rawOutput !== undefined ? buildDirectJournalPayload(rawOutput, ctx.secrets) : undefined
     ctx.sink.appendItem(
@@ -86,7 +91,8 @@ export async function dispatchDirectToolCall(
         input: safeInput,
         state,
         ...(endedAs ? { endedAs } : {}),
-        ...(output ? { output } : {})
+        ...(output ? { output } : {}),
+        ...(webSearchResults?.length ? { webSearchResults: [...webSearchResults] } : {})
       },
       { turnScope: ctx.turnScope }
     )
@@ -100,24 +106,36 @@ export async function dispatchDirectToolCall(
   }
 
   const isBotSession = ctx.isBotHomeSession === true
+  const liveWebAccessPolicy =
+    isPelagoDirectWebToolName(call.name) && ctx.getWebAccessPolicy
+      ? await ctx
+          .getWebAccessPolicy()
+          .catch(() => ({ enabled: false, allowedDomains: [], blockedDomains: [] }))
+      : ctx.webAccessPolicy
+  const liveCtx: DirectToolDispatchContext =
+    liveWebAccessPolicy !== ctx.webAccessPolicy
+      ? { ...ctx, webAccessPolicy: liveWebAccessPolicy }
+      : ctx
   const { isAuthorizedSharedDeliverableWrite, isAuthorizedSharedDeliverableMutation } =
-    await resolveAuthorizedSharedDeliverableFlags(call.name, parsed.value, ctx)
+    await resolveAuthorizedSharedDeliverableFlags(call.name, parsed.value, liveCtx)
 
   const verdict = classifyDirectToolPolicy(call.name, parsed.value, {
-    permissionMode: ctx.permissionMode,
-    interactionMode: ctx.interactionMode,
-    readOnlyMode: ctx.readOnlyMode,
-    alwaysAllowed: ctx.alwaysAllowed,
-    mcpToolMeta: ctx.mcpToolMeta,
+    permissionMode: liveCtx.permissionMode,
+    interactionMode: liveCtx.interactionMode,
+    readOnlyMode: liveCtx.readOnlyMode,
+    alwaysAllowed: liveCtx.alwaysAllowed,
+    mcpToolMeta: liveCtx.mcpToolMeta,
     isBotSession,
-    isStructuredWorkerSession: ctx.isStructuredWorkerSession === true,
-    actsForOwner: ctx.actsForOwner,
-    hasCollabServices: Boolean(ctx.pelagoDirectCollab),
-    isAuthorizedSharedDeliverableWrite
+    isStructuredWorkerSession: liveCtx.isStructuredWorkerSession === true,
+    actsForOwner: liveCtx.actsForOwner,
+    vaultProxyEnabled: liveCtx.vaultProxyEnabled,
+    hasCollabServices: Boolean(liveCtx.pelagoDirectCollab),
+    isAuthorizedSharedDeliverableWrite,
+    webAccessPolicy: liveCtx.webAccessPolicy
   })
   if (verdict.decision === 'deny') {
     emitToolRow('failed', verdict.reason)
-    return makeToolResult(call, verdict.reason, true, ctx.secrets)
+    return makeToolResult(call, verdict.reason, true, liveCtx.secrets)
   }
 
   emitToolRow('running')
@@ -125,7 +143,7 @@ export async function dispatchDirectToolCall(
     const execGate = await evaluateExecutionGovernanceGate(
       call,
       parsed.value,
-      ctx,
+      liveCtx,
       isAuthorizedSharedDeliverableMutation
     )
     if (execGate.kind === 'interrupted') {
@@ -201,8 +219,20 @@ export async function dispatchDirectToolCall(
         sessionId: ctx.sessionId,
         initialBotId: ctx.initialBotId ?? null,
         services: ctx.pelagoDirectCollab,
-        secrets: ctx.secrets
+        secrets: ctx.secrets,
+        cwd: ctx.launchDirectory,
+        allowedRoots: [
+          ...(ctx.writableAllowedDirs ?? []),
+          ...(ctx.readonlyAllowedDirs ?? [])
+        ],
+        readonlyAllowedFiles: ctx.readonlyAllowedFiles
       })
+      if (call.name === 'im_send_file') {
+        await recordPostExecutionAudit(call, parsed.value, liveCtx, preAudit, {
+          isError: collabOut.isError,
+          interrupted: liveCtx.signal.aborted
+        })
+      }
       if (ctx.signal.aborted) {
         emitToolRow('failed', collabOut.text || 'Collaboration tool call interrupted.', 'interrupted')
         return { kind: 'interrupted' }
@@ -217,35 +247,49 @@ export async function dispatchDirectToolCall(
       return makeToolResult(call, unknownMsg, true, ctx.secrets)
     }
 
+    const postWaitWebPolicy =
+      isPelagoDirectWebToolName(call.name) && liveCtx.getWebAccessPolicy
+        ? await liveCtx.getWebAccessPolicy().catch(() => ({ enabled: false, allowedDomains: [], blockedDomains: [] }))
+        : liveCtx.webAccessPolicy
     const executed = await executeDirectSandboxedTool(call.name, parsed.value, {
-      ...ctx,
-      vaultSecrets: ctx.secrets
+      ...liveCtx, webAccessPolicy: postWaitWebPolicy, governancePolicy: execGate.governancePolicy, vaultSecrets: liveCtx.secrets
     })
-    await recordPostExecutionAudit(call, parsed.value, ctx, preAudit, {
-      isError: executed.isError,
-      interrupted: ctx.signal.aborted,
-      diffPatch: executed.diff?.patch
+    await recordPostExecutionAudit(call, parsed.value, liveCtx, preAudit, {
+      isError: executed.isError, interrupted: liveCtx.signal.aborted, diffPatch: executed.diff?.patch,
+      webAuditMeta: executed.webAuditMeta, vaultAuditMeta: executed.vaultAuditMeta
     })
-    if (ctx.signal.aborted) {
+    if (liveCtx.signal.aborted) {
       emitToolRow('failed', executed.text || 'Tool call interrupted.', 'interrupted')
       return { kind: 'interrupted' }
     }
-    emitToolRow(executed.isError ? 'failed' : 'completed', executed.text)
+    emitToolRow(executed.isError ? 'failed' : 'completed', executed.text, undefined, executed.webSearchResults)
     if (executed.diff) {
-      const safeDiffPath = scrubDirectToolText(executed.diff.path, ctx.secrets)
-      ctx.sink.appendItem(
-        buildDirectJournalIdentity(ctx.agent, ctx.sessionId, `pd-diff:${randomUUID()}`),
-        {
-          kind: 'diff',
-          path: safeDiffPath,
-          paths: [safeDiffPath],
-          patch: buildDirectJournalPayload(executed.diff.patch, ctx.secrets)
-        },
-        { turnScope: ctx.turnScope }
+      const safeDiffPath = scrubDirectToolText(executed.diff.path, liveCtx.secrets)
+      liveCtx.sink.appendItem(
+        buildDirectJournalIdentity(liveCtx.agent, liveCtx.sessionId, `pd-diff:${randomUUID()}`),
+        { kind: 'diff', path: safeDiffPath, paths: [safeDiffPath], patch: buildDirectJournalPayload(executed.diff.patch, liveCtx.secrets) },
+        { turnScope: liveCtx.turnScope }
       )
-      ctx.sink.publish()
+      liveCtx.sink.publish()
     }
-    return makeToolResult(call, executed.text, executed.isError, ctx.secrets)
+    if (executed.untrustedSourceLabel) {
+      // Scrub, collapse pathological `>` runs, and cap BEFORE wrapping so post-wrap clamping never breaks the fence.
+      const scrubbed = scrubDirectToolText(executed.text, liveCtx.secrets).replace(/>{32,}/g, '>>>')
+      const preCapped = boundUtf8HeadTail(scrubbed, Math.max(2_048, DIRECT_LLM_RESULT_BYTES - 768)).text
+      const fenced = untrustedContent(executed.untrustedSourceLabel, preCapped)
+      return {
+        kind: 'result',
+        part: {
+          kind: 'tool_result',
+          callId: call.callId,
+          name: call.name,
+          callKind: 'function',
+          text: fenced,
+          isError: executed.isError
+        }
+      }
+    }
+    return makeToolResult(call, executed.text, executed.isError, liveCtx.secrets)
   } catch (error) {
     const errMsg = ctx.signal.aborted
       ? 'Tool call interrupted.'

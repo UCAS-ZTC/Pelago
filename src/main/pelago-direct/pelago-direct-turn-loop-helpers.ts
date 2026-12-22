@@ -5,8 +5,10 @@ import type { BotAgent } from '../../shared/bot-types'
 import type { ModelFabricSelectionRef } from '../../shared/model-fabric/model-fabric-identifiers'
 import type { PelagoRoutableTier } from '../../shared/ztc-bots/pelago-model-registry-schema'
 import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
+import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
 import type { RegisteredReadableWorkspace } from '../bots/pelago-registered-workspaces'
+import type { VaultProxyCallerScope } from '../bots/pelago-vault/pelago-credential-vault-store'
 import type {
   ModelFabricIrMessage,
   ModelFabricIrPart,
@@ -74,7 +76,11 @@ export type PelagoDirectTurnParams = DirectReadSandboxOptions &
   maxIterations?: number
   maxContextBytes?: number
   vaultSecrets?: readonly string[]
+  resolveCallerVaultScope?: () => Promise<VaultProxyCallerScope>
+  vaultProxyEnabled?: boolean
   allowedTiers?: readonly PelagoRoutableTier[]
+  webAccessPolicy?: PelagoWebAccessPolicy
+  getWebAccessPolicy?: () => Promise<PelagoWebAccessPolicy>
   readonlyAllowedWorkspaces?: readonly RegisteredReadableWorkspace[]
   policyVerified?: boolean
   baseEnv?: Readonly<Record<string, string | undefined>>

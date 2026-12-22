@@ -1,40 +1,40 @@
 // Inbound owner message orchestration, `notify_im` delivery & public snapshot builder.
-import {
-  IM_BRIDGE_CHANNELS,
-  maskImSecretTail,
-  type ImBridgeChannelId,
-  type ImBridgeChannelRuntimeStatus,
-  type ImBridgeSnapshot
-} from '../../shared/im-bridge/im-bridge-schemas'
+import { IM_BRIDGE_CHANNELS, type ImBridgeChannelId } from '../../shared/im-bridge/im-bridge-schemas'
 import { sliceAtCodeUnitLimit } from '../../shared/text/surrogate-safe-text-slice'
 import type { ZtcEventEnvelope } from '../../shared/ztc-events/ztc-event-types'
 import { collectActiveModelFabricVaultSecrets } from '../pelago-direct/pelago-direct-model-catalog'
 import { scrubDirectToolText } from '../pelago-direct/pelago-direct-output-sanitizer'
+import type { ImBridgeApprovalSync } from './im-bridge-approval-sync'
 import type { ImBridgeChannelTransports } from './im-bridge-channel-transports'
 import type { ImBridgeChatRouter } from './im-bridge-chat-router'
 import { sanitizeImInlineText } from './im-bridge-command-format'
 import type { ImBridgeCommandRouter } from './im-bridge-command-router'
 import type { ImBridgeConfigStore } from './im-bridge-config-store'
+import { imCopy, type ImBridgeLocale } from './im-bridge-i18n'
 import {
   IM_CAPTION_ATTACHMENT_IGNORED_NOTICE,
   IM_UNSUPPORTED_ATTACHMENT_NOTICE,
   type ImInboundMessage
 } from './im-bridge-inbound-types'
-import { isVerifiedPairedOwnerMessage, type ImBridgePairingStore } from './im-bridge-pairing-store'
+import { isVerifiedPairedOwnerMessage } from './im-bridge-pairing-store'
+export { buildImBridgeSnapshot } from './im-bridge-snapshot'
 
 export async function dispatchInboundImMessage(
   deps: {
     configStore: ImBridgeConfigStore
     commandRouter: ImBridgeCommandRouter
     chatRouter: ImBridgeChatRouter
+    approvalSync?: ImBridgeApprovalSync
     transports: ImBridgeChannelTransports
     notifyChanged: () => void
+    getLocale?: () => ImBridgeLocale
   },
   msg: ImInboundMessage
 ): Promise<void> {
-  if (!msg.unsupportedAttachment) {
+  if (!msg.unsupportedAttachment && !(msg.attachments && msg.attachments.length > 0)) {
     const pairResult = await deps.commandRouter.tryHandlePairingCommand(msg)
     if (pairResult) {
+      deps.chatRouter.invalidateChannel?.(msg.channel)
       deps.notifyChanged()
       await deps.transports
         .sendTextOrMarkdown({
@@ -56,37 +56,55 @@ export async function dispatchInboundImMessage(
   if (!isVerifiedPairedOwnerMessage(chCfg.pairedOwner, msg)) {
     return
   }
+  const hasSupportedAttachments = Boolean(msg.attachments && msg.attachments.length > 0)
   if (msg.unsupportedAttachment) {
-    const hasCaptionText = msg.text.trim().length > 0
+    const hasForwardableContent = msg.text.trim().length > 0 || hasSupportedAttachments
     await deps.transports
       .sendTextOrMarkdown({
         channel: msg.channel,
         dmChatId: chCfg.pairedOwner.dmChatId,
         replyToMessageId: msg.messageId,
-        text: hasCaptionText
+        text: hasForwardableContent
           ? IM_CAPTION_ATTACHMENT_IGNORED_NOTICE
           : IM_UNSUPPORTED_ATTACHMENT_NOTICE
       })
       .catch(() => undefined)
-    if (!hasCaptionText) {
+    if (!hasForwardableContent) {
       return
     }
   }
-  const cmdResult = await deps.commandRouter.tryHandleOwnerCommand(msg, {
-    activeBotId: chCfg.pairedOwner.activeBotId,
-    defaultBotId: chCfg.defaultBotId
-  })
-  if (cmdResult) {
-    await deps.transports
-      .sendTextOrMarkdown({
-        channel: msg.channel,
-        dmChatId: chCfg.pairedOwner.dmChatId,
-        replyToMessageId: msg.messageId,
-        text: cmdResult.replyText,
-        markdown: cmdResult.markdown
-      })
-      .catch(() => undefined)
-    return
+  if (!hasSupportedAttachments) {
+    const cmdResult = await deps.commandRouter.tryHandleOwnerCommand(msg, {
+      activeBotId: chCfg.pairedOwner.activeBotId,
+      defaultBotId: chCfg.defaultBotId
+    })
+    if (cmdResult) {
+      await deps.transports
+        .sendTextOrMarkdown({
+          channel: msg.channel,
+          dmChatId: chCfg.pairedOwner.dmChatId,
+          replyToMessageId: msg.messageId,
+          text: cmdResult.replyText,
+          markdown: cmdResult.markdown
+        })
+        .catch(() => undefined)
+      return
+    }
+    const interactive = await deps.approvalSync
+      ?.tryHandleOwnerTextReply(msg, chCfg.pairedOwner)
+      .catch(() => ({ handled: false as const }))
+    if (interactive?.handled) {
+      await deps.transports
+        .sendTextOrMarkdown({
+          channel: msg.channel,
+          dmChatId: chCfg.pairedOwner.dmChatId,
+          replyToMessageId: msg.messageId,
+          text: interactive.replyText,
+          markdown: true
+        })
+        .catch(() => undefined)
+      return
+    }
   }
   const dispatched = await deps.chatRouter.dispatchOwnerMessage({
     msg,
@@ -94,12 +112,31 @@ export async function dispatchInboundImMessage(
     defaultBotId: chCfg.defaultBotId
   })
   if (!dispatched.ok) {
+    const secrets = await collectMergedImSecrets(deps.configStore).catch(() => [])
     await deps.transports
       .sendTextOrMarkdown({
         channel: msg.channel,
         dmChatId: chCfg.pairedOwner.dmChatId,
         replyToMessageId: msg.messageId,
-        text: dispatched.error
+        text: scrubDirectToolText(dispatched.error, secrets)
+      })
+      .catch(() => undefined)
+    return
+  }
+  if (dispatched.attachmentWarnings && dispatched.attachmentWarnings.length > 0) {
+    const secrets = await collectMergedImSecrets(deps.configStore).catch(() => [])
+    const safeList = dispatched.attachmentWarnings
+      .map((w) => scrubDirectToolText(w, secrets))
+      .join('\n• ')
+    await deps.transports
+      .sendTextOrMarkdown({
+        channel: msg.channel,
+        dmChatId: chCfg.pairedOwner.dmChatId,
+        replyToMessageId: msg.messageId,
+        text: imCopy(deps.getLocale?.()).attachmentPartialWarning(
+          sanitizeImInlineText(dispatched.bot.name, 48),
+          safeList
+        )
       })
       .catch(() => undefined)
   }
@@ -225,62 +262,5 @@ export async function assertImChannelReadyForPairing(
   const configured = channel === 'feishu' ? Boolean(config.feishu.appId && secret) : Boolean(secret)
   if (!config[channel].enabled || !configured) {
     throw new Error(`Enable and configure ${channel} credentials before generating a pairing code.`)
-  }
-}
-
-export async function buildImBridgeSnapshot(deps: {
-  configStore: ImBridgeConfigStore
-  transports: ImBridgeChannelTransports
-  pairing: ImBridgePairingStore
-}): Promise<ImBridgeSnapshot> {
-  const [
-    { config, recoveredFromBackup, recoveryReason },
-    feishuSecret,
-    telegramSecret,
-    protection
-  ] = await Promise.all([
-    deps.configStore.readConfig(),
-    deps.configStore.vault.getSecret('feishu').catch(() => null),
-    deps.configStore.vault.getSecret('telegram').catch(() => null),
-    deps.configStore.vault.protection().catch(() => null)
-  ])
-  const buildStatus = (
-    ch: ImBridgeChannelId,
-    configured: boolean
-  ): ImBridgeChannelRuntimeStatus => {
-    const cfg = config[ch]
-    const m = deps.transports.getMetrics(ch)
-    return {
-      channel: ch,
-      enabled: cfg.enabled,
-      configured,
-      state: cfg.enabled ? m.state : 'disabled',
-      ...(m.connectedAt ? { connectedAt: m.connectedAt } : {}),
-      ...(m.lastError ? { lastError: m.lastError } : {}),
-      ...(m.lastInboundAt ? { lastInboundAt: m.lastInboundAt } : {}),
-      ...(m.lastOutboundAt ? { lastOutboundAt: m.lastOutboundAt } : {}),
-      ...(m.botIdentity ? { botIdentity: m.botIdentity } : {}),
-      pairedOwner: cfg.pairedOwner,
-      activePairing: deps.pairing.getPublicPairingState(ch)
-    }
-  }
-  return {
-    feishu: {
-      ...config.feishu,
-      hasSecret: Boolean(feishuSecret),
-      ...(feishuSecret ? { secretTail: maskImSecretTail(feishuSecret) } : {})
-    },
-    telegram: {
-      ...config.telegram,
-      hasSecret: Boolean(telegramSecret),
-      ...(telegramSecret ? { secretTail: maskImSecretTail(telegramSecret) } : {})
-    },
-    statuses: {
-      feishu: buildStatus('feishu', Boolean(config.feishu.appId && feishuSecret)),
-      telegram: buildStatus('telegram', Boolean(telegramSecret))
-    },
-    vaultProtected: protection !== 'plaintext',
-    recoveredFromBackup,
-    ...(recoveryReason ? { recoveryReason } : {})
   }
 }

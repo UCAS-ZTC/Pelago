@@ -141,7 +141,10 @@ function classifyAddress(
   if (
     isAwsImdsIpv6(b) ||
     (b[0] === 0x20 && b[1] === 0x01 && b[2] === 0 && b[3] === 0) ||
+    (b[0] === 0x20 && b[1] === 0x01 && b[2] === 0 && (b[3]! & 0xf0) === 0x10) ||
+    (b[0] === 0x20 && b[1] === 0x01 && b[2] === 0 && (b[3]! & 0xf0) === 0x20) ||
     (b[0] === 0xfe && (b[1]! & 0xc0) === 0x80) ||
+    (b[0] === 0xfe && (b[1]! & 0xc0) === 0xc0) ||
     b[0] === 0xff ||
     isAllZeroRange(b, 0, 12)
   ) {
@@ -153,6 +156,10 @@ function classifyAddress(
   }
   if (allowFakeIp && isPairedFakeIpv6(bare, allAnswers)) {
     return 'fakeip6-paired'
+  }
+  // RFC 5180 benchmarking `2001:2::/48` is non-public unless explicitly paired as FakeIPv6 above.
+  if (b[0] === 0x20 && b[1] === 0x01 && b[2] === 0 && b[3] === 0x02 && b[4] === 0 && b[5] === 0) {
+    return 'forbidden'
   }
   if ((b[0]! & 0xfe) === 0xfc) {
     return 'private'

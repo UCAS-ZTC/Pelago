@@ -1,12 +1,11 @@
 // Main IM Channels panel hosted inside Automations -> Integrations -> IM Channels.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AlertTriangle, RefreshCw, ShieldCheck, Terminal, WifiOff } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { AlertTriangle, WifiOff } from 'lucide-react'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import { useTranslate } from '@/i18n/use-translate'
 import { useHostBots } from '@/lib/bot-catalog'
 import { onBotsChanged } from '@/lib/bots-changed-window-event'
+import { formatPelagoUiError } from '@/lib/pelago-user-error'
 import { runWithFinally } from '@/lib/run-with-finally'
 import { toast } from 'sonner'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
@@ -28,13 +27,10 @@ import {
   type UpdateFeishuImInput,
   type UpdateTelegramImInput
 } from './pelago-im-bridge-client'
+import { PelagoImBridgeOverviewCard } from './PelagoImBridgeOverviewCard'
 import { PelagoImFeishuCard } from './PelagoImFeishuCard'
 import { PelagoImTelegramCard } from './PelagoImTelegramCard'
 import { useImBridgeDigestMode } from './use-im-bridge-digest-mode'
-
-const SLASH_COMMAND_PILLS = [
-  '/status', '/briefing', '/approvals', '/pipeline', '/to <bot>', '/stop', '/model', '/help'
-] as const
 
 type PairingCodeMap = Record<ImBridgeChannelId, ImBridgeActivePairingInfo | null>
 type BusyChannelMap = Record<ImBridgeChannelId, boolean>
@@ -124,7 +120,7 @@ export function PelagoImBridgePanel({
               return
             }
             if (!silent) {
-              setError(err instanceof Error ? err.message : String(err))
+              setError(formatPelagoUiError(err, t))
             }
           }
         },
@@ -135,7 +131,7 @@ export function PelagoImBridgePanel({
         }
       )
     },
-    [applySnapshot, offline, refreshDigestMode, target]
+    [applySnapshot, offline, refreshDigestMode, t, target]
   )
 
   useEffect(() => {
@@ -173,7 +169,7 @@ export function PelagoImBridgePanel({
           if (!mountedRef.current) {
             return
           }
-          const msg = err instanceof Error ? err.message : String(err)
+          const msg = formatPelagoUiError(err, t)
           setError(msg)
           toast.error(msg)
         }
@@ -196,7 +192,7 @@ export function PelagoImBridgePanel({
     applySnapshot(next)
     const chStatus = next.statuses[channel]
     if (chStatus.state === 'error' && chStatus.lastError) {
-      toast.error(chStatus.lastError)
+      toast.error(formatPelagoUiError(chStatus.lastError, t))
     } else if (!chStatus.configured) {
       toast.warning(
         t(
@@ -290,55 +286,12 @@ export function PelagoImBridgePanel({
 
   return (
     <div data-pelago-im-bridge-panel="" className="@container flex min-w-0 flex-col gap-4">
-      <div className="pelago-surface-card flex flex-col gap-2.5 rounded-xl border border-border bg-card p-4 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <ShieldCheck className="size-4 shrink-0 text-status-success" aria-hidden />
-            <span className="text-xs font-semibold text-foreground">
-              {t('pelago.imBridge.overview.title', 'Official IM Remote Control')}
-            </span>
-            {snapshot ? (
-              <Badge variant={snapshot.vaultProtected ? 'outline' : 'destructive'}>
-                {snapshot.vaultProtected
-                  ? t('pelago.imBridge.overview.vaultSealed', 'OS Keyring Vault')
-                  : t('pelago.imBridge.overview.vaultPlaintext', 'Vault unsealed on host')}
-              </Badge>
-            ) : null}
-          </div>
-          <Button
-            type="button"
-            size="xs"
-            variant="ghost"
-            disabled={loading || offline}
-            onClick={() => void loadSnapshot(false)}
-          >
-            <RefreshCw className="size-3.5" aria-hidden />
-            <span>{t('pelago.imBridge.common.refresh', 'Refresh')}</span>
-          </Button>
-        </div>
-
-        <p className="max-w-[68ch] text-2xs leading-relaxed text-muted-foreground">
-          {t(
-            'pelago.imBridge.overview.desc',
-            'Control your Pelago company directly from Feishu or Telegram 1-on-1 DMs using official outbound connections — no public IP, reverse proxy, or cloud relay needed.'
-          )}
-        </p>
-
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Terminal className="size-3 shrink-0 text-muted-foreground" aria-hidden />
-          <span className="text-3xs text-muted-foreground">
-            {t('pelago.imBridge.overview.commandsLabel', 'Remote commands:')}
-          </span>
-          {SLASH_COMMAND_PILLS.map((cmd) => (
-            <code
-              key={cmd}
-              className="rounded-md border border-border/80 bg-muted/40 px-1.5 py-0.5 font-mono text-3xs text-foreground"
-            >
-              {cmd}
-            </code>
-          ))}
-        </div>
-      </div>
+      <PelagoImBridgeOverviewCard
+        snapshot={snapshot}
+        loading={loading}
+        offline={offline}
+        onRefresh={() => void loadSnapshot(false)}
+      />
 
       {offline ? (
         <div className="flex items-start gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">

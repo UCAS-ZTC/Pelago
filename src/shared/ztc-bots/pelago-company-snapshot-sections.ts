@@ -135,7 +135,10 @@ export const SnapshotSharedDefaultsSchema = lazyZodSchema(() =>
     defaultInheritSharedSoul: z.boolean().optional(),
     defaultInheritSharedMemory: z.boolean().optional(),
     defaultInheritSharedSkills: z.boolean().optional(),
-    injectTeamRoster: z.boolean().optional()
+    injectTeamRoster: z.boolean().optional(),
+    defaultWebAccessEnabled: z.boolean().optional(),
+    webAccessAllowedDomains: z.array(z.string().trim().min(1).max(253)).max(100).optional(),
+    webAccessBlockedDomains: z.array(z.string().trim().min(1).max(253)).max(100).optional()
   })
 )
 export type PelagoSnapshotSharedDefaults = z.infer<typeof SnapshotSharedDefaultsSchema>
@@ -218,7 +221,8 @@ export const SnapshotBotSchema = lazyZodSchema(() =>
     inheritSharedMemory: z.boolean().optional(),
     inheritSharedSkills: z.boolean().optional(),
     modelPolicy: PelagoModelPolicySchema.nullable().optional(),
-    modelFabric: ModelFabricSelectionSchema.nullable().optional()
+    modelFabric: ModelFabricSelectionSchema.nullable().optional(),
+    webAccessEnabled: z.boolean().optional()
   })
 )
 export type PelagoSnapshotBot = z.infer<typeof SnapshotBotSchema>
