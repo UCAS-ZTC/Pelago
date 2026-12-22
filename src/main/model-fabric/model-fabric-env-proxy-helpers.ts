@@ -35,18 +35,21 @@ export function incomingHeadersToWeb(raw: IncomingMessage['headers']): Headers {
   return headers
 }
 
+const MAX_DECOMPRESSED_RESPONSE_BYTES = 16 * 1024 * 1024
+
 export function maybeDecompressResponse(res: IncomingMessage, webHeaders: Headers): Readable {
   const rawEncoding = webHeaders.get('content-encoding')?.split(',')[0]?.trim().toLowerCase() ?? ''
   if (!rawEncoding || rawEncoding === 'identity') {
     return res
   }
+  const zlibOpts = { maxOutputLength: MAX_DECOMPRESSED_RESPONSE_BYTES, chunkSize: 16 * 1024 }
   const decoder =
     rawEncoding === 'gzip' || rawEncoding === 'x-gzip'
-      ? createGunzip()
+      ? createGunzip(zlibOpts)
       : rawEncoding === 'deflate'
-        ? createInflate()
+        ? createInflate(zlibOpts)
         : rawEncoding === 'br'
-          ? createBrotliDecompress()
+          ? createBrotliDecompress(zlibOpts)
           : null
   if (!decoder) {
     return res

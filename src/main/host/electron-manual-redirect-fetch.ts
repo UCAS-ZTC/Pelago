@@ -32,10 +32,11 @@ export function fetchWithElectronManualRedirects(
   if (signal?.aborted) {
     return Promise.reject(signal.reason)
   }
+  const method = (init.method ?? 'GET').toUpperCase()
   return new Promise((resolve, reject) => {
     const request = net.request({
       url,
-      method: 'GET',
+      method,
       redirect: 'manual',
       credentials: 'omit',
       ...(session ? { session } : {})
@@ -124,6 +125,11 @@ export function fetchWithElectronManualRedirects(
       }
     })
     request.on('error', (error) => fail(error))
+    if (typeof init.body === 'string') {
+      request.write(Buffer.from(init.body, 'utf8'))
+    } else if (init.body instanceof Uint8Array) {
+      request.write(Buffer.from(init.body.buffer, init.body.byteOffset, init.body.byteLength))
+    }
     request.end()
   })
 }

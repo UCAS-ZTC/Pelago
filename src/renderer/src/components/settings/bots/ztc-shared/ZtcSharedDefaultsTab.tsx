@@ -383,6 +383,7 @@ export function ZtcSharedDefaultsTab({
           defaults={defaults}
           frameless={frameless}
           disabled={controlsDisabled}
+          isLocalHost={isLocalHost}
           onPatch={patch}
         />
 

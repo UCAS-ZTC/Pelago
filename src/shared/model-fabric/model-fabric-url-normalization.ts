@@ -328,7 +328,7 @@ export function scrubUrlSecrets(text: string): string {
         ? `${prefix}REDACTED`
         : full
     )
-    .replace(/\b((?:x-api-key|x-goog-api-key|api-key)\s*[:=]\s*)[^\s"',;)}\]]+/gi, '$1REDACTED')
+    .replace(/\b((?:x-api-key|x-goog-api-key|x-subscription-token|api-key)\s*[:=]\s*)[^\s"',;)}\]]+/gi, '$1REDACTED')
     .replace(/\b(sk-[A-Za-z0-9_-]{10,})/g, 'sk-REDACTED')
     .replace(/\bplg_a2a_[0-9a-f]{24,}\b/gi, 'plg_a2a_REDACTED')
     .replace(/\b(AIza[0-9A-Za-z_-]{16,})/g, 'AIza-REDACTED')

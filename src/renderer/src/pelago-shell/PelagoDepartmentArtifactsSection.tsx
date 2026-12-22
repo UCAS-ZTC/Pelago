@@ -249,15 +249,22 @@ export function PelagoDepartmentArtifactsSection({
                       onClick={() => setSelected(item)}
                       className="flex w-full min-w-0 flex-col gap-1 rounded-lg border border-border/70 bg-card/80 p-2 text-left transition-colors hover:border-primary/40 hover:bg-accent/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      <div className="flex min-w-0 items-start justify-between gap-1.5">
+                      <div className="flex min-w-0 flex-wrap items-start justify-between gap-1.5">
                         <span className="line-clamp-2 min-w-0 flex-1 break-words text-xs font-medium text-foreground">
                           {item.title}
                         </span>
-                        <PelagoVerificationBadge
-                          verdict={item.verification.verdict}
-                          groundedCount={item.verification.groundedCount}
-                          totalClaims={item.verification.totalClaims}
-                        />
+                        {item.metadata?.provider === 'pelago_web_fetch' &&
+                        item.verification.totalClaims === 0 ? (
+                          <Badge variant="secondary">
+                            {t('pelago.evidence.webSnapshotUnverified', 'Web snapshot · Unverified')}
+                          </Badge>
+                        ) : (
+                          <PelagoVerificationBadge
+                            verdict={item.verification.verdict}
+                            groundedCount={item.verification.groundedCount}
+                            totalClaims={item.verification.totalClaims}
+                          />
+                        )}
                       </div>
                       <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-3xs text-muted-foreground">
                         <span className="truncate">{producerLabel}</span>

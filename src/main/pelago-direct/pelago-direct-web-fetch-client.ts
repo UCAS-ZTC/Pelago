@@ -1,20 +1,21 @@
 // SSRF-hardened, redirect-validating, proxy-aware HTTP(S) client for Pelago Direct web_search & web_fetch.
-import { readFetchResponseBytesWithinLimit } from '../../shared/network/fetch-response-body'
+import {
+  readFetchResponseBytesUpToLimit,
+  readFetchResponseBytesWithinLimit
+} from '../../shared/network/fetch-response-body'
+import { normalizeSearxngBaseUrl } from '../../shared/ztc-bots/pelago-web-search-config'
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import type { AddressLookup } from '../bots/tool-oauth/oauth-endpoint-address'
-import { fetchWithElectronManualRedirects } from '../host/electron-manual-redirect-fetch'
+import { assertUpstreamUrlSyntacticallyAllowed } from '../model-fabric/model-fabric-address-guard'
+import { stripBracketsAndZone } from '../model-fabric/model-fabric-ip-parsing'
+import { collectInternalControlLoopbackPorts } from './pelago-direct-vault-precheck'
 import {
-  assertUpstreamUrlAllowed,
-  ModelFabricAddressBlockedError
-} from '../model-fabric/model-fabric-address-guard'
-import { resolveEnvProxyUrl, sendEnvProxyRequest } from '../model-fabric/model-fabric-env-proxy'
-import { getMainHttpClient } from '../network/http-client'
-import {
-  isStrictProxyResolution,
-  raceWithAbort,
-  sendPinnedDirectGet,
-  stripCrossOriginHeaders
-} from './pelago-direct-web-http-hop'
+  detectSupportedWebDocumentKind,
+  hasValidDocumentMagicBytes,
+  WEB_FETCH_MAX_DOC_BYTES,
+  type SupportedWebDocumentKind
+} from './pelago-direct-web-doc-fetch'
+import { dispatchGuardedWebHop, stripCrossOriginHeaders } from './pelago-direct-web-http-hop'
 import {
   assertPublicWebUrlSyntactic,
   containsOutboundSecret,
@@ -39,10 +40,18 @@ const DEFAULT_WEB_HEADERS: Readonly<Record<string, string>> = {
 }
 
 export type GuardedWebFetchOptions = {
+  method?: 'GET' | 'POST'
+  body?: string
   domainPolicy?: Pick<PelagoWebAccessPolicy, 'allowedDomains' | 'blockedDomains'>
   enforceDomainPolicy?: boolean
   /** When set (e.g. Mode C approval), redirects may not cross to an unapproved host. */
   allowedRedirectHost?: string
+  /** Allows hosted PDF/DOCX/XLSX/PPTX binary responses up to 10 MiB for Channel 2 parsing. */
+  allowBinaryDocuments?: boolean
+  /** Truncates oversized text/HTML responses cleanly at `maxBytes` instead of throwing. */
+  truncateOversizedText?: boolean
+  /** Strictly for owner-configured SearXNG endpoints (still blocks IMDS & forces maxRedirects=0). */
+  allowOwnerConfiguredPrivateHost?: boolean
   timeoutMs?: number
   maxBytes?: number
   maxRedirects?: number
@@ -51,7 +60,12 @@ export type GuardedWebFetchOptions = {
   signal?: AbortSignal
   resolveDns?: AddressLookup
   /** Test-only transport injection (still runs full URL/domain/redirect validation). */
-  customTransport?: (url: URL, headers: Record<string, string>, signal: AbortSignal) => Promise<Response>
+  customTransport?: (
+    url: URL,
+    headers: Record<string, string>,
+    signal: AbortSignal,
+    init?: { method: 'GET' | 'POST'; body?: Uint8Array }
+  ) => Promise<Response>
 }
 
 export type GuardedWebFetchResult = {
@@ -63,78 +77,59 @@ export type GuardedWebFetchResult = {
   bodyText: string
   byteLength: number
   redirectCount: number
+  truncatedByByteCap?: boolean
+  detectedDocumentKind?: SupportedWebDocumentKind
+  rawBytes?: Uint8Array
 }
 
-async function precheckProxyDnsIfResolvable(
-  url: URL,
-  signal: AbortSignal,
-  resolveDns?: AddressLookup
-): Promise<void> {
-  try {
-    const checked = await raceWithAbort(
-      assertUpstreamUrlAllowed(url.toString(), { allowPrivateNetwork: false, resolve: resolveDns }),
-      signal
-    )
-    if (checked.dialableAddresses.some((addr) => isLoopbackIp(addr))) {
-      throw new ModelFabricAddressBlockedError(`Web access blocked: "${url.hostname}" resolved to loopback.`)
-    }
-  } catch (err) {
-    if (signal.aborted || err instanceof ModelFabricAddressBlockedError) {
-      throw err
+function hasAsciiControlChar(text: string): boolean {
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i)
+    if (code <= 0x1f || code === 0x7f) {
+      return true
     }
   }
+  return false
 }
 
-async function dispatchSingleHop(
-  url: URL,
-  headers: Record<string, string>,
-  signal: AbortSignal,
-  timeoutMs: number,
-  options: GuardedWebFetchOptions
-): Promise<Response> {
-  if (options.customTransport) {
-    return options.customTransport(url, headers, signal)
-  }
-  // Prefer Node env-proxy transport when HTTP(S)_PROXY is set so NODE_EXTRA_CA_CERTS & custom corporate CAs work.
-  const envProxy = resolveEnvProxyUrl(url)
-  if (envProxy) {
-    await precheckProxyDnsIfResolvable(url, signal, options.resolveDns)
-    return sendEnvProxyRequest(url, envProxy, { method: 'GET', headers, signal, connectTimeoutMs: timeoutMs })
-  }
-  let proxySession: ReturnType<ReturnType<typeof getMainHttpClient>['proxySession']> = null
-  try {
-    proxySession = getMainHttpClient().proxySession()
-  } catch {
-    proxySession = null
-  }
-  if (proxySession) {
-    const resolved = await raceWithAbort(
-      proxySession.resolveProxy(url.toString()).catch(() => 'DIRECT'),
-      signal
-    )
-    if (isStrictProxyResolution(resolved)) {
-      await precheckProxyDnsIfResolvable(url, signal, options.resolveDns)
-      return fetchWithElectronManualRedirects(url.toString(), { headers, signal }, proxySession)
+function validateInitialUrl(rawUrl: string, options: GuardedWebFetchOptions): URL {
+  if (options.allowOwnerConfiguredPrivateHost) {
+    const trimmed = rawUrl.trim()
+    if (!trimmed || hasAsciiControlChar(trimmed) || containsOutboundSecret(trimmed, options.vaultSecrets)) {
+      throw new Error('Refusing outbound web request because the URL is invalid or contains secret material.')
     }
+    const { url, isLoopback } = assertUpstreamUrlSyntacticallyAllowed(trimmed, {
+      allowPrivateNetwork: true
+    })
+    const checkedOrigin = normalizeSearxngBaseUrl(url.origin)
+    if (!checkedOrigin.url) {
+      throw new Error(checkedOrigin.error ?? 'Blocked owner-configured search endpoint URL.')
+    }
+    const bare = stripBracketsAndZone(url.hostname).toLowerCase().replace(/\.+$/, '')
+    const port = url.port ? Number.parseInt(url.port, 10) : url.protocol === 'https:' ? 443 : 80
+    if ((isLoopback || bare === 'localhost' || isLoopbackIp(bare)) && collectInternalControlLoopbackPorts().has(port)) {
+      throw new Error('Refusing search request to Pelago internal control-plane loopback port.')
+    }
+    return url
   }
-  const checked = await raceWithAbort(
-    assertUpstreamUrlAllowed(url.toString(), { allowPrivateNetwork: false, resolve: options.resolveDns }),
-    signal
-  )
-  if (checked.dialableAddresses.length === 0 || checked.dialableAddresses.some((addr) => isLoopbackIp(addr))) {
-    throw new Error(`Web access blocked: "${url.hostname}" resolved to a loopback or non-public address.`)
-  }
-  return sendPinnedDirectGet(url, checked.dialableAddresses, headers, signal)
+  return assertPublicWebUrlSyntactic(rawUrl, options)
 }
 
-/** Fetches a public HTTP(S) text resource with per-hop SSRF/domain validation, timeouts, and byte caps. */
+/** Fetches a public HTTP(S) text or supported document resource with per-hop SSRF/domain validation & caps. */
 export async function guardedWebFetch(
   rawUrl: string,
   options: GuardedWebFetchOptions = {}
 ): Promise<GuardedWebFetchResult> {
   const timeoutMs = Math.max(1_000, Math.min(30_000, options.timeoutMs ?? WEB_FETCH_DEFAULT_TIMEOUT_MS))
   const maxBytes = Math.max(4_096, Math.min(4 * 1024 * 1024, options.maxBytes ?? WEB_FETCH_MAX_BYTES))
-  const maxRedirects = Math.max(0, Math.min(8, options.maxRedirects ?? WEB_FETCH_MAX_REDIRECTS))
+  const maxRedirects = options.allowOwnerConfiguredPrivateHost
+    ? 0
+    : Math.max(0, Math.min(8, options.maxRedirects ?? WEB_FETCH_MAX_REDIRECTS))
+  let hopMethod: 'GET' | 'POST' = options.method ?? 'GET'
+  let hopBody: Uint8Array | undefined =
+    hopMethod === 'POST' && typeof options.body === 'string'
+      ? new TextEncoder().encode(options.body)
+      : undefined
   let hopHeaders: Record<string, string> = { ...DEFAULT_WEB_HEADERS, ...options.headers }
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(new Error(`Web request timed out after ${timeoutMs}ms.`)), timeoutMs)
@@ -147,11 +142,21 @@ export async function guardedWebFetch(
   options.signal?.addEventListener('abort', onParentAbort, { once: true })
 
   try {
-    let currentUrl = assertPublicWebUrlSyntactic(rawUrl, options)
+    let currentUrl = validateInitialUrl(rawUrl, options)
     let redirectCount = 0
     let response: Response | null = null
     while (true) {
-      response = await dispatchSingleHop(currentUrl, hopHeaders, controller.signal, timeoutMs, options)
+      response = await dispatchGuardedWebHop({
+        url: currentUrl,
+        method: hopMethod,
+        body: hopBody,
+        headers: hopHeaders,
+        signal: controller.signal,
+        timeoutMs,
+        allowPrivateNetwork: options.allowOwnerConfiguredPrivateHost === true,
+        resolveDns: options.resolveDns,
+        customTransport: options.customTransport
+      })
       if (response.type === 'opaqueredirect' || response.status === 0) {
         await response.body?.cancel().catch(() => undefined)
         throw new Error('Blocked opaque redirect response for security.')
@@ -181,22 +186,79 @@ export async function guardedWebFetch(
       }
       if (nextUrl.origin !== currentUrl.origin) {
         hopHeaders = stripCrossOriginHeaders(hopHeaders)
+        if (hopMethod === 'POST') {
+          throw new Error('Blocked cross-origin redirect on POST web request for security.')
+        }
+      }
+      if (hopMethod === 'POST' && (response.status === 301 || response.status === 302 || response.status === 303)) {
+        hopMethod = 'GET'
+        hopBody = undefined
       }
       currentUrl = nextUrl
       redirectCount += 1
     }
     const contentType = response.headers.get('content-type') ?? ''
+    const contentDisposition = response.headers.get('content-disposition') ?? ''
     if (response.status >= 400) {
-      await response.body?.cancel().catch(() => undefined)
+      let errorSample = ''
+      let errorCharset = 'utf-8'
+      let errorBytes = 0
+      try {
+        const errSlice = await readFetchResponseBytesUpToLimit(response, 8_192)
+        errorBytes = errSlice.bytes.byteLength
+        const decodedErr = detectCharsetAndDecode(errSlice.bytes, contentType, {
+          trimmedAtByteCap: errSlice.truncated
+        })
+        errorSample = decodedErr.text
+        errorCharset = decodedErr.charset
+      } catch {
+        await response.body?.cancel().catch(() => undefined)
+      }
       return {
         url: rawUrl.trim(),
         finalUrl: currentUrl.toString(),
         status: response.status,
         contentType,
-        charset: 'utf-8',
-        bodyText: '',
-        byteLength: 0,
+        charset: errorCharset,
+        bodyText: errorSample,
+        byteLength: errorBytes,
         redirectCount
+      }
+    }
+    const docKind =
+      options.allowBinaryDocuments && response.status >= 200 && response.status < 300
+        ? detectSupportedWebDocumentKind(contentType, currentUrl.pathname, contentDisposition)
+        : null
+    if (docKind) {
+      const bytes = await readFetchResponseBytesWithinLimit(response, WEB_FETCH_MAX_DOC_BYTES)
+      // If Content-Type was omitted on a `.pdf` URL and the server returned HTML, fall back cleanly to HTML decoding.
+      if (!contentType.trim() && !hasValidDocumentMagicBytes(bytes, docKind)) {
+        const clamped = bytes.byteLength > maxBytes ? bytes.subarray(0, maxBytes) : bytes
+        const truncatedHtml = bytes.byteLength > maxBytes
+        const decoded = detectCharsetAndDecode(clamped, 'text/html', { trimmedAtByteCap: truncatedHtml })
+        return {
+          url: rawUrl.trim(),
+          finalUrl: currentUrl.toString(),
+          status: response.status,
+          contentType: 'text/html',
+          charset: decoded.charset,
+          bodyText: decoded.text,
+          byteLength: clamped.byteLength,
+          redirectCount,
+          ...(truncatedHtml ? { truncatedByByteCap: true } : {})
+        }
+      }
+      return {
+        url: rawUrl.trim(),
+        finalUrl: currentUrl.toString(),
+        status: response.status,
+        contentType,
+        charset: 'binary',
+        bodyText: '',
+        byteLength: bytes.byteLength,
+        redirectCount,
+        detectedDocumentKind: docKind,
+        rawBytes: bytes
       }
     }
     if (response.status >= 200 && response.status < 300 && !isSupportedTextContentType(contentType)) {
@@ -205,8 +267,12 @@ export async function guardedWebFetch(
         `Unsupported binary content type "${contentType.split(';', 1)[0]?.trim().slice(0, 80) || 'binary'}" for webpage reader.`
       )
     }
-    const bytes = await readFetchResponseBytesWithinLimit(response, maxBytes)
-    const decoded = detectCharsetAndDecode(bytes, contentType)
+    const readRes = options.truncateOversizedText
+      ? await readFetchResponseBytesUpToLimit(response, maxBytes)
+      : { bytes: await readFetchResponseBytesWithinLimit(response, maxBytes), truncated: false }
+    const decoded = detectCharsetAndDecode(readRes.bytes, contentType, {
+      trimmedAtByteCap: readRes.truncated
+    })
     return {
       url: rawUrl.trim(),
       finalUrl: currentUrl.toString(),
@@ -214,8 +280,9 @@ export async function guardedWebFetch(
       contentType,
       charset: decoded.charset,
       bodyText: decoded.text,
-      byteLength: bytes.byteLength,
-      redirectCount
+      byteLength: readRes.bytes.byteLength,
+      redirectCount,
+      ...(readRes.truncated ? { truncatedByByteCap: true } : {})
     }
   } finally {
     clearTimeout(timer)

@@ -184,7 +184,7 @@ export const PELAGO_DIRECT_TOOLS: readonly ModelFabricIrTool[] = [
   {
     name: 'extract_grounded',
     description:
-      'Extract or deterministically verify structured facts grounded to exact UTF-16 character offsets and line numbers in a workspace file or text, persisting a VerifiedArtifact.',
+      'Extract or deterministically verify structured facts grounded to exact UTF-16 character offsets and line numbers in a workspace file, inline text, or a saved web_fetch snapshot artifact (via artifact_id), persisting a claim-verified VerifiedArtifact.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -193,7 +193,12 @@ export const PELAGO_DIRECT_TOOLS: readonly ModelFabricIrTool[] = [
           description:
             'Workspace-relative source file path, or absolute path inside an authorized read-only project workspace / attachment.'
         },
-        text: { type: 'string', description: 'Inline source text (alternative to file_path).' },
+        text: { type: 'string', description: 'Inline source text (alternative to file_path and artifact_id).' },
+        artifact_id: {
+          type: 'string',
+          description:
+            'Artifact ID returned by web_fetch (or an existing authorized artifact) to verify key claims & numbers directly against its archived snapshot (alternative to file_path and text).'
+        },
         source_label: { type: 'string', description: 'Optional display label for the source.' },
         title: { type: 'string', description: 'Short artifact title.' },
         instructions: {

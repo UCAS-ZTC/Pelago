@@ -1,150 +1,33 @@
-// Sandboxed `extract_grounded` built-in tool for Pelago Direct (LLM extraction + 0-Token verification).
+// Sandboxed `extract_grounded` built-in tool for Pelago Direct (file, inline text, or saved web snapshot artifact).
 import { basename, resolve } from 'node:path'
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import {
   PELAGO_ARTIFACT_MAX_SOURCE_BYTES,
-  type PelagoClaimInput,
-  type PelagoSpanAttributeValue,
+  type PelagoArtifactSourceKind,
   type PelagoVerifiedArtifact
 } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { resolveActivePelagoGroupContext } from '../bots/pelago-org/pelago-group-context-registry'
 import { findRegisteredWorkspaceForPath } from '../bots/pelago-registered-workspaces'
 import { isDescendantOrEqual } from '../filesystem/local-file-io/filesystem-path-containment'
 import type { ModelFabricRuntimeService } from '../model-fabric/model-fabric-runtime-service'
+import { readGroundedDocumentFile } from '../pelago-grounding/pelago-document-source-parser'
 import {
   extractGroundedWithModelFabric,
   verifyClaimsDeterministically
 } from '../pelago-grounding/pelago-grounded-extractor'
-import { readGroundedDocumentFile } from '../pelago-grounding/pelago-document-source-parser'
 import { realpathAcrossWslDriveMount, windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
+import {
+  formatDirectExtractResult,
+  parseExtractClaimsArg,
+  parseExtractClassesArg,
+  parseMetadataPageLineRanges
+} from './pelago-direct-extract-args'
 import { resolveSandboxedReadPath } from './pelago-direct-path-sandbox'
 import type { DirectToolExecutionOutput, DirectToolRunContext } from './pelago-direct-tool-runner'
 
-function parseClassesArg(raw: unknown): string[] | undefined {
-  if (!Array.isArray(raw)) {
-    return undefined
-  }
-  const items = raw
-    .filter((entry): entry is string => typeof entry === 'string')
-    .map((entry) => entry.trim().slice(0, 64))
-    .filter(Boolean)
-    .slice(0, 24)
-  return items.length > 0 ? items : undefined
-}
-
-function isPlainObj(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function readStringField(obj: Record<string, unknown>, keys: readonly string[]): string {
-  for (const key of keys) {
-    const val = obj[key]
-    if (typeof val === 'string' && val.trim()) {
-      return val.trim()
-    }
-  }
-  return ''
-}
-
-const FORBIDDEN_ATTR_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
-
-function parseAttributesArg(raw: unknown): Record<string, PelagoSpanAttributeValue> | undefined {
-  if (!isPlainObj(raw)) {
-    return undefined
-  }
-  const out: Record<string, PelagoSpanAttributeValue> = {}
-  let count = 0
-  for (const [k, v] of Object.entries(raw)) {
-    const key = k.trim().slice(0, 64)
-    if (!key || FORBIDDEN_ATTR_KEYS.has(key)) {
-      continue
-    }
-    let val: PelagoSpanAttributeValue | undefined
-    if (typeof v === 'string') {
-      val = v.slice(0, 1_000)
-    } else if (typeof v === 'number' && Number.isFinite(v)) {
-      val = v
-    } else if (typeof v === 'boolean' || v === null) {
-      val = v
-    }
-    if (val !== undefined) {
-      Object.defineProperty(out, key, {
-        value: val,
-        enumerable: true,
-        writable: true,
-        configurable: true
-      })
-      count += 1
-    }
-    if (count >= 20) {
-      break
-    }
-  }
-  return count > 0 ? out : undefined
-}
-
-function parseClaimsArg(raw: unknown): PelagoClaimInput[] | undefined {
-  if (!Array.isArray(raw) || raw.length === 0) {
-    return undefined
-  }
-  const out: PelagoClaimInput[] = []
-  for (const entry of raw) {
-    if (!isPlainObj(entry)) {
-      continue
-    }
-    const extractionClass =
-      readStringField(entry, ['extractionClass', 'extraction_class', 'class', 'type']) || 'claim'
-    const extractionText = readStringField(entry, [
-      'extractionText',
-      'extraction_text',
-      'text',
-      'quote'
-    ])
-    if (extractionClass && extractionText) {
-      const attributes = parseAttributesArg(entry.attributes)
-      out.push({
-        extractionClass: extractionClass.slice(0, 64),
-        extractionText: extractionText.slice(0, 4_000),
-        ...(attributes ? { attributes } : {})
-      })
-    }
-    if (out.length >= 200) {
-      break
-    }
-  }
-  return out.length > 0 ? out : undefined
-}
-
-function formatDirectExtractResult(artifact: PelagoVerifiedArtifact): string {
-  const payload = {
-    pelagoGroundedExtract: true,
-    artifactId: artifact.artifactId,
-    title: artifact.title,
-    sourceLabel: artifact.sources[0]?.label ?? artifact.title,
-    workspacePath: artifact.sources[0]?.workspacePath ?? null,
-    verification: artifact.verification,
-    spans: artifact.spans.slice(0, 80).map((span) => ({
-      spanId: span.spanId,
-      extractionClass: span.extractionClass,
-      extractionText: span.extractionText,
-      alignmentStatus: span.alignmentStatus,
-      confidence: span.confidence,
-      charStart: span.charStart,
-      charEnd: span.charEnd,
-      lineStart: span.lineStart,
-      lineEnd: span.lineEnd,
-      ...(span.pageNumber != null ? { pageNumber: span.pageNumber } : {}),
-      ...(span.rowNumber != null ? { rowNumber: span.rowNumber } : {}),
-      ...(span.columnName ? { columnName: span.columnName } : {}),
-      ...(span.attributes ? { attributes: span.attributes } : {})
-    }))
-  }
-  return JSON.stringify(payload, null, 2)
-}
-
 /**
- * Executes `extract_grounded` strictly within `ctx.launchDirectory`.
- * Persists a `PelagoVerifiedArtifact` when `ctx.saveVerifiedArtifact` is wired.
+ * Executes `extract_grounded` against a sandboxed file, inline text, or an authorized saved
+ * artifact (such as a `web_fetch` snapshot), persisting a claim-verified `PelagoVerifiedArtifact`.
  */
 export async function execDirectExtractGrounded(
   args: Record<string, unknown>,
@@ -153,25 +36,30 @@ export async function execDirectExtractGrounded(
   // Pass untrimmed `file_path` into `resolveSandboxedReadPath` so leading/trailing whitespace rejection stays intact.
   const rawFilePath = typeof args.file_path === 'string' ? args.file_path : ''
   const rawText = typeof args.text === 'string' ? args.text : ''
-  if (!rawFilePath.trim() && !rawText) {
+  const rawArtifactId = typeof args.artifact_id === 'string' ? args.artifact_id.trim() : ''
+  const providedCount =
+    (rawFilePath.trim() ? 1 : 0) + (rawText ? 1 : 0) + (rawArtifactId ? 1 : 0)
+  if (providedCount === 0) {
     return {
-      text: 'extract_grounded requires either "file_path" (workspace-relative path) or "text".',
+      text: 'extract_grounded requires exactly one of "file_path", "text", or "artifact_id".',
       isError: true
     }
   }
-  if (rawFilePath && rawText) {
+  if (providedCount > 1) {
     return {
-      text: 'extract_grounded accepts either "file_path" or "text", not both.',
+      text: 'extract_grounded accepts only one source input: "file_path", "text", or "artifact_id".',
       isError: true
     }
   }
 
-  let sourceKind: 'file' | 'inline_text' = 'inline_text'
+  let sourceKind: PelagoArtifactSourceKind = 'inline_text'
   let sourceText = rawText
   let sourceLabel =
     typeof args.source_label === 'string' && args.source_label.trim()
       ? args.source_label.trim()
       : 'inline-text'
+  let sourceUrl: string | undefined
+  let sourceFetchedAt: number | undefined
   let workspacePath: string | undefined
   let absolutePath: string | undefined
   let mediaType: string | undefined
@@ -179,8 +67,73 @@ export async function execDirectExtractGrounded(
   let rawFileSha256: string | undefined
   let pageLineRanges: Awaited<ReturnType<typeof readGroundedDocumentFile>>['pageLineRanges']
   let effectiveWorktreeId: string | null = ctx.worktreeId ?? null
+  let effectiveContextId: string | null = null
+  let extraMetadata: Record<string, unknown> | undefined
 
-  if (rawFilePath) {
+  if (rawArtifactId) {
+    if (!ctx.loadVerifiedArtifact) {
+      return {
+        text: 'extract_grounded cannot resolve "artifact_id" because artifact loading is not wired in this session.',
+        isError: true
+      }
+    }
+    const loaded = await ctx.loadVerifiedArtifact(rawArtifactId, {
+      botId: ctx.botId ?? null,
+      sessionId: ctx.sessionId,
+      actsForOwner: ctx.actsForOwner === true,
+      isStructuredWorkerSession: ctx.isStructuredWorkerSession === true
+    })
+    if (!loaded) {
+      return {
+        text: `extract_grounded: artifact "${rawArtifactId}" was not found or is not accessible in this session.`,
+        isError: true
+      }
+    }
+    const primarySource = loaded.sources[0]
+    if (!primarySource?.snapshotText) {
+      return {
+        text: `extract_grounded: artifact "${rawArtifactId}" has no stored source text snapshot to verify against.`,
+        isError: true
+      }
+    }
+    const isSameProducer =
+      Boolean(ctx.botId && loaded.producerBotId === ctx.botId) ||
+      (!ctx.botId && !loaded.producerBotId)
+    const snapshotWasTruncated = primarySource.charLength > primarySource.snapshotText.length
+    sourceKind = primarySource.kind
+    sourceText = primarySource.snapshotText
+    sourceLabel =
+      typeof args.source_label === 'string' && args.source_label.trim()
+        ? args.source_label.trim()
+        : primarySource.label || loaded.title
+    sourceUrl = primarySource.url
+    sourceFetchedAt = primarySource.fetchedAt
+    // Never carry raw host absolutePath or file hashes across derived/cross-bot artifacts (prevents disk-freshness oracle).
+    workspacePath = isSameProducer ? primarySource.workspacePath : undefined
+    absolutePath = undefined
+    mediaType = primarySource.mediaType
+    pageCount = primarySource.pageCount
+    rawFileSha256 =
+      primarySource.kind === 'web_page' && !snapshotWasTruncated
+        ? primarySource.rawFileSha256
+        : undefined
+    pageLineRanges = parseMetadataPageLineRanges(loaded.metadata)
+    // Keep caller's own worktree/context scope so cross-bot derivation cannot stamp foreign War Room/pipeline scopes.
+    effectiveWorktreeId = ctx.worktreeId ?? null
+    effectiveContextId = null
+    extraMetadata = {
+      derivedFromArtifactId: loaded.artifactId,
+      ...(sourceUrl ? { url: sourceUrl } : {}),
+      ...(typeof loaded.metadata?.domain === 'string' ? { domain: loaded.metadata.domain } : {}),
+      ...(sourceFetchedAt !== undefined ? { fetchedAt: sourceFetchedAt } : {}),
+      ...(typeof loaded.metadata?.fetchChannel === 'string'
+        ? { fetchChannel: loaded.metadata.fetchChannel }
+        : {}),
+      ...(pageCount !== undefined ? { pageCount } : {}),
+      ...(pageLineRanges?.length ? { pageLineRanges: pageLineRanges.slice(0, 200) } : {}),
+      provider: primarySource.kind === 'web_page' ? 'pelago_web_verified' : 'pelago_artifact_verified'
+    }
+  } else if (rawFilePath) {
     const resolved = await resolveSandboxedReadPath(ctx.launchDirectory, rawFilePath, {
       readonlyAllowedDirs: ctx.readonlyAllowedDirs,
       readonlyAllowedFiles: ctx.readonlyAllowedFiles,
@@ -224,6 +177,13 @@ export async function execDirectExtractGrounded(
         : resolved.displayPath || basename(resolved.targetPath)
   }
 
+  if (!effectiveContextId && ctx.sessionId) {
+    const groupCtx = await resolveActivePelagoGroupContext(ctx.sessionId).catch(() => null)
+    if (groupCtx) {
+      effectiveContextId = `group:${groupCtx.groupId}`
+    }
+  }
+
   const byteLen = Buffer.byteLength(sourceText, 'utf8')
   if (byteLen > PELAGO_ARTIFACT_MAX_SOURCE_BYTES) {
     return {
@@ -235,7 +195,7 @@ export async function execDirectExtractGrounded(
   const title =
     typeof args.title === 'string' && args.title.trim() ? args.title.trim() : sourceLabel
   const groundingPolicy = args.strict_grounding === true ? 'strict' : 'annotate'
-  const claims = parseClaimsArg(args.claims)
+  const claims = parseExtractClaimsArg(args.claims)
   const instructions =
     typeof args.instructions === 'string' ? args.instructions.trim().slice(0, 4_000) : ''
 
@@ -243,6 +203,8 @@ export async function execDirectExtractGrounded(
     kind: sourceKind,
     label: sourceLabel,
     text: sourceText,
+    ...(sourceUrl ? { url: sourceUrl } : {}),
+    ...(sourceFetchedAt !== undefined ? { fetchedAt: sourceFetchedAt } : {}),
     ...(mediaType ? { mediaType } : {}),
     ...(pageCount !== undefined ? { pageCount } : {}),
     ...(rawFileSha256 ? { rawFileSha256 } : {}),
@@ -258,9 +220,11 @@ export async function execDirectExtractGrounded(
       producerKind: 'pelago_direct',
       producerBotId: ctx.botId ?? null,
       sessionId: ctx.sessionId,
+      contextId: effectiveContextId,
       worktreeId: effectiveWorktreeId,
       groundingPolicy,
       vaultSecrets: ctx.vaultSecrets,
+      ...(extraMetadata ? { metadata: extraMetadata } : {}),
       source: sourceSpec,
       claims
     })
@@ -283,12 +247,14 @@ export async function execDirectExtractGrounded(
       producerKind: 'pelago_direct',
       producerBotId: ctx.botId ?? null,
       sessionId: ctx.sessionId,
+      contextId: effectiveContextId,
       worktreeId: effectiveWorktreeId,
       groundingPolicy,
       vaultSecrets: ctx.vaultSecrets,
+      ...(extraMetadata ? { metadata: extraMetadata } : {}),
       source: sourceSpec,
       instructions,
-      classes: parseClassesArg(args.classes),
+      classes: parseExtractClassesArg(args.classes),
       passes: args.passes === 2 ? 2 : 1,
       modelSpec: typeof args.model_spec === 'string' ? args.model_spec.trim() : undefined,
       ...(ctx.allowedTiers ? { allowedTiers: ctx.allowedTiers } : {}),

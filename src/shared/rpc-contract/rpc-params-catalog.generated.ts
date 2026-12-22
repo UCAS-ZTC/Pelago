@@ -1307,6 +1307,11 @@ import {
   PelagoArtifactVerifyParams
 } from '../ztc-bots/pelago-verified-artifact-rpc-params'
 import {
+  PelagoWebSearchGetConfigParams,
+  PelagoWebSearchSaveConfigParams,
+  PelagoWebSearchTestParams
+} from '../ztc-bots/pelago-web-search-config'
+import {
   ZtcSharedEmptyParams,
   ZtcSharedGetParams,
   ZtcSharedMemoryAddParams,
@@ -2448,6 +2453,9 @@ export const RPC_PARAMS_BY_METHOD = {
   'pelago.pipelines.schedule.set': PelagoPipelineScheduleSetParams,
   'pelago.pipelines.toggle': PelagoPipelineToggleParams,
   'pelago.pipelines.upsert': PelagoPipelineUpsertParams,
+  'pelago.webSearch.getConfig': PelagoWebSearchGetConfigParams,
+  'pelago.webSearch.saveConfig': PelagoWebSearchSaveConfigParams,
+  'pelago.webSearch.test': PelagoWebSearchTestParams,
   'plugins.catalogAdd': PluginCatalogAddParams,
   'plugins.catalogList': null,
   'plugins.catalogRemove': PluginCatalogRemoveParams,

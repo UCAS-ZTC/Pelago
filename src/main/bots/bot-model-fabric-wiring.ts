@@ -32,6 +32,7 @@ export function createBotModelFabricSessionWiring(deps: {
   readSettings?: () => { pelagoDefaultModelFabric?: ModelFabricSelectionRef | null } | undefined
   listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
   saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
+  loadVerifiedArtifact?: StructuredAgentSessionRuntimeDeps['loadVerifiedArtifact']
 }): Required<
   Pick<
     StructuredAgentSessionRuntimeDeps,
@@ -44,7 +45,11 @@ export function createBotModelFabricSessionWiring(deps: {
 > &
   Pick<
     StructuredAgentSessionRuntimeDeps,
-    'saveVerifiedArtifact' | 'readGlobalDefaultModelFabric' | 'listBots' | 'listDepartments'
+    | 'saveVerifiedArtifact'
+    | 'loadVerifiedArtifact'
+    | 'readGlobalDefaultModelFabric'
+    | 'listBots'
+    | 'listDepartments'
   > {
   const readGlobalDefaultModelFabric = (): ModelFabricSelectionRef | null =>
     normalizePelagoDefaultModelFabric(deps.readSettings?.()?.pelagoDefaultModelFabric ?? null)
@@ -94,6 +99,7 @@ export function createBotModelFabricSessionWiring(deps: {
     ...(deps.listBots ? { listBots: deps.listBots } : {}),
     ...(deps.listDepartments ? { listDepartments: deps.listDepartments } : {}),
     ...(deps.saveVerifiedArtifact ? { saveVerifiedArtifact: deps.saveVerifiedArtifact } : {}),
+    ...(deps.loadVerifiedArtifact ? { loadVerifiedArtifact: deps.loadVerifiedArtifact } : {}),
     readGlobalDefaultModelFabric
   }
 }

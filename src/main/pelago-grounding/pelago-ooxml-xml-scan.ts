@@ -273,38 +273,44 @@ export function extractXmlAttr(tagAttrs: string, attrName: string): string | nul
   return null
 }
 
-/** Strips elements with given local names (e.g. XLSX `<rPh>` phonetic guides) in linear time. */
+/** Strips elements with given local names (e.g. XLSX `<rPh>` phonetic guides) in linear time with O(matches) allocations. */
 export function stripXmlElements(xml: string, stripLocalNames: ReadonlySet<string>): string {
   if (!xml.includes('<') || ![...stripLocalNames].some((name) => xml.includes(name))) {
     return xml
   }
   const chunks: string[] = []
+  let copyStart = 0
   let pos = 0
   while (pos < xml.length) {
     const lt = xml.indexOf('<', pos)
     if (lt === -1) {
-      chunks.push(xml.slice(pos))
       break
+    }
+    if (xml.startsWith('<!--', lt)) {
+      const endComment = xml.indexOf('-->', lt + 4)
+      pos = endComment === -1 ? xml.length : endComment + 3
+      continue
+    }
+    if (xml.startsWith('<![CDATA[', lt)) {
+      const endCdata = xml.indexOf(']]>', lt + 9)
+      pos = endCdata === -1 ? xml.length : endCdata + 3
+      continue
     }
     const nameEnd = scanNameEnd(xml, lt + 1)
     const localName = nameEnd > lt + 1 ? splitLocalName(xml.slice(lt + 1, nameEnd)) : ''
-    if (!stripLocalNames.has(localName)) {
-      chunks.push(xml.slice(pos, lt + 1))
-      pos = lt + 1
-      continue
-    }
+    if (!stripLocalNames.has(localName)) { pos = lt + 1; continue }
     const gt = findTagEnd(xml, nameEnd)
-    if (gt === -1) {
-      chunks.push(xml.slice(pos))
-      break
-    }
-    chunks.push(xml.slice(pos, lt))
+    if (gt === -1) { break }
+    if (lt > copyStart) { chunks.push(xml.slice(copyStart, lt)) }
     if (gt > nameEnd && xml.charCodeAt(gt - 1) === 47) {
       pos = gt + 1
-      continue
+    } else {
+      const matched = findMatchingCloseTag(xml, localName, gt + 1)
+      pos = matched ? matched.closeEnd + 1 : xml.length
     }
-    const matched = findMatchingCloseTag(xml, localName, gt + 1)
-    pos = matched ? matched.closeEnd + 1 : xml.length
+    copyStart = pos
   }
+  if (chunks.length === 0 && copyStart === 0) { return xml }
+  if (copyStart < xml.length) { chunks.push(xml.slice(copyStart)) }
   return chunks.join('')
 }

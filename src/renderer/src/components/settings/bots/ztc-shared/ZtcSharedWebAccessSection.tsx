@@ -10,11 +10,13 @@ import {
   sameNormalizedWebDomains
 } from '../../../../../../shared/ztc-bots/pelago-web-access-policy'
 import type { ZtcSharedBotDefaults } from '../../../../../../shared/ztc-bots/ztc-shared-defaults-schema'
+import { ZtcSharedWebSearchProviderFields } from './ZtcSharedWebSearchProviderFields'
 
 type Props = {
   defaults: ZtcSharedBotDefaults
   frameless?: boolean
   disabled: boolean
+  isLocalHost?: boolean
   onPatch: (updates: Partial<ZtcSharedBotDefaults>) => Promise<boolean>
 }
 
@@ -22,6 +24,7 @@ export function ZtcSharedWebAccessSection({
   defaults,
   frameless = false,
   disabled,
+  isLocalHost = true,
   onPatch
 }: Props): React.JSX.Element {
   const t = useTranslate()
@@ -192,6 +195,8 @@ export function ZtcSharedWebAccessSection({
           </Button>
         </div>
       ) : null}
+
+      <ZtcSharedWebSearchProviderFields disabled={disabled} isLocalHost={isLocalHost} />
     </div>
   )
 }

@@ -110,6 +110,15 @@ export function botStructuredSessionWiring(deps: {
   listRegisteredWorkspaces?: () => Promise<readonly RegisteredReadableWorkspace[]>
   /** Persists a VerifiedArtifact produced inside Pelago Direct turns. */
   saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
+  loadVerifiedArtifact?: (
+    artifactId: string,
+    caller: {
+      botId?: string | null
+      sessionId: string
+      actsForOwner?: boolean
+      isStructuredWorkerSession?: boolean
+    }
+  ) => Promise<PelagoVerifiedArtifact | null>
   /** Returns false when a bot session acts for an external teammate or connector origin. */
   readSessionActsForOwner?: (sessionId: string) => boolean
 }): Required<
@@ -291,7 +300,8 @@ export function botStructuredSessionWiring(deps: {
       botOfRecord: personaBotOfRecord,
       readSettings: () => deps.store().getSettings?.(),
       listDepartments: deps.listDepartments,
-      saveVerifiedArtifact: deps.saveVerifiedArtifact
+      saveVerifiedArtifact: deps.saveVerifiedArtifact,
+      loadVerifiedArtifact: deps.loadVerifiedArtifact
     }),
     ...(deps.readSessionActsForOwner
       ? { readSessionActsForOwner: deps.readSessionActsForOwner }

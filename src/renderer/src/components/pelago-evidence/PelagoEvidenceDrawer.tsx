@@ -192,13 +192,24 @@ export function PelagoEvidenceSection({
           <span className="text-xs font-semibold text-foreground">
             {t('pelago.evidence.sectionTitle', 'Source Grounding Evidence')}
           </span>
-          {!isWebSnapshotOnly ? (
-            <PelagoVerificationBadge
-              verdict={v.verdict}
-              groundedCount={v.groundedCount}
-              totalClaims={v.totalClaims}
-            />
-          ) : null}
+          {isWebSnapshotOnly ? (
+            <Badge variant="secondary" data-pelago-web-snapshot-badge="">
+              {t('pelago.evidence.webSnapshotUnverified', 'Web snapshot · Unverified')}
+            </Badge>
+          ) : (
+            <>
+              {source?.kind === 'web_page' && v.verdict === 'verified' ? (
+                <Badge variant="outline" data-pelago-web-verified-badge="">
+                  {t('pelago.evidence.webVerifiedBadge', 'Verified web evidence')}
+                </Badge>
+              ) : null}
+              <PelagoVerificationBadge
+                verdict={v.verdict}
+                groundedCount={v.groundedCount}
+                totalClaims={v.totalClaims}
+              />
+            </>
+          )}
         </div>
         {!isWebSnapshotOnly ? (
           <span className="font-mono text-3xs tabular-nums text-muted-foreground">
@@ -229,7 +240,11 @@ export function PelagoEvidenceSection({
           availablePages={availablePages}
           effectiveSelectedPage={effectiveSelectedPage}
           pagePrefix={
-            source && source.kind !== 'web_page' && detectOfficePreviewKind(source.mediaType, source.label) === 'pptx'
+            source &&
+            detectOfficePreviewKind(
+              source.mediaType,
+              source.kind === 'web_page' ? '' : source.label
+            ) === 'pptx'
               ? 'S.'
               : 'P.'
           }
@@ -257,7 +272,17 @@ export function PelagoEvidenceSection({
         />
       ) : null}
 
-      {isWebSnapshotOnly ? null : scopedSpans.length === 0 ? (
+      {isWebSnapshotOnly ? (
+        <p
+          data-pelago-web-snapshot-hint=""
+          className="rounded-lg border border-dashed border-border bg-muted/20 p-3 text-2xs leading-relaxed text-muted-foreground"
+        >
+          {t(
+            'pelago.evidence.webSnapshotHint',
+            'Archived webpage snapshot (0 claims verified yet). Run grounded verification on this artifact to check key numbers and highlight verbatim passages.'
+          )}
+        </p>
+      ) : scopedSpans.length === 0 ? (
         <p className="rounded-lg border border-dashed border-border bg-muted/20 p-3 text-2xs text-muted-foreground">
           {t('pelago.evidence.noMatchingSpans', 'No spans match this filter.')}
         </p>

@@ -13,6 +13,7 @@ import { isStructuredAttentionMuted } from './agent-session/lifecycle/structured
 import { readHostBotWorkspacePlace } from '../bots/bot-workspace-place'
 import { loadedBotGroupHomeFolderIds } from '../bots/bot-group-runtime'
 import { collectRuntimeRegisteredNonBotWorkspaces } from '../bots/pelago-registered-workspaces'
+import { canBotReadArtifact } from '../bots/pelago-artifacts/pelago-artifact-access'
 import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
@@ -77,6 +78,33 @@ export abstract class OrcaRuntimeWithBotSessionHost extends OrcaRuntimeWithBots 
         saveVerifiedArtifact: (artifact) =>
           // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: concrete runtime subclass owns pelagoArtifacts.
           (this as unknown as OrcaRuntimeService).pelagoArtifacts.save(artifact),
+        loadVerifiedArtifact: async (artifactId, caller) => {
+          // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: concrete runtime subclass owns pelagoArtifacts & bots.
+          const rt = this as unknown as OrcaRuntimeService
+          const artifact = await rt.pelagoArtifacts.get(artifactId, true)
+          if (!artifact) {
+            return null
+          }
+          const verifiedOwner = caller.actsForOwner === true
+          if (caller.botId) {
+            const callerBot = rt.bots?.list?.().find((b) => b.id === caller.botId)
+            if (!callerBot || callerBot.paused) {
+              return null
+            }
+            const allowed = await canBotReadArtifact({
+              runtime: rt,
+              callerBot,
+              verifiedSessionId: caller.sessionId,
+              actsForOwner: verifiedOwner,
+              artifact
+            })
+            return allowed ? artifact : null
+          }
+          if (caller.isStructuredWorkerSession === true) {
+            return artifact.sessionId === caller.sessionId ? artifact : null
+          }
+          return verifiedOwner ? artifact : null
+        },
         readSessionActsForOwner: (sessionId) => {
           // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: concrete runtime subclass owns orchestrationDb & seam.
           const rt = this as unknown as OrcaRuntimeService

@@ -182,7 +182,7 @@ export async function executePelagoDirectSessionTurn(
     const res = await runPelagoDirectTurnLoop({
       sessionId: args.sessionId,
       agent: 'pelago-direct',
-      ...(liveBot ? { botId: liveBot.id } : {}),
+      ...(liveBot && !personaUnavailable ? { botId: liveBot.id } : {}),
       initialBotId: args.initialBotId ?? null,
       isBotHomeSession,
       isStructuredWorkerSession,
@@ -261,6 +261,7 @@ export async function executePelagoDirectSessionTurn(
       getWebAccessPolicy: readLiveWebAccessPolicy,
       ...(checkBudgetHardLocked ? { checkBudgetHardLocked } : {}),
       ...(args.saveVerifiedArtifact ? { saveVerifiedArtifact: args.saveVerifiedArtifact } : {}),
+      ...(args.loadVerifiedArtifact ? { loadVerifiedArtifact: args.loadVerifiedArtifact } : {}),
       ...(hasExposedMcp && args.mcpBridge
         ? {
             mcpTools: mcpSnap.tools,

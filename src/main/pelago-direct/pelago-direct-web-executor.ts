@@ -1,19 +1,35 @@
-// Built-in `web_search` and `web_fetch` tool executors with evidence artifact grounding and secret scrubbing.
+// Built-in `web_search` and 3-channel `web_fetch` executors (static HTTP, hosted PDF/OOXML, offscreen JS render).
 import type { NativeChatWebSearchResult } from '../../shared/native-chat/tools/native-chat-tool-identity'
-import {
-  DEFAULT_ZTC_SHARED_BOT_DEFAULTS
-} from '../../shared/ztc-bots/ztc-shared-defaults-schema'
+import { DEFAULT_ZTC_SHARED_BOT_DEFAULTS } from '../../shared/ztc-bots/ztc-shared-defaults-schema'
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
-import { resolveActivePelagoGroupContext } from '../bots/pelago-org/pelago-group-context-registry'
-import { verifyClaimsDeterministically } from '../pelago-grounding/pelago-grounded-artifact-builder'
+import type { PdfTextExtractorFn } from '../pelago-grounding/pelago-document-source-parser'
+import type { DocumentPageLineRange } from '../pelago-grounding/pelago-tabular-source-parser'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import type { DirectToolExecutionOutput, DirectToolRunContext } from './pelago-direct-tool-runner'
-import { extractReadableWebContent } from './pelago-direct-web-extract'
 import {
-  guardedWebFetch,
-  type GuardedWebFetchOptions
-} from './pelago-direct-web-fetch-client'
-import { executeControlledWebSearch } from './pelago-direct-web-search'
+  extractHostedWebDocument,
+  formatWebFetchToolOutput,
+  hasValidDocumentMagicBytes,
+  persistWebSnapshotArtifact,
+  type WebFetchChannelKind
+} from './pelago-direct-web-doc-fetch'
+import {
+  extractReadableWebContent,
+  isAntiBotShellHtml,
+  needsDynamicJsRendering
+} from './pelago-direct-web-extract'
+import { guardedWebFetch, type GuardedWebFetchOptions } from './pelago-direct-web-fetch-client'
+import { renderDynamicWebPage, type DynamicWebRendererFn } from './pelago-direct-web-render'
+import {
+  executeControlledWebSearch,
+  type PelagoWebSearchRuntimeOverride
+} from './pelago-direct-web-search'
+
+export type DirectWebFetchExtras = Pick<GuardedWebFetchOptions, 'customTransport' | 'resolveDns' | 'timeoutMs'> & {
+  renderDynamicPage?: DynamicWebRendererFn
+  extractPdf?: PdfTextExtractorFn
+  searchConfig?: PelagoWebSearchRuntimeOverride
+}
 
 function defaultWebPolicy(ctx: DirectToolRunContext): PelagoWebAccessPolicy {
   return (
@@ -26,9 +42,7 @@ function defaultWebPolicy(ctx: DirectToolRunContext): PelagoWebAccessPolicy {
 }
 
 function parseOptionalDomainsArg(raw: unknown): string[] | undefined {
-  if (!Array.isArray(raw)) {
-    return undefined
-  }
+  if (!Array.isArray(raw)) { return undefined }
   const items = raw
     .filter((entry): entry is string => typeof entry === 'string')
     .map((entry) => entry.trim())
@@ -38,10 +52,9 @@ function parseOptionalDomainsArg(raw: unknown): string[] | undefined {
 }
 
 function parseOptionalInt(raw: unknown, min: number, max: number, fallback: number): number {
-  if (typeof raw !== 'number' || !Number.isFinite(raw)) {
-    return fallback
-  }
-  return Math.max(min, Math.min(max, Math.floor(raw)))
+  return typeof raw === 'number' && Number.isFinite(raw)
+    ? Math.max(min, Math.min(max, Math.floor(raw)))
+    : fallback
 }
 
 /** Executes `web_search` and returns scrubbed formatted results plus clickable journal annotations. */
@@ -49,7 +62,7 @@ export async function execDirectWebSearch(
   args: Record<string, unknown>,
   ctx: DirectToolRunContext,
   secrets: readonly string[],
-  fetchOptions?: Pick<GuardedWebFetchOptions, 'customTransport' | 'resolveDns' | 'timeoutMs'>
+  fetchOptions?: DirectWebFetchExtras
 ): Promise<DirectToolExecutionOutput> {
   const policy = defaultWebPolicy(ctx)
   if (!policy.enabled) {
@@ -71,6 +84,7 @@ export async function execDirectWebSearch(
     domainPolicy: policy,
     vaultSecrets: secrets,
     signal: ctx.signal,
+    searchConfig: fetchOptions?.searchConfig,
     fetchOptions
   })
   if (outcome.results.length === 0) {
@@ -112,19 +126,16 @@ export async function execDirectWebSearch(
   }
 }
 
-/** Executes `web_fetch`, extracts readable text, and optionally persists a grounded `web_page` artifact. */
+/** Executes 3-channel `web_fetch` (static HTTP, hosted PDF/OOXML, offscreen JS render) & saves an unverified web snapshot. */
 export async function execDirectWebFetch(
   args: Record<string, unknown>,
   ctx: DirectToolRunContext,
   secrets: readonly string[],
-  fetchOptions?: Pick<GuardedWebFetchOptions, 'customTransport' | 'resolveDns' | 'timeoutMs'>
+  fetchOptions?: DirectWebFetchExtras
 ): Promise<DirectToolExecutionOutput> {
   const policy = defaultWebPolicy(ctx)
   if (!policy.enabled) {
-    return {
-      text: 'Controlled webpage reading is disabled for this employee by company/employee policy.',
-      isError: true
-    }
+    return { text: 'Controlled webpage reading is disabled for this employee by company/employee policy.', isError: true }
   }
   const rawUrl = typeof args.url === 'string' ? args.url.trim() : ''
   if (!rawUrl) {
@@ -132,19 +143,17 @@ export async function execDirectWebFetch(
   }
   const maxChars = parseOptionalInt(args.max_chars, 500, 24_000, 12_000)
   const saveEvidence = args.save_evidence !== false
-
+  const forceRenderJs = args.render_js === true
   let approvedHost: string | undefined
   if (ctx.governancePolicy === 'approval') {
-    try {
-      approvedHost = new URL(rawUrl).hostname.toLowerCase()
-    } catch {
-      approvedHost = undefined
-    }
+    try { approvedHost = new URL(rawUrl).hostname.toLowerCase() } catch { approvedHost = undefined }
   }
 
   const fetched = await guardedWebFetch(rawUrl, {
     domainPolicy: policy,
     enforceDomainPolicy: true,
+    allowBinaryDocuments: true,
+    truncateOversizedText: true,
     ...(approvedHost ? { allowedRedirectHost: approvedHost } : {}),
     vaultSecrets: secrets,
     signal: ctx.signal,
@@ -159,77 +168,147 @@ export async function execDirectWebFetch(
       webAuditMeta: { finalUrl: fetched.finalUrl, redirectCount: fetched.redirectCount }
     }
   }
-  const extracted = extractReadableWebContent(
-    fetched.bodyText,
-    fetched.contentType,
-    fetched.finalUrl,
-    maxChars
-  )
-  const safeTitle = scrubDirectToolText(extracted.title, secrets)
-  const safeDesc = scrubDirectToolText(extracted.description, secrets)
-  const safeText = scrubDirectToolText(extracted.text, secrets)
-  const finalParsed = new URL(fetched.finalUrl)
+
+  let fetchChannel: WebFetchChannelKind = 'static_http'
+  let finalUrl = fetched.finalUrl
+  let mediaType = fetched.contentType.split(';', 1)[0]?.trim() || 'text/html'
+  let safeTitle = ''
+  let safeDesc = ''
+  let safeText = ''
+  let snapshotText = ''
+  let truncatedByByteCap = Boolean(fetched.truncatedByByteCap)
+  let truncated = truncatedByByteCap
+  let pageCount: number | undefined
+  let rawFileSha256: string | undefined
+  let pageLineRanges: readonly DocumentPageLineRange[] | undefined
+
+  if (fetched.detectedDocumentKind && fetched.rawBytes) {
+    if (!hasValidDocumentMagicBytes(fetched.rawBytes, fetched.detectedDocumentKind)) {
+      return {
+        text: `web_fetch failed for ${scrubDirectToolText(fetched.finalUrl, secrets).slice(0, 300)}: response did not contain valid ${fetched.detectedDocumentKind.toUpperCase()} document bytes.`,
+        isError: true,
+        webAuditMeta: { finalUrl: fetched.finalUrl, redirectCount: fetched.redirectCount }
+      }
+    }
+    const parsedDoc = await extractHostedWebDocument({
+      bytes: fetched.rawBytes,
+      kind: fetched.detectedDocumentKind,
+      finalUrl: fetched.finalUrl,
+      extractPdf: fetchOptions?.extractPdf
+    })
+    fetchChannel = 'document_parser'
+    mediaType = parsedDoc.mediaType ?? mediaType
+    pageCount = parsedDoc.pageCount
+    rawFileSha256 = parsedDoc.rawFileSha256
+    pageLineRanges = parsedDoc.pageLineRanges
+    safeTitle = scrubDirectToolText(parsedDoc.label, secrets)
+    safeDesc = parsedDoc.truncationWarning ? scrubDirectToolText(parsedDoc.truncationWarning, secrets) : ''
+    snapshotText = scrubDirectToolText(parsedDoc.text, secrets)
+    truncated = Boolean(parsedDoc.truncated) || snapshotText.length > maxChars
+    safeText =
+      snapshotText.length > maxChars
+        ? `${snapshotText.slice(0, maxChars).trimEnd()}\n\n[truncated]`
+        : snapshotText
+  } else {
+    let extracted = extractReadableWebContent(fetched.bodyText, fetched.contentType, fetched.finalUrl, maxChars)
+    const antiBotWall = isAntiBotShellHtml(fetched.bodyText)
+    if (forceRenderJs && antiBotWall) {
+      return {
+        text: `web_fetch refused dynamic JS render for ${scrubDirectToolText(fetched.finalUrl, secrets).slice(0, 300)}: target returned an anti-bot/CAPTCHA verification wall.`,
+        isError: true,
+        webAuditMeta: { finalUrl: fetched.finalUrl, redirectCount: fetched.redirectCount }
+      }
+    }
+    const shouldRenderJs =
+      !antiBotWall &&
+      (forceRenderJs || needsDynamicJsRendering(fetched.bodyText, fetched.contentType, extracted.text))
+    if (shouldRenderJs) {
+      const renderFn = fetchOptions?.renderDynamicPage ?? renderDynamicWebPage
+      try {
+        const rendered = await renderFn({
+          url: fetched.finalUrl,
+          domainPolicy: policy,
+          ...(approvedHost ? { allowedRedirectHost: approvedHost } : {}),
+          vaultSecrets: secrets,
+          timeoutMs: fetchOptions?.timeoutMs,
+          signal: ctx.signal,
+          resolveDns: fetchOptions?.resolveDns
+        })
+        if (rendered.ok) {
+          const renderedExtracted = extractReadableWebContent(rendered.html, 'text/html', rendered.finalUrl, maxChars)
+          if (renderedExtracted.text.length >= extracted.text.length || forceRenderJs) {
+            extracted = { ...renderedExtracted, title: renderedExtracted.title || rendered.title }
+            finalUrl = rendered.finalUrl
+            fetchChannel = 'headless_browser'
+            mediaType = 'text/html'
+            truncatedByByteCap = false
+          }
+        } else if (forceRenderJs && !rendered.unavailable) {
+          return {
+            text: `web_fetch dynamic JS render failed for ${scrubDirectToolText(fetched.finalUrl, secrets).slice(0, 300)}: ${scrubDirectToolText(rendered.error, secrets)}`,
+            isError: true,
+            webAuditMeta: { finalUrl: fetched.finalUrl, redirectCount: fetched.redirectCount }
+          }
+        }
+      } catch (err) {
+        if (ctx.signal?.aborted || forceRenderJs) {
+          throw err
+        }
+      }
+    }
+    safeTitle = scrubDirectToolText(extracted.title, secrets)
+    safeDesc = scrubDirectToolText(extracted.description, secrets)
+    safeText = scrubDirectToolText(extracted.text, secrets)
+    snapshotText = scrubDirectToolText(extracted.fullText, secrets)
+    truncated = truncatedByByteCap || extracted.truncated
+  }
+
+  const finalParsed = new URL(finalUrl)
   const domain = finalParsed.hostname.toLowerCase()
   const fetchedAt = Date.now()
   const label = safeTitle || `${domain}${finalParsed.pathname === '/' ? '' : finalParsed.pathname}`
 
-  let artifactId: string | undefined
-  if (saveEvidence && ctx.saveVerifiedArtifact && safeText.length > 0) {
-    try {
-      const groupCtx = await resolveActivePelagoGroupContext(ctx.sessionId)
-      const artifact = verifyClaimsDeterministically({
-        title: label.slice(0, 160),
-        description: safeDesc || `Fetched public webpage snapshot from ${domain}`,
-        producerKind: 'pelago_direct',
-        producerBotId: ctx.botId ?? null,
+  const artifactId = saveEvidence
+    ? await persistWebSnapshotArtifact({
+        saveVerifiedArtifact: ctx.saveVerifiedArtifact,
         sessionId: ctx.sessionId,
-        contextId: groupCtx ? `group:${groupCtx.groupId}` : null,
-        worktreeId: ctx.worktreeId ?? null,
-        vaultSecrets: secrets,
-        source: {
-          kind: 'web_page',
-          label: label.slice(0, 200),
-          url: fetched.finalUrl,
-          fetchedAt,
-          mediaType: fetched.contentType.split(';', 1)[0]?.trim() || 'text/html',
-          text: safeText
-        },
-        claims: [],
-        summaryText: safeDesc || safeText.slice(0, 400),
-        metadata: {
-          url: fetched.finalUrl,
-          domain,
-          fetchedAt,
-          statusCode: fetched.status,
-          truncated: extracted.truncated,
-          provider: 'pelago_web_fetch'
-        }
+        botId: ctx.botId,
+        worktreeId: ctx.worktreeId,
+        secrets,
+        label,
+        description: safeDesc,
+        finalUrl,
+        domain,
+        fetchedAt,
+        status: fetched.status,
+        mediaType,
+        fetchChannel,
+        truncated,
+        truncatedByByteCap,
+        pageCount,
+        rawFileSha256,
+        pageLineRanges,
+        snapshotText
       })
-      const saved = await ctx.saveVerifiedArtifact(artifact)
-      artifactId = saved.artifactId
-    } catch {
-      // Evidence persistence is best-effort and must not break reading the webpage.
-    }
-  }
+    : undefined
 
-  const headerLines = [
-    `Title: ${safeTitle || '(untitled webpage)'}`,
-    `URL: ${fetched.finalUrl}`,
-    `Domain: ${domain} | HTTP ${fetched.status} | Fetched: ${new Date(fetchedAt).toISOString()}`
-  ]
-  if (safeDesc) {
-    headerLines.push(`Description: ${safeDesc}`)
-  }
-  if (artifactId) {
-    headerLines.push(`Evidence Artifact ID: ${artifactId} (cite this artifactId in delegation reports, cards, or shared memory)`)
-  }
-  headerLines.push('', safeText || '(No readable text extracted from this webpage.)')
-  const webSearchResults: NativeChatWebSearchResult[] = [{ title: label.slice(0, 160), url: fetched.finalUrl }]
   return {
-    text: headerLines.join('\n'),
+    text: formatWebFetchToolOutput({
+      title: safeTitle,
+      description: safeDesc,
+      finalUrl,
+      domain,
+      status: fetched.status,
+      fetchChannel,
+      fetchedAt,
+      pageCount,
+      truncatedByByteCap,
+      artifactId,
+      text: safeText
+    }),
     isError: false,
-    webSearchResults,
-    untrustedSourceLabel: `Webpage content from ${fetched.finalUrl}`,
-    webAuditMeta: { finalUrl: fetched.finalUrl, redirectCount: fetched.redirectCount }
+    webSearchResults: [{ title: label.slice(0, 160), url: finalUrl }],
+    untrustedSourceLabel: `Webpage content from ${finalUrl}`,
+    webAuditMeta: { finalUrl, redirectCount: fetched.redirectCount }
   }
 }

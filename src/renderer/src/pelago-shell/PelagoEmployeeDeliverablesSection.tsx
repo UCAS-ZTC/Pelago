@@ -263,14 +263,14 @@ export function PelagoEmployeeDeliverablesSection({
                       }
                       className="flex w-full min-w-0 flex-col gap-1 rounded-lg border border-border/60 bg-card/70 p-2 text-left transition-colors hover:border-primary/45 hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      <div className="flex min-w-0 items-center justify-between gap-1.5">
+                      <div className="flex min-w-0 flex-wrap items-center justify-between gap-1.5">
                         <span className="min-w-0 flex-1 truncate text-2xs font-medium text-foreground">
                           {artifact.title}
                         </span>
                         {artifact.metadata?.provider === 'pelago_web_fetch' &&
                         artifact.verification.totalClaims === 0 ? (
-                          <Badge variant="outline">
-                            {t('pelago.evidence.webSourceBadge', 'Web snapshot')}
+                          <Badge variant="secondary">
+                            {t('pelago.evidence.webSnapshotUnverified', 'Web snapshot · Unverified')}
                           </Badge>
                         ) : (
                           <PelagoVerificationBadge

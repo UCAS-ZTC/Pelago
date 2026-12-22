@@ -68,6 +68,10 @@ export type DirectToolRunContext = {
   modelFabricService?: Pick<ModelFabricRuntimeService, 'streamIr' | 'completeIrText' | 'store'>
   checkBudgetHardLocked?: () => Promise<string | null> | string | null
   saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
+  loadVerifiedArtifact?: (
+    artifactId: string,
+    caller: { botId?: string | null; sessionId: string; actsForOwner?: boolean; isStructuredWorkerSession?: boolean }
+  ) => Promise<PelagoVerifiedArtifact | null>
 }
 
 function requiredString(args: Record<string, unknown>, key: string): string {
@@ -101,10 +105,7 @@ async function execReadFile(
     writableAllowedDirs: ctx.writableAllowedDirs
   })
   const content =
-    isPdfFilePath(targetPath) ||
-    isDocxFilePath(targetPath) ||
-    isXlsxFilePath(targetPath) ||
-    isPptxFilePath(targetPath)
+    isPdfFilePath(targetPath) || isDocxFilePath(targetPath) || isXlsxFilePath(targetPath) || isPptxFilePath(targetPath)
       ? (await readGroundedDocumentFile(targetPath, displayPath, MAX_DIRECT_READ_FILE_BYTES)).text
       : await readDirectRegularTextFile(targetPath, displayPath)
   const start = optionalPositiveInt(args, 'start_line') ?? 1
@@ -180,10 +181,7 @@ async function execEditFile(
   const before = await readDirectRegularTextFile(fsTarget, displayPath)
   const firstIdx = before.indexOf(oldText)
   if (firstIdx === -1) {
-    return {
-      text: `edit_file failed: exact "old_text" not found in ${displayPath}.`,
-      isError: true
-    }
+    return { text: `edit_file failed: exact "old_text" not found in ${displayPath}.`, isError: true }
   }
   let count = 1
   let after: string
@@ -193,10 +191,7 @@ async function execEditFile(
     after = parts.join(newText)
   } else {
     if (before.includes(oldText, firstIdx + oldText.length)) {
-      return {
-        text: `edit_file failed: "old_text" matched multiple locations in ${displayPath}; provide more context or set replace_all: true.`,
-        isError: true
-      }
+      return { text: `edit_file failed: "old_text" matched multiple locations in ${displayPath}; provide more context or set replace_all: true.`, isError: true }
     }
     after = `${before.slice(0, firstIdx)}${newText}${before.slice(firstIdx + oldText.length)}`
   }
@@ -243,6 +238,9 @@ export async function executeDirectSandboxedTool(
   const scrubOut = (out: DirectToolExecutionOutput): DirectToolExecutionOutput => ({
     ...out,
     text: scrubDirectToolText(out.text, secrets),
+    ...(out.untrustedSourceLabel
+      ? { untrustedSourceLabel: scrubDirectToolText(out.untrustedSourceLabel, secrets) }
+      : {}),
     ...(out.webSearchResults
       ? {
           webSearchResults: out.webSearchResults.map((r) => ({

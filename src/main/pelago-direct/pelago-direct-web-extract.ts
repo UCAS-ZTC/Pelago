@@ -21,6 +21,8 @@ export type ExtractedWebPage = {
   title: string
   description: string
   text: string
+  /** Full extracted text without synthetic `[truncated]` marker, suitable for archived evidence snapshots. */
+  fullText: string
   truncated: boolean
   originalCharLength: number
 }
@@ -238,17 +240,19 @@ export function extractReadableWebContent(
     title = meta.title
     description = meta.description
     const mainText = renderHtmlLinear(bodyText, baseUrl, { skipBoilerplate: true, scopeTag: 'main' })
-    const articleText =
-      mainText.length >= 160
-        ? ''
-        : renderHtmlLinear(bodyText, baseUrl, { skipBoilerplate: true, scopeTag: 'article' })
-    if (mainText.length >= 160) {
+    const articleText = renderHtmlLinear(bodyText, baseUrl, { skipBoilerplate: true, scopeTag: 'article' })
+    const cleanedBody = renderHtmlLinear(bodyText, baseUrl, { skipBoilerplate: true })
+    if (articleText.length >= 200 && (mainText.length < 200 || articleText.length > mainText.length * 1.25)) {
+      fullText = articleText
+    } else if (mainText.length >= 200 && (mainText.length >= cleanedBody.length * 0.25 || mainText.length >= 600)) {
       fullText = mainText
-    } else if (articleText.length >= 160) {
+    } else if (articleText.length >= 160 && articleText.length >= cleanedBody.length * 0.25) {
       fullText = articleText
     } else {
-      const cleaned = renderHtmlLinear(bodyText, baseUrl, { skipBoilerplate: true })
-      fullText = cleaned.length >= 120 ? cleaned : renderHtmlLinear(bodyText, baseUrl, { skipBoilerplate: false })
+      fullText =
+        cleanedBody.length >= 120
+          ? cleanedBody
+          : renderHtmlLinear(bodyText, baseUrl, { skipBoilerplate: false })
     }
   } else {
     fullText = bodyText.replace(BIDI_INVISIBLE_RE, '').replace(/\r\n/g, '\n').trim()
@@ -257,5 +261,43 @@ export function extractReadableWebContent(
   const originalCharLength = fullText.length
   const truncated = originalCharLength > limit
   const text = truncated ? `${fullText.slice(0, limit).trimEnd()}\n\n[truncated]` : fullText
-  return { title, description, text, truncated, originalCharLength }
+  return { title, description, text, fullText, truncated, originalCharLength }
+}
+
+const SPA_NOSCRIPT_JS_RE =
+  /<noscript[^>]*>[\s\S]{0,600}(?:enable\s+javascript|requires?\s+javascript|javascript\s+is\s+(?:required|disabled)|启用\s*javascript|开启\s*javascript)/i
+const SPA_ROOT_SHELL_RE =
+  /<(?:div|main|section)\b[^>]{0,200}\bid\s*=\s*["'](?:root|app|__next|__nuxt|svelte|ember-application)["'][^>]*>\s*(?:<!--[\s\S]{0,200}-->\s*)*<\/(?:div|main|section)>/i
+const ANTI_BOT_SHELL_RE =
+  /(?:<script[^>]+challenges\.cloudflare\.com|\bclass\s*=\s*["'][^"']*(?:cf-challenge|cf-turnstile|g-recaptcha|h-captcha)|<title[^>]*>\s*just a moment\.{0,3}\s*<\/title>)/i
+
+/** True when HTML is an explicit CAPTCHA or anti-bot verification wall (never auto-bypassed). */
+export function isAntiBotShellHtml(rawHtml: string): boolean {
+  return ANTI_BOT_SHELL_RE.test(rawHtml.slice(0, 128_000))
+}
+
+/** True when static HTML looks like an unhydrated SPA/JS shell that needs Channel 3 headless rendering. */
+export function needsDynamicJsRendering(
+  rawHtml: string,
+  contentType: string,
+  extractedText: string
+): boolean {
+  const mime = contentType.split(';', 1)[0]?.trim().toLowerCase() ?? ''
+  const isHtml =
+    mime === 'text/html' ||
+    mime === 'application/xhtml+xml' ||
+    (!mime && /<(?:!doctype\s+html|html|body|head)\b/i.test(rawHtml.slice(0, 1024)))
+  if (!isHtml || isAntiBotShellHtml(rawHtml)) {
+    return false
+  }
+  const sample = rawHtml.slice(0, 128_000)
+  const visibleChars = extractedText.replace(/\s+/g, '').length
+  if (visibleChars >= 240) {
+    return false
+  }
+  if (SPA_NOSCRIPT_JS_RE.test(sample) || SPA_ROOT_SHELL_RE.test(sample)) {
+    return true
+  }
+  const scriptMatches = sample.match(/<script\b/gi)
+  return visibleChars < 120 && (scriptMatches?.length ?? 0) >= 2
 }

@@ -64,6 +64,12 @@ export function PelagoSourceHighlightViewer({
     () => (source.kind === 'web_page' ? null : detectOfficePreviewKind(source.mediaType, source.label)),
     [source.kind, source.label, source.mediaType]
   )
+  const isPptxSource = useMemo(
+    () =>
+      detectOfficePreviewKind(source.mediaType, source.kind === 'web_page' ? '' : source.label) ===
+      'pptx',
+    [source.kind, source.label, source.mediaType]
+  )
   const snapshotTruncated = fullText.length > 0 && source.charLength > fullText.length
   const fullSegments = useMemo(
     () =>
@@ -184,7 +190,7 @@ export function PelagoSourceHighlightViewer({
           >
             {source.label}
           </span>
-          {isWebSource ? (
+          {isWebSource && spans.length === 0 ? (
             <Badge variant="outline">{t('pelago.evidence.webSourceBadge', 'Web snapshot')}</Badge>
           ) : null}
           {safeSourceUrlMeta?.host ? (
@@ -200,7 +206,7 @@ export function PelagoSourceHighlightViewer({
           {activeSpan?.pageNumber != null ? (
             <Badge variant="outline">
               <span className="font-mono tabular-nums">
-                {`${officeKind === 'pptx' ? 'S.' : 'P.'}${activeSpan.pageNumber}${source.pageCount ? `/${source.pageCount}` : ''}`}
+                {`${isPptxSource ? 'S.' : 'P.'}${activeSpan.pageNumber}${source.pageCount ? `/${source.pageCount}` : ''}`}
               </span>
             </Badge>
           ) : null}

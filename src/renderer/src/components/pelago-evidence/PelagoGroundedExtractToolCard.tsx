@@ -1,6 +1,6 @@
 // Structured chat tool card for Pelago Direct's `extract_grounded` built-in tool.
 import { useMemo, useState } from 'react'
-import { FileSearch2, Sparkles } from 'lucide-react'
+import { FileSearch2, Globe, Sparkles } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
@@ -19,7 +19,9 @@ export type GroundedExtractToolPayload = {
   pelagoGroundedExtract: true
   artifactId: string
   title: string
+  sourceKind?: string
   sourceLabel: string
+  sourceUrl?: string
   verification: PelagoVerificationSummary
   spans: {
     spanId: string
@@ -27,6 +29,9 @@ export type GroundedExtractToolPayload = {
     extractionText: string
     alignmentStatus: PelagoAlignmentStatus
     lineStart: number | null
+    pageNumber?: number | null
+    rowNumber?: number | null
+    columnName?: string | null
   }[]
 }
 
@@ -74,6 +79,18 @@ export function PelagoGroundedExtractToolCard({
   const previewSpans = useMemo(() => payload.spans.slice(0, 5), [payload.spans])
   const v = payload.verification
   const resolvedHostId = hostId ?? resolveArtifactsTargetHostId(target)
+  const webHost = useMemo(() => {
+    if (!payload.sourceUrl) {
+      return null
+    }
+    try {
+      const parsed = new URL(payload.sourceUrl)
+      return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.hostname : null
+    } catch {
+      return null
+    }
+  }, [payload.sourceUrl])
+  const isWebSource = payload.sourceKind === 'web_page' || Boolean(webHost)
 
   return (
     <div
@@ -81,9 +98,16 @@ export function PelagoGroundedExtractToolCard({
       className="my-1.5 rounded-lg border border-border bg-card/85 p-3 shadow-2xs"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <FileSearch2 className="size-3.5 shrink-0 text-primary" aria-hidden />
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {isWebSource ? (
+            <Globe className="size-3.5 shrink-0 text-primary" aria-hidden />
+          ) : (
+            <FileSearch2 className="size-3.5 shrink-0 text-primary" aria-hidden />
+          )}
           <span className="truncate text-xs font-semibold text-foreground">{payload.title}</span>
+          {webHost ? (
+            <span className="truncate font-mono text-3xs text-muted-foreground">{webHost}</span>
+          ) : null}
           <PelagoVerificationBadge
             verdict={v.verdict}
             groundedCount={v.groundedCount}
@@ -110,9 +134,13 @@ export function PelagoGroundedExtractToolCard({
                 <span className="truncate text-foreground">{span.extractionText}</span>
               </div>
               <span className="shrink-0 font-mono text-3xs tabular-nums text-muted-foreground">
-                {span.lineStart !== null
-                  ? `L${span.lineStart}`
-                  : t('pelago.evidence.notInSource', 'Not found in source')}
+                {span.pageNumber != null && span.lineStart !== null
+                  ? `P.${span.pageNumber} · L${span.lineStart}`
+                  : span.rowNumber != null && span.columnName
+                    ? `R${span.rowNumber} · ${span.columnName}`
+                    : span.lineStart !== null
+                      ? `L${span.lineStart}`
+                      : t('pelago.evidence.notInSource', 'Not found in source')}
               </span>
             </li>
           ))}

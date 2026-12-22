@@ -49,6 +49,7 @@ function createPelagoDirectAdapter(
     isAttachmentUploadClaimed,
     readSessionActsForOwner: context.deps.readSessionActsForOwner,
     saveVerifiedArtifact: context.deps.saveVerifiedArtifact,
+    loadVerifiedArtifact: context.deps.loadVerifiedArtifact,
     pelagoDirectCollab: context.deps.pelagoDirectCollab,
     onLifecycle: context.deliverLifecycle
   })

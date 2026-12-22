@@ -268,7 +268,8 @@ describe('P3-1 resilient web_search parsers, fallback & grounded web_fetch evide
     expect(out.webSearchResults).toEqual([
       { title: 'Release Notes', url: 'https://docs.example.com/release-notes' }
     ])
-    expect(out.text).toContain('Evidence Artifact ID:')
+    expect(out.text).toContain('Web Snapshot Artifact ID:')
+    expect(out.text).toContain('unverified snapshot')
     expect(out.text).not.toContain(FAKE_SECRET)
     expect(savedArtifacts).toHaveLength(1)
     expect(savedArtifacts[0]?.sources[0]).toMatchObject({

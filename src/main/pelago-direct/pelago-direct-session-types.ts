@@ -49,6 +49,15 @@ export type PelagoDirectSessionDeps = {
   listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
   listBots?: () => readonly Bot[]
   saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
+  loadVerifiedArtifact?: (
+    artifactId: string,
+    caller: {
+      botId?: string | null
+      sessionId: string
+      actsForOwner?: boolean
+      isStructuredWorkerSession?: boolean
+    }
+  ) => Promise<PelagoVerifiedArtifact | null>
   pelagoDirectCollab?: PelagoDirectCollabServices
   readOnlyMode: ReadOnlySessionMode | null
   standingInstructions: string | null
@@ -85,6 +94,15 @@ export type PelagoDirectAdapterDeps = {
   isAttachmentUploadClaimed?: AttachmentUploadClaimChecker
   readSessionActsForOwner?: (sessionId: string) => boolean
   saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
+  loadVerifiedArtifact?: (
+    artifactId: string,
+    caller: {
+      botId?: string | null
+      sessionId: string
+      actsForOwner?: boolean
+      isStructuredWorkerSession?: boolean
+    }
+  ) => Promise<PelagoVerifiedArtifact | null>
   pelagoDirectCollab?: PelagoDirectCollabServices
   onLifecycle: (event: StructuredAgentSessionLifecycleEvent) => void
 }
@@ -138,6 +156,15 @@ export type RunPelagoDirectSessionTurnParams = {
   listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
   listBots?: () => readonly Bot[]
   saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
+  loadVerifiedArtifact?: (
+    artifactId: string,
+    caller: {
+      botId?: string | null
+      sessionId: string
+      actsForOwner?: boolean
+      isStructuredWorkerSession?: boolean
+    }
+  ) => Promise<PelagoVerifiedArtifact | null>
   pelagoDirectCollab?: PelagoDirectCollabServices
   mcpBridge?: PelagoDirectMcpBridge
   shouldEmitCompactionNotice?: (floorKey: string, count: number) => boolean

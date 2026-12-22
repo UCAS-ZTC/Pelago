@@ -1,5 +1,5 @@
 // Row, empty states, and delete confirmation dialog for PelagoLocalArtifactsView.
-import { Eye, FileCheck2, FileText, RefreshCw, Trash2 } from 'lucide-react'
+import { Eye, FileCheck2, FileText, Globe, RefreshCw, Trash2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -62,6 +62,11 @@ export function PelagoLocalArtifactRow({
   const uniqueSources = [...new Set(item.sourceLabels)]
   const shownSources = uniqueSources.slice(0, 3)
   const extraSources = uniqueSources.length - shownSources.length
+  const isWebArtifact =
+    item.metadata?.provider === 'pelago_web_fetch' ||
+    item.metadata?.provider === 'pelago_web_verified'
+  const isWebSnapshotOnly =
+    item.metadata?.provider === 'pelago_web_fetch' && item.verification.totalClaims === 0
   return (
     <li
       data-pelago-artifact-row={item.artifactId}
@@ -74,12 +79,20 @@ export function PelagoLocalArtifactRow({
       >
         <div className="flex flex-wrap items-center gap-2">
           <span className="min-w-0 truncate text-sm font-medium text-foreground">{item.title}</span>
-          <PelagoVerificationBadge
-            verdict={item.verification.verdict}
-            groundedCount={item.verification.groundedCount}
-            totalClaims={item.verification.totalClaims}
-          />
-          <span className="font-mono text-3xs tabular-nums text-muted-foreground">{coverage}</span>
+          {isWebSnapshotOnly ? (
+            <Badge variant="secondary">
+              {t('pelago.evidence.webSnapshotUnverified', 'Web snapshot · Unverified')}
+            </Badge>
+          ) : (
+            <>
+              <PelagoVerificationBadge
+                verdict={item.verification.verdict}
+                groundedCount={item.verification.groundedCount}
+                totalClaims={item.verification.totalClaims}
+              />
+              <span className="font-mono text-3xs tabular-nums text-muted-foreground">{coverage}</span>
+            </>
+          )}
         </div>
         {item.description ? (
           <p className="line-clamp-2 text-xs leading-5 text-muted-foreground">{item.description}</p>
@@ -87,16 +100,24 @@ export function PelagoLocalArtifactRow({
         <div className="flex flex-wrap items-center gap-1.5 text-3xs text-muted-foreground">
           {shownSources.map((src) => (
             <Badge key={src} variant="outline">
-              <FileText className="mr-1 size-2.5 shrink-0" aria-hidden />
+              {isWebArtifact ? (
+                <Globe className="mr-1 size-2.5 shrink-0" aria-hidden />
+              ) : (
+                <FileText className="mr-1 size-2.5 shrink-0" aria-hidden />
+              )}
               <span className="max-w-72 truncate">{src}</span>
             </Badge>
           ))}
           {extraSources > 0 ? <Badge variant="outline">{`+${extraSources}`}</Badge> : null}
           <span>{producerBotName ?? producerKindLabel(item.producerKind, t)}</span>
-          <span aria-hidden>·</span>
-          <span className="tabular-nums">
-            {t('pelago.artifacts.spanCount', '{{count}} spans', { count: item.spanCount })}
-          </span>
+          {!isWebSnapshotOnly ? (
+            <>
+              <span aria-hidden>·</span>
+              <span className="tabular-nums">
+                {t('pelago.artifacts.spanCount', '{{count}} spans', { count: item.spanCount })}
+              </span>
+            </>
+          ) : null}
           <span aria-hidden>·</span>
           <span className="tabular-nums">{updatedLabel}</span>
         </div>

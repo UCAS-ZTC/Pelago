@@ -119,6 +119,16 @@ export type StructuredAgentSessionRuntimeDeps = StructuredAgentSessionTransportO
   readSessionActsForOwner?: (sessionId: string) => boolean
   /** Persists a source-grounded VerifiedArtifact produced by Pelago Direct tools. */
   saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
+  /** Loads an authorized VerifiedArtifact (including snapshotText) for follow-up claim grounding. */
+  loadVerifiedArtifact?: (
+    artifactId: string,
+    caller: {
+      botId?: string | null
+      sessionId: string
+      actsForOwner?: boolean
+      isStructuredWorkerSession?: boolean
+    }
+  ) => Promise<PelagoVerifiedArtifact | null>
   /** In-process server-governed collaboration tools for Pelago Direct bot-home sessions. */
   pelagoDirectCollab?: PelagoDirectCollabServices
   /** See `StructuredAgentLaunchSources.resolveToolServers`. */

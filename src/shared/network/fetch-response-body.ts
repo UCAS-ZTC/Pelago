@@ -92,6 +92,73 @@ export async function readFetchResponseBytesWithinLimit(
   }
 }
 
+export async function readFetchResponseBytesUpToLimit(
+  response: Response,
+  maxBytes = API_RESPONSE_MAX_BYTES
+): Promise<{ bytes: Uint8Array; truncated: boolean }> {
+  if (!Number.isSafeInteger(maxBytes) || maxBytes < 0) {
+    throw new RangeError('Response body limit must be a non-negative safe integer')
+  }
+  if (!response.body) {
+    const partial = response as Partial<Response>
+    if (typeof partial.arrayBuffer === 'function') {
+      const full = new Uint8Array(await partial.arrayBuffer())
+      return full.byteLength > maxBytes
+        ? { bytes: full.subarray(0, maxBytes), truncated: true }
+        : { bytes: full, truncated: false }
+    }
+    if (typeof partial.text === 'function') {
+      const full = new TextEncoder().encode(await partial.text())
+      return full.byteLength > maxBytes
+        ? { bytes: full.subarray(0, maxBytes), truncated: true }
+        : { bytes: full, truncated: false }
+    }
+    return { bytes: new Uint8Array(), truncated: false }
+  }
+  const reader = response.body.getReader()
+  let output = new Uint8Array(Math.min(maxBytes, INITIAL_RESPONSE_CAPACITY_BYTES))
+  let byteLength = 0
+  let truncated = false
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) {
+        return { bytes: output.subarray(0, byteLength), truncated }
+      }
+      const remaining = maxBytes - byteLength
+      if (value.byteLength > remaining) {
+        if (remaining > 0) {
+          const nextLength = byteLength + remaining
+          if (nextLength > output.byteLength) {
+            const expanded = new Uint8Array(maxBytes)
+            expanded.set(output.subarray(0, byteLength))
+            output = expanded
+          }
+          output.set(value.subarray(0, remaining), byteLength)
+          byteLength = nextLength
+        }
+        truncated = true
+        await cancelReader(reader)
+        return { bytes: output.subarray(0, byteLength), truncated: true }
+      }
+      const nextLength = byteLength + value.byteLength
+      if (nextLength > output.byteLength) {
+        const nextCapacity = Math.min(
+          maxBytes,
+          Math.max(INITIAL_RESPONSE_CAPACITY_BYTES, output.byteLength * 2, nextLength)
+        )
+        const expanded = new Uint8Array(nextCapacity)
+        expanded.set(output.subarray(0, byteLength))
+        output = expanded
+      }
+      output.set(value, byteLength)
+      byteLength = nextLength
+    }
+  } finally {
+    reader.releaseLock()
+  }
+}
+
 export async function readFetchResponseTextWithinLimit(
   response: Response,
   maxBytes = API_RESPONSE_MAX_BYTES

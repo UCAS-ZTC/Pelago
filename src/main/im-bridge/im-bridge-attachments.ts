@@ -22,7 +22,7 @@ export const IM_BLOCKED_EXTENSIONS = new Set([
 ])
 
 export const IM_BLOCKED_BASENAME_RE =
-  /^(?:\.env(?:\..+)?|id_rsa|id_ed25519|id_ecdsa|id_dsa|pelago-.*keys\.enc|pelago-credential-vault.*|bot-tool-credentials.*|pelago-model-providers\.json|orca-runtime\.json)$/i
+  /^(?:\.env(?:\..+)?|id_rsa|id_ed25519|id_ecdsa|id_dsa|pelago-.*keys\.enc.*|pelago-web-search-config\.json|pelago-credential-vault.*|bot-tool-credentials.*|pelago-model-providers\.json|orca-runtime\.json)$/i
 const LEGACY_OFFICE_EXTS = new Set(['.doc', '.xls', '.ppt'])
 export const IM_OOXML_EXTS = new Set(['.docx', '.xlsx', '.pptx'])
 export const IM_TEXT_DOCUMENT_EXTS = new Set([

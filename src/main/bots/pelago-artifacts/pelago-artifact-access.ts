@@ -107,10 +107,22 @@ export async function canBotReadArtifact(args: {
     runtime,
     callerBot,
     verifiedSessionId,
-    actsForOwner = true,
+    actsForOwner = false,
     artifact,
     allowWarRoom = true
   } = args
+  // Fail closed for paused bots across ALL artifact read scopes.
+  if (callerBot.paused) {
+    return false
+  }
+  // External/untrusted triggers may only inspect artifacts created inside that exact same untrusted session.
+  if (!actsForOwner) {
+    return (
+      artifact.producerBotId === callerBot.id &&
+      Boolean(verifiedSessionId) &&
+      artifact.sessionId === verifiedSessionId
+    )
+  }
   if (artifact.producerBotId === callerBot.id) {
     return true
   }
@@ -123,11 +135,6 @@ export async function canBotReadArtifact(args: {
     if (allowedPipeline) {
       return true
     }
-  }
-
-  // Cross-bot delegation & War Room artifact grants require an active non-paused bot acting on an owner turn.
-  if (!actsForOwner || callerBot.paused) {
-    return false
   }
 
   // 2. Delegation supervision chain (direct issuer OR org ancestor of assignee).

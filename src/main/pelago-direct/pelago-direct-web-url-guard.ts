@@ -200,9 +200,39 @@ export function isSupportedTextContentType(contentType: string): boolean {
   )
 }
 
+function trimTrailingIncompleteUtf8(bytes: Uint8Array): Uint8Array {
+  if (bytes.byteLength === 0) {
+    return bytes
+  }
+  // Inspect up to the last 3 bytes for an unfinished UTF-8 multi-byte sequence so byte-cap slicing never appends U+FFFD.
+  let idx = bytes.byteLength - 1
+  let continuations = 0
+  while (idx >= 0 && continuations < 3 && (bytes[idx]! & 0xc0) === 0x80) {
+    idx -= 1
+    continuations += 1
+  }
+  if (idx < 0) {
+    return bytes
+  }
+  const lead = bytes[idx]!
+  const expected =
+    (lead & 0x80) === 0
+      ? 1
+      : (lead & 0xe0) === 0xc0
+        ? 2
+        : (lead & 0xf0) === 0xe0
+          ? 3
+          : (lead & 0xf8) === 0xf0
+            ? 4
+            : 1
+  const actual = bytes.byteLength - idx
+  return actual < expected ? bytes.subarray(0, idx) : bytes
+}
+
 export function detectCharsetAndDecode(
   bytes: Uint8Array,
-  contentType: string
+  contentType: string,
+  options: { trimmedAtByteCap?: boolean } = {}
 ): { charset: string; text: string } {
   const headerMatch = /charset\s*=\s*["']?([a-z0-9._-]+)/i.exec(contentType)
   let charset = headerMatch?.[1]?.toLowerCase() ?? ''
@@ -215,10 +245,12 @@ export function detectCharsetAndDecode(
     charset = metaMatch?.[1]?.toLowerCase() ?? ''
   }
   if (!charset || charset === 'utf-8' || charset === 'utf8') {
-    return { charset: 'utf-8', text: new TextDecoder('utf-8', { fatal: false }).decode(bytes) }
+    const safeBytes = options.trimmedAtByteCap ? trimTrailingIncompleteUtf8(bytes) : bytes
+    return { charset: 'utf-8', text: new TextDecoder('utf-8', { fatal: false }).decode(safeBytes) }
   }
   if (iconv.encodingExists(charset)) {
     return { charset, text: iconv.decode(Buffer.from(bytes), charset) }
   }
-  return { charset: 'utf-8', text: new TextDecoder('utf-8', { fatal: false }).decode(bytes) }
+  const safeBytes = options.trimmedAtByteCap ? trimTrailingIncompleteUtf8(bytes) : bytes
+  return { charset: 'utf-8', text: new TextDecoder('utf-8', { fatal: false }).decode(safeBytes) }
 }

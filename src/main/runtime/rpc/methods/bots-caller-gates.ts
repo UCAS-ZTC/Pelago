@@ -114,6 +114,7 @@ export function localDesktopOwnerOnly(context: RpcContext, refusal: string): voi
     context.caller?.kind === 'desktop' &&
     !context.plugin &&
     context.pairedDeviceId === undefined &&
+    getContextBotCliAuth(context) === null &&
     (!context.callerScope || context.callerScope.kind === 'owner')
   if (!isLocalOwnerDesktop) {
     throw new InvalidArgumentError(refusal)

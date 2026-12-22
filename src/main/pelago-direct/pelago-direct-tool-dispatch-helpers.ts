@@ -60,6 +60,15 @@ export type DirectToolDispatchContext = DirectReadSandboxOptions &
     modelFabricService?: Pick<ModelFabricRuntimeService, 'streamIr' | 'completeIrText' | 'store'>
     checkBudgetHardLocked?: () => Promise<string | null> | string | null
     saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
+    loadVerifiedArtifact?: (
+      artifactId: string,
+      caller: {
+        botId?: string | null
+        sessionId: string
+        actsForOwner?: boolean
+        isStructuredWorkerSession?: boolean
+      }
+    ) => Promise<PelagoVerifiedArtifact | null>
     mcpToolMeta?: ReadonlyMap<string, PelagoDirectMcpToolMeta>
     callMcpTool?: (
       qualifiedName: string,

@@ -86,6 +86,15 @@ export type PelagoDirectTurnParams = DirectReadSandboxOptions &
   baseEnv?: Readonly<Record<string, string | undefined>>
   checkBudgetHardLocked?: () => Promise<string | null> | string | null
   saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
+  loadVerifiedArtifact?: (
+    artifactId: string,
+    caller: {
+      botId?: string | null
+      sessionId: string
+      actsForOwner?: boolean
+      isStructuredWorkerSession?: boolean
+    }
+  ) => Promise<PelagoVerifiedArtifact | null>
   mcpTools?: readonly PelagoDirectMcpToolMeta[]
   callMcpTool?: (
     qualifiedName: string,

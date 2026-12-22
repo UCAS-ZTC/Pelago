@@ -9,6 +9,8 @@ import { setSpeechServiceFactoriesLoader } from '../speech/speech-runtime-servic
 import { setWorktreeWatcherRemoval } from '../workspaces/removal/worktree-watcher-removal'
 import { desktopWorktreeWatcherRemoval } from '../ipc/filesystem/watchers/filesystem-watcher'
 import { setDefaultProxySessionResolver } from '../network/electron-default-proxy-session'
+import { setHostDynamicWebRenderer } from '../pelago-direct/pelago-direct-web-render'
+import { renderDynamicWebPageWithElectron } from './electron-offscreen-web-render'
 import {
   installElectronHeavyWorkerHost,
   installElectronJournalReaderHost
@@ -30,6 +32,8 @@ export function installElectronNativeServices(): void {
     import('./electron-speech-services').then((module) => module.electronSpeechServiceFactories)
   )
   setWorktreeWatcherRemoval(desktopWorktreeWatcherRemoval)
+  // Desktop supplies ephemeral offscreen Chromium rendering for JS/SPA pages; headless Node falls back gracefully.
+  setHostDynamicWebRenderer(renderDynamicWebPageWithElectron)
   installElectronJournalReaderHost()
   installElectronHeavyWorkerHost()
 }
