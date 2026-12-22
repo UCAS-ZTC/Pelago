@@ -12,7 +12,8 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
 
-[DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+
 internal sealed class PelagoSetup : Form
 {
     [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr context);
