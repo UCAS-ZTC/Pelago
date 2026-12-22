@@ -4,7 +4,10 @@ import {
   narrowRequestedWebDomains,
   type PelagoWebAccessPolicy
 } from '../../shared/ztc-bots/pelago-web-access-policy'
-import type { PelagoWebSearchProviderId } from '../../shared/ztc-bots/pelago-web-search-config'
+import type {
+  PelagoWebSearchApiProviderId,
+  PelagoWebSearchProviderId
+} from '../../shared/ztc-bots/pelago-web-search-config'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import {
   assertPublicWebUrlSyntactic,
@@ -38,7 +41,7 @@ export type PelagoWebSearchResult = {
 export type PelagoWebSearchOutcome = {
   query: string
   effectiveQuery: string
-  provider: 'duckduckgo' | 'bing' | 'brave' | 'tavily' | 'serper' | 'bocha' | 'searxng'
+  provider: ZeroKeySearchProviderId | PelagoWebSearchApiProviderId
   results: PelagoWebSearchResult[]
   filteredOutCount: number
 }
@@ -277,7 +280,7 @@ export async function executeControlledWebSearch(input: {
     return fallbackOutcome
   }
   const hint = antiBotReason
-    ? ' Consider configuring a free official search API key (Brave, Tavily, Serper, Bocha, or self-hosted SearXNG) in Settings -> Controlled Web Research.'
+    ? ' Consider configuring a free official search API key (Brave, Tavily, Exa, Serper, Bocha, or self-hosted SearXNG) in Settings -> Controlled Web Research.'
     : ''
   throw new Error(
     `Web search failed across all providers (${errors.join('; ') || 'network unreachable'}).${hint}`

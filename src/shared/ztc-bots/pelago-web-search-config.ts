@@ -6,6 +6,7 @@ import { lazyZodSchema } from '../schema/lazy-zod-schema'
 export const PELAGO_WEB_SEARCH_API_PROVIDERS = [
   'brave',
   'tavily',
+  'exa',
   'serper',
   'bocha',
   'searxng'

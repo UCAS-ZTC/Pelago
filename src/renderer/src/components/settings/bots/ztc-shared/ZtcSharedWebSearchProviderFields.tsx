@@ -244,7 +244,7 @@ export function ZtcSharedWebSearchProviderFields({
         <p className="text-2xs leading-relaxed text-muted-foreground">
           {t(
             'pelago.webAccess.searchProviderDesc',
-            'Use Zero-Key Automatic Fallback out of the box, or configure an official search API (Brave, Tavily, Serper, Bocha, or self-hosted SearXNG) for research-grade stability without CAPTCHA walls.'
+            'Use Zero-Key Automatic Fallback out of the box, or configure an official search API (Brave, Tavily, Exa, Serper, Bocha, or self-hosted SearXNG) for research-grade stability without CAPTCHA walls.'
           )}
         </p>
       </div>

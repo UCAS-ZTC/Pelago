@@ -181,16 +181,23 @@ describe('R1-1 Research-Grade Web Engine & Real Web Grounding', () => {
           return new Response(
             JSON.stringify({
               results: [
+                { title: 'Pelago Annual Report', url: 'https://docs.example.org/report', content: 'Revenue grew 42% YoY.' },
+                { title: 'Blocked SSRF Result', url: 'http://127.0.0.1:9000/admin', content: 'internal secret' }
+              ]
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } }
+          )
+        }
+        if (url.hostname === 'api.exa.ai') {
+          return new Response(
+            JSON.stringify({
+              results: [
                 {
-                  title: 'Pelago Annual Report',
-                  url: 'https://docs.example.org/report',
-                  content: 'Revenue grew 42% YoY.'
+                  title: 'Exa Neural Research Hit',
+                  url: 'https://arxiv.example.org/abs/2601.00001',
+                  highlights: ['Hybrid retrieval boosts recall by 38%.', 'Zero-hallucination verification.']
                 },
-                {
-                  title: 'Blocked SSRF Result',
-                  url: 'http://127.0.0.1:9000/admin',
-                  content: 'internal secret'
-                }
+                { title: 'Exa Internal SSRF', url: 'http://127.0.0.1:4000/internal', highlights: ['should be filtered'] }
               ]
             }),
             { status: 200, headers: { 'content-type': 'application/json' } }
@@ -198,35 +205,13 @@ describe('R1-1 Research-Grade Web Engine & Real Web Grounding', () => {
         }
         if (url.hostname === 'api.search.brave.com') {
           return new Response(
-            JSON.stringify({
-              web: {
-                results: [
-                  {
-                    title: 'Brave Hit',
-                    url: 'https://brave-result.example.com/article',
-                    description: 'Authoritative source'
-                  }
-                ]
-              }
-            }),
+            JSON.stringify({ web: { results: [{ title: 'Brave Hit', url: 'https://brave-result.example.com/article', description: 'Authoritative source' }] } }),
             { status: 200, headers: { 'content-type': 'application/json' } }
           )
         }
         if (url.hostname === 'api.bochaai.com') {
           return new Response(
-            JSON.stringify({
-              data: {
-                webPages: {
-                  value: [
-                    {
-                      name: 'Bocha Hit',
-                      url: 'https://bocha-result.example.cn/doc',
-                      summary: '中文研究摘要'
-                    }
-                  ]
-                }
-              }
-            }),
+            JSON.stringify({ data: { webPages: { value: [{ name: 'Bocha Hit', url: 'https://bocha-result.example.cn/doc', summary: '中文研究摘要' }] } } }),
             { status: 200, headers: { 'content-type': 'application/json' } }
           )
         }
@@ -234,16 +219,8 @@ describe('R1-1 Research-Grade Web Engine & Real Web Grounding', () => {
           return new Response(
             JSON.stringify({
               results: [
-                {
-                  title: 'SearXNG Public Result',
-                  url: 'https://public.example.net/paper',
-                  content: 'Self-hosted hit'
-                },
-                {
-                  title: 'Private Leak',
-                  url: 'http://169.254.169.254/latest/meta-data/',
-                  content: 'imds'
-                }
+                { title: 'SearXNG Public Result', url: 'https://public.example.net/paper', content: 'Self-hosted hit' },
+                { title: 'Private Leak', url: 'http://169.254.169.254/latest/meta-data/', content: 'imds' }
               ]
             }),
             { status: 200, headers: { 'content-type': 'application/json' } }
@@ -266,6 +243,28 @@ describe('R1-1 Research-Grade Web Engine & Real Web Grounding', () => {
       expect(calls[0]?.headers.authorization).toBe('Bearer tvly-live-key-1234')
       expect(JSON.parse(calls[0]?.body ?? '{}').include_domains).toEqual(['docs.example.org'])
 
+      const exaOut = await executeControlledWebSearch({
+        query: 'RAG hybrid retrieval',
+        domains: ['arxiv.example.org'],
+        domainPolicy: { allowedDomains: [], blockedDomains: ['spam.example.com'] },
+        searchConfig: { provider: 'exa', apiKey: 'exa-live-key-8888' },
+        fetchOptions: { customTransport }
+      })
+      expect(exaOut.provider).toBe('exa')
+      expect(exaOut.results).toHaveLength(1)
+      expect(exaOut.filteredOutCount).toBe(1)
+      expect(exaOut.results[0]?.title).toBe('Exa Neural Research Hit')
+      expect(exaOut.results[0]?.snippet).toContain('Hybrid retrieval boosts recall by 38%.')
+      expect(exaOut.results[0]?.snippet).toContain('Zero-hallucination verification.')
+      expect(calls[1]?.method).toBe('POST')
+      expect(calls[1]?.headers['x-api-key']).toBe('exa-live-key-8888')
+      expect(JSON.parse(calls[1]?.body ?? '{}')).toMatchObject({
+        query: 'RAG hybrid retrieval',
+        type: 'auto',
+        includeDomains: ['arxiv.example.org'],
+        excludeDomains: ['spam.example.com']
+      })
+
       const braveOut = await executeControlledWebSearch({
         query: 'Brave test',
         domainPolicy: { allowedDomains: [], blockedDomains: [] },
@@ -274,7 +273,7 @@ describe('R1-1 Research-Grade Web Engine & Real Web Grounding', () => {
       })
       expect(braveOut.provider).toBe('brave')
       expect(braveOut.results[0]?.title).toBe('Brave Hit')
-      expect(calls[1]?.headers['x-subscription-token']).toBe('BSA-key-5678')
+      expect(calls[2]?.headers['x-subscription-token']).toBe('BSA-key-5678')
 
       const bochaOut = await executeControlledWebSearch({
         query: '博查测试',

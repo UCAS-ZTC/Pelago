@@ -33,6 +33,7 @@ export function buildSearchProviderLabels(t: Translate): Record<PelagoWebSearchP
     auto: t('pelago.webAccess.providerAuto', 'Auto (Zero-Key Resilient Fallback)'),
     brave: t('pelago.webAccess.providerBrave', 'Brave Search API'),
     tavily: t('pelago.webAccess.providerTavily', 'Tavily Search API'),
+    exa: t('pelago.webAccess.providerExa', 'Exa AI Search API'),
     serper: t('pelago.webAccess.providerSerper', 'Serper (Google Search API)'),
     bocha: t('pelago.webAccess.providerBocha', 'Bocha AI Web Search (China-friendly)'),
     searxng: t('pelago.webAccess.providerSearxng', 'Self-hosted SearXNG')
