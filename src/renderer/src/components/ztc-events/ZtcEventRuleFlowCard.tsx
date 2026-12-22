@@ -217,6 +217,9 @@ export function ZtcEventRuleFlowCard({
   }, [confirmDelete, onCancelDelete])
 
   const isActive = rule.enabled && !rule.circuitBroken
+  const hasTrustedToolsRoute = rule.routes.some(
+    (route) => route.action.kind === 'run_pipeline' && route.action.allowTrustedTools === true
+  )
   const visibleTriggers = rule.eventTypes.slice(0, 2)
   const hiddenTriggers = rule.eventTypes.slice(2)
   const visibleRoutes = showAllRoutes ? rule.routes : rule.routes.slice(0, 3)
@@ -244,7 +247,22 @@ export function ZtcEventRuleFlowCard({
               {rule.name}
             </h3>
             {rule.circuitBroken ? (
-              <Badge variant="destructive">{t('ztc.events.circuitBroken', 'Circuit Broken')}</Badge>
+              <Badge variant="destructive" data-pelago-circuit-broken="">
+                {t('ztc.events.circuitBrokenCount', 'Circuit Broken ({{count}} failures)', {
+                  count: rule.failureCount
+                })}
+              </Badge>
+            ) : rule.failureCount > 0 ? (
+              <Badge variant="warning">
+                {t('ztc.events.consecutiveFailures', '{{count}} failures', {
+                  count: rule.failureCount
+                })}
+              </Badge>
+            ) : null}
+            {hasTrustedToolsRoute ? (
+              <Badge variant="outline" data-pelago-trusted-local-badge="">
+                {t('ztc.events.trustedLocalBadge', 'Trusted Local Tools')}
+              </Badge>
             ) : null}
             {!isActive ? (
               <Badge variant="outline">{t('pelago.events.flow.statusPaused', 'Paused')}</Badge>

@@ -9,6 +9,8 @@ import type {
   PelagoModelFinopsSummary
 } from '../../../../shared/ztc-bots/pelago-model-finops-types'
 import type { PelagoRoutableTier } from '../../../../shared/ztc-bots/pelago-model-registry-schema'
+import { formatTransparentFinopsHeadline } from './pelago-finops-display'
+import { PelagoModelRoutingTracePanel } from './PelagoModelRoutingTracePanel'
 
 const BAR_WIDTH = 240
 const BAR_HEIGHT = 12
@@ -171,8 +173,9 @@ export function PelagoModelFinopsBody({
       : tier === 'frontier'
         ? t('ztc.modelRegistry.tier.frontier', 'Frontier')
         : t('ztc.modelRegistry.tier.balanced', 'Balanced')
-  const totalTokens = data.totalInputTokens + data.totalOutputTokens
-  const estimatedOnlyCost = data.measuredCostUsd === 0 && data.estimatedCostUsd > 0
+  const totalTokens =
+    data.totalInputTokens + data.totalOutputTokens + (data.totalCacheReadTokens ?? 0)
+  const headline = useMemo(() => formatTransparentFinopsHeadline(data, t), [data, t])
   const hiddenProviders = Math.max(0, data.byAgent.length - 6)
 
   return (
@@ -239,22 +242,25 @@ export function PelagoModelFinopsBody({
             <p className="text-3xs text-muted-foreground">
               {t('ztc.finops.kpi.measuredCost', 'API Cost')}
             </p>
-            <Badge variant={estimatedOnlyCost ? 'outline' : 'secondary'}>
-              <span className="text-3xs">
-                {estimatedOnlyCost
-                  ? t('ztc.finops.basis.estimated', 'Estimated')
-                  : t('ztc.finops.basis.measured', 'Measured')}
-              </span>
+            <Badge variant={headline.primaryKind === 'measured' ? 'secondary' : 'outline'}>
+              <span className="text-3xs">{headline.primaryBasisLabel}</span>
             </Badge>
           </div>
           <p className="mt-1 text-sm font-semibold text-foreground tabular-nums">
-            {estimatedOnlyCost ? formatUsd(data.estimatedCostUsd) : formatUsd(data.measuredCostUsd)}
-            {!estimatedOnlyCost && data.estimatedCostUsd > 0 ? (
-              <span className="ml-1.5 text-3xs font-normal text-muted-foreground">
-                +{formatUsd(data.estimatedCostUsd)} {t('ztc.finops.basis.estimated', 'Estimated')}
-              </span>
-            ) : null}
+            {headline.primaryValue}
           </p>
+          {headline.secondaryBadges.length > 0 ? (
+            <div className="mt-1 flex flex-wrap gap-1">
+              {headline.secondaryBadges.map((badge) => (
+                <span
+                  key={`${badge.kind}:${badge.text}`}
+                  className="text-3xs text-muted-foreground tabular-nums"
+                >
+                  {badge.text}
+                </span>
+              ))}
+            </div>
+          ) : null}
         </div>
         <div className="rounded-lg border border-border/80 bg-background p-2.5">
           <p className="text-3xs text-muted-foreground">
@@ -392,6 +398,9 @@ export function PelagoModelFinopsBody({
           </div>
         </div>
       )}
+      {data.totalCalls > 0 ? (
+        <PelagoModelRoutingTracePanel data={data} botNameById={botNameById} />
+      ) : null}
     </div>
   )
 }

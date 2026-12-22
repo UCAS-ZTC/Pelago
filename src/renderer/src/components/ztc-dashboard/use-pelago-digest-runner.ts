@@ -7,6 +7,8 @@ import { runWithFinally } from '@/lib/run-with-finally'
 import type { Bot } from '../../../../shared/bot-types'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
+import { savePelagoGovernanceSettings } from '../pelago-org/pelago-org-client'
+import type { PelagoOperatingDigestMode } from '../../../../shared/ztc-bots/ztc-shared-defaults-schema'
 import {
   PELAGO_DIGEST_CARD_IDS,
   type PelagoDigestPeriod
@@ -36,7 +38,9 @@ export function usePelagoDigestRunner({
   delegations,
   pendingProposalCount,
   rules,
-  onRefreshCards
+  digestMode = 'ai',
+  onRefreshCards,
+  onRefreshOrg
 }: {
   hostId: ExecutionHostId
   target: ZtcCardsRuntimeTarget
@@ -49,11 +53,21 @@ export function usePelagoDigestRunner({
   delegations: readonly PelagoDelegationRecord[]
   pendingProposalCount: number
   rules: readonly ZtcEventRule[]
+  digestMode?: PelagoOperatingDigestMode
   onRefreshCards: () => Promise<void>
+  onRefreshOrg?: () => Promise<void>
 }): {
   digestBusy: boolean
   digestUnavailable: boolean
-  handleGenerateDigest: (period: PelagoDigestPeriod, pinned: boolean, explicitPin?: boolean) => void
+  digestMode: PelagoOperatingDigestMode
+  savingDigestMode: boolean
+  handleSetDigestMode: (mode: PelagoOperatingDigestMode) => void
+  handleGenerateDigest: (
+    period: PelagoDigestPeriod,
+    pinned: boolean,
+    explicitPin?: boolean,
+    modeOverride?: PelagoOperatingDigestMode
+  ) => void
   handleAskChiefDigest: (period: PelagoDigestPeriod) => void
   handleScheduleDigestRoutine: (period: PelagoDigestPeriod) => void
 } {
@@ -61,7 +75,12 @@ export function usePelagoDigestRunner({
   const mountedRef = useRef(true)
   const hostIdRef = useRef(hostId)
   const busyHostsRef = useRef(new Set<string>())
+  const savingModeHostsRef = useRef(new Set<string>())
   const [busyHostIds, setBusyHostIds] = useState<readonly string[]>([])
+  const [savingModeHostIds, setSavingModeHostIds] = useState<readonly string[]>([])
+  const [optimisticModeByHost, setOptimisticModeByHost] = useState<
+    Readonly<Record<string, { mode: PelagoOperatingDigestMode; serverAtSave: PelagoOperatingDigestMode }>>
+  >({})
   useLayoutEffect(() => {
     hostIdRef.current = hostId
   }, [hostId])
@@ -75,12 +94,68 @@ export function usePelagoDigestRunner({
   const isStillActive = (startedHost: string) =>
     mountedRef.current && hostIdRef.current === startedHost
 
+  const optimisticEntry = optimisticModeByHost[hostId]
+  const effectiveDigestMode: PelagoOperatingDigestMode =
+    optimisticEntry && optimisticEntry.serverAtSave === digestMode
+      ? optimisticEntry.mode
+      : digestMode
+
   const digestUnavailable = offline || !orgReady || eventsError !== null
+
+  const clearOptimisticHost = (targetHost: string) => {
+    if (!mountedRef.current) { return }
+    setOptimisticModeByHost((prev) => {
+      if (!(targetHost in prev)) { return prev }
+      const next = { ...prev }
+      delete next[targetHost]
+      return next
+    })
+  }
+
+  const handleSetDigestMode = (mode: PelagoOperatingDigestMode) => {
+    const startedHost = hostId
+    if (savingModeHostsRef.current.has(startedHost) || offline || !orgReady || mode === effectiveDigestMode) {
+      return
+    }
+    savingModeHostsRef.current.add(startedHost)
+    setSavingModeHostIds((prev) => (prev.includes(startedHost) ? prev : [...prev, startedHost]))
+    setOptimisticModeByHost((prev) => ({ ...prev, [startedHost]: { mode, serverAtSave: digestMode } }))
+    void runWithFinally(
+      async () => {
+        try {
+          await savePelagoGovernanceSettings({ operatingDigestMode: mode }, target)
+          if (isStillActive(startedHost)) {
+            await onRefreshOrg?.().catch(() => undefined)
+            clearOptimisticHost(startedHost)
+            toast.success(
+              mode === 'ai'
+                ? t('pelago.digest.modeSwitchedAi', 'Switched operating briefings to AI Executive Briefing (Desktop & IM).')
+                : t('pelago.digest.modeSwitchedZero', 'Switched operating briefings to Zero-Token Quick Counts (Desktop & IM).')
+            )
+          } else {
+            clearOptimisticHost(startedHost)
+          }
+        } catch (err) {
+          clearOptimisticHost(startedHost)
+          if (isStillActive(startedHost)) {
+            toast.error(err instanceof Error ? err.message : t('pelago.digest.modeSaveFailed', 'Failed to save briefing mode.'))
+          }
+        }
+      },
+      () => {
+        savingModeHostsRef.current.delete(startedHost)
+        if (mountedRef.current) {
+          setSavingModeHostIds((prev) => prev.filter((id) => id !== startedHost))
+        }
+      }
+    )
+  }
 
   const handleGenerateDigest = (
     period: PelagoDigestPeriod,
     pinned: boolean,
-    explicitPin = false
+    explicitPin = false,
+    modeOverride?: PelagoOperatingDigestMode
   ) => {
     const startedHost = hostId
     if (busyHostsRef.current.has(startedHost) || digestUnavailable) {
@@ -91,13 +166,15 @@ export function usePelagoDigestRunner({
         c.ownerBotId === ZTC_CARD_SHARED_OWNER_ID && c.cardId === PELAGO_DIGEST_CARD_IDS[period]
     )
     const runTarget = target
+    const requestedMode = modeOverride ?? effectiveDigestMode
     busyHostsRef.current.add(startedHost)
     setBusyHostIds((prev) => (prev.includes(startedHost) ? prev : [...prev, startedHost]))
     void runWithFinally(
       async () => {
         try {
-          await generatePelagoOperatingDigestCard({
+          const res = await generatePelagoOperatingDigestCard({
             period,
+            mode: requestedMode,
             // Preserve an existing card's pin state unless user explicitly toggled pin or card is newly created.
             ...(existingCard && !explicitPin ? {} : { pinned }),
             preserveSpan: Boolean(existingCard),
@@ -111,11 +188,26 @@ export function usePelagoDigestRunner({
           if (isStillActive(startedHost)) {
             await onRefreshCards().catch(() => undefined)
             if (isStillActive(startedHost)) {
-              toast.success(
-                period === 'daily'
-                  ? t('pelago.digest.generatedDailyToast', 'Morning operating digest updated.')
-                  : t('pelago.digest.generatedWeeklyToast', 'Weekly operating review updated.')
-              )
+              if (res.modeUsed === 'ai') {
+                toast.success(
+                  period === 'daily'
+                    ? t('pelago.digest.generatedDailyAiToast', 'AI morning operating briefing updated.')
+                    : t('pelago.digest.generatedWeeklyAiToast', 'AI weekly operating review updated.')
+                )
+              } else if (requestedMode === 'ai' && res.fallbackReason) {
+                toast.info(
+                  t(
+                    'pelago.digest.fallbackZeroToast',
+                    'Updated with zero-token quick counts (AI summary unavailable right now).'
+                  )
+                )
+              } else {
+                toast.success(
+                  period === 'daily'
+                    ? t('pelago.digest.generatedDailyToast', 'Morning operating digest updated.')
+                    : t('pelago.digest.generatedWeeklyToast', 'Weekly operating review updated.')
+                )
+              }
             }
           }
         } catch (err) {
@@ -208,6 +300,9 @@ export function usePelagoDigestRunner({
   return {
     digestBusy: busyHostIds.includes(hostId),
     digestUnavailable,
+    digestMode: effectiveDigestMode,
+    savingDigestMode: savingModeHostIds.includes(hostId),
+    handleSetDigestMode,
     handleGenerateDigest,
     handleAskChiefDigest,
     handleScheduleDigestRoutine

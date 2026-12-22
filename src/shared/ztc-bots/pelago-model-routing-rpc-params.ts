@@ -161,6 +161,8 @@ export const PelagoModelFinopsSummaryParams = lazyZodSchema(() => {
       .max(128)
       .refine(noControl('deptId'), 'deptId cannot contain control characters.')
       .optional(),
+    scope: z.enum(['all', 'company', 'engineering']).optional(),
+    includeRecentRoutes: z.boolean().optional(),
     callerSessionId,
     botToken
   })

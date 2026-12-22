@@ -1,4 +1,5 @@
 // Lazy Electron-free host coordinator tying provider store, loopback gateway, grants & ledger together.
+import type { PelagoRoutableTier } from '../../shared/ztc-bots/pelago-model-registry-schema'
 import type { Bot, BotAgent } from '../../shared/bot-types'
 import {
   PELAGO_ROUTE_GROUP_PROVIDER_ID,
@@ -69,7 +70,11 @@ export class ModelFabricRuntimeService {
     selection: ModelFabricSelection
     spawnToken?: string
     fence?: number
+    tier?: PelagoRoutableTier
     routingSource?: string
+    taskKind?: string
+    routingReason?: string
+    escalatedFromTier?: PelagoRoutableTier
   }): Promise<SessionModelFabricLaunchEnv> {
     const assertOpen = () => {
       if (this.closed) {
@@ -105,8 +110,11 @@ export class ModelFabricRuntimeService {
       agent: params.agent,
       providerId: params.selection.providerId,
       modelId: params.selection.modelId,
-      tier,
-      routingSource: params.routingSource ?? 'model-fabric'
+      tier: params.tier ?? tier,
+      routingSource: params.routingSource ?? 'model-fabric',
+      ...(params.taskKind ? { taskKind: params.taskKind } : {}),
+      ...(params.routingReason ? { routingReason: params.routingReason } : {}),
+      ...(params.escalatedFromTier ? { escalatedFromTier: params.escalatedFromTier } : {})
     })
     try {
       assertFresh()

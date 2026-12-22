@@ -15,6 +15,7 @@ import {
 import { checkBotLayeredBudgetLockReason } from './pelago-model-routing/pelago-layered-budget'
 import type { StructuredAgentSessionRuntimeDeps } from '../runtime/agent-session/installation/structured-agent-session-runtime-contract'
 import {
+  clampTier,
   compareRoutableTiers,
   CORRUPT_MODEL_POLICY_FAIL_CLOSED,
   lockModelPolicyFailClosed,
@@ -85,9 +86,10 @@ export function createBotModelFabricSessionWiring(deps: {
       resolveEffectiveRecordModelFabric(deps.botOfRecord(record), record) !== null,
     resolveSessionBot: (record) => deps.botOfRecord(record),
     resolveEffectiveBotBudget: async (bot) => (await resolvePolicy(bot)).budget,
-    resolveEffectiveBotAllowedTiers: async (bot) => {
-      const { maxTier } = await resolvePolicy(bot)
-      return PELAGO_ROUTABLE_TIERS.filter((tier) => compareRoutableTiers(tier, maxTier) <= 0)
+    resolveEffectiveBotAllowedTiers: async (bot, actsForOwner = true) => {
+      const { maxTier, externalMaxTier } = await resolvePolicy(bot)
+      const ceiling = actsForOwner ? maxTier : clampTier(externalMaxTier, maxTier)
+      return PELAGO_ROUTABLE_TIERS.filter((tier) => compareRoutableTiers(tier, ceiling) <= 0)
     },
     ...(deps.listBots ? { listBots: deps.listBots } : {}),
     ...(deps.listDepartments ? { listDepartments: deps.listDepartments } : {}),

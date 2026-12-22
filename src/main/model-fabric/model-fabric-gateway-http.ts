@@ -15,6 +15,9 @@ export type ModelFabricSessionGrantInput = {
   modelId: string
   tier?: PelagoRoutableTier
   routingSource?: string
+  taskKind?: string
+  routingReason?: string
+  escalatedFromTier?: PelagoRoutableTier
 }
 
 export type ModelFabricSessionGrant = ModelFabricSessionGrantInput & {
@@ -33,6 +36,9 @@ export type ModelFabricUsageRecord = {
   protocol: ModelFabricProtocol
   tier?: PelagoRoutableTier
   routingSource: string
+  taskKind?: string
+  routingReason?: string
+  escalatedFromTier?: PelagoRoutableTier
   usage: ModelFabricIrUsage
   cacheSignal?: ModelFabricCacheSignal
 }

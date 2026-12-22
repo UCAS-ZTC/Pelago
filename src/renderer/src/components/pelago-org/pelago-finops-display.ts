@@ -1,0 +1,200 @@
+// Shared transparent FinOps spend & routing-label formatters (never merges Measured + Estimated into an unlabeled total).
+import type { PelagoModelFinopsSummary } from '../../../../shared/ztc-bots/pelago-model-finops-types'
+import { formatFinopsUsd } from './use-pelago-finops-preview'
+
+export type FinopsTranslateFn = (
+  key: string,
+  fallback: string,
+  params?: Record<string, string | number>
+) => string
+
+export type TransparentFinopsBadge = {
+  kind: 'measured' | 'estimated' | 'unmetered' | 'free' | 'escalated'
+  text: string
+}
+
+export type TransparentFinopsHeadline = {
+  primaryValue: string
+  primaryBasisLabel: string
+  primaryKind: 'measured' | 'estimated' | 'unmetered' | 'free'
+  secondaryBadges: TransparentFinopsBadge[]
+  compactLine: string
+}
+
+export function formatTransparentFinopsHeadline(
+  finops: PelagoModelFinopsSummary,
+  t: FinopsTranslateFn
+): TransparentFinopsHeadline {
+  const measured = finops.measuredCostUsd
+  const estimated = finops.estimatedCostUsd
+  const unmeteredCalls = finops.unmeteredCalls ?? 0
+  const localFreeCalls = finops.localFreeCalls ?? 0
+  const escalationCalls = finops.escalationCalls ?? 0
+  const secondaryBadges: TransparentFinopsBadge[] = []
+
+  let primaryValue = formatFinopsUsd(0)
+  let primaryBasisLabel = t('pelago.finops.basis.measured', 'Measured API')
+  let primaryKind: TransparentFinopsHeadline['primaryKind'] = 'measured'
+
+  if (measured > 0) {
+    primaryValue = formatFinopsUsd(measured)
+    primaryBasisLabel = t('pelago.finops.basis.measured', 'Measured API')
+    primaryKind = 'measured'
+    if (estimated > 0) {
+      secondaryBadges.push({
+        kind: 'estimated',
+        text: t('pelago.finops.basis.plusEstimated', '+ ~{{usd}} Est.', {
+          usd: formatFinopsUsd(estimated)
+        })
+      })
+    }
+    if (unmeteredCalls > 0) {
+      secondaryBadges.push({
+        kind: 'unmetered',
+        text: t('pelago.finops.basis.unmeteredCount', '{{count}} native unmetered', {
+          count: unmeteredCalls
+        })
+      })
+    }
+    if (localFreeCalls > 0) {
+      secondaryBadges.push({
+        kind: 'free',
+        text: t('pelago.finops.basis.localFreeCount', '{{count}} local free', {
+          count: localFreeCalls
+        })
+      })
+    }
+  } else if (estimated > 0) {
+    primaryValue = `~${formatFinopsUsd(estimated)}`
+    primaryBasisLabel = t('pelago.finops.basis.estimatedApi', 'Estimated API')
+    primaryKind = 'estimated'
+    if (unmeteredCalls > 0) {
+      secondaryBadges.push({
+        kind: 'unmetered',
+        text: t('pelago.finops.basis.unmeteredCount', '{{count}} native unmetered', {
+          count: unmeteredCalls
+        })
+      })
+    }
+    if (localFreeCalls > 0) {
+      secondaryBadges.push({
+        kind: 'free',
+        text: t('pelago.finops.basis.localFreeCount', '{{count}} local free', {
+          count: localFreeCalls
+        })
+      })
+    }
+  } else if (unmeteredCalls > 0) {
+    primaryValue = t('pelago.finops.basis.unmeteredHeadline', '{{count}} native', {
+      count: unmeteredCalls
+    })
+    primaryBasisLabel = t('pelago.finops.basis.unmeteredSub', 'Native sub · $0 API')
+    primaryKind = 'unmetered'
+    if (localFreeCalls > 0) {
+      secondaryBadges.push({
+        kind: 'free',
+        text: t('pelago.finops.basis.localFreeCount', '{{count}} local free', {
+          count: localFreeCalls
+        })
+      })
+    }
+  } else if (finops.totalCalls > 0 && localFreeCalls > 0) {
+    primaryValue = '$0.00'
+    primaryBasisLabel = t('pelago.finops.basis.free', 'Local / Free')
+    primaryKind = 'free'
+  } else if (finops.totalQuotaUnits > 0) {
+    primaryValue =
+      finops.totalQuotaUnits < 0.05
+        ? '<0.1×'
+        : `${Number(finops.totalQuotaUnits.toFixed(1))}×`
+    primaryBasisLabel = t('pelago.finops.basis.quotaOnly', 'Subscription quota')
+    primaryKind = 'unmetered'
+  }
+
+  if (escalationCalls > 0) {
+    secondaryBadges.push({
+      kind: 'escalated',
+      text: t('pelago.finops.basis.escalatedCount', '{{count}} escalated', {
+        count: escalationCalls
+      })
+    })
+  }
+
+  const compactParts: string[] = []
+  if (measured > 0) {
+    compactParts.push(
+      `${formatFinopsUsd(measured)} ${t('pelago.finops.basis.measuredShort', 'Measured')}`
+    )
+  }
+  if (estimated > 0) {
+    compactParts.push(
+      `~${formatFinopsUsd(estimated)} ${t('pelago.finops.basis.estimatedShort', 'Est.')}`
+    )
+  }
+  if (unmeteredCalls > 0) {
+    compactParts.push(
+      t('pelago.finops.basis.unmeteredShort', '{{count}} native', { count: unmeteredCalls })
+    )
+  }
+  if (compactParts.length === 0) {
+    compactParts.push(
+      localFreeCalls > 0
+        ? `$0.00 (${t('pelago.finops.basis.localFree', 'Local free')})`
+        : formatFinopsUsd(0)
+    )
+  }
+
+  return {
+    primaryValue,
+    primaryBasisLabel,
+    primaryKind,
+    secondaryBadges,
+    compactLine: compactParts.join(' · ')
+  }
+}
+
+export function formatFinopsTaskKindLabel(taskKind: string, t: FinopsTranslateFn): string {
+  switch (taskKind) {
+    case 'report_upward':
+      return t('pelago.finops.taskKind.reportUpward', 'Upward Report')
+    case 'group_triage':
+      return t('pelago.finops.taskKind.groupTriage', 'War Room Triage')
+    case 'delegation_code':
+      return t('pelago.finops.taskKind.delegationCode', 'Coding Delegation')
+    case 'delegation_general':
+      return t('pelago.finops.taskKind.delegationGeneral', 'General Delegation')
+    case 'direct_chat':
+      return t('pelago.finops.taskKind.directChat', 'Direct Chat')
+    case 'look_around':
+      return t('pelago.finops.taskKind.lookAround', 'Background Check-in')
+    case 'tidy_up':
+      return t('pelago.finops.taskKind.tidyUp', 'Memory Tidy-up')
+    default:
+      return taskKind
+  }
+}
+
+export function formatFinopsRoutingSourceLabel(source: string, t: FinopsTranslateFn): string {
+  switch (source) {
+    case 'auto-route':
+      return t('pelago.finops.source.autoRoute', 'Auto-routed')
+    case 'escalation':
+      return t('pelago.finops.source.escalation', 'Auto-escalated')
+    case 'failover':
+      return t('pelago.finops.source.failover', 'Quota failover')
+    case 'policy':
+      return t('pelago.finops.source.policy', 'Policy rule')
+    case 'bot-self':
+      return t('pelago.finops.source.botSelf', 'Employee choice')
+    case 'user':
+      return t('pelago.finops.source.user', 'Manual / explicit')
+    case 'pelago-direct':
+      return t('pelago.finops.source.directChat', 'Direct chat')
+    case 'pelago-direct-naming':
+      return t('pelago.finops.source.sessionNaming', 'Session naming')
+    case 'avatar-generation':
+      return t('pelago.finops.source.avatarGen', 'Avatar generation')
+    default:
+      return source
+  }
+}

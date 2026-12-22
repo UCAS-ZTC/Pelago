@@ -1,6 +1,16 @@
 // Compact header dropdown for generating morning/weekly digests and explicit footer actions on digest cards.
 import { useState } from 'react'
-import { CalendarClock, ChevronDown, Crown, FileBarChart2, Loader2, RefreshCw } from 'lucide-react'
+import {
+  CalendarClock,
+  ChevronDown,
+  Crown,
+  FileBarChart2,
+  Loader2,
+  RefreshCw,
+  Sparkles,
+  Zap
+} from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -8,6 +18,8 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
@@ -15,15 +27,27 @@ import { useTranslate } from '@/i18n/use-translate'
 import { usePelagoOrgTerminology } from '@/components/pelago-org/pelago-org-display'
 import type { PelagoDigestPeriod } from '../../../../shared/ztc-bots/pelago-operating-digest'
 import type { PelagoOrgTerminology } from '../../../../shared/ztc-bots/pelago-org-terminology'
+import type { PelagoOperatingDigestMode } from '../../../../shared/ztc-bots/ztc-shared-defaults-schema'
 
 export function PelagoBriefingDigestMenu({
   busy,
   offline,
+  digestMode = 'ai',
+  savingMode = false,
+  onSetDigestMode,
   onGenerate
 }: {
   busy: boolean
   offline: boolean
-  onGenerate: (period: PelagoDigestPeriod, pin: boolean, explicitPin?: boolean) => void
+  digestMode?: PelagoOperatingDigestMode
+  savingMode?: boolean
+  onSetDigestMode?: (mode: PelagoOperatingDigestMode) => void
+  onGenerate: (
+    period: PelagoDigestPeriod,
+    pin: boolean,
+    explicitPin?: boolean,
+    modeOverride?: PelagoOperatingDigestMode
+  ) => void
 }): React.JSX.Element {
   const t = useTranslate()
   const [pinOnGenerate, setPinOnGenerate] = useState(true)
@@ -40,7 +64,9 @@ export function PelagoBriefingDigestMenu({
           data-pelago-digest-menu-trigger=""
         >
           {busy ? (
-            <Loader2 className="size-3.5 animate-spin" aria-hidden />
+            <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
+          ) : digestMode === 'ai' ? (
+            <Sparkles className="size-3.5 text-primary" aria-hidden />
           ) : (
             <FileBarChart2 className="size-3.5" aria-hidden />
           )}
@@ -48,22 +74,65 @@ export function PelagoBriefingDigestMenu({
           <ChevronDown className="size-3 opacity-65" aria-hidden />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" sideOffset={6}>
+      <DropdownMenuContent align="end" sideOffset={6} className="w-60">
         <DropdownMenuLabel>
-          {t('pelago.digest.menuHeading', 'Zero-token snapshot')}
+          {digestMode === 'ai'
+            ? t('pelago.digest.menuHeadingAi', 'AI Executive Briefing')
+            : t('pelago.digest.menuHeading', 'Zero-token snapshot')}
         </DropdownMenuLabel>
         <DropdownMenuItem
           disabled={busy || offline}
-          onSelect={() => onGenerate('daily', pinOnGenerate, pinTouched)}
+          data-pelago-digest-generate="daily"
+          onSelect={() => onGenerate('daily', pinOnGenerate, pinTouched, digestMode)}
         >
           <span>{t('pelago.digest.generateDaily', 'Morning digest (24h)')}</span>
         </DropdownMenuItem>
         <DropdownMenuItem
           disabled={busy || offline}
-          onSelect={() => onGenerate('weekly', pinOnGenerate, pinTouched)}
+          data-pelago-digest-generate="weekly"
+          onSelect={() => onGenerate('weekly', pinOnGenerate, pinTouched, digestMode)}
         >
           <span>{t('pelago.digest.generateWeekly', 'Weekly review (7d)')}</span>
         </DropdownMenuItem>
+        {onSetDigestMode ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel>
+              {t('pelago.digest.modeSectionLabel', 'Briefing Mode (Desktop & IM)')}
+            </DropdownMenuLabel>
+            <DropdownMenuRadioGroup
+              value={digestMode}
+              onValueChange={(next) => {
+                if (next === 'ai' || next === 'zero_token') {
+                  onSetDigestMode(next)
+                }
+              }}
+            >
+              <DropdownMenuRadioItem
+                value="ai"
+                indicator="check"
+                disabled={savingMode || offline}
+                data-pelago-digest-mode="ai"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <Sparkles className="size-3 text-primary" aria-hidden />
+                  <span>{t('pelago.digest.modeAi', 'AI Executive Summary')}</span>
+                </span>
+              </DropdownMenuRadioItem>
+              <DropdownMenuRadioItem
+                value="zero_token"
+                indicator="check"
+                disabled={savingMode || offline}
+                data-pelago-digest-mode="zero_token"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <Zap className="size-3 text-muted-foreground" aria-hidden />
+                  <span>{t('pelago.digest.modeZeroToken', 'Zero-Token Quick Counts')}</span>
+                </span>
+              </DropdownMenuRadioItem>
+            </DropdownMenuRadioGroup>
+          </>
+        ) : null}
         <DropdownMenuSeparator />
         <DropdownMenuCheckboxItem
           checked={pinOnGenerate}
@@ -88,7 +157,9 @@ export function PelagoDigestCardFooter({
   hostId,
   rawTerminology,
   offline,
+  cardMode,
   onRegenerate,
+  onRegenerateWithMode,
   onAskChief,
   onScheduleRoutine
 }: {
@@ -100,7 +171,9 @@ export function PelagoDigestCardFooter({
   hostId?: string
   rawTerminology?: PelagoOrgTerminology | null
   offline: boolean
+  cardMode?: PelagoOperatingDigestMode
   onRegenerate: () => void
+  onRegenerateWithMode?: (mode: PelagoOperatingDigestMode) => void
   onAskChief: () => void
   onScheduleRoutine: () => void
 }): React.JSX.Element {
@@ -124,12 +197,20 @@ export function PelagoDigestCardFooter({
       : t('pelago.digest.askChiefHint', 'Open {{label}} chat with this summary as a draft', {
           label: terms.chiefLabel
         })
+  const alternateMode: PelagoOperatingDigestMode = cardMode === 'ai' ? 'zero_token' : 'ai'
 
   return (
     <div
       data-pelago-digest-footer={period}
       className="flex flex-wrap items-center gap-1.5 border-t border-border/60 pt-2.5"
     >
+      {cardMode ? (
+        <Badge variant={cardMode === 'ai' ? 'secondary' : 'outline'}>
+          {cardMode === 'ai'
+            ? t('pelago.digest.badgeAi', 'AI Briefing')
+            : t('pelago.digest.badgeZero', '0-Token')}
+        </Badge>
+      ) : null}
       <Button
         type="button"
         size="xs"
@@ -137,9 +218,38 @@ export function PelagoDigestCardFooter({
         disabled={busy || offline}
         onClick={onRegenerate}
       >
-        <RefreshCw className={busy ? 'size-3 animate-spin' : 'size-3'} aria-hidden />
+        <RefreshCw
+          className={busy ? 'size-3 animate-spin motion-reduce:animate-none' : 'size-3'}
+          aria-hidden
+        />
         <span>{t('pelago.digest.refreshSnapshot', 'Refresh data')}</span>
       </Button>
+      {onRegenerateWithMode ? (
+        <Button
+          type="button"
+          size="xs"
+          variant="ghost"
+          disabled={busy || offline}
+          data-pelago-digest-alt-mode={alternateMode}
+          title={
+            alternateMode === 'ai'
+              ? t('pelago.digest.oneShotAiHint', 'Regenerate this card once with AI summary')
+              : t('pelago.digest.oneShotZeroHint', 'Regenerate this card once as 0-token counts')
+          }
+          onClick={() => onRegenerateWithMode(alternateMode)}
+        >
+          {alternateMode === 'ai' ? (
+            <Sparkles className="size-3 text-primary" aria-hidden />
+          ) : (
+            <Zap className="size-3" aria-hidden />
+          )}
+          <span>
+            {alternateMode === 'ai'
+              ? t('pelago.digest.switchToAiBtn', 'AI summary')
+              : t('pelago.digest.switchToZeroBtn', '0-Token counts')}
+          </span>
+        </Button>
+      ) : null}
       <Button
         type="button"
         size="xs"

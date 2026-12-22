@@ -2,12 +2,20 @@
 // Stored at `~/.orca/bots/_shared/pelago-model-ledger.sqlite` so upstream journal schemas stay untouched.
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
+import { normalizePelagoRoutingReason } from '../../../shared/agent-session/lifecycle/provider-switch/pelago-provider-handle-pool'
+import { redactSecretLike } from '../../../shared/crash-reporting/crash-report-redaction'
+import { sliceAtCodeUnitLimit } from '../../../shared/text/surrogate-safe-text-slice'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import type {
+  PelagoCostBasis,
   PelagoHandoffCheckpointSummary,
   PelagoModelFinopsSummary,
-  PelagoModelUsageEventInput
+  PelagoModelUsageEventInput,
+  PelagoRecentRouteEntry,
+  PelagoTokenSource,
+  PelagoUsageScope
 } from '../../../shared/ztc-bots/pelago-model-finops-types'
+import type { PelagoRoutableTier } from '../../../shared/ztc-bots/pelago-model-registry-schema'
 import { hardenSqliteDatabaseFiles } from '../../sqlite/harden-database-files'
 import SyncDatabase from '../../sqlite/sync-database'
 import {
@@ -26,9 +34,11 @@ import {
   buildScopedSpendTotalsSql,
   buildSummarizeUsageSql,
   isValidCheckpointSummary,
+  MODEL_LEDGER_MIGRATION_SQLS,
   MODEL_LEDGER_SCHEMA_SQL,
   queryChunkedDepartmentSpend
 } from './pelago-model-ledger-schema'
+import { resolveRowUsageScope } from './pelago-model-finops-buckets'
 import {
   collectSubtreeDepartmentIds,
   readOrgDepartmentsReadOnly
@@ -67,12 +77,17 @@ export class PelagoModelLedgerStore {
       db.pragma('busy_timeout = 5000')
       db.pragma('journal_mode = WAL')
       db.exec(MODEL_LEDGER_SCHEMA_SQL)
-      try {
-        db.exec(
-          'ALTER TABLE pelago_model_usage_events ADD COLUMN cache_creation_tokens INTEGER NOT NULL DEFAULT 0'
-        )
-      } catch {
-        // Column already exists on fresh or previously migrated databases.
+      const existingCols = new Set(
+        (db.prepare('PRAGMA table_info(pelago_model_usage_events)').all() as { name?: string }[])
+          .map((c) => c.name)
+          .filter((n): n is string => typeof n === 'string')
+      )
+      for (const migrationSql of MODEL_LEDGER_MIGRATION_SQLS) {
+        const colMatch = /\bADD\s+COLUMN\s+([a-z_]+)/i.exec(migrationSql)
+        if (colMatch && existingCols.has(colMatch[1]!)) {
+          continue
+        }
+        db.exec(migrationSql)
       }
       if (path !== ':memory:') {
         hardenSqliteDatabaseFiles(path)
@@ -205,8 +220,9 @@ export class PelagoModelLedgerStore {
       .prepare(
         `INSERT OR IGNORE INTO pelago_model_usage_events
          (id, bot_id, dept_id, session_id, agent, model, tier, billing_kind, quota_weight,
-          input_tokens, output_tokens, cache_read_tokens, cache_creation_tokens, cost_usd, cost_basis, routing_source, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          input_tokens, output_tokens, cache_read_tokens, cache_creation_tokens, cost_usd, cost_basis,
+          routing_source, task_kind, routing_reason, escalated_from_tier, usage_scope, token_source, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         event.id.slice(0, 200),
@@ -225,6 +241,21 @@ export class PelagoModelLedgerStore {
         safeNonNegNumber(event.costUsd),
         event.costBasis,
         event.routingSource.slice(0, 48),
+        event.taskKind ? sliceAtCodeUnitLimit(String(event.taskKind).trim(), 48) : null,
+        event.routingReason
+          ? sliceAtCodeUnitLimit(
+              normalizePelagoRoutingReason(redactSecretLike(String(event.routingReason))) ?? '',
+              240
+            ) || null
+          : null,
+        event.escalatedFromTier ?? null,
+        event.usageScope ??
+          (event.routingSource === 'avatar-generation'
+            ? 'system'
+            : event.botId === '__direct__' || event.botId === '__engineering__'
+              ? 'engineering'
+              : 'company'),
+        event.tokenSource ?? 'unknown',
         now
       )
     this.pruneExpired(now)
@@ -266,7 +297,12 @@ export class PelagoModelLedgerStore {
       memberBotIds
     )
 
-  readCompanySpendTotals = (now = Date.now()) => this.readScopedSpendTotals('', [], now)
+  readCompanySpendTotals = (now = Date.now()) =>
+    this.readScopedSpendTotals(
+      "(usage_scope = 'company' OR ((usage_scope IS NULL OR usage_scope = '') AND bot_id NOT IN ('__direct__', '__engineering__') AND routing_source != 'avatar-generation'))",
+      [],
+      now
+    )
 
   summarizeUsage(
     options: {
@@ -276,6 +312,8 @@ export class PelagoModelLedgerStore {
       deptIds?: readonly string[]
       memberBotIds?: readonly string[]
       departments?: readonly PelagoDepartmentRecord[]
+      scope?: PelagoUsageScope
+      includeRecentRoutes?: boolean
       now?: number
     } = {}
   ): Omit<PelagoModelFinopsSummary, 'budgetAlerts'> {
@@ -325,15 +363,69 @@ export class PelagoModelLedgerStore {
         clauses.push(`(${deptBranches.join(' OR ')})`)
       }
     }
+    if (options.scope === 'company') {
+      clauses.push(
+        "(usage_scope = 'company' OR (usage_scope = '' AND bot_id NOT IN ('__direct__', '__engineering__') AND routing_source != 'avatar-generation'))"
+      )
+    } else if (options.scope === 'engineering') {
+      clauses.push(
+        "(usage_scope = 'engineering' OR (usage_scope = '' AND bot_id IN ('__direct__', '__engineering__') AND routing_source != 'avatar-generation'))"
+      )
+    } else if (options.scope === 'system') {
+      clauses.push("(usage_scope = 'system' OR (usage_scope = '' AND routing_source = 'avatar-generation'))")
+    }
+    const whereClause = clauses.join(' AND ')
     const rows = this.db
-      .prepare(buildSummarizeUsageSql(clauses.join(' AND ')))
+      .prepare(buildSummarizeUsageSql(whereClause))
       .all(
         FRONTIER_REF_INPUT_PER_1M,
         FRONTIER_REF_OUTPUT_PER_1M,
         FRONTIER_REF_CACHE_READ_PER_1M,
         ...params
       ) as RawUsageEventRow[]
-    return aggregateUsageEventRows(rows, windowDays, now)
+    const summary = aggregateUsageEventRows(rows, windowDays, now)
+    if (!options.includeRecentRoutes) {
+      return summary
+    }
+    const recentRaw = this.db
+      .prepare(
+        `SELECT id, bot_id, agent, model, tier, task_kind, routing_source, routing_reason,
+                escalated_from_tier, cost_basis, cost_usd, usage_scope, token_source, created_at
+         FROM pelago_model_usage_events
+         WHERE ${whereClause}
+         ORDER BY created_at DESC
+         LIMIT 40`
+      )
+      .all(...params) as {
+      id: string; bot_id: string; agent: string; model: string | null; tier: string
+      task_kind: string | null; routing_source: string; routing_reason: string | null
+      escalated_from_tier: string | null; cost_basis: string; cost_usd: number
+      usage_scope: string; token_source: string; created_at: number
+    }[]
+    const recentRoutes: PelagoRecentRouteEntry[] = recentRaw.map((r) => ({
+      id: r.id,
+      botId: r.bot_id,
+      agent: r.agent,
+      model: r.model,
+      tier: (r.tier === 'economy' || r.tier === 'frontier' ? r.tier : 'balanced') as PelagoRoutableTier,
+      taskKind: r.task_kind,
+      routingSource: r.routing_source,
+      routingReason: r.routing_reason,
+      escalatedFromTier:
+        r.escalated_from_tier === 'economy' || r.escalated_from_tier === 'balanced' || r.escalated_from_tier === 'frontier'
+          ? r.escalated_from_tier
+          : null,
+      costBasis: (r.cost_basis === 'measured' || r.cost_basis === 'unmetered' || r.cost_basis === 'free'
+        ? r.cost_basis
+        : 'estimated') as PelagoCostBasis,
+      costUsd: roundUsd(safeNonNegNumber(r.cost_usd)),
+      usageScope: resolveRowUsageScope(r),
+      tokenSource: (r.token_source === 'gateway' || r.token_source === 'cli_context' || r.token_source === 'char_estimate' || r.token_source === 'none'
+        ? r.token_source
+        : 'unknown') as PelagoTokenSource,
+      createdAt: r.created_at
+    }))
+    return { ...summary, recentRoutes }
   }
 
   readSessionSpendUsd(sessionId: string, sinceMs = 0): number {

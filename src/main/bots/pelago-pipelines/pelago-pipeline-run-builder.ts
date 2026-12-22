@@ -115,6 +115,12 @@ export function buildInitialPipelineRun(params: {
   if (typeof input.untrustedEventSource === 'boolean') {
     Reflect.set(cursor, 'untrustedEventSource', input.untrustedEventSource)
   }
+  if (typeof input.sourceEventRuleId === 'string' && input.sourceEventRuleId.trim()) {
+    Reflect.set(cursor, 'sourceEventRuleId', input.sourceEventRuleId.trim())
+  }
+  if (typeof input.sourceEventDispatchId === 'string' && input.sourceEventDispatchId.trim()) {
+    Reflect.set(cursor, 'sourceEventDispatchId', input.sourceEventDispatchId.trim())
+  }
 
   const run: PelagoPipelineRun = {
     runId: a2aReceiptId(input) ?? `prun_${randomUUID().replace(/-/g, '').slice(0, 16)}`,

@@ -56,6 +56,10 @@ export function useHarnessSwitchLabels() {
         return t('ztc.modelSwitch.source.botSelf', 'Self-routed')
       case 'policy':
         return t('ztc.modelSwitch.source.policy', 'Policy')
+      case 'auto-route':
+        return t('pelago.finops.source.autoRoute', 'Auto-routed')
+      case 'escalation':
+        return t('pelago.finops.source.escalation', 'Auto-escalated')
       case 'failover':
         return t('ztc.modelSwitch.source.failover', 'Failover')
       case 'fallback':

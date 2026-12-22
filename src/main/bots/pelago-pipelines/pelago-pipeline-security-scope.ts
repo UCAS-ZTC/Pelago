@@ -214,3 +214,28 @@ export function isReferencedByScheduledPipeline(
   const scheduledIds = allDefinitions.filter((d) => Boolean(d.schedule)).map((d) => d.pipelineId)
   return isReferencedByRootPipelines(allDefinitions, scheduledIds, targetPipelineId)
 }
+
+/** Returns true if `targetPipelineId` is directly or transitively invoked by any event rule enabling `allowTrustedTools`. */
+export function isReferencedByTrustedToolEventRule(
+  eventRules: readonly { routes: readonly { action: { kind: string; pipelineId?: string; allowTrustedTools?: boolean } }[] }[],
+  allDefinitions: readonly PelagoPipelineDefinition[],
+  targetPipelineId: string
+): boolean {
+  const rootIds: string[] = []
+  for (const rule of eventRules) {
+    for (const route of rule.routes) {
+      if (
+        route.action.kind === 'run_pipeline' &&
+        route.action.allowTrustedTools === true &&
+        typeof route.action.pipelineId === 'string' &&
+        route.action.pipelineId.trim()
+      ) {
+        rootIds.push(route.action.pipelineId.trim())
+      }
+    }
+  }
+  if (rootIds.length === 0) {
+    return false
+  }
+  return isReferencedByRootPipelines(allDefinitions, rootIds, targetPipelineId)
+}

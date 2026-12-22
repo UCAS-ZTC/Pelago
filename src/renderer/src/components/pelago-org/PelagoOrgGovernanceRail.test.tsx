@@ -139,7 +139,7 @@ describe('PelagoOrgGovernanceRail approvals tab ordering (V22-04)', () => {
     // Escalated delegation sits inside delegationsSection.
     expect(delegationsSection?.textContent).toContain('Escalated release blocker')
     // Read-only audit log sits inside auditSection.
-    expect(auditSection?.textContent).toContain('Bot Governance Audit & Rollback')
+    expect(auditSection?.textContent).toContain('Governance & Execution Audit (Real Rollback)')
     expect(auditSection?.textContent).toContain('7')
 
     // Strict DOM order: proposals -> delegations -> audit.
@@ -186,7 +186,7 @@ describe('PelagoOrgGovernanceRail approvals tab ordering (V22-04)', () => {
     const auditSection = container.querySelector('[data-pelago-rail-section="audit"]')
 
     expect(proposalsSection?.querySelector('[data-pelago-proposals-empty-strip]')).toBeNull()
-    expect(screen.getByText('Pending Owner Approvals')).toBeTruthy()
+    expect(screen.getByText('Pending Governance & Execution Approvals')).toBeTruthy()
     expect(
       Boolean(
         proposalsSection!.compareDocumentPosition(delegationsSection!) &

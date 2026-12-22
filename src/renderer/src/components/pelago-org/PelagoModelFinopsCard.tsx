@@ -59,6 +59,7 @@ export function PelagoModelFinopsCard({
 }): React.JSX.Element {
   const t = useTranslate()
   const [windowDays, setWindowDays] = useState<7 | 30>(7)
+  const [scope, setScope] = useState<'all' | 'company' | 'engineering'>('all')
   const [data, setData] = useState<PelagoModelFinopsSummary | null>(null)
   const [loadedCtx, setLoadedCtx] = useState<{ companyPolicy: PelagoModelPolicy | null; departments: readonly PelagoDepartmentRecord[] }>({
     companyPolicy: null,
@@ -71,7 +72,12 @@ export function PelagoModelFinopsCard({
   const mountedRef = useRef(true)
   const seqRef = useRef(0)
   const inFlightManualFetchRef = useRef(false)
-  const lastEffectKeyRef = useRef<{ targetKey: string; windowDays: 7 | 30; refreshSeq: number } | null>(null)
+  const lastEffectKeyRef = useRef<{
+    targetKey: string
+    windowDays: 7 | 30
+    scope: 'all' | 'company' | 'engineering'
+    refreshSeq: number
+  } | null>(null)
   const envId = target.kind === 'environment' ? target.environmentId : null
   const stableTarget = useMemo<PelagoOrgRpcTarget>(
     () => (envId === null ? { kind: 'local' } : { kind: 'environment', environmentId: envId }),
@@ -92,7 +98,12 @@ export function PelagoModelFinopsCard({
   }
 
   const fetchSummary = useCallback(
-    async (days: 7 | 30, resetExisting: boolean, isManual = false) => {
+    async (
+      days: 7 | 30,
+      nextScope: 'all' | 'company' | 'engineering',
+      resetExisting: boolean,
+      isManual = false
+    ) => {
       if (offline) {
         return
       }
@@ -109,7 +120,10 @@ export function PelagoModelFinopsCard({
         async () => {
           try {
             const [summary, ctx] = await Promise.all([
-              fetchPelagoModelFinopsSummary({ windowDays: days }, stableTarget),
+              fetchPelagoModelFinopsSummary(
+                { windowDays: days, scope: nextScope, includeRecentRoutes: true },
+                stableTarget
+              ),
               loadFinopsPolicyContext(stableTarget, needCompanyPolicy, needDepartments)
             ])
             if (mountedRef.current && seqRef.current === seq) {
@@ -137,8 +151,8 @@ export function PelagoModelFinopsCard({
   )
 
   const triggerManualRefresh = useCallback(
-    (days: 7 | 30) => {
-      const pending = fetchSummary(days, false, true)
+    (days: 7 | 30, nextScope: 'all' | 'company' | 'engineering') => {
+      const pending = fetchSummary(days, nextScope, false, true)
       onMutated?.()
       return pending
     },
@@ -151,6 +165,7 @@ export function PelagoModelFinopsCard({
     }
     const callTargetKey = targetKey
     const callWindowDays = windowDays
+    const callScope = scope
     setClearing(true)
     await runWithFinally(
       async () => {
@@ -165,7 +180,7 @@ export function PelagoModelFinopsCard({
               count: res.deleted
             })
           )
-          await triggerManualRefresh(callWindowDays)
+          await triggerManualRefresh(callWindowDays, callScope)
         } catch (err: unknown) {
           if (mountedRef.current && targetKeyRef.current === callTargetKey) {
             setConfirmClear(false)
@@ -206,24 +221,25 @@ export function PelagoModelFinopsCard({
       return
     }
     const prev = lastEffectKeyRef.current
-    lastEffectKeyRef.current = { targetKey, windowDays, refreshSeq }
+    lastEffectKeyRef.current = { targetKey, windowDays, scope, refreshSeq }
     if (
       prev !== null &&
       prev.targetKey === targetKey &&
       prev.windowDays === windowDays &&
+      prev.scope === scope &&
       prev.refreshSeq !== refreshSeq &&
       inFlightManualFetchRef.current
     ) {
       return
     }
     const startedSeq = seqRef.current + 1
-    void fetchSummary(windowDays, false)
+    void fetchSummary(windowDays, scope, false)
     return () => {
       if (seqRef.current === startedSeq) {
         seqRef.current += 1
       }
     }
-  }, [fetchSummary, offline, refreshSeq, targetKey, windowDays])
+  }, [fetchSummary, offline, refreshSeq, scope, targetKey, windowDays])
 
   const isLoading = !offline && (refreshing || (!data && !errState))
   const errorText = errState
@@ -252,6 +268,15 @@ export function PelagoModelFinopsCard({
                   </span>
                 </Badge>
               ) : null}
+              {data && (data.escalationCalls ?? 0) > 0 ? (
+                <Badge variant="secondary">
+                  <span className="tabular-nums text-3xs">
+                    {t('pelago.finops.escalationsBadge', '{{count}} escalated', {
+                      count: data.escalationCalls ?? 0
+                    })}
+                  </span>
+                </Badge>
+              ) : null}
             </div>
             <CardDescription>
               {t(
@@ -261,6 +286,40 @@ export function PelagoModelFinopsCard({
             </CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
+            <div
+              role="group"
+              aria-label={t('pelago.finops.scope.aria', 'Usage scope')}
+              className="inline-flex rounded-md border border-border bg-background p-0.5"
+            >
+              {(['all', 'company', 'engineering'] as const).map((itemScope) => (
+                <button
+                  key={itemScope}
+                  type="button"
+                  data-pelago-finops-scope={itemScope}
+                  disabled={clearing || Boolean(offline)}
+                  aria-pressed={scope === itemScope}
+                  onClick={() => {
+                    if (itemScope !== scope) {
+                      setConfirmClear(false)
+                      setData(null)
+                      setErrState(null)
+                      setScope(itemScope)
+                    }
+                  }}
+                  className={
+                    scope === itemScope
+                      ? 'rounded-sm bg-accent px-2 py-0.5 text-3xs font-medium text-accent-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring'
+                      : 'rounded-sm px-2 py-0.5 text-3xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring'
+                  }
+                >
+                  {itemScope === 'all'
+                    ? t('pelago.finops.scope.all', 'All')
+                    : itemScope === 'company'
+                      ? t('pelago.finops.scope.company', 'Company')
+                      : t('pelago.finops.scope.engineeringShort', 'Engineering')}
+                </button>
+              ))}
+            </div>
             <div
               role="group"
               aria-label={t('ztc.finops.windowAria', 'Time window')}
@@ -301,7 +360,7 @@ export function PelagoModelFinopsCard({
                     onClick={() => void handleClearLedger()}
                   >
                     {clearing ? (
-                      <Loader2 className="size-3 animate-spin" aria-hidden="true" />
+                      <Loader2 className="size-3 animate-spin motion-reduce:animate-none" aria-hidden="true" />
                     ) : null}
                     <span>{t('pelago.finops.confirmClear', 'Confirm clear')}</span>
                   </Button>
@@ -334,10 +393,12 @@ export function PelagoModelFinopsCard({
               variant="ghost"
               disabled={isLoading || Boolean(offline)}
               aria-label={t('ztc.finops.refreshAria', 'Refresh FinOps summary')}
-              onClick={() => void triggerManualRefresh(windowDays)}
+              onClick={() => void triggerManualRefresh(windowDays, scope)}
             >
               <RefreshCw
-                className={isLoading ? 'size-3.5 animate-spin' : 'size-3.5'}
+                className={
+                  isLoading ? 'size-3.5 animate-spin motion-reduce:animate-none' : 'size-3.5'
+                }
                 aria-hidden="true"
               />
             </Button>
@@ -352,7 +413,7 @@ export function PelagoModelFinopsCard({
           </p>
         ) : isLoading && !data ? (
           <div className="flex items-center gap-2 py-6 text-xs text-muted-foreground">
-            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+            <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
             <span>{t('ztc.finops.loading', 'Loading model usage metrics…')}</span>
           </div>
         ) : errorText && !data ? (
@@ -366,7 +427,7 @@ export function PelagoModelFinopsCard({
               size="xs"
               variant="outline"
               disabled={Boolean(offline)}
-              onClick={() => void fetchSummary(windowDays, true)}
+              onClick={() => void fetchSummary(windowDays, scope, true)}
             >
               {t('ztc.shared.retry', 'Retry')}
             </Button>
@@ -384,7 +445,7 @@ export function PelagoModelFinopsCard({
                   size="xs"
                   variant="outline"
                   disabled={Boolean(offline)}
-                  onClick={() => void triggerManualRefresh(windowDays)}
+                  onClick={() => void triggerManualRefresh(windowDays, scope)}
                 >
                   {t('ztc.shared.retry', 'Retry')}
                 </Button>
@@ -398,7 +459,7 @@ export function PelagoModelFinopsCard({
               companyPolicy={propCompanyPolicy !== undefined ? propCompanyPolicy : loadedCtx.companyPolicy}
               departments={propDepartments !== undefined ? propDepartments : loadedCtx.departments}
               offline={Boolean(offline)}
-              onPolicyApplied={() => void triggerManualRefresh(windowDays)}
+              onPolicyApplied={() => void triggerManualRefresh(windowDays, scope)}
             />
             <PelagoModelFinopsBody data={data} botNameById={botNameById} />
           </div>

@@ -2,9 +2,9 @@
 import { ArrowRight, Coins, SlidersHorizontal } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { formatTransparentFinopsHeadline } from '@/components/pelago-org/pelago-finops-display'
 import {
   FINOPS_TIER_FILL,
-  formatFinopsUsd,
   type FinopsPreviewError,
   type FinopsTierShare
 } from '@/components/pelago-org/use-pelago-finops-preview'
@@ -27,8 +27,6 @@ export function PelagoSharedBrainLedgerCard({
   finops,
   tierShares,
   barSegments,
-  totalSpend,
-  isQuotaOnly,
   savingsPct,
   onOpenModels
 }: {
@@ -40,13 +38,12 @@ export function PelagoSharedBrainLedgerCard({
   finops: PelagoModelFinopsSummary | null
   tierShares: readonly FinopsTierShare[]
   barSegments: readonly { share: FinopsTierShare; widthPct: number }[]
-  totalSpend: number
-  isQuotaOnly: boolean
   savingsPct: number
   onOpenModels: () => void
 }): React.JSX.Element {
   const t = useTranslate()
   const hasTiers = Boolean(tiers && tiers.length > 0)
+  const headline = finops ? formatTransparentFinopsHeadline(finops, t) : null
 
   return (
     <section
@@ -128,11 +125,27 @@ export function PelagoSharedBrainLedgerCard({
           </p>
         ) : finops && finops.totalCalls > 0 ? (
           <div className="space-y-2">
-            <div className="text-sm font-semibold text-foreground tabular-nums">
-              {isQuotaOnly ? `${finops.totalQuotaUnits}×` : formatFinopsUsd(totalSpend)}
-              <span className="ml-1.5 text-2xs font-normal text-muted-foreground">
-                {t('pelago.org.rail.callsShort', '· {{calls}} calls', { calls: finops.totalCalls })}
-              </span>
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-sm font-semibold text-foreground tabular-nums">
+                <span>{headline?.primaryValue ?? '$0.00'}</span>
+                {headline ? (
+                  <span className="text-3xs font-normal text-muted-foreground">
+                    {headline.primaryBasisLabel}
+                  </span>
+                ) : null}
+                <span className="text-2xs font-normal text-muted-foreground">
+                  {t('pelago.org.rail.callsShort', '· {{calls}} calls', { calls: finops.totalCalls })}
+                </span>
+              </div>
+              {headline && headline.secondaryBadges.length > 0 ? (
+                <div className="flex flex-wrap gap-1">
+                  {headline.secondaryBadges.map((badge) => (
+                    <Badge key={`${badge.kind}:${badge.text}`} variant="outline">
+                      <span className="text-3xs tabular-nums">{badge.text}</span>
+                    </Badge>
+                  ))}
+                </div>
+              ) : null}
             </div>
             <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden>
               {barSegments.map(({ share, widthPct }) => (

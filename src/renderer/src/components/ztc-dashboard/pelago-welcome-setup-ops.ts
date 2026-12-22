@@ -15,6 +15,7 @@ import { applyPelagoCompanyBlueprint } from './pelago-company-blueprint-runner'
 import type { PelagoCompanyBlueprint } from './pelago-company-blueprints'
 import {
   checkWelcomeModelFabricReady,
+  getPelagoBlueprintStarterPipelines,
   getPelagoBlueprintStarterRoles,
   isDirectModelFabricNotReady,
   resolvePelagoBotLanguage,
@@ -140,8 +141,23 @@ export function formatWelcomeBlueprintToast(
   t: Translate,
   blueprintTitle: string,
   createdUnits: number,
-  createdBots: number
+  createdBots: number,
+  createdPipelines = 0
 ): string | null {
+  if (createdPipelines > 0 && createdUnits > 0 && createdBots > 0) {
+    return t(
+      'pelago.onboarding.launch.blueprintWithPipelinesToast',
+      'Deployed “{{name}}” ({{units}} units, {{bots}} employees, {{pipelines}} starter workflows).',
+      { name: blueprintTitle, units: createdUnits, bots: createdBots, pipelines: createdPipelines }
+    )
+  }
+  if (createdPipelines > 0 && createdUnits === 0 && createdBots === 0) {
+    return t(
+      'pelago.onboarding.launch.blueprintPipelinesOnlyToast',
+      'Installed {{pipelines}} starter workflow(s) for “{{name}}”.',
+      { name: blueprintTitle, pipelines: createdPipelines }
+    )
+  }
   if (createdUnits > 0 && createdBots > 0) {
     if (createdUnits === 1 && createdBots === 1) {
       return t('pelago.onboarding.launch.blueprintWithOneUnitOneBotToast', 'Deployed “{{name}}” (1 unit, 1 employee).', { name: blueprintTitle })
@@ -211,6 +227,7 @@ export async function executeWelcomeLaunchOps(args: {
   }
 
   const shouldDeployStarterRoles = args.createStarterRoles ?? getPelagoBlueprintStarterRoles()
+  const shouldDeployStarterPipelines = getPelagoBlueprintStarterPipelines()
   const needsAutoChief = !args.chiefBot && (!args.selectedBlueprint || !shouldDeployStarterRoles)
   const needsBotCreation =
     needsAutoChief || (Boolean(args.selectedBlueprint) && shouldDeployStarterRoles)
@@ -261,13 +278,12 @@ export async function executeWelcomeLaunchOps(args: {
   }
 
   if (args.selectedBlueprint) {
-    const { createdCount, createdBotsCount } = await applyPelagoCompanyBlueprint(
-      args.selectedBlueprint,
-      target,
-      t,
-      isSameHost,
-      { createStarterRoles: shouldDeployStarterRoles, hostId }
-    )
+    const { createdCount, createdBotsCount, createdPipelinesCount } =
+      await applyPelagoCompanyBlueprint(args.selectedBlueprint, target, t, isSameHost, {
+        createStarterRoles: shouldDeployStarterRoles,
+        createStarterPipelines: shouldDeployStarterPipelines,
+        hostId
+      })
     if (!isSameHost()) {
       return 'host-changed'
     }
@@ -278,7 +294,8 @@ export async function executeWelcomeLaunchOps(args: {
       t,
       t(args.selectedBlueprint.titleKey, args.selectedBlueprint.titleFallback),
       createdCount,
-      createdBotsCount
+      createdBotsCount,
+      createdPipelinesCount
     )
     if (bpToast) {
       toast.success(bpToast)

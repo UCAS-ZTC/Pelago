@@ -21,7 +21,8 @@ import type {
 import type { DepartmentTreeNode } from '../../../../shared/ztc-bots/pelago-department-tree'
 import type {
   PelagoGovernanceAuditRecord,
-  PelagoGovernanceProposalRecord
+  PelagoGovernanceProposalRecord,
+  PelagoRollbackDetail
 } from '../../../../shared/ztc-bots/pelago-governance-contract'
 import type {
   PelagoBotAuthority,
@@ -33,6 +34,7 @@ import type {
   PelagoOrgTerminologyInput
 } from '../../../../shared/ztc-bots/pelago-org-terminology'
 import type { OrgTreeNode } from '../../../../shared/ztc-bots/pelago-org-tree'
+import type { PelagoOperatingDigestMode } from '../../../../shared/ztc-bots/ztc-shared-defaults-schema'
 import { publishPelagoOrgTerminology } from './pelago-org-display'
 
 export type PelagoOrgRpcTarget = Parameters<typeof callRuntimeRpc>[0]
@@ -47,6 +49,7 @@ export type PelagoOrgStateSnapshot = {
   governancePolicy: PelagoGovernancePolicy
   defaultDelegationTimeoutMinutes: number
   chiefGroupTriage: boolean
+  operatingDigestMode?: PelagoOperatingDigestMode
   pendingProposals: PelagoGovernanceProposalRecord[]
   recentAudits: PelagoGovernanceAuditRecord[]
   delegations: PelagoDelegationRecord[]
@@ -170,6 +173,7 @@ export function savePelagoGovernanceSettings(
     governancePolicy?: PelagoGovernancePolicy
     defaultDelegationTimeoutMinutes?: number
     chiefGroupTriage?: boolean
+    operatingDigestMode?: PelagoOperatingDigestMode
     orgTerminology?: PelagoOrgTerminologyInput
   },
   target: PelagoOrgRpcTarget = defaultTarget()
@@ -187,7 +191,7 @@ export function decidePelagoProposal(
 export function rollbackPelagoAudit(
   auditId: string,
   target: PelagoOrgRpcTarget = defaultTarget()
-): Promise<{ audit: PelagoGovernanceAuditRecord }> {
+): Promise<{ audit: PelagoGovernanceAuditRecord; rollbackDetail?: PelagoRollbackDetail }> {
   return callRuntimeRpc(target, 'bots.org.audit.rollback', { auditId })
 }
 
@@ -303,7 +307,7 @@ export function usePelagoOrgState(options?: {
     setLoading(cached === null)
     void refresh()
     const stopBots = onBotsChanged(() => void refresh(), hostId, {
-      kinds: ['bot', 'org', 'events']
+      kinds: ['bot', 'org', 'events', 'settings']
     })
     return () => {
       orgSnapshotListeners.delete(syncCached)

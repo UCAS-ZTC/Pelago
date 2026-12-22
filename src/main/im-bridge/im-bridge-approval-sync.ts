@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import type { ImBridgeChannelId } from '../../shared/im-bridge/im-bridge-schemas'
 import type { PelagoGovernanceProposalRecord } from '../../shared/ztc-bots/pelago-governance-contract'
 import type { PelagoProposalLifecycleEvent } from '../bots/pelago-org/pelago-org-host'
+import { readZtcSharedDefaults } from '../bots/ztc-shared/ztc-shared-defaults-and-skills'
 import {
   getStructuredAgentSessionHost,
   onStructuredAgentSessionHostChanged
@@ -154,6 +155,9 @@ export class ImBridgeApprovalSync {
       return
     }
     this.decidedGovKeys.delete(key)
+    if (ev.silentImPush) {
+      return
+    }
     await this.pushGovernanceProposal(ev.proposal)
   }
 
@@ -228,7 +232,12 @@ export class ImBridgeApprovalSync {
     onlyChannel?: ImBridgeChannelId
   ): Promise<number> {
     const startGen = { ...this.channelGen }
-    const [config, secrets] = await Promise.all([this.deps.readConfig(), this.getSecrets()])
+    const botName = this.deps.botNameForSession(sessionId)
+    const [config, secrets, sharedDefaults] = await Promise.all([
+      this.deps.readConfig(),
+      this.getSecrets(),
+      botName ? readZtcSharedDefaults().catch(() => null) : Promise.resolve(null)
+    ])
     const key = promptTargetKey(sessionId, itemId)
     return publishInlinePromptCards({
       host,
@@ -237,7 +246,8 @@ export class ImBridgeApprovalSync {
       config,
       onlyChannel,
       secrets,
-      botName: this.deps.botNameForSession(sessionId),
+      botName,
+      suppressAlwaysAllow: Boolean(botName && sharedDefaults?.governancePolicy === 'approval'),
       ...this.commonPublishDeps(
         key,
         startGen,

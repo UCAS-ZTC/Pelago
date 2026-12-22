@@ -5,15 +5,17 @@ import type {
   PelagoDepartmentRecord,
   PelagoGroupMetaRecord
 } from '../../../shared/ztc-bots/pelago-department-schema'
-import type {
-  PelagoGovernanceProposalRecord,
-  PelagoProposalStatus
+import {
+  isPelagoExecutionGovernanceAction,
+  type PelagoGovernanceProposalRecord,
+  type PelagoProposalStatus
 } from '../../../shared/ztc-bots/pelago-governance-contract'
+import { cancelExecutionApprovalsForBot } from './pelago-exec-approval-registry'
 import type { StructuredAgentSessionRequestFailure } from '../../native-chat/agent-session-wire/observations/structured-agent-session-request-failures'
 import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-paths'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { botGroupRoomOfSession } from '../bot-group-runtime'
-import { botOfSession } from '../bot-session-tabs'
+import { botOfSessionOrPersona } from '../bot-session-tabs'
 import type { BotsDbWorkerClient } from '../db-worker/bots-db-worker-client'
 import { buildPelagoSupervisorDeps } from './pelago-delegation-session-cancel'
 import { PelagoDelegationSupervisor } from './pelago-delegation-supervisor'
@@ -31,7 +33,7 @@ import type { PelagoAuditAppendInput, PelagoProposalCreateInput } from './pelago
 const STALL_SWEEP_INTERVAL_MS = 30_000
 
 export type PelagoProposalLifecycleEvent =
-  | { kind: 'created'; proposal: PelagoGovernanceProposalRecord }
+  | { kind: 'created'; proposal: PelagoGovernanceProposalRecord; silentImPush?: boolean }
   | { kind: 'decided'; proposal: PelagoGovernanceProposalRecord }
 
 export class PelagoOrgHost {
@@ -100,12 +102,31 @@ export class PelagoOrgHost {
     }
   }
 
-  /** Startup reconciliation: grant a post-restart grace window and arm watchdog only if sweepable tasks exist. */
+  /** Startup reconciliation: close orphaned exec proposals, grant post-restart grace, and arm watchdog if sweepable tasks exist. */
   async reconcileOnStartup(): Promise<void> {
     if (this.disposed || !(await this.hasActiveStore())) {
       return
     }
     await this.listDepartments().catch(() => [])
+    // In-memory execution approval waiters do not survive process restart; close orphaned pending `exec.*` proposals cleanly.
+    const pending = await this.store()
+      .listProposals('pending', 200)
+      .catch(() => [] as PelagoGovernanceProposalRecord[])
+    for (const prop of pending) {
+      if (!isPelagoExecutionGovernanceAction(prop.action)) {
+        continue
+      }
+      const closed = await this.store()
+        .decideProposal(
+          prop.proposalId,
+          'rejected',
+          'Session ended or app restarted before approval.'
+        )
+        .catch(() => null)
+      if (closed) {
+        this.notifyProposalDecided(closed)
+      }
+    }
     const hasSweepable = await this.store()
       .applyStartupGrace()
       .catch(() => false)
@@ -163,7 +184,7 @@ export class PelagoOrgHost {
 
   async onBotRequestFailed(failure: StructuredAgentSessionRequestFailure): Promise<void> {
     if (!(await this.hasActiveStore())) { return }
-    const bot = botOfSession(this.deps.runtime().bots, failure.sessionId)
+    const bot = botOfSessionOrPersona(this.deps.runtime().bots, failure.sessionId)
     if (!bot) { return }
     await this.onBotTurnFinished({
       botId: bot.id, sessionId: failure.sessionId, outcome: failure.outcome,
@@ -172,6 +193,7 @@ export class PelagoOrgHost {
   }
 
   async onBotUnavailable(botId: string, reason: string): Promise<void> {
+    cancelExecutionApprovalsForBot(botId, `Employee unavailable (${reason}) before approval.`)
     if (!(await this.hasActiveStore())) { return }
     await this.supervisor.onSubordinateUnavailable(botId, reason).catch((error: unknown) => {
       console.warn('[pelago-org] subordinate unavailable hook failed', error)
@@ -196,9 +218,16 @@ export class PelagoOrgHost {
       try { listener(event) } catch (err) { console.warn('[pelago-org] proposal listener threw', err) }
     }
   }
-  createProposal = async (input: PelagoProposalCreateInput) => {
+  createProposal = async (
+    input: PelagoProposalCreateInput,
+    options?: { silentImPush?: boolean }
+  ) => {
     const saved = await this.notifySaved(() => this.store().createProposal(input))
-    this.emitProposalEvent({ kind: 'created', proposal: saved })
+    this.emitProposalEvent({
+      kind: 'created',
+      proposal: saved,
+      ...(options?.silentImPush ? { silentImPush: true } : {})
+    })
     return saved
   }
   listProposals = async (status?: PelagoProposalStatus, limit = 50) =>

@@ -4,6 +4,7 @@ import { checkBotLayeredBudgetLockReason } from '../bots/pelago-model-routing/pe
 import { createLazyCacheAffinityStore } from '../bots/pelago-model-routing/pelago-model-cache-affinity-store'
 import { getHostModelLedgerStore } from '../bots/pelago-model-routing/pelago-model-ledger-store'
 import { consumePendingModelFabricUsage } from '../bots/pelago-model-routing/pelago-model-usage-recorder'
+import { readRememberedTurnRouting } from '../native-chat/agent-session-wire/journal-ingress/pelago-turn-routing-cache'
 import { didBotModelFabricBindingChange } from './model-fabric-gateway-status'
 import { getHostModelFabricProviderStore } from './model-fabric-provider-store'
 import {
@@ -88,12 +89,19 @@ export function resolveBotSessionModelFabricEnv(
   const svc = getHostModelFabricService()
   svc.setBotResolver(botById)
   const { sessionId, lease } = record
+  const fence = lease?.runtimeFence ?? 0
+  const remembered = readRememberedTurnRouting(sessionId, fence, eff.agent)
   return svc.prepareSessionLaunchEnv({
     sessionId,
     agent: eff.agent,
     selection: eff.selection,
     spawnToken,
     fence: lease?.runtimeFence,
+    ...(remembered?.tier ? { tier: remembered.tier } : {}),
+    ...(remembered?.source ? { routingSource: remembered.source } : {}),
+    ...(remembered?.taskKind ? { taskKind: remembered.taskKind } : {}),
+    ...(remembered?.reason ? { routingReason: remembered.reason } : {}),
+    ...(remembered?.escalatedFromTier ? { escalatedFromTier: remembered.escalatedFromTier } : {}),
     ...(eff.botId ? { botId: eff.botId } : {}),
     ...(eff.explicit ? { explicit: true } : {})
   })

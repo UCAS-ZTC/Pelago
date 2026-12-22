@@ -1,8 +1,10 @@
 // SOP Pipeline target, worktree picker, and inputTemplate mapping fields for `run_pipeline` event routes.
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Plus, Trash2 } from 'lucide-react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { Plus, ShieldCheck, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
 import {
   Select,
   SelectContent,
@@ -88,6 +90,7 @@ export function ZtcEventRunPipelineActionFields({
   onChange: (next: ZtcEventRouteAction) => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const trustedToolsId = useId()
   const hostId = useSelectedPelagoHostId()
   const target = useMemo(() => botHostTarget(hostId), [hostId])
   const [pipelines, setPipelines] = useState<PelagoPipelineDefinition[]>([])
@@ -151,7 +154,7 @@ export function ZtcEventRunPipelineActionFields({
     <div className="flex flex-col gap-2">
       {pipelines.length > 0 ? (
         <Select
-          value={selectedPipeline ? action.pipelineId : undefined}
+          value={selectedPipeline ? action.pipelineId : ''}
           onValueChange={(pipelineId) => onChange({ ...action, pipelineId })}
         >
           <SelectTrigger size="sm" density="compact" className="w-full" aria-label={selectPh}>
@@ -188,6 +191,10 @@ export function ZtcEventRunPipelineActionFields({
         <PelagoPipelineWorkspaceSelect
           value={action.worktreeId ?? SHARED_EXPORTS_WORKTREE_VALUE}
           options={workspaceOptions}
+          defaultOptionLabel={t(
+            'ztc.events.editor.route.pipelineWorkspaceDefault',
+            'Pipeline default workspace (or _shared/exports for file outputs)'
+          )}
           onChange={(val) =>
             onChange({
               ...action,
@@ -197,9 +204,46 @@ export function ZtcEventRunPipelineActionFields({
         />
       </div>
 
+      <div
+        data-pelago-trusted-local-optin=""
+        className="flex items-start justify-between gap-2.5 rounded-md border border-border/70 bg-muted/20 px-2.5 py-2"
+      >
+        <div className="flex min-w-0 items-start gap-2">
+          <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden />
+          <div className="min-w-0">
+            <Label htmlFor={trustedToolsId} variant="control" className="cursor-pointer">
+              {t(
+                'ztc.events.editor.route.allowTrustedToolsLabel',
+                'Allow trusted local owner events to run tool-enabled steps'
+              )}
+            </Label>
+            <p className="mt-0.5 text-3xs leading-snug text-muted-foreground">
+              {t(
+                'ztc.events.editor.route.allowTrustedToolsDesc',
+                'Applies ONLY to local git/PR watch, owner automations, and owner-authorized loopback webhooks. External/bot events remain strictly zero-trust isolated.'
+              )}
+            </p>
+          </div>
+        </div>
+        <Switch
+          id={trustedToolsId}
+          checked={action.allowTrustedTools === true}
+          onCheckedChange={(checked) =>
+            onChange({
+              ...action,
+              ...(checked ? { allowTrustedTools: true } : { allowTrustedTools: undefined })
+            })
+          }
+          aria-label={t(
+            'ztc.events.editor.route.allowTrustedToolsLabel',
+            'Allow trusted local owner events to run tool-enabled steps'
+          )}
+        />
+      </div>
+
       <div className="flex flex-col gap-1.5 rounded-md border border-border/70 bg-background/60 p-2">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-2xs font-medium text-muted-foreground">
+          <span className="min-w-0 text-2xs font-medium text-muted-foreground">
             {t(
               'ztc.events.editor.route.inputTemplateLabel',
               'Input mapping (optional — leave empty to forward webhook payload fields automatically)'
@@ -209,6 +253,7 @@ export function ZtcEventRunPipelineActionFields({
             type="button"
             size="xs"
             variant="ghost"
+            className="shrink-0"
             onClick={() =>
               commitRows([
                 ...rows,
@@ -247,7 +292,8 @@ export function ZtcEventRunPipelineActionFields({
           <div key={row.id} className="flex items-center gap-1.5">
             <Input
               density="compact"
-              className="w-32 shrink-0 font-mono text-2xs"
+              variant="code"
+              className="w-32 shrink-0"
               aria-label={t('ztc.events.editor.route.inputKeyPlaceholder', 'Input key')}
               value={row.key}
               placeholder="topic"
@@ -257,7 +303,8 @@ export function ZtcEventRunPipelineActionFields({
             />
             <Input
               density="compact"
-              className="flex-1 font-mono text-2xs"
+              variant="code"
+              className="min-w-0 flex-1"
               aria-label={t('ztc.events.editor.route.inputValuePlaceholder', 'Value template')}
               value={row.value}
               placeholder="{{result.topic}}"

@@ -2437,7 +2437,11 @@
           "opExists": "存在",
           "opNotExists": "不存在",
           "valuePlaceholder": "匹配值",
-          "listValuePlaceholder": "值1, 值2, 值3"
+          "listValuePlaceholder": "值1, 值2, 值3",
+          "commandWorkspaceDefault": "自动：首个已注册项目工作区",
+          "pipelineWorkspaceDefault": "沿用流水线默认工作区（文件导出回退至 _shared/exports）",
+          "allowTrustedToolsLabel": "允许可信本地所有者事件运行带工具步骤",
+          "allowTrustedToolsDesc": "仅对本地代码仓库变更、所有者定时/自动任务及显式授信的本机回环事件生效；外部与员工来源事件始终维持零信任隔离。"
         },
         "notifyImMessageRequired": "IM 通知消息模板不能为空。",
         "applyPresetConfirm": "应用预设",
@@ -2465,7 +2469,10 @@
       "summaryEvents": "已记录事件",
       "webhookOn": "已开启",
       "webhookOff": "已关闭",
-      "loadingEvents": "正在加载事件…"
+      "loadingEvents": "正在加载事件…",
+      "circuitBrokenCount": "已熔断（连续失败 {{count}} 次）",
+      "consecutiveFailures": "失败 {{count}} 次",
+      "trustedLocalBadge": "可信本地工具"
     },
     "shared": {
       "hubTitle": "团队共享中心",
@@ -2536,7 +2543,22 @@
         "discardTopicDesc": "memory/{{topic}} 中有未保存的编辑，是否放弃以继续？",
         "discardTopicTitle": "放弃未保存的专题编辑？",
         "showMoreFacts": "显示更多（剩余 {{remaining}} 条）",
-        "showMoreHistory": "显示更多（剩余 {{remaining}} 条）"
+        "showMoreHistory": "显示更多（剩余 {{remaining}} 条）",
+        "suggestionsTitle": "实战记忆自动沉淀与待确认建议",
+        "suggestionsDesc": "自动从已验证的飞书 / Telegram 创始人指令、已验收委派结论、已完工流水线及作战室终态汇总中提炼可复用规范，经您一键批准后写入公司或部门记忆。",
+        "consolidateBtn": "整理实战记忆",
+        "consolidatingBtn": "提炼中…",
+        "approveSuggestion": "批准入库",
+        "dismissSuggestion": "忽略",
+        "suggestionApproved": "已批准并写入记忆库。",
+        "suggestionRejected": "已忽略该条建议（30 天内不再重复推荐）。",
+        "consolidateCreated": "已从近期实战记录提炼 {{count}} 条记忆建议，等待您确认入库。",
+        "consolidateNoSignals": "暂未发现新的已验证 IM 指令、委派结论、流水线或作战室记录。",
+        "consolidateUpToDate": "记忆库已是最新，本次提炼内容均已自动去重。",
+        "consolidateBudgetLocked": "已暂停实战记忆整理：触发预算硬上限保护。",
+        "consolidateChiefPaused": "已暂停实战记忆整理：总裁助理当前处于暂停状态。",
+        "consolidateNoModel": "模型路由中心暂无可用模型用于记忆整理。",
+        "consolidateFailed": "暂时无法完成实战记忆提炼，请稍后重试。"
       },
       "defaults": {
         "saved": "新建员工共享默认配置已保存",
@@ -2651,13 +2673,13 @@
         "updated": "组织治理模式已更新。",
         "balancedBadge": "模式 A · 默认推荐",
         "balancedTitle": "平衡治理模式",
-        "balancedDesc": "共享指令、默认设置、非 Shell 事件规则与下级配置由{{label}}直接生效并记审计可回滚；高危 Shell 命令规则与自动新建下级员工进入待审批队列。",
+        "balancedDesc": "共享交付文件、隔离代码分支改动与常规组织配置由{{label}}直接生效并保留真实快照回滚；删除文件、任意终端命令、外部 MCP 工具与新建员工进入待拍板队列。",
         "autonomousBadge": "模式 B · 完全信任",
         "autonomousTitle": "全权{{label}}模式",
-        "autonomousDesc": "{{label}}默认放行全部治理能力（含本地 Shell 规则与直接创建下级员工），仍受来源溯源拦截外部注入并保留全量一键回滚审计。",
+        "autonomousDesc": "员工在预算与路径红线内自主执行文件写入、代码分支改动与规则配置，仍严守来源溯源拦截外部注入，并保留文件与代码分支一键真实回滚。",
         "approvalBadge": "模式 C · 严格审批",
         "approvalTitle": "审批先行模式",
-        "approvalDesc": "{{label}}发起的任何全局共享指令、共享默认设置、事件规则或组织变更，均先进入待审批提案，经你一键批准后生效。",
+        "approvalDesc": "员工发起的项目/共享文件写入与删除、非只读终端命令、外部 MCP 工具调用、分支提交及全局组织配置变更，均先暂停并进入统一待拍板收件箱（桌面与手机 IM 均可一键审批）。",
         "shortBalanced": "模式 A · 平衡自治",
         "shortAutonomous": "模式 B · 全权自治",
         "shortApproval": "模式 C · 审批先行"
@@ -2739,37 +2761,57 @@
         "pipeline.upsert": "保存 SOP 产线",
         "pipeline.toggle": "启停 SOP 产线",
         "pipeline.delete": "删除 SOP 产线",
-        "pipeline.gate_approval": "审批 SOP 产线门控"
+        "pipeline.gate_approval": "审批 SOP 产线门控",
+        "exec.file_write": "写入项目 / 共享文件",
+        "exec.file_delete": "删除文件",
+        "exec.git_commit": "提交隔离分支代码",
+        "exec.shell": "执行终端命令",
+        "exec.mcp_tool": "调用外部 MCP 工具"
       },
       "proposals": {
-        "title": "待创始人审批的治理提案",
-        "desc": "模式 A 的高危变更或模式 C 的所有员工治理修改会汇总在此，支持查看完整载荷后一键批准生效或驳回。",
-        "empty": "当前没有等待审批的治理提案。",
+        "title": "待创始人审批的治理与执行请求",
+        "desc": "模式 A 的高危操作或模式 C 的文件改动、终端命令、外部工具与组织变更会汇总在此，支持桌面与手机 IM 一键批准或驳回。",
+        "empty": "当前没有等待审批的提案或执行请求。",
         "inspect": "查看详情",
         "hideDetails": "收起详情",
         "targetLabel": "变更目标：{{target}}",
         "notePlaceholder": "可选审批备注（批准或驳回时一并记录）…",
         "approve": "批准生效",
         "reject": "驳回",
-        "approvedToast": "治理提案已批准并立即生效。",
-        "rejectedToast": "已驳回该治理提案。",
-        "emptyCompact": "暂无待审批治理提案"
+        "approvedToast": "已批准并放行生效。",
+        "rejectedToast": "已驳回该请求。",
+        "emptyCompact": "暂无待审批治理提案",
+        "irreversibleShort": "不可自动回滚",
+        "irreversibleWarn": "不可逆的外部或终端操作 — 执行后无法自动回滚，请在批准前仔细核对。",
+        "impactShell": "终端命令可能产生外部副作用，执行后无法自动回滚。",
+        "impactMcp": "外部 MCP 或扩展工具调用可能产生外部副作用，无法自动回滚。",
+        "impactFileWrite": "执行前将自动保存修改前快照，支持在审计记录中一键恢复原文件。",
+        "impactFileDelete": "删除前将自动保存快照（2 MB 以内），支持一键恢复被删文件。",
+        "impactGitCommit": "仅在隔离代码分支生成本地提交（绝不推送主分支），支持在审计记录中安全撤销。"
       },
       "audit": {
-        "title": "员工配置变更审计与一键回滚",
-        "desc": "记录每次由员工（或上级委托下级）自动执行的配置变更，随时可对比快照并一键恢复。",
-        "empty": "暂无员工执行的治理配置变更记录。",
+        "title": "员工治理与执行审计（支持真实回滚）",
+        "desc": "记录员工的配置变更、共享与项目文件写入、隔离代码分支提交及外部命令调用；文件与分支提交均支持一键真实回滚。",
+        "empty": "暂无员工执行的治理或文件/代码变更记录。",
         "showDiff": "查看快照",
         "hideDiff": "收起快照",
         "beforeLabel": "变更前快照",
         "afterLabel": "变更后快照",
         "rollback": "一键回滚",
         "rolledBack": "已回滚",
-        "rolledBackToast": "已回滚到变更前配置。",
+        "rolledBackToast": "已回滚到变更前快照。",
         "rollbackFailed": "回滚失败。",
         "botActorFallback": "员工",
         "approvedPrefix": "已批准 · {{text}}",
-        "confirmRollback": "确认回滚"
+        "confirmRollback": "确认回滚",
+        "irreversibleBadge": "不可自动回滚",
+        "irreversibleHint": "外部工具或终端命令存在不可逆副作用，无法自动回滚。",
+        "reasonIrreversible": "不可逆的外部或终端执行操作。",
+        "reasonMainWorktree": "主工作区改动无法自动回滚，请人工核对处理。",
+        "reasonOversized": "文件超过 2 MB 快照上限，无法自动回滚。",
+        "rolledBackFileRestored": "已恢复文件 {{path}} 到修改前版本。",
+        "rolledBackFileRemoved": "已移除新建文件 {{path}}。",
+        "rolledBackGitReverted": "已安全撤销分支 {{branch}} 上的提交{{commit}}。"
       },
       "delegation": {
         "title": "零 Token 事件驱动委派监管流",
@@ -5016,7 +5058,7 @@
     },
     "common": {
       "cancel": "取消",
-      "dismiss": "关闭",
+      "dismiss": "收起",
       "close": "关闭",
       "save": "保存",
       "retry": "重试",
@@ -5034,11 +5076,59 @@
         "quotaOnly": "订阅配额次数",
         "mixed": "实测 + 估算",
         "measured": "实测 API",
-        "free": "本地 / 免费",
+        "measuredTitle": "实测 API 账单",
+        "measuredShort": "实测",
+        "estimatedApi": "估算 API",
+        "estimatedTitle": "估算 API 账单",
         "estimatedShort": "估算",
+        "plusEstimated": "+ 约 {{usd}} 估算",
+        "unmeteredTitle": "原生账号订阅",
+        "unmeteredSub": "原生订阅 · 无 API 账单",
+        "unmeteredHeadline": "{{count}} 次原生调用",
+        "unmeteredShort": "{{count}} 次原生",
+        "unmeteredBadge": "原生账号不计费",
+        "unmeteredCount": "{{count}} 次原生订阅",
+        "unmeteredCallsValue": "{{count}} 次调用",
+        "unmeteredNoteShort": "原生登录 · 仅计次不估价",
+        "unmeteredDisclaimer": "直接使用原生订阅账号登录的外部 CLI 不经过模型路由中心网关，无法精确换算美元账单；系统将其单独计次展示，不再混入 API 费用。",
+        "free": "本地 / 免费",
         "localFree": "本地 / 免费",
-        "measuredShort": "实测"
+        "localFreeTitle": "本地 / 免费模型",
+        "localFreeCount": "{{count}} 次本地免费",
+        "callsSub": "{{count}} 次调用",
+        "escalatedCount": "{{count}} 次自动升档"
       },
+      "scope": {
+        "aria": "统计范围",
+        "all": "全部",
+        "company": "公司模式",
+        "engineering": "工程模式",
+        "engineeringShort": "工程模式",
+        "system": "系统"
+      },
+      "taskKind": {
+        "reportUpward": "向上汇报 / 简报",
+        "groupTriage": "群聊分诊",
+        "delegationCode": "代码实现委派",
+        "delegationGeneral": "常规目标委派",
+        "directChat": "私聊直连",
+        "lookAround": "后台巡检",
+        "tidyUp": "记忆整理"
+      },
+      "source": {
+        "autoRoute": "自动路由",
+        "escalation": "失败自动升档",
+        "failover": "配额故障切换",
+        "policy": "策略规则",
+        "botSelf": "员工自主选择",
+        "user": "手动指定",
+        "directChat": "直连对话",
+        "sessionNaming": "会话自动命名",
+        "avatarGen": "头像生成"
+      },
+      "taskKindTitle": "按任务场景三档自动路由分布",
+      "recentRoutesTitle": "近期模型路由与升档轨迹",
+      "escalationsBadge": "{{count}} 次自动升档",
       "clearBtn": "清空账本",
       "confirmClear": "确认清空",
       "clearedToast": "已清空 {{count}} 条模型调用账本记录。",
@@ -5098,6 +5188,23 @@
         "quickPipelinesTitle": "SOP 流水线",
         "quickPipelinesDesc": "可复用的多步 AI 工作流",
         "quickPlaybooksHint": "需要开箱即用的模板？"
+      },
+      "starterPipelines": {
+        "title": "开箱即用 · 一键试跑流水线",
+        "subtitle": "点一下即可真实跑通团队协同，结果会自动以实时简报卡片呈现在首页。",
+        "openStudio": "全部流水线",
+        "stepCount": "{{count}} 步",
+        "runningStatus": "运行中 · 查看轨迹",
+        "completedStatus": "已完成 · 查看轨迹",
+        "latestTrace": "查看最近轨迹",
+        "readyHint": "已就绪 · 一键试跑",
+        "runningBtn": "运行中…",
+        "runAgainBtn": "再次运行",
+        "runNowBtn": "一键试跑",
+        "startedToast": "已启动「{{name}}」，完成后结果将自动出现在首页简报中。",
+        "viewTrace": "查看轨迹",
+        "startFailed": "启动流水线失败。",
+        "failedStatus": "运行失败 · 查看轨迹"
       }
     },
     "playbooks": {
@@ -5992,8 +6099,89 @@
           "purpose": "审查代码差异，排查回归风险、边界条件与跨平台缺陷。",
           "reports": "每次发版前升级汇总 P0/P1 问题清单。",
           "title": "发布质量工程师"
+        },
+        "mediaResearcher": {
+          "name": "选题与趋势专员",
+          "title": "选题与爆款研究员",
+          "purpose": "挖掘受众痛点、对标爆款钩子与可查证参考资料，支撑脚本创作。",
+          "does": "为文案策划组整理选题简报、真实数据论据与来源清单。",
+          "reports": "在文案策划组作战室同步选题简报与素材清单。"
+        },
+        "studioUiPartner": {
+          "name": "界面与交互工程师",
+          "title": "前端体验专员",
+          "purpose": "打磨界面布局、键盘无障碍、深浅双主题与英简繁文案一致性。",
+          "does": "与产品研发主管结对推进界面状态、响应式布局与前端组件测试。",
+          "reports": "向产品研发主管汇报界面核验结果与前端测试状态。"
+        },
+        "labCitationAuditor": {
+          "name": "文献引证与基线核验员",
+          "title": "科研核验专员",
+          "purpose": "对照原始文献核验 DOI、数值结论与基线实验表，杜绝引证幻觉。",
+          "does": "为文献调研组产出带来源的核验纪要，标记待确认论断。",
+          "reports": "向文献调研负责人汇报引证核验结果。"
         }
-      }
+      },
+      "pipelines": {
+        "mediaBriefing": {
+          "name": "每日内容与增长经营简报",
+          "desc": "由主编统筹今日选题排期、内容合规风险与前三项优先行动，自动发布至简报页。",
+          "cardTitle": "内容与增长经营简报",
+          "defaultFocus": "本周主打选题排期、短视频二次分发节奏与留存下滑风险",
+          "step1": "汇总内容增长简报",
+          "prompt1": "请围绕以下主题为老板撰写一份精炼、可直接决策的每日内容经营简报：{{input.focus}}。\n请使用简体中文 Markdown 输出 3 个短节（总字数控制在 280 字以内）：\n1. **核心进展与选题机会**\n2. **内容风险与质量红线**\n3. **今日前三项建议行动（标明负责岗位）**"
+        },
+        "mediaSprint": {
+          "name": "选题爆款钩子与分发方案",
+          "desc": "文案策划主笔先产出 3 条爆款钩子与大纲，再由社媒运营接力生成多平台分发清单并上架简报卡。",
+          "cardTitle": "选题钩子与多平台分发方案",
+          "defaultTopic": "一人创作者如何用 AI 内容团队稳定日更且不失个人表达质感",
+          "step1": "起草 3 条开场钩子与大纲",
+          "prompt1": "请围绕选题「{{input.topic}}」产出简明中文创作大纲：\n- 3 条不同风格的开场钩子（好奇型、反常识型、实操型）\n- 4 点正文脚本结构\n- 发布前必须核验的 2 处关键事实或数据。",
+          "step2": "制定多平台分发与互动清单",
+          "prompt2": "请基于下方创作大纲，用简体中文输出可直接执行的多平台分发方案（覆盖小红书与 X）：\n\n创作大纲：\n{{prev.summary}}\n\n请输出结构化 Markdown：\n1. **首选主钩子与切入角度**\n2. **分平台改写建议（小红书图文 + X 串推）**\n3. **发布与首评互动检查清单**"
+        },
+        "studioBriefing": {
+          "name": "研发日常经营简报",
+          "desc": "由研发总助汇总当前迭代优先级、发布风险与前三项关键行动，一键产出经营简报卡。",
+          "cardTitle": "研发经营简报",
+          "defaultFocus": "当前迭代交付健康度、潜在回归风险点与本周前三项研发重点",
+          "step1": "汇总研发经营简报",
+          "prompt1": "请围绕以下范围，用简体中文为老板输出一份精炼、可直接决策的研发经营简报：{{input.focus}}。\n请输出 3 个短节（总字数 280 字以内）：\n1. **当前交付焦点**\n2. **技术风险与质量红线**\n3. **优先推荐的 3 项行动（标注负责小组）**"
+        },
+        "studioHealth": {
+          "name": "项目健康巡检与发布风险评估",
+          "desc": "产品研发主管先梳理架构与稳定性检查项，再由测试核验负责人审查边界回归风险与放行标准。",
+          "cardTitle": "发布就绪度与风险评估",
+          "defaultScope": "发版前健康巡检：核心交互链路、本地数据持久化安全与桌面安装包校验",
+          "step1": "梳理核心架构与健康检查项",
+          "prompt1": "请用简体中文针对「{{input.scope}}」梳理一份紧凑的项目健康检查清单，涵盖核心状态一致性、数据持久化安全与异常处理高危点。",
+          "step2": "审查回归风险与放行门禁",
+          "prompt2": "请以测试核验负责人身份审核下方健康检查清单，用简体中文输出清晰的发布评估简报卡：\n\n检查清单：\n{{prev.summary}}\n\n请输出：\n1. **三大回归高危点**\n2. **必过核验矩阵**\n3. **当前放行建议（Go / 需先修复项）**"
+        },
+        "labBriefing": {
+          "name": "课题组科研进展简报",
+          "desc": "由科研负责人梳理当前核心假设、实验可复现性风险与下阶段优先实验，一键发布至简报页。",
+          "cardTitle": "课题组科研简报",
+          "defaultFocus": "当前基线对比进展、文献引证核验状态与下一轮消融实验优先级",
+          "step1": "汇总课题组科研简报",
+          "prompt1": "请围绕以下重点，用简体中文为课题组负责人撰写一份严谨精炼的科研简报：{{input.focus}}。\n请输出 3 个短节（280 字以内）：\n1. **当前研究优先级**\n2. **可复现性与引证红线**\n3. **接下来 3 项具体实验/调研动作**"
+        },
+        "labStudy": {
+          "name": "课题调研与可复现实验方案",
+          "desc": "文献调研主笔先拆解核心假设与基线谱系，再由实验工程主笔设计固定随机种子的消融实验方案。",
+          "cardTitle": "课题框架与可复现实验方案",
+          "defaultTopic": "结构化任务中多智能体协同核验相比单模型直出的可靠性评估",
+          "step1": "梳理基线谱系与核验标准",
+          "prompt1": "请用简体中文针对课题「{{input.topic}}」撰写精简调研备忘：列出核心假设、3 类必选基线方法，以及文献对比中需重点核验的统计陷阱。",
+          "step2": "设计可复现消融实验方案",
+          "prompt2": "请基于下方调研备忘，用简体中文输出可直接执行的实验方案简报卡：\n\n调研备忘：\n{{prev.summary}}\n\n请输出：\n1. **受控消融实验矩阵**\n2. **随机种子、数据划分与评估指标**\n3. **防数据泄漏与负结果记录规范**"
+        }
+      },
+      "appliedFull": "已部署 {{depts}} 个{{unit}}、{{bots}} 名初始员工与 {{pipelines}} 条入门流水线，可立即在简报页一键试跑。",
+      "includePipelinesLabel": "同时安装 {{count}} 条开箱即用的入门流水线",
+      "includePipelinesHint": "已预置合理默认输入与简报卡输出，部署后可直接在简报页一键试跑，默认不自动后台扣费。",
+      "appliedPipelinesOnly": "已安装 {{pipelines}} 条入门流水线，可立即在简报页一键试跑。"
     },
     "cards": {
       "dragHandleAria": "调整卡片顺序（拖拽或按 Alt+方向键）",
@@ -6030,6 +6218,7 @@
       "finopsEstimated": "估算费用",
       "finopsFailovers": "故障切换",
       "finopsMeasured": "实测费用",
+      "finopsUnmetered": "原生账号不计费",
       "finopsQuota": "订阅配额权重",
       "generateDaily": "生成晨报（24h）",
       "generateFailed": "生成运营简报失败。",
@@ -6069,7 +6258,25 @@
       "weeklyTitle": "每周运营复盘",
       "weeklyWindow": "近 7 天",
       "metricDelegationsFailed": "{{count}} 失败",
-      "askChiefPaused": "{{name}} 已暂停 — 请先恢复{{label}}再请求解读"
+      "askChiefPaused": "{{name}} 已暂停 — 请先恢复{{label}}再请求解读",
+      "menuHeadingAi": "AI 经营简报（总助研判）",
+      "modeSectionLabel": "简报生成模式（桌面端与 IM 早报同步）",
+      "modeAi": "总助 AI 经营研判",
+      "modeZeroToken": "零 Token 快速计数",
+      "modeAiShort": "AI 研判",
+      "modeZeroShort": "零 Token 计数",
+      "badgeAi": "AI 经营研判",
+      "badgeZero": "零 Token 快照",
+      "switchToAiBtn": "生成 AI 研判",
+      "switchToZeroBtn": "切回零 Token",
+      "modeSwitchedAi": "已将桌面经营简报与 IM 每日早报切换为「总助 AI 经营研判」。",
+      "modeSwitchedZero": "已将桌面经营简报与 IM 每日早报切换为「零 Token 快速计数」。",
+      "modeSaveFailed": "保存简报模式失败。",
+      "generatedDailyAiToast": "总助 AI 每日经营简报已更新。",
+      "generatedWeeklyAiToast": "总助 AI 每周经营复盘已更新。",
+      "fallbackZeroToast": "当前暂无法生成 AI 研判，已自动更新为零 Token 快速计数快照。",
+      "oneShotAiHint": "仅本次用总助 AI 研判重新生成此卡片",
+      "oneShotZeroHint": "仅本次以零 Token 快速计数刷新此卡片"
     },
     "snapshot": {
       "chooseImportBtn": "导入 .pelago.json…",
@@ -6485,7 +6692,7 @@
         "desc": "通过飞书官方长连接或 Telegram 官方长轮询，在 1 对 1 私聊中直接远程操控桌面 Pelago 团队 — 无需公网 IP、反向代理或第三方中转。",
         "vaultSealed": "系统钥匙串加密保管",
         "vaultPlaintext": "当前主机未启用钥匙串加密",
-        "commandsLabel": "0-Token 指令："
+        "commandsLabel": "远程指令："
       },
       "status": {
         "connected": "已连接",
@@ -6548,7 +6755,7 @@
         "copyFailed": "无法复制配对指令"
       },
       "push": {
-        "sectionTitle": "内置 0-Token 实时推送",
+        "sectionTitle": "内置消息推送",
         "governanceTitle": "公司治理提案审批",
         "governanceDesc": "远程一键批准或拒绝员工提交的组织架构与事件规则提案",
         "inlineTitle": "Agent 工具权限与单选提问",
@@ -6558,9 +6765,10 @@
         "delegationsTitle": "委派任务完成汇报",
         "delegationsDesc": "下级委派任务完成时推送 0-Token 摘要卡片",
         "briefingTitle": "每日运营晨报与定时例程摘要",
-        "briefingDesc": "按自定义本地时间自动推送 0-Token 运营晨报，并推送已完成的定时例程摘要至您的私聊",
+        "briefingDesc": "每日按设定本地时间推送经营早报（支持总助 AI 研判或零 Token 快速计数）及定时任务摘要到私聊",
         "briefingTimeLabel": "每日推送时间",
-        "sendBriefingNow": "立即发送晨报"
+        "sendBriefingNow": "立即发送晨报",
+        "briefingModeLabel": "早报生成模式"
       },
       "toast": {
         "saved": "IM 通道配置已保存",
@@ -7310,7 +7518,9 @@
       "connectApiKeyOrOllama": "接入 API Key / Ollama",
       "blueprint": {
         "deployStarterRoles": "同时创建初始 AI 员工与部门负责人",
-        "starterRolesHint": "预置 {{count}} 个初始岗位并分配部门负责人（不消耗自动问候 Token）。"
+        "starterRolesHint": "创建 {{count}} 名预置角色（含核心业务成对协作小组与作战室），零开机寒暄 Token 消耗。",
+        "deployStarterPipelines": "同时配备 {{count}} 条开箱即跑入门流水线",
+        "starterPipelinesHint": "启动后可在简报页一键试跑产出真实简报卡；未手动运行或开启定时前零后台消耗。"
       },
       "step3": {
         "briefingAndOrgNote": "从简报页向总裁助理下达任务，并可随时在组织页查看部门架构、审批与 FinOps 成本。",
@@ -7324,7 +7534,9 @@
         "blueprintWithOneUnitOneBotToast": "已部署“{{name}}”（1 个部门，1 名员工）。",
         "blueprintWithOneBotToast": "已部署“{{name}}”（{{units}} 个部门，1 名员工）。",
         "blueprintWithOneUnitToast": "已部署“{{name}}”（1 个部门，{{bots}} 名员工）。",
-        "blueprintBotsOnlyToastOne": "已为“{{name}}”创建 1 名初始员工。"
+        "blueprintBotsOnlyToastOne": "已为“{{name}}”创建 1 名初始员工。",
+        "blueprintWithPipelinesToast": "已部署「{{name}}」（{{units}} 个部门、{{bots}} 名员工、{{pipelines}} 条入门流水线）。",
+        "blueprintPipelinesOnlyToast": "已为「{{name}}」补充安装 {{pipelines}} 条入门流水线。"
       },
       "theme": {
         "hintBuiltIn": "Nebula Aura Light 与 Violet 已内置为 Pelago 默认浅色/深色主题，无需从插件市场安装，可随时在「设置 → 外观」中调整。"
@@ -7641,6 +7853,7 @@
       "byEmployeeEmpty": "AI 员工完成模型路由对话轮次后，将在此显示按员工统计的明细。",
       "cacheHitHint": "{{cached}} 缓存命中",
       "directUnassigned": "直接 IDE / 未分配",
+      "engineeringMode": "工程模式（IDE）",
       "hardLockedBanner": "{{bot}} 已触达硬预算上限 —— 在消费周期重置或提高预算上限前，新请求将被拦截。"
     },
     "sessionHistory": {

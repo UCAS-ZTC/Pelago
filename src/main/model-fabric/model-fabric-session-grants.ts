@@ -137,6 +137,9 @@ export function buildGatewayUsageRecord(
     protocol: report.protocol,
     tier: grant.tier,
     routingSource: grant.routingSource ?? 'model-fabric',
+    ...(grant.taskKind ? { taskKind: grant.taskKind } : {}),
+    ...(grant.routingReason ? { routingReason: grant.routingReason } : {}),
+    ...(grant.escalatedFromTier ? { escalatedFromTier: grant.escalatedFromTier } : {}),
     usage: report.usage,
     ...(report.cacheSignal ? { cacheSignal: report.cacheSignal } : {})
   }

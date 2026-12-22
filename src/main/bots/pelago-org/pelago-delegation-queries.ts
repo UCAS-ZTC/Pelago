@@ -20,8 +20,8 @@ export function createDelegationRow(
        assignee_bot_id, assignee_session_id, title, body, acceptance_criteria,
        notify_policy, grant_scopes_json, status, auto_captured, depth, revision_count,
        max_revisions, timeout_ms, stall_notified_at, summary, result_json, last_error,
-       feedback, last_activity_at, created_at, updated_at, settled_at, batch_notified_at
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'assigned', 0, ?, 0, ?, ?, NULL, NULL, NULL, NULL, NULL, ?, ?, ?, NULL, NULL)`
+       feedback, routing_json, last_activity_at, created_at, updated_at, settled_at, batch_notified_at
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'assigned', 0, ?, 0, ?, ?, NULL, NULL, NULL, NULL, NULL, ?, ?, ?, ?, NULL, NULL)`
   ).run(
     delegationId,
     input.batchId ?? null,
@@ -39,6 +39,7 @@ export function createDelegationRow(
     Math.max(1, input.depth ?? 1),
     Math.max(1, input.maxRevisions ?? 3),
     Math.max(60_000, input.timeoutMs ?? 900_000),
+    input.routingJson ?? null,
     now,
     now,
     now
@@ -94,7 +95,7 @@ export function updateDelegationRow(
       `UPDATE pelago_delegations SET
          assignee_session_id = ?, status = ?, auto_captured = ?, revision_count = ?,
          stall_notified_at = ?, summary = ?, result_json = ?, last_error = ?, feedback = ?,
-         last_activity_at = ?, updated_at = ?, settled_at = ?
+         routing_json = ?, last_activity_at = ?, updated_at = ?, settled_at = ?
        WHERE delegation_id = ?${casClause}`
     )
     .run(
@@ -107,6 +108,11 @@ export function updateDelegationRow(
       patch.resultJson !== undefined ? patch.resultJson : current.resultJson,
       patch.lastError !== undefined ? patch.lastError : current.lastError,
       patch.feedback !== undefined ? patch.feedback : current.feedback,
+      patch.routingJson !== undefined
+        ? patch.routingJson
+        : current.routing
+          ? JSON.stringify(current.routing)
+          : null,
       patch.lastActivityAt ?? now,
       now,
       patch.settledAt !== undefined ? patch.settledAt : current.settledAt,

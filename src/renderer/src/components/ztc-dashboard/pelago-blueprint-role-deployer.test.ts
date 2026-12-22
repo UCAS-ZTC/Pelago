@@ -119,7 +119,7 @@ describe('deployBlueprintStarterRoles across all 3 built-in blueprints (P0 B-01)
         isSameHost: () => true
       })
 
-      expect(result.createdBotsCount).toBe(3)
+      expect(result.createdBotsCount).toBe(4)
       expect(result.skippedBotsCount).toBe(0)
 
       const chiefs = liveBots.filter((b) => normalizeBotOrg(b).role === 'chief')
@@ -129,11 +129,15 @@ describe('deployBlueprintStarterRoles across all 3 built-in blueprints (P0 B-01)
       for (const dept of existingById.values()) {
         expect(dept.headBotId).not.toBe(chiefs[0]?.id)
       }
-      // Every non-chief starter role belongs to a valid blueprint department.
+      // Every non-chief starter role belongs to a valid blueprint department, and at least one
+      // core sub-department has a paired collaborative squad (>= 2 bots + head) so War Rooms form immediately.
+      const countByDept = new Map<string, number>()
       for (const bot of liveBots.filter((b) => normalizeBotOrg(b).role !== 'chief')) {
         expect(bot.org?.departmentId).toBeTruthy()
         expect(existingById.has(bot.org!.departmentId!)).toBe(true)
+        countByDept.set(bot.org!.departmentId!, (countByDept.get(bot.org!.departmentId!) ?? 0) + 1)
       }
+      expect(Math.max(...countByDept.values())).toBeGreaterThanOrEqual(2)
     }
   )
 
@@ -183,7 +187,7 @@ describe('deployBlueprintStarterRoles across all 3 built-in blueprints (P0 B-01)
         isSameHost: () => true
       })
 
-      expect(result.createdBotsCount).toBe(3)
+      expect(result.createdBotsCount).toBe(4)
       const demotedLead = liveBots[1]!
       expect(demotedLead.org?.role).toBe('lead')
       expect(demotedLead.org?.departmentId).toBe(bp.departments[0]!.deptId)

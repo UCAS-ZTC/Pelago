@@ -16,6 +16,7 @@ import {
 import type { BotMemoryHistoryRow } from '../../shared/bots/bot-memory-history'
 import { tidyUpSupported, type Bot } from '../../shared/bot-types'
 import { lookAroundSupported } from '../../shared/bots/bot-look-around'
+import { isVerifiedOwnerImConnectorBody } from '../../shared/bots/bot-memory-source'
 import { nativeChatProseToMarkdown } from '../../shared/native-chat/transcript/row-content/native-chat-prose'
 import { fenceQuotedText } from '../../shared/quoted-text-fence'
 import { BOT_MEMORY_ARCHIVE_TOPIC } from '../../shared/bots/bot-memory-archive'
@@ -270,11 +271,15 @@ export function ownerChatLines(
     item.turnScope?.kind === 'turn' ? item.turnScope.turnItemId : null
   const ownerTurns = new Set<string>()
   const otherTurns = new Set<string>()
+  const isOwnerMessage = (body: AgentJournalRenderItem['body']): boolean =>
+    body.kind === 'message' &&
+    body.role === 'user' &&
+    ((!body.from && !body.origin && !body.memorySource) || isVerifiedOwnerImConnectorBody(body))
   for (const item of items) {
     const { body } = item
     const turn = turnOf(item)
     if (body.kind === 'message' && body.role === 'user' && turn !== null) {
-      const owner = !body.from && !body.origin && !body.memorySource
+      const owner = isOwnerMessage(body)
       ;(owner ? ownerTurns : otherTurns).add(turn)
     }
   }
@@ -284,7 +289,7 @@ export function ownerChatLines(
       return []
     }
     const turn = turnOf(item)
-    const owner = body.role === 'user' && !body.from && !body.origin && !body.memorySource
+    const owner = isOwnerMessage(body)
     const reply =
       body.role === 'assistant' && turn !== null && ownerTurns.has(turn) && !otherTurns.has(turn)
     const text = nativeChatProseToMarkdown(body.blocks).trim()

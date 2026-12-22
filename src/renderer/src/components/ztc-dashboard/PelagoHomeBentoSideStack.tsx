@@ -12,11 +12,11 @@ import type { PelagoRoutableTier } from '../../../../shared/ztc-bots/pelago-mode
 import type { PelagoOrgRpcTarget, PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
 import { departmentAccentBarClass, usePelagoOrgTerminology } from '../pelago-org/pelago-org-display'
 import { ACTIVE_DELEGATION_STATUSES } from '../pelago-org/pelago-org-pyramid-metrics'
+import { formatTransparentFinopsHeadline } from '../pelago-org/pelago-finops-display'
 import {
   computeFinopsTierShares,
   computeNormalizedBarWidths,
   FINOPS_TIER_FILL,
-  formatFinopsUsd,
   usePelagoFinopsPreview
 } from '../pelago-org/use-pelago-finops-preview'
 import { PelagoHomeQuickLinksCard } from './PelagoHomeQuickLinksCard'
@@ -59,6 +59,7 @@ export function PelagoHomeBentoSideStack({
     hostId,
     target,
     offline,
+    scope: 'company',
     refreshSeq,
     windowDays: 7
   })
@@ -69,26 +70,10 @@ export function PelagoHomeBentoSideStack({
   const barSegments = useMemo(() => computeNormalizedBarWidths(tierShares), [tierShares])
   const hasRealFinops = Boolean(finops && finops.totalCalls > 0)
   const showFinopsCard = offline || Boolean(finopsError) || hasRealFinops
-  const totalSpend = finops ? finops.measuredCostUsd + finops.estimatedCostUsd : 0
-  const hasMeasured = Boolean(finops && finops.measuredCostUsd > 0)
-  const hasEstimated = Boolean(finops && finops.estimatedCostUsd > 0)
-  const quotaOnly = Boolean(finops && totalSpend === 0 && finops.totalQuotaUnits > 0)
-  const localFreeOnly = Boolean(finops && finops.totalCalls > 0 && totalSpend === 0 && !quotaOnly)
-  const spendBasisLabel = localFreeOnly
-    ? t('pelago.finops.basis.localFree', 'Local / Free')
-    : quotaOnly
-      ? t('pelago.finops.basis.quotaOnly', 'Quota units')
-      : hasMeasured && hasEstimated
-        ? t('pelago.finops.basis.mixed', 'Measured + Estimated')
-        : hasEstimated
-          ? t('ztc.finops.basis.estimated', 'Estimated')
-          : hasMeasured
-            ? t('pelago.finops.basis.measured', 'Measured API')
-            : t('ztc.home.bento.spendLabel', '7d spend')
-  const mixedSpendDetail =
-    finops && hasMeasured && hasEstimated
-      ? `${t('pelago.finops.basis.measuredShort', 'Measured')} ${formatFinopsUsd(finops.measuredCostUsd)} · ${t('pelago.finops.basis.estimatedShort', 'Est.')} ${formatFinopsUsd(finops.estimatedCostUsd)}`
-      : null
+  const headline = useMemo(
+    () => (finops ? formatTransparentFinopsHeadline(finops, t) : null),
+    [finops, t]
+  )
   const savingsPct =
     finops && Number.isFinite(finops.estimatedSavingsPercent) && finops.estimatedSavingsPercent > 0
       ? Math.round(finops.estimatedSavingsPercent)
@@ -217,7 +202,7 @@ export function PelagoHomeBentoSideStack({
               bots: bots.length
             })}
           </span>
-          <Button size="xs" variant="ghost" onClick={() => onOpenOrg('org')}>
+          <Button type="button" size="xs" variant="ghost" onClick={() => onOpenOrg('org')}>
             <span>{t('ztc.home.bento.openOrg', 'Open Organization')}</span>
             <ArrowRight className="size-3" aria-hidden />
           </Button>
@@ -244,21 +229,23 @@ export function PelagoHomeBentoSideStack({
           ) : hasRealFinops && finops ? (
             <div className="flex flex-col gap-2.5">
               <div className="flex items-baseline justify-between gap-2">
-                <div className="flex flex-col gap-0.5">
+                <div className="flex flex-col gap-1">
                   <div className="flex items-baseline gap-1.5">
                     <span className="text-lg font-semibold text-foreground tabular-nums">
-                      {quotaOnly
-                        ? finops.totalQuotaUnits < 0.05
-                          ? '<0.1×'
-                          : `${Number(finops.totalQuotaUnits.toFixed(1))}×`
-                        : formatFinopsUsd(totalSpend)}
+                      {headline?.primaryValue ?? '$0.00'}
                     </span>
-                    <span className="text-3xs text-muted-foreground">{spendBasisLabel}</span>
+                    <span className="text-3xs text-muted-foreground">
+                      {headline?.primaryBasisLabel ?? t('ztc.home.bento.spendLabel', '7d spend')}
+                    </span>
                   </div>
-                  {mixedSpendDetail ? (
-                    <span className="text-3xs text-muted-foreground tabular-nums">
-                      {mixedSpendDetail}
-                    </span>
+                  {headline && headline.secondaryBadges.length > 0 ? (
+                    <div className="flex flex-wrap items-center gap-1">
+                      {headline.secondaryBadges.map((badge) => (
+                        <Badge key={`${badge.kind}:${badge.text}`} variant="outline">
+                          <span className="text-3xs tabular-nums">{badge.text}</span>
+                        </Badge>
+                      ))}
+                    </div>
                   ) : null}
                 </div>
                 {savingsPct > 0 ? (
@@ -321,7 +308,7 @@ export function PelagoHomeBentoSideStack({
                   })
                 : null}
             </span>
-            <Button size="xs" variant="ghost" onClick={onOpenModelRegistry}>
+            <Button type="button" size="xs" variant="ghost" onClick={onOpenModelRegistry}>
               <span>{t('ztc.home.bento.openModels', 'Model Registry')}</span>
               <ArrowRight className="size-3" aria-hidden />
             </Button>

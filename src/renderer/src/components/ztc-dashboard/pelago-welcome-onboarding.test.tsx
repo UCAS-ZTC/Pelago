@@ -260,7 +260,7 @@ describe('Pelago Welcome Onboarding & Blueprint Starter Deployment', () => {
       { kind: 'local' },
       expect.any(Function),
       expect.any(Function),
-      { createStarterRoles: true, hostId: 'local' }
+      { createStarterRoles: true, createStarterPipelines: true, hostId: 'local' }
     )
     expect(mocks.toastSuccess).toHaveBeenCalledWith(expect.stringContaining('3 units, 3 employees'))
     expect(onClearBlueprint).toHaveBeenCalledTimes(1)
@@ -335,7 +335,7 @@ describe('Pelago Welcome Onboarding & Blueprint Starter Deployment', () => {
       isSameHost: () => true
     })
 
-    expect(res.createdBotsCount).toBe(3)
+    expect(res.createdBotsCount).toBe(4)
     for (const call of mocks.createBot.mock.calls) {
       expect(call[1]).toMatchObject({ botLanguage: 'zh', skipFirstRun: true })
     }

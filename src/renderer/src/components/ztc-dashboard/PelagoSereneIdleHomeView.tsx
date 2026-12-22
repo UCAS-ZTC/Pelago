@@ -1,0 +1,87 @@
+// Quiet / serene idle state for Pelago Home right after company setup (greeting + Ask Chief + starter workflows).
+import { PelagoBriefingHeader } from '@/pelago-shell/PelagoBriefingEmptyAndHeader'
+import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-core'
+import type { Bot } from '../../../../shared/bot-types'
+import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import type { PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
+import { PelagoAskChiefBar } from './PelagoAskChiefBar'
+import { PelagoHomeBentoSideStack } from './PelagoHomeBentoSideStack'
+import type { ZtcCardsRuntimeTarget } from './ztc-cards-client'
+
+export function PelagoSereneIdleHomeView({
+  hostId,
+  target,
+  offline,
+  bots,
+  chiefBot,
+  orgState,
+  showOverview,
+  refreshBusy,
+  inboxRefreshSeq,
+  digestMenu,
+  starterPipelinesStrip,
+  onNavigateSection,
+  onOpenModelRegistry,
+  onToggleOverview,
+  onRefreshAll,
+  onRefreshOrg
+}: {
+  hostId: ExecutionHostId
+  target: ZtcCardsRuntimeTarget
+  offline: boolean
+  bots: readonly Bot[]
+  chiefBot: Bot | null
+  orgState: PelagoOrgStateSnapshot | null
+  showOverview: boolean
+  refreshBusy: boolean
+  inboxRefreshSeq: number
+  digestMenu: React.JSX.Element
+  starterPipelinesStrip: React.JSX.Element | null
+  onNavigateSection: (section: ZtcDashboardSection) => void
+  onOpenModelRegistry: () => void
+  onToggleOverview: () => void
+  onRefreshAll: () => void
+  onRefreshOrg: () => Promise<void>
+}): React.JSX.Element {
+  return (
+    <div
+      data-pelago-home-bento="quiet"
+      className="mx-auto flex w-full max-w-5xl flex-col gap-6 pt-[min(10vh,72px)] pb-10"
+    >
+      <PelagoBriefingHeader
+        hostId={hostId}
+        rawTerminology={orgState?.orgTerminology}
+        botCount={bots.length}
+        pendingApprovalCount={0}
+        activeDelegationCount={0}
+        showOverview={showOverview}
+        refreshBusy={refreshBusy}
+        centered
+        digestSlot={digestMenu}
+        onToggleOverview={onToggleOverview}
+        onRefresh={onRefreshAll}
+      />
+      <PelagoAskChiefBar
+        key={`chief:${hostId}`}
+        hostId={hostId}
+        chiefBot={chiefBot}
+        target={target}
+        onNavigateSection={onNavigateSection}
+        onDispatched={onRefreshOrg}
+      />
+      {starterPipelinesStrip}
+      <PelagoHomeBentoSideStack
+        hostId={hostId}
+        target={target}
+        offline={offline}
+        bots={bots}
+        chiefBot={chiefBot}
+        orgState={orgState}
+        refreshSeq={inboxRefreshSeq}
+        layout="row"
+        onOpenOrg={onNavigateSection}
+        onOpenModelRegistry={onOpenModelRegistry}
+      />
+    </div>
+  )
+}

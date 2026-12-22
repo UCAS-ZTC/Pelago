@@ -109,7 +109,13 @@ export function savePelagoModelPolicy(
 }
 
 export function fetchPelagoModelFinopsSummary(
-  params: { windowDays?: number; botId?: string; deptId?: string } = {},
+  params: {
+    windowDays?: number
+    botId?: string
+    deptId?: string
+    scope?: 'all' | 'company' | 'engineering'
+    includeRecentRoutes?: boolean
+  } = {},
   target: ZtcSharedRuntimeTarget = defaultTarget()
 ): Promise<PelagoModelFinopsSummary> {
   return callRuntimeRpc<PelagoModelFinopsSummary>(target, 'pelago.models.finopsSummary', params)

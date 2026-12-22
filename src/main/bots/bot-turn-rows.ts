@@ -8,7 +8,8 @@ import {
 import {
   type BotMemorySources,
   botMemorySourceLabel,
-  botMemorySourcesOf
+  botMemorySourcesOf,
+  isVerifiedOwnerImConnectorBody
 } from '../../shared/bots/bot-memory-source'
 
 /** The ended turn was opened by the owner's words or card click: not Orca's kickoff, a connector's
@@ -19,12 +20,14 @@ export function ownerOpened(journal: AgentJournalTurnOpenerRows, turnId: string)
   )
   const opener = turn?.body.kind === 'turn' ? turn.body.userItemId : undefined
   const body = opener ? agentJournalTurnOpener(journal, opener)?.body : undefined
-  return (
-    body?.kind === 'message' &&
-    body.role === 'user' &&
-    !body.from &&
-    !body.memorySource &&
-    (body.origin === undefined || body.origin === 'card-answer')
+  return Boolean(
+    body &&
+      body.kind === 'message' &&
+      body.role === 'user' &&
+      ((!body.from &&
+        !body.memorySource &&
+        (body.origin === undefined || body.origin === 'card-answer')) ||
+        isVerifiedOwnerImConnectorBody(body))
   )
 }
 

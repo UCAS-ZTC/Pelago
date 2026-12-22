@@ -53,6 +53,7 @@ export type PelagoAuditAppendInput = {
 }
 
 export type PelagoProposalCreateInput = {
+  proposalId?: string
   actorBotId: string
   actorBotName: string
   authorizedByBotId?: string | null
@@ -80,6 +81,7 @@ export type PelagoDelegationCreateInput = {
   depth?: number
   maxRevisions?: number
   timeoutMs?: number
+  routingJson?: string | null
 }
 
 export type PelagoDelegationUpdatePatch = Partial<{
@@ -92,6 +94,7 @@ export type PelagoDelegationUpdatePatch = Partial<{
   resultJson: string | null
   lastError: string | null
   feedback: string | null
+  routingJson: string | null
   lastActivityAt: number
   settledAt: number | null
 }>
@@ -106,21 +109,35 @@ export class PelagoOrgStore {
       mkdirSync(dirname(path), { recursive: true })
     }
     const db = new SyncDatabase(path)
-    db.pragma('busy_timeout = 5000')
-    db.pragma('journal_mode = WAL')
-    db.exec(PELAGO_ORG_SCHEMA)
-    db.exec(deptQ.PELAGO_DEPARTMENTS_SCHEMA)
-    // Idempotent column migration for existing pelago-org.sqlite databases.
-    const cols = db.prepare('PRAGMA table_info(pelago_delegations)').all() as { name?: string }[]
-    if (!cols.some((col) => col.name === 'batch_notified_at')) {
-      db.exec('ALTER TABLE pelago_delegations ADD COLUMN batch_notified_at INTEGER')
+    try {
+      db.pragma('busy_timeout = 5000')
+      db.pragma('journal_mode = WAL')
+      db.exec(PELAGO_ORG_SCHEMA)
+      db.exec(deptQ.PELAGO_DEPARTMENTS_SCHEMA)
+      // Idempotent column migration for existing pelago-org.sqlite databases.
+      const cols = db.prepare('PRAGMA table_info(pelago_delegations)').all() as { name?: string }[]
+      if (!cols.some((col) => col.name === 'batch_notified_at')) {
+        db.exec('ALTER TABLE pelago_delegations ADD COLUMN batch_notified_at INTEGER')
+      }
+      if (!cols.some((col) => col.name === 'expected_count')) {
+        db.exec('ALTER TABLE pelago_delegations ADD COLUMN expected_count INTEGER')
+      }
+      if (!cols.some((col) => col.name === 'routing_json')) {
+        db.exec('ALTER TABLE pelago_delegations ADD COLUMN routing_json TEXT')
+      }
+      ensureDepartmentAndGroupMetaMigrations(db)
+      if (path !== ':memory:') {
+        hardenSqliteDatabaseFiles(path)
+      }
+      return new PelagoOrgStore(db)
+    } catch (err) {
+      try {
+        db.close()
+      } catch {
+        // Ignore secondary close failure.
+      }
+      throw err
     }
-    if (!cols.some((col) => col.name === 'expected_count')) {
-      db.exec('ALTER TABLE pelago_delegations ADD COLUMN expected_count INTEGER')
-    }
-    ensureDepartmentAndGroupMetaMigrations(db)
-    hardenSqliteDatabaseFiles(path)
-    return new PelagoOrgStore(db)
   }
 
   dispose(): void {
@@ -194,7 +211,10 @@ export class PelagoOrgStore {
     input: PelagoProposalCreateInput,
     now = Date.now()
   ): PelagoGovernanceProposalRecord {
-    const proposalId = `P-${randomUUID().slice(0, 8)}`
+    const proposalId =
+      typeof input.proposalId === 'string' && /^P-[a-zA-Z0-9_-]{6,32}$/.test(input.proposalId)
+        ? input.proposalId
+        : `P-${randomUUID().slice(0, 8)}`
     this.db
       .prepare(
         `INSERT INTO pelago_governance_proposals (

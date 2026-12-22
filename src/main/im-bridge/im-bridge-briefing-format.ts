@@ -31,6 +31,10 @@ export type BriefingDigestDataDeps = {
   listRecentEvents: (sinceMs: number, limit: number) => Promise<readonly ZtcEventEnvelope[]>
   listEventRules: () => Promise<readonly ZtcEventRule[]>
   collectSecrets: () => Promise<readonly string[]>
+  buildExecutiveBriefing?: (args: {
+    period: 'daily'
+    now: number
+  }) => Promise<{ text: string; secrets: readonly string[] }>
 }
 
 export function localDateKey(ts: number): string {
@@ -83,6 +87,19 @@ export async function buildDailyBriefingText(
   deps: BriefingDigestDataDeps,
   now: number
 ): Promise<{ text: string; secrets: readonly string[] }> {
+  if (deps.buildExecutiveBriefing) {
+    try {
+      const generated = await deps.buildExecutiveBriefing({ period: 'daily', now })
+      if (generated.text.trim()) {
+        return {
+          text: scrubDirectToolText(generated.text, generated.secrets),
+          secrets: generated.secrets
+        }
+      }
+    } catch {
+      // Fall back to deterministic zero-token briefing counts if executive service fails.
+    }
+  }
   const windowStart = now - PELAGO_DIGEST_WINDOW_MS.daily
   const eventLimit = 200
   let degraded = false

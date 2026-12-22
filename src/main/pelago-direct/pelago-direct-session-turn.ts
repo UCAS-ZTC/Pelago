@@ -111,7 +111,7 @@ export async function executePelagoDirectSessionTurn(
         resolveDirectUserMessageParts(blocks, imageOpts),
         liveBot ? (args.resolveBotBudget?.(liveBot) ?? Promise.resolve(liveBot.modelPolicy?.budget)) : Promise.resolve(undefined),
         readCompanyModelPolicy().catch(() => null),
-        liveBot && args.resolveBotAllowedTiers ? args.resolveBotAllowedTiers(liveBot).catch(() => ['economy'] as const) : Promise.resolve(undefined),
+        liveBot && args.resolveBotAllowedTiers ? args.resolveBotAllowedTiers(liveBot, actsForOwner).catch(() => ['economy'] as const) : Promise.resolve(undefined),
         resolveTurnDepartments(liveBot !== null, args.listDepartments),
         args.mcpBridge
           ? ((mcpPrepared = true), args.mcpBridge.prepareForTurn({

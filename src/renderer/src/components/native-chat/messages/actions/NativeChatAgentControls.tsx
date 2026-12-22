@@ -4,6 +4,10 @@ import { cn } from '../../../../lib/class-names'
 import { useTranslate } from '../../../../i18n/use-translate'
 import { NativeChatCopyButton } from './NativeChatCopyButton'
 import { NativeChatMessageTimestamp } from '../rows/NativeChatMessageTimestamp'
+import {
+  formatFinopsRoutingSourceLabel,
+  formatFinopsTaskKindLabel
+} from '@/components/pelago-org/pelago-finops-display'
 import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
 import {
   formatCompactModelLabel,
@@ -37,14 +41,18 @@ function MessageAttributionChip({
     return null
   }
   const tier = attribution.routing?.tier
-  const tierLabel =
-    tier === 'economy'
+  const tierText = (value: string | undefined): string | null =>
+    value === 'economy'
       ? t('ztc.modelSwitch.tier.economy', 'Economy')
-      : tier === 'balanced'
+      : value === 'balanced'
         ? t('ztc.modelSwitch.tier.balanced', 'Balanced')
-        : tier === 'frontier'
+        : value === 'frontier'
           ? t('ztc.modelSwitch.tier.frontier', 'Frontier')
           : null
+  const tierLabel = tierText(tier)
+  const escalatedFromLabel = tierText(attribution.routing?.escalatedFromTier)
+  const chipTierLabel =
+    escalatedFromLabel && tierLabel ? `${escalatedFromLabel} → ${tierLabel}` : tierLabel
   const rawDetails = [
     providerLabel,
     attribution.model,
@@ -53,7 +61,13 @@ function MessageAttributionChip({
           effort: attribution.routing.effort
         })
       : null,
-    tierLabel,
+    chipTierLabel,
+    attribution.routing?.taskKind
+      ? formatFinopsTaskKindLabel(attribution.routing.taskKind, t)
+      : null,
+    attribution.routing?.source
+      ? formatFinopsRoutingSourceLabel(attribution.routing.source, t)
+      : null,
     attribution.routing?.reason ?? null,
     attribution.routing?.estimatedCostUsd !== undefined
       ? `~$${attribution.routing.estimatedCostUsd.toFixed(4)}`
@@ -74,12 +88,12 @@ function MessageAttributionChip({
         <span
           tabIndex={0}
           data-native-chat-attribution="true"
-          className="ml-1 inline-flex min-w-0 max-w-56 items-center gap-1 rounded-sm text-2xs text-chat-foreground-faint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="ml-1 inline-flex min-w-0 max-w-64 items-center gap-1 rounded-sm text-2xs text-chat-foreground-faint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span className="truncate">{summary}</span>
-          {tierLabel ? (
+          {chipTierLabel ? (
             <span className="shrink-0 rounded border border-border/80 px-1 py-px text-3xs leading-none">
-              {tierLabel}
+              {chipTierLabel}
             </span>
           ) : null}
         </span>

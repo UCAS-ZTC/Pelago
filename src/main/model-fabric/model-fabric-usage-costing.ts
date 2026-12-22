@@ -220,10 +220,11 @@ export async function persistModelFabricUsageRecord(
     record.usage,
     record.cacheSignal
   )
+  const isSystemSource = record.routingSource === 'avatar-generation'
   return recordBotModelUsageSafe({
     id: record.requestId,
     bot,
-    fallbackBotId: record.botId ?? '__direct__',
+    fallbackBotId: record.botId ?? (isSystemSource ? '__direct__' : '__engineering__'),
     sessionId: record.sessionId,
     agent: record.agent,
     providerId: record.providerId,
@@ -243,6 +244,11 @@ export async function persistModelFabricUsageRecord(
     ),
     reportedCostUsd,
     tokensEstimated: false,
-    routingSource: record.routingSource
+    routingSource: record.routingSource,
+    taskKind: record.taskKind,
+    routingReason: record.routingReason,
+    escalatedFromTier: record.escalatedFromTier,
+    usageScope: isSystemSource ? 'system' : bot ? 'company' : 'engineering',
+    tokenSource: 'gateway'
   })
 }

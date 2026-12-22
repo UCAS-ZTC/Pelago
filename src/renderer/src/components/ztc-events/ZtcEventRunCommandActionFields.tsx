@@ -56,18 +56,25 @@ export function ZtcEventRunCommandActionFields({
         />
       </div>
       <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
-        <PelagoPipelineWorkspaceSelect
-          value={action.worktreeId ?? SHARED_EXPORTS_WORKTREE_VALUE}
-          options={workspaceOptions}
-          onChange={(val) =>
-            onChange({
-              ...action,
-              worktreeId: val === SHARED_EXPORTS_WORKTREE_VALUE ? undefined : val
-            })
-          }
-        />
+        <div className="min-w-0">
+          <PelagoPipelineWorkspaceSelect
+            value={action.worktreeId ?? SHARED_EXPORTS_WORKTREE_VALUE}
+            options={workspaceOptions}
+            defaultOptionLabel={t(
+              'ztc.events.editor.route.commandWorkspaceDefault',
+              'Auto: first registered project workspace'
+            )}
+            onChange={(val) =>
+              onChange({
+                ...action,
+                worktreeId: val === SHARED_EXPORTS_WORKTREE_VALUE ? undefined : val
+              })
+            }
+          />
+        </div>
         <Input
           density="compact"
+          className="min-w-0"
           aria-label={cwdPlaceholder}
           value={action.cwd ?? ''}
           onChange={(e) => onChange({ ...action, cwd: e.target.value || undefined })}
@@ -75,6 +82,7 @@ export function ZtcEventRunCommandActionFields({
         />
         <Input
           density="compact"
+          className="min-w-0"
           type="number"
           min={MIN_COMMAND_TIMEOUT_MS}
           max={MAX_COMMAND_TIMEOUT_MS}

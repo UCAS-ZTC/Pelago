@@ -50,23 +50,38 @@ function deleteSessionPrefix<V>(map: Map<string, V>, sessionId: string): void {
   }
 }
 
+export type TurnRoutingHint = Pick<
+  AgentSessionProviderHandoff,
+  'tier' | 'routingSource' | 'routingReason'
+> & {
+  taskKind?: string
+  escalatedFromTier?: PelagoMessageRoutingMeta['escalatedFromTier']
+}
+
 export function extractHandoffRoutingMeta(
-  handoff: Pick<AgentSessionProviderHandoff, 'tier' | 'routingSource' | 'routingReason'> | undefined
+  handoff: TurnRoutingHint | undefined
 ): Omit<PelagoMessageRoutingMeta, 'effort'> | undefined {
   if (!handoff) {
     return undefined
   }
   const tier = handoff.tier
   const source = handoff.routingSource
+  const taskKind =
+    typeof handoff.taskKind === 'string' && handoff.taskKind.trim().length > 0
+      ? sliceAtCodeUnitLimit(handoff.taskKind.trim(), 48)
+      : undefined
+  const escalatedFromTier = handoff.escalatedFromTier
   const reason = handoff.routingReason
     ? normalizePelagoRoutingReason(redactSecretLike(handoff.routingReason))
     : undefined
-  if (!tier && !source && !reason) {
+  if (!tier && !source && !taskKind && !escalatedFromTier && !reason) {
     return undefined
   }
   return {
     ...(tier ? { tier } : {}),
     ...(source ? { source } : {}),
+    ...(taskKind ? { taskKind } : {}),
+    ...(escalatedFromTier ? { escalatedFromTier } : {}),
     ...(reason ? { reason } : {})
   }
 }
@@ -75,9 +90,7 @@ export function extractHandoffRoutingMeta(
 export function rememberSessionTurnRouting(
   sessionId: string,
   provider: string,
-  handoff:
-    | Pick<AgentSessionProviderHandoff, 'tier' | 'routingSource' | 'routingReason'>
-    | undefined,
+  handoff: TurnRoutingHint | undefined,
   fence = 0,
   options?: { stickyForTurn?: boolean; keepOtherFences?: boolean }
 ): void {
@@ -104,6 +117,57 @@ export function readRememberedTurnRouting(
 ): Omit<PelagoMessageRoutingMeta, 'effort'> | undefined {
   const remembered = activeTurnRouting.get(sessionFenceKey(sessionId, fence))
   return remembered?.provider === provider ? remembered.meta : undefined
+}
+
+/** Pre-seeds fences `[1, 2]` for freshly created sessions (founding fence 1 -> acquired turn fence 2). */
+export function rememberFoundingSessionTurnRouting(
+  sessionId: string,
+  provider: string,
+  handoff: TurnRoutingHint | undefined
+): void {
+  for (const fence of [1, 2]) {
+    rememberSessionTurnRouting(sessionId, provider, handoff, fence, {
+      stickyForTurn: true,
+      keepOtherFences: true
+    })
+  }
+}
+
+/** Seeds `[fence, fence + 1]` for cold/at-rest sends whose runtimeFence increments on session acquisition. */
+export function rememberColdSendTurnRouting(
+  sessionId: string,
+  provider: string,
+  handoff: TurnRoutingHint | undefined,
+  currentFence: number
+): void {
+  const base = Math.max(0, Math.floor(currentFence))
+  for (const fence of [base, base + 1]) {
+    rememberSessionTurnRouting(sessionId, provider, handoff, fence, {
+      stickyForTurn: true,
+      keepOtherFences: true
+    })
+  }
+}
+
+/** Reads the highest-fence live routing metadata remembered for `(sessionId, provider)`. */
+export function readLatestRememberedTurnRouting(
+  sessionId: string,
+  provider: string
+): Omit<PelagoMessageRoutingMeta, 'effort'> | undefined {
+  const prefix = `${sessionId}:`
+  let bestFence = -1
+  let bestMeta: Omit<PelagoMessageRoutingMeta, 'effort'> | undefined
+  for (const [key, entry] of activeTurnRouting) {
+    if (!key.startsWith(prefix) || entry.provider !== provider) {
+      continue
+    }
+    const fenceNum = Number(key.slice(prefix.length))
+    if (Number.isFinite(fenceNum) && fenceNum >= bestFence) {
+      bestFence = fenceNum
+      bestMeta = entry.meta
+    }
+  }
+  return bestMeta
 }
 
 /** Records the provider's actual executed/reported model for `(sessionId, fence)`. */

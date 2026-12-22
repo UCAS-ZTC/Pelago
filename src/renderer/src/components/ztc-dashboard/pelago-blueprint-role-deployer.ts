@@ -193,12 +193,18 @@ export async function deployBlueprintStarterRoles(params: {
   existingById: Map<string, PelagoDepartmentRecord>
   t: BlueprintTranslateFn
   isSameHost: () => boolean
-}): Promise<{ createdBotsCount: number; skippedBotsCount: number }> {
+}): Promise<{
+  createdBotsCount: number
+  skippedBotsCount: number
+  botIdByRoleId: Record<string, string>
+  liveBots: Bot[]
+}> {
   const specs = BLUEPRINT_STARTER_ROLES[params.blueprint.id] ?? []
-  if (specs.length === 0) {
-    return { createdBotsCount: 0, skippedBotsCount: 0 }
-  }
   const liveBots: Bot[] = [...params.serverBots]
+  const botIdByRoleId: Record<string, string> = {}
+  if (specs.length === 0) {
+    return { createdBotsCount: 0, skippedBotsCount: 0, botIdByRoleId, liveBots }
+  }
   const defaultAgent = await resolveStarterDefaultAgent(params.hostId)
   const botLanguage = resolvePelagoBotLanguage(params.t)
   let chiefBotId = findChiefBot(liveBots, { activeOnly: false })?.id ?? null
@@ -218,6 +224,7 @@ export async function deployBlueprintStarterRoles(params: {
       Boolean(spec.setAsDeptHead || (spec.role === 'chief' && spec.fallbackDeptId))
     const existing = findMatchingStarterBot(spec, resolvedDeptId, liveBots, params.t)
     if (existing) {
+      botIdByRoleId[spec.roleId] = existing.id
       if (shouldSetHead && resolvedDeptId && normalizeBotOrg(existing).role !== 'chief') {
         await backfillDepartmentHead(
           resolvedDeptId,
@@ -231,8 +238,16 @@ export async function deployBlueprintStarterRoles(params: {
       continue
     }
     const targetDept = resolvedDeptId ? params.existingById.get(resolvedDeptId) : undefined
+    const parentDept =
+      targetDept?.parentDeptId ? params.existingById.get(targetDept.parentDeptId) : undefined
     const managerBotId =
-      shouldSetHead && chiefBotId && targetDept && !targetDept.parentDeptId ? chiefBotId : null
+      role === 'chief'
+        ? null
+        : role === 'member' && targetDept?.headBotId
+          ? targetDept.headBotId
+          : shouldSetHead && parentDept?.headBotId
+            ? parentDept.headBotId
+            : chiefBotId
     const name = formatStarterName(params.t(spec.nameKey, spec.nameFallback))
     const title = formatStarterTitle(params.t(spec.titleKey, spec.titleFallback))
     const seed = {
@@ -253,6 +268,7 @@ export async function deployBlueprintStarterRoles(params: {
       seed
     })
     liveBots.push(created)
+    botIdByRoleId[spec.roleId] = created.id
     if (acceptedChief) {
       chiefBotId = created.id
     }
@@ -267,5 +283,5 @@ export async function deployBlueprintStarterRoles(params: {
       )
     }
   }
-  return { createdBotsCount, skippedBotsCount }
+  return { createdBotsCount, skippedBotsCount, botIdByRoleId, liveBots }
 }

@@ -1,8 +1,10 @@
 // Pure turn usage extraction & HTTP 429/rate-limit text classifiers for Pelago FinOps & Quota Failover.
 import type {
   AgentJournalMessageItem,
-  AgentJournalRenderItem
+  AgentJournalRenderItem,
+  AgentJournalTurnLifecycle
 } from '../../../shared/agent-session/journal/agent-session-journal-types'
+import type { PelagoTokenSource } from '../../../shared/ztc-bots/pelago-model-finops-types'
 import type { PelagoRoutableTier } from '../../../shared/ztc-bots/pelago-model-registry-schema'
 import { isSubagentProducerLinkage } from '../../native-chat/agent-session-wire/journal-ingress/pelago-assistant-message-attribution'
 
@@ -34,6 +36,88 @@ function messageBlockChars(body: AgentJournalMessageItem): number {
   return total
 }
 
+function boundedToolItemChars(item: AgentJournalRenderItem): { inChars: number; outChars: number } {
+  const rec = item.body as Record<string, unknown>
+  if (rec.kind !== 'tool' && rec.kind !== 'command' && rec.kind !== 'tool-call') {
+    return { inChars: 0, outChars: 0 }
+  }
+  let outChars = 0
+  let inChars = 0
+  if (typeof rec.command === 'string') {
+    outChars += Math.min(rec.command.length, 4_000)
+  }
+  if (typeof rec.input === 'string') {
+    outChars += Math.min(rec.input.length, 8_000)
+  } else if (rec.input && typeof rec.input === 'object') {
+    const byteLen = (rec.input as { byteLength?: unknown }).byteLength
+    if (typeof byteLen === 'number' && Number.isFinite(byteLen) && byteLen > 0) {
+      outChars += Math.min(Math.floor(byteLen), 16_000)
+    }
+  }
+  if (typeof rec.output === 'string') {
+    inChars += Math.min(rec.output.length, 24_000)
+  } else if (rec.output && typeof rec.output === 'object') {
+    const byteLen = (rec.output as { byteLength?: unknown }).byteLength
+    const head = (rec.output as { head?: unknown }).head
+    if (typeof byteLen === 'number' && Number.isFinite(byteLen) && byteLen > 0) {
+      inChars += Math.min(Math.floor(byteLen), 32_000)
+    } else if (typeof head === 'string') {
+      inChars += Math.min(head.length, 24_000)
+    }
+  }
+  return { inChars, outChars }
+}
+
+export function extractTurnContextUsageTokens(
+  turn: AgentJournalTurnLifecycle | null | undefined,
+  fallbackInputTokens: number,
+  fallbackOutputTokens: number
+): {
+  inputTokens: number
+  outputTokens: number
+  cacheReadTokens: number
+  cacheCreationTokens: number
+  tokenSource: PelagoTokenSource
+  tokensEstimated: boolean
+  reportedModel?: string
+} {
+  const used = turn?.contextUsage?.used
+  if (used?.kind === 'estimate') {
+    const u = used.usage
+    const total = u.inputTokens + u.outputTokens + u.cacheReadInputTokens + u.cacheCreationInputTokens
+    if (total > 0) {
+      return {
+        inputTokens: Math.max(0, Math.round(u.inputTokens)),
+        outputTokens: Math.max(0, Math.round(u.outputTokens)),
+        cacheReadTokens: Math.max(0, Math.round(u.cacheReadInputTokens)),
+        cacheCreationTokens: Math.max(0, Math.round(u.cacheCreationInputTokens)),
+        tokenSource: 'cli_context',
+        tokensEstimated: false
+      }
+    }
+  }
+  if (used?.kind === 'report' && Number.isFinite(used.usedTokens) && used.usedTokens > 0) {
+    const outTok = Math.max(0, Math.min(Math.round(used.usedTokens * 0.5), fallbackOutputTokens))
+    return {
+      inputTokens: Math.max(0, Math.round(used.usedTokens - outTok)),
+      outputTokens: outTok,
+      cacheReadTokens: 0,
+      cacheCreationTokens: 0,
+      tokenSource: 'cli_context',
+      tokensEstimated: true,
+      reportedModel: used.model
+    }
+  }
+  return {
+    inputTokens: fallbackInputTokens,
+    outputTokens: fallbackOutputTokens,
+    cacheReadTokens: 0,
+    cacheCreationTokens: 0,
+    tokenSource: fallbackInputTokens > 0 || fallbackOutputTokens > 0 ? 'char_estimate' : 'none',
+    tokensEstimated: true
+  }
+}
+
 export function extractTurnUsageStats(
   items: readonly AgentJournalRenderItem[],
   openerMessages: readonly AgentJournalRenderItem[]
@@ -44,6 +128,9 @@ export function extractTurnUsageStats(
   model?: string
   tier?: PelagoRoutableTier
   routingSource?: string
+  taskKind?: string
+  routingReason?: string
+  escalatedFromTier?: PelagoRoutableTier
 } {
   let inputChars = 0
   let outputChars = 0
@@ -51,13 +138,22 @@ export function extractTurnUsageStats(
   let model: string | undefined
   let tier: PelagoRoutableTier | undefined
   let routingSource: string | undefined
+  let taskKind: string | undefined
+  let routingReason: string | undefined
+  let escalatedFromTier: PelagoRoutableTier | undefined
   const seenIds = new Set<string>()
   for (const item of [...openerMessages, ...items]) {
     if (seenIds.has(item.itemId)) {
       continue
     }
     seenIds.add(item.itemId)
-    if (item.body.kind !== 'message' || isSubagentProducerLinkage(item)) {
+    if (isSubagentProducerLinkage(item)) {
+      continue
+    }
+    if (item.body.kind !== 'message') {
+      const toolChars = boundedToolItemChars(item)
+      inputChars += toolChars.inChars
+      outputChars += toolChars.outChars
       continue
     }
     if (item.body.role === 'user') {
@@ -76,7 +172,26 @@ export function extractTurnUsageStats(
       if (item.body.pelagoRouting?.source) {
         routingSource = item.body.pelagoRouting.source
       }
+      if (item.body.pelagoRouting?.taskKind) {
+        taskKind = item.body.pelagoRouting.taskKind
+      }
+      if (item.body.pelagoRouting?.reason) {
+        routingReason = item.body.pelagoRouting.reason
+      }
+      if (isRoutableTier(item.body.pelagoRouting?.escalatedFromTier)) {
+        escalatedFromTier = item.body.pelagoRouting.escalatedFromTier
+      }
     }
   }
-  return { inputChars, outputChars, provider, model, tier, routingSource }
+  return {
+    inputChars,
+    outputChars,
+    provider,
+    model,
+    tier,
+    routingSource,
+    taskKind,
+    routingReason,
+    escalatedFromTier
+  }
 }

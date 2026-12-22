@@ -36,8 +36,8 @@ const POLICY_OPTIONS: readonly PolicyOption[] = [
     titleFallback: 'Balanced Governance',
     descKey: 'ztc.org.policy.balancedDesc',
     descFallback:
-      'Chief updates Shared Hub, non-shell event rules, and subordinates immediately with 1-click audit rollback. Shell commands & auto-creating bots queue for approval.',
-    icon: <ShieldCheck className="size-4 text-primary" />
+      'Normal shared files, isolated branch work, and routine org updates run immediately under {{label}} with real snapshot rollback. File deletes, arbitrary shell commands, external MCP tools & employee creation queue for approval.',
+    icon: <ShieldCheck className="size-4 shrink-0 text-primary" aria-hidden />
   },
   {
     id: 'autonomous',
@@ -47,8 +47,8 @@ const POLICY_OPTIONS: readonly PolicyOption[] = [
     titleFallback: 'Autonomous Chief',
     descKey: 'ztc.org.policy.autonomousDesc',
     descFallback:
-      'Chief may configure all rules (including shell commands) and create subordinates directly. Still enforces owner provenance & full audit rollback.',
-    icon: <ShieldAlert className="size-4 text-ztc-chart-3" />
+      'Employees execute file, branch, and rule actions freely within budget & path guardrails. Still enforces owner provenance & real file/branch audit rollback.',
+    icon: <ShieldAlert className="size-4 shrink-0 text-ztc-chart-3" aria-hidden />
   },
   {
     id: 'approval',
@@ -58,8 +58,8 @@ const POLICY_OPTIONS: readonly PolicyOption[] = [
     titleFallback: 'Owner Approval First',
     descKey: 'ztc.org.policy.approvalDesc',
     descFallback:
-      'Every global Shared Hub, Event Rule, or org change proposed by bots waits in the approval queue until you approve with 1 click.',
-    icon: <Shield className="size-4 text-ztc-chart-2" />
+      'Every mutating file write/delete, non-readonly terminal command, external MCP tool, branch commit, and global org edit pauses in the approval inbox (Desktop & IM) until you approve.',
+    icon: <Shield className="size-4 shrink-0 text-ztc-chart-2" aria-hidden />
   }
 ]
 
@@ -237,7 +237,7 @@ export function PelagoGovernancePolicyCard({
           <div className="grid grid-cols-1 gap-2 border-t border-border/60 pt-2.5 @[40rem]:grid-cols-2">
             <div className="flex items-center justify-between gap-3 rounded-md border border-border/60 bg-muted/15 px-3 py-2">
               <div className="flex items-start gap-2">
-                <Users className="mt-0.5 size-3.5 shrink-0 text-primary" />
+                <Users className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden />
                 <div>
                   <Label htmlFor="pelago-gov-triage" variant="control">
                     {t(
@@ -279,7 +279,7 @@ export function PelagoGovernancePolicyCard({
 
             <div className="flex items-center justify-between gap-3 rounded-md border border-border/60 bg-muted/15 px-3 py-2">
               <div className="flex items-start gap-2">
-                <Timer className="mt-0.5 size-3.5 shrink-0 text-ztc-chart-3" />
+                <Timer className="mt-0.5 size-3.5 shrink-0 text-ztc-chart-3" aria-hidden />
                 <div>
                   <Label htmlFor="pelago-gov-timeout" variant="control">
                     {t('ztc.org.supervision.timeoutTitle', 'Zero-Token Stall Watchdog (min)')}

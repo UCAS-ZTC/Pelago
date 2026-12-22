@@ -1,6 +1,6 @@
-// Confirmation & preview dialog for deploying a Company Blueprint with unchecked-by-default starter roles.
+// Confirmation & preview dialog for deploying a Company Blueprint with ready-to-run starter roles and workflows.
 import { useId } from 'react'
-import { Check, Loader2, Users } from 'lucide-react'
+import { Check, Loader2, Users, Workflow } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -17,6 +17,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import type { Bot } from '../../../../shared/bot-types'
 import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
 import { findChiefBot } from '../../../../shared/ztc-bots/pelago-org-tree'
+import { BLUEPRINT_STARTER_PIPELINES } from './pelago-blueprint-starter-pipelines'
 import { BLUEPRINT_STARTER_ROLES } from './pelago-blueprint-starter-roles'
 import { isStarterRoleAlreadyPresent } from './pelago-company-blueprint-runner'
 import type { PelagoCompanyBlueprint } from './pelago-company-blueprints'
@@ -26,11 +27,13 @@ export function PelagoBlueprintDeployDialog({
   departments,
   bots,
   includeStarterRoles,
+  includeStarterPipelines = true,
   busy,
   offline,
   chiefLabel,
   leadLabel,
   onIncludeStarterRolesChange,
+  onIncludeStarterPipelinesChange,
   onClose,
   onConfirm
 }: {
@@ -38,17 +41,21 @@ export function PelagoBlueprintDeployDialog({
   departments: readonly PelagoDepartmentRecord[]
   bots: readonly Bot[]
   includeStarterRoles: boolean
+  includeStarterPipelines?: boolean
   busy: boolean
   offline?: boolean
   chiefLabel: string
   leadLabel: string
   onIncludeStarterRolesChange: (checked: boolean) => void
+  onIncludeStarterPipelinesChange?: (checked: boolean) => void
   onClose: () => void
   onConfirm: () => void
 }): React.JSX.Element {
   const t = useTranslate()
   const checkboxId = useId()
+  const pipelinesCheckboxId = useId()
   const roles = blueprint ? (BLUEPRINT_STARTER_ROLES[blueprint.id] ?? []) : []
+  const starterPipelines = blueprint ? (BLUEPRINT_STARTER_PIPELINES[blueprint.id] ?? []) : []
   const deptNameById = new Map(
     blueprint?.departments.map((d) => [d.deptId, t(d.nameKey, d.nameFallback)]) ?? []
   )
@@ -189,6 +196,59 @@ export function PelagoBlueprintDeployDialog({
                 </div>
               ) : null}
             </div>
+
+            {starterPipelines.length > 0 && onIncludeStarterPipelinesChange ? (
+              <div className="rounded-lg border border-border bg-muted/20 p-3">
+                <div className="flex items-start gap-2.5">
+                  <Checkbox
+                    id={pipelinesCheckboxId}
+                    className="mt-0.5"
+                    checked={includeStarterPipelines}
+                    disabled={busy}
+                    onCheckedChange={(checked) =>
+                      onIncludeStarterPipelinesChange(checked === true)
+                    }
+                  />
+                  <div className="space-y-0.5">
+                    <Label htmlFor={pipelinesCheckboxId} variant="control">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Workflow className="size-3.5 text-muted-foreground" aria-hidden />
+                        <span>
+                          {t(
+                            'pelago.blueprints.includePipelinesLabel',
+                            'Also install {{count}} ready-to-run starter workflow(s)',
+                            { count: starterPipelines.length }
+                          )}
+                        </span>
+                      </span>
+                    </Label>
+                    <p className="text-2xs text-muted-foreground">
+                      {t(
+                        'pelago.blueprints.includePipelinesHint',
+                        'Pre-wired with sensible defaults so you can try them in one click from Briefing right away.'
+                      )}
+                    </p>
+                  </div>
+                </div>
+                {includeStarterPipelines ? (
+                  <div className="mt-2.5 space-y-1.5 border-t border-border/70 pt-2.5">
+                    {starterPipelines.map((pipe) => (
+                      <div
+                        key={pipe.pipelineId}
+                        className="rounded-md border border-border/70 bg-background/80 px-2.5 py-1.5 text-2xs"
+                      >
+                        <div className="font-medium text-foreground">
+                          {t(pipe.nameKey, pipe.nameFallback)}
+                        </div>
+                        <p className="text-3xs text-muted-foreground">
+                          {t(pipe.descKey, pipe.descFallback)}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
           </div>
         ) : null}
 

@@ -1272,6 +1272,7 @@ import {
   PelagoModelSetOverrideParams,
   PelagoModelsCatalogParams
 } from '../ztc-bots/pelago-model-routing-rpc-params'
+import { PelagoDigestGenerateParams } from '../ztc-bots/pelago-operating-digest-rpc'
 import {
   PelagoBotCreateParams,
   ZtcSharedSkillsExportParams,
@@ -1309,6 +1310,7 @@ import {
   ZtcSharedEmptyParams,
   ZtcSharedGetParams,
   ZtcSharedMemoryAddParams,
+  ZtcSharedMemoryConsolidateParams,
   ZtcSharedMemoryEditParams,
   ZtcSharedMemoryForgetParams,
   ZtcSharedMemorySearchParams,
@@ -1655,6 +1657,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.share.view': BotSharePartView,
   'bots.shared.get': ZtcSharedGetParams,
   'bots.shared.memory.add': ZtcSharedMemoryAddParams,
+  'bots.shared.memory.consolidate': ZtcSharedMemoryConsolidateParams,
   'bots.shared.memory.edit': ZtcSharedMemoryEditParams,
   'bots.shared.memory.forget': ZtcSharedMemoryForgetParams,
   'bots.shared.memory.history': ZtcSharedEmptyParams,
@@ -2393,6 +2396,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'pelago.artifacts.previewOffice': PelagoArtifactPreviewOfficeParams,
   'pelago.artifacts.remove': PelagoArtifactRemoveParams,
   'pelago.artifacts.verify': PelagoArtifactVerifyParams,
+  'pelago.digest.generate': PelagoDigestGenerateParams,
   'pelago.im.reconnect': PelagoImReconnectParams,
   'pelago.im.revokePairing': PelagoImRevokePairingParams,
   'pelago.im.sendBriefing': PelagoImSendBriefingParams,

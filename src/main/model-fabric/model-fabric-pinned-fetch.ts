@@ -248,13 +248,20 @@ export function createGuardedUpstreamFetch(
         : timeoutCtrl.signal
       let response: Response
       try {
-        response = await activeProxyFetch(precheck.url.toString(), {
+        const init: RequestInit = {
           method: input.method,
           headers: input.headers,
           body: input.body ? Buffer.from(input.body) : undefined,
           redirect: 'manual',
           signal
-        })
+        }
+        response =
+          activeProxyFetch === defaultEnvProxyFetch
+            ? await defaultEnvProxyFetch(precheck.url.toString(), {
+                ...init,
+                connectTimeoutMs: timeoutMs
+              })
+            : await activeProxyFetch(precheck.url.toString(), init)
       } finally {
         clearTimeout(timer)
       }

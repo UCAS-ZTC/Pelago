@@ -10,6 +10,7 @@ import type { ZtcCardsRuntimeTarget } from './ztc-cards-client'
 export type PelagoBotLanguage = 'zh' | 'zh-Hant' | 'en'
 
 let deployStarterRoles = true
+let deployStarterPipelines = true
 const listeners = new Set<() => void>()
 
 export function getPelagoBlueprintStarterRoles(): boolean {
@@ -26,6 +27,20 @@ export function setPelagoBlueprintStarterRoles(next: boolean): void {
   }
 }
 
+export function getPelagoBlueprintStarterPipelines(): boolean {
+  return deployStarterPipelines
+}
+
+export function setPelagoBlueprintStarterPipelines(next: boolean): void {
+  if (deployStarterPipelines === next) {
+    return
+  }
+  deployStarterPipelines = next
+  for (const listener of listeners) {
+    listener()
+  }
+}
+
 function subscribeStarterRoles(listener: () => void): () => void {
   listeners.add(listener)
   return () => {
@@ -35,6 +50,10 @@ function subscribeStarterRoles(listener: () => void): () => void {
 
 export function usePelagoBlueprintStarterRoles(): boolean {
   return useSyncExternalStore(subscribeStarterRoles, getPelagoBlueprintStarterRoles, () => true)
+}
+
+export function usePelagoBlueprintStarterPipelines(): boolean {
+  return useSyncExternalStore(subscribeStarterRoles, getPelagoBlueprintStarterPipelines, () => true)
 }
 
 /** Resolves the botLanguage (`zh` | `zh-Hant` | `en`) matching the active Pelago UI language. */

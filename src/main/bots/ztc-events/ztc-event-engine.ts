@@ -43,7 +43,18 @@ export class ZtcEventEngine {
     { result: Record<string, unknown>; recordedAt: number; consumedBy: Set<string> }
   >({ maxEntries: 512 })
   private readonly eventListeners = new Set<(event: ZtcEventEnvelope) => void>()
+  private readonly pendingEarlyAsyncOutcomes = new Map<
+    string,
+    {
+      ruleId: string
+      status: 'ok' | 'failed' | 'canceled'
+      error: string | null
+      finishedAt: number
+    }
+  >()
   private emitCount = 0
+  private guardsHydratedForStore: ZtcEventsRemote | null = null
+  private guardsHydrating: Promise<void> | null = null
 
   constructor(private readonly deps: ZtcEventEngineDeps) {}
 
@@ -61,6 +72,115 @@ export class ZtcEventEngine {
     this.cooldowns.clear()
     this.seenCorrelationKeys.clear()
     this.explicitReturns.clear()
+    this.guardsHydratedForStore = null
+    this.guardsHydrating = null
+  }
+
+  private async ensureGuardsHydrated(store: ZtcEventsRemote, now: number): Promise<void> {
+    if (this.guardsHydratedForStore === store) {
+      return
+    }
+    if (this.guardsHydrating) {
+      await this.guardsHydrating
+      if (this.guardsHydratedForStore === store) {
+        return
+      }
+    }
+    if (typeof store.listActiveGuards !== 'function') {
+      this.guardsHydratedForStore = store
+      return
+    }
+    this.guardsHydrating = (async () => {
+      try {
+        const active = await store.listActiveGuards(now)
+        // Hydrate oldest-first so newest entries stay hot in the BoundedMap LRU, and never overwrite a newer in-memory timestamp.
+        for (let i = active.length - 1; i >= 0; i -= 1) {
+          const item = active[i]!
+          if (item.guardKind === 'cooldown') {
+            const prev = this.cooldowns.get(item.guardKey)
+            if (prev === undefined || item.updatedAt > prev) {
+              this.cooldowns.set(item.guardKey, item.updatedAt)
+            }
+          } else {
+            const prev = this.seenCorrelationKeys.get(item.guardKey)
+            if (prev === undefined || item.updatedAt > prev) {
+              this.seenCorrelationKeys.set(item.guardKey, item.updatedAt)
+            }
+          }
+        }
+        this.guardsHydratedForStore = store
+      } catch {
+        // Non-fatal; continue with in-memory guards.
+      } finally {
+        this.guardsHydrating = null
+      }
+    })()
+    await this.guardsHydrating
+  }
+
+  /** Records the settled outcome of an asynchronously launched event-triggered pipeline into the rule's circuit breaker & trace. */
+  async recordAsyncRuleOutcome(input: {
+    ruleId: string
+    dispatchId?: string | null
+    ok: boolean
+    status?: 'ok' | 'failed' | 'canceled'
+    error?: string | null
+    finishedAt?: number
+  }): Promise<ZtcEventRule | null> {
+    const store = this.deps.store()
+    const ts = input.finishedAt ?? Date.now()
+    const resolvedStatus: 'ok' | 'failed' | 'canceled' =
+      input.status ?? (input.ok ? 'ok' : 'failed')
+    if (input.dispatchId && typeof store.updateDispatchAsyncOutcome === 'function') {
+      const res = await store
+        .updateDispatchAsyncOutcome(input.dispatchId, resolvedStatus, input.error ?? null, ts)
+        .catch(() => null)
+      if (res) {
+        if (!res.found) {
+          // Fast-failure race: pipeline settled before emit() finished appendDispatch(). Buffer & apply immediately after appendDispatch().
+          if (this.pendingEarlyAsyncOutcomes.size >= 500) {
+            const oldest = this.pendingEarlyAsyncOutcomes.keys().next().value
+            if (oldest !== undefined) {
+              this.pendingEarlyAsyncOutcomes.delete(oldest)
+            }
+          }
+          this.pendingEarlyAsyncOutcomes.set(input.dispatchId, {
+            ruleId: input.ruleId,
+            status: resolvedStatus,
+            error: input.error ?? null,
+            finishedAt: ts
+          })
+          return null
+        }
+        if (res.alreadySettled) {
+          return null
+        }
+        if (resolvedStatus === 'canceled' && !res.anyFailed) {
+          this.deps.notifyChanged()
+          return null
+        }
+        if (res.allDispatchesSettled === false) {
+          this.deps.notifyChanged()
+          return null
+        }
+        const aggregateOk = res.anyFailed === true ? false : resolvedStatus === 'ok'
+        const updated = await store.recordRuleOutcome(input.ruleId, aggregateOk, ts, {
+          fromAsync: true,
+          ...(typeof res.startedAt === 'number' ? { minStartedAt: res.startedAt } : {})
+        })
+        this.deps.notifyChanged()
+        return updated
+      }
+    }
+    if (resolvedStatus === 'canceled') {
+      this.deps.notifyChanged()
+      return null
+    }
+    const updated = await store.recordRuleOutcome(input.ruleId, resolvedStatus === 'ok', ts, {
+      fromAsync: true
+    })
+    this.deps.notifyChanged()
+    return updated
   }
 
   private buildEnvelope(input: ZtcEventEmitInput): ZtcEventEnvelope {
@@ -166,6 +286,17 @@ export class ZtcEventEngine {
   async deleteRule(id: string): Promise<boolean> {
     const removed = await this.deps.store().deleteRule(id)
     if (removed) {
+      const prefix = `${id}\u001f`
+      for (const key of Array.from(this.cooldowns.keys())) {
+        if (key.startsWith(prefix)) {
+          this.cooldowns.delete(key)
+        }
+      }
+      for (const key of Array.from(this.seenCorrelationKeys.keys())) {
+        if (key.startsWith(prefix)) {
+          this.seenCorrelationKeys.delete(key)
+        }
+      }
       this.deps.notifyChanged()
     }
     return removed
@@ -215,6 +346,7 @@ export class ZtcEventEngine {
     const envelope = this.buildEnvelope(input)
     const { occurredAt: now, depth } = envelope
     const store = this.deps.store()
+    await this.ensureGuardsHydrated(store, now)
     await store.appendEvent(envelope)
     this.notifyEventListeners(envelope)
     const dispatches: ZtcEventDispatchRecord[] = []
@@ -253,7 +385,7 @@ export class ZtcEventEngine {
       if (matchedRoutes.length === 0) {
         continue
       }
-      const guardReason = this.checkRuleGuards(rule, envelope, now)
+      const guardReason = await this.checkRuleGuards(rule, envelope, now, store)
       if (guardReason) {
         const skipped = this.guardDispatch(envelope, rule.id, rule.name, guardReason)
         await store.appendDispatch(skipped)
@@ -262,15 +394,43 @@ export class ZtcEventEngine {
       }
       const toRun = rule.matchMode === 'first' ? matchedRoutes.slice(0, 1) : matchedRoutes
       let failedAny = false
+      let hasPendingAsync = false
+      const earlyOutcomesToReplay: {
+        dispatchId: string
+        ruleId: string
+        status: 'ok' | 'failed' | 'canceled'
+        error: string | null
+        finishedAt: number
+      }[] = []
       for (const route of toRun) {
         const dispatch = await executeZtcEventRoute(executorDeps, rule, route, envelope)
         await store.appendDispatch(dispatch)
         dispatches.push(dispatch)
         if (dispatch.status === 'failed') {
           failedAny = true
+        } else if (dispatch.metadata?.asyncPending === true) {
+          hasPendingAsync = true
+          const early = this.pendingEarlyAsyncOutcomes.get(dispatch.dispatchId)
+          if (early) {
+            this.pendingEarlyAsyncOutcomes.delete(dispatch.dispatchId)
+            earlyOutcomesToReplay.push({ dispatchId: dispatch.dispatchId, ...early })
+          }
         }
       }
-      await store.recordRuleOutcome(rule.id, !failedAny, Date.now())
+      if (!hasPendingAsync) {
+        await store.recordRuleOutcome(rule.id, !failedAny, Date.now())
+      } else {
+        for (const early of earlyOutcomesToReplay) {
+          await this.recordAsyncRuleOutcome({
+            ruleId: early.ruleId,
+            dispatchId: early.dispatchId,
+            ok: early.status === 'ok',
+            status: early.status,
+            error: early.error,
+            finishedAt: early.finishedAt
+          })
+        }
+      }
     }
 
     this.emitCount += 1
@@ -281,25 +441,48 @@ export class ZtcEventEngine {
     return { event: envelope, dispatches }
   }
 
-  private checkRuleGuards(rule: ZtcEventRule, event: ZtcEventEnvelope, now: number): string | null {
+  private async checkRuleGuards(
+    rule: ZtcEventRule,
+    event: ZtcEventEnvelope,
+    now: number,
+    store: ZtcEventsRemote
+  ): Promise<string | null> {
     const cap = Math.min(rule.maxDepth, ZTC_EVENT_HARD_MAX_DEPTH)
     if (event.depth >= cap) {
       return `max_depth_exceeded (${event.depth} >= ${cap})`
     }
     const subjectKey = event.subject ?? '*'
-    const cycleKey = `${rule.id}\0${event.correlationId}\0${event.type}\0${subjectKey}`
-    if (this.seenCorrelationKeys.has(cycleKey)) {
-      return 'cycle_detected'
+    const sep = '\u001f'
+    const correlationTtlMs = 24 * 60 * 60 * 1000
+    const cycleKey = `${rule.id}${sep}${event.correlationId}${sep}${event.type}${sep}${subjectKey}`
+    const seenAt = this.seenCorrelationKeys.get(cycleKey)
+    if (seenAt !== undefined) {
+      if (now - seenAt < correlationTtlMs) {
+        return 'cycle_detected'
+      }
+      this.seenCorrelationKeys.delete(cycleKey)
     }
+    let cdKey: string | null = null
     if (rule.cooldownMs > 0) {
-      const cdKey = `${rule.id}\0${event.type}\0${subjectKey}`
+      cdKey = `${rule.id}${sep}${event.type}${sep}${subjectKey}`
       const last = this.cooldowns.get(cdKey)
       if (last !== undefined && now - last < rule.cooldownMs) {
         return `cooldown_active (${rule.cooldownMs}ms)`
       }
+      // Record BOTH guards synchronously before awaiting SQLite so concurrent emits cannot slip through the await window.
       this.cooldowns.set(cdKey, now)
     }
     this.seenCorrelationKeys.set(cycleKey, now)
+    if (typeof store.upsertGuard === 'function') {
+      if (cdKey) {
+        await store
+          .upsertGuard('cooldown', cdKey, rule.id, now + rule.cooldownMs, now)
+          .catch(() => undefined)
+      }
+      await store
+        .upsertGuard('correlation', cycleKey, rule.id, now + correlationTtlMs, now)
+        .catch(() => undefined)
+    }
     return null
   }
 

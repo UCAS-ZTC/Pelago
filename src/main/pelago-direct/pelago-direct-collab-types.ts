@@ -1,8 +1,12 @@
 // Typed host-side service bridge contract for Pelago Direct's structured native collaboration tools.
 import type { PelagoDelegationNotifyPolicy } from '../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
-import type { PelagoRoutableTier } from '../../shared/ztc-bots/pelago-model-registry-schema'
+import type {
+  PelagoModelSpecialty,
+  PelagoRoutableTier
+} from '../../shared/ztc-bots/pelago-model-registry-schema'
 import type { ZtcCardStatus } from '../../shared/ztc-cards/ztc-card-types'
+import type { PelagoDirectExecutionGovernanceBridge } from './pelago-direct-exec-governance'
 
 export type PelagoDirectCollabCaller = {
   sessionId: string
@@ -18,6 +22,7 @@ export type PelagoDirectCollabMetricInput = {
 
 export type PelagoDirectCollabServices = {
   readGovernancePolicy: () => Promise<PelagoGovernancePolicy>
+  executionGovernance?: PelagoDirectExecutionGovernanceBridge
   isOwnerActingTurn?: (sessionId: string) => Promise<boolean>
   isActiveIsolatedPipelineSession?: (sessionId: string) => boolean
   hasActivePipelineSession?: (sessionId: string) => boolean
@@ -39,7 +44,8 @@ export type PelagoDirectCollabServices = {
       parentDelegationId?: string
       notifyPolicy?: PelagoDelegationNotifyPolicy
       tier?: PelagoRoutableTier
-      specialty?: string
+      specialty?: PelagoModelSpecialty
+      taskKind?: 'delegation_code' | 'delegation_general'
       timeoutMinutes?: number
     }
   ) => Promise<Record<string, unknown>>

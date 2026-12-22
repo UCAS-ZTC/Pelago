@@ -185,6 +185,7 @@ export async function openInProcessUpstream(
           ...keyOpts,
           approxInputTokens,
           skipPaceWait: waitedForPace || hasMoreTargets,
+          ...(stream ? {} : { connectTimeoutMs: 120_000 }),
           fetchUpstream: deps.fetchUpstream,
           onLearnedAuthHeader: (mode) =>
             deps.store.recordLearnedAuthHeader(provider.id, mode, {

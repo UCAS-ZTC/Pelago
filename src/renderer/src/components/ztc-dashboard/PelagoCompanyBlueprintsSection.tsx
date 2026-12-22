@@ -69,13 +69,15 @@ export function PelagoCompanyBlueprintsSection({
     () => activeDeployByHost.get(hostId) ?? null
   )
   const [confirmBp, setConfirmBp] = useState<PelagoCompanyBlueprint | null>(null)
-  const [includeStarterRoles, setIncludeStarterRoles] = useState(false)
+  const [includeStarterRoles, setIncludeStarterRoles] = useState(true)
+  const [includeStarterPipelines, setIncludeStarterPipelines] = useState(true)
   const [prevHostId, setPrevHostId] = useState(hostId)
   if (prevHostId !== hostId) {
     setPrevHostId(hostId)
     setBusyId(activeDeployByHost.get(hostId) ?? null)
     setConfirmBp(null)
-    setIncludeStarterRoles(false)
+    setIncludeStarterRoles(true)
+    setIncludeStarterPipelines(true)
   }
   const hostIdRef = useRef(hostId)
   const mountedRef = useRef(true)
@@ -97,7 +99,11 @@ export function PelagoCompanyBlueprintsSection({
     }
   }, [])
 
-  const handleDeploy = async (bp: PelagoCompanyBlueprint, createStarterRoles: boolean) => {
+  const handleDeploy = async (
+    bp: PelagoCompanyBlueprint,
+    createStarterRoles: boolean,
+    createStarterPipelines: boolean
+  ) => {
     const startedHost = hostId
     if (activeDeployByHost.has(startedHost) || !orgReady || offline) {
       return
@@ -108,54 +114,65 @@ export function PelagoCompanyBlueprintsSection({
     await runWithFinally(
       async () => {
         try {
-          const { createdCount, skippedCount, createdBotsCount } =
+          const { createdCount, skippedCount, createdBotsCount, createdPipelinesCount } =
             await applyPelagoCompanyBlueprint(bp, target, t, isSameHost, {
               createStarterRoles,
+              createStarterPipelines,
               hostId: startedHost
             })
           if (!isSameHost()) {
             return
           }
           setConfirmBp(null)
-          setIncludeStarterRoles(false)
-          if (createdCount > 0 || createdBotsCount > 0) {
+          setIncludeStarterRoles(true)
+          setIncludeStarterPipelines(true)
+          if (createdCount > 0 || createdBotsCount > 0 || createdPipelinesCount > 0) {
             await onOrgChanged()
             toast.success(
-              createdBotsCount > 0 && createdCount === 0
+              createdPipelinesCount > 0 && createdCount === 0 && createdBotsCount === 0
                 ? t(
-                    'pelago.blueprints.appliedRolesOnly',
-                    'Created {{bots}} starter employee(s) ({{unit}} already existed).',
-                    { bots: createdBotsCount, unit: terms.departmentLabel }
+                    'pelago.blueprints.appliedPipelinesOnly',
+                    'Installed {{pipelines}} starter workflow(s). Try them in one click from Briefing.',
+                    { pipelines: createdPipelinesCount }
                   )
-                : createdBotsCount > 0
+                : createdPipelinesCount > 0 && createdCount > 0 && createdBotsCount > 0
                   ? t(
-                      'pelago.blueprints.appliedWithRoles',
-                      'Deployed {{depts}} {{unit}}(s) and {{bots}} starter employee(s).',
+                      'pelago.blueprints.appliedFull',
+                      'Deployed {{depts}} {{unit}}(s), {{bots}} employee(s), and {{pipelines}} starter workflow(s). Try them from Briefing.',
                       {
                         depts: createdCount,
                         bots: createdBotsCount,
+                        pipelines: createdPipelinesCount,
                         unit: terms.departmentLabel
                       }
                     )
-                  : skippedCount > 0
+                  : createdBotsCount > 0 && createdCount === 0
                     ? t(
-                        'ztc.blueprints.appliedPartial',
-                        'Created {{created}} {{unit}}(s) ({{skipped}} already existed).',
-                        {
-                          created: createdCount,
-                          skipped: skippedCount,
-                          unit: terms.departmentLabel
-                        }
+                        'pelago.blueprints.appliedRolesOnly',
+                        'Created {{bots}} starter employee(s) ({{unit}} already existed).',
+                        { bots: createdBotsCount, unit: terms.departmentLabel }
                       )
-                    : t(
-                        'ztc.blueprints.appliedAll',
-                        'Deployed "{{name}}" ({{created}} {{unit}} created). Assign bots on the Org Chart.',
-                        {
-                          name: t(bp.titleKey, bp.titleFallback),
-                          created: createdCount,
-                          unit: terms.departmentLabel
-                        }
-                      )
+                    : createdBotsCount > 0
+                      ? t(
+                          'pelago.blueprints.appliedWithRoles',
+                          'Deployed {{depts}} {{unit}}(s) and {{bots}} starter employee(s).',
+                          { depts: createdCount, bots: createdBotsCount, unit: terms.departmentLabel }
+                        )
+                      : skippedCount > 0
+                        ? t(
+                            'ztc.blueprints.appliedPartial',
+                            'Created {{created}} {{unit}}(s) ({{skipped}} already existed).',
+                            { created: createdCount, skipped: skippedCount, unit: terms.departmentLabel }
+                          )
+                        : t(
+                            'ztc.blueprints.appliedAll',
+                            'Deployed "{{name}}" ({{created}} {{unit}} created). Assign bots on the Org Chart.',
+                            {
+                              name: t(bp.titleKey, bp.titleFallback),
+                              created: createdCount,
+                              unit: terms.departmentLabel
+                            }
+                          )
             )
           } else {
             toast.success(
@@ -269,7 +286,8 @@ export function PelagoCompanyBlueprintsSection({
                     variant={deployed ? 'ghost' : 'secondary'}
                     disabled={offline || !orgReady || busyId !== null}
                     onClick={() => {
-                      setIncludeStarterRoles(false)
+                      setIncludeStarterRoles(true)
+                      setIncludeStarterPipelines(true)
                       setConfirmBp(bp)
                     }}
                   >
@@ -301,18 +319,21 @@ export function PelagoCompanyBlueprintsSection({
         departments={departments}
         bots={bots}
         includeStarterRoles={includeStarterRoles}
+        includeStarterPipelines={includeStarterPipelines}
         busy={busyId !== null}
         offline={offline}
         chiefLabel={terms.chiefLabel}
         leadLabel={terms.leadLabel}
         onIncludeStarterRolesChange={setIncludeStarterRoles}
+        onIncludeStarterPipelinesChange={setIncludeStarterPipelines}
         onClose={() => {
           setConfirmBp(null)
-          setIncludeStarterRoles(false)
+          setIncludeStarterRoles(true)
+          setIncludeStarterPipelines(true)
         }}
         onConfirm={() => {
           if (confirmBp) {
-            void handleDeploy(confirmBp, includeStarterRoles)
+            void handleDeploy(confirmBp, includeStarterRoles, includeStarterPipelines)
           }
         }}
       />

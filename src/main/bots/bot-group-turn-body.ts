@@ -46,7 +46,7 @@ function safeQuotedHistoryBlock(context: string): string {
   return fenceQuotedText(escaped)
 }
 
-function isUntrustedRootPost(original: BotGroupMessage): boolean {
+export function isUntrustedRootPost(original: BotGroupMessage): boolean {
   return Boolean(
     original.fromItems ||
       original.fromReports ||

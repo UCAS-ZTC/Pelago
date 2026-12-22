@@ -14,11 +14,11 @@ import { PelagoDepartmentEfficiencyCard } from './PelagoDepartmentEfficiencyCard
 import { PelagoModelFinopsCard } from './PelagoModelFinopsCard'
 import { PelagoProposalsAndAuditCard } from './PelagoProposalsAndAuditCard'
 import type { PelagoOrgRpcTarget, PelagoOrgStateSnapshot } from './pelago-org-client'
+import { formatTransparentFinopsHeadline } from './pelago-finops-display'
 import {
   computeFinopsTierShares,
   computeNormalizedBarWidths,
   FINOPS_TIER_FILL,
-  formatFinopsUsd,
   usePelagoFinopsPreview
 } from './use-pelago-finops-preview'
 
@@ -79,13 +79,17 @@ export function PelagoOrgOpsDock({
     hostId,
     target,
     offline: hostOffline || providedFinops !== undefined,
+    scope: 'company',
     refreshSeq,
     windowDays: 7
   })
   const finops = providedFinops !== undefined ? providedFinops : fetchedFinops
   const tierShares = useMemo(() => (finops ? computeFinopsTierShares(finops) : []), [finops])
   const barSegments = useMemo(() => computeNormalizedBarWidths(tierShares), [tierShares])
-  const totalSpend = finops ? finops.measuredCostUsd + finops.estimatedCostUsd : 0
+  const finopsCompactLine = useMemo(
+    () => (finops ? formatTransparentFinopsHeadline(finops, t).compactLine : '$0.00'),
+    [finops, t]
+  )
   const savingsPct =
     finops && Number.isFinite(finops.estimatedSavingsPercent) && finops.estimatedSavingsPercent > 0
       ? Math.round(finops.estimatedSavingsPercent)
@@ -232,7 +236,7 @@ export function PelagoOrgOpsDock({
                 <span className="flex items-center justify-between gap-2">
                   <span className="text-2xs text-muted-foreground tabular-nums">
                     {t('ztc.org.dock.finopsSubtitle', '{{spend}} (7d) · {{calls}} calls', {
-                      spend: formatFinopsUsd(totalSpend),
+                      spend: finopsCompactLine,
                       calls: finops.totalCalls
                     })}
                   </span>

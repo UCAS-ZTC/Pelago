@@ -1,7 +1,9 @@
 // Argument parser and executor for Pelago Direct's 11 structured native collaboration tools.
 import type { PelagoDelegationNotifyPolicy } from '../../shared/ztc-bots/pelago-delegation-contract'
 import {
+  PELAGO_MODEL_SPECIALTIES,
   PELAGO_ROUTABLE_TIERS,
+  type PelagoModelSpecialty,
   type PelagoRoutableTier
 } from '../../shared/ztc-bots/pelago-model-registry-schema'
 import type { ZtcCardStatus } from '../../shared/ztc-cards/ztc-card-types'
@@ -182,7 +184,11 @@ export async function executeDirectCollabTool(
             'fail_fast_cancel'
           ]),
           tier: optEnum<PelagoRoutableTier>(args, 'tier', PELAGO_ROUTABLE_TIERS),
-          specialty: optBoundedStr(args, 'specialty', 80),
+          specialty: optEnum<PelagoModelSpecialty>(args, 'specialty', PELAGO_MODEL_SPECIALTIES),
+          taskKind: optEnum<'delegation_code' | 'delegation_general'>(args, 'task_kind', [
+            'delegation_code',
+            'delegation_general'
+          ]),
           timeoutMinutes: optBoundedInt(args, 'timeout_minutes', 1, 1_440)
         })
         break

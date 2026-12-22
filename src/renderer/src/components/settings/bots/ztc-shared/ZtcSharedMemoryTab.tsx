@@ -17,6 +17,7 @@ import type {
 } from '../../../../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { useDebouncedValue } from './use-pelago-unsaved-confirm'
 import { ZtcSharedMemoryAddBar } from './ZtcSharedMemoryAddBar'
+import { PelagoMemorySuggestionsBar } from './PelagoMemorySuggestionsBar'
 import { ZtcSharedMemoryFactList, ZtcSharedMemoryHistoryList } from './ZtcSharedMemoryFactList'
 import {
   ZtcSharedMemoryFilterBar,
@@ -313,6 +314,13 @@ function ZtcSharedMemoryTabInner({
           onToggleHistory={() => void toggleHistory()}
         />
       </div>
+
+      <PelagoMemorySuggestionsBar
+        hostId={hostId}
+        target={target}
+        offline={offline}
+        onApplied={onReload}
+      />
 
       {showHistory ? (
         <div ref={historyRef}>

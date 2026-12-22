@@ -250,6 +250,7 @@ export async function executePipelineRunLifecycle(args: {
       return (await store.getRun(claimed.runId)) ?? ctx.run
     }
     deps.notifyChanged()
+    await deps.onRunSettled?.(settled)
     await emitIfLive(
       'pipeline.run.completed',
       { artifactIds: settled.artifactIds, pipelineName: def.name },
@@ -293,6 +294,7 @@ export async function executePipelineRunLifecycle(args: {
       await deps.settleApprovalProposal?.(previousCursor.pendingApprovalProposalId, 'rejected', message).catch(() => undefined)
     }
     deps.notifyChanged()
+    await deps.onRunSettled?.(failed)
     await emitIfLive('pipeline.run.failed', { error: message, pipelineName: def.name }, { ok: false, status: 'failed', error: message })
     return failed
   } finally {

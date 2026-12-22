@@ -22,6 +22,30 @@ export function botOfSession(
   return botOfHomeWorkspace(bots.list(), workspaceId)
 }
 
+/** Resolves either the bot-home owner or a workspace-bound persona bot for a session (never returns paused personas). */
+export function botOfSessionOrPersona(
+  bots: Pick<BotController, 'list'>,
+  sessionId: string,
+  host: SessionLookup | null = getStructuredAgentSessionHost()
+): Bot | null {
+  const conv = host?.deps?.store.getConversation(sessionId)
+  if (!conv) {
+    return null
+  }
+  const all = bots.list()
+  const home = botOfHomeWorkspace(all, conv.location.workspaceId)
+  if (home) {
+    return home
+  }
+  if (conv.personaBotId) {
+    const bound = all.find((b) => b.id === conv.personaBotId)
+    if (bound && !bound.paused) {
+      return bound
+    }
+  }
+  return null
+}
+
 /** Whether a session lives in a bot's home, where a closed tab leaves it running in the bot's Activity. */
 export function runsForBot(
   bots: Pick<BotController, 'list'>,

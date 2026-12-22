@@ -15,6 +15,9 @@ import {
   type PelagoOrgTerminology
 } from './pelago-org-terminology'
 
+export const PELAGO_OPERATING_DIGEST_MODES = ['ai', 'zero_token'] as const
+export type PelagoOperatingDigestMode = (typeof PELAGO_OPERATING_DIGEST_MODES)[number]
+
 export const ZtcSharedBotDefaultsSchema = lazyZodSchema(() =>
   z.object({
     defaultAgent: z.enum(BOT_AGENTS).nullable().optional().catch(undefined),
@@ -38,6 +41,7 @@ export const ZtcSharedBotDefaultsSchema = lazyZodSchema(() =>
     governancePolicy: z.enum(PELAGO_GOVERNANCE_POLICIES).optional().catch(undefined),
     defaultDelegationTimeoutMinutes: z.number().int().min(1).max(1440).optional().catch(undefined),
     chiefGroupTriage: z.boolean().optional().catch(undefined),
+    operatingDigestMode: z.enum(PELAGO_OPERATING_DIGEST_MODES).optional().catch(undefined),
     orgTerminology: PelagoOrgTerminologySchema.optional().catch(undefined)
   })
 )
@@ -57,6 +61,7 @@ export const DEFAULT_ZTC_SHARED_BOT_DEFAULTS: Required<
     | 'governancePolicy'
     | 'defaultDelegationTimeoutMinutes'
     | 'chiefGroupTriage'
+    | 'operatingDigestMode'
   >
 > &
   Pick<ZtcSharedBotDefaults, 'defaultAgent' | 'defaultPermissionMode' | 'defaultSkillProjects'> & {
@@ -75,6 +80,7 @@ export const DEFAULT_ZTC_SHARED_BOT_DEFAULTS: Required<
   governancePolicy: 'balanced',
   defaultDelegationTimeoutMinutes: PELAGO_DEFAULT_DELEGATION_TIMEOUT_MINUTES,
   chiefGroupTriage: true,
+  operatingDigestMode: 'ai',
   orgTerminology: { preset: DEFAULT_PELAGO_ORG_TERMINOLOGY_PRESET }
 }
 
@@ -100,6 +106,7 @@ export const ZtcSharedBotDefaultsInputSchema = lazyZodSchema(() =>
     governancePolicy: z.enum(PELAGO_GOVERNANCE_POLICIES).optional(),
     defaultDelegationTimeoutMinutes: z.number().int().min(1).max(1440).optional(),
     chiefGroupTriage: z.boolean().optional(),
+    operatingDigestMode: z.enum(PELAGO_OPERATING_DIGEST_MODES).optional(),
     orgTerminology: PelagoOrgTerminologyInputSchema.optional()
   })
 )

@@ -26,7 +26,12 @@ import {
   restoreDepartmentVaultAcl,
   type BotOrgSnap
 } from './pelago-department-mutations'
-import { readPelagoDepartmentMemory, writePelagoDepartmentMemory } from './pelago-department-memory'
+import { botMemoryDate } from '../../../shared/bot-memory-lines'
+import {
+  readPelagoDepartmentMemory,
+  withPelagoDepartmentMemoryLock,
+  writePelagoDepartmentMemory
+} from './pelago-department-memory'
 
 const hasLiveGroup = (runtime: OrcaRuntimeService, groupId: string) =>
   !runtime.bots.enabled() ||
@@ -107,22 +112,70 @@ export async function applyApprovedDepartmentProposal(
     }
   }
   if (action === 'department.memory.set') {
+    const rawDeptId =
+      typeof payload.deptId === 'string' && payload.deptId.trim() ? payload.deptId.trim() : targetId
+    const op = payload.op === 'append' ? 'append' : 'replace'
+    const dept = await runtime.pelagoOrg.getDepartment(rawDeptId)
+    if (!dept) {
+      throw new InvalidArgumentError(`Department no longer exists: ${rawDeptId}`)
+    }
+    if (op === 'append') {
+      const rawText = typeof payload.text === 'string' ? payload.text.trim() : ''
+      if (!rawText || rawText.length > 2_000) {
+        throw new InvalidArgumentError('Invalid department.memory.set append text.')
+      }
+      const cleanLine = rawText.replace(/\r?\n+/g, ' ').replace(/^[-*]\s+/, '').trim()
+      if (!cleanLine) {
+        throw new InvalidArgumentError('Invalid department.memory.set append text.')
+      }
+      const sourceLabel =
+        typeof payload.sourceLabel === 'string' && payload.sourceLabel.trim()
+          ? payload.sourceLabel.replace(/[\r\n]+/g, ' ').trim().slice(0, 80)
+          : ''
+      const formatted = `- [${botMemoryDate(new Date())}] ${cleanLine}${sourceLabel ? ` · from: ${sourceLabel}` : ''}`
+      return withPelagoDepartmentMemoryLock(rawDeptId, async () => {
+        const prev = await readPelagoDepartmentMemory(rawDeptId)
+        const alreadyPresent = prev
+          .split(/\r?\n/)
+          .some((line) => line.toLowerCase().includes(cleanLine.toLowerCase()))
+        const nextText = alreadyPresent
+          ? prev
+          : prev.trimEnd()
+            ? `${prev.trimEnd()}\n${formatted}\n`
+            : `${formatted}\n`
+        if (!alreadyPresent) {
+          await writePelagoDepartmentMemory(rawDeptId, nextText)
+        }
+        return {
+          beforeJson: JSON.stringify({
+            deptId: rawDeptId,
+            op: 'append',
+            addedLine: alreadyPresent ? null : formatted
+          }),
+          afterJson: JSON.stringify({
+            deptId: rawDeptId,
+            op: 'append',
+            addedLine: formatted,
+            alreadyPresent
+          }),
+          auditTargetId: rawDeptId
+        }
+      })
+    }
     const parsed = parseOrThrow(
       PelagoDepartmentMemorySaveParams,
       { deptId: targetId, ...payload },
       'department.memory.set'
     )
-    const dept = await runtime.pelagoOrg.getDepartment(parsed.deptId)
-    if (!dept) {
-      throw new InvalidArgumentError(`Department no longer exists: ${parsed.deptId}`)
-    }
-    const prev = await readPelagoDepartmentMemory(parsed.deptId)
-    const next = await writePelagoDepartmentMemory(parsed.deptId, parsed.text)
-    return {
-      beforeJson: JSON.stringify({ deptId: parsed.deptId, text: prev }),
-      afterJson: JSON.stringify({ deptId: parsed.deptId, text: next }),
-      auditTargetId: parsed.deptId
-    }
+    return withPelagoDepartmentMemoryLock(parsed.deptId, async () => {
+      const prev = await readPelagoDepartmentMemory(parsed.deptId)
+      const next = await writePelagoDepartmentMemory(parsed.deptId, parsed.text)
+      return {
+        beforeJson: JSON.stringify({ deptId: parsed.deptId, text: prev }),
+        afterJson: JSON.stringify({ deptId: parsed.deptId, text: next }),
+        auditTargetId: parsed.deptId
+      }
+    })
   }
   const parsed = parseOrThrow(
     PelagoGroupMetaSetParams,
@@ -287,13 +340,32 @@ export async function rollbackDepartmentAudit(
   }
   if (audit.action === 'department.memory.set') {
     const deptId = String(before.deptId ?? audit.targetId)
-    if (typeof before.text !== 'string') {
-      throw new InvalidArgumentError('No previous department memory snapshot to roll back.')
-    }
     if (!(await runtime.pelagoOrg.getDepartment(deptId))) {
       throw new InvalidArgumentError(`Department no longer exists: ${deptId}`)
     }
-    await writePelagoDepartmentMemory(deptId, before.text)
+    if (before.op === 'append') {
+      const addedLine = typeof before.addedLine === 'string' ? before.addedLine.trim() : null
+      if (!addedLine) {
+        return
+      }
+      await withPelagoDepartmentMemoryLock(deptId, async () => {
+        const current = await readPelagoDepartmentMemory(deptId)
+        const filtered = current
+          .split(/\r?\n/)
+          .filter((line) => line.trim() !== addedLine)
+          .join('\n')
+        const normalized = filtered.trim() ? `${filtered.trimEnd()}\n` : ''
+        await writePelagoDepartmentMemory(deptId, normalized)
+      })
+      return
+    }
+    if (typeof before.text !== 'string') {
+      throw new InvalidArgumentError('No previous department memory snapshot to roll back.')
+    }
+    const priorText = before.text
+    await withPelagoDepartmentMemoryLock(deptId, async () => {
+      await writePelagoDepartmentMemory(deptId, priorText)
+    })
     return
   }
   if (audit.action === 'group_meta.set') {

@@ -32,6 +32,7 @@ export type PelagoDigestLabels = {
   metricFinopsCalls: string
   finopsMeasuredLabel: string
   finopsEstimatedLabel: string
+  finopsUnmeteredLabel?: string
   finopsQuotaLabel: string
   finopsFailoversLabel: string
   tierLabel: Record<PelagoRoutableTier, string>
@@ -67,6 +68,7 @@ export const DEFAULT_PELAGO_DIGEST_LABELS: PelagoDigestLabels = {
   metricFinopsCalls: 'Model Calls',
   finopsMeasuredLabel: 'Measured',
   finopsEstimatedLabel: 'Estimated',
+  finopsUnmeteredLabel: 'Native unmetered',
   finopsQuotaLabel: 'Quota units',
   finopsFailoversLabel: 'Failovers',
   tierLabel: { economy: 'Economy', balanced: 'Balanced', frontier: 'Frontier' },
@@ -100,7 +102,12 @@ export function formatDigestFinopsCostLine(
     parts.push(`${labels.finopsMeasuredLabel}: ${formatDigestUsd(finops.measuredCostUsd)}`)
   }
   if (finops.estimatedCostUsd > 0) {
-    parts.push(`${labels.finopsEstimatedLabel}: ${formatDigestUsd(finops.estimatedCostUsd)}`)
+    parts.push(`${labels.finopsEstimatedLabel}: ~${formatDigestUsd(finops.estimatedCostUsd)}`)
+  }
+  if ((finops.unmeteredCalls ?? 0) > 0) {
+    parts.push(
+      `${labels.finopsUnmeteredLabel ?? 'Native unmetered'}: ${finops.unmeteredCalls ?? 0}`
+    )
   }
   if (finops.totalQuotaUnits > 0) {
     parts.push(`${labels.finopsQuotaLabel}: ${finops.totalQuotaUnits}`)
@@ -170,6 +177,8 @@ export type PelagoDigestRenderParams = {
   circuitBrokenRules: number
   finops: PelagoModelFinopsSummary | null
   costLine: string
+  aiNarrative?: string | null
+  fallbackNote?: string | null
   labels: PelagoDigestLabels
 }
 
@@ -232,28 +241,21 @@ export function buildDigestCardBlocks(params: PelagoDigestRenderParams): ZtcCard
     })
   }
   const blocks: ZtcCardBlock[] = [{ type: 'metrics', id: 'digest-kpis', items }]
-  if (!params.hasActivity) {
-    blocks.push({
-      type: 'markdown',
-      id: 'digest-empty',
-      content: sliceAtCodeUnitLimit(labels.emptyWindowNote, 60_000)
-    })
+  if (params.aiNarrative?.trim()) {
+    blocks.push({ type: 'markdown', id: 'digest-ai-summary', content: sliceAtCodeUnitLimit(params.aiNarrative.trim(), 60_000) })
+  } else if (!params.hasActivity) {
+    blocks.push({ type: 'markdown', id: 'digest-empty', content: sliceAtCodeUnitLimit(labels.emptyWindowNote, 60_000) })
+  }
+  if (params.fallbackNote?.trim()) {
+    blocks.push({ type: 'markdown', id: 'digest-ai-fallback', content: sliceAtCodeUnitLimit(params.fallbackNote.trim(), 1_000) })
   }
   if (params.eventsTruncated) {
-    blocks.push({
-      type: 'markdown',
-      id: 'digest-truncated',
-      content: sliceAtCodeUnitLimit(labels.eventsTruncatedNote(params.eventFetchLimit), 60_000)
-    })
+    blocks.push({ type: 'markdown', id: 'digest-truncated', content: sliceAtCodeUnitLimit(labels.eventsTruncatedNote(params.eventFetchLimit), 60_000) })
   }
   if (params.finops && params.finops.totalCalls > 0) {
     const tierItems = buildDigestTierProgressItems(params.finops, labels)
-    if (tierItems.length > 0) {
-      blocks.push({ type: 'progress', id: 'digest-tiers', items: tierItems })
-    }
-    if (params.costLine) {
-      blocks.push({ type: 'markdown', id: 'digest-finops-note', content: params.costLine })
-    }
+    if (tierItems.length > 0) { blocks.push({ type: 'progress', id: 'digest-tiers', items: tierItems }) }
+    if (params.costLine) { blocks.push({ type: 'markdown', id: 'digest-finops-note', content: params.costLine }) }
   }
   if (params.failures.length > 0) {
     blocks.push({

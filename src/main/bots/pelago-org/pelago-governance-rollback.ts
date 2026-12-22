@@ -1,6 +1,9 @@
 // 1-click audit rollback executor for Pelago bot governance mutations.
 import { join } from 'node:path'
-import type { PelagoGovernanceAuditRecord } from '../../../shared/ztc-bots/pelago-governance-contract'
+import type {
+  PelagoGovernanceAuditRecord,
+  PelagoRollbackDetail
+} from '../../../shared/ztc-bots/pelago-governance-contract'
 import type { PelagoBotOrg } from '../../../shared/ztc-bots/pelago-org-schema'
 import type { ZtcSharedBotDefaults } from '../../../shared/ztc-bots/ztc-shared-defaults-schema'
 import type { ZtcEventRule } from '../../../shared/ztc-events/ztc-event-types'
@@ -25,6 +28,8 @@ import { writeZtcSharedSoul } from '../ztc-shared/ztc-shared-bot-store'
 import { syncAffectedPelagoDepartmentChannels } from './pelago-department-channel-sync'
 import { rollbackDepartmentAudit } from './pelago-department-rollback'
 import { rollbackSharedMemoryAudit } from './pelago-shared-memory-rollback'
+import { rollbackGitCommitAudit } from './pelago-exec-git-rollback'
+import { restoreFileFromAuditSnapshot } from './pelago-exec-snapshot-store'
 import { rollbackPipelineAudit } from '../pelago-pipelines/pelago-pipeline-governance-apply'
 
 const inFlightRollbacks = new Set<string>()
@@ -46,16 +51,20 @@ function parseSnapshot(raw: string | null): Record<string, unknown> {
 }
 
 /** Reverts a previous audited governance mutation using its captured `beforeJson` snapshot. */
-export async function rollbackPelagoAuditRecord(
+export async function rollbackPelagoAuditRecordWithDetail(
   runtime: OrcaRuntimeService,
   audit: PelagoGovernanceAuditRecord
-): Promise<PelagoGovernanceAuditRecord> {
+): Promise<{ audit: PelagoGovernanceAuditRecord; rollbackDetail: PelagoRollbackDetail }> {
   if (audit.rolledBackAt !== null || inFlightRollbacks.has(audit.auditId)) {
     throw new InvalidArgumentError(`Audit entry ${audit.auditId} was already rolled back.`)
   }
   inFlightRollbacks.add(audit.auditId)
   try {
     const before = parseSnapshot(audit.beforeJson)
+    let rollbackDetail: PelagoRollbackDetail = {
+      kind: 'config_restored',
+      summary: `Rolled back ${audit.action}`
+    }
 
     switch (audit.action) {
       case 'shared_soul.set': {
@@ -289,14 +298,44 @@ export async function rollbackPelagoAuditRecord(
       case 'shared_memory.undo':
         await rollbackSharedMemoryAudit(runtime, audit, before)
         break
+      case 'exec.file_write':
+      case 'exec.file_delete': {
+        const after = parseSnapshot(audit.afterJson)
+        rollbackDetail = await restoreFileFromAuditSnapshot(
+          runtime,
+          before,
+          after,
+          audit.actorBotId
+        )
+        break
+      }
+      case 'exec.git_commit': {
+        const after = parseSnapshot(audit.afterJson)
+        rollbackDetail = await rollbackGitCommitAudit(runtime, before, after)
+        break
+      }
+      case 'exec.shell':
+      case 'exec.mcp_tool':
+        throw new InvalidArgumentError(
+          'External terminal commands and MCP tool actions are irreversible and cannot be automatically rolled back.'
+        )
     }
 
     const marked = await runtime.pelagoOrg.markAuditRolledBack(audit.auditId)
     if (!marked) {
       throw new InvalidArgumentError(`Audit entry ${audit.auditId} was already rolled back.`)
     }
-    return marked
+    return { audit: marked, rollbackDetail }
   } finally {
     inFlightRollbacks.delete(audit.auditId)
   }
+}
+
+/** Backwards-compatible wrapper returning the updated `PelagoGovernanceAuditRecord`. */
+export async function rollbackPelagoAuditRecord(
+  runtime: OrcaRuntimeService,
+  audit: PelagoGovernanceAuditRecord
+): Promise<PelagoGovernanceAuditRecord> {
+  const { audit: rolledBack } = await rollbackPelagoAuditRecordWithDetail(runtime, audit)
+  return rolledBack
 }

@@ -12,6 +12,8 @@ export type PelagoMessageRoutingMeta = {
   effort?: string
   tier?: PelagoRoutingTier
   source?: PelagoRoutingSource
+  taskKind?: string
+  escalatedFromTier?: PelagoRoutingTier
   reason?: string
   estimatedCostUsd?: number
 }
@@ -46,6 +48,15 @@ export function readPelagoMessageRoutingMeta(raw: unknown): PelagoMessageRouting
     (PELAGO_ROUTING_SOURCES as readonly string[]).includes(entry.source)
       ? (entry.source as PelagoRoutingSource)
       : undefined
+  const taskKind =
+    typeof entry.taskKind === 'string' && entry.taskKind.trim().length > 0
+      ? sliceAtCodeUnitLimit(entry.taskKind.trim(), 48)
+      : undefined
+  const escalatedFromTier =
+    typeof entry.escalatedFromTier === 'string' &&
+    (PELAGO_ROUTING_TIERS as readonly string[]).includes(entry.escalatedFromTier)
+      ? (entry.escalatedFromTier as PelagoRoutingTier)
+      : undefined
   const reason =
     typeof entry.reason === 'string' ? normalizePelagoRoutingReason(entry.reason) : undefined
   const estimatedCostUsd =
@@ -58,6 +69,8 @@ export function readPelagoMessageRoutingMeta(raw: unknown): PelagoMessageRouting
     effort === undefined &&
     tier === undefined &&
     source === undefined &&
+    taskKind === undefined &&
+    escalatedFromTier === undefined &&
     reason === undefined &&
     estimatedCostUsd === undefined
   ) {
@@ -67,6 +80,8 @@ export function readPelagoMessageRoutingMeta(raw: unknown): PelagoMessageRouting
     ...(effort !== undefined ? { effort } : {}),
     ...(tier !== undefined ? { tier } : {}),
     ...(source !== undefined ? { source } : {}),
+    ...(taskKind !== undefined ? { taskKind } : {}),
+    ...(escalatedFromTier !== undefined ? { escalatedFromTier } : {}),
     ...(reason !== undefined ? { reason } : {}),
     ...(estimatedCostUsd !== undefined ? { estimatedCostUsd } : {})
   }

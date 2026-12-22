@@ -44,4 +44,8 @@ export type BotTidyUpRunnerDeps = {
   changed?: (botId: string) => void
   now: () => number
   unsettled?: UnsettledBotSessions
+  /** Optional cheap sync predicate checking whether nightly consolidation is due before probing system wake. */
+  isNightlyTickDue?: (now: number) => boolean
+  /** Optional nightly hook for company/department combat memory consolidation. */
+  onNightlyTick?: () => void
 }

@@ -19,6 +19,7 @@ import {
   deployBlueprintStarterRoles,
   type BlueprintTranslateFn
 } from './pelago-blueprint-role-deployer'
+import { deployBlueprintStarterPipelines } from './pelago-blueprint-pipeline-deployer'
 import type { PelagoCompanyBlueprint } from './pelago-company-blueprints'
 
 export {
@@ -31,6 +32,8 @@ export type BlueprintDeployResult = {
   skippedCount: number
   createdBotsCount: number
   skippedBotsCount: number
+  createdPipelinesCount: number
+  skippedPipelinesCount: number
 }
 
 export function countBlueprintDeployedUnits(
@@ -58,11 +61,19 @@ export async function applyPelagoCompanyBlueprint(
   target: PelagoOrgRpcTarget,
   t: BlueprintTranslateFn,
   isSameHost: () => boolean,
-  options?: { createStarterRoles?: boolean; hostId?: ExecutionHostId }
+  options?: {
+    createStarterRoles?: boolean
+    createStarterPipelines?: boolean
+    hostId?: ExecutionHostId
+  }
 ): Promise<BlueprintDeployResult> {
+  const shouldFetchBots = Boolean(
+    options?.hostId &&
+      (options?.createStarterRoles || options?.createStarterPipelines !== false)
+  )
   const [freshState, botsRes] = await Promise.all([
     fetchPelagoOrgState(target),
-    options?.createStarterRoles && options.hostId
+    shouldFetchBots
       ? callRuntimeRpc<{ bots: Bot[]; botsEnabled?: boolean }>(target, 'bots.list', {})
       : Promise.resolve(null)
   ])
@@ -156,6 +167,8 @@ export async function applyPelagoCompanyBlueprint(
 
   let createdBotsCount = 0
   let skippedBotsCount = 0
+  let liveBots: Bot[] = [...(botsRes?.bots ?? [])]
+  let botIdByRoleId: Record<string, string> = {}
   if (botsRes && options?.createStarterRoles && options.hostId && isSameHost()) {
     const botRes = await deployBlueprintStarterRoles({
       blueprint,
@@ -169,7 +182,32 @@ export async function applyPelagoCompanyBlueprint(
     })
     createdBotsCount = botRes.createdBotsCount
     skippedBotsCount = botRes.skippedBotsCount
+    liveBots = botRes.liveBots
+    botIdByRoleId = botRes.botIdByRoleId
   }
 
-  return { createdCount, skippedCount, createdBotsCount, skippedBotsCount }
+  let createdPipelinesCount = 0
+  let skippedPipelinesCount = 0
+  if (options?.createStarterPipelines !== false && isSameHost()) {
+    const pipeRes = await deployBlueprintStarterPipelines({
+      blueprint,
+      target,
+      liveBots,
+      botIdByRoleId,
+      idBySpecId,
+      t,
+      isSameHost
+    })
+    createdPipelinesCount = pipeRes.createdPipelinesCount
+    skippedPipelinesCount = pipeRes.skippedPipelinesCount
+  }
+
+  return {
+    createdCount,
+    skippedCount,
+    createdBotsCount,
+    skippedBotsCount,
+    createdPipelinesCount,
+    skippedPipelinesCount
+  }
 }

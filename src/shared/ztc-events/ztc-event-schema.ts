@@ -103,7 +103,8 @@ function buildActionSchema() {
       kind: z.literal('run_pipeline'),
       pipelineId: z.string().trim().min(1).max(80),
       inputTemplate: z.record(z.string(), z.unknown()).optional(),
-      worktreeId: z.string().trim().min(1).max(200).optional()
+      worktreeId: z.string().trim().min(1).max(200).optional(),
+      allowTrustedTools: z.boolean().optional()
     })
   ])
 }

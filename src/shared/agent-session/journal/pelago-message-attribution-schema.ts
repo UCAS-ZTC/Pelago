@@ -9,6 +9,8 @@ export const PelagoMessageAttributionSchemaFields = {
       effort: z.string().min(1).optional(),
       tier: z.string().min(1).optional(),
       source: z.string().min(1).optional(),
+      taskKind: z.string().min(1).optional(),
+      escalatedFromTier: z.string().min(1).optional(),
       reason: z.string().min(1).optional(),
       estimatedCostUsd: z.number().finite().nonnegative().optional()
     })

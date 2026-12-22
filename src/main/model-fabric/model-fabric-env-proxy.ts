@@ -265,7 +265,7 @@ export async function sendEnvProxyRequest(
 /** Built-in default `proxyFetch` honoring `HTTPS_PROXY`/`HTTP_PROXY`/`ALL_PROXY` & `NO_PROXY`. */
 export function createDefaultEnvProxyFetch(): (
   url: string,
-  init?: RequestInit
+  init?: RequestInit & { connectTimeoutMs?: number }
 ) => Promise<Response> {
   return async (rawUrl, init) => {
     const targetUrl = new URL(rawUrl)
@@ -282,7 +282,8 @@ export function createDefaultEnvProxyFetch(): (
       method: (init?.method ?? 'GET').toUpperCase(),
       headers,
       body,
-      signal: init?.signal ?? undefined
+      signal: init?.signal ?? undefined,
+      ...(init?.connectTimeoutMs !== undefined ? { connectTimeoutMs: init.connectTimeoutMs } : {})
     })
   }
 }

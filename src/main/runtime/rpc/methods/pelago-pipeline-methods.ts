@@ -13,7 +13,8 @@ import { isPipelineAuthorizedForBot } from '../../../bots/pelago-pipelines/pelag
 import { PELAGO_MAX_SCHEDULED_PIPELINES } from '../../../bots/pelago-pipelines/pelago-pipeline-scheduler'
 import {
   analyzePipelineSecurityScope,
-  isReferencedByScheduledPipeline
+  isReferencedByScheduledPipeline,
+  isReferencedByTrustedToolEventRule
 } from '../../../bots/pelago-pipelines/pelago-pipeline-security-scope'
 import { readZtcSharedDefaults } from '../../../bots/ztc-shared/ztc-shared-defaults-and-skills'
 import { defineMethod, InvalidArgumentError } from '../core'
@@ -182,8 +183,20 @@ export const PELAGO_PIPELINE_METHODS = [
       const exposedByA2a = existing
         ? await context.runtime.pelagoA2a.isPipelineExposed(allDefs, pipelineId)
         : false
+      const eventRules = existing
+        ? await context.runtime.ztcEvents.engine.listRules().catch(() => null)
+        : []
+      const referencedByTrustedRule = existing
+        ? eventRules === null
+          ? true
+          : isReferencedByTrustedToolEventRule(eventRules, allDefs, pipelineId)
+        : false
       const hasSchedule = Boolean(
-        nextSchedule || existing?.schedule || referencedByScheduled || exposedByA2a
+        nextSchedule ||
+        existing?.schedule ||
+        referencedByScheduled ||
+        exposedByA2a ||
+        referencedByTrustedRule
       )
 
       assertDesktopOnlyForPrivilegedPipeline(context.pairedDeviceId, {

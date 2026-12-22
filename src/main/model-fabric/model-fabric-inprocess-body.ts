@@ -40,6 +40,9 @@ export type ModelFabricInProcessRequestMeta = {
   botId?: string
   tier?: PelagoRoutableTier
   routingSource?: string
+  taskKind?: string
+  routingReason?: string
+  escalatedFromTier?: PelagoRoutableTier
   explicit?: boolean
   fence?: number
   signal?: AbortSignal

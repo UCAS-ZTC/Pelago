@@ -118,6 +118,13 @@ export const ZtcSharedMemorySearchParams = lazyZodSchema(() =>
   })
 )
 
+export const ZtcSharedMemoryConsolidateParams = lazyZodSchema(() =>
+  z.strictObject({
+    lookbackHours: z.number().int().min(1).max(720).optional(),
+    locale: z.enum(['zh', 'zh-Hant', 'en']).optional()
+  })
+)
+
 export const ZtcSharedTopicReadParams = lazyZodSchema(() =>
   z.strictObject({
     name: TopicNameSchema

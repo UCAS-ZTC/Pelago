@@ -189,13 +189,6 @@ export async function resolveBackgroundTaskBot(
     }
     const rule = effective.taskRules[taskKind]
     const targetTier = budgetHardLocked ? 'economy' : (rule?.tier ?? 'economy')
-    const hasTierChain = (effective.tierChains[targetTier]?.length ?? 0) > 0
-    const hasSpecialtyChain = Boolean(
-      rule?.specialty && (effective.specialtyChains[rule.specialty]?.length ?? 0) > 0
-    )
-    if (!budgetHardLocked && !hasTierChain && !hasSpecialtyChain) {
-      return bot
-    }
     const [fullCatalog, overrides] = await Promise.all([
       buildPelagoModelCatalog(runtime, { includeExcluded: true }),
       readModelCatalogOverrides().catch(() => [])

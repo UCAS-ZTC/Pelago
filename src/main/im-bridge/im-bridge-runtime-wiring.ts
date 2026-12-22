@@ -1,8 +1,11 @@
 // Runtime wiring factory building ImBridgeCommandRouter bound to live OrcaRuntimeService.
 import { dirname, join } from 'node:path'
+import type { PelagoDigestLocale } from '../../shared/ztc-bots/pelago-operating-digest-rpc'
+import { generatePelagoOperatingDigestOnHost } from '../bots/pelago-org/pelago-operating-digest-service'
+import { normalizeHostDigestLocale } from '../bots/pelago-org/pelago-operating-digest-labels'
 import type { ImBridgeChannelId } from '../../shared/im-bridge/im-bridge-schemas'
 import { runtimeBotChats } from '../bots/bot-chat-session'
-import { botOfSession } from '../bots/bot-session-tabs'
+import { botOfSessionOrPersona } from '../bots/bot-session-tabs'
 import { requireStructuredHost } from '../bots/bot-structured-host'
 import { decideAndApplyPelagoProposal } from '../bots/pelago-org/pelago-proposal-decision'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
@@ -88,9 +91,10 @@ export function createRuntimeImBridgeApprovalSync(args: {
   return new ImBridgeApprovalSync({
     readConfig: async () => (await args.configStore.readConfig()).config,
     onProposalEvent: (listener) => args.runtime().pelagoOrg.onProposalEvent(listener),
-    decideProposal: (input) => decideAndApplyPelagoProposal(args.runtime(), input),
+    decideProposal: (input) =>
+      decideAndApplyPelagoProposal(args.runtime(), { ...input, origin: 'im-bridge' }),
     listPendingProposals: () => args.runtime().pelagoOrg.listProposals('pending', 20),
-    botNameForSession: (sid) => botOfSession(args.runtime().bots, sid)?.name,
+    botNameForSession: (sid) => botOfSessionOrPersona(args.runtime().bots, sid)?.name,
     sendApprovalCard: (input) => args.transports.sendApprovalCard(input),
     updateApprovalCard: (input) => args.transports.updateApprovalCard(input),
     collectSecrets: args.collectSecrets,
@@ -137,6 +141,17 @@ export function createRuntimeImBridgeChatRouter(args: {
   })
 }
 
+function resolveRuntimeDigestLocale(runtime: OrcaRuntimeService): PelagoDigestLocale {
+  try {
+    const settings = (
+      runtime as unknown as { store?: { getSettings?: () => { uiLanguage?: string } } }
+    ).store?.getSettings?.()
+    return normalizeHostDigestLocale(settings?.uiLanguage)
+  } catch {
+    return 'en'
+  }
+}
+
 export function createRuntimeImBridgeCommandRouter(args: {
   runtime: () => OrcaRuntimeService
   configStore: ImBridgeConfigStore
@@ -166,6 +181,16 @@ export function createRuntimeImBridgeCommandRouter(args: {
     stopBotSession: (bot) => cancelImBotActiveTurn(bot),
     switchBotModel: (bot, spec) => switchImBotModel(args.runtime(), bot, spec),
     repushPendingApprovals: (ch) => args.approvalSync.repushPendingForChannel(ch),
+    generateBriefing: async ({ period, mode }) => {
+      const rt = args.runtime()
+      const res = await generatePelagoOperatingDigestOnHost(rt, {
+        period,
+        ...(mode ? { mode } : {}),
+        locale: resolveRuntimeDigestLocale(rt),
+        upsertCard: false
+      })
+      return res.imMarkdown
+    },
     pipelines: {
       listPipelines: () => args.runtime().pelagoPipelines.listDefinitions(false),
       listRuns: (limit) => args.runtime().pelagoPipelines.listRuns({ limit: limit ?? 5 }),
@@ -208,6 +233,19 @@ export function createRuntimeImBridgeBriefingScheduler(args: {
         (ev) => ev.occurredAt >= sinceMs
       ),
     listEventRules: () => args.runtime().ztcEvents.engine.listRules(),
+    buildExecutiveBriefing: async ({ period, now }) => {
+      const rt = args.runtime()
+      const [res, secrets] = await Promise.all([
+        generatePelagoOperatingDigestOnHost(rt, {
+          period,
+          locale: resolveRuntimeDigestLocale(rt),
+          upsertCard: false,
+          now
+        }),
+        args.collectSecrets().catch(() => [])
+      ])
+      return { text: res.imMarkdown, secrets }
+    },
     deliverBriefing: (input) =>
       args.transports.sendTextOrMarkdown({ ...input, markdown: true, template: 'blue' }),
     collectSecrets: args.collectSecrets,

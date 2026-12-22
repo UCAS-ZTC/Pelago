@@ -67,6 +67,28 @@ function outsideSource(body: AgentJournalItemBody): OutsideSource | null {
     : null
 }
 
+/** True ONLY for verified local IM Bridge owner P2P DMs (Feishu / Telegram) — never external users, apps, groups, or event wakes. */
+export function isVerifiedOwnerImConnectorBody(body: AgentJournalItemBody): boolean {
+  if (
+    body.kind !== 'message' ||
+    body.role !== 'user' ||
+    body.origin !== 'connector' ||
+    body.from ||
+    body.memorySource ||
+    !body.asker
+  ) {
+    return false
+  }
+  const { asker } = body
+  return (
+    (asker.source === 'feishu' || asker.source === 'telegram') &&
+    asker.role === 'owner' &&
+    asker.app !== true &&
+    (!asker.noAccess || asker.noAccess.length === 0) &&
+    asker.place.kind === 'direct_message'
+  )
+}
+
 function rawOutsideSource(body: AgentJournalItemBody): OutsideSource | null {
   if (body.kind !== 'message' || body.role !== 'user') {
     return null
@@ -74,6 +96,9 @@ function rawOutsideSource(body: AgentJournalItemBody): OutsideSource | null {
   if (body.memorySource) {
     const linked = /^(.*?)\s*<(https:\/\/[^\s<>]+)>$/.exec(body.memorySource)
     return linked ? { place: linked[1], url: linked[2] } : { place: body.memorySource }
+  }
+  if (isVerifiedOwnerImConnectorBody(body)) {
+    return null
   }
   if (body.origin === 'connector') {
     return body.asker ? askerSource(body.asker) : { place: 'a connector message' }

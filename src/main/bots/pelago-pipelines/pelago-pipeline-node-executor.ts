@@ -220,8 +220,12 @@ async function executeAgentStepNode(
       nodeId: node.id,
       iteration,
       kind: 'step_completed',
-      summary: `Completed "${node.title}" (${outcome.modelUsed ?? outcome.executionMode})`,
-      data: { costUsd: outcome.costUsd, artifactCount: outcome.artifactIds.length }
+      summary: `Completed "${node.title}" (${outcome.modelUsed ?? outcome.executionMode}${outcome.routing?.escalatedFromTier ? ` · escalated ${outcome.routing.escalatedFromTier}->${outcome.routing.tier}` : ''})`,
+      data: {
+        costUsd: outcome.costUsd,
+        artifactCount: outcome.artifactIds.length,
+        ...(outcome.routing ? { routing: outcome.routing } : {})
+      }
     })
     if (outcome.artifactIds.length > 0) {
       await deps.appendTrajectory({

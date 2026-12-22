@@ -2,6 +2,8 @@
 import { randomBytes } from 'node:crypto'
 import type { IncomingMessage, Server, ServerResponse } from 'node:http'
 import { trackInFlightBudgetRequest } from '../bots/pelago-model-routing/pelago-layered-budget'
+import { trackInflightGatewayRequest } from '../bots/pelago-model-routing/pelago-model-usage-recorder'
+import { readLatestRememberedTurnRouting } from '../native-chat/agent-session-wire/journal-ingress/pelago-turn-routing-cache'
 import {
   CacheAffinityCoordinator,
   type CacheAffinityPersistenceStore
@@ -225,7 +227,22 @@ export class ModelFabricLoopbackGateway {
   }
 
   private emitUsage(grant: StoredGrant, report: ProxyUsageReport): void {
-    const rec = this.onUsage ? buildGatewayUsageRecord(grant, report) : null
+    // For warm multi-turn external CLI processes, read live turn routing metadata instead of stale spawn-time fields.
+    const isLoopbackGrant = grant.tokenBuf.length > 0
+    const liveMeta = isLoopbackGrant
+      ? readLatestRememberedTurnRouting(grant.sessionId, grant.agent)
+      : undefined
+    const effectiveGrant: StoredGrant = isLoopbackGrant
+      ? {
+          ...grant,
+          tier: liveMeta?.tier,
+          routingSource: liveMeta?.source,
+          taskKind: liveMeta?.taskKind,
+          routingReason: liveMeta?.reason,
+          escalatedFromTier: liveMeta?.escalatedFromTier
+        }
+      : grant
+    const rec = this.onUsage ? buildGatewayUsageRecord(effectiveGrant, report) : null
     if (rec && this.onUsage) {
       void Promise.resolve(this.onUsage(rec)).catch(() => undefined)
     }
@@ -249,6 +266,11 @@ export class ModelFabricLoopbackGateway {
 
     const controller = new AbortController()
     this.inflight.set(controller, { token, botId: grant.botId })
+    let resolveTracked!: () => void
+    const trackedDone = new Promise<void>((r) => {
+      resolveTracked = r
+    })
+    trackInflightGatewayRequest(grant.sessionId, trackedDone)
     res.once('close', () => {
       if (!res.writableEnded) {
         controller.abort(new Error('Client disconnected.'))
@@ -314,6 +336,7 @@ export class ModelFabricLoopbackGateway {
     } finally {
       releaseBudgetSlot?.()
       this.inflight.delete(controller)
+      resolveTracked()
     }
   }
 }

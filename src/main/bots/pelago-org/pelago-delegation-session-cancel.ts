@@ -1,20 +1,32 @@
 // Runtime supervisor dependencies & live turn cancellation for PelagoOrgHost.
-import { randomUUID } from 'node:crypto'
 import { structuredAgentSessionPayloadFingerprint } from '../../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
 import type { Bot } from '../../../shared/bot-types'
-import { OWNER_ACTS_FOR } from '../../../shared/bots/bot-acts-for'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { isOrcaSessionId } from '../../../shared/agent-session/identity/orca-session-address'
 import { canonicalOrcaSessionId } from '../../runtime/orchestration/addressing/session-lineage/canonical-orca-session-id'
 import { mintAgentSessionOperationId } from '../../runtime/orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
-import { runtimeBotChats, startBotSession } from '../bot-chat-session'
+import { runtimeBotChats } from '../bot-chat-session'
 import { botGroupRoomOfSession } from '../bot-group-runtime'
 import { collectActiveModelFabricVaultSecrets } from '../../pelago-direct/pelago-direct-model-catalog'
+import {
+  PelagoPolicyRouteBlockedError,
+  resolveTaskRouteForBot
+} from '../pelago-model-routing/pelago-auto-routing'
 import { readZtcSharedDefaults } from '../ztc-shared/ztc-shared-defaults-and-skills'
 import { collectCodeDeliveryForSession } from './pelago-code-delivery-summary'
+import {
+  cancelExecutionApprovalsForDelegation,
+  hasPendingExecutionApprovalForDelegation,
+  hasPendingExecutionApprovalForSession
+} from './pelago-exec-approval-registry'
 import { syncOwnerDelegationBriefingCard } from './pelago-delegation-briefing-card'
+import {
+  resolvePelagoDelegationEscalation,
+  resolvePelagoDelegationRoute,
+  startRoutedSubordinateSession
+} from './pelago-delegation-routing'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
 import { enrichPelagoEventActor } from './pelago-event-hooks'
 import type { PelagoOrgRemote } from './pelago-org-ops'
@@ -54,8 +66,20 @@ async function cancelSingleStructuredSession(sessionId: string): Promise<void> {
 
 export async function cancelPelagoDelegationSessionTurn(
   runtime: OrcaRuntimeService,
-  sessionId: string
+  sessionId: string,
+  explicitDelegationId?: string
 ): Promise<void> {
+  // Cancel execution approval waiters tied to this delegation even if SQLite already transitioned to `canceled`.
+  if (explicitDelegationId) {
+    cancelExecutionApprovalsForDelegation(explicitDelegationId)
+  } else {
+    const activeDel = await runtime.pelagoOrg
+      .findActiveDelegationForSession(sessionId)
+      .catch(() => null)
+    if (activeDel) {
+      cancelExecutionApprovalsForDelegation(activeDel.delegationId)
+    }
+  }
   // Never send an untargeted cancel to a shared Bot Home Chat or group room (could abort an unrelated Owner turn).
   if (
     botGroupRoomOfSession(runtime, sessionId) ||
@@ -102,19 +126,59 @@ export function buildPelagoSupervisorDeps(input: {
         defaultTimeoutMinutes: defaults.defaultDelegationTimeoutMinutes
       }
     },
-    startSubordinateSession: async (bot: Bot, prompt: string) =>
-      startBotSession(input.runtime(), bot, {
-        // Owner provenance was already verified at dispatch time; record it so scoped grants work cleanly.
-        actsFor: { actsFor: [...OWNER_ACTS_FOR] },
-        message: { text: prompt, clientMessageId: `pelago-del-${randomUUID()}` }
-      }),
-    sendToBotSession: async (bot: Bot, sessionId: string | null, prompt: string) => {
+    startSubordinateSession: (bot, prompt, route) =>
+      startRoutedSubordinateSession(input.runtime(), bot, prompt, route),
+    resolveDelegationRoute: (target, req) =>
+      resolvePelagoDelegationRoute(input.runtime(), target, req),
+    resolveDelegationEscalation: (target, record, errorText) =>
+      resolvePelagoDelegationEscalation(input.runtime(), target, record, errorText),
+    sendToBotSession: async (
+      bot: Bot,
+      sessionId: string | null,
+      prompt: string,
+      routing?: {
+        taskKind?: 'report_upward' | 'delegation_code' | 'delegation_general'
+        tier?: 'economy' | 'balanced' | 'frontier'
+      }
+    ) => {
       const runtime = input.runtime()
       const chats = runtimeBotChats(runtime)
+      let reportRoute: Awaited<ReturnType<typeof resolveTaskRouteForBot>> = null
+      try {
+        // Never pass untrusted subordinate summary/rework text as `textHint` to prevent `/tier` injection.
+        reportRoute = await resolveTaskRouteForBot(runtime, bot, {
+          taskKind: routing?.taskKind ?? 'report_upward',
+          ...(routing?.tier ? { tier: routing.tier } : {}),
+          actsForOwner: true,
+          requiresTools: true,
+          sameAgentOnly: true
+        })
+      } catch (err) {
+        if (err instanceof PelagoPolicyRouteBlockedError) {
+          throw err
+        }
+        reportRoute = null
+      }
+      const turnRoute = reportRoute?.applied
+        ? {
+            executionOptions: reportRoute.turnModelId
+              ? { model: reportRoute.turnModelId }
+              : undefined,
+            routingHint: reportRoute.routingHint
+          }
+        : undefined
+      const delegationRunFields = { memorySource: 'Delegation update' }
       // Deliver directly to the bound session unless it is a group room (which rejects person-origin injects).
       if (sessionId && !botGroupRoomOfSession(runtime, sessionId)) {
         try {
-          const delivered = await chats.sendToSession(bot.id, sessionId, prompt)
+          const delivered = await chats.sendToSession(
+            bot.id,
+            sessionId,
+            prompt,
+            delegationRunFields,
+            undefined,
+            turnRoute
+          )
           const accepted =
             delivered.outcome.kind === 'sent' &&
             delivered.outcome.submission?.dispatchState !== 'rejected'
@@ -125,13 +189,26 @@ export function buildPelagoSupervisorDeps(input: {
           // Fall back to Home Chat if original session was closed or unavailable.
         }
       }
-      const fallback = await chats.sendToChat(bot.id, prompt, undefined)
+      const fallback = await chats.sendToChat(
+        bot.id,
+        prompt,
+        undefined,
+        delegationRunFields,
+        turnRoute
+      )
       return fallback.sessionId
     },
-    cancelSessionTurn: (sessionId: string) =>
-      cancelPelagoDelegationSessionTurn(input.runtime(), sessionId),
+    cancelSessionTurn: (sessionId: string, delegationId?: string) =>
+      cancelPelagoDelegationSessionTurn(input.runtime(), sessionId, delegationId),
     hasActiveWorkersForSession: (sessionId: string) => {
       try {
+        const sessionIds = expandSessionLineageIds(sessionId)
+        if (
+          hasPendingExecutionApprovalForSession(sessionIds.length > 0 ? sessionIds : sessionId) ||
+          hasPendingExecutionApprovalForDelegation(sessionId)
+        ) {
+          return true
+        }
         if (input.runtime().pelagoPipelines.hasActivePipelinesForSession(sessionId)) {
           return true
         }
@@ -139,7 +216,6 @@ export function buildPelagoSupervisorDeps(input: {
         if (!db) {
           return false
         }
-        const sessionIds = expandSessionLineageIds(sessionId)
         return (
           sessionIds.length > 0 &&
           db.listDispatchesCreatedByAny({ orcaSessionIds: sessionIds, paneKeys: [] }, 0).length > 0

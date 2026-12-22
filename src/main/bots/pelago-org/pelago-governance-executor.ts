@@ -1,10 +1,13 @@
 // Executes owner-approved Pelago governance proposals and performs 1-click audit rollbacks.
 import type { Bot } from '../../../shared/bot-types'
 import { BotCreate } from '../../../shared/rpc-contract/bots-params'
-import type {
-  PelagoGovernanceAuditRecord,
-  PelagoGovernanceProposalRecord
+import {
+  isPelagoExecutionGovernanceAction,
+  type PelagoGovernanceAuditRecord,
+  type PelagoGovernanceProposalRecord
 } from '../../../shared/ztc-bots/pelago-governance-contract'
+import { ZtcEventRuleUpsertParams } from '../../../shared/ztc-events/ztc-event-schema'
+import type { ZtcEventRoute } from '../../../shared/ztc-events/ztc-event-types'
 import type { ZtcSharedBotDefaults } from '../../../shared/ztc-bots/ztc-shared-defaults-schema'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { InvalidArgumentError } from '../../runtime/rpc/core'
@@ -23,6 +26,10 @@ import {
 } from './pelago-governance-bot-apply'
 import { applyApprovedPipelineProposal } from '../pelago-pipelines/pelago-pipeline-governance-apply'
 import { applyApprovedSharedMemoryProposal } from './pelago-shared-memory-governance'
+import {
+  getPendingExecutionApprovalWaiter,
+  resolveExecutionApprovalWaiter
+} from './pelago-exec-approval-registry'
 export { rollbackPelagoAuditRecord } from './pelago-governance-rollback'
 
 function parsePayload(raw: string | null): Record<string, unknown> {
@@ -45,8 +52,52 @@ function parsePayload(raw: string | null): Record<string, unknown> {
 export async function applyApprovedPelagoProposal(
   runtime: OrcaRuntimeService,
   proposal: PelagoGovernanceProposalRecord
-): Promise<PelagoGovernanceAuditRecord> {
+): Promise<PelagoGovernanceAuditRecord | null> {
   const payload = parsePayload(proposal.payloadJson)
+  if (isPelagoExecutionGovernanceAction(proposal.action)) {
+    const waiter = getPendingExecutionApprovalWaiter(proposal.proposalId)
+    if (!waiter) {
+      throw new InvalidArgumentError(
+        `Execution session for proposal ${proposal.proposalId} is no longer waiting (session ended or restarted).`
+      )
+    }
+    const actorBot = runtime.bots.enabled()
+      ? runtime.bots.list().find((entry) => entry.id === proposal.actorBotId) ?? null
+      : null
+    if (!actorBot || actorBot.paused) {
+      resolveExecutionApprovalWaiter(proposal.proposalId, {
+        approved: false,
+        note: 'Employee is paused or deleted; refusing to execute.'
+      })
+      throw new InvalidArgumentError(
+        `Employee "${proposal.actorBotName}" is paused or no longer exists; cannot resume execution.`
+      )
+    }
+    const payloadFp = typeof payload.fingerprint === 'string' ? payload.fingerprint : ''
+    const payloadSessionId = typeof payload.sessionId === 'string' ? payload.sessionId : ''
+    if (
+      !payloadFp ||
+      waiter.fingerprint !== payloadFp ||
+      waiter.action !== proposal.action ||
+      waiter.botId !== proposal.actorBotId ||
+      (payloadSessionId && waiter.sessionId !== payloadSessionId)
+    ) {
+      throw new InvalidArgumentError(
+        `Execution approval integrity mismatch for ${proposal.proposalId}; refusing to resume.`
+      )
+    }
+    const resolved = resolveExecutionApprovalWaiter(proposal.proposalId, {
+      approved: true,
+      note: proposal.decisionNote
+    })
+    if (!resolved) {
+      throw new InvalidArgumentError(
+        `Execution session for proposal ${proposal.proposalId} ended right before approval could resume it.`
+      )
+    }
+    // The resumed execution tool records the complete audit row (including real pre/post file snapshot or git commit hash).
+    return null
+  }
   let beforeJson: string | null = null
   let afterJson: string | null = null
   let auditTargetId = proposal.targetId
@@ -69,12 +120,24 @@ export async function applyApprovedPelagoProposal(
       break
     }
     case 'event_rule.upsert': {
-      const id = typeof payload.id === 'string' ? payload.id : undefined
+      const parsed = ZtcEventRuleUpsertParams.safeParse(payload)
+      if (!parsed.success) {
+        const issue = parsed.error.issues[0]?.message ?? 'invalid parameters'
+        throw new InvalidArgumentError(`Invalid event_rule.upsert proposal payload: ${issue}`)
+      }
+      const hasTrustedRoute = (routes?: readonly ZtcEventRoute[]) =>
+        routes?.some(
+          (route) => route.action.kind === 'run_pipeline' && route.action.allowTrustedTools === true
+        ) ?? false
+      const id = parsed.data.id
       const prev = id ? (await runtime.ztcEvents.engine.listRules()).find((r) => r.id === id) : null
+      if (hasTrustedRoute(parsed.data.routes) || hasTrustedRoute(prev?.routes)) {
+        throw new InvalidArgumentError(
+          'Event rules with allowTrustedTools can only be mutated directly by the desktop owner.'
+        )
+      }
       beforeJson = JSON.stringify({ rule: prev ?? null })
-      const saved = await runtime.ztcEvents.engine.upsertRule(
-        payload as Parameters<typeof runtime.ztcEvents.engine.upsertRule>[0]
-      )
+      const saved = await runtime.ztcEvents.engine.upsertRule(parsed.data)
       auditTargetId = saved.id
       afterJson = JSON.stringify({ rule: saved })
       break
@@ -82,6 +145,15 @@ export async function applyApprovedPelagoProposal(
     case 'event_rule.toggle': {
       const id = String(payload.id ?? proposal.targetId)
       const prev = (await runtime.ztcEvents.engine.listRules()).find((r) => r.id === id) ?? null
+      if (
+        prev?.routes.some(
+          (route) => route.action.kind === 'run_pipeline' && route.action.allowTrustedTools === true
+        )
+      ) {
+        throw new InvalidArgumentError(
+          'Event rules with allowTrustedTools can only be toggled directly by the desktop owner.'
+        )
+      }
       beforeJson = JSON.stringify({ rule: prev })
       const saved = await runtime.ztcEvents.engine.toggleRule(
         id,
@@ -94,6 +166,15 @@ export async function applyApprovedPelagoProposal(
     case 'event_rule.delete': {
       const id = String(payload.id ?? proposal.targetId)
       const prev = (await runtime.ztcEvents.engine.listRules()).find((r) => r.id === id) ?? null
+      if (
+        prev?.routes.some(
+          (route) => route.action.kind === 'run_pipeline' && route.action.allowTrustedTools === true
+        )
+      ) {
+        throw new InvalidArgumentError(
+          'Event rules with allowTrustedTools can only be deleted directly by the desktop owner.'
+        )
+      }
       beforeJson = JSON.stringify({ rule: prev })
       await runtime.ztcEvents.engine.deleteRule(id)
       afterJson = JSON.stringify({ removed: true })

@@ -43,16 +43,43 @@ export class ZtcEventsStore {
       mkdirSync(dirname(path), { recursive: true })
     }
     const db = new SyncDatabase(path)
-    db.pragma('journal_mode = WAL')
-    db.pragma('busy_timeout = 5000')
-    db.exec(ZTC_EVENTS_SCHEMA)
     try {
-      db.exec('ALTER TABLE event_dispatches ADD COLUMN metadata_json TEXT')
-    } catch {
-      // Column already exists on fresh or already-migrated databases.
+      db.pragma('journal_mode = WAL')
+      db.pragma('busy_timeout = 5000')
+      db.exec(ZTC_EVENTS_SCHEMA)
+      try {
+        db.exec('ALTER TABLE event_dispatches ADD COLUMN metadata_json TEXT')
+      } catch {
+        // Column already exists on fresh or already-migrated databases.
+      }
+      try {
+        db.exec('ALTER TABLE event_rules ADD COLUMN tripped_at INTEGER')
+      } catch {
+        // Column already exists on fresh or already-migrated databases.
+      }
+      try {
+        db.exec("ALTER TABLE event_guard_state ADD COLUMN rule_id TEXT NOT NULL DEFAULT ''")
+      } catch {
+        // Column already exists on fresh or already-migrated databases.
+      }
+      try {
+        db.exec(
+          "UPDATE event_guard_state SET rule_id = substr(guard_key, 1, instr(guard_key, char(31)) - 1) WHERE rule_id = '' AND instr(guard_key, char(31)) > 1"
+        )
+        db.exec('CREATE INDEX IF NOT EXISTS idx_event_guard_rule ON event_guard_state (rule_id)')
+      } catch {
+        // Best-effort backfill/index creation.
+      }
+      hardenSqliteDatabaseFiles(path)
+      return new ZtcEventsStore(db)
+    } catch (err) {
+      try {
+        db.close()
+      } catch {
+        // Ignore close error during failed init.
+      }
+      throw err
     }
-    hardenSqliteDatabaseFiles(path)
-    return new ZtcEventsStore(db)
   }
 
   dispose(): void {
@@ -96,8 +123,8 @@ export class ZtcEventsStore {
       .prepare(
         `INSERT INTO event_rules (
            id, name, description, enabled, event_types_json, match_mode, max_depth, cooldown_ms,
-           routes_json, failure_count, circuit_broken, created_at, updated_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?)
+           routes_json, failure_count, circuit_broken, tripped_at, created_at, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, NULL, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
            name = excluded.name,
            description = excluded.description,
@@ -109,6 +136,7 @@ export class ZtcEventsStore {
            routes_json = excluded.routes_json,
            failure_count = 0,
            circuit_broken = 0,
+           tripped_at = NULL,
            updated_at = excluded.updated_at`
       )
       .run(
@@ -143,30 +171,200 @@ export class ZtcEventsStore {
             SET enabled = ?,
                 failure_count = CASE WHEN ? = 1 THEN 0 ELSE failure_count END,
                 circuit_broken = CASE WHEN ? = 1 THEN 0 ELSE circuit_broken END,
+                tripped_at = CASE WHEN ? = 1 THEN NULL ELSE tripped_at END,
                 updated_at = ?
           WHERE id = ?`
       )
-      .run(enabled ? 1 : 0, resetCircuitBreaker ? 1 : 0, resetCircuitBreaker ? 1 : 0, now, id)
+      .run(
+        enabled ? 1 : 0,
+        resetCircuitBreaker ? 1 : 0,
+        resetCircuitBreaker ? 1 : 0,
+        resetCircuitBreaker ? 1 : 0,
+        now,
+        id
+      )
     return this.getRule(id)
   }
 
-  recordRuleOutcome(id: string, ok: boolean, now = Date.now()): ZtcEventRule | null {
+  recordRuleOutcome(
+    id: string,
+    ok: boolean,
+    now = Date.now(),
+    options?: { fromAsync?: boolean; minStartedAt?: number }
+  ): ZtcEventRule | null {
     const existing = this.getRule(id)
     if (!existing) {
       return null
     }
+    // Never allow a late async completion to silently un-trip a circuit-broken rule (only explicit owner reset resets it).
+    if (options?.fromAsync && existing.circuitBroken && ok) {
+      return existing
+    }
+    // Ignore stale async failures from runs launched before the owner edited or reset this rule.
+    if (
+      options?.fromAsync &&
+      !ok &&
+      typeof options.minStartedAt === 'number' &&
+      options.minStartedAt < existing.updatedAt &&
+      existing.failureCount === 0 &&
+      !existing.circuitBroken
+    ) {
+      return existing
+    }
     const nextFailures = ok ? 0 : existing.failureCount + 1
     const broken = ok ? 0 : nextFailures >= ZTC_EVENT_CIRCUIT_BREAKER_THRESHOLD ? 1 : 0
+    const nextTrippedAt = ok ? null : broken === 1 ? (existing.trippedAt ?? now) : null
     this.db
       .prepare(
-        'UPDATE event_rules SET failure_count = ?, circuit_broken = ?, updated_at = ? WHERE id = ?'
+        'UPDATE event_rules SET failure_count = ?, circuit_broken = ?, tripped_at = ?, updated_at = ? WHERE id = ?'
       )
-      .run(nextFailures, broken, now, id)
+      .run(nextFailures, broken, nextTrippedAt, now, id)
     return this.getRule(id)
   }
 
   deleteRule(id: string): boolean {
+    this.deleteGuardsForRule(id)
     return this.db.prepare('DELETE FROM event_rules WHERE id = ?').run(id).changes > 0
+  }
+
+  listActiveGuards(
+    now = Date.now()
+  ): { guardKind: 'cooldown' | 'correlation'; guardKey: string; expiresAt: number; updatedAt: number }[] {
+    const rows = this.db
+      .prepare(
+        'SELECT guard_kind, guard_key, expires_at, updated_at FROM event_guard_state WHERE expires_at > ? ORDER BY updated_at DESC LIMIT 4000'
+      )
+      .all(now)
+    return rows.map((row) => ({
+      guardKind: row.guard_kind === 'cooldown' ? 'cooldown' : 'correlation',
+      guardKey: String(row.guard_key),
+      expiresAt: Number(row.expires_at),
+      updatedAt: Number(row.updated_at)
+    }))
+  }
+
+  upsertGuard(
+    guardKind: 'cooldown' | 'correlation',
+    guardKey: string,
+    ruleId: string,
+    expiresAt: number,
+    now = Date.now()
+  ): void {
+    this.db
+      .prepare(
+        `INSERT INTO event_guard_state (guard_kind, guard_key, rule_id, expires_at, updated_at)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(guard_kind, guard_key) DO UPDATE SET
+           rule_id = excluded.rule_id,
+           expires_at = excluded.expires_at,
+           updated_at = excluded.updated_at`
+      )
+      .run(guardKind, guardKey, ruleId, expiresAt, now)
+  }
+
+  deleteGuardsForRule(ruleId: string): void {
+    this.db
+      .prepare('DELETE FROM event_guard_state WHERE rule_id = ?')
+      .run(ruleId)
+  }
+
+  updateDispatchAsyncOutcome(
+    dispatchId: string,
+    status: 'ok' | 'failed' | 'canceled',
+    error: string | null,
+    finishedAt = Date.now()
+  ): {
+    found: boolean
+    updated: boolean
+    alreadySettled: boolean
+    startedAt?: number
+    allDispatchesSettled?: boolean
+    anyFailed?: boolean
+  } {
+    const row = this.db
+      .prepare(
+        'SELECT event_id, rule_id, started_at, metadata_json, summary FROM event_dispatches WHERE dispatch_id = ?'
+      )
+      .get(dispatchId)
+    if (!row) {
+      return { found: false, updated: false, alreadySettled: false }
+    }
+    let nextMeta: Record<string, unknown> = {}
+    if (typeof row.metadata_json === 'string') {
+      try {
+        const parsed = JSON.parse(row.metadata_json)
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          nextMeta = { ...(parsed as Record<string, unknown>) }
+        }
+      } catch {
+        nextMeta = {}
+      }
+    }
+    if (typeof nextMeta.asyncSettledStatus === 'string') {
+      return { found: true, updated: false, alreadySettled: true }
+    }
+    nextMeta.asyncPending = false
+    nextMeta.asyncSettledStatus = status
+    const prevSummary = typeof row.summary === 'string' ? row.summary : ''
+    const nextSummary =
+      status === 'failed' && error
+        ? `${prevSummary ? `${prevSummary} · ` : ''}Async pipeline failed: ${error.slice(0, 220)}`
+        : status === 'ok'
+          ? `${prevSummary ? `${prevSummary} · ` : ''}Async pipeline completed`
+          : status === 'canceled'
+            ? `${prevSummary ? `${prevSummary} · ` : ''}Async pipeline canceled`
+            : prevSummary
+    const storedStatus = status === 'canceled' ? 'skipped' : status
+    const changed =
+      this.db
+        .prepare(
+          `UPDATE event_dispatches
+              SET status = ?,
+                  summary = ?,
+                  error = ?,
+                  metadata_json = ?,
+                  finished_at = ?
+            WHERE dispatch_id = ?`
+        )
+        .run(
+          storedStatus,
+          nextSummary || null,
+          status === 'failed' && error ? error.slice(0, 1_000) : null,
+          JSON.stringify(nextMeta),
+          finishedAt,
+          dispatchId
+        ).changes > 0
+
+    const siblings = this.db
+      .prepare(
+        "SELECT status, metadata_json FROM event_dispatches WHERE event_id = ? AND rule_id = ? AND action_kind != 'guard'"
+      )
+      .all(String(row.event_id), String(row.rule_id))
+    let allDispatchesSettled = true
+    let anyFailed = false
+    for (const sib of siblings) {
+      if (String(sib.status) === 'failed') {
+        anyFailed = true
+      }
+      if (typeof sib.metadata_json === 'string') {
+        try {
+          const meta = JSON.parse(sib.metadata_json) as Record<string, unknown>
+          if (meta?.asyncPending === true) {
+            allDispatchesSettled = false
+          }
+        } catch {
+          // Ignore malformed sibling metadata.
+        }
+      }
+    }
+    return {
+      found: true,
+      updated: changed,
+      alreadySettled: false,
+      startedAt: Number(row.started_at),
+      allDispatchesSettled,
+      anyFailed
+    }
   }
 
   appendEvent(event: ZtcEventEnvelope): void {
@@ -287,6 +485,7 @@ export class ZtcEventsStore {
         'DELETE FROM event_dispatches WHERE event_id NOT IN (SELECT event_id FROM event_log)'
       )
       .run()
+    this.db.prepare('DELETE FROM event_guard_state WHERE expires_at <= ?').run(now)
     return oldEvents + excess
   }
 }

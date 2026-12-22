@@ -3,6 +3,7 @@ import { access } from 'node:fs/promises'
 import type { Automation } from '../../../shared/automations/automation-definition'
 import type { AutomationRun } from '../../../shared/automations/history/automation-run'
 import type { BotChangeScope } from '../../../shared/bots/bot-change-scope'
+import type { PelagoPipelineRun } from '../../../shared/ztc-bots/pelago-pipeline-contract'
 import { extractZtcStructuredResult } from '../../../shared/ztc-events/ztc-event-matcher'
 import { resolveDynamicOrgBotTarget } from '../../../shared/ztc-bots/pelago-org-tree'
 import {
@@ -108,7 +109,11 @@ export class ZtcEventsHost {
       }
       await access(path)
       return true
-    } catch {
+    } catch (error: unknown) {
+      const code = (error as NodeJS.ErrnoException | null)?.code
+      if (code !== 'ENOENT') {
+        console.warn('[ztc-events] hasActiveStore access check failed:', error)
+      }
       return false
     }
   }
@@ -283,6 +288,45 @@ export class ZtcEventsHost {
     this.onBotItemsChanged(
       Object.entries(scope.itemUids).flatMap(([ownerBotId, uids]) => uids.map((uid) => ({ uid, ownerBotId })))
     )
+  }
+
+  /** Feeds async pipeline terminal outcomes (`completed` / `failed` / `canceled`) back into the originating event rule's circuit breaker & trace. */
+  async onPipelineRunSettled(run: PelagoPipelineRun): Promise<void> {
+    if (this.disposed || run.dryRunSinks) {
+      return
+    }
+    if (run.status !== 'completed' && run.status !== 'failed' && run.status !== 'canceled') {
+      return
+    }
+    const cursorObj = run.cursor as unknown as Record<string, unknown>
+    const ruleId =
+      typeof cursorObj?.sourceEventRuleId === 'string' && cursorObj.sourceEventRuleId.trim()
+        ? cursorObj.sourceEventRuleId.trim()
+        : null
+    if (!ruleId) {
+      return
+    }
+    const dispatchId =
+      typeof cursorObj?.sourceEventDispatchId === 'string' && cursorObj.sourceEventDispatchId.trim()
+        ? cursorObj.sourceEventDispatchId.trim()
+        : null
+    if (!(await this.hasActiveStore())) {
+      return
+    }
+    const outcomeStatus: 'ok' | 'failed' | 'canceled' =
+      run.status === 'completed' ? 'ok' : run.status === 'canceled' ? 'canceled' : 'failed'
+    await this.engine
+      .recordAsyncRuleOutcome({
+        ruleId,
+        dispatchId,
+        ok: outcomeStatus === 'ok',
+        status: outcomeStatus,
+        error: run.errorMessage ?? null,
+        finishedAt: run.settledAt ?? Date.now()
+      })
+      .catch((error: unknown) => {
+        console.warn('[ztc-events] failed to record async pipeline circuit-breaker outcome', error)
+      })
   }
 }
 

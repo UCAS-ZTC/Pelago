@@ -68,6 +68,10 @@ export type PelagoOperatingDigestInput = {
   >[]
   rules: readonly Pick<ZtcEventRule, 'enabled' | 'circuitBroken'>[]
   finops?: PelagoModelFinopsSummary | null
+  aiNarrative?: string | null
+  modeTag?: 'ai-briefing' | 'zero-token'
+  subtitleModeLabel?: string | null
+  fallbackNote?: string | null
   labels?: Partial<PelagoDigestLabels>
 }
 
@@ -239,8 +243,9 @@ export function buildPelagoOperatingDigest(
     160,
     fallbackTitle
   )
+  const subtitlePrefix = input.subtitleModeLabel?.trim() || labels.subtitlePrefix
   const subtitle = sliceAtCodeUnitLimit(
-    `${windowLabel} · ${labels.subtitlePrefix} ${formatDigestUtcStamp(now)}`,
+    `${windowLabel} · ${subtitlePrefix} ${formatDigestUtcStamp(now)}`,
     240
   )
 
@@ -265,9 +270,12 @@ export function buildPelagoOperatingDigest(
     circuitBrokenRules,
     finops,
     costLine,
+    aiNarrative: input.aiNarrative ?? null,
+    fallbackNote: input.fallbackNote ?? null,
     labels
   }
   const blocks = buildDigestCardBlocks(sharedSummaryParams)
+  const tags = input.modeTag ? ['digest', input.period, input.modeTag] : ['digest', input.period]
 
   return {
     hasActivity,
@@ -279,7 +287,7 @@ export function buildPelagoOperatingDigest(
       subtitle,
       status,
       ...(input.preserveSpan ? {} : { span: 2 as const }),
-      tags: ['digest', input.period],
+      tags,
       ...(input.pinned !== undefined ? { pinned: input.pinned } : {}),
       blocks
     },

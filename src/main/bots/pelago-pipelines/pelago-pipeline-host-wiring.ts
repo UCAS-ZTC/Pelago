@@ -14,6 +14,7 @@ import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { botHomeFolder, botsRootFolder } from '../bot-home'
 import {
   readPelagoDepartmentMemory,
+  withPelagoDepartmentMemoryLock,
   writePelagoDepartmentMemory
 } from '../pelago-org/pelago-department-memory'
 import { addZtcSharedMemoryFact } from '../ztc-shared/ztc-shared-bot-store'
@@ -152,17 +153,19 @@ export async function appendPipelineScopedMemory(
     if (!mem.departmentId) {
       throw new Error('Department memory sink requires a departmentId.')
     }
-    const existing = await readPelagoDepartmentMemory(mem.departmentId)
-    const cleanText = mem.factText.trim().replace(/\r?\n+/g, ' ')
-    const line = `- [${botMemoryDate(new Date())}] ${cleanText} · from: ${mem.sourceLabel}`
-    if (!existing.includes(cleanText)) {
-      const next = existing.trimEnd() ? `${existing.trimEnd()}\n${line}\n` : `${line}\n`
-      await writePelagoDepartmentMemory(mem.departmentId, next)
-      message = `Appended to department "${mem.departmentId}" memory`
-    } else {
-      message = 'Department memory already recorded'
-    }
-    scopeKey = `department:${mem.departmentId}`
+    const deptId = mem.departmentId
+    message = await withPelagoDepartmentMemoryLock(deptId, async () => {
+      const existing = await readPelagoDepartmentMemory(deptId)
+      const cleanText = mem.factText.trim().replace(/\r?\n+/g, ' ')
+      const line = `- [${botMemoryDate(new Date())}] ${cleanText} · from: ${mem.sourceLabel}`
+      if (!existing.includes(cleanText)) {
+        const next = existing.trimEnd() ? `${existing.trimEnd()}\n${line}\n` : `${line}\n`
+        await writePelagoDepartmentMemory(deptId, next)
+        return `Appended to department "${deptId}" memory`
+      }
+      return 'Department memory already recorded'
+    })
+    scopeKey = `department:${deptId}`
   } else {
     const targetBot = mem.botId ? runtime.bots.list().find((b) => b.id === mem.botId) : undefined
     if (!targetBot) {

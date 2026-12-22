@@ -1,5 +1,5 @@
 // Reusable 5-toggle built-in zero-token push notification controls & morning briefing schedule for an IM channel.
-import { Clock, Send } from 'lucide-react'
+import { Clock, Send, Sparkles, Zap } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { useTranslate } from '@/i18n/use-translate'
@@ -8,6 +8,7 @@ import {
   isValidImBriefingTime,
   type ImBridgePushSubscriptions
 } from '../../../../shared/im-bridge/im-bridge-schemas'
+import type { PelagoOperatingDigestMode } from '../../../../shared/ztc-bots/ztc-shared-defaults-schema'
 
 type PushToggleItem = {
   key: keyof ImBridgePushSubscriptions
@@ -52,7 +53,7 @@ const PUSH_ITEMS: readonly PushToggleItem[] = [
     labelFallback: 'Daily morning briefing & routine digests',
     descKey: 'pelago.imBridge.push.briefingDesc',
     descFallback:
-      'Push 0-token morning operating briefing at your local time & completed scheduled summaries to your DM'
+      'Push your daily operating briefing (AI executive summary or 0-token counts) at your local time to DM'
   }
 ]
 
@@ -60,6 +61,8 @@ export function PelagoImPushToggles({
   subscriptions,
   briefingTime,
   canSendBriefing = false,
+  digestMode,
+  onDigestModeChange,
   disabled,
   onToggle,
   onBriefingTimeChange,
@@ -68,6 +71,8 @@ export function PelagoImPushToggles({
   subscriptions: ImBridgePushSubscriptions
   briefingTime?: string
   canSendBriefing?: boolean
+  digestMode?: PelagoOperatingDigestMode
+  onDigestModeChange?: (mode: PelagoOperatingDigestMode) => void
   disabled: boolean
   onToggle: (key: keyof ImBridgePushSubscriptions, checked: boolean) => void
   onBriefingTimeChange?: (time: string) => void
@@ -80,7 +85,7 @@ export function PelagoImPushToggles({
   return (
     <div className="flex flex-col gap-2">
       <h4 className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
-        {t('pelago.imBridge.push.sectionTitle', 'Built-in pushes (0-token)')}
+        {t('pelago.imBridge.push.sectionTitle', 'Built-in pushes')}
       </h4>
       <div className="divide-y divide-border rounded-lg border border-border bg-background/50">
         {PUSH_ITEMS.map((item) => (
@@ -132,6 +137,39 @@ export function PelagoImPushToggles({
                     <Send className="size-3" aria-hidden />
                     <span>{t('pelago.imBridge.push.sendBriefingNow', 'Send briefing now')}</span>
                   </Button>
+                ) : null}
+                {digestMode && onDigestModeChange ? (
+                  <div className="flex w-full flex-wrap items-center justify-between gap-2 pt-1 text-2xs text-muted-foreground">
+                    <span>{t('pelago.imBridge.push.briefingModeLabel', 'Briefing style')}</span>
+                    <div
+                      role="group"
+                      aria-label={t('pelago.imBridge.push.briefingModeLabel', 'Briefing style')}
+                      className="inline-flex items-center gap-1"
+                    >
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant={digestMode === 'ai' ? 'secondary' : 'ghost'}
+                        disabled={disabled}
+                        aria-pressed={digestMode === 'ai'}
+                        onClick={() => onDigestModeChange('ai')}
+                      >
+                        <Sparkles className="size-3 text-primary" aria-hidden />
+                        <span>{t('pelago.digest.modeAiShort', 'AI Summary')}</span>
+                      </Button>
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant={digestMode === 'zero_token' ? 'secondary' : 'ghost'}
+                        disabled={disabled}
+                        aria-pressed={digestMode === 'zero_token'}
+                        onClick={() => onDigestModeChange('zero_token')}
+                      >
+                        <Zap className="size-3" aria-hidden />
+                        <span>{t('pelago.digest.modeZeroShort', '0-Token Counts')}</span>
+                      </Button>
+                    </div>
+                  </div>
                 ) : null}
               </div>
             ) : null}

@@ -5,7 +5,10 @@ import type {
   ModelFabricIrRequest,
   ModelFabricIrUsage
 } from '../model-fabric/model-fabric-ir-types'
-import { rememberSessionExecutedModel } from '../native-chat/agent-session-wire/journal-ingress/pelago-turn-routing-cache'
+import {
+  readRememberedTurnRouting,
+  rememberSessionExecutedModel
+} from '../native-chat/agent-session-wire/journal-ingress/pelago-turn-routing-cache'
 import { withDirectBotTokenSecret } from './pelago-direct-bot-token'
 import {
   compactLiveTurnMessages,
@@ -103,6 +106,11 @@ export async function runPelagoDirectTurnLoop(
   )
   const reasoningEffort = parseDirectReasoningEffort(effectiveEffortStr)
 
+  const rememberedRouting = readRememberedTurnRouting(
+    params.sessionId,
+    params.fence ?? 0,
+    params.agent
+  )
   for (let iteration = 1; iteration <= maxIterations; iteration += 1) {
     if (params.signal.aborted) {
       return interrupted(iteration - 1)
@@ -155,7 +163,13 @@ export async function runPelagoDirectTurnLoop(
           ...(params.botId ? { botId: params.botId } : {}),
           ...(activeExplicit !== undefined ? { explicit: activeExplicit } : {}),
           ...(params.fence !== undefined ? { fence: params.fence } : {}),
-          routingSource: 'pelago-direct',
+          ...(rememberedRouting?.tier ? { tier: rememberedRouting.tier } : {}),
+          routingSource: rememberedRouting?.source ?? 'pelago-direct',
+          ...(rememberedRouting?.taskKind ? { taskKind: rememberedRouting.taskKind } : {}),
+          ...(rememberedRouting?.reason ? { routingReason: rememberedRouting.reason } : {}),
+          ...(rememberedRouting?.escalatedFromTier
+            ? { escalatedFromTier: rememberedRouting.escalatedFromTier }
+            : {}),
           signal: params.signal
         },
         ir

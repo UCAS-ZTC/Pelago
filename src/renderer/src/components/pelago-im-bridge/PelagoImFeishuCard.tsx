@@ -24,6 +24,7 @@ import type {
   ImBridgePushSubscriptions,
   ImBridgeSnapshot
 } from '../../../../shared/im-bridge/im-bridge-schemas'
+import type { PelagoOperatingDigestMode } from '../../../../shared/ztc-bots/ztc-shared-defaults-schema'
 import type { UpdateFeishuImInput } from './pelago-im-bridge-client'
 import { PelagoImFeishuAdvancedFields } from './PelagoImFeishuAdvancedFields'
 import { PelagoImPairingBanner } from './PelagoImPairingBanner'
@@ -47,6 +48,8 @@ export function PelagoImFeishuCard({
   activePairing,
   busy,
   offline = false,
+  digestMode,
+  onDigestModeChange,
   onUpdate,
   onStartPairing,
   onRevokePairing,
@@ -59,6 +62,8 @@ export function PelagoImFeishuCard({
   activePairing: ImBridgeActivePairingInfo | null
   busy: boolean
   offline?: boolean
+  digestMode?: PelagoOperatingDigestMode
+  onDigestModeChange?: (mode: PelagoOperatingDigestMode) => void
   onUpdate: (patch: UpdateFeishuImInput) => Promise<boolean>
   onStartPairing: () => void
   onRevokePairing: () => void
@@ -394,6 +399,8 @@ export function PelagoImFeishuCard({
         subscriptions={cfg.pushSubscriptions}
         briefingTime={cfg.briefingTime}
         canSendBriefing={Boolean(status.enabled && status.configured && status.pairedOwner)}
+        digestMode={digestMode}
+        onDigestModeChange={onDigestModeChange}
         disabled={disabled}
         onToggle={handlePushToggle}
         onBriefingTimeChange={(briefingTime) => void onUpdate({ briefingTime })}

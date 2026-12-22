@@ -251,6 +251,9 @@ export async function resumeTerminalPipelineRun(
   nextCursor.pendingApprovalTimeoutAt = null
   clearEscalatedLoopCursor(nextCursor)
   nextCursor.pendingSubpipelineRunIds = undefined
+  // Clear original event-rule circuit-breaker binding so manual resume never double-counts or un-trips the rule breaker.
+  Reflect.deleteProperty(nextCursor, 'sourceEventRuleId')
+  Reflect.deleteProperty(nextCursor, 'sourceEventDispatchId')
   nextCursor.resumeGeneration = (nextCursor.resumeGeneration ?? 0) + 1
   if (note?.trim()) {
     const trimmed = note.trim()

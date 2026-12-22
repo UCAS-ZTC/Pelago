@@ -145,7 +145,7 @@ export async function buildPelagoPipelineDirectSystemPrompt(args: {
     node.outputMode === 'json'
       ? ' Respond with a valid JSON object (or an ```orca-result JSON fence).'
       : ''
-  const baseLine = `You are ${inlineUntrusted(bot.name)}. Complete this pipeline step cleanly and concisely.${jsonHint}`
+  const baseLine = `You are ${inlineUntrusted(bot.name)}. You are executing a single-turn direct synthesis step with NO shell, file, or external tool access. Output the complete, ready-to-use final deliverable directly in this single reply — never write a preamble promising to inspect files, run commands, or answer later.${jsonHint}`
 
   if (!shouldInjectDirectPipelinePersona(run, node)) {
     return [baseLine]

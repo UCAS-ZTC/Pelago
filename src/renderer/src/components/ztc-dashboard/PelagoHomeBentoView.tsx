@@ -1,4 +1,5 @@
 // Three-state adaptive Briefing view for Pelago Home: empty (0 bots), serene idle (greeting + Ask Chief), and active Bento.
+import { useState } from 'react'
 import { useLiveAccessRequests } from '@/components/activity/inbox/use-live-access-requests'
 import { useLiveDashboardSnapshot } from '@/components/dashboard/snapshot/useLiveDashboardSnapshot'
 import { usePelagoTopBarMounted } from '@/pelago-shell/pelago-topbar-context'
@@ -12,6 +13,10 @@ import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
+import type {
+  PelagoPipelineDefinition,
+  PelagoPipelineRun
+} from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 import type { ZtcCardRecord } from '../../../../shared/ztc-cards/ztc-card-types'
 import type { ZtcEventRule } from '../../../../shared/ztc-events/ztc-event-types'
 import { PelagoDepartmentEfficiencyCard } from '../pelago-org/PelagoDepartmentEfficiencyCard'
@@ -23,89 +28,80 @@ import { PelagoCardsSection } from './PelagoCardsSection'
 import { PelagoBriefingDigestMenu } from './PelagoDigestControls'
 import { PelagoHomeBentoSideStack } from './PelagoHomeBentoSideStack'
 import { PelagoNeedsYouInbox } from './PelagoNeedsYouInbox'
+import { PelagoSereneIdleHomeView } from './PelagoSereneIdleHomeView'
+import { PelagoStarterPipelinesStrip } from './PelagoStarterPipelinesStrip'
 import { PelagoSystemStatusStrip } from './PelagoSystemStatusStrip'
 import type { ActiveDrillDown } from './ZtcCardDrillDownView'
+import {
+  readStarterStripDismissed,
+  writeStarterStripDismissed
+} from './pelago-dashboard-session-storage'
 import { usePelagoDigestRunner } from './use-pelago-digest-runner'
+import { usePelagoStarterPipelinesRunner } from './use-pelago-starter-pipelines-runner'
 import type { ZtcCardsRuntimeTarget } from './ztc-cards-client'
 
 const ATTENTION_DELEGATION_STATUSES = new Set(['failed', 'escalated', 'stalled', 'submitted'])
+const EMPTY_PIPELINES: readonly PelagoPipelineDefinition[] = []
+const EMPTY_PIPELINE_RUNS: readonly PelagoPipelineRun[] = []
+const NOOP_ASYNC = async (): Promise<void> => {}
 
-export function PelagoHomeBentoView({
-  hostId,
-  target,
-  offline,
-  bots,
-  botNameById,
-  chiefBot,
-  orgState,
-  pendingApprovalCount,
-  activeRuleCount,
-  recentEventCount,
-  eventRules,
-  eventsError = null,
-  filtersActive = false,
-  inboxRefreshSeq,
-  ownerFilter,
-  showOverview,
-  cards,
-  filteredCards,
-  error,
-  removingDemo,
-  initialLoading = false,
-  refreshBusy,
-  onNavigateSection,
-  onOpenModelRegistry,
-  onOpenTemplates,
-  onOpenFolder,
-  onToggleOverview,
-  onRefreshAll,
-  onRefreshOrg,
-  onRefreshCards,
-  onRemoveDemoCards,
-  onResetFilters,
-  onSelectDrillDown
-}: {
-  hostId: ExecutionHostId
-  target: ZtcCardsRuntimeTarget
-  offline: boolean
-  bots: readonly Bot[]
-  botNameById: ReadonlyMap<string, string>
-  chiefBot: Bot | null
-  orgState: PelagoOrgStateSnapshot | null
-  pendingApprovalCount: number
-  activeRuleCount: number
-  recentEventCount: number
-  eventRules: readonly ZtcEventRule[]
-  eventsError?: string | null
-  filtersActive?: boolean
-  inboxRefreshSeq: number
-  ownerFilter: string
-  showOverview: boolean
-  cards: readonly ZtcCardRecord[]
-  filteredCards: readonly ZtcCardRecord[]
-  error: string | null
-  removingDemo: boolean
-  initialLoading?: boolean
-  refreshBusy: boolean
+export function PelagoHomeBentoView(props: {
+  hostId: ExecutionHostId; target: ZtcCardsRuntimeTarget; offline: boolean
+  bots: readonly Bot[]; botNameById: ReadonlyMap<string, string>; chiefBot: Bot | null
+  orgState: PelagoOrgStateSnapshot | null; pendingApprovalCount: number
+  activeRuleCount: number; recentEventCount: number; eventRules: readonly ZtcEventRule[]
+  eventsError?: string | null; filtersActive?: boolean; inboxRefreshSeq: number
+  ownerFilter: string; showOverview: boolean; cards: readonly ZtcCardRecord[]
+  filteredCards: readonly ZtcCardRecord[]; pipelines?: readonly PelagoPipelineDefinition[]
+  pipelineRuns?: readonly PelagoPipelineRun[]; error: string | null; removingDemo: boolean
+  initialLoading?: boolean; refreshBusy: boolean
   onNavigateSection: (section: ZtcDashboardSection) => void
-  onOpenModelRegistry: () => void
-  onOpenTemplates: () => void
-  onOpenFolder: () => void
-  onToggleOverview: () => void
-  onRefreshAll: () => void
-  onRefreshOrg: () => Promise<void>
-  onRefreshCards: () => Promise<void>
-  onRemoveDemoCards: () => void
-  onResetFilters?: () => void
-  onSelectDrillDown: (active: ActiveDrillDown) => void
+  onOpenModelRegistry: () => void; onOpenTemplates: () => void; onOpenFolder: () => void
+  onToggleOverview: () => void; onRefreshAll: () => void
+  onRefreshOrg: () => Promise<void>; onRefreshCards: () => Promise<void>
+  onRefreshPipelines?: () => Promise<void>; onRemoveDemoCards: () => void
+  onResetFilters?: () => void; onSelectDrillDown: (active: ActiveDrillDown) => void
 }): React.JSX.Element {
+  const {
+    hostId, target, offline, bots, botNameById, chiefBot, orgState, pendingApprovalCount,
+    activeRuleCount, recentEventCount, eventRules, eventsError = null, filtersActive = false,
+    inboxRefreshSeq, ownerFilter, showOverview, cards, filteredCards,
+    pipelines = EMPTY_PIPELINES, pipelineRuns = EMPTY_PIPELINE_RUNS,
+    error, removingDemo, initialLoading = false, refreshBusy,
+    onNavigateSection, onOpenModelRegistry, onOpenTemplates, onOpenFolder, onToggleOverview,
+    onRefreshAll, onRefreshOrg, onRefreshCards, onRefreshPipelines = NOOP_ASYNC,
+    onRemoveDemoCards, onResetFilters, onSelectDrillDown
+  } = props
   const isCompanyDesk = usePelagoTopBarMounted()
+  const [dismissedStarterHosts, setDismissedStarterHosts] = useState<Readonly<Record<string, boolean>>>(
+    {}
+  )
   const dashboard = useLiveDashboardSnapshot()
   const accessRequests = useLiveAccessRequests()
   const needsYouByBotId = useHostBotNeedsYouMap(bots)
   const {
+    featuredPipelines,
+    startingIds,
+    hasActiveRun: hasActiveStarterRun,
+    allFeaturedCompleted,
+    handleRunOneClick,
+    handleFocusRun
+  } = usePelagoStarterPipelinesRunner({
+    hostId,
+    target,
+    offline,
+    pipelines,
+    runs: pipelineRuns,
+    onOpenPipelines: () => onNavigateSection('pipelines'),
+    onRefreshCards,
+    onRefreshPipelines
+  })
+  const {
     digestBusy,
     digestUnavailable,
+    digestMode,
+    savingDigestMode,
+    handleSetDigestMode,
     handleGenerateDigest,
     handleAskChiefDigest,
     handleScheduleDigestRoutine
@@ -121,12 +117,17 @@ export function PelagoHomeBentoView({
     delegations: orgState?.delegations ?? [],
     pendingProposalCount: pendingApprovalCount,
     rules: eventRules,
-    onRefreshCards
+    digestMode: orgState?.operatingDigestMode ?? 'ai',
+    onRefreshCards,
+    onRefreshOrg
   })
   const digestMenu = (
     <PelagoBriefingDigestMenu
       busy={digestBusy}
       offline={digestUnavailable}
+      digestMode={digestMode}
+      savingMode={savingDigestMode}
+      onSetDigestMode={handleSetDigestMode}
       onGenerate={handleGenerateDigest}
     />
   )
@@ -193,46 +194,53 @@ export function PelagoHomeBentoView({
     !showOverview &&
     !error
 
+  const starterStripDismissed =
+    dismissedStarterHosts[hostId] ?? readStarterStripDismissed(hostId)
+  const showStarterStripInActive =
+    featuredPipelines.length > 0 &&
+    !starterStripDismissed &&
+    (hasActiveStarterRun || !allFeaturedCompleted || cards.length === 0)
+  const starterPipelinesStrip =
+    featuredPipelines.length > 0 ? (
+      <PelagoStarterPipelinesStrip
+        offline={offline}
+        pipelines={featuredPipelines}
+        runs={pipelineRuns}
+        startingIds={startingIds}
+        onRunOneClick={handleRunOneClick}
+        onFocusRun={handleFocusRun}
+        onOpenPipelines={() => onNavigateSection('pipelines')}
+        onDismiss={
+          cards.length > 0
+            ? () => {
+                writeStarterStripDismissed(hostId, true)
+                setDismissedStarterHosts((prev) => ({ ...prev, [hostId]: true }))
+              }
+            : undefined
+        }
+      />
+    ) : null
+
   if (isSereneIdle) {
     return (
-      <div
-        data-pelago-home-bento="quiet"
-        className="mx-auto flex w-full max-w-5xl flex-col gap-6 pt-[min(10vh,72px)] pb-10"
-      >
-        <PelagoBriefingHeader
-          hostId={hostId}
-          rawTerminology={orgState?.orgTerminology}
-          botCount={bots.length}
-          pendingApprovalCount={0}
-          activeDelegationCount={0}
-          showOverview={showOverview}
-          refreshBusy={refreshBusy}
-          centered
-          digestSlot={digestMenu}
-          onToggleOverview={onToggleOverview}
-          onRefresh={onRefreshAll}
-        />
-        <PelagoAskChiefBar
-          key={`chief:${hostId}`}
-          hostId={hostId}
-          chiefBot={chiefBot}
-          target={target}
-          onNavigateSection={onNavigateSection}
-          onDispatched={onRefreshOrg}
-        />
-        <PelagoHomeBentoSideStack
-          hostId={hostId}
-          target={target}
-          offline={offline}
-          bots={bots}
-          chiefBot={chiefBot}
-          orgState={orgState}
-          refreshSeq={inboxRefreshSeq}
-          layout="row"
-          onOpenOrg={onNavigateSection}
-          onOpenModelRegistry={onOpenModelRegistry}
-        />
-      </div>
+      <PelagoSereneIdleHomeView
+        hostId={hostId}
+        target={target}
+        offline={offline}
+        bots={bots}
+        chiefBot={chiefBot}
+        orgState={orgState}
+        showOverview={showOverview}
+        refreshBusy={refreshBusy}
+        inboxRefreshSeq={inboxRefreshSeq}
+        digestMenu={digestMenu}
+        starterPipelinesStrip={starterPipelinesStrip}
+        onNavigateSection={onNavigateSection}
+        onOpenModelRegistry={onOpenModelRegistry}
+        onToggleOverview={onToggleOverview}
+        onRefreshAll={onRefreshAll}
+        onRefreshOrg={onRefreshOrg}
+      />
     )
   }
 
@@ -354,6 +362,8 @@ export function PelagoHomeBentoView({
           onOpenOrgChart={() => onNavigateSection('org')}
         />
       ) : null}
+
+      {showStarterStripInActive ? starterPipelinesStrip : null}
 
       {pairSideStackWithCards ? (
         <div className="grid grid-cols-1 items-start gap-4 @[68rem]/rail-page:grid-cols-12">

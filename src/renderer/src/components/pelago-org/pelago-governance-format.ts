@@ -1,6 +1,12 @@
 // Pure localized formatters for governance proposal/audit actions, human-readable summaries, and JSON snapshots.
 import type { Translate } from '@/i18n/use-translate'
-import type { PelagoGovernanceAction } from '../../../../shared/ztc-bots/pelago-governance-contract'
+import {
+  isPelagoExecutionGovernanceAction,
+  isPelagoIrreversibleGovernanceAction,
+  type PelagoGovernanceAction,
+  type PelagoGovernanceAuditRecord,
+  type PelagoGovernanceProposalRecord
+} from '../../../../shared/ztc-bots/pelago-governance-contract'
 
 const ACTION_FALLBACKS: Record<PelagoGovernanceAction, string> = {
   'shared_soul.set': 'Update Shared SOUL',
@@ -21,12 +27,17 @@ const ACTION_FALLBACKS: Record<PelagoGovernanceAction, string> = {
   'pipeline.upsert': 'Save SOP Pipeline',
   'pipeline.toggle': 'Toggle SOP Pipeline',
   'pipeline.delete': 'Delete SOP Pipeline',
-  'pipeline.gate_approval': 'Approve SOP Pipeline Gate'
+  'pipeline.gate_approval': 'Approve SOP Pipeline Gate',
+  'exec.file_write': 'Write Project / Shared File',
+  'exec.file_delete': 'Delete File',
+  'exec.git_commit': 'Commit Code Branch',
+  'exec.shell': 'Run Terminal Command',
+  'exec.mcp_tool': 'Call External MCP Tool'
 }
 
 const APPROVED_PREFIX_RE = /^\[Approved\s+([^\]]+)\]\s*/i
 const BACKEND_ENGLISH_TEMPLATE_RE =
-  /^(?:Update|Updated|Create|Created|Set|Edit|Edited|Undo|Undid|Upsert|Upserted|Enable|Enabled|Disable|Disabled|Delete|Deleted|Configure|Configured|Assign|Assigned|Approve|Approved|Toggle|Toggled|Remove|Removed|Save|Saved|Modify|Modified)\b/i
+  /^(?:Update|Updated|Create|Created|Set|Edit|Edited|Undo|Undid|Upsert|Upserted|Enable|Enabled|Disable|Disabled|Delete|Deleted|Configure|Configured|Assign|Assigned|Approve|Approved|Toggle|Toggled|Remove|Removed|Save|Saved|Modify|Modified|Write|Written|Run|Ran|Call|Called|Execute|Executed|Commit|Committed)\b/i
 const QUOTED_TOKEN_RE = /"([^"\n]{1,64})"/
 const GENERIC_TARGET_IDS = new Set(['global', 'shared', 'shared_soul', 'shared_defaults', 'shared_memory'])
 
@@ -198,10 +209,20 @@ function extractDetailHint(
       }
       return name
     }
+    case 'department.memory.set': {
+      const deptName =
+        cleanSnippet(payload?.name) ??
+        cleanSnippet(readNestedObject(after, 'department')?.name) ??
+        cleanSnippet(readNestedObject(before, 'department')?.name) ??
+        extractQuotedName(strippedSummary) ??
+        target
+      const factSnippet =
+        payload?.op === 'append' ? cleanSnippet(payload?.text, 44) : null
+      return deptName && factSnippet ? `${deptName} · ${factSnippet}` : deptName
+    }
     case 'department.upsert':
     case 'department.delete':
-    case 'department.assign':
-    case 'department.memory.set': {
+    case 'department.assign': {
       return (
         cleanSnippet(payload?.name) ??
         cleanSnippet(readNestedObject(after, 'department')?.name) ??
@@ -227,7 +248,166 @@ function extractDetailHint(
         target
       )
     }
+    case 'exec.file_write':
+    case 'exec.file_delete': {
+      return (
+        cleanSnippet(payload?.displayPath, 64) ??
+        cleanSnippet(after?.displayPath, 64) ??
+        cleanSnippet(before?.displayPath, 64) ??
+        target
+      )
+    }
+    case 'exec.git_commit': {
+      const branch = cleanSnippet(after?.branch, 40) ?? cleanSnippet(before?.branch, 40)
+      const subj = cleanSnippet(after?.commitSubject, 48)
+      if (branch && subj) {
+        return `${branch} · ${subj}`
+      }
+      return branch ?? cleanSnippet(payload?.command, 56) ?? target
+    }
+    case 'exec.shell': {
+      return cleanSnippet(payload?.command, 64) ?? cleanSnippet(after?.command, 64) ?? target
+    }
+    case 'exec.mcp_tool': {
+      const srv = cleanSnippet(payload?.mcpServer, 32) ?? cleanSnippet(after?.server, 32)
+      const tool = cleanSnippet(payload?.mcpTool, 40) ?? cleanSnippet(after?.tool, 40)
+      return srv && tool ? `${srv}/${tool}` : target
+    }
   }
+}
+
+export function isGovernanceProposalIrreversible(
+  proposal: Pick<PelagoGovernanceProposalRecord, 'action' | 'payloadJson'>
+): boolean {
+  if (!isPelagoExecutionGovernanceAction(proposal.action)) {
+    return false
+  }
+  if (isPelagoIrreversibleGovernanceAction(proposal.action)) {
+    return true
+  }
+  const payload = parseJsonObject(proposal.payloadJson)
+  return payload?.irreversible === true
+}
+
+export function extractExecutionProposalPreview(
+  proposal: Pick<PelagoGovernanceProposalRecord, 'payloadJson'> &
+    Partial<Pick<PelagoGovernanceProposalRecord, 'action'>>
+): string | null {
+  const payload = parseJsonObject(proposal.payloadJson)
+  if (!payload) {
+    return null
+  }
+  if (payload.kind !== 'exec_approval') {
+    if (
+      proposal.action === 'shared_memory.edit' ||
+      proposal.action === 'department.memory.set' ||
+      payload.source === 'combat_memory_consolidation'
+    ) {
+      const memText =
+        typeof payload.text === 'string' && payload.text.trim()
+          ? payload.text.trim()
+          : typeof payload.content === 'string' && payload.content.trim()
+            ? payload.content.trim()
+            : null
+      if (!memText) {
+        return null
+      }
+      return memText.length > 360 ? `${memText.slice(0, 359)}…` : memText
+    }
+    return null
+  }
+  const raw =
+    typeof payload.command === 'string' && payload.command.trim()
+      ? payload.command.trim()
+      : typeof payload.diffPreview === 'string' && payload.diffPreview.trim()
+        ? payload.diffPreview.trim()
+        : typeof payload.displayPath === 'string' && payload.displayPath.trim()
+          ? payload.displayPath.trim()
+          : typeof payload.argsPreview === 'string' && payload.argsPreview.trim()
+            ? payload.argsPreview.trim()
+            : null
+  if (!raw) {
+    return null
+  }
+  return raw.length > 420 ? `${raw.slice(0, 419)}…` : raw
+}
+
+export function formatGovernanceReason(
+  reason: string | null | undefined,
+  irreversibleBannerShown: boolean,
+  t: Translate
+): string | null {
+  const trimmed = reason?.trim() ?? ''
+  if (!trimmed) {
+    return null
+  }
+  if (/^Irreversible external execution action$/i.test(trimmed)) {
+    return irreversibleBannerShown
+      ? null
+      : t(
+          'ztc.org.audit.reasonIrreversible',
+          'Irreversible external or terminal execution action.'
+        )
+  }
+  if (/^Terminal commands may have arbitrary side effects/i.test(trimmed)) {
+    return irreversibleBannerShown
+      ? null
+      : t('ztc.org.proposals.impactShell', 'Terminal commands cannot be automatically rolled back.')
+  }
+  if (/^External MCP\/extension side effects/i.test(trimmed)) {
+    return irreversibleBannerShown
+      ? null
+      : t(
+          'ztc.org.proposals.impactMcp',
+          'External MCP or extension calls cannot be automatically rolled back.'
+        )
+  }
+  if (/^A pre-write snapshot will be captured/i.test(trimmed)) {
+    return t(
+      'ztc.org.proposals.impactFileWrite',
+      'A pre-write snapshot will be captured so this file change can be rolled back in 1 click.'
+    )
+  }
+  if (/^File deletion will be snapshotted/i.test(trimmed)) {
+    return t(
+      'ztc.org.proposals.impactFileDelete',
+      'File deletion will be snapshotted prior to removal and can be rolled back if under 2 MB.'
+    )
+  }
+  if (/^Creates a local commit on the isolated branch/i.test(trimmed)) {
+    return t(
+      'ztc.org.proposals.impactGitCommit',
+      'Creates a local commit on the isolated branch (safely revertible via Audit Rollback; never pushes to main).'
+    )
+  }
+  if (/^Main worktree change \(irreversible\)$/i.test(trimmed)) {
+    return t(
+      'ztc.org.audit.reasonMainWorktree',
+      'Main worktree change (cannot be automatically rolled back).'
+    )
+  }
+  if (/^Snapshot exceeded 2 MB limit/i.test(trimmed)) {
+    return t(
+      'ztc.org.audit.reasonOversized',
+      'File exceeded 2 MB snapshot limit (cannot be automatically rolled back).'
+    )
+  }
+  return trimmed
+}
+
+export function isAuditEntryIrreversible(entry: PelagoGovernanceAuditRecord): boolean {
+  if (isPelagoIrreversibleGovernanceAction(entry.action)) {
+    return true
+  }
+  const before = parseJsonObject(entry.beforeJson)
+  if (before?.irreversible === true) {
+    return true
+  }
+  const after = parseJsonObject(entry.afterJson)
+  if (after?.irreversible === true && entry.beforeJson === null) {
+    return true
+  }
+  return isPelagoExecutionGovernanceAction(entry.action) && entry.beforeJson === null
 }
 
 export function formatGovernanceRecordDisplay(

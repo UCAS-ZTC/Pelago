@@ -119,7 +119,9 @@ export async function abortBatchSiblingsOnFailFast(
     }
     canceledCount += 1
     if (canceled.assigneeSessionId && deps.cancelSessionTurn) {
-      await deps.cancelSessionTurn(canceled.assigneeSessionId).catch(() => undefined)
+      await deps
+        .cancelSessionTurn(canceled.assigneeSessionId, canceled.delegationId)
+        .catch(() => undefined)
     }
     await deps.syncDelegationBriefingCard?.(canceled).catch(() => undefined)
     await deps.emitEvent({

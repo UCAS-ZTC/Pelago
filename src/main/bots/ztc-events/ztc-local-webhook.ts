@@ -237,6 +237,23 @@ export class ZtcLocalWebhookServer {
       throw new WebhookHttpError(400, 'Expected POST /events/<topic>')
     }
     const topic = match[1]
+    const lowerTopic = topic.toLowerCase()
+    const RESERVED_WEBHOOK_TOPICS = [
+      'local.git.',
+      'local.pr.',
+      'automation.',
+      'delegation.',
+      'pipeline.',
+      'worker.',
+      'bot.turn.',
+      'card.'
+    ]
+    if (RESERVED_WEBHOOK_TOPICS.some((prefix) => lowerTopic.startsWith(prefix))) {
+      throw new WebhookHttpError(
+        400,
+        `Reserved internal event type "${topic}" cannot be triggered via local webhook. Use "local.webhook" or a custom topic.`
+      )
+    }
     const body = await readJsonBody(req)
     const payload =
       body.payload && typeof body.payload === 'object' && !Array.isArray(body.payload)

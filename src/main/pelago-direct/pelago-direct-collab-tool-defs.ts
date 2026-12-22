@@ -88,6 +88,11 @@ export const PELAGO_DIRECT_COLLAB_TOOLS: readonly ModelFabricIrTool[] = [
           enum: [...PELAGO_ROUTABLE_TIERS],
           description: 'Optional preferred model tier hint for the subordinate.'
         },
+        task_kind: {
+          type: 'string',
+          enum: ['delegation_code', 'delegation_general'],
+          description: 'Optional routing task kind (`delegation_code` for coding/debugging, `delegation_general` for non-code tasks).'
+        },
         specialty: { type: 'string', description: 'Optional task specialty hint.' },
         timeout_minutes: { type: 'integer', description: 'Optional stall timeout in minutes.' }
       },

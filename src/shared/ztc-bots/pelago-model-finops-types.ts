@@ -1,8 +1,17 @@
 // Shared FinOps, budget guardrail, and Tier 3 handoff checkpoint types.
 import type { BotAgent } from '../bots/bot-agent-ids'
-import type { PelagoBillingKind, PelagoRoutableTier } from './pelago-model-registry-schema'
+import type {
+  PelagoBillingKind,
+  PelagoRoutableTier,
+  PelagoTaskKind
+} from './pelago-model-registry-schema'
 
-export type PelagoCostBasis = 'measured' | 'estimated' | 'free'
+export type PelagoCostBasis = 'measured' | 'estimated' | 'unmetered' | 'free'
+
+export const PELAGO_USAGE_SCOPES = ['company', 'engineering', 'system'] as const
+export type PelagoUsageScope = (typeof PELAGO_USAGE_SCOPES)[number]
+
+export type PelagoTokenSource = 'gateway' | 'cli_context' | 'char_estimate' | 'none' | 'unknown'
 
 export type PelagoModelTierUsageBucket = {
   tier: PelagoRoutableTier
@@ -13,6 +22,8 @@ export type PelagoModelTierUsageBucket = {
   measuredCostUsd: number
   estimatedCostUsd: number
   quotaUnits: number
+  unmeteredCalls?: number
+  localFreeCalls?: number
 }
 
 export type PelagoModelAgentUsageRow = {
@@ -23,6 +34,8 @@ export type PelagoModelAgentUsageRow = {
   measuredCostUsd: number
   estimatedCostUsd: number
   quotaUnits: number
+  unmeteredCalls?: number
+  localFreeCalls?: number
 }
 
 export type PelagoModelBreakdownRow = {
@@ -36,6 +49,10 @@ export type PelagoModelBreakdownRow = {
   measuredCostUsd: number
   estimatedCostUsd: number
   quotaUnits: number
+  measuredCalls?: number
+  estimatedCalls?: number
+  unmeteredCalls?: number
+  localFreeCalls?: number
 }
 
 export type PelagoModelBotUsageRow = {
@@ -45,6 +62,8 @@ export type PelagoModelBotUsageRow = {
   estimatedCostUsd: number
   quotaUnits: number
   failoverCalls: number
+  unmeteredCalls?: number
+  localFreeCalls?: number
   /** Per-tier call breakdown (absent on older remote hosts before v0.0.9). */
   tierCalls?: Partial<Record<PelagoRoutableTier, number>>
   /** Per-tier measured USD breakdown (kept strictly separate from estimated USD). */
@@ -74,6 +93,41 @@ export type PelagoBotBudgetStatus = {
   reasons: string[]
 }
 
+export type PelagoModelTaskKindUsageRow = {
+  taskKind: string
+  calls: number
+  measuredCostUsd: number
+  estimatedCostUsd: number
+  unmeteredCalls: number
+  tierCalls: Partial<Record<PelagoRoutableTier, number>>
+}
+
+export type PelagoModelScopeUsageRow = {
+  scope: PelagoUsageScope
+  calls: number
+  measuredCostUsd: number
+  estimatedCostUsd: number
+  unmeteredCalls: number
+  localFreeCalls: number
+}
+
+export type PelagoRecentRouteEntry = {
+  id: string
+  botId: string
+  agent: string
+  model: string | null
+  tier: PelagoRoutableTier
+  taskKind: string | null
+  routingSource: string
+  routingReason: string | null
+  escalatedFromTier: PelagoRoutableTier | null
+  costBasis: PelagoCostBasis
+  costUsd: number
+  usageScope: PelagoUsageScope
+  tokenSource: PelagoTokenSource
+  createdAt: number
+}
+
 export type PelagoModelFinopsSummary = {
   windowDays: number
   generatedAt: number
@@ -90,11 +144,21 @@ export type PelagoModelFinopsSummary = {
   frontierBaselineQuotaUnits: number
   savedQuotaUnits: number
   failoverCalls: number
+  measuredCalls?: number
+  estimatedCalls?: number
+  unmeteredCalls?: number
+  localFreeCalls?: number
+  escalationCalls?: number
+  unmeteredInputTokens?: number
+  unmeteredOutputTokens?: number
   byTier: PelagoModelTierUsageBucket[]
   byAgent: PelagoModelAgentUsageRow[]
   /** Real provider/model breakdown (absent on older remote hosts before v0.1.19). */
   byModel?: PelagoModelBreakdownRow[]
   byBot: PelagoModelBotUsageRow[]
+  byTaskKind?: PelagoModelTaskKindUsageRow[]
+  byScope?: PelagoModelScopeUsageRow[]
+  recentRoutes?: PelagoRecentRouteEntry[]
   budgetAlerts: PelagoBotBudgetStatus[]
 }
 
@@ -115,6 +179,11 @@ export type PelagoModelUsageEventInput = {
   costUsd: number
   costBasis: PelagoCostBasis
   routingSource: string
+  taskKind?: PelagoTaskKind | string | null
+  routingReason?: string | null
+  escalatedFromTier?: PelagoRoutableTier | null
+  usageScope?: PelagoUsageScope
+  tokenSource?: PelagoTokenSource
   createdAt?: number
 }
 

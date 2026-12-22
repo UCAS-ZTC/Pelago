@@ -131,13 +131,14 @@ describe('pelago-governance-executor bot.create validation, audit & full securit
     }
 
     const audit = await applyApprovedPelagoProposal(runtime as never, proposal)
-    expect(audit.action).toBe('bot.create')
-    expect(audit.targetId).toBe('bot-created-1')
-    expect(audit.beforeJson).toBe(JSON.stringify({ existed: false }))
-    expect(audit.afterJson).toContain('bot-created-1')
+    expect(audit).not.toBeNull()
+    expect(audit!.action).toBe('bot.create')
+    expect(audit!.targetId).toBe('bot-created-1')
+    expect(audit!.beforeJson).toBe(JSON.stringify({ existed: false }))
+    expect(audit!.afterJson).toContain('bot-created-1')
     expect(bots.has('bot-created-1')).toBe(true)
 
-    const rolled = await rollbackPelagoAuditRecord(runtime as never, audit)
+    const rolled = await rollbackPelagoAuditRecord(runtime as never, audit!)
     expect(cleanupMocks.composioWillDelete).toHaveBeenCalledWith('bot-created-1')
     expect(cleanupMocks.forgetDeletedBotTools).toHaveBeenCalledWith(
       runtime,
@@ -340,7 +341,7 @@ describe('pelago-governance-executor bot.create validation, audit & full securit
       ['bot-dept-1'],
       true
     )
-    expect(JSON.parse(audit.afterJson ?? '{}')).toMatchObject({
+    expect(JSON.parse(audit!.afterJson ?? '{}')).toMatchObject({
       botId: 'bot-dept-1',
       departmentId: 'dept-qa'
     })
@@ -549,7 +550,7 @@ describe('pelago-governance-executor bot.create validation, audit & full securit
     }
 
     const audit = await applyApprovedPelagoProposal(runtime as never, proposal)
-    expect(JSON.parse(audit.beforeJson!)).toMatchObject({
+    expect(JSON.parse(audit!.beforeJson!)).toMatchObject({
       inheritSharedSoul: true,
       inheritSharedMemory: true,
       inheritSharedSkills: true
@@ -557,7 +558,7 @@ describe('pelago-governance-executor bot.create validation, audit & full securit
     expect(liveBot.inheritSharedSoul).toBe(false)
     expect(liveBot.inheritSharedSkills).toBe(false)
 
-    await rollbackPelagoAuditRecord(runtime as never, audit)
+    await rollbackPelagoAuditRecord(runtime as never, audit!)
     expect(liveBot.inheritSharedSoul).toBe(true)
     expect(liveBot.inheritSharedMemory).toBe(true)
     expect(liveBot.inheritSharedSkills).toBe(true)

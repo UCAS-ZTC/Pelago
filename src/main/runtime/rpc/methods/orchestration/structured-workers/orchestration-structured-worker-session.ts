@@ -23,6 +23,12 @@ import type { TuiAgent } from '../../../../../../shared/agent-launch/catalog/tui
 import { antigravityListedFamilySelection } from '../../../../../acp/acp-dialects/antigravity-dialect'
 import type { AgentSessionRecord } from '../../../../../../shared/agent-session/lifecycle/agent-session-record'
 import type { OrcaRuntimeService } from '../../../../orca-runtime'
+import { isBotAgent } from '../../../../../../shared/bot-types'
+import { rememberFoundingSessionTurnRouting } from '../../../../../native-chat/agent-session-wire/journal-ingress/pelago-turn-routing-cache'
+import {
+  PelagoPolicyRouteBlockedError,
+  resolveTaskRouteForBot
+} from '../../../../../bots/pelago-model-routing/pelago-auto-routing'
 import { OrchestrationError } from '../../../../orchestration/orchestration-error'
 import { mintAgentSessionOperationId } from '../../../../orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
 import { structuredPointerCallerKey } from '../../../../orchestration/mailbox/structured-pointer/structured-mailbox-pointer-host'
@@ -144,6 +150,37 @@ export async function createStructuredWorkerSession(args: {
     worktreeId: args.worktreeId,
     hostScope: { kind: 'local', hostId: 'local' }
   })
+  let routedOptions = args.options
+  let routedModelFabric: { providerId: string; modelId: string } | undefined
+  if (args.personaBotId && !args.options?.model && isBotAgent(args.agent)) {
+    const personaBot = args.runtime.bots.list().find((b) => b.id === args.personaBotId)
+    if (personaBot) {
+      let routed: Awaited<ReturnType<typeof resolveTaskRouteForBot>> = null
+      try {
+        routed = await resolveTaskRouteForBot(args.runtime, personaBot, {
+          taskKind: 'delegation_code',
+          actsForOwner: true,
+          requiresTools: true,
+          sameAgentOnly: true,
+          activeAgent: args.agent
+        })
+      } catch (err) {
+        if (err instanceof PelagoPolicyRouteBlockedError) {
+          throw err
+        }
+        routed = null
+      }
+      if (routed?.applied) {
+        rememberFoundingSessionTurnRouting(sessionId, args.agent, routed.routingHint)
+        if (routed.modelFabric) {
+          routedModelFabric = routed.modelFabric
+        }
+        if (routed.turnModelId) {
+          routedOptions = { ...args.options, model: routed.turnModelId }
+        }
+      }
+    }
+  }
   let created: Awaited<ReturnType<typeof createStructuredAgentSessionForWorktree>> | undefined
   try {
     created = await createStructuredAgentSessionForWorktree({
@@ -163,10 +200,11 @@ export async function createStructuredWorkerSession(args: {
       worktree: `id:${args.worktreeId}`,
       agent: args.agent,
       ...(args.personaBotId ? { personaBotId: args.personaBotId } : {}),
+      ...(routedModelFabric ? { modelFabric: routedModelFabric } : {}),
       // Absent, the host seeds the user's saved selection — the same fallback a chat gets.
-      ...(args.options ? { options: args.options } : {}),
+      ...(routedOptions ? { options: routedOptions } : {}),
       // A named model replaces the saved selection so another model's options cannot ride along.
-      ...(args.options?.model ? { optionsMode: 'replace-model-selection' as const } : {}),
+      ...(routedOptions?.model ? { optionsMode: 'replace-model-selection' as const } : {}),
       // Dispatching a worker is background work; it must not pull the surface away from the user.
       atRest: true,
       activate: false

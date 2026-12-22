@@ -504,4 +504,73 @@ describe('syncPelagoDepartmentChannel default replyMode (P1 B-08)', () => {
       })
     )
   })
+
+  it('auto-includes active Chief in newly created top-level division War Room and defaults replyMode to Chief when no division head exists (P2-1)', async () => {
+    const division = makeDept({
+      deptId: 'bp-studio-eng',
+      name: 'Product & Engineering',
+      kind: 'division',
+      parentDeptId: null,
+      headBotId: null,
+      linkedGroupId: null
+    })
+    const feSquad = makeDept({
+      deptId: 'bp-studio-fe',
+      name: 'Frontend Squad',
+      kind: 'squad',
+      parentDeptId: 'bp-studio-eng',
+      headBotId: 'bot-builder',
+      linkedGroupId: null
+    })
+    const chief = {
+      id: 'chief-1',
+      name: 'Engineering Chief',
+      hostId: 'local',
+      agent: 'pelago-direct',
+      paused: false,
+      org: { role: 'chief', departmentId: null }
+    } as unknown as Bot
+    const bots = [
+      chief,
+      makeBot('bot-builder', 'Product Builder', 'bp-studio-fe'),
+      makeBot('bot-ui', 'UI Engineer', 'bp-studio-fe')
+    ]
+    mocks.createGroup.mockImplementation(async (input: { name: string; botIds: string[] }) => {
+      const created: BotGroup = {
+        id: 'grp-div',
+        name: input.name,
+        hostId: 'local',
+        revision: 1,
+        members: input.botIds.map((botId) => ({ botId, sessionId: `s-${botId}` })),
+        replyMode: { kind: 'bot', botId: input.botIds[0]! }
+      } as unknown as BotGroup
+      mocks.groups.push(created)
+      return created
+    })
+    const upsertGroupMeta = vi.fn(async () => ({}))
+    const runtime = {
+      bots: { enabled: () => true, list: () => bots },
+      pelagoOrg: {
+        listDepartments: async () => [division, feSquad],
+        getDepartment: async (id: string) => (id === 'bp-studio-eng' ? division : feSquad),
+        getGroupMeta: async () => null,
+        upsertDepartment: vi.fn(async () => division),
+        upsertGroupMeta
+      }
+    }
+
+    const res = await syncPelagoDepartmentChannel(runtime as never, division)
+    expect(res.status).toBe('created')
+    expect(res.memberCount).toBe(3)
+    expect(mocks.createGroup).toHaveBeenCalledWith({
+      name: 'Product & Engineering',
+      botIds: ['chief-1', 'bot-builder', 'bot-ui']
+    })
+    expect(upsertGroupMeta).toHaveBeenCalledWith(
+      expect.objectContaining({
+        groupId: 'grp-div',
+        syncedDeptBotIds: ['bot-builder', 'bot-ui']
+      })
+    )
+  })
 })

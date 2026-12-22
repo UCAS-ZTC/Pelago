@@ -2,8 +2,13 @@
 import { randomUUID } from 'node:crypto'
 import { resolveDynamicOrgBotTarget } from '../../../shared/ztc-bots/pelago-org-tree'
 import type { ZtcEventEnvelope } from '../../../shared/ztc-events/ztc-event-types'
+import { rememberFoundingSessionTurnRouting } from '../../native-chat/agent-session-wire/journal-ingress/pelago-turn-routing-cache'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { runtimeBotChats, startBotSession } from '../bot-chat-session'
+import {
+  PelagoPolicyRouteBlockedError,
+  resolveTaskRouteForBot
+} from '../pelago-model-routing/pelago-auto-routing'
 
 export async function wakeBotFromZtcEvent(
   runtime: OrcaRuntimeService,
@@ -28,17 +33,55 @@ export async function wakeBotFromZtcEvent(
     throw new Error(`Target bot "${bot.name}" is paused.`)
   }
   // Stamp `origin: 'connector'` without an owner asker so `readBotActingTurnWithin` & `firstMessageActsFor`
-  // classify event-driven wakes as `{ kind: 'unknown' }` (`turnActsForOwner === false`).
+  // classify event-driven wakes as `{ kind: 'unknown' }` (`turnActsForOwner === false`), enforcing `externalMaxTier`.
+  // Never pass untrusted event payload text as `textHint` (prevents `/tier` prompt injection).
+  let routed: Awaited<ReturnType<typeof resolveTaskRouteForBot>> = null
+  try {
+    routed = await resolveTaskRouteForBot(runtime, bot, {
+      taskKind: 'report_upward',
+      actsForOwner: false,
+      requiresTools: true,
+      sameAgentOnly: input.target === 'chat'
+    })
+  } catch (err) {
+    if (err instanceof PelagoPolicyRouteBlockedError) {
+      throw err
+    }
+    routed = null
+  }
   if (input.target === 'new_chat') {
-    const sessionId = await startBotSession(runtime, bot, {
+    const effectiveBot = routed?.applied ? routed.routedBot : bot
+    const preSessionId = randomUUID()
+    if (routed?.applied) {
+      rememberFoundingSessionTurnRouting(preSessionId, effectiveBot.agent, routed.routingHint)
+    }
+    const sessionId = await startBotSession(runtime, effectiveBot, {
+      sessionId: preSessionId,
+      ...(routed?.applied && routed.modelFabric !== undefined
+        ? { modelFabric: routed.modelFabric }
+        : {}),
       message: {
         text: input.prompt,
         clientMessageId: `ztc-evt-${randomUUID()}`,
         run: { origin: 'connector' }
       }
     })
+    if (sessionId !== preSessionId && routed?.applied) {
+      rememberFoundingSessionTurnRouting(sessionId, effectiveBot.agent, routed.routingHint)
+    }
     return `Started chat ${sessionId} for bot ${bot.name}`
   }
-  const delivered = await runtimeBotChats(runtime).sendToChat(bot.id, input.prompt, 'connector')
+  const delivered = await runtimeBotChats(runtime).sendToChat(
+    bot.id,
+    input.prompt,
+    'connector',
+    undefined,
+    routed?.applied
+      ? {
+          executionOptions: routed.turnModelId ? { model: routed.turnModelId } : undefined,
+          routingHint: routed.routingHint
+        }
+      : undefined
+  )
   return `Sent to ${bot.name} chat (${delivered.sessionId})`
 }

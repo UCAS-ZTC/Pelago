@@ -42,6 +42,9 @@ export type StartPipelineRunInput = {
   pureOwnerBaselineReplay?: boolean
   /** True when an `event`-triggered run originated from a non-owner source (webhook, bot, worker, automation). */
   untrustedEventSource?: boolean
+  /** Originating ZTC Event Rule ID & Dispatch ID so async run settlement updates the rule circuit breaker. */
+  sourceEventRuleId?: string | null
+  sourceEventDispatchId?: string | null
   modelOverrides?: PelagoPipelineModelOverride[]
   maxTotalCostUsdOverride?: number | null
   a2aCallerTokenId?: string | null
@@ -87,6 +90,7 @@ export type PelagoPipelineEngineDeps = {
     maxIterations: number
   }) => Promise<string | null>
   onApprovalTimeoutScheduled?: (timeoutAt: number) => void
+  onRunSettled?: (run: PelagoPipelineRun) => Promise<void> | void
   prepareRunWorkspace?: (
     run: PelagoPipelineRun,
     def: PelagoPipelineDefinition,

@@ -131,6 +131,8 @@ export function computeUsageEventCost(input: {
   reportedCostUsd?: number
   /** True when token counts came from char-length heuristics rather than API telemetry. */
   tokensEstimated?: boolean
+  /** True when a direct native-account subscription CLI ran outside Model Routing Center (unmetered $0 API). */
+  nativeUnmetered?: boolean
 }): {
   tier: PelagoRoutableTier
   billingKind: PelagoBillingKind
@@ -186,21 +188,35 @@ export function computeUsageEventCost(input: {
   if (billingKind === 'local') {
     return { tier, billingKind: 'local', quotaWeight: 0, costUsd: 0, costBasis: 'free' }
   }
-  const useUserPricingOverride = Boolean(
-    input.isModelFabric && cls.pricingSource === 'user' && cls.pricing
-  )
-  if (
-    !useUserPricingOverride &&
+  const hasReportedCost =
     typeof input.reportedCostUsd === 'number' &&
     Number.isFinite(input.reportedCostUsd) &&
     input.reportedCostUsd >= 0
+  if (
+    input.nativeUnmetered === true &&
+    billingKind === 'subscription' &&
+    !input.isModelFabric &&
+    !hasReportedCost &&
+    cls.pricingSource !== 'user'
   ) {
+    return {
+      tier,
+      billingKind: 'subscription',
+      quotaWeight,
+      costUsd: 0,
+      costBasis: 'unmetered'
+    }
+  }
+  const useUserPricingOverride = Boolean(
+    input.isModelFabric && cls.pricingSource === 'user' && cls.pricing
+  )
+  if (!useUserPricingOverride && hasReportedCost) {
     return {
       tier,
       billingKind,
       quotaWeight,
-      costUsd: input.reportedCostUsd,
-      costBasis: 'measured'
+      costUsd: input.reportedCostUsd!,
+      costBasis: input.tokensEstimated ? 'estimated' : 'measured'
     }
   }
   const inTok = Math.max(0, Number.isFinite(input.inputTokens) ? input.inputTokens : 0)
@@ -244,7 +260,7 @@ export function computeUsageEventCost(input: {
     billingKind,
     quotaWeight,
     costUsd: Math.round(usd * 100_000) / 100_000,
-    costBasis: measured && !input.tokensEstimated ? 'measured' : 'estimated'
+    costBasis: (measured || useUserPricingOverride) && !input.tokensEstimated ? 'measured' : 'estimated'
   }
 }
 

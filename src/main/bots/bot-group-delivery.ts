@@ -7,6 +7,11 @@ import {
   type BotGroupTurn
 } from '../../shared/bots/bot-group'
 import { resolvePelagoGroupAudience } from './pelago-org/pelago-group-triage'
+import { rememberColdSendTurnRouting } from '../native-chat/agent-session-wire/journal-ingress/pelago-turn-routing-cache'
+import {
+  PelagoPolicyRouteBlockedError,
+  resolveTaskRouteForBot
+} from './pelago-model-routing/pelago-auto-routing'
 import { BOT_GROUP_THREAD_TITLE_MAX_LENGTH } from '../../shared/bots/bot-group-schema'
 import { stripSentImagePromptMarkers } from '../../shared/native-chat/transcript/images/native-chat-sent-image-prompt-markers'
 import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
@@ -24,7 +29,7 @@ import { requireGroupBots } from './bot-group-membership'
 import type { BotGroupRuntime } from './bot-group-runtime'
 import { settleDeadGroupMailTurns } from './bot-group-dead-mail-turns'
 import { reserveGroupTurns } from './bot-group-turn-reservation'
-import { botGroupTurnBody } from './bot-group-turn-body'
+import { botGroupTurnBody, isUntrustedRootPost } from './bot-group-turn-body'
 import { reserveFanoutConvergenceAfterSettlement } from './bot-group-convergence'
 import { resolveBotGroupFolderPath } from './bot-group-files'
 import { deliverRemoteAsks } from './bot-group-remote'
@@ -291,6 +296,60 @@ export async function deliverTurn(
       sharedWorkspacePath,
       run
     })
+    const writableRec = host.deps.store.requireWritableRecord(turn.sessionId)
+    const runtimeFence = writableRec.lease.runtimeFence
+    const turnBot = botById.get(turn.botId)
+    const actsForOwner =
+      message.author.kind === 'owner' &&
+      !isUntrustedRootPost(original) &&
+      !run?.memorySource &&
+      !run?.triggeredBy
+    const isGroupTriageTurn =
+      actsForOwner &&
+      !message.mentioned &&
+      !message.synthesis &&
+      liveRoom.members.length > 1 &&
+      message.turns.length === 1
+    let triageModelOpt: Record<string, string> | undefined
+    if (turnBot) {
+      let routed: Awaited<ReturnType<typeof resolveTaskRouteForBot>> = null
+      try {
+        routed = await resolveTaskRouteForBot(groups.runtime, turnBot, {
+          taskKind: isGroupTriageTurn ? 'group_triage' : 'direct_chat',
+          actsForOwner,
+          allowSlashTier: actsForOwner && isGroupTriageTurn,
+          stickyDefault: !isGroupTriageTurn,
+          requiresTools: true,
+          sameAgentOnly: true,
+          activeAgent: writableRec.provider as typeof turnBot.agent,
+          activeProviderId:
+            writableRec.modelFabric === null
+              ? null
+              : (writableRec.modelFabric?.providerId ?? turnBot.modelFabric?.providerId ?? null),
+          ...(actsForOwner && isGroupTriageTurn
+            ? { textHint: message.text, hasImages: (message.images?.length ?? 0) > 0 }
+            : {})
+        })
+      } catch (err) {
+        if (err instanceof PelagoPolicyRouteBlockedError) {
+          throw err
+        }
+        routed = null
+      }
+      if (routed?.applied) {
+        if (!host.agentRunning(turn.sessionId)) {
+          rememberColdSendTurnRouting(
+            turn.sessionId,
+            writableRec.provider,
+            routed.routingHint,
+            runtimeFence
+          )
+        }
+        if (routed.turnModelId) {
+          triageModelOpt = { model: routed.turnModelId }
+        }
+      }
+    }
     const outcome = await sendAgentTurn({
       kind: 'structured-session',
       host,
@@ -299,10 +358,10 @@ export async function deliverTurn(
       turn: {
         body,
         operationId: turn.operationId,
-        expectedRuntimeFence: host.deps.store.requireWritableRecord(turn.sessionId).lease
-          .runtimeFence,
+        expectedRuntimeFence: runtimeFence,
         delivery: 'queue',
         personsMessage: true,
+        ...(triageModelOpt ? { executionOptions: triageModelOpt } : {}),
         beforeRun,
         ...botRunAdmission(run, beforeRun, turn.sessionId, turn.operationId, body)
       }

@@ -2,8 +2,13 @@
 import type { Bot, BotAgent } from '../../../shared/bot-types'
 import type {
   PelagoBillingKind,
-  PelagoRoutableTier
+  PelagoRoutableTier,
+  PelagoTaskKind
 } from '../../../shared/ztc-bots/pelago-model-registry-schema'
+import type {
+  PelagoTokenSource,
+  PelagoUsageScope
+} from '../../../shared/ztc-bots/pelago-model-finops-types'
 import { BoundedMap } from '../../../shared/collections/bounded-map'
 import { normalizeBotOrg } from '../../../shared/ztc-bots/pelago-org-tree'
 import { computeUsageEventCost } from './pelago-model-budget'
@@ -51,8 +56,36 @@ export function trackPendingModelFabricUsage(
   )
 }
 
+const inflightGatewayRequests = new Map<string, Set<Promise<void>>>()
+
+/** Registers an active loopback-gateway HTTP request so `turnEnded` waits briefly for SSE EOF usage before falling back. */
+export function trackInflightGatewayRequest(sessionId: string, done: Promise<void>): void {
+  if (!sessionId) {
+    return
+  }
+  let bucket = inflightGatewayRequests.get(sessionId)
+  if (!bucket) {
+    bucket = new Set()
+    inflightGatewayRequests.set(sessionId, bucket)
+  }
+  const tracked = done.catch(() => undefined).finally(() => {
+    bucket?.delete(tracked)
+    if (bucket && bucket.size === 0) {
+      inflightGatewayRequests.delete(sessionId)
+    }
+  })
+  bucket.add(tracked)
+}
+
 /** Awaits pending measured Model Fabric writes for `sessionId` and consumes the recorded flag. */
 export async function consumePendingModelFabricUsage(sessionId: string): Promise<boolean> {
+  const inflight = inflightGatewayRequests.get(sessionId)
+  if (inflight && inflight.size > 0) {
+    await Promise.race([
+      Promise.allSettled(inflight),
+      new Promise<void>((resolve) => setTimeout(resolve, 500))
+    ])
+  }
   while (true) {
     const bucket = pendingFabricUsage.get(sessionId)
     if (!bucket || bucket.size === 0) {
@@ -71,6 +104,7 @@ export async function consumePendingModelFabricUsage(sessionId: string): Promise
 export function clearTrackedModelFabricUsage(): void {
   pendingFabricUsage.clear()
   measuredFabricSessions.clear()
+  inflightGatewayRequests.clear()
 }
 
 /** Marks a child model subrun session so `botTurnEnded` does not double-count its usage row. */
@@ -94,7 +128,8 @@ export function estimateTokensFromChars(chars: number): number {
 }
 
 export async function recordSubrunModelUsageSafe(input: {
-  bot: Bot
+  bot: Bot | null
+  fallbackBotId?: string
   sessionId: string
   agent: BotAgent
   providerId?: string
@@ -102,17 +137,34 @@ export async function recordSubrunModelUsageSafe(input: {
   tier: PelagoRoutableTier
   billingKindOverride?: PelagoBillingKind
   reportedCostUsd?: number
+  measuredUsage?: {
+    inputTokens: number
+    outputTokens: number
+    cacheReadTokens?: number
+    cacheCreationTokens?: number
+  }
   inputChars: number
   outputChars: number
   isOwner?: boolean
   routingSource?: string
+  taskKind?: PelagoTaskKind | string
+  routingReason?: string
+  escalatedFromTier?: PelagoRoutableTier
+  nativeUnmetered?: boolean
 }): Promise<void> {
   if (await consumePendingModelFabricUsage(input.sessionId)) {
     return
   }
+  const hasMeasured = Boolean(
+    input.measuredUsage &&
+      (input.measuredUsage.inputTokens > 0 ||
+        input.measuredUsage.outputTokens > 0 ||
+        (input.measuredUsage.cacheReadTokens ?? 0) > 0)
+  )
   await recordBotModelUsageSafe({
     id: `subrun:${input.sessionId}`,
     bot: input.bot,
+    ...(input.fallbackBotId ? { fallbackBotId: input.fallbackBotId } : {}),
     sessionId: input.sessionId,
     agent: input.agent,
     providerId: input.providerId,
@@ -120,10 +172,26 @@ export async function recordSubrunModelUsageSafe(input: {
     tier: input.tier,
     billingKindOverride: input.billingKindOverride,
     reportedCostUsd: input.reportedCostUsd,
-    inputTokens: estimateTokensFromChars(input.inputChars),
-    outputTokens: estimateTokensFromChars(input.outputChars),
-    tokensEstimated: true,
-    routingSource: input.routingSource ?? (input.isOwner ? 'user' : 'bot-self')
+    inputTokens: hasMeasured
+      ? input.measuredUsage!.inputTokens
+      : estimateTokensFromChars(input.inputChars),
+    outputTokens: hasMeasured
+      ? input.measuredUsage!.outputTokens
+      : estimateTokensFromChars(input.outputChars),
+    ...(hasMeasured && input.measuredUsage?.cacheReadTokens
+      ? { cacheReadTokens: input.measuredUsage.cacheReadTokens }
+      : {}),
+    ...(hasMeasured && input.measuredUsage?.cacheCreationTokens
+      ? { cacheCreationTokens: input.measuredUsage.cacheCreationTokens }
+      : {}),
+    tokensEstimated: !hasMeasured,
+    nativeUnmetered: input.nativeUnmetered,
+    routingSource: input.routingSource ?? (input.isOwner ? 'user' : 'bot-self'),
+    taskKind: input.taskKind,
+    routingReason: input.routingReason,
+    escalatedFromTier: input.escalatedFromTier,
+    usageScope: 'company',
+    tokenSource: hasMeasured ? 'gateway' : 'char_estimate'
   })
 }
 
@@ -148,7 +216,13 @@ export async function recordBotModelUsageSafe(input: {
   cacheCreationMultiplier?: number
   reportedCostUsd?: number
   tokensEstimated?: boolean
+  nativeUnmetered?: boolean
   routingSource: string
+  taskKind?: PelagoTaskKind | string | null
+  routingReason?: string | null
+  escalatedFromTier?: PelagoRoutableTier | null
+  usageScope?: PelagoUsageScope
+  tokenSource?: PelagoTokenSource
 }): Promise<boolean> {
   try {
     const overrides = await readModelCatalogOverrides().catch(() => [])
@@ -167,7 +241,8 @@ export async function recordBotModelUsageSafe(input: {
       cacheCreationTokens: input.cacheCreationTokens,
       cacheCreationMultiplier: input.cacheCreationMultiplier,
       reportedCostUsd: input.reportedCostUsd,
-      tokensEstimated: input.tokensEstimated
+      tokensEstimated: input.tokensEstimated,
+      nativeUnmetered: input.nativeUnmetered
     })
     const deptId =
       input.deptId !== undefined
@@ -179,9 +254,19 @@ export async function recordBotModelUsageSafe(input: {
     if (input.id.startsWith('turn:') && ledger.hasUsageEvent(`subrun:${input.sessionId}`)) {
       return false
     }
+    const inferredScope: PelagoUsageScope =
+      input.usageScope ??
+      (input.routingSource === 'avatar-generation'
+        ? 'system'
+        : input.bot
+          ? 'company'
+          : 'engineering')
+    const inferredTokenSource: PelagoTokenSource =
+      input.tokenSource ??
+      (input.isModelFabric ? 'gateway' : input.tokensEstimated ? 'char_estimate' : 'unknown')
     return ledger.recordUsageEvent({
       id: input.id,
-      botId: input.bot?.id ?? input.fallbackBotId ?? '__direct__',
+      botId: input.bot?.id ?? input.fallbackBotId ?? (inferredScope === 'engineering' ? '__engineering__' : '__direct__'),
       deptId,
       sessionId: input.sessionId,
       agent: input.agent,
@@ -195,7 +280,12 @@ export async function recordBotModelUsageSafe(input: {
       cacheCreationTokens: input.cacheCreationTokens ?? 0,
       costUsd: computed.costUsd,
       costBasis: computed.costBasis,
-      routingSource: input.routingSource
+      routingSource: input.routingSource,
+      taskKind: input.taskKind ?? null,
+      routingReason: input.routingReason ?? null,
+      escalatedFromTier: input.escalatedFromTier ?? null,
+      usageScope: inferredScope,
+      tokenSource: inferredTokenSource
     })
   } catch {
     // Non-fatal FinOps telemetry error must never disrupt bot execution.

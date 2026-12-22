@@ -78,7 +78,8 @@ CREATE TABLE IF NOT EXISTS pelago_delegations (
   updated_at INTEGER NOT NULL,
   settled_at INTEGER,
   batch_notified_at INTEGER,
-  expected_count INTEGER
+  expected_count INTEGER,
+  routing_json TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_pelago_del_session ON pelago_delegations (assignee_session_id, status);
 CREATE INDEX IF NOT EXISTS idx_pelago_del_assignee ON pelago_delegations (assignee_bot_id, status, updated_at DESC);
@@ -150,6 +151,75 @@ export function proposalRowToRecord(row: Record<string, unknown>): PelagoGoverna
   }
 }
 
+function isRoutableTierVal(v: unknown): v is 'economy' | 'balanced' | 'frontier' {
+  return v === 'economy' || v === 'balanced' || v === 'frontier'
+}
+
+const VALID_SPECIALTIES = new Set([
+  'general',
+  'coding',
+  'debugging',
+  'reasoning',
+  'vision',
+  'long_context',
+  'writing',
+  'speed'
+])
+
+function parseRouting(raw: unknown): PelagoDelegationRecord['routing'] {
+  if (typeof raw !== 'string' || !raw.trim()) {
+    return null
+  }
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return null
+    }
+    const obj = parsed as Record<string, unknown>
+    if (
+      (obj.taskKind !== 'delegation_code' && obj.taskKind !== 'delegation_general') ||
+      !isRoutableTierVal(obj.tier) ||
+      typeof obj.agent !== 'string' ||
+      !obj.agent.trim() ||
+      typeof obj.routingSource !== 'string' ||
+      !obj.routingSource.trim()
+    ) {
+      return null
+    }
+    const escalationCount =
+      typeof obj.escalationCount === 'number' &&
+      Number.isInteger(obj.escalationCount) &&
+      obj.escalationCount >= 0
+        ? Math.min(obj.escalationCount, 10)
+        : undefined
+    return {
+      taskKind: obj.taskKind,
+      ...(isRoutableTierVal(obj.requestedTier) ? { requestedTier: obj.requestedTier } : {}),
+      ...(typeof obj.requestedSpecialty === 'string' && VALID_SPECIALTIES.has(obj.requestedSpecialty)
+        ? { requestedSpecialty: obj.requestedSpecialty as never }
+        : {}),
+      tier: obj.tier,
+      agent: obj.agent.slice(0, 64),
+      ...(typeof obj.providerId === 'string' && obj.providerId.trim()
+        ? { providerId: obj.providerId.slice(0, 128) }
+        : {}),
+      ...(typeof obj.model === 'string' && obj.model.trim()
+        ? { model: obj.model.slice(0, 256) }
+        : {}),
+      routingSource: obj.routingSource.slice(0, 48),
+      ...(typeof obj.routingReason === 'string' && obj.routingReason.trim()
+        ? { routingReason: obj.routingReason.slice(0, 240) }
+        : {}),
+      ...(isRoutableTierVal(obj.escalatedFromTier)
+        ? { escalatedFromTier: obj.escalatedFromTier }
+        : {}),
+      ...(escalationCount !== undefined ? { escalationCount } : {})
+    }
+  } catch {
+    return null
+  }
+}
+
 export function delegationRowToRecord(row: Record<string, unknown>): PelagoDelegationRecord {
   return {
     delegationId: String(row.delegation_id),
@@ -182,6 +252,7 @@ export function delegationRowToRecord(row: Record<string, unknown>): PelagoDeleg
     resultJson: optStr(row.result_json),
     lastError: optStr(row.last_error),
     feedback: optStr(row.feedback),
+    routing: parseRouting(row.routing_json),
     lastActivityAt: Number(row.last_activity_at),
     createdAt: Number(row.created_at),
     updatedAt: Number(row.updated_at),

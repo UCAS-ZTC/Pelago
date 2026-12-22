@@ -155,8 +155,8 @@ describe('PelagoProposalsAndAuditCard bot.create rollback visibility', () => {
     expect(strip).not.toBeNull()
     expect(strip?.textContent).toContain('No pending governance proposals')
     expect(strip?.textContent).toContain('0')
-    expect(screen.queryByText('Bot Governance Audit & Rollback')).toBeNull()
-    expect(screen.queryByText('Pending Owner Approvals')).toBeNull()
+    expect(screen.queryByText('Governance & Execution Audit (Real Rollback)')).toBeNull()
+    expect(screen.queryByText('Pending Governance & Execution Approvals')).toBeNull()
   })
 
   it('renders full proposals card without audit log when sections="proposals" has items, and audit-only when sections="audit" (V22-04)', () => {
@@ -185,8 +185,8 @@ describe('PelagoProposalsAndAuditCard bot.create rollback visibility', () => {
         onChanged={vi.fn(async () => {})}
       />
     )
-    expect(screen.getByText('Pending Owner Approvals')).toBeTruthy()
-    expect(screen.queryByText('Bot Governance Audit & Rollback')).toBeNull()
+    expect(screen.getByText('Pending Governance & Execution Approvals')).toBeTruthy()
+    expect(screen.queryByText('Governance & Execution Audit (Real Rollback)')).toBeNull()
 
     rerender(
       <PelagoProposalsAndAuditCard
@@ -197,7 +197,7 @@ describe('PelagoProposalsAndAuditCard bot.create rollback visibility', () => {
         onChanged={vi.fn(async () => {})}
       />
     )
-    expect(screen.getByText('Bot Governance Audit & Rollback')).toBeTruthy()
-    expect(screen.queryByText('Pending Owner Approvals')).toBeNull()
+    expect(screen.getByText('Governance & Execution Audit (Real Rollback)')).toBeTruthy()
+    expect(screen.queryByText('Pending Governance & Execution Approvals')).toBeNull()
   })
 })

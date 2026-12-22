@@ -141,15 +141,13 @@ export function PelagoSharedBrainSideRail({
     hostId,
     target: finopsTarget,
     offline,
+    scope: 'company',
     refreshSeq,
     windowDays: 7
   })
 
   const tierShares = useMemo(() => (finops ? computeFinopsTierShares(finops) : []), [finops])
   const barSegments = useMemo(() => computeNormalizedBarWidths(tierShares), [tierShares])
-  const totalSpend = finops ? finops.measuredCostUsd + finops.estimatedCostUsd : 0
-  const isQuotaOnly =
-    finops !== null && finops.totalCalls > 0 && totalSpend === 0 && finops.totalQuotaUnits > 0
   const savingsPct =
     finops && Number.isFinite(finops.estimatedSavingsPercent) && finops.estimatedSavingsPercent > 0
       ? Math.round(finops.estimatedSavingsPercent)
@@ -342,8 +340,6 @@ export function PelagoSharedBrainSideRail({
           finops={finops}
           tierShares={tierShares}
           barSegments={barSegments}
-          totalSpend={totalSpend}
-          isQuotaOnly={isQuotaOnly}
           savingsPct={savingsPct}
           onOpenModels={onOpenModels}
         />

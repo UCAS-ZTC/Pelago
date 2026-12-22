@@ -129,7 +129,7 @@ export async function runCollabPipeline(
     }
     if (policy === 'approval') {
       throw new Error(
-        'Owner approval governance policy (Mode A) is active: privileged pipelines with shell, file, IM, shared, or remote steps must be triggered by the owner.'
+        'Owner approval governance policy (Mode C) is active: privileged pipelines with shell, file, IM, shared, or remote steps must be triggered by the owner.'
       )
     }
     if (

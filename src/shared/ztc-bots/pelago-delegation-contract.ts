@@ -6,7 +6,13 @@ import {
   PELAGO_DELEGATION_GRANT_SCOPES,
   type PelagoDelegationGrantScope
 } from './pelago-org-schema'
-import { PELAGO_MODEL_SPECIALTIES, PELAGO_ROUTABLE_TIERS } from './pelago-model-registry-schema'
+import {
+  PELAGO_MODEL_SPECIALTIES,
+  PELAGO_ROUTABLE_TIERS,
+  type PelagoModelSpecialty,
+  type PelagoRoutableTier
+} from './pelago-model-registry-schema'
+import type { BotAgent } from '../bots/bot-agent-ids'
 import { PELAGO_ARTIFACT_ID_PATTERN } from './pelago-verified-artifact-contract'
 
 export const PELAGO_DELEGATION_STATUSES = [
@@ -36,6 +42,20 @@ export const PELAGO_TERMINAL_DELEGATION_STATUSES: readonly PelagoDelegationStatu
 export const PELAGO_DELEGATION_NOTIFY_POLICIES = ['each', 'batch_all', 'fail_fast_cancel'] as const
 export type PelagoDelegationNotifyPolicy = (typeof PELAGO_DELEGATION_NOTIFY_POLICIES)[number]
 
+export type PelagoDelegationRoutingMeta = {
+  taskKind: 'delegation_code' | 'delegation_general'
+  requestedTier?: PelagoRoutableTier
+  requestedSpecialty?: PelagoModelSpecialty
+  tier: PelagoRoutableTier
+  agent: BotAgent | string
+  providerId?: string
+  model?: string
+  routingSource: string
+  routingReason?: string
+  escalatedFromTier?: PelagoRoutableTier
+  escalationCount?: number
+}
+
 export type PelagoDelegationRecord = {
   delegationId: string
   batchId: string | null
@@ -61,6 +81,7 @@ export type PelagoDelegationRecord = {
   resultJson: string | null
   lastError: string | null
   feedback: string | null
+  routing?: PelagoDelegationRoutingMeta | null
   lastActivityAt: number
   createdAt: number
   updatedAt: number
@@ -83,6 +104,7 @@ export const PelagoDelegationDispatchParams = lazyZodSchema(() =>
       maxRevisions: z.number().int().min(1).max(10).optional(),
       tier: z.enum(PELAGO_ROUTABLE_TIERS).optional(),
       specialty: z.enum(PELAGO_MODEL_SPECIALTIES).optional(),
+      taskKind: z.enum(['delegation_code', 'delegation_general']).optional(),
       ...pelagoBotCallerFields()
     })
     .refine(

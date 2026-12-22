@@ -20,15 +20,47 @@ import {
   hasInheritBreakInDepartmentLineage,
   hasPolicyInDepartmentLineage
 } from '../../../bots/pelago-org/pelago-department-policy-guard'
-import { rollbackPelagoAuditRecord } from '../../../bots/pelago-org/pelago-governance-executor'
+import { rollbackPelagoAuditRecordWithDetail } from '../../../bots/pelago-org/pelago-governance-rollback'
 import { decideAndApplyPelagoProposal } from '../../../bots/pelago-org/pelago-proposal-decision'
 import { authorizePelagoGovernance } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import { readZtcSharedDefaults } from '../../../bots/ztc-shared/ztc-shared-defaults-and-skills'
 import { isAgentRpcCaller } from '../callers/rpc-caller-identity'
 import { ownerOnly } from './bots-caller-gates'
 import { PELAGO_DEPARTMENT_METHODS } from './pelago-department-methods'
+import { isPelagoExecutionGovernanceAction } from '../../../../shared/ztc-bots/pelago-governance-contract'
+import { getContextBotCliAuth } from '../server/bot-cli-auth-tokens'
 import { PELAGO_CONFIGURE_BOT_METHOD } from './pelago-org-configure-method'
 import { defineMethod, InvalidArgumentError } from '../core'
+
+function stripLegacyInlineSnapshot(rawBefore: string | null): string | null {
+  if (!rawBefore || !rawBefore.includes('"inlineText"')) {
+    return rawBefore
+  }
+  try {
+    const parsed: unknown = JSON.parse(rawBefore)
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && 'inlineText' in parsed) {
+      const { inlineText: _omitted, ...rest } = parsed as Record<string, unknown>
+      return JSON.stringify(rest)
+    }
+  } catch {
+    // Preserve unparseable snapshot as-is.
+  }
+  return rawBefore
+}
+
+function assertHumanOwnerCaller(
+  context: { caller?: Parameters<typeof isAgentRpcCaller>[0]; plugin?: unknown },
+  message: string
+): void {
+  if (
+    !context.caller ||
+    Boolean(context.plugin) ||
+    getContextBotCliAuth(context as never) !== null ||
+    isAgentRpcCaller(context.caller)
+  ) {
+    throw new InvalidArgumentError(message)
+  }
+}
 
 export const PELAGO_ORG_METHODS = [
   defineMethod({
@@ -49,9 +81,18 @@ export const PELAGO_ORG_METHODS = [
           context.runtime.pelagoOrg.listDepartments(),
           context.runtime.pelagoOrg.listGroupMeta()
         ])
-      const sanitizedAudits = isAgentRpcCaller(context.caller)
+      const isRestrictedCaller =
+        !context.caller ||
+        Boolean(context.plugin) ||
+        getContextBotCliAuth(context) !== null ||
+        isAgentRpcCaller(context.caller)
+      const sanitizedAudits = isRestrictedCaller
         ? recentAudits.map((entry) => ({ ...entry, beforeJson: null, afterJson: null }))
-        : recentAudits
+        : recentAudits.map((entry) => ({
+            ...entry,
+            beforeJson: stripLegacyInlineSnapshot(entry.beforeJson)
+          }))
+      const sanitizedProposals = isRestrictedCaller ? [] : pendingProposals
       return {
         tree: buildOrgTreeNodes(bots, departments),
         departments,
@@ -61,7 +102,8 @@ export const PELAGO_ORG_METHODS = [
         governancePolicy: defaults.governancePolicy,
         defaultDelegationTimeoutMinutes: defaults.defaultDelegationTimeoutMinutes,
         chiefGroupTriage: defaults.chiefGroupTriage,
-        pendingProposals,
+        operatingDigestMode: defaults.operatingDigestMode,
+        pendingProposals: sanitizedProposals,
         recentAudits: sanitizedAudits,
         delegations
       }
@@ -204,23 +246,15 @@ export const PELAGO_ORG_METHODS = [
     params: PelagoProposalDecideParams,
     handler: async (params, context) => {
       ownerOnly(context, 'Only the human owner can approve or reject governance proposals.')
-      if (context.pairedDeviceId !== undefined) {
-        const pending = await context.runtime.pelagoOrg.getProposal(params.proposalId)
-        if (
-          pending &&
-          (pending.action === 'pipeline.upsert' ||
-            pending.action === 'pipeline.toggle' ||
-            pending.action === 'pipeline.delete')
-        ) {
-          throw new InvalidArgumentError(
-            'Pipeline definition proposals must be approved or rejected on the desktop host.'
-          )
-        }
-      }
+      assertHumanOwnerCaller(
+        context,
+        'Only the human owner can approve or reject governance proposals.'
+      )
       const outcome = await decideAndApplyPelagoProposal(context.runtime, {
         proposalId: params.proposalId,
         decision: params.decision,
-        note: params.note ?? null
+        note: params.note ?? null,
+        origin: context.pairedDeviceId !== undefined ? 'paired-device' : 'desktop'
       })
       if (!outcome.ok) {
         throw new InvalidArgumentError(outcome.message)
@@ -235,6 +269,10 @@ export const PELAGO_ORG_METHODS = [
     params: PelagoAuditRollbackParams,
     handler: async (params, context) => {
       ownerOnly(context, 'Only the human owner can roll back governance audit records.')
+      assertHumanOwnerCaller(
+        context,
+        'Only the human owner can roll back governance audit records.'
+      )
       const existing = await context.runtime.pelagoOrg.getAudit(params.auditId)
       if (!existing) {
         throw new InvalidArgumentError(`Audit entry not found: ${params.auditId}`)
@@ -243,14 +281,21 @@ export const PELAGO_ORG_METHODS = [
         context.pairedDeviceId !== undefined &&
         (existing.action === 'pipeline.upsert' ||
           existing.action === 'pipeline.toggle' ||
-          existing.action === 'pipeline.delete')
+          existing.action === 'pipeline.delete' ||
+          existing.action === 'event_rule.upsert' ||
+          existing.action === 'event_rule.toggle' ||
+          existing.action === 'event_rule.delete' ||
+          isPelagoExecutionGovernanceAction(existing.action))
       ) {
         throw new InvalidArgumentError(
-          'Pipeline definition audit rollbacks must be performed on the desktop host.'
+          'Execution, pipeline, and event-rule audit rollbacks must be performed directly on the desktop host.'
         )
       }
-      const rolledBack = await rollbackPelagoAuditRecord(context.runtime, existing)
-      return { audit: rolledBack }
+      const { audit: rolledBack, rollbackDetail } = await rollbackPelagoAuditRecordWithDetail(
+        context.runtime,
+        existing
+      )
+      return { audit: rolledBack, rollbackDetail }
     }
   })
 ] as const

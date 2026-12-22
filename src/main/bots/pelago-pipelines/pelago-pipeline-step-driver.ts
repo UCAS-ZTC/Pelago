@@ -4,6 +4,10 @@ import type { Bot } from '../../../shared/bot-types'
 import { OWNER_ACTS_FOR } from '../../../shared/bots/bot-acts-for'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import { clampTier } from '../../../shared/ztc-bots/pelago-model-policy-resolution'
+import type {
+  PelagoRoutableTier,
+  PelagoTaskKind
+} from '../../../shared/ztc-bots/pelago-model-registry-schema'
 import { resolveDynamicOrgBotTarget } from '../../../shared/ztc-bots/pelago-org-tree'
 import {
   PELAGO_PIPELINE_DEFAULT_STEP_TIMEOUT_MS,
@@ -36,6 +40,7 @@ import {
   collectPipelineStepCodeDelivery,
   type PelagoPipelineWorkspaceContext
 } from './pelago-pipeline-workspace-binding'
+import { resolvePipelineStepTierAndTaskKind } from './pelago-pipeline-step-escalation'
 import {
   parseJsonOrTextOutput,
   renderPipelineStepPrompt,
@@ -51,6 +56,12 @@ export type StepDriverOutcome = {
   modelUsed: string | null
   sessionId: string | null
   delegationId: string | null
+  routing?: {
+    tier: PelagoRoutableTier
+    taskKind?: PelagoTaskKind
+    routingSource: string
+    escalatedFromTier?: PelagoRoutableTier
+  }
   renderedPrompt?: string | null
   output: Record<string, unknown>
   artifactIds: string[]
@@ -139,8 +150,18 @@ export async function executePipelineAgentStep(args: {
     : clampTier(policy.effective.externalMaxTier, policy.effective.maxTier)
   const override = resolveModelOverrideForStep(run.modelOverrides, node.id, bot.id)
   const requestedTier = override ? override.tier : node.tier
-  const effectiveTier = requestedTier ? clampTier(requestedTier, policyCeiling) : undefined
   const effectiveModelSpec = override ? override.modelSpec : node.modelSpec
+  const { taskKind, effectiveTier, escalatedFromTier: loopEscalatedFrom } =
+    resolvePipelineStepTierAndTaskKind({
+      node,
+      workspace: args.workspace,
+      evalRoot,
+      policy: policy.effective,
+      policyCeiling,
+      requestedTier,
+      effectiveModelSpec,
+      budgetHardLocked: layeredBudget.hardLocked
+    })
   const vaultSecrets = await collectActiveModelFabricVaultSecrets().catch(() => [])
   const timeoutMs = node.timeoutMs ?? PELAGO_PIPELINE_DEFAULT_STEP_TIMEOUT_MS
   const prompt = renderPipelineStepPrompt(node.promptTemplate, evalRoot)
@@ -177,6 +198,10 @@ export async function executePipelineAgentStep(args: {
       stepExecId,
       prompt,
       policyCeiling,
+      taskKind,
+      routingMode: policy.effective.routingMode,
+      escalateOnFailure: policy.effective.escalateOnFailure,
+      escalatedFromTier: loopEscalatedFrom,
       effectiveTier,
       effectiveModelSpec,
       timeoutMs,
@@ -212,6 +237,9 @@ export async function executePipelineAgentStep(args: {
     bot,
     node,
     policyCeiling,
+    taskKind,
+    routingMode: policy.effective.routingMode,
+    escalatedFromTier: loopEscalatedFrom,
     effectiveTier,
     effectiveModelSpec,
     hasInteractiveOwnerAuthority
@@ -242,7 +270,8 @@ export async function executePipelineAgentStep(args: {
       ...(sessionRoute.modelFabric !== undefined ? { modelFabric: sessionRoute.modelFabric } : {}),
       message: {
         text: prompt,
-        clientMessageId: `pelago-pipe-${stepExecId}-${randomUUID().slice(0, 8)}`
+        clientMessageId: `pelago-pipe-${stepExecId}-${randomUUID().slice(0, 8)}`,
+        run: { memorySource: `SOP Pipeline "${run.pipelineName}"` }
       }
     })
     if (sessionId !== boundSessionId) {
@@ -294,6 +323,18 @@ export async function executePipelineAgentStep(args: {
     return {
       executionMode: node.executionMode === 'headless' ? 'headless' : 'delegation',
       botId: bot.id, modelUsed: sessionRoute.modelUsed, sessionId, delegationId: null,
+      ...(sessionRoute.routingMeta
+        ? {
+            routing: {
+              tier: sessionRoute.routingMeta.tier,
+              ...(sessionRoute.routingMeta.taskKind ? { taskKind: sessionRoute.routingMeta.taskKind } : {}),
+              routingSource: sessionRoute.routingMeta.routingSource,
+              ...(sessionRoute.routingMeta.escalatedFromTier
+                ? { escalatedFromTier: sessionRoute.routingMeta.escalatedFromTier }
+                : {})
+            }
+          }
+        : {}),
       renderedPrompt: scrubbedRenderedPrompt, output,
       artifactIds: sessionArtifacts.map((a) => a.artifactId),
       verification: aggregateVerificationSummaries(sessionArtifacts.map((a) => a.verification)),

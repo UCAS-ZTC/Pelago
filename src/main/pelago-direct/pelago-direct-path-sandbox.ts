@@ -156,6 +156,15 @@ export async function resolveSandboxedDirPath(
   return { realRoot, dirPath: fsDir, displayPath: toDisplayRelPath(realRoot, realTarget) }
 }
 
+const ALWAYS_PROTECTED_PATH_SEGMENTS = new Set([
+  '.git',
+  '.orca',
+  '.husky',
+  '.githooks',
+  '.gitattributes',
+  '.gitmodules'
+])
+
 function assertNotProtectedBotToolsPath(
   realRoot: string,
   resolved: string,
@@ -166,6 +175,17 @@ function assertNotProtectedBotToolsPath(
     if (relPosix === '.orca/bot-tools.json' || relPosix.startsWith('.orca/bot-tool-credentials')) {
       throw new PathSandboxError(
         'Cannot modify protected Pelago MCP tool configuration files from coding tools.'
+      )
+    }
+    const segments = relPosix.split('/').filter(Boolean)
+    if (segments.some((seg) => seg === '.orca')) {
+      throw new PathSandboxError(
+        'Cannot modify protected Pelago configuration files from coding tools.'
+      )
+    }
+    if (segments.some((seg) => ALWAYS_PROTECTED_PATH_SEGMENTS.has(seg))) {
+      throw new PathSandboxError(
+        'Cannot modify protected git hook, git metadata, or git config files from coding tools.'
       )
     }
   }

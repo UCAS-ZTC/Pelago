@@ -37,30 +37,38 @@ import {
 export function PelagoPipelineWorkspaceSelect({
   value,
   options,
-  onChange
+  onChange,
+  defaultOptionLabel,
+  disabled
 }: {
   value: string
   options: readonly PelagoPipelineWorkspaceOption[]
   onChange: (next: string) => void
+  defaultOptionLabel?: string
+  disabled?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
+  const hasUnknownValue =
+    value !== SHARED_EXPORTS_WORKTREE_VALUE && !options.some((opt) => opt.id === value)
   return (
-    <Select value={value} onValueChange={onChange}>
+    <Select value={value} onValueChange={onChange} disabled={disabled}>
       <SelectTrigger
         size="sm"
         density="compact"
-        className="w-full"
+        className="w-full min-w-0 overflow-hidden *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:overflow-hidden"
         aria-label={t('pelago.pipelines.runWorkspaceLabel', 'Target Workspace (optional)')}
       >
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
         <SelectItem value={SHARED_EXPORTS_WORKTREE_VALUE}>
-          {t(
-            'pelago.pipelines.runWorkspaceSharedExports',
-            'Shared exports folder (_shared/exports/)'
-          )}
+          {defaultOptionLabel ??
+            t(
+              'pelago.pipelines.runWorkspaceSharedExports',
+              'Shared exports folder (_shared/exports/)'
+            )}
         </SelectItem>
+        {hasUnknownValue ? <SelectItem value={value}>{value}</SelectItem> : null}
         {options.map((opt) => (
           <SelectItem key={opt.id} value={opt.id}>
             {opt.label}
@@ -197,7 +205,7 @@ export function PelagoPipelineRunInputDialog({
           <DialogDescription>
             {t(
               'pelago.pipelines.runInputsDesc',
-              'Provide runtime values for {{input.*}} template variables (including local PDF, DOCX, XLSX, CSV/TSV, or source files for 0-token grounding).'
+              'Provide runtime values for {{input.*}} template variables (including local PDF, DOCX, XLSX, PPTX, CSV/TSV, or source files for 0-token grounding).'
             )}
           </DialogDescription>
         </DialogHeader>
@@ -212,13 +220,14 @@ export function PelagoPipelineRunInputDialog({
 
         {pipeline ? (
           <div className="scrollbar-sleek flex max-h-96 flex-col gap-3 overflow-y-auto py-1">
-            <div className="flex flex-col gap-1">
+            <div className="flex shrink-0 flex-col gap-1">
               <span className="text-2xs font-medium text-foreground">
                 {t('pelago.pipelines.runWorkspaceLabel', 'Target Workspace (optional)')}
               </span>
               <PelagoPipelineWorkspaceSelect
                 value={selectedWorktreeId}
                 options={workspaceOptions}
+                disabled={isBusy}
                 onChange={setSelectedWorktreeId}
               />
               <p className="text-3xs text-muted-foreground">
@@ -229,7 +238,7 @@ export function PelagoPipelineRunInputDialog({
               </p>
             </div>
             {hasDualSource ? (
-              <div className="flex flex-col gap-1">
+              <div className="flex shrink-0 flex-col gap-1">
                 <span className="text-2xs font-medium text-foreground">
                   {t('pelago.pipelines.sourceInputModeLabel', 'Source Input Mode')}
                 </span>
@@ -243,6 +252,7 @@ export function PelagoPipelineRunInputDialog({
                     size="xs"
                     role="radio"
                     aria-checked={sourceMode === 'filePath'}
+                    disabled={isBusy}
                     variant={sourceMode === 'filePath' ? 'default' : 'outline'}
                     onClick={() => setSourceMode('filePath')}
                   >
@@ -253,6 +263,7 @@ export function PelagoPipelineRunInputDialog({
                     size="xs"
                     role="radio"
                     aria-checked={sourceMode === 'sourceText'}
+                    disabled={isBusy}
                     variant={sourceMode === 'sourceText' ? 'default' : 'outline'}
                     onClick={() => setSourceMode('sourceText')}
                   >
@@ -271,7 +282,7 @@ export function PelagoPipelineRunInputDialog({
               .map((spec) => {
               const value = drafts[spec.key] ?? spec.defaultValue
               return (
-                <div key={spec.key} className="flex flex-col gap-1">
+                <div key={spec.key} className="flex shrink-0 flex-col gap-1">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-2xs font-medium text-foreground">
                       {`{{input.${spec.key}}}`}
@@ -289,6 +300,7 @@ export function PelagoPipelineRunInputDialog({
                   {spec.kind === 'multiline' ? (
                     <Textarea
                       rows={3}
+                      disabled={isBusy}
                       value={value}
                       placeholder={t(
                         'pelago.pipelines.inputValuePlaceholder',
@@ -304,7 +316,8 @@ export function PelagoPipelineRunInputDialog({
                       <Input
                         variant="code"
                         density="compact"
-                        className="flex-1"
+                        disabled={isBusy}
+                        className="min-w-0 flex-1"
                         value={value}
                         placeholder={t(
                           'pelago.pipelines.inputFilePlaceholder',
@@ -319,6 +332,7 @@ export function PelagoPipelineRunInputDialog({
                           type="button"
                           size="xs"
                           variant="outline"
+                          className="shrink-0"
                           disabled={isBusy}
                           onClick={() => handleBrowseClick(spec.key)}
                         >
@@ -330,6 +344,7 @@ export function PelagoPipelineRunInputDialog({
                   ) : (
                     <Input
                       density="compact"
+                      disabled={isBusy}
                       value={value}
                       placeholder={t(
                         'pelago.pipelines.inputValuePlaceholder',
@@ -348,10 +363,15 @@ export function PelagoPipelineRunInputDialog({
         ) : null}
 
         <DialogFooter>
-          <Button variant="ghost" size="sm" disabled={isBusy} onClick={onClose}>
+          <Button type="button" variant="ghost" size="sm" disabled={isBusy} onClick={onClose}>
             {t('pelago.common.cancel', 'Cancel')}
           </Button>
-          <Button size="sm" disabled={isBusy || offline} onClick={() => void handleSubmit()}>
+          <Button
+            type="button"
+            size="sm"
+            disabled={isBusy || offline}
+            onClick={() => void handleSubmit()}
+          >
             {isBusy ? (
               <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
             ) : (

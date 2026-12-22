@@ -9,6 +9,7 @@ import {
   type PelagoDigestPeriod
 } from '../../../../shared/ztc-bots/pelago-operating-digest'
 import type { PelagoOrgTerminology } from '../../../../shared/ztc-bots/pelago-org-terminology'
+import type { PelagoOperatingDigestMode } from '../../../../shared/ztc-bots/ztc-shared-defaults-schema'
 import {
   ZTC_CARD_SHARED_OWNER_ID,
   type ZtcCardRecord
@@ -73,7 +74,12 @@ export function PelagoCardsSection({
   onRefreshCards: () => Promise<void>
   onRemoveDemoCards: () => void
   onResetFilters?: () => void
-  onRegenerateDigest?: (period: PelagoDigestPeriod, pinned: boolean) => void
+  onRegenerateDigest?: (
+    period: PelagoDigestPeriod,
+    pinned: boolean,
+    explicitPin?: boolean,
+    modeOverride?: PelagoOperatingDigestMode
+  ) => void
   onAskChiefDigest?: (period: PelagoDigestPeriod) => void
   onScheduleDigestRoutine?: (period: PelagoDigestPeriod) => void
   onSelectDrillDown: (active: ActiveDrillDown) => void
@@ -135,6 +141,11 @@ export function PelagoCardsSection({
           const cardKey = pelagoCardKey(card)
           const digestPeriod =
             card.ownerBotId === ZTC_CARD_SHARED_OWNER_ID ? isPelagoDigestCardId(card.cardId) : null
+          const cardDigestMode: PelagoOperatingDigestMode | undefined = digestPeriod
+            ? card.tags.includes('ai-briefing')
+              ? 'ai'
+              : 'zero_token'
+            : undefined
           const footerSlot =
             digestPeriod && onRegenerateDigest && onAskChiefDigest && onScheduleDigestRoutine ? (
               <PelagoDigestCardFooter
@@ -146,7 +157,13 @@ export function PelagoCardsSection({
                 hostId={hostId}
                 rawTerminology={rawTerminology}
                 offline={offline || digestUnavailable}
-                onRegenerate={() => onRegenerateDigest(digestPeriod, card.pinned)}
+                cardMode={cardDigestMode}
+                onRegenerate={() =>
+                  onRegenerateDigest(digestPeriod, card.pinned, false, cardDigestMode)
+                }
+                onRegenerateWithMode={(mode) =>
+                  onRegenerateDigest(digestPeriod, card.pinned, false, mode)
+                }
                 onAskChief={() => onAskChiefDigest(digestPeriod)}
                 onScheduleRoutine={() => onScheduleDigestRoutine(digestPeriod)}
               />

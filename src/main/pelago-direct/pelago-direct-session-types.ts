@@ -45,7 +45,7 @@ export type PelagoDirectSessionDeps = {
   botToolsToken?: string
   readActsForOwner?: () => boolean
   resolveBotBudget?: (bot: Bot) => Promise<PelagoModelBudget | undefined>
-  resolveBotAllowedTiers?: (bot: Bot) => Promise<readonly PelagoRoutableTier[]>
+  resolveBotAllowedTiers?: (bot: Bot, actsForOwner?: boolean) => Promise<readonly PelagoRoutableTier[]>
   listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
   listBots?: () => readonly Bot[]
   saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
@@ -76,7 +76,7 @@ export type PelagoDirectAdapterDeps = {
   isActiveStructuredWorkerSession?: (sessionId: string) => boolean
   readGlobalDefaultModelFabric?: () => ModelFabricSelectionRef | null
   resolveBotBudget?: (bot: Bot) => Promise<PelagoModelBudget | undefined>
-  resolveBotAllowedTiers?: (bot: Bot) => Promise<readonly PelagoRoutableTier[]>
+  resolveBotAllowedTiers?: (bot: Bot, actsForOwner?: boolean) => Promise<readonly PelagoRoutableTier[]>
   listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
   listBots?: () => readonly Bot[]
   listRegisteredWorkspaces?: () => Promise<readonly RegisteredReadableWorkspace[]>
@@ -134,7 +134,7 @@ export type RunPelagoDirectSessionTurnParams = {
   readActsForOwner?: () => boolean
   worktreeId?: string | null
   resolveBotBudget?: (bot: Bot) => Promise<PelagoModelBudget | undefined>
-  resolveBotAllowedTiers?: (bot: Bot) => Promise<readonly PelagoRoutableTier[]>
+  resolveBotAllowedTiers?: (bot: Bot, actsForOwner?: boolean) => Promise<readonly PelagoRoutableTier[]>
   listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
   listBots?: () => readonly Bot[]
   saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>

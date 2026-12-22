@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
 import { tidyUpSupported, type Bot } from '../../shared/bot-types'
 import { resolveBackgroundTaskBot } from './pelago-model-routing/pelago-model-router-runtime'
+import { isNativeLocalLocation } from '../../shared/execution-host/execution-host'
 import { botOfHomeWorkspace } from '../../shared/bots/bot-homes'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { readAgentSessionRecordStore } from '../runtime/orchestration/addressing/session-lineage/structured-session-lineage'
@@ -31,13 +32,29 @@ import { hostSalvageStore } from './bot-memory-salvage-store'
 import { hostOwnerNames } from './bot-owner-names'
 import { BotTidyUpRunner } from './bot-memory-tidy-up-runner'
 import { watchBotTurnEnds } from './bot-run-turn-watch'
+import { botGroupRoomOfSession } from './bot-group-runtime'
+import {
+  isNightlyCombatMemoryConsolidationDue,
+  maybeRunNightlyCombatMemoryConsolidation
+} from './pelago-org/pelago-combat-memory-consolidator'
 
 const runners = new WeakMap<object, BotTidyUpRunner>()
 
-function botSessions(bot: Bot) {
-  return (readAgentSessionRecordStore()?.listRecords() ?? []).filter(
-    (record) => botOfHomeWorkspace([bot], record.location.workspaceId) !== null
-  )
+function botSessions(runtime: OrcaRuntimeService, bot: Bot) {
+  const allBots = runtime.bots.enabled() ? runtime.bots.list() : [bot]
+  return (readAgentSessionRecordStore()?.listRecords() ?? []).filter((record) => {
+    if (!isNativeLocalLocation(record.location)) {
+      return false
+    }
+    if (botGroupRoomOfSession(runtime, record.sessionId)) {
+      return false
+    }
+    const home = botOfHomeWorkspace(allBots, record.location.workspaceId)
+    if (home) {
+      return home.id === bot.id
+    }
+    return !bot.paused && record.personaBotId === bot.id
+  })
 }
 
 /** A file's text, or just enough of its start or end to hold `chars` of its trimmed text. */
@@ -116,7 +133,7 @@ export function runtimeTidyUpRunner(runtime: OrcaRuntimeService): BotTidyUpRunne
       const reads = botChatReads(runtime)
       const chats: TidyUpChat[] = []
       // Newest first, and no more than the prompt reads.
-      for (const record of chatsSpokenInSince(botSessions(bot), since)) {
+      for (const record of chatsSpokenInSince(botSessions(runtime, bot), since)) {
         if (chats.length === TIDY_UP_CHATS.max) {
           break
         }
@@ -129,6 +146,27 @@ export function runtimeTidyUpRunner(runtime: OrcaRuntimeService): BotTidyUpRunne
           chats.push({ title: record.conversationName ?? null, lines })
         }
       }
+      // Also surface recent owner-accepted delegations involving this bot so operational lessons consolidate.
+      if (chats.length < TIDY_UP_CHATS.max) {
+        const delegations = await runtime.pelagoOrg
+          .listDelegations({ botId: bot.id, limit: 12 })
+          .catch(() => [])
+        const acceptedLines = delegations
+          .filter(
+            (d) =>
+              d.status === 'accepted' &&
+              (d.settledAt ?? d.updatedAt) >= since &&
+              Boolean(d.summary?.trim())
+          )
+          .slice(0, 6)
+          .flatMap((d) => [
+            { by: 'owner' as const, text: `Accepted task "${d.title}"${d.feedback ? ` (Feedback: ${d.feedback})` : ''}` },
+            { by: 'bot' as const, text: (d.summary ?? '').trim().slice(0, 500) }
+          ])
+        if (acceptedLines.length > 0) {
+          chats.push({ title: 'Accepted Delegations', lines: acceptedLines })
+        }
+      }
       return chats
     },
     stripExpiredAttachments: async (text) => {
@@ -138,7 +176,7 @@ export function runtimeTidyUpRunner(runtime: OrcaRuntimeService): BotTidyUpRunne
         text
       )
     },
-    busy: (bot) => botSessions(bot).some(({ sessionId }) => botTurns.running(sessionId)),
+    busy: (bot) => botSessions(runtime, bot).some(({ sessionId }) => botTurns.running(sessionId)),
     memory: runtime.bots.memory,
     fs: localBotHomeFilesystem,
     salvage: hostSalvageStore(),
@@ -168,7 +206,9 @@ export function runtimeTidyUpRunner(runtime: OrcaRuntimeService): BotTidyUpRunne
     },
     power: systemBackgroundRunPower(),
     changed: (botId) => runtime.notifyBotsChanged({ botIds: [botId], kinds: ['lookAround'] }),
-    now: Date.now
+    now: Date.now,
+    isNightlyTickDue: (now) => isNightlyCombatMemoryConsolidationDue(runtime, now),
+    onNightlyTick: () => void maybeRunNightlyCombatMemoryConsolidation(runtime)
   })
   runners.set(runtime, runner)
   return runner

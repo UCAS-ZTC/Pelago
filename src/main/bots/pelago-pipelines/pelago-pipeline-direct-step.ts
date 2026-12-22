@@ -8,7 +8,11 @@ import {
 import type { ModelFabricSelection } from '../../../shared/model-fabric/model-fabric-schemas'
 import { compareRoutableTiers } from '../../../shared/ztc-bots/pelago-model-policy-resolution'
 import { resolveModelClassification } from '../../../shared/ztc-bots/pelago-model-registry-defaults'
-import type { PelagoRoutableTier } from '../../../shared/ztc-bots/pelago-model-registry-schema'
+import type {
+  PelagoRoutableTier,
+  PelagoRoutingMode,
+  PelagoTaskKind
+} from '../../../shared/ztc-bots/pelago-model-registry-schema'
 import type {
   PelagoPipelineAgentStepNode,
   PelagoPipelineRun
@@ -29,6 +33,8 @@ import { resolveBotModelRouteRuntime } from '../pelago-model-routing/pelago-mode
 import { sanitizeUntrustedSubrunText } from '../pelago-model-routing/pelago-model-subrun-io'
 import { recordSubrunModelUsageSafe } from '../pelago-model-routing/pelago-model-usage-recorder'
 import { buildPelagoPipelineDirectSystemPrompt } from './pelago-pipeline-direct-persona'
+import { isNonEscalatableErrorText } from '../pelago-model-routing/pelago-auto-routing'
+import { tryEscalateDirectPipelineStep } from './pelago-pipeline-step-escalation'
 import { isUntrustedEventPipelineRun } from './pelago-pipeline-signals'
 import type { StepDriverOutcome } from './pelago-pipeline-step-driver'
 
@@ -60,6 +66,10 @@ export async function tryExecuteDirectHttpPipelineStep(args: {
   stepExecId: string
   prompt: string
   policyCeiling: PelagoRoutableTier
+  taskKind?: PelagoTaskKind
+  routingMode?: PelagoRoutingMode
+  escalateOnFailure?: boolean
+  escalatedFromTier?: PelagoRoutableTier
   effectiveTier?: PelagoRoutableTier
   effectiveModelSpec?: string
   timeoutMs: number
@@ -75,6 +85,7 @@ export async function tryExecuteDirectHttpPipelineStep(args: {
   }
   const allowOwnerModelTier = run.actsForOwner && !isUntrustedEventPipelineRun(run)
   const route = await resolveBotModelRouteRuntime(runtime, bot, {
+    ...(args.taskKind ? { taskKind: args.taskKind } : {}),
     tier: args.effectiveTier,
     specialty: node.specialty,
     requiresTools: false,
@@ -82,9 +93,17 @@ export async function tryExecuteDirectHttpPipelineStep(args: {
     actsForOwner: allowOwnerModelTier
   })
   const specParts = args.effectiveModelSpec ? await parseDirectModelSpec(args.effectiveModelSpec) : {}
-  const providerId = specParts.providerId ?? route.decision.providerId
-  const modelId = specParts.modelId ?? route.decision.model
-  if (!providerId || !modelId) {
+  const resolvedProviderId = specParts.providerId ?? route.decision.providerId
+  const resolvedModelId = specParts.modelId ?? route.decision.model
+  let activeAgent = route.decision.agent
+  let activeTier: PelagoRoutableTier = args.effectiveTier ?? route.decision.tier
+  let activeRoutingSource = args.escalatedFromTier
+    ? 'escalation'
+    : allowOwnerModelTier
+      ? 'auto-route'
+      : 'bot-self'
+  let activeEscalatedFrom = args.escalatedFromTier
+  if (!resolvedProviderId || !resolvedModelId) {
     if (node.executionMode === 'direct_http') {
       throw new Error(
         `Step "${node.title}" requires direct_http mode, but no Model Routing Center HTTP route is available for bot "${bot.name}".`
@@ -92,6 +111,8 @@ export async function tryExecuteDirectHttpPipelineStep(args: {
     }
     return null
   }
+  let providerId: string = resolvedProviderId
+  let modelId: string = resolvedModelId
   if (args.effectiveModelSpec) {
     const [overrides, specProvider] = await Promise.all([
       readModelCatalogOverrides().catch(() => []),
@@ -114,10 +135,11 @@ export async function tryExecuteDirectHttpPipelineStep(args: {
         `Model "${args.effectiveModelSpec}" (tier ${cls.tier}) exceeds policy ceiling (${policyCeiling}).`
       )
     }
+    activeTier = cls.tier
   }
   const svc = getHostModelFabricService()
   svc.setBotResolver((id) => runtime.bots.list().find((b) => b.id === id))
-  const selection: ModelFabricSelection = { providerId, modelId }
+  let selection: ModelFabricSelection = { providerId, modelId }
   const stepController = new AbortController()
   const timer = setTimeout(() => stepController.abort(new Error('Step timed out')), args.timeoutMs)
   const onParentAbort = () => stepController.abort(signal.reason)
@@ -129,31 +151,110 @@ export async function tryExecuteDirectHttpPipelineStep(args: {
     departments: args.departments ?? [],
     vaultSecrets: args.vaultSecrets
   })
-  const syntheticSessionId = `pipe-${stepExecId}`
+  const safeStepTitle = scrubDirectToolText(node.title, args.vaultSecrets).slice(0, 120)
+  let executedSessionId = `pipe-${stepExecId}-a1`
   try {
-    const result = await svc.completeIrText(
-      {
-        sessionId: syntheticSessionId,
-        ...(run.dryRunSinks ? {} : { botId: bot.id }),
-        agent: route.decision.agent,
-        selection,
-        tier: args.effectiveTier ?? route.decision.tier,
-        routingSource: allowOwnerModelTier ? 'user' : 'bot-self',
-        explicit: Boolean(args.effectiveModelSpec || args.effectiveTier),
-        signal: stepController.signal
-      },
-      {
-        model: modelId,
-        system: systemPrompt,
-        messages: [{ role: 'user', parts: [{ kind: 'text', text: prompt }] }],
-        tools: [],
-        stream: false
+    let result: Awaited<ReturnType<typeof svc.completeIrText>> | null = null
+    let cleanText = ''
+    let lastError: unknown = null
+    const tryStepUpOnRetry = async (errMsg: string): Promise<boolean> => {
+      if (
+        !args.escalateOnFailure ||
+        args.routingMode === 'fixed' ||
+        args.effectiveModelSpec ||
+        activeEscalatedFrom ||
+        isNonEscalatableErrorText(errMsg)
+      ) {
+        return false
       }
-    )
-    const cleanText = scrubDirectToolText(
-      sanitizeUntrustedSubrunText(result.text),
-      args.vaultSecrets
-    )
+      const escalated = await tryEscalateDirectPipelineStep({
+        runtime,
+        bot,
+        node,
+        taskKind: args.taskKind,
+        currentTier: activeTier,
+        allowOwnerModelTier,
+        errorText: errMsg,
+        failedAgent: activeAgent,
+        failedProviderId: providerId,
+        failedModel: modelId
+      })
+      if (!escalated?.modelFabric) {
+        return false
+      }
+      activeEscalatedFrom = activeTier
+      activeTier = escalated.decision.tier
+      activeAgent = escalated.decision.agent
+      providerId = escalated.modelFabric.providerId
+      modelId = escalated.modelFabric.modelId
+      selection = escalated.modelFabric
+      activeRoutingSource = 'escalation'
+      return true
+    }
+    const maxAttempts = activeEscalatedFrom ? 1 : 2
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      if (stepController.signal.aborted) {
+        break
+      }
+      executedSessionId = `pipe-${stepExecId}-a${attempt}`
+      try {
+        const candidate = await svc.completeIrText(
+          {
+            sessionId: executedSessionId,
+            botId: bot.id,
+            agent: activeAgent,
+            selection,
+            tier: activeTier,
+            routingSource: activeRoutingSource,
+            ...(args.taskKind ? { taskKind: args.taskKind } : {}),
+            routingReason: `Pipeline step "${safeStepTitle}"`,
+            ...(activeEscalatedFrom ? { escalatedFromTier: activeEscalatedFrom } : {}),
+            explicit: Boolean(args.effectiveModelSpec || args.effectiveTier),
+            signal: stepController.signal
+          },
+          {
+            model: modelId,
+            system: systemPrompt,
+            messages: [{ role: 'user', parts: [{ kind: 'text', text: prompt }] }],
+            tools: [],
+            stream: false
+          }
+        )
+        const cleaned = scrubDirectToolText(
+          sanitizeUntrustedSubrunText(candidate.text),
+          args.vaultSecrets
+        )
+        result = candidate
+        cleanText = cleaned
+        if (cleaned.length > 0) {
+          break
+        }
+        if (attempt < maxAttempts) {
+          await tryStepUpOnRetry('Empty model response')
+        }
+      } catch (err) {
+        lastError = err
+        const errMsg = err instanceof Error ? err.message : String(err)
+        if (stepController.signal.aborted || isNonEscalatableErrorText(errMsg)) {
+          throw err
+        }
+        if (attempt >= maxAttempts) {
+          throw err
+        }
+        const escalated = await tryStepUpOnRetry(errMsg)
+        if (!escalated) {
+          throw err
+        }
+      }
+    }
+    if (!result) {
+      throw lastError ?? new Error(`Step "${node.title}" failed to complete direct HTTP request.`)
+    }
+    if (cleanText.length === 0) {
+      throw new Error(
+        `Step "${node.title}" received an empty response from ${result.providerId || providerId}/${result.modelId || modelId}.`
+      )
+    }
     const measured = result.usage
     const hasMeasured = Boolean(
       measured &&
@@ -185,27 +286,31 @@ export async function tryExecuteDirectHttpPipelineStep(args: {
     }
     const reportedCostUsd = isFreeLocal
       ? 0
-      : computeProviderModelCostUsd(entry, provider?.protocol, usageForCost)
-    if (!run.dryRunSinks) {
-      await recordSubrunModelUsageSafe({
-        bot,
-        sessionId: syntheticSessionId,
-        agent: route.decision.agent,
-        providerId: resolvedProviderId,
-        model: effectiveModelId,
-        tier: args.effectiveTier ?? route.decision.tier,
-        billingKindOverride,
-        ...(reportedCostUsd !== undefined ? { reportedCostUsd } : {}),
-        inputChars: prompt.length,
-        outputChars: cleanText.length,
-        isOwner: allowOwnerModelTier
-      })
-    }
-    const cost = computeUsageEventCost({
-      agent: route.decision.agent,
+      : hasMeasured
+        ? computeProviderModelCostUsd(entry, provider?.protocol, usageForCost)
+        : undefined
+    await recordSubrunModelUsageSafe({
+      bot,
+      sessionId: executedSessionId,
+      agent: activeAgent,
       providerId: resolvedProviderId,
       model: effectiveModelId,
-      tierOverride: args.effectiveTier ?? route.decision.tier,
+      tier: activeTier,
+      billingKindOverride,
+      ...(reportedCostUsd !== undefined ? { reportedCostUsd } : {}),
+      inputChars: prompt.length,
+      outputChars: cleanText.length,
+      isOwner: allowOwnerModelTier,
+      routingSource: activeRoutingSource,
+      ...(args.taskKind ? { taskKind: args.taskKind } : {}),
+      routingReason: `Pipeline step "${safeStepTitle}"`,
+      ...(activeEscalatedFrom ? { escalatedFromTier: activeEscalatedFrom } : {})
+    })
+    const cost = computeUsageEventCost({
+      agent: activeAgent,
+      providerId: resolvedProviderId,
+      model: effectiveModelId,
+      tierOverride: activeTier,
       billingKindOverride,
       overrides,
       inputTokens,
@@ -226,6 +331,12 @@ export async function tryExecuteDirectHttpPipelineStep(args: {
       modelUsed: `${result.providerId || providerId}@${effectiveModelId}`,
       sessionId: null,
       delegationId: null,
+      routing: {
+        tier: activeTier,
+        ...(args.taskKind ? { taskKind: args.taskKind } : {}),
+        routingSource: activeRoutingSource,
+        ...(activeEscalatedFrom ? { escalatedFromTier: activeEscalatedFrom } : {})
+      },
       output: args.parseOutput(cleanText),
       artifactIds: [],
       verification: null,

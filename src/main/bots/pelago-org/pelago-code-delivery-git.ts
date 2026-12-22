@@ -11,16 +11,65 @@ import { windowsFsPath } from '../../wsl/filesystem/wsl-unc-drive-fs-path'
 
 const execFileAsync = promisify(execFile)
 
+const NULL_HOOKS_PATH = process.platform === 'win32' ? 'NUL' : '/dev/null'
 const GIT_SAFE_PREFIX = [
   '-c',
   'core.fsmonitor=false',
   '-c',
   'core.quotePath=false',
+  '-c',
+  `core.hooksPath=${NULL_HOOKS_PATH}`,
+  '-c',
+  'core.symlinks=false',
+  '-c',
+  'core.pager=cat',
+  '-c',
+  'core.sshCommand=false',
+  '-c',
+  'protocol.ext.allow=never',
+  '-c',
+  'filter.lfs.smudge=',
+  '-c',
+  'filter.lfs.process=',
+  '-c',
+  'core.attributesFile=',
   '--no-optional-locks'
 ]
 const GIT_TIMEOUT_MS = 8_000
 const GIT_MAX_BUFFER = 4 * 1024 * 1024
 const MAX_UNTRACKED_COUNT_BYTES = 512 * 1024
+
+function buildSanitizedGitEnv(): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {
+    GIT_TERMINAL_PROMPT: '0',
+    GIT_CONFIG_NOSYSTEM: '1',
+    GIT_NO_REPLACE_OBJECTS: '1'
+  }
+  const allowKeys = [
+    'PATH',
+    'Path',
+    'HOME',
+    'USERPROFILE',
+    'HOMEDRIVE',
+    'HOMEPATH',
+    'SYSTEMROOT',
+    'SystemRoot',
+    'COMSPEC',
+    'ComSpec',
+    'TEMP',
+    'TMP',
+    'TMPDIR',
+    'LANG',
+    'LC_ALL'
+  ]
+  for (const key of allowKeys) {
+    const val = process.env[key]
+    if (val !== undefined) {
+      env[key] = val
+    }
+  }
+  return env
+}
 
 export function stripBranchPrefix(raw: string): string {
   return raw.trim().replace(/^refs\/heads\//, '')
@@ -30,18 +79,33 @@ export function normalizeRelPath(p: string): string {
   return p.replaceAll('\\', '/').trim()
 }
 
-export async function runGitSafe(cwd: string, args: readonly string[]): Promise<string | null> {
+export async function runGitSafeWithStderr(
+  cwd: string,
+  args: readonly string[]
+): Promise<{ ok: true; stdout: string } | { ok: false; stderr: string }> {
   try {
     const { stdout } = await execFileAsync('git', [...GIT_SAFE_PREFIX, ...args], {
       cwd: windowsFsPath(cwd),
       timeout: GIT_TIMEOUT_MS,
       maxBuffer: GIT_MAX_BUFFER,
-      encoding: 'utf8'
+      encoding: 'utf8',
+      env: buildSanitizedGitEnv()
     })
-    return stdout
-  } catch {
-    return null
+    return { ok: true, stdout }
+  } catch (err) {
+    const stderr =
+      err && typeof err === 'object' && 'stderr' in err && typeof err.stderr === 'string'
+        ? err.stderr.trim()
+        : err instanceof Error
+          ? err.message
+          : 'git command failed'
+    return { ok: false, stderr }
   }
+}
+
+export async function runGitSafe(cwd: string, args: readonly string[]): Promise<string | null> {
+  const res = await runGitSafeWithStderr(cwd, args)
+  return res.ok ? res.stdout : null
 }
 
 export function parseNulNumstat(raw: string): Map<string, { added: number; removed: number }> {

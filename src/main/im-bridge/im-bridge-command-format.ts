@@ -7,6 +7,7 @@ import type {
   PelagoDigestPeriod,
   PelagoOperatingDigestStats
 } from '../../shared/ztc-bots/pelago-operating-digest'
+import type { PelagoOperatingDigestMode } from '../../shared/ztc-bots/ztc-shared-defaults-schema'
 import type { PelagoDepartmentRecord } from '../../shared/ztc-bots/pelago-department-schema'
 import {
   resolveDefaultImBot,
@@ -28,6 +29,9 @@ export function isBotAgent(value: string): value is BotAgent {
 export function sanitizeImInlineText(raw: string, maxChars = 160): string {
   const collapsed = raw
     .replace(CONTROL_CHARS_GLOBAL_RE, ' ')
+    .replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, '')
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/[<>]/g, '')
     .replace(/\s+/g, ' ')
     .replaceAll('`', "'")
     .replaceAll('*', '')
@@ -135,9 +139,9 @@ export function resolveModelCommandArgs(
 
 export function formatImHelpText(): string {
   return [
-    '**Pelago Remote Control Commands (0-token)**',
-    '- `/status` — Company employees, working states & pending approvals',
-    '- `/briefing [daily|weekly]` — Zero-token 24h / 7d operating briefing',
+    '**Pelago Remote Control Commands**',
+    '- `/status` — Company employees, working states & pending approvals (0-token)',
+    '- `/briefing [daily|weekly] [ai|fast]` (alias `/digest`) — Executive operating briefing (uses configured AI / 0-token mode)',
     '- `/approvals` — List pending governance proposals & tool approvals',
     '- `/to <bot>` — Switch default target employee (e.g. `/to $chief`)',
     '- `/stop [bot]` — Cancel the active turn on a target employee',
@@ -177,6 +181,24 @@ export function formatImPairingOutcome(outcome: ImPairingVerifyOutcome): {
   return {
     replyText: `Invalid pairing code (${outcome.attemptsRemaining} attempts remaining).`
   }
+}
+
+export function parseImBriefingArgs(args: readonly string[]): {
+  period: PelagoDigestPeriod
+  modeOverride?: PelagoOperatingDigestMode
+} {
+  const tokens = args.map((a) => a.toLowerCase())
+  const period: PelagoDigestPeriod = tokens.some((t) => t === 'weekly' || t === 'week')
+    ? 'weekly'
+    : 'daily'
+  const modeOverride: PelagoOperatingDigestMode | undefined = tokens.some(
+    (t) => t === 'fast' || t === 'zero' || t === '0' || t === 'quick' || t === 'counts'
+  )
+    ? 'zero_token'
+    : tokens.some((t) => t === 'ai' || t === 'exec' || t === 'executive')
+      ? 'ai'
+      : undefined
+  return { period, ...(modeOverride ? { modeOverride } : {}) }
 }
 
 export function formatImBriefingReply(

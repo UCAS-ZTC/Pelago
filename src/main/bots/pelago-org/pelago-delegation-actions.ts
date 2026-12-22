@@ -208,7 +208,9 @@ export async function actOnPelagoDelegation(
     })
     if (status === 'canceled') {
       if (settled.assigneeSessionId && deps.cancelSessionTurn) {
-        await deps.cancelSessionTurn(settled.assigneeSessionId).catch(() => undefined)
+        await deps
+          .cancelSessionTurn(settled.assigneeSessionId, settled.delegationId)
+          .catch(() => undefined)
       }
       await notifyBatchBarrierIfComplete(deps, settled, now)
     }
@@ -271,7 +273,15 @@ export async function actOnPelagoDelegation(
   let deliveryError: unknown = null
   try {
     const prompt = buildPelagoReworkPrompt(record.delegationId, nextRevision, record.maxRevisions, input.feedback ?? defaultReworkHint)
-    const deliveredSessionId = await deps.sendToBotSession(assignee, record.assigneeSessionId, prompt)
+    const deliveredSessionId = await deps.sendToBotSession(
+      assignee,
+      record.assigneeSessionId,
+      prompt,
+      {
+        taskKind: record.routing?.taskKind ?? 'delegation_general',
+        ...(record.routing?.tier ? { tier: record.routing.tier } : {})
+      }
+    )
     if (deliveredSessionId && deliveredSessionId !== rejected.assigneeSessionId) {
       rejected = (await store.updateDelegation(rejected.delegationId, { assigneeSessionId: deliveredSessionId, lastActivityAt: now }, now)) ?? rejected
     }

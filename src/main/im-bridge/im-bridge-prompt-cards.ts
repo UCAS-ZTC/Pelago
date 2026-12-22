@@ -82,6 +82,10 @@ export function pickInlineApprovalOptions(options: readonly AgentJournalPromptOp
   return { allowOption: allowOnce, allowAlwaysOption: allowAlways, denyOption }
 }
 
+function escapeCodeFenceBody(raw: string): string {
+  return raw.replaceAll('```', '``\u200b`')
+}
+
 export function buildGovernanceProposalCard(input: {
   proposal: PelagoGovernanceProposalRecord
   secrets: readonly string[]
@@ -90,15 +94,58 @@ export function buildGovernanceProposalCard(input: {
 }): ImRenderedCardPayload {
   const { proposal, secrets, resolvedBanner } = input
   const actor = sanitizeImInlineText(scrubDirectToolText(proposal.actorBotName, secrets), 64)
-  const summary = scrubDirectToolText(proposal.summary, secrets).trim()
-  const reason = proposal.reason ? scrubDirectToolText(proposal.reason, secrets).trim() : ''
+  const summary = sanitizeImInlineText(scrubDirectToolText(proposal.summary, secrets), 300)
+  const reason = proposal.reason
+    ? sanitizeImInlineText(scrubDirectToolText(proposal.reason, secrets), 280)
+    : ''
+  let parsedPayload: Record<string, unknown> | null = null
+  try {
+    const raw: unknown = JSON.parse(proposal.payloadJson)
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+      parsedPayload = raw as Record<string, unknown>
+    }
+  } catch {
+    parsedPayload = null
+  }
+  const isIrreversible =
+    parsedPayload?.irreversible === true ||
+    proposal.action === 'exec.shell' ||
+    proposal.action === 'exec.mcp_tool'
+  const cwdRaw = typeof parsedPayload?.cwd === 'string' ? parsedPayload.cwd.trim() : ''
+  const previewRaw =
+    typeof parsedPayload?.command === 'string'
+      ? parsedPayload.command
+      : typeof parsedPayload?.diffPreview === 'string' && parsedPayload.diffPreview.trim()
+        ? parsedPayload.diffPreview
+        : typeof parsedPayload?.displayPath === 'string'
+          ? parsedPayload.displayPath
+          : typeof parsedPayload?.argsPreview === 'string'
+            ? parsedPayload.argsPreview
+            : ''
   const lines = [
     `**Actor**: ${actor}`,
     `**Action**: \`${proposal.action}\``,
-    `**Summary**: ${sliceAtCodeUnitLimit(summary, 600)}`
+    `**Summary**: ${summary}`
   ]
+  if (cwdRaw) {
+    lines.push(`**CWD**: \`${sanitizeImInlineText(scrubDirectToolText(cwdRaw, secrets), 160)}\``)
+  }
+  if (isIrreversible && !resolvedBanner) {
+    lines.push(
+      '**⚠️ Warning**: Irreversible external/terminal action — cannot be automatically rolled back. Please double-check before approving.'
+    )
+  }
   if (reason) {
-    lines.push(`**Reason**: ${sliceAtCodeUnitLimit(reason, 400)}`)
+    lines.push(`**Reason**: ${reason}`)
+  }
+  if (previewRaw.trim()) {
+    const scrubbedPreview = scrubDirectToolText(previewRaw.trim(), secrets)
+    const truncated = scrubbedPreview.length > 800
+    const cleanPreview = escapeCodeFenceBody(sliceAtCodeUnitLimit(scrubbedPreview, 800))
+    const suffix = truncated
+      ? `\n[TRUNCATED: +${Buffer.byteLength(scrubbedPreview.slice(800), 'utf8')} bytes omitted — inspect full request on Desktop]`
+      : ''
+    lines.push('', `\`\`\`\n${cleanPreview}${suffix}\n\`\`\``)
   }
   if (resolvedBanner) {
     lines.push('', `**Status**: ${resolvedBanner}`)
@@ -106,9 +153,11 @@ export function buildGovernanceProposalCard(input: {
   return {
     title: resolvedBanner
       ? `Governance Resolved · ${proposal.proposalId.slice(0, 8)}`
-      : `Governance Approval · ${proposal.proposalId.slice(0, 8)}`,
+      : isIrreversible
+        ? `⚠️ Irreversible Approval · ${proposal.proposalId.slice(0, 8)}`
+        : `Governance Approval · ${proposal.proposalId.slice(0, 8)}`,
     markdown: lines.join('\n'),
-    template: resolvedBanner ? 'grey' : 'orange',
+    template: resolvedBanner ? 'grey' : isIrreversible ? 'red' : 'orange',
     footerNote: resolvedBanner ?? 'Tap below or review inside Pelago Desktop.',
     actions: resolvedBanner ? [] : (input.actions ?? [])
   }
@@ -141,7 +190,9 @@ export function buildInlineApprovalCard(input: {
     )
   }
   if (item.detail) {
-    const cleanDetail = sliceAtCodeUnitLimit(scrubDirectToolText(item.detail, secrets).trim(), 900)
+    const cleanDetail = escapeCodeFenceBody(
+      sliceAtCodeUnitLimit(scrubDirectToolText(item.detail, secrets).trim(), 900)
+    )
     lines.push('', `\`\`\`\n${cleanDetail}\n\`\`\``)
   }
   if (resolvedBanner) {

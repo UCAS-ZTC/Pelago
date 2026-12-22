@@ -1,4 +1,5 @@
 // Client actions for generating zero-token operating digest cards & opening prefilled Automations routines.
+import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import type { Translate } from '@/i18n/use-translate'
 import { fetchPelagoModelFinopsSummary } from '@/components/settings/bots/ztc-shared/pelago-model-registry-client'
 import { listZtcEventLog } from '@/components/ztc-events/ztc-events-client'
@@ -11,12 +12,20 @@ import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-
 import type { PelagoModelFinopsSummary } from '../../../../shared/ztc-bots/pelago-model-finops-types'
 import {
   buildPelagoOperatingDigest,
-  type PelagoDigestLabels,
   type PelagoDigestPeriod,
   type PelagoOperatingDigestResult
 } from '../../../../shared/ztc-bots/pelago-operating-digest'
+import type {
+  PelagoDigestGenerateResponse,
+  PelagoDigestLocale
+} from '../../../../shared/ztc-bots/pelago-operating-digest-rpc'
+import type { PelagoOperatingDigestMode } from '../../../../shared/ztc-bots/ztc-shared-defaults-schema'
 import type { ZtcEventEnvelope, ZtcEventRule } from '../../../../shared/ztc-events/ztc-event-types'
+import { buildLocalizedDigestLabels } from './pelago-digest-labels'
+import { resolvePelagoBotLanguage } from './pelago-welcome-starter-options'
 import { upsertZtcCard, type ZtcCardsRuntimeTarget } from './ztc-cards-client'
+
+export { buildLocalizedDigestLabels } from './pelago-digest-labels'
 
 export const OPEN_PELAGO_AUTOMATION_TEMPLATE_EVENT = 'pelago:open-automation-template'
 export const PELAGO_DIGEST_EVENT_FETCH_LIMIT = 200
@@ -72,76 +81,9 @@ export async function fetchDigestHostTelemetry(
   }
 }
 
-export function buildLocalizedDigestLabels(t: Translate): PelagoDigestLabels {
-  return {
-    dailyTitle: t('pelago.digest.dailyTitle', 'Morning Operating Digest'),
-    weeklyTitle: t('pelago.digest.weeklyTitle', 'Weekly Operating Review'),
-    dailyWindow: t('pelago.digest.dailyWindow', 'Last 24h'),
-    weeklyWindow: t('pelago.digest.weeklyWindow', 'Last 7d'),
-    subtitlePrefix: t('pelago.digest.subtitlePrefix', 'Snapshot'),
-    emptyWindowNote: t(
-      'pelago.digest.emptyWindowNote',
-      'No operating activity was recorded in this window. Metrics stay at zero until real delegations, events, or model calls occur.'
-    ),
-    eventsTruncatedNote: (limit) =>
-      t(
-        'pelago.digest.eventsTruncatedNote',
-        'Note: inspected the latest {{limit}} host events; older events in this window are not included.',
-        { limit }
-      ),
-    metricTeam: t('pelago.digest.metricTeam', 'Active Employees'),
-    metricTeamDelta: (paused) =>
-      paused > 0
-        ? t('pelago.digest.metricTeamPaused', '{{count}} paused', { count: paused })
-        : t('pelago.digest.metricTeamReady', 'All ready'),
-    metricDelegations: t('pelago.digest.metricDelegations', 'Delegations Done'),
-    metricDelegationsDelta: (active, stalled) =>
-      stalled > 0
-        ? t('pelago.digest.metricDelegationsStalled', '{{active}} active · {{stalled}} stalled', {
-            active,
-            stalled
-          })
-        : t('pelago.digest.metricDelegationsActive', '{{active}} active', { active }),
-    metricDelegationsFailed: (failed) =>
-      t('pelago.digest.metricDelegationsFailed', '{{count}} failed', { count: failed }),
-    metricApprovals: t('pelago.digest.metricApprovals', 'Pending Approvals'),
-    metricApprovalsDelta: (pending) =>
-      pending > 0
-        ? t('pelago.digest.metricApprovalsPending', 'Needs founder')
-        : t('pelago.digest.metricApprovalsClear', 'Clear'),
-    metricEvents: t('pelago.digest.metricEvents', 'Events Logged'),
-    metricEventsDelta: (failures) =>
-      failures > 0
-        ? t('pelago.digest.metricEventsFailures', '{{count}} failures', { count: failures })
-        : t('pelago.digest.metricEventsClean', '0 failures'),
-    metricRules: t('pelago.digest.metricRules', 'Active Rules'),
-    metricRulesDelta: (broken) =>
-      broken > 0
-        ? t('pelago.digest.metricRulesBroken', '{{count}} circuit-broken', { count: broken })
-        : t('pelago.digest.metricRulesHealthy', 'Healthy'),
-    metricFinopsCalls: t('pelago.digest.metricFinopsCalls', 'Model Calls'),
-    finopsMeasuredLabel: t('pelago.digest.finopsMeasured', 'Measured'),
-    finopsEstimatedLabel: t('pelago.digest.finopsEstimated', 'Estimated'),
-    finopsQuotaLabel: t('pelago.digest.finopsQuota', 'Quota units'),
-    finopsFailoversLabel: t('pelago.digest.finopsFailovers', 'Failovers'),
-    tierLabel: {
-      economy: t('ztc.modelRegistry.tier.economy', 'Economy'),
-      balanced: t('ztc.modelRegistry.tier.balanced', 'Balanced'),
-      frontier: t('ztc.modelRegistry.tier.frontier', 'Frontier')
-    },
-    failuresTableTitle: t('pelago.digest.failuresTableTitle', 'Top Recent Anomalies'),
-    colEventType: t('pelago.digest.colEventType', 'Event'),
-    colSubject: t('pelago.digest.colSubject', 'Subject'),
-    colTime: t('pelago.digest.colTime', 'Time (UTC)'),
-    chiefPromptLead: t(
-      'pelago.digest.chiefPromptLead',
-      'Please review this real operating digest and highlight concrete next actions:'
-    )
-  }
-}
-
 export async function generatePelagoOperatingDigestCard({
   period,
+  mode,
   pinned,
   preserveSpan,
   bots,
@@ -152,6 +94,7 @@ export async function generatePelagoOperatingDigestCard({
   t
 }: {
   period: PelagoDigestPeriod
+  mode?: PelagoOperatingDigestMode
   pinned?: boolean
   preserveSpan?: boolean
   bots: readonly Bot[]
@@ -160,7 +103,41 @@ export async function generatePelagoOperatingDigestCard({
   rules: readonly ZtcEventRule[]
   target: ZtcCardsRuntimeTarget
   t: Translate
-}): Promise<PelagoOperatingDigestResult> {
+}): Promise<
+  PelagoOperatingDigestResult & {
+    modeUsed?: PelagoOperatingDigestMode
+    fallbackReason?: PelagoDigestGenerateResponse['fallbackReason']
+    authorName?: string | null
+  }
+> {
+  const locale: PelagoDigestLocale = resolvePelagoBotLanguage(t)
+  try {
+    const res = await callRuntimeRpc<PelagoDigestGenerateResponse>(
+      target,
+      'pelago.digest.generate',
+      {
+        period,
+        ...(mode ? { mode } : {}),
+        locale,
+        ...(pinned !== undefined ? { pinned } : {}),
+        ...(preserveSpan ? { preserveSpan: true } : {}),
+        upsertCard: true
+      }
+    )
+    return {
+      hasActivity: res.hasActivity,
+      stats: res.stats,
+      cardPayload: res.cardPayload,
+      summaryText: res.summaryText,
+      modeUsed: res.modeUsed,
+      fallbackReason: res.fallbackReason,
+      authorName: res.authorName
+    }
+  } catch (err) {
+    if (!isLegacyMethodError(err)) {
+      throw err
+    }
+  }
   const telemetry = await fetchDigestHostTelemetry(period, target)
   const result = buildPelagoOperatingDigest({
     period,
@@ -175,10 +152,11 @@ export async function generatePelagoOperatingDigestCard({
     events: telemetry.events,
     rules,
     finops: telemetry.finops,
+    modeTag: 'zero-token',
     labels: buildLocalizedDigestLabels(t)
   })
   await upsertZtcCard(result.cardPayload, target)
-  return result
+  return { ...result, modeUsed: 'zero_token', fallbackReason: null, authorName: null }
 }
 
 export function buildPelagoDigestSummaryForChief({

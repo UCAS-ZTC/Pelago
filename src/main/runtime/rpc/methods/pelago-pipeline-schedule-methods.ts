@@ -8,7 +8,8 @@ import { authorizePelagoGovernance } from '../../../bots/pelago-org/pelago-gover
 import { PELAGO_MAX_SCHEDULED_PIPELINES } from '../../../bots/pelago-pipelines/pelago-pipeline-scheduler'
 import {
   analyzePipelineSecurityScope,
-  isReferencedByScheduledPipeline
+  isReferencedByScheduledPipeline,
+  isReferencedByTrustedToolEventRule
 } from '../../../bots/pelago-pipelines/pelago-pipeline-security-scope'
 import { defineMethod, InvalidArgumentError } from '../core'
 
@@ -129,10 +130,18 @@ export const PELAGO_PIPELINE_SCHEDULE_METHODS = [
         allDefs,
         existing.pipelineId
       )
+      const eventRulesForScope = await context.runtime.ztcEvents.engine
+        .listRules()
+        .catch(() => null)
+      const referencedByTrustedRule =
+        eventRulesForScope === null
+          ? true
+          : isReferencedByTrustedToolEventRule(eventRulesForScope, allDefs, existing.pipelineId)
       const hasSchedule = Boolean(
         existing.schedule ||
         isReferencedByScheduledPipeline(allDefs, existing.pipelineId) ||
-        exposedByA2a
+        exposedByA2a ||
+        referencedByTrustedRule
       )
       assertDesktopOnlyForPrivilegedPipeline(context.pairedDeviceId, {
         hasShell: scope.hasShell,
@@ -206,10 +215,18 @@ export const PELAGO_PIPELINE_SCHEDULE_METHODS = [
         allDefs,
         existing.pipelineId
       )
+      const eventRulesForScope = await context.runtime.ztcEvents.engine
+        .listRules()
+        .catch(() => null)
+      const referencedByTrustedRule =
+        eventRulesForScope === null
+          ? true
+          : isReferencedByTrustedToolEventRule(eventRulesForScope, allDefs, existing.pipelineId)
       const hasSchedule = Boolean(
         existing.schedule ||
         isReferencedByScheduledPipeline(allDefs, existing.pipelineId) ||
-        exposedByA2a
+        exposedByA2a ||
+        referencedByTrustedRule
       )
       assertDesktopOnlyForPrivilegedPipeline(context.pairedDeviceId, {
         hasShell: scope.hasShell,

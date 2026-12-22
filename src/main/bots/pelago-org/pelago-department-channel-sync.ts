@@ -5,6 +5,7 @@ import {
 } from '../../../shared/ztc-bots/pelago-department-schema'
 import { ancestorDepartmentsOf } from '../../../shared/ztc-bots/pelago-department-tree'
 import { listDepartmentSubtreeBotIds } from '../../../shared/ztc-bots/pelago-department-subtree'
+import { findChiefBot } from '../../../shared/ztc-bots/pelago-org-tree'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { runtimeBotGroups } from '../bot-group-runtime'
 import { readZtcSharedDefaults } from '../ztc-shared/ztc-shared-defaults-and-skills'
@@ -77,6 +78,12 @@ async function runChannelSyncLocked(
   const aliveBotIdSet = new Set(bots.map((bot) => bot.id))
   const sharedDefaults = await readZtcSharedDefaults().catch(() => null)
   const leaderFirstTriage = sharedDefaults?.chiefGroupTriage !== false
+  const rawActiveChief = findChiefBot(bots, { activeOnly: true })
+  const activeLocalChief =
+    rawActiveChief && (!rawActiveChief.hostId || rawActiveChief.hostId === 'local')
+      ? rawActiveChief
+      : null
+  const anyChief = findChiefBot(bots, { activeOnly: false })
   const preferredHeadId =
     leaderFirstTriage && department.headBotId && deptSubtreeSet.has(department.headBotId)
       ? department.headBotId
@@ -133,8 +140,8 @@ async function runChannelSyncLocked(
         headChanged &&
         (latest.replyMode.kind === 'all' ||
           (latest.replyMode.kind === 'bot' &&
-            prevMeta?.leaderBotId &&
-            latest.replyMode.botId === prevMeta.leaderBotId)) &&
+            ((prevMeta?.leaderBotId && latest.replyMode.botId === prevMeta.leaderBotId) ||
+              (!prevMeta?.leaderBotId && anyChief && latest.replyMode.botId === anyChief.id)))) &&
         (latest.replyMode.kind !== 'bot' || latest.replyMode.botId !== preferredHeadId)
       if (!needsRename && !canUpdateMembers && !shouldAlignReplyToHead) {
         await syncMeta(finalMemberIds.length >= 1)
@@ -183,11 +190,27 @@ async function runChannelSyncLocked(
     }
   }
 
-  const created = await groupsRuntime.create({ name: safeName, botIds: deptSubtreeIds })
-  // Default auto-synced department channels to the department head when leader-first triage is on.
+  const includeChiefInInitial =
+    department.parentDeptId === null &&
+    activeLocalChief !== null &&
+    deptSubtreeIds.length < MAX_GROUP_MEMBERS &&
+    !deptSubtreeSet.has(activeLocalChief.id)
+  const orderedSubtreeIds =
+    preferredHeadId && deptSubtreeSet.has(preferredHeadId)
+      ? [preferredHeadId, ...deptSubtreeIds.filter((id) => id !== preferredHeadId)]
+      : deptSubtreeIds
+  const initialMemberIds = includeChiefInInitial
+    ? preferredHeadId
+      ? [...orderedSubtreeIds, activeLocalChief.id]
+      : [activeLocalChief.id, ...orderedSubtreeIds]
+    : orderedSubtreeIds
+  const created = await groupsRuntime.create({ name: safeName, botIds: initialMemberIds })
+  // Default auto-synced department channels to department head (or Chief on top-level divisions) when leader-first triage is on.
   const desiredReplyMode = preferredHeadId
     ? ({ kind: 'bot', botId: preferredHeadId } as const)
-    : ({ kind: 'all' } as const)
+    : leaderFirstTriage && includeChiefInInitial && activeLocalChief
+      ? ({ kind: 'bot', botId: activeLocalChief.id } as const)
+      : ({ kind: 'all' } as const)
   const needsReplyModeUpdate =
     desiredReplyMode.kind === 'bot'
       ? created.replyMode.kind !== 'bot' || created.replyMode.botId !== desiredReplyMode.botId
@@ -214,7 +237,7 @@ async function runChannelSyncLocked(
     purpose: department.charter ? department.charter.slice(0, 480) : null,
     syncedDeptBotIds: deptSubtreeIds
   })
-  return { status: 'created', groupId: created.id, memberCount: deptSubtreeIds.length }
+  return { status: 'created', groupId: created.id, memberCount: initialMemberIds.length }
 }
 
 /**

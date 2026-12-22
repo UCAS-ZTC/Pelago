@@ -21,6 +21,7 @@ import {
   runCollabPipeline
 } from './pelago-direct-collab-pipeline-ops'
 import { executeOwnerPipelineSlashCommand } from './pelago-direct-pipeline-command'
+import { createPelagoDirectExecutionGovernanceBridge } from './pelago-direct-exec-governance'
 import type {
   PelagoDirectCollabCaller,
   PelagoDirectCollabServices
@@ -65,11 +66,13 @@ async function requireVerifiedOwnerBot(
 export function createPelagoDirectCollabServices(
   runtime: OrcaRuntimeService
 ): PelagoDirectCollabServices {
+  const executionGovernance = createPelagoDirectExecutionGovernanceBridge(runtime)
   return {
     readGovernancePolicy: async () => {
       const defaults = await readZtcSharedDefaults().catch(() => null)
       return defaults?.governancePolicy ?? 'approval'
     },
+    executionGovernance,
 
     isOwnerActingTurn: async (sessionId) => {
       try {
@@ -89,34 +92,29 @@ export function createPelagoDirectCollabServices(
       const vaultSecrets = await collectActiveModelFabricVaultSecrets().catch(() => [])
       const scrub = (s: string) => scrubDirectToolText(s, vaultSecrets)
       runtime.pelagoOrg.armStallWatchdog()
-      const routingHint =
-        input.tier || input.specialty
-          ? `\n\n[Pelago model hint: preferred ${[
-              input.tier ? `tier=${input.tier}` : '',
-              input.specialty ? `specialty=${scrub(input.specialty)}` : ''
-            ]
-              .filter(Boolean)
-              .join(', ')}.]`
-          : ''
       const delegation = await runtime.pelagoOrg.supervisor.dispatch({
         issuerBot: callerBot,
         issuerSessionId: caller.sessionId,
         toBot: input.toBot,
         title: scrub(input.title),
-        body: `${scrub(input.body)}${routingHint}`,
+        body: scrub(input.body),
         acceptanceCriteria: input.acceptanceCriteria ? scrub(input.acceptanceCriteria) : undefined,
         batchId: input.batchId,
         expectedCount: input.expectedCount,
         parentDelegationId: input.parentDelegationId,
         notifyPolicy: input.notifyPolicy,
-        timeoutMinutes: input.timeoutMinutes
+        timeoutMinutes: input.timeoutMinutes,
+        tier: input.tier,
+        specialty: input.specialty,
+        taskKind: input.taskKind
       })
       return {
         ok: true,
         delegationId: delegation.delegationId,
         assigneeBotId: delegation.assigneeBotId,
         status: delegation.status,
-        batchId: delegation.batchId
+        batchId: delegation.batchId,
+        ...(delegation.routing ? { routing: delegation.routing } : {})
       }
     },
 
@@ -227,7 +225,7 @@ export function createPelagoDirectCollabServices(
         const auth = effectiveBotAuthority(callerBot, defaults?.governancePolicy ?? 'approval')
         if (!auth.manageSharedHub || auth.requiresOwnerApprovalForGlobalConfig) {
           throw new Error(
-            'Publishing shared company briefing cards requires Shared Hub authority (restricted under Mode A); omit shared=true to publish under your own employee scope.'
+            'Publishing shared company briefing cards requires Shared Hub authority (restricted under Mode C); omit shared=true to publish under your own employee scope.'
           )
         }
       }

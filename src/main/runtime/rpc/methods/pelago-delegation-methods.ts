@@ -77,24 +77,13 @@ export const PELAGO_DELEGATION_METHODS = [
         'bots.delegation.dispatch'
       )
       runtime.pelagoOrg.armStallWatchdog()
-      const routingHint =
-        params.tier || params.specialty
-          ? `\n\n[Pelago model hint: preferred ${[
-              params.tier ? `tier=${params.tier}` : '',
-              params.specialty ? `specialty=${params.specialty}` : ''
-            ]
-              .filter(Boolean)
-              .join(
-                ', '
-              )}. Use \`pelago bot model run\` or \`pelago bot model switch\` if this differs from your current model.]`
-          : ''
       try {
         const delegation = await runtime.pelagoOrg.supervisor.dispatch({
           issuerBot: callerBot,
           issuerSessionId: verifiedSessionId ?? null,
           toBot: params.toBot,
           title: params.title,
-          body: `${params.body}${routingHint}`,
+          body: params.body,
           acceptanceCriteria: params.acceptanceCriteria,
           batchId: params.batchId,
           expectedCount: params.expectedCount,
@@ -102,7 +91,10 @@ export const PELAGO_DELEGATION_METHODS = [
           notifyPolicy: params.notifyPolicy,
           grantScopes: params.grantScopes,
           timeoutMinutes: params.timeoutMinutes,
-          maxRevisions: params.maxRevisions
+          maxRevisions: params.maxRevisions,
+          tier: params.tier,
+          specialty: params.specialty,
+          taskKind: params.taskKind
         })
         return { delegation }
       } catch (error) {

@@ -8,6 +8,10 @@ import { folderWorkspaceKey, parseWorkspaceKey } from '../../../shared/workspace
 import { ZTC_SHARED_FOLDER_NAME } from '../../../shared/ztc-bots/ztc-shared-bot-contract'
 import { collectActiveModelFabricVaultSecrets } from '../../pelago-direct/pelago-direct-model-catalog'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
+import {
+  capturePostMutationFileState,
+  capturePreMutationFileSnapshot
+} from '../pelago-org/pelago-exec-snapshot-store'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { windowsFsPath } from '../../wsl/filesystem/wsl-unc-drive-fs-path'
 import { botsRootFolder } from '../bot-home'
@@ -72,12 +76,18 @@ function assertSafeRelativeSinkPath(relPath: string): string[] {
 async function resolveSafeSinkRoot(
   runtime: OrcaRuntimeService,
   worktreeId: string | null
-): Promise<string> {
+): Promise<{
+  rootReal: string
+  normalizedWorktreeId: string | null
+  isMainWorktree: boolean
+}> {
   const botsRoot = resolve(botsRootFolder())
   const botsRootReal = await realpath(windowsFsPath(botsRoot)).catch(() => botsRoot)
   if (worktreeId) {
     const parsed = parseWorkspaceKey(worktreeId)
     let matchedPath: string | undefined
+    let normalizedWorktreeId: string | null = null
+    let isMainWorktree = false
     if (parsed?.type === 'folder') {
       const folder = runtime
         .listFolderWorkspaces?.()
@@ -91,6 +101,7 @@ async function resolveSafeSinkRoot(
         )
       if (folder && !folder.isArchived && !folder.orcadRetained && !folder.connectionId && !isBotHome) {
         matchedPath = folder.folderPath
+        isMainWorktree = true
       }
     } else {
       const targetId = parsed?.type === 'worktree' ? parsed.worktreeId : worktreeId
@@ -100,6 +111,8 @@ async function resolveSafeSinkRoot(
       const wt = worktrees.find((entry) => entry.id === targetId || entry.id === worktreeId)
       if (wt && !wt.isArchived && (!wt.hostId || wt.hostId === LOCAL_EXECUTION_HOST_ID)) {
         matchedPath = wt.path
+        normalizedWorktreeId = wt.id
+        isMainWorktree = wt.isMainWorktree === true
       }
     }
     if (!matchedPath) {
@@ -113,11 +126,15 @@ async function resolveSafeSinkRoot(
         'Pipeline write_file sink refused: target workspace resolves inside internal Pelago bots directory.'
       )
     }
-    return realRoot
+    return { rootReal: realRoot, normalizedWorktreeId, isMainWorktree }
   }
   const exportsDir = resolve(botsRoot, ZTC_SHARED_FOLDER_NAME, 'exports')
   await mkdir(windowsFsPath(exportsDir), { recursive: true })
-  return resolve(await realpath(windowsFsPath(exportsDir)))
+  return {
+    rootReal: resolve(await realpath(windowsFsPath(exportsDir))),
+    normalizedWorktreeId: null,
+    isMainWorktree: false
+  }
 }
 
 async function ensureNoSymlinkChain(
@@ -173,7 +190,10 @@ export async function writePipelineSinkFile(args: {
     )
   }
 
-  const rootReal = await resolveSafeSinkRoot(args.runtime, args.worktreeId)
+  const { rootReal, normalizedWorktreeId, isMainWorktree } = await resolveSafeSinkRoot(
+    args.runtime,
+    args.worktreeId
+  )
   const targetPath = await ensureNoSymlinkChain(rootReal, segments)
   if (!isInsideRoot(rootReal, resolve(targetPath))) {
     throw new Error('Pipeline write_file sink target is outside allowed root.')
@@ -192,6 +212,17 @@ export async function writePipelineSinkFile(args: {
       throw err
     }
   }
+
+  const relLabel = relative(rootReal, targetPath).replace(/\\/g, '/')
+  const isWorktreeSink = Boolean(args.worktreeId)
+  const beforeSnap = await capturePreMutationFileSnapshot({
+    absPath: targetPath,
+    displayPath: relLabel,
+    zoneKind: isWorktreeSink ? 'worktree' : 'company_exports',
+    worktreeId: normalizedWorktreeId,
+    isMainWorktree
+  }).catch(() => null)
+  const existedBefore = leafIdentity !== null
 
   if (args.mode === 'append') {
     const preSize = leafIdentity?.size ?? 0
@@ -237,6 +268,14 @@ export async function writePipelineSinkFile(args: {
       await handle.close().catch(() => undefined)
     }
     try {
+      // Re-verify symlink chain & target leaf immediately before rename to close TOCTOU window.
+      await ensureNoSymlinkChain(rootReal, segments)
+      const preRenameStat = await lstat(windowsFsPath(targetPath)).catch((err: unknown) =>
+        (err as NodeJS.ErrnoException)?.code === 'ENOENT' ? null : Promise.reject(err)
+      )
+      if (preRenameStat && (preRenameStat.isSymbolicLink() || !preRenameStat.isFile())) {
+        throw new Error('Pipeline write_file sink detected symlink or directory at target leaf.')
+      }
       await rename(windowsFsPath(tmpPath), windowsFsPath(targetPath))
     } catch (err) {
       await unlink(windowsFsPath(tmpPath)).catch(() => undefined)
@@ -245,6 +284,28 @@ export async function writePipelineSinkFile(args: {
   }
 
   const finalStat = await stat(windowsFsPath(targetPath)).catch(() => null)
-  const relLabel = relative(rootReal, targetPath).replace(/\\/g, '/')
+  const afterSnap = await capturePostMutationFileState({
+    absPath: targetPath,
+    displayPath: relLabel,
+    zoneKind: isWorktreeSink ? 'worktree' : 'company_exports',
+    worktreeId: normalizedWorktreeId,
+    op: existedBefore ? 'overwrite' : 'create'
+  }).catch(() => null)
+  await args.runtime.pelagoOrg
+    ?.recordAudit({
+      actorKind: 'owner',
+      action: 'exec.file_write',
+      targetId: relLabel.slice(0, 180),
+      summary: `${existedBefore ? 'Updated' : 'Created'} pipeline export ${relLabel}`.slice(0, 220),
+      reason:
+        beforeSnap?.snapshotOmittedReason === 'main_worktree'
+          ? 'Main worktree change (irreversible)'
+          : beforeSnap?.irreversible
+            ? 'Snapshot exceeded 2 MB limit (irreversible)'
+            : null,
+      beforeJson: beforeSnap ? JSON.stringify(beforeSnap) : null,
+      afterJson: afterSnap ? JSON.stringify(afterSnap) : null
+    })
+    ?.catch(() => undefined)
   return `Wrote ${relLabel} (${finalStat?.size ?? contentBytes} bytes)`
 }

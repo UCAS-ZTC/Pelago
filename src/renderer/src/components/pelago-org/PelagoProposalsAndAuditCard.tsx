@@ -1,6 +1,6 @@
 // Pending Owner approval proposals (Mode C / high-risk Mode A) and Bot Governance Audit log with 1-click rollback.
 import { useEffect, useRef, useState } from 'react'
-import { Check, ChevronDown, ChevronUp, Loader2, ShieldQuestion, X } from 'lucide-react'
+import { AlertTriangle, Check, ChevronDown, ChevronUp, Loader2, ShieldQuestion, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -14,9 +14,12 @@ import type {
 } from '../../../../shared/ztc-bots/pelago-governance-contract'
 import { PelagoGovernanceAuditCard } from './PelagoGovernanceAuditCard'
 import {
+  extractExecutionProposalPreview,
   formatGovernanceDateTime,
+  formatGovernanceReason,
   formatGovernanceRecordDisplay,
-  formatPrettyJson
+  formatPrettyJson,
+  isGovernanceProposalIrreversible
 } from './pelago-governance-format'
 import { decidePelagoProposal, type PelagoOrgRpcTarget } from './pelago-org-client'
 
@@ -80,7 +83,7 @@ export function PelagoProposalsAndAuditCard({
               ? t('ztc.org.proposals.approvedToast', 'Proposal approved and applied.')
               : t('ztc.org.proposals.rejectedToast', 'Proposal rejected.')
           )
-          await onChanged()
+          await Promise.resolve(onChanged()).catch(() => undefined)
         } catch (err) {
           toast.error(
             err instanceof Error ? err.message : t('ztc.org.actionFailed', 'Action failed.')
@@ -137,11 +140,13 @@ export function PelagoProposalsAndAuditCard({
           <div className="flex min-w-0 items-center gap-2">
             <ShieldQuestion className="size-4 shrink-0 text-status-warning-text" aria-hidden />
             <div className="min-w-0">
-              <CardTitle>{t('ztc.org.proposals.title', 'Pending Owner Approvals')}</CardTitle>
+              <CardTitle>
+                {t('ztc.org.proposals.title', 'Pending Governance & Execution Approvals')}
+              </CardTitle>
               <CardDescription>
                 {t(
                   'ztc.org.proposals.desc',
-                  'High-risk changes (Mode A) or all bot governance edits (Mode C) appear here for 1-click confirmation.'
+                  'High-risk actions (Mode A) or file edits, terminal commands, external MCP tools & org changes (Mode C) appear here and on IM for 1-click approval.'
                 )}
               </CardDescription>
             </div>
@@ -153,7 +158,7 @@ export function PelagoProposalsAndAuditCard({
         <div className="scrollbar-sleek flex min-w-0 max-h-96 flex-col gap-2 overflow-x-hidden overflow-y-auto">
           {proposals.length === 0 ? (
             <p className="py-3 text-center text-xs text-muted-foreground">
-              {t('ztc.org.proposals.empty', 'No pending proposals awaiting your approval.')}
+              {t('ztc.org.proposals.empty', 'No pending approvals awaiting your decision.')}
             </p>
           ) : (
             proposals.map((item) => {
@@ -161,16 +166,25 @@ export function PelagoProposalsAndAuditCard({
               const busy = busyDecision !== null
               const expanded = expandedProposalId === item.proposalId
               const display = formatGovernanceRecordDisplay(item, t)
+              const irreversible = isGovernanceProposalIrreversible(item)
+              const execPreview = extractExecutionProposalPreview(item)
+              const localizedReason = formatGovernanceReason(item.reason, irreversible, t)
               return (
                 <div
                   key={item.proposalId}
-                  className="flex min-w-0 flex-col gap-1.5 overflow-hidden rounded-lg border border-border bg-muted/20 p-2.5"
+                  data-pelago-proposal-id={item.proposalId}
+                  className="flex shrink-0 min-w-0 flex-col gap-1.5 overflow-hidden rounded-lg border border-border bg-muted/20 p-2.5"
                 >
                   <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                     <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
                       <Badge variant="outline" className="max-w-full">
                         <span className="truncate">{display.actionLabel}</span>
                       </Badge>
+                      {irreversible ? (
+                        <Badge variant="warning" data-pelago-irreversible-badge="">
+                          {t('ztc.org.proposals.irreversibleShort', 'Irreversible')}
+                        </Badge>
+                      ) : null}
                       <span className="max-w-full truncate text-xs font-semibold text-foreground">
                         {item.actorBotName}
                       </span>
@@ -180,6 +194,7 @@ export function PelagoProposalsAndAuditCard({
                     </div>
                     <div className="flex flex-wrap items-center gap-1">
                       <Button
+                        type="button"
                         size="xs"
                         variant="ghost"
                         aria-expanded={expanded}
@@ -197,6 +212,7 @@ export function PelagoProposalsAndAuditCard({
                         </span>
                       </Button>
                       <Button
+                        type="button"
                         size="xs"
                         variant="default"
                         disabled={busy}
@@ -213,6 +229,7 @@ export function PelagoProposalsAndAuditCard({
                         <span>{t('ztc.org.proposals.approve', 'Approve')}</span>
                       </Button>
                       <Button
+                        type="button"
                         size="xs"
                         variant="ghost"
                         disabled={busy}
@@ -233,9 +250,25 @@ export function PelagoProposalsAndAuditCard({
                   <div className="min-w-0 break-words text-xs text-foreground">
                     {display.summary}
                   </div>
-                  {item.reason ? (
+                  {irreversible ? (
+                    <div className="flex items-start gap-1.5 rounded-md border border-[var(--status-warning-border)] bg-[var(--status-warning-background)] px-2 py-1 text-3xs text-[var(--status-warning-text)]">
+                      <AlertTriangle className="mt-0.5 size-3 shrink-0" aria-hidden />
+                      <span className="min-w-0 break-words">
+                        {t(
+                          'ztc.org.proposals.irreversibleWarn',
+                          'Irreversible external or terminal action — cannot be automatically rolled back. Please double-check before approving.'
+                        )}
+                      </span>
+                    </div>
+                  ) : null}
+                  {execPreview ? (
+                    <pre className="scrollbar-sleek max-h-20 overflow-x-auto overflow-y-auto whitespace-pre-wrap break-words rounded-md bg-background/80 px-2 py-1 font-mono text-3xs text-foreground">
+                      {execPreview}
+                    </pre>
+                  ) : null}
+                  {localizedReason ? (
                     <div className="min-w-0 break-words text-2xs text-muted-foreground">
-                      {item.reason}
+                      {localizedReason}
                     </div>
                   ) : null}
                   {expanded ? (

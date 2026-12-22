@@ -5,6 +5,16 @@ import { BotLaunchSchema } from '../bots/bot-launch'
 import { BOT_AGENTS } from '../bots/bot-record-schemas'
 import { PelagoBotAuthorityInputSchema, PELAGO_ORG_ROLES } from './pelago-org-schema'
 
+export const PELAGO_EXECUTION_GOVERNANCE_ACTIONS = [
+  'exec.file_write',
+  'exec.file_delete',
+  'exec.git_commit',
+  'exec.shell',
+  'exec.mcp_tool'
+] as const
+export type PelagoExecutionGovernanceAction =
+  (typeof PELAGO_EXECUTION_GOVERNANCE_ACTIONS)[number]
+
 export const PELAGO_GOVERNANCE_ACTIONS = [
   'shared_soul.set',
   'shared_defaults.set',
@@ -24,9 +34,101 @@ export const PELAGO_GOVERNANCE_ACTIONS = [
   'pipeline.upsert',
   'pipeline.toggle',
   'pipeline.delete',
-  'pipeline.gate_approval'
+  'pipeline.gate_approval',
+  ...PELAGO_EXECUTION_GOVERNANCE_ACTIONS
 ] as const
 export type PelagoGovernanceAction = (typeof PELAGO_GOVERNANCE_ACTIONS)[number]
+
+export const PELAGO_IRREVERSIBLE_GOVERNANCE_ACTIONS: ReadonlySet<PelagoGovernanceAction> = new Set([
+  'pipeline.gate_approval',
+  'exec.shell',
+  'exec.mcp_tool'
+])
+
+export function isPelagoExecutionGovernanceAction(
+  action: string
+): action is PelagoExecutionGovernanceAction {
+  return (PELAGO_EXECUTION_GOVERNANCE_ACTIONS as readonly string[]).includes(action)
+}
+
+export function isPelagoIrreversibleGovernanceAction(action: PelagoGovernanceAction): boolean {
+  return PELAGO_IRREVERSIBLE_GOVERNANCE_ACTIONS.has(action)
+}
+
+export type PelagoExecProposalPayload = {
+  kind: 'exec_approval'
+  action: PelagoExecutionGovernanceAction
+  toolName: string
+  sessionId: string
+  targetPath?: string
+  displayPath?: string
+  command?: string
+  cwd?: string
+  mcpServer?: string
+  mcpTool?: string
+  argsPreview: string
+  diffPreview?: string
+  irreversible: boolean
+  impactSummary: string
+  fingerprint: string
+  priorSha256?: string | null
+  governancePolicy: 'balanced' | 'autonomous' | 'approval'
+}
+
+export type PelagoExecFileBeforeSnapshot = {
+  kind: 'exec_file_before'
+  existed: boolean
+  path: string
+  displayPath: string
+  zoneKind: 'shared_deliverable' | 'company_exports' | 'worktree' | 'bot_workspace'
+  worktreeId?: string | null
+  sha256: string | null
+  byteLength: number
+  inlineText?: string
+  blobId?: string
+  irreversible?: boolean
+  snapshotOmittedReason?: string
+}
+
+export type PelagoExecFileAfterSnapshot = {
+  kind: 'exec_file_after'
+  op: 'create' | 'overwrite' | 'edit' | 'delete'
+  existed: boolean
+  path: string
+  displayPath: string
+  zoneKind: 'shared_deliverable' | 'company_exports' | 'worktree' | 'bot_workspace'
+  worktreeId?: string | null
+  sha256: string | null
+  byteLength: number
+  diffPreview?: string
+}
+
+export type PelagoExecGitBeforeSnapshot = {
+  kind: 'exec_git_before'
+  worktreeId: string
+  worktreePath: string
+  repoId: string
+  branch: string
+  baseRef: string | null
+  beforeHeadOid: string
+}
+
+export type PelagoExecGitAfterSnapshot = {
+  kind: 'exec_git_after'
+  worktreeId: string
+  branch: string
+  afterHeadOid: string
+  commitSubject: string
+  command?: string
+}
+
+export type PelagoRollbackDetail = {
+  kind: 'file_restored' | 'file_removed' | 'git_reverted' | 'config_restored'
+  path?: string
+  branch?: string
+  revertCommit?: string
+  summary: string
+}
 
 export type PelagoGovernanceAuditRecord = {
   auditId: string

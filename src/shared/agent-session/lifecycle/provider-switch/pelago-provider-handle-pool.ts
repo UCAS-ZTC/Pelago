@@ -58,6 +58,8 @@ export const PELAGO_ROUTING_SOURCES = [
   'user',
   'bot-self',
   'policy',
+  'auto-route',
+  'escalation',
   'failover',
   'fallback'
 ] as const

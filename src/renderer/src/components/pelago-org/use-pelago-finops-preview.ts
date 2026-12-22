@@ -86,6 +86,7 @@ export function usePelagoFinopsPreview({
   target,
   offline,
   botId,
+  scope,
   refreshSeq = 0,
   pollIntervalMs,
   windowDays = 7
@@ -94,6 +95,7 @@ export function usePelagoFinopsPreview({
   target: PelagoOrgRpcTarget
   offline: boolean
   botId?: string
+  scope?: 'all' | 'company' | 'engineering'
   refreshSeq?: number
   pollIntervalMs?: number
   windowDays?: 7 | 30
@@ -126,15 +128,15 @@ export function usePelagoFinopsPreview({
     }
   }, [offline, pollIntervalMs])
 
-  const requestKey = `${hostId}:${targetEnvId ?? 'local'}:${botId ?? '*'}:${windowDays}:${refreshSeq}:${pollTick}`
+  const requestKey = `${hostId}:${targetEnvId ?? 'local'}:${botId ?? '*'}:${scope ?? 'all'}:${windowDays}:${refreshSeq}:${pollTick}`
   const [state, setState] = useState<{
     scopeKey: string
     settledKey: string | null
     data: PelagoModelFinopsSummary | null
     error: FinopsPreviewError
-  }>({ scopeKey: `${hostId}:${botId ?? '*'}`, settledKey: null, data: null, error: null })
+  }>({ scopeKey: `${hostId}:${botId ?? '*'}:${scope ?? 'all'}`, settledKey: null, data: null, error: null })
   const seqRef = useRef(0)
-  const scopeKey = `${hostId}:${botId ?? '*'}`
+  const scopeKey = `${hostId}:${botId ?? '*'}:${scope ?? 'all'}`
 
   useEffect(() => {
     if (offline) {
@@ -142,7 +144,10 @@ export function usePelagoFinopsPreview({
     }
     const seq = ++seqRef.current
     let canceled = false
-    void fetchPelagoModelFinopsSummary({ windowDays, ...(botId ? { botId } : {}) }, stableTarget)
+    void fetchPelagoModelFinopsSummary(
+      { windowDays, ...(botId ? { botId } : {}), ...(scope ? { scope } : {}) },
+      stableTarget
+    )
       .then((res) => {
         if (!canceled && seqRef.current === seq) {
           setState({ scopeKey, settledKey: requestKey, data: res, error: null })
@@ -165,7 +170,7 @@ export function usePelagoFinopsPreview({
     return () => {
       canceled = true
     }
-  }, [botId, offline, requestKey, scopeKey, stableTarget, windowDays])
+  }, [botId, offline, requestKey, scope, scopeKey, stableTarget, windowDays])
 
   if (offline) {
     return { data: null, loading: false, error: null }

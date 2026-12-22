@@ -20,6 +20,7 @@ export const BotItemMarkdown = memo(function BotItemMarkdown({
     <NativeChatMarkdown
       content={text}
       variant="document"
+      renderImages={false}
       renderCodeBlock={NativeChatDeferredCodeBlock}
       linkifyFilePaths
       className={cn(ITEM_DENSITY, className)}

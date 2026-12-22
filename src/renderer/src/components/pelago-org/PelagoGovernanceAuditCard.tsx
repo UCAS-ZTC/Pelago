@@ -10,16 +10,23 @@ import { runWithFinally } from '@/lib/run-with-finally'
 import type { PelagoGovernanceAuditRecord } from '../../../../shared/ztc-bots/pelago-governance-contract'
 import {
   formatGovernanceDateTime,
+  formatGovernanceReason,
   formatGovernanceRecordDisplay,
-  formatPrettyJson
+  formatPrettyJson,
+  isAuditEntryIrreversible
 } from './pelago-governance-format'
 import { rollbackPelagoAudit, type PelagoOrgRpcTarget } from './pelago-org-client'
 
 export function canRollbackAuditEntry(entry: PelagoGovernanceAuditRecord): boolean {
+  if (entry.rolledBackAt !== null) {
+    return false
+  }
+  if (isAuditEntryIrreversible(entry)) {
+    return false
+  }
   return (
-    entry.rolledBackAt === null &&
-    (entry.beforeJson !== null ||
-      (entry.action === 'bot.create' && entry.targetId.trim().length > 0))
+    entry.beforeJson !== null ||
+    (entry.action === 'bot.create' && entry.targetId.trim().length > 0)
   )
 }
 
@@ -55,14 +62,32 @@ export function PelagoGovernanceAuditCard({
     await runWithFinally(
       async () => {
         try {
-          await rollbackPelagoAudit(auditId, target)
+          const res = await rollbackPelagoAudit(auditId, target)
           if (mountedRef.current) {
             setConfirmRollbackId((cur) => (cur === auditId ? null : cur))
           }
-          toast.success(
-            t('ztc.org.audit.rolledBackToast', 'Configuration rolled back to previous snapshot.')
-          )
-          await onChanged()
+          const detail = res.rollbackDetail
+          const successMsg =
+            detail?.kind === 'file_restored' && detail.path
+              ? t('ztc.org.audit.rolledBackFileRestored', 'Restored previous version of {{path}}.', {
+                  path: detail.path
+                })
+              : detail?.kind === 'file_removed' && detail.path
+                ? t('ztc.org.audit.rolledBackFileRemoved', 'Removed newly created file {{path}}.', {
+                    path: detail.path
+                  })
+                : detail?.kind === 'git_reverted' && detail.branch
+                  ? t(
+                      'ztc.org.audit.rolledBackGitReverted',
+                      'Reverted commit on branch {{branch}}{{commit}}.',
+                      {
+                        branch: detail.branch,
+                        commit: detail.revertCommit ? ` (${detail.revertCommit.slice(0, 7)})` : ''
+                      }
+                    )
+                  : t('ztc.org.audit.rolledBackToast', 'Rolled back to previous snapshot.')
+          toast.success(successMsg)
+          await Promise.resolve(onChanged()).catch(() => undefined)
         } catch (err) {
           toast.error(
             err instanceof Error
@@ -87,11 +112,13 @@ export function PelagoGovernanceAuditCard({
           <div className="flex min-w-0 items-center gap-2">
             <History className="size-4 shrink-0 text-primary" aria-hidden />
             <div className="min-w-0">
-              <CardTitle>{t('ztc.org.audit.title', 'Bot Governance Audit & Rollback')}</CardTitle>
+              <CardTitle>
+                {t('ztc.org.audit.title', 'Governance & Execution Audit (Real Rollback)')}
+              </CardTitle>
               <CardDescription>
                 {t(
                   'ztc.org.audit.desc',
-                  'Every configuration edit executed by bots is captured with a before/after snapshot for 1-click rollback.'
+                  'Tracks employee configuration edits, project/shared file writes, isolated branch commits, and external commands — with 1-click real rollback for files and branches.'
                 )}
               </CardDescription>
             </div>
@@ -100,10 +127,10 @@ export function PelagoGovernanceAuditCard({
         </div>
       </CardHeader>
       <CardContent>
-        <div className="scrollbar-sleek flex min-w-0 max-h-96 flex-col gap-2 overflow-x-hidden overflow-y-auto">
+        <div className="scrollbar-sleek flex min-w-0 max-h-[30rem] flex-col gap-2 overflow-x-hidden overflow-y-auto">
           {audits.length === 0 ? (
             <p className="py-3 text-center text-xs text-muted-foreground">
-              {t('ztc.org.audit.empty', 'No bot-applied governance edits recorded yet.')}
+              {t('ztc.org.audit.empty', 'No governance or execution audit records yet.')}
             </p>
           ) : (
             audits.map((entry) => {
@@ -111,12 +138,15 @@ export function PelagoGovernanceAuditCard({
               const confirmingRollback = confirmRollbackId === entry.auditId
               const expanded = expandedAuditId === entry.auditId
               const canRollback = canRollbackAuditEntry(entry)
+              const irreversible = entry.rolledBackAt === null && isAuditEntryIrreversible(entry)
               const hasSnapshot = entry.beforeJson !== null || entry.afterJson !== null
               const display = formatGovernanceRecordDisplay(entry, t)
+              const localizedReason = formatGovernanceReason(entry.reason, false, t)
               return (
                 <div
                   key={entry.auditId}
-                  className="flex min-w-0 flex-col gap-1.5 overflow-hidden rounded-lg border border-border/70 bg-muted/15 px-2.5 py-2"
+                  data-pelago-audit-id={entry.auditId}
+                  className="flex shrink-0 min-w-0 flex-col gap-1.5 overflow-hidden rounded-lg border border-border/70 bg-muted/15 px-2.5 py-2"
                 >
                   <div className="flex min-w-0 flex-wrap items-start justify-between gap-1.5">
                     <div className="min-w-0 flex-1 basis-36 space-y-0.5">
@@ -143,18 +173,19 @@ export function PelagoGovernanceAuditCard({
                       >
                         {display.summary}
                       </div>
-                      {entry.reason ? (
+                      {localizedReason ? (
                         <div
                           className="line-clamp-2 min-w-0 break-words text-2xs text-muted-foreground"
-                          title={entry.reason}
+                          title={localizedReason}
                         >
-                          {entry.reason}
+                          {localizedReason}
                         </div>
                       ) : null}
                     </div>
                     <div className="flex shrink-0 flex-wrap items-center gap-1">
                       {hasSnapshot ? (
                         <Button
+                          type="button"
                           size="xs"
                           variant="ghost"
                           aria-expanded={expanded}
@@ -173,6 +204,7 @@ export function PelagoGovernanceAuditCard({
                         confirmingRollback ? (
                           <>
                             <Button
+                              type="button"
                               size="xs"
                               variant="destructive"
                               disabled={busy}
@@ -189,6 +221,7 @@ export function PelagoGovernanceAuditCard({
                               <span>{t('ztc.org.audit.confirmRollback', 'Confirm Rollback')}</span>
                             </Button>
                             <Button
+                              type="button"
                               size="xs"
                               variant="ghost"
                               disabled={busy}
@@ -199,6 +232,7 @@ export function PelagoGovernanceAuditCard({
                           </>
                         ) : (
                           <Button
+                            type="button"
                             size="xs"
                             variant="outline"
                             disabled={busy}
@@ -215,6 +249,17 @@ export function PelagoGovernanceAuditCard({
                             <span>{t('ztc.org.audit.rollback', 'Rollback')}</span>
                           </Button>
                         )
+                      ) : irreversible ? (
+                        <Badge
+                          variant="secondary"
+                          data-pelago-audit-irreversible=""
+                          title={t(
+                            'ztc.org.audit.irreversibleHint',
+                            'External or terminal action cannot be automatically rolled back.'
+                          )}
+                        >
+                          {t('ztc.org.audit.irreversibleBadge', 'Irreversible')}
+                        </Badge>
                       ) : null}
                     </div>
                   </div>

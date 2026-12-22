@@ -11,6 +11,7 @@ import {
   PELAGO_DIGEST_WINDOW_MS,
   type PelagoDigestPeriod
 } from '../../shared/ztc-bots/pelago-operating-digest'
+import type { PelagoOperatingDigestMode } from '../../shared/ztc-bots/ztc-shared-defaults-schema'
 import type { ZtcEventEnvelope, ZtcEventRule } from '../../shared/ztc-events/ztc-event-types'
 import { collectActiveModelFabricVaultSecrets } from '../pelago-direct/pelago-direct-model-catalog'
 import { scrubDirectToolText } from '../pelago-direct/pelago-direct-output-sanitizer'
@@ -21,6 +22,7 @@ import {
   formatImModelInspectReply,
   formatImPairingOutcome,
   formatImStatusReply,
+  parseImBriefingArgs,
   parseImModelSpec,
   resolveModelCommandArgs,
   sanitizeImInlineText,
@@ -59,6 +61,10 @@ export type ImCommandRouterDeps = {
   switchBotModel: (bot: Bot, spec: ParsedImModelSpec) => Promise<string>
   repushPendingApprovals?: (channel: ImInboundMessage['channel']) => Promise<number>
   pipelines?: ImPipelineCommandDeps
+  generateBriefing?: (args: {
+    period: PelagoDigestPeriod
+    mode?: PelagoOperatingDigestMode
+  }) => Promise<string>
   collectSecrets?: () => Promise<string[]>
   getTelegramBotUsername?: () => string | undefined
 }
@@ -132,6 +138,7 @@ export class ImBridgeCommandRouter {
         result = await this.handleStatus(context)
         break
       case 'briefing':
+      case 'digest':
         result = await this.handleBriefing(cmd)
         break
       case 'approvals':
@@ -193,9 +200,15 @@ export class ImBridgeCommandRouter {
   }
 
   private async handleBriefing(cmd: ImSlashCommand): Promise<ImCommandResult> {
-    const rawPeriod = (cmd.args[0] ?? 'daily').toLowerCase()
-    const period: PelagoDigestPeriod =
-      rawPeriod === 'weekly' || rawPeriod === 'week' ? 'weekly' : 'daily'
+    const { period, modeOverride } = parseImBriefingArgs(cmd.args)
+    if (this.deps.generateBriefing) {
+      try {
+        const replyText = await this.deps.generateBriefing({ period, ...(modeOverride ? { mode: modeOverride } : {}) })
+        if (replyText.trim()) { return { handled: true, markdown: true, replyText } }
+      } catch {
+        // Fall through to deterministic zero-token briefing counts below.
+      }
+    }
     const now = Date.now()
     const windowStart = now - PELAGO_DIGEST_WINDOW_MS[period]
     const eventLimit = 200
@@ -208,21 +221,10 @@ export class ImBridgeCommandRouter {
     ])
     const bots = this.deps.listBots().map((b) => ({ id: b.id, name: b.name, paused: b.paused }))
     const { stats } = buildPelagoOperatingDigest({
-      period,
-      now,
-      eventsTruncated: events.length >= eventLimit,
-      eventFetchLimit: eventLimit,
-      bots,
-      delegations,
-      pendingProposalCount: proposals.length,
-      events,
-      rules
+      period, now, eventsTruncated: events.length >= eventLimit, eventFetchLimit: eventLimit,
+      bots, delegations, pendingProposalCount: proposals.length, events, rules
     })
-    return {
-      handled: true,
-      markdown: true,
-      replyText: formatImBriefingReply(period, stats, degraded.flag)
-    }
+    return { handled: true, markdown: true, replyText: formatImBriefingReply(period, stats, degraded.flag) }
   }
 
   private async handleApprovals(channel: ImInboundMessage['channel']): Promise<ImCommandResult> {

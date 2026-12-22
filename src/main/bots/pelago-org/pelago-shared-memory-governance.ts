@@ -205,6 +205,7 @@ export async function applyApprovedSharedMemoryProposal(
         linkedProvenance = { scopeKey: 'shared', factText: canonicalFact, artifactId }
       }
       const afterSnap = await readZtcSharedSnapshot().catch(() => null)
+      runtime.notifyBotsChanged?.({ kinds: ['settings'] })
       return {
         beforeJson: boundedBeforeMemoryJson(beforeSnap.memory),
         afterJson: JSON.stringify({
@@ -235,6 +236,7 @@ export async function applyApprovedSharedMemoryProposal(
         await runtime.pelagoArtifacts.unlinkMemoryProvenance('shared', canonical).catch(() => false)
       }
       const afterSnap = await readZtcSharedSnapshot().catch(() => null)
+      runtime.notifyBotsChanged?.({ kinds: ['settings'] })
       return {
         beforeJson: boundedBeforeMemoryJson(beforeSnap.memory, forgot ? beforeProvenance : []),
         afterJson: JSON.stringify({

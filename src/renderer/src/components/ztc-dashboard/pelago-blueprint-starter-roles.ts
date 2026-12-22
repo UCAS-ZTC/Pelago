@@ -64,17 +64,35 @@ export const BLUEPRINT_STARTER_ROLES: Record<
     {
       roleId: 'media-script-writer',
       deptId: 'bp-media-editorial',
-      role: 'member',
+      role: 'lead',
+      setAsDeptHead: true,
       nameKey: 'pelago.blueprints.roles.mediaWriter.name',
       nameFallback: 'Hook & Script Writer',
       titleKey: 'pelago.blueprints.roles.mediaWriter.title',
-      titleFallback: 'Editorial Specialist',
+      titleFallback: 'Editorial Lead',
       purposeKey: 'pelago.blueprints.roles.mediaWriter.purpose',
       purposeFallback: 'Research trends, draft crisp headlines/scripts, and verify all claims.',
       doesKey: 'pelago.blueprints.roles.mediaWriter.does',
       doesFallback: 'Deliver outlines, A/B hooks, and visual briefs ready for review.',
       reportsKey: 'pelago.blueprints.roles.mediaWriter.reports',
       reportsFallback: 'Submit completed drafts to Chief Editor.'
+    },
+    {
+      roleId: 'media-trend-researcher',
+      deptId: 'bp-media-editorial',
+      role: 'member',
+      nameKey: 'pelago.blueprints.roles.mediaResearcher.name',
+      nameFallback: 'Trend & Angle Scout',
+      titleKey: 'pelago.blueprints.roles.mediaResearcher.title',
+      titleFallback: 'Topic & Hook Researcher',
+      purposeKey: 'pelago.blueprints.roles.mediaResearcher.purpose',
+      purposeFallback:
+        'Surface audience pain points, competitor hooks, and grounded references for scripts.',
+      doesKey: 'pelago.blueprints.roles.mediaResearcher.does',
+      doesFallback:
+        'Compile topic briefs, data points, and source links for Editorial & Hooks Squad.',
+      reportsKey: 'pelago.blueprints.roles.mediaResearcher.reports',
+      reportsFallback: 'Share topic briefs inside the Editorial & Hooks War Room.'
     }
   ],
   'indie-studio': [
@@ -97,11 +115,12 @@ export const BLUEPRINT_STARTER_ROLES: Record<
     {
       roleId: 'studio-builder',
       deptId: 'bp-studio-fe',
-      role: 'member',
+      role: 'lead',
+      setAsDeptHead: true,
       nameKey: 'pelago.blueprints.roles.studioBuilder.name',
       nameFallback: 'Product Builder',
       titleKey: 'pelago.blueprints.roles.studioBuilder.title',
-      titleFallback: 'Full-Stack Engineer',
+      titleFallback: 'Full-Stack Lead',
       purposeKey: 'pelago.blueprints.roles.studioBuilder.purpose',
       purposeFallback: 'Implement minimal, well-typed features following design-system tokens.',
       doesKey: 'pelago.blueprints.roles.studioBuilder.does',
@@ -110,13 +129,31 @@ export const BLUEPRINT_STARTER_ROLES: Record<
       reportsFallback: 'Report verification outputs on every delegation.'
     },
     {
+      roleId: 'studio-ui-partner',
+      deptId: 'bp-studio-fe',
+      role: 'member',
+      nameKey: 'pelago.blueprints.roles.studioUiPartner.name',
+      nameFallback: 'UI & Systems Engineer',
+      titleKey: 'pelago.blueprints.roles.studioUiPartner.title',
+      titleFallback: 'Frontend Specialist',
+      purposeKey: 'pelago.blueprints.roles.studioUiPartner.purpose',
+      purposeFallback:
+        'Polish layouts, keyboard a11y, light/dark themes, and trilingual copy parity.',
+      doesKey: 'pelago.blueprints.roles.studioUiPartner.does',
+      doesFallback:
+        'Pair with Product Builder on UI states, responsive grids, and component tests.',
+      reportsKey: 'pelago.blueprints.roles.studioUiPartner.reports',
+      reportsFallback: 'Report UI checks and test outcomes to Product Builder.'
+    },
+    {
       roleId: 'studio-qa',
       deptId: 'bp-studio-qa',
-      role: 'member',
+      role: 'lead',
+      setAsDeptHead: true,
       nameKey: 'pelago.blueprints.roles.studioQa.name',
       nameFallback: 'QA Verifier',
       titleKey: 'pelago.blueprints.roles.studioQa.title',
-      titleFallback: 'Release Quality Engineer',
+      titleFallback: 'Release Quality Lead',
       purposeKey: 'pelago.blueprints.roles.studioQa.purpose',
       purposeFallback: 'Audit diffs for regressions, edge cases, and cross-platform defects.',
       doesKey: 'pelago.blueprints.roles.studioQa.does',
@@ -145,11 +182,12 @@ export const BLUEPRINT_STARTER_ROLES: Record<
     {
       roleId: 'lab-lit-scout',
       deptId: 'bp-lab-lit',
-      role: 'member',
+      role: 'lead',
+      setAsDeptHead: true,
       nameKey: 'pelago.blueprints.roles.labLit.name',
       nameFallback: 'Literature Scout',
       titleKey: 'pelago.blueprints.roles.labLit.title',
-      titleFallback: 'Citation & Survey Analyst',
+      titleFallback: 'Survey Squad Lead',
       purposeKey: 'pelago.blueprints.roles.labLit.purpose',
       purposeFallback:
         'Survey relevant papers and verify bibliographic metadata against primary sources.',
@@ -159,13 +197,31 @@ export const BLUEPRINT_STARTER_ROLES: Record<
       reportsFallback: 'Shared memory updates and survey briefs.'
     },
     {
+      roleId: 'lab-citation-auditor',
+      deptId: 'bp-lab-lit',
+      role: 'member',
+      nameKey: 'pelago.blueprints.roles.labCitationAuditor.name',
+      nameFallback: 'Citation & Baseline Auditor',
+      titleKey: 'pelago.blueprints.roles.labCitationAuditor.title',
+      titleFallback: 'Verification Analyst',
+      purposeKey: 'pelago.blueprints.roles.labCitationAuditor.purpose',
+      purposeFallback:
+        'Cross-check DOIs, numerical claims, and baseline tables against primary manuscripts.',
+      doesKey: 'pelago.blueprints.roles.labCitationAuditor.does',
+      doesFallback:
+        'Produce grounded evidence notes and flag unverified claims for Literature Survey Squad.',
+      reportsKey: 'pelago.blueprints.roles.labCitationAuditor.reports',
+      reportsFallback: 'Report verification audits to Literature Scout.'
+    },
+    {
       roleId: 'lab-exp-eng',
       deptId: 'bp-lab-exp',
-      role: 'member',
+      role: 'lead',
+      setAsDeptHead: true,
       nameKey: 'pelago.blueprints.roles.labExp.name',
       nameFallback: 'Experiment Engineer',
       titleKey: 'pelago.blueprints.roles.labExp.title',
-      titleFallback: 'Reproducibility Specialist',
+      titleFallback: 'Experiment Squad Lead',
       purposeKey: 'pelago.blueprints.roles.labExp.purpose',
       purposeFallback: 'Build deterministic training/eval scripts and log exact seeds and splits.',
       doesKey: 'pelago.blueprints.roles.labExp.does',

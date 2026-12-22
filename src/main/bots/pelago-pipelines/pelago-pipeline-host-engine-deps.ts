@@ -176,6 +176,7 @@ export function buildPelagoPipelineEngineDeps(args: {
       )
     },
     emitEvent: (ev) => args.runtime().ztcEvents.engine.emit(ev),
+    onRunSettled: (run) => args.runtime().ztcEvents.onPipelineRunSettled(run),
     canBotInvokePrivilegedPipeline: async (botId, scope) => {
       const bot = args.runtime().bots.list().find((b) => b.id === botId)
       if (!bot || bot.paused) {

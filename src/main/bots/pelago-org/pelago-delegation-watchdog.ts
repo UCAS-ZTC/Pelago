@@ -1,6 +1,7 @@
 // Stall watchdog sweep and unavailable-subordinate fail-fast escalation handlers.
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
+import { buildPelagoDirectivePrompt } from './pelago-delegation-prompts'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
 import {
   ACTIVE_DELEGATION_STATUS_SET,
@@ -11,63 +12,151 @@ import {
 
 export async function sweepStalledPelagoDelegations(
   deps: PelagoSupervisorDeps,
-  now: number
+  now: number,
+  withDelegationLock?: <T>(delegationId: string, fn: () => Promise<T>) => Promise<T>
 ): Promise<PelagoDelegationRecord[]> {
   const store = deps.store()
   const candidates = await store.listStallCandidates(now)
   const updated: PelagoDelegationRecord[] = []
-  for (const candidate of candidates) {
-    // Never stall a Lead or subordinate waiting on active child delegations or orchestration workers.
-    const hasOpenChildren = await store.hasOpenChildDelegations(candidate.delegationId)
-    const hasActiveWorkers = Boolean(
-      candidate.assigneeSessionId && deps.hasActiveWorkersForSession(candidate.assigneeSessionId)
-    )
-    if (hasOpenChildren || hasActiveWorkers) {
-      await store.touchDelegationActivity(candidate.delegationId, now)
-      continue
-    }
-    const elapsedMin = Math.max(1, Math.round((now - candidate.lastActivityAt) / 60_000))
-    const stalled = await store.updateDelegation(
-      candidate.delegationId,
-      {
-        status: 'stalled',
-        stallNotifiedAt: now,
-        lastError: `No progress for ${elapsedMin} minutes (timeout ${Math.round(candidate.timeoutMs / 60_000)}m).`
-      },
-      now,
-      ['assigned', 'in_progress', 'rejected']
-    )
-    if (!stalled) {
-      continue
-    }
-    updated.push(stalled)
-    await deps.syncDelegationBriefingCard?.(stalled).catch(() => undefined)
-    await deps.emitEvent({
-      type: 'delegation.stalled',
-      source: `bot:${candidate.assigneeBotId}`,
-      subject: candidate.delegationId,
-      actorBotId: candidate.assigneeBotId,
-      payload: {
-        delegationId: candidate.delegationId,
-        elapsedMinutes: elapsedMin,
-        reason: stalled.lastError ?? 'Timed out'
-      },
-      result: {
-        ok: false,
-        status: 'stalled',
-        elapsedMinutes: elapsedMin,
-        reason: stalled.lastError ?? 'Timed out'
+  const runLocked = <T>(delegationId: string, fn: () => Promise<T>): Promise<T> =>
+    withDelegationLock ? withDelegationLock(delegationId, fn) : fn()
+
+  for (const staleSnapshot of candidates) {
+    await runLocked(staleSnapshot.delegationId, async () => {
+      const candidate = await store.getDelegation(staleSnapshot.delegationId)
+      if (
+        !candidate ||
+        !ACTIVE_DELEGATION_STATUS_SET.has(candidate.status) ||
+        candidate.stallNotifiedAt !== null
+      ) {
+        return
+      }
+      // Never stall a Lead or subordinate waiting on active child delegations or orchestration workers.
+      const hasOpenChildren = await store.hasOpenChildDelegations(candidate.delegationId)
+      const hasActiveWorkers = Boolean(
+        candidate.assigneeSessionId && deps.hasActiveWorkersForSession(candidate.assigneeSessionId)
+      )
+      if (hasOpenChildren || hasActiveWorkers) {
+        await store.touchDelegationActivity(candidate.delegationId, now)
+        return
+      }
+      const elapsedMin = Math.max(1, Math.round((now - candidate.lastActivityAt) / 60_000))
+      const stallErr = `No progress for ${elapsedMin} minutes (timeout ${Math.round(candidate.timeoutMs / 60_000)}m).`
+      const assignee = deps.listBots().find((b) => b.id === candidate.assigneeBotId) ?? null
+      if (assignee && !assignee.paused && deps.resolveDelegationEscalation) {
+        const escalatedRoute = await deps
+          .resolveDelegationEscalation(assignee, candidate, stallErr)
+          .catch(() => null)
+        if (escalatedRoute) {
+          // Atomically claim escalationCount in SQLite BEFORE launching or canceling so concurrent turn hooks cannot duplicate escalation.
+          const claimed = await store.updateDelegation(
+            candidate.delegationId,
+            {
+              routingJson: JSON.stringify(escalatedRoute.meta),
+              lastActivityAt: now
+            },
+            now,
+            ['assigned', 'in_progress', 'rejected']
+          )
+          if (!claimed) {
+            return
+          }
+          const oldSessionId = candidate.assigneeSessionId
+          const issuer = candidate.issuerBotId
+            ? (deps.listBots().find((b) => b.id === candidate.issuerBotId) ?? null)
+            : null
+          const retryPrompt = `${buildPelagoDirectivePrompt(candidate, issuer, {
+            useNativeCollabTools: escalatedRoute.bot.agent === 'pelago-direct'
+          })}\n\n[Pelago auto-escalation retry (${escalatedRoute.meta.escalatedFromTier ?? 'previous'} -> ${escalatedRoute.meta.tier})]\nPrevious attempt stalled: ${stallErr}\nPlease complete this task directly and report back.`
+          try {
+            const retrySessionId = await deps.startSubordinateSession(
+              assignee,
+              retryPrompt,
+              escalatedRoute
+            )
+            const retried = await store.updateDelegation(
+              candidate.delegationId,
+              {
+                assigneeSessionId: retrySessionId,
+                status: 'in_progress',
+                stallNotifiedAt: null,
+                lastError: null,
+                routingJson: JSON.stringify(escalatedRoute.meta),
+                lastActivityAt: now
+              },
+              now,
+              ['assigned', 'in_progress', 'rejected']
+            )
+            if (retried) {
+              // Cancel old stalled session ONLY AFTER committing retrySessionId so its interrupted turnEnded cannot clobber us.
+              if (oldSessionId && oldSessionId !== retrySessionId) {
+                await deps.cancelSessionTurn?.(oldSessionId).catch(() => undefined)
+              }
+              updated.push(retried)
+              await deps.syncDelegationBriefingCard?.(retried).catch(() => undefined)
+              await deps.emitEvent({
+                type: 'delegation.escalated_tier',
+                source: `bot:${candidate.assigneeBotId}`,
+                subject: candidate.delegationId,
+                actorBotId: candidate.assigneeBotId,
+                payload: {
+                  delegationId: candidate.delegationId,
+                  fromTier: escalatedRoute.meta.escalatedFromTier,
+                  toTier: escalatedRoute.meta.tier,
+                  reason: stallErr
+                },
+                result: { ok: true, status: 'in_progress', tier: escalatedRoute.meta.tier }
+              })
+              return
+            }
+            await deps.cancelSessionTurn?.(retrySessionId).catch(() => undefined)
+          } catch {
+            // Keep escalationCount claimed and fall through to standard stall handling.
+          }
+        }
+      }
+      const stalled = await store.updateDelegation(
+        candidate.delegationId,
+        {
+          status: 'stalled',
+          stallNotifiedAt: now,
+          lastError: stallErr
+        },
+        now,
+        ['assigned', 'in_progress', 'rejected']
+      )
+      if (!stalled) {
+        return
+      }
+      updated.push(stalled)
+      await deps.syncDelegationBriefingCard?.(stalled).catch(() => undefined)
+      await deps.emitEvent({
+        type: 'delegation.stalled',
+        source: `bot:${candidate.assigneeBotId}`,
+        subject: candidate.delegationId,
+        actorBotId: candidate.assigneeBotId,
+        payload: {
+          delegationId: candidate.delegationId,
+          elapsedMinutes: elapsedMin,
+          reason: stalled.lastError ?? 'Timed out'
+        },
+        result: {
+          ok: false,
+          status: 'stalled',
+          elapsedMinutes: elapsedMin,
+          reason: stalled.lastError ?? 'Timed out'
+        }
+      })
+      const stallReason = stalled.lastError ?? 'Timed out'
+      await abortBatchSiblingsOnFailFast(deps, stalled, stallReason, now)
+      const barrierStatus = await notifyBatchBarrierIfComplete(deps, stalled, now)
+      if (
+        barrierStatus !== 'fired' &&
+        !(barrierStatus === 'already_notified' && stalled.revisionCount === 0)
+      ) {
+        await wakeDelegationSuperior(deps, stalled, 'stalled', stallReason)
       }
     })
-    const stallReason = stalled.lastError ?? 'Timed out'
-    await abortBatchSiblingsOnFailFast(deps, stalled, stallReason, now)
-    const barrierStatus = await notifyBatchBarrierIfComplete(deps, stalled, now)
-    if (
-      barrierStatus !== 'fired' &&
-      !(barrierStatus === 'already_notified' && stalled.revisionCount === 0)
-    ) {
-      await wakeDelegationSuperior(deps, stalled, 'stalled', stallReason)
-    }
   }
   if (updated.length > 0) {
     deps.notifyChanged()

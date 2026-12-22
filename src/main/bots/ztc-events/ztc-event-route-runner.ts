@@ -65,7 +65,18 @@ export type ZtcEventActionExecutorDeps = {
     worktreeId?: string
     event: ZtcEventEnvelope
     ruleId?: string
-  }) => Promise<string | { summary: string; runId?: string; pipelineId?: string; warning?: string }>
+    dispatchId?: string
+    allowTrustedTools?: boolean
+  }) => Promise<
+    | string
+    | {
+        summary: string
+        runId?: string
+        pipelineId?: string
+        warning?: string
+        asyncPending?: boolean
+      }
+  >
 }
 
 export async function executeZtcEventRoute(
@@ -75,6 +86,7 @@ export async function executeZtcEventRoute(
   event: ZtcEventEnvelope
 ): Promise<ZtcEventDispatchRecord> {
   const startedAt = Date.now()
+  const dispatchId = `dsp-${randomUUID()}`
   const { action } = route
   try {
     let summary = ''
@@ -213,7 +225,9 @@ export async function executeZtcEventRoute(
         input: renderRunPipelineInput(action.inputTemplate, event),
         worktreeId: action.worktreeId,
         event,
-        ruleId: rule.id
+        ruleId: rule.id,
+        dispatchId,
+        allowTrustedTools: action.allowTrustedTools === true
       })
       if (typeof pipeOutcome === 'string') {
         summary = pipeOutcome
@@ -222,12 +236,13 @@ export async function executeZtcEventRoute(
         metadata = {
           ...(pipeOutcome.runId ? { runId: pipeOutcome.runId } : {}),
           ...(pipeOutcome.pipelineId ? { pipelineId: pipeOutcome.pipelineId } : {}),
-          ...(pipeOutcome.warning ? { warning: pipeOutcome.warning } : {})
+          ...(pipeOutcome.warning ? { warning: pipeOutcome.warning } : {}),
+          ...(pipeOutcome.asyncPending ? { asyncPending: true } : {})
         }
       }
     }
     return {
-      dispatchId: `dsp-${randomUUID()}`,
+      dispatchId,
       eventId: event.eventId,
       correlationId: event.correlationId,
       ruleId: rule.id,
@@ -243,7 +258,7 @@ export async function executeZtcEventRoute(
     }
   } catch (error: unknown) {
     return {
-      dispatchId: `dsp-${randomUUID()}`,
+      dispatchId,
       eventId: event.eventId,
       correlationId: event.correlationId,
       ruleId: rule.id,

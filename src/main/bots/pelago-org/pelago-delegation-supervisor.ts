@@ -38,6 +38,12 @@ import {
   reportPelagoDelegationLocked,
   type SubordinateTurnFinishedInput
 } from './pelago-delegation-turn-hook'
+import type {
+  PelagoModelSpecialty,
+  PelagoRoutableTier
+} from '../../../shared/ztc-bots/pelago-model-registry-schema'
+import { PelagoPolicyRouteBlockedError } from '../pelago-model-routing/pelago-auto-routing'
+import type { DelegationSessionRouteBinding } from './pelago-delegation-routing'
 import type { PelagoOrgRemote } from './pelago-org-ops'
 
 export type PelagoSupervisorDeps = {
@@ -45,9 +51,33 @@ export type PelagoSupervisorDeps = {
   listBots: () => readonly Bot[]
   listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
   readPolicy: () => Promise<{ policy: PelagoGovernancePolicy; defaultTimeoutMinutes: number }>
-  startSubordinateSession: (bot: Bot, prompt: string) => Promise<string>
-  sendToBotSession: (bot: Bot, sessionId: string | null, prompt: string) => Promise<string | void>
-  cancelSessionTurn?: (sessionId: string) => Promise<void>
+  startSubordinateSession: (
+    bot: Bot,
+    prompt: string,
+    route?: DelegationSessionRouteBinding | null
+  ) => Promise<string>
+  resolveDelegationRoute?: (
+    target: Bot,
+    input: {
+      taskKind?: 'delegation_code' | 'delegation_general'
+      tier?: PelagoRoutableTier
+      specialty?: PelagoModelSpecialty
+      title: string
+      body: string
+    }
+  ) => Promise<DelegationSessionRouteBinding | null>
+  resolveDelegationEscalation?: (
+    target: Bot,
+    record: PelagoDelegationRecord,
+    errorText: string
+  ) => Promise<DelegationSessionRouteBinding | null>
+  sendToBotSession: (
+    bot: Bot,
+    sessionId: string | null,
+    prompt: string,
+    routing?: { taskKind?: 'report_upward' | 'delegation_code' | 'delegation_general'; tier?: PelagoRoutableTier }
+  ) => Promise<string | void>
+  cancelSessionTurn?: (sessionId: string, delegationId?: string) => Promise<void>
   hasActiveWorkersForSession: (sessionId: string) => boolean
   emitEvent: (input: {
     type: string
@@ -106,6 +136,9 @@ export class PelagoDelegationSupervisor {
     grantScopes?: readonly PelagoDelegationGrantScope[]
     timeoutMinutes?: number
     maxRevisions?: number
+    tier?: PelagoRoutableTier
+    specialty?: PelagoModelSpecialty
+    taskKind?: 'delegation_code' | 'delegation_general'
   }): Promise<PelagoDelegationRecord> {
     const bots = this.deps.listBots()
     const departments = this.deps.listDepartments ? await this.deps.listDepartments() : undefined
@@ -185,6 +218,23 @@ export class PelagoDelegationSupervisor {
         : null
     const timeoutMinutes =
       input.timeoutMinutes ?? defaultTimeoutMinutes ?? PELAGO_DEFAULT_DELEGATION_TIMEOUT_MINUTES
+    let route: DelegationSessionRouteBinding | null = null
+    if (this.deps.resolveDelegationRoute) {
+      try {
+        route = await this.deps.resolveDelegationRoute(target, {
+          taskKind: input.taskKind,
+          tier: input.tier,
+          specialty: input.specialty,
+          title: input.title,
+          body: input.body
+        })
+      } catch (err) {
+        if (err instanceof PelagoPolicyRouteBlockedError) {
+          throw err
+        }
+        route = null
+      }
+    }
     const created = await store.createDelegation(
       {
         batchId: input.batchId?.trim() || null,
@@ -200,18 +250,21 @@ export class PelagoDelegationSupervisor {
         grantScopes,
         depth,
         maxRevisions: input.maxRevisions ?? PELAGO_DEFAULT_MAX_REVISIONS,
-        timeoutMs: timeoutMinutes * 60_000
+        timeoutMs: timeoutMinutes * 60_000,
+        routingJson: route?.meta ? JSON.stringify(route.meta) : null
       },
       this.now()
     )
 
     let sessionId: string
     try {
+      const effectiveAgent = route?.bot.agent ?? target.agent
       sessionId = await this.deps.startSubordinateSession(
         target,
         buildPelagoDirectivePrompt(created, input.issuerBot, {
-          useNativeCollabTools: target.agent === 'pelago-direct'
-        })
+          useNativeCollabTools: effectiveAgent === 'pelago-direct'
+        }),
+        route
       )
     } catch (error) {
       const vaultSecrets = this.deps.collectVaultSecrets
@@ -306,7 +359,11 @@ export class PelagoDelegationSupervisor {
       actOnPelagoDelegation(this.deps, this.now(), input)
     )
   sweepStalledDelegations = (now = this.now()) =>
-    this.withKeyLock('sweep:stalled', () => sweepStalledPelagoDelegations(this.deps, now))
+    this.withKeyLock('sweep:stalled', () =>
+      sweepStalledPelagoDelegations(this.deps, now, (delegationId, fn) =>
+        this.withKeyLock(`del:${delegationId}`, fn)
+      )
+    )
   onSubordinateUnavailable = (botId: string, reason: string) =>
     this.withKeyLock(`unavail:${botId}`, () =>
       handleUnavailableSubordinate(this.deps, this.now(), botId, reason)

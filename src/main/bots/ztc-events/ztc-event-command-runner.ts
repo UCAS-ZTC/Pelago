@@ -3,7 +3,10 @@ import type {
   PelagoPipelineDefinition,
   PelagoPipelineNode
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
-import type { ZtcEventEnvelope } from '../../../shared/ztc-events/ztc-event-types'
+import {
+  isLocalTrustedOwnerEventSource,
+  type ZtcEventEnvelope
+} from '../../../shared/ztc-events/ztc-event-types'
 import { collectActiveModelFabricVaultSecrets } from '../../pelago-direct/pelago-direct-model-catalog'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
@@ -168,11 +171,24 @@ export async function runEventPipelineRoute(
     worktreeId?: string
     event: ZtcEventEnvelope
     ruleId?: string
+    dispatchId?: string
+    allowTrustedTools?: boolean
   }
-): Promise<{ summary: string; runId: string; pipelineId: string; warning?: string }> {
-  const { pipelineId, input, worktreeId, event, ruleId } = args
-  const isTrustedOwnerSource =
-    event.source === 'cli' || event.source === 'owner' || event.source.startsWith('card:')
+): Promise<{
+  summary: string
+  runId: string
+  pipelineId: string
+  warning?: string
+  asyncPending?: boolean
+}> {
+  const { pipelineId, input, worktreeId, event, ruleId, dispatchId, allowTrustedTools } = args
+  const isDirectOwnerSource =
+    event.source === 'cli' ||
+    event.source === 'owner' ||
+    (event.type === 'card.action' && event.source.startsWith('card:'))
+  const isOptedInTrustedLocal =
+    allowTrustedTools === true && Boolean(ruleId) && isLocalTrustedOwnerEventSource(event)
+  const isTrustedOwnerSource = isDirectOwnerSource || isOptedInTrustedLocal
   const isOwnerAuthorizedRule = Boolean(ruleId) || isTrustedOwnerSource
   const isUntrustedEventSource = !isTrustedOwnerSource
   const rawAncestors = Array.isArray(event.payload.ancestorPipelineIds)
@@ -183,13 +199,19 @@ export async function runEventPipelineRoute(
   if (isUntrustedEventSource && runtime.pelagoPipelines.listDefinitions) {
     const defs = await runtime.pelagoPipelines.listDefinitions(false).catch(() => [])
     const targetDef = defs.find((d) => d.pipelineId === pipelineId)
-    warning = buildUntrustedEventPipelineWarning(targetDef, event.source, Boolean(worktreeId?.trim()))
+    warning = buildUntrustedEventPipelineWarning(
+      targetDef,
+      event.source,
+      Boolean(worktreeId?.trim())
+    )
   }
 
+  const trimmedWorktree = worktreeId?.trim() || undefined
   const run = await runtime.pelagoPipelines.engine.startRun({
     pipelineId,
     input,
-    worktreeId: worktreeId ?? null,
+    // For trusted owner runs without an explicit worktree override, pass `undefined` so `def.defaultWorktreeId` applies.
+    worktreeId: trimmedWorktree !== undefined ? trimmedWorktree : isTrustedOwnerSource ? undefined : null,
     triggerKind: 'event',
     provenance: isOwnerAuthorizedRule ? 'owner' : 'external',
     actsForOwner: isOwnerAuthorizedRule,
@@ -197,6 +219,8 @@ export async function runEventPipelineRoute(
       ? (event.actorBotId ?? `event:${event.source}`)
       : (event.actorBotId ?? null),
     untrustedEventSource: isUntrustedEventSource,
+    sourceEventRuleId: ruleId ?? null,
+    sourceEventDispatchId: dispatchId ?? null,
     correlationId: event.correlationId,
     pipelineDepth: Math.max(0, event.depth) + 1,
     ancestorPipelineIds: rawAncestors
@@ -208,6 +232,7 @@ export async function runEventPipelineRoute(
       : `Started pipeline "${pipelineId}" (${run.runId})`,
     runId: run.runId,
     pipelineId,
+    asyncPending: true,
     ...(warning ? { warning } : {})
   }
 }

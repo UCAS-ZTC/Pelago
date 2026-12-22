@@ -36,11 +36,19 @@ import { executeDirectCollabTool } from './pelago-direct-collab-executor'
 import { isPelagoDirectCollabToolName } from './pelago-direct-collab-tool-defs'
 import type { PelagoDirectCollabServices } from './pelago-direct-collab-types'
 import { classifyDirectToolPolicy } from './pelago-direct-tool-policy'
-import { resolveAllowedExternalWritePath } from './pelago-direct-writable-allowlist'
+import {
+  resolveAllowedExternalDeletePath,
+  resolveAllowedExternalWritePath
+} from './pelago-direct-writable-allowlist'
 import {
   executeDirectAskUserQuestion,
   requestDirectToolApproval
 } from './pelago-direct-tool-prompts'
+import {
+  capturePreExecutionAuditState,
+  evaluateExecutionGovernanceGate,
+  recordPostExecutionAudit
+} from './pelago-direct-tool-exec-gate'
 import { executeDirectSandboxedTool } from './pelago-direct-tool-runner'
 
 export type DirectToolDispatchContext = DirectReadSandboxOptions &
@@ -148,8 +156,9 @@ export async function dispatchDirectToolCall(
 
   const isBotSession = ctx.isBotHomeSession === true
   let isAuthorizedSharedDeliverableWrite = false
+  let isAuthorizedSharedDeliverableMutation = false
   if (
-    (call.name === 'write_file' || call.name === 'edit_file') &&
+    (call.name === 'write_file' || call.name === 'edit_file' || call.name === 'delete_file') &&
     isBotSession &&
     ctx.actsForOwner === true &&
     ctx.writableAllowedDirs &&
@@ -157,10 +166,17 @@ export async function dispatchDirectToolCall(
     typeof parsed.value.path === 'string' &&
     parsed.value.path.trim().length > 0
   ) {
+    const resolvedShared =
+      call.name === 'delete_file'
+        ? await resolveAllowedExternalDeletePath(parsed.value.path.trim(), {
+            writableAllowedDirs: ctx.writableAllowedDirs
+          }).catch(() => null)
+        : await resolveAllowedExternalWritePath(parsed.value.path.trim(), {
+            writableAllowedDirs: ctx.writableAllowedDirs
+          }).catch(() => null)
+    isAuthorizedSharedDeliverableMutation = resolvedShared !== null
     isAuthorizedSharedDeliverableWrite =
-      (await resolveAllowedExternalWritePath(parsed.value.path.trim(), {
-        writableAllowedDirs: ctx.writableAllowedDirs
-      }).catch(() => null)) !== null
+      call.name !== 'delete_file' && isAuthorizedSharedDeliverableMutation
   }
 
   const verdict = classifyDirectToolPolicy(call.name, parsed.value, {
@@ -182,7 +198,23 @@ export async function dispatchDirectToolCall(
 
   emitToolRow('running')
   try {
-    if (verdict.decision === 'ask') {
+    const execGate = await evaluateExecutionGovernanceGate(
+      call,
+      parsed.value,
+      ctx,
+      isAuthorizedSharedDeliverableMutation
+    )
+    if (execGate.kind === 'interrupted') {
+      emitToolRow('failed', execGate.message, 'interrupted')
+      return { kind: 'interrupted' }
+    }
+    if (execGate.kind === 'deny') {
+      emitToolRow('failed', execGate.reason)
+      return makeToolResult(call, execGate.reason, true, ctx.secrets)
+    }
+    const approvedProposalId =
+      execGate.kind === 'approved' ? execGate.approvedProposalId : undefined
+    if (execGate.kind === 'pass' && verdict.decision === 'ask') {
       const approval = await requestDirectToolApproval(ctx, call.name, verdict)
       if (approval.kind === 'interrupted') {
         emitToolRow('failed', approval.message, 'interrupted')
@@ -208,6 +240,14 @@ export async function dispatchDirectToolCall(
       return makeToolResult(call, questionResult.text, false, ctx.secrets)
     }
 
+    const preAudit = await capturePreExecutionAuditState(
+      call,
+      parsed.value,
+      ctx,
+      isAuthorizedSharedDeliverableMutation,
+      approvedProposalId
+    )
+
     const mcpMeta = ctx.mcpToolMeta?.get(call.name)
     if (mcpMeta) {
       if (!ctx.callMcpTool) {
@@ -216,6 +256,10 @@ export async function dispatchDirectToolCall(
         return makeToolResult(call, msg, true, ctx.secrets)
       }
       const mcpOut = await ctx.callMcpTool(call.name, parsed.value, ctx.signal)
+      await recordPostExecutionAudit(call, parsed.value, ctx, preAudit, {
+        isError: mcpOut.isError,
+        interrupted: ctx.signal.aborted
+      })
       if (ctx.signal.aborted) {
         emitToolRow('failed', mcpOut.text || 'MCP tool call interrupted.', 'interrupted')
         return { kind: 'interrupted' }
@@ -252,6 +296,11 @@ export async function dispatchDirectToolCall(
     const executed = await executeDirectSandboxedTool(call.name, parsed.value, {
       ...ctx,
       vaultSecrets: ctx.secrets
+    })
+    await recordPostExecutionAudit(call, parsed.value, ctx, preAudit, {
+      isError: executed.isError,
+      interrupted: ctx.signal.aborted,
+      diffPatch: executed.diff?.patch
     })
     if (ctx.signal.aborted) {
       emitToolRow('failed', executed.text || 'Tool call interrupted.', 'interrupted')

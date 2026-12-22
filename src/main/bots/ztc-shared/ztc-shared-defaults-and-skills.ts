@@ -76,6 +76,7 @@ export function normalizeZtcSharedDefaults(
     defaultDelegationTimeoutMinutes:
       raw?.defaultDelegationTimeoutMinutes ?? PELAGO_DEFAULT_DELEGATION_TIMEOUT_MINUTES,
     chiefGroupTriage: raw?.chiefGroupTriage !== false,
+    operatingDigestMode: raw?.operatingDigestMode === 'zero_token' ? 'zero_token' : 'ai',
     orgTerminology: normalizeOrgTerminology(raw?.orgTerminology)
   }
 }
@@ -113,7 +114,9 @@ export function defaultsPatchTouchesPrivilegePolicy(
     (patch.defaultHostMcpEnabled !== undefined &&
       patch.defaultHostMcpEnabled !== before.defaultHostMcpEnabled) ||
     (patch.linkAllLocalProjects !== undefined &&
-      patch.linkAllLocalProjects !== before.linkAllLocalProjects)
+      patch.linkAllLocalProjects !== before.linkAllLocalProjects) ||
+    (patch.operatingDigestMode !== undefined &&
+      patch.operatingDigestMode !== before.operatingDigestMode)
   )
 }
 
@@ -283,15 +286,7 @@ export async function appendZtcTeamRoster(
       ? [selfDeptId, ...ancestorDepartmentsOf(departments, selfDeptId).map((d) => d.deptId)]
       : selfDeptId
   const [roster, vaultSection] = await Promise.all([
-    buildZtcTeamRosterSection(
-      bot.id,
-      allBots,
-      undefined,
-      undefined,
-      departments,
-      locale,
-      sessionAgent
-    ).catch(() => null),
+    buildZtcTeamRosterSection(bot.id, allBots, undefined, undefined, departments, locale, sessionAgent).catch(() => null),
     buildPelagoVaultMetadataSection(bot.id, deptLineage).catch(() => null)
   ])
   const extras = [roster, vaultSection].filter((part): part is string => Boolean(part))

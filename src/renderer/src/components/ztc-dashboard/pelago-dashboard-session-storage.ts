@@ -30,7 +30,35 @@ export type PersistedDashboardFilters = {
 const ASK_CHIEF_DRAFT_STORAGE_KEY = 'pelago.askChiefDraft.v1'
 const DASHBOARD_FILTERS_STORAGE_KEY = 'pelago.dashboardFilters.v1'
 const DASHBOARD_SCROLL_KEY_PREFIX = 'pelago.dashboardScrollTop.v1:'
+const STARTER_STRIP_DISMISSED_KEY_PREFIX = 'pelago.starterStripDismissed.v1:'
 const sectionScrollTopCache = new Map<string, number>()
+
+export function readStarterStripDismissed(hostId: string): boolean {
+  if (typeof window === 'undefined') {
+    return false
+  }
+  try {
+    return window.sessionStorage.getItem(`${STARTER_STRIP_DISMISSED_KEY_PREFIX}${hostId}`) === '1'
+  } catch {
+    return false
+  }
+}
+
+export function writeStarterStripDismissed(hostId: string, dismissed: boolean): void {
+  if (typeof window === 'undefined') {
+    return
+  }
+  try {
+    const key = `${STARTER_STRIP_DISMISSED_KEY_PREFIX}${hostId}`
+    if (dismissed) {
+      window.sessionStorage.setItem(key, '1')
+    } else {
+      window.sessionStorage.removeItem(key)
+    }
+  } catch {
+    // Ignore sessionStorage errors.
+  }
+}
 
 export const DEFAULT_DASHBOARD_FILTERS: PersistedDashboardFilters = {
   ownerFilter: 'all',

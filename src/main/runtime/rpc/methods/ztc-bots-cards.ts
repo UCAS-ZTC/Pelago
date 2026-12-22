@@ -1,4 +1,5 @@
 // RPC methods for Hark-style live interactive bot dashboard cards (`bots.cards.*`).
+import { isPelagoDigestCardId } from '../../../../shared/ztc-bots/pelago-operating-digest'
 import {
   ZTC_CARD_SHARED_OWNER_ID,
   ZtcCardExecuteActionParams,
@@ -16,6 +17,50 @@ import { botOfCaller } from '../../../bots/bot-of-caller'
 import { defineMethod, InvalidArgumentError } from '../core'
 import { isAgentRpcCaller } from '../callers/rpc-caller-identity'
 import type { OrcaRuntimeService } from '../../orca-runtime'
+
+const RESERVED_CARD_EVENT_PREFIXES = [
+  'local.',
+  'automation.',
+  'delegation.',
+  'pipeline.',
+  'worker.',
+  'bot.turn.'
+] as const
+
+function assertBotCardActionsSafe(
+  isAgent: boolean,
+  actions?: readonly { kind: string; eventType?: string }[],
+  blocks?: readonly {
+    kind?: string
+    series?: readonly {
+      points?: readonly { drillDown?: { actions?: readonly { kind: string; eventType?: string }[] } }[]
+    }[]
+  }[]
+): void {
+  if (!isAgent) {
+    return
+  }
+  const checkList = (list?: readonly { kind: string; eventType?: string }[]) => {
+    for (const act of list ?? []) {
+      if (act.kind === 'emit_event' && act.eventType) {
+        const lower = act.eventType.trim().toLowerCase()
+        if (RESERVED_CARD_EVENT_PREFIXES.some((prefix) => lower.startsWith(prefix))) {
+          throw new InvalidArgumentError(
+            `Agent callers cannot bind card actions to reserved internal event type "${act.eventType}".`
+          )
+        }
+      }
+    }
+  }
+  checkList(actions)
+  for (const block of blocks ?? []) {
+    for (const s of block.series ?? []) {
+      for (const p of s.points ?? []) {
+        checkList(p.drillDown?.actions)
+      }
+    }
+  }
+}
 
 function resolveBotBySelector(runtime: OrcaRuntimeService, selector: string) {
   const lower = selector.trim().toLowerCase()
@@ -88,10 +133,13 @@ function findCardAction(card: ZtcCardRecord, actionId: string): ZtcCardAction | 
 const RESERVED_DIRECTIVE_CARD_PREFIX = /^directive-/i
 
 function assertBotMayMutateCardId(cardId: string, isAgent: boolean): void {
-  if (isAgent && RESERVED_DIRECTIVE_CARD_PREFIX.test(cardId.trim())) {
-    throw new InvalidArgumentError(
-      'Card IDs starting with "directive-" are reserved for server-managed directive briefings.'
-    )
+  if (!isAgent) { return }
+  const trimmed = cardId.trim()
+  if (RESERVED_DIRECTIVE_CARD_PREFIX.test(trimmed)) {
+    throw new InvalidArgumentError('Card IDs starting with "directive-" are reserved for server-managed directive briefings.')
+  }
+  if (isPelagoDigestCardId(trimmed) !== null) {
+    throw new InvalidArgumentError('Operating digest card IDs ("pelago-digest-*") are reserved for host-managed executive briefings.')
   }
 }
 
@@ -156,6 +204,11 @@ export const ZTC_BOTS_CARDS_METHODS = [
     handler: async (params, context) => {
       const isAgent = Boolean(context.caller && isAgentRpcCaller(context.caller))
       assertBotMayMutateCardId(params.cardId, isAgent)
+      assertBotCardActionsSafe(
+        isAgent,
+        params.actions,
+        params.blocks as Parameters<typeof assertBotCardActionsSafe>[2]
+      )
       const { ownerBotId, callerBotId } = resolveCardOwner(context.runtime, params, context, {
         write: true
       })
@@ -184,7 +237,9 @@ export const ZTC_BOTS_CARDS_METHODS = [
     permission: 'workspace',
     params: ZtcCardPatchPointParams,
     handler: async (params, context) => {
-      assertBotMayMutateCardId(params.cardId, Boolean(context.caller && isAgentRpcCaller(context.caller)))
+      const isAgent = Boolean(context.caller && isAgentRpcCaller(context.caller))
+      assertBotMayMutateCardId(params.cardId, isAgent)
+      assertBotCardActionsSafe(isAgent, params.drillDown?.actions)
       const { ownerBotId, callerBotId } = resolveCardOwner(context.runtime, params, context, {
         write: true
       })
@@ -231,7 +286,8 @@ export const ZTC_BOTS_CARDS_METHODS = [
     permission: 'workspace',
     params: ZtcCardRemoveParams,
     handler: async (params, context) => {
-      assertBotMayMutateCardId(params.cardId, Boolean(context.caller && isAgentRpcCaller(context.caller)))
+      const isAgent = Boolean(context.caller && isAgentRpcCaller(context.caller))
+      assertBotMayMutateCardId(params.cardId, isAgent)
       const { ownerBotId } = resolveCardOwner(context.runtime, params, context, {
         write: true,
         allowOrphanOwner: true
@@ -270,7 +326,11 @@ export const ZTC_BOTS_CARDS_METHODS = [
           ? `\n\nContext:\n\`\`\`json\n${JSON.stringify(params.context, null, 2)}\n\`\`\``
           : ''
         const text = `${action.prompt ?? `Follow up on card "${card.title}" (${action.label}).`}${suffix}`
-        const delivered = await runtimeBotChats(context.runtime).sendToChat(bot.id, text, undefined)
+        const delivered = await runtimeBotChats(context.runtime).sendToChat(
+          bot.id,
+          text,
+          'card-answer'
+        )
         return { executed: true, kind: action.kind, botId: bot.id, sessionId: delivered.sessionId }
       }
       if (action.kind === 'run_automation') {

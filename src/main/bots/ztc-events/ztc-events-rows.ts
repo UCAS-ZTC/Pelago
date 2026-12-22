@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS event_rules (
   routes_json TEXT NOT NULL,
   failure_count INTEGER NOT NULL DEFAULT 0,
   circuit_broken INTEGER NOT NULL DEFAULT 0,
+  tripped_at INTEGER,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
@@ -58,6 +59,15 @@ CREATE TABLE IF NOT EXISTS event_dispatches (
 );
 CREATE INDEX IF NOT EXISTS idx_event_dispatches_corr ON event_dispatches (correlation_id, started_at ASC);
 CREATE INDEX IF NOT EXISTS idx_event_dispatches_event ON event_dispatches (event_id, started_at ASC);
+CREATE TABLE IF NOT EXISTS event_guard_state (
+  guard_kind TEXT NOT NULL,
+  guard_key TEXT NOT NULL,
+  rule_id TEXT NOT NULL DEFAULT '',
+  expires_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (guard_kind, guard_key)
+);
+CREATE INDEX IF NOT EXISTS idx_event_guard_expires ON event_guard_state (expires_at);
 `
 
 function parseJson<T>(raw: unknown, fallback: T): T {
@@ -85,6 +95,7 @@ export function eventRuleRowToRecord(row: Record<string, unknown>): ZtcEventRule
     routes: parseJson<ZtcEventRoute[]>(row.routes_json, []),
     failureCount: Number(row.failure_count ?? 0),
     circuitBroken: Number(row.circuit_broken) === 1,
+    trippedAt: typeof row.tripped_at === 'number' ? Number(row.tripped_at) : null,
     createdAt: Number(row.created_at),
     updatedAt: Number(row.updated_at)
   }

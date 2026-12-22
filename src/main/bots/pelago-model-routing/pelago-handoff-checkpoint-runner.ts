@@ -17,6 +17,8 @@ import {
   registerHandoffCheckpointRunner,
   resolveSmartHandoffCheckpoint
 } from './pelago-handoff-checkpoint'
+import { isFailClosedLocked } from '../../../shared/ztc-bots/pelago-model-policy-resolution'
+import { checkBotLayeredBudgetLockReason } from './pelago-layered-budget'
 import { readCompanyModelPolicy } from './pelago-model-registry-store'
 import { loadEffectiveModelPolicyForBot } from './pelago-model-router-runtime'
 import { tryRunHandoffCheckpointViaModelFabric } from './pelago-model-subrun-http'
@@ -40,6 +42,22 @@ export function registerDefaultHandoffCheckpointHooks(runtime: OrcaRuntimeServic
   })
   registerHandoffCheckpointRunner(async (prompt, signal, meta) => {
     if (signal.aborted) {
+      return null
+    }
+    const targetBot = meta?.botId
+      ? (runtime.bots.list().find((entry) => entry.id === meta.botId) ?? null)
+      : null
+    const companyPolicy = await readCompanyModelPolicy().catch(() => null)
+    if (!companyPolicy || isFailClosedLocked(companyPolicy)) {
+      return null
+    }
+    const lockReason = await checkBotLayeredBudgetLockReason({
+      bot: targetBot,
+      allBots: runtime.bots.list(),
+      listDepartments: () => runtime.pelagoOrg.listDepartments()
+    }).catch(() => 'Budget status unavailable')
+    if (lockReason) {
+      // Fail closed to zero-token Tier 1/2 excerpt instead of spawning an unbudgeted CLI subprocess.
       return null
     }
     const directHit = await tryRunHandoffCheckpointViaModelFabric(prompt, signal, meta)

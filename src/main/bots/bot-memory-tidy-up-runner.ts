@@ -116,11 +116,24 @@ export class BotTidyUpRunner {
         .forEach((bot) => this.change(bot.id, (state) => tidyUpOfferedNow(bot, state, now)))
       // Never in a dark wake, where the host sleeps again within seconds. Read every tick while
       // a bot tidies, so the awake clock keeps sampling and sees a sleep without power events.
-      const settled = bots.some((bot) => botTidyUp(bot).on) && this.deps.power.settled()
+      const powerSettled = this.deps.power.settled()
+      const settled = bots.some((bot) => botTidyUp(bot).on) && powerSettled
       const due = () => bots.filter((bot) => this.scheduledMayStart(bot, now))
-      // Read only when a run is due: on a Mac it asks the system whether this is a full wake.
-      if (settled && due().length > 0 && (await this.deps.power.checkFullWake())) {
-        due().forEach((bot) => void this.run(bot, 'scheduled'))
+      const botDue = settled && due().length > 0
+      const nightlyDue = Boolean(
+        this.deps.onNightlyTick &&
+          bots.length > 0 &&
+          powerSettled &&
+          (!this.deps.isNightlyTickDue || this.deps.isNightlyTickDue(now))
+      )
+      // Read only when a run is due: on a Mac it asks the system whether this is a full wake (at most once per tick).
+      if ((botDue || nightlyDue) && (await this.deps.power.checkFullWake())) {
+        if (botDue) {
+          due().forEach((bot) => void this.run(bot, 'scheduled'))
+        }
+        if (nightlyDue) {
+          this.deps.onNightlyTick?.()
+        }
       }
     } finally {
       this.ticking = false

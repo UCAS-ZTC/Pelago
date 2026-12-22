@@ -272,6 +272,7 @@ export async function decidePipelineGate(
         .catch(() => undefined)
     }
     ctx.deps.notifyChanged()
+    await ctx.deps.onRunSettled?.(rejected)
     if (!rejected.dryRunSinks) {
       await ctx.deps.emitEvent({
         type: 'pipeline.run.failed',

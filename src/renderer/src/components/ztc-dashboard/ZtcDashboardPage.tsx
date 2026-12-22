@@ -12,6 +12,7 @@ import { writePersistedZtcDashboardNavState } from '@/store/slices/ui/ui-slice-t
 import { PelagoDepartmentMemoriesHubSection } from '../pelago-org/PelagoDepartmentMemoriesHubSection'
 import { PelagoOrgPanel } from '../pelago-org/PelagoOrgPanel'
 import { PelagoPipelinesPanel } from '../pelago-pipelines/PelagoPipelinesPanel'
+import { usePelagoPipelinesData } from '../pelago-pipelines/use-pelago-pipelines-data'
 import { PelagoTeamOrgDrawerTrigger } from '../pelago-org/PelagoTeamOrgDrawerTrigger'
 import { PelagoTeamOrgSidebar } from '../pelago-org/PelagoTeamOrgSidebar'
 import { RailPage, RailPageBody, RailPageScroll, RAIL_PAGE_GUTTER_X } from '../rail-page/RailPage'
@@ -76,6 +77,11 @@ export default function ZtcDashboardPage(): React.JSX.Element {
     mcpSubPage,
     setMcpSubPage
   } = state
+  const homePipelinesData = usePelagoPipelinesData({
+    hostId: activeHost.hostId,
+    target: activeTarget,
+    enabled: isHome && !hostOffline && bots.length > 0
+  })
 
   const handleDashboardEscape = useCallback(() => {
     if (isIntegrations && mcpSubPage && useAppStore.getState().ztcIntegrationsSubTab === 'mcp') {
@@ -136,7 +142,12 @@ export default function ZtcDashboardPage(): React.JSX.Element {
       onSelectHost={state.handleSelectHost}
       onToggleOverview={() => state.setShowOverview((prev) => !prev)}
       onOpenTemplates={() => openModal('bot-templates')}
-      onRefresh={state.handleRefresh}
+      onRefresh={() => {
+        state.handleRefresh()
+        if (isHome) {
+          void homePipelinesData.refresh()
+        }
+      }}
       onClose={closePage}
     />
   )
@@ -257,6 +268,8 @@ export default function ZtcDashboardPage(): React.JSX.Element {
                   showOverview={state.showOverview}
                   cards={cards}
                   filteredCards={filteredCards}
+                  pipelines={homePipelinesData.pipelines}
+                  pipelineRuns={homePipelinesData.runs}
                   error={state.error}
                   removingDemo={state.removingDemo}
                   initialLoading={
@@ -272,9 +285,13 @@ export default function ZtcDashboardPage(): React.JSX.Element {
                     })
                   }
                   onToggleOverview={() => state.setShowOverview((prev) => !prev)}
-                  onRefreshAll={state.handleRefresh}
+                  onRefreshAll={() => {
+                    state.handleRefresh()
+                    void homePipelinesData.refresh()
+                  }}
                   onRefreshOrg={org.refresh}
                   onRefreshCards={state.refreshCards}
+                  onRefreshPipelines={homePipelinesData.refresh}
                   onRemoveDemoCards={() => void state.removeDemoCards()}
                   onResetFilters={state.resetCardFilters}
                   onSelectDrillDown={state.setActiveDrillDown}

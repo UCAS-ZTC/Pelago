@@ -46,6 +46,7 @@ export function buildInlinePromptCardForOwner(input: {
   item: AgentJournalRenderItem
   secrets: readonly string[]
   callbacks: ImBridgeCallbackRegistry
+  suppressAlwaysAllow?: boolean
 }): ImRenderedCardPayload | null {
   const { channel, ownerUserId, sessionId, itemId, targetKey, botName, item, secrets, callbacks } =
     input
@@ -70,7 +71,7 @@ export function buildInlinePromptCardForOwner(input: {
         })
       })
     }
-    if (allowAlwaysOption) {
+    if (allowAlwaysOption && !input.suppressAlwaysAllow) {
       const label = safeOptionLabel(allowAlwaysOption.label, 'Always Allow', secrets)
       actions.push({
         id: 'allow_always',
@@ -243,6 +244,7 @@ export async function publishInlinePromptCards(input: {
   onlyChannel?: ImBridgeChannelId
   secrets: readonly string[]
   botName?: string
+  suppressAlwaysAllow?: boolean
   targetKey: string
   callbacks: ImBridgeCallbackRegistry
   sendApprovalCard: ImApprovalCardSender
@@ -277,7 +279,8 @@ export async function publishInlinePromptCards(input: {
       botName: input.botName,
       item,
       secrets: input.secrets,
-      callbacks: input.callbacks
+      callbacks: input.callbacks,
+      suppressAlwaysAllow: input.suppressAlwaysAllow
     })
     if (
       card &&

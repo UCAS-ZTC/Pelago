@@ -71,8 +71,8 @@ export async function requestDirectToolApproval(
 ): Promise<DirectToolApprovalResult> {
   const scrubbedDetail = scrubDirectToolText(verdict.detail, ctx.secrets)
   const detail =
-    scrubbedDetail.length > 280
-      ? `${scrubbedDetail.slice(0, 280)}… (truncated, ${Buffer.byteLength(scrubbedDetail, 'utf8')} bytes)`
+    scrubbedDetail.length > 1200
+      ? `${scrubbedDetail.slice(0, 1200)}… (truncated, ${Buffer.byteLength(scrubbedDetail, 'utf8')} bytes)`
       : scrubbedDetail
   const waiter = ctx.prompts.createApproval(ctx.signal)
   const admitted = admitDirectPromptCard(

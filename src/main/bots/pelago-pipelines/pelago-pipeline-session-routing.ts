@@ -5,7 +5,11 @@ import { botOnSetup } from '../../../shared/bots/bot-agent-setup'
 import { parseModelSpecParts } from '../../../shared/model-fabric/model-fabric-spec-parser'
 import { compareRoutableTiers } from '../../../shared/ztc-bots/pelago-model-policy-resolution'
 import { resolveModelClassification } from '../../../shared/ztc-bots/pelago-model-registry-defaults'
-import type { PelagoRoutableTier } from '../../../shared/ztc-bots/pelago-model-registry-schema'
+import type {
+  PelagoRoutableTier,
+  PelagoRoutingMode,
+  PelagoTaskKind
+} from '../../../shared/ztc-bots/pelago-model-registry-schema'
 import type { PelagoPipelineAgentStepNode } from '../../../shared/ztc-bots/pelago-pipeline-contract'
 import { getHostModelFabricProviderStore } from '../../model-fabric/model-fabric-provider-store'
 import { rememberSessionTurnRouting } from '../../native-chat/agent-session-wire/journal-ingress/pelago-turn-routing-cache'
@@ -22,7 +26,9 @@ export type DelegationSessionRoute = {
   routingMeta?: {
     agent: BotAgent
     tier: PelagoRoutableTier
-    routingSource: 'user' | 'bot-self'
+    routingSource: 'user' | 'bot-self' | 'auto-route' | 'escalation'
+    taskKind?: PelagoTaskKind
+    escalatedFromTier?: PelagoRoutableTier
     routingReason: string
   }
 }
@@ -86,6 +92,10 @@ export async function resolveDelegationSessionRoute(args: {
   bot: Bot
   node: PelagoPipelineAgentStepNode
   policyCeiling: PelagoRoutableTier
+  taskKind?: PelagoTaskKind
+  routingMode?: PelagoRoutingMode
+  escalatedFromTier?: PelagoRoutableTier
+  excludeKeys?: ReadonlySet<string>
   effectiveTier?: PelagoRoutableTier
   effectiveModelSpec?: string
   hasInteractiveOwnerAuthority: boolean
@@ -95,25 +105,44 @@ export async function resolveDelegationSessionRoute(args: {
     bot,
     node,
     policyCeiling,
+    taskKind,
+    routingMode,
+    escalatedFromTier,
+    excludeKeys,
     effectiveTier,
     effectiveModelSpec,
     hasInteractiveOwnerAuthority
   } = args
-  const routingSource: 'user' | 'bot-self' = hasInteractiveOwnerAuthority ? 'user' : 'bot-self'
+  const routingSource: 'user' | 'bot-self' | 'auto-route' | 'escalation' = escalatedFromTier
+    ? 'escalation'
+    : effectiveTier
+      ? hasInteractiveOwnerAuthority
+        ? 'user'
+        : 'bot-self'
+      : 'auto-route'
 
   if (effectiveModelSpec?.trim()) {
     const { providerId, modelId } = await parseDelegationModelSpec(effectiveModelSpec, bot.agent)
     const overrides = await readModelCatalogOverrides().catch(() => [])
     let resolvedProviderId = providerId
+    let specProvider = resolvedProviderId
+      ? await getHostModelFabricProviderStore()
+          .getProvider(resolvedProviderId)
+          .catch(() => null)
+      : null
     if (!resolvedProviderId && bot.modelFabric?.providerId) {
-      const provider = await getHostModelFabricProviderStore()
+      const candidate = await getHostModelFabricProviderStore()
         .getProvider(bot.modelFabric.providerId)
         .catch(() => null)
-      if (provider?.models.some((m) => m.enabled !== false && m.id === modelId)) {
-        resolvedProviderId = provider.id
+      if (candidate?.models.some((m) => m.enabled !== false && m.id === modelId)) {
+        resolvedProviderId = candidate.id
+        specProvider = candidate
       }
     }
-    const cls = resolveModelClassification(bot.agent, modelId, overrides, resolvedProviderId)
+    const listed = specProvider?.models.find((m) => m.id.toLowerCase() === modelId.toLowerCase())
+    const cls = resolveModelClassification(bot.agent, modelId, overrides, resolvedProviderId, {
+      ...(listed?.tier ? { tier: listed.tier } : {})
+    })
     if (cls.tier === 'excluded') {
       throw new Error(`Model "${effectiveModelSpec}" is excluded by company model policy.`)
     }
@@ -131,7 +160,6 @@ export async function resolveDelegationSessionRoute(args: {
       ? bot.launch
       : { ...bot.launch, model: modelId }
     const routedBot = buildBotWithRouting(bot, bot.agent, nextLaunch, explicitFabric, false)
-    const tier = effectiveTier ?? cls.tier
     return {
       sessionId: randomUUID(),
       bot: routedBot,
@@ -139,20 +167,22 @@ export async function resolveDelegationSessionRoute(args: {
       modelUsed: explicitFabric ? `${explicitFabric.providerId}@${explicitFabric.modelId}` : modelId,
       routingMeta: {
         agent: routedBot.agent,
-        tier,
+        tier: cls.tier,
         routingSource,
         routingReason: `pipeline step "${node.title}" (${effectiveModelSpec})`
       }
     }
   }
 
-  if (effectiveTier) {
+  if (effectiveTier || (routingMode !== 'fixed' && taskKind)) {
     const { decision } = await resolveBotModelRouteRuntime(runtime, bot, {
-      tier: effectiveTier,
+      ...(taskKind ? { taskKind } : {}),
+      ...(effectiveTier ? { tier: effectiveTier } : {}),
       specialty: node.specialty,
       requiresTools: true,
-      allowHttpDirect: false,
-      actsForOwner: hasInteractiveOwnerAuthority
+      allowHttpDirect: bot.agent === 'pelago-direct',
+      actsForOwner: hasInteractiveOwnerAuthority,
+      ...(excludeKeys ? { excludeKeys } : {})
     })
     const baseLaunch = decision.agent === bot.agent ? bot.launch : bot.launchByAgent?.[decision.agent]
     const mergedOptions =
@@ -191,7 +221,39 @@ export async function resolveDelegationSessionRoute(args: {
         agent: routedBot.agent,
         tier: decision.tier,
         routingSource,
-        routingReason: `pipeline step "${node.title}" (tier ${effectiveTier})`
+        ...(taskKind ? { taskKind } : {}),
+        ...(escalatedFromTier ? { escalatedFromTier } : {}),
+        routingReason: `pipeline step "${node.title}" (${taskKind ?? 'tier'} -> ${decision.tier})`
+      }
+    }
+  }
+
+  // Fixed-mode fallback still validates the bot's configured model against policyCeiling.
+  if (policyCeiling !== 'frontier') {
+    const defaultModel = bot.modelFabric?.modelId ?? bot.launch?.model
+    if (defaultModel) {
+      const [overrides, defaultProvider] = await Promise.all([
+        readModelCatalogOverrides().catch(() => []),
+        bot.modelFabric?.providerId
+          ? getHostModelFabricProviderStore()
+              .getProvider(bot.modelFabric.providerId)
+              .catch(() => null)
+          : null
+      ])
+      const listed = defaultProvider?.models.find(
+        (m) => m.id.toLowerCase() === defaultModel.toLowerCase()
+      )
+      const cls = resolveModelClassification(
+        bot.agent,
+        defaultModel,
+        overrides,
+        bot.modelFabric?.providerId,
+        { ...(listed?.tier ? { tier: listed.tier } : {}) }
+      )
+      if (cls.tier === 'excluded' || compareRoutableTiers(cls.tier, policyCeiling) > 0) {
+        throw new Error(
+          `Bot "${bot.name}" default model "${defaultModel}" (tier ${cls.tier}) exceeds policy ceiling (${policyCeiling}).`
+        )
       }
     }
   }

@@ -104,7 +104,7 @@ export type StructuredAgentSessionRuntimeDeps = StructuredAgentSessionTransportO
   /** Resolves the merged Company -> Department -> Bot spend budget for a bot. */
   resolveEffectiveBotBudget?: (bot: Bot) => Promise<NonNullable<Bot['modelPolicy']>['budget']>
   /** Resolves the merged Company -> Department -> Bot allowed model tiers (enforced by `extract_grounded`). */
-  resolveEffectiveBotAllowedTiers?: (bot: Bot) => Promise<readonly PelagoRoutableTier[]>
+  resolveEffectiveBotAllowedTiers?: (bot: Bot, actsForOwner?: boolean) => Promise<readonly PelagoRoutableTier[]>
   /** Lists live bots on this host (used by Pelago Direct for department-level spend aggregation). */
   listBots?: () => readonly Bot[]
   /** Lists persisted departments on this host (used by Pelago Direct for department budget evaluation). */

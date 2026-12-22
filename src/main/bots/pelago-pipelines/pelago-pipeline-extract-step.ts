@@ -139,21 +139,19 @@ export async function tryExecuteGroundedExtractStep(args: {
     modelFabricService: svc,
     dryRun: run.dryRunSinks,
     signal: args.signal,
-    checkBudgetHardLocked: run.dryRunSinks
-      ? undefined
-      : () => {
-          const check = evaluateLayeredBotBudgetStatus({
-            bot,
-            companyPolicy: args.companyPolicy,
-            departments: args.departments,
-            departmentsUnavailable: args.departmentsUnavailable,
-            allBots: runtime.bots.list(),
-            effectiveBudget: policy.budget
-          })
-          return check.hardLocked
-            ? `Bot "${bot.name}" hit configured model budget hard cap (${check.reasons.join('; ') || 'hard cap'}).`
-            : null
-        }
+    checkBudgetHardLocked: () => {
+      const check = evaluateLayeredBotBudgetStatus({
+        bot,
+        companyPolicy: args.companyPolicy,
+        departments: args.departments,
+        departmentsUnavailable: args.departmentsUnavailable,
+        allBots: runtime.bots.list(),
+        effectiveBudget: policy.budget
+      })
+      return check.hardLocked
+        ? `Bot "${bot.name}" hit configured model budget hard cap (${check.reasons.join('; ') || 'hard cap'}).`
+        : null
+    }
   })
   let saved: PelagoVerifiedArtifact
   if (run.dryRunSinks) {

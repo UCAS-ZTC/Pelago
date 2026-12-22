@@ -4,11 +4,11 @@ import { Coins, Cpu, Crown, GitBranch } from 'lucide-react'
 import { BotAvatar } from '@/components/bots/BotAvatar'
 import type { PelagoOrgRpcTarget } from '@/components/pelago-org/pelago-org-client'
 import { useRawPelagoOrgTerminology } from '@/components/pelago-org/pelago-org-display'
+import { formatTransparentFinopsHeadline } from '@/components/pelago-org/pelago-finops-display'
 import {
   computeFinopsTierShares,
   computeNormalizedBarWidths,
   FINOPS_TIER_FILL,
-  formatFinopsUsd,
   usePelagoFinopsPreview
 } from '@/components/pelago-org/use-pelago-finops-preview'
 import { usePelagoFounderLabel } from '@/components/pelago-org/use-pelago-founder-label'
@@ -117,9 +117,7 @@ export function PelagoEmployeeOverviewTab({
   const hasCalls = Boolean(finops && finops.totalCalls > 0)
   const tierShares = finops ? computeFinopsTierShares(finops) : []
   const barSegments = computeNormalizedBarWidths(tierShares)
-  const totalSpend = finops ? finops.measuredCostUsd + finops.estimatedCostUsd : 0
-  const quotaOnly = Boolean(finops && totalSpend === 0 && finops.totalQuotaUnits > 0)
-  const freeOnly = Boolean(finops && totalSpend === 0 && finops.totalQuotaUnits === 0)
+  const finopsHeadline = finops ? formatTransparentFinopsHeadline(finops, t) : null
   const primaryModel = bot.launch?.model?.trim() || null
 
   const tierLabel = (tier: PelagoRoutableTier): string =>
@@ -280,25 +278,24 @@ export function PelagoEmployeeOverviewTab({
         </div>
         {hasCalls && finops ? (
           <div className="space-y-2 rounded-xl border border-border/80 bg-background/60 p-3">
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-base font-semibold text-foreground tabular-nums">
-                {quotaOnly
-                  ? finops.totalQuotaUnits < 0.05
-                    ? '<0.1×'
-                    : `${Number(finops.totalQuotaUnits.toFixed(1))}×`
-                  : formatFinopsUsd(totalSpend)}
-              </span>
-              <span className="text-3xs text-muted-foreground">
-                {quotaOnly
-                  ? t('pelago.finops.basis.quotaOnly', 'Subscription quota')
-                  : freeOnly
-                    ? t('pelago.finops.basis.free', 'Local / Free')
-                    : finops.measuredCostUsd === 0 && finops.estimatedCostUsd > 0
-                      ? t('ztc.finops.basis.estimated', 'Estimated')
-                      : finops.measuredCostUsd > 0 && finops.estimatedCostUsd > 0
-                        ? t('pelago.finops.basis.mixed', 'Measured + Estimated')
-                        : t('pelago.finops.basis.measured', 'Measured API')}
-              </span>
+            <div className="space-y-1">
+              <div className="flex items-baseline gap-1.5">
+                <span className="text-base font-semibold text-foreground tabular-nums">
+                  {finopsHeadline?.primaryValue ?? '$0.00'}
+                </span>
+                <span className="text-3xs text-muted-foreground">
+                  {finopsHeadline?.primaryBasisLabel ?? t('pelago.finops.basis.measured', 'Measured API')}
+                </span>
+              </div>
+              {finopsHeadline && finopsHeadline.secondaryBadges.length > 0 ? (
+                <div className="flex flex-wrap gap-1">
+                  {finopsHeadline.secondaryBadges.map((badge) => (
+                    <Badge key={`${badge.kind}:${badge.text}`} variant="outline">
+                      <span className="text-3xs tabular-nums">{badge.text}</span>
+                    </Badge>
+                  ))}
+                </div>
+              ) : null}
             </div>
             <div className="flex h-2 w-full overflow-hidden rounded-full bg-muted">
               {barSegments.map(({ share, widthPct }) => (

@@ -1,4 +1,8 @@
 // Event-driven session settlement waiter registry for tool-capable pipeline steps (0 polling, race-safe buffering).
+import { hasPendingExecutionApprovalForSession } from '../pelago-org/pelago-exec-approval-registry'
+
+const MAX_APPROVAL_WAIT_EXTENSION_MS = 24 * 60 * 60_000
+const APPROVAL_DEFER_POLL_MS = 30_000
 
 export type PipelineSessionSettlement = {
   ok: boolean
@@ -105,17 +109,48 @@ export class PipelineSessionWaiterRegistry {
           structuredResult: null,
           error: signal.reason instanceof Error ? signal.reason.message : 'Step aborted.'
         })
-      const timer = setTimeout(
-        () =>
+      let timer: ReturnType<typeof setTimeout>
+      const startedAt = Date.now()
+      let remainingActiveMs = Math.max(100, timeoutMs)
+      let lastTickAt = startedAt
+      let wasDeferredForApproval = false
+      const scheduleTimeout = (delayMs: number): void => {
+        lastTickAt = Date.now()
+        timer = setTimeout(() => {
+          if (settled) {
+            return
+          }
+          const now = Date.now()
+          if (
+            hasPendingExecutionApprovalForSession(sessionId) &&
+            now - startedAt < MAX_APPROVAL_WAIT_EXTENSION_MS
+          ) {
+            if (!wasDeferredForApproval) {
+              remainingActiveMs = Math.max(
+                Math.min(APPROVAL_DEFER_POLL_MS, timeoutMs),
+                remainingActiveMs - Math.max(0, now - lastTickAt)
+              )
+              wasDeferredForApproval = true
+            }
+            scheduleTimeout(Math.max(100, Math.min(APPROVAL_DEFER_POLL_MS, timeoutMs)))
+            return
+          }
+          if (wasDeferredForApproval) {
+            // Transitioning out of Founder approval wait: grant remaining active execution budget so step doesn't die instantly!
+            wasDeferredForApproval = false
+            scheduleTimeout(Math.max(100, remainingActiveMs))
+            return
+          }
           finish({
             ok: false,
             text: '',
             structuredResult: null,
             error: `Step timed out after ${timeoutMs}ms.`
-          }),
-        timeoutMs
-      )
-      timer.unref?.()
+          })
+        }, delayMs)
+        timer.unref?.()
+      }
+      scheduleTimeout(remainingActiveMs)
       signal.addEventListener('abort', onAbort, { once: true })
       this.waiters.set(sessionId, { resolve: finish, botId, runId })
     })

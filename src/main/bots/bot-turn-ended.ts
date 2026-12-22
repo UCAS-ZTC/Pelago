@@ -41,11 +41,25 @@ export function botTurnEnded(
   turnId: string,
   ended?: TurnEndedVerdict
 ): void {
-  emitBotTurnEndedToZtcEvents(runtime, sessionId, turnId, ended)
-  recordAndHandleBotTurnEnd(runtime, sessionId, turnId, ended)
-  void import('../runtime/rpc/methods/orchestration/messaging/bot-request-outcome')
-    .then(({ settleBotRequestTurn }) => settleBotRequestTurn(runtime, sessionId, turnId, ended))
-    .catch((error: unknown) => console.warn('[bots] could not settle a bot request turn', error))
+  const settleDownstream = (): void => {
+    emitBotTurnEndedToZtcEvents(runtime, sessionId, turnId, ended)
+    void import('../runtime/rpc/methods/orchestration/messaging/bot-request-outcome')
+      .then(({ settleBotRequestTurn }) => settleBotRequestTurn(runtime, sessionId, turnId, ended))
+      .catch((error: unknown) => console.warn('[bots] could not settle a bot request turn', error))
+  }
+  if (ended?.outcome === 'failure') {
+    // Coordinate with quota failover first so delegations/pipelines do not fail/double-spawn while a 429 retry is already running in-place.
+    void recordAndHandleBotTurnEnd(runtime, sessionId, turnId, ended)
+      .then(({ failoverAutoRetried }) => {
+        if (!failoverAutoRetried) {
+          settleDownstream()
+        }
+      })
+      .catch(() => settleDownstream())
+    return
+  }
+  void recordAndHandleBotTurnEnd(runtime, sessionId, turnId, ended)
+  settleDownstream()
 }
 
 /** A bot session's reply is final: raise its group room and note the reply there. */
@@ -122,26 +136,34 @@ export function botSessionHooks(runtime: OrcaRuntimeService): BotSessionHooks {
     turnReplied: (sessionId, turnId) => botTurnReplied(runtime, sessionId, turnId),
     requestFailed: (failure) => {
       const errorText = failure.death?.reason ?? `Agent ${failure.agent} ${failure.outcome}.`
-      void runtime.pelagoOrg.onBotRequestFailed(failure)
-      runtime.pelagoPipelines.engine.onSessionTurnSettled({
-        sessionId: failure.sessionId,
-        ok: false,
-        text: '',
-        error: errorText
-      })
-      void import('./bot-group-runtime')
-        .then(({ settleBotGroupFailedRequest }) =>
-          settleBotGroupFailedRequest(runtime, failure.sessionId, errorText)
-        )
-        .catch((error: unknown) =>
-          console.warn('[bot-groups] could not settle failed group turn', error)
-        )
-      handleBotRequestFailureFailover(runtime, failure)
-      void import('../runtime/rpc/methods/orchestration/messaging/bot-request-outcome')
-        .then(({ settleBotRequestFailure }) => settleBotRequestFailure(runtime, failure))
-        .catch((error: unknown) =>
-          console.warn('[bots] could not settle a failed bot request', error)
-        )
+      const settleFailedDownstream = (): void => {
+        void runtime.pelagoOrg.onBotRequestFailed(failure)
+        runtime.pelagoPipelines.engine.onSessionTurnSettled({
+          sessionId: failure.sessionId,
+          ok: false,
+          text: '',
+          error: errorText
+        })
+        void import('./bot-group-runtime')
+          .then(({ settleBotGroupFailedRequest }) =>
+            settleBotGroupFailedRequest(runtime, failure.sessionId, errorText)
+          )
+          .catch((error: unknown) =>
+            console.warn('[bot-groups] could not settle failed group turn', error)
+          )
+        void import('../runtime/rpc/methods/orchestration/messaging/bot-request-outcome')
+          .then(({ settleBotRequestFailure }) => settleBotRequestFailure(runtime, failure))
+          .catch((error: unknown) =>
+            console.warn('[bots] could not settle a failed bot request', error)
+          )
+      }
+      void handleBotRequestFailureFailover(runtime, failure)
+        .then(({ failoverAutoRetried }) => {
+          if (!failoverAutoRetried) {
+            settleFailedDownstream()
+          }
+        })
+        .catch(() => settleFailedDownstream())
     },
     groupRoomOf: (sessionId) => botGroupRoomOfSession(runtime, sessionId),
     // A stalled read never holds a message back: past the bound, this turn goes without it.

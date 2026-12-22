@@ -7,11 +7,11 @@ import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-
 import type { PelagoModelFinopsSummary } from '../../../../shared/ztc-bots/pelago-model-finops-types'
 import type { PelagoOrgRailTab } from './pelago-org-rail-navigation'
 import { ACTIVE_DELEGATION_STATUSES } from './pelago-org-pyramid-metrics'
+import { formatTransparentFinopsHeadline } from './pelago-finops-display'
 import {
   computeFinopsTierShares,
   computeNormalizedBarWidths,
-  FINOPS_TIER_FILL,
-  formatFinopsUsd
+  FINOPS_TIER_FILL
 } from './use-pelago-finops-preview'
 
 export function PelagoOrgRailOverviewTab({
@@ -56,25 +56,10 @@ export function PelagoOrgRailOverviewTab({
 
   const tierShares = useMemo(() => (finops ? computeFinopsTierShares(finops) : []), [finops])
   const barSegments = useMemo(() => computeNormalizedBarWidths(tierShares), [tierShares])
-  const totalSpend = finops ? finops.measuredCostUsd + finops.estimatedCostUsd : 0
-  const hasMeasuredSpend = Boolean(finops && finops.measuredCostUsd > 0)
-  const hasEstimatedSpend = Boolean(finops && finops.estimatedCostUsd > 0)
-  const spendBasisTag =
-    finops && totalSpend === 0
-      ? finops.totalQuotaUnits > 0
-        ? t('pelago.finops.basis.quotaOnly', 'Quota units')
-        : t('pelago.finops.basis.localFree', 'Local / Free')
-      : hasMeasuredSpend && hasEstimatedSpend
-        ? t('pelago.finops.basis.mixed', 'Measured + Estimated')
-        : hasEstimatedSpend
-          ? t('ztc.finops.basis.estimated', 'Estimated')
-          : hasMeasuredSpend
-            ? t('pelago.finops.basis.measured', 'Measured API')
-            : null
-  const mixedSpendSplit =
-    finops && hasMeasuredSpend && hasEstimatedSpend
-      ? `${t('pelago.finops.basis.measuredShort', 'Measured')} ${formatFinopsUsd(finops.measuredCostUsd)} · ${t('pelago.finops.basis.estimatedShort', 'Est.')} ${formatFinopsUsd(finops.estimatedCostUsd)}`
-      : null
+  const headline = useMemo(
+    () => (finops ? formatTransparentFinopsHeadline(finops, t) : null),
+    [finops, t]
+  )
   const savingsPct =
     finops && Number.isFinite(finops.estimatedSavingsPercent) && finops.estimatedSavingsPercent > 0
       ? Math.round(finops.estimatedSavingsPercent)
@@ -202,9 +187,11 @@ export function PelagoOrgRailOverviewTab({
         {finops && finops.totalCalls > 0 ? (
           <>
             <span className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-sm font-semibold text-foreground tabular-nums">
-              <span>{formatFinopsUsd(totalSpend)}</span>
-              {spendBasisTag ? (
-                <span className="text-3xs font-normal text-muted-foreground">{spendBasisTag}</span>
+              <span>{headline?.primaryValue ?? '$0.00'}</span>
+              {headline ? (
+                <span className="text-3xs font-normal text-muted-foreground">
+                  {headline.primaryBasisLabel}
+                </span>
               ) : null}
               <span className="text-2xs font-normal text-muted-foreground">
                 {t('pelago.org.rail.callsShort', '· {{calls}} calls', {
@@ -212,8 +199,17 @@ export function PelagoOrgRailOverviewTab({
                 })}
               </span>
             </span>
-            {mixedSpendSplit ? (
-              <span className="text-3xs text-muted-foreground tabular-nums">{mixedSpendSplit}</span>
+            {headline && headline.secondaryBadges.length > 0 ? (
+              <span className="flex flex-wrap gap-1 text-3xs text-muted-foreground tabular-nums">
+                {headline.secondaryBadges.map((badge) => (
+                  <span
+                    key={`${badge.kind}:${badge.text}`}
+                    className="rounded border border-border/70 bg-muted/40 px-1.5 py-0.5"
+                  >
+                    {badge.text}
+                  </span>
+                ))}
+              </span>
             ) : null}
             <span className="flex h-1.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden>
               {barSegments.map(({ share, widthPct }) => (

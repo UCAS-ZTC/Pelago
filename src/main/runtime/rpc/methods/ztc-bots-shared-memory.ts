@@ -4,12 +4,14 @@ import {
   ZTC_SHARED_MEMORY_BOT_ID,
   ZtcSharedEmptyParams,
   ZtcSharedMemoryAddParams,
+  ZtcSharedMemoryConsolidateParams,
   ZtcSharedMemoryEditParams,
   ZtcSharedMemoryForgetParams,
   ZtcSharedMemorySearchParams,
   ZtcSharedMemoryUndoParams
 } from '../../../../shared/ztc-bots/ztc-shared-bot-contract'
 import { botOfCaller } from '../../../bots/bot-of-caller'
+import { runCombatMemoryConsolidation } from '../../../bots/pelago-org/pelago-combat-memory-consolidator'
 import {
   authorizePelagoGovernance,
   isLocalHumanCliCaller,
@@ -300,5 +302,42 @@ export const ZTC_BOTS_SHARED_MEMORY_METHODS = [
     permission: 'workspace',
     params: ZtcSharedMemorySearchParams,
     handler: async (params) => ({ matches: await searchZtcSharedMemory(params.query) })
+  }),
+  defineMethod({
+    name: 'bots.shared.memory.consolidate',
+    permission: 'workspace',
+    params: ZtcSharedMemoryConsolidateParams,
+    handler: async (params, context) => {
+      if (
+        !context.caller ||
+        context.plugin ||
+        context.pairedDeviceId ||
+        context.caller.kind === 'paired-device' ||
+        (context.callerScope && context.callerScope.kind !== 'owner')
+      ) {
+        throw new InvalidArgumentError(
+          'Combat memory consolidation must be triggered directly from the local desktop host.'
+        )
+      }
+      const resolved = resolveCallerBotFromRpc(context, {})
+      const isHumanCli = isLocalHumanCliCaller(context, {}, resolved)
+      if (resolved.isAgent && !isHumanCli) {
+        throw new InvalidArgumentError(
+          'Only the desktop owner or local CLI can trigger company combat memory consolidation.'
+        )
+      }
+      const uiLang = context.runtime.requireStore().getSettings().uiLanguage
+      const locale =
+        params.locale ?? (uiLang === 'en' ? 'en' : uiLang === 'zh-Hant' ? 'zh-Hant' : 'zh')
+      const lookbackMs =
+        typeof params.lookbackHours === 'number'
+          ? params.lookbackHours * 60 * 60 * 1000
+          : undefined
+      return runCombatMemoryConsolidation(context.runtime, {
+        mode: 'manual',
+        ...(lookbackMs ? { lookbackMs } : {}),
+        locale
+      })
+    }
   })
 ] as const

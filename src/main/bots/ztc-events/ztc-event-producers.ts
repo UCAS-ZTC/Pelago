@@ -148,34 +148,57 @@ export function emitWorkerDispatchSettledToZtcEvents(
   }
 }
 
-/** Emits debounced `local.git.changed` when the local git watcher sees index/HEAD/ref changes. */
+const pendingGitDebounce = new Map<
+  string,
+  {
+    timer: ReturnType<typeof setTimeout>
+    repo: Pick<Repo, 'id' | 'displayName' | 'path'>
+    worktreeIds: Set<string>
+  }
+>()
+
+/** Emits trailing-debounced `local.git.changed` coalescing bursty index/HEAD/ref changes per repo. */
 export function emitLocalGitChangedToZtcEvents(
   ztcEvents: Pick<ZtcEventsHost, 'emitPassiveEvent'>,
   repo: Pick<Repo, 'id' | 'displayName' | 'path'>,
   worktreeIds?: readonly string[] | null
 ): void {
-  const now = Date.now()
-  const last = gitLastEmitted.get(repo.id)
-  if (last !== undefined && now - last < GIT_CHANGE_DEBOUNCE_MS) {
-    return
-  }
-  gitLastEmitted.set(repo.id, now)
-  ztcEvents.emitPassiveEvent('local git', () => ({
-    type: 'local.git.changed',
-    source: `git:${repo.displayName}`,
-    subject: repo.id,
-    payload: {
-      repoId: repo.id,
-      repoName: repo.displayName,
-      repoPath: repo.path,
-      worktreeIds: worktreeIds ? [...worktreeIds] : []
-    },
-    result: {
-      repoId: repo.id,
-      repoName: repo.displayName,
-      changedWorktrees: worktreeIds?.length ?? 0
+  const existing = pendingGitDebounce.get(repo.id)
+  if (existing) {
+    clearTimeout(existing.timer)
+    existing.repo = repo
+    for (const id of worktreeIds ?? []) {
+      existing.worktreeIds.add(id)
     }
-  }))
+  }
+  const entry = existing ?? {
+    timer: undefined as unknown as ReturnType<typeof setTimeout>,
+    repo,
+    worktreeIds: new Set<string>(worktreeIds ?? [])
+  }
+  entry.timer = setTimeout(() => {
+    pendingGitDebounce.delete(repo.id)
+    gitLastEmitted.set(repo.id, Date.now())
+    const mergedWorktrees = [...entry.worktreeIds]
+    ztcEvents.emitPassiveEvent('local git', () => ({
+      type: 'local.git.changed',
+      source: `git:${entry.repo.displayName}`,
+      subject: entry.repo.id,
+      payload: {
+        repoId: entry.repo.id,
+        repoName: entry.repo.displayName,
+        repoPath: entry.repo.path,
+        worktreeIds: mergedWorktrees
+      },
+      result: {
+        repoId: entry.repo.id,
+        repoName: entry.repo.displayName,
+        changedWorktrees: mergedWorktrees.length
+      }
+    }))
+  }, GIT_CHANGE_DEBOUNCE_MS)
+  entry.timer.unref?.()
+  pendingGitDebounce.set(repo.id, entry)
 }
 
 /** Emits `local.pr.checks_finished` once per (prKey, headSha) when PR CI checks settle. */

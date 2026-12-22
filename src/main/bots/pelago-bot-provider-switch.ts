@@ -15,7 +15,9 @@ import { redactSecretLike } from '../../shared/crash-reporting/crash-report-reda
 import { ztcBotSharedSkillsEnabled } from '../../shared/ztc-bots/ztc-shared-bot-contract'
 import { supportedStructuredSeedOptions } from '../runtime/agent-session/installation/structured-agent-runtime-metadata'
 import { mintAgentSessionOperationId } from '../runtime/orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
+import { hasAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
+import { readZtcSharedDefaults } from './ztc-shared/ztc-shared-defaults-and-skills'
 import { botHomeFolder } from './bot-home'
 import { linkBotOwnSkills } from './bot-own-skills'
 import { runtimeBotGroups } from './bot-group-runtime'
@@ -89,10 +91,15 @@ export async function switchBotSessionProviderInPlace(
     input.background === true,
     input.preserveModelFabric === true
   )
+  const strictModeC = hasAppEnvironment()
+    ? ((await readZtcSharedDefaults().catch(() => null))?.governancePolicy ?? 'approval') ===
+      'approval'
+    : false
   const preservePermission = input.preservePermissionMode ?? input.routingSource === 'user'
+  const targetPermissionMode = strictModeC ? 'ask' : bot.permissionMode
   const explicitPermission =
-    preservePermission && bot.permissionMode
-      ? (newChatPermissionMode(input.targetAgent, bot.permissionMode) ?? undefined)
+    (strictModeC || preservePermission) && targetPermissionMode
+      ? (newChatPermissionMode(input.targetAgent, targetPermissionMode) ?? undefined)
       : undefined
   const resumePooledHandle = input.resumePooledHandle ?? true
   const replaceOptions = input.replaceOptions ?? true

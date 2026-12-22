@@ -22,6 +22,7 @@ import {
   type PelagoOrgTerminologyPreset
 } from '../../../../shared/ztc-bots/pelago-org-terminology'
 import { departmentAccentBarClass } from '../pelago-org/pelago-org-display'
+import { BLUEPRINT_STARTER_PIPELINES } from './pelago-blueprint-starter-pipelines'
 import { BLUEPRINT_STARTER_ROLES } from './pelago-blueprint-starter-roles'
 import {
   PELAGO_COMPANY_BLUEPRINTS,
@@ -29,7 +30,9 @@ import {
   type PelagoCompanyBlueprintId
 } from './pelago-company-blueprints'
 import {
+  setPelagoBlueprintStarterPipelines,
   setPelagoBlueprintStarterRoles,
+  usePelagoBlueprintStarterPipelines,
   usePelagoBlueprintStarterRoles
 } from './pelago-welcome-starter-options'
 
@@ -91,12 +94,16 @@ export function PelagoWelcomeBlueprintStep({
   const resolvedTerms = getPresetOrgTerminology(terminologyPreset, locale)
   const storedStarterRoles = usePelagoBlueprintStarterRoles()
   const createStarterRoles = createStarterRolesProp ?? storedStarterRoles
+  const createStarterPipelines = usePelagoBlueprintStarterPipelines()
   const handleToggleStarterRoles = (next: boolean) => {
     setPelagoBlueprintStarterRoles(next)
     onCreateStarterRolesChange?.(next)
   }
   const starterRoleCount = selectedBlueprintId
     ? (BLUEPRINT_STARTER_ROLES[selectedBlueprintId]?.length ?? 0)
+    : 0
+  const starterPipelineCount = selectedBlueprintId
+    ? (BLUEPRINT_STARTER_PIPELINES[selectedBlueprintId]?.length ?? 0)
     : 0
 
   const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
@@ -265,33 +272,65 @@ export function PelagoWelcomeBlueprintStep({
       </div>
 
       {selectedBlueprintId && starterRoleCount > 0 ? (
-        <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/20 px-3 py-2.5">
-          <div className="min-w-0 flex-1 space-y-0.5">
-            <Label htmlFor="pelago-welcome-starter-roles" variant="control">
-              <span className="inline-flex items-center gap-1.5">
-                <Users className="size-3.5 shrink-0 text-primary" aria-hidden />
-                <span>
-                  {t(
-                    'pelago.onboarding.blueprint.deployStarterRoles',
-                    'Also create starter AI employees & department leads'
-                  )}
+        <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/20 px-3 py-2.5">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0 flex-1 space-y-0.5">
+              <Label htmlFor="pelago-welcome-starter-roles" variant="control">
+                <span className="inline-flex items-center gap-1.5">
+                  <Users className="size-3.5 shrink-0 text-primary" aria-hidden />
+                  <span>
+                    {t(
+                      'pelago.onboarding.blueprint.deployStarterRoles',
+                      'Also create starter AI employees & department leads'
+                    )}
+                  </span>
                 </span>
-              </span>
-            </Label>
-            <p className="text-3xs text-muted-foreground">
-              {t(
-                'pelago.onboarding.blueprint.starterRolesHint',
-                'Creates {{count}} pre-configured roles and assigns department heads with zero greeting token usage.',
-                { count: starterRoleCount }
-              )}
-            </p>
+              </Label>
+              <p className="text-3xs text-muted-foreground">
+                {t(
+                  'pelago.onboarding.blueprint.starterRolesHint',
+                  'Creates {{count}} pre-configured roles (paired core squad + War Rooms) with zero greeting token usage.',
+                  { count: starterRoleCount }
+                )}
+              </p>
+            </div>
+            <Switch
+              id="pelago-welcome-starter-roles"
+              checked={createStarterRoles}
+              disabled={busy}
+              onCheckedChange={handleToggleStarterRoles}
+            />
           </div>
-          <Switch
-            id="pelago-welcome-starter-roles"
-            checked={createStarterRoles}
-            disabled={busy}
-            onCheckedChange={handleToggleStarterRoles}
-          />
+          {starterPipelineCount > 0 ? (
+            <div className="flex items-center justify-between gap-3 border-t border-border/60 pt-2">
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <Label htmlFor="pelago-welcome-starter-pipelines" variant="control">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Sparkles className="size-3.5 shrink-0 text-primary" aria-hidden />
+                    <span>
+                      {t(
+                        'pelago.onboarding.blueprint.deployStarterPipelines',
+                        'Include {{count}} ready-to-run starter workflows',
+                        { count: starterPipelineCount }
+                      )}
+                    </span>
+                  </span>
+                </Label>
+                <p className="text-3xs text-muted-foreground">
+                  {t(
+                    'pelago.onboarding.blueprint.starterPipelinesHint',
+                    'Run in one click from Briefing right after launch — zero background runs until you trigger or schedule.'
+                  )}
+                </p>
+              </div>
+              <Switch
+                id="pelago-welcome-starter-pipelines"
+                checked={createStarterPipelines}
+                disabled={busy}
+                onCheckedChange={setPelagoBlueprintStarterPipelines}
+              />
+            </div>
+          ) : null}
         </div>
       ) : null}
 

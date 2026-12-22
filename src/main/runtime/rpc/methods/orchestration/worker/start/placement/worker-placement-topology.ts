@@ -12,6 +12,7 @@ import {
   savedChatPermissionMode
 } from '../../../../../../../../shared/agent-launch/permissions/agent-chat-permission-support'
 import { supportedStructuredSeedOptions } from '../../../../../../agent-session/installation/structured-agent-runtime-metadata'
+import { readZtcSharedDefaults } from '../../../../../../../bots/ztc-shared/ztc-shared-defaults-and-skills'
 import type { OrcaRuntimeService } from '../../../../../../orca-runtime'
 import type { OrchestrationDb } from '../../../../../../orchestration/db/orchestration-db'
 import { createStructuredWorkerSession } from '../../../structured-workers/orchestration-structured-worker-session'
@@ -132,10 +133,17 @@ export async function createStructuredWorkerSessionForWorktree(args: {
       : parentPermission?.mode
   // For newly created isolated worktrees running built-in Pelago Direct, promote default `ask`
   // to `accept-edits` so isolated branch edits never stall while keeping user main repo untouched.
-  const effectiveMode =
-    args.agent === 'pelago-direct' &&
-    args.createsWorktree === true &&
-    (inheritedMode === undefined || inheritedMode === 'ask')
+  // Under Company Mode C (`approval`), clamp company worker sessions to `'ask'` so no silent elevation occurs.
+  let strictCompanyMode = false
+  if (args.personaBotId) {
+    const sharedDefaults = await readZtcSharedDefaults().catch(() => null)
+    strictCompanyMode = sharedDefaults?.governancePolicy === 'approval'
+  }
+  const effectiveMode = strictCompanyMode
+    ? 'ask'
+    : args.agent === 'pelago-direct' &&
+        args.createsWorktree === true &&
+        (inheritedMode === undefined || inheritedMode === 'ask')
       ? 'accept-edits'
       : inheritedMode
   const options =

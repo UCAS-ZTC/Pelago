@@ -208,6 +208,7 @@ export function ZtcEventTraceSheet({
               </div>
             </div>
             <Button
+              type="button"
               size="icon-xs"
               variant="ghost"
               disabled={loading}
@@ -226,7 +227,7 @@ export function ZtcEventTraceSheet({
             {error ? (
               <div
                 role="alert"
-                className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+                className="shrink-0 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive"
               >
                 {error}
               </div>
@@ -243,7 +244,7 @@ export function ZtcEventTraceSheet({
               return (
                 <div
                   key={event.eventId}
-                  className="flex flex-col gap-2 rounded-lg border border-border bg-muted/20 p-3"
+                  className="flex shrink-0 flex-col gap-2 rounded-lg border border-border bg-muted/20 p-3"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-1.5">
@@ -258,6 +259,7 @@ export function ZtcEventTraceSheet({
                       </span>
                     </div>
                     <Button
+                      type="button"
                       size="xs"
                       variant="outline"
                       disabled={replayingId !== null || loading}
@@ -318,10 +320,10 @@ export function ZtcEventTraceSheet({
                             className="flex flex-col gap-1 rounded border border-border/60 bg-background px-2.5 py-1.5 text-2xs"
                           >
                             <div className="flex items-center justify-between gap-2">
-                              <span className="font-medium text-foreground">
+                              <span className="min-w-0 break-words font-medium text-foreground">
                                 {dsp.ruleName} → {dsp.routeName}
                               </span>
-                              <div className="flex items-center gap-1">
+                              <div className="flex shrink-0 items-center gap-1">
                                 <Badge variant="referenceLabel" title={dsp.actionKind}>
                                   {labelDispatchActionKind(dsp.actionKind, t)}
                                 </Badge>
@@ -331,21 +333,22 @@ export function ZtcEventTraceSheet({
                               </div>
                             </div>
                             {dsp.summary ? (
-                              <div className="text-muted-foreground">{dsp.summary}</div>
+                              <div className="min-w-0 break-words text-muted-foreground">{dsp.summary}</div>
                             ) : null}
                             {warning ? (
-                              <div className="flex items-start gap-1 rounded border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-3xs text-amber-700 dark:text-amber-300">
+                              <div className="flex items-start gap-1 rounded border border-[var(--status-warning-border)] bg-[var(--status-warning-background)] px-2 py-1 text-3xs text-[var(--status-warning-text)]">
                                 <AlertTriangle className="mt-0.5 size-3 shrink-0" aria-hidden />
-                                <span>{warning}</span>
+                                <span className="min-w-0 break-words">{warning}</span>
                               </div>
                             ) : null}
                             {linkedRunId ? (
                               <div className="flex items-center justify-between gap-2 pt-0.5">
-                                <code className="text-3xs text-muted-foreground">{linkedRunId}</code>
+                                <code className="min-w-0 truncate text-3xs text-muted-foreground">{linkedRunId}</code>
                                 <Button
                                   type="button"
                                   size="xs"
                                   variant="outline"
+                                  className="shrink-0"
                                   onClick={() => {
                                     requestFocusPipelineRun(linkedRunId)
                                     useAppStore.getState().openZtcDashboardPage('pipelines')
@@ -360,7 +363,7 @@ export function ZtcEventTraceSheet({
                               </div>
                             ) : null}
                             {dsp.error ? (
-                              <div className="text-destructive">
+                              <div className="min-w-0 break-words text-destructive">
                                 {formatPelagoUiError(dsp.error, t)}
                               </div>
                             ) : null}

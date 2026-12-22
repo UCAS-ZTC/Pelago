@@ -30,6 +30,7 @@ import {
 } from './pelago-im-bridge-client'
 import { PelagoImFeishuCard } from './PelagoImFeishuCard'
 import { PelagoImTelegramCard } from './PelagoImTelegramCard'
+import { useImBridgeDigestMode } from './use-im-bridge-digest-mode'
 
 const SLASH_COMMAND_PILLS = [
   '/status', '/briefing', '/approvals', '/pipeline', '/to <bot>', '/stop', '/model', '/help'
@@ -78,6 +79,8 @@ export function PelagoImBridgePanel({
   const [busyChannels, setBusyChannels] = useState<BusyChannelMap>({ feishu: false, telegram: false })
   const [error, setError] = useState<string | null>(null)
   const [pairingCodes, setPairingCodes] = useState<PairingCodeMap>({ feishu: null, telegram: null })
+  const { digestMode, savingDigestMode, refreshDigestMode, handleDigestModeChange } =
+    useImBridgeDigestMode(target, offline)
 
   const mountedRef = useRef(true)
   const loadSeqRef = useRef(0)
@@ -108,7 +111,7 @@ export function PelagoImBridgePanel({
       await runWithFinally(
         async () => {
           try {
-            const next = await fetchImBridgeSnapshot(target)
+            const [next] = await Promise.all([fetchImBridgeSnapshot(target), refreshDigestMode()])
             if (!mountedRef.current || seq !== loadSeqRef.current) {
               return
             }
@@ -132,7 +135,7 @@ export function PelagoImBridgePanel({
         }
       )
     },
-    [applySnapshot, offline, target]
+    [applySnapshot, offline, refreshDigestMode, target]
   )
 
   useEffect(() => {
@@ -145,7 +148,9 @@ export function PelagoImBridgePanel({
     if (offline) {
       return undefined
     }
-    return onBotsChanged(() => void loadSnapshot(true), hostId, { kinds: ['imBridge'] })
+    return onBotsChanged(() => void loadSnapshot(true), hostId, {
+      kinds: ['imBridge', 'settings']
+    })
   }, [hostId, loadSnapshot, offline])
 
   const runChannelAction = async (
@@ -322,7 +327,7 @@ export function PelagoImBridgePanel({
         <div className="flex flex-wrap items-center gap-1.5">
           <Terminal className="size-3 shrink-0 text-muted-foreground" aria-hidden />
           <span className="text-3xs text-muted-foreground">
-            {t('pelago.imBridge.overview.commandsLabel', '0-token commands:')}
+            {t('pelago.imBridge.overview.commandsLabel', 'Remote commands:')}
           </span>
           {SLASH_COMMAND_PILLS.map((cmd) => (
             <code
@@ -361,8 +366,10 @@ export function PelagoImBridgePanel({
             snapshot={snapshot}
             bots={bots}
             activePairing={pairingCodes.feishu}
-            busy={busyChannels.feishu}
+            busy={busyChannels.feishu || savingDigestMode}
             offline={offline}
+            digestMode={digestMode}
+            onDigestModeChange={handleDigestModeChange}
             onUpdate={handleUpdateFeishu}
             onStartPairing={() => handleStartPairing('feishu')}
             onRevokePairing={() => handleRevokePairing('feishu')}
@@ -375,8 +382,10 @@ export function PelagoImBridgePanel({
             snapshot={snapshot}
             bots={bots}
             activePairing={pairingCodes.telegram}
-            busy={busyChannels.telegram}
+            busy={busyChannels.telegram || savingDigestMode}
             offline={offline}
+            digestMode={digestMode}
+            onDigestModeChange={handleDigestModeChange}
             onUpdate={handleUpdateTelegram}
             onStartPairing={() => handleStartPairing('telegram')}
             onRevokePairing={() => handleRevokePairing('telegram')}

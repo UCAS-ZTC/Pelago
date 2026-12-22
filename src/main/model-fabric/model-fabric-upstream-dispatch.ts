@@ -165,6 +165,7 @@ export async function dispatchWithKeyFailover(params: {
   strategyOverride?: ModelFabricKeyStrategy
   approxInputTokens?: number
   skipPaceWait?: boolean
+  connectTimeoutMs?: number
   fetchUpstream: UpstreamFetchFn
   onLearnedAuthHeader?: (mode: ModelFabricLearnedAuthMode) => Promise<void> | void
   onAuthFailureKey?: (keyId: string) => void
@@ -214,6 +215,7 @@ export async function dispatchWithKeyFailover(params: {
         headers: mergeUpstreamHeaders(params.extraHeaders, auth.headers),
         body: params.body,
         signal: params.signal,
+        ...(params.connectTimeoutMs !== undefined ? { connectTimeoutMs: params.connectTimeoutMs } : {}),
         allowPrivateNetwork: provider.allowPrivateNetwork
       })
       return { res, sentDual: auth.sentDualAnthropicAuth }

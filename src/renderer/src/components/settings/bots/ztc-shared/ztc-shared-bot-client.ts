@@ -83,6 +83,33 @@ export function undoZtcSharedMemory(
   return callRuntimeRpc(target, 'bots.shared.memory.undo', { id })
 }
 
+export type CombatMemoryConsolidationRpcResult = {
+  ok: boolean
+  skippedReason?: 'no_signals' | 'budget_locked' | 'no_model' | 'chief_paused' | 'model_failed'
+  sourceCounts: {
+    imOwner: number
+    desktopOwner: number
+    delegations: number
+    pipelines: number
+    warRooms: number
+  }
+  createdProposals: { proposalId: string; action: string; targetId: string; summary: string }[]
+  deduplicatedCount: number
+  lastRunAt: number
+}
+
+export function consolidateZtcSharedMemory(
+  options?: { lookbackHours?: number; locale?: 'zh' | 'zh-Hant' | 'en' },
+  target: ZtcSharedRuntimeTarget = defaultTarget()
+): Promise<CombatMemoryConsolidationRpcResult> {
+  const rawLocale = i18n.resolvedLanguage || i18n.language
+  const locale = options?.locale ?? (rawLocale ? normalizeSharedSeedLocale(rawLocale) : undefined)
+  return callRuntimeRpc(target, 'bots.shared.memory.consolidate', {
+    ...(options?.lookbackHours ? { lookbackHours: options.lookbackHours } : {}),
+    ...(locale ? { locale } : {})
+  })
+}
+
 export function readZtcSharedTopic(
   name: string,
   target: ZtcSharedRuntimeTarget = defaultTarget()

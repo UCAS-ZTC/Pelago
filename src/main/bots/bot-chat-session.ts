@@ -23,6 +23,10 @@ import {
   type StructuredAgentTurnHost,
   type StructuredSessionTurnOutcome
 } from '../runtime/orchestration/turn-delivery/send-agent-turn'
+import {
+  rememberColdSendTurnRouting,
+  type TurnRoutingHint
+} from '../native-chat/agent-session-wire/journal-ingress/pelago-turn-routing-cache'
 import { mintAgentSessionOperationId } from '../runtime/orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
 import { createStructuredAgentSessionForWorktree } from '../runtime/rpc/methods/structured-sessions/creation/structured-agent-session-create'
 import { createBackgroundStructuredAgentSession } from '../runtime/rpc/methods/structured-agent-session-create-background'
@@ -32,7 +36,9 @@ import {
   type StructuredAgentSessionCloseOutcome
 } from '../runtime/agent-session/lifecycle/structured-agent-session-close'
 import type { BotController } from './bot-controller'
+import { hasAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import { closeReplacedBotChat, dropReplacedChatMail } from './bot-chat-replacement'
+import { readZtcSharedDefaults } from './ztc-shared/ztc-shared-defaults-and-skills'
 import { carryQueuedMessages, type QueuedCarryHost } from './bot-chat-queued-carry'
 import type { TookOverNotice } from '../../shared/native-chat/took-over-notice'
 import {
@@ -153,7 +159,8 @@ export function botChatSessions(deps: BotChatDependencies) {
     sessionId: string,
     text: string,
     from?: BotChatSender,
-    run?: BotRunFields
+    run?: BotRunFields,
+    turnRoute?: { executionOptions?: Record<string, string>; routingHint?: TurnRoutingHint }
   ): Promise<Delivered> => {
     const sender =
       from === 'bot-created' || from === 'card-answer' || from === 'connector'
@@ -166,6 +173,12 @@ export function botChatSessions(deps: BotChatDependencies) {
     const body = { ...botMessageBody(text, run), ...sender }
     const operationId = run?.messageId ?? mintAgentSessionOperationId(Date.now())
     assertBotRunWanted(run)
+    const writable = host.deps.store.requireWritableRecord(sessionId)
+    const fence = writable.lease.runtimeFence
+    const isRunning = (host as { agentRunning?: (id: string) => boolean }).agentRunning?.(sessionId) === true
+    if (turnRoute?.routingHint && !isRunning) {
+      rememberColdSendTurnRouting(sessionId, writable.provider, turnRoute.routingHint, fence)
+    }
     const outcome = await sendAgentTurn({
       kind: 'structured-session',
       host: turnHost,
@@ -175,8 +188,9 @@ export function botChatSessions(deps: BotChatDependencies) {
         body,
         ...(from ? {} : { personsMessage: true }),
         operationId,
-        expectedRuntimeFence: host.deps.store.requireWritableRecord(sessionId).lease.runtimeFence,
+        expectedRuntimeFence: fence,
         delivery: 'queue',
+        ...(turnRoute?.executionOptions ? { executionOptions: turnRoute.executionOptions } : {}),
         // Asked again once a mutation queued ahead of it lets the send run.
         ...(run?.beforeDelivery ? { beforeRun: () => assertBotRunWanted(run) } : {}),
         ...botRunAdmission(run, () => assertBotRunWanted(run), sessionId, operationId, body)
@@ -215,7 +229,12 @@ export function botChatSessions(deps: BotChatDependencies) {
     text: string,
     from?: BotChatSender,
     run?: BotRunFields,
-    options?: { ensureVisible?: boolean; onOpened?: (bot: Bot) => Promise<void> }
+    options?: {
+      ensureVisible?: boolean
+      onOpened?: (bot: Bot) => Promise<void>
+      executionOptions?: Record<string, string>
+      routingHint?: TurnRoutingHint
+    }
   ): Promise<Delivered> =>
     deliverUnderLock(botId, async (host, bot, admitting) => {
       const openedId = await open(host, bot)
@@ -223,7 +242,10 @@ export function botChatSessions(deps: BotChatDependencies) {
       if (options?.onOpened) {
         await options.onOpened(bot)
       }
-      return deliver(host, admitting, botId, sessionId, text, from, run)
+      return deliver(host, admitting, botId, sessionId, text, from, run, {
+        executionOptions: options?.executionOptions,
+        routingHint: options?.routingHint
+      })
     })
 
   /** As `sendToChat`, into another of the bot's chats the caller already checked takes mail. */
@@ -232,10 +254,11 @@ export function botChatSessions(deps: BotChatDependencies) {
     sessionId: string,
     text: string,
     run?: BotRunFields,
-    from?: BotChatSender
+    from?: BotChatSender,
+    turnRoute?: { executionOptions?: Record<string, string>; routingHint?: TurnRoutingHint }
   ): Promise<Delivered> =>
     deliverUnderLock(botId, async (host, _bot, admitting) =>
-      deliver(host, admitting, botId, sessionId, text, from, run)
+      deliver(host, admitting, botId, sessionId, text, from, run, turnRoute)
     )
 
   /** An owner's card answer into `sessionId`, or into the Chat; `sending` runs as the host's send starts. */
@@ -286,7 +309,13 @@ export async function startBotSession(
   if (input.actsFor) {
     runtime.getOrchestrationDb().recordBotConversationActsFor(sessionId, input.actsFor)
   }
-  const permissionMode = bot.permissionMode && newChatPermissionMode(bot.agent, bot.permissionMode)
+  const strictModeC = hasAppEnvironment()
+    ? ((await readZtcSharedDefaults().catch(() => null))?.governancePolicy ?? 'approval') ===
+      'approval'
+    : false
+  const effectivePermissionMode = strictModeC ? 'ask' : bot.permissionMode
+  const permissionMode =
+    effectivePermissionMode && newChatPermissionMode(bot.agent, effectivePermissionMode)
   const readSettings = () => runtime.requireStore().getSettings()
   const saved = botStartOptions(readSettings, bot, Boolean(input.background))
   const launch = supportedStructuredSeedOptions(bot.agent, saved)

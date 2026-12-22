@@ -8,7 +8,11 @@ import type { PelagoRoutableTier } from '../../../shared/ztc-bots/pelago-model-r
 import { getHostModelFabricService } from '../../model-fabric/model-fabric-runtime-service'
 import { isLocalModelFabricProvider } from '../../model-fabric/model-fabric-usage-costing'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
-import { readModelCatalogOverrides } from './pelago-model-registry-store'
+import { isBotBudgetHardLocked } from './pelago-model-budget'
+import {
+  readCompanyModelPolicy,
+  readModelCatalogOverrides
+} from './pelago-model-registry-store'
 import type { ModelRouteResolution } from './pelago-model-router'
 import { sanitizeUntrustedSubrunText } from './pelago-model-subrun-io'
 import type { BotModelSubrunInput } from './pelago-model-subrun-slots'
@@ -145,10 +149,18 @@ export async function tryRunHandoffCheckpointViaModelFabric(
   }
   try {
     const svc = getHostModelFabricService()
-    const [snapshot, overrides] = await Promise.all([
+    const [snapshot, overrides, companyPolicy] = await Promise.all([
       svc.store.listProviders(),
-      readModelCatalogOverrides().catch(() => [])
+      readModelCatalogOverrides().catch(() => []),
+      readCompanyModelPolicy().catch(() => null)
     ])
+    const budgetLocked =
+      options?.botId && companyPolicy?.budget
+        ? isBotBudgetHardLocked(options.botId, companyPolicy.budget)
+        : false
+    const allowedTiers: readonly PelagoRoutableTier[] = budgetLocked
+      ? ['economy']
+      : ['economy', 'balanced', 'frontier']
     const readyProviders = snapshot.providers
       .filter(
         (p) =>
@@ -164,7 +176,7 @@ export async function tryRunHandoffCheckpointViaModelFabric(
     }
     const agent = 'pelago-direct' as const
     let chosen: { providerId: string; modelId: string; tier: PelagoRoutableTier } | null = null
-    for (const tierPref of ['economy', 'balanced', 'frontier'] as const) {
+    for (const tierPref of allowedTiers) {
       for (const provider of readyProviders) {
         const isLocal = isLocalModelFabricProvider(provider)
         const hit = provider.models.find((m) => {
@@ -175,7 +187,7 @@ export async function tryRunHandoffCheckpointViaModelFabric(
             ...(m.tier ? { tier: m.tier } : {}),
             billingKind: isLocal ? 'local' : 'api'
           })
-          return resolved.tier === tierPref
+          return resolved.tier !== 'excluded' && resolved.tier === tierPref
         })
         if (hit) {
           chosen = { providerId: provider.id, modelId: hit.id, tier: tierPref }

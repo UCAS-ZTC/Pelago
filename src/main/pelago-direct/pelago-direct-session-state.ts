@@ -5,6 +5,7 @@ import { agentJournalItemKey } from '../../shared/agent-session/journal/agent-se
 import type { AgentSessionPromptResponse } from '../../shared/agent-session/requests/prompts/agent-session-question-answer'
 import type { Bot } from '../../shared/bot-types'
 import { getHostModelFabricService } from '../model-fabric/model-fabric-runtime-service'
+import { cancelExecutionApprovalsForSession } from '../bots/pelago-org/pelago-exec-approval-registry'
 import type {
   AgentSessionDispatchOutcome,
   StructuredAgentSessionAdapter
@@ -280,6 +281,7 @@ export class PelagoDirectSession {
       return { cancelled: false }
     }
     this.prompts.cancelAll()
+    cancelExecutionApprovalsForSession(this.deps.sessionId, 'Turn interrupted before approval.')
     active.controller.abort('turn-cancelled')
     return { cancelled: true, turnId: active.turnId }
   }
@@ -294,6 +296,7 @@ export class PelagoDirectSession {
     this.closed = true
     this.attachedFilesCache.files.clear()
     this.prompts.cancelAll()
+    cancelExecutionApprovalsForSession(this.deps.sessionId, 'Session closed before approval.')
     this.activeTurn?.controller.abort('session-closed')
     await this.awaitTurnEnd(2_000)
     await this.mcpBridge.close()

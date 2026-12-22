@@ -18,7 +18,7 @@ import {
 import type { StepDriverOutcome } from './pelago-pipeline-step-driver'
 
 const NON_RETRYABLE_STEP_ERROR_RE =
-  /\b(abort(?:ed)?|cancel(?:ed|led)?|superseded|shutting down|budget|hard cap|maxTotalCostUsd|cost cap|spend cap|max step executions|owner-authorized|owner provenance|unauthorized|forbidden|governance|policy|not allowed|permission|approval|cannot launch|dry-run|is paused|target bot not found|blocked|protected path|traversal)\b/i
+  /\b(abort(?:ed)?|cancel(?:ed|led)?|superseded|shutting down|budget|hard cap|maxTotalCostUsd|cost cap|spend cap|max step executions|owner-authorized|owner provenance|unauthorized|forbidden|invalid api key|authentication failed|rate.?limit|too many requests|quota.?exceed|insufficient.?(?:balance|quota|credit)|governance|policy|not allowed|permission|approval|cannot launch|dry-run|is paused|target bot not found|blocked|protected path|traversal)\b|\b(?:http|status|code|error)\s*[:=]?\s*(?:401|402|403|429)\b/i
 
 /** Returns true when a step error is transient and eligible for bounded retry (`node.retryable === true`). */
 export function isRetryableAgentStepError(error: unknown, signal: AbortSignal): boolean {
@@ -91,6 +91,7 @@ export async function expireApprovalRunIfTimedOut(
       .catch(() => undefined)
   }
   ctx.deps.notifyChanged()
+  await ctx.deps.onRunSettled?.(expired)
   if (!expired.dryRunSinks) {
     await ctx.deps.emitEvent({
       type: 'pipeline.run.failed',
@@ -137,19 +138,21 @@ export async function runAgentStepWithRetry(args: {
 }): Promise<StepDriverOutcome> {
   const { deps, ctx, node, stepRecord, iteration, now } = args
   const maxAttempts = node.retryable === true ? 2 : 1
+  let lastRetryError: string | undefined
   for (let attempt = 1; ; attempt += 1) {
     try {
-      return await deps.executeAgentStep(
-        ctx,
-        node,
-        stepRecord.stepExecId,
-        buildPipelineEvalRoot(ctx)
-      )
+      const baseRoot = buildPipelineEvalRoot(ctx)
+      const evalRoot =
+        attempt > 1
+          ? { ...baseRoot, _stepRetry: { attempt, previousError: lastRetryError } }
+          : baseRoot
+      return await deps.executeAgentStep(ctx, node, stepRecord.stepExecId, evalRoot)
     } catch (stepErr) {
       if (attempt >= maxAttempts || !isRetryableAgentStepError(stepErr, ctx.signal)) {
         throw stepErr
       }
       const errMsg = stepErr instanceof Error ? stepErr.message : String(stepErr)
+      lastRetryError = errMsg
       stepRecord.attempt = attempt + 1
       stepRecord.updatedAt = now()
       await deps.saveStep(stepRecord)

@@ -115,6 +115,14 @@ export function PelagoDelegationRow({
         ? t('ztc.org.delegation.notifyPolicies.batch_all', 'Batch Barrier')
         : t('ztc.org.delegation.notifyPolicies.each', 'Immediate')
 
+  const routing = item.routing
+  const routingTierLabel = (tier: 'economy' | 'balanced' | 'frontier'): string =>
+    tier === 'economy'
+      ? t('ztc.modelRegistry.tier.economy', 'Economy')
+      : tier === 'frontier'
+        ? t('ztc.modelRegistry.tier.frontier', 'Frontier')
+        : t('ztc.modelRegistry.tier.balanced', 'Balanced')
+
   return (
     <div className="flex min-w-0 flex-col gap-1.5 overflow-hidden rounded-lg border border-border/70 bg-muted/15 p-2.5">
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-1.5">
@@ -149,6 +157,20 @@ export function PelagoDelegationRow({
                   id: item.batchId,
                   policy: notifyLabel
                 })}
+              </span>
+            </Badge>
+          ) : null}
+          {routing ? (
+            <Badge
+              variant={routing.escalatedFromTier ? 'default' : 'outline'}
+              className="max-w-full"
+              title={[routing.model, routing.routingReason].filter(Boolean).join(' · ')}
+            >
+              <span className="truncate">
+                {routing.escalatedFromTier
+                  ? `${routingTierLabel(routing.escalatedFromTier)} → ${routingTierLabel(routing.tier)}`
+                  : routingTierLabel(routing.tier)}
+                {routing.model ? ` · ${routing.model}` : ''}
               </span>
             </Badge>
           ) : null}
