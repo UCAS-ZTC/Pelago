@@ -13,10 +13,12 @@ import type { ExecutionHostId } from '../../../../shared/execution-host/executio
 import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
 import type { PelagoOrgRpcTarget } from '../pelago-org/pelago-org-client'
 import { departmentAccentBarClass, usePelagoOrgTerminology } from '../pelago-org/pelago-org-display'
+import { PelagoBlueprintActivatedDialog } from './PelagoBlueprintActivatedDialog'
 import { PelagoBlueprintDeployDialog } from './PelagoBlueprintDeployDialog'
 import {
   applyPelagoCompanyBlueprint,
-  countBlueprintDeployedUnits
+  countBlueprintDeployedUnits,
+  type BlueprintDeployResult
 } from './pelago-company-blueprint-runner'
 import {
   PELAGO_COMPANY_BLUEPRINTS,
@@ -69,6 +71,10 @@ export function PelagoCompanyBlueprintsSection({
     () => activeDeployByHost.get(hostId) ?? null
   )
   const [confirmBp, setConfirmBp] = useState<PelagoCompanyBlueprint | null>(null)
+  const [activatedState, setActivatedState] = useState<{
+    blueprint: PelagoCompanyBlueprint
+    result: BlueprintDeployResult
+  } | null>(null)
   const [includeStarterRoles, setIncludeStarterRoles] = useState(true)
   const [includeStarterPipelines, setIncludeStarterPipelines] = useState(true)
   const [prevHostId, setPrevHostId] = useState(hostId)
@@ -76,6 +82,7 @@ export function PelagoCompanyBlueprintsSection({
     setPrevHostId(hostId)
     setBusyId(activeDeployByHost.get(hostId) ?? null)
     setConfirmBp(null)
+    setActivatedState(null)
     setIncludeStarterRoles(true)
     setIncludeStarterPipelines(true)
   }
@@ -114,12 +121,12 @@ export function PelagoCompanyBlueprintsSection({
     await runWithFinally(
       async () => {
         try {
-          const { createdCount, skippedCount, createdBotsCount, createdPipelinesCount } =
-            await applyPelagoCompanyBlueprint(bp, target, t, isSameHost, {
-              createStarterRoles,
-              createStarterPipelines,
-              hostId: startedHost
-            })
+          const deployResult = await applyPelagoCompanyBlueprint(bp, target, t, isSameHost, {
+            createStarterRoles,
+            createStarterPipelines,
+            hostId: startedHost
+          })
+          const { createdCount, skippedCount, createdBotsCount, createdPipelinesCount } = deployResult
           if (!isSameHost()) {
             return
           }
@@ -128,6 +135,9 @@ export function PelagoCompanyBlueprintsSection({
           setIncludeStarterPipelines(true)
           if (createdCount > 0 || createdBotsCount > 0 || createdPipelinesCount > 0) {
             await onOrgChanged()
+          }
+          setActivatedState({ blueprint: bp, result: deployResult })
+          if (createdCount > 0 || createdBotsCount > 0 || createdPipelinesCount > 0) {
             toast.success(
               createdPipelinesCount > 0 && createdCount === 0 && createdBotsCount === 0
                 ? t(
@@ -336,6 +346,14 @@ export function PelagoCompanyBlueprintsSection({
             void handleDeploy(confirmBp, includeStarterRoles, includeStarterPipelines)
           }
         }}
+      />
+      <PelagoBlueprintActivatedDialog
+        blueprint={activatedState?.blueprint ?? null}
+        result={activatedState?.result ?? null}
+        target={target}
+        offline={offline}
+        onClose={() => setActivatedState(null)}
+        onOrgChanged={onOrgChanged}
       />
     </section>
   )

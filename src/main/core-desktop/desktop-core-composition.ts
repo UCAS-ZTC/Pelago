@@ -260,6 +260,7 @@ export async function composeDesktopCore(
   })
   runtime.ztcEvents.startWebhookIfEnabled()
   runtime.imBridge.startIfEnabled()
+  runtime.pelagoDesktopBriefing.start()
   void runtime.pelagoA2a.startIfEnabled()
   installFirstWorkRenameHookSubscription(firstWorkRenameDeps(store, runtime))
   installAgentTurnWorktreeActivity()

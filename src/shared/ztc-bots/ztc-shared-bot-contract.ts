@@ -125,6 +125,8 @@ export const ZtcSharedMemoryConsolidateParams = lazyZodSchema(() =>
   })
 )
 
+export const ZtcSharedMemoryStatusParams = lazyZodSchema(() => z.strictObject({}))
+
 export const ZtcSharedTopicReadParams = lazyZodSchema(() =>
   z.strictObject({
     name: TopicNameSchema

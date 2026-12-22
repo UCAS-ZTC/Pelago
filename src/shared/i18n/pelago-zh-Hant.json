@@ -5073,7 +5073,8 @@
       "discardChanges": "放棄變更",
       "keepEditing": "繼續編輯",
       "unsavedChangesDesc": "你有未儲存的編輯，繼續操作將會遺失這些變更。",
-      "unsavedChangesTitle": "放棄未儲存的變更？"
+      "unsavedChangesTitle": "放棄未儲存的變更？",
+      "done": "完成"
     },
     "finops": {
       "basis": {
@@ -5893,7 +5894,11 @@
         "starterHint": "可點擊以下範本快速填入：",
         "starter1": "回報結論前必須附帶來源連結並完成事實查核。",
         "starter2": "預設以簡潔中文回覆，明確列出行動項與負責人。",
-        "starter3": "回報程式碼異動前先完成型別檢查與測試驗證。"
+        "starter3": "回報程式碼異動前先完成型別檢查與測試驗證。",
+        "autoDistillToggle": "每日自動提煉實戰記憶",
+        "daytimeCatchupToggle": "日間空閒自動補跑（夜間關機也能觸發）",
+        "lastDistillMeta": "上次執行 {{time}}{{runner}}",
+        "companyCharterRunner": "公司憲章直連"
       },
       "rail": {
         "aria": "共享大腦狀態概覽",
@@ -6196,7 +6201,29 @@
       "appliedFull": "已部署 {{depts}} 個{{unit}}、{{bots}} 名初始員工與 {{pipelines}} 條入門流程，可立即在簡報頁一鍵試跑。",
       "includePipelinesLabel": "同時安裝 {{count}} 條開箱即用的入門流程",
       "includePipelinesHint": "已預置合理預設輸入與簡報卡輸出，部署後可直接於簡報頁一鍵試跑，預設不自動背景扣費。",
-      "appliedPipelinesOnly": "已安裝 {{pipelines}} 條入門流程，可立即在簡報頁一鍵試跑。"
+      "appliedPipelinesOnly": "已安裝 {{pipelines}} 條入門流程，可立即在簡報頁一鍵試跑。",
+      "prefillWorkspaceContext": "已關聯本地專案：{{name}}{{branch}}",
+      "prefillOrgContext": "公司「{{company}}」部門：{{units}}",
+      "activated": {
+        "title": "「{{name}}」已就緒 — 一鍵啟活",
+        "desc": "部門、員工與示範產線已部署完成。現在即可立即試跑首條示範產線或開啟每日 09:00 桌面晨報。",
+        "deptsPill": "{{count}} 個部門就緒",
+        "botsPill": "{{count}} 位員工就緒",
+        "pipelinesPill": "{{count}} 條產線就緒",
+        "boundRepoPill": "已關聯專案：{{name}}",
+        "runFirstTitle": "立即試跑首條示範產線",
+        "runFirstBtn": "立即試跑",
+        "runStartedToast": "已啟動示範產線「{{name}}」，可在簡報首頁查看即時進展。",
+        "runFailedToast": "啟動示範產線失敗。",
+        "briefingTitle": "開啟每日經營晨報（09:00）",
+        "briefingHint": "每天早上在首頁自動產生置頂經營簡報卡（錯過時開機自動補跑）。",
+        "briefingBtn": "開啟每日晨報",
+        "briefingArmedBtn": "已開啟（09:00）",
+        "briefingArmedToast": "已開啟每日 09:00 桌面自動晨報（支援開機自動補產生）。",
+        "goHomeBtn": "前往簡報首頁",
+        "descNoPipelines": "部門與員工均已部署完成。現在即可開啟每日自動晨報，或直接前往簡報首頁開始協作。",
+        "briefingArmedBtnTime": "已開啟（{{time}}）"
+      }
     },
     "cards": {
       "dragHandleAria": "調整卡片順序（拖曳或按 Alt+方向鍵）",
@@ -6291,7 +6318,32 @@
       "generatedWeeklyAiToast": "總助 AI 每週經營復盤已更新。",
       "fallbackZeroToast": "目前暫無法產生 AI 研判，已自動更新為零 Token 快速計數快照。",
       "oneShotAiHint": "僅本次用總助 AI 研判重新產生此卡片",
-      "oneShotZeroHint": "僅本次以零 Token 快速計數重新整理此卡片"
+      "oneShotZeroHint": "僅本次以零 Token 快速計數重新整理此卡片",
+      "schedule": {
+        "title": "桌面定時經營簡報",
+        "desc": "依設定時間在首頁自動產生每日晨報與每週覆盤卡——純桌面端獨立運作，無需設定飛書或 Telegram。",
+        "menuItem": "定時簡報設定…",
+        "weeklyShort": "每週",
+        "dailyLabel": "每日自動產生晨報",
+        "dailyHint": "每天在指定本地時間自動彙總過去 24 小時經營進展與阻塞。",
+        "weeklyLabel": "每週自動產生週報",
+        "weeklyHint": "每週定期產生過去 7 天里程碑、待拍板與模型開銷覆盤卡。",
+        "timeLabel": "本地產生時間",
+        "mon": "每週一",
+        "tue": "每週二",
+        "wed": "每週三",
+        "thu": "每週四",
+        "fri": "每週五",
+        "sat": "每週六",
+        "sun": "每週日",
+        "catchupLabel": "錯過時間開機自動補產生",
+        "catchupHint": "若到點時電腦休眠或關機，下次開啟 Pelago 時會自動補產生當天／本週簡報。",
+        "imDedupNote": "若同時開啟了飛書／Telegram 定時簡報推播，系統會自動複用同一份已產生的簡報同步推播，零重複模型開銷。",
+        "lastDaily": "最近每日自動簡報：{{time}}",
+        "lastWeekly": "最近每週自動覆盤：{{time}}",
+        "savedToast": "桌面定時簡報設定已儲存。",
+        "saveFailed": "儲存定時簡報設定失敗。"
+      }
     },
     "snapshot": {
       "chooseImportBtn": "匯入 .pelago.json…",
@@ -6789,7 +6841,8 @@
         "briefingDesc": "每日依設定本機時間推播經營早報（支援總助 AI 研判或零 Token 快速計數）及排程任務摘要至私聊",
         "briefingTimeLabel": "每日推播時間",
         "sendBriefingNow": "立即傳送晨報",
-        "briefingModeLabel": "早報產生模式（全通道共享）"
+        "briefingModeLabel": "早報產生模式（全通道共享）",
+        "desktopSharedHint": "開啟桌面定時簡報後會自動複用同一份簡報推播，不會重複呼叫模型或雙倍計費。"
       },
       "toast": {
         "saved": "IM 通道設定已儲存",
@@ -7557,7 +7610,11 @@
         "blueprintWithOneUnitToast": "已部署「{{name}}」（1 個部門，{{bots}} 名員工）。",
         "blueprintBotsOnlyToastOne": "已為「{{name}}」建立 1 名初始員工。",
         "blueprintWithPipelinesToast": "已部署「{{name}}」（{{units}} 個部門、{{bots}} 名員工、{{pipelines}} 條入門流程）。",
-        "blueprintPipelinesOnlyToast": "已為「{{name}}」補充安裝 {{pipelines}} 條入門流程。"
+        "blueprintPipelinesOnlyToast": "已為「{{name}}」補充安裝 {{pipelines}} 條入門流程。",
+        "activationTitle": "藍圖一鍵啟活",
+        "enableDailyBriefing": "同時開啟每日 09:00 桌面自動經營晨報（錯過開機補產生）",
+        "runFirstStarter": "進入首頁後立即自動試跑首條示範產線",
+        "runFirstStarterNoModel": "請先在第 2 步設定可用模型源，才能在啟動後自動試跑示範產線。"
       },
       "theme": {
         "hintBuiltIn": "Nebula Aura Light 與 Violet 已內建為 Pelago 預設淺色/深色主題，無需從外掛市集安裝，可隨時在「設定 → 外觀」中調整。"

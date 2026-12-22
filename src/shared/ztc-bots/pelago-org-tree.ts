@@ -2,10 +2,13 @@
 import type { PelagoDepartmentRecord } from './pelago-department-schema'
 import {
   projectBotsWithEffectiveManagers,
+  resolveActiveOrgOperatorBot,
   resolveDepartmentHeadBot,
   resolveDepartmentTargetBot,
-  resolveEffectiveManager
+  resolveEffectiveManager,
+  type ActiveOrgOperatorResolution
 } from './pelago-department-manager-resolution'
+export { resolveActiveOrgOperatorBot, type ActiveOrgOperatorResolution }
 import type { PelagoBotAuthority, PelagoBotOrg, PelagoOrgRole } from './pelago-org-schema'
 
 export type OrgBotLike = {

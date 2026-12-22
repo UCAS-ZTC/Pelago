@@ -10,6 +10,7 @@ import {
   type ZtcSharedBotSnapshot
 } from '../../../../../../shared/ztc-bots/ztc-shared-bot-contract'
 import type { PelagoMemoryProvenanceRecord } from '../../../../../../shared/ztc-bots/pelago-verified-artifact-contract'
+import type { PelagoCombatMemoryStatusResponse } from '../../../../../../shared/ztc-bots/pelago-operating-digest-schedule'
 import type {
   ZtcSharedBotDefaults,
   ZtcSharedSkillSummary
@@ -108,6 +109,12 @@ export function consolidateZtcSharedMemory(
     ...(options?.lookbackHours ? { lookbackHours: options.lookbackHours } : {}),
     ...(locale ? { locale } : {})
   })
+}
+
+export function fetchCombatMemoryStatus(
+  target: ZtcSharedRuntimeTarget = defaultTarget()
+): Promise<PelagoCombatMemoryStatusResponse> {
+  return callRuntimeRpc(target, 'bots.shared.memory.status', {})
 }
 
 export function readZtcSharedTopic(

@@ -1272,7 +1272,10 @@ import {
   PelagoModelSetOverrideParams,
   PelagoModelsCatalogParams
 } from '../ztc-bots/pelago-model-routing-rpc-params'
-import { PelagoDigestGenerateParams } from '../ztc-bots/pelago-operating-digest-rpc'
+import {
+  PelagoDigestGenerateParams,
+  PelagoDigestStatusParams
+} from '../ztc-bots/pelago-operating-digest-rpc'
 import {
   PelagoBotCreateParams,
   ZtcSharedSkillsExportParams,
@@ -1319,6 +1322,7 @@ import {
   ZtcSharedMemoryEditParams,
   ZtcSharedMemoryForgetParams,
   ZtcSharedMemorySearchParams,
+  ZtcSharedMemoryStatusParams,
   ZtcSharedMemoryUndoParams,
   ZtcSharedSaveSoulParams,
   ZtcSharedTopicDeleteParams,
@@ -1667,6 +1671,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.shared.memory.forget': ZtcSharedMemoryForgetParams,
   'bots.shared.memory.history': ZtcSharedEmptyParams,
   'bots.shared.memory.search': ZtcSharedMemorySearchParams,
+  'bots.shared.memory.status': ZtcSharedMemoryStatusParams,
   'bots.shared.memory.undo': ZtcSharedMemoryUndoParams,
   'bots.shared.saveDefaults': ZtcSharedSaveDefaultsParams,
   'bots.shared.saveSoul': ZtcSharedSaveSoulParams,
@@ -2402,6 +2407,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'pelago.artifacts.remove': PelagoArtifactRemoveParams,
   'pelago.artifacts.verify': PelagoArtifactVerifyParams,
   'pelago.digest.generate': PelagoDigestGenerateParams,
+  'pelago.digest.status': PelagoDigestStatusParams,
   'pelago.im.reconnect': PelagoImReconnectParams,
   'pelago.im.revokePairing': PelagoImRevokePairingParams,
   'pelago.im.sendBriefing': PelagoImSendBriefingParams,

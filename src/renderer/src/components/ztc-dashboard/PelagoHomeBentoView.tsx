@@ -24,6 +24,7 @@ import type { PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
 import { ACTIVE_DELEGATION_STATUSES } from '../pelago-org/pelago-org-pyramid-metrics'
 import { useHostBotNeedsYouMap } from '../pelago-org/pelago-team-sidebar-sorting'
 import { PelagoAskChiefBar } from './PelagoAskChiefBar'
+import { PelagoBriefingScheduleDialog } from './PelagoBriefingScheduleDialog'
 import { PelagoCardsSection } from './PelagoCardsSection'
 import { PelagoBriefingDigestMenu } from './PelagoDigestControls'
 import { PelagoHomeBentoSideStack } from './PelagoHomeBentoSideStack'
@@ -103,8 +104,7 @@ export function PelagoHomeBentoView(props: {
     savingDigestMode,
     handleSetDigestMode,
     handleGenerateDigest,
-    handleAskChiefDigest,
-    handleScheduleDigestRoutine
+    handleAskChiefDigest
   } = usePelagoDigestRunner({
     hostId,
     target,
@@ -121,14 +121,23 @@ export function PelagoHomeBentoView(props: {
     onRefreshCards,
     onRefreshOrg
   })
+  const [scheduleDialogOpen, setScheduleDialogOpen] = useState(false)
+  const [prevScheduleHostId, setPrevScheduleHostId] = useState(hostId)
+  if (prevScheduleHostId !== hostId) { setPrevScheduleHostId(hostId); setScheduleDialogOpen(false) }
   const digestMenu = (
     <PelagoBriefingDigestMenu
-      busy={digestBusy}
-      offline={digestUnavailable}
-      digestMode={digestMode}
-      savingMode={savingDigestMode}
-      onSetDigestMode={handleSetDigestMode}
+      busy={digestBusy} offline={digestUnavailable} digestMode={digestMode}
+      digestSchedule={orgState?.operatingDigestSchedule} savingMode={savingDigestMode}
+      onSetDigestMode={handleSetDigestMode} onOpenSchedule={() => setScheduleDialogOpen(true)}
       onGenerate={handleGenerateDigest}
+    />
+  )
+  const scheduleDialog = (
+    <PelagoBriefingScheduleDialog
+      open={scheduleDialogOpen} target={target} initialMode={digestMode}
+      initialSchedule={orgState?.operatingDigestSchedule} offline={offline}
+      onClose={() => setScheduleDialogOpen(false)}
+      onSaved={async () => { await Promise.all([onRefreshOrg?.(), onRefreshCards()]).catch(() => undefined) }}
     />
   )
   const delegations = orgState?.delegations ?? []
@@ -221,28 +230,16 @@ export function PelagoHomeBentoView(props: {
       />
     ) : null
 
-  if (isSereneIdle) {
-    return (
-      <PelagoSereneIdleHomeView
-        hostId={hostId}
-        target={target}
-        offline={offline}
-        bots={bots}
-        chiefBot={chiefBot}
-        orgState={orgState}
-        showOverview={showOverview}
-        refreshBusy={refreshBusy}
-        inboxRefreshSeq={inboxRefreshSeq}
-        digestMenu={digestMenu}
-        starterPipelinesStrip={starterPipelinesStrip}
-        onNavigateSection={onNavigateSection}
-        onOpenModelRegistry={onOpenModelRegistry}
-        onToggleOverview={onToggleOverview}
-        onRefreshAll={onRefreshAll}
-        onRefreshOrg={onRefreshOrg}
-      />
-    )
-  }
+  const mainBody = isSereneIdle ? (
+    <PelagoSereneIdleHomeView
+      hostId={hostId} target={target} offline={offline} bots={bots} chiefBot={chiefBot}
+      orgState={orgState} showOverview={showOverview} refreshBusy={refreshBusy}
+      inboxRefreshSeq={inboxRefreshSeq} digestMenu={digestMenu}
+      starterPipelinesStrip={starterPipelinesStrip} onNavigateSection={onNavigateSection}
+      onOpenModelRegistry={onOpenModelRegistry} onToggleOverview={onToggleOverview}
+      onRefreshAll={onRefreshAll} onRefreshOrg={onRefreshOrg}
+    />
+  ) : null
 
   const pairSideStackWithCards =
     bots.length > 0 && filteredCards.length > 0 && filteredCards.length <= 2
@@ -282,16 +279,18 @@ export function PelagoHomeBentoView(props: {
       onResetFilters={onResetFilters}
       onRegenerateDigest={handleGenerateDigest}
       onAskChiefDigest={handleAskChiefDigest}
-      onScheduleDigestRoutine={handleScheduleDigestRoutine}
+      onScheduleDigestRoutine={() => setScheduleDialogOpen(true)}
       onSelectDrillDown={onSelectDrillDown}
     />
   )
 
   return (
-    <div
-      data-pelago-home-bento="active"
-      className="mx-auto flex w-full max-w-[min(108rem,100%)] flex-col gap-4"
-    >
+    <>
+      {mainBody ?? (
+        <div
+          data-pelago-home-bento="active"
+          className="mx-auto flex w-full max-w-[min(108rem,100%)] flex-col gap-4"
+        >
       {isCompanyDesk ? (
         <PelagoBriefingHeader
           hostId={hostId}
@@ -404,6 +403,9 @@ export function PelagoHomeBentoView(props: {
           ) : null}
         </>
       )}
-    </div>
+        </div>
+      )}
+      {scheduleDialog}
+    </>
   )
 }

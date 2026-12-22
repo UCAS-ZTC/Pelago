@@ -2,9 +2,9 @@
 import type { ImBridgeChannelId, ImBridgeConfigFile } from '../../shared/im-bridge/im-bridge-schemas'
 import { scrubDirectToolText } from '../pelago-direct/pelago-direct-output-sanitizer'
 import {
-  buildDailyBriefingText, computeDailyBriefingSlot, formatMorningBriefingTitle,
-  loadDeliveredBriefingDates, localDateKey, saveDeliveredBriefingDates,
-  subscribedBriefingChannels, type BriefingDigestDataDeps
+  buildDailyBriefingText, computeDailyBriefingSlot, deliverSharedDesktopBriefingToChannels,
+  formatMorningBriefingTitle, loadDeliveredBriefingDates, localDateKey,
+  saveDeliveredBriefingDates, subscribedBriefingChannels, type BriefingDigestDataDeps
 } from './im-bridge-briefing-format'
 import type { ImBridgeBriefingDateStore } from './im-bridge-durable-adapters'
 
@@ -35,18 +35,22 @@ export class ImBridgeBriefingScheduler {
   private stateLoaded = false
   private activeConfig: ImBridgeConfigFile | null = null
   private readonly deliveredDateByChannel = new Map<ImBridgeChannelId, string>()
+  private readonly deliveredWeekByChannel = new Map<ImBridgeChannelId, string>()
   private readonly retryStateByChannel = new Map<ImBridgeChannelId, BriefingRetryState>()
+  private readonly channelDeliveryTail = new Map<ImBridgeChannelId, Promise<void>>()
 
   constructor(private readonly deps: ImBridgeBriefingSchedulerDeps) {}
 
-  private currentTime(): number {
-    return this.deps.now ? this.deps.now() : Date.now()
+  private runChannelSerialized(channel: ImBridgeChannelId, task: () => Promise<void>): Promise<void> {
+    const prev = this.channelDeliveryTail.get(channel) ?? Promise.resolve()
+    const next = prev.then(task, task)
+    this.channelDeliveryTail.set(channel, next.then(() => undefined, () => undefined))
+    return next
   }
 
+  private currentTime(): number { return this.deps.now ? this.deps.now() : Date.now() }
   private retryDelays(): readonly number[] {
-    return this.deps.retryDelaysMs && this.deps.retryDelaysMs.length > 0
-      ? this.deps.retryDelaysMs
-      : DEFAULT_BRIEFING_RETRY_DELAYS_MS
+    return this.deps.retryDelaysMs && this.deps.retryDelaysMs.length > 0 ? this.deps.retryDelaysMs : DEFAULT_BRIEFING_RETRY_DELAYS_MS
   }
 
   sync(config: ImBridgeConfigFile): void {
@@ -113,23 +117,37 @@ export class ImBridgeBriefingScheduler {
     const todayKey = localDateKey(now)
     const locale = this.deps.getLocale?.() ?? 'en'
     const { text } = await buildDailyBriefingText(this.deps, now, locale)
-    const sent = await this.deps.deliverBriefing({
-      channel,
-      dmChatId: cfg.pairedOwner.dmChatId,
-      title: formatMorningBriefingTitle(todayKey, locale),
-      text
-    })
-    if (sent === null || sent === false) {
-      throw new Error(`Channel "${channel}" transport is not connected.`)
-    }
+    const sent = await this.deps.deliverBriefing({ channel, dmChatId: cfg.pairedOwner.dmChatId, title: formatMorningBriefingTitle(todayKey, locale), text })
+    if (sent === null || sent === false) { throw new Error(`Channel "${channel}" transport is not connected.`) }
     return { ok: true }
   }
 
+  async deliverSharedScheduledBriefing(event: {
+    period: 'daily' | 'weekly'; dateKey: string; weekKey?: string; locale: 'en' | 'zh' | 'zh-Hant'; imMarkdown: string
+  }): Promise<void> {
+    if (this.disposed || !event.imMarkdown.trim()) { return }
+    await this.hydrateDeliveredState()
+    const config = await this.deps.readConfig().catch(() => this.activeConfig)
+    if (!config || this.disposed) { return }
+    const secrets = await this.deps.collectSecrets().catch(() => [] as string[])
+    await deliverSharedDesktopBriefingToChannels({
+      config, event, now: this.currentTime(), secrets,
+      deliveredDateByChannel: this.deliveredDateByChannel,
+      deliveredWeekByChannel: this.deliveredWeekByChannel,
+      isDisposed: () => this.disposed,
+      runChannelSerialized: (ch, task) => this.runChannelSerialized(ch, task),
+      deliverBriefing: (input) => this.deps.deliverBriefing(input),
+      onDailyDelivered: async (channel, dateKey) => {
+        this.deliveredDateByChannel.set(channel, dateKey); this.retryStateByChannel.delete(channel); await this.persistDeliveredState()
+      },
+      onWeeklyDelivered: async (channel, weekKey) => {
+        this.deliveredWeekByChannel.set(channel, weekKey); await this.deps.dateStore?.saveWeekly?.(this.deliveredWeekByChannel)
+      }
+    })
+  }
+
   private clearTimer(): void {
-    if (this.timer) {
-      clearTimeout(this.timer)
-      this.timer = null
-    }
+    if (this.timer) { clearTimeout(this.timer); this.timer = null }
   }
 
   private isTargetDueNow(
@@ -207,6 +225,7 @@ export class ImBridgeBriefingScheduler {
     }
     if (this.deps.dateStore) {
       await this.deps.dateStore.load(this.deliveredDateByChannel)
+      await this.deps.dateStore.loadWeekly?.(this.deliveredWeekByChannel)
       this.stateLoaded = true
       return
     }
@@ -273,23 +292,19 @@ export class ImBridgeBriefingScheduler {
         ) {
           continue
         }
-        const { todaySlotMs } = computeDailyBriefingSlot(now, target.briefingTime)
-        try {
-          const sent = await this.deps.deliverBriefing({ channel: target.channel, dmChatId: target.dmChatId, title, text })
-          if (sent !== null && sent !== false) {
-            this.deliveredDateByChannel.set(target.channel, todayKey)
-            this.retryStateByChannel.delete(target.channel)
-            await this.persistDeliveredState()
-          } else if (this.syncGen === gen) {
-            this.recordDeliveryFailure(target.channel, todayKey, todaySlotMs, now)
+        await this.runChannelSerialized(target.channel, async () => {
+          if (this.disposed || this.syncGen !== gen || this.deliveredDateByChannel.get(target.channel) === todayKey) { return }
+          const { todaySlotMs } = computeDailyBriefingSlot(now, target.briefingTime)
+          try {
+            const sent = await this.deps.deliverBriefing({ channel: target.channel, dmChatId: target.dmChatId, title, text })
+            if (sent !== null && sent !== false) {
+              this.deliveredDateByChannel.set(target.channel, todayKey); this.retryStateByChannel.delete(target.channel); await this.persistDeliveredState()
+            } else if (this.syncGen === gen) { this.recordDeliveryFailure(target.channel, todayKey, todaySlotMs, now) }
+          } catch (err) {
+            if (this.syncGen === gen) { this.recordDeliveryFailure(target.channel, todayKey, todaySlotMs, now) }
+            console.warn(`[im-bridge] daily briefing push failed (${target.channel}): ${scrubDirectToolText(err instanceof Error ? err.message : String(err), secrets)}`)
           }
-        } catch (err) {
-          if (this.syncGen === gen) {
-            this.recordDeliveryFailure(target.channel, todayKey, todaySlotMs, now)
-          }
-          const safeMsg = scrubDirectToolText(err instanceof Error ? err.message : String(err), secrets)
-          console.warn(`[im-bridge] daily briefing push failed (${target.channel}): ${safeMsg}`)
-        }
+        })
       }
     } finally {
       this.running = false

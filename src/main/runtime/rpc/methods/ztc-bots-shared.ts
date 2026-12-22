@@ -1,12 +1,24 @@
 // RPC methods for ~/.orca/bots/_shared (global shared instructions, defaults, memory, and topics).
 import { parseBotMemoryFacts } from '../../../../shared/bot-memory-lines'
+import { runKeyedSerializedOperation } from '../../../../shared/concurrency/keyed-serialized-operations'
 import {
   ZtcSharedGetParams,
+  ZtcSharedMemoryConsolidateParams,
+  ZtcSharedMemoryStatusParams,
   ZtcSharedSaveSoulParams
 } from '../../../../shared/ztc-bots/ztc-shared-bot-contract'
 import { ZtcSharedSaveDefaultsParams } from '../../../../shared/ztc-bots/ztc-shared-defaults-schema'
 import { hashMemoryFactText } from '../../../bots/pelago-artifacts/pelago-artifacts-rows'
-import { authorizePelagoGovernance } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
+import {
+  getCombatMemoryConsolidationStatus,
+  runCombatMemoryConsolidation
+} from '../../../bots/pelago-org/pelago-combat-memory-consolidator'
+import { resolveHostDigestLocale } from '../../../bots/pelago-org/pelago-operating-digest-labels'
+import {
+  authorizePelagoGovernance,
+  isLocalHumanCliCaller,
+  resolveCallerBotFromRpc
+} from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import {
   readZtcSharedSnapshot,
   writeZtcSharedSoul
@@ -18,9 +30,31 @@ import {
   readZtcSharedDefaults,
   writeZtcSharedDefaults
 } from '../../../bots/ztc-shared/ztc-shared-defaults-and-skills'
-import { defineMethod } from '../core'
+import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
 import { ZTC_BOTS_SHARED_MEMORY_METHODS } from './ztc-bots-shared-memory'
 import { ZTC_BOTS_SHARED_TOPIC_METHODS } from './ztc-bots-shared-topics'
+
+const sharedDefaultsQueues = new Map<string, Promise<void>>()
+
+function requireLocalDesktopMemoryOwner(context: RpcContext): void {
+  if (
+    !context.caller ||
+    context.plugin ||
+    context.pairedDeviceId ||
+    context.caller.kind === 'paired-device' ||
+    (context.callerScope && context.callerScope.kind !== 'owner')
+  ) {
+    throw new InvalidArgumentError(
+      'Combat memory consolidation must be accessed directly from the local desktop host.'
+    )
+  }
+  const resolved = resolveCallerBotFromRpc(context, {})
+  if (resolved.isAgent && !isLocalHumanCliCaller(context, {}, resolved)) {
+    throw new InvalidArgumentError(
+      'Only the desktop owner or local CLI can access company combat memory consolidation.'
+    )
+  }
+}
 
 export const ZTC_BOTS_SHARED_METHODS = [
   defineMethod({
@@ -63,46 +97,61 @@ export const ZTC_BOTS_SHARED_METHODS = [
     permission: 'workspace',
     params: ZtcSharedSaveDefaultsParams,
     handler: async (params, context) => {
-      const before = await readZtcSharedDefaults()
-      const touchesPrivilegePolicy = defaultsPatchTouchesPrivilegePolicy(before, params.defaults)
-      const gate = await authorizePelagoGovernance(context, params, {
-        action: 'shared_defaults.set',
-        touchesPrivilegePolicy
+      return runKeyedSerializedOperation(sharedDefaultsQueues, 'shared-defaults', async () => {
+        const before = await readZtcSharedDefaults()
+        const touchesPrivilegePolicy = defaultsPatchTouchesPrivilegePolicy(before, params.defaults)
+        if (
+          touchesPrivilegePolicy &&
+          (context.callerScope?.kind === 'mobile' ||
+            (context.callerScope?.kind === 'runtime-paired' && context.callerScope.browser === true) ||
+            ((params.defaults.combatMemoryAutoEnabled !== undefined ||
+              params.defaults.combatMemoryDaytimeCatchup !== undefined) &&
+              (context.pairedDeviceId !== undefined || context.caller?.kind === 'paired-device')))
+        ) {
+          throw new InvalidArgumentError(
+            'Privilege, schedule, and memory policy defaults must be updated from the desktop owner.'
+          )
+        }
+        const gate = await authorizePelagoGovernance(context, params, {
+          action: 'shared_defaults.set',
+          touchesPrivilegePolicy
+        })
+        if (gate.verdict === 'propose') {
+          const proposal = await context.runtime.pelagoOrg.createProposal({
+            actorBotId: gate.actorBot.id,
+            actorBotName: gate.actorBot.name,
+            authorizedByBotId: gate.authorizedByBotId,
+            delegationId: gate.delegationId,
+            action: 'shared_defaults.set',
+            targetId: '_shared/defaults.json',
+            summary: 'Update shared global bot defaults',
+            reason: params.reason ?? null,
+            payloadJson: JSON.stringify({ defaults: params.defaults })
+          })
+          return { defaults: before, pendingApproval: true, proposal }
+        }
+        const next = await writeZtcSharedDefaults(
+          mergeZtcSharedDefaultsPatch(before, params.defaults)
+        )
+        context.runtime.pelagoDesktopBriefing?.syncFromDefaults()
+        context.runtime.notifyBotsChanged({ kinds: ['settings'] })
+        if (gate.actorKind === 'bot') {
+          await context.runtime.pelagoOrg.recordAudit({
+            actorKind: 'bot',
+            actorBotId: gate.actorBot.id,
+            actorBotName: gate.actorBot.name,
+            authorizedByBotId: gate.authorizedByBotId,
+            delegationId: gate.delegationId,
+            action: 'shared_defaults.set',
+            targetId: '_shared/defaults.json',
+            summary: 'Updated shared global bot defaults',
+            reason: params.reason ?? null,
+            beforeJson: JSON.stringify({ defaults: before }),
+            afterJson: JSON.stringify({ defaults: next })
+          })
+        }
+        return { defaults: next }
       })
-      if (gate.verdict === 'propose') {
-        const proposal = await context.runtime.pelagoOrg.createProposal({
-          actorBotId: gate.actorBot.id,
-          actorBotName: gate.actorBot.name,
-          authorizedByBotId: gate.authorizedByBotId,
-          delegationId: gate.delegationId,
-          action: 'shared_defaults.set',
-          targetId: '_shared/defaults.json',
-          summary: 'Update shared global bot defaults',
-          reason: params.reason ?? null,
-          payloadJson: JSON.stringify({ defaults: params.defaults })
-        })
-        return { defaults: before, pendingApproval: true, proposal }
-      }
-      const next = await writeZtcSharedDefaults(
-        mergeZtcSharedDefaultsPatch(before, params.defaults)
-      )
-      context.runtime.notifyBotsChanged({ kinds: ['settings'] })
-      if (gate.actorKind === 'bot') {
-        await context.runtime.pelagoOrg.recordAudit({
-          actorKind: 'bot',
-          actorBotId: gate.actorBot.id,
-          actorBotName: gate.actorBot.name,
-          authorizedByBotId: gate.authorizedByBotId,
-          delegationId: gate.delegationId,
-          action: 'shared_defaults.set',
-          targetId: '_shared/defaults.json',
-          summary: 'Updated shared global bot defaults',
-          reason: params.reason ?? null,
-          beforeJson: JSON.stringify({ defaults: before }),
-          afterJson: JSON.stringify({ defaults: next })
-        })
-      }
-      return { defaults: next }
     }
   }),
   defineMethod({
@@ -156,5 +205,30 @@ export const ZTC_BOTS_SHARED_METHODS = [
     }
   }),
   ...ZTC_BOTS_SHARED_MEMORY_METHODS,
+  defineMethod({
+    name: 'bots.shared.memory.consolidate',
+    permission: 'workspace',
+    params: ZtcSharedMemoryConsolidateParams,
+    handler: async (params, context) => {
+      requireLocalDesktopMemoryOwner(context)
+      const locale = params.locale ?? resolveHostDigestLocale(context.runtime)
+      const lookbackMs =
+        typeof params.lookbackHours === 'number' ? params.lookbackHours * 60 * 60 * 1000 : undefined
+      return runCombatMemoryConsolidation(context.runtime, {
+        mode: 'manual',
+        ...(lookbackMs ? { lookbackMs } : {}),
+        locale
+      })
+    }
+  }),
+  defineMethod({
+    name: 'bots.shared.memory.status',
+    permission: 'workspace',
+    params: ZtcSharedMemoryStatusParams,
+    handler: async (_params, context) => {
+      requireLocalDesktopMemoryOwner(context)
+      return getCombatMemoryConsolidationStatus()
+    }
+  }),
   ...ZTC_BOTS_SHARED_TOPIC_METHODS
 ] as const

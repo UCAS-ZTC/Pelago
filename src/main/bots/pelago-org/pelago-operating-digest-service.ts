@@ -9,6 +9,10 @@ import type {
   PelagoDigestGenerateResponse,
   PelagoDigestLocale
 } from '../../../shared/ztc-bots/pelago-operating-digest-rpc'
+import {
+  formatLocalCalendarDateKey,
+  formatLocalIsoWeekKey
+} from '../../../shared/ztc-bots/pelago-operating-digest-schedule'
 import type { PelagoOperatingDigestMode } from '../../../shared/ztc-bots/ztc-shared-defaults-schema'
 import { ZTC_CARD_SHARED_OWNER_ID } from '../../../shared/ztc-cards/ztc-card-types'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
@@ -45,8 +49,18 @@ const inFlightSynthesisByRuntime = new WeakMap<
   OrcaRuntimeService,
   Map<string, Promise<CoreDigestSynthesis>>
 >()
+const recentSynthesisByRuntime = new WeakMap<
+  OrcaRuntimeService,
+  Map<string, { storedAt: number; core: CoreDigestSynthesis }>
+>()
 const activeAiCountByRuntime = new WeakMap<OrcaRuntimeService, number>()
 const MAX_CONCURRENT_AI_DIGESTS = 2
+export const DIGEST_SCHEDULED_REUSE_TTL_MS = 20 * 60_000
+
+/** Drops cached recent syntheses (call after settings/policy/org mutations so scheduled runs reflect changes). */
+export function invalidateRecentOperatingDigests(runtime: OrcaRuntimeService): void {
+  recentSynthesisByRuntime.delete(runtime)
+}
 
 export type GenerateHostOperatingDigestOptions = {
   period?: PelagoDigestPeriod
@@ -55,6 +69,8 @@ export type GenerateHostOperatingDigestOptions = {
   pinned?: boolean
   preserveSpan?: boolean
   upsertCard?: boolean
+  /** Reuses a freshly synthesized non-fallback digest within this window (e.g., Desktop + IM dedup). */
+  reuseRecentMs?: number
   now?: number
 }
 
@@ -166,28 +182,35 @@ export async function generatePelagoOperatingDigestOnHost(
   const modeRequested: PelagoOperatingDigestMode =
     options.mode ?? sharedDefaults?.operatingDigestMode ?? 'ai'
 
-  let map = inFlightSynthesisByRuntime.get(runtime)
-  if (!map) {
-    map = new Map()
-    inFlightSynthesisByRuntime.set(runtime, map)
-  }
-  const key = `${period}:${modeRequested}:${locale}`
-  let synthesisPromise = map.get(key)
-  if (!synthesisPromise) {
-    synthesisPromise = computeCoreDigestSynthesis(
-      runtime,
-      period,
-      modeRequested,
-      locale,
-      now
-    ).finally(() => {
-      if (map?.get(key) === synthesisPromise) {
-        map.delete(key)
+  const periodBucketKey =
+    period === 'weekly' ? formatLocalIsoWeekKey(now) : formatLocalCalendarDateKey(now)
+  const key = `${period}:${modeRequested}:${locale}:${periodBucketKey}`
+  let recentMap = recentSynthesisByRuntime.get(runtime)
+  const reuseWindow = options.reuseRecentMs ?? 0
+  const recentHit = reuseWindow > 0 ? recentMap?.get(key) : undefined
+  let core: CoreDigestSynthesis
+  if (recentHit && now >= recentHit.storedAt && now - recentHit.storedAt <= reuseWindow) {
+    core = recentHit.core
+  } else {
+    let map = inFlightSynthesisByRuntime.get(runtime)
+    if (!map) { map = new Map(); inFlightSynthesisByRuntime.set(runtime, map) }
+    let synthesisPromise = map.get(key)
+    if (!synthesisPromise) {
+      synthesisPromise = computeCoreDigestSynthesis(runtime, period, modeRequested, locale, now).finally(() => {
+        if (map?.get(key) === synthesisPromise) { map.delete(key) }
+      })
+      map.set(key, synthesisPromise)
+    }
+    core = await synthesisPromise
+    if (core.modeUsed === core.modeRequested && !core.snapshot.degraded) {
+      if (!recentMap) { recentMap = new Map(); recentSynthesisByRuntime.set(runtime, recentMap) }
+      recentMap.set(key, { storedAt: now, core })
+      if (recentMap.size > 12) {
+        const oldest = recentMap.keys().next().value
+        if (oldest !== undefined) { recentMap.delete(oldest) }
       }
-    })
-    map.set(key, synthesisPromise)
+    }
   }
-  const core = await synthesisPromise
   const { snapshot, modeUsed, fallbackReason, aiNarrative, authorBotId, authorName, modelLabel } =
     core
   const labels = getLocalizedHostDigestLabels(locale)

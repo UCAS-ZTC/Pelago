@@ -14,6 +14,8 @@ import {
 export type ImBridgeBriefingDateStore = {
   load: (out: Map<ImBridgeChannelId, string>) => Promise<void>
   save: (delivered: ReadonlyMap<ImBridgeChannelId, string>) => Promise<void>
+  loadWeekly?: (out: Map<ImBridgeChannelId, string>) => Promise<void>
+  saveWeekly?: (delivered: ReadonlyMap<ImBridgeChannelId, string>) => Promise<void>
 }
 
 function isValidCallbackEntry(x: unknown, now: number): boolean {
@@ -149,6 +151,21 @@ export function createSqliteBriefingDateStore(
       for (const [ch, dateKey] of delivered.entries()) {
         if (/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) {
           await db.setKv(`briefing_date:${ch}`, dateKey).catch(() => undefined)
+        }
+      }
+    },
+    loadWeekly: async (out) => {
+      for (const ch of ['feishu', 'telegram'] as const) {
+        const val = await db.getKv(`briefing_week:${ch}`)
+        if (val && /^\d{4}-W\d{2}$/.test(val)) {
+          out.set(ch, val)
+        }
+      }
+    },
+    saveWeekly: async (delivered) => {
+      for (const [ch, weekKey] of delivered.entries()) {
+        if (/^\d{4}-W\d{2}$/.test(weekKey)) {
+          await db.setKv(`briefing_week:${ch}`, weekKey).catch(() => undefined)
         }
       }
     }

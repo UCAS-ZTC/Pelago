@@ -11,7 +11,15 @@ export type PelagoBotLanguage = 'zh' | 'zh-Hant' | 'en'
 
 let deployStarterRoles = true
 let deployStarterPipelines = true
+let enableDailyBriefingOnLaunch = true
+let runFirstStarterOnLaunch = false
 const listeners = new Set<() => void>()
+
+const notifyOptions = () => {
+  for (const listener of listeners) {
+    listener()
+  }
+}
 
 export function getPelagoBlueprintStarterRoles(): boolean {
   return deployStarterRoles
@@ -22,9 +30,7 @@ export function setPelagoBlueprintStarterRoles(next: boolean): void {
     return
   }
   deployStarterRoles = next
-  for (const listener of listeners) {
-    listener()
-  }
+  notifyOptions()
 }
 
 export function getPelagoBlueprintStarterPipelines(): boolean {
@@ -36,9 +42,40 @@ export function setPelagoBlueprintStarterPipelines(next: boolean): void {
     return
   }
   deployStarterPipelines = next
-  for (const listener of listeners) {
-    listener()
+  notifyOptions()
+}
+
+export function getPelagoWelcomeEnableDailyBriefing(): boolean {
+  return enableDailyBriefingOnLaunch
+}
+
+export function setPelagoWelcomeEnableDailyBriefing(next: boolean): void {
+  if (enableDailyBriefingOnLaunch === next) {
+    return
   }
+  enableDailyBriefingOnLaunch = next
+  notifyOptions()
+}
+
+export function getPelagoWelcomeRunFirstStarter(): boolean {
+  return runFirstStarterOnLaunch
+}
+
+export function setPelagoWelcomeRunFirstStarter(next: boolean): void {
+  if (runFirstStarterOnLaunch === next) {
+    return
+  }
+  runFirstStarterOnLaunch = next
+  notifyOptions()
+}
+
+export function resetPelagoWelcomeActivationOptions(): void {
+  if (enableDailyBriefingOnLaunch === true && runFirstStarterOnLaunch === false) {
+    return
+  }
+  enableDailyBriefingOnLaunch = true
+  runFirstStarterOnLaunch = false
+  notifyOptions()
 }
 
 function subscribeStarterRoles(listener: () => void): () => void {
@@ -54,6 +91,14 @@ export function usePelagoBlueprintStarterRoles(): boolean {
 
 export function usePelagoBlueprintStarterPipelines(): boolean {
   return useSyncExternalStore(subscribeStarterRoles, getPelagoBlueprintStarterPipelines, () => true)
+}
+
+export function usePelagoWelcomeEnableDailyBriefing(): boolean {
+  return useSyncExternalStore(subscribeStarterRoles, getPelagoWelcomeEnableDailyBriefing, () => true)
+}
+
+export function usePelagoWelcomeRunFirstStarter(): boolean {
+  return useSyncExternalStore(subscribeStarterRoles, getPelagoWelcomeRunFirstStarter, () => false)
 }
 
 /** Resolves the botLanguage (`zh` | `zh-Hant` | `en`) matching the active Pelago UI language. */

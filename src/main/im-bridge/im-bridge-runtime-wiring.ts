@@ -5,8 +5,14 @@ import type { PelagoDigestLocale } from '../../shared/ztc-bots/pelago-operating-
 import { runtimeBotChats } from '../bots/bot-chat-session'
 import { botOfSessionOrPersona } from '../bots/bot-session-tabs'
 import { requireStructuredHost } from '../bots/bot-structured-host'
-import { normalizeHostDigestLocale } from '../bots/pelago-org/pelago-operating-digest-labels'
-import { generatePelagoOperatingDigestOnHost } from '../bots/pelago-org/pelago-operating-digest-service'
+import {
+  normalizeHostDigestLocale,
+  resolveHostDigestLocale
+} from '../bots/pelago-org/pelago-operating-digest-labels'
+import {
+  DIGEST_SCHEDULED_REUSE_TTL_MS,
+  generatePelagoOperatingDigestOnHost
+} from '../bots/pelago-org/pelago-operating-digest-service'
 import { decideAndApplyPelagoProposal } from '../bots/pelago-org/pelago-proposal-decision'
 import { getMainSystemLocale, mainI18n } from '../i18n/main-i18n'
 import { sanitizeImInlineText } from './im-bridge-command-format'
@@ -44,12 +50,13 @@ export function resolveRuntimeDigestLocale(runtime: OrcaRuntimeService): PelagoD
       runtime as unknown as { store?: { getSettings?: () => { uiLanguage?: string } } }
     ).store?.getSettings?.()
     const raw = settings?.uiLanguage
-    if (!raw || raw === 'system') {
-      return normalizeHostDigestLocale(mainI18n.language || getMainSystemLocale())
+    if (raw && raw !== 'system') {
+      return normalizeHostDigestLocale(raw)
     }
-    return normalizeHostDigestLocale(raw)
+    const i18nLang = mainI18n.language || getMainSystemLocale()
+    return i18nLang ? normalizeHostDigestLocale(i18nLang) : resolveHostDigestLocale(runtime)
   } catch {
-    return normalizeHostDigestLocale(mainI18n.language || getMainSystemLocale())
+    return resolveHostDigestLocale(runtime)
   }
 }
 
@@ -274,6 +281,7 @@ export function createRuntimeImBridgeBriefingScheduler(args: {
           period,
           locale: resolveRuntimeDigestLocale(rt),
           upsertCard: true,
+          reuseRecentMs: DIGEST_SCHEDULED_REUSE_TTL_MS,
           now
         }),
         args.collectSecrets().catch(() => [])

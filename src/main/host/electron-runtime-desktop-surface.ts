@@ -17,6 +17,14 @@ import {
 export const electronRuntimeDesktopSurface: RuntimeDesktopSurface = {
   translateNotification: translateMain,
   isAwayForMobileNotifications: () => readDesktopAwayState(powerMonitor),
+  getSystemIdleTimeSeconds: () => {
+    try {
+      const secs = powerMonitor.getSystemIdleTime()
+      return typeof secs === 'number' && Number.isFinite(secs) && secs >= 0 ? secs : null
+    } catch {
+      return null
+    }
+  },
   showNotification: ({ title, body, sound }) => {
     if (!Notification.isSupported()) {
       return false

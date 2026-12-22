@@ -103,6 +103,9 @@ export const PELAGO_ORG_METHODS = [
         defaultDelegationTimeoutMinutes: defaults.defaultDelegationTimeoutMinutes,
         chiefGroupTriage: defaults.chiefGroupTriage,
         operatingDigestMode: defaults.operatingDigestMode,
+        operatingDigestSchedule: defaults.operatingDigestSchedule,
+        combatMemoryAutoEnabled: defaults.combatMemoryAutoEnabled,
+        combatMemoryDaytimeCatchup: defaults.combatMemoryDaytimeCatchup,
         pendingProposals: sanitizedProposals,
         recentAudits: sanitizedAudits,
         delegations

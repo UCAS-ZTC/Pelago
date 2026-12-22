@@ -27,21 +27,28 @@ import { useTranslate } from '@/i18n/use-translate'
 import { usePelagoOrgTerminology } from '@/components/pelago-org/pelago-org-display'
 import type { PelagoDigestPeriod } from '../../../../shared/ztc-bots/pelago-operating-digest'
 import type { PelagoOrgTerminology } from '../../../../shared/ztc-bots/pelago-org-terminology'
-import type { PelagoOperatingDigestMode } from '../../../../shared/ztc-bots/ztc-shared-defaults-schema'
+import type {
+  PelagoOperatingDigestMode,
+  PelagoOperatingDigestSchedule
+} from '../../../../shared/ztc-bots/ztc-shared-defaults-schema'
 
 export function PelagoBriefingDigestMenu({
   busy,
   offline,
   digestMode = 'ai',
+  digestSchedule,
   savingMode = false,
   onSetDigestMode,
+  onOpenSchedule,
   onGenerate
 }: {
   busy: boolean
   offline: boolean
   digestMode?: PelagoOperatingDigestMode
+  digestSchedule?: PelagoOperatingDigestSchedule
   savingMode?: boolean
   onSetDigestMode?: (mode: PelagoOperatingDigestMode) => void
+  onOpenSchedule?: () => void
   onGenerate: (
     period: PelagoDigestPeriod,
     pin: boolean,
@@ -52,6 +59,11 @@ export function PelagoBriefingDigestMenu({
   const t = useTranslate()
   const [pinOnGenerate, setPinOnGenerate] = useState(true)
   const [pinTouched, setPinTouched] = useState(false)
+  const scheduleBadge = digestSchedule?.dailyEnabled
+    ? digestSchedule.dailyTime
+    : digestSchedule?.weeklyEnabled
+      ? t('pelago.digest.schedule.weeklyShort', 'Weekly')
+      : null
 
   return (
     <DropdownMenu modal={false}>
@@ -71,6 +83,14 @@ export function PelagoBriefingDigestMenu({
             <FileBarChart2 className="size-3.5" aria-hidden />
           )}
           <span>{t('pelago.digest.generateMenu', 'Digest')}</span>
+          {scheduleBadge ? (
+            <span
+              data-pelago-digest-schedule-pill=""
+              className="rounded bg-primary/12 px-1 py-0.5 font-mono text-3xs font-medium text-primary"
+            >
+              {scheduleBadge}
+            </span>
+          ) : null}
           <ChevronDown className="size-3 opacity-65" aria-hidden />
         </Button>
       </DropdownMenuTrigger>
@@ -143,6 +163,19 @@ export function PelagoBriefingDigestMenu({
         >
           <span>{t('pelago.digest.pinGenerated', 'Pin generated digest')}</span>
         </DropdownMenuCheckboxItem>
+        {onOpenSchedule ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              disabled={offline}
+              data-pelago-digest-open-schedule=""
+              onSelect={onOpenSchedule}
+            >
+              <CalendarClock className="size-3.5 text-primary" aria-hidden />
+              <span>{t('pelago.digest.schedule.menuItem', 'Scheduled briefings…')}</span>
+            </DropdownMenuItem>
+          </>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   )
@@ -265,7 +298,7 @@ export function PelagoDigestCardFooter({
           })}
         </span>
       </Button>
-      <Button type="button" size="xs" variant="ghost" onClick={onScheduleRoutine}>
+      <Button type="button" size="xs" variant="ghost" disabled={offline} onClick={onScheduleRoutine}>
         <CalendarClock className="size-3" aria-hidden />
         <span>{scheduleLabel}</span>
       </Button>

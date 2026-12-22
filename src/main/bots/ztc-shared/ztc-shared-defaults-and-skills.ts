@@ -18,6 +18,10 @@ import {
 import { findChiefBot } from '../../../shared/ztc-bots/pelago-org-tree'
 import { ZTC_SHARED_DEFAULTS_FILE } from '../../../shared/ztc-bots/ztc-shared-bot-contract'
 import {
+  normalizeOperatingDigestSchedule,
+  sameOperatingDigestSchedule
+} from '../../../shared/ztc-bots/pelago-operating-digest-schedule'
+import {
   type DEFAULT_ZTC_SHARED_BOT_DEFAULTS,
   ZtcSharedBotDefaultsSchema,
   type ZtcSharedBotDefaults
@@ -101,6 +105,9 @@ export function normalizeZtcSharedDefaults(
       raw?.defaultDelegationTimeoutMinutes ?? PELAGO_DEFAULT_DELEGATION_TIMEOUT_MINUTES,
     chiefGroupTriage: raw?.chiefGroupTriage !== false,
     operatingDigestMode: raw?.operatingDigestMode === 'zero_token' ? 'zero_token' : 'ai',
+    operatingDigestSchedule: normalizeOperatingDigestSchedule(raw?.operatingDigestSchedule),
+    combatMemoryAutoEnabled: raw?.combatMemoryAutoEnabled !== false,
+    combatMemoryDaytimeCatchup: raw?.combatMemoryDaytimeCatchup !== false,
     orgTerminology: normalizeOrgTerminology(raw?.orgTerminology)
   }
 }
@@ -146,17 +153,22 @@ export function defaultsPatchTouchesPrivilegePolicy(
     (patch.linkAllLocalProjects !== undefined &&
       patch.linkAllLocalProjects !== before.linkAllLocalProjects) ||
     (patch.operatingDigestMode !== undefined &&
-      patch.operatingDigestMode !== before.operatingDigestMode)
+      patch.operatingDigestMode !== before.operatingDigestMode) ||
+    (patch.operatingDigestSchedule !== undefined &&
+      !sameOperatingDigestSchedule(
+        normalizeOperatingDigestSchedule({ ...before.operatingDigestSchedule, ...patch.operatingDigestSchedule }),
+        before.operatingDigestSchedule
+      )) ||
+    (patch.combatMemoryAutoEnabled !== undefined &&
+      patch.combatMemoryAutoEnabled !== before.combatMemoryAutoEnabled) ||
+    (patch.combatMemoryDaytimeCatchup !== undefined &&
+      patch.combatMemoryDaytimeCatchup !== before.combatMemoryDaytimeCatchup)
   )
 }
 
 export function mergeZtcSharedDefaultsPatch(
   before: typeof DEFAULT_ZTC_SHARED_BOT_DEFAULTS,
-  patch: Partial<
-    Omit<ZtcSharedBotDefaults, 'orgTerminology'> & {
-      orgTerminology?: PelagoOrgTerminologyInput
-    }
-  >
+  patch: Partial<Omit<ZtcSharedBotDefaults, 'orgTerminology'> & { orgTerminology?: PelagoOrgTerminologyInput }>
 ): Omit<ZtcSharedBotDefaults, 'orgTerminology'> & {
   orgTerminology?: ZtcSharedBotDefaults['orgTerminology'] | PelagoOrgTerminologyInput
 } {
@@ -165,22 +177,27 @@ export function mergeZtcSharedDefaultsPatch(
       ? { ...before.orgTerminology, ...patch.orgTerminology }
       : patch.orgTerminology
     : before.orgTerminology
-  return { ...before, ...patch, orgTerminology }
+  const operatingDigestSchedule = patch.operatingDigestSchedule
+    ? normalizeOperatingDigestSchedule({ ...before.operatingDigestSchedule, ...patch.operatingDigestSchedule })
+    : before.operatingDigestSchedule
+  return { ...before, ...patch, operatingDigestSchedule, orgTerminology }
 }
 
 export async function writeZtcSharedDefaults(
   next: Omit<ZtcSharedBotDefaults, 'orgTerminology'> & {
     orgTerminology?: ZtcSharedBotDefaults['orgTerminology'] | PelagoOrgTerminologyInput
   },
-  fs: Pick<BotHomeFilesystem, 'makeDirectory' | 'writeText'> = localBotHomeFilesystem,
+  fs: Pick<BotHomeFilesystem, 'makeDirectory' | 'writeText'> &
+    Partial<Pick<BotHomeFilesystem, 'replaceBytes'>> = localBotHomeFilesystem,
   botsRoot: string = botsRootFolder()
 ): Promise<typeof DEFAULT_ZTC_SHARED_BOT_DEFAULTS> {
   const folder = await ensureZtcSharedBotFolder(fs, botsRoot)
   const normalized = normalizeZtcSharedDefaults(next)
-  await fs.writeText(
-    join(folder, ZTC_SHARED_DEFAULTS_FILE),
-    `${JSON.stringify(normalized, null, 2)}\n`
-  )
+  const target = join(folder, ZTC_SHARED_DEFAULTS_FILE)
+  const payload = `${JSON.stringify(normalized, null, 2)}\n`
+  await (typeof fs.replaceBytes === 'function'
+    ? fs.replaceBytes(target, Buffer.from(payload, 'utf8'))
+    : fs.writeText(target, payload))
   return normalized
 }
 

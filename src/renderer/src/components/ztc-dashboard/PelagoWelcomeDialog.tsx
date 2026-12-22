@@ -29,6 +29,7 @@ import {
   filterWelcomeInstalledAgents,
   resolveWelcomeDefaultBotAgent
 } from './pelago-welcome-default-agent'
+import { resetPelagoWelcomeActivationOptions } from './pelago-welcome-starter-options'
 import {
   getRepoExecutionHostId,
   toRuntimeExecutionHostId
@@ -100,12 +101,6 @@ export function PelagoWelcomeDialog({
   const experienceMode = usePelagoExperienceMode()
   const suspendingForChildRef = useRef(false)
 
-  useEffect(() => {
-    if (open) {
-      suspendingForChildRef.current = false
-    }
-  }, [open])
-
   const liveHosts = useLiveBotHosts()
   const localHost = ownBotHost()
   const fallbackHost =
@@ -117,6 +112,14 @@ export function PelagoWelcomeDialog({
       ? toRuntimeExecutionHostId(target.environmentId)
       : fallbackHost.hostId
   const resolvedTarget: ZtcCardsRuntimeTarget = target ?? fallbackHost.target
+
+  useEffect(() => {
+    if (open) {
+      suspendingForChildRef.current = false
+    } else if (!suspendingForChildRef.current) {
+      resetPelagoWelcomeActivationOptions()
+    }
+  }, [open, resolvedHostId])
 
   const [themeBaseline, setThemeBaseline] = useState<{
     sessionOpen: boolean
@@ -330,6 +333,9 @@ export function PelagoWelcomeDialog({
             onSelectMode={(next) => setPelagoExperienceMode(next)}
             themeLabel={themeLabel}
             blueprintLabel={blueprintLabel}
+            selectedBlueprintId={selectedBlueprint?.id ?? null}
+            hasReadyFabric={hasReadyFabric !== false}
+            hostId={resolvedHostId}
             terminologyLabel={terminologyLabel}
             chiefLabel={previewTerms.chiefLabel}
             bots={hostBots}

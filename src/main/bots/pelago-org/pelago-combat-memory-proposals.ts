@@ -20,7 +20,7 @@ const REJECTED_COOLDOWN_MS = 30 * 24 * 60 * 60 * 1000
 export async function persistDedupedCombatMemoryProposals(input: {
   runtime: OrcaRuntimeService
   now: number
-  mode: 'manual' | 'nightly'
+  mode: 'manual' | 'nightly' | 'daytime_catchup'
   authorBot: Bot | null
   candidates: readonly CombatMemoryCandidate[]
   sharedMemoryText: string
@@ -134,7 +134,7 @@ export async function persistDedupedCombatMemoryProposals(input: {
             source: 'combat_memory_consolidation'
           })
         },
-        { silentImPush: mode === 'nightly' }
+        { silentImPush: mode !== 'manual' }
       )
       createdProposals.push(proposal)
       continue
@@ -160,7 +160,7 @@ export async function persistDedupedCombatMemoryProposals(input: {
           source: 'combat_memory_consolidation'
         })
       },
-      { silentImPush: mode === 'nightly' }
+      { silentImPush: mode !== 'manual' }
     )
     createdProposals.push(proposal)
   }

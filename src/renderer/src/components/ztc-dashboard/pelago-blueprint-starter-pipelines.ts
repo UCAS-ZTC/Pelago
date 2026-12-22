@@ -16,6 +16,8 @@ export type BlueprintStarterPipelineSpec = {
   defaultInputKey: string
   defaultInputValueKey: string
   defaultInputValueFallback: string
+  /** Bind the host's primary local repository/workspace as `defaultWorktreeId` when deploying. */
+  bindWorkspace?: boolean
   schedule?: PelagoPipelineSchedule
   steps: readonly {
     id: string
@@ -144,6 +146,7 @@ export const BLUEPRINT_STARTER_PIPELINES: Record<
       cardTitleKey: 'pelago.blueprints.pipelines.studioHealth.cardTitle',
       cardTitleFallback: 'Release Readiness & Risk Review',
       tags: ['blueprint', 'engineering', 'indie-studio'],
+      bindWorkspace: true,
       defaultInputKey: 'scope',
       defaultInputValueKey: 'pelago.blueprints.pipelines.studioHealth.defaultScope',
       defaultInputValueFallback:

@@ -19,6 +19,54 @@ import { PELAGO_WEB_ACCESS_MAX_DOMAINS } from './pelago-web-access-policy'
 export const PELAGO_OPERATING_DIGEST_MODES = ['ai', 'zero_token'] as const
 export type PelagoOperatingDigestMode = (typeof PELAGO_OPERATING_DIGEST_MODES)[number]
 
+const BRIEFING_TIME_HHMM_RE = /^([01]\d|2[0-3]):[0-5]\d$/
+
+export const PelagoOperatingDigestScheduleSchema = lazyZodSchema(() =>
+  z.object({
+    dailyEnabled: z.boolean().optional().catch(undefined),
+    dailyTime: z.string().regex(BRIEFING_TIME_HHMM_RE).optional().catch(undefined),
+    weeklyEnabled: z.boolean().optional().catch(undefined),
+    weeklyDay: z.number().int().min(0).max(6).optional().catch(undefined),
+    weeklyTime: z.string().regex(BRIEFING_TIME_HHMM_RE).optional().catch(undefined),
+    catchUpMissed: z.boolean().optional().catch(undefined),
+    pinGenerated: z.boolean().optional().catch(undefined)
+  })
+)
+
+export const PelagoOperatingDigestScheduleInputSchema = lazyZodSchema(() =>
+  z.strictObject({
+    dailyEnabled: z.boolean().optional(),
+    dailyTime: z.string().regex(BRIEFING_TIME_HHMM_RE).optional(),
+    weeklyEnabled: z.boolean().optional(),
+    weeklyDay: z.number().int().min(0).max(6).optional(),
+    weeklyTime: z.string().regex(BRIEFING_TIME_HHMM_RE).optional(),
+    catchUpMissed: z.boolean().optional(),
+    pinGenerated: z.boolean().optional()
+  })
+)
+
+export type PelagoOperatingDigestSchedule = {
+  dailyEnabled: boolean
+  dailyTime: string
+  weeklyEnabled: boolean
+  weeklyDay: number
+  weeklyTime: string
+  catchUpMissed: boolean
+  pinGenerated: boolean
+}
+
+export type PelagoOperatingDigestScheduleInput = Partial<PelagoOperatingDigestSchedule>
+
+export const DEFAULT_PELAGO_OPERATING_DIGEST_SCHEDULE: PelagoOperatingDigestSchedule = {
+  dailyEnabled: false,
+  dailyTime: '09:00',
+  weeklyEnabled: false,
+  weeklyDay: 1,
+  weeklyTime: '09:00',
+  catchUpMissed: true,
+  pinGenerated: true
+}
+
 export const ZtcSharedBotDefaultsSchema = lazyZodSchema(() =>
   z.object({
     defaultAgent: z.enum(BOT_AGENTS).nullable().optional().catch(undefined),
@@ -54,6 +102,9 @@ export const ZtcSharedBotDefaultsSchema = lazyZodSchema(() =>
     defaultDelegationTimeoutMinutes: z.number().int().min(1).max(1440).optional().catch(undefined),
     chiefGroupTriage: z.boolean().optional().catch(undefined),
     operatingDigestMode: z.enum(PELAGO_OPERATING_DIGEST_MODES).optional().catch(undefined),
+    operatingDigestSchedule: PelagoOperatingDigestScheduleSchema.optional().catch(undefined),
+    combatMemoryAutoEnabled: z.boolean().optional().catch(undefined),
+    combatMemoryDaytimeCatchup: z.boolean().optional().catch(undefined),
     orgTerminology: PelagoOrgTerminologySchema.optional().catch(undefined)
   })
 )
@@ -77,9 +128,12 @@ export const DEFAULT_ZTC_SHARED_BOT_DEFAULTS: Required<
     | 'defaultDelegationTimeoutMinutes'
     | 'chiefGroupTriage'
     | 'operatingDigestMode'
+    | 'combatMemoryAutoEnabled'
+    | 'combatMemoryDaytimeCatchup'
   >
 > &
   Pick<ZtcSharedBotDefaults, 'defaultAgent' | 'defaultPermissionMode' | 'defaultSkillProjects'> & {
+    operatingDigestSchedule: PelagoOperatingDigestSchedule
     orgTerminology: PelagoOrgTerminology
   } = {
   defaultAgent: null,
@@ -99,6 +153,9 @@ export const DEFAULT_ZTC_SHARED_BOT_DEFAULTS: Required<
   defaultDelegationTimeoutMinutes: PELAGO_DEFAULT_DELEGATION_TIMEOUT_MINUTES,
   chiefGroupTriage: true,
   operatingDigestMode: 'ai',
+  operatingDigestSchedule: { ...DEFAULT_PELAGO_OPERATING_DIGEST_SCHEDULE },
+  combatMemoryAutoEnabled: true,
+  combatMemoryDaytimeCatchup: true,
   orgTerminology: { preset: DEFAULT_PELAGO_ORG_TERMINOLOGY_PRESET }
 }
 
@@ -134,6 +191,9 @@ export const ZtcSharedBotDefaultsInputSchema = lazyZodSchema(() =>
     defaultDelegationTimeoutMinutes: z.number().int().min(1).max(1440).optional(),
     chiefGroupTriage: z.boolean().optional(),
     operatingDigestMode: z.enum(PELAGO_OPERATING_DIGEST_MODES).optional(),
+    operatingDigestSchedule: PelagoOperatingDigestScheduleInputSchema.optional(),
+    combatMemoryAutoEnabled: z.boolean().optional(),
+    combatMemoryDaytimeCatchup: z.boolean().optional(),
     orgTerminology: PelagoOrgTerminologyInputSchema.optional()
   })
 )

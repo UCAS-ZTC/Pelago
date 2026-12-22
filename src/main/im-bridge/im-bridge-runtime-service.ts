@@ -142,6 +142,20 @@ export class ImBridgeRuntimeService {
     }
   }
 
+  async deliverSharedScheduledBriefing(event: {
+    period: 'daily' | 'weekly'
+    dateKey: string
+    weekKey?: string
+    locale: 'en' | 'zh' | 'zh-Hant'
+    imMarkdown: string
+  }): Promise<void> {
+    await this.reconcileQueue.catch(() => undefined)
+    if (this.disposed || !this.started) {
+      return
+    }
+    return this.briefingScheduler.deliverSharedScheduledBriefing(event)
+  }
+
   flushPersistence = (): Promise<void> => this.approvalSync.flushPersistence()
 
   dispose(): void {

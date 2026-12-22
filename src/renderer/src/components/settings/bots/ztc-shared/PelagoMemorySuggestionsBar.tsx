@@ -4,6 +4,7 @@ import { Check, Loader2, Sparkles, X } from 'lucide-react'
 import { toast } from 'sonner'
 import {
   decidePelagoProposal,
+  savePelagoGovernanceSettings,
   usePelagoOrgState,
   type PelagoOrgRpcTarget
 } from '@/components/pelago-org/pelago-org-client'
@@ -18,8 +19,11 @@ import { ownBotHost } from '@/lib/bot-hosts'
 import { runWithFinally } from '@/lib/run-with-finally'
 import { normalizeExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import type { PelagoGovernanceProposalRecord } from '../../../../../../shared/ztc-bots/pelago-governance-contract'
+import type { PelagoCombatMemoryStatusResponse } from '../../../../../../shared/ztc-bots/pelago-operating-digest-schedule'
+import { PelagoCombatMemoryAutoStrip } from './PelagoCombatMemoryAutoStrip'
 import {
   consolidateZtcSharedMemory,
+  fetchCombatMemoryStatus,
   type ZtcSharedRuntimeTarget
 } from './ztc-shared-bot-client'
 
@@ -39,19 +43,25 @@ export function PelagoMemorySuggestionsBar({
   onApplied: () => Promise<void>
 }): React.JSX.Element | null {
   const t = useTranslate()
-  const isRemote = target !== undefined && target.kind === 'environment'
   const orgHostId = normalizeExecutionHostId(hostId)
   const orgTarget: PelagoOrgRpcTarget = target ?? ownBotHost().target
+  const isRemote = orgTarget.kind === 'environment'
+  const targetKey = orgTarget.kind === 'environment' ? `env:${orgTarget.environmentId}` : 'local'
   const { state: orgState, refresh: refreshOrg } = usePelagoOrgState({
     hostId: orgHostId ?? undefined,
     target: orgTarget,
     enabled: !offline
   })
   const [consolidating, setConsolidating] = useState(false)
+  const [savingAuto, setSavingAuto] = useState(false)
+  const [memStatus, setMemStatus] = useState<PelagoCombatMemoryStatusResponse | null>(null)
   const [deciding, setDeciding] = useState<{ id: string; decision: 'approved' | 'rejected' } | null>(
     null
   )
   const mountedRef = useRef(true)
+  const savingAutoRef = useRef(false)
+  const targetKeyRef = useRef(targetKey)
+  targetKeyRef.current = targetKey
 
   useEffect(() => {
     mountedRef.current = true
@@ -59,6 +69,79 @@ export function PelagoMemorySuggestionsBar({
       mountedRef.current = false
     }
   }, [])
+
+  useEffect(() => {
+    if (offline || isRemote) {
+      setMemStatus(null)
+      return
+    }
+    setMemStatus(null)
+    let cancelled = false
+    void fetchCombatMemoryStatus(orgTarget)
+      .then((res) => {
+        if (!cancelled && mountedRef.current && targetKeyRef.current === targetKey) {
+          setMemStatus(res)
+        }
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [offline, isRemote, orgTarget, targetKey])
+
+  // Prefer live orgState toggles over cached memStatus so successful saves never stick on a stale status fetch.
+  const autoEnabled = orgState?.combatMemoryAutoEnabled ?? memStatus?.autoEnabled ?? true
+  const daytimeCatchup = orgState?.combatMemoryDaytimeCatchup ?? memStatus?.daytimeCatchup ?? true
+
+  const handleToggleAutoPref = async (patch: {
+    combatMemoryAutoEnabled?: boolean
+    combatMemoryDaytimeCatchup?: boolean
+  }) => {
+    if (savingAutoRef.current || offline || isRemote) {
+      return
+    }
+    const startedKey = targetKeyRef.current
+    savingAutoRef.current = true
+    setSavingAuto(true)
+    await runWithFinally(
+      async () => {
+        try {
+          await savePelagoGovernanceSettings(patch, orgTarget)
+          if (!mountedRef.current || targetKeyRef.current !== startedKey) {
+            return
+          }
+          setMemStatus((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  ...(patch.combatMemoryAutoEnabled !== undefined
+                    ? { autoEnabled: patch.combatMemoryAutoEnabled }
+                    : {}),
+                  ...(patch.combatMemoryDaytimeCatchup !== undefined
+                    ? { daytimeCatchup: patch.combatMemoryDaytimeCatchup }
+                    : {})
+                }
+              : prev
+          )
+          await refreshOrg().catch(() => undefined)
+          const fresh = await fetchCombatMemoryStatus(orgTarget).catch(() => null)
+          if (mountedRef.current && targetKeyRef.current === startedKey && fresh) {
+            setMemStatus(fresh)
+          }
+        } catch (err) {
+          if (mountedRef.current && targetKeyRef.current === startedKey) {
+            toast.error(err instanceof Error ? err.message : t('ztc.org.actionFailed', 'Action failed.'))
+          }
+        }
+      },
+      () => {
+        savingAutoRef.current = false
+        if (mountedRef.current) {
+          setSavingAuto(false)
+        }
+      }
+    )
+  }
 
   const memoryProposals = useMemo(
     () => (orgState?.pendingProposals ?? []).filter(isMemorySuggestionProposal),
@@ -75,6 +158,7 @@ export function PelagoMemorySuggestionsBar({
         try {
           const res = await consolidateZtcSharedMemory(undefined, target)
           await refreshOrg()
+          void fetchCombatMemoryStatus(target).then((st) => { if (mountedRef.current) { setMemStatus(st) } }).catch(() => undefined)
           if (!mountedRef.current) {
             return
           }
@@ -226,6 +310,16 @@ export function PelagoMemorySuggestionsBar({
           </Button>
         ) : null}
       </div>
+
+      {!isRemote ? (
+        <PelagoCombatMemoryAutoStrip
+          autoEnabled={autoEnabled}
+          daytimeCatchup={daytimeCatchup}
+          disabled={offline || savingAuto}
+          memStatus={memStatus}
+          onToggle={(patch) => void handleToggleAutoPref(patch)}
+        />
+      ) : null}
 
       {memoryProposals.length > 0 ? (
         <div className="scrollbar-sleek flex max-h-72 min-w-0 flex-col gap-1.5 overflow-y-auto border-t border-border/60 pt-2">

@@ -100,7 +100,7 @@ export function isLocalHumanCliCaller(
   callerFields: { callerSessionId?: string; botToken?: string },
   resolved: PelagoResolvedCaller
 ): boolean {
-  if (resolved.isBotCli || getContextBotCliAuth(context) !== null) {
+  if (resolved.isBotCli || getContextBotCliAuth(context) !== null || Boolean(context.plugin)) {
     return false
   }
   return (
@@ -120,6 +120,9 @@ export async function authorizePelagoGovernance(
   request: PelagoGovernanceRequest
 ): Promise<Exclude<PelagoGovernanceDecision, { verdict: 'deny' }>> {
   const { runtime } = context
+  if (!context.caller || Boolean(context.plugin)) {
+    throw new InvalidArgumentError('Governance-protected actions require a verified desktop or bot caller.')
+  }
   const resolved = resolveCallerBotFromRpc(context, callerFields)
 
   if (!resolved.isAgent || isLocalHumanCliCaller(context, callerFields, resolved)) {

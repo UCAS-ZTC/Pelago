@@ -1667,7 +1667,8 @@
       "discardChanges": "Discard changes",
       "keepEditing": "Keep editing",
       "unsavedChangesDesc": "You have unsaved edits that will be lost if you continue.",
-      "unsavedChangesTitle": "Discard unsaved changes?"
+      "unsavedChangesTitle": "Discard unsaved changes?",
+      "done": "Done"
     },
     "finops": {
       "basis": {
@@ -2442,7 +2443,11 @@
         "starterHint": "Try a quick starter rule:",
         "starter1": "Always include source links and verify claims before reporting.",
         "starter2": "Reply concisely with clear action items and owners.",
-        "starter3": "Run typecheck and tests before summarizing code changes."
+        "starter3": "Run typecheck and tests before summarizing code changes.",
+        "autoDistillToggle": "Auto-distill daily",
+        "daytimeCatchupToggle": "Daytime idle catch-up (if asleep overnight)",
+        "lastDistillMeta": "Last run {{time}}{{runner}}",
+        "companyCharterRunner": "Company Charter"
       },
       "rail": {
         "aria": "Shared Brain status overview",
@@ -2735,7 +2740,29 @@
       "appliedFull": "Deployed {{depts}} {{unit}}(s), {{bots}} employee(s), and {{pipelines}} starter workflow(s). Try them from Briefing.",
       "includePipelinesLabel": "Also install {{count}} ready-to-run starter workflow(s)",
       "includePipelinesHint": "Pre-wired with sensible defaults so you can try them in one click from Briefing right away.",
-      "appliedPipelinesOnly": "Installed {{pipelines}} starter workflow(s). Try them in one click from Briefing."
+      "appliedPipelinesOnly": "Installed {{pipelines}} starter workflow(s). Try them in one click from Briefing.",
+      "prefillWorkspaceContext": "Workspace: {{name}}{{branch}}",
+      "prefillOrgContext": "Company \"{{company}}\" units: {{units}}",
+      "activated": {
+        "title": "“{{name}}” is ready — activate in 1 click",
+        "desc": "Departments, employees, and starter workflows are wired up. Kick off your first live run or turn on automatic daily morning briefings right now.",
+        "deptsPill": "{{count}} unit(s) ready",
+        "botsPill": "{{count}} employee(s) ready",
+        "pipelinesPill": "{{count}} workflow(s) ready",
+        "boundRepoPill": "Linked: {{name}}",
+        "runFirstTitle": "Run first starter workflow now",
+        "runFirstBtn": "Run now",
+        "runStartedToast": "Started “{{name}}”. Watch live progress on Home Briefing.",
+        "runFailedToast": "Could not start starter workflow.",
+        "briefingTitle": "Enable daily morning executive briefing (09:00)",
+        "briefingHint": "Auto-generates a pinned desktop briefing card every morning (catches up on wake).",
+        "briefingBtn": "Enable 09:00 briefing",
+        "briefingArmedBtn": "Enabled (09:00)",
+        "briefingArmedToast": "Enabled daily 09:00 desktop morning briefing (with automatic wake catch-up).",
+        "goHomeBtn": "Go to Briefing",
+        "descNoPipelines": "Your departments and team are ready. Enable automatic daily morning briefings or jump straight to Home Briefing.",
+        "briefingArmedBtnTime": "Enabled ({{time}})"
+      }
     },
     "cards": {
       "dragHandleAria": "Reorder card (drag or press Alt+Arrow keys)",
@@ -2830,7 +2857,32 @@
       "generatedWeeklyAiToast": "AI weekly operating review updated.",
       "fallbackZeroToast": "Updated with zero-token quick counts (AI summary unavailable right now).",
       "oneShotAiHint": "Regenerate this card once with AI summary",
-      "oneShotZeroHint": "Regenerate this card once as 0-token counts"
+      "oneShotZeroHint": "Regenerate this card once as 0-token counts",
+      "schedule": {
+        "title": "Scheduled Desktop Briefings",
+        "desc": "Automatically generate daily and weekly executive briefing cards on your Home screen—works standalone without configuring Feishu or Telegram.",
+        "menuItem": "Scheduled briefings…",
+        "weeklyShort": "Weekly",
+        "dailyLabel": "Daily Morning Briefing",
+        "dailyHint": "Generates a 24h operating summary card at your chosen local time.",
+        "weeklyLabel": "Weekly Operating Review",
+        "weeklyHint": "Generates a 7-day progress, blocker, and cost review card once a week.",
+        "timeLabel": "Local generation time",
+        "mon": "Monday",
+        "tue": "Tuesday",
+        "wed": "Wednesday",
+        "thu": "Thursday",
+        "fri": "Friday",
+        "sat": "Saturday",
+        "sun": "Sunday",
+        "catchupLabel": "Catch up on wake / startup",
+        "catchupHint": "If your computer was asleep at the scheduled time, generate the missed briefing automatically once you open Pelago.",
+        "imDedupNote": "If Feishu or Telegram briefing push is also enabled, it automatically reuses the same generated briefing with zero duplicate model cost.",
+        "lastDaily": "Last daily auto-briefing: {{time}}",
+        "lastWeekly": "Last weekly auto-review: {{time}}",
+        "savedToast": "Desktop scheduled briefing settings saved.",
+        "saveFailed": "Failed to save scheduled briefing settings."
+      }
     },
     "snapshot": {
       "chooseImportBtn": "Import .pelago.json…",
@@ -3319,7 +3371,8 @@
         "briefingDesc": "Push your daily operating briefing (AI executive summary or 0-token counts) at your local time to DM",
         "briefingTimeLabel": "Daily send time",
         "sendBriefingNow": "Send briefing now",
-        "briefingModeLabel": "Briefing style (shared across channels)"
+        "briefingModeLabel": "Briefing style (shared across channels)",
+        "desktopSharedHint": "Automatically reuses your Desktop scheduled briefing when enabled—no duplicate AI synthesis cost."
       },
       "toast": {
         "saved": "IM channel settings saved",
@@ -4025,7 +4078,11 @@
         "blueprintWithOneUnitToast": "Deployed “{{name}}” (1 unit, {{bots}} employees).",
         "blueprintBotsOnlyToastOne": "Created 1 starter employee for “{{name}}”.",
         "blueprintWithPipelinesToast": "Deployed “{{name}}” ({{units}} units, {{bots}} employees, {{pipelines}} starter workflows).",
-        "blueprintPipelinesOnlyToast": "Installed {{pipelines}} starter workflow(s) for “{{name}}”."
+        "blueprintPipelinesOnlyToast": "Installed {{pipelines}} starter workflow(s) for “{{name}}”.",
+        "activationTitle": "Instant Activation",
+        "enableDailyBriefing": "Enable daily 09:00 desktop morning briefing (with wake catch-up)",
+        "runFirstStarter": "Immediately try the first starter workflow right after entering Briefing",
+        "runFirstStarterNoModel": "Configure a model provider in Step 2 first to auto-run on launch."
       },
       "theme": {
         "hintBuiltIn": "Nebula Aura Light and Violet are built in as Pelago’s default light and dark themes — no plugin marketplace required. Customize anytime in Settings → Appearance."

@@ -58,6 +58,7 @@ export async function attachOrcadRuntimeServices(args: {
   registerCleanup(installGoogleSetupHostWatch(runtime))
   runtime.ztcEvents.startWebhookIfEnabled()
   runtime.imBridge.startIfEnabled()
+  runtime.pelagoDesktopBriefing.start()
   void runtime.pelagoA2a.startIfEnabled()
   return relay
 }

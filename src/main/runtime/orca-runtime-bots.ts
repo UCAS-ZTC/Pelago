@@ -42,6 +42,7 @@ import { PelagoArtifactsHost } from '../bots/pelago-artifacts/pelago-artifacts-h
 import { createRuntimePelagoPipelines } from '../bots/pelago-pipelines/pelago-pipelines-host'
 import { createRuntimeZtcEvents } from '../bots/ztc-events/ztc-event-runtime-wiring'
 import { createRuntimePelagoOrg } from '../bots/pelago-org/pelago-org-host'
+import { createRuntimePelagoDesktopBriefing } from '../bots/pelago-org/pelago-desktop-briefing-scheduler'
 import { emitWorkerDispatchSettledToZtcEvents } from '../bots/ztc-events/ztc-event-producers'
 import { createRuntimeImBridge } from '../im-bridge/im-bridge-runtime-service'
 import { createRuntimePelagoA2a } from '../pelago-a2a/pelago-a2a-runtime-service'
@@ -256,6 +257,12 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithLinearCommands 
     this.botsDb
   )
 
+  /** Native desktop scheduler for daily/weekly briefings (independent of IM) & daytime combat memory catch-up. */
+  readonly pelagoDesktopBriefing = createRuntimePelagoDesktopBriefing(
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: OrcaRuntimeWithBots is only instantiated as OrcaRuntimeService; PelagoDesktopBriefingScheduler reads runtime lazily.
+    this as unknown as Parameters<typeof createRuntimePelagoDesktopBriefing>[0]
+  )
+
   private readonly botJournal = journaledItemsNotice(this, (scope) =>
     this.botChangeNotices.changed(scope)
   )
@@ -357,6 +364,7 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithLinearCommands 
       stop()
     }
     await this.imBridge.flushPersistence().catch(() => undefined)
+    this.pelagoDesktopBriefing.dispose()
     this.imBridge.dispose()
     await this.pelagoA2a.dispose().catch(() => undefined)
     this.botChangeNotices.dispose()

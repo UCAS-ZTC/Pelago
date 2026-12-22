@@ -2,6 +2,7 @@
 import { toast } from 'sonner'
 import {
   assignPelagoBotOrg,
+  fetchPelagoDesktopBriefingStatus,
   savePelagoGovernanceSettings
 } from '@/components/pelago-org/pelago-org-client'
 import { publishPelagoOrgTerminology } from '@/components/pelago-org/pelago-org-display'
@@ -11,12 +12,16 @@ import { NewBotNameSchema, type Bot, type BotAgent } from '../../../../shared/bo
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { OnboardingOutcome } from '../../../../shared/onboarding/onboarding-state-types'
 import { syncOnboardingState } from '../onboarding/show-onboarding-event'
+import { applyWelcomeBlueprintActivation } from './pelago-blueprint-context'
 import { applyPelagoCompanyBlueprint } from './pelago-company-blueprint-runner'
 import type { PelagoCompanyBlueprint } from './pelago-company-blueprints'
+import { startPelagoPipelineRun } from '../pelago-pipelines/pelago-pipelines-client'
 import {
   checkWelcomeModelFabricReady,
   getPelagoBlueprintStarterPipelines,
   getPelagoBlueprintStarterRoles,
+  getPelagoWelcomeEnableDailyBriefing,
+  getPelagoWelcomeRunFirstStarter,
   isDirectModelFabricNotReady,
   resolvePelagoBotLanguage,
   type PelagoBotLanguage
@@ -145,29 +150,15 @@ export function formatWelcomeBlueprintToast(
   createdPipelines = 0
 ): string | null {
   if (createdPipelines > 0 && createdUnits > 0 && createdBots > 0) {
-    return t(
-      'pelago.onboarding.launch.blueprintWithPipelinesToast',
-      'Deployed “{{name}}” ({{units}} units, {{bots}} employees, {{pipelines}} starter workflows).',
-      { name: blueprintTitle, units: createdUnits, bots: createdBots, pipelines: createdPipelines }
-    )
+    return t('pelago.onboarding.launch.blueprintWithPipelinesToast', 'Deployed “{{name}}” ({{units}} units, {{bots}} employees, {{pipelines}} starter workflows).', { name: blueprintTitle, units: createdUnits, bots: createdBots, pipelines: createdPipelines })
   }
   if (createdPipelines > 0 && createdUnits === 0 && createdBots === 0) {
-    return t(
-      'pelago.onboarding.launch.blueprintPipelinesOnlyToast',
-      'Installed {{pipelines}} starter workflow(s) for “{{name}}”.',
-      { name: blueprintTitle, pipelines: createdPipelines }
-    )
+    return t('pelago.onboarding.launch.blueprintPipelinesOnlyToast', 'Installed {{pipelines}} starter workflow(s) for “{{name}}”.', { name: blueprintTitle, pipelines: createdPipelines })
   }
   if (createdUnits > 0 && createdBots > 0) {
-    if (createdUnits === 1 && createdBots === 1) {
-      return t('pelago.onboarding.launch.blueprintWithOneUnitOneBotToast', 'Deployed “{{name}}” (1 unit, 1 employee).', { name: blueprintTitle })
-    }
-    if (createdBots === 1) {
-      return t('pelago.onboarding.launch.blueprintWithOneBotToast', 'Deployed “{{name}}” ({{units}} units, 1 employee).', { name: blueprintTitle, units: createdUnits })
-    }
-    if (createdUnits === 1) {
-      return t('pelago.onboarding.launch.blueprintWithOneUnitToast', 'Deployed “{{name}}” (1 unit, {{bots}} employees).', { name: blueprintTitle, bots: createdBots })
-    }
+    if (createdUnits === 1 && createdBots === 1) { return t('pelago.onboarding.launch.blueprintWithOneUnitOneBotToast', 'Deployed “{{name}}” (1 unit, 1 employee).', { name: blueprintTitle }) }
+    if (createdBots === 1) { return t('pelago.onboarding.launch.blueprintWithOneBotToast', 'Deployed “{{name}}” ({{units}} units, 1 employee).', { name: blueprintTitle, units: createdUnits }) }
+    if (createdUnits === 1) { return t('pelago.onboarding.launch.blueprintWithOneUnitToast', 'Deployed “{{name}}” (1 unit, {{bots}} employees).', { name: blueprintTitle, bots: createdBots }) }
     return t('pelago.onboarding.launch.blueprintWithBotsToast', 'Deployed “{{name}}” ({{units}} units, {{bots}} employees).', { name: blueprintTitle, units: createdUnits, bots: createdBots })
   }
   if (createdUnits > 0) {
@@ -229,9 +220,10 @@ export async function executeWelcomeLaunchOps(args: {
   const shouldDeployStarterRoles = args.createStarterRoles ?? getPelagoBlueprintStarterRoles()
   const shouldDeployStarterPipelines = getPelagoBlueprintStarterPipelines()
   const needsAutoChief = !args.chiefBot && (!args.selectedBlueprint || !shouldDeployStarterRoles)
-  const needsBotCreation =
-    needsAutoChief || (Boolean(args.selectedBlueprint) && shouldDeployStarterRoles)
-  const fabricReady = needsBotCreation ? await checkWelcomeModelFabricReady(target) : null
+  const wantsRunFirstStarter = Boolean(args.selectedBlueprint) && getPelagoWelcomeRunFirstStarter()
+  const needsModelCheck =
+    needsAutoChief || (Boolean(args.selectedBlueprint) && shouldDeployStarterRoles) || wantsRunFirstStarter
+  const fabricReady = needsModelCheck ? await checkWelcomeModelFabricReady(target) : null
   if (!isSameHost()) {
     return 'host-changed'
   }
@@ -278,28 +270,33 @@ export async function executeWelcomeLaunchOps(args: {
   }
 
   if (args.selectedBlueprint) {
-    const { createdCount, createdBotsCount, createdPipelinesCount } =
-      await applyPelagoCompanyBlueprint(args.selectedBlueprint, target, t, isSameHost, {
-        createStarterRoles: shouldDeployStarterRoles,
-        createStarterPipelines: shouldDeployStarterPipelines,
-        hostId
-      })
+    const bpRes = await applyPelagoCompanyBlueprint(args.selectedBlueprint, target, t, isSameHost, {
+      createStarterRoles: shouldDeployStarterRoles,
+      createStarterPipelines: shouldDeployStarterPipelines,
+      hostId
+    })
     if (!isSameHost()) {
       return 'host-changed'
     }
-    if (createdBotsCount > 0) {
-      createdAnyBot = true
-    }
+    if (bpRes.createdBotsCount > 0) { createdAnyBot = true }
+    await applyWelcomeBlueprintActivation({
+      enableDailyBriefing: getPelagoWelcomeEnableDailyBriefing(), runFirstStarter: wantsRunFirstStarter,
+      fabricNotReady, firstPipelineId: bpRes.deployedPipelineIds[0], isSameHost,
+      saveDailyBriefing: async () => {
+        const s = (await fetchPelagoDesktopBriefingStatus(target).catch(() => null))?.schedule
+        return savePelagoGovernanceSettings({ operatingDigestSchedule: { dailyEnabled: true, dailyTime: s?.dailyTime ?? '09:00', catchUpMissed: s?.catchUpMissed ?? true, pinGenerated: s?.pinGenerated ?? true } }, target)
+      },
+      runStarter: (pipelineId) => startPelagoPipelineRun({ pipelineId }, target),
+      onActivationWarning: (kind, err) => {
+        const fb = kind === 'briefing' ? t('pelago.digest.schedule.saveFailed', 'Failed to save scheduled briefing settings.') : t('pelago.blueprints.activated.runFailedToast', 'Could not start starter workflow.')
+        toast.warning(err instanceof Error ? err.message : fb)
+      }
+    })
     const bpToast = formatWelcomeBlueprintToast(
-      t,
-      t(args.selectedBlueprint.titleKey, args.selectedBlueprint.titleFallback),
-      createdCount,
-      createdBotsCount,
-      createdPipelinesCount
+      t, t(args.selectedBlueprint.titleKey, args.selectedBlueprint.titleFallback),
+      bpRes.createdCount, bpRes.createdBotsCount, bpRes.createdPipelinesCount
     )
-    if (bpToast) {
-      toast.success(bpToast)
-    }
+    if (bpToast) { toast.success(bpToast) }
     args.onClearBlueprint()
   }
 

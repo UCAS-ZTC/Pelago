@@ -98,7 +98,8 @@ export async function collectOperatingDigestSnapshot(
     rawEvents,
     rules,
     fabricSecrets,
-    imSecrets
+    imSecrets,
+    webhookStatus
   ] = await Promise.all([
     safe(() => runtime.pelagoOrg.listDepartments(), []),
     safe(() => runtime.pelagoOrg.listDelegations({ activeOnly: false, limit: 100 }), []),
@@ -109,9 +110,11 @@ export async function collectOperatingDigestSnapshot(
     safe(() => runtime.ztcEvents.engine.listEvents({ limit: HOST_DIGEST_EVENT_LIMIT }), []),
     safe(() => runtime.ztcEvents.engine.listRules(), []),
     collectActiveModelFabricVaultSecrets().catch(() => []),
-    runtime.imBridge?.configStore?.vault?.listAllSecrets?.().catch(() => []) ?? Promise.resolve([])
+    runtime.imBridge?.configStore?.vault?.listAllSecrets?.().catch(() => []) ?? Promise.resolve([]),
+    runtime.ztcEvents?.webhook?.status?.(true)?.catch(() => null) ?? Promise.resolve(null)
   ])
-  const secrets = [...new Set([...fabricSecrets, ...imSecrets])]
+  const webhookToken = webhookStatus?.token
+  const secrets = [...new Set([...fabricSecrets, ...imSecrets, ...(webhookToken ? [webhookToken] : [])])]
   let finops: PelagoModelFinopsSummary | null = null
   try {
     finops = {

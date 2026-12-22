@@ -1,9 +1,25 @@
 // Step 4 of Pelago's unified 4-step onboarding wizard: Chief setup, visual density, and launch summary.
+import { CalendarClock, FolderGit2, Play } from 'lucide-react'
 import type { PelagoExperienceMode } from '@/app-shell/appearance/pelago-experience-mode-store'
+import { Badge } from '@/components/ui/badge'
+import { Switch } from '@/components/ui/switch'
 import { useTranslate } from '@/i18n/use-translate'
 import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
 import type { Bot as BotRecord, BotAgent } from '../../../../shared/bot-types'
+import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import {
+  isWorkspaceAwareBlueprint,
+  usePrimaryBlueprintWorkspace
+} from './pelago-blueprint-context'
+import type { PelagoCompanyBlueprintId } from './pelago-company-blueprints'
 import type { PelagoPrimaryFocus } from './pelago-onboarding-preferences'
+import {
+  setPelagoWelcomeEnableDailyBriefing,
+  setPelagoWelcomeRunFirstStarter,
+  usePelagoBlueprintStarterPipelines,
+  usePelagoWelcomeEnableDailyBriefing,
+  usePelagoWelcomeRunFirstStarter
+} from './pelago-welcome-starter-options'
 import { PelagoWelcomeChiefStep, PelagoWelcomeReadyStep } from './PelagoWelcomeSetupSteps'
 
 export function PelagoWelcomeLaunchStep({
@@ -12,6 +28,9 @@ export function PelagoWelcomeLaunchStep({
   onSelectMode,
   themeLabel,
   blueprintLabel,
+  selectedBlueprintId = null,
+  hasReadyFabric = true,
+  hostId,
   terminologyLabel,
   chiefLabel,
   bots,
@@ -32,6 +51,9 @@ export function PelagoWelcomeLaunchStep({
   onSelectMode: (next: 'simple' | 'pro') => void
   themeLabel: string
   blueprintLabel: string
+  selectedBlueprintId?: PelagoCompanyBlueprintId | null
+  hasReadyFabric?: boolean
+  hostId?: ExecutionHostId
   terminologyLabel: string
   chiefLabel?: string
   bots: readonly BotRecord[]
@@ -48,6 +70,12 @@ export function PelagoWelcomeLaunchStep({
   onAddProject: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const starterPipelinesEnabled = usePelagoBlueprintStarterPipelines()
+  const enableDailyBriefing = usePelagoWelcomeEnableDailyBriefing()
+  const runFirstStarter = usePelagoWelcomeRunFirstStarter()
+  const detectedWorkspace = usePrimaryBlueprintWorkspace(hostId)
+  const primaryWorkspace = isWorkspaceAwareBlueprint(selectedBlueprintId) ? detectedWorkspace : null
+  const hasSelectedBlueprint = selectedBlueprintId !== null
   const summaryTiles = [
     {
       id: 'theme',
@@ -105,6 +133,73 @@ export function PelagoWelcomeLaunchStep({
         onBrowseTemplates={onBrowseTemplates}
         onAddProject={onAddProject}
       />
+
+      {hasSelectedBlueprint ? (
+        <div
+          data-pelago-welcome-activation-card=""
+          className="flex flex-col gap-2 rounded-lg border border-border bg-muted/20 p-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-foreground">
+            <span>{t('pelago.onboarding.launch.activationTitle', 'Instant Activation')}</span>
+            {primaryWorkspace ? (
+              <Badge variant="outline" className="max-w-full">
+                <FolderGit2 className="size-3 shrink-0 text-primary" aria-hidden />
+                <span className="truncate">
+                  {t('pelago.blueprints.activated.boundRepoPill', 'Linked: {{name}}', {
+                    name: primaryWorkspace.name
+                  })}
+                </span>
+              </Badge>
+            ) : null}
+          </div>
+          <label className="flex items-center justify-between gap-3 text-2xs text-foreground">
+            <span className="inline-flex items-center gap-1.5">
+              <CalendarClock className="size-3.5 shrink-0 text-primary" aria-hidden />
+              <span>
+                {t(
+                  'pelago.onboarding.launch.enableDailyBriefing',
+                  'Enable daily 09:00 desktop morning briefing (with wake catch-up)'
+                )}
+              </span>
+            </span>
+            <Switch
+              data-pelago-welcome-daily-briefing=""
+              checked={enableDailyBriefing}
+              disabled={busy}
+              onCheckedChange={(checked) => setPelagoWelcomeEnableDailyBriefing(Boolean(checked))}
+            />
+          </label>
+          {starterPipelinesEnabled ? (
+            <label className="flex items-center justify-between gap-3 border-t border-border/60 pt-2 text-2xs text-foreground">
+              <span className="min-w-0 space-y-0.5">
+                <span className="inline-flex items-center gap-1.5">
+                  <Play className="size-3.5 shrink-0 text-primary" aria-hidden />
+                  <span>
+                    {t(
+                      'pelago.onboarding.launch.runFirstStarter',
+                      'Immediately try the first starter workflow right after entering Briefing'
+                    )}
+                  </span>
+                </span>
+                {!hasReadyFabric ? (
+                  <span className="block text-3xs text-muted-foreground">
+                    {t(
+                      'pelago.onboarding.launch.runFirstStarterNoModel',
+                      'Configure a model provider in Step 2 first to auto-run on launch.'
+                    )}
+                  </span>
+                ) : null}
+              </span>
+              <Switch
+                data-pelago-welcome-run-starter=""
+                checked={hasReadyFabric && runFirstStarter}
+                disabled={busy || !hasReadyFabric}
+                onCheckedChange={(checked) => setPelagoWelcomeRunFirstStarter(Boolean(checked))}
+              />
+            </label>
+          ) : null}
+        </div>
+      ) : null}
 
       <PelagoWelcomeReadyStep
         focus={focus}

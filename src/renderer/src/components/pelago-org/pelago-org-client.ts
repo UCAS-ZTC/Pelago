@@ -34,7 +34,12 @@ import type {
   PelagoOrgTerminologyInput
 } from '../../../../shared/ztc-bots/pelago-org-terminology'
 import type { OrgTreeNode } from '../../../../shared/ztc-bots/pelago-org-tree'
-import type { PelagoOperatingDigestMode } from '../../../../shared/ztc-bots/ztc-shared-defaults-schema'
+import type {
+  PelagoOperatingDigestMode,
+  PelagoOperatingDigestSchedule,
+  PelagoOperatingDigestScheduleInput
+} from '../../../../shared/ztc-bots/ztc-shared-defaults-schema'
+import type { PelagoDesktopBriefingStatusResponse } from '../../../../shared/ztc-bots/pelago-operating-digest-schedule'
 import { publishPelagoOrgTerminology } from './pelago-org-display'
 
 export type PelagoOrgRpcTarget = Parameters<typeof callRuntimeRpc>[0]
@@ -50,6 +55,9 @@ export type PelagoOrgStateSnapshot = {
   defaultDelegationTimeoutMinutes: number
   chiefGroupTriage: boolean
   operatingDigestMode?: PelagoOperatingDigestMode
+  operatingDigestSchedule?: PelagoOperatingDigestSchedule
+  combatMemoryAutoEnabled?: boolean
+  combatMemoryDaytimeCatchup?: boolean
   pendingProposals: PelagoGovernanceProposalRecord[]
   recentAudits: PelagoGovernanceAuditRecord[]
   delegations: PelagoDelegationRecord[]
@@ -174,11 +182,20 @@ export function savePelagoGovernanceSettings(
     defaultDelegationTimeoutMinutes?: number
     chiefGroupTriage?: boolean
     operatingDigestMode?: PelagoOperatingDigestMode
+    operatingDigestSchedule?: PelagoOperatingDigestScheduleInput
+    combatMemoryAutoEnabled?: boolean
+    combatMemoryDaytimeCatchup?: boolean
     orgTerminology?: PelagoOrgTerminologyInput
   },
   target: PelagoOrgRpcTarget = defaultTarget()
 ): Promise<unknown> {
   return callRuntimeRpc(target, 'bots.shared.saveDefaults', { defaults })
+}
+
+export function fetchPelagoDesktopBriefingStatus(
+  target: PelagoOrgRpcTarget = defaultTarget()
+): Promise<PelagoDesktopBriefingStatusResponse> {
+  return callRuntimeRpc(target, 'pelago.digest.status', {})
 }
 
 export function decidePelagoProposal(

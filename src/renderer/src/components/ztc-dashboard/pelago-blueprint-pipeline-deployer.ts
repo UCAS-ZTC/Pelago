@@ -16,6 +16,10 @@ import {
   type BlueprintStarterRoleSpec
 } from './pelago-blueprint-starter-roles'
 import { BLUEPRINT_STARTER_PIPELINES } from './pelago-blueprint-starter-pipelines'
+import {
+  buildBlueprintStarterDefaultInput,
+  type BlueprintPrimaryWorkspace
+} from './pelago-blueprint-context'
 import type { PelagoCompanyBlueprint, PelagoCompanyBlueprintId } from './pelago-company-blueprints'
 
 function resolveStepBotTarget(
@@ -53,29 +57,38 @@ export async function deployBlueprintStarterPipelines(params: {
   liveBots: readonly Bot[]
   botIdByRoleId: Readonly<Record<string, string>>
   idBySpecId?: ReadonlyMap<string, string>
+  departmentNames?: readonly string[]
+  primaryWorkspace?: BlueprintPrimaryWorkspace | null
   t: BlueprintTranslateFn
   isSameHost: () => boolean
-}): Promise<{ createdPipelinesCount: number; skippedPipelinesCount: number }> {
+}): Promise<{
+  createdPipelinesCount: number
+  skippedPipelinesCount: number
+  deployedPipelineIds: string[]
+}> {
   const specs = BLUEPRINT_STARTER_PIPELINES[params.blueprint.id] ?? []
   if (specs.length === 0 || !params.isSameHost()) {
-    return { createdPipelinesCount: 0, skippedPipelinesCount: 0 }
+    return { createdPipelinesCount: 0, skippedPipelinesCount: 0, deployedPipelineIds: [] }
   }
   let existingIds: Set<string>
   try {
     const res = await listPelagoPipelines(params.target, false)
     existingIds = new Set(res.pipelines.map((p) => p.pipelineId))
   } catch {
-    return { createdPipelinesCount: 0, skippedPipelinesCount: 0 }
+    return { createdPipelinesCount: 0, skippedPipelinesCount: 0, deployedPipelineIds: [] }
   }
 
   let createdPipelinesCount = 0
   let skippedPipelinesCount = 0
+  const deployedPipelineIds: string[] = []
+  const blueprintTitle = params.t(params.blueprint.titleKey, params.blueprint.titleFallback).trim()
   for (const spec of specs) {
     if (!params.isSameHost()) {
       break
     }
     if (existingIds.has(spec.pipelineId)) {
       skippedPipelinesCount += 1
+      deployedPipelineIds.push(spec.pipelineId)
       continue
     }
     const cardTitle = params.t(spec.cardTitleKey, spec.cardTitleFallback).trim()
@@ -129,11 +142,17 @@ export async function deployBlueprintStarterPipelines(params: {
           description: params.t(spec.descKey, spec.descFallback).trim(),
           enabled: true,
           rootNode,
+          ...(spec.bindWorkspace && params.primaryWorkspace
+            ? { defaultWorktreeId: params.primaryWorkspace.worktreeId }
+            : {}),
           defaultState: {
-            [spec.defaultInputKey]: params.t(
-              spec.defaultInputValueKey,
-              spec.defaultInputValueFallback
-            )
+            [spec.defaultInputKey]: buildBlueprintStarterDefaultInput({
+              spec,
+              blueprintTitle,
+              departmentNames: params.departmentNames ?? [],
+              primaryWorkspace: params.primaryWorkspace ?? null,
+              t: params.t
+            })
           },
           ...(spec.schedule ? { schedule: spec.schedule } : {})
         },
@@ -142,9 +161,12 @@ export async function deployBlueprintStarterPipelines(params: {
       if (res.pipeline || res.proposed) {
         createdPipelinesCount += 1
       }
+      if (res.pipeline) {
+        deployedPipelineIds.push(spec.pipelineId)
+      }
     } catch {
       // Non-fatal: departments and starter employees already succeeded.
     }
   }
-  return { createdPipelinesCount, skippedPipelinesCount }
+  return { createdPipelinesCount, skippedPipelinesCount, deployedPipelineIds }
 }

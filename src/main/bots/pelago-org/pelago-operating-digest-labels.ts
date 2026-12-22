@@ -19,6 +19,30 @@ export function normalizeHostDigestLocale(raw: string | null | undefined): Pelag
   return 'en'
 }
 
+/** Electron-free unified locale resolver shared by Desktop Briefing, IM Bridge, and Combat Memory. */
+export function resolveHostDigestLocale(runtime: unknown): PelagoDigestLocale {
+  const systemFallback = () => {
+    try {
+      const intlLocale = Intl.DateTimeFormat().resolvedOptions().locale
+      if (intlLocale) { return normalizeHostDigestLocale(intlLocale) }
+    } catch { /* ignore */ }
+    return normalizeHostDigestLocale(process.env.LC_ALL || process.env.LANG || 'en')
+  }
+  try {
+    const rt = runtime as {
+      store?: { getSettings?: () => { uiLanguage?: string } }
+      requireStore?: () => { getSettings?: () => { uiLanguage?: string } }
+    }
+    const raw = (rt.store?.getSettings?.() ?? rt.requireStore?.()?.getSettings?.())?.uiLanguage
+    if (!raw || raw === 'system') {
+      return systemFallback()
+    }
+    return normalizeHostDigestLocale(raw)
+  } catch {
+    return systemFallback()
+  }
+}
+
 export function resolveSubtitleModeLabel(
   locale: PelagoDigestLocale,
   modeUsed: PelagoOperatingDigestMode,

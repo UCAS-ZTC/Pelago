@@ -177,6 +177,12 @@ export function PelagoImPushToggles({
                     </div>
                   </div>
                 ) : null}
+                <p className="w-full text-3xs text-muted-foreground">
+                  {t(
+                    'pelago.imBridge.push.desktopSharedHint',
+                    'Automatically reuses your Desktop scheduled briefing when enabled—no duplicate AI synthesis cost.'
+                  )}
+                </p>
               </div>
             ) : null}
           </div>

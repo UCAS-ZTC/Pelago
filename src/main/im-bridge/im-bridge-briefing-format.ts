@@ -96,6 +96,70 @@ export function formatMorningBriefingTitle(
   return `Pelago Morning Briefing · ${todayKey}`
 }
 
+export function formatWeeklyBriefingTitle(
+  dateKey: string,
+  locale: 'en' | 'zh' | 'zh-Hant' = 'en'
+): string {
+  if (locale === 'zh') {
+    return `Pelago 每周经营复盘 · ${dateKey}`
+  }
+  if (locale === 'zh-Hant') {
+    return `Pelago 每週經營覆盤 · ${dateKey}`
+  }
+  return `Pelago Weekly Operating Review · ${dateKey}`
+}
+
+/** Pushes a freshly generated Desktop scheduled briefing to subscribed IM channels with per-channel dedup & 0 extra LLM cost. */
+export async function deliverSharedDesktopBriefingToChannels(args: {
+  config: ImBridgeConfigFile
+  event: {
+    period: 'daily' | 'weekly'
+    dateKey: string
+    weekKey?: string
+    locale: 'en' | 'zh' | 'zh-Hant'
+    imMarkdown: string
+  }
+  now: number
+  secrets: readonly string[]
+  deliveredDateByChannel: Map<ImBridgeChannelId, string>
+  deliveredWeekByChannel: Map<ImBridgeChannelId, string>
+  isDisposed: () => boolean
+  runChannelSerialized: (channel: ImBridgeChannelId, task: () => Promise<void>) => Promise<void>
+  deliverBriefing: (input: { channel: ImBridgeChannelId; dmChatId: string; title: string; text: string }) => Promise<unknown>
+  onDailyDelivered: (channel: ImBridgeChannelId, dateKey: string) => Promise<void>
+  onWeeklyDelivered: (channel: ImBridgeChannelId, weekKey: string) => Promise<void>
+}): Promise<void> {
+  const targets = subscribedBriefingChannels(args.config)
+  if (targets.length === 0) { return }
+  const cleanText = scrubDirectToolText(args.event.imMarkdown, args.secrets)
+  const title =
+    args.event.period === 'weekly'
+      ? formatWeeklyBriefingTitle(args.event.dateKey, args.event.locale)
+      : formatMorningBriefingTitle(args.event.dateKey, args.event.locale)
+  const weekKey = args.event.weekKey || args.event.dateKey
+  for (const target of targets) {
+    if (args.isDisposed()) { break }
+    await args.runChannelSerialized(target.channel, async () => {
+      if (args.isDisposed()) { return }
+      if (args.event.period === 'daily') {
+        if (args.deliveredDateByChannel.get(target.channel) === args.event.dateKey) { return }
+        const { todaySlotMs } = computeDailyBriefingSlot(args.now, target.briefingTime)
+        if (args.now + 15 * 60_000 < todaySlotMs) { return }
+      } else if (args.deliveredWeekByChannel.get(target.channel) === weekKey) {
+        return
+      }
+      try {
+        const sent = await args.deliverBriefing({ channel: target.channel, dmChatId: target.dmChatId, title, text: cleanText })
+        if (sent !== null && sent !== false) {
+          await (args.event.period === 'daily'
+            ? args.onDailyDelivered(target.channel, args.event.dateKey)
+            : args.onWeeklyDelivered(target.channel, weekKey))
+        }
+      } catch { /* retain fallback retry without marking delivered */ }
+    })
+  }
+}
+
 export async function buildDailyBriefingText(
   deps: BriefingDigestDataDeps,
   now: number,

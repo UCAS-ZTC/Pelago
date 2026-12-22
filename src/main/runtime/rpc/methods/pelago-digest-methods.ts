@@ -1,5 +1,8 @@
 // Fail-closed desktop/paired-owner RPC method for generating AI Executive Operating Briefings & 0-token snapshots.
-import { PelagoDigestGenerateParams } from '../../../../shared/ztc-bots/pelago-operating-digest-rpc'
+import {
+  PelagoDigestGenerateParams,
+  PelagoDigestStatusParams
+} from '../../../../shared/ztc-bots/pelago-operating-digest-rpc'
 import { generatePelagoOperatingDigestOnHost } from '../../../bots/pelago-org/pelago-operating-digest-service'
 import { getContextBotCliAuth } from '../server/bot-cli-auth-tokens'
 import { isAgentRpcCaller } from '../callers/rpc-caller-identity'
@@ -33,6 +36,15 @@ export const PELAGO_DIGEST_METHODS = [
         ...(params.preserveSpan !== undefined ? { preserveSpan: params.preserveSpan } : {}),
         ...(params.upsertCard !== undefined ? { upsertCard: params.upsertCard } : {})
       })
+    }
+  }),
+  defineMethod({
+    name: 'pelago.digest.status',
+    permission: 'workspace',
+    params: PelagoDigestStatusParams,
+    handler: async (_params, context) => {
+      requireDigestOwner(context)
+      return context.runtime.pelagoDesktopBriefing.getStatus()
     }
   })
 ] as const

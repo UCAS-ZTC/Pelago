@@ -32,6 +32,8 @@ export const PelagoDigestGenerateParams = lazyZodSchema(() =>
   })
 )
 
+export const PelagoDigestStatusParams = lazyZodSchema(() => z.strictObject({}))
+
 export type PelagoDigestGenerateInput = z.infer<typeof PelagoDigestGenerateParams>
 
 export type PelagoDigestGenerateResponse = {

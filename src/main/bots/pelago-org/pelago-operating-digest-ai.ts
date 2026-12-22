@@ -11,7 +11,7 @@ import type {
   PelagoDigestFallbackReason,
   PelagoDigestLocale
 } from '../../../shared/ztc-bots/pelago-operating-digest-rpc'
-import { findChiefBot } from '../../../shared/ztc-bots/pelago-org-tree'
+import { resolveActiveOrgOperatorBot } from '../../../shared/ztc-bots/pelago-org-tree'
 import { getHostModelFabricProviderStore } from '../../model-fabric/model-fabric-provider-store'
 import { getHostModelFabricService } from '../../model-fabric/model-fabric-runtime-service'
 import {
@@ -151,11 +151,13 @@ export async function synthesizeExecutiveDigestNarrative(args: {
   stats: PelagoOperatingDigestStats
 }): Promise<DigestAiSynthesisResult> {
   const { runtime, period, locale, snapshot, stats } = args
-  const anyChief = findChiefBot(snapshot.bots, { activeOnly: false })
-  if (anyChief && anyChief.paused) {
+  // Graceful fallback: active Chief -> active Dept Head/Lead -> active Employee -> Charter (ONLY for 0-bot workspaces).
+  // Refuse AI spend whenever bots exist and ALL of them are paused.
+  const operator = resolveActiveOrgOperatorBot(snapshot.bots, snapshot.departments)
+  if (operator.roleKind === 'all_paused') {
     return { ok: false, reason: 'chief_paused', authorBot: null }
   }
-  const authorBot = anyChief ?? snapshot.bots.find((b) => !b.paused) ?? null
+  const authorBot = operator.bot
   const route = await resolvePolicyGatedDigestRoute(runtime, authorBot)
   if (!route.ok) {
     return { ok: false, reason: route.reason, authorBot }

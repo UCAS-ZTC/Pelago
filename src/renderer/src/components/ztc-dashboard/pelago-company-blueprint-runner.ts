@@ -20,6 +20,11 @@ import {
   type BlueprintTranslateFn
 } from './pelago-blueprint-role-deployer'
 import { deployBlueprintStarterPipelines } from './pelago-blueprint-pipeline-deployer'
+import {
+  isWorkspaceAwareBlueprint,
+  resolvePrimaryBlueprintWorkspace,
+  type BlueprintPrimaryWorkspace
+} from './pelago-blueprint-context'
 import type { PelagoCompanyBlueprint } from './pelago-company-blueprints'
 
 export {
@@ -34,6 +39,9 @@ export type BlueprintDeployResult = {
   skippedBotsCount: number
   createdPipelinesCount: number
   skippedPipelinesCount: number
+  deployedPipelineIds: string[]
+  boundWorkspaceName: string | null
+  boundWorktreeId: string | null
 }
 
 export function countBlueprintDeployedUnits(
@@ -65,6 +73,7 @@ export async function applyPelagoCompanyBlueprint(
     createStarterRoles?: boolean
     createStarterPipelines?: boolean
     hostId?: ExecutionHostId
+    primaryWorkspace?: BlueprintPrimaryWorkspace | null
   }
 ): Promise<BlueprintDeployResult> {
   const shouldFetchBots = Boolean(
@@ -188,6 +197,15 @@ export async function applyPelagoCompanyBlueprint(
 
   let createdPipelinesCount = 0
   let skippedPipelinesCount = 0
+  let deployedPipelineIds: string[] = []
+  const rawWorkspace =
+    options?.primaryWorkspace !== undefined
+      ? options.primaryWorkspace
+      : resolvePrimaryBlueprintWorkspace(options?.hostId)
+  const primaryWorkspace = isWorkspaceAwareBlueprint(blueprint.id) ? rawWorkspace : null
+  const departmentNames = blueprint.departments.map((spec) =>
+    t(spec.nameKey, spec.nameFallback).trim()
+  )
   if (options?.createStarterPipelines !== false && isSameHost()) {
     const pipeRes = await deployBlueprintStarterPipelines({
       blueprint,
@@ -195,11 +213,14 @@ export async function applyPelagoCompanyBlueprint(
       liveBots,
       botIdByRoleId,
       idBySpecId,
+      departmentNames,
+      primaryWorkspace,
       t,
       isSameHost
     })
     createdPipelinesCount = pipeRes.createdPipelinesCount
     skippedPipelinesCount = pipeRes.skippedPipelinesCount
+    deployedPipelineIds = pipeRes.deployedPipelineIds
   }
 
   return {
@@ -208,6 +229,9 @@ export async function applyPelagoCompanyBlueprint(
     createdBotsCount,
     skippedBotsCount,
     createdPipelinesCount,
-    skippedPipelinesCount
+    skippedPipelinesCount,
+    deployedPipelineIds,
+    boundWorkspaceName: primaryWorkspace?.name ?? null,
+    boundWorktreeId: primaryWorkspace?.worktreeId ?? null
   }
 }
