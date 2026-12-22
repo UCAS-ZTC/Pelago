@@ -229,35 +229,19 @@ export class ModelFabricLoopbackGateway {
   private emitUsage(grant: StoredGrant, report: ProxyUsageReport): void {
     // For warm multi-turn external CLI processes, read live turn routing metadata instead of stale spawn-time fields.
     const isLoopbackGrant = grant.tokenBuf.length > 0
-    const liveMeta = isLoopbackGrant
-      ? readLatestRememberedTurnRouting(grant.sessionId, grant.agent)
-      : undefined
+    const liveMeta = isLoopbackGrant ? readLatestRememberedTurnRouting(grant.sessionId, grant.agent) : undefined
     const effectiveGrant: StoredGrant = isLoopbackGrant
-      ? {
-          ...grant,
-          tier: liveMeta?.tier,
-          routingSource: liveMeta?.source,
-          taskKind: liveMeta?.taskKind,
-          routingReason: liveMeta?.reason,
-          escalatedFromTier: liveMeta?.escalatedFromTier
-        }
+      ? { ...grant, tier: liveMeta?.tier, routingSource: liveMeta?.source, taskKind: liveMeta?.taskKind, routingReason: liveMeta?.reason, escalatedFromTier: liveMeta?.escalatedFromTier }
       : grant
     const rec = this.onUsage ? buildGatewayUsageRecord(effectiveGrant, report) : null
-    if (rec && this.onUsage) {
-      void Promise.resolve(this.onUsage(rec)).catch(() => undefined)
-    }
+    if (rec && this.onUsage) { void Promise.resolve(this.onUsage(rec)).catch(() => undefined) }
   }
 
   private async handleRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const errStyle = resolveGatewayErrorStyle(req.url ?? '/')
-    const locked = validateGatewayHttpLocks(req, res, this.port, errStyle, (t) =>
-      this.authenticate(t)
-    )
-    if (!locked) {
-      return
-    }
-    const { parsedUrl, auth } = locked
-    const { token, grant } = auth
+    const locked = validateGatewayHttpLocks(req, res, this.port, errStyle, (t) => this.authenticate(t))
+    if (!locked) { return }
+    const { parsedUrl, auth: { token, grant } } = locked
     const method = (req.method ?? 'GET').toUpperCase()
     const cleanPath = normalizeGatewayPathname(parsedUrl.pathname)
     if (method === 'GET' && cleanPath === '/v1/models') {
@@ -267,64 +251,32 @@ export class ModelFabricLoopbackGateway {
     const controller = new AbortController()
     this.inflight.set(controller, { token, botId: grant.botId })
     let resolveTracked!: () => void
-    const trackedDone = new Promise<void>((r) => {
-      resolveTracked = r
-    })
-    trackInflightGatewayRequest(grant.sessionId, trackedDone)
-    res.once('close', () => {
-      if (!res.writableEnded) {
-        controller.abort(new Error('Client disconnected.'))
-      }
-    })
+    trackInflightGatewayRequest(grant.sessionId, new Promise<void>((r) => { resolveTracked = r }))
+    res.once('close', () => { if (!res.writableEnded) { controller.abort(new Error('Client disconnected.')) } })
     let activeSecrets: string[] = []
     let releaseBudgetSlot: (() => void) | null = null
     try {
       if (this.checkBudgetLock) {
         const lockReason = await this.checkBudgetLock(grant.botId)
-        if (lockReason) {
-          return sendGatewayJsonError(
-            res,
-            403,
-            `Pelago budget hard cap reached: ${lockReason}`,
-            errStyle
-          )
-        }
+        if (lockReason) { return sendGatewayJsonError(res, 403, `Pelago budget hard cap reached: ${lockReason}`, errStyle) }
       }
       const plan = await resolveGatewayGrantPlan(this.store, grant)
       if (this.closed || controller.signal.aborted || !this.grants.has(token)) {
         return sendGatewayJsonError(res, 401, 'Session token revoked.', errStyle)
       }
-      if (plan.kind === 'error') {
-        return sendGatewayJsonError(res, plan.status, plan.message, errStyle)
-      }
+      if (plan.kind === 'error') { return sendGatewayJsonError(res, plan.status, plan.message, errStyle) }
       activeSecrets = plan.allSecrets
       if (singleProtocolOrNull(plan) !== 'gemini') {
         const synthetic = tryBuildSyntheticModelListResponse(method, parsedUrl.pathname, grant)
-        if (synthetic !== null) {
-          return sendGatewayJsonOk(res, synthetic)
-        }
+        if (synthetic !== null) { return sendGatewayJsonOk(res, synthetic) }
       }
       releaseBudgetSlot = trackInFlightBudgetRequest(grant.botId)
       await proxyAuthenticatedGatewayRequest({
-        req,
-        res,
-        method,
-        parsedUrl,
-        sessionId: grant.sessionId,
-        plan,
-        signal: controller.signal,
-        stallMs: this.stallMs,
-        cooldowns: this.cooldowns,
-        health: this.health,
-        affinity: this.affinity,
-        fetchUpstream: this.fetchUpstream,
-        store: this.store,
+        req, res, method, parsedUrl, sessionId: grant.sessionId, plan, signal: controller.signal,
+        stallMs: this.stallMs, cooldowns: this.cooldowns, health: this.health, affinity: this.affinity,
+        fetchUpstream: this.fetchUpstream, store: this.store,
         resolveThoughtSignature: (callId) => this.thoughtSignatures.get(token, callId),
-        saveThoughtSignature: (callId, sig) => {
-          if (!this.closed && this.grants.has(token)) {
-            this.thoughtSignatures.set(token, callId, sig)
-          }
-        },
+        saveThoughtSignature: (callId, sig) => { if (!this.closed && this.grants.has(token)) { this.thoughtSignatures.set(token, callId, sig) } },
         onUsage: (report) => this.emitUsage(grant, report)
       })
     } catch (error) {

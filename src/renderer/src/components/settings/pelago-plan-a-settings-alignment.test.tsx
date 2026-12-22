@@ -325,10 +325,15 @@ describe('[P0-8] Plan A Settings Alignment across Accounts, Stats, Agents, Chat,
     await waitFor(() => {
       expect(screen.getByText('42')).toBeTruthy()
     })
-    expect(mocks.fetchFinops).toHaveBeenCalledWith({ windowDays: 7 }, { kind: 'local' })
+    expect(mocks.fetchFinops).toHaveBeenCalledWith(
+      { windowDays: 7, scope: 'all', includeRecentRoutes: true },
+      { kind: 'local' }
+    )
     // Total tokens includes input (120k) + output (30k) + cacheRead (15k) = 165.0k (P2-44).
     expect(screen.getByText('165.0k')).toBeTruthy()
-    expect(screen.getByText('$1.40')).toBeTruthy()
+    // P2-2 transparent ledger separates measured API spend ($1.25) from estimated spend (~$0.15) without blending.
+    expect(screen.getAllByText('$1.25').length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/~\$0\.15/).length).toBeGreaterThan(0)
     expect(screen.getByText('60% ($2.10)')).toBeTruthy()
     expect(screen.getByText('Chief of Staff')).toBeTruthy()
     expect(screen.queryByText(/Start your first agent to begin tracking/i)).toBeNull()
@@ -337,7 +342,10 @@ describe('[P0-8] Plan A Settings Alignment across Accounts, Stats, Agents, Chat,
     // Switch window to 30d triggers real FinOps reload.
     fireEvent.click(screen.getByRole('button', { name: '30d' }))
     await waitFor(() => {
-      expect(mocks.fetchFinops).toHaveBeenCalledWith({ windowDays: 30 }, { kind: 'local' })
+      expect(mocks.fetchFinops).toHaveBeenCalledWith(
+        { windowDays: 30, scope: 'all', includeRecentRoutes: true },
+        { kind: 'local' }
+      )
     })
   })
 

@@ -14,12 +14,17 @@ import {
 } from '../../../shared/ztc-events/ztc-event-types'
 import { hardenSqliteDatabaseFiles } from '../../sqlite/harden-database-files'
 import SyncDatabase from '../../sqlite/sync-database'
+import { eventRowToEnvelope, eventRuleRowToRecord } from './ztc-events-rows'
 import {
-  ZTC_EVENTS_SCHEMA,
-  dispatchRowToRecord,
-  eventRowToEnvelope,
-  eventRuleRowToRecord
-} from './ztc-events-rows'
+  deleteEventGuardRowsForRule,
+  getEventTraceRows,
+  initializeZtcEventsSchema,
+  listActiveEventGuardRows,
+  listEventPageRows,
+  pruneOldEventRows,
+  updateEventDispatchAsyncOutcomeRow,
+  upsertEventGuardRow
+} from './ztc-events-store-ops'
 
 export type ZtcEventRuleUpsertInput = {
   id?: string
@@ -44,32 +49,7 @@ export class ZtcEventsStore {
     }
     const db = new SyncDatabase(path)
     try {
-      db.pragma('journal_mode = WAL')
-      db.pragma('busy_timeout = 5000')
-      db.exec(ZTC_EVENTS_SCHEMA)
-      try {
-        db.exec('ALTER TABLE event_dispatches ADD COLUMN metadata_json TEXT')
-      } catch {
-        // Column already exists on fresh or already-migrated databases.
-      }
-      try {
-        db.exec('ALTER TABLE event_rules ADD COLUMN tripped_at INTEGER')
-      } catch {
-        // Column already exists on fresh or already-migrated databases.
-      }
-      try {
-        db.exec("ALTER TABLE event_guard_state ADD COLUMN rule_id TEXT NOT NULL DEFAULT ''")
-      } catch {
-        // Column already exists on fresh or already-migrated databases.
-      }
-      try {
-        db.exec(
-          "UPDATE event_guard_state SET rule_id = substr(guard_key, 1, instr(guard_key, char(31)) - 1) WHERE rule_id = '' AND instr(guard_key, char(31)) > 1"
-        )
-        db.exec('CREATE INDEX IF NOT EXISTS idx_event_guard_rule ON event_guard_state (rule_id)')
-      } catch {
-        // Best-effort backfill/index creation.
-      }
+      initializeZtcEventsSchema(db)
       hardenSqliteDatabaseFiles(path)
       return new ZtcEventsStore(db)
     } catch (err) {
@@ -227,20 +207,8 @@ export class ZtcEventsStore {
     return this.db.prepare('DELETE FROM event_rules WHERE id = ?').run(id).changes > 0
   }
 
-  listActiveGuards(
-    now = Date.now()
-  ): { guardKind: 'cooldown' | 'correlation'; guardKey: string; expiresAt: number; updatedAt: number }[] {
-    const rows = this.db
-      .prepare(
-        'SELECT guard_kind, guard_key, expires_at, updated_at FROM event_guard_state WHERE expires_at > ? ORDER BY updated_at DESC LIMIT 4000'
-      )
-      .all(now)
-    return rows.map((row) => ({
-      guardKind: row.guard_kind === 'cooldown' ? 'cooldown' : 'correlation',
-      guardKey: String(row.guard_key),
-      expiresAt: Number(row.expires_at),
-      updatedAt: Number(row.updated_at)
-    }))
+  listActiveGuards(now = Date.now()) {
+    return listActiveEventGuardRows(this.db, now)
   }
 
   upsertGuard(
@@ -250,22 +218,11 @@ export class ZtcEventsStore {
     expiresAt: number,
     now = Date.now()
   ): void {
-    this.db
-      .prepare(
-        `INSERT INTO event_guard_state (guard_kind, guard_key, rule_id, expires_at, updated_at)
-         VALUES (?, ?, ?, ?, ?)
-         ON CONFLICT(guard_kind, guard_key) DO UPDATE SET
-           rule_id = excluded.rule_id,
-           expires_at = excluded.expires_at,
-           updated_at = excluded.updated_at`
-      )
-      .run(guardKind, guardKey, ruleId, expiresAt, now)
+    upsertEventGuardRow(this.db, guardKind, guardKey, ruleId, expiresAt, now)
   }
 
   deleteGuardsForRule(ruleId: string): void {
-    this.db
-      .prepare('DELETE FROM event_guard_state WHERE rule_id = ?')
-      .run(ruleId)
+    deleteEventGuardRowsForRule(this.db, ruleId)
   }
 
   updateDispatchAsyncOutcome(
@@ -273,98 +230,8 @@ export class ZtcEventsStore {
     status: 'ok' | 'failed' | 'canceled',
     error: string | null,
     finishedAt = Date.now()
-  ): {
-    found: boolean
-    updated: boolean
-    alreadySettled: boolean
-    startedAt?: number
-    allDispatchesSettled?: boolean
-    anyFailed?: boolean
-  } {
-    const row = this.db
-      .prepare(
-        'SELECT event_id, rule_id, started_at, metadata_json, summary FROM event_dispatches WHERE dispatch_id = ?'
-      )
-      .get(dispatchId)
-    if (!row) {
-      return { found: false, updated: false, alreadySettled: false }
-    }
-    let nextMeta: Record<string, unknown> = {}
-    if (typeof row.metadata_json === 'string') {
-      try {
-        const parsed = JSON.parse(row.metadata_json)
-        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-          nextMeta = { ...(parsed as Record<string, unknown>) }
-        }
-      } catch {
-        nextMeta = {}
-      }
-    }
-    if (typeof nextMeta.asyncSettledStatus === 'string') {
-      return { found: true, updated: false, alreadySettled: true }
-    }
-    nextMeta.asyncPending = false
-    nextMeta.asyncSettledStatus = status
-    const prevSummary = typeof row.summary === 'string' ? row.summary : ''
-    const nextSummary =
-      status === 'failed' && error
-        ? `${prevSummary ? `${prevSummary} · ` : ''}Async pipeline failed: ${error.slice(0, 220)}`
-        : status === 'ok'
-          ? `${prevSummary ? `${prevSummary} · ` : ''}Async pipeline completed`
-          : status === 'canceled'
-            ? `${prevSummary ? `${prevSummary} · ` : ''}Async pipeline canceled`
-            : prevSummary
-    const storedStatus = status === 'canceled' ? 'skipped' : status
-    const changed =
-      this.db
-        .prepare(
-          `UPDATE event_dispatches
-              SET status = ?,
-                  summary = ?,
-                  error = ?,
-                  metadata_json = ?,
-                  finished_at = ?
-            WHERE dispatch_id = ?`
-        )
-        .run(
-          storedStatus,
-          nextSummary || null,
-          status === 'failed' && error ? error.slice(0, 1_000) : null,
-          JSON.stringify(nextMeta),
-          finishedAt,
-          dispatchId
-        ).changes > 0
-
-    const siblings = this.db
-      .prepare(
-        "SELECT status, metadata_json FROM event_dispatches WHERE event_id = ? AND rule_id = ? AND action_kind != 'guard'"
-      )
-      .all(String(row.event_id), String(row.rule_id))
-    let allDispatchesSettled = true
-    let anyFailed = false
-    for (const sib of siblings) {
-      if (String(sib.status) === 'failed') {
-        anyFailed = true
-      }
-      if (typeof sib.metadata_json === 'string') {
-        try {
-          const meta = JSON.parse(sib.metadata_json) as Record<string, unknown>
-          if (meta?.asyncPending === true) {
-            allDispatchesSettled = false
-          }
-        } catch {
-          // Ignore malformed sibling metadata.
-        }
-      }
-    }
-    return {
-      found: true,
-      updated: changed,
-      alreadySettled: false,
-      startedAt: Number(row.started_at),
-      allDispatchesSettled,
-      anyFailed
-    }
+  ) {
+    return updateEventDispatchAsyncOutcomeRow(this.db, dispatchId, status, error, finishedAt)
   }
 
   appendEvent(event: ZtcEventEnvelope): void {
@@ -405,25 +272,7 @@ export class ZtcEventsStore {
   listEventPage(
     filter: { type?: string; correlationId?: string; limit?: number } = {}
   ): { events: ZtcEventEnvelope[]; total: number } {
-    const clauses: string[] = []
-    const params: (string | number)[] = []
-    if (filter.type) {
-      clauses.push('type = ?')
-      params.push(filter.type)
-    }
-    if (filter.correlationId) {
-      clauses.push('correlation_id = ?')
-      params.push(filter.correlationId)
-    }
-    const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : ''
-    const limit = Math.min(200, Math.max(1, filter.limit ?? 50))
-    const rows = this.db
-      .prepare(
-        `SELECT *, (SELECT COUNT(*) FROM event_log ${where}) AS matching_total
-         FROM event_log ${where} ORDER BY occurred_at DESC LIMIT ?`
-      )
-      .all(...params, ...params, limit)
-    return { events: rows.map(eventRowToEnvelope), total: Number(rows[0]?.matching_total ?? 0) }
+    return listEventPageRows(this.db, filter)
   }
 
   appendDispatch(record: ZtcEventDispatchRecord): void {
@@ -453,39 +302,10 @@ export class ZtcEventsStore {
   }
 
   getTrace(correlationId: string): ZtcEventTrace {
-    const events = this.db
-      .prepare('SELECT * FROM event_log WHERE correlation_id = ? ORDER BY occurred_at ASC')
-      .all(correlationId)
-      .map(eventRowToEnvelope)
-    const dispatches = this.db
-      .prepare('SELECT * FROM event_dispatches WHERE correlation_id = ? ORDER BY started_at ASC')
-      .all(correlationId)
-      .map(dispatchRowToRecord)
-    return { correlationId, events, dispatches }
+    return getEventTraceRows(this.db, correlationId)
   }
 
   pruneOld(now = Date.now(), maxAgeMs = 30 * 24 * 60 * 60_000, maxRows = 10_000): number {
-    const cutoff = now - maxAgeMs
-    const oldEvents = Number(
-      this.db.prepare('DELETE FROM event_log WHERE occurred_at < ?').run(cutoff).changes
-    )
-    this.db.prepare('DELETE FROM event_dispatches WHERE started_at < ?').run(cutoff)
-    const excess = Number(
-      this.db
-        .prepare(
-          `DELETE FROM event_log
-            WHERE event_id NOT IN (
-              SELECT event_id FROM event_log ORDER BY occurred_at DESC LIMIT ?
-            )`
-        )
-        .run(maxRows).changes
-    )
-    this.db
-      .prepare(
-        'DELETE FROM event_dispatches WHERE event_id NOT IN (SELECT event_id FROM event_log)'
-      )
-      .run()
-    this.db.prepare('DELETE FROM event_guard_state WHERE expires_at <= ?').run(now)
-    return oldEvents + excess
+    return pruneOldEventRows(this.db, now, maxAgeMs, maxRows)
   }
 }

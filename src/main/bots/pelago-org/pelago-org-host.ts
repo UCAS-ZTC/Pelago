@@ -280,22 +280,14 @@ export class PelagoOrgHost {
     this.deps.notify()
     return res
   }
-  upsertDepartment = (input: PelagoDepartmentUpsertRowInput) =>
-    this.mutateDepartments((store) => store.upsertDepartment(input))
-  deleteDepartment = (deptId: string) =>
-    this.mutateDepartments((store) => store.deleteDepartment(deptId))
+  upsertDepartment = (input: PelagoDepartmentUpsertRowInput) => this.mutateDepartments((store) => store.upsertDepartment(input))
+  deleteDepartment = (deptId: string) => this.mutateDepartments((store) => store.deleteDepartment(deptId))
   onBotDeleted = async (botId: string, botName?: string) => {
-    if (botName) {
-      await this.onBotUnavailable(botId, `${botName} was deleted.`).catch(() => {})
-    }
-    if (await this.hasActiveStore()) {
-      await this.mutateDepartments((store) => store.clearDepartmentHeadBot(botId))
-    }
+    if (botName) { await this.onBotUnavailable(botId, `${botName} was deleted.`).catch(() => {}) }
+    if (await this.hasActiveStore()) { await this.mutateDepartments((store) => store.clearDepartmentHeadBot(botId)) }
   }
   onGroupDeleted = async (groupId: string) => {
-    if (await this.hasActiveStore()) {
-      await this.mutateDepartments((store) => store.unlinkDepartmentGroup(groupId))
-    }
+    if (await this.hasActiveStore()) { await this.mutateDepartments((store) => store.unlinkDepartmentGroup(groupId)) }
   }
   listGroupMeta = async (): Promise<PelagoGroupMetaRecord[]> =>
     (await this.hasActiveStore()) ? this.store().listGroupMeta() : []
@@ -309,10 +301,7 @@ export class PelagoOrgHost {
   dispose(): void {
     this.disposed = true
     this.unregisterGroupContext()
-    if (this.stallTimer) {
-      clearTimeout(this.stallTimer)
-      this.stallTimer = null
-    }
+    if (this.stallTimer) { clearTimeout(this.stallTimer); this.stallTimer = null }
     this.proposalListeners.clear()
     this.departmentsByPath.clear()
     this.departmentsGenByPath.clear()
@@ -320,11 +309,6 @@ export class PelagoOrgHost {
   }
 }
 
-export function createRuntimePelagoOrg(
-  runtime: OrcaRuntimeService,
-  db: Pick<BotsDbWorkerClient, 'org'>,
-  notify: () => void,
-  readUiLanguage?: () => string | undefined
-): PelagoOrgHost {
-  return new PelagoOrgHost({ db, runtime: () => runtime, notify, readUiLanguage })
-}
+export const createRuntimePelagoOrg = (
+  runtime: OrcaRuntimeService, db: Pick<BotsDbWorkerClient, 'org'>, notify: () => void, readUiLanguage?: () => string | undefined
+): PelagoOrgHost => new PelagoOrgHost({ db, runtime: () => runtime, notify, readUiLanguage })

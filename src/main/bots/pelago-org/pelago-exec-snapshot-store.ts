@@ -1,22 +1,13 @@
 // Bounded content-addressed file snapshot store & conflict-safe restore for execution-layer audit rollback.
-import { createHash, randomUUID } from 'node:crypto'
-import { constants as fsConstants } from 'node:fs'
-import { lstat, mkdir, open, readdir, realpath, rename, unlink } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
-import { hasAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
-import { parseWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
+import { unlink } from 'node:fs/promises'
+import { basename, join, relative, resolve } from 'node:path'
 import type {
   PelagoExecFileAfterSnapshot,
   PelagoExecFileBeforeSnapshot,
   PelagoRollbackDetail
 } from '../../../shared/ztc-bots/pelago-governance-contract'
-import {
-  isDescendantOrEqual,
-  isENOENT
-} from '../../filesystem/local-file-io/filesystem-path-containment'
+import { isDescendantOrEqual } from '../../filesystem/local-file-io/filesystem-path-containment'
 import { assertWindowsUsableNewPath } from '../../filesystem/windows-entry-name'
-import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-paths'
 import { verifyDirectTargetBeforeMutate } from '../../pelago-direct/pelago-direct-file-io'
 import {
   assertSafeRelativeSegments,
@@ -31,174 +22,18 @@ import { hasProtectedWritableExternalPath } from '../../pelago-direct/pelago-dir
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { InvalidArgumentError } from '../../runtime/rpc/core'
 import { windowsFsPath } from '../../wsl/filesystem/wsl-unc-drive-fs-path'
-import { botHomeFolder, botsRootFolder } from '../bot-home'
-import { BotGroupStore } from '../bot-group-store'
 import {
-  pelagoCompanyDeliverablesDir,
-  pelagoCompanyExportsDir,
-  pelagoDepartmentDeliverablesDir
-} from '../pelago-shared-deliverables'
+  BLOB_SNAPSHOT_MAX_BYTES,
+  normalizeSnapshotWorktreeId,
+  readContentAddressedBlob,
+  readRegularFileBytesSafe,
+  sha256Hex,
+  writeContentAddressedBlob,
+  writeExclusiveSecureFile
+} from './pelago-exec-snapshot-blobs'
+import { collectAuthorizedRollbackRoots } from './pelago-exec-snapshot-roots'
 
-export const BLOB_SNAPSHOT_MAX_BYTES = 2 * 1024 * 1024
-const BLOB_STORE_MAX_TOTAL_BYTES = 256 * 1024 * 1024
-const BLOB_ID_PATTERN = /^[a-f0-9]{64}$/
-
-function sha256Hex(buf: Buffer): string {
-  return createHash('sha256').update(buf).digest('hex')
-}
-
-function rollbackBlobsDir(): string {
-  const base = hasAppEnvironment()
-    ? getProfileUserDataPath()
-    : join(tmpdir(), 'pelago-rollback-test-userdata')
-  return join(base, 'pelago-rollback-blobs')
-}
-
-function normalizeWorktreeId(raw: string | null | undefined): string | null {
-  if (!raw?.trim()) {
-    return null
-  }
-  const parsed = parseWorkspaceKey(raw.trim())
-  if (parsed?.type === 'folder') {
-    return null
-  }
-  return parsed?.type === 'worktree' ? parsed.worktreeId : raw.trim()
-}
-
-async function readRegularFileBytesSafe(
-  absPath: string,
-  maxBytes: number
-): Promise<
-  | { kind: 'missing' }
-  | { kind: 'oversized'; byteLength: number }
-  | { kind: 'ok'; bytes: Buffer; sha256: string }
-> {
-  const fsTarget = windowsFsPath(absPath)
-  const info = await lstat(fsTarget, { bigint: true }).catch((err: unknown) =>
-    isENOENT(err) ? null : Promise.reject(err)
-  )
-  if (!info) {
-    return { kind: 'missing' }
-  }
-  if (info.isSymbolicLink() || !info.isFile()) {
-    throw new InvalidArgumentError(`Refusing to access non-regular file "${basename(absPath)}".`)
-  }
-  const declaredSize = Number(info.size)
-  if (declaredSize > maxBytes) {
-    return { kind: 'oversized', byteLength: declaredSize }
-  }
-  const openFlags =
-    fsConstants.O_RDONLY | (typeof fsConstants.O_NOFOLLOW === 'number' ? fsConstants.O_NOFOLLOW : 0)
-  const fh = await open(fsTarget, openFlags)
-  try {
-    const fdStat = await fh.stat({ bigint: true })
-    if (!fdStat.isFile()) {
-      throw new InvalidArgumentError(`Target "${basename(absPath)}" is no longer a regular file.`)
-    }
-    if (fdStat.dev !== info.dev || fdStat.ino !== info.ino) {
-      throw new InvalidArgumentError(`Detected concurrent file replacement on "${basename(absPath)}".`)
-    }
-    const fdSize = Number(fdStat.size)
-    if (fdSize > maxBytes) {
-      return { kind: 'oversized', byteLength: fdSize }
-    }
-    const buf = Buffer.allocUnsafe(fdSize)
-    let offset = 0
-    while (offset < fdSize) {
-      const { bytesRead } = await fh.read(buf, offset, fdSize - offset, offset)
-      if (bytesRead <= 0) {
-        break
-      }
-      offset += bytesRead
-    }
-    const bytes = offset === fdSize ? buf : buf.subarray(0, offset)
-    return { kind: 'ok', bytes, sha256: sha256Hex(bytes) }
-  } finally {
-    await fh.close().catch(() => undefined)
-  }
-}
-
-async function writeExclusiveSecureFile(destPath: string, bytes: Buffer): Promise<void> {
-  const fsDest = windowsFsPath(destPath)
-  const tmpPath = windowsFsPath(join(dirname(destPath), `.pelago-tmp-${randomUUID().slice(0, 12)}.tmp`))
-  const flags =
-    fsConstants.O_WRONLY |
-    fsConstants.O_CREAT |
-    fsConstants.O_EXCL |
-    (typeof fsConstants.O_NOFOLLOW === 'number' ? fsConstants.O_NOFOLLOW : 0)
-  const fh = await open(tmpPath, flags, 0o600)
-  try {
-    await fh.writeFile(bytes)
-    await fh.sync().catch(() => undefined)
-  } finally {
-    await fh.close().catch(() => undefined)
-  }
-  try {
-    await rename(tmpPath, fsDest)
-  } catch (err) {
-    await unlink(tmpPath).catch(() => undefined)
-    throw err
-  }
-}
-
-async function enforceBlobStoreQuota(dir: string): Promise<void> {
-  const names = await readdir(dir).catch(() => [])
-  const entries: { full: string; size: number; mtimeMs: number }[] = []
-  let total = 0
-  for (const name of names) {
-    if (!name.endsWith('.blob')) {
-      continue
-    }
-    const full = join(dir, name)
-    const st = await lstat(full).catch(() => null)
-    if (st && st.isFile() && !st.isSymbolicLink()) {
-      total += st.size
-      entries.push({ full, size: st.size, mtimeMs: st.mtimeMs })
-    }
-  }
-  if (total <= BLOB_STORE_MAX_TOTAL_BYTES) {
-    return
-  }
-  entries.sort((a, b) => a.mtimeMs - b.mtimeMs)
-  for (const item of entries) {
-    if (total <= Math.floor(BLOB_STORE_MAX_TOTAL_BYTES * 0.8)) {
-      break
-    }
-    await unlink(item.full).catch(() => undefined)
-    total -= item.size
-  }
-}
-
-async function writeContentAddressedBlob(sha256: string, bytes: Buffer): Promise<string> {
-  const dir = rollbackBlobsDir()
-  await mkdir(dir, { recursive: true, mode: 0o700 })
-  const dest = join(dir, `${sha256}.blob`)
-  const existing = await readRegularFileBytesSafe(dest, BLOB_SNAPSHOT_MAX_BYTES).catch(() => null)
-  if (existing && existing.kind === 'ok' && existing.sha256 === sha256) {
-    return sha256
-  }
-  if (existing !== null) {
-    await unlink(windowsFsPath(dest)).catch(() => undefined)
-  }
-  await writeExclusiveSecureFile(dest, bytes)
-  void enforceBlobStoreQuota(dir).catch(() => undefined)
-  return sha256
-}
-
-async function readContentAddressedBlob(blobId: string, expectedSha256: string): Promise<Buffer> {
-  if (!BLOB_ID_PATTERN.test(blobId) || blobId !== expectedSha256) {
-    throw new InvalidArgumentError('Invalid or mismatched rollback snapshot blob identifier.')
-  }
-  const dest = join(rollbackBlobsDir(), `${blobId}.blob`)
-  const read = await readRegularFileBytesSafe(dest, BLOB_SNAPSHOT_MAX_BYTES).catch(() => null)
-  if (!read || read.kind !== 'ok') {
-    throw new InvalidArgumentError('Rollback snapshot blob is missing or unreadable on disk.')
-  }
-  if (read.sha256 !== expectedSha256) {
-    throw new InvalidArgumentError('Rollback snapshot blob failed SHA-256 integrity verification.')
-  }
-  return read.bytes
-}
+export { BLOB_SNAPSHOT_MAX_BYTES } from './pelago-exec-snapshot-blobs'
 
 /** Captures a bounded, verifiable pre-mutation file snapshot before write/edit/delete. */
 export async function capturePreMutationFileSnapshot(input: {
@@ -213,7 +48,8 @@ export async function capturePreMutationFileSnapshot(input: {
   const canonicalPath = await canonicalAcrossWsl(input.absPath).catch(() =>
     resolve(windowsFsPath(input.absPath))
   )
-  const normWorktreeId = input.zoneKind === 'worktree' ? normalizeWorktreeId(input.worktreeId) : null
+  const normWorktreeId =
+    input.zoneKind === 'worktree' ? normalizeSnapshotWorktreeId(input.worktreeId) : null
   const read = await readRegularFileBytesSafe(canonicalPath, BLOB_SNAPSHOT_MAX_BYTES)
   if (input.isMainWorktree === true) {
     return {
@@ -285,7 +121,8 @@ export async function capturePostMutationFileState(input: {
   const canonicalPath = await canonicalAcrossWsl(input.absPath).catch(() =>
     resolve(windowsFsPath(input.absPath))
   )
-  const normWorktreeId = input.zoneKind === 'worktree' ? normalizeWorktreeId(input.worktreeId) : null
+  const normWorktreeId =
+    input.zoneKind === 'worktree' ? normalizeSnapshotWorktreeId(input.worktreeId) : null
   if (input.op === 'delete') {
     return {
       kind: 'exec_file_after',
@@ -316,81 +153,6 @@ export async function capturePostMutationFileState(input: {
       read.kind === 'ok' ? read.bytes.byteLength : read.kind === 'oversized' ? read.byteLength : 0,
     ...(input.diffPreview ? { diffPreview: input.diffPreview.slice(0, 2000) } : {})
   }
-}
-
-async function collectAuthorizedRollbackRoots(
-  runtime: OrcaRuntimeService,
-  before: PelagoExecFileBeforeSnapshot,
-  actorBotId?: string | null
-): Promise<string[]> {
-  const roots: string[] = []
-  const addReal = async (candidate: string | null | undefined) => {
-    if (!candidate) {
-      return
-    }
-    const real = await realpath(windowsFsPath(candidate)).catch(() =>
-      resolve(windowsFsPath(candidate))
-    )
-    roots.push(real)
-  }
-  if (before.zoneKind === 'worktree') {
-    const wtId = normalizeWorktreeId(before.worktreeId)
-    if (!wtId) {
-      throw new InvalidArgumentError('Worktree file rollback requires a recorded managed worktreeId.')
-    }
-    const wt = await runtime.showManagedWorktree(`id:${wtId}`).catch(() => null)
-    if (!wt || wt.isArchived) {
-      throw new InvalidArgumentError('Target worktree is no longer active; cannot safely roll back file.')
-    }
-    if (wt.isMainWorktree) {
-      throw new InvalidArgumentError('Refusing automatic file rollback inside a main worktree.')
-    }
-    await addReal(wt.path)
-    return roots
-  }
-  if (before.zoneKind === 'company_exports') {
-    await addReal(pelagoCompanyExportsDir())
-    return roots
-  }
-  if (before.zoneKind === 'shared_deliverable') {
-    await addReal(pelagoCompanyDeliverablesDir())
-    const depts = await runtime.pelagoOrg.listDepartments().catch(() => [])
-    for (const dept of depts) {
-      const dir = pelagoDepartmentDeliverablesDir(dept.deptId)
-      if (dir) {
-        await addReal(dir)
-      }
-    }
-    const orch = runtime.getExistingOrchestrationDb?.()
-    const groups = orch ? new BotGroupStore(orch).list() : []
-    const rootDirReal = await realpath(windowsFsPath(botsRootFolder())).catch(() =>
-      resolve(windowsFsPath(botsRootFolder()))
-    )
-    for (const group of groups) {
-      if (group.folder) {
-        const candidate = isAbsolute(group.folder)
-          ? group.folder
-          : join(rootDirReal, group.folder)
-        const candReal = await realpath(windowsFsPath(candidate)).catch(() => null)
-        if (candReal && isDescendantOrEqual(candReal, rootDirReal) && candReal !== rootDirReal) {
-          roots.push(candReal)
-        }
-      }
-    }
-    return roots
-  }
-  if (before.zoneKind === 'bot_workspace') {
-    if (!actorBotId || !runtime.bots.enabled()) {
-      return roots
-    }
-    const actorBot = runtime.bots.list().find((entry) => entry.id === actorBotId)
-    if (actorBot) {
-      // `botHomeFolder(bot)` already returns an absolute path under `botsRootFolder()`.
-      await addReal(botHomeFolder(actorBot))
-    }
-    return roots
-  }
-  return roots
 }
 
 /** Conflict-checked, path-sandboxed real file rollback from captured `beforeJson` / `afterJson` snapshots. */

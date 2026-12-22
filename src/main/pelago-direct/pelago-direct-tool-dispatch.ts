@@ -1,45 +1,22 @@
 // Per-call policy gate, CAS approval/question prompts, journal revision, and diff emission.
 import { randomUUID } from 'node:crypto'
-import type { AgentJournalTurnScope } from '../../shared/agent-session/journal/agent-session-journal-turn-scope'
 import type { AgentJournalToolCallItem } from '../../shared/agent-session/journal/agent-session-journal-types'
-import type { BotAgent } from '../../shared/bot-types'
 import { untrustedContent } from '../../shared/quoted-text-fence'
-import type { PelagoRoutableTier } from '../../shared/ztc-bots/pelago-model-registry-schema'
-import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
-import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
-import type { RegisteredReadableWorkspace } from '../bots/pelago-registered-workspaces'
-import type { ModelFabricIrPart } from '../model-fabric/model-fabric-ir-types'
-import type { ModelFabricRuntimeService } from '../model-fabric/model-fabric-runtime-service'
 import {
   buildDirectJournalIdentity,
   parseDirectToolArgsJson,
   scrubAndBoundDirectInput
 } from './pelago-direct-journal-input'
-import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import {
   buildDirectJournalPayload,
   buildDirectLlmToolText,
   scrubDirectToolText
 } from './pelago-direct-output-sanitizer'
-import type {
-  DirectReadSandboxOptions,
-  DirectWriteSandboxOptions
-} from './pelago-direct-path-sandbox'
-import type { PelagoDirectPromptRegistry } from './pelago-direct-prompt-registry'
-import type { PelagoDirectEventSink, PendingDirectToolCall } from './pelago-direct-stream-iteration'
-import {
-  isPelagoDirectToolName,
-  type PelagoDirectInteractionMode,
-  type PelagoDirectPermissionMode
-} from './pelago-direct-tool-definitions'
+import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
+import { isPelagoDirectToolName } from './pelago-direct-tool-definitions'
 import { executeDirectCollabTool } from './pelago-direct-collab-executor'
 import { isPelagoDirectCollabToolName } from './pelago-direct-collab-tool-defs'
-import type { PelagoDirectCollabServices } from './pelago-direct-collab-types'
 import { classifyDirectToolPolicy } from './pelago-direct-tool-policy'
-import {
-  resolveAllowedExternalDeletePath,
-  resolveAllowedExternalWritePath
-} from './pelago-direct-writable-allowlist'
 import {
   executeDirectAskUserQuestion,
   requestDirectToolApproval
@@ -50,48 +27,16 @@ import {
   recordPostExecutionAudit
 } from './pelago-direct-tool-exec-gate'
 import { executeDirectSandboxedTool } from './pelago-direct-tool-runner'
+import {
+  resolveAuthorizedSharedDeliverableFlags,
+  type DirectToolDispatchContext,
+  type DirectToolDispatchOutcome
+} from './pelago-direct-tool-dispatch-helpers'
 
-export type DirectToolDispatchContext = DirectReadSandboxOptions &
-  DirectWriteSandboxOptions & {
-  sessionId: string
-  agent: BotAgent
-  botId?: string
-  initialBotId?: string | null
-  isBotHomeSession?: boolean
-  isStructuredWorkerSession?: boolean
-  actsForOwner?: boolean
-  pelagoDirectCollab?: PelagoDirectCollabServices
-  worktreeId?: string | null
-  spawnToken?: string
-  botToolsToken?: string
-  getBotToolsToken?: () => string | undefined
-  launchDirectory: string
-  turnScope: AgentJournalTurnScope
-  permissionMode: PelagoDirectPermissionMode
-  interactionMode: PelagoDirectInteractionMode
-  readOnlyMode: ReadOnlySessionMode | null
-  alwaysAllowed: Set<string>
-  prompts: PelagoDirectPromptRegistry
-  sink: PelagoDirectEventSink
-  signal: AbortSignal
-  secrets: readonly string[]
-  allowedTiers?: readonly PelagoRoutableTier[]
-  readonlyAllowedWorkspaces?: readonly RegisteredReadableWorkspace[]
-  baseEnv?: Readonly<Record<string, string | undefined>>
-  modelFabricService?: Pick<ModelFabricRuntimeService, 'streamIr' | 'completeIrText' | 'store'>
-  checkBudgetHardLocked?: () => Promise<string | null> | string | null
-  saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
-  mcpToolMeta?: ReadonlyMap<string, PelagoDirectMcpToolMeta>
-  callMcpTool?: (
-    qualifiedName: string,
-    args: Record<string, unknown>,
-    signal: AbortSignal
-  ) => Promise<{ text: string; isError: boolean }>
-}
-
-export type DirectToolDispatchOutcome =
-  | { kind: 'result'; part: ModelFabricIrPart }
-  | { kind: 'interrupted' }
+export type {
+  DirectToolDispatchContext,
+  DirectToolDispatchOutcome
+} from './pelago-direct-tool-dispatch-helpers'
 
 function makeToolResult(
   call: PendingDirectToolCall,
@@ -155,29 +100,8 @@ export async function dispatchDirectToolCall(
   }
 
   const isBotSession = ctx.isBotHomeSession === true
-  let isAuthorizedSharedDeliverableWrite = false
-  let isAuthorizedSharedDeliverableMutation = false
-  if (
-    (call.name === 'write_file' || call.name === 'edit_file' || call.name === 'delete_file') &&
-    isBotSession &&
-    ctx.actsForOwner === true &&
-    ctx.writableAllowedDirs &&
-    ctx.writableAllowedDirs.length > 0 &&
-    typeof parsed.value.path === 'string' &&
-    parsed.value.path.trim().length > 0
-  ) {
-    const resolvedShared =
-      call.name === 'delete_file'
-        ? await resolveAllowedExternalDeletePath(parsed.value.path.trim(), {
-            writableAllowedDirs: ctx.writableAllowedDirs
-          }).catch(() => null)
-        : await resolveAllowedExternalWritePath(parsed.value.path.trim(), {
-            writableAllowedDirs: ctx.writableAllowedDirs
-          }).catch(() => null)
-    isAuthorizedSharedDeliverableMutation = resolvedShared !== null
-    isAuthorizedSharedDeliverableWrite =
-      call.name !== 'delete_file' && isAuthorizedSharedDeliverableMutation
-  }
+  const { isAuthorizedSharedDeliverableWrite, isAuthorizedSharedDeliverableMutation } =
+    await resolveAuthorizedSharedDeliverableFlags(call.name, parsed.value, ctx)
 
   const verdict = classifyDirectToolPolicy(call.name, parsed.value, {
     permissionMode: ctx.permissionMode,

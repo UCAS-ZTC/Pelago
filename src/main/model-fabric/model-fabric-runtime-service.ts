@@ -274,23 +274,13 @@ export class ModelFabricRuntimeService {
   }
 
   async status(configuredBots: readonly Bot[]): Promise<ModelFabricGatewayStatus> {
-    const [snapshot, protection] = await Promise.all([
-      this.store.listProviders(),
-      this.store.protectionStatus()
-    ])
-    return buildModelFabricGatewayStatus(
-      this.gateway.isListening(),
-      snapshot,
-      configuredBots,
-      protection
-    )
+    const [snapshot, protection] = await Promise.all([this.store.listProviders(), this.store.protectionStatus()])
+    return buildModelFabricGatewayStatus(this.gateway.isListening(), snapshot, configuredBots, protection)
   }
 
   close = (): void => {
     this.closed = true
-    for (const release of this.inFlightBudgetReleasers) {
-      release()
-    }
+    for (const release of this.inFlightBudgetReleasers) { release() }
     this.inFlightBudgetReleasers.clear()
     this.grants.clear()
     clearTrackedModelFabricUsage()

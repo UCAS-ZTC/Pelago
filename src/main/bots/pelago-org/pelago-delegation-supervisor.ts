@@ -5,8 +5,6 @@ import type {
   PelagoDelegationNotifyPolicy,
   PelagoDelegationRecord
 } from '../../../shared/ztc-bots/pelago-delegation-contract'
-import type { PelagoCodeDeliverySummary } from '../../../shared/ztc-bots/pelago-code-delivery-contract'
-import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import {
   canIssuerDelegateGrant,
   effectiveBotAuthority
@@ -15,8 +13,7 @@ import {
   PELAGO_DEFAULT_DELEGATION_TIMEOUT_MINUTES,
   PELAGO_DEFAULT_MAX_REVISIONS,
   PELAGO_MAX_DELEGATION_DEPTH,
-  type PelagoDelegationGrantScope,
-  type PelagoGovernancePolicy
+  type PelagoDelegationGrantScope
 } from '../../../shared/ztc-bots/pelago-org-schema'
 import { isOrgAncestor, resolveDynamicOrgBotTarget } from '../../../shared/ztc-bots/pelago-org-tree'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
@@ -44,60 +41,9 @@ import type {
 } from '../../../shared/ztc-bots/pelago-model-registry-schema'
 import { PelagoPolicyRouteBlockedError } from '../pelago-model-routing/pelago-auto-routing'
 import type { DelegationSessionRouteBinding } from './pelago-delegation-routing'
-import type { PelagoOrgRemote } from './pelago-org-ops'
+import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
 
-export type PelagoSupervisorDeps = {
-  store: () => PelagoOrgRemote
-  listBots: () => readonly Bot[]
-  listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
-  readPolicy: () => Promise<{ policy: PelagoGovernancePolicy; defaultTimeoutMinutes: number }>
-  startSubordinateSession: (
-    bot: Bot,
-    prompt: string,
-    route?: DelegationSessionRouteBinding | null
-  ) => Promise<string>
-  resolveDelegationRoute?: (
-    target: Bot,
-    input: {
-      taskKind?: 'delegation_code' | 'delegation_general'
-      tier?: PelagoRoutableTier
-      specialty?: PelagoModelSpecialty
-      title: string
-      body: string
-    }
-  ) => Promise<DelegationSessionRouteBinding | null>
-  resolveDelegationEscalation?: (
-    target: Bot,
-    record: PelagoDelegationRecord,
-    errorText: string
-  ) => Promise<DelegationSessionRouteBinding | null>
-  sendToBotSession: (
-    bot: Bot,
-    sessionId: string | null,
-    prompt: string,
-    routing?: { taskKind?: 'report_upward' | 'delegation_code' | 'delegation_general'; tier?: PelagoRoutableTier }
-  ) => Promise<string | void>
-  cancelSessionTurn?: (sessionId: string, delegationId?: string) => Promise<void>
-  hasActiveWorkersForSession: (sessionId: string) => boolean
-  emitEvent: (input: {
-    type: string
-    source: string
-    subject?: string
-    actorBotId?: string
-    payload?: Record<string, unknown>
-    result?: Record<string, unknown>
-  }) => Promise<unknown>
-  notifyChanged: () => void
-  now?: () => number
-  botsRoot?: string | null
-  collectVaultSecrets?: () => Promise<readonly string[]>
-  collectCodeDelivery?: (
-    sessionId: string,
-    vaultSecrets: readonly string[],
-    options?: { sinceAt?: number }
-  ) => Promise<PelagoCodeDeliverySummary | null>
-  syncDelegationBriefingCard?: (delegation: PelagoDelegationRecord) => Promise<void>
-}
+export type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
 
 export class PelagoDelegationSupervisor {
   private readonly opLocks = new Map<string, Promise<unknown>>()

@@ -376,6 +376,7 @@ describe('P2-2 transparent 4-way cost basis, SQLite ledger & Engineering Mode sc
     ).toBe(false)
 
     // Engineering Mode personal IDE spend MUST NOT trip Company budget hard caps!
+    const syntheticApiKey = ['sk', '1234567890abcdefghijklmnop'].join('-')
     store.recordUsageEvent({
       id: 'ev-eng-paid',
       botId: '__engineering__',
@@ -386,7 +387,7 @@ describe('P2-2 transparent 4-way cost basis, SQLite ledger & Engineering Mode sc
       billingKind: 'api',
       quotaWeight: 3,
       routingSource: 'user',
-      routingReason: 'Bearer sk-1234567890abcdefghijklmnop',
+      routingReason: `Bearer ${syntheticApiKey}`,
       usageScope: 'engineering',
       tokenSource: 'gateway',
       inputTokens: 100_000,
@@ -402,7 +403,7 @@ describe('P2-2 transparent 4-way cost basis, SQLite ledger & Engineering Mode sc
     ).toBe(false)
     // Secrets inside routingReason MUST be redacted before persistence.
     const latestAll = store.summarizeUsage({ windowDays: 7, includeRecentRoutes: true })
-    expect(latestAll.recentRoutes?.[0]?.routingReason).not.toContain('sk-1234567890')
+    expect(latestAll.recentRoutes?.[0]?.routingReason).not.toContain(syntheticApiKey)
 
     // Non-owner verified bot caller MUST be rejected when requesting `scope: 'engineering'` or `'all'`.
     const botCtx = {

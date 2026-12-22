@@ -294,25 +294,17 @@ export async function resolveSandboxedDeletePath(
   } catch (error) {
     if (error instanceof PathSandboxError && options?.writableAllowedDirs?.length) {
       const allowed = await resolveAllowedExternalDeletePath(rawPath, options)
-      if (allowed) {
-        return allowed
-      }
+      if (allowed) { return allowed }
     }
     throw error
   }
   const { realRoot, resolved, realTarget } = rootResult
-  if (realTarget === realRoot) {
-    throw new PathSandboxError('Cannot delete the workspace root directory.')
-  }
+  if (realTarget === realRoot) { throw new PathSandboxError('Cannot delete the workspace root directory.') }
   assertNotProtectedBotToolsPath(realRoot, resolved, realTarget)
   await assertNoSymlinkBetween(realRoot, resolved)
   const fsTarget = windowsFsPath(resolved)
   const info = await lstat(fsTarget)
-  if (info.isSymbolicLink()) {
-    throw new PathSandboxError(`Refusing to delete symbolic link "${rawPath}".`)
-  }
-  if (!info.isFile()) {
-    throw new PathSandboxError(`Path "${rawPath}" is not a regular file.`)
-  }
+  if (info.isSymbolicLink()) { throw new PathSandboxError(`Refusing to delete symbolic link "${rawPath}".`) }
+  if (!info.isFile()) { throw new PathSandboxError(`Path "${rawPath}" is not a regular file.`) }
   return { realRoot, targetPath: fsTarget, displayPath: toDisplayRelPath(realRoot, resolved) }
 }

@@ -258,58 +258,34 @@ export class ImBridgeApprovalSync {
 
   /** Marks an approval resolved on Desktop or IM, invalidating tokens and disabling buttons everywhere. */
   markResolved = async (
-    targetKey: string,
-    banner: string,
-    options?: ImMarkResolvedOptions
+    targetKey: string, banner: string, options?: ImMarkResolvedOptions
   ): Promise<ImRenderedCardPayload | undefined> => {
     await this.persistence.ensureHydrated()
     const result = await resolveTrackedApprovalCards({
-      targetKey,
-      banner,
-      callbacks: this.callbacks,
-      tracked: this.tracked,
-      updateApprovalCard: this.deps.updateApprovalCard,
-      options
+      targetKey, banner, callbacks: this.callbacks, tracked: this.tracked,
+      updateApprovalCard: this.deps.updateApprovalCard, options
     })
     this.persistence.enqueuePersist()
     return result
   }
 
   listPendingInlineApprovals = (): Promise<ImPendingInlineApprovalSummary[]> =>
-    collectPendingInlineApprovals(
-      this.currentHost(),
-      this.knownPendingBySession,
-      this.deps.botNameForSession
-    )
+    collectPendingInlineApprovals(this.currentHost(), this.knownPendingBySession, this.deps.botNameForSession)
 
   /** Handles an owner button tap from Feishu `card.action.trigger` or Telegram `callback_query`. */
   async handleCallbackTap(input: {
-    channel: ImBridgeChannelId
-    senderUserId: string
-    chatId?: string
-    messageId?: string
-    token: string
+    channel: ImBridgeChannelId; senderUserId: string; chatId?: string; messageId?: string; token: string
   }): Promise<ImCallbackTapOutcome> {
     await this.persistence.ensureHydrated()
     return handleImApprovalCallbackTap({
-      tap: input,
-      readConfig: this.deps.readConfig,
-      getSecrets: () => this.getSecrets(),
-      listPendingProposals: this.deps.listPendingProposals,
-      callbacks: this.callbacks,
-      tracked: this.tracked,
-      resolvingFromIm: this.resolvingFromIm,
-      knownPendingBySession: this.knownPendingBySession,
-      updateApprovalCard: this.deps.updateApprovalCard,
-      markResolved: (key, banner) => this.markResolved(key, banner),
+      tap: input, readConfig: this.deps.readConfig, getSecrets: () => this.getSecrets(),
+      listPendingProposals: this.deps.listPendingProposals, callbacks: this.callbacks, tracked: this.tracked,
+      resolvingFromIm: this.resolvingFromIm, knownPendingBySession: this.knownPendingBySession,
+      updateApprovalCard: this.deps.updateApprovalCard, markResolved: (key, banner) => this.markResolved(key, banner),
       runCallback: (entry, originMessageId, refreshGovernanceAfterError) =>
         executeImApprovalCallback({
-          entry,
-          originMessageId,
-          decideProposal: this.deps.decideProposal,
-          refreshGovernanceAfterError,
-          getHost: this.currentHost,
-          markResolved: this.markResolved
+          entry, originMessageId, decideProposal: this.deps.decideProposal,
+          refreshGovernanceAfterError, getHost: this.currentHost, markResolved: this.markResolved
         })
     })
   }

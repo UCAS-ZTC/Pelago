@@ -3,16 +3,17 @@ import type { Bot } from '../../../shared/bot-types'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
 import { scrubRecordDeep } from '../../pelago-grounding/pelago-grounding-scrub'
-import { buildPelagoDirectivePrompt } from './pelago-delegation-prompts'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
 import {
   DELEGATION_AUTO_CAPTURE_INLINE_CHARS,
-  DELEGATION_BATCH_INLINE_SUMMARY_CHARS,
   mergeDelegationResultJson,
   parseDelegationResultObject,
-  persistFullDelegationReport,
   stripReservedDelegationResultFields
 } from './pelago-delegation-deliverables'
+import {
+  maybePersistFullDelegationReport,
+  tryEscalateFailedSubordinateTurn
+} from './pelago-delegation-turn-helpers'
 import {
   RECOVERABLE_DELEGATION_STATUSES,
   abortBatchSiblingsOnFailFast,
@@ -73,25 +74,9 @@ export async function reportPelagoDelegationLocked(
       resultPayload = { ...resultPayload, codeDelivery }
     }
   }
-  if (safeSummary.length > DELEGATION_BATCH_INLINE_SUMMARY_CHARS) {
-    const bots = deps.listBots()
-    const assigneeBot = bots.find((b) => b.id === record.assigneeBotId) ?? null
-    const issuerBot = record.issuerBotId
-      ? (bots.find((b) => b.id === record.issuerBotId) ?? null)
-      : null
-    const departments = deps.listDepartments ? await deps.listDepartments().catch(() => []) : []
-    const persistedPath = await persistFullDelegationReport({
-      delegation: record,
-      assigneeBot,
-      issuerBot,
-      departments,
-      fullText: safeSummary,
-      botsRoot: deps.botsRoot,
-      vaultSecrets
-    })
-    if (persistedPath) {
-      resultPayload = { ...resultPayload, fullReportPath: persistedPath }
-    }
+  const persistedPath = await maybePersistFullDelegationReport(deps, record, safeSummary, vaultSecrets)
+  if (persistedPath) {
+    resultPayload = { ...resultPayload, fullReportPath: persistedPath }
   }
   const updated = await store.updateDelegation(
     record.delegationId,
@@ -162,70 +147,9 @@ export async function handleSubordinateTurnFinished(
     const errorText =
       scrubDirectToolText(input.assistantText?.trim() ?? '', vaultSecrets).slice(0, 600) ||
       `Subordinate turn ended with outcome "${input.outcome}".`
-    const assignee = deps.listBots().find((b) => b.id === record.assigneeBotId) ?? null
-    if (assignee && !assignee.paused && deps.resolveDelegationEscalation) {
-      const escalatedRoute = await deps
-        .resolveDelegationEscalation(assignee, record, errorText)
-        .catch(() => null)
-      if (escalatedRoute) {
-        // Atomically claim escalationCount before starting the retry session so concurrent events cannot loop.
-        const claimed = await store.updateDelegation(
-          record.delegationId,
-          { routingJson: JSON.stringify(escalatedRoute.meta), lastActivityAt: now },
-          now,
-          RECOVERABLE_DELEGATION_STATUSES
-        )
-        if (!claimed) {
-          return null
-        }
-        const issuer = record.issuerBotId
-          ? (deps.listBots().find((b) => b.id === record.issuerBotId) ?? null)
-          : null
-        const retryPrompt = `${buildPelagoDirectivePrompt(record, issuer, {
-          useNativeCollabTools: escalatedRoute.bot.agent === 'pelago-direct'
-        })}\n\n[Pelago auto-escalation retry (${escalatedRoute.meta.escalatedFromTier ?? 'previous'} -> ${escalatedRoute.meta.tier})]\nPrevious attempt failed: ${errorText}\nPlease resolve the issue directly and submit your completed report.`
-        try {
-          const retrySessionId = await deps.startSubordinateSession(
-            assignee,
-            retryPrompt,
-            escalatedRoute
-          )
-          const retried = await store.updateDelegation(
-            record.delegationId,
-            {
-              assigneeSessionId: retrySessionId,
-              status: 'in_progress',
-              stallNotifiedAt: null,
-              lastError: null,
-              routingJson: JSON.stringify(escalatedRoute.meta),
-              lastActivityAt: now
-            },
-            now,
-            RECOVERABLE_DELEGATION_STATUSES
-          )
-          if (retried) {
-            deps.notifyChanged()
-            await deps.syncDelegationBriefingCard?.(retried).catch(() => undefined)
-            await deps.emitEvent({
-              type: 'delegation.escalated_tier',
-              source: `bot:${record.assigneeBotId}`,
-              subject: record.delegationId,
-              actorBotId: record.assigneeBotId,
-              payload: {
-                delegationId: record.delegationId,
-                fromTier: escalatedRoute.meta.escalatedFromTier,
-                toTier: escalatedRoute.meta.tier,
-                model: escalatedRoute.meta.model ?? null
-              },
-              result: { ok: true, status: 'in_progress', tier: escalatedRoute.meta.tier }
-            })
-            return retried
-          }
-          await deps.cancelSessionTurn?.(retrySessionId).catch(() => undefined)
-        } catch {
-          // Fall through to standard failed settlement if retry session cannot start.
-        }
-      }
+    const escalated = await tryEscalateFailedSubordinateTurn(deps, record, errorText, now)
+    if (escalated.handled) {
+      return escalated.record
     }
     const failed = await store.updateDelegation(
       record.delegationId,
@@ -290,25 +214,9 @@ export async function handleSubordinateTurnFinished(
       nextResultJson = mergeDelegationResultJson(nextResultJson, { codeDelivery })
     }
   }
-  if (rawAssistantText.length > DELEGATION_BATCH_INLINE_SUMMARY_CHARS) {
-    const bots = deps.listBots()
-    const assigneeBot = bots.find((b) => b.id === record.assigneeBotId) ?? null
-    const issuerBot = record.issuerBotId
-      ? (bots.find((b) => b.id === record.issuerBotId) ?? null)
-      : null
-    const departments = deps.listDepartments ? await deps.listDepartments().catch(() => []) : []
-    const persistedPath = await persistFullDelegationReport({
-      delegation: record,
-      assigneeBot,
-      issuerBot,
-      departments,
-      fullText: rawAssistantText,
-      botsRoot: deps.botsRoot,
-      vaultSecrets
-    })
-    if (persistedPath) {
-      nextResultJson = mergeDelegationResultJson(nextResultJson, { fullReportPath: persistedPath })
-    }
+  const persistedPath = await maybePersistFullDelegationReport(deps, record, rawAssistantText, vaultSecrets)
+  if (persistedPath) {
+    nextResultJson = mergeDelegationResultJson(nextResultJson, { fullReportPath: persistedPath })
   }
   const captured = await store.updateDelegation(
     record.delegationId,

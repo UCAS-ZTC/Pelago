@@ -1,10 +1,6 @@
 // In-process Model Fabric `direct_http` step executor with strict tier ceiling and excluded-model validation.
 import type { Bot } from '../../../shared/bot-types'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
-import {
-  parseModelSpecParts,
-  type ParsedModelSpecParts
-} from '../../../shared/model-fabric/model-fabric-spec-parser'
 import type { ModelFabricSelection } from '../../../shared/model-fabric/model-fabric-schemas'
 import { compareRoutableTiers } from '../../../shared/ztc-bots/pelago-model-policy-resolution'
 import { resolveModelClassification } from '../../../shared/ztc-bots/pelago-model-registry-defaults'
@@ -20,42 +16,20 @@ import type {
 import { getHostModelFabricProviderStore } from '../../model-fabric/model-fabric-provider-store'
 import { getHostModelFabricService } from '../../model-fabric/model-fabric-runtime-service'
 import {
-  computeProviderModelCostUsd,
-  effectiveAnthropicCacheCreateMultiplier,
   hasExplicitModelPricing,
   isLocalModelFabricProvider
 } from '../../model-fabric/model-fabric-usage-costing'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
-import { computeUsageEventCost } from '../pelago-model-routing/pelago-model-budget'
 import { readModelCatalogOverrides } from '../pelago-model-routing/pelago-model-registry-store'
 import { resolveBotModelRouteRuntime } from '../pelago-model-routing/pelago-model-router-runtime'
 import { sanitizeUntrustedSubrunText } from '../pelago-model-routing/pelago-model-subrun-io'
-import { recordSubrunModelUsageSafe } from '../pelago-model-routing/pelago-model-usage-recorder'
-import { buildPelagoPipelineDirectSystemPrompt } from './pelago-pipeline-direct-persona'
 import { isNonEscalatableErrorText } from '../pelago-model-routing/pelago-auto-routing'
+import { parseDirectModelSpec, recordDirectPipelineStepCost } from './pelago-pipeline-direct-cost'
+import { buildPelagoPipelineDirectSystemPrompt } from './pelago-pipeline-direct-persona'
 import { tryEscalateDirectPipelineStep } from './pelago-pipeline-step-escalation'
 import { isUntrustedEventPipelineRun } from './pelago-pipeline-signals'
 import type { StepDriverOutcome } from './pelago-pipeline-step-driver'
-
-async function parseDirectModelSpec(spec: string): Promise<ParsedModelSpecParts> {
-  const trimmed = spec.trim()
-  if (trimmed.includes('/') && !trimmed.includes('@') && !trimmed.includes('::')) {
-    const snapshot = await getHostModelFabricProviderStore()
-      .listProviders()
-      .catch(() => null)
-    const knownProviderIds = snapshot ? new Set(snapshot.providers.map((p) => p.id)) : undefined
-    const knownSlashModelIds = snapshot
-      ? new Set(
-          snapshot.providers.flatMap((p) =>
-            p.models.filter((m) => m.enabled !== false && m.id.includes('/')).map((m) => m.id)
-          )
-        )
-      : undefined
-    return parseModelSpecParts(trimmed, { knownProviderIds, knownSlashModelIds })
-  }
-  return parseModelSpecParts(trimmed)
-}
 
 export async function tryExecuteDirectHttpPipelineStep(args: {
   runtime: OrcaRuntimeService
@@ -255,80 +229,28 @@ export async function tryExecuteDirectHttpPipelineStep(args: {
         `Step "${node.title}" received an empty response from ${result.providerId || providerId}/${result.modelId || modelId}.`
       )
     }
-    const measured = result.usage
-    const hasMeasured = Boolean(
-      measured &&
-      (measured.inputTokens > 0 || measured.outputTokens > 0 || (measured.cacheReadTokens ?? 0) > 0)
-    )
-    const inputTokens = hasMeasured ? measured!.inputTokens : Math.ceil(prompt.length / 4)
-    const outputTokens = hasMeasured ? measured!.outputTokens : Math.ceil(cleanText.length / 4)
-    const cacheReadTokens = measured?.cacheReadTokens ?? 0
-    const cacheCreationTokens = measured?.cacheCreationTokens ?? 0
     const resolvedProviderId = result.providerId || providerId
-    const [overrides, provider] = await Promise.all([
-      readModelCatalogOverrides().catch(() => []),
-      getHostModelFabricProviderStore()
-        .getProvider(resolvedProviderId)
-        .catch(() => null)
-    ])
     const effectiveModelId = result.modelId || modelId
-    const entry = provider?.models.find(
-      (m) => m.id.toLowerCase() === effectiveModelId.toLowerCase()
-    )
-    const hasPaidPricing = hasExplicitModelPricing(entry)
-    const isFreeLocal = isLocalModelFabricProvider(provider) && !hasPaidPricing
-    const billingKindOverride = isFreeLocal ? 'local' : 'api'
-    const usageForCost = {
-      inputTokens,
-      outputTokens,
-      cacheReadTokens,
-      cacheCreationTokens
-    }
-    const reportedCostUsd = isFreeLocal
-      ? 0
-      : hasMeasured
-        ? computeProviderModelCostUsd(entry, provider?.protocol, usageForCost)
-        : undefined
-    await recordSubrunModelUsageSafe({
+    const { costUsd, usage } = await recordDirectPipelineStepCost({
       bot,
-      sessionId: executedSessionId,
-      agent: activeAgent,
-      providerId: resolvedProviderId,
-      model: effectiveModelId,
-      tier: activeTier,
-      billingKindOverride,
-      ...(reportedCostUsd !== undefined ? { reportedCostUsd } : {}),
-      inputChars: prompt.length,
-      outputChars: cleanText.length,
-      isOwner: allowOwnerModelTier,
-      routingSource: activeRoutingSource,
-      ...(args.taskKind ? { taskKind: args.taskKind } : {}),
-      routingReason: `Pipeline step "${safeStepTitle}"`,
-      ...(activeEscalatedFrom ? { escalatedFromTier: activeEscalatedFrom } : {})
-    })
-    const cost = computeUsageEventCost({
-      agent: activeAgent,
-      providerId: resolvedProviderId,
-      model: effectiveModelId,
-      tierOverride: activeTier,
-      billingKindOverride,
-      overrides,
-      inputTokens,
-      outputTokens,
-      cacheReadTokens,
-      cacheCreationTokens,
-      cacheCreationMultiplier: effectiveAnthropicCacheCreateMultiplier(
-        provider?.protocol,
-        usageForCost
-      ),
-      reportedCostUsd,
-      tokensEstimated: !hasMeasured,
-      isModelFabric: true
+      executedSessionId,
+      activeAgent,
+      resolvedProviderId,
+      effectiveModelId,
+      activeTier,
+      activeRoutingSource,
+      taskKind: args.taskKind,
+      safeStepTitle,
+      activeEscalatedFrom,
+      allowOwnerModelTier,
+      promptLength: prompt.length,
+      cleanTextLength: cleanText.length,
+      measured: result.usage
     })
     return {
       executionMode: 'direct_http',
       botId: bot.id,
-      modelUsed: `${result.providerId || providerId}@${effectiveModelId}`,
+      modelUsed: `${resolvedProviderId}@${effectiveModelId}`,
       sessionId: null,
       delegationId: null,
       routing: {
@@ -340,13 +262,8 @@ export async function tryExecuteDirectHttpPipelineStep(args: {
       output: args.parseOutput(cleanText),
       artifactIds: [],
       verification: null,
-      costUsd: cost.costUsd,
-      usage: {
-        inputTokens,
-        outputTokens,
-        ...(cacheReadTokens > 0 ? { cachedTokens: cacheReadTokens } : {}),
-        ...(!hasMeasured ? { estimated: true } : {})
-      }
+      costUsd,
+      usage
     }
   } finally {
     clearTimeout(timer)

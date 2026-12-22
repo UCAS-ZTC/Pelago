@@ -210,7 +210,7 @@ describe('pelago-operating-digest', () => {
     expect(costNote?.type).toBe('markdown')
     if (costNote?.type === 'markdown') {
       expect(costNote.content).toContain('Measured: $1.25')
-      expect(costNote.content).toContain('Estimated: $0.40')
+      expect(costNote.content).toContain('Estimated: ~$0.40')
       expect(costNote.content).toContain('Quota units: 12')
     }
     expect(ZtcCardUpsertParams.safeParse(result.cardPayload).success).toBe(true)

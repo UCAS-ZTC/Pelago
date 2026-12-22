@@ -14,6 +14,7 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
+import { ownBotHost } from '@/lib/bot-hosts'
 import { runWithFinally } from '@/lib/run-with-finally'
 import { normalizeExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import type { PelagoGovernanceProposalRecord } from '../../../../../../shared/ztc-bots/pelago-governance-contract'
@@ -40,7 +41,7 @@ export function PelagoMemorySuggestionsBar({
   const t = useTranslate()
   const isRemote = target !== undefined && target.kind === 'environment'
   const orgHostId = normalizeExecutionHostId(hostId)
-  const orgTarget: PelagoOrgRpcTarget = target ?? { kind: 'local' }
+  const orgTarget: PelagoOrgRpcTarget = target ?? ownBotHost().target
   const { state: orgState, refresh: refreshOrg } = usePelagoOrgState({
     hostId: orgHostId ?? undefined,
     target: orgTarget,

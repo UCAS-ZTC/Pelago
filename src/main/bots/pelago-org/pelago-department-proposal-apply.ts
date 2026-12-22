@@ -1,0 +1,190 @@
+// Zod-validated approval proposal execution for department & group-meta governance actions.
+import { botMemoryDate } from '../../../shared/bot-memory-lines'
+import {
+  PelagoDepartmentAssignParams,
+  PelagoDepartmentDeleteParams,
+  PelagoDepartmentMemorySaveParams,
+  PelagoDepartmentUpsertParams,
+  PelagoGroupMetaSetParams
+} from '../../../shared/ztc-bots/pelago-department-schema'
+import type { PelagoGovernanceAction } from '../../../shared/ztc-bots/pelago-governance-contract'
+import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { InvalidArgumentError } from '../../runtime/rpc/core'
+import { runtimeBotGroups } from '../bot-group-runtime'
+import { applyDepartmentUpsert } from './pelago-department-governance'
+import {
+  readPelagoDepartmentMemory,
+  withPelagoDepartmentMemoryLock,
+  writePelagoDepartmentMemory
+} from './pelago-department-memory'
+import { applyDepartmentDelete, applyDepartmentMemberAssign } from './pelago-department-mutations'
+
+export const hasLiveDepartmentGroup = (runtime: OrcaRuntimeService, groupId: string): boolean =>
+  !runtime.bots.enabled() ||
+  runtimeBotGroups(runtime)
+    .store.listing()
+    .some((group) => group.id === groupId)
+
+function parseOrThrow<T>(
+  schema: {
+    safeParse: (
+      v: unknown
+    ) => { success: true; data: T } | { success: false; error: { message: string } }
+  },
+  raw: unknown,
+  label: string
+): T {
+  const parsed = schema.safeParse(raw)
+  if (!parsed.success) {
+    throw new InvalidArgumentError(`Invalid ${label} proposal payload: ${parsed.error.message}`)
+  }
+  return parsed.data
+}
+
+export function isDepartmentGovernanceAction(action: PelagoGovernanceAction): boolean {
+  return (
+    action === 'department.upsert' ||
+    action === 'department.delete' ||
+    action === 'department.assign' ||
+    action === 'department.memory.set' ||
+    action === 'group_meta.set'
+  )
+}
+
+export async function applyApprovedDepartmentProposal(
+  runtime: OrcaRuntimeService,
+  action: PelagoGovernanceAction,
+  targetId: string,
+  payload: Record<string, unknown>
+): Promise<{ beforeJson: string; afterJson: string; auditTargetId: string }> {
+  if (action === 'department.upsert') {
+    const parsed = parseOrThrow(PelagoDepartmentUpsertParams, payload, 'department.upsert')
+    const res = await applyDepartmentUpsert(runtime, parsed)
+    return {
+      beforeJson: JSON.stringify(res.before),
+      afterJson: JSON.stringify(res.after),
+      auditTargetId: res.department.deptId
+    }
+  }
+  if (action === 'department.delete') {
+    const parsed = parseOrThrow(
+      PelagoDepartmentDeleteParams,
+      { deptId: targetId, ...payload },
+      'department.delete'
+    )
+    const res = await applyDepartmentDelete(
+      runtime,
+      parsed.deptId,
+      Boolean(parsed.deleteLinkedChannel)
+    )
+    return {
+      beforeJson: JSON.stringify(res.before),
+      afterJson: JSON.stringify({ deleted: true, promotedChildIds: res.promotedChildIds }),
+      auditTargetId: parsed.deptId
+    }
+  }
+  if (action === 'department.assign') {
+    const parsed = parseOrThrow(PelagoDepartmentAssignParams, payload, 'department.assign')
+    const res = await applyDepartmentMemberAssign(
+      runtime,
+      parsed.deptId,
+      parsed.botIds,
+      parsed.followDepartmentLine !== false
+    )
+    return {
+      beforeJson: JSON.stringify(res.before),
+      afterJson: JSON.stringify(res.after),
+      auditTargetId: parsed.deptId ?? 'unassigned'
+    }
+  }
+  if (action === 'department.memory.set') {
+    const rawDeptId =
+      typeof payload.deptId === 'string' && payload.deptId.trim() ? payload.deptId.trim() : targetId
+    const op = payload.op === 'append' ? 'append' : 'replace'
+    const dept = await runtime.pelagoOrg.getDepartment(rawDeptId)
+    if (!dept) {
+      throw new InvalidArgumentError(`Department no longer exists: ${rawDeptId}`)
+    }
+    if (op === 'append') {
+      const rawText = typeof payload.text === 'string' ? payload.text.trim() : ''
+      if (!rawText || rawText.length > 2_000) {
+        throw new InvalidArgumentError('Invalid department.memory.set append text.')
+      }
+      const cleanLine = rawText.replace(/\r?\n+/g, ' ').replace(/^[-*]\s+/, '').trim()
+      if (!cleanLine) {
+        throw new InvalidArgumentError('Invalid department.memory.set append text.')
+      }
+      const sourceLabel =
+        typeof payload.sourceLabel === 'string' && payload.sourceLabel.trim()
+          ? payload.sourceLabel.replace(/[\r\n]+/g, ' ').trim().slice(0, 80)
+          : ''
+      const formatted = `- [${botMemoryDate(new Date())}] ${cleanLine}${sourceLabel ? ` · from: ${sourceLabel}` : ''}`
+      return withPelagoDepartmentMemoryLock(rawDeptId, async () => {
+        const prev = await readPelagoDepartmentMemory(rawDeptId)
+        const alreadyPresent = prev
+          .split(/\r?\n/)
+          .some((line) => line.toLowerCase().includes(cleanLine.toLowerCase()))
+        const nextText = alreadyPresent
+          ? prev
+          : prev.trimEnd()
+            ? `${prev.trimEnd()}\n${formatted}\n`
+            : `${formatted}\n`
+        if (!alreadyPresent) {
+          await writePelagoDepartmentMemory(rawDeptId, nextText)
+        }
+        return {
+          beforeJson: JSON.stringify({
+            deptId: rawDeptId,
+            op: 'append',
+            addedLine: alreadyPresent ? null : formatted
+          }),
+          afterJson: JSON.stringify({
+            deptId: rawDeptId,
+            op: 'append',
+            addedLine: formatted,
+            alreadyPresent
+          }),
+          auditTargetId: rawDeptId
+        }
+      })
+    }
+    const parsed = parseOrThrow(
+      PelagoDepartmentMemorySaveParams,
+      { deptId: targetId, ...payload },
+      'department.memory.set'
+    )
+    return withPelagoDepartmentMemoryLock(parsed.deptId, async () => {
+      const prev = await readPelagoDepartmentMemory(parsed.deptId)
+      const next = await writePelagoDepartmentMemory(parsed.deptId, parsed.text)
+      return {
+        beforeJson: JSON.stringify({ deptId: parsed.deptId, text: prev }),
+        afterJson: JSON.stringify({ deptId: parsed.deptId, text: next }),
+        auditTargetId: parsed.deptId
+      }
+    })
+  }
+  const parsed = parseOrThrow(
+    PelagoGroupMetaSetParams,
+    { groupId: targetId, ...payload },
+    'group_meta.set'
+  )
+  if (!hasLiveDepartmentGroup(runtime, parsed.groupId)) {
+    throw new InvalidArgumentError(`Channel/group no longer exists: ${parsed.groupId}`)
+  }
+  if (parsed.leaderBotId && !runtime.bots.list().some((bot) => bot.id === parsed.leaderBotId)) {
+    throw new InvalidArgumentError(`Leader bot no longer exists: ${parsed.leaderBotId}`)
+  }
+  const prevMeta = await runtime.pelagoOrg.getGroupMeta(parsed.groupId)
+  const saved = await runtime.pelagoOrg.upsertGroupMeta({
+    groupId: parsed.groupId,
+    kind: parsed.kind,
+    customKindLabel: parsed.customKindLabel,
+    leaderBotId: parsed.leaderBotId,
+    purpose: parsed.purpose
+  })
+  return {
+    beforeJson: JSON.stringify({ groupMeta: prevMeta }),
+    afterJson: JSON.stringify({ groupMeta: saved }),
+    auditTargetId: parsed.groupId
+  }
+}

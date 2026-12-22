@@ -253,41 +253,24 @@ export class PelagoOrgStore {
   listProposals(status?: PelagoProposalStatus, limit = 50): PelagoGovernanceProposalRecord[] {
     const cap = Math.max(1, Math.min(200, limit))
     const rows = status
-      ? this.db
-          .prepare(
-            'SELECT * FROM pelago_governance_proposals WHERE status = ? ORDER BY created_at DESC LIMIT ?'
-          )
-          .all(status, cap)
-      : this.db
-          .prepare('SELECT * FROM pelago_governance_proposals ORDER BY created_at DESC LIMIT ?')
-          .all(cap)
+      ? this.db.prepare('SELECT * FROM pelago_governance_proposals WHERE status = ? ORDER BY created_at DESC LIMIT ?').all(status, cap)
+      : this.db.prepare('SELECT * FROM pelago_governance_proposals ORDER BY created_at DESC LIMIT ?').all(cap)
     return rows.map(proposalRowToRecord)
   }
 
   decideProposal(
-    proposalId: string,
-    decision: 'approved' | 'rejected',
-    note?: string | null,
-    now = Date.now()
+    proposalId: string, decision: 'approved' | 'rejected', note?: string | null, now = Date.now()
   ): PelagoGovernanceProposalRecord | null {
-    const changed = this.db
-      .prepare(
-        `UPDATE pelago_governance_proposals
-         SET status = ?, decision_note = ?, decided_at = ?
-         WHERE proposal_id = ? AND status = 'pending'`
-      )
-      .run(decision, note ?? null, now, proposalId)
+    const changed = this.db.prepare(
+      `UPDATE pelago_governance_proposals SET status = ?, decision_note = ?, decided_at = ? WHERE proposal_id = ? AND status = 'pending'`
+    ).run(decision, note ?? null, now, proposalId)
     return changed.changes > 0 ? this.getProposal(proposalId) : null
   }
 
   revertProposalToPending(proposalId: string): PelagoGovernanceProposalRecord | null {
-    const changed = this.db
-      .prepare(
-        `UPDATE pelago_governance_proposals
-         SET status = 'pending', decision_note = NULL, decided_at = NULL
-         WHERE proposal_id = ? AND status = 'approved'`
-      )
-      .run(proposalId)
+    const changed = this.db.prepare(
+      `UPDATE pelago_governance_proposals SET status = 'pending', decision_note = NULL, decided_at = NULL WHERE proposal_id = ? AND status = 'approved'`
+    ).run(proposalId)
     return changed.changes > 0 ? this.getProposal(proposalId) : null
   }
 

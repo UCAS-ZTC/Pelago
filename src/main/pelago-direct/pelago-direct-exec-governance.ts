@@ -1,19 +1,7 @@
 // Host runtime bridge connecting Pelago Direct execution tools to Company Governance proposals, snapshots & audit logs.
 import { randomUUID } from 'node:crypto'
-import { resolve } from 'node:path'
-import { parseWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
-import type {
-  PelagoExecFileBeforeSnapshot,
-  PelagoExecGitBeforeSnapshot,
-  PelagoExecProposalPayload,
-  PelagoExecutionGovernanceAction
-} from '../../shared/ztc-bots/pelago-governance-contract'
-import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
-import { isDescendantOrEqual } from '../filesystem/local-file-io/filesystem-path-containment'
-import {
-  registerExecutionApprovalWaiter,
-  type ExecutionApprovalDecision
-} from '../bots/pelago-org/pelago-exec-approval-registry'
+import type { PelagoExecProposalPayload } from '../../shared/ztc-bots/pelago-governance-contract'
+import { registerExecutionApprovalWaiter } from '../bots/pelago-org/pelago-exec-approval-registry'
 import {
   capturePostGitCommitAnchor,
   capturePreGitCommitAnchor,
@@ -23,178 +11,19 @@ import {
   capturePostMutationFileState,
   capturePreMutationFileSnapshot
 } from '../bots/pelago-org/pelago-exec-snapshot-store'
-import { botOfSession } from '../bots/bot-session-tabs'
-import { pelagoCompanyExportsDir } from '../bots/pelago-shared-deliverables'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
-import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
+import {
+  boundWithTruncationMarker,
+  classifyExecutionFileZoneKind,
+  mergeGovernanceSecrets,
+  resolveActiveGovernanceDelegationId,
+  resolveGovernanceActorInfo,
+  type PelagoDirectExecutionGovernanceBridge
+} from './pelago-direct-exec-governance-helpers'
 import { collectActiveModelFabricVaultSecrets } from './pelago-direct-model-catalog'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 
-function boundWithTruncationMarker(text: string, maxLen: number): string {
-  if (text.length <= maxLen) {
-    return text
-  }
-  const omittedBytes = Buffer.byteLength(text.slice(maxLen), 'utf8')
-  return `${text.slice(0, maxLen)}\n[TRUNCATED: +${omittedBytes} bytes omitted — inspect full request on Desktop]`
-}
-
-function mergeSecrets(
-  vaultSecrets: readonly string[],
-  extraSecrets?: readonly string[]
-): readonly string[] {
-  if (!extraSecrets || extraSecrets.length === 0) {
-    return vaultSecrets
-  }
-  return [...new Set([...vaultSecrets, ...extraSecrets])]
-}
-
-export type PelagoDirectExecutionGovernanceBridge = {
-  requestApproval: (input: {
-    sessionId: string
-    botId?: string
-    action: PelagoExecutionGovernanceAction
-    toolName: string
-    targetId: string
-    summary: string
-    impactSummary: string
-    irreversible: boolean
-    targetPath?: string
-    displayPath?: string
-    command?: string
-    cwd?: string
-    mcpServer?: string
-    mcpTool?: string
-    argsPreview: string
-    diffPreview?: string
-    fingerprint: string
-    priorSha256?: string | null
-    governancePolicy: PelagoGovernancePolicy
-    extraSecrets?: readonly string[]
-    signal?: AbortSignal
-  }) => Promise<ExecutionApprovalDecision & { proposalId?: string }>
-
-  capturePreFileSnapshot: (input: {
-    absPath: string
-    displayPath: string
-    isExternalSharedMutation: boolean
-    isBotHomeSession: boolean
-    worktreeId?: string | null
-    readOnlyHashOnly?: boolean
-  }) => Promise<PelagoExecFileBeforeSnapshot | null>
-
-  recordFileAudit: (input: {
-    sessionId: string
-    botId?: string
-    action: 'exec.file_write' | 'exec.file_delete'
-    op: 'create' | 'overwrite' | 'edit' | 'delete'
-    absPath: string
-    displayPath: string
-    before: PelagoExecFileBeforeSnapshot | null
-    diffPreview?: string
-    approvedProposalId?: string
-    extraSecrets?: readonly string[]
-  }) => Promise<void>
-
-  capturePreGitCommit: (input: {
-    command: string
-    worktreeId?: string | null
-    cwd?: string
-  }) => Promise<PelagoExecGitBeforeSnapshot | null>
-
-  recordGitCommitAudit: (input: {
-    sessionId: string
-    botId?: string
-    before: PelagoExecGitBeforeSnapshot
-    command: string
-    approvedProposalId?: string
-    extraSecrets?: readonly string[]
-  }) => Promise<boolean>
-
-  recordIrreversibleAudit: (input: {
-    sessionId: string
-    botId?: string
-    action: 'exec.shell' | 'exec.mcp_tool'
-    targetId: string
-    summary: string
-    details: Record<string, unknown>
-    approvedProposalId?: string
-    extraSecrets?: readonly string[]
-  }) => Promise<void>
-
-  isBotActive?: (botId: string) => boolean
-}
-
-function resolveActorInfo(
-  runtime: OrcaRuntimeService,
-  sessionId: string,
-  botId?: string
-): { botId: string; botName: string } {
-  const byId =
-    botId && runtime.bots.enabled()
-      ? runtime.bots.list().find((b) => b.id === botId) ?? null
-      : null
-  const bySession = !byId && runtime.bots.enabled() ? botOfSession(runtime.bots, sessionId) : null
-  const bot = byId ?? bySession
-  return {
-    botId: bot?.id ?? botId ?? '__bot__',
-    botName: bot?.name ?? 'AI Employee'
-  }
-}
-
-async function resolveActiveDelegationId(
-  runtime: OrcaRuntimeService,
-  sessionId: string
-): Promise<string | null> {
-  try {
-    const hit = await runtime.pelagoOrg.findActiveDelegationForSession(sessionId)
-    return hit?.delegationId ?? null
-  } catch {
-    return null
-  }
-}
-
-async function classifyFileZoneKind(
-  runtime: OrcaRuntimeService,
-  input: {
-    absPath: string
-    isExternalSharedMutation: boolean
-    isBotHomeSession: boolean
-    worktreeId?: string | null
-  }
-): Promise<{
-  zoneKind: PelagoExecFileBeforeSnapshot['zoneKind']
-  worktreeId: string | null
-  isMainWorktree: boolean
-}> {
-  const norm = resolve(windowsFsPath(input.absPath))
-  const exportsDir = resolve(windowsFsPath(pelagoCompanyExportsDir()))
-  if (isDescendantOrEqual(norm, exportsDir)) {
-    return { zoneKind: 'company_exports', worktreeId: null, isMainWorktree: false }
-  }
-  if (input.isExternalSharedMutation) {
-    return { zoneKind: 'shared_deliverable', worktreeId: null, isMainWorktree: false }
-  }
-  if (input.isBotHomeSession) {
-    return { zoneKind: 'bot_workspace', worktreeId: null, isMainWorktree: false }
-  }
-  if (input.worktreeId?.trim()) {
-    const parsed = parseWorkspaceKey(input.worktreeId.trim())
-    if (parsed?.type === 'folder') {
-      return { zoneKind: 'bot_workspace', worktreeId: null, isMainWorktree: true }
-    }
-    const bareId = parsed?.type === 'worktree' ? parsed.worktreeId : input.worktreeId.trim()
-    const wt = await runtime.showManagedWorktree(`id:${bareId}`).catch(() => null)
-    if (wt) {
-      return {
-        zoneKind: 'worktree',
-        worktreeId: wt.id,
-        isMainWorktree: wt.isMainWorktree === true
-      }
-    }
-    return { zoneKind: 'worktree', worktreeId: bareId, isMainWorktree: false }
-  }
-  return { zoneKind: 'bot_workspace', worktreeId: null, isMainWorktree: false }
-}
+export type { PelagoDirectExecutionGovernanceBridge } from './pelago-direct-exec-governance-helpers'
 
 /** Creates the execution-layer governance bridge bound to `runtime`. */
 export function createPelagoDirectExecutionGovernanceBridge(
@@ -213,15 +42,15 @@ export function createPelagoDirectExecutionGovernanceBridge(
       if (input.signal?.aborted) {
         return { approved: false, interrupted: true, note: 'Session ended before approval.' }
       }
-      const actor = resolveActorInfo(runtime, input.sessionId, input.botId)
+      const actor = resolveGovernanceActorInfo(runtime, input.sessionId, input.botId)
       const [delegationId, vaultSecrets] = await Promise.all([
-        resolveActiveDelegationId(runtime, input.sessionId),
+        resolveActiveGovernanceDelegationId(runtime, input.sessionId),
         collectActiveModelFabricVaultSecrets().catch(() => [])
       ])
       if (input.signal?.aborted) {
         return { approved: false, interrupted: true, note: 'Session ended before approval.' }
       }
-      const secrets = mergeSecrets(vaultSecrets, input.extraSecrets)
+      const secrets = mergeGovernanceSecrets(vaultSecrets, input.extraSecrets)
       const scrubLine = (s: string, maxLen: number) => scrubDirectToolText(s, secrets).slice(0, maxLen)
       const scrubBounded = (s: string, maxLen: number) =>
         boundWithTruncationMarker(scrubDirectToolText(s, secrets), maxLen)
@@ -293,7 +122,7 @@ export function createPelagoDirectExecutionGovernanceBridge(
 
     capturePreFileSnapshot: async (input) => {
       try {
-        const zone = await classifyFileZoneKind(runtime, input)
+        const zone = await classifyExecutionFileZoneKind(runtime, input)
         return await capturePreMutationFileSnapshot({
           absPath: input.absPath,
           displayPath: input.displayPath,
@@ -309,12 +138,12 @@ export function createPelagoDirectExecutionGovernanceBridge(
 
     recordFileAudit: async (input) => {
       try {
-        const actor = resolveActorInfo(runtime, input.sessionId, input.botId)
+        const actor = resolveGovernanceActorInfo(runtime, input.sessionId, input.botId)
         const [delegationId, vaultSecrets] = await Promise.all([
-          resolveActiveDelegationId(runtime, input.sessionId),
+          resolveActiveGovernanceDelegationId(runtime, input.sessionId),
           collectActiveModelFabricVaultSecrets().catch(() => [])
         ])
-        const secrets = mergeSecrets(vaultSecrets, input.extraSecrets)
+        const secrets = mergeGovernanceSecrets(vaultSecrets, input.extraSecrets)
         const zoneKind = input.before?.zoneKind ?? 'bot_workspace'
         const after = await capturePostMutationFileState({
           absPath: input.absPath,
@@ -369,12 +198,12 @@ export function createPelagoDirectExecutionGovernanceBridge(
         if (!after) {
           return false
         }
-        const actor = resolveActorInfo(runtime, input.sessionId, input.botId)
+        const actor = resolveGovernanceActorInfo(runtime, input.sessionId, input.botId)
         const [delegationId, vaultSecrets] = await Promise.all([
-          resolveActiveDelegationId(runtime, input.sessionId),
+          resolveActiveGovernanceDelegationId(runtime, input.sessionId),
           collectActiveModelFabricVaultSecrets().catch(() => [])
         ])
-        const secrets = mergeSecrets(vaultSecrets, input.extraSecrets)
+        const secrets = mergeGovernanceSecrets(vaultSecrets, input.extraSecrets)
         const prefix = input.approvedProposalId ? `[Approved ${input.approvedProposalId}] ` : ''
         const safeSubject = scrubDirectToolText(after.commitSubject, secrets).slice(0, 140)
         const safeCommand = after.command
@@ -404,12 +233,12 @@ export function createPelagoDirectExecutionGovernanceBridge(
 
     recordIrreversibleAudit: async (input) => {
       try {
-        const actor = resolveActorInfo(runtime, input.sessionId, input.botId)
+        const actor = resolveGovernanceActorInfo(runtime, input.sessionId, input.botId)
         const [delegationId, vaultSecrets] = await Promise.all([
-          resolveActiveDelegationId(runtime, input.sessionId),
+          resolveActiveGovernanceDelegationId(runtime, input.sessionId),
           collectActiveModelFabricVaultSecrets().catch(() => [])
         ])
-        const secrets = mergeSecrets(vaultSecrets, input.extraSecrets)
+        const secrets = mergeGovernanceSecrets(vaultSecrets, input.extraSecrets)
         const prefix = input.approvedProposalId ? `[Approved ${input.approvedProposalId}] ` : ''
         const safeDetails: Record<string, unknown> = { irreversible: true }
         for (const [k, v] of Object.entries(input.details)) {

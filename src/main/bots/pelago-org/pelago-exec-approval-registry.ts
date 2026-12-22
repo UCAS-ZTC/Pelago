@@ -166,7 +166,7 @@ export function cancelExecutionApprovalsForSession(
   note = 'Session ended before approval.'
 ): string[] {
   const canceled: string[] = []
-  for (const w of [...waitersByProposalId.values()]) {
+  for (const w of Array.from(waitersByProposalId.values())) {
     if (w.sessionId === sessionId) {
       canceled.push(w.proposalId)
       w.resolve({ approved: false, interrupted: true, note })
@@ -181,7 +181,7 @@ export function cancelExecutionApprovalsForBot(
   note = 'Employee became unavailable before approval.'
 ): string[] {
   const canceled: string[] = []
-  for (const w of [...waitersByProposalId.values()]) {
+  for (const w of Array.from(waitersByProposalId.values())) {
     if (w.botId === botId) {
       canceled.push(w.proposalId)
       w.resolve({ approved: false, interrupted: true, note })
@@ -196,7 +196,7 @@ export function cancelExecutionApprovalsForDelegation(
   note = 'Delegation was canceled before approval.'
 ): string[] {
   const canceled: string[] = []
-  for (const w of [...waitersByProposalId.values()]) {
+  for (const w of Array.from(waitersByProposalId.values())) {
     if (w.delegationId === delegationId) {
       canceled.push(w.proposalId)
       w.resolve({ approved: false, interrupted: true, note })
@@ -207,7 +207,7 @@ export function cancelExecutionApprovalsForDelegation(
 
 /** Test-only cleanup helper. */
 export function clearExecutionApprovalWaitersForTests(): void {
-  for (const w of [...waitersByProposalId.values()]) {
+  for (const w of Array.from(waitersByProposalId.values())) {
     w.resolve({ approved: false, interrupted: true, note: 'Test reset.' })
   }
   waitersByProposalId.clear()

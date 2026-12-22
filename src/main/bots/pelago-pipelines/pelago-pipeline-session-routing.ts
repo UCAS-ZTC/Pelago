@@ -140,9 +140,13 @@ export async function resolveDelegationSessionRoute(args: {
       }
     }
     const listed = specProvider?.models.find((m) => m.id.toLowerCase() === modelId.toLowerCase())
-    const cls = resolveModelClassification(bot.agent, modelId, overrides, resolvedProviderId, {
-      ...(listed?.tier ? { tier: listed.tier } : {})
-    })
+    const cls = resolveModelClassification(
+      bot.agent,
+      modelId,
+      overrides,
+      resolvedProviderId,
+      listed?.tier ? { tier: listed.tier } : {}
+    )
     if (cls.tier === 'excluded') {
       throw new Error(`Model "${effectiveModelSpec}" is excluded by company model policy.`)
     }
@@ -248,7 +252,7 @@ export async function resolveDelegationSessionRoute(args: {
         defaultModel,
         overrides,
         bot.modelFabric?.providerId,
-        { ...(listed?.tier ? { tier: listed.tier } : {}) }
+        listed?.tier ? { tier: listed.tier } : {}
       )
       if (cls.tier === 'excluded' || compareRoutableTiers(cls.tier, policyCeiling) > 0) {
         throw new Error(

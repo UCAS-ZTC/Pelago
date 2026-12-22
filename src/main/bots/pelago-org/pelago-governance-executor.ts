@@ -26,10 +26,7 @@ import {
 } from './pelago-governance-bot-apply'
 import { applyApprovedPipelineProposal } from '../pelago-pipelines/pelago-pipeline-governance-apply'
 import { applyApprovedSharedMemoryProposal } from './pelago-shared-memory-governance'
-import {
-  getPendingExecutionApprovalWaiter,
-  resolveExecutionApprovalWaiter
-} from './pelago-exec-approval-registry'
+import { resumeApprovedExecutionProposal } from './pelago-governance-exec-resume'
 export { rollbackPelagoAuditRecord } from './pelago-governance-rollback'
 
 function parsePayload(raw: string | null): Record<string, unknown> {
@@ -55,48 +52,7 @@ export async function applyApprovedPelagoProposal(
 ): Promise<PelagoGovernanceAuditRecord | null> {
   const payload = parsePayload(proposal.payloadJson)
   if (isPelagoExecutionGovernanceAction(proposal.action)) {
-    const waiter = getPendingExecutionApprovalWaiter(proposal.proposalId)
-    if (!waiter) {
-      throw new InvalidArgumentError(
-        `Execution session for proposal ${proposal.proposalId} is no longer waiting (session ended or restarted).`
-      )
-    }
-    const actorBot = runtime.bots.enabled()
-      ? runtime.bots.list().find((entry) => entry.id === proposal.actorBotId) ?? null
-      : null
-    if (!actorBot || actorBot.paused) {
-      resolveExecutionApprovalWaiter(proposal.proposalId, {
-        approved: false,
-        note: 'Employee is paused or deleted; refusing to execute.'
-      })
-      throw new InvalidArgumentError(
-        `Employee "${proposal.actorBotName}" is paused or no longer exists; cannot resume execution.`
-      )
-    }
-    const payloadFp = typeof payload.fingerprint === 'string' ? payload.fingerprint : ''
-    const payloadSessionId = typeof payload.sessionId === 'string' ? payload.sessionId : ''
-    if (
-      !payloadFp ||
-      waiter.fingerprint !== payloadFp ||
-      waiter.action !== proposal.action ||
-      waiter.botId !== proposal.actorBotId ||
-      (payloadSessionId && waiter.sessionId !== payloadSessionId)
-    ) {
-      throw new InvalidArgumentError(
-        `Execution approval integrity mismatch for ${proposal.proposalId}; refusing to resume.`
-      )
-    }
-    const resolved = resolveExecutionApprovalWaiter(proposal.proposalId, {
-      approved: true,
-      note: proposal.decisionNote
-    })
-    if (!resolved) {
-      throw new InvalidArgumentError(
-        `Execution session for proposal ${proposal.proposalId} ended right before approval could resume it.`
-      )
-    }
-    // The resumed execution tool records the complete audit row (including real pre/post file snapshot or git commit hash).
-    return null
+    return resumeApprovedExecutionProposal(runtime, proposal, payload)
   }
   let beforeJson: string | null = null
   let afterJson: string | null = null

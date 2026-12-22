@@ -223,13 +223,22 @@ describe('Pelago model routing local human CLI owner authorization (I-02)', () =
     )
   })
 
-  it('emits pelago model hints in bots.delegation.dispatch instead of legacy orca hints', async () => {
+  it('forwards structured model routing fields in bots.delegation.dispatch without legacy orca hints', async () => {
     const ctx = makeContext()
     const out = (await dispatch(
-      { toBot: 'Beta', title: 'Audit', body: 'Check logs', tier: 'economy' },
+      { toBot: 'Beta', title: 'Audit', body: 'Check logs', tier: 'economy', specialty: 'coding' },
       ctx
     )) as { delegation: { body: string } }
-    expect(out.delegation.body).toContain('`pelago bot model run` or `pelago bot model switch`')
+    expect(ctx.runtime.pelagoOrg.supervisor.dispatch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        toBot: 'Beta',
+        title: 'Audit',
+        body: 'Check logs',
+        tier: 'economy',
+        specialty: 'coding'
+      })
+    )
+    expect(out.delegation.body).toBe('Check logs')
     expect(out.delegation.body).not.toContain('orca bot model')
   })
 })

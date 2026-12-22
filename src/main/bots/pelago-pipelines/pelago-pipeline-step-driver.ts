@@ -1,7 +1,5 @@
 // Dual-track Agent Step Driver (`direct_http` / `delegation` / `headless` + native `extract_grounded`) for SOP Pipelines.
-import { randomUUID } from 'node:crypto'
 import type { Bot } from '../../../shared/bot-types'
-import { OWNER_ACTS_FOR } from '../../../shared/bots/bot-acts-for'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import { clampTier } from '../../../shared/ztc-bots/pelago-model-policy-resolution'
 import type {
@@ -17,36 +15,22 @@ import {
   type PelagoPipelineStepUsage
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
 import type { PelagoVerificationSummary } from '../../../shared/ztc-bots/pelago-verified-artifact-contract'
-import { hasForbiddenJsonKey } from '../../../shared/ztc-events/ztc-json-path-evaluator'
-import { stopChat } from '../../external-conversations/external-conversation-chat'
 import { collectActiveModelFabricVaultSecrets } from '../../pelago-direct/pelago-direct-model-catalog'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
-import { startBotSession } from '../bot-chat-session'
-import { requireStructuredHost } from '../bot-structured-host'
 import { evaluateLayeredBotBudgetStatus } from '../pelago-model-routing/pelago-layered-budget'
-import { getHostModelLedgerStore } from '../pelago-model-routing/pelago-model-ledger-store'
 import { loadEffectiveModelPolicyForBot } from '../pelago-model-routing/pelago-model-router-runtime'
+import { executeDelegationPipelineStep } from './pelago-pipeline-delegation-step'
 import { tryExecuteDirectHttpPipelineStep } from './pelago-pipeline-direct-step'
 import { tryExecuteGroundedExtractStep } from './pelago-pipeline-extract-step'
-import { aggregateVerificationSummaries } from './pelago-pipeline-gates'
-import {
-  preRegisterSessionTurnRouting,
-  resolveDelegationSessionRoute,
-  syncLiveSessionTurnRouting
-} from './pelago-pipeline-session-routing'
 import { isUntrustedEventPipelineRun } from './pelago-pipeline-signals'
-import {
-  collectPipelineStepCodeDelivery,
-  type PelagoPipelineWorkspaceContext
-} from './pelago-pipeline-workspace-binding'
 import { resolvePipelineStepTierAndTaskKind } from './pelago-pipeline-step-escalation'
 import {
   parseJsonOrTextOutput,
   renderPipelineStepPrompt,
-  resolveModelOverrideForStep,
-  scrubStructuredValue
+  resolveModelOverrideForStep
 } from './pelago-pipeline-step-prompt'
+import type { PelagoPipelineWorkspaceContext } from './pelago-pipeline-workspace-binding'
 
 export { renderPipelineStepPrompt, resolveModelOverrideForStep } from './pelago-pipeline-step-prompt'
 
@@ -214,139 +198,29 @@ export async function executePipelineAgentStep(args: {
     }
   }
 
-  if (run.dryRunSinks) {
-    throw new Error(
-      `Dry-run eval sandbox cannot launch tool-capable session for step "${node.title}". Use direct_http or verified_artifact mode for replayable steps.`
-    )
-  }
-  if (!run.actsForOwner) {
-    throw new Error(
-      `External pipeline run cannot launch tool-capable bot session for step "${node.title}". Configure direct_http mode for external/A2A pipelines.`
-    )
-  }
-  if (isUntrustedEventRun) {
-    throw new Error(
-      `Event-triggered pipeline run from an untrusted source cannot launch a tool-capable owner bot session for step "${node.title}". Configure direct_http or verified_artifact mode instead.`
-    )
-  }
-
-  // Tool-capable background bot session: strictly requires interactive owner provenance.
-  const stepStartedAtMs = Date.now()
-  const sessionRoute = await resolveDelegationSessionRoute({
+  return executeDelegationPipelineStep({
     runtime,
-    bot,
+    run,
     node,
+    bot,
+    stepExecId,
+    prompt,
+    scrubbedRenderedPrompt,
     policyCeiling,
     taskKind,
     routingMode: policy.effective.routingMode,
     escalatedFromTier: loopEscalatedFrom,
     effectiveTier,
     effectiveModelSpec,
-    hasInteractiveOwnerAuthority
+    hasInteractiveOwnerAuthority,
+    isUntrustedEventRun,
+    timeoutMs,
+    vaultSecrets,
+    workspace: args.workspace,
+    signal,
+    preRegisterSession: args.preRegisterSession,
+    unregisterSession: args.unregisterSession,
+    onSessionBound: args.onSessionBound,
+    waitForSessionTurn: args.waitForSessionTurn
   })
-  preRegisterSessionTurnRouting(sessionRoute)
-  const actsFor = hasInteractiveOwnerAuthority
-    ? { actsFor: [...OWNER_ACTS_FOR] }
-    : { actsFor: [{ kind: 'unknown' as const }] }
-  const workspaceOverride =
-    hasInteractiveOwnerAuthority && args.workspace
-      ? { worktreeSelector: args.workspace.workspaceSelector, personaBotId: bot.id }
-      : undefined
-  const isIsolatedWorktree = Boolean(
-    workspaceOverride && args.workspace?.isGitWorktree && args.workspace.isIsolatedBranch
-  )
-  // Pre-mint, pre-register & persist boundSessionId BEFORE startBotSession so Turn 1 sees active step & worker policy!
-  const boundSessionId = sessionRoute.sessionId ?? randomUUID()
-  args.preRegisterSession?.(boundSessionId, bot.id, isIsolatedWorktree)
-  let sessionId = boundSessionId
-  let onAbort: (() => void) | null = null
-  try {
-    await args.onSessionBound(boundSessionId, bot.id, isIsolatedWorktree)
-    sessionId = await startBotSession(runtime, sessionRoute.bot, {
-      sessionId: boundSessionId,
-      background: true,
-      actsFor,
-      ...(workspaceOverride ? { workspaceOverride } : {}),
-      ...(sessionRoute.modelFabric !== undefined ? { modelFabric: sessionRoute.modelFabric } : {}),
-      message: {
-        text: prompt,
-        clientMessageId: `pelago-pipe-${stepExecId}-${randomUUID().slice(0, 8)}`,
-        run: { memorySource: `SOP Pipeline "${run.pipelineName}"` }
-      }
-    })
-    if (sessionId !== boundSessionId) {
-      await args.onSessionBound(sessionId, bot.id, isIsolatedWorktree)
-    }
-    await syncLiveSessionTurnRouting(runtime, sessionId, sessionRoute)
-
-    onAbort = () => {
-      void requireStructuredHost(runtime)
-        .then((host) => stopChat(host, { sessionId }))
-        .catch(() => undefined)
-    }
-    if (signal.aborted) {
-      onAbort()
-      throw new Error(
-        signal.reason instanceof Error ? signal.reason.message : 'Pipeline step aborted.'
-      )
-    }
-    signal.addEventListener('abort', onAbort, { once: true })
-    const settled = await args.waitForSessionTurn(bot.id, sessionId, timeoutMs, signal)
-    if (!settled.ok) {
-      if (settled.error && /timed out/i.test(settled.error)) {
-        onAbort()
-      }
-      throw new Error(settled.error || `Bot "${bot.name}" step failed.`)
-    }
-    const cleanText = scrubDirectToolText(settled.text, vaultSecrets)
-    const scrubbedStructured =
-      settled.structuredResult && !hasForbiddenJsonKey(settled.structuredResult)
-        ? scrubStructuredValue(settled.structuredResult, vaultSecrets)
-        : null
-    const baseOutput =
-      scrubbedStructured &&
-      typeof scrubbedStructured === 'object' &&
-      !Array.isArray(scrubbedStructured)
-        ? { ...scrubbedStructured, summary: cleanText.slice(0, 2_000) }
-        : parseJsonOrTextOutput(cleanText)
-    const codeDelivery = workspaceOverride
-      ? await collectPipelineStepCodeDelivery({ workspace: args.workspace, sessionId, vaultSecrets }).catch(() => null)
-      : null
-    const output = codeDelivery ? { ...baseOutput, codeDelivery } : baseOutput
-    const sessionArtifacts = await runtime.pelagoArtifacts.list({ sessionId, limit: 20 }).catch(() => [])
-    let sessionCostUsd = 0
-    try {
-      sessionCostUsd = getHostModelLedgerStore().readSessionSpendUsd(sessionId, Math.max(0, stepStartedAtMs - 1_000))
-    } catch {
-      sessionCostUsd = 0
-    }
-    return {
-      executionMode: node.executionMode === 'headless' ? 'headless' : 'delegation',
-      botId: bot.id, modelUsed: sessionRoute.modelUsed, sessionId, delegationId: null,
-      ...(sessionRoute.routingMeta
-        ? {
-            routing: {
-              tier: sessionRoute.routingMeta.tier,
-              ...(sessionRoute.routingMeta.taskKind ? { taskKind: sessionRoute.routingMeta.taskKind } : {}),
-              routingSource: sessionRoute.routingMeta.routingSource,
-              ...(sessionRoute.routingMeta.escalatedFromTier
-                ? { escalatedFromTier: sessionRoute.routingMeta.escalatedFromTier }
-                : {})
-            }
-          }
-        : {}),
-      renderedPrompt: scrubbedRenderedPrompt, output,
-      artifactIds: sessionArtifacts.map((a) => a.artifactId),
-      verification: aggregateVerificationSummaries(sessionArtifacts.map((a) => a.verification)),
-      costUsd: sessionCostUsd
-    }
-  } finally {
-    if (onAbort) {
-      signal.removeEventListener('abort', onAbort)
-    }
-    args.unregisterSession?.(boundSessionId)
-    if (sessionId !== boundSessionId) {
-      args.unregisterSession?.(sessionId)
-    }
-  }
 }
