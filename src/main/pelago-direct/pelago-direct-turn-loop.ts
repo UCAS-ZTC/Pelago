@@ -25,6 +25,11 @@ import {
 } from './pelago-direct-stream-iteration'
 import { toolsForDirectMode } from './pelago-direct-tool-policy'
 import {
+  capRecentToolResultImages,
+  isLikelyUnsupportedToolImageError,
+  stripAllToolResultImages
+} from './pelago-direct-turn-images'
+import {
   collectHistoryCallIds,
   createDirectContextUsageRecorder,
   executeDirectIterationTools,
@@ -54,8 +59,7 @@ export async function runPelagoDirectTurnLoop(
   const mcpToolMeta =
     mcpTools.length > 0 ? new Map(mcpTools.map((meta) => [meta.qualifiedName, meta])) : undefined
   const webAccessEnabled =
-    (params.webAccessPolicy?.enabled ?? true) &&
-    (!params.isBotHomeSession || params.actsForOwner === true)
+    (params.webAccessPolicy?.enabled ?? true) && params.actsForOwner !== false
   const vaultProxyEnabled =
     params.vaultProxyEnabled ??
     (params.actsForOwner === true && Boolean(params.resolveCallerVaultScope))
@@ -145,6 +149,7 @@ export async function runPelagoDirectTurnLoop(
       return failed(iteration - 1, lockReason)
     }
     if (iteration > 1) {
+      capRecentToolResultImages(messages)
       const compacted = compactLiveTurnMessages(
         messages,
         params.maxContextBytes ?? DEFAULT_LIVE_TURN_MAX_BYTES
@@ -153,46 +158,61 @@ export async function runPelagoDirectTurnLoop(
         messages.splice(0, messages.length, ...compacted.messages)
       }
     }
-    const ir: ModelFabricIrRequest = {
+    const buildIr = (): ModelFabricIrRequest => ({
       model: activeSelection.modelId,
       system: [...params.systemPrompts],
       messages: messages.map((m) => ({ role: m.role, parts: [...m.parts] })),
       tools: [...tools],
       ...(reasoningEffort ? { reasoningEffort } : {}),
       stream: true
+    })
+    const streamMeta = {
+      sessionId: params.sessionId,
+      agent: params.agent,
+      selection: activeSelection,
+      ...(params.botId ? { botId: params.botId } : {}),
+      ...(activeExplicit !== undefined ? { explicit: activeExplicit } : {}),
+      ...(params.fence !== undefined ? { fence: params.fence } : {}),
+      ...(rememberedRouting?.tier ? { tier: rememberedRouting.tier } : {}),
+      routingSource: rememberedRouting?.source ?? 'pelago-direct',
+      ...(rememberedRouting?.taskKind ? { taskKind: rememberedRouting.taskKind } : {}),
+      ...(rememberedRouting?.reason ? { routingReason: rememberedRouting.reason } : {}),
+      ...(rememberedRouting?.escalatedFromTier
+        ? { escalatedFromTier: rememberedRouting.escalatedFromTier }
+        : {}),
+      signal: params.signal
     }
     let stream: ModelFabricInProcessStreamResult
     try {
-      stream = await params.modelFabricService.streamIr(
-        {
-          sessionId: params.sessionId,
-          agent: params.agent,
-          selection: activeSelection,
-          ...(params.botId ? { botId: params.botId } : {}),
-          ...(activeExplicit !== undefined ? { explicit: activeExplicit } : {}),
-          ...(params.fence !== undefined ? { fence: params.fence } : {}),
-          ...(rememberedRouting?.tier ? { tier: rememberedRouting.tier } : {}),
-          routingSource: rememberedRouting?.source ?? 'pelago-direct',
-          ...(rememberedRouting?.taskKind ? { taskKind: rememberedRouting.taskKind } : {}),
-          ...(rememberedRouting?.reason ? { routingReason: rememberedRouting.reason } : {}),
-          ...(rememberedRouting?.escalatedFromTier
-            ? { escalatedFromTier: rememberedRouting.escalatedFromTier }
-            : {}),
-          signal: params.signal
-        },
-        ir
-      )
+      stream = await params.modelFabricService.streamIr(streamMeta, buildIr())
     } catch (error) {
       if (params.signal.aborted) {
         return interrupted(iteration)
       }
-      return failed(
-        iteration,
-        scrubDirectToolText(
-          error instanceof Error ? error.message : 'Model Routing Center stream failed.',
-          secrets
+      if (isLikelyUnsupportedToolImageError(error) && stripAllToolResultImages(messages)) {
+        try {
+          stream = await params.modelFabricService.streamIr(streamMeta, buildIr())
+        } catch (retryError) {
+          if (params.signal.aborted) {
+            return interrupted(iteration)
+          }
+          return failed(
+            iteration,
+            scrubDirectToolText(
+              retryError instanceof Error ? retryError.message : 'Model Routing Center stream failed.',
+              secrets
+            )
+          )
+        }
+      } else {
+        return failed(
+          iteration,
+          scrubDirectToolText(
+            error instanceof Error ? error.message : 'Model Routing Center stream failed.',
+            secrets
+          )
         )
-      )
+      }
     }
 
     executedModel = `${stream.providerId}/${stream.modelId}`

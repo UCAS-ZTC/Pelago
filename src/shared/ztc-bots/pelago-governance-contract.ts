@@ -12,7 +12,8 @@ export const PELAGO_EXECUTION_GOVERNANCE_ACTIONS = [
   'exec.shell',
   'exec.mcp_tool',
   'exec.web_access',
-  'exec.vault_proxy'
+  'exec.vault_proxy',
+  'exec.browser_action'
 ] as const
 export type PelagoExecutionGovernanceAction =
   (typeof PELAGO_EXECUTION_GOVERNANCE_ACTIONS)[number]
@@ -46,7 +47,8 @@ export const PELAGO_IRREVERSIBLE_GOVERNANCE_ACTIONS: ReadonlySet<PelagoGovernanc
   'exec.shell',
   'exec.mcp_tool',
   'exec.web_access',
-  'exec.vault_proxy'
+  'exec.vault_proxy',
+  'exec.browser_action'
 ])
 
 export function isPelagoExecutionGovernanceAction(

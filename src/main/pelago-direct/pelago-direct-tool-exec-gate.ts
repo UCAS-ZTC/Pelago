@@ -25,6 +25,11 @@ import {
   type PinnedVaultApprovalState,
   type VaultProxyPrecheckSuccess
 } from './pelago-direct-vault-precheck'
+import {
+  extractBrowserActionProposalFields,
+  verifyPostApprovalBrowserToctou
+} from './pelago-direct-browser-governance'
+import type { ControlledBrowserPinnedTargetExpectation } from './pelago-direct-browser-port'
 import { extractVaultProxyProposalFields } from './pelago-direct-vault-governance'
 import { isPelagoDirectVaultProxyToolName } from './pelago-direct-vault-tool-defs'
 
@@ -41,6 +46,7 @@ export type ExecutionGateResult =
       approvedProposalId?: string
       governancePolicy: PelagoGovernancePolicy
       pinnedVaultApproval?: PinnedVaultApprovalState | null
+      pinnedBrowserTarget?: ControlledBrowserPinnedTargetExpectation | null
     }
   | { kind: 'deny'; reason: string }
   | { kind: 'interrupted'; message: string }
@@ -82,6 +88,7 @@ export async function evaluateExecutionGovernanceGate(
   const decision = classifyExecutionGovernanceGate({
     toolName: call.name,
     args: parsedArgs,
+    sessionId: ctx.sessionId,
     governancePolicy,
     permissionMode: ctx.permissionMode,
     isCompanyBot,
@@ -152,13 +159,15 @@ export async function evaluateExecutionGovernanceGate(
   const vaultPriorAnchor = precheckedVault
     ? JSON.stringify([precheckedVault.entryId, precheckedVault.entryUpdatedAt, precheckedVault.configFingerprint, precheckedVault.uploadFilesDigest])
     : null
+  const browserFields = extractBrowserActionProposalFields(call.name, parsedArgs, ctx.sessionId)
   const fingerprint = computeExecutionApprovalFingerprint({
     sessionId: ctx.sessionId, toolName: call.name, targetPath: resolvedFile?.absPath ?? decision.targetId,
-    argsJson: call.argsJson, priorSha256: preApprovalSnap?.sha256 ?? gitPriorAnchor ?? vaultPriorAnchor
+    argsJson: call.argsJson, priorSha256: preApprovalSnap?.sha256 ?? gitPriorAnchor ?? vaultPriorAnchor ?? browserFields.priorAnchor ?? null
   })
 
   const actorBotId = ctx.botId ?? ctx.initialBotId ?? undefined
   const webFields = extractWebAccessProposalFields(call.name, parsedArgs)
+  const browserProposalFields = { ...(browserFields.url ? { url: browserFields.url } : {}), ...(browserFields.domain ? { domain: browserFields.domain } : {}) }
   const vaultFields = isPelagoDirectVaultProxyToolName(call.name)
     ? {
         ...extractVaultProxyProposalFields(call.name, parsedArgs),
@@ -166,41 +175,16 @@ export async function evaluateExecutionGovernanceGate(
       }
     : {}
   const approval = await bridge.requestApproval({
-    sessionId: ctx.sessionId,
-    botId: actorBotId,
-    action: decision.action,
-    toolName: call.name,
-    targetId:
-      resolvedFile?.displayPath ??
-      (precheckedVault
-        ? `${precheckedVault.entryLabel}@${precheckedVault.host}`
-        : decision.targetId),
-    summary: precheckedVault
-      ? `Proxy ${precheckedVault.method} ${precheckedVault.host} via ${precheckedVault.entryLabel}`
-      : decision.summary,
-    impactSummary: decision.impactSummary,
-    irreversible: decision.irreversible || preApprovalSnap?.irreversible === true,
-    ...(resolvedFile
-      ? { targetPath: resolvedFile.absPath, displayPath: resolvedFile.displayPath }
-      : {}),
-    ...(call.name === 'run_shell'
-      ? { command: readDirectArgStr(parsedArgs, 'command'), cwd: readDirectArgStr(parsedArgs, 'cwd') || undefined }
-      : {}),
-    ...(mcpMeta
-      ? {
-          mcpServer: sanitizeMcpSingleLineLabel(mcpMeta.serverName, 64) || 'mcp',
-          mcpTool: mcpMeta.displayToolName
-        }
-      : {}),
-    ...webFields,
-    ...vaultFields,
-    argsPreview: decision.preview,
-    ...(diffPreview ? { diffPreview } : {}),
-    fingerprint,
-    priorSha256: preApprovalSnap?.sha256 ?? null,
-    governancePolicy,
-    extraSecrets: ctx.secrets,
-    signal: ctx.signal
+    sessionId: ctx.sessionId, botId: actorBotId, action: decision.action, toolName: call.name,
+    targetId: resolvedFile?.displayPath ?? (precheckedVault ? `${precheckedVault.entryLabel}@${precheckedVault.host}` : decision.targetId),
+    summary: precheckedVault ? `Proxy ${precheckedVault.method} ${precheckedVault.host} via ${precheckedVault.entryLabel}` : decision.summary,
+    impactSummary: decision.impactSummary, irreversible: decision.irreversible || preApprovalSnap?.irreversible === true,
+    ...(resolvedFile ? { targetPath: resolvedFile.absPath, displayPath: resolvedFile.displayPath } : {}),
+    ...(call.name === 'run_shell' ? { command: readDirectArgStr(parsedArgs, 'command'), cwd: readDirectArgStr(parsedArgs, 'cwd') || undefined } : {}),
+    ...(mcpMeta ? { mcpServer: sanitizeMcpSingleLineLabel(mcpMeta.serverName, 64) || 'mcp', mcpTool: mcpMeta.displayToolName } : {}),
+    ...webFields, ...browserProposalFields, ...vaultFields, argsPreview: decision.preview,
+    ...(diffPreview ? { diffPreview } : {}), fingerprint, priorSha256: preApprovalSnap?.sha256 ?? null,
+    governancePolicy, extraSecrets: ctx.secrets, signal: ctx.signal
   })
 
   if (approval.interrupted || ctx.signal.aborted) {
@@ -240,6 +224,12 @@ export async function evaluateExecutionGovernanceGate(
       return { kind: 'deny', reason: postDecision.reason }
     }
   }
+  const browserErr = await verifyPostApprovalBrowserToctou({
+    toolName: call.name, args: parsedArgs, sessionId: ctx.sessionId, actsForOwner: ctx.actsForOwner === true,
+    priorAnchor: browserFields.priorAnchor, webAccessPolicy: ctx.webAccessPolicy,
+    getWebAccessPolicy: ctx.getWebAccessPolicy, vaultSecrets: ctx.secrets
+  })
+  if (browserErr) { return { kind: 'deny', reason: browserErr } }
   let pinnedVaultApproval: PinnedVaultApprovalState | null = null
   if (isPelagoDirectVaultProxyToolName(call.name)) {
     const postVault = await precheckAndAuditVaultProxy({
@@ -312,6 +302,7 @@ export async function evaluateExecutionGovernanceGate(
     kind: 'approved',
     approvedProposalId: approval.proposalId,
     governancePolicy,
-    ...(pinnedVaultApproval ? { pinnedVaultApproval } : {})
+    ...(pinnedVaultApproval ? { pinnedVaultApproval } : {}),
+    ...(browserFields.pinnedTarget ? { pinnedBrowserTarget: browserFields.pinnedTarget } : {})
   }
 }

@@ -47,6 +47,7 @@ import { PELAGO_PIPELINE_METHODS } from './pelago-pipeline-methods'
 import { PELAGO_A2A_METHODS } from './pelago-a2a-methods'
 import { PELAGO_CREDENTIAL_VAULT_METHODS } from './pelago-credential-vault-methods'
 import { PELAGO_WEB_SEARCH_METHODS } from './pelago-web-search-methods'
+import { PELAGO_CONTROLLED_BROWSER_METHODS } from './pelago-controlled-browser-methods'
 
 export const BOT_RPC_METHODS = [
   ...BOT_METHODS,
@@ -97,5 +98,6 @@ export const BOT_RPC_METHODS = [
   ...PELAGO_PIPELINE_METHODS,
   ...PELAGO_A2A_METHODS,
   ...PELAGO_CREDENTIAL_VAULT_METHODS,
-  ...PELAGO_WEB_SEARCH_METHODS
+  ...PELAGO_WEB_SEARCH_METHODS,
+  ...PELAGO_CONTROLLED_BROWSER_METHODS
 ] as const

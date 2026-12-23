@@ -76,6 +76,12 @@ const CATEGORY_BY_ROW_WORD = new Map<string, NativeChatToolCategory>([
   ['vault_list_credentials', 'mcpToolCall'],
   ['vault_http_request', 'mcpToolCall'],
   ['im_send_file', 'mcpToolCall'],
+  ['browser_open', 'browser'],
+  ['browser_snapshot', 'browser'],
+  ['browser_click', 'browser'],
+  ['browser_type', 'browser'],
+  ['browser_scroll', 'browser'],
+  ['browser_screenshot', 'browser'],
   // Claude Task lasts through child execution; Codex spawn_agent returns at launch, so only its roster represents ongoing work.
   ['task', 'subAgentActivity'],
   // Claude's transcript alias of Task.

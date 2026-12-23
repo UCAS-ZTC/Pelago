@@ -20,7 +20,13 @@ export const PELAGO_DIRECT_TOOL_NAMES = [
   'web_search',
   'web_fetch',
   'vault_list_credentials',
-  'vault_http_request'
+  'vault_http_request',
+  'browser_open',
+  'browser_snapshot',
+  'browser_click',
+  'browser_type',
+  'browser_scroll',
+  'browser_screenshot'
 ] as const
 export type PelagoDirectToolName = (typeof PELAGO_DIRECT_TOOL_NAMES)[number]
 

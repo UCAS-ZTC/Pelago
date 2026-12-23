@@ -6,6 +6,7 @@ import type { AgentSessionPromptResponse } from '../../shared/agent-session/requ
 import type { Bot } from '../../shared/bot-types'
 import { getHostModelFabricService } from '../model-fabric/model-fabric-runtime-service'
 import { cancelExecutionApprovalsForSession } from '../bots/pelago-org/pelago-exec-approval-registry'
+import { closeControlledBrowserSession } from './pelago-direct-browser-port'
 import type {
   AgentSessionDispatchOutcome,
   StructuredAgentSessionAdapter
@@ -299,6 +300,7 @@ export class PelagoDirectSession {
     cancelExecutionApprovalsForSession(this.deps.sessionId, 'Session closed before approval.')
     this.activeTurn?.controller.abort('session-closed')
     await this.awaitTurnEnd(2_000)
+    await closeControlledBrowserSession(this.deps.sessionId)
     await this.mcpBridge.close()
     getHostModelFabricService().revokeSessionByFence(this.deps.sessionId, this.deps.fence)
     if (!this.endedEmitted) {

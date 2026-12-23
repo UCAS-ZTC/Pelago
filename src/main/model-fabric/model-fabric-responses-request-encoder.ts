@@ -105,7 +105,11 @@ export function encodeIrToOpenAiResponsesRequest(
                 })
               }
             }
-            input.push({ type: 'function_call_output', call_id: part.callId, output: items })
+            input.push({
+              type: 'function_call_output',
+              call_id: part.callId,
+              output: items.length > 0 ? items : text
+            })
           } else {
             input.push({ type: 'function_call_output', call_id: part.callId, output: text })
           }

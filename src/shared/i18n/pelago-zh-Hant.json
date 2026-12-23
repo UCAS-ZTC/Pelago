@@ -2787,7 +2787,8 @@
         "exec.shell": "執行終端命令",
         "exec.mcp_tool": "呼叫外部 MCP 工具",
         "exec.web_access": "受控聯網檢索與網頁讀取",
-        "exec.vault_proxy": "受控憑證代理呼叫"
+        "exec.vault_proxy": "受控憑證代理呼叫",
+        "exec.browser_action": "受控內建瀏覽器操作"
       },
       "proposals": {
         "title": "待創辦人審批的治理與執行請求",
@@ -2808,6 +2809,7 @@
         "impactMcp": "外部 MCP 或擴充工具呼叫可能產生外部副作用，無法自動回滾。",
         "impactWebAccess": "外發聯網請求一經發出即無法自動回滾；本機、內網與雲端中繼資料位址始終強制攔截。",
         "impactVaultProxy": "受控憑證代理請求將代表你呼叫外部 API，發出後無法自動回滾；密文明文絕不會揭露給 AI 模型。",
+        "impactBrowserAction": "受控瀏覽器點擊與表單提交會修改外部網頁系統狀態，執行後無法自動回滾。",
         "impactFileWrite": "執行前將自動儲存修改前快照，支援在稽核紀錄中一鍵復原原檔案。",
         "impactFileDelete": "刪除前將自動儲存快照（2 MB 以內），支援一鍵復原遭刪檔案。",
         "impactGitCommit": "僅在隔離程式碼分支產生本機提交（絕不推送主分支），支援在稽核紀錄中安全撤銷。"
@@ -8279,6 +8281,27 @@
       "searxngErrCreds": "請勿於位址中嵌入帳號密碼，請改用金鑰輸入框。",
       "searxngErrQuery": "SearXNG 基礎位址不可包含查詢參數或錨點。",
       "searxngErrBlocked": "基於安全策略，已封鎖該位址（雲端中繼資料或萬用位址）。"
+    },
+    "controlledBrowser": {
+      "title": "受控內建瀏覽器（員工獨立工作階段）",
+      "description": "內建員工在獨立隔離的瀏覽器設定檔中存取動態 SaaS、OA、ERP 與內容後台，絕不讀取你的個人瀏覽器 Cookie 或密碼庫。遇到掃碼／簡訊登入或人機驗證時，請點擊下方由你親自完成登入——員工嚴禁繞過驗證碼，且模式 C（嚴格審批）下點擊提交與填表均需先經你核准。",
+      "remoteHostDisabled": "僅可於本機桌面主機開啟受控登入視窗或清空員工獨立瀏覽器工作階段。",
+      "windowOpenBadge": "登入視窗已開啟",
+      "loadingBadge": "檢測工作階段中…",
+      "signedInBadge": "已登入 {{count}} 個站點",
+      "emptyBadge": "未儲存登入工作階段",
+      "refreshAria": "重新整理受控瀏覽器工作階段狀態",
+      "urlPlaceholder": "選填：輸入要登入的網址（如 https://oa.example.com/login）",
+      "urlAria": "受控瀏覽器登入網址",
+      "openLoginButton": "開啟受控瀏覽器由我登入",
+      "clearSessionButton": "清空工作階段",
+      "savedSitesLabel": "目前已登入站點：",
+      "unavailableNotice": "受控內建瀏覽器需在 Pelago 桌面應用程式中使用。",
+      "statusLoadFailed": "未能載入受控瀏覽器工作階段狀態。",
+      "openFailed": "無法開啟受控瀏覽器登入視窗。",
+      "openedToast": "已在獨立隔離設定檔中開啟受控瀏覽器，完成登入後關閉視窗即可交由員工繼續處理。",
+      "clearFailed": "清空受控瀏覽器工作階段失敗。",
+      "clearedToast": "已清空員工獨立受控瀏覽器工作階段（共清理 {{count}} 個站點）。"
     }
   },
   "crashReport": {

@@ -117,9 +117,15 @@ export async function openInProcessUpstream(
         throw new ModelFabricInProcessError('Model Routing Center route changed during dispatch.', 499)
       }
     }
-    const approxInputTokens = estimateApproxInputTokens(
-      Buffer.byteLength(JSON.stringify(ir), 'utf8')
+    const irEstimateBytes = Buffer.byteLength(
+      JSON.stringify(ir, (key, value: unknown) =>
+        key === 'data' && typeof value === 'string' && value.length > 4096
+          ? `[binary:${Math.min(4096, Math.ceil(value.length / 256))}]`
+          : value
+      ),
+      'utf8'
     )
+    const approxInputTokens = estimateApproxInputTokens(irEstimateBytes)
     const prefixHash =
       plan.affinityMode === 'prefix'
         ? computePromptPrefixHash(

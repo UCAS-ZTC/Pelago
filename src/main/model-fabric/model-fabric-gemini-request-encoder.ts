@@ -151,14 +151,18 @@ export function encodeIrToGeminiRequest(
             imgParts.push({ inlineData: { mimeType: img.mediaType, data: img.data } })
           }
         }
+        const supportsNestedResponseParts = /gemini-(?:[3-9]|\d{2})/i.test(ir.model)
         parts.push({
           functionResponse: {
             ...(part.callId ? { id: part.callId } : {}),
             name: matchedName,
             response: wrapGeminiFunctionResponse(part.text, part.isError),
-            ...(imgParts.length > 0 ? { parts: imgParts } : {})
+            ...(imgParts.length > 0 && supportsNestedResponseParts ? { parts: imgParts } : {})
           }
         })
+        if (imgParts.length > 0 && !supportsNestedResponseParts) {
+          parts.push({ text: '[Screenshot returned by tool]' }, ...imgParts)
+        }
       }
     }
     if (parts.length === 0 || (contents.length === 0 && role === 'model')) {

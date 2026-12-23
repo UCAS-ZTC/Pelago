@@ -21,6 +21,8 @@ import { isSignInRequiredByManagedPolicy } from '../orca-profiles/managed-policy
 import type { NativeSettingsProjection } from '../core-desktop/native-settings-projection'
 import { closeDashboardPopout } from './dashboard-popout-window'
 import { closeWorkspaceSpaceWindow } from './workspace-space-window'
+import { closeOwnerControlledBrowserWindow } from '../host/electron-controlled-browser-login'
+import { destroyAllControlledBrowsers } from '../pelago-direct/pelago-direct-browser-port'
 import { installMainWindowCloseLifecycle } from './main-window/main-window-close-lifecycle'
 import type {
   CreateMainWindowOptions,
@@ -194,6 +196,7 @@ export function createMainWindow(
           : ''
       })
       flushUnsavedCloudSessions()
+      void destroyAllControlledBrowsers()
       // Windows emits no will-quit for an OS shutdown or logoff, so its teardown never records it.
       recordAgentSessionRuntimeEnd('quit')
     })
@@ -254,6 +257,7 @@ export function createMainWindow(
     setUnreadDockBadgeCount(0)
     closeDashboardPopout()
     closeWorkspaceSpaceWindow()
+    void closeOwnerControlledBrowserWindow()
     state.clearInitialRevealFallbackTimer()
     closeLifecycle.dispose()
     activity.dispose()

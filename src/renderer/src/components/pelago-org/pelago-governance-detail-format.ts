@@ -235,6 +235,19 @@ export function extractGovernanceDetailHint(
       }
       return host && label ? `${host} · ${label}` : (host ?? label ?? target)
     }
+    case 'exec.browser_action': {
+      const host =
+        cleanSnippet(payload?.domain, 48) ??
+        cleanSnippet(after?.domain, 48) ??
+        cleanSnippet(payload?.url, 64) ??
+        cleanSnippet(after?.url, 64)
+      const firstPreviewLine = cleanSnippet(payload?.argsPreview, 48)
+      const elLabel = cleanSnippet(after?.elementLabel, 48) ?? cleanSnippet(after?.ref, 16) ?? firstPreviewLine
+      if (host && elLabel) {
+        return `${host} · ${elLabel}`
+      }
+      return host ?? elLabel ?? target
+    }
   }
 }
 

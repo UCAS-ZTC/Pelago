@@ -42,12 +42,13 @@ const ACTION_FALLBACKS: Record<PelagoGovernanceAction, string> = {
   'exec.shell': 'Run Terminal Command',
   'exec.mcp_tool': 'Call External MCP Tool',
   'exec.web_access': 'Controlled Web Access',
-  'exec.vault_proxy': 'Controlled Vault Proxy'
+  'exec.vault_proxy': 'Controlled Vault Proxy',
+  'exec.browser_action': 'Controlled Browser Action'
 }
 
 const APPROVED_PREFIX_RE = /^\[Approved\s+([^\]]+)\]\s*/i
 const BACKEND_ENGLISH_TEMPLATE_RE =
-  /^(?:Update|Updated|Create|Created|Set|Edit|Edited|Undo|Undid|Upsert|Upserted|Enable|Enabled|Disable|Disabled|Delete|Deleted|Configure|Configured|Assign|Assigned|Approve|Approved|Toggle|Toggled|Remove|Removed|Save|Saved|Modify|Modified|Write|Written|Run|Ran|Call|Called|Execute|Executed|Commit|Committed|Fetch|Fetched|Search|Searched|Web\s+search|Proxy|Proxied)\b/i
+  /^(?:Update|Updated|Create|Created|Set|Edit|Edited|Undo|Undid|Upsert|Upserted|Enable|Enabled|Disable|Disabled|Delete|Deleted|Configure|Configured|Assign|Assigned|Approve|Approved|Toggle|Toggled|Remove|Removed|Save|Saved|Modify|Modified|Write|Written|Run|Ran|Call|Called|Execute|Executed|Commit|Committed|Fetch|Fetched|Search|Searched|Web\s+search|Proxy|Proxied|Click|Clicked|Fill|Filled|Open|Opened)\b/i
 
 export type GovernanceDisplayInput = GovernanceDetailInput
 
@@ -131,7 +132,11 @@ export function extractExecutionProposalPreview(
   const raw =
     typeof payload.command === 'string' && payload.command.trim()
       ? payload.command.trim()
-      : proposal.action === 'exec.vault_proxy' &&
+      : proposal.action === 'exec.browser_action' &&
+          typeof payload.argsPreview === 'string' &&
+          payload.argsPreview.trim()
+        ? payload.argsPreview.trim()
+        : proposal.action === 'exec.vault_proxy' &&
           typeof payload.url === 'string' &&
           payload.url.trim()
         ? `${vaultMethod || 'GET'} ${payload.url.trim()}${vaultLabel ? ` [${vaultLabel}]` : ''}`
@@ -190,6 +195,14 @@ export function formatGovernanceReason(
       : t(
           'ztc.org.proposals.impactVaultProxy',
           'Authenticated credential proxy requests call external APIs on your behalf and cannot be rolled back once sent; plaintext tokens are never disclosed to the model.'
+        )
+  }
+  if (/^Browser clicks and form submissions modify state/i.test(trimmed)) {
+    return irreversibleBannerShown
+      ? null
+      : t(
+          'ztc.org.proposals.impactBrowserAction',
+          'Browser clicks and form submissions modify state on external web applications and cannot be automatically rolled back.'
         )
   }
   if (/^A pre-write snapshot will be captured/i.test(trimmed)) {

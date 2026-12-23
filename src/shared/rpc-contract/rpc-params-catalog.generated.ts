@@ -1227,6 +1227,11 @@ import {
 } from '../skills/sharing/skill-upload-session-contract'
 import { NetworkPortForwardAttachParams } from '../workspace/ports/port-forward-loopback-host'
 import {
+  PelagoBrowserClearSessionParams,
+  PelagoBrowserOpenLoginParams,
+  PelagoBrowserStatusParams
+} from '../ztc-bots/pelago-controlled-browser-contract'
+import {
   PelagoVaultAuditParams,
   PelagoVaultCopyParams,
   PelagoVaultDeleteParams,
@@ -2410,6 +2415,9 @@ export const RPC_PARAMS_BY_METHOD = {
   'pelago.artifacts.previewOffice': PelagoArtifactPreviewOfficeParams,
   'pelago.artifacts.remove': PelagoArtifactRemoveParams,
   'pelago.artifacts.verify': PelagoArtifactVerifyParams,
+  'pelago.browser.clearSession': PelagoBrowserClearSessionParams,
+  'pelago.browser.openLoginWindow': PelagoBrowserOpenLoginParams,
+  'pelago.browser.status': PelagoBrowserStatusParams,
   'pelago.digest.generate': PelagoDigestGenerateParams,
   'pelago.digest.status': PelagoDigestStatusParams,
   'pelago.im.reconnect': PelagoImReconnectParams,

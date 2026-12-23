@@ -11,6 +11,7 @@ import {
 } from '../../../../../../shared/ztc-bots/pelago-web-access-policy'
 import type { ZtcSharedBotDefaults } from '../../../../../../shared/ztc-bots/ztc-shared-defaults-schema'
 import { ZtcSharedWebSearchProviderFields } from './ZtcSharedWebSearchProviderFields'
+import { ZtcSharedControlledBrowserCard } from './ZtcSharedControlledBrowserCard'
 
 type Props = {
   defaults: ZtcSharedBotDefaults
@@ -197,6 +198,7 @@ export function ZtcSharedWebAccessSection({
       ) : null}
 
       <ZtcSharedWebSearchProviderFields disabled={disabled} isLocalHost={isLocalHost} />
+      <ZtcSharedControlledBrowserCard disabled={disabled} isLocalHost={isLocalHost} />
     </div>
   )
 }

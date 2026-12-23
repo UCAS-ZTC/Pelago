@@ -10,6 +10,9 @@ type NativeChatTextInputKey =
   | 'method'
   | 'path'
   | 'channel'
+  | 'ref'
+  | 'direction'
+  | 'label'
 type NativeChatTextInput = Partial<Record<NativeChatTextInputKey, unknown>>
 
 function isNativeChatTextInput(value: unknown): value is NativeChatTextInput {

@@ -28,6 +28,10 @@ import {
   type WorkspaceFingerprintSnapshot
 } from './pelago-direct-workspace-fingerprint'
 import {
+  recordBrowserActionPostAudit,
+  type PelagoBrowserAuditMeta
+} from './pelago-direct-browser-governance'
+import {
   recordVaultProxyPostAudit,
   type PelagoVaultProxyAuditMeta
 } from './pelago-direct-vault-governance'
@@ -188,6 +192,7 @@ export async function recordPostExecutionAudit(
     diffPatch?: string
     webAuditMeta?: PelagoWebAuditMeta
     vaultAuditMeta?: PelagoVaultProxyAuditMeta
+    browserAuditMeta?: PelagoBrowserAuditMeta
   }
 ): Promise<void> {
   const isCompanyBot = isCompanyBotContext(ctx)
@@ -227,34 +232,13 @@ export async function recordPostExecutionAudit(
     return
   }
 
-  if (
-    await recordWebAccessPostAudit({
-      bridge,
-      sessionId: ctx.sessionId,
-      botId,
-      toolName: call.name,
-      args: parsedArgs,
-      approvedProposalId: pre.approvedProposalId,
-      secrets: ctx.secrets,
-      outcome
-    })
-  ) {
-    return
+  const commonAudit = {
+    bridge, sessionId: ctx.sessionId, botId, toolName: call.name, args: parsedArgs,
+    approvedProposalId: pre.approvedProposalId, secrets: ctx.secrets, outcome
   }
-  if (
-    await recordVaultProxyPostAudit({
-      bridge,
-      sessionId: ctx.sessionId,
-      botId,
-      toolName: call.name,
-      args: parsedArgs,
-      approvedProposalId: pre.approvedProposalId,
-      secrets: ctx.secrets,
-      outcome
-    })
-  ) {
-    return
-  }
+  if (await recordWebAccessPostAudit(commonAudit)) { return }
+  if (await recordVaultProxyPostAudit(commonAudit)) { return }
+  if (await recordBrowserActionPostAudit(commonAudit)) { return }
 
   if (call.name === 'im_send_file') {
     const fileBase = basename(readDirectArgStr(parsedArgs, 'path')) || 'file'

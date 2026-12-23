@@ -17,6 +17,7 @@ import {
   nativeChatToolCategory,
   nativeChatToolRunCategory
 } from '../../../../../../shared/native-chat/tools/native-chat-tool-icon'
+import { isPelagoControlledBrowserToolName } from '../../../../../../shared/ztc-bots/pelago-controlled-browser-contract'
 import { nativeChatFullCommand } from '../../../../../../shared/native-chat/tools/native-chat-tool-input-text'
 import { parseOrcaBrowserCommand } from '../../../../../../shared/browser/automation/orca-browser-cli-commands'
 import type { NativeChatToolCallBlock } from '../../../../../../shared/native-chat/native-chat-types'
@@ -55,6 +56,7 @@ function latestBrowserCallId(items: readonly AgentJournalRenderItem[]): string |
     const { body, itemId } = items[index]
     if (
       body.kind === 'tool-call' &&
+      !isPelagoControlledBrowserToolName(body.name) &&
       nativeChatToolCategory(body.name, body.mcpIdentity, body.input) === 'browser'
     ) {
       // The same identity structuredAgentSessionToolCallBlock gives the rendered call.
@@ -87,7 +89,10 @@ export function NativeChatBrowserRunPageButton({
 }: {
   calls: readonly NativeChatToolCallBlock[]
 }): React.JSX.Element | null {
-  if (nativeChatToolRunCategory(calls) !== 'browser') {
+  if (
+    nativeChatToolRunCategory(calls) !== 'browser' ||
+    calls.every((c) => isPelagoControlledBrowserToolName(c.name))
+  ) {
     return null
   }
   return <BrowserPageButton calls={calls} />

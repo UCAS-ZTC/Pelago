@@ -142,8 +142,15 @@ function estimateIrPartBytes(part: ModelFabricIrPart): number {
       return Buffer.byteLength(part.text, 'utf8') + 16
     case 'tool_call':
       return Buffer.byteLength(part.argsJson, 'utf8') + part.name.length + part.id.length + 32
-    case 'tool_result':
-      return Buffer.byteLength(part.text, 'utf8') + part.callId.length + 32
+    case 'tool_result': {
+      let total = Buffer.byteLength(part.text, 'utf8') + part.callId.length + 32
+      if (part.images?.length) {
+        for (const img of part.images) {
+          total += estimateIrPartBytes(img)
+        }
+      }
+      return total
+    }
     case 'image': {
       const payloadBytes = part.data
         ? Buffer.byteLength(part.data, 'utf8')

@@ -5,6 +5,7 @@ import { resolveEffectiveWebAccessPolicy } from '../../shared/ztc-bots/pelago-we
 import { readCompanyModelPolicy } from '../bots/pelago-model-routing/pelago-model-registry-store'
 import { readZtcSharedDefaults } from '../bots/ztc-shared/ztc-shared-defaults-and-skills'
 import { getHostModelFabricService } from '../model-fabric/model-fabric-runtime-service'
+import { isHostControlledBrowserAvailable } from './pelago-direct-browser-port'
 import {
   MAX_DIRECT_IMAGES_PER_TURN,
   resolveDirectUserMessageParts
@@ -171,7 +172,14 @@ export async function executePelagoDirectSessionTurn(
       isBotHomeSession, hasBoundPersona, isStructuredWorkerSession, personaUnavailable,
       readEffectiveActsForOwner, listDepartments: args.listDepartments
     })
-    const systemPrompts = buildDirectTurnSystemPrompts({ hasExposedMcp, hasWebAccess, hasVaultProxy, liveStandingInstructions })
+    const hasControlledBrowser = hasWebAccess && isHostControlledBrowserAvailable()
+    const systemPrompts = buildDirectTurnSystemPrompts({
+      hasExposedMcp,
+      hasWebAccess,
+      hasControlledBrowser,
+      hasVaultProxy,
+      liveStandingInstructions
+    })
     const checkBudgetHardLocked = buildDirectBudgetCheck(liveBot, effectiveBudget, companyPolicy, emitNotice, {
       departments: deptSnap.departments, departmentsUnavailable: deptSnap.unavailable, allBots: args.listBots?.()
     })

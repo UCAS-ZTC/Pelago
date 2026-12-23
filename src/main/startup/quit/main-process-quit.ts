@@ -1,6 +1,7 @@
 import { app, type Event } from 'electron'
 import { disposeDesktopBrowserBridgeControl } from '../../ipc/browser/desktop-browser-bridge-reconcile'
 import { browserManager } from '../../browser/guest-lifecycle/manager/browser-manager'
+import { destroyAllControlledBrowsers } from '../../pelago-direct/pelago-direct-browser-port'
 import {
   finishQuitTeardown,
   quitDiagnosticsDeadlineMs,
@@ -72,6 +73,7 @@ function retireBrowsers(): NamedQuitTeardown[] {
     )
   // Await per-session close children so browser daemons cannot retain ports/state after quit (#16367); retire headless owners first to avoid duplicate fanout.
   const browserShutdown = (async (): Promise<void> => {
+    await destroyAllControlledBrowsers()
     await state.core.runtime?.getOffscreenBrowserBackend()?.destroyAll?.()
     await state.core.runtime?.getAgentBrowserBridge()?.destroyAllSessions()
   })()

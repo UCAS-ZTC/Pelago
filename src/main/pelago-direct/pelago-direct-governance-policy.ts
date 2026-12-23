@@ -5,6 +5,7 @@ import type { PelagoExecutionGovernanceAction } from '../../shared/ztc-bots/pela
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import { isGitCommitShellCommand } from '../bots/pelago-org/pelago-exec-git-rollback'
+import { classifyBrowserActionGovernanceGate } from './pelago-direct-browser-governance'
 import { classifyVaultProxyGovernanceGate } from './pelago-direct-vault-governance'
 import { classifyWebAccessGovernanceGate } from './pelago-direct-web-governance'
 import {
@@ -154,6 +155,7 @@ export function computeExecutionApprovalFingerprint(input: {
 export function classifyExecutionGovernanceGate(input: {
   toolName: string
   args: Record<string, unknown>
+  sessionId?: string
   governancePolicy: PelagoGovernancePolicy
   permissionMode: PelagoDirectPermissionMode
   isCompanyBot: boolean
@@ -177,6 +179,10 @@ export function classifyExecutionGovernanceGate(input: {
   const vaultDecision = classifyVaultProxyGovernanceGate(input)
   if (vaultDecision) {
     return vaultDecision
+  }
+  const browserDecision = classifyBrowserActionGovernanceGate(input)
+  if (browserDecision) {
+    return browserDecision
   }
 
   const isMcp = Boolean(input.mcpMeta)

@@ -367,6 +367,7 @@
         "impactMcp": "External MCP or extension calls cannot be automatically rolled back.",
         "impactWebAccess": "Outbound web requests cannot be automatically rolled back once sent; localhost/intranet/metadata targets remain strictly blocked.",
         "impactVaultProxy": "Authenticated credential proxy requests call external APIs on your behalf and cannot be rolled back once sent; plaintext tokens are never disclosed to the model.",
+        "impactBrowserAction": "Browser clicks and form submissions modify state on external web applications and cannot be automatically rolled back.",
         "impactFileWrite": "A pre-write snapshot will be captured so this file change can be rolled back in 1 click.",
         "impactFileDelete": "File deletion will be snapshotted prior to removal and can be rolled back if under 2 MB.",
         "impactGitCommit": "Creates a local commit on the isolated branch (safely revertible via Audit Rollback; never pushes to main).",
@@ -387,7 +388,8 @@
         "exec.shell": "Run Terminal Command",
         "exec.mcp_tool": "Call External MCP Tool",
         "exec.web_access": "Controlled Web Access",
-        "exec.vault_proxy": "Controlled Vault Proxy"
+        "exec.vault_proxy": "Controlled Vault Proxy",
+        "exec.browser_action": "Controlled Browser Action"
       },
       "dispatchDialog": {
         "batchLabel": "Batch ID (optional)",
@@ -4669,6 +4671,27 @@
       "searxngErrCreds": "Do not embed credentials in the URL; use the API key field instead.",
       "searxngErrQuery": "SearXNG base URL must not contain query parameters or fragments.",
       "searxngErrBlocked": "This host address is blocked for security (cloud metadata / wildcard IP)."
+    },
+    "controlledBrowser": {
+      "title": "Controlled Built-in Browser (Isolated Profile)",
+      "description": "Built-in employees browse dynamic SaaS/OA/ERP pages in a dedicated isolated browser profile that never reads your personal browser cookies or passwords. When a site requires QR/SMS login or human verification, sign in yourself below—employees never bypass CAPTCHAs and Strict Mode (C) requests approval before clicks or form submissions.",
+      "remoteHostDisabled": "Owner login and isolated browser session controls are only available on the local desktop host.",
+      "windowOpenBadge": "Login window open",
+      "loadingBadge": "Checking session…",
+      "signedInBadge": "{{count}} signed-in site(s)",
+      "emptyBadge": "No saved logins",
+      "refreshAria": "Refresh controlled browser session status",
+      "urlPlaceholder": "Optional login URL (e.g. https://oa.example.com/login)",
+      "urlAria": "Controlled browser login URL",
+      "openLoginButton": "Open Controlled Browser for Owner Login",
+      "clearSessionButton": "Clear Session",
+      "savedSitesLabel": "Active session domains:",
+      "unavailableNotice": "Controlled built-in browser requires the Pelago desktop application.",
+      "statusLoadFailed": "Could not load controlled browser session status.",
+      "openFailed": "Could not open the controlled browser login window.",
+      "openedToast": "Controlled browser opened in an isolated login profile. Close it after signing in.",
+      "clearFailed": "Could not clear controlled browser session.",
+      "clearedToast": "Cleared isolated controlled browser session ({{count}} site(s))."
     }
   },
   "crashReport": {

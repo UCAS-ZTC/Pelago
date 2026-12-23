@@ -57,10 +57,13 @@ export function encodeIrToOpenAiChatRequest(
       }
       if (trailing.length > 0) {
         const allText = trailing.every((p) => p.type === 'text')
-        messages.push({
-          role: 'user',
-          content: allText ? trailing.map((p) => String(p.text)).join('\n') : trailing
-        })
+        const hasText = trailing.some((p) => p.type === 'text')
+        const content = allText
+          ? trailing.map((p) => String(p.text)).join('\n')
+          : hasText
+            ? trailing
+            : [{ type: 'text', text: '[Tool screenshot attached]' }, ...trailing]
+        messages.push({ role: 'user', content })
       }
     } else {
       const texts: string[] = []

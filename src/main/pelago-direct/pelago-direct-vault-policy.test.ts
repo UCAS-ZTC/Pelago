@@ -89,7 +89,7 @@ describe('nativeChatToolLineLabel for vault tools (R2-1)', () => {
       input: {
         credential_ref: 'feishu_openapi',
         method: 'POST',
-        url: 'https://user:secret_pass@open.feishu.cn/open-apis/drive/v1/files?token=abc',
+        url: 'https://user:secret_pass@open.feishu.cn/open-apis/drive/v1/files?token=abc', // ztc-privacy-allow
         upload_files: [{ field_name: 'file', path: 'a.pdf' }],
         save_response_to: 'deliverables/out.pdf'
       }

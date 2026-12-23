@@ -2,7 +2,14 @@
 import { randomUUID } from 'node:crypto'
 import type { AgentJournalToolCallItem } from '../../shared/agent-session/journal/agent-session-journal-types'
 import type { NativeChatWebSearchResult } from '../../shared/native-chat/tools/native-chat-tool-identity'
+import {
+  isPelagoControlledBrowserMutatingTool,
+  isPelagoControlledBrowserToolName
+} from '../../shared/ztc-bots/pelago-controlled-browser-contract'
 import { untrustedContent } from '../../shared/quoted-text-fence'
+import type { ModelFabricIrImagePart } from '../model-fabric/model-fabric-ir-types'
+import { runWithIdeAskBrowserToctouPin } from './pelago-direct-browser-policy'
+import type { ControlledBrowserPinnedTargetExpectation } from './pelago-direct-browser-port'
 import {
   buildDirectJournalIdentity,
   parseDirectToolArgsJson,
@@ -51,7 +58,8 @@ function makeToolResult(
   call: PendingDirectToolCall,
   text: string,
   isError: boolean,
-  secrets: readonly string[]
+  secrets: readonly string[],
+  images?: readonly ModelFabricIrImagePart[]
 ): DirectToolDispatchOutcome {
   return {
     kind: 'result',
@@ -61,7 +69,8 @@ function makeToolResult(
       name: call.name,
       callKind: 'function',
       text: buildDirectLlmToolText(text, secrets),
-      isError
+      isError,
+      ...(images?.length ? { images: [...images] } : {})
     }
   }
 }
@@ -111,8 +120,10 @@ export async function dispatchDirectToolCall(
   }
 
   const isBotSession = ctx.isBotHomeSession === true
+  const needsLiveWebPolicy =
+    isPelagoDirectWebToolName(call.name) || isPelagoControlledBrowserToolName(call.name)
   const liveWebAccessPolicy =
-    isPelagoDirectWebToolName(call.name) && ctx.getWebAccessPolicy
+    needsLiveWebPolicy && ctx.getWebAccessPolicy
       ? await ctx
           .getWebAccessPolicy()
           .catch(() => ({ enabled: false, allowedDomains: [], blockedDomains: [] }))
@@ -125,59 +136,40 @@ export async function dispatchDirectToolCall(
     await resolveAuthorizedSharedDeliverableFlags(call.name, parsed.value, liveCtx)
 
   const verdict = classifyDirectToolPolicy(call.name, parsed.value, {
-    permissionMode: liveCtx.permissionMode,
-    interactionMode: liveCtx.interactionMode,
-    readOnlyMode: liveCtx.readOnlyMode,
-    alwaysAllowed: liveCtx.alwaysAllowed,
-    mcpToolMeta: liveCtx.mcpToolMeta,
-    isBotSession,
-    isStructuredWorkerSession: liveCtx.isStructuredWorkerSession === true,
-    actsForOwner: liveCtx.actsForOwner,
-    vaultProxyEnabled: liveCtx.vaultProxyEnabled,
-    hasCollabServices: Boolean(liveCtx.pelagoDirectCollab),
-    isAuthorizedSharedDeliverableWrite,
-    webAccessPolicy: liveCtx.webAccessPolicy
+    permissionMode: liveCtx.permissionMode, interactionMode: liveCtx.interactionMode, readOnlyMode: liveCtx.readOnlyMode,
+    alwaysAllowed: liveCtx.alwaysAllowed, sessionId: liveCtx.sessionId, secrets: liveCtx.secrets, mcpToolMeta: liveCtx.mcpToolMeta,
+    isBotSession, isStructuredWorkerSession: liveCtx.isStructuredWorkerSession === true, actsForOwner: liveCtx.actsForOwner,
+    vaultProxyEnabled: liveCtx.vaultProxyEnabled, hasCollabServices: Boolean(liveCtx.pelagoDirectCollab),
+    isAuthorizedSharedDeliverableWrite, webAccessPolicy: liveCtx.webAccessPolicy
   })
-  if (verdict.decision === 'deny') {
-    emitToolRow('failed', verdict.reason)
-    return makeToolResult(call, verdict.reason, true, liveCtx.secrets)
-  }
+  if (verdict.decision === 'deny') { emitToolRow('failed', verdict.reason); return makeToolResult(call, verdict.reason, true, liveCtx.secrets) }
 
   emitToolRow('running')
   try {
-    const execGate = await evaluateExecutionGovernanceGate(
-      call,
-      parsed.value,
-      liveCtx,
-      isAuthorizedSharedDeliverableMutation
-    )
-    if (execGate.kind === 'interrupted') {
-      emitToolRow('failed', execGate.message, 'interrupted')
-      return { kind: 'interrupted' }
-    }
-    if (execGate.kind === 'deny') {
-      emitToolRow('failed', execGate.reason)
-      return makeToolResult(call, execGate.reason, true, ctx.secrets)
-    }
+    const execGate = await evaluateExecutionGovernanceGate(call, parsed.value, liveCtx, isAuthorizedSharedDeliverableMutation)
+    if (execGate.kind === 'interrupted') { emitToolRow('failed', execGate.message, 'interrupted'); return { kind: 'interrupted' } }
+    if (execGate.kind === 'deny') { emitToolRow('failed', execGate.reason); return makeToolResult(call, execGate.reason, true, ctx.secrets) }
     const approvedProposalId = execGate.kind === 'approved' ? execGate.approvedProposalId : undefined
     let pinnedVaultApproval: PinnedVaultApprovalState | null =
       execGate.kind === 'approved' ? (execGate.pinnedVaultApproval ?? null) : null
+    let pinnedBrowserTarget: ControlledBrowserPinnedTargetExpectation | null =
+      execGate.kind === 'approved' ? (execGate.pinnedBrowserTarget ?? null) : null
     if (execGate.kind === 'pass' && verdict.decision === 'ask') {
       const approval = isPelagoDirectVaultProxyToolName(call.name)
         ? await runWithIdeAskVaultToctouPin({
             args: parsed.value, ctx: { ...liveCtx, vaultSecrets: liveCtx.secrets }, baseSecrets: liveCtx.secrets,
             requestApproval: () => requestDirectToolApproval(ctx, call.name, verdict)
           })
-        : await requestDirectToolApproval(ctx, call.name, verdict)
-      if (approval.kind === 'interrupted') {
-        emitToolRow('failed', approval.message, 'interrupted')
-        return { kind: 'interrupted' }
-      }
-      if (approval.kind === 'denied') {
-        emitToolRow('failed', approval.message)
-        return makeToolResult(call, approval.message, true, ctx.secrets)
-      }
+        : isPelagoControlledBrowserMutatingTool(call.name)
+          ? await runWithIdeAskBrowserToctouPin({
+              toolName: call.name, args: parsed.value, sessionId: liveCtx.sessionId,
+              requestApproval: () => requestDirectToolApproval(ctx, call.name, verdict)
+            })
+          : await requestDirectToolApproval(ctx, call.name, verdict)
+      if (approval.kind === 'interrupted') { emitToolRow('failed', approval.message, 'interrupted'); return { kind: 'interrupted' } }
+      if (approval.kind === 'denied') { emitToolRow('failed', approval.message); return makeToolResult(call, approval.message, true, ctx.secrets) }
       pinnedVaultApproval = 'pinned' in approval ? (approval.pinned as PinnedVaultApprovalState) : null
+      pinnedBrowserTarget = 'pinnedBrowser' in approval ? (approval.pinnedBrowser as ControlledBrowserPinnedTargetExpectation) : null
     }
 
     if (call.name === 'ask_user_question') {
@@ -260,16 +252,18 @@ export async function dispatchDirectToolCall(
     }
 
     const postWaitWebPolicy =
-      isPelagoDirectWebToolName(call.name) && liveCtx.getWebAccessPolicy
+      needsLiveWebPolicy && liveCtx.getWebAccessPolicy
         ? await liveCtx.getWebAccessPolicy().catch(() => ({ enabled: false, allowedDomains: [], blockedDomains: [] }))
         : liveCtx.webAccessPolicy
     const executed = await executeDirectSandboxedTool(call.name, parsed.value, {
       ...liveCtx, webAccessPolicy: postWaitWebPolicy, governancePolicy: execGate.governancePolicy, vaultSecrets: liveCtx.secrets,
-      ...(pinnedVaultApproval ? { pinnedVaultApproval } : {})
+      ...(pinnedVaultApproval ? { pinnedVaultApproval } : {}),
+      ...(pinnedBrowserTarget ? { pinnedBrowserTarget } : {})
     })
     await recordPostExecutionAudit(call, parsed.value, liveCtx, preAudit, {
       isError: executed.isError, interrupted: liveCtx.signal.aborted, diffPatch: executed.diff?.patch,
-      webAuditMeta: executed.webAuditMeta, vaultAuditMeta: executed.vaultAuditMeta
+      webAuditMeta: executed.webAuditMeta, vaultAuditMeta: executed.vaultAuditMeta,
+      browserAuditMeta: executed.browserAuditMeta
     })
     if (liveCtx.signal.aborted) {
       emitToolRow('failed', executed.text || 'Tool call interrupted.', 'interrupted')
@@ -298,11 +292,12 @@ export async function dispatchDirectToolCall(
           name: call.name,
           callKind: 'function',
           text: fenced,
-          isError: executed.isError
+          isError: executed.isError,
+          ...(executed.images?.length ? { images: executed.images } : {})
         }
       }
     }
-    return makeToolResult(call, executed.text, executed.isError, liveCtx.secrets)
+    return makeToolResult(call, executed.text, executed.isError, liveCtx.secrets, executed.images)
   } catch (error) {
     const errMsg = ctx.signal.aborted
       ? 'Tool call interrupted.'

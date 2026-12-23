@@ -91,10 +91,11 @@ export async function decideAndApplyPelagoProposal(
     (existing.action === 'exec.shell' ||
       existing.action === 'exec.mcp_tool' ||
       existing.action === 'exec.web_access' ||
-      existing.action === 'exec.vault_proxy')
+      existing.action === 'exec.vault_proxy' ||
+      existing.action === 'exec.browser_action')
   ) {
     throw new InvalidArgumentError(
-      'Irreversible terminal, MCP, outbound web, or vault proxy execution requests must be approved on the desktop host or verified IM bridge.'
+      'Irreversible terminal, MCP, outbound web, controlled browser, or vault proxy execution requests must be approved on the desktop host or verified IM bridge.'
     )
   }
 

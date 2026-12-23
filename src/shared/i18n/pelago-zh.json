@@ -2787,7 +2787,8 @@
         "exec.shell": "执行终端命令",
         "exec.mcp_tool": "调用外部 MCP 工具",
         "exec.web_access": "受控联网检索与网页读取",
-        "exec.vault_proxy": "受控凭据代理调用"
+        "exec.vault_proxy": "受控凭据代理调用",
+        "exec.browser_action": "受控内置浏览器操作"
       },
       "proposals": {
         "title": "待创始人审批的治理与执行请求",
@@ -2808,6 +2809,7 @@
         "impactMcp": "外部 MCP 或扩展工具调用可能产生外部副作用，无法自动回滚。",
         "impactWebAccess": "外发联网请求一经发出即无法自动回滚；本机、内网与云元数据地址始终强制拦截。",
         "impactVaultProxy": "受控凭据代理请求将代表你调用外部 API，发出后无法自动回滚；密文明文绝不会暴露给 AI 模型。",
+        "impactBrowserAction": "受控浏览器点击与表单提交会修改外部网页系统状态，执行后无法自动回滚。",
         "impactFileWrite": "执行前将自动保存修改前快照，支持在审计记录中一键恢复原文件。",
         "impactFileDelete": "删除前将自动保存快照（2 MB 以内），支持一键恢复被删文件。",
         "impactGitCommit": "仅在隔离代码分支生成本地提交（绝不推送主分支），支持在审计记录中安全撤销。"
@@ -8279,6 +8281,27 @@
       "searxngErrCreds": "请勿在地址中嵌入账号密码，请改用密钥输入框。",
       "searxngErrQuery": "SearXNG 基础地址不能包含查询参数或锚点。",
       "searxngErrBlocked": "出于安全策略，已拦截该地址（云元数据或通配地址）。"
+    },
+    "controlledBrowser": {
+      "title": "受控内置浏览器（员工独立会话）",
+      "description": "内置员工在独立隔离的浏览器档案中访问动态 SaaS、OA、ERP 与内容后台，绝不读取你的个人浏览器 Cookie 或密码库。遇到扫码/短信登录或人机验证时，请点击下方由你亲自完成登录——员工严禁绕过验证码，且模式 C（严格审批）下点击提交与填表均需先经你审批。",
+      "remoteHostDisabled": "仅可在本地桌面主机打开受控登录窗口或清空员工独立浏览器会话。",
+      "windowOpenBadge": "登录窗口已打开",
+      "loadingBadge": "检测会话中…",
+      "signedInBadge": "已登录 {{count}} 个站点",
+      "emptyBadge": "未保存登录会话",
+      "refreshAria": "刷新受控浏览器会话状态",
+      "urlPlaceholder": "可选：输入要登录的网址（如 https://oa.example.com/login）",
+      "urlAria": "受控浏览器登录网址",
+      "openLoginButton": "打开受控浏览器由我登录",
+      "clearSessionButton": "清空会话",
+      "savedSitesLabel": "当前已登录站点：",
+      "unavailableNotice": "受控内置浏览器需在 Pelago 桌面客户端中使用。",
+      "statusLoadFailed": "未能加载受控浏览器会话状态。",
+      "openFailed": "无法打开受控浏览器登录窗口。",
+      "openedToast": "已在独立隔离档案中打开受控浏览器，完成登录后关闭窗口即可交由员工继续处理。",
+      "clearFailed": "清空受控浏览器会话失败。",
+      "clearedToast": "已清空员工独立受控浏览器会话（共清理 {{count}} 个站点）。"
     }
   },
   "crashReport": {

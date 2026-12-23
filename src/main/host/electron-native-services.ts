@@ -10,7 +10,9 @@ import { setWorktreeWatcherRemoval } from '../workspaces/removal/worktree-watche
 import { desktopWorktreeWatcherRemoval } from '../ipc/filesystem/watchers/filesystem-watcher'
 import { setDefaultProxySessionResolver } from '../network/electron-default-proxy-session'
 import { setHostDynamicWebRenderer } from '../pelago-direct/pelago-direct-web-render'
+import { setHostControlledBrowserBridge } from '../pelago-direct/pelago-direct-browser-port'
 import { setHostPdfPageRasterizer } from '../pelago-grounding/pelago-pdf-rasterizer'
+import { electronControlledBrowserBridge } from './electron-controlled-browser'
 import { renderDynamicWebPageWithElectron } from './electron-offscreen-web-render'
 import {
   installElectronHeavyWorkerHost,
@@ -35,6 +37,8 @@ export function installElectronNativeServices(): void {
   setWorktreeWatcherRemoval(desktopWorktreeWatcherRemoval)
   // Desktop supplies ephemeral offscreen Chromium rendering for JS/SPA pages; headless Node falls back gracefully.
   setHostDynamicWebRenderer(renderDynamicWebPageWithElectron)
+  // Desktop supplies the isolated `persist:pelago-bot-browser` controlled browser engine & Owner Login window.
+  setHostControlledBrowserBridge(electronControlledBrowserBridge)
   // Desktop supplies zero-network offscreen PDF page rasterization for scanned PDF Vision OCR fallback (lazy-loaded).
   setHostPdfPageRasterizer((req) =>
     import('./electron-offscreen-pdf-rasterizer').then((module) =>

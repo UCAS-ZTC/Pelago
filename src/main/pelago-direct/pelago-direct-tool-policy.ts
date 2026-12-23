@@ -28,6 +28,9 @@ import {
   isSafeSingleStructuredWorkerCommand
 } from './pelago-direct-bot-report-command'
 import { PELAGO_DIRECT_WEB_TOOLS } from './pelago-direct-web-tool-defs'
+import { isPelagoControlledBrowserMutatingTool, PELAGO_DIRECT_BROWSER_TOOLS } from './pelago-direct-browser-tool-defs'
+import { isHostControlledBrowserAvailable } from './pelago-direct-browser-port'
+import { classifyBrowserDirectToolPolicy } from './pelago-direct-browser-policy'
 import { PELAGO_DIRECT_VAULT_TOOLS } from './pelago-direct-vault-tool-defs'
 import { classifyWebAndVaultDirectToolPolicy } from './pelago-direct-vault-governance'
 
@@ -63,33 +66,24 @@ export function toolsForDirectMode(
   mcpTools: readonly PelagoDirectMcpToolMeta[] = [],
   collabTools: readonly ModelFabricIrTool[] = [],
   webAccessEnabled = true,
-  vaultProxyEnabled = false
+  vaultProxyEnabled = false,
+  controlledBrowserEnabled = webAccessEnabled && isHostControlledBrowserAvailable()
 ): readonly ModelFabricIrTool[] {
-  if (readOnlyMode === 'reply-only') {
-    return []
-  }
+  if (readOnlyMode === 'reply-only') { return [] }
   if (readOnlyMode === 'look-around') {
-    return PELAGO_DIRECT_TOOLS.filter(
-      (t) => STRICT_READ_ONLY_TOOLS.has(t.name) || t.name === 'run_shell'
-    )
+    return PELAGO_DIRECT_TOOLS.filter((t) => STRICT_READ_ONLY_TOOLS.has(t.name) || t.name === 'run_shell')
   }
   const webTools = webAccessEnabled ? PELAGO_DIRECT_WEB_TOOLS : []
+  const browserTools = webAccessEnabled && controlledBrowserEnabled ? PELAGO_DIRECT_BROWSER_TOOLS : []
   const vaultTools = vaultProxyEnabled ? PELAGO_DIRECT_VAULT_TOOLS : []
-  // Plan mode is strictly read-only planning; untrusted MCP tool annotations never bypass it.
   if (interactionMode === 'plan') {
-    const base = PELAGO_DIRECT_TOOLS.filter(
-      (t) => READ_ONLY_TOOLS.has(t.name) || t.name === 'ask_user_question'
-    )
+    const base = PELAGO_DIRECT_TOOLS.filter((t) => READ_ONLY_TOOLS.has(t.name) || t.name === 'ask_user_question')
     const roCollab = collabTools.filter((t) => isReadOnlyDirectCollabToolName(t.name))
     const roVault = vaultTools.filter((t) => t.name === 'vault_list_credentials')
-    return [...base, ...webTools, ...roVault, ...roCollab]
+    const roBrowser = browserTools.filter((t) => !isPelagoControlledBrowserMutatingTool(t.name))
+    return [...base, ...webTools, ...roBrowser, ...roVault, ...roCollab]
   }
-  const extra: ModelFabricIrTool[] = [
-    ...webTools,
-    ...vaultTools,
-    ...collabTools,
-    ...mcpTools.map((t) => t.irTool)
-  ]
+  const extra: ModelFabricIrTool[] = [...webTools, ...browserTools, ...vaultTools, ...collabTools, ...mcpTools.map((t) => t.irTool)]
   return extra.length > 0 ? [...PELAGO_DIRECT_TOOLS, ...extra] : PELAGO_DIRECT_TOOLS
 }
 
@@ -120,6 +114,8 @@ export function classifyDirectToolPolicy(
     interactionMode: PelagoDirectInteractionMode
     readOnlyMode: ReadOnlySessionMode | null
     alwaysAllowed: ReadonlySet<string>
+    sessionId?: string
+    secrets?: readonly string[]
     platform?: NodeJS.Platform
     mcpToolMeta?: ReadonlyMap<string, PelagoDirectMcpToolMeta>
     isBotSession?: boolean
@@ -225,27 +221,14 @@ export function classifyDirectToolPolicy(
     return { decision: 'deny', reason: LOOK_AROUND_REFUSAL }
   }
   const webOrVaultVerdict = classifyWebAndVaultDirectToolPolicy(toolName, args, ctx)
-  if (webOrVaultVerdict) {
-    return webOrVaultVerdict
-  }
-  if (READ_ONLY_TOOLS.has(toolName) || toolName === 'ask_user_question') {
-    return { decision: 'allow' }
-  }
-  if (ctx.interactionMode === 'plan') {
-    return {
-      decision: 'deny',
-      reason: `Tool "${toolName}" is disabled in Plan mode (read-only planning).`
-    }
-  }
-  if (toolName === 'run_shell' && !readStr(args, 'command')) {
-    return { decision: 'deny', reason: 'Shell command cannot be empty.' }
-  }
-  if (ctx.permissionMode === 'full-access') {
-    return { decision: 'allow' }
-  }
-  if (ctx.permissionMode === 'accept-edits' && EDIT_TOOLS.has(toolName)) {
-    return { decision: 'allow' }
-  }
+  if (webOrVaultVerdict) { return webOrVaultVerdict }
+  const browserVerdict = classifyBrowserDirectToolPolicy(toolName, args, ctx)
+  if (browserVerdict) { return browserVerdict }
+  if (READ_ONLY_TOOLS.has(toolName) || toolName === 'ask_user_question') { return { decision: 'allow' } }
+  if (ctx.interactionMode === 'plan') { return { decision: 'deny', reason: `Tool "${toolName}" is disabled in Plan mode (read-only planning).` } }
+  if (toolName === 'run_shell' && !readStr(args, 'command')) { return { decision: 'deny', reason: 'Shell command cannot be empty.' } }
+  if (ctx.permissionMode === 'full-access') { return { decision: 'allow' } }
+  if (ctx.permissionMode === 'accept-edits' && EDIT_TOOLS.has(toolName)) { return { decision: 'allow' } }
   // Prevent delegated bots in default `ask` mode from deadlocking when writing deliverables
   // into their canonical, owner-authorized Shared Deliverable Workspaces (deletes still ask).
   if (

@@ -109,7 +109,7 @@ export type PelagoDirectExecutionGovernanceBridge = {
   recordIrreversibleAudit: (input: {
     sessionId: string
     botId?: string
-    action: 'exec.shell' | 'exec.mcp_tool' | 'exec.web_access' | 'exec.vault_proxy'
+    action: 'exec.shell' | 'exec.mcp_tool' | 'exec.web_access' | 'exec.vault_proxy' | 'exec.browser_action'
     targetId: string
     summary: string
     details: Record<string, unknown>

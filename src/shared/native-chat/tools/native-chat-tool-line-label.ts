@@ -188,6 +188,39 @@ export function nativeChatToolLineLabel(
         failed: 'triedSearchWeb'
       })
     }
+  } else if (category === 'browser') {
+    const lowerName = call.name.trim().toLowerCase()
+    if (lowerName === 'browser_open') {
+      const url = nativeChatToolInputText(call.input, 'url') ?? target
+      target = url.replace(/^[a-z][a-z\d+.-]*:\/\//i, '')
+      title = url
+      verb = phaseVerb(phase, { running: 'fetching', completed: 'fetched', failed: 'triedFetch' })
+    } else if (lowerName === 'browser_snapshot') {
+      target = 'Page structure'
+      title = 'Page structure'
+      verb = phaseVerb(phase, { running: 'reading', completed: 'read', failed: 'triedRead' })
+    } else if (lowerName === 'browser_click') {
+      const ref = nativeChatToolInputText(call.input, 'ref') ?? target
+      target = `browser click ${ref}`
+      title = target
+      verb = phaseVerb(phase, { running: 'running', completed: 'ran', failed: 'triedEdit' })
+    } else if (lowerName === 'browser_type') {
+      const ref = nativeChatToolInputText(call.input, 'ref') ?? ''
+      target = ref ? `browser field ${ref}` : 'browser field'
+      title = target
+      verb = phaseVerb(phase, { running: 'editing', completed: 'edited', failed: 'triedEdit' })
+    } else if (lowerName === 'browser_scroll') {
+      const dir = nativeChatToolInputText(call.input, 'direction') ?? 'down'
+      const ref = nativeChatToolInputText(call.input, 'ref')
+      target = ref ? `browser scroll ${ref}` : `browser scroll ${dir}`
+      title = target
+      verb = phaseVerb(phase, { running: 'running', completed: 'ran', failed: 'triedRead' })
+    } else if (lowerName === 'browser_screenshot') {
+      const label = nativeChatToolInputText(call.input, 'label')
+      target = label ? `Screenshot (${label})` : 'Viewport screenshot'
+      title = target
+      verb = phaseVerb(phase, { running: 'reading', completed: 'read', failed: 'triedRead' })
+    }
   }
   return { verb, target, title, command, filePath, fullCommand, commandDetail, commandLanguage }
 }

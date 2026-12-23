@@ -2,6 +2,7 @@
 import { isRootAgentJournalItem } from '../../shared/agent-session/journal/agent-session-journal-producer'
 import { untrustedContent } from '../../shared/quoted-text-fence'
 import { isPelagoDirectWebToolName } from './pelago-direct-web-tool-defs'
+import { isPelagoControlledBrowserToolName } from '../../shared/ztc-bots/pelago-controlled-browser-contract'
 import { isPelagoDirectVaultProxyToolName } from './pelago-direct-vault-tool-defs'
 import type { AgentJournalItemBody, AgentJournalMessageItem, AgentJournalRenderItem } from '../../shared/agent-session/journal/agent-session-journal-types'
 import { getRuntimePathBasename } from '../../shared/file-access/cross-platform-path'
@@ -166,6 +167,7 @@ export function journalItemsToIrMessagesWithMeta(
         Boolean(body.output?.head) &&
         (isPelagoDirectWebToolName(body.name) ||
           isPelagoDirectVaultProxyToolName(body.name) ||
+          isPelagoControlledBrowserToolName(body.name) ||
           body.name.startsWith('mcp__'))
       const outputText = needsUntrustedFence
         ? untrustedContent(

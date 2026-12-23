@@ -21,6 +21,10 @@ import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-acc
 import type { RegisteredReadableWorkspace } from '../bots/pelago-registered-workspaces'
 import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
 import type { ModelFabricRuntimeService } from '../model-fabric/model-fabric-runtime-service'
+import type { ModelFabricIrImagePart } from '../model-fabric/model-fabric-ir-types'
+import { execDirectControlledBrowserTool } from './pelago-direct-browser-executor'
+import type { PelagoBrowserAuditMeta } from './pelago-direct-browser-governance'
+import type { ControlledBrowserPinnedTargetExpectation } from './pelago-direct-browser-port'
 import { execDirectExtractGrounded } from './pelago-direct-extract-tool'
 import { execDirectGrep, execDirectListFiles } from './pelago-direct-search-tools'
 import { runDirectSandboxedShell } from './pelago-direct-shell-runner'
@@ -41,10 +45,12 @@ export type DirectToolExecutionOutput = {
   text: string
   isError: boolean
   diff?: DirectToolDiff
+  images?: ModelFabricIrImagePart[]
   webSearchResults?: NativeChatWebSearchResult[]
   untrustedSourceLabel?: string
   webAuditMeta?: PelagoWebAuditMeta
   vaultAuditMeta?: PelagoVaultProxyAuditMeta
+  browserAuditMeta?: PelagoBrowserAuditMeta
 }
 
 export type DirectToolRunContext = {
@@ -63,6 +69,7 @@ export type DirectToolRunContext = {
   baseEnv?: Readonly<Record<string, string | undefined>>
   vaultSecrets?: readonly string[]
   pinnedVaultApproval?: PinnedVaultApprovalState | null
+  pinnedBrowserTarget?: ControlledBrowserPinnedTargetExpectation | null
   resolveCallerVaultScope?: () => Promise<VaultProxyCallerScope>
   readonlyAllowedDirs?: readonly string[]
   readonlyAllowedFiles?: readonly string[]
@@ -258,6 +265,13 @@ export async function executeDirectSandboxedTool(
         return scrubOut(await execDirectVaultListCredentials(ctx, secrets))
       case 'vault_http_request':
         return scrubOut(await execDirectVaultHttpRequest(args, ctx, secrets))
+      case 'browser_open':
+      case 'browser_snapshot':
+      case 'browser_click':
+      case 'browser_type':
+      case 'browser_scroll':
+      case 'browser_screenshot':
+        return scrubOut(await execDirectControlledBrowserTool(name, args, ctx, secrets))
       case 'run_shell': {
         const command = requiredString(args, 'command')
         // Strip ambient Pelago RPC/CLI auth from non-orchestration shell commands inside isolated workers
