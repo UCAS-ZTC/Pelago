@@ -1232,6 +1232,7 @@ import {
   PelagoVaultDeleteParams,
   PelagoVaultListParams,
   PelagoVaultRevealParams,
+  PelagoVaultTestConnectivityParams,
   PelagoVaultUpsertParams
 } from '../ztc-bots/pelago-credential-vault-schema'
 import {
@@ -1725,6 +1726,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.vault.delete': PelagoVaultDeleteParams,
   'bots.vault.list': PelagoVaultListParams,
   'bots.vault.revealSecret': PelagoVaultRevealParams,
+  'bots.vault.testConnectivity': PelagoVaultTestConnectivityParams,
   'bots.vault.upsert': PelagoVaultUpsertParams,
   'bots.work.forget': BotWorkForget,
   'bots.work.list': BotWorkList,

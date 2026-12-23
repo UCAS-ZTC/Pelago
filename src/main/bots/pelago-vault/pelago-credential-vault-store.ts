@@ -12,14 +12,19 @@ import type {
 } from '../../../shared/ztc-bots/pelago-credential-vault-schema'
 import { inCredentialFileOrder } from '../../credentials/credential-file-io'
 import { botsRootFolder } from '../bot-home'
-import { pruneAclInVaultPayload, pushVaultAudit, toVaultSummary, VAULT_MAX_AUDITS } from './pelago-credential-vault-helpers'
+import {
+  projectBotVaultMeta,
+  pruneAclInVaultPayload,
+  pushVaultAudit,
+  toVaultSummary,
+  VAULT_MAX_AUDITS
+} from './pelago-credential-vault-helpers'
 import {
   buildUpsertedVaultEntry,
   checkStrongVaultSealing,
   collectEntrySecretValues,
   emptyVaultPayload,
   PelagoCredentialVaultError,
-  projectBotVaultMeta,
   readEncryptedVaultPayload,
   writeEncryptedVaultPayload,
   type VaultEnvelopePayload
@@ -57,7 +62,13 @@ export type PelagoCredentialVaultStore = {
   listAuthorizedMetadataForBot: (botId: string, departmentIds: string | readonly string[] | null, options?: { maxItems?: number }) => Promise<PelagoCredentialVaultBotMeta[]>
   listAuthorizedMetadataForScope: (scope: VaultProxyCallerScope) => Promise<PelagoCredentialVaultBotMeta[]>
   resolveAuthorizedSecretForProxy: (input: { entryRef: string; scope: VaultProxyCallerScope; slot?: 'secretValue' | 'secondarySecret' | 'loginIdentifier'; requireProxyEnabled?: boolean }) => Promise<VaultProxySecretResolution>
-  recordProxyAudit: (action: 'proxy_used' | 'proxy_denied' | 'mcp_injected', entryId: string, entryLabel: string, detail: string | null) => Promise<void>
+  recordProxyAudit: (action: 'proxy_used' | 'proxy_denied' | 'proxy_tested' | 'mcp_injected', entryId: string, entryLabel: string, detail: string | null) => Promise<void>
+  readEntryForOwnerConnectivityTest: (id: string) => Promise<{
+    entry: PelagoCredentialVaultSummary
+    secretValue: string | null
+    secondarySecret: string | null
+    allEntrySecrets: string[]
+  } | null>
   listAllSecretValues: () => Promise<string[]>
   pruneDeletedDepartmentAcl: (deptId: string) => Promise<number>
   pruneDeletedBotAcl: (botId: string) => Promise<number>
@@ -84,12 +95,14 @@ export function createPelagoCredentialVaultStore(
       if (!raw) {
         return 0
       }
-      const touched = pruneAclInVaultPayload(payload, kind, targetId)
-      if (touched > 0) {
+      const touchedEntryIds = pruneAclInVaultPayload(payload, kind, targetId)
+      if (touchedEntryIds.length > 0) {
         await writePayload(payload, raw)
-        notifyPelagoVaultChanged(`prune_${kind}`, targetId)
+        for (const entryId of touchedEntryIds) {
+          notifyPelagoVaultChanged(`prune_${kind}`, entryId)
+        }
       }
-      return touched
+      return touchedEntryIds.length
     })
   }
 
@@ -97,9 +110,7 @@ export function createPelagoCredentialVaultStore(
     listEntries: () =>
       inCredentialFileOrder(vaultPath, async () => {
         const sealing = checkStrongVaultSealing()
-        if (!sealing.available) {
-          return { available: false, protection: sealing.protection, reason: sealing.reason, entries: [] }
-        }
+        if (!sealing.available) { return { available: false, protection: sealing.protection, reason: sealing.reason, entries: [] } }
         const { payload } = await readPayload()
         return { available: true, protection: sealing.protection, entries: payload.entries.map(toVaultSummary) }
       }),
@@ -107,41 +118,21 @@ export function createPelagoCredentialVaultStore(
     upsertEntry: (input) =>
       inCredentialFileOrder(vaultPath, async () => {
         const guard = detectForbiddenPaymentCredential(input)
-        if (guard.blocked) {
-          throw new PelagoCredentialVaultError('payment_blocked', guard.message)
-        }
+        if (guard.blocked) { throw new PelagoCredentialVaultError('payment_blocked', guard.message) }
         const sealing = checkStrongVaultSealing()
         if (!sealing.available) {
-          throw new PelagoCredentialVaultError(
-            'encryption_unavailable',
-            sealing.reason ?? 'OS encryption is unavailable. Refusing to save credentials unencrypted.'
-          )
+          throw new PelagoCredentialVaultError('encryption_unavailable', sealing.reason ?? 'OS encryption is unavailable. Refusing to save credentials unencrypted.')
         }
         const { payload, raw } = await readPayload()
         const existingIdx = input.id ? payload.entries.findIndex((e) => e.id === input.id) : -1
         const existing = existingIdx === -1 ? null : payload.entries[existingIdx]
-        if (input.id && !existing) {
-          throw new PelagoCredentialVaultError('not_found', `Vault entry not found: ${input.id}`)
-        }
-        if (!existing && payload.entries.length >= MAX_ENTRIES) {
-          throw new PelagoCredentialVaultError('limit', `Maximum of ${MAX_ENTRIES} vault entries reached.`)
-        }
-        const { nextEntry, aclChanged, secretsMutated } = buildUpsertedVaultEntry(
-          input,
-          existing,
-          `v_${randomUUID().replace(/-/g, '').slice(0, 16)}`,
-          Date.now()
-        )
+        if (input.id && !existing) { throw new PelagoCredentialVaultError('not_found', `Vault entry not found: ${input.id}`) }
+        if (!existing && payload.entries.length >= MAX_ENTRIES) { throw new PelagoCredentialVaultError('limit', `Maximum of ${MAX_ENTRIES} vault entries reached.`) }
+        const { nextEntry, aclChanged, secretsMutated } = buildUpsertedVaultEntry(input, existing, `v_${randomUUID().replace(/-/g, '').slice(0, 16)}`, Date.now())
         assertUniqueVaultAlias(payload.entries, nextEntry.alias, existing?.id)
         if (existingIdx !== -1) {
           payload.entries[existingIdx] = nextEntry
-          pushVaultAudit(
-            payload,
-            aclChanged ? 'acl_changed' : 'updated',
-            nextEntry.id,
-            nextEntry.label,
-            aclChanged ? `visibility=${nextEntry.visibility}` : null
-          )
+          pushVaultAudit(payload, aclChanged ? 'acl_changed' : 'updated', nextEntry.id, nextEntry.label, aclChanged ? `visibility=${nextEntry.visibility}` : null)
         } else {
           payload.entries.unshift(nextEntry)
           pushVaultAudit(payload, 'created', nextEntry.id, nextEntry.label, `category=${nextEntry.category}`)
@@ -155,9 +146,7 @@ export function createPelagoCredentialVaultStore(
       inCredentialFileOrder(vaultPath, async () => {
         const { payload, raw } = await readPayload()
         const idx = payload.entries.findIndex((e) => e.id === id)
-        if (idx === -1) {
-          return false
-        }
+        if (idx === -1) { return false }
         const [removed] = payload.entries.splice(idx, 1)
         pushVaultAudit(payload, 'deleted', removed.id, removed.label)
         await writePayload(payload, raw, { purgePriorBackup: true })
@@ -169,29 +158,19 @@ export function createPelagoCredentialVaultStore(
       inCredentialFileOrder(vaultPath, async () => {
         const { payload, raw } = await readPayload()
         const entry = payload.entries.find((e) => e.id === id)
-        if (!entry) {
-          throw new PelagoCredentialVaultError('not_found', `Vault entry not found: ${id}`)
-        }
+        if (!entry) { throw new PelagoCredentialVaultError('not_found', `Vault entry not found: ${id}`) }
         pushVaultAudit(payload, 'revealed', entry.id, entry.label)
         await writePayload(payload, raw)
-        return {
-          secretValue: entry.secretValue,
-          secondarySecret: entry.secondarySecret,
-          recoveryNotes: entry.recoveryNotes
-        }
+        return { secretValue: entry.secretValue, secondarySecret: entry.secondarySecret, recoveryNotes: entry.recoveryNotes }
       }),
 
     readSecretField: (id, field) =>
       inCredentialFileOrder(vaultPath, async () => {
         const { payload, raw } = await readPayload()
         const entry = payload.entries.find((e) => e.id === id)
-        if (!entry) {
-          throw new PelagoCredentialVaultError('not_found', `Vault entry not found: ${id}`)
-        }
+        if (!entry) { throw new PelagoCredentialVaultError('not_found', `Vault entry not found: ${id}`) }
         const value = entry[field]
-        if (!value) {
-          return null
-        }
+        if (!value) { return null }
         pushVaultAudit(payload, 'copied', entry.id, entry.label, `field=${field}`)
         await writePayload(payload, raw)
         return { value, label: entry.label }
@@ -199,87 +178,69 @@ export function createPelagoCredentialVaultStore(
 
     listAudit: (limit = 50) =>
       inCredentialFileOrder(vaultPath, async () => {
-        if (!checkStrongVaultSealing().available) {
-          return []
-        }
+        if (!checkStrongVaultSealing().available) { return [] }
         const { payload } = await readPayload()
         return payload.audits.slice(0, Math.min(VAULT_MAX_AUDITS, Math.max(1, limit)))
       }),
 
     listAuthorizedMetadataForBot: (botId, departmentIds, options) =>
       inCredentialFileOrder(vaultPath, async () => {
-        if (!checkStrongVaultSealing().available) {
-          return []
-        }
+        if (!checkStrongVaultSealing().available) { return [] }
         const { payload } = await readPayload().catch(() => ({ payload: emptyVaultPayload(), raw: null }))
         const deptList = Array.isArray(departmentIds)
           ? departmentIds.filter((id): id is string => typeof id === 'string' && id.length > 0)
-          : typeof departmentIds === 'string' && departmentIds.length > 0
-            ? [departmentIds]
-            : []
-        const matched = payload.entries.filter((entry) =>
-          isCallerAuthorizedForVaultEntry(entry, { botId, departmentIds: deptList })
-        )
+          : typeof departmentIds === 'string' && departmentIds.length > 0 ? [departmentIds] : []
+        const matched = payload.entries.filter((entry) => isCallerAuthorizedForVaultEntry(entry, { botId, departmentIds: deptList }))
         const limit = options?.maxItems ?? 20
         return (limit > 0 ? matched.slice(0, limit) : matched).map(projectBotVaultMeta)
       }),
 
     listAuthorizedMetadataForScope: (scope) =>
       inCredentialFileOrder(vaultPath, async () => {
-        if (!checkStrongVaultSealing().available) {
-          return []
-        }
+        if (!checkStrongVaultSealing().available) { return [] }
         const { payload } = await readPayload().catch(() => ({ payload: emptyVaultPayload(), raw: null }))
-        return payload.entries
-          .filter((entry) => isCallerAuthorizedForVaultEntry(entry, scope))
-          .map(projectBotVaultMeta)
+        return payload.entries.filter((entry) => isCallerAuthorizedForVaultEntry(entry, scope)).map(projectBotVaultMeta)
       }),
 
     resolveAuthorizedSecretForProxy: (input) =>
       inCredentialFileOrder(vaultPath, async () => {
         const sealing = checkStrongVaultSealing()
         if (!sealing.available) {
-          return {
-            ok: false,
-            code: 'unavailable',
-            reason: sealing.reason ?? 'OS keychain encryption is unavailable; vault proxy is locked.'
-          }
+          return { ok: false, code: 'unavailable', reason: sealing.reason ?? 'OS keychain encryption is unavailable; vault proxy is locked.' }
         }
         const { payload } = await readPayload().catch(() => ({ payload: emptyVaultPayload(), raw: null }))
         return resolveVaultEntrySecretForScope({
-          entries: payload.entries,
-          entryRef: input.entryRef,
-          scope: input.scope,
-          slot: input.slot,
-          requireProxyEnabled: input.requireProxyEnabled,
+          entries: payload.entries, entryRef: input.entryRef, scope: input.scope,
+          slot: input.slot, requireProxyEnabled: input.requireProxyEnabled,
           collectSecrets: (entry) => collectEntrySecretValues(entry, 4)
         })
       }),
 
     recordProxyAudit: (action, entryId, entryLabel, detail) =>
       inCredentialFileOrder(vaultPath, async () => {
-        if (!checkStrongVaultSealing().available) {
-          return
-        }
+        if (!checkStrongVaultSealing().available) { return }
         const { payload, raw } = await readPayload().catch(() => ({ payload: emptyVaultPayload(), raw: null }))
-        if (!raw && payload.entries.length === 0) {
-          return
-        }
+        if (!raw && payload.entries.length === 0) { return }
         pushVaultAudit(payload, action, entryId, entryLabel, detail)
         await writePayload(payload, raw)
       }),
 
+    readEntryForOwnerConnectivityTest: (id) =>
+      inCredentialFileOrder(vaultPath, async () => {
+        if (!checkStrongVaultSealing().available) { return null }
+        const { payload } = await readPayload()
+        const entry = payload.entries.find((e) => e.id === id)
+        if (!entry) { return null }
+        return { entry: toVaultSummary(entry), secretValue: entry.secretValue, secondarySecret: entry.secondarySecret, allEntrySecrets: collectEntrySecretValues(entry, 4) }
+      }),
+
     listAllSecretValues: () =>
       inCredentialFileOrder(vaultPath, async () => {
-        if (!checkStrongVaultSealing().available) {
-          return []
-        }
+        if (!checkStrongVaultSealing().available) { return [] }
         const { payload } = await readPayload().catch(() => ({ payload: emptyVaultPayload(), raw: null }))
         const secrets = new Set<string>()
         for (const entry of payload.entries) {
-          for (const val of collectEntrySecretValues(entry)) {
-            secrets.add(val)
-          }
+          for (const val of collectEntrySecretValues(entry)) { secrets.add(val) }
         }
         return [...secrets]
       }),

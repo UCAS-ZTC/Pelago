@@ -15,9 +15,11 @@ import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import type { Bot } from '../../../../../../shared/bot-types'
 import type { PelagoVaultVisibility } from '../../../../../../shared/ztc-bots/pelago-credential-vault-guard'
+import type { PelagoVaultAuthScheme } from '../../../../../../shared/ztc-bots/pelago-credential-vault-proxy'
 import type { PelagoDepartmentRecord } from '../../../../../../shared/ztc-bots/pelago-department-schema'
 
 export function PelagoCredentialVaultSecretInputs({
+  authScheme,
   secretValue,
   secondarySecret,
   recoveryNotes,
@@ -36,6 +38,7 @@ export function PelagoCredentialVaultSecretInputs({
   onToggleClearSecondary,
   onToggleClearRecovery
 }: {
+  authScheme?: PelagoVaultAuthScheme | null
   secretValue: string
   secondarySecret: string
   recoveryNotes: string
@@ -55,6 +58,20 @@ export function PelagoCredentialVaultSecretInputs({
   onToggleClearRecovery: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const primaryLabel =
+    authScheme === 'oauth2_client_credentials'
+      ? t('pelago.vault.secretOAuthClientLabel', 'Client Secret / App Secret')
+      : authScheme === 'oauth2_refresh_token'
+        ? t('pelago.vault.secretOAuthClientOptLabel', 'Client Secret (optional for public clients)')
+        : authScheme === 'dual_header'
+          ? t('pelago.vault.secretDualPrimaryLabel', 'Primary Key / Secret (required)')
+          : t('pelago.vault.passwordLabel', 'API Key / Token / Password')
+  const secondaryLabel =
+    authScheme === 'oauth2_refresh_token'
+      ? t('pelago.vault.secretOAuthRefreshLabel', 'OAuth2 Refresh Token (required)')
+      : authScheme === 'dual_header'
+        ? t('pelago.vault.secretDualSecondaryLabel', 'Secondary Key / Secret (required)')
+        : t('pelago.vault.secondaryLabel', 'Secondary Token / API Secret (optional)')
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-border/80 bg-muted/20 p-3">
       <div className="flex items-center justify-between gap-2">
@@ -62,7 +79,7 @@ export function PelagoCredentialVaultSecretInputs({
           {t('pelago.vault.sealedSection', 'Encrypted Secrets (Owner-Only, Never Sent to AI)')}
         </span>
         <Button type="button" size="xs" variant="ghost" onClick={onToggleShow}>
-          {showSecrets ? <EyeOff className="size-3" /> : <Eye className="size-3" />}
+          {showSecrets ? <EyeOff className="size-3" aria-hidden /> : <Eye className="size-3" aria-hidden />}
           <span>
             {showSecrets ? t('pelago.vault.hide', 'Hide') : t('pelago.vault.show', 'Show')}
           </span>
@@ -70,9 +87,7 @@ export function PelagoCredentialVaultSecretInputs({
       </div>
       <div className="flex flex-col gap-1">
         <div className="flex items-center justify-between gap-2">
-          <Label htmlFor="vault-secret">
-            {t('pelago.vault.passwordLabel', 'Password / App Password')}
-          </Label>
+          <Label htmlFor="vault-secret">{primaryLabel}</Label>
           {hasSecret ? (
             <button
               type="button"
@@ -101,15 +116,13 @@ export function PelagoCredentialVaultSecretInputs({
               ? t('pelago.vault.willClearPlaceholder', 'Saved value will be cleared on save')
               : hasSecret
                 ? t('pelago.vault.keepExisting', 'Leave blank to keep existing encrypted value')
-                : t('pelago.vault.passwordPlaceholder', 'Enter password or app-specific password')
+                : t('pelago.vault.passwordPlaceholder', 'Enter API token, App Secret, or password')
           }
         />
       </div>
       <div className="flex flex-col gap-1">
         <div className="flex items-center justify-between gap-2">
-          <Label htmlFor="vault-secondary">
-            {t('pelago.vault.secondaryLabel', 'Token / Cookie / API Key (optional)')}
-          </Label>
+          <Label htmlFor="vault-secondary">{secondaryLabel}</Label>
           {hasSecondarySecret ? (
             <button
               type="button"
@@ -138,7 +151,7 @@ export function PelagoCredentialVaultSecretInputs({
               ? t('pelago.vault.willClearPlaceholder', 'Saved value will be cleared on save')
               : hasSecondarySecret
                 ? t('pelago.vault.keepExisting', 'Leave blank to keep existing encrypted value')
-                : t('pelago.vault.secondaryPlaceholder', 'Optional session token or access key')
+                : t('pelago.vault.secondaryPlaceholder', 'Optional secondary API secret or OAuth refresh token')
           }
         />
       </div>
@@ -175,7 +188,7 @@ export function PelagoCredentialVaultSecretInputs({
               ? t('pelago.vault.willClearPlaceholder', 'Saved value will be cleared on save')
               : hasRecoveryNotes
                 ? t('pelago.vault.keepExisting', 'Leave blank to keep existing encrypted value')
-                : t('pelago.vault.recoveryPlaceholder', 'e.g. Authenticator app on iPhone')
+                : t('pelago.vault.recoveryPlaceholder', 'e.g. Authenticator app on phone')
           }
         />
       </div>

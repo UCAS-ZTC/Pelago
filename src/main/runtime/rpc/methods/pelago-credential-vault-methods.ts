@@ -5,12 +5,14 @@ import {
   PelagoVaultDeleteParams,
   PelagoVaultListParams,
   PelagoVaultRevealParams,
+  PelagoVaultTestConnectivityParams,
   PelagoVaultUpsertParams
 } from '../../../../shared/ztc-bots/pelago-credential-vault-schema'
 import {
   getHostPelagoCredentialVaultStore,
   PelagoCredentialVaultError
 } from '../../../bots/pelago-vault/pelago-credential-vault-store'
+import { runVaultConnectivityTest } from '../../../pelago-direct/pelago-direct-vault-connectivity'
 import { defineMethod, InvalidArgumentError } from '../core'
 import { localDesktopOwnerOnly } from './bots-caller-gates'
 
@@ -131,6 +133,23 @@ export const PELAGO_CREDENTIAL_VAULT_METHODS = [
       try {
         const audits = await getHostPelagoCredentialVaultStore().listAudit(params.limit)
         return { audits }
+      } catch (err) {
+        mapVaultError(err)
+      }
+    }
+  }),
+
+  defineMethod({
+    name: 'bots.vault.testConnectivity',
+    permission: 'workspace',
+    params: PelagoVaultTestConnectivityParams,
+    handler: async (params, context) => {
+      localDesktopOwnerOnly(
+        context,
+        'Only the local desktop owner can test Pelago Credential Vault connectivity.'
+      )
+      try {
+        return await runVaultConnectivityTest(params)
       } catch (err) {
         mapVaultError(err)
       }

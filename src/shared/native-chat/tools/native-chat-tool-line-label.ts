@@ -135,14 +135,30 @@ export function nativeChatToolLineLabel(
       const rawUrl = nativeChatToolInputText(call.input, 'url') ?? target
       const ref = nativeChatToolInputText(call.input, 'credential_ref')
       const method = (nativeChatToolInputText(call.input, 'method') ?? 'GET').toUpperCase()
-      let safeUrl = rawUrl.replace(/^[a-z][a-z\d+.-]*:\/\//i, '').split(/[?#]/)[0] ?? rawUrl
+      let safeUrl =
+        (rawUrl.replace(/^[a-z][a-z\d+.-]*:\/\//i, '').split(/[?#]/)[0] ?? rawUrl).replace(
+          /^[^/]*@/,
+          ''
+        )
       try {
         const parsed = new URL(rawUrl)
         safeUrl = `${parsed.host}${parsed.pathname === '/' ? '' : parsed.pathname}`
       } catch {
         // Keep stripped fallback when URL is partial.
       }
-      target = ref ? `${method} ${safeUrl} (${ref})` : `${method} ${safeUrl}`
+      const hasUploads =
+        call.input &&
+        typeof call.input === 'object' &&
+        Array.isArray((call.input as Record<string, unknown>).upload_files) &&
+        ((call.input as Record<string, unknown>).upload_files as unknown[]).length > 0
+      const hasDownload = Boolean(
+        call.input &&
+          typeof call.input === 'object' &&
+          typeof (call.input as Record<string, unknown>).save_response_to === 'string' &&
+          String((call.input as Record<string, unknown>).save_response_to).trim().length > 0
+      )
+      const suffix = `${hasUploads ? ' [upload]' : ''}${hasDownload ? ' [download]' : ''}`
+      target = ref ? `${method} ${safeUrl}${suffix} (${ref})` : `${method} ${safeUrl}${suffix}`
       title = safeUrl
       verb = phaseVerb(phase, { running: 'fetching', completed: 'fetched', failed: 'triedFetch' })
     } else if (lowerName === 'vault_list_credentials') {

@@ -32,6 +32,11 @@ import {
 } from './pelago-direct-tool-exec-gate'
 import { executeDirectSandboxedTool } from './pelago-direct-tool-runner'
 import {
+  runWithIdeAskVaultToctouPin,
+  type PinnedVaultApprovalState
+} from './pelago-direct-vault-precheck'
+import { isPelagoDirectVaultProxyToolName } from './pelago-direct-vault-tool-defs'
+import {
   resolveAuthorizedSharedDeliverableFlags,
   type DirectToolDispatchContext,
   type DirectToolDispatchOutcome
@@ -154,10 +159,16 @@ export async function dispatchDirectToolCall(
       emitToolRow('failed', execGate.reason)
       return makeToolResult(call, execGate.reason, true, ctx.secrets)
     }
-    const approvedProposalId =
-      execGate.kind === 'approved' ? execGate.approvedProposalId : undefined
+    const approvedProposalId = execGate.kind === 'approved' ? execGate.approvedProposalId : undefined
+    let pinnedVaultApproval: PinnedVaultApprovalState | null =
+      execGate.kind === 'approved' ? (execGate.pinnedVaultApproval ?? null) : null
     if (execGate.kind === 'pass' && verdict.decision === 'ask') {
-      const approval = await requestDirectToolApproval(ctx, call.name, verdict)
+      const approval = isPelagoDirectVaultProxyToolName(call.name)
+        ? await runWithIdeAskVaultToctouPin({
+            args: parsed.value, ctx: { ...liveCtx, vaultSecrets: liveCtx.secrets }, baseSecrets: liveCtx.secrets,
+            requestApproval: () => requestDirectToolApproval(ctx, call.name, verdict)
+          })
+        : await requestDirectToolApproval(ctx, call.name, verdict)
       if (approval.kind === 'interrupted') {
         emitToolRow('failed', approval.message, 'interrupted')
         return { kind: 'interrupted' }
@@ -166,6 +177,7 @@ export async function dispatchDirectToolCall(
         emitToolRow('failed', approval.message)
         return makeToolResult(call, approval.message, true, ctx.secrets)
       }
+      pinnedVaultApproval = 'pinned' in approval ? (approval.pinned as PinnedVaultApprovalState) : null
     }
 
     if (call.name === 'ask_user_question') {
@@ -252,7 +264,8 @@ export async function dispatchDirectToolCall(
         ? await liveCtx.getWebAccessPolicy().catch(() => ({ enabled: false, allowedDomains: [], blockedDomains: [] }))
         : liveCtx.webAccessPolicy
     const executed = await executeDirectSandboxedTool(call.name, parsed.value, {
-      ...liveCtx, webAccessPolicy: postWaitWebPolicy, governancePolicy: execGate.governancePolicy, vaultSecrets: liveCtx.secrets
+      ...liveCtx, webAccessPolicy: postWaitWebPolicy, governancePolicy: execGate.governancePolicy, vaultSecrets: liveCtx.secrets,
+      ...(pinnedVaultApproval ? { pinnedVaultApproval } : {})
     })
     await recordPostExecutionAudit(call, parsed.value, liveCtx, preAudit, {
       isError: executed.isError, interrupted: liveCtx.signal.aborted, diffPatch: executed.diff?.patch,

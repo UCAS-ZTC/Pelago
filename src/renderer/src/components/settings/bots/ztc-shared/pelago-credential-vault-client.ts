@@ -9,6 +9,8 @@ import type {
   PelagoCredentialVaultSecretFields,
   PelagoCredentialVaultSummary,
   PelagoVaultCategory,
+  PelagoVaultTestConnectivityInput,
+  PelagoVaultTestConnectivityResult,
   PelagoVaultUpsertInput
 } from '../../../../../../shared/ztc-bots/pelago-credential-vault-schema'
 import type { ZtcSharedRuntimeTarget } from './ztc-shared-bot-client'
@@ -65,6 +67,13 @@ export function listPelagoVaultAudit(
   return callRuntimeRpc(resolveTarget(target), 'bots.vault.audit', { limit })
 }
 
+export function testPelagoVaultConnectivity(
+  input: PelagoVaultTestConnectivityInput,
+  target?: ZtcSharedRuntimeTarget
+): Promise<PelagoVaultTestConnectivityResult> {
+  return callRuntimeRpc(resolveTarget(target), 'bots.vault.testConnectivity', input)
+}
+
 export function vaultCategoryLabel(category: PelagoVaultCategory, t: Translate): string {
   switch (category) {
     case 'email':
@@ -101,6 +110,8 @@ export function vaultAuditActionLabel(
       return t('pelago.vault.audit.proxyUsed', 'Proxy call')
     case 'proxy_denied':
       return t('pelago.vault.audit.proxyDenied', 'Proxy blocked')
+    case 'proxy_tested':
+      return t('pelago.vault.audit.proxyTested', 'Connectivity test')
     case 'mcp_injected':
       return t('pelago.vault.audit.mcpInjected', 'MCP injected')
   }
@@ -159,7 +170,16 @@ export function formatVaultAuditDetail(
   if (raw.startsWith('pruned_bot=')) {
     return t('pelago.vault.auditPrunedBot', 'Removed deleted employee access')
   }
-  if (raw.includes('host=') || raw.includes('mcp=') || raw.includes('reason=') || raw.includes('method=')) {
+  if (raw === 'oauth2_token_ok=true') {
+    return t('pelago.vault.auditOAuthOk', 'OAuth2 token exchange verified')
+  }
+  if (
+    raw.includes('host=') ||
+    raw.includes('mcp=') ||
+    raw.includes('reason=') ||
+    raw.includes('method=') ||
+    raw.includes('oauth2_token_ok=')
+  ) {
     const kv = new Map<string, string>()
     for (const part of raw.split(/\s+/)) {
       const eq = part.indexOf('=')
@@ -172,6 +192,8 @@ export function formatVaultAuditDetail(
     const method = kv.get('method')
     const status = kv.get('status')
     const reason = kv.get('reason')
+    const oauthOk = kv.get('oauth2_token_ok')
+    const rawDownload = kv.get('download')
     const segments: string[] = []
     if (mcp) {
       segments.push(`MCP ${mcp}`)
@@ -183,8 +205,22 @@ export function formatVaultAuditDetail(
     } else if (host) {
       segments.push(host)
     }
+    if (oauthOk === 'true') {
+      segments.push(t('pelago.vault.auditOAuthOk', 'OAuth2 token exchange verified'))
+    } else if (oauthOk === 'false') {
+      segments.push(t('pelago.vault.auditOAuthFail', 'OAuth2 token exchange failed'))
+    }
     if (status) {
-      segments.push(`HTTP ${status}`)
+      segments.push(status === 'error' ? t('pelago.vault.auditReasonFailed', 'Blocked or request failed') : `HTTP ${status}`)
+    }
+    if (rawDownload) {
+      let decodedName = rawDownload
+      try {
+        decodedName = decodeURIComponent(rawDownload)
+      } catch {
+        // Keep raw name if already plain.
+      }
+      segments.push(t('pelago.vault.auditDownload', 'Saved {{file}}', { file: decodedName }))
     }
     if (reason) {
       const reasonMap: Record<string, string> = {

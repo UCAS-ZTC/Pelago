@@ -116,7 +116,7 @@ describe('PelagoCredentialVaultEntryCard copy fallback & recoveryNotes button (P
       />
     )
 
-    fireEvent.click(screen.getByRole('button', { name: /Copy Password/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Copy Secret/i }))
     await waitFor(() => {
       expect(writeSecret).toHaveBeenCalledWith(syntheticPass, { clearAfterMs: 30_000 })
       expect(mocks.toastSuccess).toHaveBeenCalledWith(expect.stringMatching(/auto-clears in 30s/i))
@@ -154,7 +154,7 @@ describe('PelagoCredentialVaultEntryCard copy fallback & recoveryNotes button (P
       expect(onActivity).toHaveBeenCalledTimes(1)
     })
 
-    fireEvent.click(screen.getByRole('button', { name: /Copy Password/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Copy Secret/i }))
     await waitFor(() => {
       expect(onActivity).toHaveBeenCalledTimes(2)
     })
@@ -167,5 +167,49 @@ describe('PelagoCredentialVaultEntryCard copy fallback & recoveryNotes button (P
     expect(formatVaultAuditDetail('visibility=owner_only', fakeT as never)).toBe(
       'Access: Private (Owner only)'
     )
+    expect(formatVaultAuditDetail('host=open.feishu.cn oauth2_token_ok=true', fakeT as never)).toBe(
+      'open.feishu.cn · OAuth2 token exchange verified'
+    )
+    expect(
+      formatVaultAuditDetail(
+        'bot=bot-ops method=GET host=api.github.com status=200 download=Q4%20Report.pdf',
+        fakeT as never
+      )
+    ).toBe('GET api.github.com · HTTP 200 · Saved Q4 Report.pdf')
+  })
+
+  it('renders OAuth2 and GraphQL RO badges on the proxy strip and selects secondary slot for refresh_token', () => {
+    render(
+      <PelagoCredentialVaultEntryCard
+        entry={{
+          ...SAMPLE_ENTRY,
+          id: 'v-oauth',
+          alias: 'feishu_app',
+          hasSecret: false,
+          hasSecondarySecret: true,
+          proxy: {
+            enabled: true,
+            allowedHosts: ['open.feishu.cn'],
+            authScheme: 'oauth2_refresh_token',
+            headerName: null,
+            secretSlot: 'secretValue',
+            allowWriteMethods: false,
+            allowReadOnlyGraphql: true,
+            allowPrivateNetwork: false,
+            oauth2: {
+              tokenUrl: 'https://open.feishu.cn/open-apis/auth/v3/token',
+              clientAuthMethod: 'json'
+            }
+          }
+        }}
+        deptNameById={new Map()}
+        botNameById={new Map()}
+        onEdit={vi.fn()}
+        onDelete={vi.fn(async () => {})}
+      />
+    )
+    expect(screen.getByText('${vault:feishu_app:secondary}')).toBeTruthy()
+    expect(screen.getByText(/OAuth2 Refresh/i)).toBeTruthy()
+    expect(screen.getByText(/GraphQL RO/i)).toBeTruthy()
   })
 })

@@ -75,7 +75,12 @@ export function formatPelagoVaultUnavailableReason(
 }
 
 const DUPLICATE_ALIAS_RE = /Vault alias "([^"]+)" is already used by "([^"]+)"/i
-const INVALID_HEADER_RE = /Invalid custom auth header name/i
+const INVALID_HEADER_RE = /Invalid (?:custom|secondary) auth header name/i
+const DISTINCT_HEADERS_RE = /Primary and secondary auth header names must be distinct/i
+const INVALID_PREFIX_RE = /Header prefix contains invalid/i
+const INVALID_OAUTH_URL_RE = /OAuth2 (?:Token Endpoint|authentication requires a valid Token Endpoint)/i
+const INVALID_OAUTH_FIELD_RE = /Invalid OAuth2 (?:token response field|expires_in response field|client ID body field|client secret body field)/i
+const HOST_NOT_ALLOWED_RE = /is not in this credential's bound allowedHosts/i
 const INVALID_QUERY_RE = /Invalid auth query parameter name/i
 const INVALID_URL_RE = /URL must start with http:\/\/ or https:\/\//i
 const PROXY_HOSTS_REQUIRED_RE = /requires at least one valid allowed host/i
@@ -128,6 +133,36 @@ export function formatPelagoVaultError(error: unknown, t: Translate, fallback: s
       'Invalid or forbidden custom HTTP header name (use letters, digits, hyphens, or underscores; Host/Cookie are forbidden).'
     )
   }
+  if (DISTINCT_HEADERS_RE.test(message)) {
+    return t(
+      'pelago.vault.distinctHeadersError',
+      'Primary and secondary header names must be different.'
+    )
+  }
+  if (INVALID_PREFIX_RE.test(message)) {
+    return t(
+      'pelago.vault.invalidHeaderPrefixError',
+      'Header prefix must be at most 48 characters with no control characters.'
+    )
+  }
+  if (INVALID_OAUTH_URL_RE.test(message)) {
+    return t(
+      'pelago.vault.oauthTokenUrlInvalidError',
+      'OAuth2 Token Endpoint must be a valid HTTPS URL whose host is included in Bound Allowed Hosts.'
+    )
+  }
+  if (INVALID_OAUTH_FIELD_RE.test(message)) {
+    return t(
+      'pelago.vault.oauthFieldsInvalidError',
+      'Use letters, digits, underscores, or dots (e.g. access_token or data.token).'
+    )
+  }
+  if (HOST_NOT_ALLOWED_RE.test(message)) {
+    return t(
+      'pelago.vault.probeUrlOutOfScopeError',
+      'Probe URL host and protocol must match Bound Allowed Hosts above.'
+    )
+  }
   if (INVALID_QUERY_RE.test(message)) {
     return t(
       'pelago.vault.invalidQueryParamError',
@@ -137,7 +172,7 @@ export function formatPelagoVaultError(error: unknown, t: Translate, fallback: s
   if (INVALID_URL_RE.test(message)) {
     return t(
       'pelago.vault.invalidUrlError',
-      'Sign-in URL must start with http:// or https:// without embedded credentials.'
+      'Service URL must start with http:// or https:// without embedded credentials.'
     )
   }
   if (PROXY_HOSTS_REQUIRED_RE.test(message)) {

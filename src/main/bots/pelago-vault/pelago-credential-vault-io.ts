@@ -4,13 +4,11 @@ import { getSecretStore, type SecretSealing } from '../../../shared/secure-stora
 import {
   normalizeVaultProxyConfig,
   type PelagoCredentialVaultAuditEntry,
-  type PelagoCredentialVaultBotMeta,
   type PelagoCredentialVaultSecretFields,
   type PelagoCredentialVaultSummary,
   type PelagoVaultUpsertInput
 } from '../../../shared/ztc-bots/pelago-credential-vault-schema'
 import { hardenCredentialFile, stageCredentialFile } from '../../credentials/credential-file-io'
-import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
 
 const VAULT_HEADER = 'PELAGO-CRED-VAULT-ENC-V1\n'
 const MAX_VAULT_BYTES = 4 * 1024 * 1024
@@ -183,37 +181,6 @@ export function collectEntrySecretValues(
     }
   }
   return [...out]
-}
-
-export function sanitizeVaultUrlForBot(rawUrl: string | null): string | null {
-  if (!rawUrl) {
-    return null
-  }
-  try {
-    const parsed = new URL(rawUrl)
-    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-      return null
-    }
-    return `${parsed.origin}${parsed.pathname}`
-  } catch {
-    return null
-  }
-}
-
-export function projectBotVaultMeta(entry: StoredVaultEntry): PelagoCredentialVaultBotMeta {
-  const entrySecrets = collectEntrySecretValues(entry)
-  const clean = (v: string) => scrubDirectToolText(v, entrySecrets)
-  const safeUrl = sanitizeVaultUrlForBot(entry.url)
-  return {
-    id: entry.id,
-    ...(entry.alias ? { alias: entry.alias } : {}),
-    label: clean(entry.label),
-    category: entry.category,
-    serviceName: clean(entry.serviceName),
-    loginIdentifier: clean(entry.loginIdentifier),
-    url: safeUrl ? clean(safeUrl) : null,
-    ...(entry.proxy ? { proxy: { ...entry.proxy, allowedHosts: [...entry.proxy.allowedHosts] } } : {})
-  }
 }
 
 export function buildUpsertedVaultEntry(

@@ -103,9 +103,14 @@ export async function buildPelagoVaultMetadataSection(
   const vaultIndexLines = vaultMeta.map((item) => {
     const refId = cleanInline(item.alias ?? item.id)
     const safeUrl = item.url ? `, url=${cleanInline(item.url)}` : ''
+    const modeLabel = item.proxy?.allowWriteMethods
+      ? 'read/write'
+      : item.proxy?.allowReadOnlyGraphql
+        ? 'read-only, graphql-ro'
+        : 'read-only'
     const proxyDesc =
       item.proxy?.enabled && item.proxy.allowedHosts.length > 0
-        ? `, proxy=enabled(${item.proxy.authScheme}, hosts=${cleanInline(item.proxy.allowedHosts.join(','))}${item.proxy.allowWriteMethods ? ', read/write' : ', read-only'})`
+        ? `, proxy=enabled(${item.proxy.authScheme}, hosts=${cleanInline(item.proxy.allowedHosts.join(','))}, ${modeLabel})`
         : ', proxy=metadata-only'
     return `- ${cleanInline(item.label)} [ref=${refId}] (${cleanInline(item.category)}, service=${cleanInline(item.serviceName)}, account=${cleanInline(item.loginIdentifier)}${safeUrl}${proxyDesc})`
   })

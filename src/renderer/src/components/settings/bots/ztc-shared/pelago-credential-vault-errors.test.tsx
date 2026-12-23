@@ -141,6 +141,29 @@ describe('formatPelagoVaultError', () => {
     ).toBe(pelagoZh.ztc.vault.localOwnerOnlyError)
 
     expect(formatPelagoVaultError(null, tZh, '加载失败')).toBe('加载失败')
+
+    // R2-1 OAuth2 field, host allowlist & dual-header error localization across locales
+    expect(
+      formatPelagoVaultError(
+        'Invalid OAuth2 token response field path: "__proto__".',
+        tZh,
+        'fallback'
+      )
+    ).toBe(pelagoZh.pelago.vault.oauthFieldsInvalidError)
+    expect(
+      formatPelagoVaultError(
+        'Target host "evil.example" is not in this credential\'s bound allowedHosts (api.github.com).',
+        tZhHant,
+        'fallback'
+      )
+    ).toBe(pelagoZhHant.pelago.vault.probeUrlOutOfScopeError)
+    expect(
+      formatPelagoVaultError(
+        'Primary and secondary auth header names must be distinct.',
+        tZh,
+        'fallback'
+      )
+    ).toBe(pelagoZh.pelago.vault.distinctHeadersError)
   })
 })
 

@@ -1,55 +1,63 @@
-// SSRF-pinned, host-bound, redirect-refusing HTTP(S) transport for Controlled Vault Execution Proxy (P3-2).
-import { request as httpRequest } from 'node:http'
-import { request as httpsRequest } from 'node:https'
-import { isIP } from 'node:net'
+// SSRF-pinned, host-bound HTTP(S) client with OAuth2 auto-refresh, allowlisted redirects & binary handling (R2-1).
 import { readFetchResponseBytesWithinLimit } from '../../shared/network/fetch-response-body'
 import {
-  isPrivateOrLoopbackHostname,
+  isOAuth2VaultAuthScheme,
   type PelagoVaultHttpMethod,
   type PelagoVaultProxyConfig
 } from '../../shared/ztc-bots/pelago-credential-vault-proxy'
 import type { AddressLookup } from '../bots/tool-oauth/oauth-endpoint-address'
-import {
-  assertUpstreamUrlAllowed,
-  ModelFabricAddressBlockedError
-} from '../model-fabric/model-fabric-address-guard'
-import { resolveEnvProxyUrl, sendEnvProxyRequest } from '../model-fabric/model-fabric-env-proxy'
-import { buildWebResponseFromIncoming } from '../model-fabric/model-fabric-env-proxy-helpers'
-import { stripBracketsAndZone } from '../model-fabric/model-fabric-ip-parsing'
+import { isPdfHeader } from '../im-bridge/im-bridge-attachments'
 import {
   applyVaultAuthInjection,
   assertVaultTargetUrlAllowed,
-  defaultVaultHttpPort,
   sanitizeCallerProxyHeaders
 } from './pelago-direct-vault-http-guard'
+import {
+  executePinnedVaultSingleHop,
+  isLikelyBinaryVaultResponse,
+  resolveNextVaultRedirectHop,
+  VAULT_REDIRECT_HTTP_STATUSES,
+  type VaultCustomTransport
+} from './pelago-direct-vault-http-transport'
+import { acquireVaultOAuthAccessToken } from './pelago-direct-vault-oauth'
 import { filterSafeResponseHeaders, scrubVaultProxyText } from './pelago-direct-vault-scrubber'
-import { raceWithAbort } from './pelago-direct-web-http-hop'
-import { containsOutboundSecret, detectCharsetAndDecode, isLoopbackIp } from './pelago-direct-web-url-guard'
+import { containsOutboundSecret, detectCharsetAndDecode } from './pelago-direct-web-url-guard'
 
-export { assertVaultTargetUrlAllowed, sanitizeCallerProxyHeaders } from './pelago-direct-vault-http-guard'
+export {
+  assertVaultTargetUrlAllowed,
+  sanitizeCallerProxyHeaders
+} from './pelago-direct-vault-http-guard'
+export { isLikelyBinaryVaultResponse, VAULT_PROXY_MAX_REDIRECTS } from './pelago-direct-vault-http-transport'
 
 export const VAULT_PROXY_DEFAULT_TIMEOUT_MS = 15_000
 export const VAULT_PROXY_MAX_RESPONSE_BYTES = 1024 * 1024
+export const VAULT_PROXY_MAX_BINARY_RESPONSE_BYTES = 25 * 1024 * 1024
 export const VAULT_PROXY_MAX_REQUEST_BODY_BYTES = 512 * 1024
 
 export type GuardedVaultHttpInput = {
+  entryId?: string
+  entryUpdatedAt?: number
   rawUrl: string
   method: PelagoVaultHttpMethod
   callerHeaders?: Record<string, string>
   bodyText?: string
+  rawBodyBytes?: Uint8Array
+  rawBodyContentType?: string
+  isMultipart?: boolean
+  isReadOnlyGraphqlPost?: boolean
   proxy: PelagoVaultProxyConfig
   secretValue: string
+  secondarySecret?: string | null
   loginIdentifier: string
   allEntrySecrets: readonly string[]
   baseVaultSecrets: readonly string[]
   forbiddenLoopbackPorts?: ReadonlySet<number>
+  bypassOAuthCache?: boolean
+  allowBinaryDownload?: boolean
   timeoutMs?: number
   signal?: AbortSignal
   resolveDns?: AddressLookup
-  customTransport?: (
-    url: URL,
-    init: { method: string; headers: Record<string, string>; body?: Uint8Array; signal: AbortSignal }
-  ) => Promise<Response>
+  customTransport?: VaultCustomTransport
 }
 
 export type GuardedVaultHttpResult = {
@@ -57,126 +65,64 @@ export type GuardedVaultHttpResult = {
   host: string
   status: number
   contentType: string
+  contentDisposition: string
   headers: Record<string, string>
   bodyText: string
+  binaryBytes?: Uint8Array
+  isBinary: boolean
   byteLength: number
+  redirectCount: number
+  oauthTokenAcquired?: boolean
+  oauthExpiresInSec?: number | null
+  extraScrubSecrets: string[]
 }
 
-function sendPinnedVaultRequest(
-  url: URL,
-  dialableAddresses: readonly string[],
-  init: { method: string; headers: Record<string, string>; body?: Uint8Array; signal: AbortSignal }
-): Promise<Response> {
-  if (init.signal.aborted) {
-    return Promise.reject(
-      init.signal.reason instanceof Error ? init.signal.reason : new Error('Request aborted.')
-    )
-  }
-  const entries = dialableAddresses.map((address) => ({
-    address,
-    family: (isIP(address) === 6 ? 6 : 4) as 4 | 6
-  }))
-  const ordered = [...entries.filter((e) => e.family === 4), ...entries.filter((e) => e.family === 6)]
-  const primary = ordered[0]!
-  return new Promise<Response>((resolve, reject) => {
-    const isHttps = url.protocol === 'https:'
-    const bareHost = stripBracketsAndZone(url.hostname)
-    const headers: Record<string, string> = { ...init.headers }
-    if (
-      init.body &&
-      init.body.byteLength > 0 &&
-      !Object.keys(headers).some((k) => k.toLowerCase() === 'content-length')
-    ) {
-      headers['content-length'] = String(init.body.byteLength)
-    }
-    let settled = false
-    const finishReject = (err: Error) => {
-      if (settled) {
-        return
-      }
-      settled = true
-      init.signal.removeEventListener('abort', onAbort)
-      reject(err)
-    }
-    const req = (isHttps ? httpsRequest : httpRequest)(
-      {
-        protocol: url.protocol,
-        hostname: bareHost,
-        port: defaultVaultHttpPort(url),
-        path: `${url.pathname}${url.search}`,
-        method: init.method,
-        headers,
-        agent: false,
-        lookup: (_h, opts, cb) => {
-          if (typeof opts === 'object' && opts && opts.all) {
-            cb(null, ordered)
-          } else {
-            cb(null, primary.address, primary.family)
-          }
-        },
-        ...(isHttps && isIP(bareHost) === 0 ? { servername: bareHost } : {})
-      },
-      (res) => {
-        if (settled) {
-          res.destroy()
-          return
-        }
-        settled = true
-        init.signal.removeEventListener('abort', onAbort)
-        resolve(buildWebResponseFromIncoming(res, req, init.signal))
-      }
-    )
-    const onAbort = () => {
-      req.destroy()
-      finishReject(
-        init.signal.reason instanceof Error ? init.signal.reason : new Error('Request aborted.')
-      )
-    }
-    init.signal.addEventListener('abort', onAbort, { once: true })
-    req.on('error', (err) => finishReject(err instanceof Error ? err : new Error(String(err))))
-    if (init.body && init.body.byteLength > 0) {
-      req.end(Buffer.from(init.body.buffer, init.body.byteOffset, init.body.byteLength))
-    } else {
-      req.end()
-    }
-  })
-}
-
-/** Executes one host-injected authenticated HTTP(S) call with strict SSRF, no redirects, and expanded secret scrubbing. */
+/** Executes an authenticated HTTP(S) call with SSRF pinning, OAuth2 auto-refresh, allowlisted redirects & scrubbing. */
 export async function guardedVaultHttpRequest(
   input: GuardedVaultHttpInput
 ): Promise<GuardedVaultHttpResult> {
   const timeoutMs = Math.max(1_000, Math.min(30_000, input.timeoutMs ?? VAULT_PROXY_DEFAULT_TIMEOUT_MS))
-  const allCheckSecrets = [...new Set([...input.baseVaultSecrets, input.secretValue, ...input.allEntrySecrets])]
-  const validatedUrl = assertVaultTargetUrlAllowed(input.rawUrl, input.proxy, {
-    baseVaultSecrets: allCheckSecrets,
+  const baseSecretList = [
+    ...new Set([
+      ...input.baseVaultSecrets,
+      input.secretValue,
+      ...(input.secondarySecret ? [input.secondarySecret] : []),
+      ...input.allEntrySecrets
+    ])
+  ].filter(Boolean)
+
+  const initialUrl = assertVaultTargetUrlAllowed(input.rawUrl, input.proxy, {
+    baseVaultSecrets: baseSecretList,
     forbiddenLoopbackPorts: input.forbiddenLoopbackPorts
   })
   const safeCallerHeaders = sanitizeCallerProxyHeaders(
     input.callerHeaders,
     input.proxy,
-    allCheckSecrets
+    baseSecretList,
+    { isMultipart: input.isMultipart === true }
   )
-  let bodyBytes: Uint8Array | undefined
-  if (input.bodyText !== undefined && input.bodyText.length > 0) {
+
+  let initialBodyBytes: Uint8Array | undefined
+  if (input.rawBodyBytes && input.rawBodyBytes.byteLength > 0) {
     if (input.method === 'GET' || input.method === 'HEAD') {
       throw new Error(`HTTP ${input.method} requests cannot include a request body.`)
     }
-    if (containsOutboundSecret(input.bodyText, allCheckSecrets)) {
+    initialBodyBytes = input.rawBodyBytes
+    if (input.rawBodyContentType) {
+      safeCallerHeaders['content-type'] = input.rawBodyContentType
+    }
+  } else if (input.bodyText !== undefined && input.bodyText.length > 0) {
+    if (input.method === 'GET' || input.method === 'HEAD') {
+      throw new Error(`HTTP ${input.method} requests cannot include a request body.`)
+    }
+    if (containsOutboundSecret(input.bodyText, baseSecretList)) {
       throw new Error('Refusing vault proxy request because the request body appears to contain secret material.')
     }
-    bodyBytes = Buffer.from(input.bodyText, 'utf8')
-    if (bodyBytes.byteLength > VAULT_PROXY_MAX_REQUEST_BODY_BYTES) {
+    initialBodyBytes = Buffer.from(input.bodyText, 'utf8')
+    if (initialBodyBytes.byteLength > VAULT_PROXY_MAX_REQUEST_BODY_BYTES) {
       throw new Error(`Request body exceeds ${VAULT_PROXY_MAX_REQUEST_BODY_BYTES} byte limit.`)
     }
   }
-  const { transportUrl, transportHeaders } = applyVaultAuthInjection(
-    validatedUrl,
-    safeCallerHeaders,
-    input.proxy,
-    input.secretValue,
-    input.loginIdentifier
-  )
 
   const controller = new AbortController()
   const timer = setTimeout(
@@ -194,97 +140,148 @@ export async function guardedVaultHttpRequest(
   }
   input.signal?.addEventListener('abort', onParentAbort, { once: true })
 
+  const isOAuth = isOAuth2VaultAuthScheme(input.proxy.authScheme)
+  const extraScrubSet = new Set<string>()
+  let oauthTokenAcquired = false
+  let oauthExpiresInSec: number | null = null
+
   try {
-    let response: Response
-    if (input.customTransport) {
-      response = await input.customTransport(transportUrl, {
-        method: input.method,
-        headers: transportHeaders,
-        body: bodyBytes,
-        signal: controller.signal
-      })
-    } else {
-      const bareHost = stripBracketsAndZone(validatedUrl.hostname).toLowerCase().replace(/\.+$/, '')
-      const explicitLoopback = bareHost === 'localhost' || isLoopbackIp(bareHost)
-      const isPrivateTarget = explicitLoopback || isPrivateOrLoopbackHostname(bareHost)
-      const envProxy = isPrivateTarget ? null : resolveEnvProxyUrl(transportUrl)
-      if (envProxy) {
-        const dnsCheck = await raceWithAbort(
-          assertUpstreamUrlAllowed(validatedUrl.toString(), {
-            allowPrivateNetwork: input.proxy.allowPrivateNetwork,
-            resolve: input.resolveDns
-          }),
-          controller.signal
-        )
-        if (!input.proxy.allowPrivateNetwork && dnsCheck.dialableAddresses.some((a) => isLoopbackIp(a))) {
-          throw new ModelFabricAddressBlockedError(
-            `Vault proxy blocked loopback DNS answer for "${validatedUrl.hostname}".`
-          )
-        }
-        response = await sendEnvProxyRequest(transportUrl, envProxy, {
-          method: input.method,
-          headers: transportHeaders,
-          body: bodyBytes,
+    const runAttempt = async (forceOAuthRefresh: boolean, failedAccessToken?: string | null) => {
+      let oauthAccessToken: string | null = null
+      let usedCachedOAuth = false
+      if (isOAuth) {
+        const acquired = await acquireVaultOAuthAccessToken({
+          entryId: input.entryId ?? 'ephemeral',
+          entryUpdatedAt: input.entryUpdatedAt,
+          proxy: input.proxy,
+          loginIdentifier: input.loginIdentifier,
+          secretValue: input.secretValue,
+          secondarySecret: input.secondarySecret,
+          allEntrySecrets: input.allEntrySecrets,
+          baseVaultSecrets: input.baseVaultSecrets,
+          forbiddenLoopbackPorts: input.forbiddenLoopbackPorts,
+          forceRefresh: forceOAuthRefresh,
+          failedAccessToken,
+          bypassCache: input.bypassOAuthCache,
+          timeoutMs,
           signal: controller.signal,
-          connectTimeoutMs: timeoutMs
+          resolveDns: input.resolveDns,
+          customTransport: input.customTransport
         })
-      } else {
-        const checked = await raceWithAbort(
-          assertUpstreamUrlAllowed(validatedUrl.toString(), {
-            allowPrivateNetwork: input.proxy.allowPrivateNetwork,
-            resolve: input.resolveDns
-          }),
-          controller.signal
-        )
-        const hasLoopback = checked.dialableAddresses.some((addr) => isLoopbackIp(addr))
-        if (
-          checked.dialableAddresses.length === 0 ||
-          (hasLoopback && (!input.proxy.allowPrivateNetwork || !explicitLoopback))
-        ) {
-          throw new Error(`Vault proxy blocked non-public or DNS-rebound address for "${validatedUrl.hostname}".`)
+        oauthAccessToken = acquired.accessToken
+        usedCachedOAuth = acquired.fromCache
+        oauthTokenAcquired = true
+        oauthExpiresInSec = acquired.expiresInSec
+        for (const s of acquired.extraSecretsToScrub) { extraScrubSet.add(s) }
+      }
+
+      let currentUrl = new URL(initialUrl.toString())
+      let currentMethod: string = input.method
+      let currentHeaders: Record<string, string> = { ...safeCallerHeaders }
+      let currentBody: Uint8Array | undefined = initialBodyBytes
+      let forwardAuth = true
+      let redirectCount = 0
+
+      while (true) {
+        const { transportUrl, transportHeaders } = forwardAuth
+          ? applyVaultAuthInjection(
+              currentUrl, currentHeaders, input.proxy, input.secretValue, input.loginIdentifier,
+              { secondarySecret: input.secondarySecret, oauthAccessToken }
+            )
+          : {
+              transportUrl: new URL(currentUrl.toString()),
+              transportHeaders: {
+                accept: 'application/json, text/plain;q=0.9, text/html;q=0.7, */*;q=0.2',
+                'accept-encoding': 'gzip, deflate, br', ...currentHeaders
+              }
+            }
+        const response = await executePinnedVaultSingleHop({
+          validatedUrl: currentUrl, transportUrl, method: currentMethod, headers: transportHeaders,
+          body: currentBody, proxy: input.proxy, signal: controller.signal, timeoutMs,
+          resolveDns: input.resolveDns, customTransport: input.customTransport
+        })
+        if (response.type === 'opaqueredirect') {
+          await response.body?.cancel().catch(() => undefined)
+          throw new Error('Vault proxy blocked opaque redirect to prevent credential leakage.')
         }
-        response = await sendPinnedVaultRequest(transportUrl, checked.dialableAddresses, {
-          method: input.method,
-          headers: transportHeaders,
-          body: bodyBytes,
-          signal: controller.signal
-        })
+        if (VAULT_REDIRECT_HTTP_STATUSES.has(response.status)) {
+          const location = response.headers.get('location')?.trim() ?? ''
+          await response.body?.cancel().catch(() => undefined)
+          const hop = resolveNextVaultRedirectHop({
+            status: response.status, location, currentUrl, currentMethod, redirectCount,
+            proxy: input.proxy, baseVaultSecrets: [...baseSecretList, ...extraScrubSet],
+            forbiddenLoopbackPorts: input.forbiddenLoopbackPorts, isReadOnlyGraphqlPost: input.isReadOnlyGraphqlPost
+          })
+          currentUrl = hop.nextUrl
+          if (hop.stripAuthOnRedirect) { forwardAuth = false }
+          if (hop.dropBodyAndSwitchToGet) {
+            currentMethod = 'GET'
+            currentBody = undefined
+            delete currentHeaders['content-type']
+            delete currentHeaders['content-length']
+          }
+          redirectCount += 1
+          continue
+        }
+        return { response, finalValidatedUrl: currentUrl, redirectCount, usedCachedOAuth, oauthAccessToken }
       }
     }
 
-    if (response.type === 'opaqueredirect' || (response.status >= 300 && response.status < 400)) {
-      await response.body?.cancel().catch(() => undefined)
-      throw new Error(
-        `Vault proxy blocked HTTP ${response.status || 'opaque'} redirect to prevent credential leakage.`
-      )
+    let attempt = await runAttempt(false)
+    if (isOAuth && attempt.response.status === 401 && attempt.usedCachedOAuth) {
+      await attempt.response.body?.cancel().catch(() => undefined)
+      // Do NOT clear cache before retrying so rotated refresh tokens are preserved and concurrent 401s coalesce.
+      attempt = await runAttempt(true, attempt.oauthAccessToken)
     }
+
+    const { response, finalValidatedUrl, redirectCount } = attempt
+    const is2xx = response.status >= 200 && response.status < 300
     const rawContentType = response.headers.get('content-type') ?? ''
-    const bytes = await readFetchResponseBytesWithinLimit(response, VAULT_PROXY_MAX_RESPONSE_BYTES)
-    const decoded = detectCharsetAndDecode(bytes, rawContentType)
-    const injectedSecrets = [input.secretValue, ...input.allEntrySecrets]
+    const rawDisposition = response.headers.get('content-disposition') ?? ''
+    const expectBinary =
+      is2xx && input.allowBinaryDownload === true && isLikelyBinaryVaultResponse(rawContentType, rawDisposition)
+    const maxBytes = expectBinary ? VAULT_PROXY_MAX_BINARY_RESPONSE_BYTES : VAULT_PROXY_MAX_RESPONSE_BYTES
+    const bytes = await readFetchResponseBytesWithinLimit(response, maxBytes)
+
+    const injectedSecrets = [
+      input.secretValue,
+      ...(input.secondarySecret ? [input.secondarySecret] : []),
+      ...input.allEntrySecrets,
+      ...extraScrubSet
+    ].filter(Boolean)
     const basicLogin = input.loginIdentifier || null
+    const scrub = (text: string) =>
+      scrubVaultProxyText(text, injectedSecrets, basicLogin, input.baseVaultSecrets)
     const mimeOnly = rawContentType.split(';', 1)[0]?.trim() ?? ''
-    const safeContentType = scrubVaultProxyText(
-      /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/i.test(mimeOnly) ? mimeOnly : rawContentType.slice(0, 80),
-      injectedSecrets,
-      basicLogin,
-      input.baseVaultSecrets
-    )
-    const scrubbedBody = scrubVaultProxyText(decoded.text, injectedSecrets, basicLogin, input.baseVaultSecrets)
-    const safeHeaders = filterSafeResponseHeaders(response.headers)
-    const scrubbedHeaders: Record<string, string> = {}
-    for (const [k, v] of Object.entries(safeHeaders)) {
-      scrubbedHeaders[k] = scrubVaultProxyText(v, injectedSecrets, basicLogin, input.baseVaultSecrets)
-    }
+    const safeContentType = scrub(
+      /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/i.test(mimeOnly) ? mimeOnly : rawContentType
+    ).slice(0, 80)
+    const safeDisposition = scrub(rawDisposition).slice(0, 240)
+    const scrubbedHeaders = filterSafeResponseHeaders(response.headers, scrub)
+
+    const isBinary = is2xx && input.allowBinaryDownload === true && (expectBinary || isPdfHeader(bytes))
+    const bodyText = isBinary ? '' : scrub(detectCharsetAndDecode(bytes, rawContentType).text)
+
     return {
-      finalUrl: validatedUrl.toString(),
-      host: validatedUrl.host.toLowerCase(),
+      finalUrl: scrub(finalValidatedUrl.toString()),
+      host: finalValidatedUrl.host.toLowerCase(),
       status: response.status,
       contentType: safeContentType,
+      contentDisposition: safeDisposition,
       headers: scrubbedHeaders,
-      bodyText: scrubbedBody,
-      byteLength: bytes.byteLength
+      bodyText,
+      ...(isBinary ? { binaryBytes: bytes } : {}),
+      isBinary,
+      byteLength: bytes.byteLength,
+      redirectCount,
+      ...(isOAuth ? { oauthTokenAcquired, oauthExpiresInSec } : {}),
+      extraScrubSecrets: [...extraScrubSet]
     }
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err)
+    throw new Error(
+      scrubVaultProxyText(msg, [...baseSecretList, ...extraScrubSet], input.loginIdentifier || null, input.baseVaultSecrets)
+    )
   } finally {
     clearTimeout(timer)
     input.signal?.removeEventListener('abort', onParentAbort)

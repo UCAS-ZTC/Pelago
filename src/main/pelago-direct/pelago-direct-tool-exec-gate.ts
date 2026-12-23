@@ -19,9 +19,12 @@ import {
 } from './pelago-direct-web-governance'
 import { isPelagoDirectWebToolName } from './pelago-direct-web-tool-defs'
 import {
+  hasVaultPrecheckDrifted,
   precheckAndAuditVaultProxy,
+  toPinnedVaultApprovalState,
+  type PinnedVaultApprovalState,
   type VaultProxyPrecheckSuccess
-} from './pelago-direct-vault-executor'
+} from './pelago-direct-vault-precheck'
 import { extractVaultProxyProposalFields } from './pelago-direct-vault-governance'
 import { isPelagoDirectVaultProxyToolName } from './pelago-direct-vault-tool-defs'
 
@@ -33,7 +36,12 @@ export {
 
 export type ExecutionGateResult =
   | { kind: 'pass'; governancePolicy: PelagoGovernancePolicy }
-  | { kind: 'approved'; approvedProposalId?: string; governancePolicy: PelagoGovernancePolicy }
+  | {
+      kind: 'approved'
+      approvedProposalId?: string
+      governancePolicy: PelagoGovernancePolicy
+      pinnedVaultApproval?: PinnedVaultApprovalState | null
+    }
   | { kind: 'deny'; reason: string }
   | { kind: 'interrupted'; message: string }
 
@@ -142,7 +150,7 @@ export async function evaluateExecutionGovernanceGate(
       ? `${preGitCheck.branch}@${preGitCheck.beforeHeadOid}`
       : null
   const vaultPriorAnchor = precheckedVault
-    ? JSON.stringify([precheckedVault.entryId, precheckedVault.entryUpdatedAt, precheckedVault.secretSlot, precheckedVault.authScheme, precheckedVault.headerName])
+    ? JSON.stringify([precheckedVault.entryId, precheckedVault.entryUpdatedAt, precheckedVault.configFingerprint, precheckedVault.uploadFilesDigest])
     : null
   const fingerprint = computeExecutionApprovalFingerprint({
     sessionId: ctx.sessionId, toolName: call.name, targetPath: resolvedFile?.absPath ?? decision.targetId,
@@ -232,31 +240,20 @@ export async function evaluateExecutionGovernanceGate(
       return { kind: 'deny', reason: postDecision.reason }
     }
   }
+  let pinnedVaultApproval: PinnedVaultApprovalState | null = null
   if (isPelagoDirectVaultProxyToolName(call.name)) {
     const postVault = await precheckAndAuditVaultProxy({
-      args: parsedArgs,
-      ctx: { ...ctx, vaultSecrets: ctx.secrets },
-      baseSecrets: ctx.secrets,
-      auditReason: 'post_approval_revoked',
-      actorBotId
+      args: parsedArgs, ctx: { ...ctx, vaultSecrets: ctx.secrets }, baseSecrets: ctx.secrets,
+      auditReason: 'post_approval_revoked', actorBotId
     })
-    if (!postVault.ok) {
-      return { kind: 'deny', reason: postVault.reason }
-    }
-    if (
-      precheckedVault &&
-      (postVault.entryId !== precheckedVault.entryId ||
-        postVault.entryUpdatedAt !== precheckedVault.entryUpdatedAt ||
-        postVault.secretSlot !== precheckedVault.secretSlot ||
-        postVault.authScheme !== precheckedVault.authScheme ||
-        postVault.headerName !== precheckedVault.headerName)
-    ) {
+    if (!postVault.ok) { return { kind: 'deny', reason: postVault.reason } }
+    if (precheckedVault && hasVaultPrecheckDrifted(precheckedVault, postVault)) {
       return {
         kind: 'deny',
-        reason:
-          'Vault credential target or injection configuration changed while awaiting Founder approval; refusing stale proxy call.'
+        reason: 'Vault credential target or injection configuration changed while awaiting Founder approval; refusing stale proxy call.'
       }
     }
+    pinnedVaultApproval = toPinnedVaultApprovalState(postVault)
   }
 
   // Fail-closed TOCTOU verification: re-resolve path & confirm file identity did not drift during wait.
@@ -314,6 +311,7 @@ export async function evaluateExecutionGovernanceGate(
   return {
     kind: 'approved',
     approvedProposalId: approval.proposalId,
-    governancePolicy
+    governancePolicy,
+    ...(pinnedVaultApproval ? { pinnedVaultApproval } : {})
   }
 }

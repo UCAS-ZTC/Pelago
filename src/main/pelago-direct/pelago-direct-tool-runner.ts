@@ -32,6 +32,7 @@ import {
   execDirectVaultListCredentials
 } from './pelago-direct-vault-executor'
 import type { PelagoVaultProxyAuditMeta } from './pelago-direct-vault-governance'
+import type { PinnedVaultApprovalState } from './pelago-direct-vault-precheck'
 import type { VaultProxyCallerScope } from '../bots/pelago-vault/pelago-credential-vault-store'
 
 export type { DirectToolDiff }
@@ -61,6 +62,7 @@ export type DirectToolRunContext = {
   signal?: AbortSignal
   baseEnv?: Readonly<Record<string, string | undefined>>
   vaultSecrets?: readonly string[]
+  pinnedVaultApproval?: PinnedVaultApprovalState | null
   resolveCallerVaultScope?: () => Promise<VaultProxyCallerScope>
   readonlyAllowedDirs?: readonly string[]
   readonlyAllowedFiles?: readonly string[]

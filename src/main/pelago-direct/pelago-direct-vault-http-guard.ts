@@ -1,6 +1,10 @@
 // Target-URL host binding, SSRF precheck, caller header sanitization, and auth injection for Vault Proxy (P3-2).
 import {
+  isOAuth2VaultAuthScheme,
   isPrivateOrLoopbackHostname,
+  isValidVaultAuthHeaderName,
+  isValidVaultHeaderPrefix,
+  isValidVaultQueryParamName,
   matchesVaultAllowedHost,
   type PelagoVaultProxyConfig
 } from '../../shared/ztc-bots/pelago-credential-vault-proxy'
@@ -35,6 +39,8 @@ const FORBIDDEN_CALLER_HEADERS = new Set([
   'forwarded'
 ])
 const SAFE_HEADER_KEY_RE = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/
+const FORBIDDEN_HEADER_VAL_RE = /[^\t\x20-\x7e]/
+const FORBIDDEN_CTRL_RE = /\p{Cc}/u
 
 export function defaultVaultHttpPort(url: URL): number {
   if (url.port) {
@@ -96,26 +102,44 @@ export function assertVaultTargetUrlAllowed(
 export function sanitizeCallerProxyHeaders(
   raw: Record<string, string> | undefined,
   proxy: PelagoVaultProxyConfig,
-  baseSecrets: readonly string[]
+  baseSecrets: readonly string[],
+  options: { isMultipart?: boolean } = {}
 ): Record<string, string> {
   const out: Record<string, string> = {}
   if (!raw) {
     return out
   }
-  const injectedHeaderLower =
-    proxy.authScheme === 'header' ? (proxy.headerName ?? '').toLowerCase() : ''
+  const blockedInjected = new Set<string>()
+  if (
+    (proxy.authScheme === 'header' ||
+      proxy.authScheme === 'dual_header' ||
+      isOAuth2VaultAuthScheme(proxy.authScheme)) &&
+    proxy.headerName?.trim()
+  ) {
+    blockedInjected.add(proxy.headerName.trim().toLowerCase())
+  }
+  if (proxy.authScheme === 'dual_header' && proxy.secondaryHeaderName?.trim()) {
+    blockedInjected.add(proxy.secondaryHeaderName.trim().toLowerCase())
+  }
   for (const [key, val] of Object.entries(raw)) {
     const k = key.trim()
     const lower = k.toLowerCase()
     if (!SAFE_HEADER_KEY_RE.test(k)) {
       throw new Error(`Invalid request header name "${k.slice(0, 40)}".`)
     }
-    if (FORBIDDEN_CALLER_HEADERS.has(lower) || (injectedHeaderLower && lower === injectedHeaderLower)) {
+    if (Object.hasOwn(out, lower)) {
+      throw new Error(`Duplicate caller header "${k}" (case-insensitive) is not allowed.`)
+    }
+    if (
+      FORBIDDEN_CALLER_HEADERS.has(lower) ||
+      blockedInjected.has(lower) ||
+      (options.isMultipart && lower === 'content-type')
+    ) {
       throw new Error(`Caller header "${k}" is forbidden on vault_http_request.`)
     }
     const cleanVal = String(val).trim()
-    if (/[\r\n\0]/.test(cleanVal)) {
-      throw new Error(`Header "${k}" contains forbidden control characters.`)
+    if (FORBIDDEN_HEADER_VAL_RE.test(cleanVal)) {
+      throw new Error(`Header "${k}" contains forbidden control or non-ASCII characters.`)
     }
     if (containsOutboundSecret(cleanVal, baseSecrets)) {
       throw new Error(`Refusing vault proxy request because header "${k}" appears to contain secret material.`)
@@ -125,18 +149,30 @@ export function sanitizeCallerProxyHeaders(
   return out
 }
 
+function setNormalizedHeader(target: Record<string, string>, name: string, value: string): void {
+  const lower = name.trim().toLowerCase()
+  for (const existing of Object.keys(target)) {
+    if (existing.toLowerCase() === lower) {
+      delete target[existing]
+    }
+  }
+  target[lower] = value
+}
+
 export function applyVaultAuthInjection(
   url: URL,
   headers: Record<string, string>,
   proxy: PelagoVaultProxyConfig,
   secretValue: string,
-  loginIdentifier: string
+  loginIdentifier: string,
+  options: { secondarySecret?: string | null; oauthAccessToken?: string | null } = {}
 ): { transportUrl: URL; transportHeaders: Record<string, string> } {
-  if (proxy.authScheme !== 'query' && /[\r\n\0]/.test(secretValue)) {
-    throw new Error('Vault credential secret contains control characters forbidden in HTTP headers.')
+  const isOAuth = isOAuth2VaultAuthScheme(proxy.authScheme)
+  if (!isOAuth && proxy.authScheme !== 'query' && proxy.authScheme !== 'basic' && FORBIDDEN_HEADER_VAL_RE.test(secretValue)) {
+    throw new Error('Vault credential secret contains control or non-ASCII characters forbidden in HTTP headers.')
   }
-  if (proxy.authScheme === 'basic' && /[\r\n\0]/.test(loginIdentifier)) {
-    throw new Error('Vault login identifier contains control characters forbidden in HTTP headers.')
+  if (proxy.authScheme === 'basic' && (FORBIDDEN_CTRL_RE.test(loginIdentifier) || FORBIDDEN_CTRL_RE.test(secretValue))) {
+    throw new Error('Vault Basic credentials contain control characters forbidden in HTTP headers.')
   }
   const transportUrl = new URL(url.toString())
   const transportHeaders: Record<string, string> = {
@@ -145,20 +181,68 @@ export function applyVaultAuthInjection(
     ...headers
   }
   if (proxy.authScheme === 'bearer') {
-    transportHeaders.authorization = `Bearer ${secretValue}`
+    setNormalizedHeader(transportHeaders, 'authorization', `Bearer ${secretValue}`)
   } else if (proxy.authScheme === 'basic') {
     const token = Buffer.from(`${loginIdentifier}:${secretValue}`, 'utf8').toString('base64')
-    transportHeaders.authorization = `Basic ${token}`
+    setNormalizedHeader(transportHeaders, 'authorization', `Basic ${token}`)
   } else if (proxy.authScheme === 'header') {
-    if (!proxy.headerName) {
-      throw new Error('Custom auth header scheme requires headerName on the credential.')
+    if (!proxy.headerName || !isValidVaultAuthHeaderName(proxy.headerName)) {
+      throw new Error('Custom auth header scheme requires a valid headerName on the credential.')
     }
-    transportHeaders[proxy.headerName] = secretValue
+    const prefix = proxy.headerPrefix ?? ''
+    if (prefix && !isValidVaultHeaderPrefix(prefix)) {
+      throw new Error('Custom auth header prefix contains invalid characters.')
+    }
+    setNormalizedHeader(transportHeaders, proxy.headerName, `${prefix}${secretValue}`)
+  } else if (proxy.authScheme === 'dual_header') {
+    if (
+      !proxy.headerName ||
+      !proxy.secondaryHeaderName ||
+      !isValidVaultAuthHeaderName(proxy.headerName) ||
+      !isValidVaultAuthHeaderName(proxy.secondaryHeaderName)
+    ) {
+      throw new Error('Dual-header auth scheme requires valid primary and secondary header names.')
+    }
+    const secondary = options.secondarySecret?.trim() ?? ''
+    if (!secondary) {
+      throw new Error('Dual-header auth scheme requires both primary and secondary secret values.')
+    }
+    if (FORBIDDEN_HEADER_VAL_RE.test(secondary)) {
+      throw new Error('Vault secondary secret contains control or non-ASCII characters forbidden in HTTP headers.')
+    }
+    const primaryPrefix = proxy.headerPrefix ?? ''
+    const secondaryPrefix = proxy.secondaryHeaderPrefix ?? ''
+    if ((primaryPrefix && !isValidVaultHeaderPrefix(primaryPrefix)) || (secondaryPrefix && !isValidVaultHeaderPrefix(secondaryPrefix))) {
+      throw new Error('Dual-header auth prefix contains invalid characters.')
+    }
+    setNormalizedHeader(transportHeaders, proxy.headerName, `${primaryPrefix}${secretValue}`)
+    setNormalizedHeader(transportHeaders, proxy.secondaryHeaderName, `${secondaryPrefix}${secondary}`)
   } else if (proxy.authScheme === 'query') {
-    if (!proxy.headerName) {
-      throw new Error('Query auth scheme requires a parameter name on the credential.')
+    if (!proxy.headerName || !isValidVaultQueryParamName(proxy.headerName)) {
+      throw new Error('Query auth scheme requires a valid parameter name on the credential.')
+    }
+    const targetLower = proxy.headerName.toLowerCase()
+    for (const existingKey of Array.from(transportUrl.searchParams.keys())) {
+      if (existingKey.toLowerCase() === targetLower) {
+        transportUrl.searchParams.delete(existingKey)
+      }
     }
     transportUrl.searchParams.set(proxy.headerName, secretValue)
+  } else if (isOAuth) {
+    const token = options.oauthAccessToken?.trim() ?? ''
+    if (!token || FORBIDDEN_HEADER_VAL_RE.test(token)) {
+      throw new Error('OAuth2 access token is missing or invalid.')
+    }
+    const targetHeader = proxy.headerName?.trim() || 'authorization'
+    if (!isValidVaultAuthHeaderName(targetHeader)) {
+      throw new Error('OAuth2 auth header name is invalid.')
+    }
+    const defaultPrefix = targetHeader.toLowerCase() === 'authorization' ? 'Bearer ' : ''
+    const prefix = proxy.headerPrefix ?? defaultPrefix
+    if (prefix && !isValidVaultHeaderPrefix(prefix)) {
+      throw new Error('OAuth2 auth header prefix contains invalid characters.')
+    }
+    setNormalizedHeader(transportHeaders, targetHeader, `${prefix}${token}`)
   }
   return { transportUrl, transportHeaders }
 }

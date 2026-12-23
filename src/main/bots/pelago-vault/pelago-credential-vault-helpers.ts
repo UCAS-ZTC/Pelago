@@ -2,11 +2,61 @@
 import { randomUUID } from 'node:crypto'
 import type {
   PelagoCredentialVaultAuditAction,
+  PelagoCredentialVaultBotMeta,
   PelagoCredentialVaultSummary
 } from '../../../shared/ztc-bots/pelago-credential-vault-schema'
-import type { StoredVaultEntry, VaultEnvelopePayload } from './pelago-credential-vault-io'
+import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
+import { collectEntrySecretValues, type StoredVaultEntry, type VaultEnvelopePayload } from './pelago-credential-vault-io'
 
 export const VAULT_MAX_AUDITS = 200
+
+export function sanitizeVaultUrlForBot(rawUrl: string | null): string | null {
+  if (!rawUrl) {
+    return null
+  }
+  try {
+    const parsed = new URL(rawUrl)
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return null
+    }
+    return `${parsed.origin}${parsed.pathname}`
+  } catch {
+    return null
+  }
+}
+
+export function projectBotVaultMeta(entry: StoredVaultEntry): PelagoCredentialVaultBotMeta {
+  const entrySecrets = collectEntrySecretValues(entry)
+  const clean = (v: string) => scrubDirectToolText(v, entrySecrets)
+  const safeUrl = sanitizeVaultUrlForBot(entry.url)
+  return {
+    id: entry.id,
+    ...(entry.alias ? { alias: entry.alias } : {}),
+    label: clean(entry.label),
+    category: entry.category,
+    serviceName: clean(entry.serviceName),
+    loginIdentifier: clean(entry.loginIdentifier),
+    url: safeUrl ? clean(safeUrl) : null,
+    ...(entry.proxy
+      ? {
+          proxy: {
+            ...entry.proxy,
+            allowedHosts: [...entry.proxy.allowedHosts],
+            ...(entry.proxy.oauth2
+              ? {
+                  oauth2: {
+                    ...entry.proxy.oauth2,
+                    tokenUrl:
+                      sanitizeVaultUrlForBot(entry.proxy.oauth2.tokenUrl) ??
+                      clean(entry.proxy.oauth2.tokenUrl)
+                  }
+                }
+              : {})
+          }
+        }
+      : {})
+  }
+}
 
 export function toVaultSummary(entry: StoredVaultEntry): PelagoCredentialVaultSummary {
   const { secretValue: _s1, secondarySecret: _s2, recoveryNotes: _s3, ...meta } = entry
@@ -16,7 +66,13 @@ export function toVaultSummary(entry: StoredVaultEntry): PelagoCredentialVaultSu
     authorizedDepartmentIds: [...entry.authorizedDepartmentIds],
     authorizedBotIds: [...entry.authorizedBotIds],
     ...(entry.proxy
-      ? { proxy: { ...entry.proxy, allowedHosts: [...entry.proxy.allowedHosts] } }
+      ? {
+          proxy: {
+            ...entry.proxy,
+            allowedHosts: [...entry.proxy.allowedHosts],
+            ...(entry.proxy.oauth2 ? { oauth2: { ...entry.proxy.oauth2 } } : {})
+          }
+        }
       : {}),
     hasSecret: Boolean(entry.secretValue),
     hasSecondarySecret: Boolean(entry.secondarySecret),
@@ -48,8 +104,8 @@ export function pruneAclInVaultPayload(
   payload: VaultEnvelopePayload,
   kind: 'department' | 'bot',
   targetId: string
-): number {
-  let touched = 0
+): string[] {
+  const touchedEntryIds: string[] = []
   for (const entry of payload.entries) {
     if (kind === 'department' && entry.authorizedDepartmentIds.includes(targetId)) {
       entry.authorizedDepartmentIds = entry.authorizedDepartmentIds.filter((id) => id !== targetId)
@@ -58,7 +114,7 @@ export function pruneAclInVaultPayload(
       }
       entry.updatedAt = Date.now()
       pushVaultAudit(payload, 'acl_changed', entry.id, entry.label, `pruned_dept=${targetId}`)
-      touched++
+      touchedEntryIds.push(entry.id)
     } else if (kind === 'bot' && entry.authorizedBotIds.includes(targetId)) {
       entry.authorizedBotIds = entry.authorizedBotIds.filter((id) => id !== targetId)
       if (entry.visibility === 'bots' && entry.authorizedBotIds.length === 0) {
@@ -66,8 +122,8 @@ export function pruneAclInVaultPayload(
       }
       entry.updatedAt = Date.now()
       pushVaultAudit(payload, 'acl_changed', entry.id, entry.label, `pruned_bot=${targetId}`)
-      touched++
+      touchedEntryIds.push(entry.id)
     }
   }
-  return touched
+  return touchedEntryIds
 }

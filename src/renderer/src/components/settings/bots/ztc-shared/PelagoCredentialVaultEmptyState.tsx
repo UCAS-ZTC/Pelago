@@ -33,14 +33,16 @@ export function PelagoCredentialVaultFilterBar({
         <Input
           density="compact"
           inset="leadingIcon"
+          aria-label={t('pelago.vault.searchPlaceholder', 'Search credentials, aliases, services, allowed hosts…')}
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
-          placeholder={t('pelago.vault.searchPlaceholder', 'Search accounts, emails, services…')}
+          placeholder={t('pelago.vault.searchPlaceholder', 'Search credentials, aliases, services, allowed hosts…')}
         />
       </div>
       <div className="flex flex-wrap items-center gap-1">
         <button
           type="button"
+          aria-pressed={categoryFilter === 'all'}
           onClick={() => onCategoryChange('all')}
           className={cn(
             'rounded-md px-2 py-1 text-2xs font-medium transition-colors',
@@ -55,6 +57,7 @@ export function PelagoCredentialVaultFilterBar({
           <button
             key={cat}
             type="button"
+            aria-pressed={categoryFilter === cat}
             onClick={() => onCategoryChange(cat)}
             className={cn(
               'rounded-md px-2 py-1 text-2xs font-medium transition-colors',
@@ -101,7 +104,7 @@ export function PelagoCredentialVaultEmptyState({
       <p className="text-sm font-semibold text-foreground">
         {filtered
           ? t('pelago.vault.emptyFiltered', 'No matching credentials found.')
-          : t('pelago.vault.emptyTitle', 'No saved accounts yet')}
+          : t('pelago.vault.emptyTitle', 'No saved credentials yet')}
       </p>
       {filtered ? (
         onResetFilters ? (
@@ -114,7 +117,7 @@ export function PelagoCredentialVaultEmptyState({
           <p className="max-w-[48ch] text-xs leading-relaxed text-muted-foreground">
             {t(
               'pelago.vault.emptyDesc',
-              'Save your Google, email, Xiaohongshu, X, or dev service accounts locally with OS encryption, and optionally share account metadata (never passwords) with specific departments or employees.'
+              'Store enterprise API tokens, OAuth2 apps, and service credentials locally with OS encryption. Use quick templates for GitHub, Linear, Notion, or Feishu Open Platform and grant authorized employees zero-plaintext proxy access.'
             )}
           </p>
           <div className="flex flex-wrap justify-center gap-1.5 pt-1">

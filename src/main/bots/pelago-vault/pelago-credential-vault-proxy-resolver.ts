@@ -15,6 +15,7 @@ export type VaultProxySecretResolution =
       ok: true
       entry: PelagoCredentialVaultSummary
       secretValue: string
+      secondarySecret: string | null
       loginIdentifier: string
       allEntrySecrets: string[]
     }
@@ -122,6 +123,49 @@ export function resolveVaultEntrySecretForScope(input: {
       entryLabel: entry.label
     }
   }
+  const scheme = entry.proxy?.authScheme
+  const primaryTrimmed = entry.secretValue?.trim() ?? ''
+  const secondaryTrimmed = entry.secondarySecret?.trim() ?? ''
+
+  if (!input.slot && input.requireProxyEnabled && scheme === 'dual_header') {
+    if (!primaryTrimmed || !secondaryTrimmed) {
+      return {
+        ok: false,
+        code: 'missing_secret',
+        reason: `Credential "${entry.label}" requires both primary and secondary secret fields for dual-header injection.`,
+        entryId: entry.id,
+        entryLabel: entry.label
+      }
+    }
+    return {
+      ok: true,
+      entry: toVaultSummary(entry),
+      secretValue: primaryTrimmed,
+      secondarySecret: secondaryTrimmed,
+      loginIdentifier: entry.loginIdentifier,
+      allEntrySecrets: input.collectSecrets(entry)
+    }
+  }
+  if (!input.slot && input.requireProxyEnabled && scheme === 'oauth2_refresh_token') {
+    if (!secondaryTrimmed) {
+      return {
+        ok: false,
+        code: 'missing_secret',
+        reason: `Credential "${entry.label}" requires a Refresh Token in the secondary secret field for OAuth2 refresh-token mode.`,
+        entryId: entry.id,
+        entryLabel: entry.label
+      }
+    }
+    return {
+      ok: true,
+      entry: toVaultSummary(entry),
+      secretValue: primaryTrimmed,
+      secondarySecret: secondaryTrimmed,
+      loginIdentifier: entry.loginIdentifier,
+      allEntrySecrets: input.collectSecrets(entry)
+    }
+  }
+
   const effectiveSlot = input.slot ?? entry.proxy?.secretSlot ?? 'secretValue'
   const rawVal =
     effectiveSlot === 'loginIdentifier'
@@ -143,6 +187,7 @@ export function resolveVaultEntrySecretForScope(input: {
     ok: true,
     entry: toVaultSummary(entry),
     secretValue: value,
+    secondarySecret: secondaryTrimmed || null,
     loginIdentifier: entry.loginIdentifier,
     allEntrySecrets: input.collectSecrets(entry)
   }

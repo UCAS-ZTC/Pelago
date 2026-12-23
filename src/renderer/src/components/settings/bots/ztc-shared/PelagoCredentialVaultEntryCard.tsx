@@ -341,7 +341,7 @@ export function PelagoCredentialVaultEntryCard({
                 onClick={() => void handleCopyField('secretValue')}
               >
                 <Copy className="size-3" aria-hidden />
-                <span>{t('pelago.vault.copyPassword', 'Copy Password (30s)')}</span>
+                <span>{t('pelago.vault.copyPassword', 'Copy Secret (30s)')}</span>
               </Button>
             ) : null}
             {entry.hasSecondarySecret ? (
@@ -391,7 +391,7 @@ export function PelagoCredentialVaultEntryCard({
             <div className="space-y-1 border-t border-border/60 pt-1.5 font-mono text-2xs text-foreground">
               {(
                 [
-                  [revealed.secretValue, t('pelago.vault.passwordShort', 'Password')],
+                  [revealed.secretValue, t('pelago.vault.passwordShort', 'Primary Secret')],
                   [revealed.secondarySecret, t('pelago.vault.tokenShort', 'Token')],
                   [revealed.recoveryNotes, t('pelago.vault.recoveryShort', '2FA / Note')]
                 ] as const

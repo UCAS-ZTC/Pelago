@@ -107,6 +107,7 @@ export type PelagoCredentialVaultAuditAction =
   | 'acl_changed'
   | 'proxy_used'
   | 'proxy_denied'
+  | 'proxy_tested'
   | 'mcp_injected'
 
 export type PelagoCredentialVaultAuditEntry = {
@@ -169,5 +170,36 @@ export const PelagoVaultAuditParams = lazyZodSchema(() =>
     limit: z.number().int().min(1).max(200).optional()
   })
 )
+
+export const PelagoVaultTestConnectivityParams = lazyZodSchema(() =>
+  z.strictObject({
+    entryId: PelagoVaultEntryIdSchema.optional(),
+    testUrl: SafeUrlSchema.optional(),
+    method: z.enum(['GET', 'HEAD', 'POST']).optional(),
+    headers: z
+      .record(z.string().trim().min(1).max(64), z.string().max(1024))
+      .refine((r) => Object.keys(r).length <= 24, 'At most 24 headers allowed.')
+      .optional(),
+    body: z.string().max(16_384).optional(),
+    loginIdentifier: SafeInlineText(160).optional(),
+    proxy: PelagoVaultProxyConfigSchema,
+    secretValue: z.string().max(4096).nullable().optional(),
+    secondarySecret: z.string().max(4096).nullable().optional()
+  })
+)
+
+export type PelagoVaultTestConnectivityInput = z.infer<typeof PelagoVaultTestConnectivityParams>
+
+export type PelagoVaultTestConnectivityResult = {
+  ok: boolean
+  status: number | null
+  latencyMs: number
+  tokenExchangeOk?: boolean
+  tokenExpiresInSec?: number | null
+  contentType?: string | null
+  redirectCount?: number
+  snippet?: string | null
+  error?: string | null
+}
 
 export type PelagoVaultUpsertInput = z.infer<typeof PelagoVaultUpsertParams>

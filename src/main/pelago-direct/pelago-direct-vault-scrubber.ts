@@ -114,9 +114,14 @@ export function expandSecretScrubVariants(
     if (!raw) {
       continue
     }
+    const trimmed = raw.trim()
     addSingleSecretVariants(out, raw)
+    // Always protect empty-username Basic auth (`:secret` -> Base64) in addition to explicit logins.
+    if (trimmed.length >= 4) {
+      addSingleSecretVariants(out, `:${trimmed}`)
+    }
     for (const login of logins) {
-      addSingleSecretVariants(out, `${login}:${raw.trim()}`)
+      addSingleSecretVariants(out, `${login}:${trimmed}`)
     }
   }
   return [...out]
@@ -153,13 +158,17 @@ export function scrubVaultProxyText(
   return scrubDirectToolText(preScrubbed, combined)
 }
 
-/** Removes sensitive auth/session/key/cookie headers before displaying response metadata to the model. */
-export function filterSafeResponseHeaders(headers: Headers): Record<string, string> {
+/** Removes sensitive auth/session/key/cookie headers and scrubs BEFORE truncating to prevent secret prefix leaks. */
+export function filterSafeResponseHeaders(
+  headers: Headers,
+  scrub?: (value: string) => string
+): Record<string, string> {
   const safe: Record<string, string> = {}
   headers.forEach((value, key) => {
     const lower = key.toLowerCase()
     if (!SENSITIVE_RESPONSE_HEADER_SUBSTRINGS.some((sub) => lower.includes(sub))) {
-      safe[lower] = value.slice(0, 240)
+      const cleaned = scrub ? scrub(value) : value
+      safe[lower] = cleaned.slice(0, 240)
     }
   })
   return safe
