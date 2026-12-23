@@ -2,8 +2,9 @@
 import { tokenizeStrictSingleCommand } from './pelago-direct-command-tokenizer'
 import type { GovernedParsedToken } from './pelago-direct-worker-command'
 
-// Excludes `:` (git pathspec magic `:/` & Windows drive prefixes) and `@` (PowerShell `@splat`).
-const SAFE_REL_PATH_RE = /^[A-Za-z0-9._/+\-[\] ]+$/
+// Rejects control/BiDi chars, wildcards, shell metacharacters, `:` (git pathspec/drive), `@` (PowerShell splat),
+// while safely allowing Unicode (e.g. Chinese) relative file paths.
+const UNSAFE_REL_PATH_CHAR_RE = /[\p{Cc}\p{Cf}<>|&;$`"'*?{}():@]/u
 const PROTECTED_SEGMENT_RE = /^(?:\.git|\.orca|\.env(?:\..+)?)$/i
 const SAFE_GIT_ADD_FLAGS = new Set(['-A', '--all', '-u', '--update'])
 const SAFE_GIT_COMMIT_BOOL_FLAGS = new Set([
@@ -12,8 +13,13 @@ const SAFE_GIT_COMMIT_BOOL_FLAGS = new Set([
   '-s',
   '--signoff',
   '--allow-empty',
+  '--no-gpg-sign',
   '-o',
   '--only',
+  '-i',
+  '--include',
+  '-v',
+  '--verbose',
   '-q',
   '--quiet'
 ])
@@ -37,9 +43,7 @@ export function isSafeGitRelativePathToken(tok: GovernedParsedToken): boolean {
     raw.startsWith('-') ||
     raw.startsWith('/') ||
     raw.startsWith('~') ||
-    raw.includes(':') ||
-    raw.includes('@') ||
-    !SAFE_REL_PATH_RE.test(raw)
+    UNSAFE_REL_PATH_CHAR_RE.test(raw)
   ) {
     return false
   }

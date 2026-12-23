@@ -54,6 +54,11 @@ export type GuardedVaultHttpInput = {
   forbiddenLoopbackPorts?: ReadonlySet<number>
   bypassOAuthCache?: boolean
   allowBinaryDownload?: boolean
+  expectFileDownload?: boolean
+  onPersistRotatedRefreshToken?: (
+    rotatedRefreshToken: string,
+    previousRefreshToken?: string | null
+  ) => Promise<boolean | void>
   timeoutMs?: number
   signal?: AbortSignal
   resolveDns?: AddressLookup
@@ -163,6 +168,7 @@ export async function guardedVaultHttpRequest(
           forceRefresh: forceOAuthRefresh,
           failedAccessToken,
           bypassCache: input.bypassOAuthCache,
+          onPersistRotatedRefreshToken: input.onPersistRotatedRefreshToken,
           timeoutMs,
           signal: controller.signal,
           resolveDns: input.resolveDns,
@@ -240,7 +246,10 @@ export async function guardedVaultHttpRequest(
     const rawDisposition = response.headers.get('content-disposition') ?? ''
     const expectBinary =
       is2xx && input.allowBinaryDownload === true && isLikelyBinaryVaultResponse(rawContentType, rawDisposition)
-    const maxBytes = expectBinary ? VAULT_PROXY_MAX_BINARY_RESPONSE_BYTES : VAULT_PROXY_MAX_RESPONSE_BYTES
+    const maxBytes =
+      expectBinary || (is2xx && input.allowBinaryDownload === true && input.expectFileDownload === true)
+        ? VAULT_PROXY_MAX_BINARY_RESPONSE_BYTES
+        : VAULT_PROXY_MAX_RESPONSE_BYTES
     const bytes = await readFetchResponseBytesWithinLimit(response, maxBytes)
 
     const injectedSecrets = [
@@ -262,6 +271,8 @@ export async function guardedVaultHttpRequest(
     const isBinary = is2xx && input.allowBinaryDownload === true && (expectBinary || isPdfHeader(bytes))
     const bodyText = isBinary ? '' : scrub(detectCharsetAndDecode(bytes, rawContentType).text)
 
+    const keepRawBytes = isBinary || (is2xx && input.allowBinaryDownload === true && input.expectFileDownload === true)
+
     return {
       finalUrl: scrub(finalValidatedUrl.toString()),
       host: finalValidatedUrl.host.toLowerCase(),
@@ -270,7 +281,7 @@ export async function guardedVaultHttpRequest(
       contentDisposition: safeDisposition,
       headers: scrubbedHeaders,
       bodyText,
-      ...(isBinary ? { binaryBytes: bytes } : {}),
+      ...(keepRawBytes ? { binaryBytes: bytes } : {}),
       isBinary,
       byteLength: bytes.byteLength,
       redirectCount,

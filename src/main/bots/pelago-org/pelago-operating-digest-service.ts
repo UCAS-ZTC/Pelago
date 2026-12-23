@@ -55,7 +55,9 @@ const recentSynthesisByRuntime = new WeakMap<
 >()
 const activeAiCountByRuntime = new WeakMap<OrcaRuntimeService, number>()
 const MAX_CONCURRENT_AI_DIGESTS = 2
-export const DIGEST_SCHEDULED_REUSE_TTL_MS = 20 * 60_000
+// Same-day / same-week calendar-bucket dedup across Desktop & IM schedulers (keyed by periodBucketKey,
+// so different days never collide while staggered Desktop vs IM times always share 1 LLM synthesis).
+export const DIGEST_SCHEDULED_REUSE_TTL_MS = 18 * 60 * 60_000
 
 /** Drops cached recent syntheses (call after settings/policy/org mutations so scheduled runs reflect changes). */
 export function invalidateRecentOperatingDigests(runtime: OrcaRuntimeService): void {

@@ -9,6 +9,10 @@ import {
 } from './native-chat-attachment-notices'
 import type { NativeChatAttachmentOwner } from '../uploads/native-chat-attachment-owner'
 import { stageNativeChatDraftFile } from '../../drafts/native-chat-draft-attachment-staging'
+import {
+  detectLegacyOfficeFormat,
+  formatLegacyOfficeConversionHint
+} from '../../../../../../shared/ztc-bots/pelago-legacy-office'
 import { isAgentInlineImagePath } from '../../../../../../shared/native-chat/input/composer/agent-inline-image-types'
 import { nativeChatPendingAttachmentScope } from '../chips/native-chat-pending-attachment-scopes'
 import type {
@@ -52,6 +56,7 @@ export async function attachNativeChatLocalAttachmentPaths(args: {
       return
     }
     const readable: typeof pending = []
+    let legacyOfficeNotice: string | null = null
     for (const entry of pending) {
       if (isAbandoned()) {
         return
@@ -59,6 +64,15 @@ export async function attachNativeChatLocalAttachmentPaths(args: {
       if (!ownerStillCurrent()) {
         setNotice(nativeChatAttachmentOwnerChangedNotice())
         return
+      }
+      const lowerDot = entry.path.lastIndexOf('.')
+      const ext = lowerDot !== -1 ? entry.path.slice(lowerDot) : ''
+      const legacyKind = detectLegacyOfficeFormat({ ext })
+      if (legacyKind) {
+        chips.drop(entry.chipId)
+        const baseName = entry.path.split(/[\\/]/).pop() || entry.path
+        legacyOfficeNotice ??= formatLegacyOfficeConversionHint(baseName, legacyKind, 'bilingual')
+        continue
       }
       try {
         if (!readBrowserAttachmentFile(entry.path)) {
@@ -78,8 +92,11 @@ export async function attachNativeChatLocalAttachmentPaths(args: {
       return
     }
     if (readable.length === 0) {
-      setNotice(nativeChatAttachmentUnreadableNotice())
+      setNotice(legacyOfficeNotice ?? nativeChatAttachmentUnreadableNotice())
       return
+    }
+    if (legacyOfficeNotice) {
+      setNotice(legacyOfficeNotice)
     }
     const prepared = pending.splice(0)
     const retainedPaths = new Set<string>()

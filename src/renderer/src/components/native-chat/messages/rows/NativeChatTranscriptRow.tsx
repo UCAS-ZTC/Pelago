@@ -27,6 +27,10 @@ import { useNativeChatSlackMirrorPost } from '../../slack-mirror/NativeChatSlack
 import { slackMirrorPostLine } from '../../../../../../shared/connectors/slack-mirror-post-line'
 import { nativeChatRowEndsInOwnBubbleMeta } from './native-chat-own-bubble-meta'
 import type { NativeChatNewRowsMarkerState } from '../../viewport/new-rows/native-chat-new-rows-marker'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../../../shared/execution-host/execution-host'
+import { useNativeChatVisualOwner } from '../../media/visuals/native-chat-visual-owner'
+import { resolveArtifactsTargetHostId } from '../../../pelago-evidence/pelago-artifacts-client'
+import { PelagoBrowserOwnerLoginBanner } from '../../../pelago-evidence/PelagoBrowserOwnerLoginBanner'
 
 /** Memoize shared context so unchanged rows keep their props during transcript updates. */
 export type NativeChatTranscriptRowContext = {
@@ -131,6 +135,9 @@ export const NativeChatTranscriptRow = memo(function NativeChatTranscriptRow({
   // Offered only on the conversation's own turn-opening prompts (`nativeChatRowOffersRewind`).
   const rewind = useContext(NativeChatRewindContext)
   const fork = useContext(NativeChatForkContext)
+  const visualOwner = useNativeChatVisualOwner()
+  const resolvedHostId = resolveArtifactsTargetHostId(visualOwner?.target)
+  const isLocalHost = !resolvedHostId || resolvedHostId === LOCAL_EXECUTION_HOST_ID
   if (slot.kind === 'subagent') {
     return (
       <NativeChatSubagentHead
@@ -276,6 +283,9 @@ export const NativeChatTranscriptRow = memo(function NativeChatTranscriptRow({
           pullRequests={openedPullRequests}
           timestamp={message.timestamp}
         />
+      ) : null}
+      {slot.browserTakeover ? (
+        <PelagoBrowserOwnerLoginBanner info={slot.browserTakeover} isLocalHost={isLocalHost} />
       ) : null}
       {(itemNotes ?? [message]).flatMap(
         (member) =>

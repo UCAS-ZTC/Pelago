@@ -1,6 +1,6 @@
 // Live verified artifacts list and PelagoEvidenceDrawer trigger for the War Room context drawer Artifacts tab.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AlertCircle, ExternalLink, FileCheck2, FileText, Loader2, RefreshCw } from 'lucide-react'
+import { AlertCircle, ExternalLink, FileCheck2, FileText, Globe, Loader2, RefreshCw } from 'lucide-react'
 import { PelagoEvidenceDrawer } from '@/components/pelago-evidence/PelagoEvidenceDrawer'
 import { PelagoVerificationBadge } from '@/components/pelago-evidence/PelagoVerificationBadge'
 import { PelagoVisionOcrBadge } from '@/components/pelago-evidence/PelagoVisionOcrBadge'
@@ -242,6 +242,13 @@ export function PelagoDepartmentArtifactsSection({
                   : producerKindLabel(item.producerKind, t)
                 const primarySource = item.sourceLabels[0] ?? null
                 const updatedLabel = formatter.format(new Date(item.updatedAt))
+                const isWebArtifact =
+                  item.metadata?.provider === 'pelago_web_fetch' ||
+                  item.metadata?.provider === 'pelago_web_verified'
+                const isWebSnapshotOnly =
+                  item.metadata?.provider === 'pelago_web_fetch' &&
+                  item.verification.totalClaims === 0
+                const coverage = `${Math.round(item.verification.groundingRate * 100)}%`
                 return (
                   <li key={item.artifactId}>
                     <button
@@ -255,17 +262,28 @@ export function PelagoDepartmentArtifactsSection({
                           {item.title}
                         </span>
                         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1">
-                          {item.metadata?.provider === 'pelago_web_fetch' &&
-                          item.verification.totalClaims === 0 ? (
+                          {isWebSnapshotOnly ? (
                             <Badge variant="secondary">
                               {t('pelago.evidence.webSnapshotUnverified', 'Web snapshot · Unverified')}
                             </Badge>
                           ) : (
-                            <PelagoVerificationBadge
-                              verdict={item.verification.verdict}
-                              groundedCount={item.verification.groundedCount}
-                              totalClaims={item.verification.totalClaims}
-                            />
+                            <>
+                              {isWebArtifact &&
+                              item.verification.totalClaims > 0 &&
+                              item.verification.verdict === 'verified' ? (
+                                <Badge variant="outline">
+                                  {t('pelago.evidence.webVerifiedBadge', 'Verified web evidence')}
+                                </Badge>
+                              ) : null}
+                              <PelagoVerificationBadge
+                                verdict={item.verification.verdict}
+                                groundedCount={item.verification.groundedCount}
+                                totalClaims={item.verification.totalClaims}
+                              />
+                              <span className="font-mono text-3xs tabular-nums text-muted-foreground">
+                                {coverage}
+                              </span>
+                            </>
                           )}
                           <PelagoVisionOcrBadge
                             method={
@@ -278,19 +296,27 @@ export function PelagoDepartmentArtifactsSection({
                       </div>
                       <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-3xs text-muted-foreground">
                         <span className="truncate">{producerLabel}</span>
-                        <span aria-hidden>·</span>
-                        <span className="tabular-nums">
-                          {t('pelago.artifacts.spanCount', '{{count}} spans', {
-                            count: item.spanCount
-                          })}
-                        </span>
+                        {!isWebSnapshotOnly ? (
+                          <>
+                            <span aria-hidden>·</span>
+                            <span className="tabular-nums">
+                              {t('pelago.artifacts.spanCount', '{{count}} spans', {
+                                count: item.spanCount
+                              })}
+                            </span>
+                          </>
+                        ) : null}
                         <span aria-hidden>·</span>
                         <span className="tabular-nums">{updatedLabel}</span>
                       </div>
                       {primarySource ? (
                         <div className="flex min-w-0 items-center gap-1 pt-0.5">
                           <Badge variant="outline" className="max-w-full">
-                            <FileText className="mr-1 size-2.5 shrink-0" aria-hidden />
+                            {isWebArtifact ? (
+                              <Globe className="mr-1 size-2.5 shrink-0" aria-hidden />
+                            ) : (
+                              <FileText className="mr-1 size-2.5 shrink-0" aria-hidden />
+                            )}
                             <span className="truncate">{primarySource}</span>
                           </Badge>
                         </div>

@@ -5495,6 +5495,7 @@
       "openWebSource": "開啟來源網頁",
       "webSourceBadge": "網頁快照",
       "webSnapshotUnverified": "網頁快照 · 待核驗",
+      "inspectSnapshot": "檢視快照",
       "webVerifiedBadge": "已核驗網頁證據",
       "webSnapshotHint": "已歸檔的網頁原文快照（尚未核驗具體論斷）。對該產物執行原文核驗後，即可逐條核對關鍵數字並高亮定位出處。",
       "visionOcrBadge": "視覺識圖擷取",
@@ -6216,6 +6217,7 @@
         }
       },
       "pipelines": {
+        "workspaceGroundedNote": "提示：此工作流已關聯真實本機工作區。請在撰寫結論前先檢視專案關鍵檔案（如 README、專案設定清單或原始碼目錄），確保每項判斷皆有真實專案依據。",
         "mediaBriefing": {
           "name": "每日內容與成長經營簡報",
           "desc": "由主編綜整今日選題排期、內容合規風險與前三項優先行動，自動發佈至簡報頁。",
@@ -6293,6 +6295,7 @@
         "briefingBtn": "開啟每日晨報",
         "briefingArmedBtn": "已開啟（09:00）",
         "briefingArmedToast": "已開啟每日 09:00 桌面自動晨報（支援開機自動補產生）。",
+        "briefingArmedToastTime": "已開啟每日 {{time}} 桌面自動晨報（支援開機自動補產生）。",
         "goHomeBtn": "前往簡報首頁",
         "descNoPipelines": "部門與員工均已部署完成。現在即可開啟每日自動晨報，或直接前往簡報首頁開始協作。",
         "briefingArmedBtnTime": "已開啟（{{time}}）"
@@ -8263,6 +8266,7 @@
       "searxngUrlHint": "需於 SearXNG 中啟用 JSON 輸出格式；由創辦人設定的本機或區域網路位址可直接連線。",
       "saveProvider": "儲存搜尋引擎設定",
       "providerSaved": "搜尋引擎設定已儲存",
+      "keyClearedAutoFallback": "已清除該引擎金鑰，目前搜尋來源已自動切換回「自動（零金鑰彈性降級）」。",
       "testSearch": "測試搜尋連通性",
       "testingSearch": "測試中…",
       "testOk": "已連通 {{provider}}（回傳 {{count}} 筆結果，耗時 {{ms}}ms）",
@@ -8301,7 +8305,9 @@
       "openFailed": "無法開啟受控瀏覽器登入視窗。",
       "openedToast": "已在獨立隔離設定檔中開啟受控瀏覽器，完成登入後關閉視窗即可交由員工繼續處理。",
       "clearFailed": "清空受控瀏覽器工作階段失敗。",
-      "clearedToast": "已清空員工獨立受控瀏覽器工作階段（共清理 {{count}} 個站點）。"
+      "clearedToast": "已清空員工獨立受控瀏覽器工作階段（共清理 {{count}} 個站點）。",
+      "chatTakeoverCaptcha": "偵測到人機驗證或安全校驗，需由你在獨立受控瀏覽器中親自完成",
+      "chatTakeoverLogin": "目標站點需要登入，請點擊右側按鈕在獨立受控瀏覽器中親自登入"
     }
   },
   "crashReport": {

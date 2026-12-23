@@ -4,6 +4,12 @@ import { join, relative } from 'node:path'
 import type { PelagoExecShellWorkspaceChanges } from '../../shared/ztc-bots/pelago-governance-contract'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
+import {
+  captureGitPorcelainSnapshot,
+  diffGitPorcelainSnapshots,
+  type GitPorcelainSnapshot,
+  type WorkspaceFileStamp
+} from './pelago-direct-workspace-git-fingerprint'
 
 const SKIP_DIR_NAMES = new Set([
   '.git',
@@ -27,16 +33,11 @@ function isSkippedDirName(name: string): boolean {
   return SKIP_DIR_NAMES.has(process.platform === 'win32' ? name.toLowerCase() : name)
 }
 
-type FileStamp = {
-  size: bigint
-  mtimeNs: bigint
-  ctimeNs: bigint
-}
-
 export type WorkspaceFingerprintSnapshot = {
   rootAbs: string
-  entries: Map<string, FileStamp>
+  entries: Map<string, WorkspaceFileStamp>
   truncated: boolean
+  gitPorcelain?: GitPorcelainSnapshot | null
 }
 
 /** Walks a workspace directory with bounded parallel lstat batches, symlink skip, and entry/depth/time caps. */
@@ -46,8 +47,9 @@ export async function captureWorkspaceFingerprint(
   if (!rootAbs) {
     return null
   }
-  const entries = new Map<string, FileStamp>()
-  const deadline = Date.now() + MAX_SCAN_WALL_MS
+  const entries = new Map<string, WorkspaceFileStamp>()
+  const startedAt = Date.now()
+  const deadline = startedAt + MAX_SCAN_WALL_MS
   let truncated = false
 
   const walk = async (dirAbs: string, depth: number): Promise<void> => {
@@ -127,19 +129,27 @@ export async function captureWorkspaceFingerprint(
   }
 
   await walk(rootAbs, 0)
-  return { rootAbs, entries, truncated }
+  const nearCap =
+    truncated ||
+    entries.size >= Math.floor(MAX_SCAN_ENTRIES * 0.65) ||
+    Date.now() - startedAt >= Math.floor(MAX_SCAN_WALL_MS * 0.6)
+  const gitPorcelain = nearCap ? await captureGitPorcelainSnapshot(rootAbs) : null
+  return { rootAbs, entries, truncated, ...(gitPorcelain ? { gitPorcelain } : {}) }
 }
 
 /**
  * Computes bounded, scrubbed created/modified/deleted lists between pre- and post-shell snapshots.
- * When either scan hit a truncation cap, avoids fabricating adds/deletes for files outside the opposite scan's
- * window — only reporting modifications verified in both snapshots plus marking `scanTruncated: true`.
+ * When directory scanning hits a truncation cap in a Git repository, falls back to exact Git porcelain
+ * diffing so medium/large Windows repos never lose created/modified/deleted file detection.
  */
 export function diffWorkspaceFingerprints(
   before: WorkspaceFingerprintSnapshot,
   after: WorkspaceFingerprintSnapshot,
   secrets: readonly string[] = []
 ): PelagoExecShellWorkspaceChanges {
+  if ((before.truncated || after.truncated) && before.gitPorcelain && after.gitPorcelain) {
+    return diffGitPorcelainSnapshots(before.gitPorcelain, after.gitPorcelain, secrets)
+  }
   const createdAll: string[] = []
   const modifiedAll: string[] = []
   const deletedAll: string[] = []

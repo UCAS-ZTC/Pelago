@@ -149,7 +149,12 @@ export async function execDirectVaultHttpRequest(
       secretValue: resolved.secretValue, secondarySecret: resolved.secondarySecret,
       loginIdentifier: resolved.loginIdentifier, allEntrySecrets: resolved.allEntrySecrets,
       baseVaultSecrets: secrets, forbiddenLoopbackPorts: collectInternalControlLoopbackPorts(),
-      allowBinaryDownload: true, signal: ctx.signal,
+      allowBinaryDownload: true, expectFileDownload: Boolean(saveResponseTo),
+      onPersistRotatedRefreshToken: (tok, prev) =>
+        store.persistRotatedRefreshToken
+          ? store.persistRotatedRefreshToken(entry.id, entry.updatedAt, tok, prev)
+          : Promise.resolve(false),
+      signal: ctx.signal,
       timeoutMs: options.transportOptions?.timeoutMs, resolveDns: options.transportOptions?.resolveDns,
       customTransport: options.transportOptions?.customTransport
     })

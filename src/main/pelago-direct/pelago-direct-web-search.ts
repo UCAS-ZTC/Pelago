@@ -12,16 +12,10 @@ import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import {
   assertPublicWebUrlSyntactic,
   containsOutboundSecret,
-  guardedWebFetch,
   type GuardedWebFetchOptions
 } from './pelago-direct-web-fetch-client'
-import {
-  detectSearchAntiBotChallenge,
-  orderZeroKeyProvidersByHealth,
-  recordSearchProviderFailure,
-  recordSearchProviderSuccess,
-  type ZeroKeySearchProviderId
-} from './pelago-direct-web-search-health'
+import type { ZeroKeySearchProviderId } from './pelago-direct-web-search-health'
+import { runZeroKeySearchProviders } from './pelago-direct-web-search-race'
 import {
   parseBingHtmlResults,
   parseDuckDuckGoHtmlResults
@@ -209,80 +203,17 @@ export async function executeControlledWebSearch(input: {
       parse: parseBingHtmlResults
     }
   }
-  const orderedIds = orderZeroKeyProvidersByHealth(['duckduckgo', 'bing'])
-  const errors: string[] = []
-  let antiBotReason: string | undefined
-  let fallbackOutcome: PelagoWebSearchOutcome | null = null
-
-  for (const id of orderedIds) {
-    const provider = zeroKeyMap[id]
-    if (input.signal?.aborted) {
-      throw input.signal.reason instanceof Error ? input.signal.reason : new Error('Search aborted.')
-    }
-    if (!evaluateWebDomainPolicy(provider.rootDomain, { allowedDomains: [], blockedDomains: input.domainPolicy.blockedDomains }).allowed) {
-      errors.push(`${id}: blocked by company denylist`)
-      continue
-    }
-    const startedAt = Date.now()
-    try {
-      const res = await guardedWebFetch(provider.url, {
-        domainPolicy: { allowedDomains: [provider.rootDomain], blockedDomains: input.domainPolicy.blockedDomains },
-        enforceDomainPolicy: true,
-        timeoutMs: input.fetchOptions?.timeoutMs ?? 12_000,
-        maxBytes: 1_500_000,
-        truncateOversizedText: true,
-        vaultSecrets: allSecrets,
-        signal: input.signal,
-        resolveDns: input.fetchOptions?.resolveDns,
-        customTransport: input.fetchOptions?.customTransport
-      })
-      const challenge = detectSearchAntiBotChallenge(res.status, res.bodyText, id)
-      if (res.status !== 200) {
-        const reason = challenge.reason ?? `HTTP ${res.status}`
-        if (challenge.blocked) {
-          antiBotReason ??= reason
-        }
-        recordSearchProviderFailure(id, reason)
-        errors.push(`${id}: ${reason}`)
-        continue
-      }
-      const parsedCandidates = provider.parse(res.bodyText)
-      if (parsedCandidates.length === 0 && challenge.blocked) {
-        const reason = challenge.reason ?? 'anti-bot challenge'
-        antiBotReason ??= reason
-        recordSearchProviderFailure(id, reason)
-        errors.push(`${id}: ${reason}`)
-        continue
-      }
-      recordSearchProviderSuccess(id, Date.now() - startedAt)
-      const { results, filteredOutCount } = filterAndValidateSearchResults(
-        parsedCandidates,
-        effectivePolicy,
-        allSecrets,
-        maxResults
-      )
-      if (results.length > 0) {
-        return { query, effectiveQuery, provider: id, results, filteredOutCount }
-      }
-      if (!fallbackOutcome) {
-        fallbackOutcome = { query, effectiveQuery, provider: id, results: [], filteredOutCount }
-      }
-    } catch (err) {
-      if (input.signal?.aborted) {
-        throw input.signal.reason instanceof Error ? input.signal.reason : new Error('Search aborted.')
-      }
-      const msg = scrubDirectToolText(err instanceof Error ? err.message : String(err), allSecrets)
-      recordSearchProviderFailure(id, msg)
-      errors.push(`${id}: ${msg}`)
-    }
-  }
-  if (fallbackOutcome) {
-    return fallbackOutcome
-  }
-  const hint = antiBotReason
-    ? ' Consider configuring a free official search API key (Brave, Tavily, Exa, Serper, Bocha, or self-hosted SearXNG) in Settings -> Controlled Web Research.'
-    : ''
-  throw new Error(
-    `Web search failed across all providers (${errors.join('; ') || 'network unreachable'}).${hint}`
-  )
+  return runZeroKeySearchProviders({
+    query,
+    effectiveQuery,
+    maxResults,
+    domainPolicy: input.domainPolicy,
+    effectivePolicy,
+    allSecrets,
+    signal: input.signal,
+    fetchOptions: input.fetchOptions,
+    providers: zeroKeyMap,
+    filterCandidates: (candidates) =>
+      filterAndValidateSearchResults(candidates, effectivePolicy, allSecrets, maxResults)
+  })
 }

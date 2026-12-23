@@ -1,6 +1,6 @@
 // Live Deliverables & Verified Evidence section for the Employee Desk context drawer Files tab.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AlertCircle, FileCheck2, Loader2, RefreshCw } from 'lucide-react'
+import { AlertCircle, FileCheck2, Globe, Loader2, RefreshCw } from 'lucide-react'
 import { PelagoEvidenceDrawer } from '@/components/pelago-evidence/PelagoEvidenceDrawer'
 import { PelagoVerificationBadge } from '@/components/pelago-evidence/PelagoVerificationBadge'
 import { PelagoVisionOcrBadge } from '@/components/pelago-evidence/PelagoVisionOcrBadge'
@@ -248,7 +248,15 @@ export function PelagoEmployeeDeliverablesSection({
                   {t('pelago.desk.deliverablesArtifactsSection', 'Verified Evidence')}
                 </div>
                 <div className="space-y-1.5">
-                  {standaloneArtifacts.map((artifact) => (
+                  {standaloneArtifacts.map((artifact) => {
+                    const isWebArtifact =
+                      artifact.metadata?.provider === 'pelago_web_fetch' ||
+                      artifact.metadata?.provider === 'pelago_web_verified'
+                    const isWebSnapshotOnly =
+                      artifact.metadata?.provider === 'pelago_web_fetch' &&
+                      artifact.verification.totalClaims === 0
+                    const coverage = `${Math.round(artifact.verification.groundingRate * 100)}%`
+                    return (
                     <button
                       key={artifact.artifactId}
                       type="button"
@@ -265,21 +273,35 @@ export function PelagoEmployeeDeliverablesSection({
                       className="flex w-full min-w-0 flex-col gap-1 rounded-lg border border-border/60 bg-card/70 p-2 text-left transition-colors hover:border-primary/45 hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <div className="flex min-w-0 flex-wrap items-center justify-between gap-1.5">
-                        <span className="min-w-0 flex-1 truncate text-2xs font-medium text-foreground">
-                          {artifact.title}
+                        <span className="flex min-w-0 flex-1 items-center gap-1 text-2xs font-medium text-foreground">
+                          {isWebArtifact ? (
+                            <Globe className="size-3 shrink-0 text-primary" aria-hidden />
+                          ) : null}
+                          <span className="truncate">{artifact.title}</span>
                         </span>
                         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1">
-                          {artifact.metadata?.provider === 'pelago_web_fetch' &&
-                          artifact.verification.totalClaims === 0 ? (
+                          {isWebSnapshotOnly ? (
                             <Badge variant="secondary">
                               {t('pelago.evidence.webSnapshotUnverified', 'Web snapshot · Unverified')}
                             </Badge>
                           ) : (
-                            <PelagoVerificationBadge
-                              verdict={artifact.verification.verdict}
-                              groundedCount={artifact.verification.groundedCount}
-                              totalClaims={artifact.verification.totalClaims}
-                            />
+                            <>
+                              {isWebArtifact &&
+                              artifact.verification.totalClaims > 0 &&
+                              artifact.verification.verdict === 'verified' ? (
+                                <Badge variant="outline">
+                                  {t('pelago.evidence.webVerifiedBadge', 'Verified web evidence')}
+                                </Badge>
+                              ) : null}
+                              <PelagoVerificationBadge
+                                verdict={artifact.verification.verdict}
+                                groundedCount={artifact.verification.groundedCount}
+                                totalClaims={artifact.verification.totalClaims}
+                              />
+                              <span className="font-mono text-3xs tabular-nums text-muted-foreground">
+                                {coverage}
+                              </span>
+                            </>
                           )}
                           <PelagoVisionOcrBadge
                             method={
@@ -294,7 +316,8 @@ export function PelagoEmployeeDeliverablesSection({
                         {artifact.artifactId}
                       </span>
                     </button>
-                  ))}
+                    )
+                  })}
                 </div>
               </div>
             ) : null}

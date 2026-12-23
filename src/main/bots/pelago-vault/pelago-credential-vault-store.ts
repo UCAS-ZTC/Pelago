@@ -69,6 +69,12 @@ export type PelagoCredentialVaultStore = {
     secondarySecret: string | null
     allEntrySecrets: string[]
   } | null>
+  persistRotatedRefreshToken?: (
+    entryId: string,
+    expectedUpdatedAt: number,
+    rotatedRefreshToken: string,
+    expectedPreviousRefreshToken?: string | null
+  ) => Promise<boolean>
   listAllSecretValues: () => Promise<string[]>
   pruneDeletedDepartmentAcl: (deptId: string) => Promise<number>
   pruneDeletedBotAcl: (botId: string) => Promise<number>
@@ -232,6 +238,27 @@ export function createPelagoCredentialVaultStore(
         const entry = payload.entries.find((e) => e.id === id)
         if (!entry) { return null }
         return { entry: toVaultSummary(entry), secretValue: entry.secretValue, secondarySecret: entry.secondarySecret, allEntrySecrets: collectEntrySecretValues(entry, 4) }
+      }),
+
+    persistRotatedRefreshToken: (entryId, expectedUpdatedAt, rotatedRefreshToken, expectedPreviousRefreshToken) =>
+      inCredentialFileOrder(vaultPath, async () => {
+        if (!rotatedRefreshToken.trim() || !checkStrongVaultSealing().available) { return false }
+        const { payload, raw } = await readPayload().catch(() => ({ payload: emptyVaultPayload(), raw: null }))
+        const entry = payload.entries.find((e) => e.id === entryId)
+        if (
+          !entry ||
+          entry.updatedAt !== expectedUpdatedAt ||
+          entry.proxy?.authScheme !== 'oauth2_refresh_token' ||
+          entry.secondarySecret === rotatedRefreshToken ||
+          (expectedPreviousRefreshToken !== undefined &&
+            (entry.secondarySecret?.trim() ?? null) !== (expectedPreviousRefreshToken?.trim() ?? null))
+        ) {
+          return false
+        }
+        entry.secondarySecret = rotatedRefreshToken
+        pushVaultAudit(payload, 'proxy_used', entry.id, entry.label, 'oauth2_refresh_token_rotated')
+        await writePayload(payload, raw, { purgePriorBackup: true })
+        return true
       }),
 
     listAllSecretValues: () =>

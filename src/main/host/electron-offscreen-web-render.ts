@@ -21,6 +21,7 @@ const DEFAULT_HYDRATE_WAIT_MS = 2_400
 const DOM_READY_FALLBACK_MS = 3_000
 const MAX_EXTRACTED_HTML_CHARS = 2 * 1024 * 1024
 const ISOLATED_WORLD_ID = 999
+const MODE_C_PASSIVE_ASSET_TYPES = new Set(['script', 'stylesheet', 'font', 'image'])
 const BLOCKED_RESOURCE_TYPES = new Set([
   'image',
   'media',
@@ -116,7 +117,10 @@ export async function renderDynamicWebPageWithElectron(
         return
       }
       try {
-        assertRenderUrlAllowed(details.url, input)
+        // Under Mode C (`allowedRedirectHost`), relax host pinning ONLY for passive static assets
+        // (scripts/stylesheets/fonts/images); keep strict pinning on frames, XHR/fetch, and active requests.
+        const isPassiveAsset = MODE_C_PASSIVE_ASSET_TYPES.has(details.resourceType)
+        assertRenderUrlAllowed(details.url, { ...input, enforceRedirectHost: !isPassiveAsset })
         callback({ cancel: false })
       } catch (err) {
         if (details.resourceType === 'mainFrame' && !blockedMainError) {

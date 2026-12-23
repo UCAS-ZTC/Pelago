@@ -65,6 +65,7 @@ export async function captureControlledBrowserSnapshot(
     fallbackTitle: wc.isDestroyed() ? '' : wc.getTitle(),
     raw,
     subtreeFrameUrls,
+    blockedAssetHosts: [...page.blockedAssetHosts],
     actionNote: options.actionNote
   })
   page.currentUrl = finalUrl

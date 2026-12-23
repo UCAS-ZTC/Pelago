@@ -223,6 +223,7 @@ export async function applyPelagoCompanyBlueprint(
     deployedPipelineIds = pipeRes.deployedPipelineIds
   }
 
+  const workspaceBoundToNewPipeline = Boolean(primaryWorkspace && createdPipelinesCount > 0)
   return {
     createdCount,
     skippedCount,
@@ -231,7 +232,7 @@ export async function applyPelagoCompanyBlueprint(
     createdPipelinesCount,
     skippedPipelinesCount,
     deployedPipelineIds,
-    boundWorkspaceName: primaryWorkspace?.name ?? null,
-    boundWorktreeId: primaryWorkspace?.worktreeId ?? null
+    boundWorkspaceName: workspaceBoundToNewPipeline ? (primaryWorkspace?.name ?? null) : null,
+    boundWorktreeId: workspaceBoundToNewPipeline ? (primaryWorkspace?.worktreeId ?? null) : null
   }
 }

@@ -273,4 +273,4 @@ export function isCaptchaLikeElementDescriptor(descriptor: string): boolean {
 }
 
 export const OWNER_LOGIN_ADVISORY =
-  'Do NOT attempt to solve or bypass CAPTCHAs, anti-bot checks, or MFA prompts. Ask the Founder to open Settings -> Shared Brain -> Controlled Web Research -> "Open Controlled Browser for Owner Login" to complete sign-in/verification manually in the isolated browser profile, then continue.'
+  'Do NOT attempt to solve or bypass CAPTCHAs, anti-bot checks, or MFA prompts. Ask the Founder to click "Open Controlled Browser for Owner Login" right in chat (or open Shared Brain -> Defaults -> Controlled Built-in Browser) to complete sign-in/verification manually in the isolated browser profile, then continue.'

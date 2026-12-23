@@ -49,6 +49,7 @@ import { markNativeChatResponseActionsHang } from './native-chat-response-action
 import { markNativeChatBarsOverCompaction } from './native-chat-bar-over-compaction'
 import { nativeChatBotIntroTurn, nativeChatShownRows } from './native-chat-quiet-turn-rows'
 import { nativeChatUndrawnAnswerSlots } from './native-chat-undrawn-quiet-answers'
+import { extractTurnBrowserTakeovers, type BrowserOwnerTakeoverInfo } from '../../../pelago-evidence/PelagoBrowserOwnerLoginBanner'
 import type { Translate } from '../../../../i18n/use-translate'
 
 export type NativeChatTranscriptSlot = NativeChatMessageSlot | NativeChatSubagentHeadSlot
@@ -107,6 +108,7 @@ export type NativeChatMessageSlot = {
   turnDiff: NativeChatTurnDiff | undefined
   /** Pull requests this row's turn opened, drawn after it. */
   openedPullRequests?: readonly NativeChatOpenedPullRequest[]
+  browserTakeover?: BrowserOwnerTakeoverInfo
   estimatedHeight: number
   /** Members of an unbroken work run, with message as its head. */
   workRun?: readonly NativeChatMessage[]
@@ -193,6 +195,7 @@ export function buildNativeChatTranscript(
   })
   const bars = nativeChatTurnBarRows(messages, turnKeys)
   const introTurn = nativeChatBotIntroTurn(input, messages)
+  const browserTakeoversByTurn = extractTurnBrowserTakeovers(messages, turnKeys)
   // Turn rows can interleave with other prompts; emit one rollup after their last row.
   const lastRowByTurn = new Map<string, number>()
   turnKeys.forEach((turnKey, index) => {
@@ -236,6 +239,7 @@ export function buildNativeChatTranscript(
     const endsTurn = turnKey !== undefined && lastRowByTurn.get(turnKey) === index
     const turnDiff = endsTurn ? turnDiffs.get(turnKey) : undefined
     const openedPullRequests = endsTurn ? openedPullRequestsByTurn?.get(turnKey) : undefined
+    const browserTakeover = endsTurn ? browserTakeoversByTurn.get(turnKey) : undefined
     // An undrawn answer draws only its bar, as a folded row does.
     const folded = foldedRows.has(index) || undrawn.rows.has(index)
     // Exclude nondrawing folded rows so virtualized estimates cannot leave empty gaps.
@@ -246,7 +250,7 @@ export function buildNativeChatTranscript(
         (isNativeChatOrcaCard(message) || nativeChatRowRendersContent(message.blocks)) &&
         drawsNonSuppressedUsageLimitRow(message, usageLimitNoticeDraws) &&
         message.id !== liveReasoningId)
-    if (drawsRow || status || turnDiff || openedPullRequests) {
+    if (drawsRow || status || turnDiff || openedPullRequests || browserTakeover) {
       slots.push({
         kind: 'message',
         message,
@@ -266,6 +270,7 @@ export function buildNativeChatTranscript(
         ...(turnKey !== undefined && actingTurns.has(turnKey) && { inActingTurn: true }),
         turnDiff,
         openedPullRequests,
+        ...(browserTakeover ? { browserTakeover } : {}),
         estimatedHeight: nativeChatMessageSlotHeight(
           message,
           { receipt, status: status ?? undefined, turnDiff, openedPullRequests, folded },

@@ -39,7 +39,8 @@ function slotDrawsAfterMessage(slot: NativeChatMessageSlot): boolean {
   return (
     (slot.status !== undefined && slot.statusAbove !== true) ||
     slot.turnDiff !== undefined ||
-    slot.openedPullRequests !== undefined
+    slot.openedPullRequests !== undefined ||
+    slot.browserTakeover !== undefined
   )
 }
 

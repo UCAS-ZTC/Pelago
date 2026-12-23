@@ -98,6 +98,15 @@ export async function deployBlueprintStarterPipelines(params: {
       kind: 'sequence',
       steps: spec.steps.map((step, index) => {
         const isLast = index === spec.steps.length - 1
+        const workspaceGrounded = Boolean(spec.bindWorkspace && params.primaryWorkspace)
+        const basePrompt = params.t(step.promptKey, step.promptFallback)
+        const workspaceNote = params.t(
+          'pelago.blueprints.pipelines.workspaceGroundedNote',
+          'Note: A real local workspace is linked to this workflow. Inspect key workspace files (such as README, project manifest, or recent source layout) before writing your summary so every finding is grounded in actual project files.'
+        )
+        const promptTemplate = workspaceGrounded
+          ? `${basePrompt}\n\n${workspaceNote}`
+          : basePrompt
         return {
           id: step.id,
           kind: 'agent_step' as const,
@@ -110,11 +119,11 @@ export async function deployBlueprintStarterPipelines(params: {
             params.liveBots,
             params.t
           ),
-          executionMode: 'auto' as const,
+          executionMode: workspaceGrounded ? ('delegation' as const) : ('auto' as const),
           personaMode: 'inherit' as const,
           tier: step.tier,
           outputMode: 'text' as const,
-          promptTemplate: params.t(step.promptKey, step.promptFallback),
+          promptTemplate,
           ...(isLast
             ? {
                 sinks: [

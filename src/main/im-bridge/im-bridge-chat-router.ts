@@ -13,7 +13,7 @@ import {
 import { collectActiveModelFabricVaultSecrets } from '../pelago-direct/pelago-direct-model-catalog'
 import type { StructuredAgentTurnHost } from '../runtime/orchestration/turn-delivery/send-agent-turn'
 import type { InboundAttachmentDownloader } from './im-bridge-attachments'
-import { stageAndAdmitImOwnerTurn } from './im-bridge-chat-dispatch'
+import { stageAndAdmitImOwnerTurn, type ImTurnRouteResolver } from './im-bridge-chat-dispatch'
 import {
   DEFAULT_PROGRESS_INTERVAL_MS,
   emitLongTaskProgressHeartbeats,
@@ -66,6 +66,7 @@ export type ImChatRouterDeps = {
   getLocale?: () => ImBridgeLocale
   db?: ImBridgeDbRemote
   isSessionAwaitingPrompt?: (sessionId: string) => boolean
+  resolveTurnRoute?: ImTurnRouteResolver
   progressIntervalMs?: number
   onPendingChanged?: () => void
 }
@@ -271,8 +272,8 @@ export class ImBridgeChatRouter {
       downloadAttachment: this.deps.downloadAttachment, storeAttachmentFile: this.deps.storeAttachmentFile,
       locale: this.deps.getLocale?.(),
       ensureBotChatSession: this.deps.ensureBotChatSession, requireHost: this.deps.requireHost,
-      attachToHost: (h) => this.attachToHost(h), isDisposed: () => this.disposed,
-      onPendingChanged: this.deps.onPendingChanged
+      attachToHost: (h) => this.attachToHost(h), resolveTurnRoute: this.deps.resolveTurnRoute,
+      isDisposed: () => this.disposed, onPendingChanged: this.deps.onPendingChanged
     })
   }
 

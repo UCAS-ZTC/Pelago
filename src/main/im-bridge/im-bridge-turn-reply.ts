@@ -177,6 +177,7 @@ export function sendVerifiedOwnerConnectorTurn(input: {
   blocks?: readonly NativeChatBlock[]
   asker: ConnectorMessageAsker
   runtimeFence: number
+  turnOptions?: Readonly<Record<string, string>>
 }): Promise<StructuredSessionTurnOutcome> {
   const blocks: NativeChatBlock[] =
     input.blocks && input.blocks.length > 0
@@ -199,7 +200,8 @@ export function sendVerifiedOwnerConnectorTurn(input: {
       operationId: createStructuredAgentSessionOperationId(randomUUID),
       expectedRuntimeFence: input.runtimeFence,
       delivery: 'queue',
-      personsMessage: true
+      personsMessage: true,
+      ...(input.turnOptions ? { options: input.turnOptions } : {})
     }
   })
 }

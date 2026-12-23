@@ -86,6 +86,11 @@ export function PelagoLocalArtifactRow({
             </Badge>
           ) : (
             <>
+              {isWebArtifact && item.verification.totalClaims > 0 && item.verification.verdict === 'verified' ? (
+                <Badge variant="outline" data-pelago-web-verified-badge="">
+                  {t('pelago.evidence.webVerifiedBadge', 'Verified web evidence')}
+                </Badge>
+              ) : null}
               <PelagoVerificationBadge
                 verdict={item.verification.verdict}
                 groundedCount={item.verification.groundedCount}

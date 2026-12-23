@@ -128,10 +128,12 @@ function resolveValidatedDownloadFile(input: {
   const magicImg = detectImageMagicMime(input.bytes)
   if (magicImg) {
     const ext = MIME_TO_EXT[magicImg] ?? '.png'
-    const base =
-      rawExt && MIME_TO_EXT[IM_MIME_BY_EXT[rawExt] ?? '']
-        ? rawCandidate
-        : `${rawCandidate.replace(/\.[^.]+$/, '')}${ext}`
+    const extMatchesMagic =
+      rawExt === ext ||
+      (magicImg === 'image/jpeg' && (rawExt === '.jpg' || rawExt === '.jpeg'))
+    const base = extMatchesMagic
+      ? rawCandidate
+      : `${rawCandidate.replace(/\.[^.]+$/, '')}${ext}`
     return { fileName: sanitizeSafeFileName(base, ext), mediaType: magicImg, finalBytes: input.bytes }
   }
   if (isPdfHeader(input.bytes)) {
@@ -240,12 +242,12 @@ export async function saveVaultBinaryResponseToDeliverable(input: {
       )
     }
   } else {
-    if (!input.ctx.writableAllowedDirs?.length) {
+    const baseDir = input.ctx.writableAllowedDirs?.[0] ?? input.ctx.launchDirectory
+    if (!baseDir) {
       throw new Error(
-        'Binary download cannot auto-save without a configured deliverables folder; pass an explicit "save_response_to" path.'
+        'Binary download cannot auto-save without a configured deliverables or workspace folder; pass an explicit "save_response_to" path.'
       )
     }
-    const baseDir = input.ctx.writableAllowedDirs[0]!
     const downloadsDir = join(baseDir, 'vault-downloads')
     const candidatePath = join(downloadsDir, validated.fileName)
     const exists = await lstat(windowsFsPath(candidatePath))

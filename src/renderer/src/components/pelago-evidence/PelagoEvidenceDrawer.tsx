@@ -199,7 +199,7 @@ export function PelagoEvidenceSection({
             </Badge>
           ) : (
             <>
-              {source?.kind === 'web_page' && v.verdict === 'verified' ? (
+              {source?.kind === 'web_page' && v.totalClaims > 0 && v.verdict === 'verified' ? (
                 <Badge variant="outline" data-pelago-web-verified-badge="">
                   {t('pelago.evidence.webVerifiedBadge', 'Verified web evidence')}
                 </Badge>

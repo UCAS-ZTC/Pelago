@@ -96,7 +96,9 @@ export async function resolveVisionOcrCandidates(args: {
     const explicitVision =
       entry.specialties?.includes('vision') === true ||
       resolved.specialties.includes('vision') ||
-      /\b(?:vision|vl)\b/i.test(entry.id)
+      /(?:\b(?:vision|vl|llava|bakllava|pixtral|moondream|minicpm-v|internvl|gemma[-_ ]?3|gpt-5-nano)\b|(?:\d|qwen|glm|yi)vl\b)/i.test(
+        entry.id
+      )
     const isRouteGroup = entry.isRouteGroup === true || entry.id.startsWith('group/')
     const isKnownTextOnly = !explicitVision && KNOWN_TEXT_ONLY_MODEL_RE.test(entry.id)
     return { runnable: true, tier: resolved.tier, hasVision: explicitVision, isRouteGroup, isKnownTextOnly }

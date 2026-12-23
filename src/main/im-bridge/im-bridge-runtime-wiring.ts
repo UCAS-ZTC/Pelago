@@ -5,16 +5,13 @@ import type { PelagoDigestLocale } from '../../shared/ztc-bots/pelago-operating-
 import { runtimeBotChats } from '../bots/bot-chat-session'
 import { botOfSessionOrPersona } from '../bots/bot-session-tabs'
 import { requireStructuredHost } from '../bots/bot-structured-host'
-import {
-  normalizeHostDigestLocale,
-  resolveHostDigestLocale
-} from '../bots/pelago-org/pelago-operating-digest-labels'
+import { resolveHostDigestLocale } from '../bots/pelago-org/pelago-operating-digest-labels'
 import {
   DIGEST_SCHEDULED_REUSE_TTL_MS,
   generatePelagoOperatingDigestOnHost
 } from '../bots/pelago-org/pelago-operating-digest-service'
 import { decideAndApplyPelagoProposal } from '../bots/pelago-org/pelago-proposal-decision'
-import { getMainSystemLocale, mainI18n } from '../i18n/main-i18n'
+import { resolveRuntimeImDirectTurnRoute } from './im-bridge-turn-route'
 import { sanitizeImInlineText } from './im-bridge-command-format'
 import { retryRuntimePipelineGateWithNote } from './im-bridge-gate-retry'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
@@ -45,19 +42,8 @@ import {
 } from './im-bridge-state-store'
 
 export function resolveRuntimeDigestLocale(runtime: OrcaRuntimeService): PelagoDigestLocale {
-  try {
-    const settings = (
-      runtime as unknown as { store?: { getSettings?: () => { uiLanguage?: string } } }
-    ).store?.getSettings?.()
-    const raw = settings?.uiLanguage
-    if (raw && raw !== 'system') {
-      return normalizeHostDigestLocale(raw)
-    }
-    const i18nLang = mainI18n.language || getMainSystemLocale()
-    return i18nLang ? normalizeHostDigestLocale(i18nLang) : resolveHostDigestLocale(runtime)
-  } catch {
-    return resolveHostDigestLocale(runtime)
-  }
+  // Always delegate to the single shared host locale resolver so Desktop & IM Bridge digest cache keys never diverge.
+  return resolveHostDigestLocale(runtime)
 }
 
 export function createRuntimeImBridgeTransports(args: {
@@ -182,6 +168,7 @@ export function createRuntimeImBridgeChatRouter(args: {
     collectSecrets: args.collectSecrets,
     db: args.db,
     isSessionAwaitingPrompt: args.isSessionAwaitingPrompt,
+    resolveTurnRoute: (input) => resolveRuntimeImDirectTurnRoute(args.runtime(), input),
     onPendingChanged: args.onPendingChanged
   })
 }
@@ -221,6 +208,7 @@ export function createRuntimeImBridgeCommandRouter(args: {
         period,
         ...(mode ? { mode } : {}),
         locale: resolveRuntimeDigestLocale(rt),
+        preserveSpan: true,
         upsertCard: period === 'daily'
       })
       return res.imMarkdown
@@ -280,6 +268,7 @@ export function createRuntimeImBridgeBriefingScheduler(args: {
         generatePelagoOperatingDigestOnHost(rt, {
           period,
           locale: resolveRuntimeDigestLocale(rt),
+          preserveSpan: true,
           upsertCard: true,
           reuseRecentMs: DIGEST_SCHEDULED_REUSE_TTL_MS,
           now

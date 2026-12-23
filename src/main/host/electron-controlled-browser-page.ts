@@ -26,6 +26,10 @@ export type BotBrowserPageState = {
   challengeDetected: boolean
   elementsByRef: Map<string, ControlledBrowserElementPreview>
   blockedMainError: string | null
+  acceptingPopup: boolean
+  pendingPopupUrl: string | null
+  blockedPopupNotice: string | null
+  blockedAssetHosts: Set<string>
   abortActiveLoad: ((reason: string) => void) | null
   opChain: Promise<void>
   disposeController: AbortController
@@ -99,7 +103,6 @@ export function createOffscreenBotBrowserPage(
   wc.stopPainting()
   wc.setAudioMuted(true)
   wc.setWebRTCIPHandlingPolicy('disable_non_proxied_udp')
-  wc.setWindowOpenHandler(() => ({ action: 'deny' }))
   wc.on('will-prevent-unload', (e) => e.preventDefault())
   wc.on('login', (e, _req, _auth, cb) => { e.preventDefault(); cb() })
   wc.on('select-client-certificate', (e, _url, _list, cb) => { e.preventDefault(); (cb as () => void)() })
@@ -113,7 +116,8 @@ export function createOffscreenBotBrowserPage(
   const state: BotBrowserPageState = {
     sessionId: request.sessionId, win, wcId, lastUsedAt: Date.now(), inFlight: 0, disposed: false,
     currentUrl: '', pageTitle: '', challengeDetected: false, elementsByRef: new Map(),
-    blockedMainError: null, abortActiveLoad: null, opChain: Promise.resolve(),
+    blockedMainError: null, acceptingPopup: false, pendingPopupUrl: null, blockedPopupNotice: null, blockedAssetHosts: new Set(),
+    abortActiveLoad: null, opChain: Promise.resolve(),
     disposeController: new AbortController(),
     updateNavPolicy: (domainPolicy, vaultSecrets) => { activePolicy = domainPolicy; activeSecrets = vaultSecrets }
   }
@@ -132,26 +136,30 @@ export function createOffscreenBotBrowserPage(
       return err instanceof Error ? err.message : 'Blocked navigation.'
     }
   }
+  wc.setWindowOpenHandler(({ url, disposition }) => {
+    const trimmed = typeof url === 'string' ? url.trim() : ''
+    const followable = disposition === 'foreground-tab' || disposition === 'new-window' || disposition === 'default'
+    if (state.acceptingPopup && followable && trimmed && trimmed !== 'about:blank') {
+      const err = checkNavUrl(trimmed)
+      if (!err) { state.pendingPopupUrl = trimmed } else {
+        let safeTarget = trimmed.split(/[?#]/, 1)[0]!.slice(0, 80)
+        try { const p = new URL(trimmed); safeTarget = `${p.origin}${p.pathname}`.slice(0, 120) } catch { /* fallback */ }
+        state.blockedPopupNotice = `Blocked target=_blank / popup URL (${safeTarget}): ${err}`
+      }
+    }
+    return { action: 'deny' }
+  })
   wc.on('will-navigate', (e, url) => {
     const err = checkNavUrl(url)
-    if (err) {
-      e.preventDefault()
-      state.blockedMainError ??= err
-    }
+    if (err) { e.preventDefault(); state.blockedMainError ??= err }
   })
   wc.on('will-redirect', (details) => {
     const err = checkNavUrl(details.url)
-    if (err) {
-      details.preventDefault()
-      if (details.isMainFrame) { state.blockedMainError ??= err }
-    }
+    if (err) { details.preventDefault(); if (details.isMainFrame) { state.blockedMainError ??= err } }
   })
   wc.on('will-frame-navigate', (details) => {
     const err = checkNavUrl(details.url)
-    if (err) {
-      details.preventDefault()
-      if (details.isMainFrame) { state.blockedMainError ??= err }
-    }
+    if (err) { details.preventDefault(); if (details.isMainFrame) { state.blockedMainError ??= err } }
   })
   wc.once('render-process-gone', (_e, details) => {
     destroyBotBrowserWindow(state, `Controlled browser renderer crashed (${details.reason}).`)
@@ -181,6 +189,11 @@ export function applyPageRequestGuard(
     onDownloadBlocked: (reason) => {
       page.blockedMainError ??= reason
       page.abortActiveLoad?.(reason)
+    },
+    onSubresourceBlocked: (host) => {
+      if (page.blockedAssetHosts.size < 16) {
+        page.blockedAssetHosts.add(host)
+      }
     }
   })
 }

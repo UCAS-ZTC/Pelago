@@ -117,6 +117,7 @@ export const BLUEPRINT_STARTER_PIPELINES: Record<
       cardTitleKey: 'pelago.blueprints.pipelines.studioBriefing.cardTitle',
       cardTitleFallback: 'Engineering Executive Briefing',
       tags: ['blueprint', 'briefing', 'indie-studio'],
+      bindWorkspace: true,
       defaultInputKey: 'focus',
       defaultInputValueKey: 'pelago.blueprints.pipelines.studioBriefing.defaultFocus',
       defaultInputValueFallback:
@@ -188,6 +189,7 @@ export const BLUEPRINT_STARTER_PIPELINES: Record<
       cardTitleKey: 'pelago.blueprints.pipelines.labBriefing.cardTitle',
       cardTitleFallback: 'Lab Research Briefing',
       tags: ['blueprint', 'briefing', 'research-lab'],
+      bindWorkspace: true,
       defaultInputKey: 'focus',
       defaultInputValueKey: 'pelago.blueprints.pipelines.labBriefing.defaultFocus',
       defaultInputValueFallback:

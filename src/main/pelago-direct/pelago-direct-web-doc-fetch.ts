@@ -7,13 +7,10 @@ import {
 } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { resolveActivePelagoGroupContext } from '../bots/pelago-org/pelago-group-context-registry'
 import {
-  DOCX_MEDIA_TYPE,
   extractDocxGroundingSource,
   extractPdfGroundingSource,
   extractPptxGroundingSource,
   extractXlsxGroundingSource,
-  PPTX_MEDIA_TYPE,
-  XLSX_MEDIA_TYPE,
   type ParsedDocumentSource,
   type PdfTextExtractorFn
 } from '../pelago-grounding/pelago-document-source-parser'
@@ -21,49 +18,24 @@ import type { PdfVisionOcrContext } from '../pelago-grounding/pelago-pdf-vision-
 import { verifyClaimsDeterministically } from '../pelago-grounding/pelago-grounded-artifact-builder'
 import type { DocumentPageLineRange } from '../pelago-grounding/pelago-tabular-source-parser'
 import { BIDI_INVISIBLE_RE } from './pelago-direct-web-html-scan'
+import {
+  detectSupportedWebDocumentKind,
+  extensionFromDisposition,
+  hasValidDocumentMagicBytes,
+  sniffSupportedWebDocumentKindFromBytes,
+  WEB_FETCH_MAX_DOC_BYTES,
+  type SupportedWebDocumentKind
+} from './pelago-direct-web-doc-sniff'
 
-export type SupportedWebDocumentKind = 'pdf' | 'docx' | 'xlsx' | 'pptx'
+export {
+  detectSupportedWebDocumentKind,
+  extensionFromDisposition,
+  hasValidDocumentMagicBytes,
+  sniffSupportedWebDocumentKindFromBytes,
+  WEB_FETCH_MAX_DOC_BYTES,
+  type SupportedWebDocumentKind
+}
 export type WebFetchChannelKind = 'static_http' | 'document_parser' | 'headless_browser'
-
-export const WEB_FETCH_MAX_DOC_BYTES = 10 * 1024 * 1024
-
-const MIME_TO_DOC_KIND: Readonly<Record<string, SupportedWebDocumentKind>> = {
-  'application/pdf': 'pdf',
-  'application/x-pdf': 'pdf',
-  [DOCX_MEDIA_TYPE]: 'docx',
-  [XLSX_MEDIA_TYPE]: 'xlsx',
-  [PPTX_MEDIA_TYPE]: 'pptx'
-}
-
-const EXT_TO_DOC_KIND: Readonly<Record<string, SupportedWebDocumentKind>> = {
-  '.pdf': 'pdf',
-  '.docx': 'docx',
-  '.xlsx': 'xlsx',
-  '.pptx': 'pptx'
-}
-
-function extensionFromPathname(pathname: string): string {
-  const clean = pathname.split('?', 1)[0]?.split('#', 1)[0]?.toLowerCase() ?? ''
-  const dot = clean.lastIndexOf('.')
-  if (dot === -1 || dot < clean.lastIndexOf('/')) {
-    return ''
-  }
-  return clean.slice(dot)
-}
-
-export function extensionFromDisposition(contentDisposition: string): string {
-  const m =
-    /filename\*\s*=\s*(?:utf-8''|UTF-8'')([^;\r\n]+)/i.exec(contentDisposition) ??
-    /filename\s*=\s*"?([^";\r\n]+)"?/i.exec(contentDisposition)
-  if (!m?.[1]) {
-    return ''
-  }
-  try {
-    return extensionFromPathname(decodeURIComponent(m[1].trim()))
-  } catch {
-    return extensionFromPathname(m[1].trim())
-  }
-}
 
 export function sanitizeWebHeaderField(raw: string, maxLen = 200): string {
   return raw
@@ -75,55 +47,15 @@ export function sanitizeWebHeaderField(raw: string, maxLen = 200): string {
     .slice(0, maxLen)
 }
 
-/** Detects whether an HTTP response is a supported hosted document (PDF / DOCX / XLSX / PPTX). */
-export function detectSupportedWebDocumentKind(
-  contentType: string,
-  urlPathname: string,
-  contentDisposition = ''
-): SupportedWebDocumentKind | null {
-  const mime = contentType.split(';', 1)[0]?.trim().toLowerCase() ?? ''
-  if (mime && MIME_TO_DOC_KIND[mime]) {
-    return MIME_TO_DOC_KIND[mime]!
-  }
-  if (
-    mime &&
-    mime !== 'application/octet-stream' &&
-    mime !== 'binary/octet-stream' &&
-    mime !== 'application/zip' &&
-    mime !== 'application/download'
-  ) {
-    return null
-  }
-  return (
-    EXT_TO_DOC_KIND[extensionFromPathname(urlPathname)] ??
-    EXT_TO_DOC_KIND[extensionFromDisposition(contentDisposition)] ??
-    null
-  )
-}
-
-/** Checks exact PDF (`%PDF-`) or OOXML ZIP (`PK\x03\x04` / `PK\x05\x06`) magic bytes before parsing. */
-export function hasValidDocumentMagicBytes(
-  bytes: Uint8Array,
-  kind: SupportedWebDocumentKind
-): boolean {
-  if (kind === 'pdf') {
-    const headLen = Math.min(bytes.byteLength, 1024)
-    return Buffer.from(bytes.buffer, bytes.byteOffset, headLen).toString('latin1').includes('%PDF-')
-  }
-  return (
-    bytes.byteLength >= 4 &&
-    bytes[0] === 0x50 &&
-    bytes[1] === 0x4b &&
-    ((bytes[2] === 0x03 && bytes[3] === 0x04) || (bytes[2] === 0x05 && bytes[3] === 0x06))
-  )
-}
-
 /** Extracts full grounded text, pageCount, and pageLineRanges from a fetched public PDF or Office file. */
 export async function extractHostedWebDocument(args: {
   bytes: Uint8Array
   kind: SupportedWebDocumentKind
   finalUrl: string
   maxTextBytes?: number
+  startPage?: number
+  endPage?: number
+  sheetName?: string
   extractPdf?: PdfTextExtractorFn
   visionOcr?: PdfVisionOcrContext
 }): Promise<ParsedDocumentSource & { label: string }> {
@@ -145,6 +77,8 @@ export async function extractHostedWebDocument(args: {
   switch (args.kind) {
     case 'pdf':
       parsed = await extractPdfGroundingSource(args.bytes, label, maxTextBytes, args.extractPdf, {
+        ...(args.startPage !== undefined ? { startPage: args.startPage } : {}),
+        ...(args.endPage !== undefined ? { endPage: args.endPage } : {}),
         includeDocumentMap: true,
         visionOcr: args.visionOcr
       })
@@ -153,13 +87,36 @@ export async function extractHostedWebDocument(args: {
       parsed = extractDocxGroundingSource(args.bytes, label, maxTextBytes)
       break
     case 'xlsx':
-      parsed = extractXlsxGroundingSource(args.bytes, label, maxTextBytes)
+      parsed = extractXlsxGroundingSource(
+        args.bytes,
+        label,
+        maxTextBytes,
+        args.sheetName ? { sheetName: args.sheetName } : undefined
+      )
       break
     case 'pptx':
-      parsed = extractPptxGroundingSource(args.bytes, label, maxTextBytes)
+      parsed = extractPptxGroundingSource(
+        args.bytes,
+        label,
+        maxTextBytes,
+        args.startPage !== undefined || args.endPage !== undefined
+          ? {
+              ...(args.startPage !== undefined ? { startSlide: args.startPage } : {}),
+              ...(args.endPage !== undefined ? { endSlide: args.endPage } : {})
+            }
+          : undefined
+      )
       break
   }
-  return { ...parsed, label }
+  const remoteDocumentMap = parsed.documentMap
+    ? parsed.documentMap.replace(
+        /Call read_file with /g,
+        args.kind === 'docx'
+          ? 'Call web_fetch on this URL (or inspect saved artifact via extract_grounded) — local read_file does not apply to remote URLs; '
+          : 'Call web_fetch on this URL with '
+      )
+    : undefined
+  return { ...parsed, ...(remoteDocumentMap ? { documentMap: remoteDocumentMap } : {}), label }
 }
 
 /** Best-effort persistence of an unverified `web_page` snapshot artifact for later `extract_grounded(artifact_id=...)`. */

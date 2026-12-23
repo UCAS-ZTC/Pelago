@@ -64,19 +64,22 @@ export function PelagoAuditShellChangesBox({
         {changes.created.length > 0 ? (
           <Badge variant="outline">
             +{changes.created.length}
-            {changes.listTruncated ? '+' : ''} {t('ztc.org.audit.shellChanges.created', 'added')}
+            {changes.listTruncated && changes.created.length >= 40 ? '+' : ''}{' '}
+            {t('ztc.org.audit.shellChanges.created', 'added')}
           </Badge>
         ) : null}
         {changes.modified.length > 0 ? (
           <Badge variant="outline">
             ~{changes.modified.length}
-            {changes.listTruncated ? '+' : ''} {t('ztc.org.audit.shellChanges.modified', 'modified')}
+            {changes.listTruncated && changes.modified.length >= 40 ? '+' : ''}{' '}
+            {t('ztc.org.audit.shellChanges.modified', 'modified')}
           </Badge>
         ) : null}
         {changes.deleted.length > 0 ? (
           <Badge variant="outline">
             -{changes.deleted.length}
-            {changes.listTruncated ? '+' : ''} {t('ztc.org.audit.shellChanges.deleted', 'deleted')}
+            {changes.listTruncated && changes.deleted.length >= 40 ? '+' : ''}{' '}
+            {t('ztc.org.audit.shellChanges.deleted', 'deleted')}
           </Badge>
         ) : null}
       </div>

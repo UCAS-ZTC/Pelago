@@ -14,6 +14,7 @@ import {
 import { readsQueuedImageCards } from '../attachments/structured-agent-session-queued-image-capability'
 import { recordMobileChatSend } from '../../../../../telemetry/mobile-client-telemetry'
 import { rememberColdSendTurnRouting } from '../../../../../native-chat/agent-session-wire/journal-ingress/pelago-turn-routing-cache'
+import { PELAGO_ROUTE_GROUP_PROVIDER_ID } from '../../../../../../shared/model-fabric/model-fabric-schemas'
 import {
   PelagoPolicyRouteBlockedError,
   resolveTaskRouteForBot
@@ -36,7 +37,8 @@ export async function sendStructuredAgentSessionForClient(
   const actsForOwner =
     !typedBy || typedBy.by === 'host' || (typedBy.by === 'device' && typedBy.own === true)
   let routedOptions = params.options
-  if (context.runtime.bots.enabled()) {
+  let routedSelection = params.selection
+  if (context.runtime.bots?.enabled?.()) {
     const bot = resolveBotForZtcEventSession(context.runtime, params.envelope.sessionId, undefined)
     if (bot) {
       const record = host.deps.store.getRecord(params.envelope.sessionId)
@@ -45,11 +47,41 @@ export async function sendStructuredAgentSessionForClient(
         record?.modelFabric === null
           ? null
           : (record?.modelFabric?.providerId ?? bot.modelFabric?.providerId ?? null)
+      const restingModels = new Set<string>()
+      const addRestingFabric = (mf?: { providerId: string; modelId: string } | null) => {
+        if (!mf) { return }
+        if (mf.providerId && mf.modelId) {
+          restingModels.add(`${mf.providerId}/${mf.modelId}`)
+          if (mf.providerId === PELAGO_ROUTE_GROUP_PROVIDER_ID) {
+            restingModels.add(`group/${mf.modelId}`)
+          }
+        }
+        if (mf.modelId) { restingModels.add(mf.modelId) }
+      }
+      addRestingFabric(record?.modelFabric)
+      addRestingFabric(bot.modelFabric)
+      if (bot.launch?.model?.trim()) { restingModels.add(bot.launch.model.trim()) }
+      const savedSessionOptionModel = record?.options?.model?.trim()
+      const suppliedSelectionModel = params.selection?.model?.trim()
+      const suppliedOptionModel = params.options?.model?.trim()
+      const hasSavedExplicitOption = Boolean(
+        savedSessionOptionModel && (restingModels.size === 0 || !restingModels.has(savedSessionOptionModel))
+      )
+      const isUntouchedFreshCliBot = restingModels.size === 0 && !savedSessionOptionModel
+      // Desktop clients always send `params.selection` (often `{}` or echoing the session's resting model).
+      // Treat a model as an explicit user override if set via legacy `options.model`, persisted via `setOption`,
+      // or explicitly differing from a known resting default model.
+      const hasExplicitModelOverride = Boolean(
+        suppliedOptionModel ||
+          hasSavedExplicitOption ||
+          (suppliedSelectionModel && !isUntouchedFreshCliBot && !restingModels.has(suppliedSelectionModel))
+      )
       const blocks = params.body.blocks ?? []
       const textHint = blocks
         .filter((b): b is { type: 'text'; text: string } => b.type === 'text' && typeof b.text === 'string')
         .map((b) => b.text)
         .join('\n')
+      const hasSlashTierCmd = actsForOwner && /^\s*\/tier\b/i.test(textHint)
       const hasImages = blocks.some((b) => b.type === 'image-ref')
       const hasPdf = /\.pdf(?:\b|\s|$)/i.test(textHint)
       let routed: Awaited<ReturnType<typeof resolveTaskRouteForBot>> = null
@@ -57,15 +89,15 @@ export async function sendStructuredAgentSessionForClient(
         routed = await resolveTaskRouteForBot(context.runtime, bot, {
           taskKind: 'direct_chat',
           actsForOwner,
-          allowSlashTier: actsForOwner && !routedOptions?.model,
+          allowSlashTier: actsForOwner,
           requiresTools: true,
           stickyDefault: true,
           sameAgentOnly: true,
           activeAgent,
           activeProviderId,
-          textHint: actsForOwner && !routedOptions?.model ? textHint : undefined,
-          hasImages: actsForOwner && !routedOptions?.model ? hasImages : false,
-          hasPdf: actsForOwner && !routedOptions?.model ? hasPdf : false
+          textHint: actsForOwner && (!hasExplicitModelOverride || hasSlashTierCmd) ? textHint : undefined,
+          hasImages: actsForOwner && !hasExplicitModelOverride ? hasImages : false,
+          hasPdf: actsForOwner && !hasExplicitModelOverride ? hasPdf : false
         })
       } catch (err) {
         if (err instanceof PelagoPolicyRouteBlockedError) {
@@ -84,8 +116,20 @@ export async function sendStructuredAgentSessionForClient(
             fence
           )
         }
-        if (routed.turnModelId && (!routedOptions?.model || routed.budgetHardLocked || !actsForOwner)) {
-          routedOptions = { ...routedOptions, model: routed.turnModelId }
+        if (
+          routed.turnModelId &&
+          (!hasExplicitModelOverride ||
+            routed.routingHint.routingSource === 'user' ||
+            routed.budgetHardLocked ||
+            !actsForOwner)
+        ) {
+          // `captureStructuredExecutionOptions` ignores `options` whenever `selection !== undefined`,
+          // so write the routed model into `selection` when desktop clients supply `selection`.
+          if (routedSelection !== undefined) {
+            routedSelection = { ...routedSelection, model: routed.turnModelId }
+          } else {
+            routedOptions = { ...routedOptions, model: routed.turnModelId }
+          }
         }
       }
     }
@@ -94,6 +138,7 @@ export async function sendStructuredAgentSessionForClient(
   const result = await host.send(structuredCallerFor(context), {
     ...params,
     ...(routedOptions ? { options: routedOptions } : {}),
+    ...(routedSelection !== undefined ? { selection: routedSelection } : {}),
     body: { ...params.body, ...(typedBy ? { typedBy } : {}) },
     userSend: true,
     queuedImageCards: readsQueuedImageCards(context)

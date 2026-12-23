@@ -372,8 +372,20 @@ export function PelagoCredentialVaultForm({
             proxyPayload={proxyCheck.proxy} proxyReady={proxyState.proxyEnabled && proxyCheck.proxyValid}
             saving={saving} probe={probe} target={target}
             onProbeUrlChange={(nextUrl) => {
-              const isGqlUrl = proxyState.allowReadOnlyGraphql && /(?:^|\/)(?:graphql|gql)(?:\/v\d+)?\/?(?:[?#]|$)/i.test(nextUrl.trim())
-              setProbe((prev) => (isGqlUrl && prev.probeMethod === 'POST' && prev.probeBody ? { ...prev, probeUrl: nextUrl } : { probeUrl: nextUrl, probeMethod: 'GET' }))
+              const isGqlUrl =
+                proxyState.allowReadOnlyGraphql &&
+                /(?:^|\/)(?:graphql|gql)(?:\/v\d+)?\/?(?:[?#]|$)/i.test(nextUrl.trim())
+              setProbe((prev) =>
+                isGqlUrl
+                  ? {
+                      ...prev,
+                      probeUrl: nextUrl,
+                      probeMethod: 'POST',
+                      probeHeaders: { 'content-type': 'application/json', ...prev.probeHeaders },
+                      probeBody: prev.probeBody?.trim() || '{"query":"{ __typename }"}'
+                    }
+                  : { probeUrl: nextUrl, probeMethod: 'GET' }
+              )
             }}
           />
         }

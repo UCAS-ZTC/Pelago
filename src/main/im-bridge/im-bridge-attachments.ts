@@ -152,9 +152,6 @@ export function classifyAndValidateAttachmentBytes(input: {
   if (input.declaredKind === 'image') {
     return { ok: false, reason: 'Unsupported image format (only PNG/JPEG/GIF/WebP are supported).' }
   }
-  if (input.bytes.byteLength > IM_MAX_DOCUMENT_BYTES) {
-    return { ok: false, reason: 'Document exceeds 10 MB limit.' }
-  }
   const legacyOffice =
     detectLegacyOfficeFormat({ ext, mime: input.contentType ?? undefined, bytes: input.bytes }) ??
     detectLegacyOfficeFormat({ ext: rawExt })
@@ -163,6 +160,9 @@ export function classifyAndValidateAttachmentBytes(input: {
       ok: false,
       reason: formatLegacyOfficeConversionHint(base, legacyOffice, 'bilingual')
     }
+  }
+  if (input.bytes.byteLength > IM_MAX_DOCUMENT_BYTES) {
+    return { ok: false, reason: 'Document exceeds 10 MB limit.' }
   }
   if (isPdfHeader(input.bytes) || ext === '.pdf') {
     if (!isPdfHeader(input.bytes)) {
@@ -203,6 +203,16 @@ export async function ingestImInboundAttachments(input: {
   const staged: StagedImAttachment[] = []
   const warnings: string[] = []
   for (const att of input.attachments) {
+    const legacyPreCheck = detectLegacyOfficeFormat({
+      ext: extname(att.fileName || ''),
+      mime: att.mimeType ?? undefined
+    })
+    if (legacyPreCheck) {
+      warnings.push(
+        `${att.fileName || 'document'}: ${formatLegacyOfficeConversionHint(att.fileName || 'document', legacyPreCheck, 'bilingual')}`
+      )
+      continue
+    }
     const maxBytes = att.kind === 'image' ? IM_MAX_IMAGE_BYTES : IM_MAX_DOCUMENT_BYTES
     if (typeof att.fileSize === 'number' && att.fileSize > maxBytes) {
       warnings.push(`${att.fileName}: exceeds ${Math.round(maxBytes / (1024 * 1024))} MB limit`)

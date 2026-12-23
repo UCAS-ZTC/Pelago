@@ -57,43 +57,25 @@ export function ZtcSharedWebSearchProviderFields({
 
   useEffect(() => {
     mountedRef.current = true
-    return () => {
-      mountedRef.current = false
-    }
+    return () => { mountedRef.current = false }
   }, [])
 
   const loadConfig = useCallback(async () => {
-    if (!isLocalHost) {
-      setLoading(false)
-      setLoadError(null)
-      return
-    }
+    if (!isLocalHost) { setLoading(false); setLoadError(null); return }
     setLoading(true)
     setLoadError(null)
     try {
-      const snap = await callRuntimeRpc<PelagoWebSearchConfigSnapshot>(
-        ownBotHost().target,
-        'pelago.webSearch.getConfig',
-        {}
-      )
-      if (!mountedRef.current) {
-        return
-      }
+      const snap = await callRuntimeRpc<PelagoWebSearchConfigSnapshot>(ownBotHost().target, 'pelago.webSearch.getConfig', {})
+      if (!mountedRef.current) { return }
       setConfig(snap)
       setProviderDraft(snap.provider)
       setSearxngUrlDraft(snap.searxngBaseUrl ?? '')
     } catch (err) {
       if (mountedRef.current) {
-        setLoadError(
-          err instanceof Error
-            ? err.message
-            : t('pelago.webAccess.loadFailed', 'Could not load search engine configuration.')
-        )
+        setLoadError(err instanceof Error ? err.message : t('pelago.webAccess.loadFailed', 'Could not load search engine configuration.'))
       }
     } finally {
-      if (mountedRef.current) {
-        setLoading(false)
-      }
+      if (mountedRef.current) { setLoading(false) }
     }
   }, [isLocalHost, t])
 
@@ -178,15 +160,30 @@ export function ZtcSharedWebSearchProviderFields({
     if (!isApiProvider(providerDraft) || controlsLocked) { return }
     setSaving(true)
     try {
+      const clearingActive = config?.provider === providerDraft
       const next = await callRuntimeRpc<PelagoWebSearchConfigSnapshot>(
         ownBotHost().target,
         'pelago.webSearch.saveConfig',
-        { keyProvider: providerDraft, clearKey: true }
+        {
+          ...(clearingActive ? { provider: 'auto' as const } : {}),
+          keyProvider: providerDraft,
+          clearKey: true
+        }
       )
       if (!mountedRef.current) { return }
       setConfig(next)
+      if (clearingActive) {
+        setProviderDraft(next.provider)
+      }
       setApiKeyDraft('')
-      toast.success(t('pelago.webAccess.providerSaved', 'Search engine configuration saved'))
+      toast.success(
+        clearingActive
+          ? t(
+              'pelago.webAccess.keyClearedAutoFallback',
+              'API key cleared; active search provider switched back to Auto fallback.'
+            )
+          : t('pelago.webAccess.providerSaved', 'Search engine configuration saved')
+      )
     } catch (err) {
       toast.error(err instanceof Error ? err.message : t('pelago.webAccess.clearKeyFailed', 'Failed to clear search API key'))
     } finally {

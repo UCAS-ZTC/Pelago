@@ -154,6 +154,23 @@ export async function readDirectRegularTextFileWithBytes(
         throw new PathSandboxError(`Refusing read: "${displayPath}" changed during open.`)
       }
     }
+    // Detect true binary OLE2 Office/WPS files (or oversized legacy extensions) BEFORE checking `maxBytes`
+    // so oversized `.doc`/`.xls`/`.ppt`/`.wps` files surface the conversion guide while small HTML/TSV `.xls` ERP exports still read cleanly.
+    const legacyByExt = detectLegacyOfficeFormat({ ext: extname(targetPath) })
+    let legacyByMagic: ReturnType<typeof detectLegacyOfficeFormat> = null
+    if (stats.size >= 8n) {
+      const headBuf = Buffer.alloc(8)
+      const { bytesRead } = await handle.read(headBuf, 0, 8, 0)
+      if (bytesRead >= 8) {
+        legacyByMagic = detectLegacyOfficeFormat({ bytes: headBuf })
+      }
+    }
+    if (legacyByMagic) {
+      throw new Error(formatLegacyOfficeConversionHint(displayPath, legacyByExt ?? legacyByMagic, 'bilingual'))
+    }
+    if (legacyByExt && stats.size > BigInt(maxBytes)) {
+      throw new Error(formatLegacyOfficeConversionHint(displayPath, legacyByExt, 'bilingual'))
+    }
     const rawBytes = await readLocalFileBounded(handle, maxBytes, Number(stats.size))
     return { text: decodeDirectTextBuffer(rawBytes, targetPath, displayPath), rawBytes }
   } finally {

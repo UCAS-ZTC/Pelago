@@ -197,6 +197,14 @@ export function reconcileHonestFinopsSavings<
     return zeroSavings(summary, 'single_model_direct', meta)
   }
 
+  // Honest ledger rule: even with multiple tiers configured in the catalog, if 100% of calls
+  // in the reporting window landed in a single tier (zero real multi-tier split occurred),
+  // report honest single-tier/all-frontier status with 0% savings.
+  if (activeTierCount <= 1) {
+    const allFrontier = summary.byTier.every((b) => tierPricedCalls(b) === 0 || b.tier === 'frontier')
+    return zeroSavings(summary, allFrontier ? 'all_frontier' : 'single_model_direct', meta)
+  }
+
   const baseline = pickRealBaselineModel(healthy, policy)
   if (!baseline) {
     return zeroSavings(summary, 'single_model_direct', meta)

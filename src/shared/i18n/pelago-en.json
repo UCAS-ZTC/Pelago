@@ -2087,6 +2087,7 @@
       "openWebSource": "Open webpage",
       "webSourceBadge": "Web snapshot",
       "webSnapshotUnverified": "Web snapshot · Unverified",
+      "inspectSnapshot": "Inspect snapshot",
       "webVerifiedBadge": "Verified web evidence",
       "webSnapshotHint": "Archived webpage snapshot (0 claims verified yet). Run grounded verification on this artifact to check key numbers and highlight verbatim passages.",
       "visionOcrBadge": "Vision OCR",
@@ -2756,6 +2757,7 @@
         }
       },
       "pipelines": {
+        "workspaceGroundedNote": "Note: A real local workspace is linked to this workflow. Inspect key workspace files (such as README, project manifest, or recent source layout) before writing your summary so every finding is grounded in actual project files.",
         "mediaBriefing": {
           "name": "Daily Editorial & Growth Briefing",
           "desc": "Chief Editor compiles today’s publishing priorities, content risks, and top 3 actions onto Briefing.",
@@ -2833,6 +2835,7 @@
         "briefingBtn": "Enable 09:00 briefing",
         "briefingArmedBtn": "Enabled (09:00)",
         "briefingArmedToast": "Enabled daily 09:00 desktop morning briefing (with automatic wake catch-up).",
+        "briefingArmedToastTime": "Enabled daily {{time}} desktop morning briefing (with automatic wake catch-up).",
         "goHomeBtn": "Go to Briefing",
         "descNoPipelines": "Your departments and team are ready. Enable automatic daily morning briefings or jump straight to Home Briefing.",
         "briefingArmedBtnTime": "Enabled ({{time}})"
@@ -4653,6 +4656,7 @@
       "searxngUrlHint": "JSON format must be enabled in your SearXNG settings. Localhost/LAN instances are allowed for owner configuration.",
       "saveProvider": "Save search engine",
       "providerSaved": "Search engine configuration saved",
+      "keyClearedAutoFallback": "API key cleared; active search provider switched back to Auto fallback.",
       "testSearch": "Test connectivity",
       "testingSearch": "Testing…",
       "testOk": "Connected via {{provider}} ({{count}} result(s) in {{ms}}ms)",
@@ -4691,7 +4695,9 @@
       "openFailed": "Could not open the controlled browser login window.",
       "openedToast": "Controlled browser opened in an isolated login profile. Close it after signing in.",
       "clearFailed": "Could not clear controlled browser session.",
-      "clearedToast": "Cleared isolated controlled browser session ({{count}} site(s))."
+      "clearedToast": "Cleared isolated controlled browser session ({{count}} site(s)).",
+      "chatTakeoverCaptcha": "Human verification detected — manual sign-in required in isolated browser",
+      "chatTakeoverLogin": "Sign-in required — complete login manually in isolated browser"
     }
   },
   "crashReport": {

@@ -33,6 +33,7 @@ export class ImBridgeBriefingScheduler {
   private pendingResync = false
   private syncGen = 0
   private stateLoaded = false
+  private hydratePromise: Promise<void> | null = null
   private activeConfig: ImBridgeConfigFile | null = null
   private readonly deliveredDateByChannel = new Map<ImBridgeChannelId, string>()
   private readonly deliveredWeekByChannel = new Map<ImBridgeChannelId, string>()
@@ -56,43 +57,24 @@ export class ImBridgeBriefingScheduler {
   sync(config: ImBridgeConfigFile): void {
     this.syncGen += 1
     this.activeConfig = config
-    if (this.disposed) {
-      return
-    }
+    if (this.disposed) { return }
     this.clearTimer()
     const targets = subscribedBriefingChannels(config)
     // Config or transport reconcile supersedes any pre-reconcile failure backoff.
     this.retryStateByChannel.clear()
-    if (targets.length === 0) {
-      return
-    }
+    if (targets.length === 0) { return }
     const now = this.currentTime()
-    const needsCatchup = targets.some((t) => this.isTargetDueNow(t.channel, t.briefingTime, now))
-    if (needsCatchup) {
-      if (this.running) {
-        this.pendingResync = true
-      } else {
-        void this.tick()
-      }
-    } else if (!this.running) {
-      this.armNextTimer()
-    }
+    if (targets.some((t) => this.isTargetDueNow(t.channel, t.briefingTime, now))) {
+      if (this.running) { this.pendingResync = true } else { void this.tick() }
+    } else if (!this.running) { this.armNextTimer() }
   }
 
   notifyHostWake(): void {
-    if (this.disposed || !this.activeConfig) {
-      return
-    }
-    if (subscribedBriefingChannels(this.activeConfig).length === 0) {
-      this.clearTimer()
-      return
-    }
+    if (this.disposed || !this.activeConfig) { return }
+    if (subscribedBriefingChannels(this.activeConfig).length === 0) { this.clearTimer(); return }
     // Wake immediately attempts catchup without waiting for a prior pre-sleep retry backoff.
     this.retryStateByChannel.clear()
-    if (this.running) {
-      this.pendingResync = true
-      return
-    }
+    if (this.running) { this.pendingResync = true; return }
     void this.tick()
   }
 
@@ -219,18 +201,19 @@ export class ImBridgeBriefingScheduler {
     this.timer.unref()
   }
 
-  private async hydrateDeliveredState(): Promise<void> {
-    if (this.stateLoaded) {
-      return
-    }
-    if (this.deps.dateStore) {
-      await this.deps.dateStore.load(this.deliveredDateByChannel)
-      await this.deps.dateStore.loadWeekly?.(this.deliveredWeekByChannel)
-      this.stateLoaded = true
-      return
-    }
-    await loadDeliveredBriefingDates(this.deps.stateFilePath, this.deliveredDateByChannel)
-    this.stateLoaded = true
+  private hydrateDeliveredState(): Promise<void> {
+    if (this.stateLoaded) { return Promise.resolve() }
+    if (this.hydratePromise) { return this.hydratePromise }
+    this.hydratePromise = (async () => {
+      try {
+        if (this.deps.dateStore) {
+          await this.deps.dateStore.load(this.deliveredDateByChannel)
+          await this.deps.dateStore.loadWeekly?.(this.deliveredWeekByChannel)
+        } else { await loadDeliveredBriefingDates(this.deps.stateFilePath, this.deliveredDateByChannel) }
+        this.stateLoaded = true
+      } finally { this.hydratePromise = null }
+    })()
+    return this.hydratePromise
   }
 
   private persistDeliveredState(): Promise<void> {

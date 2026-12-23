@@ -44,6 +44,8 @@ export type StructuredSessionTurn = {
   admitted?: () => void
   /** A person's text relayed by the host, so recovery keeps it as theirs. */
   personsMessage?: true
+  /** Optional per-turn execution options (e.g. auto-routed model override for IM Bridge direct chat). */
+  options?: Readonly<Record<string, string>>
 }
 
 export type StructuredSessionTurnSend = {
@@ -151,7 +153,8 @@ async function sendStructuredSessionTurn(
     clientOperationId: turn.operationId,
     expectedRuntimeFence: turn.expectedRuntimeFence,
     body: turn.body,
-    delivery: turn.delivery === 'queue' ? 'queue-if-active' : undefined
+    delivery: turn.delivery === 'queue' ? 'queue-if-active' : undefined,
+    ...(turn.options ? { options: turn.options } : {})
   })
   const result = await send.host.send(
     { callerKey: send.callerKey },

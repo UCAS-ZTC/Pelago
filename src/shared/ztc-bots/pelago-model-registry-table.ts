@@ -3,6 +3,7 @@
 // explicit model families & separator-anchored tokens before generic `*mini*` / `*max*` / `*o3*` rules.
 import {
   BUILTIN_HEURISTIC_RULES_EXTRA,
+  BUILTIN_LOCAL_VISION_RULES,
   type BuiltinModelRule
 } from './pelago-model-registry-table-extra'
 
@@ -19,6 +20,7 @@ export const BUILTIN_EXACT_RULES: Readonly<Record<string, Omit<BuiltinModelRule,
 }
 
 export const BUILTIN_HEURISTIC_RULES: readonly BuiltinModelRule[] = [
+  ...BUILTIN_LOCAL_VISION_RULES,
   // Local / free runtimes
   {
     pattern: '*::ollama/*',

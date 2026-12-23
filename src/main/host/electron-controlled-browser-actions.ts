@@ -42,11 +42,15 @@ export async function executeControlledBrowserActionOnPage(
     return { ok: false, error: 'Controlled browser page was closed; call browser_open(url) to reopen.' }
   }
   page.blockedMainError = null
+  page.acceptingPopup = false
+  page.pendingPopupUrl = null
+  page.blockedPopupNotice = null
   page.lastUsedAt = Date.now()
   applyPageRequestGuard(page, request)
   const deadline = Date.now() + (request.kind === 'open' ? NAV_TIMEOUT_MS : ACTION_TIMEOUT_MS)
 
   if (request.kind === 'open') {
+    page.blockedAssetHosts.clear()
     const parsed = assertControlledBrowserUrlSyntactic(request.url, {
       domainPolicy: request.domainPolicy,
       enforceDomainPolicy: true,
@@ -167,24 +171,65 @@ export async function executeControlledBrowserActionOnPage(
           clearFirst: request.clearFirst !== false,
           pinned: request.pinnedTarget
         })
-  const actionRes = await runControlledBrowserIsolatedScript<RawActionResult>(page, script, deadline, request.signal)
-  if (!actionRes.ok) {
-    const suffix = actionRes.captchaBlocked ? ` ${OWNER_LOGIN_ADVISORY}` : ''
-    return { ok: false, error: `${actionRes.error ?? 'Browser action failed.'}${suffix}`, currentUrl: liveUrl }
+  const followPendingPopup = async (): Promise<string> => {
+    if (page.blockedMainError) {
+      page.pendingPopupUrl = null
+      return ''
+    }
+    if (page.pendingPopupUrl) {
+      const popupTarget = page.pendingPopupUrl
+      page.pendingPopupUrl = null
+      page.blockedAssetHosts.clear()
+      await waitForControlledBrowserLoad(page, popupTarget, deadline, request.signal)
+      let safeLabel = popupTarget.split(/[?#]/, 1)[0] ?? popupTarget
+      try {
+        const u = new URL(popupTarget)
+        safeLabel = `${u.origin}${u.pathname}`
+      } catch {
+        // Keep query-stripped fallback.
+      }
+      return ` (followed new-tab/popup link to ${safeLabel})`
+    }
+    if (page.blockedPopupNotice) {
+      const notice = ` (${page.blockedPopupNotice})`
+      page.blockedPopupNotice = null
+      return notice
+    }
+    return ''
   }
-  if (!page.win.isDestroyed() && page.win.webContents.isLoadingMainFrame()) {
-    await waitForControlledBrowserLoad(page, null, deadline, request.signal).catch(() => undefined)
+
+  let actionRes: RawActionResult
+  let popupNote = ''
+  page.acceptingPopup = true
+  try {
+    actionRes = await runControlledBrowserIsolatedScript<RawActionResult>(page, script, deadline, request.signal)
+    if (!actionRes.ok) {
+      const suffix = actionRes.captchaBlocked ? ` ${OWNER_LOGIN_ADVISORY}` : ''
+      return { ok: false, error: `${actionRes.error ?? 'Browser action failed.'}${suffix}`, currentUrl: liveUrl }
+    }
+    popupNote = await followPendingPopup()
+    if (!popupNote && !page.win.isDestroyed() && page.win.webContents.isLoadingMainFrame()) {
+      await waitForControlledBrowserLoad(page, null, deadline, request.signal).catch(() => undefined)
+    }
+    const waitMs = Math.max(
+      150,
+      Math.min(4_000, request.waitMs ?? (request.kind === 'click' || request.submit ? 700 : 250))
+    )
+    await sleepRenderAbortable(waitMs, deadline, request.signal)
+    if (!popupNote && (page.pendingPopupUrl || page.blockedPopupNotice)) {
+      popupNote = await followPendingPopup()
+      if (popupNote.includes('followed new-tab/popup')) {
+        await sleepRenderAbortable(250, deadline, request.signal)
+      }
+    }
+  } finally {
+    page.acceptingPopup = false
   }
-  const waitMs = Math.max(
-    150,
-    Math.min(4_000, request.waitMs ?? (request.kind === 'click' || request.submit ? 700 : 250))
-  )
-  await sleepRenderAbortable(waitMs, deadline, request.signal)
   const label = sanitizeControlledBrowserSingleLine(actionRes.elementLabel ?? preview?.label ?? ref, 120)
   const note =
     request.kind === 'click'
-      ? `Clicked [${ref}] "${label}"`
-      : `Updated [${ref}] "${label}"${request.submit ? ' and submitted' : ''}`
+      ? `Clicked [${ref}] "${label}"${popupNote}`
+      : `Updated [${ref}] "${label}"${request.submit ? ' and submitted' : ''}${popupNote}`
   const snap = await captureControlledBrowserSnapshot(page, request, deadline, { actionNote: note })
   return snap.ok ? { ...snap, elementLabel: label } : snap
 }

@@ -11,7 +11,7 @@ import {
   buildOcrPromptMessage,
   buildPdfVisionOcrCacheKey,
   detectScannedPdfPageNumbers,
-  getCachedPdfVisionOcr,
+  getCachedPdfVisionOcrPages,
   parseBatchedOcrResponse,
   sanitizeOcrPageText,
   SCANNED_PAGE_MIN_NON_WS_CHARS,
@@ -93,7 +93,13 @@ async function runOcrBatchWithFailover(args: {
     } catch (err) {
       if (ctx.signal?.aborted) { throw err }
       lastErr = scrubDirectToolText(err instanceof Error ? err.message : String(err), secrets)
-      if (VISION_UNSUPPORTED_ERR_RE.test(lastErr) && idx + 1 < candidates.length) {
+      if (
+        (VISION_UNSUPPORTED_ERR_RE.test(lastErr) ||
+          /\b(?:429|500|502|503|504|rate[\s_-]?limit|overloaded|timeout|timed out|ECONNRESET|ETIMEDOUT)\b/i.test(
+            lastErr
+          )) &&
+        idx + 1 < candidates.length
+      ) {
         idx += 1
         continue
       }
@@ -144,20 +150,29 @@ export async function ocrScannedPdfPages(args: {
   const cacheKey = ctx.sessionId
     ? buildPdfVisionOcrCacheKey({
         data: args.data,
-        targetPages,
         sessionId: ctx.sessionId,
         botId: ctx.botId,
         candidateLabels: candidates.map((c) => c.label),
         secrets
       })
     : null
-  const cached = cacheKey ? getCachedPdfVisionOcr(cacheKey) : null
-  if (cached) {
-    return { ok: true, ...cached, truncatedByCap: skippedScannedCount > 0, skippedScannedCount }
+  const cacheLookup = cacheKey
+    ? getCachedPdfVisionOcrPages(cacheKey, targetPages)
+    : { modelLabel: '', hitByPage: new Map<number, string>(), modelByPage: new Map<number, string>(), missingPages: [...targetPages] }
+  if (cacheLookup.missingPages.length === 0 && cacheLookup.hitByPage.size > 0) {
+    const ocrPages = [...cacheLookup.hitByPage.keys()].toSorted((a, b) => a - b)
+    return {
+      ok: true,
+      textByPage: cacheLookup.hitByPage,
+      modelLabel: cacheLookup.modelLabel || candidates[0]!.label,
+      ocrPages,
+      truncatedByCap: skippedScannedCount > 0,
+      skippedScannedCount
+    }
   }
   const rasterized = await (ctx.rasterizer ?? rasterizePdfPages)({
     data: args.data,
-    pageNumbers: targetPages,
+    pageNumbers: cacheLookup.missingPages,
     signal: ctx.signal
   })
   if (!rasterized.ok || rasterized.pages.length === 0) {
@@ -165,8 +180,21 @@ export async function ocrScannedPdfPages(args: {
   }
 
   let activeCandidateIdx = 0
-  let usedModelLabel = candidates[0]!.label
-  const textByPage = new Map<number, string>()
+  let usedModelLabel = cacheLookup.modelLabel || candidates[0]!.label
+  const textByPage = new Map<number, string>(cacheLookup.hitByPage)
+  const modelByPage = new Map<number, string>(cacheLookup.modelByPage)
+  const persistIncremental = (pageNum: number, cleaned: string, modelLabel: string) => {
+    textByPage.set(pageNum, cleaned)
+    modelByPage.set(pageNum, modelLabel)
+    if (cacheKey) {
+      setCachedPdfVisionOcr(cacheKey, {
+        modelLabel,
+        textByPage: new Map([[pageNum, cleaned]]),
+        modelByPage: new Map([[pageNum, modelLabel]]),
+        ocrPages: [pageNum]
+      })
+    }
+  }
 
   for (let i = 0; i < rasterized.pages.length; i += OCR_PAGES_PER_BATCH) {
     const batch = rasterized.pages.slice(i, i + OCR_PAGES_PER_BATCH)
@@ -179,7 +207,7 @@ export async function ocrScannedPdfPages(args: {
       const rawPageText = parsedBatch.get(page.pageNumber)
       if (rawPageText) {
         const cleaned = sanitizeOcrPageText(rawPageText, secrets)
-        if (cleaned) { textByPage.set(page.pageNumber, cleaned) }
+        if (cleaned) { persistIncremental(page.pageNumber, cleaned, batchRes.modelLabel) }
         continue
       }
       // If a multi-page batch omitted a page marker or page body, retry that single page individually.
@@ -190,15 +218,14 @@ export async function ocrScannedPdfPages(args: {
         usedModelLabel = singleRes.modelLabel
         const singleParsed = parseBatchedOcrResponse(singleRes.text, [page.pageNumber], singleRes.nonce)
         const cleaned = sanitizeOcrPageText(singleParsed.get(page.pageNumber) ?? '', secrets)
-        if (cleaned) { textByPage.set(page.pageNumber, cleaned) }
+        if (cleaned) { persistIncremental(page.pageNumber, cleaned, singleRes.modelLabel) }
       }
     }
   }
   const ocrPages = [...textByPage.keys()].toSorted((a, b) => a - b)
-  if (cacheKey && ocrPages.length > 0) {
-    setCachedPdfVisionOcr(cacheKey, { modelLabel: usedModelLabel, textByPage, ocrPages })
-  }
-  return { ok: true, textByPage, modelLabel: usedModelLabel, ocrPages, truncatedByCap: skippedScannedCount > 0, skippedScannedCount }
+  const uniqueModels = [...new Set(ocrPages.map((p) => modelByPage.get(p)).filter((m): m is string => Boolean(m)))]
+  const finalModelLabel = uniqueModels.length > 0 ? uniqueModels.join(', ') : usedModelLabel
+  return { ok: true, textByPage, modelLabel: finalModelLabel, ocrPages, truncatedByCap: skippedScannedCount > 0, skippedScannedCount }
 }
 
 /** Applies Vision OCR fallback onto scanned pages of an extracted PDF and merges text + exact line ranges. */

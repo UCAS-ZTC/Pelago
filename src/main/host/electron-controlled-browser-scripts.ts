@@ -1,12 +1,13 @@
-// Isolated-world semantic DOM snapshot script & output formatter for Controlled Browser (R2-2).
+// Isolated-world DOM semantic snapshot builder and sanitized output formatter for Controlled Browser (R2-2).
 import {
   detectControlledBrowserChallenge,
-  isCaptchaLikeElementDescriptor,
   OWNER_LOGIN_ADVISORY,
   sanitizeControlledBrowserMultiline,
   sanitizeControlledBrowserSingleLine
 } from '../pelago-direct/pelago-direct-browser-guard'
-import type { ControlledBrowserElementPreview } from '../pelago-direct/pelago-direct-browser-port'
+import { SHARED_CONTROLLED_BROWSER_DOM_HELPERS_JS } from './electron-controlled-browser-dom-helpers'
+
+export { SHARED_CONTROLLED_BROWSER_DOM_HELPERS_JS }
 
 export const CONTROLLED_BROWSER_ISOLATED_WORLD_ID = 998
 const MAX_INTERACTIVE_REFS = 160
@@ -14,11 +15,19 @@ const DEFAULT_SNAPSHOT_MAX_CHARS = 12_000
 const MAX_DOM_WALK_DEPTH = 64
 const MAX_DOM_WALK_NODES = 8_000
 
-export type RawBrowserElementEntry = ControlledBrowserElementPreview & {
+export type RawDomSnapshotElement = {
+  ref: string
+  tag: string
+  role: string
+  label: string
+  inputType?: string
+  href?: string
   valuePreview?: string
   checked?: boolean
   disabled?: boolean
   options?: string[]
+  isCaptchaLike?: boolean
+  isPassword?: boolean
 }
 
 export type RawDomSnapshotResult = {
@@ -26,79 +35,15 @@ export type RawDomSnapshotResult = {
   scrollY: number
   scrollHeight: number
   viewportHeight: number
-  elements: RawBrowserElementEntry[]
+  elements: RawDomSnapshotElement[]
   contentText: string
   iframeSrcs: string[]
   captchaMarkers: string[]
   loginWallDetected: boolean
+  crossOriginIframes?: number
 }
 
-export const SHARED_CONTROLLED_BROWSER_DOM_HELPERS_JS = `
-  const clean = (s, max) => String(s || '').replace(/[\\u200B-\\u200F\\u202A-\\u202E\\u2066-\\u2069\\r\\n\\t]+/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, max);
-  const isVisible = (el) => {
-    if (!el || el.nodeType !== 1) return false;
-    if (el.hidden || el.hasAttribute('hidden') || el.getAttribute('aria-hidden') === 'true') return false;
-    const st = window.getComputedStyle(el);
-    if (!st || st.display === 'none' || st.visibility === 'hidden' || st.opacity === '0') return false;
-    const rect = el.getBoundingClientRect();
-    return rect.width > 0.5 && rect.height > 0.5;
-  };
-  const isPasswordControl = (el) => {
-    if (!el || el.nodeType !== 1) return false;
-    const tag = el.tagName.toLowerCase();
-    if (tag === 'input') {
-      const t = String(el.type || el.getAttribute('type') || '').toLowerCase();
-      if (t === 'password') return true;
-      const ac = String(el.getAttribute('autocomplete') || '').toLowerCase();
-      if (ac.includes('password')) return true;
-    }
-    const sec = window.getComputedStyle(el)?.getPropertyValue('-webkit-text-security') || '';
-    return Boolean(sec && sec !== 'none');
-  };
-  const CAPTCHA_RE = /(?:recaptcha|hcaptcha|cf-turnstile|turnstile|geetest|arkose|funcaptcha|datadome|perimeterx|aws-waf|captcha|verify\\s+you\\s+are\\s+human|i['’]?m\\s+not\\s+a\\s+robot|滑块验证|人机验证|图形验证码|安全验证|验证码)/i;
-  const labelFor = (el) => {
-    const aria = el.getAttribute('aria-label');
-    if (aria && aria.trim()) return clean(aria, 100);
-    const labelledBy = el.getAttribute('aria-labelledby');
-    if (labelledBy) {
-      const parts = labelledBy.split(/\\s+/).map((id) => document.getElementById(id)?.innerText || '').join(' ');
-      if (parts.trim()) return clean(parts, 100);
-    }
-    if (el.id) {
-      try {
-        const lbl = document.querySelector('label[for="' + CSS.escape(el.id) + '"]');
-        if (lbl && lbl.innerText) return clean(lbl.innerText, 100);
-      } catch {}
-    }
-    const wrapLabel = el.closest('label');
-    if (wrapLabel && wrapLabel.innerText) return clean(wrapLabel.innerText, 100);
-    const ph = el.getAttribute('placeholder');
-    if (ph && ph.trim()) return clean(ph, 100);
-    const title = el.getAttribute('title');
-    if (title && title.trim()) return clean(title, 100);
-    const txt = el.innerText || el.textContent || '';
-    if (txt.trim()) return clean(txt, 100);
-    const tag = el.tagName.toLowerCase();
-    const inputType = tag === 'input' ? String(el.type || el.getAttribute('type') || 'text').toLowerCase() : '';
-    if (tag === 'input' && (inputType === 'button' || inputType === 'submit' || inputType === 'reset') && typeof el.value === 'string' && el.value.trim()) {
-      return clean(el.value, 80);
-    }
-    const name = el.getAttribute('name');
-    return name ? clean(name, 80) : tag;
-  };
-  const elementMetaForCaptcha = (el, label) => {
-    const cls = el.getAttribute('class') || '';
-    const tag = el.tagName.toLowerCase();
-    const btnVal = tag === 'input' && ['button', 'submit', 'reset'].includes(String(el.type || '').toLowerCase()) ? String(el.value || '') : '';
-    return [el.id || '', cls, el.getAttribute('name') || '', el.getAttribute('title') || '', el.getAttribute('aria-label') || '', el.getAttribute('placeholder') || '', btnVal, label || ''].join(' ');
-  };
-  const hasLivePageCaptcha = () => {
-    const sel = '.g-recaptcha, iframe[src*="recaptcha"], .h-captcha, iframe[src*="hcaptcha"], .cf-turnstile, iframe[src*="turnstile"], [class*="geetest"], [id*="geetest"], [data-sitekey]';
-    return Boolean(document.querySelector(sel));
-  };
-`
-
-/** Isolated-world script extracting semantic DOM tree, tables, refs (`e1`..`eN`) & CAPTCHA/login signals. */
+/** Isolated-world script extracting semantic DOM tree (incl. open Shadow DOM + same-origin iframes), tables, refs & CAPTCHA signals. */
 export function buildControlledBrowserSnapshotScript(maxChars = DEFAULT_SNAPSHOT_MAX_CHARS): string {
   const finiteMax = Number.isFinite(maxChars) ? maxChars : DEFAULT_SNAPSHOT_MAX_CHARS
   const safeMax = Math.max(1_500, Math.min(28_000, Math.floor(finiteMax)))
@@ -106,6 +51,7 @@ export function buildControlledBrowserSnapshotScript(maxChars = DEFAULT_SNAPSHOT
     const refMap = new Map();
     globalThis.__pelagoRefMap = refMap;
     ${SHARED_CONTROLLED_BROWSER_DOM_HELPERS_JS}
+    const { roots, crossOriginIframes } = collectAccessibleRoots();
     const captchaMarkerSelectors = [
       ['.g-recaptcha, iframe[src*="recaptcha"]', 'reCAPTCHA'],
       ['.h-captcha, iframe[src*="hcaptcha"]', 'hCaptcha'],
@@ -114,54 +60,67 @@ export function buildControlledBrowserSnapshotScript(maxChars = DEFAULT_SNAPSHOT
       ['[data-sitekey]', 'CAPTCHA sitekey widget']
     ];
     const captchaMarkers = [];
-    for (const [sel, name] of captchaMarkerSelectors) {
-      if (document.querySelector(sel)) captchaMarkers.push(name);
+    const iframeSrcSet = new Set();
+    for (const root of roots) {
+      for (const [sel, name] of captchaMarkerSelectors) {
+        try {
+          if (!captchaMarkers.includes(name) && root.querySelector(sel)) captchaMarkers.push(name);
+        } catch {}
+      }
+      try {
+        for (const f of root.querySelectorAll('iframe[src]')) {
+          const s = String(f.getAttribute('src') || '').slice(0, 300);
+          if (s && iframeSrcSet.size < 120) iframeSrcSet.add(s);
+        }
+      } catch {}
     }
-    const iframeSrcs = Array.from(document.querySelectorAll('iframe[src]'))
-      .map((f) => String(f.getAttribute('src') || '').slice(0, 300))
-      .filter(Boolean)
-      .slice(0, 120);
+    const iframeSrcs = Array.from(iframeSrcSet);
 
     const interactiveSel = 'a[href], button, input:not([type="hidden"]), textarea, select, summary, [contenteditable="true"], [contenteditable=""], [contenteditable="plaintext-only"], [role="button"], [role="link"], [role="tab"], [role="menuitem"], [role="checkbox"], [role="radio"], [role="switch"], [role="textbox"], [role="combobox"], [role="option"]';
     const elements = [];
     let hasVisiblePassword = false;
     const seenEls = new Set();
-    for (const el of document.querySelectorAll(interactiveSel)) {
-      if (elements.length >= ${MAX_INTERACTIVE_REFS}) break;
-      if (seenEls.has(el) || !isVisible(el)) continue;
-      seenEls.add(el);
-      const tag = el.tagName.toLowerCase();
-      const isPwd = isPasswordControl(el);
-      const inputType = tag === 'input' ? String(el.type || el.getAttribute('type') || 'text').toLowerCase() : undefined;
-      if (isPwd) hasVisiblePassword = true;
-      const role = el.getAttribute('role') || (tag === 'a' ? 'link' : tag === 'button' ? 'button' : tag === 'select' ? 'combobox' : tag === 'textarea' ? 'textbox' : inputType || tag);
-      const label = labelFor(el);
-      const ref = 'e' + (elements.length + 1);
-      refMap.set(ref, el);
-      const entry = { ref, tag, role, label };
-      if (inputType) entry.inputType = inputType;
-      if (isPwd) entry.isPassword = true;
-      if (el.disabled || el.getAttribute('aria-disabled') === 'true') entry.disabled = true;
-      if (tag === 'a') {
-        const href = el.getAttribute('href') || '';
-        if (href && !/^javascript:/i.test(href.trim())) entry.href = clean(href, 180);
-      }
-      if (tag === 'input' && (inputType === 'checkbox' || inputType === 'radio')) {
-        entry.checked = Boolean(el.checked);
-      } else if (tag === 'input' || tag === 'textarea') {
-        if (isPwd) {
-          if (el.value) entry.valuePreview = '[PASSWORD_SET]';
-        } else if (inputType !== 'button' && inputType !== 'submit' && inputType !== 'reset' && typeof el.value === 'string' && el.value.trim()) {
-          entry.valuePreview = clean(el.value, 80);
+    for (const root of roots) {
+      let found = [];
+      try { found = root.querySelectorAll(interactiveSel); } catch { continue; }
+      for (const el of found) {
+        if (elements.length >= ${MAX_INTERACTIVE_REFS}) break;
+        if (seenEls.has(el) || !isVisible(el)) continue;
+        seenEls.add(el);
+        const tag = el.tagName.toLowerCase();
+        const isPwd = isPasswordControl(el);
+        const inputType = tag === 'input' ? String(el.type || el.getAttribute('type') || 'text').toLowerCase() : undefined;
+        if (isPwd) hasVisiblePassword = true;
+        const role = el.getAttribute('role') || (tag === 'a' ? 'link' : tag === 'button' ? 'button' : tag === 'select' ? 'combobox' : tag === 'textarea' ? 'textbox' : inputType || tag);
+        const label = labelFor(el);
+        const ref = 'e' + (elements.length + 1);
+        refMap.set(ref, el);
+        const entry = { ref, tag, role, label };
+        if (inputType) entry.inputType = inputType;
+        if (isPwd) entry.isPassword = true;
+        if (el.disabled || el.getAttribute('aria-disabled') === 'true') entry.disabled = true;
+        if (tag === 'a') {
+          const href = el.getAttribute('href') || '';
+          if (href && !/^javascript:/i.test(href.trim())) entry.href = clean(href, 180);
         }
-      } else if (tag === 'select') {
-        const opts = Array.from(el.options || []).filter((o) => !o.disabled).slice(0, 20).map((o) => clean(o.text || o.value, 50));
-        if (opts.length) entry.options = opts;
-        const selOpt = el.selectedOptions && el.selectedOptions[0];
-        if (selOpt) entry.valuePreview = clean(selOpt.text || selOpt.value, 60);
+        if (tag === 'input' && (inputType === 'checkbox' || inputType === 'radio')) {
+          entry.checked = Boolean(el.checked);
+        } else if (tag === 'input' || tag === 'textarea') {
+          if (isPwd) {
+            if (el.value) entry.valuePreview = '[PASSWORD_SET]';
+          } else if (inputType !== 'button' && inputType !== 'submit' && inputType !== 'reset' && typeof el.value === 'string' && el.value.trim()) {
+            entry.valuePreview = clean(el.value, 80);
+          }
+        } else if (tag === 'select') {
+          const opts = Array.from(el.options || []).filter((o) => !o.disabled).slice(0, 20).map((o) => clean(o.text || o.value, 50));
+          if (opts.length) entry.options = opts;
+          const selOpt = el.selectedOptions && el.selectedOptions[0];
+          if (selOpt) entry.valuePreview = clean(selOpt.text || selOpt.value, 60);
+        }
+        if (CAPTCHA_RE.test(elementMetaForCaptcha(el, label))) entry.isCaptchaLike = true;
+        elements.push(entry);
       }
-      if (CAPTCHA_RE.test(elementMetaForCaptcha(el, label))) entry.isCaptchaLike = true;
-      elements.push(entry);
+      if (elements.length >= ${MAX_INTERACTIVE_REFS}) break;
     }
 
     const lines = [];
@@ -175,13 +134,24 @@ export function buildControlledBrowserSnapshotScript(maxChars = DEFAULT_SNAPSHOT
       used += clipped.length + 1;
     };
     const skipTags = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'SVG', 'TEMPLATE', 'HEAD']);
-    const blockTags = new Set(['DIV', 'SECTION', 'ARTICLE', 'MAIN', 'HEADER', 'FOOTER', 'NAV', 'ASIDE', 'TABLE', 'UL', 'OL', 'P', 'FORM', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'LI', 'TR']);
+    const blockTags = new Set(['DIV', 'SECTION', 'ARTICLE', 'MAIN', 'HEADER', 'FOOTER', 'NAV', 'ASIDE', 'TABLE', 'UL', 'OL', 'P', 'FORM', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'LI', 'TR', 'IFRAME']);
+    const walkedBodies = new Set();
     const stack = document.body ? [[document.body, 0]] : [];
     while (stack.length > 0 && used < ${safeMax} && visited < ${MAX_DOM_WALK_NODES}) {
       const [node, depth] = stack.pop();
       visited += 1;
       if (!node || node.nodeType !== 1 || depth > ${MAX_DOM_WALK_DEPTH}) continue;
       if (skipTags.has(node.tagName) || !isVisible(node)) continue;
+      if (node.tagName === 'IFRAME') {
+        try {
+          const fBody = node.contentDocument && node.contentDocument.body;
+          if (fBody && !walkedBodies.has(fBody)) {
+            walkedBodies.add(fBody);
+            stack.push([fBody, depth + 1]);
+          }
+        } catch {}
+        continue;
+      }
       if (node.tagName === 'TABLE') {
         const rows = Array.from(node.querySelectorAll('tr')).slice(0, 80);
         for (const row of rows) {
@@ -202,14 +172,16 @@ export function buildControlledBrowserSnapshotScript(maxChars = DEFAULT_SNAPSHOT
         if (txt) pushLine('- ' + txt);
         continue;
       }
+      const shadowChildren = node.shadowRoot ? Array.from(node.shadowRoot.children) : [];
       const children = Array.from(node.children);
-      if (!children.some((c) => blockTags.has(c.tagName))) {
+      const allChildren = shadowChildren.length > 0 ? shadowChildren.concat(children) : children;
+      if (!allChildren.some((c) => blockTags.has(c.tagName) || Boolean(c.shadowRoot))) {
         const txt = clean(node.innerText || '', 400);
         if (txt) pushLine(txt);
         continue;
       }
-      for (let i = children.length - 1; i >= 0; i -= 1) {
-        stack.push([children[i], depth + 1]);
+      for (let i = allChildren.length - 1; i >= 0; i -= 1) {
+        stack.push([allChildren[i], depth + 1]);
       }
     }
     let contentText = lines.join('\\n');
@@ -227,7 +199,8 @@ export function buildControlledBrowserSnapshotScript(maxChars = DEFAULT_SNAPSHOT
       contentText,
       iframeSrcs,
       captchaMarkers,
-      loginWallDetected
+      loginWallDetected,
+      crossOriginIframes
     };
   })()`
 }
@@ -242,6 +215,7 @@ export function formatControlledBrowserSnapshot(input: {
   fallbackTitle: string
   raw: RawDomSnapshotResult
   subtreeFrameUrls?: readonly string[]
+  blockedAssetHosts?: readonly string[]
   actionNote?: string
 }): { text: string; challengeDetected: boolean; loginWallDetected: boolean } {
   const title = sanitizeControlledBrowserSingleLine(input.raw.title || input.fallbackTitle || '(untitled)', 200)
@@ -258,44 +232,48 @@ export function formatControlledBrowserSnapshot(input: {
   if (input.actionNote) {
     lines.push(`Action: ${sanitizeControlledBrowserSingleLine(input.actionNote, 240)}`)
   }
-  lines.push(`URL: ${sanitizeControlledBrowserSingleLine(input.url, 500)}`)
-  lines.push(`Title: ${title}`)
-  lines.push(
-    `Viewport: scrollY=${input.raw.scrollY}px / totalHeight=${input.raw.scrollHeight}px (viewport=${input.raw.viewportHeight}px)`
-  )
+  lines.push(`Page: ${title}`)
+  lines.push(`URL: ${sanitizeControlledBrowserSingleLine(input.url, 400)}`)
+  lines.push(`Viewport: scrollY=${input.raw.scrollY} / ${input.raw.scrollHeight}px (height=${input.raw.viewportHeight}px)`)
   if (challenge.detected) {
-    lines.push(`[HUMAN_VERIFICATION_REQUIRED] ${challenge.reason} ${OWNER_LOGIN_ADVISORY}`)
+    lines.push(`[HUMAN_VERIFICATION_REQUIRED] ${challenge.reason ?? 'Challenge detected.'} ${OWNER_LOGIN_ADVISORY}`)
   } else if (input.raw.loginWallDetected) {
-    lines.push(`[OWNER_LOGIN_SUGGESTED] This page appears to require account login. ${OWNER_LOGIN_ADVISORY}`)
+    lines.push(`[OWNER_LOGIN_SUGGESTED] Sign-in/password form detected. ${OWNER_LOGIN_ADVISORY}`)
   }
-  lines.push('')
-  lines.push(`Interactive Elements (${input.raw.elements.length}):`)
+  if (input.blockedAssetHosts && input.blockedAssetHosts.length > 0) {
+    const sample = input.blockedAssetHosts.slice(0, 6).join(', ')
+    lines.push(
+      `[ALLOWLIST_BLOCKED_ASSETS] Subresources from ${sample} were blocked by company domain allowlist/blocklist. If this dynamic SPA looks blank or incomplete, ask the Founder to add required CDN/API host(s) to Allowed Domains.`
+    )
+  }
+  if ((input.raw.crossOriginIframes ?? 0) > 0) {
+    lines.push(
+      `[CROSS_ORIGIN_IFRAME] Detected ${input.raw.crossOriginIframes} cross-origin iframe(s); interactive controls inside cross-origin frames are isolated by browser security. Use browser_screenshot to visually inspect or open the iframe URL directly if allowlisted.`
+    )
+  }
+  lines.push('', `Interactive Elements (${input.raw.elements.length}):`)
   if (input.raw.elements.length === 0) {
     lines.push('(none visible)')
   } else {
     for (const el of input.raw.elements) {
-      const safeLabel = escapeQuoted(el.label, 100)
-      const safeRole = escapeQuoted(el.role, 32)
-      const blockedTag =
-        el.isCaptchaLike || isCaptchaLikeElementDescriptor(`${safeLabel} ${safeRole}`)
-          ? ' [CAPTCHA_BLOCKED]'
-          : el.isPassword
-            ? ' [OWNER_LOGIN_ONLY]'
-            : ''
-      const extras: string[] = []
-      if (el.valuePreview) { extras.push(`value="${escapeQuoted(el.valuePreview, 80)}"`) }
-      if (el.checked !== undefined) { extras.push(el.checked ? 'checked' : 'unchecked') }
-      if (el.disabled) { extras.push('disabled') }
+      const safeLabel = escapeQuoted(el.label || el.role || el.tag, 100)
+      const parts = [`[${el.ref}]`, el.role || el.tag, `"${safeLabel}"`]
+      if (el.isPassword) { parts.push('[password-manual-only]') }
+      if (el.isCaptchaLike) { parts.push('[verification-blocked]') }
+      if (el.disabled) { parts.push('[disabled]') }
+      if (el.checked !== undefined) { parts.push(el.checked ? '[checked]' : '[unchecked]') }
+      if (el.valuePreview) { parts.push(`value="${escapeQuoted(el.valuePreview, 80)}"`) }
+      if (el.href) { parts.push(`href="${escapeQuoted(el.href, 140)}"`) }
       if (el.options && el.options.length > 0) {
-        extras.push(`options=[${el.options.slice(0, 8).map((o) => escapeQuoted(o, 40)).join(', ')}]`)
+        parts.push(`options=[${el.options.map((o) => `"${escapeQuoted(o, 40)}"`).join(', ')}]`)
       }
-      if (el.href) { extras.push(`href=${sanitizeControlledBrowserSingleLine(el.href, 180)}`) }
-      const suffix = extras.length > 0 ? ` (${extras.join('; ')})` : ''
-      lines.push(`[${el.ref}] ${safeRole} "${safeLabel}"${suffix}${blockedTag}`)
+      lines.push(parts.join(' '))
     }
   }
-  lines.push('')
-  lines.push('Page Content:')
-  lines.push(cleanContent || '(empty page)')
-  return { text: lines.join('\n'), challengeDetected: challenge.detected, loginWallDetected: input.raw.loginWallDetected }
+  lines.push('', 'Visible Content:', cleanContent || '(empty page)')
+  return {
+    text: lines.join('\n'),
+    challengeDetected: challenge.detected,
+    loginWallDetected: Boolean(input.raw.loginWallDetected)
+  }
 }

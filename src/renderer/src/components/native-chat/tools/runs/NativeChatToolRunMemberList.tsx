@@ -11,6 +11,10 @@ import {
   PelagoGroundedExtractToolCard,
   parsePelagoGroundedExtractOutput
 } from '../../../pelago-evidence/PelagoGroundedExtractToolCard'
+import {
+  PelagoWebSnapshotToolBadge,
+  parsePelagoWebFetchSnapshotOutput
+} from '../../../pelago-evidence/PelagoWebSnapshotToolBadge'
 import { resolveArtifactsTargetHostId } from '../../../pelago-evidence/pelago-artifacts-client'
 import type { NativeChatDiffReveal } from '../../../../../../shared/native-chat/tools/native-chat-turn-diffs'
 import type { NativeChatToolRunAsides } from './NativeChatToolRun'
@@ -103,14 +107,31 @@ export function NativeChatToolRunMemberList({
               )
             }
           }
+          const webSnapshot =
+            row.block.type === 'tool-call' &&
+            row.block.name === 'web_fetch' &&
+            row.block.state !== 'running' &&
+            !row.result?.isError
+              ? parsePelagoWebFetchSnapshotOutput(row.result?.output)
+              : null
+          const resolvedHostId = resolveArtifactsTargetHostId(visualOwner?.target)
           return (
-            <NativeChatToolLine
-              block={row.block}
-              result={row.result}
-              disclosureKey={
-                disclosureId === undefined ? undefined : `line:${disclosureId}:${row.lineIdentity}`
-              }
-            />
+            <>
+              <NativeChatToolLine
+                block={row.block}
+                result={row.result}
+                disclosureKey={
+                  disclosureId === undefined ? undefined : `line:${disclosureId}:${row.lineIdentity}`
+                }
+              />
+              {webSnapshot ? (
+                <PelagoWebSnapshotToolBadge
+                  snapshot={webSnapshot}
+                  hostId={resolvedHostId}
+                  target={visualOwner?.target}
+                />
+              ) : null}
+            </>
           )
         }
       }

@@ -26,6 +26,15 @@ const MAX_PENDING_PER_SESSION = 16
 const isRetryableFenceRefusal = (code: string): boolean =>
   code === 'agent_session_conflict' || code === 'continuation_superseded'
 
+export type ImTurnRouteResolver = (input: {
+  bot: Bot
+  sessionId: string
+  textHint: string
+  hasImages: boolean
+  hasPdf: boolean
+  runtimeFence: number
+}) => Promise<{ turnModelId?: string } | null>
+
 export async function stageAndAdmitImOwnerTurn(input: {
   msg: ImInboundMessage
   owner: ImBridgeOwnerBinding
@@ -40,6 +49,7 @@ export async function stageAndAdmitImOwnerTurn(input: {
   ensureBotChatSession: (botId: string) => Promise<string>
   requireHost: () => Promise<ImChatRouterHost>
   attachToHost: (host: ImChatRouterHost) => void
+  resolveTurnRoute?: ImTurnRouteResolver
   isDisposed: () => boolean
   onPendingChanged?: () => void
 }): Promise<
@@ -113,6 +123,25 @@ export async function stageAndAdmitImOwnerTurn(input: {
         return { ok: false, error: `Too many pending messages queued for "${input.bot.name}".` }
       }
       const fence = host.deps.store.requireWritableRecord(sessionId).lease.runtimeFence
+      const turnBlocks = blocks ?? []
+      const hasImages = turnBlocks.some((b) => b.type === 'image-ref')
+      const hasPdf =
+        /\.pdf(?:\b|\s|$)/i.test(input.promptText) ||
+        rawAttachments.some((a) => /\.pdf$/i.test(a.fileName || '') || a.mimeType === 'application/pdf')
+      let turnOptions: Readonly<Record<string, string>> | undefined
+      if (input.resolveTurnRoute) {
+        const routed = await input.resolveTurnRoute({
+          bot: input.bot,
+          sessionId,
+          textHint: input.promptText,
+          hasImages,
+          hasPdf,
+          runtimeFence: fence
+        })
+        if (routed?.turnModelId) {
+          turnOptions = { model: routed.turnModelId }
+        }
+      }
       pendingId = randomUUID()
       const now = Date.now()
       const pendingEntry: PendingImDelivery = {
@@ -139,7 +168,8 @@ export async function stageAndAdmitImOwnerTurn(input: {
         promptText: input.promptText,
         ...(blocks ? { blocks } : {}),
         asker,
-        runtimeFence: fence
+        runtimeFence: fence,
+        ...(turnOptions ? { turnOptions } : {})
       })
       if (outcome.kind === 'refused') {
         removePendingImDelivery(input.pendingBySession, sessionId, pendingId)

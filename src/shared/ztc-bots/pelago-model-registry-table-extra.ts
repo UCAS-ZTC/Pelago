@@ -16,6 +16,18 @@ export type BuiltinModelRule = {
   pricing?: PelagoModelPricing
 }
 
+export const BUILTIN_LOCAL_VISION_RULES: readonly BuiltinModelRule[] = [
+  { pattern: '*::*ollama*qwen*vl*', tier: 'economy', specialties: ['speed', 'vision'], billingKind: 'local', quotaWeight: 0 },
+  { pattern: '*::*ollama*llava*', tier: 'economy', specialties: ['speed', 'vision'], billingKind: 'local', quotaWeight: 0 },
+  { pattern: '*::*ollama*gemma3*', tier: 'economy', specialties: ['speed', 'vision'], billingKind: 'local', quotaWeight: 0 },
+  { pattern: '*::*ollama*minicpm-v*', tier: 'economy', specialties: ['speed', 'vision'], billingKind: 'local', quotaWeight: 0 },
+  { pattern: '*::*ollama*vision*', tier: 'economy', specialties: ['speed', 'vision'], billingKind: 'local', quotaWeight: 0 },
+  { pattern: '*::*ollama*internvl*', tier: 'economy', specialties: ['speed', 'vision'], billingKind: 'local', quotaWeight: 0 },
+  { pattern: '*::*ollama*moondream*', tier: 'economy', specialties: ['speed', 'vision'], billingKind: 'local', quotaWeight: 0 },
+  { pattern: '*::*lmstudio*vl*', tier: 'economy', specialties: ['speed', 'vision'], billingKind: 'local', quotaWeight: 0 },
+  { pattern: '*::*lmstudio*vision*', tier: 'economy', specialties: ['speed', 'vision'], billingKind: 'local', quotaWeight: 0 }
+]
+
 export const BUILTIN_HEURISTIC_RULES_EXTRA: readonly BuiltinModelRule[] = [
   // Explicit balanced families BEFORE generic `*think*`/`*max*` (preserves coding/tool_use!)
   {

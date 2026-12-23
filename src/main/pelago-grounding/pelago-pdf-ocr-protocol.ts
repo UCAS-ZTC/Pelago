@@ -14,14 +14,19 @@ type CachedPdfOcrEntry = {
   expiresAt: number
   modelLabel: string
   textByPage: Map<number, string>
+  modelByPage: Map<number, string>
   ocrPages: number[]
 }
 
 const sessionOcrCache = new Map<string, CachedPdfOcrEntry>()
 
+/**
+ * Document-scoped per-page session OCR cache key (independent of requested page subset) so reading
+ * pages 1-12 and subsequently grounding pages 1-3 reuses cached page transcriptions without re-running Vision OCR.
+ */
 export function buildPdfVisionOcrCacheKey(args: {
   data: Uint8Array
-  targetPages: readonly number[]
+  targetPages?: readonly number[]
   sessionId: string
   botId?: string
   candidateLabels: readonly string[]
@@ -29,8 +34,6 @@ export function buildPdfVisionOcrCacheKey(args: {
 }): string {
   const h = createHash('sha256')
   h.update(args.data)
-  h.update('\0p:')
-  h.update(args.targetPages.join(','))
   h.update('\0s:')
   h.update(args.sessionId)
   h.update('\0b:')
@@ -40,6 +43,40 @@ export function buildPdfVisionOcrCacheKey(args: {
   h.update('\0k:')
   for (const s of args.secrets) { h.update(s); h.update('\0') }
   return h.digest('hex')
+}
+
+export function getCachedPdfVisionOcrPages(
+  key: string,
+  requestedPages: readonly number[]
+): { modelLabel: string; hitByPage: Map<number, string>; modelByPage: Map<number, string>; missingPages: number[] } {
+  const hit = sessionOcrCache.get(key)
+  if (!hit) {
+    return { modelLabel: '', hitByPage: new Map(), modelByPage: new Map(), missingPages: [...requestedPages] }
+  }
+  if (Date.now() >= hit.expiresAt) {
+    sessionOcrCache.delete(key)
+    return { modelLabel: '', hitByPage: new Map(), modelByPage: new Map(), missingPages: [...requestedPages] }
+  }
+  sessionOcrCache.delete(key)
+  sessionOcrCache.set(key, hit)
+  const hitByPage = new Map<number, string>()
+  const modelByPage = new Map<number, string>()
+  const missingPages: number[] = []
+  let resolvedModel = ''
+  for (const page of requestedPages) {
+    const text = hit.textByPage.get(page)
+    if (text !== undefined) {
+      hitByPage.set(page, text)
+      const pageModel = hit.modelByPage.get(page) || hit.modelLabel
+      if (pageModel) {
+        modelByPage.set(page, pageModel)
+        resolvedModel = pageModel
+      }
+    } else {
+      missingPages.push(page)
+    }
+  }
+  return { modelLabel: resolvedModel || hit.modelLabel, hitByPage, modelByPage, missingPages }
 }
 
 export function getCachedPdfVisionOcr(
@@ -62,15 +99,33 @@ export function getCachedPdfVisionOcr(
 
 export function setCachedPdfVisionOcr(
   key: string,
-  entry: { modelLabel: string; textByPage: Map<number, string>; ocrPages: number[] }
+  entry: {
+    modelLabel: string
+    textByPage: Map<number, string>
+    modelByPage?: Map<number, string>
+    ocrPages: number[]
+  }
 ): void {
   if (entry.textByPage.size === 0) { return }
+  const prev = sessionOcrCache.get(key)
+  const prevValid = prev && Date.now() < prev.expiresAt ? prev : null
+  const merged = new Map<number, string>(prevValid?.textByPage)
+  const mergedModels = new Map<number, string>(prevValid?.modelByPage)
+  for (const [page, text] of entry.textByPage) {
+    merged.set(page, text)
+    const pageModel = entry.modelByPage?.get(page) || entry.modelLabel
+    if (pageModel) {
+      mergedModels.set(page, pageModel)
+    }
+  }
+  const mergedPages = [...merged.keys()].toSorted((a, b) => a - b)
   sessionOcrCache.delete(key)
   sessionOcrCache.set(key, {
     expiresAt: Date.now() + OCR_CACHE_TTL_MS,
     modelLabel: entry.modelLabel,
-    textByPage: new Map(entry.textByPage),
-    ocrPages: [...entry.ocrPages]
+    textByPage: merged,
+    modelByPage: mergedModels,
+    ocrPages: mergedPages
   })
   while (sessionOcrCache.size > OCR_CACHE_MAX_ENTRIES) {
     const oldest = sessionOcrCache.keys().next().value

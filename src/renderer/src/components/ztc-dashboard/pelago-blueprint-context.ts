@@ -25,11 +25,11 @@ export type BlueprintPrimaryWorkspace = {
   kind: 'git' | 'folder'
 }
 
-/** True only for engineering/product blueprints where linking a local code repository makes sense. */
+/** True for engineering and research blueprints where linking a local code/project workspace makes sense. */
 export function isWorkspaceAwareBlueprint(
   blueprintId: PelagoCompanyBlueprintId | null | undefined
 ): boolean {
-  return blueprintId === 'indie-studio'
+  return blueprintId === 'indie-studio' || blueprintId === 'research-lab'
 }
 
 function pickPrimaryWorkspace(

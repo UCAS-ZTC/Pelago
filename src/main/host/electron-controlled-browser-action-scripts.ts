@@ -46,24 +46,25 @@ export function buildControlledBrowserClickScript(
     if (CAPTCHA_RE.test(elementMetaForCaptcha(el, label))) {
       return { ok: false, captchaBlocked: true, error: 'Refused to click CAPTCHA or human-verification control ' + ${refJson} + '.' };
     }
+    const view = viewOf(el);
     el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
     if (typeof el.focus === 'function') el.focus();
     const rect = el.getBoundingClientRect();
     const cx = Math.round(rect.left + rect.width / 2);
     const cy = Math.round(rect.top + rect.height / 2);
-    const mOpts = { bubbles: true, cancelable: true, view: window, clientX: cx, clientY: cy };
-    if (typeof PointerEvent === 'function') {
-      el.dispatchEvent(new PointerEvent('pointerdown', { ...mOpts, pointerId: 1, pointerType: 'mouse', isPrimary: true }));
+    const mOpts = { bubbles: true, cancelable: true, view, clientX: cx, clientY: cy };
+    if (typeof view.PointerEvent === 'function') {
+      el.dispatchEvent(new view.PointerEvent('pointerdown', { ...mOpts, pointerId: 1, pointerType: 'mouse', isPrimary: true }));
     }
-    el.dispatchEvent(new MouseEvent('mousedown', mOpts));
-    if (typeof PointerEvent === 'function') {
-      el.dispatchEvent(new PointerEvent('pointerup', { ...mOpts, pointerId: 1, pointerType: 'mouse', isPrimary: true }));
+    el.dispatchEvent(new view.MouseEvent('mousedown', mOpts));
+    if (typeof view.PointerEvent === 'function') {
+      el.dispatchEvent(new view.PointerEvent('pointerup', { ...mOpts, pointerId: 1, pointerType: 'mouse', isPrimary: true }));
     }
-    el.dispatchEvent(new MouseEvent('mouseup', mOpts));
+    el.dispatchEvent(new view.MouseEvent('mouseup', mOpts));
     if (typeof el.click === 'function') {
       el.click();
     } else {
-      el.dispatchEvent(new MouseEvent('click', mOpts));
+      el.dispatchEvent(new view.MouseEvent('click', mOpts));
     }
     return { ok: true, elementLabel: label, tag };
   })()`
@@ -114,13 +115,16 @@ export function buildControlledBrowserTypeScript(input: {
       const form = target.form || target.closest('form');
       if (!form) return;
       try {
-        if (typeof HTMLFormElement.prototype.requestSubmit === 'function') {
-          HTMLFormElement.prototype.requestSubmit.call(form);
+        const formProto = (viewOf(form).HTMLFormElement || HTMLFormElement).prototype;
+        if (typeof formProto.requestSubmit === 'function') {
+          formProto.requestSubmit.call(form);
         } else {
-          HTMLFormElement.prototype.submit.call(form);
+          formProto.submit.call(form);
         }
       } catch {}
     };
+    const view = viewOf(el);
+    const doc = el.ownerDocument || document;
     el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
     if (typeof el.focus === 'function') el.focus();
     const nextVal = ${valJson};
@@ -133,11 +137,11 @@ export function buildControlledBrowserTypeScript(input: {
         opts.find((o) => String(o.text || '').trim().toLowerCase() === targetLower) ||
         opts.find((o) => String(o.text || '').trim().toLowerCase().includes(targetLower));
       if (!hit) return { ok: false, error: 'Option "' + clean(nextVal, 60) + '" not found in select ' + ${refJson} + '.' };
-      const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set;
+      const setter = Object.getOwnPropertyDescriptor(view.HTMLSelectElement.prototype, 'value')?.set;
       if (setter) setter.call(el, hit.value);
       else el.value = hit.value;
-      el.dispatchEvent(new Event('input', { bubbles: true }));
-      el.dispatchEvent(new Event('change', { bubbles: true }));
+      el.dispatchEvent(new view.Event('input', { bubbles: true }));
+      el.dispatchEvent(new view.Event('change', { bubbles: true }));
       if (${submitJson}) submitFormSafe(el);
     } else if (tag === 'input' && (el.type === 'checkbox' || el.type === 'radio')) {
       const want = !/^(?:false|0|no|off|unchecked)$/i.test(nextVal.trim());
@@ -148,24 +152,40 @@ export function buildControlledBrowserTypeScript(input: {
     } else if (tag === 'input' && ['file', 'submit', 'button', 'reset', 'image'].includes(String(el.type || '').toLowerCase())) {
       return { ok: false, error: 'Input ' + ${refJson} + ' (type="' + el.type + '") cannot be filled with browser_type; use browser_click for buttons.' };
     } else if (tag === 'input' || tag === 'textarea') {
-      const proto = tag === 'textarea' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+      const proto = tag === 'textarea' ? view.HTMLTextAreaElement.prototype : view.HTMLInputElement.prototype;
       const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
       const finalVal = ${clearJson} ? nextVal : (String(el.value || '') + nextVal);
       if (setter) setter.call(el, finalVal);
       else el.value = finalVal;
-      el.dispatchEvent(new Event('input', { bubbles: true }));
-      el.dispatchEvent(new Event('change', { bubbles: true }));
+      el.dispatchEvent(new view.Event('input', { bubbles: true }));
+      el.dispatchEvent(new view.Event('change', { bubbles: true }));
       if (${submitJson}) {
-        const notPrevented = el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
-        el.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
+        const notPrevented = el.dispatchEvent(new view.KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
+        el.dispatchEvent(new view.KeyboardEvent('keyup', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
         if (notPrevented && tag !== 'textarea') submitFormSafe(el);
       }
     } else if (el.isContentEditable) {
-      el.textContent = ${clearJson} ? nextVal : ((el.textContent || '') + nextVal);
-      el.dispatchEvent(new Event('input', { bubbles: true }));
+      let inserted = false;
+      try {
+        const sel = view.getSelection && view.getSelection();
+        if (sel) {
+          const range = doc.createRange();
+          range.selectNodeContents(el);
+          if (!${clearJson}) range.collapse(false);
+          sel.removeAllRanges();
+          sel.addRange(range);
+        }
+        if (typeof doc.execCommand === 'function') {
+          inserted = doc.execCommand('insertText', false, nextVal);
+        }
+      } catch {}
+      if (!inserted) {
+        el.textContent = ${clearJson} ? nextVal : ((el.textContent || '') + nextVal);
+        el.dispatchEvent(new view.Event('input', { bubbles: true }));
+      }
       if (${submitJson}) {
-        el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
-        el.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
+        el.dispatchEvent(new view.KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
+        el.dispatchEvent(new view.KeyboardEvent('keyup', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
       }
     } else {
       return { ok: false, error: 'Element ' + ${refJson} + ' (<' + tag + '>) is not a text input, select, checkbox, or editable control.' };
@@ -194,6 +214,31 @@ export function buildControlledBrowserScrollScript(input: {
     } else {
       const dir = ${dirJson};
       const delta = typeof ${pxJson} === 'number' && Number.isFinite(${pxJson}) ? Math.max(80, Math.min(4000, ${pxJson})) : Math.round((window.innerHeight || 800) * 0.8);
+      const docScrollable = (document.documentElement?.scrollHeight || document.body?.scrollHeight || 0) > (window.innerHeight || 800) + 12;
+      let targetContainer = null;
+      if (!docScrollable) {
+        let bestArea = 0;
+        const candidates = Array.from(document.querySelectorAll('main, [role="main"], section, div')).slice(0, 800);
+        for (const c of candidates) {
+          if (c.scrollHeight <= c.clientHeight + 24 || c.clientHeight < 120) continue;
+          const st = window.getComputedStyle(c);
+          if (st.overflowY !== 'auto' && st.overflowY !== 'scroll' && st.overflowY !== 'overlay') continue;
+          const area = c.clientWidth * c.clientHeight;
+          if (area > bestArea) { bestArea = area; targetContainer = c; }
+        }
+      }
+      if (targetContainer) {
+        if (dir === 'top') targetContainer.scrollTop = 0;
+        else if (dir === 'bottom') targetContainer.scrollTop = targetContainer.scrollHeight;
+        else if (dir === 'up') targetContainer.scrollTop = Math.max(0, targetContainer.scrollTop - delta);
+        else targetContainer.scrollTop = Math.min(targetContainer.scrollHeight, targetContainer.scrollTop + delta);
+        return {
+          ok: true,
+          scrollY: Math.round(targetContainer.scrollTop || 0),
+          scrollHeight: Math.round(targetContainer.scrollHeight || 0),
+          viewportHeight: Math.round(targetContainer.clientHeight || 800)
+        };
+      }
       if (dir === 'top') window.scrollTo(0, 0);
       else if (dir === 'bottom') window.scrollTo(0, document.documentElement?.scrollHeight || document.body?.scrollHeight || 0);
       else if (dir === 'up') window.scrollBy(0, -delta);

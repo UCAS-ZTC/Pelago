@@ -18,9 +18,10 @@ import {
   detectSupportedWebDocumentKind,
   extensionFromDisposition,
   hasValidDocumentMagicBytes,
+  readAndSniffGenericWebResponse,
   WEB_FETCH_MAX_DOC_BYTES,
   type SupportedWebDocumentKind
-} from './pelago-direct-web-doc-fetch'
+} from './pelago-direct-web-doc-sniff'
 import { dispatchGuardedWebHop, stripCrossOriginHeaders } from './pelago-direct-web-http-hop'
 import {
   assertPublicWebUrlSyntactic,
@@ -266,8 +267,17 @@ export async function guardedWebFetch(
         await response.body?.cancel().catch(() => undefined)
         throw new Error(formatLegacyOfficeConversionHint(currentUrl.pathname || currentUrl.hostname, legacyWebDoc, 'bilingual'))
       }
-      if (!isSupportedTextContentType(contentType)) {
-        await response.body?.cancel().catch(() => undefined)
+      const supportedText = isSupportedTextContentType(contentType)
+      if (!supportedText || (options.allowBinaryDocuments && isGeneric)) {
+        if (options.allowBinaryDocuments && isGeneric) {
+          const sniffed = await readAndSniffGenericWebResponse({
+            response, rawUrl, currentUrl, contentType, redirectCount, supportedText,
+            truncateOversizedText: options.truncateOversizedText, maxBytes
+          })
+          if (sniffed) { return sniffed }
+        } else {
+          await response.body?.cancel().catch(() => undefined)
+        }
         throw new Error(`Unsupported binary content type "${bareMime.slice(0, 80) || 'binary'}" for webpage reader.`)
       }
     }

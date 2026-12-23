@@ -128,6 +128,15 @@ export async function execDirectWebFetch(
     return { text: 'web_fetch requires a non-empty string argument "url".', isError: true }
   }
   const maxChars = parseOptionalInt(args.max_chars, 500, 24_000, 12_000)
+  const startPage =
+    typeof args.start_page === 'number' && Number.isFinite(args.start_page)
+      ? Math.max(1, Math.floor(args.start_page))
+      : undefined
+  const endPage =
+    typeof args.end_page === 'number' && Number.isFinite(args.end_page)
+      ? Math.max(1, Math.floor(args.end_page))
+      : undefined
+  const sheetName = typeof args.sheet_name === 'string' && args.sheet_name.trim() ? args.sheet_name.trim() : undefined
   const saveEvidence = args.save_evidence !== false
   const forceRenderJs = args.render_js === true
   let approvedHost: string | undefined
@@ -183,6 +192,9 @@ export async function execDirectWebFetch(
       bytes: fetched.rawBytes,
       kind: fetched.detectedDocumentKind,
       finalUrl: fetched.finalUrl,
+      ...(startPage !== undefined ? { startPage } : {}),
+      ...(endPage !== undefined ? { endPage } : {}),
+      ...(sheetName ? { sheetName } : {}),
       extractPdf: fetchOptions?.extractPdf,
       visionOcr: buildDirectVisionOcrContext(ctx, { maxOcrPages: 3 })
     })

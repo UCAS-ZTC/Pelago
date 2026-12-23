@@ -147,7 +147,7 @@ export function formatDigestFallbackNote(
       no_model:
         '> AI executive summary skipped (no Model Routing Center provider ready yet) — showing verified zero-token counts.',
       chief_paused:
-        '> AI executive summary skipped (Chief of Staff is paused) — showing verified zero-token counts.',
+        '> AI executive summary skipped (Chief of Staff or all employees are currently paused) — showing verified zero-token counts.',
       budget_locked:
         '> AI executive summary skipped (budget hard limit reached) — showing verified zero-token counts.',
       timeout: '> AI executive summary timed out — showing verified zero-token counts.',
@@ -156,14 +156,14 @@ export function formatDigestFallbackNote(
     },
     zh: {
       no_model: '> 当前尚未配置可用的模型路由中心服务，已自动降级为零 Token 快速计数快照。',
-      chief_paused: '> 总助当前处于暂停状态，已自动降级为零 Token 快速计数快照。',
+      chief_paused: '> 总助或全部员工当前处于暂停状态，已自动降级为零 Token 快速计数快照。',
       budget_locked: '> 已触发预算上限保护，已自动降级为零 Token 快速计数快照。',
       timeout: '> AI 经营研判生成超时，已自动回退为零 Token 快速计数快照。',
       llm_error: '> AI 经营研判暂时不可用，已自动回退为零 Token 快速计数快照。'
     },
     'zh-Hant': {
       no_model: '> 目前尚未設定可用的模型路由中心服務，已自動降級為零 Token 快速計數快照。',
-      chief_paused: '> 總助目前處於暫停狀態，已自動降級為零 Token 快速計數快照。',
+      chief_paused: '> 總助或全部員工目前處於暫停狀態，已自動降級為零 Token 快速計數快照。',
       budget_locked: '> 已觸發預算上限保護，已自動降級為零 Token 快速計數快照。',
       timeout: '> AI 經營研判產生逾時，已自動回退為零 Token 快速計數快照。',
       llm_error: '> AI 經營研判暫時無法使用，已自動回退為零 Token 快速計數快照。'

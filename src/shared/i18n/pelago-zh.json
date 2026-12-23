@@ -5495,6 +5495,7 @@
       "openWebSource": "打开来源网页",
       "webSourceBadge": "网页快照",
       "webSnapshotUnverified": "网页快照 · 待核验",
+      "inspectSnapshot": "查看快照",
       "webVerifiedBadge": "已核验网页证据",
       "webSnapshotHint": "已归档的网页原文快照（尚未核验具体论断）。对该产物执行原文核验后，即可逐条核对关键数字并高亮定位出处。",
       "visionOcrBadge": "视觉识图提取",
@@ -6216,6 +6217,7 @@
         }
       },
       "pipelines": {
+        "workspaceGroundedNote": "提示：该工作流已关联真实本地工作区。请在撰写结论前先查看项目关键文件（如 README、项目配置清单或源码目录），确保每条判断都有真实项目依据。",
         "mediaBriefing": {
           "name": "每日内容与增长经营简报",
           "desc": "由主编统筹今日选题排期、内容合规风险与前三项优先行动，自动发布至简报页。",
@@ -6293,6 +6295,7 @@
         "briefingBtn": "开启每日晨报",
         "briefingArmedBtn": "已开启（09:00）",
         "briefingArmedToast": "已开启每日 09:00 桌面自动晨报（支持开机自动补生成）。",
+        "briefingArmedToastTime": "已开启每日 {{time}} 桌面自动晨报（支持开机自动补生成）。",
         "goHomeBtn": "前往简报首页",
         "descNoPipelines": "部门与员工均已部署完成。现在即可开启每日自动晨报，或直接前往简报首页开始协作。",
         "briefingArmedBtnTime": "已开启（{{time}}）"
@@ -8263,6 +8266,7 @@
       "searxngUrlHint": "需在 SearXNG 中开启 JSON 输出格式；由创始人配置的本机或局域网地址可直接连接。",
       "saveProvider": "保存搜索引擎配置",
       "providerSaved": "搜索引擎配置已保存",
+      "keyClearedAutoFallback": "已清除该引擎密钥，当前搜索源已自动切换回“自动（零密钥弹性降级）”。",
       "testSearch": "测试搜索连通性",
       "testingSearch": "测试中…",
       "testOk": "已连通 {{provider}}（返回 {{count}} 条结果，耗时 {{ms}}ms）",
@@ -8301,7 +8305,9 @@
       "openFailed": "无法打开受控浏览器登录窗口。",
       "openedToast": "已在独立隔离档案中打开受控浏览器，完成登录后关闭窗口即可交由员工继续处理。",
       "clearFailed": "清空受控浏览器会话失败。",
-      "clearedToast": "已清空员工独立受控浏览器会话（共清理 {{count}} 个站点）。"
+      "clearedToast": "已清空员工独立受控浏览器会话（共清理 {{count}} 个站点）。",
+      "chatTakeoverCaptcha": "检测到人机验证或安全校验，需由你在独立受控浏览器中亲自完成",
+      "chatTakeoverLogin": "目标站点需要登录，请点击右侧按钮在独立受控浏览器中亲自登录"
     }
   },
   "crashReport": {

@@ -14,6 +14,7 @@ import {
   buildVaultOAuthTokenExchangeRequest,
   clearInFlightVaultOAuthExchange,
   computeVaultOAuthCacheKey,
+  deleteSealedVaultOAuthCache,
   ensureVaultOAuthInvalidationHook,
   FORBIDDEN_OAUTH_PATH_KEYS,
   getInFlightVaultOAuthExchange,
@@ -58,6 +59,10 @@ export async function acquireVaultOAuthAccessToken(input: {
   failedAccessToken?: string | null
   bypassCache?: boolean
   nowMs?: number
+  onPersistRotatedRefreshToken?: (
+    rotatedRefreshToken: string,
+    previousRefreshToken?: string | null
+  ) => Promise<boolean | void>
   timeoutMs: number
   signal: AbortSignal
   resolveDns?: AddressLookup
@@ -225,9 +230,23 @@ export async function acquireVaultOAuthAccessToken(input: {
       if (effectiveRotatedRefresh) {
         liveScrub.push(effectiveRotatedRefresh)
       }
+      let rotatedPersisted = false
+      if (rotatedRefresh && !input.bypassCache && input.onPersistRotatedRefreshToken) {
+        rotatedPersisted = await input
+          .onPersistRotatedRefreshToken(rotatedRefresh, activeRefreshToken)
+          .then((res) => res !== false)
+          .catch(() => false)
+      }
       if (!input.bypassCache) {
+        const targetCacheKey =
+          rotatedPersisted && rotatedRefresh
+            ? computeVaultOAuthCacheKey({ ...input, secondarySecret: rotatedRefresh })
+            : cacheKey
+        if (targetCacheKey !== cacheKey) {
+          deleteSealedVaultOAuthCache(cacheKey)
+        }
         writeSealedVaultOAuthCache({
-          cacheKey,
+          cacheKey: targetCacheKey,
           entryId: input.entryId,
           payload: {
             accessToken,

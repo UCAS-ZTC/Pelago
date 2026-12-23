@@ -10,6 +10,7 @@ const slotWaitQueue: ((partition: string) => void)[] = []
 
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308])
 const ALLOWED_RENDER_METHODS = new Set(['GET', 'HEAD'])
+const PASSIVE_SUBRESOURCE_DESTINATIONS = new Set(['script', 'style', 'font', 'image'])
 const STRIPPED_REQ_HEADERS = new Set([
   'cookie',
   'authorization',
@@ -105,6 +106,7 @@ export function assertRenderUrlAllowed(
   input: {
     domainPolicy?: Pick<PelagoWebAccessPolicy, 'allowedDomains' | 'blockedDomains'>
     allowedRedirectHost?: string
+    enforceRedirectHost?: boolean
     vaultSecrets?: readonly string[]
   }
 ): URL {
@@ -114,6 +116,7 @@ export function assertRenderUrlAllowed(
     vaultSecrets: input.vaultSecrets
   })
   if (
+    input.enforceRedirectHost !== false &&
     input.allowedRedirectHost &&
     parsed.hostname.toLowerCase() !== input.allowedRedirectHost.toLowerCase()
   ) {
@@ -138,9 +141,10 @@ export function createPinnedRenderProtocolHandler(input: {
   onBlockedMainFrame?: (reason: string) => void
 }): (request: Request) => Promise<Response> {
   return async (request: Request): Promise<Response> => {
-    const isNavigate = request.mode === 'navigate' || request.destination === 'document'
+    const isMainDocument = request.destination === 'document'
+    const isPassiveAsset = PASSIVE_SUBRESOURCE_DESTINATIONS.has(request.destination)
     const recordMainBlock = (reason: string) => {
-      if (isNavigate) {
+      if (isMainDocument) {
         input.onBlockedMainFrame?.(reason)
       }
     }
@@ -163,7 +167,8 @@ export function createPinnedRenderProtocolHandler(input: {
     input.signal?.addEventListener('abort', onParentAbort, { once: true })
 
     try {
-      let currentUrl = assertRenderUrlAllowed(request.url, input)
+      const renderGuardInput = { ...input, enforceRedirectHost: !isPassiveAsset }
+      let currentUrl = assertRenderUrlAllowed(request.url, renderGuardInput)
       let hopHeaders = sanitizeIncomingHeaders(request.headers)
       let redirects = 0
       while (true) {
@@ -191,7 +196,7 @@ export function createPinnedRenderProtocolHandler(input: {
           return Response.error()
         }
         const nextUrlStr = new URL(location, currentUrl).toString()
-        const nextUrl = assertRenderUrlAllowed(nextUrlStr, input)
+        const nextUrl = assertRenderUrlAllowed(nextUrlStr, renderGuardInput)
         if (nextUrl.origin !== currentUrl.origin) {
           hopHeaders = stripCrossOriginHeaders(hopHeaders)
         }

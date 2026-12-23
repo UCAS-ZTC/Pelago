@@ -156,8 +156,9 @@ export function PelagoBlueprintActivatedDialog({
           if (mountedRef.current && sessionKeyRef.current === startedSession) {
             toast.success(
               t(
-                'pelago.blueprints.activated.briefingArmedToast',
-                'Enabled daily 09:00 desktop morning briefing (with automatic wake catch-up).'
+                'pelago.blueprints.activated.briefingArmedToastTime',
+                'Enabled daily {{time}} desktop morning briefing (with automatic wake catch-up).',
+                { time: dailyTime }
               )
             )
           }

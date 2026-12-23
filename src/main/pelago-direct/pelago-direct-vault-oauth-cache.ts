@@ -134,6 +134,10 @@ export function readSealedVaultOAuthCache(
   }
 }
 
+export function deleteSealedVaultOAuthCache(cacheKey: string): void {
+  SEALED_TOKEN_CACHE.delete(cacheKey)
+}
+
 export function writeSealedVaultOAuthCache(input: {
   cacheKey: string
   entryId: string

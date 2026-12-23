@@ -112,11 +112,21 @@ export function PelagoGroundedExtractToolCard({
           {webHost ? (
             <span className="truncate font-mono text-3xs text-muted-foreground">{webHost}</span>
           ) : null}
+          {isWebSource && v.totalClaims > 0 && v.verdict === 'verified' ? (
+            <Badge variant="outline" data-pelago-web-verified-badge="">
+              {t('pelago.evidence.webVerifiedBadge', 'Verified web evidence')}
+            </Badge>
+          ) : null}
           <PelagoVerificationBadge
             verdict={v.verdict}
             groundedCount={v.groundedCount}
             totalClaims={v.totalClaims}
           />
+          {v.totalClaims > 0 ? (
+            <span className="font-mono text-3xs tabular-nums text-muted-foreground">
+              {`${Math.round(v.groundingRate * 100)}%`}
+            </span>
+          ) : null}
           <PelagoVisionOcrBadge method={payload.extractionMethod} />
         </div>
         <Button type="button" size="xs" variant="outline" onClick={() => setDrawerOpen(true)}>

@@ -4,6 +4,8 @@ import {
   PELAGO_BOT_BROWSER_PARTITION,
   type PelagoControlledBrowserOpenLoginResult
 } from '../../shared/ztc-bots/pelago-controlled-browser-contract'
+import { normalizeHostDigestLocale } from '../bots/pelago-org/pelago-operating-digest-labels'
+import { getMainSystemLocale, mainI18n } from '../i18n/main-i18n'
 import {
   assertControlledBrowserUrlSyntactic,
   sanitizeControlledBrowserSingleLine
@@ -21,17 +23,31 @@ import {
 } from './electron-controlled-browser-session'
 
 function buildOwnerLoginWelcomeUrl(): string {
-  const isZh = typeof app.getLocale === 'function' && /^zh/i.test(app.getLocale())
-  const title = isZh ? 'Pelago 受控浏览器 · 独立隔离登录' : 'Pelago Controlled Browser · Isolated Session'
-  const desc = isZh
-    ? '请在此登录你的办公后台、ERP、OA 或内容平台。登录会话仅保存在 Pelago 员工独立隔离档案中，绝不读取你的个人浏览器 Cookie 或密码库。登录完成后关闭此窗口，员工即可在授权域名内继续处理任务。'
-    : 'Sign in to your SaaS, ERP, OA, or content dashboard here. Cookies stay strictly inside Pelago\'s isolated employee profile and never touch your personal browser. Close this window after signing in so built-in employees can continue within your allowed domains.'
-  const btnLabel = isZh ? '前往登录' : 'Open'
-  const hint = isZh
-    ? '内网/本机 IP、本地文件协议与公司域名黑名单始终强制拦截。'
-    : 'Private/intranet IPs, file:// URLs, and company blocked domains remain strictly restricted.'
+  const rawLocale =
+    mainI18n.language || getMainSystemLocale() || (typeof app.getLocale === 'function' ? app.getLocale() : 'en')
+  const locale = normalizeHostDigestLocale(rawLocale)
+  const title =
+    locale === 'zh'
+      ? 'Pelago 受控浏览器 · 独立隔离登录'
+      : locale === 'zh-Hant'
+        ? 'Pelago 受控瀏覽器 · 獨立隔離登入'
+        : 'Pelago Controlled Browser · Isolated Session'
+  const desc =
+    locale === 'zh'
+      ? '请在此登录你的办公后台、ERP、OA 或内容平台。登录会话仅保存在 Pelago 员工独立隔离档案中，绝不读取你的个人浏览器 Cookie 或密码库。登录完成后关闭此窗口，员工即可在授权域名内继续处理任务。'
+      : locale === 'zh-Hant'
+        ? '請在此登入你的辦公後台、ERP、OA 或內容平台。登入工作階段僅儲存在 Pelago 員工獨立隔離設定檔中，絕不讀取你的個人瀏覽器 Cookie 或密碼庫。登入完成後關閉此視窗，員工即可在授權網域內繼續處理任務。'
+        : 'Sign in to your SaaS, ERP, OA, or content dashboard here. Cookies stay strictly inside Pelago\'s isolated employee profile and never touch your personal browser. Close this window after signing in so built-in employees can continue within your allowed domains.'
+  const btnLabel = locale === 'zh' ? '前往登录' : locale === 'zh-Hant' ? '前往登入' : 'Open'
+  const hint =
+    locale === 'zh'
+      ? '内网/本机 IP、本地文件协议与公司域名黑名单始终强制拦截。'
+      : locale === 'zh-Hant'
+        ? '內網/本機 IP、本地檔案協定與公司網域黑名單始終強制攔截。'
+        : 'Private/intranet IPs, file:// URLs, and company blocked domains remain strictly restricted.'
+  const htmlLang = locale === 'zh' ? 'zh-CN' : locale === 'zh-Hant' ? 'zh-Hant' : 'en'
   const html = `<!doctype html>
-<html lang="${isZh ? 'zh-CN' : 'en'}">
+<html lang="${htmlLang}">
 <head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>${title}</title>
 <style>
   body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#0f111a;color:#f1f5f9;display:flex;align-items:center;justify-content:center;min-height:100vh}

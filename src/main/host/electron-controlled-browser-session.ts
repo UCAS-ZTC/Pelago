@@ -15,6 +15,7 @@ export type ControlledBrowserWebContentsGuard = {
   allowBlankWelcomeUrl?: string
   onMainFrameBlocked?: (reason: string) => void
   onDownloadBlocked?: (reason: string) => void
+  onSubresourceBlocked?: (host: string, resourceType: string) => void
 }
 
 const MAX_REPORTED_DOMAINS = 50
@@ -95,6 +96,21 @@ function installPartitionGuards(ses: Session): void {
     } catch (err) {
       if (details.resourceType === 'mainFrame') {
         guard.onMainFrameBlocked?.(err instanceof Error ? err.message : 'Blocked browser request.')
+      } else if (
+        guard.mode === 'bot' &&
+        (details.resourceType === 'script' ||
+          details.resourceType === 'stylesheet' ||
+          details.resourceType === 'xhr' ||
+          details.resourceType === 'subFrame')
+      ) {
+        try {
+          const h = new URL(candidateUrl).hostname.toLowerCase()
+          if (h) {
+            guard.onSubresourceBlocked?.(h, details.resourceType)
+          }
+        } catch {
+          // Ignore malformed subresource URLs.
+        }
       }
       callback({ cancel: true })
     }

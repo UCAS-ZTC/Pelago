@@ -201,11 +201,10 @@ export function validateAndBuildVaultProxyPayload(
           allowedHosts: parsedHosts.valid,
           authScheme: state.authScheme,
           headerName: keepHeader ? trimmedHeader || null : null,
-          ...(keepPrefix && state.headerPrefix.trim() ? { headerPrefix: state.headerPrefix } : {}),
-          ...(isDual ? { secondaryHeaderName: trimmedSecHeader || null } : {}),
-          ...(isDual && state.secondaryHeaderPrefix.trim()
-            ? { secondaryHeaderPrefix: state.secondaryHeaderPrefix }
-            : {}),
+          headerPrefix: keepPrefix && state.headerPrefix.trim() ? state.headerPrefix : null,
+          secondaryHeaderName: isDual ? trimmedSecHeader || null : null,
+          secondaryHeaderPrefix:
+            isDual && state.secondaryHeaderPrefix.trim() ? state.secondaryHeaderPrefix : null,
           secretSlot: state.secretSlot,
           allowWriteMethods: state.allowWriteMethods,
           allowReadOnlyGraphql: state.allowReadOnlyGraphql,
@@ -215,18 +214,14 @@ export function validateAndBuildVaultProxyPayload(
                 oauth2: {
                   tokenUrl: trimmedTokenUrl,
                   clientAuthMethod: state.oauth2ClientAuthMethod,
-                  ...(state.oauth2Scope.trim() ? { scope: state.oauth2Scope.trim() } : {}),
-                  ...(state.oauth2TokenField.trim() ? { tokenField: state.oauth2TokenField.trim() } : {}),
-                  ...(state.oauth2ClientIdField.trim() ? { clientIdField: state.oauth2ClientIdField.trim() } : {}),
-                  ...(state.oauth2ClientSecretField.trim()
-                    ? { clientSecretField: state.oauth2ClientSecretField.trim() }
-                    : {}),
-                  ...(state.oauth2ExpiresInField.trim()
-                    ? { expiresInField: state.oauth2ExpiresInField.trim() }
-                    : {})
+                  scope: state.oauth2Scope.trim() || null,
+                  tokenField: state.oauth2TokenField.trim() || null,
+                  clientIdField: state.oauth2ClientIdField.trim() || null,
+                  clientSecretField: state.oauth2ClientSecretField.trim() || null,
+                  expiresInField: state.oauth2ExpiresInField.trim() || null
                 }
               }
-            : {})
+            : { oauth2: null })
         }
       : null
   }
