@@ -1,6 +1,6 @@
 import type { BotGroupHandoffNotice, BotGroupMessage } from './bot-group-schema'
 
-/** What a bot's room line says: who asked or told whom, whose reply the asker read, a fan-in synthesis, a handoff guard notice, or a plain follow-up. */
+/** What a bot's room line says: who asked or told whom, whose reply the asker read, a fan-in synthesis, a clarification wake, a handoff guard notice, or a plain follow-up. */
 export type BotGroupPeerLine =
   | { kind: 'asked' | 'told'; from: string; to: string }
   | { kind: 'read'; reader: string; peer: string }
@@ -9,11 +9,19 @@ export type BotGroupPeerLine =
   | { kind: 'paused'; count: number }
   | { kind: 'synthesis'; bot: string; sources: string[] }
   | {
+      kind: 'clarification'
+      bot: string
+      pending: string[]
+      pendingBotIds: string[]
+      round: number
+    }
+  | {
       kind: 'notice'
       reason: BotGroupHandoffNotice['reason']
       speaker: string
       targets: string[]
       maxHops?: number
+      maxRounds?: number
     }
 
 /** A row with no stored requester or replier (older ones too) is a plain follow-up: the room's
@@ -27,6 +35,9 @@ export function botGroupPeerLine(message: BotGroupMessage): BotGroupPeerLine {
       targets: message.handoffNotice.targetNames,
       ...(message.handoffNotice.maxHops !== undefined
         ? { maxHops: message.handoffNotice.maxHops }
+        : {}),
+      ...(message.handoffNotice.maxRounds !== undefined
+        ? { maxRounds: message.handoffNotice.maxRounds }
         : {})
     }
   }
@@ -35,6 +46,15 @@ export function botGroupPeerLine(message: BotGroupMessage): BotGroupPeerLine {
   }
   const name =
     (message.author.kind === 'bot' ? message.author.name : null) ?? message.turns[0]?.botName ?? ''
+  if (message.clarificationWake) {
+    return {
+      kind: 'clarification',
+      bot: message.turns[0]?.botName ?? name,
+      pending: message.clarificationPendingNames ?? message.convergedFrom ?? [],
+      pendingBotIds: message.clarificationPendingBotIds ?? [],
+      round: message.clarificationRound ?? 1
+    }
+  }
   if (message.synthesis) {
     return {
       kind: 'synthesis',

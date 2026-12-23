@@ -72,7 +72,7 @@ export async function sendBotGroupAutomationRun(
           createdAt: Date.now(),
           ...(run?.automationRun ? { automationRun: run.automationRun } : {}),
           ...(run?.memorySource ? { memorySource: run.memorySource } : {}),
-          ...(run?.memorySource && run.triggeredBy ? { triggeredBy: run.triggeredBy } : {}),
+          ...(run?.triggeredBy ? { triggeredBy: run.triggeredBy } : {}),
           turns
         },
         contexts

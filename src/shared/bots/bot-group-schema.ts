@@ -56,6 +56,12 @@ const BotGroupTurnSchema = lazyZodSchema(() =>
     handedOff: z.array(z.string()).optional(),
     /** The members it sent peer requests to: its @mentions of them wake no second turn. */
     mailed: z.array(z.string()).optional(),
+    /** Branch paused asking dispatcher/owner for clarification before finalizing deliverables. */
+    clarificationNeeded: z.literal(true).optional().catch(undefined),
+    /** Concise extracted clarification question asked by this branch. */
+    clarificationQuestion: z.string().max(400).optional().catch(undefined),
+    /** Relative path in the channel shared workspace holding the lossless scrubbed full reply. */
+    fullReplyPath: z.string().min(1).max(300).optional().catch(undefined),
     frozenItems: z
       .array(z.custom<AgentJournalRenderItem>(isAdmissibleAgentJournalRenderItem))
       .optional()
@@ -102,7 +108,8 @@ export const BotGroupHandoffNoticeReasonSchema = z.enum([
   'hop_limit',
   'loop_blocked',
   'synthesis_locked',
-  'member_paused'
+  'member_paused',
+  'clarification_limit'
 ])
 
 export const BotGroupHandoffNoticeSchema = lazyZodSchema(() =>
@@ -111,7 +118,8 @@ export const BotGroupHandoffNoticeSchema = lazyZodSchema(() =>
     speakerBotId: z.string().min(1),
     speakerName: z.string().min(1),
     targetNames: z.array(z.string().min(1)).max(32),
-    maxHops: z.number().int().positive().optional()
+    maxHops: z.number().int().positive().optional(),
+    maxRounds: z.number().int().positive().optional().catch(undefined)
   })
 )
 
@@ -143,6 +151,18 @@ export const BotGroupMessageSchema = lazyZodSchema(() =>
     mentioned: z.literal(true).optional(),
     /** Terminal fan-in synthesis turn back to the dispatcher; automated outward hand-offs are locked. */
     synthesis: z.literal(true).optional(),
+    /** Non-terminal dispatcher wake requesting clarification answers for pending specialist branches. */
+    clarificationWake: z.literal(true).optional().catch(undefined),
+    /** 1-based clarification round index along a fan-out chain (bounded by MAX_CLARIFICATION_ROUNDS). */
+    clarificationRound: z.number().int().positive().max(10).optional().catch(undefined),
+    /** Prior fan-out dispatcher operationId that triggered this clarification wake. */
+    clarificationSourceOpId: z.string().min(1).optional().catch(undefined),
+    /** Specialist bot IDs awaiting clarification on this wake (permitted one bounded re-dispatch). */
+    clarificationPendingBotIds: z.array(z.string().min(1)).max(32).optional().catch(undefined),
+    /** Specialist display names awaiting clarification on this wake. */
+    clarificationPendingNames: z.array(z.string().min(1)).max(32).optional().catch(undefined),
+    /** Leaderless peer return hop back to the originator to confirm and close naturally. */
+    peerClosureReturn: z.literal(true).optional().catch(undefined),
     /** Dispatcher turn operationId that fanned out this specialist branch for convergence tracking. */
     fanoutParentOpId: z.string().min(1).optional(),
     /** Specialist names whose settled branches fed this terminal synthesis turn. */

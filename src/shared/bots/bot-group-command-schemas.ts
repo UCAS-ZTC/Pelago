@@ -75,6 +75,8 @@ export const BotGroupListFiles = lazyZodSchema(() =>
   })
 )
 
+export type BotGroupSharedFileZone = 'channel' | 'department'
+
 export type BotGroupSharedFileEntry = {
   relativePath: string
   name: string
@@ -82,4 +84,10 @@ export type BotGroupSharedFileEntry = {
   updatedAt: number
   /** Local filesystem absolute path (populated only for local desktop owner calls). */
   fullPath?: string
+  /** Shared storage zone where the file lives (defaults to 'channel' on legacy payloads). */
+  zone?: BotGroupSharedFileZone
+  /** Human-readable zone name (e.g. department name for 'department' deliverables). */
+  zoneLabel?: string
+  /** Department id when `zone === 'department'`. */
+  departmentId?: string
 }

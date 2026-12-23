@@ -1,18 +1,24 @@
-import { Info, Layers } from 'lucide-react'
+import { HelpCircle, Info, Layers, Reply } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
-import type { BotGroupMessage } from '../../../../shared/bots/bot-group'
+import type { BotGroupMember, BotGroupMessage } from '../../../../shared/bots/bot-group'
 import { botGroupPeerLine } from '../../../../shared/bots/bot-group-peer-line'
 
 function joinMemberNames(names: readonly string[], locale: string): string {
   return locale.toLowerCase().startsWith('zh') ? names.join('、') : names.join(', ')
 }
 
-/** A bot-to-bot hand-off: who asked whom, whose reply the asker read, a fan-in synthesis, or a handoff guard notice. */
+/** A bot-to-bot hand-off: who asked whom, whose reply the asker read, a clarification wake, a fan-in synthesis, or a handoff guard notice. */
 export function BotGroupPeerRequestLine({
-  message
+  message,
+  onReply,
+  activeMembers
 }: {
   message: BotGroupMessage
+  onReply?: (botId: string) => void
+  activeMembers?: readonly Pick<BotGroupMember, 'botId'>[]
 }): React.JSX.Element {
   const t = useTranslate()
   const locale = useIntlLocale()
@@ -40,11 +46,17 @@ export function BotGroupPeerRequestLine({
                 'Employee paused: {{speaker}} mentioned {{targets}}, not woken automatically.',
                 { speaker: line.speaker, targets }
               )
-            : t(
-                'bots.groups.handoffNoticeLoopBlocked',
-                'Loop guard active: {{speaker}} mentioned {{targets}}, who already participated in this request.',
-                { speaker: line.speaker, targets }
-              )
+            : line.reason === 'clarification_limit'
+              ? t(
+                  'pelago.warroom.handoffNoticeClarificationLimit',
+                  'Clarification limit reached ({{maxRounds}} rounds): {{speaker}} ended clarification and proceeded to final synthesis ({{targets}}).',
+                  { speaker: line.speaker, targets, maxRounds: line.maxRounds ?? 2 }
+                )
+              : t(
+                  'bots.groups.handoffNoticeLoopBlocked',
+                  'Loop guard active: {{speaker}} mentioned {{targets}}, who already participated in this request.',
+                  { speaker: line.speaker, targets }
+                )
     return (
       <div
         data-group-peer-request
@@ -53,6 +65,61 @@ export function BotGroupPeerRequestLine({
       >
         <Info className="size-3.5 shrink-0 text-muted-foreground/80" aria-hidden />
         <span>{text}</span>
+      </div>
+    )
+  }
+
+  if (line.kind === 'clarification') {
+    const pending = joinMemberNames(line.pending, locale)
+    const activeSet = activeMembers ? new Set(activeMembers.map((member) => member.botId)) : null
+    const replyTargets = line.pendingBotIds
+      .map((botId, index) => ({ botId, name: line.pending[index] ?? botId }))
+      .filter(({ botId }) => !activeSet || activeSet.has(botId))
+    return (
+      <div
+        data-group-peer-request
+        data-group-clarification-line=""
+        className="mx-auto flex max-w-[44rem] flex-wrap items-center justify-center gap-2 rounded-lg border border-border/80 bg-muted/40 px-3 py-1.5 text-center text-xs text-foreground"
+      >
+        <Badge variant="warning">
+          <HelpCircle aria-hidden />
+          <span>{t('pelago.warroom.clarificationPendingBadge', 'Needs clarification')}</span>
+        </Badge>
+        <span className="text-muted-foreground">
+          {pending
+            ? t(
+                'pelago.warroom.clarificationWakeLine',
+                'Clarification round {{round}}: {{pending}} asked {{bot}} to clarify before finalizing',
+                { round: line.round, pending, bot: line.bot }
+              )
+            : t(
+                'pelago.warroom.clarificationWakeFallback',
+                'Clarification round {{round}}: {{bot}} is reviewing open questions',
+                { round: line.round, bot: line.bot }
+              )}
+        </span>
+        {onReply && replyTargets.length > 0
+          ? replyTargets.map(({ botId, name }) => (
+              <Button
+                key={botId}
+                type="button"
+                variant="outline"
+                size="xs"
+                data-group-clarification-reply={botId}
+                aria-label={t('pelago.warroom.replyToClarifyBot', 'Reply to clarify with {{name}}', {
+                  name
+                })}
+                onClick={() => onReply(botId)}
+              >
+                <Reply aria-hidden />
+                <span>
+                  {replyTargets.length > 1
+                    ? name
+                    : t('pelago.warroom.replyToClarify', 'Reply to clarify')}
+                </span>
+              </Button>
+            ))
+          : null}
       </div>
     )
   }

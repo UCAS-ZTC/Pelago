@@ -5917,9 +5917,21 @@
       "filesLoadFailed": "無法載入共享工作區檔案。",
       "filesOffline": "主機已離線，重新連線後可檢視共享工作區最新檔案。",
       "filesLoading": "正在載入共享檔案…",
-      "filesEmpty": "目前頻道共享工作區暫無檔案。成員寫入交付物後將自動顯示於此。",
+      "filesEmpty": "目前頻道工作區與所屬部門交付區暫無檔案。成員寫入交付物後將自動顯示於此。",
       "revealFileInFolder": "在資料夾中顯示",
-      "filesTruncated": "僅顯示最近更新的檔案。"
+      "filesTruncated": "僅顯示最近更新的檔案。",
+      "clarificationPendingBadge": "待澄清",
+      "replyToClarify": "回覆澄清",
+      "replyToClarifyBot": "向 {{name}} 回覆澄清",
+      "clarificationWakeLine": "第 {{round}} 輪澄清：{{pending}} 正在等待 {{bot}} 釐清需求",
+      "clarificationWakeFallback": "第 {{round}} 輪澄清：{{bot}} 正在處理待確認問題",
+      "handoffNoticeClarificationLimit": "已達澄清輪次上限（{{maxRounds}} 輪）：{{speaker}} 已結束澄清並轉入最終彙總（{{targets}}）。",
+      "fileZoneChannel": "頻道工作區",
+      "fileZoneDepartment": "部門交付區",
+      "fileZoneDepartmentNamed": "部門交付區 · {{name}}",
+      "fileZoneTranscripts": "完整回覆紀要",
+      "fileSpillTranscriptTag": "完整紀要",
+      "fullReplySavedNotice": "完整回覆已儲存至 {{path}}"
     },
     "quotaBar": {
       "styleTitle": "額度狀態列形態",

@@ -5917,9 +5917,21 @@
       "filesLoadFailed": "无法加载共享工作区文件。",
       "filesOffline": "主机已离线，重连后可查看共享工作区最新文件。",
       "filesLoading": "正在加载共享文件…",
-      "filesEmpty": "当前频道共享工作区暂无文件。成员写入交付物后将自动显示在这里。",
+      "filesEmpty": "当前频道工作区与所属部门交付区暂无文件。成员写入交付物后将自动显示在这里。",
       "revealFileInFolder": "在文件夹中显示",
-      "filesTruncated": "仅展示最近更新的文件。"
+      "filesTruncated": "仅展示最近更新的文件。",
+      "clarificationPendingBadge": "待澄清",
+      "replyToClarify": "回复澄清",
+      "replyToClarifyBot": "向 {{name}} 回复澄清",
+      "clarificationWakeLine": "第 {{round}} 轮澄清：{{pending}} 正在等待 {{bot}} 确认口径",
+      "clarificationWakeFallback": "第 {{round}} 轮澄清：{{bot}} 正在处理待确认问题",
+      "handoffNoticeClarificationLimit": "已达澄清轮次上限（{{maxRounds}} 轮）：{{speaker}} 已结束澄清并转入最终汇总（{{targets}}）。",
+      "fileZoneChannel": "频道工作区",
+      "fileZoneDepartment": "部门交付区",
+      "fileZoneDepartmentNamed": "部门交付区 · {{name}}",
+      "fileZoneTranscripts": "完整回复纪要",
+      "fileSpillTranscriptTag": "完整纪要",
+      "fullReplySavedNotice": "完整回复已保存至 {{path}}"
     },
     "quotaBar": {
       "styleTitle": "额度状态条形态",

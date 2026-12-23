@@ -258,7 +258,7 @@ export async function deliverTurn(
     // A hand-off or synthesis serves the root post it continues; fail closed if a referenced root is missing
     // so an automation/event/item root can never lose its memorySource attribution.
     let original: BotGroupMessage = message
-    if ((message.mentioned || message.synthesis) && message.rootRequestId) {
+    if ((message.mentioned || message.synthesis || message.clarificationWake) && message.rootRequestId) {
       const resolvedRoot = groups.store.message(message.rootRequestId)
       if (!resolvedRoot) {
         throw new BotFailureError('groupRequestUnverifiable')
@@ -393,13 +393,13 @@ export async function deliverTurn(
 
 /** At startup: a crash between reservation and native admission replays the same operation,
  *  never a fresh turn. */
-export function resumePendingGroupDeliveries(groups: BotGroupRuntime): void {
+export async function resumePendingGroupDeliveries(groups: BotGroupRuntime): Promise<void> {
   if (!groups.runtime.bots.enabled()) {
     return
   }
-  for (const { message, turn } of groups.store.pending()) {
-    void deliverTurn(groups, message, turn)
-  }
+  await Promise.allSettled(
+    groups.store.pending().map(({ message, turn }) => deliverTurn(groups, message, turn))
+  )
 }
 
 /** One room's latest page; its `group` carries that room's member sessions. */

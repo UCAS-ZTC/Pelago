@@ -1,4 +1,4 @@
-// Hop-limit and per-root-request loop prevention for automated bot-to-bot @mention handoffs in group chats.
+// Hop-limit, bounded natural peer relay, and clarification re-dispatch guards for group @mention handoffs.
 import type { BotGroupMessage } from '../../shared/bots/bot-group'
 import type { BotGroupStore } from './bot-group-store'
 
@@ -33,11 +33,49 @@ export type GroupMentionHandoffState = {
   totalHandoffs: number
   /** Bots that have already spoken or been handed off under `rootRequestId`. */
   visitedBotIds: Set<string>
+  /** Directed automated handoff edges `${fromBotId}->${toBotId}` already dispatched under `rootRequestId`. */
+  directedEdges: Set<string>
+  /** Count of automated mention-wakes each bot has already received under `rootRequestId`. */
+  mentionedWakeCounts: Map<string, number>
+  /** All messages under `rootRequestId` sorted by sequence. */
+  relatedMessages: BotGroupMessage[]
+  /** Bots that initiated a handoff chain eventually reaching `speakerBotId` (true closure targets). */
+  upstreamOriginatorBotIds: Set<string>
+}
+
+function collectUpstreamOriginators(
+  directedEdges: ReadonlySet<string>,
+  speakerBotId: string
+): Set<string> {
+  const incoming = new Map<string, string[]>()
+  for (const edge of directedEdges) {
+    const sep = edge.indexOf('->')
+    if (sep <= 0) {
+      continue
+    }
+    const from = edge.slice(0, sep)
+    const to = edge.slice(sep + 2)
+    const list = incoming.get(to) ?? []
+    list.push(from)
+    incoming.set(to, list)
+  }
+  const upstream = new Set<string>()
+  const queue: string[] = [speakerBotId]
+  while (queue.length > 0) {
+    const cur = queue.shift()!
+    for (const prev of incoming.get(cur) ?? []) {
+      if (prev !== speakerBotId && !upstream.has(prev)) {
+        upstream.add(prev)
+        queue.push(prev)
+      }
+    }
+  }
+  return upstream
 }
 
 /**
- * Computes the per-branch handoff hop depth, total handoffs, and visited bot set under
- * `rootRequestId` (reset naturally on every new human root post).
+ * Computes the per-branch handoff hop depth, total handoffs, visited bots, directed handoff edges,
+ * and per-bot mention-wake counts under `rootRequestId` (reset naturally on every new human post).
  */
 export function collectRootRequestHandoffState(
   store: BotGroupStore,
@@ -62,8 +100,11 @@ export function collectRootRequestHandoffState(
     message
   )
   const visitedBotIds = new Set<string>([speakerBotId])
+  const directedEdges = new Set<string>()
+  const mentionedWakeCounts = new Map<string, number>()
   let speakerMentionedHop = 0
   let totalHandoffs = 0
+
   for (const entry of related) {
     for (const turn of entry.turns) {
       visitedBotIds.add(turn.botId)
@@ -71,11 +112,22 @@ export function collectRootRequestHandoffState(
         visitedBotIds.add(handedId)
       }
     }
-    if (entry.mentioned && !entry.synthesis) {
+    if (entry.mentioned && !entry.synthesis && !entry.clarificationWake) {
       totalHandoffs += 1
       if (entry.requester) {
         visitedBotIds.add(entry.requester.id)
       }
+      const entryHop = entry.handoffs ?? 1
+      for (const turn of entry.turns) {
+        if (entry.requester) {
+          directedEdges.add(`${entry.requester.id}->${turn.botId}`)
+        }
+        mentionedWakeCounts.set(turn.botId, (mentionedWakeCounts.get(turn.botId) ?? 0) + 1)
+        if (turn.botId === speakerBotId && entryHop > speakerMentionedHop) {
+          speakerMentionedHop = entryHop
+        }
+      }
+    } else if (entry.clarificationWake) {
       const entryHop = entry.handoffs ?? 1
       if (
         entry.turns.some((turn) => turn.botId === speakerBotId) &&
@@ -85,16 +137,99 @@ export function collectRootRequestHandoffState(
       }
     }
   }
-  // Per-branch depth: root starts at 0; each hop records its own branch depth in `entry.handoffs`.
+
   const chainHop =
     message.id === rootRequestId
       ? 0
-      : message.mentioned
+      : message.mentioned || message.clarificationWake
         ? (message.handoffs ?? 1)
         : speakerMentionedHop
   return {
     currentHops: chainHop,
     totalHandoffs,
-    visitedBotIds
+    visitedBotIds,
+    directedEdges,
+    mentionedWakeCounts,
+    relatedMessages: related,
+    upstreamOriginatorBotIds: collectUpstreamOriginators(directedEdges, speakerBotId)
   }
+}
+
+export type MentionCandidate = { id: string; start: number }
+
+export type AllowedMentionSelection = {
+  named: MentionCandidate[]
+  loopBlocked: MentionCandidate[]
+  /** Targets permitted specifically via bounded natural peer closure (`B -> @A` back to originator). */
+  peerClosureTargetIds: Set<string>
+}
+
+/**
+ * Selects which outward `@Name` candidates may be woken without creating infinite ping-pong:
+ * - On a Lead `clarificationWake`, ONLY `clarificationAllowedBotIds` may be dispatched (suppressing
+ *   noisy `loop_blocked` notices when Lead merely cites already-completed siblings in passing).
+ * - Otherwise, fresh (unvisited) teammates are allowed.
+ * - In leaderless peer rooms (`!fanoutParentOpId && !isDispatcher`), a single return reply back to
+ *   an originator (`B -> @A`) is permitted when edge `B->A` has not fired yet and `A` has not yet
+ *   been woken by an automated mention (`mentionedWakeCount === 0`), while `A -> @B` again is blocked.
+ */
+export function selectAllowedMentionTargets(input: {
+  outwardCandidates: readonly MentionCandidate[]
+  speakerBotId: string
+  state: GroupMentionHandoffState
+  activeUnsettledBotIds: ReadonlySet<string>
+  isClarificationWake: boolean
+  clarificationAllowedBotIds: ReadonlySet<string>
+  allowBoundedPeerReturn: boolean
+}): AllowedMentionSelection {
+  const {
+    outwardCandidates,
+    speakerBotId,
+    state,
+    activeUnsettledBotIds,
+    isClarificationWake,
+    clarificationAllowedBotIds,
+    allowBoundedPeerReturn
+  } = input
+  const named: MentionCandidate[] = []
+  const loopBlocked: MentionCandidate[] = []
+  const peerClosureTargetIds = new Set<string>()
+
+  if (isClarificationWake) {
+    for (const candidate of outwardCandidates) {
+      if (
+        clarificationAllowedBotIds.has(candidate.id) &&
+        !activeUnsettledBotIds.has(candidate.id)
+      ) {
+        named.push(candidate)
+      }
+    }
+    return { named, loopBlocked, peerClosureTargetIds }
+  }
+
+  for (const candidate of outwardCandidates) {
+    const { id } = candidate
+    if (!state.visitedBotIds.has(id)) {
+      named.push(candidate)
+      continue
+    }
+    if (
+      allowBoundedPeerReturn &&
+      id !== speakerBotId &&
+      !activeUnsettledBotIds.has(id) &&
+      !state.directedEdges.has(`${speakerBotId}->${id}`) &&
+      (state.mentionedWakeCounts.get(id) ?? 0) === 0
+    ) {
+      named.push(candidate)
+      if (state.upstreamOriginatorBotIds.has(id)) {
+        peerClosureTargetIds.add(id)
+      }
+      continue
+    }
+    if (!activeUnsettledBotIds.has(id)) {
+      loopBlocked.push(candidate)
+    }
+  }
+
+  return { named, loopBlocked, peerClosureTargetIds }
 }

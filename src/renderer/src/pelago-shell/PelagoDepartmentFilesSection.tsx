@@ -1,14 +1,6 @@
-// Live shared workspace files list for the War Room right-hand Files tab.
+// Live shared workspace & linked department deliverable files list for the War Room right-hand Files tab.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  AlertCircle,
-  Copy,
-  ExternalLink,
-  FileText,
-  FolderOpen,
-  Loader2,
-  RefreshCw
-} from 'lucide-react'
+import { AlertCircle, FileText, Loader2, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { useMountedRef } from '@/hooks/useMountedRef'
@@ -19,13 +11,13 @@ import { callBotRpc, useStableBotRef } from '@/lib/bot-hosts'
 import { onBotsChanged } from '@/lib/bots-changed-window-event'
 import { cn } from '@/lib/class-names'
 import {
-  formatCompactFileSize,
   openLocalDeliverableOrReveal,
   revealLocalFileInManager
 } from '@/lib/safe-deliverable-file-open'
 import { botGroupRoomConcerned } from '../../../shared/bots/bot-change-scope'
 import type { BotGroup, BotGroupSharedFileEntry } from '../../../shared/bots/bot-group'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
+import { PelagoWarRoomFileList } from './PelagoWarRoomFileList'
 
 const TIMESTAMP_FORMAT: Intl.DateTimeFormatOptions = {
   month: 'short',
@@ -40,25 +32,6 @@ type ListFilesResponse = {
   files: BotGroupSharedFileEntry[]
   truncated: boolean
   folderExists: boolean
-}
-
-function parentFolderLabel(relativePath: string): string | null {
-  const slash = relativePath.lastIndexOf('/')
-  return slash > 0 ? relativePath.slice(0, slash) : null
-}
-
-function formatSafeTimestamp(
-  updatedAt: number,
-  formatter: Intl.DateTimeFormat
-): string {
-  if (!Number.isFinite(updatedAt)) {
-    return '—'
-  }
-  try {
-    return formatter.format(new Date(updatedAt))
-  } catch {
-    return '—'
-  }
 }
 
 export function PelagoDepartmentFilesSection({
@@ -122,7 +95,12 @@ export function PelagoDepartmentFilesSection({
     let debounceTimer: ReturnType<typeof setTimeout> | null = null
     const stop = onBotsChanged(
       (_host, scope) => {
-        if (scope?.kinds?.includes('groups') && !botGroupRoomConcerned(scope, groupRef.id)) {
+        const hasNonGroupKind = scope?.kinds?.some((kind) => kind !== 'groups') ?? false
+        if (
+          scope?.kinds?.includes('groups') &&
+          !hasNonGroupKind &&
+          !botGroupRoomConcerned(scope, groupRef.id)
+        ) {
           return
         }
         if (debounceTimer !== null) {
@@ -134,7 +112,7 @@ export function PelagoDepartmentFilesSection({
         }, REFRESH_DEBOUNCE_MS)
       },
       groupRef.hostId,
-      { kinds: ['groups', 'artifacts'] }
+      { kinds: ['groups', 'artifacts', 'org'] }
     )
     return () => {
       if (debounceTimer !== null) {
@@ -259,92 +237,19 @@ export function PelagoDepartmentFilesSection({
               <p className="px-1 py-1.5 text-2xs leading-relaxed text-muted-foreground">
                 {t(
                   'pelago.warroom.filesEmpty',
-                  'No files in this channel workspace yet. Files written by channel members will appear here automatically.'
+                  'No files in this channel workspace or linked department deliverables yet. Files written by members will appear here automatically.'
                 )}
               </p>
             ) : files.length > 0 ? (
               <>
-                <ul className="space-y-1.5">
-                  {files.map((entry) => {
-                    const subdir = parentFolderLabel(entry.relativePath)
-                    const updatedLabel = formatSafeTimestamp(entry.updatedAt, formatter)
-                    const sizeLabel = formatCompactFileSize(entry.sizeBytes)
-                    const canOpen = isLocalHost && Boolean(entry.fullPath)
-                    return (
-                      <li
-                        key={entry.relativePath}
-                        data-pelago-warroom-file={entry.relativePath}
-                        className="flex min-w-0 items-center gap-1 rounded-lg border border-border/70 bg-card/80 p-1.5 transition-colors hover:border-primary/40 hover:bg-accent/40"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => void handleOpenFile(entry)}
-                          title={
-                            canOpen
-                              ? t(
-                                  'pelago.org.delegation.openDeliverableFileTitle',
-                                  'Open file: {{path}}',
-                                  { path: entry.fullPath ?? entry.relativePath }
-                                )
-                              : t(
-                                  'pelago.org.delegation.copyDeliverablePathTitle',
-                                  'Copy path: {{path}}',
-                                  { path: entry.relativePath }
-                                )
-                          }
-                          className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-md px-1 py-0.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                          <span className="flex min-w-0 items-center gap-1 text-xs font-medium text-foreground">
-                            <FileText className="size-3 shrink-0 text-primary/80" aria-hidden />
-                            <span className="truncate">{entry.name}</span>
-                            {canOpen ? (
-                              <ExternalLink
-                                className="size-2.5 shrink-0 text-muted-foreground/75"
-                                aria-hidden
-                              />
-                            ) : null}
-                          </span>
-                          <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-3xs text-muted-foreground">
-                            {subdir ? <span className="truncate font-mono">{subdir}/</span> : null}
-                            <span className="tabular-nums">{sizeLabel}</span>
-                            <span aria-hidden>·</span>
-                            <span className="tabular-nums">{updatedLabel}</span>
-                          </span>
-                        </button>
-                        {canOpen ? (
-                          <Button
-                            type="button"
-                            size="icon-xs"
-                            variant="ghost"
-                            aria-label={t('pelago.warroom.revealFileInFolder', 'Show in folder')}
-                            title={t('pelago.warroom.revealFileInFolder', 'Show in folder')}
-                            onClick={() => void handleRevealFile(entry)}
-                          >
-                            <FolderOpen className="size-3 shrink-0" aria-hidden />
-                          </Button>
-                        ) : null}
-                        <Button
-                          type="button"
-                          size="icon-xs"
-                          variant="ghost"
-                          aria-label={t(
-                            'pelago.org.delegation.copyDeliverablePathTitle',
-                            'Copy path: {{path}}',
-                            { path: entry.fullPath ?? entry.relativePath }
-                          )}
-                          title={t(
-                            'pelago.org.delegation.copyDeliverablePathTitle',
-                            'Copy path: {{path}}',
-                            { path: entry.fullPath ?? entry.relativePath }
-                          )}
-                          onClick={() => void copyPath(entry.fullPath ?? entry.relativePath)}
-                        >
-                          <Copy className="size-3 shrink-0" aria-hidden />
-                        </Button>
-                      </li>
-                    )
-                  })}
-                </ul>
+                <PelagoWarRoomFileList
+                  files={files}
+                  isLocalHost={isLocalHost}
+                  formatter={formatter}
+                  onOpenFile={(entry) => void handleOpenFile(entry)}
+                  onRevealFile={(entry) => void handleRevealFile(entry)}
+                  onCopyPath={(path) => void copyPath(path)}
+                />
                 {truncated ? (
                   <p className="px-1 text-3xs text-muted-foreground">
                     {t('pelago.warroom.filesTruncated', 'Showing the most recently updated files.')}

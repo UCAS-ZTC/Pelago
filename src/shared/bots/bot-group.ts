@@ -23,7 +23,8 @@ export {
   BotGroupRenameThread,
   BotGroupDelete,
   BotGroupListFiles,
-  type BotGroupSharedFileEntry
+  type BotGroupSharedFileEntry,
+  type BotGroupSharedFileZone
 } from './bot-group-command-schemas'
 
 export {

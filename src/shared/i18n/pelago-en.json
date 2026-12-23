@@ -2469,9 +2469,21 @@
       "filesLoadFailed": "Could not load shared workspace files.",
       "filesOffline": "Host is offline. Reconnect to view live channel workspace files.",
       "filesLoading": "Loading workspace files…",
-      "filesEmpty": "No files in this channel workspace yet. Files written by channel members will appear here automatically.",
+      "filesEmpty": "No files in this channel workspace or linked department deliverables yet. Files written by members will appear here automatically.",
       "revealFileInFolder": "Show in folder",
-      "filesTruncated": "Showing the most recently updated files."
+      "filesTruncated": "Showing the most recently updated files.",
+      "clarificationPendingBadge": "Needs clarification",
+      "replyToClarify": "Reply to clarify",
+      "replyToClarifyBot": "Reply to clarify with {{name}}",
+      "clarificationWakeLine": "Clarification round {{round}}: {{pending}} asked {{bot}} to clarify before finalizing",
+      "clarificationWakeFallback": "Clarification round {{round}}: {{bot}} is reviewing open questions",
+      "handoffNoticeClarificationLimit": "Clarification limit reached ({{maxRounds}} rounds): {{speaker}} ended clarification and proceeded to final synthesis ({{targets}}).",
+      "fileZoneChannel": "Channel Workspace",
+      "fileZoneDepartment": "Department Deliverables",
+      "fileZoneDepartmentNamed": "Department · {{name}}",
+      "fileZoneTranscripts": "Full Transcripts",
+      "fileSpillTranscriptTag": "Full transcript",
+      "fullReplySavedNotice": "Full reply saved to {{path}}"
     },
     "quotaBar": {
       "styleTitle": "Quota bar style",

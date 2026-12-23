@@ -3,7 +3,8 @@ import type { ExecutionHostId } from '../../../../shared/execution-host/executio
 import { useTranslate } from '@/i18n/use-translate'
 import { memo, useCallback, useMemo, useState } from 'react'
 import { createNativeChatMessageListProjection } from '../native-chat/conversation/projection/native-chat-message-list-projection'
-import { Reply, Square } from 'lucide-react'
+import { FileText, HelpCircle, Reply, Square } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { NativeChatWorkingStatus } from '../native-chat/conversation/turns/NativeChatWorkingStatus'
 import type { NativeChatTranscriptRowContext } from '../native-chat/messages/rows/NativeChatTranscriptRow'
@@ -292,6 +293,49 @@ export const BotGroupTurn = memo(function BotGroupTurn({
             <p role="alert" className="text-sm text-chat-warning [overflow-wrap:anywhere]">
               {rejection}
             </p>
+          ) : null}
+          {!working && !rejection && (turn.clarificationNeeded || turn.fullReplyPath) ? (
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              {turn.clarificationNeeded ? (
+                <>
+                  <Badge variant="warning" data-group-turn-clarification="">
+                    <HelpCircle aria-hidden />
+                    <span>{t('pelago.warroom.clarificationPendingBadge', 'Needs clarification')}</span>
+                  </Badge>
+                  {!turn.revoked ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      data-group-turn-reply-clarify=""
+                      aria-label={t(
+                        'pelago.warroom.replyToClarifyBot',
+                        'Reply to clarify with {{name}}',
+                        { name: turn.botName }
+                      )}
+                      onClick={() => onReply(turn.botId)}
+                    >
+                      <Reply aria-hidden />
+                      <span>{t('pelago.warroom.replyToClarify', 'Reply to clarify')}</span>
+                    </Button>
+                  ) : null}
+                </>
+              ) : null}
+              {turn.fullReplyPath ? (
+                <span
+                  data-group-turn-full-reply={turn.fullReplyPath}
+                  title={turn.fullReplyPath}
+                  className="inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-full border border-border bg-muted/40 px-2 py-0.5 text-xs text-muted-foreground"
+                >
+                  <FileText className="size-3 shrink-0" aria-hidden />
+                  <span className="min-w-0 truncate">
+                    {t('pelago.warroom.fullReplySavedNotice', 'Full reply saved to {{path}}', {
+                      path: turn.fullReplyPath
+                    })}
+                  </span>
+                </span>
+              ) : null}
+            </div>
           ) : null}
           {scope.bar}
           {scope.lead}

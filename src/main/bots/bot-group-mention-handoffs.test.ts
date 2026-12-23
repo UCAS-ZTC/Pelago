@@ -109,7 +109,7 @@ afterEach(() => {
 })
 
 describe('handOffGroupMentions loop & hop-limit guard (P0-6)', () => {
-  it('prevents A -> B -> A mention ping-pong loop under the same root request', async () => {
+  it('allows bounded A -> B -> A natural peer closure and blocks A -> B -> A -> B ping-pong loop', async () => {
     const { store, groups } = createFixture()
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const root = appendHumanRoot(store, 'post-1', 'bot-a')
@@ -123,19 +123,31 @@ describe('handOffGroupMentions loop & hop-limit guard (P0-6)', () => {
     expect(hop1).toBeDefined()
     expect(hop1?.handoffs).toBe(1)
 
-    // Hop 2: Beta -> Alpha (loop back to already-spoken Alpha -> blocked!)
+    // Hop 2: Beta -> Alpha (natural peer reply back to originator -> allowed with peerClosureReturn!)
     await handOffGroupMentions(groups, hop1!, hop1!.turns[0]!, {
       full: '@Alpha looks good, confirm?',
       saved: '@Alpha looks good, confirm?'
     })
+    const hop2 = store
+      .messages('room-handoff')
+      .find((m) => m.mentioned && m.turns[0]?.botId === 'bot-a')
+    expect(hop2).toBeDefined()
+    expect(hop2?.handoffs).toBe(2)
+    expect(hop2?.peerClosureReturn).toBe(true)
+
+    // Hop 3: Alpha -> Beta AGAIN (repeated directed edge & Beta already woken -> blocked!)
+    await handOffGroupMentions(groups, hop2!, hop2!.turns[0]!, {
+      full: '@Beta ping-pong again?',
+      saved: '@Beta ping-pong again?'
+    })
     const allMentioned = store.messages('room-handoff').filter((m) => m.mentioned)
-    expect(allMentioned).toHaveLength(1)
+    expect(allMentioned).toHaveLength(2)
     expect(warn).toHaveBeenCalledWith(
       expect.stringContaining('prevent loop'),
       expect.objectContaining({
         rootRequestId: 'post-1',
-        speakerBotId: 'bot-b',
-        skippedBotIds: ['bot-a']
+        speakerBotId: 'bot-a',
+        skippedBotIds: ['bot-b']
       })
     )
     warn.mockRestore()
