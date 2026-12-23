@@ -346,13 +346,23 @@ describe('P1-1 Shared Deliverable Zones, Cross-Bot Artifact Access & Lossless Ha
         worktreeId: null
       }
 
-      // Direct issuer (head) and org ancestor (chief) can read the delegation artifact.
-      expect(await canBotReadArtifact({ runtime, callerBot: head, artifact: delegationArtifact })).toBe(true)
-      expect(await canBotReadArtifact({ runtime, callerBot: chief, artifact: delegationArtifact })).toBe(true)
+      // Direct issuer (head) and org ancestor (chief) can read the delegation artifact under owner authority.
+      expect(
+        await canBotReadArtifact({ runtime, callerBot: head, actsForOwner: true, artifact: delegationArtifact })
+      ).toBe(true)
+      expect(
+        await canBotReadArtifact({ runtime, callerBot: chief, actsForOwner: true, artifact: delegationArtifact })
+      ).toBe(true)
+      // Fail closed when external/untrusted (actsForOwner omitted / false).
+      expect(await canBotReadArtifact({ runtime, callerBot: head, artifact: delegationArtifact })).toBe(false)
       // Unrelated peer (sales) CANNOT read it.
-      expect(await canBotReadArtifact({ runtime, callerBot: sales, artifact: delegationArtifact })).toBe(false)
+      expect(
+        await canBotReadArtifact({ runtime, callerBot: sales, actsForOwner: true, artifact: delegationArtifact })
+      ).toBe(false)
       // Head CANNOT read an unshared private artifact from another session.
-      expect(await canBotReadArtifact({ runtime, callerBot: head, artifact: privateArtifact })).toBe(false)
+      expect(
+        await canBotReadArtifact({ runtime, callerBot: head, actsForOwner: true, artifact: privateArtifact })
+      ).toBe(false)
     } finally {
       store.dispose()
     }

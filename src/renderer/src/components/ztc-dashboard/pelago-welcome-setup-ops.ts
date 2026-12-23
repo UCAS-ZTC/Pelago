@@ -281,7 +281,7 @@ export async function executeWelcomeLaunchOps(args: {
     if (bpRes.createdBotsCount > 0) { createdAnyBot = true }
     await applyWelcomeBlueprintActivation({
       enableDailyBriefing: getPelagoWelcomeEnableDailyBriefing(), runFirstStarter: wantsRunFirstStarter,
-      fabricNotReady, firstPipelineId: bpRes.deployedPipelineIds[0], isSameHost,
+      fabricNotReady, firstPipelineId: bpRes.deployedPipelineIds?.[0], isSameHost,
       saveDailyBriefing: async () => {
         const s = (await fetchPelagoDesktopBriefingStatus(target).catch(() => null))?.schedule
         return savePelagoGovernanceSettings({ operatingDigestSchedule: { dailyEnabled: true, dailyTime: s?.dailyTime ?? '09:00', catchUpMissed: s?.catchUpMissed ?? true, pinGenerated: s?.pinGenerated ?? true } }, target)

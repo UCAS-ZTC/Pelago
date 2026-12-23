@@ -34,17 +34,17 @@ export function isWorkspaceAwareBlueprint(
 
 function pickPrimaryWorkspace(
   effectiveHostId: ExecutionHostId,
-  repos: AppStoreState['repos'],
-  worktreesByRepo: AppStoreState['worktreesByRepo'],
-  folderWorkspaces: AppStoreState['folderWorkspaces'],
-  projectGroups: AppStoreState['projectGroups']
+  repos: AppStoreState['repos'] | undefined,
+  worktreesByRepo: AppStoreState['worktreesByRepo'] | undefined,
+  folderWorkspaces: AppStoreState['folderWorkspaces'] | undefined,
+  projectGroups: AppStoreState['projectGroups'] | undefined
 ): BlueprintPrimaryWorkspace | null {
-  for (const repo of repos) {
+  for (const repo of repos ?? []) {
     if (isRepoHidden(repo)) {
       continue
     }
     const repoHost = getRepoExecutionHostId(repo)
-    const list = (worktreesByRepo[repo.id] ?? []).filter(
+    const list = (worktreesByRepo?.[repo.id] ?? []).filter(
       (wt) =>
         !wt.isArchived &&
         !isWorktreeRetiredByRemoval(wt) &&
@@ -63,7 +63,7 @@ function pickPrimaryWorkspace(
     }
   }
   const groups = projectGroups ?? []
-  for (const { folderWorkspace } of getRenderableFolderWorkspaces(folderWorkspaces, groups)) {
+  for (const { folderWorkspace } of getRenderableFolderWorkspaces(folderWorkspaces ?? [], groups)) {
     if (folderWorkspace.isArchived || folderWorkspace.orcadRetained) {
       continue
     }

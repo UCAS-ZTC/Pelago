@@ -25,6 +25,15 @@ vi.mock('sonner', () => ({
 
 vi.mock('./ztc-shared-bot-client', () => ({
   addZtcSharedMemory: (...args: unknown[]) => mocks.addZtcSharedMemory(...args),
+  fetchCombatMemoryStatus: vi.fn().mockResolvedValue({
+    autoEnabled: true,
+    daytimeCatchup: true,
+    lastRunAt: 0,
+    lastTriggerKind: null,
+    lastOperatorBotId: null,
+    lastOperatorBotName: null,
+    lastStatus: null
+  }),
   readZtcSharedHub: (...args: unknown[]) => mocks.readZtcSharedHub(...args),
   saveZtcSharedSoul: (...args: unknown[]) => mocks.saveZtcSharedSoul(...args)
 }))

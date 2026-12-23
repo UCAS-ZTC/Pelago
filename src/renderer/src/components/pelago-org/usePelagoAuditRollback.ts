@@ -157,7 +157,9 @@ export function usePelagoAuditRollback({
               return
             }
           }
-          const res = await rollbackPelagoAudit(auditId, runTarget, options)
+          const res = options
+            ? await rollbackPelagoAudit(auditId, runTarget, options)
+            : await rollbackPelagoAudit(auditId, runTarget)
           if (!mountedRef.current || targetKeyRef.current !== callTargetKey) {
             return
           }
