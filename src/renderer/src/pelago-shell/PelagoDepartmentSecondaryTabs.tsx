@@ -224,11 +224,24 @@ export function PelagoDepartmentWorkspaceTab({
     }
   }
 
+  const activeThreadId = useMemo(() => {
+    if (!roomGroup || roomGroup === group || roomGroup.members.length === 0 || !group.threads?.length) {
+      return undefined
+    }
+    const matched = group.threads.find(
+      (thread) =>
+        thread.members.length === roomGroup.members.length &&
+        thread.members.every((member, idx) => member.sessionId === roomGroup.members[idx]?.sessionId)
+    )
+    return matched?.id
+  }, [group, roomGroup])
+
   return (
     <>
       <PelagoDepartmentFilesSection
-        key={`${group.hostId}:${group.id}`}
+        key={`${group.hostId}:${group.id}:${activeThreadId ?? 'root'}`}
         group={group}
+        threadId={activeThreadId}
         offline={offline}
       />
 

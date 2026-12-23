@@ -26,6 +26,7 @@ export type PelagoDirectCollabServices = {
   readGovernancePolicy: () => Promise<PelagoGovernancePolicy>
   readWebAccessPolicy?: (bot?: { webAccessEnabled?: boolean } | null) => Promise<PelagoWebAccessPolicy>
   executionGovernance?: PelagoDirectExecutionGovernanceBridge
+  notifyWorkspaceFileChanged?: (input: { sessionId: string; path: string; cwd?: string }) => void
   isOwnerActingTurn?: (sessionId: string) => Promise<boolean>
   isActiveIsolatedPipelineSession?: (sessionId: string) => boolean
   hasActivePipelineSession?: (sessionId: string) => boolean

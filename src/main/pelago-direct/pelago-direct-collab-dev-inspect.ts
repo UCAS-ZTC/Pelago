@@ -54,7 +54,7 @@ async function resolveAuthorizedWorktreeForInspect(
         (isOrcaSessionId(creatorSession!) &&
           callerSessions.has(canonicalOrcaSessionId(creatorSession!))))
     if (!creatorOwns) {
-      const delegations = await runtime.pelagoOrg.listDelegations({ limit: 150 }).catch(() => [])
+      const delegations = await runtime.pelagoOrg.listDelegations({ limit: 500 }).catch(() => [])
       const bots = runtime.bots.list()
       const botById = new Map(bots.map((b) => [b.id, b]))
       const departments = await runtime.pelagoOrg.listDepartments().catch(() => [])
@@ -106,7 +106,7 @@ async function resolveAuthorizedWorktreeForInspect(
     if (!wt || wt.isMainWorktree) {
       throw new Error(`Isolated worktree not found: ${input.worktreeId}`)
     }
-    const delegations = await runtime.pelagoOrg.listDelegations({ limit: 150 }).catch(() => [])
+    const delegations = await runtime.pelagoOrg.listDelegations({ limit: 500 }).catch(() => [])
     const bots = runtime.bots.list()
     const departments = await runtime.pelagoOrg.listDepartments().catch(() => [])
     const inAuthorizedDelegation = delegations.some((d) => {

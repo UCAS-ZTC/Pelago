@@ -1,6 +1,7 @@
 // Lossless scrubbed Markdown transcript spill for long War Room member replies (trusted owner roots only).
 import { randomUUID } from 'node:crypto'
-import { lstat, mkdir } from 'node:fs/promises'
+import { constants } from 'node:fs'
+import { lstat, mkdir, open, readdir, unlink } from 'node:fs/promises'
 import { join, posix, resolve } from 'node:path'
 import type { BotGroup, BotGroupMessage, BotGroupTurn } from '../../shared/bots/bot-group'
 import { writeFileDurable } from '../filesystem/durable-file-write'
@@ -21,7 +22,10 @@ export const TRANSCRIPT_SPILL_SUBDIR = 'synthesis-notes'
 export const TRANSCRIPT_SPILL_EARLY_THRESHOLD_CHARS = 4_500
 /** Upper bound for one spilled transcript Markdown file on disk (512 KiB). */
 export const MAX_TRANSCRIPT_SPILL_BYTES = 512 * 1024
+/** Retention cap for spilled transcript files per channel (newest kept, older pruned safely). */
+export const MAX_TRANSCRIPT_SPILL_FILES = 40
 
+const VALID_SPILL_FILENAME = /^turn-[a-z0-9_-]{1,96}\.md$/
 const VALID_SPILL_RELATIVE_PATH = /^synthesis-notes\/turn-[a-z0-9_-]{1,96}\.md$/
 
 export type SpilledTranscriptRef = {
@@ -152,12 +156,103 @@ export async function spillBotGroupReplyTranscript(
     await assertNoSymlinkBetween(groupRoot, realNotesDir)
     const tmpPath = resolve(join(realNotesDir, `.${fileName}.${randomUUID()}.tmp`))
     await writeFileDurable(windowsFsPath(tmpPath), windowsFsPath(targetPath), bounded.text, 0o600)
+    await pruneOldSpillTranscripts(groupRoot, realNotesDir, fileName).catch(() => undefined)
     return {
       relativePath,
       fullPath: targetPath
     }
   } catch {
     return null
+  }
+}
+
+/** Keeps at most `MAX_TRANSCRIPT_SPILL_FILES` newest spill files inside `realNotesDir` (symlink/TOCTOU-safe). */
+async function pruneOldSpillTranscripts(
+  groupRoot: string,
+  realNotesDir: string,
+  keepFileName: string
+): Promise<void> {
+  await assertNoSymlinkBetween(groupRoot, realNotesDir)
+  const dirInfo = await lstat(windowsFsPath(realNotesDir))
+  if (dirInfo.isSymbolicLink() || !dirInfo.isDirectory()) {
+    return
+  }
+  const verifiedNotesDir = resolve(await realpathAcrossWslDriveMount(windowsFsPath(realNotesDir)))
+  if (!isDescendantOrEqual(verifiedNotesDir, groupRoot)) {
+    return
+  }
+  const entries = await readdir(windowsFsPath(verifiedNotesDir), { withFileTypes: true })
+  const candidates: { name: string; fullPath: string; mtimeMs: number }[] = []
+  for (const entry of entries) {
+    if (!VALID_SPILL_FILENAME.test(entry.name) || entry.isSymbolicLink()) {
+      continue
+    }
+    const fullPath = resolve(join(verifiedNotesDir, entry.name))
+    if (!isDescendantOrEqual(fullPath, verifiedNotesDir)) {
+      continue
+    }
+    const st = await lstat(windowsFsPath(fullPath)).catch(() => null)
+    if (!st || st.isSymbolicLink() || !st.isFile()) {
+      continue
+    }
+    candidates.push({ name: entry.name, fullPath, mtimeMs: st.mtimeMs })
+  }
+  if (candidates.length <= MAX_TRANSCRIPT_SPILL_FILES) {
+    return
+  }
+  candidates.sort((left, right) => right.mtimeMs - left.mtimeMs || left.name.localeCompare(right.name))
+  const toDelete = candidates
+    .slice(MAX_TRANSCRIPT_SPILL_FILES)
+    .filter((item) => item.name !== keepFileName)
+  for (const item of toDelete) {
+    await assertNoSymlinkBetween(groupRoot, verifiedNotesDir)
+    const dirCheck = await lstat(windowsFsPath(verifiedNotesDir)).catch(() => null)
+    if (!dirCheck || dirCheck.isSymbolicLink() || !dirCheck.isDirectory()) {
+      return
+    }
+    const curDir = await realpathAcrossWslDriveMount(windowsFsPath(verifiedNotesDir))
+      .then(resolve)
+      .catch(() => null)
+    if (!curDir || !isDescendantOrEqual(curDir, groupRoot)) {
+      return
+    }
+    const fileCheck = await lstat(windowsFsPath(item.fullPath)).catch(() => null)
+    if (!fileCheck || fileCheck.isSymbolicLink() || !fileCheck.isFile()) {
+      continue
+    }
+    await unlink(windowsFsPath(item.fullPath)).catch(() => undefined)
+  }
+}
+
+/** Reads the scrubbed reply body (stripping the Markdown transcript header) using O_NOFOLLOW + fstat. */
+export async function readSpillBodyText(fullPath: string, groupRoot?: string): Promise<string | null> {
+  if (groupRoot) {
+    const abs = resolve(fullPath)
+    if (!isDescendantOrEqual(abs, groupRoot)) {
+      return null
+    }
+    try {
+      await assertNoSymlinkBetween(groupRoot, abs)
+    } catch {
+      return null
+    }
+  }
+  const flags = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0)
+  let handle: Awaited<ReturnType<typeof open>> | null = null
+  try {
+    handle = await open(windowsFsPath(fullPath), flags)
+    const st = await handle.stat()
+    if (!st.isFile() || st.size > MAX_TRANSCRIPT_SPILL_BYTES + 4_096) {
+      return null
+    }
+    const raw = await handle.readFile({ encoding: 'utf8' })
+    const sep = raw.indexOf('\n---\n\n')
+    const body = (sep !== -1 ? raw.slice(sep + 6) : raw).trim()
+    return body || null
+  } catch {
+    return null
+  } finally {
+    await handle?.close().catch(() => undefined)
   }
 }
 

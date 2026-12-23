@@ -113,10 +113,15 @@ export async function sendCollabImFile(
           actorKind: 'bot',
           actorBotId: callerBot.id,
           actorBotName: callerBot.name,
-          action: 'exec.vault_proxy',
+          action: 'im.outbound_file_blocked',
           targetId: safeName,
           summary: `Blocked IM outbound file "${safeName}" (${prepared.blockedCategory})`,
-          reason: prepared.error.slice(0, 240)
+          reason: prepared.error.slice(0, 240),
+          afterJson: JSON.stringify({
+            fileName: safeName,
+            category: prepared.blockedCategory,
+            channels: targetChannels.map((c) => c.channel)
+          })
         })
         .catch(() => undefined)
     }

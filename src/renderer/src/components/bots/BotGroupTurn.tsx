@@ -1,9 +1,10 @@
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { useTranslate } from '@/i18n/use-translate'
+import { openBotGroupFullReplySpill } from './bot-group-full-reply-open'
 import { memo, useCallback, useMemo, useState } from 'react'
 import { createNativeChatMessageListProjection } from '../native-chat/conversation/projection/native-chat-message-list-projection'
-import { FileText, HelpCircle, Reply, Square } from 'lucide-react'
+import { ExternalLink, FileText, HelpCircle, Reply, Square } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { NativeChatWorkingStatus } from '../native-chat/conversation/turns/NativeChatWorkingStatus'
@@ -45,6 +46,8 @@ const noItems: never[] = []
 export const BotGroupTurn = memo(function BotGroupTurn({
   hostId,
   turn,
+  clarificationSourceOpId,
+  roomWorkspacePath,
   session,
   onStop,
   onReply,
@@ -58,6 +61,8 @@ export const BotGroupTurn = memo(function BotGroupTurn({
   /** The group's host, which runs its members. */
   hostId: ExecutionHostId
   turn: Turn
+  clarificationSourceOpId?: string
+  roomWorkspacePath?: string | null
   files: ReturnType<typeof useBotGroupFileContexts> extends Map<string, infer Context>
     ? Context | null
     : never
@@ -67,7 +72,7 @@ export const BotGroupTurn = memo(function BotGroupTurn({
   isVisible: boolean
   session?: BotGroupSession
   onStop: (botId: string) => void
-  onReply: (botId: string) => void
+  onReply: (botId: string, options?: { clarificationSourceOpId?: string }) => void
   scrollMessageToTop: (element: HTMLElement) => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -240,6 +245,17 @@ export const BotGroupTurn = memo(function BotGroupTurn({
       : rejection
         ? t('bots.groups.notStarted', 'Not started')
         : undefined
+  const handleOpenFullReply = useCallback(
+    () =>
+      openBotGroupFullReplySpill({
+        hostId,
+        roomWorkspacePath,
+        relativePath: turn.fullReplyPath,
+        t
+      }),
+    [hostId, roomWorkspacePath, t, turn.fullReplyPath]
+  )
+
   return (
     <BotGroupTranscriptOwner
       context={files}
@@ -313,7 +329,12 @@ export const BotGroupTurn = memo(function BotGroupTurn({
                         'Reply to clarify with {{name}}',
                         { name: turn.botName }
                       )}
-                      onClick={() => onReply(turn.botId)}
+                      onClick={() =>
+                        onReply(
+                          turn.botId,
+                          clarificationSourceOpId ? { clarificationSourceOpId } : undefined
+                        )
+                      }
                     >
                       <Reply aria-hidden />
                       <span>{t('pelago.warroom.replyToClarify', 'Reply to clarify')}</span>
@@ -322,18 +343,26 @@ export const BotGroupTurn = memo(function BotGroupTurn({
                 </>
               ) : null}
               {turn.fullReplyPath ? (
-                <span
+                <button
+                  type="button"
                   data-group-turn-full-reply={turn.fullReplyPath}
-                  title={turn.fullReplyPath}
-                  className="inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-full border border-border bg-muted/40 px-2 py-0.5 text-xs text-muted-foreground"
+                  title={t('pelago.warroom.openFullReplyTitle', 'Open full reply: {{path}}', {
+                    path: turn.fullReplyPath
+                  })}
+                  aria-label={t('pelago.warroom.openFullReplyTitle', 'Open full reply: {{path}}', {
+                    path: turn.fullReplyPath
+                  })}
+                  onClick={() => void handleOpenFullReply()}
+                  className="inline-flex max-w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-muted/40 px-2.5 py-0.5 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:bg-accent/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <FileText className="size-3 shrink-0" aria-hidden />
+                  <FileText className="size-3 shrink-0 text-primary/80" aria-hidden />
                   <span className="min-w-0 truncate">
                     {t('pelago.warroom.fullReplySavedNotice', 'Full reply saved to {{path}}', {
                       path: turn.fullReplyPath
                     })}
                   </span>
-                </span>
+                  <ExternalLink className="size-2.5 shrink-0 opacity-70" aria-hidden />
+                </button>
               ) : null}
             </div>
           ) : null}

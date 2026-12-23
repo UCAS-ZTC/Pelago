@@ -34,6 +34,7 @@ export type DirectToolDispatchContext = DirectReadSandboxOptions &
     botId?: string
     initialBotId?: string | null
     isBotHomeSession?: boolean
+    hasBoundPersona?: boolean
     isStructuredWorkerSession?: boolean
     actsForOwner?: boolean
     pelagoDirectCollab?: PelagoDirectCollabServices

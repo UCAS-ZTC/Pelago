@@ -106,7 +106,36 @@ describe('R3-2 War Room clarification UI & dual-zone files panel', () => {
     const replyBtn = document.querySelector('[data-group-clarification-reply="spec-1"]') as HTMLButtonElement
     expect(replyBtn).toBeTruthy()
     fireEvent.click(replyBtn)
-    expect(onReply).toHaveBeenCalledWith('spec-1')
+    expect(onReply).toHaveBeenCalledWith('spec-1', undefined)
+
+    // With clarificationSourceOpId present, passes it so owner reply stays attached to the fan-out chain.
+    onReply.mockClear()
+    rerender(
+      <BotGroupPeerRequestLine
+        onReply={onReply}
+        message={makeMessage({
+          clarificationWake: true,
+          clarificationRound: 1,
+          clarificationSourceOpId: 'op-lead-0',
+          clarificationPendingBotIds: ['spec-1'],
+          clarificationPendingNames: ['方案架构师'],
+          turns: [
+            {
+              operationId: 'op-lead-2',
+              botId: 'lead-1',
+              botName: '技术主管',
+              avatar: null,
+              agent: 'pelago-direct',
+              sessionId: 'bot-group-member-lead-1'
+            }
+          ]
+        })}
+      />
+    )
+    fireEvent.click(
+      document.querySelector('[data-group-clarification-reply="spec-1"]') as HTMLButtonElement
+    )
+    expect(onReply).toHaveBeenCalledWith('spec-1', { clarificationSourceOpId: 'op-lead-0' })
 
     // Removed specialist hides dead Reply button; multiple active pending specialists show per-member buttons.
     rerender(
@@ -149,6 +178,21 @@ describe('R3-2 War Room clarification UI & dual-zone files panel', () => {
     )
     expect(document.querySelector('[data-group-handoff-notice="clarification_limit"]')).toBeTruthy()
     expect(screen.getByText(/Clarification limit reached \(2 rounds\)/i)).toBeTruthy()
+
+    rerender(
+      <BotGroupPeerRequestLine
+        message={makeMessage({
+          handoffNotice: {
+            reason: 'clarification_scope',
+            speakerBotId: 'lead-1',
+            speakerName: '技术主管',
+            targetNames: ['法务专员']
+          }
+        })}
+      />
+    )
+    expect(document.querySelector('[data-group-handoff-notice="clarification_scope"]')).toBeTruthy()
+    expect(screen.getByText(/not awaiting clarification/i)).toBeTruthy()
   })
 
   it('groups Channel Workspace (with Full transcript tag) and Department Deliverables without key collisions', async () => {

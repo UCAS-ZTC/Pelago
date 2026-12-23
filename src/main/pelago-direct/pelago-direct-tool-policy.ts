@@ -13,6 +13,7 @@ import {
 } from './pelago-direct-mcp-schema'
 import {
   isPelagoDirectCollabToolName,
+  isPelagoDirectDevAndArtifactToolName,
   isReadOnlyDirectCollabToolName
 } from './pelago-direct-collab-tool-defs'
 import {
@@ -119,6 +120,7 @@ export function classifyDirectToolPolicy(
     platform?: NodeJS.Platform
     mcpToolMeta?: ReadonlyMap<string, PelagoDirectMcpToolMeta>
     isBotSession?: boolean
+    hasBoundPersona?: boolean
     isStructuredWorkerSession?: boolean
     actsForOwner?: boolean
     vaultProxyEnabled?: boolean
@@ -180,7 +182,10 @@ export function classifyDirectToolPolicy(
     if (ctx.readOnlyMode === 'look-around') {
       return { decision: 'deny', reason: LOOK_AROUND_REFUSAL }
     }
-    if (!ctx.hasCollabServices || ctx.isBotSession !== true || ctx.actsForOwner !== true) {
+    const canUseInSession =
+      ctx.isBotSession === true ||
+      (ctx.hasBoundPersona === true && isPelagoDirectDevAndArtifactToolName(toolName))
+    if (!ctx.hasCollabServices || !canUseInSession || ctx.actsForOwner !== true) {
       return {
         decision: 'deny',
         reason: `Native collaboration tool "${toolName}" requires an owner-acting company employee home session.`

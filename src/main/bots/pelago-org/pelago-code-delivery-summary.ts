@@ -144,26 +144,27 @@ export async function collectWorktreeCodeDeliverySummary(input: {
   }
 }
 
-/** Collects a server-verified `PelagoCodeDeliverySummary` for the newest completed isolated worker of `sessionId`. */
-export async function collectCodeDeliveryForSession(
+/** Collects server-verified `PelagoCodeDeliverySummary` records for ALL completed isolated workers of `sessionId`. */
+export async function collectCodeDeliveriesForSession(
   runtime: Pick<OrcaRuntimeService, 'getExistingOrchestrationDb' | 'showManagedWorktree'> & {
     requireStore?: OrcaRuntimeService['requireStore']
     bots?: { list?: () => readonly { folderWorkspaceId?: string }[] }
   },
   sessionId: string | null | undefined,
   vaultSecrets: readonly string[] = [],
-  options?: { sinceAt?: number }
-): Promise<PelagoCodeDeliverySummary | null> {
+  options?: { sinceAt?: number; maxDeliveries?: number }
+): Promise<PelagoCodeDeliverySummary[]> {
   if (!sessionId?.trim()) {
-    return null
+    return []
   }
   const db = runtime.getExistingOrchestrationDb?.()
   if (!db) {
-    return null
+    return []
   }
   const canonical = isOrcaSessionId(sessionId) ? canonicalOrcaSessionId(sessionId) : sessionId
   const sessionIds = canonical !== sessionId ? [sessionId, canonical] : [sessionId]
   const sinceAt = options?.sinceAt
+  const maxDeliveries = Math.max(1, Math.min(6, options?.maxDeliveries ?? 6))
   const links = db
     .listDispatchLinksCreatedByAny({ orcaSessionIds: sessionIds, paneKeys: [] })
     .filter(
@@ -174,9 +175,9 @@ export async function collectCodeDeliveryForSession(
     )
     .slice()
     .sort((a, b) => b.at - a.at)
-    .slice(0, 10)
+    .slice(0, 20)
   if (links.length === 0) {
-    return null
+    return []
   }
   const botHomeIds = new Set(
     (runtime.bots?.list?.() ?? [])
@@ -184,9 +185,14 @@ export async function collectCodeDeliveryForSession(
       .filter((id): id is string => typeof id === 'string' && id.length > 0)
   )
   const repos = runtime.requireStore?.().getRepos?.() ?? []
+  const seenWorktrees = new Set<string>()
+  const collected: PelagoCodeDeliverySummary[] = []
   for (const link of links) {
+    if (collected.length >= maxDeliveries) {
+      break
+    }
     const worktreeId = link.worktreeId?.trim()
-    if (!worktreeId || botHomeIds.has(worktreeId)) {
+    if (!worktreeId || botHomeIds.has(worktreeId) || seenWorktrees.has(worktreeId)) {
       continue
     }
     const worktree = await runtime.showManagedWorktree(`id:${worktreeId}`).catch(() => null)
@@ -199,16 +205,34 @@ export async function collectCodeDeliveryForSession(
       worktreePath: worktree.path,
       repoId: worktree.repoId,
       repoName: repo?.displayName,
-      baseRef: repo?.worktreeBaseRef ?? null,
+      baseRef: worktree.baseRef ?? repo?.worktreeBaseRef ?? null,
       dispatchId: link.id,
       workerSessionId: link.assigneeOrcaSessionId,
       vaultSecrets
     })
     if (summary && (summary.changedFileCount > 0 || summary.checks.length > 0)) {
-      return summary
+      seenWorktrees.add(worktree.id)
+      collected.push(summary)
     }
   }
-  return null
+  return collected
+}
+
+/** Collects a server-verified `PelagoCodeDeliverySummary` for the newest completed isolated worker of `sessionId`. */
+export async function collectCodeDeliveryForSession(
+  runtime: Pick<OrcaRuntimeService, 'getExistingOrchestrationDb' | 'showManagedWorktree'> & {
+    requireStore?: OrcaRuntimeService['requireStore']
+    bots?: { list?: () => readonly { folderWorkspaceId?: string }[] }
+  },
+  sessionId: string | null | undefined,
+  vaultSecrets: readonly string[] = [],
+  options?: { sinceAt?: number }
+): Promise<PelagoCodeDeliverySummary | null> {
+  const all = await collectCodeDeliveriesForSession(runtime, sessionId, vaultSecrets, {
+    ...options,
+    maxDeliveries: 1
+  })
+  return all[0] ?? null
 }
 
 /** Formats a fenced, prompt-injection-safe summary of `codeDelivery` for superior / coordinator wakeups. */

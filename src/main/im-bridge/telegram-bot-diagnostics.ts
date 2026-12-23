@@ -52,6 +52,7 @@ export async function probeTelegramBridgeDiagnostics(args: {
   pairedOwner: ImBridgeOwnerBinding | null
   locale?: ImBridgeLocale
   syncCommands?: boolean
+  onCommandSyncResult?: (sync: { ok: boolean; count: number; error?: string }) => void
   signal?: AbortSignal
 }): Promise<ImChannelDiagnosticReport> {
   const copy = imDiagCopy(args.locale)
@@ -123,17 +124,32 @@ export async function probeTelegramBridgeDiagnostics(args: {
           undefined,
           { signal: args.signal }
         )
-        const okCount = current.length >= sanitized.length
+        const remoteByName = new Map(
+          current.map((c) => [c.command.trim().toLowerCase(), (c.description ?? '').trim()])
+        )
+        const drifted = sanitized
+          .filter((exp) => {
+            const got = remoteByName.get(exp.command)
+            return got === undefined || got !== exp.description
+          })
+          .map((exp) => `/${exp.command}`)
+        const allMatch = drifted.length === 0 && current.length >= sanitized.length
+        if (allMatch) {
+          args.onCommandSyncResult?.({ ok: true, count: sanitized.length })
+        }
         checks.push({
           id: 'commands_sync',
-          status: okCount ? 'pass' : 'warn',
+          status: allMatch ? 'pass' : 'warn',
           label: copy.checkCommandsSync,
-          detail: okCount
+          detail: allMatch
             ? copy.telegramCommandsPresent(current.length)
-            : copy.telegramCommandsMissing(current.length)
+            : current.length < sanitized.length
+              ? copy.telegramCommandsMissing(current.length)
+              : copy.telegramCommandsDrift(drifted.slice(0, 4).join(', '))
         })
       } else {
         await args.rpc.setMyCommands(sanitized, args.signal)
+        args.onCommandSyncResult?.({ ok: true, count: sanitized.length })
         checks.push({
           id: 'commands_sync',
           status: 'pass',
@@ -142,11 +158,13 @@ export async function probeTelegramBridgeDiagnostics(args: {
         })
       }
     } catch (err) {
+      const errDetail = redact(err instanceof Error ? err.message : String(err))
+      args.onCommandSyncResult?.({ ok: false, count: 0, error: errDetail })
       checks.push({
         id: 'commands_sync',
         status: 'warn',
         label: copy.checkCommandsSync,
-        detail: redact(err instanceof Error ? err.message : String(err))
+        detail: errDetail
       })
     }
   } else {

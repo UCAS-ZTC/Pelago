@@ -12,12 +12,10 @@ import type { ExecutionHostId } from '../../../../shared/execution-host/executio
 import type {
   ImBridgeActivePairingInfo,
   ImBridgeChannelId,
-  ImBridgeSnapshot,
-  ImChannelDiagnosticReport
+  ImBridgeSnapshot
 } from '../../../../shared/im-bridge/im-bridge-schemas'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import {
-  diagnoseImBridgeChannel,
   fetchImBridgeSnapshot,
   reconnectImBridge,
   revokeImPairing,
@@ -36,10 +34,10 @@ import { PelagoImFeishuCard } from './PelagoImFeishuCard'
 import { PelagoImTelegramCard } from './PelagoImTelegramCard'
 import { PelagoImVoiceSettingsCard } from './PelagoImVoiceSettingsCard'
 import { useImBridgeDigestMode } from './use-im-bridge-digest-mode'
+import { useImBridgePanelDiagnostics } from './use-im-bridge-panel-diagnostics'
 
 type PairingCodeMap = Record<ImBridgeChannelId, ImBridgeActivePairingInfo | null>
 type BusyChannelMap = Record<ImBridgeChannelId, boolean>
-type DiagnosticReportMap = Record<ImBridgeChannelId, ImChannelDiagnosticReport | null>
 
 function reconcilePairingCodes(prev: PairingCodeMap, next: ImBridgeSnapshot): PairingCodeMap {
   const keep = (ch: ImBridgeChannelId): ImBridgeActivePairingInfo | null => {
@@ -80,21 +78,14 @@ function PelagoImBridgePanelContent({
   const [busyChannels, setBusyChannels] = useState<BusyChannelMap>({ feishu: false, telegram: false })
   const [error, setError] = useState<string | null>(null)
   const [pairingCodes, setPairingCodes] = useState<PairingCodeMap>({ feishu: null, telegram: null })
-  const [diagnosticReports, setDiagnosticReports] = useState<DiagnosticReportMap>({
-    feishu: null,
-    telegram: null
-  })
-  const [diagnosingChannels, setDiagnosingChannels] = useState<BusyChannelMap>({
-    feishu: false,
-    telegram: false
-  })
   const [savingVoice, setSavingVoice] = useState(false)
   const { digestMode, savingDigestMode, refreshDigestMode, handleDigestModeChange } =
     useImBridgeDigestMode(target, offline)
+  const { diagnosticReports, diagnosingChannels, handleDiagnose, clearDiagnosticReport } =
+    useImBridgePanelDiagnostics({ target, offline, snapshot })
 
   const mountedRef = useRef(true)
   const loadSeqRef = useRef(0)
-  const diagnoseSeqRef = useRef<Record<ImBridgeChannelId, number>>({ feishu: 0, telegram: 0 })
   const busyRef = useRef<BusyChannelMap>({ feishu: false, telegram: false })
 
   useEffect(() => {
@@ -199,7 +190,7 @@ function PelagoImBridgePanelContent({
     loadSeqRef.current += 1
     if (!mountedRef.current) { return }
     applySnapshot(next)
-    setDiagnosticReports((prev) => ({ ...prev, [channel]: null }))
+    clearDiagnosticReport(channel)
     const chStatus = next.statuses[channel]
     if (chStatus.state === 'error' && chStatus.lastError) {
       toast.error(formatPelagoUiError(chStatus.lastError, t))
@@ -207,6 +198,8 @@ function PelagoImBridgePanelContent({
       toast.warning(t('pelago.imBridge.toast.savedMissingCredentials', 'Settings saved, but credentials are still missing — add credentials to enable this channel.'))
     } else {
       toast.success(t('pelago.imBridge.toast.saved', 'IM channel settings saved'))
+      // Auto-run non-intrusive live protocol & scope diagnostics right after saving configured credentials.
+      handleDiagnose(channel, { silent: true })
     }
   }
 
@@ -226,7 +219,7 @@ function PelagoImBridgePanelContent({
       loadSeqRef.current += 1
       if (!mountedRef.current) { return }
       setSnapshot(res.snapshot)
-      setDiagnosticReports((prev) => ({ ...prev, [channel]: null }))
+      clearDiagnosticReport(channel)
       setPairingCodes((prev) => ({ ...reconcilePairingCodes(prev, res.snapshot), [channel]: res.pairing }))
     })
   }
@@ -237,7 +230,7 @@ function PelagoImBridgePanelContent({
       loadSeqRef.current += 1
       if (!mountedRef.current) { return }
       applySnapshot(next)
-      setDiagnosticReports((prev) => ({ ...prev, [channel]: null }))
+      clearDiagnosticReport(channel)
       setPairingCodes((prev) => ({ ...prev, [channel]: null }))
       toast.success(t('pelago.imBridge.toast.unpaired', 'Owner DM unpaired'))
     })
@@ -263,35 +256,6 @@ function PelagoImBridgePanelContent({
       loadSeqRef.current += 1
       if (mountedRef.current) { applySnapshot(next) }
     })
-  }
-
-  const handleDiagnose = (channel: ImBridgeChannelId) => {
-    if (offline || diagnosingChannels[channel]) { return }
-    const seq = ++diagnoseSeqRef.current[channel]
-    setDiagnosingChannels((prev) => ({ ...prev, [channel]: true }))
-    void runWithFinally(
-      async () => {
-        try {
-          const report = await diagnoseImBridgeChannel(channel, target)
-          if (!mountedRef.current || diagnoseSeqRef.current[channel] !== seq) { return }
-          setDiagnosticReports((prev) => ({ ...prev, [channel]: report }))
-          if (report.ok) {
-            toast.success(t('pelago.imBridge.diagnostics.toastPassed', 'Diagnostics passed'))
-          } else {
-            toast.warning(formatPelagoUiError(report.summary, t))
-          }
-        } catch (err: unknown) {
-          if (mountedRef.current && diagnoseSeqRef.current[channel] === seq) {
-            toast.error(formatPelagoUiError(err, t))
-          }
-        }
-      },
-      () => {
-        if (mountedRef.current && diagnoseSeqRef.current[channel] === seq) {
-          setDiagnosingChannels((prev) => ({ ...prev, [channel]: false }))
-        }
-      }
-    )
   }
 
   const handleUpdateVoice = (patch: UpdateImVoiceInput) => {

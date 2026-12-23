@@ -189,7 +189,8 @@ export function classifyExecutionGovernanceGate(input: {
   const isMutatingFs = MUTATING_FS_TOOLS.has(input.toolName)
   const isShell = input.toolName === 'run_shell'
   const isImSendFile = input.toolName === 'im_send_file'
-  if (!isMcp && !isMutatingFs && !isShell && !isImSendFile) {
+  const isCodeTaskStart = input.toolName === 'code_task_start'
+  if (!isMcp && !isMutatingFs && !isShell && !isImSendFile && !isCodeTaskStart) {
     return { mode: 'pass' }
   }
 
@@ -221,6 +222,31 @@ export function classifyExecutionGovernanceGate(input: {
       irreversible: true,
       impactSummary: 'Files delivered to Feishu/Telegram cannot be automatically recalled by Pelago.',
       preview: `${base} -> ${ch}`
+    }
+  }
+
+  if (isCodeTaskStart) {
+    if (input.governancePolicy !== 'approval') { return { mode: 'pass' } }
+    const repo = readStr(input.args, 'repo') || 'repository'
+    const baseBranch = readStr(input.args, 'base_branch')
+    const title = readStr(input.args, 'title')
+    const spec = readStr(input.args, 'spec').slice(0, 320)
+    return {
+      mode: 'governance_proposal',
+      action: 'exec.shell',
+      targetId: `code_task_start:${repo}`.slice(0, 120),
+      summary: title
+        ? `Start isolated code worker in "${repo}": ${title.slice(0, 80)}`
+        : `Start isolated code worker in "${repo}"`,
+      irreversible: true,
+      impactSummary:
+        'Spawns an isolated Git branch coding worker that edits files and runs tests in a child worktree (never touches main directly).',
+      preview: [
+        `repo: ${repo}`,
+        ...(baseBranch ? [`base_branch: ${baseBranch}`] : []),
+        ...(title ? [`title: ${title}`] : []),
+        ...(spec ? [`spec: ${spec}`] : [])
+      ].join('\n')
     }
   }
 

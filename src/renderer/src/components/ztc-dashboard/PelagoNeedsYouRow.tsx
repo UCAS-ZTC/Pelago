@@ -46,6 +46,8 @@ export function PelagoNeedsYouRow({
     item.kind === 'delegation' ? parseDelegationUiDeliverables(item.delegation.resultJson) : null
   const codeDelivery = parsedDeliv?.codeDelivery ?? null
   const codeDeliveries = parsedDeliv?.codeDeliveries ?? []
+  const activeCodeDeliveries = codeDeliveries.filter((c) => !c.mergedIntoBranch && !c.worktreeRemoved)
+  const mergedCodeDelivery = codeDeliveries.find((c) => Boolean(c.mergedIntoBranch)) ?? null
   const codeBranchCount = codeDeliveries.length
   const totalCodeAdded = codeDeliveries.reduce((sum, c) => sum + c.addedLines, 0)
   const totalCodeRemoved = codeDeliveries.reduce((sum, c) => sum + c.removedLines, 0)
@@ -117,6 +119,13 @@ export function PelagoNeedsYouRow({
                   })}
                 </span>
               ) : null}
+              {mergedCodeDelivery && activeCodeDeliveries.length === 0 ? (
+                <Badge variant="success" data-pelago-needs-you-merged-badge="">
+                  {t('pelago.org.delegation.mergedIntoBranch', 'Merged into {{branch}}', {
+                    branch: mergedCodeDelivery.mergedIntoBranch
+                  })}
+                </Badge>
+              ) : null}
             </span>
           ) : null}
         </span>
@@ -137,7 +146,7 @@ export function PelagoNeedsYouRow({
             <Button
               type="button"
               size="xs"
-              variant="ghost"
+              variant="outline"
               disabled={busy}
               onClick={() => onDecideProposal(item.proposal.proposalId, 'rejected')}
             >
@@ -147,19 +156,28 @@ export function PelagoNeedsYouRow({
           </>
         ) : item.kind === 'delegation' && item.delegation.status === 'submitted' ? (
           <>
-            {codeDelivery && canOpenEngineeringReview && onReviewCodeDelivery ? (
-              <Button
-                type="button"
-                size="xs"
-                variant="outline"
-                disabled={busy}
-                data-pelago-needs-you-review-code={codeDelivery.worktreeId}
-                onClick={() => onReviewCodeDelivery(codeDelivery, item.delegation.assigneeBotId)}
-              >
-                <Code2 className="size-3" aria-hidden />
-                <span>{t('pelago.org.delegation.reviewInEngineering', 'Review in Engineering')}</span>
-              </Button>
-            ) : null}
+            {activeCodeDeliveries.length > 0 && canOpenEngineeringReview && onReviewCodeDelivery
+              ? activeCodeDeliveries.slice(0, 3).map((cd) => (
+                  <Button
+                    key={cd.worktreeId}
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    disabled={busy}
+                    data-pelago-needs-you-review-code={cd.worktreeId}
+                    onClick={() => onReviewCodeDelivery(cd, item.delegation.assigneeBotId)}
+                  >
+                    <Code2 className="size-3" aria-hidden />
+                    <span>
+                      {activeCodeDeliveries.length > 1
+                        ? t('pelago.org.delegation.reviewBranchInEngineering', 'Review {{branch}}', {
+                            branch: cd.branch.length > 22 ? `${cd.branch.slice(0, 21)}…` : cd.branch
+                          })
+                        : t('pelago.org.delegation.reviewInEngineering', 'Review in Engineering')}
+                    </span>
+                  </Button>
+                ))
+              : null}
             <Button
               type="button"
               size="xs"

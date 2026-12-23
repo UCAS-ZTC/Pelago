@@ -26,7 +26,10 @@ import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
 import { isPelagoDirectToolName } from './pelago-direct-tool-definitions'
 import { isPelagoDirectWebToolName } from './pelago-direct-web-tool-defs'
 import { executeDirectCollabTool } from './pelago-direct-collab-executor'
-import { isPelagoDirectCollabToolName } from './pelago-direct-collab-tool-defs'
+import {
+  isPelagoDirectCollabToolName,
+  isPelagoDirectDevAndArtifactToolName
+} from './pelago-direct-collab-tool-defs'
 import { classifyDirectToolPolicy } from './pelago-direct-tool-policy'
 import {
   executeDirectAskUserQuestion,
@@ -138,7 +141,7 @@ export async function dispatchDirectToolCall(
   const verdict = classifyDirectToolPolicy(call.name, parsed.value, {
     permissionMode: liveCtx.permissionMode, interactionMode: liveCtx.interactionMode, readOnlyMode: liveCtx.readOnlyMode,
     alwaysAllowed: liveCtx.alwaysAllowed, sessionId: liveCtx.sessionId, secrets: liveCtx.secrets, mcpToolMeta: liveCtx.mcpToolMeta,
-    isBotSession, isStructuredWorkerSession: liveCtx.isStructuredWorkerSession === true, actsForOwner: liveCtx.actsForOwner,
+    isBotSession, hasBoundPersona: liveCtx.hasBoundPersona === true, isStructuredWorkerSession: liveCtx.isStructuredWorkerSession === true, actsForOwner: liveCtx.actsForOwner,
     vaultProxyEnabled: liveCtx.vaultProxyEnabled, hasCollabServices: Boolean(liveCtx.pelagoDirectCollab),
     isAuthorizedSharedDeliverableWrite, webAccessPolicy: liveCtx.webAccessPolicy
   })
@@ -219,9 +222,14 @@ export async function dispatchDirectToolCall(
     }
 
     if (isPelagoDirectCollabToolName(call.name)) {
+      const effectiveCollabBotId =
+        ctx.initialBotId ??
+        (ctx.hasBoundPersona && isPelagoDirectDevAndArtifactToolName(call.name)
+          ? (ctx.botId ?? null)
+          : null)
       const collabOut = await executeDirectCollabTool(call.name, parsed.value, {
         sessionId: ctx.sessionId,
-        initialBotId: ctx.initialBotId ?? null,
+        initialBotId: effectiveCollabBotId,
         services: ctx.pelagoDirectCollab,
         secrets: ctx.secrets,
         cwd: ctx.launchDirectory,
@@ -231,7 +239,7 @@ export async function dispatchDirectToolCall(
         ],
         readonlyAllowedFiles: ctx.readonlyAllowedFiles
       })
-      if (call.name === 'im_send_file') {
+      if (call.name === 'im_send_file' || call.name === 'code_task_start') {
         await recordPostExecutionAudit(call, parsed.value, liveCtx, preAudit, {
           isError: collabOut.isError,
           interrupted: liveCtx.signal.aborted
@@ -260,6 +268,17 @@ export async function dispatchDirectToolCall(
       ...(pinnedVaultApproval ? { pinnedVaultApproval } : {}),
       ...(pinnedBrowserTarget ? { pinnedBrowserTarget } : {})
     })
+    if (
+      !executed.isError &&
+      (call.name === 'write_file' || call.name === 'edit_file' || call.name === 'delete_file') &&
+      typeof parsed.value.path === 'string'
+    ) {
+      liveCtx.pelagoDirectCollab?.notifyWorkspaceFileChanged?.({
+        sessionId: liveCtx.sessionId,
+        path: parsed.value.path,
+        cwd: liveCtx.launchDirectory
+      })
+    }
     await recordPostExecutionAudit(call, parsed.value, liveCtx, preAudit, {
       isError: executed.isError, interrupted: liveCtx.signal.aborted, diffPatch: executed.diff?.patch,
       webAuditMeta: executed.webAuditMeta, vaultAuditMeta: executed.vaultAuditMeta,

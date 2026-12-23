@@ -67,18 +67,15 @@ describe('Phase 3 Audit Regressions: Outbound File Sandbox & Secret Exfiltration
     expect((await prepareImOutboundFile({ rawPath: 'secret-in-pdf.pdf', cwd: dir, allowedRoots: [dir], secrets: [secret] })).ok).toBe(false)
     expect((await prepareImOutboundFile({ rawPath: 'secret-in-png.png', cwd: dir, allowedRoots: [dir], secrets: [secret] })).ok).toBe(false)
 
-    const scrubbedMd = await prepareImOutboundFile({
+    const blockedMd = await prepareImOutboundFile({
       rawPath: 'encoded-leak.md',
       cwd: dir,
       allowedRoots: [dir],
       secrets: [secret]
     })
-    expect(scrubbedMd.ok).toBe(true)
-    if (scrubbedMd.ok) {
-      const content = Buffer.from(scrubbedMd.bytes).toString('utf8')
-      expect(content).not.toContain(b64Secret)
-      expect(content).not.toContain(secret)
-      expect(content).toContain('Done.')
+    expect(blockedMd.ok).toBe(false)
+    if (!blockedMd.ok) {
+      expect(blockedMd.blockedCategory).toBe('vault_secret')
     }
   })
 

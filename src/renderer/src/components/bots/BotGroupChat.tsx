@@ -1,5 +1,5 @@
 import { botTarget, callBotRpc } from '@/lib/bot-hosts'
-import { botGroupReplyDraft } from '../../../../shared/bots/bot-group-mentions'
+import { botGroupDraftAudience, botGroupReplyDraft } from '../../../../shared/bots/bot-group-mentions'
 import { BotGroupTranscriptOwner, useBotGroupFileContexts } from './BotGroupTranscriptOwner'
 import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
@@ -248,11 +248,18 @@ export function BotGroupChat({
     },
     [group, threadId]
   )
+  const pendingClarificationRef = useRef<{ botId: string; sourceOpId: string } | null>(null)
+  useEffect(() => {
+    pendingClarificationRef.current = null
+  }, [roomId])
   const reply = useCallback(
-    (botId: string) => {
+    (botId: string, options?: { clarificationSourceOpId?: string }) => {
       if (!group) {
         return
       }
+      pendingClarificationRef.current = options?.clarificationSourceOpId
+        ? { botId, sourceOpId: options.clarificationSourceOpId }
+        : null
       const scope = `bot-group:${roomId}`
       writeNativeChatDraftCache(
         scope,
@@ -276,6 +283,21 @@ export function BotGroupChat({
     threadId,
     group,
     chosen,
+    getClarificationSourceOpId: (text) => {
+      const pending = pendingClarificationRef.current
+      if (!pending || !group) {
+        return undefined
+      }
+      const parsed = botGroupDraftAudience(text, group, bots)
+      if (parsed !== 'invalid' && parsed.addressed && parsed.ids.includes(pending.botId)) {
+        return pending.sourceOpId
+      }
+      pendingClarificationRef.current = null
+      return undefined
+    },
+    onClarificationConsumed: () => {
+      pendingClarificationRef.current = null
+    },
     onSent,
     onError: setError
   })
@@ -357,6 +379,10 @@ export function BotGroupChat({
                             key={turn.operationId}
                             hostId={data.group.hostId}
                             turn={turn}
+                            clarificationSourceOpId={
+                              message.fanoutParentOpId ?? message.clarificationSourceOpId
+                            }
+                            roomWorkspacePath={roomLinkContext?.worktreePath ?? null}
                             tabId={tabId}
                             isVisible={isVisible}
                             files={fileContexts.get(turn.botId) ?? null}

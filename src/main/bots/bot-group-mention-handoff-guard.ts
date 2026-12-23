@@ -160,18 +160,22 @@ export type MentionCandidate = { id: string; start: number }
 export type AllowedMentionSelection = {
   named: MentionCandidate[]
   loopBlocked: MentionCandidate[]
+  /** Non-pending teammates mentioned during a clarification wake (surfaced transparently instead of silently dropped). */
+  clarificationScopeBlocked: MentionCandidate[]
   /** Targets permitted specifically via bounded natural peer closure (`B -> @A` back to originator). */
   peerClosureTargetIds: Set<string>
 }
 
 /**
  * Selects which outward `@Name` candidates may be woken without creating infinite ping-pong:
- * - On a Lead `clarificationWake`, ONLY `clarificationAllowedBotIds` may be dispatched (suppressing
- *   noisy `loop_blocked` notices when Lead merely cites already-completed siblings in passing).
+ * - On a Lead `clarificationWake`, ONLY `clarificationAllowedBotIds` may be dispatched; citing an
+ *   already-settled sibling in passing while dispatching a pending bot stays quiet, whereas naming
+ *   an unrelated unvisited teammate (or dispatching zero pending bots) emits `clarification_scope`.
  * - Otherwise, fresh (unvisited) teammates are allowed.
  * - In leaderless peer rooms (`!fanoutParentOpId && !isDispatcher`), a single return reply back to
  *   an originator (`B -> @A`) is permitted when edge `B->A` has not fired yet and `A` has not yet
- *   been woken by an automated mention (`mentionedWakeCount === 0`), while `A -> @B` again is blocked.
+ *   been woken by an automated mention (`mentionedWakeCount === 0`), and when `B` asked a clarifying
+ *   question (`isPeerClarificationAsk`), `A` gets one bounded answer back to `B` within hop limit.
  */
 export function selectAllowedMentionTargets(input: {
   outwardCandidates: readonly MentionCandidate[]
@@ -181,6 +185,8 @@ export function selectAllowedMentionTargets(input: {
   isClarificationWake: boolean
   clarificationAllowedBotIds: ReadonlySet<string>
   allowBoundedPeerReturn: boolean
+  isPeerClarificationAsk?: boolean
+  requesterBotId?: string
 }): AllowedMentionSelection {
   const {
     outwardCandidates,
@@ -189,27 +195,51 @@ export function selectAllowedMentionTargets(input: {
     activeUnsettledBotIds,
     isClarificationWake,
     clarificationAllowedBotIds,
-    allowBoundedPeerReturn
+    allowBoundedPeerReturn,
+    isPeerClarificationAsk,
+    requesterBotId
   } = input
   const named: MentionCandidate[] = []
   const loopBlocked: MentionCandidate[] = []
+  const clarificationScopeBlocked: MentionCandidate[] = []
   const peerClosureTargetIds = new Set<string>()
 
   if (isClarificationWake) {
+    const nonPending: MentionCandidate[] = []
     for (const candidate of outwardCandidates) {
-      if (
-        clarificationAllowedBotIds.has(candidate.id) &&
-        !activeUnsettledBotIds.has(candidate.id)
-      ) {
+      if (activeUnsettledBotIds.has(candidate.id)) {
+        continue
+      }
+      if (clarificationAllowedBotIds.has(candidate.id)) {
         named.push(candidate)
+      } else {
+        nonPending.push(candidate)
       }
     }
-    return { named, loopBlocked, peerClosureTargetIds }
+    for (const candidate of nonPending) {
+      if (named.length === 0 || !state.visitedBotIds.has(candidate.id)) {
+        clarificationScopeBlocked.push(candidate)
+      }
+    }
+    return { named, loopBlocked, clarificationScopeBlocked, peerClosureTargetIds }
   }
 
   for (const candidate of outwardCandidates) {
     const { id } = candidate
     if (!state.visitedBotIds.has(id)) {
+      named.push(candidate)
+      continue
+    }
+    if (
+      allowBoundedPeerReturn &&
+      isPeerClarificationAsk &&
+      requesterBotId &&
+      id === requesterBotId &&
+      id !== speakerBotId &&
+      !activeUnsettledBotIds.has(id) &&
+      (state.mentionedWakeCounts.get(id) ?? 0) <= 1 &&
+      state.currentHops < MAX_GROUP_MENTION_HANDOFF_HOPS
+    ) {
       named.push(candidate)
       continue
     }
@@ -231,5 +261,5 @@ export function selectAllowedMentionTargets(input: {
     }
   }
 
-  return { named, loopBlocked, peerClosureTargetIds }
+  return { named, loopBlocked, clarificationScopeBlocked, peerClosureTargetIds }
 }

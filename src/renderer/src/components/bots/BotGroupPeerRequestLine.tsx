@@ -17,7 +17,7 @@ export function BotGroupPeerRequestLine({
   activeMembers
 }: {
   message: BotGroupMessage
-  onReply?: (botId: string) => void
+  onReply?: (botId: string, options?: { clarificationSourceOpId?: string }) => void
   activeMembers?: readonly Pick<BotGroupMember, 'botId'>[]
 }): React.JSX.Element {
   const t = useTranslate()
@@ -52,11 +52,17 @@ export function BotGroupPeerRequestLine({
                   'Clarification limit reached ({{maxRounds}} rounds): {{speaker}} ended clarification and proceeded to final synthesis ({{targets}}).',
                   { speaker: line.speaker, targets, maxRounds: line.maxRounds ?? 2 }
                 )
-              : t(
-                  'bots.groups.handoffNoticeLoopBlocked',
-                  'Loop guard active: {{speaker}} mentioned {{targets}}, who already participated in this request.',
-                  { speaker: line.speaker, targets }
-                )
+              : line.reason === 'clarification_scope'
+                ? t(
+                    'pelago.warroom.handoffNoticeClarificationScope',
+                    'Clarification checkpoint: {{speaker}} mentioned {{targets}}, who are not awaiting clarification, so they were not woken automatically.',
+                    { speaker: line.speaker, targets }
+                  )
+                : t(
+                    'bots.groups.handoffNoticeLoopBlocked',
+                    'Loop guard active: {{speaker}} mentioned {{targets}}, who already participated in this request.',
+                    { speaker: line.speaker, targets }
+                  )
     return (
       <div
         data-group-peer-request
@@ -109,7 +115,14 @@ export function BotGroupPeerRequestLine({
                 aria-label={t('pelago.warroom.replyToClarifyBot', 'Reply to clarify with {{name}}', {
                   name
                 })}
-                onClick={() => onReply(botId)}
+                onClick={() =>
+                  onReply(
+                    botId,
+                    message.clarificationSourceOpId
+                      ? { clarificationSourceOpId: message.clarificationSourceOpId }
+                      : undefined
+                  )
+                }
               >
                 <Reply aria-hidden />
                 <span>

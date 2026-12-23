@@ -250,6 +250,9 @@ describe('R2-3 Feishu protocol classification, card callback error UX & diagnost
         }
         return { body: { code: 0, bot: { app_name: 'Pelago Chief', open_id: 'ou_bot', activate_status: 2 } } }
       }
+      if (req.url?.includes('/open-apis/im/v1/chats')) {
+        return { body: { code: 0, data: { items: [] } } }
+      }
       if (req.url?.includes('/callback/ws/endpoint')) {
         return { body: { code: 0, data: { URL: 'ws://127.0.0.1:9999/ws?service_id=42' } } }
       }
@@ -595,7 +598,7 @@ describe('R2-3 Compressed Office (OOXML ZIP) & PDF FlateDecode true decompressio
       )
     ).rejects.toThrow(/protected vault secret/i)
     expect(recordedAudits.length).toBe(1)
-    expect(recordedAudits[0]?.action).toBe('exec.vault_proxy')
+    expect(recordedAudits[0]?.action).toBe('im.outbound_file_blocked')
     expect(JSON.stringify(recordedAudits[0])).not.toContain(vaultSecret)
   })
 })

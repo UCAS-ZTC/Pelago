@@ -1,5 +1,10 @@
 // Runtime service bridge powering Pelago Direct's structured native collaboration tools (zero CLI parsing).
+import { join, resolve } from 'node:path'
 import type { Bot } from '../../shared/bot-types'
+import { isBotGroupMemberSession } from '../../shared/bots/bot-group'
+import { isDescendantOrEqual } from '../filesystem/local-file-io/filesystem-path-containment'
+import { botsRootFolder } from '../bots/bot-home'
+import { runtimeBotGroups } from '../bots/bot-group-runtime'
 import { effectiveBotAuthority } from '../../shared/ztc-bots/pelago-org-authority'
 import { isPelagoDigestCardId } from '../../shared/ztc-bots/pelago-operating-digest'
 import { isOrgAncestor, normalizeBotOrg } from '../../shared/ztc-bots/pelago-org-tree'
@@ -9,7 +14,7 @@ import {
   ZtcCardUpsertParams,
   type ZtcCardBlock
 } from '../../shared/ztc-cards/ztc-card-schema'
-import { botOfSession } from '../bots/bot-session-tabs'
+import { botOfSession, botOfSessionOrPersona } from '../bots/bot-session-tabs'
 import { botTurnFor } from '../bots/bot-turn-for'
 import { parseDelegationDeliverables } from '../bots/pelago-org/pelago-delegation-deliverables'
 import { enrichDelegationReportResult } from '../bots/pelago-org/pelago-delegation-report-enrichment'
@@ -41,7 +46,8 @@ const RESERVED_DIRECTIVE_CARD_PREFIX = /^directive-/i
 
 async function requireVerifiedOwnerBot(
   runtime: OrcaRuntimeService,
-  caller: PelagoDirectCollabCaller
+  caller: PelagoDirectCollabCaller,
+  options?: { allowPersonaDevTools?: boolean }
 ): Promise<Bot> {
   runtime.bots.assertEnabled()
   if (
@@ -57,7 +63,9 @@ async function requireVerifiedOwnerBot(
   if (bot.paused) {
     throw new Error('Paused company employees cannot perform collaboration actions.')
   }
-  const sessionBot = botOfSession(runtime.bots, caller.sessionId)
+  const sessionBot = options?.allowPersonaDevTools
+    ? botOfSessionOrPersona(runtime.bots, caller.sessionId)
+    : botOfSession(runtime.bots, caller.sessionId)
   if (!sessionBot || sessionBot.id !== bot.id) {
     throw new Error('Collaboration tools can only run from the employee home session.')
   }
@@ -83,6 +91,54 @@ export function createPelagoDirectCollabServices(
     readWebAccessPolicy: async (bot) =>
       resolveEffectiveWebAccessPolicy(await readZtcSharedDefaults().catch(() => null), bot),
     executionGovernance,
+    notifyWorkspaceFileChanged: ({ sessionId, path, cwd }) => {
+      try {
+        if (!runtime.bots.enabled()) {
+          return
+        }
+        const normalizedPath = path.trim()
+        const absTarget = normalizedPath
+          ? cwd?.trim()
+            ? resolve(cwd.trim(), normalizedPath)
+            : resolve(normalizedPath)
+          : ''
+        const deptsRoot = resolve(join(botsRootFolder(), '_departments'))
+        const touchesDept = Boolean(absTarget && isDescendantOrEqual(absTarget, deptsRoot))
+        const isGroupSess = isBotGroupMemberSession(sessionId)
+        const groupIds = new Set<string>()
+        if (isGroupSess || absTarget) {
+          const allGroups = runtimeBotGroups(runtime).store.list()
+          const folderById = absTarget
+            ? new Map(runtime.listFolderWorkspaces().map((fw) => [fw.id, fw.folderPath]))
+            : null
+          for (const group of allGroups) {
+            if (isGroupSess) {
+              const inRoot = group.members.some((m) => m.sessionId === sessionId)
+              const inThread = (group.threads ?? []).some((th) =>
+                th.members.some((m) => m.sessionId === sessionId)
+              )
+              if (inRoot || inThread) {
+                groupIds.add(group.id)
+              }
+            }
+            if (absTarget && folderById) {
+              const folderPath = folderById.get(group.folderWorkspaceId)
+              if (folderPath && isDescendantOrEqual(absTarget, resolve(folderPath))) {
+                groupIds.add(group.id)
+              }
+            }
+          }
+        }
+        if (groupIds.size > 0) {
+          runtime.notifyBotsChanged({ kinds: ['groups'], groupIds: [...groupIds] })
+        }
+        if (touchesDept) {
+          runtime.notifyBotsChanged({ kinds: ['org'] })
+        }
+      } catch {
+        // Best-effort UI refresh notification; never block tool completion.
+      }
+    },
     isOwnerActingTurn: async (sessionId) =>
       (await botTurnFor(runtime, sessionId, { verifiedSessionId: sessionId }).catch(() => 'none')) ===
       'owner',
@@ -295,9 +351,13 @@ export function createPelagoDirectCollabServices(
     readSharedMemory: async (caller, input) => readCollabSharedMemory(runtime, await requireVerifiedOwnerBot(runtime, caller), input),
     writeSharedMemory: async (caller, input) => writeCollabSharedMemory(runtime, await requireVerifiedOwnerBot(runtime, caller), caller.sessionId, input),
     sendImFile: async (caller, input) => sendCollabImFile(runtime, await requireVerifiedOwnerBot(runtime, caller), caller.sessionId, input),
-    listWorkspaces: async (caller, input) => listCollabWorkspaces(runtime, await requireVerifiedOwnerBot(runtime, caller), caller.sessionId, input),
-    startCodeTask: async (caller, input) => startCollabCodeTask(runtime, await requireVerifiedOwnerBot(runtime, caller), caller.sessionId, input),
-    inspectCodeBranch: async (caller, input) => inspectCollabCodeBranch(runtime, await requireVerifiedOwnerBot(runtime, caller), caller.sessionId, input),
-    inspectArtifacts: async (caller, input) => inspectCollabArtifacts(runtime, await requireVerifiedOwnerBot(runtime, caller), caller.sessionId, input)
+    listWorkspaces: async (caller, input) =>
+      listCollabWorkspaces(runtime, await requireVerifiedOwnerBot(runtime, caller, { allowPersonaDevTools: true }), caller.sessionId, input),
+    startCodeTask: async (caller, input) =>
+      startCollabCodeTask(runtime, await requireVerifiedOwnerBot(runtime, caller, { allowPersonaDevTools: true }), caller.sessionId, input),
+    inspectCodeBranch: async (caller, input) =>
+      inspectCollabCodeBranch(runtime, await requireVerifiedOwnerBot(runtime, caller, { allowPersonaDevTools: true }), caller.sessionId, input),
+    inspectArtifacts: async (caller, input) =>
+      inspectCollabArtifacts(runtime, await requireVerifiedOwnerBot(runtime, caller, { allowPersonaDevTools: true }), caller.sessionId, input)
   }
 }

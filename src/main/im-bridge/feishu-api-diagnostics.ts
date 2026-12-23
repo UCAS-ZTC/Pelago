@@ -181,15 +181,29 @@ export function classifyFeishuApiError(args: {
   })
 }
 
+const FEISHU_CARD_FALLBACK_CODES = new Set([200340, 200341, 230001, 230099])
+
 export function isFeishuCardFallbackAllowed(err: unknown): boolean {
   if (err instanceof FeishuApiError) {
-    return err.category === 'card_format'
+    if (
+      err.category === 'auth' ||
+      err.category === 'missing_scope' ||
+      err.category === 'bot_unavailable' ||
+      err.category === 'rate_limit' ||
+      err.category === 'server_error'
+    ) {
+      return false
+    }
+    return (
+      err.category === 'card_format' ||
+      (err.apiCode !== undefined && FEISHU_CARD_FALLBACK_CODES.has(err.apiCode))
+    )
   }
   if (err instanceof Error) {
     if (/aborted|timed out|ECONN|ENOTFOUND|ETIMEDOUT|fetch failed|blocked/i.test(err.message)) {
       return false
     }
-    return /card|interactive|schema|230099|200340|200341/i.test(err.message)
+    return /card|interactive|schema|template|invalid.*content|230099|200340|200341/i.test(err.message)
   }
   return false
 }

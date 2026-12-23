@@ -80,12 +80,17 @@ export async function reportPelagoDelegationLocked(
   const revisionEpoch =
     record.revisionCount > 0 ? (record.revisionStartedAt ?? record.updatedAt) : null
   const deliverySinceAt = revisionEpoch ?? record.createdAt
-  if (deliverySessionId && deps.collectCodeDelivery) {
-    const codeDelivery = await deps
-      .collectCodeDelivery(deliverySessionId, vaultSecrets, { sinceAt: deliverySinceAt })
-      .catch(() => null)
-    if (codeDelivery) {
-      resultPayload = { ...resultPayload, codeDelivery, codeDeliveries: [codeDelivery] }
+  if (deliverySessionId && (deps.collectCodeDeliveries || deps.collectCodeDelivery)) {
+    const collected = deps.collectCodeDeliveries
+      ? await deps
+          .collectCodeDeliveries(deliverySessionId, vaultSecrets, { sinceAt: deliverySinceAt })
+          .catch(() => [])
+      : await deps
+          .collectCodeDelivery!(deliverySessionId, vaultSecrets, { sinceAt: deliverySinceAt })
+          .then((one) => (one ? [one] : []))
+          .catch(() => [])
+    if (collected.length > 0) {
+      resultPayload = { ...resultPayload, codeDelivery: collected[0], codeDeliveries: collected }
     }
   }
   resultPayload = await applySubtreeDeliverableRollupToResult({
@@ -228,15 +233,20 @@ export async function handleSubordinateTurnFinished(
   let nextResultJson = safeStructured ? JSON.stringify(safeStructured) : null
   const revisionEpoch =
     record.revisionCount > 0 ? (record.revisionStartedAt ?? record.updatedAt) : null
-  if (deps.collectCodeDelivery) {
+  if (deps.collectCodeDeliveries || deps.collectCodeDelivery) {
     const deliverySinceAt = revisionEpoch ?? record.createdAt
-    const codeDelivery = await deps
-      .collectCodeDelivery(input.sessionId, vaultSecrets, { sinceAt: deliverySinceAt })
-      .catch(() => null)
-    if (codeDelivery) {
+    const collected = deps.collectCodeDeliveries
+      ? await deps
+          .collectCodeDeliveries(input.sessionId, vaultSecrets, { sinceAt: deliverySinceAt })
+          .catch(() => [])
+      : await deps
+          .collectCodeDelivery!(input.sessionId, vaultSecrets, { sinceAt: deliverySinceAt })
+          .then((one) => (one ? [one] : []))
+          .catch(() => [])
+    if (collected.length > 0) {
       nextResultJson = mergeDelegationResultJson(nextResultJson, {
-        codeDelivery,
-        codeDeliveries: [codeDelivery]
+        codeDelivery: collected[0],
+        codeDeliveries: collected
       })
     }
   }

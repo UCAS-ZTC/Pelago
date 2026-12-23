@@ -104,13 +104,16 @@ export const BotGroupMessageImageSchema = lazyZodSchema(() =>
   })
 )
 
-export const BotGroupHandoffNoticeReasonSchema = z.enum([
-  'hop_limit',
-  'loop_blocked',
-  'synthesis_locked',
-  'member_paused',
-  'clarification_limit'
-])
+export const BotGroupHandoffNoticeReasonSchema = lazyZodSchema(() =>
+  z.enum([
+    'hop_limit',
+    'loop_blocked',
+    'synthesis_locked',
+    'member_paused',
+    'clarification_limit',
+    'clarification_scope'
+  ])
+)
 
 export const BotGroupHandoffNoticeSchema = lazyZodSchema(() =>
   z.object({
@@ -163,6 +166,8 @@ export const BotGroupMessageSchema = lazyZodSchema(() =>
     clarificationPendingNames: z.array(z.string().min(1)).max(32).optional().catch(undefined),
     /** Leaderless peer return hop back to the originator to confirm and close naturally. */
     peerClosureReturn: z.literal(true).optional().catch(undefined),
+    /** Leaderless peer hop where a teammate asked the originator a clarifying question (permits 1 bounded answer back). */
+    peerClarificationAsk: z.literal(true).optional().catch(undefined),
     /** Dispatcher turn operationId that fanned out this specialist branch for convergence tracking. */
     fanoutParentOpId: z.string().min(1).optional(),
     /** Specialist names whose settled branches fed this terminal synthesis turn. */

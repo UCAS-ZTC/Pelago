@@ -1,5 +1,4 @@
-// Mobile voice transcription engine for IM Bridge: unified priority, SSRF-guarded & secret-scrubbed.
-import { extname } from 'node:path'
+// Mobile voice transcription engine for IM Bridge: unified priority, magic-byte sniff, local STT & MRC fallback.
 import type {
   ImBridgeVoiceConfig,
   ImBridgeVoiceReadiness
@@ -21,9 +20,20 @@ import {
   sanitizeOpenAiTranscriptionErrorMessage,
   type OpenAiTranscriptionResponse
 } from '../speech/openai-transcription-client'
+import {
+  normalizeImAudioUploadMeta,
+  sniffImAudioContainer,
+  tryTranscodeAudioToWav
+} from './im-bridge-audio-magic'
 import { scrubImTransportError } from './im-bridge-channel-delivery'
-import type { ImBridgeLocale } from './im-bridge-i18n'
+import {
+  findReadyLocalSpeechModel,
+  transcribeImVoiceLocally,
+  type ReadyLocalSpeechEngineInfo
+} from './im-bridge-local-stt'
 import { readBoundedResponseText, withTotalTimeoutSignal } from './im-bridge-multipart'
+export { imVoiceCopy, type ImVoiceCopy } from './im-bridge-voice-i18n'
+export { normalizeImAudioUploadMeta }
 
 export const IM_VOICE_MAX_BYTES = 10 * 1024 * 1024
 export const IM_VOICE_MAX_DURATION_SEC = 300
@@ -31,12 +41,6 @@ export const IM_VOICE_TIMEOUT_MS = 30_000
 const MAX_STT_JSON_BYTES = 256 * 1024
 const TRANSCRIPTION_MODEL_ID_RE =
   /(?:^|[-_/])(whisper|transcribe|sensevoice|paraformer|fun-asr|asr|stt)(?:[-_/0-9.]|$)/i
-
-const SUPPORTED_AUDIO_MIME_BY_EXT: Readonly<Record<string, string>> = {
-  '.ogg': 'audio/ogg', '.oga': 'audio/ogg', '.opus': 'audio/ogg', '.mp3': 'audio/mpeg',
-  '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.mp4': 'audio/mp4', '.webm': 'audio/webm',
-  '.flac': 'audio/flac', '.aac': 'audio/aac', '.amr': 'audio/amr'
-}
 
 export type ResolvedImVoiceTarget = {
   url: string
@@ -46,57 +50,10 @@ export type ResolvedImVoiceTarget = {
   allowPrivateNetwork?: boolean
 }
 
-export type ImVoiceCopy = {
-  disabled: string
-  notConfigured: string
-  tooLarge: (maxMb: number) => string
-  tooLong: (maxMin: number) => string
-  emptyTranscript: string
-  failed: (detail: string) => string
-  transcriptEcho: (durationSec: number | undefined, transcript: string) => string
-}
-
-const VOICE_COPY: Record<ImBridgeLocale, ImVoiceCopy> = {
-  en: {
-    disabled:
-      'Voice commands are currently disabled in Pelago IM Bridge. Enable them in Pelago Desktop (Automations → Integrations → IM Channels → Mobile Voice Commands).',
-    notConfigured:
-      'Voice transcription is not configured yet. Configure an OpenAI-compatible speech provider in Pelago Desktop (Settings → Voice) or enable a Whisper/SenseVoice/ASR model in Model Routing Center, then resend your voice note.',
-    tooLarge: (mb) => `Voice note exceeds the ${mb} MB limit. Please send a shorter voice message.`,
-    tooLong: (min) => `Voice note exceeds the ${min}-minute limit. Please split it into shorter clips.`,
-    emptyTranscript: 'Could not recognize any speech in this voice message. Please try speaking closer to the mic or send text.',
-    failed: (d) => `Voice transcription failed: ${d}`,
-    transcriptEcho: (sec, text) => (sec ? `🎤 [Voice · ${sec}s] ${text}` : `🎤 [Voice] ${text}`)
-  },
-  zh: {
-    disabled: '当前已在 IM 通道关闭语音指令。请在 Pelago 桌面端「自动化 → 集成 → IM 通道 → 移动端语音指令」中重新开启。',
-    notConfigured:
-      '尚未配置语音转写引擎，暂时无法识别语音消息。请在 Pelago 桌面端「设置 → 语音」配置兼容 OpenAI 的语音服务，或在「模型路由中心」启用含 Whisper / SenseVoice / Fun-ASR 模型的服务商后重试。',
-    tooLarge: (mb) => `语音文件超过 ${mb} MB 上限，请发送更短的语音消息。`,
-    tooLong: (min) => `语音时长超过 ${min} 分钟上限，请分段发送语音。`,
-    emptyTranscript: '未能从该语音中识别出有效文字，请靠近麦克风重说或改发文字。',
-    failed: (d) => `语音转写失败：${d}`,
-    transcriptEcho: (sec, text) => (sec ? `🎤 [语音转写 · ${sec}s] ${text}` : `🎤 [语音转写] ${text}`)
-  },
-  'zh-Hant': {
-    disabled: '目前已於 IM 通道關閉語音指令。請在 Pelago 桌面端「自動化 → 整合 → IM 通道 → 行動端語音指令」重新開啟。',
-    notConfigured:
-      '尚未設定語音轉寫引擎，暫時無法辨識語音訊息。請在 Pelago 桌面端「設定 → 語音」設定相容 OpenAI 的語音服務，或在「模型路由中心」啟用含 Whisper / SenseVoice / Fun-ASR 模型的服務商後重試。',
-    tooLarge: (mb) => `語音檔案超過 ${mb} MB 上限，請傳送較短的語音訊息。`,
-    tooLong: (min) => `語音時長超過 ${min} 分鐘上限，請分段傳送語音。`,
-    emptyTranscript: '未能從該語音中辨識出有效文字，請靠近麥克風重說或改傳文字。',
-    failed: (d) => `語音轉寫失敗：${d}`,
-    transcriptEcho: (sec, text) => (sec ? `🎤 [語音轉寫 · ${sec}s] ${text}` : `🎤 [語音轉寫] ${text}`)
-  }
-}
-
-export const imVoiceCopy = (locale: ImBridgeLocale = 'en'): ImVoiceCopy => VOICE_COPY[locale] ?? VOICE_COPY.en
-
 const providerHostname = (baseUrl: string): string | null => {
   try { return new URL(baseUrl).hostname.toLowerCase() } catch { return null }
 }
-
-function tryTranscriptionUrl(baseUrl: string): string | null {
+const tryTranscriptionUrl = (baseUrl: string): string | null => {
   try { return openAiCompatibleTranscriptionUrl(baseUrl) } catch { return null }
 }
 
@@ -110,9 +67,8 @@ function listModelRoutingCenterVoiceCandidates(providers: readonly ModelFabricPr
     const url = tryTranscriptionUrl(p.baseUrl)
     if (!url) { continue }
     const explicit = p.models.find((m) => m.enabled !== false && TRANSCRIPTION_MODEL_ID_RE.test(m.id.trim()))
-    if (explicit) {
-      out.push({ provider: p, url, model: explicit.id.trim(), priority: 0 })
-    } else if (p.authHeaderMode !== 'none' && providerHostname(p.baseUrl) === 'api.groq.com') {
+    if (explicit) { out.push({ provider: p, url, model: explicit.id.trim(), priority: 0 }) }
+    else if (p.authHeaderMode !== 'none' && providerHostname(p.baseUrl) === 'api.groq.com') {
       out.push({ provider: p, url, model: 'whisper-large-v3-turbo', priority: 1 })
     } else if (p.authHeaderMode !== 'none' && (p.presetId === 'openai' || providerHostname(p.baseUrl) === 'api.openai.com')) {
       out.push({ provider: p, url, model: 'whisper-1', priority: 2 })
@@ -121,8 +77,11 @@ function listModelRoutingCenterVoiceCandidates(providers: readonly ModelFabricPr
   return out.toSorted((a, b) => a.priority - b.priority)
 }
 
-/** Deterministic non-prompting readiness check matching `resolveImVoiceTranscriptionTarget()` order 1:1. */
-export async function inspectImBridgeVoiceReadiness(voiceConfig?: ImBridgeVoiceConfig): Promise<ImBridgeVoiceReadiness> {
+/** Deterministic non-prompting readiness check matching cloud + local speech + Model Routing Center priority. */
+export async function inspectImBridgeVoiceReadiness(
+  voiceConfig?: ImBridgeVoiceConfig,
+  overrides?: { findLocalModel?: () => Promise<ReadyLocalSpeechEngineInfo | null> }
+): Promise<ImBridgeVoiceReadiness> {
   const enabled = voiceConfig?.enabled !== false
   const hint = voiceConfig?.languageHint
   if (await canReadOpenAiCompatibleSpeechProvider().catch(() => false)) {
@@ -130,6 +89,10 @@ export async function inspectImBridgeVoiceReadiness(voiceConfig?: ImBridgeVoiceC
   }
   if (await hasOpenAiSpeechApiKey().catch(() => false)) {
     return { configured: true, enabled, sourceKind: 'openai-key', sourceLabel: 'OpenAI Speech', model: 'gpt-transcribe', ...(hint ? { languageHint: hint } : {}) }
+  }
+  const local = await (overrides?.findLocalModel ?? (() => findReadyLocalSpeechModel()))().catch(() => null)
+  if (local) {
+    return { configured: true, enabled, sourceKind: 'local-speech', sourceLabel: local.label, model: local.modelId, ...(hint ? { languageHint: hint } : {}) }
   }
   const providers = await getHostModelFabricProviderStore().listProviders().then((s) => s.providers).catch(() => [])
   const mrc = listModelRoutingCenterVoiceCandidates(providers)[0]
@@ -143,26 +106,27 @@ export async function inspectImBridgeVoiceReadiness(voiceConfig?: ImBridgeVoiceC
   return { configured: false, enabled, sourceKind: 'none', ...(hint ? { languageHint: hint } : {}) }
 }
 
-/** Resolves transcription endpoint in strict order: (1) Speech Provider -> (2) OpenAI Speech Key -> (3) Model Routing Center. */
-export async function resolveImVoiceTranscriptionTarget(): Promise<ResolvedImVoiceTarget | null> {
+/** Resolves ALL cloud transcription targets in strict order (Speech Provider -> OpenAI Speech -> ALL MRC candidates). */
+export async function resolveImVoiceTranscriptionTargets(): Promise<ResolvedImVoiceTarget[]> {
+  const targets: ResolvedImVoiceTarget[] = []
   try {
     const provider = await readOpenAiCompatibleSpeechProvider()
     const url = provider ? tryTranscriptionUrl(provider.baseUrl) : null
     if (provider && url && provider.model.trim()) {
       const host = new URL(url).hostname
-      return {
+      targets.push({
         url, model: provider.model.trim(), apiKey: provider.apiKey,
         label: new URL(url).host, allowPrivateNetwork: isExplicitLoopbackHost(host)
-      }
+      })
     }
-  } catch { /* Fall through cleanly when dedicated provider is unreadable or malformed. */ }
+  } catch { /* Fall through cleanly. */ }
 
   try {
     const apiKey = (await readOpenAiSpeechApiKey()).trim()
     if (apiKey) {
-      return { url: OPENAI_TRANSCRIPTION_URL, model: 'gpt-transcribe', apiKey, label: 'OpenAI', allowPrivateNetwork: false }
+      targets.push({ url: OPENAI_TRANSCRIPTION_URL, model: 'gpt-transcribe', apiKey, label: 'OpenAI', allowPrivateNetwork: false })
     }
-  } catch { /* Fall through cleanly to Model Routing Center. */ }
+  } catch { /* Fall through cleanly. */ }
 
   const store = getHostModelFabricProviderStore()
   const providers = await store.listProviders().then((s) => s.providers).catch(() => [])
@@ -174,29 +138,18 @@ export async function resolveImVoiceTranscriptionTarget(): Promise<ResolvedImVoi
       if (!active) { continue }
       apiKey = active.secret.trim()
     }
-    return {
+    targets.push({
       url: cand.url, model: cand.model, apiKey,
       label: cand.provider.label.trim() || new URL(cand.url).host,
       allowPrivateNetwork: cand.provider.allowPrivateNetwork === true || isExplicitLoopbackHost(new URL(cand.url).hostname)
-    }
+    })
   }
-  return null
+  return targets
 }
 
-/** Normalizes Telegram `.oga` / Opus voice filenames & MIME types for Whisper-compatible endpoints. */
-export function normalizeImAudioUploadMeta(fileName: string, mimeType?: string | null): { uploadName: string; uploadMime: string } {
-  const rawExt = extname(fileName).toLowerCase()
-  const baseNoExt = (rawExt ? fileName.slice(0, -rawExt.length) : fileName).trim() || 'voice-note'
-  if (rawExt === '.oga' || rawExt === '.opus') { return { uploadName: `${baseNoExt}.ogg`, uploadMime: 'audio/ogg' } }
-  if (rawExt && SUPPORTED_AUDIO_MIME_BY_EXT[rawExt]) { return { uploadName: `${baseNoExt}${rawExt}`, uploadMime: SUPPORTED_AUDIO_MIME_BY_EXT[rawExt]! } }
-  const cleanMime = (mimeType ?? '').split(';')[0]?.trim().toLowerCase() ?? ''
-  if (cleanMime === 'audio/mpeg' || cleanMime === 'audio/mp3') { return { uploadName: `${baseNoExt}.mp3`, uploadMime: 'audio/mpeg' } }
-  if (cleanMime === 'audio/wav' || cleanMime === 'audio/x-wav') { return { uploadName: `${baseNoExt}.wav`, uploadMime: 'audio/wav' } }
-  if (cleanMime === 'audio/mp4' || cleanMime === 'audio/m4a' || cleanMime === 'audio/x-m4a') { return { uploadName: `${baseNoExt}.m4a`, uploadMime: 'audio/mp4' } }
-  if (cleanMime === 'audio/webm') { return { uploadName: `${baseNoExt}.webm`, uploadMime: 'audio/webm' } }
-  if (cleanMime === 'audio/flac' || cleanMime === 'audio/x-flac') { return { uploadName: `${baseNoExt}.flac`, uploadMime: 'audio/flac' } }
-  if (cleanMime === 'audio/aac') { return { uploadName: `${baseNoExt}.aac`, uploadMime: 'audio/aac' } }
-  return { uploadName: `${baseNoExt}.ogg`, uploadMime: 'audio/ogg' }
+/** Returns the top-priority cloud transcription target, or null when only local/unconfigured. */
+export async function resolveImVoiceTranscriptionTarget(): Promise<ResolvedImVoiceTarget | null> {
+  return (await resolveImVoiceTranscriptionTargets())[0] ?? null
 }
 
 export type ImVoiceTranscribeInput = {
@@ -212,17 +165,10 @@ export type ImVoiceTranscribeResult =
   | { ok: true; text: string; model: string; sourceLabel: string }
   | { ok: false; code: 'not_configured' | 'empty' | 'too_large' | 'error'; error: string }
 
-async function postGuardedVoiceTranscription(
-  target: ResolvedImVoiceTarget,
-  form: FormData,
-  signal: AbortSignal
-): Promise<Response> {
+async function postGuardedVoiceTranscription(target: ResolvedImVoiceTarget, form: FormData, signal: AbortSignal): Promise<Response> {
   await assertUpstreamUrlAllowed(target.url, { allowPrivateNetwork: target.allowPrivateNetwork === true })
   const res = await getMainHttpClient().fetch(target.url, {
-    method: 'POST',
-    credentials: 'omit',
-    redirect: 'manual',
-    signal,
+    method: 'POST', credentials: 'omit', redirect: 'manual', signal,
     headers: target.apiKey ? { Authorization: `Bearer ${target.apiKey}` } : {},
     body: form
   })
@@ -233,10 +179,60 @@ async function postGuardedVoiceTranscription(
   return res
 }
 
+function buildTranscriptionForm(target: ResolvedImVoiceTarget, bytes: Uint8Array, uploadName: string, uploadMime: string, languageHint?: string): FormData {
+  const form = new FormData()
+  form.append('model', target.model)
+  const lang = languageHint?.trim()
+  if (lang) { form.append(/^gpt-(live-)?transcribe/.test(target.model) ? 'languages[]' : 'language', lang) }
+  const copy = new Uint8Array(bytes.byteLength)
+  copy.set(bytes)
+  form.append('file', new Blob([copy], { type: uploadMime }), uploadName)
+  return form
+}
+
+async function runSingleCloudTarget(
+  target: ResolvedImVoiceTarget, bytes: Uint8Array, uploadName: string, uploadMime: string,
+  languageHint: string | undefined, signal: AbortSignal, isCallerAborted: () => boolean,
+  postTranscription?: (url: string, apiKey: string, form: FormData, signal: AbortSignal) => Promise<Response>
+): Promise<{ result: ImVoiceTranscribeResult; retryNext: boolean }> {
+  const form = buildTranscriptionForm(target, bytes, uploadName, uploadMime, languageHint)
+  try {
+    const response = postTranscription
+      ? await postTranscription(target.url, target.apiKey, form, signal)
+      : await postGuardedVoiceTranscription(target, form, signal)
+    const rawText = await readBoundedResponseText(response, MAX_STT_JSON_BYTES, signal)
+    let data: OpenAiTranscriptionResponse = {}
+    try { data = JSON.parse(rawText) as OpenAiTranscriptionResponse } catch { /* Non-JSON error body handled below. */ }
+    const errMsg = readOpenAiErrorMessage(data, target.apiKey)
+    if (!response.ok) {
+      const retryNext = response.status === 401 || response.status === 403 || response.status === 404 || response.status === 405 || response.status === 429 || response.status >= 500
+      return {
+        retryNext,
+        result: { ok: false, code: 'error', error: scrubImTransportError(sanitizeOpenAiTranscriptionErrorMessage(errMsg ?? `${target.label} HTTP ${response.status}`, target.apiKey)) }
+      }
+    }
+    const text = typeof data.text === 'string' ? data.text.trim() : ''
+    return {
+      retryNext: false,
+      result: text ? { ok: true, text, model: target.model, sourceLabel: target.label } : { ok: false, code: 'empty', error: 'Empty transcription text.' }
+    }
+  } catch (err) {
+    const timedOut = signal.aborted && !isCallerAborted()
+    const rawMsg = timedOut ? `${target.label} transcription timed out.` : err instanceof Error ? err.message : String(err)
+    return {
+      retryNext: !isCallerAborted(),
+      result: { ok: false, code: 'error', error: scrubImTransportError(sanitizeOpenAiTranscriptionErrorMessage(rawMsg, target.apiKey)) }
+    }
+  }
+}
+
 export async function transcribeImVoiceBuffer(
   input: ImVoiceTranscribeInput,
   overrides?: {
     resolveTarget?: () => Promise<ResolvedImVoiceTarget | null>
+    resolveTargets?: () => Promise<ResolvedImVoiceTarget[]>
+    transcribeLocal?: (args: { bytes: Uint8Array; fileName: string; languageHint?: string; signal?: AbortSignal }) => Promise<ImVoiceTranscribeResult>
+    transcodeToWav?: typeof tryTranscodeAudioToWav
     postTranscription?: (url: string, apiKey: string, form: FormData, signal: AbortSignal) => Promise<Response>
     timeoutMs?: number
   }
@@ -245,48 +241,57 @@ export async function transcribeImVoiceBuffer(
   if (input.bytes.byteLength > IM_VOICE_MAX_BYTES) {
     return { ok: false, code: 'too_large', error: `Audio exceeds ${Math.round(IM_VOICE_MAX_BYTES / (1024 * 1024))} MB limit.` }
   }
-  const target = input.target ?? (await (overrides?.resolveTarget ?? resolveImVoiceTranscriptionTarget)())
-  if (!target) { return { ok: false, code: 'not_configured', error: 'No speech transcription provider configured.' } }
-  const { uploadName, uploadMime } = normalizeImAudioUploadMeta(input.fileName, input.mimeType)
-  const form = new FormData()
-  form.append('model', target.model)
-  const lang = input.languageHint?.trim()
-  if (lang) {
-    form.append(/^gpt-(live-)?transcribe/.test(target.model) ? 'languages[]' : 'language', lang)
+  let targets: ResolvedImVoiceTarget[]
+  if (input.target) {
+    targets = [input.target]
+  } else if (overrides?.resolveTargets) {
+    targets = await overrides.resolveTargets()
+  } else if (overrides?.resolveTarget) {
+    const single = await overrides.resolveTarget()
+    targets = single ? [single] : []
+  } else {
+    targets = await resolveImVoiceTranscriptionTargets()
   }
-  const copy = new Uint8Array(input.bytes.byteLength)
-  copy.set(input.bytes)
-  form.append('file', new Blob([copy], { type: uploadMime }), uploadName)
+  const runLocal = overrides?.transcribeLocal ?? ((a) => transcribeImVoiceLocally(a))
 
-  const bounded = withTotalTimeoutSignal(input.signal, overrides?.timeoutMs ?? IM_VOICE_TIMEOUT_MS)
-  try {
-    const response = overrides?.postTranscription
-      ? await overrides.postTranscription(target.url, target.apiKey, form, bounded.signal)
-      : await postGuardedVoiceTranscription(target, form, bounded.signal)
-    const rawText = await readBoundedResponseText(response, MAX_STT_JSON_BYTES, bounded.signal)
-    let data: OpenAiTranscriptionResponse = {}
-    try { data = JSON.parse(rawText) as OpenAiTranscriptionResponse } catch { /* Non-JSON error body handled below. */ }
-    const errMsg = readOpenAiErrorMessage(data, target.apiKey)
-    if (!response.ok) {
-      return {
-        ok: false, code: 'error',
-        error: scrubImTransportError(sanitizeOpenAiTranscriptionErrorMessage(errMsg ?? `${target.label} HTTP ${response.status}`, target.apiKey))
-      }
-    }
-    const text = typeof data.text === 'string' ? data.text.trim() : ''
-    return text
-      ? { ok: true, text, model: target.model, sourceLabel: target.label }
-      : { ok: false, code: 'empty', error: 'Empty transcription text.' }
-  } catch (err) {
-    const rawMsg =
-      bounded.signal.aborted && !input.signal?.aborted
-        ? `${target.label} transcription timed out.`
-        : err instanceof Error ? err.message : String(err)
-    return {
-      ok: false, code: 'error',
-      error: scrubImTransportError(sanitizeOpenAiTranscriptionErrorMessage(rawMsg, target.apiKey))
-    }
-  } finally {
-    bounded.dispose()
+  if (targets.length === 0) {
+    const localRes = await runLocal({ bytes: input.bytes, fileName: input.fileName, languageHint: input.languageHint, signal: input.signal })
+    return localRes.ok || localRes.code !== 'not_configured'
+      ? localRes
+      : { ok: false, code: 'not_configured', error: 'No speech transcription provider configured.' }
   }
+
+  let uploadBytes = input.bytes
+  const sniffed = sniffImAudioContainer(input.bytes)
+  let { uploadName, uploadMime } = normalizeImAudioUploadMeta(input.fileName, input.mimeType, input.bytes)
+  if ((sniffed && !sniffed.whisperNative) || uploadMime === 'audio/amr') {
+    const wav = await (overrides?.transcodeToWav ?? tryTranscodeAudioToWav)(input.bytes, sniffed?.ext ?? '.amr', input.signal)
+    if (wav) {
+      uploadBytes = wav
+      uploadName = uploadName.replace(/\.[^.]+$/, '.wav')
+      uploadMime = 'audio/wav'
+    }
+  }
+
+  let lastFailure: ImVoiceTranscribeResult | null = null
+  for (let i = 0; i < targets.length; i += 1) {
+    const bounded = withTotalTimeoutSignal(input.signal, overrides?.timeoutMs ?? IM_VOICE_TIMEOUT_MS)
+    try {
+      const { result, retryNext } = await runSingleCloudTarget(
+        targets[i]!, uploadBytes, uploadName, uploadMime, input.languageHint,
+        bounded.signal, () => Boolean(input.signal?.aborted), overrides?.postTranscription
+      )
+      if (result.ok || result.code === 'empty') { return result }
+      lastFailure = result
+      if (!retryNext) { break }
+    } finally {
+      bounded.dispose()
+    }
+  }
+
+  if (!input.target && !overrides?.resolveTarget) {
+    const localFallback = await runLocal({ bytes: uploadBytes, fileName: uploadName, languageHint: input.languageHint, signal: input.signal })
+    if (localFallback.ok) { return localFallback }
+  }
+  return lastFailure ?? { ok: false, code: 'error', error: 'Voice transcription failed.' }
 }

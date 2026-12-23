@@ -79,14 +79,10 @@ export function StandaloneMobileIntro({
         ) : null}
       </div>
       <div className="mp-cta-row flex flex-wrap items-center gap-2.5">
-        <button
-          type="button"
-          className="mp-primary-action mp-flow-primary-action"
-          onClick={onOpenImChannels}
-        >
-          {t('pelago.mobile.configureImChannelsCta', 'Configure Feishu / Telegram IM Channels')}
-          <ArrowRight className="size-3.5" />
-        </button>
+        <Button type="button" size="default" onClick={onOpenImChannels}>
+          <span>{t('pelago.mobile.configureImChannelsCta', 'Configure Feishu / Telegram IM Channels')}</span>
+          <ArrowRight className="size-3.5" aria-hidden />
+        </Button>
       </div>
 
       <div

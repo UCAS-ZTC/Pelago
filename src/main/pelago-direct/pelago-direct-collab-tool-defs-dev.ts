@@ -11,6 +11,16 @@ export const PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOL_NAMES = [
 export type PelagoDirectDevAndArtifactToolName =
   (typeof PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOL_NAMES)[number]
 
+const DEV_AND_ARTIFACT_TOOL_SET: ReadonlySet<string> = new Set(
+  PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOL_NAMES
+)
+
+export function isPelagoDirectDevAndArtifactToolName(
+  name: string
+): name is PelagoDirectDevAndArtifactToolName {
+  return DEV_AND_ARTIFACT_TOOL_SET.has(name)
+}
+
 /** Four flat JSON-schema tools (no oneOf/anyOf/allOf/$ref) for native coding, workspace, and evidence workflows. */
 export const PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOLS: readonly ModelFabricIrTool[] = [
   {

@@ -17,6 +17,7 @@ import { botsRootFolder } from '../bots/bot-home'
 import { parseDelegationDeliverables } from '../bots/pelago-org/pelago-delegation-deliverables'
 import { collectRuntimeRegisteredNonBotWorkspaces } from '../bots/pelago-registered-workspaces-prompt'
 import { isDescendantOrEqual } from '../filesystem/local-file-io/filesystem-path-containment'
+import { gitExecFileAsync } from '../git/command-runner/git-exec-file'
 import { getDefaultBaseRefAsync } from '../git/refs/resolution/repo-default-base-ref'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type { OrchestrationSessionCaller } from '../runtime/orchestration/addressing/orchestration-caller-identity'
@@ -63,6 +64,25 @@ function listVettedLocalGitRepos(runtime: OrcaRuntimeService): Repo[] {
   )
 }
 
+async function resolveRepoDefaultBaseRef(repo: Pick<Repo, 'path' | 'worktreeBaseRef'>): Promise<string | undefined> {
+  const configured = repo.worktreeBaseRef?.trim()
+  if (configured) {
+    return configured
+  }
+  const probed = await getDefaultBaseRefAsync(repo.path).catch(() => null)
+  if (probed?.trim()) {
+    return probed.trim()
+  }
+  // Fallback for local repositories whose default branch is neither main nor master (e.g. develop/trunk).
+  const headBranch = await gitExecFileAsync(['symbolic-ref', '--short', 'HEAD'], {
+    cwd: repo.path,
+    timeout: 5_000
+  })
+    .then(({ stdout }) => stdout.trim())
+    .catch(() => '')
+  return headBranch || undefined
+}
+
 function validateSafeBranchArg(raw: string | undefined, field: string): string | undefined {
   if (!raw?.trim()) {
     return undefined
@@ -89,7 +109,7 @@ async function collectAuthorizedWorktreeIdsForBot(
       allowed.add(link.worktreeId)
     }
   }
-  const delegations = await runtime.pelagoOrg.listDelegations({ limit: 150 }).catch(() => [])
+  const delegations = await runtime.pelagoOrg.listDelegations({ limit: 500 }).catch(() => [])
   const bots = runtime.bots.list()
   const departments = await runtime.pelagoOrg.listDepartments().catch(() => [])
   for (const d of delegations) {
@@ -136,10 +156,7 @@ export async function listCollabWorkspaces(
   if (filterKind === 'all' || filterKind === 'repo') {
     for (const repo of vettedRepos) {
       const repoWts = worktreesByRepo.get(repo.id) ?? []
-      const defaultBaseRef =
-        repo.worktreeBaseRef?.trim() ||
-        (await getDefaultBaseRefAsync(repo.path).catch(() => null)) ||
-        undefined
+      const defaultBaseRef = await resolveRepoDefaultBaseRef(repo)
       workspaces.push({
         id: repo.id,
         name: repo.displayName,
@@ -210,7 +227,9 @@ export async function startCollabCodeTask(
     )
   }
 
-  const baseBranch = validateSafeBranchArg(input.baseBranch, 'base_branch')
+  const baseBranch =
+    validateSafeBranchArg(input.baseBranch, 'base_branch') ??
+    (await resolveRepoDefaultBaseRef(matchedRepo))
   const branchName = validateSafeBranchArg(input.branchName, 'branch_name')
   const vaultSecrets = await collectActiveModelFabricVaultSecrets().catch(() => [])
   const scrub = (s: string) => scrubDirectToolText(s, vaultSecrets)

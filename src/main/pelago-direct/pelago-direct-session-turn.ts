@@ -184,7 +184,8 @@ export async function executePelagoDirectSessionTurn(
       departments: deptSnap.departments, departmentsUnavailable: deptSnap.unavailable, allBots: args.listBots?.()
     })
     const collabTools = selectDirectCollabToolsForSession({
-      bot: liveBot, isBotHomeSession, actsForOwner, hasCollabServices: Boolean(args.pelagoDirectCollab),
+      bot: liveBot, isBotHomeSession, hasBoundPersona, actsForOwner,
+      hasCollabServices: Boolean(args.pelagoDirectCollab),
       policy: governancePolicy, readOnlyMode: args.readOnlyMode, interactionMode: args.interactionMode
     })
     const res = await runPelagoDirectTurnLoop({
@@ -193,6 +194,7 @@ export async function executePelagoDirectSessionTurn(
       ...(liveBot && !personaUnavailable ? { botId: liveBot.id } : {}),
       initialBotId: args.initialBotId ?? null,
       isBotHomeSession,
+      hasBoundPersona: hasBoundPersona && !personaUnavailable,
       isStructuredWorkerSession,
       getIsStructuredWorkerSession: () => {
         const currentBot = args.readBot ? args.readBot() : args.bot

@@ -7,7 +7,9 @@ import type {
 import { effectiveBotAuthority } from '../../../shared/ztc-bots/pelago-org-authority'
 import { isOrgAncestor, resolveEscalationTargetBot } from '../../../shared/ztc-bots/pelago-org-tree'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
+import { parseDelegationResultObject } from './pelago-delegation-deliverables'
 import { buildPelagoEscalationPrompt } from './pelago-delegation-prompts'
+import { applySubtreeDeliverableRollupToResult } from './pelago-delegation-rollup'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
 import { deliverPelagoReworkTurn } from './pelago-delegation-turn-helpers'
 import {
@@ -195,6 +197,31 @@ export async function actOnPelagoDelegation(
     }
     if (settled.parentDelegationId) {
       await store.touchDelegationActivity(settled.parentDelegationId, now)
+      // Walk ancestors up to max depth to re-sync already-settled resultJson in SQLite when a child settles/cancels.
+      let ancestorId: string | null = settled.parentDelegationId
+      const seenAncestors = new Set<string>()
+      for (let hop = 0; hop < 8 && ancestorId && !seenAncestors.has(ancestorId); hop += 1) {
+        seenAncestors.add(ancestorId)
+        const ancestor = await store.getDelegation(ancestorId).catch(() => null)
+        if (!ancestor) {
+          break
+        }
+        if (ancestor.status === 'submitted' || ancestor.status === 'accepted') {
+          const rolled = await applySubtreeDeliverableRollupToResult({
+            store,
+            delegationId: ancestor.delegationId,
+            ownResult: ancestor.resultJson ? parseDelegationResultObject(ancestor.resultJson) : undefined,
+            revisionStartedAt: ancestor.revisionCount > 0 ? (ancestor.revisionStartedAt ?? ancestor.updatedAt) : null,
+            getArtifactSummaries: deps.getArtifactSummaries
+          }).catch(() => undefined)
+          if (rolled) {
+            await store
+              .updateDelegation(ancestor.delegationId, { resultJson: JSON.stringify(rolled) }, now)
+              .catch(() => undefined)
+          }
+        }
+        ancestorId = ancestor.parentDelegationId
+      }
     }
     deps.notifyChanged()
     await deps.syncDelegationBriefingCard?.(settled).catch(() => undefined)

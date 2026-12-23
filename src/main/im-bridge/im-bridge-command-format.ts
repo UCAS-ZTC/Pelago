@@ -137,7 +137,35 @@ export function resolveModelCommandArgs(
   return { bot: null, rawSpec: '' }
 }
 
-export function formatImHelpText(): string {
+export function formatImHelpText(locale: 'en' | 'zh' | 'zh-Hant' = 'en'): string {
+  if (locale === 'zh') {
+    return [
+      '**Pelago 远程指挥指令**',
+      '- `/status` — 查看员工在线状态与待审批数（零 Token）',
+      '- `/briefing [daily|weekly] [ai|fast]`（别名 `/digest`）— 经营简报（支持 AI 执行简报或零 Token 快报）',
+      '- `/approvals` — 列出并重推待处理治理审批与工具审批卡片',
+      '- `/to <员工>` — 切换默认对话员工（如 `/to $chief`）',
+      '- `/stop [员工]` — 中止指定员工正在进行的回复',
+      '- `/model [员工] [模型]` — 查看或切换员工模型',
+      '- `/pipeline [list|run <id>|status|pause|resume|approve <id>|reject <id>|cancel]` — 远程操控 SOP 流水线',
+      '- `@<员工> <消息>` — 单次指定员工发言（不改变 `/to` 默认目标）',
+      '- `/help` — 显示本指令帮助'
+    ].join('\n')
+  }
+  if (locale === 'zh-Hant') {
+    return [
+      '**Pelago 遠端指揮指令**',
+      '- `/status` — 查看員工在線狀態與待審批數（零 Token）',
+      '- `/briefing [daily|weekly] [ai|fast]`（別名 `/digest`）— 經營簡報（支援 AI 執行簡報或零 Token 快報）',
+      '- `/approvals` — 列出並重推待處理治理審批與工具審批卡片',
+      '- `/to <員工>` — 切換預設對話員工（如 `/to $chief`）',
+      '- `/stop [員工]` — 中止指定員工正在進行的回覆',
+      '- `/model [員工] [模型]` — 查看或切換員工模型',
+      '- `/pipeline [list|run <id>|status|pause|resume|approve <id>|reject <id>|cancel]` — 遠端操控 SOP 產線',
+      '- `@<員工> <訊息>` — 單次指定員工發言（不改變 `/to` 預設目標）',
+      '- `/help` — 顯示本指令說明'
+    ].join('\n')
+  }
   return [
     '**Pelago Remote Control Commands**',
     '- `/status` — Company employees, working states & pending approvals (0-token)',
@@ -152,7 +180,10 @@ export function formatImHelpText(): string {
   ].join('\n')
 }
 
-export function formatImPairingOutcome(outcome: ImPairingVerifyOutcome): {
+export function formatImPairingOutcome(
+  outcome: ImPairingVerifyOutcome,
+  locale: 'en' | 'zh' | 'zh-Hant' = 'en'
+): {
   replyText: string
   markdown?: boolean
 } {
@@ -160,26 +191,50 @@ export function formatImPairingOutcome(outcome: ImPairingVerifyOutcome): {
     return {
       markdown: true,
       replyText:
-        '**Pelago paired successfully.** Only your 1-on-1 DM is bound as the desktop owner. Send `/help` to see available commands.'
+        locale === 'zh'
+          ? '**Pelago 配对成功。** 已绑定当前 1 对 1 私聊为桌面端所有者，发送 `/help` 查看可用指令。'
+          : locale === 'zh-Hant'
+            ? '**Pelago 配對成功。** 已綁定目前 1 對 1 私訊為桌面端擁有者，傳送 `/help` 查看可用指令。'
+            : '**Pelago paired successfully.** Only your 1-on-1 DM is bound as the desktop owner. Send `/help` to see available commands.'
     }
   }
   if (outcome.status === 'locked') {
     return {
       replyText:
-        'Pairing code invalidated after too many failed attempts. Generate a new 6-digit code in Pelago Desktop.'
+        locale === 'zh'
+          ? '连续输错次数过多，配对码已失效。请在 Pelago 桌面端重新生成 6 位配对码。'
+          : locale === 'zh-Hant'
+            ? '連續輸錯次數過多，配對碼已失效。請在 Pelago 桌面端重新產生 6 位配對碼。'
+            : 'Pairing code invalidated after too many failed attempts. Generate a new 6-digit code in Pelago Desktop.'
     }
   }
   if (outcome.status === 'expired' || outcome.status === 'no_active_code') {
     return {
       replyText:
-        'No active pairing code found or code expired. Click "Generate 6-digit code" in Pelago Desktop.'
+        locale === 'zh'
+          ? '未找到有效配对码或配对码已过期，请在 Pelago 桌面端点击「生成 6 位配对码」。'
+          : locale === 'zh-Hant'
+            ? '未找到有效配對碼或配對碼已過期，請在 Pelago 桌面端點擊「產生 6 位配對碼」。'
+            : 'No active pairing code found or code expired. Click "Generate 6-digit code" in Pelago Desktop.'
     }
   }
   if (outcome.status === 'invalid_sender' || outcome.status === 'group_rejected') {
-    return { replyText: 'Pairing is only allowed in a 1-on-1 direct message with the bot.' }
+    return {
+      replyText:
+        locale === 'zh'
+          ? '仅支持在机器人 1 对 1 私聊中进行配对。'
+          : locale === 'zh-Hant'
+            ? '僅支援在機器人 1 對 1 私訊中進行配對。'
+            : 'Pairing is only allowed in a 1-on-1 direct message with the bot.'
+    }
   }
   return {
-    replyText: `Invalid pairing code (${outcome.attemptsRemaining} attempts remaining).`
+    replyText:
+      locale === 'zh'
+        ? `配对码无效（剩余 ${outcome.attemptsRemaining} 次机会）。`
+        : locale === 'zh-Hant'
+          ? `配對碼無效（剩餘 ${outcome.attemptsRemaining} 次機會）。`
+          : `Invalid pairing code (${outcome.attemptsRemaining} attempts remaining).`
   }
 }
 

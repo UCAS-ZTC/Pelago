@@ -240,6 +240,30 @@ export async function recordPostExecutionAudit(
   if (await recordVaultProxyPostAudit(commonAudit)) { return }
   if (await recordBrowserActionPostAudit(commonAudit)) { return }
 
+  if (call.name === 'code_task_start') {
+    const repo = readDirectArgStr(parsedArgs, 'repo') || 'repo'
+    const baseBranch = readDirectArgStr(parsedArgs, 'baseBranch') || undefined
+    const title = readDirectArgStr(parsedArgs, 'title') || undefined
+    await bridge.recordIrreversibleAudit({
+      sessionId: ctx.sessionId,
+      botId,
+      action: 'exec.shell',
+      targetId: `code_task_start:${repo}`.slice(0, 120),
+      summary: `Started isolated coding task in "${repo}"`,
+      details: {
+        tool: 'code_task_start',
+        repo,
+        ...(baseBranch ? { baseBranch } : {}),
+        ...(title ? { title } : {}),
+        isError: outcome.isError,
+        ...(outcome.interrupted ? { interrupted: true } : {})
+      },
+      approvedProposalId: pre.approvedProposalId,
+      extraSecrets: ctx.secrets
+    })
+    return
+  }
+
   if (call.name === 'im_send_file') {
     const fileBase = basename(readDirectArgStr(parsedArgs, 'path')) || 'file'
     await bridge.recordIrreversibleAudit({

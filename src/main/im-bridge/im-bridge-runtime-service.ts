@@ -24,6 +24,7 @@ import {
   type TelegramConfigUpdateInput
 } from './im-bridge-config-store'
 import { runImBridgeChannelDiagnostic } from './im-bridge-diagnostics-runner'
+import { registerImBridgeSpeechSettingsStore } from './im-bridge-local-stt'
 import { imBridgeStoreFile, type ImBridgeDbRemote } from './im-bridge-sqlite-ops'
 import { ImBridgeEventPush } from './im-bridge-event-push'
 import {
@@ -67,6 +68,11 @@ export class ImBridgeRuntimeService {
     this.configStore = options?.configStore ?? createImBridgeConfigStore()
     this.durableDb = options?.db
     this.pairing = new ImBridgePairingStore(this.configStore)
+    if (!options?.configStore) {
+      registerImBridgeSpeechSettingsStore({
+        getSettings: () => this.runtime().requireStore().getSettings()
+      })
+    }
 
     const collectSecrets = () => collectMergedImSecrets(this.configStore)
     const persistState = !options?.configStore
@@ -266,7 +272,11 @@ export class ImBridgeRuntimeService {
   diagnose = (channel: ImBridgeChannelId): Promise<ImChannelDiagnosticReport> => {
     this.assertAlive()
     return runImBridgeChannelDiagnostic(
-      { configStore: this.configStore, getLocale: () => resolveRuntimeDigestLocale(this.runtime()) },
+      {
+        configStore: this.configStore,
+        getLocale: () => resolveRuntimeDigestLocale(this.runtime()),
+        onTelegramCommandSync: (sync) => this.transports.recordTelegramCommandSync(sync)
+      },
       channel
     )
   }

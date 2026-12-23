@@ -214,17 +214,28 @@ describe('P3-3 Bidirectional IM Attachments & Media Security', () => {
     })
     expect(denied.ok).toBe(false)
 
-    const prepared = await prepareImOutboundFile({
+    const blockedSecretReport = await prepareImOutboundFile({
       rawPath: 'summary.md',
+      cwd: dir,
+      allowedRoots: [dir],
+      secrets: [secretVal]
+    })
+    expect(blockedSecretReport.ok).toBe(false)
+    if (!blockedSecretReport.ok) {
+      expect(blockedSecretReport.blockedCategory).toBe('vault_secret')
+    }
+
+    const cleanReportPath = path.join(dir, 'clean-summary.json')
+    writeFileSync(cleanReportPath, JSON.stringify({ status: 'OK', revenue: 42 }), 'utf8')
+    const prepared = await prepareImOutboundFile({
+      rawPath: 'clean-summary.json',
       cwd: dir,
       allowedRoots: [dir],
       secrets: [secretVal]
     })
     expect(prepared.ok).toBe(true)
     if (prepared.ok) {
-      const text = Buffer.from(prepared.bytes).toString('utf8')
-      expect(text).not.toContain(secretVal)
-      expect(text).toContain('Result: OK')
+      expect(JSON.parse(Buffer.from(prepared.bytes).toString('utf8'))).toEqual({ status: 'OK', revenue: 42 })
     }
   })
 

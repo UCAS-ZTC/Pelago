@@ -79,14 +79,20 @@ export async function dispatchInboundImMessage(
   )
   if (effectiveMsg.unsupportedAttachment) {
     const hasForwardableContent = effectiveMsg.text.trim().length > 0 || hasSupportedAttachments
+    const explicitLocale = deps.getLocale?.()
+    const localizedNotice = explicitLocale
+      ? hasForwardableContent
+        ? imCopy(explicitLocale).captionAttachmentIgnoredNotice
+        : imCopy(explicitLocale).unsupportedAttachmentNotice
+      : hasForwardableContent
+        ? IM_CAPTION_ATTACHMENT_IGNORED_NOTICE
+        : IM_UNSUPPORTED_ATTACHMENT_NOTICE
     await deps.transports
       .sendTextOrMarkdown({
         channel: effectiveMsg.channel,
         dmChatId: chCfg.pairedOwner.dmChatId,
         replyToMessageId: effectiveMsg.messageId,
-        text: hasForwardableContent
-          ? IM_CAPTION_ATTACHMENT_IGNORED_NOTICE
-          : IM_UNSUPPORTED_ATTACHMENT_NOTICE
+        text: localizedNotice
       })
       .catch(() => undefined)
     if (!hasForwardableContent) {

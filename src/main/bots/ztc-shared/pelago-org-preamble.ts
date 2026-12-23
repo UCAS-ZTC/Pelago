@@ -170,7 +170,10 @@ export async function buildPelagoOrgRosterSection(input: {
       if (out.length > 0) {
         out.push('')
       }
-      out.push('### Code Delivery Workflow', buildIsolatedCodeChangesHint())
+      out.push(
+        '### Code Delivery Workflow',
+        buildIsolatedCodeChangesHint((input.sessionAgent ?? self.agent) === 'pelago-direct')
+      )
     }
     return out.length > 0 ? out.join('\n') : null
   }

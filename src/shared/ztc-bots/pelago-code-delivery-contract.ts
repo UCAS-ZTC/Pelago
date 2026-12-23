@@ -35,6 +35,10 @@ export type PelagoCodeDeliverySummary = {
   files: PelagoCodeDeliveryFileStat[]
   checks: PelagoCodeDeliveryCheck[]
   dispatchId?: string
+  mergedIntoBranch?: string
+  mergedAt?: string
+  mergedCommitSha?: string
+  worktreeRemoved?: boolean
   collectedAt: string
 }
 
@@ -141,6 +145,10 @@ export function parsePelagoCodeDeliverySummary(raw: unknown): PelagoCodeDelivery
   const baseCommit = boundedStr(obj.baseCommit, 128)
   const headCommit = boundedStr(obj.headCommit, 128)
   const dispatchId = boundedStr(obj.dispatchId, 128)
+  const mergedIntoBranch = boundedStr(obj.mergedIntoBranch, 256)
+  const mergedAt = boundedStr(obj.mergedAt, 64)
+  const mergedCommitSha = boundedStr(obj.mergedCommitSha, 128)
+  const worktreeRemoved = obj.worktreeRemoved === true
 
   return {
     worktreeId,
@@ -157,6 +165,10 @@ export function parsePelagoCodeDeliverySummary(raw: unknown): PelagoCodeDelivery
     files,
     checks,
     ...(dispatchId ? { dispatchId } : {}),
+    ...(mergedIntoBranch ? { mergedIntoBranch } : {}),
+    ...(mergedAt ? { mergedAt } : {}),
+    ...(mergedCommitSha ? { mergedCommitSha } : {}),
+    ...(worktreeRemoved ? { worktreeRemoved: true } : {}),
     collectedAt
   }
 }

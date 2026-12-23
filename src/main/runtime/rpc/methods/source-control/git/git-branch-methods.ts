@@ -11,6 +11,7 @@ import {
   executeLocalBranchMerge,
   previewLocalBranchMerge
 } from '../../../../../git/branches/local-branch-merge'
+import { syncDelegationsAfterLocalWorktreeLifecycle } from '../../../../../bots/pelago-org/pelago-code-delivery-merge-sync'
 import type { OrcaRuntimeService } from '../../../../orca-runtime'
 import { localDesktopOwnerOnly } from '../../bots-caller-gates'
 import { defineMethod, InvalidArgumentError } from '../../../core'
@@ -83,12 +84,23 @@ export const GIT_BRANCH_METHODS = [
         'Merging isolated branches into the main branch requires direct human owner confirmation in Engineering Mode.'
       )
       const target = await resolveLocalMergeWorktreeContext(context.runtime, params.worktree)
-      return executeLocalBranchMerge({
+      const res = await executeLocalBranchMerge({
         ...target,
         targetBranch: params.targetBranch,
         strategy: params.strategy,
-        commitMessage: params.commitMessage
+        commitMessage: params.commitMessage,
+        keepTargetCheckedOut: params.keepTargetCheckedOut
       })
+      if (res.ok && res.merged) {
+        await syncDelegationsAfterLocalWorktreeLifecycle(context.runtime, {
+          kind: 'merged',
+          worktreeId: target.worktreeId,
+          sourceBranch: res.sourceBranch,
+          targetBranch: res.targetBranch,
+          mergedCommitSha: res.mergedCommitSha
+        }).catch(() => undefined)
+      }
+      return res
     }
   })
 ]

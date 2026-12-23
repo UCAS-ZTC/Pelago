@@ -29,11 +29,31 @@ import {
 import {
   assertTelegramCallbackData,
   formatTelegramHtmlChunks,
+  splitTelegramText,
   TELEGRAM_MAX_MESSAGE_CHARS
 } from './telegram-html-format'
 
 const REST_TIMEOUT_MS = 20_000
 const textEncoder = new TextEncoder()
+
+function isTelegramHtmlParseError(err: unknown): boolean {
+  return (
+    err instanceof TelegramApiError &&
+    err.statusCode === 400 &&
+    /can't parse entities|unsupported start tag|unexpected end tag|find end of the entity|parse entities/i.test(
+      err.message
+    )
+  )
+}
+
+function stripTelegramHtmlTags(html: string): string {
+  return html
+    .replace(/<\/?(?:b|i|u|s|em|strong|blockquote|tg-spoiler|code|pre|a(?:\s+[^>]*)?)>/gi, '')
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .replaceAll('&quot;', '"')
+    .replaceAll('&amp;', '&')
+}
 
 export class TelegramBotRpcTransport {
   private readonly botToken: string
@@ -184,12 +204,18 @@ export class TelegramBotRpcTransport {
           : {}),
         ...(inlineKeyboard ? { reply_markup: { inline_keyboard: inlineKeyboard } } : {})
       }
-      const sent: TelegramMessage = await this.callMethod(
-        'sendMessage',
-        TelegramMessageSchema,
-        payload,
-        { signal: options?.signal }
-      )
+      let sent: TelegramMessage
+      try {
+        sent = await this.callMethod('sendMessage', TelegramMessageSchema, payload, { signal: options?.signal })
+      } catch (err) {
+        if (!isTelegramHtmlParseError(err)) { throw err }
+        const plainChunks = splitTelegramText(stripTelegramHtmlTags(htmlChunks[i]!), TELEGRAM_MAX_MESSAGE_CHARS)
+        const plainText = plainChunks[0] || (htmlChunks.length === 1 ? sliceAtCodeUnitLimit(text.trim(), TELEGRAM_MAX_MESSAGE_CHARS) : '')
+        if (!plainText) { continue }
+        const plainPayload: Record<string, unknown> = { ...payload, text: plainText }
+        delete plainPayload.parse_mode
+        sent = await this.callMethod('sendMessage', TelegramMessageSchema, plainPayload, { signal: options?.signal })
+      }
       messageIds.push(sent.message_id)
     }
     return { messageId: messageIds.at(-1) ?? 0, messageIds }
@@ -205,44 +231,39 @@ export class TelegramBotRpcTransport {
       signal?: AbortSignal
     }
   ): Promise<void> {
-    const htmlChunks = formatTelegramHtmlChunks(text, {
-      markdown: options?.markdown,
-      maxHtmlChars: TELEGRAM_MAX_MESSAGE_CHARS - 20
-    })
-    if (htmlChunks.length === 0) {
-      throw new Error('Telegram edited message text cannot be empty.')
-    }
+    const htmlChunks = formatTelegramHtmlChunks(text, { markdown: options?.markdown, maxHtmlChars: TELEGRAM_MAX_MESSAGE_CHARS - 20 })
+    if (htmlChunks.length === 0) { throw new Error('Telegram edited message text cannot be empty.') }
     const html = htmlChunks.length > 1 ? `${htmlChunks[0]!}\n…(truncated)` : htmlChunks[0]!
     const replyMarkup = options?.buttons
       ? {
           inline_keyboard: options.buttons.map((row) =>
-            row.map((btn) => ({
-              text: sliceAtCodeUnitLimit(btn.text, 64),
-              callback_data: assertTelegramCallbackData(btn.callback_data)
-            }))
+            row.map((btn) => ({ text: sliceAtCodeUnitLimit(btn.text, 64), callback_data: assertTelegramCallbackData(btn.callback_data) }))
           )
         }
       : { inline_keyboard: [] }
+    const basePayload = {
+      chat_id: chatId,
+      message_id: messageId,
+      link_preview_options: { is_disabled: true },
+      reply_markup: replyMarkup
+    }
     try {
       await this.callMethod(
         'editMessageText',
         z.unknown(),
-        {
-          chat_id: chatId,
-          message_id: messageId,
-          text: html,
-          parse_mode: 'HTML',
-          link_preview_options: { is_disabled: true },
-          reply_markup: replyMarkup
-        },
+        { ...basePayload, text: html, parse_mode: 'HTML' },
         { signal: options?.signal }
       )
     } catch (err) {
-      if (
-        err instanceof TelegramApiError &&
-        err.statusCode === 400 &&
-        /not modified/i.test(err.message)
-      ) {
+      if (err instanceof TelegramApiError && err.statusCode === 400 && /not modified/i.test(err.message)) {
+        return
+      }
+      if (isTelegramHtmlParseError(err)) {
+        const plain = sliceAtCodeUnitLimit(stripTelegramHtmlTags(html) || text.trim(), TELEGRAM_MAX_MESSAGE_CHARS)
+        await this.callMethod('editMessageText', z.unknown(), { ...basePayload, text: plain }, { signal: options?.signal }).catch((retryErr) => {
+          if (retryErr instanceof TelegramApiError && retryErr.statusCode === 400 && /not modified/i.test(retryErr.message)) { return }
+          throw retryErr
+        })
         return
       }
       throw err

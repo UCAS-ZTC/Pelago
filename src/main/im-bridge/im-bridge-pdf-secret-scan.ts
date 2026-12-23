@@ -1,4 +1,4 @@
-// Token-level PDF decompression secret scanner (comment/name-escape aware, stacked filters, fail-closed).
+// Token-level PDF decompression secret scanner (comment/name-escape aware, PNG/TIFF predictors, XMP, fail-closed).
 import { inflateRawSync, inflateSync } from 'node:zlib'
 import {
   buildVaultScanMatcher,
@@ -7,6 +7,13 @@ import {
   type OutboundSecretScanResult,
   type VaultScanMatcher
 } from './im-bridge-outbound-secret-scan'
+import {
+  decodePdfNames,
+  extractPdfPredictorParams,
+  scanPdfXmlMetadataText,
+  stripPdfCommentsOutsideStrings,
+  unfilterPdfPredictorStream
+} from './im-bridge-pdf-predictor'
 
 const MAX_PDF_STREAMS = 512
 const MAX_PDF_STREAM_UNCOMPRESSED_BYTES = 8 * 1024 * 1024
@@ -17,55 +24,9 @@ const SUPPORTED_FILTERS = new Set(['FlateDecode', 'Fl', 'ASCIIHexDecode', 'AHx']
 const PDF_WS_BYTES = new Set([0x00, 0x09, 0x0a, 0x0c, 0x0d, 0x20])
 const PDF_DELIM_BYTES = new Set([0x28, 0x29, 0x3c, 0x3e, 0x5b, 0x5d, 0x7b, 0x7d, 0x2f, 0x25])
 
-/** Unescapes ISO 32000-1 `#XX` hex sequences inside PDF `/Name` tokens before security checks. */
-function decodePdfNames(raw: string): string {
-  return raw.replace(/\/([^\p{Cc}\s()<>[\]{}/%]+)/gu, (_m, name: string) => {
-    const unescaped = name.replace(/#([0-9a-fA-F]{2})/g, (_h, hex: string) =>
-      String.fromCharCode(Number.parseInt(hex, 16))
-    )
-    return `/${unescaped}`
-  })
-}
-
 function hasPdfEncryptDict(rawLatin1: string): boolean {
   const normalized = decodePdfNames(stripPdfCommentsOutsideStrings(rawLatin1))
   return /\/Encrypt(?:\s+\d+\s+\d+\s+R|\s*<<)/.test(normalized)
-}
-
-function stripPdfCommentsOutsideStrings(raw: string): string {
-  let out = ''
-  let i = 0
-  let parenDepth = 0
-  while (i < raw.length) {
-    const ch = raw[i]!
-    if (parenDepth > 0) {
-      if (ch === '\\' && i + 1 < raw.length) {
-        out += ch + raw[i + 1]!
-        i += 2
-        continue
-      }
-      if (ch === '(') { parenDepth += 1 } else if (ch === ')') { parenDepth -= 1 }
-      out += ch
-      i += 1
-      continue
-    }
-    if (ch === '(') {
-      parenDepth = 1
-      out += ch
-      i += 1
-      continue
-    }
-    if (ch === '%') {
-      while (i < raw.length && raw[i] !== '\n' && raw[i] !== '\r') {
-        i += 1
-      }
-      out += ' '
-      continue
-    }
-    out += ch
-    i += 1
-  }
-  return out
 }
 
 /** Extracts PDF literal `(...)` and hex `<...>` string runs (comment-safe, continuation-safe, UTF-16BE-aware). */
@@ -141,8 +102,18 @@ function scanPdfChunk(chunk: Buffer, fileName: string, matcher: VaultScanMatcher
   if (matcher.matchBuffer(chunk)) {
     return secretHitResult(fileName, 'vault_secret')
   }
+  const hasUtf16Bom =
+    chunk.byteLength >= 2 &&
+    ((chunk[0] === 0xfe && chunk[1] === 0xff) || (chunk[0] === 0xff && chunk[1] === 0xfe))
+  if (hasUtf16Bom) {
+    const decodedUtf16 = decodeTextBuffer(chunk)
+    const utf16Hit = matcher.matchText(decodedUtf16) ?? scanPdfXmlMetadataText(decodedUtf16, matcher)
+    if (utf16Hit) {
+      return secretHitResult(fileName, utf16Hit)
+    }
+  }
   const latin1 = chunk.toString('latin1')
-  const rawHit = matcher.matchText(latin1)
+  const rawHit = matcher.matchText(latin1) ?? scanPdfXmlMetadataText(latin1, matcher)
   if (rawHit) {
     return secretHitResult(fileName, rawHit)
   }
@@ -155,20 +126,47 @@ function extractPrecedingPdfDict(buf: Buffer, streamPos: number): string | null 
   let end = streamPos - 1
   while (end >= 0 && PDF_WS_BYTES.has(buf[end]!)) { end -= 1 }
   if (end < 1 || buf[end] !== 0x3e || buf[end - 1] !== 0x3e) { return null }
-  let depth = 0
-  let cur = end
   const minScan = Math.max(0, end - 32_768)
-  while (cur >= minScan + 1) {
-    if (buf[cur] === 0x3e && buf[cur - 1] === 0x3e) { depth += 1; cur -= 2; continue }
-    if (buf[cur] === 0x3c && buf[cur - 1] === 0x3c) {
+  const windowStr = stripPdfCommentsOutsideStrings(buf.subarray(minScan, end + 1).toString('latin1'))
+  let cleanEnd = windowStr.length - 1
+  while (cleanEnd >= 0 && /\s/.test(windowStr[cleanEnd]!)) { cleanEnd -= 1 }
+  if (cleanEnd < 1 || windowStr[cleanEnd] !== '>' || windowStr[cleanEnd - 1] !== '>') { return null }
+  // Blank literal `(...)` strings forward so `<<`/`>>` inside string literals never corrupt dictionary nesting.
+  let masked = ''
+  let pDepth = 0
+  for (let i = 0; i <= cleanEnd; i += 1) {
+    const c = windowStr[i]!
+    if (pDepth > 0) {
+      if (c === '\\' && i + 1 <= cleanEnd) { masked += '  '; i += 1; continue }
+      if (c === '(') { pDepth += 1 } else if (c === ')') { pDepth -= 1 }
+      masked += ' '; continue
+    }
+    if (c === '(') { pDepth = 1; masked += ' '; continue }
+    masked += c
+  }
+  let depth = 0
+  let cur = cleanEnd
+  while (cur >= 1) {
+    if (masked[cur] === '>' && masked[cur - 1] === '>') { depth += 1; cur -= 2; continue }
+    if (masked[cur] === '<' && masked[cur - 1] === '<') {
       depth -= 1
       if (depth === 0) {
-        return decodePdfNames(stripPdfCommentsOutsideStrings(buf.subarray(cur - 1, end + 1).toString('latin1')))
+        return decodePdfNames(windowStr.slice(cur - 1, cleanEnd + 1))
       }
       cur -= 2
       continue
     }
     cur -= 1
+  }
+  return null
+}
+
+function hasIndirectPdfFilterOrDecodeParms(dict: string): 'Filter' | 'DecodeParms' | null {
+  if (/\/Filter\s*(?:\d+\s+\d+\s+R\b|\[[^\]]*\d+\s+\d+\s+R\b)/.test(dict)) {
+    return 'Filter'
+  }
+  if (/\/DecodeParms\s*(?:\d+\s+\d+\s+R\b|\[[^\]]*\d+\s+\d+\s+R\b)/.test(dict)) {
+    return 'DecodeParms'
   }
   return null
 }
@@ -252,10 +250,11 @@ export function scanPdfDocumentForSecrets(
       if (/\/EmbeddedFile\b/.test(dict)) {
         return { safe: false, category: 'unreadable_archive', reason: `Refusing to send "${fileName}": PDF contains an embedded file stream that cannot be verified.` }
       }
-      const predictorMatch = /\/Predictor\s+(\d+)/.exec(dict)
-      if (predictorMatch && Number.parseInt(predictorMatch[1]!, 10) > 1) {
-        return { safe: false, category: 'unreadable_archive', reason: `Refusing to send "${fileName}": PDF stream uses predictor encoding that cannot be verified secret-free.` }
+      const indirectKey = hasIndirectPdfFilterOrDecodeParms(dict)
+      if (indirectKey) {
+        return { safe: false, category: 'unreadable_archive', reason: `Refusing to send "${fileName}": PDF stream uses an indirect /${indirectKey} reference that cannot be verified.` }
       }
+      const predictorParams = extractPdfPredictorParams(dict)
       let dataEnd = directLen !== null && dataStart + directLen <= endPos ? dataStart + directLen : endPos
       if (directLen === null) {
         if (dataEnd > dataStart && buf[dataEnd - 1] === 0x0a) { dataEnd -= 1 }
@@ -269,9 +268,7 @@ export function scanPdfDocumentForSecrets(
         if (!plainHit.safe) { return plainHit }
         continue
       }
-      if (filters.length === 1 && PURE_IMAGE_FILTERS.has(filters[0]!)) {
-        continue
-      }
+      if (filters.length === 1 && PURE_IMAGE_FILTERS.has(filters[0]!)) { continue }
       if (filters.length > 2 || filters.some((f) => !SUPPORTED_FILTERS.has(f))) {
         return { safe: false, category: 'unreadable_archive', reason: `Refusing to send "${fileName}": PDF uses unsupported stream filter (${filters.join(', ')}).` }
       }
@@ -282,9 +279,7 @@ export function scanPdfDocumentForSecrets(
           decoded = Buffer.from(hex.length % 2 === 1 ? `${hex}0` : hex, 'hex')
         } else {
           const maxOut = Math.min(MAX_PDF_STREAM_UNCOMPRESSED_BYTES, MAX_PDF_TOTAL_UNCOMPRESSED_BYTES - totalDecompressed)
-          if (maxOut <= 0) {
-            return { safe: false, category: 'unreadable_archive', reason: `Refusing to send "${fileName}": PDF decompressed content exceeds safe budget.` }
-          }
+          if (maxOut <= 0) { return { safe: false, category: 'unreadable_archive', reason: `Refusing to send "${fileName}": PDF decompressed content exceeds safe budget.` } }
           const inLen = Math.max(1, decoded.byteLength)
           try { decoded = inflateSync(decoded, { maxOutputLength: maxOut }) } catch {
             try { decoded = inflateRawSync(decoded, { maxOutputLength: maxOut }) } catch {
@@ -300,6 +295,13 @@ export function scanPdfDocumentForSecrets(
             return { safe: false, category: 'unreadable_archive', reason: `Refusing to send "${fileName}": suspicious PDF compression ratio (possible stream bomb).` }
           }
         }
+      }
+      if (predictorParams) {
+        const unfiltered = unfilterPdfPredictorStream(decoded, predictorParams, MAX_PDF_STREAM_UNCOMPRESSED_BYTES)
+        if (!unfiltered.ok) {
+          return { safe: false, category: 'unreadable_archive', reason: `Refusing to send "${fileName}": PDF stream predictor decoding failed (${unfiltered.reason}).` }
+        }
+        decoded = unfiltered.data
       }
       if (hasPdfEncryptDict(decoded.toString('latin1'))) {
         return { safe: false, category: 'encrypted_document', reason: `Refusing to send "${fileName}": encrypted PDF trailer detected.` }

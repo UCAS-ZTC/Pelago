@@ -388,7 +388,12 @@ describe('R3-1 Home Ask Chief, Briefing Actions & Local Branch Merge UI', () => 
       expect(mocks.callRuntimeRpc).toHaveBeenCalledWith(
         { kind: 'local' },
         'git.mergeLocalBranch',
-        { worktree: 'id:wt-feat', targetBranch: 'main', strategy: 'merge' }
+        {
+          worktree: 'id:wt-feat',
+          targetBranch: 'main',
+          strategy: 'merge',
+          keepTargetCheckedOut: true
+        }
       )
       expect(mocks.removeWorktree).toHaveBeenCalledWith(
         { id: 'wt-feat', executionHostId: LOCAL_EXECUTION_HOST_ID },
@@ -400,5 +405,41 @@ describe('R3-1 Home Ask Chief, Briefing Actions & Local Branch Merge UI', () => 
       )
       expect(mocks.toastSuccess).toHaveBeenCalled()
     })
+
+    // Non-main default target branch label & detached HEAD disabled state
+    mocks.storeState.worktreesByRepo = {
+      'repo-1': [
+        {
+          id: 'wt-main',
+          repoId: 'repo-1',
+          branch: 'develop',
+          isMainWorktree: true,
+          hostId: LOCAL_EXECUTION_HOST_ID
+        },
+        {
+          id: 'wt-feat-dev',
+          repoId: 'repo-1',
+          branch: 'feat/dev-fix',
+          isMainWorktree: false,
+          hostId: LOCAL_EXECUTION_HOST_ID
+        },
+        {
+          id: 'wt-detached',
+          repoId: 'repo-1',
+          branch: '',
+          isMainWorktree: false,
+          hostId: LOCAL_EXECUTION_HOST_ID
+        }
+      ]
+    }
+    rerender(<PelagoLocalBranchMergeButton worktreeId="wt-feat-dev" />)
+    expect(screen.getByRole('button', { name: /Merge into develop/i })).toBeTruthy()
+
+    rerender(<PelagoLocalBranchMergeButton worktreeId="wt-detached" />)
+    const detachedBtn = document.querySelector(
+      '[data-pelago-local-merge-btn="wt-detached"]'
+    ) as HTMLButtonElement
+    expect(detachedBtn).toBeTruthy()
+    expect(detachedBtn.disabled).toBe(true)
   })
 })

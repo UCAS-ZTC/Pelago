@@ -26,6 +26,7 @@ async function sendBotGroupPost({
   threadId,
   text,
   images,
+  clarificationSourceOpId,
   setSending,
   onSent,
   onError
@@ -34,6 +35,7 @@ async function sendBotGroupPost({
   threadId: string | undefined
   text: string
   images: readonly string[]
+  clarificationSourceOpId?: string
   setSending: (sending: boolean) => void
   onSent: (message: BotGroupMessage) => void
   onError: (error: string | null) => void
@@ -46,6 +48,7 @@ async function sendBotGroupPost({
       revision: group.revision,
       messageId: createBrowserUuid(),
       text,
+      ...(clarificationSourceOpId ? { clarificationSourceOpId } : {}),
       ...(images.length > 0 ? { images } : {})
     })
     onSent(message)
@@ -64,6 +67,8 @@ export function useBotGroupComposerTransport({
   threadId,
   group,
   chosen,
+  getClarificationSourceOpId,
+  onClarificationConsumed,
   onSent,
   onError
 }: {
@@ -71,6 +76,8 @@ export function useBotGroupComposerTransport({
   threadId: string | undefined
   group: BotGroup | undefined
   chosen: BotGroupSession | undefined
+  getClarificationSourceOpId?: (text: string) => string | undefined
+  onClarificationConsumed?: () => void
   onSent: (message: BotGroupMessage) => void
   onError: (error: string | null) => void
 }): NativeChatStructuredComposerTransport {
@@ -115,15 +122,21 @@ export function useBotGroupComposerTransport({
         onError(hostTooOldNotice)
         return false
       }
-      return sendBotGroupPost({
+      const clarificationSourceOpId = getClarificationSourceOpId?.(text)
+      const ok = await sendBotGroupPost({
         group,
         threadId,
         text,
         images: attachments.map(({ path }) => path),
+        clarificationSourceOpId,
         setSending,
         onSent,
         onError
       })
+      if (ok) {
+        onClarificationConsumed?.()
+      }
+      return ok
     },
     dispatchCommand: async (text) =>
       text.startsWith('/')

@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
   updateFeishu: vi.fn(),
   diagnoseChannel: vi.fn(),
   updateVoice: vi.fn(),
+  openSettingsTarget: vi.fn(),
+  openSettingsPage: vi.fn(),
   openAppHttpLinkFromAnchor: vi.fn((e: { preventDefault?: () => void }) => e.preventDefault?.())
 }))
 
@@ -29,7 +31,16 @@ vi.mock('@/lib/bots-changed-window-event', () => ({
   onBotsChanged: () => () => {}
 }))
 vi.mock('@/lib/browser/navigation/app-http-link-open', () => ({
-  openAppHttpLinkFromAnchor: (...args: unknown[]) => mocks.openAppHttpLinkFromAnchor(...(args as [{ preventDefault?: () => void }]))
+  openAppHttpLinkFromAnchor: (...args: unknown[]) => mocks.openAppHttpLinkFromAnchor(...(args as [{ preventDefault?: () => void }])),
+  registerAppHttpLinkStateAccessor: vi.fn()
+}))
+vi.mock('@/store', () => ({
+  useAppStore: {
+    getState: () => ({
+      openSettingsTarget: mocks.openSettingsTarget,
+      openSettingsPage: mocks.openSettingsPage
+    })
+  }
 }))
 vi.mock('./pelago-im-bridge-client', () => ({
   fetchImBridgeSnapshot: (...args: unknown[]) => mocks.fetchSnapshot(...args),

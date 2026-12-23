@@ -99,6 +99,60 @@ export async function probeFeishuBridgeDiagnostics(args: {
     checks.push({ id: 'bot_capability', status: 'skipped', label: copy.checkBotCapability })
   }
 
+  const scopesList = FEISHU_REQUIRED_SCOPES.join(', ')
+  if (tokenOk) {
+    if (typeof args.rest.probeImChatList === 'function') {
+      try {
+        await args.rest.probeImChatList(args.signal)
+        checks.push({
+          id: 'im_scopes',
+          status: args.pairedOwner ? 'pass' : 'warn',
+          label: copy.checkImScopes,
+          detail: args.pairedOwner
+            ? copy.feishuImScopesPass(scopesList)
+            : copy.feishuImScopesUnpairedWarn(scopesList),
+          actionUrl: consoleUrl
+        })
+      } catch (err) {
+        const missing = err instanceof FeishuApiError ? [...err.missingScopes] : []
+        const requiredScopeSet = new Set<string>(FEISHU_REQUIRED_SCOPES)
+        const missingRequired = missing.filter((s) => requiredScopeSet.has(s))
+        const isScopeErr = err instanceof FeishuApiError && err.category === 'missing_scope'
+        // Only treat missing scopes in FEISHU_REQUIRED_SCOPES (or unspecified missing_scope) as hard fail;
+        // optional group-list scopes (`im:chat` / `im:chat:readonly`) downgrade to warn so 1:1 DM bots stay green.
+        const isRequiredScopeFail =
+          isScopeErr && (missing.length === 0 || missingRequired.length > 0)
+        if (isRequiredScopeFail) {
+          for (const s of missingRequired.length > 0 ? missingRequired : missing) {
+            missingSet.add(s)
+          }
+        }
+        checks.push({
+          id: 'im_scopes',
+          status: isRequiredScopeFail ? 'fail' : 'warn',
+          label: copy.checkImScopes,
+          detail: isRequiredScopeFail
+            ? redact(err instanceof Error ? err.message : String(err))
+            : args.pairedOwner
+              ? copy.feishuImScopesPass(scopesList)
+              : copy.feishuImScopesUnpairedWarn(scopesList),
+          ...(isRequiredScopeFail && missing.length > 0 ? { missingScopes: missing } : {}),
+          actionUrl: (err instanceof FeishuApiError && err.permissionUrl) || consoleUrl
+        })
+      }
+    } else {
+      checks.push({
+        id: 'im_scopes',
+        status: 'warn',
+        label: copy.checkImScopes,
+        detail: copy.feishuImScopesUnpairedWarn(scopesList),
+        actionUrl: consoleUrl
+      })
+    }
+  } else {
+    checks.push({ id: 'im_scopes', status: 'skipped', label: copy.checkImScopes })
+  }
+
   if (tokenOk) {
     const ctrl = new AbortController()
     const onAbort = () => ctrl.abort(args.signal?.reason)
@@ -144,7 +198,6 @@ export async function probeFeishuBridgeDiagnostics(args: {
     checks.push({ id: 'ws_long_connection', status: 'skipped', label: copy.checkWsConnection })
   }
 
-  const scopesList = FEISHU_REQUIRED_SCOPES.join(', ')
   checks.push({
     id: 'owner_pairing',
     status: args.pairedOwner ? 'pass' : 'warn',

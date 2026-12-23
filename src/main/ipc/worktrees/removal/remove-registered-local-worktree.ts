@@ -12,6 +12,7 @@ import type { ExecutionHostId } from '../../../../shared/execution-host/executio
 import type { RemoveWorktreeResult } from '../../../../shared/worktree/create-types'
 import type { GitPushTarget, GitWorktreeInfo } from '../../../../shared/worktree/types'
 import type { LocalProjectWorktreeGitOptions } from '../../../workspaces/execution-host/project-runtime-git-options'
+import { syncDelegationsAfterLocalWorktreeLifecycle } from '../../../bots/pelago-org/pelago-code-delivery-merge-sync'
 import {
   removeMissingWorktreeRegistration,
   removeWorktree
@@ -264,6 +265,10 @@ export async function removeRegisteredLocalWorktree(
           removedPushTarget
         )
         await purgeRemoved(true)
+        await syncDelegationsAfterLocalWorktreeLifecycle(context.runtime, {
+          kind: 'removed',
+          worktreeId: args.worktreeId
+        }).catch(() => undefined)
       }
       // Omit preservedBranch when skipPurge skipped saving its cleanup target so force-delete is not offered.
       return worktreeRemovalOutcome(removalResult, skipPurge)

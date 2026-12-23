@@ -38,6 +38,7 @@ export const PELAGO_GOVERNANCE_ACTIONS = [
   'pipeline.toggle',
   'pipeline.delete',
   'pipeline.gate_approval',
+  'im.outbound_file_blocked',
   ...PELAGO_EXECUTION_GOVERNANCE_ACTIONS
 ] as const
 export type PelagoGovernanceAction = (typeof PELAGO_GOVERNANCE_ACTIONS)[number]

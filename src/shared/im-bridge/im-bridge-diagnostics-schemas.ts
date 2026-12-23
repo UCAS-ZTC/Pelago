@@ -57,6 +57,7 @@ export const ImBridgeVoiceConfigSchema = lazyZodSchema(() =>
 )
 
 export type ImBridgeVoiceSourceKind =
+  | 'local-speech'
   | 'speech-provider'
   | 'openai-key'
   | 'model-routing-center'

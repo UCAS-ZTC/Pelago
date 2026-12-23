@@ -22,9 +22,11 @@ import {
   isPdfHeader
 } from './im-bridge-attachments'
 import {
+  buildVaultScanMatcher,
   scanImageOrBinaryForSecrets,
   scanOoxmlArchiveForSecrets,
   scanPdfDocumentForSecrets,
+  secretHitResult,
   type OutboundSecretBlockCategory
 } from './im-bridge-outbound-secret-scan'
 
@@ -126,7 +128,11 @@ export async function prepareImOutboundFile(input: {
       readonlyAllowedFiles: input.readonlyAllowedFiles
     })
   } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : String(err) }
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : String(err),
+      blockedCategory: 'policy_blocked'
+    }
   }
   const targetReal = resolved.targetPath
   const name = basename(targetReal)
@@ -138,18 +144,30 @@ export async function prepareImOutboundFile(input: {
     isSensitiveExternalPathSegment(name) ||
     hasSensitiveExternalRelativePath(relToRoot)
   ) {
-    return { ok: false, error: `Sending file "${name}" is blocked by security policy.` }
+    return {
+      ok: false,
+      error: `Sending file "${name}" is blocked by security policy.`,
+      blockedCategory: 'policy_blocked'
+    }
   }
   let rawBytes: Uint8Array
   try {
     rawBytes = await readRegularFileNoFollowPinned(targetReal, IM_MAX_DOCUMENT_BYTES)
   } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : String(err) }
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : String(err),
+      blockedCategory: 'policy_blocked'
+    }
   }
   const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp'])
   if (ext === '.pdf') {
     if (!isPdfHeader(rawBytes)) {
-      return { ok: false, error: `File "${name}" has .pdf extension but invalid PDF header.` }
+      return {
+        ok: false,
+        error: `File "${name}" has .pdf extension but invalid PDF header.`,
+        blockedCategory: 'policy_blocked'
+      }
     }
     const pdfScan = scanPdfDocumentForSecrets(rawBytes, name, input.secrets)
     if (!pdfScan.safe) {
@@ -184,16 +202,36 @@ export async function prepareImOutboundFile(input: {
   }
   if (IM_TEXT_DOCUMENT_EXTS.has(ext)) {
     if (hasExcessiveNullBytes(rawBytes)) {
-      return { ok: false, error: `Refusing to send "${name}": binary or UTF-16 payload is not allowed as UTF-8 text.` }
+      return {
+        ok: false,
+        error: `Refusing to send "${name}": binary or UTF-16 payload is not allowed as UTF-8 text.`,
+        blockedCategory: 'policy_blocked'
+      }
     }
-    const scrubbed = scrubVaultProxyText(Buffer.from(rawBytes).toString('utf8'), input.secrets)
-    const scrubbedBuf = Buffer.from(scrubbed, 'utf8')
+    const rawBuf = Buffer.from(rawBytes.buffer, rawBytes.byteOffset, rawBytes.byteLength)
+    const text = rawBuf.toString('utf8')
+    const matcher = buildVaultScanMatcher(input.secrets)
+    if (matcher.matchBuffer(rawBuf)) {
+      const hit = secretHitResult(name, 'vault_secret')
+      return { ok: false, error: hit.safe ? 'Blocked.' : hit.reason, blockedCategory: 'vault_secret' }
+    }
+    const textHit = matcher.matchText(text)
+    if (textHit) {
+      const hit = secretHitResult(name, textHit)
+      return { ok: false, error: hit.safe ? 'Blocked.' : hit.reason, blockedCategory: textHit }
+    }
+    // Never silently rewrite/corrupt valid JSON/YAML; safe files pass through untouched after full scan.
+    const safeCheck = scrubVaultProxyText(text, input.secrets)
+    if (safeCheck !== text) {
+      const hit = secretHitResult(name, 'vault_secret')
+      return { ok: false, error: hit.safe ? 'Blocked.' : hit.reason, blockedCategory: 'vault_secret' }
+    }
     return {
       ok: true,
       kind: 'file',
       fileName: name,
       mediaType: IM_MIME_BY_EXT[ext] ?? 'text/plain; charset=utf-8',
-      bytes: new Uint8Array(scrubbedBuf.buffer, scrubbedBuf.byteOffset, scrubbedBuf.byteLength),
+      bytes: rawBytes,
       realPath: targetReal
     }
   }

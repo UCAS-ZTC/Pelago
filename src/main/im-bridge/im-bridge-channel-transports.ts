@@ -81,6 +81,13 @@ export class ImBridgeChannelTransports {
     return { ...this.metrics[channel] }
   }
 
+  recordTelegramCommandSync(sync: { ok: boolean; count: number; error?: string }): void {
+    this.metrics.telegram.commandSync = sync.ok
+      ? { syncedCount: sync.count, syncedAt: Date.now() }
+      : { lastError: scrubImTransportError(sync.error ?? 'setMyCommands failed') }
+    this.deps.onStatusChanged('telegram', this.metrics.telegram.state)
+  }
+
   private activeClients(): ActiveImClients {
     return {
       feishuRest: this.feishuRest,
@@ -188,9 +195,9 @@ export class ImBridgeChannelTransports {
         onLateCardError: async ({ operatorOpenId, openMessageId, openChatId, errorMessage }) => {
           const rest = this.feishuRest
           const paired = await this.deps.getPairedOwner?.('feishu').catch(() => null)
-          if (!rest || !paired || !operatorOpenId || paired.ownerUserId !== operatorOpenId || (openChatId && openChatId !== paired.dmChatId)) {
-            return
-          }
+          if (!rest || !paired) { return }
+          const operatorMatches = operatorOpenId ? paired.ownerUserId === operatorOpenId : Boolean(openChatId && openChatId === paired.dmChatId)
+          if (!operatorMatches || (openChatId && openChatId !== paired.dmChatId)) { return }
           const text = `⚠️ ${scrubImTransportError(errorMessage)}`
           void (openMessageId
             ? rest.replyMessage(openMessageId, 'text', { text }).catch(() => rest.sendTextMessage(paired.dmChatId, text))
@@ -241,12 +248,7 @@ export class ImBridgeChannelTransports {
           }
           this.setStatus('telegram', st, err, username ? `@${username}` : cfg.botUsername)
         },
-        onCommandSync: (sync) => {
-          this.metrics.telegram.commandSync = sync.ok
-            ? { syncedCount: sync.count, syncedAt: Date.now() }
-            : { lastError: scrubImTransportError(sync.error ?? 'setMyCommands failed') }
-          this.deps.onStatusChanged('telegram', this.metrics.telegram.state)
-        },
+        onCommandSync: (sync) => this.recordTelegramCommandSync(sync),
         onMessage: async (raw) => {
           const msg = parseTelegramInboundMessage(raw)
           if (msg) {

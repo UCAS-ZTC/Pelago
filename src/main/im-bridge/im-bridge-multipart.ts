@@ -8,6 +8,18 @@ export type MultipartField =
 
 function sanitizeHeaderParam(raw: string): string {
   const cleaned = raw.replace(/[\r\n"\\]/g, '_').replace(/\p{Cc}+/gu, '_')
+  if (!cleaned) {
+    return 'file.bin'
+  }
+  if (cleaned.length <= 180) {
+    return cleaned
+  }
+  const dotIdx = cleaned.lastIndexOf('.')
+  const ext = dotIdx > 0 ? cleaned.slice(dotIdx) : ''
+  if (ext.length >= 2 && ext.length <= 16 && /^\.[A-Za-z0-9_-]+$/.test(ext)) {
+    const stem = sliceAtCodeUnitLimit(cleaned.slice(0, dotIdx), 180 - ext.length)
+    return `${stem || 'file'}${ext}`
+  }
   return sliceAtCodeUnitLimit(cleaned, 180) || 'file.bin'
 }
 

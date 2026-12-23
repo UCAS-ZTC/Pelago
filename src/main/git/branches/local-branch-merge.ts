@@ -193,6 +193,7 @@ export async function executeLocalBranchMerge(input: {
   targetBranch?: string | null
   strategy?: LocalBranchMergeStrategy
   commitMessage?: string | null
+  keepTargetCheckedOut?: boolean
 }): Promise<LocalBranchMergeExecuteResult> {
   const lockKey = normalizedRepoLockKey(input.repoPath)
   return runKeyedSerializedOperation(repoMergeLocks, lockKey, () =>
@@ -232,9 +233,10 @@ export async function executeLocalBranchMerge(input: {
       const previousBranch = prevBranchRes.ok ? prevBranchRes.stdout.trim() : ''
       const previousHeadSha = prevShaRes.ok ? prevShaRes.stdout.trim() : ''
       let switchedCheckout = false
+      let mergeSucceeded = false
 
       const restoreCheckoutIfSwitched = async () => {
-        if (!switchedCheckout) {
+        if (!switchedCheckout || (mergeSucceeded && input.keepTargetCheckedOut === true)) {
           return
         }
         if (previousBranch) {
@@ -293,6 +295,7 @@ export async function executeLocalBranchMerge(input: {
           }
         }
 
+        mergeSucceeded = true
         const mergedHead = await runGitRaw(checkoutPath, ['rev-parse', 'HEAD'])
         return {
           ok: true,

@@ -1,5 +1,5 @@
 // Confined, symlink-safe shared file scanner for War Room workspaces and linked department deliverable zones.
-import { resolve } from 'node:path'
+import { join, posix, resolve } from 'node:path'
 import type { BotGroup, BotGroupSharedFileEntry } from '../../shared/bots/bot-group'
 import { isDescendantOrEqual } from '../filesystem/local-file-io/filesystem-path-containment'
 import { realpathAcrossWslDriveMount, windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
@@ -77,15 +77,29 @@ export async function resolveBotGroupFolderPath(
   }
 }
 
+const SPILL_SUBDIR = 'synthesis-notes'
+const MAX_DRAWER_SPILL_FILES = 15
+
 export type BotGroupSharedFilesResult = {
   files: BotGroupSharedFileEntry[]
   truncated: boolean
   folderExists: boolean
 }
 
+function sortFileEntries(entries: BotGroupSharedFileEntry[]): void {
+  entries.sort(
+    (left, right) =>
+      right.updatedAt - left.updatedAt ||
+      (left.zone ?? 'channel').localeCompare(right.zone ?? 'channel') ||
+      left.relativePath.localeCompare(right.relativePath)
+  )
+}
+
 /**
  * Lists non-sensitive, non-symlink files inside a War Room's canonical shared workspace folder
  * and (by default) its linked department shared deliverable zone(s), deduplicated by real path.
+ * Spilled `synthesis-notes/` transcripts are scanned in a separate bounded quota so they can never
+ * crowd out real channel or department deliverables.
  */
 export async function listBotGroupSharedFilesForGroup(
   runtime: BotGroupFilesRuntime,
@@ -106,9 +120,16 @@ export async function listBotGroupSharedFilesForGroup(
   )
   const includeFullPath = options?.includeFullPath === true
   const includeDept = options?.includeDepartmentDeliverables !== false
+  const callerExcludesSpills = (options?.excludeSubdirs ?? []).some(
+    (dir) => dir.trim().toLowerCase() === SPILL_SUBDIR
+  )
+  const primaryExcludes = callerExcludesSpills
+    ? options?.excludeSubdirs
+    : [...(options?.excludeSubdirs ?? []), SPILL_SUBDIR]
 
   const rootDir = await resolveBotGroupFolderPath(runtime, group)
-  const merged: ScannedZoneFile[] = []
+  const mergedPrimary: ScannedZoneFile[] = []
+  let spillScanned: ScannedZoneFile[] = []
   let truncated = false
 
   if (rootDir) {
@@ -116,11 +137,32 @@ export async function listBotGroupSharedFilesForGroup(
       sinceMs: options?.sinceMs,
       includeFullPath,
       zone: 'channel',
-      excludeSubdirs: options?.excludeSubdirs
+      excludeSubdirs: primaryExcludes
     })
-    merged.push(...channelRes.files)
+    mergedPrimary.push(...channelRes.files)
     if (channelRes.truncated) {
       truncated = true
+    }
+
+    if (!callerExcludesSpills) {
+      const spillDir = await resolveCanonicalDirectory(join(rootDir, SPILL_SUBDIR), rootDir)
+      if (spillDir && !sameCanonicalPath(spillDir, rootDir)) {
+        const spillRes = await scanConfinedDirectoryFiles(spillDir, {
+          sinceMs: options?.sinceMs,
+          includeFullPath,
+          zone: 'channel'
+        })
+        spillScanned = spillRes.files.map((item) => ({
+          ...item,
+          entry: {
+            ...item.entry,
+            relativePath: posix.join(SPILL_SUBDIR, item.entry.relativePath)
+          }
+        }))
+        if (spillRes.truncated) {
+          truncated = true
+        }
+      }
     }
   }
 
@@ -137,37 +179,50 @@ export async function listBotGroupSharedFilesForGroup(
       }
     )
     deptDirExists = deptRes.anyDirExists
-    merged.push(...deptRes.files)
+    mergedPrimary.push(...deptRes.files)
     if (deptRes.truncated) {
       truncated = true
     }
   }
 
-  if (!rootDir && !deptDirExists && merged.length === 0) {
+  if (!rootDir && !deptDirExists && mergedPrimary.length === 0 && spillScanned.length === 0) {
     return { files: [], truncated: false, folderExists: false }
   }
 
-  // Deduplicate by canonical real path (channel entry wins if a folder somehow overlaps).
+  // Deduplicate real deliverables by canonical real path first (channel entry wins on overlap).
   const seen = new Set<string>()
-  const deduped: BotGroupSharedFileEntry[] = []
-  for (const item of merged) {
+  const primaryDeduped: BotGroupSharedFileEntry[] = []
+  for (const item of mergedPrimary) {
     const key = canonicalPathKey(item.canonicalPath)
     if (seen.has(key)) {
       continue
     }
     seen.add(key)
-    deduped.push(item.entry)
+    primaryDeduped.push(item.entry)
   }
+  sortFileEntries(primaryDeduped)
 
-  deduped.sort(
-    (left, right) =>
-      right.updatedAt - left.updatedAt ||
-      (left.zone ?? 'channel').localeCompare(right.zone ?? 'channel') ||
-      left.relativePath.localeCompare(right.relativePath)
-  )
-  const overLimit = deduped.length > limit
+  const spillDeduped: BotGroupSharedFileEntry[] = []
+  for (const item of spillScanned) {
+    const key = canonicalPathKey(item.canonicalPath)
+    if (seen.has(key)) {
+      continue
+    }
+    seen.add(key)
+    spillDeduped.push(item.entry)
+  }
+  sortFileEntries(spillDeduped)
+
+  const primarySlice = primaryDeduped.slice(0, limit)
+  const spillQuota = Math.min(MAX_DRAWER_SPILL_FILES, Math.max(0, limit - primarySlice.length))
+  const spillSlice = spillDeduped.slice(0, spillQuota)
+  const overLimit =
+    primaryDeduped.length > primarySlice.length || spillDeduped.length > spillSlice.length
+
+  const finalFiles = [...primarySlice, ...spillSlice]
+  sortFileEntries(finalFiles)
   return {
-    files: deduped.slice(0, limit),
+    files: finalFiles,
     truncated: truncated || overLimit,
     folderExists: Boolean(rootDir || deptDirExists)
   }

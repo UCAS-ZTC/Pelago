@@ -8,9 +8,11 @@ import type { ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
 import type { PelagoDirectInteractionMode } from './pelago-direct-tool-definitions'
 import { PELAGO_DIRECT_PIPELINE_AND_MEMORY_TOOLS } from './pelago-direct-collab-tool-defs-ops'
 import {
+  isPelagoDirectDevAndArtifactToolName,
   PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOL_NAMES,
   PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOLS
 } from './pelago-direct-collab-tool-defs-dev'
+export { isPelagoDirectDevAndArtifactToolName }
 
 export const PELAGO_DIRECT_COLLAB_TOOL_NAMES = [
   'delegation_dispatch',
@@ -247,10 +249,11 @@ export const PELAGO_DIRECT_COLLAB_TOOLS: readonly ModelFabricIrTool[] = [
   ...PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOLS
 ]
 
-/** Selects role- and mode-scoped native collaboration tools for a bot-home Pelago Direct session. */
+/** Selects role- and mode-scoped native collaboration tools for a bot-home or workspace-bound persona session. */
 export function selectDirectCollabToolsForSession(input: {
   bot: Bot | null
   isBotHomeSession: boolean
+  hasBoundPersona?: boolean
   actsForOwner: boolean
   hasCollabServices: boolean
   policy?: PelagoGovernancePolicy
@@ -259,7 +262,6 @@ export function selectDirectCollabToolsForSession(input: {
 }): readonly ModelFabricIrTool[] {
   if (
     !input.hasCollabServices ||
-    !input.isBotHomeSession ||
     !input.actsForOwner ||
     !input.bot ||
     input.bot.paused ||
@@ -267,10 +269,19 @@ export function selectDirectCollabToolsForSession(input: {
   ) {
     return []
   }
+  const planOnly = input.interactionMode === 'plan'
+  if (!input.isBotHomeSession) {
+    // Workspace-bound SOP pipeline employee steps get the 4 native dev & evidence tools only (never org/hub mutations).
+    if (!input.hasBoundPersona) {
+      return []
+    }
+    return PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOLS.filter((tool) =>
+      planOnly ? READ_ONLY_COLLAB_TOOLS.has(tool.name as PelagoDirectCollabToolName) : true
+    )
+  }
   const policy = input.policy ?? 'balanced'
   const auth = effectiveBotAuthority(input.bot, policy)
   const canManageSubs = auth.manageSubordinates
-  const planOnly = input.interactionMode === 'plan'
 
   return PELAGO_DIRECT_COLLAB_TOOLS.filter((tool) => {
     const name = tool.name as PelagoDirectCollabToolName

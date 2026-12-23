@@ -50,14 +50,11 @@ type FeishuApiResult = {
 
 function parseApiResult(raw: string): FeishuApiResult {
   const rec = parseJsonRecord(raw)
-  if (!rec) {
-    return {}
-  }
+  if (!rec) { return {} }
   return {
     code: typeof rec.code === 'number' ? rec.code : undefined,
     msg: typeof rec.msg === 'string' ? rec.msg : undefined,
-    tenant_access_token:
-      typeof rec.tenant_access_token === 'string' ? rec.tenant_access_token : undefined,
+    tenant_access_token: typeof rec.tenant_access_token === 'string' ? rec.tenant_access_token : undefined,
     expire: typeof rec.expire === 'number' ? rec.expire : undefined,
     data: toJsonRecord(rec.data) ?? undefined
   }
@@ -93,17 +90,12 @@ export class FeishuRestClient {
   }
 
   private redactSecret(text: string): string {
-    let out = redactFeishuText(text, this.opts.appSecret)
-    if (this.cachedToken?.value) {
-      out = out.split(this.cachedToken.value).join('[REDACTED]')
-    }
-    return out
+    const out = redactFeishuText(text, this.opts.appSecret)
+    return this.cachedToken?.value ? out.split(this.cachedToken.value).join('[REDACTED]') : out
   }
 
   private invalidateTokenIfMatches(failedToken: string): void {
-    if (this.cachedToken && this.cachedToken.value === failedToken) {
-      this.cachedToken = null
-    }
+    if (this.cachedToken?.value === failedToken) { this.cachedToken = null }
   }
 
   async getTenantAccessToken(signal?: AbortSignal, failedToken?: string): Promise<string> {
@@ -222,6 +214,10 @@ export class FeishuRestClient {
 
   getBotInfo(signal?: AbortSignal): Promise<Record<string, unknown>> {
     return this.requestAuthed('GET', '/open-apis/bot/v3/info', undefined, signal)
+  }
+
+  probeImChatList(signal?: AbortSignal): Promise<Record<string, unknown>> {
+    return this.requestAuthed('GET', '/open-apis/im/v1/chats?page_size=1', undefined, signal)
   }
 
   async sendTextMessage(

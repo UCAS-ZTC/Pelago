@@ -221,18 +221,35 @@ export async function deliverImTextOrMarkdown(
   return res.messageId ? String(res.messageId) : null
 }
 
+function formatApprovalCardPlainTextFallback(card: ImRenderedCardPayload): string {
+  const parts = [`[${card.title}]`, card.markdown]
+  if (card.actions.length > 0) {
+    parts.push(`Actions: ${card.actions.map((a) => a.label).join(' / ')} (open Pelago Desktop or send /approvals)`)
+  }
+  if (card.footerNote) {
+    parts.push(card.footerNote)
+  }
+  return sliceAtCodeUnitLimit(parts.filter(Boolean).join('\n\n'), 3_800)
+}
+
 export async function deliverImApprovalCard(
   clients: ActiveImClients,
   input: { channel: ImBridgeChannelId; dmChatId: string; card: ImRenderedCardPayload }
 ): Promise<string | null> {
   if (input.channel === 'feishu') {
-    if (!clients.feishuRest) {
+    const rest = clients.feishuRest
+    if (!rest) {
       return null
     }
-    const res = await clients.feishuRest.sendInteractiveCard(
-      input.dmChatId,
-      renderFeishuApprovalCard(input.card)
-    )
+    let res: { messageId: string }
+    try {
+      res = await rest.sendInteractiveCard(input.dmChatId, renderFeishuApprovalCard(input.card))
+    } catch (err) {
+      if (!isFeishuCardFallbackAllowed(err)) {
+        throw err
+      }
+      res = await rest.sendTextMessage(input.dmChatId, formatApprovalCardPlainTextFallback(input.card))
+    }
     clients.markOutbound('feishu')
     return res.messageId || null
   }
@@ -258,13 +275,19 @@ export async function patchImApprovalCard(
   }
 ): Promise<void> {
   if (input.channel === 'feishu') {
-    if (!clients.feishuRest) {
+    const rest = clients.feishuRest
+    if (!rest) {
       return
     }
-    await clients.feishuRest.patchInteractiveCard(
-      input.messageId,
-      renderFeishuApprovalCard(input.card)
-    )
+    try {
+      await rest.patchInteractiveCard(input.messageId, renderFeishuApprovalCard(input.card))
+    } catch (err) {
+      if (!isFeishuCardFallbackAllowed(err)) {
+        throw err
+      }
+      // Original message may have fallen back to plain text; deliver concise update notice instead.
+      await rest.sendTextMessage(input.dmChatId, formatApprovalCardPlainTextFallback(input.card))
+    }
     clients.markOutbound('feishu')
     return
   }

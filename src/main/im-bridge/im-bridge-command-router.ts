@@ -117,7 +117,7 @@ export class ImBridgeCommandRouter {
       dmChatId: msg.chatId,
       isPrivateChat: msg.isPrivateChat
     })
-    return { handled: true, ...formatImPairingOutcome(outcome) }
+    return { handled: true, ...formatImPairingOutcome(outcome, this.deps.getLocale?.() ?? 'en') }
   }
 
   /** Executes zero-token owner slash commands; returns `null` when message is normal employee chat. */
@@ -133,7 +133,11 @@ export class ImBridgeCommandRouter {
     switch (cmd.name) {
       case 'help':
       case 'start':
-        result = { handled: true, markdown: true, replyText: formatImHelpText() }
+        result = {
+          handled: true,
+          markdown: true,
+          replyText: formatImHelpText(this.deps.getLocale?.() ?? 'en')
+        }
         break
       case 'status':
         result = await this.handleStatus(context)

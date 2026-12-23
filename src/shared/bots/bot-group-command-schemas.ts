@@ -46,6 +46,8 @@ export const BotGroupSend = lazyZodSchema(() =>
     threadId: Room.shape.threadId,
     messageId: z.string().uuid(),
     text: z.string().trim().max(100_000),
+    /** Optional active fan-out / clarification opId when owner replies to a specialist clarification checkpoint. */
+    clarificationSourceOpId: z.string().min(1).max(160).optional(),
     images: z
       .array(z.string().min(1).max(4096))
       .max(AGENT_SESSION_MESSAGE_IMAGE_MAX_COUNT, 'Group messages take up to 20 images.')
@@ -70,7 +72,7 @@ export const BotGroupRenameThread = lazyZodSchema(() =>
 export const BotGroupDelete = GroupId
 
 export const BotGroupListFiles = lazyZodSchema(() =>
-  GroupId.extend({
+  Room.extend({
     limit: z.number().int().min(1).max(200).optional()
   })
 )

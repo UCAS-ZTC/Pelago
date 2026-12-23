@@ -112,11 +112,35 @@ export function buildPinnedConvergenceContext(input: {
     const spillNote = formatSpillNote(spill, includeLocalPaths)
     let budgeted: string
     if (text.length > perSiblingBudget) {
-      const reserve = spillNote ? Math.min(280, spillNote.length + 48) : 48
-      const sliceLen = Math.max(200, perSiblingBudget - reserve)
-      budgeted = spillNote
-        ? `${text.slice(0, sliceLen)}… [truncated for synthesis budget; ${spillNote}]`
-        : `${text.slice(0, sliceLen)}… [truncated for synthesis budget]`
+      const fullMarker = spillNote
+        ? `\n… [middle omitted for synthesis budget; ${spillNote}] …\n`
+        : '\n… [middle omitted for synthesis budget] …\n'
+      const relOnlyNote = formatSpillNote(spill, includeLocalPaths, true)
+      const marker =
+        perSiblingBudget - fullMarker.length >= 200
+          ? fullMarker
+          : relOnlyNote &&
+              perSiblingBudget -
+                `\n… [middle omitted for synthesis budget; ${relOnlyNote}] …\n`.length >=
+                200
+            ? `\n… [middle omitted for synthesis budget; ${relOnlyNote}] …\n`
+            : '\n… [middle omitted for synthesis budget] …\n'
+      const available = Math.max(0, perSiblingBudget - marker.length)
+      let headLen = Math.floor(available * 0.6)
+      let tailLen = available - headLen
+      if (headLen > 0 && text.charCodeAt(headLen - 1) >= 0xd800 && text.charCodeAt(headLen - 1) <= 0xdbff) {
+        headLen -= 1
+      }
+      let tailStart = text.length - tailLen
+      if (
+        tailStart < text.length &&
+        text.charCodeAt(tailStart) >= 0xdc00 &&
+        text.charCodeAt(tailStart) <= 0xdfff
+      ) {
+        tailStart += 1
+      }
+      const candidate = `${text.slice(0, headLen).trimEnd()}${marker}${text.slice(tailStart).trimStart()}`
+      budgeted = candidate.length < text.length ? candidate : text.slice(0, perSiblingBudget)
     } else {
       budgeted = text
     }
@@ -226,13 +250,14 @@ export function buildPinnedConvergenceContext(input: {
 
 function formatSpillNote(
   spill: SpillFilePointer | undefined,
-  includeLocalPaths: boolean
+  includeLocalPaths: boolean,
+  relOnly = false
 ): string | null {
   if (!spill || !includeLocalPaths) {
     return null
   }
   const rel = JSON.stringify(sanitizeFilePathForPrompt(spill.relativePath, 180))
-  if (spill.fullPath) {
+  if (!relOnly && spill.fullPath) {
     const abs = JSON.stringify(sanitizeFilePathForPrompt(spill.fullPath, 260))
     return `full lossless transcript saved at ${rel} (path=${abs}; use read_file if needed)`
   }

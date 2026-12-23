@@ -128,7 +128,8 @@ export const GitMergeLocalBranch = lazyZodSchema(() =>
   WorktreeSelector.extend({
     targetBranch: z.string().trim().min(1).max(200).optional(),
     strategy: z.enum(['merge', 'squash']).optional(),
-    commitMessage: z.string().trim().min(1).max(1_000).optional()
+    commitMessage: z.string().trim().min(1).max(1_000).optional(),
+    keepTargetCheckedOut: z.boolean().optional()
   })
 )
 

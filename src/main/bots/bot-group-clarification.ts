@@ -199,13 +199,15 @@ export function detectSpecialistClarificationRequest(
   return { needed: false }
 }
 
-/** Counts how many clarification rounds have already occurred along this parent chain / root request. */
+/** Counts how many automated clarification rounds have already occurred along this parent chain / root request. */
 export function resolveClarificationRound(
   parentMessage: BotGroupMessage,
   rootRelated: readonly BotGroupMessage[]
 ): number {
   const chainRound = parentMessage.clarificationRound ?? 0
-  const wakeCount = rootRelated.filter((entry) => entry.clarificationWake === true).length
+  const wakeCount = rootRelated.filter(
+    (entry) => entry.clarificationWake === true && entry.author.kind === 'bot'
+  ).length
   return Math.max(chainRound, wakeCount)
 }
 

@@ -40,11 +40,13 @@ export function PelagoLocalBranchMergeDialog({
   open,
   worktreeId,
   repoId,
+  defaultTargetBranch,
   onOpenChange
 }: {
   open: boolean
   worktreeId: string
   repoId?: string
+  defaultTargetBranch?: string
   onOpenChange: (open: boolean) => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -122,7 +124,8 @@ export function PelagoLocalBranchMergeDialog({
         {
           worktree: `id:${worktreeId}`,
           targetBranch: preview.targetBranch,
-          strategy: 'merge'
+          strategy: 'merge',
+          keepTargetCheckedOut: cleanupAfterMerge
         }
       )
       if (!res.ok || !res.merged) {
@@ -146,9 +149,6 @@ export function PelagoLocalBranchMergeDialog({
       )
 
       const store = useAppStore.getState()
-      const mainWt = (repoId ? store.worktreesByRepo[repoId] : undefined)?.find(
-        (w) => w.isMainWorktree
-      )
       onOpenChange(false)
 
       if (cleanupAfterMerge) {
@@ -163,35 +163,24 @@ export function PelagoLocalBranchMergeDialog({
             )
           )
         }
-        if (repoId) {
-          await store
-            .fetchWorktrees(repoId, {
-              forceFresh: true,
-              executionHostId: LOCAL_EXECUTION_HOST_ID
-            })
-            .catch(() => undefined)
-        }
-        if (mainWt && useAppStore.getState().activeWorktreeId === null) {
-          await activateWorktreeFromSidebar(mainWt.id, LOCAL_EXECUTION_HOST_ID).catch(() => undefined)
-        }
-        if (mainWt?.path && typeof window.api?.git?.status === 'function') {
-          const freshMain = await window.api.git.status({ worktreePath: mainWt.path }).catch(() => null)
-          if (freshMain && !freshMain.readError) {
-            useAppStore.getState().setGitStatus(mainWt.id, freshMain)
-          }
-        }
-      } else if (repoId) {
+      }
+      if (repoId) {
         await store
-          .fetchWorktrees(repoId, {
-            forceFresh: true,
-            executionHostId: LOCAL_EXECUTION_HOST_ID
-          })
+          .fetchWorktrees(repoId, { forceFresh: true, executionHostId: LOCAL_EXECUTION_HOST_ID })
           .catch(() => undefined)
-        if (mainWt?.path && typeof window.api?.git?.status === 'function') {
-          const freshMain = await window.api.git.status({ worktreePath: mainWt.path }).catch(() => null)
-          if (freshMain && !freshMain.readError) {
-            useAppStore.getState().setGitStatus(mainWt.id, freshMain)
-          }
+      }
+      // Look up mainWt AFTER fresh fetchWorktrees so activeWorktreeId never drops into null on cold caches.
+      const freshState = useAppStore.getState()
+      const mainWt = (repoId ? freshState.worktreesByRepo[repoId] : undefined)?.find(
+        (w) => w.isMainWorktree
+      )
+      if (cleanupAfterMerge && mainWt && freshState.activeWorktreeId === null) {
+        await activateWorktreeFromSidebar(mainWt.id, LOCAL_EXECUTION_HOST_ID).catch(() => undefined)
+      }
+      if (mainWt?.path && typeof window.api?.git?.status === 'function') {
+        const freshMain = await window.api.git.status({ worktreePath: mainWt.path }).catch(() => null)
+        if (freshMain && !freshMain.readError) {
+          useAppStore.getState().setGitStatus(mainWt.id, freshMain)
         }
       }
     } catch (err) {
@@ -219,7 +208,11 @@ export function PelagoLocalBranchMergeDialog({
           <DialogTitle>
             <span className="inline-flex items-center gap-2">
               <GitMerge className="size-4 text-primary" aria-hidden />
-              <span>{t('pelago.ide.localMerge.dialogTitle', 'Merge into main branch')}</span>
+              <span>
+                {t('pelago.ide.localMerge.dialogTitleBranch', 'Merge into {{branch}}', {
+                  branch: preview?.targetBranch || defaultTargetBranch || 'main'
+                })}
+              </span>
             </span>
           </DialogTitle>
           <DialogDescription>

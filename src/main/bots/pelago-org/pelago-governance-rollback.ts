@@ -217,13 +217,14 @@ export async function rollbackPelagoAuditRecordWithDetail(
         rollbackDetail = await rollbackGitCommitAudit(runtime, before, after)
         break
       }
+      case 'im.outbound_file_blocked':
       case 'exec.shell':
       case 'exec.mcp_tool':
       case 'exec.web_access':
       case 'exec.vault_proxy':
       case 'exec.browser_action':
         throw new InvalidArgumentError(
-          'External terminal commands, MCP tools, outbound web requests, controlled browser interactions, and vault proxy calls are irreversible and cannot be automatically rolled back.'
+          'External terminal commands, MCP tools, outbound web requests, controlled browser interactions, security block logs, and vault proxy calls are irreversible and cannot be automatically rolled back.'
         )
     }
 

@@ -120,28 +120,55 @@ export function buildBriefingActions(input: {
   root: PelagoDelegationRecord
   assigneeName: string
   safeTitle: string
-  primaryCode: {
+  primaryCode?: {
     worktreeId: string
     repoId?: string
     branch: string
     baseRef?: string
+    mergedIntoBranch?: string
+    worktreeRemoved?: boolean
   } | null
+  codeDeliveries?: readonly {
+    worktreeId: string
+    repoId?: string
+    branch: string
+    baseRef?: string
+    mergedIntoBranch?: string
+    worktreeRemoved?: boolean
+  }[]
   locale: BriefingLocale
   scrub: (s: string) => string
 }): ZtcCardAction[] {
-  const { root, assigneeName, safeTitle, primaryCode, locale, scrub } = input
+  const { root, assigneeName, safeTitle, locale, scrub } = input
   const t = (en: string, zh: string, zhHant: string) => pickBriefingText(locale, en, zh, zhHant)
+  const allCodes =
+    input.codeDeliveries && input.codeDeliveries.length > 0
+      ? input.codeDeliveries
+      : input.primaryCode
+        ? [input.primaryCode]
+        : []
+  const activeCodes = allCodes.filter((cd) => !cd.mergedIntoBranch && !cd.worktreeRemoved)
   const actions: ZtcCardAction[] = []
-  if (primaryCode) {
+  for (let i = 0; i < Math.min(3, activeCodes.length); i += 1) {
+    const cd = activeCodes[i]!
+    const safeBranch = scrub(cd.branch).slice(0, 180)
+    const shortBranch = safeBranch.length > 26 ? `${safeBranch.slice(0, 25)}…` : safeBranch
     actions.push({
-      id: 'review-code-engineering',
-      label: t('Review in Engineering', '在工程模式评审改动', '在工程模式評審改動'),
-      variant: 'default',
+      id: i === 0 ? 'review-code-engineering' : `review-code-engineering-${i + 1}`,
+      label:
+        activeCodes.length > 1
+          ? t(
+              `Review ${shortBranch}`,
+              `评审 ${shortBranch}`,
+              `評審 ${shortBranch}`
+            )
+          : t('Review in Engineering', '在工程模式评审改动', '在工程模式評審改動'),
+      variant: i === 0 ? 'default' : 'outline',
       kind: 'review_worktree',
-      worktreeId: primaryCode.worktreeId,
-      ...(primaryCode.repoId ? { repoId: primaryCode.repoId } : {}),
-      branch: scrub(primaryCode.branch).slice(0, 180),
-      ...(primaryCode.baseRef ? { baseRef: scrub(primaryCode.baseRef).slice(0, 180) } : {}),
+      worktreeId: cd.worktreeId,
+      ...(cd.repoId ? { repoId: cd.repoId } : {}),
+      branch: safeBranch,
+      ...(cd.baseRef ? { baseRef: scrub(cd.baseRef).slice(0, 180) } : {}),
       botId: root.assigneeBotId
     })
   }
@@ -150,7 +177,7 @@ export function buildBriefingActions(input: {
       {
         id: 'accept-delegation',
         label: t('Accept Delivery', '验收交付', '驗收交付'),
-        variant: primaryCode ? 'secondary' : 'default',
+        variant: activeCodes.length > 0 ? 'secondary' : 'default',
         kind: 'delegation_decision',
         delegationId: root.delegationId,
         decision: 'accept'

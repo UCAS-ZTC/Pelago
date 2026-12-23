@@ -30,9 +30,9 @@ function collectLinkedAndMemberDepartments(
   group: Pick<BotGroup, 'id' | 'members'>,
   departments: readonly PelagoDepartmentRecord[],
   bots: readonly Bot[]
-): PelagoDepartmentRecord[] {
+): { depts: PelagoDepartmentRecord[]; truncated: boolean } {
   if (departments.length === 0) {
-    return []
+    return { depts: [], truncated: false }
   }
   const byId = new Map(departments.map((dept) => [dept.deptId, dept]))
   const childrenByParent = new Map<string, PelagoDepartmentRecord[]>()
@@ -46,8 +46,13 @@ function collectLinkedAndMemberDepartments(
 
   const chosen: PelagoDepartmentRecord[] = []
   const seen = new Set<string>()
+  let truncated = false
   const pushDept = (dept: PelagoDepartmentRecord | undefined) => {
-    if (!dept || seen.has(dept.deptId) || chosen.length >= MAX_WARROOM_DEPARTMENT_ZONES) {
+    if (!dept || seen.has(dept.deptId)) {
+      return
+    }
+    if (chosen.length >= MAX_WARROOM_DEPARTMENT_ZONES) {
+      truncated = true
       return
     }
     seen.add(dept.deptId)
@@ -58,8 +63,14 @@ function collectLinkedAndMemberDepartments(
   const linked = departments.find((dept) => dept.linkedGroupId === group.id)
   if (linked) {
     const queue: PelagoDepartmentRecord[] = [linked]
-    while (queue.length > 0 && chosen.length < MAX_WARROOM_DEPARTMENT_ZONES) {
+    while (queue.length > 0) {
       const current = queue.shift()!
+      if (chosen.length >= MAX_WARROOM_DEPARTMENT_ZONES) {
+        if (!seen.has(current.deptId)) {
+          truncated = true
+        }
+        break
+      }
       pushDept(current)
       for (const child of childrenByParent.get(current.deptId) ?? []) {
         if (!seen.has(child.deptId)) {
@@ -67,13 +78,13 @@ function collectLinkedAndMemberDepartments(
         }
       }
     }
-    return chosen
+    return { depts: chosen, truncated }
   }
 
   // 2. Fallback for unlinked cross-department squads: departments of active local member bots.
   const memberIds = new Set(group.members?.map((member) => member.botId) ?? [])
   if (memberIds.size === 0) {
-    return []
+    return { depts: [], truncated: false }
   }
   for (const bot of bots) {
     if (!memberIds.has(bot.id)) {
@@ -84,7 +95,7 @@ function collectLinkedAndMemberDepartments(
       pushDept(byId.get(deptId))
     }
   }
-  return chosen
+  return { depts: chosen, truncated }
 }
 
 export async function listWarRoomDepartmentDeliverableFiles(
@@ -108,11 +119,13 @@ export async function listWarRoomDepartmentDeliverableFiles(
     return { files: [], truncated: false, anyDirExists: false }
   }
   const bots = runtime.bots?.list?.() ?? []
-  let targetDepts = collectLinkedAndMemberDepartments(
+  const selected = collectLinkedAndMemberDepartments(
     { id: group.id, members: group.members ?? [] },
     departments,
     bots
   )
+  let targetDepts = selected.depts
+  let truncated = selected.truncated
   if (options.authorizedForBotId) {
     const bot = bots.find((candidate) => candidate.id === options.authorizedForBotId)
     if (!bot) {
@@ -124,7 +137,7 @@ export async function listWarRoomDepartmentDeliverableFiles(
     targetDepts = targetDepts.filter((dept) => authorizedIds.has(dept.deptId))
   }
   if (targetDepts.length === 0) {
-    return { files: [], truncated: false, anyDirExists: false }
+    return { files: [], truncated, anyDirExists: false }
   }
 
   let realBotsRoot: string | null = null
@@ -135,12 +148,11 @@ export async function listWarRoomDepartmentDeliverableFiles(
     realBotsRoot = null
   }
   if (!realBotsRoot) {
-    return { files: [], truncated: false, anyDirExists: false }
+    return { files: [], truncated, anyDirExists: false }
   }
 
   const allFiles: ScannedZoneFile[] = []
   const seenDirs = new Set<string>()
-  let truncated = false
   let anyDirExists = false
 
   for (const dept of targetDepts) {

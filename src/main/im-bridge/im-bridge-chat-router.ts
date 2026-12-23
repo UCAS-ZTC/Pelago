@@ -24,7 +24,7 @@ import {
   reconcileSessionPendingReplies,
   type OwnerTargetVerifier
 } from './im-bridge-chat-recovery'
-import type { ImBridgeLocale } from './im-bridge-i18n'
+import { imCopy, type ImBridgeLocale } from './im-bridge-i18n'
 import {
   IM_UNSUPPORTED_ATTACHMENT_NOTICE,
   parseImAtMentionPrefix,
@@ -243,7 +243,13 @@ export class ImBridgeChatRouter {
     await this.ensureHydrated()
     const hasText = input.msg.text.trim().length > 0
     if (!hasText && !(input.msg.attachments && input.msg.attachments.length > 0)) {
-      return { ok: false, error: IM_UNSUPPORTED_ATTACHMENT_NOTICE }
+      const explicitLocale = this.deps.getLocale?.()
+      return {
+        ok: false,
+        error: explicitLocale
+          ? imCopy(explicitLocale).unsupportedAttachmentNotice
+          : IM_UNSUPPORTED_ATTACHMENT_NOTICE
+      }
     }
     const cleanMsgId = input.msg.messageId.trim()
     if (!cleanMsgId || cleanMsgId.length > MAX_MESSAGE_ID_CHARS) {

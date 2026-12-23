@@ -34,6 +34,7 @@ import type { BotGroupRuntime } from './bot-group-runtime'
 import type { BotGroupStore } from './bot-group-store'
 import {
   TRANSCRIPT_SPILL_SUBDIR,
+  readSpillBodyText,
   resolveExistingSpillFullPath,
   spillBotGroupReplyTranscript
 } from './bot-group-transcript-spill'
@@ -161,7 +162,9 @@ export function appendHandoffNoticeLocked(
           ? `Paused member(s) skipped: ${notice.speakerName} mentioned ${uniqueTargets.join(', ')}.`
           : notice.reason === 'clarification_limit'
             ? `Clarification round limit reached (${notice.maxRounds ?? MAX_CLARIFICATION_ROUNDS} rounds): ${notice.speakerName} proceeded to final synthesis for ${uniqueTargets.join(', ')}.`
-            : `Loop guard skipped already-visited member(s): ${notice.speakerName} mentioned ${uniqueTargets.join(', ')}.`
+            : notice.reason === 'clarification_scope'
+              ? `Clarification checkpoint scope: ${notice.speakerName} mentioned non-pending member(s) ${uniqueTargets.join(', ')}, not woken automatically.`
+              : `Loop guard skipped already-visited member(s): ${notice.speakerName} mentioned ${uniqueTargets.join(', ')}.`
   return groups.store.append({
     id,
     groupId: input.groupId,
@@ -296,6 +299,15 @@ export async function tryConvergeFanoutLocked(
   if (!isMemberActiveForRoot(room, bots, parentTurn.botId, rootSequence, parentTurn.sessionId)) {
     return null
   }
+  // If an Owner Case A reply settled while Lead's clarificationWake turn is still running, wait for Lead to settle.
+  if (
+    parentMessage.clarificationWake &&
+    parentTurn.handedOff === undefined &&
+    parentTurn.error === undefined &&
+    !parentTurn.revoked
+  ) {
+    return null
+  }
 
   const related = collectRootRequestMessages(
     groups.store,
@@ -312,9 +324,7 @@ export async function tryConvergeFanoutLocked(
     return null
   }
 
-  const currentStatuses: SiblingTurnStatus[] = []
-  const currentSiblingBotIds = new Set<string>()
-  const activeClarificationBotIds = new Set<string>()
+  const latestByBotId = new Map<string, { status: SiblingTurnStatus; turn: BotGroupTurn }>()
   let maxSiblingHop = 1
   for (const sibling of siblings) {
     if ((sibling.handoffs ?? 1) > maxSiblingHop) {
@@ -325,19 +335,47 @@ export async function tryConvergeFanoutLocked(
       if (!classified) {
         return null
       }
-      currentStatuses.push(classified)
-      currentSiblingBotIds.add(siblingTurn.botId)
-      if (
-        classified.outcome === 'needs_clarification' &&
-        !siblingTurn.revoked &&
-        isMemberActiveForRoot(room, bots, siblingTurn.botId, rootSequence, siblingTurn.sessionId)
-      ) {
-        activeClarificationBotIds.add(siblingTurn.botId)
-      }
+      latestByBotId.set(siblingTurn.botId, { status: classified, turn: siblingTurn })
+    }
+  }
+  const currentStatuses: SiblingTurnStatus[] = []
+  const currentSiblingBotIds = new Set<string>()
+  const activeClarificationBotIds = new Set<string>()
+  for (const [botId, entry] of latestByBotId) {
+    currentStatuses.push(entry.status)
+    currentSiblingBotIds.add(botId)
+    if (
+      entry.status.outcome === 'needs_clarification' &&
+      !entry.turn.revoked &&
+      isMemberActiveForRoot(room, bots, botId, rootSequence, entry.turn.sessionId)
+    ) {
+      activeClarificationBotIds.add(botId)
     }
   }
 
-  const clarificationNeededStatuses = currentStatuses.filter(
+  const { earliestFanoutCreatedAt, priorSiblings } = collectAncestorFanoutChain(
+    groups.store,
+    parentMessage,
+    related,
+    currentSiblingBotIds
+  )
+  const priorStatuses: SiblingTurnStatus[] = []
+  for (const { turn } of priorSiblings) {
+    const classified = classifySettledSiblingTurn(turn, room, bots, rootSequence)
+    if (!classified) {
+      continue
+    }
+    priorStatuses.push(classified)
+    if (
+      classified.outcome === 'needs_clarification' &&
+      !turn.revoked &&
+      isMemberActiveForRoot(room, bots, turn.botId, rootSequence, turn.sessionId)
+    ) {
+      activeClarificationBotIds.add(turn.botId)
+    }
+  }
+  const combinedStatuses: SiblingTurnStatus[] = [...priorStatuses, ...currentStatuses]
+  const clarificationNeededStatuses = combinedStatuses.filter(
     (entry) => entry.outcome === 'needs_clarification' && activeClarificationBotIds.has(entry.botId)
   )
   const priorClarificationRounds = resolveClarificationRound(parentMessage, related)
@@ -346,18 +384,6 @@ export async function tryConvergeFanoutLocked(
   const clarificationLimitReached =
     clarificationNeededStatuses.length > 0 && priorClarificationRounds >= MAX_CLARIFICATION_ROUNDS
   const nextClarificationRound = priorClarificationRounds + 1
-
-  const { earliestFanoutCreatedAt, priorSiblings } = collectAncestorFanoutChain(
-    groups.store,
-    parentMessage,
-    related,
-    currentSiblingBotIds
-  )
-  const priorStatuses: SiblingTurnStatus[] = priorSiblings.flatMap(({ turn }) => {
-    const classified = classifySettledSiblingTurn(turn, room, bots, rootSequence)
-    return classified ? [classified] : []
-  })
-  const combinedStatuses: SiblingTurnStatus[] = [...priorStatuses, ...currentStatuses]
   const allSiblingMessages: BotGroupMessage[] = [
     ...priorSiblings.map(({ message }) => message),
     ...siblings
@@ -411,6 +437,11 @@ export async function tryConvergeFanoutLocked(
             relativePath: status.fullReplyPath,
             fullPath: absPath
           })
+          // Prefer the lossless on-disk transcript so >16k replies retain both opening summary and closing conclusion.
+          const losslessText = await readSpillBodyText(absPath).catch(() => null)
+          if (losslessText && losslessText.length > (resolvedReplies.get(status.operationId)?.length ?? 0)) {
+            resolvedReplies.set(status.operationId, losslessText)
+          }
         }
       } else {
         const fullText = resolvedReplies.get(status.operationId) ?? ''

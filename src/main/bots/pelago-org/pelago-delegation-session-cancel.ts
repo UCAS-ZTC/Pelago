@@ -15,7 +15,10 @@ import {
   resolveTaskRouteForBot
 } from '../pelago-model-routing/pelago-auto-routing'
 import { readZtcSharedDefaults } from '../ztc-shared/ztc-shared-defaults-and-skills'
-import { collectCodeDeliveryForSession } from './pelago-code-delivery-summary'
+import {
+  collectCodeDeliveriesForSession,
+  collectCodeDeliveryForSession
+} from './pelago-code-delivery-summary'
 import {
   cancelExecutionApprovalsForDelegation,
   hasPendingExecutionApprovalForDelegation,
@@ -231,6 +234,10 @@ export function buildPelagoSupervisorDeps(input: {
     collectCodeDelivery: (sessionId, vaultSecrets, options) =>
       collectCodeDeliveryForSession(input.runtime(), sessionId, vaultSecrets, options).catch(
         () => null
+      ),
+    collectCodeDeliveries: (sessionId, vaultSecrets, options) =>
+      collectCodeDeliveriesForSession(input.runtime(), sessionId, vaultSecrets, options).catch(
+        () => []
       ),
     getArtifactSummaries: (artifactIds) =>
       input.runtime().pelagoArtifacts.getManySummaries([...artifactIds]).catch(() => []),

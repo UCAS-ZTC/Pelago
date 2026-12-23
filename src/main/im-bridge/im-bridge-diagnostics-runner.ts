@@ -18,6 +18,7 @@ export async function runImBridgeChannelDiagnostic(
   deps: {
     configStore: ImBridgeConfigStore
     getLocale: () => ImBridgeLocale
+    onTelegramCommandSync?: (sync: { ok: boolean; count: number; error?: string }) => void
   },
   channel: ImBridgeChannelId
 ): Promise<ImChannelDiagnosticReport> {
@@ -106,6 +107,7 @@ export async function runImBridgeChannelDiagnostic(
       pairedOwner: cfg.pairedOwner,
       locale,
       syncCommands: cfg.enabled,
+      onCommandSyncResult: deps.onTelegramCommandSync,
       signal: bounded.signal
     })
   } finally {

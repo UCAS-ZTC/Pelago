@@ -81,6 +81,7 @@ export function PelagoImDiagnosticReportCard({
     const keyMap: Record<string, string> = {
       credentials: 'pelago.imBridge.diagnostics.checkCredentials',
       bot_capability: 'pelago.imBridge.diagnostics.checkBotCapability',
+      im_scopes: 'pelago.imBridge.diagnostics.checkImScopes',
       ws_long_connection: 'pelago.imBridge.diagnostics.checkWsConnection',
       owner_pairing: 'pelago.imBridge.diagnostics.checkOwnerPairing',
       bot_token: 'pelago.imBridge.diagnostics.checkBotToken',

@@ -5,11 +5,12 @@ import { scrubDirectToolText } from '../pelago-direct/pelago-direct-output-sanit
 import type { ImBridgeChannelTransports } from './im-bridge-channel-transports'
 import type { ImBridgeLocale } from './im-bridge-i18n'
 import { parseImSlashCommand, type ImInboundMessage } from './im-bridge-inbound-types'
+import { findReadyLocalSpeechModel } from './im-bridge-local-stt'
 import {
   IM_VOICE_MAX_BYTES,
   IM_VOICE_MAX_DURATION_SEC,
   imVoiceCopy,
-  resolveImVoiceTranscriptionTarget,
+  resolveImVoiceTranscriptionTargets,
   transcribeImVoiceBuffer,
   type ImVoiceTranscribeInput,
   type ImVoiceTranscribeResult,
@@ -78,89 +79,139 @@ export async function preprocessInboundImVoice(
       : { kind: 'handled' }
   }
 
-  const audio = audioAttachments[0]!
-  if (typeof audio.durationSec === 'number' && audio.durationSec > IM_VOICE_MAX_DURATION_SEC) {
-    await replyNotice(copy.tooLong(Math.round(IM_VOICE_MAX_DURATION_SEC / 60)))
-    return hasOtherContent
-      ? { kind: 'passthrough', msg: { ...msg, attachments: otherAttachments } }
-      : { kind: 'handled' }
+  const validAudios: typeof audioAttachments = []
+  const skippedNotices: string[] = []
+  for (const audio of audioAttachments) {
+    if (typeof audio.durationSec === 'number' && audio.durationSec > IM_VOICE_MAX_DURATION_SEC) {
+      skippedNotices.push(copy.tooLong(Math.round(IM_VOICE_MAX_DURATION_SEC / 60)))
+      continue
+    }
+    if (typeof audio.fileSize === 'number' && audio.fileSize > IM_VOICE_MAX_BYTES) {
+      skippedNotices.push(copy.tooLarge(Math.round(IM_VOICE_MAX_BYTES / (1024 * 1024))))
+      continue
+    }
+    validAudios.push(audio)
   }
-  if (typeof audio.fileSize === 'number' && audio.fileSize > IM_VOICE_MAX_BYTES) {
-    await replyNotice(copy.tooLarge(Math.round(IM_VOICE_MAX_BYTES / (1024 * 1024))))
+  if (validAudios.length === 0) {
+    await replyNotice(skippedNotices[0] ?? copy.tooLarge(Math.round(IM_VOICE_MAX_BYTES / (1024 * 1024))))
     return hasOtherContent
       ? { kind: 'passthrough', msg: { ...msg, attachments: otherAttachments } }
       : { kind: 'handled' }
   }
 
   // Resolve target ONCE before downloading audio so unconfigured users fail fast without double decryption.
-  let resolvedTarget: ResolvedImVoiceTarget | undefined
+  let resolvedTargets: ResolvedImVoiceTarget[] | undefined
   if (!deps.transcribeVoice) {
-    const target = await (deps.resolveTarget ?? resolveImVoiceTranscriptionTarget)().catch(() => null)
-    if (!target) {
-      await replyNotice(copy.notConfigured)
-      return hasOtherContent
-        ? { kind: 'passthrough', msg: { ...msg, attachments: otherAttachments } }
-        : { kind: 'handled' }
+    if (deps.resolveTarget) {
+      const target = await deps.resolveTarget().catch(() => null)
+      if (!target) {
+        await replyNotice(copy.notConfigured)
+        return hasOtherContent
+          ? { kind: 'passthrough', msg: { ...msg, attachments: otherAttachments } }
+          : { kind: 'handled' }
+      }
+      resolvedTargets = [target]
+    } else {
+      const [cloudTargets, localModel] = await Promise.all([
+        resolveImVoiceTranscriptionTargets().catch(() => []),
+        findReadyLocalSpeechModel().catch(() => null)
+      ])
+      if (cloudTargets.length === 0 && !localModel) {
+        await replyNotice(copy.notConfigured)
+        return hasOtherContent
+          ? { kind: 'passthrough', msg: { ...msg, attachments: otherAttachments } }
+          : { kind: 'handled' }
+      }
+      resolvedTargets = cloudTargets
     }
-    resolvedTarget = target
   }
 
-  let downloaded: { bytes: Uint8Array; contentType: string | null; resolvedFileName?: string }
-  try {
-    downloaded = await deps.transports.downloadAttachment({
-      channel: msg.channel,
-      messageId: msg.messageId,
-      attachment: audio,
-      maxBytes: IM_VOICE_MAX_BYTES
-    })
-  } catch (err) {
-    const secrets = await deps.collectSecrets().catch(() => [])
-    const rawMsg = err instanceof Error ? err.message : String(err)
-    await replyNotice(
-      /exceeds size limit/i.test(rawMsg)
+  const transcriber =
+    deps.transcribeVoice ??
+    ((i: ImVoiceTranscribeInput) =>
+      transcribeImVoiceBuffer(
+        i,
+        resolvedTargets !== undefined ? { resolveTargets: async () => resolvedTargets } : undefined
+      ))
+
+  const transcripts: string[] = []
+  let totalDurationSec = 0
+  let hasDuration = false
+  let lastErrorNotice: string | null = null
+
+  for (const audio of validAudios) {
+    let downloaded: { bytes: Uint8Array; contentType: string | null; resolvedFileName?: string }
+    try {
+      downloaded = await deps.transports.downloadAttachment({
+        channel: msg.channel,
+        messageId: msg.messageId,
+        attachment: audio,
+        maxBytes: IM_VOICE_MAX_BYTES
+      })
+    } catch (err) {
+      const secrets = await deps.collectSecrets().catch(() => [])
+      const rawMsg = err instanceof Error ? err.message : String(err)
+      lastErrorNotice = /exceeds size limit/i.test(rawMsg)
         ? copy.tooLarge(Math.round(IM_VOICE_MAX_BYTES / (1024 * 1024)))
         : copy.failed(sliceAtCodeUnitLimit(scrubDirectToolText(rawMsg, secrets), 200))
-    )
-    return hasOtherContent
-      ? { kind: 'passthrough', msg: { ...msg, attachments: otherAttachments } }
-      : { kind: 'handled' }
-  }
-
-  const transcriber = deps.transcribeVoice ?? ((i: ImVoiceTranscribeInput) => transcribeImVoiceBuffer(i))
-  const stt = await transcriber({
-    bytes: downloaded.bytes,
-    fileName: downloaded.resolvedFileName || audio.fileName,
-    mimeType: pickSpecificMime(downloaded.contentType, audio.mimeType),
-    languageHint: deps.voiceConfig?.languageHint,
-    ...(resolvedTarget ? { target: resolvedTarget } : {})
-  })
-
-  if (!stt.ok) {
-    if (stt.code === 'not_configured') {
-      await replyNotice(copy.notConfigured)
-    } else if (stt.code === 'empty') {
-      await replyNotice(copy.emptyTranscript)
-    } else if (stt.code === 'too_large') {
-      await replyNotice(copy.tooLarge(Math.round(IM_VOICE_MAX_BYTES / (1024 * 1024))))
-    } else {
-      const secrets = await deps.collectSecrets().catch(() => [])
-      await replyNotice(copy.failed(sliceAtCodeUnitLimit(scrubDirectToolText(stt.error, secrets), 220)))
+      skippedNotices.push(lastErrorNotice)
+      continue
     }
-    return hasOtherContent
-      ? { kind: 'passthrough', msg: { ...msg, attachments: otherAttachments } }
-      : { kind: 'handled' }
+
+    const stt = await transcriber({
+      bytes: downloaded.bytes,
+      fileName: downloaded.resolvedFileName || audio.fileName,
+      mimeType: pickSpecificMime(downloaded.contentType, audio.mimeType),
+      languageHint: deps.voiceConfig?.languageHint,
+      ...(resolvedTargets && resolvedTargets.length === 1 && deps.resolveTarget
+        ? { target: resolvedTargets[0] }
+        : {})
+    })
+
+    if (!stt.ok) {
+      if (stt.code === 'not_configured') {
+        lastErrorNotice = copy.notConfigured
+      } else if (stt.code === 'empty') {
+        lastErrorNotice = copy.emptyTranscript
+      } else if (stt.code === 'too_large') {
+        lastErrorNotice = copy.tooLarge(Math.round(IM_VOICE_MAX_BYTES / (1024 * 1024)))
+      } else {
+        const secrets = await deps.collectSecrets().catch(() => [])
+        lastErrorNotice = copy.failed(sliceAtCodeUnitLimit(scrubDirectToolText(stt.error, secrets), 220))
+      }
+      skippedNotices.push(lastErrorNotice)
+      continue
+    }
+
+    const piece = normalizeSpokenTranscript(stt.text)
+    if (!piece) {
+      lastErrorNotice = copy.emptyTranscript
+      skippedNotices.push(lastErrorNotice)
+      continue
+    }
+    transcripts.push(piece)
+    if (typeof audio.durationSec === 'number') {
+      totalDurationSec += audio.durationSec
+      hasDuration = true
+    }
   }
 
-  const transcript = normalizeSpokenTranscript(stt.text)
+  const transcript = transcripts.join('\n').trim()
   if (!transcript) {
-    await replyNotice(copy.emptyTranscript)
+    await replyNotice(lastErrorNotice ?? copy.emptyTranscript)
     return hasOtherContent
       ? { kind: 'passthrough', msg: { ...msg, attachments: otherAttachments } }
       : { kind: 'handled' }
   }
 
+  const effectiveDuration = hasDuration ? totalDurationSec : undefined
   const echoSnippet = sliceAtCodeUnitLimit(transcript.replace(/\s+/g, ' '), 400)
-  await replyNotice(copy.transcriptEcho(audio.durationSec, echoSnippet))
+  const uniqueWarnings = [...new Set(skippedNotices)]
+  const echoText =
+    uniqueWarnings.length > 0
+      ? `${copy.transcriptEcho(effectiveDuration, echoSnippet)}\n${uniqueWarnings[0]!}`
+      : copy.transcriptEcho(effectiveDuration, echoSnippet)
+  await replyNotice(echoText)
 
   const existingCaption = msg.text.trim()
   // Prevent a slash-command caption from swallowing spoken text as invalid command arguments.
@@ -169,7 +220,7 @@ export async function preprocessInboundImVoice(
     : parseImSlashCommand(existingCaption)
       ? `${transcript}\n${existingCaption}`
       : `${existingCaption}\n${transcript}`
-  const voiceChatPrefix = copy.transcriptEcho(audio.durationSec, '').trim()
+  const voiceChatPrefix = copy.transcriptEcho(effectiveDuration, '').trim()
   return {
     kind: 'passthrough',
     voiceChatPrefix,

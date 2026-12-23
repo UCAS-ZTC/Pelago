@@ -32,6 +32,7 @@ import { reserveGroupTurns } from './bot-group-turn-reservation'
 import { botGroupTurnBody, isUntrustedRootPost } from './bot-group-turn-body'
 import { reserveFanoutConvergenceAfterSettlement } from './bot-group-convergence'
 import { resolveBotGroupFolderPath } from './bot-group-files'
+import { resolveOwnerClarificationContinuation } from './bot-group-owner-clarification'
 import { deliverRemoteAsks } from './bot-group-remote'
 import { collectRemoteAnswers, presentPageAnswers } from './bot-group-remote-answers'
 import { remoteAsksFor } from './bot-group-remote-question'
@@ -74,7 +75,17 @@ export async function sendBotGroupMessage(
     )
     const requestedImages = input.images ?? []
     const text = stripSentImagePromptMarkers(input.text, requestedImages.length)
-    const audience = await resolvePelagoGroupAudience(text, group, bots, groups.runtime.pelagoOrg)
+    const clarificationContinuation = resolveOwnerClarificationContinuation({
+      store: groups.store,
+      group,
+      threadId: input.threadId,
+      bots,
+      text,
+      explicitSourceOpId: input.clarificationSourceOpId
+    })
+    const audience = clarificationContinuation
+      ? clarificationContinuation.audience
+      : await resolvePelagoGroupAudience(text, group, bots, groups.runtime.pelagoOrg)
     if (requestedImages.length > 0 || hasAttachmentStoreReference(input.text)) {
       await groups.runtime.ensureStructuredAgentSessionHost().catch(() => undefined)
     }
@@ -108,6 +119,7 @@ export async function sendBotGroupMessage(
         id: input.messageId,
         groupId: group.id,
         ...(input.threadId ? { threadId: input.threadId } : {}),
+        ...(clarificationContinuation ? clarificationContinuation.messageFields : {}),
         author: { kind: 'owner' },
         text: input.text,
         ...(images.length > 0 ? { images } : {}),
@@ -258,7 +270,13 @@ export async function deliverTurn(
     // A hand-off or synthesis serves the root post it continues; fail closed if a referenced root is missing
     // so an automation/event/item root can never lose its memorySource attribution.
     let original: BotGroupMessage = message
-    if ((message.mentioned || message.synthesis || message.clarificationWake) && message.rootRequestId) {
+    if (
+      (message.mentioned ||
+        message.synthesis ||
+        message.clarificationWake ||
+        Boolean(message.fanoutParentOpId)) &&
+      message.rootRequestId
+    ) {
       const resolvedRoot = groups.store.message(message.rootRequestId)
       if (!resolvedRoot) {
         throw new BotFailureError('groupRequestUnverifiable')

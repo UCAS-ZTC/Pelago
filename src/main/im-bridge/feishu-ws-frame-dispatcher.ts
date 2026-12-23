@@ -107,10 +107,10 @@ export class FeishuDataFrameDispatcher {
         typeof ctx?.open_message_id === 'string' ? ctx.open_message_id.trim() : ''
       const openChatId = typeof ctx?.open_chat_id === 'string' ? ctx.open_chat_id.trim() : ''
       const notifyLateError = (errorMessage: string) => {
-        if (operatorOpenId && this.callbacks.onLateCardError) {
+        if ((operatorOpenId || openChatId) && this.callbacks.onLateCardError) {
           void Promise.resolve(
             this.callbacks.onLateCardError({
-              operatorOpenId,
+              ...(operatorOpenId ? { operatorOpenId } : {}),
               ...(openMessageId ? { openMessageId } : {}),
               ...(openChatId ? { openChatId } : {}),
               errorMessage
@@ -121,15 +121,22 @@ export class FeishuDataFrameDispatcher {
       const cardResp = await raceCardCallback(
         () => this.callbacks.onCardAction(parsed),
         (lateRes) => {
+          let errorAlreadyNotified = false
+          if (lateRes.toast?.type === 'error') {
+            errorAlreadyNotified = true
+            notifyLateError(safeCardErrorMessage(lateRes.toast.content))
+          }
           if (operatorOpenId && openMessageId && lateRes.card?.data && this.callbacks.onLateCardUpdate) {
             void Promise.resolve(
               this.callbacks.onLateCardUpdate(openMessageId, lateRes.card.data, {
                 operatorOpenId,
                 ...(openChatId ? { openChatId } : {})
               })
-            ).catch(() => undefined)
-          } else if (lateRes.toast?.type === 'error') {
-            notifyLateError(safeCardErrorMessage(lateRes.toast.content))
+            ).catch((patchErr: unknown) => {
+              if (!errorAlreadyNotified) {
+                notifyLateError(safeCardErrorMessage(patchErr))
+              }
+            })
           }
         },
         notifyLateError

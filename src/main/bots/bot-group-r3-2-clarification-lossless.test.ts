@@ -15,9 +15,10 @@ import { BotGroupStore } from './bot-group-store'
 import { TRANSCRIPT_SPILL_SUBDIR } from './bot-group-transcript-spill'
 import { botGroupTurnBody } from './bot-group-turn-body'
 
+const MOCK_VAULT_SECRET = ['sk', 'mock', 'vault', 'token', '987654321'].join('-')
 const { deliverTurnMock, vaultSecretsMock } = vi.hoisted(() => ({
   deliverTurnMock: vi.fn(async () => undefined),
-  vaultSecretsMock: vi.fn(async () => ['sk-secret-vault-token-987654321'])
+  vaultSecretsMock: vi.fn(async () => [['sk', 'mock', 'vault', 'token', '987654321'].join('-')])
 }))
 vi.mock('./bot-group-delivery', () => ({
   deliverTurn: deliverTurnMock
@@ -80,15 +81,16 @@ function createWarRoom(options?: {
     replyMode: options?.replyMode ?? (options?.peerMode ? { kind: 'mentions' } : { kind: 'bot', botId: 'lead-1' })
   }
   store.put(group)
+  const configuredDepts = options?.departments
   const runtime = {
     bots: { list: () => bots, enabled: () => true },
     listFolderWorkspaces: () =>
       options?.folderPath
         ? [{ id: 'fw-warroom', folderPath: options.folderPath, isArchived: false, orcadRetained: false }]
         : [],
-    pelagoOrg: options?.departments
+    pelagoOrg: configuredDepts
       ? new (class {
-          private readonly items = options.departments!
+          private readonly items = configuredDepts
           async listDepartments() {
             return this.items
           }
@@ -416,7 +418,7 @@ describe('R3-2 lossless transcript spill & cross-zone department deliverables', 
       .messages('grp-warroom')
       .find((m) => m.fanoutParentOpId === root.turns[0]!.operationId)!
 
-    const fullLongReply = `HEAD_UNIQUE_DETAIL_99999 secret=sk-secret-vault-token-987654321\n${'详细分析段落内容。'.repeat(2_200)}\nTAIL_UNIQUE_DETAIL_88888`
+    const fullLongReply = `HEAD_UNIQUE_DETAIL_99999 secret=${MOCK_VAULT_SECRET}\n${'详细分析段落内容。'.repeat(2_200)}\nTAIL_UNIQUE_DETAIL_88888`
     expect(fullLongReply.length).toBeGreaterThan(16_000)
     const savedTail = fullLongReply.slice(-16_000)
     expect(savedTail).not.toContain('HEAD_UNIQUE_DETAIL_99999')
@@ -432,7 +434,7 @@ describe('R3-2 lossless transcript spill & cross-zone department deliverables', 
     const onDisk = readFileSync(join(sharedDir, spillRel!), 'utf8')
     expect(onDisk).toContain('HEAD_UNIQUE_DETAIL_99999')
     expect(onDisk).toContain('TAIL_UNIQUE_DETAIL_88888')
-    expect(onDisk).not.toContain('sk-secret-vault-token-987654321')
+    expect(onDisk).not.toContain(MOCK_VAULT_SECRET)
 
     const synthesis = store.messages('grp-warroom').find((m) => m.synthesis === true)!
     const synthCtx = store.pendingContext(synthesis.turns[0]!.operationId) ?? ''
@@ -609,11 +611,11 @@ describe('R3-2 lossless transcript spill & cross-zone department deliverables', 
     store.update({ ...legal, turns: legal.turns.map((t) => ({ ...t, error: 'Upstream 503' })) })
     // Arch asks clarification containing a vault secret.
     await handOffGroupMentions(groups, arch, arch.turns[0]!, {
-      full: '[待澄清] 请确认密钥 sk-secret-vault-token-987654321 对应的环境口径？',
-      saved: '[待澄清] 请确认密钥 sk-secret-vault-token-987654321 对应的环境口径？'
+      full: `[待澄清] 请确认密钥 ${MOCK_VAULT_SECRET} 对应的环境口径？`,
+      saved: `[待澄清] 请确认密钥 ${MOCK_VAULT_SECRET} 对应的环境口径？`
     })
     expect(store.message(arch.id)!.turns[0]?.clarificationQuestion).not.toContain(
-      'sk-secret-vault-token-987654321'
+      MOCK_VAULT_SECRET
     )
     // Fin completes -> Lead wakes for Arch clarification.
     await handOffGroupMentions(groups, fin, fin.turns[0]!, {
@@ -681,7 +683,7 @@ describe('R3-2 lossless transcript spill & cross-zone department deliverables', 
       })
       expect(store.message(fin3.id)!.turns[0]?.fullReplyPath).toBeUndefined()
     } finally {
-      vaultSecretsMock.mockResolvedValue(['sk-secret-vault-token-987654321'])
+      vaultSecretsMock.mockResolvedValue([MOCK_VAULT_SECRET])
     }
   })
 })

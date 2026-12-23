@@ -1,6 +1,7 @@
 // Mobile voice command control & speech-engine readiness card for PelagoImBridgePanel.
-import { AlertTriangle, CheckCircle2, Mic } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Mic, SlidersHorizontal } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import {
   Select,
   SelectContent,
@@ -10,6 +11,7 @@ import {
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { useTranslate } from '@/i18n/use-translate'
+import { useAppStore } from '@/store'
 import type { ImBridgeSnapshot } from '../../../../shared/im-bridge/im-bridge-schemas'
 import type { UpdateImVoiceInput } from './pelago-im-bridge-client'
 
@@ -39,6 +41,10 @@ export function PelagoImVoiceSettingsCard({
     if (!readiness || !readiness.configured) {
       return t('pelago.imBridge.voice.unconfiguredBadge', 'Speech engine not configured')
     }
+    if (readiness.sourceKind === 'local-speech') {
+      const target = readiness.sourceLabel || readiness.model || 'Local'
+      return t('pelago.imBridge.voice.sourceLocalSpeech', 'Desktop Local Speech ({{target}})', { target })
+    }
     if (readiness.sourceKind === 'model-routing-center') {
       const target = [readiness.sourceLabel, readiness.model].filter(Boolean).join(' · ')
       return t('pelago.imBridge.voice.sourceMrc', 'Model Routing Center ({{target}})', { target })
@@ -47,6 +53,12 @@ export function PelagoImVoiceSettingsCard({
       return t('pelago.imBridge.voice.sourceOpenAi', 'Desktop Speech (OpenAI)')
     }
     return t('pelago.imBridge.voice.sourceSpeechProvider', 'Desktop Speech Provider')
+  }
+
+  const openSettingsPane = (pane: 'voice' | 'models') => {
+    const store = useAppStore.getState()
+    store.openSettingsTarget({ pane, repoId: null })
+    store.openSettingsPage()
   }
 
   return (
@@ -140,18 +152,42 @@ export function PelagoImVoiceSettingsCard({
       {voice.enabled && !configured ? (
         <div
           role="status"
-          className="flex items-start gap-2 rounded-lg border border-[var(--status-warning-border)] bg-[var(--status-warning-background)] px-3 py-2 text-2xs text-foreground"
+          className="flex flex-col gap-2 rounded-lg border border-[var(--status-warning-border)] bg-[var(--status-warning-background)] px-3 py-2 text-2xs text-foreground"
         >
-          <AlertTriangle
-            className="mt-0.5 size-3.5 shrink-0 text-[var(--status-warning-foreground)]"
-            aria-hidden
-          />
-          <span className="min-w-0 break-words leading-relaxed">
-            {t(
-              'pelago.imBridge.voice.setupHint',
-              'No speech transcription engine is configured yet. Add an OpenAI-compatible speech endpoint in Settings → Voice, or enable a Whisper / SenseVoice / Fun-ASR provider in Model Routing Center.'
-            )}
-          </span>
+          <div className="flex items-start gap-2">
+            <AlertTriangle
+              className="mt-0.5 size-3.5 shrink-0 text-[var(--status-warning-foreground)]"
+              aria-hidden
+            />
+            <span className="min-w-0 break-words leading-relaxed">
+              {t(
+                'pelago.imBridge.voice.setupHint',
+                'No speech transcription engine is configured yet. Add an OpenAI-compatible speech endpoint or local model in Settings → Voice, or enable a Whisper / SenseVoice / Fun-ASR provider in Model Routing Center.'
+              )}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 pl-5">
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              onClick={() => openSettingsPane('voice')}
+            >
+              <Mic className="size-3" aria-hidden />
+              <span>{t('pelago.imBridge.voice.openVoiceSettings', 'Open Voice Settings')}</span>
+            </Button>
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              onClick={() => openSettingsPane('models')}
+            >
+              <SlidersHorizontal className="size-3" aria-hidden />
+              <span>
+                {t('pelago.imBridge.voice.openModelRoutingCenter', 'Open Model Routing Center')}
+              </span>
+            </Button>
+          </div>
         </div>
       ) : null}
     </section>

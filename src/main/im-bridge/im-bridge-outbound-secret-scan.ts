@@ -10,6 +10,7 @@ export type OutboundSecretBlockCategory =
   | 'generic_secret'
   | 'unreadable_archive'
   | 'encrypted_document'
+  | 'policy_blocked'
 
 export type OutboundSecretScanResult =
   | { safe: true }

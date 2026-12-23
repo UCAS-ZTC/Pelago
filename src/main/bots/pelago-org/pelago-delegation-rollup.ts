@@ -18,8 +18,9 @@ import type { PelagoOrgRemote } from './pelago-org-ops'
 const POSITIVE_CHILD_STATUSES = new Set<PelagoDelegationStatus>(['accepted', 'submitted'])
 const MAX_ROLLED_CODE_DELIVERIES = 6
 const MAX_ROLLED_DELIVERABLES = 20
+const MAX_DESCENDANT_DELEGATIONS = 200
 
-/** Collects all descendant delegations under `rootId` (bounded by org depth and 50 rows). */
+/** Collects all descendant delegations under `rootId` (bounded by org depth and 200 rows). */
 export async function collectDescendantDelegations(
   store: PelagoOrgRemote,
   rootId: string
@@ -29,16 +30,16 @@ export async function collectDescendantDelegations(
   let frontier = [rootId]
   for (
     let depth = 0;
-    depth < PELAGO_MAX_DELEGATION_DEPTH && frontier.length > 0 && out.length < 50;
+    depth < PELAGO_MAX_DELEGATION_DEPTH && frontier.length > 0 && out.length < MAX_DESCENDANT_DELEGATIONS;
     depth += 1
   ) {
     const batches = await Promise.all(
-      frontier.map((parentId) => store.listDelegations({ parentDelegationId: parentId, limit: 50 }))
+      frontier.map((parentId) => store.listDelegations({ parentDelegationId: parentId, limit: 100 }))
     )
     const nextFrontier: string[] = []
     for (const rows of batches) {
       for (const row of rows) {
-        if (!seen.has(row.delegationId) && out.length < 50) {
+        if (!seen.has(row.delegationId) && out.length < MAX_DESCENDANT_DELEGATIONS) {
           seen.add(row.delegationId)
           out.push(row)
           nextFrontier.push(row.delegationId)
@@ -98,6 +99,7 @@ export function rollupSubtreeDeliverables(
     typeof options?.revisionStartedAt === 'number' && options.revisionStartedAt > 0
       ? options.revisionStartedAt
       : null
+  const statusRank = (s: PelagoDelegationStatus) => (s === 'accepted' ? 0 : 1)
   const positiveDescendants = descendants
     .filter(
       (d) =>
@@ -106,6 +108,7 @@ export function rollupSubtreeDeliverables(
     )
     .toSorted(
       (a, b) =>
+        statusRank(a.status) - statusRank(b.status) ||
         (b.settledAt ?? b.updatedAt) - (a.settledAt ?? a.updatedAt) ||
         b.delegationId.localeCompare(a.delegationId)
     )
@@ -142,8 +145,19 @@ export function rollupSubtreeDeliverables(
     artifactIds.push(trimmed)
   }
 
+  // Exclude worktrees owned by any descendant from `own.codeDeliveries` so re-rollups evict
+  // canceled descendant branches and reflect fresher descendant updates instead of stale cached copies.
+  const allDescendantWorktreeIds = new Set<string>()
+  for (const desc of descendants) {
+    for (const cd of parseDelegationDeliverables(desc.resultJson).codeDeliveries) {
+      allDescendantWorktreeIds.add(cd.worktreeId)
+    }
+  }
+
   for (const cd of own.codeDeliveries) {
-    pushCode(cd)
+    if (!allDescendantWorktreeIds.has(cd.worktreeId)) {
+      pushCode(cd)
+    }
   }
   for (const p of own.deliverablePaths) {
     pushPath(p)

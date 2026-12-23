@@ -36,9 +36,11 @@ type ListFilesResponse = {
 
 export function PelagoDepartmentFilesSection({
   group,
+  threadId,
   offline
 }: {
   group: BotGroup
+  threadId?: string
   offline: boolean
 }): React.JSX.Element {
   const t = useTranslate()
@@ -64,6 +66,7 @@ export function PelagoDepartmentFilesSection({
     try {
       const res = await callBotRpc<ListFilesResponse>(groupRef, 'bots.groups.listFiles', {
         groupId: groupRef.id,
+        ...(threadId ? { threadId } : {}),
         limit: 50
       })
       if (!mountedRef.current || seqRef.current !== seq) {
@@ -85,7 +88,7 @@ export function PelagoDepartmentFilesSection({
         setLoading(false)
       }
     }
-  }, [groupRef, mountedRef, offline])
+  }, [groupRef, mountedRef, offline, threadId])
 
   useEffect(() => {
     void loadFiles()

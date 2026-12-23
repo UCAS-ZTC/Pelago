@@ -165,6 +165,21 @@ async function buildBriefingCardInput(
       value: `+${totalAdded} / -${totalRemoved}`,
       delta: branchDelta.slice(0, 40)
     })
+    const mergedCodes = deliverables.codeDeliveries.filter((c) => Boolean(c.mergedIntoBranch))
+    if (mergedCodes.length > 0) {
+      const targetName = scrub(mergedCodes[0]!.mergedIntoBranch!)
+      metrics.push({
+        label: t('Branch Status', '分支状态', '分支狀態'),
+        value:
+          mergedCodes.length === deliverables.codeDeliveries.length
+            ? t(`Merged → ${targetName}`, `已合并回 ${targetName}`, `已合併回 ${targetName}`)
+            : t(
+                `${mergedCodes.length}/${deliverables.codeDeliveries.length} merged`,
+                `已合并 ${mergedCodes.length}/${deliverables.codeDeliveries.length}`,
+                `已合併 ${mergedCodes.length}/${deliverables.codeDeliveries.length}`
+              )
+      })
+    }
     const allChecks = deliverables.codeDeliveries.flatMap((c) => c.checks)
     if (allChecks.length > 0) {
       const passedChecks = allChecks.filter((c) => c.exitCode === 0 && !c.timedOut).length
@@ -227,6 +242,7 @@ async function buildBriefingCardInput(
     assigneeName,
     safeTitle,
     primaryCode: deliverables.codeDelivery,
+    codeDeliveries: deliverables.codeDeliveries,
     locale,
     scrub
   })

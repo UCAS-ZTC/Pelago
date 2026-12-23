@@ -189,6 +189,11 @@ export function extractGovernanceDetailHint(
         target
       )
     }
+    case 'im.outbound_file_blocked': {
+      const fileName = cleanSnippet(after?.fileName, 64) ?? extractQuotedName(strippedSummary) ?? target
+      const category = cleanSnippet(after?.category, 32)
+      return fileName && category ? `${fileName} (${category})` : fileName
+    }
     case 'exec.file_write':
     case 'exec.file_delete': {
       return (

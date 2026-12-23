@@ -172,8 +172,8 @@ export const BOT_GROUP_METHODS = [
     handler: async (params, context) => {
       assertBotGroupOwner(context)
       context.runtime.bots.assertEnabled()
-      const group = runtimeBotGroups(context.runtime).store.get(params.groupId)
-      return listBotGroupSharedFilesForGroup(context.runtime, group, {
+      const room = runtimeBotGroups(context.runtime).store.room(params.groupId, params.threadId)
+      return listBotGroupSharedFilesForGroup(context.runtime, room, {
         limit: params.limit,
         includeFullPath: isLocalDesktopOwner(context)
       })

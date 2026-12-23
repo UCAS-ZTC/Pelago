@@ -54,6 +54,8 @@ export type ImCardCopy = {
   attachmentDefaultPrompt: (hasDoc: boolean) => string
   attachmentPartialWarning: (botName: string, list: string) => string
   attachmentFailed: (list: string) => string
+  unsupportedAttachmentNotice: string
+  captionAttachmentIgnoredNotice: string
   progressHeartbeat: (safeBotName: string, elapsedMin: number) => string
   recoveryInterruptedFallback: string
   recoveryDoneFallback: string
@@ -138,6 +140,10 @@ const EN_COPY: ImCardCopy = {
   attachmentPartialWarning: (botName, list) =>
     `Some attachments could not be read (remaining content was forwarded to ${botName}):\n• ${list}`,
   attachmentFailed: (list) => `Could not read attachment(s): ${list}`,
+  unsupportedAttachmentNotice:
+    'IM Bridge supports text, voice messages, images (PNG/JPG/GIF/WebP), and documents (PDF/DOCX/XLSX/PPTX/CSV/MD/TXT). Video and stickers are not supported yet.',
+  captionAttachmentIgnoredNotice:
+    'Note: Unsupported media (video/sticker) was skipped; your text and supported attachments were forwarded.',
   progressHeartbeat: (who, min) =>
     `⏳ **${who}** is still working on your task (~${min} min elapsed). The final result will be sent here once finished.`,
   recoveryInterruptedFallback: '(Task was interrupted during desktop restart. Open Pelago Desktop for details.)',
@@ -203,6 +209,10 @@ const ZH_COPY: ImCardCopy = {
   attachmentPartialWarning: (botName, list) =>
     `部分附件未能读取（其余内容已转发给 ${botName}）：\n• ${list}`,
   attachmentFailed: (list) => `无法读取附件：${list}`,
+  unsupportedAttachmentNotice:
+    '当前 IM 桥接支持文字、语音、图片（PNG/JPG/GIF/WebP）与文档（PDF/Word/Excel/PPT/CSV/Markdown/TXT）；暂不支持视频或表情包，请改发支持的格式或在 Pelago 桌面端处理。',
+  captionAttachmentIgnoredNotice:
+    '提示：该消息包含暂不支持的媒体类型（如视频/表情包），已将文字说明与可读取的语音/图片/文档转发给员工。',
   progressHeartbeat: (who, min) =>
     `⏳ **${who}** 仍在处理你的任务（已进行约 ${min} 分钟），完成后会立即将最终结果发回此对话。`,
   recoveryInterruptedFallback: '（任务在桌面端重启期间中断或未成功完成，请打开 Pelago 桌面端查看详情。）',
@@ -263,6 +273,10 @@ const ZH_HANT_COPY: ImCardCopy = {
   attachmentPartialWarning: (botName, list) =>
     `部分附件未能讀取（其餘內容已轉發給 ${botName}）：\n• ${list}`,
   attachmentFailed: (list) => `無法讀取附件：${list}`,
+  unsupportedAttachmentNotice:
+    '目前 IM 橋接支援文字、語音、圖片（PNG/JPG/GIF/WebP）與文件（PDF/Word/Excel/PPT/CSV/Markdown/TXT）；暫不支援影片或貼圖，請改傳支援的格式或在 Pelago 桌面端處理。',
+  captionAttachmentIgnoredNotice:
+    '提示：此訊息包含暫不支援的媒體類型（如影片/貼圖），已將文字說明與可讀取的語音/圖片/文件轉發給員工。',
   progressHeartbeat: (who, min) =>
     `⏳ **${who}** 仍在處理你的任務（已進行約 ${min} 分鐘），完成後會立即將最終結果發回此對話。`,
   recoveryInterruptedFallback: '（任務在桌面端重啟期間中斷或未成功完成，請開啟 Pelago 桌面端查看詳情。）',

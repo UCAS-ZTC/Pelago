@@ -281,8 +281,31 @@ export async function handOffGroupMentions(
     }
 
     const isClarificationWake = currentMessage.clarificationWake === true
+    const wakeAlreadyConverged =
+      isClarificationWake &&
+      Boolean(
+        groups.store.message(`synthesis:${turn.operationId}`) ||
+          groups.store.message(`clarification:${turn.operationId}`)
+      )
+    const ownerResolvedBotIds = new Set<string>()
+    if (isClarificationWake) {
+      for (const entry of relatedMessages) {
+        if (entry.fanoutParentOpId !== turn.operationId) {
+          continue
+        }
+        for (const t of entry.turns) {
+          if (t.handedOff !== undefined && !t.clarificationNeeded && t.error === undefined && !t.revoked) {
+            ownerResolvedBotIds.add(t.botId)
+          }
+        }
+      }
+    }
     const clarificationAllowedBotIds = new Set<string>(
-      isClarificationWake ? (currentMessage.clarificationPendingBotIds ?? []) : []
+      isClarificationWake && !wakeAlreadyConverged
+        ? (currentMessage.clarificationPendingBotIds ?? []).filter(
+            (id) => !ownerResolvedBotIds.has(id)
+          )
+        : []
     )
     const hopLimitExceeded =
       !isClarificationWake &&
@@ -350,7 +373,9 @@ export async function handOffGroupMentions(
       activeUnsettledBotIds,
       isClarificationWake,
       clarificationAllowedBotIds,
-      allowBoundedPeerReturn: !fanoutParentOpId && !speakerIsDispatcher
+      allowBoundedPeerReturn: !fanoutParentOpId && !speakerIsDispatcher,
+      isPeerClarificationAsk: currentMessage.peerClarificationAsk === true,
+      requesterBotId: currentMessage.requester?.id
     })
 
     // Enforce per-root total handoff ceiling on batch fan-outs (clarification re-dispatch exempt, bounded by MAX_CLARIFICATION_ROUNDS).
@@ -363,7 +388,29 @@ export async function handOffGroupMentions(
         named = named.slice(0, remaining)
       }
     }
-    const { loopBlocked, peerClosureTargetIds } = selection
+    const { loopBlocked, clarificationScopeBlocked, peerClosureTargetIds } = selection
+    // If a leaderless peer return (`B -> @A`) is actually asking A a clarifying question, mark it as
+    // `peerClarificationAsk` instead of `peerClosureReturn` so A can answer @B once within the hop cap.
+    const peerClarificationAskTargetIds = new Set<string>()
+    if (
+      !fanoutParentOpId &&
+      !speakerIsDispatcher &&
+      peerClosureTargetIds.size > 0 &&
+      currentHops + 1 < MAX_GROUP_MENTION_HANDOFF_HOPS
+    ) {
+      const targetNames = [...peerClosureTargetIds].map((id) => nameOf(id))
+      const peerAsk = detectSpecialistClarificationRequest(maskedReply, {
+        mentionsDispatcher: true,
+        hasOutwardTargets: false,
+        leadNames: targetNames
+      })
+      if (peerAsk.needed) {
+        for (const id of peerClosureTargetIds) {
+          peerClarificationAskTargetIds.add(id)
+          peerClosureTargetIds.delete(id)
+        }
+      }
+    }
 
     if (loopBlocked.length > 0) {
       console.warn('[bot-groups] mention handoff skipped already-visited bot(s) to prevent loop', {
@@ -403,6 +450,18 @@ export async function handOffGroupMentions(
             }
           }) !== null || noticed
       }
+      if (clarificationScopeBlocked.length > 0) {
+        noticed =
+          appendHandoffNoticeLocked(groups, {
+            ...noticeBase,
+            notice: {
+              reason: 'clarification_scope',
+              speakerBotId: turn.botId,
+              speakerName: turn.botName,
+              targetNames: clarificationScopeBlocked.map(({ id }) => nameOf(id))
+            }
+          }) !== null || noticed
+      }
       if (loopBlocked.length > 0) {
         noticed =
           appendHandoffNoticeLocked(groups, {
@@ -433,6 +492,20 @@ export async function handOffGroupMentions(
       })
       if (noticed || settlementMeta.clarificationNeeded || settlementMeta.fullReplyPath) {
         groups.changed(groupId)
+      }
+      if (isClarificationWake && !wakeAlreadyConverged) {
+        const converged = await tryConvergeFanoutLocked(groups, {
+          groupId,
+          threadId,
+          rootRequestId,
+          rootSequence,
+          fanoutParentOpId: turn.operationId,
+          triggerBotId: turn.botId,
+          triggerBotName: turn.botName
+        })
+        if (converged) {
+          return [converged]
+        }
       }
       return convergeIfBranchDone()
     }
@@ -488,6 +561,9 @@ export async function handOffGroupMentions(
                 ? { clarificationRound: currentMessage.clarificationRound }
                 : {}),
               ...(peerClosureTargetIds.has(woken.botId) ? { peerClosureReturn: true as const } : {}),
+              ...(peerClarificationAskTargetIds.has(woken.botId)
+                ? { peerClarificationAsk: true as const }
+                : {}),
               handoffs: nextHops,
               turns: [woken]
             },

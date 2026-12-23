@@ -61,9 +61,12 @@ export async function stageAndAdmitImOwnerTurn(input: {
   let attachmentWarnings: string[] = []
   let blocks: ReturnType<typeof buildImTurnMessageBlocks> | undefined
   if (rawAttachments.length > 0) {
+    const unsupportedNotice = input.locale
+      ? imCopy(input.locale).unsupportedAttachmentNotice
+      : IM_UNSUPPORTED_ATTACHMENT_NOTICE
     if (!input.downloadAttachment) {
       if (!hasText) {
-        return { ok: false, error: IM_UNSUPPORTED_ATTACHMENT_NOTICE }
+        return { ok: false, error: unsupportedNotice }
       }
     } else {
       const storeFile =
@@ -87,7 +90,7 @@ export async function stageAndAdmitImOwnerTurn(input: {
         return {
           ok: false,
           error: imCopy(input.locale).attachmentFailed(
-            attachmentWarnings.join('; ') || IM_UNSUPPORTED_ATTACHMENT_NOTICE
+            attachmentWarnings.join('; ') || unsupportedNotice
           )
         }
       }
