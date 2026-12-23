@@ -53,6 +53,12 @@ export function PelagoBlueprintActivatedDialog({
   const targetKey = targetIdentity(target)
   const sessionKey = `${targetKey}:${blueprint?.id ?? ''}:${result ? result.deployedPipelineIds.join(',') : ''}`
   const sessionKeyRef = useRef(sessionKey)
+  const [prevSessionKey, setPrevSessionKey] = useState(sessionKey)
+  if (prevSessionKey !== sessionKey) {
+    setPrevSessionKey(sessionKey)
+    setBriefingArmed(false)
+    setArmedTimeLabel('09:00')
+  }
 
   useEffect(() => {
     mountedRef.current = true
@@ -63,8 +69,6 @@ export function PelagoBlueprintActivatedDialog({
 
   useEffect(() => {
     sessionKeyRef.current = sessionKey
-    setBriefingArmed(false)
-    setArmedTimeLabel('09:00')
   }, [sessionKey])
 
   const open = blueprint !== null && result !== null
@@ -191,14 +195,16 @@ export function PelagoBlueprintActivatedDialog({
         data-pelago-blueprint-activated-dialog=""
       >
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Sparkles className="size-4 shrink-0 text-primary" aria-hidden />
-            <span className="min-w-0 break-words">
-              {blueprint
-                ? t('pelago.blueprints.activated.title', '“{{name}}” is ready — activate in 1 click', {
-                    name: t(blueprint.titleKey, blueprint.titleFallback)
-                  })
-                : null}
+          <DialogTitle>
+            <span className="flex items-center gap-2">
+              <Sparkles className="size-4 shrink-0 text-primary" aria-hidden />
+              <span className="min-w-0 break-words">
+                {blueprint
+                  ? t('pelago.blueprints.activated.title', '“{{name}}” is ready — activate in 1 click', {
+                      name: t(blueprint.titleKey, blueprint.titleFallback)
+                    })
+                  : null}
+              </span>
             </span>
           </DialogTitle>
           <DialogDescription>

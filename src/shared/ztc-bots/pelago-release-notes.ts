@@ -31,6 +31,7 @@ import { PELAGO_V0125_RELEASE_NOTE } from './pelago-release-notes-v0125'
 import { PELAGO_V0126_RELEASE_NOTE } from './pelago-release-notes-v0126'
 import { PELAGO_V0127_RELEASE_NOTE } from './pelago-release-notes-v0127'
 import { PELAGO_V0128_RELEASE_NOTE } from './pelago-release-notes-v0128'
+import { PELAGO_V0129_RELEASE_NOTE } from './pelago-release-notes-v0129'
 
 export { PELAGO_RELEASES_URL, type PelagoReleaseHighlight, type PelagoReleaseNoteEntry }
 
@@ -38,6 +39,7 @@ export const PELAGO_ISSUES_URL = 'https://github.com/UCAS-ZTC/Pelago/issues'
 export const PELAGO_NEW_ISSUE_URL = 'https://github.com/UCAS-ZTC/Pelago/issues/new'
 
 export const PELAGO_RELEASE_NOTES: readonly PelagoReleaseNoteEntry[] = [
+  PELAGO_V0129_RELEASE_NOTE,
   PELAGO_V0128_RELEASE_NOTE,
   PELAGO_V0127_RELEASE_NOTE,
   PELAGO_V0126_RELEASE_NOTE,

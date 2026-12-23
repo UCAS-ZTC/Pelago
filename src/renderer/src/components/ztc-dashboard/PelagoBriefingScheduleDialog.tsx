@@ -196,9 +196,11 @@ export function PelagoBriefingScheduleDialog({
         className="flex max-h-[calc(100dvh-3rem)] flex-col overflow-hidden"
       >
         <DialogHeader className="shrink-0">
-          <DialogTitle className="flex items-center gap-2">
-            <CalendarClock className="size-4 shrink-0 text-primary" aria-hidden />
-            <span>{t('pelago.digest.schedule.title', 'Scheduled Desktop Briefings')}</span>
+          <DialogTitle>
+            <span className="flex items-center gap-2">
+              <CalendarClock className="size-4 shrink-0 text-primary" aria-hidden />
+              <span>{t('pelago.digest.schedule.title', 'Scheduled Desktop Briefings')}</span>
+            </span>
           </DialogTitle>
           <DialogDescription>
             {t(
@@ -234,14 +236,13 @@ export function PelagoBriefingScheduleDialog({
             </div>
             {schedule.dailyEnabled ? (
               <div className="flex items-center justify-between gap-3 border-t border-border/60 pt-2">
-                <Label htmlFor="pelago-briefing-daily-time" className="text-xs text-muted-foreground">
+                <Label htmlFor="pelago-briefing-daily-time" variant="dialog-muted">
                   {t('pelago.digest.schedule.timeLabel', 'Local generation time')}
                 </Label>
                 <Input
                   id="pelago-briefing-daily-time" data-pelago-briefing-daily-time="" type="time"
-                  value={schedule.dailyTime} disabled={saving || offline}
-                  onChange={(e) => handleTimeChange('dailyTime', e.target.value)}
-                  className="h-8 w-32 font-mono text-xs"
+                  variant="code" density="compact" value={schedule.dailyTime} disabled={saving || offline}
+                  onChange={(e) => handleTimeChange('dailyTime', e.target.value)} className="w-32"
                 />
               </div>
             ) : null}
@@ -280,25 +281,22 @@ export function PelagoBriefingScheduleDialog({
                   }
                 >
                   <SelectTrigger
+                    size="sm" density="compact" className="w-32" data-pelago-briefing-weekly-day=""
                     aria-label={t('pelago.digest.schedule.weeklyLabel', 'Weekly Operating Review')}
-                    className="h-8 w-32 text-xs"
-                    data-pelago-briefing-weekly-day=""
                   >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     {WEEKDAYS.map((day) => (
-                      <SelectItem key={day.value} value={day.value}>
-                        {t(day.key, day.fallback)}
-                      </SelectItem>
+                      <SelectItem key={day.value} value={day.value}>{t(day.key, day.fallback)}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
                 <Input
-                  type="time" aria-label={t('pelago.digest.schedule.timeLabel', 'Local generation time')}
+                  type="time" variant="code" density="compact" className="w-32"
+                  aria-label={t('pelago.digest.schedule.timeLabel', 'Local generation time')}
                   data-pelago-briefing-weekly-time="" value={schedule.weeklyTime}
                   disabled={saving || offline} onChange={(e) => handleTimeChange('weeklyTime', e.target.value)}
-                  className="h-8 w-32 font-mono text-xs"
                 />
               </div>
             ) : null}
@@ -314,30 +312,20 @@ export function PelagoBriefingScheduleDialog({
               className="grid grid-cols-1 gap-2 sm:grid-cols-2"
             >
               <Button
-                type="button"
-                size="sm"
-                variant={mode === 'ai' ? 'default' : 'outline'}
-                aria-pressed={mode === 'ai'}
-                disabled={saving || offline}
-                onClick={() => updateMode('ai')}
-                className="h-auto min-w-0 justify-start py-1.5 text-left text-xs whitespace-normal"
+                type="button" size="sm" variant={mode === 'ai' ? 'default' : 'outline'}
+                aria-pressed={mode === 'ai'} disabled={saving || offline}
+                onClick={() => updateMode('ai')} className="min-w-0 justify-start"
               >
                 <Sparkles className="size-3.5 shrink-0" aria-hidden />
                 <span className="truncate">{t('pelago.digest.modeAi', 'AI Executive Summary')}</span>
               </Button>
               <Button
-                type="button"
-                size="sm"
-                variant={mode === 'zero_token' ? 'default' : 'outline'}
-                aria-pressed={mode === 'zero_token'}
-                disabled={saving || offline}
-                onClick={() => updateMode('zero_token')}
-                className="h-auto min-w-0 justify-start py-1.5 text-left text-xs whitespace-normal"
+                type="button" size="sm" variant={mode === 'zero_token' ? 'default' : 'outline'}
+                aria-pressed={mode === 'zero_token'} disabled={saving || offline}
+                onClick={() => updateMode('zero_token')} className="min-w-0 justify-start"
               >
                 <Zap className="size-3.5 shrink-0" aria-hidden />
-                <span className="truncate">
-                  {t('pelago.digest.modeZeroToken', 'Zero-Token Quick Counts')}
-                </span>
+                <span className="truncate">{t('pelago.digest.modeZeroToken', 'Zero-Token Quick Counts')}</span>
               </Button>
             </div>
           </div>

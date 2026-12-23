@@ -12,6 +12,7 @@ import {
 import { resolveActiveOrgOperatorBot } from '../../../shared/ztc-bots/pelago-org-tree'
 import { DEFAULT_ZTC_SHARED_BOT_DEFAULTS } from '../../../shared/ztc-bots/ztc-shared-defaults-schema'
 import { defaultsPatchTouchesPrivilegePolicy } from '../ztc-shared/ztc-shared-defaults-and-skills'
+import type * as SharedDefaultsModule from '../ztc-shared/ztc-shared-defaults-and-skills'
 import { ImBridgeBriefingScheduler } from '../../im-bridge/im-bridge-briefing-scheduler'
 import {
   defaultImBridgeConfigFile,
@@ -51,7 +52,7 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('../ztc-shared/ztc-shared-defaults-and-skills', async (orig) => {
-  const actual = await orig<typeof import('../ztc-shared/ztc-shared-defaults-and-skills')>()
+  const actual = await orig<typeof SharedDefaultsModule>()
   return {
     ...actual,
     readZtcSharedDefaults: async () => mocks.sharedDefaults
@@ -231,7 +232,9 @@ describe('Wave 1 R1-3: Autonomous Desktop Briefings, Adaptive Daytime Memory & F
         inFlight: false
       })
       expect(settling.due).toBe(false)
-      if (!settling.due) expect(settling.reason).toBe('startup_settling')
+      if (!settling.due) {
+        expect(settling.reason).toBe('startup_settling')
+      }
 
       // User actively typing -> wait
       const userActive = evaluateCombatMemoryAutoEligibility({
@@ -244,7 +247,9 @@ describe('Wave 1 R1-3: Autonomous Desktop Briefings, Adaptive Daytime Memory & F
         inFlight: false
       })
       expect(userActive.due).toBe(false)
-      if (!userActive.due) expect(userActive.reason).toBe('user_active')
+      if (!userActive.due) {
+        expect(userActive.reason).toBe('user_active')
+      }
 
       // Settled + idle >= 120s -> triggers daytime_catchup!
       const due = evaluateCombatMemoryAutoEligibility({
@@ -273,7 +278,9 @@ describe('Wave 1 R1-3: Autonomous Desktop Briefings, Adaptive Daytime Memory & F
         inFlight: false
       })
       expect(sameDay.due).toBe(false)
-      if (!sameDay.due) expect(sameDay.reason).toBe('already_ran_today')
+      if (!sameDay.due) {
+        expect(sameDay.reason).toBe('already_ran_today')
+      }
     })
 
     it('gracefully falls back from paused Chief to active Department Head during daytime catch-up memory distillation', async () => {
