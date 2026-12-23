@@ -34,6 +34,7 @@ export type DirectStreamIterationResult = {
   toolCalls: PendingDirectToolCall[]
   stopReason?: ModelFabricIrStopReason
   streamError?: string
+  streamErrorCode?: string
   modelLabel: string
 }
 
@@ -67,6 +68,7 @@ export async function streamDirectIteration(params: {
   let text = ''
   let thinking = ''
   let streamError: string | undefined
+  let streamErrorCode: string | undefined
   let stopReason: ModelFabricIrStopReason | undefined
   let msgSeeded = false
   let thinkSeeded = false
@@ -247,6 +249,7 @@ export async function streamDirectIteration(params: {
         stopReason = ev.stopReason
       } else if (ev.kind === 'stream_error') {
         streamError = ev.message.trim() || 'Upstream stream error.'
+        streamErrorCode = ev.code?.trim() || undefined
       }
     }
   } finally {
@@ -301,6 +304,7 @@ export async function streamDirectIteration(params: {
     toolCalls: finishedCalls,
     stopReason,
     streamError,
+    ...(streamErrorCode ? { streamErrorCode } : {}),
     modelLabel
   }
 }

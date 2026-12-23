@@ -1,8 +1,9 @@
-// Multi-iteration streaming IR agent loop for Pelago Direct (`streamIr` + live text + sandboxed tools).
-import type { ModelFabricInProcessStreamResult } from '../model-fabric/model-fabric-inprocess-dispatch'
+// Multi-iteration streaming IR agent loop for Pelago Direct (`streamIr` + compact tools + long-context compaction).
+import type { AgentSessionFailureFact } from '../../shared/agent-session/failures/agent-session-failure'
 import type {
   ModelFabricIrMessage,
   ModelFabricIrRequest,
+  ModelFabricIrTool,
   ModelFabricIrUsage
 } from '../model-fabric/model-fabric-ir-types'
 import {
@@ -10,25 +11,31 @@ import {
   rememberSessionExecutedModel
 } from '../native-chat/agent-session-wire/journal-ingress/pelago-turn-routing-cache'
 import { withDirectBotTokenSecret } from './pelago-direct-bot-token'
+import { createCompactToolController } from './pelago-direct-compact-tools'
+import { computeDirectContextBudget } from './pelago-direct-context-budget'
 import {
   compactLiveTurnMessages,
-  DEFAULT_LIVE_TURN_MAX_BYTES
+  DEFAULT_COMPACTION_DIGEST_MAX_BYTES
 } from './pelago-direct-context-compaction'
-import { parseDirectReasoningEffort } from './pelago-direct-context-usage'
+import {
+  parseDirectReasoningEffort,
+  resolveDirectContextProfile
+} from './pelago-direct-context-usage'
+import {
+  claimSessionModeNoticeOnce,
+  isContextWindowOverflowError,
+  isModelToolsKnownUnsupported
+} from './pelago-direct-error-recovery'
 import { addDirectIrUsage } from './pelago-direct-journal-input'
-import { sanitizePelagoDirectEffortForModel } from './pelago-direct-session-options'
 import { resolveDirectLoopPolicySelection } from './pelago-direct-model-policy'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
+import { sanitizePelagoDirectEffortForModel } from './pelago-direct-session-options'
 import {
   streamDirectIteration,
   type DirectStreamIterationResult
 } from './pelago-direct-stream-iteration'
 import { toolsForDirectMode } from './pelago-direct-tool-policy'
-import {
-  capRecentToolResultImages,
-  isLikelyUnsupportedToolImageError,
-  stripAllToolResultImages
-} from './pelago-direct-turn-images'
+import { capRecentToolResultImages } from './pelago-direct-turn-images'
 import {
   collectHistoryCallIds,
   createDirectContextUsageRecorder,
@@ -36,10 +43,37 @@ import {
   type PelagoDirectTurnParams,
   type PelagoDirectTurnResult
 } from './pelago-direct-turn-loop-helpers'
+import {
+  applyEmergencyOverflowCompaction,
+  buildContextFullFailureFact,
+  CONTEXT_FULL_GUIDANCE_MESSAGE,
+  streamDirectWithRecovery
+} from './pelago-direct-turn-recovery'
+
+function formatCompactWindowLabel(tokens: number): string {
+  if (tokens >= 1_000_000) {
+    if (tokens % 1_000_000 === 0) {
+      return `${tokens / 1_000_000}M`
+    }
+    return tokens % 1_048_576 === 0
+      ? `${tokens / 1_048_576}M`
+      : `${Math.round((tokens / 1_000_000) * 10) / 10}M`
+  }
+  if (tokens >= 1_000) {
+    if (tokens % 1_000 === 0) {
+      return `${tokens / 1_000}K`
+    }
+    return tokens % 1024 === 0 ? `${tokens / 1024}K` : `${Math.round(tokens / 1_000)}K`
+  }
+  return String(Math.floor(tokens))
+}
 
 export type { PelagoDirectTurnParams, PelagoDirectTurnResult } from './pelago-direct-turn-loop-helpers'
 
 export const PELAGO_DIRECT_MAX_ITERATIONS = 32
+
+const CHAT_ONLY_FALLBACK_SYSTEM_HINT =
+  'Native tool calling is disabled for the active model (chat-only mode). Answer directly without emitting tool calls.'
 
 /** Runs one complete Pelago Direct user turn (up to `maxIterations` streaming tool cycles). */
 export async function runPelagoDirectTurnLoop(
@@ -63,7 +97,7 @@ export async function runPelagoDirectTurnLoop(
   const vaultProxyEnabled =
     params.vaultProxyEnabled ??
     (params.actsForOwner === true && Boolean(params.resolveCallerVaultScope))
-  const tools = toolsForDirectMode(
+  const allAuthorizedTools = toolsForDirectMode(
     params.readOnlyMode,
     params.interactionMode,
     mcpTools,
@@ -75,6 +109,7 @@ export async function runPelagoDirectTurnLoop(
     ...params.history.map((m) => ({ role: m.role, parts: [...m.parts] })),
     { role: 'user', parts: [...params.userParts] }
   ]
+  let pinnedCurrentTurnIndex = params.history.length
   const seenCallIds = collectHistoryCallIds(params.history)
   const totalUsage: ModelFabricIrUsage = {
     inputTokens: 0,
@@ -94,7 +129,11 @@ export async function runPelagoDirectTurnLoop(
       ...(latest ? { contextUsage: latest } : {})
     }
   }
-  const failed = (iterations: number, errorMessage: string): PelagoDirectTurnResult => {
+  const failed = (
+    iterations: number,
+    errorMessage: string,
+    failure?: AgentSessionFailureFact
+  ): PelagoDirectTurnResult => {
     const latest = contextUsage.getLatest()
     return {
       outcome: 'failed',
@@ -102,7 +141,8 @@ export async function runPelagoDirectTurnLoop(
       executedModel,
       usage: totalUsage,
       ...(latest ? { contextUsage: latest } : {}),
-      errorMessage
+      errorMessage,
+      ...(failure ? { failure } : {})
     }
   }
 
@@ -118,11 +158,73 @@ export async function runPelagoDirectTurnLoop(
   )
   const reasoningEffort = parseDirectReasoningEffort(effectiveEffortStr)
 
+  const contextProfile =
+    params.contextProfile ??
+    (await resolveDirectContextProfile(
+      activeSelection.providerId,
+      activeSelection.modelId,
+      params.modelFabricService.store
+    ))
+  let toolsDisabled =
+    params.toolsDisabled === true ||
+    contextProfile.supportsTools === false ||
+    (contextProfile.supportsTools !== true &&
+      isModelToolsKnownUnsupported(activeSelection.providerId, activeSelection.modelId))
+  if (
+    toolsDisabled &&
+    allAuthorizedTools.length > 0 &&
+    claimSessionModeNoticeOnce(
+      params.sessionId,
+      activeSelection.providerId,
+      activeSelection.modelId,
+      'chat-only'
+    )
+  ) {
+    params.emitNotice?.(
+      `Model "${activeSelection.modelId}" is configured or detected as chat-only (no native tool calling). Running without workspace/web tools.`
+    )
+  }
+
+  const compactToolController =
+    params.compactToolController ??
+    (!toolsDisabled && contextProfile.compactToolsMode && allAuthorizedTools.length > 0
+      ? createCompactToolController(allAuthorizedTools)
+      : undefined)
+  if (
+    compactToolController &&
+    compactToolController.getDeferredCategories().length > 0 &&
+    claimSessionModeNoticeOnce(
+      params.sessionId,
+      activeSelection.providerId,
+      activeSelection.modelId,
+      'compact-tools'
+    )
+  ) {
+    params.emitNotice?.(
+      `Compact tool mode enabled for ${activeSelection.modelId} (${formatCompactWindowLabel(contextProfile.contextWindowTokens)} context): loaded ${compactToolController.initialToolCount} core tools with on-demand expansion.`
+    )
+  }
+
+  const getActiveTools = (disabled: boolean): readonly ModelFabricIrTool[] =>
+    disabled
+      ? []
+      : compactToolController
+        ? compactToolController.getActiveTools()
+        : allAuthorizedTools
+
+  const buildSystemForState = (disabled: boolean): string[] => {
+    if (!disabled || params.systemPrompts.some((s) => s.includes('chat-only mode'))) {
+      return [...params.systemPrompts]
+    }
+    return [...params.systemPrompts, CHAT_ONLY_FALLBACK_SYSTEM_HINT]
+  }
+
   const rememberedRouting = readRememberedTurnRouting(
     params.sessionId,
     params.fence ?? 0,
     params.agent
   )
+  let emittedLiveCompaction = false
   for (let iteration = 1; iteration <= maxIterations; iteration += 1) {
     if (params.signal.aborted) {
       return interrupted(iteration - 1)
@@ -150,19 +252,46 @@ export async function runPelagoDirectTurnLoop(
     }
     if (iteration > 1) {
       capRecentToolResultImages(messages)
-      const compacted = compactLiveTurnMessages(
-        messages,
-        params.maxContextBytes ?? DEFAULT_LIVE_TURN_MAX_BYTES
-      )
-      if (compacted.compactedMessages > 0) {
-        messages.splice(0, messages.length, ...compacted.messages)
+    }
+    const iterTools = getActiveTools(toolsDisabled)
+    const iterSystem = buildSystemForState(toolsDisabled)
+    const iterBudget = computeDirectContextBudget({
+      contextWindowTokens: contextProfile.contextWindowTokens,
+      systemPrompts: iterSystem,
+      tools: iterTools
+    })
+    const liveCompactionOpts =
+      params.maxContextBytes !== undefined
+        ? {
+            maxBytes: params.maxContextBytes,
+            digestMaxBytes: DEFAULT_COMPACTION_DIGEST_MAX_BYTES,
+            pinnedCurrentTurnIndex
+          }
+        : {
+            maxTokens: iterBudget.liveTurnTokenBudget,
+            maxBytes: iterBudget.liveTurnMaxBytes,
+            digestMaxBytes: iterBudget.digestMaxBytes,
+            pinnedCurrentTurnIndex
+          }
+    const compacted = compactLiveTurnMessages(messages, liveCompactionOpts)
+    if (compacted.compactedMessages > 0 || compacted.trimmedToolResults > 0) {
+      messages.splice(0, messages.length, ...compacted.messages)
+      pinnedCurrentTurnIndex = compacted.pinnedCurrentTurnIndex
+      const skipDuplicateIter1Divider = iteration === 1 && params.replayCompactedNoticeEmitted === true
+      if (compacted.compactedMessages > 0 && !emittedLiveCompaction && !skipDuplicateIter1Divider) {
+        emittedLiveCompaction = true
+        params.emitNotice?.(
+          `Compacted ${compacted.compactedMessages} earlier message(s) in-turn to stay within context limits.`,
+          'compaction'
+        )
       }
     }
-    const buildIr = (): ModelFabricIrRequest => ({
+
+    const buildIr = (disabled: boolean): ModelFabricIrRequest => ({
       model: activeSelection.modelId,
-      system: [...params.systemPrompts],
+      system: buildSystemForState(disabled),
       messages: messages.map((m) => ({ role: m.role, parts: [...m.parts] })),
-      tools: [...tools],
+      tools: [...getActiveTools(disabled)],
       ...(reasoningEffort ? { reasoningEffort } : {}),
       stream: true
     })
@@ -182,38 +311,29 @@ export async function runPelagoDirectTurnLoop(
         : {}),
       signal: params.signal
     }
-    let stream: ModelFabricInProcessStreamResult
-    try {
-      stream = await params.modelFabricService.streamIr(streamMeta, buildIr())
-    } catch (error) {
-      if (params.signal.aborted) {
-        return interrupted(iteration)
-      }
-      if (isLikelyUnsupportedToolImageError(error) && stripAllToolResultImages(messages)) {
-        try {
-          stream = await params.modelFabricService.streamIr(streamMeta, buildIr())
-        } catch (retryError) {
-          if (params.signal.aborted) {
-            return interrupted(iteration)
-          }
-          return failed(
-            iteration,
-            scrubDirectToolText(
-              retryError instanceof Error ? retryError.message : 'Model Routing Center stream failed.',
-              secrets
-            )
-          )
-        }
-      } else {
-        return failed(
-          iteration,
-          scrubDirectToolText(
-            error instanceof Error ? error.message : 'Model Routing Center stream failed.',
-            secrets
-          )
-        )
-      }
+    const opened = await streamDirectWithRecovery({
+      params,
+      streamMeta,
+      activeSelection,
+      messages,
+      pinnedCurrentTurnIndex,
+      toolsDisabled,
+      liveTurnTokenBudget: iterBudget.liveTurnTokenBudget,
+      digestMaxBytes: iterBudget.digestMaxBytes,
+      secrets,
+      getActiveTools,
+      buildIr,
+      emitNotice: params.emitNotice
+    })
+    if (opened.kind === 'interrupted') {
+      return interrupted(iteration)
     }
+    if (opened.kind === 'failed') {
+      return failed(iteration, opened.errorMessage, opened.failure)
+    }
+    toolsDisabled = opened.toolsDisabled
+    pinnedCurrentTurnIndex = opened.pinnedCurrentTurnIndex
+    const stream = opened.stream
 
     executedModel = `${stream.providerId}/${stream.modelId}`
     let iterOut: DirectStreamIterationResult
@@ -250,6 +370,28 @@ export async function runPelagoDirectTurnLoop(
       return interrupted(iteration)
     }
     if (iterOut.streamError) {
+      const sseOverflow = isContextWindowOverflowError({
+        message: `${iterOut.streamErrorCode ?? ''} ${iterOut.streamError}`.trim()
+      })
+      if (sseOverflow) {
+        const nothingStreamed =
+          !iterOut.text && !iterOut.thinking && iterOut.toolCalls.length === 0
+        if (nothingStreamed && iteration < maxIterations) {
+          const step = applyEmergencyOverflowCompaction({
+            messages,
+            pinnedCurrentTurnIndex,
+            liveTurnTokenBudget: iterBudget.liveTurnTokenBudget,
+            digestMaxBytes: iterBudget.digestMaxBytes,
+            retryIndex: 1,
+            emitNotice: params.emitNotice
+          })
+          pinnedCurrentTurnIndex = step.pinnedCurrentTurnIndex
+          if (step.progressed) {
+            continue
+          }
+        }
+        return failed(iteration, CONTEXT_FULL_GUIDANCE_MESSAGE, buildContextFullFailureFact())
+      }
       return failed(iteration, scrubDirectToolText(iterOut.streamError, secrets))
     }
     if (iterOut.stopReason === 'incomplete' || iterOut.stopReason === 'content_filter') {
@@ -264,6 +406,11 @@ export async function runPelagoDirectTurnLoop(
       rememberSessionExecutedModel(params.sessionId, params.fence, iterOut.modelLabel)
     }
     if (iterOut.toolCalls.length === 0) {
+      if (iterOut.stopReason === 'max_tokens') {
+        params.emitNotice?.(
+          'Response reached the model output token limit and may be incomplete. Send "continue" if you want me to finish.'
+        )
+      }
       const latest = contextUsage.getLatest()
       return {
         outcome: 'completed',
@@ -280,7 +427,9 @@ export async function runPelagoDirectTurnLoop(
       iterOut,
       messages,
       secrets,
-      mcpToolMeta
+      mcpToolMeta,
+      compactToolController,
+      maxToolResultBytes: params.maxToolResultBytes ?? iterBudget.perToolResultBytes
     })
     if (batchOutcome === 'interrupted') {
       return interrupted(iteration)

@@ -145,7 +145,24 @@ export async function readCompletedImTurnSnapshot(
         }
       }
       const reply = structuredAgentSessionTurnReply(items, turnRow.itemId)
-      const rawReply = (reply.botProse || reply.prose).trim()
+      let rawReply = (reply.botProse || reply.prose).trim()
+      if (!reply.botProse.trim() && turnRow.body.outcome && turnRow.body.outcome !== 'success') {
+        const errStatus = [...items]
+          .reverse()
+          .find(
+            (item) =>
+              item.turnScope?.kind === 'turn' &&
+              item.turnScope.turnItemId === turnRow.itemId &&
+              item.body.kind === 'status' &&
+              item.body.tone === 'error' &&
+              item.body.text.trim().length > 0
+          )
+        if (errStatus?.body.kind === 'status') {
+          const errText = errStatus.body.text.trim()
+          // Do not slice before callers scrub secrets (avoids splitting secrets across a hard offset).
+          rawReply = rawReply ? `${rawReply}\n\n${errText}` : errText
+        }
+      }
       return { ok: true, rawReply, matchedRefs }
     }
     return { ok: true, rawReply: '', matchedRefs }

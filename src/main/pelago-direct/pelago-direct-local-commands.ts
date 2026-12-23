@@ -4,6 +4,8 @@ import { access } from 'node:fs/promises'
 import type { AgentChatPermissionChoice } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import { hasAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import type { AgentSessionContextUsage } from '../../shared/agent-session/conversation-context/agent-session-context-usage'
+import type { AgentSessionFailureFact } from '../../shared/agent-session/failures/agent-session-failure'
+import { agentSessionFailureWords } from '../../shared/agent-session/failures/agent-session-failure-words'
 import type { AgentJournalTurnScope } from '../../shared/agent-session/journal/agent-session-journal-turn-scope'
 import { AGENT_SESSION_TURN_NOTICE_PRESENTATION } from '../../shared/agent-session/journal/agent-session-turn-notice'
 import type { Bot } from '../../shared/bot-types'
@@ -206,6 +208,7 @@ export async function resolveTurnReadonlyAttachedFiles(input: {
   contextFloorKey?: string
   blocks: readonly NativeChatBlock[]
   replayedMessages: readonly ModelFabricIrMessage[]
+  postFloorUserTexts?: readonly string[]
   sessionAttachedCache?: PelagoDirectAttachedFilesCache
 }): Promise<string[]> {
   if (input.sessionAttachedCache && input.contextFloorKey !== undefined) {
@@ -220,16 +223,19 @@ export async function resolveTurnReadonlyAttachedFiles(input: {
   if (!input.actsForOwner) {
     return []
   }
-  // Skip untrusted compacted history digests so summarized assistant/tool logs never feed attachment extraction.
-  const historyUserTexts = input.replayedMessages
-    .filter((msg) => msg.role === 'user')
-    .flatMap((msg) =>
-      msg.parts.flatMap((p) =>
-        p.kind === 'text' && !p.text.trimStart().startsWith(COMPACTED_HISTORY_DIGEST_PREFIX)
-          ? [p.text]
-          : []
-      )
-    )
+  // Prefer pre-compaction post-floor root user texts when available so compacted turns keep attachment access;
+  // skip untrusted compacted history digests so summarized assistant/tool logs never feed attachment extraction.
+  const historyUserTexts = input.postFloorUserTexts
+    ? [...input.postFloorUserTexts]
+    : input.replayedMessages
+        .filter((msg) => msg.role === 'user')
+        .flatMap((msg) =>
+          msg.parts.flatMap((p) =>
+            p.kind === 'text' && !p.text.trimStart().startsWith(COMPACTED_HISTORY_DIGEST_PREFIX)
+              ? [p.text]
+              : []
+          )
+        )
   const found = await collectPelagoDirectSessionAttachmentFiles({
     attachmentStoreRoot: input.attachmentStoreRoot,
     blocks: input.blocks,
@@ -283,15 +289,26 @@ export function settlePelagoDirectTurn(args: {
   isEnded: () => boolean
   outcome: 'completed' | 'interrupted' | 'failed'
   errorMessage?: string
+  failure?: AgentSessionFailureFact
   contextUsage?: AgentSessionContextUsage
 }): void {
   if (args.isEnded()) {
     return
   }
-  if (args.outcome === 'failed' && args.errorMessage) {
+  if (args.outcome === 'failed' && (args.failure || args.errorMessage)) {
+    const statusBody = args.failure
+      ? {
+          kind: 'status' as const,
+          tone: 'error' as const,
+          ...agentSessionFailureWords(args.failure, {
+            agentName: 'Pelago Direct',
+            surface: 'row'
+          })
+        }
+      : { kind: 'status' as const, tone: 'error' as const, text: args.errorMessage! }
     args.sink.appendItem(
       buildDirectJournalIdentity('pelago-direct', args.sessionId, `pd-err:${randomUUID()}`),
-      { kind: 'status', tone: 'error', text: args.errorMessage },
+      statusBody,
       { turnScope: args.turnScope }
     )
   }

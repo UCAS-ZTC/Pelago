@@ -20,6 +20,11 @@ import {
   type PelagoModelTier
 } from '../../../../../../shared/ztc-bots/pelago-model-registry-schema'
 import { PelagoDefaultModelPinButton } from './PelagoModelFabricDefaultStrip'
+import {
+  formatContextWindowBadge,
+  PelagoModelFabricContextEditor,
+  type ToolSupportDraft
+} from './PelagoModelFabricContextEditor'
 import { PelagoModelFabricPricingEditor } from './PelagoModelFabricPricingEditor'
 import { pelagoTierLabel } from './pelago-model-registry-labels'
 
@@ -35,6 +40,9 @@ function PelagoModelFabricModelRowBase({
   showDefaultPin,
   isLocked,
   pricingOpen,
+  contextOpen,
+  ctxDraft,
+  toolsDraft,
   cnyMode,
   fxRate,
   numericFx,
@@ -43,7 +51,11 @@ function PelagoModelFabricModelRowBase({
   cacheDraft,
   onTierChange,
   onTogglePricing,
+  onToggleContext,
   onRemove,
+  onCtxChange,
+  onToolsChange,
+  onApplyContext,
   onFxRateChange,
   onToggleCurrency,
   onInChange,
@@ -56,6 +68,9 @@ function PelagoModelFabricModelRowBase({
   showDefaultPin: boolean
   isLocked: boolean
   pricingOpen: boolean
+  contextOpen: boolean
+  ctxDraft: string
+  toolsDraft: ToolSupportDraft
   cnyMode: boolean
   fxRate: string
   numericFx: number
@@ -64,7 +79,11 @@ function PelagoModelFabricModelRowBase({
   cacheDraft: string
   onTierChange: (modelId: string, tier: PelagoModelTier | undefined) => void
   onTogglePricing: (entry: ModelFabricModelEntry) => void
+  onToggleContext: (entry: ModelFabricModelEntry) => void
   onRemove: (modelId: string) => void
+  onCtxChange: (val: string) => void
+  onToolsChange: (val: ToolSupportDraft) => void
+  onApplyContext: (modelId: string) => void
   onFxRateChange: (val: string) => void
   onToggleCurrency: () => void
   onInChange: (val: string) => void
@@ -73,6 +92,7 @@ function PelagoModelFabricModelRowBase({
   onApplyPricing: (modelId: string) => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const ctxBadge = formatContextWindowBadge(entry.contextWindow)
   return (
     <div className="space-y-1.5 px-2.5 py-1.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -129,6 +149,24 @@ function PelagoModelFabricModelRowBase({
             type="button"
             size="xs"
             variant="ghost"
+            aria-expanded={contextOpen}
+            disabled={isLocked}
+            onClick={() => onToggleContext(entry)}
+          >
+            <span className="font-mono text-3xs tabular-nums">
+              {ctxBadge
+                ? entry.supportsTools === false
+                  ? `${ctxBadge} · ${t('pelago.modelFabric.models.chatOnlyShort', 'Chat')}`
+                  : ctxBadge
+                : entry.supportsTools === false
+                  ? t('pelago.modelFabric.models.chatOnlyShort', 'Chat')
+                  : t('pelago.modelFabric.models.contextBtn', 'Context')}
+            </span>
+          </Button>
+          <Button
+            type="button"
+            size="xs"
+            variant="ghost"
             aria-expanded={pricingOpen}
             disabled={isLocked}
             onClick={() => onTogglePricing(entry)}
@@ -151,6 +189,16 @@ function PelagoModelFabricModelRowBase({
           </Button>
         </div>
       </div>
+      {contextOpen ? (
+        <PelagoModelFabricContextEditor
+          ctxDraft={ctxDraft}
+          toolsDraft={toolsDraft}
+          disabled={isLocked}
+          onCtxChange={onCtxChange}
+          onToolsChange={onToolsChange}
+          onApply={() => onApplyContext(entry.id)}
+        />
+      ) : null}
       {pricingOpen ? (
         <PelagoModelFabricPricingEditor
           cnyMode={cnyMode}

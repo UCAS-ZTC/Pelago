@@ -151,6 +151,10 @@ export type ModelFabricIrRequest = {
   store?: boolean
   previousResponseId?: string
   include?: string[]
+  /** Internal hint emitted only to native/compat Ollama endpoints as `options.num_ctx`. */
+  ollamaNumCtx?: number
+  /** Internal resolved context window hint used to keep default `max_tokens` within small windows. */
+  targetContextWindowTokens?: number
 }
 
 export type ModelFabricIrResponse = {

@@ -1,5 +1,6 @@
 // Helper types, context-usage tracker, and tool-batch executor for Pelago Direct's turn loop.
 import type { AgentSessionContextUsage } from '../../shared/agent-session/conversation-context/agent-session-context-usage'
+import type { AgentSessionFailureFact } from '../../shared/agent-session/failures/agent-session-failure'
 import type { AgentJournalTurnScope } from '../../shared/agent-session/journal/agent-session-journal-turn-scope'
 import type { BotAgent } from '../../shared/bot-types'
 import type { ModelFabricSelectionRef } from '../../shared/model-fabric/model-fabric-identifiers'
@@ -16,10 +17,13 @@ import type {
   ModelFabricIrUsage
 } from '../model-fabric/model-fabric-ir-types'
 import type { PelagoDirectCollabServices } from './pelago-direct-collab-types'
+import type { PelagoDirectCompactToolController } from './pelago-direct-compact-tools'
+import type { DirectContextBudget } from './pelago-direct-context-budget'
 import type { ModelFabricRuntimeService } from '../model-fabric/model-fabric-runtime-service'
 import {
   buildDirectContextUsage,
-  resolveDirectContextWindowTokens
+  resolveDirectContextWindowTokens,
+  type DirectModelContextProfile
 } from './pelago-direct-context-usage'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import type {
@@ -76,6 +80,13 @@ export type PelagoDirectTurnParams = DirectReadSandboxOptions &
   signal: AbortSignal
   maxIterations?: number
   maxContextBytes?: number
+  maxToolResultBytes?: number
+  contextProfile?: DirectModelContextProfile
+  contextBudget?: DirectContextBudget
+  compactToolController?: PelagoDirectCompactToolController
+  toolsDisabled?: boolean
+  replayCompactedNoticeEmitted?: boolean
+  emitNotice?: (text: string, presentation?: 'turn-notice' | 'compaction') => void
   vaultSecrets?: readonly string[]
   resolveCallerVaultScope?: () => Promise<VaultProxyCallerScope>
   vaultProxyEnabled?: boolean
@@ -111,6 +122,7 @@ export type PelagoDirectTurnResult = {
   usage: ModelFabricIrUsage
   contextUsage?: AgentSessionContextUsage
   errorMessage?: string
+  failure?: AgentSessionFailureFact
 }
 
 export function collectHistoryCallIds(history: readonly ModelFabricIrMessage[]): Set<string> {
@@ -164,8 +176,19 @@ export async function executeDirectIterationTools(input: {
   messages: ModelFabricIrMessage[]
   secrets: readonly string[]
   mcpToolMeta?: ReadonlyMap<string, PelagoDirectMcpToolMeta>
+  compactToolController?: PelagoDirectCompactToolController
+  maxToolResultBytes?: number
 }): Promise<'continue' | 'interrupted'> {
-  const { params, activeSelection, iterOut, messages, secrets, mcpToolMeta } = input
+  const {
+    params,
+    activeSelection,
+    iterOut,
+    messages,
+    secrets,
+    mcpToolMeta,
+    compactToolController,
+    maxToolResultBytes
+  } = input
   const assistantParts: ModelFabricIrPart[] = [
     ...iterOut.thinkingParts,
     ...iterOut.textParts,
@@ -209,7 +232,9 @@ export async function executeDirectIterationTools(input: {
               store: params.modelFabricService.store
             }
           : undefined,
-      mcpToolMeta
+      mcpToolMeta,
+      compactToolController: compactToolController ?? params.compactToolController,
+      maxToolResultBytes: maxToolResultBytes ?? params.maxToolResultBytes
     })
     if (dispatched.kind === 'interrupted') {
       return 'interrupted'

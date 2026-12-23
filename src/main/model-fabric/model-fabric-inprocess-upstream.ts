@@ -19,6 +19,7 @@ import {
 } from './model-fabric-inprocess-body'
 import { CrossProtocolUnsupportedError, type ModelFabricIrRequest } from './model-fabric-ir-types'
 import { isFailoverStatusCode } from './model-fabric-key-cooldown'
+import { isLikelyOllamaEndpoint } from './model-fabric-ollama-probe'
 import {
   encodeIrForProtocol,
   resolveCrossProtocolUpstreamUrl
@@ -26,6 +27,8 @@ import {
 import { orderRouteGroupTargetsWithPace } from './model-fabric-route-group-order'
 import { resolveTargetKeyDispatchOptions } from './model-fabric-route-group-selector'
 import { dispatchWithKeyFailover } from './model-fabric-upstream-dispatch'
+import { isLocalModelFabricProvider } from './model-fabric-usage-costing'
+import { defaultDirectContextWindowTokens } from '../pelago-direct/pelago-direct-context-usage'
 
 export {
   MAX_INPROCESS_RESPONSE_BYTES,
@@ -161,9 +164,34 @@ export async function openInProcessUpstream(
         sticky
       })
       try {
+        const localProvider = isLocalModelFabricProvider(provider)
+        const ollamaEndpoint = isLikelyOllamaEndpoint(provider)
+        const lowerModelId = modelId.trim().toLowerCase()
+        const modelEntry = provider.models.find((m) => m.id.trim().toLowerCase() === lowerModelId)
+        const targetContextWindowTokens =
+          modelEntry?.contextWindow ??
+          defaultDirectContextWindowTokens(modelId, { isLocalProvider: localProvider })
+        const ollamaNumCtx =
+          ollamaEndpoint && provider.protocol === 'openai-chat'
+            ? Math.min(
+                Math.max(
+                  4_096,
+                  ir.ollamaNumCtx ??
+                    modelEntry?.contextWindow ??
+                    Math.min(targetContextWindowTokens, 32_768)
+                ),
+                131_072
+              )
+            : undefined
         const encoded = encodeIrForProtocol(
           provider.protocol,
-          { ...ir, model: modelId, stream },
+          {
+            ...ir,
+            model: modelId,
+            stream,
+            targetContextWindowTokens,
+            ...(ollamaNumCtx !== undefined ? { ollamaNumCtx } : { ollamaNumCtx: undefined })
+          },
           modelId,
           {
             resolveThoughtSignature: (callId) =>
@@ -191,7 +219,7 @@ export async function openInProcessUpstream(
           ...keyOpts,
           approxInputTokens,
           skipPaceWait: waitedForPace || hasMoreTargets,
-          ...(stream ? {} : { connectTimeoutMs: 120_000 }),
+          ...(!stream || localProvider ? { connectTimeoutMs: 120_000 } : {}),
           fetchUpstream: deps.fetchUpstream,
           onLearnedAuthHeader: (mode) =>
             deps.store.recordLearnedAuthHeader(provider.id, mode, {

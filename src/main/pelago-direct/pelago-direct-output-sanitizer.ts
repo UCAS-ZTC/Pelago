@@ -86,8 +86,13 @@ export function buildDirectJournalPayload(
   }
 }
 
-/** Produces scrubbed text capped at `24 KiB` for returning to the upstream LLM. */
-export function buildDirectLlmToolText(raw: string, vaultSecrets: readonly string[] = []): string {
+/** Produces scrubbed text capped at `maxBytes` (default `24 KiB`) for returning to the upstream LLM. */
+export function buildDirectLlmToolText(
+  raw: string,
+  vaultSecrets: readonly string[] = [],
+  maxBytes = DIRECT_LLM_RESULT_BYTES
+): string {
   const safe = scrubDirectToolText(raw, vaultSecrets)
-  return boundUtf8HeadTail(safe, DIRECT_LLM_RESULT_BYTES).text
+  const cap = Number.isFinite(maxBytes) && maxBytes >= 512 ? Math.floor(maxBytes) : DIRECT_LLM_RESULT_BYTES
+  return boundUtf8HeadTail(safe, cap).text
 }

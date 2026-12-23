@@ -1,5 +1,9 @@
 // Live-turn multimodal tool-result image cap & HTTP 400/422 non-vision model fallback helpers (R2-2).
 import type { ModelFabricIrMessage } from '../model-fabric/model-fabric-ir-types'
+import {
+  isContextWindowOverflowError,
+  isUnsupportedToolsError
+} from './pelago-direct-error-recovery'
 
 const MAX_LIVE_TURN_TOOL_IMAGES = 2
 
@@ -52,6 +56,9 @@ export function stripAllToolResultImages(messages: ModelFabricIrMessage[]): bool
 
 /** Returns true when an upstream stream error is likely a 400/422 rejection of multimodal tool-result images. */
 export function isLikelyUnsupportedToolImageError(error: unknown): boolean {
+  if (isUnsupportedToolsError(error) || isContextWindowOverflowError(error)) {
+    return false
+  }
   const status =
     error &&
     typeof error === 'object' &&

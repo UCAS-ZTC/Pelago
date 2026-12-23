@@ -105,6 +105,9 @@ export function encodeIrToOpenAiChatRequest(
   if (ir.maxTokens !== undefined && ir.maxTokens > 0) {
     out.max_tokens = ir.maxTokens
   }
+  if (ir.ollamaNumCtx !== undefined && Number.isFinite(ir.ollamaNumCtx) && ir.ollamaNumCtx >= 512) {
+    out.options = { num_ctx: Math.floor(ir.ollamaNumCtx) }
+  }
   if (ir.temperature !== undefined) {
     out.temperature = ir.temperature
   }

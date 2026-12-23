@@ -12,6 +12,11 @@ import {
 import { redactSecretsFromText } from './model-fabric-auth-headers'
 import { isJsonRecord } from './model-fabric-ir-types'
 import { KeyCooldownTracker } from './model-fabric-key-cooldown'
+import {
+  enrichDiscoveredOllamaModels,
+  extractContextWindowFromModelRecord,
+  extractSupportsToolsFromModelRecord
+} from './model-fabric-ollama-probe'
 import { createGuardedUpstreamFetch, type UpstreamFetchFn } from './model-fabric-pinned-fetch'
 import type { ActiveKeySecret, ModelFabricProviderStore } from './model-fabric-provider-store'
 import { dispatchWithKeyFailover, readBoundedResponseText } from './model-fabric-upstream-dispatch'
@@ -72,10 +77,14 @@ function parseDiscoveredPage(
     seen.add(folded)
     const displayName =
       sanitizeDisplayText(item.display_name, 80) ?? sanitizeDisplayText(item.displayName, 80)
+    const contextWindow = extractContextWindowFromModelRecord(item)
+    const supportsTools = extractSupportsToolsFromModelRecord(item)
     const isRouteGroup = rawId.startsWith('group/') || item.owned_by === 'magpie-group'
     out.push({
       id: rawId,
       ...(displayName ? { displayName } : {}),
+      ...(contextWindow !== undefined ? { contextWindow } : {}),
+      ...(supportsTools !== undefined ? { supportsTools } : {}),
       discovered: true,
       ...(isRouteGroup ? { isRouteGroup: true } : {}),
       enabled: true
@@ -131,6 +140,15 @@ export function mergeDiscoveredModels(
         ? {
             ...entry,
             ...(!entry.displayName && hit.displayName ? { displayName: hit.displayName } : {}),
+            ...(entry.contextWindow === undefined && hit.contextWindow !== undefined
+              ? { contextWindow: hit.contextWindow }
+              : {}),
+            ...(entry.supportsTools === undefined && hit.supportsTools !== undefined
+              ? { supportsTools: hit.supportsTools }
+              : {}),
+            ...(hit.specialties?.includes('vision') && !entry.specialties?.includes('vision')
+              ? { specialties: [...(entry.specialties ?? []), 'vision'] }
+              : {}),
             ...(hit.isRouteGroup ? { isRouteGroup: true } : {})
           }
         : entry
@@ -267,6 +285,17 @@ export async function probeModelFabricProvider(params: {
         break
       }
     }
+    await enrichDiscoveredOllamaModels({
+      provider: {
+        ...params.provider,
+        ...(learnedAuthHeader ? { learnedAuthHeader } : {})
+      },
+      normalizedBaseUrl: normalized.normalized,
+      keys: params.keys,
+      models: discoveredModels,
+      fetchUpstream,
+      signal
+    })
     return {
       ok: true,
       normalizedBaseUrl: normalized.normalized,

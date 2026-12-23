@@ -2,9 +2,9 @@
 import { randomUUID } from 'node:crypto'
 import type { BotAgent } from '../../shared/bot-types'
 import { clampUtf8TextPrefix } from '../../shared/text/utf8-byte-limits'
-import { hasForbiddenJsonKey } from '../../shared/ztc-events/ztc-json-path-evaluator'
 import type { ModelFabricIrUsage } from '../model-fabric/model-fabric-ir-types'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
+import { parseAndRepairDirectToolArgsJson } from './pelago-direct-tool-args-repair'
 
 const MAX_JOURNAL_INPUT_STR_BYTES = 2 * 1024
 const MAX_JOURNAL_INPUT_ENTRIES = 24
@@ -41,35 +41,8 @@ export function allocateUniqueCallId(rawId: string | undefined, seen: Set<string
 
 export function parseDirectToolArgsJson(
   raw: string
-): { ok: true; value: Record<string, unknown> } | { ok: false; error: string } {
-  const trimmed = raw.trim()
-  if (!trimmed) {
-    return { ok: true, value: {} }
-  }
-  try {
-    const parsed: unknown = JSON.parse(trimmed)
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      if (hasForbiddenJsonKey(parsed)) {
-        return { ok: false, error: 'Tool arguments contain forbidden prototype keys.' }
-      }
-      const out: Record<string, unknown> = {}
-      for (const [k, v] of Object.entries(parsed)) {
-        if (k === '__proto__' || k === 'constructor' || k === 'prototype') {
-          continue
-        }
-        Object.defineProperty(out, k, {
-          value: v,
-          enumerable: true,
-          writable: true,
-          configurable: true
-        })
-      }
-      return { ok: true, value: out }
-    }
-    return { ok: false, error: 'Tool arguments must decode to a JSON object.' }
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : 'Invalid JSON arguments.' }
-  }
+): { ok: true; value: Record<string, unknown>; repaired?: boolean } | { ok: false; error: string } {
+  return parseAndRepairDirectToolArgsJson(raw)
 }
 
 export function formatDirectQuestionAnswersText(

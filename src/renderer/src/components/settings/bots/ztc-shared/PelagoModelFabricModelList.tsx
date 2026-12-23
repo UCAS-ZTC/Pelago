@@ -20,6 +20,12 @@ import { clearGlobalDefaultModelFabricIf } from './PelagoModelFabricDefaultStrip
 import { providerNeedsApiKey } from './pelago-model-fabric-labels'
 import { PelagoModelFabricModelRow } from './PelagoModelFabricModelRow'
 import {
+  isContextDraftDirty,
+  resolveModelContextDraft,
+  toolSupportToDraft,
+  type ToolSupportDraft
+} from './PelagoModelFabricContextEditor'
+import {
   convertPriceFieldCurrency,
   resolveModelPricingDraft,
   roundDisplayPrice
@@ -72,6 +78,9 @@ export function PelagoModelFabricModelList({
   const [cnyMode, setCnyMode] = useState(preset.suggestedCurrency === 'CNY')
   const [fxRate, setFxRate] = useState(String(MODEL_FABRIC_DEFAULT_USD_TO_CNY_RATE))
   const [pricingModelId, setPricingModelId] = useState<string | null>(null)
+  const [contextModelId, setContextModelId] = useState<string | null>(null)
+  const [ctxDraft, setCtxDraft] = useState('')
+  const [toolsDraft, setToolsDraft] = useState<ToolSupportDraft>('auto')
   const [inDraft, setInDraft] = useState('')
   const [outDraft, setOutDraft] = useState('')
   const [cacheDraft, setCacheDraft] = useState('')
@@ -93,9 +102,13 @@ export function PelagoModelFabricModelList({
   const pricingEntry = pricingModelId
     ? (models.find((m) => m.id === pricingModelId) ?? null)
     : null
+  const contextEntry = contextModelId
+    ? (models.find((m) => m.id === contextModelId) ?? null)
+    : null
   const isDirty =
     newModelId.trim().length > 0 ||
-    isPricingDraftDirty(pricingEntry, inDraft, outDraft, cacheDraft, cnyMode, numericFx)
+    isPricingDraftDirty(pricingEntry, inDraft, outDraft, cacheDraft, cnyMode, numericFx) ||
+    isContextDraftDirty(contextEntry, ctxDraft, toolsDraft)
 
   useEffect(() => {
     onDirtyChange?.(isDirty)
@@ -195,6 +208,7 @@ export function PelagoModelFabricModelList({
       setPricingModelId(null)
       return
     }
+    setContextModelId(null)
     setPricingModelId(entry.id)
     const mult = cnyMode ? numericFx : 1
     setInDraft(entry.pricing ? roundDisplayPrice(entry.pricing.inputPer1MUsd * mult) : '')
@@ -204,6 +218,42 @@ export function PelagoModelFabricModelList({
         ? roundDisplayPrice(entry.pricing.cacheReadPer1MUsd * mult)
         : ''
     )
+  }
+
+  const openContext = (entry: ModelFabricModelEntry) => {
+    if (contextModelId === entry.id) {
+      setContextModelId(null)
+      return
+    }
+    setPricingModelId(null)
+    setContextModelId(entry.id)
+    setCtxDraft(entry.contextWindow ? String(entry.contextWindow) : '')
+    setToolsDraft(toolSupportToDraft(entry.supportsTools))
+  }
+
+  const applyContext = (modelId: string) => {
+    const result = resolveModelContextDraft({
+      ctxDraft,
+      toolsDraft,
+      invalidMsg: t(
+        'pelago.modelFabric.models.invalidContext',
+        'Enter a valid integer context window (512 to 10,000,000 tokens), or leave blank for Auto.'
+      )
+    })
+    if (result.kind === 'error') {
+      toast.error(result.message)
+      return
+    }
+    const nextModels = models.map((m) =>
+      m.id === modelId
+        ? {
+            ...m,
+            contextWindow: result.contextWindow,
+            supportsTools: result.supportsTools
+          }
+        : m
+    )
+    persistModels(nextModels, () => setContextModelId(null))
   }
 
   const toggleCurrencyMode = () => {
@@ -325,6 +375,9 @@ export function PelagoModelFabricModelList({
                 showDefaultPin={showDefaultPin}
                 isLocked={isLocked}
                 pricingOpen={pricingModelId === entry.id}
+                contextOpen={contextModelId === entry.id}
+                ctxDraft={ctxDraft}
+                toolsDraft={toolsDraft}
                 cnyMode={cnyMode}
                 fxRate={fxRate}
                 numericFx={numericFx}
@@ -335,14 +388,21 @@ export function PelagoModelFabricModelList({
                   persistModels(models.map((m) => (m.id === modelId ? { ...m, tier } : m)))
                 }
                 onTogglePricing={openPricing}
+                onToggleContext={openContext}
                 onRemove={(modelId) => {
                   const nextModels = models.filter((m) => m.id !== modelId)
                   persistModels(nextModels, () => {
                     if (pricingModelId === modelId) {
                       setPricingModelId(null)
                     }
+                    if (contextModelId === modelId) {
+                      setContextModelId(null)
+                    }
                   })
                 }}
+                onCtxChange={setCtxDraft}
+                onToolsChange={setToolsDraft}
+                onApplyContext={applyContext}
                 onFxRateChange={setFxRate}
                 onToggleCurrency={toggleCurrencyMode}
                 onInChange={setInDraft}

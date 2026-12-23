@@ -30,6 +30,8 @@ import {
   isPelagoDirectCollabToolName,
   isPelagoDirectDevAndArtifactToolName
 } from './pelago-direct-collab-tool-defs'
+import { REPLY_ONLY_REFUSAL } from '../bots/bot-look-around-policy'
+import { ENABLE_TOOLS_TOOL_NAME } from './pelago-direct-compact-tools'
 import { classifyDirectToolPolicy } from './pelago-direct-tool-policy'
 import {
   executeDirectAskUserQuestion,
@@ -62,7 +64,8 @@ function makeToolResult(
   text: string,
   isError: boolean,
   secrets: readonly string[],
-  images?: readonly ModelFabricIrImagePart[]
+  images?: readonly ModelFabricIrImagePart[],
+  maxBytes?: number
 ): DirectToolDispatchOutcome {
   return {
     kind: 'result',
@@ -71,7 +74,7 @@ function makeToolResult(
       callId: call.callId,
       name: call.name,
       callKind: 'function',
-      text: buildDirectLlmToolText(text, secrets),
+      text: buildDirectLlmToolText(text, secrets, maxBytes),
       isError,
       ...(images?.length ? { images: [...images] } : {})
     }
@@ -119,7 +122,22 @@ export async function dispatchDirectToolCall(
   if (!parsed.ok) {
     const errText = `Invalid tool arguments: ${parsed.error}`
     emitToolRow('failed', errText)
-    return makeToolResult(call, errText, true, ctx.secrets)
+    return makeToolResult(call, errText, true, ctx.secrets, undefined, ctx.maxToolResultBytes)
+  }
+
+  if (call.name === ENABLE_TOOLS_TOOL_NAME) {
+    if (ctx.readOnlyMode === 'reply-only') {
+      emitToolRow('failed', REPLY_ONLY_REFUSAL)
+      return makeToolResult(call, REPLY_ONLY_REFUSAL, true, ctx.secrets, undefined, ctx.maxToolResultBytes)
+    }
+    if (!ctx.compactToolController) {
+      const msg = 'All authorized tools are already active in full mode.'
+      emitToolRow('completed', msg)
+      return makeToolResult(call, msg, false, ctx.secrets, undefined, ctx.maxToolResultBytes)
+    }
+    const expanded = ctx.compactToolController.expand(parsed.value)
+    emitToolRow('completed', expanded.text)
+    return makeToolResult(call, expanded.text, false, ctx.secrets, undefined, ctx.maxToolResultBytes)
   }
 
   const isBotSession = ctx.isBotHomeSession === true
@@ -145,7 +163,8 @@ export async function dispatchDirectToolCall(
     vaultProxyEnabled: liveCtx.vaultProxyEnabled, hasCollabServices: Boolean(liveCtx.pelagoDirectCollab),
     isAuthorizedSharedDeliverableWrite, webAccessPolicy: liveCtx.webAccessPolicy
   })
-  if (verdict.decision === 'deny') { emitToolRow('failed', verdict.reason); return makeToolResult(call, verdict.reason, true, liveCtx.secrets) }
+  if (verdict.decision === 'deny') { emitToolRow('failed', verdict.reason); return makeToolResult(call, verdict.reason, true, liveCtx.secrets, undefined, liveCtx.maxToolResultBytes) }
+  ctx.compactToolController?.autoActivateIfAuthorized(call.name)
 
   emitToolRow('running')
   try {
@@ -218,7 +237,7 @@ export async function dispatchDirectToolCall(
         `MCP tool ${mcpMeta.serverName}/${mcpMeta.displayToolName} output`,
         mcpOut.text
       )
-      return makeToolResult(call, fenced, mcpOut.isError, ctx.secrets)
+      return makeToolResult(call, fenced, mcpOut.isError, ctx.secrets, undefined, ctx.maxToolResultBytes)
     }
 
     if (isPelagoDirectCollabToolName(call.name)) {
@@ -250,7 +269,7 @@ export async function dispatchDirectToolCall(
         return { kind: 'interrupted' }
       }
       emitToolRow(collabOut.isError ? 'failed' : 'completed', collabOut.text)
-      return makeToolResult(call, collabOut.text, collabOut.isError, ctx.secrets)
+      return makeToolResult(call, collabOut.text, collabOut.isError, ctx.secrets, undefined, ctx.maxToolResultBytes)
     }
 
     if (!isPelagoDirectToolName(call.name) || call.name === 'ask_user_question') {
@@ -301,7 +320,8 @@ export async function dispatchDirectToolCall(
     if (executed.untrustedSourceLabel) {
       // Scrub, collapse pathological `>` runs, and cap BEFORE wrapping so post-wrap clamping never breaks the fence.
       const scrubbed = scrubDirectToolText(executed.text, liveCtx.secrets).replace(/>{32,}/g, '>>>')
-      const preCapped = boundUtf8HeadTail(scrubbed, Math.max(2_048, DIRECT_LLM_RESULT_BYTES - 768)).text
+      const resultCap = liveCtx.maxToolResultBytes ?? DIRECT_LLM_RESULT_BYTES
+      const preCapped = boundUtf8HeadTail(scrubbed, Math.max(1_536, resultCap - 768)).text
       const fenced = untrustedContent(executed.untrustedSourceLabel, preCapped)
       return {
         kind: 'result',
@@ -316,7 +336,7 @@ export async function dispatchDirectToolCall(
         }
       }
     }
-    return makeToolResult(call, executed.text, executed.isError, liveCtx.secrets, executed.images)
+    return makeToolResult(call, executed.text, executed.isError, liveCtx.secrets, executed.images, liveCtx.maxToolResultBytes)
   } catch (error) {
     const errMsg = ctx.signal.aborted
       ? 'Tool call interrupted.'

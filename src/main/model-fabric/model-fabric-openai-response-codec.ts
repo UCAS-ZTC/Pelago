@@ -113,7 +113,12 @@ export function parseOpenAiAssistantParts(msg: Record<string, unknown>): ModelFa
         kind: 'tool_call',
         id: typeof call.id === 'string' && call.id ? call.id : `call_${parts.length}`,
         name,
-        argsJson: typeof call.function.arguments === 'string' ? call.function.arguments : '{}'
+        argsJson:
+          typeof call.function.arguments === 'string'
+            ? call.function.arguments
+            : isJsonRecord(call.function.arguments)
+              ? JSON.stringify(call.function.arguments)
+              : '{}'
       })
     }
   }

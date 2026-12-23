@@ -11,6 +11,7 @@ import type { VaultProxyCallerScope } from '../bots/pelago-vault/pelago-credenti
 import type { ModelFabricIrPart } from '../model-fabric/model-fabric-ir-types'
 import type { ModelFabricRuntimeService } from '../model-fabric/model-fabric-runtime-service'
 import type { PelagoDirectCollabServices } from './pelago-direct-collab-types'
+import type { PelagoDirectCompactToolController } from './pelago-direct-compact-tools'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import type {
   DirectReadSandboxOptions,
@@ -73,6 +74,8 @@ export type DirectToolDispatchContext = DirectReadSandboxOptions &
       }
     ) => Promise<PelagoVerifiedArtifact | null>
     mcpToolMeta?: ReadonlyMap<string, PelagoDirectMcpToolMeta>
+    compactToolController?: PelagoDirectCompactToolController
+    maxToolResultBytes?: number
     callMcpTool?: (
       qualifiedName: string,
       args: Record<string, unknown>,

@@ -11,6 +11,7 @@ import { hasForbiddenJsonKey } from '../../shared/ztc-bots/pelago-company-snapsh
 import type { ModelFabricIrMessage, ModelFabricIrPart } from '../model-fabric/model-fabric-ir-types'
 import type { AgentSessionJournalReads } from '../native-chat/agent-session-journal/journal-reads'
 import { DEFAULT_COMPACTION_DIGEST_MAX_BYTES, buildCompactedHistoryDigest, estimateIrMessageBytes, scrubReplayedIrMessages } from './pelago-direct-context-compaction'
+import { estimateIrMessageTokens } from './pelago-direct-context-budget'
 import { boundUtf8HeadTail } from './pelago-direct-output-sanitizer'
 import { hydrateRecentReplayImages, type DirectJournalImageReplayOptions } from './pelago-direct-replay-images'
 
@@ -24,12 +25,17 @@ const UNSAFE_LABEL_RE = /[\p{Cc}\u200e\u200f\u202a-\u202e\u2066-\u2069[\]]+/gu
 
 type ReplayUnit = {
   messages: ModelFabricIrMessage[]
+  tokens: number
   bytes: number
 }
 
 export type DirectJournalReplayResult = {
   messages: ModelFabricIrMessage[]
   compactedMessages: number
+  /** Canonical floor key observed during the exact replay read (eliminates TOCTOU). */
+  floorKey?: string
+  /** Post-floor root user message texts captured BEFORE compaction (preserves attachment allowlists). */
+  postFloorUserTexts?: string[]
 }
 
 function sanitizeImageLabel(raw: string): string {
@@ -52,7 +58,7 @@ function extractMessageText(body: AgentJournalMessageItem): string {
 }
 
 /** Always returns a prototype-safe JSON object string bounded to `MAX_TOOL_ARGS_JSON_BYTES`. */
-function safeValidToolArgsJson(input: unknown): string {
+function safeValidToolArgsJson(input: unknown, maxArgsBytes = MAX_TOOL_ARGS_JSON_BYTES): string {
   let obj: Record<string, unknown> | null = null
   if (typeof input === 'string') {
     const trimmed = input.trim()
@@ -89,7 +95,7 @@ function safeValidToolArgsJson(input: unknown): string {
   try {
     const serialized = JSON.stringify(obj)
     const byteLen = Buffer.byteLength(serialized, 'utf8')
-    if (byteLen <= MAX_TOOL_ARGS_JSON_BYTES) {
+    if (byteLen <= maxArgsBytes) {
       return serialized
     }
     const summary: Record<string, unknown> = { _truncated: true, _bytes: byteLen }
@@ -123,16 +129,42 @@ function uniqueCallId(base: string, itemId: string, seen: Set<string>): string {
 /** Converts post-floor root journal rows into alternating canonical IR messages with deterministic compaction on overflow. */
 export function journalItemsToIrMessagesWithMeta(
   items: readonly Pick<AgentJournalRenderItem, 'itemId' | 'body' | 'agentId'>[],
-  options: { maxBytes?: number; skipItemIds?: ReadonlySet<string> } = {}
+  options: {
+    maxBytes?: number
+    maxTokens?: number
+    perMessageMaxBytes?: number
+    perToolMaxBytes?: number
+    digestMaxBytes?: number
+    skipItemIds?: ReadonlySet<string>
+  } = {}
 ): DirectJournalReplayResult {
+  const tokenLimit =
+    options.maxTokens !== undefined && Number.isFinite(options.maxTokens) && options.maxTokens > 0
+      ? Math.max(128, Math.floor(options.maxTokens))
+      : null
   const maxBytes =
     options.maxBytes !== undefined && Number.isFinite(options.maxBytes)
       ? Math.max(64, Math.floor(options.maxBytes))
-      : DEFAULT_MAX_REPLAY_BYTES
-  const msgCap = Math.min(PER_MESSAGE_REPLAY_BYTES, Math.max(64, maxBytes - 48))
-  const toolCap = Math.min(PER_TOOL_REPLAY_BYTES, Math.max(64, Math.floor((maxBytes - 96) / 2)))
+      : tokenLimit === null
+        ? DEFAULT_MAX_REPLAY_BYTES
+        : Math.max(512, tokenLimit * 4)
+  const byteLimit =
+    options.maxBytes !== undefined && Number.isFinite(options.maxBytes)
+      ? Math.max(64, Math.floor(options.maxBytes))
+      : tokenLimit === null
+        ? DEFAULT_MAX_REPLAY_BYTES
+        : null
+  const baseMsgCap = options.perMessageMaxBytes ?? PER_MESSAGE_REPLAY_BYTES
+  const baseToolCap = options.perToolMaxBytes ?? PER_TOOL_REPLAY_BYTES
+  const tokenMsgCap = tokenLimit !== null ? Math.max(192, Math.floor(tokenLimit * 2)) : baseMsgCap
+  const tokenToolCap = tokenLimit !== null ? Math.max(128, Math.floor(tokenLimit * 0.8)) : baseToolCap
+  const msgCap = Math.min(baseMsgCap, tokenMsgCap, Math.max(64, maxBytes - 48))
+  const toolCap = Math.min(baseToolCap, tokenToolCap, Math.max(64, Math.floor((maxBytes - 96) / 2)))
+  const toolArgsCap = Math.min(MAX_TOOL_ARGS_JSON_BYTES, Math.max(256, toolCap))
+  const maxDigestBytes = options.digestMaxBytes ?? DEFAULT_COMPACTION_DIGEST_MAX_BYTES
   const units: ReplayUnit[] = []
   const seenCallIds = new Set<string>()
+  const postFloorUserTexts: string[] = []
 
   for (const item of items) {
     if (options.skipItemIds?.has(item.itemId) || !isRootAgentJournalItem(item)) {
@@ -146,18 +178,25 @@ export function journalItemsToIrMessagesWithMeta(
       if (body.role === 'user' || body.role === 'assistant') {
         const text = extractMessageText(body)
         if (text) {
+          if (body.role === 'user') {
+            postFloorUserTexts.push(text)
+          }
           const bounded = boundUtf8HeadTail(text, msgCap).text
           const msg: ModelFabricIrMessage = {
             role: body.role,
             parts: [{ kind: 'text', text: bounded }]
           }
-          units.push({ messages: [msg], bytes: estimateIrMessageBytes(msg) })
+          units.push({
+            messages: [msg],
+            tokens: estimateIrMessageTokens(msg),
+            bytes: estimateIrMessageBytes(msg)
+          })
         }
       }
     } else if (body.kind === 'tool-call' && body.state !== 'running') {
       const rawCallId = body.callId?.trim() || `replay_${item.itemId}`
       const callId = uniqueCallId(rawCallId, item.itemId, seenCallIds)
-      const argsJson = safeValidToolArgsJson(body.input)
+      const argsJson = safeValidToolArgsJson(body.input, toolArgsCap)
       const rawOutputText = body.output?.head
         ? boundUtf8HeadTail(body.output.head, toolCap).text
         : body.state === 'failed'
@@ -194,30 +233,45 @@ export function journalItemsToIrMessagesWithMeta(
       }
       units.push({
         messages: [callMsg, resMsg],
+        tokens: estimateIrMessageTokens(callMsg) + estimateIrMessageTokens(resMsg),
         bytes: estimateIrMessageBytes(callMsg) + estimateIrMessageBytes(resMsg)
       })
     }
   }
 
+  const totalTokens = units.reduce((acc, u) => acc + u.tokens, 0)
   const totalBytes = units.reduce((acc, u) => acc + u.bytes, 0)
-  const digestBudget =
-    totalBytes > maxBytes
-      ? Math.min(DEFAULT_COMPACTION_DIGEST_MAX_BYTES, Math.floor(maxBytes * 0.25))
-      : 0
-  const recentBudget = Math.max(64, maxBytes - digestBudget)
+  const exceeded =
+    (tokenLimit !== null && totalTokens > tokenLimit) ||
+    (byteLimit !== null && totalBytes > byteLimit)
+  const refLimitBytes = byteLimit ?? (tokenLimit! * 3)
+  const digestBudgetBytes = exceeded
+    ? Math.min(maxDigestBytes, Math.floor(refLimitBytes * 0.25))
+    : 0
+  const recentTokBudget =
+    tokenLimit !== null
+      ? Math.max(64, tokenLimit - (exceeded ? Math.min(Math.floor(tokenLimit * 0.25), Math.ceil(digestBudgetBytes / 3)) : 0))
+      : null
+  const recentByteBudget =
+    byteLimit !== null ? Math.max(64, byteLimit - (exceeded ? digestBudgetBytes : 0)) : null
 
   const keptUnits: ReplayUnit[] = []
+  let usedTokens = 0
   let usedBytes = 0
   let cutIndex = units.length
   for (let i = units.length - 1; i >= 0; i -= 1) {
     const unit = units[i]!
-    if (keptUnits.length > 0 && usedBytes + unit.bytes > recentBudget) {
+    const wouldExceed =
+      (recentTokBudget !== null && usedTokens + unit.tokens > recentTokBudget) ||
+      (recentByteBudget !== null && usedBytes + unit.bytes > recentByteBudget)
+    if (keptUnits.length > 0 && wouldExceed) {
       break
     }
-    if (keptUnits.length === 0 && unit.bytes > recentBudget && unit.messages.length === 2) {
+    if (keptUnits.length === 0 && wouldExceed && unit.messages.length === 2) {
       break
     }
     keptUnits.push(unit)
+    usedTokens += unit.tokens
     usedBytes += unit.bytes
     cutIndex = i
   }
@@ -225,7 +279,7 @@ export function journalItemsToIrMessagesWithMeta(
 
   const droppedMessages = units.slice(0, cutIndex).flatMap((u) => u.messages)
   const flat = keptUnits.flatMap((u) => u.messages)
-  const willCompact = droppedMessages.length > 0 && digestBudget >= 128
+  const willCompact = droppedMessages.length > 0 && digestBudgetBytes >= 128
 
   // When a compaction digest (user role) is prepended, kept assistant/tool pairs right after it are valid alternating IR.
   while (flat.length > 0) {
@@ -239,8 +293,8 @@ export function journalItemsToIrMessagesWithMeta(
   }
 
   const digestText =
-    droppedMessages.length > 0 && digestBudget >= 128
-      ? buildCompactedHistoryDigest(droppedMessages, digestBudget)
+    droppedMessages.length > 0 && digestBudgetBytes >= 128
+      ? buildCompactedHistoryDigest(droppedMessages, digestBudgetBytes)
       : null
 
   const merged: ModelFabricIrMessage[] = []
@@ -250,12 +304,23 @@ export function journalItemsToIrMessagesWithMeta(
   for (const msg of flat) {
     pushMergedMessage(merged, msg.role, msg.parts)
   }
-  return { messages: merged, compactedMessages: digestText ? droppedMessages.length : 0 }
+  return {
+    messages: merged,
+    compactedMessages: digestText ? droppedMessages.length : 0,
+    postFloorUserTexts
+  }
 }
 
 export function journalItemsToIrMessages(
   items: readonly Pick<AgentJournalRenderItem, 'itemId' | 'body' | 'agentId'>[],
-  options: { maxBytes?: number; skipItemIds?: ReadonlySet<string> } = {}
+  options: {
+    maxBytes?: number
+    maxTokens?: number
+    perMessageMaxBytes?: number
+    perToolMaxBytes?: number
+    digestMaxBytes?: number
+    skipItemIds?: ReadonlySet<string>
+  } = {}
 ): ModelFabricIrMessage[] {
   return journalItemsToIrMessagesWithMeta(items, options).messages
 }
@@ -266,6 +331,10 @@ export async function replayJournalToIrMessagesWithMeta(
     Partial<Pick<AgentSessionJournalReads, 'cursor'>>,
   options: {
     maxBytes?: number
+    maxTokens?: number
+    perMessageMaxBytes?: number
+    perToolMaxBytes?: number
+    digestMaxBytes?: number
     signal?: AbortSignal
     skipItemIds?: ReadonlySet<string>
     imageReplay?: DirectJournalImageReplayOptions
@@ -292,17 +361,30 @@ export async function replayJournalToIrMessagesWithMeta(
       (a, b) => a.sequence - b.sequence || (a.sequenceIndex ?? 0) - (b.sequenceIndex ?? 0)
     )
     const result = journalItemsToIrMessagesWithMeta(collected, options)
+    const floorKey = floorSeq > 0 && floor ? `${floor.epoch}:${floor.sequence}` : '0'
     if (options.imageReplay && result.messages.length > 0) {
-      await hydrateRecentReplayImages({
-        items: collected,
-        messages: result.messages,
-        skipItemIds: options.skipItemIds,
-        imageReplay: { ...options.imageReplay, signal: options.imageReplay.signal ?? options.signal }
-      })
+      const usedReplayTok = result.messages.reduce((s, m) => s + estimateIrMessageTokens(m), 0)
+      const maxImgByBudget =
+        options.maxTokens !== undefined && Number.isFinite(options.maxTokens) && options.maxTokens > 0
+          ? Math.max(0, Math.floor((options.maxTokens - usedReplayTok) / 1_600))
+          : options.imageReplay.maxImages ?? 2
+      const effectiveMaxImages = Math.min(options.imageReplay.maxImages ?? 2, maxImgByBudget)
+      if (effectiveMaxImages > 0) {
+        await hydrateRecentReplayImages({
+          items: collected,
+          messages: result.messages,
+          skipItemIds: options.skipItemIds,
+          imageReplay: {
+            ...options.imageReplay,
+            maxImages: effectiveMaxImages,
+            signal: options.imageReplay.signal ?? options.signal
+          }
+        })
+      }
     }
-    return result
+    return { ...result, floorKey }
   }
-  return { messages: [], compactedMessages: 0 }
+  return { messages: [], compactedMessages: 0, floorKey: '0', postFloorUserTexts: [] }
 }
 
 export async function replayJournalToIrMessages(

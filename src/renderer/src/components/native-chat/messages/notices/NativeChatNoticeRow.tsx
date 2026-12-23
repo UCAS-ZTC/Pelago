@@ -18,6 +18,7 @@ import { NativeChatCodeBlock } from '../../markdown/code/NativeChatCodeBlock'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
+import { localizePelagoDirectTurnNotice } from './pelago-direct-notice-i18n'
 import { cn } from '@/lib/class-names'
 import type { NativeChatTextBlock } from '../../../../../../shared/native-chat/native-chat-types'
 import {
@@ -119,12 +120,29 @@ export function NativeChatNoticeRow({
     return <NativeChatHarnessSwitchedRow look={look} />
   }
   if (look.kind === 'divider') {
-    const label =
-      look.label === 'contextCleared'
-        ? t('components.native-chat.notices.contextCleared', NATIVE_CHAT_NOTICE_COPY.contextCleared)
-        : t('components.native-chat.notices.compaction', NATIVE_CHAT_NOTICE_COPY.compaction)
-    const Row = look.label === 'compaction' ? NativeChatCompactionRow : NativeChatDividerRow
-    return <Row label={label} />
+    if (look.label === 'compaction') {
+      const baseLabel = t('components.native-chat.notices.compaction', NATIVE_CHAT_NOTICE_COPY.compaction)
+      const countMatch = /\b(\d+)\s+earlier\s+(?:session\s+)?message/i.exec(block.text)
+      const countNum = countMatch?.[1] ? Number(countMatch[1]) : 0
+      const label =
+        countNum > 0
+          ? t(
+              countNum === 1 ? 'pelago.direct.compactionCountOne' : 'pelago.direct.compactionCount',
+              countNum === 1
+                ? '{{base}} · {{count}} earlier message'
+                : '{{base}} · {{count}} earlier messages',
+              { base: baseLabel, count: countNum }
+            )
+          : baseLabel
+      const tooltip =
+        block.text && block.text !== NATIVE_CHAT_NOTICE_COPY.compaction ? block.text : undefined
+      return <NativeChatCompactionRow label={label} title={tooltip} />
+    }
+    const label = t(
+      'components.native-chat.notices.contextCleared',
+      NATIVE_CHAT_NOTICE_COPY.contextCleared
+    )
+    return <NativeChatDividerRow label={label} />
   }
   if (look.kind === 'command-output') {
     // Why: command output is laid out in columns; proportional type breaks its grid.
@@ -350,7 +368,9 @@ export function NativeChatNoticeRow({
     >
       <div className="flex items-start gap-2">
         {Icon ? <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0" /> : null}
-        <p className="min-w-0 flex-1 whitespace-pre-wrap break-words">{text}</p>
+        <p className="min-w-0 flex-1 whitespace-pre-wrap break-words">
+          {tone === 'notice' ? localizePelagoDirectTurnNotice(text, t) : text}
+        </p>
         {continueOffered ? (
           <NativeChatInterruptedContinueButton onContinue={orcaStopView.continueNow} />
         ) : null}

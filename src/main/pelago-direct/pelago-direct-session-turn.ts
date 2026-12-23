@@ -1,5 +1,6 @@
 // Executes and settles one Pelago Direct turn row (`running` -> `completed` | `interrupted`).
 import type { AgentSessionContextUsage } from '../../shared/agent-session/conversation-context/agent-session-context-usage'
+import type { AgentSessionFailureFact } from '../../shared/agent-session/failures/agent-session-failure'
 import type { NativeChatBlock } from '../../shared/native-chat/native-chat-types'
 import { resolveEffectiveWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import { readCompanyModelPolicy } from '../bots/pelago-model-routing/pelago-model-registry-store'
@@ -35,6 +36,14 @@ import {
 } from './pelago-direct-session-turn-helpers'
 import { resolveStructuredWorkerIdentityForSession } from '../runtime/orchestration/terminal-authority/structured-sessions/structured-worker-authority'
 import { selectDirectCollabToolsForSession } from './pelago-direct-collab-tool-defs'
+import { createCompactToolController } from './pelago-direct-compact-tools'
+import {
+  computeDirectContextBudget,
+  resolveStandingInstructionsMaxBytes
+} from './pelago-direct-context-budget'
+import { resolveDirectContextProfile } from './pelago-direct-context-usage'
+import { isModelToolsKnownUnsupported } from './pelago-direct-error-recovery'
+import { toolsForDirectMode } from './pelago-direct-tool-policy'
 import type { RunPelagoDirectSessionTurnParams } from './pelago-direct-session-types'
 import { buildDirectTurnSystemPrompts, resolveDirectTurnAccessSnapshot } from './pelago-direct-turn-prompts'
 import { runPelagoDirectTurnLoop } from './pelago-direct-turn-loop'
@@ -47,6 +56,7 @@ export async function executePelagoDirectSessionTurn(
 ): Promise<void> {
   let outcome: 'completed' | 'interrupted' | 'failed' = 'failed'
   let errorMessage: string | undefined
+  let failure: AgentSessionFailureFact | undefined
   let contextUsage: AgentSessionContextUsage | undefined
   let vaultSecrets: readonly string[] = []
   let mcpPrepared = false
@@ -95,12 +105,8 @@ export async function executePelagoDirectSessionTurn(
       attachmentStoreRoot: args.attachmentStoreRoot,
       isUploadClaimed: args.isAttachmentUploadClaimed, signal: args.controller.signal
     }
-    const [replay, resolvedInput, effectiveBudget, companyPolicy, botAllowedTiers, deptSnap, mcpSnap, refreshedStanding] =
+    const [resolvedInput, effectiveBudget, companyPolicy, botAllowedTiers, deptSnap, mcpSnap, refreshedStanding] =
       await Promise.all([
-        replayJournalToIrMessagesWithMeta(args.reads(), {
-          signal: args.controller.signal, skipItemIds: args.skipIds,
-          ...(replayImageLimit > 0 ? { imageReplay: { ...imageOpts, maxImages: replayImageLimit } } : {})
-        }),
         resolveDirectUserMessageParts(blocks, imageOpts),
         liveBot ? (args.resolveBotBudget?.(liveBot) ?? Promise.resolve(liveBot.modelPolicy?.budget)) : Promise.resolve(undefined),
         readCompanyModelPolicy().catch(() => null),
@@ -136,22 +142,7 @@ export async function executePelagoDirectSessionTurn(
     if (mcpSnap.failedServers.length > 0) {
       emitNotice(`Host MCP server(s) unavailable for this turn: ${mcpSnap.failedServers.map((n) => sanitizeMcpSingleLineLabel(n, 64)).join(', ')}`)
     }
-    const floor = await args.reads().contextFloor().catch(() => null)
-    const floorKey = floor ? `${floor.epoch}:${floor.sequence}` : '0'
-    if (replay.compactedMessages > 0 && (args.shouldEmitCompactionNotice ? args.shouldEmitCompactionNotice(floorKey, replay.compactedMessages) : true)) {
-      emitNotice(`Compacted ${replay.compactedMessages} earlier session message(s) into a concise context summary.`, 'compaction')
-    }
-    const [policyResult, readonlyAllowedFiles] = await Promise.all([
-      enforcePelagoDirectModelPolicy({ selection: args.selection, allowedTiers, companyPolicy }),
-      resolveTurnReadonlyAttachedFiles({
-        attachmentStoreRoot: args.attachmentStoreRoot, actsForOwner, isUploadClaimed: args.isAttachmentUploadClaimed,
-        contextFloorKey: floorKey, blocks, replayedMessages: replay.messages, sessionAttachedCache: args.sessionAttachedCache
-      })
-    ])
-    if (!policyResult.ok) { throw new Error(policyResult.error) }
-    if (policyResult.downgraded) { emitNotice(policyResult.notice) }
-    const scrubbedHistory = scrubReplayedIrMessages(replay.messages, vaultSecrets)
-    const hasExposedMcp = args.interactionMode !== 'plan' && mcpSnap.tools.length > 0
+    const modelFabricService = getHostModelFabricService()
     const readLiveWebAccessPolicy = async () => {
       const scopedBot = !personaUnavailable ? (args.readBot ? args.readBot() : args.bot) : null
       if (args.pelagoDirectCollab?.readWebAccessPolicy) {
@@ -161,32 +152,97 @@ export async function executePelagoDirectSessionTurn(
         .then((defaults) => resolveEffectiveWebAccessPolicy(defaults, scopedBot))
         .catch(() => ({ enabled: false, allowedDomains: [], blockedDomains: [] }))
     }
-    const [governancePolicy, webAccessPolicy] = await Promise.all([
+    const [policyResult, governancePolicy, webAccessPolicy] = await Promise.all([
+      enforcePelagoDirectModelPolicy({ selection: args.selection, allowedTiers, companyPolicy }),
       args.pelagoDirectCollab ? args.pelagoDirectCollab.readGovernancePolicy().catch(() => 'approval' as const) : Promise.resolve('approval' as const),
       readLiveWebAccessPolicy()
     ])
+    if (!policyResult.ok) { throw new Error(policyResult.error) }
+    if (policyResult.downgraded) { emitNotice(policyResult.notice) }
+    const contextProfile = await resolveDirectContextProfile(
+      policyResult.selection.providerId,
+      policyResult.selection.modelId,
+      modelFabricService.store
+    )
+    const hasExposedMcp = args.interactionMode !== 'plan' && mcpSnap.tools.length > 0
     const hasWebAccess = webAccessPolicy.enabled && args.readOnlyMode === null && actsForOwner
     const hasVaultProxy = args.readOnlyMode === null && actsForOwner && !personaUnavailable
-    const resolveCallerVaultScope = createDirectTurnVaultScopeResolver({
-      readBot: args.readBot, fallbackBot: args.bot, initialBotId: args.initialBotId ?? null,
-      isBotHomeSession, hasBoundPersona, isStructuredWorkerSession, personaUnavailable,
-      readEffectiveActsForOwner, listDepartments: args.listDepartments
-    })
     const hasControlledBrowser = hasWebAccess && isHostControlledBrowserAvailable()
+    const collabTools = selectDirectCollabToolsForSession({
+      bot: liveBot, isBotHomeSession, hasBoundPersona, actsForOwner,
+      hasCollabServices: Boolean(args.pelagoDirectCollab),
+      policy: governancePolicy, readOnlyMode: args.readOnlyMode, interactionMode: args.interactionMode
+    })
+    const allAuthorizedTools = toolsForDirectMode(
+      args.readOnlyMode,
+      args.interactionMode,
+      hasExposedMcp ? mcpSnap.tools : [],
+      collabTools,
+      hasWebAccess,
+      hasVaultProxy,
+      hasControlledBrowser
+    )
+    const toolsDisabled =
+      contextProfile.supportsTools === false ||
+      (contextProfile.supportsTools !== true &&
+        isModelToolsKnownUnsupported(policyResult.selection.providerId, policyResult.selection.modelId))
+    const compactToolController =
+      !toolsDisabled && contextProfile.compactToolsMode && allAuthorizedTools.length > 0
+        ? createCompactToolController(allAuthorizedTools)
+        : undefined
+    const activeTurnTools = toolsDisabled
+      ? []
+      : compactToolController
+        ? compactToolController.getActiveTools()
+        : allAuthorizedTools
     const systemPrompts = buildDirectTurnSystemPrompts({
       hasExposedMcp,
       hasWebAccess,
       hasControlledBrowser,
       hasVaultProxy,
-      liveStandingInstructions
+      liveStandingInstructions,
+      compactMode: contextProfile.compactToolsMode,
+      deferredToolCategories: compactToolController?.getDeferredCategories(),
+      maxStandingBytes: resolveStandingInstructionsMaxBytes(contextProfile.contextWindowTokens),
+      toolsDisabled
+    })
+    const contextBudget = computeDirectContextBudget({
+      contextWindowTokens: contextProfile.contextWindowTokens,
+      systemPrompts,
+      tools: activeTurnTools
+    })
+    const replay = await replayJournalToIrMessagesWithMeta(args.reads(), {
+      signal: args.controller.signal,
+      skipItemIds: args.skipIds,
+      maxTokens: contextBudget.replayTokenBudget,
+      maxBytes: contextBudget.replayMaxBytes,
+      perMessageMaxBytes: contextBudget.perMessageReplayBytes,
+      perToolMaxBytes: contextBudget.perToolReplayBytes,
+      digestMaxBytes: contextBudget.digestMaxBytes,
+      ...(replayImageLimit > 0 ? { imageReplay: { ...imageOpts, maxImages: replayImageLimit } } : {})
+    })
+    const floorKey = replay.floorKey ?? '0'
+    const replayCompactedNoticeEmitted =
+      replay.compactedMessages > 0 &&
+      (args.shouldEmitCompactionNotice
+        ? args.shouldEmitCompactionNotice(floorKey, replay.compactedMessages)
+        : true)
+    if (replayCompactedNoticeEmitted) {
+      emitNotice(`Compacted ${replay.compactedMessages} earlier session message(s) into a concise context summary.`, 'compaction')
+    }
+    const readonlyAllowedFiles = await resolveTurnReadonlyAttachedFiles({
+      attachmentStoreRoot: args.attachmentStoreRoot, actsForOwner, isUploadClaimed: args.isAttachmentUploadClaimed,
+      contextFloorKey: floorKey, blocks, replayedMessages: replay.messages,
+      postFloorUserTexts: replay.postFloorUserTexts, sessionAttachedCache: args.sessionAttachedCache
+    })
+    const scrubbedHistory = scrubReplayedIrMessages(replay.messages, vaultSecrets)
+    const resolveCallerVaultScope = createDirectTurnVaultScopeResolver({
+      readBot: args.readBot, fallbackBot: args.bot, initialBotId: args.initialBotId ?? null,
+      isBotHomeSession, hasBoundPersona, isStructuredWorkerSession, personaUnavailable,
+      readEffectiveActsForOwner, listDepartments: args.listDepartments
     })
     const checkBudgetHardLocked = buildDirectBudgetCheck(liveBot, effectiveBudget, companyPolicy, emitNotice, {
       departments: deptSnap.departments, departmentsUnavailable: deptSnap.unavailable, allBots: args.listBots?.()
-    })
-    const collabTools = selectDirectCollabToolsForSession({
-      bot: liveBot, isBotHomeSession, hasBoundPersona, actsForOwner,
-      hasCollabServices: Boolean(args.pelagoDirectCollab),
-      policy: governancePolicy, readOnlyMode: args.readOnlyMode, interactionMode: args.interactionMode
     })
     const res = await runPelagoDirectTurnLoop({
       sessionId: args.sessionId,
@@ -256,8 +312,15 @@ export async function executePelagoDirectSessionTurn(
       alwaysAllowed: args.alwaysAllowed,
       prompts: args.prompts,
       sink: args.sink,
-      modelFabricService: getHostModelFabricService(),
+      modelFabricService,
       signal: args.controller.signal,
+      contextProfile,
+      contextBudget,
+      ...(compactToolController ? { compactToolController } : {}),
+      toolsDisabled,
+      replayCompactedNoticeEmitted,
+      maxToolResultBytes: contextBudget.perToolResultBytes,
+      emitNotice,
       vaultSecrets,
       resolveCallerVaultScope,
       vaultProxyEnabled: hasVaultProxy,
@@ -282,6 +345,7 @@ export async function executePelagoDirectSessionTurn(
     })
     outcome = res.outcome
     errorMessage = res.errorMessage
+    failure = res.failure
     contextUsage = res.contextUsage
   } catch (error) {
     outcome = args.controller.signal.aborted ? 'interrupted' : 'failed'
@@ -292,7 +356,7 @@ export async function executePelagoDirectSessionTurn(
       args.mcpBridge?.endTurn()
     }
     args.prompts.cancelAll()
-    settlePelagoDirectTurn({ ...args, outcome, errorMessage, contextUsage })
+    settlePelagoDirectTurn({ ...args, outcome, errorMessage, failure, contextUsage })
     args.onDone()
   }
 }

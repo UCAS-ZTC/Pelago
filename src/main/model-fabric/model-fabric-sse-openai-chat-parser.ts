@@ -225,7 +225,12 @@ export async function* parseOpenAiChatSseStream(
               entry.name += fn.name.slice(0, left)
             }
           }
-          const argPart = fn && typeof fn.arguments === 'string' ? fn.arguments : ''
+          const argPart =
+            fn && typeof fn.arguments === 'string'
+              ? fn.arguments
+              : fn && isJsonRecord(fn.arguments)
+                ? JSON.stringify(fn.arguments)
+                : ''
           if (
             !entry.started &&
             entry.name &&

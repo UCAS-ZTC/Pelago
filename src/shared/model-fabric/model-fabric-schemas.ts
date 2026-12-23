@@ -116,6 +116,7 @@ export const ModelFabricModelEntrySchema = lazyZodSchema(() =>
     specialties: z.array(z.enum(PELAGO_MODEL_SPECIALTIES)).max(8).optional(),
     pricing: PelagoModelPricingSchema.optional(),
     contextWindow: z.number().int().positive().max(10_000_000).optional(),
+    supportsTools: z.boolean().optional(),
     discovered: z.boolean().optional(),
     isRouteGroup: z.boolean().optional(),
     enabled: z.boolean().optional()

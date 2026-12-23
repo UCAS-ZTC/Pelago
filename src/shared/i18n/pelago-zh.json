@@ -6577,7 +6577,13 @@
       "agentName": "Pelago Direct",
       "noCliHint": "尚未安装外部 CLI？可在「设置 → 模型与路由」中添加自有 API 密钥、Ollama 或本地兼容网关，直接通过内置 Pelago Direct 开始对话。",
       "openModelFabric": "配置 API 密钥 / Ollama…",
-      "noReadyModel": "Pelago Direct 尚未配置可用模型源。请前往「共享大脑 → 模型路由」添加 API 密钥或本地 Ollama 模型，或在下方切换其他编程智能体。"
+      "noReadyModel": "Pelago Direct 尚未配置可用模型源。请前往「共享大脑 → 模型路由」添加 API 密钥或本地 Ollama 模型，或在下方切换其他编程智能体。",
+      "compactionCountOne": "{{base}} · 已归纳 {{count}} 条早期消息",
+      "compactionCount": "{{base}} · 已归纳 {{count}} 条早期消息",
+      "compactToolsNotice": "已为 {{model}}（{{window}} 上下文）启用精简工具模式：首轮加载 {{count}} 个核心工具，其余能力按需动态展开。",
+      "plainChatFallbackNotice": "模型「{{model}}」不支持原生工具调用，已自动切换为纯聊天模式；如需文件、联网或团队协作工具，请在「模型路由中心」选择支持工具的模型。",
+      "chatOnlyConfiguredNotice": "模型「{{model}}」已配置或识别为仅纯聊天（不支持原生工具调用），本次对话不加载工作区与联网工具。",
+      "outputLimitNotice": "本次回复已达到单轮输出长度上限，内容可能尚未写完；如需补充完整，请回复「继续」。"
     },
     "modelFabric": {
       "title": "自定义供应商与模型路由中心",
@@ -6819,7 +6825,20 @@
         "currencyUsd": "美元",
         "usdApprox": "≈ ${{in}} / ${{out}} 美元",
         "showingCount": "已显示 {{shown}} / {{total}}",
-        "showMore": "显示更多（剩余 {{remaining}} 项）"
+        "showMore": "显示更多（剩余 {{remaining}} 项）",
+        "contextBtn": "上下文",
+        "chatOnlyShort": "纯聊",
+        "contextHeading": "上下文窗口（Token）与工具调用能力",
+        "contextAuto": "自动",
+        "contextInputAria": "上下文窗口 Token 数",
+        "contextPlaceholder": "自动（例如 32768 或 128000）",
+        "toolSupportAria": "工具调用支持",
+        "toolSupportAuto": "工具调用：自动探测",
+        "toolSupportYes": "工具调用：原生支持",
+        "toolSupportNo": "工具调用：仅纯聊天（无工具）",
+        "contextHint": "≤ 32K 模型自动启用精简按需工具集；本地 Ollama 端点自动对齐上下文窗口。",
+        "applyContext": "应用",
+        "invalidContext": "请输入有效的整数上下文窗口（512 至 10,000,000 Token），留空则恢复自动。"
       },
       "picker": {
         "title": "模型来源（BYOK / 模型路由中心）",

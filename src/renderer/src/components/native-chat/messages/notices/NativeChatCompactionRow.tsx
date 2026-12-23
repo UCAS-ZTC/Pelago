@@ -3,11 +3,18 @@ import { Minimize2 } from 'lucide-react'
 /** A compaction marks where the agent's history was summarized: a centered label between two
  *  short fading rules, so it reads as a quiet break without a line across the transcript. Each
  *  rule fades in toward the label, from whichever side the reading direction puts it on. */
-export function NativeChatCompactionRow({ label }: { label: string }): React.JSX.Element {
+export function NativeChatCompactionRow({
+  label,
+  title
+}: {
+  label: string
+  title?: string
+}): React.JSX.Element {
   return (
     <div
       role="separator"
       aria-label={label}
+      title={title}
       className="flex items-center justify-center gap-2.5 py-1 text-xs text-chat-foreground-faint"
     >
       <span

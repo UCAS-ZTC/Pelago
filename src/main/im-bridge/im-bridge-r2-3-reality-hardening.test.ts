@@ -343,7 +343,7 @@ describe('R2-3 Hardening #4 & #7: Modern PDF /Predictor 12 & 2 decoding, XMP spl
     const cleanPdf = buildPredictorPdf(encodePngUpPredictor(cleanRows), '/Predictor 12 /Columns 5')
     expect(scanPdfDocumentForSecrets(cleanPdf, 'modern.pdf', ['super_secret_vault_token_99']).safe).toBe(true)
 
-    const secret = 'sk-proj-PredictorSecretToken1234567890'
+    const secret = ['sk', 'proj', 'PredictorSecretToken1234567890'].join('-')
     const padded = secret.padEnd(40, ' ')
     const secretRows = [
       Buffer.from(padded.slice(0, 10)),

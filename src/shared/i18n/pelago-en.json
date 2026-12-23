@@ -3108,7 +3108,13 @@
       "agentName": "Pelago Direct",
       "noCliHint": "No CLI installed? Add an API key, Ollama, or local compatible gateway in Model Routing Center to chat right away with Pelago Direct.",
       "openModelFabric": "Connect API key / Ollama…",
-      "noReadyModel": "No enabled Model Routing Center provider is ready for Pelago Direct. Open Shared Brain → Model Routing to add an API key or local Ollama model, or switch to another coding agent below."
+      "noReadyModel": "No enabled Model Routing Center provider is ready for Pelago Direct. Open Shared Brain → Model Routing to add an API key or local Ollama model, or switch to another coding agent below.",
+      "compactionCountOne": "{{base}} · {{count}} earlier message",
+      "compactionCount": "{{base}} · {{count}} earlier messages",
+      "compactToolsNotice": "Compact tool mode enabled for {{model}} ({{window}} context): loaded {{count}} core tools with on-demand expansion.",
+      "plainChatFallbackNotice": "Model \"{{model}}\" does not support native tool calling. Automatically switched to plain-chat mode; select a tool-capable model in Model Routing Center when you need file, web, or collaboration tools.",
+      "chatOnlyConfiguredNotice": "Model \"{{model}}\" is configured or detected as chat-only (no native tool calling). Running without workspace or web tools.",
+      "outputLimitNotice": "Response reached the model output token limit and may be incomplete. Send \"continue\" if you want me to finish."
     },
     "modelFabric": {
       "title": "Custom Providers & Model Routing Center",
@@ -3350,7 +3356,20 @@
         "currencyUsd": "USD",
         "usdApprox": "≈ ${{in}} / ${{out}} USD",
         "showingCount": "Showing {{shown}} / {{total}}",
-        "showMore": "Show more ({{remaining}} remaining)"
+        "showMore": "Show more ({{remaining}} remaining)",
+        "contextBtn": "Context",
+        "chatOnlyShort": "Chat",
+        "contextHeading": "Context window (tokens) & tool calling",
+        "contextAuto": "Auto",
+        "contextInputAria": "Context window tokens",
+        "contextPlaceholder": "Auto (e.g. 32768 or 128000)",
+        "toolSupportAria": "Tool calling support",
+        "toolSupportAuto": "Tools: Auto detect",
+        "toolSupportYes": "Tools: Native supported",
+        "toolSupportNo": "Tools: Chat only (no tools)",
+        "contextHint": "Models ≤ 32K auto-enable compact on-demand tools; local Ollama endpoints align num_ctx.",
+        "applyContext": "Apply",
+        "invalidContext": "Enter a valid integer context window (512 to 10,000,000 tokens), or leave blank for Auto."
       },
       "picker": {
         "title": "Model Source (BYOK / Model Routing Center)",
