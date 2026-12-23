@@ -3,6 +3,7 @@ import { redactSecretLike } from '../../shared/crash-reporting/crash-report-reda
 import type { ImBridgeChannelId } from '../../shared/im-bridge/im-bridge-schemas'
 import { sliceAtCodeUnitLimit } from '../../shared/text/surrogate-safe-text-slice'
 import { buildFeishuCard20, type FeishuCardTemplate } from './feishu-card-builder'
+import { isFeishuCardFallbackAllowed, isFeishuReplyFallbackAllowed } from './feishu-api-diagnostics'
 import { sanitizeImInlineText } from './im-bridge-command-format'
 import type { FeishuRestClient } from './feishu-rest-client'
 import type { FeishuCardActionResponse } from './feishu-ws-client'
@@ -78,7 +79,6 @@ export async function dispatchFeishuCardCallback(
   if (!openId || !token) {
     return { toast: { type: 'warning', content: 'Invalid action payload.' } }
   }
-  markInbound()
   const outcome = await onCallbackTap({
     channel: 'feishu',
     senderUserId: openId,
@@ -86,6 +86,9 @@ export async function dispatchFeishuCardCallback(
     ...(messageId ? { messageId } : {}),
     token
   })
+  if (outcome.toastText !== 'Unauthorized action.') {
+    markInbound()
+  }
   return {
     toast: { type: outcome.toastType, content: outcome.toastText },
     ...(outcome.updatedCard
@@ -112,18 +115,27 @@ export async function dispatchTelegramCallbackQuery(
   const token = (cq.data ?? '').trim()
   const chatId = cq.message?.chat.id !== undefined ? String(cq.message.chat.id) : undefined
   const messageId = cq.message?.message_id !== undefined ? String(cq.message.message_id) : undefined
-  markInbound()
   if (!token) {
     await tg.answerCallbackQuery(cq.id, 'Invalid action.').catch(() => undefined)
     return
   }
-  const outcome = await onCallbackTap({
-    channel: 'telegram',
-    senderUserId: String(cq.from.id),
-    ...(chatId ? { chatId } : {}),
-    ...(messageId ? { messageId } : {}),
-    token
-  })
+  let outcome: ImCallbackTapOutcome
+  try {
+    outcome = await onCallbackTap({
+      channel: 'telegram',
+      senderUserId: String(cq.from.id),
+      ...(chatId ? { chatId } : {}),
+      ...(messageId ? { messageId } : {}),
+      token
+    })
+  } catch {
+    // Return generic message on unverified throw so internal exceptions never leak.
+    await tg.answerCallbackQuery(cq.id, 'Action failed.').catch(() => undefined)
+    return
+  }
+  if (outcome.toastText !== 'Unauthorized action.') {
+    markInbound()
+  }
   await tg.answerCallbackQuery(cq.id, outcome.toastText).catch(() => undefined)
   if (outcome.updatedCard && cq.message) {
     const rendered = renderTelegramApprovalMessage(outcome.updatedCard)
@@ -163,14 +175,29 @@ export async function deliverImTextOrMarkdown(
           template: input.template ?? 'blue'
         })
         res = input.replyToMessageId
-          ? await rest
-              .replyMessage(input.replyToMessageId, 'interactive', card)
-              .catch(() => rest.sendInteractiveCard(input.dmChatId, card))
+          ? await rest.replyMessage(input.replyToMessageId, 'interactive', card).catch((replyErr) => {
+              if (!isFeishuReplyFallbackAllowed(replyErr)) {
+                throw replyErr
+              }
+              return rest.sendInteractiveCard(input.dmChatId, card)
+            })
           : await rest.sendInteractiveCard(input.dmChatId, card)
-      } catch {
-        // Automatic plain-text fallback when Feishu rejects interactive card rendering.
+      } catch (cardErr) {
+        if (!isFeishuCardFallbackAllowed(cardErr)) {
+          throw cardErr
+        }
+        // Automatic plain-text fallback only when Feishu rejects interactive card rendering.
         res = await rest.sendTextMessage(input.dmChatId, fallbackPlain)
       }
+    } else if (input.replyToMessageId) {
+      res = await rest
+        .replyMessage(input.replyToMessageId, 'text', { text: input.text })
+        .catch((replyErr) => {
+          if (!isFeishuReplyFallbackAllowed(replyErr)) {
+            throw replyErr
+          }
+          return rest.sendTextMessage(input.dmChatId, input.text)
+        })
     } else {
       res = await rest.sendTextMessage(input.dmChatId, input.text)
     }

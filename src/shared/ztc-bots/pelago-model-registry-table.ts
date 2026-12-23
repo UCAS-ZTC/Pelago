@@ -4,6 +4,7 @@
 import {
   BUILTIN_HEURISTIC_RULES_EXTRA,
   BUILTIN_LOCAL_VISION_RULES,
+  BUILTIN_NON_CHAT_EXCLUDED_RULES,
   type BuiltinModelRule
 } from './pelago-model-registry-table-extra'
 
@@ -20,6 +21,7 @@ export const BUILTIN_EXACT_RULES: Readonly<Record<string, Omit<BuiltinModelRule,
 }
 
 export const BUILTIN_HEURISTIC_RULES: readonly BuiltinModelRule[] = [
+  ...BUILTIN_NON_CHAT_EXCLUDED_RULES,
   ...BUILTIN_LOCAL_VISION_RULES,
   // Local / free runtimes
   {

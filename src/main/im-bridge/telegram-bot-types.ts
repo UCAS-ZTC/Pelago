@@ -125,6 +125,7 @@ export type TelegramPollerCallbacks = {
     error?: string,
     botUsername?: string
   ) => void
+  onCommandSync?: (result: { ok: boolean; count: number; error?: string }) => void
   onMessage: (message: TelegramMessage) => Promise<void> | void
   onCallbackQuery: (query: TelegramCallbackQuery) => Promise<void> | void
 }

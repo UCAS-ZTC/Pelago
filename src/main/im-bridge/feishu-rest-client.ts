@@ -5,16 +5,18 @@ import {
   type UpstreamFetchFn
 } from '../model-fabric/model-fabric-pinned-fetch'
 import type { FeishuCard20Document } from './feishu-card-builder'
+import { classifyFeishuApiError } from './feishu-api-diagnostics'
 import {
   assertSafeFeishuPathToken,
   downloadFeishuMessageResource,
   sendFeishuMediaMessage,
   uploadFeishuFile,
   uploadFeishuImage,
-  type FeishuMediaContext,
-  type FeishuUploadFileType
+  type FeishuMediaContext
 } from './feishu-rest-media'
 import { parseJsonRecord, toJsonRecord } from './feishu-ws-frame-reassembler'
+import { redactFeishuText } from './feishu-ws-endpoint'
+import { readBoundedResponseText, withTotalTimeoutSignal } from './im-bridge-multipart'
 
 export {
   buildFeishuCard20,
@@ -24,6 +26,8 @@ export {
 } from './feishu-card-builder'
 
 const TOKEN_REFRESH_MARGIN_MS = 10 * 60_000
+const REST_TOTAL_TIMEOUT_MS = 20_000
+const MAX_REST_JSON_BYTES = 256 * 1024
 const EXPIRED_TOKEN_CODES = new Set([99991661, 99991663, 99991664])
 const textEncoder = new TextEncoder()
 
@@ -60,28 +64,16 @@ function parseApiResult(raw: string): FeishuApiResult {
 }
 
 function raceWithCallerSignal<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
-  if (!signal) {
-    return promise
-  }
+  if (!signal) { return promise }
   if (signal.aborted) {
-    return Promise.reject(
-      signal.reason instanceof Error ? signal.reason : new Error('Request aborted.')
-    )
+    return Promise.reject(signal.reason instanceof Error ? signal.reason : new Error('Request aborted.'))
   }
   return new Promise<T>((resolve, reject) => {
-    const onAbort = () => {
-      reject(signal.reason instanceof Error ? signal.reason : new Error('Request aborted.'))
-    }
+    const onAbort = () => reject(signal.reason instanceof Error ? signal.reason : new Error('Request aborted.'))
     signal.addEventListener('abort', onAbort, { once: true })
     promise.then(
-      (val) => {
-        signal.removeEventListener('abort', onAbort)
-        resolve(val)
-      },
-      (err) => {
-        signal.removeEventListener('abort', onAbort)
-        reject(err)
-      }
+      (val) => { signal.removeEventListener('abort', onAbort); resolve(val) },
+      (err) => { signal.removeEventListener('abort', onAbort); reject(err) }
     )
   })
 }
@@ -101,7 +93,11 @@ export class FeishuRestClient {
   }
 
   private redactSecret(text: string): string {
-    return this.opts.appSecret ? text.split(this.opts.appSecret).join('[REDACTED]') : text
+    let out = redactFeishuText(text, this.opts.appSecret)
+    if (this.cachedToken?.value) {
+      out = out.split(this.cachedToken.value).join('[REDACTED]')
+    }
+    return out
   }
 
   private invalidateTokenIfMatches(failedToken: string): void {
@@ -124,6 +120,7 @@ export class FeishuRestClient {
     this.tokenEpoch += 1
     const epoch = this.tokenEpoch
     const promise = (async () => {
+      const bounded = withTotalTimeoutSignal(undefined, REST_TOTAL_TIMEOUT_MS)
       try {
         const body = textEncoder.encode(
           JSON.stringify({ app_id: this.opts.appId, app_secret: this.opts.appSecret })
@@ -133,24 +130,29 @@ export class FeishuRestClient {
           method: 'POST',
           headers: { 'content-type': 'application/json; charset=utf-8' },
           body,
+          signal: bounded.signal,
           allowPrivateNetwork: this.allowPrivateNetwork,
           connectTimeoutMs: 15_000
         })
-        const parsed = parseApiResult(await res.text())
+        const rawText = await readBoundedResponseText(res, MAX_REST_JSON_BYTES, bounded.signal)
+        const parsed = parseApiResult(rawText)
         if (!res.ok || parsed.code !== 0 || !parsed.tenant_access_token) {
           const msg = parsed.msg ?? `HTTP ${res.status}`
-          throw new Error(this.redactSecret(`Feishu tenant_access_token failed: ${msg}`))
+          throw classifyFeishuApiError({
+            httpStatus: res.status,
+            apiCode: parsed.code,
+            msg,
+            rawBody: rawText,
+            fallbackMessage: this.redactSecret(`Feishu tenant_access_token failed: ${msg}`)
+          })
         }
         const ttlMs = Math.max(60_000, (parsed.expire ?? 7200) * 1000 - TOKEN_REFRESH_MARGIN_MS)
         if (epoch >= (this.cachedToken?.epoch ?? 0)) {
-          this.cachedToken = {
-            value: parsed.tenant_access_token,
-            expiresAt: Date.now() + ttlMs,
-            epoch
-          }
+          this.cachedToken = { value: parsed.tenant_access_token, expiresAt: Date.now() + ttlMs, epoch }
         }
         return parsed.tenant_access_token
       } finally {
+        bounded.dispose()
         if (this.inflightToken?.epoch === epoch) {
           this.inflightToken = null
         }
@@ -161,43 +163,65 @@ export class FeishuRestClient {
   }
 
   private async requestAuthed(
-    method: 'POST' | 'PATCH',
+    method: 'GET' | 'POST' | 'PATCH',
     path: string,
-    payload: Record<string, unknown>,
+    payload?: Record<string, unknown>,
     signal?: AbortSignal,
     failedToken?: string
   ): Promise<Record<string, unknown>> {
     const token = await this.getTenantAccessToken(signal, failedToken)
-    const res = await this.fetchUpstream({
-      url: `${this.baseUrl}${path}`,
-      method,
-      headers: {
-        authorization: `Bearer ${token}`,
-        'content-type': 'application/json; charset=utf-8'
-      },
-      body: textEncoder.encode(JSON.stringify(payload)),
-      signal,
-      allowPrivateNetwork: this.allowPrivateNetwork,
-      connectTimeoutMs: 15_000
-    })
-    const parsed = parseApiResult(await res.text())
+    const bounded = withTotalTimeoutSignal(signal, REST_TOTAL_TIMEOUT_MS)
+    let res: Response
+    let rawText: string
+    try {
+      res = await this.fetchUpstream({
+        url: `${this.baseUrl}${path}`,
+        method,
+        headers: {
+          authorization: `Bearer ${token}`,
+          ...(method !== 'GET' ? { 'content-type': 'application/json; charset=utf-8' } : {})
+        },
+        ...(method !== 'GET' && payload ? { body: textEncoder.encode(JSON.stringify(payload)) } : {}),
+        signal: bounded.signal,
+        allowPrivateNetwork: this.allowPrivateNetwork,
+        connectTimeoutMs: 15_000
+      })
+      rawText = await readBoundedResponseText(res, MAX_REST_JSON_BYTES, bounded.signal)
+    } finally {
+      bounded.dispose()
+    }
+    const parsed = parseApiResult(rawText)
     if (!failedToken && typeof parsed.code === 'number' && EXPIRED_TOKEN_CODES.has(parsed.code)) {
       return this.requestAuthed(method, path, payload, signal, token)
     }
     if (res.status === 429 || parsed.code === 99991400) {
-      const rawReset = res.headers.get('x-ogw-ratelimit-reset')?.trim()
-      const parsedReset = rawReset ? Number(rawReset) : Number.NaN
+      const parsedReset = Number(res.headers.get('x-ogw-ratelimit-reset')?.trim() ?? '')
       const resetSec = Number.isFinite(parsedReset) && parsedReset > 0 ? parsedReset : 1
-      throw new Error(`Feishu rate limited (retry after ${resetSec}s).`)
+      throw classifyFeishuApiError({
+        httpStatus: res.status,
+        apiCode: parsed.code,
+        msg: parsed.msg,
+        rawBody: rawText,
+        retryAfterSec: resetSec,
+        fallbackMessage: `Feishu rate limited (retry after ${resetSec}s).`
+      })
     }
     if (!res.ok || (typeof parsed.code === 'number' && parsed.code !== 0)) {
-      throw new Error(
-        this.redactSecret(
+      throw classifyFeishuApiError({
+        httpStatus: res.status,
+        apiCode: parsed.code,
+        msg: parsed.msg,
+        rawBody: rawText,
+        fallbackMessage: this.redactSecret(
           `Feishu API ${method} ${path} failed (${parsed.code ?? res.status}): ${parsed.msg ?? res.statusText}`
         )
-      )
+      })
     }
-    return parsed.data ?? {}
+    return parsed.data ?? (parseJsonRecord(rawText) ?? {})
+  }
+
+  getBotInfo(signal?: AbortSignal): Promise<Record<string, unknown>> {
+    return this.requestAuthed('GET', '/open-apis/bot/v3/info', undefined, signal)
   }
 
   async sendTextMessage(
@@ -272,31 +296,12 @@ export class FeishuRestClient {
     }
   }
 
-  downloadMessageResource = (input: {
-    messageId: string
-    fileKey: string
-    type: 'image' | 'file'
-    maxBytes: number
-    signal?: AbortSignal
-  }) => downloadFeishuMessageResource(this.mediaCtx(), input)
-
-  uploadImage = (input: { bytes: Uint8Array; fileName: string; contentType: string; signal?: AbortSignal }) =>
+  downloadMessageResource = (input: Parameters<typeof downloadFeishuMessageResource>[1]) =>
+    downloadFeishuMessageResource(this.mediaCtx(), input)
+  uploadImage = (input: Parameters<typeof uploadFeishuImage>[1]) =>
     uploadFeishuImage(this.mediaCtx(), input)
-
-  uploadFile = (input: {
-    bytes: Uint8Array
-    fileName: string
-    contentType: string
-    fileType?: FeishuUploadFileType
-    signal?: AbortSignal
-  }) => uploadFeishuFile(this.mediaCtx(), input)
-
-  sendMediaMessage = (input: {
-    receiveId: string
-    msgType: 'image' | 'file'
-    key: string
-    replyToMessageId?: string
-    receiveIdType?: 'chat_id' | 'open_id'
-    signal?: AbortSignal
-  }) => sendFeishuMediaMessage(this.mediaCtx(), input)
+  uploadFile = (input: Parameters<typeof uploadFeishuFile>[1]) =>
+    uploadFeishuFile(this.mediaCtx(), input)
+  sendMediaMessage = (input: Parameters<typeof sendFeishuMediaMessage>[1]) =>
+    sendFeishuMediaMessage(this.mediaCtx(), input)
 }

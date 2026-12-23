@@ -17,6 +17,8 @@ import {
   type ImInboundMessage
 } from './im-bridge-inbound-types'
 import { isVerifiedPairedOwnerMessage } from './im-bridge-pairing-store'
+import { preprocessInboundImVoice } from './im-bridge-voice-dispatch'
+import type { ImVoiceTranscribeInput, ImVoiceTranscribeResult } from './im-bridge-voice-transcription'
 export { buildImBridgeSnapshot } from './im-bridge-snapshot'
 
 export async function dispatchInboundImMessage(
@@ -28,6 +30,7 @@ export async function dispatchInboundImMessage(
     transports: ImBridgeChannelTransports
     notifyChanged: () => void
     getLocale?: () => ImBridgeLocale
+    transcribeVoice?: (input: ImVoiceTranscribeInput) => Promise<ImVoiceTranscribeResult>
   },
   msg: ImInboundMessage
 ): Promise<void> {
@@ -56,14 +59,31 @@ export async function dispatchInboundImMessage(
   if (!isVerifiedPairedOwnerMessage(chCfg.pairedOwner, msg)) {
     return
   }
-  const hasSupportedAttachments = Boolean(msg.attachments && msg.attachments.length > 0)
-  if (msg.unsupportedAttachment) {
-    const hasForwardableContent = msg.text.trim().length > 0 || hasSupportedAttachments
+  const voiceOutcome = await preprocessInboundImVoice(
+    {
+      transports: deps.transports,
+      voiceConfig: config.voice,
+      dmChatId: chCfg.pairedOwner.dmChatId,
+      locale: deps.getLocale?.() ?? 'en',
+      collectSecrets: () => collectMergedImSecrets(deps.configStore),
+      transcribeVoice: deps.transcribeVoice
+    },
+    msg
+  )
+  if (voiceOutcome.kind === 'handled') {
+    return
+  }
+  const effectiveMsg = voiceOutcome.msg
+  const hasSupportedAttachments = Boolean(
+    effectiveMsg.attachments && effectiveMsg.attachments.length > 0
+  )
+  if (effectiveMsg.unsupportedAttachment) {
+    const hasForwardableContent = effectiveMsg.text.trim().length > 0 || hasSupportedAttachments
     await deps.transports
       .sendTextOrMarkdown({
-        channel: msg.channel,
+        channel: effectiveMsg.channel,
         dmChatId: chCfg.pairedOwner.dmChatId,
-        replyToMessageId: msg.messageId,
+        replyToMessageId: effectiveMsg.messageId,
         text: hasForwardableContent
           ? IM_CAPTION_ATTACHMENT_IGNORED_NOTICE
           : IM_UNSUPPORTED_ATTACHMENT_NOTICE
@@ -74,16 +94,16 @@ export async function dispatchInboundImMessage(
     }
   }
   if (!hasSupportedAttachments) {
-    const cmdResult = await deps.commandRouter.tryHandleOwnerCommand(msg, {
+    const cmdResult = await deps.commandRouter.tryHandleOwnerCommand(effectiveMsg, {
       activeBotId: chCfg.pairedOwner.activeBotId,
       defaultBotId: chCfg.defaultBotId
     })
     if (cmdResult) {
       await deps.transports
         .sendTextOrMarkdown({
-          channel: msg.channel,
+          channel: effectiveMsg.channel,
           dmChatId: chCfg.pairedOwner.dmChatId,
-          replyToMessageId: msg.messageId,
+          replyToMessageId: effectiveMsg.messageId,
           text: cmdResult.replyText,
           markdown: cmdResult.markdown
         })
@@ -91,14 +111,14 @@ export async function dispatchInboundImMessage(
       return
     }
     const interactive = await deps.approvalSync
-      ?.tryHandleOwnerTextReply(msg, chCfg.pairedOwner)
+      ?.tryHandleOwnerTextReply(effectiveMsg, chCfg.pairedOwner)
       .catch(() => ({ handled: false as const }))
     if (interactive?.handled) {
       await deps.transports
         .sendTextOrMarkdown({
-          channel: msg.channel,
+          channel: effectiveMsg.channel,
           dmChatId: chCfg.pairedOwner.dmChatId,
-          replyToMessageId: msg.messageId,
+          replyToMessageId: effectiveMsg.messageId,
           text: interactive.replyText,
           markdown: true
         })
@@ -107,17 +127,18 @@ export async function dispatchInboundImMessage(
     }
   }
   const dispatched = await deps.chatRouter.dispatchOwnerMessage({
-    msg,
+    msg: effectiveMsg,
     owner: chCfg.pairedOwner,
-    defaultBotId: chCfg.defaultBotId
+    defaultBotId: chCfg.defaultBotId,
+    ...(voiceOutcome.voiceChatPrefix ? { voiceChatPrefix: voiceOutcome.voiceChatPrefix } : {})
   })
   if (!dispatched.ok) {
     const secrets = await collectMergedImSecrets(deps.configStore).catch(() => [])
     await deps.transports
       .sendTextOrMarkdown({
-        channel: msg.channel,
+        channel: effectiveMsg.channel,
         dmChatId: chCfg.pairedOwner.dmChatId,
-        replyToMessageId: msg.messageId,
+        replyToMessageId: effectiveMsg.messageId,
         text: scrubDirectToolText(dispatched.error, secrets)
       })
       .catch(() => undefined)
@@ -126,13 +147,13 @@ export async function dispatchInboundImMessage(
   if (dispatched.attachmentWarnings && dispatched.attachmentWarnings.length > 0) {
     const secrets = await collectMergedImSecrets(deps.configStore).catch(() => [])
     const safeList = dispatched.attachmentWarnings
-      .map((w) => scrubDirectToolText(w, secrets))
+      .map((w) => sliceAtCodeUnitLimit(scrubDirectToolText(w, secrets), 180))
       .join('\n• ')
     await deps.transports
       .sendTextOrMarkdown({
-        channel: msg.channel,
+        channel: effectiveMsg.channel,
         dmChatId: chCfg.pairedOwner.dmChatId,
-        replyToMessageId: msg.messageId,
+        replyToMessageId: effectiveMsg.messageId,
         text: imCopy(deps.getLocale?.()).attachmentPartialWarning(
           sanitizeImInlineText(dispatched.bot.name, 48),
           safeList

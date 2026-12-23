@@ -3,6 +3,7 @@ import { basename } from 'node:path'
 import type { ImBridgeChannelId } from '../../shared/im-bridge/im-bridge-schemas'
 import type { ActiveImClients } from './im-bridge-channel-delivery'
 import type { ImInboundAttachment } from './im-bridge-inbound-media'
+import { TelegramApiError } from './telegram-bot-types'
 
 export async function downloadImInboundAttachment(
   clients: ActiveImClients,
@@ -47,7 +48,7 @@ export async function downloadImInboundAttachment(
     signal: input.signal
   })
   const fallbackName =
-    input.attachment.fileName && !/^telegram-(?:photo|document)\./i.test(input.attachment.fileName)
+    input.attachment.fileName && !/^telegram-(?:photo|document|voice|audio)\./i.test(input.attachment.fileName)
       ? input.attachment.fileName
       : basename(res.filePath) || input.attachment.fileName
   return { bytes: res.bytes, contentType: res.contentType, resolvedFileName: fallbackName }
@@ -129,8 +130,13 @@ export async function deliverImMediaAttachment(
     try {
       sent = await tg.sendMedia({ ...basePayload, kind: 'photo' })
     } catch (err) {
-      const code = (err as { errorCode?: number })?.errorCode
-      if (code === 400) {
+      if (
+        err instanceof TelegramApiError &&
+        err.statusCode === 400 &&
+        /PHOTO_INVALID_DIMENSIONS|PHOTO_EXT_INVALID|IMAGE_PROCESS_FAILED|PHOTO_SAVE_FILE_INVALID|PHOTO_TOO_BIG/i.test(
+          err.message
+        )
+      ) {
         sent = await tg.sendMedia({ ...basePayload, kind: 'document' })
       } else {
         throw err

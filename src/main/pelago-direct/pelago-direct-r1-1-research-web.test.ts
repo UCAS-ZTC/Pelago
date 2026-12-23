@@ -353,7 +353,7 @@ describe('R1-1 Research-Grade Web Engine & Real Web Grounding', () => {
           searchConfig: { provider: 'auto' },
           fetchOptions: { customTransport }
         })
-      ).rejects.toThrow(/Settings -> Controlled Web Research/i)
+      ).rejects.toThrow(/Shared Brain -> Defaults -> Controlled Web Research/i)
     })
   })
 

@@ -12,10 +12,12 @@ import type { ExecutionHostId } from '../../../../shared/execution-host/executio
 import type {
   ImBridgeActivePairingInfo,
   ImBridgeChannelId,
-  ImBridgeSnapshot
+  ImBridgeSnapshot,
+  ImChannelDiagnosticReport
 } from '../../../../shared/im-bridge/im-bridge-schemas'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import {
+  diagnoseImBridgeChannel,
   fetchImBridgeSnapshot,
   reconnectImBridge,
   revokeImPairing,
@@ -23,43 +25,46 @@ import {
   sendImTestMessage,
   startImPairing,
   updateFeishuImChannel,
+  updateImBridgeVoice,
   updateTelegramImChannel,
   type UpdateFeishuImInput,
+  type UpdateImVoiceInput,
   type UpdateTelegramImInput
 } from './pelago-im-bridge-client'
 import { PelagoImBridgeOverviewCard } from './PelagoImBridgeOverviewCard'
 import { PelagoImFeishuCard } from './PelagoImFeishuCard'
 import { PelagoImTelegramCard } from './PelagoImTelegramCard'
+import { PelagoImVoiceSettingsCard } from './PelagoImVoiceSettingsCard'
 import { useImBridgeDigestMode } from './use-im-bridge-digest-mode'
 
 type PairingCodeMap = Record<ImBridgeChannelId, ImBridgeActivePairingInfo | null>
 type BusyChannelMap = Record<ImBridgeChannelId, boolean>
+type DiagnosticReportMap = Record<ImBridgeChannelId, ImChannelDiagnosticReport | null>
 
 function reconcilePairingCodes(prev: PairingCodeMap, next: ImBridgeSnapshot): PairingCodeMap {
-  const reconcileOne = (channel: ImBridgeChannelId): ImBridgeActivePairingInfo | null => {
-    const existing = prev[channel]
-    if (!existing) {
-      return null
-    }
-    const status = next.statuses[channel]
-    if (
-      !status.enabled ||
-      !status.configured ||
-      status.pairedOwner !== null ||
-      !status.activePairing ||
-      status.activePairing.expiresAt !== existing.expiresAt
-    ) {
-      return null
-    }
-    return existing
+  const keep = (ch: ImBridgeChannelId): ImBridgeActivePairingInfo | null => {
+    const existing = prev[ch]
+    const st = next.statuses[ch]
+    return existing &&
+      st.enabled &&
+      st.configured &&
+      st.pairedOwner === null &&
+      st.activePairing?.expiresAt === existing.expiresAt
+      ? existing
+      : null
   }
-  return {
-    feishu: reconcileOne('feishu'),
-    telegram: reconcileOne('telegram')
-  }
+  return { feishu: keep('feishu'), telegram: keep('telegram') }
 }
 
-export function PelagoImBridgePanel({
+export function PelagoImBridgePanel(props: {
+  hostId: ExecutionHostId
+  target: RuntimeClientTarget
+  offline?: boolean
+}): React.JSX.Element {
+  return <PelagoImBridgePanelContent key={props.hostId} {...props} />
+}
+
+function PelagoImBridgePanelContent({
   hostId,
   target,
   offline = false
@@ -75,11 +80,21 @@ export function PelagoImBridgePanel({
   const [busyChannels, setBusyChannels] = useState<BusyChannelMap>({ feishu: false, telegram: false })
   const [error, setError] = useState<string | null>(null)
   const [pairingCodes, setPairingCodes] = useState<PairingCodeMap>({ feishu: null, telegram: null })
+  const [diagnosticReports, setDiagnosticReports] = useState<DiagnosticReportMap>({
+    feishu: null,
+    telegram: null
+  })
+  const [diagnosingChannels, setDiagnosingChannels] = useState<BusyChannelMap>({
+    feishu: false,
+    telegram: false
+  })
+  const [savingVoice, setSavingVoice] = useState(false)
   const { digestMode, savingDigestMode, refreshDigestMode, handleDigestModeChange } =
     useImBridgeDigestMode(target, offline)
 
   const mountedRef = useRef(true)
   const loadSeqRef = useRef(0)
+  const diagnoseSeqRef = useRef<Record<ImBridgeChannelId, number>>({ feishu: 0, telegram: 0 })
   const busyRef = useRef<BusyChannelMap>({ feishu: false, telegram: false })
 
   useEffect(() => {
@@ -166,9 +181,7 @@ export function PelagoImBridgePanel({
           await task()
           ok = true
         } catch (err: unknown) {
-          if (!mountedRef.current) {
-            return
-          }
+          if (!mountedRef.current) { return }
           const msg = formatPelagoUiError(err, t)
           setError(msg)
           toast.error(msg)
@@ -176,9 +189,7 @@ export function PelagoImBridgePanel({
       },
       () => {
         busyRef.current = { ...busyRef.current, [channel]: false }
-        if (mountedRef.current) {
-          setBusyChannels((prev) => ({ ...prev, [channel]: false }))
-        }
+        if (mountedRef.current) { setBusyChannels((prev) => ({ ...prev, [channel]: false })) }
       }
     )
     return ok
@@ -186,20 +197,14 @@ export function PelagoImBridgePanel({
 
   const commitChannelUpdate = (channel: ImBridgeChannelId, next: ImBridgeSnapshot) => {
     loadSeqRef.current += 1
-    if (!mountedRef.current) {
-      return
-    }
+    if (!mountedRef.current) { return }
     applySnapshot(next)
+    setDiagnosticReports((prev) => ({ ...prev, [channel]: null }))
     const chStatus = next.statuses[channel]
     if (chStatus.state === 'error' && chStatus.lastError) {
       toast.error(formatPelagoUiError(chStatus.lastError, t))
     } else if (!chStatus.configured) {
-      toast.warning(
-        t(
-          'pelago.imBridge.toast.savedMissingCredentials',
-          'Settings saved, but credentials are still missing — add credentials to enable this channel.'
-        )
-      )
+      toast.warning(t('pelago.imBridge.toast.savedMissingCredentials', 'Settings saved, but credentials are still missing — add credentials to enable this channel.'))
     } else {
       toast.success(t('pelago.imBridge.toast.saved', 'IM channel settings saved'))
     }
@@ -207,28 +212,22 @@ export function PelagoImBridgePanel({
 
   const handleUpdateFeishu = (patch: UpdateFeishuImInput) =>
     runChannelAction('feishu', async () => {
-      const next = await updateFeishuImChannel(patch, target)
-      commitChannelUpdate('feishu', next)
+      commitChannelUpdate('feishu', await updateFeishuImChannel(patch, target))
     })
 
   const handleUpdateTelegram = (patch: UpdateTelegramImInput) =>
     runChannelAction('telegram', async () => {
-      const next = await updateTelegramImChannel(patch, target)
-      commitChannelUpdate('telegram', next)
+      commitChannelUpdate('telegram', await updateTelegramImChannel(patch, target))
     })
 
   const handleStartPairing = (channel: ImBridgeChannelId) => {
     void runChannelAction(channel, async () => {
       const res = await startImPairing(channel, target)
       loadSeqRef.current += 1
-      if (!mountedRef.current) {
-        return
-      }
+      if (!mountedRef.current) { return }
       setSnapshot(res.snapshot)
-      setPairingCodes((prev) => ({
-        ...reconcilePairingCodes(prev, res.snapshot),
-        [channel]: res.pairing
-      }))
+      setDiagnosticReports((prev) => ({ ...prev, [channel]: null }))
+      setPairingCodes((prev) => ({ ...reconcilePairingCodes(prev, res.snapshot), [channel]: res.pairing }))
     })
   }
 
@@ -236,10 +235,9 @@ export function PelagoImBridgePanel({
     void runChannelAction(channel, async () => {
       const next = await revokeImPairing(channel, target)
       loadSeqRef.current += 1
-      if (!mountedRef.current) {
-        return
-      }
+      if (!mountedRef.current) { return }
       applySnapshot(next)
+      setDiagnosticReports((prev) => ({ ...prev, [channel]: null }))
       setPairingCodes((prev) => ({ ...prev, [channel]: null }))
       toast.success(t('pelago.imBridge.toast.unpaired', 'Owner DM unpaired'))
     })
@@ -248,20 +246,14 @@ export function PelagoImBridgePanel({
   const handleTestSend = (channel: ImBridgeChannelId) => {
     void runChannelAction(channel, async () => {
       await sendImTestMessage(channel, undefined, target)
-      if (mountedRef.current) {
-        toast.success(t('pelago.imBridge.toast.testSent', 'Test message delivered to your DM'))
-      }
+      if (mountedRef.current) { toast.success(t('pelago.imBridge.toast.testSent', 'Test message delivered to your DM')) }
     })
   }
 
   const handleSendBriefingNow = (channel: ImBridgeChannelId) => {
     void runChannelAction(channel, async () => {
       await sendImBriefingNow(channel, target)
-      if (mountedRef.current) {
-        toast.success(
-          t('pelago.imBridge.toast.briefingSent', 'Operating briefing delivered to your DM')
-        )
-      }
+      if (mountedRef.current) { toast.success(t('pelago.imBridge.toast.briefingSent', 'Operating briefing delivered to your DM')) }
     })
   }
 
@@ -269,10 +261,57 @@ export function PelagoImBridgePanel({
     void runChannelAction(channel, async () => {
       const next = await reconnectImBridge(channel, target)
       loadSeqRef.current += 1
-      if (mountedRef.current) {
-        applySnapshot(next)
-      }
+      if (mountedRef.current) { applySnapshot(next) }
     })
+  }
+
+  const handleDiagnose = (channel: ImBridgeChannelId) => {
+    if (offline || diagnosingChannels[channel]) { return }
+    const seq = ++diagnoseSeqRef.current[channel]
+    setDiagnosingChannels((prev) => ({ ...prev, [channel]: true }))
+    void runWithFinally(
+      async () => {
+        try {
+          const report = await diagnoseImBridgeChannel(channel, target)
+          if (!mountedRef.current || diagnoseSeqRef.current[channel] !== seq) { return }
+          setDiagnosticReports((prev) => ({ ...prev, [channel]: report }))
+          if (report.ok) {
+            toast.success(t('pelago.imBridge.diagnostics.toastPassed', 'Diagnostics passed'))
+          } else {
+            toast.warning(formatPelagoUiError(report.summary, t))
+          }
+        } catch (err: unknown) {
+          if (mountedRef.current && diagnoseSeqRef.current[channel] === seq) {
+            toast.error(formatPelagoUiError(err, t))
+          }
+        }
+      },
+      () => {
+        if (mountedRef.current && diagnoseSeqRef.current[channel] === seq) {
+          setDiagnosingChannels((prev) => ({ ...prev, [channel]: false }))
+        }
+      }
+    )
+  }
+
+  const handleUpdateVoice = (patch: UpdateImVoiceInput) => {
+    if (offline || savingVoice) { return }
+    setSavingVoice(true)
+    void runWithFinally(
+      async () => {
+        try {
+          const next = await updateImBridgeVoice(patch, target)
+          loadSeqRef.current += 1
+          if (mountedRef.current) {
+            applySnapshot(next)
+            toast.success(t('pelago.imBridge.toast.voiceSaved', 'Voice command settings saved'))
+          }
+        } catch (err: unknown) {
+          if (mountedRef.current) { toast.error(formatPelagoUiError(err, t)) }
+        }
+      },
+      () => { if (mountedRef.current) { setSavingVoice(false) } }
+    )
   }
 
   if (loading && !snapshot && !offline) {
@@ -313,40 +352,56 @@ export function PelagoImBridgePanel({
       ) : null}
 
       {snapshot ? (
-        <div className="grid grid-cols-1 gap-4 @[58rem]:grid-cols-2">
-          <PelagoImFeishuCard
-            key={`feishu-${hostId}`}
-            snapshot={snapshot}
-            bots={bots}
-            activePairing={pairingCodes.feishu}
-            busy={busyChannels.feishu || savingDigestMode}
-            offline={offline}
-            digestMode={digestMode}
-            onDigestModeChange={handleDigestModeChange}
-            onUpdate={handleUpdateFeishu}
-            onStartPairing={() => handleStartPairing('feishu')}
-            onRevokePairing={() => handleRevokePairing('feishu')}
-            onTestSend={() => handleTestSend('feishu')}
-            onSendBriefingNow={() => handleSendBriefingNow('feishu')}
-            onReconnect={() => handleReconnect('feishu')}
-          />
-          <PelagoImTelegramCard
-            key={`telegram-${hostId}`}
-            snapshot={snapshot}
-            bots={bots}
-            activePairing={pairingCodes.telegram}
-            busy={busyChannels.telegram || savingDigestMode}
-            offline={offline}
-            digestMode={digestMode}
-            onDigestModeChange={handleDigestModeChange}
-            onUpdate={handleUpdateTelegram}
-            onStartPairing={() => handleStartPairing('telegram')}
-            onRevokePairing={() => handleRevokePairing('telegram')}
-            onTestSend={() => handleTestSend('telegram')}
-            onSendBriefingNow={() => handleSendBriefingNow('telegram')}
-            onReconnect={() => handleReconnect('telegram')}
-          />
-        </div>
+        <>
+          {snapshot.voiceReadiness !== undefined ? (
+            <PelagoImVoiceSettingsCard
+              snapshot={snapshot}
+              busy={savingVoice}
+              offline={offline}
+              onUpdateVoice={handleUpdateVoice}
+            />
+          ) : null}
+          <div className="grid grid-cols-1 gap-4 @[58rem]:grid-cols-2">
+            <PelagoImFeishuCard
+              key={`feishu-${hostId}`}
+              snapshot={snapshot}
+              bots={bots}
+              activePairing={pairingCodes.feishu}
+              busy={busyChannels.feishu || savingDigestMode}
+              offline={offline}
+              digestMode={digestMode}
+              onDigestModeChange={handleDigestModeChange}
+              onUpdate={handleUpdateFeishu}
+              onStartPairing={() => handleStartPairing('feishu')}
+              onRevokePairing={() => handleRevokePairing('feishu')}
+              onTestSend={() => handleTestSend('feishu')}
+              onSendBriefingNow={() => handleSendBriefingNow('feishu')}
+              onReconnect={() => handleReconnect('feishu')}
+              diagnosticReport={diagnosticReports.feishu}
+              diagnosing={diagnosingChannels.feishu}
+              onDiagnose={() => handleDiagnose('feishu')}
+            />
+            <PelagoImTelegramCard
+              key={`telegram-${hostId}`}
+              snapshot={snapshot}
+              bots={bots}
+              activePairing={pairingCodes.telegram}
+              busy={busyChannels.telegram || savingDigestMode}
+              offline={offline}
+              digestMode={digestMode}
+              onDigestModeChange={handleDigestModeChange}
+              onUpdate={handleUpdateTelegram}
+              onStartPairing={() => handleStartPairing('telegram')}
+              onRevokePairing={() => handleRevokePairing('telegram')}
+              onTestSend={() => handleTestSend('telegram')}
+              onSendBriefingNow={() => handleSendBriefingNow('telegram')}
+              onReconnect={() => handleReconnect('telegram')}
+              diagnosticReport={diagnosticReports.telegram}
+              diagnosing={diagnosingChannels.telegram}
+              onDiagnose={() => handleDiagnose('telegram')}
+            />
+          </div>
+        </>
       ) : null}
     </div>
   )

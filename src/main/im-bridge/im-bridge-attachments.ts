@@ -8,6 +8,7 @@ import {
 } from '../../shared/ztc-bots/pelago-legacy-office'
 import { detectImageMagicMime } from '../pelago-direct/pelago-direct-image-decode'
 import { isSensitiveExternalPathSegment } from '../pelago-direct/pelago-direct-readonly-allowlist'
+import { openOoxmlZipArchive } from '../pelago-grounding/pelago-ooxml-zip'
 import { imCopy, type ImBridgeLocale } from './im-bridge-i18n'
 import type { ImInboundAttachment } from './im-bridge-inbound-media'
 
@@ -76,14 +77,20 @@ export type InboundAttachmentDownloader = (input: {
 export const isPdfHeader = (b: Uint8Array): boolean =>
   b.byteLength >= 5 && b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46 && b[4] === 0x2d
 
-const OOXML_CONTENT_TYPES_NEEDLE = Buffer.from('[Content_Types].xml', 'ascii')
-
-/** Verifies ZIP local header AND presence of OOXML `[Content_Types].xml` entry (blocks renamed `.jar`/`.zip`). */
+/** Verifies ZIP Central Directory integrity (Zip-Bomb, traversal, encryption & XXE guarded) and `[Content_Types].xml`. */
 export function isValidOoxmlZip(b: Uint8Array): boolean {
   if (b.byteLength < 30 || b[0] !== 0x50 || b[1] !== 0x4b || (b[2] !== 0x03 && b[2] !== 0x05)) {
     return false
   }
-  return Buffer.from(b.buffer, b.byteOffset, b.byteLength).includes(OOXML_CONTENT_TYPES_NEEDLE)
+  try {
+    const reader = openOoxmlZipArchive(b, 'ooxml')
+    if (!reader.hasEntry('[Content_Types].xml') || !reader.validateAllEntriesSafe()) {
+      return false
+    }
+    return reader.readXmlEntry('[Content_Types].xml') !== null
+  } catch {
+    return false
+  }
 }
 
 /** Scans the full buffer for NUL bytes (rejecting binary payloads and UTF-16 BOM binaries that evade UTF-8 scrubbers). */
@@ -203,6 +210,9 @@ export async function ingestImInboundAttachments(input: {
   const staged: StagedImAttachment[] = []
   const warnings: string[] = []
   for (const att of input.attachments) {
+    if (att.kind === 'audio') {
+      continue
+    }
     const legacyPreCheck = detectLegacyOfficeFormat({
       ext: extname(att.fileName || ''),
       mime: att.mimeType ?? undefined
@@ -246,7 +256,7 @@ export async function ingestImInboundAttachments(input: {
       })
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)
-      warnings.push(`${att.fileName}: ${msg.slice(0, 140)}`)
+      warnings.push(`${att.fileName}: ${msg}`)
     }
   }
   return { staged, warnings }

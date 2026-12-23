@@ -1,6 +1,8 @@
 // Host-side handler for built-in `im_send_file` tool (sandboxed, vault-scrubbed, owner-authorized IM file return).
+import { basename } from 'node:path'
 import type { Bot } from '../../shared/bot-types'
 import { IM_BRIDGE_CHANNELS, type ImBridgeChannelId } from '../../shared/im-bridge/im-bridge-schemas'
+import { sliceAtCodeUnitLimit } from '../../shared/text/surrogate-safe-text-slice'
 import { botHomeFolder } from '../bots/bot-home'
 import { collectActiveModelFabricVaultSecrets } from '../pelago-direct/pelago-direct-model-catalog'
 import { scrubVaultProxyText } from '../pelago-direct/pelago-direct-vault-scrubber'
@@ -104,10 +106,24 @@ export async function sendCollabImFile(
     secrets
   })
   if (!prepared.ok) {
+    if (prepared.blockedCategory) {
+      const safeName = basename(input.path).slice(0, 120)
+      await runtime.pelagoOrg
+        .recordAudit({
+          actorKind: 'bot',
+          actorBotId: callerBot.id,
+          actorBotName: callerBot.name,
+          action: 'exec.vault_proxy',
+          targetId: safeName,
+          summary: `Blocked IM outbound file "${safeName}" (${prepared.blockedCategory})`,
+          reason: prepared.error.slice(0, 240)
+        })
+        .catch(() => undefined)
+    }
     throw new Error(prepared.error)
   }
   const safeCaption = input.caption?.trim()
-    ? scrubVaultProxyText(input.caption.trim(), secrets).slice(0, 800)
+    ? sliceAtCodeUnitLimit(scrubVaultProxyText(input.caption.trim(), secrets), 800)
     : undefined
   const sent: { channel: ImBridgeChannelId; messageId: string }[] = []
   const errors: string[] = []
@@ -127,7 +143,8 @@ export async function sendCollabImFile(
         sent.push({ channel: target.channel, messageId: msgId })
       }
     } catch (err) {
-      errors.push(`${target.channel}: ${err instanceof Error ? err.message : String(err)}`)
+      const rawErr = err instanceof Error ? err.message : String(err)
+      errors.push(`${target.channel}: ${sliceAtCodeUnitLimit(scrubVaultProxyText(rawErr, secrets), 220)}`)
     }
   }
   if (sent.length === 0) {

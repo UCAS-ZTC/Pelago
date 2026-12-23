@@ -1,122 +1,25 @@
-// Feishu/Lark WebSocket endpoint bootstrap, Electron system-proxy resolution, ClientConfig parser & shared WS types.
-import type { LookupFunction } from 'node:net'
+// Feishu/Lark WebSocket endpoint bootstrap, SSRF guard, ClientConfig parser & shared WS types.
 import { isIP } from 'node:net'
 import type WebSocket from 'ws'
+import { redactSecretLike } from '../../shared/crash-reporting/crash-report-redaction'
 import type { FeishuDomain } from '../../shared/im-bridge/im-bridge-schemas'
 import {
   isExplicitLoopbackHost,
   isForbiddenHostLabel
 } from '../../shared/model-fabric/model-fabric-url-normalization'
-import {
-  createEnvProxiedWebSocket,
-  resolveEnvProxyUrlForWebSocket
-} from '../../shared/network/websocket/env-proxy-websocket-agent'
+import { resolveEnvProxyUrlForWebSocket } from '../../shared/network/websocket/env-proxy-websocket-agent'
 import { assertUpstreamUrlAllowed } from '../model-fabric/model-fabric-address-guard'
 import type { UpstreamFetchFn } from '../model-fabric/model-fabric-pinned-fetch'
-import { getMainHttpClient } from '../network/http-client'
+import { classifyFeishuApiError } from './feishu-api-diagnostics'
 import { parseJsonRecord, toJsonRecord } from './feishu-ws-frame-reassembler'
-
-export function wsRawDataToBytes(data: WebSocket.RawData): Uint8Array {
-  if (data instanceof Uint8Array) {
-    return data
-  }
-  return Array.isArray(data) ? Buffer.concat(data) : new Uint8Array(data)
-}
-
-function createPinnedWsLookup(pinnedAddress: string): LookupFunction {
-  const family = isIP(pinnedAddress) === 6 ? 6 : 4
-  return (_host, opts, callback) => {
-    if (typeof opts === 'object' && opts && opts.all) {
-      callback(null, [{ address: pinnedAddress, family }])
-    } else {
-      callback(null, pinnedAddress, family)
-    }
-  }
-}
-
-/** Parses Chromium PAC/system proxy result (e.g. `PROXY 127.0.0.1:7890; DIRECT`) into an HTTP(S) proxy URL. */
-export function parseElectronProxyStringForWs(resolved: string): string | null {
-  for (const rawEntry of resolved.split(';')) {
-    const trimmed = rawEntry.trim()
-    if (!trimmed || trimmed.toUpperCase() === 'DIRECT') {
-      continue
-    }
-    const parts = trimmed.split(/\s+/)
-    if (parts.length < 2) {
-      continue
-    }
-    const scheme = parts[0]!.toUpperCase()
-    const hostPort = parts[1]!
-    if (scheme === 'PROXY' || scheme === 'HTTP') {
-      return `http://${hostPort}`
-    }
-    if (scheme === 'HTTPS') {
-      return `https://${hostPort}`
-    }
-  }
-  return null
-}
-
-/** Resolves Electron desktop system proxy (when `useSystemProxy` is enabled) into an env map for `createEnvProxiedWebSocket`. */
-export async function resolveFeishuWsProxyEnv(
-  wsUrl: string,
-  useSystemProxy: boolean
-): Promise<Record<string, string | undefined>> {
-  const parsed = new URL(wsUrl)
-  if (isExplicitLoopbackHost(parsed.hostname)) {
-    return {}
-  }
-  const baseEnv: Record<string, string | undefined> = { ...process.env }
-  if (!useSystemProxy) {
-    return baseEnv
-  }
-  const proxySession = getMainHttpClient().proxySession()
-  if (!proxySession) {
-    return baseEnv
-  }
-  const probeUrl = new URL(wsUrl)
-  probeUrl.protocol = probeUrl.protocol === 'wss:' ? 'https:' : 'http:'
-  const resolved = await proxySession.resolveProxy(probeUrl.toString()).catch(() => 'DIRECT')
-  const proxyUrl = parseElectronProxyStringForWs(resolved)
-  if (!proxyUrl) {
-    return baseEnv
-  }
-  return {
-    ...baseEnv,
-    HTTPS_PROXY: proxyUrl,
-    HTTP_PROXY: proxyUrl,
-    https_proxy: proxyUrl,
-    http_proxy: proxyUrl,
-    NO_PROXY: '',
-    no_proxy: ''
-  }
-}
-
-export function openFeishuWebSocket(
-  url: string,
-  customFactory?: (url: string) => WebSocket,
-  pinnedAddress?: string,
-  proxyEnv?: Record<string, string | undefined>
-): WebSocket {
-  if (customFactory) {
-    return customFactory(url)
-  }
-  const isLoopbackWs = isExplicitLoopbackHost(new URL(url).hostname)
-  const effectiveEnv = isLoopbackWs ? {} : (proxyEnv ?? process.env)
-  const usesProxy = !isLoopbackWs && resolveEnvProxyUrlForWebSocket(url, effectiveEnv) !== null
-  return createEnvProxiedWebSocket(
-    url,
-    {
-      handshakeTimeout: 15_000,
-      maxPayload: 4 * 1024 * 1024,
-      followRedirects: false,
-      ...(!usesProxy && pinnedAddress && isIP(pinnedAddress) !== 0
-        ? { lookup: createPinnedWsLookup(pinnedAddress) }
-        : {})
-    },
-    effectiveEnv
-  )
-}
+import { resolveFeishuWsProxyEnv } from './feishu-ws-proxy'
+import { readBoundedResponseText, withTotalTimeoutSignal } from './im-bridge-multipart'
+export {
+  openFeishuWebSocket,
+  parseElectronProxyStringForWs,
+  resolveFeishuWsProxyEnv,
+  wsRawDataToBytes
+} from './feishu-ws-proxy'
 
 const textEncoder = new TextEncoder()
 
@@ -145,7 +48,17 @@ export type FeishuWsCallbacks = {
   onCardAction: (
     payload: Record<string, unknown>
   ) => Promise<FeishuCardActionResponse | null | undefined>
-  onLateCardUpdate?: (openMessageId: string, card: Record<string, unknown>) => Promise<void> | void
+  onLateCardUpdate?: (
+    openMessageId: string,
+    card: Record<string, unknown>,
+    ctx?: { operatorOpenId?: string; openChatId?: string }
+  ) => Promise<void> | void
+  onLateCardError?: (ctx: {
+    operatorOpenId?: string
+    openMessageId?: string
+    openChatId?: string
+    errorMessage: string
+  }) => Promise<void> | void
 }
 
 export type FeishuWsClientOptions = {
@@ -155,6 +68,7 @@ export type FeishuWsClientOptions = {
   customBaseUrl?: string
   allowPrivateNetwork?: boolean
   useSystemProxy?: boolean
+  locale?: 'zh' | 'en'
   fetchUpstream?: UpstreamFetchFn
   createWebSocket?: (url: string) => WebSocket
   callbacks: FeishuWsCallbacks
@@ -173,7 +87,32 @@ export function computeFeishuReconnectDelayMs(
   return withJitter(baseMs) + nonceMs
 }
 
-export function normalizeWsUrlForGuard(wsUrl: string, allowPrivateNetwork: boolean): string {
+const OFFICIAL_FEISHU_WS_SUFFIXES = ['feishu.cn', 'larksuite.com', 'larkoffice.com', 'byteoversea.com']
+
+function isOfficialFeishuHost(hostname: string): boolean {
+  const lower = hostname.toLowerCase().replace(/\.$/, '')
+  return OFFICIAL_FEISHU_WS_SUFFIXES.some((s) => lower === s || lower.endsWith(`.${s}`))
+}
+
+function raceSignal<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+  if (signal.aborted) {
+    return Promise.reject(signal.reason instanceof Error ? signal.reason : new Error('Request aborted.'))
+  }
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(signal.reason instanceof Error ? signal.reason : new Error('Request aborted.'))
+    signal.addEventListener('abort', onAbort, { once: true })
+    promise.then(
+      (v) => { signal.removeEventListener('abort', onAbort); resolve(v) },
+      (e) => { signal.removeEventListener('abort', onAbort); reject(e) }
+    )
+  })
+}
+
+export function normalizeWsUrlForGuard(
+  wsUrl: string,
+  allowPrivateNetwork: boolean,
+  allowLoopback = allowPrivateNetwork
+): string {
   let parsed: URL
   try {
     parsed = new URL(wsUrl)
@@ -183,11 +122,11 @@ export function normalizeWsUrlForGuard(wsUrl: string, allowPrivateNetwork: boole
   if (parsed.protocol !== 'wss:' && parsed.protocol !== 'ws:') {
     throw new Error(`Unsupported Feishu WebSocket scheme: ${parsed.protocol}`)
   }
-  if (
-    parsed.protocol === 'ws:' &&
-    !allowPrivateNetwork &&
-    !isExplicitLoopbackHost(parsed.hostname)
-  ) {
+  const loopbackWs = isExplicitLoopbackHost(parsed.hostname)
+  if (loopbackWs && !allowLoopback) {
+    throw new Error('Refusing loopback Feishu WebSocket endpoint when private network is disabled.')
+  }
+  if (parsed.protocol === 'ws:' && !allowPrivateNetwork && !(loopbackWs && allowLoopback)) {
     throw new Error('Refusing plaintext ws:// Feishu endpoint on non-loopback host.')
   }
   parsed.protocol = parsed.protocol === 'wss:' ? 'https:' : 'http:'
@@ -218,10 +157,12 @@ export function mergeFeishuClientConfig(
 
 export async function fetchFeishuWsEndpoint(args: {
   baseUrl: string
+  customBaseUrl?: string
   appId: string
   appSecret: string
   allowPrivateNetwork: boolean
   useSystemProxy?: boolean
+  locale?: 'zh' | 'en'
   fetchUpstream: UpstreamFetchFn
   signal: AbortSignal
   redactSecret: (text: string) => string
@@ -232,39 +173,66 @@ export async function fetchFeishuWsEndpoint(args: {
   pinnedAddress?: string
   proxyEnv?: Record<string, string | undefined>
 }> {
-  const res = await args.fetchUpstream({
-    url: `${args.baseUrl}/callback/ws/endpoint`,
-    method: 'POST',
-    headers: { 'content-type': 'application/json; charset=utf-8', locale: 'zh' },
-    body: textEncoder.encode(JSON.stringify({ AppID: args.appId, AppSecret: args.appSecret })),
-    signal: args.signal,
-    allowPrivateNetwork: args.allowPrivateNetwork,
-    connectTimeoutMs: 15_000
-  })
-  const parsed = parseJsonRecord(await res.text())
+  const bounded = withTotalTimeoutSignal(args.signal, 20_000)
+  let res: Response
+  let rawText: string
+  try {
+    res = await args.fetchUpstream({
+      url: `${args.baseUrl}/callback/ws/endpoint`,
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json; charset=utf-8',
+        locale: args.locale === 'en' ? 'en' : 'zh'
+      },
+      body: textEncoder.encode(JSON.stringify({ AppID: args.appId, AppSecret: args.appSecret })),
+      signal: bounded.signal,
+      allowPrivateNetwork: args.allowPrivateNetwork,
+      connectTimeoutMs: 15_000
+    })
+    rawText = await readBoundedResponseText(res, 128 * 1024, bounded.signal)
+  } finally {
+    bounded.dispose()
+  }
+  const parsed = parseJsonRecord(rawText)
   const data = toJsonRecord(parsed?.data)
   const wsUrl = typeof data?.URL === 'string' ? data.URL : ''
   if (!res.ok || parsed?.code !== 0 || !wsUrl) {
+    const code = typeof parsed?.code === 'number' ? parsed.code : undefined
     const msg = typeof parsed?.msg === 'string' ? parsed.msg : `HTTP ${res.status}`
-    throw new Error(
-      args.redactSecret(`Feishu ws endpoint failed (${String(parsed?.code ?? res.status)}): ${msg}`)
-    )
+    throw classifyFeishuApiError({
+      httpStatus: res.status,
+      apiCode: code,
+      msg,
+      rawBody: rawText,
+      fallbackMessage: args.redactSecret(
+        `Feishu ws endpoint failed (${String(code ?? res.status)}): ${msg}`
+      )
+    })
   }
-  const guardUrl = normalizeWsUrlForGuard(wsUrl, args.allowPrivateNetwork)
+  const baseHostIsLoopback = isExplicitLoopbackHost(new URL(args.baseUrl).hostname)
+  const allowLoopback = args.allowPrivateNetwork || baseHostIsLoopback
+  const guardUrl = normalizeWsUrlForGuard(wsUrl, args.allowPrivateNetwork, allowLoopback)
   const parsedGuard = new URL(guardUrl)
   if (parsedGuard.username || parsedGuard.password || isForbiddenHostLabel(parsedGuard.hostname)) {
     throw new Error(`Blocked Feishu WebSocket hostname: ${parsedGuard.hostname}`)
   }
-  const proxyEnv = await resolveFeishuWsProxyEnv(wsUrl, args.useSystemProxy !== false)
+  if (!args.customBaseUrl && !baseHostIsLoopback && !isOfficialFeishuHost(parsedGuard.hostname)) {
+    throw new Error(`Blocked non-official Feishu WebSocket hostname: ${parsedGuard.hostname}`)
+  }
+  const proxyEnv = await raceSignal(
+    resolveFeishuWsProxyEnv(wsUrl, args.useSystemProxy !== false),
+    args.signal
+  )
   const willUseProxy =
     !isExplicitLoopbackHost(parsedGuard.hostname) &&
     resolveEnvProxyUrlForWebSocket(wsUrl, proxyEnv) !== null
   const bareHost = parsedGuard.hostname.replace(/^\[(.*)\]$/, '$1')
   let pinnedAddress: string | undefined
   if (!willUseProxy || isIP(bareHost) !== 0) {
-    const checked = await assertUpstreamUrlAllowed(guardUrl, {
-      allowPrivateNetwork: args.allowPrivateNetwork
-    })
+    const checked = await raceSignal(
+      assertUpstreamUrlAllowed(guardUrl, { allowPrivateNetwork: args.allowPrivateNetwork }),
+      args.signal
+    )
     pinnedAddress = willUseProxy ? undefined : checked.dialableAddresses[0]
   }
   const sid = Number.parseInt(new URL(wsUrl).searchParams.get('service_id') ?? '0', 10)
@@ -279,8 +247,10 @@ export async function fetchFeishuWsEndpoint(args: {
 
 export function redactFeishuText(text: string, appSecret: string): string {
   const withoutSecret = appSecret ? text.split(appSecret).join('[REDACTED]') : text
-  return withoutSecret.replace(
-    /\b(https?|wss?):\/\/(?:[^/\s@]+@)?([^/\s?#]+(?:\/[^\s?#]*)?)\?[^\s#]*/gi,
-    '$1://$2?[REDACTED]'
+  const withoutUrls = withoutSecret.replace(
+    /\b(https?|wss?):\/\/(?:[^/\s@]+@)?([^/\s?#]+(?:\/[^\s?#]*)?)(\?[^\s#]*)?/gi,
+    (_m, scheme: string, hostPath: string, query?: string) =>
+      `${scheme}://${hostPath}${query ? '?[REDACTED]' : ''}`
   )
+  return redactSecretLike(withoutUrls)
 }

@@ -5,10 +5,12 @@ import type { TelegramMessage } from './telegram-bot-types'
 export type ImUnsupportedAttachmentKind = 'image' | 'file' | 'audio' | 'video' | 'sticker' | 'media'
 
 export type ImInboundAttachment = {
-  kind: 'image' | 'file'
+  kind: 'image' | 'file' | 'audio'
   fileName: string
   mimeType?: string
   fileSize?: number
+  /** Audio duration in seconds (normalized from Feishu ms or Telegram s). */
+  durationSec?: number
   /** Feishu message resource key (`image_key` or `file_key`). */
   feishuKey?: string
   feishuResourceType?: 'image' | 'file'
@@ -20,10 +22,22 @@ export const MAX_INBOUND_ATTACHMENTS_PER_MSG = 4
 const MAX_PREFERRED_TELEGRAM_PHOTO_BYTES = 5 * 1024 * 1024
 
 const FEISHU_UNSUPPORTED_TYPE_MAP: Readonly<Record<string, ImUnsupportedAttachmentKind>> = {
-  audio: 'audio',
   media: 'video',
   video: 'video',
   sticker: 'sticker'
+}
+
+function parsePositiveSeconds(raw: unknown, fromMillis = false): number | undefined {
+  const num =
+    typeof raw === 'number'
+      ? raw
+      : typeof raw === 'string' && /^\d+(?:\.\d+)?$/.test(raw.trim())
+        ? Number(raw.trim())
+        : Number.NaN
+  if (!Number.isFinite(num) || num <= 0) {
+    return undefined
+  }
+  return Math.max(1, Math.round(fromMillis ? num / 1000 : num))
 }
 
 function cleanFileName(raw: unknown, fallback: string): string {
@@ -168,6 +182,21 @@ export function extractFeishuDirectAttachment(
       feishuResourceType: 'file'
     }
   }
+  if (kind === 'audio') {
+    const fileKey = typeof contentObj.file_key === 'string' ? contentObj.file_key.trim() : ''
+    if (!fileKey) {
+      return null
+    }
+    const durationSec = parsePositiveSeconds(contentObj.duration, true)
+    return {
+      kind: 'audio',
+      fileName: cleanFileName(contentObj.file_name, 'feishu-voice.ogg'),
+      mimeType: 'audio/ogg',
+      ...(durationSec !== undefined ? { durationSec } : {}),
+      feishuKey: fileKey,
+      feishuResourceType: 'file'
+    }
+  }
   return null
 }
 
@@ -178,7 +207,7 @@ export function classifyFeishuUnsupportedAttachment(
   if (!kind || kind === 'text' || kind === 'system' || kind === 'post') {
     return null
   }
-  if (kind === 'image' || kind === 'file') {
+  if (kind === 'image' || kind === 'file' || kind === 'audio') {
     return kind
   }
   return Object.hasOwn(FEISHU_UNSUPPORTED_TYPE_MAP, kind)
@@ -217,19 +246,41 @@ export function extractTelegramAttachments(msg: TelegramMessage): ImInboundAttac
       telegramFileId: doc.file_id.trim()
     })
   }
+  const voice = toJsonRecord(msg.voice)
+  if (voice && typeof voice.file_id === 'string' && voice.file_id.trim()) {
+    const durationSec = parsePositiveSeconds(voice.duration, false)
+    out.push({
+      kind: 'audio',
+      fileName: 'telegram-voice.ogg',
+      mimeType: typeof voice.mime_type === 'string' && voice.mime_type.trim() ? voice.mime_type.trim() : 'audio/ogg',
+      ...(typeof voice.file_size === 'number' ? { fileSize: voice.file_size } : {}),
+      ...(durationSec !== undefined ? { durationSec } : {}),
+      telegramFileId: voice.file_id.trim()
+    })
+  }
+  const audio = toJsonRecord(msg.audio)
+  if (audio && typeof audio.file_id === 'string' && audio.file_id.trim()) {
+    const durationSec = parsePositiveSeconds(audio.duration, false)
+    out.push({
+      kind: 'audio',
+      fileName: cleanFileName(audio.file_name, 'telegram-audio.mp3'),
+      ...(typeof audio.mime_type === 'string' && audio.mime_type.trim() ? { mimeType: audio.mime_type.trim() } : {}),
+      ...(typeof audio.file_size === 'number' ? { fileSize: audio.file_size } : {}),
+      ...(durationSec !== undefined ? { durationSec } : {}),
+      telegramFileId: audio.file_id.trim()
+    })
+  }
   return out.slice(0, MAX_INBOUND_ATTACHMENTS_PER_MSG)
 }
 
 export function classifyTelegramUnsupportedAttachment(
   msg: TelegramMessage
 ): ImUnsupportedAttachmentKind | null {
-  return msg.audio || msg.voice
-    ? 'audio'
-    : msg.video || msg.video_note || msg.animation
-      ? 'video'
-      : msg.sticker
-        ? 'sticker'
-        : msg.contact || msg.location || msg.venue || msg.poll
-          ? 'media'
-          : null
+  return msg.video || msg.video_note || msg.animation
+    ? 'video'
+    : msg.sticker
+      ? 'sticker'
+      : msg.contact || msg.location || msg.venue || msg.poll
+        ? 'media'
+        : null
 }

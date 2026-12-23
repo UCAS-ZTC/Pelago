@@ -6,7 +6,8 @@ import type {
   ImBridgeActivePairingInfo,
   ImBridgeChannelId,
   ImBridgePushSubscriptions,
-  ImBridgeSnapshot
+  ImBridgeSnapshot,
+  ImChannelDiagnosticReport
 } from '../../../../shared/im-bridge/im-bridge-schemas'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 
@@ -92,9 +93,28 @@ export function sendImBriefingNow(
   return callRuntimeRpc<{ ok: true }>(target, 'pelago.im.sendBriefing', { channel })
 }
 
+export type UpdateImVoiceInput = Partial<{
+  enabled: boolean
+  languageHint: string | null
+}>
+
 export function reconnectImBridge(
   channel?: ImBridgeChannelId,
   target: RuntimeClientTarget = defaultTarget()
 ): Promise<ImBridgeSnapshot> {
   return callRuntimeRpc<ImBridgeSnapshot>(target, 'pelago.im.reconnect', channel ? { channel } : {})
+}
+
+export function diagnoseImBridgeChannel(
+  channel: ImBridgeChannelId,
+  target: RuntimeClientTarget = defaultTarget()
+): Promise<ImChannelDiagnosticReport> {
+  return callRuntimeRpc<ImChannelDiagnosticReport>(target, 'pelago.im.diagnose', { channel })
+}
+
+export function updateImBridgeVoice(
+  input: UpdateImVoiceInput,
+  target: RuntimeClientTarget = defaultTarget()
+): Promise<ImBridgeSnapshot> {
+  return callRuntimeRpc<ImBridgeSnapshot>(target, 'pelago.im.updateVoice', input)
 }

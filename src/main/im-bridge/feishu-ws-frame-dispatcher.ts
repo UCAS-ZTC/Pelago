@@ -1,6 +1,8 @@
 // Feishu `pbbp2` DATA frame dispatch: event/card dedup, immediate 3s ACK, bounded card toast response.
 import type WebSocket from 'ws'
 import { BoundedMap } from '../../shared/collections/bounded-map'
+import { redactSecretLike } from '../../shared/crash-reporting/crash-report-redaction'
+import { sliceAtCodeUnitLimit } from '../../shared/text/surrogate-safe-text-slice'
 import { buildPbbp2AckFrame, pbbp2HeaderValue, type Pbbp2Frame } from './feishu-pbbp2-codec'
 import type { FeishuCardActionResponse, FeishuWsCallbacks } from './feishu-ws-endpoint'
 import {
@@ -13,9 +15,15 @@ const MAX_DEDUP_ENTRIES = 2048
 const MAX_CARD_CALLBACK_MS = 2_400
 const textDecoder = new TextDecoder('utf-8', { fatal: false })
 
+function safeCardErrorMessage(err: unknown): string {
+  const raw = err instanceof Error ? err.message : String(err || 'Action failed.')
+  return sliceAtCodeUnitLimit(redactSecretLike(raw).replace(/\s+/g, ' ').trim() || 'Action failed.', 180)
+}
+
 function raceCardCallback(
   invoke: () => Promise<FeishuCardActionResponse | null | undefined>,
-  onLateResult?: (res: FeishuCardActionResponse) => void
+  onLateResult?: (res: FeishuCardActionResponse) => void,
+  onLateError?: (message: string) => void
 ): Promise<FeishuCardActionResponse | null> {
   return new Promise((resolve) => {
     let settled = false
@@ -38,11 +46,15 @@ function raceCardCallback(
             onLateResult?.(res)
           }
         },
-        () => {
+        (err: unknown) => {
+          const msg = safeCardErrorMessage(err)
           if (!settled) {
             settled = true
             clearTimeout(timer)
-            resolve(null)
+            // Return generic toast on unverified fast-path throw so internal exceptions never leak.
+            resolve({ toast: { type: 'error', content: 'Action failed.' } })
+          } else {
+            onLateError?.(msg)
           }
         }
       )
@@ -89,17 +101,38 @@ export class FeishuDataFrameDispatcher {
     }
     if (isCard) {
       const ctx = toJsonRecord(event?.context)
+      const operator = toJsonRecord(event?.operator)
+      const operatorOpenId = typeof operator?.open_id === 'string' ? operator.open_id.trim() : ''
       const openMessageId =
         typeof ctx?.open_message_id === 'string' ? ctx.open_message_id.trim() : ''
+      const openChatId = typeof ctx?.open_chat_id === 'string' ? ctx.open_chat_id.trim() : ''
+      const notifyLateError = (errorMessage: string) => {
+        if (operatorOpenId && this.callbacks.onLateCardError) {
+          void Promise.resolve(
+            this.callbacks.onLateCardError({
+              operatorOpenId,
+              ...(openMessageId ? { openMessageId } : {}),
+              ...(openChatId ? { openChatId } : {}),
+              errorMessage
+            })
+          ).catch(() => undefined)
+        }
+      }
       const cardResp = await raceCardCallback(
         () => this.callbacks.onCardAction(parsed),
         (lateRes) => {
-          if (openMessageId && lateRes.card?.data && this.callbacks.onLateCardUpdate) {
+          if (operatorOpenId && openMessageId && lateRes.card?.data && this.callbacks.onLateCardUpdate) {
             void Promise.resolve(
-              this.callbacks.onLateCardUpdate(openMessageId, lateRes.card.data)
+              this.callbacks.onLateCardUpdate(openMessageId, lateRes.card.data, {
+                operatorOpenId,
+                ...(openChatId ? { openChatId } : {})
+              })
             ).catch(() => undefined)
+          } else if (lateRes.toast?.type === 'error') {
+            notifyLateError(safeCardErrorMessage(lateRes.toast.content))
           }
-        }
+        },
+        notifyLateError
       )
       const ack = cardResp
         ? { code: 200, data: Buffer.from(JSON.stringify(cardResp), 'utf8').toString('base64') }

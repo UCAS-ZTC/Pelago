@@ -9,6 +9,8 @@ import {
   createGuardedUpstreamFetch,
   type UpstreamFetchFn
 } from '../model-fabric/model-fabric-pinned-fetch'
+import { readBoundedResponseText, withTotalTimeoutSignal } from './im-bridge-multipart'
+import { sanitizeTelegramBotCommands } from './telegram-bot-diagnostics'
 import {
   downloadTelegramFile,
   sendTelegramMediaUpload,
@@ -71,6 +73,8 @@ export class TelegramBotRpcTransport {
     options?: { signal?: AbortSignal; timeoutMs?: number }
   ): Promise<T> {
     const url = `${this.baseUrl}/bot${this.botToken}/${method}`
+    const timeoutMs = options?.timeoutMs ?? REST_TIMEOUT_MS
+    const bounded = withTotalTimeoutSignal(options?.signal, timeoutMs)
     let res: Response
     let raw: string
     try {
@@ -79,14 +83,16 @@ export class TelegramBotRpcTransport {
         method: 'POST',
         headers: { 'content-type': 'application/json; charset=utf-8' },
         body: textEncoder.encode(JSON.stringify(payload ?? {})),
-        signal: options?.signal,
+        signal: bounded.signal,
         allowPrivateNetwork: this.allowPrivateNetwork,
-        connectTimeoutMs: options?.timeoutMs ?? REST_TIMEOUT_MS
+        connectTimeoutMs: timeoutMs
       })
-      raw = await res.text()
+      raw = await readBoundedResponseText(res, 1024 * 1024, bounded.signal)
     } catch (err) {
       const msg = this.redactToken(err instanceof Error ? err.message : String(err))
       throw new Error(`Telegram ${method} transport error: ${msg}`)
+    } finally {
+      bounded.dispose()
     }
     let parsedJson: unknown
     try {
@@ -130,10 +136,11 @@ export class TelegramBotRpcTransport {
     commands: readonly TelegramBotCommand[],
     signal?: AbortSignal
   ): Promise<void> {
-    if (commands.length === 0) {
+    const sanitized = sanitizeTelegramBotCommands(commands)
+    if (sanitized.length === 0) {
       return
     }
-    await this.callMethod('setMyCommands', z.unknown(), { commands }, { signal })
+    await this.callMethod('setMyCommands', z.unknown(), { commands: sanitized }, { signal })
   }
 
   async sendMessage(

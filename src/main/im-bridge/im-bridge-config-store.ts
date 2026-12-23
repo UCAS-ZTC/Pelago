@@ -2,6 +2,7 @@
 import { join, resolve } from 'node:path'
 import {
   defaultImBridgeConfigFile,
+  defaultImBridgeVoiceConfig,
   ImBridgeConfigFileSchema,
   isValidImBriefingTime,
   normalizeImBridgeBaseUrl,
@@ -11,6 +12,7 @@ import {
   type ImBridgeConfigFile,
   type ImBridgeOwnerBinding,
   type ImBridgePushSubscriptions,
+  type ImBridgeVoiceConfig,
   type TelegramChannelStoredConfig
 } from '../../shared/im-bridge/im-bridge-schemas'
 import {
@@ -78,6 +80,11 @@ export type TelegramConfigUpdateInput = Partial<{
   pushSubscriptions: Partial<ImBridgePushSubscriptions>
 }>
 
+export type ImVoiceConfigUpdateInput = Partial<{
+  enabled: boolean
+  languageHint: string | null
+}>
+
 export type ImBridgeConfigStore = {
   readConfig: () => Promise<{
     config: ImBridgeConfigFile
@@ -86,6 +93,7 @@ export type ImBridgeConfigStore = {
   }>
   updateFeishu: (patch: FeishuConfigUpdateInput) => Promise<ImBridgeConfigFile>
   updateTelegram: (patch: TelegramConfigUpdateInput) => Promise<ImBridgeConfigFile>
+  updateVoice: (patch: ImVoiceConfigUpdateInput) => Promise<ImBridgeConfigFile>
   setPairedOwner: (
     channel: ImBridgeChannelId,
     owner: ImBridgeOwnerBinding | null
@@ -259,6 +267,17 @@ export function createImBridgeConfigStore(options?: {
           return { ...config, telegram: nextTg }
         })
       ),
+    updateVoice: (patch) =>
+      serialized(async () => {
+        const { config } = await loadUnlocked()
+        const prev = config.voice ?? defaultImBridgeVoiceConfig()
+        const nextVoice: ImBridgeVoiceConfig = {
+          ...prev,
+          ...(patch.enabled !== undefined ? { enabled: patch.enabled } : {})
+        }
+        applyOptionalStringPatch(nextVoice, 'languageHint', patch.languageHint, cleanOptionalText)
+        return saveUnlocked({ ...config, voice: nextVoice })
+      }),
     setPairedOwner: (channel, owner) =>
       serialized(async () => {
         const { config } = await loadUnlocked()

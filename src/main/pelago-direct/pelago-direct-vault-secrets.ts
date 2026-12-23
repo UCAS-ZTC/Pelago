@@ -3,7 +3,33 @@ import { collectAllPelagoCredentialVaultSecrets } from '../bots/pelago-vault/pel
 import { collectAllImBridgeVaultSecrets } from '../im-bridge/im-bridge-vault'
 import { getHostModelFabricProviderStore } from '../model-fabric/model-fabric-provider-store'
 import { collectAllPelagoA2aVaultSecrets } from '../pelago-a2a/pelago-a2a-vault'
+import { canReadOpenAiSpeechApiKey, readOpenAiSpeechApiKey } from '../speech/openai-api-key-store'
+import {
+  canReadOpenAiCompatibleSpeechProvider,
+  readOpenAiCompatibleSpeechProvider
+} from '../speech/openai-compatible-speech-provider-store'
 import { collectAllWebSearchVaultSecrets } from './pelago-web-search-vault'
+
+async function collectSpeechVaultSecrets(): Promise<string[]> {
+  const out: string[] = []
+  try {
+    if (await canReadOpenAiCompatibleSpeechProvider()) {
+      const p = await readOpenAiCompatibleSpeechProvider()
+      if (p?.apiKey.trim()) { out.push(p.apiKey.trim()) }
+    }
+  } catch {
+    // Non-fatal.
+  }
+  try {
+    if (await canReadOpenAiSpeechApiKey()) {
+      const k = await readOpenAiSpeechApiKey()
+      if (k.trim()) { out.push(k.trim()) }
+    }
+  } catch {
+    // Non-fatal.
+  }
+  return out
+}
 
 /** Single-pass read of ALL stored Model Fabric, Web Search & IM Bridge secrets for shell sealing & scrubbing. */
 export async function collectActiveModelFabricVaultSecrets(): Promise<string[]> {
@@ -12,7 +38,8 @@ export async function collectActiveModelFabricVaultSecrets(): Promise<string[]> 
     ...(await collectAllImBridgeVaultSecrets()),
     ...(await collectAllPelagoA2aVaultSecrets()),
     ...(await collectAllPelagoCredentialVaultSecrets()),
-    ...(await collectAllWebSearchVaultSecrets())
+    ...(await collectAllWebSearchVaultSecrets()),
+    ...(await collectSpeechVaultSecrets())
   ]) {
     const trimmed = secret.trim()
     if (trimmed.length >= 3) {

@@ -1,8 +1,13 @@
 // Feishu/Lark media download & multipart upload helpers (message resources, images, files).
 import { extname } from 'node:path'
 import type { UpstreamFetchFn } from '../model-fabric/model-fabric-pinned-fetch'
+import { classifyFeishuApiError, isFeishuReplyFallbackAllowed } from './feishu-api-diagnostics'
 import { parseJsonRecord, toJsonRecord } from './feishu-ws-frame-reassembler'
-import { buildMultipartFormData, readBoundedResponseBytes } from './im-bridge-multipart'
+import {
+  buildMultipartFormData,
+  readBoundedResponseBytes,
+  withTotalTimeoutSignal
+} from './im-bridge-multipart'
 
 const EXPIRED_TOKEN_CODES = new Set([99991661, 99991663, 99991664])
 const MEDIA_TIMEOUT_MS = 35_000
@@ -67,45 +72,69 @@ export async function downloadFeishuMessageResource(
   const path =
     `/open-apis/im/v1/messages/${encodeURIComponent(safeMsgId)}` +
     `/resources/${encodeURIComponent(safeFileKey)}?type=${input.type}`
+  const bounded = withTotalTimeoutSignal(input.signal, MEDIA_TIMEOUT_MS)
   let res: Response
-  try {
-    res = await ctx.fetchUpstream({
-      url: `${ctx.baseUrl}${path}`,
-      method: 'GET',
-      headers: { authorization: `Bearer ${token}` },
-      signal: input.signal,
-      allowPrivateNetwork: ctx.allowPrivateNetwork,
-      connectTimeoutMs: MEDIA_TIMEOUT_MS
-    })
-  } catch (err) {
-    throw new Error(ctx.redactSecret(`Feishu media download error: ${err instanceof Error ? err.message : String(err)}`))
-  }
-  const contentType = res.headers.get('content-type')
-  if (!res.ok) {
-    const errBytes = await readBoundedResponseBytes(res, MAX_JSON_RESPONSE_BYTES).catch(() => new Uint8Array())
-    const parsed = parseJsonRecord(Buffer.from(errBytes).toString('utf8'))
-    const code = typeof parsed?.code === 'number' ? parsed.code : undefined
-    if (!failedToken && code !== undefined && EXPIRED_TOKEN_CODES.has(code)) {
-      return downloadFeishuMessageResource(ctx, input, token)
-    }
-    const msg = typeof parsed?.msg === 'string' ? parsed.msg : res.statusText || `HTTP ${res.status}`
-    throw new Error(ctx.redactSecret(`Feishu media download failed (${code ?? res.status}): ${msg}`))
-  }
+  let contentType: string | null
   let bytes: Uint8Array
   try {
-    bytes = await readBoundedResponseBytes(res, input.maxBytes)
-  } catch (err) {
-    throw new Error(ctx.redactSecret(err instanceof Error ? err.message : String(err)))
+    try {
+      res = await ctx.fetchUpstream({
+        url: `${ctx.baseUrl}${path}`,
+        method: 'GET',
+        headers: { authorization: `Bearer ${token}` },
+        signal: bounded.signal,
+        allowPrivateNetwork: ctx.allowPrivateNetwork,
+        connectTimeoutMs: MEDIA_TIMEOUT_MS
+      })
+    } catch (err) {
+      throw new Error(
+        ctx.redactSecret(`Feishu media download error: ${err instanceof Error ? err.message : String(err)}`)
+      )
+    }
+    contentType = res.headers.get('content-type')
+    if (!res.ok) {
+      const errBytes = await readBoundedResponseBytes(res, MAX_JSON_RESPONSE_BYTES, bounded.signal).catch(
+        () => new Uint8Array()
+      )
+      const rawText = Buffer.from(errBytes).toString('utf8')
+      const parsed = parseJsonRecord(rawText)
+      const code = typeof parsed?.code === 'number' ? parsed.code : undefined
+      if (!failedToken && code !== undefined && EXPIRED_TOKEN_CODES.has(code)) {
+        return downloadFeishuMessageResource(ctx, input, token)
+      }
+      const msg = typeof parsed?.msg === 'string' ? parsed.msg : res.statusText || `HTTP ${res.status}`
+      throw classifyFeishuApiError({
+        httpStatus: res.status,
+        apiCode: code,
+        msg,
+        rawBody: rawText,
+        fallbackMessage: ctx.redactSecret(`Feishu media download failed (${code ?? res.status}): ${msg}`)
+      })
+    }
+    try {
+      bytes = await readBoundedResponseBytes(res, input.maxBytes, bounded.signal)
+    } catch (err) {
+      throw new Error(ctx.redactSecret(err instanceof Error ? err.message : String(err)))
+    }
+  } finally {
+    bounded.dispose()
   }
   const hasDisposition = Boolean(res.headers.get('content-disposition'))
   if (!hasDisposition && contentType && /application\/json/i.test(contentType) && bytes.byteLength <= 16_384) {
-    const parsed = parseJsonRecord(Buffer.from(bytes).toString('utf8'))
+    const rawText = Buffer.from(bytes).toString('utf8')
+    const parsed = parseJsonRecord(rawText)
     const code = typeof parsed?.code === 'number' ? parsed.code : undefined
     if (!failedToken && code !== undefined && EXPIRED_TOKEN_CODES.has(code)) {
       return downloadFeishuMessageResource(ctx, input, token)
     }
     if (code !== undefined && code !== 0 && typeof parsed?.msg === 'string') {
-      throw new Error(ctx.redactSecret(`Feishu media download failed (${code}): ${parsed.msg}`))
+      throw classifyFeishuApiError({
+        httpStatus: res.status,
+        apiCode: code,
+        msg: parsed.msg,
+        rawBody: rawText,
+        fallbackMessage: ctx.redactSecret(`Feishu media download failed (${code}): ${parsed.msg}`)
+      })
     }
   }
   return { bytes, contentType }
@@ -119,32 +148,53 @@ async function uploadFeishuMultipart(
   failedToken?: string
 ): Promise<Record<string, unknown>> {
   const token = await ctx.getTenantAccessToken(signal, failedToken)
+  const bounded = withTotalTimeoutSignal(signal, MEDIA_TIMEOUT_MS)
   let res: Response
+  let rawText: string
   try {
-    res = await ctx.fetchUpstream({
-      url: `${ctx.baseUrl}${path}`,
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${token}`,
-        'content-type': multipart.contentType
-      },
-      body: multipart.body,
-      signal,
-      allowPrivateNetwork: ctx.allowPrivateNetwork,
-      connectTimeoutMs: MEDIA_TIMEOUT_MS
-    })
-  } catch (err) {
-    throw new Error(ctx.redactSecret(`Feishu upload ${path} error: ${err instanceof Error ? err.message : String(err)}`))
+    try {
+      res = await ctx.fetchUpstream({
+        url: `${ctx.baseUrl}${path}`,
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${token}`,
+          'content-type': multipart.contentType
+        },
+        body: multipart.body,
+        signal: bounded.signal,
+        allowPrivateNetwork: ctx.allowPrivateNetwork,
+        connectTimeoutMs: MEDIA_TIMEOUT_MS
+      })
+    } catch (err) {
+      throw new Error(
+        ctx.redactSecret(`Feishu upload ${path} error: ${err instanceof Error ? err.message : String(err)}`)
+      )
+    }
+    try {
+      const bodyBytes = await readBoundedResponseBytes(res, MAX_JSON_RESPONSE_BYTES, bounded.signal)
+      rawText = Buffer.from(bodyBytes).toString('utf8')
+    } catch (err) {
+      throw new Error(
+        ctx.redactSecret(`Feishu upload ${path} error: ${err instanceof Error ? err.message : String(err)}`)
+      )
+    }
+  } finally {
+    bounded.dispose()
   }
-  const bodyBytes = await readBoundedResponseBytes(res, MAX_JSON_RESPONSE_BYTES).catch(() => new Uint8Array())
-  const parsed = parseJsonRecord(Buffer.from(bodyBytes).toString('utf8'))
+  const parsed = parseJsonRecord(rawText)
   const code = typeof parsed?.code === 'number' ? parsed.code : undefined
   if (!failedToken && code !== undefined && EXPIRED_TOKEN_CODES.has(code)) {
     return uploadFeishuMultipart(ctx, path, multipart, signal, token)
   }
   if (!res.ok || (code !== undefined && code !== 0)) {
     const msg = typeof parsed?.msg === 'string' ? parsed.msg : res.statusText || `HTTP ${res.status}`
-    throw new Error(ctx.redactSecret(`Feishu upload ${path} failed (${code ?? res.status}): ${msg}`))
+    throw classifyFeishuApiError({
+      httpStatus: res.status,
+      apiCode: code,
+      msg,
+      rawBody: rawText,
+      fallbackMessage: ctx.redactSecret(`Feishu upload ${path} failed (${code ?? res.status}): ${msg}`)
+    })
   }
   return toJsonRecord(parsed?.data) ?? {}
 }
@@ -220,8 +270,11 @@ export async function sendFeishuMediaMessage(
         input.signal
       )
       return { messageId: typeof replied.message_id === 'string' ? replied.message_id : '' }
-    } catch {
-      // Fallback to direct chat delivery if parent reply fails.
+    } catch (err) {
+      if (!isFeishuReplyFallbackAllowed(err)) {
+        throw err
+      }
+      // Fallback to direct chat delivery only when parent reply target is unavailable.
     }
   }
   const data = await ctx.requestAuthed(

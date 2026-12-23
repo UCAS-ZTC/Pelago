@@ -52,6 +52,7 @@ export function createRuntimeImBridgeTransports(args: {
   getChatRouter: () => ImBridgeChatRouter
   getApprovalSync: () => ImBridgeApprovalSync
   getBriefingScheduler: () => ImBridgeBriefingScheduler
+  getLocale: () => PelagoDigestLocale
   isDisposed: () => boolean
   notifyChanged: () => void
   persistState: boolean
@@ -59,6 +60,9 @@ export function createRuntimeImBridgeTransports(args: {
 }): ImBridgeChannelTransports {
   const legacyOffsetPath = defaultImBridgeTelegramOffsetPath(defaultImBridgeConfigPath())
   const transports = new ImBridgeChannelTransports({
+    getLocale: args.getLocale,
+    getPairedOwner: async (ch) =>
+      (await args.configStore.readConfig().catch(() => null))?.config[ch].pairedOwner ?? null,
     onInboundMessage: (msg) =>
       args.isDisposed()
         ? Promise.resolve()
@@ -69,6 +73,7 @@ export function createRuntimeImBridgeTransports(args: {
               chatRouter: args.getChatRouter(),
               approvalSync: args.getApprovalSync(),
               transports,
+              getLocale: args.getLocale,
               notifyChanged: () => {
                 args.notifyChanged()
                 void args.configStore
@@ -89,7 +94,12 @@ export function createRuntimeImBridgeTransports(args: {
         void args.configStore.setTelegramBotUsername(username).catch(() => undefined)
       }
     },
-    onStatusChanged: () => args.notifyChanged(),
+    onStatusChanged: (_ch, state) => {
+      args.notifyChanged()
+      if (state === 'connected' && !args.isDisposed()) {
+        void args.getChatRouter().reconcilePendingNow().catch(() => undefined)
+      }
+    },
     ...(args.persistState
       ? {
           telegramOffsetStore: args.db

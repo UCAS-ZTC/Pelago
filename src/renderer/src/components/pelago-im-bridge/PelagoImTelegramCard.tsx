@@ -1,6 +1,6 @@
 // Telegram official Bot API long-polling channel configuration, China proxy support & pairing card.
 import { useState } from 'react'
-import { AlertTriangle, ChevronDown, ChevronRight, Globe, RefreshCw, Save, Send } from 'lucide-react'
+import { AlertTriangle, Globe, RefreshCw, Save, Send } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -21,13 +21,16 @@ import type { Bot } from '../../../../shared/bot-types'
 import type {
   ImBridgeActivePairingInfo,
   ImBridgePushSubscriptions,
-  ImBridgeSnapshot
+  ImBridgeSnapshot,
+  ImChannelDiagnosticReport
 } from '../../../../shared/im-bridge/im-bridge-schemas'
 import type { PelagoOperatingDigestMode } from '../../../../shared/ztc-bots/ztc-shared-defaults-schema'
 import type { UpdateTelegramImInput } from './pelago-im-bridge-client'
+import { PelagoImDiagnosticReportCard } from './PelagoImDiagnosticReportCard'
 import { PelagoImPairingBanner } from './PelagoImPairingBanner'
 import { PelagoImPushToggles } from './PelagoImPushToggles'
 import { PelagoImStatusBadge } from './PelagoImStatusBadge'
+import { PelagoImTelegramAdvancedFields } from './PelagoImTelegramAdvancedFields'
 
 const AUTO_BOT_VALUE = '__auto__'
 
@@ -51,7 +54,10 @@ export function PelagoImTelegramCard({
   onRevokePairing,
   onTestSend,
   onSendBriefingNow,
-  onReconnect
+  onReconnect,
+  diagnosticReport = null,
+  diagnosing = false,
+  onDiagnose
 }: {
   snapshot: ImBridgeSnapshot
   bots: readonly Bot[]
@@ -66,6 +72,9 @@ export function PelagoImTelegramCard({
   onTestSend: () => void
   onSendBriefingNow: () => void
   onReconnect: () => void
+  diagnosticReport?: ImChannelDiagnosticReport | null
+  diagnosing?: boolean
+  onDiagnose?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
   const cfg = snapshot.telegram
@@ -159,15 +168,11 @@ export function PelagoImTelegramCard({
   const botHandle = status.botIdentity ?? (cfg.botUsername ? `@${cfg.botUsername}` : undefined)
   const defaultBotLabel = t('pelago.imBridge.common.defaultBotLabel', 'Default employee')
   const reconnectLabel = t('pelago.imBridge.common.reconnect', 'Reconnect')
-  const allowPrivateLabel = t(
-    'pelago.imBridge.common.allowPrivateNetLabel',
-    'Allow private LAN / localhost endpoint'
-  )
 
   return (
     <section
       data-pelago-im-card="telegram"
-      className="@container flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-card p-4 shadow-xs"
+      className="pelago-surface-card @container flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-card p-4 shadow-xs"
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 flex-1 space-y-1">
@@ -303,59 +308,17 @@ export function PelagoImTelegramCard({
         />
       </div>
 
-      <div className="flex flex-col gap-2">
-        <button
-          type="button"
-          onClick={() => setShowAdvanced((prev) => !prev)}
-          aria-expanded={showAdvanced}
-          className="inline-flex w-fit items-center gap-1 rounded-sm text-2xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          {showAdvanced ? (
-            <ChevronDown className="size-3.5" aria-hidden />
-          ) : (
-            <ChevronRight className="size-3.5" aria-hidden />
-          )}
-          <span>{t('pelago.imBridge.common.advancedNetwork', 'Advanced endpoint options')}</span>
-        </button>
-
-        {showAdvanced ? (
-          <div className="flex flex-col gap-2.5 rounded-lg border border-border bg-muted/20 p-3">
-            <div className="flex min-w-0 flex-col gap-1">
-              <label
-                className="text-2xs font-medium text-muted-foreground"
-                htmlFor="im-telegram-baseurl"
-              >
-                {t(
-                  'pelago.imBridge.telegram.customBaseUrlLabel',
-                  'Custom Bot API Base URL / Mirror (optional)'
-                )}
-              </label>
-              <Input
-                id="im-telegram-baseurl"
-                density="compact"
-                disabled={disabled}
-                value={customBaseUrl}
-                onChange={(e) => setDraft((prev) => ({ ...prev, customBaseUrl: e.target.value }))}
-                placeholder="https://api.telegram.org"
-              />
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <label className="text-2xs text-muted-foreground" htmlFor="im-telegram-allow-private">
-                {allowPrivateLabel}
-              </label>
-              <Switch
-                id="im-telegram-allow-private"
-                checked={allowPrivateNetwork}
-                disabled={disabled}
-                onCheckedChange={(checked) =>
-                  setDraft((prev) => ({ ...prev, allowPrivateNetwork: checked }))
-                }
-                aria-label={allowPrivateLabel}
-              />
-            </div>
-          </div>
-        ) : null}
-      </div>
+      <PelagoImTelegramAdvancedFields
+        showAdvanced={showAdvanced}
+        disabled={disabled}
+        customBaseUrl={customBaseUrl}
+        allowPrivateNetwork={allowPrivateNetwork}
+        onToggleShow={() => setShowAdvanced((prev) => !prev)}
+        onCustomBaseUrlChange={(val) => setDraft((prev) => ({ ...prev, customBaseUrl: val }))}
+        onAllowPrivateChange={(checked) =>
+          setDraft((prev) => ({ ...prev, allowPrivateNetwork: checked }))
+        }
+      />
 
       {missingCredsNotice && !credentialsReady ? (
         <div
@@ -398,6 +361,25 @@ export function PelagoImTelegramCard({
           <span>{t('pelago.imBridge.common.saveConfig', 'Save settings')}</span>
         </Button>
       </div>
+
+      {onDiagnose ? (
+        <PelagoImDiagnosticReportCard
+          channel="telegram"
+          report={diagnosticReport}
+          running={diagnosing}
+          disabled={disabled}
+          canRun={cfg.hasSecret && !isDirty}
+          disabledReason={
+            isDirty
+              ? t('pelago.imBridge.diagnostics.saveChangesFirst', 'Save unsaved changes before running diagnostics')
+              : !cfg.hasSecret
+                ? t('pelago.imBridge.diagnostics.saveCredsFirst', 'Save valid credentials before running diagnostics')
+                : undefined
+          }
+          commandSync={status.commandSync}
+          onRun={onDiagnose}
+        />
+      ) : null}
 
       <PelagoImPairingBanner
         channel="telegram"

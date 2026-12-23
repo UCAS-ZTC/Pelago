@@ -16,6 +16,27 @@ export type BuiltinModelRule = {
   pricing?: PelagoModelPricing
 }
 
+export const BUILTIN_NON_CHAT_EXCLUDED_RULES: readonly BuiltinModelRule[] = [
+  // Speech-to-text, ASR, TTS, embedding, rerank, moderation & image-only models are never chat LLM routes
+  { pattern: '*::*whisper*', tier: 'excluded', specialties: [] },
+  { pattern: '*::*transcribe*', tier: 'excluded', specialties: [] },
+  { pattern: '*::*sensevoice*', tier: 'excluded', specialties: [] },
+  { pattern: '*::*paraformer*', tier: 'excluded', specialties: [] },
+  { pattern: '*::*fun-asr*', tier: 'excluded', specialties: [] },
+  { pattern: '*::*cosyvoice*', tier: 'excluded', specialties: [] },
+  { pattern: '*::tts-*', tier: 'excluded', specialties: [] },
+  { pattern: '*::*/tts-*', tier: 'excluded', specialties: [] },
+  { pattern: '*::*-tts', tier: 'excluded', specialties: [] },
+  { pattern: '*::*-tts-*', tier: 'excluded', specialties: [] },
+  { pattern: '*::*embedding*', tier: 'excluded', specialties: [] },
+  { pattern: '*::*embed-*', tier: 'excluded', specialties: [] },
+  { pattern: '*::*rerank*', tier: 'excluded', specialties: [] },
+  { pattern: '*::*moderation*', tier: 'excluded', specialties: [] },
+  { pattern: '*::*dall-e*', tier: 'excluded', specialties: [] },
+  { pattern: '*::*gpt-image*', tier: 'excluded', specialties: [] },
+  { pattern: '*::*bge-*', tier: 'excluded', specialties: [] }
+]
+
 export const BUILTIN_LOCAL_VISION_RULES: readonly BuiltinModelRule[] = [
   { pattern: '*::*ollama*qwen*vl*', tier: 'economy', specialties: ['speed', 'vision'], billingKind: 'local', quotaWeight: 0 },
   { pattern: '*::*ollama*llava*', tier: 'economy', specialties: ['speed', 'vision'], billingKind: 'local', quotaWeight: 0 },

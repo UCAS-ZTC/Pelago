@@ -6839,6 +6839,7 @@
         "capAttachments": "雙向圖文 / PDF / Office 附件",
         "capDurable": "重啟不遺失長任務回執與進度",
         "capInteractive": "多選 / 自由文字問答與產線門禁",
+        "capVoice": "行動端語音指令",
         "commandsLabel": "遠端指令："
       },
       "status": {
@@ -6882,7 +6883,43 @@
         "useSystemProxyTitle": "沿用桌面系統代理",
         "useSystemProxyDesc": "自動透過系統 / Clash / v2rayN / Surge 代理連線。",
         "customBaseUrlLabel": "自訂 Bot API 基礎網址 / 鏡像位址（選填）",
-        "missingCredentials": "請先填寫 Telegram Bot Token（@BotFather）後再啟用此通道。"
+        "missingCredentials": "請先填寫 Telegram Bot Token（@BotFather）後再啟用此通道。",
+        "commandsSyncedBadge": "已同步 {{count}} 則指令",
+        "commandsSyncFailedBadge": "指令選單同步失敗"
+      },
+      "diagnostics": {
+        "title": "協定與權限一鍵自檢",
+        "runBtn": "一鍵自檢",
+        "running": "檢測中…",
+        "toastPassed": "通道自檢全部通過",
+        "feishuIdleHint": "驗證應用憑證、機器人能力、必備 IM 權限與 WebSocket 長連線就緒狀態。",
+        "telegramIdleHint": "驗證 Bot Token、Webhook 衝突風險以及斜線指令選單同步狀態。",
+        "openFeishuConsole": "前往飛書開發者後台開通權限",
+        "checkCredentials": "應用憑證與租戶權杖",
+        "checkBotCapability": "機器人能力與權限檢查",
+        "checkWsConnection": "WebSocket 長連線通道",
+        "checkOwnerPairing": "擁有者私訊配對與必備權限",
+        "checkBotToken": "Bot Token 與身分驗證",
+        "checkWebhook": "長輪詢與 Webhook 衝突檢測",
+        "checkCommandsSync": "斜線指令選單同步",
+        "saveChangesFirst": "請先儲存未儲存的變更再執行自檢",
+        "saveCredsFirst": "請先儲存有效憑證再執行自檢"
+      },
+      "voice": {
+        "title": "行動端語音指令",
+        "desc": "在飛書或 Telegram 1 對 1 私訊中直接傳送語音，Pelago 會自動沿用桌面端「語音」或「模型路由中心」的 Whisper / ASR 模型轉寫為文字，即時回顯並執行斜線指令或指派給員工。",
+        "enableAria": "啟用行動端語音指令",
+        "disabledBadge": "已關閉",
+        "unconfiguredBadge": "未設定語音轉寫引擎",
+        "sourceSpeechProvider": "桌面語音服務商",
+        "sourceOpenAi": "桌面語音（OpenAI）",
+        "sourceMrc": "模型路由中心（{{target}}）",
+        "languageLabel": "辨識語言",
+        "langAuto": "自動辨識",
+        "langZh": "中文（zh）",
+        "langEn": "英文（en）",
+        "langJa": "日文（ja）",
+        "setupHint": "尚未設定語音轉寫引擎。請在桌面端「設定 → 語音」設定相容 OpenAI 的語音服務，或在「模型路由中心」啟用含 Whisper / SenseVoice / Fun-ASR 模型的服務商。"
       },
       "pairing": {
         "pairedTitle": "已綁定擁有者私訊",
@@ -6925,7 +6962,8 @@
         "unpaired": "已解除擁有者私訊綁定",
         "testSent": "測試訊息已送達您的私訊",
         "briefingSent": "營運晨報已傳送至您的私訊",
-        "savedMissingCredentials": "設定已儲存，但尚未填寫憑證——請補充憑證後再啟用此通道。"
+        "savedMissingCredentials": "設定已儲存，但尚未填寫憑證——請補充憑證後再啟用此通道。",
+        "voiceSaved": "語音指令設定已儲存"
       },
       "hostOffline": "目前主機處於離線狀態，請重新連線主機後再管理 IM 通道設定。",
       "channelFeishu": "飛書",

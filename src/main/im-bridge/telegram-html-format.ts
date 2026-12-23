@@ -2,6 +2,7 @@
 import { sliceAtCodeUnitLimit } from '../../shared/text/surrogate-safe-text-slice'
 
 export const TELEGRAM_MAX_MESSAGE_CHARS = 4096
+export const TELEGRAM_MAX_CAPTION_CHARS = 1024
 export const TELEGRAM_SAFE_CHUNK_CHARS = 3900
 export const TELEGRAM_MAX_CALLBACK_BYTES = 64
 
@@ -167,7 +168,7 @@ function emitBoundedAtom(
     let cut = fitted.length
     if (cut < rest.length) {
       const nl = fitted.lastIndexOf('\n')
-      if (nl >= Math.floor(fitted.length * 0.4)) {
+      if (nl >= Math.floor(fitted.length * 0.4) && render(rest.slice(0, nl + 1)).length <= maxHtmlChars) {
         cut = nl + 1
       }
     }
@@ -232,6 +233,29 @@ export function formatTelegramHtmlChunks(
     chunks.push(current)
   }
   return chunks
+}
+
+/** Formats a Telegram media caption into guaranteed-valid HTML strictly <= 1024 UTF-16 code units. */
+export function formatTelegramCaptionHtml(
+  caption: string,
+  maxHtmlChars: number = TELEGRAM_MAX_CAPTION_CHARS
+): string {
+  const normalized = caption.trim()
+  if (!normalized) {
+    return ''
+  }
+  const limit = Math.max(64, Math.min(maxHtmlChars, TELEGRAM_MAX_CAPTION_CHARS))
+  const fullHtml = markdownToTelegramHtml(normalized)
+  if (fullHtml.length <= limit) {
+    return fullHtml
+  }
+  const fitted = fitRawToHtmlBudget(normalized, (s) => markdownToTelegramHtml(`${s}…`), limit)
+  const rendered = markdownToTelegramHtml(`${fitted.trimEnd()}…`)
+  if (rendered.length <= limit) {
+    return rendered
+  }
+  const plainFit = fitRawToHtmlBudget(normalized, escapeTelegramHtml, limit)
+  return escapeTelegramHtml(plainFit)
 }
 
 /** Ensures `callback_data` strictly fits Telegram's 1..64 UTF-8 byte wire limit. */

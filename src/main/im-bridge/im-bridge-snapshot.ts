@@ -1,13 +1,16 @@
 // Public IM Bridge status snapshot builder (masks secrets & exposes durable queue counts).
 import {
+  defaultImBridgeVoiceConfig,
   maskImSecretTail,
   type ImBridgeChannelId,
   type ImBridgeChannelRuntimeStatus,
-  type ImBridgeSnapshot
+  type ImBridgeSnapshot,
+  type ImBridgeVoiceReadiness
 } from '../../shared/im-bridge/im-bridge-schemas'
 import type { ImBridgeChannelTransports } from './im-bridge-channel-transports'
 import type { ImBridgeConfigStore } from './im-bridge-config-store'
 import type { ImBridgePairingStore } from './im-bridge-pairing-store'
+import { inspectImBridgeVoiceReadiness } from './im-bridge-voice-transcription'
 
 export async function buildImBridgeSnapshot(deps: {
   configStore: ImBridgeConfigStore
@@ -16,6 +19,7 @@ export async function buildImBridgeSnapshot(deps: {
   getPendingReplyCounts?: () => Record<ImBridgeChannelId, number>
   getPendingPromptCounts?: () => Record<ImBridgeChannelId, number>
   durableStoreReady?: boolean
+  inspectVoiceReadiness?: () => Promise<ImBridgeVoiceReadiness>
 }): Promise<ImBridgeSnapshot> {
   const [
     { config, recoveredFromBackup, recoveryReason },
@@ -46,12 +50,21 @@ export async function buildImBridgeSnapshot(deps: {
       ...(m.lastInboundAt ? { lastInboundAt: m.lastInboundAt } : {}),
       ...(m.lastOutboundAt ? { lastOutboundAt: m.lastOutboundAt } : {}),
       ...(m.botIdentity ? { botIdentity: m.botIdentity } : {}),
+      ...(m.commandSync ? { commandSync: m.commandSync } : {}),
       pairedOwner: cfg.pairedOwner,
       activePairing: deps.pairing.getPublicPairingState(ch),
       pendingReplyCount: replyCounts[ch],
       pendingPromptCount: promptCounts[ch]
     }
   }
+  const voice = config.voice ?? defaultImBridgeVoiceConfig()
+  const voiceReadiness = await (
+    deps.inspectVoiceReadiness ?? (() => inspectImBridgeVoiceReadiness(voice))
+  )().catch(() => ({
+    configured: false,
+    enabled: voice.enabled,
+    sourceKind: 'none' as const
+  }))
   return {
     feishu: {
       ...config.feishu,
@@ -63,6 +76,8 @@ export async function buildImBridgeSnapshot(deps: {
       hasSecret: Boolean(telegramSecret),
       ...(telegramSecret ? { secretTail: maskImSecretTail(telegramSecret) } : {})
     },
+    voice,
+    voiceReadiness,
     statuses: {
       feishu: buildStatus('feishu', Boolean(config.feishu.appId && feishuSecret)),
       telegram: buildStatus('telegram', Boolean(telegramSecret))

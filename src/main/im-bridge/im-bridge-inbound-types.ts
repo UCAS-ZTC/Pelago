@@ -19,12 +19,12 @@ import type { TelegramMessage } from './telegram-bot-types'
 export type { ImInboundAttachment, ImUnsupportedAttachmentKind }
 
 export const IM_UNSUPPORTED_ATTACHMENT_NOTICE =
-  '当前 IM 桥接支持文字、图片（PNG/JPG/GIF/WebP）与文档（PDF/Word/Excel/PPT/CSV/Markdown/TXT）；暂不支持语音、视频或表情包，请改发支持的格式或在 Pelago 桌面端处理。\n' +
-  'IM Bridge supports text, images, and documents (PDF/DOCX/XLSX/PPTX/CSV/MD/TXT). Audio, video, and stickers are not supported yet.'
+  '当前 IM 桥接支持文字、语音、图片（PNG/JPG/GIF/WebP）与文档（PDF/Word/Excel/PPT/CSV/Markdown/TXT）；暂不支持视频或表情包，请改发支持的格式或在 Pelago 桌面端处理。\n' +
+  'IM Bridge supports text, voice messages, images, and documents (PDF/DOCX/XLSX/PPTX/CSV/MD/TXT). Video and stickers are not supported yet.'
 
 export const IM_CAPTION_ATTACHMENT_IGNORED_NOTICE =
-  '提示：该消息包含暂不支持的媒体类型（如语音/视频/表情包），已将文字说明与可读取的图片/文档转发给员工。\n' +
-  'Note: Unsupported media (audio/video/sticker) was skipped; your text and supported attachments were forwarded.'
+  '提示：该消息包含暂不支持的媒体类型（如视频/表情包），已将文字说明与可读取的语音/图片/文档转发给员工。\n' +
+  'Note: Unsupported media (video/sticker) was skipped; your text and supported attachments were forwarded.'
 
 export type ImInboundMessage = {
   channel: ImBridgeChannelId

@@ -58,7 +58,28 @@ export function assertSafeOoxmlXml(xml: string, entryName: string): void {
 export type OoxmlZipReader = {
   hasEntry: (entryPath: string) => boolean
   listEntries: () => string[]
+  validateAllEntriesSafe: () => boolean
+  readEntryBytes: (entryPath: string) => Uint8Array | null
   readXmlEntry: (entryPath: string) => string | null
+}
+
+function decodeOoxmlXmlBytes(rawBytes: Uint8Array): string {
+  if (rawBytes.byteLength >= 3 && rawBytes[0] === 0xef && rawBytes[1] === 0xbb && rawBytes[2] === 0xbf) {
+    return new TextDecoder('utf-8', { fatal: false }).decode(rawBytes.subarray(3))
+  }
+  if (rawBytes.byteLength >= 2 && rawBytes[0] === 0xff && rawBytes[1] === 0xfe) {
+    return new TextDecoder('utf-16le', { fatal: false }).decode(rawBytes.subarray(2))
+  }
+  if (rawBytes.byteLength >= 2 && rawBytes[0] === 0xfe && rawBytes[1] === 0xff) {
+    return new TextDecoder('utf-16be', { fatal: false }).decode(rawBytes.subarray(2))
+  }
+  if (rawBytes.byteLength >= 4 && rawBytes[0] === 0x3c && rawBytes[1] === 0x00 && rawBytes[3] === 0x00) {
+    return new TextDecoder('utf-16le', { fatal: false }).decode(rawBytes)
+  }
+  if (rawBytes.byteLength >= 4 && rawBytes[0] === 0x00 && rawBytes[1] === 0x3c && rawBytes[2] === 0x00) {
+    return new TextDecoder('utf-16be', { fatal: false }).decode(rawBytes)
+  }
+  return new TextDecoder('utf-8', { fatal: false }).decode(rawBytes)
 }
 
 /** Parses a local OOXML ZIP buffer with strict central-directory validation and bounded lazy inflation. */
@@ -150,16 +171,62 @@ export function openOoxmlZipArchive(data: Uint8Array, label = 'document'): Ooxml
   }
 
   let totalDecompressed = 0
-  const decoder = new TextDecoder('utf-8', { fatal: false })
+  let totalCompressedRead = 0
+  const entryRanges: { start: number; end: number; name: string }[] = []
 
-  const readXmlEntry = (entryPath: string): string | null => {
+  const locateEntrySlice = (meta: ZipEntryMeta): { dataStart: number; dataEnd: number } => {
+    const lh = meta.localHeaderOffset
+    if (lh + 30 > buf.byteLength || buf.readUInt32LE(lh) !== LOCAL_HEADER_SIGNATURE) {
+      throw new Error(`Corrupted local ZIP header for "${meta.name}".`)
+    }
+    const lhFlags = buf.readUInt16LE(lh + 6)
+    const lhMethod = buf.readUInt16LE(lh + 8)
+    if ((lhFlags & 0x01) !== 0 || lhMethod !== meta.method) {
+      throw new Error(`Mismatched or encrypted local ZIP header for "${meta.name}".`)
+    }
+    if ((lhFlags & 0x08) === 0) {
+      const lhCrc = buf.readUInt32LE(lh + 14)
+      const lhComp = buf.readUInt32LE(lh + 18)
+      const lhUncomp = buf.readUInt32LE(lh + 22)
+      if (lhCrc !== meta.crc32 || lhComp !== meta.compressedSize || lhUncomp !== meta.uncompressedSize) {
+        throw new Error(`Local/Central Directory metadata mismatch for "${meta.name}".`)
+      }
+    }
+    const lhNameLen = buf.readUInt16LE(lh + 26)
+    const lhExtraLen = buf.readUInt16LE(lh + 28)
+    const dataStart = lh + 30 + lhNameLen + lhExtraLen
+    const dataEnd = dataStart + meta.compressedSize
+    if (dataEnd > cdOffset || dataEnd > buf.byteLength) {
+      throw new Error(`Truncated ZIP payload for "${meta.name}".`)
+    }
+    const lhName = normalizeZipEntryName(
+      buf.subarray(lh + 30, lh + 30 + lhNameLen).toString('utf8')
+    )
+    if (lhName.toLowerCase() !== meta.name.toLowerCase()) {
+      throw new Error(`Local/Central Directory filename mismatch for "${meta.name}".`)
+    }
+    return { dataStart, dataEnd }
+  }
+
+  for (const meta of entries.values()) {
+    if (meta.method !== 0 && meta.method !== 8) {
+      throw new Error(`Unsupported ZIP compression method (${meta.method}) for "${meta.name}".`)
+    }
+    const { dataEnd } = locateEntrySlice(meta)
+    entryRanges.push({ start: meta.localHeaderOffset, end: dataEnd, name: meta.name })
+  }
+  entryRanges.sort((a, b) => a.start - b.start)
+  for (let i = 1; i < entryRanges.length; i += 1) {
+    if (entryRanges[i]!.start < entryRanges[i - 1]!.end) {
+      throw new Error(`Overlapping ZIP entries detected ("${entryRanges[i]!.name}"); possible Zip-Bomb.`)
+    }
+  }
+
+  const readEntryBytes = (entryPath: string): Uint8Array | null => {
     const clean = entryPath.replace(/\\/g, '/').replace(/^\/+/, '').toLowerCase()
     const meta = entries.get(clean)
     if (!meta) {
       return null
-    }
-    if (meta.method !== 0 && meta.method !== 8) {
-      throw new Error(`Unsupported ZIP compression method (${meta.method}) for "${meta.name}".`)
     }
     if (meta.uncompressedSize > PELAGO_OOXML_MAX_ENTRY_UNCOMPRESSED_BYTES) {
       throw new Error(
@@ -179,28 +246,7 @@ export function openOoxmlZipArchive(data: Uint8Array, label = 'document'): Ooxml
         `Total decompressed OOXML budget (${PELAGO_OOXML_MAX_TOTAL_UNCOMPRESSED_BYTES} bytes) exceeded.`
       )
     }
-    const lh = meta.localHeaderOffset
-    if (lh + 30 > buf.byteLength || buf.readUInt32LE(lh) !== LOCAL_HEADER_SIGNATURE) {
-      throw new Error(`Corrupted local ZIP header for "${meta.name}".`)
-    }
-    const lhFlags = buf.readUInt16LE(lh + 6)
-    const lhMethod = buf.readUInt16LE(lh + 8)
-    if ((lhFlags & 0x01) !== 0 || lhMethod !== meta.method) {
-      throw new Error(`Mismatched or encrypted local ZIP header for "${meta.name}".`)
-    }
-    const lhNameLen = buf.readUInt16LE(lh + 26)
-    const lhExtraLen = buf.readUInt16LE(lh + 28)
-    const dataStart = lh + 30 + lhNameLen + lhExtraLen
-    const dataEnd = dataStart + meta.compressedSize
-    if (dataEnd > buf.byteLength) {
-      throw new Error(`Truncated ZIP payload for "${meta.name}".`)
-    }
-    const lhName = normalizeZipEntryName(
-      buf.subarray(lh + 30, lh + 30 + lhNameLen).toString('utf8')
-    )
-    if (lhName.toLowerCase() !== meta.name.toLowerCase()) {
-      throw new Error(`Local/Central Directory filename mismatch for "${meta.name}".`)
-    }
+    const { dataStart, dataEnd } = locateEntrySlice(meta)
     const payload = buf.subarray(dataStart, dataEnd)
     const maxOut = Math.min(PELAGO_OOXML_MAX_ENTRY_UNCOMPRESSED_BYTES, remainingBudget)
     let rawBytes: Buffer
@@ -222,16 +268,27 @@ export function openOoxmlZipArchive(data: Uint8Array, label = 'document'): Ooxml
     if (crc32(rawBytes) >>> 0 !== meta.crc32 >>> 0) {
       throw new Error(`CRC-32 integrity check failed for OOXML entry "${meta.name}".`)
     }
+    totalDecompressed += rawBytes.byteLength
+    totalCompressedRead += Math.max(1, payload.byteLength)
     if (
-      rawBytes.byteLength > 65_536 &&
-      (payload.byteLength === 0 ||
-        rawBytes.byteLength / payload.byteLength > PELAGO_OOXML_MAX_INFLATE_RATIO)
+      (rawBytes.byteLength > 65_536 &&
+        (payload.byteLength === 0 ||
+          rawBytes.byteLength / payload.byteLength > PELAGO_OOXML_MAX_INFLATE_RATIO)) ||
+      (totalDecompressed > 256 * 1024 &&
+        totalDecompressed / totalCompressedRead > PELAGO_OOXML_MAX_INFLATE_RATIO)
     ) {
       throw new Error(`Actual inflate ratio exceeded safe limit in "${meta.name}".`)
     }
-    totalDecompressed += rawBytes.byteLength
-    const xml = decoder.decode(rawBytes)
-    assertSafeOoxmlXml(xml, meta.name)
+    return new Uint8Array(rawBytes.buffer, rawBytes.byteOffset, rawBytes.byteLength)
+  }
+
+  const readXmlEntry = (entryPath: string): string | null => {
+    const rawBytes = readEntryBytes(entryPath)
+    if (!rawBytes) {
+      return null
+    }
+    const xml = decodeOoxmlXmlBytes(rawBytes)
+    assertSafeOoxmlXml(xml, entryPath)
     return xml
   }
 
@@ -239,6 +296,17 @@ export function openOoxmlZipArchive(data: Uint8Array, label = 'document'): Ooxml
     hasEntry: (entryPath) =>
       entries.has(entryPath.replace(/\\/g, '/').replace(/^\/+/, '').toLowerCase()),
     listEntries: () => [...entries.values()].map((e) => e.name),
+    validateAllEntriesSafe: () => {
+      let sumUncomp = 0
+      for (const m of entries.values()) {
+        sumUncomp += m.uncompressedSize
+        if (m.uncompressedSize > PELAGO_OOXML_MAX_ENTRY_UNCOMPRESSED_BYTES || sumUncomp > PELAGO_OOXML_MAX_TOTAL_UNCOMPRESSED_BYTES) {
+          return false
+        }
+      }
+      return true
+    },
+    readEntryBytes,
     readXmlEntry
   }
 }

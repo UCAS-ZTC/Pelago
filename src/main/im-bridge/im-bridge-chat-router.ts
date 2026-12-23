@@ -235,6 +235,7 @@ export class ImBridgeChatRouter {
     msg: ImInboundMessage
     owner: ImBridgeOwnerBinding
     defaultBotId?: string
+    voiceChatPrefix?: string
   }): Promise<{ ok: true; bot: Bot; sessionId: string; attachmentWarnings?: string[] } | { ok: false; error: string }> {
     if (!isVerifiedPairedOwnerMessage(input.owner, input.msg)) {
       return { ok: false, error: 'Unauthorized sender.' }
@@ -266,8 +267,13 @@ export class ImBridgeChatRouter {
     if (bot.paused) {
       return { ok: false, error: `Employee "${bot.name}" is currently paused.` }
     }
+    const basePrompt = mention ? mention.body : input.msg.text
+    const promptText =
+      input.voiceChatPrefix && basePrompt.trim().length > 0
+        ? `${input.voiceChatPrefix} ${basePrompt}`
+        : basePrompt
     return stageAndAdmitImOwnerTurn({
-      msg: input.msg, owner: input.owner, bot, promptText: mention ? mention.body : input.msg.text,
+      msg: input.msg, owner: input.owner, bot, promptText,
       cleanMsgId, pendingBySession: this.pendingBySession, db: this.deps.db,
       downloadAttachment: this.deps.downloadAttachment, storeAttachmentFile: this.deps.storeAttachmentFile,
       locale: this.deps.getLocale?.(),

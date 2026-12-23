@@ -48,6 +48,7 @@ import {
   DesktopBrowserBridgeResultParams
 } from '../browser/client-hosting/desktop-browser-bridge-protocol'
 import {
+  PelagoImDiagnoseParams,
   PelagoImReconnectParams,
   PelagoImRevokePairingParams,
   PelagoImSendBriefingParams,
@@ -55,7 +56,8 @@ import {
   PelagoImStatusParams,
   PelagoImTestSendParams,
   PelagoImUpdateFeishuParams,
-  PelagoImUpdateTelegramParams
+  PelagoImUpdateTelegramParams,
+  PelagoImUpdateVoiceParams
 } from '../im-bridge/im-bridge-rpc-params'
 import { MobileWebBundleChunkParamsSchema } from '../mobile-web-bundle/bundle-rpc-contract'
 import { MobileWebBundleLocaleCatalogParamsSchema } from '../mobile-web-bundle/locale-catalog-contract'
@@ -2420,6 +2422,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'pelago.browser.status': PelagoBrowserStatusParams,
   'pelago.digest.generate': PelagoDigestGenerateParams,
   'pelago.digest.status': PelagoDigestStatusParams,
+  'pelago.im.diagnose': PelagoImDiagnoseParams,
   'pelago.im.reconnect': PelagoImReconnectParams,
   'pelago.im.revokePairing': PelagoImRevokePairingParams,
   'pelago.im.sendBriefing': PelagoImSendBriefingParams,
@@ -2428,6 +2431,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'pelago.im.testSend': PelagoImTestSendParams,
   'pelago.im.updateFeishu': PelagoImUpdateFeishuParams,
   'pelago.im.updateTelegram': PelagoImUpdateTelegramParams,
+  'pelago.im.updateVoice': PelagoImUpdateVoiceParams,
   'pelago.modelFabric.addKey': PelagoModelFabricAddKeyParams,
   'pelago.modelFabric.deleteProvider': PelagoModelFabricDeleteProviderParams,
   'pelago.modelFabric.deleteRouteGroup': PelagoModelFabricDeleteRouteGroupParams,

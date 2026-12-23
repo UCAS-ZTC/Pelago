@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
+import { crc32 as zlibCrc32, deflateRawSync } from 'node:zlib'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Bot } from '../../shared/bot-types'
 import { defaultImBridgeConfigFile } from '../../shared/im-bridge/im-bridge-schemas'
@@ -36,9 +37,40 @@ const PNG_1X1 = Buffer.from(
   '89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c63000100000500010d0a2db40000000049454e44ae426082',
   'hex'
 )
+function buildMinimalZip(entries: { name: string; data: Buffer }[]): Buffer {
+  const locals: Buffer[] = []
+  const centrals: Buffer[] = []
+  let offset = 0
+  for (const e of entries) {
+    const nameBuf = Buffer.from(e.name, 'utf8')
+    const compressed = deflateRawSync(e.data)
+    const crc = zlibCrc32(e.data) >>> 0
+    const lh = Buffer.alloc(30)
+    lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(20, 4); lh.writeUInt16LE(8, 8)
+    lh.writeUInt32LE(crc, 14); lh.writeUInt32LE(compressed.byteLength, 18)
+    lh.writeUInt32LE(e.data.byteLength, 22); lh.writeUInt16LE(nameBuf.byteLength, 26)
+    locals.push(lh, nameBuf, compressed)
+    const cd = Buffer.alloc(46)
+    cd.writeUInt32LE(0x02014b50, 0); cd.writeUInt16LE(20, 4); cd.writeUInt16LE(20, 6)
+    cd.writeUInt16LE(8, 10); cd.writeUInt32LE(crc, 16); cd.writeUInt32LE(compressed.byteLength, 20)
+    cd.writeUInt32LE(e.data.byteLength, 24); cd.writeUInt16LE(nameBuf.byteLength, 28)
+    cd.writeUInt32LE(offset, 42)
+    centrals.push(cd, nameBuf)
+    offset += lh.byteLength + nameBuf.byteLength + compressed.byteLength
+  }
+  const cdBuf = Buffer.concat(centrals)
+  const eocd = Buffer.alloc(22)
+  eocd.writeUInt32LE(0x06054b50, 0); eocd.writeUInt16LE(entries.length, 8)
+  eocd.writeUInt16LE(entries.length, 10); eocd.writeUInt32LE(cdBuf.byteLength, 12)
+  eocd.writeUInt32LE(offset, 16)
+  return Buffer.concat([...locals, cdBuf, eocd])
+}
+
 const PDF_BYTES = Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF\n', 'utf8')
 const ZIP_BYTES = Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0x00, 0x00]), Buffer.alloc(24)])
-const OOXML_ZIP_BYTES = Buffer.concat([ZIP_BYTES, Buffer.from('[Content_Types].xml', 'utf8')])
+const OOXML_ZIP_BYTES = buildMinimalZip([
+  { name: '[Content_Types].xml', data: Buffer.from('<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>', 'utf8') }
+])
 const OLE2_BYTES = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])
 
 const tempDirs: string[] = []

@@ -3,7 +3,8 @@ import { dirname } from 'node:path'
 import type {
   ImBridgeActivePairingInfo,
   ImBridgeChannelId,
-  ImBridgeSnapshot
+  ImBridgeSnapshot,
+  ImChannelDiagnosticReport
 } from '../../shared/im-bridge/im-bridge-schemas'
 import type { ZtcEventEnvelope } from '../../shared/ztc-events/ztc-event-types'
 import type { BotsDbWorkerClient } from '../bots/db-worker/bots-db-worker-client'
@@ -19,8 +20,10 @@ import {
   defaultImBridgeConfigPath,
   type FeishuConfigUpdateInput,
   type ImBridgeConfigStore,
+  type ImVoiceConfigUpdateInput,
   type TelegramConfigUpdateInput
 } from './im-bridge-config-store'
+import { runImBridgeChannelDiagnostic } from './im-bridge-diagnostics-runner'
 import { imBridgeStoreFile, type ImBridgeDbRemote } from './im-bridge-sqlite-ops'
 import { ImBridgeEventPush } from './im-bridge-event-push'
 import {
@@ -36,7 +39,8 @@ import {
   createRuntimeImBridgeBriefingScheduler,
   createRuntimeImBridgeChatRouter,
   createRuntimeImBridgeCommandRouter,
-  createRuntimeImBridgeTransports
+  createRuntimeImBridgeTransports,
+  resolveRuntimeDigestLocale
 } from './im-bridge-runtime-wiring'
 
 export class ImBridgeRuntimeService {
@@ -73,6 +77,7 @@ export class ImBridgeRuntimeService {
       getChatRouter: () => this.chatRouter,
       getApprovalSync: () => this.approvalSync,
       getBriefingScheduler: () => this.briefingScheduler,
+      getLocale: () => resolveRuntimeDigestLocale(this.runtime()),
       isDisposed: () => this.disposed,
       notifyChanged: this.notifyChanged,
       persistState,
@@ -129,9 +134,7 @@ export class ImBridgeRuntimeService {
 
   startIfEnabled(): void {
     if (!this.disposed) {
-      void this.reconcileTransports().catch((err: unknown) => {
-        console.warn('[im-bridge] startup reconcile failed', err)
-      })
+      void this.reconcileTransports().catch((err: unknown) => { console.warn('[im-bridge] startup reconcile failed', err) })
     }
   }
   notifyHostWake(): void {
@@ -143,61 +146,39 @@ export class ImBridgeRuntimeService {
   }
 
   async deliverSharedScheduledBriefing(event: {
-    period: 'daily' | 'weekly'
-    dateKey: string
-    weekKey?: string
-    locale: 'en' | 'zh' | 'zh-Hant'
-    imMarkdown: string
+    period: 'daily' | 'weekly'; dateKey: string; weekKey?: string; locale: 'en' | 'zh' | 'zh-Hant'; imMarkdown: string
   }): Promise<void> {
     await this.reconcileQueue.catch(() => undefined)
-    if (this.disposed || !this.started) {
-      return
+    if (!this.disposed && this.started) {
+      return this.briefingScheduler.deliverSharedScheduledBriefing(event)
     }
-    return this.briefingScheduler.deliverSharedScheduledBriefing(event)
   }
 
   flushPersistence = (): Promise<void> => this.approvalSync.flushPersistence()
 
   dispose(): void {
-    if (this.disposed) {
-      return
-    }
+    if (this.disposed) { return }
     this.disposed = true
-    this.stopPowerWatch?.()
-    this.stopPowerWatch = null
-    this.briefingScheduler.dispose()
-    this.eventPush.dispose()
-    this.approvalSync.dispose()
-    this.chatRouter.dispose()
+    this.stopPowerWatch?.(); this.stopPowerWatch = null
+    this.briefingScheduler.dispose(); this.eventPush.dispose(); this.approvalSync.dispose(); this.chatRouter.dispose()
     this.transports.stopAll()
   }
 
   private ensureSubsystemsStarted(): void {
-    if (this.started || this.disposed) {
-      return
-    }
+    if (this.started || this.disposed) { return }
     this.started = true
-    this.approvalSync.start()
-    this.chatRouter.start()
-    this.eventPush.start()
+    this.approvalSync.start(); this.chatRouter.start(); this.eventPush.start()
     let armed = false
     this.stopPowerWatch = subscribeSystemPowerLifecycle({
       onSuspend: () => undefined,
-      onResume: () => {
-        if (armed) {
-          this.notifyHostWake()
-        }
-      }
+      onResume: () => { if (armed) { this.notifyHostWake() } }
     })
     armed = true
   }
 
   private runSerialized<T>(task: () => Promise<T>): Promise<T> {
     const run = this.reconcileQueue.then(task, task)
-    this.reconcileQueue = run.then(
-      () => undefined,
-      () => undefined
-    )
+    this.reconcileQueue = run.then(() => undefined, () => undefined)
     return run
   }
 
@@ -264,13 +245,30 @@ export class ImBridgeRuntimeService {
     })
 
   async updateFeishu(patch: FeishuConfigUpdateInput): Promise<ImBridgeSnapshot> {
+    this.assertAlive()
     await this.configStore.updateFeishu(patch)
     return this.finishMutated()
   }
 
   async updateTelegram(patch: TelegramConfigUpdateInput): Promise<ImBridgeSnapshot> {
+    this.assertAlive()
     await this.configStore.updateTelegram(patch)
     return this.finishMutated()
+  }
+
+  async updateVoice(patch: ImVoiceConfigUpdateInput): Promise<ImBridgeSnapshot> {
+    this.assertAlive()
+    await this.configStore.updateVoice(patch)
+    this.notifyChanged()
+    return this.getSnapshot()
+  }
+
+  diagnose = (channel: ImBridgeChannelId): Promise<ImChannelDiagnosticReport> => {
+    this.assertAlive()
+    return runImBridgeChannelDiagnostic(
+      { configStore: this.configStore, getLocale: () => resolveRuntimeDigestLocale(this.runtime()) },
+      channel
+    )
   }
 
   private assertAlive(): void { if (this.disposed) { throw new Error('IM Bridge service is stopped.') } }

@@ -1,6 +1,7 @@
 // Owner-only RPC methods for Pelago IM Remote Control Bridge (`pelago.im.*`).
 import { redactSecretLike } from '../../../../shared/crash-reporting/crash-report-redaction'
 import {
+  PelagoImDiagnoseParams,
   PelagoImReconnectParams,
   PelagoImRevokePairingParams,
   PelagoImSendBriefingParams,
@@ -8,7 +9,8 @@ import {
   PelagoImStatusParams,
   PelagoImTestSendParams,
   PelagoImUpdateFeishuParams,
-  PelagoImUpdateTelegramParams
+  PelagoImUpdateTelegramParams,
+  PelagoImUpdateVoiceParams
 } from '../../../../shared/im-bridge/im-bridge-rpc-params'
 import {
   LastGoodHandEditedError,
@@ -140,6 +142,26 @@ export const PELAGO_IM_BRIDGE_METHODS = [
     handler: async (params, context) => {
       requireImBridgeOwner(context)
       return context.runtime.imBridge.reconnect(params.channel).catch(mapImBridgeError)
+    }
+  }),
+
+  defineMethod({
+    name: 'pelago.im.diagnose',
+    permission: 'accounts-admin',
+    params: PelagoImDiagnoseParams,
+    handler: async (params, context) => {
+      requireImBridgeOwner(context)
+      return context.runtime.imBridge.diagnose(params.channel).catch(mapImBridgeError)
+    }
+  }),
+
+  defineMethod({
+    name: 'pelago.im.updateVoice',
+    permission: 'accounts-admin',
+    params: PelagoImUpdateVoiceParams,
+    handler: async (params, context) => {
+      requireImBridgeOwner(context)
+      return context.runtime.imBridge.updateVoice(params).catch(mapImBridgeError)
     }
   })
 ] as const

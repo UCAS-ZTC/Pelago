@@ -2,17 +2,26 @@
 import { z } from 'zod'
 import { sliceAtCodeUnitLimit } from '../../shared/text/surrogate-safe-text-slice'
 import type { UpstreamFetchFn } from '../model-fabric/model-fabric-pinned-fetch'
-import { buildMultipartFormData, readBoundedResponseBytes, type MultipartField } from './im-bridge-multipart'
+import {
+  buildMultipartFormData,
+  readBoundedResponseBytes,
+  withTotalTimeoutSignal,
+  type MultipartField
+} from './im-bridge-multipart'
 import {
   TelegramApiEnvelopeSchema,
   TelegramApiError,
   TelegramMessageSchema,
   type TelegramMessage
 } from './telegram-bot-types'
-import { markdownToTelegramHtml } from './telegram-html-format'
+import {
+  formatTelegramCaptionHtml,
+  TELEGRAM_MAX_CAPTION_CHARS
+} from './telegram-html-format'
 
 const MEDIA_TIMEOUT_MS = 35_000
-const TELEGRAM_CAPTION_MAX_CHARS = 980
+const TELEGRAM_CAPTION_PARSE_ERR_RE =
+  /can't parse entities|caption is too long|unsupported start tag|can't find end tag/i
 
 const TelegramFileSchema = z.looseObject({
   file_id: z.string(),
@@ -76,6 +85,7 @@ export async function downloadTelegramFile(
   }
   const safeEncodedPath = validateTelegramFilePath(info.file_path)
   const url = `${ctx.baseUrl}/file/bot${ctx.botToken}/${safeEncodedPath}`
+  const bounded = withTotalTimeoutSignal(input.signal, MEDIA_TIMEOUT_MS)
   let res: Response
   let bytes: Uint8Array
   try {
@@ -83,25 +93,28 @@ export async function downloadTelegramFile(
       url,
       method: 'GET',
       headers: {},
-      signal: input.signal,
+      signal: bounded.signal,
       allowPrivateNetwork: ctx.allowPrivateNetwork,
       connectTimeoutMs: MEDIA_TIMEOUT_MS
     })
     if (!res.ok) {
+      void res.body?.cancel().catch(() => undefined)
       throw new TelegramApiError(res.status, `Telegram file download failed (${res.status}).`)
     }
-    bytes = await readBoundedResponseBytes(res, input.maxBytes)
+    bytes = await readBoundedResponseBytes(res, input.maxBytes, bounded.signal)
   } catch (err) {
     if (err instanceof TelegramApiError) {
       throw err
     }
     const msg = ctx.redactToken(err instanceof Error ? err.message : String(err))
     throw new Error(`Telegram file download error: ${msg}`)
+  } finally {
+    bounded.dispose()
   }
   return { bytes, filePath: info.file_path, contentType: res.headers.get('content-type') }
 }
 
-export async function sendTelegramMediaUpload(
+async function postTelegramMediaMultipart(
   ctx: TelegramMediaContext,
   input: {
     kind: 'photo' | 'document'
@@ -110,6 +123,7 @@ export async function sendTelegramMediaUpload(
     fileName: string
     contentType: string
     caption?: string
+    useHtmlCaption: boolean
     replyToMessageId?: number
     signal?: AbortSignal
   }
@@ -125,9 +139,15 @@ export async function sendTelegramMediaUpload(
     }
   ]
   if (input.caption?.trim()) {
-    const safeCaption = sliceAtCodeUnitLimit(input.caption.trim(), TELEGRAM_CAPTION_MAX_CHARS)
-    fields.push({ name: 'caption', value: markdownToTelegramHtml(safeCaption) })
-    fields.push({ name: 'parse_mode', value: 'HTML' })
+    if (input.useHtmlCaption) {
+      fields.push({ name: 'caption', value: formatTelegramCaptionHtml(input.caption) })
+      fields.push({ name: 'parse_mode', value: 'HTML' })
+    } else {
+      fields.push({
+        name: 'caption',
+        value: sliceAtCodeUnitLimit(input.caption.trim(), TELEGRAM_MAX_CAPTION_CHARS)
+      })
+    }
   }
   if (input.replyToMessageId) {
     fields.push({
@@ -140,6 +160,7 @@ export async function sendTelegramMediaUpload(
   }
   const form = buildMultipartFormData(fields)
   const url = `${ctx.baseUrl}/bot${ctx.botToken}/${method}`
+  const bounded = withTotalTimeoutSignal(input.signal, MEDIA_TIMEOUT_MS)
   let res: Response
   let raw: string
   try {
@@ -148,15 +169,17 @@ export async function sendTelegramMediaUpload(
       method: 'POST',
       headers: { 'content-type': form.contentType },
       body: form.body,
-      signal: input.signal,
+      signal: bounded.signal,
       allowPrivateNetwork: ctx.allowPrivateNetwork,
       connectTimeoutMs: MEDIA_TIMEOUT_MS
     })
-    const rawBytes = await readBoundedResponseBytes(res, 64 * 1024)
+    const rawBytes = await readBoundedResponseBytes(res, 64 * 1024, bounded.signal)
     raw = Buffer.from(rawBytes).toString('utf8')
   } catch (err) {
     const msg = ctx.redactToken(err instanceof Error ? err.message : String(err))
     throw new Error(`Telegram ${method} transport error: ${msg}`)
+  } finally {
+    bounded.dispose()
   }
   let parsedJson: unknown
   try {
@@ -177,4 +200,32 @@ export async function sendTelegramMediaUpload(
   const validated = TelegramMessageSchema.safeParse(env.data.result)
   const msg: TelegramMessage | null = validated.success ? validated.data : null
   return { messageId: msg?.message_id ?? 0 }
+}
+
+export async function sendTelegramMediaUpload(
+  ctx: TelegramMediaContext,
+  input: {
+    kind: 'photo' | 'document'
+    chatId: string | number
+    bytes: Uint8Array
+    fileName: string
+    contentType: string
+    caption?: string
+    replyToMessageId?: number
+    signal?: AbortSignal
+  }
+): Promise<{ messageId: number }> {
+  try {
+    return await postTelegramMediaMultipart(ctx, { ...input, useHtmlCaption: true })
+  } catch (err) {
+    if (
+      input.caption?.trim() &&
+      err instanceof TelegramApiError &&
+      err.statusCode === 400 &&
+      TELEGRAM_CAPTION_PARSE_ERR_RE.test(err.message)
+    ) {
+      return postTelegramMediaMultipart(ctx, { ...input, useHtmlCaption: false })
+    }
+    throw err
+  }
 }

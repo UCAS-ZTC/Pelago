@@ -25,6 +25,7 @@ import {
   type FeishuClientConfig,
   type FeishuWsClientOptions
 } from './feishu-ws-endpoint'
+import { FeishuApiError } from './feishu-api-diagnostics'
 import { FeishuDataFrameDispatcher } from './feishu-ws-frame-dispatcher'
 import { parseJsonRecord, toJsonRecord } from './feishu-ws-frame-reassembler'
 
@@ -91,7 +92,7 @@ export class FeishuWsClient {
     this.emitStatus('disconnected')
   }
 
-  /** Probes or re-bootstraps immediately after laptop wake so zombie sockets never linger. */
+  /** Probes or re-bootstraps immediately after laptop wake, even if reconnects were exhausted. */
   notifyHostWake(): void {
     if (this.stopped) {
       return
@@ -100,13 +101,13 @@ export class FeishuWsClient {
       this.sendPingWithDeadline()
       return
     }
-    if (this.reconnectTimer || this.connectAbort || this.socket?.readyState === 0) {
-      this.clearTimers()
-      this.connectAbort?.abort('host-wake')
-      this.connectAbort = null
-      this.terminateActiveSocket()
-      void this.connectOnce(this.runEpoch)
-    }
+    this.runEpoch += 1
+    this.reconnectAttempts = 0
+    this.clearTimers()
+    this.connectAbort?.abort('host-wake')
+    this.connectAbort = null
+    this.terminateActiveSocket()
+    void this.connectOnce(this.runEpoch)
   }
 
   private terminateActiveSocket(): void {
@@ -148,25 +149,25 @@ export class FeishuWsClient {
     this.clearTimers()
     this.terminateActiveSocket()
     this.emitStatus('connecting')
+    if (this.stopped || this.runEpoch !== epoch) {
+      return
+    }
     const ctrl = new AbortController()
     this.connectAbort = ctrl
     try {
       const endpoint = await fetchFeishuWsEndpoint({
         baseUrl: this.baseUrl,
+        customBaseUrl: this.opts.customBaseUrl,
         appId: this.opts.appId,
         appSecret: this.opts.appSecret,
         allowPrivateNetwork: this.allowPrivateNetwork,
         useSystemProxy: this.useSystemProxy,
+        locale: this.opts.locale,
         fetchUpstream: this.fetchUpstream,
         signal: ctrl.signal,
         redactSecret: (t) => this.redactSecret(t)
       })
-      if (
-        this.stopped ||
-        this.runEpoch !== epoch ||
-        ctrl.signal.aborted ||
-        this.connectAbort !== ctrl
-      ) {
+      if (this.stopped || this.runEpoch !== epoch || ctrl.signal.aborted || this.connectAbort !== ctrl) {
         return
       }
       this.connectAbort = null
@@ -198,15 +199,21 @@ export class FeishuWsClient {
           this.emitStatus('error', this.redactSecret(err.message))
         }
       })
-      ws.on('close', () => {
+      ws.on('close', (code, reasonBuf) => {
         if (this.socket !== ws) {
           return
         }
         this.socket = null
         this.clearTimers()
+        this.dispatcher.clear()
         if (!this.stopped && this.runEpoch === epoch) {
           if (!wsHadError) {
-            this.emitStatus('disconnected')
+            const reason = reasonBuf ? this.redactSecret(reasonBuf.toString('utf8').trim()) : ''
+            if (typeof code === 'number' && code !== 1000 && code !== 1001) {
+              this.emitStatus('error', `Feishu WebSocket closed (${code}${reason ? `: ${reason}` : ''}).`)
+            } else {
+              this.emitStatus('disconnected')
+            }
           }
           this.scheduleReconnect(epoch)
         }
@@ -219,7 +226,12 @@ export class FeishuWsClient {
         return
       }
       this.emitStatus('error', this.redactSecret(err instanceof Error ? err.message : String(err)))
-      this.scheduleReconnect(epoch)
+      if (err instanceof FeishuApiError && err.category === 'auth') {
+        this.stopped = true
+        return
+      }
+      const retrySec = err instanceof FeishuApiError ? err.retryAfterSec : undefined
+      this.scheduleReconnect(epoch, retrySec ? Math.min(300, Math.max(1, retrySec)) * 1000 : undefined)
     }
   }
 
@@ -248,11 +260,8 @@ export class FeishuWsClient {
 
   private sendPingWithDeadline(): void {
     const ws = this.socket
-    if (!ws || ws.readyState !== 1) {
+    if (!ws || ws.readyState !== 1 || this.pongTimer) {
       return
-    }
-    if (this.pongTimer) {
-      clearTimeout(this.pongTimer)
     }
     try {
       ws.send(buildPbbp2PingFrame(this.serviceId))
@@ -260,32 +269,26 @@ export class FeishuWsClient {
       ws.terminate()
       return
     }
+    const pongMs = Math.min(PONG_TIMEOUT_MS, Math.max(3_000, this.cfg.pingIntervalSec * 1000 - 1_000))
     this.pongTimer = setTimeout(() => {
       if (this.socket === ws && !this.stopped) {
         ws.terminate()
       }
-    }, PONG_TIMEOUT_MS)
+    }, pongMs)
     this.pongTimer.unref?.()
   }
 
-  private scheduleReconnect(epoch: number): void {
-    if (this.stopped || this.runEpoch !== epoch) {
-      return
-    }
-    if (this.reconnectTimer) {
-      clearTimeout(this.reconnectTimer)
-      this.reconnectTimer = null
-    }
+  private scheduleReconnect(epoch: number, overrideDelayMs?: number): void {
+    if (this.stopped || this.runEpoch !== epoch) { return }
+    if (this.reconnectTimer) { clearTimeout(this.reconnectTimer); this.reconnectTimer = null }
     if (this.cfg.reconnectCount >= 0 && this.reconnectAttempts >= this.cfg.reconnectCount) {
       this.emitStatus('error', 'Feishu max reconnect attempts reached.')
       return
     }
     this.reconnectAttempts += 1
-    const delayMs = computeFeishuReconnectDelayMs(
-      this.cfg,
-      this.reconnectAttempts,
-      withReconnectJitter
-    )
+    const delayMs =
+      overrideDelayMs ??
+      computeFeishuReconnectDelayMs(this.cfg, this.reconnectAttempts, withReconnectJitter)
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null
       void this.connectOnce(epoch)

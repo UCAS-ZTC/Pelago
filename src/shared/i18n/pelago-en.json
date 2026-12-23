@@ -3370,6 +3370,7 @@
         "capAttachments": "Image / PDF / Office Attachments",
         "capDurable": "Restart-Safe Long Tasks & Progress",
         "capInteractive": "Multi-Select, Free-Text & Pipeline Gates",
+        "capVoice": "Mobile Voice Commands",
         "commandsLabel": "Remote commands:"
       },
       "status": {
@@ -3413,7 +3414,43 @@
         "useSystemProxyTitle": "Route via system proxy",
         "useSystemProxyDesc": "Automatically reuses OS / Clash / v2rayN / Surge proxy settings on desktop.",
         "customBaseUrlLabel": "Custom Bot API Base URL / Mirror (optional)",
-        "missingCredentials": "Enter a Telegram Bot Token (@BotFather) before enabling this channel."
+        "missingCredentials": "Enter a Telegram Bot Token (@BotFather) before enabling this channel.",
+        "commandsSyncedBadge": "{{count}} commands synced",
+        "commandsSyncFailedBadge": "Menu sync failed"
+      },
+      "diagnostics": {
+        "title": "Protocol & permission diagnostics",
+        "runBtn": "Run diagnostics",
+        "running": "Checking…",
+        "toastPassed": "Diagnostics passed",
+        "feishuIdleHint": "Verifies App credentials, Bot capability, required IM scopes, and WebSocket long-connection readiness.",
+        "telegramIdleHint": "Verifies Bot token, active webhook conflicts, and slash command menu synchronization.",
+        "openFeishuConsole": "Open Feishu Console permissions",
+        "checkCredentials": "App credentials & tenant token",
+        "checkBotCapability": "Bot capability & scope check",
+        "checkWsConnection": "WebSocket long connection",
+        "checkOwnerPairing": "Owner DM pairing & required scopes",
+        "checkBotToken": "Bot token & identity",
+        "checkWebhook": "Polling vs. webhook conflict",
+        "checkCommandsSync": "Slash command menu sync",
+        "saveChangesFirst": "Save unsaved changes before running diagnostics",
+        "saveCredsFirst": "Save valid credentials before running diagnostics"
+      },
+      "voice": {
+        "title": "Mobile Voice Commands",
+        "desc": "Send voice messages in Feishu or Telegram 1-on-1 DMs. Pelago transcribes them via your configured Desktop Speech Provider or Model Routing Center Whisper/ASR model, echoes the recognized text, and executes slash commands or employee tasks.",
+        "enableAria": "Enable mobile voice commands",
+        "disabledBadge": "Disabled",
+        "unconfiguredBadge": "Speech engine not configured",
+        "sourceSpeechProvider": "Desktop Speech Provider",
+        "sourceOpenAi": "Desktop Speech (OpenAI)",
+        "sourceMrc": "Model Routing Center ({{target}})",
+        "languageLabel": "Language",
+        "langAuto": "Auto-detect",
+        "langZh": "Chinese (zh)",
+        "langEn": "English (en)",
+        "langJa": "Japanese (ja)",
+        "setupHint": "No speech transcription engine is configured yet. Add an OpenAI-compatible speech endpoint in Settings → Voice, or enable a Whisper / SenseVoice / Fun-ASR provider in Model Routing Center."
       },
       "pairing": {
         "pairedTitle": "Owner DM paired",
@@ -3456,7 +3493,8 @@
         "unpaired": "Owner DM unpaired",
         "testSent": "Test message delivered to your DM",
         "briefingSent": "Operating briefing delivered to your DM",
-        "savedMissingCredentials": "Settings saved, but credentials are still missing — add credentials to enable this channel."
+        "savedMissingCredentials": "Settings saved, but credentials are still missing — add credentials to enable this channel.",
+        "voiceSaved": "Voice command settings saved"
       },
       "hostOffline": "This host is currently offline. Reconnect the host to manage IM channel settings.",
       "channelFeishu": "Feishu",

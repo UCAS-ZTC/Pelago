@@ -720,22 +720,23 @@ describe('Wave 1 R1-3: Autonomous Desktop Briefings, Adaptive Daytime Memory & F
       expect(delivered).toHaveLength(2)
 
       // Midnight cache boundary: 23:55 synthesis MUST NOT be reused at 00:05 next calendar day!
+      // Use a fresh calendar pair (Dec 24 -> Dec 25) so the earlier Dec 22 09:00 same-day cache doesn't mask call #1.
       mocks.completeIrText.mockClear()
-      const dec22Late = new Date(2026, 11, 22, 23, 55, 0).getTime()
-      const dec23Early = new Date(2026, 11, 23, 0, 5, 0).getTime()
+      const dec24Late = new Date(2026, 11, 24, 23, 55, 0).getTime()
+      const dec25Early = new Date(2026, 11, 25, 0, 5, 0).getTime()
       await generatePelagoOperatingDigestOnHost(runtime as never, {
         period: 'daily',
         locale: 'zh',
         upsertCard: false,
         reuseRecentMs: DIGEST_SCHEDULED_REUSE_TTL_MS,
-        now: dec22Late
+        now: dec24Late
       })
       await generatePelagoOperatingDigestOnHost(runtime as never, {
         period: 'daily',
         locale: 'zh',
         upsertCard: false,
         reuseRecentMs: DIGEST_SCHEDULED_REUSE_TTL_MS,
-        now: dec23Early
+        now: dec25Early
       })
       expect(mocks.completeIrText).toHaveBeenCalledTimes(2)
       imScheduler.dispose()

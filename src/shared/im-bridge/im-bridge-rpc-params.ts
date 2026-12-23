@@ -81,3 +81,18 @@ export const PelagoImReconnectParams = lazyZodSchema(() =>
     channel: ImBridgeChannelIdSchema.optional()
   })
 )
+
+export const PelagoImDiagnoseParams = lazyZodSchema(() =>
+  z.strictObject({
+    channel: ImBridgeChannelIdSchema
+  })
+)
+
+const BCP47_LANGUAGE_HINT_RE = /^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8})*$/
+
+export const PelagoImUpdateVoiceParams = lazyZodSchema(() =>
+  z.strictObject({
+    enabled: z.boolean().optional(),
+    languageHint: z.string().trim().min(2).max(24).regex(BCP47_LANGUAGE_HINT_RE).nullable().optional()
+  })
+)

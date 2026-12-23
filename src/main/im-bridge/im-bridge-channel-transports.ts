@@ -1,14 +1,17 @@
 // Live Feishu (WS + REST) and Telegram (long-poll + Bot API) transport coordinator.
 import { createHash } from 'node:crypto'
+import type { TelegramCommandSyncStatus } from '../../shared/im-bridge/im-bridge-diagnostics-schemas'
 import {
   IM_BRIDGE_CHANNELS,
   type ImBridgeChannelId,
   type ImBridgeConfigFile,
-  type ImBridgeConnectionState
+  type ImBridgeConnectionState,
+  type ImBridgeOwnerBinding
 } from '../../shared/im-bridge/im-bridge-schemas'
 import { FeishuRestClient } from './feishu-rest-client'
 import { FeishuWsClient } from './feishu-ws-client'
 import type { ImCallbackTapOutcome } from './im-bridge-approval-sync'
+import type { ImBridgeLocale } from './im-bridge-i18n'
 import {
   deliverImApprovalCard,
   deliverImTextOrMarkdown,
@@ -40,6 +43,7 @@ export type ImChannelLiveMetrics = {
   lastInboundAt?: number
   lastOutboundAt?: number
   botIdentity?: string
+  commandSync?: TelegramCommandSyncStatus
 }
 
 export type ImChannelTransportsDeps = {
@@ -52,7 +56,9 @@ export type ImChannelTransportsDeps = {
     token: string
   }) => Promise<ImCallbackTapOutcome>
   onTelegramUsernameLearned: (username: string) => void
-  onStatusChanged: () => void
+  onStatusChanged: (channel?: ImBridgeChannelId, state?: ImBridgeConnectionState) => void
+  getPairedOwner?: (channel: ImBridgeChannelId) => Promise<ImBridgeOwnerBinding | null>
+  getLocale?: () => ImBridgeLocale
   telegramOffsetStore?: TelegramOffsetStore
 }
 
@@ -109,7 +115,7 @@ export class ImBridgeChannelTransports {
     } else if (state === 'disabled' || state === 'disconnected') {
       delete m.botIdentity
     }
-    this.deps.onStatusChanged()
+    this.deps.onStatusChanged(channel, state)
   }
 
   reconcile(
@@ -157,6 +163,7 @@ export class ImBridgeChannelTransports {
       customBaseUrl: cfg.customBaseUrl,
       allowPrivateNetwork: cfg.allowPrivateNetwork,
       useSystemProxy,
+      locale: this.deps.getLocale?.() === 'en' ? 'en' : 'zh',
       fetchUpstream,
       callbacks: {
         onStatus: (st, err) => this.setStatus('feishu', st, err, cfg.appId),
@@ -171,8 +178,24 @@ export class ImBridgeChannelTransports {
           dispatchFeishuCardCallback(payload, this.deps.onCallbackTap, () => {
             this.metrics.feishu.lastInboundAt = Date.now()
           }),
-        onLateCardUpdate: (openMessageId, card) => {
+        onLateCardUpdate: async (openMessageId, card, ctx) => {
+          const paired = await this.deps.getPairedOwner?.('feishu').catch(() => null)
+          if (!paired || !ctx?.operatorOpenId || paired.ownerUserId !== ctx.operatorOpenId || (ctx.openChatId && ctx.openChatId !== paired.dmChatId)) {
+            return
+          }
           void this.feishuRest?.patchInteractiveCard(openMessageId, card).catch(() => undefined)
+        },
+        onLateCardError: async ({ operatorOpenId, openMessageId, openChatId, errorMessage }) => {
+          const rest = this.feishuRest
+          const paired = await this.deps.getPairedOwner?.('feishu').catch(() => null)
+          if (!rest || !paired || !operatorOpenId || paired.ownerUserId !== operatorOpenId || (openChatId && openChatId !== paired.dmChatId)) {
+            return
+          }
+          const text = `⚠️ ${scrubImTransportError(errorMessage)}`
+          void (openMessageId
+            ? rest.replyMessage(openMessageId, 'text', { text }).catch(() => rest.sendTextMessage(paired.dmChatId, text))
+            : rest.sendTextMessage(paired.dmChatId, text)
+          ).catch(() => undefined)
         }
       }
     })
@@ -218,6 +241,12 @@ export class ImBridgeChannelTransports {
           }
           this.setStatus('telegram', st, err, username ? `@${username}` : cfg.botUsername)
         },
+        onCommandSync: (sync) => {
+          this.metrics.telegram.commandSync = sync.ok
+            ? { syncedCount: sync.count, syncedAt: Date.now() }
+            : { lastError: scrubImTransportError(sync.error ?? 'setMyCommands failed') }
+          this.deps.onStatusChanged('telegram', this.metrics.telegram.state)
+        },
         onMessage: async (raw) => {
           const msg = parseTelegramInboundMessage(raw)
           if (msg) {
@@ -235,46 +264,30 @@ export class ImBridgeChannelTransports {
   }
 
   private stopFeishu(state: ImBridgeConnectionState, error?: string): void {
-    this.feishuWs?.stop()
-    this.feishuWs = null
-    this.feishuRest = null
-    this.feishuFingerprint = null
+    this.feishuWs?.stop(); this.feishuWs = null; this.feishuRest = null; this.feishuFingerprint = null
     this.setStatus('feishu', state, error)
   }
 
   private stopTelegram(state: ImBridgeConnectionState, error?: string): void {
-    this.telegram?.stop()
-    this.telegram = null
-    this.telegramFingerprint = null
+    this.telegram?.stop(); this.telegram = null; this.telegramFingerprint = null
+    delete this.metrics.telegram.commandSync
     this.setStatus('telegram', state, error)
   }
 
   stopAll(): void {
     for (const ch of IM_BRIDGE_CHANNELS) {
-      if (ch === 'feishu') {
-        this.stopFeishu('disconnected')
-      } else {
-        this.stopTelegram('disconnected')
-      }
+      if (ch === 'feishu') { this.stopFeishu('disconnected') } else { this.stopTelegram('disconnected') }
     }
   }
 
-  notifyHostWake(): void {
-    this.feishuWs?.notifyHostWake()
-    this.telegram?.notifyHostWake()
-  }
+  notifyHostWake(): void { this.feishuWs?.notifyHostWake(); this.telegram?.notifyHostWake() }
 
-  sendTextOrMarkdown = (
-    input: Parameters<typeof deliverImTextOrMarkdown>[1]
-  ): Promise<string | null> => deliverImTextOrMarkdown(this.activeClients(), input)
-
-  sendApprovalCard = (
-    input: Parameters<typeof deliverImApprovalCard>[1]
-  ): Promise<string | null> => deliverImApprovalCard(this.activeClients(), input)
-
-  updateApprovalCard = (
-    input: Parameters<typeof patchImApprovalCard>[1]
-  ): Promise<void> => patchImApprovalCard(this.activeClients(), input)
+  sendTextOrMarkdown = (input: Parameters<typeof deliverImTextOrMarkdown>[1]): Promise<string | null> =>
+    deliverImTextOrMarkdown(this.activeClients(), input)
+  sendApprovalCard = (input: Parameters<typeof deliverImApprovalCard>[1]): Promise<string | null> =>
+    deliverImApprovalCard(this.activeClients(), input)
+  updateApprovalCard = (input: Parameters<typeof patchImApprovalCard>[1]): Promise<void> =>
+    patchImApprovalCard(this.activeClients(), input)
 
   deliverNotice(input: {
     channel: ImBridgeChannelId
@@ -284,22 +297,13 @@ export class ImBridgeChannelTransports {
     severity: 'info' | 'warning' | 'critical'
   }): Promise<string | null> {
     return this.sendTextOrMarkdown({
-      channel: input.channel,
-      dmChatId: input.dmChatId,
-      title: input.title,
-      text: input.body,
-      markdown: true,
-      template: feishuTemplateForSeverity(input.severity)
+      channel: input.channel, dmChatId: input.dmChatId, title: input.title,
+      text: input.body, markdown: true, template: feishuTemplateForSeverity(input.severity)
     })
   }
 
-  downloadAttachment = (
-    input: Parameters<typeof downloadImInboundAttachment>[1]
-  ): ReturnType<typeof downloadImInboundAttachment> =>
+  downloadAttachment = (input: Parameters<typeof downloadImInboundAttachment>[1]) =>
     downloadImInboundAttachment(this.activeClients(), input)
-
-  sendMedia = (
-    input: Parameters<typeof deliverImMediaAttachment>[1]
-  ): ReturnType<typeof deliverImMediaAttachment> =>
+  sendMedia = (input: Parameters<typeof deliverImMediaAttachment>[1]) =>
     deliverImMediaAttachment(this.activeClients(), input)
 }

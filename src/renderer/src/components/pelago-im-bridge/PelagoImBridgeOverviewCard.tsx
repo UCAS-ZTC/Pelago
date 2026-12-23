@@ -4,6 +4,7 @@ import {
   Database,
   FileUp,
   ListChecks,
+  Mic,
   RefreshCw,
   ShieldCheck,
   Terminal
@@ -37,7 +38,7 @@ export function PelagoImBridgeOverviewCard({
 }): React.JSX.Element {
   const t = useTranslate()
   return (
-    <div className="pelago-surface-card flex flex-col gap-2.5 rounded-xl border border-border bg-card p-4 shadow-xs">
+    <div className="pelago-surface-card flex min-w-0 flex-col gap-2.5 rounded-xl border border-border bg-card p-4 shadow-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <ShieldCheck className="size-4 shrink-0 text-status-success" aria-hidden />
@@ -95,6 +96,10 @@ export function PelagoImBridgeOverviewCard({
           <span>
             {t('pelago.imBridge.overview.capInteractive', 'Multi-Select, Free-Text & Pipeline Gates')}
           </span>
+        </Badge>
+        <Badge variant="outline">
+          <Mic className="size-3 shrink-0 text-primary" aria-hidden />
+          <span>{t('pelago.imBridge.overview.capVoice', 'Mobile Voice Commands')}</span>
         </Badge>
       </div>
 

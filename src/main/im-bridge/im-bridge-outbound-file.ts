@@ -8,7 +8,7 @@ import {
   hasSensitiveExternalRelativePath,
   isSensitiveExternalPathSegment
 } from '../pelago-direct/pelago-direct-readonly-allowlist'
-import { expandSecretScrubVariants, scrubVaultProxyText } from '../pelago-direct/pelago-direct-vault-scrubber'
+import { scrubVaultProxyText } from '../pelago-direct/pelago-direct-vault-scrubber'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 import {
   IM_BLOCKED_BASENAME_RE,
@@ -19,9 +19,14 @@ import {
   IM_OOXML_EXTS,
   IM_TEXT_DOCUMENT_EXTS,
   hasExcessiveNullBytes,
-  isPdfHeader,
-  isValidOoxmlZip
+  isPdfHeader
 } from './im-bridge-attachments'
+import {
+  scanImageOrBinaryForSecrets,
+  scanOoxmlArchiveForSecrets,
+  scanPdfDocumentForSecrets,
+  type OutboundSecretBlockCategory
+} from './im-bridge-outbound-secret-scan'
 
 export const IM_MAX_OUTBOUND_FILES_PER_TURN = 5
 
@@ -78,28 +83,21 @@ async function readRegularFileNoFollowPinned(targetPath: string, maxBytes: numbe
       throw new Error(`File exceeds ${Math.round(maxBytes / (1024 * 1024))} MB IM upload limit.`)
     }
     const buf = Buffer.allocUnsafe(size)
-    const { bytesRead } = await fh.read(buf, 0, size, 0)
-    return new Uint8Array(buf.buffer, buf.byteOffset, bytesRead)
+    let offset = 0
+    while (offset < size) {
+      const { bytesRead } = await fh.read(buf, offset, size - offset, offset)
+      if (bytesRead <= 0) {
+        break
+      }
+      offset += bytesRead
+    }
+    return new Uint8Array(buf.buffer, buf.byteOffset, offset)
   } finally {
     await fh.close()
   }
 }
 
-function binaryContainsVaultSecret(bytes: Uint8Array, secrets: readonly string[]): boolean {
-  const expanded = expandSecretScrubVariants(secrets)
-  if (expanded.length === 0) {
-    return false
-  }
-  const buf = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-  for (const needle of expanded) {
-    if (needle.length >= 8 && buf.includes(Buffer.from(needle, 'utf8'))) {
-      return true
-    }
-  }
-  return false
-}
-
-/** Validates, sandbox-checks (UNC/ADS/symlink/TOCTOU/FIFO-safe), allowlists & scrubs a local file for IM delivery. */
+/** Validates, sandbox-checks (UNC/ADS/symlink/TOCTOU/FIFO-safe), decompresses & scrubs a local file for IM delivery. */
 export async function prepareImOutboundFile(input: {
   rawPath: string
   cwd: string
@@ -115,7 +113,7 @@ export async function prepareImOutboundFile(input: {
       bytes: Uint8Array
       realPath: string
     }
-  | { ok: false; error: string }
+  | { ok: false; error: string; blockedCategory?: OutboundSecretBlockCategory }
 > {
   const trimmed = input.rawPath.trim()
   if (!trimmed) {
@@ -148,25 +146,21 @@ export async function prepareImOutboundFile(input: {
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) }
   }
-  const magicImg = detectImageMagicMime(rawBytes)
-  if (magicImg) {
-    if (rawBytes.byteLength > IM_MAX_IMAGE_BYTES) {
-      return { ok: false, error: `Image "${name}" exceeds 5 MB IM image limit.` }
+  const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp'])
+  if (ext === '.pdf') {
+    if (!isPdfHeader(rawBytes)) {
+      return { ok: false, error: `File "${name}" has .pdf extension but invalid PDF header.` }
     }
-    if (binaryContainsVaultSecret(rawBytes, input.secrets)) {
-      return { ok: false, error: `Refusing to send "${name}": payload contains a protected secret.` }
-    }
-    return { ok: true, kind: 'image', fileName: name, mediaType: magicImg, bytes: rawBytes, realPath: targetReal }
-  }
-  if (ext === '.pdf' && isPdfHeader(rawBytes)) {
-    if (binaryContainsVaultSecret(rawBytes, input.secrets)) {
-      return { ok: false, error: `Refusing to send "${name}": PDF contains a protected secret.` }
+    const pdfScan = scanPdfDocumentForSecrets(rawBytes, name, input.secrets)
+    if (!pdfScan.safe) {
+      return { ok: false, error: pdfScan.reason, blockedCategory: pdfScan.category }
     }
     return { ok: true, kind: 'file', fileName: name, mediaType: 'application/pdf', bytes: rawBytes, realPath: targetReal }
   }
-  if (IM_OOXML_EXTS.has(ext) && isValidOoxmlZip(rawBytes)) {
-    if (binaryContainsVaultSecret(rawBytes, input.secrets)) {
-      return { ok: false, error: `Refusing to send "${name}": document contains a protected secret.` }
+  if (IM_OOXML_EXTS.has(ext)) {
+    const ooxmlScan = scanOoxmlArchiveForSecrets(rawBytes, name, input.secrets)
+    if (!ooxmlScan.safe) {
+      return { ok: false, error: ooxmlScan.reason, blockedCategory: ooxmlScan.category }
     }
     return {
       ok: true,
@@ -176,6 +170,17 @@ export async function prepareImOutboundFile(input: {
       bytes: rawBytes,
       realPath: targetReal
     }
+  }
+  const magicImg = detectImageMagicMime(rawBytes)
+  if (magicImg && IMAGE_EXTS.has(ext)) {
+    if (rawBytes.byteLength > IM_MAX_IMAGE_BYTES) {
+      return { ok: false, error: `Image "${name}" exceeds 5 MB IM image limit.` }
+    }
+    const imgScan = scanImageOrBinaryForSecrets(rawBytes, name, input.secrets)
+    if (!imgScan.safe) {
+      return { ok: false, error: imgScan.reason, blockedCategory: imgScan.category }
+    }
+    return { ok: true, kind: 'image', fileName: name, mediaType: magicImg, bytes: rawBytes, realPath: targetReal }
   }
   if (IM_TEXT_DOCUMENT_EXTS.has(ext)) {
     if (hasExcessiveNullBytes(rawBytes)) {

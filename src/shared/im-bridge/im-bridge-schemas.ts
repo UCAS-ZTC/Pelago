@@ -2,6 +2,14 @@
 import { z } from 'zod'
 import { isForbiddenHostLabel } from '../model-fabric/model-fabric-url-normalization'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import {
+  defaultImBridgeVoiceConfig,
+  ImBridgeVoiceConfigSchema,
+  type ImBridgeVoiceConfig,
+  type ImBridgeVoiceReadiness,
+  type TelegramCommandSyncStatus
+} from './im-bridge-diagnostics-schemas'
+export * from './im-bridge-diagnostics-schemas'
 
 export const IM_BRIDGE_CHANNELS = ['feishu', 'telegram'] as const
 export type ImBridgeChannelId = (typeof IM_BRIDGE_CHANNELS)[number]
@@ -190,13 +198,15 @@ export type ImBridgeConfigFile = {
   version: 1
   feishu: FeishuChannelStoredConfig
   telegram: TelegramChannelStoredConfig
+  voice?: ImBridgeVoiceConfig
 }
 
 export const ImBridgeConfigFileSchema = lazyZodSchema(() =>
   z.strictObject({
     version: z.literal(1),
     feishu: FeishuChannelStoredConfigSchema,
-    telegram: TelegramChannelStoredConfigSchema
+    telegram: TelegramChannelStoredConfigSchema,
+    voice: ImBridgeVoiceConfigSchema.optional()
   })
 )
 
@@ -218,7 +228,8 @@ export function defaultImBridgeConfigFile(): ImBridgeConfigFile {
       useSystemProxy: true,
       pushSubscriptions: defaultImBridgePushSubscriptions(),
       pairedOwner: null
-    }
+    },
+    voice: defaultImBridgeVoiceConfig()
   }
 }
 
@@ -243,6 +254,7 @@ export type ImBridgeChannelRuntimeStatus = {
   lastInboundAt?: number
   lastOutboundAt?: number
   botIdentity?: string
+  commandSync?: TelegramCommandSyncStatus
   pairedOwner: ImBridgeOwnerBinding | null
   activePairing: { expiresAt: number; attemptsRemaining: number } | null
   pendingReplyCount?: number
@@ -252,6 +264,8 @@ export type ImBridgeChannelRuntimeStatus = {
 export type ImBridgeSnapshot = {
   feishu: ImBridgeChannelPublicConfig<FeishuChannelStoredConfig>
   telegram: ImBridgeChannelPublicConfig<TelegramChannelStoredConfig>
+  voice?: ImBridgeVoiceConfig
+  voiceReadiness?: ImBridgeVoiceReadiness
   statuses: Record<ImBridgeChannelId, ImBridgeChannelRuntimeStatus>
   vaultProtected: boolean
   durableStoreReady?: boolean

@@ -9,7 +9,10 @@ const mocks = vi.hoisted(() => ({
   toastWarning: vi.fn(),
   toastError: vi.fn(),
   fetchSnapshot: vi.fn(),
-  updateFeishu: vi.fn()
+  updateFeishu: vi.fn(),
+  diagnoseChannel: vi.fn(),
+  updateVoice: vi.fn(),
+  openAppHttpLinkFromAnchor: vi.fn((e: { preventDefault?: () => void }) => e.preventDefault?.())
 }))
 
 vi.mock('sonner', () => ({
@@ -25,10 +28,15 @@ vi.mock('@/lib/bot-catalog', () => ({
 vi.mock('@/lib/bots-changed-window-event', () => ({
   onBotsChanged: () => () => {}
 }))
+vi.mock('@/lib/browser/navigation/app-http-link-open', () => ({
+  openAppHttpLinkFromAnchor: (...args: unknown[]) => mocks.openAppHttpLinkFromAnchor(...(args as [{ preventDefault?: () => void }]))
+}))
 vi.mock('./pelago-im-bridge-client', () => ({
   fetchImBridgeSnapshot: (...args: unknown[]) => mocks.fetchSnapshot(...args),
   updateFeishuImChannel: (...args: unknown[]) => mocks.updateFeishu(...args),
   updateTelegramImChannel: vi.fn(),
+  updateImBridgeVoice: (...args: unknown[]) => mocks.updateVoice(...args),
+  diagnoseImBridgeChannel: (...args: unknown[]) => mocks.diagnoseChannel(...args),
   startImPairing: vi.fn(),
   revokeImPairing: vi.fn(),
   sendImTestMessage: vi.fn(),
@@ -174,5 +182,92 @@ describe('Pelago IM Channels polish (P2 D-15)', () => {
       expect.stringContaining('credentials are still missing')
     )
     expect(mocks.toastSuccess).not.toHaveBeenCalled()
+  })
+
+  it('runs Feishu diagnostics showing missing scopes and renders Telegram command sync & voice readiness', async () => {
+    const configured = {
+      ...makeSnapshot(true),
+      voice: { enabled: true },
+      voiceReadiness: { configured: false, enabled: true, sourceKind: 'none' as const },
+      statuses: {
+        ...makeSnapshot(true).statuses,
+        telegram: {
+          ...makeSnapshot(true).statuses.telegram,
+          commandSync: { syncedCount: 8, syncedAt: Date.now() }
+        }
+      }
+    }
+    mocks.fetchSnapshot.mockResolvedValue(configured)
+    mocks.updateVoice.mockResolvedValue({
+      ...configured,
+      voice: { enabled: false },
+      voiceReadiness: { configured: false, enabled: false, sourceKind: 'none' as const }
+    })
+    mocks.diagnoseChannel.mockResolvedValue({
+      channel: 'feishu',
+      checkedAt: Date.now(),
+      ok: false,
+      summary: 'Missing Feishu scopes: im:message',
+      missingScopes: ['im:message'],
+      consoleUrl: 'https://open.feishu.cn/app/cli_12345/auth',
+      checks: [
+        {
+          id: 'bot_capability',
+          status: 'fail',
+          label: 'Bot capability & scope check',
+          detail: 'Missing scope im:message',
+          missingScopes: ['im:message']
+        }
+      ]
+    })
+
+    render(<PelagoImBridgePanel hostId="local" target={{ kind: 'local' }} />)
+    expect(await screen.findByText(/8 commands synced/i)).toBeTruthy()
+    expect(screen.getByText(/Speech engine not configured/i)).toBeTruthy()
+
+    const diagButtons = screen.getAllByRole('button', { name: /Run diagnostics/i })
+    fireEvent.click(diagButtons[0]!)
+    await waitFor(() => expect(mocks.diagnoseChannel).toHaveBeenCalledWith('feishu', { kind: 'local' }))
+    expect(await screen.findByText('im:message')).toBeTruthy()
+    const consoleLink = screen.getByRole('link', { name: /Open Feishu Console permissions/i })
+    expect(consoleLink).toBeTruthy()
+    fireEvent.click(consoleLink)
+    expect(mocks.openAppHttpLinkFromAnchor).toHaveBeenCalledTimes(1)
+
+    const voiceSwitch = screen.getByRole('switch', { name: /Enable mobile voice commands/i })
+    fireEvent.click(voiceSwitch)
+    await waitFor(() =>
+      expect(mocks.updateVoice).toHaveBeenCalledWith({ enabled: false }, { kind: 'local' })
+    )
+  })
+
+  it('clears diagnostic reports on hostId switch and ignores late responses from previous host', async () => {
+    const configured = {
+      ...makeSnapshot(true),
+      voice: { enabled: true },
+      voiceReadiness: { configured: true, enabled: true, sourceKind: 'model-routing-center' as const, sourceLabel: 'Groq', model: 'whisper-large-v3-turbo' }
+    }
+    mocks.fetchSnapshot.mockResolvedValue(configured)
+    let resolveDiag!: (v: unknown) => void
+    mocks.diagnoseChannel.mockImplementation(
+      () => new Promise((resolve) => { resolveDiag = resolve })
+    )
+
+    const { rerender } = render(<PelagoImBridgePanel hostId="local" target={{ kind: 'local' }} />)
+    expect(await screen.findByText(/Groq · whisper-large-v3-turbo/i)).toBeTruthy()
+    const diagButtons = screen.getAllByRole('button', { name: /Run diagnostics/i })
+    fireEvent.click(diagButtons[0]!)
+    await waitFor(() => expect(mocks.diagnoseChannel).toHaveBeenCalledTimes(1))
+
+    rerender(<PelagoImBridgePanel hostId="runtime:host-b" target={{ kind: 'local' }} />)
+    resolveDiag({
+      channel: 'feishu',
+      checkedAt: Date.now(),
+      ok: false,
+      summary: 'HOST-A-LEAKED-REPORT',
+      checks: []
+    })
+    await new Promise((r) => setTimeout(r, 20))
+    expect(screen.queryByText('HOST-A-LEAKED-REPORT')).toBeNull()
   })
 })

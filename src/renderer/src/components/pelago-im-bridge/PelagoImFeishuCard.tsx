@@ -22,10 +22,12 @@ import type {
   FeishuDomain,
   ImBridgeActivePairingInfo,
   ImBridgePushSubscriptions,
-  ImBridgeSnapshot
+  ImBridgeSnapshot,
+  ImChannelDiagnosticReport
 } from '../../../../shared/im-bridge/im-bridge-schemas'
 import type { PelagoOperatingDigestMode } from '../../../../shared/ztc-bots/ztc-shared-defaults-schema'
 import type { UpdateFeishuImInput } from './pelago-im-bridge-client'
+import { PelagoImDiagnosticReportCard } from './PelagoImDiagnosticReportCard'
 import { PelagoImFeishuAdvancedFields } from './PelagoImFeishuAdvancedFields'
 import { PelagoImPairingBanner } from './PelagoImPairingBanner'
 import { PelagoImPushToggles } from './PelagoImPushToggles'
@@ -55,21 +57,18 @@ export function PelagoImFeishuCard({
   onRevokePairing,
   onTestSend,
   onSendBriefingNow,
-  onReconnect
+  onReconnect,
+  diagnosticReport = null,
+  diagnosing = false,
+  onDiagnose
 }: {
-  snapshot: ImBridgeSnapshot
-  bots: readonly Bot[]
-  activePairing: ImBridgeActivePairingInfo | null
-  busy: boolean
-  offline?: boolean
-  digestMode?: PelagoOperatingDigestMode
+  snapshot: ImBridgeSnapshot; bots: readonly Bot[]; activePairing: ImBridgeActivePairingInfo | null
+  busy: boolean; offline?: boolean; digestMode?: PelagoOperatingDigestMode
   onDigestModeChange?: (mode: PelagoOperatingDigestMode) => void
   onUpdate: (patch: UpdateFeishuImInput) => Promise<boolean>
-  onStartPairing: () => void
-  onRevokePairing: () => void
-  onTestSend: () => void
-  onSendBriefingNow: () => void
-  onReconnect: () => void
+  onStartPairing: () => void; onRevokePairing: () => void; onTestSend: () => void
+  onSendBriefingNow: () => void; onReconnect: () => void
+  diagnosticReport?: ImChannelDiagnosticReport | null; diagnosing?: boolean; onDiagnose?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
   const cfg = snapshot.feishu
@@ -125,33 +124,18 @@ export function PelagoImFeishuCard({
     if (!credentialsReady) {
       setMissingCredsNotice(true)
       if (!isDirty) {
-        toast.warning(
-          t(
-            'pelago.imBridge.feishu.missingCredentials',
-            'Enter Feishu App ID and App Secret before enabling this channel.'
-          )
-        )
+        toast.warning(t('pelago.imBridge.feishu.missingCredentials', 'Enter Feishu App ID and App Secret before enabling this channel.'))
         return
       }
     } else {
       setMissingCredsNotice(false)
     }
-    void onUpdate(buildFormPatch()).then((ok) => {
-      if (ok) {
-        setDraft({})
-        setAppSecret('')
-      }
-    })
+    void onUpdate(buildFormPatch()).then((ok) => { if (ok) { setDraft({}); setAppSecret('') } })
   }
 
   const handleToggleEnabled = (enabled: boolean) => {
     if (enabled && isDirty) {
-      void onUpdate({ ...buildFormPatch(), enabled: true }).then((ok) => {
-        if (ok) {
-          setDraft({})
-          setAppSecret('')
-        }
-      })
+      void onUpdate({ ...buildFormPatch(), enabled: true }).then((ok) => { if (ok) { setDraft({}); setAppSecret('') } })
       return
     }
     void onUpdate({ enabled })
@@ -174,7 +158,7 @@ export function PelagoImFeishuCard({
   return (
     <section
       data-pelago-im-card="feishu"
-      className="@container flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-card p-4 shadow-xs"
+      className="pelago-surface-card @container flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-card p-4 shadow-xs"
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 flex-1 space-y-1">
@@ -383,6 +367,24 @@ export function PelagoImFeishuCard({
           <span>{t('pelago.imBridge.common.saveConfig', 'Save settings')}</span>
         </Button>
       </div>
+
+      {onDiagnose ? (
+        <PelagoImDiagnosticReportCard
+          channel="feishu"
+          report={diagnosticReport}
+          running={diagnosing}
+          disabled={disabled}
+          canRun={Boolean(cfg.appId && cfg.hasSecret) && !isDirty}
+          disabledReason={
+            isDirty
+              ? t('pelago.imBridge.diagnostics.saveChangesFirst', 'Save unsaved changes before running diagnostics')
+              : !cfg.appId || !cfg.hasSecret
+                ? t('pelago.imBridge.diagnostics.saveCredsFirst', 'Save valid credentials before running diagnostics')
+                : undefined
+          }
+          onRun={onDiagnose}
+        />
+      ) : null}
 
       <PelagoImPairingBanner
         channel="feishu"
