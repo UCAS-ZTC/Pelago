@@ -148,10 +148,6 @@ export function PelagoSharedBrainSideRail({
 
   const tierShares = useMemo(() => (finops ? computeFinopsTierShares(finops) : []), [finops])
   const barSegments = useMemo(() => computeNormalizedBarWidths(tierShares), [tierShares])
-  const savingsPct =
-    finops && Number.isFinite(finops.estimatedSavingsPercent) && finops.estimatedSavingsPercent > 0
-      ? Math.round(finops.estimatedSavingsPercent)
-      : 0
 
   const activeBots = useMemo(() => bots.filter((b) => !b.paused), [bots])
   const botTotal = activeBots.length
@@ -340,7 +336,6 @@ export function PelagoSharedBrainSideRail({
           finops={finops}
           tierShares={tierShares}
           barSegments={barSegments}
-          savingsPct={savingsPct}
           onOpenModels={onOpenModels}
         />
 

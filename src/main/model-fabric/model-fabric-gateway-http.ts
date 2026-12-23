@@ -45,6 +45,9 @@ export type ModelFabricUsageRecord = {
   escalatedFromTier?: PelagoRoutableTier
   usage: ModelFabricIrUsage
   cacheSignal?: ModelFabricCacheSignal
+  /** True when token counts were partially or fully estimated (e.g. mid-stream abort / timeout). */
+  tokensEstimated?: boolean
+  tokenSource?: 'gateway' | 'char_estimate'
 }
 
 export const MAX_GATEWAY_REQUEST_BODY_BYTES = 16 * 1024 * 1024
@@ -96,16 +99,8 @@ export function bindLoopbackGatewayServer(params: {
 }
 
 const HOP_BY_HOP_HEADERS = new Set([
-  'connection',
-  'keep-alive',
-  'proxy-authenticate',
-  'proxy-authorization',
-  'te',
-  'trailer',
-  'transfer-encoding',
-  'upgrade',
-  'content-length',
-  'content-encoding'
+  'connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization',
+  'te', 'trailer', 'transfer-encoding', 'upgrade', 'content-length', 'content-encoding'
 ])
 
 export class GatewayBodyTooLargeError extends Error {

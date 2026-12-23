@@ -81,10 +81,11 @@ export async function collectAuthorizedRollbackRoots(
     return roots
   }
   if (before.zoneKind === 'bot_workspace') {
-    if (!actorBotId || !runtime.bots.enabled()) {
+    const ownerBotId = before.workspaceBotId ?? actorBotId
+    if (!ownerBotId || !runtime.bots.enabled()) {
       return roots
     }
-    const actorBot = runtime.bots.list().find((entry) => entry.id === actorBotId)
+    const actorBot = runtime.bots.list().find((entry) => entry.id === ownerBotId)
     if (actorBot) {
       await addReal(botHomeFolder(actorBot))
     }

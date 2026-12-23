@@ -1,10 +1,9 @@
 // Multi-Model FinOps & Budget Guardrail card container embedded inside PelagoOrgPanel.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Coins, Loader2, RefreshCw, Trash2 } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import {
   clearPelagoModelFinopsLedger,
   fetchPelagoModelFinopsSummary,
@@ -16,6 +15,7 @@ import type { Bot } from '../../../../shared/bot-types'
 import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
 import type { PelagoModelFinopsSummary } from '../../../../shared/ztc-bots/pelago-model-finops-types'
 import { PelagoFinopsRoiCard } from './PelagoFinopsRoiCard'
+import { PelagoModelFinopsCardHeader } from './PelagoModelFinopsCardHeader'
 import { PelagoModelFinopsBody } from './PelagoModelFinopsCharts'
 import { fetchPelagoOrgState, type PelagoOrgRpcTarget } from './pelago-org-client'
 import { isPelagoModelPolicy, type PelagoModelPolicy } from './pelago-roi-policy-guard'
@@ -253,158 +253,34 @@ export function PelagoModelFinopsCard({
 
   return (
     <Card size="sm">
-      <CardHeader>
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="space-y-0.5">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Coins className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-              <CardTitle>{t('ztc.finops.title', 'Multi-Model Cost & Routing FinOps')}</CardTitle>
-              {data && data.failoverCalls > 0 ? (
-                <Badge variant="outline">
-                  <span className="tabular-nums text-3xs">
-                    {t('ztc.finops.failoversBadge', '{{count}} failovers', {
-                      count: data.failoverCalls
-                    })}
-                  </span>
-                </Badge>
-              ) : null}
-              {data && (data.escalationCalls ?? 0) > 0 ? (
-                <Badge variant="secondary">
-                  <span className="tabular-nums text-3xs">
-                    {t('pelago.finops.escalationsBadge', '{{count}} escalated', {
-                      count: data.escalationCalls ?? 0
-                    })}
-                  </span>
-                </Badge>
-              ) : null}
-            </div>
-            <CardDescription>
-              {t(
-                'ztc.finops.desc',
-                'Calls, tokens, subscription quota weight, and estimated savings vs running all tasks on Frontier.'
-              )}
-            </CardDescription>
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <div
-              role="group"
-              aria-label={t('pelago.finops.scope.aria', 'Usage scope')}
-              className="inline-flex rounded-md border border-border bg-background p-0.5"
-            >
-              {(['all', 'company', 'engineering'] as const).map((itemScope) => (
-                <button
-                  key={itemScope}
-                  type="button"
-                  data-pelago-finops-scope={itemScope}
-                  disabled={clearing || Boolean(offline)}
-                  aria-pressed={scope === itemScope}
-                  onClick={() => {
-                    if (itemScope !== scope) {
-                      setConfirmClear(false)
-                      setData(null)
-                      setErrState(null)
-                      setScope(itemScope)
-                    }
-                  }}
-                  className={
-                    scope === itemScope
-                      ? 'rounded-sm bg-accent px-2 py-0.5 text-3xs font-medium text-accent-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring'
-                      : 'rounded-sm px-2 py-0.5 text-3xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring'
-                  }
-                >
-                  {itemScope === 'all'
-                    ? t('pelago.finops.scope.all', 'All')
-                    : itemScope === 'company'
-                      ? t('pelago.finops.scope.company', 'Company')
-                      : t('pelago.finops.scope.engineeringShort', 'Engineering')}
-                </button>
-              ))}
-            </div>
-            <div
-              role="group"
-              aria-label={t('ztc.finops.windowAria', 'Time window')}
-              className="inline-flex rounded-md border border-border bg-background p-0.5"
-            >
-              {([7, 30] as const).map((days) => (
-                <button
-                  key={days}
-                  type="button"
-                  disabled={clearing || Boolean(offline)}
-                  aria-pressed={windowDays === days}
-                  onClick={() => {
-                    if (days !== windowDays) {
-                      setConfirmClear(false)
-                      setData(null)
-                      setErrState(null)
-                      setWindowDays(days)
-                    }
-                  }}
-                  className={
-                    windowDays === days
-                      ? 'rounded-sm bg-accent px-2 py-0.5 text-3xs font-medium text-accent-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring'
-                      : 'rounded-sm px-2 py-0.5 text-3xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring'
-                  }
-                >
-                  {days === 7 ? t('ztc.finops.days7', '7d') : t('ztc.finops.days30', '30d')}
-                </button>
-              ))}
-            </div>
-            {data && data.totalCalls > 0 ? (
-              confirmClear ? (
-                <div className="flex items-center gap-1">
-                  <Button
-                    type="button"
-                    size="xs"
-                    variant="destructive"
-                    disabled={clearing || Boolean(offline)}
-                    onClick={() => void handleClearLedger()}
-                  >
-                    {clearing ? (
-                      <Loader2 className="size-3 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-                    ) : null}
-                    <span>{t('pelago.finops.confirmClear', 'Confirm clear')}</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    size="xs"
-                    variant="ghost"
-                    disabled={clearing}
-                    onClick={() => setConfirmClear(false)}
-                  >
-                    <span>{t('pelago.common.cancel', 'Cancel')}</span>
-                  </Button>
-                </div>
-              ) : (
-                <Button
-                  type="button"
-                  size="xs"
-                  variant="ghost"
-                  disabled={isLoading || clearing || Boolean(offline)}
-                  onClick={() => setConfirmClear(true)}
-                >
-                  <Trash2 className="size-3" aria-hidden="true" />
-                  <span>{t('pelago.finops.clearBtn', 'Clear ledger')}</span>
-                </Button>
-              )
-            ) : null}
-            <Button
-              type="button"
-              size="icon-xs"
-              variant="ghost"
-              disabled={isLoading || Boolean(offline)}
-              aria-label={t('ztc.finops.refreshAria', 'Refresh FinOps summary')}
-              onClick={() => void triggerManualRefresh(windowDays, scope)}
-            >
-              <RefreshCw
-                className={
-                  isLoading ? 'size-3.5 animate-spin motion-reduce:animate-none' : 'size-3.5'
-                }
-                aria-hidden="true"
-              />
-            </Button>
-          </div>
-        </div>
-      </CardHeader>
+      <PelagoModelFinopsCardHeader
+        data={data}
+        scope={scope}
+        windowDays={windowDays}
+        offline={Boolean(offline)}
+        isLoading={isLoading}
+        confirmClear={confirmClear}
+        clearing={clearing}
+        onScopeChange={(itemScope) => {
+          if (itemScope !== scope) {
+            setConfirmClear(false)
+            setData(null)
+            setErrState(null)
+            setScope(itemScope)
+          }
+        }}
+        onWindowDaysChange={(days) => {
+          if (days !== windowDays) {
+            setConfirmClear(false)
+            setData(null)
+            setErrState(null)
+            setWindowDays(days)
+          }
+        }}
+        onConfirmClearChange={setConfirmClear}
+        onClearLedger={() => void handleClearLedger()}
+        onRefresh={() => void triggerManualRefresh(windowDays, scope)}
+      />
 
       <CardContent>
         {offline && !data ? (

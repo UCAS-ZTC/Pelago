@@ -84,6 +84,10 @@ export function analyzePelagoFinopsRoi(
   const frontierItems: Extract<PelagoFinopsRoiRecommendation, { kind: 'frontier_overload' }>[] = []
   const failoverItems: Extract<PelagoFinopsRoiRecommendation, { kind: 'high_failover' }>[] = []
 
+  const singleTierOnly =
+    summary.savingsBasis === 'single_model_direct' ||
+    (summary.configuredRoutableTierCount !== undefined && summary.configuredRoutableTierCount < 2)
+
   for (const row of summary.byBot) {
     if (isPseudoFinopsBotId(row.botId)) {
       continue
@@ -96,7 +100,7 @@ export function analyzePelagoFinopsRoi(
     const tierCalls = row.tierCalls
     if (!tierCalls || typeof tierCalls !== 'object') {
       legacyHostMissingBreakdown = true
-    } else {
+    } else if (!singleTierOnly) {
       const frontierCalls = Math.floor(safeNonNeg(tierCalls.frontier))
       const share = frontierCalls / calls
       const effectiveMax = effectiveMaxTierByBot?.has(row.botId)

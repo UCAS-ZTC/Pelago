@@ -5,6 +5,7 @@ import { runProcess } from '@orca/process-host'
 import { getAppEnvironment, hasAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import { decodeWindowsShellOutput } from '../windows/windows-shell-output-decoding'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
+import { parseSafeLocalGitCommitCommandSteps } from './pelago-direct-git-commit-command'
 import { parseSafeGovernedCliCommandArgv } from './pelago-direct-bot-report-command'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import { resolveSandboxedDirPath } from './pelago-direct-path-sandbox'
@@ -158,6 +159,82 @@ export async function runDirectSandboxedShell(args: {
     !stripAuth && args.spawnToken
       ? await resolveDirectGovernedCliInvocation(command, env)
       : null
+  const directGitSteps = directCli ? null : parseSafeLocalGitCommitCommandSteps(command)
+  if (directGitSteps && directGitSteps.length > 0) {
+    // Execute validated safe local-branch git steps directly (zero shell; works identically on PowerShell 5.1/pwsh/sh).
+    const stdoutParts: string[] = []
+    const stderrParts: string[] = []
+    const combinedSections: string[] = []
+    let lastCode: number | null = 0
+    let lastSignal: NodeJS.Signals | null = null
+    let anyTimedOut = false
+    let anyTruncated = false
+    for (const gitArgs of directGitSteps) {
+      const stepRes = await runProcess(
+        {
+          program: 'git',
+          args: gitArgs,
+          cwd: windowsFsPath(dirPath),
+          env,
+          timeoutMs,
+          maxOutputBytes: DIRECT_SHELL_MAX_CAPTURE_BYTES,
+          captureStdoutAsBytes: true,
+          captureStderrAsBytes: true,
+          detached: process.platform !== 'win32',
+          terminationBarrier: true,
+          signal: args.signal
+        },
+        'tail'
+      )
+      const stepTrunc = Boolean(stepRes.outputTruncated)
+      if (stepTrunc) {
+        anyTruncated = true
+      }
+      const outRaw = stepRes.stdoutBytes
+        ? decodeWindowsShellOutput(stripLeadingUtf8ContinuationBytes(stepRes.stdoutBytes, stepTrunc))
+        : stepRes.stdout
+      const errRaw = stepRes.stderrBytes
+        ? decodeWindowsShellOutput(stripLeadingUtf8ContinuationBytes(stepRes.stderrBytes, stepTrunc))
+        : stepRes.stderr
+      const out = scrubDirectToolText(outRaw, secrets)
+      const err = scrubDirectToolText(errRaw, secrets)
+      if (out.trim()) {
+        stdoutParts.push(out.trimEnd())
+        combinedSections.push(out.trimEnd())
+      }
+      if (err.trim()) {
+        stderrParts.push(err.trimEnd())
+        combinedSections.push(`[stderr]\n${err.trimEnd()}`)
+      }
+      lastCode = stepRes.code
+      lastSignal = stepRes.signal
+      if (stepRes.timedOut) {
+        anyTimedOut = true
+        combinedSections.push(`[Timed out after ${timeoutMs}ms]`)
+        break
+      }
+      if (stepRes.code !== 0) {
+        break
+      }
+    }
+    if (anyTruncated) {
+      combinedSections.push('[Note: process output exceeded capture limit; tail shown.]')
+    }
+    combinedSections.push(
+      `exit_code=${lastCode === null ? 'null' : String(lastCode)}${lastSignal ? ` signal=${lastSignal}` : ''}`
+    )
+    const isError = anyTimedOut || lastCode !== 0 || Boolean(args.signal?.aborted)
+    return {
+      exitCode: lastCode,
+      signal: lastSignal,
+      timedOut: anyTimedOut,
+      outputTruncated: anyTruncated,
+      stdout: stdoutParts.join('\n'),
+      stderr: stderrParts.join('\n'),
+      combinedText: combinedSections.join('\n'),
+      isError
+    }
+  }
   const invocation = directCli ?? { ...(await resolveShellInvocation(command)), env }
 
   const res = await runProcess(

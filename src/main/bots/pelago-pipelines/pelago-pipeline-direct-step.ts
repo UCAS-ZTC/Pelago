@@ -45,6 +45,7 @@ export async function tryExecuteDirectHttpPipelineStep(args: {
   escalateOnFailure?: boolean
   escalatedFromTier?: PelagoRoutableTier
   effectiveTier?: PelagoRoutableTier
+  tierSource?: 'explicit' | 'heuristic' | 'escalated'
   effectiveModelSpec?: string
   timeoutMs: number
   vaultSecrets: readonly string[]
@@ -183,7 +184,7 @@ export async function tryExecuteDirectHttpPipelineStep(args: {
             ...(args.taskKind ? { taskKind: args.taskKind } : {}),
             routingReason: `Pipeline step "${safeStepTitle}"`,
             ...(activeEscalatedFrom ? { escalatedFromTier: activeEscalatedFrom } : {}),
-            explicit: Boolean(args.effectiveModelSpec || args.effectiveTier),
+            explicit: Boolean(args.effectiveModelSpec || (args.effectiveTier && args.tierSource !== 'heuristic')),
             signal: stepController.signal
           },
           {

@@ -280,7 +280,7 @@ export function classifyExecutionGovernanceGate(input: {
   if (!rawCmd || isStrictReadOnlyShellCommand(rawCmd)) { return { mode: 'pass' } }
   const isSafeLocalCommit = isGitCommitShellCommand(rawCmd)
   if (input.governancePolicy === 'approval') {
-    if (isSafeLocalCommit && (input.isStructuredWorkerSession || input.isIsolatedGitWorktree)) {
+    if (isSafeLocalCommit && input.isIsolatedGitWorktree) {
       return {
         mode: 'governance_proposal', action: 'exec.git_commit', targetId: rawCmd.slice(0, 120),
         summary: 'Commit code changes in isolated branch', irreversible: false,
@@ -300,6 +300,14 @@ export function classifyExecutionGovernanceGate(input: {
     (input.isStructuredWorkerSession && (isSafeSingleStructuredWorkerCommand(rawCmd) || isSafeIsolatedWorkerCheckCommand(rawCmd))) ||
     input.permissionMode === 'full-access'
   ) { return { mode: 'pass' } }
+  if (isSafeLocalCommit && input.isIsolatedGitWorktree) {
+    return {
+      mode: 'governance_proposal', action: 'exec.git_commit', targetId: rawCmd.slice(0, 120),
+      summary: 'Commit code changes in isolated branch', irreversible: false,
+      impactSummary: 'Creates a local commit on the isolated branch (can be safely reverted via Audit Rollback; never pushes to main).',
+      preview: rawCmd
+    }
+  }
   return {
     mode: 'governance_proposal', action: 'exec.shell', targetId: rawCmd.slice(0, 120),
     summary: `Run terminal command: ${rawCmd.slice(0, 96)}`, irreversible: true,

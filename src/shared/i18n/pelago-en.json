@@ -191,7 +191,26 @@
         "cardsLoadFailed": "cards",
         "depsLoadFailed": "Failed to load {{items}} for route target selectors.",
         "discardDesc": "Your unsaved triggers and conditional routes will be lost.",
-        "discardTitle": "Discard unsaved event rule?"
+        "discardTitle": "Discard unsaved event rule?",
+        "trustGuard": {
+          "capTools": "tool-enabled employee steps",
+          "capShell": "command quality gates",
+          "capFiles": "local document extraction",
+          "capRemote": "cross-team A2A calls",
+          "missingOptIn": "This pipeline uses {{capabilities}}, which will be blocked at runtime unless you enable \"Allow trusted local owner events to run tool-enabled steps\".",
+          "enableNowBtn": "Enable trusted local tools",
+          "untrustedTriggers": "Trigger(s) {{triggers}} are not trusted local owner events, so {{capabilities}} will be blocked when they fire. Use local.webhook.<topic> for local scripts.",
+          "migrateTopicsBtn": "Use local.webhook.* namespace",
+          "noTrustedTrigger": "Trusted local tools is enabled, but none of the selected triggers are trusted local owner events (local.git.changed, local.pr.checks_finished, local.webhook.*, automation.*, card.action).",
+          "formSummaryAlert": "{{count}} pipeline action(s) require trusted local tools opt-in or they will fail when triggered.",
+          "enableAllBtn": "Enable opt-in for all actions",
+          "capUnresolvedChild": "unresolved sub-pipeline ({{ids}})",
+          "unknownPipelineId": "Pipeline \"{{id}}\" was not found on this host — tool permission requirements cannot be verified until it is deployed.",
+          "formCombinedAlert": "{{count}} pipeline action(s) require both a trusted local.webhook.* trigger and trusted local tools opt-in or they will be blocked when triggered.",
+          "formMigrateAlert": "{{count}} tool-enabled pipeline action(s) are paired with untrusted bare topics; switch to local.webhook.* so local scripts can run them.",
+          "migrateAndEnableAllBtn": "Use local.webhook.* & enable opt-in"
+        },
+        "pipelinesLoadFailed": "SOP pipelines"
       },
       "webhook": {
         "hide": "Hide",
@@ -419,7 +438,46 @@
         "rolledBackFileRestored": "Restored previous version of {{path}}.",
         "rolledBackFileRemoved": "Removed newly created file {{path}}.",
         "rolledBackGitReverted": "Reverted commit on branch {{branch}}{{commit}}.",
-        "rolledBackToast": "Rolled back to previous snapshot."
+        "rolledBackToast": "Rolled back to previous snapshot.",
+        "conflict": {
+          "title": "Rollback Conflict Detected",
+          "modifiedDesc": "This file has been modified again since the audited change.",
+          "recreatedDesc": "A new file now exists at this path after the audited deletion.",
+          "missingDesc": "The file was removed or moved after this audited change.",
+          "oversizedDesc": "The current file exceeds the 2 MB safety backup limit and must be reviewed manually.",
+          "liveSize": "Current: {{size}}",
+          "absent": "Missing",
+          "targetDelete": "Target: Remove file",
+          "targetSize": "Target: {{size}}",
+          "diffLabel": "Changes if restored (Current on disk → Target snapshot)",
+          "binaryDiffUnavailable": "Binary file — inline text diff is unavailable.",
+          "diffUnavailable": "Diff preview exceeded the display size limit.",
+          "backupPromise": "Before restoring, Pelago will save a private (0600) backup copy of the current file outside your Git worktree AND record a reversible audit snapshot so you can always undo.",
+          "backupAndRestoreBtn": "Back up current copy & restore",
+          "restoredWithBackupToast": "Backed up current copy ({{backup}}) and restored {{path}}.",
+          "backupDeletePromise": "Before removing this file, Pelago will save a private (0600) backup copy of the current file outside your Git worktree AND record a reversible audit snapshot so you can always undo.",
+          "restoreMissingPromise": "Because no file currently exists at this path, Pelago will restore the previous snapshot directly AND record a reversible audit snapshot so you can always undo.",
+          "backupAndDeleteBtn": "Back up current copy & remove file",
+          "restoreMissingBtn": "Restore historical snapshot",
+          "refreshDiffBtn": "Refresh diff",
+          "diffTruncatedHint": "Preview truncated for readability; the full file will still be backed up before restoring.",
+          "resolvedReadyToast": "Conflict cleared — you can run standard 1-click rollback now."
+        },
+        "shellChanges": {
+          "none": "No workspace file changes detected.",
+          "nonePartial": "No workspace file changes detected within the bounded directory scan.",
+          "header": "Files modified by this command ({{count}}):",
+          "created": "added",
+          "modified": "modified",
+          "deleted": "deleted",
+          "collapse": "Show fewer files",
+          "showMore": "Show {{count}} more file(s)",
+          "manualNotice": "Terminal file edits cannot be auto-rolled back — please review manually or revert via your Git branch.",
+          "manualNoticeTruncated": "List truncated for safety. Terminal file edits cannot be auto-rolled back — please review manually or revert via your Git branch.",
+          "headerTruncated": "Files modified by this command ({{count}}+):"
+        },
+        "reasonBackupRollback": "Conflict-override rollback (previous disk copy backed up).",
+        "reasonBackupRollbackOf": "Conflict-override rollback of {{auditId}} (previous disk copy backed up)."
       },
       "pyramid": {
         "dragDeptHandle": "Drag to move {{unit}}",
@@ -471,7 +529,8 @@
     },
     "finops": {
       "failoverNotice": "Quota limit hit on {{from}}; auto-switched to {{to}} ({{tier}}). Re-send your message to continue.",
-      "failoverRetryingNotice": "Quota limit hit on {{from}}; auto-switched to {{to}} ({{tier}}) and automatically retrying your message."
+      "failoverRetryingNotice": "Quota limit hit on {{from}}; auto-switched to {{to}} ({{tier}}) and automatically retrying your message.",
+      "desc": "Calls, tokens, subscription quota weight, and real multi-tier routing savings vs your configured higher-tier baseline."
     },
     "about": {
       "attribution": "MIT Open Source · UCAS-ZTC/Pelago"
@@ -1696,6 +1755,19 @@
         "localFreeCount": "{{count}} local free",
         "callsSub": "{{count}} calls",
         "escalatedCount": "{{count}} escalated"
+      },
+      "savings": {
+        "singleModelBadge": "Single-model direct",
+        "singleModelFull": "Single-model direct (no tier split)",
+        "singleModelHint": "Add a second tier in Model Routing Center to enable multi-tier cost savings.",
+        "singleModelTooltip": "Single-model direct (multi-tier routing inactive). Configure at least two tiers to measure real savings.",
+        "unmeteredOnly": "No API baseline",
+        "vsConfiguredModel": "vs {{model}}",
+        "vsConfiguredTooltip": "Estimated savings vs configured {{model}}",
+        "allFrontier": "All calls on Frontier tier",
+        "kpiHeaderRouting": "Tier Savings",
+        "kpiHeaderBaseline": "vs Configured Baseline",
+        "singleModelStatLabel": "Tier savings · Multi-tier off"
       },
       "scope": {
         "aria": "Usage scope",

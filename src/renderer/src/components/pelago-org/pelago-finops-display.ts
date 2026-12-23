@@ -153,6 +153,126 @@ export function formatTransparentFinopsHeadline(
   }
 }
 
+export type HonestFinopsSavingsDisplay = {
+  kind: 'saved' | 'single_model' | 'all_frontier' | 'unmetered' | 'none'
+  pct: number
+  usd: number
+  /** Compact pill label suitable for Bento / Rail / Dock badges. */
+  compactBadge: string | null
+  /** Concise single-line value for compact StatCard KPI tiles without ugly truncation. */
+  statCardValue: string
+  /** Dynamic KPI header title matching the actual savings basis. */
+  kpiHeaderLabel: string
+  /** Full honest label for KPI cards in Model Routing Center & Stats. */
+  kpiValue: string
+  kpiCaption: string | null
+  tooltip: string | null
+}
+
+/** Honest savings formatter: shows real savings vs configured higher tier, or explicitly states single-model direct mode. */
+export function formatHonestFinopsSavings(
+  finops: PelagoModelFinopsSummary,
+  t: FinopsTranslateFn
+): HonestFinopsSavingsDisplay {
+  const pct =
+    Number.isFinite(finops.estimatedSavingsPercent) && finops.estimatedSavingsPercent > 0
+      ? Math.round(finops.estimatedSavingsPercent)
+      : 0
+  const usd = Number.isFinite(finops.estimatedSavingsUsd) ? finops.estimatedSavingsUsd : 0
+  const basis = finops.savingsBasis
+  const hasPaidSpend = finops.measuredCostUsd > 0 || finops.estimatedCostUsd > 0
+  const inferredUnmetered = !basis && finops.totalCalls > 0 && !hasPaidSpend && pct === 0
+  const inferredSingleModel =
+    !basis &&
+    finops.totalCalls > 0 &&
+    hasPaidSpend &&
+    pct === 0 &&
+    (finops.distinctModelsUsed ?? finops.byModel?.length ?? 0) <= 1 &&
+    (finops.activeTierCount ?? finops.byTier.filter((b) => b.calls > 0).length) <= 1
+
+  if (basis === 'single_model_direct' || inferredSingleModel) {
+    const compact = t('pelago.finops.savings.singleModelBadge', 'Single-model direct')
+    return {
+      kind: 'single_model',
+      pct: 0,
+      usd: 0,
+      compactBadge: compact,
+      statCardValue: compact,
+      kpiHeaderLabel: t('pelago.finops.savings.kpiHeaderRouting', 'Tier Savings'),
+      kpiValue: t('pelago.finops.savings.singleModelFull', 'Single-model direct (no tier split)'),
+      kpiCaption: t(
+        'pelago.finops.savings.singleModelHint',
+        'Add a second tier in Model Routing Center to enable multi-tier cost savings.'
+      ),
+      tooltip: t(
+        'pelago.finops.savings.singleModelTooltip',
+        'Single-model direct (multi-tier routing inactive). Configure at least two tiers to measure real savings.'
+      )
+    }
+  }
+  if (basis === 'unmetered_or_local_only' || inferredUnmetered) {
+    const label = t('pelago.finops.savings.unmeteredOnly', 'No API baseline')
+    return {
+      kind: 'unmetered',
+      pct: 0,
+      usd: 0,
+      compactBadge: null,
+      statCardValue: label,
+      kpiHeaderLabel: t('pelago.finops.savings.kpiHeaderRouting', 'Tier Savings'),
+      kpiValue: label,
+      kpiCaption: null,
+      tooltip: null
+    }
+  }
+  if (pct > 0) {
+    const baseline = finops.savingsBaselineLabel
+    const kpiValue = usd > 0 ? `${pct}% (${formatFinopsUsd(usd)})` : `${pct}%`
+    return {
+      kind: 'saved',
+      pct,
+      usd,
+      compactBadge: t('ztc.home.bento.savedBadge', '~{{pct}}% saved', { pct }),
+      statCardValue: kpiValue,
+      kpiHeaderLabel: baseline
+        ? t('pelago.finops.savings.kpiHeaderBaseline', 'vs Configured Baseline')
+        : t('pelago.finops.savings.kpiHeaderRouting', 'Tier Savings'),
+      kpiValue,
+      kpiCaption: baseline
+        ? t('pelago.finops.savings.vsConfiguredModel', 'vs {{model}}', { model: baseline })
+        : null,
+      tooltip: baseline
+        ? t('pelago.finops.savings.vsConfiguredTooltip', 'Estimated savings vs configured {{model}}', {
+            model: baseline
+          })
+        : null
+    }
+  }
+  if (basis === 'all_frontier') {
+    return {
+      kind: 'all_frontier',
+      pct: 0,
+      usd: 0,
+      compactBadge: null,
+      statCardValue: '0%',
+      kpiHeaderLabel: t('pelago.finops.savings.kpiHeaderRouting', 'Tier Savings'),
+      kpiValue: '0%',
+      kpiCaption: t('pelago.finops.savings.allFrontier', 'All calls on Frontier tier'),
+      tooltip: null
+    }
+  }
+  return {
+    kind: 'none',
+    pct: 0,
+    usd: 0,
+    compactBadge: null,
+    statCardValue: '0%',
+    kpiHeaderLabel: t('pelago.finops.savings.kpiHeaderRouting', 'Tier Savings'),
+    kpiValue: '0%',
+    kpiCaption: null,
+    tooltip: null
+  }
+}
+
 export function formatFinopsTaskKindLabel(taskKind: string, t: FinopsTranslateFn): string {
   switch (taskKind) {
     case 'report_upward':

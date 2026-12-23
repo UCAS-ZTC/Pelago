@@ -12,6 +12,7 @@ import {
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import type { Automation } from '../../../../shared/automations/automation-definition'
 import type { Bot } from '../../../../shared/bot-types'
+import type { PelagoPipelineDefinition } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 import type { ZtcCardRecord } from '../../../../shared/ztc-cards/ztc-card-types'
 import type {
   ZtcEventRoute,
@@ -19,6 +20,7 @@ import type {
 } from '../../../../shared/ztc-events/ztc-event-types'
 import { ZtcEventRouteActionFields } from './ZtcEventRouteActionFields'
 import { ZtcEventRouteConditionRow } from './ZtcEventRouteConditionRow'
+import type { ZtcEventsRpcTarget } from './ztc-events-client'
 
 const ROUTE_ACTION_LABEL_SPECS: Readonly<
   Record<ZtcEventRouteAction['kind'], readonly [string, string]>
@@ -144,16 +146,26 @@ export function ZtcEventRouteEditor({
   bots,
   cards,
   automations,
+  eventTypes,
+  pipelines,
+  pipelinesLoaded,
+  target,
   canRemove,
   onChange,
+  onMigrateBareTopics,
   onRemove
 }: {
   route: ZtcEventRoute
   bots: readonly Bot[]
   cards: readonly ZtcCardRecord[]
   automations: readonly Automation[]
+  eventTypes?: readonly string[]
+  pipelines?: readonly PelagoPipelineDefinition[]
+  pipelinesLoaded?: boolean
+  target?: ZtcEventsRpcTarget
   canRemove: boolean
   onChange: (next: ZtcEventRoute) => void
+  onMigrateBareTopics?: () => void
   onRemove: () => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -240,7 +252,12 @@ export function ZtcEventRouteEditor({
           bots={bots}
           cards={cards}
           automations={automations}
+          eventTypes={eventTypes}
+          pipelines={pipelines}
+          pipelinesLoaded={pipelinesLoaded}
+          target={target}
           onChange={(nextAction) => onChange({ ...route, action: nextAction })}
+          onMigrateBareTopics={onMigrateBareTopics}
         />
       </div>
     </div>

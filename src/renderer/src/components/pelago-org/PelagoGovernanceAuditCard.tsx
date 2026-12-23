@@ -1,21 +1,22 @@
 // Bot Governance Audit log card with snapshot diff viewer and 1-click rollback.
-import { useEffect, useRef, useState } from 'react'
 import { History, Loader2, RotateCcw } from 'lucide-react'
-import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
-import { runWithFinally } from '@/lib/run-with-finally'
 import type { PelagoGovernanceAuditRecord } from '../../../../shared/ztc-bots/pelago-governance-contract'
+import { PelagoAuditRollbackConflictDialog } from './PelagoAuditRollbackConflictDialog'
+import { PelagoAuditShellChangesBox } from './PelagoAuditShellChangesBox'
 import {
+  extractShellWorkspaceChanges,
   formatGovernanceDateTime,
   formatGovernanceReason,
   formatGovernanceRecordDisplay,
   formatPrettyJson,
   isAuditEntryIrreversible
 } from './pelago-governance-format'
-import { rollbackPelagoAudit, type PelagoOrgRpcTarget } from './pelago-org-client'
+import type { PelagoOrgRpcTarget } from './pelago-org-client'
+import { usePelagoAuditRollback } from './usePelagoAuditRollback'
 
 export function canRollbackAuditEntry(entry: PelagoGovernanceAuditRecord): boolean {
   if (entry.rolledBackAt !== null) {
@@ -41,69 +42,18 @@ export function PelagoGovernanceAuditCard({
 }): React.JSX.Element {
   const t = useTranslate()
   const locale = useIntlLocale()
-  const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(() => new Set())
-  const busyIdsRef = useRef<Set<string>>(new Set())
-  const mountedRef = useRef(true)
-  useEffect(() => {
-    mountedRef.current = true
-    return () => {
-      mountedRef.current = false
-    }
-  }, [])
-  const [confirmRollbackId, setConfirmRollbackId] = useState<string | null>(null)
-  const [expandedAuditId, setExpandedAuditId] = useState<string | null>(null)
-
-  const handleRollback = async (auditId: string) => {
-    if (busyIdsRef.current.has(auditId)) {
-      return
-    }
-    busyIdsRef.current.add(auditId)
-    setBusyIds(new Set(busyIdsRef.current))
-    await runWithFinally(
-      async () => {
-        try {
-          const res = await rollbackPelagoAudit(auditId, target)
-          if (mountedRef.current) {
-            setConfirmRollbackId((cur) => (cur === auditId ? null : cur))
-          }
-          const detail = res.rollbackDetail
-          const successMsg =
-            detail?.kind === 'file_restored' && detail.path
-              ? t('ztc.org.audit.rolledBackFileRestored', 'Restored previous version of {{path}}.', {
-                  path: detail.path
-                })
-              : detail?.kind === 'file_removed' && detail.path
-                ? t('ztc.org.audit.rolledBackFileRemoved', 'Removed newly created file {{path}}.', {
-                    path: detail.path
-                  })
-                : detail?.kind === 'git_reverted' && detail.branch
-                  ? t(
-                      'ztc.org.audit.rolledBackGitReverted',
-                      'Reverted commit on branch {{branch}}{{commit}}.',
-                      {
-                        branch: detail.branch,
-                        commit: detail.revertCommit ? ` (${detail.revertCommit.slice(0, 7)})` : ''
-                      }
-                    )
-                  : t('ztc.org.audit.rolledBackToast', 'Rolled back to previous snapshot.')
-          toast.success(successMsg)
-          await Promise.resolve(onChanged()).catch(() => undefined)
-        } catch (err) {
-          toast.error(
-            err instanceof Error
-              ? err.message
-              : t('ztc.org.audit.rollbackFailed', 'Rollback failed.')
-          )
-        }
-      },
-      () => {
-        busyIdsRef.current.delete(auditId)
-        if (mountedRef.current) {
-          setBusyIds(new Set(busyIdsRef.current))
-        }
-      }
-    )
-  }
+  const {
+    busyIds,
+    confirmRollbackId,
+    setConfirmRollbackId,
+    expandedAuditId,
+    setExpandedAuditId,
+    conflictPreview,
+    setConflictPreview,
+    refreshingPreview,
+    refreshConflictPreview,
+    executeRollback
+  } = usePelagoAuditRollback({ target, onChanged })
 
   return (
     <Card size="sm" className="@container min-w-0 overflow-hidden">
@@ -142,6 +92,8 @@ export function PelagoGovernanceAuditCard({
               const hasSnapshot = entry.beforeJson !== null || entry.afterJson !== null
               const display = formatGovernanceRecordDisplay(entry, t)
               const localizedReason = formatGovernanceReason(entry.reason, false, t)
+              const shellChanges =
+                entry.action === 'exec.shell' ? extractShellWorkspaceChanges(entry.afterJson) : null
               return (
                 <div
                   key={entry.auditId}
@@ -208,7 +160,7 @@ export function PelagoGovernanceAuditCard({
                               size="xs"
                               variant="destructive"
                               disabled={busy}
-                              onClick={() => void handleRollback(entry.auditId)}
+                              onClick={() => void executeRollback(entry)}
                             >
                               {busy ? (
                                 <Loader2
@@ -263,6 +215,7 @@ export function PelagoGovernanceAuditCard({
                       ) : null}
                     </div>
                   </div>
+                  {shellChanges ? <PelagoAuditShellChangesBox changes={shellChanges} /> : null}
                   {expanded ? (
                     <div className="grid min-w-0 grid-cols-1 gap-2 border-t border-border/60 pt-2 @lg:grid-cols-2">
                       <div className="min-w-0">
@@ -289,6 +242,30 @@ export function PelagoGovernanceAuditCard({
           )}
         </div>
       </CardContent>
+      <PelagoAuditRollbackConflictDialog
+        preview={conflictPreview}
+        busy={conflictPreview !== null && busyIds.has(conflictPreview.auditId)}
+        refreshing={refreshingPreview}
+        onClose={() => setConflictPreview(null)}
+        onRefreshPreview={() => {
+          if (conflictPreview) {
+            void refreshConflictPreview(conflictPreview.auditId)
+          }
+        }}
+        onConfirmBackupAndRestore={() => {
+          if (!conflictPreview) {
+            return
+          }
+          const targetAudit = audits.find((a) => a.auditId === conflictPreview.auditId)
+          void executeRollback(
+            targetAudit ?? { auditId: conflictPreview.auditId, action: 'exec.file_write' },
+            {
+              conflictStrategy: 'backup_and_restore',
+              expectedLiveSha256: conflictPreview.liveSha256
+            }
+          )
+        }}
+      />
     </Card>
   )
 }

@@ -31,7 +31,7 @@ export async function settleSubrunAttempt(args: {
   contextBlock: string | null
   sessionId: string
   timeoutMs: number
-  routingSource?: 'user' | 'bot-self' | 'fallback'
+  routingSource?: 'user' | 'bot-self' | 'fallback' | 'escalation'
   launchSession?: () => Promise<void>
   waitAndStop: () => Promise<{
     status: 'completed' | 'failed' | 'timeout'
@@ -77,7 +77,7 @@ export async function runDirectHttpSubrun(args: {
   contextBlock: string | null
   sessionId: string
   timeoutMs: number
-  routingSource?: 'user' | 'bot-self' | 'fallback'
+  routingSource?: 'user' | 'bot-self' | 'fallback' | 'escalation'
 }): Promise<{ status: 'completed' | 'failed' | 'timeout'; summary: string; modifiedFiles: [] }> {
   const { runtime, input, decision, contextBlock, sessionId, timeoutMs } = args
   const safeCwd = input.cwd?.trim()

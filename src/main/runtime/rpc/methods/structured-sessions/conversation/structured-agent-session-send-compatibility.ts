@@ -63,9 +63,9 @@ export async function sendStructuredAgentSessionForClient(
           sameAgentOnly: true,
           activeAgent,
           activeProviderId,
-          textHint: !routedOptions?.model ? textHint : undefined,
-          hasImages: !routedOptions?.model ? hasImages : false,
-          hasPdf: !routedOptions?.model ? hasPdf : false
+          textHint: actsForOwner && !routedOptions?.model ? textHint : undefined,
+          hasImages: actsForOwner && !routedOptions?.model ? hasImages : false,
+          hasPdf: actsForOwner && !routedOptions?.model ? hasPdf : false
         })
       } catch (err) {
         if (err instanceof PelagoPolicyRouteBlockedError) {

@@ -74,7 +74,7 @@ export function ZtcEventTypesField({
           }}
           placeholder={t(
             'ztc.events.editor.customTopicPlaceholder',
-            'Custom topic or wildcard (e.g. deploy.*)'
+            'Custom topic or wildcard (e.g. local.webhook.deploy or local.webhook.*)'
           )}
         />
         <Button

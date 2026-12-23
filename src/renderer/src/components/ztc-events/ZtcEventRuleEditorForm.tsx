@@ -1,16 +1,23 @@
 // Inner form body for ZtcEventRuleEditorDialog with dirty-tracking & preset overwrite guard.
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, Loader2, Plus, RefreshCw } from 'lucide-react'
 import { usePelagoUnsavedConfirm } from '@/components/settings/bots/ztc-shared/use-pelago-unsaved-confirm'
 import { Button } from '@/components/ui/button'
 import { DialogFooter } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { useTranslate } from '@/i18n/use-translate'
+import { ownBotHost } from '@/lib/bot-hosts'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { Automation } from '../../../../shared/automations/automation-definition'
 import type { Bot } from '../../../../shared/bot-types'
+import type { PelagoPipelineDefinition } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 import type { ZtcCardRecord } from '../../../../shared/ztc-cards/ztc-card-types'
-import type { ZtcEventRoute, ZtcEventRule } from '../../../../shared/ztc-events/ztc-event-types'
+import {
+  normalizeBareTopicToTrustedLocalWebhook,
+  type ZtcEventRoute,
+  type ZtcEventRule
+} from '../../../../shared/ztc-events/ztc-event-types'
+import { listPelagoPipelines } from '../pelago-pipelines/pelago-pipelines-client'
 import { ZtcEventGovernanceSection } from './ZtcEventGovernanceSection'
 import { ZtcEventRouteEditor } from './ZtcEventRouteEditor'
 import {
@@ -19,6 +26,11 @@ import {
   createInitialRuleDraft,
   type ZtcRuleDraft
 } from './ZtcEventRulePresets'
+import {
+  applyTrustedOptInToToolRoutes,
+  summarizeEventFormPipelineTrust,
+  ZtcEventRuleTrustAlertBar
+} from './ZtcEventRuleTrustAlertBar'
 import { ZtcEventTypesField } from './ZtcEventTypesField'
 import { upsertZtcEventRule, type ZtcEventsRpcTarget } from './ztc-events-client'
 
@@ -28,6 +40,8 @@ export function ZtcEventRuleEditorForm({
   bots,
   cards,
   automations,
+  pipelines: providedPipelines,
+  pipelinesLoaded: providedPipelinesLoaded,
   depsError,
   onRetryDeps,
   target,
@@ -43,6 +57,8 @@ export function ZtcEventRuleEditorForm({
   bots: readonly Bot[]
   cards: readonly ZtcCardRecord[]
   automations: readonly Automation[]
+  pipelines?: readonly PelagoPipelineDefinition[]
+  pipelinesLoaded?: boolean
   depsError: string | null
   onRetryDeps: () => void
   target?: ZtcEventsRpcTarget
@@ -73,6 +89,63 @@ export function ZtcEventRuleEditorForm({
   })
   const [customTopic, setCustomTopic] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [fetchedPipelines, setFetchedPipelines] = useState<PelagoPipelineDefinition[]>([])
+  const [fetchedLoaded, setFetchedLoaded] = useState(false)
+  const targetEnvId = target && target.kind === 'environment' ? target.environmentId : null
+  const effectiveTarget = useMemo<ZtcEventsRpcTarget>(
+    () =>
+      targetEnvId ? { kind: 'environment', environmentId: targetEnvId } : ownBotHost().target,
+    [targetEnvId]
+  )
+  const pipelines = providedPipelines ?? fetchedPipelines
+  const pipelinesLoaded = providedPipelinesLoaded ?? fetchedLoaded
+
+  useEffect(() => {
+    if (providedPipelines !== undefined || providedPipelinesLoaded !== undefined) {
+      return
+    }
+    let live = true
+    void listPelagoPipelines(effectiveTarget)
+      .then((res) => {
+        if (live) {
+          setFetchedPipelines(res.pipelines)
+          setFetchedLoaded(true)
+        }
+      })
+      .catch(() => {
+        if (live) {
+          setFetchedPipelines([])
+          setFetchedLoaded(false)
+        }
+      })
+    return () => {
+      live = false
+    }
+  }, [effectiveTarget, providedPipelines, providedPipelinesLoaded])
+
+  const migrateBareTopics = () => {
+    setDraft((prev) => {
+      const migrated = prev.eventTypes.map(normalizeBareTopicToTrustedLocalWebhook)
+      return { ...prev, eventTypes: [...new Set(migrated)] }
+    })
+  }
+
+  const formTrustSummary = useMemo(
+    () => summarizeEventFormPipelineTrust(draft.eventTypes, draft.routes, pipelines),
+    [draft.eventTypes, draft.routes, pipelines]
+  )
+
+  const enableAllMissingTrustedRoutes = () => {
+    setDraft((prev) => ({ ...prev, routes: applyTrustedOptInToToolRoutes(prev.routes, pipelines) }))
+  }
+
+  const migrateAndEnableAllTrustedRoutes = () => {
+    setDraft((prev) => ({
+      ...prev,
+      eventTypes: [...new Set(prev.eventTypes.map(normalizeBareTopicToTrustedLocalWebhook))],
+      routes: applyTrustedOptInToToolRoutes(prev.routes, pipelines)
+    }))
+  }
 
   const currentSnapshot = JSON.stringify({ draft, customTopic: customTopic.trim() })
   const [baselineSnapshot, setBaselineSnapshot] = useState(currentSnapshot)
@@ -290,8 +363,13 @@ export function ZtcEventRuleEditorForm({
             bots={bots}
             cards={cards}
             automations={automations}
+            eventTypes={draft.eventTypes}
+            pipelines={pipelines}
+            pipelinesLoaded={pipelinesLoaded}
+            target={effectiveTarget}
             canRemove={draft.routes.length > 1}
             onChange={(next) => updateRoute(route.id, next)}
+            onMigrateBareTopics={migrateBareTopics}
             onRemove={() =>
               setDraft((p) => ({
                 ...p,
@@ -309,6 +387,12 @@ export function ZtcEventRuleEditorForm({
         maxDepth={draft.maxDepth}
         cooldownMs={draft.cooldownMs}
         onChange={(patch) => setDraft((prev) => ({ ...prev, ...patch }))}
+      />
+
+      <ZtcEventRuleTrustAlertBar
+        summary={formTrustSummary}
+        onEnableAllTrusted={enableAllMissingTrustedRoutes}
+        onMigrateAndEnableAll={migrateAndEnableAllTrustedRoutes}
       />
 
       {error ? (

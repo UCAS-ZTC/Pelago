@@ -158,6 +158,8 @@ export function extractTurnUsageStats(
     }
     if (item.body.role === 'user') {
       inputChars += messageBlockChars(item.body)
+    } else if (item.body.role === 'reasoning') {
+      outputChars += messageBlockChars(item.body)
     } else if (item.body.role === 'assistant') {
       outputChars += messageBlockChars(item.body)
       if (item.body.provider) {

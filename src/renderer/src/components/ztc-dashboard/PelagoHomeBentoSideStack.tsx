@@ -12,7 +12,10 @@ import type { PelagoRoutableTier } from '../../../../shared/ztc-bots/pelago-mode
 import type { PelagoOrgRpcTarget, PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
 import { departmentAccentBarClass, usePelagoOrgTerminology } from '../pelago-org/pelago-org-display'
 import { ACTIVE_DELEGATION_STATUSES } from '../pelago-org/pelago-org-pyramid-metrics'
-import { formatTransparentFinopsHeadline } from '../pelago-org/pelago-finops-display'
+import {
+  formatHonestFinopsSavings,
+  formatTransparentFinopsHeadline
+} from '../pelago-org/pelago-finops-display'
 import {
   computeFinopsTierShares,
   computeNormalizedBarWidths,
@@ -74,10 +77,10 @@ export function PelagoHomeBentoSideStack({
     () => (finops ? formatTransparentFinopsHeadline(finops, t) : null),
     [finops, t]
   )
-  const savingsPct =
-    finops && Number.isFinite(finops.estimatedSavingsPercent) && finops.estimatedSavingsPercent > 0
-      ? Math.round(finops.estimatedSavingsPercent)
-      : 0
+  const savings = useMemo(
+    () => (finops ? formatHonestFinopsSavings(finops, t) : null),
+    [finops, t]
+  )
 
   const tierLabel = (tier: PelagoRoutableTier): string =>
     tier === 'economy'
@@ -228,9 +231,9 @@ export function PelagoHomeBentoSideStack({
             </p>
           ) : hasRealFinops && finops ? (
             <div className="flex flex-col gap-2.5">
-              <div className="flex items-baseline justify-between gap-2">
-                <div className="flex flex-col gap-1">
-                  <div className="flex items-baseline gap-1.5">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <div className="flex min-w-0 flex-col gap-1">
+                  <div className="flex flex-wrap items-baseline gap-1.5">
                     <span className="text-lg font-semibold text-foreground tabular-nums">
                       {headline?.primaryValue ?? '$0.00'}
                     </span>
@@ -248,9 +251,14 @@ export function PelagoHomeBentoSideStack({
                     </div>
                   ) : null}
                 </div>
-                {savingsPct > 0 ? (
-                  <Badge variant="secondary">
-                    {t('ztc.home.bento.savedBadge', '~{{pct}}% saved', { pct: savingsPct })}
+                {savings?.compactBadge ? (
+                  <Badge
+                    variant={savings.kind === 'saved' ? 'secondary' : 'outline'}
+                    className="shrink-0"
+                    title={savings.tooltip ?? undefined}
+                    data-pelago-finops-savings-badge={savings.kind}
+                  >
+                    {savings.compactBadge}
                   </Badge>
                 ) : null}
               </div>

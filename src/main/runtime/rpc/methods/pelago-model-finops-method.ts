@@ -11,6 +11,13 @@ import {
 import { normalizeBotOrg } from '../../../../shared/ztc-bots/pelago-org-tree'
 import { collectDepartmentSubtreeIds } from '../../../bots/pelago-model-routing/pelago-layered-budget'
 import { evaluateBotBudgetStatus } from '../../../bots/pelago-model-routing/pelago-model-budget'
+import { buildPelagoModelCatalog } from '../../../bots/pelago-model-routing/pelago-model-catalog-aggregator'
+import {
+  failClosedFinopsSavings,
+  reconcileHonestFinopsSavings,
+  type HonestSavingsPolicyContext
+} from '../../../bots/pelago-model-routing/pelago-model-finops-honest-savings'
+import { resolveEffectiveModelPolicy } from '../../../../shared/ztc-bots/pelago-model-policy-resolution'
 import { getHostModelLedgerStore } from '../../../bots/pelago-model-routing/pelago-model-ledger-store'
 import { readCompanyModelPolicy } from '../../../bots/pelago-model-routing/pelago-model-registry-store'
 import { resolveEffectiveModelPolicyFromLoaded } from '../../../bots/pelago-model-routing/pelago-model-router-runtime'
@@ -146,12 +153,13 @@ export const PELAGO_MODEL_FINOPS_METHOD = defineMethod({
     const usageScope = isOwner ? params.scope : 'company'
 
     let departmentsUnavailable = false
-    const [company, departments] = await Promise.all([
+    const [company, departments, catalog] = await Promise.all([
       readCompanyModelPolicy(),
       context.runtime.pelagoOrg.listDepartments().catch(() => {
         departmentsUnavailable = true
         return [] as PelagoDepartmentRecord[]
-      })
+      }),
+      buildPelagoModelCatalog(context.runtime, { includeExcluded: false }).catch(() => null)
     ])
     const allBots = context.runtime.bots.enabled() ? context.runtime.bots.list() : []
 
@@ -161,13 +169,27 @@ export const PELAGO_MODEL_FINOPS_METHOD = defineMethod({
       const deptMemberBotIds = deptSubtreeIds
         ? collectSubtreeMemberIds(departments, deptSubtreeIds, allBots)
         : undefined
-      const summary = ledger.summarizeUsage({
+      const rawSummary = ledger.summarizeUsage({
         windowDays: params.windowDays ?? 7,
         ...(scopedBot ? { botId: scopedBot.id } : {}),
         ...(deptId ? { deptId, departments, memberBotIds: deptMemberBotIds } : {}),
         ...(usageScope && usageScope !== 'all' ? { scope: usageScope } : {}),
         ...(allowRecentRoutes ? { includeRecentRoutes: true } : {})
       })
+      const scopedPolicy: HonestSavingsPolicyContext | null = scopedBot
+        ? resolveEffectiveModelPolicyFromLoaded(company, departments, scopedBot, departmentsUnavailable)
+        : deptId
+          ? resolveEffectiveModelPolicy({
+              company,
+              departmentChain: [
+                ...ancestorDepartmentsOf(departments, deptId).map((d) => d.modelPolicy),
+                departments.find((d) => d.deptId === deptId)?.modelPolicy
+              ]
+            })
+          : company
+      const summary = catalog
+        ? reconcileHonestFinopsSavings(rawSummary, catalog.entries, scopedPolicy)
+        : failClosedFinopsSavings(rawSummary)
 
       if (usageScope === 'engineering') {
         return { ...summary, budgetAlerts: [] }

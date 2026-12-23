@@ -81,7 +81,8 @@ export const CORRUPT_MODEL_POLICY_FAIL_CLOSED: PelagoModelPolicy = Object.freeze
       maxTier: 'economy' as const,
       externalMaxTier: 'economy' as const,
       quotaFailover: false,
-      escalateOnFailure: false
+      escalateOnFailure: false,
+      smartCheckpoint: false
     },
     FAIL_CLOSED_LOCK,
     { value: true, enumerable: false }
@@ -171,7 +172,7 @@ function mergeTwoPolicies(
       maxTier: layer.maxTier ?? 'frontier',
       externalMaxTier: layer.externalMaxTier ?? 'balanced',
       quotaFailover: layer.quotaFailover ?? true,
-      escalateOnFailure: layer.escalateOnFailure ?? false,
+      escalateOnFailure: layer.escalateOnFailure ?? true,
       smartCheckpoint: layer.smartCheckpoint ?? true,
       taskRules: { ...DEFAULT_PELAGO_TASK_RULES, ...layer.taskRules },
       ...(layer.budget ? { budget: { ...layer.budget } } : {})
@@ -217,7 +218,7 @@ export const BASE_PELAGO_MODEL_POLICY: EffectivePelagoModelPolicy = {
   maxTier: 'frontier',
   externalMaxTier: 'balanced',
   quotaFailover: true,
-  escalateOnFailure: false,
+  escalateOnFailure: true,
   smartCheckpoint: true,
   taskRules: { ...DEFAULT_PELAGO_TASK_RULES }
 }

@@ -8,11 +8,13 @@ import { useTranslate } from '@/i18n/use-translate'
 import type { Automation } from '../../../../shared/automations/automation-definition'
 import type { Bot } from '../../../../shared/bot-types'
 import { findChiefBot } from '../../../../shared/ztc-bots/pelago-org-tree'
+import type { PelagoPipelineDefinition } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 import type { ZtcCardRecord } from '../../../../shared/ztc-cards/ztc-card-types'
 import type { ZtcEventRouteAction } from '../../../../shared/ztc-events/ztc-event-types'
 import { ZtcEventNotifyImActionFields } from './ZtcEventNotifyImActionFields'
 import { ZtcEventRunCommandActionFields } from './ZtcEventRunCommandActionFields'
 import { ZtcEventRunPipelineActionFields } from './ZtcEventRunPipelineActionFields'
+import type { ZtcEventsRpcTarget } from './ztc-events-client'
 
 const TEMPLATE_VAR_CHIPS = [
   '{{result.status}}', '{{result.score}}', '{{result.summary}}', '{{result.outputPreview}}',
@@ -73,13 +75,23 @@ export function ZtcEventRouteActionFields({
   bots,
   cards,
   automations,
-  onChange
+  eventTypes,
+  pipelines,
+  pipelinesLoaded,
+  target,
+  onChange,
+  onMigrateBareTopics
 }: {
   action: ZtcEventRouteAction
   bots: readonly Bot[]
   cards: readonly ZtcCardRecord[]
   automations: readonly Automation[]
+  eventTypes?: readonly string[]
+  pipelines?: readonly PelagoPipelineDefinition[]
+  pipelinesLoaded?: boolean
+  target?: ZtcEventsRpcTarget
   onChange: (next: ZtcEventRouteAction) => void
+  onMigrateBareTopics?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
 
@@ -289,7 +301,17 @@ export function ZtcEventRouteActionFields({
     return <ZtcEventNotifyImActionFields action={action} onChange={onChange} />
   }
   if (action.kind === 'run_pipeline') {
-    return <ZtcEventRunPipelineActionFields action={action} onChange={onChange} />
+    return (
+      <ZtcEventRunPipelineActionFields
+        action={action}
+        eventTypes={eventTypes}
+        pipelines={pipelines}
+        pipelinesLoaded={pipelinesLoaded}
+        target={target}
+        onChange={onChange}
+        onMigrateBareTopics={onMigrateBareTopics}
+      />
+    )
   }
   const chainedPlaceholder = t('ztc.events.editor.route.chainedEventPlaceholder', 'Chained eventType')
   return <Input density="compact" aria-label={chainedPlaceholder} value={action.eventType} onChange={(e) => onChange({ ...action, eventType: e.target.value })} placeholder={chainedPlaceholder} />

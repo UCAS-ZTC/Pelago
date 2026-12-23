@@ -4,6 +4,10 @@ import type {
   ModelFabricProtocol,
   ModelFabricSelectionRef
 } from '../../shared/model-fabric/model-fabric-identifiers'
+import {
+  countBilingualChars,
+  estimateBilingualTokensFromCounts
+} from '../../shared/ztc-bots/pelago-model-policy-hints'
 import type { PelagoRoutableTier } from '../../shared/ztc-bots/pelago-model-registry-schema'
 import { redactSecretsFromText } from './model-fabric-auth-headers'
 import type { CacheAffinityCoordinator } from './model-fabric-cache-affinity'
@@ -13,7 +17,7 @@ import type {
   GatewayGrantTarget,
   ResolvedGrantPlan
 } from './model-fabric-gateway-target-resolution'
-import { isJsonRecord } from './model-fabric-ir-types'
+import { hasAnyIrUsage, isJsonRecord, type ModelFabricIrUsage } from './model-fabric-ir-types'
 import type { KeyCooldownTracker } from './model-fabric-key-cooldown'
 import type { KeyHealthTracker } from './model-fabric-key-health'
 import type { UpstreamFetchFn } from './model-fabric-pinned-fetch'
@@ -180,4 +184,49 @@ export function guardUnstartedAsyncGenerator<T>(
     }
   }
   return { events, clearPreStartAbort }
+}
+
+/** O(1) bilingual output accumulator that synthesizes honest estimated usage on mid-stream abort/stall. */
+export function createStreamUsageFallbackTracker(approxInputTokens: number) {
+  let cjkChars = 0
+  let otherChars = 0
+  let sawAnyEvent = false
+  return {
+    observeDelta(delta: string | undefined) {
+      sawAnyEvent = true
+      if (!delta) {
+        return
+      }
+      const { cjk, other } = countBilingualChars(delta)
+      cjkChars += cjk
+      otherChars += other
+    },
+    markEventSeen() {
+      sawAnyEvent = true
+    },
+    settle(accUsage: ModelFabricIrUsage): { usage: ModelFabricIrUsage; estimated: boolean } | null {
+      const fallbackOut = estimateBilingualTokensFromCounts(cjkChars, otherChars)
+      if (hasAnyIrUsage(accUsage)) {
+        if (accUsage.outputTokens > 0 || fallbackOut === 0) {
+          return { usage: { ...accUsage }, estimated: false }
+        }
+        return { usage: { ...accUsage, outputTokens: fallbackOut }, estimated: true }
+      }
+      const safeInput = Number.isFinite(approxInputTokens) && approxInputTokens > 0
+        ? Math.round(approxInputTokens)
+        : 0
+      if (fallbackOut > 0 || (sawAnyEvent && safeInput > 0)) {
+        return {
+          usage: {
+            inputTokens: safeInput,
+            outputTokens: fallbackOut,
+            cacheReadTokens: 0,
+            cacheCreationTokens: 0
+          },
+          estimated: true
+        }
+      }
+      return null
+    }
+  }
 }

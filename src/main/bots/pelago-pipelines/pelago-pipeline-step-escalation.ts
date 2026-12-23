@@ -1,5 +1,6 @@
 // Pure & runtime tier/taskKind/escalation helpers shared by SOP pipeline direct_http and delegation step drivers.
 import type { Bot } from '../../../shared/bot-types'
+import { inferLocalTaskHint } from '../../../shared/ztc-bots/pelago-model-policy-hints'
 import {
   clampTier,
   compareRoutableTiers,
@@ -31,16 +32,31 @@ export function resolvePipelineStepTierAndTaskKind(args: {
 }): {
   taskKind: PelagoTaskKind
   effectiveTier?: PelagoRoutableTier
+  tierSource?: 'explicit' | 'heuristic' | 'escalated'
   escalatedFromTier?: PelagoRoutableTier
 } {
+  const promptHint =
+    !args.requestedTier && args.policy.routingMode !== 'fixed' && args.node.promptTemplate
+      ? inferLocalTaskHint({ text: args.node.promptTemplate })
+      : null
   const isCodingStep =
     args.node.specialty === 'coding' ||
     args.node.specialty === 'debugging' ||
+    promptHint?.specialty === 'coding' ||
+    promptHint?.specialty === 'debugging' ||
     Boolean(args.workspace?.isGitWorktree)
   const taskKind: PelagoTaskKind = isCodingStep ? 'delegation_code' : 'delegation_general'
-  let effectiveTier = args.requestedTier
-    ? clampTier(args.requestedTier, args.policyCeiling)
-    : undefined
+  const heuristicTier =
+    !args.requestedTier && promptHint?.tierSource === 'heuristic'
+      ? promptHint.inferredTier
+      : undefined
+  const rawTier = args.requestedTier ?? heuristicTier
+  let effectiveTier = rawTier ? clampTier(rawTier, args.policyCeiling) : undefined
+  let tierSource: 'explicit' | 'heuristic' | 'escalated' | undefined = args.requestedTier
+    ? 'explicit'
+    : heuristicTier
+      ? 'heuristic'
+      : undefined
   let escalatedFromTier: PelagoRoutableTier | undefined
 
   const loopIter =
@@ -75,9 +91,10 @@ export function resolvePipelineStepTierAndTaskKind(args: {
     if (bumped && compareRoutableTiers(bumped, args.policyCeiling) <= 0) {
       escalatedFromTier = baseTier
       effectiveTier = bumped
+      tierSource = 'escalated'
     }
   }
-  return { taskKind, effectiveTier, escalatedFromTier }
+  return { taskKind, effectiveTier, tierSource, escalatedFromTier }
 }
 
 export async function tryEscalateDirectPipelineStep(args: {

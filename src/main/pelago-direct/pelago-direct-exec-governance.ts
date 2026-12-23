@@ -18,6 +18,8 @@ import {
   mergeGovernanceSecrets,
   resolveActiveGovernanceDelegationId,
   resolveGovernanceActorInfo,
+  scrubGovernanceAuditValue,
+  verifyGitCommitCwdMatchesWorktree,
   type PelagoDirectExecutionGovernanceBridge
 } from './pelago-direct-exec-governance-helpers'
 import { collectActiveModelFabricVaultSecrets } from './pelago-direct-model-catalog'
@@ -188,14 +190,15 @@ export function createPelagoDirectExecutionGovernanceBridge(
     },
 
     capturePreGitCommit: async ({ command, worktreeId, cwd }) => {
-      const trimmedCwd = cwd?.trim() ?? ''
-      if (trimmedCwd && trimmedCwd !== '.' && trimmedCwd !== './') {
-        return null
-      }
       if (!worktreeId || !isGitCommitShellCommand(command)) {
         return null
       }
-      return capturePreGitCommitAnchor(runtime, worktreeId).catch(() => null)
+      const anchor = await capturePreGitCommitAnchor(runtime, worktreeId).catch(() => null)
+      if (!anchor) {
+        return null
+      }
+      const cwdOk = await verifyGitCommitCwdMatchesWorktree(anchor.worktreePath, cwd)
+      return cwdOk ? anchor : null
     },
 
     recordGitCommitAudit: async (input) => {
@@ -248,7 +251,7 @@ export function createPelagoDirectExecutionGovernanceBridge(
         const prefix = input.approvedProposalId ? `[Approved ${input.approvedProposalId}] ` : ''
         const safeDetails: Record<string, unknown> = { irreversible: true }
         for (const [k, v] of Object.entries(input.details)) {
-          safeDetails[k] = typeof v === 'string' ? scrubDirectToolText(v, secrets).slice(0, 600) : v
+          safeDetails[k] = scrubGovernanceAuditValue(v, secrets, 0)
         }
         await runtime.pelagoOrg.recordAudit({
           actorKind: 'bot',

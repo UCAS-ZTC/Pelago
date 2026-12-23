@@ -145,7 +145,7 @@ export async function proxyAuthenticatedGatewayRequest(params: {
   const secrets = plan.allSecrets
   const contentType = (upRes.headers.get('content-type') ?? '').toLowerCase()
   const isSse = contentType.includes('text/event-stream')
-  const { onCacheSignal, onUsageSnapshot, finishSuccess, flushPartialUsage } =
+  const { onCacheSignal, onUsageSnapshot, onStreamBytes, finishSuccess, flushPartialUsage } =
     createGatewayUsageFinisher({
       routeKind: route.kind,
       providerId: provider.id,
@@ -190,7 +190,10 @@ export async function proxyAuthenticatedGatewayRequest(params: {
         const usage = await tapPassThroughSseUsage(
           upRes.body,
           provider.protocol,
-          (chunk) => writeGatewayChunk(res, chunk),
+          (chunk) => {
+            onStreamBytes(chunk.byteLength)
+            return writeGatewayChunk(res, chunk)
+          },
           { signal: params.signal, stallMs: params.stallMs, onCacheSignal, onUsageSnapshot }
         )
         finishSuccess(usage)
@@ -227,7 +230,10 @@ export async function proxyAuthenticatedGatewayRequest(params: {
         incomingProtocol: route.protocol,
         upstreamProtocol: provider.protocol,
         body: upRes.body,
-        writeText: (txt) => writeGatewayChunk(res, txt),
+        writeText: (txt) => {
+          onStreamBytes(Buffer.byteLength(txt, 'utf8'))
+          return writeGatewayChunk(res, txt)
+        },
         model: modelId,
         signal: params.signal,
         stallMs: params.stallMs,

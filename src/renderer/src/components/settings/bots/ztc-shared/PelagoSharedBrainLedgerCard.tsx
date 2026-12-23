@@ -2,7 +2,10 @@
 import { ArrowRight, Coins, SlidersHorizontal } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { formatTransparentFinopsHeadline } from '@/components/pelago-org/pelago-finops-display'
+import {
+  formatHonestFinopsSavings,
+  formatTransparentFinopsHeadline
+} from '@/components/pelago-org/pelago-finops-display'
 import {
   FINOPS_TIER_FILL,
   type FinopsPreviewError,
@@ -27,7 +30,6 @@ export function PelagoSharedBrainLedgerCard({
   finops,
   tierShares,
   barSegments,
-  savingsPct,
   onOpenModels
 }: {
   embedded?: boolean
@@ -38,12 +40,13 @@ export function PelagoSharedBrainLedgerCard({
   finops: PelagoModelFinopsSummary | null
   tierShares: readonly FinopsTierShare[]
   barSegments: readonly { share: FinopsTierShare; widthPct: number }[]
-  savingsPct: number
   onOpenModels: () => void
 }): React.JSX.Element {
   const t = useTranslate()
   const hasTiers = Boolean(tiers && tiers.length > 0)
   const headline = finops ? formatTransparentFinopsHeadline(finops, t) : null
+  const savings = finops ? formatHonestFinopsSavings(finops, t) : null
+  const savingsLabel = savings?.compactBadge ?? null
 
   return (
     <section
@@ -97,16 +100,24 @@ export function PelagoSharedBrainLedgerCard({
 
       <div className="space-y-2 rounded-lg border border-border/65 bg-muted/20 p-2.5 pelago-inset-well">
         {hasTiers ? (
-          <div className="flex items-center justify-between gap-2 text-3xs font-medium text-muted-foreground">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-3xs font-medium text-muted-foreground">
             <span className="flex min-w-0 items-center gap-1">
               <Coins className="size-3 shrink-0 text-ztc-chart-3" aria-hidden />
               <span className="truncate">
                 {t('pelago.shared.rail.ledgerTitle', '7-day Routing Ledger')}
               </span>
             </span>
-            {savingsPct > 0 ? (
-              <span className="shrink-0 font-medium text-primary tabular-nums">
-                {t('ztc.home.bento.savedBadge', '~{{pct}}% saved', { pct: savingsPct })}
+            {savingsLabel ? (
+              <span
+                className={
+                  savings?.kind === 'single_model'
+                    ? 'shrink-0 font-normal text-muted-foreground'
+                    : 'shrink-0 font-medium text-primary tabular-nums'
+                }
+                title={savings?.tooltip ?? undefined}
+                data-pelago-finops-savings-badge={savings?.kind ?? 'saved'}
+              >
+                {savingsLabel}
               </span>
             ) : null}
           </div>
@@ -182,9 +193,17 @@ export function PelagoSharedBrainLedgerCard({
                 ))}
               </div>
             ) : null}
-            {!hasTiers && savingsPct > 0 ? (
-              <div className="text-3xs font-medium text-primary tabular-nums">
-                {t('ztc.home.bento.savedBadge', '~{{pct}}% saved', { pct: savingsPct })}
+            {!hasTiers && savingsLabel ? (
+              <div
+                className={
+                  savings?.kind === 'single_model'
+                    ? 'text-3xs text-muted-foreground'
+                    : 'text-3xs font-medium text-primary tabular-nums'
+                }
+                title={savings?.tooltip ?? undefined}
+                data-pelago-finops-savings-badge={savings?.kind ?? 'saved'}
+              >
+                {savingsLabel}
               </div>
             ) : null}
           </div>

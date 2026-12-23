@@ -5,12 +5,9 @@ import type { ModelFabricSelection } from '../../../shared/model-fabric/model-fa
 import { inferLocalTaskHint } from '../../../shared/ztc-bots/pelago-model-policy-hints'
 import {
   clampTier,
-  compareRoutableTiers,
   isFailClosedLocked,
-  stepUpTier,
   type EffectivePelagoModelPolicy
 } from '../../../shared/ztc-bots/pelago-model-policy-resolution'
-import { formatModelRegistryKey } from '../../../shared/ztc-bots/pelago-model-registry-defaults'
 import type {
   PelagoModelSpecialty,
   PelagoRoutableTier,
@@ -24,7 +21,8 @@ import {
   loadEffectiveModelPolicyForBot,
   resolveBotModelRouteRuntime
 } from './pelago-model-router-runtime'
-import { isRateLimitFailureText } from './pelago-turn-usage-stats'
+
+export { isNonEscalatableErrorText, resolveAutoEscalationRoute } from './pelago-auto-escalation'
 
 export class PelagoPolicyRouteBlockedError extends Error {
   constructor(message: string) {
@@ -36,6 +34,8 @@ export class PelagoPolicyRouteBlockedError extends Error {
 export type PelagoTaskRouteRequest = {
   taskKind: PelagoTaskKind
   tier?: PelagoRoutableTier
+  /** Optional heuristic complexity tier (respects `routingMode === 'fixed'` and explicit rules). */
+  inferredTier?: PelagoRoutableTier
   specialty?: PelagoModelSpecialty
   actsForOwner: boolean
   /** True ONLY for direct human owner-authored messages where `/tier <tier>` is trusted. */
@@ -137,7 +137,7 @@ export async function resolveTaskRouteForBot(
   const budgetHardLocked = budgetStatus.hardLocked || failClosed
 
   const localHint =
-    req.textHint || req.hasImages || req.hasPdf
+    req.actsForOwner && (req.textHint || req.hasImages || req.hasPdf)
       ? inferLocalTaskHint({
           text: req.textHint ?? '',
           hasImages: req.hasImages,
@@ -145,9 +145,16 @@ export async function resolveTaskRouteForBot(
         })
       : null
   const trustedSlashTier =
-    req.actsForOwner && req.allowSlashTier === true ? localHint?.tier : undefined
+    req.actsForOwner && req.allowSlashTier === true && localHint?.tierSource === 'slash'
+      ? localHint.tier
+      : undefined
+  const heuristicTier = req.actsForOwner
+    ? (req.inferredTier ?? (localHint?.tierSource === 'heuristic' ? localHint.inferredTier : undefined))
+    : undefined
   const taskRule = effective.taskRules[req.taskKind]
   const explicitTier = req.tier ?? trustedSlashTier
+  const routedTier =
+    explicitTier ?? (!taskRule || req.taskKind === 'delegation_general' ? heuristicTier : undefined)
   const explicitSpecialty = req.specialty ?? localHint?.specialty
   const ceiling = req.actsForOwner
     ? effective.maxTier
@@ -156,15 +163,15 @@ export async function resolveTaskRouteForBot(
   const mustEnforceClamp = budgetHardLocked || needsExternalClamp
   const targetAgent = req.activeAgent ?? bot.agent
 
-  // Fixed routing mode only moves when budget hard-lock or external ceiling requires clamping.
-  if (effective.routingMode === 'fixed' && !mustEnforceClamp && !req.tier) {
+  // Fixed routing mode only moves when budget hard-lock, external ceiling, or explicit tier demands it.
+  if (effective.routingMode === 'fixed' && !mustEnforceClamp && !explicitTier) {
     return null
   }
   // Sticky default chats (e.g. normal direct_chat) stay on current session model unless a rule/hint/clamp fires.
   if (
     req.stickyDefault &&
     !mustEnforceClamp &&
-    !explicitTier &&
+    !routedTier &&
     !explicitSpecialty &&
     !taskRule
   ) {
@@ -176,7 +183,7 @@ export async function resolveTaskRouteForBot(
   try {
     route = await resolveBotModelRouteRuntime(runtime, bot, {
       taskKind: req.taskKind,
-      ...(explicitTier ? { tier: explicitTier } : {}),
+      ...(routedTier ? { tier: routedTier } : {}),
       ...(explicitSpecialty ? { specialty: explicitSpecialty } : {}),
       ...(req.sameAgentOnly ? { agent: targetAgent } : {}),
       requiresTools: req.requiresTools !== false,
@@ -238,7 +245,7 @@ export async function resolveTaskRouteForBot(
     `task=${req.taskKind}`,
     `tier=${decision.tier}`,
     ...(explicitSpecialty ? [`specialty=${explicitSpecialty}`] : []),
-    ...(trustedSlashTier && localHint?.reason ? [localHint.reason] : []),
+    ...((trustedSlashTier || heuristicTier) && localHint?.reason ? [localHint.reason] : []),
     ...(budgetHardLocked ? ['budget-hard-cap'] : []),
     ...(decision.cappedByExternal ? ['external-ceiling'] : [])
   ]
@@ -256,127 +263,6 @@ export async function resolveTaskRouteForBot(
       routingSource,
       taskKind: req.taskKind,
       routingReason: reasonParts.join(' · ')
-    }
-  }
-}
-
-export function isNonEscalatableErrorText(errorText: string | null | undefined): boolean {
-  if (!errorText) {
-    return false
-  }
-  if (isRateLimitFailureText(errorText)) {
-    return true
-  }
-  return /\b(?:abort(?:ed)?|cancel(?:ed|led)?|interrupted|supersed(?:ed)?|budget(?:\s+hard\s+cap)?|cost\s+cap|spend\s+cap|maxTotalCostUsd|policy\s+ceiling|paused|permission\s+denied|unauthorized|forbidden|invalid\s+api\s+key|authentication\s+failed|payment\s+required)\b|\b(?:http|status|code|error)\s*[:=]?\s*(?:401|402|403|429)\b/i.test(
-    errorText
-  )
-}
-
-/**
- * Shared fail-closed auto-escalation resolver for delegations and SOP pipelines.
- * Enforces: routingMode != fixed, escalateOnFailure == true, !failClosed, !budgetHardLocked,
- * max 1 escalation, 429 left to quotaFailover, stepUpTier <= ceiling, and excludeKeys on failed model.
- */
-export async function resolveAutoEscalationRoute(
-  runtime: OrcaRuntimeService,
-  bot: Bot,
-  req: {
-    taskKind: PelagoTaskKind
-    currentTier: PelagoRoutableTier
-    escalationCount: number
-    actsForOwner: boolean
-    errorText?: string | null
-    specialty?: PelagoModelSpecialty
-    requiresTools?: boolean
-    allowHttpDirect?: boolean
-    failedAgent?: BotAgent
-    failedProviderId?: string
-    failedModel?: string
-    remainingBudgetOk?: boolean
-  }
-): Promise<ResolvedTaskRoute | null> {
-  if (req.escalationCount >= 1 || req.remainingBudgetOk === false || bot.paused) {
-    return null
-  }
-  if (isNonEscalatableErrorText(req.errorText)) {
-    return null
-  }
-  const loaded = await loadEffectiveModelPolicyForBot(runtime, bot).catch(() => null)
-  if (!loaded) {
-    return null
-  }
-  const { effective, company, departments, departmentsUnavailable } = loaded
-  if (
-    effective.routingMode === 'fixed' ||
-    !effective.escalateOnFailure ||
-    isFailClosedLocked(effective)
-  ) {
-    return null
-  }
-  // Leave rate-limit / quota failures to sideways same-tier quotaFailover when enabled.
-  if (isRateLimitFailureText(req.errorText)) {
-    return null
-  }
-  const budgetHardLocked = evaluateLayeredBotBudgetStatus({
-    bot,
-    companyPolicy: company,
-    departments,
-    departmentsUnavailable,
-    allBots: runtime.bots.list(),
-    effectiveBudget: effective.budget
-  }).hardLocked
-  if (budgetHardLocked) {
-    return null
-  }
-  const ceiling = req.actsForOwner
-    ? effective.maxTier
-    : clampTier(effective.externalMaxTier, effective.maxTier)
-  const nextTier = stepUpTier(req.currentTier)
-  if (!nextTier || compareRoutableTiers(nextTier, ceiling) > 0) {
-    return null
-  }
-
-  const excludeKeys = new Set<string>()
-  if (req.failedAgent && req.failedModel) {
-    excludeKeys.add(
-      formatModelRegistryKey(req.failedAgent, req.failedModel, req.failedProviderId)
-    )
-  }
-  const route = await resolveBotModelRouteRuntime(runtime, bot, {
-    taskKind: req.taskKind,
-    tier: nextTier,
-    ...(req.specialty ? { specialty: req.specialty } : {}),
-    requiresTools: req.requiresTools !== false,
-    allowHttpDirect:
-      req.allowHttpDirect ?? (bot.agent === 'pelago-direct' || Boolean(bot.modelFabric)),
-    actsForOwner: req.actsForOwner,
-    budgetHardLocked: false,
-    excludeKeys
-  }).catch(() => null)
-  if (!route) {
-    return null
-  }
-  const { decision } = route
-  // Require strict upward tier step — never label same-tier or lower-tier fallbacks as escalations.
-  if (compareRoutableTiers(decision.tier, req.currentTier) <= 0) {
-    return null
-  }
-  const { routedBot, modelFabric, turnModelId } = buildRoutedBotClone(bot, decision, false)
-  return {
-    applied: true,
-    taskKind: req.taskKind,
-    effective,
-    budgetHardLocked: false,
-    decision,
-    routedBot,
-    modelFabric,
-    turnModelId,
-    routingHint: {
-      tier: decision.tier,
-      routingSource: 'escalation',
-      taskKind: req.taskKind,
-      escalatedFromTier: req.currentTier,
-      routingReason: `Auto-escalated ${req.currentTier} -> ${decision.tier} after failure`
     }
   }
 }

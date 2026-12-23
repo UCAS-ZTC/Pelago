@@ -44,6 +44,7 @@ export async function executeDelegationPipelineStep(args: {
   routingMode: PelagoRoutingMode
   escalatedFromTier?: PelagoRoutableTier
   effectiveTier?: PelagoRoutableTier
+  tierSource?: 'explicit' | 'heuristic' | 'escalated'
   effectiveModelSpec?: string
   hasInteractiveOwnerAuthority: boolean
   isUntrustedEventRun: boolean
@@ -100,6 +101,7 @@ export async function executeDelegationPipelineStep(args: {
     routingMode: args.routingMode,
     escalatedFromTier: args.escalatedFromTier,
     effectiveTier: args.effectiveTier,
+    tierSource: args.tierSource,
     effectiveModelSpec: args.effectiveModelSpec,
     hasInteractiveOwnerAuthority
   })

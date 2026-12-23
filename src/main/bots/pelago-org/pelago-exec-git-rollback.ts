@@ -5,7 +5,7 @@ import type {
   PelagoExecGitBeforeSnapshot,
   PelagoRollbackDetail
 } from '../../../shared/ztc-bots/pelago-governance-contract'
-import { tokenizeStrictSingleCommand } from '../../pelago-direct/pelago-direct-command-tokenizer'
+import { isSafeLocalGitCommitCommand } from '../../pelago-direct/pelago-direct-git-commit-command'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { InvalidArgumentError } from '../../runtime/rpc/core'
 import {
@@ -46,39 +46,11 @@ function normalizeWorktreeId(raw: string | null | undefined): string | null {
 }
 
 /**
- * True ONLY for safe single local commit commands (`git commit -m <msg>` / `--message=<msg>`).
+ * True ONLY for safe local-branch commit commands (`git commit <safe-flags>` or `git add <safe> && git commit <safe>`).
  * Explicitly excludes `--amend`, `-F`/`--file`, `-C`, `--reuse-message`, `--no-verify` (treated as irreversible `exec.shell`).
  */
 export function isGitCommitShellCommand(command: string): boolean {
-  const tokens = tokenizeStrictSingleCommand(command)
-  if (!tokens || tokens.length < 3) {
-    return false
-  }
-  const head = tokens[0]?.text.toLowerCase()
-  if (head !== 'git' && head !== 'git.exe') {
-    return false
-  }
-  if (tokens[1]?.text !== 'commit') {
-    return false
-  }
-  let hasMessage = false
-  for (let i = 2; i < tokens.length; i += 1) {
-    const tok = tokens[i]!.text
-    if (tok === '-m' || tok === '--message') {
-      if (i + 1 >= tokens.length || !tokens[i + 1]!.text.trim()) {
-        return false
-      }
-      hasMessage = true
-      i += 1
-      continue
-    }
-    if (tok.startsWith('--message=') && tok.length > '--message='.length) {
-      hasMessage = true
-      continue
-    }
-    return false
-  }
-  return hasMessage
+  return isSafeLocalGitCommitCommand(command)
 }
 
 /** Captures pre-commit branch and HEAD OID for a managed non-main worktree before executing `git commit`. */

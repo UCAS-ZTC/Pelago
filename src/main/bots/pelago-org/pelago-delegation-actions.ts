@@ -7,9 +7,9 @@ import type {
 import { effectiveBotAuthority } from '../../../shared/ztc-bots/pelago-org-authority'
 import { isOrgAncestor, resolveEscalationTargetBot } from '../../../shared/ztc-bots/pelago-org-tree'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
-import { BOT_ORCA_CLI } from '../bot-preamble'
-import { buildPelagoEscalationPrompt, buildPelagoReworkPrompt } from './pelago-delegation-prompts'
+import { buildPelagoEscalationPrompt } from './pelago-delegation-prompts'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
+import { deliverPelagoReworkTurn } from './pelago-delegation-turn-helpers'
 import {
   RECOVERABLE_DELEGATION_STATUSES,
   abortBatchSiblingsOnFailFast,
@@ -266,34 +266,18 @@ export async function actOnPelagoDelegation(
     REJECTABLE_STATUSES
   )
   if (!rejected) { throw new Error(`Delegation ${record.delegationId} state changed concurrently.`) }
-  const defaultReworkHint =
-    assignee.agent === 'pelago-direct'
-      ? 'Please revise and resubmit via the native `delegation_report` tool.'
-      : `Please revise and resubmit via \`${BOT_ORCA_CLI} bot report\`.`
-  let deliveryError: unknown = null
-  try {
-    const prompt = buildPelagoReworkPrompt(record.delegationId, nextRevision, record.maxRevisions, input.feedback ?? defaultReworkHint)
-    const deliveredSessionId = await deps.sendToBotSession(
-      assignee,
-      record.assigneeSessionId,
-      prompt,
-      {
-        taskKind: record.routing?.taskKind ?? 'delegation_general',
-        ...(record.routing?.tier ? { tier: record.routing.tier } : {})
-      }
-    )
-    if (deliveredSessionId && deliveredSessionId !== rejected.assigneeSessionId) {
-      rejected = (await store.updateDelegation(rejected.delegationId, { assigneeSessionId: deliveredSessionId, lastActivityAt: now }, now)) ?? rejected
-    }
-  } catch (error) {
-    deliveryError = error
-    const errText = error instanceof Error ? error.message.slice(0, 600) : String(error).slice(0, 600)
-    rejected = (await store.updateDelegation(
-      rejected.delegationId,
-      { status: 'failed', lastError: `Failed to deliver rework prompt: ${errText}`, settledAt: now, lastActivityAt: now },
-      now
-    )) ?? rejected
-  }
+  const outcome = await deliverPelagoReworkTurn({
+    deps,
+    assignee,
+    record,
+    rejected,
+    callerBot: input.callerBot,
+    feedback: input.feedback,
+    nextRevision,
+    now
+  })
+  rejected = outcome.rejected
+  const { deliveryError } = outcome
   deps.notifyChanged()
   await deps.syncDelegationBriefingCard?.(rejected).catch(() => undefined)
   await deps.emitEvent({

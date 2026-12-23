@@ -7,9 +7,11 @@ import { useBots } from '@/lib/bot-catalog'
 import { ownBotHost } from '@/lib/bot-hosts'
 import type { Automation } from '../../../../shared/automations/automation-definition'
 import type { Bot } from '../../../../shared/bot-types'
+import type { PelagoPipelineDefinition } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 import type { ZtcCardRecord } from '../../../../shared/ztc-cards/ztc-card-types'
 import type { ZtcEventRule } from '../../../../shared/ztc-events/ztc-event-types'
 import { listAutomationsForTarget } from '../automations/hosts/automation-host-client'
+import { listPelagoPipelines } from '../pelago-pipelines/pelago-pipelines-client'
 import { listZtcCards } from '../ztc-dashboard/ztc-cards-client'
 import { ZtcEventRuleEditorForm } from './ZtcEventRuleEditorForm'
 import type { ZtcRuleDraft } from './ZtcEventRulePresets'
@@ -38,6 +40,8 @@ export function ZtcEventRuleEditorDialog({
   const bots = hostBots ?? fallbackBots
   const [cards, setCards] = useState<ZtcCardRecord[]>([])
   const [automations, setAutomations] = useState<Automation[]>([])
+  const [pipelines, setPipelines] = useState<PelagoPipelineDefinition[]>([])
+  const [pipelinesLoaded, setPipelinesLoaded] = useState(false)
   const [depsError, setDepsError] = useState<string | null>(null)
   const [depsReloadNonce, setDepsReloadNonce] = useState(0)
   const [saving, setSaving] = useState(false)
@@ -53,8 +57,9 @@ export function ZtcEventRuleEditorDialog({
     const effectiveTarget = target ?? ownBotHost().target
     void Promise.allSettled([
       listZtcCards({}, effectiveTarget).then((res) => res.cards),
-      listAutomationsForTarget(effectiveTarget)
-    ]).then(([cardsRes, autosRes]) => {
+      listAutomationsForTarget(effectiveTarget),
+      listPelagoPipelines(effectiveTarget).then((res) => res.pipelines)
+    ]).then(([cardsRes, autosRes, pipesRes]) => {
       if (!live) {
         return
       }
@@ -68,6 +73,14 @@ export function ZtcEventRuleEditorDialog({
         setAutomations(autosRes.value)
       } else {
         failures.push(t('ztc.events.editor.automationsLoadFailed', 'automations'))
+      }
+      if (pipesRes.status === 'fulfilled') {
+        setPipelines(pipesRes.value)
+        setPipelinesLoaded(true)
+      } else {
+        setPipelines([])
+        setPipelinesLoaded(false)
+        failures.push(t('ztc.events.editor.pipelinesLoadFailed', 'SOP pipelines'))
       }
       if (failures.length > 0) {
         setDepsError(
@@ -150,6 +163,8 @@ export function ZtcEventRuleEditorDialog({
             bots={bots}
             cards={cards}
             automations={automations}
+            pipelines={pipelines}
+            pipelinesLoaded={pipelinesLoaded}
             depsError={depsError}
             onRetryDeps={() => setDepsReloadNonce((n) => n + 1)}
             target={target}

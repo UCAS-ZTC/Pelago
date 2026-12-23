@@ -54,11 +54,11 @@ describe('ZTC Local Webhook snippet formatting, preset matching & route action f
     expect(cmd).toContain(`-d '{"ok":true,"source":"local"}'`)
   })
 
-  it('matches local.webhook, custom, and training topics in the Local Webhook -> Live Card preset', () => {
+  it('aligns Local Webhook -> Live Card preset strictly to trusted local.webhook namespace', () => {
     const presets = buildZtcEventPresets('bot-1', identityT as never)
     const webhookPreset = presets.find((p) => p.label.includes('Local Webhook'))
     expect(webhookPreset).toBeDefined()
-    expect(webhookPreset?.draft.eventTypes).toEqual(['local.webhook', 'custom', 'training'])
+    expect(webhookPreset?.draft.eventTypes).toEqual(['local.webhook', 'local.webhook.*'])
   })
 
   it('falls back to <TOKEN> when token is nullish without crashing', () => {

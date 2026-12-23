@@ -1253,6 +1253,7 @@ import {
 } from '../ztc-bots/pelago-department-schema'
 import {
   PelagoAuditRollbackParams,
+  PelagoAuditRollbackPreviewParams,
   PelagoConfigureBotParams,
   PelagoOrgAssignParams,
   PelagoOrgStateParams,
@@ -1643,6 +1644,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.offer.settle': BotRemoteOfferReceipt,
   'bots.org.assign': PelagoOrgAssignParams,
   'bots.org.audit.rollback': PelagoAuditRollbackParams,
+  'bots.org.audit.rollbackPreview': PelagoAuditRollbackPreviewParams,
   'bots.org.configureBot': PelagoConfigureBotParams,
   'bots.org.departments.assign': PelagoDepartmentAssignParams,
   'bots.org.departments.delete': PelagoDepartmentDeleteParams,

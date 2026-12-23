@@ -4,11 +4,13 @@ import { randomUUID } from 'node:crypto'
 import { formatModelRegistryKey } from '../../../shared/ztc-bots/pelago-model-registry-defaults'
 import {
   clampTier,
+  compareRoutableTiers,
   stepUpTier,
   type EffectivePelagoModelPolicy
 } from '../../../shared/ztc-bots/pelago-model-policy-resolution'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { InvalidArgumentError } from '../../runtime/rpc/core'
+import { isNonEscalatableErrorText } from './pelago-auto-routing'
 import type { ModelRouteResolution } from './pelago-model-router'
 import { resolveBotModelRouteRuntime } from './pelago-model-router-runtime'
 import {
@@ -90,7 +92,13 @@ async function settleSubrunWithOptionalEscalation(args: {
   const escalationPermitted = input.isOwner
     ? (input.escalateOnFailure ?? effective.escalateOnFailure) === true
     : effective.escalateOnFailure === true && input.escalateOnFailure !== false
-  if (done.status === 'failed' && escalationPermitted && !decision.cappedByBudget) {
+  if (
+    done.status === 'failed' &&
+    escalationPermitted &&
+    effective.routingMode !== 'fixed' &&
+    !decision.cappedByBudget &&
+    !isNonEscalatableErrorText(done.summary)
+  ) {
     const nextRaw = stepUpTier(decision.tier)
     const ceiling = input.actsForOwner
       ? effective.maxTier
@@ -114,6 +122,9 @@ async function settleSubrunWithOptionalEscalation(args: {
           actsForOwner: input.actsForOwner,
           ...(excludeKeys ? { excludeKeys } : {})
         })
+        if (compareRoutableTiers(retryRoute.decision.tier, decision.tier) <= 0) {
+          throw new Error('Escalation could not step up above initial tier.')
+        }
         const retrySessionId = randomUUID()
         markTrackedModelSubrunSession(retrySessionId)
         recordChildDepth(retrySessionId, args.depth)
@@ -124,7 +135,7 @@ async function settleSubrunWithOptionalEscalation(args: {
           contextBlock,
           sessionId: retrySessionId,
           timeoutMs: args.timeoutMs,
-          routingSource: 'fallback',
+          routingSource: 'escalation',
           launchSession: () =>
             launchSingleSubrun(runtime, input, retryRoute.decision, contextBlock, retrySessionId),
           waitAndStop: () => waitAndStopChild(runtime, retrySessionId, args.timeoutMs)
@@ -137,7 +148,8 @@ async function settleSubrunWithOptionalEscalation(args: {
           tier: retryRoute.decision.tier,
           inputChars,
           outputChars: retryDone.summary.length,
-          routingSource: 'fallback'
+          isOwner: input.isOwner,
+          routingSource: 'escalation'
         })
         await appendCallerSubrunNotice(
           runtime,

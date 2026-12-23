@@ -8,6 +8,7 @@ import {
   type ModelFabricCacheSignal
 } from './model-fabric-cache-signal'
 import {
+  createStreamUsageFallbackTracker,
   guardUnstartedAsyncGenerator,
   ModelFabricInProcessError,
   parseJsonObjectResponse,
@@ -67,7 +68,8 @@ function recordInProcessAffinityAndUsage(
   opened: OpenedInProcessResponse,
   usage: ModelFabricIrUsage | null,
   cacheAcc: ModelFabricCacheSignal,
-  recordAffinity = true
+  recordAffinity = true,
+  tokensEstimated = false
 ): void {
   const { provider, modelId } = opened.target
   const hasSig = cacheAcc.ephemeral5mTokens > 0 || cacheAcc.ephemeral1hTokens > 0
@@ -95,7 +97,8 @@ function recordInProcessAffinityAndUsage(
     modelId,
     protocol: provider.protocol,
     usage,
-    ...(cacheSignal ? { cacheSignal } : {})
+    ...(cacheSignal ? { cacheSignal } : {}),
+    ...(tokensEstimated ? { tokensEstimated: true, tokenSource: 'char_estimate' as const } : {})
   })
 }
 
@@ -116,8 +119,15 @@ export async function completeIrInProcess(
       provider.id
     )
     const response = parseResponseToIr(provider.protocol, json, modelId)
+    const cacheAcc = emptyCacheSignal()
+    if (provider.protocol === 'anthropic-messages') {
+      mergeCacheSignalMax(cacheAcc, extractAnthropicCacheSignal(json.usage))
+    }
     const isAlive = () => !deps.isClosed() && !opened.controller.signal.aborted
     if (!isAlive()) {
+      if (hasAnyIrUsage(response.usage)) {
+        recordInProcessAffinityAndUsage(deps, meta, opened, response.usage, cacheAcc, false)
+      }
       throw new ModelFabricInProcessError('Model Routing Center request aborted.', 499, provider.id)
     }
     if (opened.sigKey) {
@@ -126,10 +136,6 @@ export async function completeIrInProcess(
           deps.thoughtSignatures.set(opened.sigKey, callId, sig)
         }
       })
-    }
-    const cacheAcc = emptyCacheSignal()
-    if (provider.protocol === 'anthropic-messages') {
-      mergeCacheSignalMax(cacheAcc, extractAnthropicCacheSignal(json.usage))
     }
     if (isAlive()) {
       recordInProcessAffinityAndUsage(deps, meta, opened, response.usage, cacheAcc)
@@ -166,6 +172,7 @@ export async function streamIrInProcess(
   const isSse = contentType.includes('text/event-stream') && opened.response.body !== null
 
   let disposed = false
+  const partialTracker = createStreamUsageFallbackTracker(opened.approxInputTokens)
   let clearPreStartAbort = (): void => undefined
   const isAlive = () => !deps.isClosed() && !opened.controller.signal.aborted
   const dispose = (finishedCleanly: boolean): void => {
@@ -174,14 +181,19 @@ export async function streamIrInProcess(
     }
     disposed = true
     clearPreStartAbort()
+    const settled = partialTracker.settle(accUsage)
     if (finishedCleanly && isAlive()) {
-      recordInProcessAffinityAndUsage(deps, meta, opened, accUsage, cacheAcc, true)
+      recordInProcessAffinityAndUsage(
+        deps, meta, opened, settled ? settled.usage : accUsage, cacheAcc, true, Boolean(settled?.estimated)
+      )
     } else {
       if (!finishedCleanly) {
         void opened.response.body?.cancel().catch(() => undefined)
       }
-      if (hasAnyIrUsage(accUsage)) {
-        recordInProcessAffinityAndUsage(deps, meta, opened, { ...accUsage }, cacheAcc, false)
+      if (settled && hasAnyIrUsage(settled.usage)) {
+        recordInProcessAffinityAndUsage(
+          deps, meta, opened, settled.usage, cacheAcc, false, settled.estimated
+        )
       }
     }
     opened.release()
@@ -231,13 +243,20 @@ export async function streamIrInProcess(
             deps.thoughtSignatures.set(opened.sigKey, callId, ev.thoughtSignature)
           }
         }
+        if (ev.kind === 'block_delta') {
+          if (ev.deltaType !== 'thinking_signature') {
+            partialTracker.observeDelta(ev.text)
+          }
+        } else if (ev.kind !== 'stream_error') {
+          partialTracker.markEventSeen()
+        }
         if (
           (ev.kind === 'stream_start' || ev.kind === 'usage_delta' || ev.kind === 'stream_end') &&
           ev.usage
         ) {
           mergeStreamUsage(accUsage, ev.usage, cumulative)
         }
-        if (ev.kind === 'stream_end') {
+        if (ev.kind === 'stream_end' && ev.stopReason !== 'incomplete') {
           finishedCleanly = true
         }
         yield ev
@@ -257,6 +276,6 @@ export async function streamIrInProcess(
     modelId,
     protocol: provider.protocol,
     events: guarded.events,
-    getUsage: () => ({ ...accUsage })
+    getUsage: () => partialTracker.settle(accUsage)?.usage ?? { ...accUsage }
   }
 }

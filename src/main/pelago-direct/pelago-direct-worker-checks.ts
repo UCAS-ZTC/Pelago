@@ -1,5 +1,6 @@
 // Strict per-tool allowlist for non-destructive local verification & local-branch git commands inside isolated workers.
 import type { GovernedParsedToken } from './pelago-direct-worker-command'
+import { matchSafeGitAddArgs, matchSafeGitCommitArgs } from './pelago-direct-git-commit-command'
 
 const SAFE_NPM_SCRIPTS = new Set([
   'test',
@@ -129,20 +130,10 @@ function matchSafeGitTokens(rest: readonly GovernedParsedToken[]): boolean {
     return true
   }
   if (sub.text === 'add') {
-    if (args.length === 0) {
-      return false
-    }
-    const idx = !args[0]!.wasQuoted && args[0]!.text === '--' ? 1 : 0
-    return idx < args.length && args.slice(idx).every(isSafeRelativeFileArg)
+    return matchSafeGitAddArgs(args)
   }
   if (sub.text === 'commit') {
-    if (args.length === 2 && !args[0]!.wasQuoted && args[0]!.text === '-m') {
-      return args[1]!.text.trim().length > 0 && !args[1]!.text.startsWith('--')
-    }
-    if (args.length === 1 && args[0]!.text.startsWith('--message=')) {
-      return args[0]!.text.slice('--message='.length).trim().length > 0
-    }
-    return false
+    return matchSafeGitCommitArgs(args)
   }
   return false
 }

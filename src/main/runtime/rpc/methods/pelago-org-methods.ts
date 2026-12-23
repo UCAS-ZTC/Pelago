@@ -1,7 +1,6 @@
 // RPC methods for Pelago Org Tree, Bot self-configuration of subordinates, Approval Proposals, and Audit Rollback.
 import { buildDepartmentTreeNodes } from '../../../../shared/ztc-bots/pelago-department-tree'
 import {
-  PelagoAuditRollbackParams,
   PelagoOrgAssignParams,
   PelagoOrgStateParams,
   PelagoProposalDecideParams
@@ -20,14 +19,13 @@ import {
   hasInheritBreakInDepartmentLineage,
   hasPolicyInDepartmentLineage
 } from '../../../bots/pelago-org/pelago-department-policy-guard'
-import { rollbackPelagoAuditRecordWithDetail } from '../../../bots/pelago-org/pelago-governance-rollback'
 import { decideAndApplyPelagoProposal } from '../../../bots/pelago-org/pelago-proposal-decision'
 import { authorizePelagoGovernance } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import { readZtcSharedDefaults } from '../../../bots/ztc-shared/ztc-shared-defaults-and-skills'
 import { isAgentRpcCaller } from '../callers/rpc-caller-identity'
 import { ownerOnly } from './bots-caller-gates'
 import { PELAGO_DEPARTMENT_METHODS } from './pelago-department-methods'
-import { isPelagoExecutionGovernanceAction } from '../../../../shared/ztc-bots/pelago-governance-contract'
+import { PELAGO_ORG_AUDIT_METHODS } from './pelago-org-audit-methods'
 import { getContextBotCliAuth } from '../server/bot-cli-auth-tokens'
 import { PELAGO_CONFIGURE_BOT_METHOD } from './pelago-org-configure-method'
 import { defineMethod, InvalidArgumentError } from '../core'
@@ -266,39 +264,5 @@ export const PELAGO_ORG_METHODS = [
     }
   }),
 
-  defineMethod({
-    name: 'bots.org.audit.rollback',
-    permission: 'workspace',
-    params: PelagoAuditRollbackParams,
-    handler: async (params, context) => {
-      ownerOnly(context, 'Only the human owner can roll back governance audit records.')
-      assertHumanOwnerCaller(
-        context,
-        'Only the human owner can roll back governance audit records.'
-      )
-      const existing = await context.runtime.pelagoOrg.getAudit(params.auditId)
-      if (!existing) {
-        throw new InvalidArgumentError(`Audit entry not found: ${params.auditId}`)
-      }
-      if (
-        context.pairedDeviceId !== undefined &&
-        (existing.action === 'pipeline.upsert' ||
-          existing.action === 'pipeline.toggle' ||
-          existing.action === 'pipeline.delete' ||
-          existing.action === 'event_rule.upsert' ||
-          existing.action === 'event_rule.toggle' ||
-          existing.action === 'event_rule.delete' ||
-          isPelagoExecutionGovernanceAction(existing.action))
-      ) {
-        throw new InvalidArgumentError(
-          'Execution, pipeline, and event-rule audit rollbacks must be performed directly on the desktop host.'
-        )
-      }
-      const { audit: rolledBack, rollbackDetail } = await rollbackPelagoAuditRecordWithDetail(
-        context.runtime,
-        existing
-      )
-      return { audit: rolledBack, rollbackDetail }
-    }
-  })
+  ...PELAGO_ORG_AUDIT_METHODS
 ] as const

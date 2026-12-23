@@ -243,12 +243,12 @@ export async function persistModelFabricUsageRecord(
       record.cacheSignal
     ),
     reportedCostUsd,
-    tokensEstimated: false,
+    tokensEstimated: record.tokensEstimated === true,
     routingSource: record.routingSource,
     taskKind: record.taskKind,
     routingReason: record.routingReason,
     escalatedFromTier: record.escalatedFromTier,
     usageScope: isSystemSource ? 'system' : bot ? 'company' : 'engineering',
-    tokenSource: 'gateway'
+    tokenSource: record.tokenSource ?? (record.tokensEstimated ? 'char_estimate' : 'gateway')
   })
 }

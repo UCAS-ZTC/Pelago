@@ -196,7 +196,7 @@ export function buildZtcEventPresets(
           'ztc.events.editor.route.presetWebhookDesc',
           'Auto-create and update a shared live card at 0 LLM cost whenever a local script posts JSON.'
         ),
-        eventTypes: ['local.webhook', 'custom', 'training'],
+        eventTypes: ['local.webhook', 'local.webhook.*'],
         matchMode: 'all',
         maxDepth: 4,
         cooldownMs: 0,

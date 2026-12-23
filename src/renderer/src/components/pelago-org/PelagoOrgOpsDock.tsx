@@ -14,7 +14,10 @@ import { PelagoDepartmentEfficiencyCard } from './PelagoDepartmentEfficiencyCard
 import { PelagoModelFinopsCard } from './PelagoModelFinopsCard'
 import { PelagoProposalsAndAuditCard } from './PelagoProposalsAndAuditCard'
 import type { PelagoOrgRpcTarget, PelagoOrgStateSnapshot } from './pelago-org-client'
-import { formatTransparentFinopsHeadline } from './pelago-finops-display'
+import {
+  formatHonestFinopsSavings,
+  formatTransparentFinopsHeadline
+} from './pelago-finops-display'
 import {
   computeFinopsTierShares,
   computeNormalizedBarWidths,
@@ -90,10 +93,10 @@ export function PelagoOrgOpsDock({
     () => (finops ? formatTransparentFinopsHeadline(finops, t).compactLine : '$0.00'),
     [finops, t]
   )
-  const savingsPct =
-    finops && Number.isFinite(finops.estimatedSavingsPercent) && finops.estimatedSavingsPercent > 0
-      ? Math.round(finops.estimatedSavingsPercent)
-      : 0
+  const savings = useMemo(
+    () => (finops ? formatHonestFinopsSavings(finops, t) : null),
+    [finops, t]
+  )
 
   return (
     <section
@@ -233,16 +236,20 @@ export function PelagoOrgOpsDock({
                     />
                   ))}
                 </span>
-                <span className="flex items-center justify-between gap-2">
-                  <span className="text-2xs text-muted-foreground tabular-nums">
+                <span className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                  <span className="min-w-0 truncate text-2xs text-muted-foreground tabular-nums">
                     {t('ztc.org.dock.finopsSubtitle', '{{spend}} (7d) · {{calls}} calls', {
                       spend: finopsCompactLine,
                       calls: finops.totalCalls
                     })}
                   </span>
-                  {savingsPct > 0 ? (
-                    <Badge variant="secondary">
-                      {t('ztc.home.bento.savedBadge', '~{{pct}}% saved', { pct: savingsPct })}
+                  {savings?.compactBadge ? (
+                    <Badge
+                      variant={savings.kind === 'saved' ? 'secondary' : 'outline'}
+                      className="shrink-0"
+                      title={savings.tooltip ?? undefined}
+                    >
+                      {savings.compactBadge}
                     </Badge>
                   ) : null}
                 </span>
@@ -261,6 +268,7 @@ export function PelagoOrgOpsDock({
 
       {showAudit ? (
         <PelagoProposalsAndAuditCard
+          key={hostId}
           target={target}
           proposals={pendingProposals}
           audits={recentAudits}

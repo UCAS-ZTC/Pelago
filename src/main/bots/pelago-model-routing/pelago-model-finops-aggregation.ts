@@ -14,6 +14,7 @@ import {
   type PelagoRoutableTier
 } from '../../../shared/ztc-bots/pelago-model-registry-schema'
 import { accumulateTaskKindAndScope, resolveRowUsageScope } from './pelago-model-finops-buckets'
+import { finalizeStandaloneFinopsSavings } from './pelago-model-finops-honest-savings'
 
 // Reference frontier rates used strictly to compute estimated savings vs running every call on frontier.
 export const FRONTIER_REF_INPUT_PER_1M = 10
@@ -97,7 +98,10 @@ export function aggregateUsageEventRows(
         estimatedCostUsd: 0,
         quotaUnits: 0,
         unmeteredCalls: 0,
-        localFreeCalls: 0
+        localFreeCalls: 0,
+        pricedInputTokens: 0,
+        pricedOutputTokens: 0,
+        pricedCacheReadTokens: 0
       }
     ])
   )
@@ -168,8 +172,8 @@ export function aggregateUsageEventRows(
       frontierBaselineQuotaUnits +=
         tier === 'frontier' ? quota : Math.max(quota, FRONTIER_REF_QUOTA_WEIGHT * callCount)
     }
-    // Exclude free local models and unmetered native subscriptions so they never inflate API savings %.
-    const isPricedCall = !isLocalFree && !isUnmetered
+    // Exclude free local models, unmetered native subscriptions, and $0 unpriced rows so they never inflate API savings %.
+    const isPricedCall = !isLocalFree && !isUnmetered && cost > 0
     if (isPricedCall) {
       if (r.baseline_usd !== undefined) {
         frontierBaselineUsd += safeNonNegNumber(r.baseline_usd)
@@ -195,6 +199,11 @@ export function aggregateUsageEventRows(
     tb.quotaUnits += quota
     if (isUnmetered) { tb.unmeteredCalls = (tb.unmeteredCalls ?? 0) + callCount }
     if (isLocalFree) { tb.localFreeCalls = (tb.localFreeCalls ?? 0) + callCount }
+    if (isPricedCall) {
+      tb.pricedInputTokens = (tb.pricedInputTokens ?? 0) + inTok + cacheCreateTok
+      tb.pricedOutputTokens = (tb.pricedOutputTokens ?? 0) + outTok
+      tb.pricedCacheReadTokens = (tb.pricedCacheReadTokens ?? 0) + cacheTok
+    }
 
     const ab = agentMap.get(r.agent) ?? {
       agent: r.agent, calls: 0, inputTokens: 0, outputTokens: 0,
@@ -238,15 +247,19 @@ export function aggregateUsageEventRows(
     botMap.set(r.bot_id, bb)
   }
 
-  const actualUsd = measuredCostUsd + estimatedCostUsd
-  const savingsUsd = Math.max(0, frontierBaselineUsd - actualUsd)
-  const savedQuota = Math.max(0, frontierBaselineQuotaUnits - totalQuotaUnits)
-  const savingsPct =
-    frontierBaselineUsd > 0
-      ? Math.min(99, Math.round((savingsUsd / frontierBaselineUsd) * 100))
-      : frontierBaselineQuotaUnits > 0
-        ? Math.min(99, Math.round((savedQuota / frontierBaselineQuotaUnits) * 100))
-        : 0
+  const activeTierCount = [...tierMap.values()].filter((b) => b.calls > 0).length
+  const distinctModelsUsed = modelMap.size
+  const finalized = finalizeStandaloneFinopsSavings({
+    totalCalls,
+    activeTierCount,
+    distinctModelsUsed,
+    frontierCalls: tierMap.get('frontier')?.calls ?? 0,
+    measuredCostUsd,
+    estimatedCostUsd,
+    totalQuotaUnits,
+    frontierBaselineUsd,
+    frontierBaselineQuotaUnits
+  })
 
   return {
     windowDays,
@@ -258,11 +271,9 @@ export function aggregateUsageEventRows(
     measuredCostUsd: roundUsd(measuredCostUsd),
     estimatedCostUsd: roundUsd(estimatedCostUsd),
     totalQuotaUnits: roundQuota(totalQuotaUnits),
-    frontierBaselineUsd: roundUsd(frontierBaselineUsd),
-    estimatedSavingsUsd: roundUsd(savingsUsd),
-    estimatedSavingsPercent: savingsPct,
-    frontierBaselineQuotaUnits: roundQuota(frontierBaselineQuotaUnits),
-    savedQuotaUnits: roundQuota(savedQuota),
+    ...finalized,
+    activeTierCount,
+    distinctModelsUsed,
     failoverCalls,
     measuredCalls,
     estimatedCalls,

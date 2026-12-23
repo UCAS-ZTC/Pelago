@@ -7,7 +7,10 @@ import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-
 import type { PelagoModelFinopsSummary } from '../../../../shared/ztc-bots/pelago-model-finops-types'
 import type { PelagoOrgRailTab } from './pelago-org-rail-navigation'
 import { ACTIVE_DELEGATION_STATUSES } from './pelago-org-pyramid-metrics'
-import { formatTransparentFinopsHeadline } from './pelago-finops-display'
+import {
+  formatHonestFinopsSavings,
+  formatTransparentFinopsHeadline
+} from './pelago-finops-display'
 import {
   computeFinopsTierShares,
   computeNormalizedBarWidths,
@@ -60,10 +63,10 @@ export function PelagoOrgRailOverviewTab({
     () => (finops ? formatTransparentFinopsHeadline(finops, t) : null),
     [finops, t]
   )
-  const savingsPct =
-    finops && Number.isFinite(finops.estimatedSavingsPercent) && finops.estimatedSavingsPercent > 0
-      ? Math.round(finops.estimatedSavingsPercent)
-      : 0
+  const savings = useMemo(
+    () => (finops ? formatHonestFinopsSavings(finops, t) : null),
+    [finops, t]
+  )
 
   const overviewCardClass =
     'pelago-surface-card group flex cursor-pointer flex-col gap-2.5 rounded-xl border border-border bg-card p-3.5 text-left shadow-xs transition-colors hover:border-primary/35 hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-reduce:transition-none'
@@ -223,15 +226,22 @@ export function PelagoOrgRailOverviewTab({
                 />
               ))}
             </span>
-            <span className="flex items-center justify-between gap-2 text-3xs">
-              {savingsPct > 0 ? (
-                <span className="font-medium text-primary tabular-nums">
-                  {t('ztc.home.bento.savedBadge', '~{{pct}}% saved', { pct: savingsPct })}
+            <span className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 text-3xs">
+              {savings?.compactBadge ? (
+                <span
+                  className={
+                    savings.kind === 'saved'
+                      ? 'min-w-0 truncate font-medium text-primary tabular-nums'
+                      : 'min-w-0 truncate text-muted-foreground'
+                  }
+                  title={savings.tooltip ?? undefined}
+                >
+                  {savings.compactBadge}
                 </span>
               ) : (
                 <span className="text-muted-foreground">{t('ztc.home.bento.window7d', '7d')}</span>
               )}
-              <span className="text-muted-foreground">
+              <span className="shrink-0 text-muted-foreground">
                 {t('pelago.org.rail.manageLedger', 'Open ledger →')}
               </span>
             </span>

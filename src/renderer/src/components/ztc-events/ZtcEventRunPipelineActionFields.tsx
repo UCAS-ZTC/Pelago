@@ -18,6 +18,8 @@ import { botHostTarget } from '@/lib/bot-hosts'
 import type { PelagoPipelineDefinition } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 import { extractPipelineInputVariables } from '../../../../shared/ztc-bots/pelago-pipeline-input-vars'
 import type { ZtcEventRouteAction } from '../../../../shared/ztc-events/ztc-event-types'
+import { ZtcEventPipelineTrustGuardBanner } from './ZtcEventPipelineTrustGuardBanner'
+import type { ZtcEventsRpcTarget } from './ztc-events-client'
 import { PelagoPipelineWorkspaceSelect } from '../pelago-pipelines/PelagoPipelineRunInputDialog'
 import { listPelagoPipelines } from '../pelago-pipelines/pelago-pipelines-client'
 import {
@@ -26,6 +28,7 @@ import {
 } from '../pelago-pipelines/use-pelago-pipeline-actions'
 
 type InputTemplateRow = { id: string; key: string; value: string }
+const EMPTY_EVENT_TYPES: readonly string[] = []
 
 function stringifyTemplateVal(value: unknown): string {
   if (typeof value === 'string') {
@@ -84,16 +87,39 @@ function rowsToTemplate(rows: readonly InputTemplateRow[]): Record<string, unkno
 
 export function ZtcEventRunPipelineActionFields({
   action,
-  onChange
+  eventTypes = EMPTY_EVENT_TYPES,
+  pipelines: providedPipelines,
+  pipelinesLoaded: providedPipelinesLoaded,
+  target: providedTarget,
+  onChange,
+  onMigrateBareTopics
 }: {
   action: Extract<ZtcEventRouteAction, { kind: 'run_pipeline' }>
+  eventTypes?: readonly string[]
+  pipelines?: readonly PelagoPipelineDefinition[]
+  pipelinesLoaded?: boolean
+  target?: ZtcEventsRpcTarget
   onChange: (next: ZtcEventRouteAction) => void
+  onMigrateBareTopics?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
   const trustedToolsId = useId()
   const hostId = useSelectedPelagoHostId()
-  const target = useMemo(() => botHostTarget(hostId), [hostId])
-  const [pipelines, setPipelines] = useState<PelagoPipelineDefinition[]>([])
+  const providedEnvId =
+    providedTarget && providedTarget.kind === 'environment' ? providedTarget.environmentId : null
+  const target = useMemo(
+    () =>
+      providedTarget
+        ? providedEnvId
+          ? { kind: 'environment' as const, environmentId: providedEnvId }
+          : { kind: 'local' as const }
+        : botHostTarget(hostId),
+    [hostId, providedEnvId, providedTarget]
+  )
+  const [fetchedPipelines, setFetchedPipelines] = useState<PelagoPipelineDefinition[]>([])
+  const [fetchedLoaded, setFetchedLoaded] = useState(false)
+  const pipelines = providedPipelines ?? fetchedPipelines
+  const pipelinesLoaded = providedPipelinesLoaded ?? fetchedLoaded
   const serializedTemplate = useMemo(
     () => JSON.stringify(action.inputTemplate ?? null),
     [action.inputTemplate]
@@ -110,26 +136,32 @@ export function ZtcEventRunPipelineActionFields({
   }, [action.inputTemplate, serializedTemplate])
 
   useEffect(() => {
+    if (providedPipelines !== undefined || providedPipelinesLoaded !== undefined) {
+      return
+    }
     let live = true
     void listPelagoPipelines(target)
       .then((res) => {
         if (live) {
-          setPipelines(res.pipelines)
+          setFetchedPipelines(res.pipelines)
+          setFetchedLoaded(true)
         }
       })
       .catch(() => {
         if (live) {
-          setPipelines([])
+          setFetchedPipelines([])
+          setFetchedLoaded(false)
         }
       })
     return () => {
       live = false
     }
-  }, [target])
+  }, [providedPipelines, providedPipelinesLoaded, target])
 
   const selectPh = t('ztc.events.editor.route.selectPipeline', 'Select SOP pipeline…')
   const idPh = t('pelago.pipelines.pipelineIdPlaceholder', 'SOP Pipeline ID')
-  const selectedPipeline = pipelines.find((p) => p.pipelineId === action.pipelineId) ?? null
+  const trimmedPipelineId = action.pipelineId.trim()
+  const selectedPipeline = pipelines.find((p) => p.pipelineId === trimmedPipelineId) ?? null
   const suggestedKeys = useMemo(() => {
     if (!selectedPipeline) {
       return []
@@ -154,7 +186,7 @@ export function ZtcEventRunPipelineActionFields({
     <div className="flex flex-col gap-2">
       {pipelines.length > 0 ? (
         <Select
-          value={selectedPipeline ? action.pipelineId : ''}
+          value={selectedPipeline ? selectedPipeline.pipelineId : ''}
           onValueChange={(pipelineId) => onChange({ ...action, pipelineId })}
         >
           <SelectTrigger size="sm" density="compact" className="w-full" aria-label={selectPh}>
@@ -240,6 +272,17 @@ export function ZtcEventRunPipelineActionFields({
           )}
         />
       </div>
+
+      <ZtcEventPipelineTrustGuardBanner
+        selectedPipeline={selectedPipeline}
+        rawPipelineId={trimmedPipelineId}
+        pipelinesLoaded={pipelinesLoaded}
+        allPipelines={pipelines}
+        eventTypes={eventTypes}
+        allowTrustedTools={action.allowTrustedTools === true}
+        onEnableTrustedTools={() => onChange({ ...action, allowTrustedTools: true })}
+        onMigrateBareTopics={onMigrateBareTopics}
+      />
 
       <div className="flex flex-col gap-1.5 rounded-md border border-border/70 bg-background/60 p-2">
         <div className="flex items-center justify-between gap-2">

@@ -1,5 +1,8 @@
 // Shared types and runtime resolution helpers for Pelago Direct execution governance bridge.
+import { execFile } from 'node:child_process'
+import { realpath } from 'node:fs/promises'
 import { resolve } from 'node:path'
+import { promisify } from 'node:util'
 import { parseWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import type {
   PelagoExecFileBeforeSnapshot,
@@ -13,6 +16,9 @@ import { pelagoCompanyExportsDir } from '../bots/pelago-shared-deliverables'
 import { isDescendantOrEqual } from '../filesystem/local-file-io/filesystem-path-containment'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
+import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
+
+const execFileAsync = promisify(execFile)
 
 export function boundWithTruncationMarker(text: string, maxLen: number): string {
   if (text.length <= maxLen) {
@@ -184,4 +190,65 @@ export async function classifyExecutionFileZoneKind(
     return { zoneKind: 'worktree', worktreeId: bareId, isMainWorktree: false }
   }
   return { zoneKind: 'bot_workspace', worktreeId: null, isMainWorktree: false }
+}
+
+export async function verifyGitCommitCwdMatchesWorktree(
+  worktreePath: string,
+  cwd?: string
+): Promise<boolean> {
+  const trimmedCwd = cwd?.trim() ?? ''
+  if (!trimmedCwd || trimmedCwd === '.' || trimmedCwd === './') {
+    return true
+  }
+  if (
+    trimmedCwd.startsWith('/') ||
+    trimmedCwd.startsWith('\\') ||
+    /^[A-Za-z]:/.test(trimmedCwd) ||
+    /(?:^|[\\/])\.\.(?:$|[\\/])/.test(trimmedCwd)
+  ) {
+    return false
+  }
+  const anchorReal = await realpath(windowsFsPath(worktreePath)).catch(() => null)
+  const subReal = await realpath(windowsFsPath(resolve(worktreePath, trimmedCwd))).catch(() => null)
+  if (!anchorReal || !subReal || !isDescendantOrEqual(subReal, anchorReal)) {
+    return false
+  }
+  const topOut = await execFileAsync('git', ['rev-parse', '--show-toplevel'], {
+    cwd: windowsFsPath(subReal),
+    timeout: 3_000,
+    windowsHide: true
+  }).catch(() => null)
+  const topReal = topOut?.stdout.trim()
+    ? await realpath(windowsFsPath(topOut.stdout.trim())).catch(() => null)
+    : null
+  return (
+    topReal !== null &&
+    (process.platform === 'win32'
+      ? topReal.toLowerCase() === anchorReal.toLowerCase()
+      : topReal === anchorReal)
+  )
+}
+
+export function scrubGovernanceAuditValue(
+  value: unknown,
+  secrets: readonly string[],
+  depth = 0
+): unknown {
+  if (depth > 4) {
+    return undefined
+  }
+  if (typeof value === 'string') {
+    return scrubDirectToolText(value, secrets).slice(0, 600)
+  }
+  if (Array.isArray(value)) {
+    return value.slice(0, 60).map((item) => scrubGovernanceAuditValue(item, secrets, depth + 1))
+  }
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {}
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      out[k] = scrubGovernanceAuditValue(v, secrets, depth + 1)
+    }
+    return out
+  }
+  return value
 }

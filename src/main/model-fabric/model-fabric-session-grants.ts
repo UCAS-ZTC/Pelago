@@ -141,6 +141,8 @@ export function buildGatewayUsageRecord(
     ...(grant.routingReason ? { routingReason: grant.routingReason } : {}),
     ...(grant.escalatedFromTier ? { escalatedFromTier: grant.escalatedFromTier } : {}),
     usage: report.usage,
-    ...(report.cacheSignal ? { cacheSignal: report.cacheSignal } : {})
+    ...(report.cacheSignal ? { cacheSignal: report.cacheSignal } : {}),
+    ...(report.tokensEstimated ? { tokensEstimated: true } : {}),
+    ...(report.tokenSource ? { tokenSource: report.tokenSource } : {})
   }
 }

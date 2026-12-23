@@ -16,7 +16,11 @@ import { rollbackDepartmentAudit } from './pelago-department-rollback'
 import { rollbackBotConfigureAudit } from './pelago-governance-bot-rollback'
 import { rollbackSharedMemoryAudit } from './pelago-shared-memory-rollback'
 import { rollbackGitCommitAudit } from './pelago-exec-git-rollback'
-import { restoreFileFromAuditSnapshot } from './pelago-exec-snapshot-store'
+import {
+  previewFileAuditRollback,
+  restoreFileFromAuditSnapshot,
+  type RestoreFileAuditOptions
+} from './pelago-exec-snapshot-store'
 import { rollbackPipelineAudit } from '../pelago-pipelines/pelago-pipeline-governance-apply'
 
 const inFlightRollbacks = new Set<string>()
@@ -37,10 +41,38 @@ function parseSnapshot(raw: string | null): Record<string, unknown> {
   }
 }
 
+/** Inspects whether a file audit entry can be rolled back cleanly or has external-modification conflicts. */
+export async function previewPelagoAuditRollback(
+  runtime: OrcaRuntimeService,
+  audit: PelagoGovernanceAuditRecord
+) {
+  if (audit.rolledBackAt !== null) {
+    throw new InvalidArgumentError(`Audit entry ${audit.auditId} was already rolled back.`)
+  }
+  if (audit.action !== 'exec.file_write' && audit.action !== 'exec.file_delete') {
+    return {
+      auditId: audit.auditId,
+      status: 'clean' as const,
+      relativePath: audit.targetId,
+      targetOp: 'restore' as const,
+      liveExists: false,
+      liveSha256: null,
+      liveByteLength: 0,
+      targetExists: false,
+      targetSha256: null,
+      targetByteLength: 0
+    }
+  }
+  const before = parseSnapshot(audit.beforeJson)
+  const after = parseSnapshot(audit.afterJson)
+  return previewFileAuditRollback(runtime, audit.auditId, before, after, audit.actorBotId)
+}
+
 /** Reverts a previous audited governance mutation using its captured `beforeJson` snapshot. */
 export async function rollbackPelagoAuditRecordWithDetail(
   runtime: OrcaRuntimeService,
-  audit: PelagoGovernanceAuditRecord
+  audit: PelagoGovernanceAuditRecord,
+  options?: Pick<RestoreFileAuditOptions, 'conflictStrategy' | 'expectedLiveSha256'>
 ): Promise<{ audit: PelagoGovernanceAuditRecord; rollbackDetail: PelagoRollbackDetail }> {
   if (audit.rolledBackAt !== null || inFlightRollbacks.has(audit.auditId)) {
     throw new InvalidArgumentError(`Audit entry ${audit.auditId} was already rolled back.`)
@@ -171,7 +203,12 @@ export async function rollbackPelagoAuditRecordWithDetail(
           runtime,
           before,
           after,
-          audit.actorBotId
+          audit.actorBotId,
+          {
+            auditId: audit.auditId,
+            conflictStrategy: options?.conflictStrategy,
+            expectedLiveSha256: options?.expectedLiveSha256
+          }
         )
         break
       }

@@ -169,51 +169,13 @@ export type ZtcEventRule = {
   updatedAt: number
 }
 
-/**
- * Classifies whether an event originates from a verified local owner-controlled source eligible for
- * explicit `allowTrustedTools` opt-in. External webhooks, bot/worker turns, and chained rule emits
- * ALWAYS return false (strict zero-trust isolation).
- */
-export function isLocalTrustedOwnerEventSource(
-  event: Pick<ZtcEventEnvelope, 'type' | 'source'>
-): boolean {
-  const src = event.source.trim()
-  if (src === 'cli' || src === 'owner') {
-    return true
-  }
-  if (event.type === 'card.action' && src.startsWith('card:')) {
-    return true
-  }
-  if (event.type === 'local.git.changed' && src.startsWith('git:')) {
-    return true
-  }
-  if (event.type === 'local.pr.checks_finished' && src.startsWith('pr:')) {
-    return true
-  }
-  if (event.type.startsWith('automation.') && src.startsWith('automation:')) {
-    return true
-  }
-  if (
-    (event.type === 'local.webhook' || event.type.startsWith('local.webhook.')) &&
-    src === 'local.webhook'
-  ) {
-    return true
-  }
-  return false
-}
-
-/** True when a rule's event-type pattern can match a local-trusted owner source (used for UI affordances). */
-export function isLocalTrustedEventPattern(pattern: string): boolean {
-  const p = pattern.trim().toLowerCase()
-  return (
-    p === 'local.git.changed' ||
-    p === 'local.pr.checks_finished' ||
-    p === 'local.webhook' ||
-    p === 'local.*' ||
-    p === 'card.action' ||
-    p.startsWith('automation.')
-  )
-}
+export {
+  classifyEventTypesTrust,
+  isBareCustomWebhookTopic,
+  isLocalTrustedEventPattern,
+  isLocalTrustedOwnerEventSource,
+  normalizeBareTopicToTrustedLocalWebhook
+} from './ztc-event-trust-patterns'
 
 export type ZtcEventEnvelope = {
   eventId: string

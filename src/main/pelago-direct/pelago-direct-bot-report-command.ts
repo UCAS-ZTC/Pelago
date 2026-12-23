@@ -5,6 +5,7 @@ import {
   tokenizeStrictSingleCommand,
   validateGovernedFlags as validateFlags
 } from './pelago-direct-command-tokenizer'
+import { isSafeLocalGitCommitCommand } from './pelago-direct-git-commit-command'
 import {
   matchGovernedWorkspaceOrOrchestrationCommand,
   matchIsolatedWorkerCheckTokens,
@@ -292,6 +293,9 @@ export function isSafeIsolatedWorkerCheckCommand(rawCommand: string): boolean {
   const trimmed = rawCommand.trim()
   if (!trimmed || trimmed.length > 2_048) {
     return false
+  }
+  if (isSafeLocalGitCommitCommand(trimmed)) {
+    return true
   }
   const tokens = tokenizeStrictSingleCommand(trimmed)
   return tokens ? matchIsolatedWorkerCheckTokens(tokens) : false

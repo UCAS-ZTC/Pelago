@@ -1,12 +1,18 @@
 // Helper routines for subordinate auto-escalation retries and full delegation report persistence.
+import type { Bot } from '../../../shared/bot-types'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import { BOT_ORCA_CLI } from '../bot-preamble'
 import {
   DELEGATION_BATCH_INLINE_SUMMARY_CHARS,
   persistFullDelegationReport
 } from './pelago-delegation-deliverables'
-import { buildPelagoDirectivePrompt } from './pelago-delegation-prompts'
+import { buildPelagoDirectivePrompt, buildPelagoReworkPrompt } from './pelago-delegation-prompts'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
-import { RECOVERABLE_DELEGATION_STATUSES } from './pelago-delegation-wake'
+import {
+  abortBatchSiblingsOnFailFast,
+  notifyBatchBarrierIfComplete,
+  RECOVERABLE_DELEGATION_STATUSES
+} from './pelago-delegation-wake'
 
 export async function maybePersistFullDelegationReport(
   deps: PelagoSupervisorDeps,
@@ -104,4 +110,134 @@ export async function tryEscalateFailedSubordinateTurn(
     // Fall through to standard failed settlement if retry session cannot start.
   }
   return { handled: false, record: null }
+}
+
+/** Delivers a rejected delegation rework turn with optional 1-step escalation, full task context, and cancel/barrier safety. */
+export async function deliverPelagoReworkTurn(args: {
+  deps: PelagoSupervisorDeps
+  assignee: Bot
+  record: PelagoDelegationRecord
+  rejected: PelagoDelegationRecord
+  callerBot: Bot | null
+  feedback?: string
+  nextRevision: number
+  now: number
+}): Promise<{ rejected: PelagoDelegationRecord; deliveryError: unknown }> {
+  const { deps, assignee, record, callerBot, feedback, nextRevision, now } = args
+  const store = deps.store()
+  let rejected = args.rejected
+  let deliveryError: unknown = null
+  const reworkHintFor = (agent: Bot['agent']): string =>
+    agent === 'pelago-direct'
+      ? 'Please revise and resubmit via the native `delegation_report` tool.'
+      : `Please revise and resubmit via \`${BOT_ORCA_CLI} bot report\`.`
+  try {
+    const escalated =
+      deps.resolveDelegationEscalation && (record.routing?.escalationCount ?? 0) < 1
+        ? await deps
+            .resolveDelegationEscalation(assignee, rejected, 'Rework requested.')
+            .catch(() => null)
+        : null
+    if (escalated) {
+      const bots = deps.listBots()
+      const issuer = record.issuerBotId
+        ? (bots.find((b) => b.id === record.issuerBotId) ?? null)
+        : null
+      const baseDirective = buildPelagoDirectivePrompt(rejected, issuer, {
+        useNativeCollabTools: escalated.bot.agent === 'pelago-direct'
+      })
+      const reworkSection = buildPelagoReworkPrompt(
+        record.delegationId,
+        nextRevision,
+        record.maxRevisions,
+        feedback ?? reworkHintFor(escalated.bot.agent)
+      )
+      const fullEscalatedPrompt = `${baseDirective}\n\n[Pelago auto-escalation on rework (${record.routing?.tier ?? 'balanced'} -> ${escalated.meta.tier})]\n${reworkSection}`
+      const escalatedSessionId = await deps.startSubordinateSession(
+        assignee,
+        fullEscalatedPrompt,
+        escalated
+      )
+      const updated = await store.updateDelegation(
+        rejected.delegationId,
+        {
+          assigneeSessionId: escalatedSessionId,
+          routingJson: JSON.stringify(escalated.meta),
+          lastActivityAt: now
+        },
+        now,
+        RECOVERABLE_DELEGATION_STATUSES
+      )
+      if (!updated) {
+        await deps.cancelSessionTurn?.(escalatedSessionId, rejected.delegationId).catch(() => undefined)
+        const latest = (await store.getDelegation(rejected.delegationId)) ?? rejected
+        return { rejected: latest, deliveryError: null }
+      }
+      rejected = updated
+      await deps.emitEvent({
+        type: 'delegation.escalated_tier',
+        source: callerBot ? `bot:${callerBot.id}` : 'owner',
+        subject: rejected.delegationId,
+        actorBotId: assignee.id,
+        payload: {
+          delegationId: rejected.delegationId,
+          fromTier: record.routing?.tier ?? 'balanced',
+          toTier: escalated.meta.tier,
+          reason: 'rework_rejected'
+        }
+      })
+    } else {
+      const prompt = buildPelagoReworkPrompt(
+        record.delegationId,
+        nextRevision,
+        record.maxRevisions,
+        feedback ?? reworkHintFor(assignee.agent)
+      )
+      const deliveredSessionId = await deps.sendToBotSession(
+        assignee,
+        record.assigneeSessionId,
+        prompt,
+        {
+          taskKind: record.routing?.taskKind ?? 'delegation_general',
+          ...(record.routing?.tier ? { tier: record.routing.tier } : {})
+        }
+      )
+      if (deliveredSessionId && deliveredSessionId !== rejected.assigneeSessionId) {
+        const updated = await store.updateDelegation(
+          rejected.delegationId,
+          { assigneeSessionId: deliveredSessionId, lastActivityAt: now },
+          now,
+          RECOVERABLE_DELEGATION_STATUSES
+        )
+        if (!updated) {
+          await deps.cancelSessionTurn?.(deliveredSessionId, rejected.delegationId).catch(() => undefined)
+          rejected = (await store.getDelegation(rejected.delegationId)) ?? rejected
+        } else {
+          rejected = updated
+        }
+      }
+    }
+  } catch (error) {
+    deliveryError = error
+    const errText = error instanceof Error ? error.message.slice(0, 600) : String(error).slice(0, 600)
+    const failed = await store.updateDelegation(
+      rejected.delegationId,
+      {
+        status: 'failed',
+        lastError: `Failed to deliver rework prompt: ${errText}`,
+        settledAt: now,
+        lastActivityAt: now
+      },
+      now,
+      RECOVERABLE_DELEGATION_STATUSES
+    )
+    if (failed) {
+      rejected = failed
+      await abortBatchSiblingsOnFailFast(deps, failed, errText, now)
+      await notifyBatchBarrierIfComplete(deps, failed, now)
+    } else {
+      rejected = (await store.getDelegation(rejected.delegationId)) ?? rejected
+    }
+  }
+  return { rejected, deliveryError }
 }

@@ -118,7 +118,7 @@ export function PelagoModelPolicyDefaultsBar({
               id={`${idPrefix}-esc`}
               size="compact"
               disabled={readOnly}
-              checked={policy.escalateOnFailure === true}
+              checked={policy.escalateOnFailure !== false}
               onCheckedChange={(checked) => onUpdate({ escalateOnFailure: checked })}
             />
             <Label variant="control" htmlFor={`${idPrefix}-esc`}>

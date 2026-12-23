@@ -239,6 +239,7 @@ export function PelagoOrgGovernanceRail({
           <div className={activeTab === 'approvals' ? 'flex min-w-0 flex-col gap-3' : 'hidden'}>
             <div data-pelago-rail-section="proposals" className="min-w-0">
               <PelagoProposalsAndAuditCard
+                key={hostId}
                 target={target}
                 proposals={pendingProposals}
                 audits={recentAudits}
@@ -257,6 +258,7 @@ export function PelagoOrgGovernanceRail({
             </div>
             <div data-pelago-rail-section="audit" className="min-w-0">
               <PelagoProposalsAndAuditCard
+                key={hostId}
                 target={target}
                 proposals={pendingProposals}
                 audits={recentAudits}

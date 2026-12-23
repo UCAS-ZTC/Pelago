@@ -135,7 +135,7 @@ export async function executePipelineAgentStep(args: {
   const override = resolveModelOverrideForStep(run.modelOverrides, node.id, bot.id)
   const requestedTier = override ? override.tier : node.tier
   const effectiveModelSpec = override ? override.modelSpec : node.modelSpec
-  const { taskKind, effectiveTier, escalatedFromTier: loopEscalatedFrom } =
+  const { taskKind, effectiveTier, tierSource, escalatedFromTier: loopEscalatedFrom } =
     resolvePipelineStepTierAndTaskKind({
       node,
       workspace: args.workspace,
@@ -187,6 +187,7 @@ export async function executePipelineAgentStep(args: {
       escalateOnFailure: policy.effective.escalateOnFailure,
       escalatedFromTier: loopEscalatedFrom,
       effectiveTier,
+      tierSource,
       effectiveModelSpec,
       timeoutMs,
       vaultSecrets,
@@ -211,6 +212,7 @@ export async function executePipelineAgentStep(args: {
     routingMode: policy.effective.routingMode,
     escalatedFromTier: loopEscalatedFrom,
     effectiveTier,
+    tierSource,
     effectiveModelSpec,
     hasInteractiveOwnerAuthority,
     isUntrustedEventRun,

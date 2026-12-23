@@ -13,6 +13,13 @@ export type PelagoUsageScope = (typeof PELAGO_USAGE_SCOPES)[number]
 
 export type PelagoTokenSource = 'gateway' | 'cli_context' | 'char_estimate' | 'none' | 'unknown'
 
+export type PelagoFinopsSavingsBasis =
+  | 'configured_higher_tier'
+  | 'single_model_direct'
+  | 'all_frontier'
+  | 'unmetered_or_local_only'
+  | 'no_usage'
+
 export type PelagoModelTierUsageBucket = {
   tier: PelagoRoutableTier
   calls: number
@@ -24,6 +31,10 @@ export type PelagoModelTierUsageBucket = {
   quotaUnits: number
   unmeteredCalls?: number
   localFreeCalls?: number
+  /** Metered-API-only token totals used for honest higher-tier savings baselines. */
+  pricedInputTokens?: number
+  pricedOutputTokens?: number
+  pricedCacheReadTokens?: number
 }
 
 export type PelagoModelAgentUsageRow = {
@@ -143,6 +154,12 @@ export type PelagoModelFinopsSummary = {
   estimatedSavingsPercent: number
   frontierBaselineQuotaUnits: number
   savedQuotaUnits: number
+  /** Honest savings provenance so single-model users never see fake virtual savings. */
+  savingsBasis?: PelagoFinopsSavingsBasis
+  configuredRoutableTierCount?: number
+  activeTierCount?: number
+  distinctModelsUsed?: number
+  savingsBaselineLabel?: string | null
   failoverCalls: number
   measuredCalls?: number
   estimatedCalls?: number

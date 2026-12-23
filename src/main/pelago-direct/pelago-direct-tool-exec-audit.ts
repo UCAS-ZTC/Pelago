@@ -23,6 +23,11 @@ import {
   type PelagoWebAuditMeta
 } from './pelago-direct-web-governance'
 import {
+  captureWorkspaceFingerprint,
+  diffWorkspaceFingerprints,
+  type WorkspaceFingerprintSnapshot
+} from './pelago-direct-workspace-fingerprint'
+import {
   recordVaultProxyPostAudit,
   type PelagoVaultProxyAuditMeta
 } from './pelago-direct-vault-governance'
@@ -35,6 +40,7 @@ export type PreExecutionAuditState = {
     before: PelagoExecFileBeforeSnapshot | null
   }
   gitBefore?: PelagoExecGitBeforeSnapshot | null
+  workspaceBefore?: WorkspaceFingerprintSnapshot | null
 }
 
 export function readDirectArgStr(args: Record<string, unknown>, key: string): string {
@@ -155,12 +161,16 @@ export async function capturePreExecutionAuditState(
   if (call.name === 'run_shell') {
     const command = readDirectArgStr(parsedArgs, 'command')
     const cwd = readDirectArgStr(parsedArgs, 'cwd') || undefined
-    const gitBefore = await bridge.capturePreGitCommit({
-      command,
-      worktreeId: ctx.worktreeId,
-      cwd
-    })
-    return { approvedProposalId, gitBefore }
+    const gitBefore = await bridge.capturePreGitCommit({ command, worktreeId: ctx.worktreeId, cwd })
+    const skipFingerprint =
+      !command ||
+      isStrictReadOnlyShellCommand(command) ||
+      isSafeSingleGovernedBotCommand(command) ||
+      isSafeSingleStructuredWorkerCommand(command)
+    const workspaceBefore = skipFingerprint
+      ? null
+      : await captureWorkspaceFingerprint(ctx.launchDirectory).catch(() => null)
+    return { approvedProposalId, gitBefore, workspaceBefore }
   }
 
   return { approvedProposalId }
@@ -263,19 +273,10 @@ export async function recordPostExecutionAudit(
     const safeServer = sanitizeMcpSingleLineLabel(mcpMeta.serverName, 64) || 'mcp'
     const label = `${safeServer}/${mcpMeta.displayToolName}`
     await bridge.recordIrreversibleAudit({
-      sessionId: ctx.sessionId,
-      botId,
-      action: 'exec.mcp_tool',
-      targetId: label,
+      sessionId: ctx.sessionId, botId, action: 'exec.mcp_tool', targetId: label,
       summary: `Executed MCP tool ${label}`,
-      details: {
-        server: safeServer,
-        tool: mcpMeta.displayToolName,
-        isError: outcome.isError,
-        ...(outcome.interrupted ? { interrupted: true } : {})
-      },
-      approvedProposalId: pre.approvedProposalId,
-      extraSecrets: ctx.secrets
+      details: { server: safeServer, tool: mcpMeta.displayToolName, isError: outcome.isError, ...(outcome.interrupted ? { interrupted: true } : {}) },
+      approvedProposalId: pre.approvedProposalId, extraSecrets: ctx.secrets
     })
     return
   }
@@ -290,10 +291,21 @@ export async function recordPostExecutionAudit(
       if (recordedGit) { return }
     }
     if (!command || isStrictReadOnlyShellCommand(command) || isSafeSingleGovernedBotCommand(command) || isSafeSingleStructuredWorkerCommand(command)) { return }
+    const workspaceAfter = pre.workspaceBefore
+      ? await captureWorkspaceFingerprint(ctx.launchDirectory).catch(() => null)
+      : null
+    const workspaceChanges =
+      pre.workspaceBefore && workspaceAfter
+        ? diffWorkspaceFingerprints(pre.workspaceBefore, workspaceAfter, ctx.secrets)
+        : undefined
     await bridge.recordIrreversibleAudit({
       sessionId: ctx.sessionId, botId, action: 'exec.shell',
       targetId: command.slice(0, 120), summary: `Ran terminal command: ${command.slice(0, 96)}`,
-      details: { command, cwd: readDirectArgStr(parsedArgs, 'cwd') || undefined, isError: outcome.isError, ...(outcome.interrupted ? { interrupted: true } : {}) },
+      details: {
+        command, cwd: readDirectArgStr(parsedArgs, 'cwd') || undefined, isError: outcome.isError,
+        ...(outcome.interrupted ? { interrupted: true } : {}),
+        ...(workspaceChanges ? { workspaceChanges } : {})
+      },
       approvedProposalId: pre.approvedProposalId, extraSecrets: ctx.secrets
     })
   }

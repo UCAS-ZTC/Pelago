@@ -88,9 +88,17 @@ export async function resolvePelagoDelegationRoute(
   }
 ): Promise<DelegationSessionRouteBinding | null> {
   const taskKind = inferDelegationTaskKind(input)
+  const hint = !input.tier
+    ? inferLocalTaskHint({ text: `${input.title}\n${input.body}` })
+    : null
+  const inferredDelegationTier =
+    !input.tier && taskKind === 'delegation_general' && hint?.tierSource === 'heuristic'
+      ? hint.inferredTier
+      : undefined
   const resolved = await resolveTaskRouteForBot(runtime, target, {
     taskKind,
     tier: input.tier,
+    ...(inferredDelegationTier ? { inferredTier: inferredDelegationTier } : {}),
     specialty: input.specialty,
     actsForOwner: true,
     requiresTools: true,

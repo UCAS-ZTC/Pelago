@@ -9,7 +9,10 @@ import type {
   PelagoModelFinopsSummary
 } from '../../../../shared/ztc-bots/pelago-model-finops-types'
 import type { PelagoRoutableTier } from '../../../../shared/ztc-bots/pelago-model-registry-schema'
-import { formatTransparentFinopsHeadline } from './pelago-finops-display'
+import {
+  formatHonestFinopsSavings,
+  formatTransparentFinopsHeadline
+} from './pelago-finops-display'
 import { PelagoModelRoutingTracePanel } from './PelagoModelRoutingTracePanel'
 
 const BAR_WIDTH = 240
@@ -20,13 +23,6 @@ const TIER_FILL: Record<PelagoRoutableTier, string> = {
   economy: 'var(--status-success)',
   balanced: 'var(--ztc-chart-1)',
   frontier: 'var(--status-warning-text)'
-}
-
-function formatUsd(value: number): string {
-  if (!Number.isFinite(value) || value === 0) {
-    return '$0.00'
-  }
-  return value < 0.01 ? `$${value.toFixed(4)}` : `$${value.toFixed(2)}`
 }
 
 function formatCompactTokens(total: number): string {
@@ -275,30 +271,39 @@ export function PelagoModelFinopsBody({
             ) : null}
           </p>
         </div>
-        <div className="rounded-lg border border-border/80 bg-background p-2.5">
-          <div className="flex flex-wrap items-center gap-1">
-            <p className="text-3xs text-muted-foreground">
-              {t('ztc.finops.kpi.savings', 'vs All-Frontier')}
-            </p>
-            <Badge variant="outline">
-              <span className="text-3xs">{t('ztc.finops.basis.estimated', 'Estimated')}</span>
-            </Badge>
-          </div>
-          <p
-            className={
-              data.estimatedSavingsPercent > 0
-                ? 'mt-1 text-sm font-semibold text-[color-mix(in_srgb,var(--status-success)_78%,var(--foreground))] tabular-nums'
-                : 'mt-1 text-sm font-semibold text-foreground tabular-nums'
-            }
-          >
-            {data.estimatedSavingsPercent}%
-            {data.estimatedSavingsUsd > 0 ? (
-              <span className="ml-1.5 text-3xs font-normal text-muted-foreground">
-                ({formatUsd(data.estimatedSavingsUsd)})
-              </span>
-            ) : null}
-          </p>
-        </div>
+        {(() => {
+          const savings = formatHonestFinopsSavings(data, t)
+          return (
+            <div
+              className="rounded-lg border border-border/80 bg-background p-2.5"
+              data-pelago-finops-savings-kpi={savings.kind}
+            >
+              <div className="flex flex-wrap items-center gap-1">
+                <p className="text-3xs text-muted-foreground">{savings.kpiHeaderLabel}</p>
+                {savings.kind === 'saved' ? (
+                  <Badge variant="outline">
+                    <span className="text-3xs">{t('ztc.finops.basis.estimated', 'Estimated')}</span>
+                  </Badge>
+                ) : null}
+              </div>
+              <p
+                className={
+                  savings.kind === 'saved'
+                    ? 'mt-1 text-sm font-semibold text-[color-mix(in_srgb,var(--status-success)_78%,var(--foreground))] tabular-nums'
+                    : savings.kind === 'single_model' || savings.kind === 'unmetered'
+                      ? 'mt-1 text-xs font-medium text-muted-foreground'
+                      : 'mt-1 text-sm font-semibold text-foreground tabular-nums'
+                }
+                title={savings.tooltip ?? undefined}
+              >
+                {savings.kpiValue}
+              </p>
+              {savings.kpiCaption ? (
+                <p className="mt-0.5 text-3xs text-muted-foreground">{savings.kpiCaption}</p>
+              ) : null}
+            </div>
+          )
+        })()}
       </div>
 
       {data.totalCalls === 0 ? (

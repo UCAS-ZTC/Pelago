@@ -97,6 +97,7 @@ export async function resolveDelegationSessionRoute(args: {
   escalatedFromTier?: PelagoRoutableTier
   excludeKeys?: ReadonlySet<string>
   effectiveTier?: PelagoRoutableTier
+  tierSource?: 'explicit' | 'heuristic' | 'escalated'
   effectiveModelSpec?: string
   hasInteractiveOwnerAuthority: boolean
 }): Promise<DelegationSessionRoute> {
@@ -110,16 +111,19 @@ export async function resolveDelegationSessionRoute(args: {
     escalatedFromTier,
     excludeKeys,
     effectiveTier,
+    tierSource,
     effectiveModelSpec,
     hasInteractiveOwnerAuthority
   } = args
   const routingSource: 'user' | 'bot-self' | 'auto-route' | 'escalation' = escalatedFromTier
     ? 'escalation'
-    : effectiveTier
-      ? hasInteractiveOwnerAuthority
-        ? 'user'
-        : 'bot-self'
-      : 'auto-route'
+    : tierSource === 'heuristic'
+      ? 'auto-route'
+      : effectiveTier
+        ? hasInteractiveOwnerAuthority
+          ? 'user'
+          : 'bot-self'
+        : 'auto-route'
 
   if (effectiveModelSpec?.trim()) {
     const { providerId, modelId } = await parseDelegationModelSpec(effectiveModelSpec, bot.agent)
@@ -178,7 +182,7 @@ export async function resolveDelegationSessionRoute(args: {
     }
   }
 
-  if (effectiveTier || (routingMode !== 'fixed' && taskKind)) {
+  if ((effectiveTier && tierSource !== 'heuristic') || (routingMode !== 'fixed' && (effectiveTier || taskKind))) {
     const { decision } = await resolveBotModelRouteRuntime(runtime, bot, {
       ...(taskKind ? { taskKind } : {}),
       ...(effectiveTier ? { tier: effectiveTier } : {}),

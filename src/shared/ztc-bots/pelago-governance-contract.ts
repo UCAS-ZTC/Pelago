@@ -92,6 +92,7 @@ export type PelagoExecFileBeforeSnapshot = {
   displayPath: string
   zoneKind: 'shared_deliverable' | 'company_exports' | 'worktree' | 'bot_workspace'
   worktreeId?: string | null
+  workspaceBotId?: string | null
   sha256: string | null
   byteLength: number
   inlineText?: string
@@ -108,6 +109,7 @@ export type PelagoExecFileAfterSnapshot = {
   displayPath: string
   zoneKind: 'shared_deliverable' | 'company_exports' | 'worktree' | 'bot_workspace'
   worktreeId?: string | null
+  workspaceBotId?: string | null
   sha256: string | null
   byteLength: number
   diffPreview?: string
@@ -132,12 +134,44 @@ export type PelagoExecGitAfterSnapshot = {
   command?: string
 }
 
+export type PelagoExecShellWorkspaceChanges = {
+  created: string[]
+  modified: string[]
+  deleted: string[]
+  totalChanged: number
+  listTruncated?: boolean
+  scanTruncated?: boolean
+}
+
 export type PelagoRollbackDetail = {
   kind: 'file_restored' | 'file_removed' | 'git_reverted' | 'config_restored'
   path?: string
   branch?: string
   revertCommit?: string
+  /** Safe backup copy created before a conflict-override rollback (stored outside git worktrees). */
+  backupPath?: string
+  backupDisplayPath?: string
+  /** Audit ID of the new reversible owner audit record created for this rollback. */
+  rollbackAuditId?: string
   summary: string
+}
+
+export type PelagoAuditRollbackPreview = {
+  auditId: string
+  status: 'clean' | 'conflict' | 'unavailable'
+  conflictKind?: 'modified' | 'recreated' | 'missing_on_disk' | 'oversized'
+  relativePath: string
+  targetOp: 'restore' | 'delete'
+  liveExists: boolean
+  liveSha256: string | null
+  liveByteLength: number
+  targetExists: boolean
+  targetSha256: string | null
+  targetByteLength: number
+  diffText?: string | null
+  diffTruncated?: boolean
+  isBinary?: boolean
+  unavailableReason?: string
 }
 
 export type PelagoGovernanceAuditRecord = {
@@ -233,8 +267,17 @@ export const PelagoProposalDecideParams = lazyZodSchema(() =>
   })
 )
 
-export const PelagoAuditRollbackParams = lazyZodSchema(() =>
+export const PelagoAuditRollbackPreviewParams = lazyZodSchema(() =>
   z.strictObject({
     auditId: z.string().min(1)
+  })
+)
+
+export const PelagoAuditRollbackParams = lazyZodSchema(() =>
+  z.strictObject({
+    auditId: z.string().min(1),
+    conflictStrategy: z.enum(['abort', 'backup_and_restore']).optional(),
+    /** TOCTOU pin returned by `bots.org.audit.rollbackPreview` when using `backup_and_restore`. */
+    expectedLiveSha256: z.string().nullable().optional()
   })
 )
