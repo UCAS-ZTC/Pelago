@@ -79,7 +79,8 @@ CREATE TABLE IF NOT EXISTS pelago_delegations (
   settled_at INTEGER,
   batch_notified_at INTEGER,
   expected_count INTEGER,
-  routing_json TEXT
+  routing_json TEXT,
+  revision_started_at INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_pelago_del_session ON pelago_delegations (assignee_session_id, status);
 CREATE INDEX IF NOT EXISTS idx_pelago_del_assignee ON pelago_delegations (assignee_bot_id, status, updated_at DESC);
@@ -256,6 +257,7 @@ export function delegationRowToRecord(row: Record<string, unknown>): PelagoDeleg
     lastActivityAt: Number(row.last_activity_at),
     createdAt: Number(row.created_at),
     updatedAt: Number(row.updated_at),
-    settledAt: optNum(row.settled_at)
+    settledAt: optNum(row.settled_at),
+    revisionStartedAt: optNum(row.revision_started_at)
   }
 }

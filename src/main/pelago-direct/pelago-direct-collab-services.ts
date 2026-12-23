@@ -1,6 +1,7 @@
 // Runtime service bridge powering Pelago Direct's structured native collaboration tools (zero CLI parsing).
 import type { Bot } from '../../shared/bot-types'
 import { effectiveBotAuthority } from '../../shared/ztc-bots/pelago-org-authority'
+import { isPelagoDigestCardId } from '../../shared/ztc-bots/pelago-operating-digest'
 import { isOrgAncestor, normalizeBotOrg } from '../../shared/ztc-bots/pelago-org-tree'
 import { resolveEffectiveWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import {
@@ -10,24 +11,31 @@ import {
 } from '../../shared/ztc-cards/ztc-card-schema'
 import { botOfSession } from '../bots/bot-session-tabs'
 import { botTurnFor } from '../bots/bot-turn-for'
+import { parseDelegationDeliverables } from '../bots/pelago-org/pelago-delegation-deliverables'
 import { enrichDelegationReportResult } from '../bots/pelago-org/pelago-delegation-report-enrichment'
 import { readZtcSharedDefaults } from '../bots/ztc-shared/ztc-shared-defaults-and-skills'
+import { sendCollabImFile } from '../im-bridge/im-bridge-collab-send-file'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
-import { collectActiveModelFabricVaultSecrets } from './pelago-direct-model-catalog'
-import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
+import { inspectCollabArtifacts } from './pelago-direct-collab-artifact-ops'
+import {
+  inspectCollabCodeBranch,
+  listCollabWorkspaces,
+  startCollabCodeTask
+} from './pelago-direct-collab-dev-ops'
 import { readCollabSharedMemory, writeCollabSharedMemory } from './pelago-direct-collab-memory-ops'
 import {
   getCollabPipelineRunStatus,
   listCollabPipelines,
   runCollabPipeline
 } from './pelago-direct-collab-pipeline-ops'
-import { executeOwnerPipelineSlashCommand } from './pelago-direct-pipeline-command'
-import { createPelagoDirectExecutionGovernanceBridge } from './pelago-direct-exec-governance'
-import { sendCollabImFile } from '../im-bridge/im-bridge-collab-send-file'
 import type {
   PelagoDirectCollabCaller,
   PelagoDirectCollabServices
 } from './pelago-direct-collab-types'
+import { createPelagoDirectExecutionGovernanceBridge } from './pelago-direct-exec-governance'
+import { collectActiveModelFabricVaultSecrets } from './pelago-direct-model-catalog'
+import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
+import { executeOwnerPipelineSlashCommand } from './pelago-direct-pipeline-command'
 
 const RESERVED_DIRECTIVE_CARD_PREFIX = /^directive-/i
 
@@ -70,27 +78,18 @@ export function createPelagoDirectCollabServices(
 ): PelagoDirectCollabServices {
   const executionGovernance = createPelagoDirectExecutionGovernanceBridge(runtime)
   return {
-    readGovernancePolicy: async () => {
-      const defaults = await readZtcSharedDefaults().catch(() => null)
-      return defaults?.governancePolicy ?? 'approval'
-    },
-    readWebAccessPolicy: async (bot) => {
-      const defaults = await readZtcSharedDefaults().catch(() => null)
-      return resolveEffectiveWebAccessPolicy(defaults, bot)
-    },
+    readGovernancePolicy: async () =>
+      (await readZtcSharedDefaults().catch(() => null))?.governancePolicy ?? 'approval',
+    readWebAccessPolicy: async (bot) =>
+      resolveEffectiveWebAccessPolicy(await readZtcSharedDefaults().catch(() => null), bot),
     executionGovernance,
-
-    isOwnerActingTurn: async (sessionId) => {
-      try {
-        const turnFor = await botTurnFor(runtime, sessionId, { verifiedSessionId: sessionId })
-        return turnFor === 'owner'
-      } catch {
-        return false
-      }
-    },
-
-    isActiveIsolatedPipelineSession: (sessionId) => runtime.pelagoPipelines?.isIsolatedWorktreeSession?.(sessionId) === true,
-    hasActivePipelineSession: (sessionId) => runtime.pelagoPipelines?.hasActivePipelinesForSession?.(sessionId) === true,
+    isOwnerActingTurn: async (sessionId) =>
+      (await botTurnFor(runtime, sessionId, { verifiedSessionId: sessionId }).catch(() => 'none')) ===
+      'owner',
+    isActiveIsolatedPipelineSession: (sessionId) =>
+      runtime.pelagoPipelines?.isIsolatedWorktreeSession?.(sessionId) === true,
+    hasActivePipelineSession: (sessionId) =>
+      runtime.pelagoPipelines?.hasActivePipelinesForSession?.(sessionId) === true,
     executeOwnerPipelineSlashCommand: (input) => executeOwnerPipelineSlashCommand({ runtime, ...input }),
 
     dispatchDelegation: async (caller, input) => {
@@ -141,12 +140,7 @@ export function createPelagoDirectCollabServices(
         summary: input.summary,
         result: enrichedResult
       })
-      return {
-        ok: true,
-        delegationId: delegation.delegationId,
-        status: delegation.status,
-        settledAt: delegation.settledAt
-      }
+      return { ok: true, delegationId: delegation.delegationId, status: delegation.status, settledAt: delegation.settledAt }
     },
 
     escalateDelegation: async (caller, input) => {
@@ -178,50 +172,55 @@ export function createPelagoDirectCollabServices(
       if (input.action === 'reject' && delegation.status === 'in_progress') {
         runtime.pelagoOrg.armStallWatchdog()
       }
-      return {
-        ok: true,
-        delegationId: delegation.delegationId,
-        status: delegation.status,
-        revisionCount: delegation.revisionCount
-      }
+      return { ok: true, delegationId: delegation.delegationId, status: delegation.status, revisionCount: delegation.revisionCount }
     },
 
     listDelegations: async (caller, input) => {
       const callerBot = await requireVerifiedOwnerBot(runtime, caller)
+      const vaultSecrets = await collectActiveModelFabricVaultSecrets().catch(() => [])
+      const scrub = (s: string) => scrubDirectToolText(s, vaultSecrets)
       const limit = Math.max(1, Math.min(50, input.limit ?? 20))
-      const all = await runtime.pelagoOrg.listDelegations({
-        batchId: input.batchId,
-        activeOnly: input.activeOnly,
-        limit: Math.max(limit, 200)
-      })
+      const [all, departments] = await Promise.all([
+        runtime.pelagoOrg.listDelegations({ batchId: input.batchId, activeOnly: input.activeOnly, limit: Math.max(limit, 200) }),
+        runtime.pelagoOrg.listDepartments().catch(() => [])
+      ])
       const bots = runtime.bots.list()
-      const departments = await runtime.pelagoOrg.listDepartments().catch(() => [])
       const scoped = all
-        .filter(
-          (del) =>
-            del.assigneeBotId === callerBot.id ||
-            del.issuerBotId === callerBot.id ||
-            isOrgAncestor(bots, callerBot.id, del.assigneeBotId, departments)
-        )
+        .filter((d) => d.assigneeBotId === callerBot.id || d.issuerBotId === callerBot.id || isOrgAncestor(bots, callerBot.id, d.assigneeBotId, departments))
         .slice(0, limit)
       return {
         count: scoped.length,
-        delegations: scoped.map((d) => ({
-          delegationId: d.delegationId,
-          title: d.title,
-          status: d.status,
-          assigneeBotId: d.assigneeBotId,
-          issuerBotId: d.issuerBotId,
-          batchId: d.batchId,
-          summary: d.summary?.slice(0, 240) ?? null
-        }))
+        delegations: scoped.map((d) => {
+          const deliv = parseDelegationDeliverables(d.resultJson)
+          const safeCodes = deliv.codeDeliveries.map((cd) => ({
+            ...cd,
+            branch: scrub(cd.branch),
+            ...(cd.repoName ? { repoName: scrub(cd.repoName) } : {}),
+            ...(cd.baseRef ? { baseRef: scrub(cd.baseRef) } : {})
+          }))
+          return {
+            delegationId: d.delegationId,
+            parentDelegationId: d.parentDelegationId,
+            title: scrub(d.title),
+            status: d.status,
+            assigneeBotId: d.assigneeBotId,
+            issuerBotId: d.issuerBotId,
+            batchId: d.batchId,
+            summary: d.summary ? scrub(d.summary.slice(0, 240)) : null,
+            ...(safeCodes[0] ? { codeDelivery: safeCodes[0] } : {}),
+            ...(safeCodes.length > 1 ? { codeDeliveries: safeCodes } : {}),
+            ...(deliv.artifactIds.length > 0 ? { artifactIds: deliv.artifactIds } : {}),
+            ...(deliv.deliverablePaths.length > 0 ? { deliverablePaths: deliv.deliverablePaths.map(scrub) } : {})
+          }
+        })
       }
     },
 
     upsertDashboardCard: async (caller, input) => {
       const callerBot = await requireVerifiedOwnerBot(runtime, caller)
-      if (RESERVED_DIRECTIVE_CARD_PREFIX.test(input.cardId.trim())) {
-        throw new Error('Card IDs starting with "directive-" are reserved for server-managed directive briefings.')
+      const trimmedCardId = input.cardId.trim()
+      if (RESERVED_DIRECTIVE_CARD_PREFIX.test(trimmedCardId) || isPelagoDigestCardId(trimmedCardId) !== null) {
+        throw new Error(`Card ID "${trimmedCardId}" is reserved for server-managed briefings or operating digests.`)
       }
       const vaultSecrets = await collectActiveModelFabricVaultSecrets().catch(() => [])
       const scrub = (s: string) => scrubDirectToolText(s, vaultSecrets)
@@ -230,21 +229,18 @@ export function createPelagoDirectCollabServices(
         const defaults = await readZtcSharedDefaults().catch(() => null)
         const auth = effectiveBotAuthority(callerBot, defaults?.governancePolicy ?? 'approval')
         if (!auth.manageSharedHub || auth.requiresOwnerApprovalForGlobalConfig) {
-          throw new Error(
-            'Publishing shared company briefing cards requires Shared Hub authority (restricted under Mode C); omit shared=true to publish under your own employee scope.'
-          )
+          throw new Error('Publishing shared company briefing cards requires Shared Hub authority (restricted under Mode C).')
         }
       }
       const ownerBotId = isShared ? ZTC_CARD_SHARED_OWNER_ID : callerBot.id
-      const existing = await runtime.botCards.get(ownerBotId, input.cardId.trim()).catch(() => null)
+      const existing = await runtime.botCards.get(ownerBotId, trimmedCardId).catch(() => null)
       if (
         isShared &&
         existing &&
-        existing.updatedByBotId !== null &&
-        existing.updatedByBotId !== callerBot.id &&
-        normalizeBotOrg(callerBot).role !== 'chief'
+        normalizeBotOrg(callerBot).role !== 'chief' &&
+        (existing.updatedByBotId === null || existing.updatedByBotId !== callerBot.id)
       ) {
-        throw new Error('Cannot overwrite another employee’s shared dashboard card.')
+        throw new Error('Cannot overwrite an owner-created or another employee’s shared dashboard card.')
       }
       const safeTitle = scrub(input.title)
       const safeSubtitle = input.subtitle ? scrub(input.subtitle) : undefined
@@ -268,7 +264,7 @@ export function createPelagoDirectCollabServices(
         blocks.push({ type: 'markdown', content: safeSubtitle || safeTitle })
       }
       const validated = ZtcCardUpsertParams.parse({
-        cardId: input.cardId,
+        cardId: trimmedCardId,
         title: safeTitle,
         ...(safeSubtitle ? { subtitle: safeSubtitle } : {}),
         ...(input.status ? { status: input.status } : {}),
@@ -293,17 +289,15 @@ export function createPelagoDirectCollabServices(
       return { ok: true, cardId: card.cardId, ownerBotId: card.ownerBotId, version: card.version, status: card.status }
     },
 
-    listPipelines: async (caller, input) =>
-      listCollabPipelines(runtime, await requireVerifiedOwnerBot(runtime, caller), input),
-    runPipeline: async (caller, input) =>
-      runCollabPipeline(runtime, await requireVerifiedOwnerBot(runtime, caller), caller.sessionId, input),
-    getPipelineRunStatus: async (caller, input) =>
-      getCollabPipelineRunStatus(runtime, await requireVerifiedOwnerBot(runtime, caller), caller.sessionId, input),
-    readSharedMemory: async (caller, input) =>
-      readCollabSharedMemory(runtime, await requireVerifiedOwnerBot(runtime, caller), input),
-    writeSharedMemory: async (caller, input) =>
-      writeCollabSharedMemory(runtime, await requireVerifiedOwnerBot(runtime, caller), caller.sessionId, input),
-    sendImFile: async (caller, input) =>
-      sendCollabImFile(runtime, await requireVerifiedOwnerBot(runtime, caller), caller.sessionId, input)
+    listPipelines: async (caller, input) => listCollabPipelines(runtime, await requireVerifiedOwnerBot(runtime, caller), input),
+    runPipeline: async (caller, input) => runCollabPipeline(runtime, await requireVerifiedOwnerBot(runtime, caller), caller.sessionId, input),
+    getPipelineRunStatus: async (caller, input) => getCollabPipelineRunStatus(runtime, await requireVerifiedOwnerBot(runtime, caller), caller.sessionId, input),
+    readSharedMemory: async (caller, input) => readCollabSharedMemory(runtime, await requireVerifiedOwnerBot(runtime, caller), input),
+    writeSharedMemory: async (caller, input) => writeCollabSharedMemory(runtime, await requireVerifiedOwnerBot(runtime, caller), caller.sessionId, input),
+    sendImFile: async (caller, input) => sendCollabImFile(runtime, await requireVerifiedOwnerBot(runtime, caller), caller.sessionId, input),
+    listWorkspaces: async (caller, input) => listCollabWorkspaces(runtime, await requireVerifiedOwnerBot(runtime, caller), caller.sessionId, input),
+    startCodeTask: async (caller, input) => startCollabCodeTask(runtime, await requireVerifiedOwnerBot(runtime, caller), caller.sessionId, input),
+    inspectCodeBranch: async (caller, input) => inspectCollabCodeBranch(runtime, await requireVerifiedOwnerBot(runtime, caller), caller.sessionId, input),
+    inspectArtifacts: async (caller, input) => inspectCollabArtifacts(runtime, await requireVerifiedOwnerBot(runtime, caller), caller.sessionId, input)
   }
 }

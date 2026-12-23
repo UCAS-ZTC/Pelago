@@ -33,6 +33,7 @@ export type ParsedDelegationUiDeliverables = {
   deliverablePaths: string[]
   fullReportPath: string | null
   codeDelivery: PelagoCodeDeliverySummary | null
+  codeDeliveries: PelagoCodeDeliverySummary[]
   verification?: {
     verdict: PelagoVerificationVerdict
     groundedCount: number
@@ -73,12 +74,24 @@ export function parseDelegationUiDeliverables(
   resultJson: string | null | undefined
 ): ParsedDelegationUiDeliverables {
   if (!resultJson?.trim()) {
-    return { artifactIds: [], deliverablePaths: [], fullReportPath: null, codeDelivery: null }
+    return {
+      artifactIds: [],
+      deliverablePaths: [],
+      fullReportPath: null,
+      codeDelivery: null,
+      codeDeliveries: []
+    }
   }
   try {
     const parsed: unknown = JSON.parse(resultJson)
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return { artifactIds: [], deliverablePaths: [], fullReportPath: null, codeDelivery: null }
+      return {
+        artifactIds: [],
+        deliverablePaths: [],
+        fullReportPath: null,
+        codeDelivery: null,
+        codeDeliveries: []
+      }
     }
     const obj = parsed as Record<string, unknown>
     const artifactIds = normalizeStringList(obj.artifactIds)
@@ -90,7 +103,22 @@ export function parseDelegationUiDeliverables(
       typeof obj.fullReportPath === 'string' && obj.fullReportPath.trim()
         ? obj.fullReportPath.trim()
         : null
-    const codeDelivery = parsePelagoCodeDeliverySummary(obj.codeDelivery)
+    const codeDeliveries: PelagoCodeDeliverySummary[] = []
+    const seenWts = new Set<string>()
+    const addCode = (cd: PelagoCodeDeliverySummary | null) => {
+      if (!cd || seenWts.has(cd.worktreeId) || codeDeliveries.length >= 6) {
+        return
+      }
+      seenWts.add(cd.worktreeId)
+      codeDeliveries.push(cd)
+    }
+    addCode(parsePelagoCodeDeliverySummary(obj.codeDelivery))
+    if (Array.isArray(obj.codeDeliveries)) {
+      for (const item of obj.codeDeliveries) {
+        addCode(parsePelagoCodeDeliverySummary(item))
+      }
+    }
+    const codeDelivery = codeDeliveries[0] ?? null
     let verification: ParsedDelegationUiDeliverables['verification']
     if (obj.verification && typeof obj.verification === 'object' && !Array.isArray(obj.verification)) {
       const v = obj.verification as Record<string, unknown>
@@ -111,10 +139,17 @@ export function parseDelegationUiDeliverables(
       deliverablePaths,
       fullReportPath,
       codeDelivery,
+      codeDeliveries,
       ...(verification ? { verification } : {})
     }
   } catch {
-    return { artifactIds: [], deliverablePaths: [], fullReportPath: null, codeDelivery: null }
+    return {
+      artifactIds: [],
+      deliverablePaths: [],
+      fullReportPath: null,
+      codeDelivery: null,
+      codeDeliveries: []
+    }
   }
 }
 
@@ -144,8 +179,13 @@ export function PelagoDelegationDeliverablesStrip({
       ...(parsed.fullReportPath ? [parsed.fullReportPath] : [])
     ])
   ]
-  const codeDelivery = parsed.codeDelivery
-  if (parsed.artifactIds.length === 0 && files.length === 0 && !codeDelivery && !parsed.verification) {
+  const codeDeliveries = parsed.codeDeliveries
+  if (
+    parsed.artifactIds.length === 0 &&
+    files.length === 0 &&
+    codeDeliveries.length === 0 &&
+    !parsed.verification
+  ) {
     return null
   }
 
@@ -203,73 +243,69 @@ export function PelagoDelegationDeliverablesStrip({
     await copyPath(filePath)
   }
 
-  const passedChecks = codeDelivery
-    ? codeDelivery.checks.filter((c) => c.exitCode === 0 && !c.timedOut).length
-    : 0
-  const failedChecks = codeDelivery
-    ? codeDelivery.checks.filter((c) => c.exitCode !== 0 || c.timedOut).length
-    : 0
-
   return (
     <div data-pelago-delegation-deliverables="" className="flex min-w-0 flex-col gap-1.5 pt-0.5">
-      {codeDelivery ? (
-        <div
-          data-pelago-code-delivery-card={codeDelivery.worktreeId}
-          className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-md border border-primary/25 bg-primary/5 px-2 py-1.5"
-        >
-          <div className="flex min-w-40 flex-1 basis-44 flex-wrap items-center gap-x-2 gap-y-1 text-3xs">
-            <span className="inline-flex min-w-0 max-w-full items-center gap-1 font-mono font-medium text-foreground">
-              <GitBranch className="size-3 shrink-0 text-primary" aria-hidden />
-              <span className="truncate">{codeDelivery.branch}</span>
-            </span>
-            {codeDelivery.repoName ? (
-              <span className="truncate text-muted-foreground">{codeDelivery.repoName}</span>
-            ) : null}
-            <span className="inline-flex shrink-0 items-center gap-1 tabular-nums text-muted-foreground">
-              <span>
-                {codeDelivery.changedFileCount === 1
-                  ? t('pelago.org.delegation.codeFilesCountOne', '1 file')
-                  : t('pelago.org.delegation.codeFilesCount', '{{count}} files', {
-                      count: codeDelivery.changedFileCount
-                    })}
+      {codeDeliveries.map((delivery) => {
+        const passedChecks = delivery.checks.filter((c) => c.exitCode === 0 && !c.timedOut).length
+        const failedChecks = delivery.checks.filter((c) => c.exitCode !== 0 || c.timedOut).length
+        return (
+          <div
+            key={delivery.worktreeId}
+            data-pelago-code-delivery-card={delivery.worktreeId}
+            className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-md border border-primary/25 bg-primary/5 px-2 py-1.5"
+          >
+            <div className="flex min-w-40 flex-1 basis-44 flex-wrap items-center gap-x-2 gap-y-1 text-3xs">
+              <span className="inline-flex min-w-0 max-w-full items-center gap-1 font-mono font-medium text-foreground">
+                <GitBranch className="size-3 shrink-0 text-primary" aria-hidden />
+                <span className="truncate">{delivery.branch}</span>
               </span>
-              <span className="font-mono text-status-success">
-                +{codeDelivery.addedLines}
-              </span>
-              <span className="font-mono text-destructive">-{codeDelivery.removedLines}</span>
-            </span>
-            {codeDelivery.checks.length > 0 ? (
+              {delivery.repoName ? (
+                <span className="truncate text-muted-foreground">{delivery.repoName}</span>
+              ) : null}
               <span className="inline-flex shrink-0 items-center gap-1 tabular-nums text-muted-foreground">
-                {failedChecks > 0 ? (
-                  <XCircle className="size-3 shrink-0 text-destructive" aria-hidden />
-                ) : (
-                  <CheckCircle2 className="size-3 shrink-0 text-status-success" aria-hidden />
-                )}
                 <span>
-                  {t('pelago.org.delegation.codeChecksSummary', 'Checks {{passed}}/{{total}}', {
-                    passed: passedChecks,
-                    total: codeDelivery.checks.length
-                  })}
+                  {delivery.changedFileCount === 1
+                    ? t('pelago.org.delegation.codeFilesCountOne', '1 file')
+                    : t('pelago.org.delegation.codeFilesCount', '{{count}} files', {
+                        count: delivery.changedFileCount
+                      })}
                 </span>
+                <span className="font-mono text-status-success">+{delivery.addedLines}</span>
+                <span className="font-mono text-destructive">-{delivery.removedLines}</span>
               </span>
+              {delivery.checks.length > 0 ? (
+                <span className="inline-flex shrink-0 items-center gap-1 tabular-nums text-muted-foreground">
+                  {failedChecks > 0 ? (
+                    <XCircle className="size-3 shrink-0 text-destructive" aria-hidden />
+                  ) : (
+                    <CheckCircle2 className="size-3 shrink-0 text-status-success" aria-hidden />
+                  )}
+                  <span>
+                    {t('pelago.org.delegation.codeChecksSummary', 'Checks {{passed}}/{{total}}', {
+                      passed: passedChecks,
+                      total: delivery.checks.length
+                    })}
+                  </span>
+                </span>
+              ) : null}
+            </div>
+            {canOpenLocalFile ? (
+              <Button
+                type="button"
+                size="xs"
+                variant="default"
+                disabled={openingReview}
+                data-pelago-review-in-engineering={delivery.worktreeId}
+                onClick={() => void handleReviewCodeInEngineering(delivery)}
+                className="shrink-0"
+              >
+                <Code2 className="size-3 shrink-0" aria-hidden />
+                <span>{t('pelago.org.delegation.reviewInEngineering', 'Review in Engineering')}</span>
+              </Button>
             ) : null}
           </div>
-          {canOpenLocalFile ? (
-            <Button
-              type="button"
-              size="xs"
-              variant="default"
-              disabled={openingReview}
-              data-pelago-review-in-engineering={codeDelivery.worktreeId}
-              onClick={() => void handleReviewCodeInEngineering(codeDelivery)}
-              className="shrink-0"
-            >
-              <Code2 className="size-3 shrink-0" aria-hidden />
-              <span>{t('pelago.org.delegation.reviewInEngineering', 'Review in Engineering')}</span>
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
+        )
+      })}
 
       {parsed.artifactIds.length > 0 || files.length > 0 || parsed.verification ? (
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">

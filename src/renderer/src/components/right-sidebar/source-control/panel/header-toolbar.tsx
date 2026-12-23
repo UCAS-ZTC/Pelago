@@ -11,6 +11,10 @@ import {
   CreatePrHeaderButton,
   SuppressedGitHubPRToolbar
 } from './header-review-actions'
+import {
+  PelagoLocalBranchMergeButton,
+  useLocalBranchMergeRepoId
+} from '@/pelago-shell/PelagoLocalBranchMergeButton'
 import { SourceControlBranchContextRow } from './branch-context-row'
 import {
   SourceControlHeaderOverflowMenu,
@@ -43,6 +47,7 @@ type SourceControlHeaderToolbarProps = SourceControlFileFilterProps & {
   operationRow?: React.ReactNode
   /** Labeled Git Graph button; null where the context has no Git history (folders). */
   graphControl?: React.ReactNode
+  worktreeId?: string | null
   /** The file-list header carries filter, Graph and overflow, so the panel header has no tool row. */
   toolsInFileListHeader: boolean
 }
@@ -67,6 +72,7 @@ export function SourceControlHeaderToolbar({
   branchLineTotal,
   operationRow,
   graphControl,
+  worktreeId,
   toolsInFileListHeader
 }: SourceControlHeaderToolbarProps): React.JSX.Element | null {
   const embedded = useSourceControlScope() !== null
@@ -74,7 +80,7 @@ export function SourceControlHeaderToolbar({
   const { toggleRef, onCollapsed } = useSourceControlFilterToggleFocus()
   const filterProps = { filterQuery, filterExpanded, onFilterQueryChange, onFilterExpandedChange }
 
-  const reviewControl = hostedReview ? (
+  const hostedReviewControl = hostedReview ? (
     <HostedReviewToolbarLink
       review={hostedReview}
       onOpenHostedReviewInChecks={onOpenHostedReviewInChecks}
@@ -87,6 +93,15 @@ export function SourceControlHeaderToolbar({
   ) : visibleCreatePrHeaderAction ? (
     <CreatePrHeaderButton action={visibleCreatePrHeaderAction} onClick={onCreatePrHeaderClick} />
   ) : null
+
+  const mergeRepoId = useLocalBranchMergeRepoId(worktreeId)
+  const reviewControl =
+    mergeRepoId || hostedReviewControl ? (
+      <div className="flex shrink-0 items-center gap-1.5">
+        <PelagoLocalBranchMergeButton worktreeId={worktreeId} />
+        {hostedReviewControl}
+      </div>
+    ) : null
 
   const branchContext = (
     <SourceControlBranchContextRow

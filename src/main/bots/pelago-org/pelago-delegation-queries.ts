@@ -95,7 +95,7 @@ export function updateDelegationRow(
       `UPDATE pelago_delegations SET
          assignee_session_id = ?, status = ?, auto_captured = ?, revision_count = ?,
          stall_notified_at = ?, summary = ?, result_json = ?, last_error = ?, feedback = ?,
-         routing_json = ?, last_activity_at = ?, updated_at = ?, settled_at = ?
+         routing_json = ?, last_activity_at = ?, updated_at = ?, settled_at = ?, revision_started_at = ?
        WHERE delegation_id = ?${casClause}`
     )
     .run(
@@ -116,6 +116,9 @@ export function updateDelegationRow(
       patch.lastActivityAt ?? now,
       now,
       patch.settledAt !== undefined ? patch.settledAt : current.settledAt,
+      patch.revisionStartedAt !== undefined
+        ? patch.revisionStartedAt
+        : (current.revisionStartedAt ?? null),
       delegationId,
       ...(expectedStatuses ?? [])
     )
@@ -235,9 +238,9 @@ export function touchDelegationActivityRow(
 ): void {
   db.prepare(
     `UPDATE pelago_delegations
-     SET last_activity_at = ?, updated_at = ?
+     SET last_activity_at = ?
      WHERE delegation_id = ? AND status IN ('assigned', 'in_progress', 'rejected', 'stalled')`
-  ).run(now, now, delegationId)
+  ).run(now, delegationId)
 }
 
 /** Grants active delegations a post-restart grace window so closing the app never causes false instant stalls. */

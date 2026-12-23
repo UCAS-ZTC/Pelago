@@ -1,5 +1,5 @@
 // Hark-style drill-down detail view (rendered in a Sheet drawer on Dashboard or inline in Bot sidebar).
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { ArrowLeft, ExternalLink } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -9,14 +9,12 @@ import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 import { cn } from '@/lib/class-names'
 import { hasVisibleOverlay } from '@/lib/overlay-interaction/visible-overlay'
 import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
-import { runWithFinally } from '@/lib/run-with-finally'
 import { useAppStore } from '@/store/index'
 import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
 import type {
-  ZtcCardAction,
   ZtcCardRecord,
   ZtcDrillDown,
   ZtcDrillDownLink
@@ -26,127 +24,15 @@ import { openBotSession } from '../bots/bot-session-open'
 import { BotItemMarkdown } from '../bots/items/BotItemMarkdown'
 import { openBotItem } from '../bots/items/bot-item-open'
 import { PelagoEvidenceSection } from '../pelago-evidence/PelagoEvidenceDrawer'
+import { ZtcCardActionButtons } from './ZtcCardActionButtons'
 import { ZtcCardBlocks } from './ZtcCardBlocks'
-import { executeZtcCardAction, type ZtcCardsRuntimeTarget } from './ztc-cards-client'
+import type { ZtcCardsRuntimeTarget } from './ztc-cards-client'
+
+export { ZtcCardActionButtons }
 
 export type ActiveDrillDown = {
   card: Pick<ZtcCardRecord, 'cardId' | 'ownerBotId' | 'title' | 'evidence'>
   drillDown: ZtcDrillDown
-}
-
-export function ZtcCardActionButtons({
-  card,
-  actions,
-  context,
-  target
-}: {
-  card: Pick<ZtcCardRecord, 'cardId' | 'ownerBotId'>
-  actions: readonly ZtcCardAction[]
-  context?: Record<string, unknown>
-  target?: ZtcCardsRuntimeTarget
-}): React.JSX.Element | null {
-  const t = useTranslate()
-  const [busyId, setBusyId] = useState<string | null>(null)
-  const [confirmId, setConfirmId] = useState<string | null>(null)
-  const [feedback, setFeedback] = useState<{ text: string; isError: boolean } | null>(null)
-
-  if (actions.length === 0) {
-    return null
-  }
-
-  const runAction = async (action: ZtcCardAction) => {
-    if (action.confirm && confirmId !== action.id) {
-      setConfirmId(action.id)
-      return
-    }
-    setConfirmId(null)
-    setBusyId(action.id)
-    setFeedback(null)
-    await runWithFinally(
-      async () => {
-        try {
-          const res = await executeZtcCardAction(
-            {
-              cardId: card.cardId,
-              ownerBotId: card.ownerBotId,
-              actionId: action.id,
-              ...(context ? { context } : {})
-            },
-            target
-          )
-          setFeedback({
-            text:
-              res.kind === 'ask_bot'
-                ? t('ztc.cards.sentToBotChat', 'Sent to bot chat.')
-                : res.kind === 'run_automation'
-                  ? t('ztc.cards.automationStarted', 'Automation started.')
-                  : t('ztc.cards.eventDispatched', 'Event "{{type}}" dispatched.', {
-                      type: res.eventType ?? 'card.action'
-                    }),
-            isError: false
-          })
-        } catch (error) {
-          setFeedback({
-            text:
-              error instanceof Error
-                ? error.message
-                : t('ztc.cards.actionFailed', 'Action failed.'),
-            isError: true
-          })
-        }
-      },
-      () => setBusyId(null)
-    )
-  }
-
-  return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex flex-wrap items-center gap-1.5">
-        {actions.map((action) => {
-          const confirming = confirmId === action.id
-          return (
-            <Button
-              key={action.id}
-              size="xs"
-              variant={confirming ? 'destructive' : (action.variant ?? 'secondary')}
-              disabled={busyId !== null}
-              onClick={() => void runAction(action)}
-            >
-              {confirming
-                ? t('ztc.cards.confirmAction', 'Confirm: {{label}}', { label: action.label })
-                : action.label}
-            </Button>
-          )
-        })}
-        {confirmId ? (
-          <Button
-            size="xs"
-            variant="ghost"
-            disabled={busyId !== null}
-            onClick={() => setConfirmId(null)}
-          >
-            {t('ztc.cards.cancel', 'Cancel')}
-          </Button>
-        ) : null}
-      </div>
-      {confirmId ? (
-        <div className="text-2xs text-muted-foreground">
-          {actions.find((a) => a.id === confirmId)?.confirm}
-        </div>
-      ) : null}
-      {feedback ? (
-        <div
-          role={feedback.isError ? 'alert' : 'status'}
-          className={cn(
-            'text-2xs',
-            feedback.isError ? 'text-destructive' : 'text-muted-foreground'
-          )}
-        >
-          {feedback.text}
-        </div>
-      ) : null}
-    </div>
-  )
 }
 
 export function ZtcCardDrillDownView({

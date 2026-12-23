@@ -118,6 +118,20 @@ export const GitBulkPaths = lazyZodSchema(() =>
   })
 )
 
+export const GitLocalBranchMergePreview = lazyZodSchema(() =>
+  WorktreeSelector.extend({
+    targetBranch: z.string().trim().min(1).max(200).optional()
+  })
+)
+
+export const GitMergeLocalBranch = lazyZodSchema(() =>
+  WorktreeSelector.extend({
+    targetBranch: z.string().trim().min(1).max(200).optional(),
+    strategy: z.enum(['merge', 'squash']).optional(),
+    commitMessage: z.string().trim().min(1).max(1_000).optional()
+  })
+)
+
 // Why: optional so older hosts strip it and stage the listed `filePaths` instead.
 export const GitBulkStage = lazyZodSchema(() =>
   GitBulkPaths.extend({

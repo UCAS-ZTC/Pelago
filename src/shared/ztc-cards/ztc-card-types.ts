@@ -24,11 +24,17 @@ export type ZtcCardAction = {
   label: string
   variant?: 'default' | 'secondary' | 'destructive' | 'outline'
   confirm?: string
-  kind: 'emit_event' | 'ask_bot' | 'run_automation'
+  kind: 'emit_event' | 'ask_bot' | 'run_automation' | 'review_worktree' | 'delegation_decision'
   eventType?: string
   botId?: string
   prompt?: string
   automationId?: string
+  worktreeId?: string
+  repoId?: string
+  branch?: string
+  baseRef?: string
+  delegationId?: string
+  decision?: 'accept' | 'reject'
   payload?: Record<string, unknown>
 }
 

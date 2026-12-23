@@ -90,12 +90,8 @@ export async function openWorktreeDiffInEngineeringMode(input: {
     return false
   }
 
-  setPelagoIdeLeftOpen(true)
-  setPelagoIdeLeftTab('source-control')
-  setPelagoIdeRightAgentOpen(true)
-
-  // Hydrate live Git working-tree status into Zustand BEFORE opening any combined diff tab so
-  // `openAllDiffs` snapshots real entries instead of freezing an empty list on first jump.
+  // Hydrate live Git working-tree status & branch compare BEFORE mounting SourceControl so
+  // `<SourceControl />`'s own compare effect cannot race and drop `review-jump`'s hydrated entries.
   const liveStatus =
     typeof window.api?.git?.status === 'function'
       ? await window.api.git.status({ worktreePath: resolvedPath }).catch(() => null)
@@ -110,25 +106,38 @@ export async function openWorktreeDiffInEngineeringMode(input: {
   const storeRepo = useAppStore
     .getState()
     .repos.find((r) => r.id === (worktree.repoId || repoId))
-  const baseRef = codeDelivery.baseRef?.trim() || storeRepo?.worktreeBaseRef?.trim() || ''
+  const baseCandidates = [
+    codeDelivery.baseRef?.trim(),
+    storeRepo?.worktreeBaseRef?.trim(),
+    'main',
+    'master'
+  ].filter((ref): ref is string => Boolean(ref))
   let compare: Awaited<ReturnType<NonNullable<typeof window.api.git.branchCompare>>> | null = null
-  if (baseRef && typeof window.api?.git?.branchCompare === 'function') {
-    const requestKey = `review-jump:${worktreeId}:${seq}`
-    useAppStore
-      .getState()
-      .beginGitBranchCompareRequest(worktreeId, requestKey, baseRef, {
-        preserveExistingSummary: true
-      })
-    compare = await window.api.git
-      .branchCompare({ worktreePath: resolvedPath, baseRef })
-      .catch(() => null)
-    if (seq !== reviewJumpSeq) {
-      return false
-    }
-    if (compare) {
-      useAppStore.getState().setGitBranchCompareResult(worktreeId, requestKey, compare)
+  if (typeof window.api?.git?.branchCompare === 'function') {
+    for (const candidateRef of new Set(baseCandidates)) {
+      const requestKey = `review-jump:${worktreeId}:${seq}:${candidateRef}`
+      useAppStore
+        .getState()
+        .beginGitBranchCompareRequest(worktreeId, requestKey, candidateRef, {
+          preserveExistingSummary: true
+        })
+      const probe = await window.api.git
+        .branchCompare({ worktreePath: resolvedPath, baseRef: candidateRef })
+        .catch(() => null)
+      if (seq !== reviewJumpSeq) {
+        return false
+      }
+      if (probe && probe.summary.status === 'ready') {
+        compare = probe
+        useAppStore.getState().setGitBranchCompareResult(worktreeId, requestKey, probe)
+        break
+      }
     }
   }
+
+  setPelagoIdeLeftOpen(true)
+  setPelagoIdeLeftTab('source-control')
+  setPelagoIdeRightAgentOpen(true)
 
   const hydratedEntries =
     liveStatus && !liveStatus.readError

@@ -86,6 +86,7 @@ export type PelagoDelegationRecord = {
   createdAt: number
   updatedAt: number
   settledAt: number | null
+  revisionStartedAt?: number | null
 }
 
 export const PelagoDelegationDispatchParams = lazyZodSchema(() =>

@@ -318,7 +318,12 @@ export function ZtcCardItem({
             />
             {card.actions.length > 0 ? (
               <div className="border-t border-border/60 pt-2.5">
-                <ZtcCardActionButtons card={card} actions={card.actions} target={target} />
+                <ZtcCardActionButtons
+                  card={card}
+                  actions={card.actions}
+                  target={target}
+                  onActionCompleted={onChanged}
+                />
               </div>
             ) : null}
             {footerSlot}

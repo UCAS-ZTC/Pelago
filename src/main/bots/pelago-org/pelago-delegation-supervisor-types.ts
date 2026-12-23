@@ -8,6 +8,7 @@ import type {
   PelagoRoutableTier
 } from '../../../shared/ztc-bots/pelago-model-registry-schema'
 import type { PelagoGovernancePolicy } from '../../../shared/ztc-bots/pelago-org-schema'
+import type { PelagoVerifiedArtifactSummary } from '../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { DelegationSessionRouteBinding } from './pelago-delegation-routing'
 import type { PelagoOrgRemote } from './pelago-org-ops'
 
@@ -64,5 +65,8 @@ export type PelagoSupervisorDeps = {
     vaultSecrets: readonly string[],
     options?: { sinceAt?: number }
   ) => Promise<PelagoCodeDeliverySummary | null>
+  getArtifactSummaries?: (
+    artifactIds: readonly string[]
+  ) => Promise<readonly PelagoVerifiedArtifactSummary[]>
   syncDelegationBriefingCard?: (delegation: PelagoDelegationRecord) => Promise<void>
 }

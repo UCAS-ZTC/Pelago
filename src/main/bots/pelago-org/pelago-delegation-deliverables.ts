@@ -45,7 +45,8 @@ const RESERVED_DELEGATION_RESULT_KEYS = new Set([
   'deliverablePaths',
   'files',
   'fullReportPath',
-  'codeDelivery'
+  'codeDelivery',
+  'codeDeliveries'
 ])
 
 export type ParsedDelegationDeliverables = {
@@ -53,6 +54,7 @@ export type ParsedDelegationDeliverables = {
   deliverablePaths: string[]
   fullReportPath: string | null
   codeDelivery: PelagoCodeDeliverySummary | null
+  codeDeliveries: PelagoCodeDeliverySummary[]
   verification?: {
     verdict: PelagoVerificationVerdict
     groundedCount: number
@@ -127,7 +129,23 @@ export function parseDelegationDeliverables(
     typeof obj.fullReportPath === 'string' && obj.fullReportPath.trim()
       ? obj.fullReportPath.trim()
       : null
-  const codeDelivery = parsePelagoCodeDeliverySummary(obj.codeDelivery)
+  const primaryCodeDelivery = parsePelagoCodeDeliverySummary(obj.codeDelivery)
+  const codeDeliveries: PelagoCodeDeliverySummary[] = []
+  const seenWorktrees = new Set<string>()
+  const pushCode = (cd: PelagoCodeDeliverySummary | null) => {
+    if (!cd || seenWorktrees.has(cd.worktreeId) || codeDeliveries.length >= 6) {
+      return
+    }
+    seenWorktrees.add(cd.worktreeId)
+    codeDeliveries.push(cd)
+  }
+  pushCode(primaryCodeDelivery)
+  if (Array.isArray(obj.codeDeliveries)) {
+    for (const entry of obj.codeDeliveries) {
+      pushCode(parsePelagoCodeDeliverySummary(entry))
+    }
+  }
+  const codeDelivery = codeDeliveries[0] ?? null
   let verification: ParsedDelegationDeliverables['verification']
   if (obj.verification && typeof obj.verification === 'object' && !Array.isArray(obj.verification)) {
     const v = obj.verification as Record<string, unknown>
@@ -151,6 +169,7 @@ export function parseDelegationDeliverables(
     deliverablePaths,
     fullReportPath,
     codeDelivery,
+    codeDeliveries,
     ...(verification ? { verification } : {})
   }
 }

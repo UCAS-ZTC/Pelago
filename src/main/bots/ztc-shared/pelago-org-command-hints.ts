@@ -8,7 +8,10 @@ import type { ResolvedPelagoOrgTerminology } from '../../../shared/ztc-bots/pela
 import { normalizeBotOrg } from '../../../shared/ztc-bots/pelago-org-tree'
 import { BOT_ORCA_CLI } from '../bot-preamble'
 
-export function buildIsolatedCodeChangesHint(): string {
+export function buildIsolatedCodeChangesHint(useNativeCollab = false): string {
+  if (useNativeCollab) {
+    return `- **Isolated Code Changes & Evidence (Native Tools)**: When asked to modify code, fix bugs, or add tests in a project repository, NEVER edit the owner's main branch directly. Call \`workspace_list\` to discover registered Git repositories, then call \`code_task_start\` (\`repo\`, multi-line \`spec\`, optional \`title\` / \`base_branch\`) to launch an isolated child-branch coding worker — zero shell quoting needed. End your turn after \`code_task_start\`; Pelago automatically wakes you when the isolated worker finishes and attaches its branch, diff stats, and test check results. Use \`code_branch_inspect\` to review branch diffs/checks and \`artifact_inspect\` to list or verify persisted evidence artifacts.`
+  }
   return `- **Isolated Code Changes (Git Worktree)**: When asked to modify code, fix bugs, or add tests in a project repository, NEVER edit the owner's main branch directly. Discover registered repositories via \`${BOT_ORCA_CLI} repo list --json\` (or inspect read-only first) and launch an isolated branch worker via ONE standalone command: \`${BOT_ORCA_CLI} orchestration worker-start --worktree new-child --repo <repo-name-or-id> --agent pelago-direct --spec "<single-line coding and test verification instructions without backticks or shell operators>"\`. Keep \`--spec\` on ONE line without backticks or shell operators (\`&&\`, \`;\`, \`|\`, \`$()\`). Then end your turn; Pelago automatically wakes you when the isolated worker finishes and attaches its branch, diff stats, and check results to your delegation report.`
 }
 
@@ -96,6 +99,6 @@ export function buildPelagoHierarchyCommandHints(input: {
     )
   }
 
-  hints.push(buildIsolatedCodeChangesHint())
+  hints.push(buildIsolatedCodeChangesHint(useNativeCollab))
   return hints
 }

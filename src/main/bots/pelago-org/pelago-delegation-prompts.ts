@@ -15,12 +15,12 @@ function sanitizeInlineCodeRef(text: string, max: number): string {
 }
 
 function formatDeliverableRefsLines(resultJson: string | null | undefined, indent = ''): string[] {
-  const { artifactIds, deliverablePaths, fullReportPath, codeDelivery } =
+  const { artifactIds, deliverablePaths, fullReportPath, codeDeliveries } =
     parseDelegationDeliverables(resultJson)
   const files = [...new Set([...deliverablePaths, ...(fullReportPath ? [fullReportPath] : [])])]
   const lines: string[] = []
-  if (codeDelivery) {
-    lines.push(...formatCodeDeliveryPromptLines(codeDelivery, indent))
+  for (const cd of codeDeliveries) {
+    lines.push(...formatCodeDeliveryPromptLines(cd, indent))
   }
   if (files.length > 0) {
     lines.push(
@@ -30,7 +30,7 @@ function formatDeliverableRefsLines(resultJson: string | null | undefined, inden
   }
   if (artifactIds.length > 0) {
     lines.push(
-      `${indent}Verified Artifacts (inspect via \`${BOT_ORCA_CLI} bot artifact show <id>\`): ${artifactIds.map((id) => `\`${sanitizeInlineCodeRef(id, 128)}\``).join(', ')}`
+      `${indent}Verified Artifacts (inspect via native \`artifact_inspect\` or \`${BOT_ORCA_CLI} bot artifact show <id>\`): ${artifactIds.map((id) => `\`${sanitizeInlineCodeRef(id, 128)}\``).join(', ')}`
     )
   }
   return lines

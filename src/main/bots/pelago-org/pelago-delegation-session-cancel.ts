@@ -232,6 +232,8 @@ export function buildPelagoSupervisorDeps(input: {
       collectCodeDeliveryForSession(input.runtime(), sessionId, vaultSecrets, options).catch(
         () => null
       ),
+    getArtifactSummaries: (artifactIds) =>
+      input.runtime().pelagoArtifacts.getManySummaries([...artifactIds]).catch(() => []),
     syncDelegationBriefingCard: (delegation) =>
       syncOwnerDelegationBriefingCard(
         {
@@ -240,6 +242,8 @@ export function buildPelagoSupervisorDeps(input: {
           upsertCard: (card) => input.runtime().botCards.upsert(card),
           removeCard: (ownerBotId, cardId) => input.runtime().botCards.remove(ownerBotId, cardId),
           readUiLanguage: input.readUiLanguage,
+          getArtifactSummaries: (artifactIds) =>
+            input.runtime().pelagoArtifacts.getManySummaries([...artifactIds]).catch(() => []),
           collectVaultSecrets: () => collectActiveModelFabricVaultSecrets().catch(() => [])
         },
         delegation

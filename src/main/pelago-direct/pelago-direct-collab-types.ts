@@ -6,6 +6,7 @@ import type {
   PelagoModelSpecialty,
   PelagoRoutableTier
 } from '../../shared/ztc-bots/pelago-model-registry-schema'
+import type { PelagoVerificationVerdict } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { ZtcCardStatus } from '../../shared/ztc-cards/ztc-card-types'
 import type { PelagoDirectExecutionGovernanceBridge } from './pelago-direct-exec-governance'
 
@@ -147,6 +148,39 @@ export type PelagoDirectCollabServices = {
       allowedRoots?: readonly string[]
       readonlyAllowedFiles?: readonly string[]
       secrets?: readonly string[]
+    }
+  ) => Promise<Record<string, unknown>>
+  listWorkspaces?: (
+    caller: PelagoDirectCollabCaller,
+    input: { kind?: 'all' | 'repo' | 'folder' }
+  ) => Promise<Record<string, unknown>>
+  startCodeTask?: (
+    caller: PelagoDirectCollabCaller,
+    input: {
+      repo: string
+      spec: string
+      title?: string
+      baseBranch?: string
+      branchName?: string
+    }
+  ) => Promise<Record<string, unknown>>
+  inspectCodeBranch?: (
+    caller: PelagoDirectCollabCaller,
+    input: {
+      worktreeId?: string
+      dispatchId?: string
+      includeDiffPreview?: boolean
+      maxDiffChars?: number
+    }
+  ) => Promise<Record<string, unknown>>
+  inspectArtifacts?: (
+    caller: PelagoDirectCollabCaller,
+    input: {
+      action: 'list' | 'get' | 'verify'
+      artifactId?: string
+      verdict?: PelagoVerificationVerdict
+      limit?: number
+      includeClaims?: boolean
     }
   ) => Promise<Record<string, unknown>>
 }

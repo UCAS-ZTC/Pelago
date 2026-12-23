@@ -97,6 +97,7 @@ export type PelagoDelegationUpdatePatch = Partial<{
   routingJson: string | null
   lastActivityAt: number
   settledAt: number | null
+  revisionStartedAt: number | null
 }>
 
 export class PelagoOrgStore {
@@ -118,6 +119,9 @@ export class PelagoOrgStore {
       const cols = db.prepare('PRAGMA table_info(pelago_delegations)').all() as { name?: string }[]
       if (!cols.some((col) => col.name === 'batch_notified_at')) {
         db.exec('ALTER TABLE pelago_delegations ADD COLUMN batch_notified_at INTEGER')
+      }
+      if (!cols.some((col) => col.name === 'revision_started_at')) {
+        db.exec('ALTER TABLE pelago_delegations ADD COLUMN revision_started_at INTEGER')
       }
       if (!cols.some((col) => col.name === 'expected_count')) {
         db.exec('ALTER TABLE pelago_delegations ADD COLUMN expected_count INTEGER')

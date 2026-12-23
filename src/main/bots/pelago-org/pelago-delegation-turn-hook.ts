@@ -10,6 +10,7 @@ import {
   parseDelegationResultObject,
   stripReservedDelegationResultFields
 } from './pelago-delegation-deliverables'
+import { applySubtreeDeliverableRollupToResult } from './pelago-delegation-rollup'
 import {
   maybePersistFullDelegationReport,
   tryEscalateFailedSubordinateTurn
@@ -57,23 +58,43 @@ export async function reportPelagoDelegationLocked(
   let resultPayload = input.result
     ? scrubRecordDeep(input.result, vaultSecrets)
     : undefined
-  if (resultPayload && ('fullReportPath' in resultPayload || 'codeDelivery' in resultPayload)) {
-    // Only the server may set `fullReportPath` and `codeDelivery`.
-    const { fullReportPath: _dropReport, codeDelivery: _dropCode, ...rest } = resultPayload
+  if (
+    resultPayload &&
+    ('fullReportPath' in resultPayload ||
+      'codeDelivery' in resultPayload ||
+      'codeDeliveries' in resultPayload)
+  ) {
+    // Only the server may set `fullReportPath`, `codeDelivery`, and `codeDeliveries`.
+    const {
+      fullReportPath: _dropReport,
+      codeDelivery: _dropCode,
+      codeDeliveries: _dropCodes,
+      ...rest
+    } = resultPayload
     void _dropReport
     void _dropCode
+    void _dropCodes
     resultPayload = Object.keys(rest).length > 0 ? rest : undefined
   }
   const deliverySessionId = record.assigneeSessionId ?? input.callerSessionId ?? null
-  const deliverySinceAt = record.revisionCount > 0 ? record.updatedAt : record.createdAt
+  const revisionEpoch =
+    record.revisionCount > 0 ? (record.revisionStartedAt ?? record.updatedAt) : null
+  const deliverySinceAt = revisionEpoch ?? record.createdAt
   if (deliverySessionId && deps.collectCodeDelivery) {
     const codeDelivery = await deps
       .collectCodeDelivery(deliverySessionId, vaultSecrets, { sinceAt: deliverySinceAt })
       .catch(() => null)
     if (codeDelivery) {
-      resultPayload = { ...resultPayload, codeDelivery }
+      resultPayload = { ...resultPayload, codeDelivery, codeDeliveries: [codeDelivery] }
     }
   }
+  resultPayload = await applySubtreeDeliverableRollupToResult({
+    store,
+    delegationId: record.delegationId,
+    ownResult: resultPayload,
+    revisionStartedAt: revisionEpoch,
+    getArtifactSummaries: deps.getArtifactSummaries
+  })
   const persistedPath = await maybePersistFullDelegationReport(deps, record, safeSummary, vaultSecrets)
   if (persistedPath) {
     resultPayload = { ...resultPayload, fullReportPath: persistedPath }
@@ -205,14 +226,29 @@ export async function handleSubordinateTurnFinished(
     input.structuredResult ? scrubRecordDeep(input.structuredResult, vaultSecrets) : undefined
   )
   let nextResultJson = safeStructured ? JSON.stringify(safeStructured) : null
+  const revisionEpoch =
+    record.revisionCount > 0 ? (record.revisionStartedAt ?? record.updatedAt) : null
   if (deps.collectCodeDelivery) {
-    const deliverySinceAt = record.revisionCount > 0 ? record.updatedAt : record.createdAt
+    const deliverySinceAt = revisionEpoch ?? record.createdAt
     const codeDelivery = await deps
       .collectCodeDelivery(input.sessionId, vaultSecrets, { sinceAt: deliverySinceAt })
       .catch(() => null)
     if (codeDelivery) {
-      nextResultJson = mergeDelegationResultJson(nextResultJson, { codeDelivery })
+      nextResultJson = mergeDelegationResultJson(nextResultJson, {
+        codeDelivery,
+        codeDeliveries: [codeDelivery]
+      })
     }
+  }
+  const rolledAuto = await applySubtreeDeliverableRollupToResult({
+    store,
+    delegationId: record.delegationId,
+    ownResult: nextResultJson ? parseDelegationResultObject(nextResultJson) : undefined,
+    revisionStartedAt: revisionEpoch,
+    getArtifactSummaries: deps.getArtifactSummaries
+  })
+  if (rolledAuto) {
+    nextResultJson = JSON.stringify(rolledAuto)
   }
   const persistedPath = await maybePersistFullDelegationReport(deps, record, rawAssistantText, vaultSecrets)
   if (persistedPath) {

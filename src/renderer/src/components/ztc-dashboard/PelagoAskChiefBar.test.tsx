@@ -63,6 +63,7 @@ function makeChief(paused: boolean): Bot {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  window.sessionStorage.clear()
 })
 
 afterEach(() => {
@@ -87,8 +88,8 @@ describe('PelagoAskChiefBar', () => {
     expect(screen.getByText(/Atlas is paused/i)).toBeTruthy()
     const input = screen.getByLabelText(/Directive for Chief of Staff/i)
     fireEvent.change(input, { target: { value: 'Check blockers' } })
-    const submitBtn = screen.getByRole('button', { name: /Send to Chief of Staff/i })
-    expect((submitBtn as HTMLButtonElement).disabled).toBe(true)
+    const formSubmit = input.closest('form')!.querySelector('button[type="submit"]') as HTMLButtonElement
+    expect(formSubmit.disabled).toBe(true)
 
     fireEvent.submit(input.closest('form')!)
     expect(mocks.toastWarning).toHaveBeenCalled()
@@ -117,6 +118,7 @@ describe('PelagoAskChiefBar', () => {
     )
 
     expect(screen.queryByText('Paused')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Direct Chat/i }))
     const input = screen.getByLabelText(/Directive for Chief of Staff/i)
     fireEvent.change(input, { target: { value: 'Review today status' } })
     fireEvent.click(screen.getByRole('button', { name: /Send to Chief of Staff/i }))
@@ -166,7 +168,8 @@ describe('PelagoAskChiefBar', () => {
         onDispatched={vi.fn(async () => undefined)}
       />
     )
-    const input = screen.getByLabelText(/Directive for Chief of Staff/i) as HTMLInputElement
+    fireEvent.click(screen.getByRole('button', { name: /Direct Chat/i }))
+    const input = screen.getByLabelText(/Directive for Chief of Staff/i) as HTMLTextAreaElement
     fireEvent.change(input, { target: { value: 'Ship Q4 plan' } })
     fireEvent.click(screen.getByRole('button', { name: /Send to Chief of Staff/i }))
 

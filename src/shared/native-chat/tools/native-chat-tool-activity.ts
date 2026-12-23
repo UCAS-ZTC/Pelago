@@ -79,7 +79,15 @@ const FRIENDLY_BUILTIN_TOOL_NAMES: Readonly<Record<string, string>> = {
   vault_http_request: 'Vault Proxy',
   vault_list_credentials: 'Credential Archive',
   web_search: 'Web Search',
-  web_fetch: 'Web Fetch'
+  web_fetch: 'Web Fetch',
+  workspace_list: 'Workspaces',
+  code_task_start: 'Isolated Code Task',
+  code_branch_inspect: 'Branch Diff',
+  artifact_inspect: 'Verified Evidence',
+  delegation_dispatch: 'Dispatch Delegation',
+  delegation_report: 'Delegation Report',
+  delegation_action: 'Delegation Review',
+  delegation_list: 'Delegations'
 }
 
 /** Tense-free command/tool arguments; surrounding activity text carries state so this never claims a just-finished call still runs. */

@@ -162,6 +162,7 @@ export function SourceControlPanelReady(props: SourceControlPanelReadyProps) {
               />
             ) : null
           }
+          worktreeId={currentWorktreeId}
           toolsInFileListHeader={isGitHistoryVisible}
         />
 

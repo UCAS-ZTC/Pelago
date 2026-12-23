@@ -32,6 +32,12 @@ export async function enrichDelegationReportResult(input: {
     ...(Array.isArray(input.result?.files) ? input.result.files : [])
   ]
   let enrichedResult = stripReservedDelegationResultFields(input.result)
+  const actsForOwner =
+    Boolean(callerBot) &&
+    Boolean(verifiedSessionId) &&
+    (await botTurnFor(runtime, verifiedSessionId!, {
+      verifiedSessionId: verifiedSessionId!
+    }).catch(() => 'none')) === 'owner'
 
   const candidateArtifactIds = [...(input.artifactIds ?? []), ...rawResultArtifactIds]
   if (candidateArtifactIds.length > 0) {
@@ -76,6 +82,7 @@ export async function enrichDelegationReportResult(input: {
               runtime,
               callerBot,
               verifiedSessionId,
+              actsForOwner,
               artifact: s,
               allowWarRoom: false
             })
@@ -124,11 +131,6 @@ export async function enrichDelegationReportResult(input: {
     const uniqueRaw = [...new Set(candidateDeliverables)].slice(0, 20)
     const verifiedPaths: string[] = []
     if (callerBot) {
-      const actsForOwner =
-        Boolean(verifiedSessionId) &&
-        (await botTurnFor(runtime, verifiedSessionId!, {
-          verifiedSessionId: verifiedSessionId!
-        }).catch(() => 'none')) === 'owner'
       const departments = runtime.pelagoOrg.listDepartments
         ? await runtime.pelagoOrg.listDepartments().catch(() => [])
         : []

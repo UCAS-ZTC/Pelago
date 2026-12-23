@@ -260,7 +260,7 @@ export async function actOnPelagoDelegation(
     {
       status: 'in_progress', revisionCount: nextRevision, summary: null, resultJson: null,
       feedback: input.feedback ?? 'Rework requested.', lastError: null, stallNotifiedAt: null,
-      settledAt: null, lastActivityAt: now
+      settledAt: null, lastActivityAt: now, revisionStartedAt: now
     },
     now,
     REJECTABLE_STATUSES

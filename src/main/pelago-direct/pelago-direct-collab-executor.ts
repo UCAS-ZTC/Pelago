@@ -8,29 +8,15 @@ import {
 } from '../../shared/ztc-bots/pelago-model-registry-schema'
 import type { ZtcCardStatus } from '../../shared/ztc-cards/ztc-card-types'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
+import {
+  executeDirectDevAndArtifactCollabTool,
+  optBoundedInt,
+  optBoundedStr,
+  optEnum,
+  reqBoundedStr
+} from './pelago-direct-collab-executor-dev'
 import type { PelagoDirectCollabToolName } from './pelago-direct-collab-tool-defs'
 import type { PelagoDirectCollabMetricInput, PelagoDirectCollabServices } from './pelago-direct-collab-types'
-
-function reqStr(args: Record<string, unknown>, key: string): string {
-  const val = args[key]
-  if (typeof val !== 'string' || !val.trim()) {
-    throw new Error(`Missing or empty string argument "${key}".`)
-  }
-  return val.trim()
-}
-const optStr = (args: Record<string, unknown>, key: string): string | undefined =>
-  typeof args[key] === 'string' && args[key].trim().length > 0 ? args[key].trim() : undefined
-
-function optInt(args: Record<string, unknown>, key: string): number | undefined {
-  const val = args[key]
-  if (val === undefined) {
-    return undefined
-  }
-  if (typeof val !== 'number' || !Number.isFinite(val)) {
-    throw new Error(`Argument "${key}" must be an integer.`)
-  }
-  return Math.floor(val)
-}
 
 function optStrArray(args: Record<string, unknown>, key: string): string[] | undefined {
   const val = args[key]
@@ -68,43 +54,6 @@ function parseMetrics(raw: unknown): PelagoDirectCollabMetricInput[] | undefined
     })
   }
   return out
-}
-
-function reqBoundedStr(args: Record<string, unknown>, key: string, maxLen: number): string {
-  const value = reqStr(args, key)
-  if (value.length > maxLen) {
-    throw new Error(`Argument "${key}" exceeds maximum length of ${maxLen} characters.`)
-  }
-  return value
-}
-function optBoundedStr(args: Record<string, unknown>, key: string, maxLen: number): string | undefined {
-  const value = optStr(args, key)
-  if (value !== undefined && value.length > maxLen) {
-    throw new Error(`Argument "${key}" exceeds maximum length of ${maxLen} characters.`)
-  }
-  return value
-}
-function optBoundedInt(args: Record<string, unknown>, key: string, min: number, max: number): number | undefined {
-  const value = optInt(args, key)
-  if (value !== undefined && (value < min || value > max)) {
-    throw new Error(`Argument "${key}" must be an integer between ${min} and ${max}.`)
-  }
-  return value
-}
-function optEnum<T extends string>(args: Record<string, unknown>, key: string, allowed: readonly T[]): T | undefined {
-  const raw = args[key]
-  if (raw === undefined || raw === null || raw === '') {
-    return undefined
-  }
-  if (typeof raw !== 'string') {
-    throw new Error(`Argument "${key}" must be one of: ${allowed.join(', ')}.`)
-  }
-  const trimmed = raw.trim()
-  const matched = allowed.find((item) => item === trimmed)
-  if (!matched) {
-    throw new Error(`Invalid argument "${key}": "${trimmed}". Expected one of: ${allowed.join(', ')}.`)
-  }
-  return matched
 }
 
 function parseOptionalJsonObject(raw: unknown, key: string): Record<string, unknown> | undefined {
@@ -294,6 +243,12 @@ export async function executeDirectCollabTool(
           readonlyAllowedFiles: ctx.readonlyAllowedFiles,
           secrets: ctx.secrets
         })
+        break
+      case 'workspace_list':
+      case 'code_task_start':
+      case 'code_branch_inspect':
+      case 'artifact_inspect':
+        result = await executeDirectDevAndArtifactCollabTool(name, args, caller, ctx.services)
         break
     }
     return { text: scrub(JSON.stringify(result, null, 2)), isError: false }

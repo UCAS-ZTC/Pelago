@@ -42,10 +42,15 @@ export function PelagoNeedsYouRow({
   onReviewCodeDelivery?: (codeDelivery: PelagoCodeDeliverySummary, assigneeBotId: string) => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const codeDelivery =
-    item.kind === 'delegation'
-      ? parseDelegationUiDeliverables(item.delegation.resultJson).codeDelivery
-      : null
+  const parsedDeliv =
+    item.kind === 'delegation' ? parseDelegationUiDeliverables(item.delegation.resultJson) : null
+  const codeDelivery = parsedDeliv?.codeDelivery ?? null
+  const codeDeliveries = parsedDeliv?.codeDeliveries ?? []
+  const codeBranchCount = codeDeliveries.length
+  const totalCodeAdded = codeDeliveries.reduce((sum, c) => sum + c.addedLines, 0)
+  const totalCodeRemoved = codeDeliveries.reduce((sum, c) => sum + c.removedLines, 0)
+  const allCodeChecks = codeDeliveries.flatMap((c) => c.checks)
+  const passedCodeChecks = allCodeChecks.filter((c) => c.exitCode === 0 && !c.timedOut).length
   const isIrreversibleApproval =
     item.kind === 'approval' && isGovernanceProposalIrreversible(item.proposal)
 
@@ -92,15 +97,26 @@ export function PelagoNeedsYouRow({
             {item.subtitle}
           </span>
           {codeDelivery ? (
-            <span className="mt-0.5 inline-flex max-w-full items-center gap-1.5 font-mono text-3xs text-muted-foreground">
+            <span className="mt-0.5 inline-flex max-w-full flex-wrap items-center gap-1.5 font-mono text-3xs text-muted-foreground">
               <GitBranch className="size-3 shrink-0 text-primary" aria-hidden />
-              <span className="truncate text-foreground/90">{codeDelivery.branch}</span>
+              <span className="truncate text-foreground/90">
+                {codeDelivery.branch}
+                {codeBranchCount > 1 ? ` (+${codeBranchCount - 1})` : ''}
+              </span>
               <span className="shrink-0 tabular-nums text-status-success">
-                +{codeDelivery.addedLines}
+                +{totalCodeAdded}
               </span>
               <span className="shrink-0 tabular-nums text-destructive">
-                -{codeDelivery.removedLines}
+                -{totalCodeRemoved}
               </span>
+              {allCodeChecks.length > 0 ? (
+                <span className="shrink-0 font-sans tabular-nums text-muted-foreground">
+                  {t('pelago.org.delegation.codeChecksSummary', 'Checks {{passed}}/{{total}}', {
+                    passed: passedCodeChecks,
+                    total: allCodeChecks.length
+                  })}
+                </span>
+              ) : null}
             </span>
           ) : null}
         </span>

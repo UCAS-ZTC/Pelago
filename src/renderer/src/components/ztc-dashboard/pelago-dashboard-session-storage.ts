@@ -69,28 +69,28 @@ export const DEFAULT_DASHBOARD_FILTERS: PersistedDashboardFilters = {
 
 export function readAskChiefDraft(hostKey: string): { prompt: string; mode: AskChiefDraftMode } {
   if (typeof window === 'undefined') {
-    return { prompt: '', mode: 'chat' }
+    return { prompt: '', mode: 'dispatch' }
   }
   try {
     const raw = window.sessionStorage.getItem(ASK_CHIEF_DRAFT_STORAGE_KEY)
     if (!raw) {
-      return { prompt: '', mode: 'chat' }
+      return { prompt: '', mode: 'dispatch' }
     }
     const parsed: unknown = JSON.parse(raw)
     if (!parsed || typeof parsed !== 'object') {
-      return { prompt: '', mode: 'chat' }
+      return { prompt: '', mode: 'dispatch' }
     }
     const entry = (parsed as Record<string, unknown>)[hostKey]
     if (!entry || typeof entry !== 'object') {
-      return { prompt: '', mode: 'chat' }
+      return { prompt: '', mode: 'dispatch' }
     }
     const record = entry as Record<string, unknown>
     return {
       prompt: typeof record.prompt === 'string' ? record.prompt : '',
-      mode: record.mode === 'dispatch' ? 'dispatch' : 'chat'
+      mode: record.mode === 'chat' ? 'chat' : 'dispatch'
     }
   } catch {
-    return { prompt: '', mode: 'chat' }
+    return { prompt: '', mode: 'dispatch' }
   }
 }
 
@@ -103,7 +103,7 @@ export function writeAskChiefDraft(hostKey: string, prompt: string, mode: AskChi
     const parsed: unknown = raw ? JSON.parse(raw) : {}
     const next: Record<string, unknown> =
       parsed && typeof parsed === 'object' ? { ...(parsed as Record<string, unknown>) } : {}
-    if (prompt.length === 0 && mode === 'chat') {
+    if (prompt.length === 0 && mode === 'dispatch') {
       delete next[hostKey]
     } else {
       next[hostKey] = { prompt, mode }

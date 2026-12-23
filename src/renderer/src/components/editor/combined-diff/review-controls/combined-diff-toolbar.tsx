@@ -2,6 +2,7 @@ import type React from 'react'
 import { PanelLeftOpen, Space, WrapText } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useAppStore } from '@/store'
+import { PelagoLocalBranchMergeButton } from '@/pelago-shell/PelagoLocalBranchMergeButton'
 import { usePelagoIdeDedicatedEditorActive } from '@/pelago-shell/pelago-ide-layout-store'
 import { editorViewTab } from '@/store/slices/editor/tabs/editor-view-placement'
 import { cn } from '@/lib/class-names'
@@ -103,7 +104,9 @@ export function CombinedDiffToolbar({
     <div
       className={cn(
         'shrink-0 items-center justify-between gap-3 border-b border-border bg-background/50 px-3 py-1.5',
-        hasSections ? 'flex' : 'hidden has-[[data-send-notes-slot]_button]:flex'
+        hasSections
+          ? 'flex'
+          : 'hidden has-[[data-send-notes-slot]_button]:flex has-[[data-pelago-local-merge-btn]]:flex'
       )}
     >
       <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -143,57 +146,62 @@ export function CombinedDiffToolbar({
           />
         </SendNotesSlot>
       </div>
-      <div className={hasSections ? 'flex shrink-0 items-center gap-2' : 'hidden'}>
-        {file.combinedAlternate && (
-          <button
-            className="text-xs text-muted-foreground hover:text-foreground transition-colors"
-            onClick={onOpenAlternateDiff}
-          >
-            {file.combinedAlternate.source === 'combined-branch'
-              ? t('auto.components.editor.CombinedDiffViewer.3d909843bb', 'Open Branch Diff')
-              : t('auto.components.editor.CombinedDiffViewer.982d14bfa5', 'Open All Changes')}
-          </button>
-        )}
-        <button
-          className="w-20 text-left text-xs text-muted-foreground hover:text-foreground transition-colors"
-          onClick={() => setAllSectionsCollapsed(!allSectionsCollapsed)}
-        >
-          {allSectionsCollapsed
-            ? t('auto.components.editor.CombinedDiffViewer.19c45cfdc0', 'Expand All')
-            : t('auto.components.editor.CombinedDiffViewer.ea08dae15b', 'Collapse All')}
-        </button>
-        <button
-          className="w-24 px-2 py-0.5 text-center text-xs rounded border border-border text-muted-foreground hover:text-foreground transition-colors"
-          onClick={toggleSideBySide}
-        >
-          {sideBySide
-            ? t('auto.components.editor.CombinedDiffViewer.f786fd54e1', 'Inline')
-            : t('auto.components.editor.CombinedDiffViewer.ec5053c7f5', 'Side by Side')}
-        </button>
-        <button
-          className={`inline-flex h-6 items-center gap-1 rounded border border-border px-2 text-xs transition-colors hover:text-foreground ${
-            diffWordWrap === true ? 'bg-accent text-foreground' : 'text-muted-foreground'
-          }`}
-          onClick={toggleDiffWordWrap}
-          aria-pressed={diffWordWrap === true}
-        >
-          <WrapText className="size-3.5" />
-          {diffWordWrap === true
-            ? t('auto.components.editor.CombinedDiffViewer.a4420ca1f7', 'Wrap On')
-            : t('auto.components.editor.CombinedDiffViewer.dde325ddfe', 'Wrap Off')}
-        </button>
-        <button
-          className={`inline-flex h-6 items-center gap-1 rounded border border-border px-2 text-xs transition-colors hover:text-foreground ${
-            diffShowWhitespace === true ? 'bg-accent text-foreground' : 'text-muted-foreground'
-          }`}
-          onClick={toggleDiffShowWhitespace}
-          aria-pressed={diffShowWhitespace === true}
-        >
-          <Space className="size-3.5" />
-          {diffShowWhitespace === true
-            ? t('auto.components.editor.CombinedDiffViewer.2e91bc89d1', 'Whitespace On')
-            : t('auto.components.editor.CombinedDiffViewer.2bf19c54ad', 'Whitespace Off')}
-        </button>
+      <div className="flex shrink-0 items-center gap-2">
+        <PelagoLocalBranchMergeButton worktreeId={file.worktreeId} />
+        {hasSections ? (
+          <>
+            {file.combinedAlternate && (
+              <button
+                className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+                onClick={onOpenAlternateDiff}
+              >
+                {file.combinedAlternate.source === 'combined-branch'
+                  ? t('auto.components.editor.CombinedDiffViewer.3d909843bb', 'Open Branch Diff')
+                  : t('auto.components.editor.CombinedDiffViewer.982d14bfa5', 'Open All Changes')}
+              </button>
+            )}
+            <button
+              className="w-20 text-left text-xs text-muted-foreground hover:text-foreground transition-colors"
+              onClick={() => setAllSectionsCollapsed(!allSectionsCollapsed)}
+            >
+              {allSectionsCollapsed
+                ? t('auto.components.editor.CombinedDiffViewer.19c45cfdc0', 'Expand All')
+                : t('auto.components.editor.CombinedDiffViewer.ea08dae15b', 'Collapse All')}
+            </button>
+            <button
+              className="w-24 px-2 py-0.5 text-center text-xs rounded border border-border text-muted-foreground hover:text-foreground transition-colors"
+              onClick={toggleSideBySide}
+            >
+              {sideBySide
+                ? t('auto.components.editor.CombinedDiffViewer.f786fd54e1', 'Inline')
+                : t('auto.components.editor.CombinedDiffViewer.ec5053c7f5', 'Side by Side')}
+            </button>
+            <button
+              className={`inline-flex h-6 items-center gap-1 rounded border border-border px-2 text-xs transition-colors hover:text-foreground ${
+                diffWordWrap === true ? 'bg-accent text-foreground' : 'text-muted-foreground'
+              }`}
+              onClick={toggleDiffWordWrap}
+              aria-pressed={diffWordWrap === true}
+            >
+              <WrapText className="size-3.5" />
+              {diffWordWrap === true
+                ? t('auto.components.editor.CombinedDiffViewer.a4420ca1f7', 'Wrap On')
+                : t('auto.components.editor.CombinedDiffViewer.dde325ddfe', 'Wrap Off')}
+            </button>
+            <button
+              className={`inline-flex h-6 items-center gap-1 rounded border border-border px-2 text-xs transition-colors hover:text-foreground ${
+                diffShowWhitespace === true ? 'bg-accent text-foreground' : 'text-muted-foreground'
+              }`}
+              onClick={toggleDiffShowWhitespace}
+              aria-pressed={diffShowWhitespace === true}
+            >
+              <Space className="size-3.5" />
+              {diffShowWhitespace === true
+                ? t('auto.components.editor.CombinedDiffViewer.2e91bc89d1', 'Whitespace On')
+                : t('auto.components.editor.CombinedDiffViewer.2bf19c54ad', 'Whitespace Off')}
+            </button>
+          </>
+        ) : null}
       </div>
     </div>
   )

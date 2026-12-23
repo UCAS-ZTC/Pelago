@@ -18,11 +18,23 @@ function buildActionSchema() {
     label: z.string().trim().min(1).max(80),
     variant: z.enum(['default', 'secondary', 'destructive', 'outline']).optional(),
     confirm: z.string().max(240).optional(),
-    kind: z.enum(['emit_event', 'ask_bot', 'run_automation']),
+    kind: z.enum([
+      'emit_event',
+      'ask_bot',
+      'run_automation',
+      'review_worktree',
+      'delegation_decision'
+    ]),
     eventType: z.string().trim().min(1).max(120).optional(),
     botId: z.string().trim().min(1).max(120).optional(),
     prompt: z.string().max(4_000).optional(),
     automationId: z.string().trim().min(1).max(120).optional(),
+    worktreeId: z.string().trim().min(1).max(200).optional(),
+    repoId: z.string().trim().min(1).max(200).optional(),
+    branch: z.string().trim().min(1).max(200).optional(),
+    baseRef: z.string().trim().min(1).max(200).optional(),
+    delegationId: z.string().trim().min(1).max(120).optional(),
+    decision: z.enum(['accept', 'reject']).optional(),
     payload: z.record(z.string(), z.unknown()).optional()
   })
 }

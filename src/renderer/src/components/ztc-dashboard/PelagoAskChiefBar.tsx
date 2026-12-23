@@ -1,13 +1,14 @@
 // Natural-language Ask Chief command bar & global quick jump entry at the top of Pelago Home.
 import { useEffect, useRef, useState } from 'react'
-import { AlertTriangle, Crown, Loader2, Play, Search, Send, Sparkles } from 'lucide-react'
+import { ClipboardList, Crown, Loader2, MessageSquare, Search, Send } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 import { useTranslate } from '@/i18n/use-translate'
 import { openBotHomeTab, updateBot } from '@/lib/bot-catalog'
 import { runWithFinally } from '@/lib/run-with-finally'
+import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
 import { usePelagoTopBarMounted } from '@/pelago-shell/pelago-topbar-context'
 import { useAppStore } from '@/store/index'
 import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-core'
@@ -20,6 +21,11 @@ import {
   writeAskChiefDraft,
   type AskChiefDraftMode
 } from './pelago-dashboard-session-storage'
+import {
+  PelagoAskChiefEmptyState,
+  PelagoAskChiefPausedBanner,
+  PelagoAskChiefQuickChips
+} from './PelagoAskChiefEmptyState'
 
 type AskMode = AskChiefDraftMode
 
@@ -41,6 +47,7 @@ export function PelagoAskChiefBar({
   const terms = usePelagoOrgTerminology(undefined, hostId)
   const openModal = useAppStore((s) => s.openModal)
   const draftHostKey = hostId ?? 'default'
+  const [prevHostKey, setPrevHostKey] = useState(draftHostKey)
   const [initialDraft] = useState(() => readAskChiefDraft(draftHostKey))
   const [prompt, setPrompt] = useState(initialDraft.prompt)
   const [mode, setMode] = useState<AskMode>(initialDraft.mode)
@@ -50,6 +57,13 @@ export function PelagoAskChiefBar({
   const resumingRef = useRef(false)
   const mountedRef = useRef(true)
   const chiefPaused = Boolean(chiefBot?.paused)
+
+  if (prevHostKey !== draftHostKey) {
+    setPrevHostKey(draftHostKey)
+    const nextDraft = readAskChiefDraft(draftHostKey)
+    setPrompt(nextDraft.prompt)
+    setMode(nextDraft.mode)
+  }
 
   useEffect(() => {
     writeAskChiefDraft(draftHostKey, prompt, mode)
@@ -61,24 +75,6 @@ export function PelagoAskChiefBar({
       mountedRef.current = false
     }
   }, [])
-
-  const quickPrompts = [
-    {
-      id: 'summary',
-      label: t('pelago.home.askChief.chipSummaryShort', 'Daily summary & blockers'),
-      prompt: t('ztc.home.askChief.chipSummary', 'Summarize today’s progress across employees and highlight active blockers.')
-    },
-    {
-      id: 'event-rule',
-      label: t('pelago.home.askChief.chipEventRuleShort', 'Failure alert rule'),
-      prompt: t('ztc.home.askChief.chipEventRule', 'Create an event rule that notifies you whenever any subordinate task fails.')
-    },
-    {
-      id: 'shared-soul',
-      label: t('pelago.home.askChief.chipSharedSoulShort', 'Audit shared instructions'),
-      prompt: t('ztc.home.askChief.chipSharedSoul', 'Review our team shared instructions and suggest improvements for consistency.')
-    }
-  ]
 
   const handleResumeChief = async () => {
     if (!chiefBot || resuming || resumingRef.current) {
@@ -150,7 +146,6 @@ export function PelagoAskChiefBar({
               },
               target
             )
-            // Always clear persisted draft synchronously so an immediate unmount cannot resurrect it.
             writeAskChiefDraft(draftHostKey, '', mode)
             if (mountedRef.current) {
               setPrompt('')
@@ -217,57 +212,25 @@ export function PelagoAskChiefBar({
 
   if (!chiefBot) {
     return (
-      <div className="pelago-hero-card flex h-full flex-col justify-between gap-4 rounded-xl border border-primary/20 bg-card p-4 shadow-xs sm:p-5">
-        <div className="flex min-w-0 items-start gap-3">
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-            <Crown className="size-4" aria-hidden />
-          </div>
-          <div className="min-w-0 space-y-1">
-            <div className="text-sm font-semibold text-foreground">
-              {t('ztc.home.askChief.noChiefTitle', 'No {{label}} assigned yet', {
-                label: terms.chiefLabel
-              })}
-            </div>
-            <div className="max-w-2xl text-xs leading-relaxed text-muted-foreground">
-              {t(
-                'ztc.home.askChief.noChiefDesc',
-                'Assign a {{label}} to orchestrate bots, update shared configs, and supervise tasks in natural language.',
-                { label: terms.chiefLabel }
-              )}
-            </div>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" onClick={() => onNavigateSection('org')}>
-            <Crown className="size-3.5" aria-hidden />
-            <span>
-              {t('ztc.home.askChief.assignChiefBtn', 'Assign {{label}}', {
-                label: terms.chiefLabel
-              })}
-            </span>
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => openModal('bot-templates')}>
-            <Sparkles className="size-3.5" aria-hidden />
-            <span>{t('ztc.home.askChief.browseTemplates', 'Bot Templates')}</span>
-          </Button>
-          {!topBarMounted ? (
-            <Button size="sm" variant="ghost" onClick={() => openModal('worktree-palette')}>
-              <Search className="size-3.5" aria-hidden />
-              <span>{t('ztc.home.askChief.quickJump', 'Quick Jump')}</span>
-            </Button>
-          ) : null}
-        </div>
-      </div>
+      <PelagoAskChiefEmptyState
+        chiefLabel={terms.chiefLabel}
+        topBarMounted={topBarMounted}
+        onNavigateSection={onNavigateSection}
+        onOpenModal={(modal) => openModal(modal)}
+      />
     )
   }
 
   const modeTabClass = (active: boolean) =>
     active
-      ? 'rounded-md bg-card px-2 py-0.5 text-2xs font-medium text-foreground shadow-2xs transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:bg-secondary dark:ring-1 dark:ring-border/80'
-      : 'rounded-md px-2 py-0.5 text-2xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
+      ? 'inline-flex items-center gap-1 rounded-md bg-card px-2 py-0.5 text-2xs font-medium text-foreground shadow-2xs transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:bg-secondary dark:ring-1 dark:ring-border/80'
+      : 'inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-2xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
+
+  const looksLikeTaskInChat =
+    mode === 'chat' && (prompt.includes('\n') || prompt.trim().length >= 50)
 
   return (
-    <div className="pelago-hero-card flex flex-col gap-3.5 rounded-xl border border-primary/20 bg-card p-4 shadow-xs sm:p-5">
+    <div className="pelago-hero-card flex flex-col gap-3 rounded-xl border border-primary/20 bg-card p-4 shadow-xs sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2 text-xs font-semibold text-foreground">
           <span
@@ -289,69 +252,92 @@ export function PelagoAskChiefBar({
           ) : null}
         </div>
         <div className="flex items-center gap-1.5">
-          <div className="inline-flex items-center gap-0.5 rounded-lg border border-border/65 bg-muted/45 p-0.5">
+          <div
+            role="group"
+            aria-label={t('pelago.home.askChief.modeToggleAria', 'Command delivery mode')}
+            className="inline-flex items-center gap-0.5 rounded-lg border border-border/65 bg-muted/45 p-0.5"
+          >
             <button
               type="button"
-              aria-pressed={mode === 'chat'}
-              onClick={() => setMode('chat')}
-              className={modeTabClass(mode === 'chat')}
-            >
-              {t('ztc.home.askChief.modeChat', 'Chat')}
-            </button>
-            <button
-              type="button"
+              data-pelago-ask-mode="dispatch"
               aria-pressed={mode === 'dispatch'}
               onClick={() => setMode('dispatch')}
               className={modeTabClass(mode === 'dispatch')}
             >
-              {t('ztc.home.askChief.modeDispatch', 'Supervised Dispatch')}
+              <ClipboardList className="size-3 shrink-0" aria-hidden />
+              <span>{t('pelago.home.askChief.modeAssignTask', 'Assign Task')}</span>
+            </button>
+            <button
+              type="button"
+              data-pelago-ask-mode="chat"
+              aria-pressed={mode === 'chat'}
+              onClick={() => setMode('chat')}
+              className={modeTabClass(mode === 'chat')}
+            >
+              <MessageSquare className="size-3 shrink-0" aria-hidden />
+              <span>{t('pelago.home.askChief.modeDirectChat', 'Direct Chat')}</span>
             </button>
           </div>
           {!topBarMounted ? (
             <Button size="xs" variant="ghost" onClick={() => openModal('worktree-palette')}>
-              <Search className="size-3" />
+              <Search className="size-3" aria-hidden />
               <span>{t('ztc.home.askChief.quickJump', 'Quick Jump')}</span>
             </Button>
           ) : null}
         </div>
       </div>
 
-      {chiefPaused ? (
-        <div
-          role="status"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-status-warning-border bg-status-warning-background px-3 py-2 text-xs text-foreground"
-        >
-          <span className="inline-flex items-center gap-1.5">
-            <AlertTriangle className="size-3.5 shrink-0 text-status-warning" aria-hidden />
-            <span>
-              {t(
-                'pelago.home.askChief.pausedBanner',
-                '{{name}} is paused. Resume before dispatching supervised objectives or starting a new turn.',
+      <div
+        data-pelago-ask-mode-hint={mode}
+        className="flex flex-wrap items-center justify-between gap-2 text-2xs text-muted-foreground"
+      >
+        <span>
+          {mode === 'dispatch'
+            ? t(
+                'pelago.home.askChief.modeDispatchHint',
+                'Creates a live Home Briefing progress card, bubbles up subordinate code diffs & evidence, and supports one-click review & acceptance.'
+              )
+            : t(
+                'pelago.home.askChief.modeChatHint',
+                'Opens {{name}}’s chat window directly for quick Q&A (does not create a Home Briefing task card).',
                 { name: chiefBot.name }
               )}
-            </span>
-          </span>
-          <Button
+        </span>
+        {looksLikeTaskInChat ? (
+          <button
             type="button"
-            size="xs"
-            variant="outline"
-            disabled={resuming}
-            onClick={() => void handleResumeChief()}
+            onClick={() => setMode('dispatch')}
+            className="shrink-0 font-medium text-primary underline-offset-2 hover:underline"
           >
-            {resuming ? (
-              <Loader2 className="size-3 animate-spin" aria-hidden />
-            ) : (
-              <Play className="size-3" aria-hidden />
-            )}
-            <span>{t('pelago.home.askChief.resumeBtn', 'Resume')}</span>
-          </Button>
-        </div>
+            {t('pelago.home.askChief.switchToDispatchHint', 'Switch to Assign Task')}
+          </button>
+        ) : null}
+      </div>
+
+      {chiefPaused ? (
+        <PelagoAskChiefPausedBanner
+          chiefName={chiefBot.name}
+          resuming={resuming}
+          onResume={() => void handleResumeChief()}
+        />
       ) : null}
 
-      <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-wrap items-center gap-2">
-        <Input
+      <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-wrap items-end gap-2">
+        <Textarea
+          rows={2}
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
+          onKeyDown={(e) => {
+            if (
+              e.key === 'Enter' &&
+              !e.shiftKey &&
+              !e.altKey &&
+              !isImeOwnedKeyboardEvent(e)
+            ) {
+              e.preventDefault()
+              e.currentTarget.form?.requestSubmit()
+            }
+          }}
           disabled={submitting}
           placeholder={
             mode === 'dispatch'
@@ -369,7 +355,7 @@ export function PelagoAskChiefBar({
           aria-label={t('ztc.home.askChief.inputAria', 'Directive for {{label}}', {
             label: terms.chiefLabel
           })}
-          className="min-w-44 flex-1"
+          className="min-h-14 min-w-44 flex-1 resize-y"
         />
         <Button
           type="submit"
@@ -383,7 +369,7 @@ export function PelagoAskChiefBar({
           )}
           <span>
             {mode === 'dispatch'
-              ? t('ztc.home.askChief.sendDispatch', 'Dispatch')
+              ? t('pelago.home.askChief.sendAssignTask', 'Dispatch Task')
               : t('ztc.home.askChief.sendChat', 'Send to {{label}}', {
                   label: terms.chiefLabel
                 })}
@@ -391,21 +377,13 @@ export function PelagoAskChiefBar({
         </Button>
       </form>
 
-      <div className="flex flex-wrap items-center gap-1.5">
-        {quickPrompts.map((chip) => (
-          <button
-            key={chip.id}
-            type="button"
-            disabled={submitting}
-            title={chip.prompt}
-            onClick={() => setPrompt(chip.prompt)}
-            className="inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-full border border-border/75 bg-muted/40 px-2.5 py-1 text-2xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none"
-          >
-            <Sparkles className="size-2.5 shrink-0 text-primary/75" aria-hidden />
-            <span className="truncate">{chip.label}</span>
-          </button>
-        ))}
-      </div>
+      <PelagoAskChiefQuickChips
+        disabled={submitting}
+        onSelect={(nextMode, nextPrompt) => {
+          setMode(nextMode)
+          setPrompt(nextPrompt)
+        }}
+      />
     </div>
   )
 }
