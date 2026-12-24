@@ -36,6 +36,7 @@ export type ComposerPayloadValidationResult =
         rootNode: PelagoPipelineSequenceNode
         defaultState: Record<string, unknown>
         defaultWorktreeId: string | null
+        requiresWorkspace?: boolean
         schedule: PelagoPipelineSchedule | null
         maxTotalCostUsd: number | null
         maxConcurrentRuns: number
@@ -149,6 +150,7 @@ export function buildComposerUpsertPayload(params: {
       rootNode: params.rootNode,
       defaultState,
       defaultWorktreeId: chosenWorktreeId,
+      ...(params.editing?.requiresWorkspace ? { requiresWorkspace: true } : {}),
       schedule: nextSchedule,
       maxTotalCostUsd: validatedCost,
       maxConcurrentRuns: parsedConc

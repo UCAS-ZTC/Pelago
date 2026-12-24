@@ -16,6 +16,7 @@ import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { windowsFsPath } from '../../wsl/filesystem/wsl-unc-drive-fs-path'
 import { botsRootFolder } from '../bot-home'
 import { assertSafeSourceFilePath } from '../pelago-artifacts/pelago-artifact-source-reader'
+import { pelagoPipelineSnapshotsRoot } from './pelago-pipeline-folder-snapshot'
 
 const MAX_FILE_SINK_BYTES = 256 * 1024
 const FORBIDDEN_SEGMENTS = new Set([
@@ -75,7 +76,8 @@ function assertSafeRelativeSinkPath(relPath: string): string[] {
 
 async function resolveSafeSinkRoot(
   runtime: OrcaRuntimeService,
-  worktreeId: string | null
+  worktreeId: string | null,
+  workspaceRootOverride?: string
 ): Promise<{
   rootReal: string
   normalizedWorktreeId: string | null
@@ -83,6 +85,17 @@ async function resolveSafeSinkRoot(
 }> {
   const botsRoot = resolve(botsRootFolder())
   const botsRootReal = await realpath(windowsFsPath(botsRoot)).catch(() => botsRoot)
+  if (workspaceRootOverride?.trim()) {
+    const snapRoot = resolve(pelagoPipelineSnapshotsRoot())
+    const snapRootReal = await realpath(windowsFsPath(snapRoot)).catch(() => snapRoot)
+    const overrideReal = resolve(await realpath(windowsFsPath(workspaceRootOverride)))
+    if (!isInsideRoot(snapRootReal, overrideReal) || isInsideRoot(botsRootReal, overrideReal)) {
+      throw new Error(
+        'Pipeline write_file sink refused: snapshot override root is outside Pelago snapshot storage.'
+      )
+    }
+    return { rootReal: overrideReal, normalizedWorktreeId: null, isMainWorktree: false }
+  }
   if (worktreeId) {
     const parsed = parseWorkspaceKey(worktreeId)
     let matchedPath: string | undefined
@@ -172,6 +185,7 @@ async function ensureNoSymlinkChain(
 export async function writePipelineSinkFile(args: {
   runtime: OrcaRuntimeService
   worktreeId: string | null
+  workspaceRootOverride?: string
   actsForOwner: boolean
   relativePath: string
   content: string
@@ -192,7 +206,8 @@ export async function writePipelineSinkFile(args: {
 
   const { rootReal, normalizedWorktreeId, isMainWorktree } = await resolveSafeSinkRoot(
     args.runtime,
-    args.worktreeId
+    args.worktreeId,
+    args.workspaceRootOverride
   )
   const targetPath = await ensureNoSymlinkChain(rootReal, segments)
   if (!isInsideRoot(rootReal, resolve(targetPath))) {

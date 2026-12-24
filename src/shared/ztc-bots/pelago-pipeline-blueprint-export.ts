@@ -128,6 +128,7 @@ export function exportPelagoPipelineBlueprint(
     ...(Object.keys(pipeline.defaultState).length > 0
       ? { defaultState: structuredClone(pipeline.defaultState) }
       : {}),
+    ...(pipeline.requiresWorkspace ? { requiresWorkspace: true } : {}),
     schedule: pipeline.schedule ? structuredClone(pipeline.schedule) : null,
     maxTotalCostUsd: pipeline.maxTotalCostUsd,
     maxDurationMs: pipeline.maxDurationMs,
@@ -214,7 +215,7 @@ export function parsePelagoPipelineBlueprintJson(
   if (astError) {
     return { ok: false, errorCode: 'ast_invalid', errorDetail: astError, error: astError }
   }
-  const shellGates = collectPipelineShellGates(cleaned.rootNode)
+  const shellGates = collectPipelineShellGates(cleaned.rootNode, cleaned.defaultState)
   const remotePeerIds = collectPipelineRemotePeerIds(cleaned.rootNode)
   const subpipelineIds = collectPipelineSubpipelineIds(cleaned.rootNode)
   const concreteBotTargets = collectPipelineBotTargets(cleaned.rootNode).filter(

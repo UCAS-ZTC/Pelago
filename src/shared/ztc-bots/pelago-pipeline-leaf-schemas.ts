@@ -118,6 +118,8 @@ export function buildGateSpecSchema() {
     z.strictObject({
       kind: z.literal('shell'),
       command: z.string().trim().min(1).max(2_000),
+      commandMode: z.enum(['literal', 'auto_test']).optional(),
+      commandOverrideInputKey: z.string().trim().min(1).max(64).optional(),
       cwd: z.string().max(500).optional(),
       timeoutMs: z.number().int().min(500).max(120_000).optional(),
       expectedExitCode: z.number().int().min(0).max(255).optional(),

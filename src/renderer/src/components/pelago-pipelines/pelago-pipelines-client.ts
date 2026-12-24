@@ -2,9 +2,12 @@
 import { ownBotHost } from '@/lib/bot-hosts'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { RuntimeRpcCallError } from '@/runtime/rpc/calls/runtime-rpc-result'
+import type { PelagoCodeDeliveryFileStat } from '../../../../shared/ztc-bots/pelago-code-delivery-contract'
 import type {
   PelagoPipelineDefinition,
   PelagoPipelineEvalReport,
+  PelagoPipelineFolderSnapshotMeta,
+  PelagoPipelineFolderSnapshotStatus,
   PelagoPipelineModelOverride,
   PelagoPipelineRun,
   PelagoPipelineSchedule,
@@ -43,6 +46,7 @@ export function upsertPelagoPipeline(
     rootNode: PelagoPipelineSequenceNode
     defaultState?: Record<string, unknown>
     defaultWorktreeId?: string | null
+    requiresWorkspace?: boolean
     maxTotalCostUsd?: number | null
     maxDurationMs?: number | null
     maxConcurrentRuns?: number
@@ -189,4 +193,96 @@ export function applyPelagoPipelineEval(
     ...(options?.stepIds?.length ? { stepIds: options.stepIds } : {}),
     ...(options?.reason ? { reason: options.reason } : {})
   })
+}
+
+export type PelagoPipelineDetectedTestCommand = {
+  command: string | null
+  stack: string
+  packageManager?: string
+  reason: string
+}
+
+export function detectPelagoPipelineTestCommand(
+  worktreeId: string,
+  target: PelagoPipelinesRpcTarget = defaultTarget()
+): Promise<PelagoPipelineDetectedTestCommand> {
+  return callRuntimeRpc(target, 'pelago.pipelines.detectTestCommand', { worktreeId })
+}
+
+export type PelagoPipelineRunDiffResponse =
+  | {
+      kind: 'folder_snapshot'
+      runId: string
+      status: PelagoPipelineFolderSnapshotStatus
+      sourceDir: string
+      sandboxDir: string
+      changedFileCount: number
+      addedLines: number
+      removedLines: number
+      files: PelagoCodeDeliveryFileStat[]
+      conflicts: string[]
+      diffPreview: string
+      appliedAt: number | null
+      rolledBackAt: number | null
+      discardedAt: number | null
+    }
+  | {
+      kind: 'git_worktree'
+      runId: string
+      worktreeId: string
+      repoId?: string | null
+      branch: string | null
+      missing: boolean
+      changedFileCount: number
+      addedLines: number
+      removedLines: number
+      files: PelagoCodeDeliveryFileStat[]
+      diffPreview: string
+    }
+  | { kind: 'none'; runId: string }
+
+export function getPelagoPipelineRunDiff(
+  runId: string,
+  target: PelagoPipelinesRpcTarget = defaultTarget()
+): Promise<PelagoPipelineRunDiffResponse> {
+  return callRuntimeRpc(target, 'pelago.pipelines.runs.diff', { runId })
+}
+
+export function applyPelagoPipelineRunChanges(
+  runId: string,
+  options?: { force?: boolean },
+  target: PelagoPipelinesRpcTarget = defaultTarget()
+): Promise<{
+  snapshot: PelagoPipelineFolderSnapshotMeta
+  appliedCount: number
+  added: number
+  modified: number
+  deleted: number
+}> {
+  return callRuntimeRpc(target, 'pelago.pipelines.runs.applyChanges', {
+    runId,
+    ...(options?.force ? { force: true } : {})
+  })
+}
+
+export function rollbackPelagoPipelineRunChanges(
+  runId: string,
+  target: PelagoPipelinesRpcTarget = defaultTarget(),
+  options?: { force?: boolean }
+): Promise<{
+  snapshot: PelagoPipelineFolderSnapshotMeta
+  restoredCount: number
+  removedCount: number
+}> {
+  return callRuntimeRpc(target, 'pelago.pipelines.runs.rollbackChanges', {
+    runId,
+    ...(options?.force ? { force: true } : {})
+  })
+}
+
+export function discardPelagoPipelineRunChanges(
+  runId: string,
+  target: PelagoPipelinesRpcTarget = defaultTarget()
+): Promise<{ snapshot: PelagoPipelineFolderSnapshotMeta }> {
+  return callRuntimeRpc(target, 'pelago.pipelines.runs.discardChanges', { runId })
 }

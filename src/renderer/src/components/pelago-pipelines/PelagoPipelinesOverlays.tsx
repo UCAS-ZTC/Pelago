@@ -113,6 +113,7 @@ export function PelagoPipelinesOverlays({
         }
         pipeline={runInputPipeline}
         hostId={hostId}
+        target={target}
         initialWorktreeId={runInputDefaultWorktreeId}
         offline={offline}
         busy={runBusy}

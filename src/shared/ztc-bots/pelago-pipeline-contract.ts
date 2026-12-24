@@ -146,6 +146,8 @@ export type PelagoPipelineGateSpec =
   | {
       kind: 'shell'
       command: string
+      commandMode?: 'literal' | 'auto_test'
+      commandOverrideInputKey?: string
       cwd?: string
       timeoutMs?: number
       expectedExitCode?: number
@@ -291,6 +293,7 @@ export type PelagoPipelineDefinition = {
   rootNode: PelagoPipelineSequenceNode
   defaultState: Record<string, unknown>
   defaultWorktreeId?: string | null
+  requiresWorkspace?: boolean
   schedule?: PelagoPipelineSchedule | null
   maxTotalCostUsd: number | null
   maxDurationMs: number | null

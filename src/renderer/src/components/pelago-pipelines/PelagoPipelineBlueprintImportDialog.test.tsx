@@ -120,7 +120,7 @@ describe('PelagoPipelineBlueprintImportDialog', () => {
     const gateStep = root.steps.find((s) => s.kind === 'gate_step')
     expect(gateStep?.kind === 'gate_step' && gateStep.gate.kind).toBe('json_path')
     if (gateStep?.kind === 'gate_step' && gateStep.gate.kind === 'json_path') {
-      expect(gateStep.gate.requiredKeys).toEqual(['prev.summary', 'prev.keyPoints'])
+      expect(gateStep.gate.requiredKeys).toEqual(['prev.summary', 'prev.keyPoints', 'prev.confidence'])
     }
     expect(extractPipelineInputVariables(root).map((v) => v.key)).toEqual(['topic', 'context'])
   })

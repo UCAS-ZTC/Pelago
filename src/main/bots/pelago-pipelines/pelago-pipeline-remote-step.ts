@@ -74,7 +74,7 @@ export async function executeRemoteAgentStepNode(
   // Never expose local host filesystem paths to outbound remote A2A prompts or input templates.
   const remoteWorkspace =
     fullEvalRoot.workspace && typeof fullEvalRoot.workspace === 'object'
-      ? { ...(fullEvalRoot.workspace as Record<string, unknown>), path: '' }
+      ? { ...(fullEvalRoot.workspace as Record<string, unknown>), path: '', sourcePath: '' }
       : {}
   const evalRoot: Record<string, unknown> = { ...fullEvalRoot, workspace: remoteWorkspace }
   let prompt = renderSafePromptFromContext(node.promptTemplate, evalRoot)

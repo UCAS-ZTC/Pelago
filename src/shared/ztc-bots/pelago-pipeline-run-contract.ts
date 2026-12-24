@@ -32,6 +32,8 @@ export type PelagoPipelineGateResult = {
   staleSources?: string[]
   exitCode?: number | null
   stdoutPreview?: string
+  executedCommand?: string
+  detectedStack?: string
   capturedJson?: Record<string, unknown> | null
   decision?: 'approved' | 'rejected'
   decisionNote?: string
@@ -88,6 +90,30 @@ export type PelagoPipelineTrajectoryEvent = {
   createdAt: number
 }
 
+export type PelagoPipelineFolderSnapshotStatus =
+  | 'staged'
+  | 'partial_apply'
+  | 'applied'
+  | 'discarded'
+  | 'rolled_back'
+
+export type PelagoPipelineFolderSnapshotMeta = {
+  runId: string
+  sourceDir: string
+  baselineDir?: string
+  sandboxDir: string
+  manifestPath: string
+  backupDir: string
+  createdAt: number
+  fileCount: number
+  totalBytes: number
+  status: PelagoPipelineFolderSnapshotStatus
+  appliedAt?: number | null
+  rolledBackAt?: number | null
+  discardedAt?: number | null
+  changedFileCount?: number
+}
+
 export type PelagoPipelineCursor = {
   activeNodeId?: string | null
   completedNodeIds: string[]
@@ -123,6 +149,8 @@ export type PelagoPipelineCursor = {
   isolatedWorktreeId?: string | null
   /** Initial HEAD commit SHA captured when the run-scoped isolated branch was created (for committed diffs). */
   isolatedWorktreeBaseCommit?: string | null
+  /** Run-scoped copy-on-write snapshot metadata when executing on a non-Git folder workspace. */
+  folderSnapshot?: PelagoPipelineFolderSnapshotMeta | null
   /** Scoped rework feedback per loop node ID so nested inner loops never clobber outer loop feedback across pause/resume. */
   loopFeedbackById?: Record<string, { feedback: string; ungroundedTexts: string[] }>
   ancestorPipelineIds?: string[]

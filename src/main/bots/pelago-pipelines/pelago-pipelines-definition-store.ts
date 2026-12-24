@@ -36,9 +36,9 @@ export function upsertPipelineDefinition(
   db.prepare(
     `INSERT INTO pipeline_definitions (
       pipeline_id, name, description, version, enabled, root_node_json, default_state_json,
-      default_worktree_id, schedule_json, max_total_cost_usd, max_duration_ms, max_concurrent_runs,
+      default_worktree_id, requires_workspace, schedule_json, max_total_cost_usd, max_duration_ms, max_concurrent_runs,
       cooldown_ms, owner_bot_id, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(pipeline_id) DO UPDATE SET
       name = excluded.name,
       description = excluded.description,
@@ -47,6 +47,7 @@ export function upsertPipelineDefinition(
       root_node_json = excluded.root_node_json,
       default_state_json = excluded.default_state_json,
       default_worktree_id = excluded.default_worktree_id,
+      requires_workspace = excluded.requires_workspace,
       schedule_json = excluded.schedule_json,
       max_total_cost_usd = excluded.max_total_cost_usd,
       max_duration_ms = excluded.max_duration_ms,
@@ -63,6 +64,7 @@ export function upsertPipelineDefinition(
     JSON.stringify(saved.rootNode),
     JSON.stringify(saved.defaultState),
     saved.defaultWorktreeId ?? null,
+    saved.requiresWorkspace ? 1 : 0,
     saved.schedule ? JSON.stringify(saved.schedule) : null,
     saved.maxTotalCostUsd,
     saved.maxDurationMs,

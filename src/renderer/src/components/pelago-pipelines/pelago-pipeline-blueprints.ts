@@ -37,6 +37,8 @@ export type PelagoPipelineBlueprint = {
   flowPreviewKey: string
   flowPreviewFallback: string
   hasShellGate: boolean
+  /** True when the blueprint requires an active project workspace (Git repo or local folder) on deploy/run. */
+  requiresWorkspace?: boolean
   /** True when the blueprint invokes an external A2A peer that must be bound on deploy. */
   requiresA2aPeer?: boolean
   /** Optional disarmed schedule template pre-populated when deploying the blueprint (always enabled: false for zero-idle). */
@@ -60,8 +62,13 @@ export const PELAGO_PIPELINE_BLUEPRINTS: readonly PelagoPipelineBlueprint[] = [
     summaryFallback:
       'Extracts source-grounded claims, bounces ungrounded items at 0 tokens (max 2x), and publishes a Briefing Live Card with Evidence badge.',
     flowPreviewKey: 'pelago.pipelines.bpResearchFlow',
-    flowPreviewFallback: 'Scout (extract_grounded) → 0-Token Gate >= 90% ↻2 → Live Card + Evidence',
+    flowPreviewFallback: 'Auto-Gather (if needed) → Scout (extract_grounded) → 0-Token Gate >= 90% ↻2 → Live Card',
     hasShellGate: false,
+    defaultState: {
+      topic: 'Weekly Product & Market Developments',
+      sourceText: '',
+      filePath: ''
+    },
     roles: [
       {
         slotId: 'scout',
@@ -82,10 +89,12 @@ export const PELAGO_PIPELINE_BLUEPRINTS: readonly PelagoPipelineBlueprint[] = [
     summaryFallback:
       'Builder edits code in an isolated branch, a 0-token shell test gate runs checks, parallel QA + Security review the real diff, and failures auto-rework up to 3 times.',
     flowPreviewKey: 'pelago.pipelines.bpCodeFlow',
-    flowPreviewFallback: 'Isolated Builder → Shell Test Gate → Parallel [QA Diff || Sec Audit] → Gate ↻3',
+    flowPreviewFallback: 'Isolated Branch/Snapshot → Auto Test Gate → Parallel [QA Diff || Sec Audit] → Gate ↻3',
     hasShellGate: true,
+    requiresWorkspace: true,
     defaultState: {
-      task: 'Implement the requested change and ensure unit tests pass.'
+      task: 'Implement the requested change and ensure unit tests pass.',
+      testCommand: 'auto'
     },
     roles: [
       {
@@ -114,8 +123,13 @@ export const PELAGO_PIPELINE_BLUEPRINTS: readonly PelagoPipelineBlueprint[] = [
     summaryFallback:
       'Parallel economy scouts gather updates simultaneously, pass a 0-token coverage gate, then Chief Editor synthesizes to Live Card & Shared Brain.',
     flowPreviewKey: 'pelago.pipelines.bpBriefingFlow',
-    flowPreviewFallback: 'Parallel Economy Scouts → Coverage Gate → Chief Editor → Card + Memory',
+    flowPreviewFallback: 'Parallel Tool-Capable Scouts → Coverage Gate → Chief Editor → Card + Memory',
     hasShellGate: false,
+    defaultState: {
+      topic: 'AI Agent Industry & Product Releases',
+      channelA: 'Industry & Competitor Releases',
+      channelB: 'Community & Developer Feedback'
+    },
     roles: [
       {
         slotId: 'scoutA',
@@ -151,8 +165,13 @@ export const PELAGO_PIPELINE_BLUEPRINTS: readonly PelagoPipelineBlueprint[] = [
       'Zero-hallucination numeric extraction with strict 0-ungrounded gate (max 2x), Founder sign-off, live audit summary card, and optional IM alert.',
     flowPreviewKey: 'pelago.pipelines.bpAuditFlowV2',
     flowPreviewFallback:
-      'Analyst (extract_grounded) → Zero-Ungrounded Gate ↻2 → Founder Approval → Live Card + IM',
+      'Auto-Gather → Analyst (extract_grounded) → Zero-Ungrounded Gate ↻2 → Approval → Card + IM',
     hasShellGate: false,
+    defaultState: {
+      topic: 'Key Metrics & Regression Audit',
+      sourceText: '',
+      filePath: ''
+    },
     roles: [
       {
         slotId: 'analyst',
@@ -176,6 +195,9 @@ export const PELAGO_PIPELINE_BLUEPRINTS: readonly PelagoPipelineBlueprint[] = [
     flowPreviewFallback:
       '@weekdays · Risk Score → 0-Token Branch ? [High → Chief + IM | Normal → Digest]',
     hasShellGate: false,
+    defaultState: {
+      topic: 'Daily Operations & Release Risk Check'
+    },
     defaultSchedule: { enabled: false, cron: '@weekdays', skipIfRunning: true },
     roles: [
       {
@@ -207,6 +229,12 @@ export const PELAGO_PIPELINE_BLUEPRINTS: readonly PelagoPipelineBlueprint[] = [
     flowPreviewFallback: 'Remote A2A Peer → Local 0-Token Grounding >= 95% ↻2 → Verified Brief',
     hasShellGate: false,
     requiresA2aPeer: true,
+    defaultState: {
+      topic: 'Cross-Team Deliverable Audit',
+      sourceFile: '',
+      sourceText: '',
+      context: ''
+    },
     roles: [
       {
         slotId: 'chief',
@@ -229,6 +257,10 @@ export const PELAGO_PIPELINE_BLUEPRINTS: readonly PelagoPipelineBlueprint[] = [
     flowPreviewKey: 'pelago.pipelines.bpA2aReadOnlyFlow',
     flowPreviewFallback: 'Analyst (direct_http JSON) → 0-Token Structure Gate → A2A Ready',
     hasShellGate: false,
+    defaultState: {
+      topic: 'Executive Status Brief',
+      context: ''
+    },
     roles: [
       {
         slotId: 'analyst',

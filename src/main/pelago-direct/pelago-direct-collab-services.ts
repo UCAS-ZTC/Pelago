@@ -21,6 +21,11 @@ import { enrichDelegationReportResult } from '../bots/pelago-org/pelago-delegati
 import { readZtcSharedDefaults } from '../bots/ztc-shared/ztc-shared-defaults-and-skills'
 import { sendCollabImFile } from '../im-bridge/im-bridge-collab-send-file'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
+import {
+  delegateCollabA2a,
+  listCollabA2aPeers,
+  precheckCollabA2aDelegate
+} from './pelago-direct-collab-a2a-ops'
 import { inspectCollabArtifacts } from './pelago-direct-collab-artifact-ops'
 import {
   inspectCollabCodeBranch,
@@ -358,6 +363,16 @@ export function createPelagoDirectCollabServices(
     inspectCodeBranch: async (caller, input) =>
       inspectCollabCodeBranch(runtime, await requireVerifiedOwnerBot(runtime, caller, { allowPersonaDevTools: true }), caller.sessionId, input),
     inspectArtifacts: async (caller, input) =>
-      inspectCollabArtifacts(runtime, await requireVerifiedOwnerBot(runtime, caller, { allowPersonaDevTools: true }), caller.sessionId, input)
+      inspectCollabArtifacts(runtime, await requireVerifiedOwnerBot(runtime, caller, { allowPersonaDevTools: true }), caller.sessionId, input),
+    precheckA2aDelegate: (input) => precheckCollabA2aDelegate({ runtime, ...input }),
+    listA2aPeers: async (caller, input, signal) =>
+      listCollabA2aPeers(
+        runtime,
+        await requireVerifiedOwnerBot(runtime, caller),
+        { ...input, sessionId: caller.sessionId },
+        signal
+      ),
+    delegateA2a: async (caller, input, signal) =>
+      delegateCollabA2a(runtime, await requireVerifiedOwnerBot(runtime, caller), caller.sessionId, input, signal)
   }
 }

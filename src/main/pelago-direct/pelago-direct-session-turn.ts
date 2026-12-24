@@ -195,11 +195,15 @@ export async function executePelagoDirectSessionTurn(
       : compactToolController
         ? compactToolController.getActiveTools()
         : allAuthorizedTools
+    const hasA2aCollab = allAuthorizedTools.some(
+      (tool) => tool.name === 'a2a_list_peers' || tool.name === 'a2a_delegate'
+    )
     const systemPrompts = buildDirectTurnSystemPrompts({
       hasExposedMcp,
       hasWebAccess,
       hasControlledBrowser,
       hasVaultProxy,
+      hasA2aCollab,
       liveStandingInstructions,
       compactMode: contextProfile.compactToolsMode,
       deferredToolCategories: compactToolController?.getDeferredCategories(),

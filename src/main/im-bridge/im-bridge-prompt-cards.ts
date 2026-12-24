@@ -153,6 +153,7 @@ export function buildGovernanceProposalCard(input: {
     str('command') ||
     (proposal.action === 'pipeline.gate_approval' ? str('prompt') : '') ||
     (proposal.action === 'exec.browser_action' && str('argsPreview')) ||
+    (proposal.action === 'exec.a2a_invoke' && str('argsPreview')) ||
     (proposal.action === 'exec.vault_proxy' && str('argsPreview')) ||
     (proposal.action === 'exec.vault_proxy' && str('url')
       ? `${vaultMethod || 'GET'} ${str('url')}${vaultLabel ? ` [${vaultLabel}]` : ''}`

@@ -2789,7 +2789,8 @@
         "exec.mcp_tool": "调用外部 MCP 工具",
         "exec.web_access": "受控联网检索与网页读取",
         "exec.vault_proxy": "受控凭据代理调用",
-        "exec.browser_action": "受控内置浏览器操作"
+        "exec.browser_action": "受控内置浏览器操作",
+        "exec.a2a_invoke": "跨团队 A2A 外部委派"
       },
       "proposals": {
         "title": "待创始人审批的治理与执行请求",
@@ -2811,6 +2812,7 @@
         "impactWebAccess": "外发联网请求一经发出即无法自动回滚；本机、内网与云元数据地址始终强制拦截。",
         "impactVaultProxy": "受控凭据代理请求将代表你调用外部 API，发出后无法自动回滚；密文明文绝不会暴露给 AI 模型。",
         "impactBrowserAction": "受控浏览器点击与表单提交会修改外部网页系统状态，执行后无法自动回滚。",
+        "impactA2aInvoke": "跨团队 A2A 委派会将脱敏后的请求发送给外部协作团队，发出后无法自动回滚。",
         "impactFileWrite": "执行前将自动保存修改前快照，支持在审计记录中一键恢复原文件。",
         "impactFileDelete": "删除前将自动保存快照（2 MB 以内），支持一键恢复被删文件。",
         "impactGitCommit": "仅在隔离代码分支生成本地提交（绝不推送主分支），支持在审计记录中安全撤销。"
@@ -7381,6 +7383,8 @@
       "noEmployeesToRun": "请先招聘一名在岗员工后再运行「{{step}}」。",
       "bpUnstaffed": "请先为「{{role}}」指定在岗员工。也可先创建产线，暂不启用。",
       "bpNoA2aPeers": "当前主机尚未注册已启用的 A2A 对端。你可以先创建蓝图，待在跨团队 A2A 中配对后再运行。",
+      "bpWorkspaceLabel": "目标项目工作区",
+      "bpNoWorkspaces": "运行该产线前请先添加一个 Git 仓库或本地文件夹工作区；你仍可先保存此蓝图。",
       "pickFileFailed": "无法获取本地文件路径。",
       "runInputsTitle": "配置运行参数并启动「{{name}}」",
       "runInputsDesc": "填写 {{input.*}} 模板变量运行时入参（支持选择本地 PDF、DOCX、XLSX、PPTX、CSV/TSV 或源码文件进行 0-Token 原文溯源）。",
@@ -7454,8 +7458,34 @@
       "modelSpecPlaceholder": "按层级自动路由（或 provider@model，如 openai@gpt-5-mini）",
       "clearModelSpec": "清除固定模型",
       "runWorkspaceLabel": "目标工作区（可选）",
+      "runWorkspaceRequiredLabel": "目标工作区（必选）",
+      "pickWorkspacePlaceholder": "请选择一个 Git 仓库或本地文件夹…",
       "runWorkspaceSharedExports": "共享导出目录 (_shared/exports/)",
       "runWorkspaceHint": "供 write_file 输出槽和 Shell 门控使用；保持默认“共享导出目录”时将写入 _shared/exports/。",
+      "runWorkspaceRequiredHint": "该产线必须绑定一个 Git 仓库或本地文件夹工作区：Git 仓库将在隔离分支执行，普通文件夹将在运行前隔离快照中执行。",
+      "runWorkspaceIsolatedHint": "Git 仓库将在独立隔离分支中修改；普通非 Git 文件夹将在运行前隔离快照中修改，验收后支持一键应用与一键回滚。",
+      "detectedTestCmd": "已自动识别校验命令（{{stack}}）：",
+      "noDetectedTestCmd": "未在当前工作区识别到常见测试命令，运行前请填写自定义 testCommand 参数。",
+      "folderSnapshotTitle": "非 Git 文件夹隔离快照",
+      "snapshotStaged": "隔离快照已暂存（原文件夹未改动）",
+      "snapshotPartialApply": "部分应用中断（支持一键回滚）",
+      "snapshotApplied": "已应用至原文件夹",
+      "snapshotRolledBack": "已一键回滚还原",
+      "snapshotDiscarded": "已丢弃快照",
+      "diffLoadFailed": "无法加载工作区差异预览。",
+      "missingWorktreeNotice": "该运行对应的隔离 Git 分支已被归档或移除。",
+      "changedFilesCount": "共 {{n}} 个变更文件",
+      "snapshotConflicts": "原文件夹有 {{n}} 个文件发生外部修改：{{files}}",
+      "hideDiff": "收起差异预览",
+      "showDiff": "展开差异预览",
+      "applySnapshot": "一键应用至原文件夹",
+      "forceApplySnapshot": "强制覆盖应用",
+      "rollbackSnapshot": "一键回滚还原",
+      "discardSnapshot": "丢弃快照",
+      "snapshotAppliedToast": "已将隔离快照变更安全应用至原文件夹。",
+      "snapshotRolledBackToast": "已从应用前备份一键回滚原文件夹。",
+      "snapshotDiscardedToast": "已丢弃非 Git 文件夹隔离快照。",
+      "isolatedBranchTitle": "隔离 Git 分支改动",
       "acceptContinue": "通过并继续",
       "addInputEntry": "添加输入项",
       "addScheduleInput": "添加定时输入参数",
@@ -7535,6 +7565,9 @@
         "jsonMissingKeys": "缺少必填字段：{{keys}}",
         "jsonFailed": "JSON 条件校验未通过。",
         "shellSkippedDryRun": "演练评测模式：已跳过 Shell 门（未执行）。",
+        "shellNoTestCommand": "未在当前工作区识别到常见测试命令，请填写自定义 testCommand 参数。",
+        "shellOverrideForbidden": "仅桌面端创始人直接启动的运行允许覆盖自定义测试命令。",
+        "shellInvalidOverride": "自定义测试命令不合法：禁止包含命令串联、重定向或变量展开符号。",
         "shellPassed": "Shell 门已通过（退出码 {{code}}）。",
         "shellTimedOut": "Shell 门执行超时（{{ms}}ms）。",
         "shellFailed": "Shell 门未通过（退出码 {{code}}，期望 {{expected}}）：{{detail}}",
@@ -7575,6 +7608,9 @@
       },
       "bp": {
         "research": {
+          "gatherBranchTitle": "未提供原文时先自动采集一手资料",
+          "gatherTitle": "采集可溯源一手资料",
+          "gatherPrompt": "请使用可用的工作区或联网工具调研「{{input.topic}}」，返回包含具体数据、日期和原文引述的一手资料，供下游溯源步骤逐字引用。",
           "loopTitle": "溯源调研循环",
           "extractTitle": "提取溯源事实",
           "extractPrompt": "围绕「{{input.topic}}」分析原始材料，输出严格基于原文溯源的调研结论。{{loop.feedback}}",
@@ -7596,7 +7632,10 @@
           "secTitle": "安全与回归审计",
           "secPrompt": "请审计分支 {{workspace.branch}} 的真实 Git Diff，排查安全漏洞、密钥泄漏或回归风险。\n变更文件：\n{{steps.builder-step.codeDelivery.changedFilesSummary}}\n\nGit Diff：\n{{steps.builder-step.codeDelivery.diffPreview}}\n请返回严格 JSON：{\"ok\": boolean, \"risks\": [\"...\"]}。",
           "gateTitle": "0-Token 质检 + 安全门（≥ 85 分）",
-          "qualityGateFeedback": "质检或安全评审未通过。QA 反馈：{{steps.qa-review.summary}} | 安全风险：{{steps.sec-audit.risks}}"
+          "qualityGateFeedback": "质检或安全评审未通过。QA 反馈：{{steps.qa-review.summary}} | 安全风险：{{steps.sec-audit.risks}}",
+          "publishTitle": "发布代码交付简报",
+          "publishPrompt": "请为工作区 {{workspace.name}}（{{workspace.branch}}）上的任务「{{input.task}}」撰写精炼的代码交付摘要。\n测试门控：{{steps.test-gate.reason}}\n变更文件：\n{{steps.builder-step.codeDelivery.changedFilesSummary}}\nQA 审查：{{steps.qa-review.summary}}",
+          "cardTitle": "代码交付简报 · {{workspace.name}}"
         },
         "briefing": {
           "parallelTitle": "并行经济档情报采集",
@@ -7610,6 +7649,9 @@
           "cardTitle": "每日多源情报简报"
         },
         "audit": {
+          "gatherBranchTitle": "未提供原文时先采集一手指标数据",
+          "gatherTitle": "采集原始数值与异常记录",
+          "gatherPrompt": "请使用可用的工作区、简报卡片或联网工具，围绕「{{input.topic}}」收集包含精确数字与指标名称的一手记录。",
           "loopTitle": "严格数值审计循环",
           "extractTitle": "溯源指标提取",
           "extractPrompt": "审计原始文档中的核心指标与异常值。{{loop.feedback}}",
@@ -7625,7 +7667,8 @@
         },
         "risk": {
           "scoreTitle": "评估每日风险信号",
-          "scorePrompt": "分析「{{input.topic}}」的每日最新动态，并返回严格 JSON {\"risk\": \"high\" | \"normal\", \"summary\": \"...\", \"drivers\": []}。",
+          "scorePrompt": "请使用可用的工作区、简报卡片、记忆或联网工具，核查「{{input.topic}}」的真实运营风险信号，并返回严格 JSON {\"risk\": \"high\" | \"normal\", \"summary\": \"...\", \"drivers\": [\"...\"]}。",
+          "schemaGateTitle": "0-Token 风险结构校验门",
           "branchTitle": "高风险升级分支",
           "escalateTitle": "总裁助理应急方案",
           "escalatePrompt": "请针对以下高风险信号拟定 3 条紧急处置行动方案：{{steps.triage-score.summary}}",
@@ -7636,6 +7679,9 @@
           "normalCardTitle": "每日风险分流 · 正常"
         },
         "partnerA2a": {
+          "gatherBranchTitle": "未提供原文时先整理可核验摘要",
+          "gatherTitle": "整理待审计一手材料",
+          "gatherPrompt": "请使用可用的工作区、简报卡片或记忆工具，围绕「{{input.topic}}」（补充背景：{{input.context}}）整理可逐字引用的事实材料，供远端伙伴团队审计。",
           "loopTitle": "伙伴 A2A 溯源审计循环",
           "remoteTitle": "发起伙伴 A2A 审计",
           "remotePrompt": "请围绕「{{input.topic}}」审计提交的材料，并逐字引用原始依据。",

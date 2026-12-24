@@ -205,6 +205,15 @@ export class PelagoPipelineEngine {
       if (!def.enabled && input.triggerKind !== 'eval_replay' && input.triggerKind !== 'owner') {
         throw new Error(`Pipeline "${def.name}" is disabled.`)
       }
+      const canInheritDefaultWs =
+        input.provenance === 'owner' && input.actsForOwner && input.triggerKind !== 'a2a'
+      const effectiveWorktreeId =
+        input.worktreeId?.trim() || (canInheritDefaultWs ? def.defaultWorktreeId?.trim() : '') || ''
+      if (def.requiresWorkspace && !effectiveWorktreeId && input.triggerKind !== 'eval_replay') {
+        throw new Error(
+          `Pipeline "${def.name}" requires an active project workspace (Git repository or local folder). Select a workspace before running.`
+        )
+      }
       const depth = input.pipelineDepth ?? 0
       if (depth > PELAGO_MAX_PIPELINE_DEPTH) {
         throw new Error(
@@ -278,6 +287,9 @@ export class PelagoPipelineEngine {
 
   waitForRun(runId: string): Promise<PelagoPipelineRun | null> {
     return this.activeRunPromises.get(runId) ?? this.deps.store().getRun(runId)
+  }
+  runWithRunLock<T>(runId: string, fn: () => Promise<T>): Promise<T> {
+    return this.withKeyLock(`pipe:${runId}`, fn)
   }
   pauseRun(runId: string, interrupt = false): Promise<PelagoPipelineRun | null> {
     return this.withKeyLock(`pipe:${runId}`, () => pausePipelineRun(this.controlContext(), runId, interrupt))

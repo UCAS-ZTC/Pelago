@@ -208,8 +208,9 @@ export function usePelagoPipelineComposerState({
             if (
               savedPipeline &&
               onRunPipeline &&
-              extractPipelineInputVariables(savedPipeline.rootNode, savedPipeline.defaultState)
-                .length > 0
+              (extractPipelineInputVariables(savedPipeline.rootNode, savedPipeline.defaultState)
+                .length > 0 ||
+                (savedPipeline.requiresWorkspace && !chosenWorktreeId))
             ) {
               toast.success(t('pelago.pipelines.saved', 'Pipeline saved.'))
               onSaved(pid)

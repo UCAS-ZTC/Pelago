@@ -13,6 +13,7 @@ import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-sc
 import { botOfSession } from '../bots/bot-session-tabs'
 import type { ExecutionApprovalDecision } from '../bots/pelago-org/pelago-exec-approval-registry'
 import { pelagoCompanyExportsDir } from '../bots/pelago-shared-deliverables'
+import { pelagoPipelineSnapshotsRoot } from '../bots/pelago-pipelines/pelago-pipeline-folder-snapshot'
 import { isDescendantOrEqual } from '../filesystem/local-file-io/filesystem-path-containment'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
@@ -60,6 +61,9 @@ export type PelagoDirectExecutionGovernanceBridge = {
     vaultEntryId?: string
     vaultEntryLabel?: string
     httpMethod?: string
+    peerId?: string
+    peerName?: string
+    skillId?: string
     argsPreview: string
     diffPreview?: string
     fingerprint: string
@@ -109,7 +113,13 @@ export type PelagoDirectExecutionGovernanceBridge = {
   recordIrreversibleAudit: (input: {
     sessionId: string
     botId?: string
-    action: 'exec.shell' | 'exec.mcp_tool' | 'exec.web_access' | 'exec.vault_proxy' | 'exec.browser_action'
+    action:
+      | 'exec.shell'
+      | 'exec.mcp_tool'
+      | 'exec.web_access'
+      | 'exec.vault_proxy'
+      | 'exec.browser_action'
+      | 'exec.a2a_invoke'
     targetId: string
     summary: string
     details: Record<string, unknown>
@@ -166,6 +176,12 @@ export async function classifyExecutionFileZoneKind(
   const exportsDir = resolve(windowsFsPath(pelagoCompanyExportsDir()))
   if (isDescendantOrEqual(norm, exportsDir)) {
     return { zoneKind: 'company_exports', worktreeId: null, isMainWorktree: false }
+  }
+  const snapshotsRoot = await realpath(windowsFsPath(pelagoPipelineSnapshotsRoot())).catch(() =>
+    resolve(windowsFsPath(pelagoPipelineSnapshotsRoot()))
+  )
+  if (isDescendantOrEqual(norm, resolve(snapshotsRoot))) {
+    return { zoneKind: 'worktree', worktreeId: null, isMainWorktree: false }
   }
   if (input.isExternalSharedMutation) {
     return { zoneKind: 'shared_deliverable', worktreeId: null, isMainWorktree: false }

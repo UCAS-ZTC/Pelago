@@ -43,6 +43,7 @@ export const PelagoPipelineUpsertParams = lazyZodSchema(() =>
       .refine(isSafeBoundedRecord(MAX_INPUT_JSON_CHARS), 'defaultState invalid or too large')
       .optional(),
     defaultWorktreeId: z.string().trim().min(1).max(200).nullable().optional(),
+    requiresWorkspace: z.boolean().optional(),
     schedule: PelagoPipelineScheduleSchema.nullable().optional(),
     maxTotalCostUsd: z.number().min(0.001).max(500).nullable().optional(),
     maxDurationMs: z
@@ -179,6 +180,43 @@ export const PelagoPipelineEvalApplyParams = lazyZodSchema(() =>
   z.strictObject({
     evalId: z.string().regex(PELAGO_PIPELINE_RUN_ID_PATTERN),
     stepIds: z.array(z.string().trim().min(1).max(64)).min(1).max(40).optional(),
+    ...pelagoBotCallerFields()
+  })
+)
+
+export const PelagoPipelineDetectTestCommandParams = lazyZodSchema(() =>
+  z.strictObject({
+    worktreeId: z.string().trim().min(1).max(200),
+    ...pelagoBotCallerFields()
+  })
+)
+
+export const PelagoPipelineRunDiffParams = lazyZodSchema(() =>
+  z.strictObject({
+    runId: z.string().regex(PELAGO_PIPELINE_RUN_ID_PATTERN),
+    ...pelagoBotCallerFields()
+  })
+)
+
+export const PelagoPipelineRunApplyChangesParams = lazyZodSchema(() =>
+  z.strictObject({
+    runId: z.string().regex(PELAGO_PIPELINE_RUN_ID_PATTERN),
+    force: z.boolean().optional(),
+    ...pelagoBotCallerFields()
+  })
+)
+
+export const PelagoPipelineRunRollbackChangesParams = lazyZodSchema(() =>
+  z.strictObject({
+    runId: z.string().regex(PELAGO_PIPELINE_RUN_ID_PATTERN),
+    force: z.boolean().optional(),
+    ...pelagoBotCallerFields()
+  })
+)
+
+export const PelagoPipelineRunDiscardChangesParams = lazyZodSchema(() =>
+  z.strictObject({
+    runId: z.string().regex(PELAGO_PIPELINE_RUN_ID_PATTERN),
     ...pelagoBotCallerFields()
   })
 )

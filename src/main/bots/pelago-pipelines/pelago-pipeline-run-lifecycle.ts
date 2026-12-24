@@ -7,6 +7,7 @@ import {
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
 import { clearDryRunArtifacts } from './pelago-pipeline-dryrun-artifacts'
 import type { PelagoPipelineEngineDeps } from './pelago-pipeline-engine'
+import { inspectFolderSnapshotDiff } from './pelago-pipeline-folder-snapshot'
 import { settlePausedPipelineRun } from './pelago-pipeline-pause-settlement'
 import {
   PipelinePauseSignal,
@@ -120,8 +121,15 @@ export async function executePipelineRunLifecycle(args: {
     const workspace = deps.prepareRunWorkspace
       ? await deps.prepareRunWorkspace(claimed, def, { skipShellGates })
       : null
+    if (def.requiresWorkspace && !workspace && claimed.triggerKind !== 'eval_replay') {
+      throw new Error(
+        `Pipeline "${def.name}" requires an active live workspace, but the bound workspace is missing, archived, or unavailable.`
+      )
+    }
+    let workspaceCursorDirty = false
     if (
       workspace?.isIsolatedBranch &&
+      !workspace.isFolderSnapshot &&
       (workspace.effectiveWorktreeId !== claimed.cursor.isolatedWorktreeId ||
         (workspace.baseCommit && workspace.baseCommit !== claimed.cursor.isolatedWorktreeBaseCommit))
     ) {
@@ -129,6 +137,13 @@ export async function executePipelineRunLifecycle(args: {
       if (workspace.baseCommit) {
         claimed.cursor.isolatedWorktreeBaseCommit = workspace.baseCommit
       }
+      workspaceCursorDirty = true
+    }
+    if (workspace?.isFolderSnapshot && workspace.folderSnapshot) {
+      claimed.cursor.folderSnapshot = workspace.folderSnapshot
+      workspaceCursorDirty = true
+    }
+    if (workspaceCursorDirty) {
       await store.updateRunState(claimed.runId, ['working'], {
         cursor: claimed.cursor,
         updatedAt: now()
@@ -213,6 +228,18 @@ export async function executePipelineRunLifecycle(args: {
     await executePipelineNode(nodeDeps, ctx, def.rootNode, false)
     if (!isActiveOwner()) {
       return (await store.getRun(claimed.runId)) ?? ctx.run
+    }
+    if (ctx.run.cursor.folderSnapshot) {
+      const snapStats = await inspectFolderSnapshotDiff({
+        snapshot: ctx.run.cursor.folderSnapshot,
+        vaultSecrets: []
+      }).catch(() => null)
+      if (snapStats) {
+        ctx.run.cursor.folderSnapshot = {
+          ...ctx.run.cursor.folderSnapshot,
+          changedFileCount: snapStats.diff.changedFileCount
+        }
+      }
     }
     const finishedAt = now()
     const finalOutput = ctx.lastOutput ?? ctx.run.state

@@ -8,11 +8,16 @@ import type { ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
 import type { PelagoDirectInteractionMode } from './pelago-direct-tool-definitions'
 import { PELAGO_DIRECT_PIPELINE_AND_MEMORY_TOOLS } from './pelago-direct-collab-tool-defs-ops'
 import {
+  isPelagoDirectA2aToolName,
+  PELAGO_DIRECT_A2A_TOOL_NAMES,
+  PELAGO_DIRECT_A2A_TOOLS
+} from './pelago-direct-collab-tool-defs-a2a'
+import {
   isPelagoDirectDevAndArtifactToolName,
   PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOL_NAMES,
   PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOLS
 } from './pelago-direct-collab-tool-defs-dev'
-export { isPelagoDirectDevAndArtifactToolName }
+export { isPelagoDirectA2aToolName, isPelagoDirectDevAndArtifactToolName }
 
 export const PELAGO_DIRECT_COLLAB_TOOL_NAMES = [
   'delegation_dispatch',
@@ -27,7 +32,8 @@ export const PELAGO_DIRECT_COLLAB_TOOL_NAMES = [
   'shared_memory_read',
   'shared_memory_write',
   'im_send_file',
-  ...PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOL_NAMES
+  ...PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOL_NAMES,
+  ...PELAGO_DIRECT_A2A_TOOL_NAMES
 ] as const
 
 export type PelagoDirectCollabToolName = (typeof PELAGO_DIRECT_COLLAB_TOOL_NAMES)[number]
@@ -40,7 +46,8 @@ const READ_ONLY_COLLAB_TOOLS: ReadonlySet<PelagoDirectCollabToolName> = new Set(
   'shared_memory_read',
   'workspace_list',
   'code_branch_inspect',
-  'artifact_inspect'
+  'artifact_inspect',
+  'a2a_list_peers'
 ])
 const MANAGER_ONLY_COLLAB_TOOLS: ReadonlySet<PelagoDirectCollabToolName> = new Set([
   'delegation_dispatch',
@@ -246,7 +253,8 @@ export const PELAGO_DIRECT_COLLAB_TOOLS: readonly ModelFabricIrTool[] = [
     }
   },
   ...PELAGO_DIRECT_PIPELINE_AND_MEMORY_TOOLS,
-  ...PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOLS
+  ...PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOLS,
+  ...PELAGO_DIRECT_A2A_TOOLS
 ]
 
 /** Selects role- and mode-scoped native collaboration tools for a bot-home or workspace-bound persona session. */

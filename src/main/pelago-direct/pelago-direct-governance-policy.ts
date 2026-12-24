@@ -5,6 +5,7 @@ import type { PelagoExecutionGovernanceAction } from '../../shared/ztc-bots/pela
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import { isGitCommitShellCommand } from '../bots/pelago-org/pelago-exec-git-rollback'
+import { classifyA2aDelegateGovernanceGate } from './pelago-direct-a2a-governance'
 import { classifyBrowserActionGovernanceGate } from './pelago-direct-browser-governance'
 import { classifyVaultProxyGovernanceGate } from './pelago-direct-vault-governance'
 import { classifyWebAccessGovernanceGate } from './pelago-direct-web-governance'
@@ -183,6 +184,10 @@ export function classifyExecutionGovernanceGate(input: {
   const browserDecision = classifyBrowserActionGovernanceGate(input)
   if (browserDecision) {
     return browserDecision
+  }
+  const a2aDecision = classifyA2aDelegateGovernanceGate(input)
+  if (a2aDecision) {
+    return a2aDecision
   }
 
   const isMcp = Boolean(input.mcpMeta)

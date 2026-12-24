@@ -8,6 +8,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { Bot } from '../../../../shared/bot-types'
+import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { resolveDynamicOrgBotTarget } from '../../../../shared/ztc-bots/pelago-org-tree'
 import type { PelagoA2aPeerConfig } from '../../../../shared/pelago-a2a/pelago-a2a-contract'
 import type { PelagoPipelineDefinition } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
@@ -24,11 +25,13 @@ import {
   upsertPelagoPipeline,
   type PelagoPipelinesRpcTarget
 } from './pelago-pipelines-client'
+import { usePelagoPipelineWorkspaceOptions } from './use-pelago-pipeline-actions'
 
 export function PelagoPipelineBlueprintsStrip({
   bots,
   existingIds,
   a2aPeers,
+  hostId = 'local',
   target,
   offline,
   fillSpace = false,
@@ -41,6 +44,7 @@ export function PelagoPipelineBlueprintsStrip({
   bots: readonly Bot[]
   existingIds: ReadonlySet<string>
   a2aPeers?: readonly PelagoA2aPeerConfig[]
+  hostId?: ExecutionHostId
   target: PelagoPipelinesRpcTarget
   offline: boolean
   fillSpace?: boolean
@@ -54,8 +58,10 @@ export function PelagoPipelineBlueprintsStrip({
   const [selectedBp, setSelectedBp] = useState<PelagoPipelineBlueprint | null>(null)
   const [roleBindings, setRoleBindings] = useState<Record<string, string>>({})
   const [selectedPeerId, setSelectedPeerId] = useState<string>('')
+  const [selectedWorktreeId, setSelectedWorktreeId] = useState<string>('')
   const [deployMode, setDeployMode] = useState<'create' | 'run' | null>(null)
   const deployingRef = useRef(false)
+  const { options: workspaceOptions } = usePelagoPipelineWorkspaceOptions(hostId)
 
   const enabledPeers = (a2aPeers ?? []).filter((p) => p.enabled)
   // An owner starting a blueprint has no initiating bot for $manager.
@@ -67,6 +73,10 @@ export function PelagoPipelineBlueprintsStrip({
     selectedPeerId && enabledPeers.some((p) => p.peerId === selectedPeerId)
       ? selectedPeerId
       : (enabledPeers[0]?.peerId ?? '')
+  const effectiveWorktreeId =
+    selectedWorktreeId && workspaceOptions.some((w) => w.id === selectedWorktreeId)
+      ? selectedWorktreeId
+      : (workspaceOptions[0]?.id ?? '')
 
   const closeDialog = () => {
     if (deployingRef.current) {
@@ -74,18 +84,21 @@ export function PelagoPipelineBlueprintsStrip({
     }
     setSelectedBp(null)
     setSelectedPeerId('')
+    setSelectedWorktreeId('')
     onA2aDialogOpenChange?.(false)
   }
 
   const forceCloseDialog = () => {
     setSelectedBp(null)
     setSelectedPeerId('')
+    setSelectedWorktreeId('')
     onA2aDialogOpenChange?.(false)
   }
 
   const openBlueprint = (bp: PelagoPipelineBlueprint) => {
     setRoleBindings(matchBlueprintRolesToBots(bp, bots))
     setSelectedPeerId('')
+    setSelectedWorktreeId(bp.requiresWorkspace ? (workspaceOptions[0]?.id ?? '') : '')
     setSelectedBp(bp)
     onA2aDialogOpenChange?.(Boolean(bp.requiresA2aPeer))
   }
@@ -94,7 +107,10 @@ export function PelagoPipelineBlueprintsStrip({
     if (!selectedBp || deployingRef.current) {
       return
     }
-    const ready = !missingRole && (!selectedBp.requiresA2aPeer || Boolean(effectivePeerId))
+    const ready =
+      !missingRole &&
+      (!selectedBp.requiresA2aPeer || Boolean(effectivePeerId)) &&
+      (!selectedBp.requiresWorkspace || Boolean(effectiveWorktreeId))
     if (offline || (runImmediately && !ready)) {
       return
     }
@@ -118,6 +134,12 @@ export function PelagoPipelineBlueprintsStrip({
               enabled: ready,
               rootNode: bp.buildRootNode(bindings),
               ...(bp.defaultState ? { defaultState: bp.defaultState } : {}),
+              ...(bp.requiresWorkspace
+                ? {
+                    requiresWorkspace: true,
+                    defaultWorktreeId: effectiveWorktreeId || null
+                  }
+                : {}),
               ...(bp.defaultSchedule ? { schedule: bp.defaultSchedule } : {}),
               maxTotalCostUsd: 2
             },
@@ -159,7 +181,16 @@ export function PelagoPipelineBlueprintsStrip({
             return
           }
           try {
-            const started = await startPelagoPipelineRun({ pipelineId: pid, input: {} }, target)
+            const started = await startPelagoPipelineRun(
+              {
+                pipelineId: pid,
+                input: {},
+                ...(bp.requiresWorkspace && effectiveWorktreeId
+                  ? { worktreeId: effectiveWorktreeId }
+                  : {})
+              },
+              target
+            )
             toast.success(
               t('pelago.pipelines.bpDeployedAndRun', 'Deployed and started "{{name}}".', {
                 name: title
@@ -298,12 +329,16 @@ export function PelagoPipelineBlueprintsStrip({
         roleBindings={roleBindings}
         enabledPeers={enabledPeers}
         effectivePeerId={effectivePeerId}
+        workspaceOptions={workspaceOptions}
+        effectiveWorktreeId={effectiveWorktreeId}
+        target={target}
         deployMode={deployMode}
         offline={offline}
         onChangeRoleBinding={(slotId, val) =>
           setRoleBindings((prev) => ({ ...prev, [slotId]: val }))
         }
         onChangePeerId={setSelectedPeerId}
+        onChangeWorktreeId={setSelectedWorktreeId}
         onClose={closeDialog}
         onDeploy={(runImmediately) => void handleDeploy(runImmediately)}
       />

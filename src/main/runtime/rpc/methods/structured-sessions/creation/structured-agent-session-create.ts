@@ -74,6 +74,8 @@ export async function prepareStructuredAgentSessionCreateForWorktree(args: {
   options?: Readonly<Record<string, string>>
   modelFabric?: ModelFabricSelectionRef | null
   personaBotId?: string
+  /** Optional host-validated launch directory override (e.g. non-Git folder snapshot sandbox). */
+  hostLaunchDirectoryOverride?: string
   /** Use the caller-reserved tab id at publication; absent, derive the legacy id. Keep it outside launch fingerprints. */
   tabId?: string
   firstMessage?: StructuredAgentSessionFirstMessage
@@ -176,7 +178,8 @@ export async function prepareStructuredAgentSessionCreateForWorktree(args: {
       }
     }
   }
-  const { agent: _agent, provider: _provider, hostLaunchDirectory, ...resolvedAttach } = resolved
+  const { agent: _agent, provider: _provider, hostLaunchDirectory: resolvedLaunchDir, ...resolvedAttach } = resolved
+  const hostLaunchDirectory = args.hostLaunchDirectoryOverride ?? resolvedLaunchDir
   const picked = resolveCreatePickedOptions({
     atRest,
     options: args.options,
@@ -326,6 +329,7 @@ export async function createStructuredAgentSessionForWorktree(args: {
   options?: Readonly<Record<string, string>>
   modelFabric?: ModelFabricSelectionRef | null
   personaBotId?: string
+  hostLaunchDirectoryOverride?: string
   tabId?: string
   /** Create without starting the agent; its first message starts it. */
   atRest?: true

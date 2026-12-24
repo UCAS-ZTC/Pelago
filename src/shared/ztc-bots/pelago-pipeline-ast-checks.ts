@@ -52,15 +52,26 @@ export type PelagoPipelineShellGatePreview = {
 
 /** Collects every local shell gate command and optional cwd verbatim across the AST. */
 export function collectPipelineShellGates(
-  root: PelagoPipelineNode
+  root: PelagoPipelineNode,
+  defaultState?: Record<string, unknown>
 ): PelagoPipelineShellGatePreview[] {
   const gates: PelagoPipelineShellGatePreview[] = []
   walkPipelineNodes(root, (node) => {
     if (node.kind === 'gate_step' && node.gate.kind === 'shell') {
+      let commandPreview = node.gate.command
+      if (node.gate.commandMode === 'auto_test') {
+        const key = node.gate.commandOverrideInputKey?.trim() || 'testCommand'
+        const defaultOverride =
+          defaultState && typeof defaultState[key] === 'string' ? defaultState[key].trim() : ''
+        commandPreview =
+          defaultOverride && defaultOverride.toLowerCase() !== 'auto'
+            ? `[auto_test override:${key}] ${defaultOverride}`
+            : `[auto_test] ${node.gate.command}`
+      }
       gates.push({
         nodeId: node.id,
         title: node.title,
-        command: node.gate.command,
+        command: commandPreview,
         ...(node.gate.cwd ? { cwd: node.gate.cwd } : {})
       })
     }

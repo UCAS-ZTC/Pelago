@@ -72,7 +72,7 @@ function collectForbiddenSchemaKeys(node: unknown, path = ''): string[] {
 }
 
 describe('P1-4 Native Pelago Direct Collaboration Tools', () => {
-  it('defines all 16 native tools with flat 4-dialect-safe JSON schemas (no oneOf/anyOf/$ref)', () => {
+  it('defines all 18 native tools with flat 4-dialect-safe JSON schemas (no oneOf/anyOf/$ref)', () => {
     expect(PELAGO_DIRECT_COLLAB_TOOLS.map((t) => t.name)).toEqual([
       'delegation_dispatch',
       'delegation_report',
@@ -89,7 +89,9 @@ describe('P1-4 Native Pelago Direct Collaboration Tools', () => {
       'workspace_list',
       'code_task_start',
       'code_branch_inspect',
-      'artifact_inspect'
+      'artifact_inspect',
+      'a2a_list_peers',
+      'a2a_delegate'
     ])
     for (const def of PELAGO_DIRECT_COLLAB_TOOLS) {
       expect((def.description ?? '').trim().length).toBeGreaterThan(10)
@@ -142,7 +144,8 @@ describe('P1-4 Native Pelago Direct Collaboration Tools', () => {
       'shared_memory_read',
       'workspace_list',
       'code_branch_inspect',
-      'artifact_inspect'
+      'artifact_inspect',
+      'a2a_list_peers'
     ])
 
     expect(

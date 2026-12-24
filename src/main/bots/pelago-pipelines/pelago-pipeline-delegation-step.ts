@@ -111,10 +111,16 @@ export async function executeDelegationPipelineStep(args: {
     : { actsFor: [{ kind: 'unknown' as const }] }
   const workspaceOverride =
     hasInteractiveOwnerAuthority && args.workspace
-      ? { worktreeSelector: args.workspace.workspaceSelector, personaBotId: bot.id }
+      ? {
+          worktreeSelector: args.workspace.workspaceSelector,
+          personaBotId: bot.id,
+          ...(args.workspace.isFolderSnapshot ? { hostLaunchDirectory: args.workspace.path } : {})
+        }
       : undefined
   const isIsolatedWorktree = Boolean(
-    workspaceOverride && args.workspace?.isGitWorktree && args.workspace.isIsolatedBranch
+    workspaceOverride &&
+      args.workspace?.isIsolatedBranch &&
+      (args.workspace.isGitWorktree || args.workspace.isFolderSnapshot)
   )
   const boundSessionId = sessionRoute.sessionId ?? randomUUID()
   args.preRegisterSession?.(boundSessionId, bot.id, isIsolatedWorktree)

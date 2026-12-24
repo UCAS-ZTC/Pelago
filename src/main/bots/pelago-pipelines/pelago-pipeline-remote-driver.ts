@@ -19,6 +19,7 @@ import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { resolveArtifactSourceInput } from '../pelago-artifacts/pelago-artifact-source-reader'
 import { isPureOwnerEvalReplayRun } from './pelago-pipeline-dryrun-artifacts'
 import { isUntrustedEventPipelineRun, type RemoteStepExecOutcome } from './pelago-pipeline-signals'
+import type { PelagoPipelineWorkspaceContext } from './pelago-pipeline-workspace-binding'
 
 function scrubRemoteValue(value: unknown, secrets: readonly string[], depth = 6): unknown {
   if (depth < 0) {
@@ -153,6 +154,7 @@ export async function runPelagoRemoteAgentStep(args: {
   prompt: string
   renderedInput: Record<string, unknown>
   sourcePath: string | null
+  workspace?: PelagoPipelineWorkspaceContext | null
   signal: AbortSignal
 }): Promise<RemoteStepExecOutcome> {
   const { runtime, run, node, prompt, renderedInput, sourcePath, signal } = args
@@ -162,12 +164,66 @@ export async function runPelagoRemoteAgentStep(args: {
     )
   }
   const vaultSecrets = await collectActiveModelFabricVaultSecrets().catch(() => [])
-  const safePrompt = scrubA2aOutboundText(prompt, vaultSecrets)
   const safeInputRaw = scrubRemoteValue(renderedInput, vaultSecrets)
-  const safeInput =
+  const safeInput: Record<string, unknown> =
     safeInputRaw && typeof safeInputRaw === 'object' && !Array.isArray(safeInputRaw)
-      ? (safeInputRaw as Record<string, unknown>)
+      ? { ...(safeInputRaw as Record<string, unknown>) }
       : {}
+
+  const inlineSourceText =
+    !sourcePath && typeof renderedInput.sourceText === 'string' && renderedInput.sourceText.trim()
+      ? renderedInput.sourceText.trim()
+      : null
+  let localVerificationSource: Awaited<ReturnType<typeof resolveArtifactSourceInput>> | null = null
+  if (sourcePath || inlineSourceText) {
+    const callerBot = run.initiatedByBotId
+      ? (runtime.bots.list().find((b) => b.id === run.initiatedByBotId) ?? null)
+      : null
+    const rawSourcePathTemplate = node.verifyAgainstSourcePathTemplate?.trim() ?? ''
+    const isPureOwnerEvalReplay =
+      run.triggerKind === 'eval_replay' && isPureOwnerEvalReplayRun(run.runId)
+    const isOwnerDirectInputSource =
+      (run.triggerKind === 'owner' || isPureOwnerEvalReplay) &&
+      run.provenance === 'owner' &&
+      run.actsForOwner &&
+      run.initiatedByBotId === null &&
+      run.parentRunId === null &&
+      /^\{\{[ \t]{0,8}input\.[A-Za-z0-9_-]{1,64}[ \t]{0,8}\}\}$/.test(rawSourcePathTemplate)
+    const hasAgentTemplatedSourcePath =
+      rawSourcePathTemplate.includes('{{') && !isOwnerDirectInputSource
+    localVerificationSource = await resolveArtifactSourceInput({
+      runtime,
+      ...(sourcePath ? { filePath: sourcePath } : { text: inlineSourceText ?? undefined }),
+      sourceLabel: sourcePath ?? node.title,
+      worktreeId: args.workspace?.effectiveWorktreeId ?? run.worktreeId ?? undefined,
+      workspaceRootOverride: args.workspace?.isFolderSnapshot ? args.workspace.path : undefined,
+      isAgentCaller:
+        !run.actsForOwner ||
+        run.provenance !== 'owner' ||
+        run.initiatedByBotId !== null ||
+        (run.triggerKind === 'eval_replay' && !isPureOwnerEvalReplay) ||
+        hasAgentTemplatedSourcePath,
+      actsForOwner: run.actsForOwner && !isUntrustedEventPipelineRun(run),
+      callerBotId: callerBot?.id ?? run.initiatedByBotId,
+      callerBotFolder: callerBot?.folder ?? null,
+      includeSharedBrain: false
+    })
+    const scrubbedExcerpt = scrubA2aOutboundText(localVerificationSource.text, vaultSecrets).slice(
+      0,
+      12_000
+    )
+    if (sourcePath) {
+      delete safeInput.sourceText
+    }
+    if (scrubbedExcerpt && !safeInput.sourceExcerpt) {
+      safeInput.sourceExcerpt = scrubbedExcerpt
+    }
+  }
+  const promptWithSource =
+    typeof safeInput.sourceExcerpt === 'string' && safeInput.sourceExcerpt && !prompt.includes(safeInput.sourceExcerpt.slice(0, 80))
+      ? `${prompt}\n\n[Source Excerpt]\n${safeInput.sourceExcerpt}`
+      : prompt
+  const safePrompt = scrubA2aOutboundText(promptWithSource, vaultSecrets)
   let peer: Awaited<ReturnType<typeof runtime.pelagoA2a.sendToPeer>>['peer']
   let task: Awaited<ReturnType<typeof runtime.pelagoA2a.sendToPeer>>['task']
   const remotePayloadDigest = createHash('sha256')
@@ -242,38 +298,7 @@ export async function runPelagoRemoteAgentStep(args: {
   const artifactIds: string[] = []
   let verification: PelagoVerificationSummary | null = null
 
-  if (sourcePath) {
-    const callerBot = run.initiatedByBotId
-      ? (runtime.bots.list().find((b) => b.id === run.initiatedByBotId) ?? null)
-      : null
-    const rawSourcePathTemplate = node.verifyAgainstSourcePathTemplate?.trim() ?? ''
-    const isPureOwnerEvalReplay =
-      run.triggerKind === 'eval_replay' && isPureOwnerEvalReplayRun(run.runId)
-    const isOwnerDirectInputSource =
-      (run.triggerKind === 'owner' || isPureOwnerEvalReplay) &&
-      run.provenance === 'owner' &&
-      run.actsForOwner &&
-      run.initiatedByBotId === null &&
-      run.parentRunId === null &&
-      /^\{\{[ \t]{0,8}input\.[A-Za-z0-9_-]{1,64}[ \t]{0,8}\}\}$/.test(rawSourcePathTemplate)
-    const hasAgentTemplatedSourcePath =
-      rawSourcePathTemplate.includes('{{') && !isOwnerDirectInputSource
-    const source = await resolveArtifactSourceInput({
-      runtime,
-      filePath: sourcePath,
-      sourceLabel: sourcePath,
-      worktreeId: run.worktreeId ?? undefined,
-      isAgentCaller:
-        !run.actsForOwner ||
-        run.provenance !== 'owner' ||
-        run.initiatedByBotId !== null ||
-        (run.triggerKind === 'eval_replay' && !isPureOwnerEvalReplay) ||
-        hasAgentTemplatedSourcePath,
-      actsForOwner: run.actsForOwner && !isUntrustedEventPipelineRun(run),
-      callerBotId: callerBot?.id ?? run.initiatedByBotId,
-      callerBotFolder: callerBot?.folder ?? null,
-      includeSharedBrain: false
-    })
+  if (localVerificationSource) {
     const claims = extractClaimsFromA2aTask(data, summaryText)
     const artifact = verifyClaimsDeterministically({
       title: `${node.title} · A2A (${peer.name})`,
@@ -283,7 +308,7 @@ export async function runPelagoRemoteAgentStep(args: {
       taskId: task.id,
       contextId: run.correlationId,
       worktreeId: run.worktreeId,
-      source,
+      source: localVerificationSource,
       claims,
       summaryText,
       structuredData: output,

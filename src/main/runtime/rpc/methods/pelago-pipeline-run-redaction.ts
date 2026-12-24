@@ -14,6 +14,7 @@ export function redactRunForBotCaller(
   const {
     isolatedWorktreeId: _iso,
     isolatedWorktreeBaseCommit: _base,
+    folderSnapshot: _snap,
     lastAgentOutput: _lastOut,
     lastFeedback: _lastFb,
     ...safeCursor

@@ -27,6 +27,7 @@ import { computeUsageEventCost } from '../pelago-model-routing/pelago-model-budg
 import { isPureOwnerEvalReplayRun, storeDryRunArtifact } from './pelago-pipeline-dryrun-artifacts'
 import { isUntrustedEventPipelineRun } from './pelago-pipeline-signals'
 import type { StepDriverOutcome } from './pelago-pipeline-step-driver'
+import type { PelagoPipelineWorkspaceContext } from './pelago-pipeline-workspace-binding'
 
 export async function tryExecuteGroundedExtractStep(args: {
   runtime: OrcaRuntimeService
@@ -43,6 +44,7 @@ export async function tryExecuteGroundedExtractStep(args: {
   effectiveTier?: PelagoRoutableTier
   effectiveModelSpec?: string
   vaultSecrets: readonly string[]
+  workspace?: PelagoPipelineWorkspaceContext | null
   signal: AbortSignal
 }): Promise<StepDriverOutcome | null> {
   const { runtime, run, node, bot, stepExecId, evalRoot, policy } = args
@@ -85,7 +87,8 @@ export async function tryExecuteGroundedExtractStep(args: {
     filePath,
     text,
     sourceLabel: filePath ?? node.title,
-    worktreeId: run.worktreeId ?? undefined,
+    worktreeId: args.workspace?.effectiveWorktreeId ?? run.worktreeId ?? undefined,
+    workspaceRootOverride: args.workspace?.isFolderSnapshot ? args.workspace.path : undefined,
     isAgentCaller:
       !run.actsForOwner ||
       run.provenance !== 'owner' ||

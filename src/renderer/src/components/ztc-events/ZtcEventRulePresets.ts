@@ -256,7 +256,7 @@ export function buildZtcEventPresets(
                 'ztc.events.editor.route.presetHierarchyCardTitle',
                 'Delegation Alert · {{event.type}}'
               ),
-              statusTemplate: 'alert',
+              statusTemplate: 'error',
               markdownTemplate: t(
                 'ztc.events.editor.route.presetHierarchyPrompt',
                 'Subordinate **{{payload.actor.name}}** triggered `{{event.type}}` on delegation `{{payload.delegationId}}`.\n\nDetail: {{result}}'

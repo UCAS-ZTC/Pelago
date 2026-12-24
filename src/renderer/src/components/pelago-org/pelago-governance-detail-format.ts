@@ -253,6 +253,17 @@ export function extractGovernanceDetailHint(
       }
       return host ?? elLabel ?? target
     }
+    case 'exec.a2a_invoke': {
+      const peerName =
+        cleanSnippet(payload?.peerName, 48) ??
+        cleanSnippet(payload?.peerId, 48) ??
+        cleanSnippet(after?.peerId, 48)
+      const skill = cleanSnippet(payload?.skillId, 40) ?? cleanSnippet(after?.skillId, 40)
+      if (peerName && skill) {
+        return `${peerName} · ${skill}`
+      }
+      return peerName ?? target
+    }
   }
 }
 

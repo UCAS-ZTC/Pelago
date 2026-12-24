@@ -14,6 +14,7 @@ import type { ZtcEvidenceRef } from '../../../../shared/ztc-bots/pelago-verified
 import { PelagoRecentRunsList } from './PelagoRecentRunsList'
 import { PelagoRunStepTimeline } from './PelagoRunStepTimeline'
 import { PelagoRunTrajectoryActions } from './PelagoRunTrajectoryActions'
+import { PelagoRunWorkspaceChangesCard } from './PelagoRunWorkspaceChangesCard'
 import {
   usePelagoPipelineRunDetail,
   type PelagoPipelinesRpcTarget
@@ -193,6 +194,17 @@ export function PelagoRunTrajectoryPanel({
           onRunAction={runAction}
           onSelectRun={(id) => onSelectRun(id)}
           onOpenEval={onOpenEval}
+        />
+      ) : null}
+
+      {run ? (
+        <PelagoRunWorkspaceChangesCard
+          key={`ws-changes-${run.runId}`}
+          run={run}
+          target={target}
+          offline={offline}
+          busy={busy}
+          onRunAction={runAction}
         />
       ) : null}
 

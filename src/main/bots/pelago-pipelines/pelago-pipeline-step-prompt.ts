@@ -78,34 +78,115 @@ export function scrubStructuredValue(
   return value
 }
 
-export function parseJsonOrTextOutput(rawText: string): Record<string, unknown> {
-  const fenced = extractZtcStructuredResult(rawText)
-  if (fenced && !hasForbiddenJsonKey(fenced)) {
-    return {
-      ...fenced,
-      summary: typeof fenced.summary === 'string' ? fenced.summary : rawText.slice(0, 2_000)
+function tryParseSafePlainObject(candidate: string): Record<string, unknown> | null {
+  const trimmed = candidate.trim()
+  if (!trimmed.startsWith('{') || !trimmed.endsWith('}')) {
+    return null
+  }
+  try {
+    const parsed: unknown = JSON.parse(trimmed)
+    if (
+      parsed &&
+      typeof parsed === 'object' &&
+      !Array.isArray(parsed) &&
+      !hasForbiddenJsonKey(parsed)
+    ) {
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: verified plain JSON object.
+      return parsed as Record<string, unknown>
+    }
+  } catch {
+    // Not valid JSON.
+  }
+  return null
+}
+
+/** Extracts the last valid JSON object wrapped in a standard markdown code fence (```json ... ``` or ``` ... ```). */
+function extractMarkdownJsonFence(rawText: string): Record<string, unknown> | null {
+  const fenceRe = /```(?:json)?[ \t]*\r?\n([\s\S]*?)```/gi
+  const matches: string[] = []
+  for (const m of rawText.matchAll(fenceRe)) {
+    if (m[1]) {
+      matches.push(m[1])
     }
   }
-  const trimmed = rawText.trim()
-  if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
-    try {
-      const parsed: unknown = JSON.parse(trimmed)
-      if (
-        parsed &&
-        typeof parsed === 'object' &&
-        !Array.isArray(parsed) &&
-        !hasForbiddenJsonKey(parsed)
-      ) {
-        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: verified plain JSON object.
-        const obj = parsed as Record<string, unknown>
-        return {
-          ...obj,
-          summary: typeof obj.summary === 'string' ? obj.summary : trimmed.slice(0, 2_000)
-        }
-      }
-    } catch {
-      // Plain text response.
+  for (let i = matches.length - 1; i >= 0; i -= 1) {
+    const obj = tryParseSafePlainObject(matches[i]!)
+    if (obj) {
+      return obj
     }
+  }
+  return null
+}
+
+/** Extracts a balanced top-level JSON object from prose-wrapped LLM output (respecting JSON string escapes). */
+function extractBalancedJsonObject(rawText: string): Record<string, unknown> | null {
+  if (rawText.length > 64_000) {
+    return null
+  }
+  const candidates: string[] = []
+  let depth = 0
+  let start = -1
+  let inString = false
+  let escaped = false
+  for (let i = 0; i < rawText.length; i += 1) {
+    const ch = rawText[i]!
+    if (inString) {
+      if (escaped) {
+        escaped = false
+      } else if (ch === '\\') {
+        escaped = true
+      } else if (ch === '"') {
+        inString = false
+      }
+      continue
+    }
+    if (ch === '"') {
+      inString = true
+      continue
+    }
+    if (ch === '{') {
+      if (depth === 0) {
+        start = i
+      }
+      depth += 1
+    } else if (ch === '}' && depth > 0) {
+      depth -= 1
+      if (depth === 0 && start >= 0) {
+        candidates.push(rawText.slice(start, i + 1))
+        start = -1
+      }
+    }
+  }
+  for (let i = candidates.length - 1; i >= 0; i -= 1) {
+    const obj = tryParseSafePlainObject(candidates[i]!)
+    if (obj) {
+      return obj
+    }
+  }
+  return null
+}
+
+export function parseJsonOrTextOutput(rawText: string): Record<string, unknown> {
+  const toResult = (obj: Record<string, unknown>, fallbackText: string): Record<string, unknown> => ({
+    ...obj,
+    summary: typeof obj.summary === 'string' ? obj.summary : fallbackText.slice(0, 2_000)
+  })
+  const fenced = extractZtcStructuredResult(rawText)
+  if (fenced && !hasForbiddenJsonKey(fenced)) {
+    return toResult(fenced, rawText)
+  }
+  const mdFence = extractMarkdownJsonFence(rawText)
+  if (mdFence) {
+    return toResult(mdFence, rawText)
+  }
+  const trimmed = rawText.trim()
+  const direct = tryParseSafePlainObject(trimmed)
+  if (direct) {
+    return toResult(direct, trimmed)
+  }
+  const embedded = extractBalancedJsonObject(trimmed)
+  if (embedded) {
+    return toResult(embedded, trimmed)
   }
   return { summary: rawText, text: rawText }
 }

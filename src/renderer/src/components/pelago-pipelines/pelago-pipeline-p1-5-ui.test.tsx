@@ -216,11 +216,13 @@ describe('P1-5: Pipeline Studio Editor & Run Trace UI', () => {
     }
   })
 
-  it('ships upgraded code-review-loop with literal npm test shell gate + parallel QA/Sec and explicit stateless A2A brief', () => {
+  it('ships upgraded code-review-loop with auto_test shell gate + requiresWorkspace + parallel QA/Sec and explicit stateless A2A brief', () => {
     const codeBp = PELAGO_PIPELINE_BLUEPRINTS.find((b) => b.id === 'code-review-loop')
     expect(codeBp).toBeTruthy()
+    expect(codeBp?.requiresWorkspace).toBe(true)
     expect(codeBp?.defaultState?.task).toBeTruthy()
-    const built = codeBp!.buildRootNode({ builder: 'b1', qa: 'q1', security: 's1' })
+    expect(codeBp?.defaultState?.testCommand).toBe('auto')
+    const built = codeBp!.buildRootNode({ builder: 'b1', reviewer: 'r1' })
     const loopNode = built.steps[0]
     expect(loopNode?.kind).toBe('loop')
     if (loopNode?.kind === 'loop') {
@@ -233,7 +235,8 @@ describe('P1-5: Pipeline Studio Editor & Run Trace UI', () => {
       const testGate = loopNode.body[1]
       expect(testGate?.kind).toBe('gate_step')
       if (testGate?.kind === 'gate_step' && testGate.gate.kind === 'shell') {
-        expect(testGate.gate.command).toBe('npm test')
+        expect(testGate.gate.commandMode).toBe('auto_test')
+        expect(testGate.gate.commandOverrideInputKey).toBe('testCommand')
       }
     }
 

@@ -7,9 +7,33 @@ import {
 import { renderZtcObjectTemplate } from '../../../shared/ztc-events/ztc-event-matcher'
 import type { ZtcEventEnvelope } from '../../../shared/ztc-events/ztc-event-types'
 
+const LEGACY_CARD_STATUS_ALIASES: Readonly<Record<string, ZtcCardStatus>> = {
+  alert: 'error',
+  critical: 'error',
+  high: 'error',
+  danger: 'error',
+  failed: 'error',
+  fail: 'error',
+  warning: 'warn',
+  attention: 'warn',
+  medium: 'warn',
+  caution: 'warn',
+  success: 'ok',
+  healthy: 'ok',
+  normal: 'ok',
+  passed: 'ok',
+  pass: 'ok'
+}
+
 export function asCardStatus(raw: string | undefined): ZtcCardStatus | undefined {
-  const trimmed = raw?.trim()
-  return trimmed ? ZTC_CARD_STATUSES.find((status) => status === trimmed) : undefined
+  const normalized = raw?.trim().toLowerCase()
+  if (!normalized) {
+    return undefined
+  }
+  return (
+    ZTC_CARD_STATUSES.find((status) => status === normalized) ??
+    LEGACY_CARD_STATUS_ALIASES[normalized]
+  )
 }
 
 export function parseStrictFiniteNumber(raw: unknown): number | null {

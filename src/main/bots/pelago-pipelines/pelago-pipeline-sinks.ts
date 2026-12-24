@@ -56,12 +56,33 @@ function resolveRequiredBotId(
   return resolved
 }
 
+const LEGACY_CARD_STATUS_ALIASES: Readonly<Record<string, ZtcCardStatus>> = {
+  alert: 'error',
+  critical: 'error',
+  high: 'error',
+  danger: 'error',
+  failed: 'error',
+  fail: 'error',
+  warning: 'warn',
+  attention: 'warn',
+  medium: 'warn',
+  caution: 'warn',
+  success: 'ok',
+  healthy: 'ok',
+  normal: 'ok',
+  passed: 'ok',
+  pass: 'ok'
+}
+
 function asCardStatus(raw: string | undefined): ZtcCardStatus | undefined {
   if (!raw) {
     return undefined
   }
-  const trimmed = raw.trim()
-  return ZTC_CARD_STATUSES.find((status) => status === trimmed)
+  const normalized = raw.trim().toLowerCase()
+  return (
+    ZTC_CARD_STATUSES.find((status) => status === normalized) ??
+    LEGACY_CARD_STATUS_ALIASES[normalized]
+  )
 }
 
 function parseFiniteNumber(raw: unknown): number | null {

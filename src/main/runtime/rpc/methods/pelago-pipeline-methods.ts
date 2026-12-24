@@ -244,6 +244,10 @@ export const PELAGO_PIPELINE_METHODS = [
         params.defaultWorktreeId !== undefined
           ? params.defaultWorktreeId
           : (existing?.defaultWorktreeId ?? null)
+      const nextRequiresWorkspace =
+        params.requiresWorkspace !== undefined
+          ? params.requiresWorkspace
+          : (existing?.requiresWorkspace ?? false)
       const definition: PelagoPipelineDefinition = {
         pipelineId,
         name: params.name,
@@ -253,6 +257,7 @@ export const PELAGO_PIPELINE_METHODS = [
         rootNode: params.rootNode,
         defaultState: params.defaultState ?? existing?.defaultState ?? {},
         defaultWorktreeId: nextDefaultWorktreeId,
+        requiresWorkspace: nextRequiresWorkspace,
         schedule: nextSchedule,
         maxTotalCostUsd:
           params.maxTotalCostUsd !== undefined

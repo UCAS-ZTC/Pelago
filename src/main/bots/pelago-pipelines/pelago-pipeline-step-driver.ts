@@ -166,6 +166,7 @@ export async function executePipelineAgentStep(args: {
     effectiveTier,
     effectiveModelSpec,
     vaultSecrets,
+    workspace: args.workspace,
     signal
   })
   if (extracted) {

@@ -13,6 +13,7 @@ export type CompactToolCategory =
   | 'collaboration'
   | 'pipelines'
   | 'dev_code'
+  | 'a2a'
   | 'mcp'
 
 const COMPACT_CORE_TOOL_NAMES = new Set([
@@ -58,6 +59,9 @@ export function classifyCompactToolCategory(toolName: string): CompactToolCatego
   }
   if (toolName.startsWith('pipeline_')) {
     return 'pipelines'
+  }
+  if (toolName.startsWith('a2a_')) {
+    return 'a2a'
   }
   if (toolName === 'workspace_list' || toolName.startsWith('code_task_')) {
     return 'dev_code'

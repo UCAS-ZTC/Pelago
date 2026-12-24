@@ -1,4 +1,5 @@
 // 0-Token deterministic Quality Gates (grounding, json_path, shell, human_approval) for Pelago SOP Pipelines.
+import { delimiter, join } from 'node:path'
 import { spawn } from 'node:child_process'
 import { createOutputSink } from '@orca/process-host/bounded-output-sink'
 import { childProcessHasExited } from '@orca/process-host/process-tree-termination'
@@ -7,7 +8,6 @@ import type {
   PelagoPipelineGateSpec
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
 import {
-  bindSafeShellTemplateEnv,
   hasForbiddenJsonKey,
   renderSafeJsonTemplate
 } from '../../../shared/ztc-events/ztc-json-path-evaluator'
@@ -29,6 +29,7 @@ import {
   resolveSafePipelineCwd,
   resolveSafePipelineCwdAsync
 } from './pelago-pipeline-shell-cwd'
+import { resolveShellGateCommand } from './pelago-pipeline-test-command'
 
 export {
   aggregateVerificationSummaries,
@@ -129,6 +130,8 @@ async function evaluateShellGate(
     fallbackCwd?: string
     allowedRoots?: readonly string[]
     dryRunSkipShell?: boolean
+    allowInputOverride?: boolean
+    snapshotSourcePath?: string | null
     runId: string
     now: number
   }
@@ -146,17 +149,39 @@ async function evaluateShellGate(
     }
   }
   const vaultSecrets = await collectActiveModelFabricVaultSecrets().catch(() => [])
-  const bound = bindSafeShellTemplateEnv(gate.command, evalRoot, process.platform, options.now)
   const renderedCwd = gate.cwd ? renderSafeJsonTemplate(gate.cwd, evalRoot, options.now) : undefined
   const cwd = await resolveSafePipelineCwdAsync(
     renderedCwd,
     options.fallbackCwd,
     options.allowedRoots
   )
+  const resolvedCmd = await resolveShellGateCommand(gate, evalRoot, cwd, options.now, {
+    allowInputOverride: options.allowInputOverride === true
+  })
+  if (!resolvedCmd.ok) {
+    return {
+      gateKind: 'shell',
+      passed: false,
+      reason: resolvedCmd.reason,
+      reasonCode: resolvedCmd.reasonCode,
+      exitCode: null,
+      evaluatedAt: options.now
+    }
+  }
   const timeoutMs = Math.max(500, Math.min(120_000, gate.timeoutMs ?? 30_000))
-  const env = buildAllowlistedShellEnv(options.runId, bound.envVars)
+  const env = buildAllowlistedShellEnv(options.runId, resolvedCmd.envVars)
+  if (options.snapshotSourcePath) {
+    const binDirs = [
+      join(options.snapshotSourcePath, 'node_modules', '.bin'),
+      join(options.snapshotSourcePath, '.venv', process.platform === 'win32' ? 'Scripts' : 'bin'),
+      join(options.snapshotSourcePath, 'venv', process.platform === 'win32' ? 'Scripts' : 'bin')
+    ]
+    const pathKey = Object.keys(env).find((k) => k.toLowerCase() === 'path') ?? 'PATH'
+    env[pathKey] = [...binDirs, env[pathKey] ?? ''].filter(Boolean).join(delimiter)
+    env.NODE_PATH = join(options.snapshotSourcePath, 'node_modules')
+  }
   const execFn = deps.runShell ?? runIsolatedShellCommand
-  const outcome = await execFn({ command: bound.command, cwd, timeoutMs, env })
+  const outcome = await execFn({ command: resolvedCmd.command, cwd, timeoutMs, env })
   const cleanStdout = scrubDirectToolText(outcome.stdout.trim(), vaultSecrets)
   const cleanStderr = scrubDirectToolText(outcome.stderr.trim(), vaultSecrets)
   const expectedExit = gate.expectedExitCode ?? 0
@@ -178,23 +203,31 @@ async function evaluateShellGate(
       // Non-JSON stdout is allowed unless caller checks it in downstream json_path gate.
     }
   }
+  const cleanExecCmd = scrubDirectToolText(resolvedCmd.command, vaultSecrets).slice(0, 300)
   const shellDetail = cleanStderr.slice(0, 240) || cleanStdout.slice(0, 240)
   return {
     gateKind: 'shell',
     passed,
     reason: passed
-      ? `Shell gate exited ${outcome.exitCode ?? 0}`
+      ? `Shell gate "${cleanExecCmd}" exited ${outcome.exitCode ?? 0}`
       : outcome.timedOut
-        ? `Shell gate timed out after ${timeoutMs}ms`
-        : `Shell gate exited ${outcome.exitCode ?? 'null'} (expected ${expectedExit}): ${shellDetail}`,
+        ? `Shell gate "${cleanExecCmd}" timed out after ${timeoutMs}ms`
+        : `Shell gate "${cleanExecCmd}" exited ${outcome.exitCode ?? 'null'} (expected ${expectedExit}): ${shellDetail}`,
     reasonCode: passed ? 'shell_passed' : outcome.timedOut ? 'shell_timed_out' : 'shell_failed',
     reasonParams: passed
-      ? { code: outcome.exitCode ?? 0 }
+      ? { code: outcome.exitCode ?? 0, command: cleanExecCmd }
       : outcome.timedOut
-        ? { ms: timeoutMs }
-        : { code: outcome.exitCode ?? 'null', expected: expectedExit, detail: shellDetail },
+        ? { ms: timeoutMs, command: cleanExecCmd }
+        : {
+            code: outcome.exitCode ?? 'null',
+            expected: expectedExit,
+            detail: shellDetail,
+            command: cleanExecCmd
+          },
     exitCode: outcome.exitCode,
     stdoutPreview: cleanStdout.slice(0, 1_500),
+    executedCommand: cleanExecCmd,
+    ...(resolvedCmd.stack ? { detectedStack: resolvedCmd.stack } : {}),
     capturedJson,
     evaluatedAt: options.now
   }
@@ -211,6 +244,8 @@ export async function evaluatePipelineGate(
     fallbackCwd?: string
     allowedRoots?: readonly string[]
     dryRunSkipShell?: boolean
+    allowInputOverride?: boolean
+    snapshotSourcePath?: string | null
   }
 ): Promise<PelagoPipelineGateResult> {
   const now = deps.now ? deps.now() : Date.now()
@@ -245,6 +280,8 @@ export async function evaluatePipelineGate(
       fallbackCwd: input.fallbackCwd,
       allowedRoots: input.allowedRoots,
       dryRunSkipShell: input.dryRunSkipShell,
+      allowInputOverride: input.allowInputOverride,
+      snapshotSourcePath: input.snapshotSourcePath,
       runId: input.runId,
       now
     })

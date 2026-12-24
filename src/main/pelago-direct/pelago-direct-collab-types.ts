@@ -9,6 +9,7 @@ import type {
 import type { PelagoVerificationVerdict } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { ZtcCardStatus } from '../../shared/ztc-cards/ztc-card-types'
 import type { PelagoDirectExecutionGovernanceBridge } from './pelago-direct-exec-governance'
+import type { PelagoDirectA2aPrecheckResult } from './pelago-direct-collab-a2a-ops'
 
 export type PelagoDirectCollabCaller = {
   sessionId: string
@@ -184,4 +185,35 @@ export type PelagoDirectCollabServices = {
       includeClaims?: boolean
     }
   ) => Promise<Record<string, unknown>>
+  precheckA2aDelegate?: (input: {
+    sessionId: string
+    peerId: string
+    skillId?: string
+    prompt: string
+    context?: Record<string, unknown>
+    vaultSecrets?: readonly string[]
+    skipRateLimitCheck?: boolean
+  }) => Promise<PelagoDirectA2aPrecheckResult>
+  listA2aPeers?: (
+    caller: PelagoDirectCollabCaller,
+    input: {
+      refreshPeerId?: string
+      interactionMode?: string
+      secrets?: readonly string[]
+    },
+    signal?: AbortSignal
+  ) => Promise<{ result: Record<string, unknown>; untrustedSourceLabel: string }>
+  delegateA2a?: (
+    caller: PelagoDirectCollabCaller,
+    input: {
+      peerId: string
+      prompt: string
+      skillId?: string
+      context?: Record<string, unknown>
+      timeoutSeconds?: number
+      secrets?: readonly string[]
+      expectedToctouAnchor?: string | null
+    },
+    signal?: AbortSignal
+  ) => Promise<{ result: Record<string, unknown>; untrustedSourceLabel: string }>
 }

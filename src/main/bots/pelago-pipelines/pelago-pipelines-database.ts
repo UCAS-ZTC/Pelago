@@ -40,6 +40,9 @@ export function openPipelineDatabase(path: string): SyncDatabase {
       if (!db.prepare("SELECT 1 FROM pragma_table_info('pipeline_definitions') WHERE name = 'default_worktree_id'").get()) {
         db.exec('ALTER TABLE pipeline_definitions ADD COLUMN default_worktree_id TEXT')
       }
+      if (!db.prepare("SELECT 1 FROM pragma_table_info('pipeline_definitions') WHERE name = 'requires_workspace'").get()) {
+        db.exec('ALTER TABLE pipeline_definitions ADD COLUMN requires_workspace INTEGER NOT NULL DEFAULT 0')
+      }
       if (!db.prepare("SELECT 1 FROM pragma_table_info('pipeline_step_executions') WHERE name = 'usage_json'").get()) {
         db.exec('ALTER TABLE pipeline_step_executions ADD COLUMN usage_json TEXT')
       }

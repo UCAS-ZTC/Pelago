@@ -2789,7 +2789,8 @@
         "exec.mcp_tool": "呼叫外部 MCP 工具",
         "exec.web_access": "受控聯網檢索與網頁讀取",
         "exec.vault_proxy": "受控憑證代理呼叫",
-        "exec.browser_action": "受控內建瀏覽器操作"
+        "exec.browser_action": "受控內建瀏覽器操作",
+        "exec.a2a_invoke": "跨團隊 A2A 外部委派"
       },
       "proposals": {
         "title": "待創辦人審批的治理與執行請求",
@@ -2811,6 +2812,7 @@
         "impactWebAccess": "外發聯網請求一經發出即無法自動回滾；本機、內網與雲端中繼資料位址始終強制攔截。",
         "impactVaultProxy": "受控憑證代理請求將代表你呼叫外部 API，發出後無法自動回滾；密文明文絕不會揭露給 AI 模型。",
         "impactBrowserAction": "受控瀏覽器點擊與表單提交會修改外部網頁系統狀態，執行後無法自動回滾。",
+        "impactA2aInvoke": "跨團隊 A2A 委派會將脫敏後的請求傳送給外部協作團隊，發出後無法自動回滾。",
         "impactFileWrite": "執行前將自動儲存修改前快照，支援在稽核紀錄中一鍵復原原檔案。",
         "impactFileDelete": "刪除前將自動儲存快照（2 MB 以內），支援一鍵復原遭刪檔案。",
         "impactGitCommit": "僅在隔離程式碼分支產生本機提交（絕不推送主分支），支援在稽核紀錄中安全撤銷。"
@@ -7381,6 +7383,8 @@
       "noEmployeesToRun": "請先招募一名在職員工後再執行「{{step}}」。",
       "bpUnstaffed": "請先為「{{role}}」指定在職員工。也可先建立產線，暫不啟用。",
       "bpNoA2aPeers": "目前主機尚未註冊已啟用的 A2A 對端。你可以先建立藍圖，待在跨團隊 A2A 中配對後再執行。",
+      "bpWorkspaceLabel": "目標專案工作區",
+      "bpNoWorkspaces": "執行該產線前請先新增一個 Git 儲存庫或本機資料夾工作區；你仍可先儲存此藍圖。",
       "pickFileFailed": "無法取得本機檔案路徑。",
       "runInputsTitle": "設定執行參數並啟動「{{name}}」",
       "runInputsDesc": "填寫 {{input.*}} 範本變數執行期參數（支援選取本機 PDF、DOCX、XLSX、PPTX、CSV/TSV 或原始碼檔案進行 0-Token 原文溯源）。",
@@ -7454,8 +7458,34 @@
       "modelSpecPlaceholder": "依層級自動路由（或 provider@model，如 openai@gpt-5-mini）",
       "clearModelSpec": "清除固定模型",
       "runWorkspaceLabel": "目標工作區（可選）",
+      "runWorkspaceRequiredLabel": "目標工作區（必選）",
+      "pickWorkspacePlaceholder": "請選擇一個 Git 儲存庫或本機資料夾…",
       "runWorkspaceSharedExports": "共享匯出目錄 (_shared/exports/)",
       "runWorkspaceHint": "供 write_file 輸出槽與 Shell 門控使用；保持預設「共享匯出目錄」時將寫入 _shared/exports/。",
+      "runWorkspaceRequiredHint": "此產線必須綁定一個 Git 儲存庫或本機資料夾工作區：Git 儲存庫將在隔離分支執行，普通資料夾將在執行前隔離快照中執行。",
+      "runWorkspaceIsolatedHint": "Git 儲存庫將在獨立隔離分支中修改；普通非 Git 資料夾將在執行前隔離快照中修改，驗收後支援一鍵套用與一鍵回滾。",
+      "detectedTestCmd": "已自動識別校驗命令（{{stack}}）：",
+      "noDetectedTestCmd": "未在目前工作區識別到常見測試命令，執行前請填寫自訂 testCommand 參數。",
+      "folderSnapshotTitle": "非 Git 資料夾隔離快照",
+      "snapshotStaged": "隔離快照已暫存（原資料夾未變動）",
+      "snapshotPartialApply": "部分套用中斷（支援一鍵回滾）",
+      "snapshotApplied": "已套用至原資料夾",
+      "snapshotRolledBack": "已一鍵回滾還原",
+      "snapshotDiscarded": "已捨棄快照",
+      "diffLoadFailed": "無法載入工作區差異預覽。",
+      "missingWorktreeNotice": "此執行對應的隔離 Git 分支已被封存或移除。",
+      "changedFilesCount": "共 {{n}} 個變更檔案",
+      "snapshotConflicts": "原資料夾有 {{n}} 個檔案發生外部修改：{{files}}",
+      "hideDiff": "收合差異預覽",
+      "showDiff": "展開差異預覽",
+      "applySnapshot": "一鍵套用至原資料夾",
+      "forceApplySnapshot": "強制覆寫套用",
+      "rollbackSnapshot": "一鍵回滾還原",
+      "discardSnapshot": "捨棄快照",
+      "snapshotAppliedToast": "已將隔離快照變更安全套用至原資料夾。",
+      "snapshotRolledBackToast": "已從套用前備份一鍵回滾原資料夾。",
+      "snapshotDiscardedToast": "已捨棄非 Git 資料夾隔離快照。",
+      "isolatedBranchTitle": "隔離 Git 分支改動",
       "acceptContinue": "通過並繼續",
       "addInputEntry": "新增輸入項目",
       "addScheduleInput": "新增排程輸入參數",
@@ -7535,6 +7565,9 @@
         "jsonMissingKeys": "缺少必填欄位：{{keys}}",
         "jsonFailed": "JSON 條件驗證未通過。",
         "shellSkippedDryRun": "演練評測模式：已略過 Shell 閘門（未執行）。",
+        "shellNoTestCommand": "未在目前工作區識別到常見測試命令，請填寫自訂 testCommand 參數。",
+        "shellOverrideForbidden": "僅桌面端創辦人直接啟動的執行允許覆寫自訂測試命令。",
+        "shellInvalidOverride": "自訂測試命令不合法：禁止包含命令串聯、重新導向或變數展開符號。",
         "shellPassed": "Shell 閘門已通過（結束碼 {{code}}）。",
         "shellTimedOut": "Shell 閘門執行逾時（{{ms}}ms）。",
         "shellFailed": "Shell 閘門未通過（結束碼 {{code}}，預期 {{expected}}）：{{detail}}",
@@ -7575,6 +7608,9 @@
       },
       "bp": {
         "research": {
+          "gatherBranchTitle": "未提供原文時先自動採集一手資料",
+          "gatherTitle": "採集可溯源一手資料",
+          "gatherPrompt": "請使用可用的工作區或聯網工具調研「{{input.topic}}」，回傳包含具體數據、日期與原文引述的一手資料，供下游溯源步驟逐字引用。",
           "loopTitle": "溯源調研迴圈",
           "extractTitle": "擷取溯源事實",
           "extractPrompt": "圍繞「{{input.topic}}」分析原始材料，輸出嚴格基於原文溯源的調研結論。{{loop.feedback}}",
@@ -7596,7 +7632,10 @@
           "secTitle": "安全與回歸稽核",
           "secPrompt": "請稽核分支 {{workspace.branch}} 的真實 Git Diff，排查安全漏洞、金鑰外洩或回歸風險。\n變更檔案：\n{{steps.builder-step.codeDelivery.changedFilesSummary}}\n\nGit Diff：\n{{steps.builder-step.codeDelivery.diffPreview}}\n請回傳嚴格 JSON：{\"ok\": boolean, \"risks\": [\"...\"]}。",
           "gateTitle": "0-Token 質檢 + 安全門（≥ 85 分）",
-          "qualityGateFeedback": "質檢或安全評審未通過。QA 回饋：{{steps.qa-review.summary}} | 安全風險：{{steps.sec-audit.risks}}"
+          "qualityGateFeedback": "質檢或安全評審未通過。QA 回饋：{{steps.qa-review.summary}} | 安全風險：{{steps.sec-audit.risks}}",
+          "publishTitle": "發布程式碼交付簡報",
+          "publishPrompt": "請為工作區 {{workspace.name}}（{{workspace.branch}}）上的任務「{{input.task}}」撰寫精煉的程式碼交付摘要。\n測試門控：{{steps.test-gate.reason}}\n變更檔案：\n{{steps.builder-step.codeDelivery.changedFilesSummary}}\nQA 審查：{{steps.qa-review.summary}}",
+          "cardTitle": "程式碼交付簡報 · {{workspace.name}}"
         },
         "briefing": {
           "parallelTitle": "並行經濟檔情報採集",
@@ -7610,6 +7649,9 @@
           "cardTitle": "每日多源情報簡報"
         },
         "audit": {
+          "gatherBranchTitle": "未提供原文時先採集一手指標資料",
+          "gatherTitle": "採集原始數值與異常紀錄",
+          "gatherPrompt": "請使用可用的工作區、簡報卡片或聯網工具，圍繞「{{input.topic}}」收集包含精確數字與指標名稱的一手紀錄。",
           "loopTitle": "嚴格數值稽核迴圈",
           "extractTitle": "溯源指標擷取",
           "extractPrompt": "稽核原始文件中的核心指標與異常值。{{loop.feedback}}",
@@ -7625,7 +7667,8 @@
         },
         "risk": {
           "scoreTitle": "評估每日風險訊號",
-          "scorePrompt": "分析「{{input.topic}}」的每日最新動態，並回傳嚴格 JSON {\"risk\": \"high\" | \"normal\", \"summary\": \"...\", \"drivers\": []}。",
+          "scorePrompt": "請使用可用的工作區、簡報卡片、記憶或聯網工具，核查「{{input.topic}}」的真實營運風險訊號，並回傳嚴格 JSON {\"risk\": \"high\" | \"normal\", \"summary\": \"...\", \"drivers\": [\"...\"]}。",
+          "schemaGateTitle": "0-Token 風險結構校驗門",
           "branchTitle": "高風險升級分支",
           "escalateTitle": "總裁助理應急方案",
           "escalatePrompt": "請針對以下高風險訊號擬定 3 條緊急處置行動方案：{{steps.triage-score.summary}}",
@@ -7636,6 +7679,9 @@
           "normalCardTitle": "每日風險分流 · 正常"
         },
         "partnerA2a": {
+          "gatherBranchTitle": "未提供原文時先整理可核驗摘要",
+          "gatherTitle": "整理待稽核一手材料",
+          "gatherPrompt": "請使用可用的工作區、簡報卡片或記憶工具，圍繞「{{input.topic}}」（補充背景：{{input.context}}）整理可逐字引用的事實材料，供遠端夥伴團隊稽核。",
           "loopTitle": "夥伴 A2A 溯源稽核迴圈",
           "remoteTitle": "發起夥伴 A2A 稽核",
           "remotePrompt": "請圍繞「{{input.topic}}」稽核提交的材料，並逐字引用原始依據。",

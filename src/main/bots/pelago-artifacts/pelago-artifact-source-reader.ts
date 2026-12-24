@@ -15,6 +15,8 @@ import {
 } from '../../wsl/filesystem/wsl-unc-drive-fs-path'
 import { resolveActivePelagoGroupContext } from '../pelago-org/pelago-group-context-registry'
 import { findRegisteredWorkspaceForPath } from '../pelago-registered-workspaces'
+import { isInsideRealRoot } from '../pelago-pipelines/pelago-pipeline-folder-diff'
+import { pelagoPipelineSnapshotsRootReal } from '../pelago-pipelines/pelago-pipeline-folder-snapshot'
 import {
   assertNotInOtherBotHome,
   findMostSpecificArtifactRoot,
@@ -72,6 +74,7 @@ export async function resolveArtifactSourceInput(args: {
   text?: string
   sourceLabel?: string
   worktreeId?: string
+  workspaceRootOverride?: string
   isAgentCaller: boolean
   callerBotId?: string | null
   callerSessionId?: string | null
@@ -131,7 +134,16 @@ export async function resolveArtifactSourceInput(args: {
       botFolder: callerBotFolder,
       includeSharedBrain
     })
-  const primaryRoot = worktreeRoot ?? allowedRoots[0] ?? null
+  let snapshotOverrideRoot: string | null = null
+  if (args.workspaceRootOverride?.trim()) {
+    const snapRootReal = await pelagoPipelineSnapshotsRootReal()
+    const candReal = resolve(await realpathAcrossWslDriveMount(windowsFsPath(args.workspaceRootOverride)))
+    if (isInsideRealRoot(snapRootReal, candReal)) {
+      snapshotOverrideRoot = candReal
+      allowedRoots.unshift(candReal)
+    }
+  }
+  const primaryRoot = snapshotOverrideRoot ?? worktreeRoot ?? allowedRoots[0] ?? null
   let resolvedCandidate: string
   if (isAbsolute(requestedPath)) {
     resolvedCandidate = resolve(windowsFsPath(requestedPath))

@@ -25,6 +25,8 @@ import {
   type PinnedVaultApprovalState,
   type VaultProxyPrecheckSuccess
 } from './pelago-direct-vault-precheck'
+import { runA2aDelegatePrecheck } from './pelago-direct-a2a-governance'
+import type { PelagoDirectA2aPrecheckSuccess } from './pelago-direct-collab-a2a-ops'
 import {
   extractBrowserActionProposalFields,
   verifyPostApprovalBrowserToctou
@@ -47,6 +49,7 @@ export type ExecutionGateResult =
       governancePolicy: PelagoGovernancePolicy
       pinnedVaultApproval?: PinnedVaultApprovalState | null
       pinnedBrowserTarget?: ControlledBrowserPinnedTargetExpectation | null
+      pinnedA2aAnchor?: string | null
     }
   | { kind: 'deny'; reason: string }
   | { kind: 'interrupted'; message: string }
@@ -122,6 +125,14 @@ export async function evaluateExecutionGovernanceGate(
     if (!pre.ok) { return { kind: 'deny', reason: pre.reason } }
     precheckedVault = pre
   }
+  let precheckedA2a: PelagoDirectA2aPrecheckSuccess | null = null
+  if (call.name === 'a2a_delegate') {
+    const pre = await runA2aDelegatePrecheck({
+      collab: ctx.pelagoDirectCollab, sessionId: ctx.sessionId, parsedArgs, secrets: ctx.secrets
+    })
+    if (!pre.ok) { return { kind: 'deny', reason: pre.reason } }
+    precheckedA2a = pre.pre
+  }
 
   const isFsMutation =
     call.name === 'write_file' || call.name === 'edit_file' || call.name === 'delete_file'
@@ -159,15 +170,19 @@ export async function evaluateExecutionGovernanceGate(
   const vaultPriorAnchor = precheckedVault
     ? JSON.stringify([precheckedVault.entryId, precheckedVault.entryUpdatedAt, precheckedVault.configFingerprint, precheckedVault.uploadFilesDigest])
     : null
+  const a2aPriorAnchor = precheckedA2a?.toctouAnchor ?? null
   const browserFields = extractBrowserActionProposalFields(call.name, parsedArgs, ctx.sessionId)
   const fingerprint = computeExecutionApprovalFingerprint({
     sessionId: ctx.sessionId, toolName: call.name, targetPath: resolvedFile?.absPath ?? decision.targetId,
-    argsJson: call.argsJson, priorSha256: preApprovalSnap?.sha256 ?? gitPriorAnchor ?? vaultPriorAnchor ?? browserFields.priorAnchor ?? null
+    argsJson: call.argsJson, priorSha256: preApprovalSnap?.sha256 ?? gitPriorAnchor ?? vaultPriorAnchor ?? a2aPriorAnchor ?? browserFields.priorAnchor ?? null
   })
 
   const actorBotId = ctx.botId ?? ctx.initialBotId ?? undefined
   const webFields = extractWebAccessProposalFields(call.name, parsedArgs)
   const browserProposalFields = { ...(browserFields.url ? { url: browserFields.url } : {}), ...(browserFields.domain ? { domain: browserFields.domain } : {}) }
+  const a2aProposalFields = precheckedA2a
+    ? { peerId: precheckedA2a.peerId, peerName: precheckedA2a.peerName, domain: precheckedA2a.endpointHost, ...(precheckedA2a.skillId ? { skillId: precheckedA2a.skillId } : {}) }
+    : {}
   const vaultFields = isPelagoDirectVaultProxyToolName(call.name)
     ? {
         ...extractVaultProxyProposalFields(call.name, parsedArgs),
@@ -176,13 +191,13 @@ export async function evaluateExecutionGovernanceGate(
     : {}
   const approval = await bridge.requestApproval({
     sessionId: ctx.sessionId, botId: actorBotId, action: decision.action, toolName: call.name,
-    targetId: resolvedFile?.displayPath ?? (precheckedVault ? `${precheckedVault.entryLabel}@${precheckedVault.host}` : decision.targetId),
-    summary: precheckedVault ? `Proxy ${precheckedVault.method} ${precheckedVault.host} via ${precheckedVault.entryLabel}` : decision.summary,
+    targetId: resolvedFile?.displayPath ?? (precheckedVault ? `${precheckedVault.entryLabel}@${precheckedVault.host}` : precheckedA2a ? `${precheckedA2a.peerName}${precheckedA2a.skillId ? `/${precheckedA2a.skillId}` : ''}` : decision.targetId),
+    summary: precheckedVault ? `Proxy ${precheckedVault.method} ${precheckedVault.host} via ${precheckedVault.entryLabel}` : precheckedA2a ? `Delegate cross-team A2A task to ${precheckedA2a.peerName}${precheckedA2a.skillId ? ` (${precheckedA2a.skillId})` : ''}` : decision.summary,
     impactSummary: decision.impactSummary, irreversible: decision.irreversible || preApprovalSnap?.irreversible === true,
     ...(resolvedFile ? { targetPath: resolvedFile.absPath, displayPath: resolvedFile.displayPath } : {}),
     ...(call.name === 'run_shell' ? { command: readDirectArgStr(parsedArgs, 'command'), cwd: readDirectArgStr(parsedArgs, 'cwd') || undefined } : {}),
     ...(mcpMeta ? { mcpServer: sanitizeMcpSingleLineLabel(mcpMeta.serverName, 64) || 'mcp', mcpTool: mcpMeta.displayToolName } : {}),
-    ...webFields, ...browserProposalFields, ...vaultFields, argsPreview: decision.preview,
+    ...webFields, ...browserProposalFields, ...a2aProposalFields, ...vaultFields, argsPreview: decision.preview,
     ...(diffPreview ? { diffPreview } : {}), fingerprint, priorSha256: preApprovalSnap?.sha256 ?? null,
     governancePolicy, extraSecrets: ctx.secrets, signal: ctx.signal
   })
@@ -245,6 +260,20 @@ export async function evaluateExecutionGovernanceGate(
     }
     pinnedVaultApproval = toPinnedVaultApprovalState(postVault)
   }
+  let pinnedA2aAnchor: string | null = null
+  if (call.name === 'a2a_delegate' && precheckedA2a) {
+    const postA2a = await runA2aDelegatePrecheck({
+      collab: ctx.pelagoDirectCollab, sessionId: ctx.sessionId, parsedArgs, secrets: ctx.secrets, skipRateLimitCheck: true
+    })
+    if (!postA2a.ok) { return { kind: 'deny', reason: postA2a.reason } }
+    if (postA2a.pre.toctouAnchor !== precheckedA2a.toctouAnchor) {
+      return {
+        kind: 'deny',
+        reason: 'External A2A peer endpoint or enabled status changed while awaiting Founder approval; refusing stale cross-team request.'
+      }
+    }
+    pinnedA2aAnchor = postA2a.pre.toctouAnchor
+  }
 
   // Fail-closed TOCTOU verification: re-resolve path & confirm file identity did not drift during wait.
   if (resolvedFile && preApprovalSnap) {
@@ -303,6 +332,7 @@ export async function evaluateExecutionGovernanceGate(
     approvedProposalId: approval.proposalId,
     governancePolicy,
     ...(pinnedVaultApproval ? { pinnedVaultApproval } : {}),
-    ...(browserFields.pinnedTarget ? { pinnedBrowserTarget: browserFields.pinnedTarget } : {})
+    ...(browserFields.pinnedTarget ? { pinnedBrowserTarget: browserFields.pinnedTarget } : {}),
+    ...(pinnedA2aAnchor ? { pinnedA2aAnchor } : {})
   }
 }

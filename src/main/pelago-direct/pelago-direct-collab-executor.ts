@@ -15,7 +15,10 @@ import {
   optEnum,
   reqBoundedStr
 } from './pelago-direct-collab-executor-dev'
-import type { PelagoDirectCollabToolName } from './pelago-direct-collab-tool-defs'
+import {
+  isPelagoDirectA2aToolName,
+  type PelagoDirectCollabToolName
+} from './pelago-direct-collab-tool-defs'
 import type { PelagoDirectCollabMetricInput, PelagoDirectCollabServices } from './pelago-direct-collab-types'
 
 function optStrArray(args: Record<string, unknown>, key: string): string[] | undefined {
@@ -89,8 +92,11 @@ export async function executeDirectCollabTool(
     cwd?: string
     allowedRoots?: readonly string[]
     readonlyAllowedFiles?: readonly string[]
+    interactionMode?: string
+    pinnedA2aAnchor?: string | null
+    signal?: AbortSignal
   }
-): Promise<{ text: string; isError: boolean }> {
+): Promise<{ text: string; isError: boolean; untrustedSourceLabel?: string }> {
   const scrub = (raw: string) => scrubDirectToolText(raw, ctx.secrets)
   if (!ctx.services || !ctx.initialBotId) {
     return {
@@ -101,6 +107,7 @@ export async function executeDirectCollabTool(
   const caller = { sessionId: ctx.sessionId, initialBotId: ctx.initialBotId }
   try {
     let result: Record<string, unknown>
+    let untrustedSourceLabel: string | undefined
     switch (name) {
       case 'delegation_dispatch':
         result = await ctx.services.dispatchDelegation(caller, {
@@ -250,10 +257,59 @@ export async function executeDirectCollabTool(
       case 'artifact_inspect':
         result = await executeDirectDevAndArtifactCollabTool(name, args, caller, ctx.services)
         break
+      case 'a2a_list_peers': {
+        if (!ctx.services.listA2aPeers) {
+          throw new Error('Cross-team A2A service is unavailable in this session.')
+        }
+        const out = await ctx.services.listA2aPeers(
+          caller,
+          {
+            refreshPeerId: optBoundedStr(args, 'refresh_peer_id', 120),
+            interactionMode: ctx.interactionMode,
+            secrets: ctx.secrets
+          },
+          ctx.signal
+        )
+        result = out.result
+        untrustedSourceLabel = out.untrustedSourceLabel
+        break
+      }
+      case 'a2a_delegate': {
+        if (!ctx.services.delegateA2a) {
+          throw new Error('Cross-team A2A service is unavailable in this session.')
+        }
+        const out = await ctx.services.delegateA2a(
+          caller,
+          {
+            peerId: reqBoundedStr(args, 'peer_id', 120),
+            prompt: reqBoundedStr(args, 'prompt', 16_000),
+            skillId: optBoundedStr(args, 'skill_id', 120),
+            context: parseOptionalJsonObject(args.context_json, 'context_json'),
+            timeoutSeconds: optBoundedInt(args, 'timeout_seconds', 5, 180),
+            secrets: ctx.secrets,
+            expectedToctouAnchor: ctx.pinnedA2aAnchor
+          },
+          ctx.signal
+        )
+        result = out.result
+        untrustedSourceLabel = out.untrustedSourceLabel
+        break
+      }
     }
-    return { text: scrub(JSON.stringify(result, null, 2)), isError: false }
+    return {
+      text: scrub(JSON.stringify(result, null, 2)),
+      isError: false,
+      ...(untrustedSourceLabel ? { untrustedSourceLabel } : {})
+    }
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error)
-    return { text: scrub(`Error (${name}): ${msg}`), isError: true }
+    return {
+      text: scrub(`Error (${name}): ${msg}`),
+      isError: true,
+      // Always fence remote A2A errors so attacker-controlled peer error messages cannot bypass untrusted framing.
+      ...(isPelagoDirectA2aToolName(name)
+        ? { untrustedSourceLabel: 'External A2A peer error output' }
+        : {})
+    }
   }
 }

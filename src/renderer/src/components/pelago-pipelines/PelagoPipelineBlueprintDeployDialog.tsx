@@ -20,6 +20,12 @@ import { useTranslate } from '@/i18n/use-translate'
 import type { Bot } from '../../../../shared/bot-types'
 import type { PelagoA2aPeerConfig } from '../../../../shared/pelago-a2a/pelago-a2a-contract'
 import type { PelagoPipelineBlueprint } from './pelago-pipeline-blueprints'
+import {
+  PelagoDetectedTestCommandBanner,
+  PelagoPipelineWorkspaceSelect
+} from './PelagoPipelineWorkspaceField'
+import type { PelagoPipelinesRpcTarget } from './pelago-pipelines-client'
+import type { PelagoPipelineWorkspaceOption } from './use-pelago-pipeline-actions'
 
 export function PelagoPipelineBlueprintDeployDialog({
   selectedBp,
@@ -28,10 +34,14 @@ export function PelagoPipelineBlueprintDeployDialog({
   roleBindings,
   enabledPeers,
   effectivePeerId,
+  workspaceOptions,
+  effectiveWorktreeId,
+  target,
   deployMode,
   offline,
   onChangeRoleBinding,
   onChangePeerId,
+  onChangeWorktreeId,
   onClose,
   onDeploy
 }: {
@@ -41,10 +51,14 @@ export function PelagoPipelineBlueprintDeployDialog({
   roleBindings: Record<string, string>
   enabledPeers: readonly PelagoA2aPeerConfig[]
   effectivePeerId: string
+  workspaceOptions: readonly PelagoPipelineWorkspaceOption[]
+  effectiveWorktreeId: string
+  target: PelagoPipelinesRpcTarget
   deployMode: 'create' | 'run' | null
   offline: boolean
   onChangeRoleBinding: (slotId: string, value: string) => void
   onChangePeerId: (peerId: string) => void
+  onChangeWorktreeId: (worktreeId: string) => void
   onClose: () => void
   onDeploy: (runImmediately: boolean) => void
 }): React.JSX.Element {
@@ -149,6 +163,41 @@ export function PelagoPipelineBlueprintDeployDialog({
                   </div>
                 )
               ) : null}
+              {selectedBp.requiresWorkspace ? (
+                workspaceOptions.length > 0 ? (
+                  <div className="flex flex-col gap-2 rounded-lg border border-border/60 px-3 py-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-foreground">
+                        {t('pelago.pipelines.bpWorkspaceLabel', 'Target Project Workspace')}
+                      </span>
+                      <div className="w-full min-w-[11rem] max-w-60">
+                        <PelagoPipelineWorkspaceSelect
+                          value={effectiveWorktreeId}
+                          options={workspaceOptions}
+                          required
+                          disabled={deploying}
+                          onChange={onChangeWorktreeId}
+                        />
+                      </div>
+                    </div>
+                    <PelagoDetectedTestCommandBanner
+                      worktreeId={effectiveWorktreeId || null}
+                      target={target}
+                      enabled={Boolean(selectedBp.hasShellGate && effectiveWorktreeId)}
+                    />
+                  </div>
+                ) : (
+                  <div className="flex items-start gap-2 rounded-lg border border-[var(--status-warning-border)] bg-[var(--status-warning-background)] px-3 py-2 text-3xs text-foreground">
+                    <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                    <span>
+                      {t(
+                        'pelago.pipelines.bpNoWorkspaces',
+                        'Add a Git repository or local folder workspace before running this pipeline. You can still save the blueprint now.'
+                      )}
+                    </span>
+                  </div>
+                )
+              ) : null}
             </div>
           </div>
         ) : null}
@@ -170,7 +219,11 @@ export function PelagoPipelineBlueprintDeployDialog({
           <Button
             size="sm"
             disabled={
-              deploying || offline || missingRole !== null || Boolean(selectedBp?.requiresA2aPeer && !effectivePeerId)
+              deploying ||
+              offline ||
+              missingRole !== null ||
+              Boolean(selectedBp?.requiresA2aPeer && !effectivePeerId) ||
+              Boolean(selectedBp?.requiresWorkspace && !effectiveWorktreeId)
             }
             onClick={() => onDeploy(true)}
           >

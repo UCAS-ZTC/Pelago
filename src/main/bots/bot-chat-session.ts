@@ -302,7 +302,7 @@ export async function startBotSession(
     /** Explicit session-level Model Fabric override (`null` opts out of `bot.modelFabric`). */
     modelFabric?: Bot['modelFabric'] | null
     /** Optional non-home project workspace target + persona binding (used by workspace-bound SOP pipeline steps). */
-    workspaceOverride?: { worktreeSelector: string; personaBotId: string }
+    workspaceOverride?: { worktreeSelector: string; personaBotId: string; hostLaunchDirectory?: string }
   } & InProcessCreateOptions = {}
 ): Promise<string> {
   const sessionId = input.sessionId ?? randomUUID()
@@ -338,6 +338,9 @@ export async function startBotSession(
     },
     worktree: input.workspaceOverride ? input.workspaceOverride.worktreeSelector : botWorkspaceSelector(bot),
     ...(input.workspaceOverride ? { personaBotId: input.workspaceOverride.personaBotId } : {}),
+    ...(input.workspaceOverride?.hostLaunchDirectory
+      ? { hostLaunchDirectoryOverride: input.workspaceOverride.hostLaunchDirectory }
+      : {}),
     agent: bot.agent,
     ...(launch.model || input.background ? { optionsMode: 'replace-model-selection' as const } : {}),
     ...(Object.keys(options).length || input.background ? { options } : {}),

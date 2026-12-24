@@ -16,18 +16,30 @@ export function buildRiskTriageBranchRoot(
         kind: 'agent_step',
         title: t('pelago.pipelines.bp.risk.scoreTitle', 'Score Daily Risk Signals'),
         botTarget: roles.analyst ?? '$chief',
-        executionMode: 'direct_http',
+        executionMode: 'delegation',
+        personaMode: 'inherit',
         tier: 'economy',
         specialty: 'speed',
         outputMode: 'json',
         outputKey: 'triage',
-        promptTemplate: t('pelago.pipelines.bp.risk.scorePrompt', 'Analyze incoming daily updates for {{input.topic}} and return strict JSON {"risk": "high" | "normal", "summary": "...", "drivers": []}.')
+        promptTemplate: t('pelago.pipelines.bp.risk.scorePrompt', 'Use your available workspace, card, memory, or web tools to inspect real operational risk signals for "{{input.topic}}" and return strict JSON {"risk": "high" | "normal", "summary": "...", "drivers": ["..."]}.')
+      },
+      {
+        id: 'triage-schema-gate',
+        kind: 'gate_step',
+        title: t('pelago.pipelines.bp.risk.schemaGateTitle', '0-Token Risk Schema Gate'),
+        gate: {
+          kind: 'json_path',
+          condition: { path: 'steps.triage-score.risk', op: 'in', value: ['high', 'normal'] },
+          requiredKeys: ['steps.triage-score.risk', 'steps.triage-score.summary']
+        },
+        onFail: 'fail'
       },
       {
         id: 'risk-branch',
         kind: 'branch',
         title: t('pelago.pipelines.bp.risk.branchTitle', 'High-Risk Escalation Branch'),
-        when: { path: 'prev.risk', op: '=', value: 'high' },
+        when: { path: 'steps.triage-score.risk', op: '=', value: 'high' },
         thenSteps: [
           {
             id: 'chief-escalate',
@@ -44,7 +56,7 @@ export function buildRiskTriageBranchRoot(
                 cardId: 'sop-daily-risk-triage',
                 shared: true,
                 titleTemplate: t('pelago.pipelines.bp.risk.highCardTitle', 'Daily Risk Triage · HIGH RISK'),
-                statusTemplate: 'alert',
+                statusTemplate: 'error',
                 markdownTemplate: '{{prev.summary}}',
                 tags: ['risk', 'escalation', 'sop']
               },
@@ -93,6 +105,34 @@ export function buildPartnerA2aAuditRoot(
     kind: 'sequence',
     steps: [
       {
+        id: 'partner-gather-if-missing',
+        kind: 'branch',
+        title: t('pelago.pipelines.bp.partnerA2a.gatherBranchTitle', 'Gather Primary Material When No Source Provided'),
+        when: {
+          all: [
+            { any: [{ path: 'input.sourceFile', op: '!exists' }, { path: 'input.sourceFile', op: '=', value: '' }] },
+            { any: [{ path: 'input.sourceText', op: '!exists' }, { path: 'input.sourceText', op: '=', value: '' }] }
+          ]
+        },
+        thenSteps: [
+          {
+            id: 'partner-source-gather',
+            kind: 'agent_step',
+            title: t('pelago.pipelines.bp.partnerA2a.gatherTitle', 'Prepare Verifiable Source Brief'),
+            botTarget: roles.chief ?? '$chief',
+            executionMode: 'delegation',
+            personaMode: 'inherit',
+            tier: 'balanced',
+            outputMode: 'text',
+            outputKey: 'partnerSource',
+            promptTemplate: t(
+              'pelago.pipelines.bp.partnerA2a.gatherPrompt',
+              'Use your available workspace/card/memory tools to compile a factual source excerpt for "{{input.topic}}" (context: {{input.context}}) so the remote partner A2A peer can audit and quote it verbatim.'
+            )
+          }
+        ]
+      },
+      {
         id: 'partner-verify-loop',
         kind: 'loop',
         title: t('pelago.pipelines.bp.partnerA2a.loopTitle', 'Partner A2A Grounded Audit Loop'),
@@ -106,7 +146,12 @@ export function buildPartnerA2aAuditRoot(
             kind: 'remote_agent_step',
             title: t('pelago.pipelines.bp.partnerA2a.remoteTitle', 'Request Partner A2A Audit'),
             peerId: roles.a2aPeer?.trim() || 'a2apeer_partner',
-            promptTemplate: t('pelago.pipelines.bp.partnerA2a.remotePrompt', 'Audit the submitted artifact for {{input.topic}} and quote verbatim evidence from the source.'),
+            promptTemplate: t('pelago.pipelines.bp.partnerA2a.remotePrompt', 'Audit the submitted artifact for "{{input.topic}}" (context: {{input.context}}) and quote verbatim evidence from the provided source excerpt. {{loop.feedback}}'),
+            inputTemplate: {
+              topic: '{{input.topic}}',
+              context: '{{input.context}}',
+              sourceText: '{{input.sourceText}}{{steps.partner-source-gather.summary}}'
+            },
             verifyAgainstSourcePathTemplate: '{{input.sourceFile}}',
             outputKey: 'partnerAudit'
           },
@@ -177,7 +222,7 @@ export function buildA2aReadOnlyBriefRoot(
         gate: {
           kind: 'json_path',
           condition: { path: 'prev.summary', op: 'exists' },
-          requiredKeys: ['prev.summary', 'prev.keyPoints']
+          requiredKeys: ['prev.summary', 'prev.keyPoints', 'prev.confidence']
         },
         onFail: 'fail'
       }
@@ -185,95 +230,4 @@ export function buildA2aReadOnlyBriefRoot(
   }
 }
 
-/** Grounded numeric audit loop + Founder sign-off + live audit summary card + optional IM alert. */
-export function buildExtractAuditAlertRoot(
-  roles: Readonly<Record<string, string>>,
-  t: Translate = translate
-): PelagoPipelineSequenceNode {
-  return {
-    id: 'root',
-    kind: 'sequence',
-    steps: [
-      {
-        id: 'audit-loop',
-        kind: 'loop',
-        title: t('pelago.pipelines.bp.audit.loopTitle', 'Strict Numeric Audit Loop'),
-        maxIterations: 2,
-        onExhausted: 'escalate',
-        injectFeedback: true,
-        body: [
-          {
-            id: 'analyst-extract',
-            kind: 'agent_step',
-            title: t('pelago.pipelines.bp.audit.extractTitle', 'Grounded Metric Extraction'),
-            botTarget: roles.analyst ?? '$chief',
-            executionMode: 'auto',
-            tier: 'balanced',
-            outputMode: 'verified_artifact',
-            outputKey: 'audit',
-            promptTemplate: t('pelago.pipelines.bp.audit.extractPrompt', 'Audit metrics in source document. {{loop.feedback}}'),
-            extractConfig: {
-              textTemplate: '{{input.sourceText}}',
-              filePathTemplate: '{{input.filePath}}',
-              instructions: t('pelago.pipelines.bp.audit.extractInstructions', 'Extract exact numbers, rates, and anomalies verbatim without rounding. {{loop.feedback}}'),
-              classes: ['kpi', 'anomaly', 'currency', 'percent'],
-              groundingPolicy: 'strict',
-              passes: 1
-            }
-          },
-          {
-            id: 'zero-ungrounded-gate',
-            kind: 'gate_step',
-            title: t('pelago.pipelines.bp.audit.gateTitle', '0-Token Strict Zero-Ungrounded Gate'),
-            gate: {
-              kind: 'grounding',
-              minGroundingRate: 1,
-              maxUngroundedCount: 0,
-              requireSchemaValid: true,
-              requiredVerdict: 'verified'
-            },
-            onFail: 'loop_continue'
-          }
-        ]
-      },
-      {
-        id: 'owner-signoff',
-        kind: 'gate_step',
-        title: t('pelago.pipelines.bp.audit.signoffTitle', 'Founder Sign-off (Desktop / IM)'),
-        gate: {
-          kind: 'human_approval',
-          title: t('pelago.pipelines.bp.audit.approvalTitle', 'Approve Grounded Audit Publication'),
-          promptTemplate: t('pelago.pipelines.bp.audit.approvalPrompt', 'Verified audit summary ready: {{prev.summary}}')
-        },
-        onFail: 'pause'
-      },
-      {
-        id: 'publish-audit-alert',
-        kind: 'agent_step',
-        title: t('pelago.pipelines.bp.audit.publishTitle', 'Publish Audit Summary & Alert'),
-        botTarget: roles.analyst ?? '$chief',
-        executionMode: 'direct_http',
-        tier: 'economy',
-        promptTemplate: t('pelago.pipelines.bp.audit.publishPrompt', 'Summarize the approved grounded numeric audit findings and any flagged anomalies concisely: {{prev.summary}}'),
-        sinks: [
-          {
-            kind: 'upsert_card',
-            cardId: 'sop-grounded-audit',
-            shared: true,
-            titleTemplate: t('pelago.pipelines.bp.audit.cardTitle', 'Grounded Data Audit Summary'),
-            statusTemplate: 'ok',
-            markdownTemplate: '{{prev.summary}}',
-            tags: ['audit', 'grounded', 'sop'],
-            attachEvidence: true
-          },
-          {
-            kind: 'notify_im',
-            titleTemplate: t('pelago.pipelines.bp.audit.imTitle', 'Grounded Data Audit Alert'),
-            messageTemplate: '{{prev.summary}}',
-            severity: 'warning'
-          }
-        ]
-      }
-    ]
-  }
-}
+export { buildExtractAuditAlertRoot } from './pelago-pipeline-audit-blueprint'

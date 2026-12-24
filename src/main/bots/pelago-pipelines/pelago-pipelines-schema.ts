@@ -155,6 +155,7 @@ export function definitionRowToRecord(row: Record<string, unknown>): PelagoPipel
     rootNode,
     defaultState: parseJson<Record<string, unknown>>(row.default_state_json, {}),
     defaultWorktreeId: typeof row.default_worktree_id === 'string' ? row.default_worktree_id : null,
+    requiresWorkspace: Number(row.requires_workspace ?? 0) === 1,
     schedule: parseJson<PelagoPipelineSchedule | null>(row.schedule_json, null),
     maxTotalCostUsd: typeof row.max_total_cost_usd === 'number' ? row.max_total_cost_usd : null,
     maxDurationMs: typeof row.max_duration_ms === 'number' ? row.max_duration_ms : null,
@@ -223,6 +224,10 @@ export function runRowToRecord(row: Record<string, unknown>): PelagoPipelineRun 
         typeof parsedCursor.effectiveMaxTotalCostUsd === 'number' &&
         Number.isFinite(parsedCursor.effectiveMaxTotalCostUsd)
           ? parsedCursor.effectiveMaxTotalCostUsd
+          : null,
+      folderSnapshot:
+        parsedCursor.folderSnapshot && typeof parsedCursor.folderSnapshot === 'object'
+          ? parsedCursor.folderSnapshot
           : null,
       ancestorPipelineIds: Array.isArray(parsedCursor.ancestorPipelineIds)
         ? parsedCursor.ancestorPipelineIds

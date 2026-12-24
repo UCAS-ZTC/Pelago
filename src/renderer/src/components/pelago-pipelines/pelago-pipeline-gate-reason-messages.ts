@@ -22,6 +22,21 @@ function formatByGateReasonCode(
         'pelago.pipelines.gateReason.shellSkippedDryRun',
         'Dry-run eval mode: shell gate skipped (not executed).'
       )
+    case 'shell_no_test_command':
+      return t(
+        'pelago.pipelines.gateReason.shellNoTestCommand',
+        'No standard test command detected in workspace. Provide input.testCommand to run checks.'
+      )
+    case 'shell_override_forbidden':
+      return t(
+        'pelago.pipelines.gateReason.shellOverrideForbidden',
+        'Custom test command override is only permitted on direct desktop owner runs.'
+      )
+    case 'shell_invalid_override':
+      return t(
+        'pelago.pipelines.gateReason.shellInvalidOverride',
+        'Invalid custom test command: shell chaining, redirects, and variable expansions are blocked.'
+      )
     case 'shell_passed':
       return t('pelago.pipelines.gateReason.shellPassed', 'Shell gate exited {{code}}.', {
         code: String(p.code ?? 0)

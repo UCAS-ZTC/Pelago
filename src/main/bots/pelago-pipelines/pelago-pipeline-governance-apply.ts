@@ -91,6 +91,11 @@ function parseProposedDefinition(
     enabled: typeof obj.enabled === 'boolean' ? obj.enabled : true,
     rootNode: rootCheck.data,
     defaultState,
+    defaultWorktreeId:
+      typeof obj.defaultWorktreeId === 'string' && obj.defaultWorktreeId.trim()
+        ? obj.defaultWorktreeId.trim().slice(0, 200)
+        : null,
+    requiresWorkspace: obj.requiresWorkspace === true,
     schedule,
     maxTotalCostUsd: readBoundedNum(obj.maxTotalCostUsd, 0.001, 500, null),
     maxDurationMs: readBoundedNum(obj.maxDurationMs, 5_000, 24 * 60 * 60_000, null, true),

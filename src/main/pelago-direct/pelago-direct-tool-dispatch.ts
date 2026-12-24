@@ -176,6 +176,8 @@ export async function dispatchDirectToolCall(
       execGate.kind === 'approved' ? (execGate.pinnedVaultApproval ?? null) : null
     let pinnedBrowserTarget: ControlledBrowserPinnedTargetExpectation | null =
       execGate.kind === 'approved' ? (execGate.pinnedBrowserTarget ?? null) : null
+    const pinnedA2aAnchor: string | null =
+      execGate.kind === 'approved' ? (execGate.pinnedA2aAnchor ?? null) : null
     if (execGate.kind === 'pass' && verdict.decision === 'ask') {
       const approval = isPelagoDirectVaultProxyToolName(call.name)
         ? await runWithIdeAskVaultToctouPin({
@@ -256,9 +258,12 @@ export async function dispatchDirectToolCall(
           ...(ctx.writableAllowedDirs ?? []),
           ...(ctx.readonlyAllowedDirs ?? [])
         ],
-        readonlyAllowedFiles: ctx.readonlyAllowedFiles
+        readonlyAllowedFiles: ctx.readonlyAllowedFiles,
+        interactionMode: liveCtx.interactionMode,
+        pinnedA2aAnchor,
+        signal: liveCtx.signal
       })
-      if (call.name === 'im_send_file' || call.name === 'code_task_start') {
+      if (call.name === 'im_send_file' || call.name === 'code_task_start' || call.name === 'a2a_delegate') {
         await recordPostExecutionAudit(call, parsed.value, liveCtx, preAudit, {
           isError: collabOut.isError,
           interrupted: liveCtx.signal.aborted
@@ -269,6 +274,23 @@ export async function dispatchDirectToolCall(
         return { kind: 'interrupted' }
       }
       emitToolRow(collabOut.isError ? 'failed' : 'completed', collabOut.text)
+      if (collabOut.untrustedSourceLabel) {
+        const scrubbed = scrubDirectToolText(collabOut.text, liveCtx.secrets).replace(/>{32,}/g, '>>>')
+        const resultCap = liveCtx.maxToolResultBytes ?? DIRECT_LLM_RESULT_BYTES
+        const preCapped = boundUtf8HeadTail(scrubbed, Math.max(1_536, resultCap - 768)).text
+        const fenced = untrustedContent(collabOut.untrustedSourceLabel, preCapped)
+        return {
+          kind: 'result',
+          part: {
+            kind: 'tool_result',
+            callId: call.callId,
+            name: call.name,
+            callKind: 'function',
+            text: fenced,
+            isError: collabOut.isError
+          }
+        }
+      }
       return makeToolResult(call, collabOut.text, collabOut.isError, ctx.secrets, undefined, ctx.maxToolResultBytes)
     }
 

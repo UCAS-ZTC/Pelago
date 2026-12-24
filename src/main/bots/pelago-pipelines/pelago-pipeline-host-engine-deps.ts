@@ -63,26 +63,36 @@ export function buildPelagoPipelineEngineDeps(args: {
         prompt,
         renderedInput,
         sourcePath,
+        workspace: ctx.workspace,
         signal: ctx.signal
       }),
     evaluateGate: async (ctx, node, evalRoot) => {
       const runtime = args.runtime()
       const dryRunSkipShell = ctx.run.dryRunSinks && ctx.skipShellGates
-      if (node.gate.kind === 'shell' && !ctx.run.actsForOwner && !dryRunSkipShell) {
+      const isUntrustedEvent = isUntrustedEventPipelineRun(ctx.run)
+      if (node.gate.kind === 'shell' && (!ctx.run.actsForOwner || isUntrustedEvent) && !dryRunSkipShell) {
         return {
           gateKind: 'shell',
           passed: false,
-          reason: 'Shell gates require owner provenance and cannot run during external triggers.',
+          reason: 'Shell gates require trusted owner provenance and cannot run during external or untrusted event triggers.',
           evaluatedAt: Date.now()
         }
       }
+      const allowInputOverride =
+        ctx.run.triggerKind === 'owner' &&
+        ctx.run.provenance === 'owner' &&
+        ctx.run.actsForOwner &&
+        ctx.run.initiatedByBotId === null &&
+        !isUntrustedEvent
       const effectiveWorktreeId = ctx.workspace?.effectiveWorktreeId ?? ctx.run.worktreeId
+      const snapshotRootOverride = ctx.workspace?.isFolderSnapshot ? ctx.workspace.path : undefined
       const cwdRoots =
         node.gate.kind === 'shell'
           ? await resolvePipelineShellCwdRoots(
               runtime,
               effectiveWorktreeId,
-              isUntrustedEventPipelineRun(ctx.run) ? 'event' : ctx.run.triggerKind
+              isUntrustedEvent ? 'event' : ctx.run.triggerKind,
+              snapshotRootOverride
             )
           : undefined
       return evaluatePipelineGate(
@@ -111,7 +121,9 @@ export function buildPelagoPipelineEngineDeps(args: {
           runId: ctx.run.runId,
           fallbackCwd: cwdRoots?.fallbackCwd,
           allowedRoots: cwdRoots?.allowedRoots,
-          dryRunSkipShell
+          dryRunSkipShell,
+          allowInputOverride,
+          snapshotSourcePath: ctx.workspace?.isFolderSnapshot ? ctx.workspace.sourcePath : null
         }
       )
     },
@@ -157,6 +169,9 @@ export function buildPelagoPipelineEngineDeps(args: {
             writePipelineSinkFile({
               runtime,
               worktreeId: ctx.workspace?.effectiveWorktreeId ?? ctx.run.worktreeId,
+              workspaceRootOverride: ctx.workspace?.isFolderSnapshot
+                ? ctx.workspace.path
+                : undefined,
               actsForOwner: ctx.run.actsForOwner,
               relativePath: fileSink.relativePath,
               content: fileSink.content,

@@ -186,7 +186,7 @@ function PelagoPipelinesWorkspace({
         ? initialWorktreeId
         : (pipe.defaultWorktreeId ?? pipe.schedule?.worktreeId ?? null)
     const vars = extractPipelineInputVariables(pipe.rootNode, pipe.defaultState)
-    if (vars.length > 0) {
+    if (vars.length > 0 || (pipe.requiresWorkspace && !resolvedWorktreeId)) {
       setRunInputRequest({ pipeline: pipe, initialWorktreeId: resolvedWorktreeId })
       return
     }
@@ -275,6 +275,7 @@ function PelagoPipelinesWorkspace({
               bots={bots}
               existingIds={existingIds}
               a2aPeers={a2aSnapshot?.peers}
+              hostId={hostId}
               target={target}
               offline={offline}
               fillSpace={pipelines.length === 0}

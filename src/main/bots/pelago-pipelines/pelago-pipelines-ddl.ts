@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS pipeline_definitions (
   root_node_json TEXT NOT NULL,
   default_state_json TEXT NOT NULL DEFAULT '{}',
   default_worktree_id TEXT,
+  requires_workspace INTEGER NOT NULL DEFAULT 0,
   schedule_json TEXT,
   max_total_cost_usd REAL,
   max_duration_ms INTEGER,

@@ -13,7 +13,8 @@ export const PELAGO_EXECUTION_GOVERNANCE_ACTIONS = [
   'exec.mcp_tool',
   'exec.web_access',
   'exec.vault_proxy',
-  'exec.browser_action'
+  'exec.browser_action',
+  'exec.a2a_invoke'
 ] as const
 export type PelagoExecutionGovernanceAction =
   (typeof PELAGO_EXECUTION_GOVERNANCE_ACTIONS)[number]
@@ -49,7 +50,8 @@ export const PELAGO_IRREVERSIBLE_GOVERNANCE_ACTIONS: ReadonlySet<PelagoGovernanc
   'exec.mcp_tool',
   'exec.web_access',
   'exec.vault_proxy',
-  'exec.browser_action'
+  'exec.browser_action',
+  'exec.a2a_invoke'
 ])
 
 export function isPelagoExecutionGovernanceAction(
@@ -79,6 +81,9 @@ export type PelagoExecProposalPayload = {
   vaultEntryId?: string
   vaultEntryLabel?: string
   httpMethod?: string
+  peerId?: string
+  peerName?: string
+  skillId?: string
   argsPreview: string
   diffPreview?: string
   irreversible: boolean

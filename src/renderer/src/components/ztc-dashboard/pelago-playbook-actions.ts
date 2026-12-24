@@ -263,7 +263,7 @@ export async function executePelagoPlaybook(
                 'Delegation Escalation Alert'
               ),
               subtitleTemplate: '{{event.type}} · {{payload.delegationId}}',
-              statusTemplate: 'attention',
+              statusTemplate: 'warn',
               markdownTemplate: t(
                 'ztc.events.editor.route.presetHierarchyPrompt',
                 'Subordinate **{{payload.actor.name}}** triggered `{{event.type}}` on delegation `{{payload.delegationId}}`.\n\nDetail: {{result}}'

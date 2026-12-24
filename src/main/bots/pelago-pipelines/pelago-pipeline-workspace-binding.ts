@@ -3,10 +3,12 @@ import { constants as fsConstants } from 'node:fs'
 import { lstat, open, realpath, stat } from 'node:fs/promises'
 import { basename, resolve, sep } from 'node:path'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
+import { isFolderRepo } from '../../../shared/repository/repo-kind'
 import { folderWorkspaceKey, parseWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
 import type { PelagoCodeDeliverySummary } from '../../../shared/ztc-bots/pelago-code-delivery-contract'
 import type {
   PelagoPipelineDefinition,
+  PelagoPipelineFolderSnapshotMeta,
   PelagoPipelineRun
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
@@ -16,6 +18,10 @@ import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { windowsFsPath } from '../../wsl/filesystem/wsl-unc-drive-fs-path'
 import { runGitSafe } from '../pelago-org/pelago-code-delivery-git'
 import { collectWorktreeCodeDeliverySummary } from '../pelago-org/pelago-code-delivery-summary'
+import {
+  collectFolderSnapshotCodeDelivery,
+  resolvePipelineFolderBinding
+} from './pelago-pipeline-folder-binding'
 import { isBotOwnedOrHiddenWorkspace } from './pelago-pipeline-host-wiring'
 import { analyzePipelineSecurityScope } from './pelago-pipeline-security-scope'
 import { isUntrustedEventPipelineRun } from './pelago-pipeline-signals'
@@ -36,8 +42,13 @@ export type PelagoPipelineWorkspaceContext = {
   repoName: string | null
   isGitWorktree: boolean
   isMainWorktree: boolean
-  /** True ONLY when this worktree is a run-scoped isolated branch provisioned by the pipeline run. */
+  /** True ONLY when this worktree is a run-scoped isolated branch OR non-Git folder snapshot sandbox. */
   isIsolatedBranch: boolean
+  /** True when backed by a pre-run non-Git folder copy-on-write snapshot sandbox. */
+  isFolderSnapshot?: boolean
+  /** Original live folder path when `isFolderSnapshot` is true. */
+  sourcePath?: string | null
+  folderSnapshot?: PelagoPipelineFolderSnapshotMeta | null
 }
 
 export type PelagoPipelineCodeDeliveryPayload = PelagoCodeDeliverySummary & {
@@ -60,7 +71,9 @@ export function buildPipelineWorkspaceEvalObject(
     repoId: ws.repoId ?? '',
     repoName: ws.repoName ?? '',
     isGitWorktree: ws.isGitWorktree,
-    isIsolatedBranch: ws.isIsolatedBranch
+    isIsolatedBranch: ws.isIsolatedBranch,
+    isFolderSnapshot: ws.isFolderSnapshot === true,
+    sourcePath: ws.sourcePath ?? ''
   }
 }
 
@@ -99,21 +112,23 @@ export async function resolvePipelineRunWorkspaceContext(
       folder.isArchived ||
       folder.orcadRetained ||
       folder.connectionId ||
-      !folder.folderPath?.trim() ||
-      !(await isLiveDirectory(folder.folderPath))
+      !folder.folderPath?.trim()
     ) {
       return null
     }
-    if (await isBotOwnedOrHiddenWorkspace(runtime, { folderWorkspaceId: folder.id, folderPath: folder.folderPath })) {
-      throw new Error('Pipeline workspace cannot target a protected bot home directory.')
-    }
     const effectiveId = folderWorkspaceKey(folder.id)
-    return {
-      worktreeId: requestedId, effectiveWorktreeId: effectiveId, workspaceSelector: `id:${effectiveId}`,
-      name: folder.name?.trim() || basename(folder.folderPath), path: folder.folderPath,
-      branch: null, baseRef: null, baseCommit: null, repoId: null, repoName: null,
-      isGitWorktree: false, isMainWorktree: false, isIsolatedBranch: false
-    }
+    return resolvePipelineFolderBinding({
+      runtime,
+      run,
+      def,
+      requestedId,
+      effectiveWorktreeId: effectiveId,
+      workspaceSelector: `id:${effectiveId}`,
+      folderName: folder.name?.trim() || basename(folder.folderPath),
+      sourcePath: folder.folderPath,
+      folderWorkspaceId: folder.id,
+      skipShellGates: options?.skipShellGates
+    })
   }
 
   const targetId = parsed?.type === 'worktree' ? parsed.worktreeId : requestedId
@@ -157,9 +172,28 @@ export async function resolvePipelineRunWorkspaceContext(
   if (
     !hit?.path ||
     hit.isArchived ||
-    (hit.hostId && hit.hostId !== LOCAL_EXECUTION_HOST_ID) ||
-    !(await isLiveDirectory(hit.path))
+    (hit.hostId && hit.hostId !== LOCAL_EXECUTION_HOST_ID)
   ) {
+    return null
+  }
+  // Fix Repo.kind === 'folder' regression: plain folders projected as synthetic worktrees MUST use snapshot isolation!
+  const matchedRepo = hit.repoId ? repos.find((r) => r.id === hit.repoId) : undefined
+  if (matchedRepo && isFolderRepo(matchedRepo)) {
+    return resolvePipelineFolderBinding({
+      runtime,
+      run,
+      def,
+      requestedId,
+      effectiveWorktreeId: hit.id,
+      workspaceSelector: `id:${hit.id}`,
+      folderName: hit.displayName?.trim() || matchedRepo.displayName || basename(hit.path),
+      sourcePath: hit.path,
+      repoId: matchedRepo.id,
+      repoName: repoNameById.get(matchedRepo.id) ?? null,
+      skipShellGates: options?.skipShellGates
+    })
+  }
+  if (!(await isLiveDirectory(hit.path))) {
     return null
   }
   if (await isBotOwnedOrHiddenWorkspace(runtime, { folderPath: hit.path })) {
@@ -272,6 +306,9 @@ export async function collectPipelineStepCodeDelivery(args: {
   vaultSecrets: readonly string[]
 }): Promise<PelagoPipelineCodeDeliveryPayload | null> {
   const { workspace, sessionId, vaultSecrets } = args
+  if (workspace?.isFolderSnapshot) {
+    return collectFolderSnapshotCodeDelivery({ workspace, vaultSecrets })
+  }
   if (!workspace?.isGitWorktree || workspace.isMainWorktree) {
     return null
   }

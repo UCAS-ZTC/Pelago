@@ -37,7 +37,9 @@ export async function executeGateStepNode(
   const scrub = (raw: string): string => scrubDirectToolText(raw, vaultSecrets)
   let renderedGatePrompt: string | null = null
   if (node.gate.kind === 'shell') {
-    const rawCmd = renderSafeJsonTemplate(node.gate.command, evalRoot, finishedAt).trim()
+    const rawCmd =
+      gateResult.executedCommand?.trim() ||
+      renderSafeJsonTemplate(node.gate.command, evalRoot, finishedAt).trim()
     renderedGatePrompt = rawCmd ? scrub(rawCmd).slice(0, 8_000) : null
   } else if (node.gate.kind === 'human_approval' && node.gate.promptTemplate) {
     const rawPrompt = renderSafeJsonTemplate(node.gate.promptTemplate, evalRoot, finishedAt).trim()

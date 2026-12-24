@@ -44,12 +44,13 @@ const ACTION_FALLBACKS: Record<PelagoGovernanceAction, string> = {
   'exec.mcp_tool': 'Call External MCP Tool',
   'exec.web_access': 'Controlled Web Access',
   'exec.vault_proxy': 'Controlled Vault Proxy',
-  'exec.browser_action': 'Controlled Browser Action'
+  'exec.browser_action': 'Controlled Browser Action',
+  'exec.a2a_invoke': 'Cross-Team A2A Delegation'
 }
 
 const APPROVED_PREFIX_RE = /^\[Approved\s+([^\]]+)\]\s*/i
 const BACKEND_ENGLISH_TEMPLATE_RE =
-  /^(?:Update|Updated|Create|Created|Set|Edit|Edited|Undo|Undid|Upsert|Upserted|Enable|Enabled|Disable|Disabled|Delete|Deleted|Configure|Configured|Assign|Assigned|Approve|Approved|Toggle|Toggled|Remove|Removed|Save|Saved|Modify|Modified|Write|Written|Run|Ran|Call|Called|Execute|Executed|Commit|Committed|Fetch|Fetched|Search|Searched|Web\s+search|Proxy|Proxied|Click|Clicked|Fill|Filled|Open|Opened)\b/i
+  /^(?:Update|Updated|Create|Created|Set|Edit|Edited|Undo|Undid|Upsert|Upserted|Enable|Enabled|Disable|Disabled|Delete|Deleted|Configure|Configured|Assign|Assigned|Approve|Approved|Toggle|Toggled|Remove|Removed|Save|Saved|Modify|Modified|Write|Written|Run|Ran|Call|Called|Execute|Executed|Commit|Committed|Fetch|Fetched|Search|Searched|Web\s+search|Proxy|Proxied|Click|Clicked|Fill|Filled|Open|Opened|Delegate|Delegated)\b/i
 
 export type GovernanceDisplayInput = GovernanceDetailInput
 
@@ -137,6 +138,10 @@ export function extractExecutionProposalPreview(
           typeof payload.argsPreview === 'string' &&
           payload.argsPreview.trim()
         ? payload.argsPreview.trim()
+        : proposal.action === 'exec.a2a_invoke' &&
+            typeof payload.argsPreview === 'string' &&
+            payload.argsPreview.trim()
+          ? payload.argsPreview.trim()
         : proposal.action === 'exec.vault_proxy' &&
           typeof payload.url === 'string' &&
           payload.url.trim()
@@ -204,6 +209,14 @@ export function formatGovernanceReason(
       : t(
           'ztc.org.proposals.impactBrowserAction',
           'Browser clicks and form submissions modify state on external web applications and cannot be automatically rolled back.'
+        )
+  }
+  if (/^Cross-team A2A delegations send scrubbed task requests/i.test(trimmed)) {
+    return irreversibleBannerShown
+      ? null
+      : t(
+          'ztc.org.proposals.impactA2aInvoke',
+          'Cross-team A2A delegations send scrubbed requests to an external partner team and cannot be automatically rolled back once dispatched.'
         )
   }
   if (/^A pre-write snapshot will be captured/i.test(trimmed)) {

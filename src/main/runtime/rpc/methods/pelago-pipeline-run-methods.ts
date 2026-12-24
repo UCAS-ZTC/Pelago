@@ -16,6 +16,7 @@ import { defineMethod, InvalidArgumentError } from '../core'
 import { resolveRunCallerProvenance } from './pelago-pipeline-caller-provenance'
 import { PELAGO_PIPELINE_EVAL_METHODS } from './pelago-pipeline-eval-methods'
 import { redactRunForBotCaller, redactStepsForBotCaller } from './pelago-pipeline-run-redaction'
+import { PELAGO_PIPELINE_WORKSPACE_METHODS } from './pelago-pipeline-workspace-methods'
 
 export const PELAGO_PIPELINE_RUN_METHODS = [
   defineMethod({
@@ -276,5 +277,6 @@ export const PELAGO_PIPELINE_RUN_METHODS = [
     }
   }),
 
-  ...PELAGO_PIPELINE_EVAL_METHODS
+  ...PELAGO_PIPELINE_EVAL_METHODS,
+  ...PELAGO_PIPELINE_WORKSPACE_METHODS
 ] as const

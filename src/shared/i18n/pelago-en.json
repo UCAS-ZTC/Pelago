@@ -368,6 +368,7 @@
         "impactWebAccess": "Outbound web requests cannot be automatically rolled back once sent; localhost/intranet/metadata targets remain strictly blocked.",
         "impactVaultProxy": "Authenticated credential proxy requests call external APIs on your behalf and cannot be rolled back once sent; plaintext tokens are never disclosed to the model.",
         "impactBrowserAction": "Browser clicks and form submissions modify state on external web applications and cannot be automatically rolled back.",
+        "impactA2aInvoke": "Cross-team A2A delegations send scrubbed requests to an external partner team and cannot be automatically rolled back once dispatched.",
         "impactFileWrite": "A pre-write snapshot will be captured so this file change can be rolled back in 1 click.",
         "impactFileDelete": "File deletion will be snapshotted prior to removal and can be rolled back if under 2 MB.",
         "impactGitCommit": "Creates a local commit on the isolated branch (safely revertible via Audit Rollback; never pushes to main).",
@@ -390,7 +391,8 @@
         "exec.mcp_tool": "Call External MCP Tool",
         "exec.web_access": "Controlled Web Access",
         "exec.vault_proxy": "Controlled Vault Proxy",
-        "exec.browser_action": "Controlled Browser Action"
+        "exec.browser_action": "Controlled Browser Action",
+        "exec.a2a_invoke": "Cross-Team A2A Delegation"
       },
       "dispatchDialog": {
         "batchLabel": "Batch ID (optional)",
@@ -3921,6 +3923,8 @@
       "noEmployeesToRun": "Hire an active employee before running “{{step}}”.",
       "bpUnstaffed": "Assign an active employee to {{role}} before running. You can still save this pipeline disabled.",
       "bpNoA2aPeers": "No enabled A2A peers registered on this host yet. You can create the blueprint now and bind a peer after configuring Cross-Team A2A.",
+      "bpWorkspaceLabel": "Target Project Workspace",
+      "bpNoWorkspaces": "Add a Git repository or local folder workspace before running this pipeline. You can still save the blueprint now.",
       "pickFileFailed": "Could not resolve local file path.",
       "runInputsTitle": "Run \"{{name}}\" with Inputs",
       "runInputsDesc": "Provide runtime values for {{input.*}} template variables (including local PDF, DOCX, XLSX, PPTX, CSV/TSV, or source files for 0-token grounding).",
@@ -3994,8 +3998,37 @@
       "modelSpecPlaceholder": "Auto via tier (or provider@model, e.g. openai@gpt-5-mini)",
       "clearModelSpec": "Clear pinned model",
       "runWorkspaceLabel": "Target Workspace (optional)",
+      "runWorkspaceRequiredLabel": "Target Workspace (required)",
+      "pickWorkspacePlaceholder": "Select a Git repository or local folder...",
       "runWorkspaceSharedExports": "Shared exports folder (_shared/exports/)",
       "runWorkspaceHint": "Used by write_file sinks and shell gates. Leave on Shared exports folder to write under _shared/exports/.",
+      "runWorkspaceRequiredHint": "This pipeline requires a Git repository or local folder workspace. Git repos run on an isolated branch; plain folders run in a pre-run isolated snapshot.",
+      "runWorkspaceIsolatedHint": "Git repositories run on an isolated branch; plain non-Git folders run inside an isolated snapshot copy with 1-click Apply/Rollback.",
+      "detectedTestCmd": "Auto-detected check ({{stack}}):",
+      "noDetectedTestCmd": "No standard test runner detected in this workspace. Enter a custom testCommand input before running.",
+      "folderSnapshotTitle": "Non-Git Folder Snapshot",
+      "snapshotStaged": "Isolated Snapshot (Live Folder Untouched)",
+      "snapshotPartialApply": "Partial Apply (Rollback Available)",
+      "snapshotApplied": "Applied to Live Folder",
+      "snapshotRolledBack": "Rolled Back",
+      "snapshotDiscarded": "Discarded",
+      "diffLoadFailed": "Could not load workspace diff preview.",
+      "missingWorktreeNotice": "The isolated Git worktree for this run has been archived or removed.",
+      "sourceInputModeLabel": "Source Input Mode",
+      "sourceModeFile": "Local File (filePath)",
+      "sourceModeText": "Paste Text (sourceText)",
+      "changedFilesCount": "{{n}} changed file(s)",
+      "snapshotConflicts": "Live folder changed externally in {{n}} file(s): {{files}}",
+      "hideDiff": "Hide Diff Preview",
+      "showDiff": "Show Diff Preview",
+      "applySnapshot": "Apply to Live Folder",
+      "forceApplySnapshot": "Force Apply to Folder",
+      "rollbackSnapshot": "1-Click Rollback",
+      "discardSnapshot": "Discard",
+      "snapshotAppliedToast": "Applied staged changes to live folder.",
+      "snapshotRolledBackToast": "Rolled back live folder to pre-apply backup.",
+      "snapshotDiscardedToast": "Discarded isolated folder snapshot.",
+      "isolatedBranchTitle": "Isolated Git Branch",
       "actions": {
         "approveWithNote": "Review with note",
         "gateNotePlaceholder": "Add approval note or rejection reason..."
@@ -4013,6 +4046,9 @@
       "exportedReport": "Exported {{file}}.",
       "exportReportFailed": "Failed to export run report.",
       "gateReason": {
+        "shellNoTestCommand": "No standard test command detected in workspace. Provide input.testCommand to run checks.",
+        "shellOverrideForbidden": "Custom test command override is only permitted on direct desktop owner runs.",
+        "shellInvalidOverride": "Invalid custom test command: shell chaining, redirects, and variable expansions are blocked.",
         "jsonPassed": "JSON condition gate passed (0 tokens).",
         "jsonMissingKeys": "Missing required keys: {{keys}}",
         "jsonFailed": "JSON condition evaluated to false.",
@@ -4057,6 +4093,9 @@
       },
       "bp": {
         "research": {
+          "gatherBranchTitle": "Gather Primary Material When No Source Provided",
+          "gatherTitle": "Gather Verifiable Source Notes",
+          "gatherPrompt": "Use your available workspace/web tools to research \"{{input.topic}}\". Return a dense, factual source dossier containing concrete numbers, dates, and exact quotes that downstream grounded extraction can cite verbatim.",
           "loopTitle": "Grounded Research Loop",
           "extractTitle": "Extract Grounded Facts",
           "extractPrompt": "Analyze the source material for {{input.topic}} and produce strictly source-grounded findings. {{loop.feedback}}",
@@ -4078,7 +4117,10 @@
           "secTitle": "Security & Regression Audit",
           "secPrompt": "Audit the REAL git diff on branch {{workspace.branch}} for security vulnerabilities, secret leaks, or regressions.\nChanged files:\n{{steps.builder-step.codeDelivery.changedFilesSummary}}\n\nGit diff:\n{{steps.builder-step.codeDelivery.diffPreview}}\nReturn strict JSON: {\"ok\": boolean, \"risks\": [\"...\"]}.",
           "gateTitle": "0-Token QA + Security Gate (>= 85)",
-          "qualityGateFeedback": "Review gate rejected changes. QA feedback: {{steps.qa-review.summary}} | Security risks: {{steps.sec-audit.risks}}"
+          "qualityGateFeedback": "Review gate rejected changes. QA feedback: {{steps.qa-review.summary}} | Security risks: {{steps.sec-audit.risks}}",
+          "publishTitle": "Publish Code Delivery Summary",
+          "publishPrompt": "Write a crisp delivery brief for \"{{input.task}}\" in workspace {{workspace.name}} ({{workspace.branch}}).\nTest gate: {{steps.test-gate.reason}}\nChanged files:\n{{steps.builder-step.codeDelivery.changedFilesSummary}}\nQA review: {{steps.qa-review.summary}}",
+          "cardTitle": "Code Delivery · {{workspace.name}}"
         },
         "briefing": {
           "parallelTitle": "Parallel Economy Scouts",
@@ -4092,6 +4134,9 @@
           "cardTitle": "Daily Multi-Source Briefing"
         },
         "audit": {
+          "gatherBranchTitle": "Gather Primary Metrics When No Source Provided",
+          "gatherTitle": "Gather Numeric Source Data",
+          "gatherPrompt": "Use your available workspace/card/web tools to collect primary numeric metrics and anomalies for \"{{input.topic}}\". Include exact figures and labels verbatim.",
           "loopTitle": "Strict Numeric Audit Loop",
           "extractTitle": "Grounded Metric Extraction",
           "extractPrompt": "Audit metrics in source document. {{loop.feedback}}",
@@ -4107,7 +4152,8 @@
         },
         "risk": {
           "scoreTitle": "Score Daily Risk Signals",
-          "scorePrompt": "Analyze incoming daily updates for {{input.topic}} and return strict JSON {\"risk\": \"high\" | \"normal\", \"summary\": \"...\", \"drivers\": []}.",
+          "scorePrompt": "Use your available workspace, card, memory, or web tools to inspect real operational risk signals for \"{{input.topic}}\" and return strict JSON {\"risk\": \"high\" | \"normal\", \"summary\": \"...\", \"drivers\": [\"...\"]}.",
+          "schemaGateTitle": "0-Token Risk Schema Gate",
           "branchTitle": "High-Risk Escalation Branch",
           "escalateTitle": "Chief Escalation Plan",
           "escalatePrompt": "Draft an urgent 3-bullet mitigation action plan for this high-risk signal: {{steps.triage-score.summary}}",
@@ -4118,6 +4164,9 @@
           "normalCardTitle": "Daily Risk Triage · Normal"
         },
         "partnerA2a": {
+          "gatherBranchTitle": "Gather Primary Material When No Source Provided",
+          "gatherTitle": "Prepare Verifiable Source Brief",
+          "gatherPrompt": "Use your available workspace/card/memory tools to compile a factual source excerpt for \"{{input.topic}}\" (context: {{input.context}}) so the remote partner A2A peer can audit and quote it verbatim.",
           "loopTitle": "Partner A2A Grounded Audit Loop",
           "remoteTitle": "Request Partner A2A Audit",
           "remotePrompt": "Audit the submitted artifact for {{input.topic}} and quote verbatim evidence from the source.",

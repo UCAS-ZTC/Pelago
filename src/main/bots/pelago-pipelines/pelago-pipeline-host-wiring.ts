@@ -11,7 +11,10 @@ import type {
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
 import { ZTC_SHARED_FOLDER_NAME } from '../../../shared/ztc-bots/ztc-shared-bot-contract'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { windowsFsPath } from '../../wsl/filesystem/wsl-unc-drive-fs-path'
 import { botHomeFolder, botsRootFolder } from '../bot-home'
+import { isInsideRealRoot } from './pelago-pipeline-folder-diff'
+import { pelagoPipelineSnapshotsRootReal } from './pelago-pipeline-folder-snapshot'
 import {
   readPelagoDepartmentMemory,
   withPelagoDepartmentMemoryLock,
@@ -58,10 +61,21 @@ export async function isBotOwnedOrHiddenWorkspace(
 export async function resolvePipelineShellCwdRoots(
   runtime: OrcaRuntimeService,
   worktreeId: string | null,
-  triggerKind?: PelagoPipelineTriggerKind
+  triggerKind?: PelagoPipelineTriggerKind,
+  workspaceRootOverride?: string
 ): Promise<{ fallbackCwd?: string; allowedRoots: string[] }> {
   const roots: string[] = []
   let fallbackCwd: string | undefined
+  if (workspaceRootOverride?.trim()) {
+    const snapRootReal = await pelagoPipelineSnapshotsRootReal()
+    const overrideReal = resolve(await realpath(windowsFsPath(workspaceRootOverride)))
+    if (!isInsideRealRoot(snapRootReal, overrideReal)) {
+      throw new Error(
+        'Pipeline shell gate refused: non-Git snapshot sandbox root is outside Pelago snapshot storage.'
+      )
+    }
+    return { fallbackCwd: overrideReal, allowedRoots: [overrideReal] }
+  }
   if (worktreeId) {
     const parsed = parseWorkspaceKey(worktreeId)
     if (parsed?.type === 'folder') {
