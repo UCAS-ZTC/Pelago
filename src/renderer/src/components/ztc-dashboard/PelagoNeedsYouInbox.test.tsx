@@ -142,7 +142,10 @@ describe('PelagoNeedsYouInbox approvals rail navigation & localized proposal dis
     expect(screen.queryByText(/shared_defaults\.set/)).toBeNull()
 
     // Clicking Inspect on escalated delegation targets Org `approvals` rail tab focused on `delegations`.
-    fireEvent.click(screen.getByRole('button', { name: /Inspect/i }))
+    const delegationRow = screen.getByText('Deploy checkout hotfix').closest('[data-pelago-needs-you-row]')
+    const inspectBtns = screen.getAllByRole('button', { name: /Inspect/i })
+    const delegationInspectBtn = delegationRow?.querySelector('button') ?? inspectBtns.at(-1)
+    fireEvent.click(delegationInspectBtn!)
     expect(onNavigateSection).toHaveBeenCalledWith('org')
     expect(navHook.result.current).toEqual(
       expect.objectContaining({ tab: 'approvals', focus: 'delegations' })

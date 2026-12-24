@@ -1,0 +1,167 @@
+// Approval proposal payload builder for Pelago Direct execution governance gates.
+import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
+import type { extractBrowserActionProposalFields } from './pelago-direct-browser-governance'
+import type { PelagoDirectA2aPrecheckSuccess } from './pelago-direct-collab-a2a-ops'
+import type { PelagoDirectCollabServices } from './pelago-direct-collab-types'
+import {
+  computeExecutionApprovalFingerprint,
+  type ExecutionGovernanceDecision
+} from './pelago-direct-governance-policy'
+import { sanitizeMcpSingleLineLabel, type PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
+import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
+import type { DirectToolDispatchContext } from './pelago-direct-tool-dispatch-helpers'
+import { readDirectArgStr } from './pelago-direct-tool-exec-audit'
+import { extractVaultProxyProposalFields } from './pelago-direct-vault-governance'
+import type { VaultProxyPrecheckSuccess } from './pelago-direct-vault-precheck'
+import { isPelagoDirectVaultProxyToolName } from './pelago-direct-vault-tool-defs'
+import { extractWebAccessProposalFields } from './pelago-direct-web-governance'
+
+type ExecutionGovernanceBridge = NonNullable<PelagoDirectCollabServices['executionGovernance']>
+
+export function buildExecutionApprovalRequest(args: {
+  call: PendingDirectToolCall
+  parsedArgs: Record<string, unknown>
+  ctx: DirectToolDispatchContext
+  actorBotId: string | undefined
+  decision: Extract<ExecutionGovernanceDecision, { mode: 'governance_proposal' }>
+  governancePolicy: PelagoGovernancePolicy
+  mcpMeta: PelagoDirectMcpToolMeta | undefined
+  resolvedFile: { ok: true; absPath: string; displayPath: string } | null
+  preApprovalSnap: Awaited<ReturnType<ExecutionGovernanceBridge['capturePreFileSnapshot']>> | null
+  preGitCheck: Awaited<ReturnType<ExecutionGovernanceBridge['capturePreGitCommit']>>
+  precheckedVault: VaultProxyPrecheckSuccess | null
+  precheckedA2a: PelagoDirectA2aPrecheckSuccess | null
+  browserFields: ReturnType<typeof extractBrowserActionProposalFields>
+  diffPreview: string | undefined
+}): {
+  waitNotice: string
+  request: Parameters<ExecutionGovernanceBridge['requestApproval']>[0]
+} {
+  const {
+    call,
+    parsedArgs,
+    ctx,
+    actorBotId,
+    decision,
+    governancePolicy,
+    mcpMeta,
+    resolvedFile,
+    preApprovalSnap,
+    preGitCheck,
+    precheckedVault,
+    precheckedA2a,
+    browserFields,
+    diffPreview
+  } = args
+
+  const gitPriorAnchor =
+    decision.action === 'exec.git_commit' && preGitCheck
+      ? `${preGitCheck.branch}@${preGitCheck.beforeHeadOid}`
+      : null
+  const vaultPriorAnchor = precheckedVault
+    ? JSON.stringify([
+        precheckedVault.entryId,
+        precheckedVault.entryUpdatedAt,
+        precheckedVault.configFingerprint,
+        precheckedVault.uploadFilesDigest
+      ])
+    : null
+  const a2aPriorAnchor = precheckedA2a?.toctouAnchor ?? null
+  const fingerprint = computeExecutionApprovalFingerprint({
+    sessionId: ctx.sessionId,
+    toolName: call.name,
+    targetPath: resolvedFile?.absPath ?? decision.targetId,
+    argsJson: call.argsJson,
+    priorSha256:
+      preApprovalSnap?.sha256 ??
+      gitPriorAnchor ??
+      vaultPriorAnchor ??
+      a2aPriorAnchor ??
+      browserFields.priorAnchor ??
+      null
+  })
+
+  const webFields = extractWebAccessProposalFields(call.name, parsedArgs)
+  const browserProposalFields = {
+    ...(browserFields.url ? { url: browserFields.url } : {}),
+    ...(browserFields.domain ? { domain: browserFields.domain } : {})
+  }
+  const a2aProposalFields = precheckedA2a
+    ? {
+        peerId: precheckedA2a.peerId,
+        peerName: precheckedA2a.peerName,
+        domain: precheckedA2a.endpointHost,
+        ...(precheckedA2a.skillId ? { skillId: precheckedA2a.skillId } : {})
+      }
+    : {}
+  const vaultFields = isPelagoDirectVaultProxyToolName(call.name)
+    ? {
+        ...extractVaultProxyProposalFields(call.name, parsedArgs),
+        ...(precheckedVault
+          ? {
+              vaultEntryId: precheckedVault.entryId,
+              vaultEntryLabel: precheckedVault.entryLabel,
+              httpMethod: precheckedVault.method,
+              domain: precheckedVault.host
+            }
+          : {})
+      }
+    : {}
+  const enrichedArgsPreview =
+    precheckedA2a && decision.action === 'exec.a2a_invoke'
+      ? `peer: ${precheckedA2a.peerName} (${precheckedA2a.peerId})${precheckedA2a.endpointHost ? ` @ ${precheckedA2a.endpointHost}` : ''}\n${decision.preview}`
+      : decision.preview
+  const waitNotice = precheckedA2a
+    ? `Waiting for Founder approval before delegating to external A2A peer "${precheckedA2a.peerName}"${precheckedA2a.skillId ? ` (${precheckedA2a.skillId})` : ''}. Check Home Briefing, Org Governance, or IM.`
+    : `Waiting for Founder approval (${decision.action}): ${decision.summary}.`
+
+  return {
+    waitNotice,
+    request: {
+      sessionId: ctx.sessionId,
+      botId: actorBotId,
+      action: decision.action,
+      toolName: call.name,
+      targetId:
+        resolvedFile?.displayPath ??
+        (precheckedVault
+          ? `${precheckedVault.entryLabel}@${precheckedVault.host}`
+          : precheckedA2a
+            ? `${precheckedA2a.peerName}${precheckedA2a.skillId ? `/${precheckedA2a.skillId}` : ''}`
+            : decision.targetId),
+      summary: precheckedVault
+        ? `Proxy ${precheckedVault.method} ${precheckedVault.host} via ${precheckedVault.entryLabel}`
+        : precheckedA2a
+          ? `Delegate cross-team A2A task to ${precheckedA2a.peerName}${precheckedA2a.skillId ? ` (${precheckedA2a.skillId})` : ''}`
+          : decision.summary,
+      impactSummary: decision.impactSummary,
+      irreversible: decision.irreversible || preApprovalSnap?.irreversible === true,
+      ...(resolvedFile
+        ? { targetPath: resolvedFile.absPath, displayPath: resolvedFile.displayPath }
+        : {}),
+      ...(call.name === 'run_shell'
+        ? {
+            command: readDirectArgStr(parsedArgs, 'command'),
+            cwd: readDirectArgStr(parsedArgs, 'cwd') || undefined
+          }
+        : {}),
+      ...(mcpMeta
+        ? {
+            mcpServer: sanitizeMcpSingleLineLabel(mcpMeta.serverName, 64) || 'mcp',
+            mcpTool: mcpMeta.displayToolName
+          }
+        : {}),
+      ...webFields,
+      ...browserProposalFields,
+      ...a2aProposalFields,
+      ...vaultFields,
+      argsPreview: enrichedArgsPreview,
+      ...(diffPreview ? { diffPreview } : {}),
+      fingerprint,
+      priorSha256: preApprovalSnap?.sha256 ?? null,
+      governancePolicy,
+      extraSecrets: ctx.secrets,
+      signal: ctx.signal
+    }
+  }
+}

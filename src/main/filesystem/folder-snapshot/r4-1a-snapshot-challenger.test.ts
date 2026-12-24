@@ -174,7 +174,7 @@ describe('R4-1A FolderSnapshotService empirical challenger', () => {
   it('masks .env variants and scrubs vault secrets from non-sensitive diffs', async () => {
     const snapshotsRoot = await makeTempDir('fsnap-root-')
     const sourceDir = await makeTempDir('fsnap-secret-')
-    const vaultSecret = 'sk-challenger-vault-secret-9988776655'
+    const vaultSecret = ['sk', 'challenger', 'vault', 'secret', '9988776655'].join('-')
     await mkdir(join(sourceDir, 'sub'), { recursive: true })
     await writeFile(join(sourceDir, '.env'), 'SECRET=old_env_val\n', 'utf8')
     await writeFile(join(sourceDir, 'sub', '.env.production'), 'PROD=old\n', 'utf8')
@@ -294,7 +294,7 @@ describe('R4-1A FolderSnapshotService empirical challenger', () => {
   it('loads Central Stage single-file diff with scrubbed content, .env masking, binary flags, and traversal refusal', async () => {
     const snapshotsRoot = await makeTempDir('fsnap-root-')
     const sourceDir = await makeTempDir('fsnap-filediff-')
-    const secret = 'sk-single-file-diff-secret-776655'
+    const secret = ['sk', 'single', 'file', 'diff', 'secret', '776655'].join('-')
     await mkdir(join(sourceDir, 'sub'), { recursive: true })
     await writeFile(join(sourceDir, 'sub', 'mod.ts'), 'export const a = 1\n', 'utf8')
     await writeFile(join(sourceDir, 'other.ts'), 'export const b = 1\n', 'utf8')

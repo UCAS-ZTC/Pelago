@@ -1,0 +1,94 @@
+// Individual `{{input.*}}` runtime field control for PelagoPipelineRunInputDialog.
+import { FolderOpen } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { useTranslate } from '@/i18n/use-translate'
+import type { PelagoPipelineInputVarSpec } from '../../../../shared/ztc-bots/pelago-pipeline-input-vars'
+
+export function PelagoPipelineRunInputField({
+  spec,
+  value,
+  disabled,
+  canBrowseLocal,
+  onChange,
+  onBrowse
+}: {
+  spec: PelagoPipelineInputVarSpec
+  value: string
+  disabled: boolean
+  canBrowseLocal: boolean
+  onChange: (value: string) => void
+  onBrowse: (key: string) => void
+}): React.JSX.Element {
+  const t = useTranslate()
+
+  return (
+    <div className="flex shrink-0 flex-col gap-1">
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-mono text-2xs font-medium text-foreground">
+          {`{{input.${spec.key}}}`}
+        </span>
+        <Badge variant="outline">
+          <span>
+            {spec.kind === 'filePath'
+              ? t('pelago.pipelines.inputKindFile', 'File path')
+              : spec.kind === 'multiline'
+                ? t('pelago.pipelines.inputKindText', 'Multiline')
+                : t('pelago.pipelines.inputKindValue', 'Value')}
+          </span>
+        </Badge>
+      </div>
+      {spec.kind === 'multiline' ? (
+        <Textarea
+          rows={3}
+          disabled={disabled}
+          value={value}
+          placeholder={t('pelago.pipelines.inputValuePlaceholder', 'Enter value for {{key}}...', {
+            key: spec.key
+          })}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      ) : spec.kind === 'filePath' ? (
+        <div className="flex items-center gap-1.5">
+          <Input
+            variant="code"
+            density="compact"
+            disabled={disabled}
+            className="min-w-0 flex-1"
+            value={value}
+            placeholder={t(
+              'pelago.pipelines.inputFilePlaceholder',
+              'Select or enter workspace / document file path...'
+            )}
+            onChange={(e) => onChange(e.target.value)}
+          />
+          {canBrowseLocal ? (
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              className="shrink-0"
+              disabled={disabled}
+              onClick={() => onBrowse(spec.key)}
+            >
+              <FolderOpen className="size-3" aria-hidden />
+              {t('pelago.pipelines.browseFile', 'Browse')}
+            </Button>
+          ) : null}
+        </div>
+      ) : (
+        <Input
+          density="compact"
+          disabled={disabled}
+          value={value}
+          placeholder={t('pelago.pipelines.inputValuePlaceholder', 'Enter value for {{key}}...', {
+            key: spec.key
+          })}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      )}
+    </div>
+  )
+}

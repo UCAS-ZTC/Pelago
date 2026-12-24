@@ -8,17 +8,30 @@ import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-acc
 import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
 import type { RegisteredReadableWorkspace } from '../bots/pelago-registered-workspaces'
 import type { VaultProxyCallerScope } from '../bots/pelago-vault/pelago-credential-vault-store'
-import type { ModelFabricIrPart } from '../model-fabric/model-fabric-ir-types'
+import { untrustedContent } from '../../shared/quoted-text-fence'
+import type {
+  ModelFabricIrImagePart,
+  ModelFabricIrPart
+} from '../model-fabric/model-fabric-ir-types'
 import type { ModelFabricRuntimeService } from '../model-fabric/model-fabric-runtime-service'
 import type { PelagoDirectCollabServices } from './pelago-direct-collab-types'
 import type { PelagoDirectCompactToolController } from './pelago-direct-compact-tools'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
+import {
+  boundUtf8HeadTail,
+  buildDirectLlmToolText,
+  DIRECT_LLM_RESULT_BYTES,
+  scrubDirectToolText
+} from './pelago-direct-output-sanitizer'
 import type {
   DirectReadSandboxOptions,
   DirectWriteSandboxOptions
 } from './pelago-direct-path-sandbox'
 import type { PelagoDirectPromptRegistry } from './pelago-direct-prompt-registry'
-import type { PelagoDirectEventSink } from './pelago-direct-stream-iteration'
+import type {
+  PelagoDirectEventSink,
+  PendingDirectToolCall
+} from './pelago-direct-stream-iteration'
 import type {
   PelagoDirectInteractionMode,
   PelagoDirectPermissionMode
@@ -123,5 +136,55 @@ export async function resolveAuthorizedSharedDeliverableFlags(
     isAuthorizedSharedDeliverableMutation,
     isAuthorizedSharedDeliverableWrite:
       toolName !== 'delete_file' && isAuthorizedSharedDeliverableMutation
+  }
+}
+
+export function makeDirectToolResult(
+  call: PendingDirectToolCall,
+  text: string,
+  isError: boolean,
+  secrets: readonly string[],
+  images?: readonly ModelFabricIrImagePart[],
+  maxBytes?: number
+): DirectToolDispatchOutcome {
+  return {
+    kind: 'result',
+    part: {
+      kind: 'tool_result',
+      callId: call.callId,
+      name: call.name,
+      callKind: 'function',
+      text: buildDirectLlmToolText(text, secrets, maxBytes),
+      isError,
+      ...(images?.length ? { images: [...images] } : {})
+    }
+  }
+}
+
+export function makeFencedUntrustedToolResult(
+  call: PendingDirectToolCall,
+  untrustedSourceLabel: string,
+  rawText: string,
+  isError: boolean,
+  secrets: readonly string[],
+  maxToolResultBytes?: number,
+  images?: readonly ModelFabricIrImagePart[]
+): DirectToolDispatchOutcome {
+  // Scrub, collapse pathological `>` runs, and cap BEFORE wrapping so post-wrap clamping never breaks the fence.
+  const scrubbed = scrubDirectToolText(rawText, secrets).replace(/>{32,}/g, '>>>')
+  const resultCap = maxToolResultBytes ?? DIRECT_LLM_RESULT_BYTES
+  const preCapped = boundUtf8HeadTail(scrubbed, Math.max(1_536, resultCap - 768)).text
+  const fenced = untrustedContent(untrustedSourceLabel, preCapped)
+  return {
+    kind: 'result',
+    part: {
+      kind: 'tool_result',
+      callId: call.callId,
+      name: call.name,
+      callKind: 'function',
+      text: fenced,
+      isError,
+      ...(images?.length ? { images: [...images] } : {})
+    }
   }
 }

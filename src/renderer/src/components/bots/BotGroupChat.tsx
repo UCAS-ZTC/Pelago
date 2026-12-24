@@ -13,11 +13,9 @@ import { botGroupRoomLabel } from '@/lib/bot-group-room-label'
 import { useBotGroupTranscript } from './use-bot-group-transcript'
 import { useBotGroupRoomRead } from './use-bot-group-room-read'
 import {
-  botGroupOwnerMessageBlocks,
   botGroupRoom,
   findBotGroupRoom,
-  type BotGroupMessage,
-  type BotGroupTurn as Turn
+  type BotGroupMessage
 } from '../../../../shared/bots/bot-group'
 import { NativeChatComposer } from '../native-chat/composer/NativeChatComposer'
 import { NativeChatPaneFileDropSurface } from '../native-chat/attachments/intake/NativeChatPaneFileDropSurface'
@@ -38,7 +36,11 @@ import { BotGroupSessionReader, type BotGroupSession } from './BotGroupSessionRe
 import { BotGroupTurn } from './BotGroupTurn'
 import { BotGroupRemoteAsk } from './BotGroupRemoteAsk'
 import { BotGroupTranscriptRows, useBotGroupTranscriptRows } from './bot-group-transcript-rows'
-import type { NativeChatMessage } from '../../../../shared/native-chat/native-chat-types'
+import {
+  buildBotGroupOwnerRows,
+  countBotGroupTranscriptItems,
+  deriveBotGroupSessionReaders
+} from './bot-group-chat-derived'
 import { BotGroupApprovalDock } from './BotGroupApprovalDock'
 import {
   readNativeChatDraftCache,
@@ -120,37 +122,10 @@ export function BotGroupChat({
   useBotGroupRoomRead(group?.folderWorkspaceId, isVisible)
   const loaded = data?.messages ?? EMPTY_MESSAGES
   const messages = useMemo(() => botGroupRoomOrder(loaded), [loaded])
-  const readers = useMemo(() => {
-    if (!group) {
-      return []
-    }
-    const bySession = new Map<
-      string,
-      Pick<Turn, 'sessionId' | 'agent'> & { operationIds: string[] }
-    >()
-    for (const member of group.members) {
-      const bot = bots.find((bot) => bot.id === member.botId && bot.hostId === group.hostId)
-      if (bot) {
-        bySession.set(member.sessionId, {
-          sessionId: member.sessionId,
-          agent: bot.agent,
-          operationIds: []
-        })
-      }
-    }
-    for (const message of messages) {
-      for (const turn of message.turns) {
-        if (!turn.revoked && !turn.frozenItems && turn.error === undefined) {
-          bySession.set(turn.sessionId, {
-            sessionId: turn.sessionId,
-            agent: turn.agent,
-            operationIds: [...(bySession.get(turn.sessionId)?.operationIds ?? []), turn.operationId]
-          })
-        }
-      }
-    }
-    return [...bySession.values()]
-  }, [group, bots, messages])
+  const readers = useMemo(
+    () => deriveBotGroupSessionReaders(group, bots, messages),
+    [group, bots, messages]
+  )
   const { room, mentionNames, recipientId } = useBotGroupComposerRoom(
     `bot-group:${roomId}`,
     group,
@@ -163,41 +138,12 @@ export function BotGroupChat({
   const working =
     group?.members.some((member) => sessions.get(member.sessionId)?.isWorking) ?? false
   const [rows] = useState(() => new BotGroupTranscriptRows())
-  const ownerRows = useMemo(
-    () =>
-      new Map(
-        messages.flatMap((message): [string, NativeChatMessage][] =>
-          message.author.kind === 'owner'
-            ? [
-                [
-                  message.id,
-                  {
-                    id: message.id,
-                    role: 'user',
-                    blocks: botGroupOwnerMessageBlocks(message),
-                    timestamp: message.createdAt,
-                    source: 'transcript',
-                    ...(message.automationRun ? { automationRun: message.automationRun } : {})
-                  }
-                ]
-              ]
-            : []
-        )
-      ),
-    [messages]
-  )
+  const ownerRows = useMemo(() => buildBotGroupOwnerRows(messages), [messages])
   const ownerRowList = useMemo(() => [...ownerRows.values()], [ownerRows])
   useBotGroupTranscriptRows(rows, 'room', ownerRowList)
   const follow = useBotTranscriptFollow({
     messageCopyText: rows.messageCopyText,
-    itemCount: messages.reduce(
-      (count, message) =>
-        count +
-        1 +
-        message.turns.length +
-        (message.remoteAsks?.filter((ask) => ask.reply).length ?? 0),
-      0
-    ),
+    itemCount: countBotGroupTranscriptItems(messages),
     isWorking: working,
     isVisible
   })

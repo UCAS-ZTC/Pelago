@@ -1,0 +1,169 @@
+// Per-iteration live compaction and SSE stream error recovery helpers for the Pelago Direct turn loop.
+import type { AgentSessionFailureFact } from '../../shared/agent-session/failures/agent-session-failure'
+import type { ModelFabricSelectionRef } from '../../shared/model-fabric/model-fabric-identifiers'
+import type {
+  ModelFabricIrMessage,
+  ModelFabricIrTool
+} from '../model-fabric/model-fabric-ir-types'
+import { computeDirectContextBudget, type DirectContextBudget } from './pelago-direct-context-budget'
+import {
+  compactLiveTurnMessages,
+  DEFAULT_COMPACTION_DIGEST_MAX_BYTES
+} from './pelago-direct-context-compaction'
+import {
+  isContextWindowOverflowError,
+  isUnsupportedToolsError,
+  rememberModelToolsUnsupported
+} from './pelago-direct-error-recovery'
+import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
+import type { DirectStreamIterationResult } from './pelago-direct-stream-iteration'
+import { capRecentToolResultImages } from './pelago-direct-turn-images'
+import type { PelagoDirectTurnParams } from './pelago-direct-turn-loop-helpers'
+import {
+  applyEmergencyOverflowCompaction,
+  buildContextFullFailureFact,
+  CONTEXT_FULL_GUIDANCE_MESSAGE
+} from './pelago-direct-turn-recovery'
+
+export function applyDirectIterationCompaction(args: {
+  params: PelagoDirectTurnParams
+  messages: ModelFabricIrMessage[]
+  iteration: number
+  activeWindowTokens: number
+  iterSystem: readonly string[]
+  iterTools: readonly ModelFabricIrTool[]
+  pinnedCurrentTurnIndex: number
+  emittedLiveCompaction: boolean
+}): {
+  iterBudget: DirectContextBudget
+  pinnedCurrentTurnIndex: number
+  emittedLiveCompaction: boolean
+} {
+  if (args.iteration > 1) {
+    capRecentToolResultImages(args.messages)
+  }
+  const iterBudget = computeDirectContextBudget({
+    contextWindowTokens: args.activeWindowTokens,
+    systemPrompts: args.iterSystem,
+    tools: args.iterTools
+  })
+  const liveCompactionOpts =
+    args.params.maxContextBytes !== undefined
+      ? {
+          maxBytes: args.params.maxContextBytes,
+          digestMaxBytes: DEFAULT_COMPACTION_DIGEST_MAX_BYTES,
+          pinnedCurrentTurnIndex: args.pinnedCurrentTurnIndex
+        }
+      : {
+          maxTokens: iterBudget.liveTurnTokenBudget,
+          maxBytes: iterBudget.liveTurnMaxBytes,
+          digestMaxBytes: iterBudget.digestMaxBytes,
+          pinnedCurrentTurnIndex: args.pinnedCurrentTurnIndex
+        }
+  const compacted = compactLiveTurnMessages(args.messages, liveCompactionOpts)
+  let pinnedCurrentTurnIndex = args.pinnedCurrentTurnIndex
+  let emittedLiveCompaction = args.emittedLiveCompaction
+  if (compacted.compactedMessages > 0 || compacted.trimmedToolResults > 0) {
+    args.messages.splice(0, args.messages.length, ...compacted.messages)
+    pinnedCurrentTurnIndex = compacted.pinnedCurrentTurnIndex
+    const skipDuplicateIter1Divider =
+      args.iteration === 1 && args.params.replayCompactedNoticeEmitted === true
+    if (
+      compacted.compactedMessages > 0 &&
+      !emittedLiveCompaction &&
+      !skipDuplicateIter1Divider
+    ) {
+      emittedLiveCompaction = true
+      args.params.emitNotice?.(
+        `Compacted ${compacted.compactedMessages} earlier message(s) in-turn to stay within context limits.`,
+        'compaction'
+      )
+    }
+  }
+  return { iterBudget, pinnedCurrentTurnIndex, emittedLiveCompaction }
+}
+
+export function handleDirectSseStreamError(args: {
+  params: PelagoDirectTurnParams
+  iterOut: DirectStreamIterationResult
+  activeSelection: ModelFabricSelectionRef
+  messages: ModelFabricIrMessage[]
+  toolsDisabled: boolean
+  activeToolsCount: number
+  iteration: number
+  maxIterations: number
+  pinnedCurrentTurnIndex: number
+  activeWindowTokens: number
+  sseOverflowRetries: number
+  iterBudget: DirectContextBudget
+  secrets: readonly string[]
+}):
+  | {
+      action: 'retry'
+      toolsDisabled: boolean
+      pinnedCurrentTurnIndex: number
+      activeWindowTokens: number
+      sseOverflowRetries: number
+    }
+  | { action: 'fail'; errorMessage: string; failure?: AgentSessionFailureFact } {
+  const sseErr = {
+    message: `${args.iterOut.streamErrorCode ?? ''} ${args.iterOut.streamError ?? ''}`.trim()
+  }
+  const nothingStreamed =
+    !args.iterOut.text && !args.iterOut.thinking && args.iterOut.toolCalls.length === 0
+  if (
+    !args.toolsDisabled &&
+    args.activeToolsCount > 0 &&
+    nothingStreamed &&
+    args.iteration < args.maxIterations &&
+    isUnsupportedToolsError(sseErr)
+  ) {
+    rememberModelToolsUnsupported(args.activeSelection.providerId, args.activeSelection.modelId)
+    args.params.emitNotice?.(
+      `Model "${args.activeSelection.modelId}" does not support native tool calling. Automatically switched to plain-chat mode; select a tool-capable model in Model Routing Center when you need file, web, or collaboration tools.`
+    )
+    return {
+      action: 'retry',
+      toolsDisabled: true,
+      pinnedCurrentTurnIndex: args.pinnedCurrentTurnIndex,
+      activeWindowTokens: args.activeWindowTokens,
+      sseOverflowRetries: args.sseOverflowRetries
+    }
+  }
+  if (isContextWindowOverflowError(sseErr)) {
+    if (nothingStreamed && args.sseOverflowRetries < 2 && args.iteration < args.maxIterations) {
+      const nextRetries = args.sseOverflowRetries + 1
+      const step = applyEmergencyOverflowCompaction({
+        messages: args.messages,
+        pinnedCurrentTurnIndex: args.pinnedCurrentTurnIndex,
+        liveTurnTokenBudget: args.iterBudget.liveTurnTokenBudget,
+        digestMaxBytes: args.iterBudget.digestMaxBytes,
+        retryIndex: nextRetries,
+        emitNotice: args.params.emitNotice
+      })
+      if (step.progressed) {
+        const nextWindow = Math.max(
+          2_048,
+          Math.floor(args.activeWindowTokens * (nextRetries <= 1 ? 0.7 : 0.5))
+        )
+        args.params.onEffectiveWindowNarrowed?.(nextWindow)
+        return {
+          action: 'retry',
+          toolsDisabled: args.toolsDisabled,
+          pinnedCurrentTurnIndex: step.pinnedCurrentTurnIndex,
+          activeWindowTokens: nextWindow,
+          sseOverflowRetries: nextRetries
+        }
+      }
+    }
+    return {
+      action: 'fail',
+      errorMessage: CONTEXT_FULL_GUIDANCE_MESSAGE,
+      failure: buildContextFullFailureFact()
+    }
+  }
+  return {
+    action: 'fail',
+    errorMessage: scrubDirectToolText(args.iterOut.streamError ?? '', args.secrets)
+  }
+}

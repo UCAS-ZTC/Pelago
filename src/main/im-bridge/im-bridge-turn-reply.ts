@@ -21,7 +21,6 @@ import {
 } from '../external-conversations/external-conversation-turn-opener'
 import type { JournalItemFilter } from '../native-chat/agent-session-journal/journal-reads'
 import type { JournalItemLinkageVisitor } from '../native-chat/agent-session-journal/journal-store-contracts'
-import { scrubDirectToolText } from '../pelago-direct/pelago-direct-output-sanitizer'
 import {
   sendAgentTurn,
   type StructuredAgentTurnHost,
@@ -147,8 +146,8 @@ export async function readCompletedImTurnSnapshot(
       const reply = structuredAgentSessionTurnReply(items, turnRow.itemId)
       let rawReply = (reply.botProse || reply.prose).trim()
       if (!reply.botProse.trim() && turnRow.body.outcome && turnRow.body.outcome !== 'success') {
-        const errStatus = [...items]
-          .reverse()
+        const errStatus = items
+          .toReversed()
           .find(
             (item) =>
               item.turnScope?.kind === 'turn' &&
@@ -223,104 +222,11 @@ export function sendVerifiedOwnerConnectorTurn(input: {
   })
 }
 
-export type PendingImDelivery = {
-  id: string
-  messageRef: string
-  channel: ImBridgeChannelId
-  dmChatId: string
-  replyToMessageId?: string
-  botId: string
-  botName: string
-  createdAt: number
-  lastProgressAt?: number
-  progressCount?: number
-}
-
-export const PENDING_TURN_TTL_MS = 24 * 60 * 60_000
-
-export function prunePendingImDeliveries(
-  map: Map<string, PendingImDelivery[]>,
-  sessionId: string,
-  now = Date.now()
-): PendingImDelivery[] {
-  const list = (map.get(sessionId) ?? []).filter((e) => now - e.createdAt < PENDING_TURN_TTL_MS)
-  if (list.length === 0) { map.delete(sessionId) } else { map.set(sessionId, list) }
-  return list
-}
-
-export function removePendingImDelivery(
-  map: Map<string, PendingImDelivery[]>,
-  sessionId: string,
-  deliveryId: string
-): void {
-  const queue = map.get(sessionId)
-  if (!queue) { return }
-  const next = queue.filter((e) => e.id !== deliveryId)
-  if (next.length === 0) { map.delete(sessionId) } else { map.set(sessionId, next) }
-}
-
-export type ImReplyDeliverFn = (input: {
-  channel: ImBridgeChannelId
-  dmChatId: string
-  replyToMessageId?: string
-  botName: string
-  text: string
-  failed?: boolean
-  plainTextFallback?: boolean
-}) => Promise<void>
-
-/** Delivers completed turn replies and sends a scrubbed plain-text fallback when primary delivery rejects. */
-export async function deliverCompletedImReplies(args: {
-  entries: readonly PendingImDelivery[]
-  safeReply: string
-  failed: boolean
-  secrets: readonly string[]
-  deliverReply: ImReplyDeliverFn
-}): Promise<{ deliveredIds: string[]; failedIds: string[] }> {
-  const outcomes = await Promise.allSettled(
-    args.entries.map((entry) =>
-      args.deliverReply({
-        channel: entry.channel,
-        dmChatId: entry.dmChatId,
-        replyToMessageId: entry.replyToMessageId,
-        botName: entry.botName,
-        text: args.safeReply,
-        failed: args.failed
-      })
-    )
-  )
-  const deliveredIds: string[] = []
-  const failedIds: string[] = []
-  for (let i = 0; i < outcomes.length; i += 1) {
-    const outcome = outcomes[i]!
-    const entry = args.entries[i]!
-    if (outcome.status === 'fulfilled') {
-      deliveredIds.push(entry.id)
-      continue
-    }
-    const rawReason =
-      outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason)
-    const safeReason = scrubDirectToolText(rawReason, args.secrets).slice(0, 200)
-    console.warn(
-      `[im-bridge] turn reply delivery failed (${entry.channel}/${entry.botName}): ${safeReason}`
-    )
-    const fallbackOk = await args
-      .deliverReply({
-        channel: entry.channel,
-        dmChatId: entry.dmChatId,
-        replyToMessageId: entry.replyToMessageId,
-        botName: entry.botName,
-        text: `[Pelago] Failed to deliver reply from ${entry.botName} (${safeReason || 'transport error'}). Open Pelago Desktop to view the full output.`,
-        failed: true,
-        plainTextFallback: true
-      })
-      .then(() => true)
-      .catch(() => false)
-    if (fallbackOk) {
-      deliveredIds.push(entry.id)
-    } else {
-      failedIds.push(entry.id)
-    }
-  }
-  return { deliveredIds, failedIds }
-}
+export {
+  deliverCompletedImReplies,
+  PENDING_TURN_TTL_MS,
+  prunePendingImDeliveries,
+  removePendingImDelivery,
+  type ImReplyDeliverFn,
+  type PendingImDelivery
+} from './im-bridge-turn-delivery'

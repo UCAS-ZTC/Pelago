@@ -55,16 +55,8 @@ export async function streamDirectIteration(params: {
   const { agent, sessionId, turnScope, sink, signal, stream, iteration } = params
   const seenCallIds = params.seenCallIds ?? new Set<string>()
   const modelLabel = `${stream.providerId}/${stream.modelId}`
-  const msgIdentity = buildDirectJournalIdentity(
-    agent,
-    sessionId,
-    `pd-msg:${randomUUID()}:${iteration}`
-  )
-  const thinkIdentity = buildDirectJournalIdentity(
-    agent,
-    sessionId,
-    `pd-think:${randomUUID()}:${iteration}`
-  )
+  const msgIdentity = buildDirectJournalIdentity(agent, sessionId, `pd-msg:${randomUUID()}:${iteration}`)
+  const thinkIdentity = buildDirectJournalIdentity(agent, sessionId, `pd-think:${randomUUID()}:${iteration}`)
   let text = ''
   let thinking = ''
   let streamError: string | undefined
@@ -81,6 +73,22 @@ export async function streamDirectIteration(params: {
   const thinkingParts: Extract<ModelFabricIrPart, { kind: 'thinking' }>[] = []
   const textParts: Extract<ModelFabricIrPart, { kind: 'text' }>[] = []
 
+  const makeMsgBody = (value: string, state: 'running' | 'completed', completedAt?: number) => ({
+    kind: 'message' as const,
+    role: 'assistant' as const,
+    blocks: [{ type: 'text' as const, text: value }],
+    model: modelLabel,
+    state,
+    ...(completedAt !== undefined ? { completedAt } : {})
+  })
+  const makeThinkBody = (value: string, state: 'running' | 'completed', completedAt?: number) => ({
+    kind: 'message' as const,
+    role: 'reasoning' as const,
+    blocks: [{ type: 'text' as const, text: value }],
+    state,
+    ...(completedAt !== undefined ? { completedAt } : {})
+  })
+
   const liveRows = new StructuredAgentSessionLiveTextRows(
     sink,
     (key, maxLen) => {
@@ -89,20 +97,9 @@ export async function streamDirectIteration(params: {
     },
     (key, value) =>
       key === 'msg'
-        ? {
-            kind: 'message',
-            role: 'assistant',
-            blocks: [{ type: 'text', text: value }],
-            model: modelLabel,
-            state: 'running'
-          }
+        ? makeMsgBody(value, 'running')
         : key === 'think'
-          ? {
-              kind: 'message',
-              role: 'reasoning',
-              blocks: [{ type: 'text', text: value }],
-              state: 'running'
-            }
+          ? makeThinkBody(value, 'running')
           : null
   )
 
@@ -155,18 +152,7 @@ export async function streamDirectIteration(params: {
           }
           if (!msgSeeded) {
             msgSeeded = true
-            sink.appendItem(
-              msgIdentity,
-              {
-                kind: 'message',
-                role: 'assistant',
-                blocks: [{ type: 'text', text }],
-                model: modelLabel,
-                state: 'running'
-              },
-              { turnScope },
-              liveRows.committed('msg')
-            )
+            sink.appendItem(msgIdentity, makeMsgBody(text, 'running'), { turnScope }, liveRows.committed('msg'))
             sink.publish()
             lastPublishAt = Date.now()
           } else {
@@ -182,17 +168,7 @@ export async function streamDirectIteration(params: {
           }
           if (!thinkSeeded) {
             thinkSeeded = true
-            sink.appendItem(
-              thinkIdentity,
-              {
-                kind: 'message',
-                role: 'reasoning',
-                blocks: [{ type: 'text', text: thinking }],
-                state: 'running'
-              },
-              { turnScope },
-              liveRows.committed('think')
-            )
+            sink.appendItem(thinkIdentity, makeThinkBody(thinking, 'running'), { turnScope }, liveRows.committed('think'))
             sink.publish()
             lastPublishAt = Date.now()
           } else {
@@ -259,34 +235,13 @@ export async function streamDirectIteration(params: {
     }
     const now = Date.now()
     if (thinkSeeded) {
-      sink.appendItem(
-        thinkIdentity,
-        {
-          kind: 'message',
-          role: 'reasoning',
-          blocks: [{ type: 'text', text: thinking }],
-          state: 'completed',
-          completedAt: now
-        },
-        { turnScope }
-      )
+      sink.appendItem(thinkIdentity, makeThinkBody(thinking, 'completed', now), { turnScope })
     }
     if (msgSeeded || (text.length > 0 && !streamError)) {
       const finalText = streamError
         ? `${text.trimEnd()}\n\n[Stream interrupted before completion]`
         : text
-      sink.appendItem(
-        msgIdentity,
-        {
-          kind: 'message',
-          role: 'assistant',
-          blocks: [{ type: 'text', text: finalText }],
-          model: modelLabel,
-          state: 'completed',
-          completedAt: now
-        },
-        { turnScope }
-      )
+      sink.appendItem(msgIdentity, makeMsgBody(finalText, 'completed', now), { turnScope })
     }
     liveRows.dispose()
     if (thinkSeeded || msgSeeded || text.length > 0) {

@@ -1,0 +1,107 @@
+// Subsystem assembly helper for ImBridgeRuntimeService.
+import type { OrcaRuntimeService } from '../runtime/orca-runtime'
+import type { ImBridgeApprovalSync } from './im-bridge-approval-sync'
+import type { ImBridgeBriefingScheduler } from './im-bridge-briefing-scheduler'
+import type { ImBridgeChannelTransports } from './im-bridge-channel-transports'
+import type { ImBridgeChatRouter } from './im-bridge-chat-router'
+import type { ImBridgeCommandRouter } from './im-bridge-command-router'
+import type { ImBridgeConfigStore } from './im-bridge-config-store'
+import { ImBridgeEventPush } from './im-bridge-event-push'
+import { collectMergedImSecrets } from './im-bridge-owner-dispatch'
+import type { ImBridgePairingStore } from './im-bridge-pairing-store'
+import {
+  createRuntimeImBridgeApprovalSync,
+  createRuntimeImBridgeBriefingScheduler,
+  createRuntimeImBridgeChatRouter,
+  createRuntimeImBridgeCommandRouter,
+  createRuntimeImBridgeTransports,
+  resolveRuntimeDigestLocale
+} from './im-bridge-runtime-wiring'
+import type { ImBridgeDbRemote } from './im-bridge-sqlite-ops'
+
+export type ImBridgeSubsystems = {
+  transports: ImBridgeChannelTransports
+  approvalSync: ImBridgeApprovalSync
+  chatRouter: ImBridgeChatRouter
+  commandRouter: ImBridgeCommandRouter
+  eventPush: ImBridgeEventPush
+  briefingScheduler: ImBridgeBriefingScheduler
+}
+
+export function createImBridgeSubsystems(args: {
+  runtime: () => OrcaRuntimeService
+  configStore: ImBridgeConfigStore
+  pairing: ImBridgePairingStore
+  isDisposed: () => boolean
+  notifyChanged: () => void
+  persistState: boolean
+  db?: ImBridgeDbRemote
+}): ImBridgeSubsystems {
+  const collectSecrets = () => collectMergedImSecrets(args.configStore)
+  let commandRouter: ImBridgeCommandRouter | undefined
+  let chatRouter: ImBridgeChatRouter | undefined
+  let approvalSync: ImBridgeApprovalSync | undefined
+  let briefingScheduler: ImBridgeBriefingScheduler | undefined
+
+  const transports = createRuntimeImBridgeTransports({
+    configStore: args.configStore,
+    getCommandRouter: () => commandRouter!,
+    getChatRouter: () => chatRouter!,
+    getApprovalSync: () => approvalSync!,
+    getBriefingScheduler: () => briefingScheduler!,
+    getLocale: () => resolveRuntimeDigestLocale(args.runtime()),
+    isDisposed: args.isDisposed,
+    notifyChanged: args.notifyChanged,
+    persistState: args.persistState,
+    db: args.db
+  })
+
+  approvalSync = createRuntimeImBridgeApprovalSync({
+    runtime: args.runtime,
+    configStore: args.configStore,
+    transports,
+    collectSecrets,
+    persistState: args.persistState,
+    db: args.db,
+    onPendingChanged: args.notifyChanged
+  })
+
+  chatRouter = createRuntimeImBridgeChatRouter({
+    runtime: args.runtime,
+    transports,
+    collectSecrets,
+    db: args.db,
+    isSessionAwaitingPrompt: (sid) => approvalSync!.isSessionAwaitingPrompt(sid),
+    onPendingChanged: args.notifyChanged
+  })
+
+  commandRouter = createRuntimeImBridgeCommandRouter({
+    runtime: args.runtime,
+    configStore: args.configStore,
+    pairing: args.pairing,
+    approvalSync,
+    transports,
+    notifyChanged: args.notifyChanged,
+    collectSecrets
+  })
+
+  const eventPush = new ImBridgeEventPush({
+    onEventEmitted: (listener) => args.runtime().ztcEvents.engine.onEventEmitted(listener),
+    readConfig: async () => (await args.configStore.readConfig()).config,
+    deliverNotice: async (input) => {
+      await transports.deliverNotice(input)
+    },
+    collectSecrets
+  })
+
+  briefingScheduler = createRuntimeImBridgeBriefingScheduler({
+    runtime: args.runtime,
+    configStore: args.configStore,
+    transports,
+    collectSecrets,
+    persistState: args.persistState,
+    db: args.db
+  })
+
+  return { transports, approvalSync, chatRouter, commandRouter, eventPush, briefingScheduler }
+}

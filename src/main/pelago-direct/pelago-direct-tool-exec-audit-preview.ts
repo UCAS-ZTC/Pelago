@@ -1,0 +1,94 @@
+// Target file resolution and pre-approval diff preview helpers for Pelago Direct execution auditing.
+import { buildBoundedDirectDiff, readDirectPriorForWrite } from './pelago-direct-file-io'
+import {
+  PathSandboxError,
+  resolveSandboxedDeletePath,
+  resolveSandboxedWritePath
+} from './pelago-direct-path-sandbox'
+import type { DirectToolDispatchContext } from './pelago-direct-tool-dispatch-helpers'
+
+export function readDirectArgStr(args: Record<string, unknown>, key: string): string {
+  const v = args[key]
+  return typeof v === 'string' ? v.trim() : ''
+}
+
+export function isCompanyBotContext(ctx: DirectToolDispatchContext): boolean {
+  return (
+    ctx.isBotHomeSession === true ||
+    ctx.isStructuredWorkerSession === true ||
+    Boolean(ctx.botId || ctx.initialBotId)
+  )
+}
+
+export async function resolveFileTargetForAudit(
+  toolName: string,
+  args: Record<string, unknown>,
+  ctx: DirectToolDispatchContext
+): Promise<
+  | { ok: true; absPath: string; displayPath: string }
+  | { ok: false; sandboxError?: string }
+> {
+  const rawPath = readDirectArgStr(args, 'path')
+  if (!rawPath) {
+    return { ok: false }
+  }
+  const writeOpts = ctx.writableAllowedDirs?.length
+    ? { writableAllowedDirs: ctx.writableAllowedDirs }
+    : undefined
+  try {
+    const resolved =
+      toolName === 'delete_file'
+        ? await resolveSandboxedDeletePath(ctx.launchDirectory, rawPath, writeOpts)
+        : await resolveSandboxedWritePath(ctx.launchDirectory, rawPath, writeOpts)
+    return { ok: true, absPath: resolved.targetPath, displayPath: resolved.displayPath }
+  } catch (err) {
+    if (err instanceof PathSandboxError) {
+      return { ok: false, sandboxError: err.message }
+    }
+    return { ok: false }
+  }
+}
+
+export async function buildPreApprovalFileDiffPreview(
+  toolName: string,
+  args: Record<string, unknown>,
+  absPath: string,
+  displayPath: string
+): Promise<string | undefined> {
+  try {
+    if (toolName === 'write_file' && typeof args.content === 'string') {
+      const prior = await readDirectPriorForWrite(absPath, displayPath)
+      if (prior.status === 'opaque') {
+        return undefined
+      }
+      return buildBoundedDirectDiff(
+        displayPath,
+        prior.status === 'missing' ? '/dev/null' : `a/${displayPath}`,
+        prior.status === 'text' ? prior.text : '',
+        args.content
+      )?.patch
+    }
+    if (
+      toolName === 'edit_file' &&
+      typeof args.old_text === 'string' &&
+      typeof args.new_text === 'string' &&
+      args.old_text.length > 0
+    ) {
+      const prior = await readDirectPriorForWrite(absPath, displayPath)
+      if (prior.status !== 'text') {
+        return undefined
+      }
+      const next =
+        args.replace_all === true
+          ? prior.text.split(args.old_text).join(args.new_text)
+          : prior.text.replace(args.old_text, args.new_text)
+      if (next === prior.text) {
+        return undefined
+      }
+      return buildBoundedDirectDiff(displayPath, `a/${displayPath}`, prior.text, next)?.patch
+    }
+  } catch {
+    return undefined
+  }
+  return undefined
+}

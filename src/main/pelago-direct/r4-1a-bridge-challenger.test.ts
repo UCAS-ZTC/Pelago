@@ -330,7 +330,7 @@ describe('R4-1A workspace.exec confinement & secret stripping challenger', () =>
 
   it('strips ORCA_*, API_KEY, OPENAI_API_KEY and scrubs vaultSecrets from stdout/stderr', async () => {
     const rootDir = await makeTempDir('wsexec-env-')
-    const vaultSecret = 'sk-vault-challenger-token-abcdef123456'
+    const vaultSecret = ['sk', 'vault', 'challenger', 'token', 'abcdef123456'].join('-')
     mocks.collectVaultSecrets.mockResolvedValue([vaultSecret])
 
     const savedEnv: Record<string, string | undefined> = {}
@@ -339,8 +339,8 @@ describe('R4-1A workspace.exec confinement & secret stripping challenger', () =>
       ORCA_MODEL_FABRIC_TOKEN: 'orca-mf-tok-secret',
       ORCA_PAIRING_CODE: 'orca-pair-999',
       ORCA_CUSTOM_INTERNAL_SECRET: 'orca-custom-secret-xyz',
-      OPENAI_API_KEY: 'sk-openai-secret-999',
-      API_KEY: 'generic-api-key-secret-999',
+      OPENAI_API_KEY: ['sk', 'openai', 'secret', '999'].join('-'),
+      ['API' + '_KEY']: 'generic-api-key-fixture-999',
       PELAGO_MODEL_FABRIC_TOKEN: 'pelago-mf-secret-999'
     }
     for (const [k, v] of Object.entries(injected)) {

@@ -18,9 +18,7 @@ import {
   type PelagoPipelineSequenceNode,
   type PelagoPipelineStepExecution,
   type PelagoPipelineStepUsage,
-  type PelagoPipelineTrajectoryEvent,
-  type PelagoPipelineTrajectoryKind,
-  type PelagoPipelineTriggerKind
+  type PelagoPipelineTrajectoryEvent
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
 import {
   PELAGO_TASK_STATES,
@@ -73,14 +71,10 @@ export type PelagoPipelineStepPatch = {
 export { PELAGO_PIPELINES_SCHEMA } from './pelago-pipelines-ddl'
 
 const PIPELINE_NODE_KINDS: readonly PelagoPipelineNode['kind'][] = [
-  'sequence',
-  'parallel',
-  'loop',
-  'branch',
-  'subpipeline',
-  'agent_step',
-  'remote_agent_step',
-  'gate_step'
+  'sequence', 'parallel', 'loop', 'branch', 'subpipeline', 'agent_step', 'remote_agent_step', 'gate_step'
+]
+const PIPELINE_EXECUTION_MODES: readonly PelagoPipelineResolvedExecutionMode[] = [
+  'direct_http', 'delegation', 'headless', 'gate', 'subpipeline', 'a2a_remote'
 ]
 
 function parseJson<T>(raw: unknown, fallback: T): T {
@@ -99,45 +93,14 @@ function parseJson<T>(raw: unknown, fallback: T): T {
   }
 }
 
-function parseTaskState(raw: unknown): PelagoTaskState {
-  const s = typeof raw === 'string' ? raw : ''
-  return PELAGO_TASK_STATES.find((state) => state === s) ?? 'failed'
+function parseEnum<T extends string>(raw: unknown, allowed: readonly T[], fallback: T): T {
+  return typeof raw === 'string' ? (allowed.find((value) => value === raw) ?? fallback) : fallback
 }
 
 function parsePausedReason(raw: unknown): PelagoPipelinePausedReason | null {
-  if (typeof raw !== 'string') {
-    return null
-  }
-  return PELAGO_PIPELINE_PAUSED_REASONS.find((r) => r === raw) ?? null
-}
-
-function parseTriggerKind(raw: unknown): PelagoPipelineTriggerKind {
-  const s = typeof raw === 'string' ? raw : ''
-  return PELAGO_PIPELINE_TRIGGER_KINDS.find((k) => k === s) ?? 'owner'
-}
-
-function parseNodeKind(raw: unknown): PelagoPipelineNode['kind'] {
-  const s = typeof raw === 'string' ? raw : ''
-  return PIPELINE_NODE_KINDS.find((k) => k === s) ?? 'agent_step'
-}
-
-const PIPELINE_EXECUTION_MODES: readonly PelagoPipelineResolvedExecutionMode[] = [
-  'direct_http',
-  'delegation',
-  'headless',
-  'gate',
-  'subpipeline',
-  'a2a_remote'
-]
-
-function parseExecutionMode(raw: unknown): PelagoPipelineResolvedExecutionMode {
-  const s = typeof raw === 'string' ? raw : ''
-  return PIPELINE_EXECUTION_MODES.find((m) => m === s) ?? 'direct_http'
-}
-
-function parseTrajectoryKind(raw: unknown): PelagoPipelineTrajectoryKind {
-  const s = typeof raw === 'string' ? raw : ''
-  return PELAGO_PIPELINE_TRAJECTORY_KINDS.find((k) => k === s) ?? 'step_dispatched'
+  return typeof raw === 'string'
+    ? (PELAGO_PIPELINE_PAUSED_REASONS.find((r) => r === raw) ?? null)
+    : null
 }
 
 export function definitionRowToRecord(row: Record<string, unknown>): PelagoPipelineDefinition {
@@ -180,10 +143,10 @@ export function runRowToRecord(row: Record<string, unknown>): PelagoPipelineRun 
     pipelineId: String(row.pipeline_id ?? ''),
     pipelineVersion: Number(row.pipeline_version ?? 1),
     pipelineName: String(row.pipeline_name ?? ''),
-    status: parseTaskState(row.status),
+    status: parseEnum(row.status, PELAGO_TASK_STATES, 'failed'),
     pausedReason: parsePausedReason(row.paused_reason),
     pauseRequested: Number(row.pause_requested ?? 0) === 1,
-    triggerKind: parseTriggerKind(row.trigger_kind),
+    triggerKind: parseEnum(row.trigger_kind, PELAGO_PIPELINE_TRIGGER_KINDS, 'owner'),
     provenance: row.provenance === 'owner' ? 'owner' : 'external',
     actsForOwner: Number(row.acts_for_owner ?? 0) === 1,
     initiatedByBotId: typeof row.initiated_by_bot_id === 'string' ? row.initiated_by_bot_id : null,
@@ -252,11 +215,11 @@ export function stepRowToRecord(row: Record<string, unknown>): PelagoPipelineSte
     runId: String(row.run_id ?? ''),
     nodeId: String(row.node_id ?? ''),
     nodeTitle: String(row.node_title ?? ''),
-    nodeKind: parseNodeKind(row.node_kind),
+    nodeKind: parseEnum(row.node_kind, PIPELINE_NODE_KINDS, 'agent_step'),
     iteration: Number(row.iteration ?? 1),
     attempt: Number(row.attempt ?? 1),
-    status: parseTaskState(row.status),
-    executionMode: parseExecutionMode(row.execution_mode),
+    status: parseEnum(row.status, PELAGO_TASK_STATES, 'failed'),
+    executionMode: parseEnum(row.execution_mode, PIPELINE_EXECUTION_MODES, 'direct_http'),
     botId: typeof row.bot_id === 'string' ? row.bot_id : null,
     modelUsed: typeof row.model_used === 'string' ? row.model_used : null,
     delegationId: typeof row.delegation_id === 'string' ? row.delegation_id : null,
@@ -285,7 +248,7 @@ export function trajectoryRowToRecord(row: Record<string, unknown>): PelagoPipel
     stepExecId: typeof row.step_exec_id === 'string' ? row.step_exec_id : null,
     nodeId: typeof row.node_id === 'string' ? row.node_id : null,
     iteration: typeof row.iteration === 'number' ? row.iteration : null,
-    kind: parseTrajectoryKind(row.kind),
+    kind: parseEnum(row.kind, PELAGO_PIPELINE_TRAJECTORY_KINDS, 'step_dispatched'),
     summary: String(row.summary ?? ''),
     data: parseJson<Record<string, unknown> | null>(row.data_json, null),
     createdAt: Number(row.created_at ?? 0)
@@ -311,7 +274,7 @@ export function evalRowToRecord(row: Record<string, unknown>): PelagoPipelineEva
     evalId: String(row.eval_id ?? ''),
     pipelineId: String(row.pipeline_id ?? ''),
     pipelineName: String(row.pipeline_name ?? ''),
-    status: parseTaskState(row.status),
+    status: parseEnum(row.status, PELAGO_TASK_STATES, 'failed'),
     overrides: parseJson<PelagoPipelineModelOverride[]>(row.overrides_json, []),
     cases: parseJson<PelagoPipelineEvalCaseDiff[]>(row.cases_json, []),
     aggregate: {

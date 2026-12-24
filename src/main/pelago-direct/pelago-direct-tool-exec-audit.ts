@@ -5,19 +5,31 @@ import type {
   PelagoExecGitBeforeSnapshot
 } from '../../shared/ztc-bots/pelago-governance-contract'
 import {
+  recordA2aDelegatePostAudit,
+  type PelagoA2aAuditMeta
+} from './pelago-direct-a2a-governance'
+import {
   isSafeSingleGovernedBotCommand,
   isSafeSingleStructuredWorkerCommand
 } from './pelago-direct-bot-report-command'
-import { buildBoundedDirectDiff, readDirectPriorForWrite } from './pelago-direct-file-io'
+import {
+  recordBrowserActionPostAudit,
+  type PelagoBrowserAuditMeta
+} from './pelago-direct-browser-governance'
 import { isStrictReadOnlyShellCommand } from './pelago-direct-governance-policy'
 import { sanitizeMcpSingleLineLabel } from './pelago-direct-mcp-schema'
-import {
-  PathSandboxError,
-  resolveSandboxedDeletePath,
-  resolveSandboxedWritePath
-} from './pelago-direct-path-sandbox'
 import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
 import type { DirectToolDispatchContext } from './pelago-direct-tool-dispatch'
+import {
+  buildPreApprovalFileDiffPreview,
+  isCompanyBotContext,
+  readDirectArgStr,
+  resolveFileTargetForAudit
+} from './pelago-direct-tool-exec-audit-preview'
+import {
+  recordVaultProxyPostAudit,
+  type PelagoVaultProxyAuditMeta
+} from './pelago-direct-vault-governance'
 import {
   recordWebAccessPostAudit,
   type PelagoWebAuditMeta
@@ -27,18 +39,13 @@ import {
   diffWorkspaceFingerprints,
   type WorkspaceFingerprintSnapshot
 } from './pelago-direct-workspace-fingerprint'
-import {
-  recordA2aDelegatePostAudit,
-  type PelagoA2aAuditMeta
-} from './pelago-direct-a2a-governance'
-import {
-  recordBrowserActionPostAudit,
-  type PelagoBrowserAuditMeta
-} from './pelago-direct-browser-governance'
-import {
-  recordVaultProxyPostAudit,
-  type PelagoVaultProxyAuditMeta
-} from './pelago-direct-vault-governance'
+
+export {
+  buildPreApprovalFileDiffPreview,
+  isCompanyBotContext,
+  readDirectArgStr,
+  resolveFileTargetForAudit
+}
 
 export type PreExecutionAuditState = {
   approvedProposalId?: string
@@ -49,92 +56,6 @@ export type PreExecutionAuditState = {
   }
   gitBefore?: PelagoExecGitBeforeSnapshot | null
   workspaceBefore?: WorkspaceFingerprintSnapshot | null
-}
-
-export function readDirectArgStr(args: Record<string, unknown>, key: string): string {
-  const v = args[key]
-  return typeof v === 'string' ? v.trim() : ''
-}
-
-export function isCompanyBotContext(ctx: DirectToolDispatchContext): boolean {
-  return (
-    ctx.isBotHomeSession === true ||
-    ctx.isStructuredWorkerSession === true ||
-    Boolean(ctx.botId || ctx.initialBotId)
-  )
-}
-
-export async function resolveFileTargetForAudit(
-  toolName: string,
-  args: Record<string, unknown>,
-  ctx: DirectToolDispatchContext
-): Promise<
-  | { ok: true; absPath: string; displayPath: string }
-  | { ok: false; sandboxError?: string }
-> {
-  const rawPath = readDirectArgStr(args, 'path')
-  if (!rawPath) {
-    return { ok: false }
-  }
-  const writeOpts = ctx.writableAllowedDirs?.length
-    ? { writableAllowedDirs: ctx.writableAllowedDirs }
-    : undefined
-  try {
-    const resolved =
-      toolName === 'delete_file'
-        ? await resolveSandboxedDeletePath(ctx.launchDirectory, rawPath, writeOpts)
-        : await resolveSandboxedWritePath(ctx.launchDirectory, rawPath, writeOpts)
-    return { ok: true, absPath: resolved.targetPath, displayPath: resolved.displayPath }
-  } catch (err) {
-    if (err instanceof PathSandboxError) {
-      return { ok: false, sandboxError: err.message }
-    }
-    return { ok: false }
-  }
-}
-
-export async function buildPreApprovalFileDiffPreview(
-  toolName: string,
-  args: Record<string, unknown>,
-  absPath: string,
-  displayPath: string
-): Promise<string | undefined> {
-  try {
-    if (toolName === 'write_file' && typeof args.content === 'string') {
-      const prior = await readDirectPriorForWrite(absPath, displayPath)
-      if (prior.status === 'opaque') {
-        return undefined
-      }
-      return buildBoundedDirectDiff(
-        displayPath,
-        prior.status === 'missing' ? '/dev/null' : `a/${displayPath}`,
-        prior.status === 'text' ? prior.text : '',
-        args.content
-      )?.patch
-    }
-    if (
-      toolName === 'edit_file' &&
-      typeof args.old_text === 'string' &&
-      typeof args.new_text === 'string' &&
-      args.old_text.length > 0
-    ) {
-      const prior = await readDirectPriorForWrite(absPath, displayPath)
-      if (prior.status !== 'text') {
-        return undefined
-      }
-      const next =
-        args.replace_all === true
-          ? prior.text.split(args.old_text).join(args.new_text)
-          : prior.text.replace(args.old_text, args.new_text)
-      if (next === prior.text) {
-        return undefined
-      }
-      return buildBoundedDirectDiff(displayPath, `a/${displayPath}`, prior.text, next)?.patch
-    }
-  } catch {
-    return undefined
-  }
-  return undefined
 }
 
 /** Captures pre-mutation file snapshot or git HEAD anchor right before running a company bot tool call. */
@@ -238,13 +159,27 @@ export async function recordPostExecutionAudit(
   }
 
   const commonAudit = {
-    bridge, sessionId: ctx.sessionId, botId, toolName: call.name, args: parsedArgs,
-    approvedProposalId: pre.approvedProposalId, secrets: ctx.secrets, outcome
+    bridge,
+    sessionId: ctx.sessionId,
+    botId,
+    toolName: call.name,
+    args: parsedArgs,
+    approvedProposalId: pre.approvedProposalId,
+    secrets: ctx.secrets,
+    outcome
   }
-  if (await recordWebAccessPostAudit(commonAudit)) { return }
-  if (await recordVaultProxyPostAudit(commonAudit)) { return }
-  if (await recordBrowserActionPostAudit(commonAudit)) { return }
-  if (await recordA2aDelegatePostAudit({ ...commonAudit, a2aMeta: outcome.a2aAuditMeta })) { return }
+  if (await recordWebAccessPostAudit(commonAudit)) {
+    return
+  }
+  if (await recordVaultProxyPostAudit(commonAudit)) {
+    return
+  }
+  if (await recordBrowserActionPostAudit(commonAudit)) {
+    return
+  }
+  if (await recordA2aDelegatePostAudit({ ...commonAudit, a2aMeta: outcome.a2aAuditMeta })) {
+    return
+  }
 
   if (call.name === 'code_task_start') {
     const repo = readDirectArgStr(parsedArgs, 'repo') || 'repo'
@@ -273,11 +208,21 @@ export async function recordPostExecutionAudit(
   if (call.name === 'im_send_file') {
     const fileBase = basename(readDirectArgStr(parsedArgs, 'path')) || 'file'
     await bridge.recordIrreversibleAudit({
-      sessionId: ctx.sessionId, botId, action: 'exec.mcp_tool',
+      sessionId: ctx.sessionId,
+      botId,
+      action: 'exec.mcp_tool',
       targetId: `im_send_file:${fileBase}`.slice(0, 120),
       summary: `Sent file "${fileBase}" via IM Bridge`,
-      details: { server: 'im_bridge', tool: 'im_send_file', fileName: fileBase, channel: readDirectArgStr(parsedArgs, 'channel') || 'auto', isError: outcome.isError, ...(outcome.interrupted ? { interrupted: true } : {}) },
-      approvedProposalId: pre.approvedProposalId, extraSecrets: ctx.secrets
+      details: {
+        server: 'im_bridge',
+        tool: 'im_send_file',
+        fileName: fileBase,
+        channel: readDirectArgStr(parsedArgs, 'channel') || 'auto',
+        isError: outcome.isError,
+        ...(outcome.interrupted ? { interrupted: true } : {})
+      },
+      approvedProposalId: pre.approvedProposalId,
+      extraSecrets: ctx.secrets
     })
     return
   }
@@ -287,10 +232,19 @@ export async function recordPostExecutionAudit(
     const safeServer = sanitizeMcpSingleLineLabel(mcpMeta.serverName, 64) || 'mcp'
     const label = `${safeServer}/${mcpMeta.displayToolName}`
     await bridge.recordIrreversibleAudit({
-      sessionId: ctx.sessionId, botId, action: 'exec.mcp_tool', targetId: label,
+      sessionId: ctx.sessionId,
+      botId,
+      action: 'exec.mcp_tool',
+      targetId: label,
       summary: `Executed MCP tool ${label}`,
-      details: { server: safeServer, tool: mcpMeta.displayToolName, isError: outcome.isError, ...(outcome.interrupted ? { interrupted: true } : {}) },
-      approvedProposalId: pre.approvedProposalId, extraSecrets: ctx.secrets
+      details: {
+        server: safeServer,
+        tool: mcpMeta.displayToolName,
+        isError: outcome.isError,
+        ...(outcome.interrupted ? { interrupted: true } : {})
+      },
+      approvedProposalId: pre.approvedProposalId,
+      extraSecrets: ctx.secrets
     })
     return
   }
@@ -299,12 +253,25 @@ export async function recordPostExecutionAudit(
     const command = readDirectArgStr(parsedArgs, 'command')
     if (!outcome.isError && !outcome.interrupted && pre.gitBefore) {
       const recordedGit = await bridge.recordGitCommitAudit({
-        sessionId: ctx.sessionId, botId, before: pre.gitBefore, command,
-        approvedProposalId: pre.approvedProposalId, extraSecrets: ctx.secrets
+        sessionId: ctx.sessionId,
+        botId,
+        before: pre.gitBefore,
+        command,
+        approvedProposalId: pre.approvedProposalId,
+        extraSecrets: ctx.secrets
       })
-      if (recordedGit) { return }
+      if (recordedGit) {
+        return
+      }
     }
-    if (!command || isStrictReadOnlyShellCommand(command) || isSafeSingleGovernedBotCommand(command) || isSafeSingleStructuredWorkerCommand(command)) { return }
+    if (
+      !command ||
+      isStrictReadOnlyShellCommand(command) ||
+      isSafeSingleGovernedBotCommand(command) ||
+      isSafeSingleStructuredWorkerCommand(command)
+    ) {
+      return
+    }
     const workspaceAfter = pre.workspaceBefore
       ? await captureWorkspaceFingerprint(ctx.launchDirectory).catch(() => null)
       : null
@@ -313,14 +280,20 @@ export async function recordPostExecutionAudit(
         ? diffWorkspaceFingerprints(pre.workspaceBefore, workspaceAfter, ctx.secrets)
         : undefined
     await bridge.recordIrreversibleAudit({
-      sessionId: ctx.sessionId, botId, action: 'exec.shell',
-      targetId: command.slice(0, 120), summary: `Ran terminal command: ${command.slice(0, 96)}`,
+      sessionId: ctx.sessionId,
+      botId,
+      action: 'exec.shell',
+      targetId: command.slice(0, 120),
+      summary: `Ran terminal command: ${command.slice(0, 96)}`,
       details: {
-        command, cwd: readDirectArgStr(parsedArgs, 'cwd') || undefined, isError: outcome.isError,
+        command,
+        cwd: readDirectArgStr(parsedArgs, 'cwd') || undefined,
+        isError: outcome.isError,
         ...(outcome.interrupted ? { interrupted: true } : {}),
         ...(workspaceChanges ? { workspaceChanges } : {})
       },
-      approvedProposalId: pre.approvedProposalId, extraSecrets: ctx.secrets
+      approvedProposalId: pre.approvedProposalId,
+      extraSecrets: ctx.secrets
     })
   }
 }

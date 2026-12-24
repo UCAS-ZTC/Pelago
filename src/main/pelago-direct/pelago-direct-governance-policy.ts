@@ -6,109 +6,22 @@ import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-sc
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import { isGitCommitShellCommand } from '../bots/pelago-org/pelago-exec-git-rollback'
 import { classifyA2aDelegateGovernanceGate } from './pelago-direct-a2a-governance'
-import { classifyBrowserActionGovernanceGate } from './pelago-direct-browser-governance'
-import { classifyVaultProxyGovernanceGate } from './pelago-direct-vault-governance'
-import { classifyWebAccessGovernanceGate } from './pelago-direct-web-governance'
 import {
   isSafeIsolatedWorkerCheckCommand,
   isSafeSingleGovernedBotCommand,
   isSafeSingleStructuredWorkerCommand
 } from './pelago-direct-bot-report-command'
-import { tokenizeStrictSingleCommand } from './pelago-direct-command-tokenizer'
+import { classifyBrowserActionGovernanceGate } from './pelago-direct-browser-governance'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import { sanitizeMcpSingleLineLabel } from './pelago-direct-mcp-schema'
+import { isStrictReadOnlyShellCommand } from './pelago-direct-readonly-shell'
 import type { PelagoDirectPermissionMode } from './pelago-direct-tool-definitions'
+import { classifyVaultProxyGovernanceGate } from './pelago-direct-vault-governance'
+import { classifyWebAccessGovernanceGate } from './pelago-direct-web-governance'
 
-const ZERO_ARG_READONLY_CMDS = new Set(['pwd', 'whoami', 'hostname'])
-const SAFE_GIT_READONLY_SUBCMDS = new Set(['status', 'log', 'diff', 'show', 'rev-parse', 'branch'])
-const FORBIDDEN_GIT_FLAGS = new Set([
-  '-c',
-  '-C',
-  '--git-dir',
-  '--work-tree',
-  '--no-index',
-  '--ext-diff',
-  '--textconv',
-  '--output',
-  '-o',
-  '-D',
-  '-d',
-  '-m',
-  '-M',
-  '-f',
-  '--force',
-  '--delete',
-  '--move',
-  '--copy',
-  '--set-upstream-to',
-  '--unset-upstream'
-])
+export { isStrictReadOnlyShellCommand }
+
 const MUTATING_FS_TOOLS = new Set(['write_file', 'edit_file', 'delete_file'])
-
-function isUnsafeGitArg(arg: string): boolean {
-  if (
-    arg === '..' ||
-    arg.startsWith('../') ||
-    arg.startsWith('..\\') ||
-    arg.includes('/..') ||
-    arg.includes('\\..') ||
-    arg.startsWith('/') ||
-    arg.startsWith('\\') ||
-    arg.startsWith('~') ||
-    /^[a-zA-Z]:/.test(arg) ||
-    /[|&;<>`$(){}\r\n]/.test(arg)
-  ) {
-    return true
-  }
-  const flagName = arg.includes('=') ? arg.slice(0, arg.indexOf('=')) : arg
-  if (FORBIDDEN_GIT_FLAGS.has(flagName)) {
-    return true
-  }
-  const lower = arg.replace(/\\/g, '/').toLowerCase()
-  if (
-    lower === '.orca' ||
-    lower.startsWith('.orca/') ||
-    lower.includes('/.orca/') ||
-    lower === '.env' ||
-    lower.startsWith('.env.') ||
-    lower.includes('/.env')
-  ) {
-    return true
-  }
-  return false
-}
-
-/**
- * Strict positive allowlist for single read-only shell commands (no file-reading binaries like `cat`/`ls`
- * that bypass `resolveSandboxedReadPath`, no chaining, no redirects/subshells, no external API connectors).
- */
-export function isStrictReadOnlyShellCommand(command: string): boolean {
-  const trimmed = command.trim()
-  if (!trimmed) {
-    return false
-  }
-  const tokens = tokenizeStrictSingleCommand(trimmed)
-  if (!tokens || tokens.length === 0) {
-    return false
-  }
-  const cmd = tokens[0]?.text.toLowerCase() ?? ''
-  if (ZERO_ARG_READONLY_CMDS.has(cmd)) {
-    return tokens.length === 1
-  }
-  if (cmd !== 'git' && cmd !== 'git.exe') {
-    return false
-  }
-  const sub = tokens[1]?.text ?? ''
-  if (!SAFE_GIT_READONLY_SUBCMDS.has(sub)) {
-    return false
-  }
-  const rest = tokens.slice(2).map((t) => t.text)
-  if (sub === 'branch') {
-    // Only allow `git branch`, `git branch --show-current`, or `git branch --list` (never create/delete branches).
-    return rest.every((arg) => arg === '--show-current' || arg === '--list' || arg === '-a' || arg === '--all')
-  }
-  return rest.every((arg) => !isUnsafeGitArg(arg))
-}
 
 function readStr(args: Record<string, unknown>, key: string): string {
   const v = args[key]
@@ -127,6 +40,34 @@ export type ExecutionGovernanceDecision =
       impactSummary: string
       preview: string
     }
+
+function buildShellGovernanceProposal(
+  rawCmd: string,
+  isIsolatedCommit: boolean
+): ExecutionGovernanceDecision {
+  if (isIsolatedCommit) {
+    return {
+      mode: 'governance_proposal',
+      action: 'exec.git_commit',
+      targetId: rawCmd.slice(0, 120),
+      summary: 'Commit code changes in isolated branch',
+      irreversible: false,
+      impactSummary:
+        'Creates a local commit on the isolated branch (can be safely reverted via Audit Rollback; never pushes to main).',
+      preview: rawCmd
+    }
+  }
+  return {
+    mode: 'governance_proposal',
+    action: 'exec.shell',
+    targetId: rawCmd.slice(0, 120),
+    summary: `Run terminal command: ${rawCmd.slice(0, 96)}`,
+    irreversible: true,
+    impactSummary:
+      'Terminal commands may have arbitrary side effects and cannot be automatically rolled back.',
+    preview: rawCmd
+  }
+}
 
 /** Computes a deterministic SHA-256 fingerprint pinning tool call args, target path, and prior file hash. */
 export function computeExecutionApprovalFingerprint(input: {
@@ -217,7 +158,9 @@ export function classifyExecutionGovernanceGate(input: {
   }
 
   if (isImSendFile) {
-    if (input.governancePolicy !== 'approval') { return { mode: 'pass' } }
+    if (input.governancePolicy !== 'approval') {
+      return { mode: 'pass' }
+    }
     const base = basename(readStr(input.args, 'path')) || 'file'
     const ch = readStr(input.args, 'channel') || 'auto'
     return {
@@ -232,7 +175,9 @@ export function classifyExecutionGovernanceGate(input: {
   }
 
   if (isCodeTaskStart) {
-    if (input.governancePolicy !== 'approval') { return { mode: 'pass' } }
+    if (input.governancePolicy !== 'approval') {
+      return { mode: 'pass' }
+    }
     const repo = readStr(input.args, 'repo') || 'repository'
     const baseBranch = readStr(input.args, 'base_branch')
     const title = readStr(input.args, 'title')
@@ -315,41 +260,20 @@ export function classifyExecutionGovernanceGate(input: {
 
   // Shell commands (`run_shell`)
   const rawCmd = readStr(input.args, 'command')
-  if (!rawCmd || isStrictReadOnlyShellCommand(rawCmd)) { return { mode: 'pass' } }
+  if (!rawCmd || isStrictReadOnlyShellCommand(rawCmd)) {
+    return { mode: 'pass' }
+  }
   const isSafeLocalCommit = isGitCommitShellCommand(rawCmd)
   if (input.governancePolicy === 'approval') {
-    if (isSafeLocalCommit && input.isIsolatedGitWorktree) {
-      return {
-        mode: 'governance_proposal', action: 'exec.git_commit', targetId: rawCmd.slice(0, 120),
-        summary: 'Commit code changes in isolated branch', irreversible: false,
-        impactSummary: 'Creates a local commit on the isolated branch (can be safely reverted via Audit Rollback; never pushes to main).',
-        preview: rawCmd
-      }
-    }
-    return {
-      mode: 'governance_proposal', action: 'exec.shell', targetId: rawCmd.slice(0, 120),
-      summary: `Run terminal command: ${rawCmd.slice(0, 96)}`, irreversible: true,
-      impactSummary: 'Terminal commands may have arbitrary side effects and cannot be automatically rolled back.',
-      preview: rawCmd
-    }
+    return buildShellGovernanceProposal(rawCmd, isSafeLocalCommit && Boolean(input.isIsolatedGitWorktree))
   }
   if (
     isSafeSingleGovernedBotCommand(rawCmd) ||
-    (input.isStructuredWorkerSession && (isSafeSingleStructuredWorkerCommand(rawCmd) || isSafeIsolatedWorkerCheckCommand(rawCmd))) ||
+    (input.isStructuredWorkerSession &&
+      (isSafeSingleStructuredWorkerCommand(rawCmd) || isSafeIsolatedWorkerCheckCommand(rawCmd))) ||
     input.permissionMode === 'full-access'
-  ) { return { mode: 'pass' } }
-  if (isSafeLocalCommit && input.isIsolatedGitWorktree) {
-    return {
-      mode: 'governance_proposal', action: 'exec.git_commit', targetId: rawCmd.slice(0, 120),
-      summary: 'Commit code changes in isolated branch', irreversible: false,
-      impactSummary: 'Creates a local commit on the isolated branch (can be safely reverted via Audit Rollback; never pushes to main).',
-      preview: rawCmd
-    }
+  ) {
+    return { mode: 'pass' }
   }
-  return {
-    mode: 'governance_proposal', action: 'exec.shell', targetId: rawCmd.slice(0, 120),
-    summary: `Run terminal command: ${rawCmd.slice(0, 96)}`, irreversible: true,
-    impactSummary: 'Terminal commands may have arbitrary side effects and cannot be automatically rolled back.',
-    preview: rawCmd
-  }
+  return buildShellGovernanceProposal(rawCmd, isSafeLocalCommit && Boolean(input.isIsolatedGitWorktree))
 }

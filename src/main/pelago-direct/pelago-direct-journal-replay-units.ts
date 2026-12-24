@@ -1,0 +1,223 @@
+// Unit construction, argument sanitization, and message merging helpers for Pelago Direct journal replay.
+import { isRootAgentJournalItem } from '../../shared/agent-session/journal/agent-session-journal-producer'
+import type {
+  AgentJournalItemBody,
+  AgentJournalMessageItem,
+  AgentJournalRenderItem
+} from '../../shared/agent-session/journal/agent-session-journal-types'
+import { getRuntimePathBasename } from '../../shared/file-access/cross-platform-path'
+import { untrustedContent } from '../../shared/quoted-text-fence'
+import { clampUtf8TextPrefix } from '../../shared/text/utf8-byte-limits'
+import { hasForbiddenJsonKey } from '../../shared/ztc-bots/pelago-company-snapshot-json-guard'
+import { isPelagoControlledBrowserToolName } from '../../shared/ztc-bots/pelago-controlled-browser-contract'
+import type { ModelFabricIrMessage, ModelFabricIrPart } from '../model-fabric/model-fabric-ir-types'
+import { estimateIrMessageTokens } from './pelago-direct-context-budget'
+import { estimateIrMessageBytes } from './pelago-direct-context-compaction'
+import { boundUtf8HeadTail } from './pelago-direct-output-sanitizer'
+import { isPelagoDirectVaultProxyToolName } from './pelago-direct-vault-tool-defs'
+import { isPelagoDirectWebToolName } from './pelago-direct-web-tool-defs'
+
+export const DEFAULT_MAX_REPLAY_BYTES = 180 * 1024
+export const PER_MESSAGE_REPLAY_BYTES = 24 * 1024
+export const PER_TOOL_REPLAY_BYTES = 6 * 1024
+export const MAX_TOOL_ARGS_JSON_BYTES = 4 * 1024
+const UNSAFE_LABEL_RE = /[\p{Cc}\u200e\u200f\u202a-\u202e\u2066-\u2069[\]]+/gu
+
+export type ReplayUnit = {
+  messages: ModelFabricIrMessage[]
+  tokens: number
+  bytes: number
+}
+
+function sanitizeImageLabel(raw: string): string {
+  const clean = raw.replace(UNSAFE_LABEL_RE, ' ').replace(/\s+/g, ' ').trim()
+  return clean ? clampUtf8TextPrefix(clean, 120) : 'image'
+}
+
+function extractMessageText(body: AgentJournalMessageItem): string {
+  const chunks: string[] = []
+  for (const block of body.blocks) {
+    if (block.type === 'text' && block.text) {
+      chunks.push(block.text)
+    } else if (block.type === 'image-ref') {
+      const base = block.path ? getRuntimePathBasename(block.path) : ''
+      const label = sanitizeImageLabel(base || block.alt || 'image')
+      chunks.push(`[Attached image: ${label}]`)
+    }
+  }
+  return chunks.join('\n').trim()
+}
+
+/** Always returns a prototype-safe JSON object string bounded to `MAX_TOOL_ARGS_JSON_BYTES`. */
+function safeValidToolArgsJson(input: unknown, maxArgsBytes = MAX_TOOL_ARGS_JSON_BYTES): string {
+  let obj: Record<string, unknown> | null = null
+  if (typeof input === 'string') {
+    const trimmed = input.trim()
+    if (!trimmed) {
+      return '{}'
+    }
+    try {
+      const parsed: unknown = JSON.parse(trimmed)
+      if (
+        parsed &&
+        typeof parsed === 'object' &&
+        !Array.isArray(parsed) &&
+        !hasForbiddenJsonKey(parsed)
+      ) {
+        obj = Object.fromEntries(Object.entries(parsed))
+      } else {
+        return JSON.stringify({ _raw: clampUtf8TextPrefix(trimmed, 512) })
+      }
+    } catch {
+      return JSON.stringify({ _raw: clampUtf8TextPrefix(trimmed, 512) })
+    }
+  } else if (
+    input &&
+    typeof input === 'object' &&
+    !Array.isArray(input) &&
+    !hasForbiddenJsonKey(input)
+  ) {
+    obj = Object.fromEntries(Object.entries(input))
+  } else if (input === undefined || input === null) {
+    return '{}'
+  } else {
+    return JSON.stringify({ _raw: clampUtf8TextPrefix(String(input), 512) })
+  }
+  try {
+    const serialized = JSON.stringify(obj)
+    const byteLen = Buffer.byteLength(serialized, 'utf8')
+    if (byteLen <= maxArgsBytes) {
+      return serialized
+    }
+    const summary: Record<string, unknown> = { _truncated: true, _bytes: byteLen }
+    for (const k of ['path', 'command', 'pattern'] as const) {
+      if (typeof obj[k] === 'string') {
+        summary[k] = clampUtf8TextPrefix(obj[k], k === 'command' ? 512 : 256)
+      }
+    }
+    return JSON.stringify(summary)
+  } catch {
+    return '{}'
+  }
+}
+
+export function pushMergedMessage(
+  out: ModelFabricIrMessage[],
+  role: 'user' | 'assistant',
+  parts: readonly ModelFabricIrPart[]
+): void {
+  if (parts.length === 0) {
+    return
+  }
+  const prev = out.at(-1)
+  if (prev && prev.role === role) {
+    prev.parts.push(...parts)
+    return
+  }
+  out.push({ role, parts: [...parts] })
+}
+
+function uniqueCallId(base: string, itemId: string, seen: Set<string>): string {
+  if (!seen.has(base)) {
+    seen.add(base)
+    return base
+  }
+  let candidate = `${base}_${itemId}`
+  let n = 2
+  while (seen.has(candidate)) {
+    candidate = `${base}_${itemId}_${n}`
+    n += 1
+  }
+  seen.add(candidate)
+  return candidate
+}
+
+/** Converts root journal rows into atomic replay units while recording pre-compaction user texts. */
+export function buildReplayUnitsFromJournalItems(
+  items: readonly Pick<AgentJournalRenderItem, 'itemId' | 'body' | 'agentId'>[],
+  caps: {
+    msgCap: number
+    toolCap: number
+    toolArgsCap: number
+    skipItemIds?: ReadonlySet<string>
+  }
+): { units: ReplayUnit[]; postFloorUserTexts: string[] } {
+  const units: ReplayUnit[] = []
+  const seenCallIds = new Set<string>()
+  const postFloorUserTexts: string[] = []
+
+  for (const item of items) {
+    if (caps.skipItemIds?.has(item.itemId) || !isRootAgentJournalItem(item)) {
+      continue
+    }
+    const body: AgentJournalItemBody = item.body
+    if (body.kind === 'message') {
+      if (body.command !== undefined || body.state === 'running') {
+        continue
+      }
+      if (body.role === 'user' || body.role === 'assistant') {
+        const text = extractMessageText(body)
+        if (text) {
+          if (body.role === 'user') {
+            postFloorUserTexts.push(text)
+          }
+          const bounded = boundUtf8HeadTail(text, caps.msgCap).text
+          const msg: ModelFabricIrMessage = {
+            role: body.role,
+            parts: [{ kind: 'text', text: bounded }]
+          }
+          units.push({
+            messages: [msg],
+            tokens: estimateIrMessageTokens(msg),
+            bytes: estimateIrMessageBytes(msg)
+          })
+        }
+      }
+    } else if (body.kind === 'tool-call' && body.state !== 'running') {
+      const rawCallId = body.callId?.trim() || `replay_${item.itemId}`
+      const callId = uniqueCallId(rawCallId, item.itemId, seenCallIds)
+      const argsJson = safeValidToolArgsJson(body.input, caps.toolArgsCap)
+      const rawOutputText = body.output?.head
+        ? boundUtf8HeadTail(body.output.head, caps.toolCap).text
+        : body.state === 'failed'
+          ? '(tool call failed)'
+          : '(ok)'
+      const needsUntrustedFence =
+        Boolean(body.output?.head) &&
+        (isPelagoDirectWebToolName(body.name) ||
+          isPelagoDirectVaultProxyToolName(body.name) ||
+          isPelagoControlledBrowserToolName(body.name) ||
+          body.name.startsWith('mcp__'))
+      const outputText = needsUntrustedFence
+        ? untrustedContent(
+            `Replayed external ${body.name} output`,
+            rawOutputText.replace(/>{32,}/g, '>>>')
+          )
+        : rawOutputText
+      const callMsg: ModelFabricIrMessage = {
+        role: 'assistant',
+        parts: [{ kind: 'tool_call', id: callId, name: body.name, argsJson, callKind: 'function' }]
+      }
+      const resMsg: ModelFabricIrMessage = {
+        role: 'user',
+        parts: [
+          {
+            kind: 'tool_result',
+            callId,
+            name: body.name,
+            callKind: 'function',
+            text: outputText,
+            isError: body.state === 'failed'
+          }
+        ]
+      }
+      units.push({
+        messages: [callMsg, resMsg],
+        tokens: estimateIrMessageTokens(callMsg) + estimateIrMessageTokens(resMsg),
+        bytes: estimateIrMessageBytes(callMsg) + estimateIrMessageBytes(resMsg)
+      })
+    }
+  }
+
+  return { units, postFloorUserTexts }
+}

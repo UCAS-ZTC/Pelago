@@ -20,25 +20,139 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build-orcad-prebuilds:
+  build-orcad-prebuilds-glibc:
     name: Build orcad prebuilds (${{ matrix.slot }})
     runs-on: ${{ matrix.os }}
-    container: ${{ matrix.container }}
+    container: ${{ matrix.image }}
     timeout-minutes: 30
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      CC: gcc
+      CXX: g++
+      PYTHON: /opt/python/cp312-cp312/bin/python3
     strategy:
       fail-fast: false
       matrix:
         include:
           - slot: linux-x64-glibc
-            os: ubuntu-24.04
+            os: ubuntu-22.04
+            image: quay.io/pypa/manylinux_2_28_x86_64@sha256:407f771c51a2c3e83ebe5a7970b4289ead3a6db21d9b9c089168775cad11d328
           - slot: linux-arm64-glibc
             os: ubuntu-24.04-arm
+            image: quay.io/pypa/manylinux_2_28_aarch64@sha256:c22ffd129ac99a8a42d1f2c2f4e88a9089288dd9ee987a7092da1c7dc48f27a9
+    steps:
+      - name: Install glibc 2.28 prerequisites
+        shell: bash
+        run: |
+          missing_tool=false
+          for tool in git ps unzip which xz; do
+            if ! command -v "$tool" >/dev/null 2>&1; then
+              missing_tool=true
+            fi
+          done
+          if [ "$missing_tool" = true ]; then
+            dnf --disablerepo='epel*' install -y git procps-ng unzip which xz
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - name: Trust checked-out workspace
+        shell: bash
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Setup pnpm
+        uses: pnpm/setup@v2
+        with:
+          install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+          check-latest: true
+
+      - name: Install dependencies
+        uses: nick-fields/retry@v4
+        with:
+          timeout_minutes: 10
+          max_attempts: 3
+          retry_wait_seconds: 30
+          command: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Build orcad prebuild slot (${{ matrix.slot }})
+        shell: bash
+        run: pnpm run build:orcad-prebuilds -- --slot=${{ matrix.slot }}
+
+      - name: Upload orcad prebuild slot
+        uses: actions/upload-artifact@v7
+        with:
+          name: orcad-prebuild-${{ matrix.slot }}
+          path: out/orcad-prebuilds
+          retention-days: 1
+          if-no-files-found: error
+
+  build-orcad-prebuilds-musl:
+    name: Build orcad prebuilds (${{ matrix.slot }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
           - slot: linux-x64-musl
-            os: ubuntu-24.04
-            container: node:24-alpine
+            os: ubuntu-22.04
           - slot: linux-arm64-musl
             os: ubuntu-24.04-arm
-            container: node:24-alpine
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - name: Build Alpine musl prebuild slot (${{ matrix.slot }})
+        shell: bash
+        env:
+          SLOT: ${{ matrix.slot }}
+        run: |
+          set -euo pipefail
+          docker run --rm --init -i \
+            -e ORCA_BACKGROUND_LAUNCH=1 \
+            -e SLOT="$SLOT" \
+            -v "$GITHUB_WORKSPACE:/work" -w /work \
+            node:24.22.1-alpine@sha256:6a1c190e17215d844926b0677f4bf87273ff7d5e54db06d3b5b5863ab0b09a3d \
+            sh -s <<'ALPINE_PREBUILD'
+          set -eu
+          apk add --no-cache bash git libstdc++ python3 make g++
+          git config --global --add safe.directory /work
+          npm install -g "$(node -p "require('./package.json').packageManager.split('+')[0]")"
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm run build:orcad-prebuilds -- --slot="$SLOT"
+          chmod -R a+rX out/orcad-prebuilds
+          ALPINE_PREBUILD
+
+      - name: Upload orcad prebuild slot
+        uses: actions/upload-artifact@v7
+        with:
+          name: orcad-prebuild-${{ matrix.slot }}
+          path: out/orcad-prebuilds
+          retention-days: 1
+          if-no-files-found: error
+
+  build-orcad-prebuilds-native:
+    name: Build orcad prebuilds (${{ matrix.slot }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
           - slot: darwin-x64
             os: macos-15-intel
           - slot: darwin-arm64
@@ -48,34 +162,21 @@ jobs:
           - slot: win32-arm64
             os: windows-11-arm
     steps:
-      - name: Install Alpine build tools
-        if: matrix.container != ''
-        shell: sh
-        run: |
-          apk add --no-cache bash git python3 make g++ linux-headers binutils
-          corepack enable
-
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
           fetch-depth: 1
 
       - name: Setup pnpm
-        if: matrix.container == ''
         uses: pnpm/setup@v2
         with:
           install: false
 
       - name: Setup Node.js
-        if: matrix.container == ''
         uses: actions/setup-node@v6
         with:
           node-version-file: package.json
           check-latest: true
-          cache: pnpm
-          cache-dependency-path: |
-            pnpm-lock.yaml
-            mobile/pnpm-lock.yaml
 
       - name: Install dependencies
         uses: nick-fields/retry@v4
@@ -83,7 +184,7 @@ jobs:
           timeout_minutes: 10
           max_attempts: 3
           retry_wait_seconds: 30
-          command: pnpm install --frozen-lockfile
+          command: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Build orcad prebuild slot (${{ matrix.slot }})
         shell: bash
@@ -98,7 +199,7 @@ jobs:
           if-no-files-found: error
 
   build-win:
-    needs: [build-orcad-prebuilds]
+    needs: [build-orcad-prebuilds-glibc, build-orcad-prebuilds-musl, build-orcad-prebuilds-native]
     runs-on: windows-2022
     timeout-minutes: 90
     permissions:
@@ -237,7 +338,13 @@ jobs:
           set -euo pipefail
           node config/scripts/orcad-distribution/prebuilds/merge-orcad-prebuilds.mjs --out out/orcad-prebuilds .prebuild-trees/orcad-prebuild-*
           pnpm run build:orcad-prebuilds -- --require-slots
+          rustup target add x86_64-pc-windows-msvc aarch64-pc-windows-msvc
+          node config/scripts/native-build/windows/build-windows-process-tree-addon.mjs --arch=x64
           node config/scripts/native-build/windows/build-windows-process-tree-addon.mjs --arch=arm64
+          node config/scripts/native-build/windows/build-windows-cli-launcher.mjs --arch x64 --output .build/windows-cli-launcher/x64/orca.exe
+          node config/scripts/native-build/windows/build-windows-cli-launcher.mjs --arch arm64 --output .build/windows-cli-launcher/arm64/orca.exe
+          node config/scripts/native-build/windows/build-windows-security-addon.mjs --arch=x64
+          node config/scripts/native-build/windows/build-windows-security-addon.mjs --arch=arm64
           pnpm run build:orcad-template
 
       - name: Ensure GitHub release exists before publish

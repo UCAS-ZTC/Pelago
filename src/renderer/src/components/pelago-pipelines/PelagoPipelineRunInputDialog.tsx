@@ -1,8 +1,7 @@
 // Runtime Input Dialog for SOP Pipelines referencing `{{input.*}}` variables (supports local OS file picker & defaultState prefill).
 import { useRef, useState } from 'react'
-import { AlertTriangle, FolderOpen, Loader2, Play } from 'lucide-react'
+import { AlertTriangle, Loader2, Play } from 'lucide-react'
 import { toast } from 'sonner'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -12,8 +11,6 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
@@ -25,6 +22,7 @@ import {
   buildPipelineRunInputRecord,
   extractPipelineInputVariables
 } from '../../../../shared/ztc-bots/pelago-pipeline-input-vars'
+import { PelagoPipelineRunInputField } from './PelagoPipelineRunInputField'
 import {
   PelagoDetectedTestCommandBanner,
   PelagoPipelineWorkspaceSelect
@@ -330,86 +328,19 @@ export function PelagoPipelineRunInputDialog({
                   (spec.key !== fileSourceKey && spec.key !== 'sourceText') ||
                   (sourceMode === 'file' ? spec.key === fileSourceKey : spec.key === 'sourceText')
               )
-              .map((spec) => {
-              const value = drafts[spec.key] ?? spec.defaultValue
-              return (
-                <div key={spec.key} className="flex shrink-0 flex-col gap-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-2xs font-medium text-foreground">
-                      {`{{input.${spec.key}}}`}
-                    </span>
-                    <Badge variant="outline">
-                      <span>
-                        {spec.kind === 'filePath'
-                          ? t('pelago.pipelines.inputKindFile', 'File path')
-                          : spec.kind === 'multiline'
-                            ? t('pelago.pipelines.inputKindText', 'Multiline')
-                            : t('pelago.pipelines.inputKindValue', 'Value')}
-                      </span>
-                    </Badge>
-                  </div>
-                  {spec.kind === 'multiline' ? (
-                    <Textarea
-                      rows={3}
-                      disabled={isBusy}
-                      value={value}
-                      placeholder={t(
-                        'pelago.pipelines.inputValuePlaceholder',
-                        'Enter value for {{key}}...',
-                        { key: spec.key }
-                      )}
-                      onChange={(e) =>
-                        setDrafts((prev) => ({ ...prev, [spec.key]: e.target.value }))
-                      }
-                    />
-                  ) : spec.kind === 'filePath' ? (
-                    <div className="flex items-center gap-1.5">
-                      <Input
-                        variant="code"
-                        density="compact"
-                        disabled={isBusy}
-                        className="min-w-0 flex-1"
-                        value={value}
-                        placeholder={t(
-                          'pelago.pipelines.inputFilePlaceholder',
-                          'Select or enter workspace / document file path...'
-                        )}
-                        onChange={(e) =>
-                          setDrafts((prev) => ({ ...prev, [spec.key]: e.target.value }))
-                        }
-                      />
-                      {canBrowseLocal ? (
-                        <Button
-                          type="button"
-                          size="xs"
-                          variant="outline"
-                          className="shrink-0"
-                          disabled={isBusy}
-                          onClick={() => handleBrowseClick(spec.key)}
-                        >
-                          <FolderOpen className="size-3" aria-hidden />
-                          {t('pelago.pipelines.browseFile', 'Browse')}
-                        </Button>
-                      ) : null}
-                    </div>
-                  ) : (
-                    <Input
-                      density="compact"
-                      disabled={isBusy}
-                      value={value}
-                      placeholder={t(
-                        'pelago.pipelines.inputValuePlaceholder',
-                        'Enter value for {{key}}...',
-                        { key: spec.key }
-                      )}
-                      onChange={(e) =>
-                        setDrafts((prev) => ({ ...prev, [spec.key]: e.target.value }))
-                      }
-                    />
-                  )}
-                </div>
-              )
-            })}
+              .map((spec) => (
+                <PelagoPipelineRunInputField
+                  key={spec.key}
+                  spec={spec}
+                  value={drafts[spec.key] ?? spec.defaultValue}
+                  disabled={isBusy}
+                  canBrowseLocal={canBrowseLocal}
+                  onChange={(nextValue) =>
+                    setDrafts((prev) => ({ ...prev, [spec.key]: nextValue }))
+                  }
+                  onBrowse={handleBrowseClick}
+                />
+              ))}
           </div>
         ) : null}
 

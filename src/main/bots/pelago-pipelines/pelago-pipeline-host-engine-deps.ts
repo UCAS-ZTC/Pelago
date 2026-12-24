@@ -1,5 +1,4 @@
 // Engine dependency builder and event-bus turn adapter for PelagoPipelinesHost.
-import { randomUUID } from 'node:crypto'
 import { effectiveBotAuthority } from '../../../shared/ztc-bots/pelago-org-authority'
 import { resolveDynamicOrgBotTarget } from '../../../shared/ztc-bots/pelago-org-tree'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
@@ -7,19 +6,11 @@ import { runtimeBotChats } from '../bot-chat-session'
 import { readZtcSharedDefaults } from '../ztc-shared/ztc-shared-defaults-and-skills'
 import type { PelagoPipelineEngine, PelagoPipelineEngineDeps } from './pelago-pipeline-engine'
 import {
-  getDryRunArtifact,
-  getDryRunArtifactSummaries
-} from './pelago-pipeline-dryrun-artifacts'
-import { evaluatePipelineGate } from './pelago-pipeline-gates'
-import {
-  appendPipelineScopedMemory,
-  extractStructuredTurnResult,
-  resolvePipelineShellCwdRoots
-} from './pelago-pipeline-host-wiring'
+  applyHostPipelineSinks,
+  evaluateHostPipelineGate
+} from './pelago-pipeline-host-gate-sinks'
+import { extractStructuredTurnResult } from './pelago-pipeline-host-wiring'
 import { runPelagoRemoteAgentStep } from './pelago-pipeline-remote-driver'
-import { writePipelineSinkFile } from './pelago-pipeline-file-sink'
-import { isUntrustedEventPipelineRun } from './pelago-pipeline-signals'
-import { applyPipelineStepSinks } from './pelago-pipeline-sinks'
 import { executePipelineAgentStep } from './pelago-pipeline-step-driver'
 import { resolvePipelineRunWorkspaceContext } from './pelago-pipeline-workspace-binding'
 import type { PelagoPipelinesRemote } from './pelago-pipelines-ops'
@@ -66,130 +57,10 @@ export function buildPelagoPipelineEngineDeps(args: {
         workspace: ctx.workspace,
         signal: ctx.signal
       }),
-    evaluateGate: async (ctx, node, evalRoot) => {
-      const runtime = args.runtime()
-      const dryRunSkipShell = ctx.run.dryRunSinks && ctx.skipShellGates
-      const isUntrustedEvent = isUntrustedEventPipelineRun(ctx.run)
-      if (node.gate.kind === 'shell' && (!ctx.run.actsForOwner || isUntrustedEvent) && !dryRunSkipShell) {
-        return {
-          gateKind: 'shell',
-          passed: false,
-          reason: 'Shell gates require trusted owner provenance and cannot run during external or untrusted event triggers.',
-          evaluatedAt: Date.now()
-        }
-      }
-      const allowInputOverride =
-        ctx.run.triggerKind === 'owner' &&
-        ctx.run.provenance === 'owner' &&
-        ctx.run.actsForOwner &&
-        ctx.run.initiatedByBotId === null &&
-        !isUntrustedEvent
-      const effectiveWorktreeId = ctx.workspace?.effectiveWorktreeId ?? ctx.run.worktreeId
-      const snapshotRootOverride = ctx.workspace?.isFolderSnapshot ? ctx.workspace.path : undefined
-      const cwdRoots =
-        node.gate.kind === 'shell'
-          ? await resolvePipelineShellCwdRoots(
-              runtime,
-              effectiveWorktreeId,
-              isUntrustedEvent ? 'event' : ctx.run.triggerKind,
-              snapshotRootOverride
-            )
-          : undefined
-      return evaluatePipelineGate(
-        {
-          getArtifact: async (id) =>
-            (ctx.run.dryRunSinks ? getDryRunArtifact(ctx.run.runId, id) : null) ??
-            runtime.pelagoArtifacts.get(id, true),
-          getManyArtifactSummaries: async (ids) => {
-            if (!ctx.run.dryRunSinks) {
-              return runtime.pelagoArtifacts.getManySummaries(ids)
-            }
-            const inMem = getDryRunArtifactSummaries(ctx.run.runId, ids)
-            const hitIds = new Set(inMem.map((a) => a.artifactId))
-            const missing = ids.filter((id) => !hitIds.has(id))
-            const fromDb =
-              missing.length > 0 ? await runtime.pelagoArtifacts.getManySummaries(missing) : []
-            return [...inMem, ...fromDb]
-          },
-          checkSourceFreshness: (art) => runtime.pelagoArtifacts.checkSourceFreshness(art)
-        },
-        {
-          gate: node.gate,
-          evalRoot,
-          prevStepArtifactIds: ctx.lastArtifactIds,
-          runArtifactIds: ctx.run.artifactIds,
-          runId: ctx.run.runId,
-          fallbackCwd: cwdRoots?.fallbackCwd,
-          allowedRoots: cwdRoots?.allowedRoots,
-          dryRunSkipShell,
-          allowInputOverride,
-          snapshotSourcePath: ctx.workspace?.isFolderSnapshot ? ctx.workspace.sourcePath : null
-        }
-      )
-    },
-    applySinks: async (ctx, node, evalRoot, stepArtifactIds, stepVerification) => {
-      const runtime = args.runtime()
-      const departments = runtime.pelagoOrg.listDepartmentsCached()
-      return applyPipelineStepSinks(
-        {
-          botCards: runtime.botCards,
-          resolveBotId: (selector) =>
-            resolveDynamicOrgBotTarget(
-              runtime.bots.list(),
-              selector,
-              ctx.run.initiatedByBotId,
-              departments
-            )?.id ?? null,
-          appendSharedMemory: (mem) => appendPipelineScopedMemory(runtime, ctx.run, mem),
-          notifyIm: async (im) => {
-            if (!ctx.run.actsForOwner) {
-              throw new Error('Only owner-authorized pipeline runs can push IM notifications.')
-            }
-            const now = Date.now()
-            return runtime.imBridge.notifyOwnerIm({
-              channels: im.channels,
-              title: im.title,
-              message: im.message,
-              severity: im.severity,
-              event: {
-                eventId: `pipe_im_${ctx.run.runId}_${randomUUID().slice(0, 8)}`,
-                type: 'pipeline.step.completed',
-                source: `pipeline:${ctx.run.pipelineId}`,
-                occurredAt: now,
-                correlationId: ctx.run.correlationId,
-                rootKey: ctx.run.runId,
-                depth: ctx.run.pipelineDepth,
-                subject: ctx.run.runId,
-                payload: { runId: ctx.run.runId, pipelineId: ctx.run.pipelineId },
-                result: { ok: true }
-              }
-            })
-          },
-          writeFile: (fileSink) =>
-            writePipelineSinkFile({
-              runtime,
-              worktreeId: ctx.workspace?.effectiveWorktreeId ?? ctx.run.worktreeId,
-              workspaceRootOverride: ctx.workspace?.isFolderSnapshot
-                ? ctx.workspace.path
-                : undefined,
-              actsForOwner: ctx.run.actsForOwner,
-              relativePath: fileSink.relativePath,
-              content: fileSink.content,
-              mode: fileSink.mode
-            })
-        },
-        {
-          sinks: node.sinks ?? [],
-          evalRoot,
-          pipelineName: ctx.definition.name,
-          stepArtifactIds,
-          stepVerification,
-          dryRunSinks: ctx.run.dryRunSinks,
-          actsForOwner: ctx.run.actsForOwner,
-          initiatedByBotId: ctx.run.initiatedByBotId
-        }
-      )
-    },
+    evaluateGate: (ctx, node, evalRoot) =>
+      evaluateHostPipelineGate(args.runtime(), ctx, node, evalRoot),
+    applySinks: (ctx, node, evalRoot, stepArtifactIds, stepVerification) =>
+      applyHostPipelineSinks(args.runtime(), ctx, node, evalRoot, stepArtifactIds, stepVerification),
     emitEvent: (ev) => args.runtime().ztcEvents.engine.emit(ev),
     onRunSettled: (run) => args.runtime().ztcEvents.onPipelineRunSettled(run),
     canBotInvokePrivilegedPipeline: async (botId, scope) => {

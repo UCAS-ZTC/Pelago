@@ -3,41 +3,15 @@ import type { AgentSessionFailureFact } from '../../shared/agent-session/failure
 import type {
   ModelFabricIrMessage,
   ModelFabricIrRequest,
-  ModelFabricIrTool,
   ModelFabricIrUsage
 } from '../model-fabric/model-fabric-ir-types'
-import {
-  readRememberedTurnRouting,
-  rememberSessionExecutedModel
-} from '../native-chat/agent-session-wire/journal-ingress/pelago-turn-routing-cache'
-import { withDirectBotTokenSecret } from './pelago-direct-bot-token'
-import { createCompactToolController } from './pelago-direct-compact-tools'
-import { computeDirectContextBudget } from './pelago-direct-context-budget'
-import {
-  compactLiveTurnMessages,
-  DEFAULT_COMPACTION_DIGEST_MAX_BYTES
-} from './pelago-direct-context-compaction'
-import {
-  parseDirectReasoningEffort,
-  resolveDirectContextProfile
-} from './pelago-direct-context-usage'
-import {
-  claimSessionModeNoticeOnce,
-  isContextWindowOverflowError,
-  isModelToolsKnownUnsupported,
-  isUnsupportedToolsError,
-  rememberModelToolsUnsupported
-} from './pelago-direct-error-recovery'
+import { rememberSessionExecutedModel } from '../native-chat/agent-session-wire/journal-ingress/pelago-turn-routing-cache'
 import { addDirectIrUsage } from './pelago-direct-journal-input'
-import { resolveDirectLoopPolicySelection } from './pelago-direct-model-policy'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
-import { sanitizePelagoDirectEffortForModel } from './pelago-direct-session-options'
 import {
   streamDirectIteration,
   type DirectStreamIterationResult
 } from './pelago-direct-stream-iteration'
-import { toolsForDirectMode } from './pelago-direct-tool-policy'
-import { capRecentToolResultImages } from './pelago-direct-turn-images'
 import {
   collectHistoryCallIds,
   createDirectContextUsageRecorder,
@@ -46,67 +20,20 @@ import {
   type PelagoDirectTurnResult
 } from './pelago-direct-turn-loop-helpers'
 import {
-  applyEmergencyOverflowCompaction,
-  buildContextFullFailureFact,
-  CONTEXT_FULL_GUIDANCE_MESSAGE,
-  streamDirectWithRecovery
-} from './pelago-direct-turn-recovery'
-
-function formatCompactWindowLabel(tokens: number): string {
-  if (tokens >= 1_000_000) {
-    if (tokens % 1_000_000 === 0) {
-      return `${tokens / 1_000_000}M`
-    }
-    return tokens % 1_048_576 === 0
-      ? `${tokens / 1_048_576}M`
-      : `${Math.round((tokens / 1_000_000) * 10) / 10}M`
-  }
-  if (tokens >= 1_000) {
-    if (tokens % 1_000 === 0) {
-      return `${tokens / 1_000}K`
-    }
-    return tokens % 1024 === 0 ? `${tokens / 1024}K` : `${Math.round(tokens / 1_000)}K`
-  }
-  return String(Math.floor(tokens))
-}
+  applyDirectIterationCompaction,
+  handleDirectSseStreamError
+} from './pelago-direct-turn-loop-iteration'
+import { prepareDirectTurnLoopState } from './pelago-direct-turn-loop-setup'
+import { streamDirectWithRecovery } from './pelago-direct-turn-recovery'
 
 export type { PelagoDirectTurnParams, PelagoDirectTurnResult } from './pelago-direct-turn-loop-helpers'
 
 export const PELAGO_DIRECT_MAX_ITERATIONS = 32
 
-const CHAT_ONLY_FALLBACK_SYSTEM_HINT =
-  'Native tool calling is disabled for the active model (chat-only mode). Answer directly without emitting tool calls.'
-
 /** Runs one complete Pelago Direct user turn (up to `maxIterations` streaming tool cycles). */
 export async function runPelagoDirectTurnLoop(
   params: PelagoDirectTurnParams
 ): Promise<PelagoDirectTurnResult> {
-  const rawMax = params.maxIterations
-  const maxIterations =
-    rawMax !== undefined && Number.isFinite(rawMax)
-      ? Math.max(1, Math.floor(rawMax))
-      : PELAGO_DIRECT_MAX_ITERATIONS
-  const secrets = withDirectBotTokenSecret(
-    params.vaultSecrets,
-    params.botToolsToken,
-    params.getBotToolsToken?.()
-  )
-  const mcpTools = params.mcpTools ?? []
-  const mcpToolMeta =
-    mcpTools.length > 0 ? new Map(mcpTools.map((meta) => [meta.qualifiedName, meta])) : undefined
-  const webAccessEnabled =
-    (params.webAccessPolicy?.enabled ?? true) && params.actsForOwner !== false
-  const vaultProxyEnabled =
-    params.vaultProxyEnabled ??
-    (params.actsForOwner === true && Boolean(params.resolveCallerVaultScope))
-  const allAuthorizedTools = toolsForDirectMode(
-    params.readOnlyMode,
-    params.interactionMode,
-    mcpTools,
-    params.collabTools ?? [],
-    webAccessEnabled,
-    vaultProxyEnabled
-  )
   const messages: ModelFabricIrMessage[] = [
     ...params.history.map((m) => ({ role: m.role, parts: [...m.parts] })),
     { role: 'user', parts: [...params.userParts] }
@@ -148,84 +75,25 @@ export async function runPelagoDirectTurnLoop(
     }
   }
 
-  const policyCheck = await resolveDirectLoopPolicySelection(params, secrets)
-  if (!policyCheck.ok) {
-    return failed(0, policyCheck.error)
+  const prepared = await prepareDirectTurnLoopState(params, PELAGO_DIRECT_MAX_ITERATIONS)
+  if (!prepared.ok) {
+    return failed(0, prepared.errorMessage)
   }
-  const { selection: activeSelection, explicitSelection: activeExplicit } = policyCheck
-  const effectiveEffortStr = sanitizePelagoDirectEffortForModel(
-    activeSelection.modelId,
-    params.reasoningEffort,
-    activeSelection.providerId
-  )
-  const reasoningEffort = parseDirectReasoningEffort(effectiveEffortStr)
+  const {
+    maxIterations,
+    secrets,
+    mcpToolMeta,
+    activeSelection,
+    activeExplicit,
+    reasoningEffort,
+    contextProfile,
+    compactToolController,
+    rememberedRouting,
+    getActiveTools,
+    buildSystemForState
+  } = prepared.state
 
-  const contextProfile =
-    params.contextProfile ??
-    (await resolveDirectContextProfile(
-      activeSelection.providerId,
-      activeSelection.modelId,
-      params.modelFabricService.store
-    ))
-  let toolsDisabled =
-    params.toolsDisabled === true ||
-    contextProfile.supportsTools === false ||
-    (contextProfile.supportsTools !== true &&
-      isModelToolsKnownUnsupported(activeSelection.providerId, activeSelection.modelId))
-  if (
-    toolsDisabled &&
-    allAuthorizedTools.length > 0 &&
-    claimSessionModeNoticeOnce(
-      params.sessionId,
-      activeSelection.providerId,
-      activeSelection.modelId,
-      'chat-only'
-    )
-  ) {
-    params.emitNotice?.(
-      `Model "${activeSelection.modelId}" is configured or detected as chat-only (no native tool calling). Running without workspace/web tools.`
-    )
-  }
-
-  const compactToolController =
-    params.compactToolController ??
-    (!toolsDisabled && contextProfile.compactToolsMode && allAuthorizedTools.length > 0
-      ? createCompactToolController(allAuthorizedTools)
-      : undefined)
-  if (
-    compactToolController &&
-    compactToolController.getDeferredCategories().length > 0 &&
-    claimSessionModeNoticeOnce(
-      params.sessionId,
-      activeSelection.providerId,
-      activeSelection.modelId,
-      'compact-tools'
-    )
-  ) {
-    params.emitNotice?.(
-      `Compact tool mode enabled for ${activeSelection.modelId} (${formatCompactWindowLabel(contextProfile.contextWindowTokens)} context): loaded ${compactToolController.initialToolCount} core tools with on-demand expansion.`
-    )
-  }
-
-  const getActiveTools = (disabled: boolean): readonly ModelFabricIrTool[] =>
-    disabled
-      ? []
-      : compactToolController
-        ? compactToolController.getActiveTools()
-        : allAuthorizedTools
-
-  const buildSystemForState = (disabled: boolean): string[] => {
-    if (!disabled || params.systemPrompts.some((s) => s.includes('chat-only mode'))) {
-      return [...params.systemPrompts]
-    }
-    return [...params.systemPrompts, CHAT_ONLY_FALLBACK_SYSTEM_HINT]
-  }
-
-  const rememberedRouting = readRememberedTurnRouting(
-    params.sessionId,
-    params.fence ?? 0,
-    params.agent
-  )
+  let toolsDisabled = prepared.state.toolsDisabled
   let emittedLiveCompaction = false
   let activeWindowTokens = contextProfile.contextWindowTokens
   let sseOverflowRetries = 0
@@ -254,42 +122,20 @@ export async function runPelagoDirectTurnLoop(
     if (lockReason) {
       return failed(iteration - 1, lockReason)
     }
-    if (iteration > 1) {
-      capRecentToolResultImages(messages)
-    }
-    const iterTools = getActiveTools(toolsDisabled)
-    const iterSystem = buildSystemForState(toolsDisabled)
-    const iterBudget = computeDirectContextBudget({
-      contextWindowTokens: activeWindowTokens,
-      systemPrompts: iterSystem,
-      tools: iterTools
+
+    const compactStep = applyDirectIterationCompaction({
+      params,
+      messages,
+      iteration,
+      activeWindowTokens,
+      iterSystem: buildSystemForState(toolsDisabled),
+      iterTools: getActiveTools(toolsDisabled),
+      pinnedCurrentTurnIndex,
+      emittedLiveCompaction
     })
-    const liveCompactionOpts =
-      params.maxContextBytes !== undefined
-        ? {
-            maxBytes: params.maxContextBytes,
-            digestMaxBytes: DEFAULT_COMPACTION_DIGEST_MAX_BYTES,
-            pinnedCurrentTurnIndex
-          }
-        : {
-            maxTokens: iterBudget.liveTurnTokenBudget,
-            maxBytes: iterBudget.liveTurnMaxBytes,
-            digestMaxBytes: iterBudget.digestMaxBytes,
-            pinnedCurrentTurnIndex
-          }
-    const compacted = compactLiveTurnMessages(messages, liveCompactionOpts)
-    if (compacted.compactedMessages > 0 || compacted.trimmedToolResults > 0) {
-      messages.splice(0, messages.length, ...compacted.messages)
-      pinnedCurrentTurnIndex = compacted.pinnedCurrentTurnIndex
-      const skipDuplicateIter1Divider = iteration === 1 && params.replayCompactedNoticeEmitted === true
-      if (compacted.compactedMessages > 0 && !emittedLiveCompaction && !skipDuplicateIter1Divider) {
-        emittedLiveCompaction = true
-        params.emitNotice?.(
-          `Compacted ${compacted.compactedMessages} earlier message(s) in-turn to stay within context limits.`,
-          'compaction'
-        )
-      }
-    }
+    const { iterBudget } = compactStep
+    pinnedCurrentTurnIndex = compactStep.pinnedCurrentTurnIndex
+    emittedLiveCompaction = compactStep.emittedLiveCompaction
 
     const buildIr = (disabled: boolean): ModelFabricIrRequest => ({
       model: activeSelection.modelId,
@@ -378,49 +224,29 @@ export async function runPelagoDirectTurnLoop(
       return interrupted(iteration)
     }
     if (iterOut.streamError) {
-      const sseErr = {
-        message: `${iterOut.streamErrorCode ?? ''} ${iterOut.streamError}`.trim()
-      }
-      const nothingStreamed =
-        !iterOut.text && !iterOut.thinking && iterOut.toolCalls.length === 0
-      if (
-        !toolsDisabled &&
-        getActiveTools(false).length > 0 &&
-        nothingStreamed &&
-        iteration < maxIterations &&
-        isUnsupportedToolsError(sseErr)
-      ) {
-        toolsDisabled = true
-        rememberModelToolsUnsupported(activeSelection.providerId, activeSelection.modelId)
-        params.emitNotice?.(
-          `Model "${activeSelection.modelId}" does not support native tool calling. Automatically switched to plain-chat mode; select a tool-capable model in Model Routing Center when you need file, web, or collaboration tools.`
-        )
+      const errOutcome = handleDirectSseStreamError({
+        params,
+        iterOut,
+        activeSelection,
+        messages,
+        toolsDisabled,
+        activeToolsCount: getActiveTools(false).length,
+        iteration,
+        maxIterations,
+        pinnedCurrentTurnIndex,
+        activeWindowTokens,
+        sseOverflowRetries,
+        iterBudget,
+        secrets
+      })
+      if (errOutcome.action === 'retry') {
+        toolsDisabled = errOutcome.toolsDisabled
+        pinnedCurrentTurnIndex = errOutcome.pinnedCurrentTurnIndex
+        activeWindowTokens = errOutcome.activeWindowTokens
+        sseOverflowRetries = errOutcome.sseOverflowRetries
         continue
       }
-      if (isContextWindowOverflowError(sseErr)) {
-        if (nothingStreamed && sseOverflowRetries < 2 && iteration < maxIterations) {
-          sseOverflowRetries += 1
-          const step = applyEmergencyOverflowCompaction({
-            messages,
-            pinnedCurrentTurnIndex,
-            liveTurnTokenBudget: iterBudget.liveTurnTokenBudget,
-            digestMaxBytes: iterBudget.digestMaxBytes,
-            retryIndex: sseOverflowRetries,
-            emitNotice: params.emitNotice
-          })
-          pinnedCurrentTurnIndex = step.pinnedCurrentTurnIndex
-          if (step.progressed) {
-            activeWindowTokens = Math.max(
-              2_048,
-              Math.floor(activeWindowTokens * (sseOverflowRetries <= 1 ? 0.7 : 0.5))
-            )
-            params.onEffectiveWindowNarrowed?.(activeWindowTokens)
-            continue
-          }
-        }
-        return failed(iteration, CONTEXT_FULL_GUIDANCE_MESSAGE, buildContextFullFailureFact())
-      }
-      return failed(iteration, scrubDirectToolText(iterOut.streamError, secrets))
+      return failed(iteration, errOutcome.errorMessage, errOutcome.failure)
     }
     if (iterOut.stopReason === 'incomplete' || iterOut.stopReason === 'content_filter') {
       return failed(

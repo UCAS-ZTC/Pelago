@@ -1,0 +1,172 @@
+// Delegation dispatch, report, escalate, action, and listing operations for Pelago Direct collaboration services.
+import type { Bot } from '../../shared/bot-types'
+import { isOrgAncestor } from '../../shared/ztc-bots/pelago-org-tree'
+import { parseDelegationDeliverables } from '../bots/pelago-org/pelago-delegation-deliverables'
+import { enrichDelegationReportResult } from '../bots/pelago-org/pelago-delegation-report-enrichment'
+import type { OrcaRuntimeService } from '../runtime/orca-runtime'
+import type { PelagoDirectCollabServices } from './pelago-direct-collab-types'
+import { collectActiveModelFabricVaultSecrets } from './pelago-direct-model-catalog'
+import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
+
+export async function dispatchCollabDelegation(
+  runtime: OrcaRuntimeService,
+  callerBot: Bot,
+  sessionId: string,
+  input: Parameters<PelagoDirectCollabServices['dispatchDelegation']>[1]
+): ReturnType<PelagoDirectCollabServices['dispatchDelegation']> {
+  const vaultSecrets = await collectActiveModelFabricVaultSecrets().catch(() => [])
+  const scrub = (s: string) => scrubDirectToolText(s, vaultSecrets)
+  runtime.pelagoOrg.armStallWatchdog()
+  const delegation = await runtime.pelagoOrg.supervisor.dispatch({
+    issuerBot: callerBot,
+    issuerSessionId: sessionId,
+    toBot: input.toBot,
+    title: scrub(input.title),
+    body: scrub(input.body),
+    acceptanceCriteria: input.acceptanceCriteria ? scrub(input.acceptanceCriteria) : undefined,
+    batchId: input.batchId,
+    expectedCount: input.expectedCount,
+    parentDelegationId: input.parentDelegationId,
+    notifyPolicy: input.notifyPolicy,
+    timeoutMinutes: input.timeoutMinutes,
+    tier: input.tier,
+    specialty: input.specialty,
+    taskKind: input.taskKind
+  })
+  return {
+    ok: true,
+    delegationId: delegation.delegationId,
+    assigneeBotId: delegation.assigneeBotId,
+    status: delegation.status,
+    batchId: delegation.batchId,
+    ...(delegation.routing ? { routing: delegation.routing } : {})
+  }
+}
+
+export async function reportCollabDelegation(
+  runtime: OrcaRuntimeService,
+  callerBot: Bot,
+  sessionId: string,
+  input: Parameters<PelagoDirectCollabServices['reportDelegation']>[1]
+): ReturnType<PelagoDirectCollabServices['reportDelegation']> {
+  const enrichedResult = await enrichDelegationReportResult({
+    runtime,
+    callerBot,
+    verifiedSessionId: sessionId,
+    delegationId: input.delegationId,
+    deliverablePaths: input.deliverablePaths,
+    artifactIds: input.artifactIds
+  })
+  const delegation = await runtime.pelagoOrg.supervisor.report({
+    callerBot,
+    callerSessionId: sessionId,
+    delegationId: input.delegationId,
+    summary: input.summary,
+    result: enrichedResult
+  })
+  return {
+    ok: true,
+    delegationId: delegation.delegationId,
+    status: delegation.status,
+    settledAt: delegation.settledAt
+  }
+}
+
+export async function escalateCollabDelegation(
+  runtime: OrcaRuntimeService,
+  callerBot: Bot,
+  sessionId: string,
+  input: Parameters<PelagoDirectCollabServices['escalateDelegation']>[1]
+): ReturnType<PelagoDirectCollabServices['escalateDelegation']> {
+  const outcome = await runtime.pelagoOrg.supervisor.escalate({
+    callerBot,
+    callerSessionId: sessionId,
+    delegationId: input.delegationId,
+    reason: input.reason,
+    severity: input.severity
+  })
+  return {
+    ok: true,
+    delegationId: outcome.delegation?.delegationId ?? null,
+    escalatedTo: outcome.targetBot?.name ?? 'owner',
+    status: outcome.delegation?.status ?? 'escalated'
+  }
+}
+
+export async function actOnCollabDelegation(
+  runtime: OrcaRuntimeService,
+  callerBot: Bot,
+  input: Parameters<PelagoDirectCollabServices['actOnDelegation']>[1]
+): ReturnType<PelagoDirectCollabServices['actOnDelegation']> {
+  const vaultSecrets = await collectActiveModelFabricVaultSecrets().catch(() => [])
+  const delegation = await runtime.pelagoOrg.supervisor.actOnDelegation({
+    callerBot,
+    delegationId: input.delegationId,
+    action: input.action,
+    feedback: input.feedback ? scrubDirectToolText(input.feedback, vaultSecrets) : undefined
+  })
+  if (input.action === 'reject' && delegation.status === 'in_progress') {
+    runtime.pelagoOrg.armStallWatchdog()
+  }
+  return {
+    ok: true,
+    delegationId: delegation.delegationId,
+    status: delegation.status,
+    revisionCount: delegation.revisionCount
+  }
+}
+
+export async function listCollabDelegations(
+  runtime: OrcaRuntimeService,
+  callerBot: Bot,
+  input: Parameters<PelagoDirectCollabServices['listDelegations']>[1]
+): ReturnType<PelagoDirectCollabServices['listDelegations']> {
+  const vaultSecrets = await collectActiveModelFabricVaultSecrets().catch(() => [])
+  const scrub = (s: string) => scrubDirectToolText(s, vaultSecrets)
+  const limit = Math.max(1, Math.min(50, input.limit ?? 20))
+  const [all, departments] = await Promise.all([
+    runtime.pelagoOrg.listDelegations({
+      batchId: input.batchId,
+      activeOnly: input.activeOnly,
+      limit: Math.max(limit, 200)
+    }),
+    runtime.pelagoOrg.listDepartments().catch(() => [])
+  ])
+  const bots = runtime.bots.list()
+  const scoped = all
+    .filter(
+      (d) =>
+        d.assigneeBotId === callerBot.id ||
+        d.issuerBotId === callerBot.id ||
+        isOrgAncestor(bots, callerBot.id, d.assigneeBotId, departments)
+    )
+    .slice(0, limit)
+  return {
+    count: scoped.length,
+    delegations: scoped.map((d) => {
+      const deliv = parseDelegationDeliverables(d.resultJson)
+      const safeCodes = deliv.codeDeliveries.map((cd) => ({
+        ...cd,
+        branch: scrub(cd.branch),
+        ...(cd.repoName ? { repoName: scrub(cd.repoName) } : {}),
+        ...(cd.baseRef ? { baseRef: scrub(cd.baseRef) } : {})
+      }))
+      return {
+        delegationId: d.delegationId,
+        parentDelegationId: d.parentDelegationId,
+        title: scrub(d.title),
+        status: d.status,
+        assigneeBotId: d.assigneeBotId,
+        issuerBotId: d.issuerBotId,
+        batchId: d.batchId,
+        summary: d.summary ? scrub(d.summary.slice(0, 240)) : null,
+        ...(safeCodes[0] ? { codeDelivery: safeCodes[0] } : {}),
+        ...(safeCodes.length > 1 ? { codeDeliveries: safeCodes } : {}),
+        ...(deliv.artifactIds.length > 0 ? { artifactIds: deliv.artifactIds } : {}),
+        ...(deliv.deliverablePaths.length > 0
+          ? { deliverablePaths: deliv.deliverablePaths.map(scrub) }
+          : {})
+      }
+    })
+  }
+}

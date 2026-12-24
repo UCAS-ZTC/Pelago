@@ -102,8 +102,7 @@ describe('R3-4 heavy long-context budgeting, CJK accuracy, and two-stage compact
         makeJournalMessage(
           seq++,
           'user',
-          `第 ${turn} 轮需求：请继续深入核查季度模块-${turn} 的业务明细、异常波动以及供应链成本结构。` +
-            '详细补充说明内容用于构造高密度中文长上下文对话轮次。'.repeat(12)
+          `第 ${turn} 轮需求：请继续深入核查季度模块-${turn} 的业务明细、异常波动以及供应链成本结构。${'详细补充说明内容用于构造高密度中文长上下文对话轮次。'.repeat(12)}`
         )
       )
       if (turn % 3 === 0) {
@@ -112,7 +111,7 @@ describe('R3-4 heavy long-context budgeting, CJK accuracy, and two-stage compact
             seq++,
             'read_file',
             `reports/q${(turn % 4) + 1}_module_${turn}.md`,
-            `# 季度数据表 ${turn}\n` + '数据行：营收 12,450 万元，研发占比 18.4%，经营性现金流净额 +3,120 万元。\n'.repeat(40)
+            `# 季度数据表 ${turn}\n${'数据行：营收 12,450 万元，研发占比 18.4%，经营性现金流净额 +3,120 万元。\n'.repeat(40)}`
           )
         )
       }
@@ -120,8 +119,7 @@ describe('R3-4 heavy long-context budgeting, CJK accuracy, and two-stage compact
         makeJournalMessage(
           seq++,
           'assistant',
-          `第 ${turn} 轮分析完成：模块-${turn} 关键结论已整理，税前利润率与研发费用率均在预期区间内。` +
-            '结论细节用于模拟真实多轮长回答内容。'.repeat(10)
+          `第 ${turn} 轮分析完成：模块-${turn} 关键结论已整理，税前利润率与研发费用率均在预期区间内。${'结论细节用于模拟真实多轮长回答内容。'.repeat(10)}`
         )
       )
     }
@@ -179,7 +177,7 @@ describe('R3-4 heavy long-context budgeting, CJK accuracy, and two-stage compact
             kind: 'tool_result',
             callId: `c${i}`,
             name: 'read_file',
-            text: `HEADER_${i}\n` + `Section ${i} dense content line for architecture spec.\n`.repeat(160) + `FOOTER_${i}`,
+            text: `HEADER_${i}\n${`Section ${i} dense content line for architecture spec.\n`.repeat(160)}FOOTER_${i}`,
             isError: false
           }
         ]
@@ -210,8 +208,8 @@ describe('R3-4 heavy long-context budgeting, CJK accuracy, and two-stage compact
     const originalCurrentPrompt =
       '【当前任务强约束 TASK-PIN-7744】必须在最终方案中给出三阶段迁移里程碑、回滚策略、灰度比例与 SLA 指标，缺一不可。'
     const messages: ModelFabricIrMessage[] = [
-      { role: 'user', parts: [{ kind: 'text', text: '旧对话第 1 轮：背景介绍 ' + '背景材料 '.repeat(120) }] },
-      { role: 'assistant', parts: [{ kind: 'text', text: '旧对话回复：了解背景 ' + '回复详情 '.repeat(120) }] },
+      { role: 'user', parts: [{ kind: 'text', text: `旧对话第 1 轮：背景介绍 ${'背景材料 '.repeat(120)}` }] },
+      { role: 'assistant', parts: [{ kind: 'text', text: `旧对话回复：了解背景 ${'回复详情 '.repeat(120)}` }] },
       { role: 'user', parts: [{ kind: 'text', text: originalCurrentPrompt }] }
     ]
     const currentTurnIdx = 2
@@ -219,7 +217,7 @@ describe('R3-4 heavy long-context budgeting, CJK accuracy, and two-stage compact
       messages.push({
         role: 'assistant',
         parts: [
-          { kind: 'text', text: `正在检查第 ${step} 个模块的配置与依赖情况。` + '过程说明。'.repeat(30) },
+          { kind: 'text', text: `正在检查第 ${step} 个模块的配置与依赖情况。${'过程说明。'.repeat(30)}` },
           { kind: 'tool_call', id: `step_${step}`, name: 'read_file', argsJson: `{"path":"svc/mod_${step}.ts"}` }
         ]
       })
@@ -230,7 +228,7 @@ describe('R3-4 heavy long-context budgeting, CJK accuracy, and two-stage compact
             kind: 'tool_result',
             callId: `step_${step}`,
             name: 'read_file',
-            text: `MODULE_${step} OK\n` + '代码片段与指标记录。'.repeat(60),
+            text: `MODULE_${step} OK\n${'代码片段与指标记录。'.repeat(60)}`,
             isError: false
           }
         ]
@@ -319,8 +317,8 @@ describe('R3-4 live turn overflow auto-recovery, iteration-1 preflight, max_toke
 
     const longHistory: ModelFabricIrMessage[] = []
     for (let i = 1; i <= 12; i += 1) {
-      longHistory.push({ role: 'user', parts: [{ kind: 'text', text: `History Q${i}: ` + 'long historical detail '.repeat(25) }] })
-      longHistory.push({ role: 'assistant', parts: [{ kind: 'text', text: `History A${i}: ` + 'long historical answer '.repeat(25) }] })
+      longHistory.push({ role: 'user', parts: [{ kind: 'text', text: `History Q${i}: ${'long historical detail '.repeat(25)}` }] })
+      longHistory.push({ role: 'assistant', parts: [{ kind: 'text', text: `History A${i}: ${'long historical answer '.repeat(25)}` }] })
     }
 
     const res = await runPelagoDirectTurnLoop({

@@ -2,35 +2,31 @@
 import { randomUUID } from 'node:crypto'
 import { redactSecretsFromText } from './model-fabric-auth-headers'
 import { buildCacheAffinityScopeKey } from './model-fabric-cache-affinity'
-import { computePromptPrefixHash, estimateApproxInputTokens } from './model-fabric-cache-signal'
-import { extractUpstreamErrorMessage } from './model-fabric-gateway-errors'
-import { readBoundedResponseBuffer } from './model-fabric-gateway-http'
+import { computePromptPrefixHash } from './model-fabric-cache-signal'
+import { resolveGatewayGrantPlan } from './model-fabric-gateway-target-resolution'
 import {
-  resolveGatewayGrantPlan,
-  type ResolvedGrantPlan
-} from './model-fabric-gateway-target-resolution'
-import {
-  MAX_INPROCESS_RESPONSE_BYTES,
   ModelFabricInProcessError,
   type GatewayInflightMeta,
   type InProcessModelFabricDispatchDeps,
   type ModelFabricInProcessRequestMeta,
   type OpenedInProcessResponse
 } from './model-fabric-inprocess-body'
+import {
+  buildEffectiveInProcessTargetIr,
+  estimateInProcessIrApproxInputTokens,
+  linkAbortController,
+  orderPlanTargets,
+  throwInProcessUpstreamHttpError
+} from './model-fabric-inprocess-upstream-helpers'
 import { CrossProtocolUnsupportedError, type ModelFabricIrRequest } from './model-fabric-ir-types'
-import { effortToThinkingBudget } from './model-fabric-ir-normalization'
 import { isFailoverStatusCode } from './model-fabric-key-cooldown'
-import { isLikelyOllamaEndpoint } from './model-fabric-ollama-probe'
 import { tryDispatchOllamaNativeChat } from './model-fabric-ollama-native-dispatch'
 import {
   encodeIrForProtocol,
   resolveCrossProtocolUpstreamUrl
 } from './model-fabric-protocol-bridge'
-import { orderRouteGroupTargetsWithPace } from './model-fabric-route-group-order'
 import { resolveTargetKeyDispatchOptions } from './model-fabric-route-group-selector'
 import { dispatchWithKeyFailover } from './model-fabric-upstream-dispatch'
-import { isLocalModelFabricProvider } from './model-fabric-usage-costing'
-import { defaultDirectContextWindowTokens } from '../pelago-direct/pelago-direct-context-usage'
 
 export {
   MAX_INPROCESS_RESPONSE_BYTES,
@@ -40,47 +36,6 @@ export {
   type ModelFabricInProcessRequestMeta,
   type OpenedInProcessResponse
 } from './model-fabric-inprocess-body'
-
-function linkAbortController(callerSignal?: AbortSignal) {
-  const controller = new AbortController()
-  const abort = () => controller.abort(callerSignal?.reason ?? new Error('Request aborted.'))
-  if (!callerSignal) {
-    return { controller, unlink: () => undefined }
-  }
-  if (callerSignal.aborted) {
-    abort()
-    return { controller, unlink: () => undefined }
-  }
-  callerSignal.addEventListener('abort', abort, { once: true })
-  return { controller, unlink: () => callerSignal.removeEventListener('abort', abort) }
-}
-
-async function orderPlanTargets(
-  deps: InProcessModelFabricDispatchDeps,
-  plan: Exclude<ResolvedGrantPlan, { kind: 'error' }>,
-  scopeKey: string | null,
-  approxInputTokens: number,
-  signal: AbortSignal
-) {
-  if (plan.kind === 'single') {
-    return {
-      ordered: [{ ...plan.target, primaryKeyId: null }],
-      sticky: deps.affinity.lookup(scopeKey),
-      waitedForPace: false
-    }
-  }
-  return orderRouteGroupTargetsWithPace({
-    group: plan.group,
-    targets: plan.targets,
-    scopeKey,
-    affinity: deps.affinity,
-    cooldowns: deps.cooldowns,
-    health: deps.health,
-    approxInputTokens,
-    signal,
-    onPaceAbort: () => new ModelFabricInProcessError('Request aborted during pace backoff.', 499)
-  })
-}
 
 /** Resolves route plan and opens an upstream HTTP response in-process without binding a TCP port. */
 export async function openInProcessUpstream(
@@ -122,15 +77,7 @@ export async function openInProcessUpstream(
         throw new ModelFabricInProcessError('Model Routing Center route changed during dispatch.', 499)
       }
     }
-    const irEstimateBytes = Buffer.byteLength(
-      JSON.stringify(ir, (key, value: unknown) =>
-        key === 'data' && typeof value === 'string' && value.length > 4096
-          ? `[binary:${Math.min(4096, Math.ceil(value.length / 256))}]`
-          : value
-      ),
-      'utf8'
-    )
-    const approxInputTokens = estimateApproxInputTokens(irEstimateBytes)
+    const approxInputTokens = estimateInProcessIrApproxInputTokens(ir)
     const prefixHash =
       plan.affinityMode === 'prefix'
         ? computePromptPrefixHash(
@@ -166,50 +113,14 @@ export async function openInProcessUpstream(
         sticky
       })
       try {
-        const localProvider = isLocalModelFabricProvider(provider)
-        const ollamaEndpoint = isLikelyOllamaEndpoint(provider)
-        const lowerModelId = modelId.trim().toLowerCase()
-        const modelEntry = provider.models.find((m) => m.id.trim().toLowerCase() === lowerModelId)
-        const targetContextWindowTokens =
-          modelEntry?.contextWindow ??
-          defaultDirectContextWindowTokens(modelId, { isLocalProvider: localProvider })
-        const ollamaNumCtx =
-          ollamaEndpoint && provider.protocol === 'openai-chat'
-            ? Math.min(
-                Math.max(
-                  4_096,
-                  ir.ollamaNumCtx ??
-                    modelEntry?.contextWindow ??
-                    Math.min(targetContextWindowTokens, 32_768)
-                ),
-                131_072
-              )
-            : undefined
-        // Clamp maxTokens cleanly to remaining window headroom across ALL 4 dialects using actual effective window (ollamaNumCtx when present).
-        const effectiveWindowTokens = ollamaNumCtx ?? targetContextWindowTokens
-        const remainingOutputHeadroom = Math.max(
-          256,
-          effectiveWindowTokens - approxInputTokens - Math.min(512, Math.floor(effectiveWindowTokens * 0.05))
-        )
-        let clampedMaxTokens: number | undefined
-        if (ir.maxTokens !== undefined && ir.maxTokens > 0) {
-          clampedMaxTokens = Math.min(Math.floor(ir.maxTokens), remainingOutputHeadroom)
-        } else if (provider.protocol === 'anthropic-messages') {
-          const desiredThinking = ir.thinkingBudgetTokens ?? effortToThinkingBudget(ir.reasoningEffort)
-          const anthropicDefault =
-            desiredThinking !== undefined ? Math.max(8_192, desiredThinking + 4_096) : 8_192
-          clampedMaxTokens = Math.min(anthropicDefault, remainingOutputHeadroom)
-        } else if (effectiveWindowTokens <= 32_768) {
-          clampedMaxTokens = Math.min(8_192, remainingOutputHeadroom)
-        }
-        const effectiveIr = {
-          ...ir,
-          model: modelId,
-          stream,
-          targetContextWindowTokens: effectiveWindowTokens,
-          ...(clampedMaxTokens !== undefined ? { maxTokens: clampedMaxTokens } : {}),
-          ...(ollamaNumCtx !== undefined ? { ollamaNumCtx } : { ollamaNumCtx: undefined })
-        }
+        const { effectiveIr, localProvider, ollamaEndpoint, ollamaNumCtx } =
+          buildEffectiveInProcessTargetIr({
+            provider,
+            modelId,
+            ir,
+            stream,
+            approxInputTokens
+          })
 
         let usedOllamaNative = false
         let dispatched: Awaited<ReturnType<typeof dispatchWithKeyFailover>> | null = null
@@ -269,7 +180,11 @@ export async function openInProcessUpstream(
         }
         if (deps.isClosed() || controller.signal.aborted) {
           await dispatched.response.body?.cancel().catch(() => undefined)
-          throw new ModelFabricInProcessError('Model Routing Center request aborted.', 499, provider.id)
+          throw new ModelFabricInProcessError(
+            'Model Routing Center request aborted.',
+            499,
+            provider.id
+          )
         }
         const status = dispatched.response.status
         if (hasMoreTargets && (isFailoverStatusCode(status) || status === 401 || status === 403)) {
@@ -277,31 +192,22 @@ export async function openInProcessUpstream(
           continue
         }
         if (!dispatched.response.ok) {
-          let redacted = ''
-          try {
-            const buf = await readBoundedResponseBuffer(
-              dispatched.response,
-              MAX_INPROCESS_RESPONSE_BYTES,
-              controller.signal
-            )
-            redacted = redactSecretsFromText(buf.toString('utf8'), plan.allSecrets)
-          } catch (readErr) {
-            const rMsg = readErr instanceof Error ? readErr.message : `Upstream error (${status}).`
-            throw new ModelFabricInProcessError(
-              redactSecretsFromText(rMsg, plan.allSecrets),
-              deps.isClosed() || controller.signal.aborted ? 499 : status,
-              provider.id
-            )
-          }
-          throw new ModelFabricInProcessError(
-            extractUpstreamErrorMessage(redacted, status),
+          await throwInProcessUpstreamHttpError({
+            deps,
+            controller,
+            response: dispatched.response,
             status,
-            provider.id
-          )
+            providerId: provider.id,
+            allSecrets: plan.allSecrets
+          })
         }
         if (deps.isClosed() || controller.signal.aborted) {
           await dispatched.response.body?.cancel().catch(() => undefined)
-          throw new ModelFabricInProcessError('Model Routing Center request aborted.', 499, provider.id)
+          throw new ModelFabricInProcessError(
+            'Model Routing Center request aborted.',
+            499,
+            provider.id
+          )
         }
         return {
           plan,

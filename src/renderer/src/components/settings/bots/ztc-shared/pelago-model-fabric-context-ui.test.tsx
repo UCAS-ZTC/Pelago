@@ -102,10 +102,10 @@ describe('R3-4 Model Routing Center context window & tool support UI', () => {
     await waitFor(() => {
       expect(mocks.replaceModels).toHaveBeenCalledTimes(1)
     })
-    const savedModels = mocks.replaceModels.mock.calls[0]?.[1] as Array<{
+    const savedModels = mocks.replaceModels.mock.calls[0]?.[1] as {
       id: string
       contextWindow?: number
-    }>
+    }[]
     expect(savedModels.find((m) => m.id === 'qwen2.5:7b')?.contextWindow).toBe(16384)
     expect(onUpdated).toHaveBeenCalledTimes(1)
   })

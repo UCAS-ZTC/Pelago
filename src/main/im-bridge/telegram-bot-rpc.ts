@@ -17,8 +17,6 @@ import {
   type TelegramMediaContext
 } from './telegram-bot-media'
 import {
-  TelegramApiEnvelopeSchema,
-  TelegramApiError,
   TelegramMessageSchema,
   TelegramUserSchema,
   type TelegramBotCommand,
@@ -27,7 +25,13 @@ import {
   type TelegramUser
 } from './telegram-bot-types'
 import {
-  assertTelegramCallbackData,
+  buildTelegramInlineKeyboard,
+  isTelegramHtmlParseError,
+  isTelegramNotModifiedError,
+  parseTelegramMethodResponse,
+  stripTelegramHtmlTags
+} from './telegram-bot-rpc-helpers'
+import {
   formatTelegramHtmlChunks,
   splitTelegramText,
   TELEGRAM_MAX_MESSAGE_CHARS
@@ -35,25 +39,6 @@ import {
 
 const REST_TIMEOUT_MS = 20_000
 const textEncoder = new TextEncoder()
-
-function isTelegramHtmlParseError(err: unknown): boolean {
-  return (
-    err instanceof TelegramApiError &&
-    err.statusCode === 400 &&
-    /can't parse entities|unsupported start tag|unexpected end tag|find end of the entity|parse entities/i.test(
-      err.message
-    )
-  )
-}
-
-function stripTelegramHtmlTags(html: string): string {
-  return html
-    .replace(/<\/?(?:b|i|u|s|em|strong|blockquote|tg-spoiler|code|pre|a(?:\s+[^>]*)?)>/gi, '')
-    .replaceAll('&lt;', '<')
-    .replaceAll('&gt;', '>')
-    .replaceAll('&quot;', '"')
-    .replaceAll('&amp;', '&')
-}
 
 export class TelegramBotRpcTransport {
   private readonly botToken: string
@@ -114,29 +99,7 @@ export class TelegramBotRpcTransport {
     } finally {
       bounded.dispose()
     }
-    let parsedJson: unknown
-    try {
-      parsedJson = JSON.parse(raw)
-    } catch {
-      parsedJson = null
-    }
-    const env = TelegramApiEnvelopeSchema.safeParse(parsedJson)
-    if (!res.ok || !env.success || !env.data.ok) {
-      const code = (env.success ? env.data.error_code : undefined) ?? res.status
-      const rawDesc =
-        (env.success ? env.data.description : undefined) ?? res.statusText ?? 'Unknown'
-      const retryAfter = env.success ? env.data.parameters?.retry_after : undefined
-      throw new TelegramApiError(
-        code,
-        `Telegram ${method} failed (${code}): ${this.redactToken(rawDesc)}`,
-        retryAfter
-      )
-    }
-    const validated = schema.safeParse(env.data.result)
-    if (!validated.success) {
-      throw new Error(`Telegram ${method} returned unexpected result shape.`)
-    }
-    return validated.data
+    return parseTelegramMethodResponse(method, schema, res, raw, (text) => this.redactToken(text))
   }
 
   getMe(signal?: AbortSignal): Promise<TelegramUser> {
@@ -182,12 +145,7 @@ export class TelegramBotRpcTransport {
       const isLast = i === htmlChunks.length - 1
       const inlineKeyboard =
         isLast && options?.buttons && options.buttons.length > 0
-          ? options.buttons.map((row) =>
-              row.map((btn) => ({
-                text: sliceAtCodeUnitLimit(btn.text, 64),
-                callback_data: assertTelegramCallbackData(btn.callback_data)
-              }))
-            )
+          ? buildTelegramInlineKeyboard(options.buttons)
           : undefined
       const payload: Record<string, unknown> = {
         chat_id: chatId,
@@ -234,13 +192,9 @@ export class TelegramBotRpcTransport {
     const htmlChunks = formatTelegramHtmlChunks(text, { markdown: options?.markdown, maxHtmlChars: TELEGRAM_MAX_MESSAGE_CHARS - 20 })
     if (htmlChunks.length === 0) { throw new Error('Telegram edited message text cannot be empty.') }
     const html = htmlChunks.length > 1 ? `${htmlChunks[0]!}\n…(truncated)` : htmlChunks[0]!
-    const replyMarkup = options?.buttons
-      ? {
-          inline_keyboard: options.buttons.map((row) =>
-            row.map((btn) => ({ text: sliceAtCodeUnitLimit(btn.text, 64), callback_data: assertTelegramCallbackData(btn.callback_data) }))
-          )
-        }
-      : { inline_keyboard: [] }
+    const replyMarkup = {
+      inline_keyboard: options?.buttons ? buildTelegramInlineKeyboard(options.buttons) : []
+    }
     const basePayload = {
       chat_id: chatId,
       message_id: messageId,
@@ -255,13 +209,13 @@ export class TelegramBotRpcTransport {
         { signal: options?.signal }
       )
     } catch (err) {
-      if (err instanceof TelegramApiError && err.statusCode === 400 && /not modified/i.test(err.message)) {
+      if (isTelegramNotModifiedError(err)) {
         return
       }
       if (isTelegramHtmlParseError(err)) {
         const plain = sliceAtCodeUnitLimit(stripTelegramHtmlTags(html) || text.trim(), TELEGRAM_MAX_MESSAGE_CHARS)
         await this.callMethod('editMessageText', z.unknown(), { ...basePayload, text: plain }, { signal: options?.signal }).catch((retryErr) => {
-          if (retryErr instanceof TelegramApiError && retryErr.statusCode === 400 && /not modified/i.test(retryErr.message)) { return }
+          if (isTelegramNotModifiedError(retryErr)) { return }
           throw retryErr
         })
         return

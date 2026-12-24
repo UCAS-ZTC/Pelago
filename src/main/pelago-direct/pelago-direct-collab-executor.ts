@@ -7,79 +7,22 @@ import {
   type PelagoRoutableTier
 } from '../../shared/ztc-bots/pelago-model-registry-schema'
 import type { ZtcCardStatus } from '../../shared/ztc-cards/ztc-card-types'
-import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import {
   executeDirectDevAndArtifactCollabTool,
   optBoundedInt,
   optBoundedStr,
   optEnum,
+  optStrArray,
+  parseMetrics,
+  parseOptionalJsonObject,
   reqBoundedStr
 } from './pelago-direct-collab-executor-dev'
 import {
   isPelagoDirectA2aToolName,
   type PelagoDirectCollabToolName
 } from './pelago-direct-collab-tool-defs'
-import type { PelagoDirectCollabMetricInput, PelagoDirectCollabServices } from './pelago-direct-collab-types'
-
-function optStrArray(args: Record<string, unknown>, key: string): string[] | undefined {
-  const val = args[key]
-  if (val === undefined) {
-    return undefined
-  }
-  if (!Array.isArray(val)) {
-    throw new Error(`Argument "${key}" must be an array of strings.`)
-  }
-  return val.filter((v): v is string => typeof v === 'string' && v.trim().length > 0).map((v) => v.trim())
-}
-
-function parseMetrics(raw: unknown): PelagoDirectCollabMetricInput[] | undefined {
-  if (raw === undefined) {
-    return undefined
-  }
-  if (!Array.isArray(raw)) {
-    throw new Error('Argument "metrics" must be an array.')
-  }
-  const out: PelagoDirectCollabMetricInput[] = []
-  for (const item of raw.slice(0, 12)) {
-    if (!item || typeof item !== 'object' || Array.isArray(item)) {
-      continue
-    }
-    const rec = item as Record<string, unknown>
-    if (typeof rec.label !== 'string' || !rec.label.trim() || typeof rec.value !== 'string' || !rec.value.trim()) {
-      continue
-    }
-    const trend = rec.trend === 'up' || rec.trend === 'down' || rec.trend === 'flat' ? rec.trend : undefined
-    out.push({
-      label: rec.label.trim(),
-      value: rec.value.trim(),
-      ...(typeof rec.delta === 'string' && rec.delta.trim() ? { delta: rec.delta.trim() } : {}),
-      ...(trend ? { trend } : {})
-    })
-  }
-  return out
-}
-
-function parseOptionalJsonObject(raw: unknown, key: string): Record<string, unknown> | undefined {
-  if (raw === undefined || raw === null || raw === '') {
-    return undefined
-  }
-  if (typeof raw === 'object' && !Array.isArray(raw)) {
-    return raw as Record<string, unknown>
-  }
-  if (typeof raw !== 'string') {
-    throw new Error(`Argument "${key}" must be a JSON object or JSON object string.`)
-  }
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(raw)
-  } catch {
-    throw new Error(`Argument "${key}" must be valid JSON.`)
-  }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    throw new Error(`Argument "${key}" must be a JSON object.`)
-  }
-  return parsed as Record<string, unknown>
-}
+import type { PelagoDirectCollabServices } from './pelago-direct-collab-types'
+import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 
 export async function executeDirectCollabTool(
   name: PelagoDirectCollabToolName,

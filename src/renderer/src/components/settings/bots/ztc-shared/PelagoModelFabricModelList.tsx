@@ -1,10 +1,8 @@
 // Editable provider model list with immediate persistence, debounced search & 50-row pagination.
-import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { Layers, Plus, Search } from 'lucide-react'
+import type React from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
 import { getModelFabricPreset } from '../../../../../../shared/model-fabric/model-fabric-presets'
@@ -18,6 +16,7 @@ import type { PelagoModelTier } from '../../../../../../shared/ztc-bots/pelago-m
 import { replaceModelFabricModels } from './pelago-model-fabric-client'
 import { clearGlobalDefaultModelFabricIf } from './PelagoModelFabricDefaultStrip'
 import { providerNeedsApiKey } from './pelago-model-fabric-labels'
+import { PelagoModelFabricModelListHeader } from './PelagoModelFabricModelListHeader'
 import { PelagoModelFabricModelRow } from './PelagoModelFabricModelRow'
 import {
   isContextDraftDirty,
@@ -294,66 +293,16 @@ export function PelagoModelFabricModelList({
 
   return (
     <section className="space-y-2.5 rounded-xl border border-border bg-card/50 p-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-foreground">
-          <Layers className="size-3.5 text-muted-foreground" aria-hidden />
-          <span>{t('pelago.modelFabric.models.title', 'Models & Pricing')}</span>
-          <Badge variant="outline">
-            <span className="text-3xs tabular-nums">{models.length}</span>
-          </Badge>
-          {routeGroups > 0 ? (
-            <Badge variant="secondary">
-              <span className="text-3xs tabular-nums">
-                {t('pelago.modelFabric.models.routeGroupCount', '{{count}} route groups', {
-                  count: routeGroups
-                })}
-              </span>
-            </Badge>
-          ) : null}
-        </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-1.5">
-        <form onSubmit={handleAddModel} className="flex min-w-0 flex-1 items-center gap-1.5">
-          <div className="min-w-0 flex-1">
-            <Input
-              density="compact"
-              spellCheck={false}
-              disabled={isLocked}
-              aria-label={t('pelago.modelFabric.models.addInputAria', 'New model ID')}
-              value={newModelId}
-              placeholder={t(
-                'pelago.modelFabric.models.addPlaceholder',
-                'Add model ID (e.g. deepseek-chat)'
-              )}
-              onChange={(e) => setNewModelId(e.target.value)}
-            />
-          </div>
-          <Button
-            type="submit"
-            size="xs"
-            variant="secondary"
-            disabled={isLocked || !newModelId.trim()}
-          >
-            <Plus className="size-3.5" aria-hidden />
-            <span>{t('pelago.modelFabric.models.addBtn', 'Add')}</span>
-          </Button>
-        </form>
-        {models.length > 6 ? (
-          <div className="relative w-full sm:w-44">
-            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              density="compact"
-              inset="leadingIcon"
-              data-pelago-filter-input="true"
-              aria-label={t('pelago.modelFabric.models.filterInputAria', 'Filter models')}
-              value={search}
-              placeholder={t('pelago.modelFabric.models.filterPlaceholder', 'Filter…')}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
-        ) : null}
-      </div>
+      <PelagoModelFabricModelListHeader
+        modelCount={models.length}
+        routeGroupCount={routeGroups}
+        newModelId={newModelId}
+        search={search}
+        isLocked={isLocked}
+        onNewModelIdChange={setNewModelId}
+        onAddModel={handleAddModel}
+        onSearchChange={setSearch}
+      />
 
       {filtered.length === 0 ? (
         <div className="rounded-md border border-dashed border-border/80 px-3 py-2 text-2xs text-muted-foreground">

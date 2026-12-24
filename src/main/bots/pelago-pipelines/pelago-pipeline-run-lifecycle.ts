@@ -7,7 +7,12 @@ import {
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
 import { clearDryRunArtifacts } from './pelago-pipeline-dryrun-artifacts'
 import type { PelagoPipelineEngineDeps } from './pelago-pipeline-engine'
-import { inspectFolderSnapshotDiff } from './pelago-pipeline-folder-snapshot'
+import {
+  prepareAndSyncPipelineWorkspace,
+  restorePipelinePriorSteps,
+  settleCompletedPipelineRun,
+  settleFailedPipelineRun
+} from './pelago-pipeline-lifecycle-helpers'
 import { settlePausedPipelineRun } from './pelago-pipeline-pause-settlement'
 import {
   PipelinePauseSignal,
@@ -89,94 +94,20 @@ export async function executePipelineRunLifecycle(args: {
       { ok: true, status: 'working' }
     )
 
-    const priorSteps = await store.listStepExecutions(claimed.runId)
-    const stepsById: Record<string, Record<string, unknown>> = {}
-    const priorCompletedStepsByNodeId = new Map<string, (typeof priorSteps)[number]>()
-    const priorPausedStepsByNodeId = new Map<string, (typeof priorSteps)[number]>()
-    let restoredOutput = claimed.cursor.lastAgentOutput ?? claimed.output
-    let restoredArtifactIds = claimed.cursor.lastAgentArtifactIds ?? [...claimed.artifactIds]
-    let restoredVerification = claimed.cursor.lastAgentVerification ?? null
-    for (const s of priorSteps) {
-      if (s.status === 'input-required') {
-        priorPausedStepsByNodeId.set(s.nodeId, s)
-      }
-      if (s.status !== 'completed') {
-        continue
-      }
-      priorCompletedStepsByNodeId.set(s.nodeId, s)
-      if (!s.output) {
-        continue
-      }
-      stepsById[s.nodeId] = s.output
-      if (s.nodeKind !== 'agent_step') {
-        continue
-      }
-      restoredOutput = claimed.cursor.lastAgentOutput ?? s.output
-      restoredArtifactIds = claimed.cursor.lastAgentArtifactIds ?? [...s.artifactIds]
-      if (claimed.cursor.lastAgentVerification === undefined && s.verification) {
-        restoredVerification = s.verification
-      }
-    }
-
-    const hadPersistedFolderSnapshot = Boolean(claimed.cursor.folderSnapshot)
-    const workspace = deps.prepareRunWorkspace
-      ? await deps.prepareRunWorkspace(claimed, def, { skipShellGates })
-      : null
-    if (def.requiresWorkspace && !workspace && claimed.triggerKind !== 'eval_replay') {
-      throw new Error(
-        `Pipeline "${def.name}" requires an active live workspace, but the bound workspace is missing, archived, or unavailable.`
-      )
-    }
-    let workspaceCursorDirty = false
-    if (
-      workspace?.isIsolatedBranch &&
-      !workspace.isFolderSnapshot &&
-      (workspace.effectiveWorktreeId !== claimed.cursor.isolatedWorktreeId ||
-        (workspace.baseCommit && workspace.baseCommit !== claimed.cursor.isolatedWorktreeBaseCommit))
-    ) {
-      claimed.cursor.isolatedWorktreeId = workspace.effectiveWorktreeId
-      if (workspace.baseCommit) {
-        claimed.cursor.isolatedWorktreeBaseCommit = workspace.baseCommit
-      }
-      workspaceCursorDirty = true
-    }
-    if (workspace?.isFolderSnapshot && workspace.folderSnapshot) {
-      const prevSnap = claimed.cursor.folderSnapshot
-      if (!prevSnap || prevSnap.sandboxDir !== workspace.folderSnapshot.sandboxDir) {
-        claimed.cursor.folderSnapshot = workspace.folderSnapshot
-        workspaceCursorDirty = true
-      }
-    }
-    if (workspaceCursorDirty) {
-      const savedCursor = await store.updateRunState(claimed.runId, ['working'], {
-        cursor: claimed.cursor,
-        updatedAt: now()
-      })
-      if (
-        !savedCursor &&
-        !hadPersistedFolderSnapshot &&
-        workspace?.isFolderSnapshot &&
-        workspace.folderSnapshot &&
-        workspace.folderSnapshot.runId === claimed.runId
-      ) {
-        const latest = await store.getRun(claimed.runId).catch(() => null)
-        if (latest?.status === 'canceled') {
-          const { discardFolderSnapshot } = await import('./pelago-pipeline-folder-snapshot')
-          await discardFolderSnapshot({ snapshot: workspace.folderSnapshot }).catch(() => undefined)
-        }
-        throw new Error('Pipeline run state changed while initializing non-Git folder snapshot.')
-      }
-    }
+    const restored = await restorePipelinePriorSteps(store, claimed)
+    const workspace = await prepareAndSyncPipelineWorkspace({
+      deps,
+      store,
+      claimed,
+      def,
+      skipShellGates,
+      now
+    })
 
     const ctx: PipelineNodeRuntimeState = {
       run: claimed,
       definition: def,
-      stepsById,
-      priorCompletedStepsByNodeId,
-      priorPausedStepsByNodeId,
-      lastOutput: restoredOutput,
-      lastArtifactIds: restoredArtifactIds,
-      lastVerification: restoredVerification,
+      ...restored,
       loopContext: null,
       skipShellGates,
       workspace,
@@ -247,61 +178,7 @@ export async function executePipelineRunLifecycle(args: {
     if (!isActiveOwner()) {
       return (await store.getRun(claimed.runId)) ?? ctx.run
     }
-    if (ctx.run.cursor.folderSnapshot) {
-      const snapStats = await inspectFolderSnapshotDiff({
-        snapshot: ctx.run.cursor.folderSnapshot,
-        vaultSecrets: []
-      }).catch(() => null)
-      if (snapStats) {
-        ctx.run.cursor.folderSnapshot = {
-          ...ctx.run.cursor.folderSnapshot,
-          changedFileCount: snapStats.diff.changedFileCount
-        }
-      }
-    }
-    const finishedAt = now()
-    const finalOutput = ctx.lastOutput ?? ctx.run.state
-    const settled = (
-      await store.commitRunTransition({
-        from: ['working'],
-        patch: {
-          status: 'completed',
-          state: ctx.run.state,
-          cursor: ctx.run.cursor,
-          artifactIds: ctx.run.artifactIds,
-          output: finalOutput,
-          totalCostUsd: ctx.run.totalCostUsd,
-          settledAt: finishedAt,
-          updatedAt: finishedAt
-        },
-        event: {
-          eventId: `ptraj_${randomUUID().slice(0, 12)}`,
-          runId: claimed.runId,
-          stepExecId: null,
-          nodeId: null,
-          iteration: null,
-          kind: 'run_settled',
-          summary: `Completed "${def.name}" · $${ctx.run.totalCostUsd.toFixed(4)}`,
-          data: {
-            status: 'completed',
-            costUsd: ctx.run.totalCostUsd,
-            artifactCount: ctx.run.artifactIds.length
-          },
-          createdAt: finishedAt
-        }
-      })
-    )?.run
-    if (!settled) {
-      return (await store.getRun(claimed.runId)) ?? ctx.run
-    }
-    deps.notifyChanged()
-    await deps.onRunSettled?.(settled)
-    await emitIfLive(
-      'pipeline.run.completed',
-      { artifactIds: settled.artifactIds, pipelineName: def.name },
-      { ok: true, status: 'completed', costUsd: settled.totalCostUsd, output: finalOutput }
-    )
-    return settled
+    return await settleCompletedPipelineRun({ deps, store, claimed, ctx, def, now, emitIfLive })
   } catch (error) {
     if (!isActiveOwner()) {
       return (await store.getRun(claimed.runId)) ?? claimed
@@ -310,38 +187,7 @@ export async function executePipelineRunLifecycle(args: {
     if (error instanceof PipelinePauseSignal) {
       return settlePausedPipelineRun({ deps, claimed, def, error, ts, emitIfLive })
     }
-
-    const current = await store.getRun(claimed.runId)
-    if (current?.status === 'canceled' || current?.status === 'input-required') {
-      return current
-    }
-    const message = error instanceof Error ? error.message : String(error)
-    const failedTransition = await store.commitRunTransition({
-      from: ['working'],
-      patch: {
-        status: 'failed', state: claimed.state, cursor: claimed.cursor,
-        artifactIds: claimed.artifactIds, errorMessage: message,
-        totalCostUsd: claimed.totalCostUsd, settledAt: ts, updatedAt: ts
-      },
-      event: {
-        eventId: `ptraj_${randomUUID().slice(0, 12)}`, runId: claimed.runId,
-        stepExecId: null, nodeId: claimed.cursor.activeNodeId ?? null, iteration: null,
-        kind: 'run_settled', summary: `Failed: ${message}`,
-        data: { status: 'failed', error: message }, createdAt: ts
-      },
-      closeSteps: { status: 'failed', reason: message, includeWaiting: true }
-    })
-    if (!failedTransition) {
-      return (await store.getRun(claimed.runId)) ?? claimed
-    }
-    const { run: failed, previousCursor } = failedTransition
-    if (previousCursor.pendingApprovalProposalId) {
-      await deps.settleApprovalProposal?.(previousCursor.pendingApprovalProposalId, 'rejected', message).catch(() => undefined)
-    }
-    deps.notifyChanged()
-    await deps.onRunSettled?.(failed)
-    await emitIfLive('pipeline.run.failed', { error: message, pipelineName: def.name }, { ok: false, status: 'failed', error: message })
-    return failed
+    return await settleFailedPipelineRun({ deps, store, claimed, def, error, ts, emitIfLive })
   } finally {
     clearTimeout(runTimer)
     if (claimed.dryRunSinks) { clearDryRunArtifacts(claimed.runId) }
