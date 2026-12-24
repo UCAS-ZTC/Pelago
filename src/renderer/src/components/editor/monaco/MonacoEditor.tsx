@@ -3,7 +3,8 @@ import Editor from '@monaco-editor/react'
 import type { editor, IRange } from 'monaco-editor'
 import type { MarkdownDocument } from '../../../../../shared/file-listing/file-document'
 import { useAppStore } from '@/store/index'
-import '@/lib/editor/monaco/monaco-setup'
+import { monaco } from '@/lib/editor/monaco/monaco-setup'
+import { defineBuiltInPelagoMonacoThemes } from '@/lib/editor/appearance/code-editor-theme'
 import { monacoTypographyOptions } from '@/lib/editor/appearance/editor-typography'
 import { useEditorTypography } from '@/lib/editor/appearance/use-editor-typography'
 import { useContextualCopySetup } from '../contextual-copy/useContextualCopySetup'
@@ -30,6 +31,7 @@ import { useMonacoGitBlame } from '../blame/use-monaco-git-blame'
 import { useMonacoEditorMount } from './use-monaco-editor-mount'
 import { snapshotMonacoViewState } from './monaco-view-state-persistence'
 import { MonacoMarkdownAnnotationOverlay } from '../markdown-source-tools/monaco/MonacoMarkdownAnnotationOverlay'
+import { InlineRewriteHost } from '../inline-rewrite/InlineRewriteHost'
 import { usePluginSyntaxLanguage } from './use-plugin-syntax-language'
 import {
   PLUGIN_SYNTAX_EDITOR_OPTIONS,
@@ -155,6 +157,12 @@ export default function MonacoEditor({
   const [gutterMenuLine, setGutterMenuLine] = useState(1)
   const [gutterMenuSelection, setGutterMenuSelection] = useState<IRange | null>(null)
   const monacoTheme = useMonacoTheme()
+
+  useEffect(() => {
+    if (mountedEditor) {
+      monaco.editor.setTheme(monacoTheme)
+    }
+  }, [mountedEditor, monacoTheme])
 
   const { queueReveal, cancelScheduledReveal, clearTransientRevealHighlight } =
     useMonacoRevealScheduler()
@@ -304,6 +312,12 @@ export default function MonacoEditor({
         setSelectionAnnotationTarget={annotations.setSelectionAnnotationTarget}
         onSubmitMarkdownComment={annotations.handleSubmitMarkdownComment}
       />
+      <InlineRewriteHost
+        editor={mountedEditor}
+        filePath={filePath}
+        language={language}
+        enabled={!readOnly && !passiveMirror && !autoHeight}
+      />
       <Editor
         key={modelUri}
         height={renderedEditorHeight === null ? '100%' : `${renderedEditorHeight}px`}
@@ -311,6 +325,8 @@ export default function MonacoEditor({
         // Use defaultValue because Orca owns later content sync; controlled values would duplicate setValue.
         defaultValue={content}
         theme={monacoTheme}
+        loading={<div className="h-full w-full bg-[var(--editor-surface)]" />}
+        beforeMount={(monacoApi) => defineBuiltInPelagoMonacoThemes(monacoApi)}
         onMount={handleMount}
         options={{
           dropIntoEditor: { enabled: false },

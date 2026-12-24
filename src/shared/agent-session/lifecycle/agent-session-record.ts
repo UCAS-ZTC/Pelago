@@ -42,20 +42,23 @@ import {
 } from './accounts/agent-session-account-home'
 
 import type { AgentSessionRunPlacement } from './agent-session-run-placement'
-import {
-  isOptionalModelFabricSelection,
-  type ModelFabricSelectionRef
-} from '../../model-fabric/model-fabric-identifiers'
-import {
-  hasValidOptionalProviderSwitchFields,
-  isAgentSessionOptions,
-  type AgentSessionProviderSwitchFields
-} from './provider-switch/agent-session-provider-switch'
-export { isAgentSessionOptions }
+import { isOptionalModelFabricSelection, type ModelFabricSelectionRef } from '../../model-fabric/model-fabric-identifiers'
+import { hasValidOptionalProviderSwitchFields, isAgentSessionOptions, type AgentSessionProviderSwitchFields } from './provider-switch/agent-session-provider-switch'
+import { isAgentSessionWorkspaceTarget } from './operations/structured-agent-session-create'
+export { isAgentSessionOptions, isAgentSessionWorkspaceTarget }
 
 export const AGENT_SESSION_RECORD_SCHEMA_VERSION = 2 as const
 
 export type AgentSessionWorkspaceKind = 'git-worktree' | 'folder'
+
+export type AgentSessionWorkspaceTarget = {
+  executionHostId: ExecutionHostId
+  workspaceId: string
+  remoteRootPath: string
+  sshTargetId?: string
+  runtimeEnvironmentId?: string
+  wslDistro?: string
+}
 
 /** WSL shares the local host id but has a distinct filesystem, account root and process namespace; isolate sessions from native twins. */
 export type AgentSessionExecutionLocation = {
@@ -139,6 +142,8 @@ export type AgentSessionRecord = AgentSessionProviderSwitchFields & {
   acquiredAccount?: unknown
   /** Initial launch directory in host path syntax. Floating sessions resume here; worktree/folder IDs resolve their durable location. */
   launchDirectory?: string
+  /** Remote/WSL workspace execution target when a local session bridges tools across hosts. */
+  workspaceTarget?: AgentSessionWorkspaceTarget
   /** Provider options the user chose, replayed whenever a new owner starts the session. */
   options?: Record<string, string>
   /** Session-scoped Model Fabric route: object = explicit BYOK/group, null = native opt-out, absent = inherit. */
@@ -204,12 +209,8 @@ export function agentSessionExecutionLocationsEqual(
   )
 }
 
-export function isAgentSessionExecutionLocation(
-  value: unknown
-): value is AgentSessionExecutionLocation {
-  if (typeof value !== 'object' || value === null) {
-    return false
-  }
+export function isAgentSessionExecutionLocation(value: unknown): value is AgentSessionExecutionLocation {
+  if (typeof value !== 'object' || value === null) { return false }
   const location = value as Partial<AgentSessionExecutionLocation>
   return (
     isBoundedString(location.executionHostId, MAX_ID_LENGTH) &&
@@ -219,20 +220,13 @@ export function isAgentSessionExecutionLocation(
   )
 }
 
-export function isAgentSessionProcessIdentity(
-  value: unknown
-): value is AgentSessionProcessIdentity {
-  if (typeof value !== 'object' || value === null) {
-    return false
-  }
+export function isAgentSessionProcessIdentity(value: unknown): value is AgentSessionProcessIdentity {
+  if (typeof value !== 'object' || value === null) { return false }
   const identity = value as Partial<AgentSessionProcessIdentity>
   return (
     isBoundedString(identity.hostId, MAX_ID_LENGTH) &&
-    Number.isSafeInteger(identity.pid) &&
-    (identity.pid as number) > 0 &&
-    (identity.processStartTimeMs === null ||
-      (Number.isSafeInteger(identity.processStartTimeMs) &&
-        (identity.processStartTimeMs as number) >= 0)) &&
+    Number.isSafeInteger(identity.pid) && (identity.pid as number) > 0 &&
+    (identity.processStartTimeMs === null || (Number.isSafeInteger(identity.processStartTimeMs) && (identity.processStartTimeMs as number) >= 0)) &&
     isBoundedString(identity.spawnToken, MAX_ID_LENGTH) &&
     (identity.runtime === undefined || isBoundedString(identity.runtime, MAX_ID_LENGTH))
   )
@@ -324,8 +318,8 @@ export function isPersistedAgentSessionObservationRecord(
       isStructuredAgentId(record.provider) &&
       isAgentSessionAccountHome(record.accountHome) &&
       isOptionalAgentSessionLaunchedAccount(record.launchedAccount) &&
-      (record.launchDirectory === undefined ||
-        isBoundedString(record.launchDirectory, MAX_PATH_LENGTH)) &&
+      (record.launchDirectory === undefined || isBoundedString(record.launchDirectory, MAX_PATH_LENGTH)) &&
+      (record.workspaceTarget === undefined || isAgentSessionWorkspaceTarget(record.workspaceTarget)) &&
       (record.options === undefined || isAgentSessionOptions(record.options)) &&
       isOptionalModelFabricSelection(record.modelFabric) &&
       (record.personaBotId === undefined || isBoundedString(record.personaBotId, MAX_ID_LENGTH)) &&

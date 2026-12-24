@@ -23,6 +23,7 @@ import {
   publishManagedServerConnect,
   publishUnservedHostServer
 } from './ssh-host-server-connect'
+import { runPlainFallbackConnect } from './ssh-plain-fallback-connect'
 import {
   admittedConnectAuthority,
   assertSshConnectsNotFenced,
@@ -57,7 +58,7 @@ import {
  */
 export async function connectTarget(
   targetId: string,
-  options: { automatic?: boolean; quiet?: boolean } = {}
+  options: { automatic?: boolean; quiet?: boolean; plainFallback?: boolean } = {}
 ): Promise<SshConnectionState> {
   await awaitSshStartupReady()
   const e2eProbePath = process.env.ORCA_E2E_FORBID_LOCAL_SSH_CONNECT_PROBE
@@ -71,7 +72,7 @@ export async function connectTarget(
       const label = getSshTargetRegistryStore()?.getTarget(targetId)?.label ?? targetId
       throw createSshUserDisconnectedError(label)
     }
-    return admitConnect(targetId, true, options.quiet === true)
+    return admitConnect(targetId, true, options.quiet === true, options.plainFallback === true)
   }
   clearSshCredentialDeclined(targetId)
   // Only explicit user connects may lift the re-pair and crash-loop caps.
@@ -83,7 +84,7 @@ export async function connectTarget(
   }
   const liftedEnvironments = await liftSshHostUserDisconnect(targetId)
   try {
-    return await admitConnect(targetId)
+    return await admitConnect(targetId, false, false, options.plainFallback === true)
   } finally {
     await resumeRuntimeEnvironmentStatus(liftedEnvironments)
   }
@@ -92,7 +93,8 @@ export async function connectTarget(
 async function admitConnect(
   targetId: string,
   automatic = false,
-  quiet = false
+  quiet = false,
+  plainFallback = false
 ): Promise<SshConnectionState> {
   // Fence requests that entered before disconnect/reset but resume after its cleanup.
   const admissionAuthority = getSshProviderAuthority(targetId)
@@ -139,7 +141,9 @@ async function admitConnect(
     : undefined
   const promise = quietMode
     ? doQuietConnect(targetId, replacePendingTransport, quietMode)
-    : doConnect(targetId, replacePendingTransport, automatic)
+    : plainFallback
+      ? runPlainFallbackConnect(targetId, replacePendingTransport, automatic)
+      : doConnect(targetId, replacePendingTransport, automatic)
   const attempt: ConnectAttempt = {
     authority: getSshProviderAuthority(targetId),
     promise,

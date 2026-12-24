@@ -1,10 +1,7 @@
 // Pure Model Fabric readiness and smart agent-ordering helpers for Engineering IDE's AI Coding Agent panel.
 import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
 import { isExternalAgentVisibleInPelago } from '../../../shared/agent-launch/catalog/pelago-external-agent-policy'
-import {
-  LOCAL_EXECUTION_HOST_ID,
-  type ExecutionHostId
-} from '../../../shared/execution-host/execution-host'
+import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
 import {
   isModelFabricProviderRunnable,
   isModelFabricRouteGroupRunnable
@@ -43,25 +40,22 @@ export function isModelFabricReady(
   return routeGroups.some((group) => isModelFabricRouteGroupRunnable(group, byId))
 }
 
-/** Orders available coding agents while filtering local external CLIs through the user's opt-in setting and excluding Pelago Direct on remote/WSL targets. */
+/** Orders available coding agents while filtering external CLIs and enabling Pelago Direct across Local, WSL 2, and SSH. */
 export function resolvePelagoIdeAvailableAgents({
   detectedAgents,
-  hostId,
-  isWslWorktree = false,
   pelagoDirectReady,
   fabricLoading,
   disabledTuiAgents,
   pelagoEnabledExternalAgents
 }: {
   detectedAgents: readonly string[] | null | undefined
-  hostId: ExecutionHostId
+  hostId?: ExecutionHostId
   isWslWorktree?: boolean
   pelagoDirectReady: boolean
   fabricLoading: boolean
   disabledTuiAgents?: readonly TuiAgent[] | null
   pelagoEnabledExternalAgents?: readonly TuiAgent[] | null
 }): TuiAgent[] {
-  const isNativeLocal = hostId === LOCAL_EXECUTION_HOST_ID && !isWslWorktree
   const visibilitySettings =
     pelagoEnabledExternalAgents !== undefined || disabledTuiAgents !== undefined
       ? {
@@ -87,9 +81,6 @@ export function resolvePelagoIdeAvailableAgents({
     ) {
       external.push(id)
     }
-  }
-  if (!isNativeLocal) {
-    return external
   }
   const directAllowed = isExternalAgentVisibleInPelago('pelago-direct', visibilitySettings)
   if (!directAllowed) {

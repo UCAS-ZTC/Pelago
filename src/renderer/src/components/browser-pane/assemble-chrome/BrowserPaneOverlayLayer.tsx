@@ -36,6 +36,7 @@ type BrowserOverlaySlotProps = {
   isWorktreeActive: boolean
   // Why: undefined = orphan tab (in browserTabs but not referenced by any group's unified-tab list); the fallback branch keeps these hidden.
   groupId: string | undefined
+  anchorNameOverride?: string
   isActive: boolean
   chromeShortcutScope: BrowserChromeShortcutScope
   // Why: overlay is a sibling of the group layout, so pane focus doesn't bubble to TabGroupPanel; re-sync it here or split-view clicks leave activeGroupIdByWorktree stale.
@@ -47,6 +48,7 @@ const BrowserOverlaySlot = memo(function BrowserOverlaySlot({
   browserTab,
   isWorktreeActive,
   groupId,
+  anchorNameOverride,
   isActive,
   chromeShortcutScope,
   onFocusOwningGroup
@@ -58,7 +60,7 @@ const BrowserOverlaySlot = memo(function BrowserOverlaySlot({
     },
     [browserTab.id]
   )
-  const anchorName = groupId !== undefined ? tabGroupBodyAnchorName(groupId) : undefined
+  const anchorName = anchorNameOverride ?? (groupId !== undefined ? tabGroupBodyAnchorName(groupId) : undefined)
   const browserPageIds =
     browserTab.pageIds && browserTab.pageIds.length > 0
       ? browserTab.pageIds
@@ -79,7 +81,8 @@ const BrowserOverlaySlot = memo(function BrowserOverlaySlot({
             height: `anchor-size(${anchorName} height)`,
             display: isPaintable ? 'flex' : 'none',
             pointerEvents: isActive ? 'auto' : 'none',
-            opacity: isActive ? 1 : 0
+            opacity: isActive ? 1 : 0,
+            zIndex: isActive ? 2 : 0
           }
         : {
             position: 'absolute',
@@ -108,7 +111,9 @@ const BrowserOverlaySlot = memo(function BrowserOverlaySlot({
       onFocusCapture={handleFocus}
     >
       <div ref={setSlotViewportRef} className="absolute inset-0 flex min-h-0 flex-col" />
-      <BrowserExtensionSidePanelDock workspace={browserTab} isPaintable={isPaintable} />
+      {typeof window !== 'undefined' && window.api?.browser ? (
+        <BrowserExtensionSidePanelDock workspace={browserTab} isPaintable={isPaintable} />
+      ) : null}
       <DeferredBrowserContent mountEligible={isPaintable} retainMounted={isWorktreeActive}>
         <BrowserPane
           browserTab={browserTab}
@@ -300,6 +305,77 @@ export const RetainedBrowserPaneOverlayLayer = memo(function RetainedBrowserPane
     <DeferredBrowserContent mountEligible={mountEligible}>
       <BrowserPaneOverlayLayer worktreeId={worktreeId} isWorktreeActive={isWorktreeActive} />
     </DeferredBrowserContent>
+  )
+})
+
+/** Retained CSS-anchored browser overlay layer for Engineering Mode Central Stage (left/right split panes). */
+export const IdeBrowserPaneOverlayLayer = memo(function IdeBrowserPaneOverlayLayer({
+  worktreeId,
+  browserTabs,
+  isWorktreeActive,
+  leftActiveBrowserId,
+  rightActiveBrowserId,
+  focusedPane,
+  leftAnchor,
+  rightAnchor,
+  onFocusPane
+}: {
+  worktreeId: string
+  browserTabs: readonly BrowserWorkspace[]
+  isWorktreeActive: boolean
+  leftActiveBrowserId: string | null
+  rightActiveBrowserId: string | null
+  focusedPane: 'left' | 'right'
+  leftAnchor: string | undefined
+  rightAnchor: string | undefined
+  onFocusPane: (pane: 'left' | 'right') => void
+}): React.JSX.Element {
+  useEffect(() => {
+    if (!isWorktreeActive || typeof window === 'undefined' || !window.api?.ui?.onBrowserPagePointerDown) {
+      return undefined
+    }
+    return window.api.ui.onBrowserPagePointerDown(({ browserPageId }) => {
+      const owner = resolveBrowserWorkspaceOwner(useAppStore.getState(), browserPageId, worktreeId)
+      if (!owner) {
+        return
+      }
+      if (owner.workspaceId === rightActiveBrowserId) {
+        onFocusPane('right')
+      } else if (owner.workspaceId === leftActiveBrowserId) {
+        onFocusPane('left')
+      }
+    })
+  }, [isWorktreeActive, leftActiveBrowserId, onFocusPane, rightActiveBrowserId, worktreeId])
+
+  const handleFocusPane = useCallback(
+    (paneId: string) => onFocusPane(paneId === 'right' ? 'right' : 'left'),
+    [onFocusPane]
+  )
+
+  return (
+    <>
+      {browserTabs.map((browserTab) => {
+        const inLeft = leftActiveBrowserId === browserTab.id
+        const inRight = rightActiveBrowserId === browserTab.id
+        const assignedPane = inLeft && inRight ? focusedPane : inRight ? 'right' : inLeft ? 'left' : null
+        const anchorName = assignedPane === 'right' ? rightAnchor : assignedPane === 'left' ? leftAnchor : undefined
+        const isActive = isWorktreeActive && assignedPane !== null
+        const chromeShortcutScope: BrowserChromeShortcutScope =
+          isActive && assignedPane === focusedPane ? 'focused' : 'inactive'
+        return (
+          <BrowserOverlaySlot
+            key={browserTab.id}
+            browserTab={browserTab}
+            isWorktreeActive={isWorktreeActive}
+            groupId={assignedPane ?? undefined}
+            anchorNameOverride={anchorName}
+            isActive={isActive}
+            chromeShortcutScope={chromeShortcutScope}
+            onFocusOwningGroup={assignedPane ? handleFocusPane : undefined}
+          />
+        )
+      })}
+    </>
   )
 })
 

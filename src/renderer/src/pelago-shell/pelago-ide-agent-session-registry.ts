@@ -1,18 +1,28 @@
-// Leaf registry of Coding IDE right-sidebar agent sessions & scoped tab ownership for NativeChatView.
+// Registry of Coding IDE right-sidebar multi-thread agent sessions & scoped tab ownership for NativeChatView.
 import { useSyncExternalStore } from 'react'
-import { ALL_TUI_AGENTS } from '../../../shared/agent-launch/catalog/tui-agent-display-names'
 import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
 import { clearPelagoIdeAgentComposerDrafts } from './pelago-ide-agent-composer-drafts'
 import {
-  hydratePersistedIdeSessions,
-  MAX_ACTIVE_IDE_SESSIONS,
+  hydratePersistedIdeThreads,
   MAX_OWNED_IDE_SESSION_KEYS,
+  MAX_THREADS_PER_WORKSPACE,
   pelagoIdeAgentWorkspaceKey,
   pelagoIdeOwnedSessionScopeKey,
-  persistActiveIdeSessions,
+  persistIdeThreads,
   persistOwnedIdeSessionKeys,
-  type PelagoIdeAgentSessionRecord
+  sanitizePelagoIdeSessionTitle,
+  threadToSessionRecord,
+  type PelagoIdeAgentSessionRecord,
+  type PelagoIdeAgentThreadRecord,
+  type PelagoIdeExecutionTarget
 } from './pelago-ide-agent-session-storage'
+import {
+  adoptSnapshotTabsIntoWorkspaceThreads,
+  buildNewThreadRecord,
+  buildReplacementEmptyThread,
+  upsertThreadFromSessionRecord,
+  type SnapshotTabCandidate
+} from './pelago-ide-thread-ops'
 
 export {
   getPelagoIdeAgentComposerDraft,
@@ -21,88 +31,102 @@ export {
   usePelagoIdeAgentComposerDraft,
   type PelagoIdeAgentComposerDraft
 } from './pelago-ide-agent-composer-drafts'
-export { pelagoIdeAgentWorkspaceKey, type PelagoIdeAgentSessionRecord }
+export {
+  pelagoIdeAgentWorkspaceKey,
+  sanitizePelagoIdeSessionTitle,
+  type PelagoIdeAgentSessionRecord,
+  type PelagoIdeAgentThreadRecord,
+  type PelagoIdeExecutionTarget
+}
 
-const sessionByWorkspaceKey = new Map<string, PelagoIdeAgentSessionRecord>()
+const EMPTY_THREADS: readonly PelagoIdeAgentThreadRecord[] = []
+const threadsByWorkspaceKey = new Map<string, PelagoIdeAgentThreadRecord[]>()
+const activeThreadIdByWorkspaceKey = new Map<string, string>()
+const sessionCacheByWorkspaceKey = new Map<string, PelagoIdeAgentSessionRecord | null>()
 const worktreeIdByTabId = new Map<string, string>()
 const ownedSessionKeys = new Set<string>()
 const sessionListeners = new Set<() => void>()
 let pendingDeferredSessionNotify = false
 
-const IDE_SESSION_TITLE_PREFIX_RE =
-  /^(?:\[(?:Active file:(?:[^[\]\r\n]|\[(?:[^[\]\r\n]|\[[^[\]\r\n]*\])*\])*|Ask mode[^\]\r\n]*)\]\s*)+/i
-
-/** Strips leading IDE context prefixes (`[Active file: ...]`, `[Ask mode ...]`) from derived session titles. */
-export function sanitizePelagoIdeSessionTitle(raw: string | undefined): string {
-  if (!raw) {
-    return ''
+function rebuildWorkspaceSessionCache(wsKey: string): void {
+  const list = threadsByWorkspaceKey.get(wsKey)
+  if (!list || list.length === 0) {
+    activeThreadIdByWorkspaceKey.delete(wsKey)
+    sessionCacheByWorkspaceKey.set(wsKey, null)
+    return
   }
-  return raw.trim().replace(IDE_SESSION_TITLE_PREFIX_RE, '').trim()
+  const activeId = activeThreadIdByWorkspaceKey.get(wsKey)
+  const active = (activeId ? list.find((item) => item.threadId === activeId) : undefined) ?? list[0]
+  if (active && active.threadId !== activeId) { activeThreadIdByWorkspaceKey.set(wsKey, active.threadId) }
+  sessionCacheByWorkspaceKey.set(wsKey, threadToSessionRecord(active))
 }
 
-hydratePersistedIdeSessions(sessionByWorkspaceKey, worktreeIdByTabId, ownedSessionKeys)
-for (const [wsKey, record] of sessionByWorkspaceKey) {
-  const cleaned = sanitizePelagoIdeSessionTitle(record.title)
-  if (cleaned && cleaned !== record.title) {
-    sessionByWorkspaceKey.set(wsKey, { ...record, title: cleaned })
-  }
-}
+hydratePersistedIdeThreads(threadsByWorkspaceKey, activeThreadIdByWorkspaceKey, worktreeIdByTabId, ownedSessionKeys)
+for (const wsKey of threadsByWorkspaceKey.keys()) { rebuildWorkspaceSessionCache(wsKey) }
 
-function rememberOwnedSessionKey(
-  hostId: ExecutionHostId,
-  worktreeId: string,
-  sessionId: string
-): boolean {
-  if (!hostId || !worktreeId || !sessionId) {
-    return false
-  }
+function rememberOwnedSessionKey(hostId: ExecutionHostId, worktreeId: string, sessionId: string): boolean {
+  if (!hostId || !worktreeId || !sessionId) { return false }
   const key = pelagoIdeOwnedSessionScopeKey(hostId, worktreeId, sessionId)
   const existed = ownedSessionKeys.has(key)
-  if (existed) {
-    ownedSessionKeys.delete(key)
-  }
+  if (existed) { ownedSessionKeys.delete(key) }
   ownedSessionKeys.add(key)
   while (ownedSessionKeys.size > MAX_OWNED_IDE_SESSION_KEYS) {
     const oldest = ownedSessionKeys.values().next().value
-    if (oldest === undefined) {
-      break
-    }
+    if (oldest === undefined) { break }
     ownedSessionKeys.delete(oldest)
   }
-  if (!existed) {
-    persistOwnedIdeSessionKeys(ownedSessionKeys)
-  }
+  if (!existed) { persistOwnedIdeSessionKeys(ownedSessionKeys) }
   return !existed
 }
 
 function notifySessionListeners(): void {
-  for (const listener of sessionListeners) {
-    listener()
-  }
+  for (const listener of sessionListeners) { listener() }
 }
 
 function scheduleDeferredSessionNotify(): void {
-  if (pendingDeferredSessionNotify) {
-    return
-  }
+  if (pendingDeferredSessionNotify) { return }
   pendingDeferredSessionNotify = true
-  queueMicrotask(() => {
-    pendingDeferredSessionNotify = false
-    notifySessionListeners()
-  })
+  queueMicrotask(() => { pendingDeferredSessionNotify = false; notifySessionListeners() })
 }
 
 export function subscribePelagoIdeAgentSessions(listener: () => void): () => void {
   sessionListeners.add(listener)
-  return () => {
-    sessionListeners.delete(listener)
-  }
+  return () => { sessionListeners.delete(listener) }
 }
 
-export function usePelagoIdeAgentSession(
-  hostId: ExecutionHostId,
-  worktreeId: string | null
-): PelagoIdeAgentSessionRecord | null {
+export function getPelagoIdeAgentThreads(hostId: ExecutionHostId, worktreeId: string): readonly PelagoIdeAgentThreadRecord[] {
+  return threadsByWorkspaceKey.get(pelagoIdeAgentWorkspaceKey(hostId, worktreeId)) ?? EMPTY_THREADS
+}
+
+export function getPelagoIdeActiveThread(hostId: ExecutionHostId, worktreeId: string): PelagoIdeAgentThreadRecord | null {
+  const wsKey = pelagoIdeAgentWorkspaceKey(hostId, worktreeId)
+  const list = threadsByWorkspaceKey.get(wsKey)
+  if (!list || list.length === 0) { return null }
+  const activeId = activeThreadIdByWorkspaceKey.get(wsKey)
+  return (activeId ? list.find((item) => item.threadId === activeId) : undefined) ?? list[0] ?? null
+}
+
+export function getPelagoIdeAgentSession(hostId: ExecutionHostId, worktreeId: string): PelagoIdeAgentSessionRecord | null {
+  return sessionCacheByWorkspaceKey.get(pelagoIdeAgentWorkspaceKey(hostId, worktreeId)) ?? null
+}
+
+export function usePelagoIdeAgentThreads(hostId: ExecutionHostId, worktreeId: string | null): readonly PelagoIdeAgentThreadRecord[] {
+  return useSyncExternalStore(
+    subscribePelagoIdeAgentSessions,
+    () => (worktreeId ? getPelagoIdeAgentThreads(hostId, worktreeId) : EMPTY_THREADS),
+    () => (worktreeId ? getPelagoIdeAgentThreads(hostId, worktreeId) : EMPTY_THREADS)
+  )
+}
+
+export function usePelagoIdeActiveThread(hostId: ExecutionHostId, worktreeId: string | null): PelagoIdeAgentThreadRecord | null {
+  return useSyncExternalStore(
+    subscribePelagoIdeAgentSessions,
+    () => (worktreeId ? getPelagoIdeActiveThread(hostId, worktreeId) : null),
+    () => (worktreeId ? getPelagoIdeActiveThread(hostId, worktreeId) : null)
+  )
+}
+
+export function usePelagoIdeAgentSession(hostId: ExecutionHostId, worktreeId: string | null): PelagoIdeAgentSessionRecord | null {
   return useSyncExternalStore(
     subscribePelagoIdeAgentSessions,
     () => (worktreeId ? getPelagoIdeAgentSession(hostId, worktreeId) : null),
@@ -110,168 +134,163 @@ export function usePelagoIdeAgentSession(
   )
 }
 
-/** Claim scoped `(hostId, worktreeId, sessionId)` BEFORE invoking `agentSession.create`. */
-export function claimPelagoIdeAgentSession(
+function commitWorkspaceThreads(wsKey: string, nextThreads: PelagoIdeAgentThreadRecord[], nextActiveThreadId: string | null): void {
+  if (nextThreads.length === 0) {
+    threadsByWorkspaceKey.delete(wsKey)
+    activeThreadIdByWorkspaceKey.delete(wsKey)
+  } else {
+    threadsByWorkspaceKey.set(wsKey, nextThreads.slice(0, MAX_THREADS_PER_WORKSPACE))
+    if (nextActiveThreadId) { activeThreadIdByWorkspaceKey.set(wsKey, nextActiveThreadId) }
+  }
+  rebuildWorkspaceSessionCache(wsKey)
+  persistIdeThreads(threadsByWorkspaceKey, activeThreadIdByWorkspaceKey)
+  notifySessionListeners()
+}
+
+export function createPelagoIdeAgentThread(
   hostId: ExecutionHostId,
   worktreeId: string,
-  sessionId: string
-): void {
+  init?: Parameters<typeof buildNewThreadRecord>[2]
+): PelagoIdeAgentThreadRecord {
+  const wsKey = pelagoIdeAgentWorkspaceKey(hostId, worktreeId)
+  const existing = threadsByWorkspaceKey.get(wsKey) ?? []
+  const active = getPelagoIdeActiveThread(hostId, worktreeId)
+  if (active && active.sessionId === null && !active.targetWorktreeId) { return active }
+  const reusable = existing.find((item) => item.sessionId === null && !item.targetWorktreeId)
+  if (reusable) {
+    commitWorkspaceThreads(wsKey, [...existing], reusable.threadId)
+    return reusable
+  }
+  const nextThread = buildNewThreadRecord(hostId, worktreeId, init)
+  for (const dropped of existing.slice(MAX_THREADS_PER_WORKSPACE - 1)) { worktreeIdByTabId.delete(dropped.tabId) }
+  commitWorkspaceThreads(wsKey, [nextThread, ...existing].slice(0, MAX_THREADS_PER_WORKSPACE), nextThread.threadId)
+  return nextThread
+}
+
+export function selectPelagoIdeAgentThread(hostId: ExecutionHostId, worktreeId: string, threadId: string): PelagoIdeAgentThreadRecord | null {
+  const wsKey = pelagoIdeAgentWorkspaceKey(hostId, worktreeId)
+  const list = threadsByWorkspaceKey.get(wsKey) ?? []
+  const target = list.find((item) => item.threadId === threadId) ?? null
+  if (!target) { return null }
+  commitWorkspaceThreads(wsKey, list, target.threadId)
+  return target
+}
+
+export function updatePelagoIdeAgentThread(
+  hostId: ExecutionHostId,
+  worktreeId: string,
+  threadId: string,
+  patch: Partial<PelagoIdeAgentThreadRecord>
+): PelagoIdeAgentThreadRecord | null {
+  const wsKey = pelagoIdeAgentWorkspaceKey(hostId, worktreeId)
+  const list = threadsByWorkspaceKey.get(wsKey) ?? []
+  let updated: PelagoIdeAgentThreadRecord | null = null
+  const nextList = list.map((item) => {
+    if (item.threadId !== threadId) { return item }
+    updated = { ...item, ...patch, updatedAt: Date.now() }
+    return updated
+  })
+  if (!updated) { return null }
+  const resolved = updated as PelagoIdeAgentThreadRecord
+  if (resolved.sessionId) { worktreeIdByTabId.set(resolved.tabId, resolved.targetWorktreeId ?? resolved.worktreeId) }
+  commitWorkspaceThreads(wsKey, nextList, activeThreadIdByWorkspaceKey.get(wsKey) ?? resolved.threadId)
+  return resolved
+}
+
+export function renamePelagoIdeAgentThread(hostId: ExecutionHostId, worktreeId: string, threadId: string, title: string): void {
+  const clean = sanitizePelagoIdeSessionTitle(title) || title.trim()
+  if (clean) { updatePelagoIdeAgentThread(hostId, worktreeId, threadId, { title: clean.slice(0, 64) }) }
+}
+
+export function deletePelagoIdeAgentThread(hostId: ExecutionHostId, worktreeId: string, threadId: string): PelagoIdeAgentThreadRecord | null {
+  const wsKey = pelagoIdeAgentWorkspaceKey(hostId, worktreeId)
+  const list = threadsByWorkspaceKey.get(wsKey) ?? []
+  const removed = list.find((item) => item.threadId === threadId) ?? null
+  if (!removed) { return null }
+  worktreeIdByTabId.delete(removed.tabId)
+  const remaining = list.filter((item) => item.threadId !== threadId)
+  const prevActive = activeThreadIdByWorkspaceKey.get(wsKey)
+  const nextActive = prevActive === threadId ? (remaining[0]?.threadId ?? null) : (prevActive ?? remaining[0]?.threadId ?? null)
+  commitWorkspaceThreads(wsKey, remaining, nextActive)
+  return removed
+}
+
+export function claimPelagoIdeAgentSession(hostId: ExecutionHostId, worktreeId: string, sessionId: string, targetWorktreeId?: string): void {
   rememberOwnedSessionKey(hostId, worktreeId, sessionId)
+  if (targetWorktreeId && targetWorktreeId !== worktreeId) { rememberOwnedSessionKey(hostId, targetWorktreeId, sessionId) }
 }
 
-/** Release a pre-create claim ONLY when creation failed and no active sidebar record owns it. */
-export function releasePelagoIdeAgentSessionClaim(
-  hostId: ExecutionHostId,
-  worktreeId: string,
-  sessionId: string
-): void {
-  const active = sessionByWorkspaceKey.get(pelagoIdeAgentWorkspaceKey(hostId, worktreeId))
-  if (active && active.sessionId === sessionId) {
-    return
+export function releasePelagoIdeAgentSessionClaim(hostId: ExecutionHostId, worktreeId: string, sessionId: string, targetWorktreeId?: string): void {
+  const threads = threadsByWorkspaceKey.get(pelagoIdeAgentWorkspaceKey(hostId, worktreeId)) ?? []
+  if (threads.some((item) => item.sessionId === sessionId)) { return }
+  let changed = ownedSessionKeys.delete(pelagoIdeOwnedSessionScopeKey(hostId, worktreeId, sessionId))
+  if (targetWorktreeId && targetWorktreeId !== worktreeId) {
+    changed = ownedSessionKeys.delete(pelagoIdeOwnedSessionScopeKey(hostId, targetWorktreeId, sessionId)) || changed
   }
-  if (ownedSessionKeys.delete(pelagoIdeOwnedSessionScopeKey(hostId, worktreeId, sessionId))) {
-    persistOwnedIdeSessionKeys(ownedSessionKeys)
-  }
+  if (changed) { persistOwnedIdeSessionKeys(ownedSessionKeys) }
 }
 
-export function isPelagoIdeOwnedAgentSession(
-  hostId: ExecutionHostId,
-  worktreeId: string,
-  sessionId: string,
-  replacesSessionId?: string
-): boolean {
+export function isPelagoIdeOwnedAgentSession(hostId: ExecutionHostId, worktreeId: string, sessionId: string, replacesSessionId?: string): boolean {
   return (
     ownedSessionKeys.has(pelagoIdeOwnedSessionScopeKey(hostId, worktreeId, sessionId)) ||
-    (replacesSessionId !== undefined &&
-      ownedSessionKeys.has(pelagoIdeOwnedSessionScopeKey(hostId, worktreeId, replacesSessionId)))
+    (replacesSessionId !== undefined && ownedSessionKeys.has(pelagoIdeOwnedSessionScopeKey(hostId, worktreeId, replacesSessionId)))
   )
 }
 
-/** Adopts same-host, same-worktree replacement sessions and defers React notifications out of store reducers. */
-export function syncPelagoIdeOwnedSessionsFromSnapshot(
-  hostId: ExecutionHostId,
-  worktreeId: string,
-  tabs: readonly {
-    type: string
-    sessionId?: string
-    replacesSessionId?: string
-    agent?: string
-    title?: string
-  }[]
-): void {
-  const wsKey = pelagoIdeAgentWorkspaceKey(hostId, worktreeId)
-  const record = sessionByWorkspaceKey.get(wsKey)
-  let changed = false
-  for (const tab of tabs) {
-    if (tab.type !== 'agent-session' || !tab.sessionId) {
-      continue
-    }
-    const replacedId = tab.replacesSessionId
-    const ownsReplaced =
-      replacedId !== undefined &&
-      ownedSessionKeys.has(pelagoIdeOwnedSessionScopeKey(hostId, worktreeId, replacedId))
-    if (ownsReplaced) {
-      rememberOwnedSessionKey(hostId, worktreeId, tab.sessionId)
-    }
-    if (!ownedSessionKeys.has(pelagoIdeOwnedSessionScopeKey(hostId, worktreeId, tab.sessionId))) {
-      continue
-    }
-    if (!record || (record.sessionId !== tab.sessionId && record.sessionId !== replacedId)) {
-      continue
-    }
-    const matchedAgent = tab.agent
-      ? ALL_TUI_AGENTS.find((candidate) => candidate === tab.agent)
-      : undefined
-    const nextAgent = matchedAgent ?? record.agent
-    const sanitizedTitle = sanitizePelagoIdeSessionTitle(tab.title)
-    const fallbackTitle = sanitizePelagoIdeSessionTitle(record.title) || record.title
-    const nextTitle = sanitizedTitle || fallbackTitle
-    if (
-      record.sessionId !== tab.sessionId ||
-      record.agent !== nextAgent ||
-      record.title !== nextTitle
-    ) {
-      sessionByWorkspaceKey.set(wsKey, {
-        ...record,
-        sessionId: tab.sessionId,
-        agent: nextAgent,
-        title: nextTitle
-      })
-      changed = true
-    }
-  }
+export function syncPelagoIdeOwnedSessionsFromSnapshot(hostId: ExecutionHostId, worktreeId: string, tabs: readonly SnapshotTabCandidate[]): void {
+  const changed = adoptSnapshotTabsIntoWorkspaceThreads({
+    threadsByWorkspaceKey,
+    ownedSessionKeys,
+    hostId,
+    worktreeId,
+    tabs,
+    rememberOwned: (h, w, s) => { rememberOwnedSessionKey(h, w, s) },
+    onWorkspaceChanged: rebuildWorkspaceSessionCache
+  })
   if (changed) {
-    persistActiveIdeSessions(sessionByWorkspaceKey)
+    persistIdeThreads(threadsByWorkspaceKey, activeThreadIdByWorkspaceKey)
     scheduleDeferredSessionNotify()
   }
 }
 
-export function getPelagoIdeAgentSession(
-  hostId: ExecutionHostId,
-  worktreeId: string
-): PelagoIdeAgentSessionRecord | null {
-  return sessionByWorkspaceKey.get(pelagoIdeAgentWorkspaceKey(hostId, worktreeId)) ?? null
-}
-
 export function setPelagoIdeAgentSession(record: PelagoIdeAgentSessionRecord): void {
-  const key = pelagoIdeAgentWorkspaceKey(record.hostId, record.worktreeId)
-  const prev = sessionByWorkspaceKey.get(key)
-  if (prev && prev.tabId !== record.tabId) {
-    worktreeIdByTabId.delete(prev.tabId)
-  }
-  sessionByWorkspaceKey.delete(key)
-  while (sessionByWorkspaceKey.size >= MAX_ACTIVE_IDE_SESSIONS) {
-    const oldest = sessionByWorkspaceKey.entries().next().value
-    if (!oldest) {
-      break
-    }
-    sessionByWorkspaceKey.delete(oldest[0])
-    worktreeIdByTabId.delete(oldest[1].tabId)
-  }
-  const cleanedTitle = sanitizePelagoIdeSessionTitle(record.title) || record.title.trim()
-  const normalizedRecord =
-    cleanedTitle === record.title ? record : { ...record, title: cleanedTitle }
-  sessionByWorkspaceKey.set(key, normalizedRecord)
-  worktreeIdByTabId.set(normalizedRecord.tabId, normalizedRecord.worktreeId)
-  rememberOwnedSessionKey(
-    normalizedRecord.hostId,
-    normalizedRecord.worktreeId,
-    normalizedRecord.sessionId
-  )
-  persistActiveIdeSessions(sessionByWorkspaceKey)
-  notifySessionListeners()
+  const wsKey = pelagoIdeAgentWorkspaceKey(record.hostId, record.worktreeId)
+  const existing = threadsByWorkspaceKey.get(wsKey) ?? []
+  const { nextThread, replacedTabId, nextList } = upsertThreadFromSessionRecord(existing, activeThreadIdByWorkspaceKey.get(wsKey), record)
+  if (replacedTabId) { worktreeIdByTabId.delete(replacedTabId) }
+  worktreeIdByTabId.set(nextThread.tabId, nextThread.targetWorktreeId ?? nextThread.worktreeId)
+  claimPelagoIdeAgentSession(record.hostId, record.worktreeId, record.sessionId, record.targetWorktreeId)
+  commitWorkspaceThreads(wsKey, nextList, nextThread.threadId)
 }
 
-export function deletePelagoIdeAgentSession(
-  hostId: ExecutionHostId,
-  worktreeId: string
-): PelagoIdeAgentSessionRecord | null {
-  const key = pelagoIdeAgentWorkspaceKey(hostId, worktreeId)
-  const prev = sessionByWorkspaceKey.get(key) ?? null
-  if (prev) {
-    sessionByWorkspaceKey.delete(key)
-    worktreeIdByTabId.delete(prev.tabId)
-    persistActiveIdeSessions(sessionByWorkspaceKey)
-    notifySessionListeners()
+export function deletePelagoIdeAgentSession(hostId: ExecutionHostId, worktreeId: string): PelagoIdeAgentSessionRecord | null {
+  const active = getPelagoIdeActiveThread(hostId, worktreeId)
+  if (!active || !active.sessionId) { return null }
+  const prevSession = threadToSessionRecord(active)
+  const wsKey = pelagoIdeAgentWorkspaceKey(hostId, worktreeId)
+  const remaining = (threadsByWorkspaceKey.get(wsKey) ?? []).filter((item) => item.threadId !== active.threadId)
+  worktreeIdByTabId.delete(active.tabId)
+  if (remaining.length === 0) {
+    commitWorkspaceThreads(wsKey, [], null)
+  } else {
+    const emptyThread = buildReplacementEmptyThread(active)
+    commitWorkspaceThreads(wsKey, [emptyThread, ...remaining], emptyThread.threadId)
   }
-  return prev
+  return prevSession
 }
 
-export function findPelagoIdeAgentTabOwnerWorktreeId(tabId: string): string | null {
-  return worktreeIdByTabId.get(tabId) ?? null
-}
-
-export function isPelagoIdeAgentTabLive(tabId: string): boolean {
-  return worktreeIdByTabId.has(tabId)
-}
+export const findPelagoIdeAgentTabOwnerWorktreeId = (tabId: string): string | null => worktreeIdByTabId.get(tabId) ?? null
+export const isPelagoIdeAgentTabLive = (tabId: string): boolean => worktreeIdByTabId.has(tabId)
 
 export function resetPelagoIdeAgentSessionRegistryForTest(): void {
-  sessionByWorkspaceKey.clear()
+  threadsByWorkspaceKey.clear()
+  activeThreadIdByWorkspaceKey.clear()
+  sessionCacheByWorkspaceKey.clear()
   worktreeIdByTabId.clear()
   ownedSessionKeys.clear()
   pendingDeferredSessionNotify = false
   clearPelagoIdeAgentComposerDrafts()
   persistOwnedIdeSessionKeys(ownedSessionKeys)
-  persistActiveIdeSessions(sessionByWorkspaceKey)
+  persistIdeThreads(threadsByWorkspaceKey, activeThreadIdByWorkspaceKey)
   notifySessionListeners()
 }

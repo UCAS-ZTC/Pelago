@@ -31,6 +31,11 @@ import { installMonacoPeekReferencesPreviewOptions } from './monaco-peek-preview
 import { installMonacoContextMenuPaste } from '@/components/editor/monaco/install-monaco-context-menu-paste'
 import { runMonacoSetupSteps } from './monaco-setup-steps'
 import { onPluginFontLoadsChanged } from '@/store/plugins/appearance/plugin-fonts'
+import {
+  defineBuiltInPelagoMonacoThemes,
+  PELAGO_MONACO_THEME_DARK,
+  PELAGO_MONACO_THEME_LIGHT
+} from '@/lib/editor/appearance/code-editor-theme'
 
 globalThis.MonacoEnvironment = {
   getWorker(_workerId, label) {
@@ -96,7 +101,20 @@ runMonacoSetupSteps([
   // Sandboxed navigator.clipboard blocks Monaco Paste; use trusted IPC as native Cmd+V does.
   ['context-menu paste', () => installMonacoContextMenuPaste(monaco)],
   // Monaco caches glyph widths, so a plugin font that loads after first paint must re-measure.
-  ['plugin font remeasure', () => onPluginFontLoadsChanged(() => monaco.editor.remeasureFonts())]
+  ['plugin font remeasure', () => onPluginFontLoadsChanged(() => monaco.editor.remeasureFonts())],
+  [
+    'built-in Nebula Aura themes',
+    () => {
+      defineBuiltInPelagoMonacoThemes(monaco)
+      if (typeof document !== 'undefined' && document.documentElement.dataset.pelagoTheme !== 'classic') {
+        monaco.editor.setTheme(
+          document.documentElement.classList.contains('dark')
+            ? PELAGO_MONACO_THEME_DARK
+            : PELAGO_MONACO_THEME_LIGHT
+        )
+      }
+    }
+  ]
 ])
 
 loader.config({ monaco })

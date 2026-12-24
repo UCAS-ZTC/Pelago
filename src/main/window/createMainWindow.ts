@@ -11,7 +11,10 @@ import {
   formatWindowMaterialArgument,
   resolveWindowMaterial
 } from '../../shared/app-lifecycle/windows/window-material'
-import { windowMaterialOptions } from './presentation/window-material-options'
+import {
+  resolveInitialWindowBackgroundColor,
+  windowMaterialOptions
+} from './presentation/window-material-options'
 import { rememberWindowMaterial } from './presentation/window-material-suppression'
 import { markSystemSessionEnding } from '../crash-reporting/process-exits/expected-teardown-state'
 import { recordDurableCrashBreadcrumb } from '../crash-reporting/breadcrumbs/durable-crash-breadcrumb'
@@ -142,7 +145,7 @@ export function createMainWindow(
     ...windowMaterialOptions(
       windowMaterial,
       process.platform,
-      nativeTheme.shouldUseDarkColors ? '#171320' : '#f2f1f8'
+      resolveInitialWindowBackgroundColor(settings?.theme, nativeTheme.shouldUseDarkColors)
     ),
     // Keep macOS traffic lights inset; hide Windows native chrome to avoid duplicate titlebars.
     titleBarStyle:

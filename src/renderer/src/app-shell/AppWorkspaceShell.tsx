@@ -1,6 +1,7 @@
 import { memo, Suspense, useCallback, useRef } from 'react'
 import { toast } from 'sonner'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
+import { usePelagoWorkspaceTier } from '@/app-shell/appearance/pelago-experience-mode-store'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
 import { usePluginViewCaptureStore } from '@/store/plugins/capture/plugin-view-capture'
@@ -190,6 +191,8 @@ function HandToBotMount(): React.JSX.Element | null {
 
 function ActivePage({ layout }: { layout: AppChromeLayout }): React.JSX.Element {
   const { activeView, hasActiveWorktree, activePendingCreationId, creationLayoutActive } = layout
+  const workspaceTier = usePelagoWorkspaceTier()
+  const suppressLandingForEngineeringShell = workspaceTier === 'pro' && !layout.zenMode
   return (
     <>
       {activeView === 'settings' ? <Settings /> : null}
@@ -207,7 +210,10 @@ function ActivePage({ layout }: { layout: AppChromeLayout }): React.JSX.Element 
           reserveCollapsedSidebarHeaderSpace={layout.leftTitlebarChromeLayout.isFloating}
         />
       ) : null}
-      {activeView === 'terminal' && !hasActiveWorktree && !creationLayoutActive ? (
+      {activeView === 'terminal' &&
+      !hasActiveWorktree &&
+      !creationLayoutActive &&
+      !suppressLandingForEngineeringShell ? (
         <Landing />
       ) : null}
     </>

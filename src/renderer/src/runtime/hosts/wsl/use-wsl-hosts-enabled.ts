@@ -22,7 +22,7 @@ export function selectWslHostsServing(state: {
   runtimeEnvironments?: AppState['runtimeEnvironments']
 }): boolean {
   return (
-    state.settings?.experimentalWslHosts === true ||
+    (state.settings !== null && state.settings.experimentalWslHosts !== false) ||
     (state.runtimeEnvironments ?? []).some(isWslHostRuntimeEnvironment)
   )
 }
@@ -35,14 +35,17 @@ export function useWslHostsEnabled(): boolean {
 
 /** Available, and the user's WSL hosts setting is on. */
 export function useWslHostsSettingOn(): boolean {
-  const settingOn = useAppStore((s) => s.settings?.experimentalWslHosts === true)
+  const settingOn = useAppStore(
+    (s) => s.settings !== null && s.settings.experimentalWslHosts !== false
+  )
   return settingOn && wslHostsAvailable()
 }
 
 /** The setting on, and not serve-only: the entry points that add a host or move a project. */
 export function useWslHostsAcceptNewWork(): boolean {
   const accepts = useAppStore((s) => s.wslHostsAcceptNewWork)
-  return useWslHostsSettingOn() && accepts
+  const paused = useAppStore((s) => s.wslHostsNewWorkPaused)
+  return useWslHostsSettingOn() && (accepts || !paused)
 }
 
 /** Serve-only: saved hosts work, but adding hosts and moving projects is paused. */

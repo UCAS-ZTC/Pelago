@@ -1,5 +1,6 @@
 import type { BrowserWindowConstructorOptions } from 'electron'
 import type { WindowMaterial } from '../../../shared/app-lifecycle/windows/window-material'
+import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 
 type WindowMaterialOptions = Pick<
   BrowserWindowConstructorOptions,
@@ -9,6 +10,16 @@ type WindowMaterialOptions = Pick<
 const CLEAR = '#00000000'
 
 export const MAC_BLUR_VIBRANCY = 'under-window'
+export const NEBULA_AURA_DARK_BACKGROUND = '#171320'
+export const NEBULA_AURA_LIGHT_BACKGROUND = '#f2f1f8'
+
+export function resolveInitialWindowBackgroundColor(
+  theme: GlobalSettings['theme'] | undefined,
+  systemPrefersDark: boolean
+): string {
+  const dark = theme === 'dark' ? true : theme === 'light' ? false : systemPrefersDark
+  return dark ? NEBULA_AURA_DARK_BACKGROUND : NEBULA_AURA_LIGHT_BACKGROUND
+}
 
 /** Creation-time window options; any opaque fill would paint over the material (#8797). */
 export function windowMaterialOptions(

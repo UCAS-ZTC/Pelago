@@ -108,6 +108,7 @@ export function createOpenCombinedDiff(
                     skippedConflicts,
                     conflictReview: undefined,
                     conflict: undefined,
+                    ...(placementId !== worktreeId ? { placementWorkspaceId: placementId } : {}),
                     ...contentOwner
                   }
                 : f
@@ -120,6 +121,7 @@ export function createOpenCombinedDiff(
           filePath: worktreePath,
           relativePath: label,
           worktreeId,
+          ...(placementId !== worktreeId ? { placementWorkspaceId: placementId } : {}),
           language: 'plaintext',
           isDirty: false,
           mode: 'diff',

@@ -51,6 +51,19 @@ export function syncPelagoDirectSelectedEffort(
   }
 }
 
+/** Normalizes a raw interaction mode string into a valid `PelagoDirectInteractionMode`. */
+export function normalizePelagoDirectInteractionMode(
+  raw: string | undefined
+): PelagoDirectInteractionMode {
+  if (raw === 'plan') {
+    return 'plan'
+  }
+  if (raw === 'ask') {
+    return 'ask'
+  }
+  return 'default'
+}
+
 /** Applies a session option update (`model`, `effort`, `interactionMode`, etc.) and keeps `effort` model-compatible. */
 export function applyPelagoDirectOption(
   selected: Map<string, string>,
@@ -59,7 +72,10 @@ export function applyPelagoDirectOption(
 ): Readonly<Record<string, string>> {
   const trimmed = value.trim()
   if (trimmed) {
-    selected.set(key, trimmed)
+    selected.set(
+      key,
+      key === 'interactionMode' ? normalizePelagoDirectInteractionMode(trimmed) : trimmed
+    )
   } else {
     selected.delete(key)
   }
@@ -73,11 +89,14 @@ export function applyPelagoDirectOption(
 export function resolveAndSyncDirectDispatchOptions(
   selected: Map<string, string>,
   resolvedSelection: ModelFabricSelectionRef | null,
-  executionOptions?: { interactionMode?: PelagoDirectInteractionMode; effort?: string }
+  executionOptions?: { interactionMode?: PelagoDirectInteractionMode; effort?: string },
+  savedInteractionMode?: string
 ): { interactionMode: PelagoDirectInteractionMode; effort: string | undefined } {
-  const interactionMode: PelagoDirectInteractionMode =
+  const interactionMode = normalizePelagoDirectInteractionMode(
     executionOptions?.interactionMode ??
-    (selected.get('interactionMode') === 'plan' ? 'plan' : 'default')
+      selected.get('interactionMode') ??
+      savedInteractionMode
+  )
   const rawEffort = (executionOptions?.effort ?? selected.get('effort'))?.trim() || undefined
   const effort = resolvedSelection
     ? sanitizePelagoDirectEffortForModel(

@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button'
 import { fetchPelagoModelFinopsSummary } from '@/components/settings/bots/ztc-shared/pelago-model-registry-client'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { useBots } from '@/lib/bot-catalog'
+import { runWithFinally } from '@/lib/run-with-finally'
 import { useAppStore } from '@/store/index'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { PELAGO_DIRECT_UNASSIGNED_BOT_ID } from '../../../../shared/ztc-bots/pelago-finops-roi'
@@ -75,33 +76,39 @@ export function PelagoStatsFinopsSection({
       const seq = ++seqRef.current
       setLoading(true)
       setError(null)
-      try {
-        const res = await fetchPelagoModelFinopsSummary(
-          { windowDays: days, scope: nextScope, includeRecentRoutes: true },
-          stableTarget
-        )
-        if (!mountedRef.current || seqRef.current !== seq) {
-          return
+      await runWithFinally(
+        async () => {
+          try {
+            const res = await fetchPelagoModelFinopsSummary(
+              { windowDays: days, scope: nextScope, includeRecentRoutes: true },
+              stableTarget
+            )
+            if (!mountedRef.current || seqRef.current !== seq) {
+              return
+            }
+            setData(res)
+          } catch (err: unknown) {
+            if (!mountedRef.current || seqRef.current !== seq) {
+              return
+            }
+            const msg = err instanceof Error ? err.message : String(err)
+            setError(
+              /method_not_found|unknown method/i.test(msg)
+                ? t(
+                    'ztc.finops.upgradeRequired',
+                    'This remote host needs Pelago v0.0.4 or newer to view model FinOps.'
+                  )
+                : msg ||
+                    t('pelago.stats.finopsLoadFailed', 'Could not load Model Routing Center FinOps.')
+            )
+          }
+        },
+        () => {
+          if (mountedRef.current && seqRef.current === seq) {
+            setLoading(false)
+          }
         }
-        setData(res)
-      } catch (err: unknown) {
-        if (!mountedRef.current || seqRef.current !== seq) {
-          return
-        }
-        const msg = err instanceof Error ? err.message : String(err)
-        setError(
-          /method_not_found|unknown method/i.test(msg)
-            ? t(
-                'ztc.finops.upgradeRequired',
-                'This remote host needs Pelago v0.0.4 or newer to view model FinOps.'
-              )
-            : msg || t('pelago.stats.finopsLoadFailed', 'Could not load Model Routing Center FinOps.')
-        )
-      } finally {
-        if (mountedRef.current && seqRef.current === seq) {
-          setLoading(false)
-        }
-      }
+      )
     },
     [stableTarget, t]
   )
@@ -353,7 +360,7 @@ export function PelagoStatsFinopsSection({
                 )}
               </p>
               <Button type="button" variant="outline" size="xs" onClick={handleOpenModelRouting}>
-                <span>{t('pelago.accounts.openModelFabric', 'Open Model Routing')}</span>
+                <span>{t('pelago.accounts.openModelFabric', 'Open Model Routing Center')}</span>
                 <ArrowRight className="size-3" aria-hidden />
               </Button>
             </div>

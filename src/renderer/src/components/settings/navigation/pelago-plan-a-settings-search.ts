@@ -67,7 +67,7 @@ export function buildPlanAAccountsSearchEntries(
       title: t('pelago.accounts.modelFabricTitle', 'Pelago Model Routing Center & API Keys'),
       description: t(
         'pelago.accounts.modelFabricDesc',
-        'Configure API keys, custom endpoints, local Ollama models, and fallback route groups for DeepSeek, OpenAI, Anthropic, Gemini, MiniMax, and Qwen inside Shared Brain → Model Routing.'
+        'Configure API keys, custom endpoints, local Ollama models, and fallback route groups for DeepSeek, OpenAI, Anthropic, Gemini, MiniMax, and Qwen inside Shared Brain → Model Routing Center.'
       ),
       keywords: [
         'model routing center',

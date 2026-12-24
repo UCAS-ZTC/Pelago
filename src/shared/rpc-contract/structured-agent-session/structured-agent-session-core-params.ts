@@ -121,6 +121,19 @@ export const SendParams = lazyZodSchema(() =>
     )
 )
 
+export const WorkspaceTargetSchema = lazyZodSchema(() =>
+  z
+    .object({
+      executionHostId: ExecutionHostId,
+      workspaceId: Identifier('Invalid workspace id'),
+      remoteRootPath: z.string().min(1).max(4096),
+      sshTargetId: Identifier('Invalid ssh target id').optional(),
+      runtimeEnvironmentId: Identifier('Invalid runtime environment id').optional(),
+      wslDistro: Identifier('Invalid WSL distro').optional()
+    })
+    .strict()
+)
+
 export const CreateIntentParams = lazyZodSchema(() =>
   z
     .object({
@@ -141,7 +154,8 @@ export const CreateIntentParams = lazyZodSchema(() =>
       options: AgentSessionOptions.optional(),
       optionsMode: z.literal('replace-model-selection').optional(),
       modelFabric: ModelFabricSelectionSchema.optional(),
-      personaBotId: Identifier('Invalid persona bot id').optional()
+      personaBotId: Identifier('Invalid persona bot id').optional(),
+      workspaceTarget: WorkspaceTargetSchema.optional()
     })
     .strict()
 )

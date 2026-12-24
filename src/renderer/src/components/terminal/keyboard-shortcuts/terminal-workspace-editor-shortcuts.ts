@@ -6,6 +6,11 @@ import {
   isPelagoIdeDedicatedEditorActive,
   togglePelagoIdeBottomTerminal
 } from '@/pelago-shell/pelago-ide-layout-store'
+import {
+  IDE_BROWSER_TAB_PREFIX,
+  closePelagoIdeRightTab,
+  getPelagoIdeWorktreeSplitState
+} from '@/pelago-shell/pelago-ide-split-store'
 import { matchesPelagoIdeBottomTerminalShortcut } from '../../../../../shared/keybindings/pelago-ide-shortcuts'
 import type { KeybindingActionId } from '../../../../../shared/keybindings/types'
 import { useAppStore } from '../../../store/index'
@@ -156,9 +161,9 @@ export function handleTerminalWorkspaceEditorShortcut({
   return false
 }
 
-/** Routes Cmd/Ctrl+W to the dedicated top Code Editor when focus is inside the editor stage. */
+/** Routes Cmd/Ctrl+W to the dedicated top Code Editor unless focus is explicitly inside the bottom dock. */
 export function tryClosePelagoIdeFocusedEditorTab(target: EventTarget | null): boolean {
-  if (!(target instanceof Element) || !target.closest('[data-pelago-ide-editor-stage]')) {
+  if (target instanceof Element && target.closest('[data-pelago-ide-bottom-dock]') !== null) {
     return false
   }
   const s = useAppStore.getState()
@@ -166,10 +171,32 @@ export function tryClosePelagoIdeFocusedEditorTab(target: EventTarget | null): b
   if (!wt || !isPelagoIdeDedicatedEditorActive(wt)) {
     return false
   }
-  const ideFileId = s.activeFileIdByWorktree[wt] ?? s.activeFileId
-  if (!ideFileId) {
-    return false
+  const split = getPelagoIdeWorktreeSplitState(wt)
+  if (split.splitOpen && split.focusedPane === 'right' && split.rightActiveFileId) {
+    closePelagoIdeRightTab(wt, split.rightActiveFileId)
+    return true
   }
-  requestEditorFileClose(ideFileId)
-  return true
+  if (split.leftActiveBrowserId?.startsWith(IDE_BROWSER_TAB_PREFIX)) {
+    const browserId = split.leftActiveBrowserId.slice(IDE_BROWSER_TAB_PREFIX.length)
+    if ((s.browserTabsByWorktree[wt] ?? []).some((tab) => tab.id === browserId)) {
+      s.closeBrowserTab(browserId)
+      return true
+    }
+  }
+  const ideFileId = split.leftActiveFileId ?? s.activeFileIdByWorktree[wt] ?? s.activeFileId
+  if (ideFileId && s.openFiles.some((file) => file.worktreeId === wt && file.id === ideFileId)) {
+    requestEditorFileClose(ideFileId)
+    return true
+  }
+  const firstFile = s.openFiles.find((file) => file.worktreeId === wt)
+  if (firstFile) {
+    requestEditorFileClose(firstFile.id)
+    return true
+  }
+  const firstBrowser = s.browserTabsByWorktree[wt]?.[0]
+  if (firstBrowser) {
+    s.closeBrowserTab(firstBrowser.id)
+    return true
+  }
+  return false
 }

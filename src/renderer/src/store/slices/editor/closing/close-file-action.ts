@@ -46,7 +46,7 @@ export function createCloseFileAction(
             ? state.activeWorktreeId
             : owners?.size === 1
               ? owners.values().next().value
-              : preClose?.worktreeId)
+              : (preClose?.placementWorkspaceId ?? preClose?.worktreeId))
       if (
         (opts?.placementWorkspaceId && owners?.size) ||
         (owners && [...owners].some((id) => id !== placementId))

@@ -1,7 +1,124 @@
 // Localized blocked-reason formatter & check-row presentational helper for PelagoLocalBranchMergeDialog.
 import { CheckCircle2, XCircle } from 'lucide-react'
 import type { useTranslate } from '@/i18n/use-translate'
-import type { LocalBranchMergePreviewResult } from '../../../shared/git/local-branch-merge-types'
+import { activateWorktreeFromSidebar } from '@/lib/workspace/activation/sidebar-worktree-activation'
+import { getConnectionIdFromState } from '@/lib/workspace/ownership/connection-owner-resolution'
+import { runtimeEnvironmentIdOrLocalUnlessTwin } from '@/lib/workspace/ownership/worktree-runtime-owner'
+import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import { runtimeTargetForOwnerEnvironment } from '@/runtime/rpc/targets/runtime-client-target'
+import { getRuntimeGitStatus } from '@/runtime/source-control/git/runtime-git-status-client'
+import { useAppStore } from '@/store/index'
+import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
+import { toast } from 'sonner'
+import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
+import type {
+  LocalBranchMergeExecuteResult,
+  LocalBranchMergePreviewResult
+} from '../../../shared/git/local-branch-merge-types'
+
+export async function fetchLocalBranchMergePreview(
+  worktreeId: string,
+  fallbackMessage: string
+): Promise<{ ok: true; preview: LocalBranchMergePreviewResult } | { ok: false; errorMessage: string }> {
+  try {
+    const envId = runtimeEnvironmentIdOrLocalUnlessTwin(useAppStore.getState(), worktreeId)
+    const target = runtimeTargetForOwnerEnvironment(envId)
+    const preview = await callRuntimeRpc<LocalBranchMergePreviewResult>(
+      target,
+      'git.previewLocalBranchMerge',
+      { worktree: `id:${worktreeId}` }
+    )
+    return { ok: true, preview }
+  } catch (err) {
+    return { ok: false, errorMessage: err instanceof Error ? err.message : fallbackMessage }
+  }
+}
+
+export async function runLocalBranchMergeAndCleanup({
+  worktreeId,
+  targetBranch,
+  cleanupAfterMerge,
+  resolvedHostId,
+  repoId,
+  fallbackMergeFailed,
+  onDialogClose,
+  onMergeSuccessToast,
+  onCleanupSkippedToast
+}: {
+  worktreeId: string
+  targetBranch: string
+  cleanupAfterMerge: boolean
+  resolvedHostId: ExecutionHostId
+  repoId?: string
+  fallbackMergeFailed: string
+  onDialogClose: () => void
+  onMergeSuccessToast: (res: LocalBranchMergeExecuteResult) => void
+  onCleanupSkippedToast: () => void
+}): Promise<{ needsRefresh: boolean; cleanedUp: boolean }> {
+  try {
+    const envId = runtimeEnvironmentIdOrLocalUnlessTwin(useAppStore.getState(), worktreeId)
+    const target = runtimeTargetForOwnerEnvironment(envId)
+    const res = await callRuntimeRpc<LocalBranchMergeExecuteResult>(
+      target,
+      'git.mergeLocalBranch',
+      {
+        worktree: `id:${worktreeId}`,
+        targetBranch,
+        strategy: 'merge',
+        keepTargetCheckedOut: cleanupAfterMerge
+      }
+    )
+    if (!res.ok || !res.merged) {
+      toast.error(res.error ?? fallbackMergeFailed)
+      return { needsRefresh: true, cleanedUp: false }
+    }
+    onMergeSuccessToast(res)
+    const store = useAppStore.getState()
+    onDialogClose()
+
+    let cleanedUp = false
+    if (cleanupAfterMerge) {
+      const cleanupRes = await store
+        .removeWorktree({ id: worktreeId, executionHostId: resolvedHostId }, false)
+        .catch(() => ({ ok: false }))
+      cleanedUp = cleanupRes.ok
+      if (!cleanupRes.ok) {
+        onCleanupSkippedToast()
+      }
+    }
+    if (repoId) {
+      await store
+        .fetchWorktrees(repoId, { forceFresh: true, executionHostId: resolvedHostId })
+        .catch(() => undefined)
+    }
+    // Look up mainWt AFTER fresh fetchWorktrees so activeWorktreeId never drops into null on cold caches.
+    const freshState = useAppStore.getState()
+    const mainWt = (repoId ? selectWorktreesByRepo(freshState)[repoId] : undefined)?.find(
+      (w) => w.isMainWorktree
+    )
+    if (cleanupAfterMerge && mainWt && freshState.activeWorktreeId === null) {
+      await activateWorktreeFromSidebar(mainWt.id, resolvedHostId).catch(() => undefined)
+    }
+    if (mainWt?.path) {
+      const mainEnvId = runtimeEnvironmentIdOrLocalUnlessTwin(freshState, mainWt.id)
+      const mainTarget = runtimeTargetForOwnerEnvironment(mainEnvId)
+      const connectionId = getConnectionIdFromState(freshState, mainWt.id) ?? undefined
+      const freshMain = await getRuntimeGitStatus({
+        target: mainTarget,
+        worktreeId: mainWt.id,
+        worktreePath: mainWt.path,
+        connectionId
+      }).catch(() => null)
+      if (freshMain && !freshMain.readError) {
+        useAppStore.getState().setGitStatus(mainWt.id, freshMain)
+      }
+    }
+    return { needsRefresh: false, cleanedUp }
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : fallbackMergeFailed)
+    return { needsRefresh: true, cleanedUp: false }
+  }
+}
 
 export function formatLocalMergeBlockedReason(
   preview: LocalBranchMergePreviewResult,
@@ -56,7 +173,9 @@ export function formatLocalMergeBlockedReason(
         'Merge conflicts detected with "{{target}}". Resolve them before merging.',
         { target: preview.targetBranch }
       )
-    default:
+    case 'git_error':
+    case 'unsupported_host':
+    case undefined:
       return (
         preview.blockedReason ??
         t('pelago.ide.localMerge.previewFailed', 'Failed to inspect merge readiness.')

@@ -158,7 +158,6 @@ export function PelagoNarrowIdeSheets({
   hostId,
   activeWorktreeId,
   isWebClient,
-  worktreeSidebar,
   onClose
 }: {
   showCursorIdeChrome: boolean
@@ -169,7 +168,6 @@ export function PelagoNarrowIdeSheets({
   hostId: string
   activeWorktreeId: string | null
   isWebClient: boolean
-  worktreeSidebar: React.ReactNode
   onClose: () => void
 }): React.JSX.Element | null {
   const t = useTranslate()
@@ -196,7 +194,6 @@ export function PelagoNarrowIdeSheets({
           resizable={false}
           activeWorktreeId={activeWorktreeId}
           isWebClient={isWebClient}
-          worktreeSidebar={worktreeSidebar}
         />
       </PelagoNarrowIdeSheetOverlay>
     )

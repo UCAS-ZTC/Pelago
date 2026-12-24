@@ -63,12 +63,54 @@ if (
   void import('react-grab/styles.css')
 }
 
+const PELAGO_LAST_RESOLVED_THEME_KEY = 'pelago.theme.lastResolved'
+
+function readLastResolvedTheme(): 'light' | 'dark' | null {
+  try {
+    const value = window.localStorage.getItem(PELAGO_LAST_RESOLVED_THEME_KEY)
+    return value === 'dark' || value === 'light' ? value : null
+  } catch {
+    return null
+  }
+}
+
+function syncDocumentPelagoThemeState(): void {
+  const root = document.documentElement
+  const isDark = root.classList.contains('dark')
+  if (isDark && root.classList.contains('light')) {
+    root.classList.remove('light')
+  } else if (!isDark && !root.classList.contains('light')) {
+    root.classList.add('light')
+  }
+  try {
+    window.localStorage.setItem(PELAGO_LAST_RESOLVED_THEME_KEY, isDark ? 'dark' : 'light')
+  } catch {
+    // Ignore storage quota or sandbox denials.
+  }
+  if (root.dataset.pelagoTheme !== 'classic') {
+    const expected = isDark ? 'nebula-aura-violet' : 'nebula-aura-light'
+    if (root.dataset.pelagoTheme !== expected) {
+      root.dataset.pelagoTheme = expected
+    }
+  }
+}
+
 applyWindowMaterialToDocument()
 const cachedPluginTheme = readCachedPluginAppTheme()
-applyDocumentTheme(cachedPluginTheme?.base ?? 'system', { disableTransitions: false })
+const initialThemePreference = cachedPluginTheme?.base ?? readLastResolvedTheme() ?? 'system'
+applyDocumentTheme(initialThemePreference, { disableTransitions: false })
+syncDocumentPelagoThemeState()
 if (cachedPluginTheme) {
   applyCachedPluginAppTheme(cachedPluginTheme)
 }
+const pelagoThemeAttrObserver = new MutationObserver(() => {
+  syncDocumentPelagoThemeState()
+})
+pelagoThemeAttrObserver.observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ['class', 'data-pelago-theme']
+})
+import.meta.hot?.dispose(() => pelagoThemeAttrObserver.disconnect())
 registerBrowserClientPageGuestMessageHandler(handleGuestWindowCloseMessage)
 const browserClientPageRenderer = installBrowserClientPageRenderer()
 import.meta.hot?.dispose(() => browserClientPageRenderer?.dispose())
@@ -86,10 +128,10 @@ function RendererRoot(): React.JSX.Element {
     <RecoverableRenderErrorBoundary
       boundaryId="app.root"
       surface="app-root"
-      title={t('app.recoverableError.rootTitle', 'Orca hit a renderer error.')}
+      title={t('app.recoverableError.rootTitle', 'Pelago hit a renderer error.')}
       description={t(
         'app.recoverableError.rootDescription',
-        'The app shell could not finish rendering. Retry to remount it, or relaunch Orca if the error persists.'
+        'The app shell could not finish rendering. Retry to remount it, or relaunch Pelago if the error persists.'
       )}
     >
       <App />

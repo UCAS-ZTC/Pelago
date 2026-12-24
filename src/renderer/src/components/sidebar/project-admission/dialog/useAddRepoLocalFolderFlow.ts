@@ -12,10 +12,10 @@ import type { RepoSlice } from '@/store/repos/repo-state'
 import type { AppState } from '@/store/types'
 import type { ShowNestedRepoReviewArgs } from '../nested-import/useAddRepoNestedReviewState'
 import { createNestedRepoScanId } from './add-repo-dialog-types'
-import { confirmNonGitFolderAdd } from './non-git-folder-confirmation'
 import { translate } from '@/i18n/i18n'
 import { worktreeRefreshOptions } from '../host-selection/add-repo-runtime-owner'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
+import { useAppStore } from '@/store/index'
 import { addRepoBusyLabels } from './add-repo-busy-labels'
 import {
   addLocalPathsForGeneration,
@@ -36,7 +36,7 @@ export function useAddRepoLocalFolderFlow({
   onPickedPathsUnsettled,
   activeRuntimeEnvironmentId,
   addRepoPath,
-  openModal,
+  openModal: _openModal,
   closeModal,
   fetchWorktrees,
   scanNestedRepos,
@@ -179,11 +179,13 @@ export function useAddRepoLocalFolderFlow({
           }
           if (scan?.selectedPathKind === 'non_git_folder') {
             closeModal()
-            const folder = confirmNonGitFolderAdd(openModal, path)
-            return {
-              status: 'paused',
-              projectAdded: folder.then((repo) => (repo ? { repo } : null))
+            const repo = await useAppStore.getState().addNonGitFolder(path, {
+              runtimeEnvironmentId: activeRuntimeEnvironmentId ?? null
+            })
+            if (gen !== localAddGenRef.current) {
+              return { status: 'cancelled' }
             }
+            return repo ? { status: 'completed', repo } : { status: 'failed' }
           }
           setAddProjectBusyLabel(addRepoBusyLabels.openingProject())
           const repo = await addRepoPath(path, undefined, {
@@ -226,7 +228,6 @@ export function useAddRepoLocalFolderFlow({
       closeModal,
       fetchWorktrees,
       onGitRepoReady,
-      openModal,
       scanNestedRepos,
       setActiveNestedScanId,
       setAddProjectBusyLabel,

@@ -38,13 +38,13 @@ export function PelagoModelFabricAccountsBanner({
             <p className="text-xs leading-relaxed text-muted-foreground">
               {t(
                 'pelago.accounts.modelFabricDesc',
-                'Configure API keys, custom endpoints, local Ollama models, and fallback route groups for DeepSeek, OpenAI, Anthropic, Gemini, MiniMax, and Qwen inside Shared Brain → Model Routing.'
+                'Configure API keys, custom endpoints, local Ollama models, and fallback route groups for DeepSeek, OpenAI, Anthropic, Gemini, MiniMax, and Qwen inside Shared Brain → Model Routing Center.'
               )}
             </p>
           </div>
         </div>
         <Button type="button" size="sm" onClick={handleOpenModelFabric} className="shrink-0">
-          <span>{t('pelago.accounts.openModelFabric', 'Open Model Routing')}</span>
+          <span>{t('pelago.accounts.openModelFabric', 'Open Model Routing Center')}</span>
           <ArrowRight className="size-3.5" aria-hidden />
         </Button>
       </section>

@@ -133,6 +133,7 @@ async function resolveAndCommitStructuredAgentSessionCreate(
         ...(params.options ? { options: params.options } : {}),
         ...(params.modelFabric ? { modelFabric: params.modelFabric } : {}),
         ...(params.personaBotId ? { personaBotId: params.personaBotId } : {}),
+        ...(params.workspaceTarget ? { workspaceTarget: params.workspaceTarget } : {}),
         ...(params.firstMessage ? { firstMessage: params.firstMessage } : {}),
         atRest: Boolean(
           params.forkFrom ||

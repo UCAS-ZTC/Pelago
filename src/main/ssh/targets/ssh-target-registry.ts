@@ -12,7 +12,7 @@ import type {
 
 /** orcad has no SSH stack yet still advertises ssh.target-management.v1 (D3), so clients show this. */
 export const SSH_TARGET_MANAGEMENT_UNSERVED_MESSAGE =
-  "This Orca server runs without the desktop app, so it can't manage SSH hosts yet."
+  "This Pelago server runs without the desktop app, so it can't manage SSH hosts yet."
 
 export class SshTargetManagementUnservedError extends Error {
   constructor() {
@@ -24,7 +24,7 @@ export class SshTargetManagementUnservedError extends Error {
 let sshStore: SshConnectionStore | null = null
 type ConnectSshTarget = (
   targetId: string,
-  options?: { automatic?: boolean }
+  options?: { automatic?: boolean; plainFallback?: boolean }
 ) => Promise<SshConnectionState>
 
 let registeredConnectSshTarget: ConnectSshTarget | null = null
@@ -49,7 +49,7 @@ export function setSshTargetRegistryHandlers(handlers: {
 /** `automatic`: no user asked for this connect, so a cancelled sign-in stays cancelled. */
 export async function connectRegisteredSshTarget(
   targetId: string,
-  options?: { automatic?: boolean }
+  options?: { automatic?: boolean; plainFallback?: boolean }
 ): Promise<SshConnectionState> {
   if (!registeredConnectSshTarget) {
     // No SSH stack must report unserved, never masquerade as an unreachable/exited target.

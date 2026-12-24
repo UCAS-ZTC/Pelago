@@ -46,17 +46,17 @@ export function plainSshOpenFailureText(
     case 'unknown-target':
       return translate(
         'auto.components.plainSshTerminal.unknownTarget',
-        'This SSH host is no longer saved in Orca.'
+        'This SSH host is no longer saved in Pelago.'
       )
     case 'not-blocked':
       return translate(
         'auto.components.plainSshTerminal.notBlocked',
-        'Orca can reach this host again, so use its terminals instead. Plain SSH is only for while Orca can’t set up on the host.'
+        'Pelago can reach this host again, so use its terminals instead. Plain SSH is only for while Pelago can’t set up on the host.'
       )
     case 'already-open':
       return translate(
         'auto.components.plainSshTerminal.alreadyOpen',
-        'Another Orca window already has a plain SSH terminal open to this host.'
+        'Another Pelago window already has a plain SSH terminal open to this host.'
       )
     case 'cancelled':
       return translate(
@@ -182,7 +182,7 @@ export function PlainSshTerminalView({
         kind: 'failed',
         message: translate(
           'auto.components.plainSshTerminal.terminalUnavailable',
-          'Orca couldn’t open a terminal here.'
+          'Pelago couldn’t open a terminal here.'
         )
       })
       return

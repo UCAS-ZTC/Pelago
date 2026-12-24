@@ -25,6 +25,21 @@ import { resolveTerminalMinimumContrastRatio } from '../../../../../shared/termi
 
 export const BUILTIN_TERMINAL_THEME_NAMES = getThemeNames()
 
+const NEBULA_PLUGIN_KEY = 'stablyai.orca-nebula-aura-theme'
+const BUILTIN_NEBULA_SLUGS = new Set(['nebula-aura-light', 'nebula-aura-violet'])
+
+function isRedundantBuiltInNebulaTerminalPlugin(theme: PluginTerminalThemeRegistration): boolean {
+  if (theme.pluginKey !== NEBULA_PLUGIN_KEY) {
+    return false
+  }
+  for (const slug of BUILTIN_NEBULA_SLUGS) {
+    if (theme.id === slug || theme.id.endsWith(`:${slug}`) || theme.id.endsWith(`/${slug}`)) {
+      return true
+    }
+  }
+  return false
+}
+
 export const DEFAULT_TERMINAL_DIVIDER_DARK = '#3f3f46'
 export const DEFAULT_TERMINAL_DIVIDER_LIGHT = '#d4d4d8'
 
@@ -76,13 +91,16 @@ export function getAvailableTerminalThemeOptions(
       previewTheme: terminalCustomThemeToXtermTheme(theme)
     })
   )
+  const filteredPluginThemes = pluginThemes.filter(
+    (theme) => !isRedundantBuiltInNebulaTerminalPlugin(theme)
+  )
   const labels = disambiguatedPluginContentLabels(
-    pluginThemes,
+    filteredPluginThemes,
     [...builtinOptions, ...customOptions].map((option) => option.label),
     t
   )
-  const pluginNames = disambiguatedContentPluginNames(pluginThemes, t)
-  const pluginOptions = pluginThemes.map((theme) => ({
+  const pluginNames = disambiguatedContentPluginNames(filteredPluginThemes, t)
+  const pluginOptions = filteredPluginThemes.map((theme) => ({
     value: theme.id,
     label: labels.get(theme.id) ?? theme.label,
     group: 'plugin' as const,

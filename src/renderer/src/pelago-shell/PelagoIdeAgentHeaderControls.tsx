@@ -5,10 +5,10 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
-import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
 import { basename } from '@/lib/path'
 import type { OpenFile } from '@/store/slices/editor/types/open-file'
 import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
+import { formatPelagoIdeAgentName } from './PelagoIdeAgentComposer'
 
 const SYNTHETIC_DIFF_LABELS = new Set([
   'All Changes',
@@ -108,12 +108,16 @@ export function PelagoIdeAgentResetControl({
 }): React.JSX.Element {
   const t = useTranslate()
   const [confirming, setConfirming] = useState(false)
+  const effectiveConfirming = hasActiveSession && confirming
   const onConfirmingChangeRef = useRef(onConfirmingChange)
-  onConfirmingChangeRef.current = onConfirmingChange
 
   useEffect(() => {
-    onConfirmingChangeRef.current?.(hasActiveSession && confirming)
-  }, [confirming, hasActiveSession])
+    onConfirmingChangeRef.current = onConfirmingChange
+  }, [onConfirmingChange])
+
+  useEffect(() => {
+    onConfirmingChangeRef.current?.(effectiveConfirming)
+  }, [effectiveConfirming])
 
   useEffect(() => {
     return () => {
@@ -122,20 +126,14 @@ export function PelagoIdeAgentResetControl({
   }, [])
 
   useEffect(() => {
-    if (!hasActiveSession && confirming) {
-      setConfirming(false)
-    }
-  }, [confirming, hasActiveSession])
-
-  useEffect(() => {
-    if (!confirming) {
+    if (!effectiveConfirming) {
       return
     }
     const timer = setTimeout(() => setConfirming(false), 5_000)
     return () => clearTimeout(timer)
-  }, [confirming])
+  }, [effectiveConfirming])
 
-  if (hasActiveSession && confirming) {
+  if (effectiveConfirming) {
     return (
       <div className="flex items-center gap-1" data-pelago-ide-agent-new-confirm-bar="">
         <Button
@@ -201,7 +199,6 @@ export function PelagoIdeActiveFileChip({
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const mountedRef = useRef(true)
   const latestPathRef = useRef(relativePath)
-  latestPathRef.current = relativePath
 
   useEffect(() => {
     mountedRef.current = true
@@ -211,6 +208,7 @@ export function PelagoIdeActiveFileChip({
   }, [])
 
   useEffect(() => {
+    latestPathRef.current = relativePath
     setCopied(false)
     return () => {
       if (copiedTimerRef.current !== null) {
@@ -321,7 +319,7 @@ export function PelagoIdeAgentEmptyWelcome({
             <BotIcon className="size-3 shrink-0 text-primary" aria-hidden />
             <span className="truncate">
               {effectiveAgent
-                ? getAgentLabel(effectiveAgent)
+                ? formatPelagoIdeAgentName(effectiveAgent, t)
                 : t('pelago.ide.noCodingAgent', 'No coding agent')}
             </span>
           </div>

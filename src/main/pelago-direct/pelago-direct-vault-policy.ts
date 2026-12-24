@@ -57,12 +57,21 @@ export function classifyWebAndVaultDirectToolPolicy(
     }
   }
   if (toolName === 'vault_list_credentials') {
+    if (ctx.interactionMode === 'ask') {
+      return {
+        decision: 'deny',
+        reason: 'Read-only Ask mode: Tool "vault_list_credentials" is disabled.'
+      }
+    }
     return { decision: 'allow' }
   }
-  if (ctx.interactionMode === 'plan') {
+  if (ctx.interactionMode === 'plan' || ctx.interactionMode === 'ask') {
     return {
       decision: 'deny',
-      reason: 'Tool "vault_http_request" is disabled in Plan mode (read-only planning).'
+      reason:
+        ctx.interactionMode === 'ask'
+          ? 'Read-only Ask mode: Tool "vault_http_request" is disabled.'
+          : 'Tool "vault_http_request" is disabled in Plan mode (read-only planning).'
     }
   }
   const ref = readStr(args, 'credential_ref') || 'vault'

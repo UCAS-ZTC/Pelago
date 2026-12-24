@@ -50,8 +50,10 @@ export async function listCollabA2aPeers(
   const secrets = await mergeAllSecrets(input.secrets)
   const scrub = (s: string) => scrubDirectToolText(s, secrets)
   if (input.refreshPeerId?.trim()) {
-    if (input.interactionMode === 'plan') {
-      throw new Error('Live A2A peer probing (refresh_peer_id) is disabled in read-only Plan mode.')
+    if (input.interactionMode === 'plan' || input.interactionMode === 'ask') {
+      throw new Error(
+        `Live A2A peer probing (refresh_peer_id) is disabled in read-only ${input.interactionMode === 'ask' ? 'Ask' : 'Plan'} mode.`
+      )
     }
     const snapBefore = await runtime.pelagoA2a.getSnapshot()
     const target = snapBefore.peers.find((p) => p.peerId === input.refreshPeerId!.trim())

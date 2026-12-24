@@ -6,6 +6,8 @@ import { RUNTIME_CLIENT_CAPABILITY_METHODS } from './client-events/runtime-clien
 import { SIDEBAR_REPO_ICON_METHODS } from './sidebar-inputs/sidebar-repo-icons'
 import { REPO_METHODS } from './projects/repo'
 import { WORKTREE_METHODS } from './workspaces/worktree'
+import { FOLDER_SNAPSHOT_METHODS } from './workspaces/folder-snapshot-methods'
+import { WORKSPACE_EXEC_METHODS } from './workspaces/workspace-exec-method'
 import { SESSION_TAB_METHODS } from './session-tabs/session-tabs'
 import { BOT_RPC_METHODS } from './bot-rpc-methods'
 import { CONNECTOR_METHODS } from './connectors/connector'
@@ -92,6 +94,7 @@ import { TERMINAL_DAEMON_METHODS } from './terminal/terminal-daemon'
 import { CLIENT_UI_METHODS } from './client-state/client-ui'
 import { AGENT_LAUNCH_METHODS } from './agent-launch/agent-launch'
 import { NATIVE_CHAT_METHODS } from './native-chat/native-chat'
+import { PELAGO_IDE_REWRITE_METHODS } from './pelago-ide-rewrite-methods'
 
 const CORE_RPC_METHODS = [
   ...EAGER_CORE_RPC_METHODS,
@@ -99,6 +102,8 @@ const CORE_RPC_METHODS = [
   ...AGENT_HOOK_METHODS,
   ...REPO_METHODS,
   ...WORKTREE_METHODS,
+  ...FOLDER_SNAPSHOT_METHODS,
+  ...WORKSPACE_EXEC_METHODS,
   ...ARTIFACT_METHODS,
   ...AUTOMATION_METHODS,
   ...CONNECTOR_METHODS,
@@ -190,7 +195,8 @@ const SERVICE_RPC_METHODS = [
   ...TERMINAL_METHODS,
   ...TERMINAL_DAEMON_METHODS,
   ...CLIENT_UI_METHODS,
-  ...NATIVE_CHAT_METHODS
+  ...NATIVE_CHAT_METHODS,
+  ...PELAGO_IDE_REWRITE_METHODS
 ] as const
 
 type ConcatMethods<A extends readonly unknown[], B extends readonly unknown[]> = readonly [

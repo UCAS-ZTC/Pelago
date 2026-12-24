@@ -3,6 +3,7 @@ import {
   getAppEnvironment,
   hasAppEnvironment
 } from '../../shared/app-lifecycle/app-environment'
+import { redactSecretLike } from '../../shared/crash-reporting/crash-report-redaction'
 import { BOT_TOOLS_TOKEN_ENV } from '../../shared/agent-session/lifecycle/launch/agent-session-caller-env'
 import { RUNTIME_SOURCE_PROFILE_PATH_ENV } from '../../shared/remote-runtime/host-catalog/runtime-source-env'
 import {
@@ -52,6 +53,7 @@ export const BLOCKED_SECRET_ENV_NAMES = new Set([
   'SILICONFLOW_API_KEY',
   'VOLCENGINE_API_KEY',
   'ARK_API_KEY',
+  'API_KEY',
   'GROQ_API_KEY',
   'XAI_API_KEY',
   'AWS_BEARER_TOKEN_BEDROCK',
@@ -83,21 +85,48 @@ export const BLOCKED_SECRET_ENV_NAMES = new Set([
 
 const BLOCKED_SECRET_ENV_PREFIXES = [
   'PELAGO_MODEL_FABRIC_',
-  'ORCA_MODEL_FABRIC_',
+  'ORCA_',
   'PELAGO_IM_',
-  'ORCA_IM_',
   'PELAGO_A2A_',
-  'ORCA_A2A_',
   'PELAGO_WEB_SEARCH_',
-  'AGY_LLM_GATEWAY_'
+  'AGY_LLM_GATEWAY_',
+  'OPENAI_',
+  'ANTHROPIC_',
+  'GEMINI_'
+]
+
+const BLOCKED_SECRET_ENV_SUFFIXES = [
+  '_API_KEY',
+  '_AUTH_TOKEN',
+  '_SECRET',
+  '_SECRET_KEY'
 ]
 
 export function isBlockedSecretEnvName(key: string): boolean {
   const upper = key.toUpperCase()
   return (
     BLOCKED_SECRET_ENV_NAMES.has(upper) ||
-    BLOCKED_SECRET_ENV_PREFIXES.some((prefix) => upper.startsWith(prefix))
+    BLOCKED_SECRET_ENV_PREFIXES.some((prefix) => upper.startsWith(prefix)) ||
+    BLOCKED_SECRET_ENV_SUFFIXES.some((suffix) => upper.endsWith(suffix))
   )
+}
+
+/** Pure zero-Electron scrubber for sealed shell outputs (used by `workspace.exec` and `orcad`). */
+export function scrubWorkspaceExecOutput(raw: string, vaultSecrets: readonly string[] = []): string {
+  const noCtrl = raw.replace(/\p{Cc}/gu, (ch) => (ch === '\n' || ch === '\t' || ch === '\r' ? ch : ' '))
+  let text = noCtrl
+  if (vaultSecrets.length > 0) {
+    const ordered = vaultSecrets
+      .map((s) => s.trim())
+      .filter((s) => s.length >= 3)
+      .toSorted((a, b) => b.length - a.length)
+    for (const secret of ordered) {
+      if (text.includes(secret)) {
+        text = text.split(secret).join('[redacted-secret]')
+      }
+    }
+  }
+  return redactSecretLike(text)
 }
 
 export function matchesActiveSecret(
@@ -155,6 +184,13 @@ export function dedupeWin32EnvKeys(
   return out
 }
 
+const SEALED_CHILD_INJECTED_UPPER = new Set([
+  'ORCA_AGENT_SESSION_ID',
+  'ORCA_AGENT_SESSION_SPAWN_TOKEN',
+  'ORCA_STRUCTURED_SESSION',
+  'ORCA_USER_DATA_PATH'
+])
+
 /** Builds a clean child env free of pane hooks, gateway tokens, vendor keys & active vault secrets.
  *  Exposes `ORCA_BOT_TOOLS_TOKEN` ONLY when explicitly passed for a bot session (never inherited).
  *  Fails closed on `ORCA_USER_DATA_PATH` using a deny sentinel whenever `spawnToken` is absent or
@@ -179,7 +215,9 @@ export async function buildSealedDirectShellEnv(args: {
     if (typeof val !== 'string') {
       continue
     }
-    if (deleteNames.has(key.toUpperCase()) || isBlockedSecretEnvName(key)) {
+    const upper = key.toUpperCase()
+    const keepOrcaCliCommand = Boolean(args.spawnToken) && upper === 'ORCA_CLI_COMMAND'
+    if (deleteNames.has(upper) || (isBlockedSecretEnvName(key) && !keepOrcaCliCommand)) {
       continue
     }
     if (matchesActiveSecret(val, shortSecrets, longSecrets)) {
@@ -197,7 +235,7 @@ export async function buildSealedDirectShellEnv(args: {
       inheritedEnvToDelete: STRUCTURED_CHILD_ENV_TO_DELETE
     })
     const sealedDeletes = new Set(sealed.envToDelete.map((k) => k.toUpperCase()))
-    sealedEnv = dedupeWin32EnvKeys(sealed.env, sealedDeletes)
+    sealedEnv = dedupeWin32EnvKeys(sealed.env, sealedDeletes, SEALED_CHILD_INJECTED_UPPER)
     if (!sealedEnv.ORCA_USER_DATA_PATH) {
       sealedEnv.ORCA_USER_DATA_PATH = resolveDeniedUserDataPath()
       delete sealedEnv[RUNTIME_SOURCE_PROFILE_PATH_ENV]

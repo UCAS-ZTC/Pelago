@@ -1,12 +1,12 @@
 import type { SessionOptionDescriptor } from '../../../native-chat/input/native-chat-session-options'
 import type { StructuredAgentSessionOptionState } from '../structured-agent-session-options'
 
-export type AgentSessionInteractionMode = 'default' | 'plan'
+export type AgentSessionInteractionMode = 'default' | 'plan' | 'ask'
 
 export function isAgentSessionInteractionMode(
   value: unknown
 ): value is AgentSessionInteractionMode {
-  return value === 'default' || value === 'plan'
+  return value === 'default' || value === 'plan' || value === 'ask'
 }
 
 export function structuredAgentSessionInteractionDescriptor(
@@ -26,7 +26,8 @@ export function structuredAgentSessionInteractionDescriptor(
       currentValue: isAgentSessionInteractionMode(tracked?.value) ? tracked.value : 'default',
       choices: [
         { value: 'default', label: 'Build' },
-        { value: 'plan', label: 'Plan' }
+        { value: 'plan', label: 'Plan' },
+        { value: 'ask', label: 'Ask' }
       ]
     },
     valueSource: state.acceptedInputSources?.interactionMode
@@ -45,6 +46,9 @@ export function agentSessionInteractionCommand(
   draft = draft.trimEnd()
   if (draft === '/plan') {
     return 'plan'
+  }
+  if (draft === '/ask') {
+    return 'ask'
   }
   return draft === '/default' && agent === 'codex' ? 'default' : null
 }

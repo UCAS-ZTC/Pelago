@@ -74,6 +74,7 @@ export function createOpenConflictFile(
                     diffSource: undefined,
                     skippedConflicts: undefined,
                     conflictReview: undefined,
+                    ...(placementId !== worktreeId ? { placementWorkspaceId: placementId } : {}),
                     ...contentOwner,
                     isPreview: updatedPreview
                   }
@@ -92,6 +93,7 @@ export function createOpenConflictFile(
           filePath: absolutePath,
           relativePath: entry.path,
           worktreeId,
+          ...(placementId !== worktreeId ? { placementWorkspaceId: placementId } : {}),
           ...contentOwner,
           language,
           isDirty: false,

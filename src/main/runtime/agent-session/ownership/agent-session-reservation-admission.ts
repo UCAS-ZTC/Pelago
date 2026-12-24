@@ -21,6 +21,7 @@ import {
   agentSessionExecutionLocationsEqual,
   isAgentSessionLaunchEnv,
   isAgentSessionOptions,
+  isAgentSessionWorkspaceTarget,
   type AgentSessionExecutionLocation,
   type AgentSessionLaunchArgs,
   type AgentSessionLaunchEnv,
@@ -68,6 +69,8 @@ export type AgentSessionReserveRequest = {
   modelFabric?: AgentSessionRecord['modelFabric']
   /** Optional company employee bot ID bound as persona/ledger owner on a code workspace. */
   personaBotId?: AgentSessionRecord['personaBotId']
+  /** Remote/WSL workspace target when a local session bridges tools across hosts. */
+  workspaceTarget?: AgentSessionRecord['workspaceTarget']
   /** Saved catalog rows those options are admitted against; transient, never written. */
   models?: AgentSessionAdmissionModels
   /** Reserved tab ids are checked before spawn and claimed only when the tab publishes. */
@@ -133,43 +136,26 @@ export function admitPendingAgentSessionReservationReplay(
   request: AgentSessionReserveRequest
 ): AgentSessionRecord {
   const decision = evaluateAgentSessionAcquisition({
-    lease: record.lease,
-    expectedFence: record.lease.runtimeFence,
-    handoffOperationId: request.handoffOperationId,
-    probe: request.probe
+    lease: record.lease, expectedFence: record.lease.runtimeFence,
+    handoffOperationId: request.handoffOperationId, probe: request.probe
   })
-  if (decision.decision === 'refused') {
-    throw agentSessionRefusalError(decision.code, decision.details)
-  }
+  if (decision.decision === 'refused') { throw agentSessionRefusalError(decision.code, decision.details) }
   if (decision.decision !== 'retry-reservation') {
-    // A replay may continue only its still-present reservation.
-    throw agentSessionRefusalError('agent_session_ownership_unknown', {
-      reason: 'replaySuperseded'
-    })
+    throw agentSessionRefusalError('agent_session_ownership_unknown', { reason: 'replaySuperseded' })
   }
   return record
 }
 
 export function validateAgentSessionReservationInput(request: AgentSessionReserveRequest): void {
-  if (request.launchEnv && !isAgentSessionLaunchEnv(request.launchEnv)) {
-    throw new Error('agent_session_launch_env_invalid')
-  }
-  if (request.launchArgs && !isAgentSessionLaunchArgs(request.launchArgs)) {
-    throw new Error('agent_session_launch_args_invalid')
-  }
-  if (request.options && !isAgentSessionOptions(request.options)) {
-    throw new Error('agent_session_options_invalid')
-  }
-  if (!isOptionalModelFabricSelection(request.modelFabric)) {
-    throw new Error('agent_session_model_fabric_invalid')
-  }
-  if (
-    request.personaBotId !== undefined &&
-    (typeof request.personaBotId !== 'string' ||
-      request.personaBotId.length === 0 ||
-      request.personaBotId.length > 512)
-  ) {
+  if (request.launchEnv && !isAgentSessionLaunchEnv(request.launchEnv)) { throw new Error('agent_session_launch_env_invalid') }
+  if (request.launchArgs && !isAgentSessionLaunchArgs(request.launchArgs)) { throw new Error('agent_session_launch_args_invalid') }
+  if (request.options && !isAgentSessionOptions(request.options)) { throw new Error('agent_session_options_invalid') }
+  if (!isOptionalModelFabricSelection(request.modelFabric)) { throw new Error('agent_session_model_fabric_invalid') }
+  if (request.personaBotId !== undefined && (typeof request.personaBotId !== 'string' || request.personaBotId.length === 0 || request.personaBotId.length > 512)) {
     throw new Error('agent_session_persona_bot_invalid')
+  }
+  if (request.workspaceTarget !== undefined && !isAgentSessionWorkspaceTarget(request.workspaceTarget)) {
+    throw new Error('agent_session_workspace_target_invalid')
   }
 }
 

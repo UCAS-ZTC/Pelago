@@ -6,6 +6,7 @@ import { isStructuredTab } from '../../../../../shared/agent-session/view/struct
 import type { ActivityTerminalPortalTarget } from '../../activity/terminal-portal/activity-terminal-portal'
 import TerminalPaneOverlayLayer from '../../terminal-pane/mounting/TerminalPaneOverlayLayer'
 import AiVaultSessionDropLayer from '../../tab-group/drag/AiVaultSessionDropLayer'
+import { usePelagoIdeDedicatedEditorActive } from '@/pelago-shell/pelago-ide-layout-store'
 import type { HiddenTerminalPrewarm } from '../../terminal-pane/controller/terminal-pane-types'
 
 const LazyRetainedBrowserPaneOverlayLayer = lazy(() =>
@@ -57,6 +58,7 @@ export function WorkspacePaneOverlayLayers({
   /** Main window workspaces delegate structured chat surfaces to the window-level NativeChatSurfaceHost. */
   useWindowChatSurface?: boolean
 }): React.JSX.Element {
+  const ideDedicatedEditorActive = usePelagoIdeDedicatedEditorActive(worktreeId)
   const hasBrowserTabs = useAppStore(
     (state) => (state.browserTabsByWorktree[worktreeId]?.length ?? 0) > 0
   )
@@ -88,7 +90,7 @@ export function WorkspacePaneOverlayLayers({
         activationDeferredMountTabIds={activationDeferredMountTabIds}
         ownsNativeChatToggleShortcut={ownsNativeChatToggleShortcut}
       />
-      {hasBrowserTabs || hasClientHostedBrowserRows ? (
+      {!ideDedicatedEditorActive && (hasBrowserTabs || hasClientHostedBrowserRows) ? (
         <Suspense fallback={null}>
           <LazyRetainedBrowserPaneOverlayLayer
             worktreeId={worktreeId}
@@ -97,13 +99,13 @@ export function WorkspacePaneOverlayLayers({
           />
         </Suspense>
       ) : null}
-      {mountEmulatorOverlay && hasEmulatorTabs ? (
+      {!ideDedicatedEditorActive && mountEmulatorOverlay && hasEmulatorTabs ? (
         <Suspense fallback={null}>
           <LazyEmulatorPaneOverlayLayer worktreeId={worktreeId} isWorktreeActive={isVisible} />
         </Suspense>
       ) : null}
       {/* Chat retention bounds itself; its reader position lives only in the mounted view. */}
-      {hasStructuredOrRoomTabs ? (
+      {!ideDedicatedEditorActive && hasStructuredOrRoomTabs ? (
         <Suspense fallback={null}>
           <LazyStructuredAgentSessionPaneOverlayLayer
             worktreeId={worktreeId}

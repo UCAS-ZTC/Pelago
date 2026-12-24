@@ -1,7 +1,13 @@
 import { useEffect, useState } from 'react'
 import { useDocumentDarkTheme } from '@/hooks/theme/use-document-dark-theme'
 import { useForcedColorsPalette } from '@/hooks/theme/use-forced-colors-palette'
+import { usePelagoBuiltInPalette } from '@/pelago-shell/pelago-atelier-preferences'
 import { useCodeEditorThemeStore } from '@/store/appearance/code-editor-theme'
+import {
+  defineBuiltInPelagoMonacoThemes,
+  PELAGO_MONACO_THEME_DARK,
+  PELAGO_MONACO_THEME_LIGHT
+} from './code-editor-theme'
 
 const definedThemes = new Set<string>()
 
@@ -18,6 +24,7 @@ async function definePluginMonacoTheme(theme: PluginMonacoTheme): Promise<void> 
       () => theme.data
     )
   ])
+  defineBuiltInPelagoMonacoThemes(monaco)
   monaco.editor.defineTheme(theme.name, data)
   definedThemes.add(theme.name)
 }
@@ -26,6 +33,7 @@ async function definePluginMonacoTheme(theme: PluginMonacoTheme): Promise<void> 
  *  `isDarkOverride` passes an already resolved app mode; a separate editor theme's base wins. */
 export function useMonacoTheme(isDarkOverride?: boolean): string {
   const documentDark = useDocumentDarkTheme()
+  const builtInPalette = usePelagoBuiltInPalette()
   const editorBase = useCodeEditorThemeStore((state) => state.override?.base)
   const isDark = editorBase ? editorBase === 'dark' : (isDarkOverride ?? documentDark)
   const pluginTheme = useCodeEditorThemeStore((state) => state.monaco)
@@ -52,6 +60,14 @@ export function useMonacoTheme(isDarkOverride?: boolean): string {
   if (forcedColors) {
     return forcedColors.dark ? 'hc-black' : 'hc-light'
   }
-  // Why the built-in until defined: Monaco silently ignores a theme name it doesn't know yet.
-  return pluginTheme && defined.has(pluginTheme.name) ? pluginTheme.name : isDark ? 'vs-dark' : 'vs'
+  const builtInTheme =
+    builtInPalette === 'classic'
+      ? isDark
+        ? 'vs-dark'
+        : 'vs'
+      : isDark
+        ? PELAGO_MONACO_THEME_DARK
+        : PELAGO_MONACO_THEME_LIGHT
+  // Why built-in Nebula Aura until pluginTheme is defined: never flash white `vs` on dark mode or switches.
+  return pluginTheme && defined.has(pluginTheme.name) ? pluginTheme.name : builtInTheme
 }

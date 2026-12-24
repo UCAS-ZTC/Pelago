@@ -353,7 +353,7 @@ export type AcpDialect = {
   /** This agent's on/off thinking parameter, written only for a CLI model id that names it. */
   thinkingConfigId?: string
   /** This agent's mode values, mapped to Orca's Build/Plan interaction mode. */
-  interactionModes?: Readonly<Record<AgentSessionInteractionMode, string>>
+  interactionModes?: Readonly<Partial<Record<AgentSessionInteractionMode, string>>>
 }
 
 export type AcpChildStops = { subagents: boolean; backgroundTasks: boolean }

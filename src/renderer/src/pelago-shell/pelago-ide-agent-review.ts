@@ -7,16 +7,22 @@ import { setPelagoIdeLeftOpen, setPelagoIdeLeftTab } from './pelago-ide-layout-s
 export function openPelagoIdeReviewChanges({
   worktreeId,
   worktreePath,
-  gitEntries
+  gitEntries,
+  placementWorkspaceId
 }: {
   worktreeId: string | null
   worktreePath: string | null
   gitEntries: readonly GitStatusEntry[]
+  placementWorkspaceId?: string | null
 }): void {
   if (!worktreeId) {
     return
   }
   const state = useAppStore.getState()
+  const placementOptions =
+    placementWorkspaceId && placementWorkspaceId !== worktreeId
+      ? { placementWorkspaceId }
+      : undefined
   if (worktreePath && gitEntries.length > 0) {
     if (gitEntries.length === 1 && gitEntries[0].conflictStatus === 'unresolved') {
       const onlyConflict = gitEntries[0]
@@ -25,10 +31,14 @@ export function openPelagoIdeReviewChanges({
         path: onlyConflict.path.replaceAll('\\', '/'),
         ...(onlyConflict.oldPath ? { oldPath: onlyConflict.oldPath.replaceAll('\\', '/') } : {})
       }
-      openUncommittedEntry(state, worktreeId, worktreePath, normalizedEntry)
+      openUncommittedEntry(state, worktreeId, worktreePath, normalizedEntry, placementOptions)
       return
     }
-    state.openAllDiffs(worktreeId, worktreePath)
+    if (placementOptions) {
+      state.openAllDiffs(worktreeId, worktreePath, undefined, undefined, undefined, placementOptions)
+    } else {
+      state.openAllDiffs(worktreeId, worktreePath)
+    }
     if (gitEntries.length > 1) {
       setPelagoIdeLeftOpen(true)
       setPelagoIdeLeftTab('source-control')

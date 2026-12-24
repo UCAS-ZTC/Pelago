@@ -31,9 +31,6 @@
     },
     "rename": {
       "unsupportedHost": "Update Orca on {{host}} to change this setting there."
-    },
-    "wslAccountNotApplied": {
-      "description": "Agents there use the distro's default Claude and Codex accounts until Orca in WSL is updated."
     }
   },
   "agentCliUpdate": {
@@ -76,6 +73,11 @@
       "updateRequired": "OpenCode cannot safely start with a chosen model on this version. Update OpenCode to a supported release, or omit the model choice."
     }
   },
+  "agentSendTargets": {
+    "disabledReason": {
+      "hostUpdateRequired": "Update Orca on this host to send to this agent"
+    }
+  },
   "aiVault": {
     "scanIssues": {
       "invalidResultsSkipped_one": "Skipped {{count}} invalid Agent Session History result entry.",
@@ -101,13 +103,15 @@
       "wslDistroNotRunning": "WSL transcript files are unavailable because WSL distro '{{distro}}' is not running. Open a terminal in it to start it.",
       "wslDistroUnverifiable": "WSL transcript files are unavailable because WSL didn't answer whether '{{distro}}' is running. Try again shortly.",
       "wslSessionsFromLastScan": "WSL could not be checked; its sessions are from the last scan.",
-      "wslTranscriptFsCapacity": "WSL transcript discovery is temporarily unavailable because too many filesystem requests are already waiting. Try again shortly or restart Orca if the issue continues.",
-      "wslTranscriptFsProcessFailed": "WSL transcript files are temporarily unavailable because the filesystem helper process failed ({{detail}}). Try again shortly or restart Orca if the issue continues.",
-      "wslTranscriptFsSlow": "WSL transcript files are temporarily unavailable because filesystem access is taking too long. Try again shortly or restart Orca if the issue continues."
+      "wslTranscriptFsCapacity": "WSL transcript discovery is temporarily unavailable because too many filesystem requests are already waiting. Try again shortly or restart Pelago if the issue continues.",
+      "wslTranscriptFsProcessFailed": "WSL transcript files are temporarily unavailable because the filesystem helper process failed ({{detail}}). Try again shortly or restart Pelago if the issue continues.",
+      "wslTranscriptFsSlow": "WSL transcript files are temporarily unavailable because filesystem access is taking too long. Try again shortly or restart Pelago if the issue continues."
     }
   },
   "app": {
     "recoverableError": {
+      "rootDescription": "The app shell could not finish rendering. Retry to remount it, or relaunch Orca if the error persists.",
+      "rootTitle": "Orca hit a renderer error.",
       "webTitle": "Orca web hit a renderer error."
     }
   },
@@ -165,6 +169,10 @@
         "stoppedUpdate_one": "{{count}} agent stopped when Orca updated.",
         "stoppedUpdate_other": "{{count}} agents stopped when Orca updated."
       },
+      "NewWorkspaceComposerCard": {
+        "addRemoteOrcaServer": "Add Remote Pelago Server",
+        "addRemoteOrcaServerHint": "Pelago on another computer"
+      },
       "PullRequestPage": {
         "statusChecksFailing_one": "{{count}} check failing",
         "statusChecksFailing_other": "{{count}} checks failing"
@@ -178,6 +186,8 @@
         "changedFileCount_other": "{{count}} files",
         "labelCount_one": "{{count}} label",
         "labelCount_other": "{{count}} labels",
+        "linearHasWorktreeLoadFailed": "Unable to load Linear issues linked to an Orca workspace.",
+        "linearHasWorktreePartialLoadFailed": "Some Linear issues linked to an Orca workspace could not be loaded. Refresh to try again.",
         "memberCount_one": "{{count}} member",
         "memberCount_other": "{{count}} members",
         "projectsFailedToLoad_one": "{{failed}} of {{count}} project failed to load",
@@ -279,6 +289,9 @@
         "ExternalAutomationManagers": {
           "automationCount_one": "{{count}} automation",
           "automationCount_other": "{{count}} automations"
+        },
+        "capabilityProbe": {
+          "createIdempotencyUpdateRequired": "Moving automations to this host requires a newer Orca server. Update the HUB and try again."
         },
         "capturedOwner": {
           "hostReselection": "Edit the automation and reselect its host before running it."
@@ -428,6 +441,19 @@
           }
         }
       },
+      "feature": {
+        "wall": {
+          "agent": {
+            "capability": {
+              "setup": {
+                "status": {
+                  "requiresOrcaDesktop": "Requires Pelago Desktop"
+                }
+              }
+            }
+          }
+        }
+      },
       "github": {
         "PRFilterSections": {
           "authorCount_one": "{{count}} author",
@@ -459,6 +485,27 @@
           "selector": {
             "teamCount_one": "{{count}} team",
             "teamCount_other": "{{count}} teams"
+          }
+        }
+      },
+      "mobile": {
+        "MobilePageToolbar": {
+          "9883b58693": "Close Orca Mobile"
+        },
+        "WindowsFirewallNotice": {
+          "blocked-description": "An existing inbound Block rule can override the pairing exception. Repair removes conflicting TCP rules for this Orca app, then allows port {{port}} on Private networks.",
+          "blocked-title": "Windows may be blocking Orca Mobile",
+          "missing-description": "Windows may block the pairing server. Add a rule for this Orca app and TCP port {{port}} on Private networks.",
+          "public-description": "Change this trusted Wi-Fi network to Private before allowing Orca Mobile connections.",
+          "relay-note": "Pairing still works over Orca Relay — allowing this only adds the faster local connection.",
+          "repair-success": "Windows Firewall now allows Orca Mobile on private networks"
+        },
+        "mobile": {
+          "platform": {
+            "copy": {
+              "downloadApk": "Download APK",
+              "openAppStore": "Open App Store"
+            }
           }
         }
       },
@@ -544,6 +591,7 @@
             "discardFailedSampleMore_other": "{{paths}}, +{{count}} more",
             "discardFailed_one": "Failed to discard {{count}} file",
             "discardFailed_other": "Failed to discard {{count}} files",
+            "e131cd7128": "Source Control is only available for Git repositories",
             "noteCount_one": "{{count}} note",
             "noteCount_other": "{{count}} notes",
             "scopeCommitCount_one": "{{count}} commit",
@@ -756,20 +804,66 @@
         }
       },
       "settings": {
+        "AdvancedNetworkSettingsSection": {
+          "823e0f15b1": "Proxy URL for Orca network requests and local terminal children.",
+          "nodeDistMirrorDescription": "Optional. A copy of nodejs.org/dist that Pelago uses first when it installs Node on SSH and WSL servers. Each file is still checked against the release Pelago expects."
+        },
+        "AdvancedPane": {
+          "87a2cb2ac8": "Orca applies this networking mode at startup."
+        },
+        "AgentSkillSetupPanel": {
+          "hostUnavailable": "Orca can't install skills on this workspace's machine yet.",
+          "replaceWithOrcaCopy": "Replace with Orca’s"
+        },
         "AppearancePane": {
-          "8063dd3b6b": "Titlebar app name"
+          "61d842eca0": "Show the Orca Mobile shortcut in the sidebar. It remains available from Toolbox.",
+          "7be0027489": "Show automations button",
+          "8063dd3b6b": "Titlebar app name",
+          "b707773a0d": "When enabled, closing the window keeps Orca running in the system tray instead of quitting.",
+          "d2b4ddbea0": "Show Orca Mobile button",
+          "e0f9902e18": "Show tasks button"
+        },
+        "AutoRenameBranchFromWorkSetting": {
+          "12ea4a408d": "When an agent starts working in a new workspace, Orca renames its auto-generated branch (e.g.",
+          "commandTemplateDescription": "Use <basePrompt>{basePrompt}</basePrompt> to include Orca's <promptLink>built-in branch-name prompt</promptLink>. You can also reference <firstPrompt>{firstPrompt}</firstPrompt> and <assistantMessage>{assistantMessage}</assistantMessage>. Orca generates only the final segment, like <example>fix-login-flow</example>; your branch prefix setting still applies.",
+          "d9b65054ef": ") to a short name summarizing the task. Only branches Orca named itself are renamed, and never after they have been pushed."
+        },
+        "BrowserUsePane": {
+          "68ea76eb71": "Install the Browser Use skill so agents can operate Orca's browser."
         },
         "CliSection": {
+          "a030816e3e": "This removes the shell command symlink. Orca itself remains installed.",
+          "aa6536977e": "Orca will register {{value0}} so the command works from your terminal.",
           "e8012c03a1": "Enables agents to use Orca workspace, terminal, and progress commands."
+        },
+        "CommitMessageAiPane": {
+          "1ef29f8c29": "Command line Orca runs when a text recipe uses Custom command."
         },
         "ComputerUsePane": {
           "07bbe4c4cb": "Screenshots",
           "0c9a33f468": "Capture app windows so agents can inspect visual state.",
           "4d03dec2d0": "Read app interface trees and perform requested actions.",
-          "6b5a2cd3a5": "Accessibility"
+          "6b5a2cd3a5": "Accessibility",
+          "93255aaf18": "Orca Computer Use skill"
+        },
+        "ExperimentalPane": {
+          "0e89a574ae": "Floating animated pet in the bottom-right corner.",
+          "agentHibernation": {
+            "copy": "Stops idle background agent terminals after the configured idle window and resumes supported sessions when you open them again. Agent sleep preserves launch options for agents started by Orca. Manually started agents may resume with your current Orca defaults. Experimental while we tune the safety model.",
+            "idleMinutesDescription": "How many idle minutes a completed background agent must wait before Orca can sleep it."
+          },
+          "ca2219fe5e": "Shows a small animated pet pinned to the bottom-right corner. Pick a character (Claudino, OpenCode, Gremlin) or upload your own PNG, APNG, GIF, WebP, JPG, or SVG from the status-bar pet menu. Hide it any time from the same menu without disabling this setting.",
+          "dd6f0a1d45": "Pet"
+        },
+        "FloatingWorkspacePane": {
+          "81afb79785": "New floating terminal tabs start here. Markdown notes are saved in Orca's app-owned floating workspace."
         },
         "GeneralUpdateSettingsSection": {
           "ceb579abaf": "Check for app updates and install a newer Orca version."
+        },
+        "KeybindingsFileActions": {
+          "ad58206841": "Edit file in Orca",
+          "dd532a01ce": "Failed to open keybindings in Orca."
         },
         "McpConfigSection": {
           "detectedServers_one": "{{detected}} detected · {{count}} server",
@@ -778,10 +872,17 @@
         "MobileEmulatorExamples": {
           "4daa95f25a": "Paste any of these into Claude Code, Codex, or another agent in a project where the Orca CLI skill is installed."
         },
+        "MobileEmulatorSettingsPane": {
+          "19d39113b6": "Let coding agents control the active mobile emulator with Orca CLI commands.",
+          "bc39d0f115": "Configure mobile emulator support for Orca and coding agents."
+        },
         "MobileSettingsPane": {
           "49089c92b3": "Show Orca Mobile button",
           "682293cadf": "Show the Orca Mobile button at the top of the left sidebar.",
-          "d4f2b65f30": "Show the Orca Mobile shortcut in the sidebar."
+          "androidApkLabel": "Android APK",
+          "b5a2ed83ff": "App Store",
+          "d4f2b65f30": "Show the Orca Mobile shortcut in the sidebar.",
+          "installIntro": "Install Orca Mobile from the"
         },
         "OrchestrationPane": {
           "coordinatorApprovalsKeywordApprove": "approve",
@@ -852,6 +953,10 @@
         "ReleaseChannelSection": {
           "devChannelPlatforms": "macOS and Windows"
         },
+        "RemoteServerUpdateStatus": {
+          "managedOverSshRowMenuHelp": "This desktop updates this server over SSH. In Remote Pelago Servers, choose Update Pelago on this host in its ⋯ menu.",
+          "nodeServerHelp": "Remote updates are off: this server runs Orca without its built-in updater, as Orca’s Node server (orcad) does. Install the newer Orca release on the server, then restart orca serve."
+        },
         "RepositoryRemoveProjectSection": {
           "checkoutCount_one": "{{count}} checkout",
           "checkoutCount_other": "{{count}} checkouts",
@@ -860,13 +965,28 @@
           "terminalWarning_one": "{{count}} open terminal in this project will be closed.",
           "terminalWarning_other": "{{count}} open terminals in this project will be closed."
         },
+        "RuntimeHostAccessForm": {
+          "headlessHelpPrefix": "Running Pelago without a window? On that computer, run"
+        },
+        "RuntimePairingUrlGenerator": {
+          "accessLinkHelp": "Paste this into Add server on the other Orca.",
+          "f7cafdc9f3": "Browser link unavailable in this build. The pairing URL still works for Orca clients.",
+          "f8500e134a": "Share this Orca server",
+          "localLinkHelp": "This link only works in a browser or Orca client running on this computer.",
+          "localOnlyHelp": "A browser or Orca client on this computer"
+        },
+        "RuntimeRepairDialog": {
+          "descriptionShareComputer": "{{name}} no longer accepts this computer. On {{name}}, open Settings → Remote Pelago Servers → Share this computer, create a link for another Pelago, then paste it here."
+        },
         "Settings": {
           "084d8fac5b": "Privacy & Security",
           "23931df7e8": "Remote Hosts",
           "23c6874fdf": "AI Capabilities",
+          "7686cb5c36": "Connect to a saved Orca server.",
           "8bd117d669": "Interface",
           "9abb9be3bc": "Set Up",
-          "e1578cd4bc": "Workflows"
+          "e1578cd4bc": "Workflows",
+          "linearDescription": "How Linear works in Orca, setup checklist, agent skill, and example prompts."
         },
         "SshPane": {
           "syncedServerPlural": "Synced {{count}} servers",
@@ -883,6 +1003,9 @@
           "import_theme": "Import {{value0}} Themes",
           "import_theme_one": "Import {{value0}} Theme",
           "import_theme_other": "Import {{value0}} Themes"
+        },
+        "WslCliRegistration": {
+          "7aa456a460": "Register `orca-ide` in ~/.local/bin inside WSL."
         },
         "agent-awake-copy": {
           "modeDescriptionDefault": "Choose On, Agent, or Off. Agent mode stays awake while agents are working. Orca also asks this device to stay awake when the lid is closed, subject to its power policy.",
@@ -949,9 +1072,31 @@
         },
         "appearance": {
           "search": {
+            "0709c794f7": "Choose how Orca looks in the app window.",
+            "07c7c38fac": "Choose the font used by the Orca interface.",
+            "0d5a74b606": "tasks",
             "18b4c4c30b": "Show Orca in the titlebar.",
+            "1b404ee6ad": "Show Orca Mobile button",
+            "1f2880a9d5": "orca",
+            "2ee4810f38": "github",
+            "468448bba4": "watercolor",
+            "4c920ab2d1": "schedule",
             "51f957ce39": "name",
+            "58f4e22fa2": "automation",
+            "5e5b8878bf": "phone",
+            "682293cadf": "Show the Orca Mobile button at the top of the left sidebar.",
+            "6b846424cc": "linear",
+            "6cf5f54ce1": "button",
+            "74618577c7": "mobile",
+            "7f5d534f81": "Show automations button",
+            "839fb1e3ed": "toolbox",
+            "9a248333c7": "Show the Tasks button at the top of the left sidebar.",
+            "9bc701a4d1": "Show tasks button",
             "a895d0f938": "brand",
+            "ac79fe4a04": "show",
+            "ae13a0d340": "Show the Automations button at the top of the left sidebar.",
+            "b186f3cefb": "automations",
+            "f586abfa35": "blue",
             "fb2353b8dd": "Titlebar app name"
           }
         },
@@ -961,6 +1106,7 @@
         },
         "automations": {
           "d92f253d2d": "Show automations button",
+          "description": "Schedule agent work and choose whether Automations appears in the sidebar.",
           "showButtonDescription": "Show the Automations shortcut in the sidebar."
         },
         "claudeSubagentNavigation": {
@@ -973,8 +1119,39 @@
           }
         },
         "computerUseSummary": {
+          "checkingDescription": "Orca is checking macOS privacy permissions for the Computer Use helper.",
           "permissionsRequired_one": "{{value0}} permission required before agents can operate app windows.",
           "permissionsRequired_other": "{{value0}} permissions required before agents can operate app windows."
+        },
+        "deltaMove": {
+          "description": "An older version of Orca changed this host after its projects moved to Orca on the host. This adds what it created to the server; it never merges over what the server already has."
+        },
+        "experimental": {
+          "search": {
+            "agentHibernation": {
+              "description": "Stops idle background agent terminals after the configured idle window and resumes supported sessions when opened again. Agent sleep preserves launch options for agents started by Orca; manually started agents may resume with current Orca defaults."
+            }
+          }
+        },
+        "general": {
+          "search": {
+            "244e3fb4c8": "Install the Orca skill so agents know to use the Orca CLI.",
+            "327e3fa70d": "Orca CLI",
+            "79ff46776e": "Check for app updates and install a newer Orca version.",
+            "ca529079bf": "Register or remove the Orca CLI command.",
+            "externalWorktreesDescription": "Choose whether worktrees created outside Orca appear by default."
+          }
+        },
+        "keepServer": {
+          "description": "This host keeps using its Orca server as it is. What the older version of Orca added or changed here is not moved; it stays only in this computer’s saved settings until they are cleaned up."
+        },
+        "managedServers": {
+          "outcome": {
+            "wslMoveRunning": "Not done: a project is moving onto this server. Pelago updates it once the move finishes."
+          },
+          "row": {
+            "stopOrcaDescription": "Stops Pelago on the SSH host and removes it from this list."
+          }
         },
         "mobile": {
           "settings": {
@@ -990,15 +1167,20 @@
             }
           }
         },
+        "moveAnyway": {
+          "description": "Orca sets itself up on {{host}} without the saved items below. They stay on this computer and don’t appear on {{host}}. Unsaved edits are kept, never deleted."
+        },
         "orcaAccount": {
           "account": "Orca account",
           "artifactsDescription": "Publish HTML and Markdown files, then manage every shared link from Orca.",
+          "description": "Share work instantly and reach your desktop from Orca Mobile wherever you are.",
           "managed": "Your team manages some Orca settings.",
           "relayDescription": "Connect Orca Mobile to this desktop across cellular or any Wi-Fi.",
           "relayTitle": "Orca Relay",
           "reportingDisclosure": "The Devices view shows your Orca version, release channel, device name, platform, update status, required plugins Orca couldn’t install, and when the device last reported.",
           "signIn": "Sign in to Orca",
           "signedOut": "Sign in to extend Orca with cloud features, including Artifacts and Orca Relay.",
+          "title": "Orca Account",
           "unavailable": "Orca sign-in is unavailable in this build."
         },
         "privacy": {
@@ -1023,18 +1205,25 @@
             "f7a2d9f137": "Environment variables that disable telemetry transmission."
           }
         },
+        "recoverServer": {
+          "manualDeleteWarning": "Only do this if no other machine sharing this home runs Orca for this profile.",
+          "none": "There is no lock to clear any more. Reconnect to start this host’s Orca server.",
+          "reclaimedNotStarted": "The lock was cleared, but Orca’s server did not start."
+        },
         "repository": {
           "search": {
             "keepForkUpToDate": "Keep Fork Up to Date"
           }
         },
         "restartServer": {
-          "terminalsRunning_one": "{{count}} terminal is still running on this host. Close it, then restart Orca’s server.",
-          "terminalsRunning_other": "{{count}} terminals are still running on this host. Close them, then restart Orca’s server."
+          "terminalsRunning_one": "{{count}} terminal is still running on this host. Close it, then restart Pelago’s server.",
+          "terminalsRunning_other": "{{count}} terminals are still running on this host. Close them, then restart Pelago’s server."
         },
         "serverList": {
+          "setUpOnSshHost": "Set up Pelago on an SSH host",
           "sharedLinks_one": "Shared · {{count}} link",
           "sharedLinks_other": "Shared · {{count}} links",
+          "sshDialogDescription": "Use this when the server isn’t reachable directly. Pelago opens a tunnel through an SSH host.",
           "updatesCount_one": "{{count}} update",
           "updatesCount_other": "{{count}} updates"
         },
@@ -1043,14 +1232,15 @@
           "showButtonDescription": "Show the Skills shortcut in the sidebar."
         },
         "sshHostServer": {
-          "automationsLeftDisabled_one": "This host’s Orca server took over {{count}} automation but couldn’t turn it back on. Turn it on in Automations.",
-          "automationsLeftDisabled_other": "This host’s Orca server took over {{count}} automations but couldn’t turn them back on. Turn them on in Automations.",
-          "linkedProjects": "This host’s Orca server already had {{paths}}, so this desktop now uses the server’s copy. This desktop’s tabs and {{count}} automations there were not moved, and worktrees it created there show as external worktrees.",
-          "linkedProjects_one": "This host’s Orca server already had {{paths}}, so this desktop now uses the server’s copy. This desktop’s tabs and {{count}} automation there were not moved, and worktrees it created there show as external worktrees.",
-          "linkedProjects_other": "This host’s Orca server already had {{paths}}, so this desktop now uses the server’s copy. This desktop’s tabs and {{count}} automations there were not moved, and worktrees it created there show as external worktrees.",
-          "olderTerminals": "{{count}} terminals started by an older version of Orca are still running on this host, and they don’t stop on their own. Close them in that version of Orca or end them on the host, then reconnect.",
-          "olderTerminals_one": "{{count}} terminal started by an older version of Orca is still running on this host, and it doesn’t stop on its own. Close it in that version of Orca or end it on the host, then reconnect.",
-          "olderTerminals_other": "{{count}} terminals started by an older version of Orca are still running on this host, and they don’t stop on their own. Close them in that version of Orca or end them on the host, then reconnect."
+          "automationsLeftDisabled_one": "This host’s Pelago server took over {{count}} automation but couldn’t turn it back on. Turn it on in Automations.",
+          "automationsLeftDisabled_other": "This host’s Pelago server took over {{count}} automations but couldn’t turn them back on. Turn them on in Automations.",
+          "deploying": "Setting up Pelago on {{host}}…",
+          "linkedProjects": "This host’s Pelago server already had {{paths}}, so this desktop now uses the server’s copy. This desktop’s tabs and {{count}} automations there were not moved, and worktrees it created there show as external worktrees.",
+          "linkedProjects_one": "This host’s Pelago server already had {{paths}}, so this desktop now uses the server’s copy. This desktop’s tabs and {{count}} automation there were not moved, and worktrees it created there show as external worktrees.",
+          "linkedProjects_other": "This host’s Pelago server already had {{paths}}, so this desktop now uses the server’s copy. This desktop’s tabs and {{count}} automations there were not moved, and worktrees it created there show as external worktrees.",
+          "olderTerminals": "{{count}} terminals started by an older version of Pelago are still running on this host, and they don’t stop on their own. Close them in that version of Pelago or end them on the host, then reconnect.",
+          "olderTerminals_one": "{{count}} terminal started by an older version of Pelago is still running on this host, and it doesn’t stop on its own. Close it in that version of Pelago or end it on the host, then reconnect.",
+          "olderTerminals_other": "{{count}} terminals started by an older version of Pelago are still running on this host, and they don’t stop on their own. Close them in that version of Pelago or end them on the host, then reconnect."
         },
         "task": {
           "tracker": {
@@ -1069,6 +1259,13 @@
             "control": {
               "integration": {
                 "cards": {
+                  "186a6689df": "ORCA_AZURE_DEVOPS_API_BASE_URL",
+                  "19fb419c12": "Gitea credentials are configured but could not authenticate. Check the token, API base URL, and repository permissions, then restart Orca if environment variables changed.",
+                  "40f678df73": "Azure DevOps credentials are configured but could not authenticate. Check the token, API base URL, and repository permissions, then restart Orca if environment variables changed.",
+                  "48842720d2": "ORCA_AZURE_DEVOPS_TOKEN",
+                  "7bbc9c64f0": "Set",
+                  "7bd345e3f6": "only when Orca cannot derive the API base URL from the git remote.",
+                  "fbfd237f5e": "ORCA_AZURE_DEVOPS_ACCESS_TOKEN",
                   "statusAuthFailed": "Auth failed",
                   "statusConfigured": "Configured",
                   "statusConnected": "Connected",
@@ -1085,17 +1282,42 @@
           "imported_other": "Imported {{value0}} themes",
           "over_limit_one": "Importing these themes would exceed the {{value0}} custom terminal theme limit. Deselect {{value1}} new theme and try again.",
           "over_limit_other": "Importing these themes would exceed the {{value0}} custom terminal theme limit. Deselect {{value1}} new themes and try again."
+        },
+        "wslHosts": {
+          "description": "Pelago runs a server inside each distro. To start a stopped distro, click Start, open a terminal, or connect it here.",
+          "restartAsWslHost": {
+            "description": "Ends every terminal and agent on {{host}}, including ones an SSH host opened, then restarts Pelago’s server as a WSL host."
+          }
+        },
+        "wslHostsExperimental": {
+          "description": "Run Pelago’s server inside a WSL 2 distro, so git, files and terminals run natively in Linux."
         }
       },
       "sidebar": {
+        "AddProjectFromFolderDialog": {
+          "046751dbfb": "Add this folder as a separate Orca project."
+        },
         "AddRemoteHostDialog": {
-          "sshImportSynced": "Added {{value0}} host{{value1}} to Orca.",
-          "sshImportSynced_one": "Added {{count}} host to Orca.",
-          "sshImportSynced_other": "Added {{count}} hosts to Orca."
+          "sshConfigPickerFilled": "Filled from {{value0}}. Review and Save.",
+          "sshImportSynced": "Added {{value0}} host{{value1}} to Pelago.",
+          "sshImportSynced_one": "Added {{count}} host to Pelago.",
+          "sshImportSynced_other": "Added {{count}} hosts to Pelago."
+        },
+        "AddRepoCreateStep": {
+          "b100311784": "Name it and Orca will create a real project with sensible defaults.",
+          "fe1e616c5b": "Git is required to create a project."
+        },
+        "AddRepoHostSelector": {
+          "addWslHostDetail": "Run an Pelago server inside a WSL 2 distro. Experimental."
         },
         "AddRepoNestedImportStep": {
+          "d75170194e": "Choose this if these projects belong together — a monorepo, or just a set of related repos. Orca will group them and let you work from the parent folder.",
           "foundRepositories_one": "Found {{count}} repository in {{path}}.",
           "foundRepositories_other": "Found {{count}} repositories in {{path}}."
+        },
+        "AddRepoStartSteps": {
+          "acf895cb42": "Add a project to get started with Orca.",
+          "d13757911c": "Add a project"
         },
         "DeleteWorktreeDialog": {
           "removeBatchFolder_one": "Remove <target>{{count}} workspace</target> from Orca. Project folders on disk will not be deleted.",
@@ -1118,11 +1340,15 @@
           "moreLoadedPaths_one": "and {{count}} more loaded path",
           "moreLoadedPaths_other": "and {{count}} more loaded paths"
         },
+        "ForgetSshWorkspaceDialog": {
+          "forget": "Remove from Pelago"
+        },
         "HostRemoveDialog": {
           "alsoRemoveWorkspaces_one": "Also remove this workspace from Orca",
           "alsoRemoveWorkspaces_other": "Also remove these {{count}} workspaces from Orca",
           "hostKeepsWorkspaces_one": "Removes {{host}} and its credentials from this computer. Its {{count}} workspace stays in Orca — remote files are not touched.",
-          "hostKeepsWorkspaces_other": "Removes {{host}} and its credentials from this computer. Its {{count}} workspaces stay in Orca — remote files are not touched."
+          "hostKeepsWorkspaces_other": "Removes {{host}} and its credentials from this computer. Its {{count}} workspaces stay in Orca — remote files are not touched.",
+          "wslHostEndsTerminalsUnlessShared": "Removes {{value0}} from Pelago. Unless another Pelago that’s open on this computer is using it, this also ends its open terminals and stops Pelago’s server in that distro. Files in the distro are untouched."
         },
         "HostSectionHeader": {
           "workspaceCount_one": "{{count}} workspace",
@@ -1156,7 +1382,11 @@
           "linkedWorkspaceWarning_one": "{{count}} workspace in this project will also be removed from Orca.",
           "linkedWorkspaceWarning_other": "{{count}} workspaces in this project will also be removed from Orca.",
           "openTerminalWarning_one": "{{count}} open terminal in this project will be closed.",
-          "openTerminalWarning_other": "{{count}} open terminals in this project will be closed."
+          "openTerminalWarning_other": "{{count}} open terminals in this project will be closed.",
+          "removeDescriptionSsh": "This only removes {{name}} from Pelago. Its files stay on {{host}} — re-add that SSH host to recover it."
+        },
+        "RepoScanUnavailableIndicator": {
+          "wslRetained": "Showing the worktrees Pelago already knew about. They refresh when Pelago sees the distro running."
         },
         "SetupScriptCodeBlock": {
           "showMore_one": "Show {{count}} more line",
@@ -1218,9 +1448,24 @@
           "showChildWorkspaces_one": "Show {{count}} child workspace",
           "showChildWorkspaces_other": "Show {{count}} child workspaces"
         },
+        "WorktreeOpenInMenu": {
+          "remoteRuntimeEditorHint": "Apps on this computer can open this server’s files only when Pelago reaches it over SSH."
+        },
         "WorktreeVisibilityDialog": {
           "searchHiddenPlaceholder_one": "Search {{count}} worktree…",
           "searchHiddenPlaceholder_other": "Search {{count}} worktrees…"
+        },
+        "add": {
+          "repo": {
+            "local": {
+              "start": {
+                "actions": {
+                  "serverSshAddOnThisComputer": "Not available from a server. Add the SSH host on this computer to open its projects.",
+                  "serverSshTitle": "Project on this server's SSH host"
+                }
+              }
+            }
+          }
         },
         "local": {
           "base": {
@@ -1270,6 +1515,11 @@
         "worktreeCardModel": {
           "sparsePreviewMore_one": "{{preview}}, +{{count}} more",
           "sparsePreviewMore_other": "{{preview}}, +{{count}} more"
+        },
+        "wslHostRemoval": {
+          "forgotten": "Removed the host from Pelago without stopping its server, which may still be running in the distro: {{value0}}",
+          "keptForOthers": "Removed from this Pelago. The host keeps running for {{value0}}.",
+          "pending": "Pelago didn’t remove the host yet: {{value0}} Remove it again to retry; if Pelago still can’t stop its server, it removes the host anyway. Or connect it to keep it."
         }
       },
       "skills": {
@@ -1298,6 +1548,9 @@
           "updated_other": "Updated {{count}} skills"
         },
         "SkillInstallReviewContent": {
+          "2a31912f14": "Orca found",
+          "66cff7a804": "https://app.orca.dev/skills/share/…",
+          "93eb0fe8c7": "Orca skill link",
           "placementsChecked_one": "{{count}} placement checked.",
           "placementsChecked_other": "{{count}} placements checked."
         },
@@ -1398,6 +1651,10 @@
             "updatedCount_one": "{{count}} server updated",
             "updatedCount_other": "{{count}} servers updated"
           },
+          "RuntimeHostStatusRow": {
+            "managed_access_revoked_explanation": "Pelago couldn't pair with it again over SSH. Connect to try again.",
+            "server_replaced_explanation": "Pelago connects to the host as a different SSH user, or its server was reinstalled. In Settings › Remote Pelago Servers, open the ⋯ menu on this server and choose Forget…, then connect the SSH host to pair with its current server."
+          },
           "SkillUpdateStatusSegment": {
             "runningSkills_one": "Updating {{count}} skill…",
             "runningSkills_other": "Updating {{count}} skills…"
@@ -1406,7 +1663,8 @@
             "moreSshHostMatches_one": "{{count}} more match. Keep typing to narrow it down.",
             "moreSshHostMatches_other": "{{count}} more matches. Keep typing to narrow them down.",
             "moreSshHosts_one": "Find {{count}} more SSH host…",
-            "moreSshHosts_other": "Find among {{count}} more SSH hosts…"
+            "moreSshHosts_other": "Find among {{count}} more SSH hosts…",
+            "runtime_unavailable_transport_up": "Pelago unavailable"
           },
           "StatusBar": {
             "codexSignInError": "Codex sign-in failed. Please try again.",
@@ -1472,6 +1730,9 @@
           }
         }
       },
+      "taskPageEmptyState": {
+        "noProjectSourcesDescription": "Select at least one project source so Orca knows which host/account to fetch tasks from."
+      },
       "taskSourceContextSummary": {
         "projectCount_one": "{{count}} project",
         "projectCount_other": "{{count}} projects",
@@ -1488,6 +1749,10 @@
             "hostTerminalCap": "The host is already running as many terminals as Orca allows. Close a terminal you no longer need, then try again.",
             "ptyAllocationLimit": "Your system cannot allocate any more pty devices. Close some terminals you are not using, in Orca or another program, then try again.",
             "terminalProcessLimit": "Your system cannot start another terminal process. Close unused terminals or quit unused processes, then try again."
+          },
+          "TerminalRemoteRuntimeReconnectBanner": {
+            "pairingRefusedBody": "Pelago couldn't pair with it again over SSH. Nothing on the host was stopped. Reconnect to try again.",
+            "serverReplacedBody": "Pelago connects to the host as a different SSH user, or its server was reinstalled, so reconnecting can’t restore this terminal. Forget this server in Settings, then connect the SSH host to pair with its current server."
           },
           "terminal": {
             "drop": {
@@ -1522,6 +1787,11 @@
       }
     },
     "hooks": {
+      "ipcEvents": {
+        "sshManagedServer": {
+          "refusedBlocked": "Pelago couldn’t set itself up on this SSH host. SSH Hosts in Settings shows why."
+        }
+      },
       "useComposerState": {
         "dropPartiallyAttached": "{{failureCount}} of {{count}} items could not be attached.",
         "dropPartiallyAttached_one": "{{failureCount}} of {{count}} item could not be attached.",
@@ -1538,8 +1808,13 @@
         "5f32ac08f3": "Finish the onboarding checklist for core Orca workflows.",
         "724c440e72": "getting started",
         "8ac3de82f5": "Local speech-to-text dictation with on-device models.",
+        "automationsDescription": "Schedule agent work and choose whether Automations appears in the sidebar.",
+        "cd50cec5d7": "Coordinate multiple coding agents through Orca.",
+        "de0c2907a1": "Remote Orca Servers",
         "ded9e9032f": "Onboarding checklist",
-        "ea0b1bc7b8": "setup guide"
+        "ea0b1bc7b8": "setup guide",
+        "linearDescription": "How Linear works in Orca, setup checklist, agent skill, and example prompts.",
+        "pluginsDescription": "Install and manage Orca plugins (Alpha)."
       }
     },
     "lib": {
@@ -1558,6 +1833,18 @@
           }
         }
       },
+      "bundled": {
+        "skill": {
+          "install": {
+            "error": {
+              "message": {
+                "wslDetectionFailed": "Pelago could not check which agents are installed in WSL. Make sure the distro starts, then retry.",
+                "wslUnavailable": "WSL is not available on this machine, so Pelago could not install the skills there."
+              }
+            }
+          }
+        }
+      },
       "cli": {
         "detail": {
           "devLauncherOnly": "Development mode uses a generated launcher for validation only.",
@@ -1570,19 +1857,17 @@
           "platformUnsupported": "CLI registration is not implemented on this platform.",
           "readlinkPermissionDenied": "Orca does not have permission to inspect {{path}}. Check the path and its parent directory permissions, then try again.",
           "registerForTerminal": "Register {{path}} to use Orca from the terminal.",
-          "registerForWindowsShell": "Register {{path}} to use Orca from Command Prompt or PowerShell.",
-          "registerForWsl": "Register {{path}} to use Orca from WSL.",
           "registeredAt": "Registered at {{path}}.",
           "registeredInDistroAt": "Registered in {{distro}} at {{path}}.",
           "registrationUnavailable": "CLI registration is unavailable on this build.",
           "unreadableSymlink": "{{path}} cannot be read. Register again to repair it.",
-          "windowsLauncherMissing": "The Windows Orca CLI launcher is missing.",
+          "windowsLauncherMissing": "The Windows Pelago CLI launcher is missing.",
           "windowsPathCheckFailed": "The Orca launcher exists, but Orca could not check your Windows user PATH.",
           "windowsPathTimedOut": "Windows PATH command timed out after {{ms}}ms.",
           "wslCommandTimedOut": "WSL command timed out after {{ms}}ms.",
           "wslDistroUnreachable": "Could not reach the WSL distro. Try again.",
           "wslHomeUnresolved": "Unable to resolve the WSL home directory.",
-          "wslInteropUnavailable": "WSL Windows interop is unavailable; Orca cannot launch the Windows CLI from WSL.",
+          "wslInteropUnavailable": "WSL Windows interop is unavailable; Pelago cannot launch the Windows CLI from WSL.",
           "wslRegistrationUnavailable": "WSL CLI registration is unavailable.",
           "wslWindowsOnly": "WSL CLI registration is only available on Windows."
         }
@@ -1617,6 +1902,15 @@
           "attachments": {
             "additionalErrors_one": "{{count}} additional image could not be attached.",
             "additionalErrors_other": "{{count}} additional images could not be attached."
+          }
+        }
+      },
+      "fix": {
+        "checks": {
+          "agent": {
+            "launch": {
+              "2ebf794906": "No enabled AI agent was detected on this workspace host."
+            }
           }
         }
       },
@@ -1720,7 +2014,6 @@
         "resolveConflictNeedsNewerHost": "Resolving conflicts needs a newer Orca on this host. Update Orca on that host."
       },
       "webRuntimeSession": {
-        "remoteHostDisconnected": "The workspace is not connected to a remote Orca host.",
         "terminalCreateUnconfirmed": "Orca couldn’t confirm that the new terminal opened on the host."
       }
     },
@@ -1738,6 +2031,7 @@
     },
     "web": {
       "WebConnect": {
+        "27393856e4": "orca://pair?code=...",
         "3affe7de3a": "Paste a pairing URL from an Orca server that this browser can reach.",
         "e3bcd082ac": "Connect to Orca",
         "mobileScopeRejected": "This QR code grants limited (mobile) access. To use the full web app, open the browser access link from Settings → Runtime Environments → Share this Orca server → New Link."
@@ -1774,6 +2068,9 @@
         "slackChannel_one": "a Slack channel",
         "slackChannel_other": "{{count}} Slack channels"
       }
+    },
+    "botTarget": {
+      "resultsToThreadUnsupported": "The event's thread (Orca Cloud doesn't support this yet)"
     },
     "extraAgentArgs": {
       "errors": {
@@ -1827,8 +2124,8 @@
       "watchTimedOut": "Orca stopped watching this run after 6h without a completion signal.",
       "workspaceHostAmbiguous": "The automation workspace spans more than one host, so Orca cannot tell which one to run it on.",
       "wslDistroStopped": "The WSL distro {{distro}} is stopped, so this scheduled run did not start it. Start the distro or use Run now; later runs go ahead while it runs.",
-      "wslMoveInProgress": "This automation's project is moving to its WSL host, so Orca skipped this run. Runs resume when the move finishes.",
-      "wslMoveOwnedByHost": "This automation's project now runs on its WSL host, which runs this automation there. Orca no longer runs this local copy."
+      "wslMoveInProgress": "This automation's project is moving to its WSL host, so Pelago skipped this run. Runs resume when the move finishes.",
+      "wslMoveOwnedByHost": "This automation's project now runs on its WSL host, which runs this automation there. Pelago no longer runs this local copy."
     }
   },
   "bots": {
@@ -2088,6 +2385,16 @@
         "repoCount_other": "{{count}} repos"
       }
     },
+    "google": {
+      "links": {
+        "owner": "You’re the owner of this Google app; these links just point to Orca."
+      },
+      "notes": {
+        "branding": {
+          "name": "App name <b>Orca</b>, and your email as the support email."
+        }
+      }
+    },
     "groups": {
       "allBotsCount": "All bots · {{count}}",
       "correctMention": "Correct mention",
@@ -2150,7 +2457,6 @@
         "unreachable": "Orca Cloud could not be reached. Check your connection and try again.",
         "wrongAccount": "This sign-in was started from another Orca account. Connect Linear again from this one."
       },
-      "howToAsk": "Mention <code>@Orca {{handle}}</code> on an issue, or add the label <code>bot:{{handle}}</code>.",
       "setup": {
         "actsAsYou": "Orca acts as you in Linear from this computer.",
         "actsOnHost": "Orca acts as that Linear user from {{host}}."
@@ -2168,6 +2474,11 @@
         "skillsKept_other": "{{kept}}/{{count}} skills",
         "skills_one": "{{count}} skill",
         "skills_other": "{{count}} skills"
+      },
+      "title": "New bot",
+      "wslSetup": {
+        "failedGeneric": "Pelago’s server didn’t start in the distro. Details say what stopped it.",
+        "installing": "Installing Pelago’s server in ~/.orca-remote"
       }
     },
     "notices": {
@@ -3939,9 +4250,23 @@
           "reviewStatus": "See issue state, review status, and CI checks on every worktree",
           "startWorkspaceFromIssue": "Start a workspace from any GitHub issue or pull request, prefilled with its title and context"
         }
+      },
+      "theme": {
+        "looks": {
+          "orcaDark": "Pelago Dark"
+        }
       }
     },
     "settings": {
+      "agents": {
+        "deleteHistoryWithWorkspace": {
+          "orcaDescription": "Pelago chats from deleted workspaces are removed automatically to free disk space. They can't be recovered."
+        }
+      },
+      "recoverServer": {
+        "confirmCheckHomeFolder": "No other machine sharing this home folder is running Orca",
+        "summary": "An earlier run left a lock, so Orca’s server can’t start."
+      },
       "workspaceCleanup": {
         "activity": {
           "chatsDeletedCount_one": "1 chat deleted",
@@ -3957,6 +4282,7 @@
           "description_one": "This change makes 1 more workspace match right now. It'll be deleted a few seconds after you apply it.",
           "description_other": "This change makes {{count}} more workspaces match right now. They'll be deleted a few seconds after you apply it."
         },
+        "description": "Remove workspaces you're done with. Before removing anything, Orca checks again for unsaved work.",
         "disableIgnoredFiles": {
           "matches_one": "Without pinning, {{count}} additional workspace will be deleted a few seconds after you turn off protection.",
           "matches_other": "Without pinning, {{count}} additional workspaces will be deleted a few seconds after you turn off protection."
@@ -3981,6 +4307,11 @@
           "lastRunRemoved_one": "Last run {{when}} removed 1 workspace.",
           "lastRunRemoved_other": "Last run {{when}} removed {{count}} workspaces."
         }
+      }
+    },
+    "sidebar": {
+      "ForgetSshWorkspaceDialog": {
+        "removeFromOrcaTitle": "Remove {{name}} from Pelago?"
       }
     },
     "tab": {
@@ -4193,6 +4524,11 @@
       "spaceTitle": "Orca Space Beta"
     }
   },
+  "onboarding": {
+    "language": {
+      "requestPrompt": "Which language would you like Orca to support?"
+    }
+  },
   "perfNotices": {
     "hiddenTabs": {
       "descriptionOneHour_one": "You have {{count}} tab you haven't viewed in over an hour. Turn on Memory Saver to free up its memory.",
@@ -4251,6 +4587,10 @@
       "tooLargeCount_other": "This view has {{count}} items — too large to render in Orca. Narrow the view's filter on GitHub."
     }
   },
+  "remoteHostBrowserControl": {
+    "description": "Agents on this SSH host can open and use Pelago browser tabs in its workspaces. Tabs it controls show its name. You can change this in Settings > SSH.",
+    "stopped": "{{host}} stopped controlling browser tabs until Pelago restarts."
+  },
   "rendererRecovery": {
     "crashLoopDetail": "Orca tried to recover {{recoveryCount}} times in a row without success.",
     "genericDetail": "This is often a graphics-driver or installation problem. Reload to try again, or quit and relaunch Orca.",
@@ -4286,22 +4626,22 @@
       "alreadyPairedAddAgain": "This server is already paired as \"{{name}}\". To update its connection, add it again under Settings > Remote Orca Servers.",
       "alreadyPairedCloudIdentity": "This server is already paired as \"{{name}}\". The cloud workspace's server reuses that server's identity, so it was not saved.",
       "alreadyPairedCloudWorkspace": "This server is already paired as \"{{name}}\". It belongs to a cloud workspace, which pairs it again when it resumes.",
-      "alreadyPairedManagedDeployment": "This server is already paired as \"{{name}}\". Orca runs this server on an SSH host for you; its pairing cannot be replaced or removed here. To decommission it, run `orca environment stop --environment <name> --yes` or use Settings > Orca on your SSH hosts; for a host that is gone, run `orca environment forget --environment <name> --yes`.",
-      "alreadyPairedSshAccessChangePending": "This server is already paired as \"{{name}}\". This server's SSH access change didn't finish. Retry or cancel it under Settings > Remote Orca Servers > SSH access for paired servers before replacing its pairing or removing it.",
-      "alreadyPairedSshAccessLinked": "This server is already paired as \"{{name}}\". Unlink this server's SSH access under Settings > Remote Orca Servers > SSH access for paired servers before replacing its pairing or removing it.",
+      "alreadyPairedManagedDeployment": "This server is already paired as \"{{name}}\". Pelago runs this server on an SSH host for you; its pairing cannot be replaced or removed here. To decommission it, run `orca environment stop --environment <name> --yes` or use Settings > Pelago on your SSH hosts; for a host that is gone, run `orca environment forget --environment <name> --yes`.",
+      "alreadyPairedSshAccessChangePending": "This server is already paired as \"{{name}}\". This server's SSH access change didn't finish. Retry or cancel it under Settings > Remote Pelago Servers > SSH access for paired servers before replacing its pairing or removing it.",
+      "alreadyPairedSshAccessLinked": "This server is already paired as \"{{name}}\". Unlink this server's SSH access under Settings > Remote Pelago Servers > SSH access for paired servers before replacing its pairing or removing it.",
       "alreadyPairedUnreadable": "This server is already paired as \"{{name}}\", whose saved settings this version of Orca cannot read.",
-      "alreadyPairedWslHost": "This server is already paired as \"{{name}}\". Orca manages it as a WSL host, so its pairing cannot be replaced here.",
+      "alreadyPairedWslHost": "This server is already paired as \"{{name}}\". Pelago manages it as a WSL host, so its pairing cannot be replaced here.",
       "hostSaveFailed": "Orca verified the host but could not save it. Check local settings storage and try again.",
       "idNeedsNewerOrca": "A server with this id already exists in a format that needs a newer version of Orca.",
       "invalidPairingCode": "Invalid pairing code. Expected an orca://pair?... URL or bare pairing payload.",
-      "managedDeployment": "Orca runs this server on an SSH host for you; its pairing cannot be replaced or removed here. To decommission it, run `orca environment stop --environment <name> --yes` or use Settings > Orca on your SSH hosts; for a host that is gone, run `orca environment forget --environment <name> --yes`.",
+      "managedDeployment": "Pelago runs this server on an SSH host for you; its pairing cannot be replaced or removed here. To decommission it, run `orca environment stop --environment <name> --yes` or use Settings > Pelago on your SSH hosts; for a host that is gone, run `orca environment forget --environment <name> --yes`.",
       "nameTaken": "A server named \"{{name}}\" already exists.",
       "repairCloudWorkspace": "This server belongs to a cloud workspace, which pairs it again when it resumes.",
       "repairSaveFailed": "Orca verified the server but could not save the new pairing. Check local settings storage and try again.",
       "selfPairingCode": "This pairing code is for this Orca itself. Generate the code on the other computer instead.",
-      "sshAccessChangePending": "This server's SSH access change didn't finish. Retry or cancel it under Settings > Remote Orca Servers > SSH access for paired servers before replacing its pairing or removing it.",
-      "sshAccessLinked": "Unlink this server's SSH access under Settings > Remote Orca Servers > SSH access for paired servers before replacing its pairing or removing it.",
-      "wslHostDeployment": "Orca runs this server in a WSL distro for you; its pairing cannot be replaced or removed here. Remove the WSL host in Orca, or run `orca environment forget --environment <name> --yes` to remove it without contacting its distro."
+      "sshAccessChangePending": "This server's SSH access change didn't finish. Retry or cancel it under Settings > Remote Pelago Servers > SSH access for paired servers before replacing its pairing or removing it.",
+      "sshAccessLinked": "Unlink this server's SSH access under Settings > Remote Pelago Servers > SSH access for paired servers before replacing its pairing or removing it.",
+      "wslHostDeployment": "Pelago runs this server in a WSL distro for you; its pairing cannot be replaced or removed here. Remove the WSL host in Pelago, or run `orca environment forget --environment <name> --yes` to remove it without contacting its distro."
     }
   },
   "runtimeRpc": {
@@ -4316,6 +4656,9 @@
     }
   },
   "sessionHistory": {
+    "settings": {
+      "webUnsupported": "Turn on session search from the Orca desktop app on that computer."
+    },
     "status": {
       "roots_one": "{{count}} session folder could not be checked.",
       "roots_other": "{{count}} session folders could not be checked.",
@@ -4357,6 +4700,17 @@
       "permissionOverridesFollow_other": "{{count}} agents now follow {{mode}}",
       "permissionOverridesKept_one": "{{count}} agent still uses their own permission setting:",
       "permissionOverridesKept_other": "{{count}} agents still use their own permission setting:"
+    },
+    "appearance": {
+      "language": {
+        "description": "Choose the language used by the Orca interface."
+      },
+      "menuBarIcon": {
+        "description": "Keep an Orca shortcut and activity indicator in the macOS menu bar."
+      },
+      "statusBar": {
+        "sshToggleDescription": "Show configured SSH and remote Pelago hosts when any are available."
+      }
     },
     "bots": {
       "connectorRequests": "{{count}} requests",
@@ -4421,16 +4775,24 @@
       }
     },
     "deleteAccount": {
+      "blocker": {
+        "emailSupport": "Email help@stably.ai",
+        "manualSupportDetail": "We’ll help you delete it by email."
+      },
+      "description": "Permanently deletes your Orca account and its cloud data.",
       "dialogDescription": "This permanently deletes your Orca account (<email>{{email}}</email>) and its cloud data. You can’t undo it.",
       "dialogDescriptionNoEmail": "This permanently deletes your Orca account and its cloud data. You can’t undo it.",
       "dialogTitle": "Delete your Orca account?",
       "error": {
         "afterFreezeDetail": "We’ve been notified. Check your email or contact <mail>help@stably.ai</mail>.",
+        "afterFreezeToast": "We’ve been notified. Check your email or contact help@stably.ai.",
         "alreadyFrozenDetail": "Email <mail>help@stably.ai</mail> for help.",
         "previewDetail": "Try again, or email <mail>help@stably.ai</mail>.",
         "startDetail": "Nothing was changed. Try again, or email <mail>help@stably.ai</mail>.",
         "unknownOutcomeDetail": "Check your email or check again before retrying. Questions: <mail>help@stably.ai</mail>."
       },
+      "groupTitle": "Orca account",
+      "title": "Delete Orca account",
       "toast": {
         "title": "Deleting your Orca account"
       }
@@ -4455,6 +4817,12 @@
       "cli": {
         "description": "Orca’s own terminals already have it.",
         "skillTitle": "Orca skill for agents"
+      }
+    },
+    "integrations": {
+      "gitea": {
+        "configureServerUrlMessage": "Public repositories are detected from their git remote. Set <tokenEnv>{{tokenEnv}}</tokenEnv> and enter your Gitea server URL below (or set <baseUrlEnv>{{baseUrlEnv}}</baseUrlEnv>) for private repositories.",
+        "tokenNeedsServerUrlMessage": "<tokenEnv>{{tokenEnv}}</tokenEnv> is set. Enter your Gitea server URL below (or set <baseUrlEnv>{{baseUrlEnv}}</baseUrlEnv>) so Orca only sends your token to your Gitea host."
       }
     },
     "mcp": {
@@ -4531,6 +4899,11 @@
         "staleTerminals_other": "{{count}} agent terminals use an older MCP setup"
       }
     },
+    "navigation": {
+      "accounts": {
+        "description": "Optional account switching and usage setup for Claude, Codex, Antigravity, OpenCode Go, MiniMax, and Grok."
+      }
+    },
     "network": {
       "proxyUrlErrors": {
         "invalid": "Enter a valid proxy URL.",
@@ -4605,6 +4978,16 @@
         "permissionDeniedPublickey": "Permission denied (publickey)"
       }
     },
+    "terminal": {
+      "windows": {
+        "administratorScope": "Permissions for the Orca app. Existing terminals may differ.",
+        "closeLocalSessions": "Save your work, close all local terminal sessions, then exit Orca.",
+        "confirmOrcaAdministratorRestart": "Restart Orca as administrator?",
+        "launchAdministrator": "In the Windows Start menu, right-click Orca and choose Run as administrator. Approve the Windows prompt using your usual account.",
+        "launchStandard": "Open Orca normally from the Windows Start menu.",
+        "orcaCouldNotRestart": "Orca couldn’t restart."
+      }
+    },
     "uninstall": {
       "hookTargets": {
         "agents_one": "1 agent",
@@ -4612,10 +4995,15 @@
         "sshHosts_one": "1 SSH host",
         "sshHosts_other": "{{count}} SSH hosts"
       },
+      "loadFailed": "Orca could not check what it installed.",
       "summary": {
+        "loading": "Checking what Orca installed…",
         "problems_one": "1 item needs you before you delete the app.",
-        "problems_other": "{{count}} items need you before you delete the app."
-      }
+        "problems_other": "{{count}} items need you before you delete the app.",
+        "service": "the <cmd>orca serve</cmd> server",
+        "stillInUse": "Some Orca files are still in use, so they stay for now."
+      },
+      "title": "Uninstall Orca"
     }
   },
   "sidebar": {
@@ -4694,26 +5082,33 @@
         "distroStopped": "{{distro}} stopped since the list was read. Choose Start and add to start it.",
         "distroUnverifiable": "WSL didn’t answer whether {{distro}} is running. Refresh the list, or add it from the dialog, which starts it if needed.",
         "notRegistered": "{{distro}} is not an installed WSL distro. Run {{command}} in a Windows terminal to see the installed ones, or reinstall it and try again.",
-        "sshManaged": "{{distro}} already runs the Orca server for “{{server}}”, which this computer reaches over SSH. Remove that server first; moving it to a WSL host isn’t supported yet.",
-        "wsl1": "{{distro}} runs WSL 1, which Orca no longer supports. Convert it to WSL 2 in a Windows terminal with: {{command}}"
+        "sshManaged": "{{distro}} already runs the Pelago server for “{{server}}”, which this computer reaches over SSH. Remove that server first; moving it to a WSL host isn’t supported yet.",
+        "wsl1": "{{distro}} runs WSL 1, which Pelago no longer supports. Convert it to WSL 2 in a Windows terminal with: {{command}}"
       },
       "statusDetails": {
-        "guestUnanswered": "The distro is running but didn’t answer Orca’s check.",
-        "installLockWaitGivesUp_one": "Waiting for another Orca install in this distro to finish. If it doesn’t, Orca stops waiting in about {{count}} minute.",
-        "installLockWaitGivesUp_other": "Waiting for another Orca install in this distro to finish. If it doesn’t, Orca stops waiting in about {{count}} minutes.",
-        "installLockWaitHolderGone": "The other Orca install in this distro stopped. Orca takes over in a few seconds.",
-        "installLockWait_one": "Waiting for another Orca install in this distro to finish. If it doesn’t, Orca takes over in about {{count}} minute.",
-        "installLockWait_other": "Waiting for another Orca install in this distro to finish. If it doesn’t, Orca takes over in about {{count}} minutes.",
-        "orcadUnanswered": "Orca’s server in the distro didn’t answer.",
-        "peerCheckFailed": "Orca couldn’t ask the WSL host whether another Orca on this computer still uses it: {{detail}}",
-        "removalUnrecorded": "Orca couldn’t record what this Remove left running: {{detail}}",
-        "restartGaveUp_one": "Could not restart the Orca server in {{distro}} after {{count}} attempt",
-        "restartGaveUp_other": "Could not restart the Orca server in {{distro}} after {{count}} attempts",
+        "guestUnanswered": "The distro is running but didn’t answer Pelago’s check.",
+        "installLockWaitGivesUp_one": "Waiting for another Pelago install in this distro to finish. If it doesn’t, Pelago stops waiting in about {{count}} minute.",
+        "installLockWaitGivesUp_other": "Waiting for another Pelago install in this distro to finish. If it doesn’t, Pelago stops waiting in about {{count}} minutes.",
+        "installLockWaitHolderGone": "The other Pelago install in this distro stopped. Pelago takes over in a few seconds.",
+        "installLockWait_one": "Waiting for another Pelago install in this distro to finish. If it doesn’t, Pelago takes over in about {{count}} minute.",
+        "installLockWait_other": "Waiting for another Pelago install in this distro to finish. If it doesn’t, Pelago takes over in about {{count}} minutes.",
+        "orcadUnanswered": "Pelago’s server in the distro didn’t answer.",
+        "peerCheckFailed": "Pelago couldn’t ask the WSL host whether another Pelago on this computer still uses it: {{detail}}",
+        "removalUnrecorded": "Pelago couldn’t record what this Remove left running: {{detail}}",
+        "restartGaveUp_one": "Could not restart the Pelago server in {{distro}} after {{count}} attempt",
+        "restartGaveUp_other": "Could not restart the Pelago server in {{distro}} after {{count}} attempts",
         "runningListUnavailable": "Windows didn’t report whether the distro is running.",
         "runsAsOtherUser": "Runs as {{user}}. To use {{defaultUser}}, remove the host and add it again.",
         "serverIdentityReset": "It runs a reset or reinstalled server, not the one this desktop paired with. Add the host again to pair with it.",
         "serviceUnconfirmed": "The WSL service did not confirm whether the distro runs."
       }
+    },
+    "wslMoved": {
+      "useHereDescription": "Pelago will open this project here as it was before the move. Your code is not affected: it never moved. Changes made on the {{distro}} host since the move, such as new tabs and chats, stay on the host and do not come back. Projects moved with it come back too. The project also stays on the {{distro}} host until you remove it there. This window reloads.",
+      "useHereHostAutomations": "Pelago couldn't turn off this project's automations on the {{distro}} host, so they could run twice. Connect the host in Settings, then try again.",
+      "useHereHostKeptForPeers": "{{project}} moved to the {{distro}} host, which is still running for another Pelago. Re-add the host to use it here again.",
+      "useHereHostRemovalPending": "The {{distro}} host is still being removed, so Pelago leaves it alone. Finish removing it in Settings, then try again.",
+      "useHereHostUnreachable": "The {{distro}} host isn't answering, so Pelago can't stop its copy of this project, and its agents may still be running there. Connect the host in Settings, or remove it, then try again."
     }
   },
   "sourceControl": {
@@ -5001,8 +5396,68 @@
       "ariaActiveCount_other": "Filter: {{count}} active."
     }
   },
-  "wslDistroHold": {
-    "terminalStopped": "The WSL distro {{distro}} is stopped, so Orca didn't start this terminal. Start the distro, then try again.",
-    "terminalUnverifiable": "Orca couldn't check whether the WSL distro {{distro}} is running, so it didn't start this terminal. Start the distro, then try again."
+  "wslDriveProject": {
+    "checkFailed": "Pelago could not check this project.",
+    "convertFailed": "Pelago could not switch Git.",
+    "converted": "Pelago runs Git on Windows for this project. Terminals and agents still run in {{distro}}.",
+    "review": "Nothing in Pelago changes for this project: its tabs, terminals, chats and workspaces stay as they are. Running terminals keep going."
+  },
+  "wslDriveUnc": {
+    "blocker": {
+      "differingState": "Pelago saved different details for this folder under both its WSL path and {{drivePath}}, so nothing changed.",
+      "duplicate": "{{drivePath}} is already a project in Pelago.",
+      "overlap": "This project shares folders with a project Pelago can’t convert, so they would split.",
+      "pending": "Pelago is already converting a project. It finishes when Pelago restarts.",
+      "state": "Pelago found saved state for this project it can’t convert safely, so nothing changed."
+    },
+    "description": "Pelago opens this project through WSL. Open it at {{drivePath}} instead: Git runs on Windows, which is much faster here, and terminals and agents stay in {{distro}}.",
+    "failed": "Pelago could not convert this project.",
+    "pauseFailed": "Pelago could not pause this project’s terminals, so nothing changed.",
+    "restarting": "Restarting Pelago to convert this project…",
+    "review": "Pelago pauses this project’s terminals, restarts, and reopens it at {{drivePath}}. Tabs, terminals with their history, chats and settings come along, and paused terminals pick up where they were."
+  },
+  "wslMove": {
+    "blocker": {
+      "unverifiableMany": "Pelago cannot check {{n}} terminals right now",
+      "unverifiableOne": "Pelago cannot check a terminal right now"
+    },
+    "orchestrator": {
+      "finishPending": "An earlier move to the {{distro}} host is done there. Pelago finishes it here when it restarts, or now with Check again.",
+      "stateLost": "Pelago lost your earlier choice for {{distro}}, so it won't move these projects on its own."
+    },
+    "preview": {
+      "changed": "Moved earlier, then changed here by an older version of Pelago. It is not moved again."
+    },
+    "progress": {
+      "switching": "The switch cannot be cancelled. Keep Pelago open until it finishes.",
+      "tooLate": "Too late to cancel: the host is already switching over. Keep Pelago open until it finishes."
+    },
+    "refusal": {
+      "alreadyInFlightPreview": "A move of {{distro}} is still finishing. Starting this move first finishes or undoes it where Pelago can.",
+      "finishedEarlierMove": "Pelago first finished an earlier move into {{distro}}. Reload the window, then start this move again.",
+      "hostLaunchUnproven": "The Pelago server in {{distro}} runs this version of Pelago but can't take these projects, so updating won't help. It may have been started outside WSL hosts, such as by an SSH host. Remove the {{distro}} host in Settings, then add it again.",
+      "hostNotWslLaunched": "The Pelago server in {{distro}} was not started as a WSL host (an SSH host for this distro usually started it), so it can't take these projects. Updating won't help. Choose Restart as WSL host on the {{distro}} host in Settings, then try again.",
+      "hostUpdateRequired": "The {{distro}} host runs an older version of Pelago. Update it in Settings, then try again.",
+      "mappedDriveUnverifiable": "Pelago could not check a drive letter some projects are saved on. Make sure the drive is connected, then try again.",
+      "pauseFailed": "Pelago could not pause the terminals in these projects, so nothing was moved. Paused terminals start again when you open them. Try again.",
+      "previewFailed": "Pelago could not check these projects. Try again.",
+      "startFailed": "Pelago lost contact with the move. Open this dialog again to see where it stands."
+    },
+    "result": {
+      "automationsPendingMany": "{{n}} automations are off on the host for now. Pelago keeps asking the host to turn them back on.",
+      "automationsPendingOne": "One automation is off on the host for now. Pelago keeps asking the host to turn it back on.",
+      "browserLoginsHostUnknown": "Browser logins were not copied, because Pelago could not identify the host’s browser profile. Sign in again in the host’s browser tabs.",
+      "moved": "Reload this window to see the projects under the {{distro}} host. Pelago backs up unsaved files before it reloads.",
+      "reloadCheckpointRefused": "Pelago could not back up unsaved files, so the window did not reload. Close this dialog, save or close those files, then use Reload now in the notice that stays open.",
+      "waiting": "The move may have reached the {{distro}} host, but the host is not answering. These projects stay read-only here until it does. Connect the host in Settings, then open this dialog again and start a move: Pelago finishes or undoes this one first."
+    },
+    "scopeRefused": {
+      "gitUnreadable": "Pelago couldn’t read its Git details in time to check them, so it stays on this computer. Check again in a moment.",
+      "mappedDriveUnverifiable": "Pelago couldn’t check where its drive letter points just now. Make sure the drive is connected, then check again."
+    },
+    "unfinished": {
+      "many": "{{n}} automations moved to the {{distro}} host are still off. Pelago keeps asking the host to turn them back on.",
+      "one": "One automation moved to the {{distro}} host is still off. Pelago keeps asking the host to turn it back on."
+    }
   }
 }

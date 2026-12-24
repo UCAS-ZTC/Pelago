@@ -1,0 +1,388 @@
+// Native lightweight Host -> Project -> Main Branch / Isolated Worktrees tree for Engineering IDE left sidebar.
+import { useContext, useEffect, useMemo, useState } from 'react'
+import {
+  ChevronDown,
+  ChevronRight,
+  Copy,
+  Folder,
+  FolderGit2,
+  FolderOpen,
+  GitBranch,
+  GitBranchPlus,
+  GitMerge,
+  Laptop,
+  Plus,
+  Server,
+  Terminal,
+  Trash2
+} from 'lucide-react'
+import { toast } from 'sonner'
+import { ConfirmationDialogContext } from '@/components/dismiss/confirmation/confirmation-dialog-context'
+import { useBranchPicker } from '@/components/right-sidebar/source-control/branches/use-branch-picker'
+import { openHeaderCreateComposer } from '@/components/sidebar/worktree-list/rows/header-create-workspace-target'
+import { deleteFolderWorkspaceUnlessUnsaved } from '@/components/sidebar/workspace-actions/deletion/folder-workspace-delete'
+import { runWorktreeDelete } from '@/components/sidebar/workspace-actions/deletion/delete-worktree-flow'
+import { openWorktreePath } from '@/components/sidebar/workspace-actions/open/WorktreeOpenInMenu'
+import { Button } from '@/components/ui/button'
+import { CommandDialog, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger
+} from '@/components/ui/context-menu'
+import { useTranslate } from '@/i18n/use-translate'
+import { useBots, useBotsEnabled } from '@/lib/bot-catalog'
+import { useBotGroups } from '@/lib/bot-group-list'
+import { cn } from '@/lib/class-names'
+import { isRevealOrEditorOpenBlocked } from '@/lib/files/os-open/local-path-open-guard'
+import { activateWorktreeFromSidebar } from '@/lib/workspace/activation/sidebar-worktree-activation'
+import { activateAndRevealWorktree } from '@/lib/workspace/activation/worktree-activation'
+import { getRepoWorkspaceCreationTargetHint } from '@/lib/workspace/creation/project-host-workspace-target'
+import { useAppStore } from '@/store/index'
+import { getIndexedWorktreeMap } from '@/store/slices/worktrees/listing/worktree-catalog-index'
+import { useAllWorktrees } from '@/store/slices/worktrees/listing/use-worktree-catalog'
+import {
+  selectFolderWorkspaces,
+  selectWorktreesByRepo
+} from '@/store/workspaces/catalog/workspace-record-fields'
+import {
+  getExecutionHostLabel,
+  LOCAL_EXECUTION_HOST_ID,
+  parseExecutionHostId,
+  type ExecutionHostId
+} from '../../../shared/execution-host/execution-host'
+import { openLocalFolderWithOneStepPicker } from './PelagoIdeWelcomeHub'
+import { PelagoLocalBranchMergeDialog } from './PelagoLocalBranchMergeDialog'
+import {
+  buildWorkspaceTreeSections,
+  resolveRuntimeTargetFor,
+  stripBranchPrefix,
+  type BranchSwitchTarget
+} from './pelago-ide-workspace-tree-data'
+
+function WorkspaceTreeBranchDialog({
+  target,
+  onClose
+}: {
+  target: BranchSwitchTarget
+  onClose: () => void
+}): React.JSX.Element {
+  const t = useTranslate()
+  const worktreesByRepo = useAppStore(selectWorktreesByRepo)
+  const workspacesMap = useMemo(() => getIndexedWorktreeMap(worktreesByRepo), [worktreesByRepo])
+  const picker = useBranchPicker({
+    context: { target: target.clientTarget, worktreeId: target.worktree.id, worktreePath: target.worktree.path },
+    repoId: target.repo.id,
+    hostId: target.hostId,
+    hostLabel: getExecutionHostLabel(target.hostId),
+    workspaceLabel: target.repo.displayName || target.worktree.displayName,
+    workspaces: workspacesMap,
+    onOpenWorkspace: (ws) => {
+      activateAndRevealWorktree(ws.id, { navigationIntent: 'user-open', executionHostId: ws.hostId })
+      onClose()
+    },
+    onSwitched: () => {
+      void useAppStore
+        .getState()
+        .fetchWorktrees(target.repo.id, { forceFresh: true, executionHostId: target.hostId })
+      onClose()
+    },
+    onOpenChange: (next) => {
+      if (!next) {
+        onClose()
+      }
+    }
+  })
+
+  const setPickerOpen = picker.setOpen
+  useEffect(() => {
+    setPickerOpen(true)
+  }, [setPickerOpen])
+
+  return (
+    <CommandDialog
+      open={picker.open}
+      onOpenChange={(next) => {
+        picker.setOpen(next)
+        if (!next) {
+          onClose()
+        }
+      }}
+      shouldFilter={false}
+      title={t('pelago.workspaceTree.switchBranchTitle', '切换分支')}
+      description={target.branchLabel || target.repo.displayName}
+    >
+      <CommandInput
+        value={picker.query}
+        onValueChange={picker.setQuery}
+        placeholder={t('sourceControl.branchPicker.search', 'Search branches')}
+      />
+      <CommandList>
+        {picker.error ? <div className="px-3 py-2 text-xs text-destructive">{picker.error}</div> : null}
+        {picker.rows.length === 0 ? (
+          <CommandEmpty>{t('pelago.workspaceTree.noBranches', '未找到匹配分支')}</CommandEmpty>
+        ) : (
+          picker.rows.map((row) => (
+            <CommandItem
+              key={`${row.target.kind}:${row.target.name}`}
+              value={`${row.target.kind}:${row.target.name}`}
+              selection="palette"
+              density="menu"
+              disabled={picker.pending || Boolean(row.occupiedPath)}
+              onSelect={() => void picker.select(row)}
+            >
+              <div className="flex w-full min-w-0 items-center justify-between gap-2">
+                <span className="flex min-w-0 items-center gap-2">
+                  <GitBranch className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                  <span className="truncate font-mono text-xs">{row.label}</span>
+                </span>
+                {row.current ? (
+                  <span className="text-3xs font-medium text-primary">
+                    {t('pelago.workspaceTree.currentBranch', '当前')}
+                  </span>
+                ) : row.occupiedPath ? (
+                  <span className="truncate text-3xs text-muted-foreground">
+                    {t('pelago.workspaceTree.occupiedBranch', '已在其他工作树检出')}
+                  </span>
+                ) : null}
+              </div>
+            </CommandItem>
+          ))
+        )}
+      </CommandList>
+    </CommandDialog>
+  )
+}
+
+export function PelagoIdeWorkspaceTree({
+  activeWorktreeId
+}: {
+  activeWorktreeId: string | null
+}): React.JSX.Element {
+  const t = useTranslate()
+  const confirmDialog = useContext(ConfirmationDialogContext)
+  const activeExecutionHostId = useAppStore((s) => s.activeWorkspaceExecutionHostId)
+  const repos = useAppStore((s) => s.repos)
+  const worktrees = useAllWorktrees()
+  const folders = useAppStore(selectFolderWorkspaces)
+  const projectGroups = useAppStore((s) => s.projectGroups)
+  const runtimeEnvironments = useAppStore((s) => s.runtimeEnvironments)
+  const sshTargetLabels = useAppStore((s) => s.sshTargetLabels)
+  const botsEnabled = useBotsEnabled()
+  const bots = useBots(botsEnabled && folders.length > 0)
+  const groups = useBotGroups(botsEnabled && folders.length > 0)
+
+  const [collapsedEnvs, setCollapsedEnvs] = useState<Set<string>>(() => new Set())
+  const [collapsedRepos, setCollapsedRepos] = useState<Set<string>>(() => new Set())
+  const [branchSwitchTarget, setBranchSwitchTarget] = useState<BranchSwitchTarget | null>(null)
+  const [mergeTarget, setMergeTarget] = useState<{
+    worktreeId: string
+    repoId: string
+    defaultTargetBranch: string
+  } | null>(null)
+
+  const sections = useMemo(() => {
+    const botHomeKeys = new Set<string>()
+    for (const bot of bots) {
+      botHomeKeys.add(`${bot.hostId}\0${bot.folderWorkspaceId}`)
+    }
+    for (const group of groups) {
+      botHomeKeys.add(`${group.hostId}\0${group.folderWorkspaceId}`)
+    }
+    return buildWorkspaceTreeSections({
+      repos,
+      worktrees,
+      folders,
+      projectGroups: projectGroups ?? [],
+      runtimeEnvironments,
+      sshTargetLabels,
+      botHomeKeys,
+      activeWorktreeId,
+      activeExecutionHostId,
+      hostLabels: {
+        local: t('pelago.welcomeHub.hostLocal', '本地'),
+        wsl: t('pelago.welcomeHub.hostWsl', 'WSL'),
+        ssh: t('pelago.welcomeHub.hostSsh', 'SSH'),
+        server: t('pelago.welcomeHub.hostServer', '服务器')
+      }
+    })
+  }, [activeExecutionHostId, activeWorktreeId, bots, folders, groups, projectGroups, repos, runtimeEnvironments, sshTargetLabels, t, worktrees])
+
+  const copyPath = (fsPath: string): void => {
+    window.api?.ui?.writeClipboardText(fsPath)
+    toast.success(t('pelago.workspaceTree.pathCopied', '已复制路径'))
+  }
+
+  const revealInExplorer = (fsPath: string, ownerEnvId: ExecutionHostId, wsId: string, connectionId?: string | null): void => {
+    const parsed = parseExecutionHostId(ownerEnvId)
+    void openWorktreePath({
+      target: 'file-manager',
+      worktreePath: fsPath,
+      connectionId,
+      runtimeEnvironmentId: parsed?.kind === 'runtime' ? parsed.environmentId : null,
+      workspace: { workspaceId: wsId, hostId: ownerEnvId }
+    })
+  }
+
+  const cleanupWorktree = async (wtId: string, hostId: ExecutionHostId, instanceId?: string, branchName?: string): Promise<void> => {
+    if (hostId === LOCAL_EXECUTION_HOST_ID) {
+      runWorktreeDelete(wtId, { expectedHostId: hostId, expectedInstanceId: instanceId })
+      return
+    }
+    const ok = confirmDialog
+      ? await confirmDialog({
+          title: t('pelago.workspaceTree.cleanupConfirmTitle', '清理远程分支工作树'),
+          description: t('pelago.workspaceTree.cleanupConfirmDesc', '将移除「{{name}}」工作区记录（不影响远端仓库主分支）。', {
+            name: branchName || wtId
+          }),
+          confirmLabel: t('pelago.workspaceTree.cleanupWorktree', '清理已合入分支'),
+          confirmVariant: 'destructive'
+        })
+      : true
+    if (ok) {
+      await useAppStore.getState().removeWorktree({ id: wtId, executionHostId: hostId }, false)
+    }
+  }
+
+  const toggleSetEntry = (setter: React.Dispatch<React.SetStateAction<Set<string>>>, key: string): void => {
+    setter((prev) => {
+      const next = new Set(prev)
+      if (next.has(key)) { next.delete(key) } else { next.add(key) }
+      return next
+    })
+  }
+
+  return (
+    <div data-pelago-ide-workspace-tree="" className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="flex h-8 shrink-0 items-center justify-between border-b border-sidebar-border/80 px-2.5">
+        <span className="truncate text-3xs font-semibold tracking-wider text-sidebar-foreground/70 uppercase">
+          {t('pelago.topbar.openWorktreeTree', 'Projects & Worktrees')}
+        </span>
+        <div className="flex items-center gap-0.5">
+          <Button type="button" size="icon-xs" variant="ghost" title={t('pelago.welcomeHub.openLocalFolder', '打开本地文件夹')} aria-label={t('pelago.welcomeHub.openLocalFolder', '打开本地文件夹')} onClick={() => void openLocalFolderWithOneStepPicker()}>
+            <FolderOpen className="size-3.5" aria-hidden />
+          </Button>
+          <Button type="button" size="icon-xs" variant="ghost" title={t('pelago.workspaceHub.newWorktreeMenu', 'New Isolated Worktree…')} aria-label={t('pelago.workspaceHub.newWorktreeMenu', 'New Isolated Worktree…')} onClick={() => useAppStore.getState().openModal('new-workspace-composer')}>
+            <GitBranchPlus className="size-3.5" aria-hidden />
+          </Button>
+        </div>
+      </div>
+
+      {sections.length === 0 ? (
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 px-4 py-8 text-center">
+          <FolderGit2 className="size-7 text-sidebar-foreground/45" aria-hidden />
+          <div className="space-y-1">
+            <p className="text-xs font-medium text-sidebar-foreground">{t('pelago.workspaceTree.emptyTitle', '暂无打开的工作区')}</p>
+            <p className="text-3xs text-sidebar-foreground/65">{t('pelago.workspaceTree.emptyDesc', '打开本地文件夹或连接远程 SSH / WSL 开始开发')}</p>
+          </div>
+          <div className="flex w-full max-w-48 flex-col gap-1.5">
+            <Button type="button" size="xs" variant="default" onClick={() => void openLocalFolderWithOneStepPicker()} className="w-full justify-center">
+              <FolderOpen className="size-3.5" aria-hidden />
+              <span>{t('pelago.welcomeHub.openLocalFolder', '打开本地文件夹')}</span>
+            </Button>
+            <Button type="button" size="xs" variant="outline" onClick={() => useAppStore.getState().openModal('add-repo', { entryRequest: { id: Date.now(), kind: 'remote', hostId: LOCAL_EXECUTION_HOST_ID } })} className="w-full justify-center">
+              <Server className="size-3.5" aria-hidden />
+              <span>{t('pelago.welcomeHub.connectRemote', '连接远程 SSH / WSL')}</span>
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="scrollbar-sleek flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-1.5">
+          {sections.map((section) => {
+            const sectionCollapsed = collapsedEnvs.has(section.hostId)
+            const EnvIcon = section.envKind === 'local' ? Laptop : section.envKind === 'wsl' ? Terminal : Server
+            return (
+              <div key={section.hostId} data-pelago-tree-host={section.hostId} className="space-y-0.5">
+                <button type="button" onClick={() => toggleSetEntry(setCollapsedEnvs, section.hostId)} className="flex w-full cursor-pointer items-center gap-1.5 rounded px-1.5 py-1 text-left text-3xs font-semibold tracking-wide text-sidebar-foreground/65 hover:bg-sidebar-accent/45 hover:text-sidebar-foreground">
+                  {sectionCollapsed ? <ChevronRight className="size-3 shrink-0" aria-hidden /> : <ChevronDown className="size-3 shrink-0" aria-hidden />}
+                  <EnvIcon className="size-3 shrink-0" aria-hidden />
+                  <span className="truncate">{section.title}</span>
+                </button>
+                {!sectionCollapsed ? (
+                  <div className="space-y-1 pl-1">
+                    {section.projects.map((project) => {
+                      if (project.kind === 'folder') {
+                        const blockedReveal = isRevealOrEditorOpenBlocked(project.hostId)
+                        return (
+                          <ContextMenu key={project.key}>
+                            <ContextMenuTrigger asChild>
+                              <button type="button" data-pelago-tree-workspace={project.workspaceId} onClick={() => void activateWorktreeFromSidebar(project.workspaceId, project.hostId)} className={cn('flex w-full cursor-pointer items-center gap-1.5 rounded-md px-2 py-1.5 text-left text-xs transition-colors', project.active ? 'bg-sidebar-accent font-medium text-sidebar-accent-foreground' : 'text-sidebar-foreground/85 hover:bg-sidebar-accent/55')}>
+                                <Folder className="size-3.5 shrink-0 text-sidebar-foreground/65" aria-hidden />
+                                <span className="min-w-0 flex-1 truncate">{project.name}</span>
+                                <span className="rounded bg-sidebar-foreground/10 px-1 py-0.2 text-3xs text-sidebar-foreground/70">{t('pelago.welcomeHub.kindFolder', '目录')}</span>
+                              </button>
+                            </ContextMenuTrigger>
+                            <ContextMenuContent>
+                              {!blockedReveal ? <ContextMenuItem onSelect={() => revealInExplorer(project.folder.folderPath, project.hostId, project.workspaceId)}><FolderOpen className="size-3.5" aria-hidden /><span>{t('pelago.workspaceTree.revealInExplorer', '在文件管理器中打开')}</span></ContextMenuItem> : null}
+                              <ContextMenuItem onSelect={() => copyPath(project.folder.folderPath)}><Copy className="size-3.5" aria-hidden /><span>{t('pelago.workspaceTree.copyPath', '复制路径')}</span></ContextMenuItem>
+                              <ContextMenuSeparator />
+                              <ContextMenuItem variant="destructive" onSelect={() => void deleteFolderWorkspaceUnlessUnsaved(useAppStore.getState, project.folder.id, project.hostId)}><Trash2 className="size-3.5" aria-hidden /><span>{t('pelago.workspaceTree.removeFolder', '移除文件夹')}</span></ContextMenuItem>
+                            </ContextMenuContent>
+                          </ContextMenu>
+                        )
+                      }
+                      const repoCollapsed = collapsedRepos.has(project.key)
+                      const mainWt = project.items.find((i) => i.wt.isMainWorktree)
+                      const defaultTargetBranch = mainWt?.branchLabel || stripBranchPrefix(project.repo.worktreeBaseRef) || 'main'
+                      return (
+                        <div key={project.key} className="space-y-0.5">
+                          <div className="group flex items-center gap-1 rounded-md pr-1 hover:bg-sidebar-accent/40">
+                            <button type="button" onClick={() => toggleSetEntry(setCollapsedRepos, project.key)} className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 px-1.5 py-1 text-left text-xs font-medium text-sidebar-foreground/90">
+                              {repoCollapsed ? <ChevronRight className="size-3 shrink-0 text-sidebar-foreground/60" aria-hidden /> : <ChevronDown className="size-3 shrink-0 text-sidebar-foreground/60" aria-hidden />}
+                              <FolderGit2 className="size-3.5 shrink-0 text-sidebar-foreground/70" aria-hidden />
+                              <span className="truncate">{project.name}</span>
+                            </button>
+                            <button type="button" title={t('pelago.workspaceTree.newWorktree', '新建隔离分支')} aria-label={t('pelago.workspaceTree.newWorktree', '新建隔离分支')} onClick={() => openHeaderCreateComposer(project.repo, { pinHost: true })} className="inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-sidebar-foreground/60 opacity-0 transition-opacity hover:bg-sidebar-accent hover:text-sidebar-foreground group-hover:opacity-100 focus-visible:opacity-100">
+                              <Plus className="size-3" aria-hidden />
+                            </button>
+                          </div>
+                          {!repoCollapsed ? (
+                            <div className="space-y-0.5 pl-4">
+                              {project.items.map((node) => {
+                                const canMerge = !node.wt.isMainWorktree && node.hostId === LOCAL_EXECUTION_HOST_ID && Boolean(node.wt.branch?.trim())
+                                const blockedReveal = isRevealOrEditorOpenBlocked(node.hostId)
+                                return (
+                                  <ContextMenu key={`${node.hostId}:${node.wt.id}`}>
+                                    <ContextMenuTrigger asChild>
+                                      <button type="button" data-pelago-tree-workspace={node.wt.id} onClick={() => void activateWorktreeFromSidebar(node.wt.id, node.hostId)} className={cn('flex w-full cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-left text-xs transition-colors', node.active ? 'bg-sidebar-accent font-medium text-sidebar-accent-foreground' : 'text-sidebar-foreground/80 hover:bg-sidebar-accent/55 hover:text-sidebar-foreground')}>
+                                        <GitBranch className={cn('size-3 shrink-0', node.active ? 'text-primary' : 'text-sidebar-foreground/55')} aria-hidden />
+                                        <span className="min-w-0 flex-1 truncate font-mono text-2xs">{node.branchLabel}</span>
+                                        {node.wt.isMainWorktree ? <span className="shrink-0 rounded bg-sidebar-foreground/10 px-1 py-0.2 text-3xs text-sidebar-foreground/65">{t('pelago.workspaceTree.mainBranch', '主分支')}</span> : null}
+                                      </button>
+                                    </ContextMenuTrigger>
+                                    <ContextMenuContent>
+                                      <ContextMenuItem onSelect={() => { const s = useAppStore.getState(); s.openModal('new-workspace-composer', { initialRepoId: project.repo.id, initialWorkspaceTarget: getRepoWorkspaceCreationTargetHint(project.repo, s.projectHostSetups), initialParentWorktreeId: node.wt.id, telemetrySource: 'sidebar' }) }}>
+                                        <GitBranchPlus className="size-3.5" aria-hidden /><span>{t('pelago.workspaceTree.newWorktree', '新建隔离分支')}</span>
+                                      </ContextMenuItem>
+                                      <ContextMenuItem onSelect={() => setBranchSwitchTarget({ worktree: node.wt, repo: project.repo, hostId: node.hostId, branchLabel: node.branchLabel, clientTarget: resolveRuntimeTargetFor(node.hostId, node.wt.id) })}>
+                                        <GitBranch className="size-3.5" aria-hidden /><span>{t('pelago.workspaceTree.switchBranch', '切换分支')}</span>
+                                      </ContextMenuItem>
+                                      {canMerge ? <ContextMenuItem onSelect={() => setMergeTarget({ worktreeId: node.wt.id, repoId: project.repo.id, defaultTargetBranch })}><GitMerge className="size-3.5" aria-hidden /><span>{t('pelago.workspaceTree.mergeBackToMain', '合并回主分支')}</span></ContextMenuItem> : null}
+                                      {!node.wt.isMainWorktree ? <ContextMenuItem variant="destructive" onSelect={() => void cleanupWorktree(node.wt.id, node.hostId, node.wt.instanceId, node.branchLabel)}><Trash2 className="size-3.5" aria-hidden /><span>{t('pelago.workspaceTree.cleanupWorktree', '清理已合入分支')}</span></ContextMenuItem> : null}
+                                      <ContextMenuSeparator />
+                                      {!blockedReveal ? <ContextMenuItem onSelect={() => revealInExplorer(node.wt.path, node.hostId, node.wt.id, project.repo.connectionId)}><FolderOpen className="size-3.5" aria-hidden /><span>{t('pelago.workspaceTree.revealInExplorer', '在文件管理器中打开')}</span></ContextMenuItem> : null}
+                                      <ContextMenuItem onSelect={() => copyPath(node.wt.path)}><Copy className="size-3.5" aria-hidden /><span>{t('pelago.workspaceTree.copyPath', '复制路径')}</span></ContextMenuItem>
+                                    </ContextMenuContent>
+                                  </ContextMenu>
+                                )
+                              })}
+                            </div>
+                          ) : null}
+                        </div>
+                      )
+                    })}
+                  </div>
+                ) : null}
+              </div>
+            )
+          })}
+        </div>
+      )}
+
+      {branchSwitchTarget ? <WorkspaceTreeBranchDialog target={branchSwitchTarget} onClose={() => setBranchSwitchTarget(null)} /> : null}
+      {mergeTarget ? <PelagoLocalBranchMergeDialog open worktreeId={mergeTarget.worktreeId} repoId={mergeTarget.repoId} defaultTargetBranch={mergeTarget.defaultTargetBranch} onOpenChange={(next) => { if (!next) { setMergeTarget(null) } }} /> : null}
+    </div>
+  )
+}

@@ -25,6 +25,7 @@ import {
 import { resolveSandboxedReadPath } from './pelago-direct-path-sandbox'
 import { buildDirectVisionOcrContext } from './pelago-direct-read-doc'
 import type { DirectToolExecutionOutput, DirectToolRunContext } from './pelago-direct-tool-runner'
+import { getSessionWorkspaceBridge, withTempRemoteDocumentFile } from './workspace-bridge/direct-workspace-bridge'
 
 /**
  * Executes `extract_grounded` against a sandboxed file, inline text, or an authorized saved
@@ -143,11 +144,6 @@ export async function execDirectExtractGrounded(
       provider: primarySource.kind === 'web_page' ? 'pelago_web_verified' : 'pelago_artifact_verified'
     }
   } else if (rawFilePath) {
-    const resolved = await resolveSandboxedReadPath(ctx.launchDirectory, rawFilePath, {
-      readonlyAllowedDirs: ctx.readonlyAllowedDirs,
-      readonlyAllowedFiles: ctx.readonlyAllowedFiles,
-      writableAllowedDirs: ctx.writableAllowedDirs
-    })
     const optPage = (v: unknown): number | undefined =>
       typeof v === 'number' && Number.isFinite(v) && Math.floor(v) >= 1 ? Math.floor(v) : undefined
     const startPage = optPage(args.start_page)
@@ -156,46 +152,47 @@ export async function execDirectExtractGrounded(
       return { text: `extract_grounded failed: end_page (${endPage}) cannot be less than start_page (${startPage}).`, isError: true }
     }
     const sheetName = typeof args.sheet_name === 'string' && args.sheet_name.trim() ? args.sheet_name.trim() : undefined
-    const parsedDoc = await readGroundedDocumentFile(
-      resolved.targetPath, resolved.displayPath, PELAGO_ARTIFACT_MAX_SOURCE_BYTES, undefined,
-      { startPage, endPage, sheetName, visionOcr: buildDirectVisionOcrContext(ctx) }
-    )
-    docTruncated = parsedDoc.truncated === true
-    docTruncationWarning = parsedDoc.truncationWarning
-    const matchedWorkspace = findRegisteredWorkspaceForPath(
-      ctx.readonlyAllowedWorkspaces,
-      resolved.realRoot
-    )
-    if (matchedWorkspace) {
-      effectiveWorktreeId = matchedWorkspace.worktreeId
-    } else if (ctx.sessionId) {
-      const groupCtx = await resolveActivePelagoGroupContext(ctx.sessionId).catch(() => null)
-      if (groupCtx?.folderPath && groupCtx.folderWorkspaceId) {
-        const realGroupRoot = await realpathAcrossWslDriveMount(
-          windowsFsPath(resolve(groupCtx.folderPath))
-        )
-          .then(resolve)
-          .catch(() => null)
-        if (realGroupRoot && isDescendantOrEqual(resolved.targetPath, realGroupRoot)) {
-          effectiveWorktreeId = folderWorkspaceKey(groupCtx.folderWorkspaceId)
+    const parseOpts = { startPage, endPage, sheetName, visionOcr: buildDirectVisionOcrContext(ctx) }
+    const bridge = getSessionWorkspaceBridge(ctx.sessionId)
+    let parsedDoc: Awaited<ReturnType<typeof readGroundedDocumentFile>>
+    let resolvedDisplayPath: string
+    let resolvedTargetPath: string
+    if (bridge && bridge.kind !== 'local') {
+      const remoteRes = await withTempRemoteDocumentFile(
+        bridge, rawFilePath, PELAGO_ARTIFACT_MAX_SOURCE_BYTES, ctx.signal,
+        async (tempPath, remoteDisplay) => ({
+          doc: await readGroundedDocumentFile(tempPath, remoteDisplay, PELAGO_ARTIFACT_MAX_SOURCE_BYTES, undefined, parseOpts),
+          displayPath: remoteDisplay
+        })
+      ).catch(async (err) => {
+        if (!ctx.readonlyAllowedDirs?.length && !ctx.readonlyAllowedFiles?.length) { throw err }
+        const allowed = await resolveSandboxedReadPath(ctx.launchDirectory, rawFilePath, { readonlyAllowedDirs: ctx.readonlyAllowedDirs, readonlyAllowedFiles: ctx.readonlyAllowedFiles })
+        return { doc: await readGroundedDocumentFile(allowed.targetPath, allowed.displayPath, PELAGO_ARTIFACT_MAX_SOURCE_BYTES, undefined, parseOpts), displayPath: allowed.displayPath, targetPath: allowed.targetPath }
+      })
+      parsedDoc = remoteRes.doc
+      resolvedDisplayPath = remoteRes.displayPath
+      resolvedTargetPath = 'targetPath' in remoteRes ? remoteRes.targetPath : remoteRes.displayPath
+    } else {
+      const resolved = await resolveSandboxedReadPath(ctx.launchDirectory, rawFilePath, { readonlyAllowedDirs: ctx.readonlyAllowedDirs, readonlyAllowedFiles: ctx.readonlyAllowedFiles, writableAllowedDirs: ctx.writableAllowedDirs })
+      parsedDoc = await readGroundedDocumentFile(resolved.targetPath, resolved.displayPath, PELAGO_ARTIFACT_MAX_SOURCE_BYTES, undefined, parseOpts)
+      resolvedDisplayPath = resolved.displayPath
+      resolvedTargetPath = resolved.targetPath
+      const matchedWorkspace = findRegisteredWorkspaceForPath(ctx.readonlyAllowedWorkspaces, resolved.realRoot)
+      if (matchedWorkspace) { effectiveWorktreeId = matchedWorkspace.worktreeId }
+      else if (ctx.sessionId) {
+        const groupCtx = await resolveActivePelagoGroupContext(ctx.sessionId).catch(() => null)
+        if (groupCtx?.folderPath && groupCtx.folderWorkspaceId) {
+          const realGroupRoot = await realpathAcrossWslDriveMount(windowsFsPath(resolve(groupCtx.folderPath))).then(resolve).catch(() => null)
+          if (realGroupRoot && isDescendantOrEqual(resolved.targetPath, realGroupRoot)) { effectiveWorktreeId = folderWorkspaceKey(groupCtx.folderWorkspaceId) }
         }
       }
     }
-    sourceText = parsedDoc.text
-    mediaType = parsedDoc.mediaType
-    pageCount = parsedDoc.pageCount
-    rawFileSha256 = parsedDoc.rawFileSha256
-    extractionMethod = parsedDoc.extractionMethod
-    ocrModel = parsedDoc.ocrModel
-    ocrPages = parsedDoc.ocrPages
-    pageLineRanges = parsedDoc.pageLineRanges
-    sourceKind = 'file'
-    workspacePath = resolved.displayPath
-    absolutePath = resolved.targetPath
-    sourceLabel =
-      typeof args.source_label === 'string' && args.source_label.trim()
-        ? args.source_label.trim()
-        : resolved.displayPath || basename(resolved.targetPath)
+    docTruncated = parsedDoc.truncated === true
+    docTruncationWarning = parsedDoc.truncationWarning
+    sourceText = parsedDoc.text; mediaType = parsedDoc.mediaType; pageCount = parsedDoc.pageCount; rawFileSha256 = parsedDoc.rawFileSha256
+    extractionMethod = parsedDoc.extractionMethod; ocrModel = parsedDoc.ocrModel; ocrPages = parsedDoc.ocrPages; pageLineRanges = parsedDoc.pageLineRanges
+    sourceKind = 'file'; workspacePath = resolvedDisplayPath; absolutePath = resolvedTargetPath
+    sourceLabel = typeof args.source_label === 'string' && args.source_label.trim() ? args.source_label.trim() : resolvedDisplayPath || basename(resolvedTargetPath)
   }
 
   if (!effectiveContextId && ctx.sessionId) {

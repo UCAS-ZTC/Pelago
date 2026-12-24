@@ -12,6 +12,7 @@ import type { UIZoomDirection } from '../../shared/app-lifecycle/windows/ui-zoom
 import type { KeybindingOverrides } from '../../shared/keybindings/types'
 import { installCompanionWindowZoom, zoomCompanionWindow } from './companion-window-zoom'
 import { sharedPreloadWindowArguments } from './shared-preload-window-arguments'
+import { resolveInitialWindowBackgroundColor } from './presentation/window-material-options'
 
 let spaceWindow: BrowserWindow | null = null
 
@@ -61,7 +62,10 @@ export function createOrFocusWorkspaceSpaceWindow(
     title: translateMain('native.dialog.spaceTitle', 'Pelago Space Beta'),
     show: false,
     autoHideMenuBar: true,
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#171320' : '#f2f1f8',
+    backgroundColor: resolveInitialWindowBackgroundColor(
+      nativeSettings.getSettings().theme,
+      nativeTheme.shouldUseDarkColors
+    ),
     webPreferences: {
       preload: desktopPreloadPath(),
       sandbox: true,

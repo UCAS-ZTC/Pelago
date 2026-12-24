@@ -181,8 +181,29 @@ function verifyTarget(resourcesDir, templateDir, target, value, schemaVersion, s
   requireExactNames(listFiles(targetDir), inventory, `${target} file inventory`)
 }
 
-/** `targets` narrows the inventory for a CI-only partial template; packaging checks them all. */
-function verifyPackagedOrcadTemplate(resourcesDir, targets = ORCAD_TEMPLATE_TARGETS) {
+function resolveExpectedBaseTargets(manifestTargets, explicitTargets, env = process.env) {
+  if (explicitTargets !== undefined) {
+    return explicitTargets
+  }
+  if (
+    env.ORCAD_ALLOW_PARTIAL_ORCAD_TEMPLATE === '1' &&
+    env.ORCA_REQUIRE_ORCAD_TEMPLATE !== '1'
+  ) {
+    const presentTargets = Object.keys(manifestTargets).filter((target) =>
+      ORCAD_TEMPLATE_TARGETS.includes(target)
+    )
+    if (presentTargets.length === 0) {
+      throw new Error(
+        '[verify-packaged-orcad-template] partial template manifest must declare at least one valid target'
+      )
+    }
+    return presentTargets
+  }
+  return ORCAD_TEMPLATE_TARGETS
+}
+
+/** `targets` narrows the inventory for a CI-only partial template; packaging checks them all unless partial mode is explicitly enabled. */
+function verifyPackagedOrcadTemplate(resourcesDir, targets) {
   const templateDir = join(resourcesDir, 'orcad-template')
   const manifest = requireRecord(readManifest(templateDir), 'manifest')
   if (![TEMPLATE_SCHEMA_VERSION, 4, 5, 6].includes(manifest.schemaVersion)) {
@@ -259,11 +280,12 @@ function verifyPackagedOrcadTemplate(resourcesDir, targets = ORCAD_TEMPLATE_TARG
   }
 
   const manifestTargets = requireRecord(manifest.targets, 'targets')
+  const baseTargets = resolveExpectedBaseTargets(manifestTargets, targets)
   // Compat targets (design D6 rung B) are optional: a build without the compat slot omits them.
   const compatTargets = COMPAT_SERVER_TARGETS.filter((target) =>
     Object.hasOwn(manifestTargets, target)
   )
-  const expectedTargets = [...targets, ...compatTargets]
+  const expectedTargets = [...baseTargets, ...compatTargets]
   requireExactNames(Object.keys(manifestTargets), expectedTargets, 'target manifest inventory')
   requireExactNames(
     readdirSync(join(templateDir, ORCAD_TEMPLATE_TARGETS_DIR)),
@@ -285,4 +307,14 @@ function verifyPackagedOrcadTemplate(resourcesDir, targets = ORCAD_TEMPLATE_TARG
   )
 }
 
-module.exports = { TEMPLATE_SCHEMA_VERSION, verifyPackagedOrcadTemplate }
+module.exports = { TEMPLATE_SCHEMA_VERSION, resolveExpectedBaseTargets, verifyPackagedOrcadTemplate }
+
+if (require.main === module) {
+  const resourcesDir = process.argv[2]
+  if (!resourcesDir) {
+    console.error('usage: verify-packaged-orcad-template.cjs <resourcesDir>')
+    process.exit(2)
+  }
+  const { resolve } = require('node:path')
+  verifyPackagedOrcadTemplate(resolve(resourcesDir))
+}

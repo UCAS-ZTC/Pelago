@@ -1,18 +1,62 @@
 // Unified Cursor-style Remote / Online workspace actions shown inside the Workspace Hub dialog.
-import { useState, type ReactNode } from 'react'
-import { ArrowUpRight, Cloud, Link2, Server, TerminalSquare } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Server } from 'lucide-react'
+import { toast } from 'sonner'
+import { runWithFinally } from '@/lib/run-with-finally'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
+import { Dialog, DialogContent } from '@/components/ui/dialog'
 import {
   AddRemoteHostDialog,
   type AddRemoteHostMode
 } from '../../host-admission/ssh/AddRemoteHostDialog'
 import {
+  RemoteSshConnectBrowseView,
+  type RemoteBrowsePhase
+} from '../../host-admission/ssh/RemoteSshConnectBrowseView'
+import {
+  RemoteQuickActionRows,
+  RemoteQuickConnectHostLists
+} from '../../host-admission/ssh/RemoteQuickConnectHostLists'
+import {
+  connectSshTargetAndResolveEnvironment,
+  loadSshConfigHostsForPicker,
+  prefillFormFromSshConfigHost,
+  saveNewSshHostFromForm
+} from '../../host-admission/ssh/add-remote-host-ssh-actions'
+import {
   openWslHostsExperimentalSetting,
   useWslHostsAcceptNewWork,
-  useWslHostsPaused
+  useWslHostsPaused,
+  wslHostsAvailable
 } from '../../../../runtime/hosts/wsl/use-wsl-hosts-enabled'
 import { getWslHostsPausedShortLabel } from '../../host-admission/wsl/wsl-host-row-status'
+import { useWslDistroList } from '../../host-admission/wsl/use-wsl-distro-list'
+import { canAddWslDistro } from '../../host-admission/wsl/wsl-host-distro-model'
+import { addWslHostDistro } from '../../host-admission/wsl/add-wsl-host-distro'
+import { wslHostAddRefusalMessage } from '../../host-admission/wsl/wsl-host-failure-text'
+import { isWslHostRuntimeEnvironment } from '../../../../../../shared/remote-runtime/host-catalog/runtime-environments'
+import type {
+  SshConfigHostSummary,
+  SshConnectionState,
+  SshTarget
+} from '../../../../../../shared/remote-runtime/ssh/ssh-types'
+
+const EMPTY_SSH_STATES = new Map<string, SshConnectionState>()
+const EMPTY_RUNTIME_ENVS: never[] = []
+
+function findWslEnvId(
+  envs: ReturnType<typeof useAppStore.getState>['runtimeEnvironments'],
+  distro: string
+): string | undefined {
+  const lower = distro.toLowerCase()
+  return envs.find(
+    (e) =>
+      isWslHostRuntimeEnvironment(e) &&
+      e.orcadDeployment?.kind === 'wsl' &&
+      e.orcadDeployment.distro.toLowerCase() === lower
+  )?.id
+}
 
 export function PelagoWorkspaceRemoteQuickPanel({
   hostSelector,
@@ -31,47 +75,162 @@ export function PelagoWorkspaceRemoteQuickPanel({
 }): React.JSX.Element {
   const t = useTranslate()
   const [addRemoteHostMode, setAddRemoteHostMode] = useState<AddRemoteHostMode | null>(null)
+  const [configHosts, setConfigHosts] = useState<SshConfigHostSummary[]>([])
+  const [sshTargets, setSshTargets] = useState<SshTarget[]>([])
+  const [hostFilter, setHostFilter] = useState('')
+  const [browsePhase, setBrowsePhase] = useState<RemoteBrowsePhase | null>(null)
+  const [retryTarget, setRetryTarget] = useState<SshTarget | null>(null)
+  const [busyKey, setBusyKey] = useState<string | null>(null)
   const cloudCompatEnabled = useAppStore((s) => s.settings?.pelagoCloudCompatEnabled === true)
   const openSettingsTarget = useAppStore((s) => s.openSettingsTarget)
+  const sshStates = useAppStore((s) => s.sshConnectionStates) ?? EMPTY_SSH_STATES
+  const runtimeEnvironments = useAppStore((s) => s.runtimeEnvironments) ?? EMPTY_RUNTIME_ENVS
+  const setSshTargetsMetadata = useAppStore((s) => s.setSshTargetsMetadata)
+  const recordSshRepoReadoptions = useAppStore((s) => s.recordSshRepoReadoptions)
+  const recordFeatureInteraction = useAppStore((s) => s.recordFeatureInteraction)
   const wslHostsAcceptNewWork = useWslHostsAcceptNewWork()
   const wslHostsPaused = useWslHostsPaused()
+  const wslList = useWslDistroList(wslHostsAcceptNewWork && wslHostsAvailable())
+  const refreshSshHosts = useCallback(() => {
+    const ssh = typeof window !== 'undefined' ? window.api?.ssh : undefined
+    if (!ssh) {
+      return () => {}
+    }
+    let cancelled = false
+    void ssh.listTargets?.().then(
+      (targets) => {
+        if (!cancelled && Array.isArray(targets)) {
+          setSshTargets(targets)
+        }
+      },
+      () => {}
+    )
+    if (typeof ssh.listConfigHosts === 'function') {
+      void loadSshConfigHostsForPicker(ssh, { refresh: true }).then((res) => {
+        if (!cancelled && res.ok) {
+          setConfigHosts(res.result.hosts)
+        }
+      })
+    }
+    return () => {
+      cancelled = true
+    }
+  }, [])
+  useEffect(
+    () => (addRemoteHostMode === null ? refreshSshHosts() : undefined),
+    [addRemoteHostMode, refreshSshHosts]
+  )
+  const wsl2Distros = useMemo(
+    () => (wslHostsAcceptNewWork ? wslList.distros.filter(canAddWslDistro) : []),
+    [wslHostsAcceptNewWork, wslList.distros]
+  )
+  const newConfigHosts = useMemo(
+    () => configHosts.filter((h) => !h.alreadyInOrca && !h.previouslyRemoved),
+    [configHosts]
+  )
+  const query = hostFilter.trim().toLowerCase()
+  const filteredTargets = useMemo(
+    () =>
+      query
+        ? sshTargets.filter((item) =>
+            `${item.label} ${item.host} ${item.username}`.toLowerCase().includes(query)
+          )
+        : sshTargets,
+    [sshTargets, query]
+  )
+  const filteredConfigHosts = useMemo(
+    () =>
+      query
+        ? newConfigHosts.filter((h) =>
+            `${h.alias} ${h.hostname} ${h.username}`.toLowerCase().includes(query)
+          )
+        : newConfigHosts,
+    [newConfigHosts, query]
+  )
 
-  const rows = [
-    {
-      id: 'ssh',
-      icon: TerminalSquare,
-      title: t('pelago.workspaceHub.addSshTitle', 'Add SSH host'),
-      description: t(
-        'pelago.workspaceHub.addSshDesc',
-        'Connect to a remote server or dev box via ~/.ssh/config or SSH credentials.'
-      ),
-      onClick: () => setAddRemoteHostMode('ssh')
-    },
-    {
-      id: 'server',
-      icon: Link2,
-      title: t('pelago.workspaceHub.addServerTitle', 'Connect remote Pelago server'),
-      description: t(
-        'pelago.workspaceHub.addServerDesc',
-        'Pair with Pelago running on another machine using an access link (no SSH required).'
-      ),
-      onClick: () => setAddRemoteHostMode('server')
-    },
-    ...(wslHostsAcceptNewWork
-      ? [
-          {
-            id: 'wsl',
-            icon: Server,
-            title: t('pelago.workspaceHub.addWslTitle', 'Add WSL 2 distro'),
-            description: t(
-              'pelago.workspaceHub.addWslDesc',
-              'Run a Pelago runtime inside a local Windows Subsystem for Linux distro.'
-            ),
-            onClick: () => setAddRemoteHostMode('wsl')
+  const connectTarget = async (target: SshTarget) => {
+    setBusyKey(`ssh:${target.id}`)
+    setRetryTarget(target)
+    setBrowsePhase({ kind: 'connecting', label: target.label })
+    await runWithFinally(
+      async () => {
+        const outcome = await connectSshTargetAndResolveEnvironment(target.id)
+        setBrowsePhase(
+          outcome.kind === 'managed'
+            ? { kind: 'browse', label: target.label, environmentId: outcome.environmentId }
+            : { kind: 'fallback', label: target.label, targetId: target.id, outcome }
+        )
+      },
+      () => setBusyKey(null)
+    )
+  }
+
+  const connectConfigHost = async (host: SshConfigHostSummary) => {
+    setBusyKey(`cfg:${host.alias}`)
+    await runWithFinally(
+      async () => {
+        try {
+          const resolved = await prefillFormFromSshConfigHost(host, window.api.ssh)
+          if (!resolved) {
+            toast.error(
+              t(
+                'auto.components.sidebar.AddRemoteHostDialog.sshConfigPickerResolveFailed',
+                'Failed to resolve that SSH config host.'
+              )
+            )
+            return
           }
-        ]
-      : [])
-  ]
+          let saved: SshTarget | null = null
+          const res = await saveNewSshHostFromForm({
+            form: resolved.form,
+            ssh: window.api.ssh,
+            recordSshRepoReadoptions,
+            setSshTargetsMetadata,
+            recordFeatureInteraction,
+            onSavedTarget: (target) => {
+              saved = target
+            }
+          })
+          if (res === 'saved' && saved) {
+            refreshSshHosts()
+            await connectTarget(saved)
+          }
+        } catch (error) {
+          toast.error(error instanceof Error ? error.message : String(error))
+        }
+      },
+      () => setBusyKey(null)
+    )
+  }
+
+  const connectWsl = async (distroName: string) => {
+    setBusyKey(`wsl:${distroName}`)
+    setRetryTarget(null)
+    setBrowsePhase({ kind: 'connecting', label: distroName })
+    await runWithFinally(
+      async () => {
+        try {
+          let envId = findWslEnvId(runtimeEnvironments, distroName)
+          if (envId) {
+            await window.api.runtimeEnvironments.connect({ selector: envId })
+          } else {
+            const res = await addWslHostDistro({ distro: distroName, startIfStopped: true })
+            if (!res.ok) {
+              toast.error(wslHostAddRefusalMessage(res))
+              setBrowsePhase(null)
+              return
+            }
+            envId = findWslEnvId(useAppStore.getState().runtimeEnvironments, distroName)
+          }
+          setBrowsePhase(envId ? { kind: 'browse', label: distroName, environmentId: envId } : null)
+        } catch (error) {
+          toast.error(error instanceof Error ? error.message : String(error))
+          setBrowsePhase(null)
+        }
+      },
+      () => setBusyKey(null)
+    )
+  }
 
   return (
     <div className="space-y-3">
@@ -101,64 +260,29 @@ export function PelagoWorkspaceRemoteQuickPanel({
         </button>
       ) : null}
 
-      <div className="overflow-hidden rounded-md border border-input bg-background">
-        {rows.map((row, index) => {
-          const Icon = row.icon
-          return (
-            <button
-              key={row.id}
-              type="button"
-              onClick={row.onClick}
-              className={`flex min-h-[3.25rem] w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50 ${
-                index > 0 ? 'border-t border-border/70' : ''
-              }`}
-            >
-              <span className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground">
-                <Icon className="size-4" aria-hidden />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-medium leading-5 text-foreground">
-                  {row.title}
-                </span>
-                <span className="block text-xs leading-4 text-muted-foreground">
-                  {row.description}
-                </span>
-              </span>
-            </button>
-          )
-        })}
+      <RemoteQuickConnectHostLists
+        targets={filteredTargets}
+        configHosts={filteredConfigHosts}
+        totalSshCount={sshTargets.length + newConfigHosts.length}
+        hostFilter={hostFilter}
+        sshStates={sshStates}
+        wsl2Distros={wsl2Distros}
+        busyKey={busyKey}
+        onHostFilterChange={setHostFilter}
+        onConnectTarget={(target) => void connectTarget(target)}
+        onConnectConfigHost={(host) => void connectConfigHost(host)}
+        onConnectWsl={(distroName) => void connectWsl(distroName)}
+      />
 
-        {cloudCompatEnabled ? (
-          <button
-            type="button"
-            onClick={() => {
-              onCloseParent?.()
-              openSettingsTarget({
-                pane: 'experimental',
-                repoId: null,
-                sectionId: 'ephemeral-vms'
-              })
-            }}
-            className="flex min-h-[3.25rem] w-full items-center gap-3 border-t border-border/70 px-3 py-2.5 text-left transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50"
-          >
-            <span className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground">
-              <Cloud className="size-4" aria-hidden />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-medium leading-5 text-foreground">
-                {t('pelago.workspaceHub.cloudVmTitle', 'Configure Cloud VM')}
-              </span>
-              <span className="block text-xs leading-4 text-muted-foreground">
-                {t(
-                  'pelago.workspaceHub.cloudVmDesc',
-                  'Manage ephemeral cloud VM recipes in Experimental settings.'
-                )}
-              </span>
-            </span>
-            <ArrowUpRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-          </button>
-        ) : null}
-      </div>
+      <RemoteQuickActionRows
+        wslHostsAcceptNewWork={wslHostsAcceptNewWork}
+        cloudCompatEnabled={cloudCompatEnabled}
+        onSelectMode={(mode) => setAddRemoteHostMode(mode)}
+        onOpenCloudVm={() => {
+          onCloseParent?.()
+          openSettingsTarget({ pane: 'experimental', repoId: null, sectionId: 'ephemeral-vms' })
+        }}
+      />
 
       {!wslHostsAcceptNewWork && wslHostsPaused ? (
         <button
@@ -185,7 +309,30 @@ export function PelagoWorkspaceRemoteQuickPanel({
             )}
       </p>
 
-      <AddRemoteHostDialog mode={addRemoteHostMode} onOpenChange={setAddRemoteHostMode} />
+      <AddRemoteHostDialog
+        mode={addRemoteHostMode}
+        onOpenChange={setAddRemoteHostMode}
+        onWorkspaceOpened={onCloseParent}
+        onSshTargetSaved={refreshSshHosts}
+      />
+
+      <Dialog open={browsePhase !== null} onOpenChange={(next) => !next && setBrowsePhase(null)}>
+        <DialogContent className="sm:max-w-xl">
+          <div className="scrollbar-sleek max-h-[min(85vh,520px)] overflow-y-auto">
+            {browsePhase ? (
+              <RemoteSshConnectBrowseView
+                phase={browsePhase}
+                onRetry={retryTarget ? () => void connectTarget(retryTarget) : undefined}
+                onCancel={() => setBrowsePhase(null)}
+                onWorkspaceOpened={() => {
+                  setBrowsePhase(null)
+                  onCloseParent?.()
+                }}
+              />
+            ) : null}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

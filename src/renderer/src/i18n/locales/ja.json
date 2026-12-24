@@ -173,7 +173,7 @@
         "opencodeGoToggleDescription": "アクティブなワークスペースの OpenCode Go トークンと使用コストを表示します。",
         "kimiToggleDescription": "アクティブなワークスペースの Kimi サブスクリプション使用状況を表示します。",
         "minimaxToggleDescription": "アクティブなワークスペースの MiniMax サブスクリプション使用状況を表示します。",
-        "sshToggleDescription": "設定済み SSH ホストとリモート Orca ホストがある場合に表示します。",
+        "sshToggleDescription": "設定済み SSH ホストとリモート Pelago ホストがある場合に表示します。",
         "resourceUsageToggleDescription": "リソースマネージャーを表示します。クリックすると、CPU、メモリ、セッション、デーモンコントロール、ワークスペースディスクスキャンの情報を確認できます。",
         "portsToggleDescription": "ライブワークスペースポートを表示します。ワークスペーススコープのポートと外部リスナーの場合はこれをクリックします。",
         "grokToggleDescription": "Grok CLI でサインインしている場合に Grok サブスクリプションのクレジット使用量を表示します。",
@@ -2528,7 +2528,7 @@
             "error": {
               "message": {
                 "homeUnavailable": "スキルのインストール先となるホームフォルダーが見つかりませんでした。",
-                "wslUnavailable": "このマシンでは WSL を利用できないため、Orca はスキルをインストールできませんでした。",
+                "wslUnavailable": "このマシンでは WSL を利用できないため、Pelago はスキルをインストールできませんでした。",
                 "environmentMismatch": "このマシンでは WSL にスキルをインストールできません。",
                 "wslDetectionFailed": "WSL にインストールされている Agent を確認できませんでした。ディストリビューションが起動することを確認してから再試行してください。",
                 "unknown": "スキルをインストールできませんでした。"
@@ -2571,9 +2571,9 @@
       },
       "cli": {
         "detail": {
-          "registerForWsl": "WSL から Orca を使用するには {{path}} を登録してください。",
+          "registerForWsl": "WSL から Pelago を使用するには {{path}} を登録してください。",
           "registerForTerminal": "ターミナルから Orca を使用するには {{path}} を登録してください。",
-          "registerForWindowsShell": "コマンド プロンプトまたは PowerShell から Orca を使用するには {{path}} を登録してください。",
+          "registerForWindowsShell": "コマンド プロンプトまたは PowerShell から Pelago を使用するには {{path}} を登録してください。",
           "devLauncherOnly": "開発モードでは検証専用の生成されたランチャーを使用します。",
           "differentLauncher": "{{path}} は別のランチャーを指しています。",
           "launcherMissing": "この Orca ビルドには同梱の CLI ランチャーがありません。",
@@ -2587,13 +2587,13 @@
           "registeredInDistroAt": "{{distro}} の {{path}} に登録済みです。",
           "registrationUnavailable": "このビルドでは CLI の登録を利用できません。",
           "unreadableSymlink": "{{path}} を読み取れません。再登録して修復してください。",
-          "windowsLauncherMissing": "Windows 版 Orca CLI ランチャーがありません。",
+          "windowsLauncherMissing": "Windows 版 Pelago CLI ランチャーがありません。",
           "windowsPathCheckFailed": "Orca ランチャーは存在しますが、Orca は Windows ユーザー PATH を確認できませんでした。",
           "windowsPathTimedOut": "Windows PATH コマンドが {{ms}} ミリ秒後にタイムアウトしました。",
           "wslCommandTimedOut": "WSL コマンドが {{ms}} ミリ秒後にタイムアウトしました。",
           "wslDistroUnreachable": "WSL ディストリビューションに接続できませんでした。もう一度お試しください。",
           "wslHomeUnresolved": "WSL のホーム ディレクトリを解決できません。",
-          "wslInteropUnavailable": "WSL の Windows 相互運用が利用できないため、Orca は WSL から Windows CLI を起動できません。",
+          "wslInteropUnavailable": "WSL の Windows 相互運用が利用できないため、Pelago は WSL から Windows CLI を起動できません。",
           "wslRegistrationUnavailable": "WSL CLI の登録を利用できません。",
           "wslWindowsOnly": "WSL CLI の登録は Windows でのみ利用できます。"
         }
@@ -2895,7 +2895,7 @@
       },
       "ipcEvents": {
         "sshManagedServer": {
-          "refusedBlocked": "この SSH ホストに Orca をセットアップできませんでした。理由は設定の [SSH ホスト] で確認できます。"
+          "refusedBlocked": "この SSH ホストに Pelago をセットアップできませんでした。理由は設定の [SSH ホスト] で確認できます。"
         }
       },
       "composerState": {
@@ -3400,8 +3400,8 @@
         "addHost": "ホストを追加",
         "addSshHost": "SSH ホストを追加",
         "addSshHostHint": "SSH で接続",
-        "addRemoteOrcaServer": "リモート Orca サーバーを追加",
-        "addRemoteOrcaServerHint": "別のコンピュータの Orca",
+        "addRemoteOrcaServer": "リモート Pelago サーバーを追加",
+        "addRemoteOrcaServerHint": "別のコンピュータの Pelago",
         "hostConnectionFailed": "接続に失敗しました",
         "defaultBranchUpdateFailed": "プロジェクトのデフォルトブランチを更新できませんでした。再試行。",
         "setLocation": "プロジェクトの場所を設定する",
@@ -4903,7 +4903,7 @@
           },
           "TerminalRemoteRuntimeReconnectBanner": {
             "pairingRefusedTitle": "このホストはこのコンピューターを受け付けなくなりました",
-            "pairingRefusedBody": "Orca は SSH 経由で再ペアリングできませんでした。ホスト上では何も停止していません。再接続してもう一度お試しください。",
+            "pairingRefusedBody": "Pelago は SSH 経由で再ペアリングできませんでした。ホスト上では何も停止していません。再接続してもう一度お試しください。",
             "disconnectedTitle": "リモートランタイムが切断されました",
             "disconnectedBody": "自動再試行が停止しました。このターミナルセッションを再開するには再接続してください。",
             "reconnectButton": "再接続",
@@ -4925,7 +4925,7 @@
             "connectionLostBody": "サーバーとの接続が切断されました。Orca が自動的に再試行しており、接続が戻るとターミナルは再開します。",
             "reattachingBody": "Orca がこのターミナルを {{server}} に自動的に再接続しています。",
             "serverReplacedTitle": "このホストでは別の Orca サーバーが実行されています",
-            "serverReplacedBody": "Orca が別の SSH ユーザーとしてホストに接続しているか、サーバーが再インストールされたため、再接続してもこのターミナルを復元できません。設定でこのサーバーの登録を解除し、SSH ホストに接続して現在のサーバーとペアリングしてください。",
+            "serverReplacedBody": "Pelago が別の SSH ユーザーとしてホストに接続しているか、サーバーが再インストールされたため、再接続してもこのターミナルを復元できません。設定でこのサーバーの登録を解除し、SSH ホストに接続して現在のサーバーとペアリングしてください。",
             "serverReplacedButton": "サーバー設定を開く"
           },
           "TerminalLinkActionPopover": {
@@ -5326,7 +5326,7 @@
             "moreSshHostMatches_other": "ほかに {{count}} 件一致しています。入力を続けて絞り込んでください。",
             "moreSshHosts_one": "他 {{count}} 台の SSH ホストから検索…",
             "moreSshHosts_other": "他 {{count}} 台の SSH ホストから検索…",
-            "runtime_unavailable_transport_up": "Orca は利用できません",
+            "runtime_unavailable_transport_up": "Pelago は利用できません",
             "runtime_workspace_window_closed": "ワークスペースウィンドウを閉じた"
           },
           "CaffeinateStatusSegment": {
@@ -5688,7 +5688,7 @@
             "access_revoked": "Access revoked",
             "access_revoked_summary": "このサーバーはこのコンピュータへのアクセスを取り消しました",
             "access_revoked_explanation": "サーバーで発行した新規ペアリングリンクで再度ペアリングし、接続し直してください。",
-            "managed_access_revoked_explanation": "Orca は SSH 経由で再ペアリングできませんでした。接続してもう一度お試しください。",
+            "managed_access_revoked_explanation": "Pelago は SSH 経由で再ペアリングできませんでした。接続してもう一度お試しください。",
             "connect_access_revoked_explanation": "接続してもう一度お試しください。",
             "update_required": "Update required",
             "update_required_summary": "Orca のバージョンに互換性がありません",
@@ -5697,7 +5697,7 @@
             "open_settings": "設定を開く…",
             "server_replaced": "別のサーバー",
             "server_replaced_summary": "このホストでは、このコンピューターとペアリングしたものとは別の Orca サーバーが実行されています",
-            "server_replaced_explanation": "Orca が別の SSH ユーザーとしてホストに接続しているか、サーバーが再インストールされました。「設定」›「リモート Orca サーバー」でこのサーバーの ⋯ メニューから「登録を解除…」を選び、SSH ホストに接続して現在のサーバーとペアリングしてください。"
+            "server_replaced_explanation": "Pelago が別の SSH ユーザーとしてホストに接続しているか、サーバーが再インストールされました。「設定」›「リモート Pelago サーバー」でこのサーバーの ⋯ メニューから「登録を解除…」を選び、SSH ホストに接続して現在のサーバーとペアリングしてください。"
           },
           "NativeChatResumeStatusSegment": {
             "resumingProgressLabel": "Agent を再開中 {{value0}}/{{value1}}",
@@ -6864,7 +6864,7 @@
           "4dc5b5065b": "削除",
           "d36883e046": "キャンセル",
           "b79b39d865": "プロジェクトの削除",
-          "removeDescriptionSsh": "この操作は {{name}} を Orca から削除するだけです。ファイルは {{host}} に残っており、その SSH ホストを再追加すれば復元できます。",
+          "removeDescriptionSsh": "この操作は {{name}} を Pelago から削除するだけです。ファイルは {{host}} に残っており、その SSH ホストを再追加すれば復元できます。",
           "removeDescriptionLocal": "この操作は {{name}} を Orca から削除するだけです。ファイルはディスクに残っています。",
           "removeDescriptionVmRecipe": "これにより、{{name}} が Orca から削除されます。その VM レシピによって、環境とそのファイルが完全に削除されるかどうかが決まります。",
           "linkedWorkspaceWarning_other": "このプロジェクトの {{count}} 個のワークスペースも Orca から削除されます。",
@@ -7329,7 +7329,7 @@
           "pathLaunchFailedDetail": "このマシンで設定されているエディターのコマンドを確認してください。",
           "wsl": "WSL",
           "remoteEditorHint": "SSH ホスト上のフォルダーを開くことができるのは VS Code、Cursor、Zed のみです。",
-          "remoteRuntimeEditorHint": "このコンピュータ上のアプリは、Orca が SSH を介してサーバーに到達した場合にのみ、このサーバーのファイルを開くことができます。"
+          "remoteRuntimeEditorHint": "このコンピュータ上のアプリは、Pelago が SSH を介してサーバーに到達した場合にのみ、このサーバーのファイルを開くことができます。"
         },
         "WorktreeTitleInlineRename": {
           "2f42ae024f": "未読:",
@@ -7640,11 +7640,11 @@
           "addRemoteServer": "リモートサーバーを追加する",
           "addRemoteHost": "リモートホストの追加",
           "addSshHostDetail": "SSH でマシンに接続します。",
-          "addRemoteServerDetail": "別のコンピュータの Orca（SSH 不要）",
-          "addRemoteHostDetail": "SSH ホストまたは Orca サーバー",
+          "addRemoteServerDetail": "別のコンピュータの Pelago（SSH 不要）",
+          "addRemoteHostDetail": "SSH ホストまたは Pelago サーバー",
           "addWslHost": "WSL ディストリビューションを追加",
-          "addWslHostDetail": "WSL 2 ディストリビューション内で Orca サーバーを実行します。実験的機能。",
-          "addRemoteHostDetailWithWsl": "SSH ホスト、Orca サーバー、または WSL ディストリビューション",
+          "addWslHostDetail": "WSL 2 ディストリビューション内で Pelago サーバーを実行します。実験的機能。",
+          "addRemoteHostDetailWithWsl": "SSH ホスト、Pelago サーバー、または WSL ディストリビューション",
           "turnOnWslHosts": "オンにする"
         },
         "sidebarHostOptions": {
@@ -7664,7 +7664,7 @@
           "workspacesFailed": "このホストの {{count}} 個のワークスペースを削除できませんでした。ホストは保持されたので、再試行できます。",
           "advanced": "詳細設定",
           "alsoForgetLocalHint": "Orca からのみ削除します。リモートのファイル、ワークツリー、ブランチはそのまま残ります。",
-          "wslHostEndsTerminalsUnlessShared": "Orca から {{value0}} を削除します。このコンピューターで開いている別の Orca が使用していない場合は、開いているターミナルも終了し、そのディストリビューション内の Orca サーバーを停止します。ディストリビューション内のファイルは変更されません。",
+          "wslHostEndsTerminalsUnlessShared": "Pelago から {{value0}} を削除します。このコンピューターで開いている別の Pelago が使用していない場合は、開いているターミナルも終了し、そのディストリビューション内の Pelago サーバーを停止します。ディストリビューション内のファイルは変更されません。",
           "hostKeepsWorkspaces_other": "このコンピュータから {{host}} とその認証情報を削除します。ホストの {{count}} 件のワークスペースは Orca に残ります。リモートファイルは変更されません。",
           "alsoRemoveWorkspaces_other": "この {{count}} 件のワークスペースも Orca から削除"
         },
@@ -7759,7 +7759,7 @@
           "serverSaveFailed": "リモートサーバーの追加に失敗しました。",
           "serverTitle": "リモートサーバーを追加する",
           "sshTitle": "SSH ホストを追加",
-          "serverDescription": "同じネットワーク上の別のコンピュータの Orca とペアリングします。",
+          "serverDescription": "同じネットワーク上の別のコンピュータの Pelago とペアリングします。",
           "serverRunsAsYou": "このデバイスは、このサーバー上であなたとしてコマンドを実行できるようになります。",
           "sshDescription": "SSH でログインできる永続的なマシンを追加します。",
           "serverSshTitle": "{{server}} に SSH ホストを追加",
@@ -7776,10 +7776,10 @@
           "port": "ポート",
           "identityFile": "秘密鍵ファイル",
           "identityFilePlaceholder": "~/.ssh/id_ed25519 (オプション)",
-          "nameInOrca": "Orca での名前",
+          "nameInOrca": "Pelago での名前",
           "serverNamePlaceholder": "開発環境",
           "accessLink": "アクセスリンク",
-          "pairingCodePlaceholder": "orca://pair?code=...",
+          "pairingCodePlaceholder": "pelago://pair?code=...",
           "sshImportAlreadySynced": "~/.ssh/config はすでに同期されています。",
           "sshImportFailed": "SSH 構成のインポートに失敗しました。",
           "advanced": "詳細設定",
@@ -7787,13 +7787,13 @@
           "sshTunnel": "SSH トンネルを使用しています",
           "sshTunnelHelp": "それ以外の場合、このリンクはこのデバイス自身を指すため、もう一方のコンピュータを識別できません。",
           "loopbackBlocked": "SSH トンネルの上書きを有効にするか、もう一方のホストの Tailscale または LAN アドレスを使って新規リンクを作成してください。",
-          "sshAlreadyExists": "その SSH ホストはすでに Orca にあります。",
+          "sshAlreadyExists": "その SSH ホストはすでに Pelago にあります。",
           "sshConfigPickerLoadFailed": "~/.ssh/configの読み取りに失敗しました。",
           "sshConfigPickerResolveFailed": "SSH 構成ホストを解決できませんでした。",
-          "sshConfigPickerRestartRequired": "Orca を再起動して、SSH 構成ピッカーの更新の適用を完了します。",
+          "sshConfigPickerRestartRequired": "Pelago を再起動して、SSH 構成ピッカーの更新の適用を完了します。",
           "sshConfigPickerFilled": "{{value0}} から埋められます。確認して保存します。",
           "sshConfigPickerTitle": "~/.ssh/config から選択します",
-          "sshConfigPickerImportDescription": "フォームに入力するホストを選択するか、すべての新しいホストを Orca のホスト一覧に追加します。",
+          "sshConfigPickerImportDescription": "フォームに入力するホストを選択するか、すべての新しいホストを Pelago のホスト一覧に追加します。",
           "sshConfigPickerFilter": "ホストをフィルタリング…",
           "sshConfigPickerHostsLabel": "SSH 構成ホスト",
           "sshConfigPickerLoading": "~/.ssh/config を読み取り中…",
@@ -7802,25 +7802,25 @@
           "sshConfigPickerEmptyHint": "そこにホストエントリを追加するか、戻って詳細を手動で入力します。",
           "sshConfigPickerNoMatchHint": "別のフィルターを試すか、戻って手動で入力してください。",
           "sshConfigPickerMoreResults": "最初の {{value0}} 一致を表示します。フィルターを絞り込んでさらに検索します。",
-          "sshConfigPickerInOrca": "Orca で",
-          "sshConfigPickerPreviouslyRemoved": "Orca から削除されました",
+          "sshConfigPickerInOrca": "Pelago で",
+          "sshConfigPickerPreviouslyRemoved": "Pelago から削除されました",
           "sshConfigPickerBack": "戻る",
           "fillFromSshConfig": "~/.ssh/config から入力します…",
           "sshConfigPickerAddingAll": "ホストを追加中…",
           "sshConfigPickerAddAll": "すべて追加（{{value0}}）",
           "sshConfigPickerNoNewHosts": "追加する新規ホストはありません",
-          "sshConfigPickerAddAllEmpty": "すべてを Orca に追加",
-          "identityFileFromConfigHint": "意図的に空のままにします: Orca は ~/.ssh/config が {{value0}} に対して解決するすべてのキーを使用します。そのキーのみを使用するパスを入力します。",
+          "sshConfigPickerAddAllEmpty": "すべてを Pelago に追加",
+          "identityFileFromConfigHint": "意図的に空のままにします: Pelago は ~/.ssh/config が {{value0}} に対して解決するすべてのキーを使用します。そのキーのみを使用するパスを入力します。",
           "sshConfigPickerRetry": "再試行",
           "sshConfigPickerResolving": "読む…",
-          "pairingHelpShareComputer": "もう一方のコンピューターで「設定 → リモート Orca サーバー → このコンピューターを共有」から作成します。",
-          "sshImportSynced_other": "{{count}} 台のホストを Orca に追加しました。",
+          "pairingHelpShareComputer": "もう一方のコンピューターで「設定 → リモート Pelago サーバー → このコンピューターを共有」から作成します。",
+          "sshImportSynced_other": "{{count}} 台のホストを Pelago に追加しました。",
           "sshConfigPickerInvalidResponse": "SSH 設定のホスト応答が無効です",
           "sshImportSynced": "{{value0}} ホスト{{value1}} を同期しました。"
         },
         "ForgetSshWorkspaceDialog": {
           "cancel": "キャンセル",
-          "forget": "Orca から削除"
+          "forget": "Pelago から削除"
         },
         "MarkdownImageLightbox": {
           "image": "画像",
@@ -7900,7 +7900,7 @@
           "retry": "スキャンを再試行します",
           "wslStoppedTitle": "WSL ディストリビューション {{value0}} は停止しています",
           "wslUnverifiableTitle": "WSL ディストリビューション {{value0}} が実行中か確認できませんでした",
-          "wslRetained": "Orca が把握済みのワークツリーを表示しています。ディストリビューションの実行を Orca が確認すると更新されます。",
+          "wslRetained": "Pelago が把握済みのワークツリーを表示しています。ディストリビューションの実行を Pelago が確認すると更新されます。",
           "wslStartAndScan": "ディストリビューションを起動してスキャン",
           "wslStartAndScanHint": "アイコンをクリックすると、ディストリビューションを起動して再スキャンします。"
         },
@@ -7938,12 +7938,12 @@
           "placeholder": "ディストリビューションを選択",
           "stoppedHint": "{{value0}} は停止しています。追加すると起動します。",
           "unverifiableHint": "WSL から {{value0}} が実行中かどうかの応答がありません。追加すると必要に応じて起動します。",
-          "addingHint": "ディストリビューション内に Orca サーバーをインストールして起動しています。初回は 1 分ほどかかることがあります。",
+          "addingHint": "ディストリビューション内に Pelago サーバーをインストールして起動しています。初回は 1 分ほどかかることがあります。",
           "adding": "セットアップ中…",
           "startAndAdd": "起動して追加",
           "add": "ホストを追加",
           "refresh": "更新",
-          "wsl1Reason": "WSL 1 では Orca ホストを実行できません。{{command}} で変換してください",
+          "wsl1Reason": "WSL 1 では Pelago ホストを実行できません。{{command}} で変換してください",
           "noWsl2Title": "WSL 2 ディストリビューションが見つかりません",
           "noWsl2Install": "Windows ターミナルで {{command}} を実行してインストールし、[更新] を選択してください。"
         },
@@ -7957,17 +7957,17 @@
           "kind": "WSL ディストリビューション",
           "turnedOff": "WSL ホストは設定 → 実験的機能でオフになっています",
           "turnedOffShort": "設定 → 実験的機能でオフ",
-          "serverFilesMissing": "このビルドの Orca は WSL ホストを実行できません (サーバーファイルが見つかりません)。",
+          "serverFilesMissing": "このビルドの Pelago は WSL ホストを実行できません (サーバーファイルが見つかりません)。",
           "serverFilesMissingShort": "このビルドは WSL ホストを実行できません",
           "removalPending": "削除が完了しませんでした",
           "paused": "このビルドでは WSL ホストは一時停止されています。保存済みのホストとそのプロジェクトは引き続き動作しますが、ホストの追加やホストへのプロジェクトの移動は一時停止されています。",
           "pausedShort": "このビルドでは WSL ディストリビューションの追加は一時停止されています。"
         },
         "wslHostRemoval": {
-          "keptForOthers": "この Orca から削除しました。ホストは {{value0}} のために動作し続けます。",
-          "forgotten": "サーバーを停止せずにホストを Orca から削除しました。サーバーはディストリビューション内でまだ実行中の可能性があります: {{value0}}",
+          "keptForOthers": "この Pelago から削除しました。ホストは {{value0}} のために動作し続けます。",
+          "forgotten": "サーバーを停止せずにホストを Pelago から削除しました。サーバーはディストリビューション内でまだ実行中の可能性があります: {{value0}}",
           "partial": "ホストは削除されましたが、ディストリビューション内でまだ実行中のものがあります: {{value0}}",
-          "pending": "Orca はまだホストを削除していません: {{value0}} 再試行するにはもう一度削除してください。それでも Orca がサーバーを停止できない場合、ホストはそのまま削除されます。残す場合は接続してください。",
+          "pending": "Pelago はまだホストを削除していません: {{value0}} 再試行するにはもう一度削除してください。それでも Pelago がサーバーを停止できない場合、ホストはそのまま削除されます。残す場合は接続してください。",
           "unavailable": "このコンピュータでは WSL ホストを利用できません。"
         },
         "addRepoWslHostFolderPicker": {
@@ -8814,7 +8814,7 @@
           "configureProxy": "プロキシを設定",
           "nodeDistMirrorPlaceholder": "https://mirror.example.com/nodejs/dist",
           "nodeDistMirrorLabel": "Node.js ダウンロードミラー",
-          "nodeDistMirrorDescription": "オプション。 Orca が SSH および WSL サーバーに Node をインストールするときに最初に使用する nodejs.org/dist のコピー。各ファイルは、Orca が期待するリリースに対して引き続きチェックされます。",
+          "nodeDistMirrorDescription": "オプション。 Pelago が SSH および WSL サーバーに Node をインストールするときに最初に使用する nodejs.org/dist のコピー。各ファイルは、Pelago が期待するリリースに対して引き続きチェックされます。",
           "f8ec545b7c": "HTTPプロキシ",
           "abbc3efa4a": "プロキシバイパスルール"
         },
@@ -9857,7 +9857,7 @@
           "removing": "削除中…",
           "testing": "テスト中…",
           "select": "{{label}} を選択",
-          "orcaServer": "Orca サーバー",
+          "orcaServer": "Pelago サーバー",
           "moreActions": "{{label}} のその他の操作",
           "testConnection": "接続をテスト",
           "edit": "編集…",
@@ -9900,9 +9900,9 @@
           "addDescription": "SSH でログインできる永続的なマシンを追加します。",
           "editingPrefix": "編集中",
           "reconnectOnLaunch": "起動時に再接続",
-          "reconnectOnLaunchHelp": "オフにすると、Orca は起動時にこのホストと、それを経由する Orca サーバーを、接続するまで切断したままにします。",
-          "allowRemoteCliControl": "このホストにワークスペース内の Orca ブラウザのタブの操作を許可する",
-          "allowRemoteCliControlHelp": "新しいホストではデフォルトでオンです。このホストの Agent と orca コマンドは、このホストのワークスペース内に限り、接続中のみ、このデスクトップの Orca ブラウザのタブを開いて読み取り、操作できます。操作中のタブにはホスト名が表示されます。このホストで古い Orca が起動したターミナルで orca オーケストレーションコマンドを実行する場合も、この設定をオンにする必要があります。ファイル、クリップボード、Cookie は読み取れません。",
+          "reconnectOnLaunchHelp": "オフにすると、Pelago は起動時にこのホストと、それを経由する Pelago サーバーを、接続するまで切断したままにします。",
+          "allowRemoteCliControl": "このホストにワークスペース内の Pelago ブラウザのタブの操作を許可する",
+          "allowRemoteCliControlHelp": "新しいホストではデフォルトでオンです。このホストの Agent と orca コマンドは、このホストのワークスペース内に限り、接続中のみ、このデスクトップの Pelago ブラウザのタブを開いて読み取り、操作できます。操作中のタブにはホスト名が表示されます。このホストで古い Pelago が起動したターミナルで orca オーケストレーションコマンドを実行する場合も、この設定をオンにする必要があります。ファイル、クリップボード、Cookie は読み取れません。",
           "addHost": "ホストを追加",
           "proxyConnectionReuse": "1 つのプロキシ接続を再利用",
           "proxyConnectionReuseHelp": "低速な ProxyCommand や ProxyJump ホスト経由の接続が速くなります。ssh_config がホスト固有の Match や %h ルールに依存していない場合にのみ有効にしてください。",
@@ -10240,8 +10240,8 @@
           "f951f85196": "削除",
           "4c4a9178a3": "登録中…",
           "4598b18464": "削除中…",
-          "7ee4e52b99": "Orca は {{value0}} を登録するため、コマンドは WSL ターミナルから機能します。",
-          "d8216eb22e": "これにより、WSL シェルコマンドが削除されます。 Orca 自体は Windows にインストールされたままになります。",
+          "7ee4e52b99": "Pelago は {{value0}} を登録するため、コマンドは WSL ターミナルから機能します。",
+          "d8216eb22e": "これにより、WSL シェルコマンドが削除されます。 Pelago 自体は Windows にインストールされたままになります。",
           "e49688f67f": "`{{value0}}` を WSL に登録しますか?",
           "61ac55278e": "WSL から {{value0}} を削除しますか?",
           "7aa456a460": "WSL 内の~/.local/binに「orca-ide」を登録します。",
@@ -13088,7 +13088,7 @@
           "addServer": "サーバーを追加",
           "nameLabel": "名前",
           "optional": "(任意)",
-          "headlessHelpPrefix": "ウィンドウなしで Orca を実行していますか？そのコンピューターで次を実行してください:"
+          "headlessHelpPrefix": "ウィンドウなしで Pelago を実行していますか？そのコンピューターで次を実行してください:"
         },
         "CloudVmSetupGuide": {
           "cardTitle": "クラウド VM",
@@ -13441,7 +13441,7 @@
           "keyOnHostDescription": "選択したコンソールの API Keys ページから API キーを貼り付けてください。{{host}} に保存され、使用量の更新時にそこからそのサイトにのみ送信されます。"
         },
         "sshManagedHostRemove": {
-          "descriptionServerHost": "Orca は {{label}} で実行されています。「リモート Orca サーバー」で {{label}} の ⋯ メニューを開き、「停止…」を選択してホストから Orca を削除してください。ホストが存在しない場合は「忘れる…」を選択してください。その後、この SSH ホストを削除できます。",
+          "descriptionServerHost": "Pelago は {{label}} で実行されています。「リモート Pelago サーバー」で {{label}} の ⋯ メニューを開き、「停止…」を選択してホストから Pelago を削除してください。ホストが存在しない場合は「忘れる…」を選択してください。その後、この SSH ホストを削除できます。",
           "2ca95e9fd7": "リモートサーバーを管理"
         },
         "managedServers": {
@@ -13466,7 +13466,7 @@
             "keepLinked": "リンクを維持",
             "forgetDescription": "ホストに接続せずに、このサーバーのリンクをここで解除します。ホストが復帰した場合、サーバーはまだそこで動作している可能性があります。",
             "orcaVersion": "このホストの Orca: {{version}}",
-            "stopOrcaDescription": "SSH ホスト上の Orca を停止し、この一覧から削除します。",
+            "stopOrcaDescription": "SSH ホスト上の Pelago を停止し、この一覧から削除します。",
             "updateOrcaOnHost": "このホストの Orca を更新",
             "updateAnyway": "それでも更新",
             "notNow": "後で",
@@ -13546,7 +13546,7 @@
             "stopIncomplete": "未完了: Orca は現在のサーバーが終了したことを確認できなかったため、更新を開始しませんでした。もう一度試す前に、ホストの ~/.orca-remote 内にあるサーバーのインストールフォルダーで orcad.log を確認してください。",
             "rollbackStopIncomplete": "未完了: Orca は現在のサーバーが終了したことを確認できなかったため、ロールバックしませんでした。もう一度試す前に、ホストの ~/.orca-remote 内にあるサーバーのインストールフォルダーで orcad.log を確認してください。",
             "failed": "Orca はサーバー上でこれを完了できませんでした。もう一度お試しください。",
-            "wslMoveRunning": "未完了: このサーバーへプロジェクトを移動中です。移動が完了すると Orca が更新します。",
+            "wslMoveRunning": "未完了: このサーバーへプロジェクトを移動中です。移動が完了すると Pelago が更新します。",
             "recoveryRequired": "未完了: 中断された更新または停止によって、このホストはロックされています。Orca に「回復」または「停止をキャンセル」が表示されている場合はそれを使ってから、もう一度お試しください。",
             "snapshotSpace": "未完了: このホストには、Orca が更新前に作成するコピーを保存する空き容量がありません。ホストの空き容量を増やしてから、もう一度お試しください。",
             "policyRefused": "未完了: Orca はこのホストでこのビルドを有効化しません。ホストを確認してからもう一度更新するか、より新しい Orca が最後に実行していた場合は先に Orca を更新してください。",
@@ -13556,62 +13556,62 @@
           "reassurance": "各ホスト上で動作し、あなた自身の SSH 接続を通じて利用します。コードやファイルは今の場所から動きません。ホストに移るのは、Orca のプロジェクト、タブ、ターミナルの一覧だけです。"
         },
         "sshHostServer": {
-          "sourceChanged": "このコンピューターには、このホストの Orca サーバーにまだないプロジェクトまたはフォルダーがあります。多くは古いバージョンの Orca で追加されたものです。再接続するには、それらをこのホストの Orca サーバーに移動するか、サーバーのバージョンを維持してください。",
-          "deploying": "{{host}} に Orca をセットアップ中…",
-          "converting": "{{host}} 上の Orca に移行中…",
-          "connecting": "{{host}} 上の Orca に接続中…",
-          "updating": "{{host}} 上の Orca を更新中…",
-          "starting": "{{host}} 上の Orca を起動中…",
-          "notServing": "Orca は {{host}} 上のサーバーが応答していることを確認できませんでした。",
-          "hostNewer": "このアプリより新しい Orca サーバーを実行しています。そのバージョンが維持されます。",
+          "sourceChanged": "このコンピューターには、このホストの Pelago サーバーにまだないプロジェクトまたはフォルダーがあります。多くは古いバージョンの Pelago で追加されたものです。再接続するには、それらをこのホストの Pelago サーバーに移動するか、サーバーのバージョンを維持してください。",
+          "deploying": "{{host}} に Pelago をセットアップ中…",
+          "converting": "{{host}} 上の Pelago に移行中…",
+          "connecting": "{{host}} 上の Pelago に接続中…",
+          "updating": "{{host}} 上の Pelago を更新中…",
+          "starting": "{{host}} 上の Pelago を起動中…",
+          "notServing": "Pelago は {{host}} 上のサーバーが応答していることを確認できませんでした。",
+          "hostNewer": "このアプリより新しい Pelago サーバーを実行しています。そのバージョンが維持されます。",
           "failureDetails": "詳細",
           "cause": {
-            "unsupportedHost": "Orca にはこのシステム用のサーバービルドがありません",
-            "artifactsUnavailable": "この Orca ビルドにはサーバーが含まれていません",
-            "libcUnidentified": "Orca はホストのシステムライブラリを特定できませんでした",
+            "unsupportedHost": "Pelago にはこのシステム用のサーバービルドがありません",
+            "artifactsUnavailable": "この Pelago ビルドにはサーバーが含まれていません",
+            "libcUnidentified": "Pelago はホストのシステムライブラリを特定できませんでした",
             "runtimeSelfTest": "サーバーのランタイムが自己テストに失敗しました",
             "securitySoftware": "セキュリティソフトウェアがサーバーのランタイムを変更しました",
             "nativePreflight": "ホストにサーバーが必要とするシステムライブラリがありません"
           },
-          "updateDeferredLater": "Orca サーバーを実行しています。次回の接続時に更新されます。",
-          "updateFailedPrevious": "Orca サーバーを以前のバージョンで実行しています。更新に失敗しました。",
-          "refusedBlocked": "このホストにはまだ Orca がセットアップされていません: ホスト上の何かが移動を妨げています。",
-          "unsupported": "このバージョンの Orca はこのホストをサポートしていません（{{reason}}）。引き続き使用するには、以前のバージョンの Orca をインストールしてください。",
-          "unsupportedUnknown": "このバージョンの Orca はこのホストをサポートしていません。引き続き使用するには、以前のバージョンの Orca をインストールしてください。",
-          "tunnelUnsupported": "このバージョンの Orca はこのホストをサポートしていません。ホストの SSH サーバーがポート転送を許可しておらず、SSH セッション経由でも Orca のサーバーに接続できませんでした。引き続き使用するには、以前のバージョンの Orca をインストールしてください。",
-          "setupRetry": "Orca はこのホストでサーバーを起動できませんでした。もう一度接続してください。",
-          "setupFreeHostSpace": "このホストには、Orca がサーバーの起動中にサーバーデータのバックアップを保持するのに十分な空きディスク容量がありません。ホストの空き容量を確保してから、もう一度接続してください。",
-          "setupStopUnmanagedRuntime": "このアプリが起動していない Orca サーバーが、まだこのホストの Orca データを使用しているようです。ホスト上でそのサーバーを停止してから、もう一度接続してください。そのプロセス名は [設定] > [SSH ホスト] にあるこのホストの [詳細] で確認できます。",
-          "setupSeeDetails": "Orca はこのホストでサーバーを起動できませんでした。原因は [設定] > [SSH ホスト] にあるこのホストの [詳細] で確認できます。",
-          "moveHeld": "サーバー側のコピーを確認できなかったため、Orca はこのホストのプロジェクトをホスト上の Orca サーバーへ移動する処理を一時停止しました。データは失われていません。移動が完了するまで、ホストはプロジェクトを保持したままロックされます。再接続すると再開します。サーバーが復帰できない場合は、設定 > SSH ホスト上の Orca で停止するか登録を解除してください。",
-          "olderTerminalsBridged": "このホストにはまだ Orca がセットアップされていません。以前のバージョンの Orca で開始されたターミナルがこのホストのプロジェクトでまだ実行中です。ターミナルはここで引き続き使えます。閉じるかホスト上で終了してから再接続してください。",
-          "olderTerminalsUncounted": "以前のバージョンの Orca で開始されたターミナルがこのホストでまだ実行中で、自動では終了しません。そのバージョンの Orca で閉じるか、ホスト上で終了してから再接続してください。",
-          "olderTerminalsUnverifiable": "以前のバージョンの Orca で開始されたターミナルが終了したことを確認できませんでした。再接続してもう一度お試しください。",
-          "olderTerminals_one": "以前のバージョンの Orca で開始された {{count}} 個のターミナルがこのホストでまだ実行中で、自動では終了しません。そのバージョンの Orca で閉じるか、ホスト上で終了してから再接続してください。",
-          "olderTerminals_other": "以前のバージョンの Orca で開始された {{count}} 個のターミナルがこのホストでまだ実行中で、自動では終了しません。そのバージョンの Orca で閉じるか、ホスト上で終了してから再接続してください。",
-          "linkedProjects_one": "このホストの Orca サーバーには {{paths}} が既にあったため、このデスクトップはサーバーのコピーを使用します。このデスクトップのタブと {{count}} 件のオートメーションは移動されず、ここで作成したワークツリーは外部ワークツリーとして表示されます。",
-          "linkedProjects_other": "このホストの Orca サーバーには {{paths}} が既にあったため、このデスクトップはサーバーのコピーを使用します。このデスクトップのタブと {{count}} 件のオートメーションは移動されず、ここで作成したワークツリーは外部ワークツリーとして表示されます。",
-          "linkedProjectsNoAutomations": "このホストの Orca サーバーには {{paths}} が既にあったため、このデスクトップはサーバーのコピーを使用します。このデスクトップのタブは移動されず、ここで作成したワークツリーは外部ワークツリーとして表示されます。",
-          "nodeDownloadBlocked": "Orca のサーバーに必要な Node.js を、このコンピュータとこのホストのどちらもダウンロードできませんでした。Node.js のミラーを使うか、両方のマシンのネットワークを確認してください。",
-          "nodeDownloadBlockedNoMirror": "Orca のサーバーに必要な Node.js を、このコンピュータとこのホストのどちらもダウンロードできませんでした。両方のマシンのネットワークまたはプロキシを確認してから、もう一度接続してください。",
+          "updateDeferredLater": "Pelago サーバーを実行しています。次回の接続時に更新されます。",
+          "updateFailedPrevious": "Pelago サーバーを以前のバージョンで実行しています。更新に失敗しました。",
+          "refusedBlocked": "このホストにはまだ Pelago がセットアップされていません: ホスト上の何かが移動を妨げています。",
+          "unsupported": "このバージョンの Pelago はこのホストをサポートしていません（{{reason}}）。引き続き使用するには、以前のバージョンの Pelago をインストールしてください。",
+          "unsupportedUnknown": "このバージョンの Pelago はこのホストをサポートしていません。引き続き使用するには、以前のバージョンの Pelago をインストールしてください。",
+          "tunnelUnsupported": "このバージョンの Pelago はこのホストをサポートしていません。ホストの SSH サーバーがポート転送を許可しておらず、SSH セッション経由でも Pelago のサーバーに接続できませんでした。引き続き使用するには、以前のバージョンの Pelago をインストールしてください。",
+          "setupRetry": "Pelago はこのホストでサーバーを起動できませんでした。もう一度接続してください。",
+          "setupFreeHostSpace": "このホストには、Pelago がサーバーの起動中にサーバーデータのバックアップを保持するのに十分な空きディスク容量がありません。ホストの空き容量を確保してから、もう一度接続してください。",
+          "setupStopUnmanagedRuntime": "このアプリが起動していない Pelago サーバーが、まだこのホストの Pelago データを使用しているようです。ホスト上でそのサーバーを停止してから、もう一度接続してください。そのプロセス名は [設定] > [SSH ホスト] にあるこのホストの [詳細] で確認できます。",
+          "setupSeeDetails": "Pelago はこのホストでサーバーを起動できませんでした。原因は [設定] > [SSH ホスト] にあるこのホストの [詳細] で確認できます。",
+          "moveHeld": "サーバー側のコピーを確認できなかったため、Pelago はこのホストのプロジェクトをホスト上の Pelago サーバーへ移動する処理を一時停止しました。データは失われていません。移動が完了するまで、ホストはプロジェクトを保持したままロックされます。再接続すると再開します。サーバーが復帰できない場合は、設定 > SSH ホスト上の Pelago で停止するか登録を解除してください。",
+          "olderTerminalsBridged": "このホストにはまだ Pelago がセットアップされていません。以前のバージョンの Pelago で開始されたターミナルがこのホストのプロジェクトでまだ実行中です。ターミナルはここで引き続き使えます。閉じるかホスト上で終了してから再接続してください。",
+          "olderTerminalsUncounted": "以前のバージョンの Pelago で開始されたターミナルがこのホストでまだ実行中で、自動では終了しません。そのバージョンの Pelago で閉じるか、ホスト上で終了してから再接続してください。",
+          "olderTerminalsUnverifiable": "以前のバージョンの Pelago で開始されたターミナルが終了したことを確認できませんでした。再接続してもう一度お試しください。",
+          "olderTerminals_one": "以前のバージョンの Pelago で開始された {{count}} 個のターミナルがこのホストでまだ実行中で、自動では終了しません。そのバージョンの Pelago で閉じるか、ホスト上で終了してから再接続してください。",
+          "olderTerminals_other": "以前のバージョンの Pelago で開始された {{count}} 個のターミナルがこのホストでまだ実行中で、自動では終了しません。そのバージョンの Pelago で閉じるか、ホスト上で終了してから再接続してください。",
+          "linkedProjects_one": "このホストの Pelago サーバーには {{paths}} が既にあったため、このデスクトップはサーバーのコピーを使用します。このデスクトップのタブと {{count}} 件のオートメーションは移動されず、ここで作成したワークツリーは外部ワークツリーとして表示されます。",
+          "linkedProjects_other": "このホストの Pelago サーバーには {{paths}} が既にあったため、このデスクトップはサーバーのコピーを使用します。このデスクトップのタブと {{count}} 件のオートメーションは移動されず、ここで作成したワークツリーは外部ワークツリーとして表示されます。",
+          "linkedProjectsNoAutomations": "このホストの Pelago サーバーには {{paths}} が既にあったため、このデスクトップはサーバーのコピーを使用します。このデスクトップのタブは移動されず、ここで作成したワークツリーは外部ワークツリーとして表示されます。",
+          "nodeDownloadBlocked": "Pelago のサーバーに必要な Node.js を、このコンピュータとこのホストのどちらもダウンロードできませんでした。Node.js のミラーを使うか、両方のマシンのネットワークを確認してください。",
+          "nodeDownloadBlockedNoMirror": "Pelago のサーバーに必要な Node.js を、このコンピュータとこのホストのどちらもダウンロードできませんでした。両方のマシンのネットワークまたはプロキシを確認してから、もう一度接続してください。",
           "nodeDownloadBlockedMirrorTried": "このコンピュータとこのホストのどちらも、Node.js のダウンロードミラーを含めて Node.js をダウンロードできませんでした。ミラーの設定を確認してから、もう一度接続してください。",
-          "reassurance": "{{host}} 上で動作し、あなた自身の SSH 接続を通じて利用します。コードやファイルは今の場所から動きません。{{host}} に移るのは、Orca のプロジェクト、タブ、ターミナルの一覧だけです。",
-          "launchSessionEnded": "このホストの Orca サーバーを起動した SSH セッションが終了したため、この Mac のターミナルがローカルネットワークにアクセスできなくなっている可能性があります。Orca サーバーを再起動すると復元されます。",
-          "behindRolledBack": "このアプリより古い Orca サーバーを実行しています。前回の更新はロールバックされました。[サーバーを更新] で再試行してください。",
-          "behindNoTemplate": "このアプリでは更新できない Orca サーバーを実行しています。このビルドにはこのホスト用のサーバーが含まれていません。",
-          "behindMigrating": "Orca サーバーを実行しています。プロジェクトの移動が完了した後に更新されます。",
-          "behindCheckFailed": "Orca サーバーを実行しています。Orca はこのアプリより古いかどうかを確認できませんでした。",
-          "refusedBlockedReason": "このホストにはまだ Orca がセットアップされていません。{{reason}}",
-          "refusedLeaveBehind": "このホストの保存済み項目の一部は Orca サーバーに移動できません: {{items}}。「それでも移行」を選ぶとホストに接続し、これらはこのコンピューターに残ります。",
-          "refusedLeaveBehindUnnamed": "このホストの保存済み項目の一部は Orca サーバーに移動できません。「それでも移行」を選ぶとホストに接続し、これらはこのコンピューターに残ります。",
-          "setupContactLost": "Orca はサーバーのセットアップ中にこのホストとの接続を失いました。ホスト上では何も停止されませんでした。続行するには再度接続してください。",
-          "runtimeNoexec": "このホストでは ~/.orca-remote からのプログラムの実行が許可されていないため、Orca はそこでサーバーを起動できません。これは通常、ホームフォルダーが noexec でマウントされていることを意味します。ホストの管理者にそこでプログラムの実行を許可するよう依頼してから、再度接続してください。",
-          "automationsLeftDisabled_one": "このホストの Orca サーバーは {{count}} 件の自動化を引き継ぎましたが、再度オンにできませんでした。自動化でオンにしてください。",
-          "automationsLeftDisabled_other": "このホストの Orca サーバーは {{count}} 件の自動化を引き継ぎましたが、再度オンにできませんでした。自動化でオンにしてください。",
-          "windowsBuildUnsupported": "このホストは Windows 10 および Windows Server 2016 より古いバージョンの Windows を実行しているため、Orca のサーバーを実行できません。より新しいバージョンの Windows のホスト、または Linux か macOS のホストを使用してください。",
-          "windowsNoExtractor": "この Windows ホストには tar.exe も PowerShell の Expand-Archive もないため、Orca はサーバーを展開できません。ホストに Windows PowerShell 5.1 をインストールしてから、もう一度接続してください。",
-          "linkedProjects": "このホストの Orca サーバーには {{paths}} が既にあったため、このデスクトップはサーバーのコピーを使用します。このデスクトップのタブと {{count}} 件のオートメーションは移動されず、ここで作成したワークツリーは外部ワークツリーとして表示されます。",
-          "olderTerminals": "以前のバージョンの Orca で開始された {{count}} 個のターミナルがこのホストでまだ実行中で、自動では終了しません。そのバージョンの Orca で閉じるか、ホスト上で終了してから再接続してください。"
+          "reassurance": "{{host}} 上で動作し、あなた自身の SSH 接続を通じて利用します。コードやファイルは今の場所から動きません。{{host}} に移るのは、Pelago のプロジェクト、タブ、ターミナルの一覧だけです。",
+          "launchSessionEnded": "このホストの Pelago サーバーを起動した SSH セッションが終了したため、この Mac のターミナルがローカルネットワークにアクセスできなくなっている可能性があります。Pelago サーバーを再起動すると復元されます。",
+          "behindRolledBack": "このアプリより古い Pelago サーバーを実行しています。前回の更新はロールバックされました。[サーバーを更新] で再試行してください。",
+          "behindNoTemplate": "このアプリでは更新できない Pelago サーバーを実行しています。このビルドにはこのホスト用のサーバーが含まれていません。",
+          "behindMigrating": "Pelago サーバーを実行しています。プロジェクトの移動が完了した後に更新されます。",
+          "behindCheckFailed": "Pelago サーバーを実行しています。Pelago はこのアプリより古いかどうかを確認できませんでした。",
+          "refusedBlockedReason": "このホストにはまだ Pelago がセットアップされていません。{{reason}}",
+          "refusedLeaveBehind": "このホストの保存済み項目の一部は Pelago サーバーに移動できません: {{items}}。「それでも移行」を選ぶとホストに接続し、これらはこのコンピューターに残ります。",
+          "refusedLeaveBehindUnnamed": "このホストの保存済み項目の一部は Pelago サーバーに移動できません。「それでも移行」を選ぶとホストに接続し、これらはこのコンピューターに残ります。",
+          "setupContactLost": "Pelago はサーバーのセットアップ中にこのホストとの接続を失いました。ホスト上では何も停止されませんでした。続行するには再度接続してください。",
+          "runtimeNoexec": "このホストでは ~/.orca-remote からのプログラムの実行が許可されていないため、Pelago はそこでサーバーを起動できません。これは通常、ホームフォルダーが noexec でマウントされていることを意味します。ホストの管理者にそこでプログラムの実行を許可するよう依頼してから、再度接続してください。",
+          "automationsLeftDisabled_one": "このホストの Pelago サーバーは {{count}} 件の自動化を引き継ぎましたが、再度オンにできませんでした。自動化でオンにしてください。",
+          "automationsLeftDisabled_other": "このホストの Pelago サーバーは {{count}} 件の自動化を引き継ぎましたが、再度オンにできませんでした。自動化でオンにしてください。",
+          "windowsBuildUnsupported": "このホストは Windows 10 および Windows Server 2016 より古いバージョンの Windows を実行しているため、Pelago のサーバーを実行できません。より新しいバージョンの Windows のホスト、または Linux か macOS のホストを使用してください。",
+          "windowsNoExtractor": "この Windows ホストには tar.exe も PowerShell の Expand-Archive もないため、Pelago はサーバーを展開できません。ホストに Windows PowerShell 5.1 をインストールしてから、もう一度接続してください。",
+          "linkedProjects": "このホストの Pelago サーバーには {{paths}} が既にあったため、このデスクトップはサーバーのコピーを使用します。このデスクトップのタブと {{count}} 件のオートメーションは移動されず、ここで作成したワークツリーは外部ワークツリーとして表示されます。",
+          "olderTerminals": "以前のバージョンの Pelago で開始された {{count}} 個のターミナルがこのホストでまだ実行中で、自動では終了しません。そのバージョンの Pelago で閉じるか、ホスト上で終了してから再接続してください。"
         },
         "deltaMove": {
           "action": "新規プロジェクトを移動…",
@@ -13665,7 +13665,7 @@
         "wslHostsExperimental": {
           "toggleLabel": "WSL ディストリビューションをホストとして切り替え",
           "title": "WSL ディストリビューションをホストとして使用",
-          "description": "WSL 2 ディストリビューションをホストとして追加します。Orca はディストリビューション内でサーバーを実行するため、そこでの新規プロジェクトの git、ファイル、ターミナルは Linux 上でネイティブに動作します。",
+          "description": "WSL 2 ディストリビューションをホストとして追加します。Pelago はディストリビューション内でサーバーを実行するため、そこでの新規プロジェクトの git、ファイル、ターミナルは Linux 上でネイティブに動作します。",
           "keywordWsl": "wsl",
           "keywordLinux": "linux",
           "keywordDistro": "ディストリビューション"
@@ -13673,7 +13673,7 @@
         "wslHosts": {
           "title": "WSL ホスト",
           "experimental": "実験的機能",
-          "description": "Orca は各ディストリビューション内でサーバーを実行します。プロジェクトを開いても、停止中のディストリビューションは起動しません。[起動] をクリックするか、新しいターミナルを開くか、ここで接続してください。",
+          "description": "Pelago は各ディストリビューション内でサーバーを実行します。プロジェクトを開いても、停止中のディストリビューションは起動しません。[起動] をクリックするか、新しいターミナルを開くか、ここで接続してください。",
           "add": "WSL ディストリビューションを追加",
           "connect": "接続",
           "turnOn": "実験的機能を開く",
@@ -13683,7 +13683,7 @@
           "restartAsWslHost": {
             "button": "WSL ホストとして再起動",
             "title": "WSL ホストとして再起動しますか？",
-            "description": "{{host}} 上のすべてのターミナルと Agent（SSH ホストが開いたものを含む）を終了し、Orca のサーバーを WSL ホストとして再起動します。",
+            "description": "{{host}} 上のすべてのターミナルと Agent（SSH ホストが開いたものを含む）を終了し、Pelago のサーバーを WSL ホストとして再起動します。",
             "cancel": "キャンセル",
             "action": "ターミナルを終了して再起動"
           }
@@ -13693,7 +13693,7 @@
           "submit": "Re-pair",
           "success": "Re-paired with {{name}}",
           "failed": "Re-pair failed",
-          "descriptionShareComputer": "{{name}} はこのコンピューターを受け付けなくなりました。{{name}} で「設定 → リモート Orca サーバー → このコンピューターを共有」を開き、別の Orca 用のリンクを作成してここに貼り付けてください。"
+          "descriptionShareComputer": "{{name}} はこのコンピューターを受け付けなくなりました。{{name}} で「設定 → リモート Pelago サーバー → このコンピューターを共有」を開き、別の Pelago 用のリンクを作成してここに貼り付けてください。"
         },
         "usageCredentialHost": {
           "outdated": "このキーを {{host}} に保存するには、そのホストの Orca を更新してください。",
@@ -13713,12 +13713,12 @@
           "action": "Node.js のミラーを使う…",
           "openSetting": "ミラーの設定を開く",
           "title": "Node.js のミラーを使う",
-          "description": "Orca のサーバーには Node.js が必要ですが、このコンピュータとこのホストのどちらも nodejs.org からダウンロードできませんでした。ミラーは nodejs.org/dist のコピーで、Orca は両方のマシンでまずミラーを試します。",
+          "description": "Pelago のサーバーには Node.js が必要ですが、このコンピュータとこのホストのどちらも nodejs.org からダウンロードできませんでした。ミラーは nodejs.org/dist のコピーで、Pelago は両方のマシンでまずミラーを試します。",
           "urlLabel": "ミラーの URL",
-          "checksum": "ダウンロードしたファイルは、引き続き Orca がこの Node.js リリースに固定しているチェックサムで検証されます。設定 > 詳細設定 > ネットワーク に保存されます。",
+          "checksum": "ダウンロードしたファイルは、引き続き Pelago がこの Node.js リリースに固定しているチェックサムで検証されます。設定 > 詳細設定 > ネットワーク に保存されます。",
           "cancel": "キャンセル",
           "save": "保存して再試行",
-          "saveFailed": "Orca はミラーを保存できませんでした。",
+          "saveFailed": "Pelago はミラーを保存できませんでした。",
           "retryFailed": "接続に失敗しました",
           "refusal": {
             "tooLong": "ミラーの URL が長すぎます。",
@@ -13729,11 +13729,11 @@
           }
         },
         "restartServer": {
-          "action": "Orca サーバーを再起動…",
-          "title": "Orca サーバーを再起動",
-          "description": "Orca は現在の接続からこのホストの Orca サーバーを再起動します。開いたままのターミナルはアクセスが切れたままになるため、ホスト上でターミナルが実行されていない場合にのみ再起動します。先に閉じてください。",
-          "terminalsUnknown": "このホストでターミナルが実行中かどうかを確認できなかったため、Orca サーバーを再起動しませんでした。",
-          "terminalsRunning_other": "このホストでは {{count}} 個のターミナルがまだ実行中です。閉じてから Orca サーバーを再起動してください。",
+          "action": "Pelago サーバーを再起動…",
+          "title": "Pelago サーバーを再起動",
+          "description": "Pelago は現在の接続からこのホストの Pelago サーバーを再起動します。開いたままのターミナルはアクセスが切れたままになるため、ホスト上でターミナルが実行されていない場合にのみ再起動します。先に閉じてください。",
+          "terminalsUnknown": "このホストでターミナルが実行中かどうかを確認できなかったため、Pelago サーバーを再起動しませんでした。",
+          "terminalsRunning_other": "このホストでは {{count}} 個のターミナルがまだ実行中です。閉じてから Pelago サーバーを再起動してください。",
           "cancel": "キャンセル",
           "confirm": "再起動"
         },
@@ -13758,22 +13758,22 @@
         },
         "SshRestoreRemovedHosts": {
           "title": "削除したホストを復元しますか？",
-          "description": "Orca で削除した ~/.ssh/config のホストが、設定とすべてのホスト選択に戻ります。",
+          "description": "Pelago で削除した ~/.ssh/config のホストが、設定とすべてのホスト選択に戻ります。",
           "none": "~/.ssh/config から削除したホストはありません。",
           "confirm": "復元"
         },
         "SshTargetList": {
-          "addedInOrca": "Orca で追加",
+          "addedInOrca": "Pelago で追加",
           "fromConfig": "~/.ssh/config から",
           "filteredCount": "{{total}} 件中 {{count}} 件",
-          "selectManualGroup": "Orca で追加したホストをすべて選択",
+          "selectManualGroup": "Pelago で追加したホストをすべて選択",
           "selectConfigGroup": "~/.ssh/config のホストをすべて選択"
         },
         "sshBulkRemove": {
           "removedCount": "{{count}} 件を削除",
           "skippedCount": "{{count}} 件をスキップ",
           "failedCount": "{{count}} 件が失敗",
-          "skippedManaged": "{{label}} には Orca サーバーがあります。",
+          "skippedManaged": "{{label}} には Pelago サーバーがあります。",
           "skippedWorkspaces": "{{label}} にはワークスペースがあります。",
           "skippedHint": "スキップしたホストは 1 件ずつ削除して、扱い方を選んでください。"
         },
@@ -13815,7 +13815,7 @@
           "defaultChip": "既定",
           "sshTunnelChip": "SSH トンネル",
           "sshDialogTitle": "SSH 経由で {{name}} に接続",
-          "sshDialogDescription": "サーバーに直接接続できない場合に使います。Orca が SSH ホスト経由でトンネルを開きます。",
+          "sshDialogDescription": "サーバーに直接接続できない場合に使います。Pelago が SSH ホスト経由でトンネルを開きます。",
           "thisComputer": "このコンピューター",
           "updateAll": "すべて更新",
           "manageShare": "管理",
@@ -13850,7 +13850,7 @@
           "installNamePlaceholder": "SSH ホストと同じ",
           "setUpDone": "{{name}} に Orca をセットアップしました。",
           "settingUpInBackground": "{{name}} に Orca をバックグラウンドでセットアップしています。準備ができるとリストに表示されます。",
-          "setUpOnSshHost": "SSH ホストに Orca をセットアップ",
+          "setUpOnSshHost": "SSH ホストに Pelago をセットアップ",
           "setUp": "セットアップ",
           "overYourSsh": "あなたの SSH 接続経由",
           "newerThanApp": "このアプリ（v{{version}}）よりもバージョンが上です",
@@ -16726,7 +16726,7 @@
                   "6d2b0a84e1": "このビルドでは利用できません",
                   "needsMacAccess": "macOS のアクセス許可が必要",
                   "notInstalled": "未インストール",
-                  "requiresOrcaDesktop": "Orca Desktop が必要"
+                  "requiresOrcaDesktop": "Pelago Desktop が必要"
                 }
               }
             }
@@ -19854,18 +19854,18 @@
       },
       "plainSshTerminal": {
         "open": "SSH端末のみ",
-        "unmanaged": "通常の SSH — 管理対象外。Orca ワークスペースではないため、ここでの Agent とタブは追跡されず、このターミナルは復元されません。閉じると SSH セッションが終了します。",
+        "unmanaged": "通常の SSH — 管理対象外。Pelago ワークスペースではないため、ここでの Agent とタブは追跡されず、このターミナルは復元されません。閉じると SSH セッションが終了します。",
         "ended": "ssh はコード {{code}} で終了しました。読み終えたらこのウィンドウを閉じてください。",
         "title": "通常の SSH · {{host}}",
         "minimize": "最小化",
         "close": "閉じてセッションを終了",
-        "unknownTarget": "この SSH ホストは Orca に保存されなくなりました。",
-        "notBlocked": "Orca はこのホストに再び接続できるため、代わりにそのターミナルを使用してください。通常の SSH は、Orca がホスト上でセットアップできない間だけ使用します。",
-        "alreadyOpen": "別の Orca ウィンドウで、このホストへの通常の SSH ターミナルがすでに開いています。",
+        "unknownTarget": "この SSH ホストは Pelago に保存されなくなりました。",
+        "notBlocked": "Pelago はこのホストに再び接続できるため、代わりにそのターミナルを使用してください。通常の SSH は、Pelago がホスト上でセットアップできない間だけ使用します。",
+        "alreadyOpen": "別の Pelago ウィンドウで、このホストへの通常の SSH ターミナルがすでに開いています。",
         "endedBySignal": "ssh は停止しました（シグナル {{signal}}）。読み終えたらこのウィンドウを閉じてください。",
         "cancelled": "この通常の SSH ターミナルは開始前に閉じられました。",
-        "terminalUnavailable": "Orca はここでターミナルを開けませんでした。",
-        "openHint": "Orca がホスト上でセットアップできない間も、ホストで作業を続けられます。"
+        "terminalUnavailable": "Pelago はここでターミナルを開けませんでした。",
+        "openHint": "Pelago がホスト上でセットアップできない間も、ホストで作業を続けられます。"
       },
       "AgentStateDot": {
         "working": "作業中",
@@ -20097,7 +20097,7 @@
         "reconnectTimeout": "サーバーは、更新後のバージョンで再接続しませんでした。"
       },
       "webRuntimeSession": {
-        "remoteHostDisconnected": "このワークスペースは、リモートの Orca ホストに接続されていません。",
+        "remoteHostDisconnected": "このワークスペースは、リモートの Pelago ホストに接続されていません。",
         "splitSourceUnpublished": "ペインを分割できませんでした: ホスト上でターミナルがまだ起動していません。",
         "terminalCreateUnconfirmed": "Orca は、ホスト上で新規ターミナルが開いたことを確認できませんでした。"
       },
@@ -20262,7 +20262,7 @@
           "lightLooks": "ライトルック",
           "moreThemes": "その他のテーマ",
           "next": "その他のルック",
-          "orcaDark": "Orca ダーク",
+          "orcaDark": "Pelago ダーク",
           "orcaLight": "Orca ライト",
           "pluginsHint": "その他のテーマはプラグインとして入手できます。",
           "previous": "前のルック",
@@ -23003,7 +23003,7 @@
           "cliTitle": "ワークスペースの削除時に Claude Code と Codex の履歴を削除",
           "cliDescription": "削除したワークスペースの Claude Code と Codex のトランスクリプトを自動で削除し、ディスク容量を解放します。削除したものは復元できません。",
           "orcaTitle": "ワークスペースの削除時に Orca のチャットを削除",
-          "orcaDescription": "削除したワークスペースの Orca のチャットを自動で削除し、ディスク容量を解放します。削除したチャットは復元できません。",
+          "orcaDescription": "削除したワークスペースの Pelago のチャットを自動で削除し、ディスク容量を解放します。削除したチャットは復元できません。",
           "legacyTitle": "ワークスペースの削除時に Agent の履歴を削除",
           "legacyDescription": "削除したワークスペースの Orca、Claude Code、Codex のチャットを自動で削除し、ディスク容量を解放します。削除したチャットは復元できません。",
           "legacyConfirmTitle": "削除したワークスペースの Agent 履歴を削除しますか？",
@@ -23560,7 +23560,7 @@
     },
     "sidebar": {
       "ForgetSshWorkspaceDialog": {
-        "removeFromOrcaTitle": "{{name}} を Orca から削除しますか?",
+        "removeFromOrcaTitle": "{{name}} を Pelago から削除しますか?",
         "ghostHostLine": "{{host}} は保存済みのホストではなくなりました。ファイルはそのホストに残ります。",
         "disconnectedHostLine": "{{host}} は接続されていません。ファイルはホストに残ります。",
         "filesStayLine": "ファイルは {{host}} に残ります。",
@@ -24155,20 +24155,20 @@
       "hiddenToastDescription": "「このコンピューターで再び使用」は {{distro}} ホスト配下のメニューに残ります。",
       "useHere": "このコンピューターで再び使用",
       "useHereTitle": "{{name}} をこのコンピューターで再び使用しますか？",
-      "useHereDescription": "Orca はこのプロジェクトを移動前の状態でここに開きます。コードには影響しません（移動していません）。移動後に {{distro}} ホストで行った変更（新しいタブやチャットなど）はホストに残り、戻りません。一緒に移動したプロジェクトも戻ります。プロジェクトは、{{distro}} ホストで削除するまでそこにも残ります。このウィンドウは再読み込みされます。",
+      "useHereDescription": "Pelago はこのプロジェクトを移動前の状態でここに開きます。コードには影響しません（移動していません）。移動後に {{distro}} ホストで行った変更（新しいタブやチャットなど）はホストに残り、戻りません。一緒に移動したプロジェクトも戻ります。プロジェクトは、{{distro}} ホストで削除するまでそこにも残ります。このウィンドウは再読み込みされます。",
       "useHereConfirm": "このコンピューターで使用",
       "useHereSuperseded": "{{distro}} ホストへの後の移動にこのプロジェクトが含まれています。先にそちらを戻してください。",
       "useHereRefusedTitle": "{{name}} はまだここで使用できません",
       "useHereRefusedOk": "OK",
       "useHereSupersededBy": "このプロジェクトの後に、{{names}} が {{distro}} ホストに移動しました。先にそれらをこのコンピューターで再び使用してから、このプロジェクトを戻してください。",
       "useHereMoveRunning": "{{distro}} ホストへの移動がまだ実行中です。終了してからもう一度お試しください。",
-      "useHereHostKeptForPeers": "{{project}} は {{distro}} ホストに移動しました。そのホストは別の Orca のために動作中です。ここで再び使うには、ホストを追加し直してください。",
-      "useHereHostUnreachable": "{{distro}} ホストが応答しないため、Orca はこのプロジェクトのホスト側のコピーを停止できず、そのAgent がまだ実行中の可能性があります。設定でホストに接続するか削除してから、もう一度お試しください。",
+      "useHereHostKeptForPeers": "{{project}} は {{distro}} ホストに移動しました。そのホストは別の Pelago のために動作中です。ここで再び使うには、ホストを追加し直してください。",
+      "useHereHostUnreachable": "{{distro}} ホストが応答しないため、Pelago はこのプロジェクトのホスト側のコピーを停止できず、そのAgent がまだ実行中の可能性があります。設定でホストに接続するか削除してから、もう一度お試しください。",
       "useHereHostStillRunning": "{{distro}} ホスト上のこのプロジェクトのコピーでまだターミナルが実行中のため、Agent が二重に動く可能性があります。少し待ってからもう一度お試しください。",
       "useHereHostTerminalsAsleep": "{{distro}} ホスト上のターミナルはスリープしました。プロジェクトを開くと再開します。",
       "useHereFailed": "このプロジェクトをこのコンピューターに戻せませんでした。",
-      "useHereHostRemovalPending": "{{distro}} ホストはまだ削除中のため、Orca はそのままにしています。設定で削除を完了してから、もう一度お試しください。",
-      "useHereHostAutomations": "Orca は {{distro}} ホスト上のこのプロジェクトのオートメーションをオフにできなかったため、二重に実行される可能性があります。設定でホストに接続してから、もう一度お試しください。",
+      "useHereHostRemovalPending": "{{distro}} ホストはまだ削除中のため、Pelago はそのままにしています。設定で削除を完了してから、もう一度お試しください。",
+      "useHereHostAutomations": "Pelago は {{distro}} ホスト上のこのプロジェクトのオートメーションをオフにできなかったため、二重に実行される可能性があります。設定でホストに接続してから、もう一度お試しください。",
       "useHereUnsavedTitle": "先にファイルを保存してください",
       "useHereUnsavedDescription": "{{name}} を戻すとこのウィンドウが再読み込みされます。先に次のファイルを保存するか閉じてください: {{files}}",
       "automationRunsOnHost": "{{distro}} ホストで実行",
@@ -24201,23 +24201,23 @@
         "alreadyAdded": "{{distro}} はすでにホストです。",
         "distroStopped": "一覧の読み取り後に {{distro}} が停止しました。「起動して追加」を選択して起動してください。",
         "distroUnverifiable": "WSL から {{distro}} が実行中かどうかの応答がありませんでした。一覧を更新するか、ダイアログから追加してください（必要に応じて起動します）。",
-        "wsl1": "{{distro}} は Orca がサポートを終了した WSL 1 を使用しています。Windows のターミナルで次のコマンドを実行し、WSL 2 に変換してください: {{command}}",
+        "wsl1": "{{distro}} は Pelago がサポートを終了した WSL 1 を使用しています。Windows のターミナルで次のコマンドを実行し、WSL 2 に変換してください: {{command}}",
         "notRegistered": "{{distro}} はインストール済みの WSL ディストリビューションではありません。Windows のターミナルで {{command}} を実行してインストール済みのものを確認するか、再インストールしてからやり直してください。",
-        "sshManaged": "{{distro}} ではすでに「{{server}}」の Orca サーバーが実行されており、このコンピューターは SSH 経由で接続しています。先にそのサーバーを削除してください。WSL ホストへの移行はまだサポートされていません。"
+        "sshManaged": "{{distro}} ではすでに「{{server}}」の Pelago サーバーが実行されており、このコンピューターは SSH 経由で接続しています。先にそのサーバーを削除してください。WSL ホストへの移行はまだサポートされていません。"
       },
       "statusDetails": {
         "runningListUnavailable": "Windows からディストリビューションの実行状態が報告されませんでした。",
-        "guestUnanswered": "ディストリビューションは実行中ですが、Orca の確認に応答しませんでした。",
-        "orcadUnanswered": "ディストリビューション内の Orca サーバーが応答しませんでした。",
-        "restartGaveUp_other": "{{count}} 回試行しましたが、{{distro}} 内の Orca サーバーを再起動できませんでした",
+        "guestUnanswered": "ディストリビューションは実行中ですが、Pelago の確認に応答しませんでした。",
+        "orcadUnanswered": "ディストリビューション内の Pelago サーバーが応答しませんでした。",
+        "restartGaveUp_other": "{{count}} 回試行しましたが、{{distro}} 内の Pelago サーバーを再起動できませんでした",
         "serviceUnconfirmed": "WSL サービスからディストリビューションが実行中かどうかの確認が得られませんでした。",
-        "peerCheckFailed": "Orca は WSL ホストに、このコンピューター上の別の Orca がまだ使用しているかを問い合わせられませんでした: {{detail}}",
-        "removalUnrecorded": "Orca は、今回の削除後も実行中のものを記録できませんでした: {{detail}}",
+        "peerCheckFailed": "Pelago は WSL ホストに、このコンピューター上の別の Pelago がまだ使用しているかを問い合わせられませんでした: {{detail}}",
+        "removalUnrecorded": "Pelago は、今回の削除後も実行中のものを記録できませんでした: {{detail}}",
         "serverIdentityReset": "このデスクトップとペアリングしたサーバーではなく、リセットまたは再インストールされたサーバーが実行されています。ペアリングするには、ホストを追加し直してください。",
         "runsAsOtherUser": "{{user}} として実行されます。{{defaultUser}} を使用するには、ホストを削除してから追加し直してください。",
-        "installLockWait_other": "このディストリビューションで別の Orca のインストールが終わるのを待っています。終わらない場合、約 {{count}} 分後に Orca が引き継ぎます。",
-        "installLockWaitGivesUp_other": "このディストリビューションで別の Orca のインストールが終わるのを待っています。終わらない場合、約 {{count}} 分後に Orca は待機をやめます。",
-        "installLockWaitHolderGone": "このディストリビューションの別の Orca のインストールが停止しました。数秒後に Orca が引き継ぎます。"
+        "installLockWait_other": "このディストリビューションで別の Pelago のインストールが終わるのを待っています。終わらない場合、約 {{count}} 分後に Pelago が引き継ぎます。",
+        "installLockWaitGivesUp_other": "このディストリビューションで別の Pelago のインストールが終わるのを待っています。終わらない場合、約 {{count}} 分後に Pelago は待機をやめます。",
+        "installLockWaitHolderGone": "このディストリビューションの別の Pelago のインストールが停止しました。数秒後に Pelago が引き継ぎます。"
       }
     },
     "agentSummary": {
@@ -25014,9 +25014,9 @@
       "openCodeDatabaseUnreadable": "{{name}} 内の {{label}} の履歴を読み取れませんでした: {{detail}}",
       "openCodeWslDatabaseUnsupported": "WSL 内の {{label}} セッションを Windows から検索することはまだできません。",
       "openCodeWriteAheadLogUnreadable": "{{name}} 内の {{label}} の履歴を読み取れませんでした。このファイルシステムでは先行書き込みログを読み取り専用で開けません。ログを書き出すには {{label}} を正常に終了してください。",
-      "wslTranscriptFsSlow": "ファイルシステムへのアクセスに時間がかかりすぎているため、WSL のセッション記録ファイルを一時的に利用できません。少し待ってから再試行するか、問題が続く場合は Orca を再起動してください。",
-      "wslTranscriptFsCapacity": "ファイルシステムへのリクエストがすでに多数待機しているため、WSL のセッション記録を一時的に検出できません。少し待ってから再試行するか、問題が続く場合は Orca を再起動してください。",
-      "wslTranscriptFsProcessFailed": "ファイルシステムの補助プロセスで障害が発生したため、WSL のセッション記録ファイルを一時的に利用できません（{{detail}}）。少し待ってから再試行するか、問題が続く場合は Orca を再起動してください。",
+      "wslTranscriptFsSlow": "ファイルシステムへのアクセスに時間がかかりすぎているため、WSL のセッション記録ファイルを一時的に利用できません。少し待ってから再試行するか、問題が続く場合は Pelago を再起動してください。",
+      "wslTranscriptFsCapacity": "ファイルシステムへのリクエストがすでに多数待機しているため、WSL のセッション記録を一時的に検出できません。少し待ってから再試行するか、問題が続く場合は Pelago を再起動してください。",
+      "wslTranscriptFsProcessFailed": "ファイルシステムの補助プロセスで障害が発生したため、WSL のセッション記録ファイルを一時的に利用できません（{{detail}}）。少し待ってから再試行するか、問題が続く場合は Pelago を再起動してください。",
       "wslDistroNotRunning": "WSL ディストリビューション「{{distro}}」が実行されていないため、WSL のセッション記録ファイルを利用できません。起動するには、そのディストリビューションでターミナルを開いてください。",
       "wslDistroUnverifiable": "「{{distro}}」が実行中かどうか WSL から応答がなかったため、WSL のセッション記録ファイルを利用できません。少し待ってから再試行してください。",
       "wslSessionsFromLastScan": "WSL を確認できませんでした。セッションは前回のスキャン時のものです。",
@@ -25101,7 +25101,7 @@
   "accounts": {
     "wslAccountNotApplied": {
       "title": "{{distro}} ではアカウントの選択が適用されていません",
-      "description": "WSL 内の Orca が更新されるまで、そこの Agent はディストリビューションの既定の Claude と Codex アカウントを使用します。"
+      "description": "WSL 内の Pelago が更新されるまで、そこの Agent はディストリビューションの既定の Claude と Codex アカウントを使用します。"
     },
     "managedData": {
       "description": "Orca ホストのターミナルでこのコマンドを実行してアカウントを追加します。選択はそのホストでの新規 Agent 起動に適用されます。直接 SSH 接続とWindows上の WSL は独自の認証情報を使用します。",
@@ -26493,12 +26493,12 @@
   },
   "wslDriveProject": {
     "label": "Git",
-    "converted": "このプロジェクトでは、Orca は Windows 上で Git を実行します。ターミナルと Agent は引き続き {{distro}} で実行されます。",
+    "converted": "このプロジェクトでは、Pelago は Windows 上で Git を実行します。ターミナルと Agent は引き続き {{distro}} で実行されます。",
     "checkFailed": "このプロジェクトを確認できませんでした。",
     "convertFailed": "Git を切り替えられませんでした。",
     "description": "このプロジェクトは Windows ドライブ上にあります。ここでは WSL の Git は遅く、Windows で行われた変更を見落とします。代わりに Git for Windows を使用してください。ターミナルと Agent は {{distro}} のままです。",
     "useWindowsGit": "Git for Windows を使用",
-    "review": "このプロジェクトについて Orca 内で変わるものはありません。タブ、ターミナル、チャット、ワークスペースはそのまま残り、実行中のターミナルも動作し続けます。",
+    "review": "このプロジェクトについて Pelago 内で変わるものはありません。タブ、ターミナル、チャット、ワークスペースはそのまま残り、実行中のターミナルも動作し続けます。",
     "lineEndings": "このリポジトリで core.autocrlf も設定して、WSL ターミナルの git ですべてのファイルが変更ありと表示されないようにします。",
     "cancel": "キャンセル",
     "confirm": "Git for Windows を使用",
@@ -26513,24 +26513,24 @@
   },
   "wslDriveUnc": {
     "label": "場所",
-    "description": "Orca はこのプロジェクトを WSL 経由で開いています。代わりに {{drivePath}} で開いてください。Git が Windows 上で実行されるため、ここではずっと高速になります。ターミナルと Agent は {{distro}} のままです。",
+    "description": "Pelago はこのプロジェクトを WSL 経由で開いています。代わりに {{drivePath}} で開いてください。Git が Windows 上で実行されるため、ここではずっと高速になります。ターミナルと Agent は {{distro}} のままです。",
     "convert": "{{drivePath}} で開く",
-    "review": "Orca はこのプロジェクトのターミナルを一時停止してから再起動し、{{drivePath}} でプロジェクトを開き直します。タブ、履歴を含むターミナル、チャット、設定は引き継がれ、一時停止したターミナルは中断したところから再開します。",
+    "review": "Pelago はこのプロジェクトのターミナルを一時停止してから再起動し、{{drivePath}} でプロジェクトを開き直します。タブ、履歴を含むターミナル、チャット、設定は引き継がれ、一時停止したターミナルは中断したところから再開します。",
     "cancel": "キャンセル",
     "confirm": "再起動して変換",
     "failed": "このプロジェクトを変換できませんでした。",
-    "restarting": "このプロジェクトを変換するために Orca を再起動しています…",
+    "restarting": "このプロジェクトを変換するために Pelago を再起動しています…",
     "terminalsBusy": "このプロジェクトの一部のターミナルが使用中です。処理が終わるのを待つか、ターミナルを閉じてから、もう一度お試しください。",
     "pauseFailed": "このプロジェクトのターミナルを一時停止できなかったため、何も変更されていません。",
     "blocker": {
-      "pending": "Orca はすでにプロジェクトを変換中です。変換は Orca の再起動時に完了します。",
+      "pending": "Pelago はすでにプロジェクトを変換中です。変換は Pelago の再起動時に完了します。",
       "state": "このプロジェクトについて、安全に変換できない保存済みの状態が見つかったため、何も変更されていません。",
-      "duplicate": "{{drivePath}} はすでに Orca のプロジェクトです。",
+      "duplicate": "{{drivePath}} はすでに Pelago のプロジェクトです。",
       "mixed": "このプロジェクトの一部のフォルダーが、Windows ドライブ上ではなく WSL 内にあります。",
-      "overlap": "このプロジェクトは、Orca が変換できないプロジェクトとフォルダーを共有しているため、変換すると両者が分断されます。",
+      "overlap": "このプロジェクトは、Pelago が変換できないプロジェクトとフォルダーを共有しているため、変換すると両者が分断されます。",
       "notDriveMount": "このディストリビューションでは、そのフォルダーは {{drivePath}} ではありません。その Windows ドライブからマウントされていません。",
       "notConvertible": "このプロジェクトは、このコンピュータの Windows ドライブ上にありません。",
-      "differingState": "Orca はこのフォルダーについて、WSL パスと {{drivePath}} の両方で異なる情報を保存しているため、何も変更されていません。",
+      "differingState": "Pelago はこのフォルダーについて、WSL パスと {{drivePath}} の両方で異なる情報を保存しているため、何も変更されていません。",
       "projectSplit": "このプロジェクトには変換対象外のリポジトリも含まれているため、何も変更されていません。"
     }
   },
@@ -26630,16 +26630,16 @@
     "remoteServerPairingErrors": {
       "invalidPairingCode": "ペアリングコードが無効です。orca://pair?... 形式の URL または生のペアリングデータが必要です。",
       "selfPairingCode": "このペアリングコードは、この Orca 自身のものです。もう一方のコンピューターでコードを生成してください。",
-      "managedDeployment": "Orca が SSH ホスト上でこのサーバーを実行しているため、ここではペアリングを置き換えたり解除したりできません。廃止するには `orca environment stop --environment <name> --yes` を実行するか、設定 > SSH ホスト上の Orca を使用してください。ホストが存在しない場合は `orca environment forget --environment <name> --yes` を実行してください。",
-      "wslHostDeployment": "Orca が WSL ディストリビューション内でこのサーバーを実行しているため、ここではペアリングを置き換えたり解除したりできません。Orca で WSL ホストを削除するか、ディストリビューションに接続せずに削除するには `orca environment forget --environment <name> --yes` を実行してください。",
-      "sshAccessChangePending": "このサーバーの SSH アクセスの変更が完了しませんでした。ペアリングの置き換えやサーバーの削除を行う前に、設定 > リモート Orca サーバー > ペアリング済みサーバーの SSH アクセスで再試行するかキャンセルしてください。",
-      "sshAccessLinked": "設定 > リモート Orca サーバー > ペアリング済みサーバーの SSH アクセスでこのサーバーの SSH アクセスのリンクを解除してから、ペアリングを置き換えるかサーバーを削除してください。",
+      "managedDeployment": "Pelago が SSH ホスト上でこのサーバーを実行しているため、ここではペアリングを置き換えたり解除したりできません。廃止するには `orca environment stop --environment <name> --yes` を実行するか、設定 > SSH ホスト上の Pelago を使用してください。ホストが存在しない場合は `orca environment forget --environment <name> --yes` を実行してください。",
+      "wslHostDeployment": "Pelago が WSL ディストリビューション内でこのサーバーを実行しているため、ここではペアリングを置き換えたり解除したりできません。Pelago で WSL ホストを削除するか、ディストリビューションに接続せずに削除するには `orca environment forget --environment <name> --yes` を実行してください。",
+      "sshAccessChangePending": "このサーバーの SSH アクセスの変更が完了しませんでした。ペアリングの置き換えやサーバーの削除を行う前に、設定 > リモート Pelago サーバー > ペアリング済みサーバーの SSH アクセスで再試行するかキャンセルしてください。",
+      "sshAccessLinked": "設定 > リモート Pelago サーバー > ペアリング済みサーバーの SSH アクセスでこのサーバーの SSH アクセスのリンクを解除してから、ペアリングを置き換えるかサーバーを削除してください。",
       "alreadyPairedCloudWorkspace": "このサーバーはすでに「{{name}}」としてペアリングされています。クラウドワークスペースに属しており、ワークスペースの再開時に再びペアリングされます。",
       "alreadyPairedCloudIdentity": "このサーバーはすでに「{{name}}」としてペアリングされています。クラウドワークスペースのサーバーがそのサーバーの識別情報を再利用しているため、保存されませんでした。",
-      "alreadyPairedWslHost": "このサーバーはすでに「{{name}}」としてペアリングされています。Orca が WSL ホストとして管理しているため、ここではペアリングを置き換えられません。",
-      "alreadyPairedManagedDeployment": "このサーバーはすでに「{{name}}」としてペアリングされています。Orca が SSH ホスト上でこのサーバーを実行しているため、ここではペアリングを置き換えたり解除したりできません。廃止するには `orca environment stop --environment <name> --yes` を実行するか、設定 > SSH ホスト上の Orca を使用してください。ホストが存在しない場合は `orca environment forget --environment <name> --yes` を実行してください。",
-      "alreadyPairedSshAccessChangePending": "このサーバーはすでに「{{name}}」としてペアリングされています。このサーバーの SSH アクセスの変更が完了しませんでした。ペアリングの置き換えやサーバーの削除を行う前に、設定 > リモート Orca サーバー > ペアリング済みサーバーの SSH アクセスで再試行するかキャンセルしてください。",
-      "alreadyPairedSshAccessLinked": "このサーバーはすでに「{{name}}」としてペアリングされています。設定 > リモート Orca サーバー > ペアリング済みサーバーの SSH アクセスでこのサーバーの SSH アクセスのリンクを解除してから、ペアリングを置き換えるかサーバーを削除してください。",
+      "alreadyPairedWslHost": "このサーバーはすでに「{{name}}」としてペアリングされています。Pelago が WSL ホストとして管理しているため、ここではペアリングを置き換えられません。",
+      "alreadyPairedManagedDeployment": "このサーバーはすでに「{{name}}」としてペアリングされています。Pelago が SSH ホスト上でこのサーバーを実行しているため、ここではペアリングを置き換えたり解除したりできません。廃止するには `orca environment stop --environment <name> --yes` を実行するか、設定 > SSH ホスト上の Pelago を使用してください。ホストが存在しない場合は `orca environment forget --environment <name> --yes` を実行してください。",
+      "alreadyPairedSshAccessChangePending": "このサーバーはすでに「{{name}}」としてペアリングされています。このサーバーの SSH アクセスの変更が完了しませんでした。ペアリングの置き換えやサーバーの削除を行う前に、設定 > リモート Pelago サーバー > ペアリング済みサーバーの SSH アクセスで再試行するかキャンセルしてください。",
+      "alreadyPairedSshAccessLinked": "このサーバーはすでに「{{name}}」としてペアリングされています。設定 > リモート Pelago サーバー > ペアリング済みサーバーの SSH アクセスでこのサーバーの SSH アクセスのリンクを解除してから、ペアリングを置き換えるかサーバーを削除してください。",
       "alreadyPairedAddAgain": "このサーバーはすでに「{{name}}」としてペアリングされています。接続情報を更新するには、設定 > リモート Orca サーバーで再度追加してください。",
       "alreadyPairedUnreadable": "このサーバーはすでに「{{name}}」としてペアリングされていますが、このバージョンの Orca では保存済みの設定を読み取れません。",
       "nameTaken": "「{{name}}」という名前のサーバーはすでに存在します。",
@@ -26877,7 +26877,7 @@
       "moveOne": "1 件のプロジェクトを移動",
       "moveMany": "{{n}} 件のプロジェクトを移動",
       "heldByHost": "すでに {{distro}} ホスト上にあります。",
-      "changed": "以前に移動した後、古いバージョンの Orca によってここで変更されました。再び移動されることはありません。",
+      "changed": "以前に移動した後、古いバージョンの Pelago によってここで変更されました。再び移動されることはありません。",
       "chatsStay": "既存のチャットはこのコンピューターに残ります。このプロジェクトの新しいチャットは WSL ホストで開始されます。",
       "browserLoginsConflict": "ホストのブラウザープロファイルがすでに使用中のため、ブラウザーのサインイン状態は引き継がれません。移動後、ホストのブラウザータブで再度サインインしてください。",
       "browserLoginsNotCarried": "ブラウザーのサインイン状態はこのホストに引き継がれません。移動後、そのブラウザータブで再度サインインしてください。",
@@ -26886,8 +26886,8 @@
     "cancel": "キャンセル",
     "progress": {
       "bytes": "{{sent}} / {{total}}",
-      "tooLate": "ホストがすでに切り替え中のため、キャンセルできません。完了するまで Orca を開いたままにしてください。",
-      "switching": "切り替えはキャンセルできません。完了するまで Orca を開いたままにしてください。",
+      "tooLate": "ホストがすでに切り替え中のため、キャンセルできません。完了するまで Pelago を開いたままにしてください。",
+      "switching": "切り替えはキャンセルできません。完了するまで Pelago を開いたままにしてください。",
       "readOnly": "移動中、これらのプロジェクトは読み取り専用です。切り替えが始まるまではキャンセルできます。",
       "cancelUntilSwitch": "切り替えが始まるまではキャンセルできます。",
       "closeKeepsGoing": "このダイアログを閉じても移動は止まりません。移動が終わると再び開きます。",
@@ -26900,21 +26900,21 @@
       "waitingTitle": "{{distro}} ホストを待っています",
       "earlierMoveTitle": "以前の移動が先に完了しました",
       "refusedTitle": "プロジェクトは移動されませんでした",
-      "reloadCheckpointRefused": "Orca は未保存のファイルをバックアップできなかったため、ウィンドウを再読み込みしませんでした。このダイアログを閉じ、それらのファイルを保存するか閉じてから、表示されたままの通知で「今すぐ再読み込み」を使用してください。",
+      "reloadCheckpointRefused": "Pelago は未保存のファイルをバックアップできなかったため、ウィンドウを再読み込みしませんでした。このダイアログを閉じ、それらのファイルを保存するか閉じてから、表示されたままの通知で「今すぐ再読み込み」を使用してください。",
       "reloadVetoed": "ウィンドウの再読み込みが妨げられました。このダイアログを閉じ、作業を保存してから、表示されたままの通知で「今すぐ再読み込み」を使用してください。",
       "reloadFailed": "ウィンドウを再読み込みできませんでした。もう一度お試しください。",
-      "moved": "このウィンドウを再読み込みすると、プロジェクトが {{distro}} ホストの下に表示されます。Orca は再読み込みの前に未保存のファイルをバックアップします。",
-      "automationsPendingOne": "1 件のオートメーションがホスト上で一時的にオフになっています。Orca はホストに再びオンにするよう要求し続けます。",
-      "automationsPendingMany": "{{n}} 件のオートメーションがホスト上で一時的にオフになっています。Orca はホストに再びオンにするよう要求し続けます。",
+      "moved": "このウィンドウを再読み込みすると、プロジェクトが {{distro}} ホストの下に表示されます。Pelago は再読み込みの前に未保存のファイルをバックアップします。",
+      "automationsPendingOne": "1 件のオートメーションがホスト上で一時的にオフになっています。Pelago はホストに再びオンにするよう要求し続けます。",
+      "automationsPendingMany": "{{n}} 件のオートメーションがホスト上で一時的にオフになっています。Pelago はホストに再びオンにするよう要求し続けます。",
       "undoHint": "気が変わった場合は、再読み込み後、サイドバーにこれらのプロジェクトが「{{distro}} ホストに移動済み」と表示されます。そこで「このコンピューターで再び使用」を選ぶと、移動前の状態に戻せます。",
       "reset": "移動は停止し、すべて元に戻されました。プロジェクトは以前と同じようにこのコンピューターで動作します。一時停止したターミナルは、開くと再び開始されます。",
       "resetReason": "停止した理由: {{detail}}",
-      "waiting": "移動は {{distro}} ホストに届いた可能性がありますが、ホストが応答しません。応答するまで、これらのプロジェクトはここで読み取り専用のままです。設定でホストに接続してから、このダイアログを再び開いて移動を開始してください。Orca は先にこの移動を完了するか取り消します。",
+      "waiting": "移動は {{distro}} ホストに届いた可能性がありますが、ホストが応答しません。応答するまで、これらのプロジェクトはここで読み取り専用のままです。設定でホストに接続してから、このダイアログを再び開いて移動を開始してください。Pelago は先にこの移動を完了するか取り消します。",
       "reloading": "再読み込みしています…",
       "reload": "今すぐ再読み込み",
       "close": "閉じる",
       "review": "プロジェクトに戻る",
-      "browserLoginsHostUnknown": "Orca がホストのブラウザープロファイルを特定できなかったため、ブラウザーのログイン情報はコピーされませんでした。ホストのブラウザータブで再度サインインしてください。",
+      "browserLoginsHostUnknown": "Pelago がホストのブラウザープロファイルを特定できなかったため、ブラウザーのログイン情報はコピーされませんでした。ホストのブラウザータブで再度サインインしてください。",
       "browserLoginsConflict": "ホストのブラウザープロファイルがすでに使用中のため、ブラウザーのログイン情報はコピーされませんでした。ホストのブラウザータブで再度サインインしてください。",
       "browserLoginsNotCopied": "ブラウザーのログイン情報はホストにコピーされませんでした。ホストのブラウザータブで再度サインインしてください。",
       "droppedForMappedDrives": "ドライブ文字が {{distro}} を指さなくなったため、移動しませんでした: {{names}}。ドライブを確認してから、もう一度移動してください。"
@@ -26925,32 +26925,32 @@
       "move": "プロジェクトを移動"
     },
     "unfinished": {
-      "one": "{{distro}} ホストに移動した 1 件のオートメーションがまだオフです。Orca はホストに再びオンにするよう要求し続けます。",
-      "many": "{{distro}} ホストに移動した {{n}} 件のオートメーションがまだオフです。Orca はホストに再びオンにするよう要求し続けます。"
+      "one": "{{distro}} ホストに移動した 1 件のオートメーションがまだオフです。Pelago はホストに再びオンにするよう要求し続けます。",
+      "many": "{{distro}} ホストに移動した {{n}} 件のオートメーションがまだオフです。Pelago はホストに再びオンにするよう要求し続けます。"
     },
     "refusal": {
-      "previewFailed": "Orca はこれらのプロジェクトを確認できませんでした。もう一度お試しください。",
-      "startFailed": "Orca は移動の状況を把握できなくなりました。このダイアログを再び開いて、現在の状況を確認してください。",
+      "previewFailed": "Pelago はこれらのプロジェクトを確認できませんでした。もう一度お試しください。",
+      "startFailed": "Pelago は移動の状況を把握できなくなりました。このダイアログを再び開いて、現在の状況を確認してください。",
       "unavailable": "このウィンドウでは、プロジェクトを WSL ホストへ移動できません。",
       "alreadyRunning": "{{distro}} への移動がすでに実行中です。完了するのを待ってから、もう一度お試しください。",
       "undoRunning": "プロジェクトを {{distro}} から戻しています。完了してからもう一度お試しください。",
-      "alreadyInFlightPreview": "{{distro}} の移動がまだ完了処理中です。この移動を開始すると、Orca は可能な範囲で先にその移動を完了するか取り消します。",
+      "alreadyInFlightPreview": "{{distro}} の移動がまだ完了処理中です。この移動を開始すると、Pelago は可能な範囲で先にその移動を完了するか取り消します。",
       "alreadyInFlight": "{{distro}} の移動がまだ完了処理中のため、この移動は開始されませんでした。{{distro}} ホストを接続したままにして、後でもう一度お試しください。",
       "nothingNew": "これらのプロジェクトはすでに {{distro}} ホスト上にあります。",
       "destinationChanged": "{{distro}} から以前に移動したプロジェクトは、別の WSL ホストに移動しています。さらに移動するには、そのホストに接続してください。",
       "hostUnavailable": "{{distro}} ホストが接続されていません。設定で接続してから、もう一度お試しください。",
-      "hostUpdateRequired": "{{distro}} ホストでは古いバージョンの Orca が実行されています。設定で更新してから、もう一度お試しください。",
-      "hostLaunchUnproven": "{{distro}} の Orca サーバーはこのバージョンの Orca で動作していますが、これらのプロジェクトを受け入れられないため、更新しても解決しません。SSH ホストなど、WSL ホスト以外から起動された可能性があります。設定で {{distro}} ホストを削除してから、もう一度追加してください。",
-      "hostNotWslLaunched": "{{distro}} の Orca サーバーは WSL ホストとして起動されていないため（通常はこのディストリビューション用の SSH ホストが起動しています）、これらのプロジェクトを受け入れられません。更新しても解決しません。設定の {{distro}} ホストで「WSL ホストとして再起動」を選んでから、もう一度お試しください。",
+      "hostUpdateRequired": "{{distro}} ホストでは古いバージョンの Pelago が実行されています。設定で更新してから、もう一度お試しください。",
+      "hostLaunchUnproven": "{{distro}} の Pelago サーバーはこのバージョンの Pelago で動作していますが、これらのプロジェクトを受け入れられないため、更新しても解決しません。SSH ホストなど、WSL ホスト以外から起動された可能性があります。設定で {{distro}} ホストを削除してから、もう一度追加してください。",
+      "hostNotWslLaunched": "{{distro}} の Pelago サーバーは WSL ホストとして起動されていないため（通常はこのディストリビューション用の SSH ホストが起動しています）、これらのプロジェクトを受け入れられません。更新しても解決しません。設定の {{distro}} ホストで「WSL ホストとして再起動」を選んでから、もう一度お試しください。",
       "terminalsBlocked": "これらのプロジェクト内の一部のターミナル、Agent、またはオートメーションが使用中です。何も移動されませんでした。",
       "exportIncomplete": "これらのプロジェクトの一部の保存済み状態はまだ移動できないため、何も移動されませんでした:",
       "exportIncompletePreview": "これらのプロジェクトの一部の保存済み状態はまだ移動できません:",
       "tooLarge": "これらのプロジェクトは保存済み状態が多すぎて、一度に移動できません。一度に移動するプロジェクトを減らしてください。",
-      "pauseFailed": "Orca はこれらのプロジェクトのターミナルを一時停止できなかったため、何も移動されませんでした。一時停止したターミナルは、開くと再び開始されます。もう一度お試しください。",
+      "pauseFailed": "Pelago はこれらのプロジェクトのターミナルを一時停止できなかったため、何も移動されませんでした。一時停止したターミナルは、開くと再び開始されます。もう一度お試しください。",
       "scopeChanged": "移動の準備中にプロジェクトが変更されたため、何も移動されませんでした。プロジェクトを確認して、もう一度お試しください。",
       "cancelled": "移動をキャンセルしました。何も移動されませんでした。",
-      "finishedEarlierMove": "Orca は先に {{distro}} への以前の移動を完了しました。ウィンドウを再読み込みしてから、この移動をもう一度開始してください。",
-      "mappedDriveUnverifiable": "一部のプロジェクトが保存されているドライブ文字を Orca が確認できませんでした。ドライブが接続されていることを確認してから、もう一度お試しください。",
+      "finishedEarlierMove": "Pelago は先に {{distro}} への以前の移動を完了しました。ウィンドウを再読み込みしてから、この移動をもう一度開始してください。",
+      "mappedDriveUnverifiable": "一部のプロジェクトが保存されているドライブ文字を Pelago が確認できませんでした。ドライブが接続されていることを確認してから、もう一度お試しください。",
       "nothingMovable": "これらのプロジェクトはいずれも、まだ {{distro}} ホストへ移動できません。それぞれに理由が表示されています。"
     },
     "step": {
@@ -26968,8 +26968,8 @@
       "processRunningMany": "{{n}} 個のターミナルでプログラムが実行中です",
       "agentNotResumableOne": "移動後に再開できない Agent があります",
       "agentNotResumableMany": "移動後に再開できない Agent が {{n}} 個あります",
-      "unverifiableOne": "Orca は現在ターミナルを確認できません",
-      "unverifiableMany": "Orca は現在 {{n}} 個のターミナルを確認できません",
+      "unverifiableOne": "Pelago は現在ターミナルを確認できません",
+      "unverifiableMany": "Pelago は現在 {{n}} 個のターミナルを確認できません",
       "automationRunningOne": "オートメーションの実行が進行中です",
       "automationRunningMany": "{{n}} 件のオートメーションの実行が進行中です",
       "dispatchRunningOne": "Agent のタスクが進行中です",
@@ -26992,8 +26992,8 @@
       "other": "移動できません。",
       "windowsGitWorktrees": "Git for Windows が一部のワークツリー（削除済みのものを含む）を記録しており、WSL ホスト上の Git はその記録を使用できません。それらのワークツリーを削除するか、WSL から git worktree repair を実行してから移動してください。",
       "windowsGitDir": "Git フォルダーが Windows のパスでリンクされているため（Git for Windows が設定したワークツリーまたは別の Git フォルダー）、WSL ホスト上の Git はそれをたどれません。",
-      "gitUnreadable": "Orca は確認に必要な Git の詳細を時間内に読み取れなかったため、このコンピュータに残します。しばらくしてからもう一度確認してください。",
-      "mappedDriveUnverifiable": "Orca は現在、ドライブ文字の参照先を確認できませんでした。ドライブが接続されていることを確認してから、もう一度確認してください。"
+      "gitUnreadable": "Pelago は確認に必要な Git の詳細を時間内に読み取れなかったため、このコンピュータに残します。しばらくしてからもう一度確認してください。",
+      "mappedDriveUnverifiable": "Pelago は現在、ドライブ文字の参照先を確認できませんでした。ドライブが接続されていることを確認してから、もう一度確認してください。"
     },
     "reloadToast": {
       "title": "再読み込みして移動を完了"
@@ -27006,7 +27006,7 @@
       "deferred": "{{distro}} ホストへの移動を完了しようとしています。一部のターミナルがまだ使用中です。",
       "stuck": "{{distro}} ホストへの以前の移動がまだ完了していません。",
       "declined": "これらのプロジェクトをこのコンピューターに戻したため、移動は一時停止しています。",
-      "stateLost": "{{distro}} に対する以前の選択内容が失われたため、Orca がこれらのプロジェクトを自動的に移動することはありません。",
+      "stateLost": "{{distro}} に対する以前の選択内容が失われたため、Pelago がこれらのプロジェクトを自動的に移動することはありません。",
       "doneToast": "プロジェクトを {{distro}} ホストに移動しました",
       "terminalGone": "そのターミナルはこのウィンドウで開かれていません。再確認して更新してください。",
       "blocker": "{{title}}。{{hint}}",
@@ -27017,7 +27017,7 @@
         "hostUpdate": "先にホストを更新する必要があります",
         "attemptsExhausted": "何度か試しても完了しませんでした"
       },
-      "finishPending": "{{distro}} ホストへの以前の移動はホスト側で完了しています。Orca は再起動時、または「再確認」ですぐに、ここでの処理を完了します。"
+      "finishPending": "{{distro}} ホストへの以前の移動はホスト側で完了しています。Pelago は再起動時、または「再確認」ですぐに、ここでの処理を完了します。"
     }
   },
   "automations": {
@@ -27025,8 +27025,8 @@
       "noDispatchHost": "オートメーションを起動できる Orca ウィンドウがありませんでした。",
       "unevaluableSchedule": "Orca はこのオートメーションを評価できず、今回の実行をスキップしました。",
       "noRunnableHost": "このオートメーションには実行するホストがありません。",
-      "wslMoveInProgress": "このオートメーションのプロジェクトを WSL ホストへ移動中のため、Orca は今回の実行をスキップしました。移動が完了すると実行が再開されます。",
-      "wslMoveOwnedByHost": "このオートメーションのプロジェクトは現在 WSL ホスト上で動作しており、オートメーションもそこで実行されます。Orca はこのローカルコピーを実行しなくなりました。",
+      "wslMoveInProgress": "このオートメーションのプロジェクトを WSL ホストへ移動中のため、Pelago は今回の実行をスキップしました。移動が完了すると実行が再開されます。",
+      "wslMoveOwnedByHost": "このオートメーションのプロジェクトは現在 WSL ホスト上で動作しており、オートメーションもそこで実行されます。Pelago はこのローカルコピーを実行しなくなりました。",
       "managedHostServer": "{{host}} への移行が必要",
       "missedGraceWindow": "Orca が次に確認した時点で、この実行は実行漏れの猶予時間を過ぎていました。",
       "targetMissing": "オートメーションのホストは登録されていないため、このオートメーションを実行する場所がありません。",
@@ -27520,8 +27520,8 @@
     }
   },
   "wslDistroHold": {
-    "terminalStopped": "WSL ディストリビューション {{distro}} が停止しているため、Orca はこのターミナルを起動しませんでした。ディストリビューションを起動してから、もう一度お試しください。",
-    "terminalUnverifiable": "WSL ディストリビューション {{distro}} が実行中か確認できなかったため、Orca はこのターミナルを起動しませんでした。ディストリビューションを起動してから、もう一度お試しください。"
+    "terminalStopped": "WSL ディストリビューション {{distro}} が停止しているため、Pelago はこのターミナルを起動しませんでした。ディストリビューションを起動してから、もう一度お試しください。",
+    "terminalUnverifiable": "WSL ディストリビューション {{distro}} が実行中か確認できなかったため、Pelago はこのターミナルを起動しませんでした。ディストリビューションを起動してから、もう一度お試しください。"
   },
   "plugins": {
     "blockedByTeam": "チームによってブロックされています。",
@@ -27575,10 +27575,10 @@
   },
   "remoteHostBrowserControl": {
     "title": "{{host}} がブラウザのタブを操作しています",
-    "description": "この SSH ホストの Agent は、ホストのワークスペース内の Orca ブラウザのタブを開いて操作できます。操作中のタブにはホスト名が表示されます。この設定は 設定 > SSH で変更できます。",
+    "description": "この SSH ホストの Agent は、ホストのワークスペース内の Pelago ブラウザのタブを開いて操作できます。操作中のタブにはホスト名が表示されます。この設定は 設定 > SSH で変更できます。",
     "stop": "停止",
     "disallow": "許可しない",
-    "stopped": "Orca を再起動するまで、{{host}} はブラウザのタブを操作しません。",
+    "stopped": "Pelago を再起動するまで、{{host}} はブラウザのタブを操作しません。",
     "disallowed": "{{host}} はブラウザのタブを操作できなくなりました。設定 > SSH で再度オンにできます。",
     "failed": "{{host}} を停止できませんでした。設定 > SSH でブラウザの操作をオフにしてください。"
   },
@@ -28274,7 +28274,7 @@
       "wslSetup": {
         "waiting": "{{distro}} を待っています…",
         "starting": "{{distro}} を起動中",
-        "installing": "Orca のサーバーを ~/.orca-remote にインストール中",
+        "installing": "Pelago のサーバーを ~/.orca-remote にインストール中",
         "connecting": "接続中",
         "findingAgents": "{{distro}} で Agent を探しています",
         "installingHint": "初回は Linux 用の Node ランタイムもダウンロードします。",
@@ -28285,7 +28285,7 @@
         "title": "{{distro}} をホストとしてセットアップ中",
         "subtitle": "初回は 1 分ほどかかります。Windows のファイルや他のディストリビューションには影響しません。",
         "cancel": "キャンセル",
-        "failedGeneric": "ディストリビューションで Orca のサーバーが起動しませんでした。停止した原因は詳細に表示されます。"
+        "failedGeneric": "ディストリビューションで Pelago のサーバーが起動しませんでした。停止した原因は詳細に表示されます。"
       },
       "wslNoAgent": {
         "field": "{{distro}} に Agent がありません",

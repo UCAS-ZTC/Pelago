@@ -44,6 +44,7 @@ import {
   PLUGIN_SYNTAX_EDITOR_OPTIONS,
   applyModelLanguage
 } from '@/lib/monaco-languages/plugin-syntax-editor-options'
+import { defineBuiltInPelagoMonacoThemes } from '@/lib/editor/appearance/code-editor-theme'
 import { useMonacoTheme } from '@/lib/editor/appearance/use-monaco-theme'
 import { cn } from '@/lib/class-names'
 import { wholeFileDiffTintClass } from './whole-file-diff-tint'
@@ -139,11 +140,7 @@ export default function DiffViewer({
       body: string
     }): Promise<boolean> => {
       if (onAddLineComment) {
-        return onAddLineComment({
-          lineNumber,
-          startLine,
-          body
-        })
+        return onAddLineComment({ lineNumber, startLine, body })
       }
       if (!worktreeId) {
         return false
@@ -160,9 +157,7 @@ export default function DiffViewer({
           })
         : null)
       if (!result) {
-        toast.error(
-          translate('auto.components.editor.diffCommentSaveFailed', 'Failed to save comment')
-        )
+        toast.error(translate('auto.components.editor.diffCommentSaveFailed', 'Failed to save comment'))
       }
       return Boolean(result)
     },
@@ -384,15 +379,7 @@ export default function DiffViewer({
       find: monacoFindOptions,
       unicodeHighlight: buildEditorUnicodeHighlightOptions(language)
     }),
-    [
-      language,
-      editable,
-      sideBySide,
-      diffTypography,
-      diffWordWrap,
-      diffShowWhitespace,
-      diffCollapseUnchangedRegions
-    ]
+    [language, editable, sideBySide, diffTypography, diffWordWrap, diffShowWhitespace, diffCollapseUnchangedRegions]
   )
 
   return (
@@ -424,6 +411,8 @@ export default function DiffViewer({
             original={originalContent}
             modified={modifiedContent}
             theme={monacoTheme}
+            loading={<div className="h-full w-full bg-[var(--editor-surface)]" />}
+            beforeMount={defineBuiltInPelagoMonacoThemes}
             onMount={handleMount}
             // Tab-owned models preserve modified undo across Changes-mode HEAD rotations.
             originalModelPath={currentDiffModelPaths.originalModelPath}

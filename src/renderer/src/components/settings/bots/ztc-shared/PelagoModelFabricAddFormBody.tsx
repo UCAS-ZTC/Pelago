@@ -87,7 +87,7 @@ export function PelagoModelFabricAddFormBody({
   const probeSeqRef = useRef(0)
   const mountedRef = useRef(true)
   const createdIdRef = useRef<string | null>(null)
-  const savedKeysCountRef = useRef(0)
+  const [savedKeysCount, setSavedKeysCount] = useState(0)
 
   const preset = getModelFabricPreset(presetId)
   const isDirty =
@@ -114,10 +114,7 @@ export function PelagoModelFabricAddFormBody({
   }, [onDirtyChange, onSavingChange])
 
   const norm = baseUrl.trim() ? normalizeProviderBaseUrl(baseUrl, protocol) : null
-  const remainingKeyCap = Math.max(
-    0,
-    MODEL_FABRIC_MAX_KEYS_PER_PROVIDER - savedKeysCountRef.current
-  )
+  const remainingKeyCap = Math.max(0, MODEL_FABRIC_MAX_KEYS_PER_PROVIDER - savedKeysCount)
   const parsedBatch = useMemo(
     () => parseBatchApiKeys(apiKey, remainingKeyCap),
     [apiKey, remainingKeyCap]
@@ -195,7 +192,7 @@ export function PelagoModelFabricAddFormBody({
     probeSeqRef.current += 1
     presetIdRef.current = next.id
     createdIdRef.current = null
-    savedKeysCountRef.current = 0
+    setSavedKeysCount(0)
     setDetecting(false)
     setPresetId(next.id)
     setLabel(modelFabricPresetLabel(t, next))
@@ -268,7 +265,7 @@ export function PelagoModelFabricAddFormBody({
         if (!result.ok) {
           if (result.partialProvider) {
             createdIdRef.current = result.partialProvider.id
-            savedKeysCountRef.current = result.partialProvider.keys.length
+            setSavedKeysCount(result.partialProvider.keys.length)
             onPartialSave(result.partialProvider)
           }
           if (result.remainingKeys) {
@@ -278,7 +275,7 @@ export function PelagoModelFabricAddFormBody({
           return
         }
         createdIdRef.current = result.provider.id
-        savedKeysCountRef.current = result.provider.keys.length
+        setSavedKeysCount(result.provider.keys.length)
         setApiKey('')
         setMultiKeyMode(false)
         onDirtyChange(false)

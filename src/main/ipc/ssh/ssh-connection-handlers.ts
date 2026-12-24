@@ -24,9 +24,15 @@ export function registerSshConnectionHandlers(handle: RegisterSshRequest): void 
     getState: (targetId: string) => getPublicSshState(targetId)
   })
 
-  handle('ssh:connect', async (args: { targetId: string; automatic?: boolean }) => {
-    return connectTarget(args.targetId, { automatic: args.automatic === true })
-  })
+  handle(
+    'ssh:connect',
+    async (args: { targetId: string; automatic?: boolean; plainFallback?: boolean }) => {
+      return connectTarget(args.targetId, {
+        automatic: args.automatic === true,
+        plainFallback: args.plainFallback === true
+      })
+    }
+  )
 
   handle('ssh:disconnect', async (args: { targetId: string }) => {
     await disconnectSshHostForUser(args.targetId)

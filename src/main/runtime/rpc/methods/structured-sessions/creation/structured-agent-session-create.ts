@@ -1,13 +1,11 @@
 import { computeAgentSessionPayloadFingerprint } from '../../../../../../shared/agent-session/lifecycle/operations/agent-session-mutation-envelope'
+import type { AgentSessionWorkspaceTarget } from '../../../../../../shared/agent-session/lifecycle/agent-session-record'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../../../shared/execution-host/execution-host'
 import type { StructuredSessionSurface } from '../../../../agent-session/lifecycle/structured-agent-session-close'
-import { structuredAgentSessionTabId } from '../../../../../../shared/agent-session/view/structured-agent-session-projection'
 // Resolve the host launch identity, then commit an at-rest create or the compatible acquired path.
 
 import { assertAgentPromptRequestActive } from '../../../../terminal/input/agent-prompt-signals'
-import {
-  refuse,
-  AgentSessionRefusalError
-} from '../../../../../../shared/agent-session/failures/agent-session-wire-refusals'
+import { AgentSessionRefusalError } from '../../../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import type {
   AgentSessionAttachResult,
   AgentSessionMutationEnvelope,
@@ -33,10 +31,7 @@ import {
 } from '../../../../../native-chat/conversation-adoption/structured-agent-cli-source'
 import type { StructuredAgentId } from '../../../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import { resolveUncommittedStructuredCreate } from './structured-agent-session-precommit-refusal'
-import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../../../shared/workspace-layout/layout-owner-switch'
-import { structuredAgentSessionClosedBeforeCreate } from './structured-agent-session-close-before-create'
 import type { ChatTabPlacement } from '../../../../session-tabs/chat/agent-session-tab-layout'
-import { isNativeLocalLocation } from '../../../../../../shared/execution-host/execution-host'
 import type { ModelFabricSelectionRef } from '../../../../../../shared/model-fabric/model-fabric-identifiers'
 
 export type PreparedStructuredAgentSessionCreate = {
@@ -53,8 +48,12 @@ export type PreparedStructuredAgentSessionCreate = {
 export { structuredAgentSessionCreateIntentFingerprint } from './structured-agent-session-create-intent'
 import {
   assertValidStructuredCreateIntentArgs,
+  buildAtRestPublishTab,
+  publishCreatedAgentSessionTab,
   resolveCreatePickedOptions,
-  structuredAgentSessionCreateIntentFingerprint
+  resolveWorkspaceTargetCreateIntent,
+  structuredAgentSessionCreateIntentFingerprint,
+  validatePersonaBotCreateBinding
 } from './structured-agent-session-create-intent'
 
 /** Run throwing pre-commit work inside resolveUncommittedStructuredCreate so clients receive a no-effects refusal. */
@@ -74,6 +73,7 @@ export async function prepareStructuredAgentSessionCreateForWorktree(args: {
   options?: Readonly<Record<string, string>>
   modelFabric?: ModelFabricSelectionRef | null
   personaBotId?: string
+  workspaceTarget?: AgentSessionWorkspaceTarget
   /** Optional host-validated launch directory override (e.g. non-Git folder snapshot sandbox). */
   hostLaunchDirectoryOverride?: string
   /** Use the caller-reserved tab id at publication; absent, derive the legacy id. Keep it outside launch fingerprints. */
@@ -96,15 +96,23 @@ export async function prepareStructuredAgentSessionCreateForWorktree(args: {
       : undefined)
   // Adoption replay may need the record loaded from disk before source discovery can be skipped.
   let host = args.resumeFrom || args.forkFrom ? await args.ensureHost() : null
-  const resolved = await args.runtime.resolveStructuredAgentSessionCreateIntent({
-    envelope: args.envelope,
-    worktree: args.worktree,
-    agent: args.agent,
-    callerKey: args.caller.callerKey,
-    structuredAgentCliSourceEvidence,
-    ...(args.resumeFrom ? { resumeFrom: args.resumeFrom } : {}),
-    ...(args.forkFrom ? { forkFrom: args.forkFrom } : {})
-  })
+  const resolved =
+    args.agent === 'pelago-direct' && args.workspaceTarget && !args.resumeFrom && !args.forkFrom
+      ? await resolveWorkspaceTargetCreateIntent({
+          runtime: args.runtime,
+          envelope: args.envelope,
+          worktree: args.worktree,
+          workspaceTarget: args.workspaceTarget
+        })
+      : await args.runtime.resolveStructuredAgentSessionCreateIntent({
+          envelope: args.envelope,
+          worktree: args.worktree,
+          agent: args.agent,
+          callerKey: args.caller.callerKey,
+          structuredAgentCliSourceEvidence,
+          ...(args.resumeFrom ? { resumeFrom: args.resumeFrom } : {}),
+          ...(args.forkFrom ? { forkFrom: args.forkFrom } : {})
+        })
   const attachFingerprint = computeAgentSessionPayloadFingerprint({
     method: 'agentSession.attach',
     sessionId: args.envelope.sessionId,
@@ -135,48 +143,16 @@ export async function prepareStructuredAgentSessionCreateForWorktree(args: {
     throw new AgentSessionRefusalError(refusal)
   }
   if (args.personaBotId !== undefined) {
-    if (!isNativeLocalLocation(resolved.location)) {
-      throw new AgentSessionRefusalError(
-        refuse(
-          'agent_session_operation_invalid',
-          { reason: 'requestMalformed' },
-          'Company employee persona binding is only supported on native local workspaces.'
-        )
-      )
-    }
-    if (host.deps.isBotHome?.(resolved.location.workspaceId)) {
-      throw new AgentSessionRefusalError(
-        refuse(
-          'agent_session_operation_invalid',
-          { reason: 'requestMalformed' },
-          'Cannot bind a separate employee persona onto a bot home workspace.'
-        )
-      )
-    }
-    const isExactReplay =
-      priorOperation?.outcome.status === 'succeeded' &&
-      priorOperation.fingerprint === hostFingerprint
-    if (!isExactReplay) {
-      const targetBot = args.runtime.bots?.list?.().find((b) => b.id === args.personaBotId)
-      if (!targetBot) {
-        throw new AgentSessionRefusalError(
-          refuse(
-            'agent_session_operation_invalid',
-            { reason: 'requestMalformed' },
-            `Company employee not found: ${args.personaBotId}.`
-          )
-        )
-      }
-      if (targetBot.paused) {
-        throw new AgentSessionRefusalError(
-          refuse(
-            'agent_session_operation_invalid',
-            { reason: 'requestMalformed' },
-            `Company employee "${targetBot.name}" is paused.`
-          )
-        )
-      }
-    }
+    validatePersonaBotCreateBinding({
+      runtime: args.runtime,
+      host,
+      agent: args.agent,
+      personaBotId: args.personaBotId,
+      location: resolved.location,
+      workspaceTarget: args.workspaceTarget,
+      priorOperation,
+      hostFingerprint
+    })
   }
   const { agent: _agent, provider: _provider, hostLaunchDirectory: resolvedLaunchDir, ...resolvedAttach } = resolved
   const hostLaunchDirectory = args.hostLaunchDirectoryOverride ?? resolvedLaunchDir
@@ -187,6 +163,10 @@ export async function prepareStructuredAgentSessionCreateForWorktree(args: {
     modelFabric: args.modelFabric,
     resolvedOptions: resolved.options
   })
+  const isRemoteOrWslBridgeTarget =
+    Boolean(args.workspaceTarget) &&
+    (args.workspaceTarget!.executionHostId !== LOCAL_EXECUTION_HOST_ID ||
+      Boolean(args.workspaceTarget!.wslDistro))
   return {
     host,
     ...(hostLaunchDirectory ? { hostLaunchDirectory } : {}),
@@ -195,6 +175,7 @@ export async function prepareStructuredAgentSessionCreateForWorktree(args: {
       ...(picked ? { options: picked } : {}),
       ...(args.modelFabric !== undefined ? { modelFabric: args.modelFabric } : {}),
       ...(args.personaBotId ? { personaBotId: args.personaBotId } : {}),
+      ...(args.workspaceTarget ? { workspaceTarget: args.workspaceTarget } : {}),
       ...(args.tabId ? { surfaceTabId: args.tabId } : {}),
       provider: resolved.provider,
       agent: resolved.agent,
@@ -210,7 +191,9 @@ export async function prepareStructuredAgentSessionCreateForWorktree(args: {
           }
         }
       : {}),
-    tab: { workspaceId: resolved.location.workspaceId, agent: resolved.agent }
+    tab: isRemoteOrWslBridgeTarget
+      ? null
+      : { workspaceId: resolved.location.workspaceId, agent: resolved.agent }
   }
 }
 
@@ -242,29 +225,15 @@ export async function commitStructuredAgentSessionCreate(args: {
         : {}),
       ...(tab
         ? {
-            // A chat closed while it was being made gets no tab to show before main closes it.
-            publishTab: () => {
-              const sessionId = prepared.attachParams.envelope.sessionId
-              const tableId =
-                prepared.attachParams.surfaceTabId ?? structuredAgentSessionTabId(sessionId)
-              args.capture?.({ tableId, presentation: { raw: null, saved: [] } })
-              if (
-                ORCA_LAYOUT_OWNER_IS_MAIN &&
-                structuredAgentSessionClosedBeforeCreate(sessionId)
-              ) {
-                return Promise.resolve()
-              }
-              return args.runtime.publishStructuredAgentSessionTab({
-                workspaceId: tab.workspaceId,
-                sessionId,
-                agent: tab.agent,
-                activate: args.activate,
-                ...tabPlace,
-                ...(prepared.attachParams.surfaceTabId
-                  ? { tabId: prepared.attachParams.surfaceTabId }
-                  : {})
-              })
-            }
+            publishTab: buildAtRestPublishTab({
+              runtime: args.runtime,
+              tab,
+              sessionId: prepared.attachParams.envelope.sessionId,
+              surfaceTabId: prepared.attachParams.surfaceTabId,
+              activate: args.activate,
+              tabPlace,
+              capture: args.capture
+            })
           }
         : {})
     })
@@ -276,45 +245,16 @@ export async function commitStructuredAgentSessionCreate(args: {
   if (!result.ok || !prepared.tab) {
     return result
   }
-  const surfaceTabId =
-    result.value.tabId ??
-    prepared.attachParams.surfaceTabId ??
-    structuredAgentSessionTabId(result.value.sessionId)
-  args.capture?.({ tableId: surfaceTabId, presentation: { raw: null, saved: [] } })
-  // A chat closed while it was being made gets no tab to show before main closes it.
-  if (
-    ORCA_LAYOUT_OWNER_IS_MAIN &&
-    structuredAgentSessionClosedBeforeCreate(result.value.sessionId)
-  ) {
-    return result
-  }
-  try {
-    await args.runtime.publishStructuredAgentSessionTab({
-      workspaceId: prepared.tab.workspaceId,
-      sessionId: result.value.sessionId,
-      agent: prepared.tab.agent,
-      activate: args.activate,
-      ...tabPlace,
-      ...(surfaceTabId ? { tabId: surfaceTabId } : {})
-    })
-  } catch (error) {
-    prepared.host.deps.logger.warn('publishing the tab of a created chat failed', {
-      scope: 'create-tab-publication',
-      sessionId: result.value.sessionId,
-      error
-    })
-    return {
-      ok: false,
-      refusal: refuse(
-        'agent_session_operation_unknown',
-        { reason: 'tabUnconfirmed' },
-        'The chat may have been created, but its tab could not be confirmed.'
-      )
-    }
-  }
-  // Read after publishing, which is what gives the chat its tab.
-  const tabId = prepared.host.getSessionTabId?.(result.value.sessionId)
-  return tabId ? { ...result, value: { ...result.value, tabId } } : result
+  return publishCreatedAgentSessionTab({
+    runtime: args.runtime,
+    host: prepared.host,
+    tab: prepared.tab,
+    activate: args.activate,
+    tabPlace,
+    capture: args.capture,
+    attachedSurfaceTabId: prepared.attachParams.surfaceTabId,
+    result
+  })
 }
 
 export async function createStructuredAgentSessionForWorktree(args: {

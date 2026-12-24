@@ -284,7 +284,7 @@ export default function TabGroupPanel({
             />
           )}
 
-        {isVisible && showsSplitLanding ? (
+        {isVisible && showsSplitLanding && !ideDedicatedEditorActive ? (
           <SplitPaneLanding
             worktreeId={worktreeId}
             groupId={groupId}

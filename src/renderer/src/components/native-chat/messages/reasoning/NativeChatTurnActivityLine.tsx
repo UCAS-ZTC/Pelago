@@ -53,7 +53,10 @@ export function NativeChatTurnActivityLine({
       ? resolved.text
       : resolved.source === 'waiting'
         ? t('components.native-chat.status.waitingFor', 'Waiting for {{agent}}…', {
-            agent: resolved.agentName
+            agent:
+              resolved.agentName === 'Pelago Direct'
+                ? t('pelago.ide.directAgentLabel', 'Pelago Direct')
+                : resolved.agentName
           })
         : statusLabel(resolved.key, t)
   const { reasoning } = line

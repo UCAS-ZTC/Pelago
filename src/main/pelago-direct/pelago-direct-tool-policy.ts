@@ -32,7 +32,7 @@ import { PELAGO_DIRECT_WEB_TOOLS } from './pelago-direct-web-tool-defs'
 import { isPelagoControlledBrowserMutatingTool, PELAGO_DIRECT_BROWSER_TOOLS } from './pelago-direct-browser-tool-defs'
 import { isHostControlledBrowserAvailable } from './pelago-direct-browser-port'
 import { classifyBrowserDirectToolPolicy } from './pelago-direct-browser-policy'
-import { PELAGO_DIRECT_VAULT_TOOLS } from './pelago-direct-vault-tool-defs'
+import { PELAGO_DIRECT_VAULT_TOOLS, isPelagoDirectVaultToolName } from './pelago-direct-vault-tool-defs'
 import { classifyWebAndVaultDirectToolPolicy } from './pelago-direct-vault-governance'
 
 export {
@@ -77,10 +77,12 @@ export function toolsForDirectMode(
   const webTools = webAccessEnabled ? PELAGO_DIRECT_WEB_TOOLS : []
   const browserTools = webAccessEnabled && controlledBrowserEnabled ? PELAGO_DIRECT_BROWSER_TOOLS : []
   const vaultTools = vaultProxyEnabled ? PELAGO_DIRECT_VAULT_TOOLS : []
-  if (interactionMode === 'plan') {
-    const base = PELAGO_DIRECT_TOOLS.filter((t) => READ_ONLY_TOOLS.has(t.name) || t.name === 'ask_user_question')
+  if (interactionMode === 'plan' || interactionMode === 'ask') {
+    const base = PELAGO_DIRECT_TOOLS.filter(
+      (t) => READ_ONLY_TOOLS.has(t.name) || (interactionMode === 'plan' && t.name === 'ask_user_question')
+    )
     const roCollab = collabTools.filter((t) => isReadOnlyDirectCollabToolName(t.name))
-    const roVault = vaultTools.filter((t) => t.name === 'vault_list_credentials')
+    const roVault = interactionMode === 'plan' ? vaultTools.filter((t) => t.name === 'vault_list_credentials') : []
     const roBrowser = browserTools.filter((t) => !isPelagoControlledBrowserMutatingTool(t.name))
     return [...base, ...webTools, ...roBrowser, ...roVault, ...roCollab]
   }
@@ -106,7 +108,14 @@ function serializeMcpArgs(args: Record<string, unknown>): string {
   }
 }
 
-/** Evaluates read-only mode, plan mode, canonical permission mode & session `allow_always` keys. */
+function readOnlyInteractionRefusal(mode: 'plan' | 'ask', subject: string): DirectToolPolicyVerdict {
+  return {
+    decision: 'deny',
+    reason: mode === 'ask' ? `Read-only Ask mode: ${subject} is disabled.` : `${subject} is disabled in Plan mode (read-only planning).`
+  }
+}
+
+/** Evaluates read-only mode, plan/ask mode, canonical permission mode & session `allow_always` keys. */
 export function classifyDirectToolPolicy(
   toolName: string,
   args: Record<string, unknown>,
@@ -132,108 +141,67 @@ export function classifyDirectToolPolicy(
   const mcpMeta = ctx.mcpToolMeta?.get(toolName)
   if (mcpMeta) {
     if (ctx.actsForOwner === false) {
-      return {
-        decision: 'deny',
-        reason: `MCP tool "${mcpMeta.serverName}/${mcpMeta.displayToolName}" is blocked on external/untrusted triggers (requires verified owner provenance).`
-      }
+      return { decision: 'deny', reason: `MCP tool "${mcpMeta.serverName}/${mcpMeta.displayToolName}" is blocked on external/untrusted triggers (requires verified owner provenance).` }
     }
-    if (ctx.readOnlyMode === 'reply-only') {
-      return { decision: 'deny', reason: REPLY_ONLY_REFUSAL }
+    if (ctx.readOnlyMode === 'reply-only') { return { decision: 'deny', reason: REPLY_ONLY_REFUSAL } }
+    if (ctx.readOnlyMode === 'look-around') { return { decision: 'deny', reason: LOOK_AROUND_REFUSAL } }
+    if (ctx.interactionMode === 'plan' || ctx.interactionMode === 'ask') {
+      return readOnlyInteractionRefusal(ctx.interactionMode, `MCP tool "${mcpMeta.serverName}/${mcpMeta.displayToolName}"`)
     }
-    if (ctx.readOnlyMode === 'look-around') {
-      return { decision: 'deny', reason: LOOK_AROUND_REFUSAL }
-    }
-    if (ctx.interactionMode === 'plan') {
-      return {
-        decision: 'deny',
-        reason: `MCP tool "${mcpMeta.serverName}/${mcpMeta.displayToolName}" is disabled in Plan mode.`
-      }
-    }
-    if (ctx.permissionMode === 'full-access') {
-      return { decision: 'allow' }
-    }
+    if (ctx.permissionMode === 'full-access') { return { decision: 'allow' } }
     const serializedArgs = serializeMcpArgs(args)
     // Pin server digest so editing a server's URL/command invalidates prior approvals; pin destructive tools to exact args.
     const approvalKey = mcpMeta.destructiveHint
-      ? JSON.stringify([
-          'mcp',
-          mcpMeta.serverDigest,
-          mcpMeta.serverName,
-          mcpMeta.rawToolName,
-          serializedArgs
-        ])
+      ? JSON.stringify(['mcp', mcpMeta.serverDigest, mcpMeta.serverName, mcpMeta.rawToolName, serializedArgs])
       : JSON.stringify(['mcp', mcpMeta.serverDigest, mcpMeta.serverName, mcpMeta.rawToolName])
-    if (ctx.alwaysAllowed.has(approvalKey)) {
-      return { decision: 'allow' }
-    }
+    if (ctx.alwaysAllowed.has(approvalKey)) { return { decision: 'allow' } }
     const safeServer = sanitizeMcpSingleLineLabel(mcpMeta.serverName, 64) || 'mcp'
-    return {
-      decision: 'ask',
-      approvalKey,
-      title: `MCP: ${safeServer} / ${mcpMeta.displayToolName}`,
-      // Returned unsliced so `dispatchDirectToolCall` scrubs vault/regex secrets BEFORE truncating.
-      detail: serializedArgs
-    }
+    // Returned unsliced so `dispatchDirectToolCall` scrubs vault/regex secrets BEFORE truncating.
+    return { decision: 'ask', approvalKey, title: `MCP: ${safeServer} / ${mcpMeta.displayToolName}`, detail: serializedArgs }
   }
   if (isPelagoDirectCollabToolName(toolName)) {
-    if (ctx.readOnlyMode === 'reply-only') {
-      return { decision: 'deny', reason: REPLY_ONLY_REFUSAL }
-    }
-    if (ctx.readOnlyMode === 'look-around') {
-      return { decision: 'deny', reason: LOOK_AROUND_REFUSAL }
-    }
+    if (ctx.readOnlyMode === 'reply-only') { return { decision: 'deny', reason: REPLY_ONLY_REFUSAL } }
+    if (ctx.readOnlyMode === 'look-around') { return { decision: 'deny', reason: LOOK_AROUND_REFUSAL } }
     const canUseInSession =
       ctx.isBotSession === true ||
-      (ctx.hasBoundPersona === true &&
-        (isPelagoDirectDevAndArtifactToolName(toolName) ||
-          toolName === 'a2a_list_peers' ||
-          toolName === 'a2a_delegate'))
+      (ctx.hasBoundPersona === true && (isPelagoDirectDevAndArtifactToolName(toolName) || toolName === 'a2a_list_peers' || toolName === 'a2a_delegate'))
     if (!ctx.hasCollabServices || !canUseInSession || ctx.actsForOwner !== true) {
-      return {
-        decision: 'deny',
-        reason: `Native collaboration tool "${toolName}" requires an owner-acting company employee home session.`
-      }
+      return { decision: 'deny', reason: `Native collaboration tool "${toolName}" requires an owner-acting company employee home session.` }
     }
-    if (ctx.interactionMode === 'plan' && !isReadOnlyDirectCollabToolName(toolName)) {
-      return {
-        decision: 'deny',
-        reason: `Tool "${toolName}" is disabled in Plan mode (read-only planning).`
-      }
+    if ((ctx.interactionMode === 'plan' || ctx.interactionMode === 'ask') && !isReadOnlyDirectCollabToolName(toolName)) {
+      return readOnlyInteractionRefusal(ctx.interactionMode, `Tool "${toolName}"`)
     }
     // Native collaboration tools are server-governed (RBAC + Mode A/B/C proposals); never stall on Ask-mode shell prompts.
     return { decision: 'allow' }
   }
-  if (!isPelagoDirectToolName(toolName)) {
-    return { decision: 'deny', reason: `Unknown tool "${toolName}".` }
-  }
-  if (ctx.readOnlyMode === 'reply-only') {
-    return { decision: 'deny', reason: REPLY_ONLY_REFUSAL }
-  }
+  if (!isPelagoDirectToolName(toolName)) { return { decision: 'deny', reason: `Unknown tool "${toolName}".` } }
+  if (ctx.readOnlyMode === 'reply-only') { return { decision: 'deny', reason: REPLY_ONLY_REFUSAL } }
   if (ctx.readOnlyMode === 'look-around') {
-    if (STRICT_READ_ONLY_TOOLS.has(toolName)) {
-      return { decision: 'allow' }
-    }
+    if (STRICT_READ_ONLY_TOOLS.has(toolName)) { return { decision: 'allow' } }
     if (toolName === 'run_shell') {
       const cmd = readStr(args, 'command')
-      if (!cmd) {
-        return { decision: 'deny', reason: 'Shell command cannot be empty.' }
-      }
+      if (!cmd) { return { decision: 'deny', reason: 'Shell command cannot be empty.' } }
       for (const shell of codexCommandShells(ctx.platform)) {
         const refusal = lookAroundCommandRefusal(cmd, shell)
-        if (refusal !== null) {
-          return { decision: 'deny', reason: `${LOOK_AROUND_REFUSAL} (${refusal})` }
-        }
+        if (refusal !== null) { return { decision: 'deny', reason: `${LOOK_AROUND_REFUSAL} (${refusal})` } }
       }
       return { decision: 'allow' }
     }
     return { decision: 'deny', reason: LOOK_AROUND_REFUSAL }
   }
+  if (ctx.interactionMode === 'ask' && isPelagoDirectVaultToolName(toolName)) { return readOnlyInteractionRefusal('ask', `Tool "${toolName}"`) }
   const webOrVaultVerdict = classifyWebAndVaultDirectToolPolicy(toolName, args, ctx)
   if (webOrVaultVerdict) { return webOrVaultVerdict }
+  if (ctx.interactionMode === 'ask' && isPelagoControlledBrowserMutatingTool(toolName)) { return readOnlyInteractionRefusal('ask', `Tool "${toolName}"`) }
   const browserVerdict = classifyBrowserDirectToolPolicy(toolName, args, ctx)
   if (browserVerdict) { return browserVerdict }
-  if (READ_ONLY_TOOLS.has(toolName) || toolName === 'ask_user_question') { return { decision: 'allow' } }
-  if (ctx.interactionMode === 'plan') { return { decision: 'deny', reason: `Tool "${toolName}" is disabled in Plan mode (read-only planning).` } }
+  if (READ_ONLY_TOOLS.has(toolName)) { return { decision: 'allow' } }
+  if (toolName === 'ask_user_question') {
+    return ctx.interactionMode === 'ask' ? readOnlyInteractionRefusal('ask', 'Tool "ask_user_question"') : { decision: 'allow' }
+  }
+  if (ctx.interactionMode === 'plan' || ctx.interactionMode === 'ask') {
+    return readOnlyInteractionRefusal(ctx.interactionMode, `Tool "${toolName}"`)
+  }
   if (toolName === 'run_shell' && !readStr(args, 'command')) { return { decision: 'deny', reason: 'Shell command cannot be empty.' } }
   if (ctx.permissionMode === 'full-access') { return { decision: 'allow' } }
   if (ctx.permissionMode === 'accept-edits' && EDIT_TOOLS.has(toolName)) { return { decision: 'allow' } }

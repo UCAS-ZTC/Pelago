@@ -116,7 +116,7 @@ describe('pelago-ide-agent-readiness', () => {
     ).toEqual(['pelago-direct', 'cursor'])
   })
 
-  it('excludes pelago-direct on remote SSH/runtime hosts and local WSL worktrees', () => {
+  it('enables pelago-direct on remote SSH/runtime hosts and local WSL 2 worktrees via local Model Routing Center BYOK', () => {
     expect(
       resolvePelagoIdeAvailableAgents({
         detectedAgents: ['pelago-direct', 'codex', 'claude'],
@@ -125,7 +125,7 @@ describe('pelago-ide-agent-readiness', () => {
         pelagoDirectReady: true,
         fabricLoading: false
       })
-    ).toEqual(['codex', 'claude'])
+    ).toEqual(['pelago-direct', 'codex', 'claude'])
 
     expect(
       resolvePelagoIdeAvailableAgents({
@@ -135,18 +135,18 @@ describe('pelago-ide-agent-readiness', () => {
         pelagoDirectReady: true,
         fabricLoading: false
       })
-    ).toEqual([])
+    ).toEqual(['pelago-direct'])
 
     expect(
       resolvePelagoIdeAvailableAgents({
         detectedAgents: ['claude', 'codex'],
         hostId: LOCAL_EXECUTION_HOST_ID,
         isWslWorktree: true,
-        pelagoDirectReady: true,
+        pelagoDirectReady: false,
         fabricLoading: false,
         pelagoEnabledExternalAgents: []
       })
-    ).toEqual([])
+    ).toEqual(['pelago-direct'])
 
     expect(
       resolvePelagoIdeAvailableAgents({
@@ -155,7 +155,27 @@ describe('pelago-ide-agent-readiness', () => {
         pelagoDirectReady: true,
         fabricLoading: false
       })
-    ).toEqual(['opencode'])
+    ).toEqual(['pelago-direct', 'opencode'])
+
+    expect(
+      resolvePelagoIdeAvailableAgents({
+        detectedAgents: ['opencode'],
+        hostId: 'ssh:remote-dev',
+        pelagoDirectReady: false,
+        fabricLoading: false,
+        pelagoEnabledExternalAgents: ['opencode']
+      })
+    ).toEqual(['opencode', 'pelago-direct'])
+
+    expect(
+      resolvePelagoIdeAvailableAgents({
+        detectedAgents: [],
+        hostId: 'runtime:wsl-ubuntu',
+        pelagoDirectReady: true,
+        fabricLoading: false,
+        pelagoEnabledExternalAgents: []
+      })
+    ).toEqual(['pelago-direct'])
   })
 
   it('respects explicitly disabled pelago-direct even when no external agents are enabled', () => {

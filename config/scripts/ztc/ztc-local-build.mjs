@@ -17,6 +17,7 @@ import {
   writeFileSync
 } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { ORCAD_TEMPLATE_TARGETS } from '../../../src/shared/node-runtime/node-runtime-pin.ts'
 
 export const DEFAULT_LOCAL_BUILD_RETENTION = 2
 const LOCAL_BUILDS_DIR_NAME = '.ztc-local-builds'
@@ -98,11 +99,61 @@ function listLocalBuilds(rootDir) {
 function runStep(command, args, env) {
   const result = spawnSync(command, args, {
     stdio: 'inherit',
-    shell: process.platform === 'win32',
+    shell: process.platform === 'win32' && command === 'corepack',
     env
   })
   if (result.status !== 0) {
     process.exit(result.status ?? 1)
+  }
+}
+
+export function resolveLocalOrcadTemplateTargets(repoRoot, env = process.env) {
+  const explicit = env.ORCAD_LOCAL_BUILD_TARGETS?.split(',')
+    .map((target) => target.trim())
+    .filter(Boolean)
+  if (explicit && explicit.length > 0) {
+    const unknown = explicit.filter((target) => !ORCAD_TEMPLATE_TARGETS.includes(target))
+    if (unknown.length > 0) {
+      throw new Error(
+        `[Pelago Local Build] Unsupported ORCAD_LOCAL_BUILD_TARGETS: ${unknown.join(', ')}`
+      )
+    }
+    const unique = [...new Set(explicit)]
+    return {
+      targets: unique,
+      isFullMatrix: ORCAD_TEMPLATE_TARGETS.every((target) => unique.includes(target))
+    }
+  }
+
+  const hostTarget =
+    env.ORCA_WINDOWS_ARM64_BUILD === '1'
+      ? 'win32-arm64'
+      : process.arch === 'arm64'
+        ? 'win32-arm64'
+        : 'win32-x64'
+  const targets = new Set([hostTarget])
+
+  const prebuildManifestPath = join(repoRoot, 'out', 'orcad-prebuilds', 'manifest.json')
+  if (existsSync(prebuildManifestPath)) {
+    try {
+      const manifest = JSON.parse(readFileSync(prebuildManifestPath, 'utf8'))
+      for (const slot of Object.keys(manifest?.slots ?? {})) {
+        if (
+          ORCAD_TEMPLATE_TARGETS.includes(slot) &&
+          existsSync(join(repoRoot, 'out', 'orcad-prebuilds', slot))
+        ) {
+          targets.add(slot)
+        }
+      }
+    } catch {
+      // Ignore unreadable prebuild manifest and fall back to the host target.
+    }
+  }
+
+  const list = [...targets]
+  return {
+    targets: list,
+    isFullMatrix: ORCAD_TEMPLATE_TARGETS.every((target) => targets.has(target))
   }
 }
 
@@ -111,7 +162,7 @@ function buildAndArchiveLocal(repoRoot, rootDir) {
   const stamp = formatStamp()
   const buildVersion =
     process.env.ZTC_BUILD_VERSION?.trim() || `${pkg.version}-local.${stamp.replace('-', '')}`
-  const env = {
+  const baseEnv = {
     ...process.env,
     ORCA_BACKGROUND_LAUNCH: '1',
     ZTC_ORCA_RELEASE: '1',
@@ -119,7 +170,29 @@ function buildAndArchiveLocal(repoRoot, rootDir) {
   }
 
   console.log(`[Pelago Local Build] Building unredacted local test installer (${buildVersion})…`)
-  runStep('corepack', ['pnpm', 'run', 'build:release'], env)
+  runStep('corepack', ['pnpm', 'run', 'build:release'], baseEnv)
+
+  const { targets, isFullMatrix } = resolveLocalOrcadTemplateTargets(repoRoot, baseEnv)
+  const env = {
+    ...baseEnv,
+    ...(isFullMatrix
+      ? { ORCA_REQUIRE_ORCAD_TEMPLATE: '1' }
+      : { ORCAD_ALLOW_PARTIAL_ORCAD_TEMPLATE: '1' })
+  }
+  console.log(
+    `[Pelago Local Build] Building orcad-template (${isFullMatrix ? 'full matrix' : `partial: ${targets.join(', ')}`})…`
+  )
+  runStep(
+    process.execPath,
+    [
+      '--disable-warning=MODULE_TYPELESS_PACKAGE_JSON',
+      'config/scripts/orcad-distribution/template/build-orcad-template.mjs',
+      '--targets',
+      targets.join(',')
+    ],
+    env
+  )
+
   const ebArgs = [
     'pnpm',
     'exec',
@@ -134,6 +207,22 @@ function buildAndArchiveLocal(repoRoot, rootDir) {
   runStep('corepack', ebArgs, env)
 
   const distDir = resolve(repoRoot, 'dist')
+  const unpackedDirName = env.ORCA_WINDOWS_ARM64_BUILD === '1' ? 'win-arm64-unpacked' : 'win-unpacked'
+  const unpackedResourcesDir = join(distDir, unpackedDirName, 'resources')
+  const packagedManifest = join(unpackedResourcesDir, 'orcad-template', 'orcad-template.json')
+  if (!existsSync(packagedManifest)) {
+    console.error(`[Pelago Local Build] Expected packaged orcad-template missing: ${packagedManifest}`)
+    process.exit(1)
+  }
+  runStep(
+    process.execPath,
+    [
+      '--disable-warning=MODULE_TYPELESS_PACKAGE_JSON',
+      'config/scripts/orcad-distribution/template/verify-packaged-orcad-template.cjs',
+      unpackedResourcesDir
+    ],
+    env
+  )
   const installerName = resolveExpectedInstallerName(buildVersion, env)
   const expectedExe = join(distDir, installerName)
   if (!existsSync(expectedExe)) {

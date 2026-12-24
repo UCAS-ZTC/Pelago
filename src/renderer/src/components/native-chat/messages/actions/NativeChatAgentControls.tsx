@@ -27,7 +27,11 @@ function MessageAttributionChip({
   attribution: NativeChatMessageAttribution
 }): React.JSX.Element | null {
   const t = useTranslate()
-  const providerLabel = attribution.provider ? structuredAgentLabel(attribution.provider) : null
+  const providerLabel = attribution.provider
+    ? attribution.provider === 'pelago-direct'
+      ? t('pelago.ide.directAgentLabel', 'Pelago Direct')
+      : structuredAgentLabel(attribution.provider)
+    : null
   const compactModel = attribution.model ? formatCompactModelLabel(attribution.model) : null
   const modelDuplicatesProvider =
     Boolean(compactModel) &&

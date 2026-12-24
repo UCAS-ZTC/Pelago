@@ -14,6 +14,7 @@ import type { KeybindingOverrides } from '../../shared/keybindings/types'
 import { installCompanionWindowZoom, zoomCompanionWindow } from './companion-window-zoom'
 import { sharedPreloadWindowArguments } from './shared-preload-window-arguments'
 import { isMacAppPasteInput } from './editing/mac-app-paste-input'
+import { resolveInitialWindowBackgroundColor } from './presentation/window-material-options'
 
 const MIN_WIDTH = 480
 const MIN_HEIGHT = 360
@@ -124,7 +125,10 @@ export function createOrFocusDashboardPopout(
     title: translateMain('native.dialog.dashboardTitle', 'Pelago Agent Dashboard'),
     show: false,
     autoHideMenuBar: true,
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#171320' : '#f2f1f8',
+    backgroundColor: resolveInitialWindowBackgroundColor(
+      nativeSettings?.getSettings().theme,
+      nativeTheme.shouldUseDarkColors
+    ),
     // Use native movable/closable chrome on every platform; the popout renders no custom titlebar.
     webPreferences: {
       preload: desktopPreloadPath(),

@@ -250,7 +250,7 @@ export type AgentSessionStatusSummary = {
   fastMode?: string
   serviceTier?: string
   /** Saved next-turn intent; moves clients' option stamps without a turn or model change. */
-  interactionMode?: 'default' | 'plan'
+  interactionMode?: 'default' | 'plan' | 'ask'
   /** The tool the running turn is inside, else the last one it used. Absent unless `status`
    *  is 'working'. */
   toolName?: string

@@ -66,8 +66,10 @@ import {
   updatePelagoIdeAgentComposerDraft
 } from './pelago-ide-agent-composer-drafts'
 import {
+  getPelagoIdeAgentThreads,
   resetPelagoIdeAgentSessionRegistryForTest,
-  setPelagoIdeAgentSession
+  setPelagoIdeAgentSession,
+  updatePelagoIdeAgentThread
 } from './pelago-ide-agent-session-registry'
 import {
   getPelagoIdeLayoutState,
@@ -173,7 +175,7 @@ describe('PelagoIdeAgentPanel', () => {
     expect(openAllDiffs).not.toHaveBeenCalled()
   })
 
-  it('inserts @activeFile reference on Turn 1, persists drafts across reloads, and prompts honestly on WSL when no external CLI is enabled', () => {
+  it('inserts @activeFile reference on Turn 1, persists drafts across reloads, and enables pelago-direct on WSL and SSH without external CLI prompts', () => {
     useAppStore.setState({
       openFiles: [
         {
@@ -214,12 +216,8 @@ describe('PelagoIdeAgentPanel', () => {
 
     cleanup()
 
-    // On a WSL worktree with no external CLIs enabled, do not pretend Claude is available; show honest setup banner.
-    const openSettingsPage = vi.fn()
-    const openSettingsTarget = vi.fn()
+    // On a WSL 2 or SSH worktree with no external CLIs enabled, pelago-direct is available via local Model Routing Center BYOK.
     useAppStore.setState({
-      openSettingsPage,
-      openSettingsTarget,
       repos: [
         {
           id: 'repo-wsl',
@@ -228,6 +226,15 @@ describe('PelagoIdeAgentPanel', () => {
           badgeColor: '#000',
           addedAt: 0,
           executionHostId: LOCAL_EXECUTION_HOST_ID
+        },
+        {
+          id: 'repo-ssh',
+          path: '/home/dev/remote-app',
+          displayName: 'remote-app',
+          badgeColor: '#000',
+          addedAt: 0,
+          connectionId: 'prod-box',
+          executionHostId: 'ssh:prod-box'
         }
       ],
       worktreesByRepo: {
@@ -252,23 +259,81 @@ describe('PelagoIdeAgentPanel', () => {
             lastActivityAt: 0,
             hostId: LOCAL_EXECUTION_HOST_ID
           }
+        ],
+        'repo-ssh': [
+          {
+            id: 'repo-ssh::/home/dev/remote-app',
+            repoId: 'repo-ssh',
+            path: '/home/dev/remote-app',
+            head: 'def',
+            branch: 'refs/heads/main',
+            isBare: false,
+            isMainWorktree: true,
+            displayName: 'main',
+            comment: '',
+            linkedIssue: null,
+            linkedPR: null,
+            linkedLinearIssue: null,
+            isArchived: false,
+            isUnread: false,
+            isPinned: false,
+            sortOrder: 0,
+            lastActivityAt: 0,
+            hostId: 'ssh:prod-box'
+          }
         ]
       }
     })
     const wslWorktreeId = 'repo-wsl::\\\\wsl.localhost\\Ubuntu\\home\\dev\\app'
-    render(
+    const { rerender } = render(
       <TooltipProvider>
         <PelagoIdeAgentPanel worktreeId={wslWorktreeId} width={360} />
       </TooltipProvider>
     )
 
-    const remoteBanner = document.querySelector('[data-pelago-ide-remote-cli-setup]')
-    expect(remoteBanner).not.toBeNull()
-    const openAgentsBtn = document.querySelector('[data-pelago-ide-open-agent-settings]')
-    expect(openAgentsBtn).not.toBeNull()
-    fireEvent.click(openAgentsBtn as Element)
-    expect(openSettingsPage).toHaveBeenCalledTimes(1)
-    expect(openSettingsTarget).toHaveBeenCalledWith({ pane: 'agents', repoId: null })
+    expect(document.querySelector('[data-pelago-ide-remote-cli-setup]')).toBeNull()
+    expect(document.querySelector('[data-pelago-ide-direct-setup]')).not.toBeNull()
+
+    // Once Model Routing Center is configured, WSL and SSH worktrees run pelago-direct with zero setup prompts.
+    mocks.fabricState = {
+      providers: [
+        {
+          id: 'ztc-fuse',
+          label: 'ZTC Fuse',
+          presetId: 'openai',
+          protocol: 'openai-chat',
+          enabled: true,
+          baseUrl: 'http://127.0.0.1:18923/v1',
+          authHeaderMode: 'bearer',
+          keys: [{ keyId: 'k1', label: 'Primary', maskedTail: '...1234', enabled: true, order: 0, addedAt: 0 }],
+          models: [{ id: 'group/gm', enabled: true }],
+          failover: { cooldownMs: 60_000, maxAttempts: 3 },
+          createdAt: 0,
+          updatedAt: 0
+        }
+      ],
+      routeGroups: [],
+      loading: false
+    }
+
+    rerender(
+      <TooltipProvider>
+        <PelagoIdeAgentPanel worktreeId={wslWorktreeId} width={360} />
+      </TooltipProvider>
+    )
+    expect(document.querySelector('[data-pelago-ide-remote-cli-setup]')).toBeNull()
+    expect(document.querySelector('[data-pelago-ide-direct-setup]')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Send to AI Agent' })).toBeTruthy()
+
+    const sshWorktreeId = 'repo-ssh::/home/dev/remote-app'
+    rerender(
+      <TooltipProvider>
+        <PelagoIdeAgentPanel worktreeId={sshWorktreeId} width={360} />
+      </TooltipProvider>
+    )
+    expect(document.querySelector('[data-pelago-ide-remote-cli-setup]')).toBeNull()
+    expect(document.querySelector('[data-pelago-ide-direct-setup]')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Send to AI Agent' })).toBeTruthy()
   })
 
   it('shows non-blocking Model Fabric setup warning banner for restored pelago-direct session when keys are missing and switches to Company Mode on Configure click', () => {
@@ -379,27 +444,12 @@ describe('PelagoIdeAgentPanel', () => {
     expect(screen.queryByRole('button', { name: 'Review current Git changes for bugs' })).toBeNull()
   })
 
-  it('requires 2-step confirmation before resetting an active session and shows an active-file context chip', () => {
-    useAppStore.setState({
-      openFiles: [
-        {
-          id: 'file-1',
-          worktreeId: 'wt-1',
-          filePath: '/repo/src/index.ts',
-          relativePath: 'src/index.ts',
-          language: 'typescript',
-          isDirty: false,
-          mode: 'edit'
-        }
-      ],
-      activeFileId: 'file-1',
-      activeFileIdByWorktree: { 'wt-1': 'file-1' }
-    })
+  it('creates new independent threads via + without wiping history and supports switching, renaming, and deleting threads', () => {
     setPelagoIdeAgentSession({
-      sessionId: 'sess-active',
-      tabId: 'tab-active',
-      agent: 'claude',
-      title: 'Live Refactor',
+      sessionId: 'sess-thread-1',
+      tabId: 'tab-thread-1',
+      agent: 'pelago-direct',
+      title: 'Thread One',
       hostId: LOCAL_EXECUTION_HOST_ID,
       worktreeId: 'wt-1'
     })
@@ -410,134 +460,179 @@ describe('PelagoIdeAgentPanel', () => {
       </TooltipProvider>
     )
 
-    // Active file context chip is visible during live chat
-    const chip = document.querySelector('[data-pelago-ide-active-file-chip]')
-    expect(chip).not.toBeNull()
-    expect(chip?.textContent).toContain('index.ts')
-    expect(document.querySelector('[data-pelago-ide-copy-file-ref]')).not.toBeNull()
-
-    // First click on "+ New agent chat" does NOT destroy the session; shows inline confirmation
-    const newChatBtn = document.querySelector('[data-pelago-ide-agent-new]')
-    expect(newChatBtn).not.toBeNull()
-    fireEvent.click(newChatBtn as Element)
     expect(screen.getByTestId('mock-native-chat-view')).toBeTruthy()
-    expect(document.querySelector('[data-pelago-ide-agent-new-confirm]')).not.toBeNull()
+    expect(document.querySelector('[data-pelago-ide-unified-composer]')).not.toBeNull()
 
-    // Clicking Cancel aborts reset and keeps the live session intact
-    fireEvent.click(document.querySelector('[data-pelago-ide-agent-new-cancel]') as Element)
-    expect(screen.getByTestId('mock-native-chat-view')).toBeTruthy()
-    expect(document.querySelector('[data-pelago-ide-agent-new-confirm]')).toBeNull()
-
-    // Confirming on second click actually resets the session
-    fireEvent.click(document.querySelector('[data-pelago-ide-agent-new]') as Element)
-    fireEvent.click(document.querySelector('[data-pelago-ide-agent-new-confirm]') as Element)
+    // Clicking + creates a new empty thread without wiping Thread One from history
+    const newThreadBtn = document.querySelector('[data-pelago-ide-agent-new-thread]')
+    expect(newThreadBtn).not.toBeNull()
+    fireEvent.click(newThreadBtn as Element)
     expect(screen.queryByTestId('mock-native-chat-view')).toBeNull()
+    expect(document.querySelector('[data-pelago-ide-unified-composer]')).not.toBeNull()
+
+    // Open thread switcher dropdown and verify both threads exist, then switch back to Thread One
+    fireEvent.click(document.querySelector('[data-pelago-ide-thread-switcher]') as Element)
+    const threadList = document.querySelector('[data-pelago-ide-thread-list]')
+    expect(threadList).not.toBeNull()
+    expect(threadList?.textContent).toContain('Thread One')
+
+    const threadOneBtn = Array.from(threadList?.querySelectorAll('button') ?? []).find((btn) =>
+      btn.textContent?.includes('Thread One')
+    )
+    expect(threadOneBtn).toBeTruthy()
+    fireEvent.click(threadOneBtn as Element)
+    expect(screen.getByTestId('mock-native-chat-view')).toBeTruthy()
+
+    // Rename Thread One and verify new title persists in switcher
+    fireEvent.click(document.querySelector('[data-pelago-ide-thread-switcher]') as Element)
+    const threadOneItem = Array.from(
+      document.querySelectorAll('[data-pelago-ide-thread-item]')
+    ).find((el) => el.textContent?.includes('Thread One'))
+    const renameBtn = threadOneItem?.querySelector('[data-pelago-ide-thread-rename]')
+    expect(renameBtn).not.toBeNull()
+    fireEvent.click(renameBtn as Element)
+    const renameInput = document.querySelector('[data-pelago-ide-thread-rename-input]') as HTMLInputElement
+    expect(renameInput).not.toBeNull()
+    fireEvent.change(renameInput, { target: { value: 'Renamed Thread' } })
+    fireEvent.keyDown(renameInput, { key: 'Enter' })
+    expect(document.querySelector('[data-pelago-ide-thread-switcher]')?.textContent).toContain(
+      'Renamed Thread'
+    )
+
+    // Delete Renamed Thread and verify UI drops cleanly
+    const renamedItem = Array.from(
+      document.querySelectorAll('[data-pelago-ide-thread-item]')
+    ).find((el) => el.textContent?.includes('Renamed Thread'))
+    const deleteBtn = renamedItem?.querySelector('[data-pelago-ide-thread-delete]')
+    expect(deleteBtn).not.toBeNull()
+    fireEvent.click(deleteBtn as Element)
+    expect(document.querySelector('[data-pelago-ide-thread-switcher]')?.textContent).not.toContain(
+      'Renamed Thread'
+    )
   })
 
-  it('[E-03 + E-P2-4] copies @file reliably via Electron IPC or execCommand fallback and hides active-file chip for synthetic tabs', async () => {
-    const writeClipboardText = vi.fn().mockResolvedValue(undefined)
-    const originalApi = (window as unknown as { api?: unknown }).api
-    Object.assign(window, { api: { ui: { writeClipboardText } } })
-    try {
-      useAppStore.setState({
-        openFiles: [
+  it('hides active-file auto capsule for synthetic diff/git-graph tabs and supports @ context popover + transactional review bar scoped to targetWorktreeId', () => {
+    const openAllDiffs = vi.fn()
+    useAppStore.setState({
+      openAllDiffs,
+      repos: [
+        {
+          id: 'repo-1',
+          path: '/repo',
+          displayName: 'repo',
+          badgeColor: '#000',
+          addedAt: 0,
+          executionHostId: LOCAL_EXECUTION_HOST_ID
+        }
+      ],
+      worktreesByRepo: {
+        'repo-1': [
           {
-            id: 'file-1',
-            worktreeId: 'wt-1',
-            filePath: '/repo/src/index.ts',
-            relativePath: 'src/index.ts',
-            language: 'typescript',
-            isDirty: false,
-            mode: 'edit'
+            id: 'wt-1',
+            repoId: 'repo-1',
+            path: '/repo',
+            head: 'abc',
+            branch: 'refs/heads/main',
+            isBare: false,
+            isMainWorktree: true,
+            displayName: 'main',
+            comment: '',
+            linkedIssue: null,
+            linkedPR: null,
+            linkedLinearIssue: null,
+            isArchived: false,
+            isUnread: false,
+            isPinned: false,
+            sortOrder: 0,
+            lastActivityAt: 0,
+            hostId: LOCAL_EXECUTION_HOST_ID
           },
           {
-            id: 'wt-1::all-diffs::uncommitted',
-            worktreeId: 'wt-1',
-            filePath: '/repo',
-            relativePath: 'All Changes',
-            language: 'plaintext',
-            isDirty: false,
-            mode: 'diff',
-            diffSource: 'combined-all'
-          },
-          {
-            id: 'wt-1::git-graph',
-            worktreeId: 'wt-1',
-            filePath: '/repo',
-            relativePath: 'Git Graph',
-            language: 'plaintext',
-            isDirty: false,
-            mode: 'git-graph'
+            id: 'wt-iso',
+            repoId: 'repo-1',
+            path: '/repo-iso',
+            head: 'def',
+            branch: 'refs/heads/ai-fix',
+            isBare: false,
+            isMainWorktree: false,
+            displayName: 'ai-fix',
+            comment: '',
+            linkedIssue: null,
+            linkedPR: null,
+            linkedLinearIssue: null,
+            isArchived: false,
+            isUnread: false,
+            isPinned: false,
+            sortOrder: 1,
+            lastActivityAt: 0,
+            hostId: LOCAL_EXECUTION_HOST_ID
           }
-        ],
-        activeFileId: 'file-1',
-        activeFileIdByWorktree: { 'wt-1': 'file-1' }
-      })
-      setPelagoIdeAgentSession({
-        sessionId: 'sess-copy',
-        tabId: 'tab-copy',
-        agent: 'pelago-direct',
-        title: 'Copy Test',
-        hostId: LOCAL_EXECUTION_HOST_ID,
-        worktreeId: 'wt-1'
-      })
+        ]
+      },
+      gitStatusByWorktree: {
+        'wt-1': [],
+        'wt-iso': [{ path: 'src/fix.ts', status: 'modified', area: 'unstaged' }]
+      },
+      openFiles: [
+        {
+          id: 'wt-1::all-diffs::uncommitted',
+          worktreeId: 'wt-1',
+          filePath: '/repo',
+          relativePath: 'All Changes',
+          language: 'plaintext',
+          isDirty: false,
+          mode: 'diff',
+          diffSource: 'combined-all'
+        }
+      ],
+      activeFileId: 'wt-1::all-diffs::uncommitted',
+      activeFileIdByWorktree: { 'wt-1': 'wt-1::all-diffs::uncommitted' }
+    })
 
-      const { rerender } = render(
-        <TooltipProvider>
-          <PelagoIdeAgentPanel worktreeId="wt-1" width={360} />
-        </TooltipProvider>
-      )
+    setPelagoIdeAgentSession({
+      sessionId: 'sess-iso',
+      tabId: 'tab-iso',
+      agent: 'pelago-direct',
+      executionTarget: 'worktree',
+      targetWorktreeId: 'wt-iso',
+      targetBranch: 'ai-fix',
+      title: 'Fix in worktree',
+      hostId: LOCAL_EXECUTION_HOST_ID,
+      worktreeId: 'wt-1'
+    })
 
-      fireEvent.click(document.querySelector('[data-pelago-ide-copy-file-ref]') as Element)
-      await vi.waitFor(() => {
-        expect(writeClipboardText).toHaveBeenCalledWith('@src/index.ts')
-        expect(mocks.toastSuccess).toHaveBeenCalledTimes(1)
-      })
-      expect(mocks.toastError).not.toHaveBeenCalled()
+    render(
+      <TooltipProvider>
+        <PelagoIdeAgentPanel worktreeId="wt-1" width={360} />
+      </TooltipProvider>
+    )
 
-      // Without window.api.ui.writeClipboardText and with rejecting navigator.clipboard, execCommand('copy') succeeds.
-      Object.assign(window, { api: undefined })
-      const execSpy = vi.fn(() => true)
-      Object.defineProperty(document, 'execCommand', { value: execSpy, configurable: true })
-      Object.defineProperty(navigator, 'clipboard', {
-        value: { writeText: vi.fn().mockRejectedValue(new DOMException('Not focused', 'NotAllowedError')) },
-        configurable: true
-      })
-      fireEvent.click(document.querySelector('[data-pelago-ide-copy-file-ref]') as Element)
-      await vi.waitFor(() => {
-        expect(execSpy).toHaveBeenCalledWith('copy')
-        expect(mocks.toastSuccess).toHaveBeenCalledTimes(2)
-      })
-      expect(mocks.toastError).not.toHaveBeenCalled()
+    // Synthetic tab does not render active-file capsule
+    expect(document.querySelector('[data-pelago-ide-insert-active-file]')).toBeNull()
 
-      // Synthetic All Changes and Git Graph tabs must NOT render the active-file chip.
-      useAppStore.setState({
-        activeFileId: 'wt-1::all-diffs::uncommitted',
-        activeFileIdByWorktree: { 'wt-1': 'wt-1::all-diffs::uncommitted' }
-      })
-      rerender(
-        <TooltipProvider>
-          <PelagoIdeAgentPanel worktreeId="wt-1" width={360} />
-        </TooltipProvider>
-      )
-      expect(document.querySelector('[data-pelago-ide-active-file-chip]')).toBeNull()
+    // Transactional review bar scopes to targetWorktreeId ('wt-iso') even while main worktree ('wt-1') has 0 changes
+    const reviewBar = document.querySelector('[data-pelago-ide-transaction-review-bar]')
+    expect(reviewBar).not.toBeNull()
+    expect(reviewBar?.getAttribute('data-pelago-ide-review-worktree')).toBe('wt-iso')
+    expect(document.querySelector('[data-pelago-ide-worktree-apply]')).not.toBeNull()
+    expect(document.querySelector('[data-pelago-ide-worktree-discard]')).not.toBeNull()
 
-      useAppStore.setState({
-        activeFileId: 'wt-1::git-graph',
-        activeFileIdByWorktree: { 'wt-1': 'wt-1::git-graph' }
-      })
-      rerender(
-        <TooltipProvider>
-          <PelagoIdeAgentPanel worktreeId="wt-1" width={360} />
-        </TooltipProvider>
-      )
-      expect(document.querySelector('[data-pelago-ide-active-file-chip]')).toBeNull()
-    } finally {
-      Object.assign(window, { api: originalApi })
-    }
+    fireEvent.click(document.querySelector('[data-pelago-ide-review-all-diff]') as Element)
+    expect(openAllDiffs).toHaveBeenCalledWith(
+      'wt-iso',
+      '/repo-iso',
+      undefined,
+      undefined,
+      undefined,
+      { placementWorkspaceId: 'wt-1' }
+    )
+
+    // @ Context trigger opens mention popover
+    fireEvent.click(document.querySelector('[data-pelago-ide-context-trigger]') as Element)
+    expect(document.querySelector('[data-pelago-ide-context-popover]')).not.toBeNull()
   })
 
-  it('[H-01] keeps Agent / Plan / Ask mode selector visible and interactive after Turn 1', () => {
+  it('[H-01] keeps unified composer card and Agent / Plan / Ask mode selector visible and interactive per thread after Turn 1', () => {
     setPelagoIdeAgentSession({
       sessionId: 'sess-mode-1',
       tabId: 'tab-mode-1',
@@ -553,13 +648,18 @@ describe('PelagoIdeAgentPanel', () => {
       </TooltipProvider>
     )
 
-    const modeBar = document.querySelector('[data-pelago-ide-active-mode-bar]')
-    expect(modeBar).not.toBeNull()
-    const trigger = modeBar?.querySelector('[data-pelago-ide-agent-mode-trigger]')
+    const composerCard = document.querySelector('[data-pelago-ide-unified-composer]')
+    expect(composerCard).not.toBeNull()
+    const trigger = composerCard?.querySelector('[data-pelago-ide-agent-mode-trigger]')
     expect(trigger).not.toBeNull()
     expect(trigger?.getAttribute('data-pelago-ide-agent-mode')).toBe('agent')
 
-    updatePelagoIdeAgentComposerDraft(LOCAL_EXECUTION_HOST_ID, 'wt-1', { agentMode: 'plan' })
+    const activeThread = getPelagoIdeAgentThreads(LOCAL_EXECUTION_HOST_ID, 'wt-1')[0]
+    expect(activeThread).toBeDefined()
+
+    updatePelagoIdeAgentThread(LOCAL_EXECUTION_HOST_ID, 'wt-1', activeThread!.threadId, {
+      agentMode: 'plan'
+    })
     rerender(
       <TooltipProvider>
         <PelagoIdeAgentPanel worktreeId="wt-1" width={340} />
@@ -567,18 +667,20 @@ describe('PelagoIdeAgentPanel', () => {
     )
     expect(
       document
-        .querySelector('[data-pelago-ide-active-mode-bar] [data-pelago-ide-agent-mode-trigger]')
+        .querySelector('[data-pelago-ide-unified-composer] [data-pelago-ide-agent-mode-trigger]')
         ?.getAttribute('data-pelago-ide-agent-mode')
     ).toBe('plan')
 
-    updatePelagoIdeAgentComposerDraft(LOCAL_EXECUTION_HOST_ID, 'wt-1', { agentMode: 'ask' })
+    updatePelagoIdeAgentThread(LOCAL_EXECUTION_HOST_ID, 'wt-1', activeThread!.threadId, {
+      agentMode: 'ask'
+    })
     rerender(
       <TooltipProvider>
         <PelagoIdeAgentPanel worktreeId="wt-1" width={340} />
       </TooltipProvider>
     )
     const askTrigger = document.querySelector(
-      '[data-pelago-ide-active-mode-bar] [data-pelago-ide-agent-mode-trigger]'
+      '[data-pelago-ide-unified-composer] [data-pelago-ide-agent-mode-trigger]'
     )
     expect(askTrigger?.getAttribute('data-pelago-ide-agent-mode')).toBe('ask')
     expect(askTrigger?.textContent).toContain('Ask')

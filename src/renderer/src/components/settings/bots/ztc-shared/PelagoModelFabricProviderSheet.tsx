@@ -271,21 +271,24 @@ export function PelagoModelFabricProviderSheet({
       return
     }
     confirmingRef.current = true
-    try {
-      const ok = await confirmDiscard({
-        title: t('pelago.modelFabric.sheet.discardTitle', 'Discard unsaved provider changes?'),
-        description: t(
-          'pelago.modelFabric.sheet.discardDesc',
-          'You have unsaved endpoint, key, or model edits in this provider sheet.'
-        )
-      })
-      if (ok) {
-        clearDirty()
-        onOpenChange(false)
+    await runWithFinally(
+      async () => {
+        const ok = await confirmDiscard({
+          title: t('pelago.modelFabric.sheet.discardTitle', 'Discard unsaved provider changes?'),
+          description: t(
+            'pelago.modelFabric.sheet.discardDesc',
+            'You have unsaved endpoint, key, or model edits in this provider sheet.'
+          )
+        })
+        if (ok) {
+          clearDirty()
+          onOpenChange(false)
+        }
+      },
+      () => {
+        confirmingRef.current = false
       }
-    } finally {
-      confirmingRef.current = false
-    }
+    )
   }, [checkBusy, checkDirty, clearDirty, confirmDiscard, onOpenChange, t])
 
   const guardCloseEvent = (event: { preventDefault: () => void }) => {

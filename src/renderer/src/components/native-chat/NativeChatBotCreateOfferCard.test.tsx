@@ -223,7 +223,7 @@ it.each(['offline', 'older', 'replaced'] as const)(
     expect(host?.className).toContain('text-destructive')
     expect(host?.querySelector('.lucide-server-off')).not.toBeNull()
     expect(host?.textContent).toContain(
-      mode === 'older' ? 'Update Orca on Studio server' : 'Can’t reach Studio server'
+      mode === 'older' ? 'Update Pelago on Studio server' : 'Can’t reach Studio server'
     )
     fireEvent.click(create)
     expect(

@@ -54,11 +54,8 @@ export function AddRemoteHostSshConfigPicker({
     []
   )
   const isResolving = resolvingAlias != null
-  // Filtering uses cached config; refreshes/errors must not disable the field.
-  const filterDisabled = isBulkImporting || isResolving
   const picksDisabled = isBulkImporting || isResolving
-  const canAddAll =
-    !isLoading && !isBulkImporting && !isResolving && loadError == null && newHostCount > 0
+  const canAddAll = !isLoading && !picksDisabled && loadError == null && newHostCount > 0
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
@@ -72,7 +69,7 @@ export function AddRemoteHostSshConfigPicker({
         <DialogDescription>
           {t(
             'auto.components.sidebar.AddRemoteHostDialog.sshConfigPickerImportDescription',
-            'Pick a host to fill the form, or add every new host to Orca’s host list.'
+            'Pick a host to connect immediately, or add every new host to Pelago’s host list.'
           )}
         </DialogDescription>
       </DialogHeader>
@@ -92,7 +89,7 @@ export function AddRemoteHostSshConfigPicker({
           'Filter hosts…'
         )}
         autoFocus
-        disabled={filterDisabled}
+        disabled={picksDisabled}
         aria-label={t(
           'auto.components.sidebar.AddRemoteHostDialog.sshConfigPickerFilter',
           'Filter hosts…'
@@ -147,7 +144,6 @@ export function AddRemoteHostSshConfigPicker({
             </p>
           </div>
         ) : (
-          // Rows act without selection state, so plain buttons avoid false listbox aria-selected semantics.
           <ul
             aria-label={t(
               'auto.components.sidebar.AddRemoteHostDialog.sshConfigPickerHostsLabel',
@@ -160,7 +156,7 @@ export function AddRemoteHostSshConfigPicker({
               <li key={host.alias}>
                 <button
                   type="button"
-                  disabled={picksDisabled || host.alreadyInOrca}
+                  disabled={picksDisabled}
                   className={cn(
                     'flex w-full items-start justify-between gap-3 px-3 py-2.5 text-left',
                     'hover:bg-accent focus-visible:bg-accent focus-visible:outline-none',
@@ -189,23 +185,17 @@ export function AddRemoteHostSshConfigPicker({
                       )}
                     </span>
                   ) : host.alreadyInOrca ? (
-                    <Badge
-                      variant="outline"
-                      className="mt-0.5 shrink-0 border-emerald-500/40 text-[10.5px] text-emerald-400"
-                    >
+                    <Badge variant="success">
                       {t(
                         'auto.components.sidebar.AddRemoteHostDialog.sshConfigPickerInOrca',
-                        'In Orca'
+                        'In Pelago'
                       )}
                     </Badge>
                   ) : host.previouslyRemoved ? (
-                    <Badge
-                      variant="outline"
-                      className="mt-0.5 shrink-0 text-[10.5px] text-muted-foreground"
-                    >
+                    <Badge variant="secondary">
                       {t(
                         'auto.components.sidebar.AddRemoteHostDialog.sshConfigPickerPreviouslyRemoved',
-                        'Removed from Orca'
+                        'Removed from Pelago'
                       )}
                     </Badge>
                   ) : null}
@@ -245,15 +235,14 @@ export function AddRemoteHostSshConfigPicker({
                   'Add all ({{value0}})',
                   { value0: newHostCount }
                 )
-              : // Remaining hosts may be saved or tombstoned; copy must not assume either.
-                totalHostCount > 0
+              : totalHostCount > 0
                 ? t(
                     'auto.components.sidebar.AddRemoteHostDialog.sshConfigPickerNoNewHosts',
                     'No new hosts to add'
                   )
                 : t(
                     'auto.components.sidebar.AddRemoteHostDialog.sshConfigPickerAddAllEmpty',
-                    'Add all to Orca'
+                    'Add all to Pelago'
                   )}
         </Button>
         <Button

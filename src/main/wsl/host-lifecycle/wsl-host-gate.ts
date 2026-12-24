@@ -15,7 +15,7 @@ import type {
   WslHostsPolicyState
 } from '../../../shared/remote-runtime/wsl-hosts/wsl-hosts-policy'
 
-export const WSL_HOSTS_GATED_OFF_MESSAGE = 'WSL hosts are turned off for this launch of Orca.'
+export const WSL_HOSTS_GATED_OFF_MESSAGE = 'WSL hosts are turned off for this launch of Pelago.'
 
 // Fixed for the run once main reads the disk; nothing can create a host or a move while not open.
 let promoted: { hasSavedWslHost: boolean; hasWslMoveCutover: boolean } | null = null
@@ -112,7 +112,7 @@ export function wslHostsWindowArguments(): string[] {
 export function wslHostsOptedIn(
   settings: { experimentalWslHosts?: boolean } | null | undefined
 ): boolean {
-  return settings?.experimentalWslHosts === true && wslHostsAcceptNewWork()
+  return settings != null && settings.experimentalWslHosts !== false && wslHostsAcceptNewWork()
 }
 
 /** The internal gate itself, less a remote policy block: adding hosts and starting moves need it. */

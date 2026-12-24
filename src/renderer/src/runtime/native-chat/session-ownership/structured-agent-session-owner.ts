@@ -4,6 +4,7 @@ import {
   selectWorktreesByRepo
 } from '@/store/workspaces/catalog/workspace-record-fields'
 import {
+  isUnresolvedOwnerHostId,
   LOCAL_EXECUTION_HOST_ID,
   parseExecutionHostId,
   toRuntimeExecutionHostId,
@@ -19,15 +20,23 @@ import { runtimeRpcTargetForAuthorityKey } from '../../rpc/targets/runtime-clien
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 
 /**
- * The one mapping from a chat's owning host to the runtime that serves it. Null for an owner no
- * runtime serves: an SSH host, or the catalog's unresolved-owner sentinel.
+ * The one mapping from a chat's owning host to the runtime that serves it.
+ * `pelago-direct` runs in the local desktop runtime (with local Model Routing Center BYOK keys)
+ * across Local, WSL 2, and SSH workspaces; external CLIs keep direct host routing (null for SSH).
  */
 export function structuredAgentSessionTargetForHost(
-  executionHostId: unknown
+  executionHostId: unknown,
+  agent?: string | null
 ): RuntimeClientTarget | null {
   // Render reads unchecked tab and wire stamps: a non-string owner has no runtime, not a crash.
   const host = typeof executionHostId === 'string' ? parseExecutionHostId(executionHostId) : null
-  return host ? runtimeRpcTargetForAuthorityKey(host.id) : null
+  if (!host) {
+    return null
+  }
+  if (agent === 'pelago-direct') {
+    return isUnresolvedOwnerHostId(host.id) ? null : { kind: 'local' }
+  }
+  return runtimeRpcTargetForAuthorityKey(host.id)
 }
 
 /**
@@ -38,7 +47,8 @@ export function structuredAgentSessionTargetForHost(
  */
 export function resolveStructuredAgentSessionOwner(
   state: WorktreeRuntimeOwnerState,
-  worktreeId: string
+  worktreeId: string,
+  agent?: string | null
 ): ExecutionHostId | null {
   // Owner resolution detects folder twins and active twins lacking host choice; default-local fallback would misroute them.
   if (
@@ -48,7 +58,7 @@ export function resolveStructuredAgentSessionOwner(
     return null
   }
   const executionHostId = getExecutionHostIdForWorktree(state, worktreeId)
-  return structuredAgentSessionTargetForHost(executionHostId) ? executionHostId : null
+  return structuredAgentSessionTargetForHost(executionHostId, agent) ? executionHostId : null
 }
 
 /**
@@ -57,9 +67,14 @@ export function resolveStructuredAgentSessionOwner(
  */
 export function structuredAgentSessionTargetForTab(
   state: WorktreeRuntimeOwnerState,
-  tab: Pick<Tab, 'worktreeId' | 'executionHostId'>
+  tab: Pick<Tab, 'worktreeId' | 'executionHostId'> & {
+    agentSessionAgent?: Tab['agentSessionAgent']
+  }
 ): RuntimeClientTarget | null {
-  return structuredAgentSessionTargetForHost(structuredAgentSessionOwnerForTab(state, tab))
+  return structuredAgentSessionTargetForHost(
+    structuredAgentSessionOwnerForTab(state, tab),
+    tab.agentSessionAgent
+  )
 }
 
 /** The host recorded for an existing chat, as a string a store selector can compare. */

@@ -50,6 +50,7 @@ export const sshApi = {
   connect: async (args: {
     targetId: string
     automatic?: boolean
+    plainFallback?: boolean
   }): Promise<SshConnectionState | null> => {
     const state: unknown = await ipcRenderer.invoke('ssh:connect', args)
     return state ? admitSshConnectionStateForAuthorityReconciliation(state, args.targetId) : null
@@ -160,9 +161,11 @@ export const sshApi = {
   },
 
   // Retired IPC channel (no main-process emitter); ports are polled via ssh:listDetectedPorts.
-  onDetectedPortsChanged: (
-    _callback: (data: { targetId: string; ports: EnrichedDetectedPort[] }) => void
-  ): (() => void) => () => {},
+  onDetectedPortsChanged:
+    (
+      _callback: (data: { targetId: string; ports: EnrichedDetectedPort[] }) => void
+    ): (() => void) =>
+    () => {},
 
   browseDir: (args: {
     targetId: string

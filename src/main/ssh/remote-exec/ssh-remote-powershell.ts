@@ -22,7 +22,7 @@ void import('./ssh-remote-powershell-self-extracting-script.js').then(
   (error: unknown) => {
     selfExtractingPowerShellScriptLoadFailure = error
     console.warn(
-      '[ssh] PowerShell compression fallback failed to load; antivirus may have removed it from the Orca install:',
+      '[ssh] PowerShell compression fallback failed to load; antivirus may have removed it from the Pelago install:',
       error
     )
   }
@@ -41,7 +41,7 @@ export function powerShellCommand(
   }
   if (!selfExtractingPowerShellScript) {
     throw new Error(
-      `Remote Windows command needs ${inline.length} characters, over the ${WINDOWS_REMOTE_COMMAND_LINE_BUDGET_CHARS} Orca budgets for a line sshd hands to cmd.exe, and the compression fallback did not load. Antivirus software may have removed it from the Orca install.`,
+      `Remote Windows command needs ${inline.length} characters, over the ${WINDOWS_REMOTE_COMMAND_LINE_BUDGET_CHARS} Pelago budgets for a line sshd hands to cmd.exe, and the compression fallback did not load. Antivirus software may have removed it from the Pelago install.`,
       { cause: selfExtractingPowerShellScriptLoadFailure }
     )
   }
@@ -49,7 +49,7 @@ export function powerShellCommand(
   const compressed = encodedPowerShellCommand(selfExtractingPowerShellScript(script), executable)
   if (compressed.length > WINDOWS_REMOTE_COMMAND_LINE_BUDGET_CHARS) {
     throw new Error(
-      `Remote Windows command needs ${compressed.length} characters; Orca budgets ${WINDOWS_REMOTE_COMMAND_LINE_BUDGET_CHARS} for a line sshd hands to cmd.exe, which itself refuses more than ${CMD_EXE_COMMAND_LINE_MAX_CHARS}.`
+      `Remote Windows command needs ${compressed.length} characters; Pelago budgets ${WINDOWS_REMOTE_COMMAND_LINE_BUDGET_CHARS} for a line sshd hands to cmd.exe, which itself refuses more than ${CMD_EXE_COMMAND_LINE_MAX_CHARS}.`
     )
   }
   return compressed

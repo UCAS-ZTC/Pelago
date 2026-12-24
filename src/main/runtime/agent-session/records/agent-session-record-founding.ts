@@ -15,6 +15,7 @@ export type AgentSessionRecordIdentity = Pick<
   | 'options'
   | 'modelFabric'
   | 'personaBotId'
+  | 'workspaceTarget'
   | 'launchArgs'
   | 'launchDirectory'
   | 'forkedFrom'
@@ -40,6 +41,7 @@ export function agentSessionRecordIdentityFields(
     ...(Object.keys(options).length > 0 ? { options } : {}),
     ...(identity.modelFabric !== undefined ? { modelFabric: identity.modelFabric } : {}),
     ...(identity.personaBotId ? { personaBotId: identity.personaBotId } : {}),
+    ...(identity.workspaceTarget ? { workspaceTarget: identity.workspaceTarget } : {}),
     ...(permissionMode ? { permissionMode } : {}),
     ...(identity.launchArgs ? { launchArgs: [...identity.launchArgs] } : {}),
     // /clear retains its tab and launch directory.

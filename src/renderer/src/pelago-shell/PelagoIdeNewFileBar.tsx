@@ -27,8 +27,49 @@ function formatNewFileError(
       return t('pelago.ide.newFilePathTooLong', 'File path is too long.')
     case 'no_workspace':
       return t('pelago.ide.newFileNoWorkspace', 'Select a workspace before creating a file.')
-    default:
+    case 'invalid_chars':
       return t('pelago.ide.newFileInvalidChars', 'File name contains unsupported characters.')
+  }
+}
+
+async function submitNewWorkspaceFile(args: {
+  worktreeId: string
+  rawPath: string
+  hostIdOverride: string | null
+  t: ReturnType<typeof useTranslate>
+  isMounted: () => boolean
+  onInvalid: (message: string) => void
+  onError: (message: string) => void
+  onSuccess: () => void
+  onDone: () => void
+}): Promise<void> {
+  try {
+    const outcome = await createWorkspaceCodeFile({
+      worktreeId: args.worktreeId,
+      rawPath: args.rawPath,
+      hostIdOverride: args.hostIdOverride
+    })
+    if (!args.isMounted()) {
+      return
+    }
+    if (!outcome.ok) {
+      args.onInvalid(formatNewFileError(outcome.code, args.t))
+      return
+    }
+    args.onSuccess()
+  } catch (err) {
+    if (!args.isMounted()) {
+      return
+    }
+    const message = extractIpcErrorMessage(
+      err,
+      args.t('pelago.ide.newFileCreateFailed', 'Failed to create file.')
+    )
+    args.onError(message)
+  } finally {
+    if (args.isMounted()) {
+      args.onDone()
+    }
   }
 }
 
@@ -65,35 +106,20 @@ export function PelagoIdeNewFileBar({
     }
     setCreating(true)
     setError(null)
-    try {
-      const outcome = await createWorkspaceCodeFile({
-        worktreeId,
-        rawPath: pathDraft,
-        hostIdOverride
-      })
-      if (!mountedRef.current) {
-        return
-      }
-      if (!outcome.ok) {
-        setError(formatNewFileError(outcome.code, t))
-        return
-      }
-      onClose()
-    } catch (err) {
-      if (!mountedRef.current) {
-        return
-      }
-      const message = extractIpcErrorMessage(
-        err,
-        t('pelago.ide.newFileCreateFailed', 'Failed to create file.')
-      )
-      setError(message)
-      toast.error(message)
-    } finally {
-      if (mountedRef.current) {
-        setCreating(false)
-      }
-    }
+    await submitNewWorkspaceFile({
+      worktreeId,
+      rawPath: pathDraft,
+      hostIdOverride,
+      t,
+      isMounted: () => mountedRef.current,
+      onInvalid: (msg) => setError(msg),
+      onError: (msg) => {
+        setError(msg)
+        toast.error(msg)
+      },
+      onSuccess: onClose,
+      onDone: () => setCreating(false)
+    })
   }
 
   return (

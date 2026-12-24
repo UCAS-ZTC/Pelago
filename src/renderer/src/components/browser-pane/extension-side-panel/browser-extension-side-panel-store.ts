@@ -28,7 +28,7 @@ function setPanels(next: readonly BrowserExtensionSidePanel[]): void {
 function subscribe(listener: () => void): () => void {
   listeners.add(listener)
   if (!stopListening) {
-    const bridge = window.api.browser
+    const bridge = typeof window === 'undefined' ? undefined : window.api?.browser
     stopListening = bridge?.onExtensionsSidePanelsChanged?.(setPanels) ?? (() => {})
     const requested = generation
     void bridge

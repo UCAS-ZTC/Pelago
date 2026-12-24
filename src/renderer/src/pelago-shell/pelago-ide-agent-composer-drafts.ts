@@ -19,7 +19,34 @@ const COMPOSER_DRAFTS_STORAGE_KEY = 'pelago.ide.composerDrafts.v1'
 const EMPTY_COMPOSER_DRAFT: PelagoIdeAgentComposerDraft = Object.freeze({ draft: '' })
 
 const composerDraftByWorkspaceKey = new Map<string, PelagoIdeAgentComposerDraft>()
+const activeDraftThreadIdByWorkspaceKey = new Map<string, string | null>()
 const draftListeners = new Set<() => void>()
+
+function draftStorageKey(
+  hostId: ExecutionHostId,
+  worktreeId: string,
+  threadId?: string | null
+): string {
+  const wsKey = pelagoIdeAgentWorkspaceKey(hostId, worktreeId)
+  const trimmedThreadId = typeof threadId === 'string' ? threadId.trim() : ''
+  return trimmedThreadId ? `${wsKey}::thread::${trimmedThreadId}` : wsKey
+}
+
+export function setPelagoIdeActiveDraftThreadId(
+  hostId: ExecutionHostId,
+  worktreeId: string | null,
+  threadId: string | null
+): void {
+  if (!worktreeId) {
+    return
+  }
+  const wsKey = pelagoIdeAgentWorkspaceKey(hostId, worktreeId)
+  if (threadId) {
+    activeDraftThreadIdByWorkspaceKey.set(wsKey, threadId)
+  } else {
+    activeDraftThreadIdByWorkspaceKey.delete(wsKey)
+  }
+}
 
 function isValidMode(value: unknown): value is 'agent' | 'plan' | 'ask' {
   return value === 'agent' || value === 'plan' || value === 'ask'
@@ -125,26 +152,22 @@ export function subscribePelagoIdeComposerDrafts(listener: () => void): () => vo
 
 export function getPelagoIdeAgentComposerDraft(
   hostId: ExecutionHostId,
-  worktreeId: string | null
+  worktreeId: string | null,
+  threadId?: string | null
 ): PelagoIdeAgentComposerDraft {
   if (!worktreeId) {
     return EMPTY_COMPOSER_DRAFT
   }
   return (
-    composerDraftByWorkspaceKey.get(pelagoIdeAgentWorkspaceKey(hostId, worktreeId)) ??
+    composerDraftByWorkspaceKey.get(draftStorageKey(hostId, worktreeId, threadId)) ??
     EMPTY_COMPOSER_DRAFT
   )
 }
 
-export function updatePelagoIdeAgentComposerDraft(
-  hostId: ExecutionHostId,
-  worktreeId: string | null,
+function writeComposerDraftEntry(
+  key: string,
   patch: Partial<PelagoIdeAgentComposerDraft>
 ): void {
-  if (!worktreeId) {
-    return
-  }
-  const key = pelagoIdeAgentWorkspaceKey(hostId, worktreeId)
   const prev = composerDraftByWorkspaceKey.get(key) ?? EMPTY_COMPOSER_DRAFT
   const nextDraft =
     patch.draft !== undefined ? patch.draft.slice(0, MAX_DRAFT_CHARS) : prev.draft
@@ -157,12 +180,34 @@ export function updatePelagoIdeAgentComposerDraft(
     }
   }
   composerDraftByWorkspaceKey.set(key, next)
+}
+
+export function updatePelagoIdeAgentComposerDraft(
+  hostId: ExecutionHostId,
+  worktreeId: string | null,
+  patch: Partial<PelagoIdeAgentComposerDraft>,
+  threadId?: string | null
+): void {
+  if (!worktreeId) {
+    return
+  }
+  const primaryKey = draftStorageKey(hostId, worktreeId, threadId)
+  writeComposerDraftEntry(primaryKey, patch)
+  if (!threadId) {
+    const activeThreadId = activeDraftThreadIdByWorkspaceKey.get(
+      pelagoIdeAgentWorkspaceKey(hostId, worktreeId)
+    )
+    if (activeThreadId) {
+      writeComposerDraftEntry(draftStorageKey(hostId, worktreeId, activeThreadId), patch)
+    }
+  }
   persistDraftsToStorage()
   notifyDraftListeners()
 }
 
 export function clearPelagoIdeAgentComposerDrafts(): void {
   composerDraftByWorkspaceKey.clear()
+  activeDraftThreadIdByWorkspaceKey.clear()
   persistDraftsToStorage()
   notifyDraftListeners()
 }
@@ -170,7 +215,8 @@ export function clearPelagoIdeAgentComposerDrafts(): void {
 export function usePelagoIdeAgentComposerDraft(
   hostId: ExecutionHostId,
   worktreeId: string | null,
-  availableAgents: readonly TuiAgent[]
+  availableAgents: readonly TuiAgent[],
+  threadId?: string | null
 ): {
   draft: string
   effectiveAgent: TuiAgent | null
@@ -183,31 +229,32 @@ export function usePelagoIdeAgentComposerDraft(
 } {
   const persisted = useSyncExternalStore(
     subscribePelagoIdeComposerDrafts,
-    () => getPelagoIdeAgentComposerDraft(hostId, worktreeId),
-    () => getPelagoIdeAgentComposerDraft(hostId, worktreeId)
+    () => getPelagoIdeAgentComposerDraft(hostId, worktreeId, threadId),
+    () => getPelagoIdeAgentComposerDraft(hostId, worktreeId, threadId)
   )
   const effectiveAgent =
     persisted.selectedAgent && availableAgents.includes(persisted.selectedAgent)
       ? persisted.selectedAgent
       : (availableAgents[0] ?? null)
   const setDraft = useCallback(
-    (next: string) => updatePelagoIdeAgentComposerDraft(hostId, worktreeId, { draft: next }),
-    [hostId, worktreeId]
+    (next: string) =>
+      updatePelagoIdeAgentComposerDraft(hostId, worktreeId, { draft: next }, threadId),
+    [hostId, threadId, worktreeId]
   )
   const setSelectedAgent = useCallback(
     (next: TuiAgent) =>
-      updatePelagoIdeAgentComposerDraft(hostId, worktreeId, { selectedAgent: next }),
-    [hostId, worktreeId]
+      updatePelagoIdeAgentComposerDraft(hostId, worktreeId, { selectedAgent: next }, threadId),
+    [hostId, threadId, worktreeId]
   )
   const setAgentMode = useCallback(
     (next: 'agent' | 'plan' | 'ask') =>
-      updatePelagoIdeAgentComposerDraft(hostId, worktreeId, { agentMode: next }),
-    [hostId, worktreeId]
+      updatePelagoIdeAgentComposerDraft(hostId, worktreeId, { agentMode: next }, threadId),
+    [hostId, threadId, worktreeId]
   )
   const setPersonaBotId = useCallback(
     (next: string | null) =>
-      updatePelagoIdeAgentComposerDraft(hostId, worktreeId, { personaBotId: next }),
-    [hostId, worktreeId]
+      updatePelagoIdeAgentComposerDraft(hostId, worktreeId, { personaBotId: next }, threadId),
+    [hostId, threadId, worktreeId]
   )
   return {
     draft: persisted.draft,

@@ -283,7 +283,7 @@ export function cancelRuntimeFileList(
 ): void {
   const target = context.target
   if (target.kind !== 'environment' || !context.worktreeId) {
-    void window.api.fs.cancelListFiles({ requestToken }).catch(() => {
+    void window.api?.fs?.cancelListFiles?.({ requestToken }).catch(() => {
       /* cancellation is advisory; the request path has its own timeouts */
     })
   }

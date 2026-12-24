@@ -1,5 +1,22 @@
 import type { StructuredAgentId } from '../provider-handles/agent-session-provider-handle'
+import type { AgentSessionWorkspaceTarget } from '../agent-session-record'
 import type { ModelFabricSelectionRef } from '../../../model-fabric/model-fabric-identifiers'
+
+const isBoundedTargetStr = (value: unknown, max: number): value is string =>
+  typeof value === 'string' && value.length > 0 && value.length <= max
+
+export function isAgentSessionWorkspaceTarget(value: unknown): value is AgentSessionWorkspaceTarget {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) { return false }
+  const target = value as Partial<AgentSessionWorkspaceTarget>
+  return (
+    isBoundedTargetStr(target.executionHostId, 512) &&
+    isBoundedTargetStr(target.workspaceId, 512) &&
+    isBoundedTargetStr(target.remoteRootPath, 4096) &&
+    (target.sshTargetId === undefined || isBoundedTargetStr(target.sshTargetId, 512)) &&
+    (target.runtimeEnvironmentId === undefined || isBoundedTargetStr(target.runtimeEnvironmentId, 512)) &&
+    (target.wslDistro === undefined || isBoundedTargetStr(target.wslDistro, 512))
+  )
+}
 import type { AgentJournalMessageItem } from '../../journal/agent-session-journal-types'
 import type { AgentSessionMutationEnvelope } from '../../agent-session-wire'
 import type { z } from 'zod'
@@ -36,6 +53,8 @@ export type StructuredAgentSessionCreateParams = {
   modelFabric?: ModelFabricSelectionRef
   /** Optional company employee bot ID bound as persona/ledger owner for code workspaces. */
   personaBotId?: string
+  /** Optional remote/WSL workspace target when a local session bridges across hosts. */
+  workspaceTarget?: AgentSessionWorkspaceTarget
   /** Sent only to a host advertising `AGENT_SESSION_CREATE_TAB_PLACEMENT_RUNTIME_CAPABILITY`. */
   tabPlacement?: { groupId?: string; afterTabId?: string }
 }
@@ -61,6 +80,7 @@ export function structuredAgentSessionCreateParams(args: {
   options?: Readonly<Record<string, string>>
   modelFabric?: ModelFabricSelectionRef
   personaBotId?: string
+  workspaceTarget?: AgentSessionWorkspaceTarget
   /** A display hint, outside the fingerprint: a retry may name a place that moved. */
   tabPlacement?: StructuredAgentSessionCreateParams['tabPlacement']
   randomUuid: () => string
@@ -82,7 +102,8 @@ export function structuredAgentSessionCreateParams(args: {
     ...(args.optionsMode ? { optionsMode: args.optionsMode } : {}),
     ...(args.options ? { options: args.options } : {}),
     ...(args.modelFabric ? { modelFabric: args.modelFabric } : {}),
-    ...(args.personaBotId ? { personaBotId: args.personaBotId } : {})
+    ...(args.personaBotId ? { personaBotId: args.personaBotId } : {}),
+    ...(args.workspaceTarget ? { workspaceTarget: args.workspaceTarget } : {})
   }
   return {
     envelope: {

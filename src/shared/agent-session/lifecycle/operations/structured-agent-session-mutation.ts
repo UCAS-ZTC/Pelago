@@ -4,6 +4,7 @@ import type {
   StructuredAgentSessionForkSource,
   StructuredAgentSessionResumeSource
 } from './structured-agent-session-create'
+import type { AgentSessionWorkspaceTarget } from '../agent-session-record'
 import type { StructuredAgentId } from '../provider-handles/agent-session-provider-handle'
 import type { ModelFabricSelectionRef } from '../../../model-fabric/model-fabric-identifiers'
 
@@ -57,6 +58,7 @@ export function structuredAgentSessionCreateFingerprint(input: {
   options?: Readonly<Record<string, string>>
   modelFabric?: ModelFabricSelectionRef
   personaBotId?: string
+  workspaceTarget?: AgentSessionWorkspaceTarget
 }): string {
   return structuredAgentSessionPayloadFingerprint({
     method: 'agentSession.create',
@@ -73,7 +75,8 @@ export function structuredAgentSessionCreateFingerprint(input: {
       optionsMode: input.optionsMode,
       options: input.options,
       ...(input.modelFabric !== undefined ? { modelFabric: input.modelFabric } : {}),
-      ...(input.personaBotId !== undefined ? { personaBotId: input.personaBotId } : {})
+      ...(input.personaBotId !== undefined ? { personaBotId: input.personaBotId } : {}),
+      ...(input.workspaceTarget !== undefined ? { workspaceTarget: input.workspaceTarget } : {})
     }
   })
 }

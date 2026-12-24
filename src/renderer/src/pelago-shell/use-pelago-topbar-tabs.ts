@@ -158,7 +158,7 @@ export function buildPelagoTopBarSubNav({
         },
         {
           id: 'models',
-          label: t('pelago.shared.tabModelsShort', 'Model Routing'),
+          label: t('pelago.shared.tabModelsShort', 'Model Routing Center'),
           active: sharedHubTab === 'models',
           onClick: () => selectSharedTab('models')
         }

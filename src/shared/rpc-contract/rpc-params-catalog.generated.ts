@@ -467,6 +467,10 @@ import {
   ConnectorWakeReplyPlace
 } from './connectors/connector-params'
 import {
+  PelagoIdeInlineRewriteCancelParams,
+  PelagoIdeInlineRewriteParams
+} from './editor/inline-rewrite-params'
+import {
   AttachParams as AttachParamsOfEmulatorParams,
   AxParams,
   ButtonParams,
@@ -529,6 +533,13 @@ import {
   TerminalArtifactFileChunk,
   TerminalArtifactFileWrite
 } from './filesystem/files-terminal-artifact-params'
+import {
+  FolderSnapshotCreateCheckpointParams,
+  FolderSnapshotDiscardParams,
+  FolderSnapshotEnsureBaselineParams,
+  FolderSnapshotRollbackParams,
+  FolderSnapshotStatusDiffParams
+} from './filesystem/folder-snapshot-params'
 import { BindableAccounts, ValidateAccountBinding } from './github/github-account-binding-params'
 import { UploadGitHubAttachment } from './github/github-attachment-params'
 import { CreateIssue, Issue, IssueComment, UpdateIssue } from './github/github-issue-params'
@@ -1177,6 +1188,7 @@ import {
   FolderWorkspaceSelector,
   FolderWorkspaceUpdate
 } from './workspaces/folder-workspace-params'
+import { WorkspaceExecParams } from './workspaces/workspace-exec-params'
 import {
   WorkspacePortKillHostParams,
   WorkspacePortKillParams,
@@ -1986,6 +1998,11 @@ export const RPC_PARAMS_BY_METHOD = {
   'files.writeBase64Chunk': FileWriteBase64Chunk,
   'files.writeIfUnchanged': FileWriteIfUnchanged,
   'files.writeTerminalArtifact': TerminalArtifactFileWrite,
+  'folderSnapshot.createCheckpoint': FolderSnapshotCreateCheckpointParams,
+  'folderSnapshot.discard': FolderSnapshotDiscardParams,
+  'folderSnapshot.ensureBaseline': FolderSnapshotEnsureBaselineParams,
+  'folderSnapshot.rollback': FolderSnapshotRollbackParams,
+  'folderSnapshot.statusDiff': FolderSnapshotStatusDiffParams,
   'folderWorkspace.create': FolderWorkspaceCreate,
   'folderWorkspace.delete': FolderWorkspaceDelete,
   'folderWorkspace.getPathStatus': FolderWorkspacePathStatus,
@@ -2431,6 +2448,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'pelago.browser.status': PelagoBrowserStatusParams,
   'pelago.digest.generate': PelagoDigestGenerateParams,
   'pelago.digest.status': PelagoDigestStatusParams,
+  'pelago.ide.inlineRewrite': PelagoIdeInlineRewriteParams,
+  'pelago.ide.inlineRewriteCancel': PelagoIdeInlineRewriteCancelParams,
   'pelago.im.diagnose': PelagoImDiagnoseParams,
   'pelago.im.reconnect': PelagoImReconnectParams,
   'pelago.im.revokePairing': PelagoImRevokePairingParams,
@@ -2733,6 +2752,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'webhooks.rotate': WebhookRotate,
   'webhooks.sample': WebhookSample,
   'webhooks.secret': WebhookSecret,
+  'workspace.exec': WorkspaceExecParams,
   'workspaceCleanup.codexHistoryDiskUsage': WorkspaceCleanupCodexHistoryDiskUsageParams,
   'workspaceCleanup.getCachedScan': null,
   'workspaceCleanup.preview': WorkspaceCleanupPreviewParams,

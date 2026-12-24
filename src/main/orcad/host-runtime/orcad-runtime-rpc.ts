@@ -7,6 +7,26 @@ import {
   clearDesktopRuntimeFallbackPort,
   orcadWsPortOptions
 } from '../serve-startup/orcad-ws-port-policy'
+import { WORKSPACE_EXEC_METHODS } from '../../runtime/rpc/methods/workspaces/workspace-exec-method'
+import { EAGER_RPC_METHODS } from '../../runtime/rpc/methods/eager-rpc-method-registry'
+import type { RpcAnyMethodDeclaration } from '../../runtime/rpc/core'
+
+export const ORCAD_WORKSPACE_BRIDGE_METHOD_NAMES = [
+  'workspace.exec',
+  'folderSnapshot.statusDiff',
+  'folderSnapshot.createCheckpoint',
+  'folderSnapshot.rollback',
+  'folderSnapshot.discard'
+] as const
+
+export { WORKSPACE_EXEC_METHODS }
+
+/** Builds an explicit eager method list if `orcad` is ever constructed with custom methods. */
+export function buildOrcadExtraWorkspaceMethods(
+  extraMethods: readonly RpcAnyMethodDeclaration[] = []
+): readonly RpcAnyMethodDeclaration[] {
+  return [...EAGER_RPC_METHODS, ...WORKSPACE_EXEC_METHODS, ...extraMethods]
+}
 
 export function createOrcadRuntimeRpcServer(
   runtime: OrcaRuntimeService,

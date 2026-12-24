@@ -1,20 +1,28 @@
-// Presentational chrome + active/empty view extracted from PelagoIdeAgentPanel.
+// Presentational chrome + active/empty view for PelagoIdeAgentPanel with unified composer & multi-thread switcher.
 import type { ComponentProps } from 'react'
-import { Sparkles, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
 import type { Bot } from '../../../shared/bot-types'
+import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
+import type {
+  ModelFabricProvider,
+  ModelFabricRouteGroup
+} from '../../../shared/model-fabric/model-fabric-schemas'
 import { PelagoIdeActiveAgentBody } from './PelagoIdeActiveAgentBody'
-import { PelagoIdeAgentComposer, type IdeAgentMode } from './PelagoIdeAgentComposer'
-import { PelagoIdeEmployeeSelector } from './PelagoIdeEmployeeSelector'
-import {
-  PelagoIdeActiveFileChip,
-  PelagoIdeAgentEmptyWelcome,
-  PelagoIdeAgentResetControl
-} from './PelagoIdeAgentHeaderControls'
+import { PelagoIdeAgentEmptyWelcome } from './PelagoIdeAgentHeaderControls'
+import type { IdeAgentMode } from './PelagoIdeAgentModeSelector'
+import { PelagoIdeThreadSwitcher } from './PelagoIdeThreadSwitcher'
+import { PelagoIdeTransactionReviewBar } from './PelagoIdeTransactionReviewBar'
+import { PelagoIdeUnifiedComposer } from './PelagoIdeUnifiedComposer'
+import type {
+  PelagoIdeAgentThreadRecord,
+  PelagoIdeExecutionTarget
+} from './pelago-ide-agent-session-registry'
+import type { PelagoIdeModelSelectionRef } from './pelago-ide-agent-session-storage'
 
 type ActiveBodyProps = ComponentProps<typeof PelagoIdeActiveAgentBody>
 
@@ -25,10 +33,15 @@ export type PelagoIdeAgentPanelViewProps = {
   resizable: boolean
   hidden: boolean
   worktreeId: string | null
+  worktreePath: string | null
+  hostId: ExecutionHostId
+  isGitWorkspace: boolean
   resizeHandlers: {
     onMouseDown: React.MouseEventHandler<HTMLDivElement>
     onKeyDown: React.KeyboardEventHandler<HTMLDivElement>
   }
+  threads: readonly PelagoIdeAgentThreadRecord[]
+  activeThread: PelagoIdeAgentThreadRecord | null
   currentSession: ActiveBodyProps['session'] | null
   viewTab: ActiveBodyProps['viewTab'] | null
   conversationKey: string
@@ -36,51 +49,58 @@ export type PelagoIdeAgentPanelViewProps = {
   panelHasFocus: boolean
   setPanelHasFocus: (focused: boolean) => void
   employeeBindingEnabled: boolean
-  confirmingReset: boolean
-  setConfirmingReset: (confirming: boolean) => void
   localActiveEmployees: readonly Bot[]
   effectivePersonaBotId: string | null
   effectivePersonaBot: Bot | null
   boundEmployeeUnavailable: boolean
   starting: boolean
   activeFileRelativePath: string | null
-  gitChangedCount: number
   agentMode: IdeAgentMode
+  executionTarget: PelagoIdeExecutionTarget
   setAgentMode: (mode: IdeAgentMode) => void
+  setExecutionTarget: (next: PelagoIdeExecutionTarget) => void
   activeSessionNeedsModelFabricSetup: boolean
   effectiveAgent: TuiAgent | null
   availableAgents: readonly TuiAgent[]
+  providers: readonly ModelFabricProvider[]
+  routeGroups: readonly ModelFabricRouteGroup[]
+  activeModelSelection: PelagoIdeModelSelectionRef | null
+  defaultModelFabric: PelagoIdeModelSelectionRef | null
   quickPrompts: readonly string[]
   waitingForFabricReadiness: boolean
   draft: string
   launchError: string | null
   needsModelFabricSetup: boolean
-  needsRemoteExternalCliSetup: boolean
   setupAttentionCount: number
   onSelectEmployee: (botId: string | null) => void
+  onSelectThread: (threadId: string) => void
+  onNewThread: () => void
+  onRenameThread: (threadId: string, title: string) => void
+  onDeleteThread: (threadId: string) => void
+  onWorktreeCleared: (threadId: string) => void
   onResetSession: () => void
   onClosePanel: () => void
-  onStartPrompt: (prompt: string) => void
+  onStartPrompt: (payload: { prompt: string; contextBlocks?: string }) => void
   onDraftChange: (draft: string) => void
+  onModelSelect: (selection: PelagoIdeModelSelectionRef) => void
   onAgentChange: (next: TuiAgent) => void
   onReviewChanges: () => void
   onOpenModelFabricSettings: () => void
-  onOpenAgentSettings: () => void
 }
 
 export function PelagoIdeAgentPanelView(props: PelagoIdeAgentPanelViewProps): React.JSX.Element {
   const t = useTranslate()
   const {
-    panelRef, width, maxWidth, resizable, hidden, worktreeId, resizeHandlers,
-    currentSession, viewTab, conversationKey, target, panelHasFocus, setPanelHasFocus,
-    employeeBindingEnabled, confirmingReset, setConfirmingReset, localActiveEmployees,
-    effectivePersonaBotId, effectivePersonaBot, boundEmployeeUnavailable, starting,
-    activeFileRelativePath, gitChangedCount, agentMode, setAgentMode,
-    activeSessionNeedsModelFabricSetup, effectiveAgent, availableAgents, quickPrompts,
-    waitingForFabricReadiness, draft, launchError, needsModelFabricSetup,
-    needsRemoteExternalCliSetup, setupAttentionCount, onSelectEmployee, onResetSession,
-    onClosePanel, onStartPrompt, onDraftChange, onAgentChange, onReviewChanges,
-    onOpenModelFabricSettings, onOpenAgentSettings
+    panelRef, width, maxWidth, resizable, hidden, worktreeId, worktreePath, hostId, isGitWorkspace,
+    resizeHandlers, threads, activeThread, currentSession, viewTab, conversationKey, target,
+    panelHasFocus, setPanelHasFocus, employeeBindingEnabled, localActiveEmployees, effectivePersonaBotId,
+    effectivePersonaBot, boundEmployeeUnavailable, starting, activeFileRelativePath, agentMode,
+    executionTarget, setAgentMode, setExecutionTarget, activeSessionNeedsModelFabricSetup,
+    effectiveAgent, availableAgents, providers, routeGroups, activeModelSelection, defaultModelFabric,
+    quickPrompts, waitingForFabricReadiness, draft, launchError, needsModelFabricSetup,
+    setupAttentionCount, onSelectEmployee, onSelectThread, onNewThread, onRenameThread,
+    onDeleteThread, onWorktreeCleared, onResetSession, onClosePanel, onStartPrompt, onDraftChange,
+    onModelSelect, onAgentChange, onReviewChanges, onOpenModelFabricSettings
   } = props
 
   return (
@@ -116,52 +136,37 @@ export function PelagoIdeAgentPanelView(props: PelagoIdeAgentPanelViewProps): Re
         />
       ) : null}
 
-      <header className="flex h-9 min-h-9 shrink-0 items-center justify-between gap-2 border-b border-sidebar-border px-2.5 select-none">
-        <div className="flex min-w-0 items-center gap-1.5">
-          <Sparkles className="size-3.5 shrink-0 text-primary" aria-hidden />
-          <span className="truncate text-xs font-medium text-sidebar-foreground">
-            {currentSession?.title ?? t('pelago.ide.agentTitle', 'AI Coding Agent')}
-          </span>
-        </div>
+      <header className="flex h-9 min-h-9 shrink-0 items-center justify-between gap-1 border-b border-sidebar-border px-2 select-none">
+        <PelagoIdeThreadSwitcher
+          threads={threads}
+          activeThread={activeThread}
+          target={target}
+          disabled={!worktreeId || starting}
+          onSelectThread={onSelectThread}
+          onNewThread={onNewThread}
+          onRenameThread={onRenameThread}
+          onDeleteThread={onDeleteThread}
+        />
 
-        <div className="flex shrink-0 items-center gap-0.5">
-          {employeeBindingEnabled && !confirmingReset ? (
-            <PelagoIdeEmployeeSelector
-              employees={localActiveEmployees}
-              selectedBotId={effectivePersonaBotId}
-              fallbackSelectedName={currentSession?.personaBotName ?? null}
-              disabled={!worktreeId || starting}
-              onSelect={onSelectEmployee}
-            />
-          ) : null}
-
-          <PelagoIdeAgentResetControl
-            key={currentSession?.sessionId ?? worktreeId ?? 'none'}
-            hasActiveSession={currentSession !== null}
-            onConfirmReset={onResetSession}
-            onConfirmingChange={setConfirmingReset}
-          />
-
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                size="icon-xs"
-                variant="ghost"
-                aria-label={t('pelago.ide.closeAgentPanel', 'Hide AI Agent panel')}
-                onClick={onClosePanel}
-              >
-                <X className="size-3.5" aria-hidden />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="bottom" sideOffset={4}>
-              {t('pelago.ide.closeAgentPanel', 'Hide AI Agent panel')}
-            </TooltipContent>
-          </Tooltip>
-        </div>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              size="icon-xs"
+              variant="ghost"
+              aria-label={t('pelago.ide.closeAgentPanel', 'Hide AI Agent panel')}
+              onClick={onClosePanel}
+            >
+              <X className="size-3.5" aria-hidden />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" sideOffset={4}>
+            {t('pelago.ide.closeAgentPanel', 'Hide AI Agent panel')}
+          </TooltipContent>
+        </Tooltip>
       </header>
 
-      {currentSession && viewTab && target ? (
+      {currentSession && viewTab && target && worktreeId ? (
         <>
           {boundEmployeeUnavailable ? (
             <div
@@ -183,20 +188,41 @@ export function PelagoIdeAgentPanelView(props: PelagoIdeAgentPanelViewProps): Re
               </button>
             </div>
           ) : null}
-          {activeFileRelativePath ? <PelagoIdeActiveFileChip relativePath={activeFileRelativePath} /> : null}
           <PelagoIdeActiveAgentBody
+            key={currentSession.sessionId}
             session={currentSession}
+            activeThread={activeThread}
             viewTab={viewTab}
             conversationKey={conversationKey}
             target={target}
+            hostId={hostId}
+            worktreeId={worktreeId}
+            worktreePath={worktreePath}
+            isGitWorkspace={isGitWorkspace}
             panelHasFocus={panelHasFocus && !hidden}
-            gitChangedCount={gitChangedCount}
+            draft={draft}
+            activeFileRelativePath={activeFileRelativePath}
             agentMode={agentMode}
+            selectedAgent={effectiveAgent}
+            availableAgents={availableAgents}
+            providers={providers}
+            routeGroups={routeGroups}
+            activeModelSelection={activeModelSelection}
+            defaultModelFabric={defaultModelFabric}
+            employeeBindingEnabled={employeeBindingEnabled}
+            employees={localActiveEmployees}
+            selectedBotId={effectivePersonaBotId}
+            fallbackBotName={currentSession.personaBotName ?? null}
             needsModelFabricSetup={activeSessionNeedsModelFabricSetup}
+            onDraftChange={onDraftChange}
             onModeChange={setAgentMode}
+            onModelSelect={onModelSelect}
+            onAgentChange={onAgentChange}
+            onSelectEmployee={onSelectEmployee}
             onReviewChanges={onReviewChanges}
             onOpenModelFabricSettings={onOpenModelFabricSettings}
             onStartNewSession={onResetSession}
+            onWorktreeCleared={onWorktreeCleared}
           />
         </>
       ) : (
@@ -206,30 +232,55 @@ export function PelagoIdeAgentPanelView(props: PelagoIdeAgentPanelViewProps): Re
             boundEmployeeName={effectivePersonaBot?.name ?? null}
             quickPrompts={quickPrompts}
             disabled={!worktreeId || !target || !effectiveAgent || starting || waitingForFabricReadiness}
-            onSelectPrompt={onStartPrompt}
+            onSelectPrompt={(prompt) => onStartPrompt({ prompt })}
           />
-          <PelagoIdeAgentComposer
-            worktreeId={worktreeId}
-            canSend={target !== null && effectiveAgent !== null && !waitingForFabricReadiness}
-            draft={draft}
-            starting={starting}
-            launchError={launchError}
-            needsModelFabricSetup={needsModelFabricSetup}
-            needsRemoteExternalCliSetup={needsRemoteExternalCliSetup}
-            setupAttentionCount={setupAttentionCount}
-            gitChangedCount={gitChangedCount}
-            activeFileRelativePath={activeFileRelativePath}
-            agentMode={agentMode}
-            selectedAgent={effectiveAgent}
-            availableAgents={availableAgents}
-            onDraftChange={onDraftChange}
-            onModeChange={setAgentMode}
-            onAgentChange={onAgentChange}
-            onSubmit={() => onStartPrompt(draft)}
-            onReviewChanges={onReviewChanges}
-            onOpenModelFabricSettings={onOpenModelFabricSettings}
-            onOpenAgentSettings={onOpenAgentSettings}
-          />
+          <div className="shrink-0 space-y-2 border-t border-sidebar-border/80 bg-sidebar/40 p-2.5">
+            <PelagoIdeTransactionReviewBar
+              workspaceWorktreeId={worktreeId}
+              hostId={hostId}
+              target={target}
+              activeThread={activeThread}
+              isGitWorkspace={isGitWorkspace}
+              onWorktreeCleared={onWorktreeCleared}
+            />
+            <PelagoIdeUnifiedComposer
+              key={activeThread?.threadId ?? 'default'}
+              worktreeId={worktreeId}
+              worktreePath={worktreePath}
+              hostId={hostId}
+              isGitWorkspace={isGitWorkspace}
+              canSend={target !== null && effectiveAgent !== null && !waitingForFabricReadiness}
+              draft={draft}
+              starting={starting}
+              hasStartedSession={false}
+              launchError={launchError}
+              needsModelFabricSetup={needsModelFabricSetup}
+              setupAttentionCount={setupAttentionCount}
+              activeFileRelativePath={activeFileRelativePath}
+              agentMode={agentMode}
+              executionTarget={executionTarget}
+              targetBranch={activeThread?.targetBranch}
+              selectedAgent={effectiveAgent}
+              availableAgents={availableAgents}
+              providers={providers}
+              routeGroups={routeGroups}
+              activeModelSelection={activeModelSelection}
+              defaultModelFabric={defaultModelFabric}
+              employeeBindingEnabled={employeeBindingEnabled}
+              employees={localActiveEmployees}
+              selectedBotId={effectivePersonaBotId}
+              fallbackBotName={effectivePersonaBot?.name ?? null}
+              onDraftChange={onDraftChange}
+              onModeChange={setAgentMode}
+              onExecutionTargetChange={setExecutionTarget}
+              onModelSelect={onModelSelect}
+              onAgentChange={onAgentChange}
+              onSelectEmployee={onSelectEmployee}
+              onSubmit={onStartPrompt}
+              onReviewChanges={onReviewChanges}
+              onOpenModelFabricSettings={onOpenModelFabricSettings}
+            />
+          </div>
         </div>
       )}
     </aside>

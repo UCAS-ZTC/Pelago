@@ -22,6 +22,7 @@ import type { BotGroup } from '../../../shared/bots/bot-group'
 import logo from '../../../../resources/logo.svg'
 import { PelagoDeskPaneActions, PelagoDeskSessionPill } from './PelagoDeskTopBarControls'
 import { PelagoEngineeringTopBarStrip } from './PelagoEngineeringTopBarStrip'
+import { PelagoIdeCommandCenter } from './PelagoIdeCommandCenter'
 import { PelagoIdeWorkspaceSwitcher } from './PelagoIdeWorkspaceSwitcher'
 import { PelagoTopBarSearchAndReleaseControls } from './PelagoTopBarSearchAndReleaseControls'
 import { PelagoTopBarSubNav } from './PelagoTopBarSubNav'
@@ -91,16 +92,18 @@ export function PelagoTopBar({
   const t = useTranslate()
   const registeredSidebarToggleRef = useRef<HTMLButtonElement | null>(null)
   const sidebarToggleRef = useCallback((node: HTMLButtonElement | null) => {
-    if (node) {
-      if (registeredSidebarToggleRef.current && registeredSidebarToggleRef.current !== node) {
+    if (!node) {
+      if (registeredSidebarToggleRef.current) {
         unregisterTitlebarSidebarToggle(registeredSidebarToggleRef.current)
+        registeredSidebarToggleRef.current = null
       }
-      registeredSidebarToggleRef.current = node
-      registerTitlebarSidebarToggle(node)
-    } else if (registeredSidebarToggleRef.current) {
-      unregisterTitlebarSidebarToggle(registeredSidebarToggleRef.current)
-      registeredSidebarToggleRef.current = null
+      return
     }
+    if (registeredSidebarToggleRef.current && registeredSidebarToggleRef.current !== node) {
+      unregisterTitlebarSidebarToggle(registeredSidebarToggleRef.current)
+    }
+    registeredSidebarToggleRef.current = node
+    registerTitlebarSidebarToggle(node)
   }, [])
   const activeView = layout.activeView
   const ztcSection = useAppStore((s) => s.ztcDashboardSection)
@@ -132,21 +135,8 @@ export function PelagoTopBar({
     t
   })
 
-  const subNav = buildPelagoTopBarSubNav({
-    activeView,
-    ztcSection,
-    sharedHubTab,
-    isWebClient,
-    t
-  })
-  const {
-    showFullWhatsNew,
-    showFullSearch,
-    showWideHost,
-    showEngineeringLabel,
-    extraRightReserve,
-    showInlineSubNav
-  } = budget
+  const subNav = buildPelagoTopBarSubNav({ activeView, ztcSection, sharedHubTab, isWebClient, t })
+  const { showFullWhatsNew, showFullSearch, showWideHost, showEngineeringLabel, extraRightReserve, showInlineSubNav } = budget
 
   const setProjectsTree = (next: boolean) => {
     if (next && !useAppStore.getState().sidebarOpen) {
@@ -186,13 +176,7 @@ export function PelagoTopBar({
           isEngineeringMode ? 'h-9.5 min-h-9.5' : 'h-11 min-h-11 sm:border-b-0'
         )}
       >
-        <div
-          ref={onHeaderRef}
-          className={cn(
-            'relative flex min-w-0 flex-1 items-center justify-between gap-2 overflow-hidden',
-            !isWebClient && 'pr-3'
-          )}
-        >
+        <div ref={onHeaderRef} className={cn('relative flex min-w-0 flex-1 items-center justify-between gap-2 overflow-hidden', !isWebClient && 'pr-3')}>
           <div className="flex min-w-0 items-center gap-2 overflow-hidden">
             {!isEngineeringMode || narrowMode ? (
               <Button
@@ -282,27 +266,22 @@ export function PelagoTopBar({
               className="flex min-w-0 items-center gap-1.5 empty:hidden"
             />
 
-            {showInlineSubNav ? (
-              <PelagoTopBarSubNav
-                ariaLabel={subNav.ariaLabel}
-                tabs={subNav.tabs}
-                variant="inline"
-              />
-            ) : null}
+            {showInlineSubNav ? <PelagoTopBarSubNav ariaLabel={subNav.ariaLabel} tabs={subNav.tabs} variant="inline" /> : null}
           </div>
 
-          {isEngineeringMode && isCodeProjectView && !narrowMode ? (
-            <span className="pointer-events-none hidden max-w-[clamp(12rem,24vw,26rem)] truncate text-xs font-medium text-sidebar-foreground/80 lg:block">
-              {pageTitle.split(' · ')[0] || pageTitle}
-            </span>
+          {isEngineeringMode && isCodeProjectView ? (
+            <div className="flex min-w-10 flex-1 items-center justify-center px-1.5">
+              <PelagoIdeCommandCenter
+                activeWorktreeId={activeWorktreeId}
+                workspaceLabel={pageTitle}
+                isEngineeringMode={isEngineeringMode}
+                isCodeProjectView={isCodeProjectView}
+              />
+            </div>
           ) : null}
 
           <div className="flex shrink-0 items-center gap-1.5" data-pelago-nodrag="">
-            <div
-              ref={onEndSlotRef}
-              data-pelago-topbar-end-slot=""
-              className="flex shrink-0 items-center gap-1.5 empty:hidden"
-            />
+            <div ref={onEndSlotRef} data-pelago-topbar-end-slot="" className="flex shrink-0 items-center gap-1.5 empty:hidden" />
 
             {isEngineeringMode ? (
               <PelagoEngineeringTopBarStrip
@@ -330,14 +309,16 @@ export function PelagoTopBar({
               />
             ) : null}
 
-            <PelagoTopBarSearchAndReleaseControls
-              appVersion={appVersion}
-              showWhatsNewPill={showWhatsNewPill && !isEngineeringMode}
-              showFullWhatsNew={showFullWhatsNew}
-              showFullSearch={showFullSearch && !isEngineeringMode}
-              onOpenWhatsNew={onOpenWhatsNew}
-              onDismissWhatsNew={onDismissWhatsNew}
-            />
+            {!(isEngineeringMode && isCodeProjectView) ? (
+              <PelagoTopBarSearchAndReleaseControls
+                appVersion={appVersion}
+                showWhatsNewPill={showWhatsNewPill && !isEngineeringMode}
+                showFullWhatsNew={showFullWhatsNew}
+                showFullSearch={showFullSearch && !isEngineeringMode}
+                onOpenWhatsNew={onOpenWhatsNew}
+                onDismissWhatsNew={onDismissWhatsNew}
+              />
+            ) : null}
 
             {activeBot ? (
               <>

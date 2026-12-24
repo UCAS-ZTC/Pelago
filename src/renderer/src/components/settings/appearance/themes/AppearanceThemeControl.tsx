@@ -36,54 +36,35 @@ type BuiltInTheme = GlobalSettings['theme']
 
 const BUILT_IN = 'built-in'
 const FOLLOW_APP = 'follow-app'
+const NEBULA_PLUGIN_KEY = 'stablyai.orca-nebula-aura-theme'
+const BUILT_IN_NEBULA_SLUGS = ['nebula-aura-light', 'nebula-aura-violet'] as const
 
-function browseThemesLabel(t: Translate = translate): string {
-  return t('auto.components.settings.AppearanceThemeControl.browseThemes', 'Browse themes')
-}
+const isRedundantBuiltInNebula = (pluginKey: string, id: string): boolean =>
+  pluginKey === NEBULA_PLUGIN_KEY &&
+  BUILT_IN_NEBULA_SLUGS.some((slug) => id === slug || id.endsWith(`:${slug}`) || id.endsWith(`/${slug}`))
 
-function builtInLabel(t: Translate = translate): string {
-  return t(
-    'auto.components.settings.AppearanceInterfaceSection.pluginIconTheme.builtIn',
-    'Built-in'
-  )
-}
+const browseThemesLabel = (t: Translate = translate): string =>
+  t('auto.components.settings.AppearanceThemeControl.browseThemes', 'Browse themes')
 
-function searchThemesLabel(t: Translate = translate): string {
-  return t('auto.components.settings.AppearanceThemeControl.searchThemes', 'Search themes…')
-}
+const builtInLabel = (t: Translate = translate): string =>
+  t('auto.components.settings.AppearanceInterfaceSection.pluginIconTheme.builtIn', 'Built-in')
 
-function noThemesLabel(t: Translate = translate): string {
-  return t(
-    'auto.components.settings.AppearanceThemeControl.noThemes',
-    'No themes match your search.'
-  )
-}
+const searchThemesLabel = (t: Translate = translate): string =>
+  t('auto.components.settings.AppearanceThemeControl.searchThemes', 'Search themes…')
 
-function canBrowsePluginThemes(
+const noThemesLabel = (t: Translate = translate): string =>
+  t('auto.components.settings.AppearanceThemeControl.noThemes', 'No themes match your search.')
+
+const canBrowsePluginThemes = (
   settings: Pick<GlobalSettings, 'pelagoCloudCompatEnabled' | 'pluginSystemEnabled'>
-): boolean {
-  return (
-    !isWebClientLocation() &&
-    settings.pelagoCloudCompatEnabled === true &&
-    settings.pluginSystemEnabled === true
-  )
-}
+): boolean =>
+  !isWebClientLocation() && settings.pelagoCloudCompatEnabled === true && settings.pluginSystemEnabled === true
 
 /** Desktop with Cloud Compat + Plugins enabled only: standalone mode has no plugin catalog pane. */
-function browseThemesActions(
-  enabled: boolean,
-  t?: Translate
-): SettingsSearchableSelectAction[] {
+function browseThemesActions(enabled: boolean, t?: Translate): SettingsSearchableSelectAction[] {
   return !enabled
     ? []
-    : [
-        {
-          key: 'browse-themes',
-          label: browseThemesLabel(t),
-          icon: <Store className="size-3.5" />,
-          onSelect: () => requestPluginBrowse('themes')
-        }
-      ]
+    : [{ key: 'browse-themes', label: browseThemesLabel(t), icon: <Store className="size-3.5" />, onSelect: () => requestPluginBrowse('themes') }]
 }
 
 /** `labels` holds every theme the picker lists, so two sharing a name show their publishers. */
@@ -189,11 +170,18 @@ export function AppearanceThemeSlotSelect({
   const t = useTranslate()
   const palette = usePelagoBuiltInPalette()
   const allThemes = usePluginThemes()
-  const themes = allThemes.filter((theme) => theme.base === base)
+  const selectedId = base === 'dark' ? settings.pluginAppThemeDark : settings.pluginAppThemeLight
+  const themes = allThemes.filter(
+    (theme) =>
+      theme.base === base &&
+      (theme.id === selectedId || !isRedundantBuiltInNebula(theme.pluginKey, theme.id))
+  )
   const canBrowsePlugins = canBrowsePluginThemes(settings)
   const catalog = useCatalogAppThemes(base, allThemes, canBrowsePlugins)
+  const catalogThemes = catalog.themes.filter(
+    (theme) => !isRedundantBuiltInNebula(theme.listing.pluginKey, theme.value)
+  )
   const pluginTerminalThemes = usePluginTerminalThemes()
-  const selectedId = base === 'dark' ? settings.pluginAppThemeDark : settings.pluginAppThemeLight
   const active = themes.find((theme) => theme.id === selectedId)
   const value =
     selectedId === MATCH_TERMINAL_APP_THEME ? MATCH_TERMINAL_APP_THEME : (active?.id ?? BUILT_IN)
@@ -205,7 +193,7 @@ export function AppearanceThemeSlotSelect({
     : undefined
   const terminalInUse =
     terminal !== undefined && isPluginTerminalThemeSelected(settings, terminal, base === 'dark')
-  const labels = themeOptionLabels(themes, catalog.themes, t)
+  const labels = themeOptionLabels(themes, catalogThemes, t)
   return (
     <div className="flex flex-col items-end gap-1">
       <SettingsSearchableSelect
@@ -263,7 +251,7 @@ export function AppearanceThemeSlotSelect({
           {
             key: 'catalog',
             heading: t('auto.components.settings.AppearanceThemeControl.moreThemes', 'More themes'),
-            options: catalog.themes.map((theme) => ({
+            options: catalogThemes.map((theme) => ({
               value: theme.value,
               label: labels.get(theme.value) ?? theme.label,
               keywords: [theme.pluginName],
@@ -334,11 +322,12 @@ export function CodeEditorThemeSelect({
 }): React.JSX.Element {
   const t = useTranslate()
   const palette = usePelagoBuiltInPalette()
-  const themes = usePluginThemes()
-  const selected = findCodeEditorTheme(
-    base === 'dark' ? settings.editorThemeDark : settings.editorThemeLight,
-    themes
+  const allThemes = usePluginThemes()
+  const rawChoice = base === 'dark' ? settings.editorThemeDark : settings.editorThemeLight
+  const themes = allThemes.filter(
+    (theme) => theme.id === rawChoice || !isRedundantBuiltInNebula(theme.pluginKey, theme.id)
   )
+  const selected = findCodeEditorTheme(rawChoice, themes)
   return (
     <SettingsSearchableSelect
       ariaLabel={label}

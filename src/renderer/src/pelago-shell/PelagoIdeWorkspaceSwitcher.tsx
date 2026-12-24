@@ -1,7 +1,7 @@
 // Compact Cursor-style top-left project & worktree switcher dropdown inside the Engineering IDE titlebar.
-import { useMemo } from 'react'
-import { Check, ChevronDown, Folder, FolderGit2, FolderOpen, FolderPlus, GitBranchPlus, Globe, Server } from 'lucide-react'
-import { isBotOrGroupHomeWorkspace } from '@/components/app-rail/pelago-code-workspace-switch'
+import { Check, ChevronDown, Folder, FolderGit2, FolderOpen, FolderPlus, GitBranchPlus, Globe, Pin, Server } from 'lucide-react'
+import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
+import { openCodeWorkspaceFromRail } from '@/components/app-rail/pelago-code-workspace-switch'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,27 +11,15 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { useTranslate } from '@/i18n/use-translate'
-import { activateWorktreeFromSidebar } from '@/lib/workspace/activation/sidebar-worktree-activation'
 import { useAppStore } from '@/store/index'
-import { repoMatchesHostIdentity } from '@/store/repos/repo-host-identity'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
 import {
-  getWorktreeExecutionHostId,
-  LOCAL_EXECUTION_HOST_ID,
-  type ExecutionHostId
-} from '../../../shared/execution-host/execution-host'
-import { getFolderWorkspaceHostId } from '../../../shared/folder-workspaces/folder-workspace-host-id'
-import { isRepoHidden } from '../../../shared/project/catalog/hidden-projects'
-import { getRenderableFolderWorkspaces } from '../../../shared/sidebar-list/folders/folder-workspace-lanes'
-import { folderWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
-import { isWorktreeRetiredByRemoval } from '../../../shared/worktree/removal/removal-visibility'
-import { setPelagoIdeLeftTab } from './pelago-ide-layout-store'
-
-type SwitcherWorkspaceEntry = {
-  id: string
-  hostId: ExecutionHostId
-  label: string
-  kind: 'git' | 'folder'
-}
+  requestPelagoIdeNarrowSheet,
+  setPelagoIdeLeftOpen,
+  setPelagoIdeLeftTab
+} from './pelago-ide-layout-store'
+import { reopenRecentWorkspace, usePelagoRecentWorkspaces } from './pelago-recent-workspaces'
+import { openLocalFolderWithOneStepPicker } from './PelagoIdeWelcomeHub'
 
 export function PelagoIdeWorkspaceSwitcher({
   activeWorktreeId,
@@ -41,54 +29,29 @@ export function PelagoIdeWorkspaceSwitcher({
   label: string
 }): React.JSX.Element {
   const t = useTranslate()
-  const repos = useAppStore((s) => s.repos)
-  const worktreesByRepo = useAppStore((s) => s.worktreesByRepo)
-  const folderWorkspaces = useAppStore((s) => s.folderWorkspaces)
-  const projectGroups = useAppStore((s) => s.projectGroups)
   const activeExecutionHostId = useAppStore((s) => s.activeWorkspaceExecutionHostId)
+  const workspaceItems = usePelagoRecentWorkspaces()
 
-  const workspaceItems = useMemo<SwitcherWorkspaceEntry[]>(() => {
-    const items: SwitcherWorkspaceEntry[] = []
-    for (const wt of Object.values(worktreesByRepo).flat()) {
-      if (wt.isArchived || isWorktreeRetiredByRemoval(wt)) {
-        continue
-      }
-      const wtHost = wt.hostId ?? LOCAL_EXECUTION_HOST_ID
-      const repo = repos.find((r) => repoMatchesHostIdentity(r, wt.repoId, wtHost))
-      if (!repo || isRepoHidden(repo)) {
-        continue
-      }
-      const hostId = getWorktreeExecutionHostId(wt, repo)
-      if (isBotOrGroupHomeWorkspace(wt.id, hostId)) {
-        continue
-      }
-      const repoName = repo.displayName || wt.displayName
-      const branch = (wt.branch || wt.displayName || '').replace(/^refs\/heads\//, '').trim()
-      const itemLabel =
-        repoName && branch && repoName !== branch ? `${repoName} · ${branch}` : repoName || branch
-      items.push({ id: wt.id, hostId, label: itemLabel, kind: 'git' })
+  const handleOpenProjectsAndWorktrees = (): void => {
+    const state = useAppStore.getState()
+    const revealWorktreeTree = (): void => {
+      useAppStore.getState().setSidebarOpen(true)
+      setPelagoIdeLeftTab('worktrees')
+      setPelagoIdeLeftOpen(true)
+      requestPelagoIdeNarrowSheet('left')
     }
-
-    const groups = projectGroups ?? []
-    const folders = getRenderableFolderWorkspaces(folderWorkspaces, groups)
-    for (const { folderWorkspace } of folders) {
-      if (folderWorkspace.isArchived || folderWorkspace.orcadRetained) {
-        continue
-      }
-      const wsKey = folderWorkspaceKey(folderWorkspace.id)
-      const hostId = getFolderWorkspaceHostId(folderWorkspace, groups)
-      if (isBotOrGroupHomeWorkspace(wsKey, hostId)) {
-        continue
-      }
-      items.push({
-        id: wsKey,
-        hostId,
-        label: folderWorkspace.name || folderWorkspace.folderPath,
-        kind: 'folder'
+    if (state.activeView !== 'terminal') {
+      navigateFromRail(() => {
+        const current = useAppStore.getState()
+        if (current.activeView === 'settings') {
+          current.closeSettingsPage()
+        }
+        void openCodeWorkspaceFromRail(useAppStore, { ensureOpen: true }).then(revealWorktreeTree)
       })
+      return
     }
-    return items
-  }, [folderWorkspaces, projectGroups, repos, worktreesByRepo])
+    revealWorktreeTree()
+  }
 
   return (
     <DropdownMenu modal={false}>
@@ -110,12 +73,12 @@ export function PelagoIdeWorkspaceSwitcher({
           const isCurrent =
             entry.id === activeWorktreeId &&
             (!activeExecutionHostId || entry.hostId === activeExecutionHostId)
+          const itemLabel =
+            entry.branch && entry.name !== entry.branch ? `${entry.name} · ${entry.branch}` : entry.name
           return (
             <DropdownMenuItem
-              key={`${entry.hostId}:${entry.id}`}
-              onSelect={() => {
-                void activateWorktreeFromSidebar(entry.id, entry.hostId)
-              }}
+              key={entry.key}
+              onSelect={() => reopenRecentWorkspace(entry)}
             >
               {entry.kind === 'git' ? (
                 <FolderGit2 className="size-3.5 shrink-0" aria-hidden />
@@ -127,26 +90,17 @@ export function PelagoIdeWorkspaceSwitcher({
                   isCurrent ? 'min-w-0 flex-1 truncate font-semibold' : 'min-w-0 flex-1 truncate'
                 }
               >
-                {entry.label}
+                {itemLabel}
               </span>
+              {entry.pinned ? <Pin className="size-3 shrink-0 text-primary" aria-hidden /> : null}
               {isCurrent ? <Check className="size-3.5 shrink-0 text-primary" aria-hidden /> : null}
             </DropdownMenuItem>
           )
         })}
         <DropdownMenuSeparator />
-        <DropdownMenuItem
-          onSelect={() =>
-            useAppStore.getState().openModal('add-repo', {
-              entryRequest: {
-                id: Date.now(),
-                kind: 'open',
-                hostId: activeExecutionHostId ?? LOCAL_EXECUTION_HOST_ID
-              }
-            })
-          }
-        >
+        <DropdownMenuItem onSelect={() => void openLocalFolderWithOneStepPicker()}>
           <FolderOpen className="size-3.5 shrink-0" aria-hidden />
-          <span>{t('pelago.workspaceHub.openFolderMenu', 'Open Folder / Project…')}</span>
+          <span>{t('pelago.welcomeHub.openLocalFolder', '打开本地文件夹')}</span>
         </DropdownMenuItem>
         <DropdownMenuItem
           onSelect={() =>
@@ -154,7 +108,7 @@ export function PelagoIdeWorkspaceSwitcher({
               entryRequest: {
                 id: Date.now(),
                 kind: 'create',
-                hostId: activeExecutionHostId ?? LOCAL_EXECUTION_HOST_ID
+                hostId: LOCAL_EXECUTION_HOST_ID
               }
             })
           }
@@ -182,7 +136,7 @@ export function PelagoIdeWorkspaceSwitcher({
               entryRequest: {
                 id: Date.now(),
                 kind: 'remote',
-                hostId: activeExecutionHostId ?? LOCAL_EXECUTION_HOST_ID
+                hostId: LOCAL_EXECUTION_HOST_ID
               }
             })
           }
@@ -197,12 +151,7 @@ export function PelagoIdeWorkspaceSwitcher({
           <span>{t('pelago.workspaceHub.newWorktreeMenu', 'New Isolated Worktree…')}</span>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem
-          onSelect={() => {
-            useAppStore.getState().setSidebarOpen(true)
-            setPelagoIdeLeftTab('worktrees')
-          }}
-        >
+        <DropdownMenuItem onSelect={handleOpenProjectsAndWorktrees}>
           <FolderOpen className="size-3.5 shrink-0" aria-hidden />
           <span>{t('pelago.topbar.openWorktreeTree', 'Projects & Worktrees')}</span>
         </DropdownMenuItem>

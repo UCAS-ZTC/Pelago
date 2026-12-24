@@ -9,7 +9,7 @@ const PlainSshTerminalPanelsSurface = lazy(() => import('./PlainSshTerminalPanel
 export function plainSshUnmanagedNotice(t: Translate = translate): string {
   return t(
     'auto.components.plainSshTerminal.unmanaged',
-    'Plain SSH — unmanaged. Not an Orca workspace: agents and tabs here aren’t tracked, and this terminal isn’t restored. Closing it ends the SSH session.'
+    'Plain SSH terminal — unmanaged session. Terminal history isn’t saved here (use Pelago Direct in the workspace for SFTP file editing and AI assistance). Closing ends the SSH session.'
   )
 }
 

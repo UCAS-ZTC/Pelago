@@ -1,5 +1,6 @@
 import { stat } from 'node:fs/promises'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
 import { isDefinitiveAbsence } from '../../../../shared/errors/definitive-filesystem-absence'
 import { AgentSessionPreSpawnError } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
 import type { AgentSessionRecordStore } from '../records/agent-session-record-store'
@@ -41,6 +42,13 @@ export async function resolveAgentSessionLaunchDirectory(
   deps: AgentSessionLaunchDirectoryDeps,
   record: AgentSessionRecord
 ): Promise<string> {
+  if (
+    record.workspaceTarget &&
+    (record.workspaceTarget.executionHostId !== LOCAL_EXECUTION_HOST_ID ||
+      Boolean(record.workspaceTarget.wslDistro))
+  ) {
+    return record.launchDirectory ?? record.workspaceTarget.remoteRootPath
+  }
   const pinned = agentSessionPinnedLaunchDirectory(record)
   if (pinned !== undefined) {
     if (!(await isDirectory(pinned))) {

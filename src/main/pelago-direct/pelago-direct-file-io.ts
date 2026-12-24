@@ -3,7 +3,6 @@ import { randomUUID } from 'node:crypto'
 import { constants as fsConstants } from 'node:fs'
 import { lstat, open, realpath } from 'node:fs/promises'
 import { dirname, extname, join } from 'node:path'
-import { createTwoFilesPatch } from 'diff'
 import iconv from 'iconv-lite'
 import {
   detectLegacyOfficeFormat,
@@ -14,10 +13,10 @@ import { isENOENT } from '../filesystem/local-file-io/filesystem-path-containmen
 import { readLocalFileBounded } from '../filesystem/local-file-io/local-regular-file-read'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 import { assertNoSymlinkBetween, PathSandboxError } from './pelago-direct-path-sandbox'
+import { computeBridgeDiff } from './workspace-bridge/direct-workspace-bridge'
 
 export const MAX_DIRECT_READ_FILE_BYTES = 2 * 1024 * 1024
 export const MAX_DIRECT_WRITE_FILE_BYTES = 4 * 1024 * 1024
-const MAX_DIFF_COMBINED_BYTES = 512 * 1024
 const UTF8_FATAL_DECODER = new TextDecoder('utf-8', { fatal: true })
 const UTF16LE_FATAL_DECODER = new TextDecoder('utf-16le', { fatal: true })
 const UTF16BE_FATAL_DECODER = new TextDecoder('utf-16be', { fatal: true })
@@ -206,17 +205,7 @@ export function buildBoundedDirectDiff(
   oldStr: string,
   newStr: string
 ): DirectToolDiff | undefined {
-  if (
-    Buffer.byteLength(oldStr, 'utf8') + Buffer.byteLength(newStr, 'utf8') >
-    MAX_DIFF_COMBINED_BYTES
-  ) {
-    return undefined
-  }
-  const patch = createTwoFilesPatch(oldName, `b/${displayPath}`, oldStr, newStr, '', '', {
-    context: 3,
-    maxEditLength: 4096
-  })
-  return patch ? { path: displayPath, patch } : undefined
+  return computeBridgeDiff(displayPath, oldName, oldStr, newStr)
 }
 
 export async function verifyDirectTargetBeforeMutate(

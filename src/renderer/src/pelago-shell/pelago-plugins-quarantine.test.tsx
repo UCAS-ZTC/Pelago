@@ -162,7 +162,6 @@ describe('[P0-7] Plugins Cloud-Compat Quarantine across all 4 bypass surfaces', 
           width={240}
           activeWorktreeId={null}
           isWebClient={false}
-          worktreeSidebar={<div />}
         />
       </TooltipProvider>
     )

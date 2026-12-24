@@ -16,6 +16,9 @@ import { upsertAddedRepoWithProjectHostSetup } from '../completion/add-repo-stor
 import { worktreeRefreshOptions } from '../host-selection/add-repo-runtime-owner'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import { runWithFinally } from '@/lib/run-with-finally'
+import { markOnboardingProjectAdded } from '@/components/onboarding/onboarding-project-checklist'
+import { activateWorktreeFromSidebar } from '@/lib/workspace/activation/sidebar-worktree-activation'
+import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
 
 export function useRemoteRepo(
   fetchWorktrees: (
@@ -160,14 +163,52 @@ export function useRemoteRepo(
         } catch (err) {
           const message = extractIpcErrorMessage(err, String(err))
           if (message.includes('Not a valid git repository')) {
-            // Match local adds: confirm non-git feature limits before handing off to a folder workspace.
-            closeModal()
-            useAppStore.getState().openModal('confirm-non-git-folder', {
-              folderPath: trimmedRemotePath,
-              connectionId: selectedTargetId,
-              runtimeEnvironmentId: serverEnvironmentId
-            })
-            return
+            try {
+              const addedFolder = await addRuntimeSshRepo(serverEnvironmentId, {
+                connectionId: selectedTargetId,
+                remotePath: trimmedRemotePath,
+                kind: 'folder'
+              })
+              const { alreadyPresent: folderAlreadyPresent, repo: folderRepo } =
+                upsertAddedRepoWithProjectHostSetup(addedFolder, {
+                  runtimeEnvironmentId: serverEnvironmentId
+                })
+              if (folderAlreadyPresent) {
+                useAppStore.getState().clearOrcaHookTrustForRepo(folderRepo.id)
+              }
+              if (!mountedRef.current || gen !== remoteGenRef.current) {
+                return
+              }
+              toast.success(
+                translate(
+                  'auto.components.sidebar.AddRepoSteps.df8b0e6c22',
+                  'Project added on SSH host'
+                ),
+                { description: folderRepo.displayName }
+              )
+              await markOnboardingProjectAdded('addedFolder')
+              const ownerOptions = worktreeRefreshOptions(serverEnvironmentId)
+              await fetchWorktrees(folderRepo.id, ownerOptions)
+              if (!mountedRef.current || gen !== remoteGenRef.current) {
+                return
+              }
+              const candidates = selectWorktreesByRepo(useAppStore.getState())[folderRepo.id] ?? []
+              const folderWorktree =
+                candidates.find((w) => w.hostId === ownerOptions.executionHostId) ?? candidates[0]
+              closeModal()
+              if (folderWorktree) {
+                await activateWorktreeFromSidebar(
+                  folderWorktree.id,
+                  folderWorktree.hostId ?? ownerOptions.executionHostId
+                )
+              }
+              return
+            } catch (folderErr) {
+              if (mountedRef.current && gen === remoteGenRef.current) {
+                setRemoteError(extractIpcErrorMessage(folderErr, String(folderErr)))
+              }
+              return
+            }
           }
           if (mountedRef.current && gen === remoteGenRef.current) {
             setRemoteError(message)

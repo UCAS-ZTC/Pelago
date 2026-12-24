@@ -29,6 +29,7 @@ import { resolvePelagoDirectSelection } from './pelago-direct-model-catalog'
 import { PelagoDirectPromptRegistry } from './pelago-direct-prompt-registry'
 import {
   applyPelagoDirectOption,
+  normalizePelagoDirectInteractionMode,
   resolveAndSyncDirectDispatchOptions,
   syncPelagoDirectSelectedEffort
 } from './pelago-direct-session-options'
@@ -73,7 +74,7 @@ export class PelagoDirectSession {
     this.mcpBridge = new PelagoDirectMcpBridge({ initialBotId: deps.initialBotId ?? null })
     for (const [k, v] of Object.entries(deps.initialOptions)) {
       if (v) {
-        this.selected.set(k, v)
+        this.selected.set(k, k === 'interactionMode' ? normalizePelagoDirectInteractionMode(v) : v)
       }
     }
     this.permissionChoice = deps.initialPermissionMode ?? 'ask'
@@ -176,7 +177,8 @@ export class PelagoDirectSession {
     const { interactionMode, effort } = resolveAndSyncDirectDispatchOptions(
       this.selected,
       resolved?.selection ?? null,
-      input.executionOptions
+      input.executionOptions,
+      this.deps.readRecord()?.options?.interactionMode
     )
 
     this.heldSends.add(input.clientMessageId)
@@ -198,17 +200,11 @@ export class PelagoDirectSession {
       // Reuse the client submission identity directly so handover decorations never duplicate user bubbles.
       const userIdentity = { provider: 'orca' as const, clientMessageId: input.clientMessageId }
       const userItemId = agentJournalItemKey(userIdentity)
-      this.deps.sink.appendItem(
-        turnIdentity,
-        { kind: 'turn', turnId, state: 'running', userItemId, startedAt, requestedAt },
-        { turnScope }
-      )
+      this.deps.sink.appendItem(turnIdentity, { kind: 'turn', turnId, state: 'running', userItemId, startedAt, requestedAt }, { turnScope })
       this.deps.sink.publish()
 
       if (isLocalHelp) {
-        emitPelagoDirectLocalHelpTurn({
-          sessionId: this.deps.sessionId, turnId, turnIdentity, turnScope, userItemId, startedAt, requestedAt, sink: this.deps.sink
-        })
+        emitPelagoDirectLocalHelpTurn({ sessionId: this.deps.sessionId, turnId, turnIdentity, turnScope, userItemId, startedAt, requestedAt, sink: this.deps.sink })
         return { state: 'accepted', providerIdentity: userIdentity, ranOptions: Object.fromEntries(this.selected) }
       }
       if (isLocalPipeline || !resolved) {
@@ -220,11 +216,7 @@ export class PelagoDirectSession {
           botToolsToken: this.deps.botToolsToken, signal: controller.signal,
           sink: this.deps.sink, readActsForOwner: this.deps.readActsForOwner,
           pelagoDirectCollab: this.deps.pelagoDirectCollab, isEnded: () => this.endedEmitted,
-          onDone: () => {
-            if (this.activeTurn?.turnId === turnId) {
-              this.activeTurn = null
-            }
-          }
+          onDone: () => { if (this.activeTurn?.turnId === turnId) { this.activeTurn = null } }
         })
         this.activeTurn = { turnId, controller, done }
         return { state: 'accepted', providerIdentity: userIdentity, ranOptions: Object.fromEntries(this.selected) }
@@ -238,9 +230,7 @@ export class PelagoDirectSession {
         ...(effectiveWindowCapTokens ? { effectiveWindowCapTokens } : {}),
         onEffectiveWindowNarrowed: (capTokens) => {
           const prev = this.effectiveWindowCapByModel.get(modelCapKey)
-          if (!prev || capTokens < prev) {
-            this.effectiveWindowCapByModel.set(modelCapKey, capTokens)
-          }
+          if (!prev || capTokens < prev) { this.effectiveWindowCapByModel.set(modelCapKey, capTokens) }
         },
         sessionAttachedCache: this.attachedFilesCache, permissionChoice: this.permissionChoice,
         getPermissionChoice: () => this.permissionChoice,
@@ -251,11 +241,7 @@ export class PelagoDirectSession {
         worktreeId: this.deps.readRecord()?.location.workspaceId ?? null,
         mcpBridge: this.mcpBridge, shouldEmitCompactionNotice: this.shouldEmitCompactionNotice,
         isEnded: () => this.endedEmitted, controller,
-        onDone: () => {
-          if (this.activeTurn?.turnId === turnId) {
-            this.activeTurn = null
-          }
-        }
+        onDone: () => { if (this.activeTurn?.turnId === turnId) { this.activeTurn = null } }
       })
       this.activeTurn = { turnId, controller, done }
       return { state: 'accepted', providerIdentity: userIdentity, ranOptions: Object.fromEntries(this.selected) }
@@ -264,25 +250,15 @@ export class PelagoDirectSession {
     }
   }
 
-  async answerPrompt(
-    itemId: string,
-    response: AgentSessionPromptResponse,
-    commit: () => Promise<void>
-  ): Promise<void> {
-    const status = await this.prompts.resolveByItemId(itemId, response, () =>
-      commit().then(() => true)
-    )
+  async answerPrompt(itemId: string, response: AgentSessionPromptResponse, commit: () => Promise<void>): Promise<void> {
+    const status = await this.prompts.resolveByItemId(itemId, response, () => commit().then(() => true))
     if (status === 'not-found' || status === 'already-claimed' || status === 'invalid-response') {
       throw new AgentSessionPromptUnavailableError(`Prompt "${itemId}" unavailable (${status}).`)
     }
   }
 
   async dismissPrompt(itemId: string, commit: () => Promise<void>, answer = true): Promise<void> {
-    const status = await this.prompts.dismissByItemId(
-      itemId,
-      () => commit().then(() => true),
-      answer
-    )
+    const status = await this.prompts.dismissByItemId(itemId, () => commit().then(() => true), answer)
     if (status === 'not-found' || status === 'already-claimed') {
       throw new AgentSessionPromptUnavailableError(`Prompt "${itemId}" unavailable (${status}).`)
     }

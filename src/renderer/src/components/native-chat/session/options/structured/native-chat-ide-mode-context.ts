@@ -1,19 +1,79 @@
-// Live mode synchronization bridge between Engineering IDE's Agent/Plan/Ask selector and mounted NativeChatStructuredSession.
+// Live mode & session-control synchronization bridge between Engineering IDE's Unified Composer and mounted NativeChatStructuredSession.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react'
 import type { SessionOptionDescriptor, SessionOptionsSurface } from '../../../../../../../shared/native-chat/input/native-chat-session-options'
 
 export type NativeChatIdeAgentMode = 'agent' | 'plan' | 'ask'
+export type NativeChatIdeReportedMode = 'default' | 'plan' | 'ask'
 
 export const IDE_ASK_MODE_PROMPT_PREFIX =
   '[Ask mode — answer concisely without modifying files]\n'
 
+export type NativeChatIdeLiveController = {
+  send?: (text: string) => boolean | 'queued'
+  stop?: () => Promise<unknown> | void
+  setOption?: (id: string, value: string) => Promise<unknown>
+}
+
+export type NativeChatIdeLiveSnapshot = {
+  isWorking: boolean
+  canStop: boolean
+  stopPressed: boolean
+  sendOut: boolean
+  activeModelOption: string | null
+  admitsAsk: boolean
+  modelChoices: readonly { value: string; label: string }[]
+}
+
 export type NativeChatIdeModeBridge = {
   agentMode: NativeChatIdeAgentMode
   modeChangeVersion: number
-  onInteractionModeSynced: (interactionMode: 'default' | 'plan') => void
+  onInteractionModeSynced(interactionMode: NativeChatIdeReportedMode): void
+  pendingModelOption?: { value: string; version: number } | null
+  registerLiveController?: (controller: NativeChatIdeLiveController | null) => void
+  onLiveSnapshotChange?: (snapshot: NativeChatIdeLiveSnapshot) => void
 }
 
 export const NativeChatIdeModeContext = createContext<NativeChatIdeModeBridge | null>(null)
+
+export function localizeNativeChatApprovalTitle(
+  rawTitle: string,
+  t: (key: string, fallback: string, vars?: Record<string, string>) => string
+): string {
+  if (rawTitle === 'Run shell command') {
+    return t('components.native-chat.approval.runShellCommand', 'Run shell command')
+  }
+  const prefixes: readonly [string, string, string][] = [
+    ['Write file', 'components.native-chat.approval.writeFile', 'Write file'],
+    ['Edit file', 'components.native-chat.approval.editFile', 'Edit file'],
+    ['Delete file', 'components.native-chat.approval.deleteFile', 'Delete file']
+  ]
+  for (const [verb, key, fallback] of prefixes) {
+    if (rawTitle === verb) {
+      return t(key, fallback)
+    }
+    if (rawTitle.startsWith(`${verb}: `)) {
+      const targetPath = rawTitle.slice(verb.length + 2)
+      return t(`${key}Path`, `${fallback}: {{path}}`, { path: targetPath })
+    }
+  }
+  return rawTitle
+}
+
+export function localizeNativeChatApprovalOptionLabel(
+  option: { label: string; send: string },
+  t: (key: string, fallback: string) => string
+): string {
+  if (option.send === 'allow_once' && option.label === 'Allow once') {
+    return t('components.native-chat.approval.allowOnce', 'Allow once')
+  }
+  if (option.send === 'allow_always' && option.label === 'Allow for session') {
+    return t('components.native-chat.approval.allowForSession', 'Allow for session')
+  }
+  if (option.send === 'reject_once' && option.label === 'Deny') {
+    return t('components.native-chat.approval.deny', 'Deny')
+  }
+  return option.label
+}
 
 export function decorateIdeModeOutgoingText(
   text: string,
@@ -28,26 +88,104 @@ export function decorateIdeModeOutgoingText(
   return `${IDE_ASK_MODE_PROMPT_PREFIX}${text}`
 }
 
-function readReportedInteractionMode(
-  snapshot: readonly SessionOptionDescriptor[]
-): 'default' | 'plan' | undefined {
+function readInteractionModeDescriptor(snapshot: readonly SessionOptionDescriptor[]): {
+  currentValue: NativeChatIdeReportedMode | undefined
+  hasNativeAskChoice: boolean
+} {
   const descriptor = snapshot.find((entry) => entry.id === 'interactionMode')
   if (descriptor?.kind.type !== 'select') {
-    return undefined
+    return { currentValue: undefined, hasNativeAskChoice: false }
   }
   const value = descriptor.kind.currentValue
-  return value === 'plan' || value === 'default' ? value : undefined
+  const currentValue =
+    value === 'plan' || value === 'default' || value === 'ask' ? value : undefined
+  const hasNativeAskChoice = descriptor.kind.choices.some((choice) => choice.value === 'ask')
+  return { currentValue, hasNativeAskChoice }
 }
 
-export function useNativeChatIdeModeSync(controller: {
+function readModelDescriptor(snapshot: readonly SessionOptionDescriptor[]): {
+  activeModelOption: string | null
+  modelChoices: readonly { value: string; label: string }[]
+} {
+  const descriptor = snapshot.find((entry) => entry.category === 'model')
+  if (descriptor?.kind.type !== 'select') {
+    return { activeModelOption: null, modelChoices: [] }
+  }
+  const activeModelOption =
+    descriptor.valueSource !== 'unknown' && descriptor.kind.currentValue
+      ? descriptor.kind.currentValue
+      : (descriptor.fallbackModel ?? null)
+  const modelChoices = descriptor.kind.choices.map((c) => ({
+    value: c.value,
+    label: c.label
+  }))
+  return { activeModelOption, modelChoices }
+}
+
+export type NativeChatIdeControllerInput = {
   optionSnapshot: readonly SessionOptionDescriptor[]
   optionSurface: SessionOptionsSurface
-}): { decorateOutgoingText: (text: string) => string } | null {
+  send?: (text: string) => boolean | 'queued'
+  stop?: () => Promise<unknown> | void
+  isWorking?: boolean
+  canStop?: boolean
+  stopPressed?: boolean
+  sendOut?: boolean
+}
+
+export function useNativeChatIdeModeSync(controller: NativeChatIdeControllerInput): {
+  decorateOutgoingText: (text: string) => string
+} | null {
   const bridge = useContext(NativeChatIdeModeContext)
-  const reportedMode = readReportedInteractionMode(controller.optionSnapshot)
+  const { currentValue: reportedMode, hasNativeAskChoice } = readInteractionModeDescriptor(
+    controller.optionSnapshot
+  )
+  const { activeModelOption, modelChoices } = readModelDescriptor(controller.optionSnapshot)
   const appliedVersionRef = useRef(0)
-  const pendingTargetRef = useRef<'default' | 'plan' | null>(null)
-  const lastReportedRef = useRef<'default' | 'plan' | undefined>(undefined)
+  const pendingTargetRef = useRef<NativeChatIdeReportedMode | null>(null)
+  const lastReportedRef = useRef<NativeChatIdeReportedMode | undefined>(undefined)
+  const appliedModelVersionRef = useRef(0)
+
+  const registerLiveController = bridge?.registerLiveController
+  const onLiveSnapshotChange = bridge?.onLiveSnapshotChange
+
+  useEffect(() => {
+    if (!registerLiveController) {
+      return
+    }
+    registerLiveController({
+      send: controller.send,
+      stop: controller.stop,
+      setOption: (id, value) => controller.optionSurface.setOption(id, value)
+    })
+    return () => {
+      registerLiveController(null)
+    }
+  }, [controller.optionSurface, controller.send, controller.stop, registerLiveController])
+
+  useEffect(() => {
+    if (!onLiveSnapshotChange) {
+      return
+    }
+    onLiveSnapshotChange({
+      isWorking: Boolean(controller.isWorking),
+      canStop: Boolean(controller.canStop),
+      stopPressed: Boolean(controller.stopPressed),
+      sendOut: Boolean(controller.sendOut),
+      activeModelOption,
+      admitsAsk: hasNativeAskChoice,
+      modelChoices
+    })
+  }, [
+    activeModelOption,
+    controller.canStop,
+    controller.isWorking,
+    controller.sendOut,
+    controller.stopPressed,
+    hasNativeAskChoice,
+    modelChoices,
+    onLiveSnapshotChange
+  ])
 
   useEffect(() => {
     if (!bridge) {
@@ -63,7 +201,14 @@ export function useNativeChatIdeModeSync(controller: {
     if (bridge.modeChangeVersion <= appliedVersionRef.current) {
       return
     }
-    const desired: 'default' | 'plan' = bridge.agentMode === 'agent' ? 'default' : 'plan'
+    const desired: NativeChatIdeReportedMode =
+      bridge.agentMode === 'agent'
+        ? 'default'
+        : bridge.agentMode === 'plan'
+          ? 'plan'
+          : controller.optionSurface.admits?.('interactionMode', 'ask')
+            ? 'ask'
+            : 'plan'
     if (reportedMode === desired) {
       appliedVersionRef.current = bridge.modeChangeVersion
       pendingTargetRef.current = null
@@ -80,6 +225,18 @@ export function useNativeChatIdeModeSync(controller: {
       }
     })
   }, [bridge, controller.optionSnapshot, controller.optionSurface, reportedMode])
+
+  const pendingModel = bridge?.pendingModelOption
+  useEffect(() => {
+    if (!pendingModel || pendingModel.version <= appliedModelVersionRef.current) {
+      return
+    }
+    if (!controller.optionSurface.admits?.('model', pendingModel.value)) {
+      return
+    }
+    appliedModelVersionRef.current = pendingModel.version
+    void controller.optionSurface.setOption('model', pendingModel.value).catch(() => undefined)
+  }, [controller.optionSnapshot, controller.optionSurface, pendingModel])
 
   useEffect(() => {
     const previous = lastReportedRef.current
@@ -102,8 +259,16 @@ export function useNativeChatIdeModeSync(controller: {
 
   const agentMode = bridge?.agentMode
   const decorateOutgoingText = useCallback(
-    (text: string) => (agentMode ? decorateIdeModeOutgoingText(text, agentMode) : text),
-    [agentMode]
+    (text: string) => {
+      if (!agentMode) {
+        return text
+      }
+      if (agentMode === 'ask' && hasNativeAskChoice) {
+        return text
+      }
+      return decorateIdeModeOutgoingText(text, agentMode)
+    },
+    [agentMode, hasNativeAskChoice]
   )
 
   return useMemo(

@@ -86,6 +86,54 @@
   --tab-contrast-mix: 6%;
 }
 
+/* Frame-0 OS dark fallback before JS hydrates .dark / .light; overridden once .light or .dark is applied. */
+@media (prefers-color-scheme: dark) {
+  :root:not(.light):not([data-pelago-theme='classic']) {
+    color-scheme: dark;
+    --background: #171320;
+    --editor-surface: #171320;
+    --foreground: #e8e4f0;
+    --card: #1f1a2e;
+    --card-foreground: #e8e4f0;
+    --popover: #241e35;
+    --popover-foreground: #e8e4f0;
+    --primary: #e06baa;
+    --primary-foreground: #12101c;
+    --secondary: #312a47;
+    --secondary-foreground: #e8e4f0;
+    --muted: #1c1728;
+    --muted-foreground: #a696c9;
+    --accent: #372135;
+    --accent-foreground: #f6d6e7;
+    --border: #3d3945;
+    --input: #413d4a;
+    --ring: #e06baa;
+    --text-link: #e06baa;
+    --theme-accent-foreground: #12101c;
+    --worktree-sidebar: #12101c;
+    --worktree-sidebar-foreground: #e8e4f0;
+    --worktree-sidebar-accent: #372135;
+    --worktree-sidebar-accent-foreground: #f6d6e7;
+    --worktree-sidebar-border: #3d3945;
+    --worktree-sidebar-section-divider: #45414e;
+    --worktree-sidebar-ring: #e06baa;
+    --sidebar: #12101c;
+    --sidebar-foreground: #e8e4f0;
+    --sidebar-primary: #e06baa;
+    --sidebar-primary-foreground: #12101c;
+    --sidebar-accent: #372135;
+    --sidebar-accent-foreground: #f6d6e7;
+    --sidebar-border: #3d3945;
+    --sidebar-ring: #e06baa;
+    --tab-bar: #12101c;
+    --tab-active: #171320;
+    --tab-active-foreground: #e8e4f0;
+    --tab-active-indicator: #e06baa;
+    --tab-inactive: #12101c;
+    --tab-inactive-foreground: #a696c9;
+  }
+}
+
 :root.dark:not([data-pelago-theme='classic']) {
   --background: #171320;
   --editor-surface: #171320;
@@ -1181,4 +1229,23 @@
     [data-pelago-narrow-drawer] *
   ) {
   background-color: color-mix(in srgb, var(--card) 86%, transparent);
+}
+
+/* Fallback surface backgrounds for Monaco and xterm so initial mount or theme switches never flash #fff or #000. */
+.monaco-editor,
+.monaco-editor-background,
+.monaco-editor .margin,
+.monaco-diff-editor {
+  background-color: var(--editor-surface);
+}
+
+:root[data-code-editor-theme] :is(.monaco-editor, .monaco-editor-background, .monaco-diff-editor) {
+  background-color: var(--code-editor-background, var(--editor-surface));
+}
+
+:root:not([data-window-material]):not([data-theme-background]) .xterm:not(.allow-transparency),
+:root:not([data-window-material]):not([data-theme-background])
+  .xterm:not(.allow-transparency)
+  .xterm-screen {
+  background-color: var(--editor-surface);
 }

@@ -2,6 +2,7 @@
 import React, { useRef, useState } from 'react'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { useTranslate } from '@/i18n/use-translate'
+import { runWithFinally } from '@/lib/run-with-finally'
 import type {
   ModelFabricProvider,
   ModelFabricRouteGroup
@@ -39,21 +40,24 @@ export function PelagoModelFabricRouteGroupSheet(props: {
       return
     }
     confirmingRef.current = true
-    try {
-      const ok = await confirmDiscard({
-        title: t('pelago.modelFabric.groups.discardTitle', 'Discard unsaved route group changes?'),
-        description: t(
-          'pelago.modelFabric.groups.discardDesc',
-          'Your unsaved routing rules and targets will be lost.'
-        )
-      })
-      if (ok) {
-        dirtyRef.current = false
-        props.onOpenChange(false)
+    await runWithFinally(
+      async () => {
+        const ok = await confirmDiscard({
+          title: t('pelago.modelFabric.groups.discardTitle', 'Discard unsaved route group changes?'),
+          description: t(
+            'pelago.modelFabric.groups.discardDesc',
+            'Your unsaved routing rules and targets will be lost.'
+          )
+        })
+        if (ok) {
+          dirtyRef.current = false
+          props.onOpenChange(false)
+        }
+      },
+      () => {
+        confirmingRef.current = false
       }
-    } finally {
-      confirmingRef.current = false
-    }
+    )
   }
 
   const guardCloseEvent = (event: { preventDefault: () => void }) => {

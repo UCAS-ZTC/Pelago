@@ -15,8 +15,15 @@ import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import { OverlayActivityOwner } from '@/components/ui/use-overlay-focus-scope'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import {
+  getRepoExecutionHostId,
+  parseExecutionHostId
+} from '../../../../../shared/execution-host/execution-host'
+import { getFolderSourceRepos } from '../../../../../shared/folder-workspaces/folder-workspace-source-repos'
 import { getWorktreeGitIdentityDisplay } from '../../../../../shared/worktree/row-display/git-identity-display'
 import { isFolderRepo } from '../../../../../shared/repository/repo-kind'
+import { findIndexedProjectGroupOwner } from '@/lib/workspace/ownership/worktree-runtime-owner-index'
+import { FolderSnapshotSourceControlPanel } from './FolderSnapshotSourceControlPanel'
 import { SourceControlPanel } from '../source-control/panel/panel'
 import {
   SourceControlScopeProvider,
@@ -197,6 +204,7 @@ export default function FolderWorkspaceSourceControlPanel() {
   const workspaceLineageByChildKey = useAppStore((state) => state.workspaceLineageByChildKey)
   const worktreeLineageById = useAppStore((state) => state.worktreeLineageById)
   const repos = useAppStore((state) => state.repos)
+  const projectGroups = useAppStore((state) => state.projectGroups)
   const resolution = useMemo(
     () =>
       getAttachedWorktreesForFolderWorkspace({
@@ -230,11 +238,39 @@ export default function FolderWorkspaceSourceControlPanel() {
   )
   const [scrollRoot, setScrollRoot] = useState<HTMLDivElement | null>(null)
   const [refreshers] = useState(() => new Set<() => void>())
+  const folderWorkspace = resolution.folderWorkspace
+  const hasGitSourceRepos = useMemo(() => {
+    if (!folderWorkspace?.projectGroupId) {
+      return false
+    }
+    const projectGroup = findIndexedProjectGroupOwner(
+      projectGroups,
+      folderWorkspace.projectGroupId,
+      folderWorkspace.executionHostId ?? undefined
+    )
+    return getFolderSourceRepos(repos, projectGroups, projectGroup).length > 0
+  }, [folderWorkspace, projectGroups, repos])
+  const isPlainFolderWorkspace =
+    owners.length === 0 && Boolean(folderWorkspace?.folderPath) && !hasGitSourceRepos
   // Each section's scheduler applies the status tier, coalescing, abort and stale-result guards.
   const refresh = () => {
     for (const refreshNow of refreshers) {
       refreshNow()
     }
+  }
+  if (isPlainFolderWorkspace && folderWorkspace?.folderPath) {
+    const folderHostId = getRepoExecutionHostId(folderWorkspace)
+    const parsedHost = parseExecutionHostId(folderHostId)
+    return (
+      <FolderSnapshotSourceControlPanel
+        workspaceId={`folder:${folderWorkspace.id}`}
+        sourceDir={folderWorkspace.folderPath}
+        workspaceName={folderWorkspace.name}
+        executionHostId={folderHostId}
+        runtimeEnvironmentId={parsedHost?.kind === 'runtime' ? parsedHost.environmentId : null}
+        connectionId={folderWorkspace.connectionId ?? null}
+      />
+    )
   }
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">

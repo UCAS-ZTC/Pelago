@@ -2,6 +2,8 @@ import { useCallback, type Dispatch, type MutableRefObject, type SetStateAction 
 import { getEditorFileReadContext } from '@/lib/editor/file-operations/editor-file-operation-owner'
 import type { OpenFile } from '@/store/slices/editor/types/open-file'
 import { useAppStore } from '@/store/index'
+import { getFolderSnapshotFileDiff } from '@/runtime/filesystem/folder-snapshot-client'
+import { isFolderRepo } from '../../../../../shared/repository/repo-kind'
 import {
   getRuntimeGitBranchDiff,
   getRuntimeGitCommitDiff,
@@ -126,8 +128,30 @@ export function useEditorPanelDiffContentLoader({
             }
             let pending = inFlightDiffReads.get(key)
             if (!pending) {
-              const promise: Promise<DiffContent> =
-                effectiveDiffSource === 'commit'
+              const storeState = useAppStore.getState()
+              const knownWorktree = storeState.getKnownWorktreeById(
+                file.worktreeId,
+                storeState.activeWorkspaceExecutionHostId ?? undefined
+              )
+              const knownRepo = knownWorktree
+                ? storeState.repos.find((r) => r.id === knownWorktree.repoId)
+                : undefined
+              const isFolderWorkspace =
+                file.worktreeId.startsWith('folder:') || Boolean(knownRepo && isFolderRepo(knownRepo))
+              const promise: Promise<DiffContent> = isFolderWorkspace
+                ? getFolderSnapshotFileDiff({
+                    workspaceId: file.worktreeId,
+                    sourceDir: worktreePath,
+                    relativePath: file.relativePath,
+                    executionHostId:
+                      knownWorktree?.hostId ??
+                      knownRepo?.executionHostId ??
+                      storeState.activeWorkspaceExecutionHostId,
+                    runtimeEnvironmentId:
+                      fileTarget.kind === 'environment' ? fileTarget.environmentId : null,
+                    connectionId
+                  })
+                : effectiveDiffSource === 'commit'
                   ? commitCompare
                     ? getRuntimeGitCommitDiff(
                         {

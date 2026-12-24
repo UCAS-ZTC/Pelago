@@ -20,7 +20,8 @@ import type {
   AgentSessionExecutionLocation,
   AgentSessionLaunchArgs,
   AgentSessionLaunchEnv,
-  AgentSessionRecord
+  AgentSessionRecord,
+  AgentSessionWorkspaceTarget
 } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import {
   AgentSessionRefusalError,
@@ -63,6 +64,7 @@ export type AgentSessionAttachParams = {
   options?: Readonly<Record<string, string>>
   modelFabric?: { providerId: string; modelId: string } | null
   personaBotId?: string
+  workspaceTarget?: AgentSessionWorkspaceTarget
   /** Exclude tab placement from conversation identity/fingerprints. */
   surfaceTabId?: string
   launchArgs?: string[]
@@ -220,6 +222,9 @@ export function reserveRequestFor(input: {
       : {}),
     ...(params.envelope.expectedRuntimeFence === null && params.personaBotId
       ? { personaBotId: params.personaBotId }
+      : {}),
+    ...(params.envelope.expectedRuntimeFence === null && params.workspaceTarget
+      ? { workspaceTarget: params.workspaceTarget }
       : {}),
     ...(params.envelope.expectedRuntimeFence === null && params.surfaceTabId
       ? { surfaceTabId: params.surfaceTabId }

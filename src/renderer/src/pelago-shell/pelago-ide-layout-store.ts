@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from 'react'
 
 export type PelagoIdeLeftTab = 'explorer' | 'search' | 'source-control' | 'worktrees'
-export type PelagoIdeBottomTab = 'terminal' | 'ports' | 'checks'
+export type PelagoIdeBottomTab = 'terminal' | 'problems' | 'ports' | 'checks'
 
 export type PelagoIdeLayoutState = {
   leftOpen: boolean
@@ -37,7 +37,7 @@ function clamp(value: number, min: number, max: number): number {
 const isLeftTab = (v: unknown): v is PelagoIdeLeftTab =>
   v === 'explorer' || v === 'search' || v === 'source-control' || v === 'worktrees'
 const isBottomTab = (v: unknown): v is PelagoIdeBottomTab =>
-  v === 'terminal' || v === 'ports' || v === 'checks'
+  v === 'terminal' || v === 'problems' || v === 'ports' || v === 'checks'
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   v !== null && typeof v === 'object' && !Array.isArray(v)
 

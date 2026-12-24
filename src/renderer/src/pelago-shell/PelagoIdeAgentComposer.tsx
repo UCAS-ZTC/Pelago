@@ -1,23 +1,37 @@
-// Coding IDE AI Agent composer + live Git Changed Files Review strip inside PelagoIdeAgentPanel.
-import { useEffect, useRef } from 'react'
-import { ArrowUp, AtSign, FileDiff, Loader2, SlidersHorizontal } from 'lucide-react'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger
-} from '@/components/ui/dropdown-menu'
+// Model Routing Center picker, execution-target toggle, and backward-compatible composer exports for PelagoIdeAgentPanel.
+import { useMemo, useState } from 'react'
+import { Check, Cpu, FileDiff, GitBranch, Laptop, Layers, SlidersHorizontal } from 'lucide-react'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
 import { cn } from '@/lib/class-names'
-import { basename } from '@/lib/path'
-import { isImeCompositionKeyDown } from '@/lib/text-input/ime/ime-composition-keyboard-event'
 import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
-import { PelagoIdeAgentModeSelector, type IdeAgentMode } from './PelagoIdeAgentModeSelector'
+import {
+  isModelFabricProviderRunnable,
+  isModelFabricRouteGroupRunnable
+} from '../../../shared/model-fabric/model-fabric-readiness'
+import type {
+  ModelFabricProvider,
+  ModelFabricRouteGroup
+} from '../../../shared/model-fabric/model-fabric-schemas'
+import type { IdeAgentMode } from './PelagoIdeAgentModeSelector'
+import type {
+  PelagoIdeExecutionTarget,
+  PelagoIdeModelSelectionRef
+} from './pelago-ide-agent-session-storage'
 
 export type { IdeAgentMode }
+
+export function formatPelagoIdeAgentName(
+  agent: TuiAgent,
+  t: ReturnType<typeof useTranslate>
+): string {
+  if (agent === 'pelago-direct') {
+    return t('pelago.ide.directAgentLabel', 'Pelago Direct')
+  }
+  return getAgentLabel(agent)
+}
 
 export function PelagoIdeChangedFilesBar({
   gitChangedCount,
@@ -62,282 +76,251 @@ export function PelagoIdeChangedFilesBar({
   )
 }
 
-export function PelagoIdeAgentComposer({
-  worktreeId,
-  canSend = true,
-  draft,
-  starting,
-  launchError,
-  needsModelFabricSetup = false,
-  needsRemoteExternalCliSetup = false,
-  setupAttentionCount = 0,
-  gitChangedCount,
-  activeFileRelativePath = null,
-  agentMode,
-  selectedAgent,
-  availableAgents,
-  onDraftChange,
-  onModeChange,
-  onAgentChange,
-  onSubmit,
-  onReviewChanges,
-  onOpenModelFabricSettings,
-  onOpenAgentSettings
+export function PelagoIdeExecutionTargetToggle({
+  executionTarget,
+  targetBranch,
+  isGitWorkspace,
+  locked,
+  disabled,
+  onChange
 }: {
-  worktreeId: string | null
-  canSend?: boolean
-  draft: string
-  starting: boolean
-  launchError: string | null
-  needsModelFabricSetup?: boolean
-  needsRemoteExternalCliSetup?: boolean
-  setupAttentionCount?: number
-  gitChangedCount: number
-  activeFileRelativePath?: string | null
-  agentMode: IdeAgentMode
-  selectedAgent: TuiAgent | null
-  availableAgents: readonly TuiAgent[]
-  onDraftChange: (value: string) => void
-  onModeChange: (mode: IdeAgentMode) => void
-  onAgentChange: (agent: TuiAgent) => void
-  onSubmit: () => void
-  onReviewChanges: () => void
-  onOpenModelFabricSettings?: () => void
-  onOpenAgentSettings?: () => void
+  executionTarget: PelagoIdeExecutionTarget
+  targetBranch?: string
+  isGitWorkspace: boolean
+  locked: boolean
+  disabled?: boolean
+  onChange: (next: PelagoIdeExecutionTarget) => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const textareaRef = useRef<HTMLTextAreaElement | null>(null)
-  const configureButtonRef = useRef<HTMLButtonElement | null>(null)
-  const setupBannerRef = useRef<HTMLDivElement | null>(null)
+  const isWorktree = executionTarget === 'worktree'
+  const cannotUseWorktree = !isGitWorkspace
+  const buttonDisabled = Boolean(disabled || locked || (!isWorktree && cannotUseWorktree))
 
-  useEffect(() => {
-    if (!needsModelFabricSetup || setupAttentionCount <= 0) {
-      return
-    }
-    if (configureButtonRef.current) {
-      configureButtonRef.current.focus()
-    } else {
-      setupBannerRef.current?.focus()
-    }
-  }, [needsModelFabricSetup, setupAttentionCount])
+  const label = isWorktree
+    ? targetBranch
+      ? t('pelago.ide.targetWorktreeBranch', '隔离分支: {{branch}}', { branch: targetBranch })
+      : t('pelago.ide.targetWorktree', '隔离分支 Worktree')
+    : t('pelago.ide.targetLocal', '当前目录')
 
-  const hasSetupAttention =
-    needsModelFabricSetup && (setupAttentionCount > 0 || Boolean(launchError))
-
-  const disabled = !worktreeId || !canSend || starting || !selectedAgent
-
-  const handleInsertActiveFileRef = (): void => {
-    if (!activeFileRelativePath || disabled) {
-      return
-    }
-    const token = `@${activeFileRelativePath}`
-    const el = textareaRef.current
-    const start = el?.selectionStart ?? draft.length
-    const end = el?.selectionEnd ?? draft.length
-    const before = draft.slice(0, start)
-    const after = draft.slice(end)
-    const needsLeadingSpace = before.length > 0 && !/\s$/.test(before)
-    const needsTrailingSpace = after.length === 0 || !/^\s/.test(after)
-    const insertText = `${needsLeadingSpace ? ' ' : ''}${token}${needsTrailingSpace ? ' ' : ''}`
-    const nextDraft = `${before}${insertText}${after}`
-    onDraftChange(nextDraft)
-    const caret = before.length + insertText.length
-    requestAnimationFrame(() => {
-      if (textareaRef.current) {
-        textareaRef.current.focus()
-        textareaRef.current.setSelectionRange(caret, caret)
-      }
-    })
-  }
+  const tooltip = cannotUseWorktree
+    ? t('pelago.ide.targetWorktreeDisabledNonGit', '非 Git 普通文件夹不支持隔离分支 Worktree')
+    : locked
+      ? t('pelago.ide.targetLockedHint', '线程启动后执行目标已锁定')
+      : isWorktree
+        ? t('pelago.ide.targetWorktreeTooltip', '在隔离 Git Worktree 分支中执行修改，完成后一键合并或丢弃')
+        : t('pelago.ide.targetLocalTooltip', '直接在当前工作区目录执行；点击切换为隔离分支 Worktree')
 
   return (
-    <div className="shrink-0 space-y-2 border-t border-sidebar-border/80 p-3">
-      <PelagoIdeChangedFilesBar
-        gitChangedCount={gitChangedCount}
-        onReviewChanges={onReviewChanges}
-      />
-
-      {needsRemoteExternalCliSetup ? (
-        <div
-          role="status"
-          data-pelago-ide-remote-cli-setup=""
-          className="space-y-1.5 rounded-lg border border-sidebar-border bg-sidebar-accent/60 px-2.5 py-2 text-2xs leading-relaxed text-sidebar-foreground"
-        >
-          <p>
-            {t(
-              'pelago.ide.remoteNeedsExternalCli',
-              'Pelago Direct runs on local native workspaces. For remote SSH or WSL workspaces, install and enable an external coding CLI (such as Claude Code or Codex) in Settings → Agents.'
-            )}
-          </p>
-          {onOpenAgentSettings ? (
-            <button
-              type="button"
-              data-pelago-ide-open-agent-settings=""
-              onClick={onOpenAgentSettings}
-              className="inline-flex cursor-pointer items-center gap-1 rounded border border-sidebar-border bg-background px-2 py-0.5 text-3xs font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <SlidersHorizontal className="size-3" aria-hidden />
-              <span>{t('pelago.ide.openAgentSettings', 'Open Agent Settings')}</span>
-            </button>
-          ) : null}
-        </div>
-      ) : needsModelFabricSetup ? (
-        <div
-          ref={setupBannerRef}
-          tabIndex={-1}
-          role={hasSetupAttention ? 'alert' : 'status'}
-          data-pelago-ide-direct-setup=""
-          data-pelago-ide-setup-attention={hasSetupAttention ? 'true' : undefined}
-          className={cn(
-            'space-y-1.5 rounded-lg border px-2.5 py-2 text-2xs leading-relaxed transition-colors',
-            hasSetupAttention
-              ? 'border-destructive/60 bg-destructive/10 text-foreground ring-1 ring-destructive/30'
-              : 'border-sidebar-border bg-sidebar-accent/60 text-sidebar-foreground'
-          )}
-        >
-          <p className={hasSetupAttention ? 'font-medium text-destructive' : undefined}>
-            {launchError ??
-              t(
-                'pelago.ide.directNeedsProvider',
-                'No Model Routing Center provider is configured yet. Add an API key or local Ollama model, or switch to another coding agent below.'
-              )}
-          </p>
-          {onOpenModelFabricSettings ? (
-            <button
-              ref={configureButtonRef}
-              type="button"
-              data-pelago-ide-open-model-fabric=""
-              onClick={onOpenModelFabricSettings}
-              className="inline-flex cursor-pointer items-center gap-1 rounded border border-sidebar-border bg-background px-2 py-0.5 text-3xs font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <SlidersHorizontal className="size-3" aria-hidden />
-              <span>{t('pelago.ide.configureModelFabric', 'Configure Model Routing Center')}</span>
-            </button>
-          ) : null}
-        </div>
-      ) : launchError ? (
-        <p role="alert" className="text-2xs text-destructive">
-          {launchError}
-        </p>
-      ) : null}
-
-      <div className="flex flex-col gap-2 rounded-xl border border-sidebar-border bg-background p-2.5 shadow-2xs focus-within:border-primary/60 focus-within:ring-1 focus-within:ring-primary/30">
-        <textarea
-          ref={textareaRef}
-          data-pelago-ide-agent-input=""
-          aria-label={t(
-            'pelago.ide.agentTurn1Placeholder',
-            'Plan, Build, or describe a code change…'
-          )}
-          rows={3}
-          value={draft}
-          disabled={disabled}
-          onChange={(event) => onDraftChange(event.target.value)}
-          onKeyDown={(event) => {
-            if (
-              event.key === 'Enter' &&
-              !event.shiftKey &&
-              !event.altKey &&
-              !event.ctrlKey &&
-              !event.metaKey &&
-              !isImeCompositionKeyDown(event)
-            ) {
-              event.preventDefault()
-              onSubmit()
-            }
-          }}
-          placeholder={t(
-            'pelago.ide.agentTurn1Placeholder',
-            'Plan, Build, or describe a code change…'
-          )}
-          className="w-full resize-none bg-transparent text-xs leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none"
-        />
-
-        <div className="flex items-end justify-between gap-2 pt-0.5">
-          <div className="flex min-w-0 flex-wrap items-center gap-1">
-            <PelagoIdeAgentModeSelector
-              agentMode={agentMode}
-              onModeChange={onModeChange}
-              side="top"
-            />
-
-            {activeFileRelativePath ? (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    data-pelago-ide-insert-active-file=""
-                    disabled={disabled}
-                    aria-label={t('pelago.ide.insertActiveFileAria', 'Insert @{{file}}', {
-                      file: activeFileRelativePath
-                    })}
-                    onClick={handleInsertActiveFileRef}
-                    className="inline-flex h-6 max-w-32 cursor-pointer items-center gap-0.5 truncate rounded-md border border-border/80 bg-muted/40 px-1.5 font-mono text-3xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-45"
-                  >
-                    <AtSign className="size-3 shrink-0" aria-hidden />
-                    <span className="truncate">{basename(activeFileRelativePath)}</span>
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent side="top" sideOffset={4}>
-                  {t('pelago.ide.insertActiveFileTooltip', 'Insert @{{file}} into prompt', {
-                    file: activeFileRelativePath
-                  })}
-                </TooltipContent>
-              </Tooltip>
-            ) : null}
-
-            {selectedAgent ? (
-              <DropdownMenu modal={false}>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    aria-label={t('pelago.ide.agentPickerAria', 'Select coding agent')}
-                    className="inline-flex h-6 max-w-36 cursor-pointer items-center gap-1 truncate rounded-md px-1.5 text-3xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <span className="truncate">{getAgentLabel(selectedAgent)}</span>
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent side="top" align="start" sideOffset={4}>
-                  <DropdownMenuRadioGroup
-                    value={selectedAgent}
-                    onValueChange={(val) => {
-                      const matched = availableAgents.find((entry) => entry === val)
-                      if (matched) {
-                        onAgentChange(matched)
-                      }
-                    }}
-                  >
-                    {availableAgents.map((agent) => (
-                      <DropdownMenuRadioItem key={agent} value={agent} indicator="check">
-                        {getAgentLabel(agent)}
-                      </DropdownMenuRadioItem>
-                    ))}
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ) : (
-              <span className="px-1.5 text-3xs text-muted-foreground">
-                {t('pelago.ide.noCodingAgent', 'No coding agent')}
-              </span>
-            )}
-          </div>
-
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span className="inline-flex">
           <button
             type="button"
-            data-pelago-ide-agent-send=""
-            disabled={disabled || !draft.trim()}
-            aria-label={t('pelago.ide.sendPrompt', 'Send to AI Agent')}
-            onClick={onSubmit}
-            className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full bg-foreground text-background transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-35"
-          >
-            {starting ? (
-              <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
-            ) : (
-              <ArrowUp className="size-3.5" aria-hidden />
+            disabled={buttonDisabled}
+            data-pelago-ide-execution-target={executionTarget}
+            aria-label={tooltip}
+            onClick={() => onChange(isWorktree ? 'local' : 'worktree')}
+            className={cn(
+              'inline-flex h-6 max-w-32 shrink-0 cursor-pointer items-center gap-1 rounded-md border px-1.5 text-3xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50',
+              isWorktree
+                ? 'border-primary/40 bg-primary/12 text-foreground hover:bg-primary/18'
+                : 'border-border/80 bg-muted/40 text-muted-foreground hover:bg-accent hover:text-foreground'
             )}
+          >
+            {isWorktree ? (
+              <GitBranch className="size-3 shrink-0 text-primary" aria-hidden />
+            ) : (
+              <Laptop className="size-3 shrink-0" aria-hidden />
+            )}
+            <span className="truncate">{label}</span>
           </button>
+        </span>
+      </TooltipTrigger>
+      <TooltipContent side="top" sideOffset={4}>
+        {tooltip}
+      </TooltipContent>
+    </Tooltip>
+  )
+}
+
+export function PelagoIdeModelRoutingPicker({
+  selectedAgent,
+  availableAgents,
+  providers,
+  routeGroups,
+  activeModelSelection,
+  defaultModelFabric,
+  disabled,
+  onSelectModel,
+  onSelectAgent,
+  onOpenModelFabricSettings
+}: {
+  selectedAgent: TuiAgent | null
+  availableAgents: readonly TuiAgent[]
+  providers: readonly ModelFabricProvider[]
+  routeGroups: readonly ModelFabricRouteGroup[]
+  activeModelSelection: PelagoIdeModelSelectionRef | null
+  defaultModelFabric: PelagoIdeModelSelectionRef | null
+  disabled?: boolean
+  onSelectModel: (selection: PelagoIdeModelSelectionRef) => void
+  onSelectAgent: (agent: TuiAgent) => void
+  onOpenModelFabricSettings?: () => void
+}): React.JSX.Element {
+  const t = useTranslate()
+  const [open, setOpen] = useState(false)
+
+  const runnableProviders = useMemo(
+    () => providers.filter(isModelFabricProviderRunnable),
+    [providers]
+  )
+  const runnableGroups = useMemo(() => {
+    const byId = new Map(providers.map((p) => [p.id, p]))
+    return routeGroups.filter((g) => isModelFabricRouteGroupRunnable(g, byId))
+  }, [providers, routeGroups])
+
+  const effectiveSelection = activeModelSelection ?? defaultModelFabric
+  const triggerLabel =
+    selectedAgent === 'pelago-direct' && effectiveSelection
+      ? effectiveSelection.modelId
+      : selectedAgent
+        ? formatPelagoIdeAgentName(selectedAgent, t)
+        : t('pelago.ide.noCodingAgent', 'No coding agent')
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          disabled={disabled}
+          data-pelago-ide-model-picker=""
+          aria-label={t('pelago.ide.modelPickerAria', '模型路由中心与代理选择')}
+          title={t('pelago.ide.modelRoutingCenter', '模型路由中心')}
+          className="inline-flex h-6 max-w-36 shrink-0 cursor-pointer items-center gap-1 rounded-md px-1.5 text-3xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-45"
+        >
+          <Cpu className="size-3 shrink-0 text-primary/85" aria-hidden />
+          <span className="truncate">{triggerLabel}</span>
+        </button>
+      </PopoverTrigger>
+      <PopoverContent side="top" align="start" sideOffset={6} className="w-72">
+        <div className="space-y-1.5 p-1.5">
+          <div className="flex items-center justify-between px-2 py-0.5">
+            <span className="inline-flex items-center gap-1 text-3xs font-semibold tracking-wide text-muted-foreground uppercase">
+              <Layers className="size-3 text-primary" aria-hidden />
+              <span>{t('pelago.ide.modelRoutingCenter', '模型路由中心')}</span>
+            </span>
+            {onOpenModelFabricSettings ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false)
+                  onOpenModelFabricSettings()
+                }}
+                className="inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-3xs font-medium text-primary hover:bg-primary/10"
+              >
+                <SlidersHorizontal className="size-2.5" aria-hidden />
+                <span>{t('pelago.ide.configureModelFabricShort', '配置')}</span>
+              </button>
+            ) : null}
+          </div>
+
+          <div className="scrollbar-sleek flex max-h-60 flex-col gap-0.5 overflow-y-auto">
+            {runnableGroups.map((group) => {
+              const isSelected =
+                selectedAgent === 'pelago-direct' &&
+                effectiveSelection?.providerId === 'group' &&
+                effectiveSelection.modelId === group.id
+              return (
+                <button
+                  key={`group:${group.id}`}
+                  type="button"
+                  onClick={() => {
+                    onSelectModel({ providerId: 'group', modelId: group.id })
+                    setOpen(false)
+                  }}
+                  className={cn(
+                    'flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-xs hover:bg-accent',
+                    isSelected && 'bg-accent/70 font-medium'
+                  )}
+                >
+                  <span className="min-w-0 truncate">{group.label}</span>
+                  {isSelected ? <Check className="size-3 shrink-0 text-primary" aria-hidden /> : null}
+                </button>
+              )
+            })}
+
+            {runnableProviders.map((provider) =>
+              provider.models
+                .filter((m) => m.id.trim() && m.enabled !== false)
+                .map((model) => {
+                  const isSelected =
+                    selectedAgent === 'pelago-direct' &&
+                    effectiveSelection?.providerId === provider.id &&
+                    effectiveSelection.modelId === model.id
+                  return (
+                    <button
+                      key={`${provider.id}:${model.id}`}
+                      type="button"
+                      data-pelago-ide-model-option={`${provider.id}/${model.id}`}
+                      onClick={() => {
+                        onSelectModel({ providerId: provider.id, modelId: model.id })
+                        setOpen(false)
+                      }}
+                      className={cn(
+                        'flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-xs hover:bg-accent',
+                        isSelected && 'bg-accent/70 font-medium'
+                      )}
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate">{model.displayName || model.id}</span>
+                        <span className="block truncate text-3xs text-muted-foreground">
+                          {provider.label}
+                        </span>
+                      </span>
+                      {isSelected ? (
+                        <Check className="size-3 shrink-0 text-primary" aria-hidden />
+                      ) : null}
+                    </button>
+                  )
+                })
+            )}
+
+            {runnableGroups.length === 0 && runnableProviders.length === 0 ? (
+              <div className="px-2 py-1.5 text-3xs text-muted-foreground">
+                {t('pelago.ide.noModelFabricProviders', '暂未配置可用模型源，点击右上角前往配置。')}
+              </div>
+            ) : null}
+
+            {availableAgents.length > 1 ? (
+              <>
+                <div className="my-1 border-t border-border/60" />
+                <div className="px-2 py-0.5 text-3xs font-medium text-muted-foreground">
+                  {t('pelago.ide.agentPickerAria', '选择编码 Agent')}
+                </div>
+                {availableAgents.map((agent) => {
+                  const active = selectedAgent === agent
+                  return (
+                    <button
+                      key={agent}
+                      type="button"
+                      onClick={() => {
+                        onSelectAgent(agent)
+                        setOpen(false)
+                      }}
+                      className={cn(
+                        'flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-xs hover:bg-accent',
+                        active && 'bg-accent/70 font-medium'
+                      )}
+                    >
+                      <span className="truncate">{formatPelagoIdeAgentName(agent, t)}</span>
+                      {active ? <Check className="size-3 shrink-0 text-primary" aria-hidden /> : null}
+                    </button>
+                  )
+                })}
+              </>
+            ) : null}
+          </div>
         </div>
-      </div>
-    </div>
+      </PopoverContent>
+    </Popover>
   )
 }

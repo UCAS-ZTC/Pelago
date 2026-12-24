@@ -1,4 +1,4 @@
-import { Suspense, useState } from 'react'
+import { Suspense, useLayoutEffect, useMemo, useState } from 'react'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import { TerminalRestoringPlaceholder } from '../mounting/TerminalRestoringPlaceholder'
 import { terminalPaneMenuAgentIdProps } from '../context-menu/terminal-pane-menu-agent-session-actions'
@@ -27,6 +27,13 @@ import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/ex
 import { useWslHostStartCardReplacesPaneError } from '../pty-transport/recovery/wsl/use-wsl-host-stopped-pane'
 import { terminalPaneMenuAddToChat } from '../clipboard/terminal-pane-menu-copy-actions'
 import { useTranslate } from '@/i18n/use-translate'
+import { useDocumentDarkTheme } from '@/hooks/theme/use-document-dark-theme'
+import { windowBackdropActive } from '@/app-shell/appearance/window-backdrop'
+import { composeActiveTerminalTheme } from '../appearance/terminal-appearance'
+import {
+  resolveSyncNebulaTerminalTheme,
+  syncTerminalManagerTheme
+} from '@/lib/terminal/appearance/sync-terminal-theme'
 
 const TerminalContextMenu = lazy(() => import('../context-menu/TerminalContextMenu'))
 
@@ -103,6 +110,9 @@ export function TerminalPaneSurface({
     terminalManager,
     terminalContainerStyle,
     terminalContentVisible,
+    effectiveAppearance,
+    terminalBackground,
+    settings,
     titleUsesLightSurface,
     visibleQuickCommandHosts,
     visibleLaunchRefusal,
@@ -124,6 +134,41 @@ export function TerminalPaneSurface({
   if (contextMenu.open && !hasOpenedContextMenu) {
     setHasOpenedContextMenu(true)
   }
+  const documentDark = useDocumentDarkTheme()
+  const backdropActive = !effectiveAppearance?.forcedColors && windowBackdropActive()
+  const hasCustomOpacity =
+    !effectiveAppearance?.forcedColors &&
+    settings?.terminalBackgroundOpacity !== undefined &&
+    settings.terminalBackgroundOpacity < 1
+  const syncFallbackTheme = resolveSyncNebulaTerminalTheme(
+    effectiveAppearance?.mode ?? (documentDark ? 'dark' : 'light')
+  )
+  const rawSyncTheme = effectiveAppearance?.theme ?? syncFallbackTheme
+  const xtermSyncTheme = useMemo(() => {
+    const composedSyncTheme =
+      (settings ? composeActiveTerminalTheme(rawSyncTheme, settings) : rawSyncTheme) ??
+      rawSyncTheme
+    return backdropActive
+      ? { ...composedSyncTheme, background: 'rgba(0, 0, 0, 0)' }
+      : composedSyncTheme
+  }, [backdropActive, rawSyncTheme, settings])
+  const containerBackground =
+    backdropActive || hasCustomOpacity
+      ? undefined
+      : (terminalBackground ?? rawSyncTheme.background ?? 'var(--editor-surface)')
+
+  useLayoutEffect(() => {
+    if (!terminalManager) {
+      return
+    }
+    syncTerminalManagerTheme(terminalManager, xtermSyncTheme, containerBackground)
+  }, [containerBackground, terminalManager, xtermSyncTheme])
+
+  const resolvedContainerStyle = {
+    ...terminalContainerStyle,
+    ...(containerBackground ? { backgroundColor: containerBackground } : {}),
+    ...(terminalManager ? {} : { visibility: 'hidden' as const })
+  }
 
   return (
     <>
@@ -136,11 +181,7 @@ export function TerminalPaneSurface({
         data-terminal-layout-leaf-ids={expectedLayoutLeafIdsAttr}
         data-pane-title-surface={titleUsesLightSurface ? 'light' : 'dark'}
         inert={!terminalManager}
-        style={
-          terminalManager
-            ? terminalContainerStyle
-            : { ...terminalContainerStyle, visibility: 'hidden' }
-        }
+        style={resolvedContainerStyle}
         onContextMenuCapture={contextMenu.onContextMenuCapture}
         onMouseDownCapture={(event) => {
           contextMenu.onMouseDownCapture(event)

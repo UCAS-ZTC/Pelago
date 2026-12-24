@@ -1,3 +1,4 @@
+import { usePelagoIdeDedicatedEditorActive } from '@/pelago-shell/pelago-ide-layout-store'
 import { useAnyBrowserGuestNeedsPaint } from '../../browser-pane/host-guest/retention/browser-guest-paint-retention'
 import { NativeChatSurfaceHost } from '../../native-chat/pane/routing/NativeChatSurfaceHost'
 import { WorktreeSplitSurface } from './TerminalWorktreeSplitSurface'
@@ -30,11 +31,14 @@ export function TerminalSplitWorkspaceSurfaces({
   } = controller
   // Every browser guest has this and TerminalSurface as ancestors; both must allow compositing for remote control to receive frames.
   const retainBrowserGuestPaint = useAnyBrowserGuestNeedsPaint(!effectiveActiveLayout)
+  const dedicatedIdeActive = usePelagoIdeDedicatedEditorActive(renderedActiveWorktreeId)
   if (!anyMountedWorktreeHasLayout) {
     return null
   }
   const activeChatWorktreeId =
-    activeView === 'terminal' && Boolean(effectiveActiveLayout) ? renderedActiveWorktreeId : null
+    activeView === 'terminal' && Boolean(effectiveActiveLayout) && !dedicatedIdeActive
+      ? renderedActiveWorktreeId
+      : null
   return (
     <div
       className={`relative flex flex-1 min-w-0 min-h-0 overflow-hidden${

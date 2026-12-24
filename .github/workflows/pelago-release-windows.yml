@@ -20,7 +20,85 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  build-orcad-prebuilds:
+    name: Build orcad prebuilds (${{ matrix.slot }})
+    runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - slot: linux-x64-glibc
+            os: ubuntu-24.04
+          - slot: linux-arm64-glibc
+            os: ubuntu-24.04-arm
+          - slot: linux-x64-musl
+            os: ubuntu-24.04
+            container: node:24-alpine
+          - slot: linux-arm64-musl
+            os: ubuntu-24.04-arm
+            container: node:24-alpine
+          - slot: darwin-x64
+            os: macos-15-intel
+          - slot: darwin-arm64
+            os: macos-latest
+          - slot: win32-x64
+            os: windows-2022
+          - slot: win32-arm64
+            os: windows-11-arm
+    steps:
+      - name: Install Alpine build tools
+        if: matrix.container != ''
+        shell: sh
+        run: |
+          apk add --no-cache bash git python3 make g++ linux-headers binutils
+          corepack enable
+
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - name: Setup pnpm
+        if: matrix.container == ''
+        uses: pnpm/setup@v2
+        with:
+          install: false
+
+      - name: Setup Node.js
+        if: matrix.container == ''
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+          check-latest: true
+          cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            mobile/pnpm-lock.yaml
+
+      - name: Install dependencies
+        uses: nick-fields/retry@v4
+        with:
+          timeout_minutes: 10
+          max_attempts: 3
+          retry_wait_seconds: 30
+          command: pnpm install --frozen-lockfile
+
+      - name: Build orcad prebuild slot (${{ matrix.slot }})
+        shell: bash
+        run: pnpm run build:orcad-prebuilds -- --slot=${{ matrix.slot }}
+
+      - name: Upload orcad prebuild slot
+        uses: actions/upload-artifact@v7
+        with:
+          name: orcad-prebuild-${{ matrix.slot }}
+          path: out/orcad-prebuilds
+          retention-days: 1
+          if-no-files-found: error
+
   build-win:
+    needs: [build-orcad-prebuilds]
     runs-on: windows-2022
     timeout-minutes: 90
     permissions:
@@ -147,6 +225,21 @@ jobs:
         shell: bash
         run: pnpm build:release
 
+      - name: Download cross-platform orcad prebuild slots
+        uses: actions/download-artifact@v5
+        with:
+          pattern: orcad-prebuild-*
+          path: .prebuild-trees
+
+      - name: Merge prebuilds and build cross-platform orcad-template
+        shell: bash
+        run: |
+          set -euo pipefail
+          node config/scripts/orcad-distribution/prebuilds/merge-orcad-prebuilds.mjs --out out/orcad-prebuilds .prebuild-trees/orcad-prebuild-*
+          pnpm run build:orcad-prebuilds -- --require-slots
+          node config/scripts/native-build/windows/build-windows-process-tree-addon.mjs --arch=arm64
+          pnpm run build:orcad-template
+
       - name: Ensure GitHub release exists before publish
         shell: bash
         env:
@@ -185,10 +278,18 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           pnpm exec electron-builder --config config/electron-builder.config.cjs --win --publish always
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $manifestPath = "dist/win-unpacked/resources/orcad-template/orcad-template.json"
+          if (-not (Test-Path $manifestPath)) {
+            Write-Error "Missing packaged orcad-template manifest: $manifestPath"
+            exit 1
+          }
+          node config/scripts/orcad-distribution/template/verify-packaged-orcad-template.cjs dist/win-unpacked/resources
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ORCA_BUILD_COMMIT: ${{ github.sha }}
           ORCA_REUSE_PREPARED_NATIVE_RUNTIME: '1'
+          ORCA_REQUIRE_ORCAD_TEMPLATE: '1'
           EP_GH_IGNORE_TIME: 'true'
 
       - name: Generate checksums, verify assets, and publish release

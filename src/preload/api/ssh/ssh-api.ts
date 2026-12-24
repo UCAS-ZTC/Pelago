@@ -27,7 +27,11 @@ export type SshApi = {
   listConfigHosts: (args?: SshConfigHostListArgs) => Promise<SshConfigHostListResult>
   resolveConfigHost: (args: { alias: string }) => Promise<SshConfigHostResolution | null>
   /** `automatic`: a connect no user asked for; it never lifts a cancelled sign-in. */
-  connect: (args: { targetId: string; automatic?: boolean }) => Promise<SshConnectionState | null>
+  connect: (args: {
+    targetId: string
+    automatic?: boolean
+    plainFallback?: boolean
+  }) => Promise<SshConnectionState | null>
   disconnect: (args: { targetId: string }) => Promise<void>
   getState: (args: { targetId: string }) => Promise<SshConnectionState | null>
   needsPassphrasePrompt: (args: { targetId: string }) => Promise<boolean>

@@ -1,35 +1,27 @@
 // In-process `StructuredAgentRuntimeAdapter` implementation for Pelago Direct (zero child CLI spawned).
 import { randomUUID } from 'node:crypto'
 import type { AgentChatPermissionChoice } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
-import { isNativeLocalLocation } from '../../shared/execution-host/execution-host'
+import { parseExecutionHostId, UNRESOLVED_OWNER_HOST_ID } from '../../shared/execution-host/execution-host'
 import type { AgentSessionExecutionLocation } from '../../shared/agent-session/lifecycle/agent-session-record'
 import type { Bot } from '../../shared/bot-types'
-import type {
-  AgentSessionAcquisition,
-  StructuredAgentSessionAcquireInput,
-  StructuredAgentSessionAdapter
-} from '../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
+import { registerSessionWorkspaceBridge, unregisterSessionWorkspaceBridge } from './workspace-bridge/direct-workspace-bridge'
+import { createDirectWorkspaceBridgeForRecord } from './workspace-bridge/local-workspace-bridge'
+import type { AgentSessionAcquisition, StructuredAgentSessionAcquireInput, StructuredAgentSessionAdapter } from '../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 import { AgentSessionPreSpawnError } from '../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
 import type { StructuredAgentRuntimeAdapter } from '../runtime/agent-session/installation/structured-agent-runtime-registration-types'
 import { resolveAgentSessionLaunchDirectory } from '../runtime/agent-session/launch/agent-session-launch-directory'
-import {
-  collectActiveModelFabricVaultSecrets,
-  listPelagoDirectModelOptions
-} from './pelago-direct-model-catalog'
+import { collectActiveModelFabricVaultSecrets, listPelagoDirectModelOptions } from './pelago-direct-model-catalog'
 import { createDirectActsForOwnerReader, withDirectBotTokenSecret } from './pelago-direct-bot-token'
 import { PelagoDirectSession } from './pelago-direct-session-state'
-import {
-  generateDirectShortText,
-  prepareDirectSessionLaunchContext
-} from './pelago-direct-session-turn-helpers'
+import { generateDirectShortText, prepareDirectSessionLaunchContext } from './pelago-direct-session-turn-helpers'
 import { refreshDirectStandingInstructions } from './pelago-direct-standing-instructions'
 import type { PelagoDirectAdapterDeps } from './pelago-direct-session-types'
 
 export type { PelagoDirectAdapterDeps }
 
 export function supportsPelagoDirectLocation(location: AgentSessionExecutionLocation): boolean {
-  // Require native local host (refuse WSL workspaces cleanly rather than running Windows PowerShell).
-  return isNativeLocalLocation(location)
+  const parsed = parseExecutionHostId(location.executionHostId)
+  return parsed !== null && parsed.id !== UNRESOLVED_OWNER_HOST_ID
 }
 
 export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter {
@@ -70,12 +62,14 @@ export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter
         throw new AgentSessionPreSpawnError(new Error('Session record not found'))
       }
       const launchDirectory = await resolveAgentSessionLaunchDirectory(
-        {
-          resolveWorkspacePath: this.deps.sources.resolveWorkspacePath,
-          store: this.deps.sources.store
-        },
+        { resolveWorkspacePath: this.deps.sources.resolveWorkspacePath, store: this.deps.sources.store },
         record
       )
+      const bridge = createDirectWorkspaceBridgeForRecord(record, launchDirectory)
+      if (bridge.kind !== 'local' || record.workspaceTarget) {
+        await bridge.assertDirectoryExists(startAbort.signal)
+      }
+      registerSessionWorkspaceBridge(id, bridge)
       const initialBot = this.deps.readBotForSession?.(id, record) ?? null
       const isBotHomeSession = this.deps.isBotHome
         ? this.deps.isBotHome(record.location.workspaceId)
@@ -154,6 +148,7 @@ export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter
       return { process: processIdentity, acquisitionGeneration: generation }
     } catch (error) {
       if (!spawnedNotified) {
+        unregisterSessionWorkspaceBridge(id)
         this.sessions.delete(id)
         throw error instanceof AgentSessionPreSpawnError
           ? error
@@ -192,21 +187,13 @@ export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter
   }
 
   answerPrompt: StructuredAgentSessionAdapter['answerPrompt'] = (input) =>
-    this.requireLive(input.sessionId, input.fence).answerPrompt(
-      input.itemId,
-      input.response,
-      input.commit
-    )
+    this.requireLive(input.sessionId, input.fence).answerPrompt(input.itemId, input.response, input.commit)
 
   routePromptCancel: NonNullable<StructuredAgentSessionAdapter['routePromptCancel']> = (input) =>
     input.prompt.kind === 'question' ? { kind: 'stop' } : { kind: 'dismiss' }
 
   dismissPrompt: NonNullable<StructuredAgentSessionAdapter['dismissPrompt']> = (input) =>
-    this.requireLive(input.sessionId, input.fence).dismissPrompt(
-      input.itemId,
-      input.commit,
-      input.answer !== false
-    )
+    this.requireLive(input.sessionId, input.fence).dismissPrompt(input.itemId, input.commit, input.answer !== false)
 
   supportsTurnInterrupt = (): boolean => true
   interruptTurn: NonNullable<StructuredAgentSessionAdapter['interruptTurn']> = async (input) =>
@@ -214,18 +201,15 @@ export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter
   cancelTurn: StructuredAgentSessionAdapter['cancelTurn'] = async (input) =>
     this.requireLive(input.sessionId, input.fence).interruptActiveTurn(input.turnId)
 
-  awaitStoppedRequestEnd: NonNullable<StructuredAgentSessionAdapter['awaitStoppedRequestEnd']> =
-    async (id, stoppedAt) => {
-      await this.sessions.get(id)?.awaitTurnEnd(Math.max(200, stoppedAt + 2_000 - Date.now()))
-    }
+  awaitStoppedRequestEnd: NonNullable<StructuredAgentSessionAdapter['awaitStoppedRequestEnd']> = async (id, stoppedAt) => {
+    await this.sessions.get(id)?.awaitTurnEnd(Math.max(200, stoppedAt + 2_000 - Date.now()))
+  }
 
   setOption: StructuredAgentSessionAdapter['setOption'] = async (input) =>
     this.requireLive(input.sessionId, input.fence).setOption(input.key, input.value)
   canSetOptionWhileIdle = (): boolean => true
 
-  applyPermissionMode: NonNullable<StructuredAgentSessionAdapter['applyPermissionMode']> = async (
-    input
-  ) => {
+  applyPermissionMode: NonNullable<StructuredAgentSessionAdapter['applyPermissionMode']> = async (input) => {
     this.requireLive(input.sessionId, input.fence).permissionChoice = input.mode
   }
   runningPermissionMode = (id: string): AgentChatPermissionChoice | undefined =>
@@ -312,10 +296,15 @@ export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter
     this.acquiring.get(id)?.abort('session-close')
     const session = this.sessions.get(id)
     if (!session) {
+      unregisterSessionWorkspaceBridge(id)
       return false
     }
-    await session.close(requested, reason)
-    return this.sessions.delete(id)
+    try {
+      await session.close(requested, reason)
+      return this.sessions.delete(id)
+    } finally {
+      unregisterSessionWorkspaceBridge(id)
+    }
   }
 
   private requireLive(id: string, fence: number): PelagoDirectSession {

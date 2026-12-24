@@ -9,6 +9,7 @@ import type { ExecutionHostId } from '../../../shared/execution-host/execution-h
 import type { TabGroupLayoutNode } from '../../../shared/workspace-layout/tab-groups/tab-types'
 import { findBotGroupRoom } from '../../../shared/bots/bot-group'
 import { folderWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
+import { usePelagoIdeDedicatedEditorActive } from './pelago-ide-layout-store'
 import { usePelagoTopBarMounted } from './pelago-topbar-context'
 
 type SoleTabSummary = {
@@ -64,6 +65,7 @@ export function usePelagoSuppressDeskTabStrip(
   layout: TabGroupLayoutNode
 ): boolean {
   const topbarMounted = usePelagoTopBarMounted()
+  const ideDedicatedEditorActive = usePelagoIdeDedicatedEditorActive(worktreeId)
   const quickCommandEditorOpen = useIsQuickCommandEditorOpen(worktreeId)
   const clientHostedRows = useClientHostedBrowserRows(worktreeId)
   const leafGroupId = layout.type === 'leaf' ? layout.groupId : null
@@ -96,13 +98,14 @@ export function usePelagoSuppressDeskTabStrip(
       : false
 
   return (
-    topbarMounted &&
-    leafGroupId !== null &&
-    !quickCommandEditorOpen &&
-    clientHostedRows.length === 0 &&
-    sole.single &&
-    ((sole.contentType === 'agent-session' && matchedBot !== null) ||
-      (sole.contentType === 'room' && matchedGroup))
+    ideDedicatedEditorActive ||
+    (topbarMounted &&
+      leafGroupId !== null &&
+      !quickCommandEditorOpen &&
+      clientHostedRows.length === 0 &&
+      sole.single &&
+      ((sole.contentType === 'agent-session' && matchedBot !== null) ||
+        (sole.contentType === 'room' && matchedGroup)))
   )
 }
 

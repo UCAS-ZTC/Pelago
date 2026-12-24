@@ -19,9 +19,18 @@ import type { PendingEditorFocusRequest, PendingEditorReveal } from './pending-e
 import type { FileSearchWorktreeState } from './file-search-worktree-state'
 import type { GitRuntimeOperationOptions } from './git-runtime-operation'
 
+export type EditorIndentationInfo = {
+  insertSpaces: boolean
+  tabSize: number
+}
+
 export type EditorGitSlice = {
   editorCursorLine: Record<string, number>
   setEditorCursorLine: (fileId: string, line: number) => void
+  editorCursorColumn: Record<string, number>
+  setEditorCursorColumn: (fileId: string, column: number) => void
+  editorIndentationByFile: Record<string, EditorIndentationInfo>
+  setEditorIndentation: (fileId: string, indent: EditorIndentationInfo) => void
 
   gitStatusByWorktree: Record<string, GitStatusEntry[]>
   gitStatusHeadByWorktree: Record<string, string>

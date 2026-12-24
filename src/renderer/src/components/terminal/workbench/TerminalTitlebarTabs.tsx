@@ -1,4 +1,5 @@
 import { createPortal } from 'react-dom'
+import { isPelagoIdeDedicatedEditorActive } from '@/pelago-shell/pelago-ide-layout-store'
 import type { TerminalTab } from '../../../../../shared/workspace-layout/terminal-tab-types'
 import { useAppStore } from '../../../store/index'
 import { selectActiveTabForWorktree } from '../../../store/slices/tabs/active-tab-selection'
@@ -63,7 +64,12 @@ export function TerminalTitlebarTabs({
       ? (selectActiveTabForWorktree(state, renderedActiveWorktreeId)?.id ?? null)
       : null
   )
-  if (!renderedActiveWorktreeId || effectiveActiveLayout || !titlebarTabsTarget) {
+  if (
+    !renderedActiveWorktreeId ||
+    effectiveActiveLayout ||
+    !titlebarTabsTarget ||
+    isPelagoIdeDedicatedEditorActive(renderedActiveWorktreeId)
+  ) {
     return null
   }
   return createPortal(

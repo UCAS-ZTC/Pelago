@@ -8,6 +8,10 @@ import {
   readGroundedDocumentFile
 } from '../pelago-grounding/pelago-document-source-parser'
 import type { PdfVisionOcrContext } from '../pelago-grounding/pelago-pdf-vision-ocr'
+import {
+  getSessionWorkspaceBridge,
+  withTempRemoteDocumentFile
+} from './workspace-bridge/direct-workspace-bridge'
 import { MAX_DIRECT_READ_FILE_BYTES, readDirectRegularTextFile } from './pelago-direct-file-io'
 import { DIRECT_LLM_RESULT_BYTES } from './pelago-direct-output-sanitizer'
 import { resolveSandboxedReadPath } from './pelago-direct-path-sandbox'
@@ -116,11 +120,6 @@ export async function execDirectReadFile(
   if (typeof rawPath !== 'string') {
     throw new Error('Missing or invalid string argument "path".')
   }
-  const { targetPath, displayPath } = await resolveSandboxedReadPath(ctx.launchDirectory, rawPath, {
-    readonlyAllowedDirs: ctx.readonlyAllowedDirs,
-    readonlyAllowedFiles: ctx.readonlyAllowedFiles,
-    writableAllowedDirs: ctx.writableAllowedDirs
-  })
   const startPage = optionalPositiveInt(args, 'start_page')
   const endPage = optionalPositiveInt(args, 'end_page')
   if (startPage !== undefined && endPage !== undefined && endPage < startPage) {
@@ -131,6 +130,19 @@ export async function execDirectReadFile(
   }
   const sheetName = optionalTrimmedString(args, 'sheet_name')
   const outlineOnly = args.outline_only === true
+  const bridge = getSessionWorkspaceBridge(ctx.sessionId)
+  const isRemoteBridge = Boolean(bridge && bridge.kind !== 'local')
+  let targetPath = rawPath
+  let displayPath = rawPath
+  if (!isRemoteBridge) {
+    const resolved = await resolveSandboxedReadPath(ctx.launchDirectory, rawPath, {
+      readonlyAllowedDirs: ctx.readonlyAllowedDirs,
+      readonlyAllowedFiles: ctx.readonlyAllowedFiles,
+      writableAllowedDirs: ctx.writableAllowedDirs
+    })
+    targetPath = resolved.targetPath
+    displayPath = resolved.displayPath
+  }
   const isRichDoc =
     isPdfFilePath(targetPath) ||
     isDocxFilePath(targetPath) ||
@@ -145,20 +157,42 @@ export async function execDirectReadFile(
   let docTruncated = false
 
   if (isRichDoc) {
-    const parsedDoc = await readGroundedDocumentFile(
-      targetPath,
-      displayPath,
-      MAX_DIRECT_READ_FILE_BYTES,
-      undefined,
-      {
-        startPage,
-        endPage,
-        sheetName,
-        includeDocumentMap: true,
-        outlineOnly,
-        ...(outlineOnly ? {} : { visionOcr: buildDirectVisionOcrContext(ctx) })
+    const parseOpts = {
+      startPage,
+      endPage,
+      sheetName,
+      includeDocumentMap: true,
+      outlineOnly,
+      ...(outlineOnly ? {} : { visionOcr: buildDirectVisionOcrContext(ctx) })
+    }
+    let parsedDoc: Awaited<ReturnType<typeof readGroundedDocumentFile>>
+    if (isRemoteBridge && bridge) {
+      try {
+        parsedDoc = await withTempRemoteDocumentFile(
+          bridge,
+          rawPath,
+          MAX_DIRECT_READ_FILE_BYTES,
+          ctx.signal,
+          (tempPath, remoteDisplay) => {
+            displayPath = remoteDisplay
+            return readGroundedDocumentFile(tempPath, remoteDisplay, MAX_DIRECT_READ_FILE_BYTES, undefined, parseOpts)
+          }
+        )
+      } catch (err) {
+        if (ctx.readonlyAllowedDirs?.length || ctx.readonlyAllowedFiles?.length) {
+          const allowed = await resolveSandboxedReadPath(ctx.launchDirectory, rawPath, {
+            readonlyAllowedDirs: ctx.readonlyAllowedDirs,
+            readonlyAllowedFiles: ctx.readonlyAllowedFiles
+          })
+          displayPath = allowed.displayPath
+          parsedDoc = await readGroundedDocumentFile(allowed.targetPath, allowed.displayPath, MAX_DIRECT_READ_FILE_BYTES, undefined, parseOpts)
+        } else {
+          throw err
+        }
       }
-    )
+    } else {
+      parsedDoc = await readGroundedDocumentFile(targetPath, displayPath, MAX_DIRECT_READ_FILE_BYTES, undefined, parseOpts)
+    }
     content = parsedDoc.text
     documentMap = parsedDoc.documentMap
     isMultiSectionDoc = (parsedDoc.pageCount ?? 1) > 1
@@ -182,7 +216,29 @@ export async function execDirectReadFile(
       }
     }
   } else {
-    content = await readDirectRegularTextFile(targetPath, displayPath)
+    if (isRemoteBridge && bridge) {
+      try {
+        const res = await bridge.readTextFile(rawPath, {
+          maxBytes: MAX_DIRECT_READ_FILE_BYTES,
+          signal: ctx.signal
+        })
+        content = res.text
+        displayPath = res.displayPath
+      } catch (err) {
+        if (ctx.readonlyAllowedDirs?.length || ctx.readonlyAllowedFiles?.length) {
+          const allowed = await resolveSandboxedReadPath(ctx.launchDirectory, rawPath, {
+            readonlyAllowedDirs: ctx.readonlyAllowedDirs,
+            readonlyAllowedFiles: ctx.readonlyAllowedFiles
+          })
+          displayPath = allowed.displayPath
+          content = await readDirectRegularTextFile(allowed.targetPath, allowed.displayPath)
+        } else {
+          throw err
+        }
+      }
+    } else {
+      content = await readDirectRegularTextFile(targetPath, displayPath)
+    }
     if (outlineOnly) {
       const lines = content ? content.split(/\r?\n/) : []
       const headings = lines

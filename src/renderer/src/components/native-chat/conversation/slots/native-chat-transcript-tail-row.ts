@@ -7,6 +7,7 @@ import {
   nativeChatUnansweredPrompt
 } from '../../../../../../shared/native-chat/transcript/row-content/native-chat-live-line'
 import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
+import { useTranslate } from '@/i18n/use-translate'
 import type { NativeChatDeliveryNotice } from '../../messages/rows/NativeChatMessageRow'
 import type { useNativeChatShownRows } from './use-native-chat-shown-rows'
 
@@ -21,6 +22,7 @@ export function transcriptTailRow(
     deliveryNotices: ReadonlyMap<string, NativeChatDeliveryNotice> | undefined
     inSubagent: boolean
     agent: AgentType
+    formatAgentLabel?: (agent: AgentType) => string
   }
 ): { tailRow: 'awaiting-input' | 'activity' | null; waitingFor: string | null } {
   if (awaitingInput === 'unshown') {
@@ -39,7 +41,8 @@ export function transcriptTailRow(
   if ((!isWorking && !sendBusy) || awaitingInput !== null) {
     return { tailRow: null, waitingFor: null }
   }
-  return { tailRow: 'activity', waitingFor: prompt ? structuredAgentLabel(input.agent) : null }
+  const formatLabel = input.formatAgentLabel ?? structuredAgentLabel
+  return { tailRow: 'activity', waitingFor: prompt ? formatLabel(input.agent) : null }
 }
 
 /** Read from the saved rows, whose turn keys hold while a reply streams, so a streamed frame reads no rows. */
@@ -66,11 +69,20 @@ export function useNativeChatTranscriptTail(
     agent: AgentType
   }
 ): ReturnType<typeof transcriptTailRow> {
+  const t = useTranslate()
   const { messages: rows, structureMessages, turnKeys } = input.shown
   const liveTurnAnswered = useNativeChatLiveTurnAnswered(
     structureMessages ?? rows,
     turnKeys,
     input.liveTurnKey
   )
-  return transcriptTailRow(isWorking, awaitingInput, { ...input, rows, liveTurnAnswered })
+  return transcriptTailRow(isWorking, awaitingInput, {
+    ...input,
+    rows,
+    liveTurnAnswered,
+    formatAgentLabel: (agent) =>
+      agent === 'pelago-direct'
+        ? t('pelago.ide.directAgentLabel', 'Pelago Direct')
+        : structuredAgentLabel(agent)
+  })
 }

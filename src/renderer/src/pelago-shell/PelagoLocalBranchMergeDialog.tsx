@@ -9,7 +9,6 @@ import {
   RefreshCw,
   XCircle
 } from 'lucide-react'
-import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -23,33 +22,38 @@ import {
 } from '@/components/ui/dialog'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import { useTranslate } from '@/i18n/use-translate'
-import { activateWorktreeFromSidebar } from '@/lib/workspace/activation/sidebar-worktree-activation'
-import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
-import { useAppStore } from '@/store/index'
-import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
-import type {
-  LocalBranchMergeExecuteResult,
-  LocalBranchMergePreviewResult
-} from '../../../shared/git/local-branch-merge-types'
+import { toast } from 'sonner'
 import {
+  LOCAL_EXECUTION_HOST_ID,
+  type ExecutionHostId
+} from '../../../shared/execution-host/execution-host'
+import type { LocalBranchMergePreviewResult } from '../../../shared/git/local-branch-merge-types'
+import {
+  fetchLocalBranchMergePreview,
   formatLocalMergeBlockedReason,
-  LocalMergeCheckRow
+  LocalMergeCheckRow,
+  runLocalBranchMergeAndCleanup
 } from './pelago-local-merge-dialog-parts'
 
 export function PelagoLocalBranchMergeDialog({
   open,
   worktreeId,
+  hostId,
   repoId,
   defaultTargetBranch,
+  onMergedAndCleaned,
   onOpenChange
 }: {
   open: boolean
   worktreeId: string
+  hostId?: ExecutionHostId
   repoId?: string
   defaultTargetBranch?: string
+  onMergedAndCleaned?: () => void
   onOpenChange: (open: boolean) => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const resolvedHostId = hostId ?? LOCAL_EXECUTION_HOST_ID
   const [loading, setLoading] = useState(false)
   const [merging, setMerging] = useState(false)
   const [cleanupAfterMerge, setCleanupAfterMerge] = useState(true)
@@ -77,31 +81,18 @@ export function PelagoLocalBranchMergeDialog({
     const seq = ++previewSeqRef.current
     setLoading(true)
     setLoadError(null)
-    try {
-      const result = await callRuntimeRpc<LocalBranchMergePreviewResult>(
-        { kind: 'local' },
-        'git.previewLocalBranchMerge',
-        { worktree: `id:${worktreeId}` }
-      )
-      if (!mountedRef.current || seq !== previewSeqRef.current) {
-        return
-      }
-      setPreview(result)
-    } catch (err) {
-      if (!mountedRef.current || seq !== previewSeqRef.current) {
-        return
-      }
-      setPreview(null)
-      setLoadError(
-        err instanceof Error
-          ? err.message
-          : t('pelago.ide.localMerge.previewFailed', 'Failed to inspect merge readiness.')
-      )
-    } finally {
-      if (mountedRef.current && seq === previewSeqRef.current) {
-        setLoading(false)
-      }
+    const fallback = t('pelago.ide.localMerge.previewFailed', 'Failed to inspect merge readiness.')
+    const outcome = await fetchLocalBranchMergePreview(worktreeId, fallback)
+    if (!mountedRef.current || seq !== previewSeqRef.current) {
+      return
     }
+    if (outcome.ok) {
+      setPreview(outcome.preview)
+    } else {
+      setPreview(null)
+      setLoadError(outcome.errorMessage)
+    }
+    setLoading(false)
   }, [worktreeId, t])
 
   useEffect(() => {
@@ -117,85 +108,45 @@ export function PelagoLocalBranchMergeDialog({
       return
     }
     setMerging(true)
-    try {
-      const res = await callRuntimeRpc<LocalBranchMergeExecuteResult>(
-        { kind: 'local' },
-        'git.mergeLocalBranch',
-        {
-          worktree: `id:${worktreeId}`,
-          targetBranch: preview.targetBranch,
-          strategy: 'merge',
-          keepTargetCheckedOut: cleanupAfterMerge
-        }
-      )
-      if (!res.ok || !res.merged) {
-        const msg =
-          res.error ??
-          t('pelago.ide.localMerge.mergeFailed', 'Merge was aborted safely without modifying the target branch.')
-        toast.error(msg)
-        if (mountedRef.current) {
-          await refreshPreview()
-        }
-        return
-      }
-
-      const shortSha = res.mergedCommitSha ? res.mergedCommitSha.slice(0, 7) : ''
-      toast.success(
-        t('pelago.ide.localMerge.mergeSuccess', 'Merged "{{source}}" into "{{target}}"{{sha}}.', {
-          source: res.sourceBranch,
-          target: res.targetBranch,
-          sha: shortSha ? ` (${shortSha})` : ''
-        })
-      )
-
-      const store = useAppStore.getState()
-      onOpenChange(false)
-
-      if (cleanupAfterMerge) {
-        const cleanupRes = await store
-          .removeWorktree({ id: worktreeId, executionHostId: LOCAL_EXECUTION_HOST_ID }, false)
-          .catch(() => ({ ok: false }))
-        if (!cleanupRes.ok) {
-          toast.info(
-            t(
-              'pelago.ide.localMerge.cleanupSkipped',
-              'Branch merged cleanly. You can remove the isolated worktree manually when ready.'
-            )
+    const fallbackFailed = t(
+      'pelago.ide.localMerge.mergeFailed',
+      'Merge was aborted safely without modifying the target branch.'
+    )
+    const outcome = await runLocalBranchMergeAndCleanup({
+      worktreeId,
+      targetBranch: preview.targetBranch,
+      cleanupAfterMerge,
+      resolvedHostId,
+      repoId,
+      fallbackMergeFailed: fallbackFailed,
+      onDialogClose: () => onOpenChange(false),
+      onMergeSuccessToast: (res) => {
+        const shortSha = res.mergedCommitSha ? res.mergedCommitSha.slice(0, 7) : ''
+        toast.success(
+          t('pelago.ide.localMerge.mergeSuccess', 'Merged "{{source}}" into "{{target}}"{{sha}}.', {
+            source: res.sourceBranch,
+            target: res.targetBranch,
+            sha: shortSha ? ` (${shortSha})` : ''
+          })
+        )
+      },
+      onCleanupSkippedToast: () => {
+        toast.info(
+          t(
+            'pelago.ide.localMerge.cleanupSkipped',
+            'Branch merged cleanly. You can remove the isolated worktree manually when ready.'
           )
-        }
+        )
       }
-      if (repoId) {
-        await store
-          .fetchWorktrees(repoId, { forceFresh: true, executionHostId: LOCAL_EXECUTION_HOST_ID })
-          .catch(() => undefined)
-      }
-      // Look up mainWt AFTER fresh fetchWorktrees so activeWorktreeId never drops into null on cold caches.
-      const freshState = useAppStore.getState()
-      const mainWt = (repoId ? freshState.worktreesByRepo[repoId] : undefined)?.find(
-        (w) => w.isMainWorktree
-      )
-      if (cleanupAfterMerge && mainWt && freshState.activeWorktreeId === null) {
-        await activateWorktreeFromSidebar(mainWt.id, LOCAL_EXECUTION_HOST_ID).catch(() => undefined)
-      }
-      if (mainWt?.path && typeof window.api?.git?.status === 'function') {
-        const freshMain = await window.api.git.status({ worktreePath: mainWt.path }).catch(() => null)
-        if (freshMain && !freshMain.readError) {
-          useAppStore.getState().setGitStatus(mainWt.id, freshMain)
-        }
-      }
-    } catch (err) {
-      toast.error(
-        err instanceof Error
-          ? err.message
-          : t('pelago.ide.localMerge.mergeFailed', 'Merge was aborted safely without modifying the target branch.')
-      )
-      if (mountedRef.current) {
+    })
+    if (outcome.cleanedUp) {
+      onMergedAndCleaned?.()
+    }
+    if (mountedRef.current) {
+      if (outcome.needsRefresh) {
         await refreshPreview()
       }
-    } finally {
-      if (mountedRef.current) {
-        setMerging(false)
-      }
+      setMerging(false)
     }
   }
 
@@ -324,7 +275,7 @@ export function PelagoLocalBranchMergeDialog({
                     count: preview.changedFileCount
                   })}
                 </div>
-                <div className="max-h-36 overflow-y-auto rounded-lg border border-border bg-muted/20 p-1.5">
+                <div className="scrollbar-sleek max-h-36 overflow-y-auto rounded-lg border border-border bg-muted/20 p-1.5">
                   {preview.files.map((file) => (
                     <div
                       key={file.path}

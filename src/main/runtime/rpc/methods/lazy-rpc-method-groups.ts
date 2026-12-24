@@ -9,6 +9,11 @@ import { LAZY_HOST_RPC_METHOD_GROUPS } from './lazy-host-rpc-method-groups'
 import { LAZY_INTEGRATION_RPC_METHOD_GROUPS } from './lazy-integration-rpc-method-groups'
 
 export const DEFAULT_LAZY_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] = [
+  prefixRpcMethodGroup(
+    ['pelago.ide.'],
+    async () => (await import('./pelago-ide-rewrite-methods')).PELAGO_IDE_REWRITE_METHODS,
+    { streamingNames: ['pelago.ide.inlineRewrite'] }
+  ),
   ...LAZY_INTEGRATION_RPC_METHOD_GROUPS,
   ...LAZY_HOST_RPC_METHOD_GROUPS,
   prefixRpcMethodGroup(['ssh.'], async () => (await import('./ssh/ssh')).SSH_METHODS),
@@ -215,35 +220,14 @@ export const DEFAULT_LAZY_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] = [
       (await import('./workspaces/worktree-auto-name-methods')).WORKTREE_AUTO_NAME_METHODS,
     { exactNames: Object.values(AUTO_NAME_RPC_METHODS) }
   ),
-  prefixRpcMethodGroup(
-    ['worktree.'],
-    async () => (await import('./workspaces/worktree')).WORKTREE_METHODS
-  ),
-  prefixRpcMethodGroup(
-    ['workspaceCleanup.'],
-    async () =>
-      (await import('./workspaces/workspace-cleanup-runner-methods'))
-        .WORKSPACE_CLEANUP_RUNNER_METHODS
-  ),
-  prefixRpcMethodGroup(
-    ['repo.', 'project.', 'projectGroup.', 'projectHostSetup.', 'folderWorkspace.'],
-    async () => (await import('./projects/repo')).REPO_METHODS
-  ),
-  prefixRpcMethodGroup(
-    ['session.tabs.', 'markdown.'],
-    async () => (await import('./session-tabs/session-tabs')).SESSION_TAB_METHODS,
-    { streamingNames: ['session.tabs.subscribe', 'session.tabs.subscribeAll'] }
-  ),
-  prefixRpcMethodGroup(
-    [],
-    async () => (await import('./terminal/terminal-orphan')).TERMINAL_ORPHAN_METHODS,
-    { exactNames: ['terminal.adoptOrphans'] }
-  ),
-  prefixRpcMethodGroup(
-    [],
-    async () => (await import('./terminal/agent-session')).AGENT_SESSION_METHODS,
-    { exactNames: ['terminal.ensureAgentSession', 'terminal.createAgentSession'] }
-  ),
+  prefixRpcMethodGroup(['worktree.'], async () => (await import('./workspaces/worktree')).WORKTREE_METHODS),
+  prefixRpcMethodGroup(['workspaceCleanup.'], async () => (await import('./workspaces/workspace-cleanup-runner-methods')).WORKSPACE_CLEANUP_RUNNER_METHODS),
+  prefixRpcMethodGroup(['repo.', 'project.', 'projectGroup.', 'projectHostSetup.', 'folderWorkspace.'], async () => (await import('./projects/repo')).REPO_METHODS),
+  prefixRpcMethodGroup(['folderSnapshot.'], async () => (await import('./workspaces/folder-snapshot-methods')).FOLDER_SNAPSHOT_METHODS),
+  prefixRpcMethodGroup([], async () => (await import('./workspaces/workspace-exec-method')).WORKSPACE_EXEC_METHODS, { exactNames: ['workspace.exec'] }),
+  prefixRpcMethodGroup(['session.tabs.', 'markdown.'], async () => (await import('./session-tabs/session-tabs')).SESSION_TAB_METHODS, { streamingNames: ['session.tabs.subscribe', 'session.tabs.subscribeAll'] }),
+  prefixRpcMethodGroup([], async () => (await import('./terminal/terminal-orphan')).TERMINAL_ORPHAN_METHODS, { exactNames: ['terminal.adoptOrphans'] }),
+  prefixRpcMethodGroup([], async () => (await import('./terminal/agent-session')).AGENT_SESSION_METHODS, { exactNames: ['terminal.ensureAgentSession', 'terminal.createAgentSession'] }),
   prefixRpcMethodGroup(
     ['terminal.', 'agentTeams.'],
     async () => (await import('./terminal/terminal')).TERMINAL_METHODS,

@@ -26,6 +26,7 @@ import { useNativeChatApprovalQuietDetail } from './use-native-chat-approval-qui
 import { useApprovalCardFrameClasses } from './native-chat-approval-card-frame'
 import { useNativeChatDockRefit } from '../pane/dock/use-native-chat-dock-fit'
 import { NativeChatUrlTarget, openUrlRequestPage } from './NativeChatUrlRequest'
+import { localizeNativeChatApprovalOptionLabel, localizeNativeChatApprovalTitle } from '../session/options/structured/native-chat-ide-mode-context'
 
 export type NativeChatApprovalCardProps = {
   approval: ChatApproval
@@ -87,11 +88,11 @@ export function NativeChatApprovalCard({
   const url = isUrlApprovalSubject(approval.subject) ? approval.subject.url : null
   const title =
     url === null
-      ? approval.title
+      ? localizeNativeChatApprovalTitle(approval.title, t)
       : t('components.native-chat.urlRequest.title', 'Sign-in requested')
   const optionLabel = (option: ChatApproval['options'][number]): string =>
     url === null
-      ? option.label
+      ? localizeNativeChatApprovalOptionLabel(option, t)
       : option.send === URL_APPROVAL_OPEN_OPTION_ID
         ? t('components.native-chat.urlRequest.open', 'Open sign-in page')
         : option.send === URL_APPROVAL_DECLINE_OPTION_ID

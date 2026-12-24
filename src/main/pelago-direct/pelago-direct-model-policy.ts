@@ -206,7 +206,7 @@ export async function enforcePelagoDirectModelPolicy(input: {
       return {
         ok: false,
         error:
-          'Organization model classification overrides could not be read; failing closed while model policy enforcement is active. Fix or reset overrides in Settings → Model Routing.'
+          'Organization model classification overrides could not be read; failing closed while model policy enforcement is active. Fix or reset overrides in Settings → Model Routing Center.'
       }
     }
   }
@@ -266,7 +266,7 @@ export async function enforcePelagoDirectModelPolicy(input: {
   const allowedDesc = orderedAllowed.length > 0 ? orderedAllowed.join(', ') : 'none'
   return {
     ok: false,
-    error: `Model "${selection.providerId}/${selection.modelId}" (${selectedTierLabel}) is blocked by organization model policy (allowed tiers: ${allowedDesc}). No runnable Model Routing Center model satisfies this policy; adjust the bot/department/company model policy or enable a compliant model in Settings → Model Routing.`
+    error: `Model "${selection.providerId}/${selection.modelId}" (${selectedTierLabel}) is blocked by organization model policy (allowed tiers: ${allowedDesc}). No runnable Model Routing Center model satisfies this policy; adjust the bot/department/company model policy or enable a compliant model in Settings → Model Routing Center.`
   }
 }
 

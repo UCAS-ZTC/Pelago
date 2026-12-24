@@ -33,9 +33,7 @@ let pendingTierRestore: PelagoWorkspaceTier | null = null
 let settingsExitUnsubscribe: (() => void) | null = null
 
 function ensureMemoryHydrated(): void {
-  if (memoryHydrated) {
-    return
-  }
+  if (memoryHydrated) { return }
   memoryHydrated = true
   const loaded = loadPersistedModeWorkspaceMemory()
   lastCompanySurface = loaded.lastCompanySurface
@@ -46,19 +44,14 @@ function ensureMemoryHydrated(): void {
 
 function persistMemory(): void {
   savePersistedModeWorkspaceMemory({
-    lastCompanySurface,
-    lastEngineeringSurface,
-    lastCompanyRightSidebarOpen,
-    lastEngineeringRightSidebarOpen
+    lastCompanySurface, lastEngineeringSurface, lastCompanyRightSidebarOpen, lastEngineeringRightSidebarOpen
   })
 }
 
 function captureCurrentSurfaceForTier(tier: PelagoWorkspaceTier): void {
   ensureMemoryHydrated()
   const state = useAppStore.getState()
-  if (state.activeView === 'settings') {
-    return
-  }
+  if (state.activeView === 'settings') { return }
   if (tier === 'simple') {
     lastCompanyRightSidebarOpen = state.rightSidebarOpen
     if (state.activeView === 'ztc-dashboard') {
@@ -67,27 +60,21 @@ function captureCurrentSurfaceForTier(tier: PelagoWorkspaceTier): void {
       return
     }
     if (
-      state.activeView === 'automations' ||
-      state.activeView === 'skills' ||
-      state.activeView === 'plugins' ||
-      state.activeView === 'mobile'
+      state.activeView === 'automations' || state.activeView === 'skills' ||
+      state.activeView === 'plugins' || state.activeView === 'mobile'
     ) {
       lastCompanySurface = { kind: 'view', activeView: state.activeView }
       persistMemory()
       return
     }
     if (
-      state.activeView === 'terminal' &&
-      state.activeWorktreeId &&
+      state.activeView === 'terminal' && state.activeWorktreeId &&
       isBotOrGroupHomeWorkspace(state.activeWorktreeId, state.activeWorkspaceExecutionHostId)
     ) {
       lastCompanySurface = {
         kind: 'bot-workspace',
         worktreeId: state.activeWorktreeId,
-        hostId: resolveWorkspaceExecutionHostId(
-          state.activeWorktreeId,
-          state.activeWorkspaceExecutionHostId
-        )
+        hostId: resolveWorkspaceExecutionHostId(state.activeWorktreeId, state.activeWorkspaceExecutionHostId)
       }
     }
     persistMemory()
@@ -96,10 +83,8 @@ function captureCurrentSurfaceForTier(tier: PelagoWorkspaceTier): void {
 
   lastEngineeringRightSidebarOpen = state.rightSidebarOpen
   if (
-    state.activeView === 'tasks' ||
-    state.activeView === 'artifacts' ||
-    state.activeView === 'plugins' ||
-    state.activeView === 'skills'
+    state.activeView === 'tasks' || state.activeView === 'artifacts' ||
+    state.activeView === 'plugins' || state.activeView === 'skills'
   ) {
     lastEngineeringSurface = { kind: 'view', activeView: state.activeView }
     persistMemory()
@@ -114,10 +99,7 @@ function captureCurrentSurfaceForTier(tier: PelagoWorkspaceTier): void {
       kind: 'code-workspace',
       worktreeId: state.activeWorktreeId,
       hostId: state.activeWorktreeId
-        ? resolveWorkspaceExecutionHostId(
-            state.activeWorktreeId,
-            state.activeWorkspaceExecutionHostId
-          )
+        ? resolveWorkspaceExecutionHostId(state.activeWorktreeId, state.activeWorkspaceExecutionHostId)
         : null
     }
   }
@@ -148,6 +130,42 @@ function scheduleRestoreAfterSettingsExit(targetTier: PelagoWorkspaceTier, seq: 
       restoreCompanySurface(seq)
     }
   })
+}
+
+function ensureEngineeringBottomDockTerminal(worktreeId: string | null): void {
+  if (!worktreeId) { return }
+  const s = useAppStore.getState()
+  if (s.activeTabType !== 'terminal' || s.activeTabTypeByWorktree[worktreeId] !== 'terminal') {
+    s.setActiveTabType('terminal', worktreeId)
+  }
+  const tabs = s.unifiedTabsByWorktree[worktreeId] ?? []
+  const groups = s.groupsByWorktree[worktreeId] ?? []
+  const preferredId = s.activeTabIdByWorktree[worktreeId] ?? s.activeTabId
+  const originalActiveGroupId = s.activeGroupIdByWorktree[worktreeId] ?? groups[0]?.id ?? null
+  for (const group of groups) {
+    if (!group.activeTabId) { continue }
+    const active = tabs.find((t) => t.id === group.activeTabId)
+    if (active && active.contentType === 'terminal') { continue }
+    const replacement =
+      (preferredId ? tabs.find((t) => t.groupId === group.id && t.contentType === 'terminal' && t.entityId === preferredId) : undefined) ??
+      tabs.find((t) => t.groupId === group.id && t.contentType === 'terminal')
+    if (replacement) {
+      s.activateTab(replacement.id, { worktreeId, preservePreview: true, recordFocus: false })
+    } else {
+      s.previewDragActiveTab({ worktreeId, groupId: group.id, tabId: null, activeGroupId: originalActiveGroupId })
+    }
+  }
+  const nextState = useAppStore.getState()
+  const nextGroups = nextState.groupsByWorktree[worktreeId] ?? []
+  const activeGroup = nextGroups.find((g) => g.id === originalActiveGroupId)
+  const fallbackGroup = activeGroup?.activeTabId ? activeGroup : nextGroups.find((g) => g.activeTabId !== null)
+  const termTab = fallbackGroup?.activeTabId ? tabs.find((t) => t.id === fallbackGroup.activeTabId && t.contentType === 'terminal') : undefined
+  if (termTab) {
+    if (fallbackGroup && fallbackGroup.id !== nextState.activeGroupIdByWorktree[worktreeId]) { nextState.focusGroup(worktreeId, fallbackGroup.id) }
+    nextState.setActiveTab(termTab.entityId)
+  } else if (originalActiveGroupId && nextState.activeGroupIdByWorktree[worktreeId] !== originalActiveGroupId) {
+    nextState.focusGroup(worktreeId, originalActiveGroupId)
+  }
 }
 
 function restoreEngineeringSurface(seq: number): void {
@@ -185,7 +203,11 @@ function restoreEngineeringSurface(seq: number): void {
       const next = useAppStore.getState()
       next.setSidebarBody('workspaces')
       next.setSidebarOpen(true)
-      void activateWorktreeFromSidebar(saved.worktreeId, saved.hostId ?? undefined)
+      void activateWorktreeFromSidebar(saved.worktreeId, saved.hostId ?? undefined).then(() => {
+        if (seq === modeSwitchSeq && getEffectivePelagoWorkspaceTier() === 'pro') {
+          ensureEngineeringBottomDockTerminal(saved.worktreeId)
+        }
+      })
       return
     }
     void openCodeWorkspaceFromRail(useAppStore, {
@@ -200,6 +222,7 @@ function restoreEngineeringSurface(seq: number): void {
       if (saved === null) {
         setPelagoIdeLeftOpen(true)
       }
+      ensureEngineeringBottomDockTerminal(next.activeWorktreeId)
     })
   })
 }

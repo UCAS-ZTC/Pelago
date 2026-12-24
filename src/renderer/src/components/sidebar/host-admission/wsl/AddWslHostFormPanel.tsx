@@ -178,8 +178,8 @@ export function AddWslHostFormPanel({
           <p className="text-xs text-muted-foreground" aria-live="polite">
             {addingDetail ??
               t(
-                'auto.components.sidebar.AddWslHostFormPanel.addingHint',
-                'Installing and starting the Orca server in the distro. The first time can take a minute.'
+                'pelago.wslHost.addingHint',
+                'Installing and starting the Pelago server in the distro. The first time can take a minute.'
               )}
           </p>
         ) : null}

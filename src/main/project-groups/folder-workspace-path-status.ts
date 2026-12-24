@@ -113,8 +113,22 @@ async function statFolderPath(
     return { path, exists: false, reason: 'ambiguous-connection' }
   }
   if (connection.kind === 'ssh') {
-    // Why: this process serves no SSH filesystem.
-    return { path, exists: false, reason: 'unavailable' }
+    const { getSshConnectionManager } = await import('../ssh/targets/ssh-target-registry')
+    const manager = getSshConnectionManager()
+    const conn = manager?.getConnection(connection.connectionId)
+    if (!conn || conn.getState().status !== 'connected') {
+      return { path, exists: false, reason: 'unavailable' }
+    }
+    try {
+      const { browseSshDirectory } = await import('../ssh/filesystem/ssh-remote-directory-browse')
+      await browseSshDirectory(manager, connection.connectionId, path)
+      return { path, exists: true }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      return /no such file|not a directory|cannot find|does not exist/i.test(message)
+        ? { path, exists: false, reason: 'missing' }
+        : { path, exists: false, reason: 'unavailable' }
+    }
   }
 
   // A stat of a stopped distro's \\wsl.localhost folder boots it (E9): unknown, never missing.

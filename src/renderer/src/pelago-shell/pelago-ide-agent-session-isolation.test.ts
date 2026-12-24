@@ -139,13 +139,18 @@ describe('Pelago IDE right-sidebar agent session isolation', () => {
     expect(notified).toHaveBeenCalledTimes(1)
     unsubscribe()
 
-    expect(getPelagoIdeAgentSession(LOCAL_EXECUTION_HOST_ID, 'wt-1')).toEqual({
+    expect(getPelagoIdeAgentSession(LOCAL_EXECUTION_HOST_ID, 'wt-1')).toMatchObject({
       sessionId: 'sess-new',
       tabId: 'sidebar-tab-1',
       agent: 'opencode',
       title: 'Fresh OpenCode Title',
       hostId: LOCAL_EXECUTION_HOST_ID,
-      worktreeId: 'wt-1'
+      worktreeId: 'wt-1',
+      agentMode: 'agent',
+      executionTarget: 'local',
+      threadId: expect.any(String),
+      createdAt: expect.any(Number),
+      updatedAt: expect.any(Number)
     })
 
     const mirrored = buildMirroredAgentTabs(

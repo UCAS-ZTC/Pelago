@@ -57,6 +57,7 @@ export function createOpenUnstagedDiff(
             skippedConflicts: undefined,
             conflictReview: undefined,
             isPreview: updatedPreview,
+            ...(placementId !== worktreeId ? { placementWorkspaceId: placementId } : {}),
             ...contentOwner
           })
           return {
@@ -69,6 +70,7 @@ export function createOpenUnstagedDiff(
           filePath,
           relativePath,
           worktreeId,
+          ...(placementId !== worktreeId ? { placementWorkspaceId: placementId } : {}),
           language,
           isDirty: false,
           mode: 'diff',

@@ -4,23 +4,24 @@ import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
 import { EMPTY_FORM, type EditingTarget } from '../../../ssh-host-form/ssh-target-draft'
-import type { SshConfigHostSummary } from '../../../../../../shared/remote-runtime/ssh/ssh-types'
+import type {
+  SshConfigHostSummary,
+  SshTarget
+} from '../../../../../../shared/remote-runtime/ssh/ssh-types'
 import { parseHostAccessLink } from '../../../../../../shared/remote-runtime/pairing/remote-pairing-address'
-import {
-  translateHostAccessLinkError,
-  translateRemotePairingFailureDescription
-} from '@/lib/remote-pairing/remote-pairing-copy'
 import { AddRemoteHostSshConfigPicker } from './AddRemoteHostSshConfigPicker'
 import { AddRemoteHostSshFormPanel } from './AddRemoteHostSshFormPanel'
 import { AddRemoteHostServerFormPanel } from './AddRemoteHostServerFormPanel'
 import { AddWslHostDialogBody } from '../wsl/AddWslHostDialogBody'
-import { remoteServerPairingFailureMessage } from '@/lib/remote-pairing/remote-server-pairing-error-copy'
+import { RemoteSshConnectBrowseView, type RemoteBrowsePhase } from './RemoteSshConnectBrowseView'
 import {
   addAllSshConfigHostsToOrca,
+  connectSshTargetAndResolveEnvironment,
   loadSshConfigHostsForPicker,
   prefillFormFromSshConfigHost,
   saveNewSshHostFromForm
 } from './add-remote-host-ssh-actions'
+import { saveRemoteServerFromForm } from './plain-ssh-directory-open'
 import { runWithFinally } from '@/lib/run-with-finally'
 
 export type AddRemoteHostMode = 'ssh' | 'server' | 'wsl'
@@ -28,91 +29,107 @@ export type AddRemoteHostMode = 'ssh' | 'server' | 'wsl'
 export type AddRemoteHostDialogProps = {
   mode: AddRemoteHostMode | null
   onOpenChange: (mode: AddRemoteHostMode | null) => void
-  /** Mode 'wsl': the distro picked before the dialog opened. */
   wslDistro?: string
+  onWorkspaceOpened?: () => void
+  onSshTargetSaved?: () => void
 }
 
-type SshDialogView = 'form' | 'config-picker'
+type SshDialogView = 'form' | 'config-picker' | 'remote-browse'
+
+const EMPTY_PICKER = {
+  hosts: [] as SshConfigHostSummary[],
+  totalHostCount: 0,
+  newHostCount: 0,
+  hasMore: false,
+  loading: false,
+  error: null as string | null
+}
 
 export function AddRemoteHostDialog({
   mode,
   onOpenChange,
-  wslDistro
+  wslDistro,
+  onWorkspaceOpened,
+  onSshTargetSaved
 }: AddRemoteHostDialogProps): React.JSX.Element {
   const t = useTranslate()
   const open = mode !== null
-  // Latch non-null mode so the closing animation cannot flash SSH fields after mode clears.
   const [renderMode, setRenderMode] = useState<AddRemoteHostMode>(mode ?? 'ssh')
   if (mode !== null && mode !== renderMode) {
     setRenderMode(mode)
   }
   const [sshForm, setSshForm] = useState<EditingTarget>(EMPTY_FORM)
   const [sshView, setSshView] = useState<SshDialogView>('form')
-  const [configHosts, setConfigHosts] = useState<SshConfigHostSummary[]>([])
-  const [configHostCount, setConfigHostCount] = useState(0)
-  const [newConfigHostCount, setNewConfigHostCount] = useState(0)
-  const [configHostMatchesTruncated, setConfigHostMatchesTruncated] = useState(false)
-  const [isLoadingConfigHosts, setIsLoadingConfigHosts] = useState(false)
-  const [resolvingConfigAlias, setResolvingConfigAlias] = useState<string | null>(null)
+  const [picker, setPicker] = useState(EMPTY_PICKER)
+  const [resolvingAlias, setResolvingAlias] = useState<string | null>(null)
   const [isBulkImporting, setIsBulkImporting] = useState(false)
-  const [configHostsError, setConfigHostsError] = useState<string | null>(null)
   const [preferAdvancedOpen, setPreferAdvancedOpen] = useState(false)
   const [configFilledAlias, setConfigFilledAlias] = useState<string | null>(null)
+  const [activeTarget, setActiveTarget] = useState<SshTarget | null>(null)
+  const [browsePhase, setBrowsePhase] = useState<RemoteBrowsePhase | null>(null)
   const [serverName, setServerName] = useState('')
   const [pairingCode, setPairingCode] = useState('')
   const [allowLoopback, setAllowLoopback] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
-  const configSearchGeneration = useRef(0)
-  const configSearchQuery = useRef('')
-  const configResolveGeneration = useRef(0)
-  const parsedServerLink = useMemo(() => parseHostAccessLink(pairingCode), [pairingCode])
-  const serverFormCanSubmit =
+  const searchGen = useRef(0)
+  const searchQuery = useRef('')
+  const resolveGen = useRef(0)
+  const parsedLink = useMemo(() => parseHostAccessLink(pairingCode), [pairingCode])
+  const canSubmitServer =
     serverName.trim() !== '' &&
-    parsedServerLink.ok &&
-    (parsedServerLink.value.endpointKind !== 'loopback' || allowLoopback)
+    parsedLink.ok &&
+    (parsedLink.value.endpointKind !== 'loopback' || allowLoopback)
   const setSshTargetsMetadata = useAppStore((s) => s.setSshTargetsMetadata)
   const recordSshRepoReadoptions = useAppStore((s) => s.recordSshRepoReadoptions)
-  const setRuntimeEnvironments = useAppStore((s) => s.setRuntimeEnvironments)
-  const readRuntimeHostStatusSnapshots = useAppStore((s) => s.readRuntimeHostStatusSnapshots)
   const recordFeatureInteraction = useAppStore((s) => s.recordFeatureInteraction)
-
-  const busy = isSaving || isBulkImporting || resolvingConfigAlias !== null
-
-  // Invalidate pending resolution when navigation makes its form obsolete.
-  const invalidatePendingConfigResolve = () => {
-    configResolveGeneration.current += 1
-    setResolvingConfigAlias(null)
-  }
+  const busy = isSaving || isBulkImporting || resolvingAlias !== null
 
   const reset = () => {
     setSshForm(EMPTY_FORM)
     setSshView('form')
-    setConfigHosts([])
-    setConfigHostCount(0)
-    setNewConfigHostCount(0)
-    setConfigHostMatchesTruncated(false)
-    setConfigHostsError(null)
-    configSearchQuery.current = ''
-    invalidatePendingConfigResolve()
+    setPicker(EMPTY_PICKER)
+    searchQuery.current = ''
+    resolveGen.current += 1
+    setResolvingAlias(null)
     setPreferAdvancedOpen(false)
     setConfigFilledAlias(null)
+    setActiveTarget(null)
+    setBrowsePhase(null)
     setIsBulkImporting(false)
     setServerName('')
     setPairingCode('')
     setAllowLoopback(false)
   }
 
-  const close = () => {
-    // A stuck resolve must not block closing; reset invalidates it.
-    if (isSaving || isBulkImporting) {
-      return
-    }
+  const closeAndReset = (notifyOpened = false) => {
     reset()
     onOpenChange(null)
+    if (notifyOpened) {
+      onWorkspaceOpened?.()
+    }
+  }
+
+  const close = () => {
+    if (!isSaving && !isBulkImporting) {
+      closeAndReset()
+    }
+  }
+
+  const startConnectAndBrowse = async (target: SshTarget) => {
+    setActiveTarget(target)
+    setBrowsePhase({ kind: 'connecting', label: target.label })
+    setSshView('remote-browse')
+    const outcome = await connectSshTargetAndResolveEnvironment(target.id)
+    setBrowsePhase(
+      outcome.kind === 'managed'
+        ? { kind: 'browse', label: target.label, environmentId: outcome.environmentId }
+        : { kind: 'fallback', label: target.label, targetId: target.id, outcome }
+    )
   }
 
   const saveSshHost = async () => {
     setIsSaving(true)
+    let savedTarget: SshTarget | null = null
     await runWithFinally(
       async () => {
         const outcome = await saveNewSshHostFromForm({
@@ -120,11 +137,19 @@ export function AddRemoteHostDialog({
           ssh: window.api.ssh,
           recordSshRepoReadoptions,
           setSshTargetsMetadata,
-          recordFeatureInteraction
+          recordFeatureInteraction,
+          onSavedTarget: (target) => {
+            savedTarget = target
+          }
         })
         if (outcome === 'saved') {
-          reset()
-          onOpenChange(null)
+          onSshTargetSaved?.()
+          if (savedTarget) {
+            setIsSaving(false)
+            await startConnectAndBrowse(savedTarget)
+          } else {
+            closeAndReset()
+          }
         }
       },
       () => setIsSaving(false)
@@ -132,269 +157,195 @@ export function AddRemoteHostDialog({
   }
 
   const loadSshConfigHosts = async (query = '', options?: { refresh?: boolean }) => {
-    configSearchQuery.current = query
-    const generation = configSearchGeneration.current + 1
-    configSearchGeneration.current = generation
-    setIsLoadingConfigHosts(true)
-    setConfigHostsError(null)
-    const result = await loadSshConfigHostsForPicker(window.api.ssh, {
+    searchQuery.current = query
+    const gen = ++searchGen.current
+    setPicker((p) => ({ ...p, loading: true, error: null }))
+    const res = await loadSshConfigHostsForPicker(window.api.ssh, {
       query,
       ...(options?.refresh ? { refresh: true } : {})
     })
-    if (generation !== configSearchGeneration.current) {
+    if (gen !== searchGen.current) {
       return
     }
-    if (result.ok) {
-      setConfigHosts(result.result.hosts)
-      setConfigHostCount(result.result.totalHostCount)
-      setNewConfigHostCount(result.result.newHostCount)
-      setConfigHostMatchesTruncated(result.result.hasMore)
-    } else {
-      setConfigHosts([])
-      setConfigHostsError(result.error)
-    }
-    setIsLoadingConfigHosts(false)
-  }
-
-  const openSshConfigPicker = async () => {
-    setSshView('config-picker')
-    // Refresh SSH config on open; filtering reuses that parse.
-    await loadSshConfigHosts('', { refresh: true })
-  }
-
-  const leaveSshConfigPicker = () => {
-    invalidatePendingConfigResolve()
-    setSshView('form')
+    setPicker(
+      res.ok
+        ? { ...res.result, loading: false, error: null }
+        : { ...EMPTY_PICKER, loading: false, error: res.error }
+    )
   }
 
   const selectSshConfigHost = async (host: SshConfigHostSummary) => {
-    const generation = configResolveGeneration.current + 1
-    configResolveGeneration.current = generation
-    setResolvingConfigAlias(host.alias)
-    // Earlier slow selections must not overwrite the latest chosen host.
-    const isStale = () => generation !== configResolveGeneration.current
-    let resolved: Awaited<ReturnType<typeof prefillFormFromSshConfigHost>>
-    try {
-      resolved = await prefillFormFromSshConfigHost(host, window.api.ssh)
-    } catch (error) {
-      if (isStale()) {
-        return
+    if (host.alreadyInOrca) {
+      const targets = (await window.api.ssh.listTargets().catch(() => [])) ?? []
+      const existing = targets.find((x) => x.configHost === host.alias || x.label === host.alias)
+      if (existing) {
+        return startConnectAndBrowse(existing)
       }
-      setResolvingConfigAlias(null)
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : t(
-              'auto.components.sidebar.AddRemoteHostDialog.sshConfigPickerResolveFailed',
-              'Failed to resolve that SSH config host.'
-            )
-      )
-      return
     }
-    if (isStale()) {
-      return
-    }
-    setResolvingConfigAlias(null)
-    if (!resolved) {
-      toast.error(
-        t(
-          'auto.components.sidebar.AddRemoteHostDialog.sshConfigPickerResolveFailed',
-          'Failed to resolve that SSH config host.'
+    const gen = ++resolveGen.current
+    setResolvingAlias(host.alias)
+    const resolved = await prefillFormFromSshConfigHost(host, window.api.ssh).catch((error) => {
+      if (gen === resolveGen.current) {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : t(
+                'auto.components.sidebar.AddRemoteHostDialog.sshConfigPickerResolveFailed',
+                'Failed to resolve that SSH config host.'
+              )
         )
-      )
+      }
+      return 'error' as const
+    })
+    if (gen !== resolveGen.current) {
       return
     }
-    const { form, preferAdvancedOpen: openAdvanced } = resolved
-    setSshForm(form)
-    setPreferAdvancedOpen(openAdvanced)
+    setResolvingAlias(null)
+    if (resolved === 'error' || !resolved) {
+      if (!resolved) {
+        toast.error(
+          t(
+            'auto.components.sidebar.AddRemoteHostDialog.sshConfigPickerResolveFailed',
+            'Failed to resolve that SSH config host.'
+          )
+        )
+      }
+      return
+    }
+    let savedTarget: SshTarget | null = null
+    const outcome = await saveNewSshHostFromForm({
+      form: resolved.form,
+      ssh: window.api.ssh,
+      recordSshRepoReadoptions,
+      setSshTargetsMetadata,
+      recordFeatureInteraction,
+      onSavedTarget: (target) => {
+        savedTarget = target
+      }
+    })
+    if (outcome === 'saved' && savedTarget) {
+      onSshTargetSaved?.()
+      await startConnectAndBrowse(savedTarget)
+      return
+    }
+    setSshForm(resolved.form)
+    setPreferAdvancedOpen(resolved.preferAdvancedOpen)
     setConfigFilledAlias(host.alias)
     setSshView('form')
-    recordFeatureInteraction('ssh')
-    toast.success(
-      t(
-        'auto.components.sidebar.AddRemoteHostDialog.sshConfigPickerFilled',
-        'Filled from {{value0}}. Review and Save.',
-        { value0: host.alias }
-      )
-    )
-  }
-
-  const addAllConfigHostsToOrca = async () => {
-    setIsBulkImporting(true)
-    await runWithFinally(
-      async () => {
-        const result = await addAllSshConfigHostsToOrca({
-          ssh: window.api.ssh,
-          recordSshRepoReadoptions,
-          setSshTargetsMetadata,
-          recordFeatureInteraction
-        })
-        if (result.kind === 'added') {
-          reset()
-          onOpenChange(null)
-          return
-        }
-        if (result.kind === 'already-synced') {
-          // Reuse the loader to retain filtering and generation guards against in-flight searches.
-          await loadSshConfigHosts(configSearchQuery.current)
-        }
-      },
-      () => setIsBulkImporting(false)
-    )
   }
 
   const saveRemoteServer = async () => {
-    const trimmedName = serverName.trim()
-    const trimmedPairingCode = pairingCode.trim()
-    if (!trimmedName || !trimmedPairingCode) {
-      toast.error(
-        t(
-          'auto.components.sidebar.AddRemoteHostDialog.serverFieldsRequired',
-          'Server name and pairing code are required.'
-        )
-      )
-      return
-    }
-    if (!parsedServerLink.ok) {
-      toast.error(translateHostAccessLinkError(parsedServerLink.kind))
-      return
-    }
-    if (parsedServerLink.value.endpointKind === 'loopback' && !allowLoopback) {
-      toast.error(
-        t(
-          'auto.components.sidebar.AddRemoteHostDialog.loopbackBlocked',
-          'Enable the SSH tunnel override or create a new link using the other host’s Tailscale or LAN address.'
-        )
-      )
-      return
-    }
-
     setIsSaving(true)
     await runWithFinally(
       async () => {
-        try {
-          const result = await window.api.runtimeEnvironments.verifyAndAddFromPairingCode({
-            name: trimmedName,
-            pairingCode: trimmedPairingCode,
-            allowLoopback
-          })
-          if (!result.ok) {
-            toast.error(
-              result.kind === 'environment-save-failed'
-                ? remoteServerPairingFailureMessage(result)
-                : translateRemotePairingFailureDescription(
-                    result.kind,
-                    parsedServerLink.value.displayEndpoint
-                  )
-            )
-            return
-          }
-          const environments = await window.api.runtimeEnvironments.list()
-          setRuntimeEnvironments(environments)
-          await readRuntimeHostStatusSnapshots()
-          toast.success(
-            result.updatedExisting
-              ? t(
-                  'auto.components.sidebar.AddRemoteHostDialog.serverAlreadyPaired',
-                  'This server is already paired as {{value0}}; updated its connection.',
-                  { value0: result.environment.name }
-                )
-              : t('auto.components.sidebar.AddRemoteHostDialog.serverSaved', 'Remote server added.')
-          )
-          reset()
-          onOpenChange(null)
-        } catch (error) {
-          toast.error(
-            error instanceof Error
-              ? error.message
-              : t(
-                  'auto.components.sidebar.AddRemoteHostDialog.serverSaveFailed',
-                  'Failed to add remote server.'
-                )
-          )
+        if (await saveRemoteServerFromForm({ serverName, pairingCode, allowLoopback })) {
+          closeAndReset()
         }
       },
       () => setIsSaving(false)
     )
   }
 
-  const showSshConfigPicker = renderMode === 'ssh' && sshView === 'config-picker'
+  const showConfigPicker = renderMode === 'ssh' && sshView === 'config-picker'
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(nextOpen) => {
-        if (!nextOpen) {
-          close()
-        }
-      }}
-    >
-      <DialogContent
-        className={
-          showSshConfigPicker
-            ? 'flex max-h-[min(90vh,560px)] flex-col gap-0 overflow-hidden sm:max-w-xl'
-            : 'scrollbar-sleek max-h-[min(90vh,560px)] overflow-y-auto sm:max-w-xl'
-        }
-      >
-        {showSshConfigPicker ? (
-          <div className="flex min-h-0 flex-1 flex-col">
+    <Dialog open={open} onOpenChange={(nextOpen) => !nextOpen && close()}>
+      <DialogContent className="sm:max-w-xl">
+        <div
+          className={
+            showConfigPicker
+              ? 'flex max-h-[min(85vh,520px)] min-h-0 flex-1 flex-col overflow-hidden'
+              : 'scrollbar-sleek max-h-[min(85vh,520px)] overflow-y-auto'
+          }
+        >
+          {showConfigPicker ? (
             <AddRemoteHostSshConfigPicker
-              hosts={configHosts}
-              totalHostCount={configHostCount}
-              newHostCount={newConfigHostCount}
-              matchesTruncated={configHostMatchesTruncated}
-              isLoading={isLoadingConfigHosts}
+              hosts={picker.hosts}
+              totalHostCount={picker.totalHostCount}
+              newHostCount={picker.newHostCount}
+              matchesTruncated={picker.hasMore}
+              isLoading={picker.loading}
               isBulkImporting={isBulkImporting}
-              resolvingAlias={resolvingConfigAlias}
-              loadError={configHostsError}
+              resolvingAlias={resolvingAlias}
+              loadError={picker.error}
               onSelect={(host) => void selectSshConfigHost(host)}
               onQueryChange={(query) => void loadSshConfigHosts(query)}
-              onRetry={() => void loadSshConfigHosts(configSearchQuery.current, { refresh: true })}
-              onBack={leaveSshConfigPicker}
-              onAddAllToOrca={() => void addAllConfigHostsToOrca()}
+              onRetry={() => void loadSshConfigHosts(searchQuery.current, { refresh: true })}
+              onBack={() => {
+                resolveGen.current += 1
+                setResolvingAlias(null)
+                setSshView('form')
+              }}
+              onAddAllToOrca={() => {
+                setIsBulkImporting(true)
+                void runWithFinally(
+                  async () => {
+                    const res = await addAllSshConfigHostsToOrca({
+                      ssh: window.api.ssh,
+                      recordSshRepoReadoptions,
+                      setSshTargetsMetadata,
+                      recordFeatureInteraction
+                    })
+                    if (res.kind === 'added') {
+                      onSshTargetSaved?.()
+                      closeAndReset()
+                    } else if (res.kind === 'already-synced') {
+                      await loadSshConfigHosts(searchQuery.current)
+                    }
+                  },
+                  () => setIsBulkImporting(false)
+                )
+              }}
             />
-          </div>
-        ) : renderMode === 'wsl' ? (
-          <AddWslHostDialogBody
-            key={wslDistro}
-            initialDistro={wslDistro}
-            adding={isSaving}
-            onAddingChange={setIsSaving}
-            onAdded={() => {
-              reset()
-              onOpenChange(null)
-            }}
-            onCancel={close}
-          />
-        ) : renderMode === 'ssh' ? (
-          <AddRemoteHostSshFormPanel
-            form={sshForm}
-            disabled={busy}
-            preferAdvancedOpen={preferAdvancedOpen}
-            configIdentityAlias={configFilledAlias}
-            onFormChange={setSshForm}
-            onSubmit={() => void saveSshHost()}
-            onCancel={close}
-            onFillFromConfig={() => void openSshConfigPicker()}
-          />
-        ) : (
-          <AddRemoteHostServerFormPanel
-            name={serverName}
-            pairingCode={pairingCode}
-            parsedLink={parsedServerLink}
-            allowLoopback={allowLoopback}
-            disabled={busy}
-            canSubmit={serverFormCanSubmit}
-            onNameChange={setServerName}
-            onPairingCodeChange={(value) => {
-              setPairingCode(value)
-              setAllowLoopback(false)
-            }}
-            onAllowLoopbackChange={setAllowLoopback}
-            onSubmit={() => void saveRemoteServer()}
-            onCancel={close}
-          />
-        )}
+          ) : renderMode === 'ssh' && sshView === 'remote-browse' && browsePhase ? (
+            <RemoteSshConnectBrowseView
+              phase={browsePhase}
+              onRetry={activeTarget ? () => void startConnectAndBrowse(activeTarget) : undefined}
+              onCancel={close}
+              onWorkspaceOpened={() => closeAndReset(true)}
+            />
+          ) : renderMode === 'wsl' ? (
+            <AddWslHostDialogBody
+              key={wslDistro}
+              initialDistro={wslDistro}
+              adding={isSaving}
+              onAddingChange={setIsSaving}
+              onAdded={() => closeAndReset()}
+              onCancel={close}
+            />
+          ) : renderMode === 'ssh' ? (
+            <AddRemoteHostSshFormPanel
+              form={sshForm}
+              disabled={busy}
+              preferAdvancedOpen={preferAdvancedOpen}
+              configIdentityAlias={configFilledAlias}
+              onFormChange={setSshForm}
+              onSubmit={() => void saveSshHost()}
+              onCancel={close}
+              onFillFromConfig={() => {
+                setSshView('config-picker')
+                void loadSshConfigHosts('', { refresh: true })
+              }}
+            />
+          ) : (
+            <AddRemoteHostServerFormPanel
+              name={serverName}
+              pairingCode={pairingCode}
+              parsedLink={parsedLink}
+              allowLoopback={allowLoopback}
+              disabled={busy}
+              canSubmit={canSubmitServer}
+              onNameChange={setServerName}
+              onPairingCodeChange={(value) => {
+                setPairingCode(value)
+                setAllowLoopback(false)
+              }}
+              onAllowLoopbackChange={setAllowLoopback}
+              onSubmit={() => void saveRemoteServer()}
+              onCancel={close}
+            />
+          )}
+        </div>
       </DialogContent>
     </Dialog>
   )

@@ -22,6 +22,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { useAppStore } from '@/store/index'
+import { PelagoIdeWorkspaceTree } from './PelagoIdeWorkspaceTree'
 import {
   setPelagoIdeLeftTab,
   setPelagoIdeLeftWidth,
@@ -45,8 +46,7 @@ export function PelagoIdeExplorerSidebar({
   maxWidth = 420,
   resizable = true,
   activeWorktreeId,
-  isWebClient = false,
-  worktreeSidebar
+  isWebClient = false
 }: {
   activeTab: PelagoIdeLeftTab
   width: number
@@ -54,7 +54,6 @@ export function PelagoIdeExplorerSidebar({
   resizable?: boolean
   activeWorktreeId: string | null
   isWebClient?: boolean
-  worktreeSidebar: React.ReactNode
 }): React.JSX.Element {
   const t = useTranslate()
   const isFolderWorkspace = activeWorktreeId?.startsWith('folder:') ?? false
@@ -215,7 +214,14 @@ export function PelagoIdeExplorerSidebar({
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         {activeTab === 'worktrees' ? (
-          <div className="flex min-h-0 flex-1 flex-row overflow-hidden">{worktreeSidebar}</div>
+          <RecoverableRenderErrorBoundary
+            boundaryId="ide.left.worktrees"
+            surface="sidebar"
+            compact
+            resetKey={activeWorktreeId ?? ''}
+          >
+            <PelagoIdeWorkspaceTree activeWorktreeId={activeWorktreeId} />
+          </RecoverableRenderErrorBoundary>
         ) : (
           <RecoverableRenderErrorBoundary
             boundaryId={`ide.left.${activeTab}`}

@@ -1,7 +1,9 @@
+import type * as Monaco from 'monaco-editor'
 import type { CodeEditorThemeChoice } from '../../../../../shared/plugins/appearance/plugin-appearance-settings-types'
 import type { PluginThemeRegistration } from '../../../../../shared/plugins/artifacts/plugin-theme-artifact'
 import { pluginAppThemeCssFallback } from '../../../../../shared/plugins/artifacts/plugin-theme-css-fallbacks'
 import { derivePluginMonacoTheme, type PluginMonacoTheme } from './plugin-monaco-theme'
+import { pluginMonacoTokenRules } from './plugin-monaco-token-rules'
 import { NEBULA_AURA_TOKEN_COLORS } from './nebula-aura-token-colors'
 import type { AppThemePaint } from '../../../app-shell/appearance/document-theme'
 import {
@@ -31,33 +33,72 @@ export type CodeEditorTheme = {
 
 // Pelago's built-in default editor colors (Nebula Aura Light / Violet) plus classic Monaco fallbacks.
 const NEBULA_AURA_EDITOR_COLORS: Record<ThemeBase, CodeEditorColors> = {
-  light: {
-    background: '#f2f1f8',
-    foreground: '#2e2d3a',
-    mutedForeground: '#5a5473',
-    border: '#d7d6dd'
-  },
-  dark: {
-    background: '#171320',
-    foreground: '#e8e4f0',
-    mutedForeground: '#a696c9',
-    border: '#3d3945'
-  }
+  light: { background: '#f2f1f8', foreground: '#2e2d3a', mutedForeground: '#5a5473', border: '#d7d6dd' },
+  dark: { background: '#171320', foreground: '#e8e4f0', mutedForeground: '#a696c9', border: '#3d3945' }
 }
 
 const CLASSIC_EDITOR_COLORS: Record<ThemeBase, CodeEditorColors> = {
-  light: {
-    background: '#fffffe',
-    foreground: '#000000',
-    mutedForeground: '#237893',
-    border: '#c8c8c8'
-  },
-  dark: {
-    background: '#1e1e1e',
-    foreground: '#d4d4d4',
-    mutedForeground: '#858585',
-    border: '#454545'
+  light: { background: '#fffffe', foreground: '#000000', mutedForeground: '#237893', border: '#c8c8c8' },
+  dark: { background: '#1e1e1e', foreground: '#d4d4d4', mutedForeground: '#858585', border: '#454545' }
+}
+
+export const PELAGO_MONACO_THEME_LIGHT = 'pelago-nebula-aura-light'
+export const PELAGO_MONACO_THEME_DARK = 'pelago-nebula-aura-violet'
+
+const NEBULA_AURA_ACCENT_TOKENS: Record<ThemeBase, Record<string, string>> = {
+  light: { '--accent': '#eee6f2', '--ring': '#9b59b6', '--popover': '#faf9fd', '--text-link': '#7c3f9e' },
+  dark: { '--accent': '#372135', '--ring': '#e06baa', '--popover': '#241e35', '--text-link': '#e06baa' }
+}
+
+function readNebulaToken(base: ThemeBase, token: string): string {
+  const c = NEBULA_AURA_EDITOR_COLORS[base]
+  const map: Record<string, string> = {
+    '--background': c.background,
+    '--editor-surface': c.background,
+    '--foreground': c.foreground,
+    '--muted-foreground': c.mutedForeground,
+    '--border': c.border,
+    ...NEBULA_AURA_ACCENT_TOKENS[base]
   }
+  return map[token] ?? ''
+}
+
+export function buildBuiltInNebulaMonacoThemeData(
+  base: ThemeBase
+): Monaco.editor.IStandaloneThemeData {
+  const c = NEBULA_AURA_EDITOR_COLORS[base]
+  const a = NEBULA_AURA_ACCENT_TOKENS[base]
+  return {
+    base: base === 'dark' ? 'vs-dark' : 'vs',
+    inherit: true,
+    rules: pluginMonacoTokenRules(NEBULA_AURA_TOKEN_COLORS[base], (value) => value),
+    colors: {
+      'editor.background': c.background,
+      'editor.foreground': c.foreground,
+      'editorGutter.background': c.background,
+      'minimap.background': c.background,
+      'editorLineNumber.foreground': c.mutedForeground,
+      'editorLineNumber.activeForeground': c.foreground,
+      'editorCursor.foreground': a['--ring'],
+      'editor.selectionBackground': `${a['--ring']}4d`,
+      'editor.inactiveSelectionBackground': `${a['--ring']}26`,
+      'editor.lineHighlightBackground': a['--accent'],
+      'editorWidget.background': a['--popover'],
+      'editorSuggestWidget.background': a['--popover'],
+      'editorWidget.border': c.border,
+      'textLink.foreground': a['--text-link'],
+      'textLink.activeForeground': a['--text-link']
+    }
+  }
+}
+
+export function defineBuiltInPelagoMonacoThemes(monacoApi: {
+  editor: {
+    defineTheme: (themeName: string, themeData: Monaco.editor.IStandaloneThemeData) => void
+  }
+}): void {
+  monacoApi.editor.defineTheme(PELAGO_MONACO_THEME_LIGHT, buildBuiltInNebulaMonacoThemeData('light'))
+  monacoApi.editor.defineTheme(PELAGO_MONACO_THEME_DARK, buildBuiltInNebulaMonacoThemeData('dark'))
 }
 
 function builtInEditorColors(
@@ -182,34 +223,8 @@ export function resolveCodeEditorTheme(input: {
     const monaco = useBuiltInNebula
       ? derivePluginMonacoTheme({
           base: selected,
-          read: (token) => {
-            if (token === '--editor-surface' || token === '--background') {
-              return colors.background
-            }
-            if (token === '--foreground') {
-              return colors.foreground
-            }
-            if (token === '--muted-foreground') {
-              return colors.mutedForeground
-            }
-            if (token === '--border') {
-              return colors.border
-            }
-            if (token === '--accent') {
-              return selected === 'dark' ? '#372135' : '#eee6f2'
-            }
-            if (token === '--ring') {
-              return selected === 'dark' ? '#e06baa' : '#9b59b6'
-            }
-            if (token === '--popover') {
-              return selected === 'dark' ? '#241e35' : '#faf9fd'
-            }
-            if (token === '--text-link') {
-              return selected === 'dark' ? '#e06baa' : '#7c3f9e'
-            }
-            return ''
-          },
-          painted: { '--text-link': selected === 'dark' ? '#e06baa' : '#7c3f9e' },
+          read: (token) => readNebulaToken(selected, token),
+          painted: { '--text-link': NEBULA_AURA_ACCENT_TOKENS[selected]['--text-link'] },
           probe: input.probe,
           tokenColors: NEBULA_AURA_TOKEN_COLORS[selected]
         })

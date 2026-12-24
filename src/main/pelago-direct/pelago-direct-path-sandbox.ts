@@ -33,6 +33,10 @@ export {
   type DirectReadSandboxOptions,
   type DirectWriteSandboxOptions
 }
+export {
+  assertProtectedRemoteWorkspacePath,
+  resolveRemotePosixPath
+} from './workspace-bridge/direct-workspace-bridge'
 
 function combinedExternalReadOptions(
   options?: DirectReadSandboxOptions & DirectWriteSandboxOptions

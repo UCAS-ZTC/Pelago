@@ -34,7 +34,9 @@ export function scopedWorkspaceEditorFiles(
   worktreeId: string
 ): OpenFile[] {
   return isPelagoIdeDedicatedEditorActive(worktreeId)
-    ? files.filter((file) => file.worktreeId === worktreeId)
+    ? files.filter(
+        (file) => file.worktreeId === worktreeId || file.placementWorkspaceId === worktreeId
+      )
     : workspaceEditorFiles(files, unifiedTabsByWorktree[worktreeId])
 }
 

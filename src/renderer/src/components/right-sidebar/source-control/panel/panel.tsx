@@ -1,6 +1,7 @@
 import { memo } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
+import { FolderSnapshotSourceControlPanel } from '../../folder-workspaces/FolderSnapshotSourceControlPanel'
 import { SourceControlPanelReady } from './panel-ready'
 import { useSourceControlPanelModel } from './use-panel-model'
 
@@ -8,7 +9,15 @@ export const SourceControlPanel = memo(function SourceControlPanel() {
   const t = useTranslate()
   useUiLanguageRevision()
   const model = useSourceControlPanelModel()
-  const { activeRepo, activeWorktree, isFolder, worktreePath } = model
+  const {
+    activeConnectionId,
+    activeRepo,
+    activeRepoExecutionHostId,
+    activeRepoRuntimeEnvironmentId,
+    activeWorktree,
+    isFolder,
+    worktreePath
+  } = model
 
   if (!activeWorktree || !activeRepo || !worktreePath) {
     return (
@@ -22,12 +31,14 @@ export const SourceControlPanel = memo(function SourceControlPanel() {
   }
   if (isFolder) {
     return (
-      <div className="flex items-center justify-center h-full text-xs text-muted-foreground px-4 text-center">
-        {t(
-          'auto.components.right.sidebar.SourceControl.e131cd7128',
-          'Source Control is only available for Git repositories'
-        )}
-      </div>
+      <FolderSnapshotSourceControlPanel
+        workspaceId={activeWorktree.id}
+        sourceDir={worktreePath}
+        workspaceName={activeRepo.displayName}
+        executionHostId={activeRepoExecutionHostId}
+        runtimeEnvironmentId={activeRepoRuntimeEnvironmentId}
+        connectionId={activeConnectionId}
+      />
     )
   }
 

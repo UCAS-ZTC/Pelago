@@ -277,14 +277,14 @@ export function selectDirectCollabToolsForSession(input: {
   ) {
     return []
   }
-  const planOnly = input.interactionMode === 'plan'
+  const readOnlyOnly = input.interactionMode === 'plan' || input.interactionMode === 'ask'
   if (!input.isBotHomeSession) {
     // Workspace-bound SOP pipeline employee steps get the 4 native dev & evidence tools plus read/governed A2A tools (never org/hub mutations).
     if (!input.hasBoundPersona) {
       return []
     }
     return [...PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOLS, ...PELAGO_DIRECT_A2A_TOOLS].filter((tool) =>
-      planOnly ? READ_ONLY_COLLAB_TOOLS.has(tool.name as PelagoDirectCollabToolName) : true
+      readOnlyOnly ? READ_ONLY_COLLAB_TOOLS.has(tool.name as PelagoDirectCollabToolName) : true
     )
   }
   const policy = input.policy ?? 'balanced'
@@ -293,7 +293,7 @@ export function selectDirectCollabToolsForSession(input: {
 
   return PELAGO_DIRECT_COLLAB_TOOLS.filter((tool) => {
     const name = tool.name as PelagoDirectCollabToolName
-    if (planOnly && !READ_ONLY_COLLAB_TOOLS.has(name)) {
+    if (readOnlyOnly && !READ_ONLY_COLLAB_TOOLS.has(name)) {
       return false
     }
     if (MANAGER_ONLY_COLLAB_TOOLS.has(name) && !canManageSubs) {

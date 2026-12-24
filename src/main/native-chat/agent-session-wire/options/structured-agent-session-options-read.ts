@@ -181,7 +181,11 @@ export async function readStructuredAgentSessionOptions(
     ...(context.deps.agents.definition(agent)?.restingOptions.acceptsKey('interactionMode')
       ? {
           interactionMode:
-            saved.interactionMode === 'plan' ? ('plan' as const) : ('default' as const)
+            saved.interactionMode === 'plan'
+              ? ('plan' as const)
+              : saved.interactionMode === 'ask'
+                ? ('ask' as const)
+                : ('default' as const)
         }
       : {}),
     serviceTier:

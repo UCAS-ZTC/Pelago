@@ -8,6 +8,7 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import { useTranslate } from '@/i18n/use-translate'
+import { runWithFinally } from '@/lib/run-with-finally'
 import type {
   ModelFabricPresetId,
   ModelFabricProvider
@@ -62,22 +63,25 @@ export function PelagoModelFabricAddDialog({
       return
     }
     confirmingRef.current = true
-    try {
-      const ok = await confirmDiscard({
-        title: t('pelago.modelFabric.add.discardTitle', 'Discard new provider draft?'),
-        description: t(
-          'pelago.modelFabric.add.discardDesc',
-          'Your unsaved endpoint settings and API keys will be cleared.'
-        )
-      })
-      if (ok) {
-        setSaving(false)
-        dirtyRef.current = false
-        onOpenChange(false)
+    await runWithFinally(
+      async () => {
+        const ok = await confirmDiscard({
+          title: t('pelago.modelFabric.add.discardTitle', 'Discard new provider draft?'),
+          description: t(
+            'pelago.modelFabric.add.discardDesc',
+            'Your unsaved endpoint settings and API keys will be cleared.'
+          )
+        })
+        if (ok) {
+          setSaving(false)
+          dirtyRef.current = false
+          onOpenChange(false)
+        }
+      },
+      () => {
+        confirmingRef.current = false
       }
-    } finally {
-      confirmingRef.current = false
-    }
+    )
   }, [confirmDiscard, isSaving, onOpenChange, t])
 
   const guardCloseEvent = (event: { preventDefault: () => void }) => {

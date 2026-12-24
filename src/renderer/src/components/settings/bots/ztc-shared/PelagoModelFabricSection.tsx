@@ -185,7 +185,7 @@ function ModelFabricSectionBody({
         <div className="min-w-[min(240px,100%)] flex-1 basis-[260px] space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-sm font-semibold text-foreground">
-              {t('pelago.modelFabric.title', 'Custom Providers & Local Gateway (Model Routing Center)')}
+              {t('pelago.modelFabric.title', 'Custom Providers & Model Routing Center')}
             </h3>
             {status ? (
               <Badge variant={status.listening ? 'secondary' : 'outline'}>

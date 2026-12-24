@@ -1,0 +1,293 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import type { editor } from 'monaco-editor'
+import { LoaderCircle, Sparkles, Square, X } from 'lucide-react'
+import { useModelFabricProviders } from '@/components/bots/use-model-fabric-providers'
+import { providerNeedsApiKey } from '@/components/settings/bots/ztc-shared/pelago-model-fabric-labels'
+import { Button } from '@/components/ui/button'
+import { useTranslate } from '@/i18n/use-translate'
+import { monaco } from '@/lib/editor/monaco/monaco-setup'
+import { useAppStore } from '@/store/index'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
+import { isModelFabricSelectionRunnable } from '../../../../../shared/model-fabric/model-fabric-readiness'
+import {
+  PELAGO_ROUTE_GROUP_PROVIDER_ID,
+  type ModelFabricSelection
+} from '../../../../../shared/model-fabric/model-fabric-schemas'
+
+type ModelOption = {
+  key: string
+  providerId: string
+  modelId: string
+  label: string
+}
+
+type MonacoInlineRewriteWidgetProps = {
+  editor: editor.IStandaloneCodeEditor | null
+  visible: boolean
+  anchorLine: number
+  streaming: boolean
+  errorMessage: string | null
+  onSubmit: (instruction: string, model: ModelFabricSelection | null) => void
+  onStop: () => void
+  onCancel: () => void
+}
+
+function encodeModelKey(providerId: string, modelId: string): string {
+  return `${providerId}\u0000${modelId}`
+}
+
+export function MonacoInlineRewriteWidget({
+  editor: mountedEditor,
+  visible,
+  anchorLine,
+  streaming,
+  errorMessage,
+  onSubmit,
+  onStop,
+  onCancel
+}: MonacoInlineRewriteWidgetProps): React.JSX.Element | null {
+  const t = useTranslate()
+  const defaultModelFabric = useAppStore((s) => s.settings?.pelagoDefaultModelFabric ?? null)
+  const { providers, routeGroups, loading } = useModelFabricProviders({
+    hostId: LOCAL_EXECUTION_HOST_ID,
+    enabled: visible
+  })
+
+  const [widgetNode] = useState<HTMLDivElement | null>(() =>
+    typeof document !== 'undefined' ? document.createElement('div') : null
+  )
+  const [instruction, setInstruction] = useState('')
+  const [pickedModelKey, setPickedModelKey] = useState<string | null>(null)
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null)
+  const widgetRef = useRef<editor.IContentWidget | null>(null)
+  const positionRef = useRef<editor.IContentWidgetPosition | null>(null)
+
+  const modelOptions = useMemo<ModelOption[]>(() => {
+    const items: ModelOption[] = []
+    for (const group of routeGroups) {
+      if (!group.enabled || group.targets.length === 0) {
+        continue
+      }
+      const hasReady = group.targets.some((item) => {
+        const provider = providers.find((p) => p.id === item.providerId)
+        return provider !== undefined && provider.enabled && !providerNeedsApiKey(provider)
+      })
+      if (!hasReady) {
+        continue
+      }
+      items.push({
+        key: encodeModelKey(PELAGO_ROUTE_GROUP_PROVIDER_ID, group.id),
+        providerId: PELAGO_ROUTE_GROUP_PROVIDER_ID,
+        modelId: group.id,
+        label: `${t('pelago.inlineRewrite.routeGroupPrefix', '路由组')} · ${group.label}`
+      })
+    }
+    for (const provider of providers) {
+      if (!provider.enabled || providerNeedsApiKey(provider)) {
+        continue
+      }
+      for (const model of provider.models) {
+        if (model.enabled === false) {
+          continue
+        }
+        items.push({
+          key: encodeModelKey(provider.id, model.id),
+          providerId: provider.id,
+          modelId: model.id,
+          label: `${provider.label} · ${model.displayName || model.id}`
+        })
+      }
+    }
+    return items
+  }, [providers, routeGroups, t])
+
+  const activeModel = useMemo<ModelOption | null>(() => {
+    if (pickedModelKey) {
+      const picked = modelOptions.find((item) => item.key === pickedModelKey)
+      if (picked) {
+        return picked
+      }
+    }
+    if (defaultModelFabric && isModelFabricSelectionRunnable(defaultModelFabric, providers, routeGroups)) {
+      const key = encodeModelKey(defaultModelFabric.providerId, defaultModelFabric.modelId)
+      const matched = modelOptions.find((item) => item.key === key)
+      if (matched) {
+        return matched
+      }
+    }
+    return modelOptions[0] ?? null
+  }, [defaultModelFabric, modelOptions, pickedModelKey, providers, routeGroups])
+
+  useEffect(() => {
+    if (!mountedEditor || !visible || !widgetNode) {
+      positionRef.current = null
+      widgetRef.current = null
+      return
+    }
+    positionRef.current = {
+      position: { lineNumber: anchorLine, column: 1 },
+      preference: [
+        monaco.editor.ContentWidgetPositionPreference.ABOVE,
+        monaco.editor.ContentWidgetPositionPreference.BELOW
+      ]
+    }
+    const widget: editor.IContentWidget = {
+      allowEditorOverflow: true,
+      suppressMouseDown: false,
+      getId: () => 'pelago.inlineRewrite.promptWidget',
+      getDomNode: () => widgetNode,
+      getPosition: () => positionRef.current
+    }
+    widgetRef.current = widget
+    mountedEditor.addContentWidget(widget)
+    const frame = window.requestAnimationFrame(() => {
+      textareaRef.current?.focus()
+    })
+    return () => {
+      window.cancelAnimationFrame(frame)
+      mountedEditor.removeContentWidget(widget)
+      if (widgetRef.current === widget) {
+        widgetRef.current = null
+      }
+    }
+  }, [anchorLine, mountedEditor, visible, widgetNode])
+
+  useEffect(() => {
+    if (!mountedEditor || !visible || !widgetRef.current) {
+      return
+    }
+    positionRef.current = {
+      position: { lineNumber: anchorLine, column: 1 },
+      preference: [
+        monaco.editor.ContentWidgetPositionPreference.ABOVE,
+        monaco.editor.ContentWidgetPositionPreference.BELOW
+      ]
+    }
+    mountedEditor.layoutContentWidget(widgetRef.current)
+  }, [anchorLine, errorMessage, mountedEditor, streaming, visible])
+
+  if (!visible || !widgetNode) {
+    return null
+  }
+
+  const handleSubmit = (): void => {
+    if (streaming || !instruction.trim() || !activeModel) {
+      return
+    }
+    onSubmit(instruction, { providerId: activeModel.providerId, modelId: activeModel.modelId })
+  }
+
+  return createPortal(
+    <div
+      data-slot="pelago-inline-rewrite-widget"
+      onMouseDown={(event) => event.stopPropagation()}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          event.stopPropagation()
+          if (streaming) {
+            onStop()
+          } else {
+            onCancel()
+          }
+        }
+      }}
+      className="z-40 flex w-[430px] max-w-[calc(100vw-3rem)] flex-col gap-2 rounded-lg border border-border bg-popover p-2.5 text-popover-foreground shadow-floating"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+          <Sparkles className="size-3.5 shrink-0 text-primary" aria-hidden />
+          <span>{t('pelago.inlineRewrite.title', 'AI 行内改写')}</span>
+          {streaming ? (
+            <span className="inline-flex items-center gap-1 text-2xs font-normal text-muted-foreground">
+              <LoaderCircle className="size-3 animate-spin" aria-hidden />
+              <span>{t('pelago.inlineRewrite.generating', '正在生成改写…')}</span>
+            </span>
+          ) : null}
+        </div>
+        <Button
+          type="button"
+          size="icon-xs"
+          variant="ghost"
+          aria-label={t('pelago.inlineRewrite.close', '关闭')}
+          onClick={() => (streaming ? onStop() : onCancel())}
+        >
+          <X className="size-3.5" aria-hidden />
+        </Button>
+      </div>
+
+      <textarea
+        ref={textareaRef}
+        rows={2}
+        disabled={streaming}
+        value={instruction}
+        aria-label={t('pelago.inlineRewrite.instructionAria', 'AI 行内改写指令')}
+        placeholder={t(
+          'pelago.inlineRewrite.placeholder',
+          '描述你想对选中代码做的修改… (Enter 生成，Shift+Enter 换行)'
+        )}
+        onChange={(event) => setInstruction(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+            event.preventDefault()
+            event.stopPropagation()
+            handleSubmit()
+          }
+        }}
+        className="max-h-28 min-h-14 w-full resize-none rounded-md border border-border bg-background px-2.5 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none disabled:opacity-60"
+      />
+
+      {errorMessage ? (
+        <div role="alert" className="rounded border border-destructive/40 bg-destructive/10 px-2 py-1 text-2xs text-destructive">
+          {errorMessage}
+        </div>
+      ) : null}
+
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          {modelOptions.length > 0 ? (
+            <select
+              aria-label={t('pelago.inlineRewrite.modelAria', '选择模型路由中心模型')}
+              disabled={streaming}
+              value={activeModel?.key ?? ''}
+              onChange={(event) => setPickedModelKey(event.target.value)}
+              className="h-6 max-w-full truncate rounded border border-border bg-muted/60 px-2 text-2xs text-foreground focus:border-ring focus:outline-none"
+            >
+              {modelOptions.map((option) => (
+                <option key={option.key} value={option.key}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span className="block truncate text-2xs text-muted-foreground">
+              {loading
+                ? '…'
+                : t('pelago.inlineRewrite.noModels', '请先在模型路由中心配置可用模型')}
+            </span>
+          )}
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {streaming ? (
+            <Button type="button" size="xs" variant="outline" onClick={onStop}>
+              <Square className="size-3" aria-hidden />
+              <span>{t('pelago.inlineRewrite.stop', '停止')}</span>
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              size="xs"
+              variant="default"
+              disabled={!instruction.trim() || !activeModel}
+              onClick={handleSubmit}
+            >
+              <span>{t('pelago.inlineRewrite.generate', '生成')}</span>
+            </Button>
+          )}
+        </div>
+      </div>
+    </div>,
+    widgetNode
+  )
+}

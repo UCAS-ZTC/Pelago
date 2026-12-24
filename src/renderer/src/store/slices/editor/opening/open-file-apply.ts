@@ -142,9 +142,11 @@ export function applyOpenFileToState(
     if (!refreshed) {
       return { ...splitState, ...activeResult }
     }
+    const placed =
+      placementId !== worktreeId ? { ...refreshed, placementWorkspaceId: placementId } : refreshed
     return {
       ...splitState,
-      openFiles: s.openFiles.map((f) => (f.id === id ? refreshed : f)),
+      openFiles: s.openFiles.map((f) => (f.id === id ? placed : f)),
       ...activeResult
     }
   }
@@ -240,6 +242,7 @@ export function applyOpenFileToState(
       ...newFiles,
       {
         ...file,
+        ...(placementId !== worktreeId ? { placementWorkspaceId: placementId } : {}),
         id,
         isDirty: false,
         isPreview: isPreview || undefined,

@@ -17,6 +17,11 @@ import { cn } from '@/lib/class-names'
 import { useAppStore } from '@/store/index'
 import type { TopLevelView } from '../../../shared/ui-chrome/ui-chrome-types'
 import logo from '../../../../resources/logo.svg'
+import {
+  requestPelagoIdeNarrowSheet,
+  setPelagoIdeLeftOpen,
+  setPelagoIdeLeftTab
+} from './pelago-ide-layout-store'
 import { switchPelagoWorkspaceTier } from './pelago-mode-workspace-memory'
 
 export function PelagoEngineeringNarrowDrawer({
@@ -62,8 +67,15 @@ export function PelagoEngineeringNarrowDrawer({
 
   const handleOpenWorktrees = (): void => {
     onAfterNavigate?.()
-    if (isCodeProjectView) {
+    const revealWorktreeTree = (): void => {
+      useAppStore.getState().setSidebarOpen(true)
+      setPelagoIdeLeftTab('worktrees')
+      setPelagoIdeLeftOpen(true)
+      requestPelagoIdeNarrowSheet('left')
       onOpenProjectsTree()
+    }
+    if (isCodeProjectView) {
+      revealWorktreeTree()
       return
     }
     navigateFromRail(() => {
@@ -71,9 +83,7 @@ export function PelagoEngineeringNarrowDrawer({
       if (state.activeView === 'settings') {
         state.closeSettingsPage()
       }
-      void openCodeWorkspaceFromRail(useAppStore, { ensureOpen: true }).then(() => {
-        onOpenProjectsTree()
-      })
+      void openCodeWorkspaceFromRail(useAppStore, { ensureOpen: true }).then(revealWorktreeTree)
     })
   }
 
@@ -121,7 +131,7 @@ export function PelagoEngineeringNarrowDrawer({
             <img src={logo} alt="" aria-hidden className="size-3.5 dark:invert" />
           </span>
           <span className="text-sm font-semibold tracking-tight text-sidebar-foreground">
-            Pelago IDE
+            {t('pelago.welcomeHub.title', 'Pelago IDE')}
           </span>
           {cleanVersion ? (
             <span className="font-mono text-3xs text-sidebar-foreground/60">{`v${cleanVersion}`}</span>

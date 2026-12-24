@@ -316,7 +316,7 @@ function PickerBody({
                   )
                 : t(
                     'pelago.modelFabric.picker.warnNoKey',
-                    'Selected provider has no active API keys. Add a key in Shared Brain → Model Routing.'
+                    'Selected provider has no active API keys. Add a key in Shared Brain → Model Routing Center.'
                   )}
           </span>
         </div>

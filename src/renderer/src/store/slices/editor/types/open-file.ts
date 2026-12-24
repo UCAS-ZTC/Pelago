@@ -39,6 +39,8 @@ export type OpenFile = {
   filePath: string
   relativePath: string
   worktreeId: string
+  /** Optional placement workspace when a cross-worktree view (e.g. thread diff) is hosted in another IDE stage. */
+  placementWorkspaceId?: string
   language: string
   isDirty: boolean
   // Why: remote untitled cleanup must target the creating environment even if the user later switches runtime.

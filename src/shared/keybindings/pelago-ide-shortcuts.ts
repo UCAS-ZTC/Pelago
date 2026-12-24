@@ -35,3 +35,29 @@ export function formatPelagoIdeBottomTerminalShortcut(platform: NodeJS.Platform)
   const [primary] = getPelagoIdeBottomTerminalBindings(platform)
   return primary ? formatKeybindingList([primary], platform) : ''
 }
+
+export const PELAGO_IDE_INLINE_REWRITE_BINDINGS: Record<KeybindingPlatform, readonly string[]> = {
+  darwin: ['Mod+I', 'Alt+K'],
+  linux: ['Mod+I', 'Alt+K'],
+  win32: ['Mod+I', 'Alt+K']
+}
+
+export function getPelagoIdeInlineRewriteBindings(platform: NodeJS.Platform): readonly string[] {
+  return PELAGO_IDE_INLINE_REWRITE_BINDINGS[resolveKeybindingPlatform(platform)]
+}
+
+/** True when the keyboard event triggers Monaco Inline AI Rewrite (`Mod+I` or `Alt+K`). */
+export function matchesPelagoIdeInlineRewriteShortcut(
+  input: KeybindingInput,
+  platform: NodeJS.Platform
+): boolean {
+  return getPelagoIdeInlineRewriteBindings(platform).some((binding) =>
+    keybindingMatchesInput(binding, input, platform)
+  )
+}
+
+/** Formats the primary Monaco Inline AI Rewrite shortcut for UI tooltips. */
+export function formatPelagoIdeInlineRewriteShortcut(platform: NodeJS.Platform): string {
+  const [primary] = getPelagoIdeInlineRewriteBindings(platform)
+  return primary ? formatKeybindingList([primary], platform) : ''
+}

@@ -1,5 +1,6 @@
 import type { MutableRefObject } from 'react'
 import type { editor } from 'monaco-editor'
+import { useAppStore } from '@/store/index'
 import {
   editorSelectionCache,
   editorViewStateCache,
@@ -13,6 +14,7 @@ type MonacoViewStateTrackingParams = {
   viewStateKey: string
   scrollThrottleTimerRef: MutableRefObject<ReturnType<typeof setTimeout> | null>
   setEditorCursorLine: (fileId: string, line: number) => void
+  trackCursorColumnAndIndent?: boolean
 }
 
 function editorViewStateKey(
@@ -27,16 +29,52 @@ export function installMonacoViewStateTracking(params: MonacoViewStateTrackingPa
   cursorPositionSub: { dispose: () => void }
   scrollStateSub: { dispose: () => void }
 } {
-  const { editorInstance, fileIdRef, viewStateKey, scrollThrottleTimerRef, setEditorCursorLine } =
-    params
+  const {
+    editorInstance,
+    fileIdRef,
+    viewStateKey,
+    scrollThrottleTimerRef,
+    setEditorCursorLine,
+    trackCursorColumnAndIndent
+  } = params
 
   const pos = editorInstance.getPosition()
   if (pos) {
     setEditorCursorLine(fileIdRef.current, pos.lineNumber)
+    if (trackCursorColumnAndIndent) {
+      useAppStore.getState().setEditorCursorColumn(fileIdRef.current, pos.column)
+    }
   }
-  const cursorPositionSub = editorInstance.onDidChangeCursorPosition((e) => {
+  const model = editorInstance.getModel()
+  if (model && trackCursorColumnAndIndent) {
+    const opts = model.getOptions()
+    useAppStore.getState().setEditorIndentation(fileIdRef.current, {
+      insertSpaces: opts.insertSpaces,
+      tabSize: opts.tabSize
+    })
+  }
+  const modelOptionsSub =
+    model && trackCursorColumnAndIndent
+      ? model.onDidChangeOptions(() => {
+          const opts = model.getOptions()
+          useAppStore.getState().setEditorIndentation(fileIdRef.current, {
+            insertSpaces: opts.insertSpaces,
+            tabSize: opts.tabSize
+          })
+        })
+      : null
+  const cursorSub = editorInstance.onDidChangeCursorPosition((e) => {
     setEditorCursorLine(fileIdRef.current, e.position.lineNumber)
+    if (trackCursorColumnAndIndent) {
+      useAppStore.getState().setEditorCursorColumn(fileIdRef.current, e.position.column)
+    }
   })
+  const cursorPositionSub = {
+    dispose: () => {
+      cursorSub.dispose()
+      modelOptionsSub?.dispose()
+    }
+  }
 
   // Why: only the resting scroll position matters, so trailing-throttle writes (~150ms) instead of writing every 60fps frame.
   const scrollStateSub = editorInstance.onDidScrollChange((e) => {

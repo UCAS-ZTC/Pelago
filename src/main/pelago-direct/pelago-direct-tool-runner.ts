@@ -1,17 +1,11 @@
 // Sandboxed executors for Pelago Direct file, search & shell tools (zero Electron / raw child_process).
-import { unlink } from 'node:fs/promises'
-import { writeFileDurable } from '../filesystem/durable-file-write'
-import { assertLocalWriteTargetIsRegularFile } from '../filesystem/local-file-io/local-regular-file-read'
-import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
-import {
-  buildBoundedDirectDiff, buildDirectTmpWritePath, MAX_DIRECT_WRITE_FILE_BYTES,
-  readDirectPriorForWrite, readDirectRegularTextFile, verifyDirectTargetBeforeMutate, type DirectToolDiff
-} from './pelago-direct-file-io'
+import type { DirectToolDiff } from './pelago-direct-file-io'
 import { execDirectReadFile } from './pelago-direct-read-doc'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import { withDirectBotTokenSecret } from './pelago-direct-bot-token'
 import { isSafeSingleStructuredWorkerCommand } from './pelago-direct-bot-report-command'
-import { ensureSandboxedParentDir, resolveSandboxedDeletePath, resolveSandboxedWritePath } from './pelago-direct-path-sandbox'
+import { getSessionWorkspaceBridge } from './workspace-bridge/direct-workspace-bridge'
+import { LocalWorkspaceBridge } from './workspace-bridge/local-workspace-bridge'
 import type { ModelFabricSelectionRef } from '../../shared/model-fabric/model-fabric-identifiers'
 import type { NativeChatWebSearchResult } from '../../shared/native-chat/tools/native-chat-tool-identity'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
@@ -27,7 +21,6 @@ import type { PelagoBrowserAuditMeta } from './pelago-direct-browser-governance'
 import type { ControlledBrowserPinnedTargetExpectation } from './pelago-direct-browser-port'
 import { execDirectExtractGrounded } from './pelago-direct-extract-tool'
 import { execDirectGrep, execDirectListFiles } from './pelago-direct-search-tools'
-import { runDirectSandboxedShell } from './pelago-direct-shell-runner'
 import type { PelagoDirectToolName } from './pelago-direct-tool-definitions'
 import { execDirectWebFetch, execDirectWebSearch } from './pelago-direct-web-executor'
 import type { PelagoWebAuditMeta } from './pelago-direct-web-governance'
@@ -107,41 +100,24 @@ function optionalPositiveInt(args: Record<string, unknown>, key: string): number
   return Math.floor(val)
 }
 
+function resolveSessionBridge(ctx: DirectToolRunContext) {
+  return getSessionWorkspaceBridge(ctx.sessionId) ?? new LocalWorkspaceBridge(ctx.launchDirectory)
+}
+
 async function execWriteFile(
   args: Record<string, unknown>,
   ctx: DirectToolRunContext
 ): Promise<DirectToolExecutionOutput> {
   const rawPath = requiredString(args, 'path')
   const content = requiredString(args, 'content')
-  const byteLen = Buffer.byteLength(content, 'utf8')
-  if (byteLen > MAX_DIRECT_WRITE_FILE_BYTES) {
-    throw new Error(`write_file content exceeds ${MAX_DIRECT_WRITE_FILE_BYTES} bytes limit.`)
-  }
-  const { realRoot, targetPath, displayPath } = await resolveSandboxedWritePath(
-    ctx.launchDirectory,
-    rawPath,
-    ctx.writableAllowedDirs?.length ? { writableAllowedDirs: ctx.writableAllowedDirs } : undefined
-  )
-  const fsTarget = windowsFsPath(targetPath)
-  await ensureSandboxedParentDir(realRoot, fsTarget)
-  await assertLocalWriteTargetIsRegularFile(fsTarget)
-  const prior = await readDirectPriorForWrite(fsTarget, displayPath)
-  ctx.signal?.throwIfAborted()
-  await verifyDirectTargetBeforeMutate(realRoot, fsTarget)
-  await writeFileDurable(buildDirectTmpWritePath(fsTarget), fsTarget, content)
-  const diff =
-    prior.status === 'opaque'
-      ? undefined
-      : buildBoundedDirectDiff(
-          displayPath,
-          prior.status === 'missing' ? '/dev/null' : `a/${displayPath}`,
-          prior.status === 'text' ? prior.text : '',
-          content
-        )
+  const res = await resolveSessionBridge(ctx).writeTextFile(rawPath, content, {
+    signal: ctx.signal,
+    writableAllowedDirs: ctx.writableAllowedDirs
+  })
   return {
-    text: `${prior.status === 'missing' ? 'Created' : 'Wrote'} ${displayPath} (${byteLen} bytes).`,
+    text: `${res.created ? 'Created' : 'Wrote'} ${res.displayPath} (${res.byteLength} bytes).`,
     isError: false,
-    ...(diff ? { diff } : {})
+    ...(res.diff ? { diff: res.diff } : {})
   }
 }
 
@@ -152,45 +128,18 @@ async function execEditFile(
   const rawPath = requiredString(args, 'path')
   const oldText = requiredString(args, 'old_text')
   const newText = requiredString(args, 'new_text')
-  if (!oldText) {
-    throw new Error('edit_file "old_text" must be non-empty.')
-  }
   const replaceAll = args.replace_all === true
-  const { realRoot, targetPath, displayPath } = await resolveSandboxedWritePath(
-    ctx.launchDirectory,
-    rawPath,
-    ctx.writableAllowedDirs?.length ? { writableAllowedDirs: ctx.writableAllowedDirs } : undefined
-  )
-  const fsTarget = windowsFsPath(targetPath)
-  const before = await readDirectRegularTextFile(fsTarget, displayPath)
-  const firstIdx = before.indexOf(oldText)
-  if (firstIdx === -1) {
-    return { text: `edit_file failed: exact "old_text" not found in ${displayPath}.`, isError: true }
+  const res = await resolveSessionBridge(ctx).editTextFile(rawPath, oldText, newText, replaceAll, {
+    signal: ctx.signal,
+    writableAllowedDirs: ctx.writableAllowedDirs
+  })
+  if ('errorText' in res) {
+    return { text: res.errorText, isError: true }
   }
-  let count = 1
-  let after: string
-  if (replaceAll) {
-    const parts = before.split(oldText)
-    count = parts.length - 1
-    after = parts.join(newText)
-  } else {
-    if (before.includes(oldText, firstIdx + oldText.length)) {
-      return { text: `edit_file failed: "old_text" matched multiple locations in ${displayPath}; provide more context or set replace_all: true.`, isError: true }
-    }
-    after = `${before.slice(0, firstIdx)}${newText}${before.slice(firstIdx + oldText.length)}`
-  }
-  if (Buffer.byteLength(after, 'utf8') > MAX_DIRECT_WRITE_FILE_BYTES) {
-    throw new Error(`edit_file result exceeds ${MAX_DIRECT_WRITE_FILE_BYTES} bytes limit.`)
-  }
-  ctx.signal?.throwIfAborted()
-  await assertLocalWriteTargetIsRegularFile(fsTarget)
-  await verifyDirectTargetBeforeMutate(realRoot, fsTarget)
-  await writeFileDurable(buildDirectTmpWritePath(fsTarget), fsTarget, after)
-  const diff = buildBoundedDirectDiff(displayPath, `a/${displayPath}`, before, after)
   return {
-    text: `Edited ${displayPath} (${count} replacement${count === 1 ? '' : 's'}).`,
+    text: `Edited ${res.displayPath} (${res.replacements} replacement${res.replacements === 1 ? '' : 's'}).`,
     isError: false,
-    ...(diff ? { diff } : {})
+    ...(res.diff ? { diff: res.diff } : {})
   }
 }
 
@@ -199,16 +148,11 @@ async function execDeleteFile(
   ctx: DirectToolRunContext
 ): Promise<DirectToolExecutionOutput> {
   const rawPath = requiredString(args, 'path')
-  const { realRoot, targetPath, displayPath } = await resolveSandboxedDeletePath(
-    ctx.launchDirectory,
-    rawPath,
-    ctx.writableAllowedDirs?.length ? { writableAllowedDirs: ctx.writableAllowedDirs } : undefined
-  )
-  const fsTarget = windowsFsPath(targetPath)
-  ctx.signal?.throwIfAborted()
-  await verifyDirectTargetBeforeMutate(realRoot, fsTarget)
-  await unlink(fsTarget)
-  return { text: `Deleted ${displayPath}.`, isError: false }
+  const res = await resolveSessionBridge(ctx).deleteFile(rawPath, {
+    signal: ctx.signal,
+    writableAllowedDirs: ctx.writableAllowedDirs
+  })
+  return { text: `Deleted ${res.displayPath}.`, isError: false }
 }
 
 /** Dispatches a single sandboxed Pelago Direct non-question tool call safely. */
@@ -278,8 +222,7 @@ export async function executeDirectSandboxedTool(
         // so repo test/build scripts cannot read or abuse `orca_botcli_*` credentials.
         const stripAmbientOrcaAuth =
           ctx.isStructuredWorkerSession === true && !isSafeSingleStructuredWorkerCommand(command)
-        const res = await runDirectSandboxedShell({
-          launchDirectory: ctx.launchDirectory,
+        const res = await resolveSessionBridge(ctx).runCommand({
           sessionId: ctx.sessionId,
           spawnToken: ctx.spawnToken,
           botToolsToken: liveBotToolsToken,

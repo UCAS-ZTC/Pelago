@@ -5,6 +5,7 @@ import { spawnBundledRipgrep } from '../ripgrep/bundled-ripgrep-spawn'
 import { runBundledRipgrepTextSearch } from '../ripgrep/bundled-ripgrep-text-search'
 import { resolveBundledRipgrepWslRouting } from '../ripgrep/bundled-ripgrep-wsl-routing'
 import { resolveSandboxedDirPath, toDisplayRelPath } from './pelago-direct-path-sandbox'
+import { getSessionWorkspaceBridge } from './workspace-bridge/direct-workspace-bridge'
 import {
   EXTERNAL_SEARCH_EXCLUDE_PATTERN,
   hasSensitiveExternalRelativePath
@@ -39,6 +40,8 @@ export type DirectSearchToolOutput = {
 
 export type DirectSearchToolContext = {
   launchDirectory: string
+  sessionId?: string
+  forceLocal?: boolean
   readonlyAllowedDirs?: readonly string[]
   writableAllowedDirs?: readonly string[]
   signal?: AbortSignal
@@ -70,25 +73,11 @@ function optionalPositiveInt(args: Record<string, unknown>, key: string): number
   return Math.floor(val)
 }
 
-async function runRipgrepFilesWsl(
-  rgArgs: string[],
-  dirPath: string,
-  wslRouting: ReturnType<typeof resolveBundledRipgrepWslRouting>,
-  signal?: AbortSignal
-): Promise<{
-  stdout: string
-  stderr: string
-  code: number | null
-  timedOut: boolean
-  outputTruncated: boolean
-}> {
+export async function runRipgrepFilesWsl(
+  rgArgs: string[], dirPath: string, wslRouting: ReturnType<typeof resolveBundledRipgrepWslRouting>, signal?: AbortSignal
+): Promise<{ stdout: string; stderr: string; code: number | null; timedOut: boolean; outputTruncated: boolean }> {
   return new Promise((resolve) => {
-    const child = spawnBundledRipgrep(rgArgs, {
-      cwd: dirPath,
-      env: buildMinimalSearchEnv(),
-      stdio: ['ignore', 'pipe', 'pipe'],
-      ...wslRouting
-    })
+    const child = spawnBundledRipgrep(rgArgs, { cwd: dirPath, env: buildMinimalSearchEnv(), stdio: ['ignore', 'pipe', 'pipe'], ...wslRouting })
     let stdoutBytes = 0
     const outChunks: Buffer[] = []
     const errChunks: Buffer[] = []
@@ -96,49 +85,24 @@ async function runRipgrepFilesWsl(
     let timedOut = false
     let done = false
     const finish = (code: number | null): void => {
-      if (done) {
-        return
-      }
+      if (done) { return }
       done = true
       clearTimeout(timer)
       signal?.removeEventListener('abort', onAbort)
-      resolve({
-        stdout: Buffer.concat(outChunks).toString('utf8'),
-        stderr: Buffer.concat(errChunks).toString('utf8'),
-        code,
-        timedOut,
-        outputTruncated: truncated
-      })
+      resolve({ stdout: Buffer.concat(outChunks).toString('utf8'), stderr: Buffer.concat(errChunks).toString('utf8'), code, timedOut, outputTruncated: truncated })
     }
-    const onAbort = (): void => {
-      child.kill()
-      finish(null)
-    }
-    const timer = setTimeout(() => {
-      timedOut = true
-      child.kill()
-      finish(null)
-    }, LIST_FILES_TIMEOUT_MS)
+    const onAbort = (): void => { child.kill(); finish(null) }
+    const timer = setTimeout(() => { timedOut = true; child.kill(); finish(null) }, LIST_FILES_TIMEOUT_MS)
     signal?.addEventListener('abort', onAbort, { once: true })
     child.stdout?.on('data', (chunk: Buffer) => {
       if (stdoutBytes + chunk.byteLength > LIST_FILES_MAX_BYTES) {
         const room = Math.max(0, LIST_FILES_MAX_BYTES - stdoutBytes)
-        if (room > 0) {
-          outChunks.push(chunk.subarray(0, room))
-          stdoutBytes += room
-        }
-        truncated = true
-        child.kill()
-        return
+        if (room > 0) { outChunks.push(chunk.subarray(0, room)); stdoutBytes += room }
+        truncated = true; child.kill(); return
       }
-      outChunks.push(chunk)
-      stdoutBytes += chunk.byteLength
+      outChunks.push(chunk); stdoutBytes += chunk.byteLength
     })
-    child.stderr?.on('data', (chunk: Buffer) => {
-      if (errChunks.length < 16) {
-        errChunks.push(chunk)
-      }
-    })
+    child.stderr?.on('data', (chunk: Buffer) => { if (errChunks.length < 16) { errChunks.push(chunk) } })
     child.once('error', () => finish(null))
     child.once('close', (code) => finish(code))
   })
@@ -149,8 +113,15 @@ export async function execDirectListFiles(
   args: Record<string, unknown>,
   ctx: DirectSearchToolContext
 ): Promise<DirectSearchToolOutput> {
-  if (ctx.signal?.aborted) {
-    return { text: 'list_files aborted.', isError: true }
+  if (ctx.signal?.aborted) { return { text: 'list_files aborted.', isError: true } }
+  if (!ctx.forceLocal && ctx.sessionId) {
+    const bridge = getSessionWorkspaceBridge(ctx.sessionId)
+    if (bridge && bridge.kind !== 'local') {
+      return bridge.listFiles(
+        { path: optionalString(args, 'path'), query: optionalString(args, 'query'), maxResults: optionalPositiveInt(args, 'max_results') },
+        { signal: ctx.signal, readonlyAllowedDirs: ctx.readonlyAllowedDirs, writableAllowedDirs: ctx.writableAllowedDirs }
+      )
+    }
   }
   const { realRoot, dirPath, displayPath, isExternalReadonly } = await resolveSandboxedDirPath(
     ctx.launchDirectory,
@@ -167,28 +138,14 @@ export async function execDirectListFiles(
     MAX_LIST_RESULTS,
     optionalPositiveInt(args, 'max_results') ?? DEFAULT_LIST_RESULTS
   )
-  const rgArgs = [
-    '--no-config',
-    '--files',
-    '--hidden',
-    '--glob',
-    '!.git',
-    '--color=never',
-    '--no-follow',
-    '.'
-  ]
+  const rgArgs = ['--no-config', '--files', '--hidden', '--glob', '!.git', '--color=never', '--no-follow', '.']
   const wslRouting = resolveBundledRipgrepWslRouting(dirPath, undefined)
   const res = wslRouting.wslDistroForOutput
     ? await runRipgrepFilesWsl(rgArgs, dirPath, wslRouting, ctx.signal)
     : await runProcess({
-        program: bundledRipgrepCommand({ wsl: false }),
-        args: rgArgs,
-        cwd: dirPath,
-        env: buildMinimalSearchEnv(),
-        timeoutMs: LIST_FILES_TIMEOUT_MS,
-        maxOutputBytes: LIST_FILES_MAX_BYTES,
-        terminationBarrier: true,
-        signal: ctx.signal
+        program: bundledRipgrepCommand({ wsl: false }), args: rgArgs, cwd: dirPath,
+        env: buildMinimalSearchEnv(), timeoutMs: LIST_FILES_TIMEOUT_MS, maxOutputBytes: LIST_FILES_MAX_BYTES,
+        terminationBarrier: true, signal: ctx.signal
       })
   if (ctx.signal?.aborted) {
     return { text: 'list_files aborted.', isError: true }
@@ -250,12 +207,22 @@ export async function execDirectGrep(
   args: Record<string, unknown>,
   ctx: DirectSearchToolContext
 ): Promise<DirectSearchToolOutput> {
-  if (ctx.signal?.aborted) {
-    return { text: 'grep aborted.', isError: true }
-  }
+  if (ctx.signal?.aborted) { return { text: 'grep aborted.', isError: true } }
   const rawPattern = args.pattern
   if (typeof rawPattern !== 'string' || !rawPattern) {
     throw new Error('Missing or empty string argument "pattern".')
+  }
+  if (!ctx.forceLocal && ctx.sessionId) {
+    const bridge = getSessionWorkspaceBridge(ctx.sessionId)
+    if (bridge && bridge.kind !== 'local') {
+      return bridge.grep(
+        {
+          pattern: rawPattern, path: optionalString(args, 'path'), glob: optionalString(args, 'glob'),
+          caseSensitive: args.case_sensitive === true, regex: args.regex === true, maxResults: optionalPositiveInt(args, 'max_results')
+        },
+        { signal: ctx.signal, readonlyAllowedDirs: ctx.readonlyAllowedDirs, writableAllowedDirs: ctx.writableAllowedDirs }
+      )
+    }
   }
   const { dirPath, displayPath, isExternalReadonly } = await resolveSandboxedDirPath(
     ctx.launchDirectory,

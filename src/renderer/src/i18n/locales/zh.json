@@ -173,7 +173,7 @@
         "opencodeGoToggleDescription": "显示当前工作区的 OpenCode Go Token 与费用消耗情况",
         "kimiToggleDescription": "显示当前工作区的 Kimi 订阅使用情况",
         "minimaxToggleDescription": "显示当前工作区的 MiniMax 订阅使用情况",
-        "sshToggleDescription": "当有可用的 SSH 和远程 Orca 主机时显示它们",
+        "sshToggleDescription": "当有可用的 SSH 和远程 Pelago 主机时显示它们",
         "resourceUsageToggleDescription": "显示资源管理器，点击可查看 CPU、内存、会话、守护进程控制和工作区磁盘扫描",
         "portsToggleDescription": "显示实时工作区端口，点击可查看工作区范围的端口和外部监听器",
         "grokToggleDescription": "通过 Grok CLI 登录后显示 Grok 订阅额度使用情况",
@@ -2543,9 +2543,9 @@
             "error": {
               "message": {
                 "homeUnavailable": "Orca 找不到用于安装技能的主文件夹",
-                "wslUnavailable": "此设备上没有可用的 WSL，因此 Orca 无法在其中安装技能",
+                "wslUnavailable": "此设备上没有可用的 WSL，因此 Pelago 无法在其中安装技能",
                 "environmentMismatch": "此设备无法将技能安装到 WSL 中",
-                "wslDetectionFailed": "Orca 无法检查 WSL 中安装了哪些智能体。请确认该发行版可以启动，然后重试",
+                "wslDetectionFailed": "Pelago 无法检查 WSL 中安装了哪些智能体。请确认该发行版可以启动，然后重试",
                 "unknown": "Orca 无法安装技能"
               }
             }
@@ -2568,9 +2568,9 @@
       },
       "cli": {
         "detail": {
-          "registerForWsl": "注册 {{path}} 以从 WSL 使用 Orca",
+          "registerForWsl": "注册 {{path}} 以从 WSL 使用 Pelago",
           "registerForTerminal": "注册 {{path}} 以从终端使用 Orca",
-          "registerForWindowsShell": "注册 {{path}} 以从命令提示符或 PowerShell 使用 Orca",
+          "registerForWindowsShell": "注册 {{path}} 以从命令提示符或 PowerShell 使用 Pelago",
           "devLauncherOnly": "开发模式仅使用生成的启动器进行验证",
           "differentLauncher": "{{path}} 指向其他启动器",
           "launcherMissing": "此 Orca 构建缺少捆绑的 CLI 启动器",
@@ -2584,13 +2584,13 @@
           "registeredInDistroAt": "已在 {{distro}} 中注册到 {{path}}",
           "registrationUnavailable": "此构建版本不支持 CLI 注册",
           "unreadableSymlink": "无法读取 {{path}}，请重新注册以修复",
-          "windowsLauncherMissing": "缺少 Windows 版 Orca CLI 启动器",
+          "windowsLauncherMissing": "缺少 Windows 版 Pelago CLI 启动器",
           "windowsPathCheckFailed": "Orca 启动器已存在，但 Orca 无法检查你的 Windows 用户 PATH",
           "windowsPathTimedOut": "Windows PATH 命令在 {{ms}} 毫秒后超时",
           "wslCommandTimedOut": "WSL 命令在 {{ms}} 毫秒后超时",
           "wslDistroUnreachable": "无法连接到 WSL 发行版，请重试",
           "wslHomeUnresolved": "无法解析 WSL 主目录",
-          "wslInteropUnavailable": "WSL 的 Windows 互操作功能不可用，Orca 无法从 WSL 启动 Windows CLI",
+          "wslInteropUnavailable": "WSL 的 Windows 互操作功能不可用，Pelago 无法从 WSL 启动 Windows CLI",
           "wslRegistrationUnavailable": "WSL CLI 注册不可用",
           "wslWindowsOnly": "WSL CLI 注册仅适用于 Windows"
         }
@@ -2901,7 +2901,7 @@
       },
       "ipcEvents": {
         "sshManagedServer": {
-          "refusedBlocked": "无法在此 SSH 主机上设置 Orca，设置中的“SSH 主机”会显示原因"
+          "refusedBlocked": "无法在此 SSH 主机上设置 Pelago，设置中的“SSH 主机”会显示原因"
         }
       },
       "composerState": {
@@ -3406,8 +3406,8 @@
         "addHost": "添加主机",
         "addSshHost": "添加 SSH 主机",
         "addSshHostHint": "通过 SSH 连接",
-        "addRemoteOrcaServer": "添加远程 Orca 服务器",
-        "addRemoteOrcaServerHint": "另一台电脑上的 Orca",
+        "addRemoteOrcaServer": "添加远程 Pelago 服务器",
+        "addRemoteOrcaServerHint": "另一台电脑上的 Pelago",
         "hostConnectionFailed": "连接失败",
         "defaultBranchUpdateFailed": "无法更新项目的默认分支，请重试",
         "setLocation": "设置项目位置",
@@ -4910,7 +4910,7 @@
           },
           "TerminalRemoteRuntimeReconnectBanner": {
             "pairingRefusedTitle": "此主机不再接受这台电脑",
-            "pairingRefusedBody": "Orca 无法通过 SSH 重新与其配对，主机上没有任何内容被停止，请重新连接以重试",
+            "pairingRefusedBody": "Pelago 无法通过 SSH 重新与其配对，主机上没有任何内容被停止，请重新连接以重试",
             "disconnectedTitle": "远程运行时已断开连接",
             "disconnectedBody": "自动重试已停止，重新连接以恢复此终端会话",
             "reconnectButton": "重新连接",
@@ -4932,7 +4932,7 @@
             "connectionLostBody": "与服务器的连接已断开。Orca 正在自动重试，连接恢复后终端会继续运行",
             "reattachingBody": "Orca 正在自动将此终端重新连接到 {{server}}",
             "serverReplacedTitle": "此主机运行的是另一个 Orca 服务器",
-            "serverReplacedBody": "Orca 正以其他 SSH 用户连接主机，或者其服务器已重新安装，因此重新连接无法恢复此终端。请在设置中遗忘此服务器，然后连接 SSH 主机以配对当前服务器",
+            "serverReplacedBody": "Pelago 正以其他 SSH 用户连接主机，或者其服务器已重新安装，因此重新连接无法恢复此终端。请在设置中遗忘此服务器，然后连接 SSH 主机以配对当前服务器",
             "serverReplacedButton": "打开服务器设置"
           },
           "TerminalLinkActionPopover": {
@@ -5333,7 +5333,7 @@
             "moreSshHostMatches_other": "还有 {{count}} 个匹配项，继续输入以缩小范围",
             "moreSshHosts_one": "在另外 {{count}} 个 SSH 主机中查找…",
             "moreSshHosts_other": "在另外 {{count}} 个 SSH 主机中查找…",
-            "runtime_unavailable_transport_up": "Orca 不可用",
+            "runtime_unavailable_transport_up": "Pelago 不可用",
             "runtime_workspace_window_closed": "工作区窗口已关闭"
           },
           "CaffeinateStatusSegment": {
@@ -5702,7 +5702,7 @@
             "access_revoked": "访问权限已撤销",
             "access_revoked_summary": "该服务器已撤销此计算机的访问权限",
             "access_revoked_explanation": "使用服务器新生成的配对链接重新配对，以恢复连接",
-            "managed_access_revoked_explanation": "Orca 无法通过 SSH 重新与其配对，请连接以重试",
+            "managed_access_revoked_explanation": "Pelago 无法通过 SSH 重新与其配对，请连接以重试",
             "connect_access_revoked_explanation": "请连接以重试",
             "update_required": "需要更新",
             "update_required_summary": "Orca 版本不兼容",
@@ -5711,7 +5711,7 @@
             "open_settings": "打开设置…",
             "server_replaced": "不同的服务器",
             "server_replaced_summary": "此主机现在运行的 Orca 服务器与此计算机配对的服务器不同",
-            "server_replaced_explanation": "Orca 正以其他 SSH 用户连接主机，或者其服务器已重新安装。请在“设置”›“远程 Orca 服务器”中打开此服务器的 ⋯ 菜单并选择“遗忘…”，然后连接 SSH 主机以配对当前服务器"
+            "server_replaced_explanation": "Pelago 正以其他 SSH 用户连接主机，或者其服务器已重新安装。请在“设置”›“远程 Pelago 服务器”中打开此服务器的 ⋯ 菜单并选择“遗忘…”，然后连接 SSH 主机以配对当前服务器"
           },
           "NativeChatResumeStatusSegment": {
             "resumingProgressLabel": "正在恢复智能体 {{value0}}/{{value1}}",
@@ -6888,7 +6888,7 @@
           "4dc5b5065b": "移除",
           "d36883e046": "取消",
           "b79b39d865": "删除项目",
-          "removeDescriptionSsh": "此操作仅将 {{name}} 从 Orca 中移除，文件仍保留在 {{host}} 上 — 重新添加该 SSH 主机即可恢复",
+          "removeDescriptionSsh": "此操作仅将 {{name}} 从 Pelago 中移除，文件仍保留在 {{host}} 上 — 重新添加该 SSH 主机即可恢复",
           "removeDescriptionLocal": "此操作仅将 {{name}} 从 Orca 中移除，文件仍保留在你的磁盘上",
           "removeDescriptionVmRecipe": "这将从 Orca 中移除 {{name}}，其 VM 配方决定是否永久删除环境及其文件",
           "linkedWorkspaceWarning_other": "此项目中的 {{count}} 个工作区也将从 Orca 中移除",
@@ -7351,7 +7351,7 @@
           "pathLaunchFailedDetail": "请检查此计算机上配置的编辑器命令",
           "wsl": "WSL",
           "remoteEditorHint": "只有 VS Code、Cursor 和 Zed 可以打开 SSH 主机上的文件夹",
-          "remoteRuntimeEditorHint": "只有在 Orca 通过 SSH 连接到该服务器时，本机应用才能打开它的文件"
+          "remoteRuntimeEditorHint": "只有在 Pelago 通过 SSH 连接到该服务器时，本机应用才能打开它的文件"
         },
         "WorktreeTitleInlineRename": {
           "2f42ae024f": "未读：",
@@ -7662,11 +7662,11 @@
           "addRemoteServer": "添加远程服务器",
           "addRemoteHost": "添加远程主机",
           "addSshHostDetail": "通过 SSH 连接到机器",
-          "addRemoteServerDetail": "另一台电脑的 Orca，无需 SSH",
-          "addRemoteHostDetail": "SSH 主机或 Orca 服务器",
+          "addRemoteServerDetail": "另一台电脑的 Pelago，无需 SSH",
+          "addRemoteHostDetail": "SSH 主机或 Pelago 服务器",
           "addWslHost": "添加 WSL 发行版",
-          "addWslHostDetail": "在 WSL 2 发行版内运行 Orca 服务器，实验性",
-          "addRemoteHostDetailWithWsl": "SSH 主机、Orca 服务器或 WSL 发行版",
+          "addWslHostDetail": "在 WSL 2 发行版内运行 Pelago 服务器，实验性",
+          "addRemoteHostDetailWithWsl": "SSH 主机、Pelago 服务器或 WSL 发行版",
           "turnOnWslHosts": "开启"
         },
         "sidebarHostOptions": {
@@ -7686,7 +7686,7 @@
           "workspacesFailed": "无法移除此主机的 {{count}} 个工作区，主机已保留，你可以重试",
           "advanced": "高级",
           "alsoForgetLocalHint": "仅从 Orca 中清除，远程文件、工作树和分支不受影响",
-          "wslHostEndsTerminalsUnlessShared": "从 Orca 中移除 {{value0}}。除非此计算机上打开的另一个 Orca 正在使用它，否则还会结束其打开的终端，并停止该发行版中的 Orca 服务器。发行版中的文件不受影响",
+          "wslHostEndsTerminalsUnlessShared": "从 Pelago 中移除 {{value0}}。除非此计算机上打开的另一个 Pelago 正在使用它，否则还会结束其打开的终端，并停止该发行版中的 Pelago 服务器。发行版中的文件不受影响",
           "hostKeepsWorkspaces_other": "从此电脑移除 {{host}} 及其凭据。其 {{count}} 个工作区会保留在 Orca 中，远程文件不会受到影响",
           "alsoRemoveWorkspaces_other": "同时从 Orca 移除这 {{count}} 个工作区"
         },
@@ -7781,7 +7781,7 @@
           "serverSaveFailed": "添加远程服务器失败",
           "serverTitle": "添加远程服务器",
           "sshTitle": "添加 SSH 主机",
-          "serverDescription": "与同一网络中另一台电脑上的 Orca 配对",
+          "serverDescription": "与同一网络中另一台电脑上的 Pelago 配对",
           "serverRunsAsYou": "此设备将能够在此服务器上以你的身份运行命令",
           "sshDescription": "添加一台可通过 SSH 登录并持久保存的机器",
           "serverSshTitle": "向 {{server}} 添加 SSH 主机",
@@ -7798,10 +7798,10 @@
           "port": "端口",
           "identityFile": "身份文件",
           "identityFilePlaceholder": "~/.ssh/id_ed25519(可选)",
-          "nameInOrca": "在 Orca 中的名称",
+          "nameInOrca": "在 Pelago 中的名称",
           "serverNamePlaceholder": "开发机",
           "accessLink": "访问链接",
-          "pairingCodePlaceholder": "orca://pair?code=...",
+          "pairingCodePlaceholder": "pelago://pair?code=...",
           "sshImportAlreadySynced": "~/.ssh/config 已同步",
           "sshImportFailed": "导入 SSH 配置失败",
           "advanced": "高级",
@@ -7809,13 +7809,13 @@
           "sshTunnel": "我正在使用 SSH 隧道",
           "sshTunnelHelp": "否则，此链接会指回此设备，无法识别另一台计算机",
           "loopbackBlocked": "启用 SSH 隧道选项，或使用另一台主机的 Tailscale 或 LAN 地址创建新链接",
-          "sshAlreadyExists": "该 SSH 主机已在 Orca 中",
+          "sshAlreadyExists": "该 SSH 主机已在 Pelago 中",
           "sshConfigPickerLoadFailed": "无法读取 ~/.ssh/config",
           "sshConfigPickerResolveFailed": "无法解析 SSH 配置中的该主机",
-          "sshConfigPickerRestartRequired": "请重启 Orca 以完成 SSH 配置选择器的更新",
+          "sshConfigPickerRestartRequired": "请重启 Pelago 以完成 SSH 配置选择器的更新",
           "sshConfigPickerFilled": "已从 {{value0}} 填充，请检查并保存",
           "sshConfigPickerTitle": "从 ~/.ssh/config 选择",
-          "sshConfigPickerImportDescription": "选择一个主机以填写表单，或将所有新主机添加到 Orca 的主机列表",
+          "sshConfigPickerImportDescription": "选择一个主机以立即连接，或将所有新主机添加到 Pelago 的主机列表",
           "sshConfigPickerFilter": "筛选主机…",
           "sshConfigPickerHostsLabel": "SSH 配置中的主机",
           "sshConfigPickerLoading": "正在读取 ~/.ssh/config…",
@@ -7824,25 +7824,25 @@
           "sshConfigPickerEmptyHint": "在那里添加 Host 条目，或返回手动填写",
           "sshConfigPickerNoMatchHint": "试试其他筛选，或返回手动输入",
           "sshConfigPickerMoreResults": "仅显示前 {{value0}} 个匹配项，缩小筛选范围以查看更多",
-          "sshConfigPickerInOrca": "已在 Orca 中",
-          "sshConfigPickerPreviouslyRemoved": "已从 Orca 移除",
+          "sshConfigPickerInOrca": "已在 Pelago 中",
+          "sshConfigPickerPreviouslyRemoved": "已从 Pelago 移除",
           "sshConfigPickerBack": "返回",
           "fillFromSshConfig": "从 ~/.ssh/config 填充…",
           "sshConfigPickerAddingAll": "正在添加主机…",
           "sshConfigPickerAddAll": "全部添加（{{value0}}）",
           "sshConfigPickerNoNewHosts": "没有可添加的新主机",
-          "sshConfigPickerAddAllEmpty": "全部添加到 Orca",
-          "identityFileFromConfigHint": "有意留空：Orca 会使用 ~/.ssh/config 为 {{value0}} 解析到的每一把密钥，若只想用其中一把，请填写路径",
+          "sshConfigPickerAddAllEmpty": "全部添加到 Pelago",
+          "identityFileFromConfigHint": "有意留空：Pelago 会使用 ~/.ssh/config 为 {{value0}} 解析到的每一把密钥，若只想用其中一把，请填写路径",
           "sshConfigPickerRetry": "重试",
           "sshConfigPickerResolving": "正在读取…",
-          "pairingHelpShareComputer": "在另一台电脑上通过“设置 → 远程 Orca 服务器 → 共享此电脑”创建",
-          "sshImportSynced_other": "已向 Orca 添加 {{count}} 个主机",
+          "pairingHelpShareComputer": "在另一台电脑上通过“设置 → 远程 Pelago 服务器 → 共享此电脑”创建",
+          "sshImportSynced_other": "已向 Pelago 添加 {{count}} 个主机",
           "sshConfigPickerInvalidResponse": "SSH 配置主机响应无效",
           "sshImportSynced": "已同步 {{value0}} 个主机{{value1}}"
         },
         "ForgetSshWorkspaceDialog": {
           "cancel": "取消",
-          "forget": "从 Orca 中移除"
+          "forget": "从 Pelago 中移除"
         },
         "MarkdownImageLightbox": {
           "image": "图片",
@@ -7922,7 +7922,7 @@
           "retry": "重试扫描",
           "wslStoppedTitle": "WSL 发行版 {{value0}} 已停止",
           "wslUnverifiableTitle": "无法确认 WSL 发行版 {{value0}} 正在运行",
-          "wslRetained": "正在显示 Orca 已知的工作树。Orca 检测到该发行版运行后会刷新",
+          "wslRetained": "正在显示 Pelago 已知的工作树。Pelago 检测到该发行版运行后会刷新",
           "wslStartAndScan": "启动发行版并扫描",
           "wslStartAndScanHint": "点击图标启动该发行版并重新扫描"
         },
@@ -7960,12 +7960,12 @@
           "placeholder": "选择发行版",
           "stoppedHint": "{{value0}} 已停止，添加后会自动启动",
           "unverifiableHint": "WSL 没有报告 {{value0}} 是否正在运行。添加时会按需启动它",
-          "addingHint": "正在发行版中安装并启动 Orca 服务器，首次可能需要一分钟",
+          "addingHint": "正在发行版中安装并启动 Pelago 服务器，首次可能需要一分钟",
           "adding": "正在设置…",
           "startAndAdd": "启动并添加",
           "add": "添加主机",
           "refresh": "刷新",
-          "wsl1Reason": "WSL 1 无法运行 Orca 主机；请使用 {{command}} 转换",
+          "wsl1Reason": "WSL 1 无法运行 Pelago 主机；请使用 {{command}} 转换",
           "noWsl2Title": "未找到 WSL 2 发行版",
           "noWsl2Install": "在 Windows 终端中使用 {{command}} 安装一个，然后选择“刷新”"
         },
@@ -7979,17 +7979,17 @@
           "kind": "WSL 发行版",
           "turnedOff": "WSL 主机已在设置 → 实验性中关闭",
           "turnedOffShort": "已在设置 → 实验性中关闭",
-          "serverFilesMissing": "此版本的 Orca 无法运行 WSL 主机（缺少服务器文件）",
+          "serverFilesMissing": "此版本的 Pelago 无法运行 WSL 主机（缺少服务器文件）",
           "serverFilesMissingShort": "此版本无法运行 WSL 主机",
           "removalPending": "移除未完成",
           "paused": "此版本已暂停 WSL 主机功能，你已保存的主机及其项目仍可正常使用；添加主机以及将项目移到这些主机上的操作已暂停",
           "pausedShort": "此版本已暂停添加 WSL 发行版"
         },
         "wslHostRemoval": {
-          "keptForOthers": "已从此 Orca 中移除。该主机将继续为 {{value0}} 运行",
-          "forgotten": "已从 Orca 中移除此主机，但未停止其服务器，服务器可能仍在发行版中运行：{{value0}}",
+          "keptForOthers": "已从此 Pelago 中移除。该主机将继续为 {{value0}} 运行",
+          "forgotten": "已从 Pelago 中移除此主机，但未停止其服务器，服务器可能仍在发行版中运行：{{value0}}",
           "partial": "主机已被移除，但发行版中仍有内容在运行：{{value0}}",
-          "pending": "Orca 尚未移除该主机：{{value0}} 可再次移除以重试；如果 Orca 仍无法停止其服务器，也会移除该主机。或者连接以保留它",
+          "pending": "Pelago 尚未移除该主机：{{value0}} 可再次移除以重试；如果 Pelago 仍无法停止其服务器，也会移除该主机。或者连接以保留它",
           "unavailable": "此电脑上无法使用 WSL 主机"
         },
         "addRepoWslHostFolderPicker": {
@@ -8850,7 +8850,7 @@
           "c46cdbbd4e": "网络",
           "configureProxy": "配置代理",
           "nodeDistMirrorPlaceholder": "https://mirror.example.com/nodejs/dist",
-          "nodeDistMirrorDescription": "可选，nodejs.org/dist 的镜像副本，Orca 在 SSH 和 WSL 服务器上安装 Node 时会优先使用，每个文件仍会按 Orca 预期的发行版本进行校验",
+          "nodeDistMirrorDescription": "可选，nodejs.org/dist 的镜像副本，Pelago 在 SSH 和 WSL 服务器上安装 Node 时会优先使用，每个文件仍会按 Pelago 预期的发行版本进行校验",
           "nodeDistMirrorLabel": "Node.js 下载镜像",
           "f8ec545b7c": "HTTP 代理",
           "abbc3efa4a": "代理绕过规则"
@@ -9688,7 +9688,7 @@
           "045db77e21": "SSH 远程主机",
           "c0900fa64a": "任务来源",
           "129ae9859c": "手机模拟器",
-          "022effa46f": "远程 Orca 服务器",
+          "022effa46f": "远程 Pelago 服务器",
           "d09b9d8f00": "Git 和源代码控制",
           "3eac6fb97f": "开发工具",
           "4198aae333": "AI 提供商账户",
@@ -9855,7 +9855,7 @@
           "removing": "正在移除…",
           "testing": "正在测试…",
           "select": "选择 {{label}}",
-          "orcaServer": "Orca 服务器",
+          "orcaServer": "Pelago 服务器",
           "moreActions": "{{label}} 的更多操作",
           "testConnection": "测试连接",
           "edit": "编辑…",
@@ -9900,9 +9900,9 @@
           "addDescription": "添加一台可通过 SSH 登录的持久机器",
           "editingPrefix": "正在编辑",
           "reconnectOnLaunch": "启动时重新连接",
-          "reconnectOnLaunchHelp": "关闭后，Orca 启动时会让此主机及通过它访问的 Orca 服务器保持断开，直到你手动连接",
-          "allowRemoteCliControl": "允许此主机控制其工作区中的 Orca 浏览器标签页",
-          "allowRemoteCliControlHelp": "新主机默认开启。此主机上的智能体和 orca 命令可以打开、读取和使用此桌面上的 Orca 浏览器标签页，但仅限此主机的工作区，且仅在主机连接期间。它控制的标签页会显示其名称。此主机上由旧版 Orca 启动的终端也需要开启此项才能运行 orca 编排命令。它无法读取你的文件、剪贴板或 Cookie",
+          "reconnectOnLaunchHelp": "关闭后，Pelago 启动时会让此主机及通过它访问的 Pelago 服务器保持断开，直到你手动连接",
+          "allowRemoteCliControl": "允许此主机控制其工作区中的 Pelago 浏览器标签页",
+          "allowRemoteCliControlHelp": "新主机默认开启。此主机上的智能体和 orca 命令可以打开、读取和使用此桌面上的 Pelago 浏览器标签页，但仅限此主机的工作区，且仅在主机连接期间。它控制的标签页会显示其名称。此主机上由旧版 Pelago 启动的终端也需要开启此项才能运行 orca 编排命令。它无法读取你的文件、剪贴板或 Cookie",
           "addHost": "添加主机",
           "bc9854a353": "我的服务器",
           "8349b7b4fa": "身份文件",
@@ -10238,8 +10238,8 @@
           "f951f85196": "移除",
           "4c4a9178a3": "注册...",
           "4598b18464": "正在删除...",
-          "7ee4e52b99": "Orca 将注册 {{value0}} ，以便该命令在 WSL 终端上运行",
-          "d8216eb22e": "这会删除 WSL shell 命令，Orca 本身仍安装在 Windows 上",
+          "7ee4e52b99": "Pelago 将注册 {{value0}} ，以便该命令在 WSL 终端上运行",
+          "d8216eb22e": "这会删除 WSL shell 命令，Pelago 本身仍安装在 Windows 上",
           "e49688f67f": "在 WSL 中注册 `{{value0}}`？",
           "61ac55278e": "从 WSL 中删除“{{value0}}”？",
           "7aa456a460": "在 WSL 内的 ~/.local/bin 中注册 `orca-ide`",
@@ -13158,7 +13158,7 @@
           "addServer": "添加服务器",
           "nameLabel": "名称",
           "optional": "（可选）",
-          "headlessHelpPrefix": "在无窗口模式下运行 Orca？请在那台电脑上运行"
+          "headlessHelpPrefix": "在无窗口模式下运行 Pelago？请在那台电脑上运行"
         },
         "CloudVmSetupGuide": {
           "cardTitle": "Cloud VM",
@@ -13525,7 +13525,7 @@
           "body": "{{credential}} 未加密存储 — 该系统没有 Orca 可以使用的操作系统密钥环，任何可以读取你的磁盘或其备份的人都可以读取该凭据，安装并解锁 gnome-keyring 或 kwallet，然后再次保存以密封它"
         },
         "sshManagedHostRemove": {
-          "descriptionServerHost": "Orca 正在 {{label}} 上运行，请在“远程 Orca 服务器”中打开 {{label}} 的 ⋯ 菜单，选择“停止…”从该主机移除 Orca，若主机已不存在则选择“忘记…”，之后即可移除此 SSH 主机",
+          "descriptionServerHost": "Pelago 正在 {{label}} 上运行，请在“远程 Pelago 服务器”中打开 {{label}} 的 ⋯ 菜单，选择“停止…”从该主机移除 Pelago，若主机已不存在则选择“忘记…”，之后即可移除此 SSH 主机",
           "2ca95e9fd7": "管理远程服务器"
         },
         "managedServers": {
@@ -13550,7 +13550,7 @@
             "keepLinked": "保持关联",
             "forgetDescription": "在此处取消关联此服务器，而不联系其主机，如果主机恢复，服务器可能仍在那里运行",
             "orcaVersion": "此主机上的 Orca：{{version}}",
-            "stopOrcaDescription": "停止 SSH 主机上的 Orca，并将其从此列表中移除",
+            "stopOrcaDescription": "停止 SSH 主机上的 Pelago，并将其从此列表中移除",
             "updateOrcaOnHost": "更新此主机上的 Orca",
             "updateAnyway": "仍然更新",
             "notNow": "暂不",
@@ -13630,7 +13630,7 @@
             "stopIncomplete": "未完成：Orca 无法确认当前服务器已退出，因此未开始更新，请先查看主机上 ~/.orca-remote 中服务器安装文件夹内的 orcad.log 再重试",
             "rollbackStopIncomplete": "未完成：Orca 无法确认当前服务器已退出，因此未回滚，请先查看主机上 ~/.orca-remote 中服务器安装文件夹内的 orcad.log 再重试",
             "failed": "Orca 无法在服务器上完成此操作，请重试",
-            "wslMoveRunning": "未完成：有项目正在移到此服务器上。移动完成后，Orca 会更新它",
+            "wslMoveRunning": "未完成：有项目正在移到此服务器上。移动完成后，Pelago 会更新它",
             "recoveryRequired": "未完成：中断的更新或停止操作正占用此主机，如果 Orca 提供“恢复”或“取消停止”，请使用后重试",
             "snapshotSpace": "未完成：此主机没有足够空间存放 Orca 在更新前创建的副本，请释放主机空间后重试",
             "policyRefused": "未完成：Orca 不会在此主机上激活此构建版本，请检查主机后重新更新；如果上次运行它的是较新的 Orca 版本，请先更新 Orca",
@@ -13640,62 +13640,62 @@
           "reassurance": "在各个主机上运行，通过你自己的 SSH 连接访问，你的代码和文件留在原处，只有 Orca 的项目、标签页和终端列表会移到该主机"
         },
         "sshHostServer": {
-          "sourceChanged": "此计算机上有此主机的 Orca 服务器尚未包含的项目或文件夹，通常是由较旧版本的 Orca 添加的。要重新连接，请将它们迁移到此主机上的 Orca 服务器，或保留服务器版本",
-          "deploying": "正在 {{host}} 上设置 Orca…",
-          "converting": "正在迁移到 {{host}} 上的 Orca…",
-          "connecting": "正在连接到 {{host}} 上的 Orca…",
-          "updating": "正在更新 {{host}} 上的 Orca…",
-          "starting": "正在启动 {{host}} 上的 Orca…",
-          "notServing": "Orca 无法确认其在 {{host}} 上的服务器是否正在响应",
-          "hostNewer": "运行的 Orca 服务器比此应用新，它会保留该版本",
+          "sourceChanged": "此计算机上有此主机的 Pelago 服务器尚未包含的项目或文件夹，通常是由较旧版本的 Pelago 添加的。要重新连接，请将它们迁移到此主机上的 Pelago 服务器，或保留服务器版本",
+          "deploying": "正在 {{host}} 上设置 Pelago…",
+          "converting": "正在迁移到 {{host}} 上的 Pelago…",
+          "connecting": "正在连接到 {{host}} 上的 Pelago…",
+          "updating": "正在更新 {{host}} 上的 Pelago…",
+          "starting": "正在启动 {{host}} 上的 Pelago…",
+          "notServing": "Pelago 无法确认其在 {{host}} 上的服务器是否正在响应",
+          "hostNewer": "运行的 Pelago 服务器比此应用新，它会保留该版本",
           "failureDetails": "详情",
           "cause": {
-            "unsupportedHost": "Orca 没有适用于此系统的服务器构建",
-            "artifactsUnavailable": "此 Orca 构建不包含该服务器",
-            "libcUnidentified": "Orca 无法识别主机的系统库",
+            "unsupportedHost": "Pelago 没有适用于此系统的服务器构建",
+            "artifactsUnavailable": "此 Pelago 构建不包含该服务器",
+            "libcUnidentified": "Pelago 无法识别主机的系统库",
             "runtimeSelfTest": "服务器的运行时未通过自检",
             "securitySoftware": "安全软件更改了服务器的运行时",
             "nativePreflight": "主机缺少服务器所需的系统库"
           },
-          "updateDeferredLater": "运行 Orca 服务器，它会在下次连接时更新",
-          "updateFailedPrevious": "在其先前版本上运行 Orca 服务器，更新失败",
-          "refusedBlocked": "此主机尚未设置 Orca：主机上的某些因素阻止了迁移",
-          "unsupported": "此版本的 Orca 不支持此主机（{{reason}}），如需继续使用，请安装旧版本的 Orca",
-          "unsupportedUnknown": "此版本的 Orca 不支持此主机，如需继续使用，请安装旧版本的 Orca",
-          "tunnelUnsupported": "此版本的 Orca 不支持此主机：其 SSH 服务器不允许端口转发，Orca 也无法通过 SSH 会话连接到其服务器，如需继续使用，请安装旧版本的 Orca",
-          "setupRetry": "Orca 无法在此主机上启动其服务器，请重新连接",
-          "moveHeld": "由于无法确认服务器上的副本，Orca 已暂停将此主机的项目迁移到主机上的 Orca 服务器，没有任何数据丢失：在迁移完成之前，主机会保留其项目并保持锁定，重新连接即可继续，如果服务器无法恢复，请在“设置 > SSH 主机上的 Orca”中停止或忘记它",
-          "olderTerminalsBridged": "此主机尚未设置 Orca：由旧版本 Orca 启动的终端仍在此主机的项目中运行，它们在这里仍可正常使用，请关闭它们或在主机上结束它们，然后重新连接",
-          "olderTerminalsUncounted": "由旧版本 Orca 启动的终端仍在此主机上运行，且不会自行停止，请在该版本的 Orca 中关闭它们，或在主机上结束它们，然后重新连接",
-          "olderTerminalsUnverifiable": "Orca 无法确认由旧版本 Orca 启动的终端是否已退出，请重新连接后重试",
-          "olderTerminals_one": "由旧版本 Orca 启动的 {{count}} 个终端仍在此主机上运行，且不会自行停止，请在该版本的 Orca 中关闭它们，或在主机上结束它们，然后重新连接",
-          "olderTerminals_other": "由旧版本 Orca 启动的 {{count}} 个终端仍在此主机上运行，且不会自行停止，请在该版本的 Orca 中关闭它们，或在主机上结束它们，然后重新连接",
-          "linkedProjects_one": "此主机的 Orca 服务器已有 {{paths}}，因此此桌面现在使用服务器的副本，此桌面在那里的标签页和 {{count}} 个自动化未被迁移，它在那里创建的工作树会显示为外部工作树",
-          "linkedProjects_other": "此主机的 Orca 服务器已有 {{paths}}，因此此桌面现在使用服务器的副本，此桌面在那里的标签页和 {{count}} 个自动化未被迁移，它在那里创建的工作树会显示为外部工作树",
-          "linkedProjectsNoAutomations": "此主机的 Orca 服务器已有 {{paths}}，因此此桌面现在使用服务器的副本，此桌面在那里的标签页未被迁移，它在那里创建的工作树会显示为外部工作树",
-          "automationsLeftDisabled_one": "此主机上的 Orca 服务器接管了 {{count}} 个自动化任务，但无法重新启用。请在“自动化”中开启",
-          "automationsLeftDisabled_other": "此主机上的 Orca 服务器接管了 {{count}} 个自动化任务，但无法重新启用。请在“自动化”中开启",
-          "nodeDownloadBlocked": "这台电脑和这台主机都无法下载 Orca 服务器所需的 Node.js，请使用 Node.js 镜像，或检查两台机器的网络",
-          "nodeDownloadBlockedNoMirror": "这台电脑和这台主机都无法下载 Orca 服务器所需的 Node.js，请检查两台机器的网络或代理，然后重新连接",
+          "updateDeferredLater": "运行 Pelago 服务器，它会在下次连接时更新",
+          "updateFailedPrevious": "在其先前版本上运行 Pelago 服务器，更新失败",
+          "refusedBlocked": "此主机尚未设置 Pelago：主机上的某些因素阻止了迁移",
+          "unsupported": "此版本的 Pelago 不支持此主机（{{reason}}），如需继续使用，请安装旧版本的 Pelago",
+          "unsupportedUnknown": "此版本的 Pelago 不支持此主机，如需继续使用，请安装旧版本的 Pelago",
+          "tunnelUnsupported": "此版本的 Pelago 不支持此主机：其 SSH 服务器不允许端口转发，Pelago 也无法通过 SSH 会话连接到其服务器，如需继续使用，请安装旧版本的 Pelago",
+          "setupRetry": "Pelago 无法在此主机上启动其服务器，请重新连接",
+          "moveHeld": "由于无法确认服务器上的副本，Pelago 已暂停将此主机的项目迁移到主机上的 Pelago 服务器，没有任何数据丢失：在迁移完成之前，主机会保留其项目并保持锁定，重新连接即可继续，如果服务器无法恢复，请在“设置 > SSH 主机上的 Pelago”中停止或忘记它",
+          "olderTerminalsBridged": "此主机尚未设置 Pelago：由旧版本 Pelago 启动的终端仍在此主机的项目中运行，它们在这里仍可正常使用，请关闭它们或在主机上结束它们，然后重新连接",
+          "olderTerminalsUncounted": "由旧版本 Pelago 启动的终端仍在此主机上运行，且不会自行停止，请在该版本的 Pelago 中关闭它们，或在主机上结束它们，然后重新连接",
+          "olderTerminalsUnverifiable": "Pelago 无法确认由旧版本 Pelago 启动的终端是否已退出，请重新连接后重试",
+          "olderTerminals_one": "由旧版本 Pelago 启动的 {{count}} 个终端仍在此主机上运行，且不会自行停止，请在该版本的 Pelago 中关闭它们，或在主机上结束它们，然后重新连接",
+          "olderTerminals_other": "由旧版本 Pelago 启动的 {{count}} 个终端仍在此主机上运行，且不会自行停止，请在该版本的 Pelago 中关闭它们，或在主机上结束它们，然后重新连接",
+          "linkedProjects_one": "此主机的 Pelago 服务器已有 {{paths}}，因此此桌面现在使用服务器的副本，此桌面在那里的标签页和 {{count}} 个自动化未被迁移，它在那里创建的工作树会显示为外部工作树",
+          "linkedProjects_other": "此主机的 Pelago 服务器已有 {{paths}}，因此此桌面现在使用服务器的副本，此桌面在那里的标签页和 {{count}} 个自动化未被迁移，它在那里创建的工作树会显示为外部工作树",
+          "linkedProjectsNoAutomations": "此主机的 Pelago 服务器已有 {{paths}}，因此此桌面现在使用服务器的副本，此桌面在那里的标签页未被迁移，它在那里创建的工作树会显示为外部工作树",
+          "automationsLeftDisabled_one": "此主机上的 Pelago 服务器接管了 {{count}} 个自动化任务，但无法重新启用。请在“自动化”中开启",
+          "automationsLeftDisabled_other": "此主机上的 Pelago 服务器接管了 {{count}} 个自动化任务，但无法重新启用。请在“自动化”中开启",
+          "nodeDownloadBlocked": "这台电脑和这台主机都无法下载 Pelago 服务器所需的 Node.js，请使用 Node.js 镜像，或检查两台机器的网络",
+          "nodeDownloadBlockedNoMirror": "这台电脑和这台主机都无法下载 Pelago 服务器所需的 Node.js，请检查两台机器的网络或代理，然后重新连接",
           "nodeDownloadBlockedMirrorTried": "这台电脑和这台主机都无法下载 Node.js，包括从 Node.js 下载镜像下载，请检查镜像设置，然后重新连接",
-          "reassurance": "在 {{host}} 上运行，通过你自己的 SSH 连接访问，你的代码和文件留在原处，只有 Orca 的项目、标签页和终端列表会移到 {{host}}",
-          "launchSessionEnded": "启动此主机上 Orca 服务器的 SSH 会话已结束，因此这台 Mac 上的终端可能已失去本地网络访问权限，重启 Orca 服务器即可恢复",
-          "behindRolledBack": "运行的 Orca 服务器比此应用旧，上次更新已回滚，请使用“更新服务器”重试",
-          "behindNoTemplate": "运行的 Orca 服务器无法由此应用更新，此版本没有适用于此主机的服务器",
-          "behindMigrating": "运行 Orca 服务器，它会在项目迁移完成后更新",
-          "behindCheckFailed": "运行 Orca 服务器，Orca 无法检查它是否落后于此应用",
-          "refusedBlockedReason": "此主机尚未设置 Orca。{{reason}}",
-          "refusedLeaveBehind": "此主机的部分已保存内容无法移到其 Orca 服务器：{{items}}。“仍要迁移”会连接此主机，并将这些内容保留在这台电脑上",
-          "refusedLeaveBehindUnnamed": "此主机的部分已保存内容无法移到其 Orca 服务器。“仍要迁移”会连接此主机，并将这些内容保留在这台电脑上",
-          "windowsBuildUnsupported": "此主机运行的 Windows 版本低于 Windows 10 和 Windows Server 2016，无法运行 Orca 的服务器。请使用 Windows 版本较新的主机，或 Linux、macOS 主机",
-          "windowsNoExtractor": "此 Windows 主机上既没有 tar.exe 也没有 PowerShell 的 Expand-Archive，Orca 无法在其中解包服务器。请先在主机上安装 Windows PowerShell 5.1，然后重新连接",
-          "runtimeNoexec": "此主机不允许从 ~/.orca-remote 运行程序，Orca 无法在那里启动服务器，这通常意味着主目录以 noexec 方式挂载，请联系主机管理员允许在该目录运行程序，然后重新连接",
-          "setupContactLost": "Orca 在设置服务器时与此主机失去联系，主机上的任何内容都未被停止，请重新连接以继续",
-          "linkedProjects": "此主机的 Orca 服务器已有 {{paths}}，因此此桌面现在使用服务器的副本，此桌面在那里的标签页和 {{count}} 个自动化未被迁移，它在那里创建的工作树会显示为外部工作树",
-          "olderTerminals": "由旧版本 Orca 启动的 {{count}} 个终端仍在此主机上运行，且不会自行停止，请在该版本的 Orca 中关闭它们，或在主机上结束它们，然后重新连接",
-          "setupFreeHostSpace": "此主机的可用磁盘空间不足，Orca 无法在启动服务器时备份服务器数据，请释放主机上的空间，然后重新连接",
-          "setupStopUnmanagedRuntime": "一个并非由此应用启动的 Orca 服务器似乎仍在使用此主机的 Orca 数据，请在主机上停止它，然后重新连接，可在“设置 > SSH 主机”中此主机的“详情”里查看该进程的名称",
-          "setupSeeDetails": "Orca 无法在此主机上启动其服务器，可在“设置 > SSH 主机”中此主机的“详情”里查看原因"
+          "reassurance": "在 {{host}} 上运行，通过你自己的 SSH 连接访问，你的代码和文件留在原处，只有 Pelago 的项目、标签页和终端列表会移到 {{host}}",
+          "launchSessionEnded": "启动此主机上 Pelago 服务器的 SSH 会话已结束，因此这台 Mac 上的终端可能已失去本地网络访问权限，重启 Pelago 服务器即可恢复",
+          "behindRolledBack": "运行的 Pelago 服务器比此应用旧，上次更新已回滚，请使用“更新服务器”重试",
+          "behindNoTemplate": "运行的 Pelago 服务器无法由此应用更新，此版本没有适用于此主机的服务器",
+          "behindMigrating": "运行 Pelago 服务器，它会在项目迁移完成后更新",
+          "behindCheckFailed": "运行 Pelago 服务器，Pelago 无法检查它是否落后于此应用",
+          "refusedBlockedReason": "此主机尚未设置 Pelago。{{reason}}",
+          "refusedLeaveBehind": "此主机的部分已保存内容无法移到其 Pelago 服务器：{{items}}。“仍要迁移”会连接此主机，并将这些内容保留在这台电脑上",
+          "refusedLeaveBehindUnnamed": "此主机的部分已保存内容无法移到其 Pelago 服务器。“仍要迁移”会连接此主机，并将这些内容保留在这台电脑上",
+          "windowsBuildUnsupported": "此主机运行的 Windows 版本低于 Windows 10 和 Windows Server 2016，无法运行 Pelago 的服务器。请使用 Windows 版本较新的主机，或 Linux、macOS 主机",
+          "windowsNoExtractor": "此 Windows 主机上既没有 tar.exe 也没有 PowerShell 的 Expand-Archive，Pelago 无法在其中解包服务器。请先在主机上安装 Windows PowerShell 5.1，然后重新连接",
+          "runtimeNoexec": "此主机不允许从 ~/.orca-remote 运行程序，Pelago 无法在那里启动服务器，这通常意味着主目录以 noexec 方式挂载，请联系主机管理员允许在该目录运行程序，然后重新连接",
+          "setupContactLost": "Pelago 在设置服务器时与此主机失去联系，主机上的任何内容都未被停止，请重新连接以继续",
+          "linkedProjects": "此主机的 Pelago 服务器已有 {{paths}}，因此此桌面现在使用服务器的副本，此桌面在那里的标签页和 {{count}} 个自动化未被迁移，它在那里创建的工作树会显示为外部工作树",
+          "olderTerminals": "由旧版本 Pelago 启动的 {{count}} 个终端仍在此主机上运行，且不会自行停止，请在该版本的 Pelago 中关闭它们，或在主机上结束它们，然后重新连接",
+          "setupFreeHostSpace": "此主机的可用磁盘空间不足，Pelago 无法在启动服务器时备份服务器数据，请释放主机上的空间，然后重新连接",
+          "setupStopUnmanagedRuntime": "一个并非由此应用启动的 Pelago 服务器似乎仍在使用此主机的 Pelago 数据，请在主机上停止它，然后重新连接，可在“设置 > SSH 主机”中此主机的“详情”里查看该进程的名称",
+          "setupSeeDetails": "Pelago 无法在此主机上启动其服务器，可在“设置 > SSH 主机”中此主机的“详情”里查看原因"
         },
         "deltaMove": {
           "action": "迁移新项目…",
@@ -13735,7 +13735,7 @@
         "wslHostsExperimental": {
           "toggleLabel": "切换“WSL 发行版作为主机”",
           "title": "WSL 发行版作为主机",
-          "description": "在 WSL 2 发行版内运行 Orca 的服务器，让 git、文件和终端在 Linux 中原生运行",
+          "description": "在 WSL 2 发行版内运行 Pelago 的服务器，让 git、文件和终端在 Linux 中原生运行",
           "keywordWsl": "wsl",
           "keywordLinux": "linux",
           "keywordDistro": "发行版"
@@ -13743,7 +13743,7 @@
         "wslHosts": {
           "title": "WSL 主机",
           "experimental": "实验性",
-          "description": "Orca 在每个发行版内运行一个服务器。要启动已停止的发行版，请点击“启动”、打开终端或在此处连接",
+          "description": "Pelago 在每个发行版内运行一个服务器。要启动已停止的发行版，请点击“启动”、打开终端或在此处连接",
           "add": "添加 WSL 发行版",
           "connect": "连接",
           "turnOn": "打开实验功能",
@@ -13753,7 +13753,7 @@
           "restartAsWslHost": {
             "button": "作为 WSL 主机重启",
             "title": "要作为 WSL 主机重启吗？",
-            "description": "结束 {{host}} 上的所有终端和智能体（包括 SSH 主机打开的），然后将 Orca 的服务器作为 WSL 主机重启",
+            "description": "结束 {{host}} 上的所有终端和智能体（包括 SSH 主机打开的），然后将 Pelago 的服务器作为 WSL 主机重启",
             "cancel": "取消",
             "action": "结束终端并重启"
           }
@@ -13763,7 +13763,7 @@
           "submit": "重新配对",
           "success": "Re-paired with {{name}}",
           "failed": "Re-pair failed",
-          "descriptionShareComputer": "{{name}} 不再接受此电脑，请在 {{name}} 上打开 设置 → 远程 Orca 服务器 → 共享此电脑，为另一个 Orca 创建链接，然后粘贴到这里"
+          "descriptionShareComputer": "{{name}} 不再接受此电脑，请在 {{name}} 上打开 设置 → 远程 Pelago 服务器 → 共享此电脑，为另一个 Pelago 创建链接，然后粘贴到这里"
         },
         "usageCredentialHost": {
           "outdated": "请更新 {{host}} 上的 Orca，才能将此密钥保存在那里",
@@ -13783,12 +13783,12 @@
           "action": "使用 Node.js 镜像…",
           "openSetting": "打开镜像设置",
           "title": "使用 Node.js 镜像",
-          "description": "Orca 服务器需要 Node.js，但这台电脑和这台主机都无法从 nodejs.org 下载，镜像是 nodejs.org/dist 的副本，Orca 会在两台机器上优先尝试镜像",
+          "description": "Pelago 服务器需要 Node.js，但这台电脑和这台主机都无法从 nodejs.org 下载，镜像是 nodejs.org/dist 的副本，Pelago 会在两台机器上优先尝试镜像",
           "urlLabel": "镜像 URL",
           "checksum": "每次下载仍会按 Pelago 为此 Node.js 版本固定的校验和进行验证，保存在「设置 → 高级 → 网络」中",
           "cancel": "取消",
           "save": "保存并重试",
-          "saveFailed": "Orca 无法保存镜像",
+          "saveFailed": "Pelago 无法保存镜像",
           "retryFailed": "连接失败",
           "refusal": {
             "tooLong": "镜像 URL 过长",
@@ -13799,11 +13799,11 @@
           }
         },
         "restartServer": {
-          "action": "重启 Orca 服务器…",
-          "title": "重启 Orca 服务器",
-          "description": "Orca 会通过你当前的连接重启此主机上的 Orca 服务器，只有在主机上没有正在运行的终端时才会重启，因为仍然打开的终端会一直无法访问，请先关闭它们",
-          "terminalsUnknown": "Orca 无法确认此主机上是否有终端正在运行，因此没有重启 Orca 服务器",
-          "terminalsRunning_other": "此主机上仍有 {{count}} 个终端在运行，请先关闭终端，再重启 Orca 服务器",
+          "action": "重启 Pelago 服务器…",
+          "title": "重启 Pelago 服务器",
+          "description": "Pelago 会通过你当前的连接重启此主机上的 Pelago 服务器，只有在主机上没有正在运行的终端时才会重启，因为仍然打开的终端会一直无法访问，请先关闭它们",
+          "terminalsUnknown": "Pelago 无法确认此主机上是否有终端正在运行，因此没有重启 Pelago 服务器",
+          "terminalsRunning_other": "此主机上仍有 {{count}} 个终端在运行，请先关闭终端，再重启 Pelago 服务器",
           "cancel": "取消",
           "confirm": "重启"
         },
@@ -13828,22 +13828,22 @@
         },
         "SshRestoreRemovedHosts": {
           "title": "恢复已移除的主机？",
-          "description": "你在 Orca 中移除的 ~/.ssh/config 主机将重新出现在设置和所有主机选择器中",
+          "description": "你在 Pelago 中移除的 ~/.ssh/config 主机将重新出现在设置和所有主机选择器中",
           "none": "没有从 ~/.ssh/config 移除的主机",
           "confirm": "恢复"
         },
         "SshTargetList": {
-          "addedInOrca": "在 Orca 中添加",
+          "addedInOrca": "在 Pelago 中添加",
           "fromConfig": "来自 ~/.ssh/config",
           "filteredCount": "{{count}} / {{total}}",
-          "selectManualGroup": "选择所有在 Orca 中添加的主机",
+          "selectManualGroup": "选择所有在 Pelago 中添加的主机",
           "selectConfigGroup": "选择所有来自 ~/.ssh/config 的主机"
         },
         "sshBulkRemove": {
           "removedCount": "已移除 {{count}} 个",
           "skippedCount": "已跳过 {{count}} 个",
           "failedCount": "{{count}} 个失败",
-          "skippedManaged": "{{label}} 上有 Orca 服务器",
+          "skippedManaged": "{{label}} 上有 Pelago 服务器",
           "skippedWorkspaces": "{{label}} 上有工作区",
           "skippedHint": "请逐个移除已跳过的主机，以选择如何处理它们"
         },
@@ -13885,7 +13885,7 @@
           "defaultChip": "默认",
           "sshTunnelChip": "SSH 隧道",
           "sshDialogTitle": "通过 SSH 连接 {{name}}",
-          "sshDialogDescription": "当无法直接访问服务器时使用，Orca 会通过 SSH 主机打开隧道",
+          "sshDialogDescription": "当无法直接访问服务器时使用，Pelago 会通过 SSH 主机打开隧道",
           "thisComputer": "此电脑",
           "updateAll": "全部更新",
           "manageShare": "管理",
@@ -13920,7 +13920,7 @@
           "installNamePlaceholder": "与 SSH 主机相同",
           "setUpDone": "已在 {{name}} 上设置好 Orca",
           "settingUpInBackground": "正在后台于 {{name}} 上设置 Orca，准备好后会显示在列表中",
-          "setUpOnSshHost": "在 SSH 主机上设置 Orca",
+          "setUpOnSshHost": "在 SSH 主机上设置 Pelago",
           "setUp": "设置",
           "overYourSsh": "通过你的 SSH 连接",
           "newerThanApp": "版本高于此应用（v{{version}}）",
@@ -16848,7 +16848,7 @@
                   "6d2b0a84e1": "此版本不可用",
                   "needsMacAccess": "需要 macOS 访问权限",
                   "notInstalled": "未安装",
-                  "requiresOrcaDesktop": "需要 Orca 桌面应用"
+                  "requiresOrcaDesktop": "需要 Pelago 桌面应用"
                 }
               }
             }
@@ -19979,18 +19979,18 @@
       },
       "plainSshTerminal": {
         "open": "纯 SSH 终端",
-        "unmanaged": "普通 SSH — 非托管。这不是 Orca 工作区：此处的智能体和标签页不会被跟踪，且此终端不会恢复。关闭它会结束 SSH 会话",
+        "unmanaged": "纯 SSH 终端 — 非托管会话。终端历史不会在此保存（可在工作区使用 Pelago Direct 进行 SFTP 文件编辑与 AI 协作）。关闭窗口将结束 SSH 会话。",
         "ended": "ssh 已以代码 {{code}} 退出。阅读完毕后请关闭此窗口",
         "title": "普通 SSH · {{host}}",
         "minimize": "最小化",
         "close": "关闭并结束会话",
-        "unknownTarget": "此 SSH 主机已不再保存在 Orca 中",
-        "notBlocked": "Orca 现在可以再次连接到此主机，请改用其终端。仅在 Orca 无法在该主机上完成设置时使用普通 SSH",
-        "alreadyOpen": "另一个 Orca 窗口已打开到此主机的普通 SSH 终端",
+        "unknownTarget": "此 SSH 主机已不再保存在 Pelago 中",
+        "notBlocked": "Pelago 现在可以再次连接到此主机，请改用其终端。仅在 Pelago 无法在该主机上完成设置时使用普通 SSH",
+        "alreadyOpen": "另一个 Pelago 窗口已打开到此主机的普通 SSH 终端",
         "endedBySignal": "ssh 已停止（信号 {{signal}}）。阅读完毕后请关闭此窗口",
         "cancelled": "此普通 SSH 终端在启动前已关闭",
-        "terminalUnavailable": "Orca 无法在此处打开终端",
-        "openHint": "在 Orca 无法在该主机上完成设置时，仍可让你继续在主机上工作"
+        "terminalUnavailable": "Pelago 无法在此处打开终端",
+        "openHint": "在 Pelago 无法在该主机上完成设置时，仍可让你继续在主机上工作"
       },
       "AgentStateDot": {
         "working": "工作中",
@@ -20222,7 +20222,7 @@
         "reconnectTimeout": "服务器未以更新后的版本重新连接"
       },
       "webRuntimeSession": {
-        "remoteHostDisconnected": "工作区未连接到远程 Orca 主机",
+        "remoteHostDisconnected": "工作区未连接到远程 Pelago 主机",
         "splitSourceUnpublished": "窗格未拆分：其终端尚未在主机上启动",
         "terminalCreateUnconfirmed": "Orca 无法确认新终端已在主机上打开"
       },
@@ -22678,7 +22678,7 @@
           "lightLooks": "浅色外观",
           "moreThemes": "更多主题",
           "next": "更多外观",
-          "orcaDark": "Orca 深色",
+          "orcaDark": "Pelago 深色",
           "orcaLight": "Orca 浅色",
           "pluginsHint": "更多主题以插件形式提供",
           "previous": "上一组外观",
@@ -23342,7 +23342,7 @@
           "cliTitle": "删除工作区时一并删除 Claude Code 和 Codex 历史记录",
           "cliDescription": "已删除工作区中的 Claude Code 和 Codex 对话记录会被自动移除，以释放磁盘空间。移除后无法恢复。",
           "orcaTitle": "删除工作区时一并删除 Orca 聊天",
-          "orcaDescription": "已删除工作区中的 Orca 聊天会被自动移除，以释放磁盘空间。移除后无法恢复。",
+          "orcaDescription": "已删除工作区中的 Pelago 聊天会被自动移除，以释放磁盘空间。移除后无法恢复。",
           "legacyTitle": "删除工作区时一并删除智能体历史记录",
           "legacyDescription": "已删除工作区中的 Orca、Claude Code 和 Codex 聊天会被自动移除，以释放磁盘空间。移除后无法恢复",
           "legacyConfirmTitle": "要删除已删除工作区的智能体历史记录吗？",
@@ -23703,7 +23703,7 @@
     },
     "sidebar": {
       "ForgetSshWorkspaceDialog": {
-        "removeFromOrcaTitle": "要从 Orca 中移除 {{name}}？",
+        "removeFromOrcaTitle": "要从 Pelago 中移除 {{name}}？",
         "ghostHostLine": "{{host}} 已不再是已保存的主机。文件会保留在该主机上",
         "disconnectedHostLine": "{{host}} 未连接。文件会保留在主机上",
         "filesStayLine": "文件会保留在 {{host}} 上",
@@ -24290,20 +24290,20 @@
       "hiddenToastDescription": "“重新在此电脑上使用”仍在 {{distro}} 主机下的菜单中",
       "useHere": "重新在此电脑上使用",
       "useHereTitle": "要重新在此电脑上使用 {{name}} 吗？",
-      "useHereDescription": "Orca 会按移动前的状态在这里打开此项目。你的代码不受影响：它从未移动。移动后在 {{distro}} 主机上所做的更改（例如新标签页和聊天）会留在主机上，不会回来。与它一起移动的项目也会一起回来。在你于 {{distro}} 主机上将其移除之前，项目也会一直保留在那里。此窗口将重新加载",
+      "useHereDescription": "Pelago 会按移动前的状态在这里打开此项目。你的代码不受影响：它从未移动。移动后在 {{distro}} 主机上所做的更改（例如新标签页和聊天）会留在主机上，不会回来。与它一起移动的项目也会一起回来。在你于 {{distro}} 主机上将其移除之前，项目也会一直保留在那里。此窗口将重新加载",
       "useHereConfirm": "在此电脑上使用",
       "useHereSuperseded": "之后一次移动到 {{distro}} 主机的操作包含此项目。请先将那次移动恢复",
       "useHereRefusedTitle": "暂时无法在此处使用 {{name}}",
       "useHereRefusedOk": "确定",
       "useHereSupersededBy": "{{names}} 在此项目之后移到了 {{distro}} 主机。请先重新在此电脑上使用它们，再处理此项目",
       "useHereMoveRunning": "移动到 {{distro}} 主机的操作仍在进行。请在其结束后重试",
-      "useHereHostKeptForPeers": "{{project}} 已移到 {{distro}} 主机，该主机仍在为另一个 Orca 运行。重新添加该主机即可在此处再次使用它",
-      "useHereHostUnreachable": "{{distro}} 主机没有响应，Orca 无法停止它上面的此项目副本，其智能体可能仍在运行。请在设置中连接或移除该主机，然后重试",
+      "useHereHostKeptForPeers": "{{project}} 已移到 {{distro}} 主机，该主机仍在为另一个 Pelago 运行。重新添加该主机即可在此处再次使用它",
+      "useHereHostUnreachable": "{{distro}} 主机没有响应，Pelago 无法停止它上面的此项目副本，其智能体可能仍在运行。请在设置中连接或移除该主机，然后重试",
       "useHereHostStillRunning": "{{distro}} 主机上的此项目副本仍有终端在运行，其智能体可能会运行两次。请稍候再试",
       "useHereHostTerminalsAsleep": "它在 {{distro}} 主机上的终端已进入休眠。打开该项目即可恢复",
       "useHereFailed": "无法将此项目恢复到此电脑",
-      "useHereHostRemovalPending": "{{distro}} 主机仍在移除中，因此 Orca 不会改动它。请在设置中完成移除，然后重试",
-      "useHereHostAutomations": "Orca 无法关闭此项目在 {{distro}} 主机上的自动化，它们可能会运行两次。请在设置中连接该主机，然后重试",
+      "useHereHostRemovalPending": "{{distro}} 主机仍在移除中，因此 Pelago 不会改动它。请在设置中完成移除，然后重试",
+      "useHereHostAutomations": "Pelago 无法关闭此项目在 {{distro}} 主机上的自动化，它们可能会运行两次。请在设置中连接该主机，然后重试",
       "useHereUnsavedTitle": "请先保存文件",
       "useHereUnsavedDescription": "将 {{name}} 恢复到此电脑会重新加载此窗口。请先保存或关闭以下文件：{{files}}",
       "automationRunsOnHost": "在 {{distro}} 主机上运行",
@@ -24336,23 +24336,23 @@
         "alreadyAdded": "{{distro}} 已是主机",
         "distroStopped": "读取列表后，{{distro}} 已停止。选择“启动并添加”以启动它",
         "distroUnverifiable": "WSL 没有回应 {{distro}} 是否正在运行。请刷新列表，或从对话框添加，系统会按需启动它",
-        "wsl1": "{{distro}} 使用 WSL 1，Orca 已不再支持。请在 Windows 终端中使用以下命令将其转换为 WSL 2：{{command}}",
+        "wsl1": "{{distro}} 使用 WSL 1，Pelago 已不再支持。请在 Windows 终端中使用以下命令将其转换为 WSL 2：{{command}}",
         "notRegistered": "{{distro}} 不是已安装的 WSL 发行版。请在 Windows 终端中运行 {{command}} 查看已安装的发行版，或重新安装它后重试",
-        "sshManaged": "{{distro}} 已在为“{{server}}”运行 Orca 服务器，此电脑通过 SSH 访问该服务器。请先移除该服务器；暂不支持将其迁移为 WSL 主机"
+        "sshManaged": "{{distro}} 已在为“{{server}}”运行 Pelago 服务器，此电脑通过 SSH 访问该服务器。请先移除该服务器；暂不支持将其迁移为 WSL 主机"
       },
       "statusDetails": {
         "runningListUnavailable": "Windows 未报告该发行版是否正在运行",
-        "guestUnanswered": "发行版正在运行，但未响应 Orca 的检查",
-        "orcadUnanswered": "发行版中的 Orca 服务器未响应",
-        "restartGaveUp_other": "尝试 {{count}} 次后仍无法重启 {{distro}} 中的 Orca 服务器",
+        "guestUnanswered": "发行版正在运行，但未响应 Pelago 的检查",
+        "orcadUnanswered": "发行版中的 Pelago 服务器未响应",
+        "restartGaveUp_other": "尝试 {{count}} 次后仍无法重启 {{distro}} 中的 Pelago 服务器",
         "serviceUnconfirmed": "WSL 服务未确认该发行版是否正在运行",
-        "peerCheckFailed": "Orca 无法向 WSL 主机询问此电脑上的另一个 Orca 是否仍在使用该主机：{{detail}}",
-        "removalUnrecorded": "Orca 无法记录此次移除后仍在运行的内容：{{detail}}",
+        "peerCheckFailed": "Pelago 无法向 WSL 主机询问此电脑上的另一个 Pelago 是否仍在使用该主机：{{detail}}",
+        "removalUnrecorded": "Pelago 无法记录此次移除后仍在运行的内容：{{detail}}",
         "serverIdentityReset": "它运行的是已重置或重新安装的服务器，不是这台电脑配对过的那个。请重新添加此主机以与其配对",
         "runsAsOtherUser": "以 {{user}} 身份运行。如需使用 {{defaultUser}}，请移除此主机后重新添加",
-        "installLockWait_other": "正在等待此发行版中的另一个 Orca 安装完成。如果未完成，Orca 将在约 {{count}} 分钟后接管",
-        "installLockWaitGivesUp_other": "正在等待此发行版中的另一个 Orca 安装完成。如果未完成，Orca 将在约 {{count}} 分钟后停止等待",
-        "installLockWaitHolderGone": "此发行版中的另一个 Orca 安装已停止。Orca 将在几秒内接管"
+        "installLockWait_other": "正在等待此发行版中的另一个 Pelago 安装完成。如果未完成，Pelago 将在约 {{count}} 分钟后接管",
+        "installLockWaitGivesUp_other": "正在等待此发行版中的另一个 Pelago 安装完成。如果未完成，Pelago 将在约 {{count}} 分钟后停止等待",
+        "installLockWaitHolderGone": "此发行版中的另一个 Pelago 安装已停止。Pelago 将在几秒内接管"
       }
     },
     "agentSummary": {
@@ -25148,9 +25148,9 @@
       "openCodeDatabaseUnreadable": "无法读取 {{label}} 在 {{name}} 中的历史记录：{{detail}}",
       "openCodeWslDatabaseUnsupported": "目前尚无法从 Windows 搜索 WSL 内的 {{label}} 会话",
       "openCodeWriteAheadLogUnreadable": "无法读取 {{label}} 在 {{name}} 中的历史记录。此文件系统不支持以只读方式打开其预写日志。请正常退出 {{label}} 以将日志写入数据库",
-      "wslTranscriptFsSlow": "由于文件系统访问耗时过长，WSL 会话记录文件暂时不可用。请稍后重试；如果问题持续，请重启 Orca",
-      "wslTranscriptFsCapacity": "由于已有太多文件系统请求在排队，暂时无法查找 WSL 会话记录。请稍后重试；如果问题持续，请重启 Orca",
-      "wslTranscriptFsProcessFailed": "由于文件系统辅助进程失败（{{detail}}），WSL 会话记录文件暂时不可用。请稍后重试；如果问题持续，请重启 Orca",
+      "wslTranscriptFsSlow": "由于文件系统访问耗时过长，WSL 会话记录文件暂时不可用。请稍后重试；如果问题持续，请重启 Pelago",
+      "wslTranscriptFsCapacity": "由于已有太多文件系统请求在排队，暂时无法查找 WSL 会话记录。请稍后重试；如果问题持续，请重启 Pelago",
+      "wslTranscriptFsProcessFailed": "由于文件系统辅助进程失败（{{detail}}），WSL 会话记录文件暂时不可用。请稍后重试；如果问题持续，请重启 Pelago",
       "wslDistroNotRunning": "由于 WSL 发行版“{{distro}}”未运行，WSL 会话记录文件不可用。请在该发行版中打开终端以启动它",
       "wslDistroUnverifiable": "WSL 未回应“{{distro}}”是否正在运行，因此无法使用 WSL 会话记录文件。请稍后重试",
       "wslSessionsFromLastScan": "无法检查 WSL；其会话来自上次扫描",
@@ -25236,7 +25236,7 @@
   "accounts": {
     "wslAccountNotApplied": {
       "title": "未在 {{distro}} 中应用账户选择",
-      "description": "在 WSL 中的 Orca 更新之前，那里的代理将使用该发行版默认的 Claude 和 Codex 账户"
+      "description": "在 WSL 中的 Pelago 更新之前，那里的代理将使用该发行版默认的 Claude 和 Codex 账户"
     },
     "managedData": {
       "description": "在 Orca 主机的终端中运行此命令以添加账户，选择适用于该主机上新启动的代理，直接 SSH 连接和 Windows 托管的 WSL 使用各自的凭据",
@@ -26722,16 +26722,16 @@
     "remoteServerPairingErrors": {
       "invalidPairingCode": "配对码无效。需要 orca://pair?... URL 或原始配对数据",
       "selfPairingCode": "这是当前 Orca 的配对码。请改在另一台计算机上生成配对码",
-      "managedDeployment": "Orca 为你在 SSH 主机上运行此服务器；无法在此替换或移除其配对。要停用它，请运行 `orca environment stop --environment <name> --yes`，或前往设置 > SSH 主机上的 Orca；如果主机已不存在，请运行 `orca environment forget --environment <name> --yes`",
-      "wslHostDeployment": "Orca 会在 WSL 发行版中为你运行此服务器，无法在这里替换或移除它的配对。请在 Orca 中移除该 WSL 主机，或运行 `orca environment forget --environment <name> --yes` 在不联系其发行版的情况下移除它",
-      "sshAccessChangePending": "此服务器的 SSH 访问更改未完成。替换配对或移除此服务器之前，请在设置 > 远程 Orca 服务器 > 已配对服务器的 SSH 访问下重试或取消更改",
-      "sshAccessLinked": "替换配对或移除此服务器之前，请在设置 > 远程 Orca 服务器 > 已配对服务器的 SSH 访问下解除此服务器的 SSH 访问关联",
+      "managedDeployment": "Pelago 为你在 SSH 主机上运行此服务器；无法在此替换或移除其配对。要停用它，请运行 `orca environment stop --environment <name> --yes`，或前往设置 > SSH 主机上的 Pelago；如果主机已不存在，请运行 `orca environment forget --environment <name> --yes`",
+      "wslHostDeployment": "Pelago 会在 WSL 发行版中为你运行此服务器，无法在这里替换或移除它的配对。请在 Pelago 中移除该 WSL 主机，或运行 `orca environment forget --environment <name> --yes` 在不联系其发行版的情况下移除它",
+      "sshAccessChangePending": "此服务器的 SSH 访问更改未完成。替换配对或移除此服务器之前，请在设置 > 远程 Pelago 服务器 > 已配对服务器的 SSH 访问下重试或取消更改",
+      "sshAccessLinked": "替换配对或移除此服务器之前，请在设置 > 远程 Pelago 服务器 > 已配对服务器的 SSH 访问下解除此服务器的 SSH 访问关联",
       "alreadyPairedCloudWorkspace": "此服务器已作为“{{name}}”配对。它属于一个云工作区，该工作区恢复运行时会再次与其配对",
       "alreadyPairedCloudIdentity": "此服务器已作为“{{name}}”配对。云工作区的服务器复用了该服务器的身份，因此未保存",
-      "alreadyPairedWslHost": "此服务器已作为“{{name}}”配对。Orca 将其作为 WSL 主机管理，因此无法在此替换其配对",
-      "alreadyPairedManagedDeployment": "此服务器已作为“{{name}}”配对。Orca 为你在 SSH 主机上运行此服务器；无法在此替换或移除其配对。要停用它，请运行 `orca environment stop --environment <name> --yes`，或前往设置 > SSH 主机上的 Orca；如果主机已不存在，请运行 `orca environment forget --environment <name> --yes`",
-      "alreadyPairedSshAccessChangePending": "此服务器已作为“{{name}}”配对。此服务器的 SSH 访问更改未完成。替换配对或移除此服务器之前，请在设置 > 远程 Orca 服务器 > 已配对服务器的 SSH 访问下重试或取消更改",
-      "alreadyPairedSshAccessLinked": "此服务器已作为“{{name}}”配对。替换配对或移除此服务器之前，请在设置 > 远程 Orca 服务器 > 已配对服务器的 SSH 访问下解除此服务器的 SSH 访问关联",
+      "alreadyPairedWslHost": "此服务器已作为“{{name}}”配对。Pelago 将其作为 WSL 主机管理，因此无法在此替换其配对",
+      "alreadyPairedManagedDeployment": "此服务器已作为“{{name}}”配对。Pelago 为你在 SSH 主机上运行此服务器；无法在此替换或移除其配对。要停用它，请运行 `orca environment stop --environment <name> --yes`，或前往设置 > SSH 主机上的 Pelago；如果主机已不存在，请运行 `orca environment forget --environment <name> --yes`",
+      "alreadyPairedSshAccessChangePending": "此服务器已作为“{{name}}”配对。此服务器的 SSH 访问更改未完成。替换配对或移除此服务器之前，请在设置 > 远程 Pelago 服务器 > 已配对服务器的 SSH 访问下重试或取消更改",
+      "alreadyPairedSshAccessLinked": "此服务器已作为“{{name}}”配对。替换配对或移除此服务器之前，请在设置 > 远程 Pelago 服务器 > 已配对服务器的 SSH 访问下解除此服务器的 SSH 访问关联",
       "alreadyPairedAddAgain": "此服务器已作为“{{name}}”配对。要更新其连接，请在设置 > 远程 Orca 服务器下重新添加",
       "alreadyPairedUnreadable": "此服务器已作为“{{name}}”配对，但此版本的 Orca 无法读取其已保存的设置",
       "nameTaken": "名为“{{name}}”的服务器已存在",
@@ -26969,7 +26969,7 @@
       "moveOne": "移动 1 个项目",
       "moveMany": "移动 {{n}} 个项目",
       "heldByHost": "已在 {{distro}} 主机上",
-      "changed": "之前已移动，之后又被旧版 Orca 在此处更改。不会再次移动",
+      "changed": "之前已移动，之后又被旧版 Pelago 在此处更改。不会再次移动",
       "chatsStay": "现有聊天保留在此电脑上。此项目中的新聊天将在 WSL 主机上开始",
       "browserLoginsConflict": "浏览器登录状态不会迁移，因为主机的浏览器配置文件已在使用中。移动后，请在主机的浏览器标签页中重新登录",
       "browserLoginsNotCarried": "浏览器登录状态不会迁移到此主机。移动后，请在其浏览器标签页中重新登录",
@@ -26978,8 +26978,8 @@
     "cancel": "取消",
     "progress": {
       "bytes": "{{sent}} / {{total}}",
-      "tooLate": "已无法取消：主机正在切换。请保持 Orca 打开，直到切换完成",
-      "switching": "切换无法取消。请保持 Orca 打开，直到切换完成",
+      "tooLate": "已无法取消：主机正在切换。请保持 Pelago 打开，直到切换完成",
+      "switching": "切换无法取消。请保持 Pelago 打开，直到切换完成",
       "readOnly": "这些项目在移动期间为只读。切换开始前你都可以取消",
       "cancelUntilSwitch": "切换开始前你都可以取消",
       "closeKeepsGoing": "关闭此对话框不会停止移动；移动结束时它会重新打开",
@@ -26992,21 +26992,21 @@
       "waitingTitle": "正在等待 {{distro}} 主机",
       "earlierMoveTitle": "之前的一次移动先完成了",
       "refusedTitle": "项目未移动",
-      "reloadCheckpointRefused": "Orca 无法备份未保存的文件，因此窗口未重新加载。请关闭此对话框，保存或关闭这些文件，然后在保持显示的通知中点击“立即重新加载”",
+      "reloadCheckpointRefused": "Pelago 无法备份未保存的文件，因此窗口未重新加载。请关闭此对话框，保存或关闭这些文件，然后在保持显示的通知中点击“立即重新加载”",
       "reloadVetoed": "有内容阻止了窗口重新加载。请关闭此对话框，保存你的工作，然后在保持显示的通知中点击“立即重新加载”",
       "reloadFailed": "窗口未重新加载。请重试",
-      "moved": "重新加载此窗口，即可在 {{distro}} 主机下看到这些项目。Orca 会在重新加载前备份未保存的文件",
-      "automationsPendingOne": "主机上有一个自动化暂时处于关闭状态。Orca 会持续请求主机将其重新开启",
-      "automationsPendingMany": "主机上有 {{n}} 个自动化暂时处于关闭状态。Orca 会持续请求主机将其重新开启",
+      "moved": "重新加载此窗口，即可在 {{distro}} 主机下看到这些项目。Pelago 会在重新加载前备份未保存的文件",
+      "automationsPendingOne": "主机上有一个自动化暂时处于关闭状态。Pelago 会持续请求主机将其重新开启",
+      "automationsPendingMany": "主机上有 {{n}} 个自动化暂时处于关闭状态。Pelago 会持续请求主机将其重新开启",
       "undoHint": "改变主意了？重新加载后，侧边栏会将这些项目显示为“已移至 {{distro}} 主机”。在那里选择“重新在此电脑上使用”，即可将它们恢复到移动前的状态",
       "reset": "移动已停止，所有内容均已还原。这些项目会像之前一样在此电脑上工作；已暂停的终端会在你打开时重新启动",
       "resetReason": "停止原因：{{detail}}",
-      "waiting": "此次移动可能已到达 {{distro}} 主机，但主机没有响应。在主机响应之前，这些项目在此处保持只读。请在设置中连接该主机，然后再次打开此对话框并开始移动：Orca 会先完成或撤销这次移动",
+      "waiting": "此次移动可能已到达 {{distro}} 主机，但主机没有响应。在主机响应之前，这些项目在此处保持只读。请在设置中连接该主机，然后再次打开此对话框并开始移动：Pelago 会先完成或撤销这次移动",
       "reloading": "正在重新加载…",
       "reload": "立即重新加载",
       "close": "关闭",
       "review": "返回项目",
-      "browserLoginsHostUnknown": "浏览器登录状态未复制，因为 Orca 无法识别主机的浏览器配置文件。请在主机的浏览器标签页中重新登录",
+      "browserLoginsHostUnknown": "浏览器登录状态未复制，因为 Pelago 无法识别主机的浏览器配置文件。请在主机的浏览器标签页中重新登录",
       "browserLoginsConflict": "浏览器登录状态未复制，因为主机的浏览器配置文件已在使用中。请在主机的浏览器标签页中重新登录",
       "browserLoginsNotCopied": "浏览器登录状态未复制到主机。请在主机的浏览器标签页中重新登录",
       "droppedForMappedDrives": "以下项目未移动，因为其驱动器号已不再指向 {{distro}}：{{names}}。请检查该驱动器，然后重新移动它们"
@@ -27017,32 +27017,32 @@
       "move": "移动项目"
     },
     "unfinished": {
-      "one": "已移到 {{distro}} 主机的一个自动化仍处于关闭状态。Orca 会持续请求主机将其重新开启",
-      "many": "已移到 {{distro}} 主机的 {{n}} 个自动化仍处于关闭状态。Orca 会持续请求主机将其重新开启"
+      "one": "已移到 {{distro}} 主机的一个自动化仍处于关闭状态。Pelago 会持续请求主机将其重新开启",
+      "many": "已移到 {{distro}} 主机的 {{n}} 个自动化仍处于关闭状态。Pelago 会持续请求主机将其重新开启"
     },
     "refusal": {
-      "previewFailed": "Orca 无法检查这些项目。请重试",
-      "startFailed": "Orca 与此次移动失去了联系。请重新打开此对话框查看其进展",
+      "previewFailed": "Pelago 无法检查这些项目。请重试",
+      "startFailed": "Pelago 与此次移动失去了联系。请重新打开此对话框查看其进展",
       "unavailable": "此窗口无法将项目移到 WSL 主机",
       "alreadyRunning": "移到 {{distro}} 的操作已在进行中。请等待其完成，然后重试",
       "undoRunning": "有项目正在从 {{distro}} 移回。完成后请重试",
-      "alreadyInFlightPreview": "{{distro}} 的一次移动仍在收尾。开始此次移动时，Orca 会尽可能先完成或撤销那次移动",
+      "alreadyInFlightPreview": "{{distro}} 的一次移动仍在收尾。开始此次移动时，Pelago 会尽可能先完成或撤销那次移动",
       "alreadyInFlight": "{{distro}} 的一次移动仍在收尾，因此此次移动未开始。请保持 {{distro}} 主机连接，稍后重试",
       "nothingNew": "这些项目已在 {{distro}} 主机上",
       "destinationChanged": "之前来自 {{distro}} 的项目已移到另一个 WSL 主机。请连接该主机以移动更多项目",
       "hostUnavailable": "{{distro}} 主机未连接。请在设置中连接它，然后重试",
-      "hostUpdateRequired": "{{distro}} 主机运行的是旧版 Orca。请在设置中更新它，然后重试",
-      "hostLaunchUnproven": "{{distro}} 中的 Orca 服务器运行的是此版本的 Orca，但无法接收这些项目，因此更新也无济于事。它可能是在 WSL 主机之外启动的，例如由 SSH 主机启动。请在设置中移除 {{distro}} 主机，然后重新添加",
-      "hostNotWslLaunched": "{{distro}} 中的 Orca 服务器不是作为 WSL 主机启动的（通常是此发行版的 SSH 主机启动了它），因此无法接收这些项目。更新也无济于事。请在设置中对 {{distro}} 主机选择“作为 WSL 主机重启”，然后重试",
+      "hostUpdateRequired": "{{distro}} 主机运行的是旧版 Pelago。请在设置中更新它，然后重试",
+      "hostLaunchUnproven": "{{distro}} 中的 Pelago 服务器运行的是此版本的 Pelago，但无法接收这些项目，因此更新也无济于事。它可能是在 WSL 主机之外启动的，例如由 SSH 主机启动。请在设置中移除 {{distro}} 主机，然后重新添加",
+      "hostNotWslLaunched": "{{distro}} 中的 Pelago 服务器不是作为 WSL 主机启动的（通常是此发行版的 SSH 主机启动了它），因此无法接收这些项目。更新也无济于事。请在设置中对 {{distro}} 主机选择“作为 WSL 主机重启”，然后重试",
       "terminalsBlocked": "这些项目中的部分终端、智能体或自动化正忙。未移动任何内容",
       "exportIncomplete": "这些项目中的部分已保存状态暂时无法移动，因此未移动任何内容：",
       "exportIncompletePreview": "这些项目中的部分已保存状态暂时无法移动：",
       "tooLarge": "这些项目的已保存状态过多，无法一次移动。请每次少移动一些项目",
-      "pauseFailed": "Orca 无法暂停这些项目中的终端，因此未移动任何内容。已暂停的终端会在你打开时重新启动。请重试",
+      "pauseFailed": "Pelago 无法暂停这些项目中的终端，因此未移动任何内容。已暂停的终端会在你打开时重新启动。请重试",
       "scopeChanged": "移动准备期间有项目发生了更改，因此未移动任何内容。请检查项目后重试",
       "cancelled": "移动已取消。未移动任何内容",
-      "finishedEarlierMove": "Orca 先完成了之前一次移到 {{distro}} 的操作。请重新加载窗口，然后重新开始此次移动",
-      "mappedDriveUnverifiable": "Orca 无法检查部分项目所在的驱动器号。请确保该驱动器已连接，然后重试",
+      "finishedEarlierMove": "Pelago 先完成了之前一次移到 {{distro}} 的操作。请重新加载窗口，然后重新开始此次移动",
+      "mappedDriveUnverifiable": "Pelago 无法检查部分项目所在的驱动器号。请确保该驱动器已连接，然后重试",
       "nothingMovable": "这些项目暂时都无法移到 {{distro}} 主机。每个项目都会说明原因"
     },
     "step": {
@@ -27060,8 +27060,8 @@
       "processRunningMany": "有 {{n}} 个终端正在运行程序",
       "agentNotResumableOne": "有一个智能体在移动后无法恢复",
       "agentNotResumableMany": "有 {{n}} 个智能体在移动后无法恢复",
-      "unverifiableOne": "Orca 目前无法检查一个终端",
-      "unverifiableMany": "Orca 目前无法检查 {{n}} 个终端",
+      "unverifiableOne": "Pelago 目前无法检查一个终端",
+      "unverifiableMany": "Pelago 目前无法检查 {{n}} 个终端",
       "automationRunningOne": "有一个自动化运行正在进行",
       "automationRunningMany": "有 {{n}} 个自动化运行正在进行",
       "dispatchRunningOne": "有一个智能体任务正在进行",
@@ -27073,7 +27073,7 @@
       "agentWorking": "等待它完成，或在其终端中停止它，然后重新检查",
       "processRunning": "停止该程序（例如开发服务器或编辑器），然后重新检查",
       "agentNotResumable": "在其终端中退出该智能体，然后重新检查",
-      "unverifiable": "请稍候，然后重新检查。Orca 不会为了移动而停止任何内容",
+      "unverifiable": "请稍候，然后重新检查。Pelago 不会为了移动而停止任何内容",
       "wait": "等待其完成，然后重新检查",
       "scrollbackTooLarge": "清除这些终端中的输出，然后重新检查"
     },
@@ -27084,8 +27084,8 @@
       "other": "它无法移动",
       "windowsGitWorktrees": "Git for Windows 记录了其部分工作树（包括之后已删除的），而 WSL 主机上的 Git 无法使用这些记录。请移除这些工作树，或在 WSL 中运行 git worktree repair，然后再移动它",
       "windowsGitDir": "其 Git 文件夹通过 Windows 路径链接（由 Git for Windows 设置的工作树或独立 Git 文件夹），WSL 主机上的 Git 无法解析该路径",
-      "gitUnreadable": "Orca 未能及时读取其 Git 详细信息以进行检查，因此它会保留在此电脑上。请稍后重新检查",
-      "mappedDriveUnverifiable": "Orca 刚才无法检查其驱动器号指向的位置。请确保该驱动器已连接，然后重新检查"
+      "gitUnreadable": "Pelago 未能及时读取其 Git 详细信息以进行检查，因此它会保留在此电脑上。请稍后重新检查",
+      "mappedDriveUnverifiable": "Pelago 刚才无法检查其驱动器号指向的位置。请确保该驱动器已连接，然后重新检查"
     },
     "reloadToast": {
       "title": "重新加载以完成移动"
@@ -27098,7 +27098,7 @@
       "deferred": "正在完成到 {{distro}} 主机的移动：部分终端仍在忙碌",
       "stuck": "之前一次到 {{distro}} 主机的移动尚未完全结束",
       "declined": "移动已暂停，因为你已将这些项目恢复到此电脑",
-      "stateLost": "Orca 丢失了你之前为 {{distro}} 做的选择，因此不会自动移动这些项目",
+      "stateLost": "Pelago 丢失了你之前为 {{distro}} 做的选择，因此不会自动移动这些项目",
       "doneToast": "项目已移到 {{distro}} 主机",
       "terminalGone": "该终端已不在此窗口中打开。请重新检查以刷新",
       "blocker": "{{title}}。{{hint}}",
@@ -27109,7 +27109,7 @@
         "hostUpdate": "需要先更新主机",
         "attemptsExhausted": "多次尝试后仍未完成"
       },
-      "finishPending": "之前一次到 {{distro}} 主机的移动已在主机上完成。Orca 会在重启时在此处完成它，也可以点击“重新检查”立即完成"
+      "finishPending": "之前一次到 {{distro}} 主机的移动已在主机上完成。Pelago 会在重启时在此处完成它，也可以点击“重新检查”立即完成"
     }
   },
   "automations": {
@@ -27118,8 +27118,8 @@
       "noDispatchHost": "没有可用于启动自动化的 Orca 窗口",
       "unevaluableSchedule": "Orca 无法评估此自动化，已跳过此次执行",
       "noRunnableHost": "此自动化没有可运行的主机",
-      "wslMoveInProgress": "此自动化的项目正在移到其 WSL 主机，因此 Orca 跳过了此次运行。移动完成后将恢复运行",
-      "wslMoveOwnedByHost": "此自动化的项目现在在其 WSL 主机上运行，自动化本身也由该主机运行。Orca 不再运行此本地副本",
+      "wslMoveInProgress": "此自动化的项目正在移到其 WSL 主机，因此 Pelago 跳过了此次运行。移动完成后将恢复运行",
+      "wslMoveOwnedByHost": "此自动化的项目现在在其 WSL 主机上运行，自动化本身也由该主机运行。Pelago 不再运行此本地副本",
       "managedHostServer": "需要迁移到 {{host}}",
       "missedGraceWindow": "Orca 再次检查时，此次运行的补跑宽限期已过",
       "targetMissing": "自动化主机已不在注册列表中，因此此自动化已无处运行",
@@ -27617,15 +27617,15 @@
     }
   },
   "wslDistroHold": {
-    "terminalStopped": "WSL 发行版 {{distro}} 已停止，因此 Orca 没有启动此终端。请启动该发行版后重试",
-    "terminalUnverifiable": "Orca 无法确认 WSL 发行版 {{distro}} 是否正在运行，因此没有启动此终端。请启动该发行版后重试"
+    "terminalStopped": "WSL 发行版 {{distro}} 已停止，因此 Pelago 没有启动此终端。请启动该发行版后重试",
+    "terminalUnverifiable": "Pelago 无法确认 WSL 发行版 {{distro}} 是否正在运行，因此没有启动此终端。请启动该发行版后重试"
   },
   "remoteHostBrowserControl": {
     "title": "{{host}} 正在控制一个浏览器标签页",
     "description": "此 SSH 主机上的智能体可以打开并使用其工作区中的 Pelago 浏览器标签页。它控制的标签页会显示其名称。你可以在「设置 → SSH 远程主机」中更改此项",
     "stop": "停止",
     "disallow": "不允许",
-    "stopped": "在 Orca 重启之前，{{host}} 将不再控制浏览器标签页",
+    "stopped": "在 Pelago 重启之前，{{host}} 将不再控制浏览器标签页",
     "disallowed": "{{host}} 已无法控制浏览器标签页。可在「设置 → SSH 远程主机」中重新开启",
     "failed": "无法停止 {{host}}。请在「设置 → SSH 远程主机」中关闭其浏览器控制"
   },
@@ -28623,7 +28623,7 @@
       "wslSetup": {
         "waiting": "正在等待 {{distro}}…",
         "starting": "正在启动 {{distro}}",
-        "installing": "正在 ~/.orca-remote 中安装 Orca 服务器",
+        "installing": "正在 ~/.orca-remote 中安装 Pelago 服务器",
         "connecting": "正在连接",
         "findingAgents": "正在 {{distro}} 中查找智能体",
         "installingHint": "首次设置还会下载 Linux 版 Node 运行时",
@@ -28634,7 +28634,7 @@
         "title": "正在将 {{distro}} 设置为主机",
         "subtitle": "首次大约需要一分钟。你的 Windows 文件和其他发行版不会受到影响",
         "cancel": "取消",
-        "failedGeneric": "Orca 服务器未能在发行版中启动。请查看详情了解原因"
+        "failedGeneric": "Pelago 服务器未能在发行版中启动。请查看详情了解原因"
       },
       "wslNoAgent": {
         "field": "{{distro}} 中没有智能体",
@@ -31310,12 +31310,12 @@
   },
   "wslDriveProject": {
     "label": "Git",
-    "converted": "Orca 会在 Windows 上为此项目运行 Git，终端和智能体仍在 {{distro}} 中运行",
-    "checkFailed": "Orca 无法检查此项目",
-    "convertFailed": "Orca 无法切换 Git",
+    "converted": "Pelago 会在 Windows 上为此项目运行 Git，终端和智能体仍在 {{distro}} 中运行",
+    "checkFailed": "Pelago 无法检查此项目",
+    "convertFailed": "Pelago 无法切换 Git",
     "description": "此项目位于 Windows 驱动器上，WSL 中的 Git 在这里速度很慢，还会漏掉在 Windows 中所做的更改，请改用 Git for Windows；终端和智能体仍留在 {{distro}} 中",
     "useWindowsGit": "使用 Git for Windows",
-    "review": "此项目在 Orca 中的一切都保持不变：其标签页、终端、聊天和工作区都维持原样，正在运行的终端也会继续运行",
+    "review": "此项目在 Pelago 中的一切都保持不变：其标签页、终端、聊天和工作区都维持原样，正在运行的终端也会继续运行",
     "lineEndings": "同时为此仓库设置 core.autocrlf，使 WSL 终端中的 git 不再把每个文件都显示为已更改",
     "cancel": "取消",
     "confirm": "使用 Git for Windows",
@@ -31330,24 +31330,24 @@
   },
   "wslDriveUnc": {
     "label": "位置",
-    "description": "Orca 目前通过 WSL 打开此项目，请改为在 {{drivePath}} 打开：Git 将在 Windows 上运行，在这里会快得多，终端和智能体仍留在 {{distro}} 中",
+    "description": "Pelago 目前通过 WSL 打开此项目，请改为在 {{drivePath}} 打开：Git 将在 Windows 上运行，在这里会快得多，终端和智能体仍留在 {{distro}} 中",
     "convert": "在 {{drivePath}} 打开",
-    "review": "Orca 会暂停此项目的终端并重新启动，然后在 {{drivePath}} 重新打开此项目，标签页、终端及其历史记录、聊天和设置都会随之迁移，已暂停的终端会从中断处继续运行",
+    "review": "Pelago 会暂停此项目的终端并重新启动，然后在 {{drivePath}} 重新打开此项目，标签页、终端及其历史记录、聊天和设置都会随之迁移，已暂停的终端会从中断处继续运行",
     "cancel": "取消",
     "confirm": "重新启动并转换",
-    "failed": "Orca 无法转换此项目",
-    "restarting": "正在重新启动 Orca 以转换此项目…",
+    "failed": "Pelago 无法转换此项目",
+    "restarting": "正在重新启动 Pelago 以转换此项目…",
     "terminalsBusy": "此项目中的部分终端正忙，请等待其完成或将其关闭，然后重试",
-    "pauseFailed": "Orca 无法暂停此项目的终端，因此未做任何更改",
+    "pauseFailed": "Pelago 无法暂停此项目的终端，因此未做任何更改",
     "blocker": {
-      "pending": "Orca 已在转换一个项目，该转换将在 Orca 重新启动时完成",
-      "state": "Orca 发现此项目有无法安全转换的已保存状态，因此未做任何更改",
-      "duplicate": "{{drivePath}} 已是 Orca 中的项目",
+      "pending": "Pelago 已在转换一个项目，该转换将在 Pelago 重新启动时完成",
+      "state": "Pelago 发现此项目有无法安全转换的已保存状态，因此未做任何更改",
+      "duplicate": "{{drivePath}} 已是 Pelago 中的项目",
       "mixed": "此项目的部分文件夹位于 WSL 内，而不在 Windows 驱动器上",
-      "overlap": "此项目与一个 Orca 无法转换的项目共用文件夹，转换会导致它们被拆分",
+      "overlap": "此项目与一个 Pelago 无法转换的项目共用文件夹，转换会导致它们被拆分",
       "notDriveMount": "在此发行版中，该文件夹并不是 {{drivePath}}：它不是从该 Windows 驱动器挂载的",
       "notConvertible": "此项目不在此计算机的 Windows 驱动器上",
-      "differingState": "Orca 在此文件夹的 WSL 路径和 {{drivePath}} 下分别保存了不同的详细信息，因此未做任何更改",
+      "differingState": "Pelago 在此文件夹的 WSL 路径和 {{drivePath}} 下分别保存了不同的详细信息，因此未做任何更改",
       "projectSplit": "此项目还包含一个不参与转换的仓库，因此未做任何更改"
     }
   },

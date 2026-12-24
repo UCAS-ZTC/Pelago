@@ -191,7 +191,8 @@ export function useMonacoEditorMount(params: MonacoEditorMountParams): OnMount {
         fileIdRef,
         viewStateKey,
         scrollThrottleTimerRef,
-        setEditorCursorLine: passiveMirror ? ignoreCursorLine : setEditorCursorLine
+        setEditorCursorLine: passiveMirror ? ignoreCursorLine : setEditorCursorLine,
+        trackCursorColumnAndIndent: !passiveMirror
       })
 
       const gutterMouseDownSub = editorInstance.onMouseDown((e) => {

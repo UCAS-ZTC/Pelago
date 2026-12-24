@@ -180,10 +180,13 @@ export function classifyBrowserDirectToolPolicy(
     }
   }
   const isMutating = isPelagoControlledBrowserMutatingTool(toolName)
-  if (ctx.interactionMode === 'plan' && isMutating) {
+  if ((ctx.interactionMode === 'plan' || ctx.interactionMode === 'ask') && isMutating) {
     return {
       decision: 'deny',
-      reason: `Tool "${toolName}" is disabled in Plan mode (read-only planning).`
+      reason:
+        ctx.interactionMode === 'ask'
+          ? `Read-only Ask mode: Tool "${toolName}" is disabled.`
+          : `Tool "${toolName}" is disabled in Plan mode (read-only planning).`
     }
   }
   if (!isMutating || ctx.isBotSession === true || ctx.isStructuredWorkerSession === true || ctx.permissionMode === 'full-access') {
