@@ -24,7 +24,9 @@ import {
 import {
   claimSessionModeNoticeOnce,
   isContextWindowOverflowError,
-  isModelToolsKnownUnsupported
+  isModelToolsKnownUnsupported,
+  isUnsupportedToolsError,
+  rememberModelToolsUnsupported
 } from './pelago-direct-error-recovery'
 import { addDirectIrUsage } from './pelago-direct-journal-input'
 import { resolveDirectLoopPolicySelection } from './pelago-direct-model-policy'
@@ -225,6 +227,8 @@ export async function runPelagoDirectTurnLoop(
     params.agent
   )
   let emittedLiveCompaction = false
+  let activeWindowTokens = contextProfile.contextWindowTokens
+  let sseOverflowRetries = 0
   for (let iteration = 1; iteration <= maxIterations; iteration += 1) {
     if (params.signal.aborted) {
       return interrupted(iteration - 1)
@@ -256,7 +260,7 @@ export async function runPelagoDirectTurnLoop(
     const iterTools = getActiveTools(toolsDisabled)
     const iterSystem = buildSystemForState(toolsDisabled)
     const iterBudget = computeDirectContextBudget({
-      contextWindowTokens: contextProfile.contextWindowTokens,
+      contextWindowTokens: activeWindowTokens,
       systemPrompts: iterSystem,
       tools: iterTools
     })
@@ -318,6 +322,7 @@ export async function runPelagoDirectTurnLoop(
       messages,
       pinnedCurrentTurnIndex,
       toolsDisabled,
+      contextWindowTokens: activeWindowTokens,
       liveTurnTokenBudget: iterBudget.liveTurnTokenBudget,
       digestMaxBytes: iterBudget.digestMaxBytes,
       secrets,
@@ -333,6 +338,9 @@ export async function runPelagoDirectTurnLoop(
     }
     toolsDisabled = opened.toolsDisabled
     pinnedCurrentTurnIndex = opened.pinnedCurrentTurnIndex
+    if (opened.narrowedWindowTokens && opened.narrowedWindowTokens < activeWindowTokens) {
+      activeWindowTokens = opened.narrowedWindowTokens
+    }
     const stream = opened.stream
 
     executedModel = `${stream.providerId}/${stream.modelId}`
@@ -370,23 +378,43 @@ export async function runPelagoDirectTurnLoop(
       return interrupted(iteration)
     }
     if (iterOut.streamError) {
-      const sseOverflow = isContextWindowOverflowError({
+      const sseErr = {
         message: `${iterOut.streamErrorCode ?? ''} ${iterOut.streamError}`.trim()
-      })
-      if (sseOverflow) {
-        const nothingStreamed =
-          !iterOut.text && !iterOut.thinking && iterOut.toolCalls.length === 0
-        if (nothingStreamed && iteration < maxIterations) {
+      }
+      const nothingStreamed =
+        !iterOut.text && !iterOut.thinking && iterOut.toolCalls.length === 0
+      if (
+        !toolsDisabled &&
+        getActiveTools(false).length > 0 &&
+        nothingStreamed &&
+        iteration < maxIterations &&
+        isUnsupportedToolsError(sseErr)
+      ) {
+        toolsDisabled = true
+        rememberModelToolsUnsupported(activeSelection.providerId, activeSelection.modelId)
+        params.emitNotice?.(
+          `Model "${activeSelection.modelId}" does not support native tool calling. Automatically switched to plain-chat mode; select a tool-capable model in Model Routing Center when you need file, web, or collaboration tools.`
+        )
+        continue
+      }
+      if (isContextWindowOverflowError(sseErr)) {
+        if (nothingStreamed && sseOverflowRetries < 2 && iteration < maxIterations) {
+          sseOverflowRetries += 1
           const step = applyEmergencyOverflowCompaction({
             messages,
             pinnedCurrentTurnIndex,
             liveTurnTokenBudget: iterBudget.liveTurnTokenBudget,
             digestMaxBytes: iterBudget.digestMaxBytes,
-            retryIndex: 1,
+            retryIndex: sseOverflowRetries,
             emitNotice: params.emitNotice
           })
           pinnedCurrentTurnIndex = step.pinnedCurrentTurnIndex
           if (step.progressed) {
+            activeWindowTokens = Math.max(
+              2_048,
+              Math.floor(activeWindowTokens * (sseOverflowRetries <= 1 ? 0.7 : 0.5))
+            )
+            params.onEffectiveWindowNarrowed?.(activeWindowTokens)
             continue
           }
         }

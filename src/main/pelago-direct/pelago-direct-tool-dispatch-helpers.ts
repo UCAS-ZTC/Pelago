@@ -38,6 +38,8 @@ export type DirectToolDispatchContext = DirectReadSandboxOptions &
     hasBoundPersona?: boolean
     isStructuredWorkerSession?: boolean
     actsForOwner?: boolean
+    allowAutonomousA2a?: boolean
+    emitApprovalWaitNotice?: (message: string) => void
     pelagoDirectCollab?: PelagoDirectCollabServices
     worktreeId?: string | null
     spawnToken?: string

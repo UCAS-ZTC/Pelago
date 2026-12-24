@@ -31,7 +31,10 @@ import {
   type PelagoPipelineComposerDraft
 } from './pelago-pipeline-run-focus'
 import { usePelagoPipelinesData, type PelagoPipelinesRpcTarget } from './pelago-pipelines-client'
-import { usePelagoPipelineActions } from './use-pelago-pipeline-actions'
+import {
+  usePelagoPipelineActions,
+  usePelagoPipelineWorkspaceOptions
+} from './use-pelago-pipeline-actions'
 
 const WIDE_SPLIT_PX = 896
 
@@ -180,14 +183,21 @@ function PelagoPipelinesWorkspace({
     onRefresh: () => void refresh()
   })
 
+  const { options: liveWorkspaceOptions } = usePelagoPipelineWorkspaceOptions(hostId)
   const handleTriggerRun = (pipe: PelagoPipelineDefinition, initialWorktreeId?: string | null) => {
     const resolvedWorktreeId =
       initialWorktreeId !== undefined
         ? initialWorktreeId
         : (pipe.defaultWorktreeId ?? pipe.schedule?.worktreeId ?? null)
+    const isResolvedWorkspaceLive =
+      Boolean(resolvedWorktreeId) &&
+      liveWorkspaceOptions.some((w) => w.id === resolvedWorktreeId)
     const vars = extractPipelineInputVariables(pipe.rootNode, pipe.defaultState)
-    if (vars.length > 0 || (pipe.requiresWorkspace && !resolvedWorktreeId)) {
-      setRunInputRequest({ pipeline: pipe, initialWorktreeId: resolvedWorktreeId })
+    if (vars.length > 0 || (pipe.requiresWorkspace && !isResolvedWorkspaceLive)) {
+      setRunInputRequest({
+        pipeline: pipe,
+        initialWorktreeId: isResolvedWorkspaceLive ? resolvedWorktreeId : null
+      })
       return
     }
     void handleRunPipeline(pipe, {}, resolvedWorktreeId)

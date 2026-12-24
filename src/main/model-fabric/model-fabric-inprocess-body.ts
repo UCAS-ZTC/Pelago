@@ -89,6 +89,7 @@ export type OpenedInProcessResponse = {
   sigKey: string
   controller: AbortController
   release: () => void
+  ollamaNative?: boolean
 }
 
 export function parseJsonObjectResponse(

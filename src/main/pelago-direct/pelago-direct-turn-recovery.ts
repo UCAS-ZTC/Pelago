@@ -40,6 +40,7 @@ export type StreamWithRecoveryOutcome =
       stream: ModelFabricInProcessStreamResult
       toolsDisabled: boolean
       pinnedCurrentTurnIndex: number
+      narrowedWindowTokens?: number
     }
   | { kind: 'interrupted' }
   | { kind: 'failed'; errorMessage: string; failure?: AgentSessionFailureFact }
@@ -49,7 +50,7 @@ export function shrinkOversizedMessagesToBudget(
   messages: ModelFabricIrMessage[],
   targetTotalTokens: number
 ): boolean {
-  const shrinkable: Array<{ msg: ModelFabricIrMessage; idx: number; bytes: number }> = []
+  const shrinkable: { msg: ModelFabricIrMessage; idx: number; bytes: number }[] = []
   for (const msg of messages) {
     for (let i = 0; i < msg.parts.length; i += 1) {
       const part = msg.parts[i]!
@@ -155,6 +156,7 @@ export async function streamDirectWithRecovery(args: {
   messages: ModelFabricIrMessage[]
   pinnedCurrentTurnIndex: number
   toolsDisabled: boolean
+  contextWindowTokens: number
   liveTurnTokenBudget: number
   digestMaxBytes: number
   secrets: readonly string[]
@@ -166,6 +168,7 @@ export async function streamDirectWithRecovery(args: {
   let pinnedIdx = args.pinnedCurrentTurnIndex
   let overflowRetries = 0
   let strippedImages = false
+  let narrowedWindowTokens: number | undefined
 
   for (let attempt = 0; attempt <= MAX_RECOVERY_ATTEMPTS; attempt += 1) {
     try {
@@ -173,7 +176,13 @@ export async function streamDirectWithRecovery(args: {
         args.streamMeta,
         args.buildIr(toolsDisabled)
       )
-      return { kind: 'ok', stream, toolsDisabled, pinnedCurrentTurnIndex: pinnedIdx }
+      return {
+        kind: 'ok',
+        stream,
+        toolsDisabled,
+        pinnedCurrentTurnIndex: pinnedIdx,
+        ...(narrowedWindowTokens ? { narrowedWindowTokens } : {})
+      }
     } catch (error) {
       if (args.params.signal.aborted) {
         return { kind: 'interrupted' }
@@ -200,6 +209,13 @@ export async function streamDirectWithRecovery(args: {
           })
           pinnedIdx = step.pinnedCurrentTurnIndex
           if (step.progressed) {
+            const nextCap = Math.max(
+              2_048,
+              Math.floor(args.contextWindowTokens * (overflowRetries <= 1 ? 0.7 : 0.5))
+            )
+            narrowedWindowTokens =
+              narrowedWindowTokens !== undefined ? Math.min(narrowedWindowTokens, nextCap) : nextCap
+            args.params.onEffectiveWindowNarrowed?.(narrowedWindowTokens)
             continue
           }
         }

@@ -119,7 +119,14 @@ export function buildGateSpecSchema() {
       kind: z.literal('shell'),
       command: z.string().trim().min(1).max(2_000),
       commandMode: z.enum(['literal', 'auto_test']).optional(),
-      commandOverrideInputKey: z.string().trim().min(1).max(64).optional(),
+      commandOverrideInputKey: z
+        .string()
+        .trim()
+        .min(1)
+        .max(64)
+        .regex(/^[A-Za-z0-9_-]{1,64}$/, 'Override input key must contain only letters, digits, _ or -.')
+        .refine(isSafeNodeId, 'Unsafe override input key.')
+        .optional(),
       cwd: z.string().max(500).optional(),
       timeoutMs: z.number().int().min(500).max(120_000).optional(),
       expectedExitCode: z.number().int().min(0).max(255).optional(),

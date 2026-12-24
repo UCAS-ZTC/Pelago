@@ -163,6 +163,13 @@ export async function executeGateStepNode(
     throw new PipelinePauseSignal('gate_escalated', stepExecId, scrub(node.title), safeReason)
   }
   if (node.onFail === 'loop_continue' && inLoop) {
+    if (
+      gateResult.reasonCode === 'shell_no_test_command' ||
+      gateResult.reasonCode === 'shell_override_forbidden' ||
+      gateResult.reasonCode === 'shell_invalid_override'
+    ) {
+      throw new Error(`Gate "${node.title}" failed: ${safeReason}`)
+    }
     const customFeedback = node.feedbackTemplate
       ? scrub(renderSafeJsonTemplate(node.feedbackTemplate, evalRoot, finishedAt))
       : ''

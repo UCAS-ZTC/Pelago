@@ -52,16 +52,20 @@ export type SpillFilePointer = {
 
 export type ConvergenceDigestMode = 'synthesis' | 'clarification'
 
-export function computePerSiblingSynthesisBudget(completedCount: number): number {
+export function computePerSiblingSynthesisBudget(
+  completedCount: number,
+  contextMaxChars = BOT_GROUP_CONTEXT_MAX
+): number {
+  const effectiveMax = Math.max(4_000, contextMaxChars)
+  const reserve = Math.min(SYNTHESIS_DIGEST_RESERVE_CHARS, Math.floor(effectiveMax * 0.35))
+  const singleCap = Math.min(MAX_SINGLE_SIBLING_SYNTHESIS_CHARS, Math.max(1_000, effectiveMax - reserve))
   if (completedCount <= 0) {
-    return MAX_SINGLE_SIBLING_SYNTHESIS_CHARS
+    return singleCap
   }
+  const minFloor = effectiveMax < 12_000 ? 600 : MIN_SINGLE_SIBLING_SYNTHESIS_CHARS
   return Math.max(
-    MIN_SINGLE_SIBLING_SYNTHESIS_CHARS,
-    Math.min(
-      MAX_SINGLE_SIBLING_SYNTHESIS_CHARS,
-      Math.floor((BOT_GROUP_CONTEXT_MAX - SYNTHESIS_DIGEST_RESERVE_CHARS) / completedCount)
-    )
+    minFloor,
+    Math.min(singleCap, Math.floor((effectiveMax - reserve) / completedCount))
   )
 }
 
@@ -75,6 +79,8 @@ export function buildPinnedConvergenceContext(input: {
   includeLocalPaths: boolean
   clarificationRound?: number
   clarificationLimitReached?: boolean
+  targetContextWindowTokens?: number
+  targetSupportsTools?: boolean
 }): string {
   const {
     mode,
@@ -85,8 +91,17 @@ export function buildPinnedConvergenceContext(input: {
     recentFiles,
     includeLocalPaths,
     clarificationRound,
-    clarificationLimitReached
+    clarificationLimitReached,
+    targetContextWindowTokens,
+    targetSupportsTools
   } = input
+  const effectiveContextMax =
+    targetContextWindowTokens && targetContextWindowTokens <= 16_384
+      ? Math.min(BOT_GROUP_CONTEXT_MAX, Math.max(5_000, Math.floor(targetContextWindowTokens * 1.1)))
+      : targetContextWindowTokens && targetContextWindowTokens <= 32_768
+        ? Math.min(BOT_GROUP_CONTEXT_MAX, 16_000)
+        : BOT_GROUP_CONTEXT_MAX
+  const canUseReadFile = targetSupportsTools !== false
 
   let existingLines: unknown[] = []
   try {
@@ -102,20 +117,20 @@ export function buildPinnedConvergenceContext(input: {
     const text = siblingReplies.get(status.operationId)?.trim()
     return text ? [{ status, text }] : []
   })
-  const perSiblingBudget = computePerSiblingSynthesisBudget(rawCompleted.length)
+  const perSiblingBudget = computePerSiblingSynthesisBudget(rawCompleted.length, effectiveContextMax)
 
   const pinnedReplies: { author: { kind: 'bot'; id: string; name: string }; text: string }[] = []
   const pinnedRawTexts = new Set<string>()
   for (const { status, text } of rawCompleted) {
     pinnedRawTexts.add(`${status.botId}\u0000${text}`)
     const spill = spillPointers.get(status.operationId)
-    const spillNote = formatSpillNote(spill, includeLocalPaths)
+    const spillNote = formatSpillNote(spill, includeLocalPaths, false, canUseReadFile)
     let budgeted: string
     if (text.length > perSiblingBudget) {
       const fullMarker = spillNote
         ? `\n… [middle omitted for synthesis budget; ${spillNote}] …\n`
         : '\n… [middle omitted for synthesis budget] …\n'
-      const relOnlyNote = formatSpillNote(spill, includeLocalPaths, true)
+      const relOnlyNote = formatSpillNote(spill, includeLocalPaths, true, canUseReadFile)
       const marker =
         perSiblingBudget - fullMarker.length >= 200
           ? fullMarker
@@ -237,29 +252,37 @@ export function buildPinnedConvergenceContext(input: {
     author: { kind: 'bot' as const, id: 'war-room-convergence', name: 'War Room Convergence' },
     text
   })
+  const effectiveReserve = Math.min(
+    SYNTHESIS_DIGEST_RESERVE_CHARS,
+    Math.floor(effectiveContextMax * 0.35)
+  )
   while (
     summaryText.length > 240 &&
-    JSON.stringify([digestEntry(summaryText)]).length > SYNTHESIS_DIGEST_RESERVE_CHARS
+    JSON.stringify([digestEntry(summaryText)]).length > effectiveReserve
   ) {
     summaryText = `${summaryText.slice(0, Math.floor(summaryText.length / 2))}…`
   }
 
   const pinned = [...pinnedReplies, digestEntry(summaryText)]
-  return fitBotGroupContext([...dedupedExisting, ...pinned], pinned.length)
+  return fitBotGroupContext([...dedupedExisting, ...pinned], pinned.length, effectiveContextMax)
 }
 
 function formatSpillNote(
   spill: SpillFilePointer | undefined,
   includeLocalPaths: boolean,
-  relOnly = false
+  relOnly = false,
+  canUseReadFile = true
 ): string | null {
   if (!spill || !includeLocalPaths) {
     return null
   }
   const rel = JSON.stringify(sanitizeFilePathForPrompt(spill.relativePath, 180))
+  const readHint = canUseReadFile ? '; use read_file if needed' : ''
   if (!relOnly && spill.fullPath) {
     const abs = JSON.stringify(sanitizeFilePathForPrompt(spill.fullPath, 260))
-    return `full lossless transcript saved at ${rel} (path=${abs}; use read_file if needed)`
+    return `full lossless transcript saved at ${rel} (path=${abs}${readHint})`
   }
-  return `full lossless transcript saved at ${rel} (use read_file if needed)`
+  return canUseReadFile
+    ? `full lossless transcript saved at ${rel} (use read_file if needed)`
+    : `full lossless transcript saved at ${rel}`
 }

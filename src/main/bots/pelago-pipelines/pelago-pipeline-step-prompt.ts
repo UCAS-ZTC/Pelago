@@ -166,14 +166,23 @@ function extractBalancedJsonObject(rawText: string): Record<string, unknown> | n
   return null
 }
 
-export function parseJsonOrTextOutput(rawText: string): Record<string, unknown> {
+export function parseJsonOrTextOutput(
+  rawText: string,
+  outputMode?: 'text' | 'json' | 'verified_artifact'
+): Record<string, unknown> {
   const toResult = (obj: Record<string, unknown>, fallbackText: string): Record<string, unknown> => ({
     ...obj,
-    summary: typeof obj.summary === 'string' ? obj.summary : fallbackText.slice(0, 2_000)
+    summary:
+      typeof obj.summary === 'string' && obj.summary.trim()
+        ? obj.summary
+        : fallbackText.slice(0, 4_000)
   })
   const fenced = extractZtcStructuredResult(rawText)
   if (fenced && !hasForbiddenJsonKey(fenced)) {
     return toResult(fenced, rawText)
+  }
+  if (outputMode === 'text') {
+    return { summary: rawText.slice(0, 12_000), text: rawText.slice(0, 16_000) }
   }
   const mdFence = extractMarkdownJsonFence(rawText)
   if (mdFence) {

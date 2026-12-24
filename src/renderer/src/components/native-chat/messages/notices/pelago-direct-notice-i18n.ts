@@ -9,6 +9,18 @@ const CHAT_ONLY_CONFIGURED_RE =
   /^Model "(.+?)" is configured or detected as chat-only \(no native tool calling\)\./
 const OUTPUT_LIMIT_NOTICE_RE =
   /^Response reached the model output token limit and may be incomplete\./
+const COMPACTION_SESSION_RE =
+  /^Compacted (\d+) earlier session message\(s\) into a concise context summary\.$/
+const COMPACTION_INTURN_RE =
+  /^Compacted (\d+) earlier message\(s\) in-turn to stay within context limits\.$/
+const COMPACTION_EMERGENCY_RE =
+  /^Context window reached; automatically compacted (\d+) earlier message\(s\) to continue\.$/
+const COMPACTION_TRIMMED_RE =
+  /^Context window reached; automatically trimmed older context to continue\.$/
+const APPROVAL_WAIT_A2A_RE =
+  /^Waiting for Founder approval before delegating to external A2A peer "(.+?)"(?: \((.+?)\))?\. Check Home Briefing, Org Governance, or IM\.$/
+const APPROVAL_WAIT_GENERIC_RE =
+  /^Waiting for Founder approval \((.+?)\): (.+?)\.$/
 
 export function localizePelagoDirectTurnNotice(text: string, t: Translate): string {
   const compactMatch = COMPACT_TOOLS_NOTICE_RE.exec(text)
@@ -39,6 +51,53 @@ export function localizePelagoDirectTurnNotice(text: string, t: Translate): stri
     return t(
       'pelago.direct.outputLimitNotice',
       'Response reached the model output token limit and may be incomplete. Send "continue" if you want me to finish.'
+    )
+  }
+  const sessionCompact = COMPACTION_SESSION_RE.exec(text)
+  if (sessionCompact?.[1]) {
+    return t(
+      'pelago.direct.compactionSessionTooltip',
+      'Compacted {{count}} earlier session message(s) into a concise context summary.',
+      { count: Number(sessionCompact[1]) }
+    )
+  }
+  const inTurnCompact = COMPACTION_INTURN_RE.exec(text)
+  if (inTurnCompact?.[1]) {
+    return t(
+      'pelago.direct.compactionInTurnTooltip',
+      'Compacted {{count}} earlier message(s) in-turn to stay within context limits.',
+      { count: Number(inTurnCompact[1]) }
+    )
+  }
+  const emergencyCompact = COMPACTION_EMERGENCY_RE.exec(text)
+  if (emergencyCompact?.[1]) {
+    return t(
+      'pelago.direct.compactionEmergencyTooltip',
+      'Context window reached; automatically compacted {{count}} earlier message(s) to continue.',
+      { count: Number(emergencyCompact[1]) }
+    )
+  }
+  if (COMPACTION_TRIMMED_RE.test(text)) {
+    return t(
+      'pelago.direct.compactionTrimmedTooltip',
+      'Context window reached; automatically trimmed older context to continue.'
+    )
+  }
+  const a2aWait = APPROVAL_WAIT_A2A_RE.exec(text)
+  if (a2aWait?.[1]) {
+    const peerLabel = a2aWait[2] ? `${a2aWait[1]} (${a2aWait[2]})` : a2aWait[1]
+    return t(
+      'pelago.direct.waitingApprovalA2aNotice',
+      'Waiting for Founder approval before delegating to external A2A peer "{{peer}}". Check Home Briefing, Org Governance, or IM.',
+      { peer: peerLabel }
+    )
+  }
+  const genWait = APPROVAL_WAIT_GENERIC_RE.exec(text)
+  if (genWait?.[2]) {
+    return t(
+      'pelago.direct.waitingApprovalNotice',
+      'Waiting for Founder approval before executing: {{summary}} (open Home Briefing or Org Governance to review and approve).',
+      { summary: genWait[2] }
     )
   }
   return text

@@ -54,10 +54,12 @@ type ActiveDirectTurn = { turnId: string; controller: AbortController; done: Pro
 export class PelagoDirectSession {
   readonly prompts = new PelagoDirectPromptRegistry()
   readonly alwaysAllowed = new Set<string>()
+  readonly unlockedCompactTools = new Set<string>()
   readonly attachedFilesCache: PelagoDirectAttachedFilesCache = { floorKey: null, files: new Set() }
   readonly selected = new Map<string, string>()
   readonly heldSends = new Set<string>()
   readonly mcpBridge: PelagoDirectMcpBridge
+  private readonly effectiveWindowCapByModel = new Map<string, number>()
   private userPickedModel = false
   private dispatching = false
   permissionChoice: AgentChatPermissionChoice
@@ -228,8 +230,18 @@ export class PelagoDirectSession {
         return { state: 'accepted', providerIdentity: userIdentity, ranOptions: Object.fromEntries(this.selected) }
       }
       const controller = new AbortController()
+      const modelCapKey = `${resolved.selection.providerId}::${resolved.selection.modelId}`
+      const effectiveWindowCapTokens = this.effectiveWindowCapByModel.get(modelCapKey)
       const done = executePelagoDirectSessionTurn({
         ...this.deps, prompts: this.prompts, alwaysAllowed: this.alwaysAllowed,
+        unlockedCompactTools: this.unlockedCompactTools,
+        ...(effectiveWindowCapTokens ? { effectiveWindowCapTokens } : {}),
+        onEffectiveWindowNarrowed: (capTokens) => {
+          const prev = this.effectiveWindowCapByModel.get(modelCapKey)
+          if (!prev || capTokens < prev) {
+            this.effectiveWindowCapByModel.set(modelCapKey, capTokens)
+          }
+        },
         sessionAttachedCache: this.attachedFilesCache, permissionChoice: this.permissionChoice,
         getPermissionChoice: () => this.permissionChoice,
         turnId, turnIdentity, turnScope, userItemId, startedAt, requestedAt, text,
@@ -296,6 +308,8 @@ export class PelagoDirectSession {
   async close(requested: boolean, reason = 'Pelago Direct session closed'): Promise<boolean> {
     this.closed = true
     this.attachedFilesCache.files.clear()
+    this.unlockedCompactTools.clear()
+    this.effectiveWindowCapByModel.clear()
     this.prompts.cancelAll()
     cancelExecutionApprovalsForSession(this.deps.sessionId, 'Session closed before approval.')
     this.activeTurn?.controller.abort('session-closed')

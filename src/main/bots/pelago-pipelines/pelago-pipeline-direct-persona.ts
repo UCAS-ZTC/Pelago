@@ -137,6 +137,7 @@ export async function buildPelagoPipelineDirectSystemPrompt(args: {
   bot: Bot
   departments?: readonly PelagoDepartmentRecord[]
   vaultSecrets?: readonly string[]
+  contextWindowTokens?: number
   fs?: Pick<BotHomeFilesystem, 'readText'>
   botsRoot?: string
 }): Promise<string[]> {
@@ -192,12 +193,22 @@ export async function buildPelagoPipelineDirectSystemPrompt(args: {
     roleLabels ? `Role & Organization: ${inlineUntrusted(roleLabels)}.` : ''
   ].filter(Boolean)
 
+  const maxTotalPersonaChars =
+    args.contextWindowTokens && args.contextWindowTokens <= 8_192
+      ? 2_200
+      : args.contextWindowTokens && args.contextWindowTokens <= 16_384
+        ? 4_500
+        : args.contextWindowTokens && args.contextWindowTokens <= 32_768
+          ? 6_500
+          : MAX_TOTAL_PERSONA_CHARS
+  const scale = maxTotalPersonaChars / MAX_TOTAL_PERSONA_CHARS
+  const cap = (base: number) => Math.max(320, Math.floor(base * scale))
   let usedChars = blocks.join('\n').length
   const pushSection = (heading: string, note: string, content: string): void => {
     if (!content) {
       return
     }
-    const remaining = MAX_TOTAL_PERSONA_CHARS - usedChars
+    const remaining = maxTotalPersonaChars - usedChars
     if (remaining < 160) {
       return
     }
@@ -213,37 +224,37 @@ export async function buildPelagoPipelineDirectSystemPrompt(args: {
   pushSection(
     '### Employee Persona & Instructions (SOUL.md)',
     '[Pelago: Persona context below — follow style and role principles.]',
-    clipAndScrub(ownSoulRaw, MAX_EMPLOYEE_SOUL_CHARS, vaultSecrets)
+    clipAndScrub(ownSoulRaw, cap(MAX_EMPLOYEE_SOUL_CHARS), vaultSecrets)
   )
   if (inheritSharedSoul && sharedSoulRaw && hasMeaningfulSharedSoul(sharedSoulRaw)) {
     pushSection(
       '### Company Charter & Shared Rules (_shared/SOUL.md)',
       '[Pelago: Company charter below — reference guidelines.]',
-      clipAndScrub(sharedSoulRaw, MAX_SHARED_SOUL_CHARS, vaultSecrets)
+      clipAndScrub(sharedSoulRaw, cap(MAX_SHARED_SOUL_CHARS), vaultSecrets)
     )
   }
   if (selfDept) {
     pushSection(
       `### Department Charter (${inlineUntrusted(selfDept.name)})`,
       '[Pelago: Department charter below — follow team standards.]',
-      clipAndScrub(selfDept.charter ?? '', MAX_DEPT_CHARTER_CHARS, vaultSecrets)
+      clipAndScrub(selfDept.charter ?? '', cap(MAX_DEPT_CHARTER_CHARS), vaultSecrets)
     )
     pushSection(
       `### Department Shared Memory (${inlineUntrusted(selfDept.name)})`,
       '[Pelago: Department shared notes and conventions below.]',
-      clipAndScrub(deptMemoryRaw, MAX_DEPT_MEMORY_CHARS, vaultSecrets)
+      clipAndScrub(deptMemoryRaw, cap(MAX_DEPT_MEMORY_CHARS), vaultSecrets)
     )
   }
   pushSection(
     '### Employee Working Memory (MEMORY.md)',
     '[Pelago: Working notes below (reference context).]',
-    clipAndScrub(ownMemoryRaw, MAX_EMPLOYEE_MEMORY_CHARS, vaultSecrets)
+    clipAndScrub(ownMemoryRaw, cap(MAX_EMPLOYEE_MEMORY_CHARS), vaultSecrets)
   )
   if (inheritSharedMemory && sharedMemoryRaw && hasMeaningfulSharedMemory(sharedMemoryRaw)) {
     pushSection(
       '### Company Shared Memory (_shared/MEMORY.md)',
       '[Pelago: Company shared notes below (reference context).]',
-      clipAndScrub(sharedMemoryRaw, MAX_SHARED_MEMORY_CHARS, vaultSecrets)
+      clipAndScrub(sharedMemoryRaw, cap(MAX_SHARED_MEMORY_CHARS), vaultSecrets)
     )
   }
 

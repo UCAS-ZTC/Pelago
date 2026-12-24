@@ -167,7 +167,14 @@ export type RunPelagoDirectSessionTurnParams = {
   ) => Promise<PelagoVerifiedArtifact | null>
   pelagoDirectCollab?: PelagoDirectCollabServices
   mcpBridge?: PelagoDirectMcpBridge
-  shouldEmitCompactionNotice?: (floorKey: string, count: number) => boolean
+  unlockedCompactTools?: Set<string>
+  effectiveWindowCapTokens?: number
+  onEffectiveWindowNarrowed?: (capTokens: number) => void
+  shouldEmitCompactionNotice?: (
+    floorKey: string,
+    count: number,
+    priorJournalCompactedCount?: number
+  ) => boolean
   isEnded: () => boolean
   controller: AbortController
   onDone: () => void

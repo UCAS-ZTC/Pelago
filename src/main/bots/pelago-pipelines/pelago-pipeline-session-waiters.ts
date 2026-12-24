@@ -175,7 +175,8 @@ export class PipelineSessionWaiterRegistry {
       return
     }
     // Buffer fast settlements that arrive between preRegisterSession/startBotSession and waitForTurn!
-    if (this.sessionBots.has(input.sessionId)) {
+    // Never let a secondary truncated passive event overwrite an already-buffered full 32K settlement.
+    if (this.sessionBots.has(input.sessionId) && !this.pendingSettlements.has(input.sessionId)) {
       this.pendingSettlements.set(input.sessionId, payload)
     }
   }

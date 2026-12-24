@@ -139,11 +139,18 @@ export function extractDirectUserText(body: AgentJournalMessageItem): string {
     .trim()
 }
 
-export function createCompactionNoticeGate(): (floorKey: string, count: number) => boolean {
+export function createCompactionNoticeGate(): (
+  floorKey: string,
+  count: number,
+  priorJournalCompactedCount?: number
+) => boolean {
   let prev: { floor: string; count: number } | null = null
-  return (floorKey, count) => {
+  return (floorKey, count, priorJournalCompactedCount) => {
     if (count <= 0) {
       return false
+    }
+    if (!prev && priorJournalCompactedCount && priorJournalCompactedCount > 0) {
+      prev = { floor: floorKey, count: priorJournalCompactedCount }
     }
     if (!prev || prev.floor !== floorKey || count - prev.count >= 10) {
       prev = { floor: floorKey, count }

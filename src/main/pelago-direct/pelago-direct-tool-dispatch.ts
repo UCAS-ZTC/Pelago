@@ -245,7 +245,10 @@ export async function dispatchDirectToolCall(
     if (isPelagoDirectCollabToolName(call.name)) {
       const effectiveCollabBotId =
         ctx.initialBotId ??
-        (ctx.hasBoundPersona && isPelagoDirectDevAndArtifactToolName(call.name)
+        (ctx.hasBoundPersona &&
+        (isPelagoDirectDevAndArtifactToolName(call.name) ||
+          call.name === 'a2a_list_peers' ||
+          call.name === 'a2a_delegate')
           ? (ctx.botId ?? null)
           : null)
       const collabOut = await executeDirectCollabTool(call.name, parsed.value, {
@@ -264,9 +267,26 @@ export async function dispatchDirectToolCall(
         signal: liveCtx.signal
       })
       if (call.name === 'im_send_file' || call.name === 'code_task_start' || call.name === 'a2a_delegate') {
+        let a2aAuditMeta:
+          | { peerName?: string; endpointHost?: string; remoteTaskId?: string; state?: string }
+          | undefined
+        if (call.name === 'a2a_delegate') {
+          try {
+            const parsedOut = JSON.parse(collabOut.text) as Record<string, unknown>
+            a2aAuditMeta = {
+              ...(typeof parsedOut.peerName === 'string' ? { peerName: parsedOut.peerName } : {}),
+              ...(typeof parsedOut.endpointHost === 'string' ? { endpointHost: parsedOut.endpointHost } : {}),
+              ...(typeof parsedOut.remoteTaskId === 'string' ? { remoteTaskId: parsedOut.remoteTaskId } : {}),
+              ...(typeof parsedOut.state === 'string' ? { state: parsedOut.state } : {})
+            }
+          } catch {
+            // Leave undefined if error text wasn't JSON.
+          }
+        }
         await recordPostExecutionAudit(call, parsed.value, liveCtx, preAudit, {
           isError: collabOut.isError,
-          interrupted: liveCtx.signal.aborted
+          interrupted: liveCtx.signal.aborted,
+          ...(a2aAuditMeta ? { a2aAuditMeta } : {})
         })
       }
       if (ctx.signal.aborted) {

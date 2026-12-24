@@ -165,7 +165,22 @@ export async function tryExecuteGroundedExtractStep(args: {
   }
   const dataPart = saved.parts.find((p) => p.kind === 'data')
   const summaryPart = saved.parts.find((p) => p.kind === 'text')
-  const summaryText = summaryPart?.kind === 'text' ? summaryPart.text : saved.title
+  const rawExtractions =
+    dataPart?.kind === 'data' && Array.isArray(dataPart.data.extractions)
+      ? (dataPart.data.extractions as Record<string, unknown>[])
+      : []
+  const fallbackExtractionsSummary =
+    rawExtractions.length > 0
+      ? rawExtractions
+          .slice(0, 40)
+          .map((e) => `- [${String(e.extractionClass ?? 'fact')}] ${String(e.extractionText ?? '')}`)
+          .join('\n')
+          .slice(0, 8_000)
+      : ''
+  const summaryText =
+    summaryPart?.kind === 'text' && summaryPart.text.trim()
+      ? summaryPart.text
+      : fallbackExtractionsSummary || saved.title
   const rawSavedTier = saved.modelUsed?.tier
   const costTier: PelagoRoutableTier =
     rawSavedTier === 'economy' || rawSavedTier === 'balanced' || rawSavedTier === 'frontier'

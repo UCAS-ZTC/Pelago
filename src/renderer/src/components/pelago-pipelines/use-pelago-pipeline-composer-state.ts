@@ -58,6 +58,9 @@ export function usePelagoPipelineComposerState({
   const [runWorktreeId, setRunWorktreeId] = useState<string>(() =>
     resolveInitialComposerWorktreeId(editing, null)
   )
+  const [requiresWorkspace, setRequiresWorkspace] = useState<boolean>(
+    () => editing?.requiresWorkspace === true
+  )
   const [name, setName] = useState(() => seed?.name ?? '')
   const [description, setDescription] = useState(() => seed?.description ?? '')
   const [maxTotalCostUsd, setMaxTotalCostUsd] = useState(() =>
@@ -91,12 +94,12 @@ export function usePelagoPipelineComposerState({
   const currentSnapshot = useMemo(
     () =>
       serializeComposerSnapshot({
-        name, description, maxTotalCostUsd, maxConcurrentRuns, runWorktreeId,
+        name, description, maxTotalCostUsd, maxConcurrentRuns, runWorktreeId, requiresWorkspace,
         scheduleEnabled, scheduleCron, scheduleTimezone, scheduleCatchUpMinutes,
         scheduleSkipIfRunning, scheduleInputEntries, defaultStateEntries, rootNode
       }),
     [
-      name, description, maxTotalCostUsd, maxConcurrentRuns, runWorktreeId,
+      name, description, maxTotalCostUsd, maxConcurrentRuns, runWorktreeId, requiresWorkspace,
       scheduleEnabled, scheduleCron, scheduleTimezone, scheduleCatchUpMinutes,
       scheduleSkipIfRunning, scheduleInputEntries, defaultStateEntries, rootNode
     ]
@@ -166,6 +169,7 @@ export function usePelagoPipelineComposerState({
       maxTotalCostUsd,
       maxConcurrentRuns,
       runWorktreeId,
+      requiresWorkspace,
       scheduleEnabled,
       scheduleCron,
       scheduleTimezone,
@@ -205,12 +209,15 @@ export function usePelagoPipelineComposerState({
           const pid = res.pipeline?.pipelineId ?? editing?.pipelineId ?? ''
           if (runAfterSave && pid) {
             const savedPipeline = res.pipeline
+            const chosenIsLive = Boolean(
+              chosenWorktreeId && workspaceOptions.some((w) => w.id === chosenWorktreeId)
+            )
             if (
               savedPipeline &&
               onRunPipeline &&
               (extractPipelineInputVariables(savedPipeline.rootNode, savedPipeline.defaultState)
                 .length > 0 ||
-                (savedPipeline.requiresWorkspace && !chosenWorktreeId))
+                (savedPipeline.requiresWorkspace && !chosenIsLive))
             ) {
               toast.success(t('pelago.pipelines.saved', 'Pipeline saved.'))
               onSaved(pid)
@@ -255,7 +262,8 @@ export function usePelagoPipelineComposerState({
   }
 
   return {
-    workspaceOptions, runWorktreeId, setRunWorktreeId, name, setName, description, setDescription,
+    workspaceOptions, runWorktreeId, setRunWorktreeId, requiresWorkspace, setRequiresWorkspace,
+    name, setName, description, setDescription,
     maxTotalCostUsd, setMaxTotalCostUsd, maxConcurrentRuns, setMaxConcurrentRuns,
     scheduleEnabled, setScheduleEnabled, scheduleCron, setScheduleCron,
     scheduleTimezone, setScheduleTimezone, scheduleCatchUpMinutes, setScheduleCatchUpMinutes,

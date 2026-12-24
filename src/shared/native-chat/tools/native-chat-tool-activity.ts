@@ -87,7 +87,9 @@ const FRIENDLY_BUILTIN_TOOL_NAMES: Readonly<Record<string, string>> = {
   delegation_dispatch: 'Dispatch Delegation',
   delegation_report: 'Delegation Report',
   delegation_action: 'Delegation Review',
-  delegation_list: 'Delegations'
+  delegation_list: 'Delegations',
+  a2a_list_peers: 'Cross-Team A2A Peers',
+  a2a_delegate: 'Cross-Team A2A Delegate'
 }
 
 /** Tense-free command/tool arguments; surrounding activity text carries state so this never claims a just-finished call still runs. */

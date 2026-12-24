@@ -98,6 +98,7 @@ export async function evaluateExecutionGovernanceGate(
     isStructuredWorkerSession: ctx.isStructuredWorkerSession === true,
     isIsolatedGitWorktree,
     actsForOwner: ctx.actsForOwner === true,
+    allowAutonomousA2a: ctx.allowAutonomousA2a,
     isAuthorizedSharedDeliverableWrite: isAuthorizedSharedDeliverableMutation,
     mcpMeta,
     webAccessPolicy: ctx.webAccessPolicy,
@@ -189,6 +190,15 @@ export async function evaluateExecutionGovernanceGate(
         ...(precheckedVault ? { vaultEntryId: precheckedVault.entryId, vaultEntryLabel: precheckedVault.entryLabel, httpMethod: precheckedVault.method, domain: precheckedVault.host } : {})
       }
     : {}
+  const enrichedArgsPreview =
+    precheckedA2a && decision.action === 'exec.a2a_invoke'
+      ? `peer: ${precheckedA2a.peerName} (${precheckedA2a.peerId})${precheckedA2a.endpointHost ? ` @ ${precheckedA2a.endpointHost}` : ''}\n${decision.preview}`
+      : decision.preview
+  ctx.emitApprovalWaitNotice?.(
+    precheckedA2a
+      ? `Waiting for Founder approval before delegating to external A2A peer "${precheckedA2a.peerName}"${precheckedA2a.skillId ? ` (${precheckedA2a.skillId})` : ''}. Check Home Briefing, Org Governance, or IM.`
+      : `Waiting for Founder approval (${decision.action}): ${decision.summary}.`
+  )
   const approval = await bridge.requestApproval({
     sessionId: ctx.sessionId, botId: actorBotId, action: decision.action, toolName: call.name,
     targetId: resolvedFile?.displayPath ?? (precheckedVault ? `${precheckedVault.entryLabel}@${precheckedVault.host}` : precheckedA2a ? `${precheckedA2a.peerName}${precheckedA2a.skillId ? `/${precheckedA2a.skillId}` : ''}` : decision.targetId),
@@ -197,7 +207,7 @@ export async function evaluateExecutionGovernanceGate(
     ...(resolvedFile ? { targetPath: resolvedFile.absPath, displayPath: resolvedFile.displayPath } : {}),
     ...(call.name === 'run_shell' ? { command: readDirectArgStr(parsedArgs, 'command'), cwd: readDirectArgStr(parsedArgs, 'cwd') || undefined } : {}),
     ...(mcpMeta ? { mcpServer: sanitizeMcpSingleLineLabel(mcpMeta.serverName, 64) || 'mcp', mcpTool: mcpMeta.displayToolName } : {}),
-    ...webFields, ...browserProposalFields, ...a2aProposalFields, ...vaultFields, argsPreview: decision.preview,
+    ...webFields, ...browserProposalFields, ...a2aProposalFields, ...vaultFields, argsPreview: enrichedArgsPreview,
     ...(diffPreview ? { diffPreview } : {}), fingerprint, priorSha256: preApprovalSnap?.sha256 ?? null,
     governancePolicy, extraSecrets: ctx.secrets, signal: ctx.signal
   })

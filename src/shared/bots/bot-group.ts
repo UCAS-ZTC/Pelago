@@ -230,11 +230,15 @@ export const BOT_GROUP_CONTEXT_MAX = 24_000
 
 /** Room history lines serialized under the context budget: the oldest go first, never the last
  *  `kept` (lines a turn must see, such as the reply that handed it the turn). */
-export function fitBotGroupContext(lines: readonly unknown[], kept = 0): string {
+export function fitBotGroupContext(
+  lines: readonly unknown[],
+  kept = 0,
+  maxChars = BOT_GROUP_CONTEXT_MAX
+): string {
   let start = 0
   while (
     start < lines.length - kept &&
-    JSON.stringify(lines.slice(start)).length > BOT_GROUP_CONTEXT_MAX
+    JSON.stringify(lines.slice(start)).length > maxChars
   ) {
     start += 1
   }

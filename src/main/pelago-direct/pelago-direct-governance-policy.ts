@@ -163,6 +163,7 @@ export function classifyExecutionGovernanceGate(input: {
   isStructuredWorkerSession: boolean
   isIsolatedGitWorktree?: boolean
   actsForOwner: boolean
+  allowAutonomousA2a?: boolean
   isAuthorizedSharedDeliverableWrite: boolean
   mcpMeta?: PelagoDirectMcpToolMeta
   webAccessPolicy?: PelagoWebAccessPolicy

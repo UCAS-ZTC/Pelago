@@ -135,7 +135,9 @@ export function NativeChatNoticeRow({
             )
           : baseLabel
       const tooltip =
-        block.text && block.text !== NATIVE_CHAT_NOTICE_COPY.compaction ? block.text : undefined
+        block.text && block.text !== NATIVE_CHAT_NOTICE_COPY.compaction
+          ? localizePelagoDirectTurnNotice(block.text, t)
+          : undefined
       return <NativeChatCompactionRow label={label} title={tooltip} />
     }
     const label = t(

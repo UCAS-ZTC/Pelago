@@ -193,7 +193,7 @@ export async function executePipelineAgentStep(args: {
       timeoutMs,
       vaultSecrets,
       signal,
-      parseOutput: parseJsonOrTextOutput
+      parseOutput: (rawText) => parseJsonOrTextOutput(rawText, node.outputMode)
     })
     if (direct) {
       return { ...direct, renderedPrompt: scrubbedRenderedPrompt }

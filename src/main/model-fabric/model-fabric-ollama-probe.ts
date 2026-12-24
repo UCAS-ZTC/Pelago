@@ -44,17 +44,30 @@ export function isLikelyOllamaEndpoint(
     if (parsed.port === '11434') {
       return true
     }
-    return /\/ollama(?:\/|$)/i.test(parsed.pathname)
+    if (/\/ollama(?:\/|$)/i.test(parsed.pathname)) {
+      return true
+    }
+    if (
+      provider.presetId === 'ollama' &&
+      parsed.port !== '1234' &&
+      parsed.port !== '8000' &&
+      parsed.port !== '8080'
+    ) {
+      return true
+    }
+    return false
   } catch {
     return false
   }
 }
 
-/** Extracts a valid `contextWindow` from OpenAI/OpenRouter/vLLM/LM Studio/Gemini model payloads. */
+/** Extracts a valid `contextWindow` from OpenAI/OpenRouter/vLLM/LM Studio/llama.cpp/Gemini model payloads. */
 export function extractContextWindowFromModelRecord(
   item: Record<string, unknown>
 ): number | undefined {
+  const meta = isJsonRecord(item.meta) ? item.meta : null
   const candidates = [
+    item.loaded_context_length,
     item.context_window,
     item.contextWindow,
     item.context_length,
@@ -62,7 +75,9 @@ export function extractContextWindowFromModelRecord(
     item.max_model_len,
     item.max_context_length,
     item.inputTokenLimit,
-    item.input_token_limit
+    item.input_token_limit,
+    meta?.n_ctx_train,
+    meta?.context_length
   ]
   for (const val of candidates) {
     const clamped = clampContextWindow(val)

@@ -78,7 +78,11 @@ export function createPelagoDirectExecutionGovernanceBridge(
         ...(input.peerName ? { peerName: scrubLine(input.peerName, 120) } : {}),
         ...(input.skillId ? { skillId: scrubLine(input.skillId, 120) } : {}),
         argsPreview: scrubBounded(input.argsPreview, 1200),
-        ...(input.diffPreview ? { diffPreview: scrubBounded(input.diffPreview, 2400) } : {}),
+        ...(input.diffPreview
+          ? { diffPreview: scrubBounded(input.diffPreview, input.action === 'exec.a2a_invoke' ? 16_000 : 2400) }
+          : input.action === 'exec.a2a_invoke' && input.argsPreview.length > 1200
+            ? { diffPreview: scrubBounded(input.argsPreview, 16_000) }
+            : {}),
         irreversible: input.irreversible,
         impactSummary: scrubLine(input.impactSummary, 400),
         fingerprint: input.fingerprint,

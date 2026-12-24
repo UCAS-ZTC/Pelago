@@ -103,7 +103,11 @@ export function encodeIrToOpenAiChatRequest(
     ...(ir.stream ? { stream_options: { include_usage: true } } : {})
   }
   if (ir.maxTokens !== undefined && ir.maxTokens > 0) {
-    out.max_tokens = ir.maxTokens
+    const ctxCap =
+      ir.targetContextWindowTokens !== undefined && ir.targetContextWindowTokens > 0
+        ? Math.max(256, Math.floor(ir.targetContextWindowTokens * 0.5))
+        : undefined
+    out.max_tokens = ctxCap !== undefined ? Math.min(Math.floor(ir.maxTokens), ctxCap) : Math.floor(ir.maxTokens)
   }
   if (ir.ollamaNumCtx !== undefined && Number.isFinite(ir.ollamaNumCtx) && ir.ollamaNumCtx >= 512) {
     out.options = { num_ctx: Math.floor(ir.ollamaNumCtx) }

@@ -35,7 +35,7 @@ function unwrapMarkdownCodeFence(raw: string): string {
     return trimmed
   }
   const firstNewline = trimmed.indexOf('\n')
-  if (firstNewline < 0) {
+  if (firstNewline === -1) {
     return trimmed
   }
   const closingIdx = trimmed.lastIndexOf('```')
@@ -80,6 +80,12 @@ function escapeRawControlCharsInJsonStrings(input: string): string {
       out += '\\r'
     } else if (ch === '\t') {
       out += '\\t'
+    } else if (ch === '\b') {
+      out += '\\b'
+    } else if (ch === '\f') {
+      out += '\\f'
+    } else if (ch.charCodeAt(0) < 0x20) {
+      out += `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`
     } else {
       out += ch
     }
@@ -124,16 +130,14 @@ function stripTrailingCommasOutsideStrings(input: string): string {
   return out
 }
 
-/** Extracts the first balanced top-level `{ ... }` span (string-aware) when wrapped in stray text or extra `}`. */
+/** Extracts all balanced top-level `{ ... }` spans (string-aware), returning the last valid object or first span. */
 function extractBalancedTopLevelObject(input: string): string | null {
-  const start = input.indexOf('{')
-  if (start < 0) {
-    return null
-  }
+  const candidates: string[] = []
   let depth = 0
+  let start = -1
   let inString = false
   let escaped = false
-  for (let i = start; i < input.length; i += 1) {
+  for (let i = 0; i < input.length; i += 1) {
     const ch = input[i]!
     if (inString) {
       if (escaped) {
@@ -150,26 +154,36 @@ function extractBalancedTopLevelObject(input: string): string | null {
       continue
     }
     if (ch === '{') {
-      depth += 1
-    } else if (ch === '}') {
-      depth -= 1
       if (depth === 0) {
-        return input.slice(start, i + 1)
+        start = i
       }
-      if (depth < 0) {
-        return null
+      depth += 1
+    } else if (ch === '}' && depth > 0) {
+      depth -= 1
+      if (depth === 0 && start >= 0) {
+        candidates.push(input.slice(start, i + 1))
+        start = -1
       }
     }
   }
-  return null
+  for (let i = candidates.length - 1; i >= 0; i -= 1) {
+    const candidate = candidates[i]!
+    const cleaned = stripTrailingCommasOutsideStrings(escapeRawControlCharsInJsonStrings(candidate))
+    if (tryParseObject(cleaned)) {
+      return candidate
+    }
+  }
+  return candidates[0] ?? null
 }
 
 function tryParseObject(candidate: string): ParsedDirectToolArgs | null {
   try {
     const parsed: unknown = JSON.parse(candidate)
     if (typeof parsed === 'string') {
-      // Handle single-level double-encoded JSON string (common in 7B-14B local models).
-      const inner = parsed.trim()
+      // Handle single-level double-encoded JSON string (common in 7B-14B local models), repairing inner commas/newlines too.
+      const inner = stripTrailingCommasOutsideStrings(
+        escapeRawControlCharsInJsonStrings(parsed.trim())
+      )
       if (inner.startsWith('{') && inner.endsWith('}')) {
         try {
           const decoded: unknown = JSON.parse(inner)
@@ -191,13 +205,16 @@ function tryParseObject(candidate: string): ParsedDirectToolArgs | null {
 
 /**
  * Parses LLM tool-call JSON arguments with deterministic linear-time repair for common lightweight
- * model formatting glitches (code fences, double-encoded strings, raw newlines, trailing commas,
- * stray wrapper text / extra closing brace) while strictly enforcing object-only & prototype guards.
+ * model formatting glitches (code fences, double-encoded strings, raw newlines/control chars,
+ * trailing commas, `"null"` for 0-arg tools, stray wrapper text) while strictly enforcing object-only & prototype guards.
  */
 export function parseAndRepairDirectToolArgsJson(raw: string): ParsedDirectToolArgs {
   const trimmed = raw.trim()
   if (!trimmed) {
     return { ok: true, value: {} }
+  }
+  if (trimmed === 'null' || trimmed === 'undefined') {
+    return { ok: true, value: {}, repaired: true }
   }
   let strictError = 'Tool arguments must decode to a JSON object.'
   try {

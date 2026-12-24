@@ -175,7 +175,7 @@ export function matchIsolatedWorkerCheckTokens(tokens: readonly GovernedParsedTo
     }
     return true
   }
-  if (bin.text === 'npm' || bin.text === 'pnpm' || bin.text === 'yarn') {
+  if (bin.text === 'npm' || bin.text === 'pnpm' || bin.text === 'yarn' || bin.text === 'bun') {
     if (rest.length === 1 && !rest[0]!.wasQuoted && SAFE_NPM_SCRIPTS.has(rest[0]!.text)) {
       return true
     }
@@ -186,6 +186,34 @@ export function matchIsolatedWorkerCheckTokens(tokens: readonly GovernedParsedTo
       !rest[1]!.wasQuoted &&
       SAFE_NPM_SCRIPTS.has(rest[1]!.text)
     )
+  }
+  if (bin.text === 'python' || bin.text === 'python3') {
+    return (
+      rest.length >= 2 &&
+      !rest[0]!.wasQuoted &&
+      rest[0]!.text === '-m' &&
+      !rest[1]!.wasQuoted &&
+      rest[1]!.text === 'unittest' &&
+      rest
+        .slice(2)
+        .every(
+          (a) =>
+            (!a.wasQuoted && (a.text === 'discover' || a.text === '-s' || a.text === '-v' || a.text === '-f')) ||
+            isSafeRelativeFileArg(a)
+        )
+    )
+  }
+  if (
+    bin.text === 'mvn' ||
+    bin.text === 'gradle' ||
+    bin.text === 'gradlew' ||
+    bin.text === './gradlew' ||
+    bin.text === 'gradlew.bat'
+  ) {
+    return rest.length === 1 && !rest[0]!.wasQuoted && rest[0]!.text === 'test'
+  }
+  if (bin.text === 'make') {
+    return rest.length === 1 && !rest[0]!.wasQuoted && rest[0]!.text === 'test'
   }
   if (bin.text === 'vitest' || bin.text === 'jest') {
     const idx = bin.text === 'vitest' && rest[0] && !rest[0].wasQuoted && rest[0].text === 'run' ? 1 : 0

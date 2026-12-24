@@ -1,5 +1,5 @@
 // Cross-language test command auto-detection & fail-closed shell-gate command resolution for SOP Pipelines.
-import { access, readdir, readFile } from 'node:fs/promises'
+import { access, lstat, readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { PelagoPipelineGateSpec } from '../../../shared/ztc-bots/pelago-pipeline-contract'
 import { bindSafeShellTemplateEnv } from '../../../shared/ztc-events/ztc-json-path-evaluator'
@@ -107,13 +107,15 @@ async function detectPythonTestCommand(cwd: string): Promise<DetectedWorkspaceTe
   const hasTestPyFile = entries.some(
     (e) => e.isFile() && (/^test_.*\.py$/i.test(e.name) || /_test\.py$/i.test(e.name))
   )
-  const hasTestsDir = entries.some((e) => e.isDirectory() && e.name === 'tests')
+  const testDirName = entries.find(
+    (e) => e.isDirectory() && (e.name === 'tests' || e.name === 'test')
+  )?.name
   let testsDirHasPy = false
   let testsDirHasInitPy = false
-  if (hasTestsDir) {
-    const testEntries = await readdir(windowsFsPath(join(cwd, 'tests')), { withFileTypes: true }).catch(
-      () => []
-    )
+  if (testDirName) {
+    const testEntries = await readdir(windowsFsPath(join(cwd, testDirName)), {
+      withFileTypes: true
+    }).catch(() => [])
     testsDirHasPy = testEntries.some((e) => e.isFile() && e.name.endsWith('.py'))
     testsDirHasInitPy = testEntries.some((e) => e.isFile() && e.name === '__init__.py')
   }
@@ -152,8 +154,8 @@ async function detectPythonTestCommand(cwd: string): Promise<DetectedWorkspaceTe
         ? 'python'
         : 'python3'
     const discoverArgs =
-      testsDirHasPy && !hasTestPyFile && !testsDirHasInitPy
-        ? '-m unittest discover -s tests'
+      testsDirHasPy && !hasTestPyFile && !testsDirHasInitPy && testDirName
+        ? `-m unittest discover -s ${testDirName}`
         : '-m unittest discover'
     return {
       command: `${pyBin} ${discoverArgs}`,
@@ -199,6 +201,58 @@ export async function detectWorkspaceTestCommand(
   const makefile = await readTextSafe(join(cwd, 'Makefile'))
   if (makefile && /^test\s*:/m.test(makefile)) {
     return { command: 'make test', stack: 'make', packageManager: 'make', reason: 'Detected Makefile test target.' }
+  }
+  // 1-level monorepo fallback (e.g. backend/pytest, frontend/npm, api/go) — strictly non-symlink subdirs
+  for (const sub of ['backend', 'frontend', 'server', 'client', 'api', 'web']) {
+    const subDir = join(cwd, sub)
+    const subStat = await lstat(windowsFsPath(subDir)).catch(() => null)
+    if (!subStat || subStat.isSymbolicLink() || !subStat.isDirectory()) {
+      continue
+    }
+    const subPy = await detectPythonTestCommand(subDir)
+    if (subPy?.command) {
+      let cmd: string
+      if (subPy.packageManager === 'pytest') {
+        const subVenvPytest =
+          process.platform === 'win32'
+            ? `${sub}\\.venv\\Scripts\\pytest.exe`
+            : `./${sub}/.venv/bin/pytest`
+        const hasSubVenv = await fileExists(join(cwd, sub, '.venv', process.platform === 'win32' ? 'Scripts' : 'bin', process.platform === 'win32' ? 'pytest.exe' : 'pytest'))
+        cmd = hasSubVenv ? `${subVenvPytest} -q ${sub}` : `pytest -q ${sub}`
+      } else {
+        const hasSubVenvPy = await fileExists(join(cwd, sub, '.venv', process.platform === 'win32' ? 'Scripts' : 'bin', process.platform === 'win32' ? 'python.exe' : 'python'))
+        const pyBin = hasSubVenvPy
+          ? process.platform === 'win32'
+            ? `${sub}\\.venv\\Scripts\\python.exe`
+            : `./${sub}/.venv/bin/python`
+          : process.platform === 'win32'
+            ? 'python'
+            : 'python3'
+        const subdirTargetMatch = /-s\s+(\S+)/.exec(subPy.command)
+        const targetDir = subdirTargetMatch?.[1] ? `${sub}/${subdirTargetMatch[1]}` : sub
+        cmd = `${pyBin} -m unittest discover -s ${targetDir}`
+      }
+      return { command: cmd, stack: 'python', packageManager: subPy.packageManager, reason: `Detected Python suite in ${sub}/.` }
+    }
+    const subNode = await detectNodeTestCommand(subDir)
+    if (subNode?.command) {
+      const scriptArg = subNode.command.includes('test:unit') ? 'run test:unit' : 'test'
+      const cmd =
+        subNode.packageManager === 'pnpm'
+          ? `pnpm --dir ${sub} ${scriptArg}`
+          : subNode.packageManager === 'yarn'
+            ? `yarn --cwd ${sub} ${scriptArg}`
+            : subNode.packageManager === 'bun'
+              ? `bun --cwd ${sub} ${scriptArg}`
+              : `npm --prefix ${sub} ${scriptArg}`
+      return { command: cmd, stack: 'node', packageManager: subNode.packageManager, reason: `Detected Node test script in ${sub}/.` }
+    }
+    if (await fileExists(join(subDir, 'go.mod'))) {
+      return { command: `go test -C ${sub} ./...`, stack: 'go', packageManager: 'go', reason: `Detected Go module in ${sub}/.` }
+    }
+    if (await fileExists(join(subDir, 'Cargo.toml'))) {
+      return { command: `cargo test --manifest-path ${sub}/Cargo.toml`, stack: 'rust', packageManager: 'cargo', reason: `Detected Rust crate in ${sub}/.` }
+    }
   }
   return {
     command: null,

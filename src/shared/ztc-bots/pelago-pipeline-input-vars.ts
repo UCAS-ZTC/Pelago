@@ -179,7 +179,12 @@ function walkNode(
   if (node.kind === 'gate_step') {
     scanTemplateString(node.feedbackTemplate, map)
     if (node.gate.kind === 'shell') {
-      scanTemplateString(node.gate.command, map)
+      if (node.gate.commandMode === 'auto_test') {
+        const overrideKey = node.gate.commandOverrideInputKey?.trim() || 'testCommand'
+        recordKey(map, overrideKey, 'text', true)
+      } else {
+        scanTemplateString(node.gate.command, map)
+      }
       scanTemplateString(node.gate.cwd, map, 'filePath')
     } else if (node.gate.kind === 'human_approval') {
       scanTemplateString(node.gate.title, map)

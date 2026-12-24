@@ -108,6 +108,7 @@ async function resolveDirectGovernedCliInvocation(
     const nextEnv: Record<string, string> = { ...env, ELECTRON_RUN_AS_NODE: '1' }
     delete nextEnv.NODE_OPTIONS
     delete nextEnv.NODE_REPL_EXTERNAL_MODULE
+    delete nextEnv.NODE_PATH
     return {
       program: process.execPath,
       args: [devCliEntry, ...argv],
@@ -159,6 +160,63 @@ export async function runDirectSandboxedShell(args: {
     !stripAuth && args.spawnToken
       ? await resolveDirectGovernedCliInvocation(command, env)
       : null
+  // When running a non-CLI command inside a confined Pelago folder snapshot sandbox, inject read-only source `.venv`/`node_modules` paths safely.
+  if (!directCli) {
+    try {
+      const { lstat, realpath } = await import('node:fs/promises')
+      const { delimiter, join, relative, resolve, sep } = await import('node:path')
+      const { pelagoPipelineSnapshotsRootReal } = await import(
+        '../bots/pelago-pipelines/pelago-pipeline-folder-snapshot'
+      )
+      const { isInsideRealRoot, readBoundedRegularFile } = await import(
+        '../bots/pelago-pipelines/pelago-pipeline-folder-diff'
+      )
+      const { assertNoSymlinkBetween } = await import('./pelago-direct-path-primitives')
+      const { hasForbiddenJsonKey } = await import('../../shared/ztc-events/ztc-json-path-evaluator')
+      const { windowsFsPath } = await import('../wsl/filesystem/wsl-unc-drive-fs-path')
+      const snapRootReal = await pelagoPipelineSnapshotsRootReal()
+      const dirReal = resolve(await realpath(windowsFsPath(dirPath)))
+      if (isInsideRealRoot(snapRootReal, dirReal) && dirReal !== snapRootReal) {
+        const segs = relative(snapRootReal, dirReal).split(sep).filter(Boolean)
+        const runSeg = segs[0]
+        if (runSeg && segs[1] === 'sandbox') {
+          const runDir = resolve(snapRootReal, runSeg)
+          const sandboxReal = resolve(runDir, 'sandbox')
+          const manifestPath = join(runDir, 'manifest.json')
+          await assertNoSymlinkBetween(snapRootReal, manifestPath)
+          const manifestBuf = await readBoundedRegularFile(manifestPath, 512 * 1024, snapRootReal)
+          if (manifestBuf) {
+            const parsed: unknown = JSON.parse(manifestBuf.buf.toString('utf8'))
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && !hasForbiddenJsonKey(parsed)) {
+              const srcRaw = (parsed as { sourceDir?: unknown }).sourceDir
+              if (typeof srcRaw === 'string' && srcRaw.trim()) {
+                const srcReal = resolve(await realpath(windowsFsPath(srcRaw.trim())))
+                const srcStat = await lstat(windowsFsPath(srcReal)).catch(() => null)
+                if (
+                  srcStat &&
+                  !srcStat.isSymbolicLink() &&
+                  srcStat.isDirectory() &&
+                  !isInsideRealRoot(sandboxReal, srcReal) &&
+                  !isInsideRealRoot(snapRootReal, srcReal)
+                ) {
+                  const extraBins = [
+                    join(srcReal, 'node_modules', '.bin'),
+                    join(srcReal, '.venv', process.platform === 'win32' ? 'Scripts' : 'bin'),
+                    join(srcReal, 'venv', process.platform === 'win32' ? 'Scripts' : 'bin')
+                  ]
+                  const pathKey = Object.keys(env).find((k) => k.toLowerCase() === 'path') ?? 'PATH'
+                  env[pathKey] = [...extraBins, env[pathKey] ?? ''].filter(Boolean).join(delimiter)
+                  env.NODE_PATH = join(srcReal, 'node_modules')
+                }
+              }
+            }
+          }
+        }
+      }
+    } catch {
+      // Non-fatal: continue with default sealed shell env.
+    }
+  }
   const directGitSteps = directCli ? null : parseSafeLocalGitCommitCommandSteps(command)
   if (directGitSteps && directGitSteps.length > 0) {
     // Execute validated safe local-branch git steps directly (zero shell; works identically on PowerShell 5.1/pwsh/sh).

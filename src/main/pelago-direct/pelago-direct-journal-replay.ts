@@ -34,6 +34,8 @@ export type DirectJournalReplayResult = {
   compactedMessages: number
   /** Canonical floor key observed during the exact replay read (eliminates TOCTOU). */
   floorKey?: string
+  /** Highest compacted-message count already recorded in a post-floor compaction divider (avoids duplicate dividers on restart). */
+  priorCompactionCount?: number
   /** Post-floor root user message texts captured BEFORE compaction (preserves attachment allowlists). */
   postFloorUserTexts?: string[]
 }
@@ -345,12 +347,24 @@ export async function replayJournalToIrMessagesWithMeta(
     const floor = await reads.contextFloor()
     const floorSeq = floor && (!beforeEpoch || floor.epoch === beforeEpoch) ? floor.sequence : 0
     const collected: AgentJournalRenderItem[] = []
+    let priorCompactionCount = 0
     await reads.visitItems(
-      { kinds: ['message', 'tool-call'], ...(options.signal ? { signal: options.signal } : {}) },
-      (_itemId, sequence, _body, _attribution, item) => {
-        if (floorSeq > 0 ? sequence > floorSeq : true) {
-          collected.push(item)
+      { kinds: ['message', 'tool-call', 'status'], ...(options.signal ? { signal: options.signal } : {}) },
+      (_itemId, sequence, body, _attribution, item) => {
+        if (floorSeq > 0 && sequence <= floorSeq) {
+          return
         }
+        if (body.kind === 'status') {
+          if (isRootAgentJournalItem(item) && body.presentation === 'compaction') {
+            const match = /\b(\d+)\s+earlier\s+(?:session\s+)?message/i.exec(body.text)
+            const count = match?.[1] ? Math.max(1, Number(match[1])) : 1
+            if (count > priorCompactionCount) {
+              priorCompactionCount = count
+            }
+          }
+          return
+        }
+        collected.push(item)
       }
     )
     const afterEpoch = (await reads.cursor?.())?.epoch
@@ -382,7 +396,7 @@ export async function replayJournalToIrMessagesWithMeta(
         })
       }
     }
-    return { ...result, floorKey }
+    return { ...result, floorKey, ...(priorCompactionCount > 0 ? { priorCompactionCount } : {}) }
   }
   return { messages: [], compactedMessages: 0, floorKey: '0', postFloorUserTexts: [] }
 }

@@ -47,6 +47,7 @@ export type StartPipelineRunInput = {
   sourceEventDispatchId?: string | null
   modelOverrides?: PelagoPipelineModelOverride[]
   maxTotalCostUsdOverride?: number | null
+  inheritedFolderSnapshot?: PelagoPipelineRun['cursor']['folderSnapshot']
   a2aCallerTokenId?: string | null
   a2aMessageId?: string
 }

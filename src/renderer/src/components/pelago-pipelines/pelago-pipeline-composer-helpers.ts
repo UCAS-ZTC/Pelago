@@ -82,6 +82,7 @@ export function serializeComposerSnapshot(state: {
   maxTotalCostUsd: string
   maxConcurrentRuns: string
   runWorktreeId: string
+  requiresWorkspace: boolean
   scheduleEnabled: boolean
   scheduleCron: string
   scheduleTimezone: string

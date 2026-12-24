@@ -168,10 +168,27 @@ export function buildVerifiedArtifactRecord(args: {
     .map((span, idx) => ({ ...span, spanId: `sp_${idx + 1}` }))
 
   const parts: PelagoArtifactPart[] = []
-  if (args.summaryText?.trim()) {
+  const synthesizedSummary =
+    args.summaryText?.trim() ||
+    (emittedSpans.length > 0
+      ? [
+          `${meta.title} (${verification.groundedCount}/${verification.totalClaims} grounded)`,
+          ...emittedSpans.slice(0, 40).map((s) => {
+            const attrs =
+              s.attributes && Object.keys(s.attributes).length > 0
+                ? ` (${Object.entries(s.attributes)
+                    .map(([k, v]) => `${k}=${Array.isArray(v) ? v.join(',') : String(v)}`)
+                    .join(', ')})`
+                : ''
+            const tag = s.alignmentStatus === 'ungrounded' ? ' [ungrounded]' : ''
+            return `- [${s.extractionClass}]${tag} ${s.extractionText}${attrs}`
+          })
+        ].join('\n')
+      : '')
+  if (synthesizedSummary) {
     parts.push({
       kind: 'text',
-      text: scrubDirectToolText(args.summaryText.trim(), vaultSecrets),
+      text: scrubDirectToolText(synthesizedSummary, vaultSecrets).slice(0, 8_000),
       mediaType: 'text/markdown'
     })
   }

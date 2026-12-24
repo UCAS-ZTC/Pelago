@@ -205,7 +205,12 @@ export function encodeIrToOpenAiResponsesRequest(
     out.instructions = instructions
   }
   if (ir.maxTokens !== undefined && ir.maxTokens > 0) {
-    out.max_output_tokens = ir.maxTokens
+    const ctxCap =
+      ir.targetContextWindowTokens !== undefined && ir.targetContextWindowTokens > 0
+        ? Math.max(256, Math.floor(ir.targetContextWindowTokens * 0.5))
+        : undefined
+    out.max_output_tokens =
+      ctxCap !== undefined ? Math.min(Math.floor(ir.maxTokens), ctxCap) : Math.floor(ir.maxTokens)
   }
   if (ir.parallelToolCalls !== undefined) {
     out.parallel_tool_calls = ir.parallelToolCalls

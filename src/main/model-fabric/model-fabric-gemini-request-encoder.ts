@@ -226,7 +226,12 @@ export function encodeIrToGeminiRequest(
   }
   const gen: Record<string, unknown> = {}
   if (ir.maxTokens !== undefined && ir.maxTokens > 0) {
-    gen.maxOutputTokens = ir.maxTokens
+    const ctxCap =
+      ir.targetContextWindowTokens !== undefined && ir.targetContextWindowTokens > 0
+        ? Math.max(256, Math.floor(ir.targetContextWindowTokens * 0.5))
+        : undefined
+    gen.maxOutputTokens =
+      ctxCap !== undefined ? Math.min(Math.floor(ir.maxTokens), ctxCap) : Math.floor(ir.maxTokens)
   }
   if (ir.temperature !== undefined) {
     gen.temperature = ir.temperature

@@ -51,14 +51,16 @@ export type PipelineGateDeps = GroundingGateDeps & {
 const MAX_GATE_OUTPUT_BYTES = 16_384
 export const SHELL_ENV_ALLOWLIST = new Set([
   'PATH', 'Path', 'HOME', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'SystemRoot', 'SYSTEMROOT',
-  'WINDIR', 'COMSPEC', 'ComSpec', 'PATHEXT', 'TEMP', 'TMP', 'TMPDIR', 'LANG', 'LC_ALL', 'TERM'
+  'WINDIR', 'COMSPEC', 'ComSpec', 'PATHEXT', 'TEMP', 'TMP', 'TMPDIR', 'LANG', 'LC_ALL', 'TERM',
+  'LOCALAPPDATA', 'APPDATA', 'GOPATH', 'GOCACHE', 'GOMODCACHE', 'JAVA_HOME', 'CARGO_HOME',
+  'RUSTUP_HOME', 'XDG_CACHE_HOME', 'PROGRAMFILES', 'ProgramFiles', 'USER', 'USERNAME'
 ])
 
 export function buildAllowlistedShellEnv(
   runId: string,
   boundVars: Record<string, string>
 ): Record<string, string> {
-  const env: Record<string, string> = {}
+  const env: Record<string, string> = { CI: 'true' }
   for (const [k, v] of Object.entries(process.env)) {
     if (typeof v === 'string' && SHELL_ENV_ALLOWLIST.has(k)) {
       env[k] = v

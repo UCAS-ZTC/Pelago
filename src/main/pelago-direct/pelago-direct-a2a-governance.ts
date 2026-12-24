@@ -4,6 +4,8 @@ import type { PelagoDirectExecutionGovernanceBridge } from './pelago-direct-exec
 import type { ExecutionGovernanceDecision } from './pelago-direct-governance-policy'
 import type { PelagoDirectA2aPrecheckSuccess } from './pelago-direct-collab-a2a-ops'
 import type { PelagoDirectCollabServices } from './pelago-direct-collab-types'
+import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
+import { containsOutboundSecret } from './pelago-direct-web-url-guard'
 
 function readStr(args: Record<string, unknown>, key: string): string {
   const v = args[key]
@@ -32,6 +34,7 @@ export function classifyA2aDelegateGovernanceGate(input: {
   args: Record<string, unknown>
   governancePolicy: PelagoGovernancePolicy
   actsForOwner: boolean
+  allowAutonomousA2a?: boolean
 }): ExecutionGovernanceDecision | null {
   if (input.toolName !== 'a2a_delegate') {
     return null
@@ -43,8 +46,9 @@ export function classifyA2aDelegateGovernanceGate(input: {
         'Cross-team A2A tool "a2a_delegate" is blocked on external/untrusted triggers (requires verified owner provenance).'
     }
   }
-  // Mode B (autonomous): allow cross-team A2A calls to owner-registered peers without pausing; still scrubbed, rate-limited & audited.
-  if (input.governancePolicy === 'autonomous') {
+  // Mode B (autonomous): fail-closed — ONLY explicitly authorized leadership/delegated bots (`allowAutonomousA2a === true`)
+  // dispatch autonomously; ordinary member bots and unspecified callers still escalate to Founder approval.
+  if (input.governancePolicy === 'autonomous' && input.allowAutonomousA2a === true) {
     return { mode: 'pass' }
   }
   // Mode A (balanced) & Mode C (approval): require explicit Founder approval before sending outbound data to an external team.
@@ -108,6 +112,14 @@ export async function runA2aDelegatePrecheck(args: {
   return res.ok ? { ok: true, pre: res } : { ok: false, reason: res.reason }
 }
 
+export type PelagoA2aAuditMeta = {
+  peerName?: string
+  endpointHost?: string
+  remoteTaskId?: string
+  state?: string
+  promptPreview?: string
+}
+
 /** Records irreversible governance audit entry for `a2a_delegate`. */
 export async function recordA2aDelegatePostAudit(input: {
   bridge: PelagoDirectExecutionGovernanceBridge
@@ -117,26 +129,43 @@ export async function recordA2aDelegatePostAudit(input: {
   args: Record<string, unknown>
   approvedProposalId?: string
   secrets: readonly string[]
+  a2aMeta?: PelagoA2aAuditMeta
   outcome: { isError: boolean; interrupted?: boolean }
 }): Promise<boolean> {
   if (input.toolName !== 'a2a_delegate') {
     return false
   }
   const peerId = readStr(input.args, 'peer_id') || 'peer'
+  const peerLabel = input.a2aMeta?.peerName?.trim() || peerId
   const skillId = readStr(input.args, 'skill_id') || undefined
+  const rawPrompt = input.a2aMeta?.promptPreview || readStr(input.args, 'prompt')
+  const promptPreview = !rawPrompt
+    ? ''
+    : containsOutboundSecret(rawPrompt, input.secrets)
+      ? '[redacted: blocked outbound secret]'
+      : scrubDirectToolText(rawPrompt, input.secrets).slice(0, 240)
+  const failed = input.outcome.isError || (input.a2aMeta?.state && input.a2aMeta.state !== 'completed')
+  const verb = input.outcome.interrupted
+    ? 'Interrupted cross-team A2A request to'
+    : failed
+      ? 'Cross-team A2A request failed for'
+      : 'Delegated cross-team A2A request to'
   await input.bridge.recordIrreversibleAudit({
     sessionId: input.sessionId,
     botId: input.botId,
     action: 'exec.a2a_invoke',
-    targetId: skillId ? `${peerId}/${skillId}`.slice(0, 140) : peerId.slice(0, 140),
-    summary: skillId
-      ? `Delegated cross-team A2A request to ${peerId} (${skillId})`
-      : `Delegated cross-team A2A request to ${peerId}`,
+    targetId: skillId ? `${peerLabel}/${skillId}`.slice(0, 140) : peerLabel.slice(0, 140),
+    summary: skillId ? `${verb} ${peerLabel} (${skillId})` : `${verb} ${peerLabel}`,
     details: {
       tool: 'a2a_delegate',
       peerId,
+      ...(input.a2aMeta?.peerName ? { peerName: input.a2aMeta.peerName } : {}),
+      ...(input.a2aMeta?.endpointHost ? { endpointHost: input.a2aMeta.endpointHost } : {}),
+      ...(input.a2aMeta?.remoteTaskId ? { remoteTaskId: input.a2aMeta.remoteTaskId } : {}),
+      ...(input.a2aMeta?.state ? { state: input.a2aMeta.state } : {}),
       ...(skillId ? { skillId } : {}),
-      isError: input.outcome.isError,
+      ...(promptPreview ? { promptPreview } : {}),
+      isError: Boolean(failed),
       ...(input.outcome.interrupted ? { interrupted: true } : {})
     },
     approvedProposalId: input.approvedProposalId,

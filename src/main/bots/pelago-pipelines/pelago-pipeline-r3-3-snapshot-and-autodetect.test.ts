@@ -278,18 +278,22 @@ describe('R3-3: Non-Git Folder Snapshot Isolation, Diff, Conflict-Checked Apply 
     expect(postApplyInspect.conflicts).toEqual([])
     expect(postApplyInspect.diff.diffPreview).toContain('return a + b')
 
-    // Post-apply live edit blocks unforced rollback to avoid silent clobber!
+    // Post-apply live edit surfaces in inspectFolderSnapshotDiff AND blocks unforced rollback to avoid silent clobber!
     await writeFile(join(liveDir, 'app.py'), 'def add(a, b):\n    return a + b + 1\n')
+    const postApplyConflictInspect = await inspectFolderSnapshotDiff({
+      snapshot: applied.snapshot,
+      vaultSecrets: []
+    })
+    expect(postApplyConflictInspect.conflicts).toContain('app.py')
     await expect(
       rollbackAppliedFolderSnapshot({ snapshot: applied.snapshot })
     ).rejects.toThrow(/edited after Apply/i)
-    await writeFile(join(liveDir, 'app.py'), 'def add(a, b):\n    return a + b\n')
 
-    // Cannot discard an applied snapshot
-    await expect(discardFolderSnapshot({ snapshot: applied.snapshot })).rejects.toThrow(/cannot discard/i)
-
-    // 1-Click Rollback restores exact pre-apply state
-    const rolled = await rollbackAppliedFolderSnapshot({ snapshot: applied.snapshot })
+    // Force rollback overwrites the post-apply edit and restores exact pre-apply state
+    const rolled = await rollbackAppliedFolderSnapshot({
+      snapshot: applied.snapshot,
+      force: true
+    })
     expect(rolled.snapshot.status).toBe('rolled_back')
     expect(rolled.restoredCount).toBe(3)
     expect(rolled.removedCount).toBe(1)
@@ -301,6 +305,14 @@ describe('R3-3: Non-Git Folder Snapshot Isolation, Diff, Conflict-Checked Apply 
     const discarded = await discardFolderSnapshot({ snapshot: rolled.snapshot })
     expect(discarded.status).toBe('discarded')
     await expect(readFile(join(snap.sandboxDir, 'app.py'), 'utf8')).rejects.toThrow()
+
+    // Also verify "Clean Up Backup" allows discarding an applied snapshot once founder no longer needs rollback
+    const snap2 = await createFolderRunSnapshot({ runId: 'prun_snap_cleanup', sourceDir: liveDir })
+    await writeFile(join(snap2.sandboxDir, 'app.py'), 'def add(a, b):\n    return a + b\n')
+    const applied2 = await applyFolderSnapshotToSource({ snapshot: snap2, vaultSecrets: [] })
+    const cleaned = await discardFolderSnapshot({ snapshot: applied2.snapshot })
+    expect(cleaned.status).toBe('discarded')
+    await expect(readFile(join(snap2.sandboxDir, 'app.py'), 'utf8')).rejects.toThrow()
   })
 
   it('routes Repo.kind === "folder" into pre-run folder snapshot isolation instead of createManagedWorktree', async () => {

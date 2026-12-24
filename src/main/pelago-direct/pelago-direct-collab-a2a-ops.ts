@@ -184,25 +184,46 @@ export async function delegateCollabA2a(
     signal
   })
   const { summary, data } = decodeA2aReplyParts(task, secrets)
+  const peerHost = (() => {
+    try {
+      return new URL(peer.endpointUrl || peer.cardUrl).host
+    } catch {
+      return ''
+    }
+  })()
+  const safePeerName = scrubDirectToolText(peer.name, secrets)
   if (task.status.state !== 'completed') {
-    throw new Error(
-      scrubDirectToolText(
-        summary || `Remote A2A peer "${peer.name}" ended with state "${task.status.state}".`,
-        secrets
-      ).slice(0, 500)
-    )
+    const cleanReason = scrubDirectToolText(
+      summary || `Remote A2A peer "${peer.name}" ended with state "${task.status.state}".`,
+      secrets
+    ).slice(0, 1_500)
+    return {
+      result: {
+        ok: false,
+        peerId: peer.peerId,
+        peerName: safePeerName,
+        ...(peerHost ? { endpointHost: peerHost } : {}),
+        ...(pre.skillId ? { skillId: pre.skillId } : {}),
+        remoteTaskId: task.id,
+        state: task.status.state,
+        summary: cleanReason,
+        ...(Object.keys(data).length > 0 ? { data } : {})
+      },
+      untrustedSourceLabel: `External A2A peer "${safePeerName}" (${peer.peerId}) response`
+    }
   }
   return {
     result: {
       ok: true,
       peerId: peer.peerId,
-      peerName: scrubDirectToolText(peer.name, secrets),
+      peerName: safePeerName,
+      ...(peerHost ? { endpointHost: peerHost } : {}),
       ...(pre.skillId ? { skillId: pre.skillId } : {}),
       remoteTaskId: task.id,
       state: task.status.state,
       summary,
       ...(Object.keys(data).length > 0 ? { data } : {})
     },
-    untrustedSourceLabel: `External A2A peer "${scrubDirectToolText(peer.name, secrets)}" (${peer.peerId}) response`
+    untrustedSourceLabel: `External A2A peer "${safePeerName}" (${peer.peerId}) response`
   }
 }

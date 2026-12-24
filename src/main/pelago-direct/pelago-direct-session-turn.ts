@@ -3,6 +3,7 @@ import type { AgentSessionContextUsage } from '../../shared/agent-session/conver
 import type { AgentSessionFailureFact } from '../../shared/agent-session/failures/agent-session-failure'
 import type { NativeChatBlock } from '../../shared/native-chat/native-chat-types'
 import { resolveEffectiveWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
+import { effectiveBotAuthority } from '../../shared/ztc-bots/pelago-org-authority'
 import { readCompanyModelPolicy } from '../bots/pelago-model-routing/pelago-model-registry-store'
 import { readZtcSharedDefaults } from '../bots/ztc-shared/ztc-shared-defaults-and-skills'
 import { getHostModelFabricService } from '../model-fabric/model-fabric-runtime-service'
@@ -42,7 +43,10 @@ import {
   resolveStandingInstructionsMaxBytes
 } from './pelago-direct-context-budget'
 import { resolveDirectContextProfile } from './pelago-direct-context-usage'
-import { isModelToolsKnownUnsupported } from './pelago-direct-error-recovery'
+import {
+  ensureUnsupportedToolsCacheLoaded,
+  isModelToolsKnownUnsupported
+} from './pelago-direct-error-recovery'
 import { toolsForDirectMode } from './pelago-direct-tool-policy'
 import type { RunPelagoDirectSessionTurnParams } from './pelago-direct-session-types'
 import { buildDirectTurnSystemPrompts, resolveDirectTurnAccessSnapshot } from './pelago-direct-turn-prompts'
@@ -159,11 +163,25 @@ export async function executePelagoDirectSessionTurn(
     ])
     if (!policyResult.ok) { throw new Error(policyResult.error) }
     if (policyResult.downgraded) { emitNotice(policyResult.notice) }
-    const contextProfile = await resolveDirectContextProfile(
+    await ensureUnsupportedToolsCacheLoaded()
+    const rawContextProfile = await resolveDirectContextProfile(
       policyResult.selection.providerId,
       policyResult.selection.modelId,
       modelFabricService.store
     )
+    const narrowedWindow =
+      args.effectiveWindowCapTokens &&
+      args.effectiveWindowCapTokens < rawContextProfile.contextWindowTokens
+        ? Math.max(2_048, Math.floor(args.effectiveWindowCapTokens))
+        : rawContextProfile.contextWindowTokens
+    const contextProfile =
+      narrowedWindow < rawContextProfile.contextWindowTokens
+        ? {
+            ...rawContextProfile,
+            contextWindowTokens: narrowedWindow,
+            compactToolsMode: rawContextProfile.compactToolsMode || narrowedWindow <= 32_768
+          }
+        : rawContextProfile
     const hasExposedMcp = args.interactionMode !== 'plan' && mcpSnap.tools.length > 0
     const hasWebAccess = webAccessPolicy.enabled && args.readOnlyMode === null && actsForOwner
     const hasVaultProxy = args.readOnlyMode === null && actsForOwner && !personaUnavailable
@@ -188,7 +206,7 @@ export async function executePelagoDirectSessionTurn(
         isModelToolsKnownUnsupported(policyResult.selection.providerId, policyResult.selection.modelId))
     const compactToolController =
       !toolsDisabled && contextProfile.compactToolsMode && allAuthorizedTools.length > 0
-        ? createCompactToolController(allAuthorizedTools)
+        ? createCompactToolController(allAuthorizedTools, args.unlockedCompactTools)
         : undefined
     const activeTurnTools = toolsDisabled
       ? []
@@ -204,6 +222,7 @@ export async function executePelagoDirectSessionTurn(
       hasControlledBrowser,
       hasVaultProxy,
       hasA2aCollab,
+      interactionMode: args.interactionMode,
       liveStandingInstructions,
       compactMode: contextProfile.compactToolsMode,
       deferredToolCategories: compactToolController?.getDeferredCategories(),
@@ -229,7 +248,11 @@ export async function executePelagoDirectSessionTurn(
     const replayCompactedNoticeEmitted =
       replay.compactedMessages > 0 &&
       (args.shouldEmitCompactionNotice
-        ? args.shouldEmitCompactionNotice(floorKey, replay.compactedMessages)
+        ? args.shouldEmitCompactionNotice(
+            floorKey,
+            replay.compactedMessages,
+            replay.priorCompactionCount
+          )
         : true)
     if (replayCompactedNoticeEmitted) {
       emitNotice(`Compacted ${replay.compactedMessages} earlier session message(s) into a concise context summary.`, 'compaction')
@@ -248,6 +271,17 @@ export async function executePelagoDirectSessionTurn(
     const checkBudgetHardLocked = buildDirectBudgetCheck(liveBot, effectiveBudget, companyPolicy, emitNotice, {
       departments: deptSnap.departments, departmentsUnavailable: deptSnap.unavailable, allBots: args.listBots?.()
     })
+    const computeAllowAutonomousA2a = (targetBot: typeof liveBot): boolean => {
+      if (targetBot === null) {
+        return !isBotHomeSession && !hasBoundPersona
+      }
+      if (targetBot.paused) {
+        return false
+      }
+      const auth = effectiveBotAuthority(targetBot, governancePolicy)
+      return auth.manageSubordinates || auth.manageSharedHub
+    }
+    const allowAutonomousA2a = computeAllowAutonomousA2a(liveBot)
     const res = await runPelagoDirectTurnLoop({
       sessionId: args.sessionId,
       agent: 'pelago-direct',
@@ -255,6 +289,12 @@ export async function executePelagoDirectSessionTurn(
       initialBotId: args.initialBotId ?? null,
       isBotHomeSession,
       hasBoundPersona: hasBoundPersona && !personaUnavailable,
+      allowAutonomousA2a,
+      getAllowAutonomousA2a: () =>
+        computeAllowAutonomousA2a(args.readBot ? args.readBot() : args.bot),
+      ...(args.onEffectiveWindowNarrowed
+        ? { onEffectiveWindowNarrowed: args.onEffectiveWindowNarrowed }
+        : {}),
       isStructuredWorkerSession,
       getIsStructuredWorkerSession: () => {
         const currentBot = args.readBot ? args.readBot() : args.bot

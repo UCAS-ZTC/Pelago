@@ -256,13 +256,15 @@ export function extractGovernanceDetailHint(
     case 'exec.a2a_invoke': {
       const peerName =
         cleanSnippet(payload?.peerName, 48) ??
+        cleanSnippet(after?.peerName, 48) ??
         cleanSnippet(payload?.peerId, 48) ??
         cleanSnippet(after?.peerId, 48)
       const skill = cleanSnippet(payload?.skillId, 40) ?? cleanSnippet(after?.skillId, 40)
-      if (peerName && skill) {
-        return `${peerName} · ${skill}`
-      }
-      return peerName ?? target
+      const host = cleanSnippet(payload?.domain, 40) ?? cleanSnippet(after?.endpointHost, 40)
+      const taskId = cleanSnippet(after?.remoteTaskId, 32)
+      const failedTag = after?.isError === true ? '[Failed]' : null
+      const parts = [peerName, skill, host, taskId, failedTag].filter(Boolean)
+      return parts.length > 0 ? parts.join(' · ') : target
     }
   }
 }

@@ -74,8 +74,12 @@ export function buildInitialPipelineRun(params: {
   if (hasForbiddenJsonKey(runInput) || hasForbiddenJsonKey(def.defaultState)) {
     throw new Error('Pipeline input or defaultState contains forbidden keys.')
   }
+  const normalizedRunInput: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(runInput)) {
+    normalizedRunInput[k] = typeof v === 'string' && v.trim() === '' ? '' : v
+  }
   const clonedDefaultState = structuredClone(def.defaultState)
-  const effectiveInput: Record<string, unknown> = { ...clonedDefaultState, ...runInput }
+  const effectiveInput: Record<string, unknown> = { ...clonedDefaultState, ...normalizedRunInput }
   if (Buffer.byteLength(JSON.stringify(effectiveInput), 'utf8') > MAX_PIPELINE_RUN_INPUT_BYTES) {
     throw new Error(`Pipeline input exceeds ${MAX_PIPELINE_RUN_INPUT_BYTES} byte cap.`)
   }
@@ -120,6 +124,9 @@ export function buildInitialPipelineRun(params: {
   }
   if (typeof input.sourceEventDispatchId === 'string' && input.sourceEventDispatchId.trim()) {
     Reflect.set(cursor, 'sourceEventDispatchId', input.sourceEventDispatchId.trim())
+  }
+  if (input.inheritedFolderSnapshot) {
+    cursor.folderSnapshot = input.inheritedFolderSnapshot
   }
 
   const run: PelagoPipelineRun = {

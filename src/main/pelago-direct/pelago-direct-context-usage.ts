@@ -24,7 +24,7 @@ const VALID_REASONING_EFFORTS = new Set<ModelFabricIrReasoningEffort>([
 ])
 
 const LOCAL_MODEL_ID_HINT_RE =
-  /(?:^|\/)(?:ollama|lmstudio|local)\/|:local$|(?:^|[/:_-])(?:llama2|llama3(?:\.[123])?|qwen2\.5|qwen3|gemma2?|gemma3|phi3|phi4|mistral|mixtral|codellama|tinyllama|smollm|starcoder|yi|vicuna|orca-mini|nomic):/i
+  /(?:^|\/)(?:ollama|lmstudio|local)\/|:local$|(?:^|[/:_-])(?:llama2|llama3(?:\.[123])?|llama4|qwen2(?:\.5)?|qwen3|qwq|deepseek-r1|deepseek-coder|gemma2?|gemma3|phi3|phi4|mistral|mixtral|codellama|tinyllama|smollm|starcoder|yi|vicuna|orca-mini|nomic):/i
 const TINY_LOCAL_PARAM_RE = /:(?:0\.5|1|1\.5|1\.7|2|3|4)b(?:[-_]|$)/i
 const LOCAL_8K_FAMILY_RE =
   /(?:^|[/:_-])(?:llama2|llama3(?!\.[123])|gemma(?!3)|gemma2|phi3|codellama|tinyllama|smollm|mistral(?!-nemo|-large|-small))/i

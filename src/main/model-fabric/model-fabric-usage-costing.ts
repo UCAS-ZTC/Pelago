@@ -25,7 +25,11 @@ export function isLocalModelFabricProvider(provider: ModelFabricProvider | null)
     return true
   }
   try {
-    return isExplicitLoopbackHost(new URL(provider.baseUrl).hostname)
+    const parsed = new URL(provider.baseUrl)
+    if (parsed.port === '11434' || /\/ollama(?:\/|$)/i.test(parsed.pathname)) {
+      return true
+    }
+    return isExplicitLoopbackHost(parsed.hostname)
   } catch {
     return false
   }

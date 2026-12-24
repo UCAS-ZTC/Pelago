@@ -53,6 +53,8 @@ export type PelagoDirectTurnParams = DirectReadSandboxOptions &
   getIsStructuredWorkerSession?: () => boolean
   actsForOwner?: boolean
   getActsForOwner?: () => boolean
+  allowAutonomousA2a?: boolean
+  getAllowAutonomousA2a?: () => boolean
   pelagoDirectCollab?: PelagoDirectCollabServices
   collabTools?: readonly ModelFabricIrTool[]
   worktreeId?: string | null
@@ -86,6 +88,7 @@ export type PelagoDirectTurnParams = DirectReadSandboxOptions &
   compactToolController?: PelagoDirectCompactToolController
   toolsDisabled?: boolean
   replayCompactedNoticeEmitted?: boolean
+  onEffectiveWindowNarrowed?: (capTokens: number) => void
   emitNotice?: (text: string, presentation?: 'turn-notice' | 'compaction') => void
   vaultSecrets?: readonly string[]
   resolveCallerVaultScope?: () => Promise<VaultProxyCallerScope>
@@ -219,6 +222,12 @@ export async function executeDirectIterationTools(input: {
       activeSelection: activeSelection ?? params.selection,
       isStructuredWorkerSession: liveStructuredWorker,
       actsForOwner: liveActsForOwner,
+      allowAutonomousA2a: params.getAllowAutonomousA2a
+        ? params.getAllowAutonomousA2a()
+        : params.allowAutonomousA2a,
+      emitApprovalWaitNotice: params.emitNotice
+        ? (msg) => params.emitNotice?.(msg, 'turn-notice')
+        : undefined,
       ...(liveActsForOwner !== true
         ? { writableAllowedDirs: [], readonlyAllowedWorkspaces: [] }
         : {}),

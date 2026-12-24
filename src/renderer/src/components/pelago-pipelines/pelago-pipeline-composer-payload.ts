@@ -51,6 +51,7 @@ export function buildComposerUpsertPayload(params: {
   maxTotalCostUsd: string
   maxConcurrentRuns: string
   runWorktreeId: string
+  requiresWorkspace?: boolean
   scheduleEnabled: boolean
   scheduleCron: string
   scheduleTimezone: string
@@ -99,7 +100,9 @@ export function buildComposerUpsertPayload(params: {
   }
 
   const chosenWorktreeId =
-    params.runWorktreeId === SHARED_EXPORTS_WORKTREE_VALUE ? null : params.runWorktreeId
+    !params.runWorktreeId || params.runWorktreeId === SHARED_EXPORTS_WORKTREE_VALUE
+      ? null
+      : params.runWorktreeId
   let nextSchedule: PelagoPipelineSchedule | null = null
   if (params.editing?.schedule) {
     const { input: _prevInput, ...restPrev } = params.editing.schedule
@@ -150,7 +153,7 @@ export function buildComposerUpsertPayload(params: {
       rootNode: params.rootNode,
       defaultState,
       defaultWorktreeId: chosenWorktreeId,
-      ...(params.editing?.requiresWorkspace ? { requiresWorkspace: true } : {}),
+      requiresWorkspace: params.requiresWorkspace,
       schedule: nextSchedule,
       maxTotalCostUsd: validatedCost,
       maxConcurrentRuns: parsedConc

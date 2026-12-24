@@ -118,6 +118,7 @@ export async function executePipelineRunLifecycle(args: {
       }
     }
 
+    const hadPersistedFolderSnapshot = Boolean(claimed.cursor.folderSnapshot)
     const workspace = deps.prepareRunWorkspace
       ? await deps.prepareRunWorkspace(claimed, def, { skipShellGates })
       : null
@@ -140,14 +141,31 @@ export async function executePipelineRunLifecycle(args: {
       workspaceCursorDirty = true
     }
     if (workspace?.isFolderSnapshot && workspace.folderSnapshot) {
-      claimed.cursor.folderSnapshot = workspace.folderSnapshot
-      workspaceCursorDirty = true
+      const prevSnap = claimed.cursor.folderSnapshot
+      if (!prevSnap || prevSnap.sandboxDir !== workspace.folderSnapshot.sandboxDir) {
+        claimed.cursor.folderSnapshot = workspace.folderSnapshot
+        workspaceCursorDirty = true
+      }
     }
     if (workspaceCursorDirty) {
-      await store.updateRunState(claimed.runId, ['working'], {
+      const savedCursor = await store.updateRunState(claimed.runId, ['working'], {
         cursor: claimed.cursor,
         updatedAt: now()
       })
+      if (
+        !savedCursor &&
+        !hadPersistedFolderSnapshot &&
+        workspace?.isFolderSnapshot &&
+        workspace.folderSnapshot &&
+        workspace.folderSnapshot.runId === claimed.runId
+      ) {
+        const latest = await store.getRun(claimed.runId).catch(() => null)
+        if (latest?.status === 'canceled') {
+          const { discardFolderSnapshot } = await import('./pelago-pipeline-folder-snapshot')
+          await discardFolderSnapshot({ snapshot: workspace.folderSnapshot }).catch(() => undefined)
+        }
+        throw new Error('Pipeline run state changed while initializing non-Git folder snapshot.')
+      }
     }
 
     const ctx: PipelineNodeRuntimeState = {

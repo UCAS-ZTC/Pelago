@@ -10,6 +10,9 @@ import {
 import { startsBotGroupRequest } from '../../shared/bots/bot-group-schema'
 import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
 import { normalizeBotOrg } from '../../shared/ztc-bots/pelago-org-tree'
+import { getHostModelFabricProviderStore } from '../model-fabric/model-fabric-provider-store'
+import { resolveDirectContextProfile } from '../pelago-direct/pelago-direct-context-usage'
+import { isModelToolsKnownUnsupported } from '../pelago-direct/pelago-direct-error-recovery'
 import {
   MAX_CLARIFICATION_ROUNDS,
   collectAncestorFanoutChain,
@@ -419,11 +422,26 @@ export async function tryConvergeFanoutLocked(
   }
 
   const trustedOwnerRoot = !isUntrustedRootPost(root)
+  const parentBot = bots.find((b) => b.id === parentTurn.botId)
+  const parentContextProfile =
+    parentBot?.modelFabric?.providerId && parentBot?.modelFabric?.modelId
+      ? await resolveDirectContextProfile(
+          parentBot.modelFabric.providerId,
+          parentBot.modelFabric.modelId,
+          getHostModelFabricProviderStore()
+        ).catch(() => null)
+      : null
+  const parentContextMaxChars =
+    parentContextProfile && parentContextProfile.contextWindowTokens <= 16_384
+      ? Math.max(5_000, Math.floor(parentContextProfile.contextWindowTokens * 1.1))
+      : parentContextProfile && parentContextProfile.contextWindowTokens <= 32_768
+        ? 16_000
+        : undefined
   const spillPointers = new Map<string, SpillFilePointer>()
   const newlySpilledTurnPaths = new Map<string, string>()
   if (trustedOwnerRoot) {
     const withText = combinedStatuses.filter((s) => Boolean(resolvedReplies.get(s.operationId)?.trim()))
-    const perSiblingBudget = computePerSiblingSynthesisBudget(withText.length)
+    const perSiblingBudget = computePerSiblingSynthesisBudget(withText.length, parentContextMaxChars)
     for (const status of withText) {
       if (status.fullReplyPath) {
         const absPath = await resolveExistingSpillFullPath(
@@ -487,7 +505,21 @@ export async function tryConvergeFanoutLocked(
       recentFiles: sharedFilesResult.files,
       includeLocalPaths: trustedOwnerRoot,
       clarificationRound: shouldClarifyWake ? nextClarificationRound : undefined,
-      clarificationLimitReached
+      clarificationLimitReached,
+      ...(parentContextProfile
+        ? {
+            targetContextWindowTokens: parentContextProfile.contextWindowTokens,
+            targetSupportsTools:
+              parentContextProfile.supportsTools === 'unknown'
+                ? parentBot?.modelFabric
+                  ? !isModelToolsKnownUnsupported(
+                      parentBot.modelFabric.providerId,
+                      parentBot.modelFabric.modelId
+                    )
+                  : undefined
+                : parentContextProfile.supportsTools
+          }
+        : {})
     })
   )
 

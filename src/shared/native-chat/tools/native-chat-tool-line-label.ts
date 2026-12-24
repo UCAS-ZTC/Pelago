@@ -122,12 +122,31 @@ export function nativeChatToolLineLabel(
     }
     target = filePath?.split(/[\\/]/).findLast((part) => part.length > 0) ?? target
   } else if (category === 'subAgentActivity') {
-    verb = 'subagent'
-    target = nativeChatToolInputText(call.input, 'description') ?? target
-    title = target
+    const lowerName = call.name.trim().toLowerCase()
+    if (lowerName === 'a2a_delegate') {
+      const inputObj =
+        call.input && typeof call.input === 'object' ? (call.input as Record<string, unknown>) : null
+      const peerId = typeof inputObj?.peer_id === 'string' ? inputObj.peer_id.trim() : ''
+      const skillId = typeof inputObj?.skill_id === 'string' ? inputObj.skill_id.trim() : ''
+      target = peerId
+        ? skillId
+          ? `A2A · ${peerId} (${skillId})`
+          : `A2A · ${peerId}`
+        : target
+      title = target
+      verb = phaseVerb(phase, { running: 'running', completed: 'ran', failed: 'triedEdit' })
+    } else {
+      verb = 'subagent'
+      target = nativeChatToolInputText(call.input, 'description') ?? target
+      title = target
+    }
   } else if (category === 'search') {
     verb = phaseVerb(phase, { running: 'searching', completed: 'searched', failed: 'triedSearch' })
   } else if (category === 'listFiles') {
+    if (call.name.trim().toLowerCase() === 'a2a_list_peers') {
+      target = 'External A2A Peers'
+      title = target
+    }
     verb = phaseVerb(phase, { running: 'listing', completed: 'listed', failed: 'triedList' })
   } else if (category === 'mcpToolCall') {
     const lowerName = call.name.trim().toLowerCase()

@@ -158,15 +158,22 @@ export function encodeIrToAnthropicRequest(
     ir.targetContextWindowTokens > 0
       ? Math.floor(ir.targetContextWindowTokens)
       : undefined
+  const hardOutputCap =
+    ctxWindow !== undefined
+      ? Math.max(256, Math.min(64_000, Math.floor(ctxWindow * 0.4)))
+      : undefined
   const defaultAnthropicMaxTokens =
-    ctxWindow !== undefined && ctxWindow < 24_000
-      ? Math.min(8192, Math.max(256, Math.floor(ctxWindow * 0.35)))
+    ctxWindow !== undefined && ctxWindow <= 32_768
+      ? Math.min(4_096, Math.max(256, Math.floor(ctxWindow * 0.2)))
       : 8192
   const thinkingMaxCap =
     ctxWindow !== undefined && ctxWindow < 65_536
-      ? Math.max(256, Math.floor(ctxWindow * 0.45))
+      ? Math.max(256, Math.floor(ctxWindow * 0.25))
       : undefined
-  let maxTokens = ir.maxTokens && ir.maxTokens > 0 ? ir.maxTokens : defaultAnthropicMaxTokens
+  let maxTokens = ir.maxTokens && ir.maxTokens > 0 ? Math.floor(ir.maxTokens) : defaultAnthropicMaxTokens
+  if (hardOutputCap !== undefined) {
+    maxTokens = Math.min(maxTokens, hardOutputCap)
+  }
   const requestedBudget = ir.thinkingBudgetTokens ?? effortToThinkingBudget(ir.reasoningEffort)
   let thinkingBudget: number | undefined
   if (requestedBudget !== undefined) {
@@ -174,6 +181,9 @@ export function encodeIrToAnthropicRequest(
     if (ir.maxTokens === undefined || ir.maxTokens <= 0) {
       const uncapped = Math.max(8192, desired + 4096)
       maxTokens = thinkingMaxCap !== undefined ? Math.min(uncapped, thinkingMaxCap) : uncapped
+    }
+    if (hardOutputCap !== undefined) {
+      maxTokens = Math.min(maxTokens, hardOutputCap)
     }
     if (maxTokens > MIN_ANTHROPIC_THINKING_BUDGET) {
       thinkingBudget = Math.min(desired, maxTokens - 1)

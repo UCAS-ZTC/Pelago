@@ -28,7 +28,7 @@ type FolderSnapshotBackupEntry = {
   appliedSha256?: string | null
 }
 
-type FolderSnapshotBackupManifest = {
+export type FolderSnapshotBackupManifest = {
   runId: string
   sourceDir: string
   appliedAt: number

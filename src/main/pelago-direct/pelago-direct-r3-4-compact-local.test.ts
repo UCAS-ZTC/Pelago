@@ -227,12 +227,12 @@ describe('R3-4 model capability profiling, Ollama probe, and num_ctx alignment',
       { ...baseIr, targetContextWindowTokens: 8192 },
       'qwen2.5:7b'
     )
-    expect(smallAnthropic.max_tokens).toBe(Math.floor(8192 * 0.35))
+    expect(smallAnthropic.max_tokens).toBe(Math.floor(8192 * 0.2))
     const smallThinkingAnthropic = encodeIrToAnthropicRequest(
       { ...baseIr, targetContextWindowTokens: 8192, reasoningEffort: 'high' },
       'qwen3:8b'
     )
-    expect(Number(smallThinkingAnthropic.max_tokens)).toBeLessThanOrEqual(Math.floor(8192 * 0.45))
+    expect(Number(smallThinkingAnthropic.max_tokens)).toBeLessThanOrEqual(Math.floor(8192 * 0.25))
     const largeAnthropic = encodeIrToAnthropicRequest(
       { ...baseIr, targetContextWindowTokens: 200_000 },
       'claude-sonnet-4-6'

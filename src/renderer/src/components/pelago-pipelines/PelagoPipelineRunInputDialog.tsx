@@ -17,7 +17,10 @@ import { Textarea } from '@/components/ui/textarea'
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
-import type { PelagoPipelineDefinition } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
+import type {
+  PelagoPipelineDefinition,
+  PelagoPipelineNode
+} from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 import {
   buildPipelineRunInputRecord,
   extractPipelineInputVariables
@@ -33,6 +36,28 @@ import {
 } from './use-pelago-pipeline-actions'
 
 export { PelagoPipelineWorkspaceSelect } from './PelagoPipelineWorkspaceField'
+
+function pipelineHasAutoTestShellGate(node: PelagoPipelineNode): boolean {
+  if (node.kind === 'gate_step') {
+    return node.gate.kind === 'shell' && node.gate.commandMode === 'auto_test'
+  }
+  if (node.kind === 'sequence') {
+    return node.steps.some(pipelineHasAutoTestShellGate)
+  }
+  if (node.kind === 'parallel') {
+    return node.branches.some(pipelineHasAutoTestShellGate)
+  }
+  if (node.kind === 'loop') {
+    return node.body.some(pipelineHasAutoTestShellGate)
+  }
+  if (node.kind === 'branch') {
+    return (
+      node.thenSteps.some(pipelineHasAutoTestShellGate) ||
+      (node.elseSteps ?? []).some(pipelineHasAutoTestShellGate)
+    )
+  }
+  return false
+}
 
 function getLocalFilePathBridge(): ((file: File) => string) | null {
   const api = (window as unknown as { api?: { fs?: { getPathForFile?: (file: File) => string } } })
@@ -257,7 +282,8 @@ export function PelagoPipelineRunInputDialog({
                   !offline &&
                     effectiveWorktreeId &&
                     effectiveWorktreeId !== SHARED_EXPORTS_WORKTREE_VALUE &&
-                    vars.some((v) => v.key === 'testCommand')
+                    (pipelineHasAutoTestShellGate(pipeline.rootNode) ||
+                      vars.some((v) => v.key === 'testCommand'))
                 )}
               />
             </div>

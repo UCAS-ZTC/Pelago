@@ -27,15 +27,18 @@ export type StructuredAgentContextUsage = {
   categories: readonly AgentSessionContextUsageCategory[]
 }
 
-type ContextFactSource = Pick<AgentJournalRenderItem, 'sequence' | 'body'>
+type ContextFactSource = Pick<AgentJournalRenderItem, 'sequence' | 'body'> &
+  Partial<Pick<AgentJournalRenderItem, 'itemId' | 'turnScope'>>
 
 /** Resolve each newest fact independently in any iteration order; missing parts stay absent. */
 export function latestStructuredAgentContextFacts(
   items: Iterable<ContextFactSource>,
   minimumSequence = 0
 ): AgentSessionContextUsage {
-  let used: { sequence: number; fact: AgentSessionContextUsed } | null = null
+  let used: { sequence: number; itemId?: string; fact: AgentSessionContextUsed } | null = null
   let window: { sequence: number; fact: AgentSessionContextWindow } | null = null
+  let compactionSequence = 0
+  let compactionTurnItemId: string | null = null
   for (const item of items) {
     if (isAgentSessionContextClear(item.body) && item.sequence > minimumSequence) {
       minimumSequence = item.sequence
@@ -46,12 +49,34 @@ export function latestStructuredAgentContextFacts(
         window = null
       }
     }
+    if (
+      item.body.kind === 'status' &&
+      item.body.presentation === 'compaction' &&
+      item.sequence > compactionSequence
+    ) {
+      compactionSequence = item.sequence
+      compactionTurnItemId =
+        item.turnScope?.kind === 'turn' ? item.turnScope.turnItemId : null
+      if (
+        used &&
+        used.sequence <= compactionSequence &&
+        (!compactionTurnItemId || used.itemId !== compactionTurnItemId)
+      ) {
+        used = null
+      }
+    }
     if (item.sequence <= minimumSequence) {
       continue
     }
     const facts = readAgentJournalTurn(item.body)?.contextUsage
-    if (facts?.used && (used === null || item.sequence >= used.sequence)) {
-      used = { sequence: item.sequence, fact: facts.used }
+    const sameCompactionTurn =
+      Boolean(compactionTurnItemId) && item.itemId === compactionTurnItemId
+    if (
+      facts?.used &&
+      (item.sequence > compactionSequence || sameCompactionTurn) &&
+      (used === null || item.sequence >= used.sequence)
+    ) {
+      used = { sequence: item.sequence, itemId: item.itemId, fact: facts.used }
     }
     if (facts?.window && (window === null || item.sequence >= window.sequence)) {
       window = { sequence: item.sequence, fact: facts.window }
@@ -68,11 +93,22 @@ export function selectStructuredAgentContextUsage(
   live?: AgentSessionContextUsage | null
 ): StructuredAgentContextUsage | null {
   const clearedSequence = latestAgentSessionContextClearSequence(items)
-  const loaded = latestStructuredAgentContextFacts(
-    items,
-    Math.max(minimumSequence, clearedSequence)
+  const effectiveMin = Math.max(minimumSequence, clearedSequence)
+  const loaded = latestStructuredAgentContextFacts(items, effectiveMin)
+  const hasPostMinCompaction = items.some(
+    (item) =>
+      item.sequence > effectiveMin &&
+      item.body.kind === 'status' &&
+      item.body.presentation === 'compaction'
   )
-  const fallback = clearedSequence > minimumSequence ? undefined : wholeJournal
+  const fallback =
+    clearedSequence > minimumSequence
+      ? undefined
+      : hasPostMinCompaction && !loaded.used && wholeJournal
+        ? wholeJournal.window
+          ? { window: wholeJournal.window }
+          : undefined
+        : wholeJournal
   const persisted = { ...fallback, ...loaded }
   return summarizeStructuredAgentContextFacts(mergeLiveContextUsage(persisted, live))
 }

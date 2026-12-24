@@ -21,7 +21,10 @@ import type { PelagoGovernanceProposalRecord } from '../../../../shared/ztc-bots
 import type { PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
 import { labelDelegationStatus } from '../pelago-org/PelagoDelegationRow'
 import { formatLocalizedDelegationNote } from '../pelago-org/pelago-delegation-localized-messages'
-import { formatGovernanceRecordDisplay } from '../pelago-org/pelago-governance-format'
+import {
+  extractExecutionProposalPreview,
+  formatGovernanceRecordDisplay
+} from '../pelago-org/pelago-governance-format'
 
 export type PelagoNeedsYouItem =
   | {
@@ -196,13 +199,47 @@ export function usePelagoNeedsYouInbox({
       const actor =
         proposal.actorBotName || botNameById.get(proposal.actorBotId) || proposal.actorBotId
       const formatted = formatGovernanceRecordDisplay(proposal, t)
+      const isA2aApproval = proposal.action === 'exec.a2a_invoke'
+      const rawPreview = isA2aApproval ? extractExecutionProposalPreview(proposal) : null
+      const briefTitle = (() => {
+        if (isA2aApproval) {
+          try {
+            const parsed = JSON.parse(proposal.payloadJson || '{}') as {
+              peerName?: string
+              peerId?: string
+              skillId?: string
+              domain?: string
+            }
+            const peer = parsed.peerName?.trim() || parsed.peerId?.trim() || proposal.targetId
+            const skill = parsed.skillId?.trim()
+            return skill ? `A2A · ${peer} (${skill})` : `A2A · ${peer}`
+          } catch {
+            return formatted.title
+          }
+        }
+        return formatted.title
+      })()
+      const briefSubtitle = (() => {
+        if (!isA2aApproval || !rawPreview) {
+          return `${actor} · ${formatted.actionLabel}`
+        }
+        const promptIdx = rawPreview.indexOf('\nprompt:')
+        const promptPart =
+          promptIdx !== -1
+            ? rawPreview.slice(promptIdx + '\nprompt:'.length).trim()
+            : rawPreview.startsWith('prompt:')
+              ? rawPreview.slice('prompt:'.length).trim()
+              : rawPreview
+        const cleanSnippet = promptPart.replace(/\s+/g, ' ').slice(0, 140)
+        return `${actor} · ${cleanSnippet}`
+      })()
       out.push({
         id: `approval:${proposal.proposalId}`,
         kind: 'approval',
         priority: 0,
         createdAt: proposal.createdAt,
-        title: formatted.title,
-        subtitle: `${actor} · ${formatted.actionLabel}`,
+        title: briefTitle,
+        subtitle: briefSubtitle,
         proposal
       })
     }

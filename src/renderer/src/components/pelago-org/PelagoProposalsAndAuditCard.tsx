@@ -283,6 +283,21 @@ export function PelagoProposalsAndAuditCard({
                           <span className="break-words font-mono">{item.delegationId}</span>
                         ) : null}
                       </div>
+                      {(() => {
+                        try {
+                          const p = JSON.parse(item.payloadJson || '{}') as { diffPreview?: string }
+                          if (item.action === 'exec.a2a_invoke' && typeof p.diffPreview === 'string' && p.diffPreview.trim()) {
+                            return (
+                              <pre className="scrollbar-sleek max-h-60 overflow-x-auto overflow-y-auto whitespace-pre-wrap break-words rounded-md border border-border/60 bg-background/80 p-2 font-mono text-2xs text-foreground">
+                                {p.diffPreview}
+                              </pre>
+                            )
+                          }
+                        } catch {
+                          // Fall back to formatted payload below.
+                        }
+                        return null
+                      })()}
                       <pre className="scrollbar-sleek max-h-48 overflow-x-auto overflow-y-auto whitespace-pre-wrap break-words rounded-md bg-background/80 p-2 font-mono text-2xs text-foreground">
                         {formatPrettyJson(item.payloadJson)}
                       </pre>

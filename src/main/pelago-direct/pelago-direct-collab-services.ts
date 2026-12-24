@@ -368,11 +368,17 @@ export function createPelagoDirectCollabServices(
     listA2aPeers: async (caller, input, signal) =>
       listCollabA2aPeers(
         runtime,
-        await requireVerifiedOwnerBot(runtime, caller),
+        await requireVerifiedOwnerBot(runtime, caller, { allowPersonaDevTools: true }),
         { ...input, sessionId: caller.sessionId },
         signal
       ),
     delegateA2a: async (caller, input, signal) =>
-      delegateCollabA2a(runtime, await requireVerifiedOwnerBot(runtime, caller), caller.sessionId, input, signal)
+      delegateCollabA2a(
+        runtime,
+        await requireVerifiedOwnerBot(runtime, caller, { allowPersonaDevTools: true }),
+        caller.sessionId,
+        input,
+        signal
+      )
   }
 }

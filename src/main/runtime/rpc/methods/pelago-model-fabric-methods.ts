@@ -30,6 +30,7 @@ import {
   runOwnerProviderProbe
 } from '../../../model-fabric/model-fabric-provider-probe-rpc'
 import { getHostModelFabricService } from '../../../model-fabric/model-fabric-runtime-service'
+import { clearModelToolsUnsupportedCache } from '../../../pelago-direct/pelago-direct-error-recovery'
 import { isAgentRpcCaller } from '../callers/rpc-caller-identity'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
 
@@ -241,6 +242,7 @@ export const PELAGO_MODEL_FABRIC_METHODS = [
       const provider = await svc.store
         .replaceProviderModels(saved.id, merged, Date.now())
         .catch(mapStoreError)
+      clearModelToolsUnsupportedCache(saved.id)
       return { probe, provider }
     }
   }),
@@ -254,6 +256,7 @@ export const PELAGO_MODEL_FABRIC_METHODS = [
       const provider = await getHostModelFabricService()
         .store.replaceProviderModels(params.providerId, params.models)
         .catch(mapStoreError)
+      clearModelToolsUnsupportedCache(params.providerId)
       return { provider }
     }
   }),

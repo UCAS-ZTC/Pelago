@@ -19,7 +19,9 @@ import {
   hasExplicitModelPricing,
   isLocalModelFabricProvider
 } from '../../model-fabric/model-fabric-usage-costing'
-import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
+import { resolveDirectContextWindowTokens } from '../../pelago-direct/pelago-direct-context-usage'
+import { isContextWindowOverflowError } from '../../pelago-direct/pelago-direct-error-recovery'
+import { boundUtf8HeadTail, scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { readModelCatalogOverrides } from '../pelago-model-routing/pelago-model-registry-store'
 import { resolveBotModelRouteRuntime } from '../pelago-model-routing/pelago-model-router-runtime'
@@ -119,13 +121,17 @@ export async function tryExecuteDirectHttpPipelineStep(args: {
   const timer = setTimeout(() => stepController.abort(new Error('Step timed out')), args.timeoutMs)
   const onParentAbort = () => stepController.abort(signal.reason)
   signal.addEventListener('abort', onParentAbort, { once: true })
-  const systemPrompt = await buildPelagoPipelineDirectSystemPrompt({
+  const targetWindowTokens = await resolveDirectContextWindowTokens(providerId, modelId, svc.store)
+  let systemPrompt = await buildPelagoPipelineDirectSystemPrompt({
     run,
     node,
     bot,
     departments: args.departments ?? [],
-    vaultSecrets: args.vaultSecrets
+    vaultSecrets: args.vaultSecrets,
+    contextWindowTokens: targetWindowTokens
   })
+  let activePrompt = prompt
+  let overflowTrimmed = false
   const safeStepTitle = scrubDirectToolText(node.title, args.vaultSecrets).slice(0, 120)
   let executedSessionId = `pipe-${stepExecId}-a1`
   try {
@@ -190,7 +196,7 @@ export async function tryExecuteDirectHttpPipelineStep(args: {
           {
             model: modelId,
             system: systemPrompt,
-            messages: [{ role: 'user', parts: [{ kind: 'text', text: prompt }] }],
+            messages: [{ role: 'user', parts: [{ kind: 'text', text: activePrompt }] }],
             tools: [],
             stream: false
           }
@@ -210,7 +216,19 @@ export async function tryExecuteDirectHttpPipelineStep(args: {
       } catch (err) {
         lastError = err
         const errMsg = err instanceof Error ? err.message : String(err)
-        if (stepController.signal.aborted || isNonEscalatableErrorText(errMsg)) {
+        if (stepController.signal.aborted) {
+          throw err
+        }
+        if (!overflowTrimmed && isContextWindowOverflowError(err)) {
+          overflowTrimmed = true
+          const curBytes = Buffer.byteLength(activePrompt, 'utf8')
+          const capBytes = Math.max(1_500, Math.min(Math.floor(curBytes * 0.5), Math.floor(targetWindowTokens * 1.4)))
+          activePrompt = boundUtf8HeadTail(activePrompt, capBytes).text
+          systemPrompt = systemPrompt.map((s) => boundUtf8HeadTail(s, 1_400).text)
+          attempt -= 1
+          continue
+        }
+        if (isNonEscalatableErrorText(errMsg)) {
           throw err
         }
         if (attempt >= maxAttempts) {

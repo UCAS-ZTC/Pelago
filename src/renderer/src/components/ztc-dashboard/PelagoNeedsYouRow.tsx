@@ -137,6 +137,15 @@ export function PelagoNeedsYouRow({
             <Button
               type="button"
               size="xs"
+              variant="secondary"
+              disabled={busy}
+              onClick={() => onActivate()}
+            >
+              <span>{t('pelago.briefing.needsYou.inspect', 'Inspect')}</span>
+            </Button>
+            <Button
+              type="button"
+              size="xs"
               disabled={busy}
               onClick={() => onDecideProposal(item.proposal.proposalId, 'approved')}
             >

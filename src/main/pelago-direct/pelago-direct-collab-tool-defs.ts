@@ -279,11 +279,11 @@ export function selectDirectCollabToolsForSession(input: {
   }
   const planOnly = input.interactionMode === 'plan'
   if (!input.isBotHomeSession) {
-    // Workspace-bound SOP pipeline employee steps get the 4 native dev & evidence tools only (never org/hub mutations).
+    // Workspace-bound SOP pipeline employee steps get the 4 native dev & evidence tools plus read/governed A2A tools (never org/hub mutations).
     if (!input.hasBoundPersona) {
       return []
     }
-    return PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOLS.filter((tool) =>
+    return [...PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOLS, ...PELAGO_DIRECT_A2A_TOOLS].filter((tool) =>
       planOnly ? READ_ONLY_COLLAB_TOOLS.has(tool.name as PelagoDirectCollabToolName) : true
     )
   }

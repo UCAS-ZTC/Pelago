@@ -3718,7 +3718,8 @@
         "custom": "已自訂",
         "glob": "萬用字元",
         "new": "新發現",
-        "noMcp": "無 MCP"
+        "noMcp": "無 MCP",
+        "chatOnly": "僅對話"
       },
       "slotsHeading": "檔位首選與跨來源備援鏈路",
       "slotsSubheading": "員工按任務選擇檔位；遇到限流時 Pelago 自動跨來源順延切換。",
@@ -5863,7 +5864,10 @@
       "capPipelinesBullet1": "0-Token 資料採樣與品質門禁自動重試",
       "capPipelinesBullet2": "結果驅動事件規則與本機回環 Webhook 接入",
       "capPipelinesBullet3": "多廠商金鑰池與 7 天 FinOps 成本路由帳本",
-      "capPipelinesCta": "探索 SOP 流水線"
+      "capPipelinesCta": "探索 SOP 流水線",
+      "needsYou": {
+        "inspect": "檢視詳情"
+      }
     },
     "warroom": {
       "rosterAria": "頻道成員",
@@ -6585,7 +6589,13 @@
       "compactToolsNotice": "已為 {{model}}（{{window}} 上下文）啟用精簡工具模式：首輪載入 {{count}} 個核心工具，其餘能力按需動態展開。",
       "plainChatFallbackNotice": "模型「{{model}}」不支援原生工具呼叫，已自動切換為純聊天模式；如需檔案、聯網或團隊協作工具，請在「模型路由中心」選擇支援工具的模型。",
       "chatOnlyConfiguredNotice": "模型「{{model}}」已設定或識別為僅純聊天（不支援原生工具呼叫），本次對話不載入工作區與聯網工具。",
-      "outputLimitNotice": "本次回覆已達單輪輸出長度上限，內容可能尚未寫完；如需補充完整，請回覆「繼續」。"
+      "outputLimitNotice": "本次回覆已達單輪輸出長度上限，內容可能尚未寫完；如需補充完整，請回覆「繼續」。",
+      "compactionSessionTooltip": "已將較早的 {{count}} 則對話訊息壓縮為精簡上下文摘要。",
+      "compactionInTurnTooltip": "本輪已自動壓縮較早的 {{count}} 則訊息，以保持在上下文視窗範圍內。",
+      "compactionEmergencyTooltip": "已接近模型上下文上限，自動壓縮較早的 {{count}} 則訊息後繼續執行。",
+      "compactionTrimmedTooltip": "已接近模型上下文上限，已自動精簡較早上下文並繼續執行。",
+      "waitingApprovalNotice": "正在等待創辦人審批後繼續執行：{{summary}}（可前往首頁簡報或組織治理檢視詳情並批准）。",
+      "waitingApprovalA2aNotice": "正在等待創辦人審批後向外部夥伴團隊「{{peer}}」派發任務（可在首頁簡報、組織治理或飛書/電報審批）。"
     },
     "modelFabric": {
       "title": "自訂供應商與模型路由中心",
@@ -7729,7 +7739,17 @@
       "summaryRuns": "執行紀錄",
       "empty": "尚未設定任何 SOP 產線。",
       "slashApproved": "已核准執行 {{id}}",
-      "slashRejected": "已駁回執行 {{id}}"
+      "slashRejected": "已駁回執行 {{id}}",
+      "cleanupSnapshot": "清理備份",
+      "forceRollbackSnapshot": "強制回滾（覆蓋）",
+      "requiresWorkspaceToggle": "執行前必須選擇工作區",
+      "shellCommandModeLabel": "命令模式",
+      "shellModeLiteral": "固定命令",
+      "shellModeAutoTest": "自動識別專案測試命令",
+      "shellOverrideKeyLabel": "執行時覆蓋輸入欄位",
+      "shellAutoTestHint": "將根據綁定的工作區自動識別 pytest / unittest / go test / cargo test / npm test / pnpm test / vitest / maven / gradle；如在執行表單填寫覆蓋命令，則優先執行覆蓋命令。",
+      "snapshotRollbackConflicts": "套用後目標資料夾有 {{n}} 個檔案發生外部變更：{{files}}。強制回滾將覆蓋你的手動修改。",
+      "snapshotCleanedToast": "已清理套用前的快照備份空間。"
     },
     "a2a": {
       "loadFailed": "載入跨團隊 A2A 設定失敗。",

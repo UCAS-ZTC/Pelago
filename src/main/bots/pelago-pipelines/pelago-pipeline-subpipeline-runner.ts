@@ -104,6 +104,10 @@ export async function executeSubpipelineChildRun(
         node.inheritWorktree === false
           ? null
           : (ctx.workspace?.effectiveWorktreeId ?? ctx.run.worktreeId),
+      ...(node.inheritWorktree !== false &&
+      (ctx.workspace?.folderSnapshot ?? ctx.run.cursor.folderSnapshot)
+        ? { inheritedFolderSnapshot: ctx.workspace?.folderSnapshot ?? ctx.run.cursor.folderSnapshot }
+        : {}),
       triggerKind: ctx.run.triggerKind === 'eval_replay' ? 'eval_replay' : 'subpipeline',
       provenance: ctx.run.provenance,
       actsForOwner: ctx.run.actsForOwner,

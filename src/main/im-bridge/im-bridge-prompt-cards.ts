@@ -153,7 +153,7 @@ export function buildGovernanceProposalCard(input: {
     str('command') ||
     (proposal.action === 'pipeline.gate_approval' ? str('prompt') : '') ||
     (proposal.action === 'exec.browser_action' && str('argsPreview')) ||
-    (proposal.action === 'exec.a2a_invoke' && str('argsPreview')) ||
+    (proposal.action === 'exec.a2a_invoke' && (str('diffPreview') || str('argsPreview'))) ||
     (proposal.action === 'exec.vault_proxy' && str('argsPreview')) ||
     (proposal.action === 'exec.vault_proxy' && str('url')
       ? `${vaultMethod || 'GET'} ${str('url')}${vaultLabel ? ` [${vaultLabel}]` : ''}`
@@ -174,6 +174,10 @@ export function buildGovernanceProposalCard(input: {
   if (cwdRaw) {
     lines.push(`**${copy.cwd}**: \`${sanitizeImInlineText(scrubDirectToolText(cwdRaw, secrets), 160)}\``)
   }
+  const domainRaw = str('domain')
+  if (proposal.action === 'exec.a2a_invoke' && domainRaw) {
+    lines.push(`**Host**: \`${sanitizeImInlineText(scrubDirectToolText(domainRaw, secrets), 160)}\``)
+  }
   if (isIrreversible && !resolvedBanner) {
     lines.push(copy.irreversibleWarning)
   }
@@ -183,9 +187,10 @@ export function buildGovernanceProposalCard(input: {
   if (previewRaw.trim()) {
     const scrubbedPreview = scrubDirectToolText(previewRaw.trim(), secrets)
     const truncated = scrubbedPreview.length > 800
-    const cleanPreview = escapeCodeFenceBody(sliceAtCodeUnitLimit(scrubbedPreview, 800))
+    const sliced = sliceAtCodeUnitLimit(scrubbedPreview, 800)
+    const cleanPreview = escapeCodeFenceBody(sliced)
     const suffix = truncated
-      ? `\n[TRUNCATED: +${Buffer.byteLength(scrubbedPreview.slice(800), 'utf8')} bytes omitted]`
+      ? `\n[TRUNCATED: +${Buffer.byteLength(scrubbedPreview.slice(sliced.length), 'utf8')} bytes omitted]`
       : ''
     lines.push('', `\`\`\`\n${cleanPreview}${suffix}\n\`\`\``)
   }

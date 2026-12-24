@@ -75,7 +75,9 @@ const TOOL_INPUT_KEYS_BY_TOOL: Record<string, readonly string[]> = {
   ask_question: ['question', 'questions'],
   ask_permission: ['Action', 'Target', 'Reason'],
   spawn_subagent: ['prompt', 'description', 'subagent_type'],
-  open_page: ['url']
+  open_page: ['url'],
+  a2a_list_peers: ['refresh_peer_id'],
+  a2a_delegate: ['peer_id', 'skill_id', 'prompt']
 }
 
 const FALLBACK_TOOL_INPUT_KEYS = [

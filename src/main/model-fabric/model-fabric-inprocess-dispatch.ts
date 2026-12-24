@@ -19,6 +19,10 @@ import {
 } from './model-fabric-inprocess-body'
 import { openInProcessUpstream } from './model-fabric-inprocess-upstream'
 import {
+  decodeOllamaNativeChatNdjsonStream,
+  decodeOllamaNativeChatResponse
+} from './model-fabric-ollama-native'
+import {
   emptyIrUsage,
   hasAnyIrUsage,
   type ModelFabricIrRequest,
@@ -118,7 +122,9 @@ export async function completeIrInProcess(
       opened.plan.allSecrets,
       provider.id
     )
-    const response = parseResponseToIr(provider.protocol, json, modelId)
+    const response = opened.ollamaNative
+      ? decodeOllamaNativeChatResponse(json, modelId)
+      : parseResponseToIr(provider.protocol, json, modelId)
     const cacheAcc = emptyCacheSignal()
     if (provider.protocol === 'anthropic-messages') {
       mergeCacheSignalMax(cacheAcc, extractAnthropicCacheSignal(json.usage))
@@ -207,7 +213,15 @@ export async function streamIrInProcess(
         throw new ModelFabricInProcessError('Model Routing Center request aborted.', 499, provider.id)
       }
       let source: AsyncIterable<ModelFabricStreamEvent>
-      if (isSse && opened.response.body) {
+      if (opened.ollamaNative && opened.response.body) {
+        source = redactStreamErrors(
+          decodeOllamaNativeChatNdjsonStream(opened.response.body, modelId, {
+            signal: opened.controller.signal,
+            stallMs: deps.stallMs
+          }),
+          opened.plan.allSecrets
+        )
+      } else if (isSse && opened.response.body) {
         const parser = getStreamParser(provider.protocol)
         source = redactStreamErrors(
           parser(opened.response.body, {

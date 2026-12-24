@@ -184,7 +184,10 @@ export function classifyDirectToolPolicy(
     }
     const canUseInSession =
       ctx.isBotSession === true ||
-      (ctx.hasBoundPersona === true && isPelagoDirectDevAndArtifactToolName(toolName))
+      (ctx.hasBoundPersona === true &&
+        (isPelagoDirectDevAndArtifactToolName(toolName) ||
+          toolName === 'a2a_list_peers' ||
+          toolName === 'a2a_delegate'))
     if (!ctx.hasCollabServices || !canUseInSession || ctx.actsForOwner !== true) {
       return {
         decision: 'deny',

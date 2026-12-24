@@ -85,6 +85,11 @@ export const PELAGO_PIPELINE_WORKSPACE_METHODS = [
         if (!run?.cursor.folderSnapshot) {
           throw new InvalidArgumentError('This pipeline run does not have a non-Git folder snapshot.')
         }
+        if (run.cursor.folderSnapshot.runId !== run.runId) {
+          throw new InvalidArgumentError(
+            `This subpipeline inherited its folder snapshot from parent run "${run.cursor.folderSnapshot.runId}". Manage snapshot changes from the parent run instead.`
+          )
+        }
         assertTerminalSettledForSnapshotOp(run.status)
         const vaultSecrets = await collectActiveModelFabricVaultSecrets().catch(() => [])
         try {
@@ -138,6 +143,11 @@ export const PELAGO_PIPELINE_WORKSPACE_METHODS = [
         const run = await store.getRun(params.runId)
         if (!run?.cursor.folderSnapshot) {
           throw new InvalidArgumentError('This pipeline run does not have a non-Git folder snapshot.')
+        }
+        if (run.cursor.folderSnapshot.runId !== run.runId) {
+          throw new InvalidArgumentError(
+            `This subpipeline inherited its folder snapshot from parent run "${run.cursor.folderSnapshot.runId}". Manage snapshot changes from the parent run instead.`
+          )
         }
         assertTerminalSettledForSnapshotOp(run.status)
         try {
@@ -194,6 +204,11 @@ export const PELAGO_PIPELINE_WORKSPACE_METHODS = [
         const run = await store.getRun(params.runId)
         if (!run?.cursor.folderSnapshot) {
           throw new InvalidArgumentError('This pipeline run does not have a non-Git folder snapshot.')
+        }
+        if (run.cursor.folderSnapshot.runId !== run.runId) {
+          throw new InvalidArgumentError(
+            `This subpipeline inherited its folder snapshot from parent run "${run.cursor.folderSnapshot.runId}". Manage snapshot changes from the parent run instead.`
+          )
         }
         assertTerminalSettledForSnapshotOp(run.status)
         try {

@@ -3,6 +3,7 @@ import { useMemo, useRef } from 'react'
 import { ArrowDown, Loader2, Play, Save } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
+import { Switch } from '@/components/ui/switch'
 import { useTranslate } from '@/i18n/use-translate'
 import type { Bot } from '../../../../shared/bot-types'
 import type { PelagoA2aPeerConfig } from '../../../../shared/pelago-a2a/pelago-a2a-contract'
@@ -192,12 +193,41 @@ export function PelagoPipelineComposerSheet({
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-3">
-          <div className="min-w-0 flex-1 @md:max-w-60">
-            <PelagoPipelineWorkspaceSelect
-              value={state.runWorktreeId}
-              options={state.workspaceOptions}
-              onChange={state.setRunWorktreeId}
-            />
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
+            <div className="min-w-[11rem] max-w-60 flex-1">
+              <PelagoPipelineWorkspaceSelect
+                value={
+                  state.requiresWorkspace && state.runWorktreeId === '__shared_exports__'
+                    ? ''
+                    : state.runWorktreeId
+                }
+                options={state.workspaceOptions}
+                required={state.requiresWorkspace}
+                onChange={state.setRunWorktreeId}
+              />
+            </div>
+            <label className="flex cursor-pointer items-center gap-1.5 text-3xs text-muted-foreground">
+              <Switch
+                checked={state.requiresWorkspace}
+                onCheckedChange={(checked) => {
+                  state.setRequiresWorkspace(checked)
+                  if (
+                    checked &&
+                    state.runWorktreeId === '__shared_exports__' &&
+                    state.workspaceOptions[0]
+                  ) {
+                    state.setRunWorktreeId(state.workspaceOptions[0].id)
+                  }
+                }}
+                aria-label={t(
+                  'pelago.pipelines.requiresWorkspaceToggle',
+                  'Require bound project workspace'
+                )}
+              />
+              <span>
+                {t('pelago.pipelines.requiresWorkspaceToggle', 'Require workspace')}
+              </span>
+            </label>
           </div>
           <div className="flex items-center gap-2">
             <Button

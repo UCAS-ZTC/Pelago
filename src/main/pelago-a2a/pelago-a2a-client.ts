@@ -93,7 +93,8 @@ async function sendA2aJsonRpc(input: {
 }): Promise<PelagoA2aTask> {
   assertA2aNetworkPolicy(input.endpointUrl, input.allowPrivateNetwork)
   const fetcher = input.fetchFn ?? defaultA2aFetch
-  const headerTimeout = Math.min(Math.max(input.timeoutMs, 2_000), 60_000)
+  // When a peer doesn't support SSE streaming and falls back to blocking message/send, honor up to 180s caller deadline.
+  const headerTimeout = Math.min(Math.max(input.timeoutMs, 2_000), 180_000)
   return withDeadlineSignal(
     headerTimeout,
     input.signal,
@@ -221,7 +222,7 @@ export async function sendPelagoA2aPeerTask(input: {
       method: 'message/send',
       messageId,
       params: sendParams,
-      timeoutMs: Math.min(Math.max(250, deadline - Date.now()), 60_000),
+      timeoutMs: Math.min(Math.max(250, deadline - Date.now()), 180_000),
       signal: input.signal,
       fetchFn: input.fetchFn
     })

@@ -209,6 +209,15 @@ export class ZtcEventsHost {
       ...explicit
     }
     const runtime = this.deps.runtime()
+    const fullAssistantText = (input.assistantText ?? '').slice(0, 32_000)
+    const turnOk = !failed && (input.outcome === '' || input.outcome === 'success')
+    runtime.pelagoPipelines?.engine?.onSessionTurnSettled?.({
+      sessionId: input.sessionId,
+      ok: turnOk,
+      text: fullAssistantText,
+      structuredResult: explicit ?? fenced,
+      error: !turnOk && input.outcome ? `Bot turn ended with outcome "${input.outcome}".` : undefined
+    })
     void runtime.pelagoOrg
       .findActiveDelegationForSession(input.sessionId)
       .catch(() => null)

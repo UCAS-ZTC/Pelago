@@ -173,8 +173,15 @@ export async function executeDelegationPipelineStep(args: {
       scrubbedStructured &&
       typeof scrubbedStructured === 'object' &&
       !Array.isArray(scrubbedStructured)
-        ? { ...scrubbedStructured, summary: cleanText.slice(0, 2_000) }
-        : parseJsonOrTextOutput(cleanText)
+        ? {
+            ...scrubbedStructured,
+            summary:
+              typeof (scrubbedStructured as Record<string, unknown>).summary === 'string' &&
+              String((scrubbedStructured as Record<string, unknown>).summary).trim()
+                ? String((scrubbedStructured as Record<string, unknown>).summary)
+                : cleanText.slice(0, 8_000)
+          }
+        : parseJsonOrTextOutput(cleanText, node.outputMode)
     const codeDelivery = workspaceOverride
       ? await collectPipelineStepCodeDelivery({
           workspace: args.workspace,

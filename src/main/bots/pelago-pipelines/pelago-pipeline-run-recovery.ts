@@ -164,6 +164,20 @@ export async function recoverInterruptedPipelineRuns(
   if (count > 0) {
     ctx.deps.notifyChanged()
   }
+  void (async () => {
+    try {
+      const { pelagoPipelineSnapshotsRootReal, sweepStaleFolderSnapshots } = await import(
+        './pelago-pipeline-folder-snapshot'
+      )
+      const rootReal = await pelagoPipelineSnapshotsRootReal()
+      await sweepStaleFolderSnapshots({
+        snapshotsRootReal: rootReal,
+        lookupRun: async (runId) => store.getRun(runId)
+      })
+    } catch {
+      // Non-fatal startup snapshot GC.
+    }
+  })()
   return count
 }
 

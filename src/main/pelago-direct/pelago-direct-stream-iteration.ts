@@ -271,13 +271,16 @@ export async function streamDirectIteration(params: {
         { turnScope }
       )
     }
-    if (msgSeeded || text.length > 0) {
+    if (msgSeeded || (text.length > 0 && !streamError)) {
+      const finalText = streamError
+        ? `${text.trimEnd()}\n\n[Stream interrupted before completion]`
+        : text
       sink.appendItem(
         msgIdentity,
         {
           kind: 'message',
           role: 'assistant',
-          blocks: [{ type: 'text', text }],
+          blocks: [{ type: 'text', text: finalText }],
           model: modelLabel,
           state: 'completed',
           completedAt: now

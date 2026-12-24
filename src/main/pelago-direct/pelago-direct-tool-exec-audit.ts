@@ -27,7 +27,10 @@ import {
   diffWorkspaceFingerprints,
   type WorkspaceFingerprintSnapshot
 } from './pelago-direct-workspace-fingerprint'
-import { recordA2aDelegatePostAudit } from './pelago-direct-a2a-governance'
+import {
+  recordA2aDelegatePostAudit,
+  type PelagoA2aAuditMeta
+} from './pelago-direct-a2a-governance'
 import {
   recordBrowserActionPostAudit,
   type PelagoBrowserAuditMeta
@@ -194,6 +197,7 @@ export async function recordPostExecutionAudit(
     webAuditMeta?: PelagoWebAuditMeta
     vaultAuditMeta?: PelagoVaultProxyAuditMeta
     browserAuditMeta?: PelagoBrowserAuditMeta
+    a2aAuditMeta?: PelagoA2aAuditMeta
   }
 ): Promise<void> {
   const isCompanyBot = isCompanyBotContext(ctx)
@@ -240,7 +244,7 @@ export async function recordPostExecutionAudit(
   if (await recordWebAccessPostAudit(commonAudit)) { return }
   if (await recordVaultProxyPostAudit(commonAudit)) { return }
   if (await recordBrowserActionPostAudit(commonAudit)) { return }
-  if (await recordA2aDelegatePostAudit(commonAudit)) { return }
+  if (await recordA2aDelegatePostAudit({ ...commonAudit, a2aMeta: outcome.a2aAuditMeta })) { return }
 
   if (call.name === 'code_task_start') {
     const repo = readDirectArgStr(parsedArgs, 'repo') || 'repo'

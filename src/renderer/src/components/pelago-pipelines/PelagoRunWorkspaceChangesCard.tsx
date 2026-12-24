@@ -133,11 +133,20 @@ export function PelagoRunWorkspaceChangesCard({
                   label: t('pelago.pipelines.snapshotStaged', 'Isolated Snapshot (Live Folder Untouched)')
                 }
 
+    const isInheritedSnapshot = Boolean(
+      run.cursor.folderSnapshot && run.cursor.folderSnapshot.runId !== run.runId
+    )
     const canApply =
+      !isInheritedSnapshot &&
       (activeDiff.status === 'staged' || activeDiff.status === 'rolled_back') &&
       activeDiff.changedFileCount > 0
-    const canRollback = activeDiff.status === 'applied' || activeDiff.status === 'partial_apply'
-    const canDiscard = activeDiff.status === 'staged' || activeDiff.status === 'rolled_back'
+    const canRollback =
+      !isInheritedSnapshot &&
+      (activeDiff.status === 'applied' || activeDiff.status === 'partial_apply')
+    const canDiscard =
+      !isInheritedSnapshot &&
+      (activeDiff.status === 'staged' || activeDiff.status === 'rolled_back')
+    const canCleanupBackup = !isInheritedSnapshot && activeDiff.status === 'applied'
 
     return (
       <div
@@ -187,18 +196,30 @@ export function PelagoRunWorkspaceChangesCard({
           ) : null}
         </div>
 
-        {activeDiff.conflicts.length > 0 && canApply ? (
+        {activeDiff.conflicts.length > 0 && (canApply || canRollback) ? (
           <div
             role="alert"
             className="flex items-start gap-1.5 rounded-md border border-[var(--status-warning-border)] bg-[var(--status-warning-background)] px-2.5 py-1.5 text-3xs text-foreground"
           >
             <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
             <span>
-              {t(
-                'pelago.pipelines.snapshotConflicts',
-                'Live folder changed externally in {{n}} file(s): {{files}}',
-                { n: activeDiff.conflicts.length, files: activeDiff.conflicts.slice(0, 3).join(', ') }
-              )}
+              {canRollback
+                ? t(
+                    'pelago.pipelines.snapshotRollbackConflicts',
+                    'Live folder was edited after Apply in {{n}} file(s): {{files}}. Force rollback will overwrite those edits.',
+                    {
+                      n: activeDiff.conflicts.length,
+                      files: activeDiff.conflicts.slice(0, 3).join(', ')
+                    }
+                  )
+                : t(
+                    'pelago.pipelines.snapshotConflicts',
+                    'Live folder changed externally in {{n}} file(s): {{files}}',
+                    {
+                      n: activeDiff.conflicts.length,
+                      files: activeDiff.conflicts.slice(0, 3).join(', ')
+                    }
+                  )}
             </span>
           </div>
         ) : null}
@@ -276,13 +297,18 @@ export function PelagoRunWorkspaceChangesCard({
             <Button
               type="button"
               size="xs"
-              variant="outline"
+              variant={activeDiff.conflicts.length > 0 ? 'destructive' : 'outline'}
               disabled={controlsDisabled}
               onClick={() =>
                 void onRunAction(
                   async () =>
                     runWithFinally(
-                      () => rollbackPelagoPipelineRunChanges(run.runId, target),
+                      () =>
+                        rollbackPelagoPipelineRunChanges(
+                          run.runId,
+                          target,
+                          activeDiff.conflicts.length > 0 ? { force: true } : undefined
+                        ),
                       () => {
                         void loadDiff()
                       }
@@ -292,10 +318,12 @@ export function PelagoRunWorkspaceChangesCard({
               }
             >
               <RotateCcw className="size-3" aria-hidden />
-              {t('pelago.pipelines.rollbackSnapshot', '1-Click Rollback')}
+              {activeDiff.conflicts.length > 0
+                ? t('pelago.pipelines.forceRollbackSnapshot', 'Force Rollback (Overwrite)')
+                : t('pelago.pipelines.rollbackSnapshot', '1-Click Rollback')}
             </Button>
           ) : null}
-          {canDiscard ? (
+          {canDiscard || canCleanupBackup ? (
             <Button
               type="button"
               size="xs"
@@ -310,12 +338,16 @@ export function PelagoRunWorkspaceChangesCard({
                         void loadDiff()
                       }
                     ),
-                  t('pelago.pipelines.snapshotDiscardedToast', 'Discarded isolated folder snapshot.')
+                  canCleanupBackup
+                    ? t('pelago.pipelines.snapshotCleanedToast', 'Cleaned up pre-apply backup storage.')
+                    : t('pelago.pipelines.snapshotDiscardedToast', 'Discarded isolated folder snapshot.')
                 )
               }
             >
               <Trash2 className="size-3" aria-hidden />
-              {t('pelago.pipelines.discardSnapshot', 'Discard')}
+              {canCleanupBackup
+                ? t('pelago.pipelines.cleanupSnapshot', 'Clean Up Backup')
+                : t('pelago.pipelines.discardSnapshot', 'Discard')}
             </Button>
           ) : null}
         </div>

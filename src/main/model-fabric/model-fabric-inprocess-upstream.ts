@@ -18,8 +18,10 @@ import {
   type OpenedInProcessResponse
 } from './model-fabric-inprocess-body'
 import { CrossProtocolUnsupportedError, type ModelFabricIrRequest } from './model-fabric-ir-types'
+import { effortToThinkingBudget } from './model-fabric-ir-normalization'
 import { isFailoverStatusCode } from './model-fabric-key-cooldown'
 import { isLikelyOllamaEndpoint } from './model-fabric-ollama-probe'
+import { tryDispatchOllamaNativeChat } from './model-fabric-ollama-native-dispatch'
 import {
   encodeIrForProtocol,
   resolveCrossProtocolUpstreamUrl
@@ -183,51 +185,88 @@ export async function openInProcessUpstream(
                 131_072
               )
             : undefined
-        const encoded = encodeIrForProtocol(
-          provider.protocol,
-          {
-            ...ir,
-            model: modelId,
+        // Clamp maxTokens cleanly to remaining window headroom across ALL 4 dialects using actual effective window (ollamaNumCtx when present).
+        const effectiveWindowTokens = ollamaNumCtx ?? targetContextWindowTokens
+        const remainingOutputHeadroom = Math.max(
+          256,
+          effectiveWindowTokens - approxInputTokens - Math.min(512, Math.floor(effectiveWindowTokens * 0.05))
+        )
+        let clampedMaxTokens: number | undefined
+        if (ir.maxTokens !== undefined && ir.maxTokens > 0) {
+          clampedMaxTokens = Math.min(Math.floor(ir.maxTokens), remainingOutputHeadroom)
+        } else if (provider.protocol === 'anthropic-messages') {
+          const desiredThinking = ir.thinkingBudgetTokens ?? effortToThinkingBudget(ir.reasoningEffort)
+          const anthropicDefault =
+            desiredThinking !== undefined ? Math.max(8_192, desiredThinking + 4_096) : 8_192
+          clampedMaxTokens = Math.min(anthropicDefault, remainingOutputHeadroom)
+        } else if (effectiveWindowTokens <= 32_768) {
+          clampedMaxTokens = Math.min(8_192, remainingOutputHeadroom)
+        }
+        const effectiveIr = {
+          ...ir,
+          model: modelId,
+          stream,
+          targetContextWindowTokens: effectiveWindowTokens,
+          ...(clampedMaxTokens !== undefined ? { maxTokens: clampedMaxTokens } : {}),
+          ...(ollamaNumCtx !== undefined ? { ollamaNumCtx } : { ollamaNumCtx: undefined })
+        }
+
+        let usedOllamaNative = false
+        let dispatched: Awaited<ReturnType<typeof dispatchWithKeyFailover>> | null = null
+        if (ollamaEndpoint && ollamaNumCtx !== undefined && provider.protocol === 'openai-chat') {
+          const nativeTry = await tryDispatchOllamaNativeChat({
+            provider,
+            keys,
+            effectiveIr,
+            modelId,
             stream,
-            targetContextWindowTokens,
-            ...(ollamaNumCtx !== undefined ? { ollamaNumCtx } : { ollamaNumCtx: undefined })
-          },
-          modelId,
-          {
+            signal: controller.signal,
+            deps,
+            keyOpts,
+            approxInputTokens,
+            skipPaceWait: waitedForPace || hasMoreTargets
+          })
+          if (nativeTry) {
+            dispatched = nativeTry
+            usedOllamaNative = true
+          }
+        }
+        if (!dispatched) {
+          const encoded = encodeIrForProtocol(provider.protocol, effectiveIr, modelId, {
             resolveThoughtSignature: (callId) =>
               sigKey ? deps.thoughtSignatures.get(sigKey, callId) : undefined
-          }
-        )
-        const dispatched = await dispatchWithKeyFailover({
-          provider,
-          keys,
-          url: resolveCrossProtocolUpstreamUrl(
-            provider.baseUrl,
-            provider.protocol,
-            modelId,
-            stream
-          ),
-          method: 'POST',
-          extraHeaders: {
-            'content-type': 'application/json',
-            accept: stream ? 'text/event-stream' : 'application/json'
-          },
-          body: Buffer.from(JSON.stringify(encoded), 'utf8'),
-          signal: controller.signal,
-          cooldowns: deps.cooldowns,
-          health: deps.health,
-          ...keyOpts,
-          approxInputTokens,
-          skipPaceWait: waitedForPace || hasMoreTargets,
-          ...(!stream || localProvider ? { connectTimeoutMs: 120_000 } : {}),
-          fetchUpstream: deps.fetchUpstream,
-          onLearnedAuthHeader: (mode) =>
-            deps.store.recordLearnedAuthHeader(provider.id, mode, {
-              baseUrl: provider.baseUrl,
-              protocol: provider.protocol
-            }),
-          onAuthFailureKey: (keyId) => deps.affinity.invalidateKey(provider.id, keyId)
-        })
+          })
+          dispatched = await dispatchWithKeyFailover({
+            provider,
+            keys,
+            url: resolveCrossProtocolUpstreamUrl(
+              provider.baseUrl,
+              provider.protocol,
+              modelId,
+              stream
+            ),
+            method: 'POST',
+            extraHeaders: {
+              'content-type': 'application/json',
+              accept: stream ? 'text/event-stream' : 'application/json'
+            },
+            body: Buffer.from(JSON.stringify(encoded), 'utf8'),
+            signal: controller.signal,
+            cooldowns: deps.cooldowns,
+            health: deps.health,
+            ...keyOpts,
+            approxInputTokens,
+            skipPaceWait: waitedForPace || hasMoreTargets,
+            ...(!stream || localProvider ? { connectTimeoutMs: 120_000 } : {}),
+            fetchUpstream: deps.fetchUpstream,
+            onLearnedAuthHeader: (mode) =>
+              deps.store.recordLearnedAuthHeader(provider.id, mode, {
+                baseUrl: provider.baseUrl,
+                protocol: provider.protocol
+              }),
+            onAuthFailureKey: (keyId) => deps.affinity.invalidateKey(provider.id, keyId)
+          })
+        }
         if (deps.isClosed() || controller.signal.aborted) {
           await dispatched.response.body?.cancel().catch(() => undefined)
           throw new ModelFabricInProcessError('Model Routing Center request aborted.', 499, provider.id)
@@ -273,7 +312,8 @@ export async function openInProcessUpstream(
           approxInputTokens,
           sigKey,
           controller,
-          release
+          release,
+          ...(usedOllamaNative ? { ollamaNative: true } : {})
         }
       } catch (error) {
         if (error instanceof ModelFabricInProcessError) {

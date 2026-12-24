@@ -91,8 +91,22 @@ describe('R3-3: Cross-Team A2A Native Collaboration Tools & Governance', () => {
     ).toMatchObject({ mode: 'governance_proposal', action: 'exec.a2a_invoke', irreversible: true })
 
     expect(
-      classifyExecutionGovernanceGate({ ...base, governancePolicy: 'autonomous', actsForOwner: true })
+      classifyExecutionGovernanceGate({
+        ...base,
+        governancePolicy: 'autonomous',
+        actsForOwner: true,
+        allowAutonomousA2a: true
+      })
     ).toEqual({ mode: 'pass' })
+
+    // Fail-closed: omitting allowAutonomousA2a MUST still escalate even in Mode B
+    expect(
+      classifyExecutionGovernanceGate({
+        ...base,
+        governancePolicy: 'autonomous',
+        actsForOwner: true
+      })
+    ).toMatchObject({ mode: 'governance_proposal', action: 'exec.a2a_invoke', irreversible: true })
   })
 
   it('rejects raw URLs, unknown/disabled peers, unlisted skills, outbound secrets, and burst rate limits BEFORE approval', async () => {

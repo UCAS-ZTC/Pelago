@@ -27,6 +27,12 @@ import {
   type FolderSnapshotDiffResult,
   type FolderSnapshotFileEntry
 } from './pelago-pipeline-folder-diff'
+import {
+  detectPostApplyRollbackConflicts,
+  linkSandboxReadOnlyDependencies,
+  sweepStaleFolderSnapshots
+} from './pelago-pipeline-folder-gc'
+export { sweepStaleFolderSnapshots }
 
 export type FolderSnapshotManifestFile = PelagoPipelineFolderSnapshotMeta & {
   files: Record<string, FolderSnapshotFileEntry>
@@ -128,7 +134,7 @@ export async function copyRegularFileNoFollowAtomic(args: {
 export async function assertSnapshotPathConfined(candidate: string): Promise<string> {
   const rootReal = await pelagoPipelineSnapshotsRootReal()
   const resolved = resolve(candidate)
-  if (!isInsideRealRoot(rootReal, resolved)) {
+  if (!isInsideRealRoot(rootReal, resolved) || resolved === rootReal) {
     throw new Error('Folder snapshot path escapes Pelago snapshot storage root.')
   }
   return resolved
@@ -172,6 +178,7 @@ export async function createFolderRunSnapshot(args: {
         dstRelPath: relPath
       })
     }
+    await linkSandboxReadOnlyDependencies(sourceReal, sandboxReal)
 
     const meta: PelagoPipelineFolderSnapshotMeta = {
       runId: args.runId,
@@ -260,17 +267,25 @@ export async function inspectFolderSnapshotDiff(args: {
         conflicts.push(change.path)
       }
     }
+  } else if (manifest.status === 'applied' && manifest.backupDir) {
+    conflicts.push(
+      ...(await detectPostApplyRollbackConflicts({
+        sourceDir: manifest.sourceDir,
+        backupDir: manifest.backupDir,
+        assertConfined: assertSnapshotPathConfined
+      }))
+    )
   }
   return { manifest, diff, conflicts }
 }
 
-/** Discards a staged or rolled-back non-Git folder snapshot sandbox and cleans up snapshot storage. */
+/** Discards snapshot storage (staged, rolled-back, or applied cleanup) while blocking mid-failure partial_apply. */
 export async function discardFolderSnapshot(args: {
   snapshot: PelagoPipelineFolderSnapshotMeta
 }): Promise<PelagoPipelineFolderSnapshotMeta> {
   const manifest = await readFolderSnapshotManifest(args.snapshot)
-  if (manifest.status === 'applied' || manifest.status === 'partial_apply') {
-    throw new Error('Cannot discard an applied or partially applied snapshot; use Rollback first.')
+  if (manifest.status === 'partial_apply') {
+    throw new Error('Cannot discard a partially applied snapshot; use Rollback first.')
   }
   const safeSandbox = await assertSnapshotPathConfined(manifest.sandboxDir)
   await rm(windowsFsPath(safeSandbox), { recursive: true, force: true })

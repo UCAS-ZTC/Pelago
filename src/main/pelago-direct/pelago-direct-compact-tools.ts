@@ -63,10 +63,28 @@ export function classifyCompactToolCategory(toolName: string): CompactToolCatego
   if (toolName.startsWith('a2a_')) {
     return 'a2a'
   }
-  if (toolName === 'workspace_list' || toolName.startsWith('code_task_')) {
+  if (
+    toolName === 'workspace_list' ||
+    toolName.startsWith('code_task_') ||
+    toolName === 'code_branch_inspect' ||
+    toolName === 'artifact_inspect'
+  ) {
     return 'dev_code'
   }
   return 'collaboration'
+}
+
+const COMPACT_CATEGORY_SYNONYMS: Readonly<Record<CompactToolCategory, string>> = {
+  core: 'file read write edit search 文件 读取 写入 搜索 终端',
+  browser: 'browser web page click screenshot form 浏览器 网页 点击 填表 截图',
+  vault: 'vault credential secret api proxy http 凭据 密钥 代理 接口',
+  web_research: 'web fetch research grounded extract 联网 网页 抓取 检索 核验 原文',
+  files_extra: 'delete question 删除 提问 澄清',
+  pipelines: 'pipeline sop workflow 流水线 产线 蓝图',
+  a2a: 'a2a peer partner external team cross-team delegate 跨团队 外部团队 外部伙伴 伙伴团队 协作团队 外部协作',
+  dev_code: 'workspace repo git branch code diff artifact 代码 仓库 分支 工作区 改动 证据',
+  collaboration: 'delegation memory card im send 委派 汇报 记忆 简报 卡片 飞书 电报',
+  mcp: 'mcp plugin integration external tool 外部工具 插件 集成'
 }
 
 function compactSchemaObject(schema: Record<string, unknown>, depth = 0): Record<string, unknown> {
@@ -133,7 +151,14 @@ function buildEnableToolsDefinition(
 ): ModelFabricIrTool {
   const categories = [...remainingByCategory.keys()]
   const summary = categories
-    .map((cat) => `${cat}(${remainingByCategory.get(cat)!.map((t) => t.name).join(',')})`)
+    .map((cat) => {
+      const list = remainingByCategory.get(cat)!
+      const sample = list
+        .slice(0, 4)
+        .map((t) => t.name)
+        .join(',')
+      return list.length > 4 ? `${cat}(${sample},+${list.length - 4})` : `${cat}(${sample})`
+    })
     .join('; ')
   return {
     name: ENABLE_TOOLS_TOOL_NAME,
@@ -162,7 +187,8 @@ function buildEnableToolsDefinition(
  * to `allAuthorizedTools` (never bypasses session read-only, plan, RBAC, or MCP gates).
  */
 export function createCompactToolController(
-  allAuthorizedTools: readonly ModelFabricIrTool[]
+  allAuthorizedTools: readonly ModelFabricIrTool[],
+  persistedUnlockedNames?: Set<string>
 ): PelagoDirectCompactToolController {
   const authorizedByName = new Map<string, ModelFabricIrTool>()
   const compactCoreByName = new Map<string, ModelFabricIrTool>()
@@ -177,6 +203,9 @@ export function createCompactToolController(
     if (classifyCompactToolCategory(tool.name) === 'core') {
       activeNames.add(tool.name)
       compactCoreByName.set(tool.name, buildCompactIrTool(tool))
+    } else if (persistedUnlockedNames?.has(tool.name)) {
+      activeNames.add(tool.name)
+      expandedNames.add(tool.name)
     }
   }
 
@@ -226,6 +255,7 @@ export function createCompactToolController(
       }
       activeNames.add(toolName)
       expandedNames.add(toolName)
+      persistedUnlockedNames?.add(toolName)
       return true
     },
     expand: (args: Record<string, unknown>): CompactToolExpansionResult => {
@@ -243,15 +273,20 @@ export function createCompactToolController(
 
       const activated: string[] = []
       const alreadyActive: string[] = []
+      let omittedCount = 0
 
       for (const tool of authorizedByName.values()) {
         const lowerName = tool.name.toLowerCase()
         const cat = classifyCompactToolCategory(tool.name)
         const matchesName = nameSet.has(lowerName)
         const matchesCat = catSet.has(cat)
-        const haystack = `${lowerName} ${cat} ${(tool.description ?? '').toLowerCase()}`
+        const synonyms = COMPACT_CATEGORY_SYNONYMS[cat] ?? ''
+        const haystack = `${lowerName} ${cat} ${synonyms} ${(tool.description ?? '').toLowerCase()}`
         const matchesQuery =
-          queryTokens.length > 0 && queryTokens.every((tok) => haystack.includes(tok))
+          queryTokens.length > 0 &&
+          (queryTokens.every((tok) => haystack.includes(tok)) ||
+            (queryTokens.length === 1 &&
+              synonyms.split(/\s+/).some((kw) => kw.length >= 2 && query.includes(kw))))
         if (!matchesName && !matchesCat && !matchesQuery) {
           continue
         }
@@ -260,22 +295,31 @@ export function createCompactToolController(
           continue
         }
         if (activated.length >= MAX_EXPAND_PER_CALL) {
+          omittedCount += 1
           continue
         }
         activeNames.add(tool.name)
         expandedNames.add(tool.name)
+        persistedUnlockedNames?.add(tool.name)
         activated.push(tool.name)
       }
 
       const remainingCategories = [...computeRemainingByCategory().keys()]
       const lines: string[] = []
       if (activated.length > 0) {
-        lines.push(`Enabled ${activated.length} tool(s) for subsequent steps: ${activated.join(', ')}.`)
+        const omittedNote =
+          omittedCount > 0
+            ? ` (${omittedCount} more matching tool(s) omitted due to per-call cap of ${MAX_EXPAND_PER_CALL}; narrow query or pass exact names).`
+            : ''
+        lines.push(`Enabled ${activated.length} tool(s) for subsequent steps: ${activated.join(', ')}.${omittedNote}`)
       } else if (alreadyActive.length > 0) {
         lines.push(`Requested tool(s) are already active: ${alreadyActive.join(', ')}.`)
       } else {
         const available = [...computeRemainingByCategory().entries()]
-          .map(([cat, list]) => `${cat}: ${list.map((t) => t.name).join(', ')}`)
+          .map(([cat, list]) => {
+            const sample = list.slice(0, 4).map((t) => t.name).join(', ')
+            return list.length > 4 ? `${cat}: ${sample}, +${list.length - 4}` : `${cat}: ${sample}`
+          })
           .join(' | ')
         lines.push(
           available

@@ -516,7 +516,11 @@
       },
       "showingCount": "Showing {{shown}} / {{total}} models",
       "showMore": "Show more ({{remaining}} remaining)",
-      "dailyHardQuotaHint": "Weighted request units across Pelago Direct, Model Routing Center API, and subscription calls (excludes free local models)."
+      "dailyHardQuotaHint": "Weighted request units across Pelago Direct, Model Routing Center API, and subscription calls (excludes free local models).",
+      "badge": {
+        "chatOnly": "Chat only",
+        "noMcp": "No MCP"
+      }
     },
     "modelSwitch": {
       "botToolsOffWarning": "{{agent}} does not support loading external MCP tools per session; some employee tools are temporarily unavailable."
@@ -2415,7 +2419,10 @@
       "capPipelinesBullet1": "0-token grounding & quality gates with auto-retry",
       "capPipelinesBullet2": "Result-driven event rules & local loopback webhook",
       "capPipelinesBullet3": "Multi-provider key pools with 7-day FinOps ledger",
-      "capPipelinesCta": "Explore Pipelines"
+      "capPipelinesCta": "Explore Pipelines",
+      "needsYou": {
+        "inspect": "Inspect"
+      }
     },
     "warroom": {
       "rosterAria": "Channel members",
@@ -3116,7 +3123,13 @@
       "compactToolsNotice": "Compact tool mode enabled for {{model}} ({{window}} context): loaded {{count}} core tools with on-demand expansion.",
       "plainChatFallbackNotice": "Model \"{{model}}\" does not support native tool calling. Automatically switched to plain-chat mode; select a tool-capable model in Model Routing Center when you need file, web, or collaboration tools.",
       "chatOnlyConfiguredNotice": "Model \"{{model}}\" is configured or detected as chat-only (no native tool calling). Running without workspace or web tools.",
-      "outputLimitNotice": "Response reached the model output token limit and may be incomplete. Send \"continue\" if you want me to finish."
+      "outputLimitNotice": "Response reached the model output token limit and may be incomplete. Send \"continue\" if you want me to finish.",
+      "compactionSessionTooltip": "Compacted {{count}} earlier session message(s) into a concise context summary.",
+      "compactionInTurnTooltip": "Compacted {{count}} earlier message(s) in-turn to stay within context limits.",
+      "compactionEmergencyTooltip": "Context window reached; automatically compacted {{count}} earlier message(s) to continue.",
+      "compactionTrimmedTooltip": "Context window reached; automatically trimmed older context to continue.",
+      "waitingApprovalNotice": "Waiting for Founder approval before executing: {{summary}} (open Home Briefing or Org Governance to review and approve).",
+      "waitingApprovalA2aNotice": "Waiting for Founder approval before delegating to external A2A peer \"{{peer}}\". Check Home Briefing, Org Governance, or IM."
     },
     "modelFabric": {
       "title": "Custom Providers & Model Routing Center",
@@ -4214,7 +4227,17 @@
       "summaryRuns": "Runs on record",
       "empty": "No SOP pipelines configured yet.",
       "slashApproved": "Approved {{id}}",
-      "slashRejected": "Rejected {{id}}"
+      "slashRejected": "Rejected {{id}}",
+      "cleanupSnapshot": "Clean Up Backup",
+      "forceRollbackSnapshot": "Force Rollback (Overwrite)",
+      "requiresWorkspaceToggle": "Require workspace",
+      "shellCommandModeLabel": "Command mode",
+      "shellModeLiteral": "Fixed command",
+      "shellModeAutoTest": "Auto-detect project test runner",
+      "shellOverrideKeyLabel": "Run-time override input key",
+      "shellAutoTestHint": "Detects pytest / unittest / go test / cargo test / npm test / pnpm test / vitest / maven / gradle automatically from the bound workspace, or runs the input override if provided.",
+      "snapshotRollbackConflicts": "Live folder was edited after Apply in {{n}} file(s): {{files}}. Force rollback will overwrite those edits.",
+      "snapshotCleanedToast": "Cleaned up pre-apply backup storage."
     },
     "a2a": {
       "loadFailed": "Failed to load Cross-Team A2A settings.",

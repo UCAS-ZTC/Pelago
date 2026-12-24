@@ -28,6 +28,10 @@ import {
   hasExplicitModelPricing,
   isLocalModelFabricProvider
 } from '../../model-fabric/model-fabric-usage-costing'
+import {
+  ensureUnsupportedToolsCacheLoaded,
+  isModelToolsKnownUnsupported
+} from '../../pelago-direct/pelago-direct-error-recovery'
 
 function providerHealth(provider: ModelFabricProvider): PelagoModelHealthStatus {
   if (provider.authHeaderMode === 'none') {
@@ -70,6 +74,7 @@ export async function buildModelFabricCatalogEntries(
   installedSet: ReadonlySet<BotAgent>,
   options: { includeExcluded?: boolean; visibility?: PelagoAgentVisibilitySettings | null } = {}
 ): Promise<PelagoModelCatalogEntry[]> {
+  await ensureUnsupportedToolsCacheLoaded()
   let snapshot: Awaited<
     ReturnType<ReturnType<typeof getHostModelFabricProviderStore>['listProviders']>
   >
@@ -161,7 +166,10 @@ export async function buildModelFabricCatalogEntries(
         defaultSpecialties: resolved.defaults.specialties,
         defaultBillingKind: resolved.defaults.billingKind,
         defaultQuotaWeight: resolved.defaults.quotaWeight,
-        botToolsOff: isBotToolsOffAgent(agent),
+        botToolsOff:
+          isBotToolsOffAgent(agent) ||
+          model.supportsTools === false ||
+          (model.supportsTools !== true && isModelToolsKnownUnsupported(provider.id, modelId)),
         installed,
         health
       })
@@ -237,6 +245,14 @@ export async function buildModelFabricCatalogEntries(
     if (options.includeExcluded === false && resolved.tier === 'excluded') {
       continue
     }
+    const allTargetsToolsOff =
+      activeTargets.length > 0 &&
+      activeTargets.every(
+        (t) =>
+          t.modelEntry?.supportsTools === false ||
+          (t.modelEntry?.supportsTools !== true &&
+            isModelToolsKnownUnsupported(t.provider.id, t.modelId))
+      )
     entries.push({
       key: resolved.key,
       agent,
@@ -259,7 +275,7 @@ export async function buildModelFabricCatalogEntries(
       defaultSpecialties: resolved.defaults.specialties,
       defaultBillingKind: resolved.defaults.billingKind,
       defaultQuotaWeight: resolved.defaults.quotaWeight,
-      botToolsOff: isBotToolsOffAgent(agent),
+      botToolsOff: isBotToolsOffAgent(agent) || allTargetsToolsOff,
       installed,
       health: anyHealthy ? 'healthy' : 'unauthenticated'
     })

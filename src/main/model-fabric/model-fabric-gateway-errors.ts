@@ -71,6 +71,9 @@ export function extractUpstreamErrorMessage(redactedBody: string, status: number
         ) {
           return withStatusPrefix(root.error.message.slice(0, 1000), status)
         }
+        if (typeof root.error === 'string' && root.error.trim()) {
+          return withStatusPrefix(root.error.trim().slice(0, 1000), status)
+        }
         if (typeof root.message === 'string' && root.message) {
           return withStatusPrefix(root.message.slice(0, 1000), status)
         }

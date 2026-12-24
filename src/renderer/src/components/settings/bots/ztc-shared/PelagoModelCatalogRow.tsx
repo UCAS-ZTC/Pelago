@@ -167,7 +167,9 @@ function PelagoModelCatalogRowBase({
               {entry.botToolsOff ? (
                 <Badge variant="outline">
                   <span className="text-3xs text-muted-foreground">
-                    {t('ztc.modelRegistry.badge.noMcp', 'No MCP')}
+                    {entry.agent === 'pelago-direct'
+                      ? t('ztc.modelRegistry.badge.chatOnly', 'Chat only')
+                      : t('ztc.modelRegistry.badge.noMcp', 'No MCP')}
                   </span>
                 </Badge>
               ) : null}
