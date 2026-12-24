@@ -9,44 +9,44 @@ const MAX_QUESTION_SNIPPET_CHARS = 320
 const MAX_NATURAL_CLARIFICATION_REPLY_CHARS = 2_400
 
 const START_ANCHORED_CLARIFICATION_TAG =
-  /^(?:[#*>\s\-•]*)(?:\[(?:NEEDS_CLARIFICATION|CLARIFICATION_NEEDED|待澄清|需澄清)\]|【(?:待澄清|需澄清)】)/i
+  /^(?:[#*>\s\-\u2022]*)(?:\[(?:NEEDS_CLARIFICATION|CLARIFICATION_NEEDED|\u5f85\u6f84\u6e05|\u9700\u6f84\u6e05)\]|\u3010(?:\u5f85\u6f84\u6e05|\u9700\u6f84\u6e05)\u3011)/i
 
 const START_ANCHORED_CONFIRM_TAG =
-  /^(?:[#*>\s\-•]*)(?:\[(?:待确认|待確認|需確認)\]|【(?:待确认|待確認|需確認)】)/i
+  /^(?:[#*>\s\-\u2022]*)(?:\[(?:\u5f85\u786e\u8ba4|\u5f85\u78ba\u8a8d|\u9700\u78ba\u8a8d)\]|\u3010(?:\u5f85\u786e\u8ba4|\u5f85\u78ba\u8a8d|\u9700\u78ba\u8a8d)\u3011)/i
 
 const ANY_LEADING_CLARIFICATION_TAG =
-  /^(?:[#*>\s\-•]*)(?:\[(?:NEEDS_CLARIFICATION|CLARIFICATION_NEEDED|待澄清|需澄清|待确认|待確認|需確認)\]|【(?:待澄清|需澄清|待确认|待確認|需確認)】)\s*[:：-]?\s*/i
+  /^(?:[#*>\s\-\u2022]*)(?:\[(?:NEEDS_CLARIFICATION|CLARIFICATION_NEEDED|\u5f85\u6f84\u6e05|\u9700\u6f84\u6e05|\u5f85\u786e\u8ba4|\u5f85\u78ba\u8a8d|\u9700\u78ba\u8a8d)\]|\u3010(?:\u5f85\u6f84\u6e05|\u9700\u6f84\u6e05|\u5f85\u786e\u8ba4|\u5f85\u78ba\u8a8d|\u9700\u78ba\u8a8d)\u3011)\s*[:\uff1a-]?\s*/i
 
 const URL_PATTERN = /https?:\/\/\S+/gi
 
 const STRONG_BLOCKING_PHRASES = [
-  /(?:在(?:开始|起草|撰写|输出|动笔|继续|正式)[^。！？\n]{0,18}(?:前|之前)|(?:需|需要|请)先?(?:确认|明确|澄清)(?:以下|如下)?|有\s*\d*\s*个(?:关键)?(?:问题|口径|细节)(?:需要|待)(?:确认|明确|澄清)|口径尚未明确|口径不明确|请先拍板|需要(?:您|主管|老板|负责人)先?(?:确认|明确|澄清))/,
-  /(?:在(?:開始|起草|撰寫|輸出|動筆|繼續|正式)[^。！？\n]{0,18}(?:前|之前)|(?:需|需要|請)先?(?:確認|明確|澄清|釐清)(?:以下|如下)?|有\s*\d*\s*個(?:關鍵)?(?:問題|口徑|細節)(?:需要|待)(?:確認|明確|澄清|釐清)|請先拍板|需要(?:您|主管|老闆|負責人)先?(?:確認|明確|澄清|釐清))/,
+  /(?:\u5728(?:\u5f00\u59cb|\u8d77\u8349|\u64b0\u5199|\u8f93\u51fa|\u52a8\u7b14|\u7ee7\u7eed|\u6b63\u5f0f)[^\u3002\uff01\uff1f\n]{0,18}(?:\u524d|\u4e4b\u524d)|(?:\u9700|\u9700\u8981|\u8bf7)\u5148?(?:\u786e\u8ba4|\u660e\u786e|\u6f84\u6e05)(?:\u4ee5\u4e0b|\u5982\u4e0b)?|\u6709\s*\d*\s*\u4e2a(?:\u5173\u952e)?(?:\u95ee\u9898|\u53e3\u5f84|\u7ec6\u8282)(?:\u9700\u8981|\u5f85)(?:\u786e\u8ba4|\u660e\u786e|\u6f84\u6e05)|\u53e3\u5f84\u5c1a\u672a\u660e\u786e|\u53e3\u5f84\u4e0d\u660e\u786e|\u8bf7\u5148\u62cd\u677f|\u9700\u8981(?:\u60a8|\u4e3b\u7ba1|\u8001\u677f|\u8d1f\u8d23\u4eba)\u5148?(?:\u786e\u8ba4|\u660e\u786e|\u6f84\u6e05))/,
+  /(?:\u5728(?:\u958b\u59cb|\u8d77\u8349|\u64b0\u5beb|\u8f38\u51fa|\u52d5\u7b46|\u7e7c\u7e8c|\u6b63\u5f0f)[^\u3002\uff01\uff1f\n]{0,18}(?:\u524d|\u4e4b\u524d)|(?:\u9700|\u9700\u8981|\u8acb)\u5148?(?:\u78ba\u8a8d|\u660e\u78ba|\u6f84\u6e05|\u91d0\u6e05)(?:\u4ee5\u4e0b|\u5982\u4e0b)?|\u6709\s*\d*\s*\u500b(?:\u95dc\u9375)?(?:\u554f\u984c|\u53e3\u5f91|\u7d30\u7bc0)(?:\u9700\u8981|\u5f85)(?:\u78ba\u8a8d|\u660e\u78ba|\u6f84\u6e05|\u91d0\u6e05)|\u8acb\u5148\u62cd\u677f|\u9700\u8981(?:\u60a8|\u4e3b\u7ba1|\u8001\u95c6|\u8ca0\u8cac\u4eba)\u5148?(?:\u78ba\u8a8d|\u660e\u78ba|\u6f84\u6e05|\u91d0\u6e05))/,
   /\b(?:before\s+(?:i\s+)?(?:proceed|start|write|draft|finalize|proceeding|starting|writing|drafting|finalizing)|need(?:s)?\s+(?:your\s+)?clarification|could\s+you\s+(?:please\s+)?(?:clarify|confirm)|please\s+(?:clarify|confirm)\s+(?:before|which|whether|the\s+following)|blocked\s+on\s+clarification|have\s+(?:a\s+few|\d+|two|three)\s+(?:quick\s+)?questions?\s+(?:before|to\s+clarify))\b/i
 ]
 
 const DIRECTED_CLARIFICATION_PHRASES = [
-  /(?:请问|请确认|请明确|能否确认|可否确认|是否仅|是否包含|(?:是[^，。！？\n]{1,16})?还是(?:仅|包含|覆盖|按|采用|需要|面向)|哪一种|哪个口径|怎么定|按哪种)/,
-  /(?:請問|請確認|請明確|能否確認|可否確認|是否僅|是否包含|(?:是[^，。！？\n]{1,16})?還是(?:僅|包含|覆蓋|按|採用|需要|面向)|哪一種|哪個口徑|怎麼定)/,
+  /(?:\u8bf7\u95ee|\u8bf7\u786e\u8ba4|\u8bf7\u660e\u786e|\u80fd\u5426\u786e\u8ba4|\u53ef\u5426\u786e\u8ba4|\u662f\u5426\u4ec5|\u662f\u5426\u5305\u542b|(?:\u662f[^\uff0c\u3002\uff01\uff1f\n]{1,16})?\u8fd8\u662f(?:\u4ec5|\u5305\u542b|\u8986\u76d6|\u6309|\u91c7\u7528|\u9700\u8981|\u9762\u5411)|\u54ea\u4e00\u79cd|\u54ea\u4e2a\u53e3\u5f84|\u600e\u4e48\u5b9a|\u6309\u54ea\u79cd)/,
+  /(?:\u8acb\u554f|\u8acb\u78ba\u8a8d|\u8acb\u660e\u78ba|\u80fd\u5426\u78ba\u8a8d|\u53ef\u5426\u78ba\u8a8d|\u662f\u5426\u50c5|\u662f\u5426\u5305\u542b|(?:\u662f[^\uff0c\u3002\uff01\uff1f\n]{1,16})?\u9084\u662f(?:\u50c5|\u5305\u542b|\u8986\u84cb|\u6309|\u63a1\u7528|\u9700\u8981|\u9762\u5411)|\u54ea\u4e00\u7a2e|\u54ea\u500b\u53e3\u5f91|\u600e\u9ebc\u5b9a)/,
   /\b(?:could\s+you\s+confirm|can\s+you\s+clarify|which\s+(?:scope|tier|option|version|approach)|should\s+this\s+(?:cover|target|include)|please\s+confirm)\b/i
 ]
 
 const POLITE_CLOSING_ONLY = [
-  /(?:如有(?:任何)?(?:需要|问题|疑问|调整|修改).*请(?:随时)?(?:告知|联系|说明|指正)|如需(?:进一步|调整|修改|补充).*请(?:告知|说明)|以上(?:为|是).*请(?:审阅|查收|核对)|已完成.*(?:汇总|交付|写入|保存)|已保存.*ready\s+for\s+synthesis)/i,
-  /(?:如有(?:任何)?(?:需要|問題|疑問|調整|修改).*請(?:隨時)?(?:告知|聯繫|說明|指正)|如需(?:進一步|調整|修改|補充).*請(?:告知|說明)|已完成.*(?:彙總|交付|寫入|儲存))/i,
+  /(?:\u5982\u6709(?:\u4efb\u4f55)?(?:\u9700\u8981|\u95ee\u9898|\u7591\u95ee|\u8c03\u6574|\u4fee\u6539).*\u8bf7(?:\u968f\u65f6)?(?:\u544a\u77e5|\u8054\u7cfb|\u8bf4\u660e|\u6307\u6b63)|\u5982\u9700(?:\u8fdb\u4e00\u6b65|\u8c03\u6574|\u4fee\u6539|\u8865\u5145).*\u8bf7(?:\u544a\u77e5|\u8bf4\u660e)|\u4ee5\u4e0a(?:\u4e3a|\u662f).*\u8bf7(?:\u5ba1\u9605|\u67e5\u6536|\u6838\u5bf9)|\u5df2\u5b8c\u6210.*(?:\u6c47\u603b|\u4ea4\u4ed8|\u5199\u5165|\u4fdd\u5b58)|\u5df2\u4fdd\u5b58.*ready\s+for\s+synthesis)/i,
+  /(?:\u5982\u6709(?:\u4efb\u4f55)?(?:\u9700\u8981|\u554f\u984c|\u7591\u554f|\u8abf\u6574|\u4fee\u6539).*\u8acb(?:\u96a8\u6642)?(?:\u544a\u77e5|\u806f\u7e6b|\u8aaa\u660e|\u6307\u6b63)|\u5982\u9700(?:\u9032\u4e00\u6b65|\u8abf\u6574|\u4fee\u6539|\u88dc\u5145).*\u8acb(?:\u544a\u77e5|\u8aaa\u660e)|\u5df2\u5b8c\u6210.*(?:\u5f59\u7e3d|\u4ea4\u4ed8|\u5beb\u5165|\u5132\u5b58))/i,
   /\b(?:let\s+me\s+know\s+if\s+you\s+(?:need|want|have)|feel\s+free\s+to\s+(?:ask|reach\s+out)|ready\s+for\s+synthesis|over\s+to\s+you|all\s+set|work\s+complete|findings\s+complete)\b/i
 ]
 
 const COMPLETED_DELIVERABLE_SIGNAL = [
-  /(?:已(?:完成|写入|保存|输出|生成|提交|核验)|交付物位于|文件路径[：:])/,
-  /(?:已(?:完成|寫入|儲存|輸出|生成|提交|核驗)|交付物位於|檔案路徑[：:])/,
+  /(?:\u5df2(?:\u5b8c\u6210|\u5199\u5165|\u4fdd\u5b58|\u8f93\u51fa|\u751f\u6210|\u63d0\u4ea4|\u6838\u9a8c)|\u4ea4\u4ed8\u7269\u4f4d\u4e8e|\u6587\u4ef6\u8def\u5f84[\uff1a:])/,
+  /(?:\u5df2(?:\u5b8c\u6210|\u5beb\u5165|\u5132\u5b58|\u8f38\u51fa|\u751f\u6210|\u63d0\u4ea4|\u6838\u9a57)|\u4ea4\u4ed8\u7269\u4f4d\u65bc|\u6a94\u6848\u8def\u5f91[\uff1a:])/,
   /\b(?:saved\s+to|written\s+to|deliverable\s+saved|here\s+is\s+the\s+(?:final|complete)|completed\s+(?:the\s+)?(?:analysis|draft|report|document))\b/i
 ]
 
 const ADDRESSED_AUTHORITY_WORD =
-  /(?:@[^\s]{1,32}\s*(?:主管|负责人|負責人|老板|老闆|创始人|創始人)|(?:请|請|需要|烦请|煩請|麻烦|麻煩)\s*(?:主管|负责人|負責人|老板|老闆|创始人|創始人)|\b(?:hi|dear|hey)\s+(?:lead|owner|chief)\b|\b(?:lead|owner|chief)\s*[,:：])/i
+  /(?:@[^\s]{1,32}\s*(?:\u4e3b\u7ba1|\u8d1f\u8d23\u4eba|\u8ca0\u8cac\u4eba|\u8001\u677f|\u8001\u95c6|\u521b\u59cb\u4eba|\u5275\u59cb\u4eba)|(?:\u8bf7|\u8acb|\u9700\u8981|\u70e6\u8bf7|\u7169\u8acb|\u9ebb\u70e6|\u9ebb\u7169)\s*(?:\u4e3b\u7ba1|\u8d1f\u8d23\u4eba|\u8ca0\u8cac\u4eba|\u8001\u677f|\u8001\u95c6|\u521b\u59cb\u4eba|\u5275\u59cb\u4eba)|\b(?:hi|dear|hey)\s+(?:lead|owner|chief)\b|\b(?:lead|owner|chief)\s*[,:\uff1a])/i
 
-const NUMBERED_OR_BULLET_LIST = /^\s*(?:\d+[.、)]|[-*•])\s+\S/m
+const NUMBERED_OR_BULLET_LIST = /^\s*(?:\d+[.\u3001)]|[-*\u2022])\s+\S/m
 
 export type ClarificationDetectionResult = {
   needed: boolean
@@ -172,7 +172,7 @@ export function detectSpecialistClarificationRequest(
     return { needed: false }
   }
 
-  const hasQuestionMark = /[?？]/.test(textWithoutUrls)
+  const hasQuestionMark = /[?\uff1f]/.test(textWithoutUrls)
   const hasStructuredList = NUMBERED_OR_BULLET_LIST.test(textWithoutUrls)
   const lowerBody = textWithoutUrls.toLowerCase()
   const addressesLeadOrOwner =

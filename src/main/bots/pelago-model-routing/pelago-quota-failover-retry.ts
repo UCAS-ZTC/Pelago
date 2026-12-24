@@ -13,8 +13,9 @@ import {
 import { AGENT_SESSION_TURN_NOTICE_PRESENTATION } from '../../../shared/agent-session/journal/agent-session-turn-notice'
 import { readAgentJournalTurn } from '../../../shared/agent-session/lifecycle/records/agent-session-turn-record'
 import type { Bot, BotAgent } from '../../../shared/bot-types'
+import { englishTranslate } from '../../../shared/i18n/english-translate'
 import type { PelagoRoutableTier } from '../../../shared/ztc-bots/pelago-model-registry-schema'
-import { mainI18n } from '../../i18n/main-i18n'
+import { getRuntimeDesktopSurface } from '../../runtime/construction/runtime-desktop-surface'
 import type { StructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-host'
 import { isSubagentProducerLinkage } from '../../native-chat/agent-session-wire/journal-ingress/pelago-assistant-message-attribution'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
@@ -234,15 +235,16 @@ export async function appendQuotaFailoverNotice(input: {
     ? `${input.failedAgent}@${input.failedProviderId}`
     : input.failedAgent
   const to = `${input.nextAgent}${input.nextProviderId ? `@${input.nextProviderId}` : ''}${input.nextModel ? `/${input.nextModel}` : ''}`
+  const translate = getRuntimeDesktopSurface().translateNotification ?? englishTranslate
   const notice =
     input.customText ??
     (input.willAutoRetry
-      ? mainI18n.t(
+      ? translate(
           'ztc.finops.failoverRetryingNotice',
           'Quota limit hit on {{from}}; auto-switched to {{to}} ({{tier}}) and automatically retrying your message.',
           { from, to, tier: input.tier }
         )
-      : mainI18n.t(
+      : translate(
           'ztc.finops.failoverNotice',
           'Quota limit hit on {{from}}; auto-switched to {{to}} ({{tier}}). Re-send your message to continue.',
           { from, to, tier: input.tier }

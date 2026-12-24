@@ -155,13 +155,13 @@ export type LocalTaskHint = {
 
 const SLASH_TIER_RE = /(?:^|\s)\/tier\s+(economy|balanced|frontier)\b/i
 const DEBUG_SIGNAL_RE =
-  /TypeError:|ReferenceError:|SyntaxError:|RangeError:|stack trace|traceback|\b(?:debug(?:ging)?|root\s+cause|race\s+condition|deadlock|memory\s+leak|segfault|crash(?:es|ing)?)\b|报错|异常堆栈|堆栈信息|堆栈跟踪|排障|排查.{0,12}(?:原因|故障|问题|报错|崩溃|异常|bug)|定位.{0,12}(?:根因|故障|崩溃|异常|bug)|根因分析|崩溃|闪退|死锁|内存泄漏|竞态条件|修(?:复)?\s*bug/i
+  /TypeError:|ReferenceError:|SyntaxError:|RangeError:|stack trace|traceback|\b(?:debug(?:ging)?|root\s+cause|race\s+condition|deadlock|memory\s+leak|segfault|crash(?:es|ing)?)\b|\u62a5\u9519|\u5f02\u5e38\u5806\u6808|\u5806\u6808\u4fe1\u606f|\u5806\u6808\u8ddf\u8e2a|\u6392\u969c|\u6392\u67e5.{0,12}(?:\u539f\u56e0|\u6545\u969c|\u95ee\u9898|\u62a5\u9519|\u5d29\u6e83|\u5f02\u5e38|bug)|\u5b9a\u4f4d.{0,12}(?:\u6839\u56e0|\u6545\u969c|\u5d29\u6e83|\u5f02\u5e38|bug)|\u6839\u56e0\u5206\u6790|\u5d29\u6e83|\u95ea\u9000|\u6b7b\u9501|\u5185\u5b58\u6cc4\u6f0f|\u7ade\u6001\u6761\u4ef6|\u4fee(?:\u590d)?\s*bug/i
 const CODE_SIGNAL_RE =
-  /```|diff --git|\b(?:refactor(?:ing)?|architecture\s+(?:design|review)|system\s+design|security\s+audit|migration\s+plan|concurrency\s+(?:control|design)|distributed\s+system)\b|重构|架构(?:设计|评审|方案|改造)|系统设计|性能优化|安全审计|并发(?:控制|算法|设计)|状态机(?:设计|改造)|数据迁移方案|核心模块改造/i
+  /```|diff --git|\b(?:refactor(?:ing)?|architecture\s+(?:design|review)|system\s+design|security\s+audit|migration\s+plan|concurrency\s+(?:control|design)|distributed\s+system)\b|\u91cd\u6784|\u67b6\u6784(?:\u8bbe\u8ba1|\u8bc4\u5ba1|\u65b9\u6848|\u6539\u9020)|\u7cfb\u7edf\u8bbe\u8ba1|\u6027\u80fd\u4f18\u5316|\u5b89\u5168\u5ba1\u8ba1|\u5e76\u53d1(?:\u63a7\u5236|\u7b97\u6cd5|\u8bbe\u8ba1)|\u72b6\u6001\u673a(?:\u8bbe\u8ba1|\u6539\u9020)|\u6570\u636e\u8fc1\u79fb\u65b9\u6848|\u6838\u5fc3\u6a21\u5757\u6539\u9020/i
 const DEEP_REASONING_RE =
-  /\b(?:in-depth\s+(?:analysis|research|report)|trade-?off\s+analysis|comparative\s+study|comprehensive\s+(?:audit|review)|mathematical\s+proof|rigorous\s+derivation)\b|深度(?:调研|分析|研报|复盘)|全面(?:审计|复盘|对比分析)|可行性(?:分析|研究)|权衡分析|严谨推导|数学证明/i
+  /\b(?:in-depth\s+(?:analysis|research|report)|trade-?off\s+analysis|comparative\s+study|comprehensive\s+(?:audit|review)|mathematical\s+proof|rigorous\s+derivation)\b|\u6df1\u5ea6(?:\u8c03\u7814|\u5206\u6790|\u7814\u62a5|\u590d\u76d8)|\u5168\u9762(?:\u5ba1\u8ba1|\u590d\u76d8|\u5bf9\u6bd4\u5206\u6790)|\u53ef\u884c\u6027(?:\u5206\u6790|\u7814\u7a76)|\u6743\u8861\u5206\u6790|\u4e25\u8c28\u63a8\u5bfc|\u6570\u5b66\u8bc1\u660e/i
 const ECONOMY_SIGNAL_RE =
-  /\b(?:translate|summarize|summary|tl;dr|tldr|polish|proofread|rephrase|bullet\s+points|daily\s+brief(?:ing)?|quick\s+summary|format\s+as)\b|翻译|润色|精简|改写|摘要|总结一下|简要总结|提炼要点|列要点|转成表格|格式化一下|写个日报|简报汇总|每日简报/i
+  /\b(?:translate|summarize|summary|tl;dr|tldr|polish|proofread|rephrase|bullet\s+points|daily\s+brief(?:ing)?|quick\s+summary|format\s+as)\b|\u7ffb\u8bd1|\u6da6\u8272|\u7cbe\u7b80|\u6539\u5199|\u6458\u8981|\u603b\u7ed3\u4e00\u4e0b|\u7b80\u8981\u603b\u7ed3|\u63d0\u70bc\u8981\u70b9|\u5217\u8981\u70b9|\u8f6c\u6210\u8868\u683c|\u683c\u5f0f\u5316\u4e00\u4e0b|\u5199\u4e2a\u65e5\u62a5|\u7b80\u62a5\u6c47\u603b|\u6bcf\u65e5\u7b80\u62a5/i
 const ECONOMY_MAX_TEXT_CHARS = 2_400
 
 /** Counts CJK vs non-CJK characters for O(1) streaming token estimation without per-chunk rounding bias. */

@@ -119,7 +119,7 @@ function compactSchemaObject(schema: Record<string, unknown>, depth = 0): Record
 export function buildCompactIrTool(tool: ModelFabricIrTool): ModelFabricIrTool {
   const shortDesc =
     COMPACT_CORE_DESCRIPTIONS[tool.name] ??
-    (tool.description ? tool.description.split(/(?<=[.!?。])\s+/u)[0]?.slice(0, 120) : undefined)
+    (tool.description ? tool.description.split(/(?<=[.!?\u3002])\s+/u)[0]?.slice(0, 120) : undefined)
   return {
     ...tool,
     ...(shortDesc ? { description: shortDesc } : {}),

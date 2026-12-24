@@ -8,6 +8,7 @@ import {
 } from '../network/proxy-settings'
 import type { NetworkProxySettings } from '../../shared/network/network-proxy'
 import { waitForPromiseWithSignal } from '../../shared/concurrency/abort-signal-reason'
+import { fetchWithElectronManualRedirects } from './electron-manual-redirect-fetch'
 import { fetchWithProxyLogin } from './electron-proxy-login-fetch'
 
 function isHttpUrl(url: string): boolean {
@@ -72,6 +73,7 @@ async function fetchThroughProxy(
 export const electronHttpClient: MainHttpClient = {
   fetch: fetchFromDefaultSession,
   fetchThroughProxy,
+  fetchManualRedirects: fetchWithElectronManualRedirects,
   proxySession: () => session.defaultSession,
   partitionSession: (partition) => session.fromPartition(partition)
 }

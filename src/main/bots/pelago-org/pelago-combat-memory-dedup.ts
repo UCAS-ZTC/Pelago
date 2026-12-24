@@ -30,7 +30,7 @@ function normalizeForDedup(raw: string): string {
   return raw
     .replace(/^[-*]\s+/, '')
     .replace(/^\[?\d{4}-\d{2}-\d{2}\]?\s*/, '')
-    .replace(/\s*·\s*from:.*$/i, '')
+    .replace(/\s*\u00b7\s*from:.*$/i, '')
     .replace(COMBAT_MEMORY_BIDI_RE, '')
     .replace(/\s+/g, ' ')
     .trim()

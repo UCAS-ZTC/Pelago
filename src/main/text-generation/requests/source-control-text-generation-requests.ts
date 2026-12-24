@@ -208,7 +208,7 @@ function parsePullRequestFieldsOutput(
     if (answer === raw) {
       answer = raw
         .replace(/<think>[\s\S]*?<\/think>/gi, '')
-        .replace(/◁think▷[\s\S]*?◁\/think▷/g, '')
+        .replace(/\u25c1think\u25b7[\s\S]*?\u25c1\/think\u25b7/g, '')
         .trim()
     }
     if (answer === raw) {

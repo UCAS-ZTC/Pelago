@@ -25,17 +25,17 @@ export type LineColumn = {
 // 3. Individual CJK/Hiragana/Katakana/Hangul characters (character-level Chinese alignment)
 // 4. Semantic currency/unit symbols (%, $, ¥, €, £, ℃, °C, °F, ‰)
 const TOKEN_PATTERN =
-  /[(（]\s*(?:[$¥€£\uFF04\uFFE5]\s*(?:[0-9\uFF10-\uFF19]+(?:[,\uFF0C][0-9\uFF10-\uFF19]{3}(?![0-9\uFF10-\uFF19]))*(?:[.\uFF0E][0-9\uFF10-\uFF19]+)?|[.\uFF0E][0-9\uFF10-\uFF19]+)|[0-9\uFF10-\uFF19]{1,3}(?:[,\uFF0C][0-9\uFF10-\uFF19]{3}(?![0-9\uFF10-\uFF19]))+(?:[.\uFF0E][0-9\uFF10-\uFF19]+)?|[0-9\uFF10-\uFF19]+[.\uFF0E][0-9\uFF10-\uFF19]+|[.\uFF0E][0-9\uFF10-\uFF19]+|(?:(?!(?:19|20)[0-9\uFF10-\uFF19]{2}\s*[)）])[0-9\uFF10-\uFF19]{3,}))\s*[)）]|(?<![A-Za-z0-9\uFF10-\uFF19])[-−－][$¥€£\uFF04\uFFE5]\s*(?:[0-9\uFF10-\uFF19]+(?:[,\uFF0C][0-9\uFF10-\uFF19]{3}(?![0-9\uFF10-\uFF19]))*(?:[.\uFF0E][0-9\uFF10-\uFF19]+)?|[.\uFF0E][0-9\uFF10-\uFF19]+)|(?<![A-Za-z0-9\uFF10-\uFF19])[-−－](?:[0-9\uFF10-\uFF19]+(?:[,\uFF0C][0-9\uFF10-\uFF19]{3}(?![0-9\uFF10-\uFF19]))*(?:[.\uFF0E][0-9\uFF10-\uFF19]+)?|[.\uFF0E][0-9\uFF10-\uFF19]+)|[0-9\uFF10-\uFF19]+(?:[,\uFF0C][0-9\uFF10-\uFF19]{3}(?![0-9\uFF10-\uFF19]))*(?:[.\uFF0E][0-9\uFF10-\uFF19]+)?|(?<![A-Za-z0-9\uFF10-\uFF19])[.\uFF0E][0-9\uFF10-\uFF19]+|(?:(?!\p{Script=Han}|\p{Script=Hiragana}|\p{Script=Katakana}|\p{Script=Hangul})[\p{L}\p{N}])+(?:[._\-\uFF0E](?:(?!\p{Script=Han}|\p{Script=Hiragana}|\p{Script=Katakana}|\p{Script=Hangul})[\p{L}\p{N}])+)*|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]|°[CcFf]|[%$¥€£℃‰\uFF05\uFF04\uFFE5]/gu
+  /[(\uff08]\s*(?:[$\u00a5\u20ac\u00a3\uFF04\uFFE5]\s*(?:[0-9\uFF10-\uFF19]+(?:[,\uFF0C][0-9\uFF10-\uFF19]{3}(?![0-9\uFF10-\uFF19]))*(?:[.\uFF0E][0-9\uFF10-\uFF19]+)?|[.\uFF0E][0-9\uFF10-\uFF19]+)|[0-9\uFF10-\uFF19]{1,3}(?:[,\uFF0C][0-9\uFF10-\uFF19]{3}(?![0-9\uFF10-\uFF19]))+(?:[.\uFF0E][0-9\uFF10-\uFF19]+)?|[0-9\uFF10-\uFF19]+[.\uFF0E][0-9\uFF10-\uFF19]+|[.\uFF0E][0-9\uFF10-\uFF19]+|(?:(?!(?:19|20)[0-9\uFF10-\uFF19]{2}\s*[)\uff09])[0-9\uFF10-\uFF19]{3,}))\s*[)\uff09]|(?<![A-Za-z0-9\uFF10-\uFF19])[-\u2212\uff0d][$\u00a5\u20ac\u00a3\uFF04\uFFE5]\s*(?:[0-9\uFF10-\uFF19]+(?:[,\uFF0C][0-9\uFF10-\uFF19]{3}(?![0-9\uFF10-\uFF19]))*(?:[.\uFF0E][0-9\uFF10-\uFF19]+)?|[.\uFF0E][0-9\uFF10-\uFF19]+)|(?<![A-Za-z0-9\uFF10-\uFF19])[-\u2212\uff0d](?:[0-9\uFF10-\uFF19]+(?:[,\uFF0C][0-9\uFF10-\uFF19]{3}(?![0-9\uFF10-\uFF19]))*(?:[.\uFF0E][0-9\uFF10-\uFF19]+)?|[.\uFF0E][0-9\uFF10-\uFF19]+)|[0-9\uFF10-\uFF19]+(?:[,\uFF0C][0-9\uFF10-\uFF19]{3}(?![0-9\uFF10-\uFF19]))*(?:[.\uFF0E][0-9\uFF10-\uFF19]+)?|(?<![A-Za-z0-9\uFF10-\uFF19])[.\uFF0E][0-9\uFF10-\uFF19]+|(?:(?!\p{Script=Han}|\p{Script=Hiragana}|\p{Script=Katakana}|\p{Script=Hangul})[\p{L}\p{N}])+(?:[._\-\uFF0E](?:(?!\p{Script=Han}|\p{Script=Hiragana}|\p{Script=Katakana}|\p{Script=Hangul})[\p{L}\p{N}])+)*|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]|\u00b0[CcFf]|[%$\u00a5\u20ac\u00a3\u2103\u2030\uFF05\uFF04\uFFE5]/gu
 
-const SYMBOL_ONLY_PATTERN = /^(?:[%$¥€£℃‰]+|°[cf])$/
+const SYMBOL_ONLY_PATTERN = /^(?:[%$\u00a5\u20ac\u00a3\u2103\u2030]+|\u00b0[cf])$/
 
 const ACCOUNTING_PAREN_EXACT_RE =
-  /^\(\s*(?:([$¥€£])\s*(\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)|(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+\.\d+|\.\d+|(?!(?:19|20)\d\d\s*\))\d{3,}))\s*\)$/
+  /^\(\s*(?:([$\u00a5\u20ac\u00a3])\s*(\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)|(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+\.\d+|\.\d+|(?!(?:19|20)\d\d\s*\))\d{3,}))\s*\)$/
 const ACCOUNTING_PAREN_EXTRACT_RE =
-  /\(\s*(?:([$¥€£])\s*(\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)|(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+\.\d+|\.\d+|(?!(?:19|20)\d\d\s*\))\d{3,}))\s*\)/g
-const NEGATIVE_CURRENCY_EXACT_RE = /^-[$¥€£]\s*(\d+(?:,\d{3}(?!\d))*(?:\.\d+)?|\.\d+)$/
+  /\(\s*(?:([$\u00a5\u20ac\u00a3])\s*(\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)|(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+\.\d+|\.\d+|(?!(?:19|20)\d\d\s*\))\d{3,}))\s*\)/g
+const NEGATIVE_CURRENCY_EXACT_RE = /^-[$\u00a5\u20ac\u00a3]\s*(\d+(?:,\d{3}(?!\d))*(?:\.\d+)?|\.\d+)$/
 const NEGATIVE_CURRENCY_EXTRACT_RE =
-  /(?<![A-Za-z0-9.])-[$¥€£]\s*(\d+(?:,\d{3}(?!\d))*(?:\.\d+)?|\.\d+)/g
+  /(?<![A-Za-z0-9.])-[$\u00a5\u20ac\u00a3]\s*(\d+(?:,\d{3}(?!\d))*(?:\.\d+)?|\.\d+)/g
 
 /** Returns true only for genuine financial accounting-negative parentheses (currency, decimal, or thousands-grouped). */
 export function isAccountingNegativeParen(raw: string): boolean {
@@ -66,7 +66,7 @@ export function normalizeGroundingToken(raw: string): string {
     const inner = nfkc
       .slice(1, -1)
       .trim()
-      .replace(/^[$¥€£]\s*/, '')
+      .replace(/^[$\u00a5\u20ac\u00a3]\s*/, '')
       .replace(/%$/, '')
       .trim()
     const numeric = `-${inner.replace(/(?<=\d),(?=\d{3}(?!\d))/g, '')}`
@@ -134,7 +134,7 @@ export function extractCanonicalNumbers(text: string): string[] {
 }
 
 const CHINESE_NUMERAL_REGEX =
-  /[零〇一二两三四五六七八九十百千万亿壹贰叁肆伍陆柒捌玖拾佰仟萬]{2,}|[零〇一二两三四五六七八九十壹贰叁肆伍陆柒捌玖拾](?=[%‰元万亿千百个次倍年天月日度])/g
+  /[\u96f6\u3007\u4e00\u4e8c\u4e24\u4e09\u56db\u4e94\u516d\u4e03\u516b\u4e5d\u5341\u767e\u5343\u4e07\u4ebf\u58f9\u8d30\u53c1\u8086\u4f0d\u9646\u67d2\u634c\u7396\u62fe\u4f70\u4edf\u842c]{2,}|[\u96f6\u3007\u4e00\u4e8c\u4e24\u4e09\u56db\u4e94\u516d\u4e03\u516b\u4e5d\u5341\u58f9\u8d30\u53c1\u8086\u4f0d\u9646\u67d2\u634c\u7396\u62fe](?=[%\u2030\u5143\u4e07\u4ebf\u5343\u767e\u4e2a\u6b21\u500d\u5e74\u5929\u6708\u65e5\u5ea6])/g
 
 function extractChineseNumerals(text: string): string[] {
   const matches = text.match(CHINESE_NUMERAL_REGEX)
@@ -142,12 +142,12 @@ function extractChineseNumerals(text: string): string[] {
 }
 
 const ZH_NON_UNIT_WORDS_REGEX =
-  /事半功倍|千方百计|元旦|元素|单元|百货|万一|千万|公元|元年|多元|一元化|百科|百姓/g
+  /\u4e8b\u534a\u529f\u500d|\u5343\u65b9\u767e\u8ba1|\u5143\u65e6|\u5143\u7d20|\u5355\u5143|\u767e\u8d27|\u4e07\u4e00|\u5343\u4e07|\u516c\u5143|\u5143\u5e74|\u591a\u5143|\u4e00\u5143\u5316|\u767e\u79d1|\u767e\u59d3/g
 const HONORIFIC_MS_REGEX = /(?<![A-Za-z0-9])Ms\.(?![A-Za-z0-9])/g
 const UNIT_MARKER_REGEX =
-  /°[cf]|[%‰$¥€£]|美元|欧元|[万亿千百元倍]|(?<![a-z0-9])(?:trillion|billion|million|thousand|usd|eur|cny|rmb|gbp|jpy|tb|gb|mb|kb|ms|kg|lb)(?![a-z0-9])/g
+  /\u00b0[cf]|[%\u2030$\u00a5\u20ac\u00a3]|\u7f8e\u5143|\u6b27\u5143|[\u4e07\u4ebf\u5343\u767e\u5143\u500d]|(?<![a-z0-9])(?:trillion|billion|million|thousand|usd|eur|cny|rmb|gbp|jpy|tb|gb|mb|kb|ms|kg|lb)(?![a-z0-9])/g
 const CRITICAL_UNIT_MARKER_REGEX =
-  /[%‰$¥€£]|美元|欧元|[万亿千百元倍]|(?<![a-z0-9])(?:trillion|billion|million|thousand|usd|eur|cny|rmb|gbp|jpy|tb|gb|mb|kb)(?![a-z0-9])/g
+  /[%\u2030$\u00a5\u20ac\u00a3]|\u7f8e\u5143|\u6b27\u5143|[\u4e07\u4ebf\u5343\u767e\u5143\u500d]|(?<![a-z0-9])(?:trillion|billion|million|thousand|usd|eur|cny|rmb|gbp|jpy|tb|gb|mb|kb)(?![a-z0-9])/g
 
 function extractUnitMarkers(text: string): string[] {
   const scrubbed = text
@@ -170,9 +170,9 @@ function extractCriticalUnitMarkers(text: string): string[] {
 }
 
 const ZH_NON_NEGATING_COMPOUNDS_REGEX =
-  /不可否认|不可逆|不动产|不锈钢|无人机|不同|不错|不断|不少|不凡|不俗|不菲|不难|不乏|不禁|不仅|无论|无线|无损|无疑|无关|无缝|无限|未来|未必|未知|非常|非洲|是否|否则/g
+  /\u4e0d\u53ef\u5426\u8ba4|\u4e0d\u53ef\u9006|\u4e0d\u52a8\u4ea7|\u4e0d\u9508\u94a2|\u65e0\u4eba\u673a|\u4e0d\u540c|\u4e0d\u9519|\u4e0d\u65ad|\u4e0d\u5c11|\u4e0d\u51e1|\u4e0d\u4fd7|\u4e0d\u83f2|\u4e0d\u96be|\u4e0d\u4e4f|\u4e0d\u7981|\u4e0d\u4ec5|\u65e0\u8bba|\u65e0\u7ebf|\u65e0\u635f|\u65e0\u7591|\u65e0\u5173|\u65e0\u7f1d|\u65e0\u9650|\u672a\u6765|\u672a\u5fc5|\u672a\u77e5|\u975e\u5e38|\u975e\u6d32|\u662f\u5426|\u5426\u5219/g
 const NEGATION_MARKER_REGEX =
-  /没有|并非|绝不|否认|否定|否决|禁止|严禁|缺乏|[不未无非否]|(?<![a-z0-9'])(?:not|no|never|without|neither|nor|none|nothing|fail|failed|fails|failing|deny|denied|denies|unable|zero|cannot|can't|don't|didn't|doesn't|won't|isn't|aren't|wasn't|weren't|shouldn't|wouldn't|couldn't|haven't|hasn't|hadn't)(?![a-z0-9'])/g
+  /\u6ca1\u6709|\u5e76\u975e|\u7edd\u4e0d|\u5426\u8ba4|\u5426\u5b9a|\u5426\u51b3|\u7981\u6b62|\u4e25\u7981|\u7f3a\u4e4f|[\u4e0d\u672a\u65e0\u975e\u5426]|(?<![a-z0-9'])(?:not|no|never|without|neither|nor|none|nothing|fail|failed|fails|failing|deny|denied|denies|unable|zero|cannot|can't|don't|didn't|doesn't|won't|isn't|aren't|wasn't|weren't|shouldn't|wouldn't|couldn't|haven't|hasn't|hadn't)(?![a-z0-9'])/g
 
 /** Extracts English & CJK negation/polarity markers in canonical form. */
 export function extractNegationMarkers(text: string): string[] {

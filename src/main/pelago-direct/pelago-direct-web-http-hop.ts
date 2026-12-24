@@ -3,7 +3,6 @@ import { request as httpRequest } from 'node:http'
 import { request as httpsRequest } from 'node:https'
 import { isIP } from 'node:net'
 import type { AddressLookup } from '../bots/tool-oauth/oauth-endpoint-address'
-import { fetchWithElectronManualRedirects } from '../host/electron-manual-redirect-fetch'
 import {
   assertUpstreamUrlAllowed,
   ModelFabricAddressBlockedError
@@ -220,20 +219,21 @@ export async function dispatchGuardedWebHop(args: {
       connectTimeoutMs: args.timeoutMs
     })
   }
-  let proxySession: ReturnType<ReturnType<typeof getMainHttpClient>['proxySession']> = null
+  const httpClient = getMainHttpClient()
+  let proxySession: ReturnType<typeof httpClient.proxySession> = null
   try {
-    proxySession = getMainHttpClient().proxySession()
+    proxySession = httpClient.proxySession()
   } catch {
     proxySession = null
   }
-  if (proxySession) {
+  if (proxySession && httpClient.fetchManualRedirects) {
     const resolved = await raceWithAbort(
       proxySession.resolveProxy(args.url.toString()).catch(() => 'DIRECT'),
       args.signal
     )
     if (isStrictProxyResolution(resolved)) {
       await precheckProxyDnsIfResolvable(args.url, args.signal, args.allowPrivateNetwork, args.resolveDns)
-      return fetchWithElectronManualRedirects(
+      return httpClient.fetchManualRedirects(
         args.url.toString(),
         {
           method: args.method,

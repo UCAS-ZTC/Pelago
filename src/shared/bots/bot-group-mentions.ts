@@ -24,12 +24,12 @@ const MENTION_START =
   /(^|[^\p{L}\p{N}_.@]|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}])@/gu
 // Allow whitespace, ASCII/CJK punctuation & brackets, or following CJK text without space (e.g. `@运营助理帮我看下`).
 const MENTION_END =
-  /^(?:$|[\s,:;!?()[\]]|\.(?:\s|$)|[，：。！？；、（）【】《》「」『』〈〉〔〕～…]|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}])/u
+  /^(?:$|[\s,:;!?()[\]]|\.(?:\s|$)|[\uff0c\uff1a\u3002\uff01\uff1f\uff1b\u3001\uff08\uff09\u3010\u3011\u300a\u300b\u300c\u300d\u300e\u300f\u3008\u3009\u3014\u3015\uff5e\u2026]|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}])/u
 // Allow CJK-ending member names followed directly by ASCII alphanumerics (e.g. `@财务总监Q3财报`, `@运营助理2026计划`),
 // while still rejecting ASCII prefix continuations like `@AliceTeam` or `@Alice2`.
 const CJK_CHAR_END = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]$/u
 const ASCII_ALNUM_START = /^[A-Za-z0-9]/
-const LEADING_GAP = /^[\s,:;!?，：；、！？]*$/u
+const LEADING_GAP = /^[\s,:;!?\uff0c\uff1a\uff1b\u3001\uff01\uff1f]*$/u
 // A member's reply addresses `@Name` wherever the name is not run into more non-CJK word chars or a domain-like `.word` suffix.
 const REPLY_MENTION_END =
   /^(?:[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]|(?![\p{L}\p{N}_])(?!\.[\p{L}\p{N}_]))/u
@@ -91,7 +91,7 @@ export function botGroupMentions(
               // Up to the next `@` or CJK punctuation/brackets, so an unknown name never swallows a later mention or finished CJK sentence.
               end:
                 start +
-                (/^@[^\s@，：。！？；、（）【】《》「」『』〈〉〔〕～…]*/u.exec(rest)?.[0].length ??
+                (/^@[^\s@\uff0c\uff1a\u3002\uff01\uff1f\uff1b\u3001\uff08\uff09\u3010\u3011\u300a\u300b\u300c\u300d\u300e\u300f\u3008\u3009\u3014\u3015\uff5e\u2026]*/u.exec(rest)?.[0].length ??
                   1),
               leading,
               match: 'none',

@@ -6,8 +6,9 @@ import { AGENT_JOURNAL_THREAD_SCOPE } from '../../shared/agent-session/journal/a
 import type { Bot } from '../../shared/bot-types'
 import { isBotGroupMemberSession } from '../../shared/bots/bot-group'
 import { botOfHomeWorkspace } from '../../shared/bots/bot-homes'
+import { englishTranslate } from '../../shared/i18n/english-translate'
 import { sliceAtCodeUnitLimit } from '../../shared/text/surrogate-safe-text-slice'
-import { mainI18n } from '../i18n/main-i18n'
+import { getRuntimeDesktopSurface } from '../runtime/construction/runtime-desktop-surface'
 import { buildStructuredAgentSessionProviderHandoffPayload } from '../native-chat/agent-session-wire/operations/structured-agent-session-provider-handoff'
 import { createCanonicalOrcaSessionResolver } from '../runtime/orchestration/addressing/session-lineage/canonical-orca-session-id'
 import {
@@ -158,12 +159,11 @@ export async function mergeLegacyBotChatContext(
   await enqueuePendingRescuedContext(botHomeFolder(bot), entry)
   const homeConv = await host.conversation(targetSessionId).catch(() => null)
   if (homeConv) {
-    const noticeText = String(
-      mainI18n.t(
-        'ztc.modelSwitch.mergeContextSuccess',
-        'Merged {{count}} messages from "{{title}}" into Home Chat. They will be included on your next message.',
-        { count: entry.messageCount, title: sourceTitle }
-      )
+    const translate = getRuntimeDesktopSurface().translateNotification ?? englishTranslate
+    const noticeText = translate(
+      'ztc.modelSwitch.mergeContextSuccess',
+      'Merged {{count}} messages from "{{title}}" into Home Chat. They will be included on your next message.',
+      { count: entry.messageCount, title: sourceTitle }
     )
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const freshFence = store.getRecord(targetSessionId)?.lease.runtimeFence

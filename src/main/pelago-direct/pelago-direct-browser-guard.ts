@@ -16,10 +16,10 @@ export const CAPTCHA_URL_RE =
   /(?:recaptcha|hcaptcha|challenges\.cloudflare\.com\/turnstile|geetest|captcha|arkoselabs|funcaptcha|datadome|perimeterx|aws-waf)/i
 
 const CAPTCHA_TEXT_RE =
-  /(?:verify\s+you\s+are\s+human|i['’]?m\s+not\s+a\s+robot|checking\s+your\s+browser\s+before\s+accessing|attention\s+required!\s*\|\s*cloudflare|please\s+complete\s+the\s+security\s+check|complete\s+the\s+captcha|请完成安全验证|请完成人机验证|人机身份验证|拖动滑块完成拼图|滑动验证|安全验证中|点击完成验证|图形验证码)/i
+  /(?:verify\s+you\s+are\s+human|i['\u2019]?m\s+not\s+a\s+robot|checking\s+your\s+browser\s+before\s+accessing|attention\s+required!\s*\|\s*cloudflare|please\s+complete\s+the\s+security\s+check|complete\s+the\s+captcha|\u8bf7\u5b8c\u6210\u5b89\u5168\u9a8c\u8bc1|\u8bf7\u5b8c\u6210\u4eba\u673a\u9a8c\u8bc1|\u4eba\u673a\u8eab\u4efd\u9a8c\u8bc1|\u62d6\u52a8\u6ed1\u5757\u5b8c\u6210\u62fc\u56fe|\u6ed1\u52a8\u9a8c\u8bc1|\u5b89\u5168\u9a8c\u8bc1\u4e2d|\u70b9\u51fb\u5b8c\u6210\u9a8c\u8bc1|\u56fe\u5f62\u9a8c\u8bc1\u7801)/i
 
 const CAPTCHA_ELEMENT_RE =
-  /(?:recaptcha|hcaptcha|cf-turnstile|turnstile|geetest|arkose|funcaptcha|datadome|perimeterx|aws-waf|captcha|verify\s+you\s+are\s+human|i['’]?m\s+not\s+a\s+robot|滑块验证|人机验证|图形验证码|安全验证|验证码)/i
+  /(?:recaptcha|hcaptcha|cf-turnstile|turnstile|geetest|arkose|funcaptcha|datadome|perimeterx|aws-waf|captcha|verify\s+you\s+are\s+human|i['\u2019]?m\s+not\s+a\s+robot|\u6ed1\u5757\u9a8c\u8bc1|\u4eba\u673a\u9a8c\u8bc1|\u56fe\u5f62\u9a8c\u8bc1\u7801|\u5b89\u5168\u9a8c\u8bc1|\u9a8c\u8bc1\u7801)/i
 
 function hasControlChar(text: string): boolean {
   for (let i = 0; i < text.length; i += 1) {

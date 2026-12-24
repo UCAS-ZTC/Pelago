@@ -69,7 +69,7 @@ const BING_CHALLENGE_PATTERNS: readonly { re: RegExp; reason: string }[] = [
 ]
 
 const GENUINE_EMPTY_MARKERS: Readonly<Record<ZeroKeySearchProviderId, RegExp>> = {
-  bing: /\bb_no\b|\bid\s*=\s*["']b_results["']|there are no results for|没有找到与|未找到相关结果/i,
+  bing: /\bb_no\b|\bid\s*=\s*["']b_results["']|there are no results for|\u6ca1\u6709\u627e\u5230\u4e0e|\u672a\u627e\u5230\u76f8\u5173\u7ed3\u679c/i,
   duckduckgo: /\bno-results\b|\bresult--no-results\b|\bid\s*=\s*["']links["']|no results\./i
 }
 

@@ -1,7 +1,7 @@
 // Boundary & numeric-unit attachment guards for Pelago deterministic WordAligner.
 import { hasNegationIntegrity, isAccountingNegativeParen } from './pelago-grounding-tokenizer'
 
-const CLAUSE_BREAK_RE = /[。！？!?.;；\n,，：:()（）[\]]|\b(?:and|but|while|whereas)\b/gi
+const CLAUSE_BREAK_RE = /[\u3002\uff01\uff1f!?.;\uff1b\n,\uff0c\uff1a:()\uff08\uff09[\]]|\b(?:and|but|while|whereas)\b/gi
 const MAX_LEADING_NEGATION_LOOKBACK = 20
 
 /** Rejects matches that slice off an immediately preceding negation marker in the same clause. */
@@ -29,15 +29,15 @@ export function hasCleanLeadingNegationBoundary(
 
 const ASCII_WORD_CHAR = /^[A-Za-z0-9\uFF10-\uFF19\uFF21-\uFF3A\uFF41-\uFF5A]$/
 const DIGIT_CHAR = /^[0-9\uFF10-\uFF19]$/
-const SIGN_CHAR = /^[-−－]$/
-const CURRENCY_CHAR = /^[$¥€£\uFF04\uFFE5]$/
-const OPEN_PAREN_CHAR = /^[(（]$/
-const CLOSE_PAREN_CHAR = /^[)）]$/
+const SIGN_CHAR = /^[-\u2212\uff0d]$/
+const CURRENCY_CHAR = /^[$\u00a5\u20ac\u00a3\uFF04\uFFE5]$/
+const OPEN_PAREN_CHAR = /^[(\uff08]$/
+const CLOSE_PAREN_CHAR = /^[)\uff09]$/
 
 // Immediate trailing magnitude/percentage unit attached to a number in source.
 const TRAILING_ATTACHED_UNIT_RE =
-  /^[ \t]*(?:[%‰\uFF05]|(?:亿|万|千|trillion|billion|million|thousand)(?![A-Za-z0-9]))/i
-const LEADING_ATTACHED_CURRENCY_RE = /[$¥€£\uFF04\uFFE5][ \t]*$/
+  /^[ \t]*(?:[%\u2030\uFF05]|(?:\u4ebf|\u4e07|\u5343|trillion|billion|million|thousand)(?![A-Za-z0-9]))/i
+const LEADING_ATTACHED_CURRENCY_RE = /[$\u00a5\u20ac\u00a3\uFF04\uFFE5][ \t]*$/
 
 /** Rejects matches that slice off an immediately attached magnitude/percentage unit or leading currency symbol. */
 export function hasCleanNumericUnitBoundary(

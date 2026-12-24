@@ -26,12 +26,12 @@ const CARD_BIN_PREFIX =
 
 // Unconditional financial/wallet keywords; excludes bare dev terms like SSH/TLS/API "私钥"/"私鑰".
 const STRICT_PAYMENT_KEYWORD_PATTERN =
-  /(?:\b(?:cvv2?|cvc2?|(?:card|amex|credit|debit|security)\s*cid|cid\s*[:#]\s*\d{3,4}|iban|swift\s*code|routing\s*number|sort\s*code|credit\s*card|debit\s*card|bank\s*card|card\s*number|payment\s*pin|visa|mastercard|amex|unionpay|bip39|seed\s*phrase|recovery\s*phrase|mnemonic|hardware\s*wallet|ledger\s*(?:live|nano|wallet|seed)|metamask|trezor|phantom\s*wallet)\b|银行卡|信用卡|借记卡|储蓄卡|卡号|安全码|支付密码|交易密码|取款密码|网银密码|网银u盾|助记词|钱包私钥|以太坊私钥|比特币私钥|加密货币私钥|銀行卡|金融卡|卡號|安全碼|支付密碼|交易密碼|網銀密碼|助記詞|錢包私鑰|以太坊私鑰|比特幣私鑰)/i
+  /(?:\b(?:cvv2?|cvc2?|(?:card|amex|credit|debit|security)\s*cid|cid\s*[:#]\s*\d{3,4}|iban|swift\s*code|routing\s*number|sort\s*code|credit\s*card|debit\s*card|bank\s*card|card\s*number|payment\s*pin|visa|mastercard|amex|unionpay|bip39|seed\s*phrase|recovery\s*phrase|mnemonic|hardware\s*wallet|ledger\s*(?:live|nano|wallet|seed)|metamask|trezor|phantom\s*wallet)\b|\u94f6\u884c\u5361|\u4fe1\u7528\u5361|\u501f\u8bb0\u5361|\u50a8\u84c4\u5361|\u5361\u53f7|\u5b89\u5168\u7801|\u652f\u4ed8\u5bc6\u7801|\u4ea4\u6613\u5bc6\u7801|\u53d6\u6b3e\u5bc6\u7801|\u7f51\u94f6\u5bc6\u7801|\u7f51\u94f6u\u76fe|\u52a9\u8bb0\u8bcd|\u94b1\u5305\u79c1\u94a5|\u4ee5\u592a\u574a\u79c1\u94a5|\u6bd4\u7279\u5e01\u79c1\u94a5|\u52a0\u5bc6\u8d27\u5e01\u79c1\u94a5|\u9280\u884c\u5361|\u91d1\u878d\u5361|\u5361\u865f|\u5b89\u5168\u78bc|\u652f\u4ed8\u5bc6\u78bc|\u4ea4\u6613\u5bc6\u78bc|\u7db2\u9280\u5bc6\u78bc|\u52a9\u8a18\u8a5e|\u9322\u5305\u79c1\u9470|\u4ee5\u592a\u574a\u79c1\u9470|\u6bd4\u7279\u5e63\u79c1\u9470)/i
 
 // Consumer wallet brands blocked unless clearly an Alipay/WeChat Open Platform developer integration.
-const CONSUMER_WALLET_BRAND_PATTERN = /(?:\b(?:alipay|wechat\s*pay)\b|支付宝|支付寶|微信支付)/i
+const CONSUMER_WALLET_BRAND_PATTERN = /(?:\b(?:alipay|wechat\s*pay)\b|\u652f\u4ed8\u5b9d|\u652f\u4ed8\u5bf6|\u5fae\u4fe1\u652f\u4ed8)/i
 const OPEN_PLATFORM_DEV_CONTEXT =
-  /(?:开放平台|開放平台|公众平台|公眾平台|蚂蚁开放|螞蟻開放|小程序开发|小程序開發|沙箱|开发者|開發者|\b(?:open\s*platform|open\.alipay\.com|open\.weixin\.qq\.com|mp\.weixin\.qq\.com|openapi|app_?id|app_?secret|mch_?id|merchant\s*api|sandbox|developer\s*(?:portal|console|platform|app|api|key|secret)|alipay\s*sdk|wechat\s*(?:open|dev|sdk))\b)/i
+  /(?:\u5f00\u653e\u5e73\u53f0|\u958b\u653e\u5e73\u53f0|\u516c\u4f17\u5e73\u53f0|\u516c\u773e\u5e73\u53f0|\u8682\u8681\u5f00\u653e|\u879e\u87fb\u958b\u653e|\u5c0f\u7a0b\u5e8f\u5f00\u53d1|\u5c0f\u7a0b\u5e8f\u958b\u767c|\u6c99\u7bb1|\u5f00\u53d1\u8005|\u958b\u767c\u8005|\b(?:open\s*platform|open\.alipay\.com|open\.weixin\.qq\.com|mp\.weixin\.qq\.com|openapi|app_?id|app_?secret|mch_?id|merchant\s*api|sandbox|developer\s*(?:portal|console|platform|app|api|key|secret)|alipay\s*sdk|wechat\s*(?:open|dev|sdk))\b)/i
 
 const CRYPTO_EXTENDED_OR_EVM_KEY_PATTERN =
   /(?:\b[xtyz]prv[1-9A-HJ-NP-Za-km-z]{80,}\b|(?<![0-9a-fA-F])0x[0-9a-fA-F]{64}(?![0-9a-fA-F]))/
@@ -39,7 +39,7 @@ const CRYPTO_BARE_HEX64_PATTERN = /(?<![0-9a-fA-F])[0-9a-fA-F]{64}(?![0-9a-fA-F]
 const CRYPTO_WIF_CANDIDATE_PATTERN =
   /(?<![A-Za-z0-9_-])(?:5[HJK][1-9A-HJ-NP-Za-km-z]{49}|[KL][1-9A-HJ-NP-Za-km-z]{51})(?![A-Za-z0-9_-])/g
 const CRYPTO_KEY_CONTEXT_PATTERN =
-  /(?:\b(?:wallet|crypto|web3|evm|eth|ethereum|btc|bitcoin|tron|trx|solana|polygon|bnb|bsc|priv(?:ate)?\s*key|wif)\b|钱包|錢包|以太坊|比特币|比特幣|波场|波場|区块链|區塊鏈|加密货|加密貨)/i
+  /(?:\b(?:wallet|crypto|web3|evm|eth|ethereum|btc|bitcoin|tron|trx|solana|polygon|bnb|bsc|priv(?:ate)?\s*key|wif)\b|\u94b1\u5305|\u9322\u5305|\u4ee5\u592a\u574a|\u6bd4\u7279\u5e01|\u6bd4\u7279\u5e63|\u6ce2\u573a|\u6ce2\u5834|\u533a\u5757\u94fe|\u5340\u584a\u93c8|\u52a0\u5bc6\u8d27|\u52a0\u5bc6\u8ca8)/i
 const NON_CRYPTO_HASH_CONTEXT_PATTERN =
   /\b(?:sha-?256|checksum|digest|commit|hmac|fingerprint|app_?secret|client_?secret|ssh|rsa|tls|ssl|jwt|pem)\b/i
 
@@ -129,20 +129,20 @@ function containsBase58WifKey(normalized: string): boolean {
 }
 
 function isCandidateBip39Sequence(segment: string): boolean {
-  const trimmed = segment.trim().replace(/^[a-z\u4e00-\u9fff\s]{1,24}[:：]\s*/iu, '')
+  const trimmed = segment.trim().replace(/^[a-z\u4e00-\u9fff\s]{1,24}[:\uff1a]\s*/iu, '')
   if (!trimmed) {
     return false
   }
   // Strip optional numbered prefixes ("1. word", "2) word", "3: word") before tokenizing.
-  const stripped = trimmed.replace(/(?:^|[\s,，、;|])\d{1,2}[.):：-]\s*/g, ' ').trim()
+  const stripped = trimmed.replace(/(?:^|[\s,\uff0c\u3001;|])\d{1,2}[.):\uff1a-]\s*/g, ' ').trim()
   if (!stripped) {
     return false
   }
   // Reject natural prose sentences with internal sentence breaks or trailing period.
-  if (/[.!?。！？]$/.test(stripped) || /[a-z][.!?]\s+[a-z]/i.test(stripped)) {
+  if (/[.!?\u3002\uff01\uff1f]$/.test(stripped) || /[a-z][.!?]\s+[a-z]/i.test(stripped)) {
     return false
   }
-  const tokens = stripped.split(/[\s,，、;|]+/).filter(Boolean)
+  const tokens = stripped.split(/[\s,\uff0c\u3001;|]+/).filter(Boolean)
   if (!SEED_LENGTHS.has(tokens.length)) {
     return false
   }

@@ -37,32 +37,32 @@ export function resolvePelagoCharterLocale(raw?: string | null): PelagoCharterLo
 const ARCHETYPE_RULES: readonly [PelagoDepartmentArchetype, RegExp][] = [
   [
     'deals_radar',
-    /羊毛|福利|好价|优惠|省钱|白嫖|折扣|采购|选品|perks?|deals?|promos?|coupons?|credits?|procurement/i
+    /\u7f8a\u6bdb|\u798f\u5229|\u597d\u4ef7|\u4f18\u60e0|\u7701\u94b1|\u767d\u5ad6|\u6298\u6263|\u91c7\u8d2d|\u9009\u54c1|perks?|deals?|promos?|coupons?|credits?|procurement/i
   ],
   [
     'growth_ops',
-    /运营|增长|社媒|推广|新媒体|小红书|推特|微博|抖音|公众号|知乎|b站|私域|投放|市场|营销|growth|operations?|\bops\b|social|marketing|media/i
+    /\u8fd0\u8425|\u589e\u957f|\u793e\u5a92|\u63a8\u5e7f|\u65b0\u5a92\u4f53|\u5c0f\u7ea2\u4e66|\u63a8\u7279|\u5fae\u535a|\u6296\u97f3|\u516c\u4f17\u53f7|\u77e5\u4e4e|b\u7ad9|\u79c1\u57df|\u6295\u653e|\u5e02\u573a|\u8425\u9500|growth|operations?|\bops\b|social|marketing|media/i
   ],
   [
     'content_creative',
-    /内容|文案|创意|编辑|视频|脚本|视觉|设计|绘图|美工|品牌|公关|content|creative|copy|design|visual|brand|editorial/i
+    /\u5185\u5bb9|\u6587\u6848|\u521b\u610f|\u7f16\u8f91|\u89c6\u9891|\u811a\u672c|\u89c6\u89c9|\u8bbe\u8ba1|\u7ed8\u56fe|\u7f8e\u5de5|\u54c1\u724c|\u516c\u5173|content|creative|copy|design|visual|brand|editorial/i
   ],
   [
     'engineering',
-    /研发|工程|技术|开发|算法|前端|后端|全栈|架构|测试|qa|engineering|dev(?:elopment)?|tech|r&d|software|platform/i
+    /\u7814\u53d1|\u5de5\u7a0b|\u6280\u672f|\u5f00\u53d1|\u7b97\u6cd5|\u524d\u7aef|\u540e\u7aef|\u5168\u6808|\u67b6\u6784|\u6d4b\u8bd5|qa|engineering|dev(?:elopment)?|tech|r&d|software|platform/i
   ],
   [
     'sysops_it',
-    /运维|系统|安全|基础设施|网管|电脑|维护|sre|infra|devops|sysops|security|it\b|maintenance/i
+    /\u8fd0\u7ef4|\u7cfb\u7edf|\u5b89\u5168|\u57fa\u7840\u8bbe\u65bd|\u7f51\u7ba1|\u7535\u8111|\u7ef4\u62a4|sre|infra|devops|sysops|security|it\b|maintenance/i
   ],
-  ['product', /产品|规划|需求|战略|项目|pmo|product|strategy|planning|program/i],
-  ['research', /研究|调研|情报|数据|分析|学术|论文|知识|research|intelligence|analytics?|data/i],
-  ['support_cs', /客服|支持|售后|社群|客户|工单|support|customer|community|service|helpdesk/i],
+  ['product', /\u4ea7\u54c1|\u89c4\u5212|\u9700\u6c42|\u6218\u7565|\u9879\u76ee|pmo|product|strategy|planning|program/i],
+  ['research', /\u7814\u7a76|\u8c03\u7814|\u60c5\u62a5|\u6570\u636e|\u5206\u6790|\u5b66\u672f|\u8bba\u6587|\u77e5\u8bc6|research|intelligence|analytics?|data/i],
+  ['support_cs', /\u5ba2\u670d|\u652f\u6301|\u552e\u540e|\u793e\u7fa4|\u5ba2\u6237|\u5de5\u5355|support|customer|community|service|helpdesk/i],
   [
     'admin_personal',
-    /秘书|行政|助理|幕僚|总裁办|综合|人事|生活|管家|assistant|admin|executive|chief of staff|office|hr|life/i
+    /\u79d8\u4e66|\u884c\u653f|\u52a9\u7406|\u5e55\u50da|\u603b\u88c1\u529e|\u7efc\u5408|\u4eba\u4e8b|\u751f\u6d3b|\u7ba1\u5bb6|assistant|admin|executive|chief of staff|office|hr|life/i
   ],
-  ['finance_legal', /财务|法务|合规|审计|预算|税务|会计|finance|legal|compliance|audit|accounting/i]
+  ['finance_legal', /\u8d22\u52a1|\u6cd5\u52a1|\u5408\u89c4|\u5ba1\u8ba1|\u9884\u7b97|\u7a0e\u52a1|\u4f1a\u8ba1|finance|legal|compliance|audit|accounting/i]
 ]
 
 export function detectDepartmentArchetype(name: string): PelagoDepartmentArchetype {

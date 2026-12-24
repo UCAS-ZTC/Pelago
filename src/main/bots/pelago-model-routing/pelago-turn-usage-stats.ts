@@ -10,7 +10,7 @@ import { isSubagentProducerLinkage } from '../../native-chat/agent-session-wire/
 
 // Require HTTP/status/code context around 429/503/529 so line numbers, ports, or counts do not false-trigger.
 const RATE_LIMIT_RE =
-  /usage.?limit|rate.?limit|quota.?exceed|too many requests|insufficient.?(?:balance|quota|credit)|credit.?balance|overloaded(?:_error)?|resource.?exhausted|server is busy|temporarily unavailable|throttl|\b(?:http|status|code|error)\s*[:=]?\s*(?:429|503|529)\b|限流|频率限制|请求过于频繁|请求太频繁|超出配额|配额用尽|配额不足|余额不足|额度不足|额度已用完|服务繁忙|系统繁忙|服务器繁忙|负载过高|并发限制|并发超限/i
+  /usage.?limit|rate.?limit|quota.?exceed|too many requests|insufficient.?(?:balance|quota|credit)|credit.?balance|overloaded(?:_error)?|resource.?exhausted|server is busy|temporarily unavailable|throttl|\b(?:http|status|code|error)\s*[:=]?\s*(?:429|503|529)\b|\u9650\u6d41|\u9891\u7387\u9650\u5236|\u8bf7\u6c42\u8fc7\u4e8e\u9891\u7e41|\u8bf7\u6c42\u592a\u9891\u7e41|\u8d85\u51fa\u914d\u989d|\u914d\u989d\u7528\u5c3d|\u914d\u989d\u4e0d\u8db3|\u4f59\u989d\u4e0d\u8db3|\u989d\u5ea6\u4e0d\u8db3|\u989d\u5ea6\u5df2\u7528\u5b8c|\u670d\u52a1\u7e41\u5fd9|\u7cfb\u7edf\u7e41\u5fd9|\u670d\u52a1\u5668\u7e41\u5fd9|\u8d1f\u8f7d\u8fc7\u9ad8|\u5e76\u53d1\u9650\u5236|\u5e76\u53d1\u8d85\u9650/i
 
 export function isRateLimitFailureText(text: string | null | undefined): boolean {
   if (typeof text !== 'string' || text.length === 0) {

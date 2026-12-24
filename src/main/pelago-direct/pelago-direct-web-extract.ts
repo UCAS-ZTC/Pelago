@@ -265,7 +265,7 @@ export function extractReadableWebContent(
 }
 
 const SPA_NOSCRIPT_JS_RE =
-  /<noscript[^>]*>[\s\S]{0,600}(?:enable\s+javascript|requires?\s+javascript|javascript\s+is\s+(?:required|disabled)|启用\s*javascript|开启\s*javascript)/i
+  /<noscript[^>]*>[\s\S]{0,600}(?:enable\s+javascript|requires?\s+javascript|javascript\s+is\s+(?:required|disabled)|\u542f\u7528\s*javascript|\u5f00\u542f\s*javascript)/i
 const SPA_ROOT_SHELL_RE =
   /<(?:div|main|section)\b[^>]{0,200}\bid\s*=\s*["'](?:root|app|__next|__nuxt|svelte|ember-application)["'][^>]*>\s*(?:<!--[\s\S]{0,200}-->\s*)*<\/(?:div|main|section)>/i
 const ANTI_BOT_SHELL_RE =

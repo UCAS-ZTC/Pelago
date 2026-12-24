@@ -51,7 +51,7 @@ function detectDocxHeadingLevel(paragraphXml: string): number | null {
         return false
       }
     } else {
-      const m = /^(?:heading|标题|標題)\s*([1-6])$/i.exec(val.trim())
+      const m = /^(?:heading|\u6807\u9898|\u6a19\u984c)\s*([1-6])$/i.exec(val.trim())
       if (m) {
         level = Number.parseInt(m[1]!, 10)
         return false

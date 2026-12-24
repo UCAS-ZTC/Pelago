@@ -59,7 +59,7 @@ export function extractClaimsFromA2aTask(
   }
   // Fallback: split non-empty lines from remote summary text for deterministic alignment.
   for (const line of summaryText.split(/\r?\n/)) {
-    const cleaned = line.replace(/^[\s\-*•\d.)]+/, '').trim()
+    const cleaned = line.replace(/^[\s\-*\u2022\d.)]+/, '').trim()
     if (cleaned.length >= 4 && claims.length < 40) {
       claims.push({ extractionClass: 'remote_statement', extractionText: cleaned.slice(0, 500) })
     }

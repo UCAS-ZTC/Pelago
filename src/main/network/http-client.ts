@@ -12,6 +12,8 @@ export type MainHttpClient = {
     url: string,
     init?: RequestInit
   ): Promise<Response>
+  /** Desktop only: issue a request returning 3xx responses directly without auto-following redirects. */
+  fetchManualRedirects?(url: string, init?: RequestInit, proxySession?: Session): Promise<Response>
   proxySession(): Session | null
   partitionSession?(partition: string): Session
 }

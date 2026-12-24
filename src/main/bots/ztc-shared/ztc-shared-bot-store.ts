@@ -208,7 +208,7 @@ export async function addZtcSharedMemoryFact(
   const cleanText = input.text
     .trim()
     .replace(/\r?\n+/g, ' ')
-    .replace(/\s*·\s*from:/gi, ' - from:')
+    .replace(/\s*\u00b7\s*from:/gi, ' - from:')
   const taggedText = input.sourceLabel ? `${cleanText} · from: ${input.sourceLabel}` : cleanText
   let alreadyInMemory = false
   let writtenLine = ''

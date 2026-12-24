@@ -18,7 +18,7 @@ import {
 } from './im-bridge-voice-transcription'
 
 const GENERIC_HTTP_MIME_RE = /^(?:application|binary)\/octet-stream$/i
-const VOICE_SLASH_PUNCT_RE = /^(\/[a-zA-Z][a-zA-Z0-9_-]{0,31}(?:@[a-zA-Z0-9_]+)?)[.。!！?？]+$/
+const VOICE_SLASH_PUNCT_RE = /^(\/[a-zA-Z][a-zA-Z0-9_-]{0,31}(?:@[a-zA-Z0-9_]+)?)[.\u3002!\uff01?\uff1f]+$/
 
 function pickSpecificMime(downloadedMime: string | null | undefined, declaredMime: string | undefined): string | undefined {
   const cleanDl = (downloadedMime ?? '').split(';')[0]?.trim() ?? ''

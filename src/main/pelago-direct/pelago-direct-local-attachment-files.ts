@@ -12,7 +12,7 @@ const MIXED_UNC_OR_DEVICE_RE = /^(?:[/\\]{2}|[/\\]\?\?[/\\])/
 const UNSAFE_PATH_CHARS_RE = /[\p{Cc}\u200e\u200f\u202a-\u202e\u2066-\u2069]/u
 const WIN_ABS_DRIVE_RE = /^[A-Za-z]:[\\/]/
 const FILE_MENTION_RE = /@"(?:\\"|[^"])*"|@'[^']*'|@[^\s]+/g
-const TRAILING_PUNCT_RE = /[.,;:!?)\]}，。；：！？）》】]+$/
+const TRAILING_PUNCT_RE = /[.,;:!?)\]}\uff0c\u3002\uff1b\uff1a\uff01\uff1f\uff09\u300b\u3011]+$/
 
 const SENSITIVE_LOCAL_ATTACHMENT_NAMES = new Set([
   '.env',
