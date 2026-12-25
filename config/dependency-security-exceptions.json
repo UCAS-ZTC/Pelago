@@ -4,9 +4,9 @@
     "package": "picomatch",
     "version": "4.0.4",
     "advisory": "GHSA-fc5q-39xc-vjpf",
-    "owner": "Orca maintainers",
-    "reason": "picomatch has no fixed upstream release (covers <= 4.0.7). Backport repeated-wildcard extglob analysis and single-star quantifier collapse so +(*) and +(*a) cannot emit nested unbounded regex quantifiers. Remove when a fixed upstream release is available.",
-    "expires": "2026-12-20",
+    "owner": "Pelago maintainers",
+    "reason": "Lockfile evidence (pnpm-lock.yaml): transitive via @parcel/watcher@2.5.6 and lint-staged@16.4.0; no fixed upstream release <= 4.0.7 at lockfile freeze. Mitigated by verified locked local backport patch (config/patches/picomatch@4.0.4.patch) collapsing nested wildcard extglob quantifiers. Remove once upstream ships a fixed picomatch release.",
+    "expires": "2027-02-01",
     "patch": {
       "path": "config/patches/picomatch@4.0.4.patch",
       "sha256": "76f93480db68f4e3e460f56ccd209911ee596325ff3ae5fcf356a454d36536f8"
@@ -17,9 +17,9 @@
     "package": "picomatch",
     "version": "4.0.7",
     "advisory": "GHSA-fc5q-39xc-vjpf",
-    "owner": "Orca maintainers",
-    "reason": "picomatch has no fixed upstream release (covers <= 4.0.7). Backport repeated-wildcard extglob analysis and single-star quantifier collapse so +(*) and +(*a) cannot emit nested unbounded regex quantifiers. Remove when a fixed upstream release is available.",
-    "expires": "2026-12-20",
+    "owner": "Pelago maintainers",
+    "reason": "Lockfile evidence (pnpm-lock.yaml): dev-only transitive via vite@8.3.8, vitest@5.1.0, tinyglobby@0.2.17, and fdir@6.5.0; no fixed upstream release <= 4.0.7 at lockfile freeze. Mitigated by verified locked local backport patch (config/patches/picomatch@4.0.7.patch). Remove once upstream ships a fixed picomatch release.",
+    "expires": "2027-02-01",
     "patch": {
       "path": "config/patches/picomatch@4.0.7.patch",
       "sha256": "7c143f96c9f5a7cdcd18331c90fbedd016aef8b782982a2a6a015fa4087bf28c"
@@ -30,9 +30,9 @@
     "package": "picomatch",
     "version": "2.3.2",
     "advisory": "GHSA-fc5q-39xc-vjpf",
-    "owner": "Orca maintainers",
-    "reason": "picomatch has no fixed upstream release (covers <= 4.0.7). Backport repeated-wildcard extglob analysis and single-star quantifier collapse so +(*) and +(*a) cannot emit nested unbounded regex quantifiers. Remove when a fixed upstream release is available.",
-    "expires": "2026-12-20",
+    "owner": "Pelago maintainers",
+    "reason": "Lockfile evidence (mobile/pnpm-lock.yaml): dev-only transitive via anymatch@3.1.3, micromatch@4.0.8, readdirp@3.6.0, and jest-util@29.7.0; no fixed upstream release <= 4.0.7 at lockfile freeze. Mitigated by verified locked local backport patch (mobile/patches/picomatch@2.3.2.patch). Remove once upstream ships a fixed picomatch release.",
+    "expires": "2027-02-01",
     "patch": {
       "path": "patches/picomatch@2.3.2.patch",
       "sha256": "1b0c918c7e8adbecf3de8436239bca899127fd7f80fdfa49dfbe76b352a0e254"
@@ -43,9 +43,9 @@
     "package": "picomatch",
     "version": "4.0.7",
     "advisory": "GHSA-fc5q-39xc-vjpf",
-    "owner": "Orca maintainers",
-    "reason": "picomatch has no fixed upstream release (covers <= 4.0.7). Backport repeated-wildcard extglob analysis and single-star quantifier collapse so +(*) and +(*a) cannot emit nested unbounded regex quantifiers. Remove when a fixed upstream release is available.",
-    "expires": "2026-12-20",
+    "owner": "Pelago maintainers",
+    "reason": "Lockfile evidence (mobile/pnpm-lock.yaml): dev-only transitive via @expo/cli@58.1.18, @expo/metro-config@58.0.20, tinyglobby@0.2.17, and fdir@6.5.0; no fixed upstream release <= 4.0.7 at lockfile freeze. Mitigated by verified locked local backport patch (mobile/patches/picomatch@4.0.7.patch). Remove once upstream ships a fixed picomatch release.",
+    "expires": "2027-02-01",
     "patch": {
       "path": "patches/picomatch@4.0.7.patch",
       "sha256": "7c143f96c9f5a7cdcd18331c90fbedd016aef8b782982a2a6a015fa4087bf28c"
@@ -56,50 +56,11 @@
     "package": "picomatch",
     "version": "4.0.7",
     "advisory": "GHSA-fc5q-39xc-vjpf",
-    "owner": "Orca maintainers",
-    "reason": "picomatch has no fixed upstream release (covers <= 4.0.7). Backport repeated-wildcard extglob analysis and single-star quantifier collapse so +(*) and +(*a) cannot emit nested unbounded regex quantifiers. Remove when a fixed upstream release is available.",
-    "expires": "2026-12-20",
+    "owner": "Pelago maintainers",
+    "reason": "Lockfile evidence (cloud/pnpm-lock.yaml): dev-only transitive via vite@8.3.8, vitest@5.0.5, tinyglobby@0.2.17, and fdir@6.5.0; no fixed upstream release <= 4.0.7 at lockfile freeze. Mitigated by verified locked local backport patch (cloud/patches/picomatch@4.0.7.patch). Remove once upstream ships a fixed picomatch release.",
+    "expires": "2027-02-01",
     "patch": {
       "path": "patches/picomatch@4.0.7.patch",
-      "sha256": "7c143f96c9f5a7cdcd18331c90fbedd016aef8b782982a2a6a015fa4087bf28c"
-    }
-  },
-  {
-    "workspace": "docs/site",
-    "package": "zod",
-    "version": "3.25.76",
-    "advisory": "GHSA-mrhx-c7xc-m3w5",
-    "owner": "Orca maintainers",
-    "reason": "Vercel requires Zod 3, which has no fixed upstream release. Backport the upper collection-size gate from colinhacks/zod#6652 for the v3 and bundled v4 entrypoints; installed-dependency regression tests cover sync and async parsing. Remove when a fixed Zod 3 release or compatible consumer upgrade is available.",
-    "expires": "2026-12-20",
-    "patch": {
-      "path": "../../config/patches/zod@3.25.76.patch",
-      "sha256": "8f57d8e7910df51ec3c40c412b4f8fb3d01fd65e1889c057aae0e4a15483bcec"
-    }
-  },
-  {
-    "workspace": "docs/site",
-    "package": "picomatch",
-    "version": "2.3.2",
-    "advisory": "GHSA-fc5q-39xc-vjpf",
-    "owner": "Orca maintainers",
-    "reason": "picomatch has no fixed upstream release (covers <= 4.0.7). Backport repeated-wildcard extglob analysis and single-star quantifier collapse so +(*) and +(*a) cannot emit nested unbounded regex quantifiers. Remove when a fixed upstream release is available.",
-    "expires": "2026-12-20",
-    "patch": {
-      "path": "../../config/patches/picomatch@2.3.2.patch",
-      "sha256": "1b0c918c7e8adbecf3de8436239bca899127fd7f80fdfa49dfbe76b352a0e254"
-    }
-  },
-  {
-    "workspace": "docs/site",
-    "package": "picomatch",
-    "version": "4.0.5",
-    "advisory": "GHSA-fc5q-39xc-vjpf",
-    "owner": "Orca maintainers",
-    "reason": "picomatch has no fixed upstream release (covers <= 4.0.7). Backport repeated-wildcard extglob analysis and single-star quantifier collapse so +(*) and +(*a) cannot emit nested unbounded regex quantifiers. Remove when a fixed upstream release is available.",
-    "expires": "2026-12-20",
-    "patch": {
-      "path": "../../config/patches/picomatch@4.0.5.patch",
       "sha256": "7c143f96c9f5a7cdcd18331c90fbedd016aef8b782982a2a6a015fa4087bf28c"
     }
   },
@@ -108,9 +69,9 @@
     "package": "picomatch",
     "version": "2.3.2",
     "advisory": "GHSA-fc5q-39xc-vjpf",
-    "owner": "Orca maintainers",
-    "reason": "picomatch has no fixed upstream release (covers <= 4.0.7). Backport repeated-wildcard extglob analysis and single-star quantifier collapse so +(*) and +(*a) cannot emit nested unbounded regex quantifiers. Remove when a fixed upstream release is available.",
-    "expires": "2026-12-20",
+    "owner": "Pelago maintainers",
+    "reason": "Lockfile evidence (config/audit-tools/pnpm-lock.yaml): dev-only transitive via micromatch@4.0.8; no fixed upstream release <= 4.0.7 at lockfile freeze. Mitigated by verified locked local backport patch (config/patches/picomatch@2.3.2.patch). Remove once upstream ships a fixed picomatch release.",
+    "expires": "2027-02-01",
     "patch": {
       "path": "../patches/picomatch@2.3.2.patch",
       "sha256": "1b0c918c7e8adbecf3de8436239bca899127fd7f80fdfa49dfbe76b352a0e254"
@@ -121,9 +82,9 @@
     "package": "picomatch",
     "version": "4.0.7",
     "advisory": "GHSA-fc5q-39xc-vjpf",
-    "owner": "Orca maintainers",
-    "reason": "picomatch has no fixed upstream release (covers <= 4.0.7). Backport repeated-wildcard extglob analysis and single-star quantifier collapse so +(*) and +(*a) cannot emit nested unbounded regex quantifiers. Remove when a fixed upstream release is available.",
-    "expires": "2026-12-20",
+    "owner": "Pelago maintainers",
+    "reason": "Lockfile evidence (config/audit-tools/pnpm-lock.yaml): dev-only transitive via knip@5.88.1; no fixed upstream release <= 4.0.7 at lockfile freeze. Mitigated by verified locked local backport patch (config/patches/picomatch@4.0.7.patch). Remove once upstream ships a fixed picomatch release.",
+    "expires": "2027-02-01",
     "patch": {
       "path": "../patches/picomatch@4.0.7.patch",
       "sha256": "7c143f96c9f5a7cdcd18331c90fbedd016aef8b782982a2a6a015fa4087bf28c"

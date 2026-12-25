@@ -1,12 +1,12 @@
 {
   "expo": {
-    "name": "Orca",
+    "name": "Pelago",
     "slug": "orca-mobile",
     "version": "0.0.73",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
-    "scheme": "orca",
+    "scheme": ["pelago", "orca"],
     "newArchEnabled": true,
     "experiments": {
       "reactCompiler": true
@@ -36,10 +36,11 @@
       "buildNumber": "1",
       "infoPlist": {
         "CFBundleAllowMixedLocalizations": true,
-        "NSLocalNetworkUsageDescription": "Orca connects to the desktop app on your LAN.",
-        "NSMicrophoneUsageDescription": "Allow Orca to use your microphone for voice dictation, transcribed on this phone or on your paired computer.",
-        "NSPhotoLibraryUsageDescription": "Allow Orca to attach photos from your library to a terminal session on your paired desktop.",
-        "NSPhotoLibraryAddUsageDescription": "Allow Orca to save images from your sessions to Photos.",
+        "NSCameraUsageDescription": "Allow Pelago to use the camera for QR code scanning.",
+        "NSLocalNetworkUsageDescription": "Pelago connects to the desktop app on your LAN.",
+        "NSMicrophoneUsageDescription": "Allow Pelago to use your microphone for voice dictation, transcribed on this phone or on your paired computer.",
+        "NSPhotoLibraryUsageDescription": "Allow Pelago to attach photos from your library to a terminal session on your paired desktop.",
+        "NSPhotoLibraryAddUsageDescription": "Allow Pelago to save images from your sessions to Photos.",
         "NSAppTransportSecurity": {
           "NSAllowsLocalNetworking": true
         },
@@ -94,6 +95,13 @@
       "versionCode": 37,
       "googleServicesFile": "./google-services.json"
     },
+    "web": {
+      "name": "Pelago",
+      "shortName": "Pelago",
+      "description": "Pelago — AI Company OS & Focused Coding Workspace",
+      "themeColor": "#171320",
+      "backgroundColor": "#171320"
+    },
     "plugins": [
       "expo-router",
       [
@@ -135,15 +143,15 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Allow Orca to use the camera for QR code scanning.",
-          "microphonePermission": "Allow Orca to use your microphone for voice dictation sent to your paired desktop for transcription.",
+          "cameraPermission": "Allow Pelago to use the camera for QR code scanning.",
+          "microphonePermission": "Allow Pelago to use your microphone for voice dictation sent to your paired desktop for transcription.",
           "recordAudioAndroid": false
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow Orca to attach photos from your library to a terminal session on your paired desktop."
+          "photosPermission": "Allow Pelago to attach photos from your library to a terminal session on your paired desktop."
         }
       ],
       [

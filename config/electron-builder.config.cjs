@@ -314,7 +314,7 @@ const macUsageDescriptions = {
 const ORCA_MAC_TEAM_ID = '6CX3WHS9HZ'
 
 /** @type {import('electron-builder').Configuration} */
-module.exports = applyZtcElectronBuilderOverrides({
+const electronBuilderConfig = applyZtcElectronBuilderOverrides({
   appId,
   productName: 'Orca',
   // Ship only Chromium locale .pak files matching Pelago's maintained languages (~47 MB saved).
@@ -1112,6 +1112,8 @@ module.exports = applyZtcElectronBuilderOverrides({
   }
 })
 
+module.exports = electronBuilderConfig
+
 // Stamp the effective channel version where node-mode CLI code can read it.
 function stampPackagedCliVersion(resourcesDir, version) {
   const packageJsonPath = join(resourcesDir, 'app.asar.unpacked', 'out', 'package.json')
@@ -1195,12 +1197,13 @@ function macSliceArch(archEnum, purpose) {
 // Why after the node_modules prune: the helper copies this slice's node-pty.
 async function packageMacTerminalHost(appPath, context) {
   const arch = macSliceArch(context.arch, 'macOS terminal host')
+  const effectiveUsageDescriptions = electronBuilderConfig.mac?.extendInfo ?? macUsageDescriptions
   await buildMacTerminalHost({
     appPath,
     arch,
     iconPath: resolve(__dirname, '../resources/build/icon.icns'),
     entitlementsPath: resolve(__dirname, '../resources/build/entitlements.mac.plist'),
-    usageDescriptions: macUsageDescriptions,
+    usageDescriptions: effectiveUsageDescriptions,
     signCode: (path, { entitlements }) =>
       signMacStandaloneHelper(path, 'terminal host', context.packager, entitlements)
   })
@@ -1212,7 +1215,7 @@ async function packageMacTerminalHost(appPath, context) {
   await verifyMacTerminalHost({
     appPath,
     arch,
-    usageDescriptions: macUsageDescriptions,
+    usageDescriptions: effectiveUsageDescriptions,
     expectedTeamId: isMacRelease ? ORCA_MAC_TEAM_ID : null
   })
 }

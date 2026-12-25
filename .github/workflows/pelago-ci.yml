@@ -15,9 +15,9 @@ concurrency:
 
 jobs:
   verify:
-    name: Privacy, Lint, RPC Catalog, Typecheck & Pelago Tests
+    name: Privacy, Lint, Contracts, Typecheck, Tests & Production Build Moat
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     env:
       NODE_OPTIONS: --max-old-space-size=4096
     steps:
@@ -37,9 +37,15 @@ jobs:
         with:
           node-version-file: package.json
           cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            mobile/pnpm-lock.yaml
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Install mobile dependencies
+        uses: ./.github/actions/install-mobile-dependencies
 
       - name: Build internal workspace packages
         run: pnpm run build:packages
@@ -56,6 +62,12 @@ jobs:
       - name: Verify RPC params catalog
         run: node config/scripts/plugin-authoring/rpc-catalog/generate-rpc-params-catalog.mjs --check
 
+      - name: Verify bundled skill guides
+        run: pnpm run verify:bundled-skill-guides
+
+      - name: Verify runtime Electron boundary ratchet
+        run: pnpm run check:runtime-electron-ratchet
+
       - name: Pelago static lint & ast-grep gates
         run: |
           PELAGO_DIRS=(
@@ -64,6 +76,7 @@ jobs:
             src/main/pelago-a2a
             src/main/bots/pelago-pipelines
             src/main/bots/pelago-artifacts
+            src/main/bots/pelago-model-routing
             src/main/bots/pelago-org
             src/main/bots/pelago-vault
             src/main/bots/ztc-cards
@@ -72,6 +85,7 @@ jobs:
             src/main/im-bridge
             src/main/model-fabric
             src/main/agent-cli-update
+            src/shared/im-bridge
             src/shared/model-fabric
             src/shared/pelago-a2a
             src/shared/ztc-bots
@@ -79,21 +93,32 @@ jobs:
             src/shared/ztc-events
             src/renderer/src/components/bots
             src/renderer/src/components/pelago-a2a
+            src/renderer/src/components/pelago-drafts
             src/renderer/src/components/pelago-evidence
             src/renderer/src/components/pelago-im-bridge
+            src/renderer/src/components/pelago-org
             src/renderer/src/components/pelago-pipelines
             src/renderer/src/components/settings/bots/ztc-shared
             src/renderer/src/components/ztc-dashboard
+            src/renderer/src/components/ztc-events
+            src/renderer/src/lib/drafts
             src/renderer/src/pelago-shell
+            config/scripts/ztc
+            config/scripts/dependency-security
+            tests/e2e/pelago
           )
           PELAGO_RENDERER_DIRS=(
             src/renderer/src/components/bots
             src/renderer/src/components/pelago-a2a
+            src/renderer/src/components/pelago-drafts
             src/renderer/src/components/pelago-evidence
             src/renderer/src/components/pelago-im-bridge
+            src/renderer/src/components/pelago-org
             src/renderer/src/components/pelago-pipelines
             src/renderer/src/components/settings/bots/ztc-shared
             src/renderer/src/components/ztc-dashboard
+            src/renderer/src/components/ztc-events
+            src/renderer/src/lib/drafts
             src/renderer/src/pelago-shell
           )
           pnpm exec oxlint -c .oxlintrc.json "${PELAGO_DIRS[@]}"
@@ -116,6 +141,8 @@ jobs:
             src/main/pelago-grounding \
             src/main/pelago-a2a \
             src/main/ipc/settings/shared-draft-storage.test.ts \
+            src/main/ipc/plugins/plugin-applied-theme-snapshot-ipc.test.ts \
+            src/main/persistence/applying-settings/terminal-settings-migrations.test.ts \
             src/main/bots/pelago-pipelines \
             src/main/bots/pelago-artifacts \
             src/main/bots/pelago-vault \
@@ -126,6 +153,7 @@ jobs:
             src/main/bots/ztc-shared \
             src/main/bots/ztc-events \
             src/main/bots/pelago-bot-chat-merge-context.test.ts \
+            src/main/bots/pelago-employee-ide-persona.test.ts \
             src/main/bots/bot-new-record.test.ts \
             src/main/bots/bot-change-notices.test.ts \
             src/main/bots/bot-background-agents.test.ts \
@@ -137,6 +165,7 @@ jobs:
             src/main/ipc/orca-uninstall.test.ts \
             src/main/runtime/rpc/methods/lazy-rpc-method-registry.test.ts \
             src/main/runtime/rpc/methods/pelago-bot-create-governance.test.ts \
+            src/main/runtime/rpc/methods/pelago-draft-cas-rpc.test.ts \
             src/main/runtime/rpc/methods/pelago-model-finops-method.test.ts \
             src/main/runtime/rpc/methods/pelago-model-routing-owner-auth.test.ts \
             src/main/runtime/rpc/methods/pelago-artifacts-methods.security.test.ts \
@@ -167,7 +196,10 @@ jobs:
             src/shared/bots/bot-template-text.test.ts \
             src/shared/crash-reporting \
             src/shared/i18n/pelago-brand-copy.test.ts \
+            src/shared/i18n/pelago-brand-boundary-guard.test.ts \
             src/shared/i18n/pelago-locale-overlay.test.ts \
+            src/shared/keybindings/pelago-inline-rewrite-shortcut.test.ts \
+            src/shared/plugins/appearance/builtin-nebula-plugin-dedupe.test.ts \
             src/shared/agent-launch/catalog/pelago-external-agent-policy.test.ts \
             src/shared/agent-session/lifecycle/provider-switch/pelago-provider-handle-pool.test.ts \
             src/shared/model-fabric/model-fabric-batch-keys.test.ts \
@@ -178,7 +210,14 @@ jobs:
             src/cli/bots/ztc-shared-memory.test.ts \
             src/cli/output/pelago-cli-brand-hygiene.test.ts \
             src/cli/discovery/help.test.ts \
+            src/cli/discovery/pelago-cli-help-brand.test.ts \
             config/scripts/ztc/ztc-release-overrides.test.mjs \
+            config/scripts/ztc/ztc-privacy-guard.test.mjs \
+            config/scripts/ztc/ztc-privacy-guard.test.ts \
+            config/scripts/ztc/pelago-installer-rollback.test.ts \
+            config/scripts/dependency-security/audit-tools/dependency-security-audit.test.ts \
+            tests/e2e/pelago/pelago-e2e-harness.unit.test.ts \
+            src/renderer/src/app-shell/appearance/use-window-appearance.test.tsx \
             src/renderer/src/components/app-rail/AppRailAccountMenuContent.test.tsx \
             src/renderer/src/components/artifacts/ArtifactsPage.local.test.tsx \
             src/renderer/src/components/automations/authoring/AutomationBotTargetFields.test.tsx \
@@ -191,11 +230,12 @@ jobs:
             src/renderer/src/components/bots/items/ItemAutomationChip.test.tsx \
             src/renderer/src/components/mobile/MobilePageContent.standalone.test.tsx \
             src/renderer/src/components/onboarding/AgentStep.pelago-policy.test.tsx \
+            src/renderer/src/components/pelago-a2a \
+            src/renderer/src/components/pelago-drafts \
             src/renderer/src/components/pelago-evidence \
             src/renderer/src/components/pelago-im-bridge \
-            src/renderer/src/components/pelago-pipelines \
-            src/renderer/src/components/pelago-a2a \
             src/renderer/src/components/pelago-org \
+            src/renderer/src/components/pelago-pipelines \
             src/renderer/src/components/right-sidebar/checks-panel/panel/use-checks-panel-visibility.test.ts \
             src/renderer/src/components/right-sidebar/file-explorer/selection/useFileExplorerKeys.test.ts \
             src/renderer/src/components/right-sidebar/source-control/listing/use-worktree-context.test.tsx \
@@ -219,6 +259,7 @@ jobs:
             src/renderer/src/components/settings/pelago-plan-a-settings-alignment.test.tsx \
             src/renderer/src/components/settings/privacy/PrivacyPane.test.tsx \
             src/renderer/src/components/settings/shortcuts/shortcut-row-visibility.test.ts \
+            src/renderer/src/components/sidebar/project-admission/dialog/PelagoWorkspaceHub.test.tsx \
             src/renderer/src/components/skills/SkillsPage.cloud-gate.test.tsx \
             src/renderer/src/components/stats/PelagoStatsFinopsSection.test.tsx \
             src/renderer/src/components/status-bar/pelago-status-bar-engineering-and-zero-cli.test.tsx \
@@ -226,5 +267,74 @@ jobs:
             src/renderer/src/components/ztc-dashboard \
             src/renderer/src/components/ztc-events \
             src/renderer/src/i18n/renderer-i18n-catalog-load.test.ts \
+            src/renderer/src/lib/drafts \
+            src/renderer/src/lib/editor/appearance/nebula-aura-default-theme.test.ts \
+            src/renderer/src/lib/pelago-user-error.test.ts \
             src/renderer/src/lib/source-control/ai/pelago-direct-auto-launch.test.ts \
             src/renderer/src/pelago-shell
+
+      - name: Pelago Mobile theme & brand hygiene Vitest suites
+        run: |
+          pnpm exec vitest run --config mobile/vitest.config.ts \
+            src/theme/mobile-theme.test.ts \
+            src/i18n/pelago-mobile-brand-cleanup.test.ts \
+            src/brand/mobile-brand-hygiene.test.ts
+
+      - name: Desktop & CLI production build verification
+        run: pnpm run build:cli && pnpm run build:electron-vite && pnpm run verify:built-skills-cli
+
+      - name: Verify orcad ASCII, zero-electron, production test seams & plain-Node smoke-load
+        run: |
+          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --input-type=module <<'EOF'
+          import { execFileSync } from 'node:child_process'
+          import { mkdtempSync, rmSync } from 'node:fs'
+          import { tmpdir } from 'node:os'
+          import { join } from 'node:path'
+          import { buildOrcadEntry } from './config/scripts/orcad-distribution/server-bundle/orcad-entry-build.mjs'
+
+          const tempDir = mkdtempSync(join(tmpdir(), 'pelago-orcad-ci-'))
+          try {
+            const orcadOutfile = join(tempDir, 'orcad.js')
+            const result = await buildOrcadEntry(orcadOutfile)
+            const electronImporters = []
+            for (const [file, info] of Object.entries(result.metafile?.inputs ?? {})) {
+              for (const imp of info.imports ?? []) {
+                if (imp.path === 'electron' || imp.path.startsWith('electron/')) {
+                  electronImporters.push(file)
+                }
+              }
+            }
+            if (electronImporters.length > 0) {
+              throw new Error(`orcad bundle imports electron: ${electronImporters.join(', ')}`)
+            }
+            execFileSync(
+              process.execPath,
+              [
+                'config/scripts/desktop-build/output-contracts/verify-production-test-seams.mjs',
+                '--orcad',
+                orcadOutfile
+              ],
+              { stdio: 'inherit' }
+            )
+            execFileSync(process.execPath, [orcadOutfile, '--orcad-smoke-load-check'], {
+              stdio: 'inherit',
+              timeout: 30_000
+            })
+            execFileSync(
+              process.execPath,
+              [orcadOutfile, '--orcad-structured-provider-load-check'],
+              {
+                stdio: 'inherit',
+                timeout: 30_000
+              }
+            )
+            console.log(
+              '[pelago-ci] Verified orcad bundle: ASCII-only, 0 electron imports, 0 test seams, plain-Node smoke-load OK.'
+            )
+          } finally {
+            rmSync(tempDir, { recursive: true, force: true })
+          }
+          EOF
+
+      - name: Pelago E2E static smoke & built CLI brand check
+        run: node tests/e2e/pelago/run-pelago-smoke.mjs --mode static --require-cli

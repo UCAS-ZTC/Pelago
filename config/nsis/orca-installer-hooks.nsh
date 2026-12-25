@@ -171,6 +171,9 @@
 !macroend
 
 !macro customInstall
+  !ifmacrodef PELAGO_POST_INSTALL_VERIFY
+    !insertmacro PELAGO_POST_INSTALL_VERIFY
+  !endif
   !insertmacro ORCA_REGISTER_DOCUMENT_PROGID "${MARKDOWN_PROGID}" "Markdown Document"
   !insertmacro ORCA_REGISTER_DOCUMENT_PROGID "${TABULAR_PROGID}" "Tabular Document"
   !insertmacro ORCA_REGISTER_DOCUMENT_OPEN_WITH ".md" "${MARKDOWN_PROGID}"
@@ -193,6 +196,9 @@
   ${endIf}
   ; Why: Explorer caches the association list until told otherwise.
   System::Call "shell32::SHChangeNotify(i,i,i,i) (0x08000000, 0x1000, 0, 0)"
+  !ifmacrodef PELAGO_POST_INSTALL_COMMIT
+    !insertmacro PELAGO_POST_INSTALL_COMMIT
+  !endif
 !macroend
 
 ; Relocated hosts escape $INSTDIR’s process/file sweep, surviving updates but requiring real-uninstall cleanup.

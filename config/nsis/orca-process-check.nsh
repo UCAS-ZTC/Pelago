@@ -159,4 +159,9 @@
   Pop $2
   Pop $1
   Pop $0
+  !ifndef BUILD_UNINSTALLER
+    !ifmacrodef PELAGO_BEFORE_UNINSTALL_OLD_VERSION
+      !insertmacro PELAGO_BEFORE_UNINSTALL_OLD_VERSION
+    !endif
+  !endif
 !macroend

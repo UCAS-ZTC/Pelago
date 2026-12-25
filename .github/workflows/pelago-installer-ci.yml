@@ -1,0 +1,95 @@
+name: Pelago Windows Installer CI
+
+on:
+  pull_request:
+    paths:
+      - 'config/nsis/**'
+      - 'config/electron-builder.config.cjs'
+      - 'config/ztc-release-overrides.cjs'
+      - 'config/scripts/ztc/pelago-installer-rollback.test.ts'
+      - '.github/workflows/pelago-installer-ci.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'config/nsis/**'
+      - 'config/electron-builder.config.cjs'
+      - 'config/ztc-release-overrides.cjs'
+      - 'config/scripts/ztc/pelago-installer-rollback.test.ts'
+      - '.github/workflows/pelago-installer-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pelago-installer-ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
+
+jobs:
+  verify-windows-installer:
+    name: NSIS Compile (-WX) & Transactional Rollback Verification
+    runs-on: windows-2022
+    timeout-minutes: 20
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/setup@v2
+        with:
+          install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+          cache: pnpm
+
+      - name: Resolve electron-builder version for NSIS cache key
+        id: eb-version
+        shell: bash
+        run: node -p "'version=builder-' + require('./package.json').devDependencies['electron-builder']" >> "$GITHUB_OUTPUT"
+
+      - name: Cache electron-builder NSIS toolset
+        uses: actions/cache@v5
+        with:
+          path: ~\AppData\Local\electron-builder\Cache
+          key: pelago-nsis-win-${{ steps.eb-version.outputs.version }}-${{ hashFiles('package.json') }}
+          restore-keys: |
+            pelago-nsis-win-
+
+      - name: Install dependencies (lightweight, no native rebuilds)
+        uses: nick-fields/retry@v4
+        with:
+          timeout_minutes: 10
+          max_attempts: 3
+          retry_wait_seconds: 30
+          command: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Verify installer branch-trace anchors
+        shell: pwsh
+        run: node tests/tools/win-update-e2e/trace-installer-branches.mjs --check
+
+      - name: Compile pelago-installer.nsh (-WX) and execute Windows rollback harness
+        shell: pwsh
+        run: node config/nsis/run-rollback-verification.mjs
+
+      - name: Run installer rollback Vitest contract suite
+        shell: pwsh
+        run: pnpm exec vitest run --config config/vitest.config.ts config/scripts/ztc/pelago-installer-rollback.test.ts
+
+      - name: Lint installer verification scripts and tests
+        shell: pwsh
+        run: |
+          pnpm exec oxlint -c .oxlintrc.json config/scripts/ztc/pelago-installer-rollback.test.ts config/nsis/run-rollback-verification.mjs config/nsis/rollback-verification-helpers.mjs
+          pnpm exec oxlint --config config/oxlint-js-plugins.json config/scripts/ztc/pelago-installer-rollback.test.ts config/nsis/run-rollback-verification.mjs config/nsis/rollback-verification-helpers.mjs
+
+      - name: Privacy leak check
+        shell: pwsh
+        run: node config/scripts/ztc/ztc-privacy-guard.mjs --all

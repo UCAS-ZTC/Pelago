@@ -11,83 +11,20 @@ import { normalizeBotOrg } from '../../../shared/ztc-bots/pelago-org-tree'
 import { evaluateBotBudgetStatus } from './pelago-model-budget'
 import { getHostModelLedgerStore, type PelagoModelLedgerStore } from './pelago-model-ledger-store'
 import { readCompanyModelPolicy } from './pelago-model-registry-store'
+import {
+  DEFAULT_INFLIGHT_RESERVE_USD,
+  inFlightQuotaFor,
+  inFlightUsdFor,
+  trackInFlightBudgetRequest,
+  withInFlight
+} from './pelago-layered-budget-inflight'
+
+export { DEFAULT_INFLIGHT_RESERVE_USD, trackInFlightBudgetRequest }
 
 export type LayeredBudgetCheckResult = {
   hardLocked: boolean
   softWarn: boolean
   reasons: string[]
-}
-
-export const DEFAULT_INFLIGHT_RESERVE_USD = 0.05
-
-const inFlightQuotaByScope = new Map<string, number>()
-const inFlightUsdByScope = new Map<string, number>()
-
-function incScope(map: Map<string, number>, key: string, delta: number): void {
-  const next = Math.max(0, (map.get(key) ?? 0) + delta)
-  if (next < 1e-9) {
-    map.delete(key)
-  } else {
-    map.set(key, next)
-  }
-}
-
-/** Tracks an in-flight upstream request (quota + estimated USD reserve) so concurrent bursts cannot overshoot hard caps. */
-export function trackInFlightBudgetRequest(
-  botId?: string,
-  options?: { estimatedUsd?: number; quotaUnits?: number }
-): () => void {
-  const quotaDelta =
-    typeof options?.quotaUnits === 'number' &&
-    Number.isFinite(options.quotaUnits) &&
-    options.quotaUnits >= 0
-      ? options.quotaUnits
-      : 1
-  const usdDelta =
-    typeof options?.estimatedUsd === 'number' &&
-    Number.isFinite(options.estimatedUsd) &&
-    options.estimatedUsd >= 0
-      ? options.estimatedUsd
-      : DEFAULT_INFLIGHT_RESERVE_USD
-  const keys = botId ? ['company', `bot:${botId}`] : ['company']
-  for (const k of keys) {
-    incScope(inFlightQuotaByScope, k, quotaDelta)
-    incScope(inFlightUsdByScope, k, usdDelta)
-  }
-  let released = false
-  return () => {
-    if (released) {
-      return
-    }
-    released = true
-    for (const k of keys) {
-      incScope(inFlightQuotaByScope, k, -quotaDelta)
-      incScope(inFlightUsdByScope, k, -usdDelta)
-    }
-  }
-}
-
-function inFlightQuotaFor(key: string): number {
-  return inFlightQuotaByScope.get(key) ?? 0
-}
-
-function inFlightUsdFor(key: string): number {
-  return inFlightUsdByScope.get(key) ?? 0
-}
-
-function withInFlight(
-  totals: { dailyUsd: number; weeklyUsd: number; dailyQuotaUnits: number },
-  extraQuota: number,
-  extraUsd: number
-) {
-  if (extraQuota <= 0 && extraUsd <= 0) {
-    return totals
-  }
-  return {
-    dailyUsd: Math.round((totals.dailyUsd + extraUsd) * 1_000_000) / 1_000_000,
-    weeklyUsd: Math.round((totals.weeklyUsd + extraUsd) * 1_000_000) / 1_000_000,
-    dailyQuotaUnits: Math.round((totals.dailyQuotaUnits + extraQuota) * 100) / 100
-  }
 }
 
 function hasAnyHardCap(budget: PelagoModelBudget | undefined): boolean {

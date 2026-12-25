@@ -14,15 +14,38 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Checkout repository
+      - name: Checkout repository (full history for commit-range scanning)
         uses: actions/checkout@v6
         with:
-          fetch-depth: 1
+          fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@v6
         with:
           node-version-file: package.json
 
-      - name: Run Pelago privacy & secret scanner
+      - name: Scan commit-range history for leaked secrets
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+          PUSH_AFTER_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            if [ -n "$PR_BASE_SHA" ] && git cat-file -e "${PR_BASE_SHA}^{commit}" 2>/dev/null; then
+              RANGE="${PR_BASE_SHA}..HEAD"
+            elif git rev-parse --verify HEAD^1 >/dev/null 2>&1; then
+              RANGE="HEAD^1..HEAD"
+            else
+              RANGE="HEAD"
+            fi
+          else
+            RANGE="${PUSH_BEFORE_SHA}..${PUSH_AFTER_SHA}"
+          fi
+          echo "Scanning commit history range: ${RANGE}"
+          node config/scripts/ztc/ztc-privacy-guard.mjs --commit-range "$RANGE"
+
+      - name: Scan working tree for leaked secrets
         run: node config/scripts/ztc/ztc-privacy-guard.mjs --all

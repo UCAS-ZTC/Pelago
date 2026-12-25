@@ -123,7 +123,7 @@ export const CONTEXTUAL_LINE_RULES = [
     id: 'unix-local-home-path',
     reason: 'Machine-local Unix home directory path',
     regex:
-      /(?:^|[\s"'`(])\/(?:Users|home)\/(?!(?:<|your|example|alice|bob|user\b|username\b|test\b|dev\b|runner\b|ubuntu\b|vscode\b|node\b|orca\b|claude\b|codex\b|linuxbrew\b|you\b|me\b|foo\b))[A-Za-z0-9._-]+\//
+      /(?:^|[\s"'`(])\/(?:Users|home)\/(?!(?:<|your|example|[Aa]lice|[Bb]ob|user\b|username\b|test\b|dev\b|runner\b|ubuntu\b|vscode\b|node\b|orca\b|claude\b|codex\b|linuxbrew\b|you\b|me\b|foo\b))[A-Za-z0-9._-]+\//
   },
   {
     id: 'private-lan-ip',

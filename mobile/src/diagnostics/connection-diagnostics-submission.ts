@@ -5,7 +5,7 @@ const SUBMISSION_TIMEOUT_MS = 10_000
 const MAX_SUBMISSION_BYTES = 64 * 1024
 
 export const PELAGO_MOBILE_UPSTREAM_FEEDBACK_DISABLED_ERROR =
-  'Upstream Orca diagnostics upload is disabled in Pelago. Please report issues at https://github.com/UCAS-ZTC/Pelago/issues.'
+  'Remote diagnostics upload is disabled in Pelago. Please report issues at https://github.com/UCAS-ZTC/Pelago/issues.'
 
 export function isMobileUpstreamFeedbackEnabled(): boolean {
   return typeof process !== 'undefined' && process.env?.PELAGO_UPSTREAM_FEEDBACK_ENABLED === '1'

@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url'
 import {
   AUDIT_WORKSPACES,
   evaluateSecurityAudit,
+  resolvePresentAuditWorkspaces,
   securityExceptions
 } from './dependency-security-audit.mjs'
 import { resolvePnpmCliInvocation } from '../../tool-invocation/pnpm-cli-invocation.mjs'
@@ -35,8 +36,12 @@ export function checkDependencySecurity(root = ROOT, workspaces = AUDIT_WORKSPAC
   mkdirSync(reportDir, { recursive: true })
   const { command, prefixArgs } = resolvePnpmCliInvocation()
   const today = new Date().toISOString().slice(0, 10)
+  const { present, skipped } = resolvePresentAuditWorkspaces(root, workspaces)
+  for (const absent of skipped) {
+    console.log(`${absent}: skipped (optional workspace absent in this checkout)`)
+  }
   let passed = true
-  for (const workspace of workspaces) {
+  for (const workspace of present) {
     const report = { workspace, checkedAt: new Date().toISOString() }
     try {
       const result = runProcessSync({

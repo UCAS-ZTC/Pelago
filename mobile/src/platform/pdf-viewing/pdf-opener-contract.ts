@@ -15,7 +15,7 @@ export class PdfOpenRefusedError extends Error {
 /** The workspace's host is too old to hand the phone a PDF; the preview offers the update instead. */
 export class PdfHostOutdatedError extends PdfOpenRefusedError {
   constructor() {
-    super('Update Orca where this workspace runs to open PDFs on mobile')
+    super('Update Pelago where this workspace runs to open PDFs on mobile')
     this.name = 'PdfHostOutdatedError'
   }
 }

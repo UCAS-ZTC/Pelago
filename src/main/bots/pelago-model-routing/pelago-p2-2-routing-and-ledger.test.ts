@@ -399,7 +399,7 @@ describe('P2-2 transparent 4-way cost basis, SQLite ledger & Engineering Mode sc
     const companyTotals = store.readCompanySpendTotals(now)
     expect(companyTotals.dailyUsd).toBeCloseTo(0.047, 5)
     expect(
-      evaluateBotBudgetStatus('company', { dailyHardUsd: 1.0 }, companyTotals).hardLocked
+      evaluateBotBudgetStatus('company', { dailyHardUsd: 1 }, companyTotals).hardLocked
     ).toBe(false)
     // Secrets inside routingReason MUST be redacted before persistence.
     const latestAll = store.summarizeUsage({ windowDays: 7, includeRecentRoutes: true })

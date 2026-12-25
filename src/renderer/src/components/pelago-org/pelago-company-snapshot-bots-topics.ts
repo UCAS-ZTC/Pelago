@@ -8,13 +8,17 @@ import {
   type PelagoSnapshotImportMode,
   type PelagoSnapshotSharedTopic
 } from '../../../../shared/ztc-bots/pelago-company-snapshot-schema'
-import { PELAGO_ROUTE_GROUP_PROVIDER_ID } from '../../../../shared/model-fabric/model-fabric-schemas'
 import {
   readZtcSharedTopic,
   saveZtcSharedTopic
 } from '@/components/settings/bots/ztc-shared/ztc-shared-bot-client'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { sliceAtCodeUnitLimit } from '../../../../shared/text/surrogate-safe-text-slice'
+import {
+  canApplyModelFabricSelection,
+  listLiveHostBotsForSnapshot,
+  orderBotsManagersFirst
+} from './pelago-company-snapshot-bots-helpers'
 import { isLegacySnapshotRpcError } from './pelago-company-snapshot-patch'
 import { importBotPrivateMemory } from './pelago-company-snapshot-group-meta'
 import {
@@ -24,19 +28,10 @@ import {
 } from './pelago-company-snapshot-skills'
 import type { PelagoOrgRpcTarget } from './pelago-org-client'
 
+export { listLiveHostBotsForSnapshot }
+
 const MAX_SHARED_TOPIC_EXPORT_CHARS = 200_000
 const SNAPSHOT_READ_CONCURRENCY = 6
-
-type BotsListRpcResponse = { bots?: Bot[] }
-
-export async function listLiveHostBotsForSnapshot(target: PelagoOrgRpcTarget): Promise<Bot[]> {
-  try {
-    const res = await callRuntimeRpc<BotsListRpcResponse>(target, 'bots.list', {})
-    return Array.isArray(res?.bots) ? res.bots : []
-  } catch {
-    return []
-  }
-}
 
 /** Exports `_shared/memory/*.md` topics and portable zero-secret employee metadata + custom SOUL.md (no keys/paths). */
 export async function exportSnapshotTopicsAndBots(
@@ -116,56 +111,6 @@ export async function exportSnapshotTopicsAndBots(
     truncatedTopicsCount,
     truncatedBotsCount
   }
-}
-
-/** Orders imported bots topologically so chiefs and managers are assigned before their reports. */
-function orderBotsManagersFirst(
-  entries: readonly { spec: PelagoSnapshotBot; botId: string }[]
-): { spec: PelagoSnapshotBot; botId: string }[] {
-  const byLowerName = new Map(entries.map((e) => [e.spec.name.trim().toLowerCase(), e]))
-  const visited = new Set<string>()
-  const visiting = new Set<string>()
-  const ordered: { spec: PelagoSnapshotBot; botId: string }[] = []
-
-  const visit = (entry: { spec: PelagoSnapshotBot; botId: string }): void => {
-    const key = entry.spec.name.trim().toLowerCase()
-    if (visited.has(key) || visiting.has(key)) {
-      return
-    }
-    visiting.add(key)
-    const mgrKey = entry.spec.managerName?.trim().toLowerCase()
-    if (mgrKey && mgrKey !== key) {
-      const mgr = byLowerName.get(mgrKey)
-      if (mgr) {
-        visit(mgr)
-      }
-    }
-    visiting.delete(key)
-    visited.add(key)
-    ordered.push(entry)
-  }
-
-  // Chiefs first so single-chief demotion runs before subordinate edge assignment.
-  for (const entry of entries) {
-    if (entry.spec.role === 'chief') {
-      visit(entry)
-    }
-  }
-  for (const entry of entries) {
-    visit(entry)
-  }
-  return ordered
-}
-
-function canApplyModelFabricSelection(
-  selection: NonNullable<PelagoSnapshotBot['modelFabric']>,
-  knownProviderIds?: ReadonlySet<string> | null,
-  knownRouteGroupIds?: ReadonlySet<string> | null
-): boolean {
-  if (selection.providerId === PELAGO_ROUTE_GROUP_PROVIDER_ID) {
-    return knownRouteGroupIds ? knownRouteGroupIds.has(selection.modelId) : false
-  }
-  return knownProviderIds ? knownProviderIds.has(selection.providerId) : false
 }
 
 /** Applies incoming Shared Topics & AI Employees with two-pass manager linking (merge or replace). */
