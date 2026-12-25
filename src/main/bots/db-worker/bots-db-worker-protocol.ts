@@ -9,7 +9,8 @@ export const BOTS_DB_STORES = [
   'org',
   'artifacts',
   'pipelines',
-  'imBridge'
+  'imBridge',
+  'modelLedger'
 ] as const
 
 export type BotsDbStoreName = (typeof BOTS_DB_STORES)[number]

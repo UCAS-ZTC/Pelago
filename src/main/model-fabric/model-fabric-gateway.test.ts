@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { PELAGO_ROUTE_GROUP_PROVIDER_ID } from '../../shared/model-fabric/model-fabric-routing-schemas'
 import {
   _resetSecretStoreForTests,
   setSecretStore,
@@ -534,5 +535,228 @@ describe('ModelFabricLoopbackGateway security, IR translation, failover & pass-t
         }
       })()
     ).rejects.toBeInstanceOf(StreamStalledError)
+  })
+
+  it('[R2-12] rejects HTTP 200 HTML responses with 502 upstream_html_response on both same-protocol and cross-protocol non-SSE gateway infer paths without recording usage', async () => {
+    const mock = await startMockServer((req, _body, res) => {
+      if (req.url === '/v1/chat/completions') {
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+        res.end('<!doctype html><html><body><h1>502 Bad Gateway</h1></body></html>')
+        return
+      }
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end('<div>502 Bad Gateway</div>')
+    })
+    servers.push(mock)
+
+    const store = createModelFabricProviderStore({ dataDir: dir })
+    await store.upsertProvider({
+      id: 'html-oai',
+      label: 'HTML OAI',
+      presetId: 'custom',
+      protocol: 'openai-chat',
+      baseUrl: `${mock.url}/v1`,
+      authHeaderMode: 'bearer'
+    })
+    await store.addProviderKey('html-oai', { label: 'K1', secret: 'sk-html-gw-1111' })
+    await store.upsertProvider({
+      id: 'html-ant',
+      label: 'HTML Ant',
+      presetId: 'custom',
+      protocol: 'anthropic-messages',
+      baseUrl: mock.url,
+      authHeaderMode: 'x-api-key'
+    })
+    await store.addProviderKey('html-ant', { label: 'K1', secret: 'sk-html-gw-2222' })
+
+    gateway = new ModelFabricLoopbackGateway(store, {
+      onUsage: (u) => {
+        usageLog.push(u)
+      }
+    })
+
+    // 1. Same-protocol non-SSE infer (openai-chat -> openai-chat) returning HTTP 200 text/html -> 502 upstream_html_response
+    const gSame = await gateway.grantSession({
+      sessionId: 's-html-same',
+      agent: 'pi',
+      providerId: 'html-oai',
+      modelId: 'm1'
+    })
+    const sameRes = await fetch(`${gSame.baseUrl}/v1/chat/completions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${gSame.token}` },
+      body: JSON.stringify({ model: 'm1', stream: false, messages: [{ role: 'user', content: 'hi' }] })
+    })
+    expect(sameRes.status).toBe(502)
+    expect(await sameRes.text()).toContain('upstream_html_response:')
+
+    // 2. Cross-protocol non-SSE infer (anthropic -> openai-chat) returning HTTP 200 text/html -> 502 upstream_html_response
+    const gCross = await gateway.grantSession({
+      sessionId: 's-html-cross',
+      agent: 'claude',
+      providerId: 'html-oai',
+      modelId: 'm1'
+    })
+    const crossRes = await fetch(`${gCross.baseUrl}/v1/messages`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-api-key': gCross.token },
+      body: JSON.stringify({ model: 'm1', max_tokens: 16, messages: [{ role: 'user', content: 'hi' }] })
+    })
+    expect(crossRes.status).toBe(502)
+    expect(await crossRes.text()).toContain('upstream_html_response:')
+
+    // 3. Same-protocol non-SSE returning HTML fragment `<div>502 Bad Gateway</div>` with application/json header -> 502
+    const gFrag = await gateway.grantSession({
+      sessionId: 's-html-frag',
+      agent: 'claude',
+      providerId: 'html-ant',
+      modelId: 'm1'
+    })
+    const fragRes = await fetch(`${gFrag.baseUrl}/v1/messages`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-api-key': gFrag.token },
+      body: JSON.stringify({ model: 'm1', max_tokens: 16, messages: [{ role: 'user', content: 'hi' }] })
+    })
+    expect(fragRes.status).toBe(502)
+    expect(await fragRes.text()).toContain('upstream_html_response:')
+
+    // Zero usage records emitted for HTML-200 error pages
+    expect(usageLog).toHaveLength(0)
+  })
+
+  it('[R3-07] fails over HTTP loopback gateway Route Group on HTTP 200 text/html and application/xhtml+xml, cools down unhealthy primary, and serves backup target', async () => {
+    let primaryHits = 0
+    let backupHits = 0
+    let primaryContentType = 'text/html; charset=utf-8'
+    let backupReturnsHtml = false
+
+    const primaryMock = await startMockServer((_req, _body, res) => {
+      primaryHits += 1
+      res.writeHead(200, { 'content-type': primaryContentType })
+      res.end('<!doctype html><html><body><h1>Cloudflare Login Wall</h1></body></html>')
+    })
+    const backupMock = await startMockServer((_req, body, res) => {
+      backupHits += 1
+      if (backupReturnsHtml) {
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+        res.end('<html><body>502 Bad Gateway</body></html>')
+        return
+      }
+      const parsed = JSON.parse(body || '{}') as { stream?: boolean }
+      if (parsed.stream) {
+        res.writeHead(200, { 'content-type': 'text/event-stream' })
+        res.write(
+          `data: ${JSON.stringify({ id: 'c-bak', model: 'm-bak', choices: [{ index: 0, delta: { content: 'backup-sse-ok' }, finish_reason: null }] })}\n\n`
+        )
+        res.write(
+          `data: ${JSON.stringify({ id: 'c-bak', model: 'm-bak', choices: [{ index: 0, delta: {}, finish_reason: 'stop' }], usage: { prompt_tokens: 10, completion_tokens: 4 } })}\n\n`
+        )
+        res.end('data: [DONE]\n\n')
+        return
+      }
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end(
+        JSON.stringify({
+          id: 'c-bak',
+          model: 'm-bak',
+          choices: [{ index: 0, message: { role: 'assistant', content: 'backup-json-ok' }, finish_reason: 'stop' }],
+          usage: { prompt_tokens: 12, completion_tokens: 5 }
+        })
+      )
+    })
+    servers.push(primaryMock, backupMock)
+
+    const store = createModelFabricProviderStore({ dataDir: dir })
+    await store.upsertProvider({
+      id: 'rg-p1-html',
+      label: 'Primary HTML',
+      presetId: 'custom',
+      protocol: 'openai-chat',
+      baseUrl: `${primaryMock.url}/v1`,
+      authHeaderMode: 'bearer',
+      models: [{ id: 'm-pri' }]
+    })
+    await store.addProviderKey('rg-p1-html', { label: 'K1', secret: 'sk-rg-p1-1111' })
+    await store.upsertProvider({
+      id: 'rg-p2-ok',
+      label: 'Backup OK',
+      presetId: 'custom',
+      protocol: 'openai-chat',
+      baseUrl: `${backupMock.url}/v1`,
+      authHeaderMode: 'bearer',
+      models: [{ id: 'm-bak' }]
+    })
+    await store.addProviderKey('rg-p2-ok', { label: 'K1', secret: 'sk-rg-p2-2222' })
+    await store.upsertRouteGroup({
+      id: 'rg-html-gw',
+      label: 'Gateway HTML Failover',
+      strategy: 'order',
+      enabled: true,
+      targets: [
+        { providerId: 'rg-p1-html', modelId: 'm-pri' },
+        { providerId: 'rg-p2-ok', modelId: 'm-bak' }
+      ]
+    })
+
+    gateway = new ModelFabricLoopbackGateway(store, {
+      onUsage: (u) => {
+        usageLog.push(u)
+      }
+    })
+    const grant = await gateway.grantSession({
+      sessionId: 's-rg-html-gw',
+      agent: 'pi',
+      providerId: PELAGO_ROUTE_GROUP_PROVIDER_ID,
+      modelId: 'rg-html-gw'
+    })
+
+    // 1) Non-SSE infer: Primary returns HTTP 200 text/html -> cools down Primary & fails over to Backup!
+    const res1 = await fetch(`${grant.baseUrl}/v1/chat/completions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${grant.token}` },
+      body: JSON.stringify({ model: 'any', stream: false, messages: [{ role: 'user', content: 'hi' }] })
+    })
+    expect(res1.status).toBe(200)
+    expect(await res1.text()).toContain('backup-json-ok')
+    expect(primaryHits).toBe(1)
+    expect(backupHits).toBe(1)
+    expect(usageLog).toHaveLength(1)
+    expect(usageLog[0]?.providerId).toBe('rg-p2-ok')
+
+    // 2) Subsequent request skips cooled-down Primary and routes directly to Backup!
+    const res2 = await fetch(`${grant.baseUrl}/v1/chat/completions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${grant.token}` },
+      body: JSON.stringify({ model: 'any', stream: false, messages: [{ role: 'user', content: 'hi2' }] })
+    })
+    expect(res2.status).toBe(200)
+    expect(primaryHits).toBe(1)
+    expect(backupHits).toBe(2)
+
+    // 3) Clear cooldowns & test SSE stream with application/xhtml+xml on Primary -> fails over to Backup SSE!
+    gateway.clearProviderCooldowns('rg-p1-html')
+    primaryContentType = 'application/xhtml+xml'
+    const res3 = await fetch(`${grant.baseUrl}/v1/chat/completions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${grant.token}` },
+      body: JSON.stringify({ model: 'any', stream: true, messages: [{ role: 'user', content: 'hi3' }] })
+    })
+    expect(res3.status).toBe(200)
+    expect(await res3.text()).toContain('backup-sse-ok')
+    expect(primaryHits).toBe(2)
+    expect(backupHits).toBe(3)
+
+    // 4) When ALL targets return HTTP 200 HTML -> returns 502 upstream_html_response without recording usage.
+    gateway.clearProviderCooldowns('rg-p1-html')
+    backupReturnsHtml = true
+    const usageCountBefore = usageLog.length
+    const res4 = await fetch(`${grant.baseUrl}/v1/chat/completions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${grant.token}` },
+      body: JSON.stringify({ model: 'any', stream: false, messages: [{ role: 'user', content: 'hi4' }] })
+    })
+    expect(res4.status).toBe(502)
+    expect(await res4.text()).toContain('upstream_html_response:')
+    expect(usageLog).toHaveLength(usageCountBefore)
   })
 })

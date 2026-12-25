@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 import type { IpcHandleRegistrar } from '../../lazy-ipc-handle-group'
 import type {
   GitHistoryOptions,
@@ -17,8 +18,10 @@ export function registerFilesystemGitHistoryHandlers(
   { store }: FilesystemHandlerContext,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
-  ipc.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
     'git:refs',
+    'main-only',
     async (_event, args: { worktreePath: string; connectionId?: string; query?: string }) => {
       requireReachableGitRoute(getConnectionExecutionHostId(args.connectionId))
       return readWorktreeGitUnlessWslStopped(
@@ -30,8 +33,9 @@ export function registerFilesystemGitHistoryHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'git:history',
+    'main-only',
     async (
       _event,
       args: {
@@ -60,8 +64,9 @@ export function registerFilesystemGitHistoryHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'git:blame',
+    'main-only',
     async (
       _event,
       args: {

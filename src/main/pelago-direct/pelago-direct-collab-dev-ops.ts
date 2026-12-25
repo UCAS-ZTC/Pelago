@@ -1,98 +1,33 @@
-// Host-side implementations for native `workspace_list` and `code_task_start` tools (strict local-Git isolation).
-import { resolve } from 'node:path'
-import { hasAppEnvironment } from '../../shared/app-lifecycle/app-environment'
+// Host-side implementations for native `workspace_list` and `code_task_start` tools across local, WSL 2, and SSH Git repositories.
 import {
   formatOrcaSessionAddress,
   isOrcaSessionId
 } from '../../shared/agent-session/identity/orca-session-address'
 import type { Bot } from '../../shared/bot-types'
 import {
-  getRepoExecutionHostId,
+  getExecutionHostLabel,
   LOCAL_EXECUTION_HOST_ID
 } from '../../shared/execution-host/execution-host'
-import type { Repo } from '../../shared/repository/repo-types'
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import { isOrgAncestor } from '../../shared/ztc-bots/pelago-org-tree'
-import { botsRootFolder } from '../bots/bot-home'
 import { parseDelegationDeliverables } from '../bots/pelago-org/pelago-delegation-deliverables'
 import { collectRuntimeRegisteredNonBotWorkspaces } from '../bots/pelago-registered-workspaces-prompt'
-import { isDescendantOrEqual } from '../filesystem/local-file-io/filesystem-path-containment'
-import { gitExecFileAsync } from '../git/command-runner/git-exec-file'
-import { getDefaultBaseRefAsync } from '../git/refs/resolution/repo-default-base-ref'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type { OrchestrationSessionCaller } from '../runtime/orchestration/addressing/orchestration-caller-identity'
 import { canonicalOrcaSessionId } from '../runtime/orchestration/addressing/session-lineage/canonical-orca-session-id'
 import { startWorker } from '../runtime/rpc/methods/orchestration/worker/worker-start-method'
-import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
+import {
+  classifyCollabRepoHost,
+  listVettedCodingRepos,
+  matchesCollabRepoPath,
+  resolveCollabRepoDefaultBaseRef,
+  validateSafeCollabBranchArg
+} from './pelago-direct-collab-dev-repos'
 import { collectActiveModelFabricVaultSecrets } from './pelago-direct-model-catalog'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 
 export { inspectCollabCodeBranch } from './pelago-direct-collab-dev-inspect'
-
-const UNSAFE_BRANCH_TOKEN_RE = /\p{Cc}|\.\./u
-
-function safeBotsRoot(): string | null {
-  if (!hasAppEnvironment()) {
-    return null
-  }
-  try {
-    return resolve(windowsFsPath(botsRootFolder()))
-  } catch {
-    return null
-  }
-}
-
-function overlapsBotsRoot(repoPath: string, botsRoot: string | null): boolean {
-  if (!botsRoot) {
-    return false
-  }
-  const normalized = resolve(windowsFsPath(repoPath))
-  return isDescendantOrEqual(normalized, botsRoot) || isDescendantOrEqual(botsRoot, normalized)
-}
-
-function listVettedLocalGitRepos(runtime: OrcaRuntimeService): Repo[] {
-  const botsRoot = safeBotsRoot()
-  const repos = runtime.listVisibleRepos?.() ?? runtime.listRepos?.() ?? []
-  return repos.filter(
-    (repo) =>
-      !repo.connectionId &&
-      getRepoExecutionHostId(repo) === LOCAL_EXECUTION_HOST_ID &&
-      !repo.orcadRetained &&
-      typeof repo.hiddenAt !== 'number' &&
-      repo.kind !== 'folder' &&
-      !overlapsBotsRoot(repo.path, botsRoot)
-  )
-}
-
-async function resolveRepoDefaultBaseRef(repo: Pick<Repo, 'path' | 'worktreeBaseRef'>): Promise<string | undefined> {
-  const configured = repo.worktreeBaseRef?.trim()
-  if (configured) {
-    return configured
-  }
-  const probed = await getDefaultBaseRefAsync(repo.path).catch(() => null)
-  if (probed?.trim()) {
-    return probed.trim()
-  }
-  // Fallback for local repositories whose default branch is neither main nor master (e.g. develop/trunk).
-  const headBranch = await gitExecFileAsync(['symbolic-ref', '--short', 'HEAD'], {
-    cwd: repo.path,
-    timeout: 5_000
-  })
-    .then(({ stdout }) => stdout.trim())
-    .catch(() => '')
-  return headBranch || undefined
-}
-
-function validateSafeBranchArg(raw: string | undefined, field: string): string | undefined {
-  if (!raw?.trim()) {
-    return undefined
-  }
-  const trimmed = raw.trim()
-  if (trimmed.startsWith('-') || UNSAFE_BRANCH_TOKEN_RE.test(trimmed)) {
-    throw new Error(`Invalid ${field} "${trimmed}": cannot start with "-" or contain ".." or control characters.`)
-  }
-  return trimmed
-}
+export { classifyCollabRepoHost, listVettedCodingRepos } from './pelago-direct-collab-dev-repos'
 
 async function collectAuthorizedWorktreeIdsForBot(
   runtime: OrcaRuntimeService,
@@ -135,7 +70,7 @@ export async function listCollabWorkspaces(
   input: { kind?: 'all' | 'repo' | 'folder' }
 ): Promise<Record<string, unknown>> {
   const filterKind = input.kind ?? 'all'
-  const vettedRepos = listVettedLocalGitRepos(runtime)
+  const vettedRepos = listVettedCodingRepos(runtime)
   const [registered, managedRes, authorizedWorktreeIds] = await Promise.all([
     collectRuntimeRegisteredNonBotWorkspaces(runtime),
     runtime.listManagedWorktrees?.(undefined, 200).catch(() => ({ worktrees: [] })),
@@ -155,8 +90,9 @@ export async function listCollabWorkspaces(
   const workspaces: Record<string, unknown>[] = []
   if (filterKind === 'all' || filterKind === 'repo') {
     for (const repo of vettedRepos) {
+      const host = classifyCollabRepoHost(repo)
       const repoWts = worktreesByRepo.get(repo.id) ?? []
-      const defaultBaseRef = await resolveRepoDefaultBaseRef(repo)
+      const defaultBaseRef = await resolveCollabRepoDefaultBaseRef(repo, host.hostKind)
       workspaces.push({
         id: repo.id,
         name: repo.displayName,
@@ -164,6 +100,10 @@ export async function listCollabWorkspaces(
         isGitRepo: true,
         repoId: repo.id,
         path: repo.path,
+        hostId: host.hostId,
+        hostKind: host.hostKind,
+        hostLabel: host.hostLabel,
+        status: host.status,
         ...(defaultBaseRef ? { defaultBaseRef } : {}),
         activeIsolatedWorktrees: repoWts
           .slice(0, 10)
@@ -182,55 +122,54 @@ export async function listCollabWorkspaces(
         name: ws.name,
         kind: 'folder',
         isGitRepo: false,
+        hostId: LOCAL_EXECUTION_HOST_ID,
+        hostKind: 'local',
+        hostLabel: getExecutionHostLabel(LOCAL_EXECUTION_HOST_ID),
+        status: 'connected',
         path: ws.rootPath
       })
     }
   }
 
-  return {
-    count: workspaces.length,
-    workspaces
-  }
+  return { count: workspaces.length, workspaces }
 }
 
 export async function startCollabCodeTask(
   runtime: OrcaRuntimeService,
   callerBot: Bot,
   sessionId: string,
-  input: {
-    repo: string
-    spec: string
-    title?: string
-    baseBranch?: string
-    branchName?: string
-  }
+  input: { repo: string; spec: string; title?: string; baseBranch?: string; branchName?: string }
 ): Promise<Record<string, unknown>> {
   if (!isOrcaSessionId(sessionId)) {
     throw new Error('Cannot start an isolated code worker without a canonical Orca session ID.')
   }
-  const vettedRepos = listVettedLocalGitRepos(runtime)
+  const vettedRepos = listVettedCodingRepos(runtime)
   const rawSelector = input.repo.trim()
   const selectorNoPrefix = rawSelector.replace(/^id:/i, '').trim()
   const lowerSelector = selectorNoPrefix.toLowerCase()
   const matchedRepo =
     vettedRepos.find((r) => r.id === selectorNoPrefix) ??
     vettedRepos.find((r) => r.displayName.trim().toLowerCase() === lowerSelector) ??
-    vettedRepos.find(
-      (r) =>
-        resolve(windowsFsPath(r.path)).toLowerCase() ===
-        resolve(windowsFsPath(selectorNoPrefix)).toLowerCase()
+    vettedRepos.find((r) =>
+      matchesCollabRepoPath(r, selectorNoPrefix, classifyCollabRepoHost(r).hostKind)
     ) ??
     null
   if (!matchedRepo) {
     throw new Error(
-      `Local Git repository "${rawSelector}" is not registered or not allowed for isolated coding. Call workspace_list first.`
+      `Git repository "${rawSelector}" is not registered or not allowed for isolated coding. Call workspace_list first.`
+    )
+  }
+  const host = classifyCollabRepoHost(matchedRepo)
+  if (host.status === 'disconnected') {
+    throw new Error(
+      `Remote ${host.hostKind.toUpperCase()} host "${host.hostLabel}" for repository "${matchedRepo.displayName}" is disconnected. Connect it in Settings or Engineering Mode before starting a coding task.`
     )
   }
 
   const baseBranch =
-    validateSafeBranchArg(input.baseBranch, 'base_branch') ??
-    (await resolveRepoDefaultBaseRef(matchedRepo))
-  const branchName = validateSafeBranchArg(input.branchName, 'branch_name')
+    validateSafeCollabBranchArg(input.baseBranch, 'base_branch') ??
+    (await resolveCollabRepoDefaultBaseRef(matchedRepo, host.hostKind))
+  const branchName = validateSafeCollabBranchArg(input.branchName, 'branch_name')
   const vaultSecrets = await collectActiveModelFabricVaultSecrets().catch(() => [])
   const scrub = (s: string) => scrubDirectToolText(s, vaultSecrets)
   const canonicalSession = canonicalOrcaSessionId(sessionId) || sessionId
@@ -253,14 +192,12 @@ export async function startCollabCodeTask(
       spec: scrub(input.spec),
       agent: 'pelago-direct',
       setup: 'skip',
+      ...(host.environmentId ? { on: host.environmentId } : {}),
       ...(input.title ? { taskTitle: scrub(input.title) } : {}),
       ...(baseBranch ? { baseBranch } : {}),
       ...(branchName ? { name: branchName } : {})
     },
-    {
-      runtime,
-      orchestrationCaller
-    }
+    { runtime, orchestrationCaller }
   )
 
   const rec =
@@ -284,9 +221,7 @@ export async function startCollabCodeTask(
     (typeof worktreeEffect?.id === 'string' && worktreeEffect.id) ||
     (dispatchId ? (db?.getWorkerDispatch(dispatchId)?.worktree_id ?? undefined) : undefined)
   const wt = worktreeId
-    ? await runtime
-        .showManagedWorktree?.(`id:${worktreeId}`, LOCAL_EXECUTION_HOST_ID)
-        .catch(() => null)
+    ? await runtime.showManagedWorktree?.(`id:${worktreeId}`, host.hostId).catch(() => null)
     : null
 
   return {
@@ -296,6 +231,9 @@ export async function startCollabCodeTask(
     ...(wt?.branch ? { branch: wt.branch } : {}),
     repoId: matchedRepo.id,
     repoName: matchedRepo.displayName,
+    hostId: host.hostId,
+    hostKind: host.hostKind,
+    hostLabel: host.hostLabel,
     agent: 'pelago-direct',
     status: state,
     note: 'Isolated branch coding worker started. End your turn now; Pelago will automatically wake you when it completes and attach its branch, diff stats, and test check results.'

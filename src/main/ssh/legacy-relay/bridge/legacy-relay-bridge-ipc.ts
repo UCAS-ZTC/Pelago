@@ -6,6 +6,7 @@ import { ipcMain } from 'electron'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
 import { LEGACY_RELAY_BRIDGE_CHANNELS as CHANNELS } from '../../../../shared/remote-runtime/relay/legacy-relay-bridge-contract'
+import { createTrustedIpcRegistrar } from '../../../ipc/renderer-requests/main-renderer-sender-trust'
 import type { OrcaRuntimeService } from '../../../runtime/orca-runtime'
 import {
   attachLegacyRelayPane,
@@ -53,14 +54,15 @@ export function registerLegacyRelayBridgeIpc(args: {
   ]) {
     ipcMain.removeAllListeners(channel)
   }
-  ipcMain.handle(CHANNELS.listPanes, () => legacyRelayBridgedPanes())
-  ipcMain.handle(CHANNELS.attach, async (_event, payload: unknown) => {
+  const trustedIpc = createTrustedIpcRegistrar(ipcMain)
+  trustedIpc.handle(CHANNELS.listPanes, 'main-only', () => legacyRelayBridgedPanes())
+  trustedIpc.handle(CHANNELS.attach, 'main-only', async (_event, payload: unknown) => {
     const args = AttachArgsSchema.safeParse(payload)
     return args.success
       ? attachLegacyRelayPane(args.data.ptyId, args.data.replayInStream === true)
       : { status: 'not-bridged' }
   })
-  ipcMain.handle(CHANNELS.close, async (_event, payload: unknown) => {
+  trustedIpc.handle(CHANNELS.close, 'main-only', async (_event, payload: unknown) => {
     const args = PaneArgsSchema.safeParse(payload)
     if (!args.success) {
       return { status: 'not-bridged' }
@@ -69,25 +71,25 @@ export function registerLegacyRelayBridgeIpc(args: {
     runtime?.()?.markPtyStopRequested(args.data.ptyId)
     return closeLegacyRelayPane(args.data.ptyId)
   })
-  ipcMain.on(CHANNELS.write, (_event, payload: unknown) => {
+  trustedIpc.on(CHANNELS.write, 'main-only', (_event, payload: unknown) => {
     const args = WriteArgsSchema.safeParse(payload)
     if (args.success) {
       writeLegacyRelayPane(args.data.ptyId, args.data.data)
     }
   })
-  ipcMain.on(CHANNELS.resize, (_event, payload: unknown) => {
+  trustedIpc.on(CHANNELS.resize, 'main-only', (_event, payload: unknown) => {
     const args = ResizeArgsSchema.safeParse(payload)
     if (args.success) {
       resizeLegacyRelayPane(args.data.ptyId, args.data.cols, args.data.rows)
     }
   })
-  ipcMain.on(CHANNELS.setOutputPaused, (_event, payload: unknown) => {
+  trustedIpc.on(CHANNELS.setOutputPaused, 'main-only', (_event, payload: unknown) => {
     const args = PausedArgsSchema.safeParse(payload)
     if (args.success) {
       setLegacyRelayOutputPaused(args.data.ptyId, args.data.paused, args.data.replayNeeded)
     }
   })
-  ipcMain.on(CHANNELS.detach, (_event, payload: unknown) => {
+  trustedIpc.on(CHANNELS.detach, 'main-only', (_event, payload: unknown) => {
     const args = DetachArgsSchema.safeParse(payload)
     if (args.success) {
       detachLegacyRelayPane(args.data.ptyId, args.data.acquisitionId)

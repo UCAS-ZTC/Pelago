@@ -97,6 +97,7 @@ function runningTurn(opener: unknown, sent: boolean, steered: unknown[] = []) {
 function context(callerSessionId?: string) {
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: an action reaches the cloud reading only these runtime fields.
   return {
+    caller: { kind: 'local-cli' as const },
     runtime: {
       bots: { enabled: () => true },
       lookAround: { botOfTidyUp: () => null, botOfLook: () => null },

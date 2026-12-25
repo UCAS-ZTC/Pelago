@@ -3,6 +3,7 @@ import type { Store } from '../persistence/loading-store/store'
 import type { CommitMessageAgentEnvironmentResolvers } from '../text-generation/execution/commit-message-agent-environment'
 import { ensureSpeechServiceFactories } from '../speech/speech-runtime-service'
 import { registerLazyIpcHandleGroup } from './lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from './renderer-requests/main-renderer-sender-trust'
 
 export const SPEECH_IPC_CHANNELS = [
   'speech:cleanUpDictation',
@@ -31,7 +32,8 @@ export function registerLazySpeechHandlers(
   let audioPortHandler: ((event: IpcMainEvent, sessionId: string) => void) | null = null
   const pendingAudioPortEvents: { event: IpcMainEvent; sessionId: string }[] = []
 
-  ipcMain.on('speech:audioPort', (event, sessionId: string) => {
+  const trustedIpc = createTrustedIpcRegistrar(ipcMain)
+  trustedIpc.on('speech:audioPort', 'main-only', (event, sessionId: string) => {
     if (audioPortHandler) {
       audioPortHandler(event, sessionId)
       return

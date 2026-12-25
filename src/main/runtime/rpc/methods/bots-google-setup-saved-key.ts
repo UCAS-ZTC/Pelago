@@ -4,8 +4,8 @@
 import { GoogleSetupImportHostKey } from '../../../../shared/rpc-contract/google-setup-params'
 import { importGoogleSetupKeySavedHere } from '../../../google/google-setup-saved-key'
 import { googleSetupRuns } from '../../../google/google-setup-runs'
-import { isAgentRpcCaller } from '../callers/rpc-caller-identity'
-import { defineMethod, InvalidArgumentError } from '../core'
+import { defineMethod } from '../core'
+import { assertBotManagementOwner } from './bots-caller-gates'
 import { answerGoogleSetupCard, whose, withBlocker } from './bots-google-setup'
 
 export const GOOGLE_SETUP_SAVED_KEY_METHODS = [
@@ -14,9 +14,7 @@ export const GOOGLE_SETUP_SAVED_KEY_METHODS = [
     permission: 'workspace',
     params: GoogleSetupImportHostKey,
     handler: async ({ botId, file }, context) => {
-      if (isAgentRpcCaller(context.caller)) {
-        throw new InvalidArgumentError('Only your owner imports the key, in Orca.')
-      }
+      assertBotManagementOwner(context, 'Only your owner imports the key, in Orca.')
       whose({ botId }, context)
       const bot = context.runtime.bots.list().find((entry) => entry.id === botId)
       const imported = bot

@@ -3,6 +3,7 @@ import { JiraIssueListFiltersParam } from '../../../shared/rpc-contract/jira/jir
 import { JiraFavouriteFilterParams } from '../../../shared/rpc-contract/jira/jira-favourite-filter-params'
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import type { JiraMediaFormat } from '../../../shared/jira/jira-attachment-image'
 import { connect, disconnect, getStatus, selectSite, testConnection } from '../../jira/client'
 import { listFavouriteFilters } from '../../jira/favourite-filters'
@@ -35,7 +36,8 @@ const issueSummaryRequests = new JiraCancellableRequests()
 const searchRequests = new JiraCancellableRequests()
 
 export function registerJiraHandlers(ipc: IpcHandleRegistrar = ipcMain): void {
-  ipc.handle('jira:connect', async (_event, args: JiraConnectArgs) => {
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle('jira:connect', 'main-only', async (_event, args: JiraConnectArgs) => {
     if (
       typeof args?.siteUrl !== 'string' ||
       typeof args?.email !== 'string' ||
@@ -58,29 +60,38 @@ export function registerJiraHandlers(ipc: IpcHandleRegistrar = ipcMain): void {
     return result
   })
 
-  ipc.handle('jira:disconnect', async (_event, args?: { siteId?: string }) => {
+  trustedIpc.handle('jira:disconnect', 'main-only', async (_event, args?: { siteId?: string }) => {
     await disconnect(normalizeJiraSiteId(args?.siteId))
     _resetPreflightCache()
   })
 
-  ipc.handle('jira:selectSite', async (_event, args: { siteId: JiraSiteSelection }) => {
-    const siteId = normalizeJiraSiteSelection(args?.siteId)
-    if (!siteId) {
-      return getStatus()
+  trustedIpc.handle(
+    'jira:selectSite',
+    'main-only',
+    async (_event, args: { siteId: JiraSiteSelection }) => {
+      const siteId = normalizeJiraSiteSelection(args?.siteId)
+      if (!siteId) {
+        return getStatus()
+      }
+      return selectSite(siteId)
     }
-    return selectSite(siteId)
-  })
+  )
 
-  ipc.handle('jira:status', () => getStatus())
+  trustedIpc.handle('jira:status', 'main-only', () => getStatus())
 
-  ipc.handle('jira:readStatus', () => getStatus())
+  trustedIpc.handle('jira:readStatus', 'main-only', () => getStatus())
 
-  ipc.handle('jira:testConnection', async (_event, args?: { siteId?: string }) => {
-    return testConnection(normalizeJiraSiteId(args?.siteId))
-  })
+  trustedIpc.handle(
+    'jira:testConnection',
+    'main-only',
+    async (_event, args?: { siteId?: string }) => {
+      return testConnection(normalizeJiraSiteId(args?.siteId))
+    }
+  )
 
-  ipc.handle(
+  trustedIpc.handle(
     'jira:searchIssues',
+    'main-only',
     async (
       _event,
       args: { jql: string; limit?: number; siteId?: JiraSiteSelection; requestId?: string }
@@ -99,12 +110,17 @@ export function registerJiraHandlers(ipc: IpcHandleRegistrar = ipcMain): void {
     }
   )
 
-  ipc.handle('jira:cancelSearchIssues', (_event, args: { requestId?: string }) => {
-    searchRequests.cancel(args?.requestId)
-  })
+  trustedIpc.handle(
+    'jira:cancelSearchIssues',
+    'main-only',
+    (_event, args: { requestId?: string }) => {
+      searchRequests.cancel(args?.requestId)
+    }
+  )
 
-  ipc.handle(
+  trustedIpc.handle(
     'jira:listIssues',
+    'main-only',
     async (
       _event,
       args?: {
@@ -127,8 +143,9 @@ export function registerJiraHandlers(ipc: IpcHandleRegistrar = ipcMain): void {
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'jira:getIssue',
+    'main-only',
     async (_event, args: { key: string; siteId?: string; mediaFormat?: JiraMediaFormat }) => {
       if (typeof args?.key !== 'string' || !args.key.trim()) {
         return null
@@ -142,8 +159,9 @@ export function registerJiraHandlers(ipc: IpcHandleRegistrar = ipcMain): void {
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'jira:lookupIssueSummary',
+    'main-only',
     async (_event, args: { key: string; siteId: string; requestId?: string }) => {
       if (
         typeof args?.key !== 'string' ||
@@ -159,11 +177,15 @@ export function registerJiraHandlers(ipc: IpcHandleRegistrar = ipcMain): void {
     }
   )
 
-  ipc.handle('jira:cancelIssueSummary', (_event, args: { requestId?: string }) => {
-    issueSummaryRequests.cancel(args?.requestId)
-  })
+  trustedIpc.handle(
+    'jira:cancelIssueSummary',
+    'main-only',
+    (_event, args: { requestId?: string }) => {
+      issueSummaryRequests.cancel(args?.requestId)
+    }
+  )
 
-  ipc.handle('jira:createIssue', async (_event, args: JiraCreateIssueArgs) => {
+  trustedIpc.handle('jira:createIssue', 'main-only', async (_event, args: JiraCreateIssueArgs) => {
     if (typeof args?.projectId !== 'string' || !args.projectId.trim()) {
       return taskProviderFailure('jira.projectRequired', 'Project is required.')
     }
@@ -187,8 +209,9 @@ export function registerJiraHandlers(ipc: IpcHandleRegistrar = ipcMain): void {
     })
   })
 
-  ipc.handle(
+  trustedIpc.handle(
     'jira:updateIssue',
+    'main-only',
     async (_event, args: { key: string; updates: JiraIssueUpdate; siteId?: string }) => {
       if (typeof args?.key !== 'string' || !args.key.trim()) {
         return taskProviderFailure('jira.issueKeyRequired', 'Issue key is required.')
@@ -201,8 +224,9 @@ export function registerJiraHandlers(ipc: IpcHandleRegistrar = ipcMain): void {
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'jira:addIssueComment',
+    'main-only',
     async (_event, args: { key: string; body: string; siteId?: string }) => {
       if (typeof args?.key !== 'string' || !args.key.trim()) {
         return taskProviderFailure('jira.issueKeyRequired', 'Issue key is required.')
@@ -214,8 +238,9 @@ export function registerJiraHandlers(ipc: IpcHandleRegistrar = ipcMain): void {
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'jira:issueComments',
+    'main-only',
     async (_event, args: { key: string; siteId?: string; mediaFormat?: JiraMediaFormat }) => {
       if (typeof args?.key !== 'string' || !args.key.trim()) {
         return []
@@ -231,14 +256,15 @@ export function registerJiraHandlers(ipc: IpcHandleRegistrar = ipcMain): void {
 
   registerJiraProjectMetadataHandlers(normalizeJiraSiteId, ipc)
 
-  ipc.handle('jira:listFavouriteFilters', async (_event, args: unknown) => {
+  trustedIpc.handle('jira:listFavouriteFilters', 'main-only', async (_event, args: unknown) => {
     return listFavouriteFilters(JiraFavouriteFilterParams.parse(args).siteId)
   })
 
   registerJiraUserSearchHandlers(ipc)
 
-  ipc.handle(
+  trustedIpc.handle(
     'jira:listTransitions',
+    'main-only',
     async (_event, args: { key: string; siteId?: string; strict?: boolean }) => {
       if (typeof args?.key !== 'string' || !args.key.trim()) {
         return []
@@ -251,8 +277,9 @@ export function registerJiraHandlers(ipc: IpcHandleRegistrar = ipcMain): void {
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'jira:getProjectStatusOrder',
+    'main-only',
     async (_event, args: { projectKey: string; siteId?: string }) => {
       if (typeof args?.projectKey !== 'string' || !args.projectKey.trim()) {
         return { statusIdsByColumn: [] }

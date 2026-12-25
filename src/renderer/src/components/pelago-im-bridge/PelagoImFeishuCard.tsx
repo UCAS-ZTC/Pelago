@@ -14,7 +14,7 @@ import {
   SelectValue
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { formatPelagoUiError } from '@/lib/pelago-user-error'
 import type { Bot } from '../../../../shared/bot-types'
@@ -154,6 +154,13 @@ export function PelagoImFeishuCard({
   const regionLabel = t('pelago.imBridge.feishu.regionLabel', 'Platform region')
   const defaultBotLabel = t('pelago.imBridge.common.defaultBotLabel', 'Default employee')
   const reconnectLabel = t('pelago.imBridge.common.reconnect', 'Reconnect')
+  const enableSwitchDisabledReason =
+    !disabled && !cfg.enabled && !credentialsReady
+      ? t('pelago.imBridge.enableSwitchDisabledReason', 'Save valid channel credentials before enabling this IM channel.')
+      : undefined
+  const enableSwitch = (
+    <Switch checked={cfg.enabled} disabled={disabled || (!cfg.enabled && !credentialsReady)} onCheckedChange={handleToggleEnabled} aria-label={t('pelago.imBridge.feishu.enableAria', 'Enable Feishu channel')} className={enableSwitchDisabledReason ? 'disabled:pointer-events-none' : undefined} />
+  )
 
   return (
     <section
@@ -181,28 +188,23 @@ export function PelagoImFeishuCard({
           {cfg.enabled ? (
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  size="icon-xs"
-                  variant="ghost"
-                  disabled={disabled}
-                  onClick={onReconnect}
-                  aria-label={reconnectLabel}
-                >
+                <Button type="button" size="icon-xs" variant="ghost" disabled={disabled} onClick={onReconnect} aria-label={reconnectLabel}>
                   <RefreshCw className="size-3.5" aria-hidden />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent side="top" sideOffset={4}>
-                {reconnectLabel}
-              </TooltipContent>
+              <TooltipContent side="top" sideOffset={4}>{reconnectLabel}</TooltipContent>
             </Tooltip>
           ) : null}
-          <Switch
-            checked={cfg.enabled}
-            disabled={disabled || (!cfg.enabled && !credentialsReady)}
-            onCheckedChange={handleToggleEnabled}
-            aria-label={t('pelago.imBridge.feishu.enableAria', 'Enable Feishu channel')}
-          />
+          {enableSwitchDisabledReason ? (
+            <TooltipProvider delayDuration={150}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="inline-flex cursor-not-allowed" title={enableSwitchDisabledReason}>{enableSwitch}</span>
+                </TooltipTrigger>
+                <TooltipContent side="top" sideOffset={4}>{enableSwitchDisabledReason}</TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          ) : enableSwitch}
         </div>
       </div>
 
@@ -279,34 +281,13 @@ export function PelagoImFeishuCard({
         </div>
 
         <div className="flex min-w-0 flex-col gap-1">
-          <label className="text-2xs font-medium text-muted-foreground" htmlFor="im-feishu-appid">
-            {t('pelago.imBridge.feishu.appIdLabel', 'App ID')}
-          </label>
-          <Input
-            id="im-feishu-appid"
-            density="compact"
-            disabled={disabled}
-            value={appId}
-            onChange={(e) => setDraft((prev) => ({ ...prev, appId: e.target.value }))}
-            placeholder="cli_xxxxxxxxxxxxxxxx"
-            autoComplete="off"
-          />
+          <label className="text-2xs font-medium text-muted-foreground" htmlFor="im-feishu-appid">{t('pelago.imBridge.feishu.appIdLabel', 'App ID')}</label>
+          <Input id="im-feishu-appid" density="compact" disabled={disabled} value={appId} onChange={(e) => setDraft((prev) => ({ ...prev, appId: e.target.value }))} placeholder="cli_xxxxxxxxxxxxxxxx" autoComplete="off" />
         </div>
 
         <div className="flex min-w-0 flex-col gap-1">
-          <label className="text-2xs font-medium text-muted-foreground" htmlFor="im-feishu-secret">
-            {t('pelago.imBridge.feishu.appSecretLabel', 'App Secret')}
-          </label>
-          <Input
-            id="im-feishu-secret"
-            density="compact"
-            disabled={disabled}
-            type="password"
-            value={appSecret}
-            onChange={(e) => setAppSecret(e.target.value)}
-            placeholder={secretPlaceholder}
-            autoComplete="new-password"
-          />
+          <label className="text-2xs font-medium text-muted-foreground" htmlFor="im-feishu-secret">{t('pelago.imBridge.feishu.appSecretLabel', 'App Secret')}</label>
+          <Input id="im-feishu-secret" density="compact" disabled={disabled} type="password" value={appSecret} onChange={(e) => setAppSecret(e.target.value)} placeholder={secretPlaceholder} autoComplete="new-password" />
         </div>
       </div>
 

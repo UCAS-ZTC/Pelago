@@ -18,7 +18,10 @@ import {
   getAccountsOpencodeSearchEntries,
   getAccountsZcodePlanSearchEntries
 } from '../accounts/accounts-search'
-import { getAgentsPaneSearchEntries } from '../agents/agents-search'
+import {
+  AGENT_DEFAULT_SURFACE_SECTION_ID,
+  getAgentsPaneSearchEntries
+} from '../agents/agents-search'
 import { getAgentCacheTimerSearchEntries } from '../agents/behavior/agent-cache-timer-search'
 import { getAgentCliUpdateCheckTitle } from '../agents/behavior/agent-cli-update-check-copy'
 import { getAgentStatusHooksTitle } from '../agents/behavior/agent-status-hooks-copy'
@@ -34,11 +37,12 @@ export function buildPlanAAgentsSearchEntries(args: {
   const hasExternalAgents = hasAnyEnabledExternalAgents(args.enabledExternalAgents)
   const baseEntries = getAgentsPaneSearchEntries({
     includeAgentAwake: !args.isWebClient,
-    includeAgentChatChoice: !args.isWebClient,
+    includeAgentChatChoice: !args.isWebClient && hasExternalAgents,
     includeAgentRuntime: args.isLocalWindowsHost,
     includeAgentWorkspaceTrust: !args.isWebClient && hasExternalAgents,
     includeDeleteAgentHistory: !args.isWebClient,
-    includeCodexTerminalServerIsolation: !args.isWebClient && hasExternalAgents
+    includeCodexTerminalServerIsolation: !args.isWebClient && hasExternalAgents,
+    enabledExternalAgents: args.enabledExternalAgents ?? []
   })
   if (hasExternalAgents) {
     return baseEntries
@@ -53,8 +57,68 @@ export function buildPlanAAgentsSearchEntries(args: {
   return baseEntries.filter(
     (entry) =>
       (!('id' in entry) || entry.id !== 'claude-subagent-navigation') &&
+      entry.targetSectionId !== AGENT_DEFAULT_SURFACE_SECTION_ID &&
       !hiddenExternalTitles.has(entry.title)
   )
+}
+
+export const PELAGO_WORKSPACE_SEARCH_TARGET_IDS = {
+  imBridge: 'pelago-workspace-jump-im-bridge',
+  a2a: 'pelago-workspace-jump-a2a',
+  vault: 'pelago-workspace-jump-vault',
+  pipelines: 'pelago-workspace-jump-pipelines'
+} as const
+
+export function buildPelagoWorkspaceSearchEntries(t: Translate = translate): SettingsSearchEntry[] {
+  return [
+    {
+      targetSectionId: PELAGO_WORKSPACE_SEARCH_TARGET_IDS.imBridge,
+      title: t('pelago.settings.search.imChannelsTitle', 'Feishu / Telegram IM Channels'),
+      description: t(
+        'pelago.settings.search.imChannelsDesc',
+        'Configure Feishu long connection or Telegram Bot polling for zero-public-IP mobile remote control.'
+      ),
+      keywords: [
+        'im',
+        'im bridge',
+        'im channels',
+        'feishu',
+        'lark',
+        'telegram',
+        '飞书',
+        '飞书通道',
+        '手机遥控',
+        'im 通道'
+      ]
+    },
+    {
+      targetSectionId: PELAGO_WORKSPACE_SEARCH_TARGET_IDS.a2a,
+      title: t('pelago.settings.search.a2aTitle', 'Cross-Team A2A'),
+      description: t(
+        'pelago.settings.search.a2aDesc',
+        'Expose verified read-only SOP skills and connect external A2A peer teams.'
+      ),
+      keywords: ['a2a', 'agent card', 'cross-team', '跨团队', '对端团队']
+    },
+    {
+      targetSectionId: PELAGO_WORKSPACE_SEARCH_TARGET_IDS.vault,
+      title: t('pelago.settings.search.vaultTitle', 'Credential Vault'),
+      description: t(
+        'pelago.settings.search.vaultDesc',
+        'Store encrypted non-payment API tokens and service credentials in your OS keyring.'
+      ),
+      keywords: ['vault', 'credential', 'credentials', '凭据', '凭据档案', '凭据库', '钥匙串']
+    },
+    {
+      targetSectionId: PELAGO_WORKSPACE_SEARCH_TARGET_IDS.pipelines,
+      title: t('pelago.settings.search.pipelinesTitle', 'SOP Pipelines'),
+      description: t(
+        'pelago.settings.search.pipelinesDesc',
+        'Automate multi-step AI workflows with grounding gates, sandboxes, and eval replays.'
+      ),
+      keywords: ['sop', 'pipeline', 'pipelines', 'workflow', '产线', '流水线', '自动化']
+    }
+  ]
 }
 
 export function buildPlanAAccountsSearchEntries(

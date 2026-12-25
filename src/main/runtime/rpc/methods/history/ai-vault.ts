@@ -12,6 +12,8 @@ import {
   sessionSearchServiceStatus
 } from '../../../../ai-vault-search/session-search-service-registry'
 import { defineMethod } from '../../core'
+import { getContextBotCliAuth } from '../../server/bot-cli-auth-tokens'
+import { isPairedBrowserCaller } from '../rpc-caller-identity-gates'
 import { AI_VAULT_CHAT_ROWS_CLIENT_CAPABILITY } from '../../../../../shared/ai-vault/contracts/ai-vault-runtime-capabilities'
 import { conditionalAiVaultListResult } from '../../../../ai-vault/listing/session-list-fingerprint'
 import { restampAiVaultListResult } from '../../../../ai-vault/listing/session-list-results'
@@ -78,11 +80,20 @@ export const AI_VAULT_METHODS = [
     requires: ['sessionSearch'],
     permission: 'settings-write',
     params: AiVaultSetSearchEnabledParamsSchema,
-    handler: async (params, { runtime, clientKind, pairedDeviceId }) => {
-      // Only authenticated paired clients may flip host consent; local callers write settings directly.
-      if (!pairedDeviceId) {
+    handler: async (params, context) => {
+      const { runtime, clientKind, pairedDeviceId } = context
+      // Only authenticated non-browser paired clients may flip host consent; local callers write settings directly.
+      if (
+        !pairedDeviceId ||
+        isPairedBrowserCaller(context) ||
+        Boolean(context.plugin) ||
+        getContextBotCliAuth(context) !== null ||
+        context.callerScope?.kind === 'bot-cli' ||
+        context.callerScope?.kind === 'plugin' ||
+        (context.caller?.kind === 'paired-device' && context.caller.agent === true)
+      ) {
         throw Object.assign(
-          new Error('Session search consent can only be changed by a paired client.'),
+          new Error('Session search consent can only be changed by a paired desktop client.'),
           { code: 'forbidden' }
         )
       }

@@ -264,8 +264,9 @@ export function registerPtyHandlers(
     syncPtyBackgroundedDelivery: session.syncPtyBackgroundedDelivery
   })
 
-  installPtySnapshotIpcHandlers({ runtime, pendingData: session.pendingData })
+  installPtySnapshotIpcHandlers({ mainWindow, runtime, pendingData: session.pendingData })
   const killDeps: PtyKillIpcDeps = {
+    mainWindow,
     store,
     runtime,
     getLocalPtyProviderStartupPromise,
@@ -273,7 +274,7 @@ export function registerPtyHandlers(
     rememberSyntheticKillExit: session.rememberSyntheticKillExit,
     sendPtyExitToRenderer: session.sendPtyExitToRenderer
   }
-  installPtyLeafMoveIpcHandler({ store, runtime })
+  installPtyLeafMoveIpcHandler({ mainWindow, store, runtime })
   installPtySpawnIpcHandler({
     runtime,
     store,
@@ -299,10 +300,10 @@ export function registerPtyHandlers(
   })
   installPtyWriteIpcHandlers({ mainWindow, runtime })
   installPtyResizeVisibilityIpc(session)
-  installPtyInspectIpcHandlers({ getLocalPtyProviderStartupPromise })
-  installPtyCodexSharedServerIpcHandler({ getLocalPtyProviderStartupPromise })
-  installPtyClaudeOldTerminalIpcHandler({ getLocalPtyProviderStartupPromise })
-  installPtyClaudeDiffPanelNoticeIpcHandler({ getLocalPtyProviderStartupPromise })
-  installPtyNewerDaemonHoldIpcHandlers()
+  installPtyInspectIpcHandlers({ mainWindow, getLocalPtyProviderStartupPromise })
+  installPtyCodexSharedServerIpcHandler({ mainWindow, getLocalPtyProviderStartupPromise })
+  installPtyClaudeOldTerminalIpcHandler({ mainWindow, getLocalPtyProviderStartupPromise })
+  installPtyClaudeDiffPanelNoticeIpcHandler({ mainWindow, getLocalPtyProviderStartupPromise })
+  installPtyNewerDaemonHoldIpcHandlers(mainWindow)
   installPtyKillIpcHandler(killDeps)
 }

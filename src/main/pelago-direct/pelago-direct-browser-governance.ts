@@ -13,6 +13,7 @@ import {
   buildPinnedBrowserTarget,
   classifyBrowserDirectToolPolicy,
   formatBrowserElementPreview,
+  isHighRiskIrreversibleBrowserAction,
   safeBrowserDomainOf,
   scrubAndClipBrowserText,
   validateMutatingBrowserTargetPrecheck
@@ -94,7 +95,19 @@ export function classifyBrowserActionGovernanceGate(input: {
   if (!precheck.ok) {
     return { mode: 'deny', reason: precheck.reason }
   }
-  if (input.governancePolicy !== 'approval') {
+  const highRiskAction = isHighRiskIrreversibleBrowserAction({
+    toolName: input.toolName,
+    args: input.args,
+    elementLabel: precheck.peek.element?.label,
+    elementRole: precheck.peek.element?.role
+  })
+  // Mode A (balanced) & Mode C (approval) require Founder approval for all mutating browser actions;
+  // Mode B (autonomous) still forces Founder approval for form submissions and high-risk financial/account actions.
+  const requiresApproval =
+    input.governancePolicy === 'approval' ||
+    input.governancePolicy === 'balanced' ||
+    highRiskAction
+  if (!requiresApproval) {
     return { mode: 'pass' }
   }
 

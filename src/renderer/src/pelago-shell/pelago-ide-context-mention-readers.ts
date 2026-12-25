@@ -15,6 +15,11 @@ import { getRuntimeGitDiff } from '@/runtime/source-control/git/runtime-git-diff
 import { useAppStore } from '@/store/index'
 import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
 import type { GitStatusEntry } from '../../../shared/git/status/git-status-types'
+import {
+  buildUnifiedDiffBlock,
+  scrubContextSnippet,
+  truncateAtLineBoundary
+} from './pelago-ide-context-diff-format'
 
 export type PelagoIdeContextKind = 'file' | 'folder' | 'git' | 'terminal' | 'doc'
 
@@ -28,7 +33,9 @@ export type PelagoIdeContextAttachment = {
 }
 
 const MAX_DOC_CHARS = 4_000
-const MAX_GIT_DIFF_CHARS = 6_000
+const MAX_GIT_DIFF_CHARS = 8_000
+const MAX_PER_FILE_DIFF_CHARS = 2_400
+const MAX_GIT_PATCH_FILES = 10
 const MAX_TERMINAL_CHARS = 4_000
 
 export function isDocPath(relPath: string): boolean {
@@ -69,33 +76,82 @@ export function materializePelagoIdePromptWithContexts(
   return blocks.length === 0 ? prompt : `${blocks.join('\n\n')}\n\n${prompt}`
 }
 
-export async function readActiveBottomTerminalSnippet(): Promise<string> {
-  const collected: string[] = []
-  const appendTerminal = (terminal: unknown): boolean => {
+function readPaneTabId(container: HTMLElement | null | undefined): string | null {
+  if (!container || typeof container.closest !== 'function') {
+    return null
+  }
+  return container.closest('[data-terminal-tab-id]')?.getAttribute('data-terminal-tab-id') ?? null
+}
+
+function extractTabIdFromPaneKey(paneKey: string): string | null {
+  const delimiter = paneKey.indexOf(':')
+  return delimiter > 0 ? paneKey.slice(0, delimiter) : null
+}
+
+export async function readActiveBottomTerminalSnippet(worktreeId?: string | null): Promise<string> {
+  const state = useAppStore.getState()
+  const scopedWorktreeId = worktreeId ?? null
+  const worktreeTabs = scopedWorktreeId ? (state.tabsByWorktree[scopedWorktreeId] ?? []) : []
+  const allowedTabIds = scopedWorktreeId ? new Set(worktreeTabs.map((tab) => tab.id)) : null
+  if (scopedWorktreeId && allowedTabIds && allowedTabIds.size === 0) {
+    return ''
+  }
+  const preferredTabId = scopedWorktreeId
+    ? (state.activeTabIdByWorktree[scopedWorktreeId] ?? worktreeTabs[0]?.id ?? null)
+    : null
+
+  const preferredTexts: string[] = []
+  const fallbackTexts: string[] = []
+  const readText = (terminal: unknown): string => {
     if (!terminal || typeof terminal !== 'object') {
-      return false
+      return ''
     }
-    const text = readTerminalContextText(
+    return readTerminalContextText(
       terminal as Parameters<typeof readTerminalContextText>[0]
     ).trim()
+  }
+
+  forEachVisibleInternalPane((pane) => {
+    const paneTabId = readPaneTabId(pane.container)
+    if (allowedTabIds) {
+      if (!paneTabId || !allowedTabIds.has(paneTabId)) {
+        return false
+      }
+    }
+    const text = readText(pane.terminal)
     if (!text) {
       return false
     }
-    collected.push(text)
-    return true
-  }
-  forEachVisibleInternalPane((pane) => {
-    appendTerminal(pane.terminal)
-    return collected.length > 0
+    if (!preferredTabId || paneTabId === preferredTabId) {
+      preferredTexts.push(text)
+      return true
+    }
+    fallbackTexts.push(text)
+    return false
   })
-  if (collected.length === 0) {
-    forEachLivePaneForDesyncSentinel((_key, pane) => {
-      if (collected.length === 0) {
-        appendTerminal(pane.terminal)
+
+  if (preferredTexts.length === 0 && fallbackTexts.length === 0) {
+    forEachLivePaneForDesyncSentinel((paneKey, pane) => {
+      const paneTabId = extractTabIdFromPaneKey(paneKey)
+      if (allowedTabIds && (!paneTabId || !allowedTabIds.has(paneTabId))) {
+        return
+      }
+      const text = readText(pane.terminal)
+      if (!text) {
+        return
+      }
+      if (!preferredTabId || paneTabId === preferredTabId) {
+        if (preferredTexts.length === 0) {
+          preferredTexts.push(text)
+        }
+      } else if (fallbackTexts.length === 0) {
+        fallbackTexts.push(text)
       }
     })
   }
-  const merged = collected.join('\n')
+
+  const chosen = preferredTexts.length > 0 ? preferredTexts : fallbackTexts
+  const merged = scrubContextSnippet(chosen.join('\n'))
   if (!merged) {
     return ''
   }
@@ -118,8 +174,43 @@ export async function collectGitOrFolderDiffSummary(args: {
     if (snap.changes.length === 0) {
       return ''
     }
-    const summaryLines = snap.changes.slice(0, 20).map((c) => `${c.status}: ${c.path}`)
-    return `${snap.changedFileCount} changed (+${snap.addedLines}/-${snap.removedLines})\n${summaryLines.join('\n')}`
+    const lines: string[] = [
+      `${snap.changedFileCount} changed (+${snap.addedLines}/-${snap.removedLines})`,
+      ...snap.changes.slice(0, 20).map((c) => `${c.status}: ${c.path}`)
+    ]
+    let budget = MAX_GIT_DIFF_CHARS - lines.join('\n').length
+    for (const change of snap.changes.slice(0, MAX_GIT_PATCH_FILES)) {
+      if (budget <= 160) {
+        break
+      }
+      if (change.sensitive) {
+        lines.push(`--- ${change.path} ---\n[sensitive file diff redacted]`)
+        continue
+      }
+      if (change.isBinary) {
+        lines.push(`--- ${change.path} ---\n[binary file changed]`)
+        continue
+      }
+      const hunkText = change.diffHunk?.trim()
+        ? truncateAtLineBoundary(
+            scrubContextSnippet(change.diffHunk.trim()),
+            Math.min(MAX_PER_FILE_DIFF_CHARS, budget)
+          )
+        : change.originalContent !== undefined || change.modifiedContent !== undefined
+          ? buildUnifiedDiffBlock(
+              change.path,
+              change.path,
+              change.originalContent ?? '',
+              change.modifiedContent ?? '',
+              Math.min(MAX_PER_FILE_DIFF_CHARS, budget)
+            )
+          : ''
+      if (hunkText) {
+        lines.push(hunkText)
+        budget -= hunkText.length + 1
+      }
+    }
+    return truncateAtLineBoundary(lines.join('\n'), MAX_GIT_DIFF_CHARS)
   }
   if (args.gitEntries.length === 0) {
     return ''
@@ -132,9 +223,9 @@ export async function collectGitOrFolderDiffSummary(args: {
     const envId = runtimeEnvironmentIdOrLocalUnlessTwin(state, args.worktreeId)
     const target = runtimeTargetForOwnerEnvironment(envId)
     const connectionId = getConnectionIdFromState(state, args.worktreeId) ?? undefined
-    let budget = MAX_GIT_DIFF_CHARS
-    for (const entry of args.gitEntries.slice(0, 5)) {
-      if (budget <= 200) {
+    let budget = MAX_GIT_DIFF_CHARS - lines.join('\n').length
+    for (const entry of args.gitEntries.slice(0, MAX_GIT_PATCH_FILES)) {
+      if (budget <= 160) {
         break
       }
       try {
@@ -142,17 +233,29 @@ export async function collectGitOrFolderDiffSummary(args: {
           { target, worktreeId: args.worktreeId, worktreePath: args.worktreePath, connectionId },
           { filePath: entry.path, staged: entry.area === 'staged', oldPath: entry.oldPath }
         )
-        if (diff.kind === 'text') {
-          const snippet = diff.modifiedContent.slice(0, Math.min(1200, budget))
-          lines.push(`--- ${entry.path} ---\n${snippet}`)
-          budget -= snippet.length
+        if (diff.kind === 'binary') {
+          const binaryNotice = `--- ${entry.path} ---\n[binary file changed]`
+          lines.push(binaryNotice)
+          budget -= binaryNotice.length + 1
+        } else if (diff.kind === 'text') {
+          const patch = buildUnifiedDiffBlock(
+            entry.oldPath ?? entry.path,
+            entry.path,
+            diff.originalContent,
+            diff.modifiedContent,
+            Math.min(MAX_PER_FILE_DIFF_CHARS, budget)
+          )
+          if (patch) {
+            lines.push(patch)
+            budget -= patch.length + 1
+          }
         }
       } catch {
         // Skip unreadable diff entry cleanly.
       }
     }
   }
-  return lines.join('\n').slice(0, MAX_GIT_DIFF_CHARS)
+  return truncateAtLineBoundary(lines.join('\n'), MAX_GIT_DIFF_CHARS)
 }
 
 export async function readDocFileSnippet(

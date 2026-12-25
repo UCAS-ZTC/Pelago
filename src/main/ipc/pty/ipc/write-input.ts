@@ -1,3 +1,5 @@
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { isTerminalInputPaused } from '../../../runtime/terminal/input/terminal-input-admission'
 import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron'
 import type { PtyRendererDelivery } from '../session'
@@ -17,19 +19,86 @@ import {
   isSettledWrite,
   type WriteSettlement
 } from '../../../../shared/terminal/pty/lifecycle/pty-write-settlement'
+import { desktopRendererHtmlPath } from '../../../window/desktop-bundle-paths'
+
+function normalizePathForCompare(filePath: string): string {
+  const resolved = path.resolve(filePath)
+  return process.platform === 'win32' ? resolved.toLowerCase() : resolved
+}
+
+function isTrustedMainWindowFrameUrl(rawUrl: string): boolean {
+  let parsed: URL
+  try {
+    parsed = new URL(rawUrl)
+  } catch {
+    return false
+  }
+  const devUrl = process.env.ELECTRON_RENDERER_URL
+  if (devUrl) {
+    try {
+      if (parsed.origin === new URL(devUrl).origin) {
+        const pathname = parsed.pathname.toLowerCase()
+        if (pathname === '/' || pathname === '') {
+          return true
+        }
+        const leaf = path.posix.basename(pathname)
+        return leaf.endsWith('.html') ? leaf === 'index.html' : true
+      }
+    } catch {
+      // Fall through to packaged file:// check.
+    }
+  }
+  if (parsed.protocol !== 'file:') {
+    return false
+  }
+  try {
+    const frameFile = normalizePathForCompare(fileURLToPath(parsed))
+    const rendererDir = normalizePathForCompare(path.dirname(desktopRendererHtmlPath('index.html')))
+    const rel = path.relative(rendererDir, frameFile)
+    if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) {
+      return false
+    }
+    return path.basename(frameFile).toLowerCase() === 'index.html'
+  } catch {
+    return false
+  }
+}
 
 export function isMainWindowPtyIpcEvent(
   event: IpcMainEvent | IpcMainInvokeEvent,
   mainWindow: PtyRendererDelivery | undefined
 ): boolean {
   const mainWebContents = mainWindow?.webContents
-  return (
-    !!mainWindow &&
-    !!mainWebContents &&
-    event.sender === mainWebContents &&
-    !mainWindow.isDestroyed() &&
-    !(typeof mainWebContents.isDestroyed === 'function' && mainWebContents.isDestroyed())
-  )
+  if (
+    !mainWindow ||
+    !mainWebContents ||
+    event.sender !== mainWebContents ||
+    mainWindow.isDestroyed() ||
+    (typeof mainWebContents.isDestroyed === 'function' && mainWebContents.isDestroyed())
+  ) {
+    return false
+  }
+  const sender = event.sender as {
+    mainFrame?: unknown
+    getType?: () => string
+    getURL?: () => string
+  }
+  if (!event.senderFrame || !sender.mainFrame || event.senderFrame !== sender.mainFrame) {
+    return false
+  }
+  if (typeof sender.getType === 'function' && sender.getType() !== 'window') {
+    return false
+  }
+  const frameUrl =
+    typeof event.senderFrame.url === 'string' && event.senderFrame.url.length > 0
+      ? event.senderFrame.url
+      : typeof sender.getURL === 'function'
+        ? sender.getURL()
+        : undefined
+  if (frameUrl !== undefined && !isTrustedMainWindowFrameUrl(frameUrl)) {
+    return false
+  }
+  return true
 }
 
 export type PtyWritePayload = {

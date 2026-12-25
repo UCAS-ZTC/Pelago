@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 import type { IpcHandleRegistrar } from '../../lazy-ipc-handle-group'
 import type { WorkspaceSleepRequest } from '../../../../shared/workspace/lifecycle/workspace-sleep'
 import type { WorktreeIpcContext } from '../worktree-ipc-context'
@@ -21,18 +22,19 @@ export function registerWorktreeSleepHandlers(
   context: WorktreeIpcContext,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
-  ipc.handle('worktrees:sleep', (_event, request: WorkspaceSleepRequest) =>
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle('worktrees:sleep', 'main-only', (_event, request: WorkspaceSleepRequest) =>
     context.runtime.sleepWorkspaces({
       targets: request.targets,
       markChatsAsleep: request.markChatsAsleep
     })
   )
   // Reopening during sleep must preserve the running VM.
-  ipc.handle('worktrees:sleepReopened', (_event, worktreeId: string) =>
+  trustedIpc.handle('worktrees:sleepReopened', 'main-only', (_event, worktreeId: string) =>
     context.runtime.noteWorkspaceReopened(worktreeId)
   )
   // Main resumes the session before the renderer attaches its spawn.
-  ipc.handle('worktrees:resumeSleptPane', (_event, pane: unknown, automatic: unknown) => {
+  trustedIpc.handle('worktrees:resumeSleptPane', 'main-only', (_event, pane: unknown, automatic: unknown) => {
     if (!isRestoredPane(pane)) {
       throw new Error('invalid_pane')
     }
@@ -41,8 +43,9 @@ export function registerWorktreeSleepHandlers(
     }
     return context.runtime.resumeSleptPane(pane, automatic)
   })
-  ipc.handle(
+  trustedIpc.handle(
     'worktrees:retireStrandedSleepRecord',
+    'main-only',
     (_event, args: { worktreeId?: unknown; paneKey?: unknown } | undefined) => {
       if (typeof args?.worktreeId !== 'string' || typeof args.paneKey !== 'string') {
         throw new Error('invalid_sleep_record')

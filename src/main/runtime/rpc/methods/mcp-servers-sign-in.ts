@@ -21,15 +21,16 @@ import {
 } from '../../../mcp-servers/mcp-host-list-sign-in'
 import { rpcCallerOperationKey } from '../callers/rpc-caller-identity'
 import { defineMethod, type RpcContext } from '../core'
+import { assertHostDesktopOwner } from './bots-caller-gates'
 import { inHostWords } from './bots-tools-owned-sign-in'
 import { changed, onHost } from './mcp-servers'
 
-/** The device asking, by the identity its connection proved; only it may wait on, finish or cancel. */
+const HOST_MCP_SIGN_IN_REFUSAL = 'Only the desktop owner can sign in or out of this host’s MCP servers.'
+
+/** The desktop owner asking, by the identity its connection proved; only it may wait on, finish or cancel. */
 function signInOwner(context: RpcContext): string {
-  if (!context.caller) {
-    throw new Error('This client can’t sign in to servers on this computer.')
-  }
-  return rpcCallerOperationKey(context.caller)
+  assertHostDesktopOwner(context, HOST_MCP_SIGN_IN_REFUSAL)
+  return rpcCallerOperationKey(context.caller!)
 }
 
 export const MCP_SERVER_SIGN_IN_METHODS = [
@@ -53,9 +54,11 @@ export const MCP_SERVER_SIGN_IN_METHODS = [
     name: 'mcpServers.signOut',
     permission: 'workspace',
     params: McpServerTarget,
-    handler: (params, context) =>
+    handler: (params, context) => {
+      assertHostDesktopOwner(context, HOST_MCP_SIGN_IN_REFUSAL)
       // Sign-in state changes notify clients and advance epoch through `onMcpHostListSignInChanged`.
-      onHost(context, async () => changed(await signOutMcpServer(params.id)))
+      return onHost(context, async () => changed(await signOutMcpServer(params.id)))
+    }
   }),
   defineMethod({
     name: 'mcpServers.signIn.wait',

@@ -16,6 +16,7 @@ import {
 import { setWindowMaterialSuppressed } from '../window/presentation/window-material-suppression'
 import { isTrustedUIRenderer } from './ui'
 import { handleAppQuitRequest } from './renderer-requests/app-quit-request'
+import { assertTrustedIpcSender } from './renderer-requests/main-renderer-sender-trust'
 import { quitProcess } from '../startup/quit/process-quit-request'
 import type { Store } from '../persistence/loading-store/store'
 import { getDevInstanceIdentity } from '../startup/profile-startup/dev-instance-identity'
@@ -202,43 +203,27 @@ export function registerAppHandlers(store: Store, options: RegisterAppHandlersOp
   )
 
   ipcMain.handle('app:getIdentity', (): AppIdentity => {
-    const identity = getDevInstanceIdentity(!app.isPackaged)
-    return {
-      name: identity.name,
-      isDev: identity.isDev,
-      devLabel: identity.devLabel,
-      devBranch: identity.devBranch,
-      devWorktreeName: identity.devWorktreeName,
-      devRepoRoot: identity.devRepoRoot,
-      dockBadgeLabel: identity.dockBadgeLabel
-    }
+    const { name, isDev, devLabel, devBranch, devWorktreeName, devRepoRoot, dockBadgeLabel } =
+      getDevInstanceIdentity(!app.isPackaged)
+    return { name, isDev, devLabel, devBranch, devWorktreeName, devRepoRoot, dockBadgeLabel }
   })
 
   // Async probes avoid blocking PTY traffic and IPC for up to 5s per capability read.
-  ipcMain.handle('wsl:isAvailable', async (): Promise<boolean> => {
-    const { isWslAvailableAsync } = await import('../wsl/discovery/wsl-availability')
-    return isWslAvailableAsync()
-  })
-  ipcMain.handle('wsl:listDistros', async (): Promise<string[]> => {
-    const { listWslDistrosAsync } = await import('../wsl/discovery/distro-catalog')
-    return listWslDistrosAsync()
-  })
-  ipcMain.handle(
-    'wsl:resolveMappedDrivePath',
-    async (_event, mappedPath: unknown): Promise<string | null> => {
-      const { resolveWslMappedDrivePath } = await import('../wsl/filesystem/wsl-mapped-drive-share')
-      return resolveWslMappedDrivePath(mappedPath)
-    }
+  ipcMain.handle('wsl:isAvailable', async (): Promise<boolean> =>
+    (await import('../wsl/discovery/wsl-availability')).isWslAvailableAsync()
   )
-  ipcMain.handle('pwsh:isAvailable', async (): Promise<boolean> => {
-    const { isWindowsPwshInstalledAsync } =
-      await import('../providers/shell-launch/windows/powershell-launch-async')
-    return isWindowsPwshInstalledAsync()
-  })
-  ipcMain.handle('gitBash:isAvailable', async (): Promise<boolean> => {
-    const { isGitBashAvailable } = await import('../pty/shell-startup/git-bash')
-    return isGitBashAvailable()
-  })
+  ipcMain.handle('wsl:listDistros', async (): Promise<string[]> =>
+    (await import('../wsl/discovery/distro-catalog')).listWslDistrosAsync()
+  )
+  ipcMain.handle('wsl:resolveMappedDrivePath', async (_event, mappedPath: unknown): Promise<string | null> =>
+    (await import('../wsl/filesystem/wsl-mapped-drive-share')).resolveWslMappedDrivePath(mappedPath)
+  )
+  ipcMain.handle('pwsh:isAvailable', async (): Promise<boolean> =>
+    (await import('../providers/shell-launch/windows/powershell-launch-async')).isWindowsPwshInstalledAsync()
+  )
+  ipcMain.handle('gitBash:isAvailable', async (): Promise<boolean> =>
+    (await import('../pty/shell-startup/git-bash')).isGitBashAvailable()
+  )
 
   // The selected IME identity must win over its US-shaped backing keyboard layout.
   ipcMain.handle('app:getKeyboardInputSourceId', async (): Promise<string | null> => {
@@ -272,7 +257,8 @@ export function registerAppHandlers(store: Store, options: RegisterAppHandlersOp
     }
   })
 
-  ipcMain.handle('app:relaunch', async () => {
+  ipcMain.handle('app:relaunch', async (event) => {
+    assertTrustedIpcSender(event, 'main-only', 'app:relaunch')
     // Delay teardown so the renderer can paint Restarting after cleanup.
     await runBeforeRelaunchCleanup(options.onBeforeRelaunch)
     await announceRuntimeRelaunch()
@@ -285,9 +271,13 @@ export function registerAppHandlers(store: Store, options: RegisterAppHandlersOp
     }, 150)
   })
 
-  ipcMain.handle('app:quit', (event) => handleAppQuitRequest(event, () => options.onQuit?.()))
+  ipcMain.handle('app:quit', (event) => {
+    assertTrustedIpcSender(event, 'main-only', 'app:quit')
+    handleAppQuitRequest(event, () => options.onQuit?.())
+  })
 
-  ipcMain.handle('app:restart', async () => {
+  ipcMain.handle('app:restart', async (event) => {
+    assertTrustedIpcSender(event, 'main-only', 'app:restart')
     // Normal quit flushes daemon checkpoints and telemetry.
     await runBeforeRelaunchCleanup(options.onBeforeRelaunch)
     await announceRuntimeRelaunch()
@@ -297,7 +287,8 @@ export function registerAppHandlers(store: Store, options: RegisterAppHandlersOp
     }, 150)
   })
 
-  ipcMain.handle('app:restartAsAdministrator', async () => {
+  ipcMain.handle('app:restartAsAdministrator', async (event) => {
+    assertTrustedIpcSender(event, 'main-only', 'app:restartAsAdministrator')
     const { prepareWindowsAdministratorRestart } =
       await import('../windows/windows-administrator-restart')
     const relaunchOptions = prepareWindowsAdministratorRestart()
@@ -330,9 +321,13 @@ export function registerAppHandlers(store: Store, options: RegisterAppHandlersOp
     return ensureDefaultFloatingWorkspacePath()
   })
 
-  ipcMain.handle('app:pickFloatingMarkdownDocument', (event) => pickFloatingMarkdownDocument(event))
+  ipcMain.handle('app:pickFloatingMarkdownDocument', (event) => {
+    assertTrustedIpcSender(event, 'main-only', 'app:pickFloatingMarkdownDocument')
+    return pickFloatingMarkdownDocument(event)
+  })
 
-  ipcMain.handle('app:pickFloatingWorkspaceDirectory', (event) =>
-    pickFloatingWorkspaceDirectory(event, store)
-  )
+  ipcMain.handle('app:pickFloatingWorkspaceDirectory', (event) => {
+    assertTrustedIpcSender(event, 'main-only', 'app:pickFloatingWorkspaceDirectory')
+    return pickFloatingWorkspaceDirectory(event, store)
+  })
 }

@@ -160,6 +160,8 @@ export type MentionCandidate = { id: string; start: number }
 export type AllowedMentionSelection = {
   named: MentionCandidate[]
   loopBlocked: MentionCandidate[]
+  /** Sibling targets currently running an unsettled turn in the same root request (eligible for deferred relay). */
+  deferredActiveTargets: MentionCandidate[]
   /** Non-pending teammates mentioned during a clarification wake (surfaced transparently instead of silently dropped). */
   clarificationScopeBlocked: MentionCandidate[]
   /** Targets permitted specifically via bounded natural peer closure (`B -> @A` back to originator). */
@@ -185,8 +187,14 @@ export function selectAllowedMentionTargets(input: {
   isClarificationWake: boolean
   clarificationAllowedBotIds: ReadonlySet<string>
   allowBoundedPeerReturn: boolean
+  /** True when the current message is an owner root post that simultaneously woke multiple members. */
+  allowRootBatchEarlySettledHandoff?: boolean
+  /** True when a dispatcher is fanning out to >=2 targets (preserve fan-in convergence instead of peerClosureReturn). */
+  isMultiTargetDispatcherFanout?: boolean
   isPeerClarificationAsk?: boolean
   requesterBotId?: string
+  /** When a lead/chief passively responds to a `mentioned: true` peer handoff, allow one bounded closure return to the requester. */
+  passivePeerReturnTargetId?: string
 }): AllowedMentionSelection {
   const {
     outwardCandidates,
@@ -196,11 +204,15 @@ export function selectAllowedMentionTargets(input: {
     isClarificationWake,
     clarificationAllowedBotIds,
     allowBoundedPeerReturn,
+    allowRootBatchEarlySettledHandoff,
+    isMultiTargetDispatcherFanout,
     isPeerClarificationAsk,
-    requesterBotId
+    requesterBotId,
+    passivePeerReturnTargetId
   } = input
   const named: MentionCandidate[] = []
   const loopBlocked: MentionCandidate[] = []
+  const deferredActiveTargets: MentionCandidate[] = []
   const clarificationScopeBlocked: MentionCandidate[] = []
   const peerClosureTargetIds = new Set<string>()
 
@@ -221,13 +233,46 @@ export function selectAllowedMentionTargets(input: {
         clarificationScopeBlocked.push(candidate)
       }
     }
-    return { named, loopBlocked, clarificationScopeBlocked, peerClosureTargetIds }
+    return {
+      named,
+      loopBlocked,
+      deferredActiveTargets,
+      clarificationScopeBlocked,
+      peerClosureTargetIds
+    }
   }
 
   for (const candidate of outwardCandidates) {
     const { id } = candidate
     if (!state.visitedBotIds.has(id)) {
       named.push(candidate)
+      continue
+    }
+    if (
+      activeUnsettledBotIds.has(id) &&
+      id !== speakerBotId &&
+      !state.directedEdges.has(`${speakerBotId}->${id}`) &&
+      (state.mentionedWakeCounts.get(id) ?? 0) === 0 &&
+      state.currentHops < MAX_GROUP_MENTION_HANDOFF_HOPS
+    ) {
+      deferredActiveTargets.push(candidate)
+      continue
+    }
+    // R2-11: In an owner-posted concurrent root batch (`@A ... @B`), if downstream sibling `id`
+    // settled slightly before `speakerBotId`, allow ONE bounded handoff carrying `speakerBotId`'s output
+    // so completion order never triggers a premature `loop_blocked` deadlock.
+    if (
+      allowRootBatchEarlySettledHandoff &&
+      id !== speakerBotId &&
+      !activeUnsettledBotIds.has(id) &&
+      !state.directedEdges.has(`${speakerBotId}->${id}`) &&
+      (state.mentionedWakeCounts.get(id) ?? 0) === 0 &&
+      state.currentHops < MAX_GROUP_MENTION_HANDOFF_HOPS
+    ) {
+      named.push(candidate)
+      if (!isMultiTargetDispatcherFanout) {
+        peerClosureTargetIds.add(id)
+      }
       continue
     }
     if (
@@ -241,6 +286,19 @@ export function selectAllowedMentionTargets(input: {
       state.currentHops < MAX_GROUP_MENTION_HANDOFF_HOPS
     ) {
       named.push(candidate)
+      continue
+    }
+    if (
+      passivePeerReturnTargetId &&
+      id === passivePeerReturnTargetId &&
+      id !== speakerBotId &&
+      !activeUnsettledBotIds.has(id) &&
+      !state.directedEdges.has(`${speakerBotId}->${id}`) &&
+      (state.mentionedWakeCounts.get(id) ?? 0) === 0 &&
+      state.currentHops < MAX_GROUP_MENTION_HANDOFF_HOPS
+    ) {
+      named.push(candidate)
+      peerClosureTargetIds.add(id)
       continue
     }
     if (
@@ -261,5 +319,11 @@ export function selectAllowedMentionTargets(input: {
     }
   }
 
-  return { named, loopBlocked, clarificationScopeBlocked, peerClosureTargetIds }
+  return {
+    named,
+    loopBlocked,
+    deferredActiveTargets,
+    clarificationScopeBlocked,
+    peerClosureTargetIds
+  }
 }

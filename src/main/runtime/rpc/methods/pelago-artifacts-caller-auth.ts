@@ -9,12 +9,22 @@ import {
   resolveCallerBotFromRpc
 } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import { InvalidArgumentError, type RpcContext } from '../core'
+import { assertNonBrowserNonPluginCaller, isPairedBrowserCaller } from './bots-caller-gates'
 
 export function requireArtifactCaller(
   context: RpcContext,
   params: { callerSessionId?: string; botToken?: string },
   operation: string
 ) {
+  if (isPairedBrowserCaller(context)) {
+    throw new InvalidArgumentError(
+      `Browser-paired clients cannot invoke ${operation}; use the desktop app or CLI.`
+    )
+  }
+  assertNonBrowserNonPluginCaller(
+    context,
+    `${operation} requires an authenticated desktop, CLI, or verified local bot caller.`
+  )
   const resolved = resolveCallerBotFromRpc(context, params)
   const isHumanCli = isLocalHumanCliCaller(context, params, resolved)
   const isAgentCaller = resolved.isAgent && !isHumanCli
@@ -23,14 +33,21 @@ export function requireArtifactCaller(
       `${operation} requires the owner desktop/CLI or a verified local bot session.`
     )
   }
-  return { ...resolved, isAgentCaller }
+  return { ...resolved, isHumanCli, isAgentCaller }
 }
 
 export function isUnconfinedLocalOwnerCaller(
   context: RpcContext,
   isAgentCaller: boolean
 ): boolean {
-  return !isAgentCaller && !context.plugin && context.pairedDeviceId === undefined
+  return (
+    !isAgentCaller &&
+    !context.plugin &&
+    context.pairedDeviceId === undefined &&
+    context.caller?.kind !== 'paired-device' &&
+    !isPairedBrowserCaller(context) &&
+    (!context.callerScope || context.callerScope.kind === 'owner')
+  )
 }
 
 export async function resolveArtifactCallerActsForOwner(

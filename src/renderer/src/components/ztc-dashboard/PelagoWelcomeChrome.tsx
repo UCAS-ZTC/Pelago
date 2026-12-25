@@ -1,6 +1,7 @@
 // Header step-progress pills, footer navigation controls, and child-modal suspend/resume state for Pelago's 4-step onboarding wizard.
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Check, Loader2 } from 'lucide-react'
+import { useShallow } from 'zustand/react/shallow'
 import { navigateFromRail, returnToTerminalView } from '@/components/app-rail/app-rail-navigation'
 import {
   isBotOrGroupHomeWorkspace,
@@ -47,8 +48,8 @@ export function resolvePelagoWelcomeSubtitle(
   }
   if (step === 2) {
     return t(
-      'ztc.onboarding.step1.subtitle',
-      'Confirm your detected CLI engines, language, and workflow focus. Every feature stays available regardless of choice.'
+      'pelago.onboarding.step2.subtitle',
+      'Connect your API keys or local model service (Ollama supported) and pick your workflow focus. Every feature stays 100% available.'
     )
   }
   if (step === 3) {
@@ -147,7 +148,12 @@ export function PelagoWelcomeStepPills({
 }
 
 export function usePelagoAutoWelcomeState() {
-  const settings = useAppStore((s) => s.settings)
+  const { settingsReady, onboardingSeenVersion } = useAppStore(
+    useShallow((s) => ({
+      settingsReady: s.settings !== null,
+      onboardingSeenVersion: s.settings?.pelagoOnboardingSeenVersion ?? null
+    }))
+  )
   const activeModal = useAppStore((s) => s.activeModal)
   const [dismissedLocally, setDismissedLocally] = useState(false)
   const [step, setStep] = useState<PelagoWizardStep>(1)
@@ -198,9 +204,9 @@ export function usePelagoAutoWelcomeState() {
 
   const autoOpen =
     !dismissedLocally &&
-    settings !== null &&
+    settingsReady &&
     activeModal === 'none' &&
-    settings.pelagoOnboardingSeenVersion !== PELAGO_ONBOARDING_VERSION
+    onboardingSeenVersion !== PELAGO_ONBOARDING_VERSION
 
   return {
     isOpen: suspendedChild === null && (manual.open || autoOpen),

@@ -5,7 +5,7 @@ import { listSubtreeBotIds, normalizeBotOrg } from '../../../../shared/ztc-bots/
 import { botFirstKickoff } from '../../../../shared/bots/bot-import'
 import { botMadeForWorkspacesKickoff } from '../../../../shared/bots/bot-made-for-workspaces'
 import { runtimeBotChats } from '../../../bots/bot-chat-session'
-import { ownerOnly } from './bots-caller-gates'
+import { assertBotManagementOwner, isPairedBrowserCaller } from './bots-caller-gates'
 import { createBotFromShare } from '../../../bots/sharing/bot-share-create'
 import { botTemplateCreation, createBotFromTemplate } from '../../../bots/bot-template-create'
 import { applyDepartmentMemberAssign } from '../../../bots/pelago-org/pelago-department-mutations'
@@ -37,13 +37,18 @@ export const BOT_CREATE_METHOD = defineMethod({
   ) => {
     const { runtime } = context
     runtime.bots.assertEnabled()
+    if (Boolean(context.plugin) || isPairedBrowserCaller(context)) {
+      throw new InvalidArgumentError(
+        'Browser-paired clients and plugins are not permitted to create bots.'
+      )
+    }
     let departmentId = rawDepartmentId ?? params.org?.departmentId ?? undefined
 
     const hasOwnerOnlyFlow = Boolean(
       fromShare || fromOffer || fromTemplate || handOff || takingOver || params.importFrom
     )
     if (hasOwnerOnlyFlow) {
-      ownerOnly(
+      assertBotManagementOwner(
         context,
         'A bot can’t create a bot from a share, offer, template, hand-off, or import. Propose one with `orca bot create --offer`; your owner creates it from the card.'
       )

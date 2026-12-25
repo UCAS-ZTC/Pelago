@@ -145,13 +145,6 @@ export function PelagoIdeUnifiedComposer({
     else { setupBannerRef.current?.focus() }
   }, [needsModelFabricSetup, setupAttentionCount])
 
-  useLayoutEffect(() => {
-    const el = textareaRef.current
-    if (!el) { return }
-    el.style.height = 'auto'
-    el.style.height = `${Math.min(180, Math.max(54, el.scrollHeight))}px`
-  }, [draft])
-
   const hasSetupAttention = needsModelFabricSetup && (setupAttentionCount > 0 || Boolean(launchError))
   const disabled = !worktreeId || !canSend || starting || !selectedAgent
   const dictation = useNativeChatDictation(
@@ -314,14 +307,30 @@ export function PelagoIdeUnifiedComposer({
             }
           }}
           placeholder={t('pelago.ide.agentTurn1Placeholder', 'Plan, Build, or describe a code change…')}
-          className="scrollbar-sleek min-h-[54px] max-h-[180px] w-full resize-none bg-transparent text-xs leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none"
+          className="scrollbar-sleek min-h-[54px] max-h-[180px] w-full resize-none bg-transparent text-xs leading-relaxed text-foreground placeholder:text-muted-foreground [field-sizing:content] focus:outline-none"
         />
 
         <div className="flex items-end justify-between gap-1.5 pt-0.5">
           <div className="flex min-w-0 flex-wrap items-center gap-1">
             <PelagoIdeAgentModeSelector agentMode={agentMode} onModeChange={onModeChange} side="top" />
             <PelagoIdeExecutionTargetToggle executionTarget={executionTarget} targetBranch={targetBranch} isGitWorkspace={isGitWorkspace} locked={hasStartedSession} disabled={disabled} onChange={onExecutionTargetChange} />
-            <PelagoIdeModelRoutingPicker selectedAgent={selectedAgent} availableAgents={availableAgents} providers={providers} routeGroups={routeGroups} activeModelSelection={activeModelSelection} defaultModelFabric={defaultModelFabric} disabled={!worktreeId || starting} onSelectModel={onModelSelect} onSelectAgent={onAgentChange} onOpenModelFabricSettings={onOpenModelFabricSettings} />
+            <PelagoIdeModelRoutingPicker
+              selectedAgent={selectedAgent}
+              availableAgents={availableAgents}
+              providers={providers}
+              routeGroups={routeGroups}
+              activeModelSelection={activeModelSelection}
+              defaultModelFabric={defaultModelFabric}
+              disabled={!worktreeId || starting}
+              lockCrossEngine={hasStartedSession && isWorking}
+              lockCrossEngineTooltip={t(
+                'pelago.ide.composer.stopBeforeSwitchTooltip',
+                '请先停止当前生成再切换编码引擎'
+              )}
+              onSelectModel={onModelSelect}
+              onSelectAgent={onAgentChange}
+              onOpenModelFabricSettings={onOpenModelFabricSettings}
+            />
             {employeeBindingEnabled && onSelectEmployee ? (
               <PelagoIdeEmployeeSelector employees={employees} selectedBotId={selectedBotId} fallbackSelectedName={fallbackBotName} disabled={!worktreeId || starting} onSelect={onSelectEmployee} />
             ) : null}

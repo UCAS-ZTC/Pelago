@@ -86,8 +86,6 @@ export function PelagoEmployeeOverviewTab({
       return
     }
     setFinopsRefreshSeq((n) => n + 1)
-    const followUp = window.setTimeout(() => setFinopsRefreshSeq((n) => n + 1), 600)
-    return () => window.clearTimeout(followUp)
   }, [isWorking, turnEndedAt])
 
   useEffect(() => {
@@ -96,7 +94,7 @@ export function PelagoEmployeeOverviewTab({
     }
     return onBotsChanged(() => setFinopsRefreshSeq((n) => n + 1), bot.hostId, {
       botId: bot.id,
-      kinds: ['chats', 'status', 'threads']
+      kinds: ['finops', 'settings', 'chats', 'status', 'threads']
     })
   }, [bot.hostId, bot.id, offline])
 
@@ -110,7 +108,6 @@ export function PelagoEmployeeOverviewTab({
     offline,
     botId: bot.id,
     refreshSeq: finopsRefreshSeq,
-    pollIntervalMs: 15_000,
     windowDays: 7
   })
 
@@ -309,12 +306,17 @@ export function PelagoEmployeeOverviewTab({
             <div className="flex flex-wrap gap-x-2.5 gap-y-1 text-3xs text-muted-foreground tabular-nums">
               {tierShares
                 .filter((s) => s.calls > 0)
-                .map((s) => (
-                  <span key={s.tier}>
-                    {`${tierLabel(s.tier)} `}
-                    <strong className="font-medium text-foreground">{s.label}</strong>
-                  </span>
-                ))}
+                .map((s) => {
+                  const pctValue = s.label.endsWith('%') ? s.label.slice(0, -1) : s.label
+                  return (
+                    <span key={s.tier}>
+                      {t('pelago.finops.tierShareLabel', '{{tier}} share {{pct}}%', {
+                        tier: tierLabel(s.tier),
+                        pct: pctValue
+                      })}
+                    </span>
+                  )
+                })}
             </div>
           </div>
         ) : (

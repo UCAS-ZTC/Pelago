@@ -43,6 +43,9 @@ vi.mock('../pelago-model-routing/pelago-model-usage-recorder', () => ({
 vi.mock('../pelago-model-routing/pelago-model-ledger-store', () => ({
   getHostModelLedgerStore: () => ({
     summarizeUsage: (...args: unknown[]) => mocks.summarizeUsage(...args)
+  }),
+  getHostModelLedgerRemote: () => ({
+    summarizeUsage: async (...args: unknown[]) => mocks.summarizeUsage(...args)
   })
 }))
 vi.mock('../../pelago-direct/pelago-direct-vault-secrets', () => ({

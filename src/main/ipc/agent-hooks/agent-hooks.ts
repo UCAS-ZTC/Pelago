@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import type {
   AgentStatusIpcPayload,
   MigrationUnsupportedPtyEntry
@@ -41,7 +42,8 @@ export function registerAgentHookHandlers(
         runtime?.getAgentStatusTerminalHandleForPaneKey(paneKey)
     })
   })
-  ipcMain.handle('agentStatus:getSnapshot', (): AgentStatusIpcPayload[] => {
+  const trustedIpc = createTrustedIpcRegistrar(ipcMain)
+  trustedIpc.handle('agentStatus:getSnapshot', 'main-only', (): AgentStatusIpcPayload[] => {
     // Pull after workspace hydration to replay enriched statuses without losing startup rows.
     return (
       agentHookServer
@@ -51,28 +53,37 @@ export function registerAgentHookHandlers(
         .map((entry) => enrichAgentStatusIpcPayload(entry, runtime))
     )
   })
-  ipcMain.handle('agentStatus:inferInterrupt', (_event, request: unknown): boolean => {
+  trustedIpc.handle('agentStatus:inferInterrupt', 'main-only', (_event, request: unknown): boolean => {
     if (typeof request !== 'object' || request === null) {
       return false
     }
     return agentHookServer.inferInterrupt(request as AgentInterruptInferenceRequest)
   })
-  ipcMain.handle('agentStatus:inferQuestionAnswered', (_event, request: unknown): boolean => {
-    if (typeof request !== 'object' || request === null) {
-      return false
+  trustedIpc.handle(
+    'agentStatus:inferQuestionAnswered',
+    'main-only',
+    (_event, request: unknown): boolean => {
+      if (typeof request !== 'object' || request === null) {
+        return false
+      }
+      return agentHookServer.inferQuestionAnswered(request as AgentQuestionAnsweredInferenceRequest)
     }
-    return agentHookServer.inferQuestionAnswered(request as AgentQuestionAnsweredInferenceRequest)
-  })
-  ipcMain.handle('agentStatus:hasVerifiableAgentProcess', (_event, paneKey: unknown): boolean =>
-    typeof paneKey === 'string' ? agentHookServer.hasVerifiableAgentProcess(paneKey) : false
+  )
+  trustedIpc.handle(
+    'agentStatus:hasVerifiableAgentProcess',
+    'main-only',
+    (_event, paneKey: unknown): boolean =>
+      typeof paneKey === 'string' ? agentHookServer.hasVerifiableAgentProcess(paneKey) : false
   )
   // Each window asks once it mounts: a push sent before then, or to another window, never reached it.
-  ipcMain.handle(
+  trustedIpc.handle(
     'agentStatus:hasRestartOffers',
+    'main-only',
     (): boolean => (runtime?.terminalWorkerRestartOffers?.list().length ?? 0) > 0
   )
-  ipcMain.handle(
+  trustedIpc.handle(
     'agentStatus:getMigrationUnsupportedSnapshot',
+    'main-only',
     (): MigrationUnsupportedPtyEntry[] => getMigrationUnsupportedPtySnapshot()
   )
 }

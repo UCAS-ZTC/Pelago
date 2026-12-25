@@ -14,12 +14,17 @@ import {
   resolveCallerBotFromRpc
 } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import { defineMethod, InvalidArgumentError } from '../core'
+import { assertNonBrowserNonPluginCaller } from './bots-caller-gates'
 
 function requireOwnerOrResolvedBot(
   context: Parameters<Parameters<typeof defineMethod>[0]['handler']>[1],
   params: { callerSessionId?: string; botToken?: string },
   operation: string
 ) {
+  assertNonBrowserNonPluginCaller(
+    context,
+    `${operation} requires the owner desktop/CLI or a verified local bot session.`
+  )
   const resolved = resolveCallerBotFromRpc(context, params)
   if (
     resolved.isAgent &&
@@ -148,6 +153,10 @@ export const PELAGO_DELEGATION_METHODS = [
     permission: 'workspace',
     params: PelagoDelegationEscalateParams,
     handler: async (params, context) => {
+      assertNonBrowserNonPluginCaller(
+        context,
+        'Escalation must be called from an active bot session (caller bot not resolved).'
+      )
       const { callerBot, verifiedSessionId } = resolveCallerBotFromRpc(context, params)
       if (!callerBot) {
         throw new InvalidArgumentError(

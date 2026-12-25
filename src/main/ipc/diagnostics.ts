@@ -2,6 +2,7 @@
 
 import { app, dialog, ipcMain, shell } from 'electron'
 import type { IpcHandleRegistrar } from './lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from './renderer-requests/main-renderer-sender-trust'
 import { existsSync, mkdirSync, unlinkSync, writeFileSync } from 'node:fs'
 import { arch as osArch, platform as osPlatform, release as osRelease, tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -203,13 +204,12 @@ async function confirmBundleUpload(bundle: CollectedBundle): Promise<boolean> {
 }
 
 export function registerDiagnosticsHandlers(ipc: IpcHandleRegistrar = ipcMain): void {
-  ipc.handle('diagnostics:getStatus', (): DiagnosticsStatus => {
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle('diagnostics:getStatus', 'main-only', (): DiagnosticsStatus => {
     return getDiagnosticsStatus()
   })
 
-  ipc.handle(
-    'diagnostics:collectBundle',
-    async (_event, lookbackMinutesIn: unknown): Promise<DiagnosticsBundlePreview> => {
+  trustedIpc.handle('diagnostics:collectBundle', 'main-only', async (_event, lookbackMinutesIn: unknown): Promise<DiagnosticsBundlePreview> => {
       // Enforce consent in main; hiding renderer controls is insufficient.
       const status = getDiagnosticsStatus()
       if (!status.bundleEnabled) {
@@ -233,9 +233,7 @@ export function registerDiagnosticsHandlers(ipc: IpcHandleRegistrar = ipcMain): 
     }
   )
 
-  ipc.handle(
-    'diagnostics:uploadBundle',
-    async (_event, bundleSubmissionId: unknown): Promise<UploadBundleIpcResult> => {
+  trustedIpc.handle('diagnostics:uploadBundle', 'main-only', async (_event, bundleSubmissionId: unknown): Promise<UploadBundleIpcResult> => {
       // Accept only main-retained payload IDs, never renderer-supplied bytes.
       const pendingForConfirmation = getPendingBundleForUpload(bundleSubmissionId)
       // Recheck consent in case it changed after collection.
@@ -268,7 +266,7 @@ export function registerDiagnosticsHandlers(ipc: IpcHandleRegistrar = ipcMain): 
     }
   )
 
-  ipc.handle('diagnostics:openBundlePreview', async (_event, bundleSubmissionId: unknown) => {
+  trustedIpc.handle('diagnostics:openBundlePreview', 'main-only', async (_event, bundleSubmissionId: unknown) => {
     const previewFilePath = getPendingPreviewFilePath(bundleSubmissionId)
     const errorMessage = await shell.openPath(previewFilePath)
     if (errorMessage) {
@@ -280,11 +278,11 @@ export function registerDiagnosticsHandlers(ipc: IpcHandleRegistrar = ipcMain): 
     }
   })
 
-  ipc.handle('diagnostics:discardBundlePreview', (_event, bundleSubmissionId: unknown) => {
+  trustedIpc.handle('diagnostics:discardBundlePreview', 'main-only', (_event, bundleSubmissionId: unknown) => {
     discardPendingBundle(bundleSubmissionId)
   })
 
-  ipc.handle('diagnostics:deleteBundle', async (_event, ticketId: unknown): Promise<void> => {
+  trustedIpc.handle('diagnostics:deleteBundle', 'main-only', async (_event, ticketId: unknown): Promise<void> => {
     if (!isTicketId(ticketId)) {
       throw new Error('ticketId has invalid format')
     }

@@ -85,7 +85,14 @@ export function DefaultWindowsProjectRuntimeSetting({
                     'auto.components.settings.DefaultWindowsProjectRuntimeSetting.wsl',
                     'WSL'
                   ),
-                  disabled: wslCapabilitiesLoading || !wslAvailable || !nextWslDistro
+                  disabled: wslCapabilitiesLoading || !wslAvailable || !nextWslDistro,
+                  disabledTooltip:
+                    !wslCapabilitiesLoading && (!wslAvailable || !nextWslDistro)
+                      ? t(
+                          'pelago.settings.wsl.unavailableTooltip',
+                          'No available WSL distribution was detected on this host.'
+                        )
+                      : undefined
                 }
               ]}
             />

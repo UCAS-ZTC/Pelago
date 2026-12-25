@@ -30,7 +30,10 @@ import { resolveBotForZtcEventSession } from '../../../bots/ztc-events/ztc-event
 import { isAgentRpcCaller } from '../callers/rpc-caller-identity'
 import { getContextBotCliAuth } from '../server/bot-cli-auth-tokens'
 import { namedOrCallerBot } from './bots-caller-bot'
-import { ownerOnly } from './bots-caller-gates'
+import {
+  assertHostDesktopOwner,
+  assertNonBrowserNonPluginCaller
+} from './bots-caller-gates'
 import { readBotChats } from './bots-chats'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
 
@@ -62,6 +65,10 @@ function authorizeBotMemoryMutation(
   bot: ReturnType<typeof namedOrCallerBot>['bot']
   by: { kind: 'owner' } | { kind: 'bot'; sessionId: string }
 } {
+  assertNonBrowserNonPluginCaller(
+    context,
+    'Only the owner or the bot itself can modify bot memory.'
+  )
   const botCliAuth = getContextBotCliAuth(context)
   const effectiveCallerSessionId =
     params.callerSessionId?.trim() ||
@@ -197,7 +204,7 @@ export const BOT_MEMORY_METHODS = [
     permission: 'workspace',
     params: ZtcSharedSkillsExportParams,
     handler: async (_params, context) => {
-      ownerOnly(context, 'Only the owner can export shared skills.')
+      assertHostDesktopOwner(context, 'Only the host desktop owner can export shared skills.')
       return exportZtcSharedSkillFiles()
     }
   }),
@@ -206,7 +213,7 @@ export const BOT_MEMORY_METHODS = [
     permission: 'workspace',
     params: ZtcSharedSkillsImportParams,
     handler: async (params, context) => {
-      ownerOnly(context, 'Only the owner can import shared skills.')
+      assertHostDesktopOwner(context, 'Only the host desktop owner can import shared skills.')
       return importAndSyncZtcSharedSkillFiles(params.mode, params.files, context.runtime.bots.list())
     }
   })

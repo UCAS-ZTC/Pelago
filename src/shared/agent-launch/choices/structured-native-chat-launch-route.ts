@@ -3,6 +3,7 @@
 import { isAgentSessionHandleProvider } from '../../agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import { parseExecutionHostId } from '../../execution-host/execution-host'
 import type { ProjectExecutionRuntimeResolution } from '../../execution-host/project-execution-runtime'
+import { supportsPelagoDirectHost } from '../pelago-direct-host-support'
 import {
   STRUCTURED_AGENT_SESSION_CLIENT_LAUNCH_MODE_CAPABILITY,
   STRUCTURED_AGENT_SESSION_RUNTIME_CAPABILITY
@@ -76,7 +77,35 @@ function clientChoosesStructuredLaunches(capabilities: readonly string[] | undef
 export function resolveStructuredNativeChatSupport(
   input: StructuredNativeChatSupportInput
 ): StructuredNativeChatSupport {
-  // Paired runtimes execute structured sessions themselves; relay SSH hosts cannot.
+  if (input.agent === 'pelago-direct') {
+    if (input.reusesTerminal === true) {
+      return { supported: false, blocker: 'reused-terminal' }
+    }
+    if (input.startsOutsideWorkspaceRoot === true) {
+      return { supported: false, blocker: 'custom-start-directory' }
+    }
+    if (input.projectRuntime?.status === 'repair-required') {
+      return { supported: false, blocker: 'project-runtime' }
+    }
+    if (
+      !supportsPelagoDirectHost(input.executionHostId, {
+        projectExecutionKind: input.projectExecutionKind,
+        projectRuntime: input.projectRuntime
+      })
+    ) {
+      return { supported: false, blocker: 'remote-execution-host' }
+    }
+    const directHost = parseExecutionHostId(input.executionHostId)
+    // Plain SSH and local WSL workspaces run Pelago Direct via local host bridge; paired runtimes check capabilities below.
+    if (
+      input.projectExecutionKind === 'ssh' ||
+      directHost?.kind === 'ssh' ||
+      input.projectRuntime?.runtime.kind === 'wsl'
+    ) {
+      return { supported: true }
+    }
+  }
+  // Paired runtimes execute structured sessions themselves; relay SSH hosts cannot for external CLIs.
   const host = parseExecutionHostId(input.executionHostId)
   if (
     input.projectExecutionKind === 'ssh' ||
@@ -87,7 +116,8 @@ export function resolveStructuredNativeChatSupport(
   if (input.reusesTerminal === true) {
     return { supported: false, blocker: 'reused-terminal' }
   }
-  const builtInAgent = isAgentSessionHandleProvider(input.agent)
+  const builtInAgent =
+    input.agent === 'pelago-direct' || isAgentSessionHandleProvider(input.agent)
   if (!builtInAgent && !input.hostStructuredAgents?.includes(input.agent)) {
     return { supported: false, blocker: 'agent-without-structured-session' }
   }

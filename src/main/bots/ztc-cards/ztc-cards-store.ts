@@ -1,12 +1,10 @@
 // SQLite store for Hark-style live bot dashboard cards. Runs inside the bots DB worker.
-import { mkdirSync } from 'node:fs'
-import { dirname } from 'node:path'
 import {
   ZTC_CARD_SHARED_OWNER_ID,
   type ZtcCardRecord
 } from '../../../shared/ztc-cards/ztc-card-types'
-import { hardenSqliteDatabaseFiles } from '../../sqlite/harden-database-files'
-import SyncDatabase from '../../sqlite/sync-database'
+import { hasTableColumn, openWalDatabase } from '../../sqlite/open-wal-database'
+import type SyncDatabase from '../../sqlite/sync-database'
 import {
   ZTC_CARDS_SCHEMA,
   applyCardPointPatch,
@@ -30,18 +28,17 @@ export class ZtcCardsStore {
   private constructor(private readonly db: SyncDatabase) {}
 
   static open(path: string): ZtcCardsStore {
-    if (path !== ':memory:') {
-      mkdirSync(dirname(path), { recursive: true })
-    }
-    const db = new SyncDatabase(path)
-    db.pragma('journal_mode = WAL')
-    db.pragma('busy_timeout = 5000')
-    db.exec(ZTC_CARDS_SCHEMA)
-    const columns = db.prepare('PRAGMA table_info(bot_cards)').all()
-    if (!columns.some((col) => col.name === 'evidence_json')) {
-      db.exec('ALTER TABLE bot_cards ADD COLUMN evidence_json TEXT')
-    }
-    hardenSqliteDatabaseFiles(path)
+    const db = openWalDatabase({
+      path,
+      busyTimeoutMs: 5_000,
+      schemaVersion: 1,
+      migrate: (conn) => {
+        conn.exec(ZTC_CARDS_SCHEMA)
+        if (!hasTableColumn(conn, 'bot_cards', 'evidence_json')) {
+          conn.exec('ALTER TABLE bot_cards ADD COLUMN evidence_json TEXT')
+        }
+      }
+    })
     return new ZtcCardsStore(db)
   }
 

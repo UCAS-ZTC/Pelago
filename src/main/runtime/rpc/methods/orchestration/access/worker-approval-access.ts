@@ -2,15 +2,28 @@ import type { z } from 'zod'
 import type { ApprovalAnswerParams } from '../../../../../../shared/rpc-contract/orchestration/orchestration-approval-answer-params'
 import { OrchestrationError } from '../../../../orchestration/orchestration-error'
 import { isAgentRpcCaller } from '../../../callers/rpc-caller-identity'
+import { getContextBotCliAuth } from '../../../server/bot-cli-auth-tokens'
+import { isPairedBrowserCaller } from '../../bots-caller-gates'
 import { ORCHESTRATION_PERSON_APPROVALS_CLIENT_CAPABILITY } from '../../../../../../shared/orchestration/orchestration-runtime-capabilities'
 import type { OrchestrationAccessRuleInput } from './orchestration-method-access'
 import type { RpcContext } from '../../../core'
 
 /** A person, proven by the transport: the desktop app's own IPC, a phone's pairing, or a paired
- *  window that says so; never the orca CLI, an agent session, or a paired Orca's forwarded call. */
+ *  window that says so; never the orca CLI, a browser-paired client, a plugin, an agent session, or a paired Orca's forwarded call. */
 export function isPersonCaller(
-  ctx: Pick<RpcContext, 'caller' | 'orchestrationCaller' | 'clientKind' | 'clientCapabilities'>
+  ctx: Pick<
+    RpcContext,
+    'caller' | 'orchestrationCaller' | 'clientKind' | 'clientCapabilities'
+  > &
+    Partial<Pick<RpcContext, 'plugin' | 'pairedDeviceId' | 'callerScope'>>
 ): boolean {
+  if (
+    Boolean(ctx.plugin) ||
+    isPairedBrowserCaller(ctx) ||
+    getContextBotCliAuth(ctx) !== null
+  ) {
+    return false
+  }
   return (
     ctx.caller?.kind === 'desktop' ||
     (ctx.caller?.kind === 'paired-device' &&

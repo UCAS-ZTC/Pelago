@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
 import type { TaskSourceContext } from '../../../shared/work-items/task-source-context'
 import type { Store } from '../../persistence/loading-store/store'
@@ -27,8 +28,10 @@ export function registerGitLabMergeRequestQueryHandlers(
   store: Store,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
-  ipc.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
     'gitlab:mrForBranch',
+    'main-only',
     async (
       _event,
       args: GitLabRepoSelectorArgs & { branch: string; linkedMRIid?: number | null }
@@ -44,7 +47,7 @@ export function registerGitLabMergeRequestQueryHandlers(
     }
   )
 
-  ipc.handle('gitlab:mr', async (_event, args: GitLabRepoSelectorArgs & { iid: number }) => {
+  trustedIpc.handle('gitlab:mr', 'main-only', async (_event, args: GitLabRepoSelectorArgs & { iid: number }) => {
     const repo = assertRegisteredRepo(args, store)
     return getMergeRequest(
       repo.path,
@@ -54,8 +57,9 @@ export function registerGitLabMergeRequestQueryHandlers(
     )
   })
 
-  ipc.handle(
+  trustedIpc.handle(
     'gitlab:listMRs',
+    'main-only',
     async (
       _event,
       args: {

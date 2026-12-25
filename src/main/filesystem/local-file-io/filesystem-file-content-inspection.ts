@@ -12,9 +12,10 @@ import {
   readLocalFilePrefix
 } from './local-regular-file-read'
 import {
-  decodeLocalTextBuffer,
+  decodeLocalTextBufferWithMeta,
   hasUtf16Bom,
-  tryDecodeUtf16WithBom
+  tryDecodeUtf16WithBomMeta,
+  type TextFileEncoding
 } from './local-text-buffer-decoding'
 
 // Monaco degrades features on large files; a 5MB cap would reject ordinary logs and JSON.
@@ -30,12 +31,13 @@ export type LocalFileContent = {
   isImage?: boolean
   mimeType?: string
   fileIdentity?: string
+  encoding?: TextFileEncoding
 }
 
 /** One open, one handle: the size check, binary probe and read all see the same regular file. */
 export async function readLocalFileContent(
   filePath: string,
-  options: { imageBySignature?: boolean } = {}
+  options: { imageBySignature?: boolean; encoding?: string } = {}
 ): Promise<LocalFileContent> {
   const { handle, stats } = await openLocalRegularFile(filePath)
   try {
@@ -60,21 +62,26 @@ export async function readLocalFileContent(
       }
     }
     // Probe large unknown binaries before allocating their whole body (UTF-16 BOM text contains NUL bytes).
-    if (stats.size > BINARY_PROBE_BYTES) {
+    if (!options.encoding && stats.size > BINARY_PROBE_BYTES) {
       const prefix = await readLocalFilePrefix(handle, BINARY_PROBE_BYTES)
       if (!hasUtf16Bom(prefix) && isBinaryBuffer(prefix)) {
         return { content: '', isBinary: true }
       }
     }
     const buffer = await readLocalFileBounded(handle, sizeLimit, stats.size)
-    const utf16Content = tryDecodeUtf16WithBom(buffer)
-    if (utf16Content !== null) {
-      return { content: utf16Content, isBinary: false }
+    if (options.encoding) {
+      const forced = await decodeLocalTextBufferWithMeta(buffer, options.encoding)
+      return { content: forced.content, isBinary: false, encoding: forced.encoding }
+    }
+    const utf16 = tryDecodeUtf16WithBomMeta(buffer)
+    if (utf16 !== null) {
+      return { content: utf16.content, isBinary: false, encoding: utf16.encoding }
     }
     if (isBinaryBuffer(buffer)) {
       return { content: '', isBinary: true }
     }
-    return { content: await decodeLocalTextBuffer(buffer), isBinary: false }
+    const decoded = await decodeLocalTextBufferWithMeta(buffer)
+    return { content: decoded.content, isBinary: false, encoding: decoded.encoding }
   } finally {
     await handle.close()
   }
@@ -87,20 +94,23 @@ export async function readLocalLogSnapshot(filePath: string): Promise<LocalFileC
       throw fileTooLargeError(stats.size, MAX_TEXT_FILE_SIZE)
     }
     const buffer = await readLocalFileBounded(handle, MAX_TEXT_FILE_SIZE, stats.size)
-    const utf16Content = tryDecodeUtf16WithBom(buffer)
-    if (utf16Content !== null) {
+    const utf16 = tryDecodeUtf16WithBomMeta(buffer)
+    if (utf16 !== null) {
       return {
-        content: utf16Content,
+        content: utf16.content,
         isBinary: false,
+        encoding: utf16.encoding,
         fileIdentity: localLogFileIdentity(stats)
       }
     }
     if (isBinaryBuffer(buffer)) {
       return { content: '', isBinary: true }
     }
+    const decoded = await decodeLocalTextBufferWithMeta(buffer)
     return {
-      content: await decodeLocalTextBuffer(buffer),
+      content: decoded.content,
       isBinary: false,
+      encoding: decoded.encoding,
       fileIdentity: localLogFileIdentity(stats)
     }
   } finally {

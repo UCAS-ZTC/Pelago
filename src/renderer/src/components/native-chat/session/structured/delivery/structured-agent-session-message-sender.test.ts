@@ -206,6 +206,27 @@ describe('structured agent session message sender', () => {
     await vi.advanceTimersByTimeAsync(STRUCTURED_AGENT_SESSION_SEND_BUDGET_MS * 2)
     expect(sendCalls()).toBe(1)
   })
+
+  it('[R2-12] surfaces localized upstream_html_response diagnostic cleanly on fresh session send failure', async () => {
+    mocks.call.mockRejectedValueOnce(
+      new RuntimeRpcCallError({
+        id: 'agentSession.send',
+        ok: false,
+        error: {
+          code: 'upstream_html_response',
+          message: 'upstream_html_response: Upstream returned an HTML page instead of API JSON.'
+        },
+        _meta: { runtimeId: 'runtime-1' }
+      })
+    )
+    const a = send('hello fresh session')
+    expect(await a.outcome).toBe('returned')
+    expect(mocks.handBack).toHaveBeenCalledOnce()
+    const notice = getStructuredAgentSessionSendNotice(SESSION)
+    expect(notice).not.toBeNull()
+    expect(notice).not.toContain('upstream_html_response:')
+    expect(notice).toMatch(/HTML page instead of API JSON/i)
+  })
 })
 
 // Unknown sends must release the chat at their deadline rather than waiting indefinitely for a decision.

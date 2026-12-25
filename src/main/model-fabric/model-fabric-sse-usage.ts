@@ -1,7 +1,13 @@
 // Idle-byte stall watchdog, SSE event iterator, and pass-through usage sniffing for all 4 dialects.
 import type { ModelFabricProtocol } from '../../shared/model-fabric/model-fabric-identifiers'
 import type { ModelFabricCacheSignal } from './model-fabric-cache-signal'
-import { emptyIrUsage, hasAnyIrUsage, type ModelFabricIrUsage } from './model-fabric-ir-types'
+import {
+  emptyIrUsage,
+  hasAnyIrUsage,
+  type ModelFabricIrStopReason,
+  type ModelFabricIrUsage
+} from './model-fabric-ir-types'
+import type { ModelFabricStreamEvent } from './model-fabric-stream-ir-types'
 import { sniffSseDataUsage } from './model-fabric-usage-sniffer'
 
 export { extractJsonBodyUsage, extractJsonCacheSignal } from './model-fabric-usage-sniffer'
@@ -9,12 +15,76 @@ export { extractJsonBodyUsage, extractJsonCacheSignal } from './model-fabric-usa
 export const DEFAULT_STREAM_STALL_MS = 120_000
 const MAX_TIMEOUT_MS = 2_147_483_647
 const DEFAULT_MAX_EVENT_BYTES = 8 * 1024 * 1024
+export const MALFORMED_SSE_ERROR_CODE = 'malformed_sse'
+const PEER_RESET_RE =
+  /^(?:aborted|terminated)$|\b(?:econnreset|econnaborted|epipe|etimedout|premature close|socket hang up|other side closed|unexpected eof|connection reset)\b/i
+
+export type StreamEndEventWithDiagnostics = Extract<
+  ModelFabricStreamEvent,
+  { kind: 'stream_end' }
+> & { malformedFrameCount?: number }
+
+export function buildMalformedSseErrorEvent(malformedCount: number): ModelFabricStreamEvent {
+  return {
+    kind: 'stream_error',
+    code: MALFORMED_SSE_ERROR_CODE,
+    message: `${MALFORMED_SSE_ERROR_CODE}: Upstream returned ${malformedCount} malformed SSE data frame(s) that could not be parsed.`
+  }
+}
+
+export function buildStreamEndEvent(
+  stopReason: ModelFabricIrStopReason,
+  usage: ModelFabricIrUsage,
+  malformedFrameCount = 0
+): ModelFabricStreamEvent {
+  const ev: StreamEndEventWithDiagnostics = {
+    kind: 'stream_end',
+    stopReason,
+    usage,
+    ...(malformedFrameCount > 0 ? { malformedFrameCount } : {})
+  }
+  return ev
+}
+
+export function readMalformedFrameCount(ev: ModelFabricStreamEvent): number {
+  if (ev.kind !== 'stream_end') {
+    return 0
+  }
+  const count = (ev as StreamEndEventWithDiagnostics).malformedFrameCount
+  return typeof count === 'number' && count > 0 ? count : 0
+}
 
 export class StreamStalledError extends Error {
   constructor(readonly stallMs: number) {
     super(`Upstream stream stalled with no new bytes for ${stallMs}ms.`)
     this.name = 'StreamStalledError'
   }
+}
+
+export class UpstreamStreamResetError extends Error {
+  readonly code = 'upstream_stream_reset'
+  constructor(detail?: string) {
+    super(
+      detail
+        ? `upstream_stream_reset: Upstream connection closed unexpectedly mid-stream (${detail}). Please retry.`
+        : 'upstream_stream_reset: Upstream connection closed unexpectedly mid-stream. Please retry.'
+    )
+    this.name = 'UpstreamStreamResetError'
+  }
+}
+
+function classifyPeerStreamReset(err: unknown): UpstreamStreamResetError | null {
+  let cur: unknown = err
+  for (let depth = 0; depth < 4 && cur !== null && cur !== undefined; depth += 1) {
+    const rec = typeof cur === 'object' ? (cur as { message?: unknown; code?: unknown; name?: unknown; cause?: unknown }) : null
+    const msg = typeof rec?.message === 'string' ? rec.message.trim() : typeof cur === 'string' ? cur.trim() : ''
+    const code = typeof rec?.code === 'string' ? rec.code.trim() : ''
+    if (PEER_RESET_RE.test(msg) || (code && PEER_RESET_RE.test(code)) || rec?.name === 'AbortError') {
+      return new UpstreamStreamResetError(code || msg || 'socket reset')
+    }
+    cur = rec?.cause
+  }
+  return null
 }
 
 export type SseEvent = { event: string; data: string }
@@ -74,7 +144,12 @@ export async function* readChunksWithStallWatch(
               }
             },
             (err: unknown) => {
-              fail(err instanceof Error ? err : new Error(String(err)))
+              if (options.signal?.aborted) {
+                fail(abortErrorOf(options.signal))
+                return
+              }
+              const resetErr = classifyPeerStreamReset(err)
+              fail(resetErr ?? (err instanceof Error ? err : new Error(String(err))))
             }
           )
         }

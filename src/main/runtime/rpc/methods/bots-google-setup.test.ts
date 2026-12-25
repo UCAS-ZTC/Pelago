@@ -106,8 +106,9 @@ if (
   throw new Error('bots.googleSetup.read, write or start moved')
 }
 
-// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the write handler reads only bots and lookAround here.
+// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the write handler reads only caller, bots and lookAround here.
 const context = {
+  caller: { kind: 'desktop' },
   runtime: {
     bots: { assertEnabled: () => {}, enabled: () => true, list: () => [BOT] },
     lookAround: { botOfLook: () => null }

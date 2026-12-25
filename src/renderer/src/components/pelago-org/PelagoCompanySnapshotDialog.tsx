@@ -1,6 +1,9 @@
 // Owner-only Export / Import dialog for redacted `.pelago.json` company snapshots with secret blocking & dry-run diff.
-import { Download, FileJson, Loader2, Upload } from 'lucide-react'
+import { useId } from 'react'
+import { AlertTriangle, Download, FileJson, Loader2, Upload } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Label } from '@/components/ui/label'
 import {
   Dialog,
   DialogContent,
@@ -29,12 +32,26 @@ export function PelagoCompanySnapshotDialog({
   onImported?: () => Promise<void> | void
 }): React.JSX.Element {
   const t = useTranslate()
+  const originResetCheckboxId = useId()
   const { bindFileInput, ...ctrl } = usePelagoCompanySnapshotDialog({
     open,
     target,
     onOpenChange,
     onImported
   })
+  const originResetProviderList = (() => {
+    const diff = ctrl.pendingImport?.diff
+    if (!diff || ctrl.importMode !== 'replace' || diff.modelFabricOriginResetProviderIds.length === 0) {
+      return ''
+    }
+    const details = diff.modelFabricOriginResetProviders
+    if (details && details.length > 0) {
+      return details
+        .map((entry) => (entry.label && entry.label !== entry.id ? `${entry.label} (${entry.id})` : entry.id))
+        .join(', ')
+    }
+    return diff.modelFabricOriginResetProviderIds.join(', ')
+  })()
 
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : ctrl.closeDialog())}>
@@ -43,7 +60,10 @@ export function PelagoCompanySnapshotDialog({
         scrollable
         busy={ctrl.busy}
         surface={
-          ctrl.includeShellRules || ctrl.includePrivateNetwork || ctrl.includeAutonomousPolicy
+          ctrl.includeShellRules ||
+          ctrl.includePrivateNetwork ||
+          ctrl.includeAutonomousPolicy ||
+          ctrl.resetOriginBoundKeys
             ? 'security'
             : undefined
         }
@@ -168,6 +188,46 @@ export function PelagoCompanySnapshotDialog({
                 }
               }}
             />
+          ) : null}
+
+          {ctrl.pendingImport && originResetProviderList ? (
+            <div className="space-y-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3">
+              <div role="alert" className="flex items-start gap-2 text-2xs text-destructive">
+                <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+                <div className="space-y-0.5">
+                  <div className="font-semibold">
+                    {t(
+                      'pelago.org.snapshot.originResetWarningTitle',
+                      'Origin-bound API keys detected'
+                    )}
+                  </div>
+                  <p className="text-3xs text-foreground">
+                    {t(
+                      'pelago.org.snapshot.originResetWarningDesc',
+                      'The following providers changed endpoint origin or protocol compared to your live setup: {{providers}}.',
+                      { providers: originResetProviderList }
+                    )}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-start gap-2">
+                <Checkbox
+                  id={originResetCheckboxId}
+                  className="mt-0.5"
+                  checked={ctrl.resetOriginBoundKeys}
+                  disabled={ctrl.busy}
+                  onCheckedChange={(checked) => ctrl.setResetOriginBoundKeys(checked === true)}
+                />
+                <Label htmlFor={originResetCheckboxId} variant="control">
+                  <span className="text-2xs">
+                    {t(
+                      'pelago.org.snapshot.originResetConsentLabel',
+                      'Clear saved API keys for these providers and overwrite their endpoints (unchecked skips overwriting them)'
+                    )}
+                  </span>
+                </Label>
+              </div>
+            </div>
           ) : null}
         </div>
 

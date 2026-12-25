@@ -1,26 +1,18 @@
 // Strict per-tool allowlist for non-destructive local verification & local-branch git commands inside isolated workers.
+import { tokenizeStrictSingleCommand } from './pelago-direct-command-tokenizer'
 import type { GovernedParsedToken } from './pelago-direct-worker-command'
 import { matchSafeGitAddArgs, matchSafeGitCommitArgs } from './pelago-direct-git-commit-command'
+export { isSensitiveWorkerBuildScriptPath } from './pelago-direct-worker-build-paths'
 
-const SAFE_NPM_SCRIPTS = new Set([
-  'test',
-  'lint',
-  'typecheck',
-  'type-check',
-  'check',
-  'build',
-  'verify'
-])
+/** Returns true when a validated worker check command executes repository/project code (vs pure read/local git). */
+export function isIsolatedWorkerTestExecutionCommand(rawCommand: string): boolean {
+  const tokens = tokenizeStrictSingleCommand(rawCommand.trim())
+  return Boolean(tokens && tokens.length > 0 && tokens[0]!.text !== 'git' && matchIsolatedWorkerCheckTokens(tokens))
+}
+
+const SAFE_NPM_SCRIPTS = new Set(['test', 'lint', 'typecheck', 'type-check', 'check', 'build', 'verify'])
 const SAFE_GIT_STATUS_FLAGS = new Set(['--short', '-s', '--porcelain', '--branch', '-b'])
-const SAFE_GIT_DIFF_FLAGS = new Set([
-  '--stat',
-  '--numstat',
-  '--name-only',
-  '--name-status',
-  '--cached',
-  '--staged',
-  '--'
-])
+const SAFE_GIT_DIFF_FLAGS = new Set(['--stat', '--numstat', '--name-only', '--name-status', '--cached', '--staged', '--'])
 const SAFE_GIT_LOG_FLAGS = new Set(['--oneline', '--stat', '--name-only'])
 const SAFE_PYTEST_BOOL_FLAGS = new Set(['-q', '-v', '-vv', '-x', '--tb=short', '--tb=line'])
 const FORBIDDEN_TRAVERSAL_RE = /(?:^|\/|\\)\.\.(?:$|\/|\\)/
@@ -203,13 +195,7 @@ export function matchIsolatedWorkerCheckTokens(tokens: readonly GovernedParsedTo
         )
     )
   }
-  if (
-    bin.text === 'mvn' ||
-    bin.text === 'gradle' ||
-    bin.text === 'gradlew' ||
-    bin.text === './gradlew' ||
-    bin.text === 'gradlew.bat'
-  ) {
+  if (bin.text === 'mvn' || bin.text === 'gradle') {
     return rest.length === 1 && !rest[0]!.wasQuoted && rest[0]!.text === 'test'
   }
   if (bin.text === 'make') {

@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import type { BrowserExtensionWebStoreInstallResult } from '../../../shared/browser/extensions/browser-extension-webstore'
@@ -20,8 +21,10 @@ export function registerBrowserExtensionWebStoreHandlers(ipc: IpcHandleRegistrar
     ipcMain.removeHandler('browserExtensions:installFromWebStore')
     ipcMain.removeHandler('browserExtensions:respondInstallPrompt')
   }
-  ipc.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
     'browserExtensions:installFromWebStore',
+    'main-only',
     (event, args: unknown): Promise<BrowserExtensionWebStoreInstallResult> => {
       const parsed = installArgs.safeParse(args)
       if (!isTrustedBrowserRenderer(event.sender) || !parsed.success) {
@@ -34,7 +37,7 @@ export function registerBrowserExtensionWebStoreHandlers(ipc: IpcHandleRegistrar
       )
     }
   )
-  ipc.handle('browserExtensions:respondInstallPrompt', (event, args: unknown): boolean => {
+  trustedIpc.handle('browserExtensions:respondInstallPrompt', 'main-only', (event, args: unknown): boolean => {
     const parsed = promptResponse.safeParse(args)
     if (!isTrustedBrowserRenderer(event.sender) || !parsed.success) {
       return false

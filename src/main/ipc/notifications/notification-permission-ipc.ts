@@ -1,4 +1,5 @@
 import { Notification, ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import type { Store } from '../../persistence/loading-store/store'
 import type {
   NotificationDeliveryProbeResult,
@@ -21,20 +22,26 @@ export function registerNotificationPermissionHandlers(
   ipc: NotificationPermissionIpc = ipcMain
 ): void {
   resetNotificationPermissionEvidence()
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
 
-  ipc.handle('notifications:openSystemSettings', (): void => {
+  trustedIpc.handle('notifications:openSystemSettings', 'main-only', (): void => {
     openNotificationSystemSettings()
   })
 
   // Keep the legacy status surface observational; native authorization is read by onboarding below.
-  ipc.handle('notifications:getPermissionStatus', (): NotificationPermissionStatusResult => ({
-    supported: Notification.isSupported(),
-    platform: process.platform,
-    requested: store.getUI().notificationPermissionRequested === true
-  }))
+  trustedIpc.handle(
+    'notifications:getPermissionStatus',
+    'main-only',
+    (): NotificationPermissionStatusResult => ({
+      supported: Notification.isSupported(),
+      platform: process.platform,
+      requested: store.getUI().notificationPermissionRequested === true
+    })
+  )
 
-  ipc.handle(
+  trustedIpc.handle(
     'notifications:probeDelivery',
+    'main-only',
     async (_event, args?: { force?: boolean }): Promise<NotificationDeliveryProbeResult> => {
       // First-use permission onboarding is macOS-only.
       if (process.platform !== 'darwin' || !Notification.isSupported()) {

@@ -1,4 +1,5 @@
 import { type BrowserWindow, ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import { randomUUID } from 'node:crypto'
 import { realpath } from 'node:fs/promises'
 import type { Store } from '../../persistence/loading-store/store'
@@ -39,8 +40,10 @@ export function registerNestedRepoImportHandler(
   enqueueMetadata: RepositoryMetadataOwner['enqueueRepositoryMetadata'],
   ipc: Pick<typeof ipcMain, 'handle'> = ipcMain
 ): void {
-  ipc.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
     'projectGroups:importNested',
+    'main-only',
     async (_event, rawArgs: unknown): Promise<ProjectGroupImportResult> => {
       const args = parseProjectGroupIpcArgs(
         ProjectGroupImportNestedArgs,

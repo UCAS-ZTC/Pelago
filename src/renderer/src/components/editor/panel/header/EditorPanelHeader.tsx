@@ -1,4 +1,5 @@
 import { useMemo, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { ArrowDown, ArrowUp, Columns2, Eye, FileText, ListTree, Rows2 } from 'lucide-react'
 import { useAppStore } from '@/store/index'
 import { useVisibleWorktreeDiffComments } from '../../../diff-comments/use-visible-worktree-diff-comments'
@@ -71,6 +72,9 @@ type EditorPanelHeaderProps = {
   createArtifactRequest?: () => Promise<ArtifactWriteRequest>
   /** Reload from Disk; absent where the panel can't reload (e.g. fixtures without a panel). */
   onReloadFromDisk?: (ui?: EditorReloadUi) => void
+  /** When true, suppresses the standalone .editor-header row and portals only right-side actions into the IDE breadcrumb bar. */
+  hostInBreadcrumbs?: boolean
+  hostedPortalContainer?: HTMLElement | null
 }
 
 export function EditorPanelHeader({
@@ -108,8 +112,10 @@ export function EditorPanelHeader({
   onToggleMarkdownFrontmatter,
   onExportMarkdownToPdf,
   createArtifactRequest,
-  onReloadFromDisk
-}: EditorPanelHeaderProps): React.JSX.Element {
+  onReloadFromDisk,
+  hostInBreadcrumbs = false,
+  hostedPortalContainer = null
+}: EditorPanelHeaderProps): React.JSX.Element | null {
   const t = useTranslate()
   const headerRef = useRef<HTMLDivElement>(null)
   const reloadControls = useEditorHeaderReloadControls(activeFile, headerRef, onReloadFromDisk)
@@ -157,15 +163,8 @@ export function EditorPanelHeader({
     />
   )
 
-  return (
-    <div className="editor-header" ref={headerRef}>
-      <EditorPanelHeaderPath
-        activeFile={activeFile}
-        copiedPathVisible={copiedPathVisible}
-        canShowMarkdownPreview={canShowMarkdownPreview}
-        onCopyPath={onCopyPath}
-        onOpenMarkdownPreview={onOpenMarkdownPreview}
-      />
+  const actionControls = (
+    <>
       {isSingleDiff && (
         <SendNotesSlot className="ml-1">
           {/* Mount the menu only for a file with unsent notes; most diff headers have none. */}
@@ -382,6 +381,35 @@ export function EditorPanelHeader({
         onExportMarkdownToPdf={onExportMarkdownToPdf}
       />
       <FloatingSplitTabCloseButton worktreeId={activeFile.worktreeId} tabId={viewStateId} />
+    </>
+  )
+
+  if (hostInBreadcrumbs) {
+    if (!hostedPortalContainer) {
+      return null
+    }
+    return createPortal(
+      <div
+        ref={headerRef}
+        data-pelago-ide-hosted-editor-actions=""
+        className="flex shrink-0 items-center gap-1"
+      >
+        {actionControls}
+      </div>,
+      hostedPortalContainer
+    )
+  }
+
+  return (
+    <div className="editor-header" ref={headerRef}>
+      <EditorPanelHeaderPath
+        activeFile={activeFile}
+        copiedPathVisible={copiedPathVisible}
+        canShowMarkdownPreview={canShowMarkdownPreview}
+        onCopyPath={onCopyPath}
+        onOpenMarkdownPreview={onOpenMarkdownPreview}
+      />
+      {actionControls}
     </div>
   )
 }

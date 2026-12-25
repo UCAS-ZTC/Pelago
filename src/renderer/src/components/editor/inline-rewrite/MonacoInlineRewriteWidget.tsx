@@ -33,8 +33,38 @@ type MonacoInlineRewriteWidgetProps = {
   onCancel: () => void
 }
 
+const PREFERRED_WIDGET_WIDTH_PX = 430
+const MIN_WIDGET_WIDTH_PX = 240
+const WIDGET_RIGHT_MARGIN_PX = 24
+
 function encodeModelKey(providerId: string, modelId: string): string {
   return `${providerId}\u0000${modelId}`
+}
+
+function clampWidgetWidthFromLayout(
+  layout: Pick<editor.EditorLayoutInfo, 'contentWidth' | 'width' | 'contentLeft'> | null | undefined
+): number {
+  const contentWidth =
+    typeof layout?.contentWidth === 'number' && Number.isFinite(layout.contentWidth)
+      ? layout.contentWidth
+      : typeof layout?.width === 'number' && Number.isFinite(layout.width)
+        ? layout.width - (typeof layout?.contentLeft === 'number' ? layout.contentLeft : 0)
+        : PREFERRED_WIDGET_WIDTH_PX
+  if (contentWidth <= 0) {
+    return PREFERRED_WIDGET_WIDTH_PX
+  }
+  const maxForPane = Math.floor(contentWidth - WIDGET_RIGHT_MARGIN_PX)
+  if (maxForPane >= MIN_WIDGET_WIDTH_PX) {
+    return Math.min(PREFERRED_WIDGET_WIDTH_PX, maxForPane)
+  }
+  return Math.max(180, Math.min(PREFERRED_WIDGET_WIDTH_PX, Math.floor(contentWidth - 8)))
+}
+
+function readClampedWidgetWidth(mountedEditor: editor.IStandaloneCodeEditor | null): number {
+  if (!mountedEditor || typeof mountedEditor.getLayoutInfo !== 'function') {
+    return PREFERRED_WIDGET_WIDTH_PX
+  }
+  return clampWidgetWidthFromLayout(mountedEditor.getLayoutInfo())
 }
 
 export function MonacoInlineRewriteWidget({
@@ -59,6 +89,7 @@ export function MonacoInlineRewriteWidget({
   )
   const [instruction, setInstruction] = useState('')
   const [pickedModelKey, setPickedModelKey] = useState<string | null>(null)
+  const [layoutWidgetWidth, setLayoutWidgetWidth] = useState<number | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
   const widgetRef = useRef<editor.IContentWidget | null>(null)
   const positionRef = useRef<editor.IContentWidgetPosition | null>(null)
@@ -119,6 +150,19 @@ export function MonacoInlineRewriteWidget({
     return modelOptions[0] ?? null
   }, [defaultModelFabric, modelOptions, pickedModelKey, providers, routeGroups])
 
+  const effectiveModel = useMemo<ModelFabricSelection | null>(() => {
+    if (activeModel) {
+      return { providerId: activeModel.providerId, modelId: activeModel.modelId }
+    }
+    if (loading && defaultModelFabric?.providerId && defaultModelFabric?.modelId) {
+      return {
+        providerId: defaultModelFabric.providerId,
+        modelId: defaultModelFabric.modelId
+      }
+    }
+    return null
+  }, [activeModel, defaultModelFabric, loading])
+
   useEffect(() => {
     if (!mountedEditor || !visible || !widgetNode) {
       positionRef.current = null
@@ -165,22 +209,58 @@ export function MonacoInlineRewriteWidget({
       ]
     }
     mountedEditor.layoutContentWidget(widgetRef.current)
-  }, [anchorLine, errorMessage, mountedEditor, streaming, visible])
+  }, [anchorLine, errorMessage, layoutWidgetWidth, mountedEditor, streaming, visible])
+
+  useEffect(() => {
+    if (!mountedEditor || !visible) {
+      return
+    }
+    const updateWidth = (
+      layout?: Pick<editor.EditorLayoutInfo, 'contentWidth' | 'width' | 'contentLeft'>
+    ): void => {
+      const next = layout ? clampWidgetWidthFromLayout(layout) : readClampedWidgetWidth(mountedEditor)
+      setLayoutWidgetWidth(next)
+      if (widgetRef.current) {
+        mountedEditor.layoutContentWidget(widgetRef.current)
+      }
+    }
+    const layoutDisposable =
+      typeof mountedEditor.onDidLayoutChange === 'function'
+        ? mountedEditor.onDidLayoutChange((layoutInfo) => updateWidth(layoutInfo))
+        : null
+    let resizeObserver: ResizeObserver | null = null
+    const containerDom =
+      typeof mountedEditor.getContainerDomNode === 'function'
+        ? mountedEditor.getContainerDomNode()
+        : null
+    if (containerDom && typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(() => updateWidth())
+      resizeObserver.observe(containerDom)
+    }
+    return () => {
+      layoutDisposable?.dispose()
+      resizeObserver?.disconnect()
+      setLayoutWidgetWidth(null)
+    }
+  }, [mountedEditor, visible])
 
   if (!visible || !widgetNode) {
     return null
   }
 
+  const clampedWidthPx = layoutWidgetWidth ?? readClampedWidgetWidth(mountedEditor)
+
   const handleSubmit = (): void => {
-    if (streaming || !instruction.trim() || !activeModel) {
+    if (streaming || !instruction.trim() || !effectiveModel) {
       return
     }
-    onSubmit(instruction, { providerId: activeModel.providerId, modelId: activeModel.modelId })
+    onSubmit(instruction, effectiveModel)
   }
 
   return createPortal(
     <div
       data-slot="pelago-inline-rewrite-widget"
+      style={{ width: `${clampedWidthPx}px` }}
       onMouseDown={(event) => event.stopPropagation()}
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
@@ -193,14 +273,14 @@ export function MonacoInlineRewriteWidget({
           }
         }
       }}
-      className="z-40 flex w-[430px] max-w-[calc(100vw-3rem)] flex-col gap-2 rounded-lg border border-border bg-popover p-2.5 text-popover-foreground shadow-floating"
+      className="z-40 box-border flex max-w-[min(430px,calc(100vw-3rem))] flex-col gap-2 rounded-lg border border-border bg-popover p-2.5 text-popover-foreground shadow-floating"
     >
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+      <div className="flex min-w-0 items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-foreground">
           <Sparkles className="size-3.5 shrink-0 text-primary" aria-hidden />
-          <span>{t('pelago.inlineRewrite.title', 'AI 行内改写')}</span>
+          <span className="truncate">{t('pelago.inlineRewrite.title', 'AI 行内改写')}</span>
           {streaming ? (
-            <span className="inline-flex items-center gap-1 text-2xs font-normal text-muted-foreground">
+            <span className="inline-flex shrink-0 items-center gap-1 text-2xs font-normal text-muted-foreground">
               <LoaderCircle className="size-3 animate-spin" aria-hidden />
               <span>{t('pelago.inlineRewrite.generating', '正在生成改写…')}</span>
             </span>
@@ -210,6 +290,7 @@ export function MonacoInlineRewriteWidget({
           type="button"
           size="icon-xs"
           variant="ghost"
+          className="shrink-0"
           aria-label={t('pelago.inlineRewrite.close', '关闭')}
           onClick={() => (streaming ? onStop() : onCancel())}
         >
@@ -252,7 +333,7 @@ export function MonacoInlineRewriteWidget({
               disabled={streaming}
               value={activeModel?.key ?? ''}
               onChange={(event) => setPickedModelKey(event.target.value)}
-              className="h-6 max-w-full truncate rounded border border-border bg-muted/60 px-2 text-2xs text-foreground focus:border-ring focus:outline-none"
+              className="h-6 w-full max-w-full truncate rounded border border-border bg-muted/60 px-2 text-2xs text-foreground focus:border-ring focus:outline-none"
             >
               {modelOptions.map((option) => (
                 <option key={option.key} value={option.key}>
@@ -279,7 +360,7 @@ export function MonacoInlineRewriteWidget({
               type="button"
               size="xs"
               variant="default"
-              disabled={!instruction.trim() || !activeModel}
+              disabled={!instruction.trim() || !effectiveModel}
               onClick={handleSubmit}
             >
               <span>{t('pelago.inlineRewrite.generate', '生成')}</span>

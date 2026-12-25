@@ -1,3 +1,4 @@
+import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import { isFloatingWorkspaceKeybindingActionId } from '../../../../../shared/settings/floating-workspace-cohort'
 import { KEYBINDING_DEFINITIONS } from '../../../../../shared/keybindings/definitions'
 import { getEffectiveKeybindingsForDefinition } from '../../../../../shared/keybindings/effective'
@@ -6,7 +7,8 @@ import type { SettingsSearchEntry } from '../search/settings-search'
 import { translate } from '@/i18n/i18n'
 import { translateSearchKeyword } from '../search/settings-search-keywords'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
-import { localizeKeybindingDefinition } from './keybinding-title-copy'
+import { useAppStore } from '@/store/index'
+import { isAgentTabKeybindingAllowed, localizeKeybindingDefinition } from './keybinding-title-copy'
 
 export const getTerminalShortcutPolicySearchEntry = createLocalizedCatalog(
   (): SettingsSearchEntry => ({
@@ -80,12 +82,18 @@ export function getShortcutsPaneSearchEntries(options?: {
   includePlugins?: boolean
   /** Fail-closed: `dashboard.toggle` is hidden unless Agent Dashboard is active or bound. */
   includeAgentDashboard?: boolean
+  /** External CLI agents opted into Pelago; defaults to current store settings (fail-closed `[]`). */
+  enabledExternalAgents?: readonly TuiAgent[] | null
 }): SettingsSearchEntry[] {
   const includeManagedBrowser = options?.includeManagedBrowser !== false
   const includeMobileEmulator = options?.includeMobileEmulator !== false
   const includeFloatingWorkspace = options?.includeFloatingWorkspace === true
   const includePlugins = options?.includePlugins === true
   const includeAgentDashboard = options?.includeAgentDashboard === true
+  const enabledExternalAgents =
+    options && 'enabledExternalAgents' in options && options.enabledExternalAgents !== undefined
+      ? options.enabledExternalAgents
+      : (useAppStore.getState().settings?.pelagoEnabledExternalAgents ?? [])
   return [
     ...getShortcutDefinitionSearchEntries()
       .filter(
@@ -95,7 +103,8 @@ export function getShortcutsPaneSearchEntries(options?: {
           (includeMobileEmulator || actionId !== 'tab.newSimulator') &&
           (includeFloatingWorkspace || !isFloatingWorkspaceKeybindingActionId(actionId)) &&
           (includePlugins || actionId !== 'view.plugins') &&
-          (includeAgentDashboard || actionId !== 'dashboard.toggle')
+          (includeAgentDashboard || actionId !== 'dashboard.toggle') &&
+          isAgentTabKeybindingAllowed(actionId, enabledExternalAgents)
       )
       .map(({ searchEntry }) => searchEntry),
     getTerminalShortcutPolicySearchEntry()

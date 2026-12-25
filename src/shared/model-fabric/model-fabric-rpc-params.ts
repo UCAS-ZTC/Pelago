@@ -84,7 +84,8 @@ export const PelagoModelFabricUpsertProviderParams = lazyZodSchema(() =>
       .optional(),
     keyStrategy: z.enum(MODEL_FABRIC_KEY_STRATEGIES).nullable().optional(),
     cacheAffinity: z.enum(MODEL_FABRIC_CACHE_AFFINITY_MODES).nullable().optional(),
-    allowPrivateNetwork: z.boolean().optional()
+    allowPrivateNetwork: z.boolean().optional(),
+    resetKeysOnOriginChange: z.boolean().optional()
   })
 )
 

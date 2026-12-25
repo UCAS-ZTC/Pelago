@@ -1,4 +1,5 @@
 import { defineMethod } from '../../core'
+import { assertNonBrowserNonPluginNonBotCaller } from '../bots-caller-gates'
 import {
   WorkspacePortKillHostParams,
   WorkspacePortKillParams,
@@ -7,6 +8,8 @@ import {
   WorkspacePortScanParams
 } from '../../../../../shared/rpc-contract/workspaces/workspace-ports-params'
 import { probeWorkspacePortPage } from '../../../../ports/workspace-port-page-probe'
+
+const PORT_KILL_REFUSAL = 'Only the owner or local CLI can terminate processes on workspace ports.'
 
 export const WORKSPACE_PORT_METHODS = [
   defineMethod({
@@ -19,12 +22,14 @@ export const WORKSPACE_PORT_METHODS = [
     name: 'workspacePorts.kill',
     permission: 'workspace',
     params: WorkspacePortKillParams,
-    handler: async (params, { runtime }) =>
-      runtime.killWorkspacePort({
+    handler: async (params, context) => {
+      assertNonBrowserNonPluginNonBotCaller(context, PORT_KILL_REFUSAL)
+      return context.runtime.killWorkspacePort({
         repoId: params.repoId,
         pid: params.pid,
         port: params.port
       })
+    }
   }),
   defineMethod({
     name: 'workspacePorts.probePage',
@@ -42,12 +47,14 @@ export const WORKSPACE_PORT_METHODS = [
     name: 'workspacePorts.killHost',
     permission: 'workspace',
     params: WorkspacePortKillHostParams,
-    handler: async (params, { runtime }) =>
-      runtime.killWorkspacePortOnHost({
+    handler: async (params, context) => {
+      assertNonBrowserNonPluginNonBotCaller(context, PORT_KILL_REFUSAL)
+      return context.runtime.killWorkspacePortOnHost({
         worktree: params.worktree,
         executionHostId: params.executionHostId,
         pid: params.pid,
         port: params.port
       })
+    }
   })
 ]

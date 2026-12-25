@@ -1,5 +1,8 @@
 // Sandboxed tool executor for the 6 Controlled Built-in Browser tools in Pelago Direct (R2-2).
-import type { PelagoControlledBrowserToolName } from '../../shared/ztc-bots/pelago-controlled-browser-contract'
+import {
+  normalizeControlledBrowserProfileId,
+  type PelagoControlledBrowserToolName
+} from '../../shared/ztc-bots/pelago-controlled-browser-contract'
 import type { PelagoBrowserAuditMeta } from './pelago-direct-browser-governance'
 import {
   assertControlledBrowserUrlSyntactic,
@@ -42,17 +45,64 @@ function normalizeScrollDirection(raw: string): 'down' | 'up' | 'top' | 'bottom'
   return 'down'
 }
 
+const BROWSER_BODY_MARKERS = ['\nInteractive Elements (', '\nVisible Content:'] as const
+
+function findBrowserBodyStart(text: string): number {
+  if (text.startsWith('Interactive Elements (') || text.startsWith('Visible Content:')) {
+    return 0
+  }
+  let insertAt = -1
+  for (const marker of BROWSER_BODY_MARKERS) {
+    const idx = text.indexOf(marker)
+    if (idx !== -1 && (insertAt === -1 || idx < insertAt)) {
+      insertAt = idx
+    }
+  }
+  return insertAt
+}
+
+export function injectBrowserProfileHeader(text: string, profileId?: string): string {
+  const normalized = normalizeControlledBrowserProfileId(profileId)
+  if (!normalized) {
+    return text
+  }
+  const insertAt = findBrowserBodyStart(text)
+  const hostHeader = insertAt !== -1 ? text.slice(0, insertAt) : text
+  const line = `Browser Profile: ${normalized}`
+  if (hostHeader.split('\n').some((entry) => entry.trim() === line)) {
+    return text
+  }
+  const cleanHeader = hostHeader
+    .split('\n')
+    .filter((entry) => !/^Browser Profile:/i.test(entry))
+    .join('\n')
+  if (insertAt === 0) {
+    return `${line}\n${text}`
+  }
+  if (insertAt !== -1) {
+    return cleanHeader.length > 0
+      ? `${cleanHeader}\n${line}${text.slice(insertAt)}`
+      : `${line}${text.slice(insertAt)}`
+  }
+  return cleanHeader.length > 0 ? `${cleanHeader}\n${line}` : line
+}
+
 function formatOutcome(
   toolName: PelagoControlledBrowserToolName,
   res: ControlledBrowserActionResponse,
-  ref?: string
+  ref?: string,
+  profileId?: string
 ): DirectToolExecutionOutput {
   if (!res.ok) {
     const auditMeta: PelagoBrowserAuditMeta | undefined = res.currentUrl
       ? { toolName, currentUrl: res.currentUrl, domain: safeHostLabel(res.currentUrl), ref }
       : { toolName, ref }
+    let errorText = `Controlled browser error (${toolName}): ${res.error}`
+    if (res.currentUrl && !/^URL:/m.test(errorText)) {
+      errorText += `\nURL: ${res.currentUrl}`
+    }
     return {
-      text: `Controlled browser error (${toolName}): ${res.error}`,
+      text: injectBrowserProfileHeader(errorText, profileId),
       isError: true,
       browserAuditMeta: auditMeta
     }
@@ -66,7 +116,7 @@ function formatOutcome(
     ...(res.elementLabel ? { elementLabel: res.elementLabel } : {})
   }
   return {
-    text: res.text,
+    text: injectBrowserProfileHeader(res.text, profileId),
     isError: false,
     untrustedSourceLabel: `Controlled browser page (${host})`,
     browserAuditMeta: auditMeta,
@@ -84,6 +134,23 @@ function formatOutcome(
   }
 }
 
+async function resolveBrowserProfileId(ctx: DirectToolRunContext): Promise<string | undefined> {
+  if (ctx.resolveCallerVaultScope) {
+    const scope = await ctx.resolveCallerVaultScope().catch(() => null)
+    const primaryDept = scope?.departmentIds?.find((id) => typeof id === 'string' && id.trim().length > 0)
+    if (primaryDept) {
+      return normalizeControlledBrowserProfileId(`dept-${primaryDept.trim()}`) ?? undefined
+    }
+    if (scope?.botId?.trim()) {
+      return normalizeControlledBrowserProfileId(`bot-${scope.botId.trim()}`) ?? undefined
+    }
+  }
+  if (ctx.botId?.trim()) {
+    return normalizeControlledBrowserProfileId(`bot-${ctx.botId.trim()}`) ?? undefined
+  }
+  return undefined
+}
+
 /** Dispatches one of the 6 Controlled Built-in Browser tools against the Electron host bridge. */
 export async function execDirectControlledBrowserTool(
   name: PelagoControlledBrowserToolName,
@@ -97,6 +164,7 @@ export async function execDirectControlledBrowserTool(
       isError: true
     }
   }
+  const profileId = await resolveBrowserProfileId(ctx)
   const domainPolicy = ctx.webAccessPolicy
     ? {
         allowedDomains: ctx.webAccessPolicy.allowedDomains,
@@ -121,6 +189,7 @@ export async function execDirectControlledBrowserTool(
       request = {
         kind: 'open',
         sessionId: ctx.sessionId,
+        ...(profileId ? { profileId } : {}),
         url,
         waitMs: readOptionalInt(args, 'wait_ms'),
         domainPolicy,
@@ -133,6 +202,7 @@ export async function execDirectControlledBrowserTool(
       request = {
         kind: 'snapshot',
         sessionId: ctx.sessionId,
+        ...(profileId ? { profileId } : {}),
         maxChars: readOptionalInt(args, 'max_chars'),
         domainPolicy,
         vaultSecrets: secrets,
@@ -152,6 +222,7 @@ export async function execDirectControlledBrowserTool(
       request = {
         kind: 'click',
         sessionId: ctx.sessionId,
+        ...(profileId ? { profileId } : {}),
         ref,
         waitMs: readOptionalInt(args, 'wait_ms'),
         ...(ctx.pinnedBrowserTarget ? { pinnedTarget: ctx.pinnedBrowserTarget } : {}),
@@ -185,6 +256,7 @@ export async function execDirectControlledBrowserTool(
       request = {
         kind: 'type',
         sessionId: ctx.sessionId,
+        ...(profileId ? { profileId } : {}),
         ref,
         value: args.value,
         submit: args.submit === true,
@@ -210,6 +282,7 @@ export async function execDirectControlledBrowserTool(
       request = {
         kind: 'scroll',
         sessionId: ctx.sessionId,
+        ...(profileId ? { profileId } : {}),
         direction: normalizeScrollDirection(readStr(args, 'direction')),
         pixels: readOptionalInt(args, 'pixels'),
         ref,
@@ -224,6 +297,7 @@ export async function execDirectControlledBrowserTool(
       request = {
         kind: 'screenshot',
         sessionId: ctx.sessionId,
+        ...(profileId ? { profileId } : {}),
         label: readStr(args, 'label') || undefined,
         domainPolicy,
         vaultSecrets: secrets,
@@ -234,5 +308,5 @@ export async function execDirectControlledBrowserTool(
   }
 
   const response = await executeControlledBrowserAction(request)
-  return formatOutcome(name, response, refUsed)
+  return formatOutcome(name, response, refUsed, profileId)
 }

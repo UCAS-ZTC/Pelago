@@ -73,7 +73,7 @@ export function PelagoIdeActiveAgentBody({
   draft,
   activeFileRelativePath,
   agentMode,
-  selectedAgent,
+  selectedAgent: _selectedAgent,
   availableAgents,
   providers,
   routeGroups,
@@ -212,6 +212,13 @@ export function PelagoIdeActiveAgentBody({
 
   const handleModelSelect = useCallback(
     (selection: PelagoIdeModelSelectionRef) => {
+      if (session.agent !== 'pelago-direct') {
+        if (currentLiveSnapshot.isWorking) {
+          return
+        }
+        onModelSelect(selection)
+        return
+      }
       onModelSelect(selection)
       const optionValue = `${selection.providerId}/${selection.modelId}`
       setPendingModelOption((prev) => ({
@@ -221,7 +228,17 @@ export function PelagoIdeActiveAgentBody({
       }))
       void liveControllerRef.current?.setOption?.('model', optionValue)
     },
-    [onModelSelect, session.sessionId]
+    [currentLiveSnapshot.isWorking, onModelSelect, session.agent, session.sessionId]
+  )
+
+  const handleAgentChange = useCallback(
+    (nextAgent: TuiAgent) => {
+      if (nextAgent === session.agent || currentLiveSnapshot.isWorking) {
+        return
+      }
+      onAgentChange(nextAgent)
+    },
+    [currentLiveSnapshot.isWorking, onAgentChange, session.agent]
   )
 
   const handleSubmit = useCallback(
@@ -354,7 +371,7 @@ export function PelagoIdeActiveAgentBody({
           agentMode={agentMode}
           executionTarget={executionTarget}
           targetBranch={activeThread?.targetBranch}
-          selectedAgent={selectedAgent ?? session.agent}
+          selectedAgent={session.agent}
           availableAgents={availableAgents}
           providers={providers}
           routeGroups={routeGroups}
@@ -368,7 +385,7 @@ export function PelagoIdeActiveAgentBody({
           onModeChange={handleModeChange}
           onExecutionTargetChange={() => undefined}
           onModelSelect={handleModelSelect}
-          onAgentChange={onAgentChange}
+          onAgentChange={handleAgentChange}
           onSelectEmployee={onSelectEmployee}
           onSubmit={handleSubmit}
           onStop={handleStop}

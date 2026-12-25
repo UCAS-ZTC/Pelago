@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import type { Store } from '../../persistence/loading-store/store'
 import { previewGhosttyImport } from '../../ghostty/index'
 import { previewKittyImport } from '../../kitty/index'
@@ -10,13 +11,14 @@ export function registerSettingsImportHandlers(
   store: Store,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
-  ipc.handle('settings:previewGhosttyImport', (event, source?: unknown) =>
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle('settings:previewGhosttyImport', 'main-only', (event, source?: unknown) =>
     previewGhosttyImport(store, source, event.sender)
   )
-  ipc.handle('settings:previewKittyImport', (event, source?: unknown) =>
+  trustedIpc.handle('settings:previewKittyImport', 'main-only', (event, source?: unknown) =>
     previewKittyImport(store, source, event.sender)
   )
-  ipc.handle('settings:previewWarpThemeImport', (event, source?: unknown) =>
+  trustedIpc.handle('settings:previewWarpThemeImport', 'main-only', (event, source?: unknown) =>
     previewWarpThemeImport(store, source, event.sender)
   )
 }

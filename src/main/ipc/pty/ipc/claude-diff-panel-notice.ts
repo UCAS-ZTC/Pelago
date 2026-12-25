@@ -1,6 +1,8 @@
 import { isRemoteRuntimePtyId } from '../../../../shared/remote-runtime/remote-runtime-pty-id'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
 import { getPtyIpc } from '../pty-host-bindings'
+import type { PtyRendererDelivery } from '../session'
+import { createTrustedPtyIpcRegistrar } from './trusted-pty-ipc'
 import { parseAppSshPtyId } from '../../../../shared/remote-runtime/ssh/ssh-pty-id'
 import { claudeDiffPanelMayAutoOpen } from '../../../claude/configuration/claude-diff-panel-auto-open'
 import { probeRecentClaudeCliVersion } from '../../../claude/cli-capabilities/claude-hook-event-versions'
@@ -9,7 +11,10 @@ import { resolveClaudeCommandAsync } from '../../../codex-cli/command'
 import { ptyOwnership } from '../provider/ownership-state'
 import { tryGetProviderForPty } from '../provider/registry'
 
-type Deps = { getLocalPtyProviderStartupPromise: () => Promise<void> | undefined }
+type Deps = {
+  mainWindow?: PtyRendererDelivery
+  getLocalPtyProviderStartupPromise: () => Promise<void> | undefined
+}
 
 /** Resolve the host account home, preserving CLI defaults when no config override exists. */
 function hostPaneClaudeConfigDirEnv(): string | undefined {
@@ -20,8 +25,9 @@ function hostPaneClaudeConfigDirEnv(): string | undefined {
 }
 
 export function installPtyClaudeDiffPanelNoticeIpcHandler(deps: Deps): void {
-  getPtyIpc().handle(
+  createTrustedPtyIpcRegistrar(getPtyIpc(), deps.mainWindow).handle(
     'pty:claudeDiffPanelMayAutoOpen',
+    'main-only',
     async (_event, args: { id: unknown; target?: unknown }): Promise<boolean> => {
       const id = args?.id
       // WSL/SSH Claude config belongs to the execution host.

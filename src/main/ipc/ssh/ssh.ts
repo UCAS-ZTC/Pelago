@@ -26,6 +26,17 @@ import { SSH_APPLICATION_REQUESTS } from '../../ssh/application/ssh-application-
 import { startSshApplication } from '../../ssh/application/ssh-application'
 import { setSshDesktopHost } from '../../ssh/application/ssh-desktop-host'
 import { createElectronSshDesktopHost } from './ssh-electron-desktop-host'
+import { assertTrustedIpcSender } from '../renderer-requests/main-renderer-sender-trust'
+
+const SSH_SPACE_ALLOWED_CHANNELS: ReadonlySet<string> = new Set([
+  'ssh:listTargets',
+  'ssh:listRemovedTargetLabels',
+  'ssh:getState',
+  'ssh:connect',
+  'ssh:disconnect',
+  'ssh:listPortForwards',
+  'ssh:listDetectedPorts'
+])
 
 let currentGetMainWindow: () => BrowserWindow | null = () => null
 
@@ -46,14 +57,21 @@ export async function registerSshHandlers(
   ipcMain.removeHandler('ssh:submitCredential')
   ipcMain.handle(
     'ssh:submitCredential',
-    (_event, args: { requestId: string; value: string | null }) => submitCredential(args)
+    (event, args: { requestId: string; value: string | null }) => {
+      assertTrustedIpcSender(event, 'main-only', 'ssh:submitCredential')
+      return submitCredential(args)
+    }
   )
   const started = startSshApplication({
     store,
     runtime,
     hostInitialization,
     register: (channel, operation) =>
-      ipcMain.handle(channel, (_event, args: unknown) => operation(args)),
+      ipcMain.handle(channel, (event, args: unknown) => {
+        const scope = SSH_SPACE_ALLOWED_CHANNELS.has(channel) ? 'main-and-space' : 'main-only'
+        assertTrustedIpcSender(event, scope, channel)
+        return operation(args)
+      }),
     beforeReady: () => {
       // COMPAT(legacy-relay-bridge): terminals an older Orca's relay still runs.
       installLegacyRelayBridgeApplication({
@@ -76,9 +94,10 @@ export async function registerSshHandlers(
   })
   registerSshBrowseHandler(() => connectionManager)
   registerPlainSshTerminalHandlers((channel, listener) =>
-    ipcMain.handle(channel, async (...args) => {
+    ipcMain.handle(channel, async (event, ...args) => {
+      assertTrustedIpcSender(event, 'main-and-space', channel)
       await awaitSshStartupReady()
-      return listener(...args)
+      return listener(event, ...args)
     })
   )
   // COMPAT(legacy-relay-bridge): terminals an older Orca's relay still runs.

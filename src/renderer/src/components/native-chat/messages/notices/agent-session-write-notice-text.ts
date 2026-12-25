@@ -17,6 +17,7 @@ import type {
   AgentSessionWriteKind
 } from '../../../../../../shared/agent-session/failures/agent-session-write-failure'
 import { joinSentences } from '../../../../../../shared/text/sentence-joining'
+import { localizePelagoDirectTurnNotice } from './pelago-direct-notice-i18n'
 import { sayAgentSessionFailureTranslated } from './agent-session-failure-words-text'
 
 const SENTENCES: Record<AgentSessionWriteNoticeSentence, () => string> = {
@@ -197,7 +198,7 @@ export function agentSessionWriteNoticeText(parts: readonly AgentSessionWriteNot
       typeof part === 'string'
         ? SENTENCES[part]()
         : 'text' in part
-          ? part.text
+          ? localizePelagoDirectTurnNotice(part.text, translate)
           : 'expiredAttachmentNames' in part
             ? expiredAttachmentsSentence(
                 part.expiredAttachmentNames,

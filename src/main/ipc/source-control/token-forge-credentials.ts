@@ -1,7 +1,7 @@
 // IPC handlers for saving, clearing, and checking encrypted local Azure DevOps & Gitea tokens.
-import { ipcMain, type IpcMainInvokeEvent } from 'electron'
+import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
-import { getTrustedUIRendererWebContents } from '../ui'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import {
   clearAzureDevOpsCredential,
   ensureAzureDevOpsCredentialLoaded,
@@ -131,21 +131,16 @@ function asPlainRecord(value: unknown): Record<string, unknown> | null {
     : null
 }
 
-function assertTrustedTokenForgeSender(event: IpcMainInvokeEvent): void {
-  const trusted = getTrustedUIRendererWebContents()
-  if (!trusted || trusted !== event.sender) {
-    throw new Error('Unauthorized token forge credential IPC sender')
-  }
-}
-
 export function registerTokenForgeCredentialHandlers(ipc: IpcHandleRegistrar = ipcMain): void {
-  ipc.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+
+  trustedIpc.handle(
     'azureDevOps:saveCredential',
+    'main-only',
     async (
-      event,
+      _event,
       rawArgs: unknown
     ): Promise<TokenForgeSaveResult<AzureDevOpsCredentialStatusResult>> => {
-      assertTrustedTokenForgeSender(event)
       const rec = asPlainRecord(rawArgs)
       if (!rec) {
         return { ok: false, error: 'Invalid Azure DevOps credential payload.' }
@@ -178,27 +173,26 @@ export function registerTokenForgeCredentialHandlers(ipc: IpcHandleRegistrar = i
     }
   )
 
-  ipc.handle('azureDevOps:clearCredential', async (event): Promise<void> => {
-    assertTrustedTokenForgeSender(event)
+  trustedIpc.handle('azureDevOps:clearCredential', 'main-only', async (): Promise<void> => {
     await clearAzureDevOpsCredential()
     _resetPreflightCache()
   })
 
-  ipc.handle(
+  trustedIpc.handle(
     'azureDevOps:credentialStatus',
-    async (event): Promise<AzureDevOpsCredentialStatusResult> => {
-      assertTrustedTokenForgeSender(event)
+    'main-only',
+    async (): Promise<AzureDevOpsCredentialStatusResult> => {
       return getAzureDevOpsCredentialStatus()
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'gitea:saveCredential',
+    'main-only',
     async (
-      event,
+      _event,
       rawArgs: unknown
     ): Promise<TokenForgeSaveResult<GiteaCredentialStatusResult>> => {
-      assertTrustedTokenForgeSender(event)
       const rec = asPlainRecord(rawArgs)
       if (!rec) {
         return { ok: false, error: 'Invalid Gitea credential payload.' }
@@ -224,14 +218,16 @@ export function registerTokenForgeCredentialHandlers(ipc: IpcHandleRegistrar = i
     }
   )
 
-  ipc.handle('gitea:clearCredential', async (event): Promise<void> => {
-    assertTrustedTokenForgeSender(event)
+  trustedIpc.handle('gitea:clearCredential', 'main-only', async (): Promise<void> => {
     await clearGiteaCredential()
     _resetPreflightCache()
   })
 
-  ipc.handle('gitea:credentialStatus', async (event): Promise<GiteaCredentialStatusResult> => {
-    assertTrustedTokenForgeSender(event)
-    return getGiteaCredentialStatus()
-  })
+  trustedIpc.handle(
+    'gitea:credentialStatus',
+    'main-only',
+    async (): Promise<GiteaCredentialStatusResult> => {
+      return getGiteaCredentialStatus()
+    }
+  )
 }

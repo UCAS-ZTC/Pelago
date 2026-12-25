@@ -1,8 +1,10 @@
 // Conflict-checked atomic Apply and post-apply-verified 1-Click Rollback for non-Git folder snapshots.
-import { lstat, mkdir, readdir, readFile, realpath, rm, unlink } from 'node:fs/promises'
+import { lstat, mkdir, readdir, readFile, realpath, rm } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
+import { unlinkFileWithWindowsRetryAsync } from '../../../shared/file-write/windows-retry-file-operations'
 import type { PelagoPipelineFolderSnapshotMeta } from '../../../shared/ztc-bots/pelago-pipeline-run-contract'
 import { hasForbiddenJsonKey } from '../../../shared/ztc-events/ztc-json-path-evaluator'
+import { syncDirectory } from '../../filesystem/durable-file-write'
 import { assertNoSymlinkBetween } from '../../pelago-direct/pelago-direct-path-primitives'
 import { windowsFsPath } from '../../wsl/filesystem/wsl-unc-drive-fs-path'
 import {
@@ -174,7 +176,8 @@ export async function applyFolderSnapshotToSource(args: {
         await assertNoSymlinkBetween(sourceReal, target)
         const st = await lstat(windowsFsPath(target)).catch(() => null)
         if (st && !st.isSymbolicLink() && st.isFile()) {
-          await unlink(windowsFsPath(target))
+          await unlinkFileWithWindowsRetryAsync(windowsFsPath(target))
+          await syncDirectory(windowsFsPath(dirname(target)))
           await pruneEmptyParentDirs(dirname(target), sourceReal)
         }
         const rec = entryByPath.get(change.path)
@@ -294,7 +297,8 @@ export async function rollbackAppliedFolderSnapshot(args: {
     if (!entry.existedBefore) {
       const st = await lstat(windowsFsPath(livePath)).catch(() => null)
       if (st && !st.isSymbolicLink() && st.isFile()) {
-        await unlink(windowsFsPath(livePath))
+        await unlinkFileWithWindowsRetryAsync(windowsFsPath(livePath))
+        await syncDirectory(windowsFsPath(dirname(livePath)))
         await pruneEmptyParentDirs(dirname(livePath), sourceReal)
         removedCount += 1
       }

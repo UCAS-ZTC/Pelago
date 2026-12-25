@@ -1,4 +1,5 @@
 import { BrowserWindow, ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import type {
   AccountDeletionPreviewResult,
   AccountDeletionStartResult
@@ -21,12 +22,16 @@ export function registerOrcaProfileAccountDeletionHandlers(
   >,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
-  ipc.handle('orcaProfiles:accountDeletionPreview', (): Promise<AccountDeletionPreviewResult> =>
-    orcaAccount.accountDeletionPreview()
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
+    'orcaProfiles:accountDeletionPreview',
+    'main-only',
+    (): Promise<AccountDeletionPreviewResult> => orcaAccount.accountDeletionPreview()
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'orcaProfiles:accountDeletionStart',
+    'main-only',
     async (event, rawArgs: unknown): Promise<AccountDeletionStartResult> => {
       const submittedEmail = accountDeletionEmailFromUnknown(rawArgs)
       if (!submittedEmail) {

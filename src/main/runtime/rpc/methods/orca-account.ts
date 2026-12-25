@@ -1,5 +1,6 @@
 import { defineMethod, defineStreamingMethod, type RpcContext } from '../core'
 import { rpcCallerOperationKey } from '../callers/rpc-caller-identity'
+import { assertNonBrowserNonPluginNonBotCaller } from './bots-caller-gates'
 import type { OrcaServerSignIn } from '../../../orca-profiles/orca-server-sign-in'
 import { resolveOrcaServerSignIn } from '../../../orca-profiles/orca-server-sign-in-slot'
 import {
@@ -22,11 +23,12 @@ async function server(): Promise<OrcaServerSignIn> {
   return installed
 }
 
-function flowOwner({ caller }: Pick<RpcContext, 'caller'>): string {
-  if (!caller) {
-    throw new Error('This client cannot sign this host in.')
-  }
-  return rpcCallerOperationKey(caller)
+const ORCA_ACCOUNT_OWNER_REFUSAL =
+  'Only the owner or local CLI can manage this host’s Orca account.'
+
+function flowOwner(ctx: RpcContext): string {
+  assertNonBrowserNonPluginNonBotCaller(ctx, ORCA_ACCOUNT_OWNER_REFUSAL)
+  return rpcCallerOperationKey(ctx.caller!)
 }
 
 // `workspace`: anyone who can run commands here could run the sign-in in a terminal anyway.
@@ -70,13 +72,19 @@ export const ORCA_ACCOUNT_METHODS = [
     name: 'orcaAccount.selectOrg',
     permission: 'workspace',
     params: OrcaAccountSelectOrgParams,
-    handler: async ({ orgId }) => (await server()).selectOrg(orgId)
+    handler: async ({ orgId }, ctx) => {
+      assertNonBrowserNonPluginNonBotCaller(ctx, ORCA_ACCOUNT_OWNER_REFUSAL)
+      return (await server()).selectOrg(orgId)
+    }
   }),
   defineMethod({
     name: 'orcaAccount.signOut',
     permission: 'workspace',
     params: null,
-    handler: async () => (await server()).signOut()
+    handler: async (_params, ctx) => {
+      assertNonBrowserNonPluginNonBotCaller(ctx, ORCA_ACCOUNT_OWNER_REFUSAL)
+      return (await server()).signOut()
+    }
   }),
   defineStreamingMethod({
     name: 'orcaAccount.subscribe',

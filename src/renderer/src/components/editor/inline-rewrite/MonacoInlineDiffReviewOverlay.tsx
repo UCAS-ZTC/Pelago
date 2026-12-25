@@ -4,6 +4,11 @@ import { ArrowDown, ArrowUp, Check, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { monaco } from '@/lib/editor/monaco/monaco-setup'
+import {
+  clampMonacoLineNumber,
+  getLiveMonacoModelLineCount,
+  safeMonacoLineMaxColumn
+} from '../monaco/monaco-view-state-persistence'
 import type { InlineRewriteHunk } from './inline-rewrite-diff'
 
 type MonacoInlineDiffReviewOverlayProps = {
@@ -49,14 +54,16 @@ function createDeletedZoneNode(
 function createHunkActionBarNode(params: {
   acceptLabel: string
   rejectLabel: string
-  offsetLeft: boolean
+  maxHeightPx: number
   onAccept: () => void
   onReject: () => void
 }): HTMLDivElement {
   const bar = document.createElement('div')
-  bar.className = params.offsetLeft
-    ? 'ml-3 flex items-center gap-1 rounded-md border border-border bg-popover/95 px-1.5 py-0.5 text-2xs text-popover-foreground shadow-floating'
-    : 'flex items-center gap-1 rounded-md border border-border bg-popover/95 px-1.5 py-0.5 text-2xs text-popover-foreground shadow-floating'
+  bar.dataset.pelagoInlineHunkBar = 'true'
+  bar.style.height = `${params.maxHeightPx}px`
+  bar.style.maxHeight = `${params.maxHeightPx}px`
+  bar.className =
+    'flex items-center gap-1 rounded-md border border-border bg-popover/95 px-1.5 py-0 text-2xs leading-none text-popover-foreground shadow-floating'
   bar.addEventListener('mousedown', (event) => {
     event.preventDefault()
     event.stopPropagation()
@@ -120,21 +127,25 @@ export function MonacoInlineDiffReviewOverlay({
       return
     }
     const model = mountedEditor.getModel()
-    if (!model) {
+    const maxLine = getLiveMonacoModelLineCount(model)
+    if (!model || maxLine < 1) {
       return
     }
-    const maxLine = model.getLineCount()
     const decorations = mountedEditor.createDecorationsCollection(
       pendingHunks.flatMap((hunk, index) => {
         if (hunk.newLines.length === 0) {
           return []
         }
-        const startLine = Math.max(1, Math.min(hunk.newStartLine, maxLine))
-        const endLine = Math.max(startLine, Math.min(hunk.newEndLine, maxLine))
+        const startLine = clampMonacoLineNumber(model, hunk.newStartLine)
+        const rawEndLine = clampMonacoLineNumber(model, hunk.newEndLine)
+        if (startLine === null || rawEndLine === null) {
+          return []
+        }
+        const endLine = Math.max(startLine, rawEndLine)
         const isActive = index === activeHunkIndex
         return [
           {
-            range: new monaco.Range(startLine, 1, endLine, model.getLineMaxColumn(endLine)),
+            range: new monaco.Range(startLine, 1, endLine, safeMonacoLineMaxColumn(model, endLine)),
             options: {
               isWholeLine: true,
               className: isActive
@@ -155,22 +166,40 @@ export function MonacoInlineDiffReviewOverlay({
     const zoneIds: string[] = []
     mountedEditor.changeViewZones((accessor) => {
       for (const hunk of pendingHunks) {
-        if (hunk.originalLines.length === 0) {
-          continue
+        if (hunk.originalLines.length > 0) {
+          const domNode = createDeletedZoneNode(
+            hunk.originalLines,
+            lineHeight,
+            fontFamily,
+            fontSize,
+            contentLeft
+          )
+          const rawAfter = Number.isFinite(hunk.afterLineNumber)
+            ? Math.trunc(hunk.afterLineNumber)
+            : 0
+          const id = accessor.addZone({
+            afterLineNumber: Math.max(0, Math.min(rawAfter, maxLine)),
+            heightInLines: hunk.originalLines.length,
+            domNode
+          })
+          zoneIds.push(id)
+        } else if (!streaming) {
+          const anchorLine = clampMonacoLineNumber(
+            model,
+            hunk.newLines.length > 0 ? hunk.newStartLine : hunk.afterLineNumber + 1
+          )
+          if (anchorLine === 1) {
+            const spacerNode = document.createElement('div')
+            spacerNode.className = 'pelago-inline-rewrite-action-spacer'
+            spacerNode.style.pointerEvents = 'none'
+            const spacerId = accessor.addZone({
+              afterLineNumber: 0,
+              heightInLines: 1,
+              domNode: spacerNode
+            })
+            zoneIds.push(spacerId)
+          }
         }
-        const domNode = createDeletedZoneNode(
-          hunk.originalLines,
-          lineHeight,
-          fontFamily,
-          fontSize,
-          contentLeft
-        )
-        const id = accessor.addZone({
-          afterLineNumber: Math.max(0, Math.min(hunk.afterLineNumber, maxLine)),
-          heightInLines: hunk.originalLines.length,
-          domNode
-        })
-        zoneIds.push(id)
       }
     })
 
@@ -183,40 +212,42 @@ export function MonacoInlineDiffReviewOverlay({
           ? fontInfo.typicalHalfwidthCharacterWidth
           : 8
       const maxVisibleCol = Math.max(12, Math.floor((contentWidth - 150) / charWidth))
+      const maxBarHeightPx = Math.max(16, lineHeight - 2)
+      const preference = [
+        monaco.editor.ContentWidgetPositionPreference.ABOVE,
+        monaco.editor.ContentWidgetPositionPreference.BELOW
+      ]
       for (const hunk of pendingHunks) {
-        const anchorLine = Math.max(
-          1,
-          Math.min(hunk.newLines.length > 0 ? hunk.newStartLine : hunk.afterLineNumber + 1, maxLine)
-        )
-        const lineEndCol = model.getLineMaxColumn(anchorLine)
-        const fitsToRight = lineEndCol <= maxVisibleCol
-        const anchorCol = Math.max(1, Math.min(lineEndCol, maxVisibleCol))
+        const rawAnchor = hunk.newLines.length > 0 ? hunk.newStartLine : hunk.afterLineNumber + 1
+        const anchorLine = clampMonacoLineNumber(model, rawAnchor)
+        if (anchorLine === null) {
+          continue
+        }
         const domNode = createHunkActionBarNode({
           acceptLabel,
           rejectLabel,
-          offsetLeft: fitsToRight,
+          maxHeightPx: maxBarHeightPx,
           onAccept: () => callbacksRef.current.onAcceptHunk(hunk.id),
           onReject: () => callbacksRef.current.onRejectHunk(hunk.id)
         })
-        const preference = fitsToRight
-          ? [
-              monaco.editor.ContentWidgetPositionPreference.EXACT,
-              monaco.editor.ContentWidgetPositionPreference.ABOVE,
-              monaco.editor.ContentWidgetPositionPreference.BELOW
-            ]
-          : [
-              monaco.editor.ContentWidgetPositionPreference.ABOVE,
-              monaco.editor.ContentWidgetPositionPreference.BELOW
-            ]
         const widget: editor.IContentWidget = {
           allowEditorOverflow: true,
           suppressMouseDown: false,
           getId: () => `pelago.inlineRewrite.hunk.${hunk.id}`,
           getDomNode: () => domNode,
-          getPosition: () => ({
-            position: { lineNumber: anchorLine, column: anchorCol },
-            preference
-          })
+          getPosition: () => {
+            const liveModel = mountedEditor.getModel()
+            const liveLine = clampMonacoLineNumber(liveModel, rawAnchor)
+            if (!liveModel || liveLine === null) {
+              return null
+            }
+            const liveEndCol = safeMonacoLineMaxColumn(liveModel, liveLine)
+            const liveCol = Math.max(2, Math.min(liveEndCol, maxVisibleCol))
+            return {
+              position: { lineNumber: liveLine, column: liveCol },
+              preference
+            }
+          }
         }
         widgets.push(widget)
         mountedEditor.addContentWidget(widget)
@@ -224,16 +255,28 @@ export function MonacoInlineDiffReviewOverlay({
     }
 
     return () => {
-      decorations.clear()
+      try {
+        decorations.clear()
+      } catch {
+        // Editor or model may already be disposed during rapid tab switching.
+      }
       if (zoneIds.length > 0) {
-        mountedEditor.changeViewZones((accessor) => {
-          for (const id of zoneIds) {
-            accessor.removeZone(id)
-          }
-        })
+        try {
+          mountedEditor.changeViewZones((accessor) => {
+            for (const id of zoneIds) {
+              accessor.removeZone(id)
+            }
+          })
+        } catch {
+          // Ignore disposed editor cleanup errors.
+        }
       }
       for (const widget of widgets) {
-        mountedEditor.removeContentWidget(widget)
+        try {
+          mountedEditor.removeContentWidget(widget)
+        } catch {
+          // Ignore disposed editor cleanup errors.
+        }
       }
     }
   }, [acceptLabel, activeHunkIndex, mountedEditor, pendingHunks, rejectLabel, streaming])
@@ -251,21 +294,35 @@ export function MonacoInlineDiffReviewOverlay({
         event.preventDefault()
         event.stopPropagation()
       }}
-      className="pointer-events-auto absolute bottom-3 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 rounded-lg border border-border bg-popover/95 px-2 py-1 text-xs text-popover-foreground shadow-floating backdrop-blur-sm"
+      className="pointer-events-auto absolute bottom-3 left-1/2 z-30 flex max-w-[calc(100%-16px)] -translate-x-1/2 items-center gap-1 rounded-lg border border-border bg-popover/95 px-2 py-1 text-xs text-popover-foreground shadow-floating backdrop-blur-sm"
     >
-      <Button type="button" size="xs" variant="default" disabled={streaming} onClick={onAcceptAll}>
+      <Button
+        type="button"
+        size="xs"
+        variant="default"
+        className="shrink-0 whitespace-nowrap"
+        disabled={streaming}
+        onClick={onAcceptAll}
+      >
         <Check className="size-3" aria-hidden />
         <span>{t('pelago.inlineRewrite.acceptAll', '全部采纳')}</span>
       </Button>
-      <Button type="button" size="xs" variant="outline" onClick={onRejectAll}>
+      <Button
+        type="button"
+        size="xs"
+        variant="outline"
+        className="shrink-0 whitespace-nowrap"
+        onClick={onRejectAll}
+      >
         <RotateCcw className="size-3" aria-hidden />
         <span>{t('pelago.inlineRewrite.rejectAll', '全部撤回')}</span>
       </Button>
-      <span className="mx-1 h-4 w-px bg-border" aria-hidden />
+      <span className="mx-1 h-4 w-px shrink-0 bg-border" aria-hidden />
       <Button
         type="button"
         size="xs"
         variant="ghost"
+        className="shrink-0 whitespace-nowrap"
         disabled={pendingHunks.length <= 1}
         aria-label={t('pelago.inlineRewrite.prevHunk', '上一处')}
         onClick={() => onNavigateHunk('prev')}
@@ -273,7 +330,7 @@ export function MonacoInlineDiffReviewOverlay({
         <ArrowUp className="size-3" aria-hidden />
         <span>{t('pelago.inlineRewrite.prevHunk', '上一处')}</span>
       </Button>
-      <span className="px-1 font-mono text-2xs text-muted-foreground tabular-nums">
+      <span className="shrink-0 whitespace-nowrap px-1 font-mono text-2xs text-muted-foreground tabular-nums">
         {t('pelago.inlineRewrite.hunkCounter', '{{current}} / {{total}}', {
           current: displayIndex,
           total: pendingHunks.length
@@ -283,6 +340,7 @@ export function MonacoInlineDiffReviewOverlay({
         type="button"
         size="xs"
         variant="ghost"
+        className="shrink-0 whitespace-nowrap"
         disabled={pendingHunks.length <= 1}
         aria-label={t('pelago.inlineRewrite.nextHunk', '下一处')}
         onClick={() => onNavigateHunk('next')}

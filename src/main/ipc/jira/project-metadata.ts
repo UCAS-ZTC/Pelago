@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
 import {
   listCreateFields,
@@ -12,12 +13,14 @@ export function registerJiraProjectMetadataHandlers(
   normalizeSiteId: (value: unknown) => string | undefined,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
-  ipc.handle('jira:listProjects', async (_event, args?: { siteId?: JiraSiteSelection }) => {
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle('jira:listProjects', 'main-only', async (_event, args?: { siteId?: JiraSiteSelection }) => {
     return listProjects(normalizeSiteId(args?.siteId))
   })
 
-  ipc.handle(
+  trustedIpc.handle(
     'jira:listIssueTypes',
+    'main-only',
     async (_event, args: { projectIdOrKey: string; siteId?: string }) => {
       if (typeof args?.projectIdOrKey !== 'string' || !args.projectIdOrKey.trim()) {
         return []
@@ -26,8 +29,9 @@ export function registerJiraProjectMetadataHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'jira:listCreateFields',
+    'main-only',
     async (_event, args: { projectIdOrKey: string; issueTypeId: string; siteId?: string }) => {
       if (typeof args?.projectIdOrKey !== 'string' || !args.projectIdOrKey.trim()) {
         return []
@@ -43,7 +47,7 @@ export function registerJiraProjectMetadataHandlers(
     }
   )
 
-  ipc.handle('jira:listPriorities', async (_event, args?: { siteId?: string }) => {
+  trustedIpc.handle('jira:listPriorities', 'main-only', async (_event, args?: { siteId?: string }) => {
     return listPriorities(normalizeSiteId(args?.siteId))
   })
 }

@@ -16,6 +16,7 @@ import type {
   ScopedExternalManagerListRequest
 } from '../../shared/automations/external/external-automation-scope'
 import type { IpcHandleRegistrar } from './lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from './renderer-requests/main-renderer-sender-trust'
 
 /** Refuse uncaptured owners instead of using the active host; malformed input remains a plain Error, not an ownership conflict. */
 function requireCapturedOwner<T extends { owner?: AutomationOwnerRef | null }>(
@@ -62,29 +63,34 @@ export function registerAutomationHandlers(
   })
   // Runtime RPC CRUD takes the service-installed priority lease.
   service.externalProbePriority = (run) => underOrcaPriority(probeScheduler, run)
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
   // Guard derives one host and manager ID from the captured owner.
-  ipc.handle(
+  trustedIpc.handle(
     'automations:listExternalManagerForOwner',
+    'main-only',
     (
       _event,
       request: ScopedExternalManagerListRequest
     ): Promise<ExternalAutomationManagerCacheEntry> =>
       scopedExternal.listManager(requireCapturedOwner(request))
   )
-  ipc.handle(
+  trustedIpc.handle(
     'automations:runExternalActionForOwner',
+    'main-only',
     (_event, request: ScopedExternalManagerActionRequest): Promise<void> =>
       scopedExternal.runAction(requireCapturedOwner(request))
   )
   // Cancel scopes no longer viewed; an empty retained set cancels all.
-  ipc.handle(
+  trustedIpc.handle(
     'automations:retainExternalScopes',
+    'main-only',
     (_event, request?: { owners?: readonly AutomationOwnerRef[] } | null): void => {
       probeScheduler.retainScopes((request?.owners ?? []).map(ownerKey))
     }
   )
-  ipc.handle(
+  trustedIpc.handle(
     'automations:snapshotWorkspaceName',
+    'main-and-space',
     (_event, args: { workspaceId: string; hostId?: string; displayName: string }): number => {
       const host = parseExecutionHostId(args.hostId)
       // No host, no label: a bare id would also relabel a same-id twin's runs.

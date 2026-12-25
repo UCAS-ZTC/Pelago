@@ -1,5 +1,6 @@
 import { ipcMain, app } from 'electron'
 import type { IpcHandleRegistrar } from '../../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 import { getLocalWorktreeCatalogVersion } from '../../../workspaces/catalog/local-worktree-scan-generation'
 import type {
   CreateWorktreeArgs,
@@ -40,10 +41,12 @@ export function registerWorktreeCreateHandlers(
   context: WorktreeIpcContext,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
   const { mainWindow, store, runtime, options } = context
 
-  ipc.handle(
+  trustedIpc.handle(
     'worktrees:create',
+    'main-only',
     async (_event, rawArgs: CreateWorktreeArgs): Promise<CreateWorktreeResult> => {
       const args = normalizeLinkedWorkItemFields(rawArgs)
       // Parent Git spans without recording user branch names or remote URLs.
@@ -124,8 +127,9 @@ export function registerWorktreeCreateHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'worktrees:runApprovedSetup',
+    'main-only',
     (_event, args: RunApprovedWorktreeSetupArgs): Promise<RunApprovedWorktreeSetupResult> =>
       // A click on the trust prompt is the user's act, so it may start the repo's WSL distro.
       runApprovedCreatedWorktreeSetup(runtime, `id:${args.worktreeId}`, args.approvedSetupHash, {
@@ -133,8 +137,9 @@ export function registerWorktreeCreateHandlers(
       })
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'worktrees:adoptProvisionedRoot',
+    'main-only',
     async (_event, rawArgs: AdoptProvisionedRootArgs): Promise<CreateWorktreeResult> => {
       const args = normalizeLinkedWorkItemFields(rawArgs)
       return withWorktreeSpan({ stage: 'create' }, async () => {

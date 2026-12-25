@@ -670,4 +670,99 @@ describe('R4-1C M1C-1 · Inline AI Rewrite Streaming RPC', () => {
       )
     ).rejects.toThrow(/Only the owner/)
   })
+
+  it('R1-47: respects global default model (pelagoDefaultModelFabric) and route groups when providerId/modelId are omitted', async () => {
+    const store = getHostModelFabricProviderStore()
+    await store.upsertProvider({
+      id: 'prov-first',
+      label: 'First Expensive Provider',
+      presetId: 'openai',
+      protocol: 'openai-chat',
+      baseUrl: 'https://api.openai.com/v1',
+      authHeaderMode: 'bearer',
+      enabled: true,
+      models: [{ id: 'gpt-expensive', enabled: true }]
+    })
+    await store.addProviderKey('prov-first', { label: 'k1', secret: 'sk-first-key-1234', enabled: true })
+
+    await store.upsertProvider({
+      id: 'prov-default',
+      label: 'Configured Default Provider',
+      presetId: 'deepseek',
+      protocol: 'openai-chat',
+      baseUrl: 'https://api.deepseek.com/v1',
+      authHeaderMode: 'bearer',
+      enabled: true,
+      models: [{ id: 'deepseek-chat', enabled: true }]
+    })
+    await store.addProviderKey('prov-default', { label: 'k2', secret: 'sk-default-key-5678', enabled: true })
+
+    await store.upsertRouteGroup({
+      id: 'grp-default',
+      label: 'Fast Default Group',
+      strategy: 'order',
+      enabled: true,
+      targets: [{ providerId: 'prov-default', modelId: 'deepseek-chat' }]
+    })
+
+    const svc = getHostModelFabricService()
+    const seenSelections: { providerId: string; modelId: string }[] = []
+    vi.spyOn(svc, 'streamIr').mockImplementation(async (meta) => {
+      seenSelections.push({ providerId: meta.selection.providerId, modelId: meta.selection.modelId })
+      return {
+        providerId: meta.selection.providerId,
+        modelId: meta.selection.modelId,
+        protocol: 'openai-chat',
+        events: (async function* () {
+          yield { kind: 'block_start', blockKey: 't0', blockKind: 'text' } as const
+          yield { kind: 'block_delta', blockKey: 't0', deltaType: 'text', text: 'const ok = true' } as const
+          yield { kind: 'block_stop', blockKey: 't0' } as const
+          yield { kind: 'stream_end', stopReason: 'end_turn' } as const
+        })(),
+        getUsage: () => ({ inputTokens: 10, outputTokens: 5, cacheReadTokens: 0, cacheCreationTokens: 0 })
+      }
+    })
+
+    // 1) Direct global default model beats catalog-first provider.
+    const ctxDirect = {
+      caller: DESKTOP_RPC_CALLER,
+      runtime: {
+        requireStore: () => ({
+          getSettings: () => ({
+            pelagoDefaultModelFabric: { providerId: 'prov-default', modelId: 'deepseek-chat' }
+          })
+        })
+      }
+    } as never
+    const res1 = await runInlineRewriteStream(
+      { requestId: 'rw-def-1', prefix: '', selectedText: 'const ok = false', suffix: '', instruction: 'flip' },
+      ctxDirect,
+      () => {}
+    )
+    expect(res1.providerId).toBe('prov-default')
+    expect(res1.modelId).toBe('deepseek-chat')
+
+    // 2) Route group configured as global default model resolves cleanly too.
+    const ctxGroup = {
+      caller: DESKTOP_RPC_CALLER,
+      runtime: {
+        requireStore: () => ({
+          getSettings: () => ({
+            pelagoDefaultModelFabric: { providerId: 'pelago-group', modelId: 'grp-default' }
+          })
+        })
+      }
+    } as never
+    const res2 = await runInlineRewriteStream(
+      { requestId: 'rw-def-2', prefix: '', selectedText: 'const ok = false', suffix: '', instruction: 'flip' },
+      ctxGroup,
+      () => {}
+    )
+    expect(res2.providerId).toBe('pelago-group')
+    expect(res2.modelId).toBe('grp-default')
+    expect(seenSelections).toEqual([
+      { providerId: 'prov-default', modelId: 'deepseek-chat' },
+      { providerId: 'pelago-group', modelId: 'grp-default' }
+    ])
+  })
 })

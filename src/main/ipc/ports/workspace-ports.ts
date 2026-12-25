@@ -17,6 +17,7 @@ import {
 } from '../../ports/workspace-port-ownership'
 import { probeWorkspacePortPage } from '../../ports/workspace-port-page-probe'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 
 type WorkspacePortHandlersOptions = {
   advertisedUrlEvents?: Pick<AdvertisedUrlWatcher, 'onDidChange'>
@@ -29,10 +30,12 @@ export function registerWorkspacePortIpcHandlers(
   store: Store,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
   const inFlightScans = new Map<string, Promise<WorkspacePortScanResult>>()
 
-  ipc.handle(
+  trustedIpc.handle(
     'workspacePorts:scan',
+    'main-only',
     (_event, rawArgs?: unknown): Promise<WorkspacePortScanResult> => {
       const args = parseScanRequest(rawArgs)
       const worktrees = getStoreWorkspacePortProbes(store, args?.repoId)
@@ -56,8 +59,9 @@ export function registerWorkspacePortIpcHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'workspacePorts:kill',
+    'main-only',
     async (_event, rawArgs?: unknown): Promise<WorkspacePortKillResult> => {
       const args = parseKillRequest(rawArgs)
       if (!args) {
@@ -68,8 +72,9 @@ export function registerWorkspacePortIpcHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'workspacePorts:probePage',
+    'main-only',
     async (_event, rawArgs?: unknown): Promise<WorkspacePortPageProbeResult> => {
       const args = parseProbePageRequest(rawArgs)
       return args ? probeWorkspacePortPage(args) : { kind: 'not-page' }

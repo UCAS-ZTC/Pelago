@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import type { Store } from '../../persistence/loading-store/store'
 import type {
   BaseRefDefaultResult,
@@ -27,8 +28,10 @@ export function registerBaseRefQueryHandlers(
   store: Store,
   ipc: Pick<typeof ipcMain, 'handle'> = ipcMain
 ): void {
-  ipc.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
     'repos:getBaseRefDefault',
+    'main-only',
     async (
       _event,
       args: { repoId: string; hostId?: ExecutionHostId }
@@ -58,8 +61,9 @@ export function registerBaseRefQueryHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'repos:searchBaseRefs',
+    'main-only',
     async (
       _event,
       args: { repoId: string; query: string; limit?: number; hostId?: ExecutionHostId }
@@ -68,8 +72,9 @@ export function registerBaseRefQueryHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'repos:searchBaseRefDetails',
+    'main-only',
     async (
       _event,
       args: { repoId: string; query: string; limit?: number; hostId?: ExecutionHostId }

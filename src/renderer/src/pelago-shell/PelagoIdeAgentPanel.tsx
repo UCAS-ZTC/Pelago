@@ -4,6 +4,8 @@ import { toast } from 'sonner'
 import { useKeepFloatingTerminalTriggerClear } from '@/components/floating-terminal/trigger/floating-terminal-trigger-keep-clear'
 import { useTranslate } from '@/i18n/use-translate'
 import { closeStructuredAgentSession } from '@/runtime/native-chat/requests/structured-agent-session-close'
+import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
+import { formatPelagoIdeAgentName } from './PelagoIdeAgentComposer'
 import { PelagoIdeAgentPanelView } from './PelagoIdeAgentPanelView'
 import {
   createPelagoIdeAgentThread,
@@ -11,8 +13,10 @@ import {
   deletePelagoIdeAgentThread,
   renamePelagoIdeAgentThread,
   selectPelagoIdeAgentThread,
+  updatePelagoIdeAgentComposerDraft,
   updatePelagoIdeAgentThread
 } from './pelago-ide-agent-session-registry'
+import type { PelagoIdeModelSelectionRef } from './pelago-ide-agent-session-storage'
 import { setPelagoIdeRightAgentOpen, setPelagoIdeRightAgentWidth } from './pelago-ide-layout-store'
 import { usePelagoIdeAgentPanel } from './use-pelago-ide-agent-panel'
 import { usePelagoIdePaneResize } from './use-pelago-ide-pane-resize'
@@ -147,6 +151,107 @@ export function PelagoIdeAgentPanel({
     }
   }, [effectiveHostId, requestSeqRef, setLaunchError, setSetupAttentionCount, setStarting, target, worktreeId])
 
+  const switchActiveSessionToNewThread = useCallback(
+    (nextAgent: TuiAgent, nextModelSelection?: PelagoIdeModelSelectionRef | null) => {
+      if (!worktreeId) {
+        return
+      }
+      const preservedDraft = panel.draft
+      const preservedMode = panel.effectiveMode
+      requestSeqRef.current += 1
+      setStarting(false)
+      setLaunchError(null)
+      setSetupAttentionCount(0)
+      setDraftExecutionTarget('local')
+      if (nextModelSelection !== undefined) {
+        setDraftModelSelection(nextModelSelection)
+      }
+      const created = createPelagoIdeAgentThread(effectiveHostId, worktreeId, {
+        agent: nextAgent,
+        agentMode: preservedMode,
+        executionTarget: 'local',
+        personaBotId: effectivePersonaBotId ?? undefined,
+        personaBotName: effectivePersonaBot?.name ?? undefined,
+        modelSelection: nextModelSelection ?? draftModelSelection
+      })
+      updatePelagoIdeAgentThread(effectiveHostId, worktreeId, created.threadId, {
+        agent: nextAgent,
+        agentMode: preservedMode,
+        executionTarget: 'local',
+        ...(nextModelSelection !== undefined ? { modelSelection: nextModelSelection } : {})
+      })
+      updatePelagoIdeAgentComposerDraft(
+        effectiveHostId,
+        worktreeId,
+        { draft: preservedDraft, selectedAgent: nextAgent, agentMode: preservedMode },
+        created.threadId
+      )
+      const label =
+        nextAgent === 'pelago-direct' && nextModelSelection?.modelId
+          ? nextModelSelection.modelId
+          : formatPelagoIdeAgentName(nextAgent, t)
+      toast.info(
+        t('pelago.ide.composer.newThreadSwitchedToast', '已开启新对话线程并切换至 {{engine}}', {
+          engine: label
+        })
+      )
+    },
+    [
+      draftModelSelection,
+      effectiveHostId,
+      effectivePersonaBot?.name,
+      effectivePersonaBotId,
+      panel.draft,
+      panel.effectiveMode,
+      requestSeqRef,
+      setDraftExecutionTarget,
+      setDraftModelSelection,
+      setLaunchError,
+      setSetupAttentionCount,
+      setStarting,
+      t,
+      worktreeId
+    ]
+  )
+
+  const handlePanelModelSelect = useCallback(
+    (selection: PelagoIdeModelSelectionRef) => {
+      if (currentSession && currentSession.agent !== 'pelago-direct') {
+        switchActiveSessionToNewThread('pelago-direct', selection)
+        return
+      }
+      panel.handleModelSelect(selection)
+    },
+    [currentSession, panel, switchActiveSessionToNewThread]
+  )
+
+  const handlePanelAgentChange = useCallback(
+    (next: TuiAgent) => {
+      if (currentSession && next !== currentSession.agent) {
+        switchActiveSessionToNewThread(next)
+        return
+      }
+      setLaunchError(null)
+      setSetupAttentionCount(0)
+      setSelectedAgent(next)
+      if (worktreeId && panel.activeThread && !currentSession) {
+        updatePelagoIdeAgentThread(effectiveHostId, worktreeId, panel.activeThread.threadId, {
+          agent: next
+        })
+      }
+    },
+    [
+      currentSession,
+      effectiveHostId,
+      panel.activeThread,
+      setLaunchError,
+      setSelectedAgent,
+      setSetupAttentionCount,
+      switchActiveSessionToNewThread,
+      worktreeId
+    ]
+  )
+
   const handleSelectEmployee = useCallback(
     (nextBotId: string | null) => {
       setPersonaBotId(nextBotId)
@@ -229,12 +334,8 @@ export function PelagoIdeAgentPanel({
       onClosePanel={() => (onClose ? onClose() : setPelagoIdeRightAgentOpen(false))}
       onStartPrompt={(payload) => void panel.startSessionWithPrompt(payload)}
       onDraftChange={panel.setDraft}
-      onModelSelect={panel.handleModelSelect}
-      onAgentChange={(next) => {
-        setLaunchError(null)
-        setSetupAttentionCount(0)
-        setSelectedAgent(next)
-      }}
+      onModelSelect={handlePanelModelSelect}
+      onAgentChange={handlePanelAgentChange}
       onReviewChanges={panel.handleReviewChanges}
       onOpenModelFabricSettings={panel.handleOpenModelFabricSettings}
     />

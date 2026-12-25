@@ -7,6 +7,7 @@ import { setPelagoWorkspaceTier } from '@/app-shell/appearance/pelago-experience
 import { useAppStore } from '@/store/index'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import { getDefaultSettings } from '../../../../shared/orca-profiles/constants'
+import { KEYBINDING_DEFINITIONS } from '../../../../shared/keybindings/definitions'
 import type { PelagoModelFinopsSummary } from '../../../../shared/ztc-bots/pelago-model-finops-types'
 import { AccountsPane } from './accounts/AccountsPane'
 import { AgentsPane } from './agents/AgentsPane'
@@ -18,12 +19,23 @@ import { getClaudeSubagentNavigationTitle } from './agents/behavior/claude-subag
 import { getCodexHistorySharingTitle } from './agents/behavior/codex-history-sharing-copy'
 import { getCodexTerminalServerIsolationTitle } from './agents/runtime/codex-terminal-server-isolation-copy'
 import { ChatNamingSetting } from './chat/ChatNamingSetting'
+import { AgentDefaultSurfaceSection } from './agents/surfaces/AgentDefaultSurfaceSection'
+import { AGENT_DEFAULT_SURFACE_SECTION_ID } from './agents/agents-search'
 import {
   buildPlanAAccountsSearchEntries,
   buildPlanAAgentsSearchEntries
 } from './navigation/pelago-plan-a-settings-search'
+import { getMatchingPelagoDomainJumps } from './navigation/PelagoSettingsDomainJumps'
+import { SettingsSidebar } from './navigation/SettingsSidebar'
+import { renderStatsSettingsSection } from './page/settings-interface-secondary-section-renderers'
+import type { SettingsRenderContext } from './page/settings-render-context'
+import { ActiveSettingsSectionProvider } from './section-layout/SettingsSection'
+import { matchesSettingsSearch } from './search/settings-search'
+import { filterKeybindingDefinitionsForPelago } from './shortcuts/keybinding-title-copy'
+import { getShortcutsPaneSearchEntries } from './shortcuts/shortcuts-search'
 import { SessionHistorySettingsPane } from './session-history/SessionHistorySettingsPane'
 import { StatsPane } from '../stats/StatsPane'
+import { translate } from '@/i18n/i18n'
 
 const mocks = vi.hoisted(() => ({
   fetchFinops: vi.fn(),
@@ -313,10 +325,158 @@ describe('[P0-8] Plan A Settings Alignment across Accounts, Stats, Agents, Chat,
       'Pelago Model Routing Center & API Keys'
     ])
 
+    // R1-39 / R2-22: zero-CLI settings search hides disabled external CLIs & default surface section,
+    // exposes single opt-in external engines entry, and routes IM/A2A/Vault/SOP via first-class domain jumps.
+    expect(planAAgents.some((entry) => 'targetSectionId' in entry && entry.targetSectionId === AGENT_DEFAULT_SURFACE_SECTION_ID)).toBe(false)
+    expect(planAAgentTitles.has('External IDE / CLI Engines')).toBe(true)
+    expect(planAAgentTitles.has('MiMo Code')).toBe(false)
+    expect(planAAgentTitles.has('Prime Agent')).toBe(false)
+    expect(planAAgentTitles.has('Kimi')).toBe(false)
+
+    const shortcutEntriesZeroCli = getShortcutsPaneSearchEntries({ enabledExternalAgents: [] })
+    const combinedZeroCli = [...planAAgents, ...planAAccounts, ...shortcutEntriesZeroCli]
+    const imSettingMatches = combinedZeroCli.filter((entry) => matchesSettingsSearch('IM', entry))
+    expect(imSettingMatches.some((entry) => /mimo|prime|kimi/i.test(entry.title))).toBe(false)
+
+    const imDomainJumps = getMatchingPelagoDomainJumps('IM', false, translate, false)
+    expect(imDomainJumps.some((entry) => entry.id === 'jump-hub-im-bridge')).toBe(true)
+
+    expect(optedInAgents.some((entry) => 'agentId' in entry && entry.agentId === 'claude')).toBe(true)
+
     const claudeAccounts = buildPlanAAccountsSearchEntries(['claude'])
     expect(claudeAccounts.some((entry) => /claude/i.test(entry.title))).toBe(true)
     expect(claudeAccounts.some((entry) => /minimax/i.test(entry.title))).toBe(false)
     expect(claudeAccounts.some((entry) => /codex/i.test(entry.title))).toBe(false)
+  })
+
+  it('[R2-22] real setSettingsSearchQuery("IM") in SettingsSidebar jumps directly to IM Bridge, filters disabled external CLI shortcuts, and updates zero-CLI Stats subtitle', () => {
+    const closeSettingsPage = vi.fn()
+    const openZtcDashboardPage = vi.fn()
+    useAppStore.setState({
+      activeView: 'settings',
+      settings: makeSettings({ pelagoEnabledExternalAgents: [] }),
+      closeSettingsPage,
+      openZtcDashboardPage
+    })
+
+    // Drive real search state via setSettingsSearchQuery (never bypassing via settingsSearchQuery).
+    useAppStore.getState().setSettingsSearchQuery('IM')
+    expect(useAppStore.getState().settingsSearchInputQuery).toBe('IM')
+
+    render(
+      <SettingsSidebar
+        activeSectionId="general"
+        settings={makeSettings({ pelagoEnabledExternalAgents: [] })}
+        generalGroups={[]}
+        repoSections={[]}
+        searchCandidates={[]}
+        onBack={vi.fn()}
+        onSelectSection={vi.fn()}
+        onOpenSearchResult={vi.fn()}
+      />
+    )
+
+    const imJumpButton = screen.getByRole('option', { name: /Feishu \/ Telegram IM Channels/i })
+    fireEvent.click(imJumpButton)
+    expect(closeSettingsPage).toHaveBeenCalledTimes(1)
+    expect(openZtcDashboardPage).toHaveBeenCalledWith('integrations', {
+      integrationsTab: 'im-bridge'
+    })
+
+    // Verify A2A, Vault, and SOP first-class jumps too.
+    closeSettingsPage.mockClear()
+    openZtcDashboardPage.mockClear()
+    getMatchingPelagoDomainJumps('A2A', false, translate, false)[0]?.run()
+    expect(openZtcDashboardPage).toHaveBeenLastCalledWith('integrations', {
+      integrationsTab: 'a2a'
+    })
+
+    getMatchingPelagoDomainJumps('Vault', false, translate, false)[0]?.run()
+    expect(openZtcDashboardPage).toHaveBeenLastCalledWith('shared', { sharedTab: 'vault' })
+
+    getMatchingPelagoDomainJumps('SOP', false, translate, false)[0]?.run()
+    expect(openZtcDashboardPage).toHaveBeenLastCalledWith('pipelines')
+
+    // Shortcuts search filters disabled external CLI tab.newAgent.* shortcuts when zero-CLI.
+    const defaultShortcutTitles = getShortcutsPaneSearchEntries().map((e) => e.title)
+    expect(defaultShortcutTitles.some((title) => /mimo|prime agent|kimi|claude|codex/i.test(title))).toBe(false)
+    const claudeShortcutTitles = getShortcutsPaneSearchEntries({
+      enabledExternalAgents: ['claude']
+    }).map((e) => e.title)
+    expect(claudeShortcutTitles.some((title) => /claude/i.test(title))).toBe(true)
+    expect(claudeShortcutTitles.some((title) => /mimo|prime agent|kimi/i.test(title))).toBe(false)
+
+    // Clearing search resets both settingsSearchInputQuery and settingsSearchQuery.
+    useAppStore.getState().setSettingsSearchQuery('')
+    expect(useAppStore.getState().settingsSearchInputQuery).toBe('')
+    expect(useAppStore.getState().settingsSearchQuery).toBe('')
+
+    // Zero-CLI Stats subtitle never lists Claude/Codex/OpenCode/Muse/Grok.
+    cleanup()
+    const makeCtx = (enabledExternalAgents: ('claude' | 'codex')[]): SettingsRenderContext =>
+      ({
+        model: {
+          settings: makeSettings({ pelagoEnabledExternalAgents: enabledExternalAgents }),
+          settingsHostScope: { target: { kind: 'local' }, available: true },
+          runtimeEnvironments: []
+        },
+        navigation: {
+          getSectionSearchEntries: () => []
+        },
+        view: {
+          isSectionMounted: () => false
+        }
+      }) as unknown as SettingsRenderContext
+
+    const { rerender } = render(
+      <ActiveSettingsSectionProvider value="stats">
+        {renderStatsSettingsSection(makeCtx([]))}
+      </ActiveSettingsSectionProvider>
+    )
+    expect(
+      screen.getByText(/Pelago Direct usage, Model Routing Center tier spend/i)
+    ).toBeTruthy()
+    expect(screen.queryByText(/Claude, Codex, OpenCode, Muse/i)).toBeNull()
+
+    rerender(
+      <ActiveSettingsSectionProvider value="stats">
+        {renderStatsSettingsSection(makeCtx(['claude']))}
+      </ActiveSettingsSectionProvider>
+    )
+    expect(screen.getByText(/Claude, Codex, OpenCode, Muse/i)).toBeTruthy()
+  })
+
+  it('[R1-39] AgentDefaultSurfaceSection shows calm zero-CLI active copy (never "Chat UI is off") and filters agent-tab shortcuts', () => {
+    const { rerender } = render(
+      <AgentDefaultSurfaceSection
+        settings={makeSettings({ pelagoEnabledExternalAgents: [] })}
+        presentation="switch"
+      />
+    )
+    expect(screen.getByText(/Built-in Chat UI is active/i)).toBeTruthy()
+    expect(screen.queryByText(/Chat UI is off/i)).toBeNull()
+
+    rerender(
+      <AgentDefaultSurfaceSection
+        settings={makeSettings({ pelagoEnabledExternalAgents: [] })}
+        presentation="tiles"
+      />
+    )
+    const detailsEl = document.querySelector('details')
+    expect(detailsEl).not.toBeNull()
+    expect(detailsEl?.open).toBe(false)
+
+    const sampleDefs = KEYBINDING_DEFINITIONS.filter(
+      (def) =>
+        def.id === 'app.settings' ||
+        def.id === 'tab.newAgent.claude' ||
+        def.id === 'tab.newAgent.codex'
+    )
+    const filteredZeroCli = filterKeybindingDefinitionsForPelago(sampleDefs, [])
+    expect(filteredZeroCli.map((d) => d.id)).toEqual(['app.settings'])
+
+    const filteredClaude = filterKeybindingDefinitionsForPelago(sampleDefs, ['claude'])
+    expect(filteredClaude.map((d) => d.id)).toEqual(['app.settings', 'tab.newAgent.claude'])
   })
 
   it('StatsPane renders real Pelago Direct & Model Fabric FinOps by default and hides empty external-CLI boilerplate', async () => {

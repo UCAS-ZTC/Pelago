@@ -1,17 +1,26 @@
 // Narrow-viewport modal drawer overlays (sidebar, projects tree, narrow IDE Explorer/Agent sheets) and shell-level dialogs.
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
+import { RecoverableRenderErrorBoundary } from '@/components/error-boundaries/RecoverableRenderErrorBoundary'
 import { useTranslate } from '@/i18n/use-translate'
-import { PelagoIdeAgentPanel } from './PelagoIdeAgentPanel'
-import { PelagoIdeExplorerSidebar } from './PelagoIdeExplorerSidebar'
 import { setPelagoIdeNarrowLeftSheetOpen, type PelagoIdeLeftTab } from './pelago-ide-layout-store'
 import { markPelagoWhatsNewSeen, OPEN_PELAGO_WHATS_NEW_EVENT } from './pelago-shell-preferences'
-import { PelagoWhatsNewSheet } from './PelagoWhatsNewSheet'
+import { LazyPelagoIdeAgentPanel, LazyPelagoIdeExplorerSidebar } from './PelagoShellLazySlots'
 
-const SidebarFeedbackDialog = lazyWithRetry(() =>
-  import('@/components/sidebar/sidebar-feedback/SidebarFeedbackDialog').then((module) => ({
-    default: module.SidebarFeedbackDialog
-  }))
+const LazyPelagoWhatsNewSheet = lazyWithRetry(
+  () =>
+    import('./PelagoWhatsNewSheet').then((module) => ({
+      default: module.PelagoWhatsNewSheet
+    })),
+  { reloadKey: 'pelago-whats-new-sheet' }
+)
+
+const SidebarFeedbackDialog = lazyWithRetry(
+  () =>
+    import('@/components/sidebar/sidebar-feedback/SidebarFeedbackDialog').then((module) => ({
+      default: module.SidebarFeedbackDialog
+    })),
+  { reloadKey: 'pelago-sidebar-feedback-dialog' }
 )
 
 function useNarrowDrawerFocus(): React.RefObject<HTMLDivElement | null> {
@@ -188,13 +197,22 @@ export function PelagoNarrowIdeSheets({
         label={t('pelago.ide.explorerSidebarAria', 'IDE Explorer sidebar')}
         onClose={onClose}
       >
-        <PelagoIdeExplorerSidebar
-          activeTab={activeWorktreeId ? leftTab : 'worktrees'}
-          width={280}
-          resizable={false}
-          activeWorktreeId={activeWorktreeId}
-          isWebClient={isWebClient}
-        />
+        <RecoverableRenderErrorBoundary
+          boundaryId="pelago.ide.narrow-explorer"
+          surface="sidebar"
+          compact
+          resetKey={`${hostId}:${activeWorktreeId ?? 'none'}:${leftTab}`}
+        >
+          <Suspense fallback={null}>
+            <LazyPelagoIdeExplorerSidebar
+              activeTab={activeWorktreeId ? leftTab : 'worktrees'}
+              width={280}
+              resizable={false}
+              activeWorktreeId={activeWorktreeId}
+              isWebClient={isWebClient}
+            />
+          </Suspense>
+        </RecoverableRenderErrorBoundary>
       </PelagoNarrowIdeSheetOverlay>
     )
   }
@@ -206,13 +224,22 @@ export function PelagoNarrowIdeSheets({
         label={t('pelago.ide.agentPanelAria', 'AI Coding Agent panel')}
         onClose={onClose}
       >
-        <PelagoIdeAgentPanel
-          key={`narrow:${hostId}:${activeWorktreeId ?? 'none'}`}
-          worktreeId={activeWorktreeId}
-          width={340}
-          resizable={false}
-          onClose={onClose}
-        />
+        <RecoverableRenderErrorBoundary
+          boundaryId="pelago.ide.narrow-agent"
+          surface="sidebar"
+          compact
+          resetKey={`${hostId}:${activeWorktreeId ?? 'none'}`}
+        >
+          <Suspense fallback={null}>
+            <LazyPelagoIdeAgentPanel
+              key={`narrow:${hostId}:${activeWorktreeId ?? 'none'}`}
+              worktreeId={activeWorktreeId}
+              width={340}
+              resizable={false}
+              onClose={onClose}
+            />
+          </Suspense>
+        </RecoverableRenderErrorBoundary>
       </PelagoNarrowIdeSheetOverlay>
     )
   }
@@ -243,15 +270,33 @@ export function PelagoShellDialogs({
 
   return (
     <>
-      <PelagoWhatsNewSheet
-        open={whatsNewOpen}
-        version={appVersion}
-        onOpenChange={onWhatsNewOpenChange}
-      />
+      {whatsNewOpen ? (
+        <RecoverableRenderErrorBoundary
+          boundaryId="pelago.whats-new-sheet"
+          surface="modal"
+          compact
+          resetKey={appVersion}
+        >
+          <Suspense fallback={null}>
+            <LazyPelagoWhatsNewSheet
+              open={whatsNewOpen}
+              version={appVersion}
+              onOpenChange={onWhatsNewOpenChange}
+            />
+          </Suspense>
+        </RecoverableRenderErrorBoundary>
+      ) : null}
       {feedbackOpen ? (
-        <Suspense fallback={null}>
-          <SidebarFeedbackDialog open={feedbackOpen} onOpenChange={onFeedbackOpenChange} />
-        </Suspense>
+        <RecoverableRenderErrorBoundary
+          boundaryId="pelago.feedback-dialog"
+          surface="modal"
+          compact
+          resetKey="feedback"
+        >
+          <Suspense fallback={null}>
+            <SidebarFeedbackDialog open={feedbackOpen} onOpenChange={onFeedbackOpenChange} />
+          </Suspense>
+        </RecoverableRenderErrorBoundary>
       ) : null}
     </>
   )

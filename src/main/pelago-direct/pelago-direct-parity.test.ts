@@ -482,10 +482,20 @@ describe('Pelago Direct P0-3: Model Policy enforcement & Department soft budget 
     expect(blocked.errorMessage).toMatch(/blocked by organization model policy/i)
   })
 
-  it('fires department-level soft budget warnings in buildDirectBudgetCheck when departments & allBots are provided', () => {
+  it('fires department-level soft budget warnings in buildDirectBudgetCheck when departments & allBots are provided', async () => {
     const ledger = PelagoModelLedgerStore.open(':memory:')
     try {
-      vi.spyOn(ledgerModule, 'getHostModelLedgerStore').mockReturnValue(ledger)
+      vi.spyOn(ledgerModule, 'getHostModelLedgerRemote').mockReturnValue({
+        readAllSpendTotalsSnapshot: async (now?: number) => ledger.readAllSpendTotalsSnapshot(now),
+        readBotSpendTotals: async (botId: string, now?: number) =>
+          ledger.readBotSpendTotals(botId, now),
+        readDepartmentSpendTotals: async (
+          deptIds: string | readonly string[],
+          now?: number,
+          memberBotIds?: readonly string[]
+        ) => ledger.readDepartmentSpendTotals(deptIds, now, memberBotIds),
+        readCompanySpendTotals: async (now?: number) => ledger.readCompanySpendTotals(now)
+      } as never)
       const now = Date.now()
       ledger.recordUsageEvent({
         id: 'evt-dept-1',
@@ -552,7 +562,7 @@ describe('Pelago Direct P0-3: Model Policy enforcement & Department soft budget 
         allBots: [bot, peerBot]
       })
       expect(check).toBeDefined()
-      expect(check!()).toBeNull()
+      expect(await check!()).toBeNull()
       expect(warnings).toHaveLength(1)
       expect(warnings[0]).toContain('[Dept: Engineering]')
     } finally {

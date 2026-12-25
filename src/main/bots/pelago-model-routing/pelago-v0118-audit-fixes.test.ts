@@ -254,7 +254,7 @@ describe('FinOps pricing table, provider-scoped overrides, savings & subtree bud
     ])
   })
 
-  it('aggregates department subtree + headBotId in summarizeUsage({ deptId }) and reserves in-flight USD', () => {
+  it('aggregates department subtree + headBotId in summarizeUsage({ deptId }) and reserves in-flight USD', async () => {
     const store = memLedger()
     const now = 1_800_000_000_000
     const departments: PelagoDepartmentRecord[] = [
@@ -335,7 +335,7 @@ describe('FinOps pricing table, provider-scoped overrides, savings & subtree bud
     const bot = { id: 'bot-burst', name: 'Burst', agent: 'pelago-direct' } as Bot
     const release = trackInFlightBudgetRequest('bot-burst', { estimatedUsd: 0.6 })
     try {
-      const status = evaluateLayeredBotBudgetStatus({
+      const status = await evaluateLayeredBotBudgetStatus({
         bot,
         effectiveBudget: { dailyHardUsd: 0.5 },
         ledger: store,

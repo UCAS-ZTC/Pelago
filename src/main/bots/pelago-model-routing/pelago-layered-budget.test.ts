@@ -93,7 +93,7 @@ describe('pelago 3-layer aggregate budgets & monotonic clamping', () => {
     expect(attemptedEscape.budget?.dailyHardUsd).toBe(10)
   })
 
-  it('enforces Company aggregate and ancestor Department subtree aggregate hard caps across multiple bots', () => {
+  it('enforces Company aggregate and ancestor Department subtree aggregate hard caps across multiple bots', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'pelago-budget-'))
     tempDirs.push(dir)
     const ledger = PelagoModelLedgerStore.open(join(dir, 'ledger.sqlite'))
@@ -142,7 +142,7 @@ describe('pelago 3-layer aggregate budgets & monotonic clamping', () => {
       })
 
       // bot_a alone spent $5 (< $8), but ancestor division div_eng subtree spent $9 >= $8.
-      const deptHit = evaluateLayeredBotBudgetStatus({
+      const deptHit = await evaluateLayeredBotBudgetStatus({
         bot: makeBot('bot_a', 'dept_web'),
         companyPolicy: { budget: { dailyHardUsd: 20 } },
         departments: depts,
@@ -153,7 +153,7 @@ describe('pelago 3-layer aggregate budgets & monotonic clamping', () => {
       expect(deptHit.reasons.join(' ')).toContain('[Dept: Engineering]')
 
       // bot_ops in another department spent $0, but total company spend is $9 >= $8 company cap.
-      const companyHit = evaluateLayeredBotBudgetStatus({
+      const companyHit = await evaluateLayeredBotBudgetStatus({
         bot: makeBot('bot_ops', 'dept_ops'),
         companyPolicy: { budget: { dailyHardUsd: 8 } },
         departments: depts,
@@ -164,7 +164,7 @@ describe('pelago 3-layer aggregate budgets & monotonic clamping', () => {
       expect(companyHit.reasons.join(' ')).toContain('[Company]')
 
       // Standalone non-bot session (`bot: null`) still enforces Company aggregate cap.
-      const standaloneHit = evaluateLayeredBotBudgetStatus({
+      const standaloneHit = await evaluateLayeredBotBudgetStatus({
         bot: null,
         companyPolicy: { budget: { dailyHardUsd: 8 } },
         ledger,
@@ -174,21 +174,25 @@ describe('pelago 3-layer aggregate budgets & monotonic clamping', () => {
 
       // Corrupt company policy & unavailable departments both fail closed.
       expect(
-        evaluateLayeredBotBudgetStatus({
-          bot: makeBot('bot_ops', 'dept_ops'),
-          companyPolicy: CORRUPT_MODEL_POLICY_FAIL_CLOSED,
-          ledger,
-          now
-        }).hardLocked
+        (
+          await evaluateLayeredBotBudgetStatus({
+            bot: makeBot('bot_ops', 'dept_ops'),
+            companyPolicy: CORRUPT_MODEL_POLICY_FAIL_CLOSED,
+            ledger,
+            now
+          })
+        ).hardLocked
       ).toBe(true)
       expect(
-        evaluateLayeredBotBudgetStatus({
-          bot: makeBot('bot_head_only'),
-          companyPolicy: null,
-          departmentsUnavailable: true,
-          ledger,
-          now
-        }).hardLocked
+        (
+          await evaluateLayeredBotBudgetStatus({
+            bot: makeBot('bot_head_only'),
+            companyPolicy: null,
+            departmentsUnavailable: true,
+            ledger,
+            now
+          })
+        ).hardLocked
       ).toBe(true)
     } finally {
       ledger.close()

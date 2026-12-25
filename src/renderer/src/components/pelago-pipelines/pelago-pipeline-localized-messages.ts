@@ -118,6 +118,26 @@ function formatRunErrorInternal(t: Translate, errorMessage: string, depth: numbe
       { model: tierExceeded[1]!, tier: tierExceeded[2]!, ceiling: tierExceeded[3]! }
     )
   }
+  const sourceFileMissing =
+    /^Source file not found or inaccessible: "([\s\S]+?)"\./.exec(trimmed) ??
+    /ENOENT: no such file or directory,\s*(?:realpath|open|stat|lstat)\s+'([\s\S]+?)'/.exec(trimmed)
+  if (sourceFileMissing) {
+    return t(
+      'pelago.artifacts.sourceFileNotFound',
+      'Source file not found or inaccessible: {{path}}. Please check the file path.',
+      { path: sourceFileMissing[1]! }
+    )
+  }
+  const sourcePermissionDenied = /^Permission denied reading source file: "([\s\S]+?)"\./.exec(
+    trimmed
+  )
+  if (sourcePermissionDenied) {
+    return t(
+      'pelago.artifacts.sourceFilePermissionDenied',
+      'Permission denied reading source file: {{path}}.',
+      { path: sourcePermissionDenied[1]! }
+    )
+  }
   const noModelInCeiling =
     /^No authorized, healthy model is available within tier ceiling "([a-z]+)"( \(budget locked to economy\))?\./.exec(
       trimmed

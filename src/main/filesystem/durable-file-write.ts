@@ -126,16 +126,25 @@ export function durableWriteTempPath(finalPath: string, owner?: string): string 
   return `${finalPath}.${process.pid}.${Date.now()}.${Math.random().toString(16).slice(2)}${ownerSuffix}.tmp`
 }
 
-/** Reclaim crashed writers’ temps; age guards protect other instances, and same-PID files need owner exit. */
+/** Reclaim crashed writers’ temps; age guards protect live sibling writers, and same-PID files require retiredOwner. */
 export async function removeStaleDurableWriteTempFiles(
   finalPath: string,
-  options: { minimumAgeMs?: number; retiredOwner?: string } = {}
+  options: {
+    minimumAgeMs?: number
+    ownerTag?: string
+    cleanupOtherPids?: boolean
+    retiredOwner?: string
+  } = {}
 ): Promise<void> {
   const directory = dirname(finalPath)
   const prefix = `${basename(finalPath)}.`
   const ownPrefix = `${prefix}${process.pid}.`
+  const ownerTagSuffix =
+    options.ownerTag === undefined ? null : `.owner-${options.ownerTag}.tmp`
   const retiredOwnerSuffix =
     options.retiredOwner === undefined ? null : `.owner-${options.retiredOwner}.tmp`
+  const cleanOtherPids =
+    options.cleanupOtherPids ?? (retiredOwnerSuffix === null || ownerTagSuffix !== null)
   try {
     const names = await readdir(directory)
     await Promise.all(
@@ -144,10 +153,14 @@ export async function removeStaleDurableWriteTempFiles(
           if (!name.startsWith(prefix) || !name.endsWith('.tmp')) {
             return false
           }
-          // The caller must await owner exit before reclaiming its current-process files.
-          return retiredOwnerSuffix === null
-            ? !name.startsWith(ownPrefix)
-            : name.startsWith(ownPrefix) && name.endsWith(retiredOwnerSuffix)
+          const isOwnPid = name.startsWith(ownPrefix)
+          if (isOwnPid) {
+            return retiredOwnerSuffix !== null && name.endsWith(retiredOwnerSuffix)
+          }
+          if (!cleanOtherPids) {
+            return false
+          }
+          return ownerTagSuffix === null || name.endsWith(ownerTagSuffix)
         })
         .map(async (name) => {
           const path = join(directory, name)

@@ -163,13 +163,15 @@ export function PelagoIdeBreadcrumbs({
   hostIdOverride = null,
   activeFile,
   pane,
-  onSelectFile
+  onSelectFile,
+  actionsSlotRef
 }: {
   worktreeId: string
   hostIdOverride?: string | null
   activeFile: OpenFile
   pane: PelagoIdeSplitPane
   onSelectFile?: (fileId: string, pane: PelagoIdeSplitPane) => void
+  actionsSlotRef?: React.Ref<HTMLDivElement>
 }): React.JSX.Element {
   const t = useTranslate()
   const parsedHostId = parseExecutionHostId(hostIdOverride)?.id
@@ -279,8 +281,9 @@ export function PelagoIdeBreadcrumbs({
     <nav
       data-pelago-ide-breadcrumbs={pane}
       aria-label={t('pelago.ide.breadcrumbs.aria', 'File path breadcrumbs')}
-      className="scrollbar-none flex h-7 min-h-7 shrink-0 items-center gap-0.5 overflow-x-auto border-b border-border/60 bg-[var(--editor-surface)] px-2.5 select-none"
+      className="flex h-7 min-h-7 shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-[var(--editor-surface)] px-2.5 select-none"
     >
+      <div className="scrollbar-none flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto">
       <BreadcrumbDirSegment
         segmentIndex={0}
         label={workspaceName}
@@ -394,6 +397,12 @@ export function PelagoIdeBreadcrumbs({
           <span>{t('pelago.ide.breadcrumbs.copied', 'Copied')}</span>
         </span>
       ) : null}
+      </div>
+      <div
+        ref={actionsSlotRef}
+        data-pelago-ide-breadcrumb-actions={pane}
+        className="flex shrink-0 items-center gap-1"
+      />
     </nav>
   )
 }

@@ -43,10 +43,7 @@ import {
   buildAgentLaunchRouteInput,
   worktreeLaunchWorkspace
 } from '@/lib/agent-session/launch/routing/agent-launch-route-input'
-import { findFirstIndexedWorktree } from '@/lib/workspace/ownership/worktree-runtime-owner-index'
-import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
-import { LOCAL_EXECUTION_HOST_ID } from '../../../../../../shared/execution-host/execution-host'
-import { parseWslUncPath } from '../../../../../../shared/file-access/wsl-paths'
+import { supportsPelagoDirectHost } from '../../../../../../shared/agent-launch/pelago-direct-host-support'
 import { revealPelagoIdeBottomTerminal } from '@/pelago-shell/pelago-ide-layout-store'
 
 type SourceControlAiLaunchStoreSnapshot = Pick<AppState, 'settings'> & WorktreeAgentInventoryState
@@ -182,22 +179,12 @@ export async function launchSourceControlRecoveryAgentWithDefault({
       ? placementWorkspaceId
       : undefined
 
-  // A saved or default agent may open as a chat without its CLI; Pelago Direct stays strictly local native.
-  const isLocalNativeForDirect = (): boolean => {
+  const supportsDirectOnHost = (): boolean => {
     const route = buildAgentLaunchRouteInput(liveStore, { agent: 'pelago-direct', workspace })
-    if (
-      route.executionHostId !== LOCAL_EXECUTION_HOST_ID ||
-      route.projectExecutionKind === 'ssh' ||
-      route.projectRuntime?.status === 'repair-required' ||
-      route.projectRuntime?.runtime.kind === 'wsl'
-    ) {
-      return false
-    }
-    const wtPath = findFirstIndexedWorktree(
-      selectWorktreesByRepo(liveStore) ?? {},
-      activeWorktreeId
-    )?.path
-    return !(wtPath && parseWslUncPath(wtPath))
+    return supportsPelagoDirectHost(route.executionHostId, {
+      projectExecutionKind: route.projectExecutionKind,
+      projectRuntime: route.projectRuntime
+    })
   }
   const enabledExternalAgents =
     preferences.pelagoEnabledExternalAgents ??
@@ -205,7 +192,7 @@ export async function launchSourceControlRecoveryAgentWithDefault({
     []
   const opensAsChat = (agent: TuiAgent): boolean =>
     (!placementWorkspaceId || agent === 'pelago-direct') &&
-    (agent !== 'pelago-direct' || isLocalNativeForDirect()) &&
+    (agent !== 'pelago-direct' || supportsDirectOnHost()) &&
     agentChoiceMayOpenAsChat(
       useAppStore.getState(),
       agent,

@@ -15,6 +15,7 @@ import {
   togglePelagoIdeRightAgentOpen
 } from './pelago-ide-layout-store'
 import { switchPelagoWorkspaceTier } from './pelago-mode-workspace-memory'
+import { getPelagoIdeFocusedFileId } from './pelago-ide-focused-file'
 import {
   activatePelagoIdeRightTab,
   getPelagoIdeWorktreeSplitState,
@@ -100,8 +101,15 @@ export function buildCommandCenterCommands(args: {
       run: () => {
         const s = useAppStore.getState()
         const wtId = activeWorktreeId ?? s.activeWorktreeId
-        const activeId = wtId ? (s.activeFileIdByWorktree[wtId] ?? s.activeFileId) : null
-        if (wtId && activeId) { openPelagoIdeSplitRight(wtId, activeId) }
+        const fallbackId = wtId ? (s.activeFileIdByWorktree[wtId] ?? s.activeFileId) : null
+        const focusedId = getPelagoIdeFocusedFileId(wtId, fallbackId)
+        if (wtId && focusedId) {
+          const focusedFile = s.openFiles.find((file) => file.id === focusedId)
+          if (focusedFile?.isPreview) {
+            s.makePreviewFilePermanent(focusedFile.id)
+          }
+          openPelagoIdeSplitRight(wtId, focusedId, fallbackId)
+        }
         window.dispatchEvent(new CustomEvent(PELAGO_IDE_SPLIT_RIGHT_EVENT))
       }
     },

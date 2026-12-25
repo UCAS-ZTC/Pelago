@@ -7,7 +7,11 @@ import type { PairingAdminRpcContext, RpcRequest, RpcResponse } from '../core'
 import { errorResponse } from '../responses/rpc-response'
 import { RuntimeRpcBinaryRouting } from './runtime-rpc-binary-routing'
 import { classifyRuntimeLongPoll, type RuntimeLongPollClass } from './runtime-rpc-long-poll'
-import { OWNER_RPC_CALLER_SCOPE, type RpcCallerScope } from '../callers/rpc-caller-scope'
+import {
+  botCliRpcCallerScope,
+  OWNER_RPC_CALLER_SCOPE,
+  type RpcCallerScope
+} from '../callers/rpc-caller-scope'
 import { LOCAL_CLI_RPC_CALLER } from '../callers/rpc-caller-identity'
 import {
   registerRuntimeMetadataForBotCli,
@@ -189,7 +193,7 @@ export class RuntimeRpcRequestAdmission extends RuntimeRpcBinaryRouting {
     }
     const botCliSession = verifyBotCliAuthToken(request.authToken)
     if (botCliSession) {
-      return { request, callerScope: OWNER_RPC_CALLER_SCOPE, botCliSession }
+      return { request, callerScope: botCliRpcCallerScope(botCliSession.kind), botCliSession }
     }
     return { error: this.buildError(request.id, 'unauthorized', 'Invalid auth token') }
   }

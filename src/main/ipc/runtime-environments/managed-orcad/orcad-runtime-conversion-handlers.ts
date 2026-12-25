@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 import type {
   OrcadManagedConversionResult,
   OrcadManagedPendingMigrationRow
@@ -13,8 +14,10 @@ export function registerOrcadRuntimeConversionHandlers(
   getUserDataPath: () => string,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
-  ipc.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
     'runtimeEnvironments:convertSshHostToManagedOrcad',
+    'main-only',
     (
       _event,
       args: { sshTargetId: string; name: string }
@@ -26,8 +29,9 @@ export function registerOrcadRuntimeConversionHandlers(
       })
     }
   )
-  ipc.handle(
+  trustedIpc.handle(
     'runtimeEnvironments:listPendingOrcadMigrations',
+    'main-only',
     (): OrcadManagedPendingMigrationRow[] => listPendingManagedOrcadMigrations(getUserDataPath())
   )
 }

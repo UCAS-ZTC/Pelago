@@ -17,7 +17,7 @@ import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sa
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { startBotSession } from '../bot-chat-session'
 import { requireStructuredHost } from '../bot-structured-host'
-import { getHostModelLedgerStore } from '../pelago-model-routing/pelago-model-ledger-store'
+import { getHostModelLedgerRemote } from '../pelago-model-routing/pelago-model-ledger-store'
 import { aggregateVerificationSummaries } from './pelago-pipeline-gates'
 import {
   preRegisterSessionTurnRouting,
@@ -195,7 +195,7 @@ export async function executeDelegationPipelineStep(args: {
       .catch(() => [])
     let sessionCostUsd = 0
     try {
-      sessionCostUsd = getHostModelLedgerStore().readSessionSpendUsd(
+      sessionCostUsd = await getHostModelLedgerRemote().readSessionSpendUsd(
         sessionId,
         Math.max(0, stepStartedAtMs - 1_000)
       )

@@ -62,6 +62,7 @@ const { BOT_CONNECTOR_OFFER_METHOD, CONNECTOR_OFFER_NOT_SHOWN } =
 
 // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the offer handler reads only these runtime fields.
 const context = {
+  caller: { kind: 'local-cli' as const },
   runtime: {
     bots: { assertEnabled: () => {} },
     lookAround: { botOfLook: () => null },

@@ -156,7 +156,7 @@ export async function tryRunHandoffCheckpointViaModelFabric(
     ])
     const budgetLocked =
       options?.botId && companyPolicy?.budget
-        ? isBotBudgetHardLocked(options.botId, companyPolicy.budget)
+        ? await isBotBudgetHardLocked(options.botId, companyPolicy.budget)
         : false
     const allowedTiers: readonly PelagoRoutableTier[] = budgetLocked
       ? ['economy']

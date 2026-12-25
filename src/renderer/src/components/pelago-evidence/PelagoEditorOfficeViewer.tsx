@@ -45,16 +45,27 @@ export function PelagoEditorOfficeViewer({
     data: OfficePreviewRpcResult | null
     error: string | null
   } | null>(null)
-  const requestKey = `${runtimeEnvironmentId ?? 'local'}:${worktreeId}:${filePath}:${reloadNonce}`
+  const effectiveTarget =
+    byteSource?.target ??
+    (runtimeEnvironmentId
+      ? ({ kind: 'environment', environmentId: runtimeEnvironmentId } as const)
+      : ({ kind: 'local' } as const))
+  const effectiveConnectionId = byteSource?.connectionId
+  const targetKey =
+    effectiveTarget.kind === 'environment' ? effectiveTarget.environmentId : 'local'
+  const requestKey = `${targetKey}:${effectiveConnectionId ?? ''}:${worktreeId}:${filePath}:${reloadNonce}`
 
   useEffect(() => {
     let cancelled = false
-    const target = runtimeEnvironmentId
-      ? ({ kind: 'environment', environmentId: runtimeEnvironmentId } as const)
-      : ({ kind: 'local' } as const)
-    void callRuntimeRpc<OfficePreviewRpcResult>(target, 'pelago.artifacts.previewOffice', {
+    const rpcTarget =
+      byteSource?.target ??
+      (runtimeEnvironmentId
+        ? ({ kind: 'environment', environmentId: runtimeEnvironmentId } as const)
+        : ({ kind: 'local' } as const))
+    void callRuntimeRpc<OfficePreviewRpcResult>(rpcTarget, 'pelago.artifacts.previewOffice', {
       filePath,
-      worktreeId
+      worktreeId,
+      ...(effectiveConnectionId ? { connectionId: effectiveConnectionId } : {})
     })
       .then((data) => {
         if (!cancelled) {
@@ -73,7 +84,7 @@ export function PelagoEditorOfficeViewer({
     return () => {
       cancelled = true
     }
-  }, [filePath, requestKey, runtimeEnvironmentId, worktreeId])
+  }, [byteSource?.target, effectiveConnectionId, filePath, requestKey, runtimeEnvironmentId, worktreeId])
 
   const current = state?.key === requestKey ? state : null
   const activeReveal =

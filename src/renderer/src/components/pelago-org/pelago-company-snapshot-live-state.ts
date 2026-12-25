@@ -11,11 +11,31 @@ import { listModelFabricProviders } from '@/components/settings/bots/ztc-shared/
 import { fetchPelagoModelCatalog } from '@/components/settings/bots/ztc-shared/pelago-model-registry-client'
 import { readZtcSharedHub } from '@/components/settings/bots/ztc-shared/ztc-shared-bot-client'
 import { listZtcEventRules } from '@/components/ztc-events/ztc-events-client'
+import type { ModelFabricProvider } from '../../../../shared/model-fabric/model-fabric-schemas'
+import type { SnapshotLiveModelFabricProviderSummary } from '../../../../shared/ztc-bots/pelago-company-snapshot-diff-v2'
 import type { ZtcEventRule } from '../../../../shared/ztc-events/ztc-event-types'
 import { listLiveHostBotsForSnapshot } from './pelago-company-snapshot-bots-topics'
 import { isLegacySnapshotRpcError } from './pelago-company-snapshot-patch'
 import { exportSnapshotSharedSkills } from './pelago-company-snapshot-skills'
 import { fetchPelagoOrgState, type PelagoOrgRpcTarget } from './pelago-org-client'
+
+/** Projects live Model Fabric provider records into minimal endpoint/key-binding summaries for diff & import checks. */
+export function summarizeLiveModelFabricProviders(
+  providers: readonly ModelFabricProvider[] | undefined
+): SnapshotLiveModelFabricProviderSummary[] {
+  if (!providers || providers.length === 0) {
+    return []
+  }
+  return providers.map((provider) => ({
+    id: provider.id,
+    label: provider.label,
+    baseUrl: provider.baseUrl,
+    protocol: provider.protocol,
+    authHeaderMode: provider.authHeaderMode,
+    allowPrivateNetwork: provider.allowPrivateNetwork === true,
+    hasKeys: Array.isArray(provider.keys) && provider.keys.length > 0
+  }))
+}
 
 function ignoreLegacySnapshotRead<T>(fallback: T, extraCheck?: (err: unknown) => boolean) {
   return (err: unknown): T => {
@@ -63,6 +83,7 @@ export async function fetchLiveSnapshotState(target: PelagoOrgRpcTarget) {
     modelCatalog,
     rulesRes,
     modelFabricRes,
+    liveProviderSummaries: summarizeLiveModelFabricProviders(modelFabricRes?.providers),
     pipelinesRes,
     a2aRes,
     liveBots,

@@ -201,4 +201,40 @@ describe('PelagoIdeCommandCenter & Palette (M1B-1)', () => {
     expect(document.querySelector('[data-pelago-ide-workspace-tree]')).not.toBeNull()
     expect(screen.getByText('demo-repo')).toBeTruthy()
   })
+
+  it('tracks right split-pane focused file in command center capsule and shows actionable empty-workspace files hint when no workspace is open (R1-30 + R1-42)', () => {
+    useAppStore.setState({
+      activeWorktreeId: WT_ID,
+      activeFileId: 'f-left',
+      activeFileIdByWorktree: { [WT_ID]: 'f-left' },
+      openFiles: [
+        { id: 'f-left', filePath: '/repo/left.ts', relativePath: 'src/left.ts', worktreeId: WT_ID, language: 'typescript', mode: 'edit', isDirty: false },
+        { id: 'f-right', filePath: '/repo/right.py', relativePath: 'src/right.py', worktreeId: WT_ID, language: 'python', mode: 'edit', isDirty: false }
+      ] as never
+    })
+    openPelagoIdeSplitRight(WT_ID, 'f-right', 'f-left')
+
+    const { rerender } = render(
+      <TooltipProvider>
+        <PelagoIdeCommandCenter
+          activeWorktreeId={WT_ID}
+          workspaceLabel="demo-repo"
+          isEngineeringMode
+          isCodeProjectView
+        />
+      </TooltipProvider>
+    )
+    expect(document.querySelector('[data-pelago-ide-command-center]')?.textContent).toContain('right.py')
+
+    // With no active workspace in files mode, Ctrl+P shows accurate open-workspace guidance instead of "未找到匹配的最近工作区".
+    useAppStore.setState({ activeWorktreeId: null })
+    rerender(
+      <TooltipProvider>
+        <PelagoCommandCenterPalette open initialQuery="" isMac={false} onOpenChange={vi.fn()} />
+      </TooltipProvider>
+    )
+    expect(document.querySelector('[data-pelago-command-no-workspace-hint]')).not.toBeNull()
+    expect(document.querySelector('[data-pelago-command-open-folder]')).not.toBeNull()
+    expect(screen.queryByText('未找到匹配的最近工作区')).toBeNull()
+  })
 })

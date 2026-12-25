@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import { getIssue, searchIssues } from '../../linear/issues/linear-issue-lookups'
 import { listIssues, type LinearListFilter } from '../../linear/issues/linear-issue-listing'
 import { createIssue, updateIssue } from '../../linear/issues/linear-issue-mutations'
@@ -13,8 +14,10 @@ import type { LinearWorkspaceSelection } from '../../../shared/linear/workspace-
 const VALID_FILTERS = new Set<LinearListFilter>(['assigned', 'created', 'all', 'completed'])
 
 export function registerLinearIssueHandlers(ipc: IpcHandleRegistrar = ipcMain): void {
-  ipc.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
     'linear:searchIssues',
+    'main-only',
     async (
       _event,
       args: { query: string; limit?: number; workspaceId?: LinearWorkspaceSelection }
@@ -27,8 +30,9 @@ export function registerLinearIssueHandlers(ipc: IpcHandleRegistrar = ipcMain): 
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'linear:listIssues',
+    'main-only',
     async (
       _event,
       args?: {
@@ -53,8 +57,9 @@ export function registerLinearIssueHandlers(ipc: IpcHandleRegistrar = ipcMain): 
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'linear:createIssue',
+    'main-only',
     async (
       _event,
       args: {
@@ -106,15 +111,19 @@ export function registerLinearIssueHandlers(ipc: IpcHandleRegistrar = ipcMain): 
     }
   )
 
-  ipc.handle('linear:getIssue', async (_event, args: { id: string; workspaceId?: string }) => {
+  trustedIpc.handle(
+    'linear:getIssue',
+    'main-only',
+    async (_event, args: { id: string; workspaceId?: string }) => {
     if (typeof args?.id !== 'string' || !args.id.trim()) {
       return null
     }
     return getIssue(args.id.trim(), normalizeWorkspaceId(args.workspaceId))
   })
 
-  ipc.handle(
+  trustedIpc.handle(
     'linear:updateIssue',
+    'main-only',
     async (_event, args: { id: string; updates: LinearIssueUpdate; workspaceId?: string }) => {
       if (typeof args?.id !== 'string' || !args.id.trim()) {
         return { ok: false, error: 'Issue ID is required' }
@@ -163,8 +172,9 @@ export function registerLinearIssueHandlers(ipc: IpcHandleRegistrar = ipcMain): 
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'linear:addIssueComment',
+    'main-only',
     async (_event, args: { issueId: string; body: string; workspaceId?: string }) => {
       if (typeof args?.issueId !== 'string' || !args.issueId.trim()) {
         return { ok: false, error: 'Issue ID is required' }
@@ -180,8 +190,9 @@ export function registerLinearIssueHandlers(ipc: IpcHandleRegistrar = ipcMain): 
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'linear:issueComments',
+    'main-only',
     async (_event, args: { issueId: string; workspaceId?: string }) => {
       if (typeof args?.issueId !== 'string' || !args.issueId.trim()) {
         return []

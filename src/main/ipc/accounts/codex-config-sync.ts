@@ -5,6 +5,7 @@ import { getSystemCodexHomePath } from '../../codex/configuration/homes/codex-ho
 import { getCodexConfigSyncStatus } from '../../codex/configuration/settings/config-sync-stall'
 import type { CodexConfigSyncStatus } from '../../../shared/agent-accounts/codex/codex-config-sync-types'
 import type { CodexMirroredHomeStatus } from '../../codex-accounts/runtime-home/runtime-home-service-types'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 
 /** The read-only slice of the runtime home service this channel needs. */
 type CodexMirroredHomeResolver = {
@@ -15,10 +16,11 @@ export function registerCodexConfigSyncHandlers(
   runtimeHome: CodexMirroredHomeResolver,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
   if (ipc === ipcMain) {
     ipcMain.removeHandler('codexConfigSync:status')
   }
-  ipc.handle('codexConfigSync:status', (): CodexConfigSyncStatus => {
+  trustedIpc.handle('codexConfigSync:status', 'main-only', (): CodexConfigSyncStatus => {
     const systemHomePath = getSystemCodexHomePath()
     const mirrored = runtimeHome.getMirroredHostHomePathForStatus()
     if (mirrored.kind === 'unavailable') {

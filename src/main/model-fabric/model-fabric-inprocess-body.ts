@@ -71,7 +71,8 @@ export class ModelFabricInProcessError extends Error {
   constructor(
     message: string,
     readonly status: number,
-    readonly providerId?: string
+    readonly providerId?: string,
+    readonly code?: string
   ) {
     super(message)
     this.name = 'ModelFabricInProcessError'
@@ -92,14 +93,42 @@ export type OpenedInProcessResponse = {
   ollamaNative?: boolean
 }
 
+const HTML_DOC_PREFIX_RE =
+  /^(?:\uFEFF)?\s*(?:<!--[\s\S]*?-->\s*)*<(?:!doctype\s+html\b|html\b|head\b|body\b|title\b|div\b|h[1-6]\b|p\b|center\b|main\b|section\b|article\b|header\b|footer\b|form\b|table\b|pre\b|span\b|script\b|style\b|meta\b|link\b)/i
+
+export const UPSTREAM_HTML_RESPONSE_MESSAGE =
+  'upstream_html_response: Upstream returned an HTML page instead of API JSON (possible gateway error page, auth redirect, or incorrect Base URL).'
+
+export function isHtmlContentType(contentType: string | null | undefined): boolean {
+  if (typeof contentType !== 'string' || !contentType) {
+    return false
+  }
+  const lower = contentType.toLowerCase()
+  return lower.includes('text/html') || lower.includes('application/xhtml+xml')
+}
+
+export function looksLikeHtmlDocument(text: string): boolean {
+  return HTML_DOC_PREFIX_RE.test(text.slice(0, 512))
+}
+
 export function parseJsonObjectResponse(
   buf: Buffer,
   protocol: ModelFabricProtocol,
   secrets: readonly string[],
-  providerId: string
+  providerId: string,
+  contentType?: string
 ): Record<string, unknown> {
+  const rawText = buf.toString('utf8')
+  if (isHtmlContentType(contentType) || looksLikeHtmlDocument(rawText)) {
+    throw new ModelFabricInProcessError(
+      UPSTREAM_HTML_RESPONSE_MESSAGE,
+      502,
+      providerId,
+      'upstream_html_response'
+    )
+  }
   try {
-    const raw: unknown = JSON.parse(buf.toString('utf8'))
+    const raw: unknown = JSON.parse(rawText)
     const parsed = protocol === 'gemini' && Array.isArray(raw) ? raw.at(-1) : raw
     if (!isJsonRecord(parsed)) {
       throw new Error('Upstream response must be a JSON object.')

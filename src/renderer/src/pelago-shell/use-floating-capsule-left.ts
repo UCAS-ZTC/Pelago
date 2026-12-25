@@ -50,9 +50,26 @@ export function useFloatingCapsuleLeftPx({
       return undefined
     }
     const observed = new Map<'sidebar' | 'tree' | 'settings', HTMLElement>()
-    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(sync)
+    let rafId: number | null = null
+    let fallbackTimerId: number | null = null
+    let disposed = false
     let mo: MutationObserver | null = null
+
+    function cancelScheduledSync(): void {
+      if (rafId !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(rafId)
+        rafId = null
+      }
+      if (fallbackTimerId !== null && typeof window !== 'undefined') {
+        window.clearTimeout(fallbackTimerId)
+        fallbackTimerId = null
+      }
+    }
+
     function sync(): boolean {
+      if (disposed) {
+        return true
+      }
       const next: { sidebar?: number; tree?: number; settings?: number } = {}
       let missing = false
       for (const [key, selector] of active) {
@@ -89,24 +106,42 @@ export function useFloatingCapsuleLeftPx({
       }
       return !missing
     }
-    if (!sync() && typeof MutationObserver !== 'undefined') {
-      mo = new MutationObserver(() => {
+
+    function scheduleSync(): void {
+      if (disposed || rafId !== null || fallbackTimerId !== null) {
+        return
+      }
+      if (typeof requestAnimationFrame === 'function') {
+        rafId = requestAnimationFrame(() => {
+          rafId = null
+          sync()
+        })
+      } else if (typeof window !== 'undefined') {
+        fallbackTimerId = window.setTimeout(() => {
+          fallbackTimerId = null
+          sync()
+        }, 16)
+      } else {
         sync()
-      })
+      }
+    }
+
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(scheduleSync)
+    if (!sync() && typeof MutationObserver !== 'undefined') {
+      mo = new MutationObserver(scheduleSync)
       mo.observe(document.querySelector('[data-pelago-shell="company-desk"]') ?? document.body, {
         childList: true,
         subtree: true
       })
     }
-    const onResize = () => {
-      sync()
-    }
     if (typeof window !== 'undefined') {
-      window.addEventListener('resize', onResize)
+      window.addEventListener('resize', scheduleSync)
     }
     return () => {
+      disposed = true
+      cancelScheduledSync()
       if (typeof window !== 'undefined') {
-        window.removeEventListener('resize', onResize)
+        window.removeEventListener('resize', scheduleSync)
       }
       ro?.disconnect()
       mo?.disconnect()

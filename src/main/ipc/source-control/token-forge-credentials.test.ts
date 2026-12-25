@@ -1,17 +1,33 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const resetPreflightCache = vi.hoisted(() => vi.fn())
-const trustedSenderRef = vi.hoisted(() => ({ current: { id: 1 } as unknown }))
+const trustedSenderRef = vi.hoisted(() => ({ current: null as { id: number } | null }))
 
 vi.mock('electron', () => ({
   ipcMain: { handle: vi.fn() }
 }))
 
 vi.mock('../ui', () => ({
-  getTrustedUIRendererWebContents: () => trustedSenderRef.current
+  getTrustedUIRendererWebContents: () => trustedSenderRef.current,
+  isTrustedUIRenderer: (sender: { id: number }) =>
+    trustedSenderRef.current !== null && trustedSenderRef.current.id === sender.id
+}))
+
+vi.mock('../../window/desktop-bundle-paths', () => ({
+  desktopRendererHtmlPath: (page: string) =>
+    process.platform === 'win32' ? `C:\\app\\out\\renderer\\${page}` : `/app/out/renderer/${page}`
+}))
+
+vi.mock('../../window/workspace-space-window', () => ({
+  isWorkspaceSpaceWindowRenderer: () => false
+}))
+
+vi.mock('../../window/dashboard-popout-window', () => ({
+  isDashboardPopoutRenderer: () => false
 }))
 
 vi.mock('../../preflight/agent-detection', () => ({
@@ -36,8 +52,26 @@ const ENV_KEYS = [
 const savedEnv = new Map<string, string | undefined>()
 let tempDir: string | null = null
 
+function makeMainFrameEvent(id: number, subframe = false) {
+  const url = pathToFileURL(
+    process.platform === 'win32' ? 'C:\\app\\out\\renderer\\index.html' : '/app/out/renderer/index.html'
+  ).href
+  const mainFrame = { url }
+  return {
+    sender: {
+      id,
+      isDestroyed: () => false,
+      getType: () => 'window',
+      getURL: () => url,
+      mainFrame
+    },
+    senderFrame: subframe ? { url } : mainFrame
+  }
+}
+
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.stubEnv('ELECTRON_RENDERER_URL', '')
   trustedSenderRef.current = { id: 1 }
   for (const key of ENV_KEYS) {
     savedEnv.set(key, process.env[key])
@@ -67,7 +101,7 @@ afterEach(() => {
 
 describe('token-forge-credentials IPC handlers (Azure DevOps & Gitea)', () => {
   it('saves, reports non-secret status, and clears encrypted Azure DevOps and Gitea credentials', async () => {
-    const trustedEvent = { sender: trustedSenderRef.current }
+    const trustedEvent = makeMainFrameEvent(1)
     const handlers = new Map<string, (event: unknown, ...args: unknown[]) => Promise<unknown>>()
     registerTokenForgeCredentialHandlers({
       handle: (channel, handler) => {
@@ -161,7 +195,8 @@ describe('token-forge-credentials IPC handlers (Azure DevOps & Gitea)', () => {
         )
       }
     })
-    const untrustedEvent = { sender: { id: 999 } }
+    const untrustedEvent = makeMainFrameEvent(999)
+    const subframeEvent = makeMainFrameEvent(1, true)
     for (const channel of [
       'azureDevOps:saveCredential',
       'azureDevOps:clearCredential',
@@ -171,12 +206,13 @@ describe('token-forge-credentials IPC handlers (Azure DevOps & Gitea)', () => {
       'gitea:credentialStatus'
     ]) {
       await expect(handlers.get(channel)!(untrustedEvent, {})).rejects.toThrow(/Unauthorized/i)
+      await expect(handlers.get(channel)!(subframeEvent, {})).rejects.toThrow(/Unauthorized/i)
     }
 
     // Also fail closed when no trusted UI renderer is mounted
     trustedSenderRef.current = null
     await expect(
-      handlers.get('azureDevOps:credentialStatus')!({ sender: null })
+      handlers.get('azureDevOps:credentialStatus')!(makeMainFrameEvent(1))
     ).rejects.toThrow(/Unauthorized/i)
   })
 })

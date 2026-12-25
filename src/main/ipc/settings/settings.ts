@@ -15,6 +15,10 @@ import {
 } from '../../codex/app-server/shared-servers/codex-shared-server-rollout'
 import { normalizePelagoEnabledExternalAgents } from '../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import { haveSameDisabledTuiAgents } from '../../../shared/agent-launch/catalog/tui-agent-selection'
+import {
+  classifyTrustedIpcSender,
+  createTrustedIpcRegistrar
+} from '../renderer-requests/main-renderer-sender-trust'
 
 function haveSameEnabledExternalAgents(
   before: GlobalSettings['pelagoEnabledExternalAgents'],
@@ -31,11 +35,17 @@ export function registerSettingsHandlers(
   store: Store,
   agentAwakeService?: AgentAwakeService
 ): void {
+  const trustedIpc = createTrustedIpcRegistrar(ipcMain)
   registerLazySettingsImportAndAppIconHandlers(store)
-  ipcMain.handle('settings:protectSharedDraft', protectSharedDraft)
-  ipcMain.handle('settings:getDraftProtectionStatus', getDraftProtectionStatus)
-  ipcMain.handle(
+  trustedIpc.handle('settings:protectSharedDraft', 'main-only', protectSharedDraft)
+  trustedIpc.handle(
+    'settings:getDraftProtectionStatus',
+    'trusted-desktop',
+    getDraftProtectionStatus
+  )
+  trustedIpc.handle(
     'agentAwake:getStatus',
+    'trusted-desktop',
     () => agentAwakeService?.getStatus() ?? { mode: 'off', active: false }
   )
   agentAwakeService?.subscribe?.((status) => {
@@ -68,10 +78,11 @@ export function registerSettingsHandlers(
     withEffectiveSharedCodexServersSetting(
       await readSettingsWithRuntimeEnvironmentPreference(store, registryRoot())
     )
-  ipcMain.handle('settings:get', readSettings)
+  trustedIpc.handle('settings:get', 'trusted-desktop', readSettings)
 
-  ipcMain.handle(
+  trustedIpc.handle(
     'settings:update-pr-bot-author-override',
+    'main-only',
     async (event, args: { author: string; isBot: boolean }) => {
       const { applyPRBotAuthorOverride } =
         await import('../../../shared/source-control/review-comments/pr-bot-author-overrides')
@@ -87,10 +98,14 @@ export function registerSettingsHandlers(
 
   // PTYs can bind before hydration; transport authority selection needs persisted settings synchronously.
   ipcMain.on('settings:get-sync', async (event) => {
+    if (!classifyTrustedIpcSender(event, 'all-trusted-ui')) {
+      event.returnValue = null
+      return
+    }
     event.returnValue = await readSettings()
   })
 
-  ipcMain.handle('settings:set', async (event, args: Partial<GlobalSettings>) => {
+  trustedIpc.handle('settings:set', 'main-only', async (event, args: Partial<GlobalSettings>) => {
     const { handleSettingsSet } = await import('./settings-set-handler')
     const { sanitizedArgs, before, result } = await handleSettingsSet(
       store,
@@ -135,8 +150,9 @@ export function registerSettingsHandlers(
     return withEffectiveSharedCodexServersSetting(store.getSettings())
   })
 
-  ipcMain.handle(
+  trustedIpc.handle(
     'settings:set-active-runtime-environment-preference',
+    'main-only',
     async (event, args: { environmentId?: unknown }): Promise<GlobalSettings> => {
       const requestedEnvironmentId = args?.environmentId
       if (requestedEnvironmentId !== null && typeof requestedEnvironmentId !== 'string') {
@@ -158,16 +174,20 @@ export function registerSettingsHandlers(
     }
   )
 
-  ipcMain.handle('settings:listFonts', async () => {
+  trustedIpc.handle('settings:listFonts', 'trusted-desktop', async () => {
     const { listSystemFontFamilies } = await import('../../window/desktop-integration/system-fonts')
     return listSystemFontFamilies()
   })
 
-  ipcMain.handle('cache:getGitHub', () => {
+  trustedIpc.handle('cache:getGitHub', 'trusted-desktop', () => {
     return store.getGitHubCache()
   })
 
-  ipcMain.handle('cache:setGitHub', (_event, args: { cache: PersistedState['githubCache'] }) => {
-    store.setGitHubCache(keepMainRecordedPREntries(store, args.cache, store.getGitHubCache()))
-  })
+  trustedIpc.handle(
+    'cache:setGitHub',
+    'main-only',
+    (_event, args: { cache: PersistedState['githubCache'] }) => {
+      store.setGitHubCache(keepMainRecordedPREntries(store, args.cache, store.getGitHubCache()))
+    }
+  )
 }

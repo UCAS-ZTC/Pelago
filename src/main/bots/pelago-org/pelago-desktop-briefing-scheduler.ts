@@ -121,10 +121,12 @@ export class PelagoDesktopBriefingScheduler {
   }
 
   private mergeStateWithWatermark(disk: PelagoDesktopBriefingScheduleState): PelagoDesktopBriefingScheduleState {
+    const maxIsoKey = (a: string | null, b: string | null): string | null =>
+      !a ? b : !b ? a : a >= b ? a : b
     return {
       ...disk,
-      lastDailyDateKey: disk.lastDailyDateKey ?? this.memWatermark.dailyKey,
-      lastWeeklyIsoKey: disk.lastWeeklyIsoKey ?? this.memWatermark.weeklyKey
+      lastDailyDateKey: maxIsoKey(disk.lastDailyDateKey, this.memWatermark.dailyKey),
+      lastWeeklyIsoKey: maxIsoKey(disk.lastWeeklyIsoKey, this.memWatermark.weeklyKey)
     }
   }
 

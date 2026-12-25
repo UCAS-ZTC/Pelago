@@ -442,4 +442,89 @@ describe('R3-1 Home Ask Chief, Briefing Actions & Local Branch Merge UI', () => 
     expect(detachedBtn).toBeTruthy()
     expect(detachedBtn.disabled).toBe(true)
   })
+
+  it('[R1-25] clears Ask Chief draft optimistically across Idle->Active remount and restores on RPC rejection', async () => {
+    let resolveRpc: (value: unknown) => void = () => {}
+    mocks.dispatchPelagoDelegation.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveRpc = resolve
+        })
+    )
+
+    const { unmount } = render(
+      <PelagoAskChiefBar
+        hostId="local"
+        chiefBot={makeChief()}
+        target={{ kind: 'local' }}
+        onNavigateSection={vi.fn()}
+        onDispatched={vi.fn(async () => undefined)}
+      />
+    )
+
+    const textarea1 = screen.getByLabelText(/Directive for Chief of Staff/i) as HTMLTextAreaElement
+    fireEvent.change(textarea1, { target: { value: '生成今日运营汇总' } })
+    fireEvent.click(screen.getByRole('button', { name: /Dispatch Task/i }))
+
+    // Simulate Idle -> Active layout transition remounting a fresh PelagoAskChiefBar while RPC is still in flight.
+    unmount()
+    const { unmount: unmount2 } = render(
+      <PelagoAskChiefBar
+        hostId="local"
+        chiefBot={makeChief()}
+        target={{ kind: 'local' }}
+        onNavigateSection={vi.fn()}
+        onDispatched={vi.fn(async () => undefined)}
+      />
+    )
+    const textarea2 = screen.getByLabelText(/Directive for Chief of Staff/i) as HTMLTextAreaElement
+    expect(textarea2.value).toBe('')
+    resolveRpc({ delegationId: 'del-race' })
+    await waitFor(() => {
+      expect(textarea2.value).toBe('')
+    })
+    unmount2()
+
+    // RPC rejection restores the user's draft so work is never lost.
+    mocks.dispatchPelagoDelegation.mockRejectedValueOnce(new Error('network down'))
+    render(
+      <PelagoAskChiefBar
+        hostId="local"
+        chiefBot={makeChief()}
+        target={{ kind: 'local' }}
+        onNavigateSection={vi.fn()}
+        onDispatched={vi.fn(async () => undefined)}
+      />
+    )
+    const textarea3 = screen.getByLabelText(/Directive for Chief of Staff/i) as HTMLTextAreaElement
+    fireEvent.change(textarea3, { target: { value: '需要重试的指令' } })
+    fireEvent.click(screen.getByRole('button', { name: /Dispatch Task/i }))
+    await waitFor(() => {
+      expect(textarea3.value).toBe('需要重试的指令')
+      expect(mocks.toastError).toHaveBeenCalledWith('network down')
+    })
+  })
+
+  it('[R1-50] deduplicates Ask Chief heading when chiefBot.name matches chiefLabel', () => {
+    const { rerender } = render(
+      <PelagoAskChiefBar
+        chiefBot={{ ...makeChief(), name: 'Chief of Staff' }}
+        target={{ kind: 'local' }}
+        onNavigateSection={vi.fn()}
+        onDispatched={vi.fn(async () => undefined)}
+      />
+    )
+    expect(screen.getByText('Direct Chief of Staff')).toBeTruthy()
+    expect(screen.queryByText(/Chief of Staff · Chief of Staff/)).toBeNull()
+
+    rerender(
+      <PelagoAskChiefBar
+        chiefBot={makeChief()}
+        target={{ kind: 'local' }}
+        onNavigateSection={vi.fn()}
+        onDispatched={vi.fn(async () => undefined)}
+      />
+    )
+    expect(screen.getByText('Direct Chief of Staff · Atlas')).toBeTruthy()
+  })
 })

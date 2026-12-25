@@ -1,19 +1,15 @@
 // Symlink-safe copy-on-write snapshot creation, inspection, and discard for non-Git folders.
 import { randomUUID } from 'node:crypto'
 import { constants as fsConstants } from 'node:fs'
-import {
-  lstat,
-  mkdir,
-  open,
-  readFile,
-  realpath,
-  rename,
-  rm,
-  unlink
-} from 'node:fs/promises'
+import { lstat, mkdir, open, readFile, realpath, rm } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
+import {
+  renameFileWithWindowsRetryAsync,
+  unlinkFileWithWindowsRetryAsync
+} from '../../../shared/file-write/windows-retry-file-operations'
 import type { PelagoPipelineFolderSnapshotMeta } from '../../../shared/ztc-bots/pelago-pipeline-run-contract'
 import { hasForbiddenJsonKey } from '../../../shared/ztc-events/ztc-json-path-evaluator'
+import { syncDirectory } from '../../filesystem/durable-file-write'
 import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-paths'
 import { assertNoSymlinkBetween } from '../../pelago-direct/pelago-direct-path-primitives'
 import { windowsFsPath } from '../../wsl/filesystem/wsl-unc-drive-fs-path'
@@ -66,13 +62,15 @@ export async function atomicWriteSnapshotJson(absPath: string, data: unknown): P
   const fh = await open(windowsFsPath(tmpPath), flags, 0o600)
   try {
     await fh.writeFile(JSON.stringify(data, null, 2), 'utf8')
+    await fh.sync()
   } finally {
     await fh.close().catch(() => undefined)
   }
   try {
-    await rename(windowsFsPath(tmpPath), windowsFsPath(absPath))
+    await renameFileWithWindowsRetryAsync(windowsFsPath(tmpPath), windowsFsPath(absPath))
+    await syncDirectory(windowsFsPath(dirname(absPath)))
   } catch (err) {
-    await unlink(windowsFsPath(tmpPath)).catch(() => undefined)
+    await unlinkFileWithWindowsRetryAsync(windowsFsPath(tmpPath)).catch(() => undefined)
     throw err
   }
 }
@@ -113,6 +111,7 @@ export async function copyRegularFileNoFollowAtomic(args: {
   const fh = await open(windowsFsPath(tmpPath), flags, 0o600)
   try {
     await fh.writeFile(srcData.buf)
+    await fh.sync()
   } finally {
     await fh.close().catch(() => undefined)
   }
@@ -124,9 +123,10 @@ export async function copyRegularFileNoFollowAtomic(args: {
     if (preRename && (preRename.isSymbolicLink() || !preRename.isFile())) {
       throw new Error(`Refusing to overwrite symlink or directory at "${args.dstRelPath}".`)
     }
-    await rename(windowsFsPath(tmpPath), windowsFsPath(dstPath))
+    await renameFileWithWindowsRetryAsync(windowsFsPath(tmpPath), windowsFsPath(dstPath))
+    await syncDirectory(windowsFsPath(dirname(dstPath)))
   } catch (err) {
-    await unlink(windowsFsPath(tmpPath)).catch(() => undefined)
+    await unlinkFileWithWindowsRetryAsync(windowsFsPath(tmpPath)).catch(() => undefined)
     throw err
   }
 }

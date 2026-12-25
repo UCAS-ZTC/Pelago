@@ -17,9 +17,9 @@ export const KEYBINDING_DEFINITION_CORE_1: readonly KeybindingDefinition[] = [
     group: 'Global',
     scope: 'global',
     searchKeywords: ['shortcut', 'settings', 'preferences'],
-    // macOS convention: ⌘, opens Settings; keep Ctrl+, on Windows/Linux for terminal apps such as Codex.
-    defaultBindings: { darwin: ['Mod+Comma'], linux: [], win32: [] },
-    // Why: ⌘, was unbound from #23136 until now, so a user may have assigned it to another action.
+    // Enable Mod+, on all desktop platforms; terminal-first policy still passes Ctrl+, to focused terminals.
+    defaultBindings: platformBindings(['Mod+Comma']),
+    // Why: yield if a user already assigned Mod+, to another action.
     implicitDefaultYields: true,
     conflictGroup: 'menu'
   },

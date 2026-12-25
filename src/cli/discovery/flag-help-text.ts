@@ -20,7 +20,7 @@ export const FLAG_HELP_TEXT: Record<string, string> = {
     '--direction <dir>      Direction: up|down|left|right for scroll, horizontal|vertical for split',
   'display-name': '--display-name <name>  Override the Pelago display name',
   environment:
-    "--environment <selector> Run against a saved paired Pelago server (id or name), or `local` for this machine's own Pelago over ORCA_ENVIRONMENT/ORCA_PAIRING_CODE; terminal handles belong to the server that issued them",
+    "--environment <selector> Run against a saved paired Pelago server (id or name), or `local` for this machine's own Pelago over PELAGO_ENVIRONMENT/PELAGO_PAIRING_CODE (compat: ORCA_ENVIRONMENT/ORCA_PAIRING_CODE); terminal handles belong to the server that issued them",
   'pairing-code':
     '--pairing-code <code>  Run against a remote Pelago server using a pelago://pair?... code',
   'element-index': '--element-index <n>   Element index from get-app-state',

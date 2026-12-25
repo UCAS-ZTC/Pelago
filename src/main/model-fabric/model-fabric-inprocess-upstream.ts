@@ -5,7 +5,9 @@ import { buildCacheAffinityScopeKey } from './model-fabric-cache-affinity'
 import { computePromptPrefixHash } from './model-fabric-cache-signal'
 import { resolveGatewayGrantPlan } from './model-fabric-gateway-target-resolution'
 import {
+  isHtmlContentType,
   ModelFabricInProcessError,
+  UPSTREAM_HTML_RESPONSE_MESSAGE,
   type GatewayInflightMeta,
   type InProcessModelFabricDispatchDeps,
   type ModelFabricInProcessRequestMeta,
@@ -168,6 +170,7 @@ export async function openInProcessUpstream(
             ...keyOpts,
             approxInputTokens,
             skipPaceWait: waitedForPace || hasMoreTargets,
+            rejectHtmlResponse: true,
             ...(!stream || localProvider ? { connectTimeoutMs: 120_000 } : {}),
             fetchUpstream: deps.fetchUpstream,
             onLearnedAuthHeader: (mode) =>
@@ -200,6 +203,31 @@ export async function openInProcessUpstream(
             providerId: provider.id,
             allSecrets: plan.allSecrets
           })
+        }
+        // R2-12: Detect HTTP 200 HTML gateway/auth pages BEFORE leaving the Route Group failover loop.
+        const responseContentType = dispatched.response.headers.get('content-type')
+        if (isHtmlContentType(responseContentType)) {
+          await dispatched.response.body?.cancel().catch(() => undefined)
+          if (usedOllamaNative) {
+            const failKeyId = dispatched.usedKeyId ?? '__keyless__'
+            deps.health.recordFailure(provider.id, failKeyId, 2)
+            const cooldownMs = Math.max(
+              2_000,
+              Math.min(provider.failover?.cooldownMs ?? 15_000, 30_000)
+            )
+            deps.cooldowns.markCooldown(provider.id, failKeyId, cooldownMs)
+          }
+          const htmlError = new ModelFabricInProcessError(
+            UPSTREAM_HTML_RESPONSE_MESSAGE,
+            502,
+            provider.id,
+            'upstream_html_response'
+          )
+          if (hasMoreTargets) {
+            lastError = htmlError
+            continue
+          }
+          throw htmlError
         }
         if (deps.isClosed() || controller.signal.aborted) {
           await dispatched.response.body?.cancel().catch(() => undefined)

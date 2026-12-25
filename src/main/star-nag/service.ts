@@ -1,15 +1,12 @@
 import { BrowserWindow, ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../ipc/renderer-requests/main-renderer-sender-trust'
 import type { IpcHandleRegistrar } from '../ipc/lazy-ipc-handle-group'
 import { STAR_NAG_INITIAL_THRESHOLD } from '../../shared/feature-education/star-nag/star-nag-threshold'
 import { checkOrcaStarred } from '../github/client/fetch/orca-star'
 import type { Store } from '../persistence/loading-store/store'
 import type { StatsCollector } from '../stats/collector'
 import { track } from '../telemetry/client'
-import type {
-  StarNagOutcome,
-  StarNagPromptMode,
-  StarNagPromptSource
-} from '../../shared/telemetry/star-nag-telemetry'
+import type { StarNagOutcome, StarNagPromptMode, StarNagPromptSource } from '../../shared/telemetry/star-nag-telemetry'
 import { type StarNagPromptSession, trackStarNagSessionOutcome } from './prompt-session-telemetry'
 import { createStarNagPromptContext } from './prompt-context'
 import { logStarNagConsoleEvent } from './console-events'
@@ -43,9 +40,7 @@ export class StarNagService {
     this.agentValueMoment = new StarNagAgentValueMoment({
       store,
       isEvaluating: () => this.evaluating,
-      setEvaluating: (value) => {
-        this.setEvaluating(value)
-      },
+      setEvaluating: (value) => this.setEvaluating(value),
       isPromptVisible: () => this.promptVisible,
       isCooldownActive: (deferredUntil) => this.isCooldownActive(deferredUntil),
       markCompleted: () => this.markCompleted(),
@@ -56,9 +51,7 @@ export class StarNagService {
 
   start(): void {
     ensureStarNagBaseline(this.store, this.stats)
-    this.disposeStatsListener = this.stats.onAgentStarted((total) => {
-      this.handleAgentSpawned(total)
-    })
+    this.disposeStatsListener = this.stats.onAgentStarted((total) => this.handleAgentSpawned(total))
   }
 
   stop(): void {
@@ -67,16 +60,22 @@ export class StarNagService {
   }
 
   registerIpcHandlers(ipc: IpcHandleRegistrar = ipcMain): void {
-    ipc.handle('star-nag:dismiss', () => this.dismiss())
-    ipc.handle('star-nag:later', () => this.defer('later'))
-    ipc.handle('star-nag:complete', () => this.markCompleted())
-    ipc.handle('star-nag:disable', () => this.disable())
-    ipc.handle('star-nag:openWeb', () => this.openWeb())
-    ipc.handle('star-nag:starOrca', () => this.starOrcaFromNag())
-    ipc.handle('star-nag:forceShow', () => this.forceShow())
-    ipc.handle('star-nag:agentValueMoment', () => this.prepareAgentValueMoment())
-    ipc.handle('star-nag:showAgentValueMoment', () => this.showPreparedAgentValueMoment())
-    ipc.handle('star-nag:onboardingCompleted', () => this.onboardingCompleted())
+    const t = createTrustedIpcRegistrar(ipc)
+    const handlers: [string, () => unknown][] = [
+      ['star-nag:dismiss', () => this.dismiss()],
+      ['star-nag:later', () => this.defer('later')],
+      ['star-nag:complete', () => this.markCompleted()],
+      ['star-nag:disable', () => this.disable()],
+      ['star-nag:openWeb', () => this.openWeb()],
+      ['star-nag:starOrca', () => this.starOrcaFromNag()],
+      ['star-nag:forceShow', () => this.forceShow()],
+      ['star-nag:agentValueMoment', () => this.prepareAgentValueMoment()],
+      ['star-nag:showAgentValueMoment', () => this.showPreparedAgentValueMoment()],
+      ['star-nag:onboardingCompleted', () => this.onboardingCompleted()]
+    ]
+    for (const [ch, fn] of handlers) {
+      t.handle(ch, 'main-only', fn)
+    }
   }
 
   private handleAgentSpawned(total: number): void {
@@ -215,9 +214,7 @@ export class StarNagService {
       store: this.store,
       isCooldownActive: (deferredUntil) => this.isCooldownActive(deferredUntil),
       isEvaluating: () => this.evaluating,
-      queueAfterEvaluation: () => {
-        this.pendingOnboardingCompleted = true
-      },
+      queueAfterEvaluation: () => { this.pendingOnboardingCompleted = true },
       isPromptVisible: () => this.promptVisible,
       clearVisiblePrompt: () => this.clearVisiblePromptForOnboarding(),
       showToast: () => this.maybeShow('onboarding_completed', 'toast')

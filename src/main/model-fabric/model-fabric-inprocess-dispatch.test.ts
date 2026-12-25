@@ -606,4 +606,135 @@ describe('model-fabric in-process dispatch & v0.1.2 Stage 1 hardening', () => {
     )
     expect(diff.modelFabricPrivateNetworkCount).toBe(1)
   })
+
+  it('[R2-12] fails over Route Group on HTTP 200 text/html and emits 502 upstream_html_response when exhausted or body is HTML fragment', async () => {
+    const store = makeStore()
+    await store.upsertProvider({
+      id: 'p-html-primary',
+      presetId: 'custom',
+      label: 'Primary HTML',
+      protocol: 'openai-chat',
+      baseUrl: 'https://html-primary.example.com/v1',
+      authHeaderMode: 'bearer',
+      enabled: true,
+      models: [{ id: 'm-a' }]
+    })
+    await store.addProviderKey('p-html-primary', { label: 'k1', secret: 'sk-html-p1-1111' })
+    await store.upsertProvider({
+      id: 'p-html-backup',
+      presetId: 'custom',
+      label: 'Backup OK',
+      protocol: 'openai-chat',
+      baseUrl: 'https://html-backup.example.com/v1',
+      authHeaderMode: 'bearer',
+      enabled: true,
+      models: [{ id: 'm-b' }]
+    })
+    await store.addProviderKey('p-html-backup', { label: 'k1', secret: 'sk-html-b1-2222' })
+    await store.upsertRouteGroup({
+      id: 'rg-html-failover',
+      label: 'HTML Failover Pool',
+      strategy: 'order',
+      enabled: true,
+      targets: [
+        { providerId: 'p-html-primary', modelId: 'm-a' },
+        { providerId: 'p-html-backup', modelId: 'm-b' }
+      ]
+    })
+
+    const hits: string[] = []
+    let backupMode: 'ok' | 'html-header' | 'html-fragment' = 'ok'
+    const fetchUpstream: UpstreamFetchFn = async ({ url }) => {
+      hits.push(url)
+      if (url.includes('html-primary.example.com')) {
+        return new Response('<html><body>502 Bad Gateway</body></html>', {
+          status: 200,
+          headers: { 'content-type': 'text/html; charset=utf-8' }
+        })
+      }
+      if (backupMode === 'html-header') {
+        return new Response('<html><body>502 Bad Gateway</body></html>', {
+          status: 200,
+          headers: { 'content-type': 'application/xhtml+xml' }
+        })
+      }
+      if (backupMode === 'html-fragment') {
+        return new Response('<div>502 Bad Gateway</div>', {
+          status: 200,
+          headers: { 'content-type': 'application/json' }
+        })
+      }
+      const sse = [
+        'data: {"id":"c1","model":"m-b","choices":[{"index":0,"delta":{"content":"backup-recovered"},"finish_reason":null}]}\n\n',
+        'data: {"id":"c1","model":"m-b","choices":[{"index":0,"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":6,"completion_tokens":3}}\n\n',
+        'data: [DONE]\n\n'
+      ].join('')
+      return new Response(sse, { status: 200, headers: { 'content-type': 'text/event-stream' } })
+    }
+
+    const svc = new ModelFabricRuntimeService(store, { fetchUpstream })
+    try {
+      // 1. Route Group streamIr fails over from Primary (HTTP 200 text/html) to Backup cleanly
+      const stream = await svc.streamIr(
+        {
+          sessionId: 's-html-rg',
+          agent: 'pelago-direct',
+          selection: { providerId: PELAGO_ROUTE_GROUP_PROVIDER_ID, modelId: 'rg-html-failover' }
+        },
+        { ...baseIr('ping'), stream: true }
+      )
+      expect(stream.providerId).toBe('p-html-backup')
+      let text = ''
+      for await (const ev of stream.events) {
+        if (ev.kind === 'block_delta' && ev.deltaType === 'text') {
+          text += ev.text
+        }
+      }
+      expect(text).toBe('backup-recovered')
+      expect(hits).toHaveLength(2)
+
+      // 2. When all Route Group targets return HTTP 200 HTML, fails with 502 upstream_html_response:
+      svc.gateway.clearProviderCooldowns('p-html-primary')
+      backupMode = 'html-header'
+      await expect(
+        svc.streamIr(
+          {
+            sessionId: 's-html-exhausted',
+            agent: 'pelago-direct',
+            selection: { providerId: PELAGO_ROUTE_GROUP_PROVIDER_ID, modelId: 'rg-html-failover' }
+          },
+          { ...baseIr('ping'), stream: true }
+        )
+      ).rejects.toSatisfy(
+        (err: unknown) =>
+          err instanceof ModelFabricInProcessError &&
+          err.status === 502 &&
+          err.code === 'upstream_html_response' &&
+          err.message.startsWith('upstream_html_response:')
+      )
+
+      // 3. Single provider non-stream returning `<div>502 Bad Gateway</div>` with application/json Content-Type
+      //    is also classified as 502 upstream_html_response:
+      svc.gateway.clearProviderCooldowns('p-html-backup')
+      backupMode = 'html-fragment'
+      await expect(
+        svc.completeIrText(
+          {
+            sessionId: 's-html-frag',
+            agent: 'pelago-direct',
+            selection: { providerId: 'p-html-backup', modelId: 'm-b' }
+          },
+          baseIr('ping')
+        )
+      ).rejects.toSatisfy(
+        (err: unknown) =>
+          err instanceof ModelFabricInProcessError &&
+          err.status === 502 &&
+          err.code === 'upstream_html_response' &&
+          err.message.startsWith('upstream_html_response:')
+      )
+    } finally {
+      svc.close()
+    }
+  })
 })

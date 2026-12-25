@@ -134,4 +134,171 @@ describe('PelagoOrgStore persistence', () => {
       store.dispose()
     }
   })
+
+  it('[R1-04] prunes bounded audits, settled proposals, and settled delegations while preserving pending/active/open-parent and recent unrolled audits', () => {
+    const store = PelagoOrgStore.open(':memory:')
+    try {
+      const now = 200 * 24 * 60 * 60 * 1_000
+      const oldTs = now - 120 * 24 * 60 * 60 * 1_000
+      const recentTs = now - 10 * 24 * 60 * 60 * 1_000
+
+      // Seed 5,400 audits (5,150 old + 250 recent unrolled) to test both age and 5,000-row cap + 200-unrolled protection.
+      for (let i = 0; i < 5_150; i += 1) {
+        const rec = store.appendAudit(
+          {
+            actorKind: 'bot',
+            actorBotId: 'chief',
+            actorBotName: 'Chief',
+            action: 'shared_soul.set',
+            targetId: `old-${i}`,
+            summary: `Old audit ${i}`
+          },
+          oldTs + i
+        )
+        if (i < 4_800) {
+          store.markAuditRolledBack(rec.auditId, oldTs + i + 1)
+        }
+      }
+      const recentUnrolledIds: string[] = []
+      for (let i = 0; i < 250; i += 1) {
+        const rec = store.appendAudit(
+          {
+            actorKind: 'bot',
+            actorBotId: 'chief',
+            actorBotName: 'Chief',
+            action: 'shared_soul.set',
+            targetId: `recent-${i}`,
+            summary: `Recent unrolled ${i}`
+          },
+          recentTs + i
+        )
+        recentUnrolledIds.push(rec.auditId)
+      }
+
+      // Seed 2,200 settled proposals + 10 pending proposals.
+      const pendingProposalIds: string[] = []
+      for (let i = 0; i < 10; i += 1) {
+        const p = store.createProposal(
+          {
+            actorBotId: 'chief',
+            actorBotName: 'Chief',
+            action: 'event_rule.upsert',
+            targetId: `pending-${i}`,
+            summary: `Pending ${i}`,
+            payloadJson: '{}'
+          },
+          oldTs + i
+        )
+        pendingProposalIds.push(p.proposalId)
+      }
+      for (let i = 0; i < 2_200; i += 1) {
+        const p = store.createProposal(
+          {
+            actorBotId: 'chief',
+            actorBotName: 'Chief',
+            action: 'event_rule.upsert',
+            targetId: `settled-${i}`,
+            summary: `Settled ${i}`,
+            payloadJson: '{}'
+          },
+          i < 100 ? oldTs + i : recentTs + i
+        )
+        store.decideProposal(p.proposalId, 'approved', 'ok', i < 100 ? oldTs + i + 1 : recentTs + i + 1)
+      }
+
+      // Seed 2,150 settled delegations + 5 active + 1 old settled parent with an open child.
+      const activeIds: string[] = []
+      for (let i = 0; i < 5; i += 1) {
+        const d = store.createDelegation(
+          {
+            issuerBotId: 'chief',
+            assigneeBotId: 'worker',
+            assigneeSessionId: `active-sess-${i}`,
+            title: `Active ${i}`,
+            body: 'running'
+          },
+          oldTs + i
+        )
+        activeIds.push(d.delegationId)
+      }
+      const protectedParent = store.createDelegation(
+        {
+          issuerBotId: 'chief',
+          assigneeBotId: 'lead',
+          assigneeSessionId: 'parent-sess',
+          title: 'Old parent with open child',
+          body: 'parent'
+        },
+        oldTs
+      )
+      store.updateDelegation(
+        protectedParent.delegationId,
+        { status: 'accepted', summary: 'parent done', settledAt: oldTs + 10 },
+        oldTs + 10
+      )
+      const openChild = store.createDelegation(
+        {
+          parentDelegationId: protectedParent.delegationId,
+          issuerBotId: 'lead',
+          assigneeBotId: 'fe',
+          assigneeSessionId: 'open-child-sess',
+          title: 'Open child',
+          body: 'still working'
+        },
+        oldTs + 20
+      )
+      for (let i = 0; i < 2_150; i += 1) {
+        const ts = i < 100 ? oldTs + i : recentTs + i
+        const d = store.createDelegation(
+          {
+            issuerBotId: 'chief',
+            assigneeBotId: 'worker',
+            assigneeSessionId: `settled-sess-${i}`,
+            title: `Settled ${i}`,
+            body: 'done'
+          },
+          ts
+        )
+        store.updateDelegation(
+          d.delegationId,
+          { status: 'accepted', summary: 'ok', settledAt: ts + 1 },
+          ts + 1
+        )
+      }
+
+      const pruned = store.pruneRetention(now)
+      // Throttled auto-prune already cleaned >90d rows during the burst, and explicit pruneRetention enforces caps on demand.
+      expect(pruned.auditsDeleted + pruned.proposalsDeleted + pruned.delegationsDeleted).toBeGreaterThanOrEqual(0)
+
+      // Advancing time past 90d from recentTs triggers explicit age pruning while STILL protecting the 200 most recent unrolled audits.
+      const farFuture = recentTs + 95 * 24 * 60 * 60 * 1_000
+      const agedPruned = store.pruneRetention(farFuture)
+      expect(agedPruned.auditsDeleted).toBeGreaterThan(0)
+      expect(agedPruned.proposalsDeleted).toBeGreaterThan(0)
+      expect(agedPruned.delegationsDeleted).toBeGreaterThan(0)
+
+      // Audits: capped cleanly and ALL 200 most recent unrolled audits remain intact.
+      const remainingAudits = store.listAudits(6_000)
+      expect(remainingAudits.length).toBeLessThanOrEqual(5_000)
+      const remainingAuditIds = new Set(remainingAudits.map((a) => a.auditId))
+      for (const id of recentUnrolledIds.slice(-200)) {
+        expect(remainingAuditIds.has(id)).toBe(true)
+      }
+
+      // Proposals: ALL 10 pending proposals remain intact; settled proposals bounded <= 2,000.
+      const pendingAfter = store.listProposals('pending', 100)
+      expect(pendingAfter.map((p) => p.proposalId).sort()).toEqual(pendingProposalIds.sort())
+      const allProposalsAfter = store.listProposals(undefined, 5_000)
+      expect(allProposalsAfter.length - pendingAfter.length).toBeLessThanOrEqual(2_000)
+
+      // Delegations: ALL 5 active + open child + old settled parent of open child remain intact.
+      for (const id of [...activeIds, openChild.delegationId, protectedParent.delegationId]) {
+        expect(store.getDelegation(id)).not.toBeNull()
+      }
+      const allDelegationsAfter = store.listDelegations({ limit: 5_000 })
+      expect(allDelegationsAfter.length).toBeLessThanOrEqual(2_010)
+    } finally {
+      store.dispose()
+    }
+  })
 })

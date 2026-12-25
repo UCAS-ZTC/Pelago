@@ -1,6 +1,7 @@
 /** IPC for a host an older build changed after conversion: move its newer projects, or keep the server's. */
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 import type {
   OrcadDeltaMovePreview,
   OrcadDeltaMoveResult
@@ -27,8 +28,10 @@ export function registerOrcadDeltaMoveHandlers(
   getUserDataPath: () => string,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
-  ipc.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
     'runtimeEnvironments:previewOrcadDeltaMove',
+    'main-only',
     (_event, args: { sshTargetId: string }): OrcadDeltaMovePreview => {
       const { store, target } = requireChangedHost(args)
       const plan = planOrcadDeltaMove(getUserDataPath(), store, target)
@@ -36,8 +39,9 @@ export function registerOrcadDeltaMoveHandlers(
       return { sshTargetId, environmentId, added, notReflected, blockers }
     }
   )
-  ipc.handle(
+  trustedIpc.handle(
     'runtimeEnvironments:moveOrcadDelta',
+    'main-only',
     async (_event, args: { sshTargetId: string }): Promise<OrcadDeltaMoveResult> => {
       const userDataPath = getUserDataPath()
       const { store, claims, target } = requireChangedHost(args)
@@ -78,8 +82,9 @@ export function registerOrcadDeltaMoveHandlers(
       return result
     }
   )
-  ipc.handle(
+  trustedIpc.handle(
     'runtimeEnvironments:keepOrcadServerVersion',
+    'main-only',
     async (_event, args: { sshTargetId: string }): Promise<void> => {
       const { store, claims, target, environmentId } = requireChangedHost(args)
       await runTargetLifecycle(target.id, () =>

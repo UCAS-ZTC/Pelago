@@ -1,5 +1,5 @@
 // Fail-closed, policy-compliant Vision model candidate resolution over Model Routing Center.
-import { isManagedModelFabricAgent } from '../../shared/model-fabric/model-fabric-harness-capabilities'
+import type { BotAgent } from '../../shared/bot-types'
 import {
   isModelExplicitlyDisabledOnProvider,
   isModelFabricProviderRunnable
@@ -29,7 +29,7 @@ const KNOWN_TEXT_ONLY_MODEL_RE =
 export type RankedVisionCandidate = {
   selection: ModelFabricSelection
   tier: PelagoRoutableTier
-  agent: 'claude' | 'codex'
+  agent: BotAgent
   label: string
 }
 
@@ -62,7 +62,7 @@ export async function resolveVisionOcrCandidates(args: {
   const allowedSet = new Set<PelagoRoutableTier>(effectiveAllowed)
   if (allowedSet.size === 0) { return [] }
 
-  const agent: 'claude' | 'codex' = isManagedModelFabricAgent('claude') ? 'claude' : 'codex'
+  const agent: BotAgent = 'pelago-direct'
   const readyProviders = snapshot.providers
     .filter((p) => p.models.length > 0 && isModelFabricProviderRunnable(p))
     .toSorted(

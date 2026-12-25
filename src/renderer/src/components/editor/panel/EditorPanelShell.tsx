@@ -1,4 +1,4 @@
-import { Suspense, type JSX, type Ref } from 'react'
+import { createContext, Suspense, useContext, type JSX, type Ref } from 'react'
 import { useAppStore } from '@/store/index'
 import { findFirstIndexedWorktree } from '@/lib/workspace/ownership/worktree-runtime-owner-index'
 import type { OpenFile } from '@/store/slices/editor/types/open-file'
@@ -16,6 +16,17 @@ import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-reco
 import type { EditorReloadUi } from '../external-changes/reload-from-disk/editor-reload-from-disk-feedback'
 
 type EditorPanelRenderModel = ReturnType<typeof getEditorPanelRenderModel>
+
+export type EditorHeaderHostContextValue = {
+  /** When true, EditorPanelHeader renders only its right-hand actions into `container` instead of mounting a separate header row. */
+  hostInBreadcrumbs: boolean
+  container: HTMLElement | null
+}
+
+export const EditorHeaderHostContext = createContext<EditorHeaderHostContextValue>({
+  hostInBreadcrumbs: false,
+  container: null
+})
 
 type EditorPanelShellProps = {
   panelRef: Ref<HTMLDivElement>
@@ -100,6 +111,7 @@ export function EditorPanelShell({
   onRenameConfirm,
   markdownAnnotationsEnabled
 }: EditorPanelShellProps): JSX.Element {
+  const headerHost = useContext(EditorHeaderHostContext)
   return (
     <div ref={panelRef} className="flex flex-col flex-1 min-w-0 min-h-0">
       {shouldShowEditorPanelHeader(activeFile, model.isCombinedDiff) && (
@@ -139,6 +151,8 @@ export function EditorPanelShell({
           onExportMarkdownToPdf={onExportMarkdownToPdf}
           createArtifactRequest={createArtifactRequest}
           onReloadFromDisk={onReloadFromDisk}
+          hostInBreadcrumbs={headerHost.hostInBreadcrumbs}
+          hostedPortalContainer={headerHost.container}
         />
       )}
       <Suspense fallback={<EditorLoadingFallback />}>

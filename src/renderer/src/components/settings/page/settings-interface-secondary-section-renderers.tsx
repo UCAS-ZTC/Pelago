@@ -1,3 +1,4 @@
+import { hasAnyEnabledExternalAgents } from '../../../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import { StatsPane } from '../../stats/StatsPane'
 import { AppearancePane } from '../appearance/AppearancePane'
 import { ChatSettingsSection } from '../chat/ChatSettingsSection'
@@ -178,14 +179,24 @@ export function renderStatsSettingsSection(
           (environment) => environment.id === hostTarget.environmentId
         )?.name ?? hostTarget.environmentId)
       : null
+  const hasExternalAgents = hasAnyEnabledExternalAgents(
+    model.settings.pelagoEnabledExternalAgents
+  )
   return (
     <SettingsSection
       id="stats"
       title={t('auto.components.settings.Settings.084f34826d', 'Stats & usage')}
-      description={t(
-        'auto.components.settings.Settings.8acf3f22e0',
-        'Orca stats plus Claude, Codex, OpenCode, Muse token analytics and Grok subscription usage.'
-      )}
+      description={
+        hasExternalAgents
+          ? t(
+              'auto.components.settings.Settings.8acf3f22e0',
+              'Orca stats plus Claude, Codex, OpenCode, Muse token analytics and Grok subscription usage.'
+            )
+          : t(
+              'pelago.settings.stats.pelagoDirectSubtitle',
+              'Pelago Direct usage, Model Routing Center tier spend, and per-employee cost analytics.'
+            )
+      }
       searchEntries={navigation.getSectionSearchEntries('stats')}
     >
       {!view.isSectionMounted('stats') ? null : !model.settingsHostScope.available ? (

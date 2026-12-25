@@ -27,7 +27,7 @@ import {
   releaseBrowserDownloadCopy
 } from '../../../../browser/guest-lifecycle/manager/downloads/browser-download-copy-offers'
 import { streamBrowserDownloadCopy } from '../../../../browser/guest-lifecycle/manager/downloads/browser-download-copy-stream'
-import { ownerOnly } from '../bots-caller-gates'
+import { assertBotManagementOwner } from '../bots-caller-gates'
 
 const DOWNLOAD_COPY_OWNER_ONLY = 'Only a person at a desktop can copy a download to their computer.'
 
@@ -97,7 +97,7 @@ export const BROWSER_SCREENCAST_METHODS = [
     params: DownloadCopyStream,
     // Only the device the copy was offered to, and never an agent acting through it.
     handler: async (params, context, emit) => {
-      ownerOnly(context, DOWNLOAD_COPY_OWNER_ONLY)
+      assertBotManagementOwner(context, DOWNLOAD_COPY_OWNER_ONLY)
       const { pairedDeviceId, sendBinary, registerBinaryMessageHandler, signal } = context
       if (!sendBinary || !registerBinaryMessageHandler) {
         throw new BrowserError(
@@ -123,7 +123,7 @@ export const BROWSER_SCREENCAST_METHODS = [
     permission: 'workspace',
     params: ReleaseDownloadCopy,
     handler: async (params, context) => {
-      ownerOnly(context, DOWNLOAD_COPY_OWNER_ONLY)
+      assertBotManagementOwner(context, DOWNLOAD_COPY_OWNER_ONLY)
       return releaseBrowserDownloadCopy(context.pairedDeviceId, params)
     }
   }),
@@ -133,7 +133,10 @@ export const BROWSER_SCREENCAST_METHODS = [
     params: ScreencastReclaimForDesktop,
     // A desktop viewer's Take back, as on the host's own window; ends the phone's streams of the page.
     handler: async (params, context) => {
-      ownerOnly(context, 'Only a person at a desktop can take a page back from the phone.')
+      assertBotManagementOwner(
+        context,
+        'Only a person at a desktop can take a page back from the phone.'
+      )
       const { runtime } = context
       // Only pages a phone holds; a page it already left needs nothing.
       for (const [browserPageId, driver] of runtime.getAllBrowserDrivers()) {

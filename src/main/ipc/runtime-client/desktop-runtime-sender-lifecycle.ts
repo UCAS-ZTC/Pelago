@@ -5,6 +5,7 @@ type SenderState = {
   connectionId: string
   sender: WebContents
   subscriptions: Map<string, AbortController>
+  inFlightCalls: Map<string, AbortController>
 }
 
 type CleanupRuntime = Pick<OrcaRuntimeService, 'cleanupSubscriptionsForConnection'>
@@ -28,6 +29,15 @@ export class DesktopRuntimeSenderLifecycle {
     return state?.sender === sender ? state.subscriptions : null
   }
 
+  inFlightCallsFor(sender: WebContents): Map<string, AbortController> {
+    return this.stateFor(sender).inFlightCalls
+  }
+
+  existingInFlightCallsFor(sender: WebContents): Map<string, AbortController> | null {
+    const state = this.senders.get(sender.id)
+    return state?.sender === sender ? state.inFlightCalls : null
+  }
+
   private stateFor(sender: WebContents): SenderState {
     const existing = this.senders.get(sender.id)
     if (existing?.sender === sender) {
@@ -39,7 +49,8 @@ export class DesktopRuntimeSenderLifecycle {
     const state: SenderState = {
       connectionId: this.mintConnectionId(sender.id),
       sender,
-      subscriptions: new Map()
+      subscriptions: new Map(),
+      inFlightCalls: new Map()
     }
     this.senders.set(sender.id, state)
     const retireDocument = (): void => this.retire(state, false)
@@ -63,6 +74,10 @@ export class DesktopRuntimeSenderLifecycle {
       controller.abort()
     }
     state.subscriptions.clear()
+    for (const controller of state.inFlightCalls.values()) {
+      controller.abort(new Error('rpc_sender_retired'))
+    }
+    state.inFlightCalls.clear()
     this.runtime.cleanupSubscriptionsForConnection(retiredConnectionId)
   }
 

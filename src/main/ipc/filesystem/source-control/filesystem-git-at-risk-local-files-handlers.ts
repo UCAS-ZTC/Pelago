@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 import type { IpcHandleRegistrar } from '../../lazy-ipc-handle-group'
 import { readWorktreeAtRiskLocalFiles } from '../../../git/worktrees/removal/worktree-at-risk-local-files'
 import type { WorktreeAtRiskLocalFiles } from '../../../../shared/worktree/removal/at-risk-local-files'
@@ -15,8 +16,10 @@ export function registerFilesystemGitAtRiskLocalFilesHandlers(
 ): void {
   // Request tokens are unique per scan, so these share the sender-scoped status registry.
   const { store, gitStatusCancellations: cancellations } = context
-  ipc.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
     'git:atRiskLocalFiles',
+    'main-and-space',
     async (
       event,
       args: {
@@ -47,7 +50,7 @@ export function registerFilesystemGitAtRiskLocalFilesHandlers(
     }
   )
 
-  ipc.handle('git:cancelAtRiskLocalFiles', (event, args: { requestToken: string }): void => {
+  trustedIpc.handle('git:cancelAtRiskLocalFiles', 'main-and-space', (event, args: { requestToken: string }): void => {
     cancellations.cancel(event, args.requestToken)
   })
 }

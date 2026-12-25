@@ -1,5 +1,5 @@
 import type { MutableRefObject } from 'react'
-import type { editor } from 'monaco-editor'
+import type { editor, ISelection } from 'monaco-editor'
 import { useAppStore } from '@/store/index'
 import {
   editorSelectionCache,
@@ -7,6 +7,113 @@ import {
   scrollTopCache,
   setWithLRU
 } from '@/components/editor/model-lifetime/retention/editor-view-state-cache'
+
+type MonacoModelLineLike = Pick<editor.ITextModel, 'getLineCount'> & {
+  isDisposed?: () => boolean
+}
+
+type MonacoModelBoundsLike = MonacoModelLineLike & Pick<editor.ITextModel, 'getLineMaxColumn'>
+
+/** Live line count for a Monaco model, or 0 if missing/disposed/empty. */
+export function getLiveMonacoModelLineCount(model: MonacoModelLineLike | null | undefined): number {
+  if (!model || (typeof model.isDisposed === 'function' && model.isDisposed())) {
+    return 0
+  }
+  const count = model.getLineCount()
+  return Number.isFinite(count) && count >= 1 ? Math.trunc(count) : 0
+}
+
+/** Clamps `line` to `[1, model.getLineCount()]`, returning `null` when the model is disposed or has 0 lines. */
+export function clampMonacoLineNumber(
+  model: MonacoModelLineLike | null | undefined,
+  line: number
+): number | null {
+  const maxLine = getLiveMonacoModelLineCount(model)
+  if (maxLine < 1) {
+    return null
+  }
+  const normalized = Number.isFinite(line) ? Math.trunc(line) : 1
+  return Math.max(1, Math.min(normalized, maxLine))
+}
+
+/** Clamped max column for `line` on a live Monaco model, defaulting safely to 1 if disposed/empty. */
+export function safeMonacoLineMaxColumn(
+  model: MonacoModelBoundsLike | null | undefined,
+  line: number
+): number {
+  const clamped = clampMonacoLineNumber(model, line)
+  if (clamped === null || !model) {
+    return 1
+  }
+  const col = model.getLineMaxColumn(clamped)
+  return Number.isFinite(col) && col >= 1 ? Math.trunc(col) : 1
+}
+
+function clampPositionToModel(
+  model: MonacoModelBoundsLike,
+  pos: { lineNumber: number; column: number }
+): { lineNumber: number; column: number } {
+  const lineNumber = clampMonacoLineNumber(model, pos.lineNumber) ?? 1
+  const maxCol = safeMonacoLineMaxColumn(model, lineNumber)
+  const rawCol = Number.isFinite(pos.column) ? Math.trunc(pos.column) : 1
+  return { lineNumber, column: Math.max(1, Math.min(rawCol, maxCol)) }
+}
+
+/** Clamps cached selections against the live model so shrunk/replaced models never throw `Illegal value for lineNumber`. */
+export function sanitizeMonacoSelections(
+  selections: readonly ISelection[],
+  model: MonacoModelBoundsLike
+): ISelection[] | null {
+  if (getLiveMonacoModelLineCount(model) < 1 || selections.length === 0) {
+    return null
+  }
+  return selections.map((sel) => {
+    const start = clampPositionToModel(model, {
+      lineNumber: sel.selectionStartLineNumber,
+      column: sel.selectionStartColumn
+    })
+    const pos = clampPositionToModel(model, {
+      lineNumber: sel.positionLineNumber,
+      column: sel.positionColumn
+    })
+    return {
+      selectionStartLineNumber: start.lineNumber,
+      selectionStartColumn: start.column,
+      positionLineNumber: pos.lineNumber,
+      positionColumn: pos.column
+    }
+  })
+}
+
+/** Clamps cursor & viewport anchor positions in a cached Monaco view state against the live model's line bounds. */
+export function sanitizeMonacoViewState(
+  viewState: editor.ICodeEditorViewState,
+  model: MonacoModelBoundsLike
+): editor.ICodeEditorViewState | null {
+  if (getLiveMonacoModelLineCount(model) < 1) {
+    return null
+  }
+  const nextCursorState = Array.isArray(viewState.cursorState)
+    ? viewState.cursorState.map((cursor) => ({
+        ...cursor,
+        selectionStart: clampPositionToModel(model, cursor.selectionStart),
+        position: clampPositionToModel(model, cursor.position)
+      }))
+    : viewState.cursorState
+  const nextViewState = viewState.viewState
+    ? {
+        ...viewState.viewState,
+        ...(viewState.viewState.firstPosition
+          ? { firstPosition: clampPositionToModel(model, viewState.viewState.firstPosition) }
+          : {})
+      }
+    : viewState.viewState
+  return {
+    ...viewState,
+    cursorState: nextCursorState,
+    viewState: nextViewState
+  }
+}
 
 type MonacoViewStateTrackingParams = {
   editorInstance: editor.IStandaloneCodeEditor
@@ -22,7 +129,10 @@ function editorViewStateKey(
   viewStateKey: string
 ): string | null {
   const model = editorInstance.getModel()
-  return model ? JSON.stringify([viewStateKey, model.uri.toString()]) : null
+  if (!model || (typeof model.isDisposed === 'function' && model.isDisposed())) {
+    return null
+  }
+  return JSON.stringify([viewStateKey, model.uri.toString()])
 }
 
 export function installMonacoViewStateTracking(params: MonacoViewStateTrackingParams): {
@@ -102,18 +212,35 @@ export function restoreMonacoViewState(
   if (savedViewState || savedScrollTop !== undefined || savedSelections) {
     // Why: Monaco renders synchronously so one RAF suffices; focus inside it to avoid a scroll-0 flash before restore.
     requestAnimationFrame(() => {
-      if (savedViewState) {
-        editorInstance.restoreViewState(savedViewState)
-      } else {
-        if (savedSelections) {
-          editorInstance.setSelections(savedSelections)
-        }
-        if (savedScrollTop !== undefined) {
-          editorInstance.setScrollTop(savedScrollTop)
-        }
+      const liveModel = editorInstance.getModel()
+      if (!liveModel || getLiveMonacoModelLineCount(liveModel) < 1) {
+        return
       }
-      if (canFocus?.() !== false) {
-        editorInstance.focus()
+      if (cacheKey !== null && editorViewStateKey(editorInstance, viewStateKey) !== cacheKey) {
+        return
+      }
+      try {
+        if (savedViewState) {
+          const clampedState = sanitizeMonacoViewState(savedViewState, liveModel)
+          if (clampedState) {
+            editorInstance.restoreViewState(clampedState)
+          }
+        } else {
+          if (savedSelections) {
+            const clampedSelections = sanitizeMonacoSelections(savedSelections, liveModel)
+            if (clampedSelections) {
+              editorInstance.setSelections(clampedSelections)
+            }
+          }
+          if (savedScrollTop !== undefined) {
+            editorInstance.setScrollTop(savedScrollTop)
+          }
+        }
+        if (canFocus?.() !== false) {
+          editorInstance.focus()
+        }
+      } catch {
+        // Editor or model may dispose concurrently during rapid tab/diff transitions.
       }
     })
   } else if (canFocus?.() !== false) {
@@ -128,6 +255,10 @@ export function snapshotMonacoViewState(
 ): void {
   const ed = editorRef.current
   if (ed) {
+    const model = ed.getModel()
+    if (!model || getLiveMonacoModelLineCount(model) < 1) {
+      return
+    }
     const cacheKey = editorViewStateKey(ed, viewStateKey)
     const viewState = ed.saveViewState()
     if (cacheKey !== null && viewState) {

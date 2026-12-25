@@ -35,7 +35,8 @@ const ToolMetadata = {
   exitCode: z.number().int().optional(),
   durationMs: z.number().nonnegative().optional(),
   webSearchResults: z.array(z.object({ title: z.string(), url: z.string() })).optional(),
-  outputImagePaths: z.array(z.string()).optional()
+  outputImagePaths: z.array(z.string()).optional(),
+  untrustedSourceLabel: z.string().max(240).optional()
 }
 
 /** Provider IDs are opaque; reject all-whitespace values without rewriting valid IDs. */

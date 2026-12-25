@@ -15,7 +15,7 @@ import {
 import { chatThatTookIt } from '../../../bots/bot-automation-sessions'
 import { forgetPairedReads } from '../../../bots/bot-paired-handed-agents'
 import type { OrcaRuntimeService } from '../../orca-runtime'
-import { ownerOnly } from './bots-caller-gates'
+import { assertBotManagementOwner } from './bots-caller-gates'
 import { defineMethod, InvalidArgumentError } from '../core'
 
 export const BOT_TAKE_OVER_METHOD = defineMethod({
@@ -25,7 +25,7 @@ export const BOT_TAKE_OVER_METHOD = defineMethod({
   handler: async ({ botId, chat, takeOver }, context) => {
     const { runtime } = context
     runtime.bots.assertEnabled()
-    ownerOnly(context, 'Only your owner hands you a workspace, in Orca.')
+    assertBotManagementOwner(context, 'Only your owner hands you a workspace, in Orca.')
     const bot = runtime.bots.list().find((entry) => entry.id === botId)
     if (!bot) {
       throw new InvalidArgumentError('bot_not_found')

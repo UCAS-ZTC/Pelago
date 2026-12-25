@@ -15,6 +15,11 @@ import {
 } from '@/lib/clipboard/primary-selection/primary-selection'
 import { translate } from '@/i18n/i18n'
 import { createContextualCopyHintRefresh } from './contextual-copy-hint-refresh'
+import {
+  clampMonacoLineNumber,
+  getLiveMonacoModelLineCount,
+  safeMonacoLineMaxColumn
+} from '../monaco/monaco-view-state-persistence'
 
 export function setupContextualCopy({
   editorInstance,
@@ -93,40 +98,62 @@ export function setupContextualCopy({
     ].join(':')
   }
 
+  const editorDomNode = editorInstance.getContainerDomNode()
+  const isInlineRewriteSuppressed = (): boolean =>
+    editorDomNode.closest('[data-inline-rewrite-active="true"]') !== null
+
+  const hideCopyHint = (): void => {
+    copyHintNode.style.display = 'none'
+    copyHintWidgetPosition = null
+    editorInstance.layoutContentWidget(copyHintWidget)
+  }
+
   const updateCopyHint = (): void => {
     updateCopyHintLabel()
+    if (isInlineRewriteSuppressed()) {
+      hideCopyHint()
+      return
+    }
     const model = editorInstance.getModel()
     const selection = editorInstance.getSelection()
     // Selection bounds avoid extracting text that scales with file size.
-    if (!model || !selection || selection.isEmpty() || !canCopySelectionWithContext(selection)) {
-      copyHintNode.style.display = 'none'
-      copyHintWidgetPosition = null
-      editorInstance.layoutContentWidget(copyHintWidget)
+    if (
+      !model ||
+      getLiveMonacoModelLineCount(model) < 1 ||
+      !selection ||
+      selection.isEmpty() ||
+      !canCopySelectionWithContext(selection)
+    ) {
+      hideCopyHint()
       return
     }
 
     if (lastCopiedSelectionKey !== null && lastCopiedSelectionKey === getSelectionKey()) {
-      copyHintNode.style.display = 'none'
-      copyHintWidgetPosition = null
-      editorInstance.layoutContentWidget(copyHintWidget)
+      hideCopyHint()
       return
     }
 
-    const { startLine, endLine } = getContextualCopyLineRange(selection)
+    const rawRange = getContextualCopyLineRange(selection)
+    const startLine = clampMonacoLineNumber(model, rawRange.startLine)
+    const endLine = clampMonacoLineNumber(model, rawRange.endLine)
+    if (startLine === null || endLine === null) {
+      hideCopyHint()
+      return
+    }
     const startVisiblePosition = editorInstance.getScrolledVisiblePosition(
       selection.getStartPosition()
     )
     const endColumn =
-      selection.endLineNumber === endLine ? selection.endColumn : model.getLineMaxColumn(endLine)
+      selection.endLineNumber === endLine
+        ? Math.min(selection.endColumn, safeMonacoLineMaxColumn(model, endLine))
+        : safeMonacoLineMaxColumn(model, endLine)
     const endVisiblePosition = editorInstance.getScrolledVisiblePosition({
       lineNumber: endLine,
       column: endColumn
     })
 
     if (!startVisiblePosition || !endVisiblePosition) {
-      copyHintNode.style.display = 'none'
-      copyHintWidgetPosition = null
-      editorInstance.layoutContentWidget(copyHintWidget)
+      hideCopyHint()
       return
     }
 
@@ -140,10 +167,10 @@ export function setupContextualCopy({
     const placeAbove = spaceAbove >= hintHeight + verticalGap || spaceAbove >= spaceBelow
     const anchorLineNumber = placeAbove ? startLine : endLine
     const anchorColumn = placeAbove
-      ? model.getLineMaxColumn(startLine)
+      ? safeMonacoLineMaxColumn(model, startLine)
       : selection.endLineNumber !== endLine
-        ? model.getLineMaxColumn(endLine)
-        : selection.endColumn
+        ? safeMonacoLineMaxColumn(model, endLine)
+        : Math.min(selection.endColumn, safeMonacoLineMaxColumn(model, endLine))
 
     copyHintWidgetPosition = {
       position: { lineNumber: anchorLineNumber, column: anchorColumn },
@@ -260,7 +287,25 @@ export function setupContextualCopy({
     editorInstance.layoutContentWidget(copyHintWidget)
   })
 
-  const editorDomNode = editorInstance.getContainerDomNode()
+  const inlineRewriteHost =
+    editorDomNode.closest('[data-monaco-editor-root]') ??
+    editorDomNode.closest('[data-inline-rewrite-active]') ??
+    editorDomNode.parentElement
+  let inlineRewriteObserver: MutationObserver | null = null
+  if (inlineRewriteHost && typeof MutationObserver !== 'undefined') {
+    inlineRewriteObserver = new MutationObserver(() => {
+      if (isInlineRewriteSuppressed()) {
+        hideCopyHint()
+      } else {
+        refreshCopyHint()
+      }
+    })
+    inlineRewriteObserver.observe(inlineRewriteHost, {
+      attributes: true,
+      attributeFilter: ['data-inline-rewrite-active']
+    })
+  }
+
   const handleKeyDown = (event: KeyboardEvent): void => {
     if (!editorShortcutMatches('editor.copyContext', event)) {
       return
@@ -275,6 +320,8 @@ export function setupContextualCopy({
   editorDomNode.addEventListener('mouseup', refreshCopyHint, true)
   editorDomNode.addEventListener('keyup', refreshCopyHint, true)
   editorInstance.onDidDispose(() => {
+    inlineRewriteObserver?.disconnect()
+    inlineRewriteObserver = null
     disposeCopyHintRefresh()
     selectionListener.dispose()
     scrollListener.dispose()

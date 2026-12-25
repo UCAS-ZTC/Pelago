@@ -9,6 +9,7 @@ import { BOT_ASK_WAIT_HOURS } from '../../../../../../shared/bots/bot-request-ca
 import type { BotItemsRemote } from '../../../../../bots/bot-items-ops'
 import type { BotItemRecord } from '../../../../../bots/bot-items-schema'
 import type { OrchestrationDb } from '../../../../orchestration/db/orchestration-db'
+import { isPelagoDirectRecipient } from '../../../../orchestration/mailbox/formatting/message-formatting'
 import { OrchestrationError } from '../../../../orchestration/orchestration-error'
 
 type Ask = { id: string; purpose: string; record: string }
@@ -152,12 +153,20 @@ export async function assertNoWaitingAsk(
   askedBotId: string,
   sessionId: string,
   /** The item the status names: a status about another item than the ask's doesn't answer it. */
-  namedItem: BotItemRecord | null
+  namedItem: BotItemRecord | null,
+  options?: { isPelagoDirect?: boolean }
 ): Promise<void> {
   const closedItems = new Set<string>()
   const asks = asker.sessionId
     ? siblingAsks(db, asker.id, asker.sessionId, sessionId)
     : recentAsks(db, asker.id, askedBotId, sessionId)
+  const useNativeReply =
+    options?.isPelagoDirect === true ||
+    (options?.isPelagoDirect === undefined &&
+      isPelagoDirectRecipient({
+        botId: askedBotId,
+        toHandle: `orca_session_id:${sessionId}`
+      }))
   for (const ask of asks) {
     const uid = askItemUid(ask)
     if (uid) {
@@ -171,9 +180,12 @@ export async function assertNoWaitingAsk(
         continue
       }
     }
+    const replyInstruction = useNativeReply
+      ? `call native tool \`teammate_reply({ message_id: "${ask.id}", body: "..." })\``
+      : `reply with \`orca orchestration reply --id ${ask.id} --body "..."\``
     throw new OrchestrationError(
       'bot_ask_waiting',
-      `${asker.name} is waiting on your answer to its ${ask.purpose} ${ask.id}, so nothing was sent. If this answers ${asker.name}, reply with \`orca orchestration reply --id ${ask.id} --body "..."\`. If it asks ${asker.name} to do something, send it as a handoff (\`--type handoff\`). If it's only FYI, there's nothing to send.`
+      `${asker.name} is waiting on your answer to its ${ask.purpose} ${ask.id}, so nothing was sent. If this answers ${asker.name}, ${replyInstruction}. If it asks ${asker.name} to do something, send it as a handoff (\`--type handoff\`). If it's only FYI, there's nothing to send.`
     )
   }
 }

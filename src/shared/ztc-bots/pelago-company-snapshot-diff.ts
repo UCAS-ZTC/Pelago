@@ -8,7 +8,10 @@ import {
 import {
   countCrossHostPipelines,
   diffSnapshotModelFabricAndV2,
-  type SnapshotLiveFabricAndV2State
+  inspectSnapshotProviderOriginReset,
+  type SnapshotLiveFabricAndV2State,
+  type SnapshotLiveModelFabricProviderSummary,
+  type SnapshotOriginResetProviderDetail
 } from './pelago-company-snapshot-diff-v2'
 import {
   PELAGO_DEFAULT_DELEGATION_TIMEOUT_MINUTES,
@@ -21,7 +24,12 @@ import type {
   PelagoSnapshotImportMode
 } from './pelago-company-snapshot-schema'
 
-export { countCrossHostPipelines }
+export {
+  countCrossHostPipelines,
+  inspectSnapshotProviderOriginReset,
+  type SnapshotLiveModelFabricProviderSummary,
+  type SnapshotOriginResetProviderDetail
+}
 
 export type PelagoSnapshotDiffSummary = {
   mode: PelagoSnapshotImportMode
@@ -64,6 +72,8 @@ export type PelagoSnapshotDiffSummary = {
   modelFabricProvidersToUpdate: number
   modelFabricProvidersMissingKeys: number
   modelFabricPrivateNetworkCount: number
+  modelFabricOriginResetProviderIds: string[]
+  modelFabricOriginResetProviders?: SnapshotOriginResetProviderDetail[]
   modelFabricRouteGroupsToAdd: number
   modelFabricRouteGroupsToUpdate: number
   modelFabricUnsupported: boolean

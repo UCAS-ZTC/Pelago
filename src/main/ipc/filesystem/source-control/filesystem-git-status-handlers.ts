@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 import {
   getGitDiffEncodingOptions,
   type GitDiffEncodingOptions
@@ -50,9 +51,8 @@ export async function registerFilesystemGitStatusHandlers(
   const { store, gitStatusCancellations } = context
   const { registerFilesystemGitHistoryHandlers } = await import('./filesystem-git-history-handlers')
   registerFilesystemGitHistoryHandlers(context, ipc)
-  ipc.handle(
-    'git:status',
-    async (
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle('git:status', 'main-and-space', async (
       event,
       args: {
         worktreePath: string
@@ -117,20 +117,19 @@ export async function registerFilesystemGitStatusHandlers(
     }
   )
 
-  ipc.handle('git:cancelStatus', (event, args: { requestToken: string }): void => {
+  trustedIpc.handle('git:cancelStatus', 'main-and-space', (event, args: { requestToken: string }): void => {
     gitStatusCancellations.cancel(event, args.requestToken)
   })
 
-  ipc.handle(
+  trustedIpc.handle(
     'git:setStatusUpstreamRefWatch',
+    'main-only',
     (_event, args: GitStatusUpstreamRefWatchRequest): Promise<void> =>
       applyGitStatusUpstreamRefWatchRequest(store, args)
   )
 
   // Parent status exposes only gitlinks; read inner changes from each submodule worktree.
-  ipc.handle(
-    'git:submoduleStatus',
-    async (
+  trustedIpc.handle('git:submoduleStatus', 'main-only', async (
       _event,
       args: {
         worktreePath: string
@@ -154,9 +153,7 @@ export async function registerFilesystemGitStatusHandlers(
     }
   )
 
-  ipc.handle(
-    'git:checkIgnored',
-    async (
+  trustedIpc.handle('git:checkIgnored', 'main-only', async (
       _event,
       args: { worktreePath: string; paths: string[]; connectionId?: string }
     ): Promise<string[]> => {
@@ -175,16 +172,18 @@ export async function registerFilesystemGitStatusHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'git:findHugeFoldersToIgnore',
+    'main-only',
     async (_event, args: { worktreePath: string }): Promise<string[]> =>
       readWorktreeGitUnlessWslStopped(store, args.worktreePath, false, (worktreePath, gitOptions) =>
         findKnownHugeFolderPathsToIgnore(worktreePath, gitOptions)
       )
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'git:appendGitignore',
+    'main-only',
     async (_event, args: { worktreePath: string; folderName: string }): Promise<boolean> => {
       const worktreePath = await resolveRegisteredWorktreePath(args.worktreePath, store)
       return appendFolderToGitignore(worktreePath, args.folderName)
@@ -192,9 +191,7 @@ export async function registerFilesystemGitStatusHandlers(
   )
 
   // Filesystem probes clear inactive-worktree conflict badges without a full Git status.
-  ipc.handle(
-    'git:conflictOperation',
-    async (
+  trustedIpc.handle('git:conflictOperation', 'main-only', async (
       _event,
       args: { worktreePath: string; connectionId?: string }
     ): Promise<GitConflictOperation> => {
@@ -211,9 +208,7 @@ export async function registerFilesystemGitStatusHandlers(
     }
   )
 
-  ipc.handle(
-    'git:mutationInFlight',
-    async (
+  trustedIpc.handle('git:mutationInFlight', 'main-only', async (
       _event,
       args: { worktreePath: string; connectionId?: string }
     ): Promise<GitMutationInFlight> => {
@@ -228,9 +223,7 @@ export async function registerFilesystemGitStatusHandlers(
     }
   )
 
-  ipc.handle(
-    'git:diff',
-    async (
+  trustedIpc.handle('git:diff', 'main-only', async (
       _event,
       args: {
         worktreePath: string

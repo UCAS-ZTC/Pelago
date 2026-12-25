@@ -5,8 +5,7 @@ import {
   type ProspectiveWorkspace
 } from '@/lib/agent-session/launch/routing/agent-launch-route-input'
 import { readAgentLaunchChoice } from '@/lib/agent-session/launch/inventory/host-chat-program'
-import { findFirstIndexedWorktree } from '@/lib/workspace/ownership/worktree-runtime-owner-index'
-import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
+import { supportsPelagoDirectHost } from '../../../../../shared/agent-launch/pelago-direct-host-support'
 import { resolveSourceControlActionRecipe } from '../../../../../shared/source-control/ai/source-control-ai-operation-policy'
 import type {
   SourceControlActionId,
@@ -20,10 +19,8 @@ import { isTuiAgentEnabled } from '../../../../../shared/agent-launch/catalog/tu
 import type { Repo } from '../../../../../shared/repository/repo-types'
 import {
   getRepoExecutionHostId,
-  LOCAL_EXECUTION_HOST_ID,
   parseExecutionHostId
 } from '../../../../../shared/execution-host/execution-host'
-import { parseWslUncPath } from '../../../../../shared/file-access/wsl-paths'
 import { isFolderRepo } from '../../../../../shared/repository/repo-kind'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import type { AgentDetectionTarget } from '@/lib/agent-session/launch/inventory/useDetectedAgents'
@@ -104,25 +101,15 @@ export function sourceControlAgentPickerSelection(
   }
 }
 
-function isLocalNativeWorkspaceForPelagoDirect(
+function isPelagoDirectSupportedForWorkspace(
   state: AppState,
-  workspace: ProspectiveWorkspace,
-  repo?: Pick<Repo, 'path'> | null
+  workspace: ProspectiveWorkspace
 ): boolean {
   const route = buildAgentLaunchRouteInput(state, { agent: 'pelago-direct', workspace })
-  if (
-    route.executionHostId !== LOCAL_EXECUTION_HOST_ID ||
-    route.projectExecutionKind === 'ssh' ||
-    route.projectRuntime?.status === 'repair-required' ||
-    route.projectRuntime?.runtime.kind === 'wsl'
-  ) {
-    return false
-  }
-  const worktreePath = workspace.worktreeId
-    ? findFirstIndexedWorktree(selectWorktreesByRepo(state) ?? {}, workspace.worktreeId)?.path
-    : undefined
-  const candidatePath = worktreePath ?? repo?.path
-  return !(candidatePath && parseWslUncPath(candidatePath))
+  return supportsPelagoDirectHost(route.executionHostId, {
+    projectExecutionKind: route.projectExecutionKind,
+    projectRuntime: route.projectRuntime
+  })
 }
 
 /** Button gates and execution use the same recipe and preserve strict saved Checks choices. */
@@ -140,14 +127,14 @@ export function resolveChecksActionAgent(
   const recipe =
     capturedRecipe ?? resolveSourceControlActionRecipe({ settings: state.settings, repo, actionId })
   const savedAgent = readSourceControlLaunchRecipeAgentId(recipe)
-  const isLocalNative = isLocalNativeWorkspaceForPelagoDirect(state, workspace, repo)
+  const directSupported = isPelagoDirectSupportedForWorkspace(state, workspace)
   const enabledExternalAgents =
     preferences?.pelagoEnabledExternalAgents ?? state.settings?.pelagoEnabledExternalAgents
   const usable = (agent: TuiAgent): boolean => {
     if (!isTuiAgentEnabled(agent, policy?.disabledTuiAgents)) {
       return false
     }
-    if (agent === 'pelago-direct' && !isLocalNative) {
+    if (agent === 'pelago-direct' && !directSupported) {
       return false
     }
     if (

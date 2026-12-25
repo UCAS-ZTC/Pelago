@@ -58,7 +58,8 @@ function createZhTranslate(): Translate {
     'pelago.pipelines.runError.hostRestarted': '步骤执行期间主机重启，已中断。',
     'pelago.pipelines.runError.loopExhausted': '循环「{{title}}」已耗尽 {{max}} 次迭代：{{feedback}}',
     'pelago.pipelines.runError.stepBotNotFound': '步骤「{{title}}」未找到目标成员：{{target}}',
-    'pelago.pipelines.runError.stepBotPaused': '步骤「{{title}}」无法执行：成员「{{bot}}」已暂停。'
+    'pelago.pipelines.runError.stepBotPaused': '步骤「{{title}}」无法执行：成员「{{bot}}」已暂停。',
+    'pelago.artifacts.sourceFileNotFound': '源文件不存在或无法访问：{{path}}'
   }
   return ((key: string, fallback?: string, opts?: Record<string, unknown>) =>
     interpolate(zhTemplates[key] ?? fallback ?? key, opts)) as Translate
@@ -161,6 +162,20 @@ describe('V22-03: formatLocalizedPipelineRunError & Run Trajectory Error Banner'
     expect(formatLocalizedPipelineRunError(zhT, 'Host restarted while step was in flight.')).toBe(
       '步骤执行期间主机重启，已中断。'
     )
+
+    // R1-41: clean & raw ENOENT missing-source-file localization.
+    expect(
+      formatLocalizedPipelineRunError(
+        zhT,
+        'Source file not found or inaccessible: "D:\\demo\\missing.md".'
+      )
+    ).toBe('源文件不存在或无法访问：D:\\demo\\missing.md')
+    expect(
+      formatLocalizedPipelineRunError(
+        zhT,
+        "ENOENT: no such file or directory, realpath 'D:\\demo\\missing.md'"
+      )
+    ).toBe('源文件不存在或无法访问：D:\\demo\\missing.md')
 
     // Unknown/custom errors fall back verbatim without modification.
     expect(formatLocalizedPipelineRunError(zhT, 'Upstream 503 service unavailable')).toBe(

@@ -2,6 +2,7 @@ import type { GhAccountBinding } from '../../../shared/github/accounts/account-b
 import { OptionalGhAccountExpectation } from '../../../shared/rpc-contract/github/github-repo-target-params'
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import type { GitHubRepositoryIdentity as GitHubOwnerRepo } from '../../../shared/github/repositories/repository-identity'
 import type { GitHubPRFile } from '../../../shared/github/pull-requests/pull-request-types'
 import type { GitHubCreateIssueFields } from '../../../shared/work-items/issue-mutation-types'
@@ -31,8 +32,10 @@ export function registerGitHubWorkItemHandlers(
   store: Store,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
-  ipc.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
     'gh:issue',
+    'main-only',
     (
       _event,
       args: {
@@ -61,7 +64,10 @@ export function registerGitHubWorkItemHandlers(
     }
   )
 
-  ipc.handle('gh:listIssues', (_event, args: { repoPath: string; limit?: number }) => {
+  trustedIpc.handle(
+    'gh:listIssues',
+    'main-only',
+    (_event, args: { repoPath: string; limit?: number }) => {
     const repo = assertRegisteredGitHubRepo(args, store)
     return listIssues(
       repo.path,
@@ -72,8 +78,9 @@ export function registerGitHubWorkItemHandlers(
     ).then((result) => result.items)
   })
 
-  ipc.handle(
+  trustedIpc.handle(
     'gh:createIssue',
+    'main-only',
     (
       _event,
       args: GitHubRepoScopedArgs & { title: string; body: string } & GitHubCreateIssueFields
@@ -95,8 +102,9 @@ export function registerGitHubWorkItemHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'gh:listWorkItems',
+    'main-only',
     (
       _event,
       args: {
@@ -131,8 +139,9 @@ export function registerGitHubWorkItemHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'gh:countWorkItems',
+    'main-only',
     (_event, args: { repoPath: string; query?: string; wakeWslDistro?: boolean }) => {
       const repo = assertRegisteredGitHubRepo(args, store)
       return readGitHubRepoUnlessWslStopped(
@@ -151,13 +160,14 @@ export function registerGitHubWorkItemHandlers(
     }
   )
 
-  ipc.handle('gh:workItem', (_event, args: WorkItemArgs) => {
+  trustedIpc.handle('gh:workItem', 'main-only', (_event, args: WorkItemArgs) => {
     const repo = assertRegisteredGitHubRepo(args, store)
     return dispatchWorkItem(args, repo, getWorkItem, getGitHubLocalGitOptionArgs(store, repo)[0])
   })
 
-  ipc.handle(
+  trustedIpc.handle(
     'gh:workItemByOwnerRepo',
+    'main-only',
     (
       _event,
       args: {
@@ -183,8 +193,9 @@ export function registerGitHubWorkItemHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'gh:workItemDetails',
+    'main-only',
     (
       _event,
       args: WorkItemArgs & {
@@ -214,8 +225,9 @@ export function registerGitHubWorkItemHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'gh:notifyWorkItemMutated',
+    'main-only',
     (event, args: { repoPath: string; repoId?: string; type: 'issue' | 'pr'; number: number }) => {
       const repo = args.repoId
         ? store.getRepos().find((candidate) => candidate.id === args.repoId)
@@ -239,8 +251,9 @@ export function registerGitHubWorkItemHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'gh:prFileContents',
+    'main-only',
     (
       _event,
       args: {

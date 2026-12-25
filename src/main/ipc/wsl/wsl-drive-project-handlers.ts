@@ -3,6 +3,7 @@
  * the internal WSL hosts gate is closed or off Windows, before anything is read.
  */
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import type { Store } from '../../persistence/loading-store/store'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { registerWslDriveUncConversionHandlers } from './wsl-drive-unc-conversion-handlers'
@@ -26,10 +27,11 @@ export function registerWslDriveProjectHandlers(store: Store, runtime: OrcaRunti
     ipcMain.removeHandler(channel)
   }
   registerWslDriveUncConversionHandlers(store, runtime)
-  ipcMain.handle('wslDriveProject:preview', async (_event, projectId: unknown) =>
+  const trustedIpc = createTrustedIpcRegistrar(ipcMain)
+  trustedIpc.handle('wslDriveProject:preview', 'main-only', async (_event, projectId: unknown) =>
     previewWslDriveProjectWindowsGit(gatedDeps(store), requireId(projectId))
   )
-  ipcMain.handle('wslDriveProject:convert', async (_event, args: unknown) => {
+  trustedIpc.handle('wslDriveProject:convert', 'main-only', async (_event, args: unknown) => {
     const request = typeof args === 'object' && args !== null ? args : {}
     const alignLineEndings = 'alignLineEndings' in request && request.alignLineEndings === true
     return convertWslDriveProjectToWindowsGit(

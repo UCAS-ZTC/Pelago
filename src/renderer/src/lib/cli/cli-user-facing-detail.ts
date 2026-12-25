@@ -62,6 +62,21 @@ const KNOWN_CLI_DETAILS: {
     fallback: 'WSL Windows interop is unavailable; Pelago cannot launch the Windows CLI from WSL.'
   },
   {
+    test: /^\[windows_path_registry_key_unreadable\]|(?:Orca|Pelago) could not read the Windows user PATH registry key\./i,
+    key: 'pelago.settings.cliPath.error.registryKeyUnreadable',
+    fallback: 'Could not open the Windows user PATH registry key. No PATH changes were made.'
+  },
+  {
+    test: /^\[windows_path_registry_value_unsupported\]|The Windows user PATH registry value has an unsupported format\./i,
+    key: 'pelago.settings.cliPath.error.registryValueUnsupported',
+    fallback: 'The Windows user PATH registry value uses an unsupported type. No PATH changes were made.'
+  },
+  {
+    test: /^\[windows_path_registry_value_unreadable\]|(?:Orca|Pelago) could not read the Windows user PATH registry value\./i,
+    key: 'pelago.settings.cliPath.error.registryValueUnreadable',
+    fallback: 'Could not read the Windows user PATH registry value. No PATH changes were made.'
+  },
+  {
     test: /The (?:Orca|Pelago) launcher exists, but (?:Orca|Pelago) could not check your Windows user PATH\./,
     key: 'auto.lib.cli.detail.windowsPathCheckFailed',
     fallback: 'The Pelago launcher exists, but Pelago could not check your Windows user PATH.'

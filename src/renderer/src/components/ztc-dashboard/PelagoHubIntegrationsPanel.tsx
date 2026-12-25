@@ -1,6 +1,7 @@
 // Unified inline Hub tab consolidating host-scoped MCP Servers, External Services, IM Channels, and Cross-Team A2A.
 import { useState } from 'react'
 import { Blocks, BookOpen, ChevronLeft, Globe, ListChecks, MessageSquare, Plug } from 'lucide-react'
+import { lazyWithPreload } from '@/app-shell/startup/lazy-with-retry'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useTranslate } from '@/i18n/use-translate'
@@ -8,12 +9,41 @@ import { useLinearProviderConnected } from '@/lib/work-items/linear/useLinearPro
 import { useAppStore } from '@/store/index'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
-import { PelagoA2aPanel } from '../pelago-a2a/PelagoA2aPanel'
-import { PelagoImBridgePanel } from '../pelago-im-bridge/PelagoImBridgePanel'
 import { LinearApiKeyDialog } from '../integrations/task-trackers/linear-api-key-dialog'
-import { IntegrationsPane } from '../settings/integrations/IntegrationsPane'
 import type { McpServerSubPage } from '../settings/mcp-servers/mcp-server-sub-page'
-import { McpServersSettings } from '../settings/mcp-servers/McpServersSettings'
+import { DashboardSectionBoundary } from './PelagoDashboardErrorFallbacks'
+
+const LazyMcpServersSettings = lazyWithPreload(
+  () =>
+    import('../settings/mcp-servers/McpServersSettings').then((module) => ({
+      default: module.McpServersSettings
+    })),
+  { reloadKey: 'pelago-integrations-mcp' }
+)
+
+const LazyIntegrationsPane = lazyWithPreload(
+  () =>
+    import('../settings/integrations/IntegrationsPane').then((module) => ({
+      default: module.IntegrationsPane
+    })),
+  { reloadKey: 'pelago-integrations-providers' }
+)
+
+const LazyPelagoImBridgePanel = lazyWithPreload(
+  () =>
+    import('../pelago-im-bridge/PelagoImBridgePanel').then((module) => ({
+      default: module.PelagoImBridgePanel
+    })),
+  { reloadKey: 'pelago-integrations-im-bridge' }
+)
+
+const LazyPelagoA2aPanel = lazyWithPreload(
+  () =>
+    import('../pelago-a2a/PelagoA2aPanel').then((module) => ({
+      default: module.PelagoA2aPanel
+    })),
+  { reloadKey: 'pelago-integrations-a2a' }
+)
 
 export function PelagoHubIntegrationsPanel({
   hostId,
@@ -62,19 +92,37 @@ export function PelagoHubIntegrationsPanel({
           size="segmented"
           aria-label={t('ztc.hub.integrations.tabsAria', 'Tools and integrations sections')}
         >
-          <TabsTrigger value="mcp">
+          <TabsTrigger
+            value="mcp"
+            onPointerEnter={() => LazyMcpServersSettings.preload()}
+            onFocus={() => LazyMcpServersSettings.preload()}
+          >
             <Plug className="size-3.5" aria-hidden />
             <span>{t('ztc.hub.integrations.mcpTab', 'MCP Servers')}</span>
           </TabsTrigger>
-          <TabsTrigger value="providers">
+          <TabsTrigger
+            value="providers"
+            onPointerEnter={() => LazyIntegrationsPane.preload()}
+            onFocus={() => LazyIntegrationsPane.preload()}
+          >
             <Blocks className="size-3.5" aria-hidden />
             <span>{t('ztc.hub.integrations.providersTab', 'External Services')}</span>
           </TabsTrigger>
-          <TabsTrigger value="im-bridge" data-pelago-tab-im-bridge="">
+          <TabsTrigger
+            value="im-bridge"
+            data-pelago-tab-im-bridge=""
+            onPointerEnter={() => LazyPelagoImBridgePanel.preload()}
+            onFocus={() => LazyPelagoImBridgePanel.preload()}
+          >
             <MessageSquare className="size-3.5" aria-hidden />
             <span>{t('ztc.hub.integrations.imBridgeTab', 'IM Channels')}</span>
           </TabsTrigger>
-          <TabsTrigger value="a2a" data-pelago-tab-a2a="">
+          <TabsTrigger
+            value="a2a"
+            data-pelago-tab-a2a=""
+            onPointerEnter={() => LazyPelagoA2aPanel.preload()}
+            onFocus={() => LazyPelagoA2aPanel.preload()}
+          >
             <Globe className="size-3.5" aria-hidden />
             <span>{t('ztc.hub.integrations.a2aTab', 'Cross-Team A2A')}</span>
           </TabsTrigger>
@@ -123,34 +171,70 @@ export function PelagoHubIntegrationsPanel({
       </div>
 
       <TabsContent value="mcp">
-        <div className="flex flex-col gap-5">
-          {mcpSubPage ? null : (
-            <p className="max-w-[68ch] text-xs leading-relaxed text-muted-foreground">
-              {hasMultipleHosts
-                ? t(
-                    'ztc.hub.integrations.mcpDesc',
-                    'Manage host MCP servers shared across coding agents and bots. Switch hosts in the top-right picker.'
-                  )
-                : t(
-                    'ztc.hub.integrations.mcpDescSingleHost',
-                    'Manage MCP servers shared across coding agents and bots on this host.'
-                  )}
-            </p>
-          )}
-          <McpServersSettings target={target} subPage={mcpSubPage} onSubPage={onMcpSubPage} />
-        </div>
+        {subTab === 'mcp' ? (
+          <div className="flex flex-col gap-5">
+            {mcpSubPage ? null : (
+              <p className="max-w-[68ch] text-xs leading-relaxed text-muted-foreground">
+                {hasMultipleHosts
+                  ? t(
+                      'ztc.hub.integrations.mcpDesc',
+                      'Manage host MCP servers shared across coding agents and bots. Switch hosts in the top-right picker.'
+                    )
+                  : t(
+                      'ztc.hub.integrations.mcpDescSingleHost',
+                      'Manage MCP servers shared across coding agents and bots on this host.'
+                    )}
+              </p>
+            )}
+            <DashboardSectionBoundary
+              boundaryId="pelago.integrations.mcp"
+              resetKey={`${hostId}:mcp`}
+              compact
+            >
+              <LazyMcpServersSettings
+                target={target}
+                subPage={mcpSubPage}
+                onSubPage={onMcpSubPage}
+              />
+            </DashboardSectionBoundary>
+          </div>
+        ) : null}
       </TabsContent>
 
       <TabsContent value="providers">
-        <IntegrationsPane />
+        {subTab === 'providers' ? (
+          <DashboardSectionBoundary
+            boundaryId="pelago.integrations.providers"
+            resetKey={`${hostId}:providers`}
+            compact
+          >
+            <LazyIntegrationsPane />
+          </DashboardSectionBoundary>
+        ) : null}
       </TabsContent>
 
       <TabsContent value="im-bridge">
-        <PelagoImBridgePanel hostId={hostId} target={target} offline={offline} />
+        {subTab === 'im-bridge' ? (
+          <DashboardSectionBoundary
+            boundaryId="pelago.integrations.im-bridge"
+            resetKey={`${hostId}:im-bridge`}
+            compact
+          >
+            <LazyPelagoImBridgePanel hostId={hostId} target={target} offline={offline} />
+          </DashboardSectionBoundary>
+        ) : null}
       </TabsContent>
 
       <TabsContent value="a2a">
-        <PelagoA2aPanel hostId={hostId} target={target} offline={offline} />
+        {subTab === 'a2a' ? (
+          <DashboardSectionBoundary
+            boundaryId="pelago.integrations.a2a"
+            resetKey={`${hostId}:a2a`}
+            compact
+          >
+            <LazyPelagoA2aPanel hostId={hostId} target={target} offline={offline} />
+          </DashboardSectionBoundary>
+        ) : null}
       </TabsContent>
       {linearDialogOpen ? (
         <LinearApiKeyDialog open onOpenChange={setLinearDialogOpen} />

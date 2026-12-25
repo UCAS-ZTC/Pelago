@@ -155,6 +155,22 @@ export function WslCliRegistration({
     'auto.components.settings.WslCliRegistration.d9c6880dbd',
     'WSL shell command'
   )
+  const wslDisabledTooltip =
+    !loading && !isSupported && busyAction === null
+      ? t(
+          'pelago.settings.wsl.unavailableTooltip',
+          'No available WSL distribution was detected on this host.'
+        )
+      : undefined
+  const wslSwitch = (
+    <Switch
+      aria-label={wslShellCommandLabel}
+      checked={isEnabled}
+      disabled={loading || !isSupported || busyAction !== null}
+      onCheckedChange={() => setDialogOpen(true)}
+      className={wslDisabledTooltip ? 'disabled:pointer-events-none' : undefined}
+    />
+  )
 
   return (
     <>
@@ -198,16 +214,25 @@ export function WslCliRegistration({
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>
-            <Switch
-              aria-label={t(
-                'auto.components.settings.WslCliRegistration.d9c6880dbd',
-                'WSL shell command'
-              )}
-              checked={isEnabled}
-              disabled={loading || !isSupported || busyAction !== null}
-              onCheckedChange={() => setDialogOpen(true)}
-              className="disabled:opacity-60"
-            />
+            {wslDisabledTooltip ? (
+              <TooltipProvider delayDuration={150}>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span
+                      className="inline-flex cursor-not-allowed"
+                      title={wslDisabledTooltip}
+                    >
+                      {wslSwitch}
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent side="top" sideOffset={4}>
+                    {wslDisabledTooltip}
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
+            ) : (
+              wslSwitch
+            )}
           </div>
         </div>
 
@@ -219,7 +244,7 @@ export function WslCliRegistration({
         ) : null}
 
         {status?.state === 'stale' && status.currentTarget ? (
-          <p className="text-xs text-amber-600 dark:text-amber-400">
+          <p className="text-xs text-status-warning-text">
             {t(
               'auto.components.settings.WslCliRegistration.1dbb0377d9',
               'Existing launcher target:'

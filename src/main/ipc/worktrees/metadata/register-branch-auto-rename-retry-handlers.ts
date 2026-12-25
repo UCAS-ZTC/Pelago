@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 import type { IpcHandleRegistrar } from '../../lazy-ipc-handle-group'
 import {
   LOCAL_EXECUTION_HOST_ID,
@@ -45,11 +46,13 @@ export function registerBranchAutoRenameRetryHandlers(
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
   const { store, runtime } = context
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
   installFirstWorkAttemptNotifier((event) =>
     sendToTrustedUIRenderer('worktrees:branchAutoRenameAttempt', event)
   )
-  ipc.handle(
+  trustedIpc.handle(
     'worktrees:getBranchAutoRenameRetryAvailability',
+    'main-only',
     (_event, args: RetryArgs): Promise<BranchAutoRenameRetryAvailability> => {
       const worktreeId = localWorktreeId(args)
       return worktreeId
@@ -61,8 +64,9 @@ export function registerBranchAutoRenameRetryHandlers(
         : Promise.resolve({ available: false, runningAttemptId: null })
     }
   )
-  ipc.handle(
+  trustedIpc.handle(
     'worktrees:retryBranchAutoRename',
+    'main-only',
     (_event, args: RetryArgs): Promise<BranchAutoRenameRetryResult> => {
       const worktreeId = localWorktreeId(args)
       return worktreeId
@@ -74,8 +78,9 @@ export function registerBranchAutoRenameRetryHandlers(
           })
     }
   )
-  ipc.handle(
+  trustedIpc.handle(
     'worktrees:waitBranchAutoRenameAttempt',
+    'main-only',
     async (
       _event,
       args: RetryArgs & { attemptId?: number }
@@ -86,8 +91,9 @@ export function registerBranchAutoRenameRetryHandlers(
         : null
     }
   )
-  ipc.handle(
+  trustedIpc.handle(
     'worktrees:dismissBranchAutoRename',
+    'main-only',
     (_event, args: RetryArgs): BranchAutoRenameDismissResult => {
       const worktreeId = localWorktreeId(args)
       return worktreeId

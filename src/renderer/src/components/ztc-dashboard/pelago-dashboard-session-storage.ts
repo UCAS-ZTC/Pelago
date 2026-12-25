@@ -67,22 +67,38 @@ export const DEFAULT_DASHBOARD_FILTERS: PersistedDashboardFilters = {
   showOverview: false
 }
 
-export function readAskChiefDraft(hostKey: string): { prompt: string; mode: AskChiefDraftMode } {
+export type AskChiefDraftSnapshot = {
+  prompt: string
+  mode: AskChiefDraftMode
+}
+
+const DEFAULT_ASK_CHIEF_DRAFT: AskChiefDraftSnapshot = { prompt: '', mode: 'dispatch' }
+const askChiefDraftListeners = new Map<string, Set<() => void>>()
+const askChiefDraftCache = new Map<string, { raw: string | null; value: AskChiefDraftSnapshot }>()
+
+function readAskChiefStorageRaw(): string | null {
   if (typeof window === 'undefined') {
-    return { prompt: '', mode: 'dispatch' }
+    return null
   }
   try {
-    const raw = window.sessionStorage.getItem(ASK_CHIEF_DRAFT_STORAGE_KEY)
-    if (!raw) {
-      return { prompt: '', mode: 'dispatch' }
-    }
+    return window.sessionStorage.getItem(ASK_CHIEF_DRAFT_STORAGE_KEY)
+  } catch {
+    return null
+  }
+}
+
+function parseAskChiefDraftFromRaw(raw: string | null, hostKey: string): AskChiefDraftSnapshot {
+  if (!raw) {
+    return DEFAULT_ASK_CHIEF_DRAFT
+  }
+  try {
     const parsed: unknown = JSON.parse(raw)
     if (!parsed || typeof parsed !== 'object') {
-      return { prompt: '', mode: 'dispatch' }
+      return DEFAULT_ASK_CHIEF_DRAFT
     }
     const entry = (parsed as Record<string, unknown>)[hostKey]
     if (!entry || typeof entry !== 'object') {
-      return { prompt: '', mode: 'dispatch' }
+      return DEFAULT_ASK_CHIEF_DRAFT
     }
     const record = entry as Record<string, unknown>
     return {
@@ -90,8 +106,46 @@ export function readAskChiefDraft(hostKey: string): { prompt: string; mode: AskC
       mode: record.mode === 'chat' ? 'chat' : 'dispatch'
     }
   } catch {
-    return { prompt: '', mode: 'dispatch' }
+    return DEFAULT_ASK_CHIEF_DRAFT
   }
+}
+
+export function subscribeAskChiefDraft(hostKey: string, listener: () => void): () => void {
+  let set = askChiefDraftListeners.get(hostKey)
+  if (!set) {
+    set = new Set()
+    askChiefDraftListeners.set(hostKey, set)
+  }
+  set.add(listener)
+  return () => {
+    const current = askChiefDraftListeners.get(hostKey)
+    if (!current) {
+      return
+    }
+    current.delete(listener)
+    if (current.size === 0) {
+      askChiefDraftListeners.delete(hostKey)
+    }
+  }
+}
+
+export function getAskChiefDraftSnapshot(hostKey: string): AskChiefDraftSnapshot {
+  const raw = readAskChiefStorageRaw()
+  const cached = askChiefDraftCache.get(hostKey)
+  if (cached && cached.raw === raw) {
+    return cached.value
+  }
+  const value = parseAskChiefDraftFromRaw(raw, hostKey)
+  askChiefDraftCache.set(hostKey, { raw, value })
+  return value
+}
+
+export function getServerAskChiefDraftSnapshot(): AskChiefDraftSnapshot {
+  return DEFAULT_ASK_CHIEF_DRAFT
+}
+
+export function readAskChiefDraft(hostKey: string): AskChiefDraftSnapshot {
+  return getAskChiefDraftSnapshot(hostKey)
 }
 
 export function writeAskChiefDraft(hostKey: string, prompt: string, mode: AskChiefDraftMode): void {
@@ -108,10 +162,20 @@ export function writeAskChiefDraft(hostKey: string, prompt: string, mode: AskChi
     } else {
       next[hostKey] = { prompt, mode }
     }
-    if (Object.keys(next).length === 0) {
+    const nextRaw = Object.keys(next).length === 0 ? null : JSON.stringify(next)
+    if (nextRaw === null) {
       window.sessionStorage.removeItem(ASK_CHIEF_DRAFT_STORAGE_KEY)
     } else {
-      window.sessionStorage.setItem(ASK_CHIEF_DRAFT_STORAGE_KEY, JSON.stringify(next))
+      window.sessionStorage.setItem(ASK_CHIEF_DRAFT_STORAGE_KEY, nextRaw)
+    }
+    const nextValue: AskChiefDraftSnapshot =
+      prompt.length === 0 && mode === 'dispatch' ? DEFAULT_ASK_CHIEF_DRAFT : { prompt, mode }
+    askChiefDraftCache.set(hostKey, { raw: nextRaw, value: nextValue })
+    const listeners = askChiefDraftListeners.get(hostKey)
+    if (listeners) {
+      for (const listener of listeners) {
+        listener()
+      }
     }
   } catch {
     // Ignore sessionStorage errors.

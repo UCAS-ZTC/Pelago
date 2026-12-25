@@ -65,21 +65,102 @@ import { irResponseToStreamEvents, redactStreamErrors } from './model-fabric-str
 
 export { irResponseToStreamEvents, redactStreamErrors } from './model-fabric-stream-synthesis'
 
+export type ModelFabricProtocolAdapter = {
+  readonly protocol: ModelFabricProtocol
+  readonly parseRequestToIr: (
+    body: Record<string, unknown>,
+    options: { modelHint: string; stream: boolean }
+  ) => ModelFabricIrRequest
+  readonly encodeIrToRequest: (
+    ir: ModelFabricIrRequest,
+    targetModel: string,
+    options: { resolveThoughtSignature?: (callId: string) => string | undefined }
+  ) => Record<string, unknown>
+  readonly parseResponseToIr: (
+    body: Record<string, unknown>,
+    fallbackModel: string
+  ) => ModelFabricIrResponse
+  readonly encodeIrToResponse: (
+    ir: ModelFabricIrResponse,
+    options: { customToolNames?: ReadonlySet<string> }
+  ) => Record<string, unknown>
+  readonly resolveUpstreamUrl: (
+    baseUrl: string,
+    targetModel: string,
+    wantStream: boolean
+  ) => string
+  readonly streamParser: ModelFabricStreamParserFn
+  readonly streamEmitter: ModelFabricStreamEmitterFn
+  readonly cumulativePromptUsage: boolean
+}
+
+export const MODEL_FABRIC_PROTOCOL_ADAPTERS = {
+  'anthropic-messages': {
+    protocol: 'anthropic-messages',
+    parseRequestToIr: (body) => parseAnthropicRequestToIr(body),
+    encodeIrToRequest: (ir, targetModel) => encodeIrToAnthropicRequest(ir, targetModel),
+    parseResponseToIr: (body) => parseAnthropicResponseToIr(body),
+    encodeIrToResponse: (ir) => encodeIrToAnthropicResponse(ir),
+    resolveUpstreamUrl: (baseUrl) => joinProviderEndpoint(baseUrl, 'anthropic-messages'),
+    streamParser: parseAnthropicSseStream,
+    streamEmitter: emitAnthropicSseStream,
+    cumulativePromptUsage: false
+  },
+  'openai-chat': {
+    protocol: 'openai-chat',
+    parseRequestToIr: (body) => parseOpenAiChatRequestToIr(body),
+    encodeIrToRequest: (ir, targetModel) => encodeIrToOpenAiChatRequest(ir, targetModel),
+    parseResponseToIr: (body) => parseOpenAiChatResponseToIr(body),
+    encodeIrToResponse: (ir) => encodeIrToOpenAiChatResponse(ir),
+    resolveUpstreamUrl: (baseUrl) => joinProviderEndpoint(baseUrl, 'chat-completions'),
+    streamParser: parseOpenAiChatSseStream,
+    streamEmitter: emitOpenAiChatSseStream,
+    cumulativePromptUsage: true
+  },
+  'openai-responses': {
+    protocol: 'openai-responses',
+    parseRequestToIr: (body) => parseOpenAiResponsesRequestToIr(body),
+    encodeIrToRequest: (ir, targetModel) => encodeIrToOpenAiResponsesRequest(ir, targetModel),
+    parseResponseToIr: (body) => parseOpenAiResponsesResponseToIr(body),
+    encodeIrToResponse: (ir, options) =>
+      encodeIrToOpenAiResponsesResponse(ir, options.customToolNames),
+    resolveUpstreamUrl: (baseUrl) => joinProviderEndpoint(baseUrl, 'responses'),
+    streamParser: parseOpenAiResponsesSseStream,
+    streamEmitter: emitOpenAiResponsesSseStream,
+    cumulativePromptUsage: false
+  },
+  gemini: {
+    protocol: 'gemini',
+    parseRequestToIr: (body, options) =>
+      parseGeminiRequestToIr(body, options.modelHint, options.stream),
+    encodeIrToRequest: (ir, _targetModel, options) =>
+      encodeIrToGeminiRequest(ir, { resolveThoughtSignature: options.resolveThoughtSignature }),
+    parseResponseToIr: (body, fallbackModel) => parseGeminiResponseToIr(body, fallbackModel),
+    encodeIrToResponse: (ir) => encodeIrToGeminiResponse(ir),
+    resolveUpstreamUrl: (baseUrl, targetModel, wantStream) =>
+      joinGeminiActionEndpoint(
+        baseUrl,
+        targetModel,
+        wantStream ? 'streamGenerateContent' : 'generateContent'
+      ),
+    streamParser: parseGeminiSseStream,
+    streamEmitter: emitGeminiSseStream,
+    cumulativePromptUsage: true
+  }
+} as const satisfies Record<ModelFabricProtocol, ModelFabricProtocolAdapter>
+
+export function getModelFabricProtocolAdapter(
+  protocol: ModelFabricProtocol
+): ModelFabricProtocolAdapter {
+  return MODEL_FABRIC_PROTOCOL_ADAPTERS[protocol]
+}
+
 export function parseRequestToIr(
   protocol: ModelFabricProtocol,
   body: Record<string, unknown>,
   options: { modelHint: string; stream: boolean }
 ): ModelFabricIrRequest {
-  switch (protocol) {
-    case 'anthropic-messages':
-      return parseAnthropicRequestToIr(body)
-    case 'openai-chat':
-      return parseOpenAiChatRequestToIr(body)
-    case 'openai-responses':
-      return parseOpenAiResponsesRequestToIr(body)
-    case 'gemini':
-      return parseGeminiRequestToIr(body, options.modelHint, options.stream)
-  }
+  return getModelFabricProtocolAdapter(protocol).parseRequestToIr(body, options)
 }
 
 export function encodeIrForProtocol(
@@ -89,15 +170,11 @@ export function encodeIrForProtocol(
   options: { resolveThoughtSignature?: (callId: string) => string | undefined } = {}
 ): Record<string, unknown> {
   const effectiveIr = stripUnsupportedReasoningFromIr(ir, targetModel)
-  return protocol === 'anthropic-messages'
-    ? encodeIrToAnthropicRequest(effectiveIr, targetModel)
-    : protocol === 'openai-chat'
-      ? encodeIrToOpenAiChatRequest(effectiveIr, targetModel)
-      : protocol === 'openai-responses'
-        ? encodeIrToOpenAiResponsesRequest(effectiveIr, targetModel)
-        : encodeIrToGeminiRequest(effectiveIr, {
-            resolveThoughtSignature: options.resolveThoughtSignature
-          })
+  return getModelFabricProtocolAdapter(protocol).encodeIrToRequest(
+    effectiveIr,
+    targetModel,
+    options
+  )
 }
 
 export function parseResponseToIr(
@@ -105,16 +182,7 @@ export function parseResponseToIr(
   body: Record<string, unknown>,
   fallbackModel: string
 ): ModelFabricIrResponse {
-  switch (protocol) {
-    case 'anthropic-messages':
-      return parseAnthropicResponseToIr(body)
-    case 'openai-chat':
-      return parseOpenAiChatResponseToIr(body)
-    case 'openai-responses':
-      return parseOpenAiResponsesResponseToIr(body)
-    case 'gemini':
-      return parseGeminiResponseToIr(body, fallbackModel)
-  }
+  return getModelFabricProtocolAdapter(protocol).parseResponseToIr(body, fallbackModel)
 }
 
 export function encodeIrResponseForProtocol(
@@ -122,16 +190,7 @@ export function encodeIrResponseForProtocol(
   ir: ModelFabricIrResponse,
   options: { customToolNames?: ReadonlySet<string> } = {}
 ): Record<string, unknown> {
-  switch (protocol) {
-    case 'anthropic-messages':
-      return encodeIrToAnthropicResponse(ir)
-    case 'openai-chat':
-      return encodeIrToOpenAiChatResponse(ir)
-    case 'openai-responses':
-      return encodeIrToOpenAiResponsesResponse(ir, options.customToolNames)
-    case 'gemini':
-      return encodeIrToGeminiResponse(ir)
-  }
+  return getModelFabricProtocolAdapter(protocol).encodeIrToResponse(ir, options)
 }
 
 export function resolveCrossProtocolUpstreamUrl(
@@ -140,20 +199,11 @@ export function resolveCrossProtocolUpstreamUrl(
   targetModel: string,
   wantStream: boolean
 ): string {
-  switch (upstreamProtocol) {
-    case 'anthropic-messages':
-      return joinProviderEndpoint(baseUrl, 'anthropic-messages')
-    case 'openai-chat':
-      return joinProviderEndpoint(baseUrl, 'chat-completions')
-    case 'openai-responses':
-      return joinProviderEndpoint(baseUrl, 'responses')
-    case 'gemini':
-      return joinGeminiActionEndpoint(
-        baseUrl,
-        targetModel,
-        wantStream ? 'streamGenerateContent' : 'generateContent'
-      )
-  }
+  return getModelFabricProtocolAdapter(upstreamProtocol).resolveUpstreamUrl(
+    baseUrl,
+    targetModel,
+    wantStream
+  )
 }
 
 export function recordResponseThoughtSignatures(
@@ -171,29 +221,11 @@ export function recordResponseThoughtSignatures(
 }
 
 export function getStreamParser(protocol: ModelFabricProtocol): ModelFabricStreamParserFn {
-  switch (protocol) {
-    case 'anthropic-messages':
-      return parseAnthropicSseStream
-    case 'openai-chat':
-      return parseOpenAiChatSseStream
-    case 'openai-responses':
-      return parseOpenAiResponsesSseStream
-    case 'gemini':
-      return parseGeminiSseStream
-  }
+  return getModelFabricProtocolAdapter(protocol).streamParser
 }
 
 function getStreamEmitter(protocol: ModelFabricProtocol): ModelFabricStreamEmitterFn {
-  switch (protocol) {
-    case 'anthropic-messages':
-      return emitAnthropicSseStream
-    case 'openai-chat':
-      return emitOpenAiChatSseStream
-    case 'openai-responses':
-      return emitOpenAiResponsesSseStream
-    case 'gemini':
-      return emitGeminiSseStream
-  }
+  return getModelFabricProtocolAdapter(protocol).streamEmitter
 }
 
 /** Synthesizes a dialect-native SSE stream when a cross-protocol upstream returns JSON for `stream: true`. */

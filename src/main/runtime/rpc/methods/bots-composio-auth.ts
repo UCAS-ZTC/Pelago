@@ -1,7 +1,7 @@
 // Owner-or-self-bot authorization helpers for `bots.composio.*` RPC mutations.
 import type { Bot } from '../../../../shared/bot-types'
 import { botOfCaller } from '../../../bots/bot-of-caller'
-import { LOOK_AROUND_REFUSAL } from '../../../bots/bot-look-around-policy'
+import { LOOK_AROUND_REFUSAL, REPLY_ONLY_REFUSAL } from '../../../bots/bot-look-around-policy'
 import {
   isLocalHumanCliCaller,
   resolveCallerBotFromRpc
@@ -10,6 +10,24 @@ import type { OrcaRuntimeService } from '../../orca-runtime'
 import { isAgentRpcCaller } from '../callers/rpc-caller-identity'
 import { InvalidArgumentError, type RpcContext } from '../core'
 import { getContextBotCliAuth } from '../server/bot-cli-auth-tokens'
+import { assertNonBrowserNonPluginCaller } from './bots-caller-gates'
+
+function refuseReadOnlySessionForComposio(
+  runtime: Pick<OrcaRuntimeService, 'lookAround'>,
+  sessionIds: readonly (string | undefined)[]
+): void {
+  for (const id of sessionIds) {
+    if (!id) {
+      continue
+    }
+    if (runtime.lookAround?.botOfTidyUp?.(id)) {
+      throw new InvalidArgumentError(REPLY_ONLY_REFUSAL)
+    }
+    if (runtime.lookAround?.botOfLook?.(id)) {
+      throw new InvalidArgumentError(LOOK_AROUND_REFUSAL)
+    }
+  }
+}
 
 export function composioTargetBotOf(runtime: OrcaRuntimeService, botId: string): Bot {
   const bot = runtime.bots.list().find((entry) => entry.id === botId)
@@ -24,7 +42,22 @@ export function assertOwnerOrSelfBotForComposio(
   targetBotId: string,
   callerFields: { callerSessionId?: string; botToken?: string } = {}
 ): void {
+  assertNonBrowserNonPluginCaller(
+    context,
+    'Only the owner or the bot itself can manage its Composio apps.'
+  )
+  const botCliAuth = getContextBotCliAuth(context)
+  if (botCliAuth?.kind === 'shared-tool-process') {
+    throw new InvalidArgumentError(
+      'Only the owner or the bot itself can manage its Composio apps.'
+    )
+  }
   const resolved = resolveCallerBotFromRpc(context, callerFields)
+  refuseReadOnlySessionForComposio(context.runtime, [
+    botCliAuth?.kind === 'session' ? botCliAuth.sessionId : undefined,
+    resolved.verifiedSessionId,
+    context.pairedDeviceId === undefined ? callerFields.callerSessionId : undefined
+  ])
   if (!resolved.isAgent || isLocalHumanCliCaller(context, callerFields, resolved)) {
     return
   }
@@ -32,6 +65,9 @@ export function assertOwnerOrSelfBotForComposio(
     throw new InvalidArgumentError(
       'Only the owner or the bot itself can manage its Composio apps.'
     )
+  }
+  if (resolved.callerBot.paused) {
+    throw new InvalidArgumentError('Paused bots cannot manage their Composio apps.')
   }
   if (resolved.callerBot.id !== targetBotId) {
     throw new InvalidArgumentError('A bot can only manage its own Composio apps.')
@@ -43,23 +79,33 @@ export function setupBot(
   params: { callerSessionId?: string; botId?: string },
   context: RpcContext
 ): Bot {
+  assertNonBrowserNonPluginCaller(
+    context,
+    'Only the owner or the bot itself can manage its Composio apps.'
+  )
   const { runtime } = context
   runtime.bots.assertEnabled()
   const botCliAuth = getContextBotCliAuth(context)
   if (botCliAuth) {
+    if (botCliAuth.kind === 'shared-tool-process') {
+      throw new InvalidArgumentError(
+        'Only the owner or the bot itself can manage its Composio apps.'
+      )
+    }
     const resolved = resolveCallerBotFromRpc(context, {
       callerSessionId: params.callerSessionId
     })
+    refuseReadOnlySessionForComposio(runtime, [botCliAuth.sessionId, resolved.verifiedSessionId])
     if (!resolved.callerBot) {
       throw new InvalidArgumentError(
         'Only the owner or the bot itself can manage its Composio apps.'
       )
     }
+    if (resolved.callerBot.paused) {
+      throw new InvalidArgumentError('Paused bots cannot manage their Composio apps.')
+    }
     if (params.botId && params.botId !== resolved.callerBot.id) {
       throw new InvalidArgumentError('A bot can only manage its own Composio apps.')
-    }
-    if (resolved.verifiedSessionId && runtime.lookAround.botOfLook(resolved.verifiedSessionId)) {
-      throw new InvalidArgumentError(LOOK_AROUND_REFUSAL)
     }
     return resolved.callerBot
   }
@@ -74,8 +120,9 @@ export function setupBot(
       if (params.botId && params.botId !== bot.id) {
         throw new InvalidArgumentError('A bot can only manage its own Composio apps.')
       }
-      if (runtime.lookAround.botOfLook(params.callerSessionId)) {
-        throw new InvalidArgumentError(LOOK_AROUND_REFUSAL)
+      refuseReadOnlySessionForComposio(runtime, [params.callerSessionId])
+      if (bot.paused) {
+        throw new InvalidArgumentError('Paused bots cannot manage their Composio apps.')
       }
       return bot
     }
@@ -91,9 +138,7 @@ export function setupBot(
   }
   const bot = botOfCaller(runtime, params.callerSessionId, context.pairedDeviceId)
   if (bot) {
-    if (params.callerSessionId && runtime.lookAround.botOfLook(params.callerSessionId)) {
-      throw new InvalidArgumentError(LOOK_AROUND_REFUSAL)
-    }
+    refuseReadOnlySessionForComposio(runtime, [params.callerSessionId])
     return bot
   }
   if (!params.botId) {

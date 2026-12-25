@@ -8,11 +8,11 @@ import {
 import type { ZtcEventRoute } from '../../../../shared/ztc-events/ztc-event-types'
 import {
   authorizePelagoGovernance,
-  isLocalHumanCliCaller,
   resolveCallerBotFromRpc
 } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import { analyzePipelineSecurityScope } from '../../../bots/pelago-pipelines/pelago-pipeline-security-scope'
 import { defineMethod, InvalidArgumentError } from '../core'
+import { assertHostDesktopOwner } from './bots-caller-gates'
 
 type RuleAction = 'event_rule.upsert' | 'event_rule.toggle' | 'event_rule.delete'
 type RpcCtx = Parameters<Parameters<typeof defineMethod>[0]['handler']>[1]
@@ -20,6 +20,10 @@ type BotGate = Extract<Awaited<ReturnType<typeof authorizePelagoGovernance>>, { 
 
 function hasNotifyImRoute(routes: readonly ZtcEventRoute[] | undefined): boolean {
   return routes?.some((route) => route.action.kind === 'notify_im') ?? false
+}
+
+function hasRunCommandRoute(routes: readonly ZtcEventRoute[] | undefined): boolean {
+  return routes?.some((route) => route.action.kind === 'run_command') ?? false
 }
 
 function hasTrustedToolPipelineRoute(routes: readonly ZtcEventRoute[] | undefined): boolean {
@@ -30,34 +34,32 @@ function hasTrustedToolPipelineRoute(routes: readonly ZtcEventRoute[] | undefine
   )
 }
 
+function assertCallerCanMutateRunCommandRoutes(
+  context: RpcCtx,
+  routes: readonly ZtcEventRoute[] | undefined,
+  existingRoutes?: readonly ZtcEventRoute[]
+): void {
+  if (!hasRunCommandRoute(routes) && !hasRunCommandRoute(existingRoutes)) {
+    return
+  }
+  assertHostDesktopOwner(
+    context,
+    'Event rules with run_command actions can only be modified by the desktop owner.'
+  )
+}
+
 function assertCallerCanMutateTrustedToolRoutes(
   context: RpcCtx,
-  authParams: { callerSessionId?: string; botToken?: string },
   routes: readonly ZtcEventRoute[] | undefined,
   existingRoutes?: readonly ZtcEventRoute[]
 ): void {
   if (!hasTrustedToolPipelineRoute(routes) && !hasTrustedToolPipelineRoute(existingRoutes)) {
     return
   }
-  if (
-    !context.caller ||
-    context.plugin ||
-    context.pairedDeviceId ||
-    context.caller.kind === 'paired-device' ||
-    context.callerScope?.kind === 'mobile' ||
-    (context.callerScope?.kind === 'runtime-paired' && context.callerScope.browser === true)
-  ) {
-    throw new InvalidArgumentError(
-      'Event rules enabling trusted local tool pipelines can only be modified on the desktop host.'
-    )
-  }
-  const resolved = resolveCallerBotFromRpc(context, authParams)
-  const isHumanCli = isLocalHumanCliCaller(context, authParams, resolved)
-  if (resolved.isAgent && !isHumanCli) {
-    throw new InvalidArgumentError(
-      'Bots and automated agents cannot grant or modify allowTrustedTools on event rules.'
-    )
-  }
+  assertHostDesktopOwner(
+    context,
+    'Event rules enabling trusted local tool pipelines can only be modified by the desktop owner.'
+  )
 }
 
 async function routesTargetShellPipeline(
@@ -109,13 +111,13 @@ function assertCallerCanMutateNotifyImRoutes(
   if (!hasNotifyImRoute(routes) && !hasNotifyImRoute(existingRoutes)) {
     return
   }
-  if (
-    context.callerScope?.kind === 'mobile' ||
-    (context.callerScope?.kind === 'runtime-paired' && context.callerScope.browser === true)
-  ) {
-    throw new InvalidArgumentError(
-      'Event rules using notify_im can only be managed from the desktop host.'
+  const resolved = resolveCallerBotFromRpc(context, authParams)
+  if (!resolved.isAgent) {
+    assertHostDesktopOwner(
+      context,
+      'Event rules using notify_im can only be managed by the desktop owner.'
     )
+    return
   }
   if (context.caller?.kind === 'local-cli' && !authParams.callerSessionId && !authParams.botToken) {
     throw new InvalidArgumentError(
@@ -192,12 +194,8 @@ export const ZTC_EVENT_RULE_METHODS = [
         ruleInput.routes,
         prev?.routes
       )
-      assertCallerCanMutateTrustedToolRoutes(
-        context,
-        { callerSessionId, botToken },
-        ruleInput.routes,
-        prev?.routes
-      )
+      assertCallerCanMutateRunCommandRoutes(context, ruleInput.routes, prev?.routes)
+      assertCallerCanMutateTrustedToolRoutes(context, ruleInput.routes, prev?.routes)
       const targetsShellPipeline = await routesTargetShellPipeline(
         context,
         ruleInput.routes,
@@ -243,7 +241,8 @@ export const ZTC_EVENT_RULE_METHODS = [
       const prev =
         (await context.runtime.ztcEvents.engine.listRules()).find((r) => r.id === params.id) ?? null
       assertCallerCanMutateNotifyImRoutes(context, params, prev?.routes)
-      assertCallerCanMutateTrustedToolRoutes(context, params, prev?.routes)
+      assertCallerCanMutateRunCommandRoutes(context, prev?.routes)
+      assertCallerCanMutateTrustedToolRoutes(context, prev?.routes)
       const targetsShellPipeline = await routesTargetShellPipeline(context, prev?.routes)
       const gate = await authorizePelagoGovernance(context, params, {
         action: 'event_rule.toggle',
@@ -291,7 +290,8 @@ export const ZTC_EVENT_RULE_METHODS = [
       const prev =
         (await context.runtime.ztcEvents.engine.listRules()).find((r) => r.id === params.id) ?? null
       assertCallerCanMutateNotifyImRoutes(context, params, prev?.routes)
-      assertCallerCanMutateTrustedToolRoutes(context, params, prev?.routes)
+      assertCallerCanMutateRunCommandRoutes(context, prev?.routes)
+      assertCallerCanMutateTrustedToolRoutes(context, prev?.routes)
       const targetsShellPipeline = await routesTargetShellPipeline(context, prev?.routes)
       const gate = await authorizePelagoGovernance(context, params, {
         action: 'event_rule.delete',

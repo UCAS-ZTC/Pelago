@@ -9,14 +9,17 @@ import {
   type PelagoIdeInlineRewriteInput,
   type PelagoIdeInlineRewriteResult
 } from '../../../../shared/rpc-contract/editor/inline-rewrite-params'
+import { normalizePelagoDefaultModelFabric } from '../../../../shared/agent-launch/catalog/pelago-external-agent-policy'
+import type { ModelFabricSelectionRef } from '../../../../shared/model-fabric/model-fabric-identifiers'
 import { isModelFabricProviderRunnable } from '../../../../shared/model-fabric/model-fabric-readiness'
 import { getHostModelFabricProviderStore } from '../../../model-fabric/model-fabric-provider-store'
 import { getHostModelFabricService } from '../../../model-fabric/model-fabric-runtime-service'
 import {
   formatPelagoDirectModelOptionId,
+  readHostGlobalDefaultModelFabric,
   resolvePelagoDirectSelection
 } from '../../../pelago-direct/pelago-direct-model-catalog'
-import { isAgentRpcCaller } from '../callers/rpc-caller-identity'
+import { assertHostDesktopOwner } from './bots-caller-gates'
 import { defineMethod, defineStreamingMethod, InvalidArgumentError, type RpcContext } from '../core'
 
 const OWNER_REFUSAL = 'Only the owner can run IDE inline AI rewrite.'
@@ -32,9 +35,26 @@ const INLINE_REWRITE_SYSTEM_PROMPT =
 const activeRewriteControllers = new Map<string, AbortController>()
 
 function requireInlineRewriteOwner(context: RpcContext): void {
-  if (!context.caller || context.plugin || isAgentRpcCaller(context.caller)) {
-    throw new InvalidArgumentError(OWNER_REFUSAL)
+  assertHostDesktopOwner(context, OWNER_REFUSAL)
+}
+
+function readGlobalDefaultModelFabric(context: RpcContext): ModelFabricSelectionRef | null {
+  const runtime = context.runtime as
+    | {
+        requireStore?: () => {
+          getSettings?: () => { pelagoDefaultModelFabric?: ModelFabricSelectionRef | null }
+        }
+      }
+    | undefined
+  try {
+    const fromStore = runtime?.requireStore?.()?.getSettings?.()?.pelagoDefaultModelFabric
+    if (fromStore !== undefined) {
+      return normalizePelagoDefaultModelFabric(fromStore)
+    }
+  } catch {
+    // Fall back to registered host reader when store is unavailable in isolated unit tests.
   }
+  return readHostGlobalDefaultModelFabric()
 }
 
 /** Strips outer markdown code fences (` ```lang ... ``` `) while preserving inner indentation and code. */
@@ -93,8 +113,9 @@ function buildInlineRewritePrompt(params: PelagoIdeInlineRewriteInput): string {
 }
 
 async function resolveInlineRewriteSelection(
-  providerId?: string,
-  modelId?: string
+  providerId: string | undefined,
+  modelId: string | undefined,
+  context: RpcContext
 ) {
   const cleanProvider = providerId?.trim()
   const cleanModel = modelId?.trim()
@@ -118,9 +139,11 @@ async function resolveInlineRewriteSelection(
       }
     }
   }
-  const resolved = await resolvePelagoDirectSelection(
-    turnModelOption ? { turnModelOption } : {}
-  )
+  const globalDefaultModelFabric = readGlobalDefaultModelFabric(context)
+  const resolved = await resolvePelagoDirectSelection({
+    ...(turnModelOption ? { turnModelOption } : {}),
+    globalDefaultModelFabric
+  })
   if (!resolved) {
     throw new InvalidArgumentError(
       'No runnable model is configured in Model Routing Center for inline rewrite.'
@@ -156,7 +179,11 @@ export async function runInlineRewriteStream(
 
   try {
     if (!aborted) {
-      const resolved = await resolveInlineRewriteSelection(params.providerId, params.modelId)
+      const resolved = await resolveInlineRewriteSelection(
+        params.providerId,
+        params.modelId,
+        context
+      )
       resolvedProviderId = resolved.selection.providerId
       resolvedModelId = resolved.selection.modelId
       const svc = getHostModelFabricService()

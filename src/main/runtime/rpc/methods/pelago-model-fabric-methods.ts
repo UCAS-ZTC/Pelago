@@ -31,16 +31,14 @@ import {
 } from '../../../model-fabric/model-fabric-provider-probe-rpc'
 import { getHostModelFabricService } from '../../../model-fabric/model-fabric-runtime-service'
 import { clearModelToolsUnsupportedCache } from '../../../pelago-direct/pelago-direct-error-recovery'
-import { isAgentRpcCaller } from '../callers/rpc-caller-identity'
+import { assertHostDesktopOwner } from './bots-caller-gates'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
 
 const OWNER_REFUSAL = 'Only the owner can access or manage Model Routing Center providers, keys, or probes.'
 const PATH_LIKE_RE = /(?:[A-Za-z]:\\|\/(?:Users|home|var|etc|tmp|opt)\/)[^\s"'`]+/g
 
 function requireModelFabricOwner(context: RpcContext): void {
-  if (!context.caller || context.plugin || isAgentRpcCaller(context.caller)) {
-    throw new InvalidArgumentError(OWNER_REFUSAL)
-  }
+  assertHostDesktopOwner(context, OWNER_REFUSAL)
 }
 
 function mapStoreError(error: unknown): never {
@@ -110,7 +108,15 @@ export const PELAGO_MODEL_FABRIC_METHODS = [
       const svc = getHostModelFabricService()
       const prev = await svc.store.getProvider(params.id).catch(() => null)
       const provider = await svc.store.upsertProvider(params).catch(mapStoreError)
-      if (!provider.enabled || (prev && prev.protocol !== provider.protocol)) {
+      if (
+        !provider.enabled ||
+        (prev &&
+          (prev.protocol !== provider.protocol ||
+            prev.baseUrl !== provider.baseUrl ||
+            prev.authHeaderMode !== provider.authHeaderMode ||
+            prev.allowPrivateNetwork !== provider.allowPrivateNetwork ||
+            (prev.keys.length > 0 && provider.keys.length === 0)))
+      ) {
         svc.revokeProvider(provider.id)
       } else {
         svc.gateway.clearProviderCooldowns(provider.id)

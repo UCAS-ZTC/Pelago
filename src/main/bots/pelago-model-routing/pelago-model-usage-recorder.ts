@@ -12,17 +12,50 @@ import type {
 import { BoundedMap } from '../../../shared/collections/bounded-map'
 import { normalizeBotOrg } from '../../../shared/ztc-bots/pelago-org-tree'
 import { computeUsageEventCost } from './pelago-model-budget'
-import { getHostModelLedgerStore } from './pelago-model-ledger-store'
+import { getHostModelLedgerStore, resolveModelLedgerRemote } from './pelago-model-ledger-store'
 import { readModelCatalogOverrides } from './pelago-model-registry-store'
 import { resolveDepartmentIdForHeadBot } from './pelago-org-departments-readonly'
 
 const MAX_TRACKED_SUBRUNS = 1024
 const MAX_TRACKED_MEASURED_SESSIONS = 2048
+const DEFAULT_USAGE_NOTIFY_DEBOUNCE_MS = 1_000
 const trackedSubrunSessions = new Set<string>()
 const pendingFabricUsage = new Map<string, Set<Promise<unknown>>>()
 const measuredFabricSessions = new BoundedMap<string, number>({
   maxEntries: MAX_TRACKED_MEASURED_SESSIONS
 })
+let usageRecordedListener: ((botIds?: readonly string[]) => void) | null = null
+let usageNotifyDebounceMs = DEFAULT_USAGE_NOTIFY_DEBOUNCE_MS
+let usageNotifyTimer: ReturnType<typeof setTimeout> | null = null
+let usageNotifyAllBots = false
+const pendingUsageBotIds = new Set<string>()
+
+/** Registers a trailing-debounced callback fired after FinOps usage rows are committed. */
+export function registerModelUsageRecordedListener(
+  listener: ((botIds?: readonly string[]) => void) | null,
+  debounceMs = DEFAULT_USAGE_NOTIFY_DEBOUNCE_MS
+): void {
+  if (usageNotifyTimer !== null) { clearTimeout(usageNotifyTimer); usageNotifyTimer = null }
+  usageNotifyAllBots = false
+  pendingUsageBotIds.clear()
+  usageRecordedListener = listener
+  usageNotifyDebounceMs = Math.max(0, Math.floor(debounceMs))
+}
+
+function scheduleModelUsageNotification(botId: string | undefined): void {
+  if (!usageRecordedListener) { return }
+  if (botId) { pendingUsageBotIds.add(botId) } else { usageNotifyAllBots = true }
+  if (usageNotifyTimer !== null) { return }
+  usageNotifyTimer = setTimeout(() => {
+    usageNotifyTimer = null
+    const notify = usageRecordedListener
+    const scopedIds = usageNotifyAllBots || pendingUsageBotIds.size === 0 ? undefined : [...pendingUsageBotIds]
+    usageNotifyAllBots = false
+    pendingUsageBotIds.clear()
+    notify?.(scopedIds)
+  }, usageNotifyDebounceMs)
+  usageNotifyTimer.unref?.()
+}
 
 /** Tracks an in-flight measured Model Fabric usage write so turn/subrun settlement awaits it. */
 export function trackPendingModelFabricUsage(
@@ -30,29 +63,19 @@ export function trackPendingModelFabricUsage(
   work: Promise<boolean>
 ): Promise<boolean> {
   let bucket = pendingFabricUsage.get(sessionId)
-  if (!bucket) {
-    bucket = new Set()
-    pendingFabricUsage.set(sessionId, bucket)
-  }
+  if (!bucket) { bucket = new Set(); pendingFabricUsage.set(sessionId, bucket) }
   bucket.add(work)
+  const cleanup = () => {
+    bucket.delete(work)
+    if (bucket.size === 0) { pendingFabricUsage.delete(sessionId) }
+  }
   return work.then(
     (recorded) => {
-      if (recorded) {
-        measuredFabricSessions.set(sessionId, (measuredFabricSessions.get(sessionId) ?? 0) + 1)
-      }
-      bucket.delete(work)
-      if (bucket.size === 0) {
-        pendingFabricUsage.delete(sessionId)
-      }
+      if (recorded) { measuredFabricSessions.set(sessionId, (measuredFabricSessions.get(sessionId) ?? 0) + 1) }
+      cleanup()
       return recorded
     },
-    () => {
-      bucket.delete(work)
-      if (bucket.size === 0) {
-        pendingFabricUsage.delete(sessionId)
-      }
-      return false
-    }
+    () => { cleanup(); return false }
   )
 }
 
@@ -60,19 +83,12 @@ const inflightGatewayRequests = new Map<string, Set<Promise<void>>>()
 
 /** Registers an active loopback-gateway HTTP request so `turnEnded` waits briefly for SSE EOF usage before falling back. */
 export function trackInflightGatewayRequest(sessionId: string, done: Promise<void>): void {
-  if (!sessionId) {
-    return
-  }
+  if (!sessionId) { return }
   let bucket = inflightGatewayRequests.get(sessionId)
-  if (!bucket) {
-    bucket = new Set()
-    inflightGatewayRequests.set(sessionId, bucket)
-  }
+  if (!bucket) { bucket = new Set(); inflightGatewayRequests.set(sessionId, bucket) }
   const tracked = done.catch(() => undefined).finally(() => {
     bucket?.delete(tracked)
-    if (bucket && bucket.size === 0) {
-      inflightGatewayRequests.delete(sessionId)
-    }
+    if (bucket && bucket.size === 0) { inflightGatewayRequests.delete(sessionId) }
   })
   bucket.add(tracked)
 }
@@ -81,23 +97,15 @@ export function trackInflightGatewayRequest(sessionId: string, done: Promise<voi
 export async function consumePendingModelFabricUsage(sessionId: string): Promise<boolean> {
   const inflight = inflightGatewayRequests.get(sessionId)
   if (inflight && inflight.size > 0) {
-    await Promise.race([
-      Promise.allSettled(inflight),
-      new Promise<void>((resolve) => setTimeout(resolve, 500))
-    ])
+    await Promise.race([Promise.allSettled(inflight), new Promise<void>((r) => setTimeout(r, 500))])
   }
   while (true) {
     const bucket = pendingFabricUsage.get(sessionId)
-    if (!bucket || bucket.size === 0) {
-      break
-    }
+    if (!bucket || bucket.size === 0) { break }
     await Promise.allSettled(bucket)
   }
   const count = measuredFabricSessions.get(sessionId) ?? 0
-  if (count > 0) {
-    measuredFabricSessions.delete(sessionId)
-    return true
-  }
+  if (count > 0) { measuredFabricSessions.delete(sessionId); return true }
   return false
 }
 
@@ -250,8 +258,8 @@ export async function recordBotModelUsageSafe(input: {
         : input.bot
           ? (normalizeBotOrg(input.bot).departmentId ?? resolveDepartmentIdForHeadBot(input.bot.id))
           : null
-    const ledger = getHostModelLedgerStore()
-    if (input.id.startsWith('turn:') && ledger.hasUsageEvent(`subrun:${input.sessionId}`)) {
+    const ledger = resolveModelLedgerRemote(() => getHostModelLedgerStore())
+    if (input.id.startsWith('turn:') && (await ledger.hasUsageEvent(`subrun:${input.sessionId}`))) {
       return false
     }
     const inferredScope: PelagoUsageScope =
@@ -264,7 +272,7 @@ export async function recordBotModelUsageSafe(input: {
     const inferredTokenSource: PelagoTokenSource =
       input.tokenSource ??
       (input.isModelFabric ? 'gateway' : input.tokensEstimated ? 'char_estimate' : 'unknown')
-    return ledger.recordUsageEvent({
+    const recorded = await ledger.recordUsageEvent({
       id: input.id,
       botId: input.bot?.id ?? input.fallbackBotId ?? (inferredScope === 'engineering' ? '__engineering__' : '__direct__'),
       deptId,
@@ -287,6 +295,10 @@ export async function recordBotModelUsageSafe(input: {
       usageScope: inferredScope,
       tokenSource: inferredTokenSource
     })
+    if (recorded) {
+      scheduleModelUsageNotification(input.bot?.id)
+    }
+    return recorded
   } catch {
     // Non-fatal FinOps telemetry error must never disrupt bot execution.
     return false

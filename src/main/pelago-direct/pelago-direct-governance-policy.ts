@@ -1,6 +1,5 @@
 // Execution-layer Company Governance Mode (A/B/C) classifier & TOCTOU fingerprint helper for Pelago Direct.
 import { createHash } from 'node:crypto'
-import { basename } from 'node:path'
 import type { PelagoExecutionGovernanceAction } from '../../shared/ztc-bots/pelago-governance-contract'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
@@ -14,10 +13,20 @@ import {
 import { classifyBrowserActionGovernanceGate } from './pelago-direct-browser-governance'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import { sanitizeMcpSingleLineLabel } from './pelago-direct-mcp-schema'
+import {
+  classifyAutonomousWorkerBuildGate,
+  classifyDirectCollabGovernanceGate,
+  classifySecretReadGovernanceGate
+} from './pelago-direct-governance-rules'
 import { isStrictReadOnlyShellCommand } from './pelago-direct-readonly-shell'
 import type { PelagoDirectPermissionMode } from './pelago-direct-tool-definitions'
+import { hasDirectSessionFileWrites } from './pelago-direct-tool-registry'
 import { classifyVaultProxyGovernanceGate } from './pelago-direct-vault-governance'
 import { classifyWebAccessGovernanceGate } from './pelago-direct-web-governance'
+import {
+  isIsolatedWorkerTestExecutionCommand,
+  isSensitiveWorkerBuildScriptPath
+} from './pelago-direct-worker-checks'
 
 export { isStrictReadOnlyShellCommand }
 
@@ -102,6 +111,7 @@ export function classifyExecutionGovernanceGate(input: {
   permissionMode: PelagoDirectPermissionMode
   isCompanyBot: boolean
   isStructuredWorkerSession: boolean
+  hasSessionFileWrites?: boolean
   isIsolatedGitWorktree?: boolean
   actsForOwner: boolean
   allowAutonomousA2a?: boolean
@@ -132,6 +142,11 @@ export function classifyExecutionGovernanceGate(input: {
     return a2aDecision
   }
 
+  const secretReadDecision = classifySecretReadGovernanceGate(input)
+  if (secretReadDecision) {
+    return secretReadDecision
+  }
+
   const isMcp = Boolean(input.mcpMeta)
   const isMutatingFs = MUTATING_FS_TOOLS.has(input.toolName)
   const isShell = input.toolName === 'run_shell'
@@ -143,7 +158,10 @@ export function classifyExecutionGovernanceGate(input: {
 
   // Gate 0: Fail closed on external untrusted triggers (`!actsForOwner`) for all mutating execution tools.
   if (!input.actsForOwner) {
-    if (isShell && isStrictReadOnlyShellCommand(readStr(input.args, 'command'))) {
+    if (
+      isShell &&
+      isStrictReadOnlyShellCommand(readStr(input.args, 'command'), { actsForOwner: false })
+    ) {
       return { mode: 'pass' }
     }
     return {
@@ -152,53 +170,20 @@ export function classifyExecutionGovernanceGate(input: {
     }
   }
 
-  // Mode B (autonomous): respect per-bot permissionMode & existing sandbox redlines without blocking smooth flow.
+  // Mode B (autonomous): isolated workers editing build/test/hook scripts still require Gate 1 approval unless `full-access`.
   if (input.governancePolicy === 'autonomous') {
-    return { mode: 'pass' }
+    return classifyAutonomousWorkerBuildGate({
+      isMutatingFs,
+      isStructuredWorkerSession: input.isStructuredWorkerSession,
+      permissionMode: input.permissionMode,
+      toolName: input.toolName,
+      args: input.args
+    })
   }
 
-  if (isImSendFile) {
-    if (input.governancePolicy !== 'approval') {
-      return { mode: 'pass' }
-    }
-    const base = basename(readStr(input.args, 'path')) || 'file'
-    const ch = readStr(input.args, 'channel') || 'auto'
-    return {
-      mode: 'governance_proposal',
-      action: 'exec.mcp_tool',
-      targetId: `im_send_file:${base}`.slice(0, 120),
-      summary: `Send file "${base}" via IM (${ch})`,
-      irreversible: true,
-      impactSummary: 'Files delivered to Feishu/Telegram cannot be automatically recalled by Pelago.',
-      preview: `${base} -> ${ch}`
-    }
-  }
-
-  if (isCodeTaskStart) {
-    if (input.governancePolicy !== 'approval') {
-      return { mode: 'pass' }
-    }
-    const repo = readStr(input.args, 'repo') || 'repository'
-    const baseBranch = readStr(input.args, 'base_branch')
-    const title = readStr(input.args, 'title')
-    const spec = readStr(input.args, 'spec').slice(0, 320)
-    return {
-      mode: 'governance_proposal',
-      action: 'exec.shell',
-      targetId: `code_task_start:${repo}`.slice(0, 120),
-      summary: title
-        ? `Start isolated code worker in "${repo}": ${title.slice(0, 80)}`
-        : `Start isolated code worker in "${repo}"`,
-      irreversible: true,
-      impactSummary:
-        'Spawns an isolated Git branch coding worker that edits files and runs tests in a child worktree (never touches main directly).',
-      preview: [
-        `repo: ${repo}`,
-        ...(baseBranch ? [`base_branch: ${baseBranch}`] : []),
-        ...(title ? [`title: ${title}`] : []),
-        ...(spec ? [`spec: ${spec}`] : [])
-      ].join('\n')
-    }
+  const collabDecision = classifyDirectCollabGovernanceGate(input)
+  if (collabDecision) {
+    return collabDecision
   }
 
   // MCP / External tool calls: NEVER trust untrusted server `readOnlyHint` to bypass Mode C or Mode A!
@@ -241,8 +226,11 @@ export function classifyExecutionGovernanceGate(input: {
         preview: rawPath
       }
     }
-    // Mode C (Strict): gate ALL write_file / edit_file mutations (overriding permissionMode & ask exemptions!).
-    if (input.governancePolicy === 'approval') {
+    // Mode C (Strict) or isolated worker modifying build/test/hook entrypoints in Mode A.
+    if (
+      input.governancePolicy === 'approval' ||
+      (input.isStructuredWorkerSession && isSensitiveWorkerBuildScriptPath(rawPath))
+    ) {
       const verb = input.toolName === 'write_file' ? 'Write' : 'Edit'
       return {
         mode: 'governance_proposal',
@@ -260,17 +248,25 @@ export function classifyExecutionGovernanceGate(input: {
 
   // Shell commands (`run_shell`)
   const rawCmd = readStr(input.args, 'command')
-  if (!rawCmd || isStrictReadOnlyShellCommand(rawCmd)) {
+  if (!rawCmd || isStrictReadOnlyShellCommand(rawCmd, { actsForOwner: input.actsForOwner })) {
     return { mode: 'pass' }
   }
   const isSafeLocalCommit = isGitCommitShellCommand(rawCmd)
   if (input.governancePolicy === 'approval') {
     return buildShellGovernanceProposal(rawCmd, isSafeLocalCommit && Boolean(input.isIsolatedGitWorktree))
   }
+  const sessionHasFileWrites =
+    input.hasSessionFileWrites === true ||
+    (input.hasSessionFileWrites !== false && Boolean(input.sessionId) && hasDirectSessionFileWrites(input.sessionId!))
+  const allowWorkerCheck =
+    input.isStructuredWorkerSession &&
+    isSafeIsolatedWorkerCheckCommand(rawCmd) &&
+    (!isIsolatedWorkerTestExecutionCommand(rawCmd) ||
+      (input.permissionMode !== 'ask' && !sessionHasFileWrites))
   if (
     isSafeSingleGovernedBotCommand(rawCmd) ||
-    (input.isStructuredWorkerSession &&
-      (isSafeSingleStructuredWorkerCommand(rawCmd) || isSafeIsolatedWorkerCheckCommand(rawCmd))) ||
+    (input.isStructuredWorkerSession && isSafeSingleStructuredWorkerCommand(rawCmd)) ||
+    allowWorkerCheck ||
     input.permissionMode === 'full-access'
   ) {
     return { mode: 'pass' }

@@ -22,7 +22,7 @@ import type { ZtcEventEnvelope, ZtcEventRule } from '../../../shared/ztc-events/
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
 import { collectActiveModelFabricVaultSecrets } from '../../pelago-direct/pelago-direct-vault-secrets'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
-import { getHostModelLedgerStore } from '../pelago-model-routing/pelago-model-ledger-store'
+import { getHostModelLedgerRemote } from '../pelago-model-routing/pelago-model-ledger-store'
 
 export const HOST_DIGEST_EVENT_LIMIT = 200
 const BIDI_OR_INVISIBLE_RE = /[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g
@@ -118,7 +118,7 @@ export async function collectOperatingDigestSnapshot(
   let finops: PelagoModelFinopsSummary | null = null
   try {
     finops = {
-      ...getHostModelLedgerStore().summarizeUsage({ windowDays, scope: 'company', now }),
+      ...(await getHostModelLedgerRemote().summarizeUsage({ windowDays, scope: 'company', now })),
       budgetAlerts: []
     }
   } catch {

@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
 import type { Store } from '../../persistence/loading-store/store'
 import { runPreflightCheck } from '../../preflight/agent-detection'
@@ -51,8 +52,10 @@ export function registerPreflightHandlers(
       agentCmdOverrides: settings.agentCmdOverrides
     }
   }
-  ipc.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
     'preflight:check',
+    'main-only',
     async (
       _event,
       args?: PreflightRuntimeContext & PreflightWake & { force?: boolean }
@@ -62,8 +65,9 @@ export function registerPreflightHandlers(
   )
 
   // Mount-time detection must not start a stopped distro; opening an agent picker wakes it.
-  ipc.handle(
+  trustedIpc.handle(
     'preflight:detectAgents',
+    'main-only',
     async (_event, args?: AgentDetectionRequest & PreflightWake) =>
       runPreflightAct(args, async () => {
         const host: AgentDetectionHost = { kind: 'local', context: args }
@@ -72,12 +76,13 @@ export function registerPreflightHandlers(
       })
   )
 
-  ipc.handle('preflight:zcodeInteractiveCapability', async () =>
+  trustedIpc.handle('preflight:zcodeInteractiveCapability', 'main-only', async () =>
     readZCodeInteractiveCapability(store?.getSettings())
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'preflight:refreshAgents',
+    'main-only',
     async (_event, args?: AgentDetectionRequest & PreflightWake & { userInitiated?: boolean }) =>
       runPreflightAct(args, async () => {
         const host: AgentDetectionHost = { kind: 'local', context: args }
@@ -86,14 +91,16 @@ export function registerPreflightHandlers(
       })
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'preflight:detectRemoteAgents',
+    'main-only',
     async (_event, args: { connectionId: string }): Promise<string[]> =>
       detectAgentsOnHost({ kind: 'ssh', connectionId: args.connectionId })
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'preflight:detectRemoteWindowsTerminalCapabilities',
+    'main-only',
     async (_event, args: { connectionId: string }): Promise<RemoteWindowsTerminalCapabilities> => {
       return detectRemoteWindowsTerminalCapabilities(args)
     }

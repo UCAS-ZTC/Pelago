@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import type { Store } from '../../persistence/loading-store/store'
 import type {
   OrcaCloudSignInProgress,
@@ -53,16 +54,17 @@ export function registerOrcaProfileHandlers(
   orcaAccount: OrcaAccountService,
   options: RegisterOrcaProfileHandlersOptions = {}
 ): void {
-  ipcMain.handle('orcaProfiles:list', (): OrcaProfileListResult => ({
+  const trustedIpc = createTrustedIpcRegistrar(ipcMain)
+  trustedIpc.handle('orcaProfiles:list', 'main-only', (): OrcaProfileListResult => ({
     ...getOrcaProfileListState(),
     multiProfileUi: isMultiProfileUiEnabled()
   }))
 
-  ipcMain.handle('orcaProfiles:authStatus', (): OrcaProfileAuthStatus =>
+  trustedIpc.handle('orcaProfiles:authStatus', 'main-only', (): OrcaProfileAuthStatus =>
     orcaAccount.getAuthStatus()
   )
 
-  ipcMain.handle('orcaProfiles:signInProgress', (): OrcaCloudSignInProgress | null =>
+  trustedIpc.handle('orcaProfiles:signInProgress', 'main-only', (): OrcaCloudSignInProgress | null =>
     getOrcaCloudSignInProgress()
   )
 

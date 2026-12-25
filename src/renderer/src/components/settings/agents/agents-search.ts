@@ -1,60 +1,29 @@
+import {
+  hasAnyEnabledExternalAgents,
+  isExternalAgentVisibleInPelago
+} from '../../../../../shared/agent-launch/catalog/pelago-external-agent-policy'
+import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import { getAgentSettingsRowId } from './agent-settings-navigation'
-import {
-  getClaudeSubagentNavigationTitle,
-  getClaudeSubagentNavigationDescription,
-  getClaudeSubagentNavigationSearchKeywords
-} from './behavior/claude-subagent-navigation-copy'
+import { getClaudeSubagentNavigationDescription, getClaudeSubagentNavigationSearchKeywords, getClaudeSubagentNavigationTitle } from './behavior/claude-subagent-navigation-copy'
 import { getAgentCatalog } from '@/lib/agent-catalog/agent-catalog'
-import {
-  getAgentAwakeDescription,
-  getAgentAwakeSearchKeywords,
-  getAgentAwakeTitle
-} from './behavior/agent-awake-copy'
-import {
-  getAgentGeneratedTabTitlesDescription,
-  getAgentGeneratedTabTitlesSearchKeywords,
-  getAgentGeneratedTabTitlesTitle
-} from './behavior/agent-generated-tab-title-copy'
-import {
-  getAgentStatusHooksDescription,
-  getAgentStatusHooksSearchKeywords,
-  getAgentStatusHooksTitle
-} from './behavior/agent-status-hooks-copy'
-import {
-  getAgentCliUpdateCheckDescription,
-  getAgentCliUpdateCheckSearchKeywords,
-  getAgentCliUpdateCheckTitle
-} from './behavior/agent-cli-update-check-copy'
-import {
-  getAgentWorkspaceTrustDescription,
-  getAgentWorkspaceTrustSearchKeywords,
-  getAgentWorkspaceTrustTitle
-} from './behavior/agent-workspace-trust-copy'
+import { getAgentAwakeDescription, getAgentAwakeSearchKeywords, getAgentAwakeTitle } from './behavior/agent-awake-copy'
+import { getAgentGeneratedTabTitlesDescription, getAgentGeneratedTabTitlesSearchKeywords, getAgentGeneratedTabTitlesTitle } from './behavior/agent-generated-tab-title-copy'
+import { getAgentStatusHooksDescription, getAgentStatusHooksSearchKeywords, getAgentStatusHooksTitle } from './behavior/agent-status-hooks-copy'
+import { getAgentCliUpdateCheckDescription, getAgentCliUpdateCheckSearchKeywords, getAgentCliUpdateCheckTitle } from './behavior/agent-cli-update-check-copy'
+import { getAgentWorkspaceTrustDescription, getAgentWorkspaceTrustSearchKeywords, getAgentWorkspaceTrustTitle } from './behavior/agent-workspace-trust-copy'
 import { getAgentCacheTimerSearchEntries } from './behavior/agent-cache-timer-search'
-import {
-  getCodexTerminalServerIsolationDescription,
-  getCodexTerminalServerIsolationSearchKeywords,
-  getCodexTerminalServerIsolationTitle
-} from './runtime/codex-terminal-server-isolation-copy'
-import {
-  getCodexHistorySharingDescription,
-  getCodexHistorySharingSearchKeywords,
-  getCodexHistorySharingTitle
-} from './behavior/codex-history-sharing-copy'
-import {
-  getDeleteAgentHistorySearchEntry,
-  getDeleteOrcaChatsSearchEntry
-} from './behavior/delete-agent-history-search'
+import { getCodexTerminalServerIsolationDescription, getCodexTerminalServerIsolationSearchKeywords, getCodexTerminalServerIsolationTitle } from './runtime/codex-terminal-server-isolation-copy'
+import { getCodexHistorySharingDescription, getCodexHistorySharingSearchKeywords, getCodexHistorySharingTitle } from './behavior/codex-history-sharing-copy'
+import { getDeleteAgentHistorySearchEntry, getDeleteOrcaChatsSearchEntry } from './behavior/delete-agent-history-search'
 import { getDefaultAgentSearchEntry } from './launch/default-agent-search'
 import { translate } from '@/i18n/i18n'
-import {
-  searchKeywords,
-  translateSearchKeyword,
-  uniqueKeywords
-} from '../search/settings-search-keywords'
+import { searchKeywords, translateSearchKeyword, uniqueKeywords } from '../search/settings-search-keywords'
+import type { SettingsSearchEntry } from '../search/settings-search'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 
-function buildAgentSettingsKeywords(): string[] {
+type AgentsPaneSearchEntry = SettingsSearchEntry & { id?: string; agentId?: TuiAgent }
+
+function buildAgentSettingsKeywords(enabledExternalAgents?: readonly TuiAgent[] | null): string[] {
   const keywords = searchKeywords([
     { key: 'auto.components.settings.agents.search.96ba2373b6', fallback: 'agent' },
     { key: 'auto.components.settings.agents.search.d8f3a8b8a0', fallback: 'default' },
@@ -81,6 +50,14 @@ function buildAgentSettingsKeywords(): string[] {
   ])
 
   for (const agent of getAgentCatalog()) {
+    if (
+      enabledExternalAgents !== undefined &&
+      !isExternalAgentVisibleInPelago(agent.id, {
+        pelagoEnabledExternalAgents: enabledExternalAgents ?? []
+      })
+    ) {
+      continue
+    }
     keywords.push(...expandAgentSearchText(agent.id), ...expandAgentSearchText(agent.label))
     keywords.push(...expandAgentSearchText(agent.cmd))
   }
@@ -105,6 +82,8 @@ type AgentsPaneSearchOptions = {
   includeAgentRuntime?: boolean
   includeAgentWorkspaceTrust?: boolean
   includeCodexTerminalServerIsolation?: boolean
+  /** When supplied, omits disabled external CLI rows so zero-CLI search stays clean. */
+  enabledExternalAgents?: readonly TuiAgent[] | null
 }
 
 const AGENT_AWAKE_SEARCH_ENTRY_ID = 'agent-awake'
@@ -121,7 +100,7 @@ const AGENT_WORKSPACE_TRUST_SEARCH_ENTRY_ID = 'agent-workspace-trust'
 const AGENT_RUNTIME_SEARCH_ENTRY_ID = 'agent-runtime'
 const CODEX_TERMINAL_SERVER_ISOLATION_SEARCH_ENTRY_ID = 'codex-terminal-server-isolation'
 
-const getAllAgentsPaneSearchEntries = createLocalizedCatalog(() => [
+const getAllAgentsPaneSearchEntries = createLocalizedCatalog<readonly AgentsPaneSearchEntry[]>(() => [
   {
     title: translate('auto.components.settings.agents.search.bb9ad95777', 'Agents'),
     description: translate(
@@ -133,6 +112,7 @@ const getAllAgentsPaneSearchEntries = createLocalizedCatalog(() => [
   ...getAgentCatalog().map((agent) => ({
     title: agent.label,
     description: agent.cmd,
+    agentId: agent.id,
     targetSectionId: getAgentSettingsRowId(agent.id),
     keywords: [agent.id, agent.cmd, ...(agent.searchAliases ?? [])]
   })),
@@ -147,19 +127,13 @@ const getAllAgentsPaneSearchEntries = createLocalizedCatalog(() => [
       ...translateSearchKeyword('auto.components.settings.agents.search.96ba2373b6', 'agent'),
       ...translateSearchKeyword('auto.components.settings.agents.search.runtime', 'runtime'),
       ...translateSearchKeyword('auto.components.settings.agents.search.d2952dfd74', 'location'),
-      ...translateSearchKeyword(
-        'auto.components.settings.agents.search.agentLocation',
-        'agent location'
-      ),
+      ...translateSearchKeyword('auto.components.settings.agents.search.agentLocation', 'agent location'),
       ...translateSearchKeyword('auto.components.settings.agents.search.77c02fa3c3', 'windows'),
       ...translateSearchKeyword('auto.components.settings.agents.search.d608654c03', 'wsl'),
       ...translateSearchKeyword('auto.components.settings.agents.search.f622b8eb2a', 'linux'),
       ...translateSearchKeyword('auto.components.settings.agents.search.839e82c81f', 'detect'),
       ...translateSearchKeyword('auto.components.settings.agents.search.2814401339', 'installed'),
-      ...translateSearchKeyword(
-        'auto.components.settings.agents.search.installedAgentsWsl',
-        'installed agents in wsl'
-      ),
+      ...translateSearchKeyword('auto.components.settings.agents.search.installedAgentsWsl', 'installed agents in wsl'),
       ...translateSearchKeyword('auto.components.settings.agents.search.719f53350c', 'path')
     ]
   },
@@ -250,18 +224,12 @@ const getAllAgentsPaneSearchEntries = createLocalizedCatalog(() => [
     ),
     keywords: [
       ...translateSearchKeyword('auto.components.settings.agents.search.permission', 'permission'),
-      ...translateSearchKeyword(
-        'auto.components.settings.agents.search.permissions',
-        'permissions'
-      ),
+      ...translateSearchKeyword('auto.components.settings.agents.search.permissions', 'permissions'),
       ...translateSearchKeyword('auto.components.settings.agents.search.yolo', 'yolo'),
       ...translateSearchKeyword('auto.components.settings.agents.search.manual', 'manual'),
       ...translateSearchKeyword('settings.agents.permissionEachOwn', "Each agent's own settings"),
       ...translateSearchKeyword('settings.agents.approveForMe', 'approve for me'),
-      ...translateSearchKeyword(
-        'components.native-chat.composer.permissionFullAccess',
-        'Full access'
-      ),
+      ...translateSearchKeyword('components.native-chat.composer.permissionFullAccess', 'Full access'),
       ...translateSearchKeyword('auto.components.settings.agents.search.skip', 'skip'),
       ...translateSearchKeyword('auto.components.settings.agents.search.checks', 'checks')
     ]
@@ -275,29 +243,48 @@ export function getAgentsPaneSearchEntries({
   includeAgentChatChoice = false,
   includeAgentRuntime = true,
   includeAgentWorkspaceTrust = true,
-  includeCodexTerminalServerIsolation = true
-}: AgentsPaneSearchOptions = {}) {
-  const hiddenIds = new Set<string>()
-  if (!includeAgentAwake) {
-    hiddenIds.add(AGENT_AWAKE_SEARCH_ENTRY_ID)
+  includeCodexTerminalServerIsolation = true,
+  enabledExternalAgents
+}: AgentsPaneSearchOptions = {}): AgentsPaneSearchEntry[] {
+  const hiddenIds = new Set<string>([
+    ...(!includeAgentAwake ? [AGENT_AWAKE_SEARCH_ENTRY_ID] : []),
+    ...(!includeDeleteAgentHistory
+      ? [DELETE_AGENT_HISTORY_SEARCH_ENTRY_ID, DELETE_ORCA_CHATS_SEARCH_ENTRY_ID]
+      : []),
+    ...(!includeAgentChatChoice ? [AGENT_CHAT_CHOICE_SEARCH_ENTRY_ID] : []),
+    ...(!includeAgentRuntime ? [AGENT_RUNTIME_SEARCH_ENTRY_ID] : []),
+    ...(!includeAgentWorkspaceTrust ? [AGENT_WORKSPACE_TRUST_SEARCH_ENTRY_ID] : []),
+    ...(!includeCodexTerminalServerIsolation ? [CODEX_TERMINAL_SERVER_ISOLATION_SEARCH_ENTRY_ID] : [])
+  ])
+  const hasExternalAgents =
+    enabledExternalAgents === undefined || hasAnyEnabledExternalAgents(enabledExternalAgents)
+  const filtered: AgentsPaneSearchEntry[] = getAllAgentsPaneSearchEntries()
+    .filter((entry) => {
+      if (entry.id && hiddenIds.has(entry.id)) {
+        return false
+      }
+      if (enabledExternalAgents !== undefined && entry.agentId) {
+        return isExternalAgentVisibleInPelago(entry.agentId, {
+          pelagoEnabledExternalAgents: enabledExternalAgents ?? []
+        })
+      }
+      return true
+    })
+    .map((entry, index) =>
+      index === 0 && enabledExternalAgents !== undefined
+        ? { ...entry, keywords: buildAgentSettingsKeywords(enabledExternalAgents) }
+        : entry
+    )
+  if (!hasExternalAgents) {
+    filtered.push({
+      title: translate('pelago.settings.models.externalEnginesTitle', 'External IDE / CLI Engines'),
+      description: translate(
+        'pelago.settings.agents.externalOptInSearchDesc',
+        'Enable external coding CLIs (Claude Code, Codex, OpenCode, etc.) on demand.'
+      ),
+      targetSectionId: AGENTS_INSTALLED_SECTION_ID,
+      keywords: ['external cli', 'ide', 'claude', 'codex', '外部引擎', '按需开启']
+    })
   }
-  if (!includeDeleteAgentHistory) {
-    hiddenIds.add(DELETE_AGENT_HISTORY_SEARCH_ENTRY_ID)
-    hiddenIds.add(DELETE_ORCA_CHATS_SEARCH_ENTRY_ID)
-  }
-  if (!includeAgentChatChoice) {
-    hiddenIds.add(AGENT_CHAT_CHOICE_SEARCH_ENTRY_ID)
-  }
-  if (!includeAgentRuntime) {
-    hiddenIds.add(AGENT_RUNTIME_SEARCH_ENTRY_ID)
-  }
-  if (!includeAgentWorkspaceTrust) {
-    hiddenIds.add(AGENT_WORKSPACE_TRUST_SEARCH_ENTRY_ID)
-  }
-  if (!includeCodexTerminalServerIsolation) {
-    hiddenIds.add(CODEX_TERMINAL_SERVER_ISOLATION_SEARCH_ENTRY_ID)
-  }
-  return getAllAgentsPaneSearchEntries().filter(
-    (entry) => !('id' in entry) || typeof entry.id !== 'string' || !hiddenIds.has(entry.id)
-  )
+  return filtered
 }

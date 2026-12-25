@@ -37,6 +37,7 @@ import {
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import type { OrchestrationWorkerServer } from '../../orchestration/federation/environment-transport'
 import { defineMethod, InvalidArgumentError } from '../core'
+import { assertBotCliSelfTarget, assertNonBrowserNonPluginCaller } from './bots-caller-gates'
 
 const OfferDestinationStatus = lazyZodSchema(() =>
   z.object({
@@ -206,13 +207,16 @@ export const BOT_CREATE_OFFER_METHOD = defineMethod({
   name: 'bots.createOffer',
   permission: 'workspace',
   params: BotCreateOfferRequest,
-  handler: async ({ callerSessionId, on, ...proposal }, { runtime, pairedDeviceId }) => {
+  handler: async ({ callerSessionId, on, ...proposal }, context) => {
+    assertNonBrowserNonPluginCaller(context, "Run this from a bot's chat.")
+    const { runtime, pairedDeviceId } = context
     runtime.bots.assertEnabled()
     // A session id names a chat only on its own host.
     const bot = pairedDeviceId === undefined ? botOfSession(runtime.bots, callerSessionId) : null
     if (!bot) {
       throw new InvalidArgumentError("Run this from a bot's chat.")
     }
+    assertBotCliSelfTarget(bot.id, context, 'A bot can only create offers from its own chat.')
     if (runtime.lookAround.botOfLook(callerSessionId)) {
       throw new InvalidArgumentError(LOOK_AROUND_REFUSAL)
     }

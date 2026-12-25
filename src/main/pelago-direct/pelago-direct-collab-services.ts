@@ -6,6 +6,7 @@ import { botTurnFor } from '../bots/bot-turn-for'
 import { readZtcSharedDefaults } from '../bots/ztc-shared/ztc-shared-defaults-and-skills'
 import { sendCollabImFile } from '../im-bridge/im-bridge-collab-send-file'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
+import type { PelagoDirectCollabServicesWithReply } from './pelago-direct-collab-executor'
 import {
   delegateCollabA2a,
   listCollabA2aPeers,
@@ -34,10 +35,12 @@ import {
   listCollabPipelines,
   runCollabPipeline
 } from './pelago-direct-collab-pipeline-ops'
-import type {
-  PelagoDirectCollabCaller,
-  PelagoDirectCollabServices
-} from './pelago-direct-collab-types'
+import {
+  registerPelagoDirectRuntimeRecipientPredicate,
+  replyCollabTeammateMessage,
+  sendCollabTeammateMessage
+} from './pelago-direct-collab-teammate-ops'
+import type { PelagoDirectCollabCaller } from './pelago-direct-collab-types'
 import { createPelagoDirectExecutionGovernanceBridge } from './pelago-direct-exec-governance'
 import { executeOwnerPipelineSlashCommand } from './pelago-direct-pipeline-command'
 
@@ -80,7 +83,8 @@ async function requireVerifiedOwnerBot(
 /** Creates the server-side native collaboration bridge bound to `runtime` (single RBAC/governance source of truth). */
 export function createPelagoDirectCollabServices(
   runtime: OrcaRuntimeService
-): PelagoDirectCollabServices {
+): PelagoDirectCollabServicesWithReply {
+  registerPelagoDirectRuntimeRecipientPredicate(runtime)
   const executionGovernance = createPelagoDirectExecutionGovernanceBridge(runtime)
   return {
     readGovernancePolicy: async () =>
@@ -125,6 +129,20 @@ export function createPelagoDirectCollabServices(
       actOnCollabDelegation(runtime, await requireVerifiedOwnerBot(runtime, caller), input),
     listDelegations: async (caller, input) =>
       listCollabDelegations(runtime, await requireVerifiedOwnerBot(runtime, caller), input),
+    sendTeammateMessage: async (caller, input) =>
+      sendCollabTeammateMessage(
+        runtime,
+        await requireVerifiedOwnerBot(runtime, caller),
+        caller,
+        input
+      ),
+    replyTeammateMessage: async (caller, input) =>
+      replyCollabTeammateMessage(
+        runtime,
+        await requireVerifiedOwnerBot(runtime, caller),
+        caller,
+        input
+      ),
     upsertDashboardCard: async (caller, input) =>
       upsertCollabDashboardCard(runtime, await requireVerifiedOwnerBot(runtime, caller), input),
 

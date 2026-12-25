@@ -10,7 +10,6 @@ import { Input } from '@/components/ui/input'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/class-names'
-import { bindHorizontalWheelScroll } from '@/lib/horizontal-wheel-scroll'
 import { useTranslate } from '@/i18n/use-translate'
 import { useBots } from '@/lib/bot-catalog'
 import { useAppStore } from '@/store'
@@ -248,10 +247,7 @@ function BotTemplatesDialogContent({ onClose }: { onClose: () => void }): React.
                     inset="leadingIcon"
                   />
                 </div>
-                <div
-                  ref={bindHorizontalWheelScroll}
-                  className="-mx-1 mt-1 overflow-x-auto p-1 hover-scrollbar-x"
-                >
+                <div className="mt-2">
                   <ToggleGroup
                     type="single"
                     orientation="horizontal"
@@ -260,7 +256,7 @@ function BotTemplatesDialogContent({ onClose }: { onClose: () => void }): React.
                     spacing={1.5}
                     value={activeCategory ?? 'all'}
                     aria-label={t('bots.templates.filterCategory', 'Filter by category')}
-                    className="w-max"
+                    className="flex w-full flex-wrap"
                     onValueChange={(value) => {
                       setCategory(visibleCategories.find((option) => option === value) ?? null)
                       listRef.current?.scrollTo({ top: 0 })

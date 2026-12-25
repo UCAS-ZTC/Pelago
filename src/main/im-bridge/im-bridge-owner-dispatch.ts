@@ -1,5 +1,9 @@
 // Inbound owner message orchestration, `notify_im` delivery & public snapshot builder.
 import { IM_BRIDGE_CHANNELS, type ImBridgeChannelId } from '../../shared/im-bridge/im-bridge-schemas'
+import {
+  defaultImChannelAdapterRegistry,
+  type ImChannelAdapterRegistry
+} from './im-bridge-adapter-registry'
 import { sliceAtCodeUnitLimit } from '../../shared/text/surrogate-safe-text-slice'
 import type { ZtcEventEnvelope } from '../../shared/ztc-events/ztc-event-types'
 import { collectActiveModelFabricVaultSecrets } from '../pelago-direct/pelago-direct-model-catalog'
@@ -280,14 +284,15 @@ export async function deliverOwnerImTestMessage(
 
 export async function assertImChannelReadyForPairing(
   configStore: ImBridgeConfigStore,
-  channel: ImBridgeChannelId
+  channel: string,
+  registry: ImChannelAdapterRegistry = defaultImChannelAdapterRegistry
 ): Promise<void> {
-  const [{ config }, secret] = await Promise.all([
-    configStore.readConfig(),
-    configStore.vault.getSecret(channel)
+  const adapter = registry.require(channel)
+  const [chCfg, secret] = await Promise.all([
+    configStore.readChannelConfig(channel),
+    configStore.readChannelSecret(channel)
   ])
-  const configured = channel === 'feishu' ? Boolean(config.feishu.appId && secret) : Boolean(secret)
-  if (!config[channel].enabled || !configured) {
+  if (!adapter.isEnabled(chCfg) || !adapter.isConfigured(chCfg, secret)) {
     throw new Error(`Enable and configure ${channel} credentials before generating a pairing code.`)
   }
 }

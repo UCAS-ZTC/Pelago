@@ -1,37 +1,20 @@
 // Mobile voice transcription engine for IM Bridge: unified priority, magic-byte sniff, local STT & MRC fallback.
-import type {
-  ImBridgeVoiceConfig,
-  ImBridgeVoiceReadiness
-} from '../../shared/im-bridge/im-bridge-diagnostics-schemas'
+import type { ImBridgeVoiceConfig, ImBridgeVoiceReadiness } from '../../shared/im-bridge/im-bridge-diagnostics-schemas'
 import type { ModelFabricProvider } from '../../shared/model-fabric/model-fabric-schemas'
 import { isExplicitLoopbackHost } from '../../shared/model-fabric/model-fabric-url-normalization'
 import { openAiCompatibleTranscriptionUrl } from '../../shared/speech/openai-compatible-endpoint'
-import { assertUpstreamUrlAllowed } from '../model-fabric/model-fabric-address-guard'
+import type { AddressLookup } from '../bots/tool-oauth/oauth-endpoint-address'
+import { createGuardedUpstreamFetch, type UpstreamFetchFn } from '../model-fabric/model-fabric-pinned-fetch'
 import { getHostModelFabricProviderStore } from '../model-fabric/model-fabric-provider-store'
-import { getMainHttpClient } from '../network/http-client'
+import { getRegisteredInternalLoopbackControlPorts } from '../pelago-direct/internal-loopback-ports'
 import { OPENAI_TRANSCRIPTION_URL } from '../speech/cloud-transcription-target'
 import { hasOpenAiSpeechApiKey, readOpenAiSpeechApiKey } from '../speech/openai-api-key-store'
-import {
-  canReadOpenAiCompatibleSpeechProvider,
-  readOpenAiCompatibleSpeechProvider
-} from '../speech/openai-compatible-speech-provider-store'
-import {
-  readOpenAiErrorMessage,
-  sanitizeOpenAiTranscriptionErrorMessage,
-  type OpenAiTranscriptionResponse
-} from '../speech/openai-transcription-client'
-import {
-  normalizeImAudioUploadMeta,
-  sniffImAudioContainer,
-  tryTranscodeAudioToWav
-} from './im-bridge-audio-magic'
+import { canReadOpenAiCompatibleSpeechProvider, readOpenAiCompatibleSpeechProvider } from '../speech/openai-compatible-speech-provider-store'
+import { readOpenAiErrorMessage, sanitizeOpenAiTranscriptionErrorMessage, type OpenAiTranscriptionResponse } from '../speech/openai-transcription-client'
+import { normalizeImAudioUploadMeta, sniffImAudioContainer, tryTranscodeAudioToWav } from './im-bridge-audio-magic'
 import { scrubImTransportError } from './im-bridge-channel-delivery'
-import {
-  findReadyLocalSpeechModel,
-  transcribeImVoiceLocally,
-  type ReadyLocalSpeechEngineInfo
-} from './im-bridge-local-stt'
-import { readBoundedResponseText, withTotalTimeoutSignal } from './im-bridge-multipart'
+import { findReadyLocalSpeechModel, transcribeImVoiceLocally, type ReadyLocalSpeechEngineInfo } from './im-bridge-local-stt'
+import { buildMultipartFormData, readBoundedResponseText, withTotalTimeoutSignal, type MultipartField } from './im-bridge-multipart'
 export { imVoiceCopy, type ImVoiceCopy } from './im-bridge-voice-i18n'
 export { normalizeImAudioUploadMeta }
 
@@ -165,13 +148,36 @@ export type ImVoiceTranscribeResult =
   | { ok: true; text: string; model: string; sourceLabel: string }
   | { ok: false; code: 'not_configured' | 'empty' | 'too_large' | 'error'; error: string }
 
-async function postGuardedVoiceTranscription(target: ResolvedImVoiceTarget, form: FormData, signal: AbortSignal): Promise<Response> {
-  await assertUpstreamUrlAllowed(target.url, { allowPrivateNetwork: target.allowPrivateNetwork === true })
-  const res = await getMainHttpClient().fetch(target.url, {
-    method: 'POST', credentials: 'omit', redirect: 'manual', signal,
-    headers: target.apiKey ? { Authorization: `Bearer ${target.apiKey}` } : {},
-    body: form
+function isInternalLoopbackControlPort(url: URL): boolean {
+  if (!isExplicitLoopbackHost(url.hostname)) { return false }
+  const port = url.port ? Number.parseInt(url.port, 10) : url.protocol === 'https:' ? 443 : 80
+  const envRpcPort = Number.parseInt(process.env.ORCA_RPC_PORT ?? '', 10)
+  if (Number.isInteger(envRpcPort) && envRpcPort > 0 && port === envRpcPort) { return true }
+  return getRegisteredInternalLoopbackControlPorts().includes(port)
+}
+
+function buildTranscriptionMultipart(
+  target: ResolvedImVoiceTarget, bytes: Uint8Array, uploadName: string, uploadMime: string, languageHint?: string
+): { contentType: string; body: Uint8Array } {
+  const fields: MultipartField[] = [{ name: 'model', value: target.model }]
+  const lang = languageHint?.trim()
+  if (lang) { fields.push({ name: /^gpt-(live-)?transcribe/.test(target.model) ? 'languages[]' : 'language', value: lang }) }
+  fields.push({ name: 'file', filename: uploadName, contentType: uploadMime, bytes })
+  return buildMultipartFormData(fields)
+}
+
+async function postGuardedVoiceTranscription(
+  target: ResolvedImVoiceTarget, multipart: { contentType: string; body: Uint8Array }, signal: AbortSignal,
+  options?: { resolveDns?: AddressLookup; upstreamFetch?: UpstreamFetchFn }
+): Promise<Response> {
+  if (isInternalLoopbackControlPort(new URL(target.url))) {
+    throw new Error('Blocked speech transcription request to Pelago internal loopback control port.')
+  }
+  const fetchUpstream = options?.upstreamFetch ?? createGuardedUpstreamFetch({
+    resolveDns: options?.resolveDns, ...(options?.resolveDns ? { proxyFetch: null } : {})
   })
+  const headers: Record<string, string> = { 'content-type': multipart.contentType, ...(target.apiKey ? { authorization: `Bearer ${target.apiKey}` } : {}) }
+  const res = await fetchUpstream({ url: target.url, method: 'POST', headers, body: multipart.body, signal, allowPrivateNetwork: target.allowPrivateNetwork === true })
   if (res.status >= 300 && res.status < 400) {
     void res.body?.cancel().catch(() => undefined)
     throw new Error(`Refusing HTTP ${res.status} redirect on speech transcription endpoint.`)
@@ -193,13 +199,16 @@ function buildTranscriptionForm(target: ResolvedImVoiceTarget, bytes: Uint8Array
 async function runSingleCloudTarget(
   target: ResolvedImVoiceTarget, bytes: Uint8Array, uploadName: string, uploadMime: string,
   languageHint: string | undefined, signal: AbortSignal, isCallerAborted: () => boolean,
-  postTranscription?: (url: string, apiKey: string, form: FormData, signal: AbortSignal) => Promise<Response>
+  overrides?: {
+    postTranscription?: (url: string, apiKey: string, form: FormData, signal: AbortSignal) => Promise<Response>
+    resolveDns?: AddressLookup
+    upstreamFetch?: UpstreamFetchFn
+  }
 ): Promise<{ result: ImVoiceTranscribeResult; retryNext: boolean }> {
-  const form = buildTranscriptionForm(target, bytes, uploadName, uploadMime, languageHint)
   try {
-    const response = postTranscription
-      ? await postTranscription(target.url, target.apiKey, form, signal)
-      : await postGuardedVoiceTranscription(target, form, signal)
+    const response = overrides?.postTranscription
+      ? await overrides.postTranscription(target.url, target.apiKey, buildTranscriptionForm(target, bytes, uploadName, uploadMime, languageHint), signal)
+      : await postGuardedVoiceTranscription(target, buildTranscriptionMultipart(target, bytes, uploadName, uploadMime, languageHint), signal, overrides)
     const rawText = await readBoundedResponseText(response, MAX_STT_JSON_BYTES, signal)
     let data: OpenAiTranscriptionResponse = {}
     try { data = JSON.parse(rawText) as OpenAiTranscriptionResponse } catch { /* Non-JSON error body handled below. */ }
@@ -234,6 +243,8 @@ export async function transcribeImVoiceBuffer(
     transcribeLocal?: (args: { bytes: Uint8Array; fileName: string; languageHint?: string; signal?: AbortSignal }) => Promise<ImVoiceTranscribeResult>
     transcodeToWav?: typeof tryTranscodeAudioToWav
     postTranscription?: (url: string, apiKey: string, form: FormData, signal: AbortSignal) => Promise<Response>
+    resolveDns?: AddressLookup
+    upstreamFetch?: UpstreamFetchFn
     timeoutMs?: number
   }
 ): Promise<ImVoiceTranscribeResult> {
@@ -279,7 +290,7 @@ export async function transcribeImVoiceBuffer(
     try {
       const { result, retryNext } = await runSingleCloudTarget(
         targets[i]!, uploadBytes, uploadName, uploadMime, input.languageHint,
-        bounded.signal, () => Boolean(input.signal?.aborted), overrides?.postTranscription
+        bounded.signal, () => Boolean(input.signal?.aborted), overrides
       )
       if (result.ok || result.code === 'empty') { return result }
       lastFailure = result

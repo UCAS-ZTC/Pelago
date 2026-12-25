@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 import {
   RuntimeSshAccessLinkRequestSchema,
   RuntimeSshAccessUnlinkRequestSchema
@@ -17,7 +18,8 @@ export function registerRuntimeSshAccessHandlers(
   },
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
-  ipc.handle('runtimeEnvironments:linkSshAccess', async (event, input: unknown) => {
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle('runtimeEnvironments:linkSshAccess', 'main-only', async (event, input: unknown) => {
     const args = RuntimeSshAccessLinkRequestSchema.parse(input)
     // Unreachable links hold two lifecycle queues; cancel when their window closes.
     const controller = new AbortController()
@@ -32,7 +34,7 @@ export function registerRuntimeSshAccessHandlers(
       releaseDestroyed()
     }
   })
-  ipc.handle('runtimeEnvironments:unlinkSshAccess', async (_event, input: unknown) => {
+  trustedIpc.handle('runtimeEnvironments:unlinkSshAccess', 'main-only', async (_event, input: unknown) => {
     const args = RuntimeSshAccessUnlinkRequestSchema.parse(input)
     return await unlinkRuntimeSshAccess(options.getUserDataPath(), args, {
       invalidateTransport: options.invalidateTransport

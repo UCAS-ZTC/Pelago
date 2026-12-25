@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import { runAsDefaultWslCliUserAct } from '../../git/command-runner/hosted-cli/default-wsl-cli-fallback'
 import type {
   AddIssueCommentBySlugArgs,
@@ -50,50 +51,81 @@ function wakeOnClick<T>(args: WakeWslDistroArg | undefined, act: () => Promise<T
 }
 
 export function registerGitHubProjectViewHandlers(ipc: IpcHandleRegistrar = ipcMain): void {
-  ipc.handle('gh:listAccessibleProjects', (_event, args?: ListAccessibleProjectsArgs) =>
-    wakeOnClick(args, () => listAccessibleProjects(args))
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
+    'gh:listAccessibleProjects',
+    'main-only',
+    (_event, args?: ListAccessibleProjectsArgs) => wakeOnClick(args, () => listAccessibleProjects(args))
   )
-  ipc.handle('gh:resolveProjectRef', (_event, args: ResolveProjectRefArgs) =>
+  trustedIpc.handle('gh:resolveProjectRef', 'main-only', (_event, args: ResolveProjectRefArgs) =>
     wakeOnClick(args, () => resolveProjectRef(args))
   )
-  ipc.handle('gh:listProjectViews', (_event, args: ListProjectViewsArgs) =>
+  trustedIpc.handle('gh:listProjectViews', 'main-only', (_event, args: ListProjectViewsArgs) =>
     wakeOnClick(args, () => listProjectViews(args))
   )
-  ipc.handle('gh:getProjectViewTable', (_event, args: GetProjectViewTableArgs) =>
+  trustedIpc.handle('gh:getProjectViewTable', 'main-only', (_event, args: GetProjectViewTableArgs) =>
     getProjectViewTable(args)
   )
-  ipc.handle('gh:projectWorkItemDetailsBySlug', (_event, args: ProjectWorkItemDetailsBySlugArgs) =>
-    wakeOnClick(args, () => getWorkItemDetailsBySlug(args))
+  trustedIpc.handle(
+    'gh:projectWorkItemDetailsBySlug',
+    'main-only',
+    (_event, args: ProjectWorkItemDetailsBySlugArgs) =>
+      wakeOnClick(args, () => getWorkItemDetailsBySlug(args))
   )
-  ipc.handle('gh:updateProjectItemField', (_event, args: UpdateProjectItemFieldArgs) =>
-    wakeOnClick(args, () => updateProjectItemFieldValue(args))
+  trustedIpc.handle(
+    'gh:updateProjectItemField',
+    'main-only',
+    (_event, args: UpdateProjectItemFieldArgs) =>
+      wakeOnClick(args, () => updateProjectItemFieldValue(args))
   )
-  ipc.handle('gh:clearProjectItemField', (_event, args: ClearProjectItemFieldArgs) =>
-    wakeOnClick(args, () => clearProjectItemFieldValue(args))
+  trustedIpc.handle(
+    'gh:clearProjectItemField',
+    'main-only',
+    (_event, args: ClearProjectItemFieldArgs) =>
+      wakeOnClick(args, () => clearProjectItemFieldValue(args))
   )
-  ipc.handle('gh:updateIssueBySlug', (_event, args: UpdateIssueBySlugArgs) =>
+  trustedIpc.handle('gh:updateIssueBySlug', 'main-only', (_event, args: UpdateIssueBySlugArgs) =>
     wakeOnClick(args, () => updateIssueBySlug(args))
   )
-  ipc.handle('gh:updatePullRequestBySlug', (_event, args: UpdatePullRequestBySlugArgs) =>
-    wakeOnClick(args, () => updatePullRequestBySlug(args))
+  trustedIpc.handle(
+    'gh:updatePullRequestBySlug',
+    'main-only',
+    (_event, args: UpdatePullRequestBySlugArgs) =>
+      wakeOnClick(args, () => updatePullRequestBySlug(args))
   )
-  ipc.handle('gh:addIssueCommentBySlug', (_event, args: AddIssueCommentBySlugArgs) =>
-    wakeOnClick(args, () => addIssueCommentBySlug(args))
+  trustedIpc.handle(
+    'gh:addIssueCommentBySlug',
+    'main-only',
+    (_event, args: AddIssueCommentBySlugArgs) => wakeOnClick(args, () => addIssueCommentBySlug(args))
   )
-  ipc.handle('gh:updateIssueCommentBySlug', (_event, args: UpdateIssueCommentBySlugArgs) =>
-    wakeOnClick(args, () => updateIssueCommentBySlug(args))
+  trustedIpc.handle(
+    'gh:updateIssueCommentBySlug',
+    'main-only',
+    (_event, args: UpdateIssueCommentBySlugArgs) =>
+      wakeOnClick(args, () => updateIssueCommentBySlug(args))
   )
-  ipc.handle('gh:deleteIssueCommentBySlug', (_event, args: DeleteIssueCommentBySlugArgs) =>
-    wakeOnClick(args, () => deleteIssueCommentBySlug(args))
+  trustedIpc.handle(
+    'gh:deleteIssueCommentBySlug',
+    'main-only',
+    (_event, args: DeleteIssueCommentBySlugArgs) =>
+      wakeOnClick(args, () => deleteIssueCommentBySlug(args))
   )
-  ipc.handle('gh:listLabelsBySlug', (_event, args: ListLabelsBySlugArgs) => listLabelsBySlug(args))
-  ipc.handle('gh:listAssignableUsersBySlug', (_event, args: ListAssignableUsersBySlugArgs) =>
-    listAssignableUsersBySlug(args)
+  trustedIpc.handle('gh:listLabelsBySlug', 'main-only', (_event, args: ListLabelsBySlugArgs) =>
+    listLabelsBySlug(args)
   )
-  ipc.handle('gh:listIssueTypesBySlug', (_event, args: ListIssueTypesBySlugArgs) =>
-    listIssueTypesBySlug(args)
+  trustedIpc.handle(
+    'gh:listAssignableUsersBySlug',
+    'main-only',
+    (_event, args: ListAssignableUsersBySlugArgs) => listAssignableUsersBySlug(args)
   )
-  ipc.handle('gh:updateIssueTypeBySlug', (_event, args: UpdateIssueTypeBySlugArgs) =>
-    wakeOnClick(args, () => updateIssueTypeBySlug(args))
+  trustedIpc.handle(
+    'gh:listIssueTypesBySlug',
+    'main-only',
+    (_event, args: ListIssueTypesBySlugArgs) => listIssueTypesBySlug(args)
+  )
+  trustedIpc.handle(
+    'gh:updateIssueTypeBySlug',
+    'main-only',
+    (_event, args: UpdateIssueTypeBySlugArgs) => wakeOnClick(args, () => updateIssueTypeBySlug(args))
   )
 }

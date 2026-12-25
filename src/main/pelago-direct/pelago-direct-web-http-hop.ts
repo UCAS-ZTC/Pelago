@@ -4,13 +4,16 @@ import { request as httpsRequest } from 'node:https'
 import { isIP } from 'node:net'
 import type { AddressLookup } from '../bots/tool-oauth/oauth-endpoint-address'
 import {
-  assertUpstreamUrlAllowed,
-  ModelFabricAddressBlockedError
+  assertUpstreamUrlAllowed
 } from '../model-fabric/model-fabric-address-guard'
 import { resolveEnvProxyUrl, sendEnvProxyRequest } from '../model-fabric/model-fabric-env-proxy'
 import { buildWebResponseFromIncoming } from '../model-fabric/model-fabric-env-proxy-helpers'
 import { stripBracketsAndZone } from '../model-fabric/model-fabric-ip-parsing'
 import { getMainHttpClient } from '../network/http-client'
+import {
+  assertNotInternalLoopbackControlTarget,
+  assertProxiedUrlSsrfPrecheck
+} from '../security/proxied-url-ssrf-precheck'
 import { isLoopbackIp } from './pelago-direct-web-url-guard'
 
 const SENSITIVE_REDIRECT_HEADERS = new Set([
@@ -164,27 +167,6 @@ export function sendPinnedDirectGet(
   return sendPinnedDirectRequest(url, dialableAddresses, headers, signal, { method: 'GET' })
 }
 
-async function precheckProxyDnsIfResolvable(
-  url: URL,
-  signal: AbortSignal,
-  allowPrivateNetwork: boolean,
-  resolveDns?: AddressLookup
-): Promise<void> {
-  try {
-    const checked = await raceWithAbort(
-      assertUpstreamUrlAllowed(url.toString(), { allowPrivateNetwork, resolve: resolveDns }),
-      signal
-    )
-    if (!allowPrivateNetwork && checked.dialableAddresses.some((addr) => isLoopbackIp(addr))) {
-      throw new ModelFabricAddressBlockedError(`Web access blocked: "${url.hostname}" resolved to loopback.`)
-    }
-  } catch (err) {
-    if (signal.aborted || err instanceof ModelFabricAddressBlockedError) {
-      throw err
-    }
-  }
-}
-
 /** Dispatches one SSRF-checked HTTP(S) hop across custom transport, env proxy, Electron proxy, or pinned direct dial. */
 export async function dispatchGuardedWebHop(args: {
   url: URL
@@ -210,7 +192,11 @@ export async function dispatchGuardedWebHop(args: {
   }
   const envProxy = resolveEnvProxyUrl(args.url)
   if (envProxy) {
-    await precheckProxyDnsIfResolvable(args.url, args.signal, args.allowPrivateNetwork, args.resolveDns)
+    await assertProxiedUrlSsrfPrecheck(args.url.toString(), {
+      allowPrivateNetwork: args.allowPrivateNetwork,
+      resolveDns: args.resolveDns,
+      signal: args.signal
+    })
     return sendEnvProxyRequest(args.url, envProxy, {
       method: args.method,
       headers: args.headers,
@@ -232,7 +218,11 @@ export async function dispatchGuardedWebHop(args: {
       args.signal
     )
     if (isStrictProxyResolution(resolved)) {
-      await precheckProxyDnsIfResolvable(args.url, args.signal, args.allowPrivateNetwork, args.resolveDns)
+      await assertProxiedUrlSsrfPrecheck(args.url.toString(), {
+        allowPrivateNetwork: args.allowPrivateNetwork,
+        resolveDns: args.resolveDns,
+        signal: args.signal
+      })
       return httpClient.fetchManualRedirects(
         args.url.toString(),
         {
@@ -252,6 +242,7 @@ export async function dispatchGuardedWebHop(args: {
     }),
     args.signal
   )
+  assertNotInternalLoopbackControlTarget(args.url, checked.resolvedAddresses)
   if (
     checked.dialableAddresses.length === 0 ||
     (!args.allowPrivateNetwork && checked.dialableAddresses.some((addr) => isLoopbackIp(addr)))

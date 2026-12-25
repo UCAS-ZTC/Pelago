@@ -36,28 +36,32 @@ export function PelagoModelFabricPresetGrid({
   const t = useTranslate()
   return (
     <div className="scrollbar-sleek grid max-h-36 grid-cols-2 gap-1.5 overflow-y-auto pr-0.5 sm:grid-cols-3">
-      {MODEL_FABRIC_PRESETS.map((item) => (
-        <button
-          key={item.id}
-          type="button"
-          disabled={disabled}
-          aria-pressed={selectedId === item.id}
-          onClick={() => onSelect(item.id)}
-          className={cn(
-            'flex items-center justify-between gap-1 rounded-md border px-2 py-1.5 text-left text-2xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
-            selectedId === item.id
-              ? 'border-foreground/50 bg-accent font-medium text-foreground'
-              : 'border-border bg-background text-muted-foreground hover:bg-accent/60 hover:text-foreground'
-          )}
-        >
-          <span className="truncate">{modelFabricPresetLabel(t, item)}</span>
-          {item.id === 'magpie-local' ? (
-            <Badge variant="secondary">
-              <span className="text-3xs">{t('pelago.modelFabric.badge.local', 'Local')}</span>
-            </Badge>
-          ) : null}
-        </button>
-      ))}
+      {MODEL_FABRIC_PRESETS.map((item) => {
+        const displayLabel = modelFabricPresetLabel(t, item)
+        return (
+          <button
+            key={item.id}
+            type="button"
+            disabled={disabled}
+            title={displayLabel}
+            aria-pressed={selectedId === item.id}
+            onClick={() => onSelect(item.id)}
+            className={cn(
+              'flex items-center justify-between gap-1 rounded-md border px-2 py-1.5 text-left text-2xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              selectedId === item.id
+                ? 'border-foreground/50 bg-accent font-medium text-foreground'
+                : 'border-border bg-background text-muted-foreground hover:bg-accent/60 hover:text-foreground'
+            )}
+          >
+            <span className="truncate">{displayLabel}</span>
+            {item.id === 'magpie-local' ? (
+              <Badge variant="secondary">
+                <span className="text-3xs">{t('pelago.modelFabric.badge.local', 'Local')}</span>
+              </Badge>
+            ) : null}
+          </button>
+        )
+      })}
     </div>
   )
 }

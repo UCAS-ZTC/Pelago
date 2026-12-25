@@ -1,3 +1,4 @@
+import { pathToFileURL } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { IpcMainInvokeEvent, Session } from 'electron'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
@@ -165,11 +166,27 @@ describe('settings:set proxy transition barrier', () => {
   let updaterSession: FakeProxySession
   let partitions: Map<string, FakeProxySession>
 
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: minimal IpcMainInvokeEvent test double providing event.sender.id
-  const fakeEvent = { sender: { id: 42 } } as unknown as IpcMainInvokeEvent
+  const fakeRendererUrl = pathToFileURL(
+    process.platform === 'win32'
+      ? 'C:\\app\\out\\renderer\\index.html'
+      : '/app/out/renderer/index.html'
+  ).href
+  const fakeMainFrame = { url: fakeRendererUrl }
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: minimal trusted IpcMainInvokeEvent test double
+  const fakeEvent = {
+    sender: {
+      id: 42,
+      isDestroyed: () => false,
+      getType: () => 'window',
+      getURL: () => fakeRendererUrl,
+      mainFrame: fakeMainFrame
+    },
+    senderFrame: fakeMainFrame
+  } as unknown as IpcMainInvokeEvent
 
   beforeEach(() => {
     vi.resetModules()
+    vi.stubEnv('ELECTRON_RENDERER_URL', '')
     ipcHandlers.clear()
     defaultSession = createFakeProxySession()
     browserSession = createFakeProxySession()
@@ -229,6 +246,19 @@ describe('settings:set proxy transition barrier', () => {
     }))
     vi.doMock('../worktrees/creation/worktree-base-directory-watcher', () => ({
       scheduleCurrentWorktreeBaseDirectoryWatcherSync: vi.fn()
+    }))
+    vi.doMock('../ui', () => ({
+      isTrustedUIRenderer: (sender: { id: number }) => sender.id === 42
+    }))
+    vi.doMock('../../window/desktop-bundle-paths', () => ({
+      desktopRendererHtmlPath: (page: string) =>
+        process.platform === 'win32' ? `C:\\app\\out\\renderer\\${page}` : `/app/out/renderer/${page}`
+    }))
+    vi.doMock('../../window/workspace-space-window', () => ({
+      isWorkspaceSpaceWindowRenderer: () => false
+    }))
+    vi.doMock('../../window/dashboard-popout-window', () => ({
+      isDashboardPopoutRenderer: () => false
     }))
   })
 

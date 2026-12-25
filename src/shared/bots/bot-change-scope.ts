@@ -24,10 +24,47 @@ export const BOT_CHANGE_KINDS = [
   'imBridge',
   'artifacts',
   'pipelines',
-  'a2a'
+  'a2a',
+  'finops'
 ] as const
 
 export type BotChangeKind = (typeof BOT_CHANGE_KINDS)[number]
+
+/** Host-wide Pelago / ZTC change kinds that must still be delivered even when the host has zero employees. */
+export const ZTC_GLOBAL_BOT_CHANGE_KINDS = [
+  'settings',
+  'cards',
+  'events',
+  'org',
+  'imBridge',
+  'artifacts',
+  'pipelines',
+  'a2a',
+  'finops'
+] as const satisfies readonly BotChangeKind[]
+
+/** Employee- or room-scoped change kinds that have no reader when the host has zero employees. */
+export const BOT_EMPLOYEE_SCOPED_CHANGE_KINDS = [
+  'bot',
+  'chats',
+  'status',
+  'workers',
+  'automations',
+  'threads',
+  'lookAround',
+  'groups',
+  'access',
+  'items'
+] as const satisfies readonly BotChangeKind[]
+
+const ZTC_GLOBAL_BOT_CHANGE_KIND_SET: ReadonlySet<BotChangeKind> = new Set(
+  ZTC_GLOBAL_BOT_CHANGE_KINDS
+)
+
+/** Whether `kind` represents a host-wide Pelago surface that updates independently of hired employees. */
+export function isZtcGlobalBotChangeKind(kind: BotChangeKind): boolean {
+  return ZTC_GLOBAL_BOT_CHANGE_KIND_SET.has(kind)
+}
 
 /** Every bot's Needs you items that aren't stale, as the host counted them at `at` (its clock, so a
  *  later count wins); the next counted one goes stale in `staleInMs`. */

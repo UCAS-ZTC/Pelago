@@ -9,10 +9,14 @@ import {
 } from './file-target'
 import type { RuntimeFileCommandHost } from './file-command-host'
 import { resolveRuntimeAuthorizedPath } from './chat-scratch-file-root'
-import { constants, copyFile, mkdir, rm } from 'node:fs/promises'
+import { constants, copyFile, lstat, mkdir, rm } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import type { FileBytesWritePrecondition } from '../../../shared/file-write/file-bytes-write'
 import { replaceLocalFileBytesIfUnchanged } from '../../filesystem/local-file-io/local-disk-bytes-replace'
+import { isENOENT } from '../../filesystem/local-file-io/filesystem-path-containment'
+import { writeLocalTextFileWithDiskPrecondition } from '../../filesystem/local-file-io/local-disk-write-precondition'
+import { windowsFsPath } from '../../wsl/filesystem/wsl-unc-drive-fs-path'
+import type { PelagoTextEncodingId } from '../../../shared/rpc-contract/filesystem/files-target-params'
 import type {
   FileWriteDiskPrecondition,
   FileWriteResult
@@ -55,7 +59,8 @@ export class RuntimeFileMutations {
     expectedSshConnectionGeneration?: number,
     expectedSshTargetId?: string,
     expectedExecutionHostId?: string,
-    diskPrecondition?: FileWriteDiskPrecondition
+    diskPrecondition?: FileWriteDiskPrecondition,
+    encoding?: PelagoTextEncodingId
   ): Promise<FileWriteResult> {
     const target = await resolveFileExplorerPath(this.host, worktreeSelector, relativePath)
     assertRuntimeFileMutationExpectation(
@@ -64,10 +69,31 @@ export class RuntimeFileMutations {
       expectedSshTargetId,
       expectedSshConnectionGeneration
     )
-    return requireRuntimeFileProvider(target, this.host).writeFileWithDiskPrecondition(
-      target.path,
+    if (encoding === undefined) {
+      return requireRuntimeFileProvider(target, this.host).writeFileWithDiskPrecondition(
+        target.path,
+        content,
+        diskPrecondition
+      )
+    }
+    requireLocalRuntimeFileRoute(target)
+    const authorizedPath = windowsFsPath(
+      await resolveRuntimeAuthorizedPath(target.path, this.host.requireStore())
+    )
+    try {
+      if ((await lstat(authorizedPath)).isDirectory()) {
+        throw new Error('Cannot write to a directory')
+      }
+    } catch (error) {
+      if (!isENOENT(error)) {
+        throw error
+      }
+    }
+    return writeLocalTextFileWithDiskPrecondition(
+      authorizedPath,
       content,
-      diskPrecondition
+      diskPrecondition,
+      encoding
     )
   }
 

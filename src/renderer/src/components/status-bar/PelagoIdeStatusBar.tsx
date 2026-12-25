@@ -1,5 +1,6 @@
 // Cursor-style Engineering Mode bottom status bar: Remote Env, Git Branch/Sync, Problems, Cursor, Indent, Encoding, Language, Model Routing Center.
-import React, { useMemo, useState } from 'react'
+import React, { useState } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import {
   AlertTriangle,
   ArrowDown,
@@ -16,20 +17,18 @@ import {
   setPelagoIdeLeftOpen,
   setPelagoIdeLeftTab
 } from '@/pelago-shell/pelago-ide-layout-store'
-import { usePelagoIdeProblems } from '@/pelago-shell/PelagoIdeProblemsPanel'
+import { usePelagoIdeFocusedFileId } from '@/pelago-shell/pelago-ide-focused-file'
+import { usePelagoIdeProblemsBadgeCount } from '@/pelago-shell/PelagoIdeProblemsPanel'
 import { leaveSettingsThen } from '@/components/settings/page/settings-leave-guard'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { useAppStore } from '@/store/index'
 import { repoMatchesHostIdentity } from '@/store/repos/repo-host-identity'
 import { findKnownWorktreeById } from '@/store/slices/worktrees/listing/detected-worktree-meta'
-import {
-  selectFolderWorkspaces,
-  selectWorktreesByRepo
-} from '@/store/workspaces/catalog/workspace-record-fields'
 import { isGitRepoKind } from '../../../../shared/repository/repo-kind'
 import { StatusBarVisibilityMenu } from './composition/StatusBarVisibilityMenu'
 import type { StatusBarController } from './composition/use-status-bar-controller'
+import { PelagoIdeEncodingMenu } from './PelagoIdeEncodingMenu'
 import { PelagoIdeStatusBarRemoteMenu } from './PelagoIdeStatusBarRemoteMenu'
 import { PelagoStatusBarModeMenu } from './PelagoStatusBarModeMenu'
 
@@ -108,21 +107,47 @@ export function PelagoIdeStatusBar({
   const t = useTranslate()
   const activeWorktreeId = useAppStore((s) => s.activeWorktreeId)
   const activeHostId = useAppStore((s) => s.activeWorkspaceExecutionHostId)
-  const repos = useAppStore((s) => s.repos)
-  const worktreesByRepo = useAppStore(selectWorktreesByRepo)
-  const folderWorkspaces = useAppStore(selectFolderWorkspaces)
-  const detectedWorktreesByRepo = useAppStore((s) => s.detectedWorktreesByRepo)
-  const floatingWorkspacePath = useAppStore((s) => s.floatingWorkspacePath)
+  // Select only the active workspace's primitive Git branch string instead of subscribing to whole fleet worktree maps.
+  const gitBranch = useAppStore((s) => {
+    if (!activeWorktreeId) {
+      return null
+    }
+    const wt = findKnownWorktreeById(s, activeWorktreeId, activeHostId ?? undefined)
+    if (!wt) {
+      return null
+    }
+    const repo = s.repos.find((r) =>
+      repoMatchesHostIdentity(r, wt.repoId, wt.hostId ?? activeHostId ?? 'local')
+    )
+    if (!repo || !isGitRepoKind(repo)) {
+      return null
+    }
+    const branch = wt.branch?.replace(/^refs\/heads\//, '') || wt.head?.slice(0, 7) || ''
+    return branch || null
+  })
   const remoteStatus = useAppStore((s) =>
     activeWorktreeId ? s.remoteStatusesByWorktree[activeWorktreeId] : undefined
   )
-  const openFiles = useAppStore((s) => s.openFiles)
-  const activeFileId = useAppStore((s) =>
-    activeWorktreeId ? (s.activeFileIdByWorktree[activeWorktreeId] ?? s.activeFileId) : s.activeFileId
-  )
-  const activeFile = useMemo(
-    () => (activeFileId ? openFiles.find((f) => f.id === activeFileId) ?? null : null),
-    [activeFileId, openFiles]
+  const focusedFileId = usePelagoIdeFocusedFileId(activeWorktreeId)
+  const activeFile = useAppStore(
+    useShallow((s) => {
+      if (!focusedFileId) {
+        return null
+      }
+      const match = s.openFiles.find((f) => f.id === focusedFileId)
+      if (!match) {
+        return null
+      }
+      return {
+        id: match.id,
+        language: match.language,
+        filePath: match.filePath,
+        encoding: match.encoding,
+        isDirty: Boolean(match.isDirty),
+        readOnly: Boolean(match.readOnly),
+        mode: match.mode
+      }
+    })
   )
   const cursorLine = useAppStore((s) => (activeFile ? (s.editorCursorLine[activeFile.id] ?? 1) : null))
   const cursorColumn = useAppStore((s) =>
@@ -131,38 +156,8 @@ export function PelagoIdeStatusBar({
   const indent = useAppStore((s) =>
     activeFile ? s.editorIndentationByFile?.[activeFile.id] : undefined
   )
-  const problems = usePelagoIdeProblems(activeWorktreeId)
+  const problems = usePelagoIdeProblemsBadgeCount(activeWorktreeId)
   const [busyKey, setBusyKey] = useState<string | null>(null)
-
-  const gitBranchInfo = useMemo(() => {
-    if (!activeWorktreeId) {
-      return null
-    }
-    const wt = findKnownWorktreeById(
-      { repos, worktreesByRepo, folderWorkspaces, detectedWorktreesByRepo, floatingWorkspacePath },
-      activeWorktreeId,
-      activeHostId ?? undefined
-    )
-    if (!wt) {
-      return null
-    }
-    const repo = repos.find((r) =>
-      repoMatchesHostIdentity(r, wt.repoId, wt.hostId ?? activeHostId ?? 'local')
-    )
-    if (!repo || !isGitRepoKind(repo)) {
-      return null
-    }
-    const branch = wt.branch?.replace(/^refs\/heads\//, '') || wt.head?.slice(0, 7) || ''
-    return branch ? { branch } : null
-  }, [
-    activeHostId,
-    activeWorktreeId,
-    detectedWorktreesByRepo,
-    floatingWorkspacePath,
-    folderWorkspaces,
-    repos,
-    worktreesByRepo
-  ])
 
   const spaces = indent?.insertSpaces ?? true
   const tabSize = indent?.tabSize ?? 2
@@ -181,7 +176,7 @@ export function PelagoIdeStatusBar({
           onOpenServersSettings={() => openSettingsPane('servers')}
         />
 
-        {gitBranchInfo ? (
+        {gitBranch ? (
           <button
             type="button"
             data-pelago-ide-git-branch=""
@@ -194,7 +189,7 @@ export function PelagoIdeStatusBar({
             className="inline-flex h-5 cursor-pointer items-center gap-1 rounded px-1.5 text-3xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <GitBranch className="size-3 shrink-0" aria-hidden />
-            <span className="max-w-32 truncate">{gitBranchInfo.branch}</span>
+            <span className="max-w-32 truncate">{gitBranch}</span>
             {remoteStatus?.hasUpstream && (remoteStatus.ahead > 0 || remoteStatus.behind > 0) ? (
               <span className="inline-flex items-center gap-1 font-mono text-3xs opacity-80 tabular-nums">
                 {remoteStatus.ahead > 0 ? (
@@ -271,9 +266,13 @@ export function PelagoIdeStatusBar({
                 ? t('pelago.ide.statusBar.indentSpaces', '空格: {{size}}', { size: tabSize })
                 : t('pelago.ide.statusBar.indentTabs', '制表符: {{size}}', { size: tabSize })}
             </span>
-            <span data-pelago-ide-encoding="" className="hidden px-1 text-3xs text-muted-foreground md:inline">
-              {t('pelago.ide.statusBar.encodingUtf8', 'UTF-8')}
-            </span>
+            <PelagoIdeEncodingMenu
+              fileId={activeFile.id}
+              encoding={activeFile.encoding}
+              isDirty={activeFile.isDirty}
+              readOnly={activeFile.readOnly}
+              mode={activeFile.mode}
+            />
             <span data-pelago-ide-language="" className="px-1 text-3xs font-medium text-foreground/85">
               {formatLanguageDisplay(activeFile.language, activeFile.filePath)}
             </span>

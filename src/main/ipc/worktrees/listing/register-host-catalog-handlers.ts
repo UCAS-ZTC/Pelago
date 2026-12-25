@@ -3,6 +3,7 @@ import {
   parseExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 import type { IpcHandleRegistrar } from '../../lazy-ipc-handle-group'
 import type {
   ListKnownWorktreesForExecutionHostArgs,
@@ -39,9 +40,11 @@ export function registerHostCatalogHandlers(
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
   const { store } = context
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
 
-  ipc.handle(
+  trustedIpc.handle(
     'worktrees:listKnownForExecutionHost',
+    'main-only',
     (_event, args: ListKnownWorktreesForExecutionHostArgs): HostQualifiedKnownWorktreeResult => {
       // Malformed requests return rejected; the inert ssh: fallback resolves no owner.
       const requestedRepoId = args?.repoId ?? ''
@@ -108,8 +111,9 @@ export function registerHostCatalogHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'worktrees:forgetRemovedForExecutionHost',
+    'main-only',
     (
       _event,
       args: ForgetRemovedWorktreesForExecutionHostArgs

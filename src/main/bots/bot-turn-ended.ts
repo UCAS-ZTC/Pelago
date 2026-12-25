@@ -1,4 +1,5 @@
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
+import { botTurnFailureText } from '../../shared/bots/bot-group'
 import { botGroupRoomOfSession, markBotGroupRoomUnread } from './bot-group-runtime'
 import type { BotGroupRoomOfSession } from '../runtime/agent-session/lifecycle/structured-agent-session-mobile-attention'
 import type { BotRecentChatsSection } from './bot-recent-chats'
@@ -103,6 +104,26 @@ function activeWorkSlot(
   )
 }
 
+/** Resolves a structured, diagnostic error text for a failed bot turn instead of raw "Agent <id> failure.". */
+export async function resolveRequestFailureErrorText(
+  failure: StructuredAgentSessionRequestFailure
+): Promise<string> {
+  const deathReason = failure.death?.reason?.trim()
+  if (deathReason) {
+    return deathReason
+  }
+  if (typeof failure.read === 'function') {
+    const snapshot = await failure.read().catch(() => null)
+    const journalDetail = snapshot ? botTurnFailureText(snapshot.items)?.trim() : null
+    if (journalDetail) {
+      return journalDetail
+    }
+  }
+  return failure.outcome === 'interruption'
+    ? 'pelago_turn_interrupted: Turn interrupted before completion.'
+    : 'pelago_turn_failed: Turn failed before completion.'
+}
+
 export function botSessionHooks(runtime: OrcaRuntimeService): BotSessionHooks {
   const isOwnerChat = createBotOwnerChatCheck({
     getOrchestrationDb: () => runtime.getOrchestrationDb(),
@@ -135,22 +156,29 @@ export function botSessionHooks(runtime: OrcaRuntimeService): BotSessionHooks {
     turnEnded: (sessionId, turnId, ended) => botTurnEnded(runtime, sessionId, turnId, ended),
     turnReplied: (sessionId, turnId) => botTurnReplied(runtime, sessionId, turnId),
     requestFailed: (failure) => {
-      const errorText = failure.death?.reason ?? `Agent ${failure.agent} ${failure.outcome}.`
       const settleFailedDownstream = (): void => {
         void runtime.pelagoOrg.onBotRequestFailed(failure)
-        runtime.pelagoPipelines.engine.onSessionTurnSettled({
-          sessionId: failure.sessionId,
-          ok: false,
-          text: '',
-          error: errorText
-        })
-        void import('./bot-group-runtime')
-          .then(({ settleBotGroupFailedRequest }) =>
-            settleBotGroupFailedRequest(runtime, failure.sessionId, errorText)
+        void resolveRequestFailureErrorText(failure)
+          .catch(() =>
+            failure.outcome === 'interruption'
+              ? 'pelago_turn_interrupted: Turn interrupted before completion.'
+              : 'pelago_turn_failed: Turn failed before completion.'
           )
-          .catch((error: unknown) =>
-            console.warn('[bot-groups] could not settle failed group turn', error)
-          )
+          .then((errorText) => {
+            runtime.pelagoPipelines.engine.onSessionTurnSettled({
+              sessionId: failure.sessionId,
+              ok: false,
+              text: '',
+              error: errorText
+            })
+            void import('./bot-group-runtime')
+              .then(({ settleBotGroupFailedRequest }) =>
+                settleBotGroupFailedRequest(runtime, failure.sessionId, errorText)
+              )
+              .catch((error: unknown) =>
+                console.warn('[bot-groups] could not settle failed group turn', error)
+              )
+          })
         void import('../runtime/rpc/methods/orchestration/messaging/bot-request-outcome')
           .then(({ settleBotRequestFailure }) => settleBotRequestFailure(runtime, failure))
           .catch((error: unknown) =>

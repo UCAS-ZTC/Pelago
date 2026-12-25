@@ -1,33 +1,17 @@
 // Engineering Mode local isolated branch merge preview & confirmation dialog (conflict pre-check + optional cleanup).
 import { useCallback, useEffect, useRef, useState } from 'react'
-import {
-  AlertTriangle,
-  ArrowRight,
-  FileCode2,
-  GitBranch,
-  GitMerge,
-  RefreshCw,
-  XCircle
-} from 'lucide-react'
+import { AlertTriangle, ArrowRight, FileCode2, GitBranch, GitMerge, RefreshCw, XCircle } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle
-} from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import { useTranslate } from '@/i18n/use-translate'
 import { toast } from 'sonner'
-import {
-  LOCAL_EXECUTION_HOST_ID,
-  type ExecutionHostId
-} from '../../../shared/execution-host/execution-host'
+import { LOCAL_EXECUTION_HOST_ID, type ExecutionHostId } from '../../../shared/execution-host/execution-host'
 import type { LocalBranchMergePreviewResult } from '../../../shared/git/local-branch-merge-types'
+import type { GitStatusEntry } from '../../../shared/git/status/git-status-types'
+import { stageAndCommitWorktreeChanges } from './pelago-ide-transaction-review-ops'
 import {
   fetchLocalBranchMergePreview,
   formatLocalMergeBlockedReason,
@@ -38,17 +22,23 @@ import {
 export function PelagoLocalBranchMergeDialog({
   open,
   worktreeId,
+  worktreePath,
   hostId,
   repoId,
   defaultTargetBranch,
+  pendingDirtyEntries,
+  autoCommitMessage,
   onMergedAndCleaned,
   onOpenChange
 }: {
   open: boolean
   worktreeId: string
+  worktreePath?: string | null
   hostId?: ExecutionHostId
   repoId?: string
   defaultTargetBranch?: string
+  pendingDirtyEntries?: readonly GitStatusEntry[]
+  autoCommitMessage?: string
   onMergedAndCleaned?: () => void
   onOpenChange: (open: boolean) => void
 }): React.JSX.Element {
@@ -103,11 +93,41 @@ export function PelagoLocalBranchMergeDialog({
     }
   }, [open, worktreeId, refreshPreview])
 
+  const hasPendingAutoCommit = Boolean(
+    worktreePath && pendingDirtyEntries && pendingDirtyEntries.length > 0
+  )
+  const autoCommitReady = Boolean(
+    preview &&
+      hasPendingAutoCommit &&
+      preview.blockedCode === 'source_dirty' &&
+      preview.targetClean &&
+      !preview.hasConflicts
+  )
+  const canConfirmMerge = Boolean(
+    preview && preview.worktreeId === worktreeId && (preview.canMerge || autoCommitReady)
+  )
+
   const handleConfirmMerge = async () => {
-    if (!preview?.canMerge || preview.worktreeId !== worktreeId || merging) {
+    if (!preview || !canConfirmMerge || merging) {
       return
     }
     setMerging(true)
+    if (autoCommitReady && worktreePath && pendingDirtyEntries && pendingDirtyEntries.length > 0) {
+      const commitRes = await stageAndCommitWorktreeChanges(
+        worktreeId,
+        worktreePath,
+        pendingDirtyEntries,
+        autoCommitMessage?.trim() || 'AI: task changes'
+      )
+      if (!commitRes.ok) {
+        toast.error(commitRes.message)
+        if (mountedRef.current) {
+          await refreshPreview()
+          setMerging(false)
+        }
+        return
+      }
+    }
     const fallbackFailed = t(
       'pelago.ide.localMerge.mergeFailed',
       'Merge was aborted safely without modifying the target branch.'
@@ -150,7 +170,8 @@ export function PelagoLocalBranchMergeDialog({
     }
   }
 
-  const blockedMessage = preview ? formatLocalMergeBlockedReason(preview, t) : null
+  const blockedMessage =
+    preview && !autoCommitReady ? formatLocalMergeBlockedReason(preview, t) : null
 
   return (
     <Dialog open={open} onOpenChange={(next) => !merging && onOpenChange(next)}>
@@ -247,6 +268,26 @@ export function PelagoLocalBranchMergeDialog({
               />
             </div>
 
+            {autoCommitReady ? (
+              <div
+                role="status"
+                data-pelago-local-merge-autocommit-note=""
+                className="flex items-start gap-2 rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-xs text-foreground"
+              >
+                <GitBranch className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden />
+                <span className="min-w-0 break-words">
+                  {t(
+                    'pelago.ide.worktree.autoCommitPreviewNote',
+                    '确认合并时将自动暂存并提交当前 {{count}} 个未提交改动后再合并到 {{branch}}。',
+                    {
+                      count: pendingDirtyEntries?.length ?? preview.sourceDirtyCount,
+                      branch: preview.targetBranch || 'main'
+                    }
+                  )}
+                </span>
+              </div>
+            ) : null}
+
             {blockedMessage ? (
               <div
                 role="alert"
@@ -337,7 +378,7 @@ export function PelagoLocalBranchMergeDialog({
                 type="button"
                 size="sm"
                 variant="default"
-                disabled={loading || merging || !preview?.canMerge || preview.worktreeId !== worktreeId}
+                disabled={loading || merging || !canConfirmMerge}
                 data-pelago-local-merge-confirm=""
                 onClick={() => void handleConfirmMerge()}
               >

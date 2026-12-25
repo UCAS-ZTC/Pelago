@@ -23,6 +23,10 @@ import {
 import { UnauthenticatedSourceCap } from './source-admission/ws-unauthenticated-source-cap'
 import type { WebSocketSourceGuard } from './source-admission/ws-network-source-guard'
 import { reserveBrowserTunnelOrcaListenerPort } from '../../../../browser/network/tunnels/browser-network-tunnel-destination-policy'
+import {
+  registerInternalLoopbackControlPort,
+  unregisterInternalLoopbackControlPort
+} from '../../../../pelago-direct/internal-loopback-ports'
 
 export const WEBSOCKET_TRANSPORT_MAX_MESSAGE_BYTES = REMOTE_RUNTIME_MAX_INBOUND_FRAME_BYTES
 export type DirectSocketSource = {
@@ -78,6 +82,7 @@ export class WebSocketTransport implements RpcTransport {
   private persistedFallbackBindFailed = false
   private httpServer: HttpServer | null = null
   private wss: WebSocketServer | null = null
+  private registeredControlPort: number | null = null
   private releaseTunnelReservation = (): void => {}
   private messageHandler: WebSocketMessageHandler | null = null
   private connectionCloseHandler: WebSocketConnectionCloseHandler | null = null
@@ -89,33 +94,21 @@ export class WebSocketTransport implements RpcTransport {
   // Captured at upgrade: a closed socket no longer reports its peer.
   private readonly peers = new WeakMap<WebSocket, { socket: Socket; source: DirectSocketSource }>()
 
-  constructor({
-    host,
-    port,
-    heartbeatIntervalMs,
-    heartbeatNow,
-    preAuthTimeoutMs,
-    staticRoot,
-    sourceGuard,
-    fallbackPort,
-    preferPinnedPort,
-    requirePinnedPort,
-    fallbackLadder
-  }: WebSocketTransportOptions) {
-    this.host = host
-    this.port = port
+  constructor(opts: WebSocketTransportOptions) {
+    this.host = opts.host
+    this.port = opts.port
     this.heartbeat = new RemoteRuntimeServerHeartbeat(
-      heartbeatIntervalMs ?? HEARTBEAT_INTERVAL_MS,
-      heartbeatNow,
+      opts.heartbeatIntervalMs ?? HEARTBEAT_INTERVAL_MS,
+      opts.heartbeatNow,
       WEBSOCKET_TRANSPORT_MAX_CONNECTIONS
     )
-    this.preAuthTimeoutMs = preAuthTimeoutMs ?? PRE_AUTH_TIMEOUT_MS
-    this.staticRoot = staticRoot
-    this.sourceGuard = sourceGuard
-    this.fallbackPort = fallbackPort
-    this.preferPinnedPort = preferPinnedPort === true
-    this.requirePinnedPort = requirePinnedPort === true
-    this.fallbackLadder = fallbackLadder ?? []
+    this.preAuthTimeoutMs = opts.preAuthTimeoutMs ?? PRE_AUTH_TIMEOUT_MS
+    this.staticRoot = opts.staticRoot
+    this.sourceGuard = opts.sourceGuard
+    this.fallbackPort = opts.fallbackPort
+    this.preferPinnedPort = opts.preferPinnedPort === true
+    this.requirePinnedPort = opts.requirePinnedPort === true
+    this.fallbackLadder = opts.fallbackLadder ?? []
   }
 
   // True when the persisted fallback was tried and refused, so the caller can drop it.
@@ -282,24 +275,26 @@ export class WebSocketTransport implements RpcTransport {
 
     this.httpServer = httpServer
     this.wss = wss
-    this.releaseTunnelReservation = reserveBrowserTunnelOrcaListenerPort(this.resolvedPort)
+    const boundPort = this.resolvedPort
+    this.releaseTunnelReservation = reserveBrowserTunnelOrcaListenerPort(boundPort)
+    registerInternalLoopbackControlPort(boundPort)
+    this.registeredControlPort = boundPort
+    httpServer.once('close', () => {
+      unregisterInternalLoopbackControlPort(boundPort)
+      if (this.registeredControlPort === boundPort) { this.registeredControlPort = null }
+    })
   }
 
   async stop(): Promise<void> {
-    const wss = this.wss
-    const httpServer = this.httpServer
+    const { wss, httpServer, registeredControlPort, releaseTunnelReservation } = this
     this.wss = null
     this.httpServer = null
-    const releaseTunnelReservation = this.releaseTunnelReservation
+    this.registeredControlPort = null
     this.releaseTunnelReservation = () => {}
     try {
-      await stopNodeWebSocketTransport({
-        wss,
-        httpServer,
-        heartbeat: this.heartbeat,
-        heartbeatConnections: this.heartbeatConnections
-      })
+      await stopNodeWebSocketTransport({ wss, httpServer, heartbeat: this.heartbeat, heartbeatConnections: this.heartbeatConnections })
     } finally {
+      if (registeredControlPort !== null) { unregisterInternalLoopbackControlPort(registeredControlPort) }
       releaseTunnelReservation()
     }
   }

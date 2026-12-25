@@ -76,10 +76,11 @@ export function PelagoQuotaDock({
 }: {
   controller: PelagoStatusBarController
   onContextMenuCapture: React.MouseEventHandler<HTMLDivElement>
-}): React.JSX.Element {
+}): React.JSX.Element | null {
   const t = useTranslate()
   const quietMeta = usePelagoStatusBarQuietMeta()
   const sidebarDockSlot = usePelagoSidebarDockSlot()
+  const activeView = useAppStore((s) => s.activeView)
   const hasRemoteHosts = useAppStore(
     (s) =>
       hasUserManagedSshTarget(s.sshTargetLabels) || s.runtimeEnvironments.some(isListedRemoteServer)
@@ -100,6 +101,9 @@ export function PelagoQuotaDock({
     typeof document !== 'undefined' &&
     document.querySelector('[data-pelago-shell="company-desk"]') !== null
   if (isStandaloneCompactDock && hasCompanyShell) {
+    if (activeView === 'settings') {
+      return null
+    }
     return (
       <PelagoFloatingQuotaCapsule
         controller={controller}
@@ -215,17 +219,17 @@ export function PelagoFloatingQuotaCapsule({
 }: {
   controller: PelagoStatusBarController
   onContextMenuCapture: React.MouseEventHandler<HTMLDivElement>
-}): React.JSX.Element {
+}): React.JSX.Element | null {
   const t = useTranslate()
   const capsuleRef = useRef<HTMLDivElement | null>(null)
-  useKeepFloatingTerminalTriggerClear(capsuleRef, true, { observeStyle: true })
+  const activeView = useAppStore((s) => s.activeView)
+  useKeepFloatingTerminalTriggerClear(capsuleRef, activeView !== 'settings', { observeStyle: true })
   const sidebarMode = usePelagoSidebarMode()
   const narrowMode = useNarrowShellViewport()
   const zenHidesChrome = usePelagoZenHidesChrome()
   const projectsTreeOpen = usePelagoProjectsTreeOpen()
   const storeSidebarOpen = useAppStore((s) => s.sidebarOpen)
   const storeSidebarWidth = useAppStore((s) => s.sidebarWidth)
-  const activeView = useAppStore((s) => s.activeView)
   const listHidden = useAppStore(selectRailPageHidesWorkspaceList)
   const frontTabIsRoom = useAppStore((s) =>
     s.activeView === 'terminal' && s.groupsByWorktree ? selectFrontTab(s)?.contentType === 'room' : false
@@ -241,7 +245,8 @@ export function PelagoFloatingQuotaCapsule({
     .toSorted((a, b) => Number(isUsageUrgent(b)) - Number(isUsageUrgent(a)))
     .slice(0, 3)
 
-  const showDesktopSidebar = !zenHidesChrome && !narrowMode && sidebarMode !== 'hidden'
+  const showDesktopSidebar =
+    !zenHidesChrome && !narrowMode && sidebarMode !== 'hidden' && activeView !== 'settings'
   const showInlineProjectsTree =
     !zenHidesChrome &&
     !narrowMode &&
@@ -259,6 +264,10 @@ export function PelagoFloatingQuotaCapsule({
     showSettingsOffset: activeView === 'settings' && !narrowMode,
     zenHidesChrome
   })
+
+  if (activeView === 'settings') {
+    return null
+  }
 
   return (
     <div

@@ -32,6 +32,7 @@ import {
   repairWindowsMobileFirewall,
   type WindowsMobileFirewallEnvironment
 } from '../runtime/rpc/server/pairing/network/windows-mobile-firewall'
+import { assertTrustedIpcSender } from './renderer-requests/main-renderer-sender-trust'
 
 function toRuntimeAccessGrant(
   device: DeviceEntry,
@@ -71,24 +72,28 @@ export function registerMobileHandlers(
     dependencies.getDefaultRouteInterfaceNames ?? getWindowsDefaultRouteInterfaceNames
   ipc.handle(
     'mobile:listNetworkInterfaces',
-    async (): Promise<{ interfaces: NetworkInterface[] }> => ({
-      interfaces: await getPairingNetworkInterfaces(
-        rpcServer.getNetworkExposureBindHost(),
-        getDefaultRouteInterfaceNames
-      )
-    })
+    async (event): Promise<{ interfaces: NetworkInterface[] }> => {
+      assertTrustedIpcSender(event, 'main-only', 'mobile:listNetworkInterfaces')
+      return {
+        interfaces: await getPairingNetworkInterfaces(
+          rpcServer.getNetworkExposureBindHost(),
+          getDefaultRouteInterfaceNames
+        )
+      }
+    }
   )
 
   ipc.handle(
     'mobile:getPairingQR',
     async (
-      _event,
+      event,
       args?: {
         address?: string
         connectionMode?: MobilePairingConnectionMode
         rotate?: boolean
       }
     ) => {
+      assertTrustedIpcSender(event, 'main-only', 'mobile:getPairingQR')
       const offer = await requestMobilePairingOffer(
         rpcServer,
         {
@@ -127,7 +132,8 @@ export function registerMobileHandlers(
 
   ipc.handle(
     'mobile:getRuntimePairingUrl',
-    async (_event, args?: { address?: string; rotate?: boolean; reach?: RuntimePairingReach }) => {
+    async (event, args?: { address?: string; rotate?: boolean; reach?: RuntimePairingReach }) => {
+      assertTrustedIpcSender(event, 'main-only', 'mobile:getRuntimePairingUrl')
       const offer = await requestRuntimePairingOffer(
         rpcServer,
         {
@@ -156,7 +162,8 @@ export function registerMobileHandlers(
     }
   )
 
-  ipc.handle('mobile:listDevices', () => {
+  ipc.handle('mobile:listDevices', (event) => {
+    assertTrustedIpcSender(event, 'main-only', 'mobile:listDevices')
     const registry = rpcServer.getDeviceRegistry()
     if (!registry) {
       return { devices: [] }
@@ -174,7 +181,8 @@ export function registerMobileHandlers(
     }
   })
 
-  ipc.handle('mobile:listRuntimeAccessGrants', () => {
+  ipc.handle('mobile:listRuntimeAccessGrants', (event) => {
+    assertTrustedIpcSender(event, 'main-only', 'mobile:listRuntimeAccessGrants')
     const registry = rpcServer.getDeviceRegistry()
     if (!registry) {
       return { grants: [] }
@@ -189,7 +197,8 @@ export function registerMobileHandlers(
     }
   })
 
-  ipc.handle('mobile:revokeDevice', async (_event, args: { deviceId: string }) => {
+  ipc.handle('mobile:revokeDevice', async (event, args: { deviceId: string }) => {
+    assertTrustedIpcSender(event, 'main-only', 'mobile:revokeDevice')
     const registry = rpcServer.getDeviceRegistry()
     if (!registry) {
       return { revoked: false }
@@ -205,7 +214,8 @@ export function registerMobileHandlers(
     return { revoked }
   })
 
-  ipc.handle('mobile:revokeRuntimeAccess', (_event, args: { deviceId: string }) => {
+  ipc.handle('mobile:revokeRuntimeAccess', (event, args: { deviceId: string }) => {
+    assertTrustedIpcSender(event, 'main-only', 'mobile:revokeRuntimeAccess')
     const registry = rpcServer.getDeviceRegistry()
     if (!registry) {
       return { revoked: false }
@@ -221,22 +231,22 @@ export function registerMobileHandlers(
     return { revoked }
   })
 
-  ipc.handle('mobile:getWindowsFirewallStatus', (_event, args?: { address?: string }) => {
+  ipc.handle('mobile:getWindowsFirewallStatus', (event, args?: { address?: string }) => {
+    assertTrustedIpcSender(event, 'main-only', 'mobile:getWindowsFirewallStatus')
     const port = getWebSocketPort(rpcServer.getWebSocketEndpoint())
     return inspectWindowsMobileFirewall(port, args?.address, firewallEnvironment)
   })
 
   ipc.handle('mobile:repairWindowsFirewall', (event: IpcMainInvokeEvent) => {
-    if (!isWindowRenderer(event)) {
-      return { ok: false as const, reason: 'unsupported' as const }
-    }
+    assertTrustedIpcSender(event, 'main-only', 'mobile:repairWindowsFirewall')
     // Firewall repair derives privileged inputs from runtime state, never renderer payloads.
     const port = getWebSocketPort(rpcServer.getWebSocketEndpoint())
     return repairWindowsMobileFirewall(port, firewallEnvironment)
   })
 
   ipc.handle('mobile:openWindowsNetworkSettings', async (event: IpcMainInvokeEvent) => {
-    if (!isWindowRenderer(event) || firewallEnvironment.platform !== 'win32') {
+    assertTrustedIpcSender(event, 'main-only', 'mobile:openWindowsNetworkSettings')
+    if (firewallEnvironment.platform !== 'win32') {
       return false
     }
     const openSettings =
@@ -246,21 +256,15 @@ export function registerMobileHandlers(
     return true
   })
 
-  ipc.handle(
-    'mobile:getRelayStatus',
-    (): MobileRelayStatusDetail => dependencies.getRelayStatus?.() ?? { status: 'offline' }
-  )
+  ipc.handle('mobile:getRelayStatus', (event): MobileRelayStatusDetail => {
+    assertTrustedIpcSender(event, 'main-only', 'mobile:getRelayStatus')
+    return dependencies.getRelayStatus?.() ?? { status: 'offline' }
+  })
 
   if (ipc === ipcMain) {
     ipc.handle('mobile:consumePendingUnpairedDeviceAuthFailure', (event) => {
-      if (!isWindowRenderer(event)) {
-        return false
-      }
+      assertTrustedIpcSender(event, 'main-only', 'mobile:consumePendingUnpairedDeviceAuthFailure')
       return dependencies.consumePendingUnpairedDeviceAuthFailure?.(event.sender.id) ?? false
     })
   }
-}
-
-function isWindowRenderer(event: IpcMainInvokeEvent): boolean {
-  return !event.sender.isDestroyed() && event.sender.getType() === 'window'
 }

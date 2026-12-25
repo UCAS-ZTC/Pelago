@@ -199,13 +199,17 @@ export const PELAGO_PIPELINE_METHODS = [
         referencedByTrustedRule
       )
 
-      assertDesktopOnlyForPrivilegedPipeline(context.pairedDeviceId, {
-        hasShell,
-        hasWriteFile,
-        hasIm,
-        hasSchedule,
-        hasRemote
-      })
+      assertDesktopOnlyForPrivilegedPipeline(
+        context,
+        {
+          hasShell,
+          hasWriteFile,
+          hasIm,
+          hasSchedule,
+          hasRemote
+        },
+        params
+      )
       if (nextSchedule?.enabled === true && !existing?.schedule?.enabled) {
         const enabledSchedCount = allDefs.filter((d) => d.schedule?.enabled === true).length
         if (enabledSchedCount >= PELAGO_MAX_SCHEDULED_PIPELINES) {

@@ -1,5 +1,6 @@
 import { app, ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import type {
   AgentSessionAttachmentPathUploadResult,
   AgentSessionAttachmentUploadTarget
@@ -11,8 +12,10 @@ import { abortWhenRendererGone } from '../renderer-requests/renderer-lifetime-ab
 export function registerAgentSessionAttachmentUploadHandlers(
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
-  ipc.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
     'fs:uploadPathsToAgentSessionAttachments',
+    'main-only',
     async (
       event,
       args: AgentSessionAttachmentUploadTarget & { paths: string[] }

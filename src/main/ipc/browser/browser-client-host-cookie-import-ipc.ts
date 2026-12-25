@@ -1,5 +1,6 @@
 import { BrowserWindow, ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import { browserCookieImportFailure } from '../../../shared/browser/cookies/browser-cookie-import-failure-copy'
 import type { BrowserCookieImportResult } from '../../../shared/browser/workspaces/browser-workspace-types'
 import {
@@ -44,9 +45,12 @@ export function registerClientHostCookieImportHandlers(ipc: IpcHandleRegistrar =
     }
   }
 
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+
   // Client-hosted pages import this desktop's logins; the remote runtime is usually headless.
-  ipc.handle(
+  trustedIpc.handle(
     'browser:session:importFromBrowserForClientHost',
+    'main-only',
     async (
       event,
       args: ClientHostCookieImportTargetArgs & {
@@ -66,8 +70,9 @@ export function registerClientHostCookieImportHandlers(ipc: IpcHandleRegistrar =
   )
 
   // The file comes from this desktop's picker, so no remote path is ever read here.
-  ipc.handle(
+  trustedIpc.handle(
     'browser:session:importCookiesForClientHost',
+    'main-only',
     async (
       event,
       args: ClientHostCookieImportTargetArgs
@@ -83,8 +88,9 @@ export function registerClientHostCookieImportHandlers(ipc: IpcHandleRegistrar =
   )
 
   // Overlay desktop imports unavailable to the server's profile records, or to an SSH host's.
-  ipc.handle(
+  trustedIpc.handle(
     'browser:session:clientRouteImportSources',
+    'main-only',
     (event, args: { environmentId?: unknown; sshTargetId?: unknown }) => {
       if (!isTrustedBrowserRenderer(event.sender)) {
         return {}

@@ -8,8 +8,14 @@ import type {
   PelagoModelPolicy
 } from '../../../shared/ztc-bots/pelago-model-registry-schema'
 import { normalizeBotOrg } from '../../../shared/ztc-bots/pelago-org-tree'
+import type { PelagoModelLedgerRemote } from '../db-worker/pelago-model-ledger-ops'
 import { evaluateBotBudgetStatus } from './pelago-model-budget'
-import { getHostModelLedgerStore, type PelagoModelLedgerStore } from './pelago-model-ledger-store'
+import {
+  computeDepartmentTotalsFromSnapshot,
+  type ModelLedgerSpendTotals,
+  type ModelLedgerSpendTotalsSnapshot
+} from './pelago-model-ledger-schema'
+import { getHostModelLedgerRemote, type PelagoModelLedgerStore } from './pelago-model-ledger-store'
 import { readCompanyModelPolicy } from './pelago-model-registry-store'
 import {
   DEFAULT_INFLIGHT_RESERVE_USD,
@@ -20,6 +26,12 @@ import {
 } from './pelago-layered-budget-inflight'
 
 export { DEFAULT_INFLIGHT_RESERVE_USD, trackInFlightBudgetRequest }
+
+const ZERO_SPEND_TOTALS: ModelLedgerSpendTotals = {
+  dailyUsd: 0,
+  weeklyUsd: 0,
+  dailyQuotaUnits: 0
+}
 
 export type LayeredBudgetCheckResult = {
   hardLocked: boolean
@@ -107,17 +119,17 @@ function collectSubtreeMemberBotIds(
   return [...botIds]
 }
 
-/** Evaluates Bot individual + Department subtree aggregate + Company aggregate budgets in one pass. */
-export function evaluateLayeredBotBudgetStatus(input: {
+/** Evaluates Bot individual + Department subtree aggregate + Company aggregate budgets in one pass via DB worker remote. */
+export async function evaluateLayeredBotBudgetStatus(input: {
   bot?: Bot | null
   companyPolicy?: PelagoModelPolicy | null
   departments?: readonly PelagoDepartmentRecord[]
   departmentsUnavailable?: boolean
   allBots?: readonly Bot[]
   effectiveBudget?: PelagoModelBudget
-  ledger?: PelagoModelLedgerStore
+  ledger?: PelagoModelLedgerStore | PelagoModelLedgerRemote
   now?: number
-}): LayeredBudgetCheckResult {
+}): Promise<LayeredBudgetCheckResult> {
   const {
     bot = null,
     companyPolicy,
@@ -158,9 +170,9 @@ export function evaluateLayeredBotBudgetStatus(input: {
     hasAnyHardCap(companyBudget) ||
     deptChain.some((d) => hasAnyHardCap(d.modelPolicy?.budget))
 
-  let store: PelagoModelLedgerStore
+  let ledgerSource: PelagoModelLedgerStore | PelagoModelLedgerRemote
   try {
-    store = input.ledger ?? getHostModelLedgerStore()
+    ledgerSource = input.ledger ?? getHostModelLedgerRemote()
   } catch {
     return anyHard
       ? {
@@ -176,9 +188,17 @@ export function evaluateLayeredBotBudgetStatus(input: {
   let softWarn = false
 
   try {
+    const snapshot: ModelLedgerSpendTotalsSnapshot | null =
+      typeof ledgerSource.readAllSpendTotalsSnapshot === 'function'
+        ? await ledgerSource.readAllSpendTotalsSnapshot(now)
+        : null
+
     if (bot && hasAnyCap(botBudget)) {
+      const baseTotals = snapshot
+        ? (snapshot.byBot[bot.id] ?? ZERO_SPEND_TOTALS)
+        : await ledgerSource.readBotSpendTotals(bot.id, now)
       const totals = withInFlight(
-        store.readBotSpendTotals(bot.id, now),
+        baseTotals,
         inFlightQuotaFor(`bot:${bot.id}`),
         inFlightUsdFor(`bot:${bot.id}`)
       )
@@ -200,11 +220,10 @@ export function evaluateLayeredBotBudgetStatus(input: {
       const memberBotIds = collectSubtreeMemberBotIds(departments, subtreeIds, allBots, bot)
       const extraQuota = memberBotIds.reduce((sum, id) => sum + inFlightQuotaFor(`bot:${id}`), 0)
       const extraUsd = memberBotIds.reduce((sum, id) => sum + inFlightUsdFor(`bot:${id}`), 0)
-      const totals = withInFlight(
-        store.readDepartmentSpendTotals(subtreeIds, now, memberBotIds),
-        extraQuota,
-        extraUsd
-      )
+      const baseTotals = snapshot
+        ? computeDepartmentTotalsFromSnapshot(snapshot, subtreeIds, memberBotIds)
+        : await ledgerSource.readDepartmentSpendTotals(subtreeIds, now, memberBotIds)
+      const totals = withInFlight(baseTotals, extraQuota, extraUsd)
       const status = evaluateBotBudgetStatus(dept.deptId, deptBudget, totals, dept.name)
       if (status.hardLocked) {
         hardLocked = true
@@ -217,8 +236,11 @@ export function evaluateLayeredBotBudgetStatus(input: {
     }
 
     if (hasAnyCap(companyBudget)) {
+      const baseTotals = snapshot
+        ? snapshot.company
+        : await ledgerSource.readCompanySpendTotals(now)
       const totals = withInFlight(
-        store.readCompanySpendTotals(now),
+        baseTotals,
         inFlightQuotaFor('company'),
         inFlightUsdFor('company')
       )
@@ -250,7 +272,7 @@ export async function checkBotLayeredBudgetLockReason(input: {
   bot?: Bot | null
   allBots?: readonly Bot[]
   listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
-  ledger?: PelagoModelLedgerStore
+  ledger?: PelagoModelLedgerStore | PelagoModelLedgerRemote
   now?: number
 }): Promise<string | null> {
   let companyFailed = false
@@ -270,7 +292,7 @@ export async function checkBotLayeredBudgetLockReason(input: {
   if (companyFailed) {
     return 'Company model policy unreadable; failing closed.'
   }
-  const res = evaluateLayeredBotBudgetStatus({
+  const res = await evaluateLayeredBotBudgetStatus({
     bot: input.bot ?? null,
     companyPolicy,
     departments,

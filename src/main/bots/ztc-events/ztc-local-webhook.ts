@@ -1,77 +1,58 @@
-// Optional loopback-only (127.0.0.1) authenticated local webhook ingress for ZTC Event Engine.
+// Optional loopback-only (127.0.0.1) authenticated local webhook ingress for ZTC Event Engine (R2-06 / R2-25).
 import { randomBytes, timingSafeEqual } from 'node:crypto'
-import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createServer, type IncomingMessage, type Server } from 'node:http'
-import { dirname, join } from 'node:path'
 import type { ZtcLocalWebhookStatus } from '../../../shared/ztc-events/ztc-event-types'
+import { hasForbiddenJsonKey } from '../../../shared/ztc-events/ztc-json-path-evaluator'
+import {
+  registerInternalLoopbackControlPort,
+  unregisterInternalLoopbackControlPort
+} from '../../pelago-direct/internal-loopback-ports'
+import {
+  readExistingLocalWebhookConfig,
+  readOrCreateLocalWebhookConfig,
+  saveLocalWebhookConfig,
+  trackActiveWebhookToken,
+  untrackActiveWebhookToken,
+  type LocalWebhookConfig
+} from './ztc-local-webhook-storage'
 
-const CONFIG_FILE = 'ztc-local-webhook.json'
+export { collectZtcLocalWebhookSecrets } from './ztc-local-webhook-storage'
+
+const SAFE_HOST_HEADER_RE = /^(?:\[[0-9a-fA-F:]+\]|[a-zA-Z0-9.-]+)(?::\d{1,5})?$/
 const MAX_BODY_BYTES = 128 * 1024
 const LOOPBACK_HOST = '127.0.0.1'
-const DEFAULT_PORT = 47831
 const TOPIC_PATH_RE = /^\/events\/([a-z0-9][a-z0-9._:-]{0,119})$/i
-
-type LocalWebhookConfig = {
-  enabled: boolean
-  port: number
-  token: string
-}
+const RESERVED_WEBHOOK_TOPICS = [
+  'automation.', 'delegation.', 'pipeline.', 'worker.', 'bot.',
+  'card.', 'proposal.', 'audit.', 'im.', 'a2a.'
+] as const
 
 class WebhookHttpError extends Error {
-  constructor(
-    readonly status: number,
-    message: string
-  ) {
-    super(message)
+  constructor(readonly status: number, message: string) { super(message) }
+}
+
+function assertValidWebhookHostHeader(req: IncomingMessage, listeningPort: number | null): void {
+  const rawHost = req.headers.host
+  if (typeof rawHost !== 'string') {
+    throw new WebhookHttpError(421, 'Misdirected Request: missing Host header')
   }
-}
-
-function configPath(userDataPath: string): string {
-  return join(userDataPath, CONFIG_FILE)
-}
-
-async function readExistingConfig(userDataPath: string): Promise<LocalWebhookConfig | null> {
-  const path = configPath(userDataPath)
+  const trimmed = rawHost.trim()
+  if (!trimmed || trimmed.length > 255 || !SAFE_HOST_HEADER_RE.test(trimmed)) {
+    throw new WebhookHttpError(421, 'Misdirected Request: invalid Host header')
+  }
+  let parsed: URL
   try {
-    const parsed: unknown = JSON.parse(await readFile(path, 'utf8'))
-    if (parsed && typeof parsed === 'object') {
-      const obj = parsed as Partial<LocalWebhookConfig>
-      if (typeof obj.token === 'string' && obj.token.length >= 16) {
-        return {
-          enabled: obj.enabled === true,
-          port:
-            typeof obj.port === 'number' && Number.isInteger(obj.port) && obj.port >= 0
-              ? obj.port
-              : DEFAULT_PORT,
-          token: obj.token
-        }
-      }
-    }
+    parsed = new URL(`http://${trimmed}`)
   } catch {
-    // Missing or unreadable config.
+    throw new WebhookHttpError(421, 'Misdirected Request: invalid Host header')
   }
-  return null
-}
-
-async function readOrCreateConfig(userDataPath: string): Promise<LocalWebhookConfig> {
-  const existing = await readExistingConfig(userDataPath)
-  if (existing) {
-    return existing
+  const bare = parsed.hostname.replace(/^\[(.*)\]$/, '$1').toLowerCase()
+  const reqPort = parsed.port ? Number.parseInt(parsed.port, 10) : 80
+  const isLoopback = bare === '127.0.0.1' || bare === 'localhost' || bare === '::1'
+  const portMatches = listeningPort === null || reqPort === listeningPort
+  if (!isLoopback || !portMatches) {
+    throw new WebhookHttpError(421, 'Misdirected Request: Host header not allowed for local webhook')
   }
-  const fresh: LocalWebhookConfig = {
-    enabled: false,
-    port: DEFAULT_PORT,
-    token: randomBytes(24).toString('hex')
-  }
-  await saveConfig(userDataPath, fresh)
-  return fresh
-}
-
-async function saveConfig(userDataPath: string, config: LocalWebhookConfig): Promise<void> {
-  const path = configPath(userDataPath)
-  await mkdir(dirname(path), { recursive: true })
-  await writeFile(path, `${JSON.stringify(config, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 })
-  await chmod(path, 0o600).catch(() => {})
 }
 
 function constantTimeTokenMatch(provided: string, expected: string): boolean {
@@ -105,6 +86,9 @@ async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknow
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new WebhookHttpError(400, 'Body must be a JSON object')
   }
+  if (hasForbiddenJsonKey(parsed)) {
+    throw new WebhookHttpError(400, 'Request body contains forbidden JSON key')
+  }
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: verified non-null plain object.
   return parsed as Record<string, unknown>
 }
@@ -131,19 +115,23 @@ export class ZtcLocalWebhookServer {
     if (this.server) {
       return
     }
-    const existing = await readExistingConfig(this.deps.userDataPath())
+    const dir = this.deps.userDataPath()
+    const existing = await readExistingLocalWebhookConfig(dir)
     if (!existing) {
       return
     }
     this.config = existing
+    trackActiveWebhookToken(this, existing.token, dir)
     if (existing.enabled) {
       await this.start(existing)
     }
   }
 
   async status(revealToken = false): Promise<ZtcLocalWebhookStatus> {
-    this.config ??= await readOrCreateConfig(this.deps.userDataPath())
+    const dir = this.deps.userDataPath()
+    this.config ??= await readOrCreateLocalWebhookConfig(dir)
     const token = this.config.token
+    trackActiveWebhookToken(this, token, dir)
     return {
       enabled: this.config.enabled,
       listening: this.server !== null && this.listeningPort !== null,
@@ -163,7 +151,8 @@ export class ZtcLocalWebhookServer {
     port?: number
     rotateToken?: boolean
   }): Promise<ZtcLocalWebhookStatus> {
-    const current = this.config ?? (await readOrCreateConfig(this.deps.userDataPath()))
+    const dir = this.deps.userDataPath()
+    const current = this.config ?? (await readOrCreateLocalWebhookConfig(dir))
     const wasRunning = this.server !== null
     const next: LocalWebhookConfig = {
       enabled: opts.enabled,
@@ -181,8 +170,9 @@ export class ZtcLocalWebhookServer {
         throw error
       }
     }
-    await saveConfig(this.deps.userDataPath(), next)
+    await saveLocalWebhookConfig(dir, next)
     this.config = next
+    trackActiveWebhookToken(this, next.token, dir)
     return this.status(true)
   }
 
@@ -200,20 +190,24 @@ export class ZtcLocalWebhookServer {
             }
             const code = error instanceof WebhookHttpError ? error.status : 400
             res.writeHead(code, { 'Content-Type': 'application/json' })
-            res.end(
-              JSON.stringify({
-                ok: false,
-                error: error instanceof Error ? error.message : String(error)
-              })
-            )
+            res.end(JSON.stringify({ ok: false, error: error instanceof Error ? error.message : String(error) }))
           })
       })
+      server.headersTimeout = 10_000
+      server.requestTimeout = 15_000
+      server.keepAliveTimeout = 5_000
+      server.maxConnections = 32
       server.once('error', reject)
       server.listen(config.port, LOOPBACK_HOST, () => {
         server.off('error', reject)
         const addr = server.address()
         this.server = server
         this.listeningPort = typeof addr === 'object' && addr ? addr.port : config.port
+        const boundPort = this.listeningPort
+        if (boundPort > 0) {
+          registerInternalLoopbackControlPort(boundPort)
+          server.once('close', () => unregisterInternalLoopbackControlPort(boundPort))
+        }
         resolve()
       })
     })
@@ -223,6 +217,7 @@ export class ZtcLocalWebhookServer {
     req: IncomingMessage,
     token: string
   ): Promise<Record<string, unknown>> {
+    assertValidWebhookHostHeader(req, this.listeningPort)
     if (req.method !== 'POST') {
       throw new WebhookHttpError(405, 'Only POST is supported')
     }
@@ -238,18 +233,6 @@ export class ZtcLocalWebhookServer {
     }
     const topic = match[1]
     const lowerTopic = topic.toLowerCase()
-    const RESERVED_WEBHOOK_TOPICS = [
-      'automation.',
-      'delegation.',
-      'pipeline.',
-      'worker.',
-      'bot.',
-      'card.',
-      'proposal.',
-      'audit.',
-      'im.',
-      'a2a.'
-    ]
     const isInvalidLocalNamespace =
       lowerTopic.startsWith('local.') &&
       !(
@@ -286,8 +269,12 @@ export class ZtcLocalWebhookServer {
 
   stop(): Promise<void> {
     const running = this.server
+    const prevPort = this.listeningPort
     this.server = null
     this.listeningPort = null
+    if (prevPort !== null && prevPort > 0) {
+      unregisterInternalLoopbackControlPort(prevPort)
+    }
     if (!running) {
       return Promise.resolve()
     }
@@ -296,6 +283,7 @@ export class ZtcLocalWebhookServer {
   }
 
   dispose(): Promise<void> {
+    untrackActiveWebhookToken(this, this.deps.userDataPath())
     return this.stop()
   }
 }

@@ -13,6 +13,7 @@ import {
   LastGoodHandEditedError,
   LastGoodUnreadableError
 } from '../../../model-fabric/lastgood-json-file'
+import { assertHostDesktopOwner } from './bots-caller-gates'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
 
 const OWNER_REFUSAL =
@@ -23,14 +24,7 @@ const URL_CRED_OR_QUERY_RE =
   /\b(https?|wss?):\/\/(?:[^/\s@]+@)?([^/\s?#]+(?:\/[^\s?#]*)?)(\?[^\s#]*)?/gi
 
 function requireA2aOwner(context: RpcContext): void {
-  const isOwnerDesktop =
-    context.caller?.kind === 'desktop' &&
-    !context.plugin &&
-    context.pairedDeviceId === undefined &&
-    (!context.callerScope || context.callerScope.kind === 'owner')
-  if (!isOwnerDesktop) {
-    throw new InvalidArgumentError(OWNER_REFUSAL)
-  }
+  assertHostDesktopOwner(context, OWNER_REFUSAL)
 }
 
 function mapA2aError(error: unknown): never {

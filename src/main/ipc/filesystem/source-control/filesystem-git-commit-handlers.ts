@@ -4,6 +4,7 @@ import { applyCommit, recoverSequencer } from '../../../git/worktrees/checkout/c
 import { createBranch } from '../../../git/worktrees/checkout/create-branch'
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 import { commitChanges, completeMerge } from '../../../git/source-control/mutations/commit-changes'
 import { resolveRegisteredWorktreePath } from '../../worktrees/removal/registered-worktree-roots-cache'
 import { getLocalGitOptionsForRegisteredWorktree } from '../../worktrees/local-worktree-runtime-options'
@@ -15,9 +16,11 @@ export function registerFilesystemGitCommitHandlers(
   context: FilesystemHandlerContext,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
   const { store } = context
-  ipc.handle(
+  trustedIpc.handle(
     'git:createBranch',
+    'main-only',
     async (
       _event,
       args: { worktreePath: string; name: string; startPoint: string; connectionId?: string }
@@ -32,8 +35,9 @@ export function registerFilesystemGitCommitHandlers(
   )
   for (const action of ['abort', 'continue'] as const) {
     const method = action === 'abort' ? 'sequencerAbort' : 'sequencerContinue'
-    ipc.handle(
+    trustedIpc.handle(
       `git:${method}`,
+      'main-only',
       async (
         _event,
         args: {
@@ -63,8 +67,9 @@ export function registerFilesystemGitCommitHandlers(
     ['cherryPick', 'cherry-pick'],
     ['revert', 'revert']
   ] as const) {
-    ipc.handle(
+    trustedIpc.handle(
       `git:${method}`,
+      'main-only',
       async (_event, args: { worktreePath: string; commitId: string; connectionId?: string }) => {
         requireReachableGitRoute(getConnectionExecutionHostId(args.connectionId))
         const worktreePath = await resolveRegisteredWorktreePath(args.worktreePath, store)
@@ -80,8 +85,9 @@ export function registerFilesystemGitCommitHandlers(
       }
     )
   }
-  ipc.handle(
+  trustedIpc.handle(
     'git:commit',
+    'main-only',
     async (
       _event,
       args: { worktreePath: string; message: string; connectionId?: string }
@@ -103,8 +109,9 @@ export function registerFilesystemGitCommitHandlers(
       })
     }
   )
-  ipc.handle(
+  trustedIpc.handle(
     'git:completeMerge',
+    'main-only',
     async (
       _event,
       args: { worktreePath: string; connectionId?: string }

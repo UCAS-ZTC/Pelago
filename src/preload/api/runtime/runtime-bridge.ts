@@ -22,10 +22,15 @@ export const runtimeApi = {
     ipcRenderer.invoke('runtime:syncWindowGraph', graph),
   getStatus: (): Promise<RuntimeStatus> => ipcRenderer.invoke('runtime:getStatus'),
   call: (args: {
+    callId?: string
     method: string
     params?: unknown
+    timeoutMs?: number
     orchestration?: { contractVersion: number; requestId: string }
   }): Promise<RuntimeRpcResponse<unknown>> => ipcRenderer.invoke('runtime:call', args),
+  cancelCall: (callId: string): void => {
+    ipcRenderer.send('runtime:call:cancel', { callId })
+  },
   subscribe: async (
     args: { method: string; params?: unknown },
     callback: (response: RuntimeRpcResponse<unknown>) => void

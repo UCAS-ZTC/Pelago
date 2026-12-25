@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
 import {
   listAssignableUsers,
@@ -11,8 +12,10 @@ function normalizeSiteId(value: unknown): string | undefined {
 }
 
 export function registerJiraUserSearchHandlers(ipc: IpcHandleRegistrar = ipcMain): void {
-  ipc.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
     'jira:listAssignableUsers',
+    'main-only',
     async (_event, args: { key: string; query?: string; siteId?: string }) => {
       if (typeof args?.key !== 'string' || !args.key.trim()) {
         return []
@@ -25,8 +28,9 @@ export function registerJiraUserSearchHandlers(ipc: IpcHandleRegistrar = ipcMain
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'jira:listAssignableUsersForProject',
+    'main-only',
     async (_event, args: { projectIdOrKey: string; query?: string; siteId?: string }) => {
       if (typeof args?.projectIdOrKey !== 'string' || !args.projectIdOrKey.trim()) {
         return []
@@ -39,7 +43,7 @@ export function registerJiraUserSearchHandlers(ipc: IpcHandleRegistrar = ipcMain
     }
   )
 
-  ipc.handle('jira:searchUsers', async (_event, args?: { query?: string; siteId?: string }) => {
+  trustedIpc.handle('jira:searchUsers', 'main-only', async (_event, args?: { query?: string; siteId?: string }) => {
     return searchUsers(
       typeof args?.query === 'string' ? args.query : undefined,
       normalizeSiteId(args?.siteId)

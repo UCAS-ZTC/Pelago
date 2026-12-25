@@ -4,6 +4,7 @@ import {
 } from '../../plugins/catalog/plugin-update-approval'
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { PLUGIN_COMMIT_PATTERN } from '../../../shared/plugins/installation/plugin-install-lockfile'
@@ -83,8 +84,9 @@ export function registerPluginMarketplaceHandlers(
   approveConsent: PluginApproveConsent,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
   // Why cached only: this runs on every file open, which must never wait on a catalog fetch.
-  ipc.handle('plugins:suggestForFileType', async (_event, fileType: unknown, purpose: unknown) => {
+  trustedIpc.handle('plugins:suggestForFileType', 'main-only', async (_event, fileType: unknown, purpose: unknown) => {
     const parsed = pluginFileTypeSchema.safeParse(fileType)
     if (!parsed.success) {
       return null
@@ -128,20 +130,20 @@ export function registerPluginMarketplaceHandlers(
     ])
     clearTimeout(timer)
   }
-  ipc.handle('plugins:listMarketplaces', async (_event, args: unknown) => {
+  trustedIpc.handle('plugins:listMarketplaces', 'main-only', async (_event, args: unknown) => {
     await ensureOfficialSeed(listMarketplaceSchema.parse(args).waitForRefresh === true)
     return services.marketplace.listSources()
   })
-  ipc.handle('plugins:addMarketplace', async (_event, args: unknown) => {
+  trustedIpc.handle('plugins:addMarketplace', 'main-only', async (_event, args: unknown) => {
     const source = pluginMarketplaceGitSourceSchema.parse(args)
     return services.marketplace.addSource(source)
   })
-  ipc.handle('plugins:removeMarketplace', async (_event, args: unknown) => {
+  trustedIpc.handle('plugins:removeMarketplace', 'main-only', async (_event, args: unknown) => {
     const { sourceId } = removeMarketplaceSchema.parse(args)
     await services.marketplace.removeSource(sourceId)
     return services.marketplace.listSources()
   })
-  ipc.handle('plugins:refreshMarketplaces', async (_event, args: unknown) => {
+  trustedIpc.handle('plugins:refreshMarketplaces', 'main-only', async (_event, args: unknown) => {
     if (!isPelagoCloudCompatEnabled(getSettings())) {
       return services.marketplace.listSources()
     }
@@ -150,15 +152,15 @@ export function registerPluginMarketplaceHandlers(
       ? [await services.marketplace.refreshSource(sourceId)]
       : services.marketplace.refreshAll()
   })
-  ipc.handle('plugins:listMarketplacePlugins', async (_event, args: unknown) => {
+  trustedIpc.handle('plugins:listMarketplacePlugins', 'main-only', async (_event, args: unknown) => {
     await ensureOfficialSeed(listMarketplaceSchema.parse(args).waitForRefresh === true)
     return services.marketplace.listPlugins()
   })
-  ipc.handle('plugins:previewMarketplacePlugin', async (_event, args: unknown) => {
+  trustedIpc.handle('plugins:previewMarketplacePlugin', 'main-only', async (_event, args: unknown) => {
     const parsed = marketplacePluginSchema.parse(args)
     return services.installer.preview(parsed.marketplaceSourceId, parsed.pluginKey)
   })
-  ipc.handle('plugins:installMarketplacePlugin', async (_event, args: unknown) => {
+  trustedIpc.handle('plugins:installMarketplacePlugin', 'main-only', async (_event, args: unknown) => {
     const { enableIfData, expectedFingerprint, fromInstallLink, ...identity } =
       installMarketplacePluginSchema.parse(args)
     return installCatalogReleaseWithApproval({
@@ -172,7 +174,7 @@ export function registerPluginMarketplaceHandlers(
       ...(enableIfData ? { enableIfData: { expectedFingerprint } } : {})
     })
   })
-  ipc.handle('plugins:previewMarketplaceUpdate', async (_event, args: unknown) => {
+  trustedIpc.handle('plugins:previewMarketplaceUpdate', 'main-only', async (_event, args: unknown) => {
     const { pluginKey } = installedPluginSchema.parse(args)
     // Why refresh: the review is the user checking for updates, so a stale cached catalog would
     // offer the installed version back ("2.3.1 → 2.3.1, already installed").
@@ -186,26 +188,29 @@ export function registerPluginMarketplaceHandlers(
     }
     return { ...preview, accessGrowth: await readPreviewAccessGrowth(installed, preview) }
   })
-  ipc.handle(
+  trustedIpc.handle(
     'plugins:getAutoUpdateState',
+    'main-only',
     (): PluginAutoUpdateState =>
       services.autoUpdater?.getState() ?? { updated: {}, needsReview: {} }
   )
-  ipc.handle(
+  trustedIpc.handle(
     'plugins:takeUpdateReviewNotices',
+    'main-only',
     (): Promise<PluginUpdateReviewNotice[]> => services.reviewNotices?.take() ?? Promise.resolve([])
   )
   // Why never rejects: counts are decoration; a failure just hides them.
-  ipc.handle(
+  trustedIpc.handle(
     'plugins:getInstallCounts',
+    'main-only',
     (): Promise<Record<string, number>> =>
       services.installStats?.getInstallCounts().catch(() => ({})) ?? Promise.resolve({})
   )
-  ipc.handle('plugins:getRollbackVersion', (_event, args: unknown) => {
+  trustedIpc.handle('plugins:getRollbackVersion', 'main-only', (_event, args: unknown) => {
     const { pluginKey } = installedPluginSchema.parse(args)
     return services.installer.rollbackVersion(pluginKey)
   })
-  ipc.handle('plugins:rollbackMarketplacePlugin', async (_event, args: unknown) => {
+  trustedIpc.handle('plugins:rollbackMarketplacePlugin', 'main-only', async (_event, args: unknown) => {
     const { pluginKey } = installedPluginSchema.parse(args)
     await pluginService.deactivatePlugin(pluginKey)
     const result = await services.installer.rollback(pluginKey)

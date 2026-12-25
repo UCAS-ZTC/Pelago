@@ -10,6 +10,7 @@ import { KeybindingService } from '../keybindings/keybinding-service'
 import { registerKeybindingHandlers } from './keybindings'
 import type { IpcHandleListener } from './lazy-ipc-handle-group'
 import type { IpcMainInvokeEvent } from 'electron'
+import type * as SenderTrust from './renderer-requests/main-renderer-sender-trust'
 
 const electron = vi.hoisted(() => {
   const windows: {
@@ -33,6 +34,21 @@ vi.mock('electron', () => ({
       }))
   }
 }))
+vi.mock('./renderer-requests/main-renderer-sender-trust', async (actual) => {
+  const real = await actual<typeof SenderTrust>()
+  return {
+    ...real,
+    createTrustedIpcRegistrar: (ipc: Parameters<typeof real.createTrustedIpcRegistrar>[0]) => ({
+      handle: (
+        channel: string,
+        _tier: unknown,
+        listener: (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown
+      ) => {
+        ipc.handle(channel, (event, ...args) => listener(event, ...args))
+      }
+    })
+  }
+})
 vi.mock('../browser/guest-lifecycle/input/shortcuts/browser-guest-grab-shortcuts', () => ({
   refreshGrabShortcutPolicies: vi.fn()
 }))

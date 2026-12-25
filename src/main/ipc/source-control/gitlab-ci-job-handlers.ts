@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import { toGitLabJobLogExcerptResult } from '../../../shared/source-control/checks/gitlab/gitlab-job-log-excerpt'
 import type { Store } from '../../persistence/loading-store/store'
 import { getJobTrace, retryJob } from '../../gitlab/pipelines/pipeline-job-mutations'
@@ -13,8 +14,10 @@ import {
 } from './gitlab-repo-access'
 
 export function registerGitLabCiJobHandlers(store: Store, ipc: IpcHandleRegistrar = ipcMain): void {
-  ipc.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
     'gitlab:jobTrace',
+    'main-only',
     async (
       _event,
       args: GitLabRepoSelectorArgs & {
@@ -36,8 +39,9 @@ export function registerGitLabCiJobHandlers(store: Store, ipc: IpcHandleRegistra
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'gitlab:retryJob',
+    'main-only',
     async (
       _event,
       args: GitLabRepoSelectorArgs & { jobId: number; projectRef?: ProjectRef | null }

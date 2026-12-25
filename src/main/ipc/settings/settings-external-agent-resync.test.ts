@@ -1,3 +1,4 @@
+import { pathToFileURL } from 'node:url'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import type { Store } from '../../persistence/loading-store/store'
@@ -50,6 +51,19 @@ vi.mock('./lazy-settings-import-and-app-icon-ipc', () => ({
 }))
 vi.mock('./settings-set-handler', () => ({
   handleSettingsSet: mocks.handleSettingsSet
+}))
+vi.mock('../ui', () => ({
+  isTrustedUIRenderer: (sender: { id: number }) => sender.id === 1
+}))
+vi.mock('../../window/desktop-bundle-paths', () => ({
+  desktopRendererHtmlPath: (page: string) =>
+    process.platform === 'win32' ? `C:\\app\\out\\renderer\\${page}` : `/app/out/renderer/${page}`
+}))
+vi.mock('../../window/workspace-space-window', () => ({
+  isWorkspaceSpaceWindowRenderer: () => false
+}))
+vi.mock('../../window/dashboard-popout-window', () => ({
+  isDashboardPopoutRenderer: () => false
 }))
 
 import { applySettingsUpdateSideEffects } from './settings-update-side-effects'
@@ -113,7 +127,24 @@ describe('live settings re-sync for pelagoEnabledExternalAgents and disabledTuiA
 
     registerSettingsHandlers(store)
     const setHandler = mocks.ipcHandlers.get('settings:set')!
-    await setHandler({ sender: { id: 1 } }, { pelagoEnabledExternalAgents: ['codex'] })
+    vi.stubEnv('ELECTRON_RENDERER_URL', '')
+    const url = pathToFileURL(
+      process.platform === 'win32'
+        ? 'C:\\app\\out\\renderer\\index.html'
+        : '/app/out/renderer/index.html'
+    ).href
+    const mainFrame = { url }
+    const trustedEvent = {
+      sender: {
+        id: 1,
+        isDestroyed: () => false,
+        getType: () => 'window',
+        getURL: () => url,
+        mainFrame
+      },
+      senderFrame: mainFrame
+    }
+    await setHandler(trustedEvent, { pelagoEnabledExternalAgents: ['codex'] })
 
     expect(mocks.sessionSearchServiceInit).toHaveBeenCalledTimes(1)
     expect(mocks.updateSessionSearchInService).toHaveBeenCalledWith(

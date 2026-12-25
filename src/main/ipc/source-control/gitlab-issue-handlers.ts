@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import type { GitLabIssueUpdate, GitLabWorkItem } from '../../../shared/gitlab/gitlab-types'
 import type { TaskSourceContext } from '../../../shared/work-items/task-source-context'
 import type { Store } from '../../persistence/loading-store/store'
@@ -28,7 +29,11 @@ import {
 } from './gitlab-repo-access'
 
 export function registerGitLabIssueHandlers(store: Store, ipc: IpcHandleRegistrar = ipcMain): void {
-  ipc.handle('gitlab:issue', async (_event, args: GitLabRepoSelectorArgs & { number: number }) => {
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
+    'gitlab:issue',
+    'main-only',
+    async (_event, args: GitLabRepoSelectorArgs & { number: number }) => {
     const repo = assertRegisteredRepo(args, store)
     return getIssue(
       repo.path,
@@ -38,8 +43,9 @@ export function registerGitLabIssueHandlers(store: Store, ipc: IpcHandleRegistra
     )
   })
 
-  ipc.handle(
+  trustedIpc.handle(
     'gitlab:listIssues',
+    'main-only',
     async (
       _event,
       args: {
@@ -88,8 +94,9 @@ export function registerGitLabIssueHandlers(store: Store, ipc: IpcHandleRegistra
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'gitlab:createIssue',
+    'main-only',
     async (_event, args: GitLabRepoSelectorArgs & { title: string; body: string }) => {
       const repo = assertRegisteredRepo(args, store)
       return createIssue(
@@ -103,8 +110,9 @@ export function registerGitLabIssueHandlers(store: Store, ipc: IpcHandleRegistra
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'gitlab:updateIssue',
+    'main-only',
     async (
       _event,
       args: GitLabRepoSelectorArgs & { number: number; updates: GitLabIssueUpdate }
@@ -122,8 +130,9 @@ export function registerGitLabIssueHandlers(store: Store, ipc: IpcHandleRegistra
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'gitlab:addIssueComment',
+    'main-only',
     async (_event, args: GitLabRepoSelectorArgs & { number: number; body: string }) => {
       const repo = assertRegisteredRepo(args, store)
       return addIssueComment(
@@ -138,7 +147,10 @@ export function registerGitLabIssueHandlers(store: Store, ipc: IpcHandleRegistra
     }
   )
 
-  ipc.handle('gitlab:listLabels', async (_event, args: GitLabRepoSelectorArgs) => {
+  trustedIpc.handle(
+    'gitlab:listLabels',
+    'main-only',
+    async (_event, args: GitLabRepoSelectorArgs) => {
     const repo = assertRegisteredRepo(args, store)
     return listLabels(
       repo.path,
@@ -148,7 +160,10 @@ export function registerGitLabIssueHandlers(store: Store, ipc: IpcHandleRegistra
     )
   })
 
-  ipc.handle('gitlab:listAssignableUsers', async (_event, args: GitLabRepoSelectorArgs) => {
+  trustedIpc.handle(
+    'gitlab:listAssignableUsers',
+    'main-only',
+    async (_event, args: GitLabRepoSelectorArgs) => {
     const repo = assertRegisteredRepo(args, store)
     return listAssignableUsers(
       repo.path,

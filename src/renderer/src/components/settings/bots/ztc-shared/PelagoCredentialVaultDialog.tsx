@@ -68,11 +68,12 @@ export function PelagoCredentialVaultDialog({
   return (
     <Dialog open={open} onOpenChange={(next) => !next && void requestClose()}>
       <DialogContent
-        size="form"
-        scrollable
+        surface="panel"
+        showCloseButton
         busy={saving}
         onEscapeKeyDown={guardCloseEvent}
         onPointerDownOutside={guardCloseEvent}
+        className="flex max-h-[calc(100dvh-2rem)] max-w-xl flex-col overflow-hidden"
       >
         {open ? (
           <PelagoCredentialVaultForm

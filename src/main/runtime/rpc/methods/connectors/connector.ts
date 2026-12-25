@@ -13,6 +13,8 @@ import {
 import type { ExternalConversationSeam } from '../../../../external-conversations/external-conversation-seam'
 import type { OrcaRuntimeService } from '../../../orca-runtime'
 import { defineMethod } from '../../core'
+import { assertNonBrowserNonPluginCaller } from '../bots-caller-gates'
+import { assertConnectorReplyCaller } from '../connector-session-auth'
 import { readBotTurnOrigin } from '../orchestration/messaging/bot-turn-origin'
 import { wakeReplyPlace } from '../../../../bots/bot-wake-reply-place'
 import { botTurnFor } from '../../../../bots/bot-turn-for'
@@ -46,6 +48,7 @@ export const CONNECTOR_METHODS = [
     permission: 'workspace',
     params: ConnectorReply,
     handler: async (params, context) => {
+      assertConnectorReplyCaller(params, context)
       const { replyId, text, review } = params
       const paneKey = 'paneKey' in params ? params.paneKey : chatPaneKey(params.sessionId)
       const target = requireSeam(context.runtime).replyTarget(paneKey)
@@ -130,6 +133,7 @@ export const CONNECTOR_METHODS = [
     permission: 'workspace',
     params: ConnectorWakeReplyPlace,
     handler: async ({ sessionId }, context) => {
+      assertNonBrowserNonPluginCaller(context, 'not_a_bot_session')
       const { runtime } = context
       const bot = runtime.bots.enabled() ? botOfSession(runtime.bots, sessionId) : null
       // Only the chat itself names where its own turn started.

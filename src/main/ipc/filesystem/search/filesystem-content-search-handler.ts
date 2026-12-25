@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 import type { SearchOptions, SearchResult } from '../../../../shared/file-search/code-search-types'
 import {
   throwIfSignalAborted,
@@ -20,12 +21,14 @@ export function registerFilesystemContentSearchHandler(
 ): void {
   const { store, activeTextSearches } = context
   const searches = createSenderScopedRequestCancellations()
-  ipc.handle('fs:cancelSearch', (event, args: { requestToken: string }) => {
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle('fs:cancelSearch', 'main-only', (event, args: { requestToken: string }) => {
     searches.cancel(event, args.requestToken)
   })
 
-  ipc.handle(
+  trustedIpc.handle(
     'fs:search',
+    'main-only',
     async (
       event,
       args: SearchOptions & { connectionId?: string; requestToken?: string }

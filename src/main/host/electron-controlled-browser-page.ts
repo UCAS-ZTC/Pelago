@@ -1,6 +1,6 @@
 // Offscreen BrowserWindow lifecycle, isolated-script runner & page-load waiter for Controlled Browser (R2-2).
 import { BrowserWindow } from 'electron'
-import { PELAGO_BOT_BROWSER_PARTITION } from '../../shared/ztc-bots/pelago-controlled-browser-contract'
+import { resolveControlledBrowserPartition } from '../../shared/ztc-bots/pelago-controlled-browser-contract'
 import { assertControlledBrowserUrlSyntactic } from '../pelago-direct/pelago-direct-browser-guard'
 import type {
   ControlledBrowserActionRequest,
@@ -10,12 +10,15 @@ import type {
 import { CONTROLLED_BROWSER_ISOLATED_WORLD_ID } from './electron-controlled-browser-scripts'
 import {
   getControlledBrowserSession,
+  installControlledBrowserProxyLoginHandler,
   registerControlledBrowserWebContentsGuard,
   unregisterControlledBrowserWebContentsGuard
 } from './electron-controlled-browser-session'
 
 export type BotBrowserPageState = {
   sessionId: string
+  profileId?: string
+  partition: string
   win: BrowserWindow
   wcId: number
   lastUsedAt: number
@@ -65,15 +68,7 @@ export function racePageOperationWithSignals<T>(
     timer.unref?.()
     const onAbort = () => done(() => reject(new Error('Controlled browser action aborted.')))
     const onDispose = () =>
-      done(() =>
-        reject(
-          new Error(
-            typeof page.disposeController.signal.reason === 'string'
-              ? page.disposeController.signal.reason
-              : 'Controlled browser page was closed or crashed.'
-          )
-        )
-      )
+      done(() => reject(new Error(typeof page.disposeController.signal.reason === 'string' ? page.disposeController.signal.reason : 'Controlled browser page was closed or crashed.')))
     signal?.addEventListener('abort', onAbort, { once: true })
     page.disposeController.signal.addEventListener('abort', onDispose, { once: true })
     opPromise.then(
@@ -87,7 +82,8 @@ export function createOffscreenBotBrowserPage(
   request: ControlledBrowserActionRequest,
   onDisposed: (sessionId: string, state: BotBrowserPageState) => void
 ): BotBrowserPageState {
-  getControlledBrowserSession()
+  const partition = resolveControlledBrowserPartition(request.profileId)
+  getControlledBrowserSession(request.profileId)
   const win = new BrowserWindow({
     show: false, width: 1280, height: 800, paintWhenInitiallyHidden: false,
     webPreferences: {
@@ -95,7 +91,7 @@ export function createOffscreenBotBrowserPage(
       nodeIntegrationInSubFrames: false, nodeIntegrationInWorker: false, webviewTag: false,
       navigateOnDragDrop: false, disableDialogs: true, enableBlinkFeatures: '',
       webSecurity: true, allowRunningInsecureContent: false, plugins: false, webgl: false,
-      partition: PELAGO_BOT_BROWSER_PARTITION
+      partition
     }
   })
   const wc = win.webContents
@@ -104,7 +100,7 @@ export function createOffscreenBotBrowserPage(
   wc.setAudioMuted(true)
   wc.setWebRTCIPHandlingPolicy('disable_non_proxied_udp')
   wc.on('will-prevent-unload', (e) => e.preventDefault())
-  wc.on('login', (e, _req, _auth, cb) => { e.preventDefault(); cb() })
+  installControlledBrowserProxyLoginHandler(wc)
   wc.on('select-client-certificate', (e, _url, _list, cb) => { e.preventDefault(); (cb as () => void)() })
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: Electron WebContents internal dialog event matches browser-javascript-dialogs.ts.
   const wcEvents = wc as unknown as NodeJS.EventEmitter
@@ -114,7 +110,8 @@ export function createOffscreenBotBrowserPage(
   let activePolicy = request.domainPolicy
   let activeSecrets = request.vaultSecrets
   const state: BotBrowserPageState = {
-    sessionId: request.sessionId, win, wcId, lastUsedAt: Date.now(), inFlight: 0, disposed: false,
+    sessionId: request.sessionId, ...(request.profileId ? { profileId: request.profileId } : {}), partition,
+    win, wcId, lastUsedAt: Date.now(), inFlight: 0, disposed: false,
     currentUrl: '', pageTitle: '', challengeDetected: false, elementsByRef: new Map(),
     blockedMainError: null, acceptingPopup: false, pendingPopupUrl: null, blockedPopupNotice: null, blockedAssetHosts: new Set(),
     abortActiveLoad: null, opChain: Promise.resolve(),
@@ -125,12 +122,7 @@ export function createOffscreenBotBrowserPage(
   const checkNavUrl = (url: string): string | null => {
     if (url === 'about:blank') { return null }
     try {
-      assertControlledBrowserUrlSyntactic(url, {
-        domainPolicy: activePolicy,
-        enforceDomainPolicy: true,
-        strictSecretPatterns: false,
-        vaultSecrets: activeSecrets
-      })
+      assertControlledBrowserUrlSyntactic(url, { domainPolicy: activePolicy, enforceDomainPolicy: true, strictSecretPatterns: false, vaultSecrets: activeSecrets })
       return null
     } catch (err) {
       return err instanceof Error ? err.message : 'Blocked navigation.'
@@ -183,6 +175,7 @@ export function applyPageRequestGuard(
   page.updateNavPolicy(request.domainPolicy, request.vaultSecrets)
   registerControlledBrowserWebContentsGuard(page.wcId, {
     mode: 'bot',
+    profileId: page.profileId,
     domainPolicy: request.domainPolicy,
     vaultSecrets: request.vaultSecrets,
     onMainFrameBlocked: (reason) => { page.blockedMainError ??= reason },

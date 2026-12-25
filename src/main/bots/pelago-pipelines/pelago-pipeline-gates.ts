@@ -95,20 +95,11 @@ export function runIsolatedShellCommand(args: {
       windowsHide: true
     })
     const finish = (exitCode: number | null) => {
-      if (settled) {
-        return
-      }
+      if (settled) { return }
       settled = true
       clearTimeout(timer)
-      if (forceKillTimer) {
-        clearTimeout(forceKillTimer)
-      }
-      resolveDone({
-        exitCode,
-        stdout: decodeWindowsShellOutput(stdout.buffer()),
-        stderr: decodeWindowsShellOutput(stderr.buffer()),
-        timedOut
-      })
+      if (forceKillTimer) { clearTimeout(forceKillTimer) }
+      resolveDone({ exitCode, stdout: decodeWindowsShellOutput(stdout.buffer()), stderr: decodeWindowsShellOutput(stderr.buffer()), timedOut })
     }
     const timer = setTimeout(() => {
       timedOut = true
@@ -245,7 +236,10 @@ export async function evaluatePipelineGate(
     runId: string
     fallbackCwd?: string
     allowedRoots?: readonly string[]
+    dryRunSinks?: boolean
     dryRunSkipShell?: boolean
+    simulateHumanApprovals?: boolean
+    baselineApprovalDecision?: 'approved' | 'rejected' | null
     allowInputOverride?: boolean
     snapshotSourcePath?: string | null
   }
@@ -287,6 +281,22 @@ export async function evaluatePipelineGate(
       runId: input.runId,
       now
     })
+  }
+  // Fail-closed: human_approval may ONLY be simulated when dryRunSinks === true AND explicitly requested for eval replay.
+  if (input.dryRunSinks === true && input.simulateHumanApprovals === true) {
+    const rejected = input.baselineApprovalDecision === 'rejected'
+    return {
+      gateKind: 'human_approval',
+      passed: !rejected,
+      simulated: true,
+      decision: rejected ? 'rejected' : 'approved',
+      reason: rejected
+        ? `Dry-run eval mode: simulated human rejection for "${gate.title}" matching baseline run.`
+        : `Dry-run eval mode: simulated human approval for "${gate.title}" matching baseline run (zero real side effects).`,
+      reasonCode: rejected ? 'dry_run_simulated_rejection' : 'dry_run_simulated_approval',
+      reasonParams: { title: gate.title },
+      evaluatedAt: now
+    }
   }
   return {
     gateKind: 'human_approval',

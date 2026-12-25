@@ -4,6 +4,7 @@ import type { editor, IRange } from 'monaco-editor'
 import type { MarkdownDocument } from '../../../../../shared/file-listing/file-document'
 import { useAppStore } from '@/store/index'
 import { monaco } from '@/lib/editor/monaco/monaco-setup'
+import { cn } from '@/lib/class-names'
 import { defineBuiltInPelagoMonacoThemes } from '@/lib/editor/appearance/code-editor-theme'
 import { monacoTypographyOptions } from '@/lib/editor/appearance/editor-typography'
 import { useEditorTypography } from '@/lib/editor/appearance/use-editor-typography'
@@ -156,6 +157,7 @@ export default function MonacoEditor({
   const [gutterMenuPoint, setGutterMenuPoint] = useState({ x: 0, y: 0 })
   const [gutterMenuLine, setGutterMenuLine] = useState(1)
   const [gutterMenuSelection, setGutterMenuSelection] = useState<IRange | null>(null)
+  const [inlineRewriteActive, setInlineRewriteActive] = useState(false)
   const monacoTheme = useMonacoTheme()
 
   useEffect(() => {
@@ -301,9 +303,19 @@ export default function MonacoEditor({
   return (
     <div
       ref={editorContainerRef}
-      className={autoHeight ? 'relative' : 'relative h-full'}
+      data-monaco-editor-root=""
+      data-inline-rewrite-active={inlineRewriteActive ? 'true' : undefined}
+      className={cn(
+        autoHeight ? 'relative' : 'relative h-full',
+        inlineRewriteActive && '[&_[widgetid^="orca.copy-context-hint."]]:!hidden'
+      )}
       style={renderedEditorHeight === null ? undefined : { height: renderedEditorHeight }}
     >
+      {inlineRewriteActive ? (
+        <style data-inline-rewrite-hide-copy-hint="">
+          {'[data-inline-rewrite-active="true"] [widgetid^="orca.copy-context-hint."] { display: none !important; }'}
+        </style>
+      ) : null}
       <MonacoMarkdownAnnotationOverlay
         shouldShowMarkdownAnnotations={annotations.shouldShowMarkdownAnnotations}
         commentPopover={annotations.commentPopover}
@@ -317,6 +329,7 @@ export default function MonacoEditor({
         filePath={filePath}
         language={language}
         enabled={!readOnly && !passiveMirror && !autoHeight}
+        onActiveChange={setInlineRewriteActive}
       />
       <Editor
         key={modelUri}
@@ -364,7 +377,7 @@ export default function MonacoEditor({
         keepCurrentModel
       />
 
-      {toastNode}
+      {inlineRewriteActive ? null : toastNode}
       <MonacoGutterContextMenu
         open={gutterMenuOpen}
         onOpenChange={setGutterMenuOpen}

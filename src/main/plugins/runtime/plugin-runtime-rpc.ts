@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { RpcDispatcher, type DispatcherOptions } from '../../runtime/rpc/dispatcher'
+import { PLUGIN_RPC_CALLER_SCOPE } from '../../runtime/rpc/callers/rpc-caller-scope'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type { PluginRuntimeRpc } from '../workers/host-api/plugin-host-runtime-call'
 
@@ -26,7 +27,12 @@ export function pluginRuntimeRpc(
 ): PluginRuntimeRpc {
   let dispatcher: RpcDispatcher | null = null
   return async (method, params, options = {}) => {
-    dispatcher ??= new RpcDispatcher({ runtime, methods, lazyGroups })
+    dispatcher ??= new RpcDispatcher({
+      runtime,
+      methods,
+      lazyGroups,
+      callerScope: PLUGIN_RPC_CALLER_SCOPE
+    })
     // The dispatcher maps a throw to an error answer; keep the original so its code reaches the plugin.
     let refusal: unknown = null
     let thrown: unknown

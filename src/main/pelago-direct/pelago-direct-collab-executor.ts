@@ -21,8 +21,15 @@ import {
   isPelagoDirectA2aToolName,
   type PelagoDirectCollabToolName
 } from './pelago-direct-collab-tool-defs'
-import type { PelagoDirectCollabServices } from './pelago-direct-collab-types'
+import type { PelagoDirectCollabCaller, PelagoDirectCollabServices } from './pelago-direct-collab-types'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
+
+export type PelagoDirectCollabServicesWithReply = PelagoDirectCollabServices & {
+  replyTeammateMessage?: (
+    caller: PelagoDirectCollabCaller,
+    input: { messageId: string; body: string }
+  ) => Promise<Record<string, unknown>>
+}
 
 export async function executeDirectCollabTool(
   name: PelagoDirectCollabToolName,
@@ -30,7 +37,7 @@ export async function executeDirectCollabTool(
   ctx: {
     sessionId: string
     initialBotId?: string | null
-    services?: PelagoDirectCollabServices
+    services?: PelagoDirectCollabServicesWithReply
     secrets: readonly string[]
     cwd?: string
     allowedRoots?: readonly string[]
@@ -109,6 +116,33 @@ export async function executeDirectCollabTool(
           limit: optBoundedInt(args, 'limit', 1, 50)
         })
         break
+      case 'teammate_send': {
+        if (!ctx.services.sendTeammateMessage) {
+          throw new Error('Teammate messaging service is unavailable in this session.')
+        }
+        const kind = optEnum(args, 'kind', ['question', 'handoff'] as const)
+        if (!kind) {
+          throw new Error('Argument "kind" must be "question" or "handoff".')
+        }
+        result = await ctx.services.sendTeammateMessage(caller, {
+          toBot: reqBoundedStr(args, 'to_bot', 120),
+          kind,
+          subject: optBoundedStr(args, 'subject', 140),
+          body: reqBoundedStr(args, 'body', 16_000),
+          newChat: args.new_chat === true
+        })
+        break
+      }
+      case 'teammate_reply': {
+        if (!ctx.services.replyTeammateMessage) {
+          throw new Error('Teammate reply service is unavailable in this session.')
+        }
+        result = await ctx.services.replyTeammateMessage(caller, {
+          messageId: reqBoundedStr(args, 'message_id', 160),
+          body: reqBoundedStr(args, 'body', 16_000)
+        })
+        break
+      }
       case 'dashboard_card_upsert': {
         const status = optEnum<ZtcCardStatus>(args, 'status', [
           'ok',

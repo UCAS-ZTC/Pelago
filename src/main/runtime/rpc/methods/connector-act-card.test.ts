@@ -12,6 +12,7 @@ import { CONNECTOR_ACT_METHOD } from './connector-act'
 function context(features: string[]) {
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a reply reaches the cloud reading only these runtime fields.
   return {
+    caller: { kind: 'local-cli' as const },
     runtime: {
       bots: { enabled: () => true },
       lookAround: { botOfTidyUp: () => null, botOfLook: () => null },

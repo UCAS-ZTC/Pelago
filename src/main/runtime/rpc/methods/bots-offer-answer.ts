@@ -5,7 +5,7 @@ import { runtimeBotChats } from '../../../bots/bot-chat-session'
 import { botOfSession } from '../../../bots/bot-session-tabs'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { defineMethod, InvalidArgumentError } from '../core'
-import { ownerOnly } from './bots-caller-gates'
+import { assertBotManagementOwner } from './bots-caller-gates'
 
 /** Sends `line` as a card answer into `sessionId`, which must be one of the bot's chats, or into its Chat. */
 export async function tellBotCardAnswer(
@@ -48,7 +48,7 @@ export const BOT_OFFER_ANSWER_METHOD = defineMethod({
   permission: 'workspace',
   params: BotOfferAnswerParams,
   handler: async ({ botId, sessionId, text }, context) => {
-    ownerOnly(context, 'Only your owner answers offer cards, in Orca.')
+    assertBotManagementOwner(context, 'Only your owner answers offer cards, in Orca.')
     context.runtime.bots.assertEnabled()
     return tellBotCardAnswer(context.runtime, botId, sessionId, text)
   }

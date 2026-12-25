@@ -1,4 +1,5 @@
 import { ipcMain, type WebContents } from 'electron'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import type { Store } from '../../persistence/loading-store/store'
 import { relaunchApp, type AppRelaunchReason } from '../../startup/quit/app-relaunch'
 import { quitProcess } from '../../startup/quit/process-quit-request'
@@ -136,8 +137,10 @@ export function registerOrcaProfileActionHandlers(
   options: RegisterOrcaProfileHandlersOptions = {},
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
-  ipc.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
     'orcaProfiles:createLocal',
+    'main-only',
     (_event, args?: CreateLocalOrcaProfileArgs): CreateLocalOrcaProfileResult => {
       if (isSignInRequiredByManagedPolicy()) {
         throw new Error('local_profile_disabled_by_managed_policy')
@@ -148,8 +151,9 @@ export function registerOrcaProfileActionHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'orcaProfiles:switch',
+    'main-only',
     async (event, args: SwitchOrcaProfileArgs): Promise<SwitchOrcaProfileResult> => {
       const profileId = profileIdFromArgs(args)
       const current = getOrcaProfileListState()
@@ -174,8 +178,9 @@ export function registerOrcaProfileActionHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'orcaProfiles:transferProject',
+    'main-only',
     async (
       event,
       rawArgs: TransferOrcaProfileProjectArgs
@@ -221,8 +226,9 @@ export function registerOrcaProfileActionHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'orcaProfiles:findProjectProfiles',
+    'main-only',
     (_event, rawArgs: FindOrcaProfileProjectsByPathArgs): FindOrcaProfileProjectsByPathResult =>
       findOrcaProfileProjectsByPath(
         findProjectsByPathArgsFromUnknown(rawArgs),
@@ -230,14 +236,17 @@ export function registerOrcaProfileActionHandlers(
       )
   )
 
-  ipc.handle('orcaProfiles:connectCurrent', (): Promise<ConnectCurrentOrcaProfileResult> =>
-    orcaAccount.connect()
+  trustedIpc.handle(
+    'orcaProfiles:connectCurrent',
+    'main-only',
+    (): Promise<ConnectCurrentOrcaProfileResult> => orcaAccount.connect()
   )
 
-  ipc.handle('orcaProfiles:cancelSignIn', (): void => cancelOrcaCloudSignIn())
+  trustedIpc.handle('orcaProfiles:cancelSignIn', 'main-only', (): void => cancelOrcaCloudSignIn())
 
-  ipc.handle(
+  trustedIpc.handle(
     'orcaProfiles:createCloudLinked',
+    'main-only',
     async (
       _event,
       rawArgs?: CreateCloudLinkedOrcaProfileArgs
@@ -247,22 +256,28 @@ export function registerOrcaProfileActionHandlers(
       )
   )
 
-  ipc.handle('orcaProfiles:refreshAuth', (): Promise<RefreshCurrentOrcaProfileAuthResult> =>
-    orcaAccount.refreshAuth()
+  trustedIpc.handle(
+    'orcaProfiles:refreshAuth',
+    'main-only',
+    (): Promise<RefreshCurrentOrcaProfileAuthResult> => orcaAccount.refreshAuth()
   )
 
-  ipc.handle('orcaProfiles:signOutCurrent', (): Promise<SignOutCurrentOrcaProfileResult> =>
-    orcaAccount.signOut()
+  trustedIpc.handle(
+    'orcaProfiles:signOutCurrent',
+    'main-only',
+    (): Promise<SignOutCurrentOrcaProfileResult> => orcaAccount.signOut()
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'orcaProfiles:selectOrg',
+    'main-only',
     async (_event, rawArgs: SelectOrcaProfileOrgArgs): Promise<SelectOrcaProfileOrgResult> =>
       orcaAccount.selectOrg(orgIdFromUnknown(rawArgs))
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'orcaProfiles:openCloudConsole',
+    'main-only',
     async (_event, rawArgs: unknown): Promise<OrcaCloudConsoleOpenResult> => {
       const section =
         typeof rawArgs === 'object' && rawArgs !== null && 'section' in rawArgs

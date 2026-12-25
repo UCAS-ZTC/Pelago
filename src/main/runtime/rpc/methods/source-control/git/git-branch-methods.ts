@@ -1,6 +1,7 @@
 import {
   getRepoExecutionHostId,
-  LOCAL_EXECUTION_HOST_ID
+  LOCAL_EXECUTION_HOST_ID,
+  parseExecutionHostId
 } from '../../../../../../shared/execution-host/execution-host'
 import {
   GitLocalBranchMergePreview,
@@ -11,42 +12,54 @@ import {
   executeLocalBranchMerge,
   previewLocalBranchMerge
 } from '../../../../../git/branches/local-branch-merge'
+import {
+  executeSshBranchMerge,
+  previewSshBranchMerge
+} from '../../../../../git/branches/ssh-branch-merge'
 import { syncDelegationsAfterLocalWorktreeLifecycle } from '../../../../../bots/pelago-org/pelago-code-delivery-merge-sync'
 import type { OrcaRuntimeService } from '../../../../orca-runtime'
-import { localDesktopOwnerOnly } from '../../bots-caller-gates'
 import { defineMethod, InvalidArgumentError } from '../../../core'
+import { assertHostDesktopOwner } from '../../bots-caller-gates'
 
-async function resolveLocalMergeWorktreeContext(
-  runtime: OrcaRuntimeService,
-  worktreeSelector: string
-): Promise<{
+type MergeWorktreeContext = {
   worktreeId: string
   worktreePath: string
   repoPath: string
   isMainWorktree: boolean
   worktreeBaseRef?: string | null
   repoBaseRef?: string | null
-}> {
-  const wt = await runtime.showManagedWorktree(worktreeSelector, LOCAL_EXECUTION_HOST_ID)
+  sshTargetId: string | null
+}
+
+async function resolveMergeWorktreeContext(
+  runtime: OrcaRuntimeService,
+  worktreeSelector: string
+): Promise<MergeWorktreeContext> {
+  const wt = await runtime
+    .showManagedWorktree(worktreeSelector)
+    .catch(() => runtime.showManagedWorktree(worktreeSelector, LOCAL_EXECUTION_HOST_ID))
   const repos = runtime.listRepos()
-  const repo = repos.find(
-    (r) => r.id === wt.repoId && getRepoExecutionHostId(r) === LOCAL_EXECUTION_HOST_ID
-  )
+  const repo =
+    repos.find((r) => r.id === wt.repoId && (!wt.hostId || getRepoExecutionHostId(r) === wt.hostId)) ??
+    repos.find((r) => r.id === wt.repoId)
   if (!repo) {
-    throw new InvalidArgumentError(`Local repository not found for worktree: ${worktreeSelector}`)
+    throw new InvalidArgumentError(`Repository not found for worktree: ${worktreeSelector}`)
   }
-  if (repo.connectionId || repo.orcadRetained || repo.kind === 'folder') {
+  if (repo.kind === 'folder') {
     throw new InvalidArgumentError(
-      'One-click local branch merge is only supported for local Git repositories.'
+      'One-click branch merge is only supported for Git repositories.'
     )
   }
+  const parsedHost = parseExecutionHostId(getRepoExecutionHostId(repo))
+  const sshTargetId = parsedHost?.kind === 'ssh' ? parsedHost.targetId : (repo.connectionId ?? null)
   return {
     worktreeId: wt.id,
     worktreePath: wt.path,
     repoPath: repo.path,
     isMainWorktree: wt.isMainWorktree,
     worktreeBaseRef: wt.baseRef,
-    repoBaseRef: repo.worktreeBaseRef
+    repoBaseRef: repo.worktreeBaseRef,
+    sshTargetId
   }
 }
 
@@ -63,11 +76,18 @@ export const GIT_BRANCH_METHODS = [
     permission: 'workspace',
     params: GitLocalBranchMergePreview,
     handler: async (params, context) => {
-      localDesktopOwnerOnly(
+      assertHostDesktopOwner(
         context,
-        'Previewing local branch merge is restricted to the local desktop owner.'
+        'Previewing isolated branch merge is restricted to the local desktop owner.'
       )
-      const target = await resolveLocalMergeWorktreeContext(context.runtime, params.worktree)
+      const target = await resolveMergeWorktreeContext(context.runtime, params.worktree)
+      if (target.sshTargetId) {
+        return previewSshBranchMerge({
+          ...target,
+          targetId: target.sshTargetId,
+          targetBranch: params.targetBranch
+        })
+      }
       return previewLocalBranchMerge({
         ...target,
         targetBranch: params.targetBranch
@@ -79,18 +99,27 @@ export const GIT_BRANCH_METHODS = [
     permission: 'workspace',
     params: GitMergeLocalBranch,
     handler: async (params, context) => {
-      localDesktopOwnerOnly(
+      assertHostDesktopOwner(
         context,
         'Merging isolated branches into the main branch requires direct human owner confirmation in Engineering Mode.'
       )
-      const target = await resolveLocalMergeWorktreeContext(context.runtime, params.worktree)
-      const res = await executeLocalBranchMerge({
-        ...target,
-        targetBranch: params.targetBranch,
-        strategy: params.strategy,
-        commitMessage: params.commitMessage,
-        keepTargetCheckedOut: params.keepTargetCheckedOut
-      })
+      const target = await resolveMergeWorktreeContext(context.runtime, params.worktree)
+      const res = target.sshTargetId
+        ? await executeSshBranchMerge({
+            ...target,
+            targetId: target.sshTargetId,
+            targetBranch: params.targetBranch,
+            strategy: params.strategy,
+            commitMessage: params.commitMessage,
+            keepTargetCheckedOut: params.keepTargetCheckedOut
+          })
+        : await executeLocalBranchMerge({
+            ...target,
+            targetBranch: params.targetBranch,
+            strategy: params.strategy,
+            commitMessage: params.commitMessage,
+            keepTargetCheckedOut: params.keepTargetCheckedOut
+          })
       if (res.ok && res.merged) {
         await syncDelegationsAfterLocalWorktreeLifecycle(context.runtime, {
           kind: 'merged',

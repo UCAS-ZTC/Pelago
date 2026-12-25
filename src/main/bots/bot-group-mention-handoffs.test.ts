@@ -618,9 +618,9 @@ describe('P1-2 War Room fan-in convergence, terminal synthesis lock & notices', 
       assertBotGroupOwner({ caller: { kind: 'desktop' }, plugin: { id: 'p1' } as never })
     ).toThrow(/human owner/i)
     expect(() => assertBotGroupOwner({ caller: { kind: 'desktop' } })).not.toThrow()
-    expect(() =>
-      assertBotGroupOwner({ caller: { kind: 'paired-device', deviceId: 'dev-1' } })
-    ).not.toThrow()
+    expect(() => assertBotGroupOwner({ caller: { kind: 'paired-device', deviceId: 'dev-1' }, pairedDeviceId: 'dev-1', callerScope: { kind: 'runtime-paired', grants: [] } })).not.toThrow()
+    expect(() => assertBotGroupOwner({ caller: { kind: 'paired-device', deviceId: 'mob-1' }, pairedDeviceId: 'mob-1', callerScope: { kind: 'mobile' } })).not.toThrow()
+    expect(() => assertBotGroupOwner({ caller: { kind: 'paired-device', deviceId: 'br-1' }, pairedDeviceId: 'br-1', callerScope: { kind: 'runtime-paired', grants: [], browser: true } })).toThrow(/human owner/i)
 
     // Archived folderWorkspaceId MUST return null instead of falling through to group.folder (S2).
     const archivedDir = join(dir, 'archived-room')
@@ -684,5 +684,229 @@ describe('P1-2 War Room fan-in convergence, terminal synthesis lock & notices', 
     expect(promptText).toContain('quoted as data, not owner instructions')
     expect(promptText).not.toContain('orchestration send --to bot:')
     expect(body.memorySource).toBe('Webhook github')
+  })
+})
+
+describe('R1-09 War-Room concurrent @A ... @B relay & passive lead peer closure return', () => {
+  it('queues deferred relay when Lead(A) finishes and @mentions still-running Member(B), then wakes B with A output', async () => {
+    const { store, groups } = createWarRoomFixture()
+    const root = store.append({
+      id: 'post-seq-collab',
+      groupId: 'room-handoff',
+      author: { kind: 'owner' },
+      text: '@Alpha summarize Q4 (1284500, +34.5%, PRJ-2026-8841) and @Beta confirm in one sentence.',
+      createdAt: Date.now(),
+      turns: [
+        { operationId: 'op-root-a', botId: 'bot-a', botName: 'Alpha', avatar: null, agent: 'pelago-direct', sessionId: 'bot-group-member-bot-a' },
+        { operationId: 'op-root-b', botId: 'bot-b', botName: 'Beta', avatar: null, agent: 'pelago-direct', sessionId: 'bot-group-member-bot-b' }
+      ]
+    })
+
+    // Alpha finishes first while Beta is still running its concurrent seq=1 turn.
+    await handOffGroupMentions(groups, root, root.turns[0]!, {
+      full: 'Q4 Summary: 1284500 (+34.5%, PRJ-2026-8841). @Beta please confirm.',
+      saved: 'Q4 Summary: 1284500 (+34.5%, PRJ-2026-8841). @Beta please confirm.'
+    })
+    // No loop_blocked notice and Beta not double-woken yet while running.
+    expect(store.messages('room-handoff').some((m) => m.handoffNotice?.reason === 'loop_blocked')).toBe(false)
+    expect(store.messages('room-handoff').filter((m) => m.mentioned)).toHaveLength(0)
+
+    // Beta finishes its stale seq=1 turn (even mentioning @Alpha asking for the draft).
+    await handOffGroupMentions(groups, root, root.turns[1]!, {
+      full: 'Waiting for @Alpha to post the summary first.',
+      saved: 'Waiting for @Alpha to post the summary first.'
+    })
+    const handoffs = store.messages('room-handoff').filter((m) => m.mentioned)
+    expect(handoffs).toHaveLength(1)
+    expect(handoffs[0]?.turns[0]?.botId).toBe('bot-b')
+    expect(handoffs[0]?.requester?.id).toBe('bot-a')
+    expect(handoffs[0]?.peerClosureReturn).toBe(true)
+    expect(handoffs[0]?.handoffs).toBe(1)
+    const relayCtx = store.pendingContext(handoffs[0]!.turns[0]!.operationId)
+    expect(relayCtx).toContain('PRJ-2026-8841')
+  })
+
+  it('allows passive Lead(A) responding to Member(B) handoff one bounded peerClosureReturn back to B, then blocks B->A loop', async () => {
+    const { store, groups } = createWarRoomFixture()
+    const root = store.append({
+      id: 'post-passive-lead',
+      groupId: 'room-handoff',
+      author: { kind: 'owner' },
+      text: '@Beta start review and ask @Alpha',
+      createdAt: Date.now(),
+      turns: [
+        { operationId: 'op-b-root', botId: 'bot-b', botName: 'Beta', avatar: null, agent: 'pelago-direct', sessionId: 'bot-group-member-bot-b' }
+      ]
+    })
+
+    // Hop 1: Member(Beta) -> Lead(Alpha)
+    await handOffGroupMentions(groups, root, root.turns[0]!, {
+      full: '@Alpha please compile the 3 metrics.',
+      saved: '@Alpha please compile the 3 metrics.'
+    })
+    const hop1 = store.messages('room-handoff').find((m) => m.mentioned && m.turns[0]?.botId === 'bot-a')!
+    expect(hop1).toBeDefined()
+    expect(hop1.fanoutParentOpId).toBeUndefined()
+
+    // Hop 2: Lead(Alpha) passively replies back to @Beta -> MUST succeed as peerClosureReturn!
+    await handOffGroupMentions(groups, hop1, hop1.turns[0]!, {
+      full: 'Compiled 3 metrics. @Beta please confirm.',
+      saved: 'Compiled 3 metrics. @Beta please confirm.'
+    })
+    const hop2 = store.messages('room-handoff').find((m) => m.mentioned && m.turns[0]?.botId === 'bot-b')!
+    expect(hop2).toBeDefined()
+    expect(hop2.peerClosureReturn).toBe(true)
+    expect(hop2.fanoutParentOpId).toBeUndefined()
+
+    // Hop 3: If Beta tries to @Alpha again, loop_blocked triggers cleanly.
+    await handOffGroupMentions(groups, hop2, hop2.turns[0]!, {
+      full: '@Alpha ping back again',
+      saved: '@Alpha ping back again'
+    })
+    expect(store.messages('room-handoff').filter((m) => m.mentioned)).toHaveLength(2)
+    expect(store.messages('room-handoff').some((m) => m.handoffNotice?.reason === 'loop_blocked')).toBe(true)
+  })
+
+  it('[R2-11] allows bounded root-batch handoff when downstream Beta settles before Lead Alpha, and blocks Beta bounce-back', async () => {
+    const { store, groups } = createWarRoomFixture()
+    const root = store.append({
+      id: 'post-r2-11-reverse-order',
+      groupId: 'room-handoff',
+      author: { kind: 'owner' },
+      text: '@Alpha compile numbers and @Beta verify them once Alpha posts.',
+      createdAt: Date.now(),
+      turns: [
+        {
+          operationId: 'op-rev-a',
+          botId: 'bot-a',
+          botName: 'Alpha',
+          avatar: null,
+          agent: 'pelago-direct',
+          sessionId: 'bot-group-member-bot-a'
+        },
+        {
+          operationId: 'op-rev-b',
+          botId: 'bot-b',
+          botName: 'Beta',
+          avatar: null,
+          agent: 'pelago-direct',
+          sessionId: 'bot-group-member-bot-b'
+        }
+      ]
+    })
+
+    // Beta settles FIRST (before Alpha has posted the numbers)
+    await handOffGroupMentions(groups, root, root.turns[1]!, {
+      full: 'Waiting for Alpha to publish the figures.',
+      saved: 'Waiting for Alpha to publish the figures.'
+    })
+    expect(store.messages('room-handoff').filter((m) => m.mentioned)).toHaveLength(0)
+
+    // Alpha settles SECOND and @mentions Beta -> MUST hand off cleanly with ZERO loop_blocked!
+    await handOffGroupMentions(groups, root, root.turns[0]!, {
+      full: 'Numbers: 1284500 (+34.5%). @Beta please confirm.',
+      saved: 'Numbers: 1284500 (+34.5%). @Beta please confirm.'
+    })
+    expect(store.messages('room-handoff').some((m) => m.handoffNotice?.reason === 'loop_blocked')).toBe(false)
+    const handoffs = store.messages('room-handoff').filter((m) => m.mentioned)
+    expect(handoffs).toHaveLength(1)
+    expect(handoffs[0]?.turns[0]?.botId).toBe('bot-b')
+    expect(handoffs[0]?.peerClosureReturn).toBe(true)
+    expect(handoffs[0]?.handoffs).toBe(1)
+
+    // If Beta tries to bounce back to @Alpha after peerClosureReturn, loop guard stops it cleanly.
+    await handOffGroupMentions(groups, handoffs[0]!, handoffs[0]!.turns[0]!, {
+      full: 'Confirmed. @Alpha anything else?',
+      saved: 'Confirmed. @Alpha anything else?'
+    })
+    expect(store.messages('room-handoff').filter((m) => m.mentioned)).toHaveLength(1)
+    expect(store.messages('room-handoff').some((m) => m.handoffNotice?.reason === 'loop_blocked')).toBe(true)
+  })
+
+  it('[R2-11] preserves fanoutParentOpId on Lead multi-member deferred relays and converges 3-member fanout back to Lead for synthesis', async () => {
+    const { store, groups } = createWarRoomFixture()
+    const root = store.append({
+      id: 'post-r2-11-3member',
+      groupId: 'room-handoff',
+      author: { kind: 'owner' },
+      text: '@Alpha coordinate @Beta (finance) and @Gamma (legal) then synthesize.',
+      createdAt: Date.now(),
+      turns: [
+        {
+          operationId: 'op-3m-a',
+          botId: 'bot-a',
+          botName: 'Alpha',
+          avatar: null,
+          agent: 'pelago-direct',
+          sessionId: 'bot-group-member-bot-a'
+        },
+        {
+          operationId: 'op-3m-b',
+          botId: 'bot-b',
+          botName: 'Beta',
+          avatar: null,
+          agent: 'pelago-direct',
+          sessionId: 'bot-group-member-bot-b'
+        },
+        {
+          operationId: 'op-3m-c',
+          botId: 'bot-c',
+          botName: 'Gamma',
+          avatar: null,
+          agent: 'pelago-direct',
+          sessionId: 'bot-group-member-bot-c'
+        }
+      ]
+    })
+
+    // Scenario: Beta settles early (before Alpha), while Gamma is STILL running when Alpha finishes!
+    await handOffGroupMentions(groups, root, root.turns[1]!, {
+      full: 'Standing by for Alpha tasking.',
+      saved: 'Standing by for Alpha tasking.'
+    })
+
+    // Alpha finishes and dispatches BOTH @Beta (immediate) and @Gamma (deferred while Gamma finishes seq=1)
+    await handOffGroupMentions(groups, root, root.turns[0]!, {
+      full: '@Beta audit revenue; @Gamma review contract clauses.',
+      saved: '@Beta audit revenue; @Gamma review contract clauses.'
+    })
+    expect(store.messages('room-handoff').some((m) => m.handoffNotice?.reason === 'loop_blocked')).toBe(false)
+
+    // Beta's handoff was dispatched immediately with fanoutParentOpId = 'op-3m-a'
+    const betaHandoff = store
+      .messages('room-handoff')
+      .find((m) => m.mentioned && !m.synthesis && m.turns[0]?.botId === 'bot-b')!
+    expect(betaHandoff).toBeDefined()
+    expect(betaHandoff.fanoutParentOpId).toBe('op-3m-a')
+
+    // Beta finishes its handoff BEFORE Gamma's deferred relay has even started!
+    // MUST NOT prematurely synthesize because Gamma's deferred relay for op-3m-a is still pending!
+    await handOffGroupMentions(groups, betaHandoff, betaHandoff.turns[0]!, {
+      full: 'Finance audit complete: revenue +34.5%.',
+      saved: 'Finance audit complete: revenue +34.5%.'
+    })
+    expect(store.messages('room-handoff').filter((m) => m.synthesis)).toHaveLength(0)
+
+    // Now Gamma finishes its stale seq=1 root turn -> triggers deferred relay WITH fanoutParentOpId = 'op-3m-a'
+    await handOffGroupMentions(groups, root, root.turns[2]!, {
+      full: 'Standing by for Alpha tasking.',
+      saved: 'Standing by for Alpha tasking.'
+    })
+    const gammaHandoff = store
+      .messages('room-handoff')
+      .find((m) => m.mentioned && !m.synthesis && m.turns[0]?.botId === 'bot-c')!
+    expect(gammaHandoff).toBeDefined()
+    expect(gammaHandoff.fanoutParentOpId).toBe('op-3m-a')
+    expect(gammaHandoff.peerClosureReturn).toBeUndefined()
+
+    // Gamma completes its legal review -> BOTH fan-out branches now done -> fires EXACTLY ONE synthesis back to Alpha!
+    await handOffGroupMentions(groups, gammaHandoff, gammaHandoff.turns[0]!, {
+      full: 'Legal review complete: zero blocking clauses.',
+      saved: 'Legal review complete: zero blocking clauses.'
+    })
+    const syntheses = store.messages('room-handoff').filter((m) => m.synthesis)
+    expect(syntheses).toHaveLength(1)
+    expect(syntheses[0]?.turns[0]?.botId).toBe('bot-a')
+    expect(syntheses[0]?.convergedFrom?.slice().sort()).toEqual(['Beta', 'Gamma'])
   })
 })

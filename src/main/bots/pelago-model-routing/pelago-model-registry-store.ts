@@ -31,7 +31,7 @@ const MAX_STORE_FILE_BYTES = 2 * 1024 * 1024
 export const CORRUPT_POLICY_FAIL_CLOSED: PelagoModelPolicy = CORRUPT_MODEL_POLICY_FAIL_CLOSED
 
 const fileQueues = new Map<string, Promise<void>>()
-const cleanedDirs = new Set<string>()
+const cleanedTargets = new Set<string>()
 
 const overridesPath = (botsRoot = botsRootFolder()) =>
   join(ztcSharedBotsFolder(botsRoot), MODEL_OVERRIDES_FILENAME)
@@ -60,11 +60,12 @@ async function readBoundedText(path: string): Promise<string | null> {
 async function durableWriteJson(target: string, data: unknown): Promise<void> {
   const dir = dirname(target)
   await mkdir(dir, { recursive: true })
-  if (!cleanedDirs.has(dir)) {
-    cleanedDirs.add(dir)
-    await removeStaleDurableWriteTempFiles(dir, { retiredOwner: 'pelago-model-store' }).catch(
-      () => undefined
-    )
+  if (!cleanedTargets.has(target)) {
+    cleanedTargets.add(target)
+    await removeStaleDurableWriteTempFiles(target, {
+      ownerTag: 'pelago-model-store',
+      minimumAgeMs: 60_000
+    }).catch(() => undefined)
   }
   const tmpPath = durableWriteTempPath(target, 'pelago-model-store')
   await writeFileDurable(tmpPath, target, `${JSON.stringify(data, null, 2)}\n`, 0o600)

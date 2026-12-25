@@ -128,16 +128,29 @@ export function PelagoIdeContextMentionPopover({
     const rawFiles = fileListing.files
     const matches = (item: string) =>
       !normalizedQuery || item.toLowerCase().includes(normalizedQuery)
+    const docs = rawFiles
+      .filter((p) => !p.endsWith('/') && isDocPath(p) && matches(p))
+      .slice(0, MAX_VISIBLE_ITEMS)
     return {
       fileCandidates: rawFiles.filter((p) => !p.endsWith('/') && matches(p)).slice(0, MAX_VISIBLE_ITEMS),
       folderCandidates: withFolderPaths(rawFiles)
         .filter((p) => p.endsWith('/') && matches(p))
         .slice(0, MAX_VISIBLE_ITEMS),
-      docCandidates: rawFiles
-        .filter((p) => !p.endsWith('/') && isDocPath(p) && matches(p))
-        .slice(0, MAX_VISIBLE_ITEMS)
+      docCandidates: docs
     }
   }, [fileListing.files, normalizedQuery])
+
+  const visibleFileCandidates = useMemo(() => {
+    if (category !== 'all' || docCandidates.length === 0) {
+      return fileCandidates
+    }
+    const docSet = new Set(docCandidates)
+    return fileCandidates.filter((filePath) => !docSet.has(filePath))
+  }, [category, docCandidates, fileCandidates])
+
+  const changesLabel = isGitWorkspace
+    ? t('pelago.ide.context.gitChanges', 'Git 变更')
+    : t('pelago.ide.context.snapshotChanges', '工作区变更（快照）')
 
   const attachGit = (): void => {
     if (!worktreeId || busyAction) { return }
@@ -154,8 +167,11 @@ export function PelagoIdeContextMentionPopover({
         onAttach({
           id: 'git:changes',
           kind: 'git',
-          label: t('pelago.ide.context.gitChanges', 'Git 变更'),
-          detail: t('pelago.ide.changedFilesCount', '{{count}} files changed', { count: gitEntries.length }),
+          label: changesLabel,
+          detail:
+            isGitWorkspace && gitEntries.length > 0
+              ? t('pelago.ide.changedFilesCount', '{{count}} files changed', { count: gitEntries.length })
+              : t('pelago.ide.context.liveDiff', '实时工作区变更'),
           content
         })
         onOpenChange(false)
@@ -167,7 +183,7 @@ export function PelagoIdeContextMentionPopover({
   const attachTerminal = (): void => {
     if (busyAction) { return }
     setBusyAction('terminal')
-    void readActiveBottomTerminalSnippet().then(
+    void readActiveBottomTerminalSnippet(worktreeId).then(
       (content) => {
         setBusyAction(null)
         if (!content) {
@@ -211,12 +227,20 @@ export function PelagoIdeContextMentionPopover({
     { id: 'all', label: t('pelago.ide.context.catAll', '全部') },
     { id: 'file', label: t('pelago.ide.context.catFile', '文件') },
     { id: 'folder', label: t('pelago.ide.context.catFolder', '文件夹') },
-    { id: 'git', label: t('pelago.ide.context.catGit', 'Git 变更') },
+    {
+      id: 'git',
+      label: isGitWorkspace
+        ? t('pelago.ide.context.catGit', 'Git 变更')
+        : t('pelago.ide.context.snapshotChanges', '工作区变更（快照）')
+    },
     { id: 'terminal', label: t('pelago.ide.context.catTerminal', '终端输出') },
     { id: 'doc', label: t('pelago.ide.context.catDoc', '文档') }
   ]
 
-  const showGitQuick = (category === 'all' || category === 'git') && (!normalizedQuery || 'git diff changes 变更'.includes(normalizedQuery))
+  const changesSearchHaystack = isGitWorkspace
+    ? 'git diff changes 变更'
+    : 'snapshot folder diff changes 快照 工作区 变更'
+  const showGitQuick = (category === 'all' || category === 'git') && (!normalizedQuery || changesSearchHaystack.includes(normalizedQuery))
   const showTerminalQuick = (category === 'all' || category === 'terminal') && (!normalizedQuery || 'terminal output 终端 输出'.includes(normalizedQuery))
 
   return (
@@ -273,10 +297,10 @@ export function PelagoIdeContextMentionPopover({
               >
                 <span className="flex min-w-0 items-center gap-2">
                   <GitBranch className="size-3.5 shrink-0 text-primary" aria-hidden />
-                  <span className="truncate font-medium">{t('pelago.ide.context.gitChanges', 'Git 变更')}</span>
+                  <span className="truncate font-medium">{changesLabel}</span>
                 </span>
                 <span className="shrink-0 text-3xs text-muted-foreground tabular-nums">
-                  {gitEntries.length > 0
+                  {isGitWorkspace && gitEntries.length > 0
                     ? t('pelago.ide.changedFilesCount', '{{count}} files changed', { count: gitEntries.length })
                     : t('pelago.ide.context.liveDiff', '实时工作区变更')}
                 </span>
@@ -339,7 +363,7 @@ export function PelagoIdeContextMentionPopover({
               ))}
 
             {(category === 'all' || category === 'file') &&
-              fileCandidates.map((filePath) => (
+              visibleFileCandidates.map((filePath) => (
                 <button
                   key={`file:${filePath}`}
                   type="button"

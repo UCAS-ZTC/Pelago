@@ -94,12 +94,12 @@ describe('ModelFabricRuntimeService.streamIr in-flight budget release', () => {
 
     const bot = makeBudgetedBot('bot-inflight-leak-test')
     const ledger = makeZeroSpendLedger()
-    const isBotHardLocked = () =>
-      evaluateLayeredBotBudgetStatus({ bot, ledger }).hardLocked
+    const isBotHardLocked = async () =>
+      (await evaluateLayeredBotBudgetStatus({ bot, ledger })).hardLocked
 
     const svc = new ModelFabricRuntimeService(store, { fetchUpstream })
     try {
-      expect(isBotHardLocked()).toBe(false)
+      expect(await isBotHardLocked()).toBe(false)
 
       // 1. Abort an unstarted stream BEFORE entering `for await`.
       const abortCtrl = new AbortController()
@@ -116,11 +116,11 @@ describe('ModelFabricRuntimeService.streamIr in-flight budget release', () => {
       )
       expect(unstartedAborted.providerId).toBe('p-openai')
       // Reservation is active while stream handle is open.
-      expect(isBotHardLocked()).toBe(true)
+      expect(await isBotHardLocked()).toBe(true)
 
       abortCtrl.abort(new Error('caller dropped stream before iterating'))
       // Reservation must be released immediately even though `for await` never ran.
-      expect(isBotHardLocked()).toBe(false)
+      expect(await isBotHardLocked()).toBe(false)
       expect(removeSpy).toHaveBeenCalledWith('abort', expect.any(Function))
 
       // 2. Calling `.return()` before entering `for await` (without an AbortSignal) must also release.
@@ -133,9 +133,9 @@ describe('ModelFabricRuntimeService.streamIr in-flight budget release', () => {
         },
         sampleIr
       )
-      expect(isBotHardLocked()).toBe(true)
+      expect(await isBotHardLocked()).toBe(true)
       await unstartedReturned.events.return(undefined)
-      expect(isBotHardLocked()).toBe(false)
+      expect(await isBotHardLocked()).toBe(false)
 
       // 3. Normal iteration releases reservation and cleans up abort listener on completion.
       const normalCtrl = new AbortController()
@@ -150,13 +150,13 @@ describe('ModelFabricRuntimeService.streamIr in-flight budget release', () => {
         },
         sampleIr
       )
-      expect(isBotHardLocked()).toBe(true)
+      expect(await isBotHardLocked()).toBe(true)
       const events: unknown[] = []
       for await (const ev of normalStream.events) {
         events.push(ev)
       }
       expect(events.length).toBeGreaterThan(0)
-      expect(isBotHardLocked()).toBe(false)
+      expect(await isBotHardLocked()).toBe(false)
       expect(normalRemoveSpy).toHaveBeenCalledWith('abort', expect.any(Function))
     } finally {
       svc.close()

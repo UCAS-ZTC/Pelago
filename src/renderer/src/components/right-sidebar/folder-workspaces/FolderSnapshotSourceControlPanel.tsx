@@ -13,7 +13,7 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import { cn } from '@/lib/class-names'
@@ -215,6 +215,16 @@ export const FolderSnapshotSourceControlPanel = memo(function FolderSnapshotSour
   const summary = statusResult?.summary ?? null
   const changes = statusResult?.changes ?? []
   const isBusy = busyAction !== null
+  const rollbackDisabledReason =
+    !loading && !isBusy && summary?.available !== false && changes.length === 0
+      ? t('pelago.ide.folderSnapshot.noChangesToRollbackTooltip', 'Workspace matches the snapshot baseline; there are no changes to roll back.')
+      : undefined
+  const rollbackButton = (
+    <Button type="button" size="xs" variant="outline" disabled={loading || isBusy || summary?.available === false || changes.length === 0} onClick={() => void handleRollback()} className={rollbackDisabledReason ? 'w-full' : 'flex-1'}>
+      {busyAction === 'rollback' ? <LoaderCircle className="size-3 animate-spin" /> : <RotateCcw className="size-3" />}
+      <span>{t('pelago.folderSnapshot.rollback', '回滚到快照')}</span>
+    </Button>
+  )
 
   return (
     <div data-pelago-folder-snapshot-sc="" className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
@@ -236,14 +246,7 @@ export const FolderSnapshotSourceControlPanel = memo(function FolderSnapshotSour
         </div>
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button
-              type="button"
-              size="icon-xs"
-              variant="ghost"
-              disabled={loading || isBusy}
-              onClick={() => void refreshDiff(true)}
-              aria-label={t('pelago.folderSnapshot.refresh', '刷新')}
-            >
+            <Button type="button" size="icon-xs" variant="ghost" disabled={loading || isBusy} onClick={() => void refreshDiff(true)} aria-label={t('pelago.folderSnapshot.refresh', '刷新')}>
               <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
             </Button>
           </TooltipTrigger>
@@ -256,10 +259,16 @@ export const FolderSnapshotSourceControlPanel = memo(function FolderSnapshotSour
           {busyAction === 'checkpoint' ? <LoaderCircle className="size-3 animate-spin" /> : <Camera className="size-3" />}
           <span>{t('pelago.folderSnapshot.createCheckpoint', '创建快照基线')}</span>
         </Button>
-        <Button type="button" size="xs" variant="outline" disabled={loading || isBusy || summary?.available === false || changes.length === 0} onClick={() => void handleRollback()} className="flex-1">
-          {busyAction === 'rollback' ? <LoaderCircle className="size-3 animate-spin" /> : <RotateCcw className="size-3" />}
-          <span>{t('pelago.folderSnapshot.rollback', '回滚到快照')}</span>
-        </Button>
+        {rollbackDisabledReason ? (
+          <TooltipProvider delayDuration={150}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="inline-flex flex-1 cursor-not-allowed" title={rollbackDisabledReason}>{rollbackButton}</span>
+              </TooltipTrigger>
+              <TooltipContent side="top" sideOffset={4}>{rollbackDisabledReason}</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        ) : rollbackButton}
         {summary?.hasPreRollbackBackup ? (
           <Tooltip>
             <TooltipTrigger asChild>
@@ -275,21 +284,9 @@ export const FolderSnapshotSourceControlPanel = memo(function FolderSnapshotSour
       {statusResult && summary?.available ? (
         <div className="flex items-center gap-2 border-b border-border px-3 py-1.5 text-2xs text-muted-foreground tabular-nums">
           <span>{t('pelago.folderSnapshot.changedTotal', '{{count}} 项变更', { count: statusResult.changedFileCount })}</span>
-          {statusResult.addedCount > 0 ? (
-            <span className="text-[color:var(--git-decoration-added)]">
-              +{statusResult.addedCount} {t('pelago.folderSnapshot.addedBadge', '新增')}
-            </span>
-          ) : null}
-          {statusResult.modifiedCount > 0 ? (
-            <span className="text-[color:var(--git-decoration-modified)]">
-              ~{statusResult.modifiedCount} {t('pelago.folderSnapshot.modifiedBadge', '修改')}
-            </span>
-          ) : null}
-          {statusResult.deletedCount > 0 ? (
-            <span className="text-[color:var(--git-decoration-deleted)]">
-              -{statusResult.deletedCount} {t('pelago.folderSnapshot.deletedBadge', '删除')}
-            </span>
-          ) : null}
+          {statusResult.addedCount > 0 ? <span className="text-[color:var(--git-decoration-added)]">+{statusResult.addedCount} {t('pelago.folderSnapshot.addedBadge', '新增')}</span> : null}
+          {statusResult.modifiedCount > 0 ? <span className="text-[color:var(--git-decoration-modified)]">~{statusResult.modifiedCount} {t('pelago.folderSnapshot.modifiedBadge', '修改')}</span> : null}
+          {statusResult.deletedCount > 0 ? <span className="text-[color:var(--git-decoration-deleted)]">-{statusResult.deletedCount} {t('pelago.folderSnapshot.deletedBadge', '删除')}</span> : null}
         </div>
       ) : null}
 

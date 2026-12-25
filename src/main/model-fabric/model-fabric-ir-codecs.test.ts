@@ -31,7 +31,22 @@ import {
   encodeIrToOpenAiResponsesResponse,
   parseOpenAiResponsesResponseToIr
 } from './model-fabric-responses-response-codec'
-import { extractJsonBodyUsage } from './model-fabric-sse-usage'
+import {
+  extractJsonBodyUsage,
+  readChunksWithStallWatch,
+  readMalformedFrameCount,
+  UpstreamStreamResetError
+} from './model-fabric-sse-usage'
+import { ModelFabricInProcessError, parseJsonObjectResponse } from './model-fabric-inprocess-body'
+import {
+  getModelFabricProtocolAdapter,
+  MODEL_FABRIC_PROTOCOL_ADAPTERS
+} from './model-fabric-protocol-bridge'
+import { parseAnthropicSseStream } from './model-fabric-sse-anthropic-parser'
+import { parseGeminiSseStream } from './model-fabric-sse-gemini-parser'
+import { parseOpenAiChatSseStream } from './model-fabric-sse-openai-chat-parser'
+import { parseOpenAiResponsesSseStream } from './model-fabric-sse-responses-parser'
+import type { ModelFabricStreamEvent } from './model-fabric-stream-ir-types'
 
 const tempDirs: string[] = []
 afterEach(() => {
@@ -350,5 +365,138 @@ describe('4-dialect non-streaming IR codecs', () => {
     } finally {
       gw.close()
     }
+  })
+})
+
+function sseStreamFrom(chunks: string[]): ReadableStream<Uint8Array> {
+  const enc = new TextEncoder()
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const c of chunks) {
+        controller.enqueue(enc.encode(c))
+      }
+      controller.close()
+    }
+  })
+}
+
+async function collectEvents(gen: AsyncIterable<ModelFabricStreamEvent>): Promise<ModelFabricStreamEvent[]> {
+  const out: ModelFabricStreamEvent[] = []
+  for await (const ev of gen) {
+    out.push(ev)
+  }
+  return out
+}
+
+describe('R1-19 protocol adapter registry & R1-24 SSE/HTML/reset diagnostics', () => {
+  it('registers exhaustive adapters for all 4 Model Fabric protocols', () => {
+    const protocols = ['anthropic-messages', 'openai-chat', 'openai-responses', 'gemini'] as const
+    expect(Object.keys(MODEL_FABRIC_PROTOCOL_ADAPTERS).sort()).toEqual([...protocols].sort())
+    for (const p of protocols) {
+      const adapter = getModelFabricProtocolAdapter(p)
+      expect(adapter.protocol).toBe(p)
+      expect(typeof adapter.parseRequestToIr).toBe('function')
+      expect(typeof adapter.encodeIrToRequest).toBe('function')
+      expect(typeof adapter.parseResponseToIr).toBe('function')
+      expect(typeof adapter.encodeIrToResponse).toBe('function')
+      expect(typeof adapter.resolveUpstreamUrl).toBe('function')
+      expect(typeof adapter.streamParser).toBe('function')
+      expect(typeof adapter.streamEmitter).toBe('function')
+    }
+  })
+
+  it('detects malformed SSE JSON frames in all 4 parsers (pure malformed -> stream_error; partial -> malformedFrameCount)', async () => {
+    const cases = [
+      {
+        name: 'openai-chat',
+        parse: parseOpenAiChatSseStream,
+        validFirst: 'data: {"id":"c1","choices":[{"delta":{"content":"hello"}}]}\n\n',
+        terminal: 'data: [DONE]\n\n'
+      },
+      {
+        name: 'openai-responses',
+        parse: parseOpenAiResponsesSseStream,
+        validFirst:
+          'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":0,"item":{"id":"m1","type":"message"}}\n\n' +
+          'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","item_id":"m1","delta":"hello"}\n\n',
+        terminal:
+          'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed"}}\n\n'
+      },
+      {
+        name: 'anthropic-messages',
+        parse: parseAnthropicSseStream,
+        validFirst:
+          'event: content_block_start\ndata: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":"hello"}}\n\n',
+        terminal: 'event: message_stop\ndata: {"type":"message_stop"}\n\n'
+      },
+      {
+        name: 'gemini',
+        parse: parseGeminiSseStream,
+        validFirst:
+          'data: {"candidates":[{"content":{"parts":[{"text":"hello"}]},"finishReason":"STOP"}]}\n\n',
+        terminal: ''
+      }
+    ] as const
+
+    for (const c of cases) {
+      const onlyMalformed = await collectEvents(
+        c.parse(sseStreamFrom([': keep-alive\n\n', 'data: {CORRUPT_NOT_JSON!!!\n\n', c.terminal]), {
+          model: 'test-model'
+        })
+      )
+      const errEv = onlyMalformed.find((e) => e.kind === 'stream_error')
+      expect(errEv, `${c.name} pure malformed must emit stream_error`).toMatchObject({
+        kind: 'stream_error',
+        code: 'malformed_sse'
+      })
+
+      const partial = await collectEvents(
+        c.parse(sseStreamFrom([c.validFirst, 'data: {CORRUPT_NOT_JSON!!!\n\n', c.terminal]), {
+          model: 'test-model'
+        })
+      )
+      const endEv = partial.at(-1)
+      expect(endEv?.kind, `${c.name} partial malformed should end with stream_end`).toBe('stream_end')
+      expect(readMalformedFrameCount(endEv!), `${c.name} must report malformedFrameCount`).toBe(1)
+    }
+  })
+
+  it('wraps peer TCP reset ("aborted") into UpstreamStreamResetError when local signal is not aborted', async () => {
+    const controller = new AbortController()
+    const peerResetStream = new ReadableStream<Uint8Array>({
+      pull() {
+        return Promise.reject(new Error('aborted'))
+      }
+    })
+    let caught: unknown
+    try {
+      for await (const _chunk of readChunksWithStallWatch(peerResetStream, {
+        signal: controller.signal,
+        stallMs: 5000
+      })) {
+        // unreachable
+      }
+    } catch (err) {
+      caught = err
+    }
+    expect(caught).toBeInstanceOf(UpstreamStreamResetError)
+    expect((caught as UpstreamStreamResetError).code).toBe('upstream_stream_reset')
+    expect((caught as Error).message).toContain('upstream_stream_reset')
+  })
+
+  it('detects HTTP 200 HTML gateway pages in parseJsonObjectResponse with upstream_html_response code', () => {
+    const html = Buffer.from('<html><body>502 Bad Gateway disguised as 200 HTML</body></html>', 'utf8')
+    let caught: unknown
+    try {
+      parseJsonObjectResponse(html, 'openai-chat', [], 'fake-malformed')
+    } catch (err) {
+      caught = err
+    }
+    expect(caught).toBeInstanceOf(ModelFabricInProcessError)
+    const mfErr = caught as ModelFabricInProcessError
+    expect(mfErr.code).toBe('upstream_html_response')
+    expect(mfErr.status).toBe(502)
+    expect(mfErr.message).toContain('upstream_html_response')
+    expect(mfErr.message).not.toContain('Unexpected token')
   })
 })

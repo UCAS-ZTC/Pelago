@@ -8,6 +8,7 @@ import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { toast } from 'sonner'
 import {
   isPelagoControlledBrowserToolName,
+  normalizeControlledBrowserProfileId,
   type PelagoControlledBrowserOpenLoginResult
 } from '../../../../shared/ztc-bots/pelago-controlled-browser-contract'
 import type {
@@ -19,14 +20,19 @@ import { pairNativeChatToolResults } from '../../../../shared/native-chat/tools/
 const LOGIN_OR_CAPTCHA_RE =
   /\[HUMAN_VERIFICATION_REQUIRED\]|\[OWNER_LOGIN_SUGGESTED\]|Open Controlled Browser for Owner Login|Refusing (?:browser_type on password|to interact with CAPTCHA|browser_screenshot while a CAPTCHA)/i
 const OUTPUT_URL_RE = /^URL:\s*(https?:\/\/\S+)/m
+const OUTPUT_PROFILE_ID_RE = /^Browser Profile:\s*([a-zA-Z0-9_-]{1,64})\s*$/m
 
 export type BrowserOwnerTakeoverInfo = {
   url: string | null
   host: string | null
+  profileId: string | null
   isCaptcha: boolean
 }
 
 function extractHostControlledBrowserHeader(output: string): string {
+  if (output.startsWith('Interactive Elements (') || output.startsWith('Visible Content:')) {
+    return ''
+  }
   let cut = output.length
   for (const marker of ['\nInteractive Elements (', '\nVisible Content:']) {
     const idx = output.indexOf(marker)
@@ -70,9 +76,12 @@ export function parseControlledBrowserTakeover(
       rawUrl = null
     }
   }
+  const rawProfileId = OUTPUT_PROFILE_ID_RE.exec(hostHeader)?.[1]?.trim() ?? null
+  const profileId = normalizeControlledBrowserProfileId(rawProfileId)
   return {
     url: rawUrl,
     host,
+    profileId,
     isCaptcha: /\[HUMAN_VERIFICATION_REQUIRED\]|Refusing (?:to interact with CAPTCHA|browser_screenshot while a CAPTCHA)/i.test(hostHeader)
   }
 }
@@ -134,10 +143,17 @@ export function PelagoBrowserOwnerLoginBanner({
     }
     setOpening(true)
     try {
+      const payload: { url?: string; profileId?: string } = {}
+      if (info.url) {
+        payload.url = info.url
+      }
+      if (info.profileId) {
+        payload.profileId = info.profileId
+      }
       const res = await callRuntimeRpc<PelagoControlledBrowserOpenLoginResult>(
         ownBotHost().target,
         'pelago.browser.openLoginWindow',
-        info.url ? { url: info.url } : {}
+        payload
       )
       if (!res.ok) {
         toast.error(
@@ -175,8 +191,18 @@ export function PelagoBrowserOwnerLoginBanner({
                   'Sign-in required — complete login manually in isolated browser'
                 )}
           </div>
-          {info.host ? (
-            <div className="truncate font-mono text-3xs text-muted-foreground">{info.host}</div>
+          {info.host || info.profileId ? (
+            <div className="flex flex-wrap items-center gap-1.5 font-mono text-3xs text-muted-foreground">
+              {info.host ? <span className="truncate">{info.host}</span> : null}
+              {info.profileId ? (
+                <span
+                  data-pelago-browser-takeover-profile={info.profileId}
+                  className="rounded bg-background/60 px-1 py-0.5"
+                >
+                  {info.profileId}
+                </span>
+              ) : null}
+            </div>
           ) : null}
         </div>
       </div>

@@ -1,5 +1,6 @@
 // Runtime caller identity + owner-provenance resolver for Pelago governance RPC methods.
 import type { Bot } from '../../../shared/bot-types'
+import { isPelagoExecutionGovernanceAction } from '../../../shared/ztc-bots/pelago-governance-contract'
 import { InvalidArgumentError, type RpcContext } from '../../runtime/rpc/core'
 import { isAgentRpcCaller } from '../../runtime/rpc/callers/rpc-caller-identity'
 import { getContextBotCliAuth } from '../../runtime/rpc/server/bot-cli-auth-tokens'
@@ -12,6 +13,36 @@ import {
   type PelagoGovernanceDecision,
   type PelagoGovernanceRequest
 } from './pelago-governance-gate'
+
+function isPrivilegedGovernanceMutationForBrowser(request: PelagoGovernanceRequest): boolean {
+  if (request.touchesPrivilegePolicy || isPelagoExecutionGovernanceAction(request.action)) {
+    return true
+  }
+  switch (request.action) {
+    case 'shared_soul.set':
+    case 'shared_defaults.set':
+    case 'shared_memory.edit':
+    case 'shared_memory.undo':
+    case 'department.memory.set':
+    case 'group_meta.set':
+    case 'event_rule.upsert':
+    case 'event_rule.toggle':
+    case 'event_rule.delete':
+    case 'pipeline.upsert':
+    case 'pipeline.toggle':
+    case 'pipeline.delete':
+    case 'pipeline.gate_approval':
+    case 'bot.org.assign':
+    case 'bot.configure':
+    case 'bot.create':
+    case 'department.upsert':
+    case 'department.delete':
+    case 'department.assign':
+      return true
+    default:
+      return false
+  }
+}
 
 export type PelagoResolvedCaller = {
   isAgent: boolean
@@ -122,6 +153,15 @@ export async function authorizePelagoGovernance(
   const { runtime } = context
   if (!context.caller || Boolean(context.plugin)) {
     throw new InvalidArgumentError('Governance-protected actions require a verified desktop or bot caller.')
+  }
+  if (
+    context.callerScope?.kind === 'runtime-paired' &&
+    context.callerScope.browser === true &&
+    isPrivilegedGovernanceMutationForBrowser(request)
+  ) {
+    throw new InvalidArgumentError(
+      'Browser-paired clients are not permitted to perform privileged governance mutations.'
+    )
   }
   const resolved = resolveCallerBotFromRpc(context, callerFields)
 

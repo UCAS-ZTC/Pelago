@@ -21,6 +21,8 @@ export type ControlledBrowserElementPreview = {
   href?: string
   isCaptchaLike?: boolean
   isPassword?: boolean
+  isPaymentField?: boolean
+  isOtpField?: boolean
 }
 
 export type ControlledBrowserTargetPeek = {
@@ -41,6 +43,7 @@ export type ControlledBrowserActionRequest =
   | {
       kind: 'open'
       sessionId: string
+      profileId?: string
       url: string
       waitMs?: number
       domainPolicy?: ControlledBrowserDomainPolicy
@@ -51,6 +54,7 @@ export type ControlledBrowserActionRequest =
   | {
       kind: 'snapshot'
       sessionId: string
+      profileId?: string
       maxChars?: number
       domainPolicy?: ControlledBrowserDomainPolicy
       vaultSecrets?: readonly string[]
@@ -60,6 +64,7 @@ export type ControlledBrowserActionRequest =
   | {
       kind: 'click'
       sessionId: string
+      profileId?: string
       ref: string
       waitMs?: number
       pinnedTarget?: ControlledBrowserPinnedTargetExpectation
@@ -71,6 +76,7 @@ export type ControlledBrowserActionRequest =
   | {
       kind: 'type'
       sessionId: string
+      profileId?: string
       ref: string
       value: string
       submit?: boolean
@@ -85,6 +91,7 @@ export type ControlledBrowserActionRequest =
   | {
       kind: 'scroll'
       sessionId: string
+      profileId?: string
       direction?: 'down' | 'up' | 'top' | 'bottom'
       pixels?: number
       ref?: string
@@ -97,6 +104,7 @@ export type ControlledBrowserActionRequest =
   | {
       kind: 'screenshot'
       sessionId: string
+      profileId?: string
       label?: string
       domainPolicy?: ControlledBrowserDomainPolicy
       vaultSecrets?: readonly string[]
@@ -129,13 +137,19 @@ export type ControlledBrowserHostBridge = {
   peekTarget: (sessionId: string, ref?: string) => ControlledBrowserTargetPeek
   closeSession: (sessionId: string) => Promise<void>
   destroyAll: () => Promise<void>
-  getStatus: () => Promise<PelagoControlledBrowserSessionStatus>
+  getStatus: (profileId?: string) => Promise<PelagoControlledBrowserSessionStatus>
+  listDiscoveredProfileIds?: () => Promise<string[]>
   openOwnerLoginWindow: (options: {
     url?: string
+    profileId?: string
+    profileLabel?: string
     blockedDomains?: readonly string[]
     vaultSecrets?: readonly string[]
   }) => Promise<PelagoControlledBrowserOpenLoginResult>
-  clearSession: () => Promise<PelagoControlledBrowserClearResult>
+  clearSession: (
+    profileId?: string,
+    knownProfileIds?: readonly string[]
+  ) => Promise<PelagoControlledBrowserClearResult>
 }
 
 let hostControlledBrowserBridge: ControlledBrowserHostBridge | null = null
@@ -186,22 +200,27 @@ export async function destroyAllControlledBrowsers(): Promise<void> {
   await hostControlledBrowserBridge?.destroyAll().catch(() => undefined)
 }
 
-export async function getControlledBrowserSessionStatus(): Promise<PelagoControlledBrowserSessionStatus> {
+export async function getControlledBrowserSessionStatus(
+  profileId?: string
+): Promise<PelagoControlledBrowserSessionStatus> {
   if (!hostControlledBrowserBridge) {
     return {
       available: false,
       partitionName: 'pelago-bot-browser',
+      ...(profileId ? { profileId } : {}),
       signedInDomainCount: 0,
       signedInDomains: [],
       activeBotPages: 0,
       loginWindowOpen: false
     }
   }
-  return hostControlledBrowserBridge.getStatus()
+  return hostControlledBrowserBridge.getStatus(profileId)
 }
 
 export async function openControlledBrowserOwnerLogin(options: {
   url?: string
+  profileId?: string
+  profileLabel?: string
   blockedDomains?: readonly string[]
   vaultSecrets?: readonly string[]
 }): Promise<PelagoControlledBrowserOpenLoginResult> {
@@ -216,9 +235,19 @@ export async function openControlledBrowserOwnerLogin(options: {
   return hostControlledBrowserBridge.openOwnerLoginWindow(options)
 }
 
-export async function clearControlledBrowserSession(): Promise<PelagoControlledBrowserClearResult> {
+export async function listDiscoveredControlledBrowserProfileIds(): Promise<string[]> {
+  if (!hostControlledBrowserBridge?.listDiscoveredProfileIds) {
+    return []
+  }
+  return hostControlledBrowserBridge.listDiscoveredProfileIds().catch(() => [])
+}
+
+export async function clearControlledBrowserSession(
+  profileId?: string,
+  knownProfileIds?: readonly string[]
+): Promise<PelagoControlledBrowserClearResult> {
   if (!hostControlledBrowserBridge) {
     return { ok: false, clearedDomains: 0, closedBotPages: 0 }
   }
-  return hostControlledBrowserBridge.clearSession()
+  return hostControlledBrowserBridge.clearSession(profileId, knownProfileIds)
 }

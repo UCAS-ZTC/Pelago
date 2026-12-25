@@ -42,6 +42,7 @@ import {
   readLocalLogSnapshot,
   type LocalFileContent
 } from '../../../filesystem/local-file-io/filesystem-file-content-inspection'
+import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 
 export function registerFilesystemReadHandlers(
   context: FilesystemHandlerContext,
@@ -49,9 +50,11 @@ export function registerFilesystemReadHandlers(
 ): void {
   registerFilesystemChunkReadHandler(context, ipc)
   const { store } = context
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
 
-  ipc.handle(
+  trustedIpc.handle(
     'fs:readDir',
+    'main-only',
     async (
       _event,
       args: {
@@ -101,8 +104,9 @@ export function registerFilesystemReadHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'fs:readFile',
+    'main-only',
     async (
       event,
       args: {
@@ -114,6 +118,8 @@ export function registerFilesystemReadHandlers(
         wakeWslDistro?: boolean
         /** A viewer that reads images and PDFs by URL; other readers keep their base64. */
         rangePreview?: boolean
+        /** Explicit text encoding override for "Reopen with Encoding". */
+        encoding?: string
       }
     ): Promise<LocalFileContent> => {
       if (args.connectionId) {
@@ -136,7 +142,8 @@ export function registerFilesystemReadHandlers(
           return args.includeLocalLogMetadata === true
             ? readLocalLogSnapshot(filePath)
             : readLocalFileContent(filePath, {
-                imageBySignature: args.access?.kind === 'chat-image'
+                imageBySignature: args.access?.kind === 'chat-image',
+                encoding: args.encoding
               })
         },
         { wake: args.wakeWslDistro === true }
@@ -144,13 +151,14 @@ export function registerFilesystemReadHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'fs:readPreviewRange',
+    'main-only',
     (event, args: { url: string; offset: number; length: number }) =>
       readPreviewGrantRange(event.sender, String(args?.url), args?.offset, args?.length)
   )
 
-  ipc.handle('fs:grantRuntimeFilePreview', (event, args: unknown) => {
+  trustedIpc.handle('fs:grantRuntimeFilePreview', 'main-only', (event, args: unknown) => {
     const remote = parseRemoteFilePreviewAddress(args)
     if (!remote) {
       throw new Error('Invalid preview path')
@@ -158,8 +166,9 @@ export function registerFilesystemReadHandlers(
     return grantRemoteFilePreview(event, remote, store)
   })
 
-  ipc.handle(
+  trustedIpc.handle(
     'fs:listMarkdownDocuments',
+    'main-only',
     async (
       _event,
       args: { rootPath: string; connectionId?: string }
@@ -187,8 +196,9 @@ export function registerFilesystemReadHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'fs:stat',
+    'main-only',
     async (
       _event,
       args: {
@@ -213,8 +223,9 @@ export function registerFilesystemReadHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'fs:findSymlinkBelowRoot',
+    'main-only',
     (
       _event,
       args: { rootPath: string; path: string; which: 'first' | 'deepest' }
@@ -230,8 +241,9 @@ export function registerFilesystemReadHandlers(
       })
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'fs:pathsExist',
+    'main-only',
     async (
       _event,
       args: { filePaths: string[]; connectionId?: string }
@@ -262,8 +274,9 @@ export function registerFilesystemReadHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'fs:pathExists',
+    'main-only',
     async (
       _event,
       args: { filePath: string; connectionId?: string; access?: LocalFileAccess }

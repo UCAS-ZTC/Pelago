@@ -14,6 +14,7 @@ import { registerEphemeralVmRuntimeHandlers } from './ephemeral-vm-runtime-handl
 import type { PluginService } from '../../plugins/plugin-service'
 import { getApprovedPluginVmRecipes } from '../../plugins/contributions/plugin-approved-vm-recipes'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import {
   cancelEphemeralVmProvision,
   handleEphemeralVmProvision,
@@ -45,19 +46,23 @@ export function registerEphemeralVmHandlers(
     reconcileInterruptedEphemeralVmProvisionsOnStartup(app.getPath('userData'))
   }
 
-  ipc.handle('ephemeralVm:listRecipes', async (_event, args: { repoId: string }) => {
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+
+  trustedIpc.handle('ephemeralVm:listRecipes', 'main-only', async (_event, args: { repoId: string }) => {
     return listRecipes(store, args.repoId, await getApprovedPluginVmRecipes(pluginService))
   })
 
-  ipc.handle(
+  trustedIpc.handle(
     'ephemeralVm:listRecipeCatalog',
+    'main-only',
     async (): Promise<EphemeralVmRecipeCatalogEntry[]> => {
       return listRecipeCatalog(store, await getApprovedPluginVmRecipes(pluginService))
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'ephemeralVm:doctor',
+    'main-only',
     async (
       _event,
       args: { repoId: string; recipeId: string }
@@ -76,14 +81,16 @@ export function registerEphemeralVmHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'ephemeralVm:provision',
+    'main-only',
     (event, args: EphemeralVmProvisionIpcArgs): Promise<EphemeralVmProvisionIpcResult> =>
       handleEphemeralVmProvision(event, args, store, pluginService)
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'ephemeralVm:cancelProvision',
+    'main-only',
     (_event, args: { provisionId: string }): { cancelled: boolean } =>
       cancelEphemeralVmProvision(args.provisionId)
   )

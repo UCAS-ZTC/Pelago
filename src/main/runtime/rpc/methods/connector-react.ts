@@ -2,6 +2,7 @@
 import { ConnectorReact } from '../../../../shared/rpc-contract/connectors/connector-params'
 import { defineMethod } from '../core'
 import { ConnectorActError, actAsBot } from './connector-act'
+import { assertConnectorBotSessionCaller } from './connector-session-auth'
 import { readBotTurn } from './orchestration/messaging/bot-recipient'
 import type { BotRequestConversation, BotWakingPlace } from '../../../bots/bot-request-asker'
 
@@ -36,6 +37,12 @@ export const CONNECTOR_REACT_METHOD = defineMethod({
   permission: 'workspace',
   params: ConnectorReact,
   handler: async ({ sessionId, emoji }, context) => {
+    assertConnectorBotSessionCaller(
+      sessionId,
+      context,
+      "This isn't a bot's chat. Connector actions act as a bot: run them from a bot's chat or one of its automation runs.",
+      (msg) => new ConnectorActError('not_a_bot_session', msg)
+    )
     const { runtime } = context
     const { turn, conversation } = runtime.bots.enabled()
       ? await readBotTurn(runtime, runtime.getOrchestrationDb(), sessionId)

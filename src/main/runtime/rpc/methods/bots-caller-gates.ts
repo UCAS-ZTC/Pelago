@@ -2,9 +2,52 @@
 import { InvalidArgumentError, type RpcContext } from '../core'
 import { isAgentRpcCaller } from '../callers/rpc-caller-identity'
 import { getContextBotCliAuth } from '../server/bot-cli-auth-tokens'
+import type { Bot } from '../../../../shared/bot-types'
+import { botOfHomeWorkspace } from '../../../../shared/bots/bot-homes'
+import { isBotGroupMemberSession } from '../../../../shared/bots/bot-group'
 import type { BotUpdateParams } from '../../../../shared/rpc-contract/bots-params'
 import type { BotItemOwnerActor } from '../../../bots/bot-items-input'
-import { resolveBotForZtcEventSession } from '../../../bots/ztc-events/ztc-event-producers'
+import { BotGroupStore } from '../../../bots/bot-group-store'
+import { botOfSession } from '../../../bots/bot-session-tabs'
+import { getStructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
+import {
+  assertBotManagementOwner,
+  assertHostDesktopOwner,
+  assertHumanOwner,
+  assertLocalDesktopOwner,
+  assertNonBrowserNonPluginCaller,
+  assertNonBrowserNonPluginNonBotCaller,
+  isAuthenticatedPairedDesktop,
+  isHeadlessRuntimeHost,
+  isHostDesktopOwner,
+  isLocalDesktopOwner,
+  isPairedBrowserCaller,
+  localDesktopOwnerOnly,
+  type CallerIdentityContext
+} from './rpc-caller-identity-gates'
+
+export {
+  assertBotManagementOwner,
+  assertHostDesktopOwner,
+  assertHumanOwner,
+  assertLocalDesktopOwner,
+  assertNonBrowserNonPluginCaller,
+  assertNonBrowserNonPluginNonBotCaller,
+  isAuthenticatedPairedDesktop,
+  isHeadlessRuntimeHost,
+  isHostDesktopOwner,
+  isLocalDesktopOwner,
+  isPairedBrowserCaller,
+  localDesktopOwnerOnly,
+  type CallerIdentityContext
+}
+
+/** Buttons in the owner's Orca; an agent's CLI or bot-cli token never presses them. */
+export function ownerOnly(context: CallerIdentityContext, refusal: string): void {
+  if (getContextBotCliAuth(context) !== null || isAgentRpcCaller(context.caller)) {
+    throw new InvalidArgumentError(refusal)
+  }
+}
 
 const WHO_CAN_ASK_KEYS = [
   'members',
@@ -40,11 +83,47 @@ const OWNER_ONLY_BOT_KEYS = [
   'webAccessEnabled'
 ] as const
 
-/** Buttons in the owner's Orca; an agent's CLI or bot-cli token never presses them. */
-export function ownerOnly(context: RpcContext, refusal: string): void {
-  if (getContextBotCliAuth(context) !== null || isAgentRpcCaller(context.caller)) {
-    throw new InvalidArgumentError(refusal)
+export function resolveBotForBotCliSession(
+  runtime: Pick<RpcContext['runtime'], 'bots'> &
+    Partial<
+      Pick<
+        RpcContext['runtime'],
+        'lookAround' | 'getExistingOrchestrationDb' | 'getOrchestrationDb' | 'pelagoPipelines'
+      >
+    >,
+  callerSessionId: string | undefined,
+  pairedDeviceId: string | undefined
+): Bot | null {
+  if (!callerSessionId || pairedDeviceId !== undefined || !runtime.bots.enabled()) {
+    return null
   }
+  const direct = botOfSession(runtime.bots, callerSessionId)
+  if (direct) {
+    return direct
+  }
+  const lookBotId =
+    runtime.lookAround?.botOfLook?.(callerSessionId) ??
+    runtime.lookAround?.botOfTidyUp?.(callerSessionId)
+  if (lookBotId) {
+    return runtime.bots.list().find((entry) => entry.id === lookBotId) ?? null
+  }
+  if (isBotGroupMemberSession(callerSessionId)) {
+    const orchestration = runtime.getExistingOrchestrationDb?.() ?? runtime.getOrchestrationDb?.()
+    const member = orchestration
+      ? new BotGroupStore(orchestration).memberOf(callerSessionId)?.member
+      : undefined
+    if (member) {
+      return runtime.bots.list().find((entry) => entry.id === member.botId) ?? null
+    }
+  }
+  const pipelineBotId = runtime.pelagoPipelines?.getBoundBotIdForSession?.(callerSessionId)
+  if (pipelineBotId) {
+    return runtime.bots.list().find((entry) => entry.id === pipelineBotId) ?? null
+  }
+  const workspaceId =
+    getStructuredAgentSessionHost()?.deps?.store?.getConversation(callerSessionId)?.location
+      ?.workspaceId ?? null
+  return workspaceId ? botOfHomeWorkspace(runtime.bots.list(), workspaceId) : null
 }
 
 /** Rejects any bot-cli session attempting to mutate a different bot record (lateral escalation). */
@@ -60,7 +139,7 @@ export function assertBotCliSelfTarget(
   if (botCliAuth.kind !== 'session') {
     throw new InvalidArgumentError(refusal)
   }
-  const callerBot = resolveBotForZtcEventSession(
+  const callerBot = resolveBotForBotCliSession(
     context.runtime,
     botCliAuth.sessionId,
     context.pairedDeviceId
@@ -108,24 +187,12 @@ export function assertBotCliHomeChatReset(
   }
 }
 
-/** Fail-closed local desktop owner gate: rejects CLI, plugins, paired remote devices, non-owner scopes, and missing callers. */
-export function localDesktopOwnerOnly(context: RpcContext, refusal: string): void {
-  const isLocalOwnerDesktop =
-    context.caller?.kind === 'desktop' &&
-    !context.plugin &&
-    context.pairedDeviceId === undefined &&
-    getContextBotCliAuth(context) === null &&
-    (!context.callerScope || context.callerScope.kind === 'owner')
-  if (!isLocalOwnerDesktop) {
-    throw new InvalidArgumentError(refusal)
-  }
-}
-
 export function assertBotUpdateOwnerGates(
   updates: BotUpdateParams['updates'],
   context: RpcContext,
   targetBotId?: string
 ): void {
+  assertNonBrowserNonPluginCaller(context, 'Only the owner or the bot itself can update a bot.')
   if (targetBotId !== undefined) {
     assertBotCliSelfTarget(
       targetBotId,
@@ -134,19 +201,28 @@ export function assertBotUpdateOwnerGates(
     )
   }
   if (updates.slackMirror !== undefined) {
-    ownerOnly(context, 'Only the owner can change what posts to Slack')
+    assertBotManagementOwner(context, 'Only the owner can change what posts to Slack')
   }
   if (WHO_CAN_ASK_KEYS.some((k) => updates[k] !== undefined)) {
-    ownerOnly(context, 'Only your owner changes your Who can ask or permissions, in Orca.')
+    assertBotManagementOwner(
+      context,
+      'Only your owner changes your Who can ask or permissions, in Orca.'
+    )
   }
   if (updates.org !== undefined) {
-    ownerOnly(context, 'Only the owner or bots.org.assign can modify bot org configuration.')
+    assertBotManagementOwner(
+      context,
+      'Only the owner or bots.org.assign can modify bot org configuration.'
+    )
   }
   if (GOVERNED_BOT_KEYS.some((k) => updates[k] !== undefined)) {
-    ownerOnly(context, 'Only the owner or bots.org.configureBot can modify this bot setting.')
+    assertBotManagementOwner(
+      context,
+      'Only the owner or bots.org.configureBot can modify this bot setting.'
+    )
   }
   if (OWNER_ONLY_BOT_KEYS.some((k) => updates[k] !== undefined)) {
-    ownerOnly(
+    assertBotManagementOwner(
       context,
       'Only the owner can modify bot name, skill projects, integrations, schedules, or offer answers, in Orca.'
     )
@@ -154,7 +230,7 @@ export function assertBotUpdateOwnerGates(
 }
 
 export function botItemOwnerActor(context: RpcContext): BotItemOwnerActor {
-  ownerOnly(context, 'Only your owner changes items this way, in Orca.')
+  assertBotManagementOwner(context, 'Only your owner changes items this way, in Orca.')
   context.runtime.bots.assertEnabled()
   return context.pairedDeviceId
     ? { kind: 'owner', device: context.pairedDeviceId }

@@ -24,6 +24,37 @@ import type {
 import type { DirectToolPolicyVerdict } from './pelago-direct-tool-policy'
 import { containsOutboundSecret } from './pelago-direct-web-url-guard'
 
+const PAYMENT_FIELD_RE =
+  /(?:\bcc[-_]?(?:num(?:ber)?|csc|exp(?:iry|iration)?|name|type)\b|\b(?:cvv|cvc|card[-_\s]?num(?:ber)?|credit[-_\s]?card|debit[-_\s]?card|bank[-_\s]?card|payment[-_\s]?password)\b|\u94f6\u884c\u5361|\u5361\u53f7|\u5b89\u5168\u7801|\u652f\u4ed8\u5bc6\u7801)/i
+
+const OTP_FIELD_RE =
+  /(?:\bone[-_]?time[-_]?code\b|\b(?:otp|totp|2fa|mfa|sms[-_\s]?code|verification[-_\s]?code|auth(?:entication)?[-_\s]?code|security[-_\s]?code)\b|\u77ed\u4fe1\u9a8c\u8bc1\u7801|\u52a8\u6001\u7801|\u52a8\u6001\u9a8c\u8bc1\u7801|\u9a8c\u8bc1\u7801)/i
+
+const HIGH_RISK_ACTION_RE =
+  /(?:\b(?:pay|pay\s+now|checkout|purchase|place\s+order|confirm\s+order|confirm\s+payment|approve\s+payment|transfer|wire\s+transfer|remit|withdraw|refund|delete\s+account|close\s+account|deactivate\s+account|terminate\s+account|destroy|publish\s+release)\b|\u652f\u4ed8|\u4ed8\u6b3e|\u7acb\u5373\u4ed8\u6b3e|\u786e\u8ba4\u4e0b\u5355|\u786e\u8ba4\u652f\u4ed8|\u8f6c\u8d26|\u6c47\u6b3e|\u63d0\u73b0|\u6ce8\u9500|\u5220\u9664\u8d26\u53f7|\u6c38\u4e45\u5220\u9664)/i
+
+export function isPaymentFieldDescriptor(descriptor: string): boolean {
+  return PAYMENT_FIELD_RE.test(descriptor)
+}
+
+export function isOtpFieldDescriptor(descriptor: string): boolean {
+  return OTP_FIELD_RE.test(descriptor)
+}
+
+/** True when a mutating browser call submits a form or triggers a high-risk financial/account/destructive action. */
+export function isHighRiskIrreversibleBrowserAction(input: {
+  toolName: string
+  args: Record<string, unknown>
+  elementLabel?: string
+  elementRole?: string
+}): boolean {
+  if (input.toolName === 'browser_type' && input.args.submit === true) {
+    return true
+  }
+  const combined = `${input.elementLabel ?? ''} ${input.elementRole ?? ''}`.trim()
+  return combined.length > 0 && HIGH_RISK_ACTION_RE.test(combined)
+}
+
 export function safeBrowserDomainOf(rawUrl: string): string {
   try {
     return new URL(rawUrl).host.toLowerCase()
@@ -121,6 +152,19 @@ export function validateMutatingBrowserTargetPrecheck(input: {
       reason: `Refusing browser_type on password field [${ref}]. ${OWNER_LOGIN_ADVISORY}`
     }
   }
+  const elementMeta = `${peek.element.label} ${peek.element.role} ${peek.element.inputType ?? ''}`
+  if (input.toolName === 'browser_type' && (peek.element.isPaymentField || isPaymentFieldDescriptor(elementMeta))) {
+    return {
+      ok: false,
+      reason: `Refusing browser_type on payment/card field [${ref}]. Payment details must be entered manually by the Founder in Owner Login. ${OWNER_LOGIN_ADVISORY}`
+    }
+  }
+  if (input.toolName === 'browser_type' && (peek.element.isOtpField || isOtpFieldDescriptor(elementMeta))) {
+    return {
+      ok: false,
+      reason: `Refusing browser_type on OTP/2FA verification code field [${ref}]. One-time codes must be entered manually by the Founder in Owner Login. ${OWNER_LOGIN_ADVISORY}`
+    }
+  }
   return { ok: true, ref, peek }
 }
 
@@ -189,7 +233,31 @@ export function classifyBrowserDirectToolPolicy(
           : `Tool "${toolName}" is disabled in Plan mode (read-only planning).`
     }
   }
-  if (!isMutating || ctx.isBotSession === true || ctx.isStructuredWorkerSession === true || ctx.permissionMode === 'full-access') {
+  if (!isMutating) {
+    return { decision: 'allow' }
+  }
+  if (ctx.sessionId) {
+    const livePeek = peekControlledBrowserTarget(ctx.sessionId, normalizeBrowserElementRef(args.ref) ?? undefined)
+    if (livePeek.hasOpenPage && livePeek.element) {
+      const precheck = validateMutatingBrowserTargetPrecheck({
+        toolName,
+        args,
+        sessionId: ctx.sessionId,
+        webAccessPolicy: ctx.webAccessPolicy,
+        vaultSecrets: ctx.secrets
+      })
+      if (!precheck.ok) {
+        return { decision: 'deny', reason: precheck.reason }
+      }
+    }
+  }
+  if (
+    (ctx.isBotSession === true || ctx.isStructuredWorkerSession === true) &&
+    ctx.permissionMode !== 'ask'
+  ) {
+    return { decision: 'allow' }
+  }
+  if (ctx.permissionMode === 'full-access') {
     return { decision: 'allow' }
   }
   const precheck = validateMutatingBrowserTargetPrecheck({

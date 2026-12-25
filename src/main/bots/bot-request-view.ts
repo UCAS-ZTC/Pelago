@@ -14,6 +14,7 @@ import {
 } from '../../shared/orchestration/mailbox/paired-sender-name'
 import { selfNamedSenderName } from '../../shared/orchestration/mailbox/sender-address-name'
 import { AUTOMATION_EVENT_SOURCE_NAMES } from '../automations/automation-event-prompt'
+import { isPelagoDirectRecipient } from '../runtime/orchestration/mailbox/formatting/message-formatting'
 import { BOT_REQUEST_UNREAD_NOTE } from './bot-request-pending-view'
 
 /** What Orca keeps beside the mail: never written from the sender's own fields. */
@@ -202,7 +203,8 @@ export function botRequestChatTitle(
 export function botRequestView(
   record: BotRequestRecord,
   messageId: string,
-  from: string
+  from: string,
+  options?: { recipientAgent?: string }
 ): Record<string, string> {
   const sender = senderOf(record, from)
   const askers = askersOf(record)
@@ -215,7 +217,14 @@ export function botRequestView(
       next: `Use it in your own work if it bears on it. If it needs nothing from you, stay silent with ${BOT_QUIET_MARKER}.`
     }
   }
-  const reply = (body: string) => `orca orchestration reply --id ${messageId} --body "${body}"`
+  const useNativeReply = isPelagoDirectRecipient({
+    botId: record.toBotId,
+    recipientAgent: options?.recipientAgent
+  })
+  const reply = (body: string) =>
+    useNativeReply
+      ? `call native tool teammate_reply({ message_id: "${messageId}", body: "${body}" }) \u2014 NEVER invoke run_shell with orchestration reply`
+      : `orca orchestration reply --id ${messageId} --body "${body}"`
   const kind =
     record.purpose === 'handoff'
       ? 'handoff: the job is yours now'
@@ -362,10 +371,11 @@ export function botRequestPayload(
   record: BotRequestRecord,
   messageId: string,
   from: string,
-  images: readonly string[] = []
+  images: readonly string[] = [],
+  options?: { recipientAgent?: string }
 ): string {
   return JSON.stringify({
-    botRequest: botRequestView(record, messageId, from),
+    botRequest: botRequestView(record, messageId, from, options),
     ...(images.length > 0 ? { images } : {})
   })
 }

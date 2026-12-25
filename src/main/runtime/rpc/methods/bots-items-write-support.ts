@@ -22,7 +22,10 @@ import { noteBotItemWrite } from '../../../bots/bot-item-chat-notes'
 import { notifyBotItemQuestion } from '../../../bots/bot-item-question-notice'
 import { runtimeBotOwnerNotice } from '../../../bots/bot-could-not-finish'
 import { sessionCallerOf } from '../../orchestration/addressing/orchestration-caller-identity'
+import { sameSession } from '../../../bots/bot-turn-for'
 import type { RpcContext } from '../core'
+import { getContextBotCliAuth } from '../server/bot-cli-auth-tokens'
+import { assertNonBrowserNonPluginCaller } from './bots-caller-gates'
 import { itemsWriter, type BotItemWriter } from './bots-items-caller'
 import { botItemsForClient } from './bots-items-waiting-compat'
 
@@ -38,11 +41,23 @@ export type BotItemWriteResult = {
 /** Stops a write when the caller is not a bot chat, before any store work. The writer is the session
  *  the host verified; a different `callerSessionId` is refused. */
 export function writerOf(params: { callerSessionId?: string }, context: RpcContext): BotItemWriter {
+  assertNonBrowserNonPluginCaller(
+    context,
+    "Only a bot writes items, from one of its own chats. Run this from the bot's chat."
+  )
   context.runtime.bots.assertEnabled()
+  const botCliAuth = getContextBotCliAuth(context)
+  if (botCliAuth?.kind === 'shared-tool-process') {
+    throw new BotItemError(
+      'invalid_argument',
+      "Only a bot writes items, from one of its own chats. Run this from the bot's chat."
+    )
+  }
   const sessionId = sessionCallerOf(context.orchestrationCaller)?.sessionId ?? undefined
   if (
     !sessionId ||
-    (params.callerSessionId !== undefined && params.callerSessionId !== sessionId)
+    (botCliAuth?.kind === 'session' && !sameSession(botCliAuth.sessionId, sessionId)) ||
+    (params.callerSessionId !== undefined && !sameSession(params.callerSessionId, sessionId))
   ) {
     throw new BotItemError(
       'invalid_argument',

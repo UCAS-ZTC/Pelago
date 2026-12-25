@@ -10,7 +10,9 @@ import {
   fetchPelagoModelPolicy
 } from '@/components/settings/bots/ztc-shared/pelago-model-registry-client'
 import { useTranslate } from '@/i18n/use-translate'
+import { onBotsChanged } from '@/lib/bots-changed-window-event'
 import { runWithFinally } from '@/lib/run-with-finally'
+import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
 import type { Bot } from '../../../../shared/bot-types'
 import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
 import type { PelagoModelFinopsSummary } from '../../../../shared/ztc-bots/pelago-model-finops-types'
@@ -83,6 +85,7 @@ export function PelagoModelFinopsCard({
     () => (envId === null ? { kind: 'local' } : { kind: 'environment', environmentId: envId }),
     [envId]
   )
+  const hostId = useMemo(() => getRuntimeTargetHostId(stableTarget), [stableTarget])
   const needCompanyPolicy = propCompanyPolicy === undefined
   const needDepartments = propDepartments === undefined
   const targetKey = envId === null ? 'local' : `env:${envId}`
@@ -209,6 +212,21 @@ export function PelagoModelFinopsCard({
     mountedRef.current = true
     return () => { mountedRef.current = false }
   }, [])
+
+  useEffect(() => {
+    if (offline) {
+      return
+    }
+    return onBotsChanged(
+      () => {
+        if (!inFlightManualFetchRef.current) {
+          void fetchSummary(windowDays, scope, false)
+        }
+      },
+      hostId,
+      { kinds: ['finops', 'settings'] }
+    )
+  }, [fetchSummary, hostId, offline, scope, windowDays])
 
   useEffect(() => {
     if (offline) {

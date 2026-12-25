@@ -5,6 +5,7 @@ import {
 } from '../../browser/cookies/browser-google-cookie-clear-target'
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import { isTrustedBrowserRenderer } from './browser-renderer-trust'
 
 export function registerGoogleCookieClearHandlers(ipc: IpcHandleRegistrar = ipcMain): void {
@@ -22,14 +23,15 @@ export function registerGoogleCookieClearHandlers(ipc: IpcHandleRegistrar = ipcM
       ipcMain.removeHandler(channel)
     }
   }
-  ipc.handle('browser:session:googleCookieClearTarget', (event, args: unknown) => {
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle('browser:session:googleCookieClearTarget', 'main-only', (event, args: unknown) => {
     if (!isTrustedBrowserRenderer(event.sender)) {
       return null
     }
     const parsed = clearTarget.pick({ profileId: true, environmentId: true }).parse(args)
     return googleCookieClearLocalTarget(parsed.profileId, parsed.environmentId)
   })
-  ipc.handle('browser:session:clearGoogleCookies', (event, args: unknown) => {
+  trustedIpc.handle('browser:session:clearGoogleCookies', 'main-only', (event, args: unknown) => {
     if (!isTrustedBrowserRenderer(event.sender)) {
       throw new Error('Not authorized')
     }

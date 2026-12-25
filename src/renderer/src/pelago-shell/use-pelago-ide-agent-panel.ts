@@ -40,6 +40,7 @@ import {
   type PelagoIdeExecutionTarget
 } from './pelago-ide-agent-session-registry'
 import type { PelagoIdeModelSelectionRef } from './pelago-ide-agent-session-storage'
+import { usePelagoIdeFocusedFileId } from './pelago-ide-focused-file'
 import { switchPelagoWorkspaceTier } from './pelago-mode-workspace-memory'
 
 type PanelUiState = {
@@ -57,10 +58,14 @@ export function usePelagoIdeAgentPanel(worktreeId: string | null) {
   const disabledTuiAgents = useAppStore((s) => s.settings?.disabledTuiAgents)
   const enabledExternalAgents = useAppStore((s) => s.settings?.pelagoEnabledExternalAgents)
   const defaultModelFabric = useAppStore((s) => s.settings?.pelagoDefaultModelFabric ?? null)
-  const openFiles = useAppStore((s) => s.openFiles)
-  const activeFileId = useAppStore((s) =>
-    worktreeId ? (s.activeFileIdByWorktree[worktreeId] ?? null) : s.activeFileId
-  )
+  const focusedFileId = usePelagoIdeFocusedFileId(worktreeId)
+  const activeFileRelativePath = useAppStore((s) => {
+    if (!worktreeId || !focusedFileId) {
+      return null
+    }
+    const candidate = s.openFiles.find((f) => f.id === focusedFileId && f.worktreeId === worktreeId)
+    return candidate && isRealWorkspaceFileTab(candidate) ? candidate.relativePath : null
+  })
   const rawGitEntries = useAppStore((s) => (worktreeId ? s.gitStatusByWorktree[worktreeId] : undefined))
   const gitEntries = useMemo(() => rawGitEntries ?? [], [rawGitEntries])
   const ownerHostId = useAppStore((s) =>
@@ -191,13 +196,13 @@ export function usePelagoIdeAgentPanel(worktreeId: string | null) {
       setSelectedAgent('pelago-direct')
       setLaunchError(null)
       setSetupAttentionCount(0)
-      if (worktreeId && activeThread) {
+      if (worktreeId && activeThread && (!currentSession || currentSession.agent === 'pelago-direct')) {
         updatePelagoIdeAgentThread(effectiveHostId, worktreeId, activeThread.threadId, {
           agent: 'pelago-direct', modelSelection: selection
         })
       }
     },
-    [activeThread, effectiveHostId, setDraftModelSelection, setLaunchError, setSelectedAgent, setSetupAttentionCount, worktreeId]
+    [activeThread, currentSession, effectiveHostId, setDraftModelSelection, setLaunchError, setSelectedAgent, setSetupAttentionCount, worktreeId]
   )
 
   const effectivePersonaBotId = employeeBindingEnabled
@@ -210,10 +215,6 @@ export function usePelagoIdeAgentPanel(worktreeId: string | null) {
   const boundEmployeeUnavailable = Boolean(
     employeeBindingEnabled && localBotsLoaded && currentSession?.personaBotId && !effectivePersonaBot
   )
-  const activeFileRelativePath = useMemo(() => {
-    const candidate = openFiles.find((f) => f.id === activeFileId && f.worktreeId === worktreeId) ?? null
-    return candidate && isRealWorkspaceFileTab(candidate) ? candidate.relativePath : null
-  }, [activeFileId, openFiles, worktreeId])
 
   const handleOpenModelFabricSettings = useCallback(() => {
     switchPelagoWorkspaceTier('simple', { exitZen: true, skipRestore: true })
@@ -230,9 +231,11 @@ export function usePelagoIdeAgentPanel(worktreeId: string | null) {
       worktreeId: reviewWtId,
       worktreePath: reviewWtPath,
       gitEntries,
-      placementWorkspaceId: worktreeId
+      placementWorkspaceId: worktreeId,
+      isGitWorkspace,
+      hostId: effectiveHostId
     })
-  }, [activeThread?.executionTarget, activeThread?.targetWorktreeId, effectiveHostId, gitEntries, remoteRootPath, worktreeId])
+  }, [activeThread?.executionTarget, activeThread?.targetWorktreeId, effectiveHostId, gitEntries, isGitWorkspace, remoteRootPath, worktreeId])
 
   const startSessionWithPrompt = useCallback(
     async ({ prompt, contextBlocks }: { prompt: string; contextBlocks?: string }) => {

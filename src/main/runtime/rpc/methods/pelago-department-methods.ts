@@ -18,7 +18,7 @@ import {
 } from '../../../bots/pelago-org/pelago-department-mutations'
 import { authorizePelagoGovernance } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import { defineMethod, InvalidArgumentError } from '../core'
-import { ownerOnly } from './bots-caller-gates'
+import { assertBotManagementOwner } from './bots-caller-gates'
 import {
   PELAGO_DEPARTMENT_AUX_METHODS,
   queueDepartmentProposal,
@@ -33,7 +33,10 @@ export const PELAGO_DEPARTMENT_METHODS = [
     params: PelagoDepartmentUpsertParams,
     handler: async (params, context) => {
       if (params.modelPolicy !== undefined) {
-        ownerOnly(context, 'Only the owner can modify department model routing policies.')
+        assertBotManagementOwner(
+          context,
+          'Only the owner can modify department model routing policies.'
+        )
       }
       const allDepts = await context.runtime.pelagoOrg.listDepartments()
       const existingDept = params.deptId
@@ -46,7 +49,7 @@ export const PELAGO_DEPARTMENT_METHODS = [
           params.memberBotIds !== undefined ||
           (params.headBotId !== undefined && params.headBotId !== existingDept.headBotId))
       ) {
-        ownerOnly(
+        assertBotManagementOwner(
           context,
           'Only the owner can reparent or change membership of a department with a model routing policy.'
         )
@@ -57,7 +60,7 @@ export const PELAGO_DEPARTMENT_METHODS = [
         (hasPolicyInDepartmentLineage(allDepts, params.parentDeptId) ||
           hasInheritBreakInDepartmentLineage(allDepts, params.parentDeptId))
       ) {
-        ownerOnly(
+        assertBotManagementOwner(
           context,
           'Only the owner can attach a department under a lineage carrying a model routing policy.'
         )
@@ -122,7 +125,7 @@ export const PELAGO_DEPARTMENT_METHODS = [
       }
       const allDepts = await context.runtime.pelagoOrg.listDepartments()
       if (hasPolicyInDepartmentLineage(allDepts, existing.deptId)) {
-        ownerOnly(
+        assertBotManagementOwner(
           context,
           'Only the owner can delete a department governed by a model routing policy.'
         )

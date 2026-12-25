@@ -1,4 +1,5 @@
 import { type BrowserWindow, ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import type { Store } from '../../persistence/loading-store/store'
 import type { Project, ProjectUpdateArgs } from '../../../shared/project/project-types'
 import {
@@ -40,8 +41,9 @@ export function registerRepoCatalogHandlers(
 ): void {
   // Enrichment deduplicates by callback identity; per-call closures accumulate broadcasts during slow sweeps.
   const broadcastReposChanged = (): void => notifyReposChanged(mainWindow)
+  const trustedIpc = createTrustedIpcRegistrar(ipcMain)
 
-  ipcMain.handle('repos:list', () => {
+  trustedIpc.handle('repos:list', 'main-only', () => {
     scheduleMissingRepoGitRemoteIdentityEnrichment(store, { onChanged: broadcastReposChanged })
     // Git/gh username discovery must not block synchronous listing; completion triggers a refresh (#7225).
     scheduleRepoGitUsernameEnrichment(store, { onChanged: broadcastReposChanged })
@@ -49,12 +51,12 @@ export function registerRepoCatalogHandlers(
   })
 
   // The local rows `repos:list` hides once their WSL host owns them; read-only, for their chats.
-  ipcMain.handle('repos:listWslMoved', () =>
+  trustedIpc.handle('repos:listWslMoved', 'main-only', () =>
     listWslMovedProjects(store.getRepos(), store.getFolderWorkspaces())
   )
 
   // Desktop-only reads (environment registry and saved state): never wakes a stopped distro.
-  ipcMain.handle('repos:listHostCatalogSnapshots', async () =>
+  trustedIpc.handle('repos:listHostCatalogSnapshots', 'main-only', async () =>
     listHostRepoCatalogSnapshots(
       store,
       (await listEnvironments(getRuntimeEnvironmentRegistryRoot())).filter(
@@ -63,29 +65,34 @@ export function registerRepoCatalogHandlers(
     )
   )
 
-  ipcMain.handle('projects:list', () => {
+  trustedIpc.handle('projects:list', 'main-only', () => {
     scheduleMissingRepoGitRemoteIdentityEnrichment(store, { onChanged: broadcastReposChanged })
     return store.getProjects()
   })
 
-  ipcMain.handle('projects:update', (_event, rawArgs: ProjectUpdateArgs): Project | null => {
-    const args = parseProjectGroupIpcArgs(
-      ProjectUpdateIpcArgs,
-      rawArgs,
-      'project_update_invalid_args'
-    )
-    const project = store.getProjects().find((entry) => entry.id === args.projectId)
-    assertWslMoveReposWritable(store, project?.sourceRepoIds ?? [])
-    return store.updateProject(args.projectId, args.updates)
-  })
+  trustedIpc.handle(
+    'projects:update',
+    'main-only',
+    (_event, rawArgs: ProjectUpdateArgs): Project | null => {
+      const args = parseProjectGroupIpcArgs(
+        ProjectUpdateIpcArgs,
+        rawArgs,
+        'project_update_invalid_args'
+      )
+      const project = store.getProjects().find((entry) => entry.id === args.projectId)
+      assertWslMoveReposWritable(store, project?.sourceRepoIds ?? [])
+      return store.updateProject(args.projectId, args.updates)
+    }
+  )
 
-  ipcMain.handle('projectHostSetups:list', () => {
+  trustedIpc.handle('projectHostSetups:list', 'main-only', () => {
     scheduleMissingRepoGitRemoteIdentityEnrichment(store, { onChanged: broadcastReposChanged })
     return visibleProjectHostSetups(store)
   })
 
-  ipcMain.handle(
+  trustedIpc.handle(
     'repos:reorder',
+    'main-only',
     (_event, args: { orderedIds: string[] }): { status: 'applied' | 'rejected' } => {
       // Reject stale drag permutations so the renderer can resync after concurrent changes.
       const ids = Array.isArray(args?.orderedIds) ? args.orderedIds : []
@@ -98,8 +105,9 @@ export function registerRepoCatalogHandlers(
     }
   )
 
-  ipcMain.handle(
+  trustedIpc.handle(
     'repos:reorderForHost',
+    'main-only',
     (
       _event,
       args: { orderedIds: string[]; hostId: string }
@@ -119,8 +127,9 @@ export function registerRepoCatalogHandlers(
   )
 
   // Removal is host-scoped because repo IDs can collide.
-  ipcMain.handle(
+  trustedIpc.handle(
     'repos:removeForHost',
+    'main-only',
     async (_event, args: { repoId: string; hostId: string }) => {
       const hostId = normalizeExecutionHostId(args.hostId)
       if (!hostId) {

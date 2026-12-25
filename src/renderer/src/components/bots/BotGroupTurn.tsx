@@ -42,6 +42,7 @@ import { routeNativeChatHref } from '../../../../shared/native-chat/file-access/
 import type { BotGroupRoomLinks } from './use-bot-group-room-links'
 import { type BotGroupTranscriptRows, useBotGroupTranscriptRows } from './bot-group-transcript-rows'
 import { botCodedText } from '../../../../shared/bots/bot-failure-copy'
+import { localizePelagoDirectTurnNotice } from '../native-chat/messages/notices/pelago-direct-notice-i18n'
 const noItems: never[] = []
 export const BotGroupTurn = memo(function BotGroupTurn({
   hostId,
@@ -102,24 +103,37 @@ export const BotGroupTurn = memo(function BotGroupTurn({
     (item) => item.clientMessageId === turn.operationId || item.queuedMessageId === turn.operationId
   )
   const queued = session?.queuedMessages.holds(turn.operationId)
-  const working = !turn.revoked && lifecycle?.state === 'running'
-  const rejection =
+  const rawRejection =
     (turn.error === undefined ? null : botCodedText(turn.error, turn.failure, t)) ??
     (submission?.dispatchState === 'rejected' ? submission.reason : null)
+  const rejection = rawRejection === null ? null : localizePelagoDirectTurnNotice(rawRejection, t)
+  const turnStarted = Boolean(lifecycle)
+  const working = !turn.revoked && !rejection && lifecycle?.state === 'running'
+  const hasTranscriptErrorNotice = useMemo(
+    () =>
+      items.some(
+        (item) =>
+          item.body.kind === 'status' &&
+          (item.body.tone === 'error' || Boolean(item.body.failure) || Boolean(item.body.orcaStop))
+      ),
+    [items]
+  )
+  const effectiveVerdict =
+    lifecycle?.outcome ?? (turnStarted && rejection ? 'failure' : undefined)
   const status = useMemo<NativeChatTurnStatus>(
     () => ({
       thinking: false,
       startedAt: lifecycle?.startedAt ?? null,
       workedSeconds:
-        lifecycle && lifecycle.state !== 'running'
+        lifecycle && (lifecycle.state !== 'running' || Boolean(rejection))
           ? (lifecycle.durationMs ??
               (lifecycle.completedAt !== undefined && lifecycle.startedAt !== undefined
                 ? lifecycle.completedAt - lifecycle.startedAt
                 : 0)) / 1000
           : null,
-      verdict: lifecycle?.outcome
+      verdict: effectiveVerdict
     }),
-    [lifecycle]
+    [effectiveVerdict, lifecycle, rejection]
   )
   const projection = useMemo(() => desktopStructuredTranscript.transcript(items), [items])
   const project = useMemo(() => createNativeChatMessageListProjection(), [])
@@ -242,9 +256,10 @@ export const BotGroupTurn = memo(function BotGroupTurn({
           : submission?.handoverRecorded && !submission.handedOverAt
             ? t('components.native-chat.queuedMessages.queued', 'Queued')
             : t('bots.groups.starting', 'Starting…')
-      : rejection
+      : !turnStarted && rejection
         ? t('bots.groups.notStarted', 'Not started')
         : undefined
+  const showRejectionBanner = Boolean(rejection) && !(turnStarted && hasTranscriptErrorNotice)
   const handleOpenFullReply = useCallback(
     () =>
       openBotGroupFullReplySpill({
@@ -275,7 +290,11 @@ export const BotGroupTurn = memo(function BotGroupTurn({
             bot={{ name: turn.botName, src, outfit, fallback: botFallback(bot), showName: true }}
             {...status}
             pendingLabel={pendingLabel}
-            workedSeconds={membershipEnded || waiting || rejection ? 0 : status.workedSeconds}
+            workedSeconds={
+              membershipEnded || waiting || (!turnStarted && Boolean(rejection))
+                ? 0
+                : status.workedSeconds
+            }
             expanded={expanded}
             onToggleExpanded={lifecycle ? () => setExpanded(!expanded) : undefined}
             actions={
@@ -305,7 +324,7 @@ export const BotGroupTurn = memo(function BotGroupTurn({
               </>
             }
           />
-          {rejection ? (
+          {showRejectionBanner ? (
             <p role="alert" className="text-sm text-chat-warning [overflow-wrap:anywhere]">
               {rejection}
             </p>

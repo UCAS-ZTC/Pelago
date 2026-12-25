@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
-import { FileOpen, WorktreeSelector } from './files-target-params'
+import { FileOpen, PELAGO_TEXT_ENCODING_IDS, WorktreeSelector } from './files-target-params'
 
 export const RUNTIME_FILE_BASE64_PATTERN = /^[A-Za-z0-9+/]*={0,2}$/
 
@@ -26,7 +26,8 @@ export const FileWrite = lazyZodSchema(() =>
   FileMutationOpen.extend({
     content: z
       .unknown()
-      .refine((v): v is string => typeof v === 'string', { message: 'Missing file content' })
+      .refine((v): v is string => typeof v === 'string', { message: 'Missing file content' }),
+    encoding: z.enum(PELAGO_TEXT_ENCODING_IDS).optional()
   })
 )
 

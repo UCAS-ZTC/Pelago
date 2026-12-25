@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { panelSessionTokenSchema } from '../../../shared/plugins/frames/plugin-frame-bridge'
@@ -21,7 +22,8 @@ export const PLUGIN_PANEL_PUSH_CHANNEL = 'plugins:panelPush'
 export function registerPluginPanelPushHandlers(pluginService: PluginService): void {
   const pushes = new Map<string, { stop: () => void; releaseDestroyed: () => void }>()
   const openGenerations = new Map<string, number>()
-  ipcMain.handle('plugins:openPanelPush', async (event, args: unknown): Promise<boolean> => {
+  const trustedIpc = createTrustedIpcRegistrar(ipcMain)
+  trustedIpc.handle('plugins:openPanelPush', 'main-only', async (event, args: unknown): Promise<boolean> => {
     await pluginService.whenReady()
     const parsed = panelPushArgsSchema.safeParse(args)
     const { sender } = event
@@ -61,7 +63,7 @@ export function registerPluginPanelPushHandlers(pluginService: PluginService): v
     })
     return true
   })
-  ipcMain.handle('plugins:closePanelPush', (event, args: unknown): void => {
+  trustedIpc.handle('plugins:closePanelPush', 'main-only', (event, args: unknown): void => {
     const parsed = panelPushArgsSchema.safeParse(args)
     if (parsed.success) {
       const key = `${event.sender.id}\0${parsed.data.sessionToken}`

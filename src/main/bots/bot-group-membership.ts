@@ -9,14 +9,14 @@ import {
   type BotGroupMessage,
   type BotGroupUpdate
 } from '../../shared/bots/bot-group'
-import { indexFrozenBotGroupJournal } from './bot-group-frozen-turn-items'
 import type { Bot } from '../../shared/bot-types'
 import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
-import { requireStructuredHost, startBotSession } from './bot-chat-session'
+import { startBotSession } from './bot-chat-session'
 import type { BotGroupRuntime } from './bot-group-runtime'
 import * as remote from './bot-group-remote'
 import { closeMemberChat } from './bot-mail-chat'
-import { tryConvergeFanoutLocked } from './bot-group-convergence'
+import { clearPendingMentionRelaysForRoomLocked } from './bot-group-mention-relay-queue'
+import { retireMembers } from './bot-group-member-retirement'
 import { publishMembershipRevocation } from './bot-group-membership-revocation'
 
 /** The bots behind these ids, refusing duplicates and bots this host cannot run in a room. */
@@ -112,19 +112,23 @@ export async function updateBotGroup(
         // A remote member answers when mentioned or in "all"; the default stays on this computer.
         throw new BotFailureError('groupReplierGone')
       }
-      const result = await retireMembers(groups, {
-        ...previous,
-        name: input.name ?? previous.name,
-        members: roster(previous.members, joining[0] ?? []),
-        remoteMembers: remoteMembers.length > 0 ? remoteMembers : undefined,
-        ...(previous.threads && {
-          threads: previous.threads.map((thread, index) => ({
-            ...thread,
-            members: roster(thread.members, joining[index + 1] ?? [])
-          }))
-        }),
-        replyMode
-      })
+      const result = await retireMembers(
+        groups,
+        {
+          ...previous,
+          name: input.name ?? previous.name,
+          members: roster(previous.members, joining[0] ?? []),
+          remoteMembers: remoteMembers.length > 0 ? remoteMembers : undefined,
+          ...(previous.threads && {
+            threads: previous.threads.map((thread, index) => ({
+              ...thread,
+              members: roster(thread.members, joining[index + 1] ?? [])
+            }))
+          }),
+          replyMode
+        },
+        closeSessions
+      )
       return result
     } catch (error) {
       await closeSessions(groups, joining.flat())
@@ -143,16 +147,20 @@ export async function removeBotFromGroups(groups: BotGroupRuntime, botId: string
     const syntheses = await runKeyedSerializedOperation(groups.queues, id, async () => {
       const previous = groups.store.get(id)
       if (!previous.members.every(staying)) {
-        const result = await retireMembers(groups, {
-          ...previous,
-          members: previous.members.filter(staying),
-          ...(previous.threads && {
-            threads: previous.threads.map((thread) => ({
-              ...thread,
-              members: thread.members.filter(staying)
-            }))
-          })
-        })
+        const result = await retireMembers(
+          groups,
+          {
+            ...previous,
+            members: previous.members.filter(staying),
+            ...(previous.threads && {
+              threads: previous.threads.map((thread) => ({
+                ...thread,
+                members: thread.members.filter(staying)
+              }))
+            })
+          },
+          closeSessions
+        )
         return result.syntheses
       }
       return []
@@ -213,6 +221,7 @@ export function createBotGroupThread(
 export function deleteBotGroup(groups: BotGroupRuntime, groupId: string): Promise<void> {
   return runKeyedSerializedOperation(groups.queues, groupId, async () => {
     const group = groups.store.get(groupId)
+    clearPendingMentionRelaysForRoomLocked(groups, groupId, undefined, true)
     groups.store.deleteGroup(groupId)
     groups.untrackHomeFolderId?.(group.folderWorkspaceId)
     publishMembershipRevocation(botGroupRoomMembers(group).flat())
@@ -220,154 +229,6 @@ export function deleteBotGroup(groups: BotGroupRuntime, groupId: string): Promis
     await closeSessions(groups, botGroupRoomMembers(group).flat())
     await groups.runtime.deleteFolderWorkspace(group.folderWorkspaceId)
   })
-}
-
-/** Saves `next` as the following revision; members it dropped keep their turns frozen as
- *  they stood, and their sessions close. A default that left falls back to mentions only. */
-async function retireMembers(
-  groups: BotGroupRuntime,
-  next: BotGroup
-): Promise<{ group: BotGroup; syntheses: BotGroupMessage[] }> {
-  const previous = groups.store.get(next.id)
-  const { replyMode } = next
-  const group: BotGroup = {
-    ...withFormerSessions(previous, next),
-    revision: previous.revision + 1,
-    replyMode:
-      replyMode.kind === 'bot' && !next.members.some((member) => member.botId === replyMode.botId)
-        ? { kind: 'mentions' }
-        : replyMode
-  }
-  const kept = new Set(
-    botGroupRoomMembers(group)
-      .flat()
-      .map((member) => member.sessionId)
-  )
-  const leaving = botGroupRoomMembers(previous)
-    .flat()
-    .filter((old) => !kept.has(old.sessionId))
-  if (leaving.length === 0) {
-    groups.store.put(group)
-    groups.changed()
-    return { group, syntheses: [] }
-  }
-  const host = await requireStructuredHost(groups.runtime)
-  const frozen = new Map<string, ReturnType<typeof indexFrozenBotGroupJournal>>()
-  const messages = groups.store.messages(group.id, Number.MAX_SAFE_INTEGER)
-  // Track the latest rootRequestId per room/thread so retiring a member never wakes Lead for days-old abandoned fan-outs.
-  const latestRootByThread = new Map<string, string>()
-  for (const message of messages) {
-    const threadKey = message.threadId ?? ''
-    if (message.author.kind === 'owner' || message.fromItems || message.fromReports) {
-      latestRootByThread.set(threadKey, message.id)
-    }
-  }
-  for (const { sessionId } of leaving) {
-    // Only the turns the member ran in this room, and the rows that place them.
-    const operationIds = messages.flatMap((message) =>
-      message.turns.flatMap((turn) => (turn.sessionId === sessionId ? [turn.operationId] : []))
-    )
-    const { snapshot } = await (
-      await host.journalReads(sessionId)
-    ).operationWindow({ operationIds })
-    frozen.set(sessionId, indexFrozenBotGroupJournal(snapshot))
-  }
-  const retiredFanouts: {
-    groupId: string
-    threadId: string | undefined
-    rootRequestId: string
-    rootSequence: number
-    fanoutParentOpId: string
-    triggerBotId: string
-    triggerBotName: string
-  }[] = []
-  groups.store.transaction(() => {
-    groups.store.put(group)
-    for (const message of groups.store.messages(group.id, Number.MAX_SAFE_INTEGER)) {
-      const retired = message.turns.filter((turn) => frozen.has(turn.sessionId))
-      if (retired.length === 0) {
-        continue
-      }
-      const rootId = message.rootRequestId ?? message.id
-      const unsettledRetired = retired.find(
-        (turn) =>
-          turn.handedOff === undefined &&
-          turn.error === undefined &&
-          turn.reply === undefined &&
-          !turn.revoked
-      )
-      if (
-        message.fanoutParentOpId &&
-        unsettledRetired &&
-        latestRootByThread.get(message.threadId ?? '') === rootId
-      ) {
-        retiredFanouts.push({
-          groupId: message.groupId,
-          threadId: message.threadId,
-          rootRequestId: rootId,
-          rootSequence: message.rootSequence ?? message.sequence,
-          fanoutParentOpId: message.fanoutParentOpId,
-          triggerBotId: unsettledRetired.botId,
-          triggerBotName: unsettledRetired.botName
-        })
-      }
-      // A retired turn is owed nothing more, so its pending send goes with it.
-      groups.store.delivered(retired.map((turn) => turn.operationId))
-      groups.store.update({
-        ...message,
-        turns: message.turns.map((turn) => {
-          const read = frozen.get(turn.sessionId)
-          return read
-            ? {
-                ...turn,
-                revoked: true,
-                frozenItems: read(turn.operationId, turn.workerDispatchIds)
-              }
-            : turn
-        })
-      })
-    }
-  })
-  publishMembershipRevocation(leaving)
-  await closeSessions(groups, leaving)
-  const syntheses: BotGroupMessage[] = []
-  const seenFanouts = new Set<string>()
-  for (const fanout of retiredFanouts) {
-    if (seenFanouts.has(fanout.fanoutParentOpId)) {
-      continue
-    }
-    seenFanouts.add(fanout.fanoutParentOpId)
-    const synthesis = await tryConvergeFanoutLocked(groups, fanout).catch(() => null)
-    if (synthesis) {
-      syntheses.push(synthesis)
-    }
-  }
-  groups.changed()
-  return { group, syntheses }
-}
-
-/** Each room remembers the sessions that left it, so its Session History rows still open it. */
-function withFormerSessions(previous: BotGroup, next: BotGroup): BotGroup {
-  type Room = Pick<BotGroup, 'members' | 'formerSessionIds'>
-  const remember = <T extends Room>(room: T, before: Room | undefined): T => {
-    const left = (before?.members ?? [])
-      .map((member) => member.sessionId)
-      .filter((sessionId) => !room.members.some((member) => member.sessionId === sessionId))
-    return left.length === 0
-      ? room
-      : { ...room, formerSessionIds: [...(room.formerSessionIds ?? []), ...left] }
-  }
-  return {
-    ...remember(next, previous),
-    ...(next.threads && {
-      threads: next.threads.map((thread) =>
-        remember(
-          thread,
-          previous.threads?.find((entry) => entry.id === thread.id)
-        )
-      )
-    })
-  }
 }
 
 /** One background native session per bot; if any fails to start, the others close. */

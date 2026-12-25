@@ -85,7 +85,9 @@ export async function captureControlledBrowserSnapshot(
         ...(el.inputType ? { inputType: el.inputType } : {}),
         ...(el.href ? { href: el.href } : {}),
         ...(el.isCaptchaLike ? { isCaptchaLike: true } : {}),
-        ...(el.isPassword ? { isPassword: true } : {})
+        ...(el.isPassword ? { isPassword: true } : {}),
+        ...(el.isPaymentField ? { isPaymentField: true } : {}),
+        ...(el.isOtpField ? { isOtpField: true } : {})
       }
     ])
   )

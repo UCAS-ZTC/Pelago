@@ -33,7 +33,7 @@ import {
 import { createComposioIngress } from './bots-composio-ingress'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
-import { ownerOnly } from './bots-caller-gates'
+import { assertBotManagementOwner, assertHostDesktopOwner } from './bots-caller-gates'
 import { botToolsHome } from './bots-tools'
 
 export { setupBot } from './bots-composio-auth'
@@ -141,8 +141,8 @@ export const BOT_COMPOSIO_METHODS = [
     permission: 'workspace',
     params: ComposioSetKey,
     handler: async ({ key, botId, app }, context) => {
-      // The key goes from the owner's dialog to this host; a bot never handles it.
-      ownerOnly(context, 'Your owner adds the Composio key in Pelago.')
+      // The key goes from the host desktop owner's dialog to this host; bots, plugins, and browser clients never handle it.
+      assertHostDesktopOwner(context, 'Your host desktop owner adds the Composio key in Pelago.')
       const bots = composio(context, botId)
       // In the events lane, so no events setup or upkeep is part way through on the old key.
       await instanceOf(context.runtime).events.exclusive(() => bots.setKey(key))
@@ -166,7 +166,7 @@ export const BOT_COMPOSIO_METHODS = [
     permission: 'workspace',
     params: ComposioRemoveKey,
     handler: async (params, context) => {
-      ownerOnly(context, 'Your owner removes the Composio key in Pelago.')
+      assertHostDesktopOwner(context, 'Your host desktop owner removes the Composio key in Pelago.')
       const bots = composio(context)
       const { events } = instanceOf(context.runtime)
       await events.exclusive(async () => {
@@ -261,7 +261,7 @@ export const BOT_COMPOSIO_METHODS = [
     permission: 'workspace',
     params: ComposioStartSetup,
     handler: async ({ botId, from, app }, context) => {
-      ownerOnly(context, 'Your owner starts Composio setup from Pelago.')
+      assertBotManagementOwner(context, 'Your owner starts Composio setup from Pelago.')
       composio(context, botId)
       await instanceOf(context.runtime).setup.start(botId, from, app)
       return { started: true }
@@ -286,7 +286,7 @@ export const BOT_COMPOSIO_METHODS = [
     permission: 'workspace',
     params: ComposioKeyDeclined,
     handler: async ({ botId }, context) => {
-      ownerOnly(context, 'Only your owner answers setup cards, in Pelago.')
+      assertBotManagementOwner(context, 'Only your owner answers setup cards, in Pelago.')
       composio(context, botId)
       await instanceOf(context.runtime).setup.keyDeclined(botId)
       return { declined: true }

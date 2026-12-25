@@ -6,6 +6,7 @@ import {
 import { WSL_HOST_HANDLER_CHANNELS } from './wsl-host-handler-channels'
 export { WSL_HOST_HANDLER_CHANNELS } from './wsl-host-handler-channels'
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import { abortWhenRendererGone } from '../renderer-requests/renderer-lifetime-abort'
 import { noteWslHostUserAction } from '../../wsl/host-lifecycle/wsl-host-user-actions'
 import type {
@@ -219,8 +220,9 @@ export async function registerWslHostHandlers(args: WslHostHandlerArgs): Promise
     }
     wsl = service
   })()
+  const trustedIpc = createTrustedIpcRegistrar(ipcMain)
   const handle: typeof ipcMain.handle = (channel, listener) =>
-    ipcMain.handle(channel, async (...params) => {
+    trustedIpc.handle(channel, 'main-only', async (...params) => {
       await ready
       return listener(...params)
     })

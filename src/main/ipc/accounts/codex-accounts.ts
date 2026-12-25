@@ -11,6 +11,7 @@ import {
 } from '../../codex/configuration/homes/codex-stale-pane-accounts'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 
 export function registerCodexAccountHandlers(
   codexAccounts: CodexAccountService,
@@ -23,53 +24,77 @@ export function registerCodexAccountHandlers(
     codexAccounts.onPendingLoginUrlChanged(broadcastCodexPendingLoginUrl)
     codexAccounts.setWslLoginUrlOpener((url) => openAccountSignInLink('codex', url))
   }
-  ipc.handle('codexAccounts:listStalePanes', (_event, args: { ptyIds?: unknown }) => {
-    const settings = getSettings?.()
-    if (!settings || !Array.isArray(args?.ptyIds)) {
-      return []
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
+    'codexAccounts:listStalePanes',
+    'main-only',
+    (_event, args: { ptyIds?: unknown }) => {
+      const settings = getSettings?.()
+      if (!settings || !Array.isArray(args?.ptyIds)) {
+        return []
+      }
+      return listStaleCodexPanes({
+        ptyIds: args.ptyIds.filter((ptyId): ptyId is string => typeof ptyId === 'string'),
+        settings
+      })
     }
-    return listStaleCodexPanes({
-      ptyIds: args.ptyIds.filter((ptyId): ptyId is string => typeof ptyId === 'string'),
-      settings
-    })
-  })
-  ipc.handle('codexAccounts:listRecordedPaneLanes', (_event, args: { ptyIds?: unknown }) => {
-    if (!Array.isArray(args?.ptyIds)) {
-      return {}
-    }
-    return listRecordedCodexPaneLanes(
-      args.ptyIds.filter((ptyId): ptyId is string => typeof ptyId === 'string')
-    )
-  })
-  ipc.handle('codexAccounts:forgetStalePanes', (_event, args: { ptyIds?: unknown }) => {
-    if (!Array.isArray(args?.ptyIds)) {
-      return
-    }
-    forgetStaleCodexPanes(args.ptyIds.filter((ptyId): ptyId is string => typeof ptyId === 'string'))
-  })
-  ipc.handle('codexAccounts:list', () => codexAccounts.listAccounts())
-  ipc.handle('codexAccounts:add', (_event, args?: CodexAccountAddTarget) =>
-    codexAccounts.addAccount(args)
   )
-  ipc.handle('codexAccounts:cancelPendingLogin', () => codexAccounts.cancelPendingLogin())
-  ipc.handle('codexAccounts:pendingLoginUrl', () => codexAccounts.getPendingLoginUrl())
-  ipc.handle(
+  trustedIpc.handle(
+    'codexAccounts:listRecordedPaneLanes',
+    'main-only',
+    (_event, args: { ptyIds?: unknown }) => {
+      if (!Array.isArray(args?.ptyIds)) {
+        return {}
+      }
+      return listRecordedCodexPaneLanes(
+        args.ptyIds.filter((ptyId): ptyId is string => typeof ptyId === 'string')
+      )
+    }
+  )
+  trustedIpc.handle(
+    'codexAccounts:forgetStalePanes',
+    'main-only',
+    (_event, args: { ptyIds?: unknown }) => {
+      if (!Array.isArray(args?.ptyIds)) {
+        return
+      }
+      forgetStaleCodexPanes(
+        args.ptyIds.filter((ptyId): ptyId is string => typeof ptyId === 'string')
+      )
+    }
+  )
+  trustedIpc.handle('codexAccounts:list', 'main-only', () => codexAccounts.listAccounts())
+  trustedIpc.handle(
+    'codexAccounts:add',
+    'main-only',
+    (_event, args?: CodexAccountAddTarget) => codexAccounts.addAccount(args)
+  )
+  trustedIpc.handle('codexAccounts:cancelPendingLogin', 'main-only', () =>
+    codexAccounts.cancelPendingLogin()
+  )
+  trustedIpc.handle('codexAccounts:pendingLoginUrl', 'main-only', () =>
+    codexAccounts.getPendingLoginUrl()
+  )
+  trustedIpc.handle(
     'codexAccounts:reauthenticate',
+    'main-only',
     (_event, args: { accountId: string; activateIfSelectionWasEmpty?: boolean }) =>
       codexAccounts.reauthenticateAccount(args.accountId, {
         activateIfSelectionWasEmpty: args.activateIfSelectionWasEmpty === true
       })
   )
-  ipc.handle('codexAccounts:remove', (_event, args: { accountId: string }) =>
+  trustedIpc.handle('codexAccounts:remove', 'main-only', (_event, args: { accountId: string }) =>
     codexAccounts.removeAccount(args.accountId)
   )
-  ipc.handle(
+  trustedIpc.handle(
     'codexAccounts:rename',
+    'main-only',
     (_event, args: { accountId: string; displayName: string | null }) =>
       codexAccounts.renameAccount(args.accountId, args.displayName)
   )
-  ipc.handle(
+  trustedIpc.handle(
     'codexAccounts:select',
+    'main-only',
     (_event, args: { accountId: string | null } & CodexAccountSelectionTarget) => {
       if (!args.runtime) {
         // Legacy renderers omit runtime; infer it from the account so valid WSL selection still works.

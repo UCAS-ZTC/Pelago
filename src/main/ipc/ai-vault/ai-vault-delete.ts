@@ -1,5 +1,6 @@
 import { ipcMain, shell } from 'electron'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import {
   configureRemoteAiVaultSessionDelete,
   deleteHostAiVaultSession
@@ -37,8 +38,11 @@ export function registerAiVaultDeleteHandler(
   deps: AiVaultDeleteDeps,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
-  ipc.handle('aiVault:deleteSession', (_event, args?: AiVaultDeleteSessionArgs) =>
-    deleteAiVaultSession(args, deps)
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
+    'aiVault:deleteSession',
+    'main-only',
+    (_event, args?: AiVaultDeleteSessionArgs) => deleteAiVaultSession(args, deps)
   )
   // A paired client deleting on this desktop gets the same Trash and cache fencing as a local delete.
   configureRemoteAiVaultSessionDelete({

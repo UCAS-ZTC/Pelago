@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 import type { IpcHandleRegistrar } from '../../lazy-ipc-handle-group'
 import { prefetchWorktreeCreateBase } from '../../../workspaces/creation/worktree-create-base-prefetch'
 import { prepareWorktreeCreateForRepo } from '../../../workspaces/creation/preparation/worktree-create-preparation'
@@ -12,8 +13,9 @@ export function registerWorktreePrefetchHandler(
 ): void {
   const { store, runtime } = context
 
-  ipc.handle(
+  createTrustedIpcRegistrar(ipc).handle(
     'worktrees:prefetchCreateBase',
+    'main-only',
     async (_event, args: { repoId: string; baseBranch?: string }): Promise<void> => {
       const repo = store.getRepo(args.repoId)
       if (!repo) {

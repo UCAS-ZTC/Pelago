@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import type { editor } from 'monaco-editor'
 import { useTranslate } from '@/i18n/use-translate'
 import { monaco } from '@/lib/editor/monaco/monaco-setup'
@@ -34,13 +34,15 @@ type InlineRewriteHostProps = {
   filePath: string
   language: string
   enabled: boolean
+  onActiveChange?: (active: boolean) => void
 }
 
 export function InlineRewriteHost({
   editor: mountedEditor,
   filePath,
   language,
-  enabled
+  enabled,
+  onActiveChange
 }: InlineRewriteHostProps): React.JSX.Element | null {
   const t = useTranslate()
   const contextMenuLabel = t('pelago.inlineRewrite.contextMenu', 'AI 行内改写…')
@@ -83,6 +85,16 @@ export function InlineRewriteHost({
       action.dispose()
     }
   }, [contextMenuLabel, enabled, mountedEditor, openPrompt])
+
+  const isActive = enabled && state.phase !== 'idle'
+  const onActiveChangeRef = useRef(onActiveChange)
+  useEffect(() => {
+    onActiveChangeRef.current = onActiveChange
+  }, [onActiveChange])
+  useEffect(() => {
+    onActiveChangeRef.current?.(isActive)
+  }, [isActive])
+  useEffect(() => () => onActiveChangeRef.current?.(false), [])
 
   if (!enabled) {
     return null

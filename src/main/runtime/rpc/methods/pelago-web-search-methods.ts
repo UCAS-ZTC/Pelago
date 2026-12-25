@@ -1,4 +1,4 @@
-// Strictly local-desktop owner-only RPC methods for Pelago Controlled Web Search providers & connectivity tests.
+// Host-aware desktop owner RPC methods for Pelago Controlled Web Search providers & connectivity tests.
 import {
   PelagoWebSearchGetConfigParams,
   PelagoWebSearchSaveConfigParams,
@@ -12,7 +12,7 @@ import { collectActiveModelFabricVaultSecrets } from '../../../pelago-direct/pel
 import { executeControlledWebSearch } from '../../../pelago-direct/pelago-direct-web-search'
 import { getHostPelagoWebSearchConfigStore } from '../../../pelago-direct/pelago-web-search-vault'
 import { defineMethod, InvalidArgumentError } from '../core'
-import { localDesktopOwnerOnly } from './bots-caller-gates'
+import { assertHostDesktopOwner } from './bots-caller-gates'
 
 export const PELAGO_WEB_SEARCH_METHODS = [
   defineMethod({
@@ -20,9 +20,9 @@ export const PELAGO_WEB_SEARCH_METHODS = [
     permission: 'workspace',
     params: PelagoWebSearchGetConfigParams,
     handler: async (_params, context) => {
-      localDesktopOwnerOnly(
+      assertHostDesktopOwner(
         context,
-        'Only the local desktop owner can inspect Controlled Web Search provider settings.'
+        'Only the desktop owner can inspect Controlled Web Search provider settings.'
       )
       return getHostPelagoWebSearchConfigStore().getConfig()
     }
@@ -30,12 +30,12 @@ export const PELAGO_WEB_SEARCH_METHODS = [
 
   defineMethod({
     name: 'pelago.webSearch.saveConfig',
-    permission: 'workspace',
+    permission: 'host-admin',
     params: PelagoWebSearchSaveConfigParams,
     handler: async (params, context) => {
-      localDesktopOwnerOnly(
+      assertHostDesktopOwner(
         context,
-        'Only the local desktop owner can modify Controlled Web Search provider settings.'
+        'Only the desktop owner can modify Controlled Web Search provider settings.'
       )
       try {
         const snapshot = await getHostPelagoWebSearchConfigStore().saveConfig(params)
@@ -51,12 +51,12 @@ export const PELAGO_WEB_SEARCH_METHODS = [
 
   defineMethod({
     name: 'pelago.webSearch.test',
-    permission: 'workspace',
+    permission: 'host-admin',
     params: PelagoWebSearchTestParams,
     handler: async (params, context): Promise<PelagoWebSearchTestResult> => {
-      localDesktopOwnerOnly(
+      assertHostDesktopOwner(
         context,
-        'Only the local desktop owner can run a Controlled Web Search connectivity test.'
+        'Only the desktop owner can run a Controlled Web Search connectivity test.'
       )
       const store = getHostPelagoWebSearchConfigStore()
       const saved = await store.resolveRuntimeConfig(params.provider)

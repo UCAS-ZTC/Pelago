@@ -1,10 +1,10 @@
 import { BrowserWindow, ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
-import { getTrustedUIRendererWebContents, isTrustedUIRenderer } from '../ui'
+import { getTrustedUIRendererWebContents } from '../ui'
+import { classifyTrustedIpcSender } from '../renderer-requests/main-renderer-sender-trust'
 import {
   createOrFocusWorkspaceSpaceWindow,
-  getWorkspaceSpaceWindow,
-  isWorkspaceSpaceWindowRenderer
+  getWorkspaceSpaceWindow
 } from '../../window/workspace-space-window'
 import { safelyRevealWindow } from '../../window/activation/focus-existing-window'
 import { isBackgroundLaunch } from '../../window/activation/foreground-activation-policy'
@@ -35,24 +35,24 @@ export function registerWorkspaceSpaceWindowHandlers(
   }
 
   ipc.handle('workspaceSpace:openWindow', (event): void => {
-    if (isTrustedUIRenderer(event.sender)) {
+    if (classifyTrustedIpcSender(event, 'main-only') === 'main') {
       createOrFocusWorkspaceSpaceWindow(nativeSettings, () => keybindings?.getOverrides())
     }
   })
   ipc.handle('workspaceSpace:publishWindowState', (event, state: unknown): void => {
-    if (isTrustedUIRenderer(event.sender)) {
+    if (classifyTrustedIpcSender(event, 'main-only') === 'main') {
       getWorkspaceSpaceWindow()?.webContents.send('workspaceSpace:windowState', state)
     }
   })
   ipc.handle('workspaceSpace:requestWindowState', (event): void => {
-    if (isWorkspaceSpaceWindowRenderer(event.sender)) {
+    if (classifyTrustedIpcSender(event, 'main-and-space') === 'space') {
       getTrustedUIRendererWebContents()?.send('workspaceSpace:windowStateRequested')
     }
   })
   ipc.handle(
     'workspaceSpace:revealWorktree',
     (event, worktreeId: unknown, hostId: unknown, change: unknown): void => {
-      if (!isWorkspaceSpaceWindowRenderer(event.sender) || typeof worktreeId !== 'string') {
+      if (classifyTrustedIpcSender(event, 'main-and-space') !== 'space' || typeof worktreeId !== 'string') {
         return
       }
       if (hostId !== undefined && typeof hostId !== 'string') {
@@ -79,7 +79,7 @@ export function registerWorkspaceSpaceWindowHandlers(
     }
   )
   ipc.handle('workspaceSpace:requestWorktreeRefresh', (event): void => {
-    if (isWorkspaceSpaceWindowRenderer(event.sender)) {
+    if (classifyTrustedIpcSender(event, 'main-and-space') === 'space') {
       getTrustedUIRendererWebContents()?.send('workspaceSpace:worktreeRefreshRequested')
     }
   })
@@ -87,7 +87,7 @@ export function registerWorkspaceSpaceWindowHandlers(
   ipc.handle(
     'workspaceSpace:requestIssueRefresh',
     (event, worktreeId: unknown, hostId: unknown): void => {
-      if (!isWorkspaceSpaceWindowRenderer(event.sender) || typeof worktreeId !== 'string') {
+      if (classifyTrustedIpcSender(event, 'main-and-space') !== 'space' || typeof worktreeId !== 'string') {
         return
       }
       if (hostId !== undefined && typeof hostId !== 'string') {
@@ -105,7 +105,11 @@ export function registerWorkspaceSpaceWindowHandlers(
     }
   )
   ipc.handle('workspaceSpace:publishWindowAnalysis', (event, analysis: unknown): void => {
-    if (isWorkspaceSpaceWindowRenderer(event.sender) && analysis && typeof analysis === 'object') {
+    if (
+      classifyTrustedIpcSender(event, 'main-and-space') === 'space' &&
+      analysis &&
+      typeof analysis === 'object'
+    ) {
       getTrustedUIRendererWebContents()?.send('workspaceSpace:windowAnalysis', analysis)
     }
   })

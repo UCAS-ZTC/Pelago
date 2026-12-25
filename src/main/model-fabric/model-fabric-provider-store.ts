@@ -127,8 +127,24 @@ export function createModelFabricProviderStore(
     upsertProvider: (input) =>
       serialized(async () => {
         const { providers, routeGroups } = await readSnapshot()
-        const { next, record } = buildUpsertedProviderList(providers, input)
+        const { next, record, keysClearedForOriginChange, originChangeReasons } =
+          buildUpsertedProviderList(providers, input)
         await writeFileState(next, routeGroups)
+        if (keysClearedForOriginChange) {
+          try {
+            await vault.deleteProviderKeys(record.id)
+          } catch (error) {
+            await writeFileState(providers, routeGroups).catch(() => undefined)
+            throw error
+          }
+          console.warn(
+            `[model-fabric-security] Purged saved vault keys for provider "${record.id}" due to target change (${originChangeReasons.join(', ')}).`
+          )
+        } else if (originChangeReasons.length > 0) {
+          console.info(
+            `[model-fabric-security] Updated provider "${record.id}" target (${originChangeReasons.join(', ')}).`
+          )
+        }
         return record
       }),
     deleteProvider: (providerId) =>

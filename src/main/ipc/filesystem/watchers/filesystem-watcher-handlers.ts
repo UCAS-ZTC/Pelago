@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 import { watcherLifecycleState } from './filesystem-watcher-lifecycle-state'
 import type * as FilesystemWatcherLocalSubscription from './filesystem-watcher-local-subscription'
 import type { WatchWorktreeResult } from '../../../../shared/file-watch/watch-worktree-result'
@@ -7,8 +8,10 @@ import type { FsChangedPayload } from '../../../../shared/file-watch/filesystem-
 let localSubscriptionModule: typeof FilesystemWatcherLocalSubscription | null = null
 
 export function registerFilesystemWatcherHandlers(): void {
-  ipcMain.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipcMain)
+  trustedIpc.handle(
     'fs:watchWorktree',
+    'main-only',
     async (
       event,
       args: { worktreePath: string; connectionId?: string }
@@ -26,8 +29,9 @@ export function registerFilesystemWatcherHandlers(): void {
     }
   )
 
-  ipcMain.handle(
+  trustedIpc.handle(
     'fs:unwatchWorktree',
+    'main-only',
     (
       event,
       args: { worktreePath: string; connectionId?: string; handOver?: boolean }

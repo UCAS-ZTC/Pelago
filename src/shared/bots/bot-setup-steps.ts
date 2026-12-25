@@ -8,8 +8,14 @@ import type { AgentSessionAccountKind } from '../agent-session/failures/agent-se
 export type BotSetupStepState = 'pending' | 'running' | 'done' | 'failed'
 
 /** `detail`: the latest status line about the step (a retry, a failure), as the agent reported it.
- *  `providerDetail`: the agent's own words behind a failure, such as why its CLI exited. */
-export type BotSetupStep = { state: BotSetupStepState; detail?: string; providerDetail?: string }
+ *  `providerDetail`: the agent's own words behind a failure, such as why its CLI exited.
+ *  `failureKind`: structured failure kind so renderers can localize known failures and offer recovery CTAs. */
+export type BotSetupStep = {
+  state: BotSetupStepState
+  detail?: string
+  providerDetail?: string
+  failureKind?: string
+}
 
 /** Why the host refused the kickoff before any turn opened, with the agent's own words when it has
  *  them; `notSignedIn` names the account a refusal for a missing sign-in is about. */
@@ -21,7 +27,7 @@ export type BotSetupRefusal = {
   notSignedIn?: { account?: AgentSessionAccountKind }
 }
 
-type Problem = { detail?: string; providerDetail?: string }
+type Problem = { detail?: string; providerDetail?: string; failureKind?: string }
 
 export type BotSetupSteps = { start: BotSetupStep; reply: BotSetupStep }
 
@@ -37,18 +43,27 @@ function problemOf(message: NativeChatMessage): Problem | null {
       block.text.trim() !== '' &&
       (block.failure !== undefined || (block.tone !== undefined && PROBLEM_TONES.has(block.tone)))
     ) {
-      return withProviderDetail(block.text, agentSessionFailureDetailText(block.failure))
+      return withProviderDetail(
+        block.text,
+        agentSessionFailureDetailText(block.failure),
+        block.failure?.kind
+      )
     }
   }
   return null
 }
 
-function withProviderDetail(text: string, providerDetail: string | undefined): Problem {
+function withProviderDetail(
+  text: string,
+  providerDetail: string | undefined,
+  failureKind?: string
+): Problem {
   const detail = text.trim()
   const words = providerDetail?.trim()
   return {
     ...(detail ? { detail } : {}),
-    ...(words && words !== detail ? { providerDetail: words } : {})
+    ...(words && words !== detail ? { providerDetail: words } : {}),
+    ...(failureKind ? { failureKind } : {})
   }
 }
 
@@ -65,7 +80,7 @@ export function botSetupSteps(input: {
     return {
       start: {
         state: 'failed',
-        ...withProviderDetail(refused.reason, refused.providerDetail)
+        ...withProviderDetail(refused.reason, refused.providerDetail, refused.kind)
       },
       reply: { state: 'pending' }
     }

@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
 import type { Store } from '../../persistence/loading-store/store'
 import type {
@@ -35,7 +36,8 @@ export function registerWorkspaceSpaceHandlers(
     ipcMain.removeHandler('workspaceSpace:analyze')
     ipcMain.removeHandler('workspaceSpace:getCachedAnalysis')
   }
-  ipc.handle('workspaceSpace:analyze', async (event): Promise<WorkspaceSpaceAnalyzeResult> => {
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle('workspaceSpace:analyze', 'main-and-space', async (event): Promise<WorkspaceSpaceAnalyzeResult> => {
     if (!inFlightScan) {
       // A scan is always a user's click, so it is also the retry after repeated worker crashes.
       retryHeavyWorkers()
@@ -118,11 +120,14 @@ export function registerWorkspaceSpaceHandlers(
     return inFlightScan.promise
   })
 
-  ipc.handle('workspaceSpace:getCachedAnalysis', (): Promise<WorkspaceSpaceAnalysis | null> =>
-    readWorkspaceSpaceAnalysisSnapshot(snapshotDirectory)
+  trustedIpc.handle(
+    'workspaceSpace:getCachedAnalysis',
+    'main-and-space',
+    (): Promise<WorkspaceSpaceAnalysis | null> =>
+      readWorkspaceSpaceAnalysisSnapshot(snapshotDirectory)
   )
 
-  ipc.handle('workspaceSpace:cancel', async (): Promise<boolean> => {
+  trustedIpc.handle('workspaceSpace:cancel', 'main-and-space', async (): Promise<boolean> => {
     if (!inFlightScan || inFlightScan.controller.signal.aborted) {
       return false
     }

@@ -26,8 +26,9 @@ import { botOfSession } from '../../../bots/bot-session-tabs'
 import { openEmptyBotChat, runtimeBotChatTreeHost } from '../../../bots/bot-chat-tree-host'
 import {
   assertBotCliHomeChatReset,
+  assertBotManagementOwner,
   assertBotUpdateOwnerGates,
-  ownerOnly,
+  assertNonBrowserNonPluginCaller,
   resolveBotCliResetParams
 } from './bots-caller-gates'
 import { BOT_CREATE_METHOD } from './bots-create'
@@ -89,10 +90,7 @@ async function updateBot(params: BotUpdateParams, context: RpcContext) {
   ]
   for (const { change, key } of changes) {
     console.info(`[bots] person ${change} ${change === 'added' ? 'to' : 'from'} Who can ask`, {
-      botId: params.botId,
-      source: key.source ?? 'slack',
-      memberId: key.id,
-      deviceId: context.pairedDeviceId ?? null
+      botId: params.botId, source: key.source ?? 'slack', memberId: key.id, deviceId: context.pairedDeviceId ?? null
     })
   }
   return { bot }
@@ -100,21 +98,16 @@ async function updateBot(params: BotUpdateParams, context: RpcContext) {
 
 /** New Home Chat: from Orca, a script, or the bot's own Home Chat, whatever started its turn. */
 async function newHomeChat(params: BotChatResetParams, context: RpcContext) {
+  assertNonBrowserNonPluginCaller(context, 'Only the owner or the bot’s own Home Chat can reset it.')
   const { runtime } = context
   runtime.bots.assertEnabled()
   const refusal = 'Only the bot’s own Home Chat can start a new Home Chat.'
-  const { bot, caller, callerBot } = namedOrCallerBot(
-    resolveBotCliResetParams(params, context, refusal),
-    context
-  )
+  const { bot, caller, callerBot } = namedOrCallerBot(resolveBotCliResetParams(params, context, refusal), context)
   assertBotCliHomeChatReset(bot, context, refusal)
-  // Another chat ending this one's Home Chat would cut off a conversation it isn't part of.
   if (caller && callerBot && (callerBot.id !== bot.id || caller !== bot.chatSessionId)) {
     throw new InvalidArgumentError(refusal)
   }
-  // Its old Chat's queued messages move over; bot requests it never read are dropped.
-  const sessionId = await runtimeBotChats(runtime).reset(bot.id)
-  return { sessionId }
+  return { sessionId: await runtimeBotChats(runtime).reset(bot.id) }
 }
 
 // Off, nothing creates a bot or opens its Chat; listing, editing and deleting stay.
@@ -233,7 +226,7 @@ export const BOT_METHODS = [
     permission: 'workspace',
     params: BotAvatarUpload,
     handler: async (params, context) => {
-      ownerOnly(context, 'Only the owner can upload a bot avatar, in Orca.')
+      assertBotManagementOwner(context, 'Only the owner can upload a bot avatar, in Orca.')
       return {
         bot: await context.runtime.bots.setAvatarImage(
           params.botId,
@@ -264,7 +257,7 @@ export const BOT_METHODS = [
     permission: 'workspace',
     params: BotSlackIconUpload,
     handler: async (params, context) => {
-      ownerOnly(context, 'Only the owner can upload a bot Slack icon, in Orca.')
+      assertBotManagementOwner(context, 'Only the owner can upload a bot Slack icon, in Orca.')
       return {
         stored: await context.runtime.bots.slackIcons.store(
           params.botId,
@@ -287,7 +280,7 @@ export const BOT_METHODS = [
     permission: 'workspace',
     params: BotDelete,
     handler: async (params, context) => {
-      ownerOnly(context, 'Only the owner can delete a bot, in Orca.')
+      assertBotManagementOwner(context, 'Only the owner can delete a bot, in Orca.')
       return deleteBotWithSecurityCleanup(context.runtime, params)
     }
   }),
@@ -304,7 +297,10 @@ export const BOT_METHODS = [
     permission: 'workspace',
     params: BotSessionStart,
     handler: async (params, context) => {
-      ownerOnly(context, 'Only the owner can start a new owner-attributed bot session directly.')
+      assertBotManagementOwner(
+        context,
+        'Only the owner can start a new owner-attributed bot session directly.'
+      )
       const { runtime } = context
       runtime.bots.assertEnabled()
       const bot = runtime.bots.list().find((entry) => entry.id === params.botId)

@@ -18,6 +18,7 @@ import type { PtyTransport } from '../pty-transport/pty-transport-types'
 import { TerminalPaneHeaderDropSurface } from '../input/file-drop/TerminalPaneHeaderDropSurface'
 import { TerminalPaneResumeInChatButton } from '../chat/TerminalPaneResumeInChatButton'
 import { makePaneKey } from '../../../../../shared/workspace-layout/stable-pane-id'
+import { useIsInPelagoIdeBottomDock } from '@/pelago-shell/pelago-ide-bottom-dock-context'
 import { NativeChatSettingsButton } from '../../native-chat/appearance/NativeChatSettingsButton'
 
 type TerminalPaneHeaderOverlayProps = {
@@ -102,6 +103,8 @@ export default function TerminalPaneHeaderOverlay({
   onRenameBlur
 }: TerminalPaneHeaderOverlayProps): React.JSX.Element {
   const t = useTranslate()
+  const inIdeBottomDock = useIsInPelagoIdeBottomDock()
+  const suppressSinglePaneOverlayActions = inIdeBottomDock && paneCount <= 1
   const recentImagesEnabled = useAppStore(
     (state) => state.settings?.terminalDroppedImagesPreview !== false
   )
@@ -121,11 +124,22 @@ export default function TerminalPaneHeaderOverlay({
     const isChromeless = showAlwaysOnHeaders && !title && !isEditing
     const showHeader = overlayRect && (showAlwaysOnHeaders || Boolean(title) || isEditing)
     const closeLabel = terminalPaneCloseLabel(paneCount, t)
+    const showOverlaySplitButton =
+      showAlwaysOnHeaders && showSplitButton && !suppressSinglePaneOverlayActions
     // Titled split panes use X to clear titles; titled single panes still need a close control.
     const showCloseButton =
       showAlwaysOnHeaders &&
+      !suppressSinglePaneOverlayActions &&
       (paneCount > 1 ? !title : canCloseTerminalPane({ paneCount, showSplitButton, isTabPinned }))
-    if (!showHeader || !overlayRect) {
+    const hasOverlayActions =
+      Boolean(canContinueAgentSessionInNewSession && isActivePane) ||
+      Boolean(canShowTerminal && isActivePane) ||
+      Boolean(canResumeInNewNativeChat && isActivePane) ||
+      showOverlaySplitButton ||
+      Boolean(title) ||
+      showCloseButton ||
+      Boolean(chips)
+    if (!showHeader || !overlayRect || (isChromeless && suppressSinglePaneOverlayActions && !hasOverlayActions)) {
       return null
     }
 
@@ -262,7 +276,7 @@ export default function TerminalPaneHeaderOverlay({
                   paneKey={makePaneKey(tabId, pane.leafId)}
                 />
               ) : null}
-              {showAlwaysOnHeaders && showSplitButton ? (
+              {showOverlaySplitButton ? (
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <Button

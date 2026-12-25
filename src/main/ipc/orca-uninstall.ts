@@ -30,6 +30,7 @@ import {
 import { stopTerminalDaemonsForUninstall } from '../daemon/providers/lifecycle/daemon-uninstall-shutdown'
 import { isLocalTerminalDaemonLive } from '../daemon/launch/local-terminal-daemon-stop'
 import { readLocalCliInstallStatus, removeLocalCliRegistration } from './cli'
+import { createTrustedIpcRegistrar } from './renderer-requests/main-renderer-sender-trust'
 
 async function createHost(store: Store): Promise<OrcaUninstallHost> {
   const userDataPath = app.getPath('userData')
@@ -123,16 +124,18 @@ export function registerOrcaUninstallHandlers(
   store: Store,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
   // Steps update the plan the renderer last read, so retries keep earlier results.
   let current: OrcaUninstallPlan | null = null
 
-  ipc.handle('orcaUninstall:getPlan', async (): Promise<OrcaUninstallPlan> => {
+  trustedIpc.handle('orcaUninstall:getPlan', 'main-only', async (): Promise<OrcaUninstallPlan> => {
     current = await buildOrcaUninstallPlan(await createHost(store))
     return current
   })
 
-  ipc.handle(
+  trustedIpc.handle(
     'orcaUninstall:runStep',
+    'main-only',
     async (_event, args: OrcaUninstallRunStepArgs): Promise<OrcaUninstallPlan> => {
       if (!ORCA_UNINSTALL_STEPS.includes(args?.step)) {
         throw new Error(`Unknown uninstall step: ${String(args?.step)}`)
@@ -151,8 +154,9 @@ export function registerOrcaUninstallHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'orcaUninstall:finish',
+    'main-only',
     async (_event, action: OrcaUninstallFinishAction): Promise<void> => {
       const appPath = current?.appPath ?? (await createHost(store)).identity.appPath
       if (action === 'reveal-app') {

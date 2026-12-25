@@ -28,6 +28,7 @@ import {
   endPairedForwardSessionOnAbort
 } from '../../../ports/paired-forwards/paired-port-forward-session-end'
 import { abortWhenRendererGone } from '../../renderer-requests/renderer-lifetime-abort'
+import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 import {
   restoredPairedPortForwardMovesPending,
   takeRestoredPairedPortForwardMoves
@@ -99,17 +100,18 @@ export function registerRuntimeEnvironmentPortForwardHandlers(options: {
       set: (environmentId, record) => options.store.setPairedPortForwards(environmentId, record)
     }
   })
-  ipcMain.handle('runtimeEnvironments:listPortForwards', () => listPairedPortForwards())
-  ipcMain.handle('runtimeEnvironments:addPortForward', (_event, input: unknown) =>
+  const trustedIpc = createTrustedIpcRegistrar(ipcMain)
+  trustedIpc.handle('runtimeEnvironments:listPortForwards', 'main-only', () => listPairedPortForwards())
+  trustedIpc.handle('runtimeEnvironments:addPortForward', 'main-only', (_event, input: unknown) =>
     addPairedPortForward(ForwardSpec.parse(input))
   )
-  ipcMain.handle('runtimeEnvironments:updatePortForward', (_event, input: unknown) =>
+  trustedIpc.handle('runtimeEnvironments:updatePortForward', 'main-only', (_event, input: unknown) =>
     updatePairedPortForward(ForwardSpec.extend({ id: z.string().min(1).max(64) }).parse(input))
   )
-  ipcMain.handle('runtimeEnvironments:removePortForward', (_event, input: unknown) =>
+  trustedIpc.handle('runtimeEnvironments:removePortForward', 'main-only', (_event, input: unknown) =>
     removePairedPortForward(z.object({ id: z.string().min(1).max(64) }).parse(input).id)
   )
-  ipcMain.handle('runtimeEnvironments:ensurePortForward', (event, input: unknown) => {
+  trustedIpc.handle('runtimeEnvironments:ensurePortForward', 'main-only', (event, input: unknown) => {
     const args = z
       .object({
         environmentId: EnvironmentId,
@@ -126,10 +128,10 @@ export function registerRuntimeEnvironmentPortForwardHandlers(options: {
     }
     return ensurePairedPortForward(args)
   })
-  ipcMain.handle('runtimeEnvironments:endPortForwardSession', (_event, input: unknown) =>
+  trustedIpc.handle('runtimeEnvironments:endPortForwardSession', 'main-only', (_event, input: unknown) =>
     endPairedForwardSession(z.object({ session: Session }).parse(input).session)
   )
-  ipcMain.handle('runtimeEnvironments:takeRestoredPortForwardMoves', () =>
+  trustedIpc.handle('runtimeEnvironments:takeRestoredPortForwardMoves', 'main-only', () =>
     takeRestoredPairedPortForwardMoves()
   )
 }

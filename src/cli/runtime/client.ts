@@ -50,6 +50,7 @@ import {
   buildOrchestrationRecoveryCommand,
   resolveOrchestrationCliExecutable
 } from '../orchestration/recovery/orchestration-recovery-command'
+import { readPelagoEnvironmentEnv, readPelagoPairingCodeEnv } from './pelago-cli-env'
 
 const LONG_POLL_CLIENT_GRACE_MS = 10_000
 // The host records the launched agent in the caller's chat; older hosts ignore the evidence.
@@ -73,8 +74,8 @@ export class RuntimeClient {
   constructor(
     userDataPath = getDefaultUserDataPath(),
     private readonly requestTimeoutMs = 60_000,
-    remotePairingCode = process.env.ORCA_PAIRING_CODE ?? process.env.ORCA_REMOTE_PAIRING ?? null,
-    environmentSelector = process.env.ORCA_ENVIRONMENT ?? null,
+    remotePairingCode = readPelagoPairingCodeEnv(process.env),
+    environmentSelector = readPelagoEnvironmentEnv(process.env),
     private readonly cliExecutable = resolveOrchestrationCliExecutable(),
     originalArgs?: readonly string[]
   ) {
@@ -255,9 +256,7 @@ export class RuntimeClient {
             ...(response.result.capabilities ? { capabilities: response.result.capabilities } : {}),
             ...(response.result.degradations ? { degradations: response.result.degradations } : {})
           },
-          graph: {
-            state: graphState
-          }
+          graph: { state: graphState }
         },
         _meta: response._meta
       }
@@ -268,11 +267,7 @@ export class RuntimeClient {
   async getOfflineRuntimeAdmission(): Promise<OfflineRuntimeAdmission> {
     if (this.remoteSelected) {
       const status = await this.getCliStatus()
-      return {
-        reachable: status.result.runtime.reachable,
-        legacyPidRunning: status.result.app.running,
-        pid: status.result.app.pid ?? null
-      }
+      return { reachable: status.result.runtime.reachable, legacyPidRunning: status.result.app.running, pid: status.result.app.pid ?? null }
     }
     return getOfflineRuntimeAdmission(this.userDataPath)
   }

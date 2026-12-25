@@ -1,10 +1,11 @@
 // Natural-language Ask Chief command bar & global quick jump entry at the top of Pelago Home.
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { ClipboardList, Crown, Loader2, MessageSquare, Search, Send } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { openBotHomeTab, updateBot } from '@/lib/bot-catalog'
 import { runWithFinally } from '@/lib/run-with-finally'
@@ -17,7 +18,10 @@ import { dispatchPelagoDelegation, type PelagoOrgRpcTarget } from '../pelago-org
 import { usePelagoOrgTerminology } from '../pelago-org/pelago-org-display'
 import {
   deriveAskChiefDirectiveTitle,
+  getAskChiefDraftSnapshot,
+  getServerAskChiefDraftSnapshot,
   readAskChiefDraft,
+  subscribeAskChiefDraft,
   writeAskChiefDraft,
   type AskChiefDraftMode
 } from './pelago-dashboard-session-storage'
@@ -47,39 +51,37 @@ export function PelagoAskChiefBar({
   const terms = usePelagoOrgTerminology(undefined, hostId)
   const openModal = useAppStore((s) => s.openModal)
   const draftHostKey = hostId ?? 'default'
-  const [prevHostKey, setPrevHostKey] = useState(draftHostKey)
-  const [initialDraft] = useState(() => readAskChiefDraft(draftHostKey))
-  const [prompt, setPrompt] = useState(initialDraft.prompt)
-  const [mode, setMode] = useState<AskMode>(initialDraft.mode)
+  const subscribeDraft = useCallback(
+    (listener: () => void) => subscribeAskChiefDraft(draftHostKey, listener),
+    [draftHostKey]
+  )
+  const getDraftSnapshot = useCallback(() => getAskChiefDraftSnapshot(draftHostKey), [draftHostKey])
+  const { prompt, mode } = useSyncExternalStore(
+    subscribeDraft,
+    getDraftSnapshot,
+    getServerAskChiefDraftSnapshot
+  )
+  const setPrompt = useCallback(
+    (next: string) => writeAskChiefDraft(draftHostKey, next, readAskChiefDraft(draftHostKey).mode),
+    [draftHostKey]
+  )
+  const setMode = useCallback(
+    (next: AskMode) => writeAskChiefDraft(draftHostKey, readAskChiefDraft(draftHostKey).prompt, next),
+    [draftHostKey]
+  )
   const [submitting, setSubmitting] = useState(false)
   const [resuming, setResuming] = useState(false)
   const submittingRef = useRef(false)
   const resumingRef = useRef(false)
   const mountedRef = useRef(true)
   const chiefPaused = Boolean(chiefBot?.paused)
-
-  if (prevHostKey !== draftHostKey) {
-    setPrevHostKey(draftHostKey)
-    const nextDraft = readAskChiefDraft(draftHostKey)
-    setPrompt(nextDraft.prompt)
-    setMode(nextDraft.mode)
-  }
-
-  useEffect(() => {
-    writeAskChiefDraft(draftHostKey, prompt, mode)
-  }, [draftHostKey, mode, prompt])
-
   useEffect(() => {
     mountedRef.current = true
-    return () => {
-      mountedRef.current = false
-    }
+    return () => { mountedRef.current = false }
   }, [])
 
   const handleResumeChief = async () => {
-    if (!chiefBot || resuming || resumingRef.current) {
-      return
-    }
+    if (!chiefBot || resuming || resumingRef.current) { return }
     resumingRef.current = true
     setResuming(true)
     await runWithFinally(
@@ -92,25 +94,17 @@ export function PelagoAskChiefBar({
           toast.error(
             err instanceof Error
               ? err.message
-              : t('pelago.home.askChief.resumeFailed', 'Failed to resume {{name}}.', {
-                  name: chiefBot.name
-                })
+              : t('pelago.home.askChief.resumeFailed', 'Failed to resume {{name}}.', { name: chiefBot.name })
           )
         }
         if (resumed) {
-          toast.success(
-            t('pelago.home.askChief.resumedToast', 'Resumed {{name}}.', { name: chiefBot.name })
-          )
-          if (mountedRef.current) {
-            await onDispatched().catch(() => undefined)
-          }
+          toast.success(t('pelago.home.askChief.resumedToast', 'Resumed {{name}}.', { name: chiefBot.name }))
+          if (mountedRef.current) { await onDispatched().catch(() => undefined) }
         }
       },
       () => {
         resumingRef.current = false
-        if (mountedRef.current) {
-          setResuming(false)
-        }
+        if (mountedRef.current) { setResuming(false) }
       }
     )
   }
@@ -133,22 +127,24 @@ export function PelagoAskChiefBar({
     }
     submittingRef.current = true
     setSubmitting(true)
+    const submittedText = trimmed
+    const submittedMode = mode
     await runWithFinally(
       async () => {
         try {
-          if (mode === 'dispatch') {
-            const title = deriveAskChiefDirectiveTitle(trimmed)
+          if (submittedMode === 'dispatch') {
+            // Optimistically clear before RPC so an Idle -> Active remount never reads the stale draft back.
+            writeAskChiefDraft(draftHostKey, '', submittedMode)
+            const title = deriveAskChiefDirectiveTitle(submittedText)
             await dispatchPelagoDelegation(
               {
                 toBot: chiefBot.id,
                 title: title || t('ztc.home.askChief.defaultTaskTitle', 'Owner directive'),
-                body: trimmed
+                body: submittedText
               },
               target
             )
-            writeAskChiefDraft(draftHostKey, '', mode)
             if (mountedRef.current) {
-              setPrompt('')
               await onDispatched()
             }
             toast.success(
@@ -162,13 +158,10 @@ export function PelagoAskChiefBar({
             let sentConfirmed = false
             const clearDraftOnSent = () => {
               sentConfirmed = true
-              writeAskChiefDraft(draftHostKey, '', mode)
-              if (mountedRef.current) {
-                setPrompt('')
-              }
+              writeAskChiefDraft(draftHostKey, '', submittedMode)
             }
             const opened = await openBotHomeTab(chiefBot, {
-              send: trimmed,
+              send: submittedText,
               onSent: clearDraftOnSent
             })
             if (opened) {
@@ -192,6 +185,12 @@ export function PelagoAskChiefBar({
             }
           }
         } catch (err) {
+          if (
+            submittedMode === 'dispatch' &&
+            readAskChiefDraft(draftHostKey).prompt.trim().length === 0
+          ) {
+            writeAskChiefDraft(draftHostKey, submittedText, submittedMode)
+          }
           toast.error(
             err instanceof Error
               ? err.message
@@ -228,6 +227,19 @@ export function PelagoAskChiefBar({
 
   const looksLikeTaskInChat =
     mode === 'chat' && (prompt.includes('\n') || prompt.trim().length >= 50)
+  const headingDuplicatesLabel =
+    chiefBot.name.trim().toLowerCase() === terms.chiefLabel.trim().toLowerCase()
+  const submitDisabledReason = chiefPaused
+    ? t('pelago.home.askChief.pausedToast', '{{name}} is currently paused. Resume {{name}} first to send directives.', { name: chiefBot.name })
+    : prompt.trim().length === 0
+      ? t('pelago.home.askChief.disabledNoMessageTooltip', 'Enter a task instruction before dispatching.')
+      : undefined
+  const submitButton = (
+    <Button type="submit" size="sm" disabled={submitting || chiefPaused || prompt.trim().length === 0} title={!submitting ? submitDisabledReason : undefined}>
+      {submitting ? <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden /> : <Send className="size-3.5" aria-hidden />}
+      <span>{mode === 'dispatch' ? t('pelago.home.askChief.sendAssignTask', 'Dispatch Task') : t('ztc.home.askChief.sendChat', 'Send to {{label}}', { label: terms.chiefLabel })}</span>
+    </Button>
+  )
 
   return (
     <div className="pelago-hero-card flex flex-col gap-3 rounded-xl border border-primary/20 bg-card p-4 shadow-xs sm:p-5">
@@ -240,10 +252,14 @@ export function PelagoAskChiefBar({
             <Crown className="size-3.5" />
           </span>
           <span className="truncate">
-            {t('ztc.home.askChief.heading', 'Direct {{label}} · {{name}}', {
-              label: terms.chiefLabel,
-              name: chiefBot.name
-            })}
+            {headingDuplicatesLabel
+              ? t('ztc.home.askChief.headingShort', 'Direct {{name}}', {
+                  name: chiefBot.name
+                })
+              : t('ztc.home.askChief.heading', 'Direct {{label}} · {{name}}', {
+                  label: terms.chiefLabel,
+                  name: chiefBot.name
+                })}
           </span>
           {chiefPaused ? (
             <Badge variant="warning">
@@ -328,12 +344,7 @@ export function PelagoAskChiefBar({
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
           onKeyDown={(e) => {
-            if (
-              e.key === 'Enter' &&
-              !e.shiftKey &&
-              !e.altKey &&
-              !isImeOwnedKeyboardEvent(e)
-            ) {
+            if (e.key === 'Enter' && !e.shiftKey && !e.altKey && !isImeOwnedKeyboardEvent(e)) {
               e.preventDefault()
               e.currentTarget.form?.requestSubmit()
             }
@@ -357,31 +368,22 @@ export function PelagoAskChiefBar({
           })}
           className="min-h-14 min-w-44 flex-1 resize-y"
         />
-        <Button
-          type="submit"
-          size="sm"
-          disabled={submitting || chiefPaused || prompt.trim().length === 0}
-        >
-          {submitting ? (
-            <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
-          ) : (
-            <Send className="size-3.5" aria-hidden />
-          )}
-          <span>
-            {mode === 'dispatch'
-              ? t('pelago.home.askChief.sendAssignTask', 'Dispatch Task')
-              : t('ztc.home.askChief.sendChat', 'Send to {{label}}', {
-                  label: terms.chiefLabel
-                })}
-          </span>
-        </Button>
+        {!submitting && submitDisabledReason ? (
+          <TooltipProvider delayDuration={150}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="inline-flex cursor-not-allowed" title={submitDisabledReason}>{submitButton}</span>
+              </TooltipTrigger>
+              <TooltipContent side="top" sideOffset={4}>{submitDisabledReason}</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        ) : submitButton}
       </form>
 
       <PelagoAskChiefQuickChips
         disabled={submitting}
         onSelect={(nextMode, nextPrompt) => {
-          setMode(nextMode)
-          setPrompt(nextPrompt)
+          writeAskChiefDraft(draftHostKey, nextPrompt, nextMode)
         }}
       />
     </div>

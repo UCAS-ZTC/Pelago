@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 import type {
   ContinueRebaseAction,
   ContinueRebaseRequest,
@@ -18,8 +19,10 @@ export function registerFilesystemGitRebaseHandlers(
   { store }: FilesystemHandlerContext,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
-  ipc.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
     'git:continueRebase',
+    'main-only',
     async (
       _event,
       args: {
@@ -49,8 +52,9 @@ export function registerFilesystemGitRebaseHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'git:rebaseAutoStash',
+    'main-only',
     async (_event, args: { worktreePath: string; connectionId?: string }): Promise<boolean> => {
       requireReachableGitRoute(getConnectionExecutionHostId(args.connectionId))
       // An automatic probe: a stopped WSL distro rejects here and the renderer treats it as off.

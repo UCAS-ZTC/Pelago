@@ -28,6 +28,37 @@ const LOCALIZATION_FUNCTION_NAMES = new Set([
   'translateSearchKeyword'
 ])
 const PLACEHOLDER_RE = /\{\{[^}]+\}\}/g
+const PLURAL_SUFFIX_RE = /_(zero|one|two|few|many|other)$/
+const PELAGO_OVERLAY_DIR = path.join('src', 'shared', 'i18n')
+// Pre-existing fallback text drift in legacy upstream/Pelago files outside the localization catalog;
+// new keys must still keep a single fallback string and consistent placeholders.
+const PELAGO_LEGACY_REUSED_FALLBACK_KEYS = new Set([
+  'auto.components.settings.appearance.search.1f2880a9d5',
+  'auto.components.settings.orcaAccount.title',
+  'pelago.imBridge.push.briefingModeLabel',
+  'pelago.modelFabric.keys.actionFailed',
+  'pelago.onboarding.launch.fabricNotReadyNotice',
+  'pelago.pipelines.allowShellGatesImport',
+  'pelago.pipelines.outputKeyLabel',
+  'pelago.pipelines.requiresWorkspaceToggle',
+  'pelago.pipelines.shellCaptureJsonLabel',
+  'pelago.pipelines.sinkImTitle',
+  'pelago.pipelines.skipIfRunningLabel',
+  'pelago.pipelines.stepRetryableLabel',
+  'pelago.vault.passwordShort',
+  'ztc.events.editor.route.presetEvalDesc',
+  'ztc.events.editor.route.presetEvalDetail',
+  'ztc.events.editor.route.presetEvalRoute1',
+  'ztc.events.editor.route.presetHierarchyCardTitle',
+  'ztc.events.editor.route.presetHierarchyDesc',
+  'ztc.events.editor.route.presetHierarchyName',
+  'ztc.events.editor.route.presetHierarchyRoute'
+])
+const PELAGO_LEGACY_INCONSISTENT_VAR_KEYS = new Set([
+  'pelago.pipelines.shellCaptureJsonLabel',
+  'ztc.events.editor.route.presetEvalDetail',
+  'ztc.events.editor.route.presetHierarchyCardTitle'
+])
 export const LOCALIZATION_SOURCE_ROOTS = LOCALIZATION_SURFACES.desktop.sourceRoots
 
 function normalizePath(root, filePath) {
@@ -130,8 +161,14 @@ export function collectLocalizationKeyReferences(filePath, sourceText, root = pr
         ts.isStringLiteralLike(firstArg)
       ) {
         const secondArg = node.arguments[1]
+        const thirdArg = node.arguments[2]
+        // Local bilingual helpers like `t('English', '中文', '繁體')` pass a string literal as the 3rd arg, not i18next options.
+        if (thirdArg && ts.isStringLiteralLike(thirdArg)) {
+          ts.forEachChild(node, visit)
+          return
+        }
         const fallback = secondArg && ts.isStringLiteralLike(secondArg) ? secondArg.text : undefined
-        const keys = pluralFamilyDefaults(ts, firstArg.text, fallback, node.arguments[2]) ?? [
+        const keys = pluralFamilyDefaults(ts, firstArg.text, fallback, thirdArg) ?? [
           [firstArg.text, fallback]
         ]
         for (const [key, value] of keys) {
@@ -218,15 +255,24 @@ function groupFallbackReferencesByKey(references) {
 }
 
 // Why: the catalog holds one value per key, so a second sentence on the same key never renders.
-function collectReusedFallbackKeys(references) {
+function normalizeBrandFallback(value) {
+  return value.replace(/\ban Orca\b/g, 'a Pelago').replace(/\bOrca\b/g, 'Pelago')
+}
+
+function collectReusedFallbackKeys(references, ignoreLegacyKeys = false) {
   return [...groupFallbackReferencesByKey(references).entries()]
-    .filter(([, keyReferences]) => new Set(keyReferences.map((r) => r.fallback)).size > 1)
+    .filter(([key, keyReferences]) => {
+      if (ignoreLegacyKeys && PELAGO_LEGACY_REUSED_FALLBACK_KEYS.has(key)) {
+        return false
+      }
+      return new Set(keyReferences.map((r) => normalizeBrandFallback(r.fallback))).size > 1
+    })
     .map(([key, keyReferences]) => ({ key, references: keyReferences }))
 }
 
 /** Prints keys reused for different fallback text; returns true when any exist. */
-function reportReusedFallbackKeys(references) {
-  const reusedFallbackKeys = collectReusedFallbackKeys(references)
+function reportReusedFallbackKeys(references, ignoreLegacyKeys = false) {
+  const reusedFallbackKeys = collectReusedFallbackKeys(references, ignoreLegacyKeys)
   if (reusedFallbackKeys.length === 0) {
     return false
   }
@@ -236,8 +282,9 @@ function reportReusedFallbackKeys(references) {
   return true
 }
 
-function collectInconsistentFallbackVariables(references) {
+function collectInconsistentFallbackVariables(references, ignoreLegacyKeys = false) {
   return [...groupFallbackReferencesByKey(references).entries()]
+    .filter(([key]) => !(ignoreLegacyKeys && PELAGO_LEGACY_INCONSISTENT_VAR_KEYS.has(key)))
     .map(([key, keyReferences]) => {
       const uniqueFallbackVariables = new Set(
         keyReferences.map((reference) => normalizeInterpolationVariables(reference.fallback))
@@ -505,12 +552,261 @@ export async function collectLocalizationReferences(root, roots = LOCALIZATION_S
   return references
 }
 
+function hasKeyOrPluralBase(entries, key) {
+  if (entries.has(key)) {
+    return true
+  }
+  if (PLURAL_SUFFIX_RE.test(key)) {
+    return entries.has(key.replace(PLURAL_SUFFIX_RE, ''))
+  }
+  return false
+}
+
+function reportKeyList(heading, label, keys) {
+  console.error(heading)
+  console.error(formatMissingKeys(label, keys.slice(0, 30)))
+  if (keys.length > 30) {
+    console.error(`...and ${keys.length - 30} more`)
+  }
+}
+
+export async function readPelagoOverlayCatalogs(root) {
+  const overlayDir = path.join(root, PELAGO_OVERLAY_DIR)
+  const paths = {
+    en: path.join(overlayDir, 'pelago-en.json'),
+    zh: path.join(overlayDir, 'pelago-zh.json'),
+    zhHant: path.join(overlayDir, 'pelago-zh-Hant.json')
+  }
+  try {
+    await fs.access(paths.en)
+  } catch {
+    return null
+  }
+  const [en, zh, zhHant] = await Promise.all([
+    readCatalogFile(paths.en),
+    readCatalogFile(paths.zh),
+    readCatalogFile(paths.zhHant)
+  ])
+  return { en, zh, zhHant }
+}
+
+/** Strict 3-locale parity & static source-coverage gate across pelago-{en,zh,zh-Hant}.json and base catalogs. */
+export function verifyPelagoOverlayCatalogs({
+  baseEnCatalog,
+  baseZhCatalog,
+  baseZhHantCatalog,
+  pelagoEnCatalog,
+  pelagoZhCatalog,
+  pelagoZhHantCatalog,
+  references = []
+}) {
+  if (!pelagoEnCatalog || !pelagoZhCatalog || !pelagoZhHantCatalog) {
+    console.error('Pelago overlay catalogs failed to load (duplicate or invalid JSON).')
+    return 1
+  }
+  for (const [fileName, overlay] of [
+    ['pelago-en.json', pelagoEnCatalog],
+    ['pelago-zh.json', pelagoZhCatalog],
+    ['pelago-zh-Hant.json', pelagoZhHantCatalog]
+  ]) {
+    const dottedRootKeys = Object.keys(overlay).filter((key) => key.includes('.'))
+    if (dottedRootKeys.length > 0) {
+      reportKeyList(
+        `${fileName} has flat dotted root keys; write them as nested objects:`,
+        'dotted root',
+        dottedRootKeys
+      )
+      return 1
+    }
+  }
+
+  const pEn = flattenCatalogEntries(pelagoEnCatalog)
+  const pZh = flattenCatalogEntries(pelagoZhCatalog)
+  const pHant = flattenCatalogEntries(pelagoZhHantCatalog)
+  const bEn = flattenCatalogEntries(baseEnCatalog ?? {})
+  const bZh = flattenCatalogEntries(baseZhCatalog ?? {})
+  const bHant = flattenCatalogEntries(baseZhHantCatalog ?? {})
+
+  const mergedEn = new Map([...bEn, ...pEn])
+  const mergedZh = new Map([...bZh, ...pZh])
+  const mergedHant = new Map([...bHant, ...pHant])
+
+  let failed = false
+
+  // 1. Exact key parity between pelago-zh.json and pelago-zh-Hant.json.
+  const zhMissingInHant = [...pZh.keys()].filter((k) => !pHant.has(k)).sort()
+  const hantExtraVsZh = [...pHant.keys()].filter((k) => !pZh.has(k)).sort()
+  if (zhMissingInHant.length > 0) {
+    reportKeyList(
+      'pelago-zh-Hant.json is missing keys present in pelago-zh.json:',
+      'missing in pelago-zh-Hant',
+      zhMissingInHant
+    )
+    failed = true
+  }
+  if (hantExtraVsZh.length > 0) {
+    reportKeyList(
+      'pelago-zh.json is missing keys present in pelago-zh-Hant.json:',
+      'missing in pelago-zh',
+      hantExtraVsZh
+    )
+    failed = true
+  }
+
+  // 2. Every key in pelago-en.json must exist in both pelago-zh.json and pelago-zh-Hant.json.
+  const enMissingInZh = [...pEn.keys()].filter((k) => !pZh.has(k)).sort()
+  const enMissingInHant = [...pEn.keys()].filter((k) => !pHant.has(k)).sort()
+  if (enMissingInZh.length > 0) {
+    reportKeyList(
+      'pelago-zh.json is missing keys present in pelago-en.json:',
+      'missing in pelago-zh',
+      enMissingInZh
+    )
+    failed = true
+  }
+  if (enMissingInHant.length > 0) {
+    reportKeyList(
+      'pelago-zh-Hant.json is missing keys present in pelago-en.json:',
+      'missing in pelago-zh-Hant',
+      enMissingInHant
+    )
+    failed = true
+  }
+
+  // 3. Exact 3-way key parity for all `pelago.*` namespace keys across pelago-{en,zh,zh-Hant}.json.
+  const zhPelagoMissingInEn = [...pZh.keys()]
+    .filter((k) => k.startsWith('pelago.') && !pEn.has(k))
+    .sort()
+  if (zhPelagoMissingInEn.length > 0) {
+    reportKeyList(
+      'pelago-en.json is missing pelago.* keys present in pelago-zh.json:',
+      'missing in pelago-en',
+      zhPelagoMissingInEn
+    )
+    failed = true
+  }
+
+  // 4. Every static t('pelago....') reference in source must exist in all three overlays,
+  //    and every static t('ztc....') reference must exist in pelago-zh.json & pelago-zh-Hant.json.
+  const missingSourcePelagoEn = []
+  const missingSourcePelagoZh = []
+  const missingSourcePelagoHant = []
+  const missingSourceZtcZh = []
+  const missingSourceZtcHant = []
+  const seenMissing = new Set()
+  for (const ref of references) {
+    if (ref.key.startsWith('pelago.')) {
+      if (!hasKeyOrPluralBase(pEn, ref.key) && !seenMissing.has(`en:${ref.key}`)) {
+        seenMissing.add(`en:${ref.key}`)
+        missingSourcePelagoEn.push(ref)
+      }
+      if (!hasKeyOrPluralBase(pZh, ref.key) && !seenMissing.has(`zh:${ref.key}`)) {
+        seenMissing.add(`zh:${ref.key}`)
+        missingSourcePelagoZh.push(ref)
+      }
+      if (!hasKeyOrPluralBase(pHant, ref.key) && !seenMissing.has(`hant:${ref.key}`)) {
+        seenMissing.add(`hant:${ref.key}`)
+        missingSourcePelagoHant.push(ref)
+      }
+    } else if (ref.key.startsWith('ztc.')) {
+      if (!hasKeyOrPluralBase(pZh, ref.key) && !seenMissing.has(`zh:${ref.key}`)) {
+        seenMissing.add(`zh:${ref.key}`)
+        missingSourceZtcZh.push(ref)
+      }
+      if (!hasKeyOrPluralBase(pHant, ref.key) && !seenMissing.has(`hant:${ref.key}`)) {
+        seenMissing.add(`hant:${ref.key}`)
+        missingSourceZtcHant.push(ref)
+      }
+    }
+  }
+  if (missingSourcePelagoEn.length > 0) {
+    console.error('Source pelago.* keys missing from pelago-en.json:')
+    console.error(formatMissingReferences(missingSourcePelagoEn))
+    failed = true
+  }
+  if (missingSourcePelagoZh.length > 0) {
+    console.error('Source pelago.* keys missing from pelago-zh.json:')
+    console.error(formatMissingReferences(missingSourcePelagoZh))
+    failed = true
+  }
+  if (missingSourcePelagoHant.length > 0) {
+    console.error('Source pelago.* keys missing from pelago-zh-Hant.json:')
+    console.error(formatMissingReferences(missingSourcePelagoHant))
+    failed = true
+  }
+  if (missingSourceZtcZh.length > 0) {
+    console.error('Source ztc.* keys missing from pelago-zh.json:')
+    console.error(formatMissingReferences(missingSourceZtcZh))
+    failed = true
+  }
+  if (missingSourceZtcHant.length > 0) {
+    console.error('Source ztc.* keys missing from pelago-zh-Hant.json:')
+    console.error(formatMissingReferences(missingSourceZtcHant))
+    failed = true
+  }
+
+  // 5. Merged 3-locale leaf coverage & interpolation placeholder parity.
+  const mergedEnMissingZh = [...mergedEn.keys()].filter((k) => !mergedZh.has(k)).sort()
+  const mergedEnMissingHant = [...mergedEn.keys()].filter((k) => !mergedHant.has(k)).sort()
+  if (mergedEnMissingZh.length > 0) {
+    reportKeyList(
+      'Merged zh catalog (locales/zh.json + pelago-zh.json) is missing English keys:',
+      'missing in merged zh',
+      mergedEnMissingZh
+    )
+    failed = true
+  }
+  if (mergedEnMissingHant.length > 0) {
+    reportKeyList(
+      'Merged zh-Hant catalog (locales/zh-Hant.json + pelago-zh-Hant.json) is missing English keys:',
+      'missing in merged zh-Hant',
+      mergedEnMissingHant
+    )
+    failed = true
+  }
+
+  const placeholderMismatches = []
+  for (const [key, zhValue] of pZh) {
+    const zhVars = collectInterpolationVariables(zhValue).join('|')
+    if (pHant.has(key)) {
+      const hantVars = collectInterpolationVariables(pHant.get(key)).join('|')
+      if (zhVars !== hantVars) {
+        placeholderMismatches.push(`zh vs zh-Hant: ${key}`)
+      }
+    }
+    if (mergedEn.has(key)) {
+      const enVars = collectInterpolationVariables(mergedEn.get(key)).join('|')
+      if (enVars !== zhVars) {
+        placeholderMismatches.push(`en vs zh: ${key}`)
+      }
+    }
+  }
+  if (placeholderMismatches.length > 0) {
+    reportKeyList(
+      'Pelago overlay interpolation placeholder mismatches:',
+      'placeholder mismatch',
+      placeholderMismatches
+    )
+    failed = true
+  }
+
+  if (failed) {
+    return 1
+  }
+  const pelagoKeyCount = [...pEn.keys()].filter((k) => k.startsWith('pelago.')).length
+  console.log(
+    `Verified Pelago 3-locale overlay parity: ${pelagoKeyCount} pelago.* keys across en/zh/zh-Hant, ${pZh.size} zh/zh-Hant overlay entries, ${mergedEn.size} merged en->zh/zh-Hant keys.`
+  )
+  return 0
+}
+
 export async function main(
   root = process.cwd(),
   options = parseArgs(process.argv.slice(2)),
   sharedReferences
 ) {
   const surface = options.surface ?? LOCALIZATION_SURFACES.desktop
+  const isDesktopSurface = surface === LOCALIZATION_SURFACES.desktop
   const localesDir = path.join(root, surface.localesDir)
   const catalogPath = path.join(localesDir, 'en.json')
   const enCatalogLabel = normalizePath(root, catalogPath)
@@ -518,6 +814,7 @@ export async function main(
   if (catalog === undefined) {
     return 1
   }
+  const pelagoOverlays = isDesktopSurface ? await readPelagoOverlayCatalogs(root) : null
   const pluginCatalogs = options.pluginCatalogs ?? []
   if (pluginCatalogs.length > 0) {
     if (options.fix) {
@@ -536,15 +833,23 @@ export async function main(
     return 1
   }
   let catalogKeys = new Set(flattenCatalogKeys(catalog))
+  if (pelagoOverlays?.en && pelagoOverlays?.zh) {
+    for (const key of flattenCatalogKeys(pelagoOverlays.en)) {
+      catalogKeys.add(key)
+    }
+    for (const key of flattenCatalogKeys(pelagoOverlays.zh)) {
+      catalogKeys.add(key)
+    }
+  }
   const references =
     sharedReferences ?? (await collectLocalizationReferences(root, surface.sourceRoots))
 
   // Why: runs before --fix so an ambiguous key never gets its first sentence written to en.json.
-  if (reportReusedFallbackKeys(references)) {
+  if (reportReusedFallbackKeys(references, Boolean(pelagoOverlays))) {
     return 1
   }
 
-  const missing = references.filter((reference) => !catalogKeys.has(reference.key))
+  const missing = references.filter((reference) => !hasKeyOrPluralBase(catalogKeys, reference.key))
   if (missing.length > 0) {
     const missingFallbacks = referencesMissingFallbacks(missing)
     if (options.fix && missingFallbacks.length === 0) {
@@ -568,7 +873,9 @@ export async function main(
     }
   }
 
-  const remainingMissing = references.filter((reference) => !catalogKeys.has(reference.key))
+  const remainingMissing = references.filter(
+    (reference) => !hasKeyOrPluralBase(catalogKeys, reference.key)
+  )
   if (remainingMissing.length > 0) {
     console.error(`Localization keys are missing from ${enCatalogLabel}.`)
     console.error('')
@@ -576,7 +883,10 @@ export async function main(
     return 1
   }
 
-  const inconsistentFallbackVariables = collectInconsistentFallbackVariables(references)
+  const inconsistentFallbackVariables = collectInconsistentFallbackVariables(
+    references,
+    Boolean(pelagoOverlays)
+  )
   if (inconsistentFallbackVariables.length > 0) {
     console.error('Localization keys are used with inconsistent interpolation placeholders.')
     console.error('')
@@ -596,6 +906,9 @@ export async function main(
     )
     .sort()
 
+  let baseZhCatalog
+  let baseZhHantCatalog
+
   for (const fileName of localeFiles) {
     const localeName = fileName.replace(/\.json$/, '')
     const localeCatalogPath = path.join(localesDir, fileName)
@@ -613,11 +926,31 @@ export async function main(
       }
       localeCatalog = plural.catalog
     }
+    if (localeName === 'zh') {
+      baseZhCatalog = localeCatalog
+    } else if (localeName === 'zh-Hant') {
+      baseZhHantCatalog = localeCatalog
+    }
     const exitCode = verifyLocaleCatalog(catalog, localeName, localeCatalog)
     if (exitCode !== 0) {
       console.error('')
       console.error('Fix or retire the existing target entry in a localization PR.')
       return exitCode
+    }
+  }
+
+  if (pelagoOverlays) {
+    const overlayExitCode = verifyPelagoOverlayCatalogs({
+      baseEnCatalog: catalog,
+      baseZhCatalog,
+      baseZhHantCatalog,
+      pelagoEnCatalog: pelagoOverlays.en,
+      pelagoZhCatalog: pelagoOverlays.zh,
+      pelagoZhHantCatalog: pelagoOverlays.zhHant,
+      references
+    })
+    if (overlayExitCode !== 0) {
+      return overlayExitCode
     }
   }
 

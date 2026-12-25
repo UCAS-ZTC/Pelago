@@ -6,7 +6,11 @@ import {
   extractResponsesTextContent,
   mapResponsesStatusToStopReason
 } from './model-fabric-responses-response-codec'
-import { iterateSseEvents } from './model-fabric-sse-usage'
+import {
+  buildMalformedSseErrorEvent,
+  buildStreamEndEvent,
+  iterateSseEvents
+} from './model-fabric-sse-usage'
 import {
   mergeStreamUsage,
   type ModelFabricStreamEvent,
@@ -57,6 +61,8 @@ export async function* parseOpenAiResponsesSseStream(
   const indexToKey = new Map<number, string>()
   let started = false
   let sawToolCall = false
+  let sawOutput = false
+  let malformedEventCount = 0
   let blockSeq = 0
   let respId = `resp_${Date.now()}`
   let respModel = options.model
@@ -86,9 +92,11 @@ export async function* parseOpenAiResponsesSseStream(
     try {
       parsed = JSON.parse(trimmed)
     } catch {
+      malformedEventCount += 1
       continue
     }
     if (!isJsonRecord(parsed)) {
+      malformedEventCount += 1
       continue
     }
     const type = typeof parsed.type === 'string' ? parsed.type : evt.event
@@ -144,38 +152,27 @@ export async function* parseOpenAiResponsesSseStream(
       const customChunks: string[] = []
       const base = { blockKey, outIdx, sawDelta: false, customChunks, customChars: 0 }
       if (item.type === 'reasoning') {
+        sawOutput = true
         items.set(itemId, { ...base, blockKind: 'thinking' })
         yield { kind: 'block_start', blockKey, blockKind: 'thinking', itemId }
       } else if (item.type === 'message') {
+        sawOutput = true
         const phase =
           item.phase === 'commentary' || item.phase === 'final_answer' ? item.phase : undefined
         items.set(itemId, { ...base, blockKind: 'text' })
-        yield {
-          kind: 'block_start',
-          blockKey,
-          blockKind: 'text',
-          itemId,
-          ...(phase ? { phase } : {})
-        }
+        yield { kind: 'block_start', blockKey, blockKind: 'text', itemId, ...(phase ? { phase } : {}) }
       } else if (
         (item.type === 'function_call' || item.type === 'custom_tool_call') &&
         typeof item.name === 'string' &&
         item.name
       ) {
         sawToolCall = true
+        sawOutput = true
         const callKind = item.type === 'custom_tool_call' ? 'custom' : 'function'
         const callId =
           typeof item.call_id === 'string' && item.call_id ? item.call_id : `call_${outIdx}`
         items.set(itemId, { ...base, blockKind: 'tool_call', callKind })
-        yield {
-          kind: 'block_start',
-          blockKey,
-          blockKind: 'tool_call',
-          callId,
-          itemId,
-          name: item.name,
-          callKind
-        }
+        yield { kind: 'block_start', blockKey, blockKind: 'tool_call', callId, itemId, name: item.name, callKind }
       }
       continue
     }
@@ -183,6 +180,7 @@ export async function* parseOpenAiResponsesSseStream(
     if (deltaType && typeof parsed.delta === 'string' && parsed.delta) {
       const open = resolveItem(parsed)
       if (open) {
+        sawOutput = true
         open.sawDelta = true
         yield { kind: 'block_delta', blockKey: open.blockKey, deltaType, text: parsed.delta }
       }
@@ -265,6 +263,10 @@ export async function* parseOpenAiResponsesSseStream(
       continue
     }
     if (type === 'response.completed' || type === 'response.incomplete') {
+      if (malformedEventCount > 0 && !sawOutput) {
+        yield buildMalformedSseErrorEvent(malformedEventCount)
+        return
+      }
       if (!started) {
         yield { kind: 'stream_start', id: respId, model: respModel }
       }
@@ -278,26 +280,26 @@ export async function* parseOpenAiResponsesSseStream(
         sawToolCall
       )
       for (const open of items.values()) {
-        for (const ev of flushOpenItem(open)) {
-          yield ev
-        }
+        yield* flushOpenItem(open)
       }
       items.clear()
       indexToKey.clear()
-      yield { kind: 'stream_end', stopReason, usage: { ...usage } }
+      yield buildStreamEndEvent(stopReason, { ...usage }, malformedEventCount)
       return
     }
   }
 
+  if (malformedEventCount > 0 && !sawOutput) {
+    yield buildMalformedSseErrorEvent(malformedEventCount)
+    return
+  }
   if (!started) {
     yield { kind: 'stream_start', id: respId, model: respModel }
   }
   for (const open of items.values()) {
-    for (const ev of flushOpenItem(open)) {
-      yield ev
-    }
+    yield* flushOpenItem(open)
   }
   items.clear()
   indexToKey.clear()
-  yield { kind: 'stream_end', stopReason: 'incomplete', usage: { ...usage } }
+  yield buildStreamEndEvent('incomplete', { ...usage }, malformedEventCount)
 }

@@ -28,6 +28,17 @@ import {
   isSafeSingleGovernedBotCommand,
   isSafeSingleStructuredWorkerCommand
 } from './pelago-direct-bot-report-command'
+import { isSensitiveWorkspaceSecretPath } from './pelago-direct-path-sandbox'
+import { isStrictReadOnlyShellCommand } from './pelago-direct-readonly-shell'
+import {
+  defaultDirectToolRegistry,
+  hasDirectSessionFileWrites,
+  normalizeDirectPolicyPath
+} from './pelago-direct-tool-registry'
+import {
+  isIsolatedWorkerTestExecutionCommand,
+  isSensitiveWorkerBuildScriptPath
+} from './pelago-direct-worker-checks'
 import { PELAGO_DIRECT_WEB_TOOLS } from './pelago-direct-web-tool-defs'
 import { isPelagoControlledBrowserMutatingTool, PELAGO_DIRECT_BROWSER_TOOLS } from './pelago-direct-browser-tool-defs'
 import { isHostControlledBrowserAvailable } from './pelago-direct-browser-port'
@@ -42,9 +53,15 @@ export {
   isSafeSingleStructuredWorkerCommand
 } from './pelago-direct-bot-report-command'
 
-const STRICT_READ_ONLY_TOOLS = new Set(['read_file', 'list_files', 'grep'])
-const READ_ONLY_TOOLS = new Set(['read_file', 'list_files', 'grep', 'extract_grounded'])
-const EDIT_TOOLS = new Set(['write_file', 'edit_file'])
+const STRICT_READ_ONLY_TOOLS = defaultDirectToolRegistry.namesByPredicate(
+  (d) => d.accessKind === 'strict_read_only'
+)
+const READ_ONLY_TOOLS = defaultDirectToolRegistry.namesByPredicate(
+  (d) => d.accessKind === 'strict_read_only' || d.accessKind === 'read_only'
+)
+const EDIT_TOOLS = defaultDirectToolRegistry.namesByPredicate((d) => d.accessKind === 'edit')
+const ORCHESTRATION_MSG_SHELL_RE =
+  /^(?:["']?(?:[^\s"']+[\\/])?(?:pelago|orca|orca-dev)(?:\.cmd|\.exe)?["']?|["']?\$\{ORCA_CLI_COMMAND:-orca\}["']?)\s+orchestration\s+(?:send|reply)\b/i
 
 export type DirectToolPolicyVerdict =
   | { decision: 'allow' }
@@ -131,6 +148,7 @@ export function classifyDirectToolPolicy(
     isBotSession?: boolean
     hasBoundPersona?: boolean
     isStructuredWorkerSession?: boolean
+    hasSessionFileWrites?: boolean
     actsForOwner?: boolean
     vaultProxyEnabled?: boolean
     hasCollabServices?: boolean
@@ -177,10 +195,19 @@ export function classifyDirectToolPolicy(
   if (!isPelagoDirectToolName(toolName)) { return { decision: 'deny', reason: `Unknown tool "${toolName}".` } }
   if (ctx.readOnlyMode === 'reply-only') { return { decision: 'deny', reason: REPLY_ONLY_REFUSAL } }
   if (ctx.readOnlyMode === 'look-around') {
-    if (STRICT_READ_ONLY_TOOLS.has(toolName)) { return { decision: 'allow' } }
+    if (STRICT_READ_ONLY_TOOLS.has(toolName)) {
+      const readPath = toolName === 'read_file' ? readStr(args, 'path') : ''
+      if (readPath && isSensitiveWorkspaceSecretPath(readPath)) {
+        return { decision: 'deny', reason: `Refusing to read sensitive credential file "${readPath}" in look-around mode.` }
+      }
+      return { decision: 'allow' }
+    }
     if (toolName === 'run_shell') {
       const cmd = readStr(args, 'command')
       if (!cmd) { return { decision: 'deny', reason: 'Shell command cannot be empty.' } }
+      if (!isStrictReadOnlyShellCommand(cmd, { actsForOwner: ctx.actsForOwner !== false })) {
+        return { decision: 'deny', reason: `${LOOK_AROUND_REFUSAL} (command is not an allowed read-only shell command)` }
+      }
       for (const shell of codexCommandShells(ctx.platform)) {
         const refusal = lookAroundCommandRefusal(cmd, shell)
         if (refusal !== null) { return { decision: 'deny', reason: `${LOOK_AROUND_REFUSAL} (${refusal})` } }
@@ -195,87 +222,86 @@ export function classifyDirectToolPolicy(
   if (ctx.interactionMode === 'ask' && isPelagoControlledBrowserMutatingTool(toolName)) { return readOnlyInteractionRefusal('ask', `Tool "${toolName}"`) }
   const browserVerdict = classifyBrowserDirectToolPolicy(toolName, args, ctx)
   if (browserVerdict) { return browserVerdict }
-  if (READ_ONLY_TOOLS.has(toolName)) { return { decision: 'allow' } }
+  if (READ_ONLY_TOOLS.has(toolName)) {
+    const readPath = toolName === 'read_file' ? readStr(args, 'path') : toolName === 'extract_grounded' ? readStr(args, 'file_path') : ''
+    if (readPath && isSensitiveWorkspaceSecretPath(readPath)) {
+      if (ctx.actsForOwner === false) {
+        return { decision: 'deny', reason: `Refusing to read sensitive credential file "${readPath}" on an external/untrusted trigger.` }
+      }
+      const normalizedReadPath = normalizeDirectPolicyPath(readPath) || readPath
+      const secretKey = `read_secret:${normalizedReadPath}`
+      return ctx.alwaysAllowed.has(secretKey)
+        ? { decision: 'allow' }
+        : { decision: 'ask', approvalKey: secretKey, title: `Read sensitive credential file: ${normalizedReadPath}`, detail: normalizedReadPath, blockedPath: normalizedReadPath }
+    }
+    return { decision: 'allow' }
+  }
   if (toolName === 'ask_user_question') {
     return ctx.interactionMode === 'ask' ? readOnlyInteractionRefusal('ask', 'Tool "ask_user_question"') : { decision: 'allow' }
   }
   if (ctx.interactionMode === 'plan' || ctx.interactionMode === 'ask') {
     return readOnlyInteractionRefusal(ctx.interactionMode, `Tool "${toolName}"`)
   }
-  if (toolName === 'run_shell' && !readStr(args, 'command')) { return { decision: 'deny', reason: 'Shell command cannot be empty.' } }
+  const rawPath = readStr(args, 'path')
+  const rawCmd = readStr(args, 'command')
+  const rawCwd = readStr(args, 'cwd')
+  if (toolName === 'run_shell' && !rawCmd) { return { decision: 'deny', reason: 'Shell command cannot be empty.' } }
+  // R1-08 / R2-04: Never let Pelago Direct company employees shell out to `orchestration send|reply` (causes exec.shell approval deadlock).
+  if (toolName === 'run_shell' && ctx.isBotSession === true && !ctx.isStructuredWorkerSession && ORCHESTRATION_MSG_SHELL_RE.test(rawCmd)) {
+    return {
+      decision: 'deny',
+      reason: 'Do not run "orchestration send" or "orchestration reply" via run_shell in Pelago Direct. Use the native teammate_send tool (for peers/colleagues), teammate_reply({ message_id, body }) (to reply to incoming teammate messages), or delegation_dispatch tool (for subordinates) instead.'
+    }
+  }
   if (ctx.permissionMode === 'full-access') { return { decision: 'allow' } }
+  // R2-07: Sensitive build/test/hook scripts ALWAYS require explicit approval before `accept-edits` auto-approval.
+  if (EDIT_TOOLS.has(toolName) && rawPath && isSensitiveWorkerBuildScriptPath(rawPath)) {
+    const normalizedBuildPath = normalizeDirectPolicyPath(rawPath) || rawPath
+    const buildApprovalKey = `edit_build_script:${toolName}:${normalizedBuildPath}`
+    if (ctx.alwaysAllowed.has(buildApprovalKey)) { return { decision: 'allow' } }
+    const verb = toolName === 'write_file' ? 'Write file' : 'Edit file'
+    return {
+      decision: 'ask',
+      approvalKey: buildApprovalKey,
+      title: `${verb}: ${normalizedBuildPath}`,
+      detail: normalizedBuildPath,
+      blockedPath: normalizedBuildPath
+    }
+  }
   if (ctx.permissionMode === 'accept-edits' && EDIT_TOOLS.has(toolName)) { return { decision: 'allow' } }
-  // Prevent delegated bots in default `ask` mode from deadlocking when writing deliverables
-  // into their canonical, owner-authorized Shared Deliverable Workspaces (deletes still ask).
-  if (
-    EDIT_TOOLS.has(toolName) &&
-    ctx.isBotSession === true &&
-    ctx.actsForOwner === true &&
-    ctx.isAuthorizedSharedDeliverableWrite === true
-  ) {
+  if (EDIT_TOOLS.has(toolName) && ctx.isBotSession === true && ctx.actsForOwner === true && ctx.isAuthorizedSharedDeliverableWrite === true) {
     return { decision: 'allow' }
   }
-  // Prevent isolated-worktree structured workers in default `ask` mode from deadlocking when editing
-  // code inside their own sandboxed git worktree (path sandbox already confines writes to launchDirectory; deletes still ask).
   if (
-    EDIT_TOOLS.has(toolName) &&
-    ctx.isStructuredWorkerSession === true &&
-    ctx.actsForOwner === true &&
+    EDIT_TOOLS.has(toolName) && ctx.isStructuredWorkerSession === true && ctx.actsForOwner === true &&
     (ctx.permissionMode === 'accept-edits' || ctx.permissionMode === 'ask')
   ) {
     return { decision: 'allow' }
   }
-  const rawPath = readStr(args, 'path')
-  const rawCmd = readStr(args, 'command')
-  const rawCwd = readStr(args, 'cwd')
-  // Prevent delegated bots in `ask`/`accept-edits` mode from deadlocking on server-governed delegation/report/isolated-worker CLI calls.
   if (
-    toolName === 'run_shell' &&
-    ctx.isBotSession === true &&
-    ctx.actsForOwner === true &&
+    toolName === 'run_shell' && ctx.isBotSession === true && ctx.actsForOwner === true &&
     (ctx.permissionMode === 'accept-edits' || ctx.permissionMode === 'ask') &&
     isSafeSingleGovernedBotCommand(rawCmd)
   ) {
     return { decision: 'allow' }
   }
-  // Prevent isolated-worktree structured workers from deadlocking on `worker_done`/status reporting or safe local verification commands.
+  const sessionHasFileWrites =
+    ctx.hasSessionFileWrites === true ||
+    (ctx.hasSessionFileWrites !== false && Boolean(ctx.sessionId) && hasDirectSessionFileWrites(ctx.sessionId!))
   if (
-    toolName === 'run_shell' &&
-    ctx.isStructuredWorkerSession === true &&
-    ctx.actsForOwner === true &&
+    toolName === 'run_shell' && ctx.isStructuredWorkerSession === true && ctx.actsForOwner === true &&
     (ctx.permissionMode === 'accept-edits' || ctx.permissionMode === 'ask') &&
-    (isSafeSingleStructuredWorkerCommand(rawCmd) || isSafeIsolatedWorkerCheckCommand(rawCmd))
+    (isSafeSingleStructuredWorkerCommand(rawCmd) ||
+      (isSafeIsolatedWorkerCheckCommand(rawCmd) &&
+        (!isIsolatedWorkerTestExecutionCommand(rawCmd) ||
+          (ctx.permissionMode === 'accept-edits' && !sessionHasFileWrites))))
   ) {
     return { decision: 'allow' }
   }
   const approvalKey =
-    toolName === 'run_shell'
-      ? shellApprovalKey(rawCmd, rawCwd)
-      : toolName === 'delete_file'
-        ? `delete_file:${rawPath}`
-        : toolName
-  if (ctx.alwaysAllowed.has(approvalKey)) {
-    return { decision: 'allow' }
-  }
-  if (toolName === 'run_shell') {
-    return {
-      decision: 'ask',
-      approvalKey,
-      title: 'Run shell command',
-      detail: rawCmd
-    }
-  }
-  const verb =
-    toolName === 'write_file'
-      ? 'Write file'
-      : toolName === 'edit_file'
-        ? 'Edit file'
-        : 'Delete file'
-  return {
-    decision: 'ask',
-    approvalKey,
-    title: rawPath ? `${verb}: ${rawPath}` : verb,
-    detail: rawPath || '(no path)',
-    ...(rawPath ? { blockedPath: rawPath } : {})
-  }
+    toolName === 'run_shell' ? shellApprovalKey(rawCmd, rawCwd) : toolName === 'delete_file' ? `delete_file:${rawPath}` : toolName
+  if (ctx.alwaysAllowed.has(approvalKey)) { return { decision: 'allow' } }
+  if (toolName === 'run_shell') { return { decision: 'ask', approvalKey, title: 'Run shell command', detail: rawCmd } }
+  const verb = toolName === 'write_file' ? 'Write file' : toolName === 'edit_file' ? 'Edit file' : 'Delete file'
+  return { decision: 'ask', approvalKey, title: rawPath ? `${verb}: ${rawPath}` : verb, detail: rawPath || '(no path)', ...(rawPath ? { blockedPath: rawPath } : {}) }
 }

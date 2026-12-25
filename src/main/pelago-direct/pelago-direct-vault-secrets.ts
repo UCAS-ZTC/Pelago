@@ -1,5 +1,6 @@
-// Single-pass vault secret aggregation across IM Bridge, A2A, Credential Vault, Web Search, and Model Fabric.
+// Single-pass vault secret aggregation across IM Bridge, A2A, Credential Vault, Web Search, Local Webhook, and Model Fabric.
 import { collectAllPelagoCredentialVaultSecrets } from '../bots/pelago-vault/pelago-credential-vault-store'
+import { collectZtcLocalWebhookSecrets } from '../bots/ztc-events/ztc-local-webhook'
 import { collectAllImBridgeVaultSecrets } from '../im-bridge/im-bridge-vault'
 import { getHostModelFabricProviderStore } from '../model-fabric/model-fabric-provider-store'
 import { collectAllPelagoA2aVaultSecrets } from '../pelago-a2a/pelago-a2a-vault'
@@ -39,6 +40,7 @@ export async function collectActiveModelFabricVaultSecrets(): Promise<string[]> 
     ...(await collectAllPelagoA2aVaultSecrets()),
     ...(await collectAllPelagoCredentialVaultSecrets()),
     ...(await collectAllWebSearchVaultSecrets()),
+    ...(await collectZtcLocalWebhookSecrets()),
     ...(await collectSpeechVaultSecrets())
   ]) {
     const trimmed = secret.trim()

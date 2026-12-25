@@ -1,5 +1,6 @@
 import os from 'node:os'
 import { app, ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
 import { readFeedbackImagesDelivered, validateFeedbackImages } from './feedback-image-attachments'
 import type {
@@ -230,7 +231,10 @@ export function registerFeedbackHandlers(ipc: IpcHandleRegistrar = ipcMain): voi
   if (ipc === ipcMain) {
     ipcMain.removeHandler('feedback:submit')
   }
-  ipc.handle('feedback:submit', (_event, args: FeedbackSubmitArgs) => {
+  createTrustedIpcRegistrar(ipc).handle(
+    'feedback:submit',
+    'main-only',
+    (_event, args: FeedbackSubmitArgs) => {
     // Validate before typed-array normalization can expand hostile renderer input.
     if (args.images !== undefined) {
       const imageError = validateFeedbackImages(args.images)

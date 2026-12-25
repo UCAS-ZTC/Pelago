@@ -2,6 +2,7 @@ import { BrowserWindow, dialog, ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from './lazy-ipc-handle-group'
 import { writeFile } from 'node:fs/promises'
 import { ExportTimeoutError, htmlToPdf } from '../lib/html-to-pdf'
+import { assertTrustedIpcSender } from './renderer-requests/main-renderer-sender-trust'
 import { abortWhenRendererGone } from './renderer-requests/renderer-lifetime-abort'
 import {
   pdfExportFailure,
@@ -15,6 +16,8 @@ export type ExportHtmlToPdfArgs = {
 
 export type ExportHtmlToPdfResult = PdfExportResult
 
+const MAX_EXPORT_HTML_BYTES = 10 * 1024 * 1024
+
 export function registerExportHandlers(ipc: IpcHandleRegistrar = ipcMain): void {
   if (ipc === ipcMain) {
     ipcMain.removeHandler('export:html-to-pdf')
@@ -22,9 +25,16 @@ export function registerExportHandlers(ipc: IpcHandleRegistrar = ipcMain): void 
   ipc.handle(
     'export:html-to-pdf',
     async (event, args: ExportHtmlToPdfArgs): Promise<ExportHtmlToPdfResult> => {
+      assertTrustedIpcSender(event, 'main-only', 'export:html-to-pdf')
+      if (!args || typeof args.html !== 'string' || typeof args.title !== 'string') {
+        return pdfExportFailure('noContent')
+      }
       const { html, title } = args
       if (!html.trim()) {
         return pdfExportFailure('noContent')
+      }
+      if (Buffer.byteLength(html, 'utf8') > MAX_EXPORT_HTML_BYTES) {
+        return { success: false, error: 'Export HTML document exceeds the 10 MiB safety limit.' }
       }
 
       const lifetime = abortWhenRendererGone(event.sender)

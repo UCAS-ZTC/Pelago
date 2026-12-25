@@ -22,6 +22,7 @@ import { listPluginsForClients } from '../../plugins/discovery/plugin-client-lis
 import type { PluginService } from '../../plugins/plugin-service'
 import { rendererPanelOwner } from './plugin-panel-owner-key'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 
 const readNewFileTemplateArgsSchema = lazyZodSchema(() =>
   z.object({
@@ -66,14 +67,15 @@ export function registerPluginManagementHandlers(
   pluginService: PluginService,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
-  ipc.handle('plugins:readNewFileTemplate', async (_event, args: unknown) => {
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle('plugins:readNewFileTemplate', 'main-only', async (_event, args: unknown) => {
     const parsed = readNewFileTemplateArgsSchema.parse(args)
     await pluginService.whenReady()
     return readApprovedPluginNewFileTemplate(pluginService, parsed.pluginKey, parsed.newFileId)
   })
 
   // Components panels' Image files: bytes from inside the plugin, never a URL the renderer loads.
-  ipc.handle('plugins:panelImage', async (event, args: unknown) => {
+  trustedIpc.handle('plugins:panelImage', 'main-only', async (event, args: unknown) => {
     await pluginService.whenReady()
     const owner = rendererPanelOwner(event.sender.id)
     return readPluginPanelImage(
@@ -85,11 +87,11 @@ export function registerPluginManagementHandlers(
     )
   })
 
-  ipc.handle('plugins:resolveGitSource', async (_event, args: unknown) =>
+  trustedIpc.handle('plugins:resolveGitSource', 'main-only', async (_event, args: unknown) =>
     resolvePluginGitSource(resolveGitSourceArgsSchema.parse(args))
   )
 
-  ipc.handle('plugins:install', async (_event, args: unknown) => {
+  trustedIpc.handle('plugins:install', 'main-only', async (_event, args: unknown) => {
     assertTeamAllowsUncatalogedPlugin()
     await pluginService.whenReady()
     const parsed = parsePluginInstallArgs(args)
@@ -121,7 +123,7 @@ export function registerPluginManagementHandlers(
     return result
   })
 
-  ipc.handle('plugins:remove', async (_event, args: unknown) => {
+  trustedIpc.handle('plugins:remove', 'main-only', async (_event, args: unknown) => {
     await pluginService.whenReady()
     const parsed = removeArgsSchema.parse(args)
     const removed = await uninstallInstalledPlugin({

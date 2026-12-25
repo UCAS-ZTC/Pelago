@@ -1,7 +1,11 @@
 // Streaming SSE parser: OpenAI Chat Completions SSE -> canonical ModelFabricStreamEvent sequence.
 import { emptyIrUsage, isJsonRecord, type ModelFabricIrStopReason } from './model-fabric-ir-types'
 import { extractOpenAiUsage, mapOpenAiFinishReason } from './model-fabric-openai-response-codec'
-import { iterateSseEvents } from './model-fabric-sse-usage'
+import {
+  buildMalformedSseErrorEvent,
+  buildStreamEndEvent,
+  iterateSseEvents
+} from './model-fabric-sse-usage'
 import {
   mergeStreamUsage,
   type ModelFabricStreamEvent,
@@ -61,6 +65,8 @@ export async function* parseOpenAiChatSseStream(
   let blockSeq = 0
   let sawToolCall = false
   let sawTerminal = false
+  let sawOutput = false
+  let malformedEventCount = 0
   let stopReason: ModelFabricIrStopReason = 'end_turn'
   let streamId = `chatcmpl_${Date.now()}`
   let streamModel = options.model
@@ -95,9 +101,11 @@ export async function* parseOpenAiChatSseStream(
     try {
       parsed = JSON.parse(trimmed)
     } catch {
+      malformedEventCount += 1
       continue
     }
     if (!isJsonRecord(parsed)) {
+      malformedEventCount += 1
       continue
     }
     if (isJsonRecord(parsed.error)) {
@@ -141,9 +149,8 @@ export async function* parseOpenAiChatSseStream(
             ? delta.reasoning
             : ''
       if (reasoning) {
-        for (const ev of flushUnstartedBefore()) {
-          yield ev
-        }
+        sawOutput = true
+        yield* flushUnstartedBefore()
         if (textKey) {
           yield { kind: 'block_stop', blockKey: textKey }
           textKey = null
@@ -155,9 +162,8 @@ export async function* parseOpenAiChatSseStream(
         yield { kind: 'block_delta', blockKey: thinkingKey, deltaType: 'thinking', text: reasoning }
       }
       if (typeof delta.content === 'string' && delta.content) {
-        for (const ev of flushUnstartedBefore()) {
-          yield ev
-        }
+        sawOutput = true
+        yield* flushUnstartedBefore()
         if (thinkingKey) {
           yield { kind: 'block_stop', blockKey: thinkingKey }
           thinkingKey = null
@@ -169,6 +175,7 @@ export async function* parseOpenAiChatSseStream(
         yield { kind: 'block_delta', blockKey: textKey, deltaType: 'text', text: delta.content }
       }
       if (Array.isArray(delta.tool_calls) && delta.tool_calls.length > 0) {
+        sawOutput = true
         if (thinkingKey) {
           yield { kind: 'block_stop', blockKey: thinkingKey }
           thinkingKey = null
@@ -236,13 +243,9 @@ export async function* parseOpenAiChatSseStream(
             entry.name &&
             (argPart.length > 0 || entry.bufferedArgs.length > 0)
           ) {
-            for (const ev of flushUnstartedBefore(entryKey)) {
-              yield ev
-            }
+            yield* flushUnstartedBefore(entryKey)
             sawToolCall = true
-            for (const ev of buildStartEvents(entry)) {
-              yield ev
-            }
+            yield* buildStartEvents(entry)
           }
           if (argPart) {
             if (entry.started) {
@@ -263,12 +266,14 @@ export async function* parseOpenAiChatSseStream(
     if (typeof choice.finish_reason === 'string' && choice.finish_reason.length > 0) {
       sawTerminal = true
       stopReason = mapOpenAiFinishReason(choice.finish_reason)
-      for (const ev of flushUnstartedBefore()) {
-        yield ev
-      }
+      yield* flushUnstartedBefore()
     }
   }
 
+  if (malformedEventCount > 0 && !sawOutput) {
+    yield buildMalformedSseErrorEvent(malformedEventCount)
+    return
+  }
   if (!started) {
     yield { kind: 'stream_start', id: streamId, model: streamModel }
   }
@@ -284,9 +289,7 @@ export async function* parseOpenAiChatSseStream(
         continue
       }
       sawToolCall = true
-      for (const ev of buildStartEvents(entry)) {
-        yield ev
-      }
+      yield* buildStartEvents(entry)
     }
     yield { kind: 'block_stop', blockKey: entry.blockKey }
   }
@@ -295,5 +298,5 @@ export async function* parseOpenAiChatSseStream(
       ? 'tool_use'
       : stopReason
     : 'incomplete'
-  yield { kind: 'stream_end', stopReason: finalStop, usage: { ...usage } }
+  yield buildStreamEndEvent(finalStop, { ...usage }, malformedEventCount)
 }

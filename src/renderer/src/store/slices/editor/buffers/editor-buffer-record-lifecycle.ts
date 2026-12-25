@@ -14,8 +14,110 @@ import {
 import { reconcileEditorBufferRecords } from './editor-buffer-reconcile'
 import { reconciledEditorBufferState, showEditorBufferView } from './editor-buffer-reconcile-write'
 import { isEditorBufferRejoinDue, mayRejoinAfterDraftWrite } from './editor-buffer-rejoin'
+import { buildDiffEditorFileId } from '../file-ids/editor-file-ids'
+import type { OpenFile } from '../types/open-file'
 
-type EditorBufferStoreState = EditorBufferState & EditorBufferRouteState
+type EditorBufferStoreState = EditorBufferState &
+  EditorBufferRouteState & {
+    activeFileId?: string | null
+    activeFileIdByWorktree?: Record<string, string | null>
+    tabBarOrderByWorktree?: Record<string, string[]>
+  }
+
+function isolateCollidingNonEditOpenFiles<TState extends EditorBufferStoreState>(
+  state: TState,
+  write: TState | Partial<TState>
+): TState | Partial<TState> {
+  if (!write.openFiles || write.openFiles === state.openFiles || write.openFiles.length < 2) {
+    return write
+  }
+  const seenIds = new Set<string>()
+  let hasCollision = false
+  for (const file of write.openFiles) {
+    if (seenIds.has(file.id)) {
+      hasCollision = true
+      break
+    }
+    seenIds.add(file.id)
+  }
+  if (!hasCollision) {
+    return write
+  }
+  const usedIds = new Set<string>()
+  const remapped = new Map<string, { nextId: string; placementId: string }>()
+  let changed = false
+  const nextOpenFiles: OpenFile[] = write.openFiles.map((file) => {
+    if (!usedIds.has(file.id)) {
+      usedIds.add(file.id)
+      return file
+    }
+    const candidateBase =
+      file.mode === 'diff'
+        ? buildDiffEditorFileId(
+            file.worktreeId,
+            file.diffSource ?? 'unstaged',
+            file.relativePath,
+            file.runtimeEnvironmentId
+          )
+        : `${file.mode}:${file.worktreeId}:${file.id}`
+    let nextId = candidateBase
+    let suffix = 2
+    while (usedIds.has(nextId)) {
+      nextId = `${candidateBase}#${suffix}`
+      suffix += 1
+    }
+    usedIds.add(nextId)
+    changed = true
+    remapped.set(file.id, { nextId, placementId: file.placementWorkspaceId ?? file.worktreeId })
+    return {
+      ...file,
+      id: nextId,
+      ...(file.mode === 'diff' ? { readOnly: true } : {})
+    }
+  })
+  if (!changed) {
+    return write
+  }
+  const nextWrite: Partial<EditorBufferStoreState> = { ...write, openFiles: nextOpenFiles }
+  if (typeof write.activeFileId === 'string' && remapped.has(write.activeFileId)) {
+    nextWrite.activeFileId = remapped.get(write.activeFileId)!.nextId
+  }
+  if (write.activeFileIdByWorktree) {
+    let activeMapChanged = false
+    const nextActiveMap = { ...write.activeFileIdByWorktree }
+    for (const [oldId, { nextId, placementId }] of remapped) {
+      if (nextActiveMap[placementId] === oldId) {
+        nextActiveMap[placementId] = nextId
+        activeMapChanged = true
+      }
+    }
+    if (activeMapChanged) {
+      nextWrite.activeFileIdByWorktree = nextActiveMap
+    }
+  }
+  if (write.tabBarOrderByWorktree) {
+    let orderChanged = false
+    const nextOrderMap = { ...write.tabBarOrderByWorktree }
+    for (const [oldId, { nextId, placementId }] of remapped) {
+      const order = nextOrderMap[placementId]
+      if (!order) {
+        continue
+      }
+      const lastIndex = order.lastIndexOf(oldId)
+      if (lastIndex !== -1 && order.indexOf(oldId) !== lastIndex) {
+        const copy = [...order]
+        copy[lastIndex] = nextId
+        nextOrderMap[placementId] = copy
+        orderChanged = true
+      }
+    }
+    if (orderChanged) {
+      nextWrite.tabBarOrderByWorktree = nextOrderMap
+    }
+  }
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: nextWrite preserves every field of write with deduplicated OpenFile ids.
+  return nextWrite as TState | Partial<TState>
+}
 
 const NO_DRAFTS: Record<string, string> = {}
 const NO_DETACHMENTS = {}
@@ -75,6 +177,7 @@ function reconcileEditorBuffers<TState extends EditorBufferStoreState>(
     write = { ...write }
     delete write.editorBufferKeepRequest
   }
+  write = isolateCollidingNonEditOpenFiles(state, write)
   const openFiles = write.openFiles ?? state.openFiles
   const records = write.editorBuffers ?? state.editorBuffers
   const drafts = write.editorDrafts ?? state.editorDrafts
@@ -131,8 +234,29 @@ function reconcileEditorBuffers<TState extends EditorBufferStoreState>(
   )
   const changed: Partial<EditorBufferState> = {}
   const mirrors = result.viewMirrors
-  if (mirrors.size > 0) {
-    changed.openFiles = openFiles.map((file) => showEditorBufferView(file, mirrors.get(file.id)))
+  let syncedOpenFiles =
+    mirrors.size > 0
+      ? openFiles.map((file) => showEditorBufferView(file, mirrors.get(file.id)))
+      : openFiles
+  // Synchronize any remaining view whose mirror fields (e.g. lastKnownDiskSignature) drifted from its authoritative record.
+  let anyMirrorDrift = false
+  for (const file of syncedOpenFiles) {
+    const record = result.editorBuffers[editorBufferIdOfView(result, file.id)]
+    if (record && editorBufferMirrorMismatch(file, record) !== null) {
+      anyMirrorDrift = true
+      break
+    }
+  }
+  if (anyMirrorDrift) {
+    syncedOpenFiles = syncedOpenFiles.map((file) => {
+      const record = result.editorBuffers[editorBufferIdOfView(result, file.id)]
+      return record && editorBufferMirrorMismatch(file, record) !== null
+        ? showEditorBufferView(file, record)
+        : file
+    })
+  }
+  if (syncedOpenFiles !== openFiles) {
+    changed.openFiles = syncedOpenFiles
   }
   const next = reconciledEditorBufferState(result, changed.openFiles ?? openFiles)
   if (!rejoin && isEditorBufferRejoinDue(next)) {

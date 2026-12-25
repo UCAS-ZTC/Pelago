@@ -11,7 +11,12 @@ export function createSettingsSearchState(
   return {
     settingsSearchInputQuery: '',
     settingsSearchQuery: '',
-    // Why input only: the sidebar lists matching settings and the page stays unfiltered.
-    setSettingsSearchQuery: (q) => set({ settingsSearchInputQuery: q })
+    // Why input only: the sidebar lists matching settings and the page stays unfiltered; clearing resets both.
+    setSettingsSearchQuery: (q) =>
+      set(
+        q === ''
+          ? { settingsSearchInputQuery: '', settingsSearchQuery: '' }
+          : { settingsSearchInputQuery: q }
+      )
   }
 }

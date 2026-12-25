@@ -114,7 +114,7 @@ export async function executePipelineAgentStep(args: {
     throw new Error(`Step "${node.title}" cannot run because bot "${bot.name}" is paused.`)
   }
   const policy = await loadEffectiveModelPolicyForBot(runtime, bot)
-  const layeredBudget = evaluateLayeredBotBudgetStatus({
+  const layeredBudget = await evaluateLayeredBotBudgetStatus({
     bot,
     companyPolicy: policy.company,
     departments: policy.departments,

@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { MessageRow } from '../../db/orchestration-records'
-import type { BotRequestRecord } from '../../../../bots/bot-request-view'
+import { botRequestView, type BotRequestRecord } from '../../../../bots/bot-request-view'
+import { supportedLegacyHints } from '../../../rpc/orchestration/compatibility/orchestration-legacy-operation'
 import { peerMailSenderSnapshot } from '../../federation/peer-mail/peer-mail-sender-snapshot'
 import {
   formatMessageBanner,
   formatMessageBannerWithContent,
+  registerPelagoDirectRecipientPredicate,
   type MessageFormattingOptions
 } from './message-formatting'
 
@@ -51,6 +53,65 @@ describe('mail reply guidance', () => {
   it('omits the banner reply action for Orca item mail only', () => {
     expect(formatMessageBanner(botItemMail)).toMatch(replyAction)
     expect(formatMessageBanner(orcaItemMail)).not.toMatch(replyAction)
+  })
+
+  it('[R2-04] renders native teammate_reply instructions for pelago-direct recipients across banner, botRequestView, and legacy hints', () => {
+    const directBanner = formatMessageBanner(botItemMail, { recipientAgent: 'pelago-direct' })
+    expect(directBanner).toContain(
+      `[Reply: call native tool teammate_reply({ message_id: "${botItemMail.id}", body: "..." }) — NEVER invoke run_shell with orchestration reply]`
+    )
+    expect(directBanner).not.toMatch(/orchestration reply --id/)
+
+    const cliBanner = formatMessageBanner(botItemMail, { recipientAgent: 'claude' })
+    expect(cliBanner).toMatch(replyAction)
+
+    // Registered runtime predicate dynamically detects pelago-direct recipients without explicit option
+    const directHandle = 'orca_session_id:99999999-9999-4999-8999-999999999999'
+    registerPelagoDirectRecipientPredicate(
+      (target) => target.toHandle === directHandle || target.botId === 'bot-direct-peer'
+    )
+    try {
+      const predBanner = formatMessageBanner(
+        message({ id: 'msg_pred_1', to_handle: directHandle })
+      )
+      expect(predBanner).toContain('teammate_reply({ message_id: "msg_pred_1", body: "..." })')
+
+      const reqRecord: BotRequestRecord = {
+        fromBotId: 'bot-lead',
+        fromBotName: 'Lead',
+        toBotId: 'bot-direct-peer',
+        toBotName: 'Peer',
+        purpose: 'question',
+        depth: 1,
+        askers: [{ kind: 'owner' }],
+        request: 'Check revenue',
+        conversation: null
+      }
+      const view = botRequestView(reqRecord, 'msg_pred_1', 'Lead')
+      expect(view.answer).toContain('teammate_reply({ message_id: "msg_pred_1"')
+      expect(view.answer).not.toContain('orca orchestration reply')
+
+      const cliView = botRequestView(
+        { ...reqRecord, toBotId: 'bot-cli-peer' },
+        'msg_pred_1',
+        'Lead',
+        { recipientAgent: 'claude' }
+      )
+      expect(cliView.answer).toContain('orca orchestration reply --id msg_pred_1')
+
+      const directHints = supportedLegacyHints(
+        message({ id: 'msg_pred_1', type: 'question', to_handle: directHandle }),
+        {
+          role: 'coordinator',
+          terminal_handle: directHandle
+        } as never,
+        'orca-dev'
+      )
+      expect(directHints[0]).toContain('teammate_reply({ message_id: "msg_pred_1"')
+      expect(directHints[0]).not.toContain('orca-dev orchestration reply')
+    } finally {
+      registerPelagoDirectRecipientPredicate(null)
+    }
   })
 })
 

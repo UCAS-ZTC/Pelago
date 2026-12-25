@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BrowserWindow, IpcMainInvokeEvent } from 'electron'
+import type * as SenderTrust from '../renderer-requests/main-renderer-sender-trust'
 import type {
   AccountDeletionPreviewResult,
   AccountDeletionStartResult
@@ -30,6 +31,27 @@ vi.mock('electron', () => ({
     handle: vi.fn()
   }
 }))
+
+vi.mock('../renderer-requests/main-renderer-sender-trust', async (actual) => {
+  const real = await actual<typeof SenderTrust>()
+  return {
+    ...real,
+    createTrustedIpcRegistrar: (ipc: Parameters<typeof real.createTrustedIpcRegistrar>[0]) => ({
+      handle: (
+        channel: string,
+        _tier: unknown,
+        listener: (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown
+      ) => {
+        ipc.handle(channel, (event, ...args) => {
+          if ((event as { untrusted?: boolean }).untrusted) {
+            throw new Error(`Unauthorized IPC sender for ${channel}`)
+          }
+          return listener(event, ...args)
+        })
+      }
+    })
+  }
+})
 
 import { registerOrcaProfileAccountDeletionHandlers } from './orca-profile-account-deletion-handlers'
 
@@ -135,7 +157,7 @@ describe('orcaProfiles account deletion IPC security boundary', () => {
     expect(mockState.showMessageBox).toHaveBeenCalledWith(
       mockState.senderWindow,
       expect.objectContaining({
-        message: 'Delete Orca account Jane@Example.com?'
+        message: 'Delete Pelago account Jane@Example.com?'
       })
     )
     expect(accountDeletionStart).toHaveBeenCalledWith('Jane@Example.com', 'usr_1')
@@ -152,6 +174,16 @@ describe('orcaProfiles account deletion IPC security boundary', () => {
       errorCode: 'email_mismatch'
     })
     expect(mockState.showMessageBox).not.toHaveBeenCalled()
+    expect(accountDeletionStart).not.toHaveBeenCalled()
+  })
+
+  it('rejects untrusted IPC senders before touching account deletion', () => {
+    const start = handlers.get('orcaProfiles:accountDeletionStart')!
+    expect(() =>
+      start({ sender: {}, untrusted: true } as unknown as IpcMainInvokeEvent, {
+        email: 'jane@example.com'
+      })
+    ).toThrow(/Unauthorized IPC sender/)
     expect(accountDeletionStart).not.toHaveBeenCalled()
   })
 })

@@ -1,4 +1,5 @@
 import { type BrowserWindow, ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import { randomUUID } from 'node:crypto'
 import { access, mkdir, readdir, rm } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
@@ -46,13 +47,15 @@ export function registerRepoCreationHandlers(
   enqueueMetadata: RepositoryMetadataOwner['enqueueRepositoryMetadata'],
   ipc: Pick<typeof ipcMain, 'handle'> = ipcMain
 ): void {
-  ipc.handle('repos:isGitAvailable', () => probeLocalGitAvailability())
-  ipc.handle('repos:getDefaultCreateProjectParent', () =>
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle('repos:isGitAvailable', 'main-only', () => probeLocalGitAvailability())
+  trustedIpc.handle('repos:getDefaultCreateProjectParent', 'main-only', () =>
     getDefaultCreateProjectParent(store.getSettings())
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'repos:add',
+    'main-only',
     async (
       _event,
       args: { path: string; kind?: 'git' | 'folder'; displayName?: string }
@@ -73,8 +76,9 @@ export function registerRepoCreationHandlers(
   )
 
   // An initial commit gives Git projects the HEAD ref needed for worktrees.
-  ipc.handle(
+  trustedIpc.handle(
     'repos:create',
+    'main-only',
     async (
       _event,
       args: { parentPath: string; name: string; kind: 'git' | 'folder' }

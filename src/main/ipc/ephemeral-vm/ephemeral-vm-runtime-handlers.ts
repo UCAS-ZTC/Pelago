@@ -1,5 +1,6 @@
 import { app, BrowserWindow, ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import type { Store } from '../../persistence/loading-store/store'
 import { listCredentialLikeEnvNames } from '../../../shared/remote-runtime/ephemeral-vm-recipes/ephemeral-vm-recipe-env'
 import {
@@ -80,13 +81,14 @@ function broadcastPendingVmCheckouts(): void {
 
 /** Windows publish the VM checkouts their creates have not adopted yet; every window reads the union. */
 function registerPendingVmCheckoutHandlers(ipc: IpcHandleRegistrar): void {
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
   if (ipc === ipcMain) {
     ipcMain.removeHandler('ephemeralVm:publishPendingCheckouts')
     ipcMain.removeHandler('ephemeralVm:listPendingCheckouts')
   }
   detachPendingCheckoutBroadcast?.()
   detachPendingCheckoutBroadcast = pendingVmCheckouts.onChanged(broadcastPendingVmCheckouts)
-  ipc.handle('ephemeralVm:publishPendingCheckouts', (event, value: unknown): void => {
+  trustedIpc.handle('ephemeralVm:publishPendingCheckouts', 'main-only', (event, value: unknown): void => {
     const sender = event.sender
     const ownerId = sender.id
     if (!pendingCheckoutOwners.has(ownerId)) {
@@ -104,7 +106,7 @@ function registerPendingVmCheckoutHandlers(ipc: IpcHandleRegistrar): void {
     }
     pendingVmCheckouts.publish(ownerId, parsePendingVmCheckouts(value))
   })
-  ipc.handle('ephemeralVm:listPendingCheckouts', (event) =>
+  trustedIpc.handle('ephemeralVm:listPendingCheckouts', 'main-only', (event) =>
     pendingVmCheckouts.listExcept(event.sender.id)
   )
 }
@@ -113,6 +115,7 @@ export function registerEphemeralVmRuntimeHandlers(
   store: Store,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
   registerPendingVmCheckoutHandlers(ipc)
   if (ipc === ipcMain) {
     ipcMain.removeHandler('ephemeralVm:attachWorkspace')
@@ -127,14 +130,17 @@ export function registerEphemeralVmRuntimeHandlers(
   stopRuntimesChangedBroadcast = onEphemeralVmRuntimesChanged(broadcastEphemeralVmRuntimesChanged)
 
   // Names only: the recipe list warns which credentials scripts inherit, never their values.
-  ipc.handle('ephemeralVm:listCredentialEnvNames', () => listCredentialLikeEnvNames(process.env))
+  trustedIpc.handle('ephemeralVm:listCredentialEnvNames', 'main-only', () =>
+    listCredentialLikeEnvNames(process.env)
+  )
 
-  ipc.handle('ephemeralVm:listRuntimes', (): EphemeralVmRuntimeRecord[] => {
+  trustedIpc.handle('ephemeralVm:listRuntimes', 'main-only', (): EphemeralVmRuntimeRecord[] => {
     return listEphemeralVmRuntimes(app.getPath('userData'))
   })
 
-  ipc.handle(
+  trustedIpc.handle(
     'ephemeralVm:attachWorkspace',
+    'main-only',
     (_event, args: { runtimeId: string; workspaceId: string }): EphemeralVmRuntimeRecord => {
       return attachEphemeralVmRuntimeToWorkspace({
         userDataPath: app.getPath('userData'),
@@ -144,15 +150,17 @@ export function registerEphemeralVmRuntimeHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'ephemeralVm:cleanup',
+    'main-only',
     async (_event, args: { runtimeId: string }): Promise<EphemeralVmRuntimeRecord> => {
       return cleanupOwnedEphemeralVmRuntime(store, app.getPath('userData'), args.runtimeId)
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'ephemeralVm:stopCleanup',
+    'main-only',
     async (_event, args: { runtimeId: string }): Promise<EphemeralVmRuntimeRecord> => {
       const userDataPath = app.getPath('userData')
       const stopping = stopEphemeralVmRuntimeCleanup({
@@ -180,12 +188,13 @@ export function registerEphemeralVmRuntimeHandlers(
     }
   )
 
-  ipc.handle('ephemeralVm:forgetRuntime', (_event, args: { runtimeId: string }): void => {
+  trustedIpc.handle('ephemeralVm:forgetRuntime', 'main-only', (_event, args: { runtimeId: string }): void => {
     forgetInterruptedEphemeralVmProvision(app.getPath('userData'), args.runtimeId)
   })
 
-  ipc.handle(
+  trustedIpc.handle(
     'ephemeralVm:getCleanupCommand',
+    'main-only',
     async (_event, args: { runtimeId: string }): Promise<EphemeralVmCleanupCommandResult> => {
       const userDataPath = app.getPath('userData')
       const resolved = getRuntimeRecipeContext(store, userDataPath, args.runtimeId)

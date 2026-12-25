@@ -4,7 +4,10 @@ import {
   PELAGO_A2A_DEFAULT_PORT,
   type PelagoA2aPersistedConfig
 } from '../../shared/pelago-a2a/pelago-a2a-contract'
-import { PelagoA2aPersistedConfigSchema } from '../../shared/pelago-a2a/pelago-a2a-schemas'
+import {
+  isSafePublicBaseUrl,
+  PelagoA2aPersistedConfigSchema
+} from '../../shared/pelago-a2a/pelago-a2a-schemas'
 import { hasForbiddenJsonKey } from '../../shared/ztc-events/ztc-json-path-evaluator'
 import {
   normalizeFileQueueKey,
@@ -12,6 +15,7 @@ import {
   writeLastGoodJson
 } from '../model-fabric/lastgood-json-file'
 import { defaultModelFabricDataDir } from '../model-fabric/model-fabric-key-vault'
+import { parseSafeHttpHostHeader } from './pelago-a2a-network'
 
 const CONFIG_FILENAME = 'pelago-a2a-config.json'
 const configFileQueues = new Map<string, Promise<unknown>>()
@@ -30,12 +34,17 @@ export function createDefaultPelagoA2aConfig(): PelagoA2aPersistedConfig {
       publicBaseUrl: null,
       publicCard: true,
       companyName: 'Pelago AI Company',
-      companyDescription: 'Local-first Verified Agent Pipeline organization.',
+      companyDescription: '',
       exposedPipelineIds: [],
       tokens: []
     },
     peers: []
   }
+}
+
+type PersistedServerExtraFields = {
+  allowedHosts?: string[]
+  publicOrigin?: string | null
 }
 
 function validatePersistedConfig(value: unknown): PelagoA2aPersistedConfig | null {
@@ -45,6 +54,38 @@ function validatePersistedConfig(value: unknown): PelagoA2aPersistedConfig | nul
   const checked = PelagoA2aPersistedConfigSchema.safeParse(value)
   if (!checked.success) {
     return null
+  }
+  const rawServer = (value as { server?: Record<string, unknown> }).server
+  const extra: PersistedServerExtraFields = {}
+  if (rawServer && Array.isArray(rawServer.allowedHosts)) {
+    const validHosts: string[] = []
+    for (const item of rawServer.allowedHosts.slice(0, 64)) {
+      if (typeof item !== 'string') {
+        continue
+      }
+      const safe = parseSafeHttpHostHeader(item)
+      if (safe && !validHosts.includes(safe)) {
+        validHosts.push(safe)
+      }
+    }
+    if (validHosts.length > 0) {
+      extra.allowedHosts = validHosts
+    }
+  }
+  if (rawServer && typeof rawServer.publicOrigin === 'string') {
+    const trimmed = rawServer.publicOrigin.trim()
+    if (trimmed && trimmed.length <= 300 && isSafePublicBaseUrl(trimmed)) {
+      extra.publicOrigin = trimmed
+    }
+  }
+  if (extra.allowedHosts !== undefined || extra.publicOrigin !== undefined) {
+    return {
+      ...checked.data,
+      server: {
+        ...checked.data.server,
+        ...extra
+      } as PelagoA2aPersistedConfig['server']
+    }
   }
   return checked.data
 }

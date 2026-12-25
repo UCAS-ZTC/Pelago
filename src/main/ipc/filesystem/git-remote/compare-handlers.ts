@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 import type { IpcHandleRegistrar } from '../../lazy-ipc-handle-group'
 import type {
   GitBranchCompareResult,
@@ -20,9 +21,11 @@ export function registerGitRemoteCompareHandlers(
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
   const { store } = context
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
 
-  ipc.handle(
+  trustedIpc.handle(
     'git:branchCompare',
+    'main-only',
     async (
       _event,
       args: {
@@ -49,8 +52,9 @@ export function registerGitRemoteCompareHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'git:commitCompare',
+    'main-only',
     async (
       _event,
       args: { worktreePath: string; commitId: string; connectionId?: string }

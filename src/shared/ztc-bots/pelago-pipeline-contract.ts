@@ -303,3 +303,15 @@ export type PelagoPipelineDefinition = {
   createdAt: number
   updatedAt: number
 }
+
+/** Dry-run-only options for simulating human_approval gates from baseline decisions during eval replay. */
+export type PelagoPipelineEvalHumanApprovalOptions = {
+  simulateHumanApprovals?: boolean
+  baselineApprovalDecisions?: Readonly<Record<string, 'approved' | 'rejected'>>
+}
+
+/** Optional simulated-approval counters attached to eval case diffs and aggregates. */
+export type PelagoPipelineEvalSimulatedApprovalMetrics = {
+  simulatedHumanApprovalCount?: number
+  simulatedHumanApprovalsTotal?: number
+}

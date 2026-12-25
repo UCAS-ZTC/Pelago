@@ -4,8 +4,11 @@ import { Loader2, Plus, Radar } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
+import { ownBotHost } from '@/lib/bot-hosts'
+import { onBotsChanged } from '@/lib/bots-changed-window-event'
 import { cn } from '@/lib/class-names'
 import { runWithFinally } from '@/lib/run-with-finally'
+import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
 import type {
   ModelFabricGatewayStatus,
   ModelFabricPresetId,
@@ -29,6 +32,14 @@ import { PelagoModelFabricRouteGroupsBlock } from './PelagoModelFabricRouteGroup
 import { useModelFabricRowActions } from './use-model-fabric-row-actions'
 import type { ZtcSharedRuntimeTarget } from './ztc-shared-bot-client'
 
+function isLocalDesktopOnlyError(err: unknown): boolean {
+  if (err && typeof err === 'object' && 'code' in err && err.code === 'local_desktop_only') {
+    return true
+  }
+  const msg = err instanceof Error ? err.message : String(err)
+  return /local_desktop_only/i.test(msg)
+}
+
 function ModelFabricSectionBody({
   target,
   targetKey,
@@ -48,6 +59,7 @@ function ModelFabricSectionBody({
   const [status, setStatus] = useState<ModelFabricGatewayStatus | null>(null)
   const [loading, setLoading] = useState(true)
   const [unsupported, setUnsupported] = useState(false)
+  const [localDesktopOnly, setLocalDesktopOnly] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [addDialog, setAddDialog] = useState<{
@@ -58,69 +70,67 @@ function ModelFabricSectionBody({
   const seqRef = useRef(0)
   const mountedRef = useRef(true)
   const targetKeyRef = useRef(targetKey)
+  const editingOpenRef = useRef(false)
+  const envId = target?.kind === 'environment' ? target.environmentId : null
+  const hostId = useMemo(
+    () => (envId !== null ? getRuntimeTargetHostId({ kind: 'environment', environmentId: envId }) : ownBotHost().hostId),
+    [envId]
+  )
+
+  useEffect(() => { editingOpenRef.current = addDialog.open || selectedId !== null }, [addDialog.open, selectedId])
 
   useEffect(() => {
     mountedRef.current = true
     targetKeyRef.current = targetKey
-    return () => {
-      mountedRef.current = false
-      seqRef.current += 1
-    }
+    return () => { mountedRef.current = false; seqRef.current += 1 }
   }, [targetKey])
 
-  const load = useCallback(async () => {
-    const seq = ++seqRef.current
-    const opTarget = targetKey
-    if (mountedRef.current) {
-      setLoading(true)
-      setError(null)
-    }
-    await runWithFinally(
-      async () => {
-        try {
-          const res = await listModelFabricProviders(target)
-          if (mountedRef.current && seqRef.current === seq && targetKeyRef.current === opTarget) {
-            setProviders(res.providers)
-            setRouteGroups(res.routeGroups ?? [])
-            setStatus(res.status)
-            setUnsupported(false)
+  const load = useCallback(
+    async (silent = false) => {
+      const seq = ++seqRef.current
+      const opTarget = targetKey
+      if (mountedRef.current && !silent) { setLoading(true); setError(null) }
+      await runWithFinally(
+        async () => {
+          try {
+            const res = await listModelFabricProviders(target)
+            if (mountedRef.current && seqRef.current === seq && targetKeyRef.current === opTarget) {
+              setProviders(res.providers)
+              setRouteGroups(res.routeGroups ?? [])
+              setStatus(res.status)
+              setUnsupported(false)
+              setLocalDesktopOnly(false)
+              setError(null)
+            }
+          } catch (err: unknown) {
+            if (!mountedRef.current || seqRef.current !== seq || targetKeyRef.current !== opTarget) { return }
+            if (isLegacyModelFabricRpcError(err)) {
+              setUnsupported(true); setLocalDesktopOnly(false)
+            } else if (isLocalDesktopOnlyError(err)) {
+              setUnsupported(false); setLocalDesktopOnly(true); setError(null)
+            } else {
+              setUnsupported(false); setLocalDesktopOnly(false)
+              setError(err instanceof Error ? err.message : t('pelago.modelFabric.loadFailed', 'Failed to load custom providers.'))
+            }
           }
-        } catch (err: unknown) {
-          if (!mountedRef.current || seqRef.current !== seq || targetKeyRef.current !== opTarget) {
-            return
-          }
-          if (isLegacyModelFabricRpcError(err)) {
-            setUnsupported(true)
-          } else {
-            setUnsupported(false)
-            setError(
-              err instanceof Error
-                ? err.message
-                : t('pelago.modelFabric.loadFailed', 'Failed to load custom providers.')
-            )
-          }
+        },
+        () => {
+          if (mountedRef.current && seqRef.current === seq && targetKeyRef.current === opTarget) { setLoading(false) }
         }
-      },
-      () => {
-        if (mountedRef.current && seqRef.current === seq && targetKeyRef.current === opTarget) {
-          setLoading(false)
-        }
-      }
-    )
-  }, [t, target, targetKey])
+      )
+    },
+    [t, target, targetKey]
+  )
 
   const loadRef = useRef(load)
-  useEffect(() => {
-    loadRef.current = load
-  }, [load])
+  useEffect(() => { loadRef.current = load }, [load])
   const onChangedRef = useRef(onChanged)
+  useEffect(() => { onChangedRef.current = onChanged }, [onChanged])
+  useEffect(() => { void load() }, [load, refreshSignal])
   useEffect(() => {
-    onChangedRef.current = onChanged
-  }, [onChanged])
-
-  useEffect(() => {
-    void load()
-  }, [load, refreshSignal])
+    if (offline) { return }
+    return onBotsChanged(() => { if (!editingOpenRef.current) { void loadRef.current(true) } }, hostId, { kinds: ['settings'] })
+  }, [hostId, offline])
 
   const existingIds = useMemo(() => new Set(providers.map((p) => p.id)), [providers])
   const selectedProvider = useMemo(
@@ -169,6 +179,20 @@ function ModelFabricSectionBody({
         {t(
           'pelago.modelFabric.upgradeRequired',
           'This remote host needs Pelago v0.1.0 or newer to manage custom BYOK providers and local compatible gateways.'
+        )}
+      </section>
+    )
+  }
+
+  if (localDesktopOnly) {
+    return (
+      <section
+        data-slot="pelago-model-fabric"
+        className="rounded-xl border border-border bg-card p-4 text-2xs leading-relaxed text-muted-foreground pelago-surface-card"
+      >
+        {t(
+          'pelago.remote.localDesktopOnlyNotice',
+          'This setting on a desktop host can only be managed directly on that desktop machine.'
         )}
       </section>
     )

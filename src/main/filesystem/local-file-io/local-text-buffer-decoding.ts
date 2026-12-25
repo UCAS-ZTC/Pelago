@@ -1,6 +1,26 @@
-// Fast-path UTF-8, UTF-16 BOM, and legacy CJK/single-byte text decoder for local file reads.
+// Fast-path UTF-8, UTF-8 BOM, UTF-16 BOM, and legacy CJK/single-byte text decoder with encoding metadata.
 import { isUtf8 } from 'node:buffer'
 import { setImmediate } from 'node:timers/promises'
+
+export type TextFileEncoding =
+  | 'utf-8'
+  | 'utf-8-bom'
+  | 'utf-16le'
+  | 'utf-16be'
+  | 'gb18030'
+  | 'gbk'
+  | 'big5'
+  | 'shift_jis'
+  | 'euc-jp'
+  | 'euc-kr'
+  | 'windows-1252'
+  | 'iso-8859-1'
+  | 'cp866'
+
+export type DecodedTextBufferResult = {
+  content: string
+  encoding: TextFileEncoding
+}
 
 const ENCODING_SAMPLE_BYTES = 8 * 1024
 const DECODE_CHUNK_BYTES = 256 * 1024
@@ -10,11 +30,42 @@ const MINIMUM_CJK_CONFIDENCE = 0.5
 const UTF16LE_FATAL_DECODER = new TextDecoder('utf-16le', { fatal: true })
 const UTF16BE_FATAL_DECODER = new TextDecoder('utf-16be', { fatal: true })
 
-const DETECTOR_ENCODING_ALIASES: Readonly<Partial<Record<string, string>>> = {
+const CANONICAL_ENCODING_ALIASES: Readonly<Partial<Record<string, TextFileEncoding>>> = {
+  utf8: 'utf-8',
+  utf8bom: 'utf-8-bom',
+  utf8withbom: 'utf-8-bom',
+  utf16le: 'utf-16le',
+  utf16be: 'utf-16be',
+  gb2312: 'gb18030',
+  gbk: 'gbk',
+  gb18030: 'gb18030',
+  big5: 'big5',
+  cp950: 'big5',
+  shiftjis: 'shift_jis',
+  sjis: 'shift_jis',
+  eucjp: 'euc-jp',
+  euckr: 'euc-kr',
+  windows1252: 'windows-1252',
+  cp1252: 'windows-1252',
+  iso88591: 'iso-8859-1',
+  latin1: 'iso-8859-1',
+  cp866: 'cp866',
+  ibm866: 'cp866'
+}
+
+const DETECTOR_ENCODING_TO_CANONICAL: Readonly<Partial<Record<string, TextFileEncoding>>> = {
   gb2312: 'gb18030',
   gbk: 'gb18030',
-  big5: 'cp950',
-  ibm866: 'cp866'
+  gb18030: 'gb18030',
+  big5: 'big5',
+  cp950: 'big5',
+  shiftjis: 'shift_jis',
+  eucjp: 'euc-jp',
+  euckr: 'euc-kr',
+  windows1252: 'windows-1252',
+  iso88591: 'iso-8859-1',
+  ibm866: 'cp866',
+  cp866: 'cp866'
 }
 
 const CJK_NORMALIZED_ENCODINGS = new Set([
@@ -26,6 +77,24 @@ const CJK_NORMALIZED_ENCODINGS = new Set([
   'eucjp',
   'euckr'
 ])
+
+export function toIconvEncodingName(encoding: TextFileEncoding): string {
+  return encoding === 'big5' ? 'cp950' : encoding
+}
+
+export function normalizeTextFileEncoding(
+  raw: string | null | undefined
+): TextFileEncoding | null {
+  if (!raw) {
+    return null
+  }
+  const key = raw.trim().toLowerCase().replace(/[^a-z0-9]/g, '')
+  return CANONICAL_ENCODING_ALIASES[key] ?? null
+}
+
+export function hasUtf8Bom(buf: Buffer): boolean {
+  return buf.byteLength >= 3 && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf
+}
 
 export function hasUtf16Bom(buf: Buffer): boolean {
   if (buf.byteLength < 2) {
@@ -39,7 +108,9 @@ export function hasUtf16Bom(buf: Buffer): boolean {
   return isLeBom || isBeBom
 }
 
-export function tryDecodeUtf16WithBom(buf: Buffer): string | null {
+export function tryDecodeUtf16WithBomMeta(
+  buf: Buffer
+): { content: string; encoding: 'utf-16le' | 'utf-16be' } | null {
   if (!hasUtf16Bom(buf)) {
     return null
   }
@@ -50,10 +121,17 @@ export function tryDecodeUtf16WithBom(buf: Buffer): string | null {
   }
   try {
     const decoded = (isLeBom ? UTF16LE_FATAL_DECODER : UTF16BE_FATAL_DECODER).decode(payload)
-    return decoded.includes('\0') ? null : decoded
+    if (decoded.includes('\0')) {
+      return null
+    }
+    return { content: decoded, encoding: isLeBom ? 'utf-16le' : 'utf-16be' }
   } catch {
     return null
   }
+}
+
+export function tryDecodeUtf16WithBom(buf: Buffer): string | null {
+  return tryDecodeUtf16WithBomMeta(buf)?.content ?? null
 }
 
 function isPlausibleDecodedText(text: string): boolean {
@@ -73,17 +151,18 @@ function isPlausibleDecodedText(text: string): boolean {
 
 async function decodeWithIconv(
   bytes: Buffer,
-  encoding: string
+  iconvEncoding: string,
+  requirePlausible: boolean
 ): Promise<string | null> {
   const { default: iconv } = await import('iconv-lite')
-  if (!iconv.encodingExists(encoding)) {
+  if (!iconv.encodingExists(iconvEncoding)) {
     return null
   }
   let decoded: string
   if (bytes.length <= DECODE_CHUNK_BYTES) {
-    decoded = iconv.decode(bytes, encoding)
+    decoded = iconv.decode(bytes, iconvEncoding)
   } else {
-    const decoder = iconv.getDecoder(encoding)
+    const decoder = iconv.getDecoder(iconvEncoding)
     const chunks: string[] = []
     for (let offset = 0; offset < bytes.length; offset += DECODE_CHUNK_BYTES) {
       await setImmediate()
@@ -92,17 +171,51 @@ async function decodeWithIconv(
     chunks.push(decoder.end() ?? '')
     decoded = chunks.join('')
   }
-  return isPlausibleDecodedText(decoded) ? decoded : null
+  return !requirePlausible || isPlausibleDecodedText(decoded) ? decoded : null
 }
 
-/** Decodes non-binary file bytes: UTF-8 fast path, then detected legacy/CJK encoding, then GB18030 fallback. */
-export async function decodeLocalTextBuffer(buffer: Buffer): Promise<string> {
-  const utf16 = tryDecodeUtf16WithBom(buffer)
+async function decodeWithForcedEncoding(
+  buffer: Buffer,
+  encoding: TextFileEncoding
+): Promise<DecodedTextBufferResult> {
+  if (encoding === 'utf-8') {
+    return { content: buffer.toString('utf-8'), encoding }
+  }
+  if (encoding === 'utf-8-bom') {
+    const payload = hasUtf8Bom(buffer) ? buffer.subarray(3) : buffer
+    return { content: payload.toString('utf-8'), encoding }
+  }
+  if (encoding === 'utf-16le' || encoding === 'utf-16be') {
+    const hasBom =
+      buffer.byteLength >= 2 &&
+      ((encoding === 'utf-16le' && buffer[0] === 0xff && buffer[1] === 0xfe) ||
+        (encoding === 'utf-16be' && buffer[0] === 0xfe && buffer[1] === 0xff))
+    const payload = hasBom ? buffer.subarray(2) : buffer
+    const decoder = new TextDecoder(encoding, { fatal: false })
+    return { content: decoder.decode(payload), encoding }
+  }
+  const decoded = await decodeWithIconv(buffer, toIconvEncodingName(encoding), false)
+  return { content: decoded ?? buffer.toString('utf-8'), encoding }
+}
+
+/** Decodes text bytes and returns both the decoded string and the detected canonical encoding. */
+export async function decodeLocalTextBufferWithMeta(
+  buffer: Buffer,
+  forcedEncoding?: string
+): Promise<DecodedTextBufferResult> {
+  const forced = normalizeTextFileEncoding(forcedEncoding)
+  if (forced) {
+    return decodeWithForcedEncoding(buffer, forced)
+  }
+  const utf16 = tryDecodeUtf16WithBomMeta(buffer)
   if (utf16 !== null) {
     return utf16
   }
+  if (hasUtf8Bom(buffer) && isUtf8(buffer)) {
+    return { content: buffer.subarray(3).toString('utf-8'), encoding: 'utf-8-bom' }
+  }
   if (isUtf8(buffer)) {
-    return buffer.toString('utf-8')
+    return { content: buffer.toString('utf-8'), encoding: 'utf-8' }
   }
   const { detect } = await import('jschardet')
   const { encoding, confidence } = detect(buffer.subarray(0, ENCODING_SAMPLE_BYTES))
@@ -112,16 +225,23 @@ export async function decodeLocalTextBuffer(buffer: Buffer): Promise<string> {
       ? MINIMUM_CJK_CONFIDENCE
       : MINIMUM_GENERAL_CONFIDENCE
     if (confidence >= minConfidence) {
-      const targetEncoding = DETECTOR_ENCODING_ALIASES[normalized] ?? normalized
-      const decoded = await decodeWithIconv(buffer, targetEncoding)
-      if (decoded !== null) {
-        return decoded
+      const canonical = DETECTOR_ENCODING_TO_CANONICAL[normalized]
+      if (canonical) {
+        const decoded = await decodeWithIconv(buffer, toIconvEncodingName(canonical), true)
+        if (decoded !== null) {
+          return { content: decoded, encoding: canonical }
+        }
       }
     }
   }
-  const gb18030 = await decodeWithIconv(buffer, 'gb18030')
+  const gb18030 = await decodeWithIconv(buffer, 'gb18030', true)
   if (gb18030 !== null) {
-    return gb18030
+    return { content: gb18030, encoding: 'gb18030' }
   }
-  return buffer.toString('utf-8')
+  return { content: buffer.toString('utf-8'), encoding: 'utf-8' }
+}
+
+/** Backward-compatible wrapper returning decoded text only. */
+export async function decodeLocalTextBuffer(buffer: Buffer): Promise<string> {
+  return (await decodeLocalTextBufferWithMeta(buffer)).content
 }

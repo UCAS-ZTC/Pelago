@@ -1,7 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { PanelsTopLeft } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { FloatingTerminalIconContextMenu } from './FloatingTerminalIconContextMenu'
 import {
@@ -68,10 +67,12 @@ export function FloatingTerminalToggleButton({
 }: {
   open: boolean
   onToggle: () => void
-}): React.JSX.Element {
+}): React.JSX.Element | null {
   const t = useTranslate()
   // Memoized: subscribe so a language change still repaints its labels.
   useTranslation()
+  const activeView = useAppStore((s) => s.activeView)
+  const activeModal = useAppStore((s) => s.activeModal)
   const shortcutLabel = useFloatingWorkspaceShortcutLabel('floatingTerminal.toggle')
   // Read shared unread state so engaging with or closing a tab clears its minimized-panel attention dot.
   const hasFloatingUnread = useAppStore(selectFloatingWorkspaceHasUnread)
@@ -204,6 +205,10 @@ export function FloatingTerminalToggleButton({
     onToggle()
   }
 
+  if (activeView === 'settings' || activeModal !== 'none') {
+    return null
+  }
+
   return (
     <FloatingTerminalIconContextMenu
       currentLocation="floating-button"
@@ -213,12 +218,10 @@ export function FloatingTerminalToggleButton({
     >
       <Tooltip>
         <TooltipTrigger asChild>
-          <Button
+          <button
             type="button"
-            variant="outline"
-            size="icon"
             // Use shadow in light mode and a lighter fill/ring in dark mode so the parked launcher keeps contrast.
-            className="relative cursor-grab rounded-lg border-transparent text-foreground bg-card shadow-[0_4px_12px_rgb(0_0_0_/_0.22),0_0_0_1px_color-mix(in_srgb,var(--foreground)_12%,transparent)] hover:-translate-y-0.5 hover:bg-accent active:translate-y-0 active:cursor-grabbing dark:bg-accent dark:shadow-[0_6px_16px_rgb(0_0_0_/_0.55),0_0_0_1px_rgb(255_255_255_/_0.22)] dark:hover:bg-[color-mix(in_srgb,var(--accent)_82%,white)]"
+            className="relative inline-flex size-8 cursor-grab items-center justify-center rounded-lg border border-transparent bg-card text-foreground shadow-[0_4px_12px_rgb(0_0_0_/_0.22),0_0_0_1px_color-mix(in_srgb,var(--foreground)_12%,transparent)] transition-[transform,background-color] outline-none hover:-translate-y-0.5 hover:bg-accent focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 active:translate-y-0 active:cursor-grabbing dark:bg-accent dark:shadow-[0_6px_16px_rgb(0_0_0_/_0.55),0_0_0_1px_rgb(255_255_255_/_0.22)] dark:hover:bg-[color-mix(in_srgb,var(--accent)_82%,white)]"
             data-floating-terminal-toggle
             aria-label={
               open
@@ -249,10 +252,10 @@ export function FloatingTerminalToggleButton({
               <span
                 aria-hidden
                 data-floating-terminal-attention
-                className="pointer-events-none absolute right-1 top-1 size-2 rounded-full bg-amber-500 ring-2 ring-card dark:ring-accent"
+                className="pointer-events-none absolute right-1 top-1 size-2 rounded-full bg-annotation-highlight ring-2 ring-card dark:ring-accent"
               />
             ) : null}
-          </Button>
+          </button>
         </TooltipTrigger>
         <TooltipContent side="left" sideOffset={6}>
           {withShortcutHint(

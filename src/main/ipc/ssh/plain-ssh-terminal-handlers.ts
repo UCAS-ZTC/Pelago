@@ -7,6 +7,10 @@ import {
 } from '../../../shared/terminal/runtime/plain-ssh-terminal'
 import type { PlainSshTerminalDeps } from '../../ssh/plain-ssh-terminal/plain-ssh-terminal-sessions'
 import type * as PlainSshTerminalSessions from '../../ssh/plain-ssh-terminal/plain-ssh-terminal-sessions'
+import {
+  assertTrustedIpcSender,
+  createTrustedIpcRegistrar
+} from '../renderer-requests/main-renderer-sender-trust'
 
 type PlainSshTerminalRuntime = {
   sessions: typeof PlainSshTerminalSessions
@@ -97,7 +101,10 @@ export function registerPlainSshTerminalHandlers(
   ipcMain.removeAllListeners(close)
   ipcMain.removeAllListeners(ack)
 
+  const trustedIpc = createTrustedIpcRegistrar(ipcMain)
+
   handle(open, async (ipcEvent, args: { targetId?: unknown; cols?: unknown; rows?: unknown }) => {
+    assertTrustedIpcSender(ipcEvent, 'main-only', open)
     const sender = ipcEvent.sender
     const { sessions, deps } = await loadPlainSshTerminalRuntime()
     if (sender.isDestroyed()) {
@@ -116,21 +123,25 @@ export function registerPlainSshTerminalHandlers(
       }
     )
   })
-  ipcMain.on(write, (ipcEvent, args: { sessionId?: unknown; data?: unknown }) => {
+  trustedIpc.on(write, 'main-only', (ipcEvent, args: { sessionId?: unknown; data?: unknown }) => {
     loadedRuntime?.sessions.writePlainSshTerminal(args?.sessionId, ipcEvent.sender.id, args?.data)
   })
-  ipcMain.on(resize, (ipcEvent, args: { sessionId?: unknown; cols?: unknown; rows?: unknown }) => {
-    loadedRuntime?.sessions.resizePlainSshTerminal(
-      args?.sessionId,
-      ipcEvent.sender.id,
-      args?.cols,
-      args?.rows
-    )
-  })
-  ipcMain.on(close, (ipcEvent, args: { sessionId?: unknown }) => {
+  trustedIpc.on(
+    resize,
+    'main-only',
+    (ipcEvent, args: { sessionId?: unknown; cols?: unknown; rows?: unknown }) => {
+      loadedRuntime?.sessions.resizePlainSshTerminal(
+        args?.sessionId,
+        ipcEvent.sender.id,
+        args?.cols,
+        args?.rows
+      )
+    }
+  )
+  trustedIpc.on(close, 'main-only', (ipcEvent, args: { sessionId?: unknown }) => {
     loadedRuntime?.sessions.closePlainSshTerminal(args?.sessionId, ipcEvent.sender.id)
   })
-  ipcMain.on(ack, (ipcEvent, args: { sessionId?: unknown; chars?: unknown }) => {
+  trustedIpc.on(ack, 'main-only', (ipcEvent, args: { sessionId?: unknown; chars?: unknown }) => {
     loadedRuntime?.sessions.ackPlainSshTerminal(args?.sessionId, ipcEvent.sender.id, args?.chars)
   })
 }

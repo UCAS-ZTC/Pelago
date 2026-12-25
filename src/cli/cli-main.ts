@@ -18,6 +18,11 @@ import {
 import { fetchSshTargetSummaries, listSshTargets } from './hosts/host-selector-alternatives'
 import { describeRemoteServerSelection } from './hosts/remote-server-selection'
 import { reportCliError } from './output/cli-error'
+import {
+  readPelagoEnvironmentEnv,
+  readPelagoEnvironmentEnvWithSource,
+  readPelagoPairingCodeEnv
+} from './runtime/pelago-cli-env'
 import { RuntimeClientError } from './runtime/connection/types'
 import { cliErrorExitCode } from './output/cli-exit-code'
 import { printHelp } from './discovery/help'
@@ -157,6 +162,7 @@ export async function runCliMain(
         ? await resolveEnvironmentSelectorForStore(environmentSelector, listSshTargetsForSuggestion)
         : null
     // Select the paired connection before constructing the client; reject conflicting environments.
+    const ambientEnvironment = readPelagoEnvironmentEnvWithSource(process.env)
     const hostEnvironmentId = ignoreRemoteSelection
       ? null
       : await resolveHostFlagEnvironmentId(parsed.flags, {
@@ -172,8 +178,8 @@ export async function runCliMain(
           environmentSelector:
             typeof environmentSelector === 'string'
               ? { value: environmentSelector, label: '--environment' }
-              : process.env.ORCA_ENVIRONMENT
-                ? { value: process.env.ORCA_ENVIRONMENT, label: 'ORCA_ENVIRONMENT' }
+              : ambientEnvironment
+                ? { value: ambientEnvironment.value, label: ambientEnvironment.name }
                 : null
         })
     // Stored host identities use ids, so canonicalize names before any downstream comparison.
@@ -218,7 +224,7 @@ export async function runCliMain(
         (parsed.flags.has('environment') ||
           parsed.flags.has('pairing-code') ||
           (typeof hostFlag === 'string' && hostFlag.startsWith('runtime:')) ||
-          Boolean(process.env.ORCA_ENVIRONMENT?.trim() || process.env.ORCA_PAIRING_CODE?.trim())),
+          Boolean(readPelagoEnvironmentEnv(process.env) || readPelagoPairingCodeEnv(process.env))),
       remoteServer: describeRemoteServerSelection(parsed.flags),
       conciseOrchestration: parsed.commandPath[0] === 'orchestration' && !parsed.flags.has('full')
     })

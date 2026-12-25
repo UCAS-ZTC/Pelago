@@ -2,6 +2,7 @@
 // commands are answered, never by asking the model. Anything not listed is refused.
 import type { ConnectorActionArgs } from '../../shared/connector-action-contract'
 import { CLI_BOOLEAN_FLAGS, CLI_GLOBAL_VALUE_FLAGS } from '../../shared/cli/cli-argument-boundary'
+import { isSensitiveWorkspaceSecretPath } from '../pelago-direct/pelago-direct-tool-registry'
 import {
   BOT_CLI_PREFIX,
   chainParts,
@@ -74,7 +75,7 @@ const READ_COMMANDS: Record<string, readonly (readonly string[])[]> = {
     ['run', 'view'],
     ['run', 'list']
   ],
-  git: [['log'], ['show'], ['diff'], ['status'], ['branch'], ['rev-parse'], ['ls-files']]
+  git: [['log'], ['diff'], ['status'], ['branch'], ['rev-parse'], ['ls-files']]
 }
 
 /** Arguments that make an otherwise-read command write, run something, or send something. */
@@ -85,7 +86,7 @@ const REFUSED_ARGUMENTS: Record<string, (word: string) => boolean> = {
     CLI_GLOBAL_VALUE_FLAGS.some((flag) => word === `--${flag}` || word.startsWith(`--${flag}=`)),
   // Bundled short flags (`-iXPOST`, `-if`) count: any single-dash word naming X, f or F.
   gh: (word) => /^--(method|input|field|raw-field)/.test(word) || /^-[^-]*[XfF]/.test(word),
-  // Output files, external programs, repo redirection, outside-workspace paths, and pathspec magic.
+  // Output files, external programs, repo redirection, outside-workspace paths, object/pathspec colon syntax, and sensitive files.
   git: (word) =>
     word.startsWith('-c') ||
     word.startsWith('-C') ||
@@ -93,15 +94,19 @@ const REFUSED_ARGUMENTS: Record<string, (word: string) => boolean> = {
     /^--(output|exec|ext-diff|textconv|upload-pack|receive-pack|no-index|git-dir|work-tree)(?:=|$)/.test(
       word
     ) ||
-    word.startsWith(':') ||
+    word.includes(':') ||
     word.startsWith('/') ||
     word.startsWith('\\\\') ||
     /^[A-Za-z]:/.test(word) ||
     word === '~' ||
     word.startsWith('~/') ||
     word.startsWith('~\\') ||
-    /(?:^|[\\/]|:[\\/]?)\.\.(?:$|[\\/])/.test(word)
+    /(?:^|[\\/]|:[\\/]?)\.\.(?:$|[\\/])/.test(word) ||
+    isSensitiveWorkspaceSecretPath(word)
 }
+
+const REFUSED_LOOK_AROUND_GIT_LOG_FLAG_RE =
+  /^(?:-[^-]*[puUWmL]|--(?:patch|patch-with-stat|patch-with-raw|unified|word-diff|cc|function-context|raw|full-diff|pickaxe-all|format|pretty)(?:=|$)|-[SG])/
 
 /** The only repo values gh may take: `owner/repo`, or `github.com/owner/repo`. */
 const GITHUB_REPO = /^(?:github\.com\/)?[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/
@@ -204,6 +209,12 @@ function partRefusal(part: string, shell: LookAroundShell): string | null {
   if (path[0] === 'branch' && !args.every((word) => GIT_BRANCH_LISTING.has(word))) {
     return notARead('"git branch" may only list branches')
   }
+  if (program === 'git' && path[0] === 'log') {
+    const contentFlag = args.find((word) => REFUSED_LOOK_AROUND_GIT_LOG_FLAG_RE.test(word))
+    if (contentFlag !== undefined) {
+      return notARead(`"${contentFlag}" makes "${name}" emit file content`)
+    }
+  }
   return null
 }
 
@@ -284,6 +295,21 @@ export function lookAroundShellDecision(
  *  a refusal names what was refused, so the model doesn't retry variants of it. */
 export function lookAroundToolDecision(toolName: string, input: unknown): LookAroundToolDecision {
   if (READ_TOOLS.has(toolName)) {
+    if (typeof input === 'object' && input !== null) {
+      const rec = input as Record<string, unknown>
+      const pathVal =
+        typeof rec.file_path === 'string'
+          ? rec.file_path
+          : typeof rec.path === 'string'
+            ? rec.path
+            : ''
+      if (pathVal && isSensitiveWorkspaceSecretPath(pathVal)) {
+        return {
+          decision: 'deny',
+          reason: `Looking around refuses to read sensitive credential file "${pathVal}".`
+        }
+      }
+    }
     return { decision: 'allow' }
   }
   const shell = SHELL_TOOLS.get(toolName)

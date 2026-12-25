@@ -12,14 +12,14 @@ export async function resolveExtractBudgetGuard(
   callerBot: Bot | null
 ): Promise<{
   allowedTiers?: readonly PelagoRoutableTier[]
-  checkBudgetHardLocked: () => string | null
+  checkBudgetHardLocked: () => Promise<string | null>
 }> {
   if (!callerBot) {
     const companyPolicy = await readCompanyModelPolicy()
     return {
       allowedTiers: resolveCompanyAllowedTiers(companyPolicy),
-      checkBudgetHardLocked: () => {
-        const c = evaluateLayeredBotBudgetStatus({ bot: null, companyPolicy })
+      checkBudgetHardLocked: async () => {
+        const c = await evaluateLayeredBotBudgetStatus({ bot: null, companyPolicy })
         return c.hardLocked
           ? `Company budget hard cap reached (${c.reasons.join('; ') || 'hard cap'}).`
           : null
@@ -35,8 +35,8 @@ export async function resolveExtractBudgetGuard(
         : ['economy', 'balanced', 'frontier']
   return {
     allowedTiers,
-    checkBudgetHardLocked: () => {
-      const c = evaluateLayeredBotBudgetStatus({
+    checkBudgetHardLocked: async () => {
+      const c = await evaluateLayeredBotBudgetStatus({
         bot: callerBot,
         companyPolicy: policy.company,
         departments: policy.departments,

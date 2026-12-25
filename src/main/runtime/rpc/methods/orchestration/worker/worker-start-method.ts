@@ -1,7 +1,6 @@
 import { stopHelperAfterStart } from './worker-stop'
 import { OrchestrationError } from '../../../../orchestration/orchestration-error'
 import type { z } from 'zod'
-import type { RpcContext } from '../../../core'
 import { defineOrchestrationMethod } from '../access/orchestration-method-access'
 import { startFederatedWorker } from '../../../../orchestration/legacy-remote-home/federated-worker-start'
 import { startLocalWorker } from './start/local-worker-start'
@@ -32,16 +31,12 @@ import type { WorkerStartInput } from './start/worker-start-input'
 import { withTerminalUsage } from './start/worker-start-terminal-usage'
 import { snapshotCoordinatorChatPermission } from './start/worker-chat-permission'
 import { prepareWorkerQuestionLink } from './start/worker-question-link'
-import { getContextBotCliAuth } from '../../../server/bot-cli-auth-tokens'
-import { sessionCallerOf } from '../../../../orchestration/addressing/orchestration-caller-identity'
-import { botOfSession } from '../../../../../bots/bot-session-tabs'
-import { actsForOwner } from '../../../../../../shared/bots/bot-acts-for'
-import { chatPaneKey } from '../../../../../external-conversations/external-conversation-chat'
+import {
+  assertWorkerStartBotCallerAuthorized,
+  type WorkerStartBotAuthContext
+} from './start/admission/worker-start-bot-auth'
 
-type WorkerStartContext = Pick<
-  RpcContext,
-  'runtime' | 'orchestrationMutation' | 'orchestrationCompatibilityEvidence' | 'orchestrationCaller'
->
+type WorkerStartContext = WorkerStartBotAuthContext
 
 export const ORCHESTRATION_WORKER_START_METHODS = [
   defineOrchestrationMethod({
@@ -74,48 +69,7 @@ export async function startWorker(
   startFollowUp?: WorkerFollowUp
 ): Promise<unknown> {
   const { runtime, orchestrationMutation, orchestrationCaller } = ctx
-  const botCliAuth = getContextBotCliAuth(ctx)
-  const callerSessionId = sessionCallerOf(orchestrationCaller)?.sessionId
-  const callerBot =
-    callerSessionId && runtime.bots ? botOfSession(runtime.bots, callerSessionId) : null
-  if (botCliAuth !== null || callerBot !== null) {
-    if (callerBot?.paused) {
-      throw new OrchestrationError(
-        'permission_denied',
-        'Paused company employees cannot start coding workers. No effects were applied.',
-        { effectsApplied: false }
-      )
-    }
-    const checkSessionId = callerSessionId ?? botCliAuth?.sessionId
-    if (checkSessionId) {
-      const checkDb = runtime.getOrchestrationDb()
-      const recorded = checkDb.getBotConversationActsFor(checkSessionId)?.actsFor
-      const external = runtime
-        .getExternalConversationSeam?.()
-        ?.replyTarget(chatPaneKey(checkSessionId))
-      const isOwner = recorded ? actsForOwner(recorded) : !external
-      if (!isOwner) {
-        throw new OrchestrationError(
-          'permission_denied',
-          'Company employee sessions acting for external connectors cannot start coding workers. No effects were applied.',
-          { effectsApplied: false }
-        )
-      }
-    }
-    const requestedWorktree = startParams.worktree ?? 'current'
-    if (
-      botCliAuth !== null &&
-      !startFollowUp &&
-      !startParams.terminal &&
-      requestedWorktree === 'current'
-    ) {
-      throw new OrchestrationError(
-        'invalid_argument',
-        'Company employees must start coding workers in an isolated worktree (--worktree new-child or --worktree new-top-level). No effects were applied.',
-        { effectsApplied: false }
-      )
-    }
-  }
+  const { isBotCliCaller } = assertWorkerStartBotCallerAuthorized(startParams, ctx, startFollowUp)
   if (startParams.origin !== undefined && startParams.on) {
     throw new OrchestrationError(
       'invalid_argument',
@@ -176,7 +130,7 @@ export async function startWorker(
     chatLineage,
     helperCreator,
     followUp,
-    isBotCliCaller: botCliAuth !== null
+    isBotCliCaller
   })
   await stopHelperAfterStart(runtime, receipt, orchestrationMutation)
   const note = { itemUid: checked?.itemUid, chatLineage, terminal: params.terminal }

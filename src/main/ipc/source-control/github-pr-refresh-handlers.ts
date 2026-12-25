@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import { resolve } from 'node:path'
 import type {
   GitHubPRRefreshCandidate,
@@ -70,8 +71,11 @@ export function registerGitHubPRRefreshHandlers(
     isPRRefreshCandidateRegistered(candidate, store.getRepos())
   )
 
-  ipcMain.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipcMain)
+
+  trustedIpc.handle(
     'gh:prForBranch',
+    'main-only',
     async (
       _event,
       args: {
@@ -147,8 +151,9 @@ export function registerGitHubPRRefreshHandlers(
     }
   )
 
-  ipcMain.handle(
+  trustedIpc.handle(
     'gh:refreshPRNow',
+    'main-only',
     async (
       _event,
       args: {
@@ -168,8 +173,9 @@ export function registerGitHubPRRefreshHandlers(
     }
   )
 
-  ipcMain.handle(
+  trustedIpc.handle(
     'gh:enqueuePRRefresh',
+    'main-only',
     (
       event,
       args: {
@@ -187,8 +193,9 @@ export function registerGitHubPRRefreshHandlers(
     }
   )
 
-  ipcMain.handle(
+  trustedIpc.handle(
     'gh:reportVisiblePRRefreshCandidates',
+    'main-only',
     (event, args: { candidates: GitHubPRRefreshCandidate[]; generation: number }) => {
       const senderId = event.sender.id
       if (!visibilityCleanupRegistered.has(senderId)) {

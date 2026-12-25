@@ -5,8 +5,9 @@ import {
   OctagonXIcon,
   TriangleAlertIcon
 } from 'lucide-react'
-import { useRef, type SyntheticEvent } from 'react'
+import { useMemo, useRef, type SyntheticEvent } from 'react'
 import { Toaster as Sonner, type ToasterProps } from 'sonner'
+import { usePelagoStatusBarRendered } from '@/pelago-shell/PelagoStatusBarHost'
 import { useAppStore } from '@/store/index'
 import { MODAL_OVERLAY_CHILD_SELECTOR } from '@/lib/overlay-interaction/body-overlay-attributes'
 import {
@@ -52,6 +53,11 @@ const TOASTER_OFFSET = {
   right: '1rem'
 }
 
+const TOASTER_OFFSET_WITH_FLOATING_BUTTON = {
+  bottom: `calc(${NOTIFICATION_CARD_STACK_BOTTOM} + env(safe-area-inset-bottom, 0px) + var(${NOTIFICATION_CARD_STACK_HEIGHT_VAR}, 0px) + 3.5rem)`,
+  right: '1rem'
+}
+
 const TOASTER_STYLE: React.CSSProperties & Record<`--${string}`, string> = {
   '--normal-bg': 'var(--notice-surface)',
   '--normal-text': 'var(--popover-foreground)',
@@ -62,6 +68,22 @@ const TOASTER_STYLE: React.CSSProperties & Record<`--${string}`, string> = {
 
 const Toaster = ({ ...props }: ToasterProps) => {
   const theme = useAppStore((s) => s.settings?.theme) || 'system'
+  const floatingEnabled = useAppStore((s) => s.settings?.floatingTerminalEnabled === true)
+  const floatingTriggerLocation = useAppStore(
+    (s) => s.settings?.floatingTerminalTriggerLocation ?? 'status-bar'
+  )
+  const activeView = useAppStore((s) => s.activeView)
+  const activeModal = useAppStore((s) => s.activeModal)
+  const statusBarVisible = usePelagoStatusBarRendered()
+  const floatingButtonVisible =
+    floatingEnabled &&
+    activeView !== 'settings' &&
+    activeModal === 'none' &&
+    (floatingTriggerLocation === 'floating-button' || !statusBarVisible)
+  const effectiveOffset = useMemo(
+    () => (floatingButtonVisible ? TOASTER_OFFSET_WITH_FLOATING_BUTTON : TOASTER_OFFSET),
+    [floatingButtonVisible]
+  )
   const wrapperRef = useRef<HTMLDivElement>(null)
   useNotificationCardLayoutVarReader(wrapperRef)
   const { raised, trackActionOverModal } = useToasterModalLayer(wrapperRef)
@@ -98,9 +120,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
       <Sonner
         theme={theme as ToasterProps['theme']}
         position="bottom-right"
-        // Clear the status bar, then any notification cards in this corner, at both breakpoints.
-        offset={TOASTER_OFFSET}
-        mobileOffset={TOASTER_OFFSET}
+        // Clear the status bar, any notification cards, and the optional floating corner button.
+        offset={effectiveOffset}
+        mobileOffset={effectiveOffset}
         className="toaster group"
         icons={{
           success: <CircleCheckIcon className="size-4" />,

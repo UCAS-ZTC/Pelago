@@ -1,8 +1,13 @@
 // Async git/folder diff stats, revert, stage-and-commit, and isolated worktree cleanup helpers for PelagoIdeTransactionReviewBar.
 import { diffLines } from 'diff'
+import {
+  ORCA_EDITOR_EXTERNAL_FILE_CHANGE_EVENT,
+  type EditorPathMutationTarget
+} from '@/components/editor/autosave/editor-autosave'
 import { translate } from '@/i18n/i18n'
 import { getConnectionIdFromState } from '@/lib/workspace/ownership/connection-owner-resolution'
 import { runtimeEnvironmentIdOrLocalUnlessTwin } from '@/lib/workspace/ownership/worktree-runtime-owner'
+import { closeStructuredAgentSession } from '@/runtime/native-chat/requests/structured-agent-session-close'
 import { runtimeTargetForOwnerEnvironment } from '@/runtime/rpc/targets/runtime-client-target'
 import { getRuntimeGitDiff } from '@/runtime/source-control/git/runtime-git-diff-client'
 import { getRuntimeGitStatus } from '@/runtime/source-control/git/runtime-git-status-client'
@@ -14,6 +19,7 @@ import {
 import { useAppStore } from '@/store/index'
 import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
 import type { GitStatusEntry } from '../../../shared/git/status/git-status-types'
+import type { RuntimeClientTarget } from '../../../shared/remote-runtime/host-catalog/runtime-client-target'
 
 export type FileDiffStat = { added: number; removed: number }
 export type DiffStatsSummary = {
@@ -137,11 +143,47 @@ export async function stageAndCommitWorktreeChanges(
   }
 }
 
+export function notifyExternalFileReload(
+  worktreeId: string,
+  worktreePath: string,
+  relativePaths: readonly string[]
+): void {
+  if (typeof window === 'undefined' || !worktreePath) {
+    return
+  }
+  const runtimeEnvironmentId = runtimeEnvironmentIdOrLocalUnlessTwin(
+    useAppStore.getState(),
+    worktreeId
+  )
+  for (const relPath of relativePaths) {
+    const clean = relPath.replaceAll('\\', '/').replace(/^\/+/, '')
+    if (!clean) {
+      continue
+    }
+    window.dispatchEvent(
+      new CustomEvent<EditorPathMutationTarget>(ORCA_EDITOR_EXTERNAL_FILE_CHANGE_EVENT, {
+        detail: {
+          worktreeId,
+          worktreePath,
+          relativePath: clean,
+          ...(runtimeEnvironmentId ? { runtimeEnvironmentId } : {})
+        }
+      })
+    )
+  }
+}
+
 export async function discardIsolatedWorktree(
   targetWorktreeId: string,
-  hostId: ExecutionHostId
+  hostId: ExecutionHostId,
+  sessionControl?: { target: RuntimeClientTarget | null; sessionId: string | null }
 ): Promise<{ ok: true } | { ok: false; message: string }> {
   try {
+    if (sessionControl?.target && sessionControl?.sessionId) {
+      await closeStructuredAgentSession(sessionControl.target, sessionControl.sessionId).catch(
+        () => undefined
+      )
+    }
     const res = await useAppStore
       .getState()
       .removeWorktree({ id: targetWorktreeId, executionHostId: hostId }, true)

@@ -255,6 +255,34 @@ export function nativeChatTurnAnswerRows(
       }
       previousDrawn.set(row.turnKey, index)
     }
+    // R2-12: Keep the last non-empty partial assistant prose visible above a failed-turn error row
+    // whenever no subsequent tool work occurred between that prose row and the failure row.
+    if (
+      answer !== undefined &&
+      row.role === 'system' &&
+      row.reportsFailure &&
+      rows[answer]?.role === 'assistant' &&
+      rows[answer]?.rendersProse &&
+      rows[answer]?.replyEnd === 'words'
+    ) {
+      let hasWorkBetween = false
+      for (let mid = answer + 1; mid < index; mid += 1) {
+        const midRow = rows[mid]
+        if (
+          midRow &&
+          midRow.turnKey === row.turnKey &&
+          midRow.draws &&
+          midRow.role !== 'reasoning' &&
+          !midRow.explainsTurn
+        ) {
+          hasWorkBetween = true
+          break
+        }
+      }
+      if (!hasWorkBetween) {
+        retainReply(answer)
+      }
+    }
     const isCandidate =
       row.rendersProse &&
       (row.role === 'assistant' || (row.role === 'system' && row.reportsFailure))

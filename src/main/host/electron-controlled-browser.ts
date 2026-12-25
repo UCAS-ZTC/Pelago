@@ -1,5 +1,6 @@
 // Per-session offscreen Controlled Built-in Browser manager & Electron host bridge (R2-2).
 import { app } from 'electron'
+import { resolveControlledBrowserPartition } from '../../shared/ztc-bots/pelago-controlled-browser-contract'
 import { normalizeBrowserElementRef } from '../pelago-direct/pelago-direct-browser-guard'
 import type {
   ControlledBrowserActionRequest,
@@ -19,6 +20,7 @@ import {
   type BotBrowserPageState
 } from './electron-controlled-browser-page'
 import {
+  discoverPersistedControlledBrowserProfileIds,
   ensureControlledBrowserSessionReady,
   flushControlledBrowserCookies,
   listControlledBrowserSignedInDomains,
@@ -84,8 +86,15 @@ function evictOldestIdlePageIfFull(): boolean {
 }
 
 function getOrCreatePageState(request: ControlledBrowserActionRequest): BotBrowserPageState {
+  const targetPartition = resolveControlledBrowserPartition(request.profileId)
   const existing = pagesBySession.get(request.sessionId)
-  if (existing && !existing.disposed && !existing.win.isDestroyed() && !existing.win.webContents.isDestroyed()) {
+  if (
+    existing &&
+    existing.partition === targetPartition &&
+    !existing.disposed &&
+    !existing.win.isDestroyed() &&
+    !existing.win.webContents.isDestroyed()
+  ) {
     return existing
   }
   if (existing) {
@@ -114,7 +123,7 @@ export const electronControlledBrowserBridge: ControlledBrowserHostBridge = {
       return { ok: false, error: 'Controlled browser action aborted.' }
     }
     try {
-      await ensureControlledBrowserSessionReady()
+      await ensureControlledBrowserSessionReady(request.profileId)
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : 'Failed to initialize controlled browser proxy.' }
     }
@@ -178,11 +187,14 @@ export const electronControlledBrowserBridge: ControlledBrowserHostBridge = {
     await shutdownControlledBrowserSessionProxy()
   },
 
-  getStatus: async () => {
+  getStatus: async (profileId?: string) => {
+    const targetPartition = resolveControlledBrowserPartition(profileId)
+    const partitionName = targetPartition.replace(/^persist:/, '')
     if (!app.isReady() || shuttingDown) {
       return {
         available: false,
-        partitionName: 'pelago-bot-browser',
+        partitionName,
+        ...(profileId ? { profileId } : {}),
         signedInDomainCount: 0,
         signedInDomains: [],
         activeBotPages: 0,
@@ -190,15 +202,27 @@ export const electronControlledBrowserBridge: ControlledBrowserHostBridge = {
       }
     }
     await sessionBarrier
-    const domains = await listControlledBrowserSignedInDomains()
+    const domains = await listControlledBrowserSignedInDomains(profileId, { scope: 'single' })
+    const activeCount = Array.from(pagesBySession.values()).filter(
+      (p) => p.partition === targetPartition
+    ).length
     return {
       available: true,
-      partitionName: 'pelago-bot-browser',
+      partitionName,
+      ...(profileId ? { profileId } : {}),
       signedInDomainCount: domains.length,
       signedInDomains: domains,
-      activeBotPages: pagesBySession.size,
+      activeBotPages: activeCount,
       loginWindowOpen: isOwnerControlledBrowserLoginWindowOpen()
     }
+  },
+
+  listDiscoveredProfileIds: async () => {
+    if (!app.isReady() || shuttingDown) {
+      return []
+    }
+    await sessionBarrier
+    return discoverPersistedControlledBrowserProfileIds()
   },
 
   openOwnerLoginWindow: async (options) => {
@@ -209,19 +233,31 @@ export const electronControlledBrowserBridge: ControlledBrowserHostBridge = {
     return openOwnerControlledBrowserWindow(options)
   },
 
-  clearSession: async () => {
-    let result = { ok: true, clearedDomains: 0, closedBotPages: 0 }
+  clearSession: async (profileId?: string, knownProfileIds?: readonly string[]) => {
+    let result = { ok: true, clearedDomains: 0, closedBotPages: 0, clearedPartitions: 0 }
     const task = sessionBarrier.then(async () => {
-      const beforeDomains = app.isReady() ? await listControlledBrowserSignedInDomains() : []
-      const closedBotPages = pagesBySession.size
-      for (const sessionId of Array.from(pagesBySession.keys())) {
-        disposePageState(sessionId)
+      const targetPartition = profileId ? resolveControlledBrowserPartition(profileId) : null
+      let closedBotPages = 0
+      for (const [sessionId, page] of Array.from(pagesBySession.entries())) {
+        if (!targetPartition || page.partition === targetPartition) {
+          disposePageState(sessionId)
+          closedBotPages += 1
+        }
       }
-      await closeOwnerControlledBrowserWindow()
+      await closeOwnerControlledBrowserWindow(profileId)
       if (app.isReady()) {
-        await wipeControlledBrowserPartition()
+        const wiped = await wipeControlledBrowserPartition(profileId, {
+          extraProfileIds: knownProfileIds
+        })
+        result = {
+          ok: true,
+          clearedDomains: wiped.clearedDomains,
+          closedBotPages,
+          clearedPartitions: wiped.clearedPartitions
+        }
+      } else {
+        result = { ok: true, clearedDomains: 0, closedBotPages, clearedPartitions: 0 }
       }
-      result = { ok: true, clearedDomains: beforeDomains.length, closedBotPages }
     })
     sessionBarrier = task.catch(() => undefined)
     await task

@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import type {
   OrcaOrgRole,
   OrcaProfileOrgInviteRevokeArgs,
@@ -79,8 +80,10 @@ function orgMemberRemoveArgsFromUnknown(args: unknown): OrcaProfileOrgMemberRemo
 }
 
 export function registerOrcaProfileOrgMemberHandlers(ipc: IpcHandleRegistrar = ipcMain): void {
-  ipc.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
     'orcaProfiles:orgMembersList',
+    'main-only',
     async (
       _event,
       rawArgs: OrcaProfileOrgMembersListArgs
@@ -88,8 +91,9 @@ export function registerOrcaProfileOrgMemberHandlers(ipc: IpcHandleRegistrar = i
       listOrcaProfileOrgMembers(getProfileUserDataPath(), orgMembersScopedArgs(rawArgs).orgId)
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'orcaProfiles:orgMemberInvite',
+    'main-only',
     async (
       _event,
       rawArgs: OrcaProfileOrgMemberInviteArgs
@@ -97,8 +101,9 @@ export function registerOrcaProfileOrgMemberHandlers(ipc: IpcHandleRegistrar = i
       inviteOrcaProfileOrgMember(getProfileUserDataPath(), orgMemberInviteArgsFromUnknown(rawArgs))
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'orcaProfiles:orgInviteRevoke',
+    'main-only',
     async (
       _event,
       rawArgs: OrcaProfileOrgInviteRevokeArgs
@@ -106,8 +111,9 @@ export function registerOrcaProfileOrgMemberHandlers(ipc: IpcHandleRegistrar = i
       revokeOrcaProfileOrgInvite(getProfileUserDataPath(), orgInviteRevokeArgsFromUnknown(rawArgs))
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'orcaProfiles:orgMemberChangeRole',
+    'main-only',
     async (
       _event,
       rawArgs: OrcaProfileOrgMemberChangeRoleArgs
@@ -118,8 +124,9 @@ export function registerOrcaProfileOrgMemberHandlers(ipc: IpcHandleRegistrar = i
       )
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'orcaProfiles:orgMemberRemove',
+    'main-only',
     async (
       _event,
       rawArgs: OrcaProfileOrgMemberRemoveArgs

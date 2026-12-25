@@ -7,6 +7,7 @@ import type {
   FolderSnapshotSummary
 } from '../../../shared/rpc-contract/filesystem/folder-snapshot-params'
 import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-paths'
+import { collectActiveModelFabricVaultSecrets } from '../../pelago-direct/pelago-direct-vault-secrets'
 import { windowsFsPath } from '../../wsl/filesystem/wsl-unc-drive-fs-path'
 import {
   readFolderStatusDiff,
@@ -206,7 +207,7 @@ export class FolderSnapshotService {
   async rollback(
     workspaceId: string,
     sourceDir: string,
-    options?: { executionHostId?: string }
+    options?: { executionHostId?: string; relativePaths?: readonly string[] }
   ): Promise<FolderSnapshotRollbackResult> {
     const executionHostId = normalizeHostKey(options?.executionHostId)
     const resolved = await resolveSnapshotSourceDir({
@@ -222,7 +223,8 @@ export class FolderSnapshotService {
       executeFolderSnapshotRollback({
         paths: workspaceStoragePathsForRoot(resolved.rootReal, resolved.workspaceKey),
         workspaceKey: resolved.workspaceKey,
-        sourceReal: resolved.sourceReal
+        sourceReal: resolved.sourceReal,
+        ...(options?.relativePaths !== undefined ? { relativePaths: options.relativePaths } : {})
       })
     )
   }
@@ -268,4 +270,6 @@ export class FolderSnapshotService {
   }
 }
 
-export const folderSnapshotService = new FolderSnapshotService()
+export const folderSnapshotService = new FolderSnapshotService({
+  collectVaultSecrets: collectActiveModelFabricVaultSecrets
+})

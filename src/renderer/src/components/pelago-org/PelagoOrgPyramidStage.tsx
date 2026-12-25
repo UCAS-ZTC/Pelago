@@ -1,8 +1,10 @@
 // Zoomable, pannable stage rendering L0 Owner, L1 Chief drop slot, L2+ departments & unassigned pool.
 import { useState } from 'react'
-import { Loader2, Plus, UserPlus } from 'lucide-react'
+import { Crown, Loader2, Plus, UserPlus } from 'lucide-react'
+import { openBotTemplates } from '@/components/bots/templates/bot-templates-open'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import type { Bot } from '../../../../shared/bot-types'
@@ -63,6 +65,7 @@ export type PyramidStageProps = {
   onAddSubDept: (parentDeptId: string | null) => void
   onAddEmployee: (dept: PelagoDepartmentRecord) => void
   onAppointChief: (botId: string) => void
+  onHireChief?: () => void
   onDropBotToChief: (botId: string) => void
   onDropBotToDept: (botId: string, deptId: string, asHead: boolean) => void
   onDropDeptToDept: (childDeptId: string, parentDeptId: string | null) => void
@@ -73,6 +76,15 @@ export function PelagoOrgPyramidStage(props: PyramidStageProps): React.JSX.Eleme
   const searchJump = usePelagoOrgSearchJump()
   const isMutating = usePelagoOrgCanvasMutating(props.hostId)
   const [chiefDropActive, setChiefDropActive] = useState(false)
+  const [chiefPickerOpen, setChiefPickerOpen] = useState(false)
+  const availableBots = Array.from(props.botById.values())
+  const handleHireChiefClick = () => {
+    if (props.onHireChief) {
+      props.onHireChief()
+      return
+    }
+    openBotTemplates(undefined, { hostId: props.hostId })
+  }
   const hasBranches = props.deptRoots.length > 0 || props.directUnderChiefTree.length > 0
   const { viewportRef, contentRef, panning, spaceHeld, handleViewportMouseDown } =
     usePelagoPyramidPanZoom({
@@ -283,15 +295,62 @@ export function PelagoOrgPyramidStage(props: PyramidStageProps): React.JSX.Eleme
                   onClick={() => props.onSelectBot(props.chiefBot!.id)}
                   onHover={props.onHoverBot}
                 />
-              ) : (
-                <div className="flex items-center justify-center gap-1.5 rounded-md border border-dashed border-border px-2 py-2 text-center text-2xs text-muted-foreground">
-                  <UserPlus className="size-3.5 shrink-0" />
+              ) : availableBots.length === 0 ? (
+                <button
+                  type="button"
+                  data-pelago-org-empty-chief-slot=""
+                  onClick={handleHireChiefClick}
+                  className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-md border border-dashed border-primary/45 bg-primary/[0.04] px-2.5 py-2 text-center text-2xs font-medium text-foreground transition-colors hover:border-primary hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  <UserPlus className="size-3.5 shrink-0 text-primary" aria-hidden />
                   <span>
-                    {t('ztc.org.pyramid.noChief', 'Drag or click a bot to appoint {{label}}', {
+                    {t('pelago.org.pyramid.hireChiefSlot', 'Hire & appoint {{label}}', {
                       label: props.terms.chiefLabel
                     })}
                   </span>
-                </div>
+                </button>
+              ) : (
+                <Popover open={chiefPickerOpen} onOpenChange={setChiefPickerOpen}>
+                  <PopoverTrigger asChild>
+                    <button
+                      type="button"
+                      data-pelago-org-empty-chief-slot=""
+                      className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-md border border-dashed border-border px-2.5 py-2 text-center text-2xs text-muted-foreground transition-colors hover:border-primary/60 hover:bg-accent/50 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    >
+                      <UserPlus className="size-3.5 shrink-0" aria-hidden />
+                      <span>
+                        {t('ztc.org.pyramid.noChief', 'Drag or click a bot to appoint {{label}}', {
+                          label: props.terms.chiefLabel
+                        })}
+                      </span>
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent tone="panel" align="center" sideOffset={6} className="w-60">
+                    <div className="p-1.5">
+                      <p className="px-2 py-1 text-3xs font-medium text-muted-foreground">
+                        {t('pelago.org.pyramid.pickChiefHeading', 'Select an employee as {{label}}', {
+                          label: props.terms.chiefLabel
+                        })}
+                      </p>
+                      <div className="scrollbar-sleek mt-1 flex max-h-48 flex-col gap-0.5 overflow-y-auto">
+                        {availableBots.map((bot) => (
+                          <button
+                            key={bot.id}
+                            type="button"
+                            onClick={() => {
+                              setChiefPickerOpen(false)
+                              props.onAppointChief(bot.id)
+                            }}
+                            className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-foreground transition-colors hover:bg-accent"
+                          >
+                            <Crown className="size-3 shrink-0 text-primary" aria-hidden />
+                            <span className="min-w-0 flex-1 truncate">{bot.name}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </PopoverContent>
+                </Popover>
               )}
             </div>
 

@@ -8,8 +8,12 @@ export function setTrustedClipboardRendererWebContentsId(webContentsId: number |
   trustedClipboardRendererWebContentsId = webContentsId
 }
 
+function isMainFrameEvent(event: IpcMainInvokeEvent): boolean {
+  return Boolean(event?.sender && event.senderFrame && event.senderFrame === event.sender.mainFrame)
+}
+
 export function isTrustedClipboardSender(event: IpcMainInvokeEvent): boolean {
-  return isTrustedClipboardRenderer(event.sender)
+  return isMainFrameEvent(event) && isTrustedClipboardRenderer(event.sender)
 }
 
 export function assertTrustedClipboardSender(event: IpcMainInvokeEvent): void {
@@ -20,7 +24,10 @@ export function assertTrustedClipboardSender(event: IpcMainInvokeEvent): void {
 
 export function assertTrustedClipboardTextSender(event: IpcMainInvokeEvent): void {
   // Dashboard popouts need text clipboard authority only; never extend it to images, files or remote operations.
-  if (!isTrustedClipboardRenderer(event.sender) && !isDashboardPopoutRenderer(event.sender)) {
+  if (
+    !isMainFrameEvent(event) ||
+    (!isTrustedClipboardRenderer(event.sender) && !isDashboardPopoutRenderer(event.sender))
+  ) {
     throw new Error('Unauthorized clipboard IPC sender')
   }
 }

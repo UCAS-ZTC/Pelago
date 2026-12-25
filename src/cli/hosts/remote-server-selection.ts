@@ -1,4 +1,8 @@
 import { quoteCliCommandArgument } from '../arguments/shell-command-quote'
+import {
+  readPelagoEnvironmentEnvWithSource,
+  readPelagoPairingCodeEnvWithSource
+} from '../runtime/pelago-cli-env'
 import { isLocalEnvironmentSelector } from './local-environment-selector'
 
 /** How this invocation chose a paired server: `label` names it, `flag` repeats it (absent when inherited from the environment). */
@@ -23,10 +27,10 @@ export function describeRemoteServerSelection(
     // Never echo a pairing code into output an agent may log.
     return { label: '--pairing-code', flag: '--pairing-code <same code>' }
   }
-  // Checked before --host: the CLI rewrites an ORCA_ENVIRONMENT selection into --host runtime:<id>.
-  const ambientEnvironment = env.ORCA_ENVIRONMENT?.trim()
+  // Checked before --host: the CLI rewrites an ambient environment selection into --host runtime:<id>.
+  const ambientEnvironment = readPelagoEnvironmentEnvWithSource(env)
   if (ambientEnvironment) {
-    return { label: `ORCA_ENVIRONMENT=${ambientEnvironment}` }
+    return { label: `${ambientEnvironment.name}=${ambientEnvironment.value}` }
   }
   // An explicit runtime host suppresses ambient pairing codes; its id is also an --environment selector.
   const host = flags.get('host')
@@ -37,8 +41,6 @@ export function describeRemoteServerSelection(
       flag: `--environment ${quoteCliCommandArgument(environmentId)}`
     }
   }
-  // Same precedence as RuntimeClient: an empty ORCA_PAIRING_CODE still wins and means local.
-  const ambientPairing =
-    env.ORCA_PAIRING_CODE !== undefined ? 'ORCA_PAIRING_CODE' : 'ORCA_REMOTE_PAIRING'
-  return env[ambientPairing]?.trim() ? { label: ambientPairing } : undefined
+  const ambientPairing = readPelagoPairingCodeEnvWithSource(env)
+  return ambientPairing ? { label: ambientPairing.name } : undefined
 }

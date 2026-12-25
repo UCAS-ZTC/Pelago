@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 import { registerManagedServerActions } from '../../../runtime/hosts/management/managed-server-actions-registry'
 import {
   createManagedOrcadActions,
@@ -13,11 +14,13 @@ export function registerOrcadRuntimeMaintenanceHandlers(
   options: ManagedOrcadActionOptions,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
   const actions = createManagedOrcadActions(options)
   // CLI runtime RPC uses these same managedServer actions.
   registerManagedServerActions(actions)
-  ipc.handle(
+  trustedIpc.handle(
     'runtimeEnvironments:updateOrcad',
+    'main-only',
     async (
       _event,
       args: {
@@ -42,19 +45,21 @@ export function registerOrcadRuntimeMaintenanceHandlers(
       )
     }
   )
-  ipc.handle('runtimeEnvironments:rollbackOrcad', async (_event, args: { selector: string }) =>
+  trustedIpc.handle('runtimeEnvironments:rollbackOrcad', 'main-only', async (_event, args: { selector: string }) =>
     actions.rollback(requiredString(args?.selector, 'Server'))
   )
-  ipc.handle(
+  trustedIpc.handle(
     'runtimeEnvironments:recoverOrcad',
+    'main-only',
     async (_event, args: { selector: string; acceptChangedState?: boolean }) =>
       actions.recover(requiredString(args?.selector, 'Server'), args?.acceptChangedState === true)
   )
-  ipc.handle('runtimeEnvironments:restartOrcad', async (_event, args: { selector: string }) =>
+  trustedIpc.handle('runtimeEnvironments:restartOrcad', 'main-only', async (_event, args: { selector: string }) =>
     restartManagedOrcad(options, requiredString(args?.selector, 'Server'))
   )
-  ipc.handle(
+  trustedIpc.handle(
     'runtimeEnvironments:reclaimOrcadStaleLock',
+    'main-only',
     async (_event, args: { selector: string; yes?: boolean; expectNonce?: string }) =>
       reclaimManagedOrcadStaleLock(
         options,
@@ -65,13 +70,13 @@ export function registerOrcadRuntimeMaintenanceHandlers(
           : { yes: false }
       )
   )
-  ipc.handle('runtimeEnvironments:stopOrcad', async (_event, args: { selector: string }) =>
+  trustedIpc.handle('runtimeEnvironments:stopOrcad', 'main-only', async (_event, args: { selector: string }) =>
     actions.stop(requiredString(args?.selector, 'Server'))
   )
-  ipc.handle('runtimeEnvironments:cancelOrcadStop', async (_event, args: { selector: string }) =>
+  trustedIpc.handle('runtimeEnvironments:cancelOrcadStop', 'main-only', async (_event, args: { selector: string }) =>
     actions.cancelStop(requiredString(args?.selector, 'Server'))
   )
-  ipc.handle('runtimeEnvironments:forgetOrcad', async (_event, args: { selector: string }) =>
+  trustedIpc.handle('runtimeEnvironments:forgetOrcad', 'main-only', async (_event, args: { selector: string }) =>
     actions.forget(requiredString(args?.selector, 'Server'))
   )
 }

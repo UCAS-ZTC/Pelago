@@ -179,4 +179,23 @@ describe('PelagoAskChiefBar', () => {
     })
     expect(mocks.toastError).not.toHaveBeenCalled()
   })
+
+  it('[R2-33] wraps empty-input disabled Dispatch button with localized Tooltip', () => {
+    render(
+      <PelagoAskChiefBar
+        chiefBot={makeChief(false)}
+        target={{ kind: 'local' }}
+        onNavigateSection={vi.fn()}
+        onDispatched={vi.fn(async () => undefined)}
+      />
+    )
+
+    const dispatchBtn = screen.getByRole('button', {
+      name: /Dispatch Task/i
+    }) as HTMLButtonElement
+    expect(dispatchBtn.disabled).toBe(true)
+    expect(dispatchBtn.closest('span[title]')?.getAttribute('title')).toBe(
+      'Enter a task instruction before dispatching.'
+    )
+  })
 })

@@ -15,6 +15,7 @@ import {
 import { detectWorkspaceTestCommand } from '../../../bots/pelago-pipelines/pelago-pipeline-test-command'
 import { collectActiveModelFabricVaultSecrets } from '../../../pelago-direct/pelago-direct-model-catalog'
 import { defineMethod, InvalidArgumentError } from '../core'
+import { assertHostDesktopOwner } from './bots-caller-gates'
 import { resolveRunCallerProvenance } from './pelago-pipeline-caller-provenance'
 import {
   inspectPipelineRunWorkspaceDiff,
@@ -73,12 +74,10 @@ export const PELAGO_PIPELINE_WORKSPACE_METHODS = [
     permission: 'workspace',
     params: PelagoPipelineRunApplyChangesParams,
     handler: async (params, context) => {
-      const caller = await resolveRunCallerProvenance(context, params)
-      if (!caller.isOwner || context.pairedDeviceId !== undefined) {
-        throw new InvalidArgumentError(
-          'Applying staged non-Git folder snapshot changes requires the desktop owner.'
-        )
-      }
+      assertHostDesktopOwner(
+        context,
+        'Applying staged non-Git folder snapshot changes requires the desktop owner.'
+      )
       return context.runtime.pelagoPipelines.engine.runWithRunLock(params.runId, async () => {
         const store = context.runtime.pelagoPipelines.store()
         const run = await store.getRun(params.runId)
@@ -132,12 +131,10 @@ export const PELAGO_PIPELINE_WORKSPACE_METHODS = [
     permission: 'workspace',
     params: PelagoPipelineRunRollbackChangesParams,
     handler: async (params, context) => {
-      const caller = await resolveRunCallerProvenance(context, params)
-      if (!caller.isOwner || context.pairedDeviceId !== undefined) {
-        throw new InvalidArgumentError(
-          'Rolling back applied folder snapshot changes requires the desktop owner.'
-        )
-      }
+      assertHostDesktopOwner(
+        context,
+        'Rolling back applied folder snapshot changes requires the desktop owner.'
+      )
       return context.runtime.pelagoPipelines.engine.runWithRunLock(params.runId, async () => {
         const store = context.runtime.pelagoPipelines.store()
         const run = await store.getRun(params.runId)
@@ -193,12 +190,10 @@ export const PELAGO_PIPELINE_WORKSPACE_METHODS = [
     permission: 'workspace',
     params: PelagoPipelineRunDiscardChangesParams,
     handler: async (params, context) => {
-      const caller = await resolveRunCallerProvenance(context, params)
-      if (!caller.isOwner || context.pairedDeviceId !== undefined) {
-        throw new InvalidArgumentError(
-          'Discarding staged folder snapshot changes requires the desktop owner.'
-        )
-      }
+      assertHostDesktopOwner(
+        context,
+        'Discarding staged folder snapshot changes requires the desktop owner.'
+      )
       return context.runtime.pelagoPipelines.engine.runWithRunLock(params.runId, async () => {
         const store = context.runtime.pelagoPipelines.store()
         const run = await store.getRun(params.runId)

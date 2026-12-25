@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 import type {
   RemoveWorktreeResult,
   ForceDeleteWorktreeBranchResult
@@ -48,10 +49,12 @@ export function registerWorktreeForgetHandlers(
   context: WorktreeIpcContext,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
   const { mainWindow, store, runtime, worktreeRemovalsInFlight } = context
 
-  ipc.handle(
+  trustedIpc.handle(
     'worktrees:forgetLocal',
+    'main-and-space',
     async (
       _event,
       args: Pick<RemoveWorktreeArgs, 'worktreeId' | 'hostId' | 'snapshotPruneBatchId'>
@@ -159,8 +162,9 @@ export function registerWorktreeForgetHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'worktrees:forceDeletePreservedBranch',
+    'main-and-space',
     async (
       _event,
       args: {

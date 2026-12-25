@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 import type React from 'react'
-import { Tooltip, TooltipContent, TooltipTrigger } from '../../ui/tooltip'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../ui/tooltip'
 import { cn } from '@/lib/class-names'
 
 type SegmentedOption<T extends string | number> = {
@@ -9,6 +9,7 @@ type SegmentedOption<T extends string | number> = {
   disabled?: boolean
   ariaLabel?: string
   tooltip?: React.ReactNode
+  disabledTooltip?: string
 }
 
 type SettingsSegmentedControlProps<T extends string | number> = {
@@ -95,8 +96,13 @@ export function SettingsSegmentedControl<T extends string | number>({
     >
       {options.map((opt, index) => {
         const active = opt.value === value
+        const effectiveTooltip =
+          opt.disabled && opt.disabledTooltip ? opt.disabledTooltip : opt.tooltip
+        const nativeTitle =
+          opt.disabled && typeof effectiveTooltip === 'string' ? effectiveTooltip : undefined
         // Keep unavailable options with explanatory tooltips reachable by Tab while enabled radios rove on arrows.
-        const tabIndex = index === tabStopIndex || (opt.disabled && opt.tooltip != null) ? 0 : -1
+        const tabIndex =
+          index === tabStopIndex || (opt.disabled && effectiveTooltip != null) ? 0 : -1
         const button = (
           <button
             key={String(opt.value)}
@@ -107,6 +113,7 @@ export function SettingsSegmentedControl<T extends string | number>({
             role="radio"
             aria-checked={active}
             aria-label={opt.ariaLabel}
+            title={nativeTitle}
             tabIndex={tabIndex}
             // Keep unavailable options focusable for explanatory tooltips; the click guard enforces aria-disabled.
             aria-disabled={opt.disabled}
@@ -137,7 +144,7 @@ export function SettingsSegmentedControl<T extends string | number>({
                 : size === 'sm'
                   ? 'px-2.5 py-0.5 text-xs'
                   : 'px-3 py-1 text-sm',
-              equalWidth && 'flex-1',
+              equalWidth && (opt.disabled && effectiveTooltip != null ? 'w-full' : 'flex-1'),
               active
                 ? 'bg-accent font-medium text-accent-foreground'
                 : opt.disabled
@@ -148,8 +155,31 @@ export function SettingsSegmentedControl<T extends string | number>({
             {opt.label}
           </button>
         )
-        if (opt.tooltip == null) {
+        if (effectiveTooltip == null) {
           return button
+        }
+        if (opt.disabled) {
+          return (
+            <TooltipProvider key={String(opt.value)} delayDuration={150}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span
+                    className={cn('inline-flex cursor-not-allowed', equalWidth && 'flex-1')}
+                    title={nativeTitle}
+                  >
+                    {button}
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent
+                  side="top"
+                  sideOffset={4}
+                  style={overlayTooltip ? { zIndex: 110 } : undefined}
+                >
+                  {effectiveTooltip}
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          )
         }
         return (
           <Tooltip key={String(opt.value)}>
@@ -159,7 +189,7 @@ export function SettingsSegmentedControl<T extends string | number>({
               sideOffset={4}
               style={overlayTooltip ? { zIndex: 110 } : undefined}
             >
-              {opt.tooltip}
+              {effectiveTooltip}
             </TooltipContent>
           </Tooltip>
         )

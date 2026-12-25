@@ -1,5 +1,6 @@
 // Compact tool category classification, bilingual search synonyms, and concise IR schema builder (R3-4).
 import type { ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
+import { defaultDirectToolRegistry } from './pelago-direct-tool-registry'
 
 export type CompactToolCategory =
   | 'core'
@@ -21,7 +22,8 @@ const COMPACT_CORE_TOOL_NAMES = new Set([
   'edit_file',
   'run_shell',
   'web_search',
-  'delegation_report'
+  'delegation_report',
+  'teammate_reply'
 ])
 
 const COMPACT_CORE_DESCRIPTIONS: Readonly<Record<string, string>> = {
@@ -33,10 +35,15 @@ const COMPACT_CORE_DESCRIPTIONS: Readonly<Record<string, string>> = {
   edit_file: 'Replace exact text in an existing file.',
   run_shell: 'Run a shell command inside the workspace directory.',
   web_search: 'Search public web sources and return cited snippets.',
-  delegation_report: 'Submit your task progress or final deliverable summary to your manager.'
+  delegation_report: 'Submit your task progress or final deliverable summary to your manager.',
+  teammate_reply: 'Reply directly in-process to an incoming teammate orchestration message by message_id.'
 }
 
 export function classifyCompactToolCategory(toolName: string): CompactToolCategory {
+  const registered = defaultDirectToolRegistry.get(toolName)
+  if (registered) {
+    return registered.compactCategory
+  }
   if (COMPACT_CORE_TOOL_NAMES.has(toolName)) {
     return 'core'
   }
@@ -81,7 +88,7 @@ export const COMPACT_CATEGORY_SYNONYMS: Readonly<Record<CompactToolCategory, str
   pipelines: 'pipeline sop workflow 流水线 产线 蓝图',
   a2a: 'a2a peer partner external team cross-team delegate 跨团队 外部团队 外部伙伴 伙伴团队 协作团队 外部协作',
   dev_code: 'workspace repo git branch code diff artifact 代码 仓库 分支 工作区 改动 证据',
-  collaboration: 'delegation memory card im send 委派 汇报 记忆 简报 卡片 飞书 电报',
+  collaboration: 'delegation memory card im send reply teammate 委派 汇报 回复 同事 记忆 简报 卡片 飞书 电报',
   mcp: 'mcp plugin integration external tool 外部工具 插件 集成'
 }
 

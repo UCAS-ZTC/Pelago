@@ -18,6 +18,7 @@ import { refuseBotGroupRoomCard } from '../../../bots/bot-group-session-access'
 import { getStructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { defineMethod, InvalidArgumentError } from '../core'
+import { assertBotCliSelfTarget, assertNonBrowserNonPluginCaller } from './bots-caller-gates'
 import { orcaSignInServer } from '../../../bots/orca-sign-in-server'
 import {
   connectorOfferThreadNote,
@@ -134,7 +135,9 @@ export const BOT_CONNECTOR_OFFER_METHOD = defineMethod({
   name: 'bots.connector.offer',
   permission: 'workspace',
   params: BotConnectorOffer,
-  handler: async ({ callerSessionId, source, workspace }, { runtime, pairedDeviceId }) => {
+  handler: async ({ callerSessionId, source, workspace }, context) => {
+    assertNonBrowserNonPluginCaller(context, "Run this from a bot's chat.")
+    const { runtime, pairedDeviceId } = context
     runtime.bots.assertEnabled()
     const storeSettings = (() => {
       try {
@@ -156,6 +159,7 @@ export const BOT_CONNECTOR_OFFER_METHOD = defineMethod({
       )
     }
     const bot = offeringBot(runtime, callerSessionId, pairedDeviceId)
+    assertBotCliSelfTarget(bot.id, context, 'A bot can only offer connectors from its own chat.')
     const signIn = signInOfferReply(
       bot,
       source,

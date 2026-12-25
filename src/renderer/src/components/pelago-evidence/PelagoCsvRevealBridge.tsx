@@ -124,18 +124,58 @@ export function PelagoCsvRevealBridge({
     if (settled) {
       return
     }
-    const observer = new MutationObserver(() => {
-      if (!settled && jumpToReveal(activeReveal)) {
+    let rafId: number | null = null
+    let disposed = false
+    const cancelRaf = (): void => {
+      if (rafId !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(rafId)
+        rafId = null
+      }
+    }
+    let observedTarget: HTMLElement =
+      root.querySelector<HTMLElement>('[data-testid="csv-scroll"]') ?? root
+    const runAttempt = (): void => {
+      if (disposed || settled) {
+        return
+      }
+      if (jumpToReveal(activeReveal)) {
         settled = true
         observer.disconnect()
+        cancelRaf()
+        return
       }
-    })
-    observer.observe(root, { childList: true, subtree: true })
+      if (observedTarget === root) {
+        const scrollEl = root.querySelector<HTMLElement>('[data-testid="csv-scroll"]')
+        if (scrollEl) {
+          observer.disconnect()
+          observedTarget = scrollEl
+          observer.observe(scrollEl, { childList: true, subtree: true })
+        }
+      }
+    }
+    const scheduleAttempt = (): void => {
+      if (disposed || settled || rafId !== null) {
+        return
+      }
+      if (typeof requestAnimationFrame === 'function') {
+        rafId = requestAnimationFrame(() => {
+          rafId = null
+          runAttempt()
+        })
+      } else {
+        runAttempt()
+      }
+    }
+    const observer = new MutationObserver(scheduleAttempt)
+    observer.observe(observedTarget, { childList: true, subtree: true })
     const fallbackTimer = window.setTimeout(() => {
-      jumpToReveal(activeReveal)
+      runAttempt()
       observer.disconnect()
+      cancelRaf()
     }, 3_000)
     return () => {
+      disposed = true
+      cancelRaf()
       observer.disconnect()
       window.clearTimeout(fallbackTimer)
     }

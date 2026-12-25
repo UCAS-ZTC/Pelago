@@ -1,6 +1,6 @@
 // Main IM Channels panel hosted inside Automations -> Integrations -> IM Channels.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AlertTriangle, WifiOff } from 'lucide-react'
+import { AlertTriangle, Info, WifiOff } from 'lucide-react'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import { useTranslate } from '@/i18n/use-translate'
 import { useHostBots } from '@/lib/bot-catalog'
@@ -38,6 +38,50 @@ import { useImBridgePanelDiagnostics } from './use-im-bridge-panel-diagnostics'
 
 type PairingCodeMap = Record<ImBridgeChannelId, ImBridgeActivePairingInfo | null>
 type BusyChannelMap = Record<ImBridgeChannelId, boolean>
+
+type ImChannelCardDescriptor = {
+  id: ImBridgeChannelId
+  render: (args: {
+    key: string
+    snapshot: ImBridgeSnapshot
+    bots: ReturnType<typeof useHostBots>
+    activePairing: ImBridgeActivePairingInfo | null
+    busy: boolean
+    offline: boolean
+    digestMode: ReturnType<typeof useImBridgeDigestMode>['digestMode']
+    onDigestModeChange: ReturnType<typeof useImBridgeDigestMode>['handleDigestModeChange']
+    onUpdateFeishu: (patch: UpdateFeishuImInput) => Promise<boolean>
+    onUpdateTelegram: (patch: UpdateTelegramImInput) => Promise<boolean>
+    onStartPairing: () => void
+    onRevokePairing: () => void
+    onTestSend: () => void
+    onSendBriefingNow: () => void
+    onReconnect: () => void
+    diagnosticReport: ReturnType<typeof useImBridgePanelDiagnostics>['diagnosticReports'][ImBridgeChannelId]
+    diagnosing: boolean
+    onDiagnose: () => void
+  }) => React.JSX.Element
+}
+
+const IM_CHANNEL_DESCRIPTORS: readonly ImChannelCardDescriptor[] = [
+  {
+    id: 'feishu',
+    render: ({ key, onUpdateFeishu, onUpdateTelegram: _unused, ...rest }) => (
+      <PelagoImFeishuCard key={key} {...rest} onUpdate={onUpdateFeishu} />
+    )
+  },
+  {
+    id: 'telegram',
+    render: ({ key, onUpdateTelegram, onUpdateFeishu: _unused, ...rest }) => (
+      <PelagoImTelegramCard key={key} {...rest} onUpdate={onUpdateTelegram} />
+    )
+  }
+]
+
+function isLocalDesktopOnlyError(err: unknown): boolean {
+  const text = err instanceof Error ? err.message : typeof err === 'string' ? err : ''
+  return /local_desktop_only/i.test(text)
+}
 
 function reconcilePairingCodes(prev: PairingCodeMap, next: ImBridgeSnapshot): PairingCodeMap {
   const keep = (ch: ImBridgeChannelId): ImBridgeActivePairingInfo | null => {
@@ -77,6 +121,7 @@ function PelagoImBridgePanelContent({
   const [loading, setLoading] = useState(!offline)
   const [busyChannels, setBusyChannels] = useState<BusyChannelMap>({ feishu: false, telegram: false })
   const [error, setError] = useState<string | null>(null)
+  const [localDesktopOnly, setLocalDesktopOnly] = useState(false)
   const [pairingCodes, setPairingCodes] = useState<PairingCodeMap>({ feishu: null, telegram: null })
   const [savingVoice, setSavingVoice] = useState(false)
   const { digestMode, savingDigestMode, refreshDigestMode, handleDigestModeChange } =
@@ -120,13 +165,20 @@ function PelagoImBridgePanelContent({
             applySnapshot(next)
             if (!silent) {
               setError(null)
+              setLocalDesktopOnly(false)
             }
           } catch (err: unknown) {
             if (!mountedRef.current || seq !== loadSeqRef.current) {
               return
             }
             if (!silent) {
-              setError(formatPelagoUiError(err, t))
+              if (isLocalDesktopOnlyError(err)) {
+                setLocalDesktopOnly(true)
+                setError(null)
+              } else {
+                setLocalDesktopOnly(false)
+                setError(formatPelagoUiError(err, t))
+              }
             }
           }
         },
@@ -308,7 +360,21 @@ function PelagoImBridgePanelContent({
         </div>
       ) : null}
 
-      {error ? (
+      {localDesktopOnly ? (
+        <div
+          role="status"
+          data-pelago-local-desktop-only-banner=""
+          className="flex items-start gap-2 rounded-lg border border-border bg-muted/35 px-3 py-2.5 text-xs text-muted-foreground"
+        >
+          <Info className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+          <span className="min-w-0 max-w-[68ch] leading-relaxed break-words">
+            {t(
+              'pelago.remote.localDesktopOnlyNotice',
+              'This setting on a desktop host can only be managed directly on that desktop machine.'
+            )}
+          </span>
+        </div>
+      ) : error ? (
         <div className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-card px-3 py-2 text-xs text-destructive">
           <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
           <span className="min-w-0 break-words">{error}</span>
@@ -326,44 +392,28 @@ function PelagoImBridgePanelContent({
             />
           ) : null}
           <div className="grid grid-cols-1 gap-4 @[58rem]:grid-cols-2">
-            <PelagoImFeishuCard
-              key={`feishu-${hostId}`}
-              snapshot={snapshot}
-              bots={bots}
-              activePairing={pairingCodes.feishu}
-              busy={busyChannels.feishu || savingDigestMode}
-              offline={offline}
-              digestMode={digestMode}
-              onDigestModeChange={handleDigestModeChange}
-              onUpdate={handleUpdateFeishu}
-              onStartPairing={() => handleStartPairing('feishu')}
-              onRevokePairing={() => handleRevokePairing('feishu')}
-              onTestSend={() => handleTestSend('feishu')}
-              onSendBriefingNow={() => handleSendBriefingNow('feishu')}
-              onReconnect={() => handleReconnect('feishu')}
-              diagnosticReport={diagnosticReports.feishu}
-              diagnosing={diagnosingChannels.feishu}
-              onDiagnose={() => handleDiagnose('feishu')}
-            />
-            <PelagoImTelegramCard
-              key={`telegram-${hostId}`}
-              snapshot={snapshot}
-              bots={bots}
-              activePairing={pairingCodes.telegram}
-              busy={busyChannels.telegram || savingDigestMode}
-              offline={offline}
-              digestMode={digestMode}
-              onDigestModeChange={handleDigestModeChange}
-              onUpdate={handleUpdateTelegram}
-              onStartPairing={() => handleStartPairing('telegram')}
-              onRevokePairing={() => handleRevokePairing('telegram')}
-              onTestSend={() => handleTestSend('telegram')}
-              onSendBriefingNow={() => handleSendBriefingNow('telegram')}
-              onReconnect={() => handleReconnect('telegram')}
-              diagnosticReport={diagnosticReports.telegram}
-              diagnosing={diagnosingChannels.telegram}
-              onDiagnose={() => handleDiagnose('telegram')}
-            />
+            {IM_CHANNEL_DESCRIPTORS.map((descriptor) =>
+              descriptor.render({
+                key: `${descriptor.id}-${hostId}`,
+                snapshot,
+                bots,
+                activePairing: pairingCodes[descriptor.id],
+                busy: busyChannels[descriptor.id] || savingDigestMode,
+                offline,
+                digestMode,
+                onDigestModeChange: handleDigestModeChange,
+                onUpdateFeishu: handleUpdateFeishu,
+                onUpdateTelegram: handleUpdateTelegram,
+                onStartPairing: () => handleStartPairing(descriptor.id),
+                onRevokePairing: () => handleRevokePairing(descriptor.id),
+                onTestSend: () => handleTestSend(descriptor.id),
+                onSendBriefingNow: () => handleSendBriefingNow(descriptor.id),
+                onReconnect: () => handleReconnect(descriptor.id),
+                diagnosticReport: diagnosticReports[descriptor.id],
+                diagnosing: diagnosingChannels[descriptor.id],
+                onDiagnose: () => handleDiagnose(descriptor.id)
+              })
+            )}
           </div>
         </>
       ) : null}

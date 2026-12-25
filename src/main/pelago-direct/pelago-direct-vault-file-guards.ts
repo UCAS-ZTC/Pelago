@@ -1,6 +1,5 @@
 // Shared file-type, executable/audio-video magic, and anti-exfiltration secret guards for Vault Proxy file I/O (R2-1).
 import { basename, extname } from 'node:path'
-import { inflateRawSync, inflateSync } from 'node:zlib'
 import {
   hasExcessiveNullBytes,
   IM_BLOCKED_BASENAME_RE,
@@ -9,10 +8,13 @@ import {
   sanitizeSafeFileName
 } from '../im-bridge/im-bridge-attachments'
 import {
+  scanBinaryForProtectedSecrets,
+  type BinarySecretScanResult
+} from '../security/binary-secret-scanner'
+import {
   hasSensitiveExternalRelativePath,
   isSensitiveExternalPathSegment
 } from './pelago-direct-readonly-allowlist'
-import { expandSecretScrubVariants } from './pelago-direct-vault-scrubber'
 
 export const VAULT_EXTRA_BLOCKED_EXTS = new Set([
   '.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.py', '.php', '.rb',
@@ -51,8 +53,8 @@ export const VAULT_SAFE_UPLOAD_MIME_ALLOWLIST = new Set<string>([
   'application/json'
 ])
 
-const MAX_INFLATE_TOTAL_BYTES = 4 * 1024 * 1024
-const MAX_INFLATE_ENTRIES = 48
+const VAULT_BINARY_MAX_ZIP_ENTRIES = 128
+const VAULT_BINARY_MAX_TOTAL_BYTES = 16 * 1024 * 1024
 
 function isBlockedSingleSegment(seg: string): boolean {
   const lower = seg.trim().toLowerCase()
@@ -133,117 +135,41 @@ export function detectSafeAudioVideoMagicExt(bytes: Uint8Array): string | null {
   return null
 }
 
-function encodeUtf16Be(text: string): Buffer {
-  const le = Buffer.from(text, 'utf16le')
-  const be = Buffer.allocUnsafe(le.byteLength)
-  for (let i = 0; i + 1 < le.byteLength; i += 2) {
-    be[i] = le[i + 1]!
-    be[i + 1] = le[i]!
-  }
-  return be
+/** Fail-closed binary scanner returning rich diagnostic category/reason for downloaded Vault Proxy files. */
+export function scanDownloadedVaultBinary(input: {
+  bytes: Uint8Array
+  fileName: string
+  secrets: readonly string[]
+  basicLogin?: string | null
+}): BinarySecretScanResult {
+  return scanBinaryForProtectedSecrets({
+    bytes: input.bytes,
+    fileName: input.fileName,
+    secrets: input.secrets,
+    basicLogin: input.basicLogin,
+    strictImageIntegrity: true,
+    maxZipEntries: VAULT_BINARY_MAX_ZIP_ENTRIES,
+    maxTotalBytes: VAULT_BINARY_MAX_TOTAL_BYTES
+  })
 }
 
-function bufferContainsAnyNeedle(buf: Buffer, needles: readonly Buffer[]): boolean {
-  for (const needle of needles) {
-    if (buf.includes(needle)) {
-      return true
-    }
-  }
-  return false
-}
-
-function collectBoundedInflatedStreams(buf: Buffer): Buffer[] {
-  const inflated: Buffer[] = []
-  let totalOut = 0
-  let entries = 0
-  // ZIP / OOXML local file entries (method 8 = DEFLATE).
-  if (buf.byteLength >= 30 && buf[0] === 0x50 && buf[1] === 0x4b && buf[2] === 0x03 && buf[3] === 0x04) {
-    let offset = 0
-    while (offset + 30 <= buf.byteLength && entries < MAX_INFLATE_ENTRIES && totalOut < MAX_INFLATE_TOTAL_BYTES) {
-      if (buf.readUInt32LE(offset) !== 0x04034b50) {
-        break
-      }
-      const method = buf.readUInt16LE(offset + 8)
-      const compSize = buf.readUInt32LE(offset + 18)
-      const nameLen = buf.readUInt16LE(offset + 26)
-      const extraLen = buf.readUInt16LE(offset + 28)
-      const dataStart = offset + 30 + nameLen + extraLen
-      if (dataStart > buf.byteLength) {
-        break
-      }
-      const nextSig = compSize > 0 ? dataStart + compSize : buf.indexOf(Buffer.from([0x50, 0x4b]), dataStart)
-      const dataEnd = nextSig > dataStart && nextSig <= buf.byteLength ? nextSig : buf.byteLength
-      if (method === 8 && dataEnd > dataStart) {
-        try {
-          const remaining = MAX_INFLATE_TOTAL_BYTES - totalOut
-          const out = inflateRawSync(buf.subarray(dataStart, dataEnd), { maxOutputLength: remaining })
-          totalOut += out.byteLength
-          inflated.push(out)
-        } catch {
-          // Ignore malformed/partial deflate stream; raw buffer is still scanned.
-        }
-      }
-      entries += 1
-      offset = compSize > 0 ? dataEnd : nextSig > offset ? nextSig : buf.byteLength
-    }
-    return inflated
-  }
-  // PDF FlateDecode streams (`stream\n...endstream`).
-  if (buf.byteLength >= 5 && buf[0] === 0x25 && buf[1] === 0x50 && buf[2] === 0x44 && buf[3] === 0x46 && buf[4] === 0x2d) {
-    const startMarker = Buffer.from('stream')
-    const endMarker = Buffer.from('endstream')
-    let pos = 0
-    while (pos < buf.byteLength && entries < MAX_INFLATE_ENTRIES && totalOut < MAX_INFLATE_TOTAL_BYTES) {
-      const sIdx = buf.indexOf(startMarker, pos)
-      if (sIdx === -1) { break }
-      let dataStart = sIdx + 6
-      if (buf[dataStart] === 0x0d && buf[dataStart + 1] === 0x0a) { dataStart += 2 }
-      else if (buf[dataStart] === 0x0a) { dataStart += 1 }
-      else { pos = dataStart; continue }
-      const eIdx = buf.indexOf(endMarker, dataStart)
-      if (eIdx === -1) { break }
-      let dataEnd = eIdx
-      while (dataEnd > dataStart && (buf[dataEnd - 1] === 0x0a || buf[dataEnd - 1] === 0x0d)) { dataEnd -= 1 }
-      if (dataEnd > dataStart) {
-        try {
-          const out = inflateSync(buf.subarray(dataStart, dataEnd), { maxOutputLength: MAX_INFLATE_TOTAL_BYTES - totalOut })
-          totalOut += out.byteLength
-          inflated.push(out)
-        } catch {
-          // Non-zlib PDF stream; skip cleanly.
-        }
-      }
-      entries += 1
-      pos = eIdx + 9
-    }
-  }
-  return inflated
-}
-
-/** Scans raw bytes (UTF-8 + UTF-16LE/BE) and bounded decompressed ZIP/OOXML/PDF streams for secret exfiltration. */
+/** Fail-closed boolean wrapper scanning raw bytes and ZIP/OOXML/PDF/opaque archives for protected secrets. */
 export function binaryContainsProtectedSecret(
   bytes: Uint8Array,
   secrets: readonly string[],
-  basicLogin?: string | null
+  basicLogin?: string | null,
+  fileName = 'vault-payload.bin'
 ): boolean {
-  const expanded = expandSecretScrubVariants(secrets, basicLogin).filter((n) => n.length >= 6)
-  if (expanded.length === 0) {
-    return false
-  }
-  const needles: Buffer[] = []
-  for (const needle of expanded) {
-    needles.push(Buffer.from(needle, 'utf8'), Buffer.from(needle, 'utf16le'), encodeUtf16Be(needle))
-  }
-  const buf = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-  if (bufferContainsAnyNeedle(buf, needles)) {
-    return true
-  }
-  for (const chunk of collectBoundedInflatedStreams(buf)) {
-    if (bufferContainsAnyNeedle(chunk, needles)) {
-      return true
-    }
-  }
-  return false
+  const result = scanBinaryForProtectedSecrets({
+    bytes,
+    fileName,
+    secrets,
+    basicLogin,
+    strictImageIntegrity: false,
+    maxZipEntries: VAULT_BINARY_MAX_ZIP_ENTRIES,
+    maxTotalBytes: VAULT_BINARY_MAX_TOTAL_BYTES
+  })
+  return !result.safe
 }
 
 /** Decodes UTF-8 or UTF-16LE/BE text files (with or without BOM) for outbound secret pattern scanning. */

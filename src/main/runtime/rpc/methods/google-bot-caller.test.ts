@@ -64,8 +64,11 @@ function call(
   google: boolean | { google: boolean; googleAccounts?: string[] }
 ) {
   const method = GOOGLE_METHODS.find((entry) => entry.name === name)!
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the handlers read only these runtime fields.
-  const ctx = { runtime: runtime(typeof google === 'boolean' ? { google } : google) } as never
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the handlers read only these runtime & caller fields.
+  const ctx = {
+    caller: { kind: 'desktop' },
+    runtime: runtime(typeof google === 'boolean' ? { google } : google)
+  } as never
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: each call passes that method's own params.
   return (method.handler as (params: unknown, ctx: unknown) => Promise<unknown>)(params, ctx)
 }
@@ -129,7 +132,7 @@ describe('google methods from a bot run', () => {
 describe('google.bot.set from the owner', () => {
   it('saves chosen accounts, and clears them for --on (every account) and --off', async () => {
     const method = GOOGLE_METHODS.find((entry) => entry.name === 'google.bot.set')!
-    const ctx = { runtime: runtime({ google: false }) }
+    const ctx = { caller: { kind: 'desktop' as const }, runtime: runtime({ google: false }) }
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the handler reads only these runtime fields.
     const handler = method.handler as (params: unknown, ctx: unknown) => Promise<{ bot: unknown }>
     const set = (params: Record<string, unknown>) => handler({ botId: 'scout', ...params }, ctx)
@@ -148,7 +151,10 @@ describe('google.bot.set from the owner', () => {
 
   it('keeps a listed bot to its list on a plain on, and widens only for allAccounts', async () => {
     const method = GOOGLE_METHODS.find((entry) => entry.name === 'google.bot.set')!
-    const ctx = { runtime: runtime({ google: true, googleAccounts: ['me@gmail.com'] }) }
+    const ctx = {
+      caller: { kind: 'desktop' as const },
+      runtime: runtime({ google: true, googleAccounts: ['me@gmail.com'] })
+    }
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the handler reads only these runtime fields.
     const handler = method.handler as (params: unknown, ctx: unknown) => Promise<{ bot: unknown }>
     const set = (params: Record<string, unknown>) =>
@@ -170,7 +176,10 @@ describe('a stale save', () => {
   it('is refused when the bot changed since the caller read it, and saves nothing', async () => {
     const method = GOOGLE_METHODS.find((entry) => entry.name === 'google.bot.set')!
     // Another window took me@work.com off after this one opened the picker on both.
-    const ctx = { runtime: runtime({ google: true, googleAccounts: ['me@gmail.com'] }) }
+    const ctx = {
+      caller: { kind: 'desktop' as const },
+      runtime: runtime({ google: true, googleAccounts: ['me@gmail.com'] })
+    }
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the handler reads only these runtime fields.
     const handler = method.handler as (params: unknown, ctx: unknown) => Promise<{ bot: unknown }>
     const set = (params: Record<string, unknown>) =>

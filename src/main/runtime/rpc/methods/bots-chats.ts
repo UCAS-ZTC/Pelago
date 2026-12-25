@@ -30,6 +30,7 @@ import {
 } from '../../orchestration/mailbox/routing/structured-session-mail-address'
 import { refuseUndeliverableSessionRecipientWith } from './orchestration/messaging/session-recipient'
 import { namedOrCallerBot } from './bots-caller-bot'
+import { assertNonBrowserNonPluginCaller } from './bots-caller-gates'
 import { defineMethod, InvalidArgumentError } from '../core'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import {
@@ -66,8 +67,9 @@ const BOT_CHATS_SEEN_METHOD = defineMethod({
   name: 'bots.chats.seen',
   permission: 'workspace',
   params: BotChatsSeen,
-  handler: (params, { runtime }) => {
-    params.sessionIds.forEach((sessionId) => runtime.markBotThreadSeen(sessionId))
+  handler: (params, context) => {
+    assertNonBrowserNonPluginCaller(context, 'Only the owner can mark bot chats as seen.')
+    params.sessionIds.forEach((sessionId) => context.runtime.markBotThreadSeen(sessionId))
     return { ok: true as const }
   }
 })
@@ -92,6 +94,7 @@ const BOT_CHATS_OPEN_METHOD = defineMethod({
   permission: 'workspace',
   params: BotChatOpen,
   handler: async (params, context) => {
+    assertNonBrowserNonPluginCaller(context, 'Only the owner or a bot session can open a bot chat.')
     const { runtime } = context
     const { bot, caller } = params.bot
       ? { bot: botNamed(runtime, params.bot), caller: undefined }

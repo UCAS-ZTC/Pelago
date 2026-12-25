@@ -1,11 +1,12 @@
 import type { LegacyBotGroup } from '../../shared/bots/bot-group-schema'
 import Database from '../sqlite/sync-database'
-import { botGroupRoom } from '../../shared/bots/bot-group'
-import type {
-  BotGroup,
-  BotGroupLatest,
-  BotGroupMember,
-  BotGroupMessage
+import {
+  botGroupRoom,
+  type BotGroup,
+  type BotGroupLatest,
+  type BotGroupMember,
+  type BotGroupMessage,
+  type BotGroupTurn
 } from '../../shared/bots/bot-group'
 import type { OrchestrationDb } from '../runtime/orchestration/db/orchestration-db'
 import {
@@ -26,6 +27,7 @@ import {
 import {
   appendBotGroupMessage,
   bindBotGroupWorker,
+  ensureBotGroupMessageIndexes,
   findBotGroupMailLine,
   getBotGroupMessage,
   getBotGroupOperationMessage,
@@ -37,6 +39,8 @@ import {
   listBotGroupRootMessages,
   listPendingBotGroupTurns,
   markBotGroupOperationsDelivered,
+  patchBotGroupMessageTurn,
+  pruneBotGroupMessages,
   retargetBotGroupMessage,
   updateBotGroupMessage
 } from '../runtime/orchestration/db/bot-groups/bot-group-messages-db'
@@ -49,38 +53,18 @@ import {
 export type { BotGroupLatestOrder, PendingGroupTurn }
 
 type BotGroupStoreBackendKeys =
-  | 'ensureBotGroupTables'
-  | 'listBotGroups'
-  | 'listBotGroupListing'
-  | 'setBotGroupSidebarOrder'
-  | 'setBotGroupLatest'
-  | 'storedBotGroupReplyOrder'
-  | 'listBotGroupReplyIntents'
-  | 'deleteBotGroupReplyIntent'
-  | 'listLegacyBotGroups'
-  | 'getBotGroup'
-  | 'putBotGroup'
-  | 'deleteBotGroup'
-  | 'listBotGroupMessages'
-  | 'listBotGroupRoomMessages'
-  | 'listBotGroupRootMessages'
-  | 'getBotGroupMessage'
-  | 'getBotGroupRemoteAskMessage'
-  | 'getBotGroupOperationMessage'
-  | 'appendBotGroupMessage'
-  | 'retargetBotGroupMessage'
-  | 'bindBotGroupWorker'
-  | 'getBotGroupWorkerOperation'
-  | 'listPendingBotGroupTurns'
-  | 'getBotGroupPendingContext'
-  | 'markBotGroupOperationsDelivered'
-  | 'runBotGroupTransaction'
-  | 'updateBotGroupMessage'
+  | 'ensureBotGroupTables' | 'listBotGroups' | 'listBotGroupListing'
+  | 'setBotGroupSidebarOrder' | 'setBotGroupLatest'
+  | 'storedBotGroupReplyOrder' | 'listBotGroupReplyIntents' | 'deleteBotGroupReplyIntent'
+  | 'listLegacyBotGroups' | 'getBotGroup' | 'putBotGroup' | 'deleteBotGroup'
+  | 'listBotGroupMessages' | 'listBotGroupRoomMessages' | 'listBotGroupRootMessages'
+  | 'getBotGroupMessage' | 'getBotGroupRemoteAskMessage' | 'getBotGroupOperationMessage'
+  | 'appendBotGroupMessage' | 'retargetBotGroupMessage' | 'bindBotGroupWorker'
+  | 'getBotGroupWorkerOperation' | 'listPendingBotGroupTurns' | 'getBotGroupPendingContext'
+  | 'markBotGroupOperationsDelivered' | 'runBotGroupTransaction' | 'updateBotGroupMessage'
   | 'findBotGroupMailLine'
 
-type BotGroupStoreBackend = {
-  [K in BotGroupStoreBackendKeys]: OmitThisParameter<BotGroupStoreDbMethods[K]>
-}
+type BotGroupStoreBackend = { [K in BotGroupStoreBackendKeys]: OmitThisParameter<BotGroupStoreDbMethods[K]> }
 
 function isBotGroupStoreBackend(
   source: OrchestrationDb | Database | BotGroupStoreBackend
@@ -94,10 +78,8 @@ function createRawDatabaseBackend(db: Database): BotGroupStoreBackend {
     ensureBotGroupTables: () => ensureBotGroupTables.call(conn),
     listBotGroups: () => listBotGroups.call(conn),
     listBotGroupListing: () => listBotGroupListing.call(conn),
-    setBotGroupSidebarOrder: (groupId, sidebarOrder) =>
-      setBotGroupSidebarOrder.call(conn, groupId, sidebarOrder),
-    setBotGroupLatest: (groupId, latest, order) =>
-      setBotGroupLatest.call(conn, groupId, latest, order),
+    setBotGroupSidebarOrder: (id, order) => setBotGroupSidebarOrder.call(conn, id, order),
+    setBotGroupLatest: (id, latest, order) => setBotGroupLatest.call(conn, id, latest, order),
     storedBotGroupReplyOrder: () => storedBotGroupReplyOrder.call(conn),
     listBotGroupReplyIntents: (order) => listBotGroupReplyIntents.call(conn, order),
     deleteBotGroupReplyIntent: (order) => deleteBotGroupReplyIntent.call(conn, order),
@@ -105,211 +87,177 @@ function createRawDatabaseBackend(db: Database): BotGroupStoreBackend {
     getBotGroup: (id) => getBotGroup.call(conn, id),
     putBotGroup: (group) => putBotGroup.call(conn, group),
     deleteBotGroup: (groupId) => deleteBotGroup.call(conn, groupId),
-    listBotGroupMessages: (groupId, limit, beforeSequence) =>
-      listBotGroupMessages.call(conn, groupId, limit, beforeSequence),
-    listBotGroupRoomMessages: (groupId, threadId, limit, beforeSequence) =>
-      listBotGroupRoomMessages.call(conn, groupId, threadId, limit, beforeSequence),
-    listBotGroupRootMessages: (groupId, threadId, rootRequestId) =>
-      listBotGroupRootMessages.call(conn, groupId, threadId, rootRequestId),
+    listBotGroupMessages: (g, l, b) => listBotGroupMessages.call(conn, g, l, b),
+    listBotGroupRoomMessages: (g, t, l, b) => listBotGroupRoomMessages.call(conn, g, t, l, b),
+    listBotGroupRootMessages: (g, t, r) => listBotGroupRootMessages.call(conn, g, t, r),
     getBotGroupMessage: (id) => getBotGroupMessage.call(conn, id),
-    getBotGroupRemoteAskMessage: (requestId) => getBotGroupRemoteAskMessage.call(conn, requestId),
-    getBotGroupOperationMessage: (operationId) =>
-      getBotGroupOperationMessage.call(conn, operationId),
-    appendBotGroupMessage: (message, contexts) =>
-      appendBotGroupMessage.call(conn, message, contexts),
-    retargetBotGroupMessage: (messageId, operationId) =>
-      retargetBotGroupMessage.call(conn, messageId, operationId),
-    bindBotGroupWorker: (dispatchId, operationId) =>
-      bindBotGroupWorker.call(conn, dispatchId, operationId),
-    getBotGroupWorkerOperation: (dispatchId) => getBotGroupWorkerOperation.call(conn, dispatchId),
+    getBotGroupRemoteAskMessage: (reqId) => getBotGroupRemoteAskMessage.call(conn, reqId),
+    getBotGroupOperationMessage: (opId) => getBotGroupOperationMessage.call(conn, opId),
+    appendBotGroupMessage: (msg, ctx) => appendBotGroupMessage.call(conn, msg, ctx),
+    retargetBotGroupMessage: (mid, opId) => retargetBotGroupMessage.call(conn, mid, opId),
+    bindBotGroupWorker: (did, opId) => bindBotGroupWorker.call(conn, did, opId),
+    getBotGroupWorkerOperation: (did) => getBotGroupWorkerOperation.call(conn, did),
     listPendingBotGroupTurns: () => listPendingBotGroupTurns.call(conn),
-    getBotGroupPendingContext: (operationId) => getBotGroupPendingContext.call(conn, operationId),
-    markBotGroupOperationsDelivered: (operationIds) =>
-      markBotGroupOperationsDelivered.call(conn, operationIds),
+    getBotGroupPendingContext: (opId) => getBotGroupPendingContext.call(conn, opId),
+    markBotGroupOperationsDelivered: (opIds) => markBotGroupOperationsDelivered.call(conn, opIds),
     runBotGroupTransaction: (work) => runBotGroupTransaction.call(conn, work),
-    updateBotGroupMessage: (message) => updateBotGroupMessage.call(conn, message),
-    findBotGroupMailLine: (sessionId, mailId) => findBotGroupMailLine.call(conn, sessionId, mailId)
+    updateBotGroupMessage: (msg) => updateBotGroupMessage.call(conn, msg),
+    findBotGroupMailLine: (sid, mid) => findBotGroupMailLine.call(conn, sid, mid)
   }
 }
 
-function rawDatabase(source: OrchestrationDb | Database): Database {
-  return source instanceof Database ? source : source.db
+function extractRawDatabase(source: OrchestrationDb | Database | BotGroupStoreBackend): Database | null {
+  if (source instanceof Database) { return source }
+  return 'db' in source && source.db instanceof Database ? source.db : null
 }
+
+type SessionRoomEntry = { groupId: string; threadId: string | undefined; member: BotGroupMember }
 
 export class BotGroupStore {
-  /** False when this open couldn't index older posts' questions, so their mail must wait. */
   readonly remoteAsksIndexed: boolean
   private readonly backend: BotGroupStoreBackend
+  private readonly db: Database | null
   private lastReplyOrder: number | undefined
+  private sessionIndexHydrated = false
+  private readonly groupCache = new Map<string, BotGroup>()
+  private readonly sessionToRoomIndex = new Map<string, SessionRoomEntry>()
+  private readonly groupSessionKeys = new Map<string, Set<string>>()
 
   constructor(source: OrchestrationDb | Database | BotGroupStoreBackend) {
-    this.backend = isBotGroupStoreBackend(source)
-      ? source
-      : createRawDatabaseBackend(rawDatabase(source))
+    this.db = extractRawDatabase(source)
+    this.backend = isBotGroupStoreBackend(source) ? source : createRawDatabaseBackend(this.db!)
     this.remoteAsksIndexed = this.backend.ensureBotGroupTables()
+    if (this.db) { ensureBotGroupMessageIndexes({ db: this.db }) }
   }
 
-  /** Groups saved with a home; one still to migrate is listed once it has one. */
-  list(): BotGroup[] {
-    return this.backend.listBotGroups()
+  private indexGroupSessions(group: BotGroup): void {
+    const prev = this.groupSessionKeys.get(group.id)
+    if (prev) { for (const sid of prev) { this.sessionToRoomIndex.delete(sid) } }
+    const keys = new Set<string>()
+    for (const threadId of [undefined, ...(group.threads ?? []).map((t) => t.id)]) {
+      const room = botGroupRoom(group, threadId)
+      for (const member of room.members) {
+        keys.add(member.sessionId)
+        this.sessionToRoomIndex.set(member.sessionId, { groupId: group.id, threadId, member })
+      }
+    }
+    this.groupSessionKeys.set(group.id, keys)
+    this.groupCache.set(group.id, group)
   }
 
-  /** The groups as the sidebar lists them: each with its saved place and newest post. */
-  listing(): BotGroup[] {
-    return this.backend.listBotGroupListing()
+  private removeGroupFromIndex(groupId: string): void {
+    const prev = this.groupSessionKeys.get(groupId)
+    if (prev) {
+      for (const sid of prev) { this.sessionToRoomIndex.delete(sid) }
+      this.groupSessionKeys.delete(groupId)
+    }
+    this.groupCache.delete(groupId)
   }
 
-  // Kept beside the record, so a membership edit that writes the record back keeps them.
-  setSidebarOrder(groupId: string, sidebarOrder: number): void {
-    this.backend.setBotGroupSidebarOrder(groupId, sidebarOrder)
+  private ensureSessionIndex(): void {
+    if (this.sessionIndexHydrated) { return }
+    this.sessionIndexHydrated = true
+    for (const group of this.backend.listBotGroups()) { this.indexGroupSessions(group) }
   }
 
-  /** A reply's place among replies, taken when its turn ends: strictly increasing, and at least
-   *  the clock, so it also stays ahead of places saved before a restart. */
+  list(): BotGroup[] { return this.backend.listBotGroups() }
+  listing(): BotGroup[] { return this.backend.listBotGroupListing() }
+  setSidebarOrder(groupId: string, sidebarOrder: number): void { this.backend.setBotGroupSidebarOrder(groupId, sidebarOrder) }
   reserveReplyOrder(): number {
     const previous = this.lastReplyOrder ?? this.backend.storedBotGroupReplyOrder()
     this.lastReplyOrder = Math.max(Date.now(), previous + 1)
     return this.lastReplyOrder
   }
-
-  pendingReplyIntents(afterOrder: number) {
-    return this.backend.listBotGroupReplyIntents(afterOrder)
-  }
-
-  deleteReplyIntent(order: number): void {
-    this.backend.deleteBotGroupReplyIntent(order)
-  }
-
-  /**
-   * Keeps the newer of this and the saved post; true when it was kept. Order is the room's
-   * message sequence: a post is at its own, a reply just after the newest post stored when it
-   * ended; replies after the same post go by the order reserved when each ended, never a clock
-   * that can tie. Its text is one short line: the row shows only the start.
-   */
+  pendingReplyIntents(afterOrder: number) { return this.backend.listBotGroupReplyIntents(afterOrder) }
+  deleteReplyIntent(order: number): void { this.backend.deleteBotGroupReplyIntent(order) }
   setLatest(groupId: string, latest: BotGroupLatest, order: BotGroupLatestOrder): boolean {
     return this.backend.setBotGroupLatest(groupId, latest, order)
   }
-
-  /** Groups saved before groups had homes, which startup migrates. */
-  legacy(): LegacyBotGroup[] {
-    return this.backend.listLegacyBotGroups()
-  }
-
+  legacy(): LegacyBotGroup[] { return this.backend.listLegacyBotGroups() }
   get(id: string): BotGroup {
-    return this.backend.getBotGroup(id)
+    const group = this.backend.getBotGroup(id)
+    if (this.sessionIndexHydrated) { this.indexGroupSessions(group) }
+    return group
   }
 
-  /** The group room whose current member owns this native session, as `botGroupRoom` sees it. */
-  memberOf(
-    sessionId: string
-  ): { group: BotGroup; member: BotGroupMember; threadId: string | undefined } | null {
-    for (const group of this.list()) {
-      for (const threadId of [undefined, ...(group.threads ?? []).map((thread) => thread.id)]) {
-        const room = botGroupRoom(group, threadId)
-        const member = room.members.find((member) => member.sessionId === sessionId)
-        if (member) {
-          return { group: room, member, threadId }
-        }
-      }
-    }
-    return null
+  /** O(1) reverse lookup of the group room whose current member owns `sessionId`. */
+  memberOf(sessionId: string): { group: BotGroup; member: BotGroupMember; threadId: string | undefined } | null {
+    this.ensureSessionIndex()
+    const hit = this.sessionToRoomIndex.get(sessionId)
+    if (!hit) { return null }
+    const cached = this.groupCache.get(hit.groupId)
+    if (!cached) { return null }
+    return { group: botGroupRoom(cached, hit.threadId), member: hit.member, threadId: hit.threadId }
   }
 
-  room(groupId: string, threadId: string | undefined): BotGroup {
-    return botGroupRoom(this.get(groupId), threadId)
-  }
-
+  room(groupId: string, threadId: string | undefined): BotGroup { return botGroupRoom(this.get(groupId), threadId) }
   put(group: BotGroup): void {
     this.backend.putBotGroup(group)
+    if (this.sessionIndexHydrated) { this.indexGroupSessions(group) }
   }
-
-  /** The group and everything kept for it: messages, pending sends, operation and worker links. */
   deleteGroup(groupId: string): void {
     this.backend.deleteBotGroup(groupId)
+    this.removeGroupFromIndex(groupId)
   }
-
-  messages(
-    groupId: string,
-    limit = 40,
-    beforeSequence = Number.MAX_SAFE_INTEGER
-  ): BotGroupMessage[] {
+  messages(groupId: string, limit = 40, beforeSequence = Number.MAX_SAFE_INTEGER): BotGroupMessage[] {
     return this.backend.listBotGroupMessages(groupId, limit, beforeSequence)
   }
-
-  /** One room's messages: a thread's, or the original room's when `threadId` is absent. */
-  roomMessages(
-    groupId: string,
-    threadId: string | undefined,
-    limit = 40,
-    beforeSequence = Number.MAX_SAFE_INTEGER
-  ): BotGroupMessage[] {
+  roomMessages(groupId: string, threadId: string | undefined, limit = 40, beforeSequence = Number.MAX_SAFE_INTEGER): BotGroupMessage[] {
     return this.backend.listBotGroupRoomMessages(groupId, threadId, limit, beforeSequence)
   }
-
-  /** All messages belonging to `rootRequestId` in one room/thread, ordered by sequence ascending. */
-  rootMessages(
-    groupId: string,
-    threadId: string | undefined,
-    rootRequestId: string
-  ): BotGroupMessage[] {
+  rootMessages(groupId: string, threadId: string | undefined, rootRequestId: string): BotGroupMessage[] {
     return this.backend.listBotGroupRootMessages(groupId, threadId, rootRequestId)
   }
-
-  message(id: string): BotGroupMessage | null {
-    return this.backend.getBotGroupMessage(id)
-  }
-
-  /** The post that asked this remote question. */
-  remoteAskMessage(requestId: string): BotGroupMessage | null {
-    return this.backend.getBotGroupRemoteAskMessage(requestId)
-  }
-
-  operationMessage(operationId: string): BotGroupMessage | null {
-    return this.backend.getBotGroupOperationMessage(operationId)
-  }
-
-  /** Stores a post with each turn's pending context, owed until native admission. */
+  message(id: string): BotGroupMessage | null { return this.backend.getBotGroupMessage(id) }
+  remoteAskMessage(requestId: string): BotGroupMessage | null { return this.backend.getBotGroupRemoteAskMessage(requestId) }
+  operationMessage(operationId: string): BotGroupMessage | null { return this.backend.getBotGroupOperationMessage(operationId) }
   append(message: Omit<BotGroupMessage, 'sequence'>, contexts = new Map<string, string>()) {
     return this.backend.appendBotGroupMessage(message, contexts)
   }
+  retarget(messageId: string, operationId: string): void { this.backend.retargetBotGroupMessage(messageId, operationId) }
+  bindWorker(dispatchId: string, operationId: string): void { this.backend.bindBotGroupWorker(dispatchId, operationId) }
+  workerOperation(dispatchId: string): string | null { return this.backend.getBotGroupWorkerOperation(dispatchId) }
+  pending(): PendingGroupTurn[] { return this.backend.listPendingBotGroupTurns() }
+  pendingContext(operationId: string): string | null { return this.backend.getBotGroupPendingContext(operationId) }
+  delivered(operationIds: readonly string[]): void { this.backend.markBotGroupOperationsDelivered(operationIds) }
+  transaction(work: () => void): void { this.backend.runBotGroupTransaction(work) }
+  update(message: BotGroupMessage): void { this.backend.updateBotGroupMessage(message) }
 
-  /** A mail line's next attempt: its one turn moves to the new id, linked to the line, and an
-   *  error the dead attempt settled to is dropped. */
-  retarget(messageId: string, operationId: string): void {
-    this.backend.retargetBotGroupMessage(messageId, operationId)
+  /** Atomically re-reads `messageId` in a transaction and patches only the single `operationId` turn. */
+  patchTurn(
+    messageId: string,
+    operationId: string,
+    updater: (turn: BotGroupTurn, message: BotGroupMessage) => BotGroupTurn | null,
+    messagePatch?: (message: BotGroupMessage) => Partial<Omit<BotGroupMessage, 'sequence' | 'turns'>> | null
+  ): BotGroupMessage | null {
+    if (this.db) {
+      return patchBotGroupMessageTurn.call({ db: this.db }, messageId, operationId, updater, messagePatch)
+    }
+    let result: BotGroupMessage | null = null
+    this.backend.runBotGroupTransaction(() => {
+      const current = this.backend.getBotGroupMessage(messageId)
+      if (!current) { return }
+      let changed = false
+      const turns = current.turns.map((turn) => {
+        if (turn.operationId !== operationId) { return turn }
+        const next = updater(turn, current)
+        if (!next) { return turn }
+        changed = true
+        return next
+      })
+      const extra = messagePatch?.(current) ?? null
+      if (!changed && !extra) { result = current; return }
+      const nextMessage: BotGroupMessage = { ...current, ...extra, turns }
+      this.backend.updateBotGroupMessage(nextMessage)
+      result = nextMessage
+    })
+    return result
   }
 
-  bindWorker(dispatchId: string, operationId: string): void {
-    this.backend.bindBotGroupWorker(dispatchId, operationId)
+  pruneRoomMessages(groupId: string, threadId: string | undefined, maxMessages = 5_000): number {
+    return this.db ? pruneBotGroupMessages.call({ db: this.db }, groupId, threadId, maxMessages) : 0
   }
 
-  /** The group operation that started this worker. */
-  workerOperation(dispatchId: string): string | null {
-    return this.backend.getBotGroupWorkerOperation(dispatchId)
-  }
-
-  /** Every turn, in any group, whose native admission is still owed. */
-  pending(): PendingGroupTurn[] {
-    return this.backend.listPendingBotGroupTurns()
-  }
-
-  pendingContext(operationId: string): string | null {
-    return this.backend.getBotGroupPendingContext(operationId)
-  }
-
-  delivered(operationIds: readonly string[]): void {
-    this.backend.markBotGroupOperationsDelivered(operationIds)
-  }
-
-  transaction(work: () => void): void {
-    this.backend.runBotGroupTransaction(work)
-  }
-
-  update(message: BotGroupMessage): void {
-    this.backend.updateBotGroupMessage(message)
-  }
-
-  /** The newest line a member's mail turn took `mailId` on: its id is `mail:<sessionId>:<ids>[#n]`. */
   mailLine(sessionId: string, mailId: string): BotGroupMessage | null {
     return this.backend.findBotGroupMailLine(sessionId, mailId)
   }

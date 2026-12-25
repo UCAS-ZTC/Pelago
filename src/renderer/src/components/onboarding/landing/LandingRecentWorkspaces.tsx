@@ -1,5 +1,6 @@
 // Up to 6 compact clickable recent workspace quick-open cards on Landing (Git worktrees, folders & remote hosts).
 import { useMemo } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { ArrowUpRight, Folder, GitBranch, Server } from 'lucide-react'
 import { toast } from 'sonner'
 import { useTranslate } from '@/i18n/use-translate'
@@ -50,7 +51,55 @@ export function LandingRecentWorkspaces({
   const gitWorkspaceLabel = t('pelago.landing.gitWorkspace', 'Workspace')
   const folderWorkspaceLabel = t('pelago.landing.folderWorkspace', 'Folder')
   const allWorktrees = useAllWorktrees()
-  const lastVisitedById = useAppStore((s) => s.lastVisitedAtByWorktreeId)
+  const visibleRepos = useMemo(
+    () => repos.filter((repo) => !isRepoHidden(repo) && !repo.orcadRetained),
+    [repos]
+  )
+  const liveWorktrees = useMemo(
+    () => allWorktrees.filter((wt) => !wt.isArchived && !isWorktreeRetiredByRemoval(wt)),
+    [allWorktrees]
+  )
+  // Derive a bounded shallow-compared list of top recent worktree visit keys instead of subscribing to the whole lastVisitedAtByWorktreeId map.
+  const recentWorktreeVisitEntries = useAppStore(
+    useShallow((s) => {
+      const visits = s.lastVisitedAtByWorktreeId
+      const ranked: { id: string; recency: number }[] = []
+      const seen = new Set<string>()
+      for (const repo of visibleRepos) {
+        const hostId = getRepoExecutionHostId(repo)
+        const parsedHost = parseExecutionHostId(hostId)
+        const nestedSshId =
+          parsedHost?.kind === 'runtime' ? normalizeHostPart(repo.connectionId) : ''
+        const expectedNestedHost = nestedSshId ? `ssh:${nestedSshId}` : null
+        const matching = liveWorktrees
+          .filter((wt) => {
+            if (wt.repoId !== repo.id || !worktreeMatchesHost(wt, hostId)) {
+              return false
+            }
+            if (parsedHost?.kind === 'runtime') {
+              if (expectedNestedHost) {
+                return wt.hostId === expectedNestedHost
+              }
+              return wt.hostId === undefined || wt.hostId === hostId
+            }
+            return true
+          })
+          .map((wt) => ({
+            id: wt.id,
+            recency: Math.max(visits[wt.id] ?? 0, wt.lastActivityAt ?? 0, wt.createdAt ?? 0)
+          }))
+          .toSorted((a, b) => b.recency - a.recency)
+        for (const item of matching.slice(0, 2)) {
+          if (!seen.has(item.id)) {
+            seen.add(item.id)
+            ranked.push(item)
+          }
+        }
+      }
+      ranked.sort((a, b) => b.recency - a.recency || a.id.localeCompare(b.id))
+      return ranked.slice(0, MAX_RECENT_CARDS).map((entry) => `${entry.id}\0${entry.recency}`)
+    })
+  )
   const folderWorkspaces = useAppStore((s) => selectFolderWorkspaces(s))
   const projectGroups = useAppStore((s) => s.projectGroups ?? EMPTY_PROJECT_GROUPS)
   const hasFolders = folderWorkspaces.length > 0
@@ -67,13 +116,16 @@ export function LandingRecentWorkspaces({
       botHomeKeys.add(`${group.hostId}\0${group.folderWorkspaceId}`)
     }
 
-    const visibleRepos = repos.filter((repo) => !isRepoHidden(repo) && !repo.orcadRetained)
-    const liveWorktrees = allWorktrees.filter(
-      (wt) => !wt.isArchived && !isWorktreeRetiredByRemoval(wt)
-    )
+    const recentRecencyById = new Map<string, number>()
+    for (const entry of recentWorktreeVisitEntries) {
+      const sep = entry.indexOf('\0')
+      if (sep !== -1) {
+        recentRecencyById.set(entry.slice(0, sep), Number(entry.slice(sep + 1)) || 0)
+      }
+    }
     const entries: RecentWorkspaceCardItem[] = []
     const wtRecency = (wt: { id: string; lastActivityAt?: number; createdAt?: number }): number =>
-      Math.max(lastVisitedById[wt.id] ?? 0, wt.lastActivityAt ?? 0, wt.createdAt ?? 0)
+      recentRecencyById.get(wt.id) ?? Math.max(wt.lastActivityAt ?? 0, wt.createdAt ?? 0)
 
     const seenWorktreeKeys = new Set<string>()
     for (const repo of visibleRepos) {
@@ -158,15 +210,15 @@ export function LandingRecentWorkspaces({
       .toSorted((a, b) => b.lastUsedAt - a.lastUsedAt || a.title.localeCompare(b.title))
       .slice(0, MAX_RECENT_CARDS)
   }, [
-    allWorktrees,
     bots,
     folderWorkspaceLabel,
     folderWorkspaces,
     gitWorkspaceLabel,
     groups,
-    lastVisitedById,
+    liveWorktrees,
     projectGroups,
-    repos
+    recentWorktreeVisitEntries,
+    visibleRepos
   ])
 
   if (items.length === 0) {

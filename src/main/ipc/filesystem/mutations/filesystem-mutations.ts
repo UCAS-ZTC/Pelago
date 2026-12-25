@@ -38,13 +38,17 @@ import { abortWhenRendererGone } from '../../renderer-requests/renderer-lifetime
 import { sweepAbandonedRuntimeUploadTempPath } from '../../runtime-transfers/runtime-upload-temp-sweep'
 import { resolveEnvironment } from '../../../../shared/remote-runtime/host-store/runtime-environment-store'
 import { windowsFsPath } from '../../../wsl/filesystem/wsl-unc-drive-fs-path'
+import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 
 export function registerFilesystemMutationHandlers(
   store: Store,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
-  ipc.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+
+  trustedIpc.handle(
     'fs:createFile',
+    'main-only',
     async (
       _event,
       args: { filePath: string; connectionId?: string } & SshMutationExpectation
@@ -63,8 +67,9 @@ export function registerFilesystemMutationHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'fs:createDir',
+    'main-only',
     async (
       _event,
       args: { dirPath: string; connectionId?: string } & SshMutationExpectation
@@ -86,8 +91,9 @@ export function registerFilesystemMutationHandlers(
   )
 
   // Cross-volume rename propagates EXDEV through IPC.
-  ipc.handle(
+  trustedIpc.handle(
     'fs:rename',
+    'main-only',
     async (
       _event,
       args: {
@@ -117,8 +123,9 @@ export function registerFilesystemMutationHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'fs:copy',
+    'main-only',
     async (
       _event,
       args: {
@@ -151,8 +158,9 @@ export function registerFilesystemMutationHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'fs:importExternalPaths',
+    'main-only',
     async (
       _event,
       args: {
@@ -196,8 +204,9 @@ export function registerFilesystemMutationHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'fs:stageExternalPathsForRuntimeUpload',
+    'main-only',
     async (
       _event,
       args: { sourcePaths: string[]; nameExtensionlessImages?: boolean }
@@ -217,8 +226,9 @@ export function registerFilesystemMutationHandlers(
   )
 
   // Main owns handles and runtime sockets; renderer retains commit/rollback orchestration without file bytes.
-  ipc.handle(
+  trustedIpc.handle(
     'fs:uploadExternalFileToRuntime',
+    'main-only',
     async (event, args: RuntimeUploadFileStreamRequest): Promise<{ byteLength: number }> => {
       const userDataPath = app.getPath('userData')
       const lifetime = abortWhenRendererGone(event.sender)
@@ -247,8 +257,9 @@ export function registerFilesystemMutationHandlers(
   )
 
   // Terminal drops reference local paths in place; explorer imports copy into a picked destination.
-  ipc.handle(
+  trustedIpc.handle(
     'fs:resolveDroppedPathsForAgent',
+    'main-only',
     async (
       _event,
       args: {

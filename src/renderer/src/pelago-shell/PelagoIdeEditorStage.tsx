@@ -1,6 +1,7 @@
 // Dedicated Center-Top Code Editor & Browser Preview Stage supporting breadcrumbs, drag tabs, and dual split view.
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { FileCode2, FolderOpen, TerminalSquare } from 'lucide-react'
+import { useShallow } from 'zustand/react/shallow'
 import { usePelagoExperienceMode } from '@/app-shell/appearance/pelago-experience-mode-store'
 import { supportsLinuxTilingWindowMode } from '@/app-shell/chrome/app-window-chrome'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
@@ -12,6 +13,7 @@ import {
   requestEditorFileClose,
   type EditorRequestCmdSaveDetail
 } from '@/components/editor/autosave/editor-autosave'
+import { EditorHeaderHostContext } from '@/components/editor/panel/EditorPanelShell'
 import { RecoverableRenderErrorBoundary } from '@/components/error-boundaries/RecoverableRenderErrorBoundary'
 import { isFloatingWorkspaceKeyTarget } from '@/components/floating-terminal/workspace/floating-workspace-terminal-actions'
 import { Button } from '@/components/ui/button'
@@ -25,6 +27,7 @@ import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-ke
 import { closeClientHostedBrowserRow } from '@/runtime/browser/closing/client-hosted-browser-row-close'
 import { useClientHostedBrowserRows } from '@/runtime/browser/client-hosting/client-hosted-browser-row-state'
 import { useAppStore } from '@/store/index'
+import type { OpenFile } from '@/store/slices/editor/types/open-file'
 import type { BrowserWorkspace } from '../../../shared/browser/workspaces/browser-workspace-types'
 import { keybindingMatchesAction } from '../../../shared/keybindings/matching'
 import { PelagoIdeBreadcrumbs } from './PelagoIdeBreadcrumbs'
@@ -44,6 +47,7 @@ import { useAutoOpenIdeEntryFile } from './use-pelago-ide-auto-open-file'
 
 const EditorPanel = lazy(() => import('@/components/editor/EditorPanel'))
 const EMPTY_BROWSER_TABS: readonly BrowserWorkspace[] = []
+const EMPTY_OPEN_FILES: readonly OpenFile[] = []
 
 function sortStageItems(
   items: readonly PelagoIdeStageTabItem[],
@@ -87,6 +91,14 @@ function SplitPaneBody({
   emptyFallback: React.ReactNode
   onBreadcrumbSelectFile: (fileId: string, pane: PelagoIdeSplitPane) => void
 }): React.JSX.Element {
+  const [headerActionsSlotEl, setHeaderActionsSlotEl] = useState<HTMLDivElement | null>(null)
+  const headerHostValue = useMemo(
+    () => ({
+      hostInBreadcrumbs: Boolean(worktreeId),
+      container: worktreeId ? headerActionsSlotEl : null
+    }),
+    [headerActionsSlotEl, worktreeId]
+  )
   if (!activeItem) {
     return <>{emptyFallback}</>
   }
@@ -110,19 +122,22 @@ function SplitPaneBody({
           activeFile={file}
           pane={pane}
           onSelectFile={onBreadcrumbSelectFile}
+          actionsSlotRef={setHeaderActionsSlotEl}
         />
       ) : null}
-      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden [&_.editor-header-text]:hidden [&_.editor-header]:min-h-7 [&_.editor-header]:justify-end [&_.editor-header]:px-2">
-        <RecoverableRenderErrorBoundary boundaryId={`ide.editor.${pane}`} surface="sidebar" compact resetKey={`${pane}:${file.id}`}>
-          <Suspense fallback={null}>
-            <EditorPanel
-              activeFileId={file.id}
-              activeViewStateId={`${file.id}:${pane}`}
-              isVisible={!hidden}
-              isCmdSaveOwner={!hidden && (!splitActive || focusedPane === pane)}
-            />
-          </Suspense>
-        </RecoverableRenderErrorBoundary>
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <EditorHeaderHostContext.Provider value={headerHostValue}>
+          <RecoverableRenderErrorBoundary boundaryId={`ide.editor.${pane}`} surface="sidebar" compact resetKey={`${pane}:${file.id}`}>
+            <Suspense fallback={null}>
+              <EditorPanel
+                activeFileId={file.id}
+                activeViewStateId={`${file.id}:${pane}`}
+                isVisible={!hidden}
+                isCmdSaveOwner={!hidden && (!splitActive || focusedPane === pane)}
+              />
+            </Suspense>
+          </RecoverableRenderErrorBoundary>
+        </EditorHeaderHostContext.Provider>
       </div>
     </>
   )
@@ -159,29 +174,32 @@ export function PelagoIdeEditorStage({
   const [newFileOpen, setNewFileOpen] = useState(false)
   const splitState = usePelagoIdeSplitState(worktreeId)
   const ideDedicatedEditorActive = usePelagoIdeDedicatedEditorActive(worktreeId)
-  const openFiles = useAppStore((s) => s.openFiles)
   const storeExecutionHostId = useAppStore((s) => s.activeWorkspaceExecutionHostId)
   const activeExecutionHostId = hostIdOverride ?? storeExecutionHostId
+  const worktreeFiles = useAppStore(
+    useShallow((s) => {
+      if (!worktreeId) {
+        return EMPTY_OPEN_FILES
+      }
+      const matched: OpenFile[] = []
+      for (const file of s.openFiles) {
+        if (file.worktreeId !== worktreeId && file.placementWorkspaceId !== worktreeId) {
+          continue
+        }
+        const fileHost = file.operationProvenance?.generation.route.executionHostId
+        if (!activeExecutionHostId || !fileHost || fileHost === activeExecutionHostId) {
+          matched.push(file)
+        }
+      }
+      return matched.length === 0 ? EMPTY_OPEN_FILES : matched
+    })
+  )
   const storeActiveFileId = useAppStore((s) => (worktreeId ? (s.activeFileIdByWorktree[worktreeId] ?? null) : s.activeFileId))
   const closeBrowserTab = useAppStore((s) => s.closeBrowserTab)
   const worktreeBrowserTabs = useAppStore((s) =>
     worktreeId ? (s.browserTabsByWorktree[worktreeId] ?? EMPTY_BROWSER_TABS) : EMPTY_BROWSER_TABS
   )
   const worktreeClientHostedRows = useClientHostedBrowserRows(worktreeId ?? '')
-
-  const worktreeFiles = useMemo(
-    () =>
-      worktreeId
-        ? openFiles.filter((file) => {
-            if (file.worktreeId !== worktreeId && file.placementWorkspaceId !== worktreeId) {
-              return false
-            }
-            const fileHost = file.operationProvenance?.generation.route.executionHostId
-            return !activeExecutionHostId || !fileHost || fileHost === activeExecutionHostId
-          })
-        : [],
-    [activeExecutionHostId, openFiles, worktreeId]
-  )
 
   useAutoOpenIdeEntryFile(worktreeId, worktreeFiles.length, !hidden)
 

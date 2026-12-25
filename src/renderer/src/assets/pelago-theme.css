@@ -38,6 +38,9 @@
   --unread: var(--primary);
   --unread-inverse: color-mix(in srgb, var(--primary) 75%, white);
   --activity-bell-dot: var(--primary);
+  --switch-checked-bg: var(--primary);
+  --switch-checked-thumb: var(--primary-foreground);
+  --switch-unchecked-bg: color-mix(in srgb, var(--muted-foreground) 28%, transparent);
 
   --chart-1: #6b5bd4;
   --chart-2: #176fa3;
@@ -110,6 +113,9 @@
     --ring: #e06baa;
     --text-link: #e06baa;
     --theme-accent-foreground: #12101c;
+    --switch-checked-bg: var(--primary);
+    --switch-checked-thumb: var(--primary-foreground);
+    --switch-unchecked-bg: rgba(166, 150, 201, 0.28);
     --worktree-sidebar: #12101c;
     --worktree-sidebar-foreground: #e8e4f0;
     --worktree-sidebar-accent: #372135;
@@ -168,6 +174,9 @@
   --unread: var(--primary);
   --unread-inverse: var(--primary);
   --activity-bell-dot: var(--primary);
+  --switch-checked-bg: var(--primary);
+  --switch-checked-thumb: var(--primary-foreground);
+  --switch-unchecked-bg: rgba(166, 150, 201, 0.28);
 
   --chart-1: #a78bfa;
   --chart-2: #8ae8dc;

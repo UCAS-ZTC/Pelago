@@ -55,15 +55,51 @@ const NEBULA_AURA_ACCENT_TOKENS: Record<ThemeBase, Record<string, string>> = {
   dark: { '--accent': '#372135', '--ring': '#e06baa', '--popover': '#241e35', '--text-link': '#e06baa' }
 }
 
+// WCAG AA (>= 4.5:1 on #f2f1f8) calibrated light-mode overrides preserving Nebula Aura hue family.
+const NEBULA_AURA_LIGHT_AA_TOKEN_MAP: Readonly<Record<string, string>> = {
+  '#9b59b6': '#7c3f9e',
+  '#3d9a6e': '#21784d',
+  '#c04a5a': '#b03848',
+  '#c07840': '#94541f',
+  '#9a8a2e': '#746515'
+}
+
+function resolveNebulaTokenColor(base: ThemeBase, value: string): string {
+  if (base !== 'light') {
+    return value
+  }
+  return NEBULA_AURA_LIGHT_AA_TOKEN_MAP[value.trim().toLowerCase()] ?? value
+}
+
 export function buildBuiltInNebulaMonacoThemeData(
   base: ThemeBase
 ): Monaco.editor.IStandaloneThemeData {
   const c = NEBULA_AURA_EDITOR_COLORS[base]
   const a = NEBULA_AURA_ACCENT_TOKENS[base]
+  const bracketColors: Record<string, string> =
+    base === 'light'
+      ? {
+          'editorBracketHighlight.foreground1': '#7c3f9e',
+          'editorBracketHighlight.foreground2': '#176fa3',
+          'editorBracketHighlight.foreground3': '#21784d',
+          'editorBracketHighlight.foreground4': '#94541f',
+          'editorBracketHighlight.foreground5': '#6b5bd4',
+          'editorBracketHighlight.foreground6': '#b03848'
+        }
+      : {
+          'editorBracketHighlight.foreground1': '#e06baa',
+          'editorBracketHighlight.foreground2': '#67cfe9',
+          'editorBracketHighlight.foreground3': '#6ee7a8',
+          'editorBracketHighlight.foreground4': '#e8dc78',
+          'editorBracketHighlight.foreground5': '#a78bfa',
+          'editorBracketHighlight.foreground6': '#f07188'
+        }
   return {
     base: base === 'dark' ? 'vs-dark' : 'vs',
     inherit: true,
-    rules: pluginMonacoTokenRules(NEBULA_AURA_TOKEN_COLORS[base], (value) => value),
+    rules: pluginMonacoTokenRules(NEBULA_AURA_TOKEN_COLORS[base], (value) =>
+      resolveNebulaTokenColor(base, value)
+    ),
     colors: {
       'editor.background': c.background,
       'editor.foreground': c.foreground,
@@ -79,7 +115,8 @@ export function buildBuiltInNebulaMonacoThemeData(
       'editorSuggestWidget.background': a['--popover'],
       'editorWidget.border': c.border,
       'textLink.foreground': a['--text-link'],
-      'textLink.activeForeground': a['--text-link']
+      'textLink.activeForeground': a['--text-link'],
+      ...bracketColors
     }
   }
 }

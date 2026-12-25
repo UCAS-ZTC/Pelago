@@ -6,7 +6,7 @@ import { retryBotKickoff } from '../../../bots/bot-kickoff-retry'
 import { BotSessionRefusedError } from '../../../bots/bot-session-refused-error'
 import { requireStructuredHost, runtimeBotChats } from '../../../bots/bot-chat-session'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
-import { localDesktopOwnerOnly } from './bots-caller-gates'
+import { assertBotManagementOwner, localDesktopOwnerOnly } from './bots-caller-gates'
 
 /** A kickoff retry reads each send's fingerprint first, and the chat from its start only once that
  *  shows Orca's kickoff (and, on Try again, the owner's sends to check none reached the agent).
@@ -51,7 +51,9 @@ export const BOT_KICKOFF_METHODS = [
     name: 'bots.chat.open',
     permission: 'workspace',
     params: BotChat,
-    handler: async (params, { runtime }) => {
+    handler: async (params, context) => {
+      assertBotManagementOwner(context, 'Only the owner can open a bot chat.')
+      const { runtime } = context
       runtime.bots.assertEnabled()
       const chats = runtimeBotChats(runtime)
       const current = () => runtime.bots.list().find((entry) => entry.id === params.botId)
@@ -135,7 +137,9 @@ export const BOT_KICKOFF_METHODS = [
     permission: 'workspace',
     params: BotChat,
     // A new bot's Try again: its first turn ended without a word.
-    handler: async (params, { runtime }) => {
+    handler: async (params, context) => {
+      assertBotManagementOwner(context, 'Only the owner can retry bot kickoff.')
+      const { runtime } = context
       runtime.bots.assertEnabled()
       const bot = runtime.bots.list().find((entry) => entry.id === params.botId)
       if (!bot) {

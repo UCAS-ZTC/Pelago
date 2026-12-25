@@ -9,6 +9,7 @@ import { parseSafeGovernedCliCommandArgv } from './pelago-direct-bot-report-comm
 import { parseSafeLocalGitCommitCommandSteps } from './pelago-direct-git-commit-command'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import { resolveSandboxedDirPath } from './pelago-direct-path-sandbox'
+import { buildSafeReadOnlyGitArgv } from './pelago-direct-readonly-shell'
 import {
   BLOCKED_SECRET_ENV_NAMES,
   buildSealedDirectShellEnv,
@@ -19,6 +20,7 @@ import {
 } from './pelago-direct-shell-env'
 import {
   injectPipelineSnapshotToolPaths,
+  resolveTrustedSystemGitProgram,
   runDirectGitCommitSteps,
   stripLeadingUtf8ContinuationBytes,
   type DirectShellResult
@@ -160,7 +162,12 @@ export async function runDirectSandboxedShell(args: {
       signal: args.signal
     })
   }
-  const invocation = directCli ?? { ...(await resolveShellInvocation(command)), env }
+  const safeReadOnlyGitArgs = directCli ? null : buildSafeReadOnlyGitArgv(command)
+  const invocation = directCli
+    ? directCli
+    : safeReadOnlyGitArgs
+      ? { program: await resolveTrustedSystemGitProgram(env), args: safeReadOnlyGitArgs, env }
+      : { ...(await resolveShellInvocation(command)), env }
 
   const res = await runProcess(
     {

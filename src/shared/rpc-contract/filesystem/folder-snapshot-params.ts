@@ -16,6 +16,7 @@ export type FolderSnapshotChangeEntry = {
   addedLines: number
   removedLines: number
   sensitive: boolean
+  redactedSensitive?: boolean
   isBinary: boolean
   diffHunk?: string
   originalContent?: string
@@ -95,7 +96,8 @@ export const FolderSnapshotRollbackParams = lazyZodSchema(() =>
     workspaceId: requiredString('Missing workspaceId'),
     sourceDir: OptionalString,
     executionHostId: OptionalString,
-    restorePreRollbackBackup: OptionalBoolean
+    restorePreRollbackBackup: OptionalBoolean,
+    relativePaths: z.array(requiredString('Missing relativePath')).max(500).optional()
   })
 )
 

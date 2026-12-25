@@ -1,6 +1,5 @@
 // Core defineDraftKind factory for encrypted v2 scoped drafts with legacy v1 migration and cross-window sync.
 import { create, type StoreApi, type UseBoundStore } from 'zustand'
-import { getDiskBaselineSignature } from '../../../../shared/file-write/disk-baseline-signature'
 import {
   deleteRawDraftRecord,
   hasPendingDraftWrite,
@@ -12,14 +11,22 @@ import {
   getDraftProtectionMode,
   protectDraftBlob,
   subscribeDraftBroadcast,
-  warnDraftStorageFailure,
-  type DraftBroadcastMeta
+  warnDraftStorageFailure
 } from './draft-protection-and-broadcast'
 import { buildDraftStorageId, type DraftKind } from './draft-scope-key'
+import {
+  buildDraftBroadcastMeta,
+  createDraftScopeIndex,
+  DEFAULT_MAX_DRAFT_INDEX_ENTRIES,
+  isSealedDraftRecord,
+  parseScopePartsFromKey,
+  type DraftScopeIndexStats
+} from './draft-scope-index'
 
 export type DefineDraftKindOptions<T> = {
   legacyPrefix?: 'soul:' | 'memory:'
   migrateLegacy?: (legacyValue: unknown) => T | undefined
+  maxEntries?: number
 }
 
 export type ScopedDraftStore<T> = {
@@ -32,29 +39,7 @@ export type ScopedDraftStore<T> = {
     scopeKey: string,
     options?: { scopeParts?: readonly string[]; legacyKey?: string }
   ) => Promise<T | undefined>
-}
-
-function parseScopePartsFromKey(scopeKey: string): readonly string[] {
-  try {
-    const parsed: unknown = JSON.parse(scopeKey)
-    if (Array.isArray(parsed)) {
-      return parsed.map((part) => (part === null || part === undefined ? '' : String(part)))
-    }
-  } catch {
-    // Non-JSON single-segment keys hash as a one-element scope tuple.
-  }
-  return [scopeKey]
-}
-
-function isSealedRecord(value: unknown, version: 1 | 2): value is { version: number; sealed: string } {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'version' in value &&
-    value.version === version &&
-    'sealed' in value &&
-    typeof value.sealed === 'string'
-  )
+  getIndexStats: () => DraftScopeIndexStats
 }
 
 export function defineDraftKind<T>(
@@ -63,14 +48,19 @@ export function defineDraftKind<T>(
   options?: DefineDraftKindOptions<T>
 ): ScopedDraftStore<T> {
   const useDrafts = create<ReadonlyMap<string, T>>(() => new Map())
-  const hydrated = new Set<string>()
-  const scopeToStorageId = new Map<string, string>()
-  const storageIdToScope = new Map<string, string>()
-  const legacyKeyByScope = new Map<string, string>()
-  const scopeOpGen = new Map<string, number>()
+  const index = createDraftScopeIndex(options?.maxEntries ?? DEFAULT_MAX_DRAFT_INDEX_ENTRIES)
 
-  function update(scopeKey: string, value?: T): void {
-    hydrated.add(scopeKey)
+  function evictIfNeeded(): void {
+    index.evictOverflow(
+      (scopeKey) => useDrafts.getState().has(scopeKey),
+      (storageId) => hasPendingDraftWrite(storageId)
+    )
+  }
+
+  function update(scopeKey: string, value?: T, markHydrated = true): void {
+    if (markHydrated) {
+      index.markHydrated(scopeKey)
+    }
     const next = new Map(useDrafts.getState())
     if (value === undefined) {
       next.delete(scopeKey)
@@ -78,20 +68,21 @@ export function defineDraftKind<T>(
       next.set(scopeKey, value)
     }
     useDrafts.setState(next, true)
+    evictIfNeeded()
   }
 
   async function resolveStorageId(
     scopeKey: string,
     scopeParts?: readonly string[]
   ): Promise<string> {
-    const cached = scopeToStorageId.get(scopeKey)
+    const cached = index.getStorageId(scopeKey)
     if (cached) {
       return cached
     }
     const parts = scopeParts ?? parseScopePartsFromKey(scopeKey)
     const storageId = await buildDraftStorageId(kind, parts)
-    scopeToStorageId.set(scopeKey, storageId)
-    storageIdToScope.set(storageId, scopeKey)
+    index.setStorageMapping(scopeKey, storageId)
+    evictIfNeeded()
     return storageId
   }
 
@@ -100,7 +91,7 @@ export function defineDraftKind<T>(
     if (raw === undefined) {
       return { found: false }
     }
-    if (!isSealedRecord(raw, 2)) {
+    if (!isSealedDraftRecord(raw, 2)) {
       throw new Error('Invalid v2 draft record')
     }
     const parsed: unknown = JSON.parse(await protectDraftBlob('open', storageId, raw.sealed))
@@ -124,7 +115,7 @@ export function defineDraftKind<T>(
       return { migrated: false }
     }
     let decoded: unknown = raw
-    if (isSealedRecord(raw, 1)) {
+    if (isSealedDraftRecord(raw, 1)) {
       decoded = JSON.parse(await protectDraftBlob('open', legacyId, raw.sealed))
     }
     const converted = validator(decoded)
@@ -135,7 +126,7 @@ export function defineDraftKind<T>(
     if (converted === undefined || !validator(converted)) {
       throw new Error('Invalid legacy draft contents')
     }
-    if (!hydrated.has(scopeKey)) {
+    if (!index.isHydrated(scopeKey) && !useDrafts.getState().has(scopeKey)) {
       update(scopeKey, converted)
       const written = await queueEncryptedWrite(storageId, converted)
       if (written) {
@@ -145,45 +136,62 @@ export function defineDraftKind<T>(
     return { migrated: true, value: converted }
   }
 
-  function metaForValue(value: unknown): DraftBroadcastMeta | undefined {
-    if (value === undefined) {
-      return undefined
-    }
-    const serialized = JSON.stringify(value)
-    const savedAt =
-      typeof value === 'object' &&
-      value !== null &&
-      'savedAt' in value &&
-      typeof value.savedAt === 'number'
-        ? value.savedAt
-        : undefined
-    return {
-      ...(savedAt !== undefined ? { savedAt } : {}),
-      payloadDigest: getDiskBaselineSignature(serialized)
-    }
-  }
-
   function change(scopeKey: string, value?: T, scopeParts?: readonly string[]): void {
     const previous = useDrafts.getState().get(scopeKey)
-    update(scopeKey, value)
-    const gen = (scopeOpGen.get(scopeKey) ?? 0) + 1
-    scopeOpGen.set(scopeKey, gen)
+    const cachedId = index.getStorageId(scopeKey)
+    const legacyLookup = index.getLegacyKey(scopeKey) ?? scopeKey
+    const gen = index.bumpOpGen(scopeKey)
     const legacyDeleteId =
       value === undefined && options?.legacyPrefix
-        ? `${options.legacyPrefix}${legacyKeyByScope.get(scopeKey) ?? scopeKey}`
+        ? `${options.legacyPrefix}${legacyLookup}`
         : undefined
-    const broadcastMeta = value === undefined ? metaForValue(previous) : metaForValue(value)
-    const cachedId = scopeToStorageId.get(scopeKey)
+    const broadcastMeta =
+      value === undefined ? buildDraftBroadcastMeta(previous) : buildDraftBroadcastMeta(value)
+
+    if (value === undefined) {
+      if (cachedId) {
+        update(scopeKey, undefined, false)
+        scheduleEncryptedWrite(cachedId, undefined, legacyDeleteId, broadcastMeta)
+        index.purge(scopeKey)
+        return
+      }
+      const parts = scopeParts ?? parseScopePartsFromKey(scopeKey)
+      index.beginAsync(scopeKey)
+      update(scopeKey, undefined, false)
+      void buildDraftStorageId(kind, parts)
+        .then((storageId) => {
+          if (index.getOpGen(scopeKey) !== gen) {
+            return
+          }
+          scheduleEncryptedWrite(storageId, undefined, legacyDeleteId, broadcastMeta)
+        })
+        .finally(() => {
+          const remaining = index.endAsync(scopeKey)
+          if (remaining === 0 && !useDrafts.getState().has(scopeKey) && !index.isHydrated(scopeKey)) {
+            index.purge(scopeKey)
+          }
+        })
+      return
+    }
+
     if (cachedId) {
+      update(scopeKey, value)
       scheduleEncryptedWrite(cachedId, value, legacyDeleteId, broadcastMeta)
       return
     }
-    void resolveStorageId(scopeKey, scopeParts).then((storageId) => {
-      if (scopeOpGen.get(scopeKey) !== gen) {
-        return
-      }
-      scheduleEncryptedWrite(storageId, value, legacyDeleteId, broadcastMeta)
-    })
+    index.beginAsync(scopeKey)
+    update(scopeKey, value)
+    void resolveStorageId(scopeKey, scopeParts)
+      .then((storageId) => {
+        if (index.getOpGen(scopeKey) !== gen) {
+          return
+        }
+        scheduleEncryptedWrite(storageId, value, legacyDeleteId, broadcastMeta)
+      })
+      .finally(() => {
+        index.endAsync(scopeKey)
+        evictIfNeeded()
+      })
   }
 
   async function restoreFromDisk(
@@ -191,31 +199,33 @@ export function defineDraftKind<T>(
     restoreOpts?: { scopeParts?: readonly string[]; legacyKey?: string; force?: boolean }
   ): Promise<T | undefined> {
     // Capture op generation BEFORE any await so concurrent local edits/deletes are never clobbered.
-    const startGen = scopeOpGen.get(scopeKey) ?? 0
-    if (!restoreOpts?.force && hydrated.has(scopeKey)) {
+    const startGen = index.getOpGen(scopeKey)
+    if (!restoreOpts?.force && (index.isHydrated(scopeKey) || useDrafts.getState().has(scopeKey))) {
       return useDrafts.getState().get(scopeKey)
     }
     if (restoreOpts?.legacyKey) {
-      legacyKeyByScope.set(scopeKey, restoreOpts.legacyKey)
+      index.setLegacyKey(scopeKey, restoreOpts.legacyKey)
     }
-    const storageId = await resolveStorageId(scopeKey, restoreOpts?.scopeParts)
-    if ((scopeOpGen.get(scopeKey) ?? 0) !== startGen) {
-      return useDrafts.getState().get(scopeKey)
-    }
-    const mode = await getDraftProtectionMode()
-    if ((scopeOpGen.get(scopeKey) ?? 0) !== startGen) {
-      return useDrafts.getState().get(scopeKey)
-    }
-    if (mode !== 'os') {
-      hydrated.add(scopeKey)
-      return useDrafts.getState().get(scopeKey)
-    }
+    index.beginAsync(scopeKey)
     try {
-      const v2 = await readAndOpenV2(storageId)
-      if ((scopeOpGen.get(scopeKey) ?? 0) !== startGen) {
+      const storageId = await resolveStorageId(scopeKey, restoreOpts?.scopeParts)
+      if (index.getOpGen(scopeKey) !== startGen) {
         return useDrafts.getState().get(scopeKey)
       }
-      if (!restoreOpts?.force && hydrated.has(scopeKey)) {
+      const mode = await getDraftProtectionMode()
+      if (index.getOpGen(scopeKey) !== startGen) {
+        return useDrafts.getState().get(scopeKey)
+      }
+      if (mode !== 'os') {
+        index.markHydrated(scopeKey)
+        evictIfNeeded()
+        return useDrafts.getState().get(scopeKey)
+      }
+      const v2 = await readAndOpenV2(storageId)
+      if (index.getOpGen(scopeKey) !== startGen) {
+        return useDrafts.getState().get(scopeKey)
+      }
+      if (!restoreOpts?.force && index.isHydrated(scopeKey)) {
         return useDrafts.getState().get(scopeKey)
       }
       if (v2.found) {
@@ -223,25 +233,37 @@ export function defineDraftKind<T>(
         return v2.value
       }
       if (options?.legacyPrefix) {
-        const legacyLookup = restoreOpts?.legacyKey ?? legacyKeyByScope.get(scopeKey) ?? scopeKey
+        const legacyLookup = restoreOpts?.legacyKey ?? index.getLegacyKey(scopeKey) ?? scopeKey
         const legacy = await readAndMigrateLegacy(scopeKey, storageId, legacyLookup)
         if (legacy.migrated) {
           return useDrafts.getState().get(scopeKey)
         }
       }
-      if ((scopeOpGen.get(scopeKey) ?? 0) === startGen && (restoreOpts?.force || !hydrated.has(scopeKey))) {
+      if (
+        index.getOpGen(scopeKey) === startGen &&
+        (restoreOpts?.force || !index.isHydrated(scopeKey))
+      ) {
         update(scopeKey, undefined)
       }
       return useDrafts.getState().get(scopeKey)
     } catch {
-      hydrated.add(scopeKey)
+      if (index.getOpGen(scopeKey) === startGen) {
+        index.markHydrated(scopeKey)
+      }
       warnDraftStorageFailure()
       return useDrafts.getState().get(scopeKey)
+    } finally {
+      const remaining = index.endAsync(scopeKey)
+      if (remaining === 0 && !useDrafts.getState().has(scopeKey) && !index.isHydrated(scopeKey)) {
+        index.purge(scopeKey)
+      } else {
+        evictIfNeeded()
+      }
     }
   }
 
   subscribeDraftBroadcast((message) => {
-    const scopeKey = storageIdToScope.get(message.key)
+    const scopeKey = index.getScopeForStorageId(message.key)
     if (!scopeKey || hasPendingDraftWrite(message.key)) {
       return
     }
@@ -250,7 +272,7 @@ export function defineDraftKind<T>(
       if (local === undefined) {
         return
       }
-      const localMeta = metaForValue(local)
+      const localMeta = buildDraftBroadcastMeta(local)
       const digestMatches =
         message.payloadDigest !== undefined && message.payloadDigest === localMeta?.payloadDigest
       const olderOrSameWithoutDivergentDigest =
@@ -272,6 +294,7 @@ export function defineDraftKind<T>(
     get: (scopeKey) => useDrafts.getState().get(scopeKey),
     set: change,
     delete: (scopeKey, scopeParts) => change(scopeKey, undefined, scopeParts),
-    restore: (scopeKey, restoreOpts) => restoreFromDisk(scopeKey, restoreOpts)
+    restore: (scopeKey, restoreOpts) => restoreFromDisk(scopeKey, restoreOpts),
+    getIndexStats: () => index.getStats()
   }
 }

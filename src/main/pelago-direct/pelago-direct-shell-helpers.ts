@@ -1,8 +1,52 @@
 // Pipeline snapshot tool-path injection and direct git-step execution helpers for the Pelago Direct shell runner.
+import { access } from 'node:fs/promises'
+import { delimiter, isAbsolute, join } from 'node:path'
 import { runProcess } from '@orca/process-host'
 import { decodeWindowsShellOutput } from '../windows/windows-shell-output-decoding'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
+
+const UNTRUSTED_PATH_SEGMENT_RE = /(?:^|[\\/])(?:node_modules|\.venv|venv)(?:$|[\\/])/i
+
+async function isAccessibleFile(candidate: string): Promise<boolean> {
+  try {
+    await access(candidate)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Resolves a trusted host-installed `git` binary path, skipping untrusted project `node_modules`/`.venv` directories. */
+export async function resolveTrustedSystemGitProgram(
+  env: Readonly<Record<string, string | undefined>> = process.env
+): Promise<string> {
+  const exeName = process.platform === 'win32' ? 'git.exe' : 'git'
+  const pathKey = Object.keys(env).find((k) => k.toLowerCase() === 'path') ?? 'PATH'
+  const rawPath = env[pathKey] ?? process.env[pathKey] ?? ''
+  for (const dir of rawPath.split(delimiter).map((d) => d.trim()).filter(Boolean)) {
+    if (!isAbsolute(dir) || UNTRUSTED_PATH_SEGMENT_RE.test(dir)) {
+      continue
+    }
+    const candidate = join(dir, exeName)
+    if (await isAccessibleFile(candidate)) {
+      return candidate
+    }
+  }
+  const fallbacks =
+    process.platform === 'win32'
+      ? [
+          join(process.env.ProgramFiles ?? 'C:\\Program Files', 'Git', 'cmd', 'git.exe'),
+          join(process.env.ProgramFiles ?? 'C:\\Program Files', 'Git', 'bin', 'git.exe')
+        ]
+      : ['/usr/bin/git', '/usr/local/bin/git', '/opt/homebrew/bin/git']
+  for (const candidate of fallbacks) {
+    if (await isAccessibleFile(candidate)) {
+      return candidate
+    }
+  }
+  return exeName
+}
 
 export type DirectShellResult = {
   exitCode: number | null
@@ -78,8 +122,8 @@ export async function injectPipelineSnapshotToolPaths(
                   join(srcReal, 'venv', process.platform === 'win32' ? 'Scripts' : 'bin')
                 ]
                 const pathKey = Object.keys(env).find((k) => k.toLowerCase() === 'path') ?? 'PATH'
-                env[pathKey] = [...extraBins, env[pathKey] ?? ''].filter(Boolean).join(delimiter)
-                env.NODE_PATH = join(srcReal, 'node_modules')
+                // Append untrusted source tool bins AFTER trusted system PATH so system git/node/python always win.
+                env[pathKey] = [env[pathKey] ?? '', ...extraBins].filter(Boolean).join(delimiter)
               }
             }
           }
@@ -108,10 +152,11 @@ export async function runDirectGitCommitSteps(args: {
   let lastSignal: NodeJS.Signals | null = null
   let anyTimedOut = false
   let anyTruncated = false
+  const gitProgram = await resolveTrustedSystemGitProgram(args.env)
   for (const gitArgs of args.directGitSteps) {
     const stepRes = await runProcess(
       {
-        program: 'git',
+        program: gitProgram,
         args: [...gitArgs],
         cwd: windowsFsPath(args.dirPath),
         env: args.env,

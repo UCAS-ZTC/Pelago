@@ -120,7 +120,8 @@ export async function completeIrInProcess(
       buf,
       provider.protocol,
       opened.plan.allSecrets,
-      provider.id
+      provider.id,
+      opened.response.headers.get('content-type') ?? undefined
     )
     const response = opened.ollamaNative
       ? decodeOllamaNativeChatResponse(json, modelId)
@@ -238,7 +239,8 @@ export async function streamIrInProcess(
           buf,
           provider.protocol,
           opened.plan.allSecrets,
-          provider.id
+          provider.id,
+          opened.response.headers.get('content-type') ?? undefined
         )
         if (provider.protocol === 'anthropic-messages') {
           mergeCacheSignalMax(cacheAcc, extractAnthropicCacheSignal(json.usage))

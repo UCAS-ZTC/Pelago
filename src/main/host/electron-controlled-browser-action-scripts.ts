@@ -1,6 +1,9 @@
 // Isolated-world click, type & scroll action scripts with live CAPTCHA, password & TOCTOU guards (R2-2).
 import type { ControlledBrowserPinnedTargetExpectation } from '../pelago-direct/pelago-direct-browser-port'
-import { SHARED_CONTROLLED_BROWSER_DOM_HELPERS_JS } from './electron-controlled-browser-scripts'
+import {
+  SENSITIVE_PAYMENT_OTP_DOM_HELPERS_JS,
+  SHARED_CONTROLLED_BROWSER_DOM_HELPERS_JS
+} from './electron-controlled-browser-scripts'
 
 export type RawActionResult = {
   ok: boolean
@@ -86,6 +89,7 @@ export function buildControlledBrowserTypeScript(input: {
   const expLabel = JSON.stringify(input.pinned?.expectedLabel ?? null)
   return `(() => {
     ${SHARED_CONTROLLED_BROWSER_DOM_HELPERS_JS}
+    ${SENSITIVE_PAYMENT_OTP_DOM_HELPERS_JS}
     if (hasLivePageCaptcha()) {
       return { ok: false, captchaBlocked: true, error: 'Refused to type while a CAPTCHA or human-verification widget is present on the page.' };
     }
@@ -102,6 +106,12 @@ export function buildControlledBrowserTypeScript(input: {
     }
     const tag = el.tagName.toLowerCase();
     const label = labelFor(el);
+    if (isPaymentControl(el, label)) {
+      return { ok: false, captchaBlocked: true, error: 'Refused to type into payment/card input ' + ${refJson} + '. Payment details must be entered manually by the Founder in Owner Login.' };
+    }
+    if (isOtpControl(el, label)) {
+      return { ok: false, captchaBlocked: true, error: 'Refused to type into OTP/2FA verification input ' + ${refJson} + '. One-time codes must be entered manually by the Founder in Owner Login.' };
+    }
     if (${expTag} && tag !== ${expTag}) {
       return { ok: false, toctouDrift: true, error: 'Element ' + ${refJson} + ' changed type before fill; call browser_snapshot and retry.' };
     }

@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 import type { DetectedWorktreeListResult } from '../../../../shared/worktree/types'
 import type {
   HostQualifiedDetectedWorktreeResult,
@@ -36,8 +37,11 @@ export function registerDetectedWorktreeHandlers(context: WorktreeIpcContext): v
     notifyWatchedWorktreeCatalogChanged(context.mainWindow, repoId)
   )
 
-  ipcMain.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipcMain)
+
+  trustedIpc.handle(
     'worktrees:listDetected',
+    'main-only',
     async (
       event,
       args: DetectedWorktreeRequestArgs
@@ -134,8 +138,9 @@ export function registerDetectedWorktreeHandlers(context: WorktreeIpcContext): v
     }
   )
 
-  ipcMain.handle(
+  trustedIpc.handle(
     'worktrees:scanStartingWslDistro',
+    'main-only',
     async (_event, args: { repoId: string }): Promise<void> => {
       if (typeof args?.repoId === 'string') {
         await scanWorktreesStartingWslDistro(store, args.repoId)
@@ -143,8 +148,9 @@ export function registerDetectedWorktreeHandlers(context: WorktreeIpcContext): v
     }
   )
 
-  ipcMain.handle(
+  trustedIpc.handle(
     'worktrees:cancelListDetected',
+    'main-only',
     (event, args: { providerRequestId: ProviderRequestId }): void => {
       detectedWorktreeCancellations.cancel(event, args.providerRequestId)
     }

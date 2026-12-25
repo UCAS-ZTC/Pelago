@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import { agentHookServer } from '../../agent-hooks/server/agent-hook-server'
 import { isValidPaneKey } from '../../agent-hooks/server/server-status-identity'
 import type { AgentStatusCacheIdentity } from '../../../shared/agent-status/contracts/agent-status-ipc-payload'
@@ -20,7 +21,9 @@ export function registerAgentStatusRowTeardownIpcHandlers(): void {
   ipcMain.removeAllListeners('agentStatus:reconcileEndedProcess')
   ipcMain.removeAllListeners('agentStatus:dropByTabPrefix')
 
-  ipcMain.on('agentStatus:drop', (_event, paneKey: unknown) => {
+  const trustedIpc = createTrustedIpcRegistrar(ipcMain)
+
+  trustedIpc.on('agentStatus:drop', 'main-only', (_event, paneKey: unknown) => {
     if (
       typeof paneKey !== 'string' ||
       (!isValidPaneKey(paneKey) && parseLegacyNumericPaneKey(paneKey) === null)
@@ -36,7 +39,7 @@ export function registerAgentStatusRowTeardownIpcHandlers(): void {
     }
   })
 
-  ipcMain.on('agentStatus:dropPersisted', (_event, request: unknown) => {
+  trustedIpc.on('agentStatus:dropPersisted', 'main-only', (_event, request: unknown) => {
     if (!isValidAgentStatusCacheIdentity(request)) {
       return
     }
@@ -49,7 +52,7 @@ export function registerAgentStatusRowTeardownIpcHandlers(): void {
     }
   })
 
-  ipcMain.on('agentStatus:dropPersistedBatch', (_event, request: unknown) => {
+  trustedIpc.on('agentStatus:dropPersistedBatch', 'main-only', (_event, request: unknown) => {
     if (!Array.isArray(request) || request.length > MAX_DROP_PERSISTED_BATCH) {
       return
     }
@@ -86,7 +89,7 @@ export function registerAgentStatusRowTeardownIpcHandlers(): void {
         }
       })
   }
-  ipcMain.on('agentStatus:reconcileEndedProcess', (_event, paneKey: unknown) => {
+  trustedIpc.on('agentStatus:reconcileEndedProcess', 'main-only', (_event, paneKey: unknown) => {
     if (typeof paneKey !== 'string' || !isValidPaneKey(paneKey)) {
       return
     }
@@ -99,7 +102,7 @@ export function registerAgentStatusRowTeardownIpcHandlers(): void {
     }
   })
 
-  ipcMain.on('agentStatus:dropByTabPrefix', (_event, tabId: unknown) => {
+  trustedIpc.on('agentStatus:dropByTabPrefix', 'main-only', (_event, tabId: unknown) => {
     if (!isValidAgentStatusDropTabId(tabId)) {
       return
     }

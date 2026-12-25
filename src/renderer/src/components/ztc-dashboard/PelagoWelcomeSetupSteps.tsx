@@ -270,7 +270,7 @@ export function PelagoWelcomeReadyStep({
       title: t('ztc.mode.proTitle', 'Engineering Mode'),
       hint: t(
         'ztc.onboarding.step3.proHint',
-        'Multi-Worktree engineering tree & full developer status bar.'
+        'Cursor-style 4-pane coding IDE: file tree, code editor, integrated terminal, and AI coding assistant.'
       )
     }
   ]

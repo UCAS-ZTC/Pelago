@@ -101,7 +101,11 @@ export const FILE_METHODS = [
     permission: 'workspace',
     params: FileOpen,
     handler: async (params, { runtime }) =>
-      runtime.readMobileFile(params.worktree, params.relativePath)
+      params.encoding === undefined
+        ? runtime.readMobileFile(params.worktree, params.relativePath)
+        : runtime.readMobileFile(params.worktree, params.relativePath, {
+            encoding: params.encoding
+          })
   }),
   defineMethod({
     name: 'files.readDocPreview',
@@ -155,6 +159,14 @@ export const FILE_METHODS = [
     params: FileOpen,
     handler: async (params, { runtime, clientKind, requestId }) => {
       const budget = remoteFileContentBudget(clientKind, requestId)
+      if (params.encoding !== undefined) {
+        return runtime.readFileExplorerPreview(
+          params.worktree,
+          params.relativePath,
+          budget,
+          params.encoding
+        )
+      }
       return budget === undefined
         ? runtime.readFileExplorerPreview(params.worktree, params.relativePath)
         : runtime.readFileExplorerPreview(params.worktree, params.relativePath, budget)

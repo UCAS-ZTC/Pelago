@@ -8,6 +8,22 @@ import {
 } from './pelago-ooxml-source-parser'
 import { openOoxmlZipArchive } from './pelago-ooxml-zip'
 import { alignExtractionToSource, buildSourceAlignmentIndex } from './pelago-word-aligner'
+import type { ModelFabricRuntimeService } from '../model-fabric/model-fabric-runtime-service'
+import type { ModelFabricProvider } from '../../shared/model-fabric/model-fabric-schemas'
+import type { PelagoModelClassificationOverride } from '../../shared/ztc-bots/pelago-model-registry-schema'
+import { vi } from 'vitest'
+
+const registryMocks = vi.hoisted(() => ({
+  overrides: [] as PelagoModelClassificationOverride[]
+}))
+
+vi.mock('../bots/pelago-model-routing/pelago-model-registry-store', () => ({
+  readModelCatalogOverrides: async () => registryMocks.overrides,
+  readCompanyModelPolicy: async () => null
+}))
+
+import { resolveExtractionModelSelection } from './pelago-grounded-model-selection'
+import { resolveVisionOcrCandidates } from './pelago-vision-model-selection'
 
 function alignClaimToSource(source: string, claim: string) {
   return alignExtractionToSource(buildSourceAlignmentIndex(source), claim)
@@ -186,5 +202,78 @@ describe('Pelago v0.1.20 Source Grounding & OOXML Stress Fixes', () => {
     const bombZip = makeZip({ 'word/document.xml': hugeZeros }, true)
     const reader = openOoxmlZipArchive(bombZip)
     expect(() => reader.readXmlEntry('word/document.xml')).toThrow(/compression ratio|uncompressed/i)
+  })
+
+  it('[R1-23] attributes grounding & vision Model Fabric selections to pelago-direct (never claude/codex) and honors pelago-direct overrides', async () => {
+    const providers: ModelFabricProvider[] = [
+      {
+        id: 'my-gateway',
+        label: 'Custom Gateway',
+        presetId: 'custom',
+        protocol: 'anthropic-messages',
+        baseUrl: 'https://api.example.com',
+        authHeaderMode: 'x-api-key',
+        enabled: true,
+        keys: [
+          {
+            keyId: 'k1',
+            label: 'Key 1',
+            maskedTail: '...1234',
+            enabled: true,
+            order: 0,
+            addedAt: 1
+          }
+        ],
+        models: [
+          { id: 'custom-extractor', enabled: true, tier: 'frontier' },
+          { id: 'custom-vl', enabled: true, tier: 'economy', specialties: ['vision'] }
+        ],
+        failover: { cooldownMs: 60_000, maxAttempts: 2 },
+        createdAt: 1,
+        updatedAt: 1
+      }
+    ]
+    const fakeSvc = {
+      store: {
+        listProviders: async () => ({ providers, routeGroups: [] })
+      },
+      completeIrText: vi.fn()
+    } as unknown as ModelFabricRuntimeService
+
+    // Override `my-gateway/custom-extractor` under `pelago-direct` scope from frontier -> economy.
+    registryMocks.overrides = [
+      {
+        pattern: 'pelago-direct@my-gateway::custom-extractor',
+        matchKind: 'exact',
+        tier: 'economy',
+        updatedAt: 1
+      }
+    ]
+    try {
+      const extraction = await resolveExtractionModelSelection(
+        fakeSvc,
+        'my-gateway/custom-extractor',
+        ['economy']
+      )
+      expect(extraction.agent).toBe('pelago-direct')
+      expect(extraction.tier).toBe('economy')
+      expect(extraction.selection).toEqual({
+        providerId: 'my-gateway',
+        modelId: 'custom-extractor'
+      })
+
+      const visionCandidates = await resolveVisionOcrCandidates({
+        modelFabricService: fakeSvc,
+        allowedTiers: ['economy', 'balanced']
+      })
+      expect(visionCandidates.length).toBeGreaterThan(0)
+      for (const candidate of visionCandidates) {
+        expect(candidate.agent).toBe('pelago-direct')
+        expect(candidate.agent).not.toBe('claude')
+        expect(candidate.agent).not.toBe('codex')
+      }
+    } finally {
+      registryMocks.overrides = []
+    }
   })
 })

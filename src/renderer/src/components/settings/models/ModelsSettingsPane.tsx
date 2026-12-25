@@ -74,7 +74,9 @@ export function ModelsSettingsPane({
           </div>
           <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
             <Button type="button" size="xs" variant="outline" onClick={openFullModelHub}>
-              <span>{t('pelago.settings.models.openHubBtn', 'Open Hub')}</span>
+              <span>
+                {t('pelago.settings.models.openHubBtn', 'Open Full Routing & FinOps Hub')}
+              </span>
               <ArrowUpRight className="size-3" aria-hidden />
             </Button>
             <Button type="button" size="xs" variant="ghost" onClick={openStatsPane}>

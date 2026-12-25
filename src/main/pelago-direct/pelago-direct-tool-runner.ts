@@ -155,7 +155,64 @@ async function execDeleteFile(
   return { text: `Deleted ${res.displayPath}.`, isError: false }
 }
 
-/** Dispatches a single sandboxed Pelago Direct non-question tool call safely. */
+type DirectSandboxedToolExecutor = (
+  args: Record<string, unknown>,
+  ctx: DirectToolRunContext,
+  secrets: readonly string[],
+  liveBotToolsToken: string | undefined
+) => Promise<DirectToolExecutionOutput>
+
+async function execRunShell(
+  args: Record<string, unknown>,
+  ctx: DirectToolRunContext,
+  secrets: readonly string[],
+  liveBotToolsToken: string | undefined
+): Promise<DirectToolExecutionOutput> {
+  const command = requiredString(args, 'command')
+  // Strip ambient Pelago RPC/CLI auth from non-orchestration shell commands inside isolated workers
+  // so repo test/build scripts cannot read or abuse `orca_botcli_*` credentials.
+  const stripAmbientOrcaAuth =
+    ctx.isStructuredWorkerSession === true && !isSafeSingleStructuredWorkerCommand(command)
+  const res = await resolveSessionBridge(ctx).runCommand({
+    sessionId: ctx.sessionId,
+    spawnToken: ctx.spawnToken,
+    botToolsToken: liveBotToolsToken,
+    stripAmbientOrcaAuth,
+    command,
+    cwd: optionalString(args, 'cwd'),
+    timeoutMs: optionalPositiveInt(args, 'timeout_ms'),
+    signal: ctx.signal,
+    baseEnv: ctx.baseEnv,
+    vaultSecrets: secrets
+  })
+  return { text: res.combinedText, isError: res.isError }
+}
+
+const DIRECT_SANDBOXED_TOOL_EXECUTORS = {
+  read_file: (args, ctx) => execDirectReadFile(args, ctx),
+  list_files: (args, ctx) => execDirectListFiles(args, ctx),
+  grep: (args, ctx) => execDirectGrep(args, ctx),
+  write_file: (args, ctx) => execWriteFile(args, ctx),
+  edit_file: (args, ctx) => execEditFile(args, ctx),
+  delete_file: (args, ctx) => execDeleteFile(args, ctx),
+  extract_grounded: (args, ctx) => execDirectExtractGrounded(args, ctx),
+  web_search: (args, ctx, secrets) => execDirectWebSearch(args, ctx, secrets),
+  web_fetch: (args, ctx, secrets) => execDirectWebFetch(args, ctx, secrets),
+  vault_list_credentials: (_args, ctx, secrets) => execDirectVaultListCredentials(ctx, secrets),
+  vault_http_request: (args, ctx, secrets) => execDirectVaultHttpRequest(args, ctx, secrets),
+  browser_open: (args, ctx, secrets) => execDirectControlledBrowserTool('browser_open', args, ctx, secrets),
+  browser_snapshot: (args, ctx, secrets) => execDirectControlledBrowserTool('browser_snapshot', args, ctx, secrets),
+  browser_click: (args, ctx, secrets) => execDirectControlledBrowserTool('browser_click', args, ctx, secrets),
+  browser_type: (args, ctx, secrets) => execDirectControlledBrowserTool('browser_type', args, ctx, secrets),
+  browser_scroll: (args, ctx, secrets) => execDirectControlledBrowserTool('browser_scroll', args, ctx, secrets),
+  browser_screenshot: (args, ctx, secrets) => execDirectControlledBrowserTool('browser_screenshot', args, ctx, secrets),
+  run_shell: execRunShell
+} as const satisfies Record<
+  Exclude<PelagoDirectToolName, 'ask_user_question'>,
+  DirectSandboxedToolExecutor
+>
+
+/** Dispatches a single sandboxed Pelago Direct non-question tool call safely via the declarative executor map. */
 export async function executeDirectSandboxedTool(
   name: Exclude<PelagoDirectToolName, 'ask_user_question'>,
   args: Record<string, unknown>,
@@ -186,57 +243,8 @@ export async function executeDirectSandboxedTool(
     if (ctx.signal?.aborted) {
       return { text: `Aborted (${name}).`, isError: true }
     }
-    switch (name) {
-      case 'read_file':
-        return scrubOut(await execDirectReadFile(args, ctx))
-      case 'list_files':
-        return scrubOut(await execDirectListFiles(args, ctx))
-      case 'grep':
-        return scrubOut(await execDirectGrep(args, ctx))
-      case 'write_file':
-        return scrubOut(await execWriteFile(args, ctx))
-      case 'edit_file':
-        return scrubOut(await execEditFile(args, ctx))
-      case 'delete_file':
-        return scrubOut(await execDeleteFile(args, ctx))
-      case 'extract_grounded':
-        return scrubOut(await execDirectExtractGrounded(args, ctx))
-      case 'web_search':
-        return scrubOut(await execDirectWebSearch(args, ctx, secrets))
-      case 'web_fetch':
-        return scrubOut(await execDirectWebFetch(args, ctx, secrets))
-      case 'vault_list_credentials':
-        return scrubOut(await execDirectVaultListCredentials(ctx, secrets))
-      case 'vault_http_request':
-        return scrubOut(await execDirectVaultHttpRequest(args, ctx, secrets))
-      case 'browser_open':
-      case 'browser_snapshot':
-      case 'browser_click':
-      case 'browser_type':
-      case 'browser_scroll':
-      case 'browser_screenshot':
-        return scrubOut(await execDirectControlledBrowserTool(name, args, ctx, secrets))
-      case 'run_shell': {
-        const command = requiredString(args, 'command')
-        // Strip ambient Pelago RPC/CLI auth from non-orchestration shell commands inside isolated workers
-        // so repo test/build scripts cannot read or abuse `orca_botcli_*` credentials.
-        const stripAmbientOrcaAuth =
-          ctx.isStructuredWorkerSession === true && !isSafeSingleStructuredWorkerCommand(command)
-        const res = await resolveSessionBridge(ctx).runCommand({
-          sessionId: ctx.sessionId,
-          spawnToken: ctx.spawnToken,
-          botToolsToken: liveBotToolsToken,
-          stripAmbientOrcaAuth,
-          command,
-          cwd: optionalString(args, 'cwd'),
-          timeoutMs: optionalPositiveInt(args, 'timeout_ms'),
-          signal: ctx.signal,
-          baseEnv: ctx.baseEnv,
-          vaultSecrets: secrets
-        })
-        return { text: res.combinedText, isError: res.isError }
-      }
-    }
+    const out = await DIRECT_SANDBOXED_TOOL_EXECUTORS[name](args, ctx, secrets, liveBotToolsToken)
+    return name === 'run_shell' ? out : scrubOut(out)
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error)
     return scrubOut({ text: `Error (${name}): ${msg}`, isError: true })

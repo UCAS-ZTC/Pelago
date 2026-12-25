@@ -53,7 +53,12 @@ export function registerDroppedPathPreparation(
     event: Electron.IpcMainInvokeEvent,
     args: unknown
   ): Promise<PreparedDroppedPaths> => {
-    if (isWindowGone() || event.sender !== mainWebContents) {
+    if (
+      isWindowGone() ||
+      event.sender !== mainWebContents ||
+      !event.senderFrame ||
+      event.senderFrame !== mainWebContents.mainFrame
+    ) {
       throw new Error('Dropped paths must come from the owning window')
     }
     if (!isPrepareDroppedPathsRequest(args)) {

@@ -31,6 +31,7 @@ import {
 } from '../../../../../../../shared/agent-session/failures/agent-session-write-failure'
 import { callStructuredAgentSession } from '@/runtime/native-chat/requests/structured-agent-session-call'
 import { structuredAgentSessionHostSupports } from '@/runtime/native-chat/host-capabilities/structured-agent-session-host-support'
+import { isPelagoDirectDiagnosticNotice } from '../../../messages/notices/pelago-direct-notice-i18n'
 import type { StructuredAgentSessionPendingSend } from './structured-agent-session-pending-sends'
 // Only agentSession.send mutates; stops during earlier local/read-only work prove the request never went out.
 
@@ -86,8 +87,50 @@ const NOT_SENT = agentSessionWriteNotDoneParts('composer-send')
 /** The code a remote call gets when its environment's pairing or identity changed under it. */
 const RUNTIME_ENVIRONMENT_CHANGED = 'runtime_environment_changed'
 
+function extractDirectDiagnosticMessage(value: unknown): string | null {
+  if (typeof value === 'string') {
+    return isPelagoDirectDiagnosticNotice(value) ? value.trim() : null
+  }
+  if (!value || typeof value !== 'object') {
+    return null
+  }
+  const rec = value as Record<string, unknown>
+  if (typeof rec.message === 'string' && isPelagoDirectDiagnosticNotice(rec.message)) {
+    return rec.message.trim()
+  }
+  if (typeof rec.detail === 'string' && isPelagoDirectDiagnosticNotice(rec.detail)) {
+    return rec.detail.trim()
+  }
+  if (typeof rec.reason === 'string' && isPelagoDirectDiagnosticNotice(rec.reason)) {
+    return rec.reason.trim()
+  }
+  if (rec.error && typeof rec.error === 'object') {
+    const nested = extractDirectDiagnosticMessage(rec.error)
+    if (nested) {
+      return nested
+    }
+  }
+  if (rec.refusal && typeof rec.refusal === 'object') {
+    const nested = extractDirectDiagnosticMessage(rec.refusal)
+    if (nested) {
+      return nested
+    }
+  }
+  if (rec.response && typeof rec.response === 'object') {
+    const nested = extractDirectDiagnosticMessage(rec.response)
+    if (nested) {
+      return nested
+    }
+  }
+  return null
+}
+
 /** Explain pre-request compatibility blocks, host refusals or lost contact as not sent. */
 function notSentParts(error: unknown): AgentSessionWriteNoticePart[] {
+  const diagnostic = extractDirectDiagnosticMessage(error)
+  if (diagnostic) {
+    return [{ text: diagnostic }]
+  }
   if (isRuntimeCompatBlockError(error) && error instanceof Error) {
     return [{ text: error.message }, 'notDoneSend']
   }
@@ -173,6 +216,16 @@ export async function attemptStructuredAgentSessionSend(args: {
       error,
       rpcCode: error instanceof RuntimeRpcCallError ? error.code : undefined
     }
+  }
+  const directDiagnostic =
+    answer.kind === 'result' && !answer.result.ok
+      ? extractDirectDiagnosticMessage(answer.result.refusal)
+      : answer.kind === 'thrown'
+        ? extractDirectDiagnosticMessage(answer.error)
+        : null
+  if (directDiagnostic) {
+    args.reconcile(false)
+    return { kind: 'not-sent', parts: [{ text: directDiagnostic }] }
   }
   args.reconcile(structuredAgentSessionSendEvidence(answer).kind === 'uncertain')
   // A recorded reply can still reconcile retained input after its caller's deadline.

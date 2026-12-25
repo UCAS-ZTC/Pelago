@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 import type { IpcHandleRegistrar } from '../../lazy-ipc-handle-group'
 import type { GitHubPrStartPoint, GitPushTarget } from '../../../../shared/worktree/types'
 import { isFolderRepo } from '../../../../shared/repository/repo-kind'
@@ -28,9 +29,11 @@ export function registerReviewBaseHandlers(
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
   const { store, runtime } = context
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
 
-  ipc.handle(
+  trustedIpc.handle(
     'worktrees:resolvePrBase',
+    'main-only',
     async (
       _event,
       args: {
@@ -104,8 +107,9 @@ export function registerReviewBaseHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'worktrees:resolveMrBase',
+    'main-only',
     async (
       _event,
       args: {

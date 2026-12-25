@@ -55,6 +55,7 @@ export const PELAGO_CREDENTIAL_VAULT_METHODS = [
       )
       try {
         const entry = await getHostPelagoCredentialVaultStore().upsertEntry(params)
+        context.runtime.notifyBotsChanged?.({ kinds: ['settings'] })
         return { entry }
       } catch (err) {
         mapVaultError(err)
@@ -73,6 +74,9 @@ export const PELAGO_CREDENTIAL_VAULT_METHODS = [
       )
       try {
         const deleted = await getHostPelagoCredentialVaultStore().deleteEntry(params.id)
+        if (deleted) {
+          context.runtime.notifyBotsChanged?.({ kinds: ['settings'] })
+        }
         return { deleted }
       } catch (err) {
         mapVaultError(err)

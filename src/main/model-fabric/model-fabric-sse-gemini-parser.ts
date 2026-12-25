@@ -1,7 +1,11 @@
 // Streaming SSE parser: Gemini `:streamGenerateContent?alt=sse` -> canonical stream IR events.
 import { extractGeminiUsage, mapGeminiFinishReason } from './model-fabric-gemini-response-codec'
 import { emptyIrUsage, isJsonRecord, type ModelFabricIrStopReason } from './model-fabric-ir-types'
-import { iterateSseEvents } from './model-fabric-sse-usage'
+import {
+  buildMalformedSseErrorEvent,
+  buildStreamEndEvent,
+  iterateSseEvents
+} from './model-fabric-sse-usage'
 import {
   mergeStreamUsage,
   type ModelFabricStreamEvent,
@@ -22,6 +26,8 @@ export async function* parseGeminiSseStream(
   let callSeq = 0
   let sawToolCall = false
   let sawFinishReason = false
+  let sawOutput = false
+  let malformedEventCount = 0
   let stopReason: ModelFabricIrStopReason = 'end_turn'
   let respId = `gem_${Date.now()}`
   let respModel = options.model
@@ -38,9 +44,11 @@ export async function* parseGeminiSseStream(
     try {
       parsed = JSON.parse(trimmed)
     } catch {
+      malformedEventCount += 1
       continue
     }
     if (!isJsonRecord(parsed)) {
+      malformedEventCount += 1
       continue
     }
     // Gemini can emit in-band error JSON inside HTTP 200 SSE streams.
@@ -95,6 +103,7 @@ export async function* parseGeminiSseStream(
             ? part.thought_signature
             : undefined
       if (part.thought === true && (typeof part.text === 'string' || sig !== undefined)) {
+        sawOutput = true
         if (textKey) {
           yield {
             kind: 'block_stop',
@@ -120,6 +129,7 @@ export async function* parseGeminiSseStream(
           thinkingSig = sig
         }
       } else if (typeof part.text === 'string' && (part.text.length > 0 || sig !== undefined)) {
+        sawOutput = true
         if (thinkingKey) {
           yield {
             kind: 'block_stop',
@@ -161,6 +171,7 @@ export async function* parseGeminiSseStream(
             textSig = undefined
           }
           sawToolCall = true
+          sawOutput = true
           const callId =
             typeof rawCall.id === 'string' && rawCall.id
               ? rawCall.id
@@ -211,6 +222,10 @@ export async function* parseGeminiSseStream(
     }
   }
 
+  if (malformedEventCount > 0 && !sawOutput) {
+    yield buildMalformedSseErrorEvent(malformedEventCount)
+    return
+  }
   if (!started) {
     yield { kind: 'stream_start', id: respId, model: respModel }
   }
@@ -233,5 +248,5 @@ export async function* parseGeminiSseStream(
       ? 'tool_use'
       : stopReason
     : 'incomplete'
-  yield { kind: 'stream_end', stopReason: finalStop, usage: { ...usage } }
+  yield buildStreamEndEvent(finalStop, { ...usage }, malformedEventCount)
 }

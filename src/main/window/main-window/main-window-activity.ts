@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../../ipc/renderer-requests/main-renderer-sender-trust'
 
 const ACTIVE_CHANGED_CHANNEL = 'window:active-changed'
 const IS_ACTIVE_CHANNEL = 'window:isActive'
@@ -39,7 +40,9 @@ export function installMainWindowActivityRelay(window: ActivityWindow): { dispos
   window.on('restore', relay)
   window.on('hide', relay)
   window.on('show', relay)
-  ipcMain.handle(IS_ACTIVE_CHANNEL, () => isWindowActive(window))
+  createTrustedIpcRegistrar(ipcMain).handle(IS_ACTIVE_CHANNEL, 'all-trusted-ui', () =>
+    isWindowActive(window)
+  )
   // Why only the handler: the window's own listeners go away with it.
   return { dispose: () => ipcMain.removeHandler(IS_ACTIVE_CHANNEL) }
 }

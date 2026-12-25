@@ -135,10 +135,11 @@ export const AVAILABILITY_PIECES: Record<
     ),
   modelNotSelected: (values) =>
     values?.agent === 'Pelago Direct' ||
+    values?.agent === 'pelago-direct' ||
     values?.agent === translate('pelago.direct.agentName', 'Pelago Direct')
       ? translate(
-          'pelago.direct.noReadyModel',
-          'No enabled Model Routing Center provider is ready for Pelago Direct. Open Shared Brain → Model Routing to add an API key or local Ollama model, or switch to another coding agent below.'
+          'pelago.direct.modelNotSelected',
+          'No Model Routing Center provider is configured for Pelago Direct yet. Add an API key or connect local Ollama in Model Routing Center, then try again.'
         )
       : translate(
           'components.native-chat.failureWords.modelNotSelected',

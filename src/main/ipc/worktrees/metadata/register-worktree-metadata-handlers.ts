@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 import type { IpcHandleRegistrar } from '../../lazy-ipc-handle-group'
 import { worktreeLineageRevision } from './worktree-lineage-revision'
 import type { WorktreeMeta } from '../../../../shared/worktree/meta-types'
@@ -35,8 +36,10 @@ export function registerWorktreeMetadataHandlers(
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
   const { mainWindow, store, runtime } = context
-  ipc.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
     'worktrees:updateMeta',
+    'main-only',
     (
       _event,
       args: {
@@ -94,7 +97,7 @@ export function registerWorktreeMetadataHandlers(
     }
   )
 
-  ipc.handle('worktrees:listLineage', async (_event, args?: { sinceRevision?: string }) => {
+  trustedIpc.handle('worktrees:listLineage', 'main-and-space', async (_event, args?: { sinceRevision?: string }) => {
     const initialRevision = worktreeLineageRevision(store)
     if (
       initialRevision !== null &&
@@ -115,8 +118,9 @@ export function registerWorktreeMetadataHandlers(
     }
   })
 
-  ipc.handle(
+  trustedIpc.handle(
     'worktrees:updateLineage',
+    'main-and-space',
     async (
       _event,
       args: {
@@ -149,7 +153,7 @@ export function registerWorktreeMetadataHandlers(
     }
   )
 
-  ipc.handle('worktrees:persistSortOrder', (_event, args: WorktreeSortOrderRequest) => {
+  trustedIpc.handle('worktrees:persistSortOrder', 'main-only', (_event, args: WorktreeSortOrderRequest) => {
     if (!Array.isArray(args?.orderedIds) || args.orderedIds.length === 0) {
       return
     }
@@ -161,7 +165,7 @@ export function registerWorktreeMetadataHandlers(
     )
   })
 
-  ipc.handle('worktrees:getBranchRenameFailureOutput', (_event, args: { worktreeId: string }) => {
+  trustedIpc.handle('worktrees:getBranchRenameFailureOutput', 'main-only', (_event, args: { worktreeId: string }) => {
     if (typeof args?.worktreeId !== 'string' || args.worktreeId.length === 0) {
       return null
     }

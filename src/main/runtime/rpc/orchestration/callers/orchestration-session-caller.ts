@@ -35,6 +35,7 @@ import { structuredWorkerHostScope } from '../../../orchestration/terminal-autho
 import { BOT_ITEM_WRITE_METHOD_NAMES } from '../../../../../shared/bots/bot-items'
 import { CONNECTOR_POST_METHOD_NAMES } from '../../../../../shared/connector-action-contract'
 import type { RpcRequest } from '../../core'
+import { getActiveBotCliAuth, type BotCliAuthSession } from '../../server/bot-cli-auth-tokens'
 import { BACKGROUND_WAKE_SENDER } from '../../../../../shared/orchestration/mailbox/background-wake-sender'
 import { isOwnBackgroundWakeSend } from '../../../orchestration/mailbox/senders/own-background-wake'
 import type { OrchestrationCallerField } from '../../methods/orchestration/access/orchestration-method-access'
@@ -42,6 +43,8 @@ import type { OrchestrationCallerField } from '../../methods/orchestration/acces
 export type OrchestrationRequestRoute = {
   /** Set only by the paired WebSocket route: the request came from another host's client. */
   pairedDeviceId?: string
+  /** Optional explicit transport bot-cli identity override (defaults to active AsyncLocalStorage). */
+  botCliAuth?: BotCliAuthSession | null
 }
 
 export type ResolvedOrchestrationRequest = {
@@ -69,18 +72,24 @@ const SESSION_CALLER_METHODS: ReadonlySet<string> = new Set([
   ...CONNECTOR_POST_METHOD_NAMES
 ])
 
-/** Detect session evidence or a declared session caller synchronously so terminal calls avoid another async hop. */
+const sameSessionId = (a: string, b: string): boolean =>
+  (isOrcaSessionId(a) ? canonicalOrcaSessionId(a) : a) ===
+  (isOrcaSessionId(b) ? canonicalOrcaSessionId(b) : b)
+
+/** Detect session evidence, transport bot-cli auth, or a declared session caller synchronously. */
 export function needsOrchestrationCallerResolution(
   request: RpcRequest,
   callerField: OrchestrationCallerField | undefined
 ): boolean {
+  const hasBotCliAuth = getActiveBotCliAuth() !== null
   if (SESSION_CALLER_METHODS.has(request.method)) {
-    return request.orchestrationCompatibilityEvidence?.agentSessionId !== undefined
+    return hasBotCliAuth || request.orchestrationCompatibilityEvidence?.agentSessionId !== undefined
   }
   if (!request.method.startsWith('orchestration.')) {
     return false
   }
   return (
+    hasBotCliAuth ||
     request.orchestrationCompatibilityEvidence?.agentSessionId !== undefined ||
     declaredSessionAddress(request, callerField) !== undefined
   )
@@ -107,13 +116,34 @@ export async function resolveOrchestrationSessionCaller(
   /** The method's declared caller field (its access declaration), if it reads one. */
   callerField: OrchestrationCallerField | undefined
 ): Promise<ResolvedOrchestrationRequest> {
+  const botCliAuth = route?.botCliAuth !== undefined ? route.botCliAuth : getActiveBotCliAuth()
+  if (botCliAuth?.kind === 'shared-tool-process') {
+    throw new OrchestrationError(
+      'consumer_fenced',
+      'A shared tool process cannot act as an orchestration or bot session caller. No effects were applied.',
+      NO_EFFECTS
+    )
+  }
   const evidence = request.orchestrationCompatibilityEvidence
-  if (evidence?.agentSessionId === undefined) {
+  if (
+    botCliAuth?.kind === 'session' &&
+    evidence?.agentSessionId !== undefined &&
+    (typeof evidence.agentSessionId !== 'string' ||
+      !sameSessionId(botCliAuth.sessionId, evidence.agentSessionId))
+  ) {
+    throw new OrchestrationError(
+      'consumer_fenced',
+      `This caller is agent session ${botCliAuth.sessionId} and cannot act as ${String(evidence.agentSessionId)}. No effects were applied.`,
+      NO_EFFECTS
+    )
+  }
+  const claimed: unknown =
+    botCliAuth?.kind === 'session' ? botCliAuth.sessionId : evidence?.agentSessionId
+  if (claimed === undefined) {
     return {
       request: bindDeclaredSessionAddress(runtime.getOrchestrationDb(), request, callerField)
     }
   }
-  const claimed: unknown = evidence?.agentSessionId
   if (route?.pairedDeviceId !== undefined) {
     throw hostBoundary(
       'This request reached Orca from a paired client, and an Orca session ID identifies a caller only on the host that runs that session.'

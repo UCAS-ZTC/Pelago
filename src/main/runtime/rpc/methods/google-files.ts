@@ -78,7 +78,7 @@ export const GOOGLE_FILES_METHODS = [
     permission: 'workspace',
     params: DriveUploadParams,
     handler: async (params, context) =>
-      uploadDrive(await googleApiForCaller(params, context), {
+      uploadDrive(await googleApiForCaller(params, context, [], { write: true }), {
         ...params,
         askedBy: await googleWriteAskedBy(params, context)
       })
@@ -88,7 +88,7 @@ export const GOOGLE_FILES_METHODS = [
     permission: 'workspace',
     params: DriveMkdirParams,
     handler: async (params, context) =>
-      makeFolder(await googleApiForCaller(params, context), {
+      makeFolder(await googleApiForCaller(params, context, [], { write: true }), {
         ...params,
         askedBy: await googleWriteAskedBy(params, context)
       })
@@ -97,14 +97,15 @@ export const GOOGLE_FILES_METHODS = [
     name: 'google.drive.move',
     permission: 'workspace',
     params: DriveMoveParams,
-    handler: async (params, context) => moveDrive(await googleApiForCaller(params, context), params)
+    handler: async (params, context) =>
+      moveDrive(await googleApiForCaller(params, context, [], { write: true }), params)
   }),
   defineMethod({
     name: 'google.drive.share',
     permission: 'workspace',
     params: DriveShareParams,
     handler: async (params, context) =>
-      shareDrive(await googleApiForCaller(params, context), {
+      shareDrive(await googleApiForCaller(params, context, [], { write: true }), {
         ...params,
         askedBy: await googleWriteAskedBy(params, context)
       })
@@ -120,7 +121,7 @@ export const GOOGLE_FILES_METHODS = [
     permission: 'workspace',
     params: DocsCreateParams,
     handler: async (params, context) =>
-      createDoc(await googleApiForCaller(params, context), {
+      createDoc(await googleApiForCaller(params, context, [], { write: true }), {
         ...params,
         askedBy: await googleWriteAskedBy(params, context)
       })
@@ -129,21 +130,22 @@ export const GOOGLE_FILES_METHODS = [
     name: 'google.docs.append',
     permission: 'workspace',
     params: DocsAppendParams,
-    handler: async (params, context) => appendDoc(await googleApiForCaller(params, context), params)
+    handler: async (params, context) =>
+      appendDoc(await googleApiForCaller(params, context, [], { write: true }), params)
   }),
   defineMethod({
     name: 'google.docs.replace',
     permission: 'workspace',
     params: DocsReplaceParams,
     handler: async (params, context) =>
-      replaceInDoc(await googleApiForCaller(params, context), params)
+      replaceInDoc(await googleApiForCaller(params, context, [], { write: true }), params)
   }),
   defineMethod({
     name: 'google.docs.comment',
     permission: 'workspace',
     params: DocsCommentParams,
     handler: async (params, context) =>
-      commentOnDoc(await googleApiForCaller(params, context), {
+      commentOnDoc(await googleApiForCaller(params, context, [], { write: true }), {
         ...params,
         text: (await attributedGoogleText(params.text, params, context)) ?? params.text
       })
@@ -153,7 +155,7 @@ export const GOOGLE_FILES_METHODS = [
     permission: 'workspace',
     params: SheetsCreateParams,
     handler: async (params, context) =>
-      createSheet(await googleApiForCaller(params, context), params.title)
+      createSheet(await googleApiForCaller(params, context, [], { write: true }), params.title)
   }),
   defineMethod({
     name: 'google.sheets.read',
@@ -166,20 +168,20 @@ export const GOOGLE_FILES_METHODS = [
     permission: 'workspace',
     params: SheetsWriteParams,
     handler: async (params, context) =>
-      writeSheet(await googleApiForCaller(params, context), params)
+      writeSheet(await googleApiForCaller(params, context, [], { write: true }), params)
   }),
   defineMethod({
     name: 'google.sheets.append',
     permission: 'workspace',
     params: SheetsAppendParams,
     handler: async (params, context) =>
-      appendSheet(await googleApiForCaller(params, context), params)
+      appendSheet(await googleApiForCaller(params, context, [], { write: true }), params)
   }),
   defineMethod({
     name: 'google.sheets.upsert',
     permission: 'workspace',
     params: SheetsUpsertParams,
     handler: async (params, context) =>
-      upsertSheet(await googleApiForCaller(params, context), params)
+      upsertSheet(await googleApiForCaller(params, context, [], { write: true }), params)
   })
 ] as const

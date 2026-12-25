@@ -4,6 +4,7 @@ import { readFile, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from './lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from './renderer-requests/main-renderer-sender-trust'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { GOOGLE_CLIENT_FILE_MAX_BYTES } from '../../shared/google/google-client-config'
@@ -99,14 +100,18 @@ export function registerGoogleSetupHandlers(ipc: IpcHandleRegistrar = ipcMain): 
     ipcMain.removeHandler('googleSetup:stopWatchingDownloads')
     ipcMain.removeHandler('googleSetup:findDownloadedKey')
   }
-  ipc.handle('googleSetup:pickClientFile', (event) => pickClientFile(event))
-  ipc.handle('googleSetup:saveAppFile', (event, raw: unknown) => saveAppFile(event, raw))
-  ipc.handle('googleSetup:watchDownloads', (event) => watchDownloads(event))
-  ipc.handle('googleSetup:stopWatchingDownloads', (event) => {
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle('googleSetup:pickClientFile', 'main-only', (event) => pickClientFile(event))
+  trustedIpc.handle('googleSetup:saveAppFile', 'main-only', (event, raw: unknown) =>
+    saveAppFile(event, raw)
+  )
+  trustedIpc.handle('googleSetup:watchDownloads', 'main-only', (event) => watchDownloads(event))
+  trustedIpc.handle('googleSetup:stopWatchingDownloads', 'main-only', (event) => {
     downloadWatches.get(event.sender.id)?.()
   })
-  ipc.handle(
+  trustedIpc.handle(
     'googleSetup:findDownloadedKey',
+    'main-only',
     (_event, raw: unknown): Promise<GoogleSetupFoundKey | null> => {
       const { since, projectId } = FindKeyArgs.parse(raw)
       return findGoogleKeyInFolder(app.getPath('downloads'), {

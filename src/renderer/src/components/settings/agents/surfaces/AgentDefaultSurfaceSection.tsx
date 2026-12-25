@@ -3,6 +3,7 @@ import { useEffect, useId, type JSX, type ReactNode } from 'react'
 import { Check, ChevronRight } from 'lucide-react'
 import { toast } from 'sonner'
 import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
+import { hasAnyEnabledExternalAgents } from '../../../../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import type { AgentDefaultSurface } from '../../../../../../shared/native-chat/settings/native-chat-appearance-settings'
 import { normalizeAgentDefaultSurface } from '../../../../../../shared/native-chat/settings/native-chat-providers'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
@@ -143,6 +144,7 @@ export function AgentDefaultSurfaceSection({
     updateFailedMessage: getHostSettingUpdateFailedMessage(hostLabel, t)
   })
   const onServer = hostScope.target.kind === 'environment'
+  const hasExternalAgents = hasAnyEnabledExternalAgents(settings.pelagoEnabledExternalAgents)
   const serverReady = hostScope.available && hostSurface.setting.state === 'ready'
   const pending = mutation.isPending('default-surface') || (onServer && !serverReady)
   const surface = onServer
@@ -171,6 +173,34 @@ export function AgentDefaultSurfaceSection({
     })
   }
   if (presentation === 'switch') {
+    if (!hasExternalAgents) {
+      return (
+        <SettingsGroup>
+          <SettingsRow
+            label={
+              <span className="text-base font-semibold">
+                {t('pelago.settings.chat.zeroCliActiveTitle', 'Built-in Chat UI is active')}
+              </span>
+            }
+            description={t(
+              'pelago.settings.chat.zeroCliActiveDesc',
+              'Pelago Direct employees and Engineering AI assistants use the built-in rich Chat UI by default; appearance settings below apply live. To configure terminal vs. chat launch for external coding CLIs, enable them in Settings → Agents.'
+            )}
+            control={
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  useAppStore.getState().openSettingsTarget({ pane: 'agents', repoId: null })
+                }
+              >
+                {t('pelago.accounts.openAgentsSettings', 'Settings → Agents')}
+              </Button>
+            }
+          />
+        </SettingsGroup>
+      )
+    }
     return (
       <SettingsGroup>
         <SettingsRow
@@ -207,72 +237,92 @@ export function AgentDefaultSurfaceSection({
       </SettingsGroup>
     )
   }
+  const tilesGroup = (
+    <SettingsGroup
+      title={title}
+      description={
+        !onServer
+          ? t(
+              'settings.agents.defaultSurfaceDescription',
+              'The default for agents on this computer.'
+            )
+          : hostSurface.setting.state === 'unsupported'
+            ? getHostSettingUnsupportedNote(hostLabel, t)
+            : t(
+                'settings.agents.defaultSurfaceServerDescription',
+                "The default for agents {{host}} starts itself, such as from its CLI or orchestration workers. Agents you open from this computer follow This computer's choice.",
+                { host: hostLabel }
+              )
+      }
+      bodyClassName="py-4"
+    >
+      <div
+        role="radiogroup"
+        aria-label={title}
+        aria-busy={pending}
+        className="grid gap-3.5 @2xl:grid-cols-2"
+      >
+        <SurfaceTile
+          name={name}
+          pending={pending}
+          checked={surface === 'chat'}
+          title={t('settings.agents.defaultOpensAsChat', 'Chat')}
+          description={t(
+            'settings.agents.defaultSurfaceChatDescription',
+            'Rich messages, visuals and images.'
+          )}
+          preview={<ChatSurfacePreview />}
+          onSelect={() => choose('chat')}
+          selectOnClick={onServer}
+        />
+        <SurfaceTile
+          name={name}
+          pending={pending}
+          checked={surface === 'terminal'}
+          title={t('settings.agents.defaultSurfaceTerminal', 'Terminal')}
+          description={t(
+            'settings.agents.defaultSurfaceTerminalDescription',
+            'Each agent’s own CLI.'
+          )}
+          preview={<TerminalSurfacePreview settings={settings} />}
+          onSelect={() => choose('terminal')}
+          selectOnClick={onServer}
+        />
+      </div>
+      {onServer ? null : (
+        <div className="mt-3 flex justify-end">
+          <button
+            type="button"
+            onClick={revealInstalledAgentChoice}
+            className="inline-flex items-center gap-0.5 rounded-sm text-[13px] font-medium underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            {t('settings.agents.defaultSurfacePerAgent', 'Choose per agent')}
+            <ChevronRight className="size-3.5" />
+          </button>
+        </div>
+      )}
+    </SettingsGroup>
+  )
+
+  if (!onServer && !hasExternalAgents) {
+    return (
+      <div id={AGENT_DEFAULT_SURFACE_SECTION_ID} className="@container scroll-mt-8">
+        <details className="rounded-xl border border-border/80 bg-card/50 px-4 py-3">
+          <summary className="cursor-pointer text-xs font-medium text-muted-foreground select-none hover:text-foreground">
+            {t(
+              'pelago.settings.agents.externalSurfaceCollapsed',
+              'External CLI launch mode (applies only after enabling external IDE / CLI engines)'
+            )}
+          </summary>
+          <div className="mt-3">{tilesGroup}</div>
+        </details>
+      </div>
+    )
+  }
+
   return (
     <div id={AGENT_DEFAULT_SURFACE_SECTION_ID} className="@container scroll-mt-8">
-      <SettingsGroup
-        title={title}
-        description={
-          !onServer
-            ? t(
-                'settings.agents.defaultSurfaceDescription',
-                'The default for agents on this computer.'
-              )
-            : hostSurface.setting.state === 'unsupported'
-              ? getHostSettingUnsupportedNote(hostLabel, t)
-              : t(
-                  'settings.agents.defaultSurfaceServerDescription',
-                  "The default for agents {{host}} starts itself, such as from its CLI or orchestration workers. Agents you open from this computer follow This computer's choice.",
-                  { host: hostLabel }
-                )
-        }
-        bodyClassName="py-4"
-      >
-        <div
-          role="radiogroup"
-          aria-label={title}
-          aria-busy={pending}
-          className="grid gap-3.5 @2xl:grid-cols-2"
-        >
-          <SurfaceTile
-            name={name}
-            pending={pending}
-            checked={surface === 'chat'}
-            title={t('settings.agents.defaultOpensAsChat', 'Chat')}
-            description={t(
-              'settings.agents.defaultSurfaceChatDescription',
-              'Rich messages, visuals and images.'
-            )}
-            preview={<ChatSurfacePreview />}
-            onSelect={() => choose('chat')}
-            selectOnClick={onServer}
-          />
-          <SurfaceTile
-            name={name}
-            pending={pending}
-            checked={surface === 'terminal'}
-            title={t('settings.agents.defaultSurfaceTerminal', 'Terminal')}
-            description={t(
-              'settings.agents.defaultSurfaceTerminalDescription',
-              'Each agent’s own CLI.'
-            )}
-            preview={<TerminalSurfacePreview settings={settings} />}
-            onSelect={() => choose('terminal')}
-            selectOnClick={onServer}
-          />
-        </div>
-        {onServer ? null : (
-          <div className="mt-3 flex justify-end">
-            <button
-              type="button"
-              onClick={revealInstalledAgentChoice}
-              className="inline-flex items-center gap-0.5 rounded-sm text-[13px] font-medium underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
-              {t('settings.agents.defaultSurfacePerAgent', 'Choose per agent')}
-              <ChevronRight className="size-3.5" />
-            </button>
-          </div>
-        )}
-      </SettingsGroup>
+      {tilesGroup}
     </div>
   )
 }

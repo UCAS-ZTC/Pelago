@@ -685,4 +685,78 @@ describe('PelagoIdeAgentPanel', () => {
     expect(askTrigger?.getAttribute('data-pelago-ide-agent-mode')).toBe('ask')
     expect(askTrigger?.textContent).toContain('Ask')
   })
+
+  it('switches cross-engine sessions by starting a new thread with preserved draft while hot-switching same-engine pelago-direct models (R1-29 + R1-45)', () => {
+    mocks.fabricState = {
+      providers: [
+        {
+          id: 'deepseek',
+          label: 'DeepSeek',
+          presetId: 'deepseek',
+          protocol: 'openai-chat',
+          enabled: true,
+          baseUrl: 'http://127.0.0.1:18923/v1',
+          authHeaderMode: 'bearer',
+          keys: [{ keyId: 'k1', label: 'Primary', maskedTail: '...1234', enabled: true, order: 0, addedAt: 0 }],
+          models: [
+            { id: 'deepseek-chat', enabled: true },
+            { id: 'deepseek-reasoner', enabled: true }
+          ],
+          failover: { cooldownMs: 60_000, maxAttempts: 3 },
+          createdAt: 0,
+          updatedAt: 0
+        }
+      ],
+      routeGroups: [],
+      loading: false
+    }
+    useAppStore.setState({
+      detectedAgentIds: ['claude', 'codex'],
+      settings: {
+        ...useAppStore.getState().settings,
+        pelagoEnabledExternalAgents: ['claude']
+      } as never
+    })
+    setPelagoIdeAgentSession({
+      sessionId: 'sess-claude-1',
+      tabId: 'tab-claude-1',
+      agent: 'claude',
+      title: 'Claude Session',
+      hostId: LOCAL_EXECUTION_HOST_ID,
+      worktreeId: 'wt-1'
+    })
+
+    render(
+      <TooltipProvider>
+        <PelagoIdeAgentPanel worktreeId="wt-1" width={360} />
+      </TooltipProvider>
+    )
+
+    // R1-45: textarea uses CSS field-sizing: content instead of sync scrollHeight layout thrashing.
+    const textarea = document.querySelector('[data-pelago-ide-agent-input]') as HTMLTextAreaElement
+    expect(textarea.className).toContain('[field-sizing:content]')
+
+    // Draft text typed before switching engine must survive into the new thread!
+    fireEvent.change(textarea, { target: { value: 'Keep this unsent draft' } })
+
+    // Open model routing picker and pick a Model Routing Center model (cross-engine claude -> pelago-direct).
+    fireEvent.click(document.querySelector('[data-pelago-ide-model-picker]') as HTMLButtonElement)
+    const modelBtn = document.querySelector('[data-pelago-ide-model-option="deepseek/deepseek-reasoner"]') as HTMLButtonElement
+    expect(modelBtn).toBeTruthy()
+    fireEvent.click(modelBtn)
+
+    // A brand-new unstarted thread is created for pelago-direct, original claude thread stays untouched, draft is preserved!
+    const threads = getPelagoIdeAgentThreads(LOCAL_EXECUTION_HOST_ID, 'wt-1')
+    expect(threads.length).toBe(2)
+    const claudeThread = threads.find((th) => th.sessionId === 'sess-claude-1')
+    const directThread = threads.find((th) => th.sessionId === null)
+    expect(claudeThread?.agent).toBe('claude')
+    expect(directThread?.agent).toBe('pelago-direct')
+    expect(directThread?.modelSelection).toEqual({
+      providerId: 'deepseek',
+      modelId: 'deepseek-reasoner'
+    })
+    const nextTextarea = document.querySelector('[data-pelago-ide-agent-input]') as HTMLTextAreaElement
+    expect(nextTextarea.value).toBe('Keep this unsent draft')
+  })
 })

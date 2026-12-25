@@ -12,6 +12,7 @@ import {
   pluginFrameThemeSchema
 } from '../../plugins/panels/guest-isolation/plugin-frame-theme-snapshot'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import { rendererPanelOwner } from './plugin-panel-owner-key'
 
 const readPanelEntryArgsSchema = lazyZodSchema(() =>
@@ -71,7 +72,8 @@ export function registerPluginFrameEntryHandlers(
     return { ...entry, guest }
   }
 
-  ipc.handle('plugins:readPanelEntry', (event, args: unknown) => {
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle('plugins:readPanelEntry', 'main-only', (event, args: unknown) => {
     const parsed = readPanelEntryArgsSchema.parse(args)
     notePluginFrameTheme(parsed.theme)
     return openFrameEntry(event.sender, {
@@ -81,7 +83,7 @@ export function registerPluginFrameEntryHandlers(
     })
   })
 
-  ipc.handle('plugins:readCustomEditorEntry', (event, args: unknown) => {
+  trustedIpc.handle('plugins:readCustomEditorEntry', 'main-only', (event, args: unknown) => {
     const parsed = readCustomEditorEntryArgsSchema.parse(args)
     notePluginFrameTheme(parsed.theme)
     return openFrameEntry(event.sender, {

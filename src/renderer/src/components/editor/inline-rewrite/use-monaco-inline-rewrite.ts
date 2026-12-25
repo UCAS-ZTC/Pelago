@@ -4,6 +4,11 @@ import { startInlineRewriteStream, type InlineRewriteStreamHandle } from '@/runt
 import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
 import type { ModelFabricSelection } from '../../../../../shared/model-fabric/model-fabric-schemas'
 import {
+  clampMonacoLineNumber,
+  getLiveMonacoModelLineCount,
+  safeMonacoLineMaxColumn
+} from '../monaco/monaco-view-state-persistence'
+import {
   INITIAL_INLINE_REWRITE_STATE,
   applyMonacoUndoableEdits,
   captureMonacoSelectionSnapshot,
@@ -76,10 +81,13 @@ export function useMonacoInlineRewrite(params: {
     undoBoundary: 'start' | 'middle' | 'end' | 'both'
   ): number => {
     const model = targetEditor.getModel()
-    if (!model) { return cur.currentEndLine }
+    const lineCount = getLiveMonacoModelLineCount(model)
+    if (!model || lineCount < 1) { return cur.currentEndLine }
+    const startLine = clampMonacoLineNumber(model, cur.startLine) ?? 1
+    const endLine = Math.max(startLine, clampMonacoLineNumber(model, cur.currentEndLine) ?? startLine)
     const spec = resolveWholeSelectionReplaceEdit({
-      startLine: cur.startLine, endLine: cur.currentEndLine, text, eol: model.getEOL(),
-      lineCount: model.getLineCount(), getLineMaxColumn: (ln) => model.getLineMaxColumn(ln), isEmptyLineInsertion: cur.isEmptyLineInsertion
+      startLine, endLine, text, eol: model.getEOL(),
+      lineCount, getLineMaxColumn: (ln) => safeMonacoLineMaxColumn(model, ln), isEmptyLineInsertion: cur.isEmptyLineInsertion
     })
     if (spec.noOp) {
       if (undoBoundary === 'end' || undoBoundary === 'both') { targetEditor.pushUndoStop() }
@@ -98,6 +106,7 @@ export function useMonacoInlineRewrite(params: {
 
   const openPrompt = useCallback(() => {
     if (!enabled || !mountedEditor) { return }
+    if (getLiveMonacoModelLineCount(mountedEditor.getModel()) < 1) { return }
     const cur = stateRef.current
     if (cur.phase === 'streaming' || cur.phase === 'reviewing') { return }
     const snap = captureMonacoSelectionSnapshot(mountedEditor)
@@ -116,7 +125,8 @@ export function useMonacoInlineRewrite(params: {
     lastNormalizedRef.current = null
     const cur = stateRef.current
     const model = mountedEditor?.getModel()
-    if (mountedEditor && model && cur.hasAppliedEdit && model.uri.toString() === cur.modelUri) {
+    const lineCount = getLiveMonacoModelLineCount(model)
+    if (mountedEditor && model && lineCount >= 1 && cur.hasAppliedEdit && model.uri.toString() === cur.modelUri) {
       const pending = cur.hunks.filter((h) => h.status === 'pending')
       const hasAccepted = cur.hunks.some((h) => h.status === 'accepted')
       if (cur.phase === 'reviewing' && pending.length > 0 && hasAccepted) {
@@ -124,9 +134,11 @@ export function useMonacoInlineRewrite(params: {
         runGuardedModelEdit(isApplyingEditRef, () => {
           mountedEditor.pushUndoStop()
           for (const hunk of pending.toReversed()) {
+            const liveLineCount = getLiveMonacoModelLineCount(model)
+            if (liveLineCount < 1) { break }
             const spec = resolveHunkRejectEdit({
-              hunk, eol: model.getEOL(), lineCount: model.getLineCount(),
-              getLineMaxColumn: (ln) => model.getLineMaxColumn(ln), preserveSingleEmptyLine: singleEmpty
+              hunk, eol: model.getEOL(), lineCount: liveLineCount,
+              getLineMaxColumn: (ln) => safeMonacoLineMaxColumn(model, ln), preserveSingleEmptyLine: singleEmpty
             })
             applyMonacoUndoableEdits(mountedEditor, [{ range: spec.range, text: spec.text }])
           }
@@ -223,13 +235,14 @@ export function useMonacoInlineRewrite(params: {
   const rejectHunk = useCallback((hunkId: string) => {
     if (!mountedEditor) { return }
     const model = mountedEditor.getModel()
+    const lineCount = getLiveMonacoModelLineCount(model)
     const cur = stateRef.current
-    if (!model || model.uri.toString() !== cur.modelUri) { abortAndReset(); return }
+    if (!model || lineCount < 1 || model.uri.toString() !== cur.modelUri) { abortAndReset(); return }
     const target = cur.hunks.find((h) => h.id === hunkId && h.status === 'pending')
     if (!target) { return }
     const editSpec = resolveHunkRejectEdit({
-      hunk: target, eol: model.getEOL(), lineCount: model.getLineCount(),
-      getLineMaxColumn: (ln) => model.getLineMaxColumn(ln), preserveSingleEmptyLine: cur.isEmptyLineInsertion && cur.hunks.length === 1
+      hunk: target, eol: model.getEOL(), lineCount,
+      getLineMaxColumn: (ln) => safeMonacoLineMaxColumn(model, ln), preserveSingleEmptyLine: cur.isEmptyLineInsertion && cur.hunks.length === 1
     })
     applyEdit(mountedEditor, editSpec.range, editSpec.text, 'both')
     const nextHunks = shiftHunksAfterReject(cur.hunks, hunkId, editSpec.deltaLines)
@@ -247,10 +260,13 @@ export function useMonacoInlineRewrite(params: {
     const cur = stateRef.current
     const pending = cur.hunks.filter((h) => h.status === 'pending')
     if (pending.length === 0 || !mountedEditor) { return }
+    const model = mountedEditor.getModel()
     const nextIndex = (cur.activeHunkIndex + (direction === 'next' ? 1 : -1) + pending.length) % pending.length
     const hunk = pending[nextIndex]
     if (!hunk) { return }
-    const targetLine = Math.max(1, hunk.newLines.length > 0 ? hunk.newStartLine : hunk.afterLineNumber + 1)
+    const rawLine = hunk.newLines.length > 0 ? hunk.newStartLine : hunk.afterLineNumber + 1
+    const targetLine = clampMonacoLineNumber(model, rawLine)
+    if (targetLine === null) { return }
     mountedEditor.setPosition({ lineNumber: targetLine, column: 1 })
     mountedEditor.revealLineInCenter(targetLine)
     commitState({ ...cur, activeHunkIndex: nextIndex })

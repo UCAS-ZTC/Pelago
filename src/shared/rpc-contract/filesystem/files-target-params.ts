@@ -20,11 +20,32 @@ export const FileWatch = lazyZodSchema(() =>
 
 export type FileWatchBatchCadence = NonNullable<z.infer<typeof FileWatch>['batchCadence']>
 
+export const PELAGO_TEXT_ENCODING_IDS = [
+  'utf-8',
+  'utf-8-bom',
+  'utf-16le',
+  'utf-16be',
+  'gb18030',
+  'gbk',
+  'big5',
+  'shift_jis',
+  'euc-jp',
+  'euc-kr',
+  'windows-1252',
+  'iso-8859-1',
+  'cp866'
+] as const
+
+export type PelagoTextEncodingId = (typeof PELAGO_TEXT_ENCODING_IDS)[number]
+
+export const PelagoTextEncodingIdSchema = lazyZodSchema(() => z.enum(PELAGO_TEXT_ENCODING_IDS))
+
 export const FileOpen = lazyZodSchema(() =>
   WorktreeSelector.extend({
     relativePath: z
       .unknown()
       .transform((v) => (typeof v === 'string' ? v : ''))
-      .pipe(z.string().min(1, 'Missing relative path'))
+      .pipe(z.string().min(1, 'Missing relative path')),
+    encoding: z.enum(PELAGO_TEXT_ENCODING_IDS).optional()
   })
 )

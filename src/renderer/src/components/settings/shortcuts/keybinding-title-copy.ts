@@ -5,6 +5,9 @@ import type {
   KeybindingDefinition,
   PluginKeybindingActionId
 } from '../../../../../shared/keybindings/types'
+import { isExternalAgentVisibleInPelago } from '../../../../../shared/agent-launch/catalog/pelago-external-agent-policy'
+import { isTuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent-config'
+import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import {
   ALL_TUI_AGENTS,
   TUI_AGENT_DISPLAY_NAMES
@@ -225,6 +228,30 @@ export function localizedKeybindingTitle(
 
 export function localizedKeybindingGroup(group: string): string {
   return GROUP_COPY_BY_NAME.get(group)?.() ?? group
+}
+
+/** Returns false for `tab.newAgent.<agent>` shortcuts belonging to disabled external CLIs. */
+export function isAgentTabKeybindingAllowed(
+  actionId: string,
+  enabledExternalAgents?: readonly TuiAgent[] | null
+): boolean {
+  if (!actionId.startsWith('tab.newAgent.')) {
+    return true
+  }
+  const agent = actionId.slice('tab.newAgent.'.length)
+  if (!isTuiAgent(agent)) {
+    return false
+  }
+  return isExternalAgentVisibleInPelago(agent, {
+    pelagoEnabledExternalAgents: enabledExternalAgents ?? []
+  })
+}
+
+export function filterKeybindingDefinitionsForPelago(
+  definitions: readonly KeybindingDefinition[],
+  enabledExternalAgents?: readonly TuiAgent[] | null
+): KeybindingDefinition[] {
+  return definitions.filter((def) => isAgentTabKeybindingAllowed(def.id, enabledExternalAgents))
 }
 
 // English title and group stay searchable after localization.

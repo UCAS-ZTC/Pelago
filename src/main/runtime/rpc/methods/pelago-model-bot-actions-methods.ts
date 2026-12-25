@@ -28,6 +28,7 @@ import {
   resolveCallerBotFromRpc
 } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
+import { assertNonBrowserNonPluginCaller } from './bots-caller-gates'
 
 export function findPelagoBotBySelector(context: RpcContext, selector: string): Bot {
   context.runtime.bots.assertEnabled()
@@ -64,6 +65,7 @@ function resolveBotActionCaller(
   params: { botId?: string; botToken?: string; callerSessionId?: string },
   command: string
 ): { isOwner: boolean; bot: Bot; verifiedSessionId: string | undefined } {
+  assertNonBrowserNonPluginCaller(context, `Unauthorized caller for ${command}.`)
   const resolved = resolveCallerBotFromRpc(context, params)
   const isOwner = !resolved.isAgent || isLocalHumanCliCaller(context, params, resolved)
   if (!isOwner && !params.botToken?.trim()) {

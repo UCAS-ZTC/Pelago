@@ -2,6 +2,7 @@ import { structuredAgentSessionIdOfTab } from '../../shared/agent-session/view/s
 import {
   addBotChange,
   botChangeNotice,
+  isZtcGlobalBotChangeKind,
   pendingBotChanges,
   type BotChangeKind,
   type PendingBotChanges,
@@ -43,17 +44,7 @@ export class BotChangeNotices {
       return
     }
     const isZtcGlobal =
-      scope.kinds?.some(
-        (kind) =>
-          kind === 'cards' ||
-          kind === 'events' ||
-          kind === 'org' ||
-          kind === 'imBridge' ||
-          kind === 'pipelines' ||
-          kind === 'artifacts' ||
-          kind === 'a2a' ||
-          kind === 'settings'
-      ) ?? false
+      scope.kinds?.some((kind) => isZtcGlobalBotChangeKind(kind)) ?? false
     if (!this.deps.hasBots() && !isZtcGlobal) {
       return
     }

@@ -1,10 +1,18 @@
 // Hardened atomic JSON state store for Pelago SOP Pipeline Cron catch-up deduplication.
-import { randomUUID } from 'node:crypto'
 import { constants as fsConstants } from 'node:fs'
-import { mkdir, open, rename, unlink } from 'node:fs/promises'
+import { mkdir, open } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+import {
+  renameFileWithWindowsRetryAsync,
+  unlinkFileWithWindowsRetryAsync
+} from '../../../shared/file-write/windows-retry-file-operations'
 import { hasForbiddenJsonKey } from '../../../shared/ztc-bots/pelago-company-snapshot-json-guard'
 import { PELAGO_PIPELINE_ID_PATTERN } from '../../../shared/ztc-bots/pelago-pipeline-contract'
+import {
+  durableWriteTempPath,
+  removeStaleDurableWriteTempFiles,
+  syncDirectory
+} from '../../filesystem/durable-file-write'
 import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-paths'
 import {
   PELAGO_MAX_SCHEDULED_PIPELINES,
@@ -13,33 +21,43 @@ import {
 
 const MAX_CRON_STATE_BYTES = 64 * 1024
 const NOFOLLOW_FLAG = typeof fsConstants.O_NOFOLLOW === 'number' ? fsConstants.O_NOFOLLOW : 0
+const STALE_TMP_MIN_AGE_MS = 60_000
+const STALE_TMP_SWEEP_INTERVAL_MS = 5 * 60_000
 
 function isErrnoCode(err: unknown, code: string): boolean {
   return Boolean(err && typeof err === 'object' && 'code' in err && err.code === code)
 }
 
-async function renameWithWindowsRetry(src: string, dst: string): Promise<void> {
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    try {
-      await rename(src, dst)
-      return
-    } catch (err) {
-      if (attempt < 2 && (isErrnoCode(err, 'EPERM') || isErrnoCode(err, 'EBUSY'))) {
-        await new Promise((r) => setTimeout(r, 25 * (attempt + 1)))
-        continue
-      }
-      throw err
-    }
-  }
+export type CronStateFileStoreOptions = {
+  /** Override stale `.tmp` minimum age (ms) for deterministic testing. */
+  staleTempMinimumAgeMs?: number
 }
 
 export function createCronStateFileStore(
   resolvePath: () => string = () =>
-    join(getProfileUserDataPath(), 'pelago-pipeline-cron-state.json')
+    join(getProfileUserDataPath(), 'pelago-pipeline-cron-state.json'),
+  options: CronStateFileStoreOptions = {}
 ): PelagoPipelineCronStateStore {
+  const staleTempMinAgeMs = options.staleTempMinimumAgeMs ?? STALE_TMP_MIN_AGE_MS
+  const lastSweepByTarget = new Map<string, number>()
+
+  const maybeSweepStaleTemps = async (target: string): Promise<void> => {
+    const now = Date.now()
+    const prev = lastSweepByTarget.get(target)
+    if (prev !== undefined && now - prev < STALE_TMP_SWEEP_INTERVAL_MS) {
+      return
+    }
+    lastSweepByTarget.set(target, now)
+    await removeStaleDurableWriteTempFiles(target, {
+      minimumAgeMs: staleTempMinAgeMs,
+      cleanupOtherPids: true
+    }).catch(() => undefined)
+  }
+
   return {
     read: async () => {
       const target = resolvePath()
+      await maybeSweepStaleTemps(target)
       let handle: Awaited<ReturnType<typeof open>> | null = null
       try {
         handle = await open(target, fsConstants.O_RDONLY | NOFOLLOW_FLAG)
@@ -97,7 +115,9 @@ export function createCronStateFileStore(
 
     write: async (slots) => {
       const target = resolvePath()
-      await mkdir(dirname(target), { recursive: true })
+      const dir = dirname(target)
+      await mkdir(dir, { recursive: true })
+      await maybeSweepStaleTemps(target)
       const safeSlots = Object.create(null) as Record<string, number>
       let count = 0
       for (const [k, v] of Object.entries(slots)) {
@@ -114,7 +134,7 @@ export function createCronStateFileStore(
           count += 1
         }
       }
-      const tmp = `${target}.${randomUUID()}.tmp`
+      const tmp = durableWriteTempPath(target)
       const flags = fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_EXCL | NOFOLLOW_FLAG
       let handle: Awaited<ReturnType<typeof open>> | null = null
       try {
@@ -123,10 +143,11 @@ export function createCronStateFileStore(
         await handle.sync().catch(() => undefined)
         await handle.close()
         handle = null
-        await renameWithWindowsRetry(tmp, target)
+        await renameFileWithWindowsRetryAsync(tmp, target)
+        await syncDirectory(dir)
       } catch (err) {
         await handle?.close().catch(() => undefined)
-        await unlink(tmp).catch(() => undefined)
+        await unlinkFileWithWindowsRetryAsync(tmp).catch(() => undefined)
         throw err
       }
     }

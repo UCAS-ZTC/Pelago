@@ -7,11 +7,15 @@ import {
   Bot,
   CalendarClock,
   Files,
+  Globe,
   HardDrive,
+  KeyRound,
   Layers,
   List,
+  MessageSquare,
   Plug,
   Smartphone,
+  Workflow,
   Zap,
   type LucideProps
 } from 'lucide-react'
@@ -55,21 +59,7 @@ function buildDomainJumpEntries(
       title: t('ztc.team.title', 'Bot Team & Governance'),
       domainLabel: teamLabel,
       icon: Bot,
-      keywords: [
-        'bot',
-        'bots',
-        'team',
-        'org',
-        'chief',
-        '团队',
-        '组织',
-        '幕僚长',
-        '审批',
-        '團隊',
-        '組織',
-        '幕僚長',
-        '審批'
-      ],
+      keywords: ['bot', 'bots', 'team', 'org', 'chief', '团队', '组织', '幕僚长', '审批', '團隊', '組織', '幕僚長', '審批'],
       run: () => exitSettingsAndRun((s) => s.openZtcDashboardPage('org'))
     },
     {
@@ -77,41 +67,47 @@ function buildDomainJumpEntries(
       title: t('ztc.cmdJ.openSharedBrainTitle', 'Open Team Shared Brain'),
       domainLabel: teamLabel,
       icon: Layers,
-      keywords: [
-        'shared',
-        'soul',
-        'memory',
-        'brain',
-        '共享',
-        '共享中心',
-        '共享大脑',
-        '记忆',
-        '共享大腦',
-        '記憶',
-        '共用'
-      ],
+      keywords: ['shared', 'soul', 'memory', 'brain', '共享', '共享中心', '共享大脑', '记忆', '共享大腦', '記憶', '共用'],
       run: () => exitSettingsAndRun((s) => s.openZtcDashboardPage('shared'))
+    },
+    {
+      id: 'jump-team-vault',
+      title: t('pelago.settings.search.vaultTitle', 'Credential Vault'),
+      domainLabel: teamLabel,
+      icon: KeyRound,
+      keywords: ['vault', 'credential', 'credentials', '凭据', '凭据档案', '凭据库', '钥匙串', '憑證', '憑證檔案', '憑證庫', '鑰匙圈'],
+      run: () => exitSettingsAndRun((s) => s.openZtcDashboardPage('shared', { sharedTab: 'vault' }))
+    },
+    {
+      id: 'jump-hub-im-bridge',
+      title: t('pelago.settings.search.imChannelsTitle', 'Feishu / Telegram IM Channels'),
+      domainLabel: hubLabel,
+      icon: MessageSquare,
+      keywords: ['im', 'im bridge', 'im channels', 'feishu', 'lark', 'telegram', '飞书', '飞书通道', '手机遥控', 'im 通道', '飛書', '飛書通道', '手機遙控'],
+      run: () => exitSettingsAndRun((s) => s.openZtcDashboardPage('integrations', { integrationsTab: 'im-bridge' }))
+    },
+    {
+      id: 'jump-hub-a2a',
+      title: t('pelago.settings.search.a2aTitle', 'Cross-Team A2A'),
+      domainLabel: hubLabel,
+      icon: Globe,
+      keywords: ['a2a', 'agent card', 'cross-team', '跨团队', '对端团队', '跨團隊', '對端團隊'],
+      run: () => exitSettingsAndRun((s) => s.openZtcDashboardPage('integrations', { integrationsTab: 'a2a' }))
+    },
+    {
+      id: 'jump-hub-pipelines',
+      title: t('pelago.settings.search.pipelinesTitle', 'SOP Pipelines'),
+      domainLabel: hubLabel,
+      icon: Workflow,
+      keywords: ['sop', 'pipeline', 'pipelines', 'workflow', '产线', '流水线', '自动化', '產線', '流水線', '自動化'],
+      run: () => exitSettingsAndRun((s) => s.openZtcDashboardPage('pipelines'))
     },
     {
       id: 'jump-hub-integrations',
       title: t('ztc.hub.integrationsTitle', 'Tools & Integrations'),
       domainLabel: hubLabel,
       icon: Plug,
-      keywords: [
-        'mcp',
-        'server',
-        'integrations',
-        'github',
-        'gitlab',
-        'linear',
-        'jira',
-        'bitbucket',
-        '工具',
-        '集成',
-        '整合',
-        '服务器',
-        '伺服器'
-      ],
+      keywords: ['mcp', 'server', 'integrations', 'github', 'gitlab', 'linear', 'jira', 'bitbucket', '工具', '集成', '整合', '服务器', '伺服器'],
       run: () => exitSettingsAndRun((s) => s.openZtcDashboardPage('integrations'))
     },
     {
@@ -127,19 +123,7 @@ function buildDomainJumpEntries(
       title: t('ztc.hub.tabs.schedules', 'Schedules'),
       domainLabel: hubLabel,
       icon: CalendarClock,
-      keywords: [
-        'automation',
-        'automations',
-        'schedule',
-        'routine',
-        'cron',
-        '定时',
-        '定時',
-        '排程',
-        '例程',
-        '自动化',
-        '自動化'
-      ],
+      keywords: ['automation', 'automations', 'schedule', 'routine', 'cron', '定时', '定時', '排程', '例程', '自动化', '自動化'],
       run: () => exitSettingsAndRun((s) => s.openAutomationsPage())
     },
     {
@@ -187,18 +171,7 @@ function buildDomainJumpEntries(
       domainLabel: devicesLabel,
       icon: Smartphone,
       desktopOnly: true,
-      keywords: [
-        'mobile',
-        'phone',
-        'pair',
-        'companion',
-        '手机',
-        '手機',
-        '伴侣',
-        '伴侶',
-        '配对',
-        '配對'
-      ],
+      keywords: ['mobile', 'phone', 'pair', 'companion', '手机', '手機', '伴侣', '伴侶', '配对', '配對'],
       run: () => exitSettingsAndRun((s) => s.openMobilePage())
     },
     {

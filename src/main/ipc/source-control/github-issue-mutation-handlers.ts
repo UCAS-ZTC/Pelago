@@ -2,6 +2,7 @@ import type { GhAccountBinding } from '../../../shared/github/accounts/account-b
 import { OptionalGhAccountExpectation } from '../../../shared/rpc-contract/github/github-repo-target-params'
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import type { GitHubRepositoryIdentity as GitHubOwnerRepo } from '../../../shared/github/repositories/repository-identity'
 import type { GitHubIssueUpdate } from '../../../shared/work-items/issue-mutation-types'
 import type { TaskSourceContext } from '../../../shared/work-items/task-source-context'
@@ -21,8 +22,10 @@ export function registerGitHubIssueMutationHandlers(
   store: Store,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
-  ipc.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
     'gh:updateIssue',
+    'main-only',
     async (
       event,
       args: GitHubRepoScopedArgs & {
@@ -57,8 +60,9 @@ export function registerGitHubIssueMutationHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'gh:addIssueComment',
+    'main-only',
     async (
       event,
       args: {
@@ -103,8 +107,9 @@ export function registerGitHubIssueMutationHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'gh:listLabels',
+    'main-only',
     (
       _event,
       args: GitHubRepoScopedArgs & {
@@ -139,8 +144,9 @@ export function registerGitHubIssueMutationHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'gh:listAssignableUsers',
+    'main-only',
     (
       _event,
       args: GitHubRepoScopedArgs & {

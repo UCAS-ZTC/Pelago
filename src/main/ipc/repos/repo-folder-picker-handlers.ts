@@ -1,5 +1,6 @@
 import type { BrowserWindow, OpenDialogOptions } from 'electron'
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import { dirname } from 'node:path'
 import type { Store } from '../../persistence/loading-store/store'
 import type { Repo } from '../../../shared/repository/repo-types'
@@ -33,7 +34,9 @@ export function registerRepoFolderPickerHandlers(
     properties: OpenDialogOptions['properties']
   ): OpenDialogOptions => ({ defaultPath: newestLocalProjectParent(store), properties })
 
-  ipc.handle('repos:pickFolder', async () => {
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+
+  trustedIpc.handle('repos:pickFolder', 'main-only', async () => {
     const result = await showSingleFlightOpenDialog(
       projectPickerOptions(['openDirectory']),
       mainWindow
@@ -44,7 +47,7 @@ export function registerRepoFolderPickerHandlers(
     return result.filePaths[0]
   })
 
-  ipc.handle('repos:pickFolders', async () => {
+  trustedIpc.handle('repos:pickFolders', 'main-only', async () => {
     const result = await showSingleFlightOpenDialog(
       projectPickerOptions(['openDirectory', 'multiSelections']),
       mainWindow
@@ -56,7 +59,7 @@ export function registerRepoFolderPickerHandlers(
   })
 
   // Clone destinations need a generic picker because they may not contain a Git repo.
-  ipc.handle('repos:pickDirectory', async () => {
+  trustedIpc.handle('repos:pickDirectory', 'main-only', async () => {
     const result = await showSingleFlightOpenDialog(
       // macOS creates typed partial paths when directory creation is enabled; defer creation to submit.
       projectPickerOptions(['openDirectory']),

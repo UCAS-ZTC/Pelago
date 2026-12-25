@@ -113,6 +113,8 @@ export type AgentJournalToolCallItem = NativeChatToolMetadata & {
    *  both through `agentJournalToolCallLifecycle`. */
   endedAs?: AgentJournalToolCallEnding
   output?: AgentJournalBoundedPayload
+  /** Persisted untrusted source label so multi-turn journal replay preserves prompt-injection fencing. */
+  untrustedSourceLabel?: string
 }
 
 export type AgentJournalDiffItem = {

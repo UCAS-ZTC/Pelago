@@ -60,6 +60,19 @@ export function roundQuota(value: number): number {
   return Math.round(value * 100) / 100
 }
 
+function pickDominantAgent(counts: ReadonlyMap<string, number> | undefined, fallback: string): string {
+  if (!counts || counts.size <= 1) { return fallback }
+  let best = fallback
+  let bestCalls = -1
+  for (const [ag, cnt] of counts) {
+    if (cnt > bestCalls || (cnt === bestCalls && (ag === 'pelago-direct' || (best !== 'pelago-direct' && ag < best)))) {
+      bestCalls = cnt
+      best = ag
+    }
+  }
+  return best
+}
+
 function roundTierRecord(
   record: Partial<Record<PelagoRoutableTier, number>> | undefined,
   roundFn: (value: number) => number
@@ -107,27 +120,16 @@ export function aggregateUsageEventRows(
   )
   const agentMap = new Map<string, PelagoModelAgentUsageRow>()
   const modelMap = new Map<string, PelagoModelBreakdownRowWithCache>()
+  const modelAgentCalls = new Map<string, Map<string, number>>()
   const botMap = new Map<string, PelagoModelBotUsageRow>()
   const taskKindMap = new Map<string, PelagoModelTaskKindUsageRow>()
   const scopeMap = new Map<PelagoUsageScope, PelagoModelScopeUsageRow>()
 
-  let totalCalls = 0
-  let totalInputTokens = 0
-  let totalOutputTokens = 0
-  let totalCacheReadTokens = 0
-  let measuredCostUsd = 0
-  let estimatedCostUsd = 0
-  let totalQuotaUnits = 0
-  let frontierBaselineUsd = 0
-  let frontierBaselineQuotaUnits = 0
-  let failoverCalls = 0
-  let measuredCalls = 0
-  let estimatedCalls = 0
-  let unmeteredCalls = 0
-  let localFreeCalls = 0
-  let escalationCalls = 0
-  let unmeteredInputTokens = 0
-  let unmeteredOutputTokens = 0
+  let totalCalls = 0, totalInputTokens = 0, totalOutputTokens = 0, totalCacheReadTokens = 0
+  let measuredCostUsd = 0, estimatedCostUsd = 0, totalQuotaUnits = 0
+  let frontierBaselineUsd = 0, frontierBaselineQuotaUnits = 0
+  let failoverCalls = 0, measuredCalls = 0, estimatedCalls = 0, unmeteredCalls = 0
+  let localFreeCalls = 0, escalationCalls = 0, unmeteredInputTokens = 0, unmeteredOutputTokens = 0
 
   for (const r of rows) {
     const tier: PelagoRoutableTier =
@@ -216,6 +218,9 @@ export function aggregateUsageEventRows(
     agentMap.set(r.agent, ab)
 
     const modelKey = r.model?.trim() || r.agent
+    const perAgent = modelAgentCalls.get(modelKey) ?? new Map<string, number>()
+    perAgent.set(r.agent, (perAgent.get(r.agent) ?? 0) + callCount)
+    modelAgentCalls.set(modelKey, perAgent)
     const mb = modelMap.get(modelKey) ?? {
       model: modelKey, agent: r.agent, calls: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0,
       measuredCostUsd: 0, estimatedCostUsd: 0, quotaUnits: 0,
@@ -289,7 +294,11 @@ export function aggregateUsageEventRows(
       ...a, measuredCostUsd: roundUsd(a.measuredCostUsd), estimatedCostUsd: roundUsd(a.estimatedCostUsd), quotaUnits: roundQuota(a.quotaUnits)
     })),
     byModel: [...modelMap.values()].toSorted((a, b) => b.calls - a.calls).map((m) => ({
-      ...m, measuredCostUsd: roundUsd(m.measuredCostUsd), estimatedCostUsd: roundUsd(m.estimatedCostUsd), quotaUnits: roundQuota(m.quotaUnits)
+      ...m,
+      agent: pickDominantAgent(modelAgentCalls.get(m.model), m.agent),
+      measuredCostUsd: roundUsd(m.measuredCostUsd),
+      estimatedCostUsd: roundUsd(m.estimatedCostUsd),
+      quotaUnits: roundQuota(m.quotaUnits)
     })),
     byBot: [...botMap.values()].toSorted((a, b) => b.calls - a.calls).map((b) => ({
       ...b,

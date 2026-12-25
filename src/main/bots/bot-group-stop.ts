@@ -1,10 +1,19 @@
-import { botGroupRemoteKey, botGroupRoom } from '../../shared/bots/bot-group'
+import {
+  botGroupRemoteKey,
+  botGroupRoom,
+  type BotGroupMessage
+} from '../../shared/bots/bot-group'
 import { structuredAgentSessionPayloadFingerprint } from '../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
 import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
 import { mintAgentSessionOperationId } from '../runtime/orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
 import { requireStructuredHost } from './bot-chat-session'
 import { tryConvergeFanoutLocked } from './bot-group-convergence'
 import { deliverTurn } from './bot-group-delivery'
+import {
+  canConvergeFanoutWithoutPendingRelays,
+  clearPendingMentionRelaysForRoomLocked,
+  dropPendingMentionRelaysForTargetLocked
+} from './bot-group-mention-relay-queue'
 import type { BotGroupRuntime } from './bot-group-runtime'
 
 /** The cutoff and the cancels are one room operation, so a send at the new revision cannot start
@@ -77,8 +86,10 @@ export async function stopBotGroup(
         entry.status === 'fulfilled' ? [entry.value] : []
       )
       // When stopping ONLY a single specialist (leaving Lead active), converge any fan-out waiting on it.
-      const syntheses: import('../../shared/bots/bot-group').BotGroupMessage[] = []
-      if (botId) {
+      const syntheses: BotGroupMessage[] = []
+      if (!botId) {
+        clearPendingMentionRelaysForRoomLocked(groups, groupId, threadId)
+      } else {
         const seenFanouts = new Set<string>()
         const recent = groups.store.roomMessages(groupId, threadId, 40)
         for (let i = recent.length - 1; i >= 0; i -= 1) {
@@ -98,14 +109,43 @@ export async function stopBotGroup(
             continue
           }
           seenFanouts.add(msg.fanoutParentOpId)
-          const synthesis = await tryConvergeFanoutLocked(groups, {
+          const target = {
             groupId: msg.groupId,
             threadId: msg.threadId,
             rootRequestId: msg.rootRequestId ?? msg.id,
             rootSequence: msg.rootSequence ?? msg.sequence,
-            fanoutParentOpId: msg.fanoutParentOpId,
+            fanoutParentOpId: msg.fanoutParentOpId
+          }
+          if (!canConvergeFanoutWithoutPendingRelays(groups, target)) {
+            continue
+          }
+          const synthesis = await tryConvergeFanoutLocked(groups, {
+            ...target,
             triggerBotId: stoppedTurn.botId,
             triggerBotName: stoppedTurn.botName
+          }).catch(() => null)
+          if (synthesis) {
+            syntheses.push(synthesis)
+          }
+        }
+        const dropped = dropPendingMentionRelaysForTargetLocked(groups, {
+          groupId,
+          threadId,
+          targetBotId: botId
+        })
+        const stoppedBotName = groups.runtime.bots.list().find((b) => b.id === botId)?.name ?? botId
+        for (const ref of dropped) {
+          if (seenFanouts.has(ref.fanoutParentOpId)) {
+            continue
+          }
+          seenFanouts.add(ref.fanoutParentOpId)
+          if (!canConvergeFanoutWithoutPendingRelays(groups, ref)) {
+            continue
+          }
+          const synthesis = await tryConvergeFanoutLocked(groups, {
+            ...ref,
+            triggerBotId: botId,
+            triggerBotName: stoppedBotName
           }).catch(() => null)
           if (synthesis) {
             syntheses.push(synthesis)

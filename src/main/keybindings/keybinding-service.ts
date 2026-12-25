@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import {
   getKeybindingPlatform,
   getLegacySearchBindings,
@@ -52,11 +53,18 @@ export class KeybindingService {
     this.getFloatingWorkspaceShortcutsActive =
       options.getFloatingWorkspaceShortcutsActive ?? (() => false)
     this.getUnavailableActionIds = options.getUnavailableActionIds
+    const legacyOverrides = options.getLegacyOverrides?.()
+    // Only apply legacy Mod+Shift+J search overrides when an existing Orca profile actually has
+    // legacy keybinding overrides or a persisted keybindings.json; otherwise keep Mod+K unified.
+    const hasExplicitLegacyKeybindingState =
+      (legacyOverrides !== undefined && Object.keys(legacyOverrides).length > 0) ||
+      existsSync(this.configPath)
     this.defaultOverrides = {
       ...(options.legacyTabSwitchDefaults ? LEGACY_TAB_SWITCH_BINDINGS : {}),
-      ...(options.legacySearchDefaults ? getLegacySearchBindings(this.platform) : {})
+      ...(options.legacySearchDefaults && hasExplicitLegacyKeybindingState
+        ? getLegacySearchBindings(this.platform)
+        : {})
     }
-    const legacyOverrides = options.getLegacyOverrides?.()
     try {
       migrateLegacyKeybindings(this.configPath, this.platform, legacyOverrides, this.readOptions())
     } catch (error) {

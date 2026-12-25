@@ -1,5 +1,7 @@
 import { isRemoteRuntimePtyId } from '../../../../shared/remote-runtime/remote-runtime-pty-id'
 import { getPtyIpc } from '../pty-host-bindings'
+import type { PtyRendererDelivery } from '../session'
+import { createTrustedPtyIpcRegistrar } from './trusted-pty-ipc'
 import { inspectPtyProviderProcessForRenderer } from '../../../providers/pty/process-inspection'
 import { clientOnlyUnverifiableInspection } from '../../../../shared/terminal/pty/lifecycle/terminal-process-inspection'
 import {
@@ -30,13 +32,15 @@ import {
 } from '../pane/serializer-state'
 
 export function installPtyInspectIpcHandlers(deps: {
+  mainWindow?: PtyRendererDelivery
   getLocalPtyProviderStartupPromise: (hostId?: ResolvedPtyHost) => Promise<void> | undefined
 }): void {
-  const ipcMain = getPtyIpc()
+  const ipcSurface = getPtyIpc()
+  const trustedIpc = createTrustedPtyIpcRegistrar(ipcSurface, deps.mainWindow)
   const { getLocalPtyProviderStartupPromise } = deps
   const runningWorkChecks = new Map<string, { controller: AbortController; requests: number }>()
-  ipcMain.removeAllListeners('pty:cancelRunningWorkCheck')
-  ipcMain.on('pty:cancelRunningWorkCheck', (event, checkId: unknown) => {
+  ipcSurface.removeAllListeners('pty:cancelRunningWorkCheck')
+  trustedIpc.on('pty:cancelRunningWorkCheck', 'main-only', (event, checkId: unknown) => {
     if (typeof checkId === 'string') {
       runningWorkChecks.get(`${event.sender.id}:${checkId}`)?.controller.abort()
     }
@@ -63,8 +67,9 @@ export function installPtyInspectIpcHandlers(deps: {
     return [...ids]
   }
 
-  ipcMain.handle(
+  trustedIpc.handle(
     'pty:getAuthoritativeBufferSnapshotCapabilities',
+    'main-only',
     async (_event, args: { ids?: unknown }) =>
       (await readInspectablePtyIds(args)).map((id) => {
         const provider = tryGetProviderForPty(id)
@@ -82,9 +87,9 @@ export function installPtyInspectIpcHandlers(deps: {
       })
   )
 
-  ipcMain.removeHandler('pty:getGoneSessionIds')
+  ipcSurface.removeHandler('pty:getGoneSessionIds')
   // Only a local provider's explicit absent answer marks a session gone; SSH and remote hosts keep their own parking rules.
-  ipcMain.handle('pty:getGoneSessionIds', async (_event, args: { ids?: unknown }) => {
+  trustedIpc.handle('pty:getGoneSessionIds', 'main-only', async (_event, args: { ids?: unknown }) => {
     // Bare legacy ids resolve local by fallback and may be old SSH panes; only daemon-minted ids qualify.
     const ids = (await readInspectablePtyIds(args)).filter(
       (id) =>
@@ -106,7 +111,7 @@ export function installPtyInspectIpcHandlers(deps: {
     return ids.filter((_id, index) => gone[index])
   })
 
-  ipcMain.handle('pty:hasPty', async (_event, args: { id: string }): Promise<boolean | null> => {
+  trustedIpc.handle('pty:hasPty', 'main-only', async (_event, args: { id: string }): Promise<boolean | null> => {
     if (typeof args?.id !== 'string' || isRemoteRuntimePtyId(args.id)) {
       // Remote runtime handles need no local startup wait and cannot be inspected authoritatively here.
       return null
@@ -129,8 +134,9 @@ export function installPtyInspectIpcHandlers(deps: {
     }
   })
 
-  ipcMain.handle(
+  trustedIpc.handle(
     'pty:hasChildProcesses',
+    'main-only',
     async (_event, args: { id: string }): Promise<boolean> => {
       if (typeof args?.id !== 'string' || !hasPtyProviderForInspection(args.id)) {
         return false
@@ -139,8 +145,9 @@ export function installPtyInspectIpcHandlers(deps: {
     }
   )
 
-  ipcMain.handle(
+  trustedIpc.handle(
     'pty:getForegroundProcess',
+    'main-only',
     async (_event, args: { id: string }): Promise<string | null> => {
       if (typeof args?.id !== 'string' || !hasPtyProviderForInspection(args.id)) {
         return null
@@ -149,8 +156,9 @@ export function installPtyInspectIpcHandlers(deps: {
     }
   )
 
-  ipcMain.handle(
+  trustedIpc.handle(
     'pty:inspectProcess',
+    'main-only',
     async (
       event,
       args: {
@@ -227,8 +235,9 @@ export function installPtyInspectIpcHandlers(deps: {
     }
   )
 
-  ipcMain.handle(
+  trustedIpc.handle(
     'pty:confirmForegroundProcess',
+    'main-only',
     async (_event, args: { id: string }): Promise<string | null> => {
       if (typeof args?.id !== 'string' || !hasPtyProviderForInspection(args.id)) {
         return null
@@ -240,7 +249,7 @@ export function installPtyInspectIpcHandlers(deps: {
   )
 
   // Split panes inherit live shell cwd; empty means unknown and lets the renderer fall back.
-  ipcMain.handle('pty:getCwd', async (_event, args: { id: string }): Promise<string> => {
+  trustedIpc.handle('pty:getCwd', 'main-only', async (_event, args: { id: string }): Promise<string> => {
     try {
       return await getProviderForPty(args?.id).getCwd(args.id)
     } catch {
@@ -249,8 +258,9 @@ export function installPtyInspectIpcHandlers(deps: {
   })
 
   // Report applied geometry so the renderer can detect and retry a dropped resize.
-  ipcMain.handle(
+  trustedIpc.handle(
     'pty:getSize',
+    'main-only',
     async (_event, args: { id: string }): Promise<{ cols: number; rows: number } | null> => {
       const provider = tryGetProviderForPty(args?.id)
       try {
@@ -266,8 +276,9 @@ export function installPtyInspectIpcHandlers(deps: {
   )
 
   // Predeclare serializer ownership before spawn; see docs/mobile-prefer-renderer-scrollback.md.
-  ipcMain.handle(
+  trustedIpc.handle(
     'pty:declarePendingPaneSerializer',
+    'main-only',
     async (event, args: { paneKey?: unknown }): Promise<number> => {
       if (!isValidPaneKey(args?.paneKey)) {
         throw new Error('Invalid paneKey')
@@ -276,8 +287,9 @@ export function installPtyInspectIpcHandlers(deps: {
     }
   )
 
-  ipcMain.handle(
+  trustedIpc.handle(
     'pty:settlePaneSerializer',
+    'main-only',
     async (_event, args: { paneKey?: unknown; gen?: unknown }): Promise<void> => {
       if (!isValidPaneKey(args?.paneKey) || typeof args.gen !== 'number') {
         return
@@ -292,8 +304,9 @@ export function installPtyInspectIpcHandlers(deps: {
     }
   )
 
-  ipcMain.handle(
+  trustedIpc.handle(
     'pty:clearPendingPaneSerializer',
+    'main-only',
     async (_event, args: { paneKey?: unknown; gen?: unknown }): Promise<void> => {
       if (!isValidPaneKey(args?.paneKey) || typeof args.gen !== 'number') {
         return
@@ -303,8 +316,9 @@ export function installPtyInspectIpcHandlers(deps: {
     }
   )
 
-  ipcMain.handle(
+  trustedIpc.handle(
     'pty:reportRendererSerializerReady',
+    'main-only',
     async (_event, args: { ptyId?: unknown }): Promise<void> => {
       if (
         typeof args?.ptyId !== 'string' ||

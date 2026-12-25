@@ -1,4 +1,5 @@
 import { type BrowserWindow, ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import type { Store } from '../../persistence/loading-store/store'
 import type { Repo } from '../../../shared/repository/repo-types'
 import type { RepoHostTarget } from '../../../shared/repository/repo-host-identity'
@@ -36,8 +37,9 @@ export function registerRepoUpdateHandler(
   store: Store,
   ipc: Pick<typeof ipcMain, 'handle'> = ipcMain
 ): void {
-  ipc.handle(
+  createTrustedIpcRegistrar(ipc).handle(
     'repos:update',
+    'main-only',
     async (
       _event,
       args: {

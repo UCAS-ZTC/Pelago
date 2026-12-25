@@ -21,6 +21,7 @@ import {
   verifyClaimsDeterministically
 } from '../../../pelago-grounding/pelago-grounded-extractor'
 import { defineMethod, InvalidArgumentError } from '../core'
+import { assertHostDesktopOwner, isPairedBrowserCaller } from './bots-caller-gates'
 import {
   normalizeFactTextForProvenance,
   requireArtifactCaller,
@@ -145,6 +146,11 @@ export const PELAGO_ARTIFACTS_METHODS = [
     params: PelagoArtifactGetParams,
     handler: async (params, context) => {
       const resolved = requireArtifactCaller(context, params, 'pelago.artifacts.get')
+      if (!resolved.isAgentCaller && isPairedBrowserCaller(context)) {
+        throw new InvalidArgumentError(
+          'Browser-paired clients cannot export verified artifact snapshots.'
+        )
+      }
       const artifact = await context.runtime.pelagoArtifacts.get(
         params.artifactId,
         params.includeSnapshot !== false
@@ -178,6 +184,11 @@ export const PELAGO_ARTIFACTS_METHODS = [
     params: PelagoArtifactListParams,
     handler: async (params, context) => {
       const resolved = requireArtifactCaller(context, params, 'pelago.artifacts.list')
+      if (!resolved.isAgentCaller && isPairedBrowserCaller(context)) {
+        throw new InvalidArgumentError(
+          'Browser-paired clients cannot list cross-employee verified artifacts.'
+        )
+      }
       if (resolved.isAgentCaller && resolved.callerBot) {
         const actsForOwner = await resolveArtifactCallerActsForOwner(context, resolved)
         const requestedLimit = params.limit ?? 50
@@ -219,6 +230,12 @@ export const PELAGO_ARTIFACTS_METHODS = [
     params: PelagoArtifactRemoveParams,
     handler: async (params, context) => {
       const resolved = requireArtifactCaller(context, params, 'pelago.artifacts.remove')
+      if (!resolved.isAgentCaller && !resolved.isHumanCli) {
+        assertHostDesktopOwner(
+          context,
+          'Only the desktop owner or producing bot can remove verified artifacts.'
+        )
+      }
       const existing = await context.runtime.pelagoArtifacts.get(params.artifactId, false)
       if (!existing) {
         return { removed: false }
@@ -236,6 +253,14 @@ export const PELAGO_ARTIFACTS_METHODS = [
     params: PelagoArtifactMemoryLinkParams,
     handler: async (params, context) => {
       const resolved = requireArtifactCaller(context, params, 'pelago.artifacts.linkMemory')
+      if (!resolved.isAgentCaller && !resolved.isHumanCli) {
+        if (params.scopeKey === 'shared' || isPairedBrowserCaller(context)) {
+          assertHostDesktopOwner(
+            context,
+            'Linking artifact provenance to shared memory requires desktop owner access.'
+          )
+        }
+      }
       let pendingGate: Awaited<ReturnType<typeof authorizePelagoGovernance>> | null = null
       if (resolved.isAgentCaller) {
         const ownScope = `bot:${resolved.callerBot?.id ?? ''}`

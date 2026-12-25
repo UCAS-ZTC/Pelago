@@ -229,7 +229,10 @@ export async function createFolderSnapshotCheckpoint(
 }
 
 export async function rollbackFolderSnapshot(
-  args: FolderSnapshotTargetArgs & { restorePreRollbackBackup?: boolean }
+  args: FolderSnapshotTargetArgs & {
+    restorePreRollbackBackup?: boolean
+    relativePaths?: readonly string[]
+  }
 ): Promise<FolderSnapshotRollbackResult> {
   const route = resolveSnapshotRpcRoute(args)
   return callRuntimeRpc<FolderSnapshotRollbackResult>(
@@ -239,7 +242,10 @@ export async function rollbackFolderSnapshot(
       workspaceId: args.workspaceId,
       ...(args.sourceDir ? { sourceDir: args.sourceDir } : {}),
       executionHostId: route.executionHostId,
-      ...(args.restorePreRollbackBackup ? { restorePreRollbackBackup: true } : {})
+      ...(args.restorePreRollbackBackup ? { restorePreRollbackBackup: true } : {}),
+      ...(args.relativePaths && args.relativePaths.length > 0
+        ? { relativePaths: [...args.relativePaths] }
+        : {})
     },
     { timeoutMs: 25_000 }
   )

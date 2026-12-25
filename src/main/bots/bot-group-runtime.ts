@@ -220,6 +220,22 @@ export function startBotGroupsSoon(runtime: OrcaRuntimeService, isCurrent: () =>
   }, 0).unref?.()
 }
 
+export type PendingMentionRelay = {
+  readonly groupId: string
+  readonly threadId: string | undefined
+  readonly rootRequestId: string
+  readonly rootSequence: number
+  readonly fromBotId: string
+  readonly fromBotName: string
+  readonly fromOperationId: string
+  readonly targetBotId: string
+  readonly mentionStart: number
+  readonly reply: { readonly full: string; readonly saved: string }
+  readonly completedAt: number
+  readonly fanoutParentOpId?: string
+  readonly fromDispatcher?: boolean
+}
+
 /** One host's group rooms: the store plus the per-room queue and in-flight deliveries. */
 export class BotGroupRuntime {
   readonly store: BotGroupStore
@@ -229,6 +245,8 @@ export class BotGroupRuntime {
   readonly queues = new Map<string, Promise<void>>()
   /** Operations whose native admission is in flight. */
   readonly deliveries = new Set<string>()
+  /** Deferred @mention relays queued when an upstream sibling finishes while its target is still running. */
+  readonly pendingMentionRelays = new Map<string, PendingMentionRelay[]>()
   /** Mail turns being checked for a dead attempt, last found open, or whose chat answers for them now. */
   readonly mailTurnChecks = new Map<
     string,

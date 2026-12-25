@@ -21,6 +21,13 @@ import { botOfSession } from '../../../bots/bot-session-tabs'
 import { runtimeLookAroundRunner } from '../../../bots/bot-look-around-runtime'
 import { noteInChat } from '../../../bots/bot-chat-status-line'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
+import { isAgentRpcCaller } from '../callers/rpc-caller-identity'
+import { getContextBotCliAuth } from '../server/bot-cli-auth-tokens'
+import {
+  assertBotCliSelfTarget,
+  assertBotManagementOwner,
+  assertNonBrowserNonPluginCaller
+} from './bots-caller-gates'
 
 /** A session id names a chat only on its own host, so a paired client's claim names none. */
 function callerOf(
@@ -56,9 +63,17 @@ export function lookAroundChangeText(before: BotLookAround, after: BotLookAround
 }
 
 async function setLookAround(params: BotLookAroundSetParams, context: RpcContext) {
+  assertNonBrowserNonPluginCaller(
+    context,
+    'Only the owner or the bot itself can update Look around.'
+  )
   const { runtime } = context
   runtime.bots.assertEnabled()
-  const caller = callerOf(params.callerSessionId, context)
+  const botCliAuth = getContextBotCliAuth(context)
+  const caller = callerOf(
+    params.callerSessionId ?? (botCliAuth?.kind === 'session' ? botCliAuth.sessionId : undefined),
+    context
+  )
   // A look itself only reads, so it can't widen or turn off what it is.
   if (caller && runtime.lookAround.botOfLook(caller)) {
     throw new InvalidArgumentError('Looking around can only read.')
@@ -70,6 +85,22 @@ async function setLookAround(params: BotLookAroundSetParams, context: RpcContext
       : null
   if (!bot) {
     throw new InvalidArgumentError('Name the bot with --bot, or run this from the bot’s chat.')
+  }
+  if (botCliAuth !== null) {
+    assertBotCliSelfTarget(bot.id, context, 'A bot can only update its own Look around.')
+  } else if (isAgentRpcCaller(context.caller)) {
+    const callerBot = caller ? botOfSession(runtime.bots, caller) : null
+    if (callerBot) {
+      if (callerBot.id !== bot.id) {
+        throw new InvalidArgumentError('A bot can only update its own Look around.')
+      }
+    } else if (
+      context.pairedDeviceId !== undefined ||
+      context.caller?.kind !== 'local-cli' ||
+      params.callerSessionId !== undefined
+    ) {
+      throw new InvalidArgumentError('Only the owner or the bot itself can update Look around.')
+    }
   }
   if (!lookAroundSupported(bot.agent)) {
     throw new InvalidArgumentError(
@@ -94,12 +125,14 @@ export const BOT_LOOK_AROUND_METHODS = [
     permission: 'workspace',
     params: BotSuggest,
     handler: (params, context) => {
+      assertNonBrowserNonPluginCaller(context, 'Only a look-around run can suggest next steps.')
       const { runtime } = context
       const caller = callerOf(params.callerSessionId, context)
       const botId = caller ? runtime.lookAround.botOfLook(caller) : null
       if (!caller || !botId) {
         throw new InvalidArgumentError('Only a look-around run can suggest next steps.')
       }
+      assertBotCliSelfTarget(botId, context, 'A bot can only suggest next steps for itself.')
       const { callerSessionId: _caller, ...input } = params
       const outcome = runtime.lookAround.update(botId, (state) => {
         const next = suggest(state, caller, input, Date.now())
@@ -116,6 +149,7 @@ export const BOT_LOOK_AROUND_METHODS = [
     permission: 'workspace',
     params: BotSuggestionAct,
     handler: (params, context) => {
+      assertBotManagementOwner(context, 'Only the owner can act on Look around suggestions.')
       botById(context, params.botId)
       const outcome = context.runtime.lookAround.update(params.botId, (state) => {
         const next = resolve(state, params.suggestionId, 'started', Date.now())
@@ -133,6 +167,7 @@ export const BOT_LOOK_AROUND_METHODS = [
     permission: 'workspace',
     params: BotSuggestionAct,
     handler: (params, context) => {
+      assertBotManagementOwner(context, 'Only the owner can act on Look around suggestions.')
       botById(context, params.botId)
       const outcome = context.runtime.lookAround.update(params.botId, (state) => {
         const next = resolve(state, params.suggestionId, 'dismissed', Date.now())
@@ -149,6 +184,7 @@ export const BOT_LOOK_AROUND_METHODS = [
     permission: 'workspace',
     params: BotLookNow,
     handler: (params, context) => {
+      assertBotManagementOwner(context, 'Only the owner can trigger Look around.')
       context.runtime.bots.assertEnabled()
       const outcome = runtimeLookAroundRunner(context.runtime).lookNow(params.botId)
       if ('refused' in outcome) {
@@ -171,6 +207,7 @@ export const BOT_LOOK_AROUND_METHODS = [
     permission: 'workspace',
     params: BotUpNextSeen,
     handler: (params, context) => {
+      assertBotManagementOwner(context, 'Only the owner can mark Up next items as seen.')
       botById(context, params.botId)
       context.runtime.lookAround.update(params.botId, (state) => ({
         state: markUpNextSeen(state, Date.now()),

@@ -346,7 +346,7 @@ describe('[P0 A-01] Loopback/Magpie providers with explicit pricing bill real US
       expect(totals.dailyUsd).toBeCloseTo(2, 4)
       expect(totals.dailyQuotaUnits).toBeGreaterThan(0)
 
-      const budgetCheck = evaluateLayeredBotBudgetStatus({
+      const budgetCheck = await evaluateLayeredBotBudgetStatus({
         bot,
         companyPolicy: { budget: { dailyHardUsd: 1 } },
         ledger

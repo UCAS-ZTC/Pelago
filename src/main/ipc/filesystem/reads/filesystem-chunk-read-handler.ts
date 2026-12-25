@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 import { readLocalFileRange } from '../../../filesystem/local-file-io/local-file-range-read'
 import { validateFileRangeRequest } from '../../../../shared/file-content/file-range-read'
 import { SshHostNotServedError } from '../../../providers/ssh-host-not-served-error'
@@ -12,8 +13,10 @@ export function registerFilesystemChunkReadHandler(
   { store }: FilesystemHandlerContext,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
-  ipc.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
     'fs:readFileChunk',
+    'main-only',
     async (
       _event,
       args: {

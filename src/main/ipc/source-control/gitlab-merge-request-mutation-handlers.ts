@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import type {
   GitLabMRInlineCommentInput,
   GitLabMRUpdate
@@ -31,7 +32,11 @@ export function registerGitLabMergeRequestMutationHandlers(
   store: Store,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
-  ipc.handle('gitlab:closeMR', async (_event, args: GitLabRepoSelectorArgs & { iid: number }) => {
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
+    'gitlab:closeMR',
+    'main-only',
+    async (_event, args: GitLabRepoSelectorArgs & { iid: number }) => {
     const repo = assertRegisteredRepo(args, store)
     return closeMR(
       repo.path,
@@ -43,7 +48,10 @@ export function registerGitLabMergeRequestMutationHandlers(
     )
   })
 
-  ipc.handle('gitlab:reopenMR', async (_event, args: GitLabRepoSelectorArgs & { iid: number }) => {
+  trustedIpc.handle(
+    'gitlab:reopenMR',
+    'main-only',
+    async (_event, args: GitLabRepoSelectorArgs & { iid: number }) => {
     const repo = assertRegisteredRepo(args, store)
     return reopenMR(
       repo.path,
@@ -55,8 +63,9 @@ export function registerGitLabMergeRequestMutationHandlers(
     )
   })
 
-  ipc.handle(
+  trustedIpc.handle(
     'gitlab:mergeMR',
+    'main-only',
     async (
       _event,
       args: GitLabRepoSelectorArgs & { iid: number; method?: 'merge' | 'squash' | 'rebase' }
@@ -74,8 +83,9 @@ export function registerGitLabMergeRequestMutationHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'gitlab:updateMR',
+    'main-only',
     async (_event, args: GitLabRepoSelectorArgs & { iid: number; updates: GitLabMRUpdate }) => {
       const repo = assertRegisteredRepo(args, store)
       return updateMR(
@@ -90,8 +100,9 @@ export function registerGitLabMergeRequestMutationHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'gitlab:updateMRReviewers',
+    'main-only',
     async (
       _event,
       args: {
@@ -116,8 +127,9 @@ export function registerGitLabMergeRequestMutationHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'gitlab:addMRComment',
+    'main-only',
     async (_event, args: GitLabRepoSelectorArgs & { iid: number; body: string }) => {
       const repo = assertRegisteredRepo(args, store)
       return addMRComment(
@@ -132,8 +144,9 @@ export function registerGitLabMergeRequestMutationHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'gitlab:addMRInlineComment',
+    'main-only',
     async (
       _event,
       args: {
@@ -158,8 +171,9 @@ export function registerGitLabMergeRequestMutationHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'gitlab:resolveMRDiscussion',
+    'main-only',
     async (
       _event,
       args: GitLabRepoSelectorArgs & { iid: number; discussionId: string; resolved: boolean }

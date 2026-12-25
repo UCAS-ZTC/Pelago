@@ -1,4 +1,5 @@
 import { type BrowserWindow, ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import type { Store } from '../../persistence/loading-store/store'
 import type { Repo } from '../../../shared/repository/repo-types'
 import type {
@@ -56,8 +57,10 @@ export function registerProjectHostSetupHandlers(
   metadata: RepositoryMetadataOwner,
   ipc: Pick<typeof ipcMain, 'handle'> = ipcMain
 ): void {
-  ipc.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
     'projectHostSetups:create',
+    'main-only',
     (_event, rawArgs: ProjectHostSetupCreateArgs): ProjectHostSetupCreateResult => {
       const args = parseProjectGroupIpcArgs(
         ProjectHostSetupCreateIpcArgs,
@@ -74,8 +77,9 @@ export function registerProjectHostSetupHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'projectHostSetups:update',
+    'main-only',
     async (_event, rawArgs: ProjectHostSetupUpdateArgs): Promise<ProjectHostSetupUpdateResult> => {
       const args = parseProjectGroupIpcArgs(
         ProjectHostSetupUpdateIpcArgs,
@@ -103,8 +107,9 @@ export function registerProjectHostSetupHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'projectHostSetups:delete',
+    'main-only',
     (_event, rawArgs: ProjectHostSetupDeleteArgs): ProjectHostSetupDeleteResult => {
       const args = parseProjectGroupIpcArgs(
         ProjectHostSetupDeleteIpcArgs,
@@ -121,8 +126,9 @@ export function registerProjectHostSetupHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'projectHostSetups:setupExistingFolder',
+    'main-only',
     async (
       _event,
       rawArgs: ProjectHostSetupExistingFolderArgs

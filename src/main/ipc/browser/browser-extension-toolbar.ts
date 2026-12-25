@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { isChromeExtensionId } from '../../../shared/browser/extensions/browser-extension-url'
@@ -43,8 +44,10 @@ export function registerBrowserExtensionToolbarHandlers(ipc: IpcHandleRegistrar 
       ipcMain.removeHandler(channel)
     }
   }
-  ipc.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
     'browserExtensions:toolbarState',
+    'main-only',
     (event, args: unknown): Promise<BrowserExtensionToolbarState | null> | null => {
       const parsed = pageArgs.safeParse(args)
       if (!isTrustedBrowserRenderer(event.sender) || !parsed.success) {
@@ -55,7 +58,7 @@ export function registerBrowserExtensionToolbarHandlers(ipc: IpcHandleRegistrar 
         : null
     }
   )
-  ipc.handle('browserExtensions:setPinned', (event, args: unknown) => {
+  trustedIpc.handle('browserExtensions:setPinned', 'main-only', (event, args: unknown) => {
     const parsed = z
       .object({ profileId: z.string().min(1), extensionId, pinned: z.boolean() })
       .safeParse(args)
@@ -73,7 +76,7 @@ export function registerBrowserExtensionToolbarHandlers(ipc: IpcHandleRegistrar 
     }
     return { ok: true } satisfies BrowserExtensionActionResult
   })
-  ipc.handle('browserExtensions:activateAction', (event, args: unknown) => {
+  trustedIpc.handle('browserExtensions:activateAction', 'main-only', (event, args: unknown) => {
     const parsed = pageArgs
       .extend({ extensionId, anchor: anchorSchema, popupOnly: z.boolean().optional() })
       .safeParse(args)
@@ -85,7 +88,7 @@ export function registerBrowserExtensionToolbarHandlers(ipc: IpcHandleRegistrar 
       popupOnly: parsed.data.popupOnly === true
     })
   })
-  ipc.handle('browserExtensions:pageIcon', (event, args: unknown) => {
+  trustedIpc.handle('browserExtensions:pageIcon', 'main-only', (event, args: unknown) => {
     const parsed = pageArgs.safeParse(args)
     if (!isTrustedBrowserRenderer(event.sender) || !parsed.success) {
       return null

@@ -18,7 +18,7 @@ import {
   type PelagoIdeBottomTab
 } from './pelago-ide-layout-store'
 import { PelagoIdeBottomTerminalTabs } from './PelagoIdeBottomTerminalTabs'
-import { PelagoIdeProblemsPanel, usePelagoIdeProblems } from './PelagoIdeProblemsPanel'
+import { PelagoIdeProblemsPanel, usePelagoIdeProblemsBadgeCount } from './PelagoIdeProblemsPanel'
 import { usePelagoIdePaneResize } from './use-pelago-ide-pane-resize'
 
 const PortsPanel = lazy(() => import('@/components/right-sidebar/ports/PortsPanel'))
@@ -43,7 +43,7 @@ export function PelagoIdeBottomDockHeader({
       ? (s.activeTabIdByWorktree[s.activeWorktreeId] ?? s.tabsByWorktree[s.activeWorktreeId]?.[0]?.id ?? null)
       : null
   )
-  const problems = usePelagoIdeProblems(activeWorktreeId)
+  const problems = usePelagoIdeProblemsBadgeCount(activeWorktreeId)
   const clampedMaxHeight = Math.max(130, maxHeight)
   const clampedHeight = Math.min(clampedMaxHeight, Math.max(130, height))
 

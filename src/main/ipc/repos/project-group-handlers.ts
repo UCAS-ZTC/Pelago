@@ -1,6 +1,7 @@
 import { ProjectGroupHooksCheck } from '../../../shared/rpc-contract/projects/repo-params'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { type BrowserWindow, ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import type { Store } from '../../persistence/loading-store/store'
 import type { Repo } from '../../../shared/repository/repo-types'
 import type { RepoHostTarget } from '../../../shared/repository/repo-host-identity'
@@ -45,7 +46,8 @@ export function registerProjectGroupHandlers(
   store: Store,
   runtime: Pick<OrcaRuntimeService, 'checkProjectGroupHooks'>
 ): void {
-  ipcMain.handle('projectGroups:checkHooks', (_event, rawArgs: unknown) => {
+  const trustedIpc = createTrustedIpcRegistrar(ipcMain)
+  trustedIpc.handle('projectGroups:checkHooks', 'main-only', (_event, rawArgs: unknown) => {
     const args = parseProjectGroupIpcArgs(
       ProjectGroupHooksCheck,
       rawArgs,
@@ -53,9 +55,12 @@ export function registerProjectGroupHandlers(
     )
     return runtime.checkProjectGroupHooks(args.groupId, { background: args.background })
   })
-  ipcMain.handle('projectGroups:list', () => runtimeVisibleProjectGroups(store))
+  trustedIpc.handle('projectGroups:list', 'main-only', () => runtimeVisibleProjectGroups(store))
 
-  ipcMain.handle('projectGroups:create', (_event, rawArgs: unknown): ProjectGroup => {
+  trustedIpc.handle(
+    'projectGroups:create',
+    'main-only',
+    (_event, rawArgs: unknown): ProjectGroup => {
     const args = parseProjectGroupIpcArgs(
       ProjectGroupCreateArgs,
       rawArgs,
@@ -72,7 +77,10 @@ export function registerProjectGroupHandlers(
     return group
   })
 
-  ipcMain.handle('projectGroups:update', (_event, rawArgs: unknown): ProjectGroup | null => {
+  trustedIpc.handle(
+    'projectGroups:update',
+    'main-only',
+    (_event, rawArgs: unknown): ProjectGroup | null => {
     const args = parseProjectGroupIpcArgs(
       ProjectGroupUpdateArgs,
       rawArgs,
@@ -85,7 +93,10 @@ export function registerProjectGroupHandlers(
     return updated
   })
 
-  ipcMain.handle('projectGroups:updateMany', (_event, rawArgs: unknown): ProjectGroup[] | null => {
+  trustedIpc.handle(
+    'projectGroups:updateMany',
+    'main-only',
+    (_event, rawArgs: unknown): ProjectGroup[] | null => {
     const args = parseProjectGroupIpcArgs(
       ProjectGroupUpdateManyArgs,
       rawArgs,
@@ -98,7 +109,7 @@ export function registerProjectGroupHandlers(
     return updated
   })
 
-  ipcMain.handle('projectGroups:delete', (_event, rawArgs: unknown): boolean => {
+  trustedIpc.handle('projectGroups:delete', 'main-only', (_event, rawArgs: unknown): boolean => {
     const args = parseProjectGroupIpcArgs(
       ProjectGroupSelectorArgs,
       rawArgs,
@@ -111,7 +122,10 @@ export function registerProjectGroupHandlers(
     return deleted
   })
 
-  ipcMain.handle('projectGroups:moveProject', (_event, rawArgs: unknown): Repo | null => {
+  trustedIpc.handle(
+    'projectGroups:moveProject',
+    'main-only',
+    (_event, rawArgs: unknown): Repo | null => {
     const args = parseProjectGroupIpcArgs(
       ProjectGroupMoveProjectArgs,
       rawArgs,
@@ -133,8 +147,9 @@ export function registerProjectGroupHandlers(
     return moved
   })
 
-  ipcMain.handle(
+  trustedIpc.handle(
     'projectGroups:scanNested',
+    'main-only',
     async (event, rawArgs: unknown): Promise<NestedRepoScanResult> => {
       const args = parseProjectGroupIpcArgs(
         ProjectGroupScanNestedArgs,
@@ -146,8 +161,9 @@ export function registerProjectGroupHandlers(
     }
   )
 
-  ipcMain.handle(
+  trustedIpc.handle(
     'projectGroups:cancelNestedScan',
+    'main-only',
     async (_event, rawArgs: unknown): Promise<boolean> => {
       const args = parseProjectGroupIpcArgs(
         ProjectGroupCancelNestedScanArgs,

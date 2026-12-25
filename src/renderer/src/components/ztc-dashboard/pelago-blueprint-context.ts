@@ -1,5 +1,5 @@
 // Local repo/workspace resolver (sync + reactive hook) & real company context prefill for Blueprint pipelines.
-import { useMemo } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { isBotOrGroupHomeWorkspace } from '@/components/app-rail/pelago-code-workspace-switch'
 import { useAppStore } from '@/store/index'
 import {
@@ -100,25 +100,25 @@ export function resolvePrimaryBlueprintWorkspace(
   )
 }
 
-/** Reactive Zustand hook so Welcome Wizard updates immediately when the user adds a repo or folder. */
+/** Reactive Zustand hook returning shallow-compared workspace primitives only when enabled. */
 export function usePrimaryBlueprintWorkspace(
-  hostId?: ExecutionHostId
+  hostId?: ExecutionHostId,
+  enabled = true
 ): BlueprintPrimaryWorkspace | null {
-  const repos = useAppStore((s) => s.repos)
-  const worktreesByRepo = useAppStore((s) => s.worktreesByRepo)
-  const folderWorkspaces = useAppStore((s) => s.folderWorkspaces)
-  const projectGroups = useAppStore((s) => s.projectGroups)
   const effectiveHostId = hostId ?? LOCAL_EXECUTION_HOST_ID
-  return useMemo(
-    () =>
-      pickPrimaryWorkspace(
+  return useAppStore(
+    useShallow((s) => {
+      if (!enabled) {
+        return null
+      }
+      return pickPrimaryWorkspace(
         effectiveHostId,
-        repos,
-        worktreesByRepo,
-        folderWorkspaces,
-        projectGroups
-      ),
-    [effectiveHostId, repos, worktreesByRepo, folderWorkspaces, projectGroups]
+        s.repos,
+        s.worktreesByRepo,
+        s.folderWorkspaces,
+        s.projectGroups
+      )
+    })
   )
 }
 

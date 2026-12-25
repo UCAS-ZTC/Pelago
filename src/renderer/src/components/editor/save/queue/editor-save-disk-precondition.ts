@@ -176,7 +176,8 @@ export function writeEditorSave(
   access: LocalFileAccess | undefined,
   write: EditorSaveWrite,
   beforeSend?: () => void,
-  grant?: EditorSaveGrant | Promise<EditorSaveGrant>
+  grant?: EditorSaveGrant | Promise<EditorSaveGrant>,
+  encoding?: string
 ): Promise<FileWriteResult> {
   const precondition =
     write.kind === 'guarded'
@@ -207,7 +208,7 @@ export function writeEditorSave(
       })
     )
   }
-  return writeRuntimeFile(context, filePath, content, access, precondition, beforeSend)
+  return writeRuntimeFile(context, filePath, content, access, precondition, beforeSend, encoding)
 }
 
 // Release both markers when the pending Keep My Edits read settles.

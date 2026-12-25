@@ -48,6 +48,7 @@ const runtime = {
   })
 }
 const context = (sessionId: string) => ({
+  caller: { kind: 'local-cli' as const },
   runtime,
   orchestrationCaller: {
     address: `orca_session_id:${sessionId}`,

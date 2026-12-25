@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 import type { IpcHandleRegistrar } from '../../lazy-ipc-handle-group'
 import { awaitWindowsHostGitEnvironmentReady } from '../../../git/command-runner/host-routing/windows-host-git-environment'
 import { getRemoteCommitUrl, getRemoteFileUrl } from '../../../git/remotes/repo-remote-queries'
@@ -14,8 +15,10 @@ export function registerFilesystemGitUrlHandlers(
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
   const { store } = context
-  ipc.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
     'git:remoteFileUrl',
+    'main-only',
     async (
       _event,
       args: {
@@ -39,8 +42,9 @@ export function registerFilesystemGitUrlHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'git:remoteCommitUrl',
+    'main-only',
     async (
       _event,
       args: { worktreePath: string; sha: string; connectionId?: string }

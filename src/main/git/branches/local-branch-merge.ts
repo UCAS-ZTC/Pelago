@@ -138,15 +138,9 @@ export async function previewLocalBranchMerge(input: {
   } else if (targetDirtyCount < 0) {
     blockedCode = 'git_error'
     blockedReason = `Could not inspect git status for target checkout "${targetBranch}".`
-  } else if (!sourceClean) {
-    blockedCode = 'source_dirty'
-    blockedReason = `Isolated branch "${sourceBranch}" has ${sourceDirtyCount} uncommitted change(s). Commit or stash them before merging.`
   } else if (!targetClean) {
     blockedCode = 'target_dirty'
     blockedReason = `Target branch checkout "${targetBranch}" has ${targetDirtyCount} uncommitted change(s). Commit or stash them first.`
-  } else if (stats.aheadCount === 0) {
-    blockedCode = 'nothing_to_merge'
-    blockedReason = `Branch "${sourceBranch}" has no new commits ahead of "${targetBranch}".`
   } else if (!hasIdentity) {
     blockedCode = 'missing_git_identity'
     blockedReason =
@@ -157,6 +151,12 @@ export async function previewLocalBranchMerge(input: {
   } else if (conflictCheck.hasConflicts) {
     blockedCode = 'merge_conflicts'
     blockedReason = `Merge conflicts detected with "${targetBranch}"${conflictCheck.conflictFiles.length > 0 ? ` (${conflictCheck.conflictFiles.slice(0, 5).join(', ')})` : ''}.`
+  } else if (!sourceClean) {
+    blockedCode = 'source_dirty'
+    blockedReason = `Isolated branch "${sourceBranch}" has ${sourceDirtyCount} uncommitted change(s). Commit or stash them before merging.`
+  } else if (stats.aheadCount === 0) {
+    blockedCode = 'nothing_to_merge'
+    blockedReason = `Branch "${sourceBranch}" has no new commits ahead of "${targetBranch}".`
   }
 
   return {

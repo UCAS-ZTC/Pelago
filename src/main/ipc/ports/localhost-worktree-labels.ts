@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import { URL } from 'node:url'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
 import {
@@ -18,8 +19,9 @@ export function registerLocalhostWorktreeLabelHandlers(
   store: Store,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
-  ipc.handle(
+  createTrustedIpcRegistrar(ipc).handle(
     'localhostWorktreeLabels:register',
+    'main-only',
     async (_event, rawArgs: unknown): Promise<LocalhostWorktreeLabelResult> => {
       const route = parseRegisterArgs(rawArgs)
       // Restrict proxy targets to loopback or live workspace ports to prevent arbitrary forwarding.

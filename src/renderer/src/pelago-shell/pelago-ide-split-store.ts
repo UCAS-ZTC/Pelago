@@ -288,3 +288,10 @@ export function resetPelagoIdeSplitStoreForTesting(): void {
     listener()
   }
 }
+
+export {
+  getPelagoIdeFocusedFileId,
+  isIdeBrowserTabKey,
+  resolvePelagoIdeFocusedFileId,
+  usePelagoIdeFocusedFileId
+} from './pelago-ide-focused-file'

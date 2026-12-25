@@ -84,3 +84,8 @@ export function setRuntimeDesktopSurface(surface: RuntimeDesktopSurface | null):
 export function getRuntimeDesktopSurface(): RuntimeDesktopSurface {
   return current
 }
+
+/** True on headless Node/WSL/SSH `orcad` hosts where no Electron desktop renderer surface is installed. */
+export function isHeadlessRuntimeHost(): boolean {
+  return current.sendToRenderers === undefined
+}

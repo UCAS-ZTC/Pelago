@@ -20,6 +20,8 @@ import {
 import { chatPaneKey } from '../../../external-conversations/external-conversation-chat'
 import { readThreadMute } from '../../../external-conversations/external-conversation-link-writes'
 import { defineMethod } from '../core'
+import { getContextBotCliAuth } from '../server/bot-cli-auth-tokens'
+import { assertNonBrowserNonPluginCaller } from './bots-caller-gates'
 import { ConnectorActError } from './connector-act'
 import { CONNECTOR_CLOUD_MENTIONED_FEATURE } from '../../../../shared/connector-cloud-features'
 import {
@@ -39,11 +41,27 @@ export const CONNECTOR_LEAVE_THREAD_METHOD = defineMethod({
   permission: 'workspace',
   params: ConnectorLeaveThread,
   handler: async ({ sessionId }, context) => {
+    assertNonBrowserNonPluginCaller(
+      context,
+      "This isn't a bot's chat: only a bot can leave a Slack thread it follows."
+    )
     const { runtime } = context
+    const botCliAuth = getContextBotCliAuth(context)
+    if (botCliAuth?.kind === 'shared-tool-process') {
+      throw new ConnectorActError(
+        'not_a_bot_session',
+        "This isn't a bot's chat: only a bot can leave a Slack thread it follows."
+      )
+    }
     const bot = runtime.bots.enabled() ? botOfSession(runtime.bots, sessionId) : null
     // Only the chat itself, as Orca verified the caller: never one chat leaving for another.
     const caller = sessionCallerOf(context.orchestrationCaller)?.sessionId
-    if (!bot || caller === undefined || !sameSession(caller, sessionId)) {
+    if (
+      !bot ||
+      caller === undefined ||
+      !sameSession(caller, sessionId) ||
+      (botCliAuth?.kind === 'session' && !sameSession(botCliAuth.sessionId, sessionId))
+    ) {
       throw new ConnectorActError(
         'not_a_bot_session',
         "This isn't a bot's chat: only a bot can leave a Slack thread it follows."

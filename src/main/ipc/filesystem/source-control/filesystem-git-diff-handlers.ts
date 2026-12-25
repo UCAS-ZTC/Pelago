@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 import {
   getGitDiffEncodingOptions,
   type GitDiffEncodingOptions
@@ -21,8 +22,10 @@ export function registerFilesystemGitDiffHandlers(
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
   const { store } = context
-  ipc.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
     'git:branchDiff',
+    'main-only',
     async (
       _event,
       args: {
@@ -70,8 +73,9 @@ export function registerFilesystemGitDiffHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'git:commitDiff',
+    'main-only',
     async (
       _event,
       args: {

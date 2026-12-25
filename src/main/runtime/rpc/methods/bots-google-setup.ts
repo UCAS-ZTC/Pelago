@@ -14,7 +14,7 @@ import { hostGoogleBotState } from '../../../bots/bot-google-access'
 import { BOT_TOKEN_ENDED, botOfToken } from '../../../bots/bot-of-caller'
 import { botOfSession } from '../../../bots/bot-session-tabs'
 import { runtimeBotChats } from '../../../bots/bot-chat-session'
-import { LOOK_AROUND_REFUSAL } from '../../../bots/bot-look-around-policy'
+import { LOOK_AROUND_REFUSAL, REPLY_ONLY_REFUSAL } from '../../../bots/bot-look-around-policy'
 import {
   rewriteGoogleSetupWaitingCard,
   writeGoogleSetupCards
@@ -28,6 +28,12 @@ import { requireSetupPageInAgentWorkspace } from '../../../google/google-setup-p
 import { reconcileGoogleSetupFinishedOutside } from '../../../google/google-setup-finished-outside'
 import { offerConnectorCard } from './bots-connector-offer'
 import { isAgentRpcCaller } from '../callers/rpc-caller-identity'
+import { getContextBotCliAuth } from '../server/bot-cli-auth-tokens'
+import {
+  assertBotManagementOwner,
+  assertNonBrowserNonPluginCaller,
+  resolveBotForBotCliSession
+} from './bots-caller-gates'
 import {
   applied,
   hostGoogle,
@@ -48,16 +54,65 @@ export function googleSetupStartLine(from: string, newApp?: true): string {
   return `${what} started by your owner (from ${from}). Run \`orca bot google-setup show\` and carry on from there.`
 }
 
-/** The run's bot, named by its run's token, and who is asking. A bot reaches only its own; anything a
- *  CLI sends counts as a bot, since an agent can leave its token off. */
+/** The run's bot, named by its transport `botCliAuth` or run token, and who is asking. A bot reaches only its own. */
 export function whose(
   params: { botToken?: string; callerSessionId?: string; botId?: string },
   context: RpcContext
 ): { botId: string; actor: GoogleSetupActor } {
+  assertNonBrowserNonPluginCaller(
+    context,
+    'Only the owner or the bot itself can manage Google setup.'
+  )
+  if (context.caller?.kind === 'paired-device' && context.caller.agent === true) {
+    throw new InvalidArgumentError('Only the owner or the bot itself can manage Google setup.')
+  }
   const { runtime } = context
   runtime.bots.assertEnabled()
-  if (params.callerSessionId && runtime.lookAround.botOfLook(params.callerSessionId)) {
-    throw new InvalidArgumentError(LOOK_AROUND_REFUSAL)
+  const botCliAuth = getContextBotCliAuth(context)
+  if (botCliAuth?.kind === 'shared-tool-process') {
+    throw new InvalidArgumentError('Only the owner or the bot itself can manage Google setup.')
+  }
+  if (botCliAuth?.kind === 'session') {
+    const authSessionId = botCliAuth.sessionId
+    if (params.callerSessionId && params.callerSessionId !== authSessionId) {
+      throw new InvalidArgumentError(
+        'callerSessionId does not match the authenticated bot session.'
+      )
+    }
+    if (runtime.lookAround?.botOfTidyUp?.(authSessionId)) {
+      throw new InvalidArgumentError(REPLY_ONLY_REFUSAL)
+    }
+    if (runtime.lookAround?.botOfLook?.(authSessionId)) {
+      throw new InvalidArgumentError(LOOK_AROUND_REFUSAL)
+    }
+    const transportBot = resolveBotForBotCliSession(runtime, authSessionId, undefined)
+    if (params.botToken) {
+      const tokenCaller = botOfToken(runtime, params.botToken, undefined)
+      if (tokenCaller.kind === 'ended') {
+        throw new InvalidArgumentError(BOT_TOKEN_ENDED)
+      }
+      if (tokenCaller.kind === 'bot' && (!transportBot || transportBot.id !== tokenCaller.bot.id)) {
+        throw new InvalidArgumentError('botToken does not match the authenticated bot session.')
+      }
+    }
+    if (!transportBot) {
+      throw new InvalidArgumentError('A bot can only work on its own Google setup.')
+    }
+    if (transportBot.paused) {
+      throw new InvalidArgumentError(`${transportBot.name} is paused and cannot manage Google setup.`)
+    }
+    if (params.botId && params.botId !== transportBot.id) {
+      throw new InvalidArgumentError('A bot can only work on its own Google setup.')
+    }
+    return { botId: transportBot.id, actor: 'bot' }
+  }
+  if (params.callerSessionId && context.pairedDeviceId === undefined) {
+    if (runtime.lookAround?.botOfTidyUp?.(params.callerSessionId)) {
+      throw new InvalidArgumentError(REPLY_ONLY_REFUSAL)
+    }
+    if (runtime.lookAround?.botOfLook?.(params.callerSessionId)) {
+      throw new InvalidArgumentError(LOOK_AROUND_REFUSAL)
+    }
   }
   const caller = botOfToken(runtime, params.botToken, context.pairedDeviceId)
   if (caller.kind === 'ended') {
@@ -196,8 +251,11 @@ export const GOOGLE_SETUP_METHODS = [
     params: GoogleSetupWrite,
     handler: async (params, context) => {
       const { botId, actor } = whose(params, context)
+      const botCliAuth = getContextBotCliAuth(context)
+      const effectiveSessionId =
+        botCliAuth?.kind === 'session' ? botCliAuth.sessionId : params.callerSessionId
       if (actor === 'bot' && params.change.action === 'start' && !params.change.newApp) {
-        const routed = await routeBotStart(context, botId, params.callerSessionId)
+        const routed = await routeBotStart(context, botId, effectiveSessionId)
         if (routed) {
           return routed
         }
@@ -230,10 +288,8 @@ export const GOOGLE_SETUP_METHODS = [
     permission: 'workspace',
     params: GoogleSetupAnswer,
     handler: async ({ botId, card, values }, context) => {
-      // Card buttons run in the owner's Orca; an agent's CLI never answers for them.
-      if (isAgentRpcCaller(context.caller)) {
-        throw new InvalidArgumentError('Only your owner answers setup cards, in Orca.')
-      }
+      // Card buttons run in the owner's Orca; an agent's CLI, browser, or plugin never answers for them.
+      assertBotManagementOwner(context, 'Only your owner answers setup cards, in Orca.')
       const { actor } = whose({ botId }, context)
       const run = await answerGoogleSetupCard(context.runtime, botId, actor, card, values)
       // With where it's stuck now, so the card never pairs this run with the last one's buttons.
@@ -246,9 +302,7 @@ export const GOOGLE_SETUP_METHODS = [
     params: GoogleSetupStart,
     handler: async ({ botId, from, newApp }, context) => {
       // Set up Google is a button in the owner's Orca; a bot starts its own run with the CLI.
-      if (isAgentRpcCaller(context.caller)) {
-        throw new InvalidArgumentError('Only your owner starts Google setup from Orca.')
-      }
+      assertBotManagementOwner(context, 'Only your owner starts Google setup from Orca.')
       const { actor } = whose({ botId }, context)
       const current = googleSetupRuns().get(botId)
       // Pressing it again goes back to the setup already running, rather than starting over.

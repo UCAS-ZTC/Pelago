@@ -1,5 +1,6 @@
 import { ipcMain, type WebContents } from 'electron'
 import type { IpcHandleRegistrar } from '../../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 import { watch, type FSWatcher } from 'node:fs'
 import type {
   LocalLogTailChangedPayload,
@@ -148,19 +149,26 @@ export function registerLocalLogTailHandlers(
   store: Store,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
-  ipc.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
     'fs:readLocalLogTail',
+    'main-only',
     async (_event, args: LocalLogTailReadArgs): Promise<LocalLogTailReadResult> => {
       const filePath = await resolveUserNamedRegularFile(args.filePath, store)
       return readLocalLogTailRange(filePath, args.fromByteOffset, args.expectedIdentity)
     }
   )
 
-  ipc.handle('fs:startLocalLogTail', (event, args: LocalLogTailWatchArgs): Promise<void> =>
-    startWatch(event.sender, args, store)
+  trustedIpc.handle(
+    'fs:startLocalLogTail',
+    'main-only',
+    (event, args: LocalLogTailWatchArgs): Promise<void> => startWatch(event.sender, args, store)
   )
 
-  ipc.handle('fs:stopLocalLogTail', (event, args: { subscriptionId: string }): void => {
+  trustedIpc.handle(
+    'fs:stopLocalLogTail',
+    'main-only',
+    (event, args: { subscriptionId: string }): void => {
     const key = watchKey(event.sender.id, validateSubscriptionId(args.subscriptionId))
     const owner = senderOwners.get(event.sender.id)
     owner?.pending.delete(key)

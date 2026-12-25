@@ -15,7 +15,7 @@ import {
 import { botTemplateCreation } from '../../../bots/bot-template-create'
 import { getPublishedHostDescriptor } from '../../hosts/platform-probe/host-descriptor'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
-import { ownerOnly } from './bots-caller-gates'
+import { assertBotManagementOwner } from './bots-caller-gates'
 import { sendOfferKickoff } from './bots-kickoff'
 import { botShareCreateDeps } from './bots-share-create-deps'
 
@@ -24,7 +24,7 @@ async function offerHost(context: RpcContext, expected?: string) {
   if (!context.caller || context.plugin) {
     throw new InvalidArgumentError(refusal)
   }
-  ownerOnly(context, refusal)
+  assertBotManagementOwner(context, refusal)
   const { runtime } = context
   const id =
     getPublishedHostDescriptor(runtime.getRuntimeId())?.installationId ??

@@ -1,16 +1,9 @@
 import { forgetBotToolsEpoch } from '../../../bots/bot-tools-revision'
 import { join } from 'node:path'
 import { requireLegacyAgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
-import type { BotOwnTool, BotToolServer } from '../../../../shared/bot-tools'
+import type { BotOwnTool } from '../../../../shared/bot-tools'
 import type { Bot, BotAgent } from '../../../../shared/bot-types'
-import {
-  BotToolAdd,
-  BotToolUpdate,
-  BotToolFinishSignIn,
-  BotToolTarget,
-  BotToolsList,
-  BotToolProblems
-} from '../../../../shared/rpc-contract/bots-tools-params'
+import { BotToolAdd, BotToolFinishSignIn, BotToolProblems, BotToolsList, BotToolTarget, BotToolUpdate } from '../../../../shared/rpc-contract/bots-tools-params'
 import { botHomeFolder } from '../../../bots/bot-home'
 import { ztcBotHostMcpEnabled } from '../../../../shared/ztc-bot-host-mcp-default'
 import { enrichZtcBotToolsList } from '../../../bots/ztc-shared/ztc-bot-tools-enrichment'
@@ -29,7 +22,6 @@ import {
   cancelBotToolHealthChecks,
   sharedBotToolHealthCheck
 } from '../../../bots/bot-tool-health-checks'
-import { parseBotToolPaste } from '../../../../shared/bot-tool-paste'
 import { readBotToolDetails, resolveBotToolInput } from '../../../bots/bot-tool-details'
 import { claudeConfigDirEnvPatch } from '../../../claude/structured/launch/claude-config-dir-pin'
 import { structuredAgentHostLaunchSources } from '../../agent-session/launch/structured-agent-launch-support'
@@ -37,9 +29,9 @@ import { structuredAgentRuntimeMetadata } from '../../agent-session/installation
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { appendOrcaChatCard } from '../../orca-chat-card'
 import { invalidatePelagoDirectMcpForBot } from '../../../pelago-direct/pelago-direct-mcp-bridge'
-import { hasVaultRefToken } from '../../../../shared/ztc-bots/pelago-credential-vault-proxy'
 import { defineMethod, InvalidArgumentError } from '../core'
-import { refuseFromLook, targetBot } from './bots-tools-target'
+import { botToolServerOf, mutationTargetBot, rejectVaultRefInBotPrivateTool, targetBot } from './bots-tools-target'
+export { botToolServerOf } from './bots-tools-target'
 
 const botToolSignInFolder = (botId: string): string =>
   join(getProfileUserDataPath(), 'bot-tool-sign-in', botId)
@@ -139,28 +131,6 @@ export async function forgetDeletedBotTools(runtime: OrcaRuntimeService, bot: Bo
   revokeBotToolSignIns(await forgetBotToolCredentialsAsync(botHomeFolder(bot)))
 }
 
-/** A pasted URL, or the command line that starts a server; its name from the URL or package. */
-export function botToolServerOf(source: string, name?: string): BotToolServer {
-  const parsed = parseBotToolPaste(source, process.platform)
-  return { ...parsed, name: name ?? parsed.name }
-}
-
-function rejectVaultRefInBotPrivateTool(config: {
-  env?: Record<string, string> | readonly { value?: string }[]
-  headers?: Record<string, string> | readonly { value?: string }[]
-}): void {
-  const extract = (
-    src: Record<string, string> | readonly { value?: string }[] | undefined
-  ): (string | undefined)[] =>
-    !src ? [] : Array.isArray(src) ? src.map((item) => item.value) : Object.values(src)
-  const vals = [...extract(config.env), ...extract(config.headers)]
-  if (vals.some((v) => hasVaultRefToken(v))) {
-    throw new InvalidArgumentError(
-      'Vault credential references (${vault:...}) are only permitted on owner-configured Host MCP servers in Settings -> MCP Servers.'
-    )
-  }
-}
-
 export const BOT_TOOLS_METHODS = [
   defineMethod({
     name: 'bots.tools.list',
@@ -179,7 +149,7 @@ export const BOT_TOOLS_METHODS = [
     permission: 'workspace',
     params: BotToolProblems,
     handler: async (params, context) => {
-      const bot = targetBot(params, context)
+      const bot = mutationTargetBot(params, context)
       const remote = params.scope === 'remote'
       const problems = await sharedBotToolHealthCheck(
         bot.id,
@@ -200,7 +170,7 @@ export const BOT_TOOLS_METHODS = [
     permission: 'workspace',
     params: BotToolsList,
     handler: (params, context) => {
-      cancelBotToolHealthChecks(targetBot(params, context).id)
+      cancelBotToolHealthChecks(mutationTargetBot(params, context).id)
       return { cancelled: true }
     }
   }),
@@ -209,8 +179,7 @@ export const BOT_TOOLS_METHODS = [
     permission: 'workspace',
     params: BotToolAdd,
     handler: async (params, context): Promise<{ tool: BotOwnTool }> => {
-      refuseFromLook(params, context)
-      const bot = targetBot(params, context)
+      const bot = mutationTargetBot(params, context)
       const given =
         'config' in params
           ? resolveBotToolInput(params.config)
@@ -262,8 +231,7 @@ export const BOT_TOOLS_METHODS = [
     permission: 'workspace',
     params: BotToolUpdate,
     handler: async (params, context) => {
-      refuseFromLook(params, context)
-      const bot = targetBot(params, context)
+      const bot = mutationTargetBot(params, context)
       rejectVaultRefInBotPrivateTool(
         'url' in params.config ? { headers: params.config.headers } : { env: params.config.env }
       )
@@ -284,8 +252,7 @@ export const BOT_TOOLS_METHODS = [
     permission: 'workspace',
     params: BotToolTarget,
     handler: async (params, context) => {
-      refuseFromLook(params, context)
-      const bot = targetBot(params, context)
+      const bot = mutationTargetBot(params, context)
       await removeBotTool(await botToolsHome(context.runtime, bot), params.name)
       botSignIn.forgetBotToolSignIns(bot.id, params.name)
       await invalidatePelagoDirectMcpForBot(bot.id).catch(() => undefined)
@@ -297,8 +264,7 @@ export const BOT_TOOLS_METHODS = [
     permission: 'workspace',
     params: BotToolTarget,
     handler: async (params, context) => {
-      refuseFromLook(params, context)
-      const bot = targetBot(params, context)
+      const bot = mutationTargetBot(params, context)
       const owned = await ownedSignIn.connectOwnedBotTool(botHomeFolder(bot), params.name, context)
       return (
         owned ??
@@ -313,8 +279,7 @@ export const BOT_TOOLS_METHODS = [
     permission: 'workspace',
     params: BotToolFinishSignIn,
     handler: async (params, context) => {
-      refuseFromLook(params, context)
-      const bot = targetBot(params, context)
+      const bot = mutationTargetBot(params, context)
       if (await ownedSignIn.ownedSignInKey(botHomeFolder(bot), params.name)) {
         throw new Error(ownedSignIn.BOT_TOOL_SIGN_IN_NEEDS_UPDATE)
       }

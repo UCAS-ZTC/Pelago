@@ -1,3 +1,4 @@
+import { pathToFileURL } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resolveOrcaInstallIdentity } from './orca-install-identity'
 
@@ -38,6 +39,32 @@ vi.mock('../plugins/installation/plugin-git-temp-sweep', () => ({
   scheduleStalePluginGitTempSweep: vi.fn()
 }))
 
+vi.mock('../ipc/ui', () => ({
+  isTrustedUIRenderer: (sender: { id: number }) => sender.id === 1
+}))
+
+vi.mock('../window/desktop-bundle-paths', () => ({
+  desktopRendererHtmlPath: (page: string) =>
+    process.platform === 'win32' ? `C:\\app\\out\\renderer\\${page}` : `/app/out/renderer/${page}`
+}))
+
+function trustedMainEvent() {
+  const url = pathToFileURL(
+    process.platform === 'win32' ? 'C:\\app\\out\\renderer\\index.html' : '/app/out/renderer/index.html'
+  ).href
+  const mainFrame = { url }
+  return {
+    sender: {
+      id: 1,
+      isDestroyed: () => false,
+      getType: () => 'window',
+      getURL: () => url,
+      mainFrame
+    },
+    senderFrame: mainFrame
+  }
+}
+
 import { registerDeferredDesktopCoreServices } from '../core-desktop/desktop-core-deferred-maintenance'
 import { registerMainProcessIpcHandlers } from '../startup/main-process-ipc-bootstrap'
 import { mainProcessState } from '../startup/main-process-state'
@@ -68,8 +95,9 @@ describe('W2-A [一.21] StarNagService permanently disabled in deferred maintena
     const valueMoment = mocks.ipcHandlers.get('star-nag:agentValueMoment')
     expect(starOrca).toBeDefined()
     expect(valueMoment).toBeDefined()
-    expect(await starOrca?.()).toBe(false)
-    expect(await valueMoment?.()).toEqual({ status: 'skipped' })
+    expect(await starOrca?.(trustedMainEvent())).toBe(false)
+    expect(await valueMoment?.(trustedMainEvent())).toEqual({ status: 'skipped' })
+    await expect(starOrca?.({ sender: { id: 99, isDestroyed: () => false, getType: () => 'webview', getURL: () => 'https://evil.example/' }, senderFrame: null })).rejects.toThrow(/Unauthorized IPC sender/)
     expect(mocks.starNagConstructed).not.toHaveBeenCalled()
   })
 })
@@ -89,14 +117,14 @@ describe('W2-A [二.9] Main-process deep-link cloud token quarantine', () => {
     mainProcessState.deepLinks.capture([`pelago://github/link?t=${ghCode}`])
     mainProcessState.deepLinks.capture([`pelago://bot/access-request?t=${reqCode}`])
 
-    expect(await handler()).toEqual({ kind: 'connector-link', source: 'github', token: '' })
-    expect(await handler()).toEqual({ kind: 'access-request', token: '' })
+    expect(await handler(trustedMainEvent())).toEqual({ kind: 'connector-link', source: 'github', token: '' })
+    expect(await handler(trustedMainEvent())).toEqual({ kind: 'access-request', token: '' })
 
     mainProcessState.store = {
       getSettings: () => ({ botsEnabled: true, pelagoCloudCompatEnabled: true })
     } as never
     mainProcessState.deepLinks.capture([`pelago://linear/link?t=${linCode}`])
-    expect(await handler()).toEqual({
+    expect(await handler(trustedMainEvent())).toEqual({
       kind: 'connector-link',
       source: 'linear',
       token: linCode

@@ -158,12 +158,15 @@ export async function buildPelagoOrgRosterSection(input: {
       const lines = await Promise.all(
         others.map((peer) => formatBotLine(peer, fs, botsRoot, deptById))
       )
+      const useNativeCollab = (input.sessionAgent ?? self?.agent) === 'pelago-direct'
       out.push(
         '## Team Roster (Teammates on this computer)',
         '',
         ...lines,
         '',
-        `Delegate or consult teammates directly with \`${BOT_ORCA_CLI} orchestration send --to bot:<name> --type question|handoff\` or \`@Name\` in Department / Squad channels.`
+        useNativeCollab
+          ? `Consult or hand off to teammates directly with native \`teammate_send\` (\`to_bot\`, \`kind: "question" | "handoff"\`, \`body\`), reply to incoming teammate messages with native \`teammate_reply\` (\`message_id\`, \`body\`), or use \`@Name\` in Department / Squad channels — NEVER invoke \`run_shell\` with \`${BOT_ORCA_CLI} orchestration send\` or \`orchestration reply\`.`
+          : `Delegate or consult teammates directly with \`${BOT_ORCA_CLI} orchestration send --to bot:<name> --type question|handoff\` or \`@Name\` in Department / Squad channels.`
       )
     }
     if (self) {
@@ -276,9 +279,12 @@ export async function buildPelagoOrgRosterSection(input: {
     const peerLines = await Promise.all(
       peers.slice(0, 12).map((bot) => formatBotLine(bot, fs, botsRoot, deptById))
     )
+    const useNativeCollab = (input.sessionAgent ?? self.agent) === 'pelago-direct'
     sections.push(
       '',
-      '### Peers & Other Teammates (Consult horizontally via question)',
+      useNativeCollab
+        ? '### Peers & Other Teammates (Consult horizontally via native `teammate_send` and reply via `teammate_reply`)'
+        : '### Peers & Other Teammates (Consult horizontally via question)',
       ...peerLines
     )
   }
@@ -292,6 +298,12 @@ export async function buildPelagoOrgRosterSection(input: {
     directReports,
     selfDept
   })
+  const useNativePeerCollab = (input.sessionAgent ?? self.agent) === 'pelago-direct'
+  if (useNativePeerCollab) {
+    commandHints.push(
+      '- **Reply to incoming teammate messages (Native Tool)**: Call `teammate_reply` (`message_id`, `body`) — NEVER invoke `run_shell` with `orchestration reply` or `orchestration send`.'
+    )
+  }
 
   if (commandHints.length > 0) {
     sections.push('', '### Hierarchy & Governance Commands', ...commandHints)

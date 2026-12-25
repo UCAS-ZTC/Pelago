@@ -1,4 +1,5 @@
 import { clipboard, ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
 import { getCanonicalUserDataPath } from '../../persistence/loading-store/user-data-path'
 import { nativeHangCaptureDirectory } from '../../hang-watchdog/native-hang-capture-store'
@@ -40,6 +41,7 @@ export function registerCrashReportingHandlers(
           processStartedAt: Date.now() - process.uptime() * 1000
         })
       : null
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
   if (ipc === ipcMain) {
     for (const channel of [
       'crashReports:getLatestPending',
@@ -52,8 +54,9 @@ export function registerCrashReportingHandlers(
       ipcMain.removeHandler(channel)
     }
     ipcMain.removeAllListeners('crashReports:recordBreadcrumb')
-    ipcMain.on(
+    createTrustedIpcRegistrar(ipcMain).on(
       'crashReports:recordBreadcrumb',
+      'all-trusted-ui',
       (event, args?: { name?: unknown; data?: unknown }) => {
         const sender = event?.sender
         const origin =
@@ -63,16 +66,18 @@ export function registerCrashReportingHandlers(
     )
   }
 
-  ipc.handle('crashReports:getLatestPending', () => getLatestPendingReport(store))
+  trustedIpc.handle('crashReports:getLatestPending', 'main-only', () =>
+    getLatestPendingReport(store)
+  )
 
-  ipc.handle('crashReports:getLatestReport', async () => {
+  trustedIpc.handle('crashReports:getLatestReport', 'main-only', async () => {
     // Every platform with the watchdog files the startup stall import; wait so Help never races it.
     await unrecoveredStallImportSettled()
     await previousHang?.ensureImported()
     return getLatestSendableReport(store)
   })
 
-  ipc.handle('crashReports:dismiss', async (_event, args: { reportId: string }) => {
+  trustedIpc.handle('crashReports:dismiss', 'main-only', async (_event, args: { reportId: string }) => {
     if (inFlightSubmissions.has(args.reportId)) {
       return store.getById(args.reportId)
     }
@@ -83,8 +88,9 @@ export function registerCrashReportingHandlers(
     return store.dismiss(args.reportId)
   })
 
-  ipc.handle(
+  trustedIpc.handle(
     'crashReports:copyLatestDiagnostics',
+    'main-only',
     async (_event, args?: CrashReportCopyDiagnosticsArgs) => {
       const report = await getRequestedCrashReport(store, args)
       const baseText = report
@@ -106,7 +112,7 @@ export function registerCrashReportingHandlers(
     }
   )
 
-  ipc.handle('crashReports:recordRendererError', async (event, args: unknown) => {
+  trustedIpc.handle('crashReports:recordRendererError', 'all-trusted-ui', async (event, args: unknown) => {
     try {
       return await recordRendererErrorReport(store, args, event?.sender?.id)
     } catch (error) {
@@ -115,7 +121,7 @@ export function registerCrashReportingHandlers(
     }
   })
 
-  ipc.handle('crashReports:submit', async (_event, args: CrashReportSubmitArgs) =>
+  trustedIpc.handle('crashReports:submit', 'main-only', async (_event, args: CrashReportSubmitArgs) =>
     submitCrashReport(store, args)
   )
 }

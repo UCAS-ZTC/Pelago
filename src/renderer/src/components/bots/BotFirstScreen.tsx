@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import { Check, LoaderCircle, RotateCcw, X } from 'lucide-react'
+import { Check, KeyRound, LoaderCircle, RotateCcw, X } from 'lucide-react'
 import { botTarget } from '@/lib/bot-hosts'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -8,14 +8,16 @@ import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { botAgentLabel } from '@/components/bots/bot-presentation'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import { useAppStore } from '@/store/index'
 import { firstLookRows, type FirstLookRow } from '../../../../shared/bots/bot-first-look'
 import { firstLookRowText } from '../../../../shared/bots/bot-first-look-words'
 import type { Bot } from '../../../../shared/bot-types'
-import { botSetupSteps } from '../../../../shared/bots/bot-setup-steps'
+import { botSetupSteps, type BotSetupStep } from '../../../../shared/bots/bot-setup-steps'
 import {
   nativeChatFirstScreenSignIn,
   type NativeChatFirstScreen
 } from '../../../../shared/bots/bot-first-screen'
+import { AVAILABILITY_PIECES } from '../native-chat/messages/notices/agent-session-availability-words-text'
 import { useNativeChatHostSetupView } from '../native-chat/host-access/native-chat-host-setup'
 import {
   nativeChatSignInNoticeView,
@@ -52,14 +54,34 @@ async function tryAgain(bot: Bot): Promise<void> {
   }
 }
 
+function isPelagoDirectModelNotSelected(bot: Bot, step: BotSetupStep): boolean {
+  if (bot.agent !== 'pelago-direct') {
+    return false
+  }
+  return (
+    step.failureKind === 'modelNotSelected' ||
+    /Pelago Direct has no model selected/i.test(step.detail ?? '')
+  )
+}
+
+function localizedSetupStepDetail(bot: Bot, step: BotSetupStep, agentLabel: string): string | undefined {
+  if (isPelagoDirectModelNotSelected(bot, step) || step.failureKind === 'modelNotSelected') {
+    return AVAILABILITY_PIECES.modelNotSelected({ agent: agentLabel })
+  }
+  return step.detail
+}
+
 function TryAgain({
   bot,
   commandSetting,
+  modelRoutingMissing,
   signIn
 }: {
   bot: Bot
   /** The agent's Command setting is why it failed, so its fix is one press away. */
   commandSetting: boolean
+  /** Pelago Direct has no Model Routing Center provider configured yet. */
+  modelRoutingMissing: boolean
   signIn: NativeChatSignInNoticeView | null
 }): React.JSX.Element {
   const t = useTranslate()
@@ -67,11 +89,25 @@ function TryAgain({
   const settingsAction = openAgentSettingsAction(botTarget(bot), t)
   const button = signIn?.button ?? null
   return (
-    <div className="mt-1 flex items-center gap-2 border-t border-border pt-2">
+    <div className="mt-1 flex flex-wrap items-center gap-2 border-t border-border pt-2">
       {/* An agent whose Sign in opens its CLI says the step to take there. */}
       <span className="min-w-0 flex-1 text-xs text-muted-foreground">
         {signIn?.steps ?? t('bots.firstScreen.failed', 'Couldn’t finish setting up')}
       </span>
+      {modelRoutingMissing ? (
+        <Button
+          size="xs"
+          data-pelago-open-model-routing-cta=""
+          onClick={() => {
+            useAppStore.getState().openZtcDashboardPage('shared', { sharedTab: 'models' })
+          }}
+        >
+          <KeyRound className="size-3" aria-hidden />
+          <span>
+            {t('pelago.direct.openModelRoutingCta', 'Configure Model Routing Center')}
+          </span>
+        </Button>
+      ) : null}
       {commandSetting ? (
         <Button variant="outline" size="xs" onClick={settingsAction.onClick}>
           {settingsAction.label}
@@ -146,12 +182,17 @@ function BotSetupSteps({
     { id: 'reply', step: reply, label: t('bots.firstScreen.stepReply', 'First message') }
   ]
   const failed = start.state === 'failed' || reply.state === 'failed'
+  const modelRoutingMissing =
+    bot.agent === 'pelago-direct' &&
+    (firstScreen.refused?.kind === 'modelNotSelected' ||
+      isPelagoDirectModelNotSelected(bot, start) ||
+      isPelagoDirectModelNotSelected(bot, reply))
   const retry = useCallback(() => void tryAgain(bot), [bot])
   const { install, signIn } = useBotSetupInstall(bot, failed && isVisible, retry)
   const setup = useNativeChatHostSetupView()
   const owed = nativeChatFirstScreenSignIn(firstScreen)
   const signInView =
-    owed && !install && !signIn
+    owed && !install && !signIn && !modelRoutingMissing
       ? nativeChatSignInNoticeView(
           { kind: 'notSignedIn', agent: bot.agent, account: owed.account, setup },
           t
@@ -160,37 +201,40 @@ function BotSetupSteps({
   return (
     <div className="mt-6 w-full max-w-[min(34rem,100%)] rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground">
       <ol className="flex flex-col">
-        {steps.map(({ id, step, label }) => (
-          <li key={id} className="flex flex-col gap-0.5 py-1">
-            <div className="flex items-center gap-2">
-              <StepIcon state={step.state} />
-              <span
-                className={cn(
-                  'min-w-0 flex-1 truncate',
-                  step.state === 'pending' && 'text-muted-foreground',
-                  step.state === 'failed' && 'text-destructive'
-                )}
-              >
-                {label}
-              </span>
-            </div>
-            {/* Install says what is missing; the host's sentence points at a chat this card covers. */}
-            {step.detail && !((install || signIn) && id === 'start') ? (
-              <p className="ml-5.5 line-clamp-3 break-words text-xs text-muted-foreground">
-                {step.detail}
-              </p>
-            ) : null}
-            {step.providerDetail ? (
-              <div className="ml-4">
-                <NativeChatDetailsDisclosure
-                  summary={t('components.native-chat.notices.details', 'Details')}
+        {steps.map(({ id, step, label }) => {
+          const detailText = localizedSetupStepDetail(bot, step, agent)
+          return (
+            <li key={id} className="flex flex-col gap-0.5 py-1">
+              <div className="flex items-center gap-2">
+                <StepIcon state={step.state} />
+                <span
+                  className={cn(
+                    'min-w-0 flex-1 truncate',
+                    step.state === 'pending' && 'text-muted-foreground',
+                    step.state === 'failed' && 'text-destructive'
+                  )}
                 >
-                  {step.providerDetail}
-                </NativeChatDetailsDisclosure>
+                  {label}
+                </span>
               </div>
-            ) : null}
-          </li>
-        ))}
+              {/* Install says what is missing; the host's sentence points at a chat this card covers. */}
+              {detailText && !((install || signIn) && id === 'start') ? (
+                <p className="ml-5.5 line-clamp-3 break-words text-xs text-muted-foreground">
+                  {detailText}
+                </p>
+              ) : null}
+              {step.providerDetail ? (
+                <div className="ml-4">
+                  <NativeChatDetailsDisclosure
+                    summary={t('components.native-chat.notices.details', 'Details')}
+                  >
+                    {step.providerDetail}
+                  </NativeChatDetailsDisclosure>
+                </div>
+              ) : null}
+            </li>
+          )
+        })}
       </ol>
       {install || signIn ? (
         <div className="mt-1 border-t border-border pt-2 pb-1">
@@ -204,6 +248,7 @@ function BotSetupSteps({
         <TryAgain
           bot={bot}
           commandSetting={firstScreen.refused?.kind === 'agentCommandNotRunnable'}
+          modelRoutingMissing={modelRoutingMissing}
           signIn={signInView}
         />
       ) : null}

@@ -1,11 +1,10 @@
 // Transactional multi-file review bar mounted above the Unified AI Composer (scoped to active thread's target worktree or workspace root).
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { ChevronDown, ChevronRight, FileDiff, GitBranch, GitMerge, RotateCcw, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronRight, FileDiff, GitBranch, GitMerge, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { openUncommittedEntry } from '@/components/right-sidebar/source-control/listing/open-uncommitted-entry'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
-import { cn } from '@/lib/class-names'
 import { getFolderSnapshotStatusDiff, rollbackFolderSnapshot } from '@/runtime/filesystem/folder-snapshot-client'
 import { getStructuredAgentSessionStatusFeed } from '@/runtime/native-chat/status/structured-agent-session-status-feed'
 import { useAppStore } from '@/store/index'
@@ -14,20 +13,48 @@ import type { ExecutionHostId } from '../../../shared/execution-host/execution-h
 import type { GitStatusEntry } from '../../../shared/git/status/git-status-types'
 import type { RuntimeClientTarget } from '../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { parseWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
-import { PelagoLocalBranchMergeDialog } from './PelagoLocalBranchMergeDialog'
-import { openPelagoIdeReviewChanges } from './pelago-ide-agent-review'
+import {
+  openFolderSnapshotFileDiffTab,
+  openPelagoIdeReviewChanges,
+  type FolderSnapshotReviewEntry
+} from './pelago-ide-agent-review'
 import type { PelagoIdeAgentThreadRecord } from './pelago-ide-agent-session-registry'
+import { PelagoIdeReviewFileList } from './PelagoIdeReviewFileList'
 import {
   computeGitDiffStats,
   discardIsolatedWorktree,
   EMPTY_DIFF_STATS,
+  notifyExternalFileReload,
   refreshGitStatusForWorktree,
   revertSingleFileChange,
-  stageAndCommitWorktreeChanges,
   type DiffStatsSummary
 } from './pelago-ide-transaction-review-ops'
+import { PelagoLocalBranchMergeDialog } from './PelagoLocalBranchMergeDialog'
+import { fetchLocalBranchMergePreview } from './pelago-local-merge-dialog-parts'
 
 const EMPTY_GIT_ENTRIES: readonly GitStatusEntry[] = []
+
+function MaybeTooltip({
+  tip,
+  children
+}: {
+  tip: string | null
+  children: React.JSX.Element
+}): React.JSX.Element {
+  if (!tip) {
+    return children
+  }
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span className="inline-flex">{children}</span>
+      </TooltipTrigger>
+      <TooltipContent side="top" sideOffset={4}>
+        {tip}
+      </TooltipContent>
+    </Tooltip>
+  )
+}
 
 export function PelagoIdeTransactionReviewBar({
   workspaceWorktreeId,
@@ -73,13 +100,15 @@ export function PelagoIdeTransactionReviewBar({
   const [busyAction, setBusyAction] = useState<string | null>(null)
   const [mergeDialogOpen, setMergeDialogOpen] = useState(false)
   const [diffStats, setDiffStats] = useState<DiffStatsSummary>(EMPTY_DIFF_STATS)
+  const [worktreeAheadCount, setWorktreeAheadCount] = useState<number>(0)
   const [folderSnapSummary, setFolderSnapSummary] = useState<{
     changedCount: number
     addedLines: number
     removedLines: number
-    paths: readonly { path: string; status: string }[]
+    paths: readonly FolderSnapshotReviewEntry[]
   } | null>(null)
   const statsSeqRef = useRef(0)
+  const aheadSeqRef = useRef(0)
 
   const entriesKey = useMemo(() => gitEntries.map((e) => `${e.area}:${e.status}:${e.path}`).join('\n'), [gitEntries])
   const sessionId = activeThread?.sessionId ?? null
@@ -98,11 +127,17 @@ export function PelagoIdeTransactionReviewBar({
     () => (statusFeed && sessionId ? (statusFeed.getSnapshot().get(sessionId)?.status ?? null) : null),
     () => null
   )
+  const isSessionRunning = sessionStatus === 'working' || sessionStatus === 'attention'
+  const actionsDisabled = busyAction !== null || isSessionRunning
+  const runningLockTip = isSessionRunning
+    ? t('pelago.ide.worktree.runningLockedTooltip', 'AI 正在运行中，请先停止当前会话后再操作工作区')
+    : null
   const prevSessionStatusRef = useRef<{ sessionId: string | null; status: string | null }>({
     sessionId: null,
     status: null
   })
   const [turnRefreshNonce, setTurnRefreshNonce] = useState(0)
+  const showDiscardConfirm = confirmDiscardWorktree && !isSessionRunning
 
   useEffect(() => {
     const prev = prevSessionStatusRef.current
@@ -134,7 +169,14 @@ export function PelagoIdeTransactionReviewBar({
           if (seq !== statsSeqRef.current) { return }
           setFolderSnapSummary(
             snap.summary.available && snap.changedFileCount > 0
-              ? { changedCount: snap.changedFileCount, addedLines: snap.addedLines, removedLines: snap.removedLines, paths: snap.changes.map((c) => ({ path: c.path, status: c.status })) }
+              ? {
+                  changedCount: snap.changedFileCount,
+                  addedLines: snap.addedLines,
+                  removedLines: snap.removedLines,
+                  paths: snap.changes.map(({ path, status, sensitive, addedLines, removedLines }) => ({
+                    path, status, sensitive, addedLines, removedLines
+                  }))
+                }
               : null
           )
         })
@@ -147,71 +189,95 @@ export function PelagoIdeTransactionReviewBar({
     })
   }, [effectiveWorktreeId, effectiveWorktreePath, entriesKey, gitEntries, hostId, isGitWorkspace, turnRefreshNonce])
 
+  useEffect(() => {
+    const seq = ++aheadSeqRef.current
+    if (!isWorktreeThread || !effectiveWorktreeId || !isGitWorkspace) {
+      setWorktreeAheadCount(0)
+      return
+    }
+    if (gitEntries.length > 0) {
+      return
+    }
+    void fetchLocalBranchMergePreview(effectiveWorktreeId, '').then((outcome) => {
+      if (seq !== aheadSeqRef.current) { return }
+      setWorktreeAheadCount(outcome.ok ? outcome.preview.aheadCount : 0)
+    })
+  }, [effectiveWorktreeId, gitEntries.length, isGitWorkspace, isWorktreeThread, turnRefreshNonce])
+
   const changedCount = isGitWorkspace ? gitEntries.length : (folderSnapSummary?.changedCount ?? 0)
   const totalAdded = isGitWorkspace ? diffStats.addedLines : (folderSnapSummary?.addedLines ?? 0)
   const totalRemoved = isGitWorkspace ? diffStats.removedLines : (folderSnapSummary?.removedLines ?? 0)
+  const hasNoWorktreeChanges = isWorktreeThread && changedCount === 0 && worktreeAheadCount <= 0
+  const applyDisabled = actionsDisabled || hasNoWorktreeChanges
+  const applyTooltip =
+    runningLockTip ??
+    (hasNoWorktreeChanges
+      ? t('pelago.ide.worktree.noChangesTooltip', '当前隔离分支尚无可合并改动')
+      : null)
 
   if (changedCount === 0 && !isWorktreeThread) {
     return null
   }
 
   const handleOpenAllDiff = (): void => {
-    if (effectiveWorktreeId) {
-      openPelagoIdeReviewChanges({
-        worktreeId: effectiveWorktreeId,
-        worktreePath: effectiveWorktreePath,
-        gitEntries,
-        placementWorkspaceId: workspaceWorktreeId
-      })
-    }
+    if (!effectiveWorktreeId) { return }
+    openPelagoIdeReviewChanges({
+      worktreeId: effectiveWorktreeId, worktreePath: effectiveWorktreePath, gitEntries,
+      placementWorkspaceId: workspaceWorktreeId, isGitWorkspace, hostId, folderSnapshotEntries: folderSnapSummary?.paths
+    })
   }
 
   const handleJumpFileDiff = (entry: GitStatusEntry): void => {
     if (!effectiveWorktreeId || !effectiveWorktreePath) { return }
-    const placementOptions =
-      workspaceWorktreeId && workspaceWorktreeId !== effectiveWorktreeId
-        ? { placementWorkspaceId: workspaceWorktreeId }
-        : undefined
+    const placementOptions = workspaceWorktreeId && workspaceWorktreeId !== effectiveWorktreeId ? { placementWorkspaceId: workspaceWorktreeId } : undefined
     openUncommittedEntry(
-      useAppStore.getState(),
-      effectiveWorktreeId,
-      effectiveWorktreePath,
-      {
-        ...entry,
-        path: entry.path.replaceAll('\\', '/'),
-        ...(entry.oldPath ? { oldPath: entry.oldPath.replaceAll('\\', '/') } : {})
-      },
+      useAppStore.getState(), effectiveWorktreeId, effectiveWorktreePath,
+      { ...entry, path: entry.path.replaceAll('\\', '/'), ...(entry.oldPath ? { oldPath: entry.oldPath.replaceAll('\\', '/') } : {}) },
       placementOptions
     )
   }
 
+  const handleJumpFolderDiff = (entry: FolderSnapshotReviewEntry): void => {
+    if (!effectiveWorktreeId || !effectiveWorktreePath) { return }
+    openFolderSnapshotFileDiffTab({
+      worktreeId: effectiveWorktreeId, worktreePath: effectiveWorktreePath, entry,
+      placementWorkspaceId: workspaceWorktreeId, preview: true
+    })
+  }
+
   const handleRevertEntry = (entry: GitStatusEntry): void => {
-    if (!effectiveWorktreeId || !effectiveWorktreePath || busyAction) { return }
+    if (!effectiveWorktreeId || !effectiveWorktreePath || actionsDisabled) { return }
     setBusyAction(`revert:${entry.path}`)
     void revertSingleFileChange(effectiveWorktreeId, effectiveWorktreePath, entry).then((res) => {
-      setBusyAction(null)
-      if (!res.ok) { toast.error(res.message) }
+      setBusyAction(null); if (!res.ok) { toast.error(res.message) }
     })
+  }
+
+  const handleRollbackFolderEntry = (entry: FolderSnapshotReviewEntry): void => {
+    if (!effectiveWorktreeId || !effectiveWorktreePath || actionsDisabled) { return }
+    setBusyAction(`rollback-file:${entry.path}`)
+    void rollbackFolderSnapshot({
+      workspaceId: effectiveWorktreeId, sourceDir: effectiveWorktreePath, executionHostId: hostId, relativePaths: [entry.path]
+    }).then(
+      () => {
+        setBusyAction(null)
+        notifyExternalFileReload(effectiveWorktreeId, effectiveWorktreePath, [entry.path])
+        setTurnRefreshNonce((n) => n + 1)
+        toast.success(t('pelago.ide.review.folderFileRolledBack', '已撤回 {{path}} 到快照基线', { path: entry.path }))
+      },
+      (err) => { setBusyAction(null); toast.error(err instanceof Error ? err.message : String(err)) }
+    )
   }
 
   const handleApplyWorktree = (): void => {
-    if (!effectiveWorktreeId || !effectiveWorktreePath || busyAction) { return }
-    if (gitEntries.length === 0) { setMergeDialogOpen(true); return }
-    setBusyAction('apply')
-    const title = activeThread?.title.trim() || 'AI task changes'
-    void stageAndCommitWorktreeChanges(effectiveWorktreeId, effectiveWorktreePath, gitEntries, `AI: ${title}`).then((res) => {
-      setBusyAction(null)
-      if (!res.ok) { toast.error(res.message); return }
-      setMergeDialogOpen(true)
-    })
+    if (effectiveWorktreeId && effectiveWorktreePath && !applyDisabled) { setMergeDialogOpen(true) }
   }
 
   const handleConfirmDiscardWorktree = (): void => {
-    if (!effectiveWorktreeId || !activeThread || busyAction) { return }
+    if (!effectiveWorktreeId || !activeThread || actionsDisabled) { return }
     setBusyAction('discard-worktree')
-    void discardIsolatedWorktree(effectiveWorktreeId, hostId).then((res) => {
-      setBusyAction(null)
-      setConfirmDiscardWorktree(false)
+    void discardIsolatedWorktree(effectiveWorktreeId, hostId, { target, sessionId }).then((res) => {
+      setBusyAction(null); setConfirmDiscardWorktree(false)
       if (!res.ok) { toast.error(res.message); return }
       onWorktreeCleared(activeThread.threadId)
       toast.success(t('pelago.ide.review.worktreeDiscarded', '已丢弃并清理隔离分支工作区'))
@@ -219,25 +285,26 @@ export function PelagoIdeTransactionReviewBar({
   }
 
   const handleRollbackFolder = (): void => {
-    if (!effectiveWorktreeId || !effectiveWorktreePath || busyAction) { return }
+    if (!effectiveWorktreeId || !effectiveWorktreePath || actionsDisabled) { return }
+    const affectedPaths = (folderSnapSummary?.paths ?? []).map((item) => item.path)
     setBusyAction('rollback-folder')
     void rollbackFolderSnapshot({ workspaceId: effectiveWorktreeId, sourceDir: effectiveWorktreePath, executionHostId: hostId }).then(
       () => {
-        setBusyAction(null)
-        setFolderSnapSummary(null)
+        setBusyAction(null); setFolderSnapSummary(null)
+        notifyExternalFileReload(effectiveWorktreeId, effectiveWorktreePath, affectedPaths)
         toast.success(t('pelago.ide.review.folderRolledBack', '已回退到工作区基线快照'))
       },
-      (err) => {
-        setBusyAction(null)
-        toast.error(err instanceof Error ? err.message : String(err))
-      }
+      (err) => { setBusyAction(null); toast.error(err instanceof Error ? err.message : String(err)) }
     )
   }
+
+  const autoCommitMessage = `AI: ${activeThread?.title.trim() || 'AI task changes'}`
 
   return (
     <div
       data-pelago-ide-transaction-review-bar=""
       data-pelago-ide-review-worktree={effectiveWorktreeId ?? ''}
+      data-pelago-ide-session-running={isSessionRunning ? 'true' : undefined}
       className="rounded-lg border border-border/80 bg-card/90 text-2xs shadow-2xs"
     >
       <div className="flex flex-wrap items-center justify-between gap-1.5 px-2.5 py-1.5">
@@ -273,30 +340,38 @@ export function PelagoIdeTransactionReviewBar({
             </button>
           ) : null}
           {!isGitWorkspace && changedCount > 0 ? (
-            <button type="button" disabled={busyAction !== null} onClick={handleRollbackFolder} className="cursor-pointer rounded border border-border bg-background px-1.5 py-0.5 text-3xs font-medium text-foreground transition-colors hover:bg-accent disabled:opacity-50">
-              {t('pelago.ide.review.rollbackSnapshot', '回退快照')}
-            </button>
+            <MaybeTooltip tip={runningLockTip}>
+              <button type="button" data-pelago-ide-rollback-snapshot="" disabled={actionsDisabled} onClick={handleRollbackFolder} className="cursor-pointer rounded border border-border bg-background px-1.5 py-0.5 text-3xs font-medium text-foreground transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50">
+                {t('pelago.ide.review.rollbackSnapshot', '回退快照')}
+              </button>
+            </MaybeTooltip>
           ) : null}
           {isWorktreeThread ? (
-            confirmDiscardWorktree ? (
+            showDiscardConfirm ? (
               <div className="flex items-center gap-1">
-                <button type="button" data-pelago-ide-worktree-discard-confirm="" disabled={busyAction !== null} onClick={handleConfirmDiscardWorktree} className="cursor-pointer rounded bg-destructive px-1.5 py-0.5 text-3xs font-medium text-destructive-foreground">
-                  {t('pelago.ide.review.confirmDiscard', '确认丢弃')}
-                </button>
+                <MaybeTooltip tip={runningLockTip}>
+                  <button type="button" data-pelago-ide-worktree-discard-confirm="" disabled={actionsDisabled} onClick={handleConfirmDiscardWorktree} className="cursor-pointer rounded bg-destructive px-1.5 py-0.5 text-3xs font-medium text-destructive-foreground disabled:cursor-not-allowed disabled:opacity-50">
+                    {t('pelago.ide.review.confirmDiscard', '确认丢弃')}
+                  </button>
+                </MaybeTooltip>
                 <button type="button" onClick={() => setConfirmDiscardWorktree(false)} className="cursor-pointer rounded px-1.5 py-0.5 text-3xs text-muted-foreground hover:bg-accent">
                   {t('pelago.common.cancel', 'Cancel')}
                 </button>
               </div>
             ) : (
               <>
-                <button type="button" data-pelago-ide-worktree-apply="" disabled={busyAction !== null} onClick={handleApplyWorktree} className="inline-flex cursor-pointer items-center gap-1 rounded bg-primary px-1.5 py-0.5 text-3xs font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50">
-                  <GitMerge className="size-2.5" aria-hidden />
-                  <span>{t('pelago.ide.review.applyToMain', '应用回主分支')}</span>
-                </button>
-                <button type="button" data-pelago-ide-worktree-discard="" disabled={busyAction !== null} onClick={() => setConfirmDiscardWorktree(true)} className="inline-flex cursor-pointer items-center gap-1 rounded border border-border bg-background px-1.5 py-0.5 text-3xs font-medium text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50">
-                  <Trash2 className="size-2.5" aria-hidden />
-                  <span>{t('pelago.ide.review.discardCleanup', '丢弃清理')}</span>
-                </button>
+                <MaybeTooltip tip={applyTooltip}>
+                  <button type="button" data-pelago-ide-worktree-apply="" disabled={applyDisabled} onClick={handleApplyWorktree} className="inline-flex cursor-pointer items-center gap-1 rounded bg-primary px-1.5 py-0.5 text-3xs font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50">
+                    <GitMerge className="size-2.5" aria-hidden />
+                    <span>{t('pelago.ide.review.applyToMain', '应用回主分支')}</span>
+                  </button>
+                </MaybeTooltip>
+                <MaybeTooltip tip={runningLockTip}>
+                  <button type="button" data-pelago-ide-worktree-discard="" disabled={actionsDisabled} onClick={() => setConfirmDiscardWorktree(true)} className="inline-flex cursor-pointer items-center gap-1 rounded border border-border bg-background px-1.5 py-0.5 text-3xs font-medium text-destructive transition-colors hover:bg-destructive/10 disabled:cursor-not-allowed disabled:opacity-50">
+                    <Trash2 className="size-2.5" aria-hidden />
+                    <span>{t('pelago.ide.review.discardCleanup', '丢弃清理')}</span>
+                  </button>
+                </MaybeTooltip>
               </>
             )
           ) : null}
@@ -304,53 +379,34 @@ export function PelagoIdeTransactionReviewBar({
       </div>
 
       {expanded && changedCount > 0 ? (
-        <div className="scrollbar-sleek max-h-36 overflow-y-auto border-t border-border/60 px-1.5 py-1">
-          {isGitWorkspace
-            ? gitEntries.map((entry) => {
-                const stat = diffStats.byPath.get(entry.path)
-                return (
-                  <div key={`${entry.area}:${entry.path}`} className="group flex items-center justify-between gap-1.5 rounded px-1.5 py-0.5 hover:bg-accent/50">
-                    <button type="button" onClick={() => handleJumpFileDiff(entry)} className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left">
-                      <span className={cn('w-3 shrink-0 font-mono text-3xs font-semibold uppercase', entry.status === 'deleted' ? 'text-destructive' : entry.status === 'added' || entry.status === 'untracked' ? 'text-status-success' : 'text-primary')}>
-                        {entry.status[0]}
-                      </span>
-                      <span className="truncate font-mono text-3xs text-foreground">{entry.path}</span>
-                    </button>
-                    {stat ? (
-                      <span className="shrink-0 font-mono text-3xs tabular-nums">
-                        <span className="text-status-success">+{stat.added}</span> <span className="text-destructive">-{stat.removed}</span>
-                      </span>
-                    ) : null}
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <button type="button" aria-label={t('pelago.ide.review.revertFile', '撤回 {{path}}', { path: entry.path })} disabled={busyAction !== null} onClick={() => handleRevertEntry(entry)} className="inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:bg-background hover:text-destructive group-hover:opacity-100 focus-visible:opacity-100">
-                          <RotateCcw className="size-2.5" aria-hidden />
-                        </button>
-                      </TooltipTrigger>
-                      <TooltipContent side="left" sideOffset={4}>{t('pelago.ide.review.revertFile', '撤回 {{path}}', { path: entry.path })}</TooltipContent>
-                    </Tooltip>
-                  </div>
-                )
-              })
-            : (folderSnapSummary?.paths ?? []).map((item) => (
-                <div key={item.path} className="flex items-center justify-between gap-1.5 rounded px-1.5 py-0.5 text-3xs">
-                  <span className="truncate font-mono text-foreground">{item.path}</span>
-                  <span className="shrink-0 text-muted-foreground">{item.status}</span>
-                </div>
-              ))}
-        </div>
+        <PelagoIdeReviewFileList
+          isGitWorkspace={isGitWorkspace}
+          gitEntries={gitEntries}
+          diffStats={diffStats}
+          folderEntries={folderSnapSummary?.paths ?? []}
+          actionsDisabled={actionsDisabled}
+          disabledTooltip={runningLockTip ?? undefined}
+          onJumpGitDiff={handleJumpFileDiff}
+          onRevertGitEntry={handleRevertEntry}
+          onJumpFolderDiff={handleJumpFolderDiff}
+          onRollbackFolderEntry={handleRollbackFolderEntry}
+        />
       ) : null}
 
       {mergeDialogOpen && effectiveWorktreeId && activeThread ? (
         <PelagoLocalBranchMergeDialog
           open
           worktreeId={effectiveWorktreeId}
+          worktreePath={effectiveWorktreePath}
           hostId={hostId}
           repoId={effectiveRepoId}
+          pendingDirtyEntries={gitEntries}
+          autoCommitMessage={autoCommitMessage}
           onMergedAndCleaned={() => onWorktreeCleared(activeThread.threadId)}
           onOpenChange={(next) => {
             if (!next) {
               setMergeDialogOpen(false)
+              setTurnRefreshNonce((n) => n + 1)
             }
           }}
         />

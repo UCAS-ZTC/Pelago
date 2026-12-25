@@ -1,6 +1,7 @@
 import { isUtf8 } from 'node:buffer'
 import {
   diskBaselineSignatureLength,
+  getDiskBaselineSignature,
   utf8ByteSizeCanDecodeToLength
 } from '../../../shared/file-write/disk-baseline-signature'
 import {
@@ -23,14 +24,22 @@ import {
   readLocalFileBounded
 } from './local-regular-file-read'
 import { isBinaryBuffer } from '../../../shared/file-preview/binary-buffer'
+import {
+  decodeLocalTextBufferWithMeta,
+  normalizeTextFileEncoding
+} from './local-text-buffer-decoding'
+import { encodeLocalTextBuffer } from './local-text-buffer-encoding'
 import { diskSignatureOfUtf8 } from './utf8-disk-signature'
 
 /** Reads the file the writer is about to replace and reports why it no longer matches the baseline. */
 export async function checkLocalDiskWritePrecondition(
   filePath: string,
   precondition: FileWriteDiskPrecondition,
-  content: string
+  content: string,
+  encoding?: string
 ): Promise<FileWriteDiskComparison> {
+  const normalizedEncoding = normalizeTextFileEncoding(encoding)
+  const isCustomEncoding = normalizedEncoding !== null && normalizedEncoding !== 'utf-8'
   let opened: Awaited<ReturnType<typeof openLocalRegularFile>>
   try {
     opened = await openLocalRegularFile(filePath)
@@ -43,19 +52,44 @@ export async function checkLocalDiskWritePrecondition(
   }
   const { handle, stats } = opened
   try {
-    const written = Buffer.from(content, 'utf8')
+    const encoded = isCustomEncoding
+      ? (await encodeLocalTextBuffer(content, normalizedEncoding)).buffer
+      : Buffer.from(content, 'utf8')
     const expectedLength = diskBaselineSignatureLength(precondition.expectedSignature)
+    if (isCustomEncoding) {
+      const maxRead = Math.max(
+        (expectedLength ?? 0) * 4 + 4,
+        encoded.length
+      )
+      let buffer: Buffer
+      try {
+        buffer = await readLocalFileBounded(handle, maxRead, stats.size)
+      } catch (error) {
+        if (error instanceof FileTooLargeError) {
+          return 'changed'
+        }
+        throw error
+      }
+      if (buffer.equals(encoded)) {
+        return 'identical'
+      }
+      const decodedDisk = await decodeLocalTextBufferWithMeta(buffer)
+      if (getDiskBaselineSignature(decodedDisk.content) !== precondition.expectedSignature) {
+        return 'changed'
+      }
+      return null
+    }
     // Impossible decoded lengths reject before reading large files.
     const baselineFits =
       expectedLength !== null && utf8ByteSizeCanDecodeToLength(stats.size, expectedLength)
-    if (!baselineFits && stats.size !== written.length) {
+    if (!baselineFits && stats.size !== encoded.length) {
       return 'changed'
     }
     let buffer: Buffer
     try {
       buffer = await readLocalFileBounded(
         handle,
-        Math.max(baselineFits ? expectedLength * 3 : 0, written.length),
+        Math.max(baselineFits ? expectedLength * 3 : 0, encoded.length),
         stats.size
       )
     } catch (error) {
@@ -65,7 +99,7 @@ export async function checkLocalDiskWritePrecondition(
       }
       throw error
     }
-    if (buffer.equals(written)) {
+    if (buffer.equals(encoded)) {
       return 'identical'
     }
     if (!baselineFits || (await diskSignatureOfUtf8(buffer)) !== precondition.expectedSignature) {
@@ -146,18 +180,38 @@ async function editorWriteInodeKey(filePath: string): Promise<string | null> {
 export async function writeLocalTextFileWithDiskPrecondition(
   requestedPath: string,
   content: string,
-  precondition: FileWriteDiskPrecondition | undefined
+  precondition: FileWriteDiskPrecondition | undefined,
+  encoding?: string
 ): Promise<FileWriteResult> {
   // A UNC drive-mount file opens only through its drive path; locks key on that one spelling.
   const filePath = windowsFsPath(requestedPath)
+  const normalizedEncoding = normalizeTextFileEncoding(encoding)
+  const writeEncoded = async () => {
+    if (normalizedEncoding && normalizedEncoding !== 'utf-8') {
+      const { buffer } = await encodeLocalTextBuffer(content, normalizedEncoding)
+      await writeFile(filePath, buffer)
+      return
+    }
+    await writeFile(filePath, content, 'utf-8')
+  }
   // Unguarded writes bypass locks held by stalled guarded saves.
   if (!precondition) {
+    // Validate lossless encoding before checking or touching the target file.
+    const encodedBuf =
+      normalizedEncoding && normalizedEncoding !== 'utf-8'
+        ? (await encodeLocalTextBuffer(content, normalizedEncoding)).buffer
+        : null
     await assertLocalWriteTargetIsRegularFile(filePath)
-    await writeFile(filePath, content, 'utf-8')
+    await (encodedBuf ? writeFile(filePath, encodedBuf) : writeFile(filePath, content, 'utf-8'))
     return FILE_WRITE_OK
   }
   const compareAndWrite = async (): Promise<FileWriteResult> => {
-    const diskConflict = await checkLocalDiskWritePrecondition(filePath, precondition, content)
+    const diskConflict = await checkLocalDiskWritePrecondition(
+      filePath,
+      precondition,
+      content,
+      encoding
+    )
     if (diskConflict === 'identical') {
       return FILE_WRITE_UNCHANGED
     }
@@ -165,7 +219,7 @@ export async function writeLocalTextFileWithDiskPrecondition(
       return { ok: false, diskConflict }
     }
     await assertLocalWriteTargetIsRegularFile(filePath)
-    await writeFile(filePath, content, 'utf-8')
+    await writeEncoded()
     return FILE_WRITE_OK
   }
   // Refuse symlink loops whose baseline and shared lock cannot be proven.

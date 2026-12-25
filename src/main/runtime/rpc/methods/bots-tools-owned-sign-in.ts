@@ -23,18 +23,17 @@ import {
 } from '../../../bots/tool-oauth/bot-tool-sign-in-attempts'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
 import { rpcCallerOperationKey } from '../callers/rpc-caller-identity'
+import { assertBotManagementOwner } from './bots-caller-gates'
 import { targetBot } from './bots-tools-target'
 
 /** The device asking, by the identity its connection proved; the bot's own chat and runs are refused. */
 function signInOwner(callerSessionId: string | undefined, context: RpcContext): string {
   context.runtime.bots.assertEnabled()
+  assertBotManagementOwner(context, 'A bot can’t sign itself in to apps. Sign in from Orca.')
   if (botOfCaller(context.runtime, callerSessionId, context.pairedDeviceId)) {
     throw new InvalidArgumentError('A bot can’t sign itself in to apps. Sign in from Orca.')
   }
-  if (!context.caller) {
-    throw new Error('This client can’t sign in to apps on this computer.')
-  }
-  return rpcCallerOperationKey(context.caller)
+  return rpcCallerOperationKey(context.caller!)
 }
 
 /** Fixed copy for a sign-in failure; never provider text. */

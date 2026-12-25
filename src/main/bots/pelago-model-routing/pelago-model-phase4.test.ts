@@ -595,11 +595,11 @@ describe('Phase 4 Pro-audit security & FinOps invariants', () => {
     expect(summary.savedQuotaUnits).toBe(0)
   })
 
-  it('fails closed on closed ledger hard-lock, empty-catalog frontier fallback, and corrupt policy', () => {
+  it('fails closed on closed ledger hard-lock, empty-catalog frontier fallback, and corrupt policy', async () => {
     const store = PelagoModelLedgerStore.open(':memory:')
     store.close()
     expect(store.isClosed).toBe(true)
-    expect(isBotBudgetHardLocked('b1', { dailyHardUsd: 10 }, store)).toBe(true)
+    expect(await isBotBudgetHardLocked('b1', { dailyHardUsd: 10 }, store)).toBe(true)
     expect(store.summarizeUsage({ windowDays: 7 }).totalCalls).toBe(0)
 
     const effective = resolveEffectiveModelPolicy({

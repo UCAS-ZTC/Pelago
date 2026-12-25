@@ -10,6 +10,7 @@ import {
   X
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { setPelagoProjectsTreeOpen } from '@/pelago-shell/pelago-shell-preferences'
 import { usePelagoTopBarMounted } from '@/pelago-shell/pelago-topbar-context'
 import { useAppStore } from '../../../store/index'
@@ -162,6 +163,11 @@ export default function Landing(): React.JSX.Element {
     previousWorktreeShortcut
   ])
 
+  const createWorkspaceRequiresProjectTooltip = t(
+    'pelago.landing.createWorkspaceRequiresProjectTooltip',
+    'Add a project first before creating a workspace.'
+  )
+
   return (
     <div className="scrollbar-sleek absolute inset-0 flex flex-col items-center justify-between overflow-y-auto bg-background px-6 py-8">
       <div className="my-auto w-full max-w-2xl">
@@ -180,42 +186,73 @@ export default function Landing(): React.JSX.Element {
           </p>
 
           <div className="flex flex-wrap items-center justify-center gap-2">
-            {topbarMounted && hasProjects ? (
-              <Button size="sm" onClick={handleOpenProjectsTree}>
-                <FolderTree className="size-3.5" />
-                {t('pelago.landing.openProjectsTree', 'Browse projects')}
-              </Button>
+            {hasProjects ? (
+              <>
+                {topbarMounted ? (
+                  <Button size="sm" onClick={handleOpenProjectsTree}>
+                    <FolderTree className="size-3.5" />
+                    {t('pelago.landing.openProjectsTree', 'Browse projects')}
+                  </Button>
+                ) : (
+                  <Button size="sm" onClick={() => setActiveView('ztc-dashboard')}>
+                    <Home className="size-3.5" />
+                    {t('ztc.landing.openCommandCenter', 'Command Center')}
+                  </Button>
+                )}
+
+                <Button size="sm" variant="outline" onClick={() => openModal('add-repo')}>
+                  <FolderPlus className="size-3.5" />
+                  {t('auto.components.Landing.f9eaa9e12d', 'Add project')}
+                </Button>
+
+                <Button
+                  size="sm"
+                  variant={topbarMounted ? 'secondary' : 'outline'}
+                  onClick={() => openModal('new-workspace-composer', { telemetrySource: 'unknown' })}
+                >
+                  <GitBranchPlus className="size-3.5" />
+                  {createActionLabel}
+                </Button>
+
+                {topbarMounted ? (
+                  <Button size="sm" variant="ghost" onClick={() => setActiveView('ztc-dashboard')}>
+                    <Home className="size-3.5" />
+                    {t('ztc.landing.openCommandCenter', 'Command Center')}
+                  </Button>
+                ) : null}
+              </>
             ) : (
-              <Button size="sm" onClick={() => setActiveView('ztc-dashboard')}>
-                <Home className="size-3.5" />
-                {t('ztc.landing.openCommandCenter', 'Command Center')}
-              </Button>
+              <>
+                <Button size="sm" variant="default" onClick={() => openModal('add-repo')}>
+                  <FolderPlus className="size-3.5" />
+                  {t('auto.components.Landing.f9eaa9e12d', 'Add project')}
+                </Button>
+
+                <TooltipProvider delayDuration={150}>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span
+                        className="inline-flex cursor-not-allowed"
+                        title={createWorkspaceRequiresProjectTooltip}
+                      >
+                        <Button size="sm" variant="outline" disabled>
+                          <GitBranchPlus className="size-3.5" />
+                          {createActionLabel}
+                        </Button>
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent side="top" sideOffset={4}>
+                      {createWorkspaceRequiresProjectTooltip}
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+
+                <Button size="sm" variant="outline" onClick={() => setActiveView('ztc-dashboard')}>
+                  <Home className="size-3.5" />
+                  {t('ztc.landing.openCommandCenter', 'Command Center')}
+                </Button>
+              </>
             )}
-
-            <Button
-              size="sm"
-              variant={topbarMounted && !hasProjects ? 'secondary' : 'outline'}
-              onClick={() => openModal('add-repo')}
-            >
-              <FolderPlus className="size-3.5" />
-              {t('auto.components.Landing.f9eaa9e12d', 'Add project')}
-            </Button>
-
-            <Button
-              size="sm"
-              variant={topbarMounted && hasProjects ? 'secondary' : 'outline'}
-              onClick={() => openModal('new-workspace-composer', { telemetrySource: 'unknown' })}
-            >
-              <GitBranchPlus className="size-3.5" />
-              {createActionLabel}
-            </Button>
-
-            {topbarMounted && hasProjects ? (
-              <Button size="sm" variant="ghost" onClick={() => setActiveView('ztc-dashboard')}>
-                <Home className="size-3.5" />
-                {t('ztc.landing.openCommandCenter', 'Command Center')}
-              </Button>
-            ) : null}
           </div>
 
           <LandingRecentWorkspaces repos={repos} />

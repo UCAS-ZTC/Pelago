@@ -40,7 +40,19 @@ export type PendingSnapshotImport = {
   diff: PelagoSnapshotPreviewSummary
 }
 
-const DEFAULT_OPT_INS = { shell: false, privateNet: false, autonomous: false }
+type SnapshotOptIns = {
+  shell: boolean
+  privateNet: boolean
+  autonomous: boolean
+  resetOriginBoundKeys: boolean
+}
+
+const DEFAULT_OPT_INS: SnapshotOptIns = {
+  shell: false,
+  privateNet: false,
+  autonomous: false,
+  resetOriginBoundKeys: false
+}
 
 export function usePelagoCompanySnapshotDialog(props: {
   open: boolean
@@ -56,31 +68,20 @@ export function usePelagoCompanySnapshotDialog(props: {
   const mountedRef = useRef(true)
   const opSeqRef = useRef(0)
 
-  useLayoutEffect(() => {
-    targetKeyRef.current = targetKey
-  }, [targetKey])
+  useLayoutEffect(() => { targetKeyRef.current = targetKey }, [targetKey])
   useEffect(() => {
     mountedRef.current = true
-    return () => {
-      mountedRef.current = false
-    }
+    return () => { mountedRef.current = false }
   }, [])
-  useEffect(() => {
-    opSeqRef.current += 1
-  }, [targetKey, open])
+  useEffect(() => { opSeqRef.current += 1 }, [targetKey, open])
 
   const [busyAction, setBusyAction] = useState<SnapshotBusyAction>(null)
   const [error, setError] = useState<string | null>(null)
   const [pendingExport, setPendingExport] = useState<PendingSnapshotExport | null>(null)
   const [pendingImport, setPendingImport] = useState<PendingSnapshotImport | null>(null)
   const [importMode, setImportMode] = useState<PelagoSnapshotImportMode>('merge')
-  const [optIns, setOptIns] = useState(DEFAULT_OPT_INS)
-  const clearFlags = (): void => {
-    setPendingImport(null)
-    setOptIns(DEFAULT_OPT_INS)
-  }
-  const setIncludePrivateNetwork = (privateNet: boolean): void =>
-    setOptIns((prev) => ({ ...prev, privateNet }))
+  const [optIns, setOptIns] = useState<SnapshotOptIns>(DEFAULT_OPT_INS)
+  const clearFlags = (): void => { setPendingImport(null); setOptIns(DEFAULT_OPT_INS) }
   const resetTransientFields = (): void => {
     setError(null)
     setPendingExport(null)
@@ -101,9 +102,7 @@ export function usePelagoCompanySnapshotDialog(props: {
   const resetState = (): void => {
     opSeqRef.current += 1
     resetTransientFields()
-    if (fileInputRef.current) {
-      fileInputRef.current.value = ''
-    }
+    if (fileInputRef.current) { fileInputRef.current.value = '' }
   }
 
   const runBusyOp = async (
@@ -123,18 +122,14 @@ export function usePelagoCompanySnapshotDialog(props: {
         try {
           await task(isStillCurrent)
         } catch (err) {
-          if (isStillCurrent()) {
-            setError(err instanceof Error ? err.message : fallbackError)
-          }
+          if (isStillCurrent()) { setError(err instanceof Error ? err.message : fallbackError) }
         }
       },
       () => {
         const shouldClear = clearOnKeyMatchOnly
           ? mountedRef.current && targetKeyRef.current === startedKey
           : isStillCurrent()
-        if (shouldClear) {
-          setBusyAction(null)
-        }
+        if (shouldClear) { setBusyAction(null) }
       }
     )
   }
@@ -146,26 +141,17 @@ export function usePelagoCompanySnapshotDialog(props: {
   ): void => {
     const msgs = formatSnapshotExportToasts(t, redacted, skippedRuleCount, truncation)
     toast.success(msgs.success)
-    if (msgs.warning) {
-      toast.warning(msgs.warning)
-    }
+    if (msgs.warning) { toast.warning(msgs.warning) }
   }
 
   const handleExport = async (): Promise<void> => {
-    if (busy) {
-      return
-    }
+    if (busy) { return }
     clearFlags()
     const errText = t('pelago.snapshot.exportFailed', 'Failed to export company snapshot.')
     await runBusyOp('export', errText, async (stillCurrent) => {
       const result = await exportPelagoCompanySnapshotFromHost(target)
-      if (!stillCurrent()) {
-        return
-      }
-      if (result.findings.length > 0) {
-        setPendingExport(result)
-        return
-      }
+      if (!stillCurrent()) { return }
+      if (result.findings.length > 0) { setPendingExport(result); return }
       triggerSnapshotDownload(result.snapshot, false)
       notifyExportSuccess(false, result.skippedRuleCount, result)
     })
@@ -178,42 +164,62 @@ export function usePelagoCompanySnapshotDialog(props: {
     nextMode: PelagoSnapshotImportMode,
     nextShell: boolean,
     nextAutonomous = false,
-    seqOverride?: number
+    seqOverride?: number,
+    nextPrivateNet?: boolean,
+    nextResetOriginBoundKeys?: boolean
   ): Promise<void> => {
+    const modeChanged = nextMode !== importMode
+    const effectivePrivateNet = modeChanged ? false : (nextPrivateNet ?? optIns.privateNet)
+    const effectiveResetOrigin =
+      modeChanged || nextMode !== 'replace' ? false : (nextResetOriginBoundKeys ?? optIns.resetOriginBoundKeys)
     const errText = t('pelago.snapshot.previewFailed', 'Failed to compute snapshot diff preview.')
     await runBusyOp(
       'preview',
       errText,
       async (stillCurrent) => {
         const diff = await previewPelagoSnapshotImport(snapshot, target, nextMode, nextShell, {
-          includeAutonomousPolicy: nextAutonomous
+          includeAutonomousPolicy: nextAutonomous,
+          includePrivateNetwork: effectivePrivateNet,
+          resetOriginBoundKeys: effectiveResetOrigin
         })
-        if (!stillCurrent()) {
-          return
-        }
+        if (!stillCurrent()) { return }
         setImportMode(nextMode)
-        setOptIns((prev) => ({
+        setOptIns({
           shell: nextShell,
           privateNet:
-            nextMode !== importMode ||
-            diff.modelFabricPrivateNetworkCount + diff.a2aPeersPrivateNetworkCount === 0
+            modeChanged || diff.modelFabricPrivateNetworkCount + diff.a2aPeersPrivateNetworkCount === 0
               ? false
-              : prev.privateNet,
-          autonomous:
-            nextMode !== importMode || !diff.autonomousPolicyEscalation ? false : nextAutonomous
-        }))
+              : effectivePrivateNet,
+          autonomous: modeChanged || !diff.autonomousPolicyEscalation ? false : nextAutonomous,
+          resetOriginBoundKeys:
+            modeChanged || nextMode !== 'replace' || diff.modelFabricOriginResetProviderIds.length === 0
+              ? false
+              : effectiveResetOrigin
+        })
         setPendingImport({ fileName, snapshot, secretFindings, diff })
       },
       seqOverride
     )
   }
 
+  const updatePreviewOptIn = (key: 'privateNet' | 'resetOriginBoundKeys', value: boolean): void => {
+    if (value === optIns[key] || busy) { return }
+    if (!pendingImport) {
+      setOptIns((prev) => ({ ...prev, [key]: value }))
+      return
+    }
+    const nextPrivateNet = key === 'privateNet' ? value : optIns.privateNet
+    const nextResetOrigin = key === 'resetOriginBoundKeys' ? value : optIns.resetOriginBoundKeys
+    void refreshImportDiff(
+      pendingImport.snapshot, pendingImport.fileName, pendingImport.secretFindings,
+      importMode, optIns.shell, optIns.autonomous, undefined, nextPrivateNet, nextResetOrigin
+    )
+  }
+
   const handleFilePicked = async (event: React.ChangeEvent<HTMLInputElement>): Promise<void> => {
     const file = event.target.files?.[0]
     event.target.value = ''
-    if (!file || busy) {
-      return
-    }
+    if (!file || busy) { return }
     setPendingExport(null)
     clearFlags()
     if (file.size > PELAGO_SNAPSHOT_MAX_BYTES) {
@@ -223,47 +229,43 @@ export function usePelagoCompanySnapshotDialog(props: {
     const errText = t('pelago.snapshot.previewFailed', 'Failed to compute snapshot diff preview.')
     await runBusyOp('preview', errText, async (stillCurrent) => {
       const text = await file.text()
-      if (!stillCurrent()) {
-        return
-      }
+      if (!stillCurrent()) { return }
       const parsed = parsePelagoCompanySnapshot(text)
-      if (!parsed.ok) {
-        setError(parsed.error)
-        return
-      }
-      const diff = await previewPelagoSnapshotImport(parsed.snapshot, target, importMode, false)
+      if (!parsed.ok) { setError(parsed.error); return }
+      const diff = await previewPelagoSnapshotImport(parsed.snapshot, target, importMode, false, {
+        includePrivateNetwork: false, resetOriginBoundKeys: false
+      })
       if (stillCurrent()) {
-        setPendingImport({
-          fileName: file.name,
-          snapshot: parsed.snapshot,
-          secretFindings: parsed.secretFindings,
-          diff
-        })
+        setPendingImport({ fileName: file.name, snapshot: parsed.snapshot, secretFindings: parsed.secretFindings, diff })
       }
     })
   }
 
   const handleApplyImport = async (): Promise<void> => {
-    if (!pendingImport || busy) {
-      return
-    }
+    if (!pendingImport || busy) { return }
     const errText = t('pelago.snapshot.importFailed', 'Failed to import company snapshot.')
     await runBusyOp(
       'apply',
       errText,
       async (stillCurrent) => {
         const summary = await applyPelagoSnapshotImport({
-          incoming: pendingImport.snapshot,
-          target,
-          mode: importMode,
+          incoming: pendingImport.snapshot, target, mode: importMode,
           includeShellRules: optIns.shell,
           includePrivateNetwork: optIns.privateNet,
-          includeAutonomousPolicy: optIns.autonomous
+          includeAutonomousPolicy: optIns.autonomous,
+          resetOriginBoundKeys: importMode === 'replace' && optIns.resetOriginBoundKeys
         })
-        if (!stillCurrent()) {
-          return
-        }
+        if (!stillCurrent()) { return }
         toast.success(formatSnapshotImportedToast(t, summary))
+        if (summary.providersSkippedOriginProtected > 0) {
+          toast.info(
+            t(
+              'pelago.org.snapshot.originResetSkippedSummary',
+              'Skipped {{count}} origin-protected provider(s) to keep saved API keys safe.',
+              { count: summary.providersSkippedOriginProtected }
+            )
+          )
+        }
         if (summary.unresolvedRuleRefs > 0 || summary.unresolvedPipelineRefs > 0) {
           toast.warning(
             t(
@@ -283,9 +285,7 @@ export function usePelagoCompanySnapshotDialog(props: {
   }
 
   const handleRedactAndExport = (): void => {
-    if (!pendingExport) {
-      return
-    }
+    if (!pendingExport) { return }
     try {
       const { snapshot, skippedRuleCount, ...truncation } = pendingExport
       triggerSnapshotDownload(snapshot, true)
@@ -293,9 +293,7 @@ export function usePelagoCompanySnapshotDialog(props: {
       setError(null)
       notifyExportSuccess(true, skippedRuleCount, truncation)
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : t('pelago.snapshot.exportFailed', 'Failed to export company snapshot.')
-      )
+      setError(err instanceof Error ? err.message : t('pelago.snapshot.exportFailed', 'Failed to export company snapshot.'))
     }
   }
 
@@ -306,7 +304,9 @@ export function usePelagoCompanySnapshotDialog(props: {
     includeShellRules: optIns.shell,
     includePrivateNetwork: optIns.privateNet,
     includeAutonomousPolicy: optIns.autonomous,
-    setIncludePrivateNetwork,
+    resetOriginBoundKeys: optIns.resetOriginBoundKeys,
+    setIncludePrivateNetwork: (v: boolean) => updatePreviewOptIn('privateNet', v),
+    setResetOriginBoundKeys: (v: boolean) => updatePreviewOptIn('resetOriginBoundKeys', v),
     closeDialog: () => { if (!busy) { resetState(); onOpenChange(false) } },
     handleExport, handleFilePicked, handleApplyImport, handleRedactAndExport, refreshImportDiff
   }

@@ -13,6 +13,7 @@ import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type { BotsDbWorkerClient } from '../db-worker/bots-db-worker-client'
 import { createCronStateFileStore } from './pelago-pipeline-cron-state-store'
 import { PelagoPipelineEngine } from './pelago-pipeline-engine'
+import { aggregateEvalCases } from './pelago-pipeline-eval-metrics'
 import { reconcilePipelineProposals } from './pelago-pipeline-history-repair'
 import { PelagoPipelineEvalRunner } from './pelago-pipeline-eval-runner'
 import {
@@ -65,6 +66,7 @@ export class PelagoPipelinesHost {
         if (this.recoveryPending) {
           if (await this.hasActiveStore()) {
             await this.engine.recoverInterruptedRuns()
+            await this.recoverStaleEvalReports()
             this.proposalRecoveryPending = true
           }
           this.recoveryPending = false
@@ -218,6 +220,44 @@ export class PelagoPipelinesHost {
     return (await this.hasActiveStore()) ? this.store().getEvalReport(evalId) : null
   }
 
+  async recoverStaleEvalReports(
+    now = Date.now(),
+    reason = 'Host restarted while model-swap evaluation was in progress.'
+  ): Promise<number> {
+    if (this.disposed || !(await this.hasActiveStore())) {
+      return 0
+    }
+    const store = this.store()
+    const recent = await store.listEvalReports(undefined, 50)
+    let recovered = 0
+    for (const report of recent) {
+      if (
+        (report.status !== 'submitted' && report.status !== 'working') ||
+        this.evalRunner.hasActiveEval(report.evalId)
+      ) {
+        continue
+      }
+      const updatedCases = report.cases.map((c) =>
+        c.candidateStatus === 'submitted' || c.candidateStatus === 'working'
+          ? { ...c, candidateStatus: 'failed' as const, errorMessage: c.errorMessage ?? reason }
+          : c
+      )
+      await store.saveEvalReport({
+        ...report,
+        status: 'failed',
+        cases: updatedCases,
+        aggregate: aggregateEvalCases(updatedCases),
+        updatedAt: now,
+        settledAt: now
+      })
+      recovered += 1
+    }
+    if (recovered > 0) {
+      this.deps.notify()
+    }
+    return recovered
+  }
+
   onBotUnavailable(botId: string, reason: string): void {
     this.engine.onBotUnavailable(botId, reason)
   }
@@ -229,6 +269,7 @@ export class PelagoPipelinesHost {
     this.unsubscribePower?.()
     this.unsubscribePower = null
     this.scheduler.dispose()
+    this.evalRunner.dispose()
     this.engine.dispose()
     this.stores.clear()
   }

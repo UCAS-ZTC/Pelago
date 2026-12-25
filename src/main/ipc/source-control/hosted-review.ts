@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import { posix, resolve } from 'node:path'
 
 import type { Repo } from '../../../shared/repository/repo-types'
@@ -131,7 +132,11 @@ export function registerHostedReviewHandlers(
   stats: StatsCollector,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
-  ipc.handle('hostedReview:forBranch', async (_event, args: HostedReviewForBranchArgs) => {
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
+    'hostedReview:forBranch',
+    'main-only',
+    async (_event, args: HostedReviewForBranchArgs) => {
     const repo = assertRegisteredRepoForBranch(args, store)
     const localGitOptions = {
       ...getLocalProjectGhExecOptions(store, repo),
@@ -173,8 +178,9 @@ export function registerHostedReviewHandlers(
     return hostedReviewForBranchReply(read, args.reportReadOutcome)
   })
 
-  ipc.handle(
+  trustedIpc.handle(
     'hostedReview:getCreationEligibility',
+    'main-only',
     async (_event, args: HostedReviewCreationEligibilityArgs) => {
       const repo = assertRegisteredRepoForBranch(args, store)
       const localGitOptions = getLocalProjectGhExecOptions(store, repo)
@@ -195,7 +201,10 @@ export function registerHostedReviewHandlers(
     }
   )
 
-  ipc.handle('hostedReview:create', async (_event, args: CreateHostedReviewArgs) => {
+  trustedIpc.handle(
+    'hostedReview:create',
+    'main-only',
+    async (_event, args: CreateHostedReviewArgs) => {
     const repo = assertRegisteredRepo(args.repoPath, store, args.repoId)
     const worktreePath = await resolveHostedReviewWorktreePath(repo, store, args.worktreePath)
     const localGitOptions = {
@@ -237,7 +246,10 @@ export function registerHostedReviewHandlers(
     return result
   })
 
-  ipc.handle('hostedReview:createStacked', async (_event, args: CreateStackedHostedReviewArgs) => {
+  trustedIpc.handle(
+    'hostedReview:createStacked',
+    'main-only',
+    async (_event, args: CreateStackedHostedReviewArgs) => {
     const repo = assertRegisteredRepo(args.repoPath, store, args.repoId)
     const worktreePath = await resolveHostedReviewWorktreePath(repo, store, args.worktreePath)
     const localGitOptions = {

@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import {
@@ -63,24 +64,33 @@ export function registerAiVaultSearchHandlers(
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
   handlerOptions = options
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
   // Async so a refused scope reaches the renderer as a rejection, like every other parse failure.
-  ipc.handle('aiVault:searchSessions', async (_event, raw: unknown, rawScope?: unknown) => {
-    const request = AiVaultSearchRequestSchema.parse(raw)
-    // Only the desktop fans out: a runtime or CLI caller would make it two hops.
-    if (scopeSchema.parse(rawScope) === ALL_EXECUTION_HOSTS_SCOPE) {
-      return searchAllExecutionHosts(request, await allExecutionHostLegs())
+  trustedIpc.handle(
+    'aiVault:searchSessions',
+    'main-only',
+    async (_event, raw: unknown, rawScope?: unknown) => {
+      const request = AiVaultSearchRequestSchema.parse(raw)
+      // Only the desktop fans out: a runtime or CLI caller would make it two hops.
+      if (scopeSchema.parse(rawScope) === ALL_EXECUTION_HOSTS_SCOPE) {
+        return searchAllExecutionHosts(request, await allExecutionHostLegs())
+      }
+      return searchByExecutionHostScope(request, requestedSearchScope(rawScope))
     }
-    return searchByExecutionHostScope(request, requestedSearchScope(rawScope))
-  })
-  ipc.handle('aiVault:searchStatus', async (_event, rawScope?: unknown) => {
+  )
+  trustedIpc.handle('aiVault:searchStatus', 'main-only', async (_event, rawScope?: unknown) => {
     const scope = requestedSearchScope(rawScope)
     return statusByExecutionHost(scope)
   })
-  ipc.handle('aiVault:setSearchEnabled', async (_event, rawScope: unknown, rawEnabled: unknown) => {
-    const { enabled } = AiVaultSetSearchEnabledParamsSchema.parse({ enabled: rawEnabled })
-    return setSearchEnabledByExecutionHost(requestedSearchScope(rawScope), enabled)
-  })
-  ipc.handle('aiVault:clearSearchIndex', () => clearSessionSearchInService())
+  trustedIpc.handle(
+    'aiVault:setSearchEnabled',
+    'main-only',
+    async (_event, rawScope: unknown, rawEnabled: unknown) => {
+      const { enabled } = AiVaultSetSearchEnabledParamsSchema.parse({ enabled: rawEnabled })
+      return setSearchEnabledByExecutionHost(requestedSearchScope(rawScope), enabled)
+    }
+  )
+  trustedIpc.handle('aiVault:clearSearchIndex', 'main-only', () => clearSessionSearchInService())
 }
 
 /** Only paired runtimes support toggling here; local consent belongs to Settings and SSH has no setter. */

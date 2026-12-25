@@ -3,6 +3,8 @@ import path from 'node:path'
 import process from 'node:process'
 
 export const RENDERER_BUILD_DIR = path.join('out', 'renderer')
+// Ratchet ceiling below the 4.92 MB pre-split regression so Engineering IDE / release-notes stay off the boot graph.
+export const MAX_BOOT_DESKTOP_APP_BYTES = 4_200 * 1024
 
 // Entry/modulepreload closure is fetched/evaluated before first paint and costs every launch regardless of feature use.
 export function readRendererBootGraph(rendererDir) {
@@ -32,7 +34,17 @@ export function bootGraphForbiddenPayloads(root = process.cwd()) {
       label: '@xterm/addon-image',
       signature: 'invalid storageLimit, should be at least 0.5 MB and not exceed 1G'
     },
-    { label: 'i18n/locales/en.json', signature: prunedAwayEnglishSignature(root) }
+    { label: 'i18n/locales/en.json', signature: prunedAwayEnglishSignature(root) },
+    {
+      label: 'pelago-release-notes (historical changelog)',
+      signature: 'Slim & Fast Edition: 183 MB Lighter, Zero-Idle Runtime & Unified Company Desk'
+    },
+    { label: 'PelagoIdeEditorStage', signature: 'pelago.ide.emptyEditorTitle' },
+    { label: 'PelagoIdeExplorerSidebar', signature: 'pelago.ide.resizeLeftSidebar' },
+    { label: 'PelagoIdeAgentPanel', signature: 'data-pelago-ide-agent-panel' },
+    { label: 'PelagoContextDrawerSlot', signature: 'pelago.desk.drawerAria' },
+    { label: 'PelagoPipelinesPanel', signature: 'data-pelago-pipeline-blueprints' },
+    { label: 'PelagoOrgChartCanvas', signature: 'data-pelago-org-unassigned-dock' }
     // Exclude zod: other boot-path modules still need it. Keep emojibase-data static: async catalog loading can persist submitted :wink: literally.
   ]
 }
@@ -74,9 +86,17 @@ function inspectBootChunks(chunks, payloads) {
   const violations = []
   const twoByteChunks = []
   const nodeOnlyChunks = []
+  const budgetViolations = []
   for (const chunk of chunks) {
     const code = fs.readFileSync(chunk.file, 'utf8')
     const name = path.basename(chunk.file)
+    if (/^boot-desktop-app-[^/\\]+\.js$/.test(name) && chunk.bytes > MAX_BOOT_DESKTOP_APP_BYTES) {
+      budgetViolations.push({
+        chunk: name,
+        bytes: chunk.bytes,
+        maxBytes: MAX_BOOT_DESKTOP_APP_BYTES
+      })
+    }
     // V8 keeps a whole script as UTF-16 when any char is above U+00FF.
     if (/[\u0100-\uffff]/.test(code)) {
       twoByteChunks.push(name)
@@ -91,19 +111,27 @@ function inspectBootChunks(chunks, payloads) {
       }
     }
   }
-  return { violations, twoByteChunks, nodeOnlyChunks }
+  return { violations, twoByteChunks, nodeOnlyChunks, budgetViolations }
 }
 
 export function verifyRendererBootGraph(root = process.cwd()) {
   const rendererDir = path.join(root, RENDERER_BUILD_DIR)
   const { chunks, totalBytes } = readRendererBootGraph(rendererDir)
-  const { violations, twoByteChunks, nodeOnlyChunks } = inspectBootChunks(
+  const { violations, twoByteChunks, nodeOnlyChunks, budgetViolations } = inspectBootChunks(
     chunks,
     bootGraphForbiddenPayloads(root)
   )
   console.log(
     `Renderer boot graph: ${chunks.length} chunks, ${(totalBytes / 1024).toFixed(1)} KB minified.`
   )
+  if (budgetViolations.length > 0) {
+    console.error('Boot chunk exceeded byte budget:')
+    for (const entry of budgetViolations) {
+      console.error(
+        `  ${entry.chunk}: ${(entry.bytes / 1024).toFixed(1)} KB > ${(entry.maxBytes / 1024).toFixed(1)} KB budget`
+      )
+    }
+  }
   if (twoByteChunks.length > 0) {
     console.error('Boot chunks contain chars above U+00FF that output.charset cannot escape:')
     for (const chunk of twoByteChunks) {
@@ -132,5 +160,10 @@ export function verifyRendererBootGraph(root = process.cwd()) {
       'Use the browser entry for the dependency. For @xterm/addon-ligatures, use lib/addon-ligatures.js.'
     )
   }
-  return twoByteChunks.length > 0 || violations.length > 0 || nodeOnlyChunks.length > 0 ? 1 : 0
+  return budgetViolations.length > 0 ||
+    twoByteChunks.length > 0 ||
+    violations.length > 0 ||
+    nodeOnlyChunks.length > 0
+    ? 1
+    : 0
 }

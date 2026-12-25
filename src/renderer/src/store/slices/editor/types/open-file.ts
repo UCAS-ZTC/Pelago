@@ -18,6 +18,14 @@ import type {
   OpenConflictMetadata
 } from '../../../../../../shared/editor/views/editor-tab-view-types'
 
+export type TextFileEncoding =
+  | 'utf-8'
+  | 'utf-8-bom'
+  | 'utf-16le'
+  | 'utf-16be'
+  | 'gb18030'
+  | 'gbk'
+
 export type BranchCompareLike = Pick<
   GitBranchCompareSummary,
   'baseRef' | 'baseOid' | 'compareRef' | 'headOid' | 'mergeBase'
@@ -42,6 +50,10 @@ export type OpenFile = {
   /** Optional placement workspace when a cross-worktree view (e.g. thread diff) is hosted in another IDE stage. */
   placementWorkspaceId?: string
   language: string
+  /** Detected or chosen text file encoding (e.g. 'utf-8', 'utf-8-bom', 'gb18030', 'utf-16le'). */
+  encoding?: string
+  /** Explicit encoding override chosen via "Reopen with Encoding" so reloads honor it. */
+  requestedEncoding?: string
   isDirty: boolean
   // Why: remote untitled cleanup must target the creating environment even if the user later switches runtime.
   runtimeEnvironmentId?: string | null

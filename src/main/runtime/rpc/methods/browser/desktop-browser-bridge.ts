@@ -19,6 +19,8 @@ import {
   isDesktopBrowserBridgeHostEnabled
 } from '../../../desktop-browser-bridge/desktop-browser-bridge-registry'
 import { defineMethod, defineStreamingMethod, type RpcContext } from '../../core'
+import { getContextBotCliAuth } from '../../server/bot-cli-auth-tokens'
+import { isPairedBrowserCaller } from '../bots-caller-gates'
 
 function requireBridgeCaller(context: RpcContext): {
   connectionId: string
@@ -26,6 +28,13 @@ function requireBridgeCaller(context: RpcContext): {
 } {
   if (!isDesktopBrowserBridgeHostEnabled()) {
     throw new Error('desktop_browser_bridge_not_served')
+  }
+  if (
+    Boolean(context.plugin) ||
+    isPairedBrowserCaller(context) ||
+    getContextBotCliAuth(context) !== null
+  ) {
+    throw new Error('authenticated_desktop_browser_bridge_required')
   }
   const { clientKind, connectionId, pairedDeviceId, clientCapabilities } = context
   // Host commands require an authenticated, E2EE paired-desktop socket.

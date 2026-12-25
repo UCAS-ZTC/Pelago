@@ -158,20 +158,10 @@ export function PelagoCredentialVaultForm({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     const validationError = resolveVaultFormValidationError({
-      label,
-      serviceName,
-      loginIdentifier,
-      missingAclTarget,
-      paymentBlocked: guardCheck.blocked,
-      urlInvalid,
-      proxyState,
-      proxyCheck,
-      t
+      label, serviceName, loginIdentifier, missingAclTarget,
+      paymentBlocked: guardCheck.blocked, urlInvalid, proxyState, proxyCheck, t
     })
-    if (validationError) {
-      toast.error(validationError)
-      return
-    }
+    if (validationError) { toast.error(validationError); return }
     onSavingChange(true)
     await runWithFinally(
       async () => {
@@ -179,13 +169,9 @@ export function PelagoCredentialVaultForm({
           await upsertPelagoVaultEntry(
             {
               ...(editing ? { id: editing.id } : {}),
-              label: label.trim(),
-              alias: proxyCheck.alias,
-              category,
-              serviceName: serviceName.trim(),
-              loginIdentifier: loginIdentifier.trim(),
-              url: url.trim() || null,
-              notesNonSecret: notesNonSecret.trim() || null,
+              label: label.trim(), alias: proxyCheck.alias, category,
+              serviceName: serviceName.trim(), loginIdentifier: loginIdentifier.trim(),
+              url: url.trim() || null, notesNonSecret: notesNonSecret.trim() || null,
               visibility,
               authorizedDepartmentIds: visibility === 'departments' ? deptIds : [],
               authorizedBotIds: visibility === 'bots' ? botIds : [],
@@ -213,31 +199,35 @@ export function PelagoCredentialVaultForm({
 
   const isOAuth = proxyState.proxyEnabled && isOAuth2VaultAuthScheme(proxyState.authScheme)
   const submitDisabled =
-    saving ||
-    guardCheck.blocked ||
-    missingAclTarget ||
-    urlInvalid ||
-    proxyCheck.aliasInvalid ||
-    !proxyCheck.proxyValid ||
-    !label.trim() ||
-    !serviceName.trim() ||
-    !loginIdentifier.trim()
+    saving || guardCheck.blocked || missingAclTarget || urlInvalid || proxyCheck.aliasInvalid ||
+    !proxyCheck.proxyValid || !label.trim() || !serviceName.trim() || !loginIdentifier.trim()
 
   return (
-    <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-3">
-      <DialogHeader>
-        <DialogTitle>
-          <span className="flex items-center gap-1.5">
-            <Lock className="size-4 text-primary" aria-hidden />
-            <span>
-              {editing ? t('pelago.vault.editTitle', 'Edit Credential Entry') : t('pelago.vault.addTitle', 'Add Credential Entry')}
+    <form
+      onSubmit={(e) => void handleSubmit(e)}
+      className="flex min-h-0 flex-1 flex-col overflow-hidden"
+    >
+      <div className="shrink-0 border-b border-border px-6 pt-5 pr-12 pb-3">
+        <DialogHeader>
+          <DialogTitle>
+            <span className="flex items-center gap-1.5">
+              <Lock className="size-4 text-primary" aria-hidden />
+              <span>
+                {editing
+                  ? t('pelago.vault.editTitle', 'Edit Credential Entry')
+                  : t('pelago.vault.addTitle', 'Add Credential Entry')}
+              </span>
             </span>
-          </span>
-        </DialogTitle>
-        <DialogDescription>
-          {t('pelago.vault.dialogDesc', 'Encrypted locally via OS keychain/DPAPI. Never exported in snapshots and never disclosed in plaintext to AI models or tools.')}
-        </DialogDescription>
-      </DialogHeader>
+          </DialogTitle>
+          <DialogDescription>
+            {t(
+              'pelago.vault.dialogDesc',
+              'Encrypted locally via OS keychain/DPAPI. Never exported in snapshots and never disclosed in plaintext to AI models or tools.'
+            )}
+          </DialogDescription>
+        </DialogHeader>
+      </div>
+      <div className="scrollbar-sleek min-h-0 flex-1 space-y-3 overflow-y-auto px-6 py-4">
 
       {!editing ? (
         <PelagoCredentialVaultPresetBar activePresetId={activePresetId} onSelectPreset={handleSelectPreset} />
@@ -250,7 +240,7 @@ export function PelagoCredentialVaultForm({
         </div>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 items-end gap-2.5 sm:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-1">
           <Label htmlFor="vault-category">{t('pelago.vault.categoryLabel', 'Category')}</Label>
           <Select value={category} onValueChange={(v) => setCategory(v as PelagoVaultCategory)}>
@@ -273,12 +263,12 @@ export function PelagoCredentialVaultForm({
             maxLength={80}
             value={label}
             onChange={(e) => setLabel(e.target.value)}
-            placeholder={t('pelago.vault.entryLabelPlaceholder', 'e.g. GitHub API / Feishu Open Platform')}
+            placeholder={t('pelago.vault.entryLabelPlaceholder', 'e.g. GitHub API / Feishu App')}
           />
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 items-end gap-2.5 sm:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-1">
           <Label htmlFor="vault-service">{t('pelago.vault.serviceLabel', 'Platform / Service')}</Label>
           <Input
@@ -291,10 +281,17 @@ export function PelagoCredentialVaultForm({
           />
         </div>
         <div className="flex min-w-0 flex-col gap-1">
-          <Label htmlFor="vault-login">
+          <Label
+            htmlFor="vault-login"
+            title={
+              isOAuth
+                ? t('pelago.vault.oauthClientIdLabel', 'Client ID / App ID')
+                : t('pelago.vault.loginPlaceholder', 'e.g. github-bot or cli_app_id')
+            }
+          >
             {isOAuth
               ? t('pelago.vault.oauthClientIdLabel', 'Client ID / App ID')
-              : t('pelago.vault.loginLabel', 'Account / App ID / Service User')}
+              : t('pelago.vault.loginLabel', 'Account / App ID')}
           </Label>
           <Input
             id="vault-login"
@@ -392,25 +389,24 @@ export function PelagoCredentialVaultForm({
       />
 
       <PelagoCredentialVaultAclPicker
-        visibility={visibility}
-        departments={departments}
-        bots={bots}
-        deptIds={deptIds}
-        botIds={botIds}
-        onVisibilityChange={setVisibility}
+        visibility={visibility} departments={departments} bots={bots}
+        deptIds={deptIds} botIds={botIds} onVisibilityChange={setVisibility}
         onToggleDept={(id) => toggleId(deptIds, id, setDeptIds)}
         onToggleBot={(id) => toggleId(botIds, id, setBotIds)}
       />
 
-      <DialogFooter>
-        <Button type="button" variant="ghost" disabled={saving} onClick={onRequestClose}>
-          {t('ztc.cards.cancel', 'Cancel')}
-        </Button>
-        <Button type="submit" disabled={submitDisabled}>
-          {saving ? <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden /> : null}
-          <span>{editing ? t('ztc.org.saveBtn', 'Save') : t('pelago.vault.saveNewBtn', 'Save Encrypted')}</span>
-        </Button>
-      </DialogFooter>
+      </div>
+      <div className="shrink-0 border-t border-border bg-card/95 px-6 py-3">
+        <DialogFooter>
+          <Button type="button" variant="ghost" disabled={saving} onClick={onRequestClose}>
+            {t('ztc.cards.cancel', 'Cancel')}
+          </Button>
+          <Button type="submit" disabled={submitDisabled}>
+            {saving ? <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden /> : null}
+            <span>{editing ? t('ztc.org.saveBtn', 'Save') : t('pelago.vault.saveNewBtn', 'Save Encrypted')}</span>
+          </Button>
+        </DialogFooter>
+      </div>
     </form>
   )
 }

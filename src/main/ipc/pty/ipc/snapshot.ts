@@ -1,4 +1,6 @@
 import { getPtyIpc } from '../pty-host-bindings'
+import type { PtyRendererDelivery } from '../session'
+import { createTrustedPtyIpcRegistrar } from './trusted-pty-ipc'
 import type { OrcaRuntimeService } from '../../../runtime/orca-runtime'
 import { tryGetProviderForPty } from '../provider/registry'
 import { providerSnapshotRequiredPtys } from '../delivery/visibility-state'
@@ -18,14 +20,16 @@ function normalizeSnapshotScrollbackRows(value: unknown): number | undefined {
 }
 
 export function installPtySnapshotIpcHandlers(deps: {
+  mainWindow?: PtyRendererDelivery
   runtime?: OrcaRuntimeService
   pendingData: PtyPendingDataDrainQueue
 }): void {
-  const ipcMain = getPtyIpc()
+  const trustedIpc = createTrustedPtyIpcRegistrar(getPtyIpc(), deps.mainWindow)
   const { runtime, pendingData } = deps
 
-  ipcMain.handle(
+  trustedIpc.handle(
     'pty:getMainBufferSnapshot',
+    'main-only',
     async (
       _event,
       args: { id?: unknown; opts?: { scrollbackRows?: unknown } }
@@ -88,7 +92,7 @@ export function installPtySnapshotIpcHandlers(deps: {
   )
 
   // Restore title only; replay must not repeat historical attention effects (terminal-side-effect-authority.md).
-  ipcMain.handle('pty:sideEffectSnapshot', (_event, args: { id: string }) => {
+  trustedIpc.handle('pty:sideEffectSnapshot', 'main-only', (_event, args: { id: string }) => {
     if (!runtime || typeof args?.id !== 'string' || args.id.length === 0) {
       return null
     }
@@ -96,10 +100,14 @@ export function installPtySnapshotIpcHandlers(deps: {
   })
 
   installPowerSignalBreadcrumbs()
-  ipcMain.handle('pty:getRendererDeliveryDebugSnapshot', (): PtyRendererDeliveryDebugSnapshot => {
-    return getPtyRendererDeliveryDebugSnapshot()
-  })
-  ipcMain.handle('pty:resetRendererDeliveryDebug', (): void => {
+  trustedIpc.handle(
+    'pty:getRendererDeliveryDebugSnapshot',
+    'main-only',
+    (): PtyRendererDeliveryDebugSnapshot => {
+      return getPtyRendererDeliveryDebugSnapshot()
+    }
+  )
+  trustedIpc.handle('pty:resetRendererDeliveryDebug', 'main-only', (): void => {
     resetPtyRendererDeliveryDebug()
   })
 }

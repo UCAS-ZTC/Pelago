@@ -29,6 +29,7 @@ import {
 } from '../wsl/discovery/wsl-background-exec-gate'
 import { isWslDistroNotFoundFailure } from '../wsl/discovery/wsl-distro-unsupported'
 import { resolveAppImageRuntimeIdentity } from '../updater/linux-package/appimage-runtime-identity'
+import { createTrustedIpcRegistrar } from './renderer-requests/main-renderer-sender-trust'
 
 const APPIMAGE_REPAIR_RETRY_MS = 30_000
 const localCliRegistrationQueues = new Map<string, Promise<void>>()
@@ -107,12 +108,13 @@ export async function removeLocalCliRegistration(): Promise<CliInstallStatus> {
 }
 
 export function registerCliHandlers(ipc: IpcHandleRegistrar = ipcMain): void {
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
   let staleAppImageRepairAttempt: {
     promise: Promise<CliInstallStatus | null>
     retryAfter: number
   } | null = null
 
-  ipc.handle('cli:getInstallStatus', async (): Promise<CliInstallStatus> => {
+  trustedIpc.handle('cli:getInstallStatus', 'main-only', async (): Promise<CliInstallStatus> => {
     await hydrateLocalShellPathForCli()
     const installer = new CliInstaller()
     const status = await installer.getStatus()
@@ -150,15 +152,16 @@ export function registerCliHandlers(ipc: IpcHandleRegistrar = ipcMain): void {
     return (await staleAppImageRepairAttempt.promise) ?? status
   })
 
-  ipc.handle('cli:install', async (): Promise<CliInstallStatus> => {
+  trustedIpc.handle('cli:install', 'main-only', async (): Promise<CliInstallStatus> => {
     await hydrateLocalShellPathForCli(true)
     return runLocalCliRegistrationOperation(() => new CliInstaller().install())
   })
 
-  ipc.handle('cli:remove', removeLocalCliRegistration)
+  trustedIpc.handle('cli:remove', 'main-only', () => removeLocalCliRegistration())
 
-  ipc.handle(
+  trustedIpc.handle(
     'cli:getWslInstallStatus',
+    'main-only',
     async (
       _event,
       args?: { distro?: string | null; wakeWslDistro?: boolean }
@@ -185,8 +188,9 @@ export function registerCliHandlers(ipc: IpcHandleRegistrar = ipcMain): void {
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'cli:installWsl',
+    'main-only',
     async (_event, args?: { distro?: string | null }): Promise<CliInstallStatus> => {
       const distro = resolveWslCliDistro(args)
       return runWslCliRegistrationOperation(distro, async () => {
@@ -202,8 +206,9 @@ export function registerCliHandlers(ipc: IpcHandleRegistrar = ipcMain): void {
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'cli:removeWsl',
+    'main-only',
     async (_event, args?: { distro?: string | null }): Promise<CliInstallStatus> => {
       const distro = resolveWslCliDistro(args)
       return runWslCliRegistrationOperation(distro, async () => {

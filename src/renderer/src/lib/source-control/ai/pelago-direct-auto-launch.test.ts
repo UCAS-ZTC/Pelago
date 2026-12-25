@@ -53,7 +53,7 @@ describe('Pelago Direct auto-launch selection & external CLI opt-in policy (Item
     expect(pickTuiAgent('blank', ['claude'], [], () => true, ['claude'])).toBeNull()
   })
 
-  it('unblocks Checks Fix with AI in local native workspaces while excluding pelago-direct on SSH and WSL', () => {
+  it('unblocks Checks Fix with AI across local, SSH, and WSL workspaces via pelago-direct (R1-27)', () => {
     chatMocks.readAgentLaunchChoice.mockReturnValue({
       program: 'available',
       chatEligibility: 'opens',
@@ -86,7 +86,7 @@ describe('Pelago Direct auto-launch selection & external CLI opt-in policy (Item
       )
     ).toBe('pelago-direct')
 
-    // SSH workspace cleanly excludes pelago-direct.
+    // SSH workspace unblocks pelago-direct (R1-27).
     chatMocks.buildAgentLaunchRouteInput.mockReturnValue({
       executionHostId: 'ssh:remote-box',
       projectExecutionKind: 'ssh',
@@ -100,9 +100,9 @@ describe('Pelago Direct auto-launch selection & external CLI opt-in policy (Item
         { kind: 'git-worktree', worktreeId: 'wt-1' },
         []
       )
-    ).toBeNull()
+    ).toBe('pelago-direct')
 
-    // WSL workspace cleanly excludes pelago-direct.
+    // WSL workspace unblocks pelago-direct (R1-27).
     chatMocks.buildAgentLaunchRouteInput.mockReturnValue({
       executionHostId: LOCAL_EXECUTION_HOST_ID,
       projectExecutionKind: 'host',
@@ -116,10 +116,10 @@ describe('Pelago Direct auto-launch selection & external CLI opt-in policy (Item
         { kind: 'git-worktree', worktreeId: 'wt-1' },
         []
       )
-    ).toBeNull()
+    ).toBe('pelago-direct')
   })
 
-  it('routes resolveDefaultAgentForWorkspace to pelago-direct locally and excludes it on SSH/WSL', () => {
+  it('routes resolveDefaultAgentForWorkspace to pelago-direct locally and on WSL (R1-27)', () => {
     chatMocks.agentChoiceMayOpenAsChat.mockReturnValue(true)
 
     const localStore = {
@@ -143,7 +143,7 @@ describe('Pelago Direct auto-launch selection & external CLI opt-in policy (Item
       })
     ).toBe('pelago-direct')
 
-    // WSL UNC path blocks pelago-direct even if projectRuntime is null.
+    // WSL UNC path supports pelago-direct via DirectWorkspaceBridge (R1-27).
     const wslUncStore = {
       repos: [{ id: 'repo-1', path: '\\\\wsl.localhost\\Ubuntu\\home\\dev\\repo' }],
       worktreesByRepo: {
@@ -159,6 +159,6 @@ describe('Pelago Direct auto-launch selection & external CLI opt-in policy (Item
         pelagoEnabledExternalAgents: [],
         chatIn: { store: wslUncStore, workspace: { kind: 'git-worktree', worktreeId: 'wt-wsl' } }
       })
-    ).toBeNull()
+    ).toBe('pelago-direct')
   })
 })

@@ -1,4 +1,5 @@
 import { defineMethod } from '../../core'
+import { assertHostDesktopOwner } from '../rpc-caller-identity-gates'
 import {
   DictationChunk,
   DictationHandle,
@@ -80,14 +81,26 @@ export const SPEECH_METHODS = [
   }),
   defineMethod({
     name: 'speech.openAiKey.set',
-    permission: 'settings-write',
+    permission: 'accounts-admin',
     params: OpenAiSpeechKeySet,
-    handler: async (params, { runtime }) => runtime.setOpenAiSpeechKey(params.apiKey)
+    handler: async (params, context) => {
+      assertHostDesktopOwner(
+        context,
+        'Only the host desktop owner can manage the OpenAI speech API key.'
+      )
+      return context.runtime.setOpenAiSpeechKey(params.apiKey)
+    }
   }),
   defineMethod({
     name: 'speech.openAiKey.clear',
-    permission: 'settings-write',
+    permission: 'accounts-admin',
     params: null,
-    handler: async (_params, { runtime }) => runtime.clearOpenAiSpeechKey()
+    handler: async (_params, context) => {
+      assertHostDesktopOwner(
+        context,
+        'Only the host desktop owner can manage the OpenAI speech API key.'
+      )
+      return context.runtime.clearOpenAiSpeechKey()
+    }
   })
 ]

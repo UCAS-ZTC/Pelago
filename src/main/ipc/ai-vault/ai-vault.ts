@@ -5,6 +5,7 @@ import {
 } from './ai-vault-projection-dependency'
 import { app, ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import { configureAiVaultSessionSources } from '../../ai-vault/discovery/ai-vault-scan-roots'
 import { resetAiVaultSessionListCacheForTests } from '../../ai-vault/listing/cached-session-list'
 import type { AiVaultSessionSources } from '../../ai-vault/discovery/ai-vault-scan-roots'
@@ -237,7 +238,8 @@ export function registerAiVaultHandlers(
   handlerOptions = options
   // Configure the same source/cache instance used by runtime RPC and headless serve.
   configureAiVaultSessionSources(options)
-  ipc.handle('aiVault:listSessions', async (event, args?: AiVaultListArgs) => {
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle('aiVault:listSessions', 'main-only', async (event, args?: AiVaultListArgs) => {
     const requestToken =
       typeof args?.requestToken === 'string' && args.requestToken.length <= 128
         ? args.requestToken
@@ -257,28 +259,15 @@ export function registerAiVaultHandlers(
       listCancellations.finish(event, requestToken, controller)
     }
   })
-  ipc.handle(
-    'aiVault:resolveSessionTitles',
-    (_event, args: AiVaultSessionTitlesArgs): Promise<AiVaultSessionTitlesResult> =>
-      resolveAiVaultSessionTitles(args)
-  )
-  ipc.handle(
-    'aiVault:cancelListSessions',
-    (event, args: { requestToken?: string } | undefined): void => {
-      if (typeof args?.requestToken === 'string' && args.requestToken.length <= 128) {
-        listCancellations.cancel(event, args.requestToken)
-      }
+  trustedIpc.handle('aiVault:resolveSessionTitles', 'main-only', (_event, args: AiVaultSessionTitlesArgs): Promise<AiVaultSessionTitlesResult> => resolveAiVaultSessionTitles(args))
+  trustedIpc.handle('aiVault:cancelListSessions', 'main-only', (event, args: { requestToken?: string } | undefined): void => {
+    if (typeof args?.requestToken === 'string' && args.requestToken.length <= 128) {
+      listCancellations.cancel(event, args.requestToken)
     }
-  )
+  })
   registerAiVaultResumeHandler(options, ipc)
-  ipc.handle(
-    'aiVault:listSubagentSessions',
-    (_event, args?: AiVaultSubagentListArgs): Promise<AiVaultSubagentListResult> =>
-      listAiVaultSubagentSessions(args)
-  )
-  ipc.handle('aiVault:getFirstUserPrompt', (_event, args?: AiVaultFirstUserPromptArgs) =>
-    handleAiVaultGetFirstUserPrompt(args)
-  )
+  trustedIpc.handle('aiVault:listSubagentSessions', 'main-only', (_event, args?: AiVaultSubagentListArgs): Promise<AiVaultSubagentListResult> => listAiVaultSubagentSessions(args))
+  trustedIpc.handle('aiVault:getFirstUserPrompt', 'main-only', (_event, args?: AiVaultFirstUserPromptArgs) => handleAiVaultGetFirstUserPrompt(args))
   registerAiVaultDeleteHandler(aiVaultDeleteDeps, ipc)
   registerAiVaultScanProgressBroadcast()
   if (!registrationOptions?.skipWindowFocusListener) {

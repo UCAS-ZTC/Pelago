@@ -1,15 +1,18 @@
 // Standalone Pelago Mobile intro and Feishu/Telegram IM remote control card (zero dead orca://pair QR trap).
+import { useState } from 'react'
 import {
   ArrowRight,
-  BellRing,
+  Check,
   CheckCircle2,
+  Copy,
   Info,
-  KeyRound,
   MessageSquare,
   Radio,
   ShieldCheck,
   Terminal
 } from 'lucide-react'
+import { toast } from 'sonner'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import type { ImBridgeSnapshot } from '../../../../shared/im-bridge/im-bridge-schemas'
@@ -113,92 +116,122 @@ export function StandaloneMobileIntro({
 }
 
 export function PelagoMobileImBridgeAside({
-  onOpenImChannels
+  imSnapshot = null
 }: {
-  onOpenImChannels: () => void
+  imSnapshot?: ImBridgeSnapshot | null
+  onOpenImChannels?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const [copiedCmd, setCopiedCmd] = useState<string | null>(null)
+  const feishuState = imSnapshot?.statuses?.feishu?.state ?? 'disabled'
+  const telegramState = imSnapshot?.statuses?.telegram?.state ?? 'disabled'
+
+  const statusLabel = (state: string): string => {
+    if (state === 'connected') {
+      return t('pelago.mobile.statusConnected', 'Connected')
+    }
+    if (state === 'connecting' || state === 'reconnecting') {
+      return t('pelago.mobile.statusConnecting', 'Connecting…')
+    }
+    if (state === 'error') {
+      return t('pelago.mobile.statusError', 'Needs attention')
+    }
+    return t('pelago.mobile.statusNotConfigured', 'Not configured')
+  }
+
+  const copyCommand = async (cmd: string): Promise<void> => {
+    try {
+      await navigator.clipboard.writeText(cmd)
+      setCopiedCmd(cmd)
+      toast.success(t('pelago.mobile.commandCopied', 'Copied {{cmd}}', { cmd }))
+      window.setTimeout(() => setCopiedCmd((prev) => (prev === cmd ? null : prev)), 1500)
+    } catch {
+      toast.error(t('pelago.a2a.copyFailed', 'Clipboard copy failed.'))
+    }
+  }
+
+  const channels = [
+    {
+      id: 'feishu',
+      name: t('pelago.mobile.channelFeishu', 'Feishu'),
+      protocol: t('pelago.mobile.protocolFeishu', 'WebSocket Long Connection'),
+      state: feishuState
+    },
+    {
+      id: 'telegram',
+      name: t('pelago.mobile.channelTelegram', 'Telegram'),
+      protocol: t('pelago.mobile.protocolTelegram', 'Bot API Long Polling'),
+      state: telegramState
+    }
+  ] as const
+
   return (
     <aside
       data-pelago-mobile-im-card=""
-      className="flex w-full max-w-[600px] flex-col justify-between gap-5 rounded-2xl border border-border bg-card p-(--mp-flow-card-padding) text-card-foreground shadow-xs"
+      className="flex w-full max-w-[600px] flex-col gap-4 rounded-2xl border border-border bg-card p-(--mp-flow-card-padding) text-card-foreground shadow-xs"
     >
-      <div className="space-y-4">
-        <div className="flex items-center gap-2">
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-muted/50">
-            <MessageSquare className="size-4 text-foreground" aria-hidden />
-          </div>
-          <span className="rounded-full border border-border bg-accent px-2.5 py-0.5 text-2xs font-medium text-accent-foreground">
-            {t('pelago.mobile.imCardEyebrow', 'Zero Public IP · Official Protocols')}
-          </span>
+      <div className="space-y-2.5">
+        <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+          <Radio className="size-4 shrink-0 text-primary" aria-hidden />
+          <span>{t('pelago.mobile.liveStatusTitle', 'Live IM Channel Status')}</span>
         </div>
-        <div className="space-y-1.5">
-          <h2 className="text-lg font-semibold tracking-tight text-foreground">
-            {t('pelago.mobile.imCardTitle', 'Control Pelago from Feishu / Telegram')}
-          </h2>
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            {t(
-              'pelago.mobile.imCardDesc',
-              'Connect official Feishu Long Connection or Telegram Bot polling with zero public IP — chat with employees, run 0-token commands, and approve governance or tool requests from your phone.'
-            )}
-          </p>
-        </div>
-        <ul className="space-y-2.5 text-xs text-muted-foreground">
-          <li className="flex items-start gap-2">
-            <Radio className="mt-0.5 size-3.5 shrink-0 text-foreground/75" aria-hidden />
-            <span>
-              {t(
-                'pelago.mobile.imBulletProtocol',
-                'Outbound Feishu WebSocket & Telegram Bot polling — no webhook or port forwarding.'
-              )}
-            </span>
-          </li>
-          <li className="flex items-start gap-2">
-            <KeyRound className="mt-0.5 size-3.5 shrink-0 text-foreground/75" aria-hidden />
-            <span>
-              {t(
-                'pelago.mobile.imBulletPairing',
-                'One-time 6-digit pairing code and strict chat allowlist stored locally.'
-              )}
-            </span>
-          </li>
-          <li className="flex items-start gap-2">
-            <BellRing className="mt-0.5 size-3.5 shrink-0 text-foreground/75" aria-hidden />
-            <span>
-              {t(
-                'pelago.mobile.imBulletNotify',
-                'Push alerts for task completions, errors, and approval cards.'
-              )}
-            </span>
-          </li>
-        </ul>
-
-        <div className="space-y-2 rounded-xl border border-border/70 bg-muted/30 p-3">
-          <div className="flex items-center gap-1.5 text-2xs font-medium text-foreground">
-            <Terminal className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-            <span>{t('pelago.mobile.quickCommandsTitle', '0-Token Phone Commands')}</span>
-          </div>
-          <div className="grid grid-cols-2 gap-1.5 text-2xs">
-            {QUICK_COMMANDS.map((item) => (
-              <div
-                key={item.cmd}
-                className="flex items-center gap-1.5 rounded-md border border-border/60 bg-background px-2 py-1"
-              >
-                <code className="font-mono font-semibold text-foreground">{item.cmd}</code>
-                <span className="truncate text-muted-foreground">
-                  {t(item.key, item.fallback)}
-                </span>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {channels.map((ch) => (
+            <div
+              key={ch.id}
+              className="flex items-center justify-between gap-2 rounded-xl border border-border/75 bg-muted/25 px-3 py-2"
+            >
+              <div className="min-w-0">
+                <div className="text-xs font-medium text-foreground">{ch.name}</div>
+                <div className="truncate text-3xs text-muted-foreground">{ch.protocol}</div>
               </div>
-            ))}
-          </div>
+              <Badge variant={ch.state === 'connected' ? 'success' : 'secondary'}>
+                <span className="text-3xs">{statusLabel(ch.state)}</span>
+              </Badge>
+            </div>
+          ))}
         </div>
       </div>
-      <Button type="button" size="sm" onClick={onOpenImChannels} className="w-full">
-        <span>
-          {t('pelago.mobile.configureImChannelsCta', 'Configure Feishu / Telegram IM Channels')}
-        </span>
-        <ArrowRight className="size-3.5" aria-hidden />
-      </Button>
+
+      <div className="space-y-2.5 rounded-xl border border-border/70 bg-muted/25 p-3.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+            <Terminal className="size-3.5 shrink-0 text-primary" aria-hidden />
+            <span>{t('pelago.mobile.quickCommandsTitle', '0-Token Phone Commands')}</span>
+          </div>
+          <span className="text-3xs text-muted-foreground">
+            {t('pelago.mobile.clickToCopyHint', 'Click to copy')}
+          </span>
+        </div>
+        <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+          {QUICK_COMMANDS.map((item) => {
+            const copied = copiedCmd === item.cmd
+            return (
+              <button
+                key={item.cmd}
+                type="button"
+                onClick={() => void copyCommand(item.cmd)}
+                title={t('pelago.mobile.copyCommandTip', 'Copy {{cmd}}', { cmd: item.cmd })}
+                className="flex items-center justify-between gap-2 rounded-lg border border-border/70 bg-background px-2.5 py-2 text-left text-2xs transition-colors hover:border-primary/40 hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              >
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <code className="shrink-0 font-mono font-semibold text-foreground">
+                    {item.cmd}
+                  </code>
+                  <span className="truncate text-muted-foreground">
+                    {t(item.key, item.fallback)}
+                  </span>
+                </span>
+                {copied ? (
+                  <Check className="size-3 shrink-0 text-status-success" aria-hidden />
+                ) : (
+                  <Copy className="size-3 shrink-0 text-muted-foreground" aria-hidden />
+                )}
+              </button>
+            )
+          })}
+        </div>
+      </div>
     </aside>
   )
 }

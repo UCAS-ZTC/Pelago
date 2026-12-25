@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import {
   validatePathExistenceBatch,
   type ShellPathExistence
@@ -12,7 +13,11 @@ import {
 
 /** Existence checks of host paths; a stopped WSL distro's UNC path is refused unless a user act asks (E9). */
 export function registerShellPathExistenceHandlers(ipc: IpcHandleRegistrar = ipcMain): void {
-  ipc.handle('shell:pathsExist', async (_event, paths: string[]): Promise<ShellPathExistence[]> => {
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
+    'shell:pathsExist',
+    'main-only',
+    async (_event, paths: string[]): Promise<ShellPathExistence[]> => {
     validatePathExistenceBatch(paths)
     // Chat link renders and terminal hovers ask unprompted: a stat of a stopped distro's UNC path
     // boots it (E9). Refuse that path alone, so the caller retries it and keeps the rest.
@@ -27,8 +32,9 @@ export function registerShellPathExistenceHandlers(ipc: IpcHandleRegistrar = ipc
     )
   })
 
-  ipc.handle(
+  trustedIpc.handle(
     'shell:pathExists',
+    'main-only',
     async (_event, filePath: string, options?: { wakeWslDistro?: boolean }): Promise<boolean> =>
       // Settings mounts ask unprompted, and a UNC stat boots a stopped distro (E9); clicks wake it.
       guardWslUncPathAccess(filePath, () => pathExists(filePath), {

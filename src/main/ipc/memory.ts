@@ -1,4 +1,5 @@
 import { BrowserWindow, ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from './renderer-requests/main-renderer-sender-trust'
 import type { IpcHandleRegistrar } from './lazy-ipc-handle-group'
 import type { MemorySnapshot } from '../../shared/diagnostics/process-stats-types'
 import type { Store } from '../persistence/loading-store/store'
@@ -12,18 +13,20 @@ import {
 import type { ResourceViewAdmission } from '../../shared/diagnostics/resource-view-admission'
 
 export function registerMemoryHandlers(store: Store, ipc: IpcHandleRegistrar = ipcMain): void {
-  ipc.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
     'memory:getSnapshot',
+    'main-only',
     (event, admission?: ResourceViewAdmission): Promise<MemorySnapshot> => {
       assertResourceViewVisible(event, admission)
       return collectMemorySnapshot(store)
     }
   )
-  ipc.handle('memory:readPerfNoticeSignals', () => readPerfNoticeSignals(store))
-  ipc.handle('memory:countHiddenBrowserPages', (_event, hiddenForMs: unknown) =>
+  trustedIpc.handle('memory:readPerfNoticeSignals', 'main-only', () => readPerfNoticeSignals(store))
+  trustedIpc.handle('memory:countHiddenBrowserPages', 'main-only', (_event, hiddenForMs: unknown) =>
     countHiddenBrowserPages(typeof hiddenForMs === 'number' ? hiddenForMs : 0)
   )
-  ipc.handle('memory:resourceWindowVisible', (event) =>
+  trustedIpc.handle('memory:resourceWindowVisible', 'main-only', (event) =>
     isResourceWindowVisible(BrowserWindow.fromWebContents(event.sender))
   )
 }

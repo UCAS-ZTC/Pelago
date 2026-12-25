@@ -1,5 +1,6 @@
 // Sharing a bot by link: build the candidate, publish it, move or stop the bot's one link.
 import type { Bot } from '../../../../shared/bot-types'
+import { botPackageName } from '../../../../shared/bots/bot-share-status'
 import {
   BotSharePartView,
   BotSharePublish,
@@ -9,21 +10,24 @@ import {
 } from '../../../../shared/rpc-contract/bots-share-params'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
+import { getContextBotCliAuth } from '../server/bot-cli-auth-tokens'
+import {
+  assertBotCliSelfTarget,
+  assertNonBrowserNonPluginCaller
+} from './bots-caller-gates'
 
 export const BOT_SHARE_UNKNOWN_CALLER = 'Share a bot from Orca or its `orca` CLI.'
 
-/** Anyone who can reach the bot through Orca (a window, a paired device, or an agent's `orca` CLI,
- *  here or over a pairing) can already read and paste its files, so all of them may share; only a
- *  client with no proven identity is refused. */
+/** Anyone who can reach the bot through Orca (a desktop window, a paired desktop/mobile, or a bot's own CLI)
+ *  may share; missing callers, browser-paired clients, and plugins are refused. */
 export function assertTrustedCaller(context: RpcContext): void {
   context.runtime.bots.assertEnabled()
-  if (!context.caller) {
-    throw new InvalidArgumentError(BOT_SHARE_UNKNOWN_CALLER)
-  }
+  assertNonBrowserNonPluginCaller(context, BOT_SHARE_UNKNOWN_CALLER)
 }
 
 function authorizedBot(context: RpcContext, botId: string): Bot {
   assertTrustedCaller(context)
+  assertBotCliSelfTarget(botId, context, 'A bot can only share itself.')
   return botOf(context.runtime, botId)
 }
 
@@ -80,6 +84,22 @@ export const BOT_SHARE_METHODS = [
     params: BotShareStop,
     handler: async ({ shareId, botId }, context) => {
       assertTrustedCaller(context)
+      const botCliAuth = getContextBotCliAuth(context)
+      if (botCliAuth !== null) {
+        if (!botId) {
+          throw new InvalidArgumentError('A bot can only stop its own share link.')
+        }
+        assertBotCliSelfTarget(botId, context, 'A bot can only stop its own share link.')
+        const shares = await context.runtime.botShares()
+        const listed = await shares.list(context.runtime.bots.list(), botId)
+        const ownsShare =
+          listed.status === 'ok' &&
+          listed.value.some((share) => share.id === shareId && share.name === botPackageName(botId))
+        if (!ownsShare) {
+          throw new InvalidArgumentError('A bot can only stop its own share link.')
+        }
+        return shares.stop(shareId, botId)
+      }
       return (await context.runtime.botShares()).stop(shareId, botId)
     }
   }),

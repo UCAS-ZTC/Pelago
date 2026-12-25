@@ -4,6 +4,7 @@ import { createTwoFilesPatch } from 'diff'
 import type { FolderSnapshotChangeEntry } from '../../../shared/rpc-contract/filesystem/folder-snapshot-params'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
 import { hasSensitiveExternalRelativePath } from '../../pelago-direct/pelago-direct-readonly-allowlist'
+import { expandSecretScrubVariants } from '../../pelago-direct/pelago-direct-vault-scrubber'
 import { windowsFsPath } from '../../wsl/filesystem/wsl-unc-drive-fs-path'
 import {
   FOLDER_SNAPSHOT_MAX_SINGLE_FILE_BYTES,
@@ -43,13 +44,27 @@ export class FolderSnapshotCapError extends Error {
   }
 }
 
+const ENV_TEMPLATE_LEAVES = new Set(['.env.example', '.env.sample', '.env.template'])
+const SENSITIVE_LEAF_EXT_RE = /\.(?:pem|key|p12|pfx|sqlite|sqlite3|sqlite-wal|sqlite-shm)$/i
+const SENSITIVE_EXACT_LEAVES = new Set(['.npmrc', '.pypirc', '.netrc', '.git-credentials'])
+
 export function isSensitiveSnapshotRelativePath(relPath: string): boolean {
-  if (hasSensitiveExternalRelativePath(relPath)) {
-    return true
-  }
   const segments = relPath.split(/[\\/]+/).filter(Boolean)
   const leaf = segments.at(-1)?.toLowerCase() ?? ''
-  return leaf === '.env' || leaf.startsWith('.env.')
+  if (ENV_TEMPLATE_LEAVES.has(leaf)) {
+    const parentPath = segments.slice(0, -1).join('/')
+    return parentPath.length > 0 && hasSensitiveExternalRelativePath(parentPath)
+  }
+  if (
+    leaf === '.env' ||
+    leaf.startsWith('.env.') ||
+    leaf.startsWith('bot-tool-credentials') ||
+    SENSITIVE_EXACT_LEAVES.has(leaf) ||
+    SENSITIVE_LEAF_EXT_RE.test(leaf)
+  ) {
+    return true
+  }
+  return hasSensitiveExternalRelativePath(relPath)
 }
 
 export async function scanRegularDirectoryFiles(
@@ -136,6 +151,20 @@ async function readUtf8TextForDiff(
   return { text: data.buf.toString('utf8'), isBinary: false }
 }
 
+function scrubExactVaultSecretsFirst(text: string, secrets: readonly string[]): string {
+  if (!text || secrets.length === 0) {
+    return text
+  }
+  const ordered = [...new Set(secrets.filter((s) => s.length >= 6))].sort((a, b) => b.length - a.length)
+  let out = text
+  for (const secret of ordered) {
+    if (out.includes(secret)) {
+      out = out.replaceAll(secret, '[REDACTED]')
+    }
+  }
+  return out
+}
+
 function buildUnifiedDiffWithPackage(args: {
   relPath: string
   beforeText: string | null
@@ -153,7 +182,10 @@ function buildUnifiedDiffWithPackage(args: {
     '',
     { context: 3 }
   )
-  const scrubbed = scrubDirectToolText(rawPatch, args.vaultSecrets)
+  const scrubbed = scrubDirectToolText(
+    scrubExactVaultSecretsFirst(rawPatch, args.vaultSecrets),
+    args.vaultSecrets
+  )
   let addedLines = 0
   let removedLines = 0
   for (const line of scrubbed.split(/\r?\n/)) {
@@ -185,6 +217,8 @@ export async function computeLiveFolderDiff(args: {
   addedLines: number
   removedLines: number
 }> {
+  const expandedSecrets =
+    args.vaultSecrets.length > 0 ? expandSecretScrubVariants(args.vaultSecrets) : []
   const normalizedTarget = args.targetRelativePath?.replaceAll('\\', '/').replace(/^\/+/, '')
   const allPaths = normalizedTarget
     ? [normalizedTarget].filter(
@@ -241,14 +275,14 @@ export async function computeLiveFolderDiff(args: {
           relPath,
           beforeText: before.text,
           afterText: after.text,
-          vaultSecrets: args.vaultSecrets
+          vaultSecrets: expandedSecrets
         })
         addedLines = diffed.addedLines
         removedLines = diffed.removedLines
         diffHunk = diffed.diffHunk
         if (normalizedTarget) {
-          originalContent = scrubDirectToolText(before.text ?? '', args.vaultSecrets)
-          modifiedContent = scrubDirectToolText(after.text ?? '', args.vaultSecrets)
+          originalContent = scrubDirectToolText(before.text ?? '', expandedSecrets)
+          modifiedContent = scrubDirectToolText(after.text ?? '', expandedSecrets)
         }
       }
     }
@@ -261,6 +295,7 @@ export async function computeLiveFolderDiff(args: {
       addedLines,
       removedLines,
       sensitive,
+      ...(sensitive ? { redactedSensitive: true } : {}),
       isBinary,
       ...(diffHunk ? { diffHunk } : {}),
       ...(originalContent !== undefined ? { originalContent } : {}),

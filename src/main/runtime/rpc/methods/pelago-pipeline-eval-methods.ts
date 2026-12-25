@@ -12,6 +12,7 @@ import {
   PelagoPipelineEvalListParams
 } from '../../../../shared/ztc-bots/pelago-pipeline-rpc-params'
 import { defineMethod, InvalidArgumentError } from '../core'
+import { assertHostDesktopOwner, isPairedBrowserCaller } from './bots-caller-gates'
 import { resolveRunCallerProvenance } from './pelago-pipeline-caller-provenance'
 
 export const PELAGO_PIPELINE_EVAL_METHODS = [
@@ -20,23 +21,18 @@ export const PELAGO_PIPELINE_EVAL_METHODS = [
     permission: 'workspace',
     params: PelagoPipelineEvalCompareParams,
     handler: async (params, context) => {
-      if (context.pairedDeviceId !== undefined) {
-        throw new InvalidArgumentError(
-          'Model-Swap Replay Evaluations must be launched from the desktop host.'
-        )
-      }
-      const caller = await resolveRunCallerProvenance(context, params)
-      if (!caller.isOwner) {
-        throw new InvalidArgumentError('Only the owner can run Model-Swap Replay Evaluations.')
-      }
+      assertHostDesktopOwner(
+        context,
+        'Model-Swap Replay Evaluations must be launched by the desktop owner.'
+      )
       try {
         const report = await context.runtime.pelagoPipelines.evalRunner.startComparison({
           pipelineId: params.pipelineId,
           baselineRunIds: params.baselineRunIds,
           overrides: params.overrides,
           skipShellGates: params.skipShellGates,
-          actsForOwner: caller.actsForOwner,
-          initiatedByBotId: caller.callerBotId
+          actsForOwner: true,
+          initiatedByBotId: null
         })
         return { report }
       } catch (error) {
@@ -50,6 +46,9 @@ export const PELAGO_PIPELINE_EVAL_METHODS = [
     permission: 'workspace',
     params: PelagoPipelineEvalGetParams,
     handler: async (params, context) => {
+      if (!context.caller || Boolean(context.plugin) || isPairedBrowserCaller(context)) {
+        throw new InvalidArgumentError('Only the owner can inspect Model-Swap Eval reports.')
+      }
       const caller = await resolveRunCallerProvenance(context, params)
       if (!caller.isOwner) {
         throw new InvalidArgumentError('Only the owner can inspect Model-Swap Eval reports.')
@@ -64,6 +63,9 @@ export const PELAGO_PIPELINE_EVAL_METHODS = [
     permission: 'workspace',
     params: PelagoPipelineEvalListParams,
     handler: async (params, context) => {
+      if (!context.caller || Boolean(context.plugin) || isPairedBrowserCaller(context)) {
+        throw new InvalidArgumentError('Only the owner can list Model-Swap Eval reports.')
+      }
       const caller = await resolveRunCallerProvenance(context, params)
       if (!caller.isOwner) {
         throw new InvalidArgumentError('Only the owner can list Model-Swap Eval reports.')
@@ -78,24 +80,13 @@ export const PELAGO_PIPELINE_EVAL_METHODS = [
 
   defineMethod({
     name: 'pelago.pipelines.eval.apply',
-    permission: 'workspace',
+    permission: 'host-admin',
     params: PelagoPipelineEvalApplyParams,
     handler: async (params, context) => {
-      if (
-        context.pairedDeviceId !== undefined ||
-        context.plugin ||
-        (context.callerScope && context.callerScope.kind !== 'owner')
-      ) {
-        throw new InvalidArgumentError(
-          'Applying Model-Swap Eval overrides must be performed by the desktop owner.'
-        )
-      }
-      const caller = await resolveRunCallerProvenance(context, params)
-      if (!caller.isOwner) {
-        throw new InvalidArgumentError(
-          'Only the desktop owner can apply Model-Swap Eval overrides to a pipeline.'
-        )
-      }
+      assertHostDesktopOwner(
+        context,
+        'Applying Model-Swap Eval overrides must be performed by the desktop owner.'
+      )
       const report = await context.runtime.pelagoPipelines.getEvalReport(params.evalId)
       if (!report) {
         throw new InvalidArgumentError(`Eval report not found: ${params.evalId}`)

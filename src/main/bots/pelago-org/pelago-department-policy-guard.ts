@@ -103,7 +103,7 @@ export async function assertBotConfiguredModelAllowed(
       `Provider "${nextAgent}" is not allowed by ${targetBot.name}'s effective model policy.`
     )
   }
-  const hardLocked = isBotBudgetHardLocked(targetBot.id, effective.budget)
+  const hardLocked = await isBotBudgetHardLocked(targetBot.id, effective.budget)
   const ceiling = hardLocked ? 'economy' : effective.maxTier
   if (nextModel) {
     const cls = resolveModelClassification(nextAgent, nextModel, overrides)

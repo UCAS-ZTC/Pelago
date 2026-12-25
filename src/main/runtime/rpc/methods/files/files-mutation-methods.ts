@@ -55,27 +55,49 @@ export const FILE_MUTATION_METHODS = [
     permission: 'workspace',
     params: FileWrite,
     handler: async (params, { runtime }) =>
-      runtime.writeFileExplorerFile(
-        params.worktree,
-        params.relativePath,
-        params.content,
-        ...sshMutationArguments(params)
-      )
+      params.encoding === undefined
+        ? runtime.writeFileExplorerFile(
+            params.worktree,
+            params.relativePath,
+            params.content,
+            ...sshMutationArguments(params)
+          )
+        : runtime.writeFileExplorerFile(
+            params.worktree,
+            params.relativePath,
+            params.content,
+            params.expectedSshConnectionGeneration,
+            params.expectedSshTargetId,
+            params.expectedExecutionHostId,
+            undefined,
+            params.encoding
+          )
   }),
   defineMethod({
     name: 'files.writeIfUnchanged',
     permission: 'workspace',
     params: FileWriteIfUnchanged,
     handler: async (params, { runtime }) =>
-      runtime.writeFileExplorerFile(
-        params.worktree,
-        params.relativePath,
-        params.content,
-        params.expectedSshConnectionGeneration,
-        params.expectedSshTargetId,
-        params.expectedExecutionHostId,
-        params.diskPrecondition
-      )
+      params.encoding === undefined
+        ? runtime.writeFileExplorerFile(
+            params.worktree,
+            params.relativePath,
+            params.content,
+            params.expectedSshConnectionGeneration,
+            params.expectedSshTargetId,
+            params.expectedExecutionHostId,
+            params.diskPrecondition
+          )
+        : runtime.writeFileExplorerFile(
+            params.worktree,
+            params.relativePath,
+            params.content,
+            params.expectedSshConnectionGeneration,
+            params.expectedSshTargetId,
+            params.expectedExecutionHostId,
+            params.diskPrecondition,
+            params.encoding
+          )
   }),
   defineMethod({
     name: 'files.writeBase64',

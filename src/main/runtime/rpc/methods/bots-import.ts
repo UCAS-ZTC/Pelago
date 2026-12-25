@@ -14,20 +14,22 @@ import { botOfSession } from '../../../bots/bot-session-tabs'
 import { LOOK_AROUND_REFUSAL } from '../../../bots/bot-look-around-policy'
 import { refuseBotGroupRoomCard } from '../../../bots/bot-group-session-access'
 import { getStructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
-import type { OrcaRuntimeService } from '../../orca-runtime'
-import { defineMethod, InvalidArgumentError } from '../core'
+import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
+import { assertBotCliSelfTarget, assertNonBrowserNonPluginCaller } from './bots-caller-gates'
 
 function callingBot(
-  runtime: OrcaRuntimeService,
-  callerSessionId: string,
-  pairedDeviceId: string | undefined
+  context: RpcContext,
+  callerSessionId: string
 ) {
+  assertNonBrowserNonPluginCaller(context, "Run this from a bot's chat.")
+  const { runtime, pairedDeviceId } = context
   runtime.bots.assertEnabled()
   // A session id names a chat only on its own host.
   const bot = pairedDeviceId === undefined ? botOfSession(runtime.bots, callerSessionId) : null
   if (!bot) {
     throw new InvalidArgumentError("Run this from a bot's chat.")
   }
+  assertBotCliSelfTarget(bot.id, context, 'A bot can only post import cards to its own chat.')
   if (runtime.lookAround.botOfLook(callerSessionId)) {
     throw new InvalidArgumentError(LOOK_AROUND_REFUSAL)
   }
@@ -68,8 +70,8 @@ export const BOT_IMPORT_METHODS = [
     name: 'bots.import.plan',
     permission: 'workspace',
     params: BotImportPlanCard,
-    handler: async ({ callerSessionId, plan }, { runtime, pairedDeviceId }) => {
-      const bot = callingBot(runtime, callerSessionId, pairedDeviceId)
+    handler: async ({ callerSessionId, plan }, context) => {
+      const bot = callingBot(context, callerSessionId)
       await writeCard(
         callerSessionId,
         botImportPlanBody({ ...plan, botId: bot.id }),
@@ -85,8 +87,8 @@ export const BOT_IMPORT_METHODS = [
     name: 'bots.import.done',
     permission: 'workspace',
     params: BotImportDoneCard,
-    handler: async ({ callerSessionId, done }, { runtime, pairedDeviceId }) => {
-      const bot = callingBot(runtime, callerSessionId, pairedDeviceId)
+    handler: async ({ callerSessionId, done }, context) => {
+      const bot = callingBot(context, callerSessionId)
       await writeCard(
         callerSessionId,
         botImportDoneBody({ ...done, botId: bot.id }),

@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import {
   createProject,
   getProject,
@@ -17,8 +18,10 @@ import { clampLinearIssueListLimit } from '../../../shared/linear/issue-read-lim
 import type { LinearWorkspaceSelection } from '../../../shared/linear/workspace-types'
 
 export function registerLinearProjectHandlers(ipc: IpcHandleRegistrar = ipcMain): void {
-  ipc.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
     'linear:listProjects',
+    'main-only',
     async (
       _event,
       args?: {
@@ -38,8 +41,9 @@ export function registerLinearProjectHandlers(ipc: IpcHandleRegistrar = ipcMain)
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'linear:createProject',
+    'main-only',
     async (
       _event,
       args: {
@@ -104,8 +108,9 @@ export function registerLinearProjectHandlers(ipc: IpcHandleRegistrar = ipcMain)
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'linear:getProject',
+    'main-only',
     async (_event, args: { id: string; workspaceId?: string; force?: boolean }) => {
       if (typeof args?.id !== 'string' || !args.id.trim()) {
         throw new Error('Project ID is required')
@@ -118,8 +123,9 @@ export function registerLinearProjectHandlers(ipc: IpcHandleRegistrar = ipcMain)
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'linear:listProjectIssues',
+    'main-only',
     async (
       _event,
       args: { projectId: string; limit?: number; workspaceId?: string; force?: boolean }

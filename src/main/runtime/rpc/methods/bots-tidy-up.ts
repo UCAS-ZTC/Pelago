@@ -11,6 +11,7 @@ import { tidyUpTurnedOff } from '../../../bots/bot-memory-tidy-up-failures'
 import { runtimeTidyUpRunner } from '../../../bots/bot-memory-tidy-up-runtime'
 import { botRunFailure } from '../../../bots/bot-run-failure-code'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
+import { assertBotManagementOwner } from './bots-caller-gates'
 
 function botById(context: RpcContext, botId: string) {
   context.runtime.bots.assertEnabled()
@@ -68,6 +69,7 @@ export const BOT_TIDY_UP_METHODS = [
     permission: 'workspace',
     params: BotTidyUpAct,
     handler: (params, context) => {
+      assertBotManagementOwner(context, 'Only the owner can run Tidy-up.')
       botById(context, params.botId)
       const outcome = runtimeTidyUpRunner(context.runtime).tidyNow(params.botId)
       if ('refused' in outcome) {
@@ -81,6 +83,7 @@ export const BOT_TIDY_UP_METHODS = [
     permission: 'workspace',
     params: BotTidyUpUndo,
     handler: async (params, context) => {
+      assertBotManagementOwner(context, 'Only the owner can undo Tidy-up.')
       const bot = botById(context, params.botId)
       // A summary the client shows that a newer run has since replaced: it reloads, undoes nothing.
       if (tidyUpState(context.runtime.lookAround.get(bot.id)).last?.rowId !== params.rowId) {

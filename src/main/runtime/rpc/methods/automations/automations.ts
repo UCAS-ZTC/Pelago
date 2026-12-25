@@ -2,7 +2,8 @@ import '../../../../../shared/remote-runtime/protocol/protocol-version'
 import { AUTOMATION_OWNER_FENCING_RUNTIME_CAPABILITY } from '../../../../../shared/automations/automation-runtime-capabilities'
 import type { AutomationOwnerPrecondition } from '../../../../../shared/automations/ownership/automation-owner-precondition'
 import { remoteRpcContentBudget } from '../../../../../shared/remote-runtime/rpc/remote-rpc-content-budget'
-import { defineMethod, type RpcContext, InvalidArgumentError } from '../../core'
+import { defineMethod, type RpcContext } from '../../core'
+import { assertAutomationMutationCaller } from './automation-caller-auth'
 import { previewAutomationRunsPage } from './automation-runs-preview-page'
 import {
   AutomationCreate,
@@ -14,7 +15,6 @@ import {
 } from '../../../../../shared/rpc-contract/automations/automation-params'
 import { recordAutomationSavedCard } from '../../../automation-saved-card'
 import { deleteAutomationRecordingCancelledWait } from '../../../../bots/bot-wait-cancel'
-import { LOOK_AROUND_REFUSAL } from '../../../../bots/bot-look-around-policy'
 import { automationForClient, readsGoogleRules } from '../../google-rules-for-client'
 import { targetInCallerChat } from './runs-in-caller-chat'
 import type { Automation } from '../../../../../shared/automations/automation-definition'
@@ -36,14 +36,6 @@ function mutationOwner(
   return context.runtime.automationOwnerPrecondition(id) ?? undefined
 }
 
-/** A session id names a chat only on its own host, so a paired client's claim names none. */
-function chatOfCaller(
-  callerSessionId: string | undefined,
-  context: Pick<RpcContext, 'pairedDeviceId'>
-): string | undefined {
-  return context.pairedDeviceId === undefined ? callerSessionId : undefined
-}
-
 /** Waits whose one run has started: each is deleted once that run finishes, not waiting meanwhile. */
 function firedWaits(
   runtime: Pick<RpcContext['runtime'], 'listAutomationRunsByAutomation'>,
@@ -59,14 +51,6 @@ function firedWaits(
   } catch {
     // Unreadable run history must not fail the list; its waits read as before.
     return []
-  }
-}
-
-/** A look-around run only reads, so it can't make or change automations. */
-function refuseFromLookAround(callerSessionId: string | undefined, context: RpcContext): void {
-  const caller = chatOfCaller(callerSessionId, context)
-  if (caller && context.runtime.lookAround?.botOfLook(caller)) {
-    throw new InvalidArgumentError(LOOK_AROUND_REFUSAL)
   }
 }
 
@@ -110,8 +94,12 @@ export const AUTOMATION_METHODS = [
     permission: 'workspace',
     params: AutomationCreate,
     handler: async ({ callerSessionId, runsInDefault, waitInCallerChat, ...params }, context) => {
-      refuseFromLookAround(callerSessionId, context)
-      const caller = chatOfCaller(callerSessionId, context)
+      const caller = assertAutomationMutationCaller(context, {
+        action: 'create',
+        callerSessionId,
+        hasBotTarget: params.bot !== undefined,
+        targetBotId: params.bot?.botId
+      })
       const bot =
         params.bot &&
         (runsInDefault ||
@@ -138,13 +126,20 @@ export const AUTOMATION_METHODS = [
     permission: 'workspace',
     params: AutomationUpdate,
     handler: async (params, context) => {
-      refuseFromLookAround(params.callerSessionId, context)
+      const expectedOwner = mutationOwner(params.id, params.expectedOwner, context)
+      const caller = assertAutomationMutationCaller(context, {
+        action: 'update',
+        callerSessionId: params.callerSessionId,
+        automationId: params.id,
+        expectedOwner,
+        hasBotTarget: params.updates.bot !== undefined,
+        targetBotId: params.updates.bot?.botId ?? null
+      })
       const automation = await context.runtime.updateAutomation(params.id, params.updates, {
-        expectedOwner: mutationOwner(params.id, params.expectedOwner, context),
+        expectedOwner,
         destination: params.destination,
         expectedWorkspaceMode: params.expectedWorkspaceMode
       })
-      const caller = chatOfCaller(params.callerSessionId, context)
       recordAutomationSavedCard(caller, 'updated', automation)
       return { automation: automationForClient(automation, context) }
     }
@@ -153,35 +148,49 @@ export const AUTOMATION_METHODS = [
     name: 'automation.delete',
     permission: 'workspace',
     params: AutomationId,
-    handler: (params, context) =>
-      deleteAutomationRecordingCancelledWait(
-        context.runtime,
-        params.id,
-        mutationOwner(params.id, params.expectedOwner, context)
-      )
+    handler: async (params, context) => {
+      const expectedOwner = mutationOwner(params.id, params.expectedOwner, context)
+      assertAutomationMutationCaller(context, {
+        action: 'delete',
+        automationId: params.id,
+        expectedOwner
+      })
+      return deleteAutomationRecordingCancelledWait(context.runtime, params.id, expectedOwner)
+    }
   }),
   defineMethod({
     name: 'automation.runNow',
     permission: 'workspace',
     params: AutomationId,
-    handler: async (params, context) => ({
-      run: await context.runtime.runAutomationNow(
-        params.id,
-        mutationOwner(params.id, params.expectedOwner, context)
-      )
-    })
+    handler: async (params, context) => {
+      const expectedOwner = mutationOwner(params.id, params.expectedOwner, context)
+      assertAutomationMutationCaller(context, {
+        action: 'runNow',
+        automationId: params.id,
+        expectedOwner
+      })
+      return { run: await context.runtime.runAutomationNow(params.id, expectedOwner) }
+    }
   }),
   defineMethod({
     name: 'automation.cancelRun',
     permission: 'workspace',
     params: AutomationRunCancel,
-    handler: async (params, context) => ({
-      run: await context.runtime.cancelAutomationRun(
-        params.automationId,
-        params.runId,
-        mutationOwner(params.automationId, params.expectedOwner, context)
-      )
-    })
+    handler: async (params, context) => {
+      const expectedOwner = mutationOwner(params.automationId, params.expectedOwner, context)
+      assertAutomationMutationCaller(context, {
+        action: 'cancelRun',
+        automationId: params.automationId,
+        expectedOwner
+      })
+      return {
+        run: await context.runtime.cancelAutomationRun(
+          params.automationId,
+          params.runId,
+          expectedOwner
+        )
+      }
+    }
   }),
   defineMethod({
     name: 'automation.runs',

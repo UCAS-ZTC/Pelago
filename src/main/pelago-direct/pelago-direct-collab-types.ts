@@ -87,6 +87,16 @@ export type PelagoDirectCollabServices = {
       limit?: number
     }
   ) => Promise<Record<string, unknown>>
+  sendTeammateMessage?: (
+    caller: PelagoDirectCollabCaller,
+    input: {
+      toBot: string
+      kind: 'question' | 'handoff'
+      subject?: string
+      body: string
+      newChat?: boolean
+    }
+  ) => Promise<Record<string, unknown>>
   upsertDashboardCard: (
     caller: PelagoDirectCollabCaller,
     input: {

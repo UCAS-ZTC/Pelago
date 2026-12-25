@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 import { listQuickOpenFiles } from './filesystem-list-files'
 import {
   isFileNameFilterQueryTooLarge,
@@ -13,8 +14,10 @@ export function registerFilesystemSearchHandlers(
 ): void {
   const { store } = context
   const { listFilesCancellations } = context
-  ipc.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
     'fs:listFiles',
+    'main-only',
     async (
       event,
       args: {
@@ -58,7 +61,7 @@ export function registerFilesystemSearchHandlers(
     }
   )
 
-  ipc.handle('fs:cancelListFiles', (event, args: { requestToken: string }): void => {
+  trustedIpc.handle('fs:cancelListFiles', 'main-only', (event, args: { requestToken: string }): void => {
     listFilesCancellations.cancel(event, args.requestToken)
   })
 }

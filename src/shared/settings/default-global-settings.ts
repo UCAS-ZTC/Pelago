@@ -206,7 +206,7 @@ export function buildDefaultSettings(args: {
     floatingTerminalCwd: '~',
     floatingTerminalTrustedCwds: [],
     floatingTerminalCwdMigratedToAppWorkspace: true,
-    floatingTerminalTriggerLocation: 'floating-button',
+    floatingTerminalTriggerLocation: 'status-bar',
     notifications: args.notifications,
     diffDefaultView: 'inline',
     diffGuessFileEncoding: true,

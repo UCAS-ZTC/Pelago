@@ -11,6 +11,7 @@ describe('WindowsUserPathRegistryReader Pelago diagnostics', () => {
     })
     expect(await missingKeyReader.readFresh()).toEqual({
       state: 'unknown',
+      code: 'registry_key_unreadable',
       detail: 'Pelago could not read the Windows user PATH registry key.'
     })
 
@@ -22,6 +23,7 @@ describe('WindowsUserPathRegistryReader Pelago diagnostics', () => {
     })
     expect(await throwingReader.readFresh()).toEqual({
       state: 'unknown',
+      code: 'registry_value_unreadable',
       detail: 'Pelago could not read the Windows user PATH registry value.'
     })
   })

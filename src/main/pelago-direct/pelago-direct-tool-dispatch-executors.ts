@@ -1,5 +1,6 @@
 // MCP, collaboration, and sandboxed tool execution handlers for Pelago Direct tool dispatch.
 import { randomUUID } from 'node:crypto'
+import { isAbsolute, relative, resolve } from 'node:path'
 import type { AgentJournalToolCallItem } from '../../shared/agent-session/journal/agent-session-journal-types'
 import type { NativeChatWebSearchResult } from '../../shared/native-chat/tools/native-chat-tool-identity'
 import { untrustedContent } from '../../shared/quoted-text-fence'
@@ -28,6 +29,11 @@ import {
   recordPostExecutionAudit,
   type PreExecutionAuditState
 } from './pelago-direct-tool-exec-gate'
+import {
+  isSensitiveWorkspaceSecretPath,
+  withApprovedSensitiveReadPath
+} from './pelago-direct-path-sandbox'
+import { markDirectSessionFileWritten } from './pelago-direct-tool-dispatch'
 import { executeDirectSandboxedTool } from './pelago-direct-tool-runner'
 import type { PinnedVaultApprovalState } from './pelago-direct-vault-precheck'
 
@@ -37,7 +43,8 @@ export type EmitDirectToolRowFn = (
   state: AgentJournalToolCallItem['state'],
   rawOutput?: string,
   endedAs?: AgentJournalToolCallItem['endedAs'],
-  webSearchResults?: readonly NativeChatWebSearchResult[]
+  webSearchResults?: readonly NativeChatWebSearchResult[],
+  untrustedSourceLabel?: string
 ) => void
 
 export async function dispatchDirectMcpToolCall(args: {
@@ -63,11 +70,9 @@ export async function dispatchDirectMcpToolCall(args: {
     emitToolRow('failed', mcpOut.text || 'MCP tool call interrupted.', 'interrupted')
     return { kind: 'interrupted' }
   }
-  emitToolRow(mcpOut.isError ? 'failed' : 'completed', mcpOut.text)
-  const fenced = untrustedContent(
-    `MCP tool ${mcpMeta.serverName}/${mcpMeta.displayToolName} output`,
-    mcpOut.text
-  )
+  const mcpLabel = `MCP tool ${mcpMeta.serverName}/${mcpMeta.displayToolName} output`
+  emitToolRow(mcpOut.isError ? 'failed' : 'completed', mcpOut.text, undefined, undefined, mcpLabel)
+  const fenced = untrustedContent(mcpLabel, mcpOut.text)
   return makeDirectToolResult(
     call,
     fenced,
@@ -143,7 +148,13 @@ export async function dispatchDirectCollabToolCall(args: {
     emitToolRow('failed', collabOut.text || 'Collaboration tool call interrupted.', 'interrupted')
     return { kind: 'interrupted' }
   }
-  emitToolRow(collabOut.isError ? 'failed' : 'completed', collabOut.text)
+  emitToolRow(
+    collabOut.isError ? 'failed' : 'completed',
+    collabOut.text,
+    undefined,
+    undefined,
+    collabOut.untrustedSourceLabel
+  )
   if (collabOut.untrustedSourceLabel) {
     return makeFencedUntrustedToolResult(
       call,
@@ -194,24 +205,48 @@ export async function dispatchDirectSandboxedToolCall(args: {
           .getWebAccessPolicy()
           .catch(() => ({ enabled: false, allowedDomains: [], blockedDomains: [] }))
       : liveCtx.webAccessPolicy
-  const executed = await executeDirectSandboxedTool(toolName, parsedArgs, {
-    ...liveCtx,
-    webAccessPolicy: postWaitWebPolicy,
-    governancePolicy,
-    vaultSecrets: liveCtx.secrets,
-    ...(pinnedVaultApproval ? { pinnedVaultApproval } : {}),
-    ...(pinnedBrowserTarget ? { pinnedBrowserTarget } : {})
-  })
+  const runSandboxed = () =>
+    executeDirectSandboxedTool(toolName, parsedArgs, {
+      ...liveCtx,
+      webAccessPolicy: postWaitWebPolicy,
+      governancePolicy,
+      vaultSecrets: liveCtx.secrets,
+      ...(pinnedVaultApproval ? { pinnedVaultApproval } : {}),
+      ...(pinnedBrowserTarget ? { pinnedBrowserTarget } : {})
+    })
+  const sensitiveReadArg =
+    liveCtx.actsForOwner !== false &&
+    (toolName === 'read_file' || toolName === 'extract_grounded')
+      ? typeof (toolName === 'read_file' ? parsedArgs.path : parsedArgs.file_path) === 'string'
+        ? String(toolName === 'read_file' ? parsedArgs.path : parsedArgs.file_path).trim()
+        : ''
+      : ''
+  const approvedSensitivePaths: string[] = []
+  if (sensitiveReadArg && isSensitiveWorkspaceSecretPath(sensitiveReadArg)) {
+    approvedSensitivePaths.push(sensitiveReadArg)
+    if (isAbsolute(sensitiveReadArg) && liveCtx.launchDirectory) {
+      const rel = relative(resolve(liveCtx.launchDirectory), resolve(sensitiveReadArg)).replaceAll('\\', '/')
+      if (rel && !rel.startsWith('..')) {
+        approvedSensitivePaths.push(rel)
+      }
+    }
+  }
+  const executed =
+    approvedSensitivePaths.length > 0
+      ? await withApprovedSensitiveReadPath(approvedSensitivePaths, runSandboxed)
+      : await runSandboxed()
   if (
     !executed.isError &&
-    (toolName === 'write_file' || toolName === 'edit_file' || toolName === 'delete_file') &&
-    typeof parsedArgs.path === 'string'
+    (toolName === 'write_file' || toolName === 'edit_file' || toolName === 'delete_file')
   ) {
-    liveCtx.pelagoDirectCollab?.notifyWorkspaceFileChanged?.({
-      sessionId: liveCtx.sessionId,
-      path: parsedArgs.path,
-      cwd: liveCtx.launchDirectory
-    })
+    markDirectSessionFileWritten(liveCtx.sessionId)
+    if (typeof parsedArgs.path === 'string') {
+      liveCtx.pelagoDirectCollab?.notifyWorkspaceFileChanged?.({
+        sessionId: liveCtx.sessionId,
+        path: parsedArgs.path,
+        cwd: liveCtx.launchDirectory
+      })
+    }
   }
   await recordPostExecutionAudit(call, parsedArgs, liveCtx, preAudit, {
     isError: executed.isError,
@@ -229,7 +264,8 @@ export async function dispatchDirectSandboxedToolCall(args: {
     executed.isError ? 'failed' : 'completed',
     executed.text,
     undefined,
-    executed.webSearchResults
+    executed.webSearchResults,
+    executed.untrustedSourceLabel
   )
   if (executed.diff) {
     const safeDiffPath = scrubDirectToolText(executed.diff.path, liveCtx.secrets)

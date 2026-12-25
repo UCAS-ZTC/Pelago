@@ -2,6 +2,7 @@
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import type { ImBridgeChannelId } from '../../shared/im-bridge/im-bridge-schemas'
+import { defaultImChannelAdapterRegistry } from './im-bridge-adapter-registry'
 import { hardenSqliteDatabaseFiles } from '../sqlite/harden-database-files'
 import SyncDatabase from '../sqlite/sync-database'
 import {
@@ -240,16 +241,21 @@ export class ImBridgeSqliteStore {
       .run(key, value, updatedAt)
   }
 
-  countDurableWork(now = Date.now()): ImBridgeDurableCounts {
-    const replies: Record<ImBridgeChannelId, number> = { feishu: 0, telegram: 0 }
-    const prompts: Record<ImBridgeChannelId, number> = { feishu: 0, telegram: 0 }
+  countDurableWork(
+    now = Date.now(),
+    channelIds: readonly string[] = defaultImChannelAdapterRegistry.listIds()
+  ): ImBridgeDurableCounts {
+    const replies: Record<string, number> = {}
+    const prompts: Record<string, number> = {}
+    for (const id of channelIds) {
+      replies[id] = 0
+      prompts[id] = 0
+    }
     const replyRows = this.db
       .prepare('SELECT channel, COUNT(*) AS cnt FROM im_pending_replies WHERE created_at >= ? GROUP BY channel')
       .all(now - PENDING_REPLY_TTL_MS) as { channel: string; cnt: number }[]
     for (const r of replyRows) {
-      if (r.channel === 'feishu' || r.channel === 'telegram') {
-        replies[r.channel] = r.cnt
-      }
+      replies[r.channel] = r.cnt
     }
     const promptRows = this.db
       .prepare(
@@ -257,10 +263,11 @@ export class ImBridgeSqliteStore {
       )
       .all(now) as { channel: string; cnt: number }[]
     for (const r of promptRows) {
-      if (r.channel === 'feishu' || r.channel === 'telegram') {
-        prompts[r.channel] = r.cnt
-      }
+      prompts[r.channel] = r.cnt
     }
-    return { pendingRepliesByChannel: replies, pendingPromptsByChannel: prompts }
+    return {
+      pendingRepliesByChannel: replies as Record<ImBridgeChannelId, number>,
+      pendingPromptsByChannel: prompts as Record<ImBridgeChannelId, number>
+    }
   }
 }

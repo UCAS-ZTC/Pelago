@@ -13,7 +13,7 @@ import type { WebhookWhere } from '../../../../shared/connector-webhook-contract
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { defineMethod, InvalidArgumentError } from '../core'
 import { composio, instanceOf, setupBot, webhooksOf } from './bots-composio'
-import { ownerOnly } from './bots-caller-gates'
+import { assertBotManagementOwner, assertNonBrowserNonPluginCaller } from './bots-caller-gates'
 
 // Every bot's events in one Composio project reach the same address; this keeps this bot's own.
 const USER_PATH = 'body.metadata.user_id'
@@ -24,6 +24,10 @@ export const BOT_COMPOSIO_EVENTS_METHODS = [
     permission: 'workspace',
     params: ComposioEventsCard,
     handler: async (params, context) => {
+      assertNonBrowserNonPluginCaller(
+        context,
+        'Only the owner or the bot itself can manage its Composio event triggers.'
+      )
       const bot = setupBot(params, context)
       const { bots, setup } = instanceOf(context.runtime)
       const config = parseConfig(params.config)
@@ -61,7 +65,7 @@ export const BOT_COMPOSIO_EVENTS_METHODS = [
     permission: 'workspace',
     params: ComposioEventsSetUp,
     handler: async ({ botId, hookId, trigger, config, replace, byHand }, context) => {
-      ownerOnly(context, 'Only your owner answers setup cards, in Orca.')
+      assertBotManagementOwner(context, 'Only your owner answers setup cards, in Orca.')
       composio(context, botId)
       const { bots, events, setup } = instanceOf(context.runtime)
       const settings = parseConfig(config) ?? {}
@@ -84,7 +88,7 @@ export const BOT_COMPOSIO_EVENTS_METHODS = [
     permission: 'workspace',
     params: ComposioEventsByHand,
     handler: async ({ botId, hookId }, context) => {
-      ownerOnly(context, 'Only your owner answers setup cards, in Orca.')
+      assertBotManagementOwner(context, 'Only your owner answers setup cards, in Orca.')
       composio(context, botId)
       const { events, setup } = instanceOf(context.runtime)
       const ingress = await events.byHand(botId, hookId)

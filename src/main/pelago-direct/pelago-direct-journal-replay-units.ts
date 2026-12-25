@@ -22,6 +22,60 @@ export const PER_MESSAGE_REPLAY_BYTES = 24 * 1024
 export const PER_TOOL_REPLAY_BYTES = 6 * 1024
 export const MAX_TOOL_ARGS_JSON_BYTES = 4 * 1024
 const UNSAFE_LABEL_RE = /[\p{Cc}\u200e\u200f\u202a-\u202e\u2066-\u2069[\]]+/gu
+const REPLAY_RICH_OR_EXTERNAL_DOC_RE =
+  /\.(?:pdf|docx|xlsx|pptx)$|(?:^|[\\/])(?:vault-downloads|im-attachments)(?:[\\/]|$)/i
+const REPLAY_A2A_TOOL_NAMES = new Set(['a2a_list_peers', 'a2a_delegate', 'a2a_send_task'])
+
+function extractToolInputPath(input: unknown): string {
+  if (input && typeof input === 'object' && !Array.isArray(input)) {
+    const rec = input as Record<string, unknown>
+    const raw = typeof rec.path === 'string' ? rec.path : typeof rec.file_path === 'string' ? rec.file_path : ''
+    return raw.trim()
+  }
+  if (typeof input === 'string') {
+    try {
+      const parsed: unknown = JSON.parse(input)
+      return extractToolInputPath(parsed)
+    } catch {
+      return ''
+    }
+  }
+  return ''
+}
+
+function resolveReplayUntrustedLabel(body: {
+  name: string
+  input: unknown
+  untrustedSourceLabel?: string
+}): string | null {
+  if (typeof body.untrustedSourceLabel === 'string' && body.untrustedSourceLabel.trim()) {
+    return clampUtf8TextPrefix(body.untrustedSourceLabel.replace(UNSAFE_LABEL_RE, ' ').trim(), 180)
+  }
+  if (
+    isPelagoDirectWebToolName(body.name) ||
+    isPelagoDirectVaultProxyToolName(body.name) ||
+    isPelagoControlledBrowserToolName(body.name) ||
+    body.name.startsWith('mcp__') ||
+    REPLAY_A2A_TOOL_NAMES.has(body.name) ||
+    body.name === 'extract_grounded'
+  ) {
+    return `Replayed external ${body.name} output`
+  }
+  if (body.name === 'read_file') {
+    const p = extractToolInputPath(body.input)
+    if (p && (REPLAY_RICH_OR_EXTERNAL_DOC_RE.test(p) || /^(?:\/|[A-Za-z]:[\\/])/.test(p))) {
+      return `Replayed untrusted document (${clampUtf8TextPrefix(p, 120)})`
+    }
+  }
+  return null
+}
+
+function neutralizeReplayFenceSpoofing(raw: string): string {
+  return raw
+    .replace(/>{3,}/g, '>>')
+    .replace(/<{3,}/g, '<<')
+    .replace(/\[(Orca|Pelago):/gi, '[$1 -')
+}
 
 export type ReplayUnit = {
   messages: ModelFabricIrMessage[]
@@ -182,17 +236,9 @@ export function buildReplayUnitsFromJournalItems(
         : body.state === 'failed'
           ? '(tool call failed)'
           : '(ok)'
-      const needsUntrustedFence =
-        Boolean(body.output?.head) &&
-        (isPelagoDirectWebToolName(body.name) ||
-          isPelagoDirectVaultProxyToolName(body.name) ||
-          isPelagoControlledBrowserToolName(body.name) ||
-          body.name.startsWith('mcp__'))
-      const outputText = needsUntrustedFence
-        ? untrustedContent(
-            `Replayed external ${body.name} output`,
-            rawOutputText.replace(/>{32,}/g, '>>>')
-          )
+      const replayUntrustedLabel = body.output?.head ? resolveReplayUntrustedLabel(body) : null
+      const outputText = replayUntrustedLabel
+        ? untrustedContent(replayUntrustedLabel, neutralizeReplayFenceSpoofing(rawOutputText))
         : rawOutputText
       const callMsg: ModelFabricIrMessage = {
         role: 'assistant',

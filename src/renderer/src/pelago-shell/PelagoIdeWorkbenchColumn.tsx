@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { cn } from '@/lib/class-names'
 import { useAppStore } from '@/store/index'
 import { PelagoIdeBottomAuxPanel, PelagoIdeBottomDockHeader } from './PelagoIdeBottomDock'
+import { PelagoIdeBottomDockContext } from './pelago-ide-bottom-dock-context'
 import { PelagoIdeEditorStage } from './PelagoIdeEditorStage'
 import { PelagoIdeWelcomeHub } from './PelagoIdeWelcomeHub'
 import { syncDedicatedIdeOpenFilesToUnifiedTabs } from './pelago-ide-editor-continuity'
@@ -248,7 +249,9 @@ export function PelagoIdeWorkbenchColumn({
               : undefined
           }
         >
-          {terminalWorkbench}
+          <PelagoIdeBottomDockContext.Provider value={showBottomDock}>
+            {terminalWorkbench}
+          </PelagoIdeBottomDockContext.Provider>
         </div>
         {showBottomDock && ideLayout.bottomOpen ? (
           <PelagoIdeBottomAuxPanel activeTab={ideLayout.bottomTab} />

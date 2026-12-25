@@ -2,6 +2,7 @@ import type { GhAccountBinding } from '../../../shared/github/accounts/account-b
 import { OptionalGhAccountExpectation } from '../../../shared/rpc-contract/github/github-repo-target-params'
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import type { GitHubRepositoryIdentity as GitHubOwnerRepo } from '../../../shared/github/repositories/repository-identity'
 import type { TaskSourceContext } from '../../../shared/work-items/task-source-context'
 import {
@@ -21,8 +22,10 @@ export function registerGitHubPRReviewHandlers(
   store: Store,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
-  ipc.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
     'gh:setPRFileViewed',
+    'main-only',
     async (
       event,
       args: {
@@ -68,8 +71,9 @@ export function registerGitHubPRReviewHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'gh:addPRReviewCommentReply',
+    'main-only',
     async (
       event,
       args: {
@@ -125,8 +129,9 @@ export function registerGitHubPRReviewHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'gh:addPRReviewComment',
+    'main-only',
     async (
       event,
       args: {

@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from './lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from './renderer-requests/main-renderer-sender-trust'
 import type {
   ComputerUsePermissionId,
   ComputerUsePermissionResetResult,
@@ -10,8 +11,10 @@ import { computerUsePermissionStatusGate } from '../computer/macos-permissions/m
 import { mainI18n } from '../i18n/main-i18n'
 
 export function registerComputerUsePermissionHandlers(ipc: IpcHandleRegistrar = ipcMain): void {
-  ipc.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
     'computerUsePermissions:openSetup',
+    'main-only',
     async (
       _event,
       args?: { id?: ComputerUsePermissionId }
@@ -23,11 +26,14 @@ export function registerComputerUsePermissionHandlers(ipc: IpcHandleRegistrar = 
       })
     }
   )
-  ipc.handle('computerUsePermissions:getStatus', (): Promise<ComputerUsePermissionStatusResult> =>
-    computerUsePermissionStatusGate.read()
+  trustedIpc.handle(
+    'computerUsePermissions:getStatus',
+    'main-only',
+    (): Promise<ComputerUsePermissionStatusResult> => computerUsePermissionStatusGate.read()
   )
-  ipc.handle(
+  trustedIpc.handle(
     'computerUsePermissions:reset',
+    'main-only',
     async (): Promise<ComputerUsePermissionResetResult> => {
       const { resetComputerUsePermissions } =
         await import('../computer/macos-permissions/macos-computer-use-permissions')

@@ -1,14 +1,17 @@
 import { BotChatMergeContext } from '../../../../shared/rpc-contract/bots-params'
 import { mergeLegacyBotChatContext } from '../../../bots/pelago-bot-chat-merge-context'
 import { defineMethod, InvalidArgumentError } from '../core'
-import { ownerOnly } from './bots-caller-gates'
+import { assertBotManagementOwner } from './bots-caller-gates'
 
 export const BOT_CHATS_MERGE_CONTEXT_METHOD = defineMethod({
   name: 'bots.chat.mergeContext',
   permission: 'workspace',
   params: BotChatMergeContext,
   handler: async (params, context) => {
-    ownerOnly(context, 'Only the owner can merge historical chat context into Home Chat.')
+    assertBotManagementOwner(
+      context,
+      'Only the owner can merge historical chat context into Home Chat.'
+    )
     context.runtime.bots.assertEnabled()
     const key = params.botId.toLowerCase()
     const bot =

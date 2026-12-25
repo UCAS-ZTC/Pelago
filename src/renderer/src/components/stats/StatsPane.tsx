@@ -242,11 +242,21 @@ function StatsPaneContent({
 
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 className="text-sm font-semibold text-foreground">
-            {activeUsageOption.id === 'pelago'
-              ? t('pelago.stats.tabPelagoFabric', 'Pelago Direct & Model Routing Center')
-              : t('auto.components.stats.StatsPane.c79f073d4c', 'Usage Analytics')}
-          </h3>
+          <div className="min-w-0 space-y-0.5">
+            <h3 className="text-sm font-semibold text-foreground">
+              {activeUsageOption.id === 'pelago'
+                ? t('pelago.stats.tabPelagoFabric', 'Pelago Direct & Model Routing Center')
+                : t('auto.components.stats.StatsPane.c79f073d4c', 'Usage Analytics')}
+            </h3>
+            {!hasExternalAgents ? (
+              <p className="text-2xs text-muted-foreground">
+                {t(
+                  'pelago.stats.zeroCliSubtitle',
+                  'Tracks Pelago Direct and Model Routing Center usage & FinOps cost (external CLI tabs appear automatically if enabled in Settings → Agents).'
+                )}
+              </p>
+            ) : null}
+          </div>
           {usageOptions.length > 1 ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>

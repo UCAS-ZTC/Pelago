@@ -199,12 +199,14 @@ export function installMainWindowCloseLifecycle(args: {
     abortQuit()
     mainWindow.webContents.send('window:unload-prevented')
   })
+  const isFromMainFrame = (event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent): boolean =>
+    event.sender.id === rendererWebContentsId &&
+    Boolean(event.senderFrame) &&
+    event.senderFrame === rendererWebContents.mainFrame
+
   // Renderer prompts never reach will-prevent-unload. IPC is ordered, so a cancel before the newest ack is stale.
   const onCloseCancelled = (event: Electron.IpcMainEvent): void => {
-    if (
-      event.sender.id !== rendererWebContentsId ||
-      lastAcknowledgedRequestId !== closeRequestSequence
-    ) {
+    if (!isFromMainFrame(event) || lastAcknowledgedRequestId !== closeRequestSequence) {
       return
     }
     setWindowCloseInFlight(rendererWebContents, null)
@@ -213,7 +215,10 @@ export function installMainWindowCloseLifecycle(args: {
     }
   }
 
-  const onConfirmClose = (): void => {
+  const onConfirmClose = (event: Electron.IpcMainEvent): void => {
+    if (!isFromMainFrame(event)) {
+      return
+    }
     setWindowCloseInFlight(rendererWebContents, null)
     clearQuitRendererAckTimer()
     windowCloseConfirmed = true
@@ -222,21 +227,24 @@ export function installMainWindowCloseLifecycle(args: {
     }
   }
   const trafficLightChannel = 'ui:sync-traffic-lights'
-  const onSyncTrafficLights = (_event: Electron.IpcMainEvent, zoomFactor: number): void => {
+  const onSyncTrafficLights = (event: Electron.IpcMainEvent, zoomFactor: number): void => {
+    if (!isFromMainFrame(event)) {
+      return
+    }
     syncTrafficLightPosition(mainWindow, zoomFactor)
   }
   ipcMain.on(trafficLightChannel, onSyncTrafficLights)
 
   // Custom Windows/Linux controls replace hidden native titlebar buttons.
   const minimizeChannel = 'window:minimize'
-  const onMinimize = (): void => {
-    if (!mainWindow.isDestroyed()) {
+  const onMinimize = (event: Electron.IpcMainEvent): void => {
+    if (isFromMainFrame(event) && !mainWindow.isDestroyed()) {
       mainWindow.minimize()
     }
   }
   const maximizeChannel = 'window:maximize'
-  const onMaximize = (): void => {
-    if (mainWindow.isDestroyed()) {
+  const onMaximize = (event: Electron.IpcMainEvent): void => {
+    if (!isFromMainFrame(event) || mainWindow.isDestroyed()) {
       return
     }
     if (mainWindow.isMaximized()) {
@@ -247,8 +255,8 @@ export function installMainWindowCloseLifecycle(args: {
   }
   // Windows close from IPC can misfire; send the renderer close request directly.
   const requestCloseChannel = 'window:request-close'
-  const onRequestClose = (): void => {
-    if (mainWindow.isDestroyed()) {
+  const onRequestClose = (event: Electron.IpcMainEvent): void => {
+    if (!isFromMainFrame(event) || mainWindow.isDestroyed()) {
       return
     }
     // Custom X bypasses native close; apply the tray guard here too.
@@ -262,13 +270,16 @@ export function installMainWindowCloseLifecycle(args: {
   }
   // Custom titlebar menu replaces Alt reveal of the hidden Windows/Linux menu.
   const popupMenuChannel = 'menu:popup'
-  const onPopupMenu = (): void => {
+  const onPopupMenu = (event: Electron.IpcMainEvent): void => {
+    if (!isFromMainFrame(event)) {
+      return
+    }
     Menu.getApplicationMenu()?.popup({ window: mainWindow })
   }
   // Controls mount after the first maximize event; expose current state for their initial icon.
   const isMaximizedChannel = 'window:isMaximized'
-  const onIsMaximized = (): boolean => {
-    return !mainWindow.isDestroyed() && mainWindow.isMaximized()
+  const onIsMaximized = (event: Electron.IpcMainInvokeEvent): boolean => {
+    return isFromMainFrame(event) && !mainWindow.isDestroyed() && mainWindow.isMaximized()
   }
   ipcMain.on(minimizeChannel, onMinimize)
   ipcMain.on(maximizeChannel, onMaximize)

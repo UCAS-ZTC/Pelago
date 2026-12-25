@@ -2,6 +2,7 @@ import type { CliInstallStatus } from '../../../shared/cli/cli-install-types'
 import { CliCommandInstallation } from '../installation/cli-command-installation'
 import { isWindowsUserPathPermissionError } from '../installation/cli-install-errors'
 import { samePathEntry, splitPathEntries } from './cli-install-path-format'
+import { formatWindowsUserPathFailureDetail } from './windows-user-path-registry'
 
 export class CliPathRegistration extends CliCommandInstallation {
   protected async probePathConfiguration(
@@ -18,7 +19,7 @@ export class CliPathRegistration extends CliCommandInstallation {
 
     const result = await this.userPathReader()
     if (result.state === 'unknown') {
-      return { configured: null, detail: result.detail }
+      return { configured: null, detail: formatWindowsUserPathFailureDetail(result) }
     }
     return {
       configured: splitPathEntries('win32', result.value).some((entry) =>
@@ -126,7 +127,7 @@ export class CliPathRegistration extends CliCommandInstallation {
       return { value: result.value, expandable: result.expandable }
     }
     // Why: PATH is read-modify-write; continuing after a failed read could clobber the user's PATH with a partial value.
-    throw new Error(`${result.detail} No PATH changes were made.`)
+    throw new Error(`${formatWindowsUserPathFailureDetail(result)} No PATH changes were made.`)
   }
 
   // Why: raw PowerShell errors reach the UI, so translate denied PATH writes (keeping the original as cause).

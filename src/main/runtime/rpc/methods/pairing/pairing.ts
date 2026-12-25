@@ -1,4 +1,5 @@
 import { defineMethod } from '../../core'
+import { isPairedBrowserCaller } from '../bots-caller-gates'
 import {
   DECLARE_ORCA_ACCOUNT_METHOD,
   DeclareOrcaAccountParamsSchema
@@ -153,7 +154,7 @@ export const PAIRING_METHODS = [
     permission: 'workspace',
     params: OrcadPeerDesktopsParamsSchema,
     handler: (params, ctx) => {
-      if (!ctx.peerDesktops) {
+      if (!ctx.peerDesktops || isPairedBrowserCaller(ctx)) {
         throw new Error('runtime_device_required')
       }
       return ctx.peerDesktops.list(params.clientInstanceId)
@@ -164,7 +165,7 @@ export const PAIRING_METHODS = [
     permission: 'workspace',
     params: OrcadDeclareClientParamsSchema,
     handler: (params, ctx) => {
-      if (!ctx.peerDesktops) {
+      if (!ctx.peerDesktops || isPairedBrowserCaller(ctx)) {
         throw new Error('runtime_device_required')
       }
       ctx.peerDesktops.declare(params.clientInstanceId)
@@ -177,7 +178,7 @@ export const PAIRING_METHODS = [
     permission: 'workspace',
     params: DelegatedMobileDeviceSyncParamsSchema,
     handler: (params, ctx) => {
-      if (!ctx.delegatedMobileDevices) {
+      if (!ctx.delegatedMobileDevices || isPairedBrowserCaller(ctx)) {
         throw new Error('runtime_device_required')
       }
       return ctx.delegatedMobileDevices.sync(params.phones, params.clientInstanceId)

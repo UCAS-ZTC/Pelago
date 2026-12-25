@@ -1,5 +1,6 @@
 import { useAppStore } from '@/store'
 import type { OpenFile } from '@/store/slices/editor/types/open-file'
+import { editorBufferOf } from '@/store/slices/editor/buffers/editor-buffer-record'
 import { joinPath } from '@/lib/path'
 import {
   getOpenFilesForExternalFileChange,
@@ -85,11 +86,13 @@ function readFileForEchoVerification(args: {
   worktreeId: string | null | undefined
   connectionId: string | undefined
   expectedExternalSshTargetId?: string
+  encoding?: string
 }): EchoVerificationRead {
   const key = [
     args.runtimeEnvironmentId ?? '',
     args.connectionId ?? '',
     args.expectedExternalSshTargetId ?? '',
+    args.encoding ?? '',
     args.filePath
   ].join('::')
   const read = (): EchoVerificationRead =>
@@ -99,7 +102,8 @@ function readFileForEchoVerification(args: {
       relativePath: args.relativePath,
       worktreeId: args.worktreeId ?? undefined,
       connectionId: args.connectionId,
-      expectedExternalSshTargetId: args.expectedExternalSshTargetId
+      expectedExternalSshTargetId: args.expectedExternalSshTargetId,
+      ...(args.encoding ? { encoding: args.encoding } : {})
     })
   const slot = echoVerificationReads.get(key)
   if (!slot) {
@@ -119,8 +123,8 @@ function markTabsChangedOnDisk(fileIds: string[], connectionId: string | undefin
   const state = useAppStore.getState()
   for (const fileId of fileIds) {
     const file = state.openFiles.find((candidate) => candidate.id === fileId)
-    // Async echo verification may outlive tab close; mark only still-open files.
-    if (file) {
+    // Async echo verification may outlive tab close; ignore read-only and diff tabs that never hold mutable disk baselines.
+    if (file && file.mode !== 'diff' && file.readOnly !== true) {
       markFileChangedOnDisk(state, file, { connectionId, origin: 'live' })
     }
   }
@@ -185,11 +189,12 @@ function resolveLiveMoveVerification(
   liveMoveVerifyGeneration.delete(fileId)
   const state = useAppStore.getState()
   const file = state.openFiles.find((candidateFile) => candidateFile.id === fileId)
+  const liveBaseline = file ? editorBufferOf(state, file).lastKnownDiskSignature : undefined
   if (
     !file ||
     !file.isDirty ||
     file.externalMutation === 'changed' ||
-    file.lastKnownDiskSignature !== baseline ||
+    liveBaseline !== baseline ||
     (operationId !== undefined && file.pendingSelfMoveEcho?.operationId !== operationId)
   ) {
     return
@@ -243,7 +248,7 @@ export function scheduleEditorSelfMoveEchoVerification(
     liveMoveVerifyGeneration.set(fileId, generation)
     const candidate: LiveMoveVerifyCandidate = {
       fileId,
-      baseline: file.lastKnownDiskSignature,
+      baseline: editorBufferOf(state, file).lastKnownDiskSignature,
       generation,
       operationId: file.pendingSelfMoveEcho?.operationId
     }
@@ -254,7 +259,8 @@ export function scheduleEditorSelfMoveEchoVerification(
       relativePath: file.relativePath,
       worktreeId: file.worktreeId,
       connectionId: target.connectionId,
-      expectedExternalSshTargetId: file.externalSshTargetId
+      expectedExternalSshTargetId: file.externalSshTargetId,
+      encoding: file.requestedEncoding ?? file.encoding
     })
       .then((result) => {
         const matchesDisk =
@@ -295,7 +301,8 @@ export function scheduleSelfWriteAwareEditorExternalReload(
     relativePath: file.relativePath,
     worktreeId: file.worktreeId,
     connectionId: target.connectionId,
-    expectedExternalSshTargetId: file.externalSshTargetId
+    expectedExternalSshTargetId: file.externalSshTargetId,
+    encoding: file.requestedEncoding ?? file.encoding
   })
     .then((result) => {
       if (

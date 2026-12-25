@@ -124,82 +124,26 @@ export function PelagoWelcomeEnvironmentStep({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/20 p-3">
+      <div
+        data-pelago-onboarding-direct-card=""
+        className="flex flex-col gap-2.5 rounded-lg border border-primary/30 bg-primary/[0.04] p-3.5"
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
-            <Terminal className="size-3.5 text-muted-foreground" aria-hidden />
-            <span>{t('ztc.onboarding.step1.cliTitle', 'Detected Agent CLIs')}</span>
-          </div>
-          <div aria-live="polite" className="flex items-center gap-1.5">
-            {detectingAgents ? (
-              <span className="inline-flex items-center gap-1 text-2xs text-muted-foreground">
-                <Loader2 className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />
-                <span>{t('ztc.onboarding.step1.cliScanning', 'Scanning…')}</span>
-              </span>
-            ) : detectionFailed ? (
-              <Button type="button" size="xs" variant="ghost" onClick={onRetryDetect}>
-                <RefreshCw className="size-3" />
-                <span>{t('ztc.commandCenter.retry', 'Retry')}</span>
-              </Button>
-            ) : (
-              <Badge variant="secondary">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs">
+            <KeyRound className="size-3.5 shrink-0 text-primary" aria-hidden />
+            <span className="font-semibold text-foreground">
+              {t('pelago.onboarding.directTitle', 'Built-in Pelago Direct (BYOK / Ollama)')}
+            </span>
+            {hasReadyFabric ? (
+              <Badge variant="success">
                 {t('ztc.onboarding.step1.cliCount', '{{count}} ready', {
                   count: readyEngineCount
                 })}
               </Badge>
-            )}
-          </div>
-        </div>
-        {detectedAgents.length > 0 ? (
-          <div className="flex flex-wrap gap-1.5">
-            {detectedAgents.slice(0, 8).map((agentId) => (
-              <span
-                key={agentId}
-                className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-0.5 text-2xs font-medium text-foreground"
-              >
-                <Check className="size-3 text-ztc-chart-2" aria-hidden />
-                <span>{getAgentLabel(agentId)}</span>
-              </span>
-            ))}
-            {detectedAgents.length > 8 ? (
-              <span className="inline-flex items-center rounded-md border border-border bg-background px-2 py-0.5 text-2xs text-muted-foreground">
-                +{detectedAgents.length - 8}
-              </span>
-            ) : null}
-          </div>
-        ) : !detectingAgents && detectionFailed ? (
-          <p className="text-2xs text-muted-foreground">
-            {t(
-              'ztc.onboarding.step1.cliScanFailed',
-              'Could not inspect agent CLIs on this host right now. Retry or check your connection in Settings → Agents.'
-            )}
-          </p>
-        ) : !detectingAgents && !hasReadyFabric ? (
-          <div className="space-y-2">
-            <p className="text-2xs text-muted-foreground">
-              {t(
-                'ztc.onboarding.step1.cliEmpty',
-                'No coding CLI detected on PATH yet. Connect an API key in Settings → Models & Keys, or enable Claude Code, Codex, OpenCode, or Grok anytime in Settings → Agents.'
-              )}
-            </p>
-          </div>
-        ) : null}
-
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2">
-          <div className="flex min-w-0 items-center gap-1.5 text-2xs">
-            <KeyRound className="size-3.5 shrink-0 text-primary" aria-hidden />
-            <span className="font-medium text-foreground">
-              {t('pelago.onboarding.directTitle', 'Built-in Pelago Direct (BYOK / Ollama)')}
-            </span>
-            {hasReadyFabric ? (
-              <Badge variant="success">{t('pelago.onboarding.directReady', 'Ready')}</Badge>
             ) : (
-              <span className="text-muted-foreground">
-                {t(
-                  'pelago.onboarding.directZeroCliNote',
-                  'Zero external CLI required — connect an API key or Ollama'
-                )}
-              </span>
+              <Badge variant="secondary">
+                {t('ztc.mode.recommended', 'Default')}
+              </Badge>
             )}
           </div>
           <Button
@@ -216,6 +160,96 @@ export function PelagoWelcomeEnvironmentStep({
             </span>
           </Button>
         </div>
+        <p className="text-2xs leading-relaxed text-muted-foreground">
+          {hasReadyFabric
+            ? t(
+                'pelago.onboarding.directReadySummary',
+                'Model Routing Center is ready. You can add backup API keys, custom endpoints, or local Ollama models anytime.'
+              )
+            : t(
+                'pelago.onboarding.directZeroCliNote',
+                'Zero external CLI required — connect an API key or Ollama here or anytime in Settings → Models & Keys.'
+              )}
+        </p>
+
+        <details
+          open={detectedAgents.length > 0 || detectingAgents || detectionFailed}
+          data-pelago-onboarding-external-clis=""
+          className="border-t border-border/60 pt-2"
+        >
+          <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 text-2xs text-muted-foreground select-none hover:text-foreground">
+            <span className="inline-flex items-center gap-1.5 font-medium">
+              <Terminal className="size-3 shrink-0" aria-hidden />
+              <span>{t('ztc.onboarding.step1.cliTitle', 'Detected Agent CLIs')}</span>
+            </span>
+            <span aria-live="polite" className="inline-flex items-center gap-1.5">
+              {detectingAgents ? (
+                <span className="inline-flex items-center gap-1 text-2xs text-muted-foreground">
+                  <Loader2 className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />
+                  <span>{t('ztc.onboarding.step1.cliScanning', 'Scanning…')}</span>
+                </span>
+              ) : detectionFailed ? (
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="ghost"
+                  onClick={(e) => {
+                    e.preventDefault()
+                    onRetryDetect()
+                  }}
+                >
+                  <RefreshCw className="size-3" />
+                  <span>{t('ztc.commandCenter.retry', 'Retry')}</span>
+                </Button>
+              ) : detectedAgents.length > 0 ? (
+                <Badge variant="secondary">
+                  {t('ztc.onboarding.step1.cliCount', '{{count}} ready', {
+                    count: readyEngineCount
+                  })}
+                </Badge>
+              ) : (
+                <span className="text-3xs text-muted-foreground">
+                  {t('pelago.onboarding.externalCliOptional', 'Optional · enable anytime in Settings')}
+                </span>
+              )}
+            </span>
+          </summary>
+
+          <div className="mt-2">
+            {detectedAgents.length > 0 ? (
+              <div className="flex flex-wrap gap-1.5">
+                {detectedAgents.slice(0, 8).map((agentId) => (
+                  <span
+                    key={agentId}
+                    className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-0.5 text-2xs font-medium text-foreground"
+                  >
+                    <Check className="size-3 text-ztc-chart-2" aria-hidden />
+                    <span>{getAgentLabel(agentId)}</span>
+                  </span>
+                ))}
+                {detectedAgents.length > 8 ? (
+                  <span className="inline-flex items-center rounded-md border border-border bg-background px-2 py-0.5 text-2xs text-muted-foreground">
+                    +{detectedAgents.length - 8}
+                  </span>
+                ) : null}
+              </div>
+            ) : !detectingAgents && detectionFailed ? (
+              <p className="text-2xs text-muted-foreground">
+                {t(
+                  'ztc.onboarding.step1.cliScanFailed',
+                  'Could not inspect agent CLIs on this host right now. Retry or check your connection in Settings → Agents.'
+                )}
+              </p>
+            ) : !detectingAgents ? (
+              <p className="text-2xs text-muted-foreground">
+                {t(
+                  'ztc.onboarding.step1.cliEmpty',
+                  'No external coding CLI detected on PATH. Pelago Direct works out of the box with your API key or Ollama; external CLIs can be opted in anytime under Settings → Agents.'
+                )}
+              </p>
+            ) : null}
+          </div>
+        </details>
       </div>
 
       <PelagoModelFabricAddDialog

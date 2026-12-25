@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
 import {
   getCustomView,
@@ -16,8 +17,10 @@ import type { LinearCustomViewModel } from '../../../shared/linear/project-types
 import type { LinearWorkspaceSelection } from '../../../shared/linear/workspace-types'
 
 export function registerLinearCustomViewHandlers(ipc: IpcHandleRegistrar = ipcMain): void {
-  ipc.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
     'linear:listCustomViews',
+    'main-only',
     async (
       _event,
       args?: {
@@ -37,8 +40,9 @@ export function registerLinearCustomViewHandlers(ipc: IpcHandleRegistrar = ipcMa
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'linear:getCustomView',
+    'main-only',
     async (
       _event,
       args: {
@@ -60,8 +64,9 @@ export function registerLinearCustomViewHandlers(ipc: IpcHandleRegistrar = ipcMa
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'linear:listCustomViewIssues',
+    'main-only',
     async (
       _event,
       args: { viewId: string; limit?: number; workspaceId?: string; force?: boolean }
@@ -79,8 +84,9 @@ export function registerLinearCustomViewHandlers(ipc: IpcHandleRegistrar = ipcMa
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'linear:listCustomViewProjects',
+    'main-only',
     async (
       _event,
       args: { viewId: string; limit?: number; workspaceId?: string; force?: boolean }

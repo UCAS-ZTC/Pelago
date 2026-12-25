@@ -1,5 +1,5 @@
 // RPC methods for Pelago customizable model classification registry & 3-layer policy.
-// Invariant: ALL catalog override & policy write RPCs strictly enforce `ownerOnly` (bots can NEVER reclassify models).
+// Invariant: ALL catalog override & policy write RPCs strictly enforce `assertHostDesktopOwner` + `host-admin`.
 import { ancestorDepartmentsOf } from '../../../../shared/ztc-bots/pelago-department-tree'
 import {
   clampTier,
@@ -33,7 +33,7 @@ import {
   resolveCallerBotFromRpc
 } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import { defineMethod, InvalidArgumentError } from '../core'
-import { ownerOnly } from './bots-caller-gates'
+import { assertHostDesktopOwner } from './bots-caller-gates'
 import {
   findPelagoBotBySelector,
   PELAGO_MODEL_BOT_ACTION_METHODS,
@@ -115,47 +115,60 @@ export const PELAGO_MODEL_ROUTING_METHODS = [
 
   defineMethod({
     name: 'pelago.models.setOverride',
-    permission: 'workspace',
+    permission: 'host-admin',
     params: PelagoModelSetOverrideParams,
     handler: async (params, context) => {
-      ownerOnly(
+      assertHostDesktopOwner(
         context,
-        'Only the owner can modify model classification overrides (bots cannot reclassify models).'
+        'Only the desktop owner can modify model classification overrides (bots cannot reclassify models).'
       )
       const overrides = await upsertModelCatalogOverride(params)
+      context.runtime.notifyBotsChanged?.({ kinds: ['settings'] })
       return { ok: true as const, overrides }
     }
   }),
 
   defineMethod({
     name: 'pelago.models.deleteOverride',
-    permission: 'workspace',
+    permission: 'host-admin',
     params: PelagoModelDeleteOverrideParams,
     handler: async (params, context) => {
-      ownerOnly(context, 'Only the owner can delete model classification overrides.')
+      assertHostDesktopOwner(
+        context,
+        'Only the desktop owner can delete model classification overrides.'
+      )
       const overrides = await deleteModelCatalogOverride(params.pattern)
+      context.runtime.notifyBotsChanged?.({ kinds: ['settings'] })
       return { ok: true as const, overrides }
     }
   }),
 
   defineMethod({
     name: 'pelago.models.resetOverrides',
-    permission: 'workspace',
+    permission: 'host-admin',
     params: PelagoModelResetOverridesParams,
     handler: async (_params, context) => {
-      ownerOnly(context, 'Only the owner can reset model classification overrides.')
+      assertHostDesktopOwner(
+        context,
+        'Only the desktop owner can reset model classification overrides.'
+      )
       await resetModelCatalogOverrides()
+      context.runtime.notifyBotsChanged?.({ kinds: ['settings'] })
       return { ok: true as const, overrides: [] }
     }
   }),
 
   defineMethod({
     name: 'pelago.models.importOverrides',
-    permission: 'workspace',
+    permission: 'host-admin',
     params: PelagoModelImportOverridesParams,
     handler: async (params, context) => {
-      ownerOnly(context, 'Only the owner can import model classification overrides.')
+      assertHostDesktopOwner(
+        context,
+        'Only the desktop owner can import model classification overrides.'
+      )
       const res = await importModelCatalogOverrides(params)
+      context.runtime.notifyBotsChanged?.({ kinds: ['settings'] })
       return { ok: true as const, ...res }
     }
   }),
@@ -213,12 +226,13 @@ export const PELAGO_MODEL_ROUTING_METHODS = [
 
   defineMethod({
     name: 'pelago.models.policySet',
-    permission: 'workspace',
+    permission: 'host-admin',
     params: PelagoModelPolicySetParams,
     handler: async (params, context) => {
-      ownerOnly(context, 'Only the owner can modify model routing policies.')
+      assertHostDesktopOwner(context, 'Only the desktop owner can modify model routing policies.')
       if (params.scope === 'company') {
         const policy = await writeCompanyModelPolicy(params.policy)
+        context.runtime.notifyBotsChanged?.({ kinds: ['settings'] })
         return { ok: true as const, scope: 'company' as const, policy }
       }
       if (params.scope === 'department') {
@@ -235,6 +249,7 @@ export const PELAGO_MODEL_ROUTING_METHODS = [
           name: dept.name,
           modelPolicy: params.policy
         })
+        context.runtime.notifyBotsChanged?.({ kinds: ['settings', 'org'] })
         return {
           ok: true as const,
           scope: 'department' as const,
@@ -247,6 +262,7 @@ export const PELAGO_MODEL_ROUTING_METHODS = [
       }
       const bot = findPelagoBotBySelector(context, params.botId)
       const updated = await context.runtime.bots.update(bot.id, { modelPolicy: params.policy })
+      context.runtime.notifyBotsChanged?.({ kinds: ['settings', 'bot'], botIds: [updated.id] })
       return {
         ok: true as const,
         scope: 'bot' as const,
@@ -258,10 +274,13 @@ export const PELAGO_MODEL_ROUTING_METHODS = [
 
   defineMethod({
     name: 'pelago.models.autoRecommend',
-    permission: 'workspace',
+    permission: 'host-admin',
     params: PelagoModelAutoRecommendParams,
     handler: async (params, context) => {
-      ownerOnly(context, 'Only the owner can auto-recommend company model chains.')
+      assertHostDesktopOwner(
+        context,
+        'Only the desktop owner can auto-recommend company model chains.'
+      )
       const catalog = await buildPelagoModelCatalog(context.runtime, { includeExcluded: false })
       const recommended = recommendModelPolicyFromCatalog(catalog.entries)
       let saved: Awaited<ReturnType<typeof writeCompanyModelPolicy>> = null
@@ -272,6 +291,7 @@ export const PELAGO_MODEL_ROUTING_METHODS = [
           tierChains: recommended.tierChains,
           specialtyChains: recommended.specialtyChains
         })
+        context.runtime.notifyBotsChanged?.({ kinds: ['settings'] })
       }
       return { ok: true as const, recommended, applied: params.apply === true, policy: saved }
     }

@@ -44,7 +44,19 @@ import type {
   DocPreviewFileChunk,
   DocPreviewFileTarget
 } from '../../../shared/document-preview/doc-preview-file-access'
+import type { PelagoTextEncodingId } from '../../../shared/rpc-contract/filesystem/files-target-params'
+import {
+  decodeLocalTextBufferWithMeta,
+  hasUtf16Bom,
+  hasUtf8Bom,
+  tryDecodeUtf16WithBomMeta
+} from '../../filesystem/local-file-io/local-text-buffer-decoding'
 import type { LocalFilesystemProvider } from '../../providers/filesystem/local-provider'
+
+export type RuntimeFileReadWithEncodingResult = RuntimeFileReadResult & {
+  encoding: PelagoTextEncodingId
+  hasBom: boolean
+}
 
 const CHAT_IMAGE_ACCESS: LocalFileAccess = { kind: 'chat-image' }
 
@@ -55,8 +67,9 @@ export class RuntimeFileReads {
 
   async readMobileFile(
     worktreeSelector: string,
-    relativePath: string
-  ): Promise<RuntimeFileReadResult> {
+    relativePath: string,
+    options?: { encoding?: PelagoTextEncodingId }
+  ): Promise<RuntimeFileReadWithEncodingResult> {
     const store = this.host.requireStore()
     const target = await this.host.resolveRuntimeFileTarget(worktreeSelector)
     const { worktree } = target
@@ -69,22 +82,26 @@ export class RuntimeFileReads {
     }
 
     const filePath = joinWorktreeRelativePath(worktree.path, relativePath)
-    const content = await readLocalMobileFile(filePath, store)
-    const truncated = truncateMobileFilePreview(content)
+    const decoded = await readLocalMobileFile(filePath, store, options?.encoding)
+    const truncated = truncateMobileFilePreview(decoded.content)
+    const isTruncated = truncated.truncated || decoded.size > MOBILE_FILE_READ_MAX_BYTES
 
     return {
       worktree: worktree.id,
       relativePath,
       content: truncated.content,
-      truncated: truncated.truncated,
-      byteLength: truncated.byteLength
+      truncated: isTruncated,
+      byteLength: Math.max(truncated.byteLength, decoded.size),
+      encoding: decoded.encoding,
+      hasBom: decoded.hasBom
     }
   }
 
   async readFileExplorerPreview(
     worktreeSelector: string,
     relativePath: string,
-    maxContentBytes?: number
+    maxContentBytes?: number,
+    encoding?: PelagoTextEncodingId
   ): Promise<RuntimeFilePreviewResult> {
     const target = await resolveFileExplorerPath(this.host, worktreeSelector, relativePath)
     requireLocalRuntimeFileRoute(target)
@@ -101,11 +118,26 @@ export class RuntimeFileReads {
       )
     }
 
+    if (encoding) {
+      const decoded = await decodeLocalTextBufferWithMeta(buffer, encoding)
+      return assertPreviewWithinTransportBudget(
+        { content: decoded.content, isBinary: false },
+        maxContentBytes
+      )
+    }
+    const utf16 = tryDecodeUtf16WithBomMeta(buffer)
+    if (utf16 !== null) {
+      return assertPreviewWithinTransportBudget(
+        { content: utf16.content, isBinary: false },
+        maxContentBytes
+      )
+    }
     if (isBinaryBuffer(buffer)) {
       return assertPreviewWithinTransportBudget({ content: '', isBinary: true }, maxContentBytes)
     }
+    const decoded = await decodeLocalTextBufferWithMeta(buffer)
     return assertPreviewWithinTransportBudget(
-      { content: buffer.toString('utf-8'), isBinary: false },
+      { content: decoded.content, isBinary: false },
       maxContentBytes
     )
   }
@@ -270,18 +302,43 @@ async function readPreviewBytes(
   }
 }
 
-async function readLocalMobileFile(filePath: string, store: RuntimeStore): Promise<string> {
+async function readLocalMobileFile(
+  filePath: string,
+  store: RuntimeStore,
+  encoding?: PelagoTextEncodingId
+): Promise<{
+  content: string
+  encoding: PelagoTextEncodingId
+  hasBom: boolean
+  size: number
+}> {
   // Bound preview reads so large files cannot block the WebSocket.
-  const { bytes } = await readLocalRuntimeFilePrefix(
+  const { bytes, size } = await readLocalRuntimeFilePrefix(
     filePath,
     store,
     MOBILE_FILE_READ_MAX_BYTES + 1
   )
+  if (encoding) {
+    const forced = await decodeLocalTextBufferWithMeta(bytes, encoding)
+    const hasBom =
+      (forced.encoding === 'utf-8-bom' && hasUtf8Bom(bytes)) ||
+      ((forced.encoding === 'utf-16le' || forced.encoding === 'utf-16be') && hasUtf16Bom(bytes))
+    return { content: forced.content, encoding: forced.encoding, hasBom, size }
+  }
+  // Check UTF-16 BOM before binary NUL probing because UTF-16 text legitimately contains NUL bytes.
+  const utf16 = tryDecodeUtf16WithBomMeta(bytes)
+  if (utf16 !== null) {
+    return { content: utf16.content, encoding: utf16.encoding, hasBom: true, size }
+  }
   // An extension the list does not know can still be binary; as text, a save would corrupt it.
   if (isBinaryBuffer(bytes)) {
     throw new Error('binary_file')
   }
-  return bytes.toString('utf8')
+  const decoded = await decodeLocalTextBufferWithMeta(bytes)
+  const hasBom =
+    (decoded.encoding === 'utf-8-bom' && hasUtf8Bom(bytes)) ||
+    ((decoded.encoding === 'utf-16le' || decoded.encoding === 'utf-16be') && hasUtf16Bom(bytes))
+  return { content: decoded.content, encoding: decoded.encoding, hasBom, size }
 }
 
 export async function readLocalRuntimeFilePrefix(

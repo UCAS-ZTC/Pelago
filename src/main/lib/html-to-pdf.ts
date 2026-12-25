@@ -1,7 +1,8 @@
-import { app, BrowserWindow } from 'electron'
+import { app, BrowserWindow, session } from 'electron'
 import { writeFile, unlink } from 'node:fs/promises'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
+import { fileURLToPath } from 'node:url'
 
 export class ExportTimeoutError extends Error {
   constructor(message = 'Export timed out') {
@@ -11,21 +12,43 @@ export class ExportTimeoutError extends Error {
 }
 
 const EXPORT_TIMEOUT_MS = 60_000
+export const PDF_EXPORT_CSP =
+  "default-src 'none'; script-src 'none'; object-src 'none'; frame-src 'none'; connect-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'"
 
-// Printing captures the current paint; wait for remote images and image-backed diagrams to load.
-const WAIT_FOR_IMAGES_SCRIPT = `
-new Promise((resolve) => {
-  const imgs = Array.from(document.images || [])
-  if (imgs.length === 0) { resolve(); return }
-  let remaining = imgs.length
-  const done = () => { remaining -= 1; if (remaining <= 0) resolve() }
-  imgs.forEach((img) => {
-    if (img.complete) { done(); return }
-    img.addEventListener('load', done, { once: true })
-    img.addEventListener('error', done, { once: true })
-  })
-})
-`
+function normalizeFilePath(filePath: string): string {
+  const resolved = path.resolve(filePath)
+  return process.platform === 'win32' ? resolved.toLowerCase() : resolved
+}
+
+export function isAllowedPdfExportRequestUrl(
+  rawUrl: string,
+  tempHtmlPath: string,
+  resourceType?: string
+): boolean {
+  if (!rawUrl) {
+    return false
+  }
+  if (/^data:/i.test(rawUrl)) {
+    return true
+  }
+  let parsed: URL
+  try {
+    parsed = new URL(rawUrl)
+  } catch {
+    return false
+  }
+  if (parsed.protocol !== 'file:') {
+    return false
+  }
+  if (resourceType !== undefined && resourceType !== 'mainFrame') {
+    return false
+  }
+  try {
+    return normalizeFilePath(fileURLToPath(parsed)) === normalizeFilePath(tempHtmlPath)
+  } catch {
+    return false
+  }
+}
 
 export async function htmlToPdf(html: string, signal?: AbortSignal): Promise<Buffer> {
   signal?.throwIfAborted()
@@ -47,16 +70,64 @@ export async function htmlToPdf(html: string, signal?: AbortSignal): Promise<Buf
     throw error
   }
 
+  // Ephemeral, non-persistent memory session completely isolated from defaultSession cookies/cache/network.
+  const partition = `pdf-export-${randomUUID()}`
+  const exportSession = session.fromPartition(partition, { cache: false })
+  exportSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false))
+  exportSession.setPermissionCheckHandler(() => false)
+  exportSession.setDevicePermissionHandler?.(() => false)
+  const onWillDownload = (event: Electron.Event, item: Electron.DownloadItem): void => {
+    event.preventDefault()
+    item.cancel()
+  }
+  exportSession.on('will-download', onWillDownload)
+  exportSession.webRequest.onBeforeRequest((details, callback) => {
+    const allowed = isAllowedPdfExportRequestUrl(details.url, tempPath, details.resourceType)
+    callback({ cancel: !allowed })
+  })
+  exportSession.webRequest.onHeadersReceived((details, callback) => {
+    callback({
+      responseHeaders: {
+        ...details.responseHeaders,
+        'Content-Security-Policy': [PDF_EXPORT_CSP]
+      }
+    })
+  })
+
   try {
     signal?.throwIfAborted()
     const win = new BrowserWindow({
       show: false,
       webPreferences: {
+        partition,
         sandbox: true,
         contextIsolation: true,
         nodeIntegration: false,
-        // Image readiness probes and exported scripts/SVGs need JavaScript within the sandboxed, isolated renderer.
-        javascript: true
+        nodeIntegrationInSubFrames: false,
+        nodeIntegrationInWorker: false,
+        webviewTag: false,
+        navigateOnDragDrop: false,
+        disableDialogs: true,
+        webSecurity: true,
+        allowRunningInsecureContent: false,
+        plugins: false,
+        javascript: false
+      }
+    })
+
+    win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+    win.webContents.on('will-prevent-unload', (e) => e.preventDefault())
+    win.webContents.on('will-navigate', (e, url) => {
+      if (!isAllowedPdfExportRequestUrl(url, tempPath, 'mainFrame')) {
+        e.preventDefault()
+      }
+    })
+    win.webContents.on('will-redirect', (details) => {
+      details.preventDefault()
+    })
+    win.webContents.on('will-frame-navigate', (details) => {
+      if (!isAllowedPdfExportRequestUrl(details.url, tempPath, 'mainFrame')) {
+        details.preventDefault()
       }
     })
 
@@ -76,9 +147,9 @@ export async function htmlToPdf(html: string, signal?: AbortSignal): Promise<Buf
           abort()
         }
       })
-      // Bound loading too: a non-yielding document script never fires load completion or failure.
       const timeoutPromise = new Promise<never>((_resolve, reject) => {
         timer = setTimeout(() => reject(new ExportTimeoutError()), EXPORT_TIMEOUT_MS)
+        timer.unref?.()
       })
 
       const loadAndPrint = (async (): Promise<Buffer> => {
@@ -101,8 +172,6 @@ export async function htmlToPdf(html: string, signal?: AbortSignal): Promise<Buf
         })
 
         await Promise.all([win.loadFile(tempPath), loadPromise])
-        signal?.throwIfAborted()
-        await win.webContents.mainFrame.executeJavaScript(WAIT_FOR_IMAGES_SCRIPT, true)
         signal?.throwIfAborted()
         return win.webContents.printToPDF({
           printBackground: true,
@@ -128,6 +197,15 @@ export async function htmlToPdf(html: string, signal?: AbortSignal): Promise<Buf
       }
     }
   } finally {
+    exportSession.removeListener('will-download', onWillDownload)
+    exportSession.webRequest.onBeforeRequest(null)
+    exportSession.webRequest.onHeadersReceived(null)
+    await Promise.allSettled([
+      exportSession.clearStorageData(),
+      exportSession.clearCache(),
+      exportSession.clearAuthCache(),
+      exportSession.closeAllConnections()
+    ])
     await removeOwnTempDocument(tempPath)
   }
 }

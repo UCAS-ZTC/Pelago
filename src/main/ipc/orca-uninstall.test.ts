@@ -1,3 +1,4 @@
+import { pathToFileURL } from 'node:url'
 import { describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -51,6 +52,19 @@ vi.mock('../daemon/launch/local-terminal-daemon-stop', () => ({
 vi.mock('./cli', () => ({
   readLocalCliInstallStatus: vi.fn(),
   removeLocalCliRegistration: vi.fn()
+}))
+vi.mock('./ui', () => ({
+  isTrustedUIRenderer: (sender: { id: number }) => sender.id === 1
+}))
+vi.mock('../window/desktop-bundle-paths', () => ({
+  desktopRendererHtmlPath: (page: string) =>
+    process.platform === 'win32' ? `C:\\app\\out\\renderer\\${page}` : `/app/out/renderer/${page}`
+}))
+vi.mock('../window/workspace-space-window', () => ({
+  isWorkspaceSpaceWindowRenderer: () => false
+}))
+vi.mock('../window/dashboard-popout-window', () => ({
+  isDashboardPopoutRenderer: () => false
 }))
 
 import { registerOrcaUninstallHandlers, resolveWindowsUninstaller } from './orca-uninstall'
@@ -126,9 +140,29 @@ describe('Windows uninstaller resolution', () => {
       event: unknown,
       action: string
     ) => Promise<unknown>
-    await expect(finish({}, 'open-windows-uninstaller')).rejects.toThrow(
+    const url = pathToFileURL(
+      process.platform === 'win32'
+        ? 'C:\\app\\out\\renderer\\index.html'
+        : '/app/out/renderer/index.html'
+    ).href
+    const mainFrame = { url }
+    const trustedEvent = {
+      sender: {
+        id: 1,
+        isDestroyed: () => false,
+        getType: () => 'window',
+        getURL: () => url,
+        mainFrame
+      },
+      senderFrame: mainFrame
+    }
+    vi.stubEnv('ELECTRON_RENDERER_URL', '')
+    await expect(finish(trustedEvent, 'open-windows-uninstaller')).rejects.toThrow(
       'The Pelago uninstaller was not found.'
     )
+    await expect(
+      finish({ ...trustedEvent, senderFrame: { url } }, 'open-windows-uninstaller')
+    ).rejects.toThrow(/Unauthorized IPC sender/)
     expect(mocks.appQuit).not.toHaveBeenCalled()
   })
 })

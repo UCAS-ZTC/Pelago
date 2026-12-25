@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 import { reverifyLocalBrowserWebRtcPolicies } from '../../../browser/network/egress/local-browser-webrtc-policy'
 import { retryRemoteRuntimeSharedControlConnectionsNow } from '../connections/runtime-environment-request-connections'
 import { retrySshConnectionsAfterNetworkReturn } from '../../ssh/ssh-host-sleep-reconnect'
@@ -10,7 +11,7 @@ export function registerRuntimeEnvironmentRecoveryHandler(ipc: IpcHandleRegistra
   if (ipc === ipcMain) {
     ipcMain.removeHandler(RETRY_CONNECTIONS_NOW_CHANNEL)
   }
-  ipc.handle(RETRY_CONNECTIONS_NOW_CHANNEL, () => {
+  createTrustedIpcRegistrar(ipc).handle(RETRY_CONNECTIONS_NOW_CHANNEL, 'main-only', () => {
     retryRemoteRuntimeSharedControlConnectionsNow()
     // Window online is main's only network-return signal, including for SSH and OS proxy shifts.
     retrySshConnectionsAfterNetworkReturn()

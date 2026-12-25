@@ -1,4 +1,5 @@
 import { ipcMain, BrowserWindow } from 'electron'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
 import { scrcpyVideoRegistry } from '../../emulator/scrcpy-video-registry'
 import {
@@ -47,7 +48,10 @@ export function registerEmulatorScrcpyKeyboardHandler(ipc: IpcHandleRegistrar = 
   if (ipc === ipcMain) {
     ipcMain.removeHandler('emulator:scrcpyKeyboard')
   }
-  ipc.handle('emulator:scrcpyKeyboard', async (event, value: unknown): Promise<boolean> => {
+  createTrustedIpcRegistrar(ipc).handle(
+    'emulator:scrcpyKeyboard',
+    'main-only',
+    async (event, value: unknown): Promise<boolean> => {
     const input = parseScrcpyKeyboardInput(value)
     if (!BrowserWindow.fromWebContents(event.sender) || !input) {
       return false

@@ -32,7 +32,15 @@ export async function executeGateStepNode(
   const gateResult = await deps.evaluateGate(ctx, node, evalRoot)
   const finishedAt = now()
   const isHumanApproval = node.gate.kind === 'human_approval'
-  const isSimulatedSkip = gateResult.skipped === true || gateResult.simulated === true
+  // Double fail-closed guard: only eval_replay runs with dryRunSinks may simulate human approval gates.
+  const isSimulatedHumanApproval =
+    isHumanApproval &&
+    gateResult.simulated === true &&
+    ctx.run.dryRunSinks === true &&
+    ctx.run.triggerKind === 'eval_replay'
+  const needsHumanPause = isHumanApproval && !isSimulatedHumanApproval
+  const isSimulatedSkip =
+    gateResult.skipped === true || (gateResult.simulated === true && !isHumanApproval)
   const vaultSecrets = await collectActiveModelFabricVaultSecrets().catch(() => [])
   const scrub = (raw: string): string => scrubDirectToolText(raw, vaultSecrets)
   let renderedGatePrompt: string | null = null
@@ -55,7 +63,7 @@ export async function executeGateStepNode(
     nodeKind: 'gate_step',
     iteration,
     attempt: 1,
-    status: isHumanApproval
+    status: needsHumanPause
       ? 'input-required'
       : gateResult.passed || isSimulatedSkip
         ? 'completed'
@@ -70,16 +78,17 @@ export async function executeGateStepNode(
     output: gateResult.capturedJson ?? {
       passed: gateResult.passed,
       ...(isSimulatedSkip ? { simulated: true, skipped: true } : {}),
+      ...(isSimulatedHumanApproval ? { simulated: true, decision: gateResult.decision ?? 'approved' } : {}),
       reason: gateResult.reason
     },
     artifactIds: [],
     verification: ctx.lastVerification,
     gateResult,
     feedback: gateResult.passed || isSimulatedSkip ? null : safeReason,
-    errorMessage: gateResult.passed || isSimulatedSkip || isHumanApproval ? null : safeReason,
+    errorMessage: gateResult.passed || isSimulatedSkip || needsHumanPause ? null : safeReason,
     costUsd: 0,
     startedAt,
-    finishedAt: isHumanApproval ? null : finishedAt,
+    finishedAt: needsHumanPause ? null : finishedAt,
     updatedAt: finishedAt
   }
   await deps.saveStep(stepRecord)
@@ -92,23 +101,28 @@ export async function executeGateStepNode(
     iteration,
     kind: 'gate_evaluated',
     summary: `${node.title}: ${
-      isSimulatedSkip
-        ? 'SKIPPED (simulated)'
-        : gateResult.passed
-          ? 'PASSED'
-          : isHumanApproval
-            ? 'WAITING APPROVAL'
-            : 'MISSED'
+      isSimulatedHumanApproval
+        ? gateResult.passed
+          ? 'PASSED (simulated approval)'
+          : 'REJECTED (simulated)'
+        : isSimulatedSkip
+          ? 'SKIPPED (simulated)'
+          : gateResult.passed
+            ? 'PASSED'
+            : needsHumanPause
+              ? 'WAITING APPROVAL'
+              : 'MISSED'
     } — ${gateResult.reason}`,
     data: {
       gateKind: node.gate.kind,
       passed: gateResult.passed,
       ...(isSimulatedSkip ? { simulated: true, skipped: true } : {}),
+      ...(isSimulatedHumanApproval ? { simulated: true, simulatedApproval: true } : {}),
       ungroundedTexts: gateResult.ungroundedTexts
     }
   })
 
-  if (isHumanApproval && node.gate.kind === 'human_approval') {
+  if (needsHumanPause && node.gate.kind === 'human_approval') {
     const renderedTitle = scrub(
       renderSafeJsonTemplate(node.gate.title, evalRoot, finishedAt).trim() || node.gate.title
     )
@@ -156,7 +170,7 @@ export async function executeGateStepNode(
     ungroundedTexts: gateResult.ungroundedTexts ?? []
   })
 
-  if (node.onFail === 'pause') {
+  if (node.onFail === 'pause' && !isSimulatedHumanApproval) {
     ctx.run.cursor.pendingGateStepExecId = stepExecId
     ctx.run.cursor.pendingGateNodeId = node.id
     await deps.persistRunProgress(ctx.run)

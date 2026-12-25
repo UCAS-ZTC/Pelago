@@ -24,6 +24,11 @@ import {
 import { PelagoPipelinesStore } from '../pelago-pipelines/pelago-pipelines-store'
 import { callImBridgeDbOp, isImBridgeDbOp } from '../../im-bridge/im-bridge-sqlite-ops'
 import { ImBridgeSqliteStore } from '../../im-bridge/im-bridge-sqlite-store'
+import {
+  callPelagoModelLedgerOp,
+  isPelagoModelLedgerOp
+} from './pelago-model-ledger-ops'
+import { PelagoModelLedgerStore } from '../pelago-model-routing/pelago-model-ledger-store'
 import type {
   BotsDbStoreName,
   BotsDbWorkerRequest,
@@ -133,6 +138,18 @@ function openImBridge(path: string): OpenStore {
   }
 }
 
+function openModelLedger(path: string): OpenStore {
+  const store = PelagoModelLedgerStore.open(path)
+  return {
+    call: (op, args) =>
+      isPelagoModelLedgerOp(op)
+        ? { found: true, value: callPelagoModelLedgerOp(store, op, args) }
+        : { found: false },
+    shrinkMemory: () => store.shrinkMemory(),
+    dispose: () => store.dispose()
+  }
+}
+
 /** Each store this worker hosts, by the name requests carry. */
 const STORES: Record<BotsDbStoreName, (path: string) => OpenStore> = {
   items: openItems,
@@ -142,7 +159,8 @@ const STORES: Record<BotsDbStoreName, (path: string) => OpenStore> = {
   org: openOrg,
   artifacts: openArtifacts,
   pipelines: openPipelines,
-  imBridge: openImBridge
+  imBridge: openImBridge,
+  modelLedger: openModelLedger
 }
 
 const opened = new Map<string, OpenStore>()

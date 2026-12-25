@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import {
   capturedDigitRowChordsFromSymbolicHotkeysJson,
   type MacCapturedDigitRowChord
@@ -18,8 +19,9 @@ type ReadCommandStdout = (
 
 // Mission Control intercepts these chords before renderer delivery.
 export function registerMacSymbolicHotkeysProbeHandler(readCommandStdout: ReadCommandStdout): void {
-  ipcMain.handle(
+  createTrustedIpcRegistrar(ipcMain).handle(
     'app:getMacCapturedDigitRowChords',
+    'main-only',
     async (): Promise<MacCapturedDigitRowChord[]> => {
       if (process.platform !== 'darwin') {
         return []

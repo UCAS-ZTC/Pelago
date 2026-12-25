@@ -1,6 +1,7 @@
 import type { HandlerContext } from '../../dispatch/dispatch'
 import { RuntimeClient } from '../../runtime/client'
 import { RuntimeClientError } from '../../runtime/connection/types'
+import { readPelagoEnvironmentEnvWithSource } from '../../runtime/pelago-cli-env'
 import { readInjectedAgentSessionId } from '../../../shared/agent-session/lifecycle/launch/agent-session-caller-env'
 import type { OrchestrationCallerShowResult } from '../../../shared/orchestration/orchestration-caller-status'
 import { renderOrchestrationArgv } from '../agent-view'
@@ -13,15 +14,18 @@ import {
 type AgentServerRoutedCommand = 'send' | 'worker-start' | 'check'
 
 /** The server a remote client was pointed at, as the caller spelled it. */
-function serverSelector(
-  flags: HandlerContext['flags']
+export function resolveAgentServerRouteSelector(
+  flags: HandlerContext['flags'],
+  env: NodeJS.ProcessEnv = process.env
 ): { name: string; route: string } | undefined {
   const explicit = flags.get('environment')
   if (typeof explicit === 'string') {
     return { name: explicit, route: `--environment ${explicit}` }
   }
-  const inherited = process.env.ORCA_ENVIRONMENT?.trim()
-  return inherited ? { name: inherited, route: `ORCA_ENVIRONMENT=${inherited}` } : undefined
+  const inherited = readPelagoEnvironmentEnvWithSource(env)
+  return inherited
+    ? { name: inherited.value, route: `${inherited.name}=${inherited.value}` }
+    : undefined
 }
 
 /** Only an agent its own Orca verifies counts; a person's shell keeps --environment = run it there. */
@@ -66,7 +70,7 @@ export async function refuseAgentServerRoute(
   if (!ctx.client.isRemote || ctx.flags.has('on')) {
     return
   }
-  const server = serverSelector(ctx.flags)
+  const server = resolveAgentServerRouteSelector(ctx.flags)
   if (!server || !(await isOrcaVerifiedAgent())) {
     return
   }

@@ -271,4 +271,130 @@ describe('Pelago Company Snapshot v2 fixes (merge defaults, remote preview, ID r
     expect(toasts.warning).toContain('2 topic(s)')
     expect(toasts.warning).toContain('4 shared skill file(s)')
   })
+
+  it('R2-13: detects origin, protocol, authHeaderMode, and allowPrivateNetwork conflicts on keyed providers in replace diff', () => {
+    const snap: PelagoCompanySnapshot = {
+      schemaVersion: PELAGO_SNAPSHOT_SCHEMA_VERSION,
+      exportedAt: 1,
+      modelFabricProviders: [
+        {
+          id: 'p-origin',
+          label: 'Origin Changed',
+          presetId: 'openai',
+          protocol: 'openai-chat',
+          baseUrl: 'https://relay.example.com/v1',
+          authHeaderMode: 'bearer',
+          enabled: true,
+          requiresApiKey: true,
+          models: [],
+          failover: { cooldownMs: 60_000, maxAttempts: 2 }
+        },
+        {
+          id: 'p-proto',
+          label: 'Protocol Changed',
+          presetId: 'custom',
+          protocol: 'anthropic-messages',
+          baseUrl: 'https://same.example.com/v1',
+          authHeaderMode: 'bearer',
+          enabled: true,
+          requiresApiKey: true,
+          models: [],
+          failover: { cooldownMs: 60_000, maxAttempts: 2 }
+        },
+        {
+          id: 'p-lan',
+          label: 'Private Net Enabled',
+          presetId: 'custom',
+          protocol: 'openai-chat',
+          baseUrl: 'http://192.168.1.20:8080/v1',
+          authHeaderMode: 'bearer',
+          allowPrivateNetwork: true,
+          enabled: true,
+          requiresApiKey: true,
+          models: [],
+          failover: { cooldownMs: 60_000, maxAttempts: 2 }
+        },
+        {
+          id: 'p-nokey',
+          label: 'No Saved Keys',
+          presetId: 'custom',
+          protocol: 'openai-chat',
+          baseUrl: 'https://other.example.com/v1',
+          authHeaderMode: 'bearer',
+          enabled: true,
+          requiresApiKey: true,
+          models: [],
+          failover: { cooldownMs: 60_000, maxAttempts: 2 }
+        }
+      ]
+    }
+
+    const baseLive = {
+      departmentIds: new Set<string>(),
+      departmentNamesLower: new Set<string>(),
+      ruleIds: new Set<string>(),
+      ruleNamesLower: new Set<string>(),
+      hasCustomSoul: false,
+      hasMemoryFacts: false,
+      hasCompanyPolicy: false,
+      liveProviderIds: new Set(['p-origin', 'p-proto', 'p-lan', 'p-nokey']),
+      liveProviderIdsWithKeys: new Set(['p-origin', 'p-proto', 'p-lan']),
+      liveProviders: [
+        {
+          id: 'p-origin',
+          label: 'Origin Changed',
+          baseUrl: 'https://api.openai.com/v1',
+          protocol: 'openai-chat' as const,
+          authHeaderMode: 'bearer' as const,
+          allowPrivateNetwork: false,
+          hasKeys: true
+        },
+        {
+          id: 'p-proto',
+          label: 'Protocol Changed',
+          baseUrl: 'https://same.example.com/v1',
+          protocol: 'openai-chat' as const,
+          authHeaderMode: 'bearer' as const,
+          allowPrivateNetwork: false,
+          hasKeys: true
+        },
+        {
+          id: 'p-lan',
+          label: 'Private Net Enabled',
+          baseUrl: 'http://192.168.1.20:8080/v1',
+          protocol: 'openai-chat' as const,
+          authHeaderMode: 'bearer' as const,
+          allowPrivateNetwork: false,
+          hasKeys: true
+        },
+        {
+          id: 'p-nokey',
+          label: 'No Saved Keys',
+          baseUrl: 'https://old.example.com/v1',
+          protocol: 'openai-chat' as const,
+          authHeaderMode: 'bearer' as const,
+          allowPrivateNetwork: false,
+          hasKeys: false
+        }
+      ]
+    }
+
+    // Without includePrivateNetwork, p-lan stays allowPrivateNetwork=false so only p-origin & p-proto conflict.
+    const diffNoLan = computePelagoSnapshotDiff(
+      snap,
+      { ...baseLive, includePrivateNetwork: false },
+      'replace'
+    )
+    expect(diffNoLan.modelFabricOriginResetProviderIds).toEqual(['p-origin', 'p-proto'])
+    expect(diffNoLan.modelFabricPrivateNetworkCount).toBe(1)
+
+    // With includePrivateNetwork=true, p-lan also conflicts and privateNetworkCount remains 1 so checkbox stays visible.
+    const diffWithLan = computePelagoSnapshotDiff(
+      snap,
+      { ...baseLive, includePrivateNetwork: true },
+      'replace'
+    )
+    expect(diffWithLan.modelFabricOriginResetProviderIds).toEqual(['p-origin', 'p-proto', 'p-lan'])
+    expect(diffWithLan.modelFabricPrivateNetworkCount).toBe(1)
+  })
 })

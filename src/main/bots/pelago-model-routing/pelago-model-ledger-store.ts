@@ -1,7 +1,5 @@
 // Dedicated WAL SQLite ledger for Tier 3 handoff checkpoints & persistent FinOps model usage events.
 // Stored at `~/.orca/bots/_shared/pelago-model-ledger.sqlite` so upstream journal schemas stay untouched.
-import { mkdirSync } from 'node:fs'
-import { dirname } from 'node:path'
 import { normalizePelagoRoutingReason } from '../../../shared/agent-session/lifecycle/provider-switch/pelago-provider-handle-pool'
 import { redactSecretLike } from '../../../shared/crash-reporting/crash-report-redaction'
 import { sliceAtCodeUnitLimit } from '../../../shared/text/surrogate-safe-text-slice'
@@ -10,8 +8,9 @@ import type {
   PelagoModelFinopsSummary,
   PelagoModelUsageEventInput
 } from '../../../shared/ztc-bots/pelago-model-finops-types'
-import { hardenSqliteDatabaseFiles } from '../../sqlite/harden-database-files'
-import SyncDatabase from '../../sqlite/sync-database'
+import type { CacheAffinityEntry } from '../../model-fabric/model-fabric-cache-affinity'
+import { hasTableColumn, openWalDatabase } from '../../sqlite/open-wal-database'
+import type SyncDatabase from '../../sqlite/sync-database'
 import {
   aggregateUsageEventRows,
   FRONTIER_REF_CACHE_READ_PER_1M,
@@ -34,14 +33,18 @@ import {
   type UsageSummaryQueryOptions
 } from './pelago-model-ledger-queries'
 import {
+  ALL_SPEND_TOTALS_SNAPSHOT_SQL,
   buildScopedSpendTotalsSql,
+  buildSpendTotalsSnapshot,
   buildSummarizeUsageSql,
+  MODEL_LEDGER_INDEX_SQLS,
   MODEL_LEDGER_MIGRATION_SQLS,
   MODEL_LEDGER_SCHEMA_SQL,
-  queryChunkedDepartmentSpend
+  queryChunkedDepartmentSpend,
+  type ModelLedgerSpendTotalsSnapshot
 } from './pelago-model-ledger-schema'
 
-export type { CachedHandoffCheckpoint }
+export type { CachedHandoffCheckpoint, ModelLedgerSpendTotalsSnapshot }
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const CHECKPOINT_RETENTION_MS = 30 * DAY_MS
@@ -59,96 +62,64 @@ export class PelagoModelLedgerStore {
   }
 
   static open(path: string): PelagoModelLedgerStore {
-    if (path !== ':memory:') {
-      mkdirSync(dirname(path), { recursive: true })
-    }
-    const db = new SyncDatabase(path)
-    try {
-      db.pragma('busy_timeout = 5000')
-      db.pragma('journal_mode = WAL')
-      db.exec(MODEL_LEDGER_SCHEMA_SQL)
-      const existingCols = new Set(
-        (db.prepare('PRAGMA table_info(pelago_model_usage_events)').all() as { name?: string }[])
-          .map((c) => c.name)
-          .filter((n): n is string => typeof n === 'string')
-      )
-      for (const migrationSql of MODEL_LEDGER_MIGRATION_SQLS) {
-        const colMatch = /\bADD\s+COLUMN\s+([a-z_]+)/i.exec(migrationSql)
-        if (colMatch && existingCols.has(colMatch[1]!)) {
-          continue
+    const db = openWalDatabase({
+      path,
+      schemaVersion: 2,
+      migrate: (conn) => {
+        conn.exec(MODEL_LEDGER_SCHEMA_SQL)
+        for (const migrationSql of MODEL_LEDGER_MIGRATION_SQLS) {
+          const colMatch = /\bADD\s+COLUMN\s+([a-z_]+)/i.exec(migrationSql)
+          if (colMatch && hasTableColumn(conn, 'pelago_model_usage_events', colMatch[1]!)) {
+            continue
+          }
+          conn.exec(migrationSql)
         }
-        db.exec(migrationSql)
+        for (const indexSql of MODEL_LEDGER_INDEX_SQLS) {
+          conn.exec(indexSql)
+        }
       }
-      if (path !== ':memory:') {
-        hardenSqliteDatabaseFiles(path)
-      }
-      return new PelagoModelLedgerStore(db)
-    } catch (err) {
-      try {
-        db.close()
-      } catch {
-        // Ignore secondary close error on failed init.
-      }
-      throw err
-    }
+    })
+    return new PelagoModelLedgerStore(db)
   }
 
-  close(): void {
-    if (!this.closed) {
-      this.closed = true
-      this.db.close()
-    }
-  }
+  close(): void { if (!this.closed) { this.closed = true; this.db.close() } }
+  dispose(): void { this.close() }
+  shrinkMemory(): void { if (!this.closed && !this.db.isTransaction) { try { this.db.pragma('shrink_memory') } catch {} } }
 
   pruneExpired(now = Date.now(), force = false): void {
-    if (this.closed || (!force && now - this.lastPrunedAt < PRUNE_INTERVAL_MS)) {
-      return
-    }
+    if (this.closed || (!force && now - this.lastPrunedAt < PRUNE_INTERVAL_MS)) { return }
     this.lastPrunedAt = now
-    this.db
-      .prepare('DELETE FROM pelago_handoff_checkpoints WHERE created_at < ?')
-      .run(now - CHECKPOINT_RETENTION_MS)
-    this.db
-      .prepare('DELETE FROM pelago_model_usage_events WHERE created_at < ?')
-      .run(now - USAGE_RETENTION_MS)
+    this.db.prepare('DELETE FROM pelago_handoff_checkpoints WHERE created_at < ?').run(now - CHECKPOINT_RETENTION_MS)
+    this.db.prepare('DELETE FROM pelago_model_usage_events WHERE created_at < ?').run(now - USAGE_RETENTION_MS)
     this.db.prepare('DELETE FROM pelago_cache_affinity WHERE expires_at <= ?').run(now)
   }
 
-  getCacheAffinityStore() {
-    return createSqliteCacheAffinityStore(() => (this.closed ? null : this.db))
-  }
+  getCacheAffinityStore() { return createSqliteCacheAffinityStore(() => (this.closed ? null : this.db)) }
+  loadCacheAffinityActive(now: number, limit: number): CacheAffinityEntry[] { return this.getCacheAffinityStore().loadActive(now, limit) }
+  upsertCacheAffinityBatch(entries: readonly CacheAffinityEntry[]): void { this.getCacheAffinityStore().upsertBatch(entries) }
+  deleteCacheAffinityScopeKeys(scopeKeys: readonly string[]): void { this.getCacheAffinityStore().deleteScopeKeys(scopeKeys) }
+  deleteCacheAffinityByProvider(providerId: string): void { this.getCacheAffinityStore().deleteByProvider(providerId) }
+  deleteCacheAffinityByKey(providerId: string, keyId: string): void { this.getCacheAffinityStore().deleteByKey(providerId, keyId) }
+  deleteCacheAffinityByScopePrefix(prefix: string): void { this.getCacheAffinityStore().deleteByScopePrefix(prefix) }
+  deleteCacheAffinityExpired(now: number): void { this.getCacheAffinityStore().deleteExpired(now) }
 
-  getHandoffCheckpoint(
-    sessionId: string,
-    epoch: string,
-    throughSequence: number
-  ): CachedHandoffCheckpoint | null {
+  getHandoffCheckpoint(sessionId: string, epoch: string, throughSequence: number): CachedHandoffCheckpoint | null {
     return this.closed ? null : readHandoffCheckpointRow(this.db, sessionId, epoch, throughSequence)
   }
 
   saveHandoffCheckpoint(input: {
-    sessionId: string
-    epoch: string
-    throughSequence: number
-    summary: PelagoHandoffCheckpointSummary
-    modelUsed: string
-    createdAt?: number
+    sessionId: string; epoch: string; throughSequence: number
+    summary: PelagoHandoffCheckpointSummary; modelUsed: string; createdAt?: number
   }): void {
-    if (this.closed) {
-      return
-    }
+    if (this.closed) { return }
     const now = input.createdAt ?? Date.now()
     writeHandoffCheckpointRow(this.db, { ...input, createdAt: now })
     this.pruneExpired(now)
   }
 
   hasUsageEvent(id: string): boolean {
-    if (this.closed || !id) {
-      return false
-    }
-    return Boolean(
-      this.db.prepare('SELECT 1 FROM pelago_model_usage_events WHERE id = ? LIMIT 1').get(id)
-    )
+    if (this.closed || !id) { return false }
+    return Boolean(this.db.prepare('SELECT 1 FROM pelago_model_usage_events WHERE id = ? LIMIT 1').get(id))
   }
 
   recordUsageEvent(event: PelagoModelUsageEventInput): boolean {
@@ -244,6 +215,26 @@ export class PelagoModelLedgerStore {
       now
     )
 
+  /** Single-pass 7-day/24-hour spend snapshot for company, all departments, and all bots. */
+  readAllSpendTotalsSnapshot(now = Date.now()): ModelLedgerSpendTotalsSnapshot {
+    if (this.closed) {
+      throw new Error('Model ledger store is closed.')
+    }
+    const daySince = now - DAY_MS
+    const rows = this.db
+      .prepare(ALL_SPEND_TOTALS_SNAPSHOT_SQL)
+      .all(daySince, daySince, now - 7 * DAY_MS) as {
+      bot_id: string
+      dept_id: string | null
+      usage_scope: string | null
+      routing_source: string | null
+      daily_usd: number
+      weekly_usd: number
+      daily_quota: number
+    }[]
+    return buildSpendTotalsSnapshot(rows)
+  }
+
   summarizeUsage(
     options: UsageSummaryQueryOptions = {}
   ): Omit<PelagoModelFinopsSummary, 'budgetAlerts'> {
@@ -305,4 +296,11 @@ export class PelagoModelLedgerStore {
   }
 }
 
-export { closeHostModelLedgerStore, getHostModelLedgerStore } from './pelago-model-ledger-singleton'
+export {
+  bindHostModelLedgerWorker,
+  closeHostModelLedgerStore,
+  getHostModelLedgerRemote,
+  getHostModelLedgerStore,
+  hasBoundHostModelLedgerWorker,
+  resolveModelLedgerRemote
+} from './pelago-model-ledger-singleton'

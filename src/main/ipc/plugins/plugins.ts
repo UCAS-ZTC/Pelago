@@ -18,6 +18,7 @@ import {
 import { isRedundantBuiltInNebulaPluginTheme } from '../../../shared/plugins/appearance/builtin-nebula-plugin-dedupe'
 import { registerPluginAppliedThemeSnapshotHandlers } from './plugin-applied-theme-snapshot-ipc'
 import { registerLazyIpcHandleGroup } from '../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 
 const PLUGIN_FRAME_ENTRY_IPC_CHANNELS = [
   'plugins:readPanelEntry',
@@ -68,15 +69,16 @@ export function registerPluginHandlers(
   pluginService: PluginService,
   marketplaceServices?: PluginMarketplaceHandlerServicesSource
 ): void {
+  const trustedIpc = createTrustedIpcRegistrar(ipcMain)
   // All handlers must await startup discovery to avoid returning a pre-discovery empty list.
-  ipcMain.handle('plugins:list', async () => listPluginsForClients(pluginService))
-  ipcMain.handle('plugins:takeRequiredPluginFailures', () => takeRequiredPluginFailures())
-  ipcMain.handle('plugins:getInstalledManifest', async (_event, args: unknown) => {
+  trustedIpc.handle('plugins:list', 'all-trusted-ui', async () => listPluginsForClients(pluginService))
+  trustedIpc.handle('plugins:takeRequiredPluginFailures', 'main-only', () => takeRequiredPluginFailures())
+  trustedIpc.handle('plugins:getInstalledManifest', 'main-only', async (_event, args: unknown) => {
     const { pluginKey } = logsArgsSchema.parse(args)
     return readInstalledPluginManifest(pluginService, pluginKey)
   })
   const handleContentPacks = (channel: string, read: (arg: unknown) => unknown): void => {
-    ipcMain.handle(channel, async (_event, arg: unknown) => {
+    trustedIpc.handle(channel, 'all-trusted-ui', async (_event, arg: unknown) => {
       await pluginService.whenReady()
       return read(arg)
     })
@@ -102,7 +104,7 @@ export function registerPluginHandlers(
   handleContentPacks('plugins:loadSyntax', (id) =>
     typeof id === 'string' ? contentPacks.syntaxes.load(id) : null
   )
-  ipcMain.handle('plugins:consent', async (_event, args: unknown) => {
+  trustedIpc.handle('plugins:consent', 'main-only', async (_event, args: unknown) => {
     await pluginService.whenReady()
     const parsed = parsePluginConsentArgs(args)
     const { applyPluginConsent } = await import('../../plugins/activation/plugin-enablement')
@@ -116,7 +118,7 @@ export function registerPluginHandlers(
     return listPluginsForClients(pluginService)
   })
 
-  ipcMain.handle('plugins:setEnabled', async (_event, args: unknown) => {
+  trustedIpc.handle('plugins:setEnabled', 'main-only', async (_event, args: unknown) => {
     await pluginService.whenReady()
     const parsed = setEnabledArgsSchema.parse(args)
     const { applyPluginEnablement } = await import('../../plugins/activation/plugin-enablement')
@@ -192,8 +194,9 @@ export function registerPluginHandlers(
   })
 
   // Renderer forwards frame host calls; main enforces capabilities and surfaces.
-  ipcMain.handle(
+  trustedIpc.handle(
     'plugins:panelAction',
+    'main-only',
     async (event, args: unknown): Promise<PluginHostCallOutcome> => {
       await pluginService.whenReady()
       return pluginService.panels.execute(rendererPanelOwner(event.sender.id), args, {
@@ -204,7 +207,7 @@ export function registerPluginHandlers(
   )
 
   // Components panels' persisted atoms; desktop only, like the guests that write them.
-  ipcMain.handle('plugins:panelState', async (event, args: unknown) => {
+  trustedIpc.handle('plugins:panelState', 'main-only', async (event, args: unknown) => {
     await pluginService.whenReady()
     const owner = rendererPanelOwner(event.sender.id)
     const { handlePluginPanelStateRequest } =
@@ -218,7 +221,7 @@ export function registerPluginHandlers(
     )
   })
 
-  ipcMain.handle('plugins:invokeCommand', async (_event, args: unknown) => {
+  trustedIpc.handle('plugins:invokeCommand', 'main-only', async (_event, args: unknown) => {
     // Why before whenReady: the caller's deadline started when it asked, not when plugins loaded.
     const askedAt = Date.now()
     await pluginService.whenReady()
@@ -227,12 +230,12 @@ export function registerPluginHandlers(
     return pluginService.invokeCommand(parsed.pluginKey, parsed.commandId, parsed.args, startBy)
   })
 
-  ipcMain.handle('plugins:getLogs', async (_event, args: unknown) => {
+  trustedIpc.handle('plugins:getLogs', 'main-only', async (_event, args: unknown) => {
     const parsed = logsArgsSchema.parse(args)
     return pluginService.getLogs(parsed.pluginKey)
   })
 
-  ipcMain.handle('plugins:refresh', async () => {
+  trustedIpc.handle('plugins:refresh', 'main-only', async () => {
     await pluginService.refresh()
     return listPluginsForClients(pluginService)
   })

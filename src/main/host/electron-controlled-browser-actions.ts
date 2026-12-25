@@ -160,6 +160,20 @@ export async function executeControlledBrowserActionOnPage(
       currentUrl: liveUrl
     }
   }
+  if (request.kind === 'type' && preview?.isPaymentField) {
+    return {
+      ok: false,
+      error: `Refusing browser_type on payment/card field [${ref}]. ${OWNER_LOGIN_ADVISORY}`,
+      currentUrl: liveUrl
+    }
+  }
+  if (request.kind === 'type' && preview?.isOtpField) {
+    return {
+      ok: false,
+      error: `Refusing browser_type on OTP/2FA verification code field [${ref}]. ${OWNER_LOGIN_ADVISORY}`,
+      currentUrl: liveUrl
+    }
+  }
 
   const script =
     request.kind === 'click'

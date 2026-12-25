@@ -243,6 +243,8 @@ export type ModelFabricUpsertProviderInput = {
   keyStrategy?: ModelFabricKeyStrategy | null
   cacheAffinity?: ModelFabricCacheAffinityMode | null
   allowPrivateNetwork?: boolean
+  /** Explicitly required to atomically purge saved vault keys when changing origin, protocol, authHeaderMode, or enabling allowPrivateNetwork. */
+  resetKeysOnOriginChange?: boolean
 }
 
 export type ModelFabricGatewayStatus = {

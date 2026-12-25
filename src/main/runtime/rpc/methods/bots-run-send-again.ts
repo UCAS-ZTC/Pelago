@@ -12,7 +12,7 @@ import { requireStructuredHost, runtimeBotChats } from '../../../bots/bot-chat-s
 import type { BotRunFields } from '../../../bots/bot-run-message-body'
 import { chatThatTookIt } from '../../../bots/bot-automation-sessions'
 import { automationRunMemoryLabel } from '../../../bots/bot-turn-source'
-import { ownerOnly } from './bots-caller-gates'
+import { assertBotManagementOwner } from './bots-caller-gates'
 import { defineMethod, InvalidArgumentError } from '../core'
 
 type NotStarted = Omit<AgentJournalAutomationRunNotStartedItem, 'kind'>
@@ -100,7 +100,7 @@ export const BOT_RUN_SEND_AGAIN_METHOD = defineMethod({
   handler: async ({ botId, sessionId, runId }, context) => {
     const { runtime } = context
     runtime.bots.assertEnabled()
-    ownerOnly(context, 'Only your owner sends a run again, in Orca.')
+    assertBotManagementOwner(context, 'Only your owner sends a run again, in Orca.')
     const bot = runtime.bots.list().find((entry) => entry.id === botId)
     if (!bot) {
       throw new InvalidArgumentError('bot_not_found')

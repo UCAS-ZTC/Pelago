@@ -80,6 +80,7 @@ export type FilesystemApi = {
       wakeWslDistro?: boolean
       /** A viewer that reads images and PDFs by URL; other readers keep their base64. */
       rangePreview?: boolean
+      encoding?: string
     }) => Promise<{
       content: string
       isBinary: boolean
@@ -88,6 +89,7 @@ export type FilesystemApi = {
       isImage?: boolean
       mimeType?: string
       fileIdentity?: string
+      encoding?: string
     }>
     /** A PDF preview's bytes, for the renderer that minted its orca-media URL only. */
     readPreviewRange: (args: { url: string; offset: number; length: number }) => Promise<Uint8Array>
@@ -137,6 +139,7 @@ export type FilesystemApi = {
       args: {
         filePath: string
         content: string
+        encoding?: string
         connectionId?: string
         access?: LocalFileAccess
         diskPrecondition?: FileWriteDiskPrecondition

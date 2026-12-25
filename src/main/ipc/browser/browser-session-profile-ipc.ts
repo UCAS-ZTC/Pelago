@@ -5,6 +5,7 @@ import { registerClientHostCookieImportHandlers } from './browser-client-host-co
 import { registerCookieClearHandlers } from './browser-cookie-clear-ipc'
 import { BrowserWindow, ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import { browserSessionRegistry } from '../../browser/sessions/profiles/browser-session-registry'
 import { getPairedRuntimeBrowserClientRouteIdentity } from '../../browser/client-hosts/lifecycle/paired-runtime-browser-client-host-state'
 import { isTrustedBrowserRenderer } from './browser-renderer-trust'
@@ -60,15 +61,18 @@ export function registerBrowserSessionProfileHandlers(ipc: IpcHandleRegistrar = 
     }
   }
 
-  ipc.handle('browser:session:listProfiles', (event): BrowserSessionProfile[] => {
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+
+  trustedIpc.handle('browser:session:listProfiles', 'main-only', (event): BrowserSessionProfile[] => {
     if (!isTrustedBrowserRenderer(event.sender)) {
       return []
     }
     return browserSessionRegistry.listProfiles()
   })
 
-  ipc.handle(
+  trustedIpc.handle(
     'browser:session:createProfile',
+    'main-only',
     async (
       event,
       args: { scope: BrowserSessionProfileScope; label: string }
@@ -80,22 +84,23 @@ export function registerBrowserSessionProfileHandlers(ipc: IpcHandleRegistrar = 
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'browser:session:ensureManagedProfile',
+    'main-only',
     (event, args: { owner: ManagedBrowserProfileOwner; label: string }) =>
       isTrustedBrowserRenderer(event.sender)
         ? ensureManagedBrowserProfile(args?.owner, args?.label)
         : null
   )
 
-  ipc.handle('browser:identity:get', (event) => {
+  trustedIpc.handle('browser:identity:get', 'main-only', (event) => {
     if (!isTrustedBrowserRenderer(event.sender)) {
       return null
     }
     return getBrowserIdentityModeStatus()
   })
 
-  ipc.handle('browser:identity:set', async (event, mode: unknown) => {
+  trustedIpc.handle('browser:identity:set', 'main-only', async (event, mode: unknown) => {
     if (!isTrustedBrowserRenderer(event.sender)) {
       return null
     }
@@ -106,8 +111,9 @@ export function registerBrowserSessionProfileHandlers(ipc: IpcHandleRegistrar = 
     return setBrowserIdentityMode(mode)
   })
 
-  ipc.handle(
+  trustedIpc.handle(
     'browser:session:deleteProfile',
+    'main-only',
     async (event, args: { profileId: string }): Promise<boolean> => {
       if (!isTrustedBrowserRenderer(event.sender)) {
         return false
@@ -116,8 +122,9 @@ export function registerBrowserSessionProfileHandlers(ipc: IpcHandleRegistrar = 
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'browser:session:importCookies',
+    'main-only',
     async (
       event,
       args: { profileId: string; sshTargetId?: unknown }
@@ -158,8 +165,9 @@ export function registerBrowserSessionProfileHandlers(ipc: IpcHandleRegistrar = 
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'browser:session:resolvePartition',
+    'main-only',
     (event, args: { profileId: string | null }): string | null => {
       if (!isTrustedBrowserRenderer(event.sender)) {
         return null
@@ -168,8 +176,9 @@ export function registerBrowserSessionProfileHandlers(ipc: IpcHandleRegistrar = 
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'browser:sitePermissions:list',
+    'main-only',
     (event, args: { profileId: string }): BrowserSitePermissionEntry[] => {
       if (
         !isTrustedBrowserRenderer(event.sender) ||
@@ -181,8 +190,9 @@ export function registerBrowserSessionProfileHandlers(ipc: IpcHandleRegistrar = 
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'browser:sitePermissions:set',
+    'main-only',
     (
       event,
       args: { profileId: string; origin: string; permission: unknown; decision: unknown }
@@ -214,7 +224,7 @@ export function registerBrowserSessionProfileHandlers(ipc: IpcHandleRegistrar = 
   registerClientHostCookieImportHandlers(ipc)
   registerCookieClearHandlers(ipc)
 
-  ipc.handle('browser:session:detectBrowsers', (event): DetectedBrowserPickerEntry[] => {
+  trustedIpc.handle('browser:session:detectBrowsers', 'main-only', (event): DetectedBrowserPickerEntry[] => {
     if (!isTrustedBrowserRenderer(event.sender)) {
       return []
     }
@@ -222,8 +232,9 @@ export function registerBrowserSessionProfileHandlers(ipc: IpcHandleRegistrar = 
   })
 
   // List browsers on the machine whose cookie store import will read.
-  ipc.handle(
+  trustedIpc.handle(
     'browser:session:detectBrowsersForClientHost',
+    'main-only',
     (event, args: { environmentId: string }): DetectedBrowserPickerEntry[] | null => {
       if (!isTrustedBrowserRenderer(event.sender)) {
         return []
@@ -235,8 +246,9 @@ export function registerBrowserSessionProfileHandlers(ipc: IpcHandleRegistrar = 
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'browser:session:importFromBrowser',
+    'main-only',
     async (
       event,
       args: {

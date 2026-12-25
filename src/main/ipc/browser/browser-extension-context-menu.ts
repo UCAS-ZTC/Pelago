@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import type { BrowserExtensionContextMenuPayload } from '../../../shared/browser/extensions/browser-extension-context-menu-types'
@@ -33,15 +34,17 @@ export function registerBrowserExtensionContextMenuHandlers(
     ipcMain.removeHandler(CLICK_CHANNEL)
     ipcMain.removeHandler(ACTION_MENU_CHANNEL)
   }
-  ipc.handle(CLICK_CHANNEL, (event, args: unknown): boolean => {
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(CLICK_CHANNEL, 'main-only', (event, args: unknown): boolean => {
     const parsed = clickArgs.safeParse(args)
     if (!isTrustedBrowserRenderer(event.sender) || !parsed.success) {
       return false
     }
     return runBrowserExtensionContextMenuClick(parsed.data)
   })
-  ipc.handle(
+  trustedIpc.handle(
     ACTION_MENU_CHANNEL,
+    'main-only',
     (event, args: unknown): BrowserExtensionContextMenuPayload | null => {
       const parsed = actionMenuArgs.safeParse(args)
       if (!isTrustedBrowserRenderer(event.sender) || !parsed.success) {

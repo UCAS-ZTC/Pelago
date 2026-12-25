@@ -32,8 +32,10 @@ export function useFloatingWorkspacePanel() {
   // Unhydrated null settings are not a user disable; wait for the atomic settings replacement.
   const settingsHydrated = useAppStore((s) => s.settings != null)
   const triggerLocation = useAppStore(
-    (s) => s.settings?.floatingTerminalTriggerLocation ?? 'floating-button'
+    (s) => s.settings?.floatingTerminalTriggerLocation ?? 'status-bar'
   )
+  const activeView = useAppStore((s) => s.activeView)
+  const activeModal = useAppStore((s) => s.activeModal)
   const statusBarVisible = usePelagoStatusBarRendered()
   const visibleTabCount = useAppStore(selectFloatingVisibleTabCount)
 
@@ -125,7 +127,10 @@ export function useFloatingWorkspacePanel() {
   }, [settingsHydrated, enabled, setOpenWithFocus])
 
   const shouldMountPanel = enabled && (open || visibleTabCount > 0)
-  const showToggleButton = enabled && (triggerLocation === 'floating-button' || !statusBarVisible)
+  // Auto-hide the floating corner button in Settings or while a modal overlay is open; hotkeys remain active.
+  const triggerSuppressed = activeView === 'settings' || activeModal !== 'none'
+  const showToggleButton =
+    enabled && !triggerSuppressed && (triggerLocation === 'floating-button' || !statusBarVisible)
   // Stable identity lets memoized root surfaces skip the App render each workspace switch causes.
   return useMemo(
     () => ({

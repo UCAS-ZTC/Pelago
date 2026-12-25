@@ -4,7 +4,11 @@ import { bundledRipgrepCommand } from '../ripgrep/bundled-ripgrep-path'
 import { spawnBundledRipgrep } from '../ripgrep/bundled-ripgrep-spawn'
 import { runBundledRipgrepTextSearch } from '../ripgrep/bundled-ripgrep-text-search'
 import { resolveBundledRipgrepWslRouting } from '../ripgrep/bundled-ripgrep-wsl-routing'
-import { resolveSandboxedDirPath, toDisplayRelPath } from './pelago-direct-path-sandbox'
+import {
+  isSensitiveWorkspaceSecretPath,
+  resolveSandboxedDirPath,
+  toDisplayRelPath
+} from './pelago-direct-path-sandbox'
 import { getSessionWorkspaceBridge } from './workspace-bridge/direct-workspace-bridge'
 import {
   EXTERNAL_SEARCH_EXCLUDE_PATTERN,
@@ -20,17 +24,7 @@ const LIST_FILES_TIMEOUT_MS = 15_000
 const LIST_FILES_MAX_BYTES = 2 * 1024 * 1024
 
 const SAFE_SEARCH_ENV_KEYS = new Set([
-  'PATH',
-  'SYSTEMROOT',
-  'WINDIR',
-  'COMSPEC',
-  'TEMP',
-  'TMP',
-  'HOME',
-  'USERPROFILE',
-  'LANG',
-  'LC_ALL',
-  'LC_CTYPE'
+  'PATH', 'SYSTEMROOT', 'WINDIR', 'COMSPEC', 'TEMP', 'TMP', 'HOME', 'USERPROFILE', 'LANG', 'LC_ALL', 'LC_CTYPE'
 ])
 
 export type DirectSearchToolOutput = {
@@ -41,11 +35,18 @@ export type DirectSearchToolOutput = {
 export type DirectSearchToolContext = {
   launchDirectory: string
   sessionId?: string
+  actsForOwner?: boolean
   forceLocal?: boolean
   readonlyAllowedDirs?: readonly string[]
   writableAllowedDirs?: readonly string[]
   signal?: AbortSignal
 }
+
+const LOCAL_SECRET_SEARCH_EXCLUDE_PATTERN =
+  '.env,.envrc,.npmrc,.netrc,.pypirc,.pgpass,.gitconfig,.git-credentials,.git/**,.orca/**,' +
+  '.ssh/**,.aws/**,.kube/**,.docker/**,.gnupg/**,id_rsa*,id_ed25519*,id_ecdsa*,id_dsa*,' +
+  'bot-tool-credentials*,pelago-*-keys*,pelago-credential-vault*,*.pem,*.key,*.p12,*.pfx,' +
+  '*.p8,*.ppk,*.kdbx,*.jks,*.keystore,*.sqlite,*.sqlite3,*.sqlite-wal,*.sqlite-shm,*.db,*.enc,*.enc.bak'
 
 function buildMinimalSearchEnv(): Record<string, string> {
   const out: Record<string, string> = {}
@@ -164,17 +165,30 @@ export async function execDirectListFiles(
     return { text: `list_files failed: ${errText}`, isError: true }
   }
   const prefix = displayPath === '.' ? '' : `${displayPath}/`
+  let skippedSensitive = 0
   const all = rawStdout
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter(Boolean)
     .map((line) => line.replace(/^\.[\\/]/, '').replaceAll('\\', '/'))
     .map((line) => `${prefix}${line}`)
-    .filter((line) => !isExternalReadonly || !hasSensitiveExternalRelativePath(line))
+    .filter((line) => {
+      if (
+        isSensitiveWorkspaceSecretPath(line) ||
+        (isExternalReadonly && hasSensitiveExternalRelativePath(line))
+      ) {
+        skippedSensitive += 1
+        return false
+      }
+      return true
+    })
     .filter((line) => !query || line.toLowerCase().includes(query))
     .toSorted()
   const shown = all.slice(0, limit)
   const notes: string[] = []
+  if (skippedSensitive > 0 && ctx.actsForOwner !== false) {
+    notes.push(`(skipped ${skippedSensitive} sensitive credential file(s))`)
+  }
   if (all.length > limit) {
     notes.push(`… (${all.length - limit} more files omitted)`)
   }
@@ -247,7 +261,9 @@ export async function execDirectGrep(
       caseSensitive: args.case_sensitive === true,
       useRegex: args.regex === true,
       ...(includePattern ? { includePattern } : {}),
-      ...(isExternalReadonly ? { excludePattern: EXTERNAL_SEARCH_EXCLUDE_PATTERN } : {}),
+      excludePattern: isExternalReadonly
+        ? EXTERNAL_SEARCH_EXCLUDE_PATTERN
+        : LOCAL_SECRET_SEARCH_EXCLUDE_PATTERN,
       maxResults
     },
     rootPath: dirPath,
@@ -259,10 +275,15 @@ export async function execDirectGrep(
   })
   const prefix = displayPath === '.' ? '' : `${displayPath}/`
   const lines: string[] = []
+  let skippedSensitive = 0
   for (const file of result.files) {
     const cleanRel = file.relativePath.replace(/^\.[\\/]/, '').replaceAll('\\', '/')
     const rel = `${prefix}${cleanRel}`
-    if (isExternalReadonly && hasSensitiveExternalRelativePath(rel)) {
+    if (
+      isSensitiveWorkspaceSecretPath(rel) ||
+      (isExternalReadonly && hasSensitiveExternalRelativePath(rel))
+    ) {
+      skippedSensitive += 1
       continue
     }
     for (const m of file.matches) {
@@ -273,9 +294,13 @@ export async function execDirectGrep(
       lines.push(`${rel}:${m.line}:${m.column}: ${content}`)
     }
   }
+  const secretNote =
+    skippedSensitive > 0 && ctx.actsForOwner !== false
+      ? `\n(skipped ${skippedSensitive} sensitive credential file(s))`
+      : ''
   if (lines.length === 0) {
-    return { text: `No matches found for "${rawPattern}".`, isError: false }
+    return { text: `No matches found for "${rawPattern}".${secretNote}`, isError: false }
   }
   const tail = result.truncated ? `\n… (results truncated at ${maxResults} matches)` : ''
-  return { text: `${lines.join('\n')}${tail}`, isError: false }
+  return { text: `${lines.join('\n')}${tail}${secretNote}`, isError: false }
 }

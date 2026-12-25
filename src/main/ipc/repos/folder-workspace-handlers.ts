@@ -1,4 +1,5 @@
 import { type BrowserWindow, ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import type { Store } from '../../persistence/loading-store/store'
 import type { FolderWorkspace } from '../../../shared/folder-workspaces/folder-workspace-types'
 import type { FolderWorkspacePathStatusRequest } from '../../../shared/folder-workspaces/folder-workspace-path-status'
@@ -27,29 +28,40 @@ export function registerFolderWorkspaceHandlers(
   runtime: Pick<OrcaRuntimeService, 'deleteFolderWorkspace' | 'createFolderWorkspace'> &
     Partial<Pick<OrcaRuntimeService, 'getExistingOrchestrationDb'>>
 ): void {
-  ipcMain.handle('folderWorkspaces:list', (): FolderWorkspace[] => visibleFolderWorkspaces(store))
+  const trustedIpc = createTrustedIpcRegistrar(ipcMain)
+  trustedIpc.handle('folderWorkspaces:list', 'main-only', (): FolderWorkspace[] =>
+    visibleFolderWorkspaces(store)
+  )
 
-  ipcMain.handle('folderWorkspaces:get', (_event, rawArgs: unknown): FolderWorkspace | null => {
-    const args = parseProjectGroupIpcArgs(
-      FolderWorkspaceGetArgs,
-      rawArgs,
-      'invalid_folder_workspace_get_args'
-    )
-    return visibleFolderWorkspace(store, args.folderWorkspaceId)
-  })
+  trustedIpc.handle(
+    'folderWorkspaces:get',
+    'main-only',
+    (_event, rawArgs: unknown): FolderWorkspace | null => {
+      const args = parseProjectGroupIpcArgs(
+        FolderWorkspaceGetArgs,
+        rawArgs,
+        'invalid_folder_workspace_get_args'
+      )
+      return visibleFolderWorkspace(store, args.folderWorkspaceId)
+    }
+  )
 
-  ipcMain.handle('folderWorkspaces:getPathStatus', async (_event, rawArgs: unknown) => {
-    const args = parseProjectGroupIpcArgs(
-      FolderWorkspacePathStatusArgs,
-      rawArgs,
-      'invalid_folder_workspace_path_status_args'
-    ) as FolderWorkspacePathStatusRequest
-    const { getFolderWorkspacePathStatus } =
-      await import('../../project-groups/folder-workspace-path-status')
-    return getFolderWorkspacePathStatus(store, args)
-  })
+  trustedIpc.handle(
+    'folderWorkspaces:getPathStatus',
+    'main-only',
+    async (_event, rawArgs: unknown) => {
+      const args = parseProjectGroupIpcArgs(
+        FolderWorkspacePathStatusArgs,
+        rawArgs,
+        'invalid_folder_workspace_path_status_args'
+      ) as FolderWorkspacePathStatusRequest
+      const { getFolderWorkspacePathStatus } =
+        await import('../../project-groups/folder-workspace-path-status')
+      return getFolderWorkspacePathStatus(store, args)
+    }
+  )
 
-  ipcMain.handle('folderWorkspaces:create', async (_event, rawArgs: unknown) => {
+  trustedIpc.handle('folderWorkspaces:create', 'main-only', async (_event, rawArgs: unknown) => {
     const args = parseProjectGroupIpcArgs(
       FolderWorkspaceCreateArgs,
       rawArgs,
@@ -62,8 +74,9 @@ export function registerFolderWorkspaceHandlers(
     })
   })
 
-  ipcMain.handle(
+  trustedIpc.handle(
     'folderWorkspaces:update',
+    'main-only',
     async (_event, rawArgs: unknown): Promise<FolderWorkspace | null> => {
       const args = parseProjectGroupIpcArgs(
         FolderWorkspaceUpdateArgs,
@@ -110,7 +123,10 @@ export function registerFolderWorkspaceHandlers(
     }
   )
 
-  ipcMain.handle('folderWorkspaces:delete', async (_event, rawArgs: unknown): Promise<boolean> => {
+  trustedIpc.handle(
+    'folderWorkspaces:delete',
+    'main-only',
+    async (_event, rawArgs: unknown): Promise<boolean> => {
     const args = parseProjectGroupIpcArgs(
       FolderWorkspaceDeleteArgs,
       rawArgs,

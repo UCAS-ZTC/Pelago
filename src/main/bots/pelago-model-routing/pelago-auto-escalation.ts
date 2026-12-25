@@ -77,14 +77,16 @@ export async function resolveAutoEscalationRoute(
   if (isRateLimitFailureText(req.errorText)) {
     return null
   }
-  const budgetHardLocked = evaluateLayeredBotBudgetStatus({
-    bot,
-    companyPolicy: company,
-    departments,
-    departmentsUnavailable,
-    allBots: runtime.bots.list(),
-    effectiveBudget: effective.budget
-  }).hardLocked
+  const budgetHardLocked = (
+    await evaluateLayeredBotBudgetStatus({
+      bot,
+      companyPolicy: company,
+      departments,
+      departmentsUnavailable,
+      allBots: runtime.bots.list(),
+      effectiveBudget: effective.budget
+    })
+  ).hardLocked
   if (budgetHardLocked) {
     return null
   }

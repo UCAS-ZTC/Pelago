@@ -170,7 +170,7 @@ export function buildDirectBudgetCheck(
     departmentsUnavailable?: boolean
     allBots?: readonly Bot[]
   }
-): (() => string | null) | undefined {
+): (() => Promise<string | null>) | undefined {
   const departments = options?.departments ?? []
   const departmentsUnavailable = options?.departmentsUnavailable === true
   const allBots = options?.allBots ?? (bot ? [bot] : [])
@@ -185,8 +185,8 @@ export function buildDirectBudgetCheck(
     return undefined
   }
   let warned = false
-  return () => {
-    const status = evaluateLayeredBotBudgetStatus({
+  return async () => {
+    const status = await evaluateLayeredBotBudgetStatus({
       bot,
       companyPolicy,
       departments,

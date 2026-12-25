@@ -4,6 +4,10 @@ import type { Bot } from '../../../../shared/bot-types'
 import { BotWorkForget, BotWorkList } from '../../../../shared/rpc-contract/bots-work-params'
 import { botOfSession } from '../../../bots/bot-session-tabs'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
+import {
+  assertBotCliSelfTarget,
+  assertNonBrowserNonPluginCaller
+} from './bots-caller-gates'
 
 /** A session id names a chat only on its own host, so a paired client's claim names none. */
 function callerOf(callerSessionId: string | undefined, context: RpcContext): string | undefined {
@@ -44,8 +48,16 @@ export const BOT_WORK_METHODS = [
     permission: 'workspace',
     params: BotWorkForget,
     handler: async (params, context) => {
+      assertNonBrowserNonPluginCaller(
+        context,
+        'Only the owner or the bot itself can reset work history.'
+      )
       context.runtime.bots.assertEnabled()
       const caller = callerOf(params.callerSessionId, context)
+      const callerBot = caller ? botOfSession(context.runtime.bots, caller) : null
+      if (callerBot) {
+        assertBotCliSelfTarget(callerBot.id, context, 'A bot can only forget its own work.')
+      }
       return { forgotten: caller ? await context.runtime.botWork.forget(caller) : false }
     }
   })

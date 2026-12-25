@@ -151,6 +151,8 @@ export function PelagoIdeModelRoutingPicker({
   activeModelSelection,
   defaultModelFabric,
   disabled,
+  lockCrossEngine = false,
+  lockCrossEngineTooltip,
   onSelectModel,
   onSelectAgent,
   onOpenModelFabricSettings
@@ -162,6 +164,8 @@ export function PelagoIdeModelRoutingPicker({
   activeModelSelection: PelagoIdeModelSelectionRef | null
   defaultModelFabric: PelagoIdeModelSelectionRef | null
   disabled?: boolean
+  lockCrossEngine?: boolean
+  lockCrossEngineTooltip?: string
   onSelectModel: (selection: PelagoIdeModelSelectionRef) => void
   onSelectAgent: (agent: TuiAgent) => void
   onOpenModelFabricSettings?: () => void
@@ -179,6 +183,7 @@ export function PelagoIdeModelRoutingPicker({
   }, [providers, routeGroups])
 
   const effectiveSelection = activeModelSelection ?? defaultModelFabric
+  const modelRoutingSwitchesEngine = lockCrossEngine && selectedAgent !== 'pelago-direct'
   const triggerLabel =
     selectedAgent === 'pelago-direct' && effectiveSelection
       ? effectiveSelection.modelId
@@ -233,12 +238,14 @@ export function PelagoIdeModelRoutingPicker({
                 <button
                   key={`group:${group.id}`}
                   type="button"
+                  disabled={modelRoutingSwitchesEngine}
+                  title={modelRoutingSwitchesEngine ? lockCrossEngineTooltip : undefined}
                   onClick={() => {
                     onSelectModel({ providerId: 'group', modelId: group.id })
                     setOpen(false)
                   }}
                   className={cn(
-                    'flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-xs hover:bg-accent',
+                    'flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-xs hover:bg-accent disabled:cursor-not-allowed disabled:opacity-45',
                     isSelected && 'bg-accent/70 font-medium'
                   )}
                 >
@@ -260,13 +267,15 @@ export function PelagoIdeModelRoutingPicker({
                     <button
                       key={`${provider.id}:${model.id}`}
                       type="button"
+                      disabled={modelRoutingSwitchesEngine}
+                      title={modelRoutingSwitchesEngine ? lockCrossEngineTooltip : undefined}
                       data-pelago-ide-model-option={`${provider.id}/${model.id}`}
                       onClick={() => {
                         onSelectModel({ providerId: provider.id, modelId: model.id })
                         setOpen(false)
                       }}
                       className={cn(
-                        'flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-xs hover:bg-accent',
+                        'flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-xs hover:bg-accent disabled:cursor-not-allowed disabled:opacity-45',
                         isSelected && 'bg-accent/70 font-medium'
                       )}
                     >
@@ -298,16 +307,20 @@ export function PelagoIdeModelRoutingPicker({
                 </div>
                 {availableAgents.map((agent) => {
                   const active = selectedAgent === agent
+                  const lockedByRun = lockCrossEngine && !active
                   return (
                     <button
                       key={agent}
                       type="button"
+                      data-pelago-ide-agent-option={agent}
+                      disabled={lockedByRun}
+                      title={lockedByRun ? lockCrossEngineTooltip : undefined}
                       onClick={() => {
                         onSelectAgent(agent)
                         setOpen(false)
                       }}
                       className={cn(
-                        'flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-xs hover:bg-accent',
+                        'flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-xs hover:bg-accent disabled:cursor-not-allowed disabled:opacity-45',
                         active && 'bg-accent/70 font-medium'
                       )}
                     >

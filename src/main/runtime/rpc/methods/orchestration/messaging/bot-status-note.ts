@@ -123,7 +123,9 @@ export async function statusNoteInstead(
       ? await resolveItem(store, mail.params.item).catch(() => null)
       : null
     const asker = { id: target.id, name: target.name, sessionId: askerSessionId }
-    await assertNoWaitingAsk(runtime.getOrchestrationDb(), store, asker, bot.id, sessionId, named)
+    await assertNoWaitingAsk(runtime.getOrchestrationDb(), store, asker, bot.id, sessionId, named, {
+      isPelagoDirect: bot.agent === 'pelago-direct'
+    })
   }
   const receipt = await recordBotStatusNote(runtime, { ...acting, bot, sessionId }, target, {
     ...mail.params,
@@ -192,6 +194,7 @@ async function statusItem(
     }
     return item
   }
+  const isPelagoDirect = acting.bot.agent === 'pelago-direct'
   if (acting.worker) {
     const linked = await store.list({
       botId: acting.bot.id,
@@ -200,7 +203,7 @@ async function statusItem(
       limit: CANDIDATES_SHOWN
     })
     if (linked.items.length > 0) {
-      return pickOne(linked)
+      return pickOne(linked, isPelagoDirect)
     }
   }
   const woken = itemUidOfRequest(acting.turn.actingOnRequestId)
@@ -208,7 +211,7 @@ async function statusItem(
   if (wokenItem?.ownerBotId === acting.bot.id && isOpenBotItemStatus(wokenItem.status)) {
     return wokenItem
   }
-  return pickOne(await chatOpen())
+  return pickOne(await chatOpen(), isPelagoDirect)
 }
 
 type OpenItems = Awaited<ReturnType<BotItemsRemote['list']>>
@@ -220,19 +223,22 @@ function listed({ items, counts }: OpenItems): string {
   return total > items.length ? `${names} (showing ${items.length} of ${total})` : names
 }
 
-function pickOne(open: OpenItems): BotItemRecord {
+function pickOne(open: OpenItems, isPelagoDirect = false): BotItemRecord {
   const { items } = open
   if (items.length === 1) {
     return items[0]!
   }
+  const replyGuidance = isPelagoDirect
+    ? 'call native tool `teammate_reply({ message_id: "<msg>", body: "..." })`'
+    : '`orca orchestration reply --id <msg>`'
   if (items.length === 0) {
     throw new OrchestrationError(
       'invalid_argument',
-      'No open item to record this status on, so nothing was sent. If the other bot needs to act, use --type question or --type handoff; if it is waiting on your answer, reply to its message with `orca orchestration reply --id <msg>`; to record status on your own item, pass --item <n> or run `orca bot item comment <n> --text "..."`; otherwise there is nothing to send, so tell your owner that, and don\'t make an item to hold it or offer to send it as a message.'
+      `No open item to record this status on, so nothing was sent. If the other bot needs to act, use --type question or --type handoff; if it is waiting on your answer, reply to its message with ${replyGuidance}; to record status on your own item, pass --item <n> or run \`orca bot item comment <n> --text "..."\`; otherwise there is nothing to send, so tell your owner that, and don't make an item to hold it or offer to send it as a message.`
     )
   }
   throw new OrchestrationError(
     'invalid_argument',
-    `A status is recorded on the item it is about, and this chat has several open items: ${listed(open)}. Nothing was sent. To answer a bot waiting on you, reply to its message (\`orca orchestration reply --id <msg>\`). Otherwise send it again once, with --item <n> for the one item it is about; if it is about none of them, there is nothing to record, so don't make an item to hold it or offer to send it as a message.`
+    `A status is recorded on the item it is about, and this chat has several open items: ${listed(open)}. Nothing was sent. To answer a bot waiting on you, reply to its message (${replyGuidance}). Otherwise send it again once, with --item <n> for the one item it is about; if it is about none of them, there is nothing to record, so don't make an item to hold it or offer to send it as a message.`
   )
 }

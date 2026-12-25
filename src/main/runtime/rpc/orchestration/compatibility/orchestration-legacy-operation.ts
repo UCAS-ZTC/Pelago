@@ -7,6 +7,7 @@ import type {
 } from '../../../orchestration/db/orchestration-records'
 import { MESSAGE_TYPES } from '../../../orchestration/db/orchestration-records'
 
+import { isPelagoDirectRecipient } from '../../../orchestration/mailbox/formatting/message-formatting'
 import { OrchestrationError } from '../../../orchestration/orchestration-error'
 
 const MESSAGE_TYPE_SET = new Set<string>(MESSAGE_TYPES)
@@ -166,13 +167,24 @@ export function parseLegacyOptions(raw: string | undefined): string[] {
 export function supportedLegacyHints(
   message: MessageRow,
   principal: LegacyCompatibilityPrincipalRow,
-  cliCommand: 'pelago' | 'orca' | 'orca-ide' | 'orca-dev'
+  cliCommand: 'pelago' | 'orca' | 'orca-ide' | 'orca-dev',
+  options?: { recipientAgent?: string }
 ): string[] {
   if (
     principal.role !== 'coordinator' ||
     (message.type !== 'question' && message.type !== 'decision_gate')
   ) {
     return []
+  }
+  if (
+    isPelagoDirectRecipient({
+      toHandle: principal.terminal_handle,
+      recipientAgent: options?.recipientAgent
+    })
+  ) {
+    return [
+      `call native tool teammate_reply({ message_id: "${message.id}", body: "..." }) \u2014 NEVER invoke run_shell with orchestration reply`
+    ]
   }
   return [
     `${cliCommand} orchestration reply --id ${message.id} --from ${principal.terminal_handle} --body "..."`

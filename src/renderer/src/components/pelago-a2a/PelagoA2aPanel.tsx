@@ -1,7 +1,8 @@
 // Main Cross-Team A2A panel hosted inside Automations -> Integrations -> Cross-Team A2A (zero topbar bloat).
-import { RefreshCw, ShieldCheck, WifiOff } from 'lucide-react'
+import { Info, RefreshCw, ShieldCheck, WifiOff } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
@@ -34,6 +35,28 @@ export function PelagoA2aPanel({
     refresh: refreshPipelines
   } = usePelagoPipelinesData({ hostId, target, enabled: !offline })
   const isRefreshing = loading || pipelinesLoading
+  const isLocalDesktopOnly = Boolean(error && /local_desktop_only/i.test(error))
+  const refreshDisabledReason = offline
+    ? t('pelago.a2a.offlineBanner', 'Host is offline. Reconnect to configure Cross-Team A2A.')
+    : isRefreshing
+      ? t('pelago.common.refreshing', 'Refreshing…')
+      : undefined
+  const refreshButton = (
+    <Button
+      type="button"
+      size="xs"
+      variant="ghost"
+      disabled={offline || isRefreshing}
+      title={refreshDisabledReason}
+      onClick={() => void Promise.all([refresh(), refreshPipelines()])}
+    >
+      <RefreshCw
+        className={cn('size-3', isRefreshing && 'animate-spin motion-reduce:animate-none')}
+        aria-hidden
+      />
+      {t('pelago.pipelines.refresh', 'Refresh')}
+    </Button>
+  )
 
   if (unsupported) {
     return (
@@ -58,19 +81,22 @@ export function PelagoA2aPanel({
               {t('ztc.hub.integrations.a2aTab', 'Cross-Team A2A')}
             </span>
           </div>
-          <Button
-            type="button"
-            size="xs"
-            variant="ghost"
-            disabled={offline || isRefreshing}
-            onClick={() => void Promise.all([refresh(), refreshPipelines()])}
-          >
-            <RefreshCw
-              className={cn('size-3', isRefreshing && 'animate-spin motion-reduce:animate-none')}
-              aria-hidden
-            />
-            {t('pelago.pipelines.refresh', 'Refresh')}
-          </Button>
+          {refreshDisabledReason ? (
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="inline-flex" title={refreshDisabledReason}>
+                    {refreshButton}
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent side="bottom" sideOffset={4}>
+                  {refreshDisabledReason}
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          ) : (
+            refreshButton
+          )}
         </div>
 
         <p className="max-w-[68ch] text-2xs leading-relaxed text-muted-foreground">
@@ -103,7 +129,21 @@ export function PelagoA2aPanel({
         </div>
       ) : null}
 
-      {error ? (
+      {isLocalDesktopOnly ? (
+        <div
+          role="status"
+          data-pelago-local-desktop-only-banner=""
+          className="flex items-start gap-2 rounded-lg border border-border bg-muted/35 px-3 py-2.5 text-xs text-muted-foreground"
+        >
+          <Info className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+          <span className="min-w-0 max-w-[68ch] leading-relaxed">
+            {t(
+              'pelago.remote.localDesktopOnlyNotice',
+              'This setting on a desktop host can only be managed directly on that desktop machine.'
+            )}
+          </span>
+        </div>
+      ) : error ? (
         <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
           {error}
         </div>
@@ -115,7 +155,7 @@ export function PelagoA2aPanel({
         </div>
       ) : snapshot ? (
         <>
-          <div className="grid grid-cols-1 gap-4 @[58rem]:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 @[68rem]:grid-cols-2">
             <PelagoA2aServerCard
               key={hostId}
               snapshot={snapshot}

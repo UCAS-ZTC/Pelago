@@ -1,6 +1,6 @@
 // google.*: this host's Google client, the accounts signed in on it, and which bots may use them.
 // Tokens stay on this host; clients see emails and per-service states only.
-import { GOOGLE_OWNER_ONLY, readGoogleRefusal } from '../../../bots/bot-google-access'
+import { GOOGLE_OWNER_ONLY } from '../../../bots/bot-google-access'
 import { botOfToken } from '../../../bots/bot-of-caller'
 import type { GoogleConnect } from '../../../google/google-connect'
 import { resolveGoogleConnect } from '../../../google/google-connect-slot'
@@ -27,8 +27,16 @@ import type { OrcaRuntimeService } from '../../orca-runtime'
 import type { Bot } from '../../../../shared/bot-types'
 import { BotFailureError } from '../../../../shared/bots/bot-failure-copy'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
-import { isAgentRpcCaller, rpcCallerOperationKey } from '../callers/rpc-caller-identity'
-import { googleCallerAccount } from '../google-caller-api'
+import { rpcCallerOperationKey } from '../callers/rpc-caller-identity'
+import {
+  assertBotManagementOwner,
+  assertHostDesktopOwner
+} from './bots-caller-gates'
+import {
+  assertGoogleCallerAuthorized,
+  googleCallerAccount,
+  resolveGoogleStatusAccess
+} from '../google-caller-api'
 import { readGoogleDefaultAccount } from '../../../google/google-credential-store'
 import {
   botGoogleAccess,
@@ -49,18 +57,17 @@ async function google(): Promise<GoogleConnect> {
   return installed
 }
 
-function flowOwner({ caller }: Pick<RpcContext, 'caller'>): string {
-  if (!caller) {
-    throw new Error('This client cannot sign Google in on this computer.')
-  }
-  return rpcCallerOperationKey(caller)
+function flowOwner(ctx: RpcContext): string {
+  assertBotManagementOwner(ctx, GOOGLE_OWNER_ONLY)
+  return rpcCallerOperationKey(ctx.caller!)
 }
 
-/** A bot's token, even an ended one, is refused; no token is the owner's terminal, Settings or phone. */
+/** A bot's token, even an ended one, is refused; no token requires an owner desktop/mobile caller (never browser/plugin/agent). */
 function refuseFromBot(botToken: string | undefined, context: RpcContext): void {
   if (botOfToken(context.runtime, botToken, context.pairedDeviceId).kind !== 'owner') {
     throw new InvalidArgumentError(GOOGLE_OWNER_ONLY)
   }
+  assertBotManagementOwner(context, GOOGLE_OWNER_ONLY)
 }
 
 async function statusView(
@@ -139,15 +146,11 @@ export const GOOGLE_METHODS = [
     name: 'google.status',
     permission: 'workspace',
     params: GoogleStatusParams,
-    handler: async (
-      { check, botToken },
-      { runtime, pairedDeviceId }
-    ): Promise<GoogleStatusView> => {
+    handler: async ({ check, botToken }, ctx): Promise<GoogleStatusView> => {
       const connect = await google()
       // A bot without every account sees (and a check reads tokens of) only its own accounts, none
       // while Google is off for it, and the default its own calls use; the owner sees them all.
-      const caller = botOfToken(runtime, botToken, pairedDeviceId)
-      const access = caller.kind === 'bot' ? botGoogleAccess(caller.bot) : null
+      const access = resolveGoogleStatusAccess(botToken, ctx)
       const only = access ? botGoogleAccountFilter(access) : undefined
       const [accounts, clientKey] = check
         ? await Promise.all([connect.checkAccounts(only), connect.checkClient()])
@@ -155,7 +158,7 @@ export const GOOGLE_METHODS = [
       const defaultAccount =
         access && only ? await botDefaultAccount(access) : await connect.defaultAccount()
       return {
-        ...(await statusView(runtime, connect)),
+        ...(await statusView(ctx.runtime, connect)),
         accounts: only ? accounts.filter((account) => only(account.email)) : accounts,
         defaultAccount,
         ...(clientKey ? { clientKey } : {})
@@ -168,6 +171,7 @@ export const GOOGLE_METHODS = [
     params: GoogleClientImportParams,
     handler: async ({ botToken, file }, ctx) => {
       refuseFromBot(botToken, ctx)
+      assertHostDesktopOwner(ctx, GOOGLE_OWNER_ONLY)
       return { client: await (await google()).importClient(file) }
     }
   }),
@@ -177,6 +181,7 @@ export const GOOGLE_METHODS = [
     params: GoogleClientExportParams,
     handler: async ({ botToken }, ctx) => {
       refuseFromBot(botToken, ctx)
+      assertHostDesktopOwner(ctx, GOOGLE_OWNER_ONLY)
       return { file: await (await google()).exportClient() }
     }
   }),
@@ -233,10 +238,7 @@ export const GOOGLE_METHODS = [
     params: GoogleDefaultSetParams,
     // A bot with Google on may switch the default when its owner asks; it only picks among connected accounts.
     handler: async ({ botToken, account }, ctx) => {
-      const refusal = readGoogleRefusal(ctx.runtime, botToken, ctx.pairedDeviceId)
-      if (refusal) {
-        throw new InvalidArgumentError(refusal)
-      }
+      await assertGoogleCallerAuthorized({ botToken }, ctx, { write: true })
       // A bot limited to some accounts may only pick among them.
       await googleCallerAccount({ botToken, account }, ctx)
       return { defaultAccount: await (await google()).setDefaultAccount(account) }
@@ -289,10 +291,6 @@ export const GOOGLE_METHODS = [
     params: GoogleBotConnectedParams,
     handler: async ({ botToken, botId, account, sessionId }, ctx) => {
       refuseFromBot(botToken, ctx)
-      // The card runs in the owner's Orca; an agent's CLI never answers for it.
-      if (isAgentRpcCaller(ctx.caller)) {
-        throw new InvalidArgumentError(GOOGLE_OWNER_ONLY)
-      }
       ctx.runtime.bots.assertEnabled()
       // Nothing reaches the bot before tellBotCardAnswer, so a failure here is a refusal: the card can
       // be pressed again.

@@ -10,6 +10,8 @@ export type RuntimeReadableFileContent = {
   isImage?: boolean
   mimeType?: string
   fileIdentity?: string
+  /** Detected or forced text encoding of the loaded file (e.g. 'utf-8', 'gb18030', 'utf-16le'). */
+  encoding?: string
   /** The grant that served a host file outside every workspace, renewed or minted by the read. */
   terminalArtifactGrantId?: string
   /** This copy can't be saved where it was read from, such as a file larger than its grant saves. */
@@ -35,6 +37,8 @@ export type RuntimeFileReadArgs = {
   pageOversizedBinary?: boolean
   /** A user act (open, expand, Retry); may start a stopped WSL distro. Local reads only. */
   wakeWslDistro?: boolean
+  /** Explicit text encoding override for "Reopen with Encoding". */
+  encoding?: string
 }
 
 export type RuntimeFileOperationArgs = {

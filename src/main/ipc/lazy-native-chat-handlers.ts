@@ -1,6 +1,7 @@
 import { ipcMain } from 'electron'
 import type * as NativeChatIpc from './native-chat'
 import { registerLazyIpcHandleGroup } from './lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from './renderer-requests/main-renderer-sender-trust'
 
 const NATIVE_CHAT_HANDLE_CHANNELS = [
   'nativeChat:readSession',
@@ -24,23 +25,32 @@ export function registerLazyNativeChatHandlers(): void {
     mod.registerNativeChatHandleChannels(ipc)
   })
 
-  ipcMain.on('nativeChat:subscribe', (event, args: NativeChatIpc.NativeChatSubscribeArgs) => {
-    void loadModule()
-      .then((mod) => {
-        mod.handleNativeChatSubscribeEvent(event, args)
-      })
-      .catch(() => undefined)
-  })
-
-  ipcMain.on('nativeChat:unsubscribe', (event, args: { subscriptionId: string }) => {
-    if (!loadedModule) {
-      return
+  const trustedIpc = createTrustedIpcRegistrar(ipcMain)
+  trustedIpc.on(
+    'nativeChat:subscribe',
+    'main-only',
+    (event, args: NativeChatIpc.NativeChatSubscribeArgs) => {
+      void loadModule()
+        .then((mod) => {
+          mod.handleNativeChatSubscribeEvent(event, args)
+        })
+        .catch(() => undefined)
     }
-    const senderId = event.sender.id
-    void loadedModule
-      .then((mod) => {
-        mod.teardownSubscription(senderId, args.subscriptionId)
-      })
-      .catch(() => undefined)
-  })
+  )
+
+  trustedIpc.on(
+    'nativeChat:unsubscribe',
+    'main-only',
+    (event, args: { subscriptionId: string }) => {
+      if (!loadedModule) {
+        return
+      }
+      const senderId = event.sender.id
+      void loadedModule
+        .then((mod) => {
+          mod.teardownSubscription(senderId, args.subscriptionId)
+        })
+        .catch(() => undefined)
+    }
+  )
 }

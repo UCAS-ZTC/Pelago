@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 import { BrowserWindow, ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../ipc/renderer-requests/main-renderer-sender-trust'
 import {
   BACKGROUND_WORKER_IS_PAUSED_CHANNEL,
   BACKGROUND_WORKER_PAUSED_CHANNEL,
@@ -97,10 +98,15 @@ export function installElectronHeavyWorkerHost(): void {
       onResume: () => broadcast(BACKGROUND_WORKER_RESUMED_CHANNEL)
     }
   )
+  const trustedIpc = createTrustedIpcRegistrar(ipcMain)
   ipcMain.removeHandler(BACKGROUND_WORKER_RETRY_CHANNEL)
-  ipcMain.handle(BACKGROUND_WORKER_RETRY_CHANNEL, () => host.retry())
+  trustedIpc.handle(BACKGROUND_WORKER_RETRY_CHANNEL, 'main-and-space', () => host.retry())
   ipcMain.removeHandler(BACKGROUND_WORKER_IS_PAUSED_CHANNEL)
-  ipcMain.handle(BACKGROUND_WORKER_IS_PAUSED_CHANNEL, () => host.pauseMessage !== null)
+  trustedIpc.handle(
+    BACKGROUND_WORKER_IS_PAUSED_CHANNEL,
+    'main-and-space',
+    () => host.pauseMessage !== null
+  )
   setHeavyWorkerHost({
     spawn: (filename, { name, workerData }) =>
       // Only tests and unbuilt sources name a URL entry; the host can load built files only.

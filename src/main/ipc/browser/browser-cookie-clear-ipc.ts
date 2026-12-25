@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import { browserSessionRegistry } from '../../browser/sessions/profiles/browser-session-registry'
 import { clearClientRouteProfileCookies } from '../../browser/cookies/client-route/browser-client-route-cookie-clear'
 import { clearSshRouteProfileCookies } from '../../browser/cookies/route-partition/browser-route-partition-cookie-clear'
@@ -26,8 +27,11 @@ export function registerCookieClearHandlers(ipc: IpcHandleRegistrar = ipcMain): 
     }
   }
 
-  ipc.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+
+  trustedIpc.handle(
     'browser:session:clearCookies',
+    'main-only',
     async (event, args: { profileId?: unknown }): Promise<boolean> => {
       const profileId = targetId(args?.profileId)
       if (!isTrustedBrowserRenderer(event.sender) || !profileId) {
@@ -38,8 +42,9 @@ export function registerCookieClearHandlers(ipc: IpcHandleRegistrar = ipcMain): 
   )
 
   // The jar a server profile's This-device pages use; null when this desktop doesn't host them.
-  ipc.handle(
+  trustedIpc.handle(
     'browser:session:clearCookiesForClientHost',
+    'main-only',
     async (
       event,
       args: { environmentId?: unknown; profileId?: unknown }
@@ -54,8 +59,9 @@ export function registerCookieClearHandlers(ipc: IpcHandleRegistrar = ipcMain): 
   )
 
   // An SSH host's jar lives on this computer, so it clears while the host is disconnected too.
-  ipc.handle(
+  trustedIpc.handle(
     'browser:session:clearCookiesForSshHost',
+    'main-only',
     async (event, args: { sshTargetId?: unknown; profileId?: unknown }): Promise<boolean> => {
       const sshTargetId = targetId(args?.sshTargetId)
       const profileId = targetId(args?.profileId)

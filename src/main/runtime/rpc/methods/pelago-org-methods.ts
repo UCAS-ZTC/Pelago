@@ -23,7 +23,7 @@ import { decideAndApplyPelagoProposal } from '../../../bots/pelago-org/pelago-pr
 import { authorizePelagoGovernance } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import { readZtcSharedDefaults } from '../../../bots/ztc-shared/ztc-shared-defaults-and-skills'
 import { isAgentRpcCaller } from '../callers/rpc-caller-identity'
-import { ownerOnly } from './bots-caller-gates'
+import { assertHumanOwner } from './bots-caller-gates'
 import { PELAGO_DEPARTMENT_METHODS } from './pelago-department-methods'
 import { PELAGO_ORG_AUDIT_METHODS } from './pelago-org-audit-methods'
 import { getContextBotCliAuth } from '../server/bot-cli-auth-tokens'
@@ -44,20 +44,6 @@ function stripLegacyInlineSnapshot(rawBefore: string | null): string | null {
     // Preserve unparseable snapshot as-is.
   }
   return rawBefore
-}
-
-function assertHumanOwnerCaller(
-  context: { caller?: Parameters<typeof isAgentRpcCaller>[0]; plugin?: unknown },
-  message: string
-): void {
-  if (
-    !context.caller ||
-    Boolean(context.plugin) ||
-    getContextBotCliAuth(context as never) !== null ||
-    isAgentRpcCaller(context.caller)
-  ) {
-    throw new InvalidArgumentError(message)
-  }
 }
 
 export const PELAGO_ORG_METHODS = [
@@ -246,11 +232,7 @@ export const PELAGO_ORG_METHODS = [
     permission: 'workspace',
     params: PelagoProposalDecideParams,
     handler: async (params, context) => {
-      ownerOnly(context, 'Only the human owner can approve or reject governance proposals.')
-      assertHumanOwnerCaller(
-        context,
-        'Only the human owner can approve or reject governance proposals.'
-      )
+      assertHumanOwner(context, 'Only the human owner can approve or reject governance proposals.')
       const outcome = await decideAndApplyPelagoProposal(context.runtime, {
         proposalId: params.proposalId,
         decision: params.decision,

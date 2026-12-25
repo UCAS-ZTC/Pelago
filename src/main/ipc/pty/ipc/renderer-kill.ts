@@ -5,6 +5,8 @@ import type {
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
 import { isRemoteRuntimePtyId } from '../../../../shared/remote-runtime/remote-runtime-pty-id'
 import { getPtyIpc } from '../pty-host-bindings'
+import type { PtyRendererDelivery } from '../session'
+import { createTrustedPtyIpcRegistrar } from './trusted-pty-ipc'
 import type { Store } from '../../../persistence/loading-store/store'
 import type { OrcaRuntimeService } from '../../../runtime/orca-runtime'
 import type { TerminalIntentionalStopKind } from '../../../runtime/terminal/stop/terminal-intentional-stops'
@@ -26,6 +28,7 @@ import {
 } from '../../../pty/process-retirement/pty-exit-proof'
 
 export type PtyKillIpcDeps = {
+  mainWindow?: PtyRendererDelivery
   store?: Store
   runtime?: OrcaRuntimeService
   getLocalPtyProviderStartupPromise: (hostId?: ResolvedPtyHost) => Promise<void> | undefined
@@ -39,16 +42,18 @@ export type PtyKillIpcDeps = {
 }
 
 export function installPtyKillIpcHandler(deps: PtyKillIpcDeps): void {
-  getPtyIpc().handle(
+  const trustedIpc = createTrustedPtyIpcRegistrar(getPtyIpc(), deps.mainWindow)
+  trustedIpc.handle(
     'pty:kill',
+    'main-only',
     (_event, args: { id: string; keepHistory?: boolean; replaced?: boolean }) =>
       stopRendererOwnedPty(deps, args)
   )
-  getPtyIpc().handle('pty:killFenced', (_event, args: PtyFencedTerminationRequest | undefined) =>
+  trustedIpc.handle('pty:killFenced', 'main-only', (_event, args: PtyFencedTerminationRequest | undefined) =>
     stopFencedRendererPty(deps, args)
   )
   // Agent Sleep asks before capturing anything; the kill itself still enforces it.
-  getPtyIpc().handle('pty:sleepAdmitted', (_event, args: { id: string; paneKey: string }) => {
+  trustedIpc.handle('pty:sleepAdmitted', 'main-only', (_event, args: { id: string; paneKey: string }) => {
     const terminalHandle = deps.runtime?.getTerminalHandleForPaneKey(args.paneKey) ?? null
     try {
       deps.runtime?.assertAgentSleepAdmitted(args.id)

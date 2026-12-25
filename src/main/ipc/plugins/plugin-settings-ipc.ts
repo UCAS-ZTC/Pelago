@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { isQualifiedPluginKey } from '../../../shared/plugins/frames/plugin-tab-key'
@@ -28,11 +29,12 @@ export function registerPluginSettingsHandlers(
     dataChanged: (pluginKey: string, key: string) =>
       pluginService.panelBridge.dataChanged(pluginKey, 'settings', key)
   })
-  ipc.handle('plugins:getSettings', async (_event, args: unknown) => {
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle('plugins:getSettings', 'main-only', async (_event, args: unknown) => {
     await pluginService.whenReady()
     return readPluginDeclaredSettings(host(), readArgsSchema.parse(args).pluginKey)
   })
-  ipc.handle('plugins:setSetting', async (_event, args: unknown) => {
+  trustedIpc.handle('plugins:setSetting', 'main-only', async (_event, args: unknown) => {
     await pluginService.whenReady()
     const { pluginKey, key, value } = writeArgsSchema.parse(args)
     return writePluginDeclaredSetting(host(), pluginKey, key, value)

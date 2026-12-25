@@ -6,7 +6,10 @@ import type { ControlledBrowserPinnedTargetExpectation } from './pelago-direct-b
 import type { PelagoDirectA2aPrecheckSuccess } from './pelago-direct-collab-a2a-ops'
 import { classifyExecutionGovernanceGate } from './pelago-direct-governance-policy'
 import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
-import type { DirectToolDispatchContext } from './pelago-direct-tool-dispatch'
+import {
+  hasDirectSessionFileWrites,
+  type DirectToolDispatchContext
+} from './pelago-direct-tool-dispatch'
 import {
   buildPreApprovalFileDiffPreview,
   isCompanyBotContext,
@@ -84,6 +87,7 @@ export async function evaluateExecutionGovernanceGate(
     permissionMode: ctx.permissionMode,
     isCompanyBot,
     isStructuredWorkerSession: ctx.isStructuredWorkerSession === true,
+    hasSessionFileWrites: hasDirectSessionFileWrites(ctx.sessionId),
     isIsolatedGitWorktree,
     actsForOwner: ctx.actsForOwner === true,
     allowAutonomousA2a: ctx.allowAutonomousA2a,

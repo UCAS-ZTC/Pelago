@@ -20,8 +20,9 @@ import {
   MODEL_PRICING as CODEX_MODEL_PRICING,
   normalizeModelForPricing
 } from '../../codex-usage/codex-model-pricing'
+import type { PelagoModelLedgerRemote } from '../db-worker/pelago-model-ledger-ops'
 import { resolveEffectiveModelClassification } from './pelago-model-effective-classification'
-import { getHostModelLedgerStore, type PelagoModelLedgerStore } from './pelago-model-ledger-store'
+import { getHostModelLedgerRemote, type PelagoModelLedgerStore } from './pelago-model-ledger-store'
 
 export { resolveEffectiveModelClassification } from './pelago-model-effective-classification'
 
@@ -264,11 +265,11 @@ export function computeUsageEventCost(input: {
   }
 }
 
-export function isBotBudgetHardLocked(
+export async function isBotBudgetHardLocked(
   botId: string,
   budget: PelagoModelBudget | undefined,
-  ledger?: PelagoModelLedgerStore
-): boolean {
+  ledger?: PelagoModelLedgerStore | PelagoModelLedgerRemote
+): Promise<boolean> {
   if (!budget) {
     return false
   }
@@ -280,8 +281,9 @@ export function isBotBudgetHardLocked(
     return false
   }
   try {
-    const store = ledger ?? getHostModelLedgerStore()
-    const totals = store.readBotSpendTotals(botId)
+    const totals = ledger
+      ? await ledger.readBotSpendTotals(botId)
+      : await getHostModelLedgerRemote().readBotSpendTotals(botId)
     return evaluateBotBudgetStatus(botId, budget, totals).hardLocked
   } catch {
     // Fail closed to economy whenever a hard cap is configured but the ledger cannot be read.

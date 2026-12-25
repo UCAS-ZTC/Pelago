@@ -69,56 +69,104 @@ function makeProposal(id = 'prop-restart-1'): PelagoGovernanceProposalRecord {
   }
 }
 
-describe('P1-34a: Proxy DNS bypass & Feishu WS system proxy', () => {
-  it('skips local OS DNS lookup when Electron system proxy is active while keeping IMDS/forbidden-host guards', async () => {
-    const proxyFetch = vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 }))
-    const resolveProxy = vi.fn(async () => 'PROXY 127.0.0.1:7890; DIRECT')
-    setMainHttpClient({
-      fetch: proxyFetch,
-      proxySession: () => ({ resolveProxy })
-    } as unknown as MainHttpClient)
+describe('P1-34a: Proxy DNS precheck & Feishu WS system proxy', () => {
+  const clearEnvProxy = (): (() => void) => {
+    const keys = ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'http_proxy', 'https_proxy', 'all_proxy']
+    const saved = keys.map((k) => [k, process.env[k]] as const)
+    for (const k of keys) {
+      delete process.env[k]
+    }
+    return () => {
+      for (const [k, v] of saved) {
+        if (v === undefined) {
+          delete process.env[k]
+        } else {
+          process.env[k] = v
+        }
+      }
+    }
+  }
 
-    const resolveDns = vi.fn(async () => {
-      throw new Error('local ISP DNS poisoned')
-    })
-    const upstream = createImUpstreamFetch({ useSystemProxy: true, resolveDns })
+  it('allows public domains behind Electron system proxy despite failing local DNS while blocking DNS rebinding & single-label/IMDS hosts', async () => {
+    const restoreEnv = clearEnvProxy()
+    try {
+      const proxyFetch = vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 }))
+      const resolveProxy = vi.fn(async () => 'PROXY 127.0.0.1:7890; DIRECT')
+      setMainHttpClient({
+        fetch: proxyFetch,
+        proxySession: () => ({ resolveProxy })
+      } as unknown as MainHttpClient)
 
-    const res = await upstream({
-      url: 'https://api.telegram.org/bot_placeholder/getMe',
-      method: 'GET',
-      headers: {}
-    })
-    expect(res.status).toBe(200)
-    expect(resolveProxy).toHaveBeenCalledWith('https://api.telegram.org/bot_placeholder/getMe')
-    expect(resolveDns).not.toHaveBeenCalled()
-    expect(proxyFetch).toHaveBeenCalledTimes(1)
+      const resolveDns = vi.fn(async () => {
+        throw new Error('local ISP DNS poisoned')
+      })
+      const upstream = createImUpstreamFetch({ useSystemProxy: true, resolveDns })
 
-    // Literal IMDS IP and forbidden cloud metadata host MUST still be blocked even with proxy active.
-    await expect(
-      upstream({ url: 'http://169.254.169.254/latest/meta-data/', method: 'GET', headers: {} })
-    ).rejects.toThrow()
-    await expect(
-      upstream({
-        url: 'http://metadata.google.internal/computeMetadata/v1/',
+      const res = await upstream({
+        url: 'https://api.telegram.org/bot_placeholder/getMe',
         method: 'GET',
         headers: {}
       })
-    ).rejects.toThrow(/Blocked upstream hostname/i)
+      expect(res.status).toBe(200)
+      expect(resolveProxy).toHaveBeenCalledWith('https://api.telegram.org/bot_placeholder/getMe')
+      expect(proxyFetch).toHaveBeenCalledTimes(1)
+
+      // Literal IMDS IP, forbidden cloud metadata host, and single-label intranet host MUST be blocked under proxy.
+      await expect(
+        upstream({ url: 'http://169.254.169.254/latest/meta-data/', method: 'GET', headers: {} })
+      ).rejects.toThrow()
+      await expect(
+        upstream({ url: 'http://metadata/latest/meta-data/', method: 'GET', headers: {} })
+      ).rejects.toThrow(/Blocked upstream hostname|single-label/i)
+      await expect(
+        upstream({ url: 'http://intranet/secret', method: 'GET', headers: {} })
+      ).rejects.toThrow(/single-label/i)
+      await expect(
+        upstream({
+          url: 'http://metadata.google.internal/computeMetadata/v1/',
+          method: 'GET',
+          headers: {}
+        })
+      ).rejects.toThrow(/Blocked upstream hostname/i)
+
+      // DNS rebinding to IMDS or loopback MUST be caught and blocked even when Electron proxy is active (R2-06).
+      const rebindImds = createImUpstreamFetch({
+        useSystemProxy: true,
+        resolveDns: async () => ['169.254.169.254']
+      })
+      await expect(
+        rebindImds({ url: 'https://rebind-imds.example.com/hook', method: 'GET', headers: {} })
+      ).rejects.toThrow()
+      const rebindLoopback = createImUpstreamFetch({
+        useSystemProxy: true,
+        resolveDns: async () => ['127.0.0.1']
+      })
+      await expect(
+        rebindLoopback({ url: 'https://rebind-local.example.com/hook', method: 'GET', headers: {} })
+      ).rejects.toThrow()
+    } finally {
+      restoreEnv()
+    }
   })
 
   it('executes strict local DNS lookup when connection is DIRECT', async () => {
-    setMainHttpClient({
-      fetch: vi.fn(),
-      proxySession: () => ({ resolveProxy: async () => 'DIRECT' })
-    } as unknown as MainHttpClient)
-    const resolveDns = vi.fn(async () => {
-      throw new Error('direct dns lookup reached')
-    })
-    const upstream = createImUpstreamFetch({ useSystemProxy: true, resolveDns })
-    await expect(
-      upstream({ url: 'https://api.telegram.org/bot_placeholder/getMe', method: 'GET', headers: {} })
-    ).rejects.toThrow(/direct dns lookup reached/i)
-    expect(resolveDns).toHaveBeenCalled()
+    const restoreEnv = clearEnvProxy()
+    try {
+      setMainHttpClient({
+        fetch: vi.fn(),
+        proxySession: () => ({ resolveProxy: async () => 'DIRECT' })
+      } as unknown as MainHttpClient)
+      const resolveDns = vi.fn(async () => {
+        throw new Error('direct dns lookup reached')
+      })
+      const upstream = createImUpstreamFetch({ useSystemProxy: true, resolveDns })
+      await expect(
+        upstream({ url: 'https://api.telegram.org/bot_placeholder/getMe', method: 'GET', headers: {} })
+      ).rejects.toThrow(/direct dns lookup reached/i)
+      expect(resolveDns).toHaveBeenCalled()
+    } finally {
+      restoreEnv()
+    }
   })
 
   it('parses Electron PAC/system proxy strings and resolves Feishu WS proxy env + schema toggle', async () => {

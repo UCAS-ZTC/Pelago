@@ -1,6 +1,7 @@
 // Window-only: generate avatar options with a local image-capable agent. Desktop only, so no
 // paired client or runtime RPC reaches this; the picked image saves through the normal upload.
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../ipc/renderer-requests/main-renderer-sender-trust'
 import type { IpcHandleRegistrar } from '../ipc/lazy-ipc-handle-group'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
@@ -65,15 +66,17 @@ export function registerAvatarGenerationHandlers(
     ipcMain.removeHandler('avatarGeneration:generate')
     ipcMain.removeHandler('avatarGeneration:cancel')
   }
-  ipc.handle('avatarGeneration:capability', () =>
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle('avatarGeneration:capability', 'main-only', () =>
     capability().catch((error: unknown) => {
       console.error('[avatar-generation] Capability probe failed:', error)
       return { agents: [] } satisfies AvatarGenerationCapability
     })
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'avatarGeneration:generate',
+    'main-only',
     async (event, raw: unknown): Promise<AvatarGenerationResult> => {
       const { requestId, description, agent } = GenerateArgs.parse(raw)
       // Registered before any await, so a cancel during the probe still lands.
@@ -132,7 +135,7 @@ export function registerAvatarGenerationHandlers(
     }
   )
 
-  ipc.handle('avatarGeneration:cancel', (_event, raw: unknown): void => {
+  trustedIpc.handle('avatarGeneration:cancel', 'main-only', (_event, raw: unknown): void => {
     const { requestId } = CancelArgs.parse(raw)
     runs.get(requestId)?.abort()
   })

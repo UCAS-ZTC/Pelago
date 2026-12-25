@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 import type { OrcadManagedRuntimeStatus } from '../../../../shared/remote-runtime/orcad-lifecycle/orcad-managed-runtime'
 import { createManagedOrcadEnvironment } from '../../../managed-server/lifecycle/orcad-runtime-deployment'
 import { getManagedOrcadRuntimeStatus } from '../../../managed-server/lifecycle/orcad-runtime-status'
@@ -10,8 +11,10 @@ export function registerOrcadRuntimeLifecycleHandlers(
   },
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
-  ipc.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
     'runtimeEnvironments:deployOrcad',
+    'main-only',
     async (_event, args: { name: string; sshTargetId: string; force?: boolean }) =>
       createManagedOrcadEnvironment(options.getUserDataPath(), {
         name: requiredString(args?.name, 'Server name'),
@@ -19,8 +22,9 @@ export function registerOrcadRuntimeLifecycleHandlers(
         force: args?.force === true
       })
   )
-  ipc.handle(
+  trustedIpc.handle(
     'runtimeEnvironments:getOrcadStatus',
+    'main-only',
     (_event, args: { selector: string }): Promise<OrcadManagedRuntimeStatus> =>
       getManagedOrcadRuntimeStatus(
         options.getUserDataPath(),

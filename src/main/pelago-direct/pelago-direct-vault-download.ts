@@ -24,10 +24,10 @@ import { ensureSandboxedParentDir, resolveSandboxedWritePath } from './pelago-di
 import type { DirectToolRunContext } from './pelago-direct-tool-runner'
 import { scrubVaultProxyText } from './pelago-direct-vault-scrubber'
 import {
-  binaryContainsProtectedSecret,
   detectSafeAudioVideoMagicExt,
   hasExecutableMagicHeader,
   isBlockedVaultFileExtOrName,
+  scanDownloadedVaultBinary,
   VAULT_SAFE_AUDIO_VIDEO_MIME_BY_EXT
 } from './pelago-direct-vault-file-guards'
 
@@ -91,8 +91,19 @@ function resolveValidatedDownloadFile(input: {
     throw new Error('Refusing to save downloaded executable or script binary for security.')
   }
   const allDownloadSecrets = [...input.injectedSecrets, ...input.baseSecrets]
-  if (binaryContainsProtectedSecret(input.bytes, allDownloadSecrets, input.basicLogin)) {
-    throw new Error('Refusing to save downloaded binary because it echoes protected credential material.')
+  const scanName = input.requestedPath ? basename(input.requestedPath.replace(/\\/g, '/')) : 'vault-download'
+  const binaryScan = scanDownloadedVaultBinary({
+    bytes: input.bytes,
+    fileName: scanName,
+    secrets: allDownloadSecrets,
+    basicLogin: input.basicLogin
+  })
+  if (!binaryScan.safe) {
+    throw new Error(
+      binaryScan.category === 'vault_secret'
+        ? 'Refusing to save downloaded binary because it echoes protected credential material.'
+        : binaryScan.reason
+    )
   }
   const mime = input.contentType.split(';', 1)[0]?.trim().toLowerCase() ?? ''
   const rawDispName = parseFilenameFromContentDisposition(input.contentDisposition)

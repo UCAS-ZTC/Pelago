@@ -72,13 +72,15 @@ function collectForbiddenSchemaKeys(node: unknown, path = ''): string[] {
 }
 
 describe('P1-4 Native Pelago Direct Collaboration Tools', () => {
-  it('defines all 18 native tools with flat 4-dialect-safe JSON schemas (no oneOf/anyOf/$ref)', () => {
+  it('defines all 20 native tools with flat 4-dialect-safe JSON schemas (no oneOf/anyOf/$ref)', () => {
     expect(PELAGO_DIRECT_COLLAB_TOOLS.map((t) => t.name)).toEqual([
       'delegation_dispatch',
       'delegation_report',
       'delegation_escalate',
       'delegation_action',
       'delegation_list',
+      'teammate_send',
+      'teammate_reply',
       'dashboard_card_upsert',
       'pipeline_list',
       'pipeline_run',
@@ -606,5 +608,266 @@ describe('P1-4 Native Pelago Direct Collaboration Tools', () => {
     ).toThrow(/Unsafe character/i)
     const unixSh = buildUnixCliLauncher('/app/electron', '/app/out/cli/index.js', '/data')
     expect(unixSh).toContain('ORCA_STRUCTURED_SESSION')
+  })
+
+  it('[R1-08] exposes native teammate_send to members without shell, validates delivery, and denies pelago orchestration send in run_shell', async () => {
+    const chief = makeBot('chief', 'Chief', 'chief')
+    const member = makeBot('mem', 'Researcher', 'member', 'chief')
+
+    const memberTools = selectDirectCollabToolsForSession({
+      bot: member,
+      isBotHomeSession: true,
+      actsForOwner: true,
+      hasCollabServices: true,
+      readOnlyMode: null,
+      interactionMode: 'default'
+    }).map((t) => t.name)
+    expect(memberTools).toContain('teammate_send')
+    expect(memberTools).not.toContain('delegation_dispatch')
+
+    const planTools = selectDirectCollabToolsForSession({
+      bot: member,
+      isBotHomeSession: true,
+      actsForOwner: true,
+      hasCollabServices: true,
+      readOnlyMode: null,
+      interactionMode: 'plan'
+    }).map((t) => t.name)
+    expect(planTools).not.toContain('teammate_send')
+
+    const sendTeammateMessage = vi.fn(async () => ({
+      ok: true,
+      id: 'msg-track-42',
+      to: 'bot:chief',
+      targetBotId: chief.id,
+      targetBotName: chief.name
+    }))
+    const services = {
+      sendTeammateMessage
+    } as unknown as PelagoDirectCollabServices
+    const ctx = {
+      sessionId: 'sess-mem',
+      initialBotId: member.id,
+      services,
+      secrets: [] as readonly string[]
+    }
+
+    const okRes = await executeDirectCollabTool(
+      'teammate_send',
+      {
+        to_bot: 'chief',
+        kind: 'question',
+        body: 'Please review the attached section.',
+        subject: 'Draft check'
+      },
+      ctx
+    )
+    expect(okRes.isError).toBe(false)
+    expect(okRes.text).toContain('msg-track-42')
+    expect(sendTeammateMessage).toHaveBeenCalledWith(
+      { sessionId: 'sess-mem', initialBotId: member.id },
+      {
+        toBot: 'chief',
+        kind: 'question',
+        body: 'Please review the attached section.',
+        subject: 'Draft check',
+        newChat: false
+      }
+    )
+
+    const missingTo = await executeDirectCollabTool(
+      'teammate_send',
+      { to_bot: '', kind: 'question', body: 'Hi' },
+      ctx
+    )
+    expect(missingTo.isError).toBe(true)
+
+    const badKind = await executeDirectCollabTool(
+      'teammate_send',
+      { to_bot: 'chief', kind: 'ping', body: 'Hi' },
+      ctx
+    )
+    expect(badKind.isError).toBe(true)
+
+    const missingBody = await executeDirectCollabTool(
+      'teammate_send',
+      { to_bot: 'chief', kind: 'handoff', body: '   ' },
+      ctx
+    )
+    expect(missingBody.isError).toBe(true)
+
+    // Policy: teammate_send allowed in owner-acting bot session without approval deadlock, denied on !actsForOwner
+    const baseCtx = {
+      permissionMode: 'ask' as const,
+      interactionMode: 'default' as const,
+      readOnlyMode: null,
+      alwaysAllowed: new Set<string>()
+    }
+    expect(
+      classifyDirectToolPolicy('teammate_send', { to: 'chief', message: 'hi' }, {
+        ...baseCtx,
+        isBotSession: true,
+        actsForOwner: true,
+        hasCollabServices: true
+      }).decision
+    ).toBe('allow')
+    expect(
+      classifyDirectToolPolicy('teammate_send', { to: 'chief', message: 'hi' }, {
+        ...baseCtx,
+        isBotSession: true,
+        actsForOwner: false,
+        hasCollabServices: true
+      }).decision
+    ).toBe('deny')
+
+    // Policy: defensive run_shell deny for `pelago/orca orchestration send` in pelago-direct bot sessions
+    for (const cmd of [
+      'pelago orchestration send --help',
+      'pelago orchestration send --to bot:chief "hello"',
+      'orca orchestration send --to bot:chief "hello"',
+      'pelago.cmd orchestration send --to bot:chief "hello"'
+    ]) {
+      const verdict = classifyDirectToolPolicy('run_shell', { command: cmd }, {
+        ...baseCtx,
+        permissionMode: 'full-access',
+        isBotSession: true,
+        actsForOwner: true,
+        hasCollabServices: true
+      })
+      expect(verdict.decision).toBe('deny')
+      if (verdict.decision === 'deny') {
+        expect(verdict.reason).toContain('teammate_send')
+      }
+    }
+  })
+
+  it('[R2-04] exposes native teammate_reply to non-manager pelago-direct peers, executes in-process with secret scrubbing, and blocks orca-dev/pelago orchestration reply via run_shell', async () => {
+    const chief = makeBot('chief', 'Chief', 'chief')
+    const member = makeBot('mem', 'Researcher', 'member', 'chief')
+
+    const memberTools = selectDirectCollabToolsForSession({
+      bot: member,
+      isBotHomeSession: true,
+      actsForOwner: true,
+      hasCollabServices: true,
+      readOnlyMode: null,
+      interactionMode: 'default'
+    }).map((t) => t.name)
+    expect(memberTools).toContain('teammate_reply')
+    expect(memberTools).not.toContain('delegation_dispatch')
+
+    const planTools = selectDirectCollabToolsForSession({
+      bot: member,
+      isBotHomeSession: true,
+      actsForOwner: true,
+      hasCollabServices: true,
+      readOnlyMode: null,
+      interactionMode: 'plan'
+    }).map((t) => t.name)
+    expect(planTools).not.toContain('teammate_reply')
+
+    const replyTeammateMessage = vi.fn(async () => ({
+      ok: true,
+      id: 'msg-reply-99',
+      inReplyTo: 'msg-ask-42',
+      to: 'bot:chief'
+    }))
+    const services = {
+      replyTeammateMessage
+    } as unknown as PelagoDirectCollabServices
+    const ctx = {
+      sessionId: 'sess-mem',
+      initialBotId: member.id,
+      services,
+      secrets: ['sk-vault-secret-999'] as readonly string[]
+    }
+
+    const okReply = await executeDirectCollabTool(
+      'teammate_reply',
+      { message_id: 'msg-ask-42', body: 'All three metrics verified.' },
+      ctx
+    )
+    expect(okReply.isError).toBe(false)
+    expect(okReply.text).toContain('msg-reply-99')
+    expect(replyTeammateMessage).toHaveBeenCalledWith(
+      { sessionId: 'sess-mem', initialBotId: member.id },
+      { messageId: 'msg-ask-42', body: 'All three metrics verified.' }
+    )
+
+    // Validation rejects missing message_id or empty body
+    expect(
+      (await executeDirectCollabTool('teammate_reply', { message_id: '', body: 'hi' }, ctx)).isError
+    ).toBe(true)
+    expect(
+      (await executeDirectCollabTool('teammate_reply', { message_id: 'msg-1', body: '   ' }, ctx)).isError
+    ).toBe(true)
+
+    // Policy: teammate_reply auto-allowed for owner-acting bot sessions, denied on !actsForOwner / plan
+    const baseCtx = {
+      permissionMode: 'ask' as const,
+      interactionMode: 'default' as const,
+      readOnlyMode: null,
+      alwaysAllowed: new Set<string>()
+    }
+    expect(
+      classifyDirectToolPolicy('teammate_reply', { message_id: 'msg-1', body: 'ok' }, {
+        ...baseCtx,
+        isBotSession: true,
+        actsForOwner: true,
+        hasCollabServices: true
+      }).decision
+    ).toBe('allow')
+    expect(
+      classifyDirectToolPolicy('teammate_reply', { message_id: 'msg-1', body: 'ok' }, {
+        ...baseCtx,
+        isBotSession: true,
+        actsForOwner: false,
+        hasCollabServices: true
+      }).decision
+    ).toBe('deny')
+    expect(
+      classifyDirectToolPolicy('teammate_reply', { message_id: 'msg-1', body: 'ok' }, {
+        ...baseCtx,
+        interactionMode: 'plan',
+        isBotSession: true,
+        actsForOwner: true,
+        hasCollabServices: true
+      }).decision
+    ).toBe('deny')
+
+    // Policy: run_shell denies orca-dev / orca / pelago orchestration send & reply (including .cmd/.exe & quoted/env launchers)
+    for (const cmd of [
+      'orca-dev orchestration reply --id msg_123 --body "done"',
+      'orca-dev.cmd orchestration reply --id msg_123 --body "done"',
+      'orca.exe orchestration reply --id msg_123 --body "done"',
+      'pelago orchestration reply --id msg_123 --body "done"',
+      '"${ORCA_CLI_COMMAND:-orca}" orchestration reply --id msg_123 --body "done"',
+      'C:\\tools\\orca-dev.cmd orchestration send --to bot:chief "hi"'
+    ]) {
+      const verdict = classifyDirectToolPolicy('run_shell', { command: cmd }, {
+        ...baseCtx,
+        permissionMode: 'full-access',
+        isBotSession: true,
+        actsForOwner: true,
+        hasCollabServices: true
+      })
+      expect(verdict.decision, cmd).toBe('deny')
+      if (verdict.decision === 'deny') {
+        expect(verdict.reason).toContain('teammate_reply')
+      }
+    }
+
+    // Preamble & roster instruct pelago-direct bots to use teammate_reply (while external CLI bots keep orchestration reply)
+    const directRoster = await buildPelagoOrgRosterSection({
+      selfBotId: member.id,
+      sessionAgent: 'pelago-direct',
+      allBots: [chief, member],
+      policy: 'balanced',
+      fs: { readText: async () => null },
+      botsRoot: '/tmp/bots'
+    })
+    expect(directRoster).toContain('teammate_reply')
+    expect(botRulesSections('pelago-direct', false).tools).toContain('teammate_reply')
+    expect(botRulesSections('claude', false).tools).not.toContain('teammate_reply')
   })
 })

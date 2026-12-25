@@ -14,7 +14,7 @@ import {
   SelectValue
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { formatPelagoUiError } from '@/lib/pelago-user-error'
 import type { Bot } from '../../../../shared/bot-types'
@@ -168,6 +168,13 @@ export function PelagoImTelegramCard({
   const botHandle = status.botIdentity ?? (cfg.botUsername ? `@${cfg.botUsername}` : undefined)
   const defaultBotLabel = t('pelago.imBridge.common.defaultBotLabel', 'Default employee')
   const reconnectLabel = t('pelago.imBridge.common.reconnect', 'Reconnect')
+  const enableSwitchDisabledReason =
+    !disabled && !cfg.enabled && !credentialsReady
+      ? t('pelago.imBridge.enableSwitchDisabledReason', 'Save valid channel credentials before enabling this IM channel.')
+      : undefined
+  const enableSwitch = (
+    <Switch checked={cfg.enabled} disabled={disabled || (!cfg.enabled && !credentialsReady)} onCheckedChange={handleToggleEnabled} aria-label={t('pelago.imBridge.telegram.enableAria', 'Enable Telegram channel')} className={enableSwitchDisabledReason ? 'disabled:pointer-events-none' : undefined} />
+  )
 
   return (
     <section
@@ -200,28 +207,23 @@ export function PelagoImTelegramCard({
           {cfg.enabled ? (
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  size="icon-xs"
-                  variant="ghost"
-                  disabled={disabled}
-                  onClick={onReconnect}
-                  aria-label={reconnectLabel}
-                >
+                <Button type="button" size="icon-xs" variant="ghost" disabled={disabled} onClick={onReconnect} aria-label={reconnectLabel}>
                   <RefreshCw className="size-3.5" aria-hidden />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent side="top" sideOffset={4}>
-                {reconnectLabel}
-              </TooltipContent>
+              <TooltipContent side="top" sideOffset={4}>{reconnectLabel}</TooltipContent>
             </Tooltip>
           ) : null}
-          <Switch
-            checked={cfg.enabled}
-            disabled={disabled || (!cfg.enabled && !credentialsReady)}
-            onCheckedChange={handleToggleEnabled}
-            aria-label={t('pelago.imBridge.telegram.enableAria', 'Enable Telegram channel')}
-          />
+          {enableSwitchDisabledReason ? (
+            <TooltipProvider delayDuration={150}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="inline-flex cursor-not-allowed" title={enableSwitchDisabledReason}>{enableSwitch}</span>
+                </TooltipTrigger>
+                <TooltipContent side="top" sideOffset={4}>{enableSwitchDisabledReason}</TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          ) : enableSwitch}
         </div>
       </div>
 
@@ -234,48 +236,17 @@ export function PelagoImTelegramCard({
 
       <div className="grid grid-cols-1 gap-2.5 @sm:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-1">
-          <label className="text-2xs font-medium text-muted-foreground" htmlFor="im-telegram-token">
-            {t('pelago.imBridge.telegram.tokenLabel', 'Bot Token (@BotFather)')}
-          </label>
-          <Input
-            id="im-telegram-token"
-            density="compact"
-            disabled={disabled}
-            type="password"
-            value={botToken}
-            onChange={(e) => setBotToken(e.target.value)}
-            placeholder={tokenPlaceholder}
-            autoComplete="new-password"
-          />
+          <label className="text-2xs font-medium text-muted-foreground" htmlFor="im-telegram-token">{t('pelago.imBridge.telegram.tokenLabel', 'Bot Token (@BotFather)')}</label>
+          <Input id="im-telegram-token" density="compact" disabled={disabled} type="password" value={botToken} onChange={(e) => setBotToken(e.target.value)} placeholder={tokenPlaceholder} autoComplete="new-password" />
         </div>
 
         <div className="flex min-w-0 flex-col gap-1">
-          <label className="text-2xs font-medium text-muted-foreground" htmlFor="im-telegram-bot">
-            {defaultBotLabel}
-          </label>
-          <Select
-            value={defaultBotId}
-            disabled={disabled}
-            onValueChange={(val) => setDraft((prev) => ({ ...prev, defaultBotId: val }))}
-          >
-            <SelectTrigger
-              id="im-telegram-bot"
-              size="xs"
-              density="compact"
-              className="w-full"
-              aria-label={defaultBotLabel}
-            >
-              <SelectValue />
-            </SelectTrigger>
+          <label className="text-2xs font-medium text-muted-foreground" htmlFor="im-telegram-bot">{defaultBotLabel}</label>
+          <Select value={defaultBotId} disabled={disabled} onValueChange={(val) => setDraft((prev) => ({ ...prev, defaultBotId: val }))}>
+            <SelectTrigger id="im-telegram-bot" size="xs" density="compact" className="w-full" aria-label={defaultBotLabel}><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value={AUTO_BOT_VALUE}>
-                {t('pelago.imBridge.common.defaultBotAuto', '$chief / First active employee')}
-              </SelectItem>
-              {bots.map((bot) => (
-                <SelectItem key={bot.id} value={bot.id}>
-                  {bot.name}
-                </SelectItem>
-              ))}
+              <SelectItem value={AUTO_BOT_VALUE}>{t('pelago.imBridge.common.defaultBotAuto', '$chief / First active employee')}</SelectItem>
+              {bots.map((bot) => <SelectItem key={bot.id} value={bot.id}>{bot.name}</SelectItem>)}
             </SelectContent>
           </Select>
         </div>

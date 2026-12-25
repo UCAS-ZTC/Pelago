@@ -15,6 +15,7 @@ import { broadcastWhenWslDistroRunning } from '../preflight/preflight-wsl-refusa
 import { resolveRepoForExecutionHost } from '../worktrees/repo-host-ownership'
 import type { WorktreeIpcContext } from '../worktrees/worktree-ipc-context'
 import { assertWslMoveRepoWritable } from '../../persistence/moving-wsl-projects/quiescence/wsl-move-scope-guard'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 
 /** Route private command overrides to the owning host without changing shared hook settings. */
 export function registerWorktreeHookFileHandlers(
@@ -22,9 +23,11 @@ export function registerWorktreeHookFileHandlers(
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
   const { store } = context
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
 
-  ipc.handle(
+  trustedIpc.handle(
     'hooks:readIssueCommand',
+    'main-only',
     async (_event, args: { repoId: string; hostId?: ExecutionHostId; wakeWslDistro?: boolean }) => {
       const repo = resolveRepoForExecutionHost(store, args.repoId, args.hostId)
       if (!repo || isFolderRepo(repo)) {
@@ -61,8 +64,9 @@ export function registerWorktreeHookFileHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'hooks:writeIssueCommand',
+    'main-only',
     async (
       _event,
       args: { repoId: string; content: string; hostId?: ExecutionHostId; wakeWslDistro?: boolean }

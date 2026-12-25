@@ -16,6 +16,8 @@ import { keepSessionPicksOnBot } from '../../../../bots/bot-session-option-picks
 import { assertTeamAllowsBots, botsBlockedByTeam } from '../../../../bots/bot-team-policy'
 import { withoutSendCheckedEffortPicks } from '../../../../native-chat/agent-session-wire/options/send-checked-effort-picks'
 import { isHostOwnPhone } from '../../callers/host-own-phone'
+import { getContextBotCliAuth } from '../../server/bot-cli-auth-tokens'
+import { isPairedBrowserCaller } from '../rpc-caller-identity-gates'
 import {
   NativeChatSessionOptionsMutation,
   PRBotAuthorOverrideUpdate,
@@ -34,6 +36,31 @@ import {
   assertTerminalQuickCommandMutationReadableForClient,
   projectTerminalQuickCommandsForClient
 } from '../terminal/terminal-quick-command-client-capabilities'
+
+function isNonOwnerSettingsCaller(context: RpcContext): boolean {
+  return (
+    getContextBotCliAuth(context) !== null ||
+    Boolean(context.plugin) ||
+    isPairedBrowserCaller(context) ||
+    context.callerScope?.kind === 'bot-cli' ||
+    context.callerScope?.kind === 'plugin' ||
+    (context.caller?.kind === 'paired-device' && context.caller.agent === true) ||
+    (!context.caller && !context.callerScope)
+  )
+}
+
+function assertSettingsWriteCaller(
+  context: RpcContext,
+  refusal: string,
+  options?: { allowMobile?: boolean }
+): void {
+  if (
+    isNonOwnerSettingsCaller(context) ||
+    (options?.allowMobile === false && context.callerScope?.kind === 'mobile')
+  ) {
+    throw new InvalidArgumentError(refusal)
+  }
+}
 
 function uiForCaller(
   state: PersistedUIState,
@@ -91,24 +118,36 @@ export const CLIENT_UI_METHODS = [
     name: 'settings.mutateAgentLaunch',
     permission: 'settings-write',
     params: AgentLaunchSettingsMutation,
-    handler: async (params, { runtime }) => ({
-      settings: await runtime.mutateClientAgentLaunchSettings(params)
-    })
+    handler: async (params, context) => {
+      assertSettingsWriteCaller(context, 'Only the owner can change agent launch settings.', {
+        allowMobile: false
+      })
+      return {
+        settings: await context.runtime.mutateClientAgentLaunchSettings(params)
+      }
+    }
   }),
   defineMethod({
     name: 'settings.get',
     permission: 'workspace',
     params: null,
-    handler: (_params, { runtime }) => ({
-      settings: runtime.getClientSettings(),
-      ...(botsBlockedByTeam() ? { botsBlockedByTeam: true } : {})
-    })
+    handler: (_params, context) => {
+      const rawSettings = context.runtime.getClientSettings()
+      const settings = isNonOwnerSettingsCaller(context)
+        ? { ...rawSettings, agentDefaultEnv: {} }
+        : rawSettings
+      return {
+        settings,
+        ...(botsBlockedByTeam() ? { botsBlockedByTeam: true } : {})
+      }
+    }
   }),
   defineMethod({
     name: 'settings.update',
     permission: 'settings-write',
     params: SettingsUpdate,
-    handler: async (params, { runtime, callerScope }) => {
+    handler: async (params, context) => {
+      const { runtime, callerScope } = context
       if (
         params.artifactSharingEnabled !== undefined &&
         (callerScope?.kind === 'mobile' ||
@@ -116,6 +155,7 @@ export const CLIENT_UI_METHODS = [
       ) {
         throw new InvalidArgumentError('Change artifact publishing from the Orca desktop app.')
       }
+      assertSettingsWriteCaller(context, 'Only the owner can change host settings.')
       if (params.botsEnabled !== undefined) {
         assertTeamAllowsBots()
       }
@@ -142,6 +182,7 @@ export const CLIENT_UI_METHODS = [
     permission: 'settings-write',
     params: TerminalQuickCommandsUpdate,
     handler: (params, ctx) => {
+      assertSettingsWriteCaller(ctx, 'Only the owner can change terminal quick commands.')
       assertTerminalQuickCommandMutationReadableForClient(
         ctx.runtime.getClientTerminalQuickCommands(),
         params.mutation,
@@ -159,15 +200,20 @@ export const CLIENT_UI_METHODS = [
     name: 'settings.updatePRBotAuthorOverride',
     permission: 'settings-write',
     params: PRBotAuthorOverrideUpdate,
-    handler: (params, { runtime }) => ({
-      settings: runtime.updateClientPRBotAuthorOverride(params)
-    })
+    handler: (params, context) => {
+      assertSettingsWriteCaller(context, 'Only the owner can change PR bot author overrides.')
+      return {
+        settings: context.runtime.updateClientPRBotAuthorOverride(params)
+      }
+    }
   }),
   defineMethod({
     name: 'settings.mutateNativeChatSessionOptions',
     permission: 'settings-write',
     params: NativeChatSessionOptionsMutation,
-    handler: async (params, { runtime }) => {
+    handler: async (params, context) => {
+      assertSettingsWriteCaller(context, 'Only the owner can change native chat session options.')
+      const { runtime } = context
       const mutation = withoutSendCheckedEffortPicks(params)
       if (mutation.type === 'apply-picks' && mutation.picks.length === 0) {
         return { ok: true as const }

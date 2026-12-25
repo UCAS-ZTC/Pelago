@@ -1,4 +1,4 @@
-// Localizes structured Pelago Direct runtime turn-notices emitted by main (R3-4).
+// Localizes structured Pelago Direct runtime turn-notices and upstream diagnostics emitted by main (R3-4, R2-12, R2-26).
 import type { Translate } from '@/i18n/use-translate'
 
 const COMPACT_TOOLS_NOTICE_RE =
@@ -21,9 +21,87 @@ const APPROVAL_WAIT_A2A_RE =
   /^Waiting for Founder approval before delegating to external A2A peer "(.+?)"(?: \((.+?)\))?\. Check Home Briefing, Org Governance, or IM\.$/
 const APPROVAL_WAIT_GENERIC_RE =
   /^Waiting for Founder approval \((.+?)\): (.+?)\.$/
+const UPSTREAM_STREAM_RESET_RE = /^upstream_stream_reset:/i
+const UPSTREAM_HTML_RESPONSE_RE = /^upstream_html_response:/i
+const MALFORMED_SSE_WARNING_RE =
+  /^malformed_sse:\s*Response may be incomplete\b[\s\S]*?(\d+)\s+malformed\b/i
+const MALFORMED_SSE_ERROR_RE = /^malformed_sse:\s*Upstream returned\s+(\d+)\s+malformed\b/i
+const MALFORMED_SSE_FALLBACK_RE = /^malformed_sse:/i
+const REASONING_ONLY_EMPTY_RE = /^reasoning_only_empty_response:/i
+const PELAGO_TURN_FAILED_RE = /^(?:pelago_turn_failed:|Agent\s+[\w-]+\s+failure\.?$)/i
+const PELAGO_TURN_INTERRUPTED_RE =
+  /^(?:pelago_turn_interrupted:|Agent\s+[\w-]+\s+interruption\.?$)/i
+
+/** Returns true when `text` starts with a stable Pelago Direct upstream diagnostic prefix. */
+export function isPelagoDirectDiagnosticNotice(text: string): boolean {
+  const trimmed = text.trim()
+  return (
+    UPSTREAM_STREAM_RESET_RE.test(trimmed) ||
+    UPSTREAM_HTML_RESPONSE_RE.test(trimmed) ||
+    MALFORMED_SSE_FALLBACK_RE.test(trimmed) ||
+    REASONING_ONLY_EMPTY_RE.test(trimmed)
+  )
+}
 
 export function localizePelagoDirectTurnNotice(text: string, t: Translate): string {
-  const compactMatch = COMPACT_TOOLS_NOTICE_RE.exec(text)
+  const trimmed = text.trim()
+  if (UPSTREAM_STREAM_RESET_RE.test(trimmed)) {
+    return t(
+      'pelago.direct.upstreamStreamReset',
+      'Upstream connection closed unexpectedly mid-stream (socket reset). Please try again.'
+    )
+  }
+  if (UPSTREAM_HTML_RESPONSE_RE.test(trimmed)) {
+    return t(
+      'pelago.direct.upstreamHtmlResponse',
+      'Upstream returned an HTML page instead of API JSON (possible gateway 502/auth page or wrong Base URL).'
+    )
+  }
+  const malformedWarn = MALFORMED_SSE_WARNING_RE.exec(trimmed)
+  if (malformedWarn?.[1]) {
+    return t(
+      'pelago.direct.malformedSseWarning',
+      'Response may be incomplete: upstream stream contained {{count}} malformed data frame(s).',
+      { count: Number(malformedWarn[1]) }
+    )
+  }
+  const malformedErr = MALFORMED_SSE_ERROR_RE.exec(trimmed)
+  if (malformedErr?.[1]) {
+    return t(
+      'pelago.direct.malformedSseError',
+      'Upstream returned {{count}} malformed SSE data frame(s) that could not be parsed. Please retry.',
+      { count: Number(malformedErr[1]) }
+    )
+  }
+  if (MALFORMED_SSE_FALLBACK_RE.test(trimmed)) {
+    const countMatch = /(\d+)/.exec(trimmed)
+    const count = countMatch?.[1] ? Number(countMatch[1]) : 1
+    if (/Response may be incomplete/i.test(trimmed)) {
+      return t(
+        'pelago.direct.malformedSseWarning',
+        'Response may be incomplete: upstream stream contained {{count}} malformed data frame(s).',
+        { count }
+      )
+    }
+    return t(
+      'pelago.direct.malformedSseError',
+      'Upstream returned {{count}} malformed SSE data frame(s) that could not be parsed. Please retry.',
+      { count }
+    )
+  }
+  if (REASONING_ONLY_EMPTY_RE.test(trimmed)) {
+    return t(
+      'pelago.direct.reasoningOnlyEmptyResponse',
+      'The model produced only reasoning tokens without a final reply. Please retry.'
+    )
+  }
+  if (PELAGO_TURN_FAILED_RE.test(trimmed)) {
+    return t('pelago.direct.turnFailed', 'Turn failed before completion. Please retry.')
+  }
+  if (PELAGO_TURN_INTERRUPTED_RE.test(trimmed)) {
+    return t('pelago.direct.turnInterrupted', 'Turn was interrupted before completion.')
+  }
+  const compactMatch = COMPACT_TOOLS_NOTICE_RE.exec(trimmed)
   if (compactMatch?.[1] && compactMatch[2] && compactMatch[3]) {
     return t(
       'pelago.direct.compactToolsNotice',
@@ -31,7 +109,7 @@ export function localizePelagoDirectTurnNotice(text: string, t: Translate): stri
       { model: compactMatch[1], window: compactMatch[2], count: Number(compactMatch[3]) }
     )
   }
-  const fallbackMatch = PLAIN_CHAT_FALLBACK_RE.exec(text)
+  const fallbackMatch = PLAIN_CHAT_FALLBACK_RE.exec(trimmed)
   if (fallbackMatch?.[1]) {
     return t(
       'pelago.direct.plainChatFallbackNotice',
@@ -39,7 +117,7 @@ export function localizePelagoDirectTurnNotice(text: string, t: Translate): stri
       { model: fallbackMatch[1] }
     )
   }
-  const chatOnlyMatch = CHAT_ONLY_CONFIGURED_RE.exec(text)
+  const chatOnlyMatch = CHAT_ONLY_CONFIGURED_RE.exec(trimmed)
   if (chatOnlyMatch?.[1]) {
     return t(
       'pelago.direct.chatOnlyConfiguredNotice',
@@ -47,13 +125,13 @@ export function localizePelagoDirectTurnNotice(text: string, t: Translate): stri
       { model: chatOnlyMatch[1] }
     )
   }
-  if (OUTPUT_LIMIT_NOTICE_RE.test(text)) {
+  if (OUTPUT_LIMIT_NOTICE_RE.test(trimmed)) {
     return t(
       'pelago.direct.outputLimitNotice',
       'Response reached the model output token limit and may be incomplete. Send "continue" if you want me to finish.'
     )
   }
-  const sessionCompact = COMPACTION_SESSION_RE.exec(text)
+  const sessionCompact = COMPACTION_SESSION_RE.exec(trimmed)
   if (sessionCompact?.[1]) {
     return t(
       'pelago.direct.compactionSessionTooltip',
@@ -61,7 +139,7 @@ export function localizePelagoDirectTurnNotice(text: string, t: Translate): stri
       { count: Number(sessionCompact[1]) }
     )
   }
-  const inTurnCompact = COMPACTION_INTURN_RE.exec(text)
+  const inTurnCompact = COMPACTION_INTURN_RE.exec(trimmed)
   if (inTurnCompact?.[1]) {
     return t(
       'pelago.direct.compactionInTurnTooltip',
@@ -69,7 +147,7 @@ export function localizePelagoDirectTurnNotice(text: string, t: Translate): stri
       { count: Number(inTurnCompact[1]) }
     )
   }
-  const emergencyCompact = COMPACTION_EMERGENCY_RE.exec(text)
+  const emergencyCompact = COMPACTION_EMERGENCY_RE.exec(trimmed)
   if (emergencyCompact?.[1]) {
     return t(
       'pelago.direct.compactionEmergencyTooltip',
@@ -77,13 +155,13 @@ export function localizePelagoDirectTurnNotice(text: string, t: Translate): stri
       { count: Number(emergencyCompact[1]) }
     )
   }
-  if (COMPACTION_TRIMMED_RE.test(text)) {
+  if (COMPACTION_TRIMMED_RE.test(trimmed)) {
     return t(
       'pelago.direct.compactionTrimmedTooltip',
       'Context window reached; automatically trimmed older context to continue.'
     )
   }
-  const a2aWait = APPROVAL_WAIT_A2A_RE.exec(text)
+  const a2aWait = APPROVAL_WAIT_A2A_RE.exec(trimmed)
   if (a2aWait?.[1]) {
     const peerLabel = a2aWait[2] ? `${a2aWait[1]} (${a2aWait[2]})` : a2aWait[1]
     return t(
@@ -92,7 +170,7 @@ export function localizePelagoDirectTurnNotice(text: string, t: Translate): stri
       { peer: peerLabel }
     )
   }
-  const genWait = APPROVAL_WAIT_GENERIC_RE.exec(text)
+  const genWait = APPROVAL_WAIT_GENERIC_RE.exec(trimmed)
   if (genWait?.[2]) {
     return t(
       'pelago.direct.waitingApprovalNotice',

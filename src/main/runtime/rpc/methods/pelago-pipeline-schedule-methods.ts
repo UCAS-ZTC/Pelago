@@ -4,33 +4,52 @@ import {
   PelagoPipelineScheduleSetParams,
   PelagoPipelineToggleParams
 } from '../../../../shared/ztc-bots/pelago-pipeline-rpc-params'
-import { authorizePelagoGovernance } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
+import {
+  authorizePelagoGovernance,
+  resolveCallerBotFromRpc
+} from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import { PELAGO_MAX_SCHEDULED_PIPELINES } from '../../../bots/pelago-pipelines/pelago-pipeline-scheduler'
 import {
   analyzePipelineSecurityScope,
   isReferencedByScheduledPipeline,
   isReferencedByTrustedToolEventRule
 } from '../../../bots/pelago-pipelines/pelago-pipeline-security-scope'
-import { defineMethod, InvalidArgumentError } from '../core'
+import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
+import { assertHostDesktopOwner } from './bots-caller-gates'
+
+function isVerifiedLocalBotForGovernanceProposal(
+  context: RpcContext,
+  callerFields?: { callerSessionId?: string; botToken?: string }
+): boolean {
+  if (context.pairedDeviceId !== undefined || Boolean(context.plugin)) {
+    return false
+  }
+  const resolved = resolveCallerBotFromRpc(context, callerFields ?? {})
+  return resolved.isAgent && Boolean(resolved.callerBot)
+}
 
 export function assertDesktopOnlyForPrivilegedPipeline(
-  pairedDeviceId: string | undefined,
+  context: RpcContext,
   flags: {
     hasShell: boolean
     hasWriteFile?: boolean
     hasIm: boolean
     hasSchedule: boolean
     hasRemote: boolean
-  }
+  },
+  callerFields?: { callerSessionId?: string; botToken?: string }
 ): void {
-  if (
-    pairedDeviceId !== undefined &&
-    (flags.hasShell || flags.hasWriteFile || flags.hasIm || flags.hasSchedule || flags.hasRemote)
-  ) {
-    throw new InvalidArgumentError(
-      'Pipelines containing shell gates, write_file sinks, IM sinks, remote A2A steps, or autonomous schedules must be managed on the desktop host.'
-    )
+  if (!(flags.hasShell || flags.hasWriteFile || flags.hasIm || flags.hasSchedule || flags.hasRemote)) {
+    return
   }
+  // Verified local bots continue to authorizePelagoGovernance, which forces Mode A/B/C approval proposals.
+  if (isVerifiedLocalBotForGovernanceProposal(context, callerFields)) {
+    return
+  }
+  assertHostDesktopOwner(
+    context,
+    'Pipelines containing shell gates, write_file sinks, IM sinks, remote A2A steps, or autonomous schedules must be managed on the desktop host.'
+  )
 }
 
 export const PELAGO_PIPELINE_SCHEDULE_METHODS = [
@@ -39,8 +58,11 @@ export const PELAGO_PIPELINE_SCHEDULE_METHODS = [
     permission: 'workspace',
     params: PelagoPipelineScheduleSetParams,
     handler: async (params, context) => {
-      if (context.pairedDeviceId !== undefined) {
-        throw new InvalidArgumentError('Pipeline schedules must be configured on the desktop host.')
+      if (!isVerifiedLocalBotForGovernanceProposal(context, params)) {
+        assertHostDesktopOwner(
+          context,
+          'Pipeline schedules must be configured on the desktop host.'
+        )
       }
       const allDefs = await context.runtime.pelagoPipelines.listDefinitions(false)
       const existing = allDefs.find((d) => d.pipelineId === params.pipelineId) ?? null
@@ -143,13 +165,17 @@ export const PELAGO_PIPELINE_SCHEDULE_METHODS = [
         exposedByA2a ||
         referencedByTrustedRule
       )
-      assertDesktopOnlyForPrivilegedPipeline(context.pairedDeviceId, {
-        hasShell: scope.hasShell,
-        hasWriteFile: scope.hasWriteFile,
-        hasIm: scope.hasIm,
-        hasSchedule,
-        hasRemote: scope.hasRemote
-      })
+      assertDesktopOnlyForPrivilegedPipeline(
+        context,
+        {
+          hasShell: scope.hasShell,
+          hasWriteFile: scope.hasWriteFile,
+          hasIm: scope.hasIm,
+          hasSchedule,
+          hasRemote: scope.hasRemote
+        },
+        params
+      )
       const gate = await authorizePelagoGovernance(context, params, {
         action: 'pipeline.toggle',
         pipelineContainsShell: scope.hasShell,
@@ -228,13 +254,17 @@ export const PELAGO_PIPELINE_SCHEDULE_METHODS = [
         exposedByA2a ||
         referencedByTrustedRule
       )
-      assertDesktopOnlyForPrivilegedPipeline(context.pairedDeviceId, {
-        hasShell: scope.hasShell,
-        hasWriteFile: scope.hasWriteFile,
-        hasIm: scope.hasIm,
-        hasSchedule,
-        hasRemote: scope.hasRemote
-      })
+      assertDesktopOnlyForPrivilegedPipeline(
+        context,
+        {
+          hasShell: scope.hasShell,
+          hasWriteFile: scope.hasWriteFile,
+          hasIm: scope.hasIm,
+          hasSchedule,
+          hasRemote: scope.hasRemote
+        },
+        params
+      )
       const gate = await authorizePelagoGovernance(context, params, {
         action: 'pipeline.delete',
         pipelineContainsShell: scope.hasShell,

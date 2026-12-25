@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { hexToRgb, type Rgba } from '../../../../../shared/color/rgba-contrast'
+import { contrastRatio, hexToRgb, type Rgba } from '../../../../../shared/color/rgba-contrast'
 import { getDefaultSettings } from '../../../../../shared/orca-profiles/constants'
 import { DEFAULT_TERMINAL_THEMES } from '../../../../../shared/terminal-themes/defaults'
 import {
@@ -256,5 +256,42 @@ describe('built-in Nebula Aura Light & Violet defaults', () => {
       useThemeBackgroundStore.setState({ active: false })
       win.api = prevApi
     }
+  })
+
+  it('[R1-40] meets WCAG 2.1 AA (>= 4.5:1) for all Nebula Aura Light Monaco syntax & bracket tokens and defines Switch tokens', () => {
+    const light = resolveCodeEditorTheme({
+      dark: false,
+      appTheme: null,
+      selected: null,
+      appPainted: {},
+      readDocument: () => '',
+      probe,
+      builtInPalette: 'archipelago'
+    })
+    const bgHex = light.monaco?.data.colors['editor.background'] ?? '#f2f1f8'
+    const bgRgb = hexToRgb(bgHex)
+    const tokenRatio = (fg: string): number => contrastRatio(hexToRgb(fg), bgRgb)
+
+    const rules = light.monaco?.data.rules ?? []
+    expect(rules.length).toBeGreaterThan(20)
+    for (const rule of rules) {
+      if (!rule.foreground) {
+        continue
+      }
+      const ratio = tokenRatio(rule.foreground)
+      expect(ratio, `token ${rule.token} (${rule.foreground}) on ${bgHex}`).toBeGreaterThanOrEqual(4.5)
+    }
+
+    for (let i = 1; i <= 6; i += 1) {
+      const color = light.monaco?.data.colors[`editorBracketHighlight.foreground${i}`]
+      expect(color, `editorBracketHighlight.foreground${i}`).toBeTruthy()
+      const ratio = tokenRatio(color!)
+      expect(ratio, `bracket ${i} (${color}) on ${bgHex}`).toBeGreaterThanOrEqual(4.5)
+    }
+
+    const css = readFileSync(resolve(process.cwd(), 'src/renderer/src/assets/pelago-theme.css'), 'utf8')
+    expect(css).toContain('--switch-checked-bg:')
+    expect(css).toContain('--switch-checked-thumb:')
+    expect(css).toContain('--switch-unchecked-bg:')
   })
 })

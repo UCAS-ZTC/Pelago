@@ -7,7 +7,7 @@ import {
   redeemHostAccessRequest
 } from '../../../bots/bot-access-host'
 import { defineMethod } from '../core'
-import { ownerOnly } from './bots-caller-gates'
+import { assertBotManagementOwner } from './bots-caller-gates'
 
 // Requests to be let onto a bot's Who can ask list.
 export const BOT_ACCESS_METHODS = [
@@ -27,7 +27,7 @@ export const BOT_ACCESS_METHODS = [
     permission: 'workspace',
     params: BotAccessDecide,
     handler: async (params, context) => {
-      ownerOnly(context, 'Only your owner answers access requests, in Orca.')
+      assertBotManagementOwner(context, 'Only your owner answers access requests, in Orca.')
       const { runtime, pairedDeviceId } = context
       const result = await decideHostAccessRequest(
         accessHost(runtime),
@@ -45,9 +45,10 @@ export const BOT_ACCESS_METHODS = [
     name: 'bots.access.redeem',
     permission: 'workspace',
     params: BotAccessRedeem,
-    handler: async (params, { runtime }) => {
-      runtime.bots.assertEnabled()
-      return redeemHostAccessRequest(accessHost(runtime), params)
+    handler: async (params, context) => {
+      assertBotManagementOwner(context, 'Only your owner redeems access requests, in Orca.')
+      context.runtime.bots.assertEnabled()
+      return redeemHostAccessRequest(accessHost(context.runtime), params)
     }
   })
 ]

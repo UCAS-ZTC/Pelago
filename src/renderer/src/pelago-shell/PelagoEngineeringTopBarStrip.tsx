@@ -38,8 +38,10 @@ export function PelagoEngineeringTopBarStrip({
   const t = useTranslate()
   const attention = usePelagoPublishedAttention()
   const ideLayout = usePelagoIdeLayout()
+  const hasActiveWorkspace = useAppStore((s) => Boolean(s.activeWorktreeId))
   const runningCount = attention.activeDelegations + attention.workingAgents
   const needsCount = attention.homeNeedsYou
+  const workspacePanelsUnavailable = isCodeProjectView && !hasActiveWorkspace
 
   const handleLeftPaneClick = (): void => {
     if (!isCodeProjectView) {
@@ -132,9 +134,12 @@ export function PelagoEngineeringTopBarStrip({
 
   const leftActive =
     isCodeProjectView && (narrowMode ? narrowIdeSheet === 'left' : ideLayout.leftOpen)
-  const bottomActive = isCodeProjectView && ideLayout.bottomOpen
+  const bottomActive = isCodeProjectView && hasActiveWorkspace && ideLayout.bottomOpen
   const rightActive =
-    isCodeProjectView && (narrowMode ? narrowIdeSheet === 'right' : ideLayout.rightAgentOpen)
+    isCodeProjectView &&
+    hasActiveWorkspace &&
+    (narrowMode ? narrowIdeSheet === 'right' : ideLayout.rightAgentOpen)
+  const openWorkspaceTip = t('pelago.ide.welcome.openWorkspaceToEnable', '打开工作区后启用此面板')
 
   const companyPill = (
     <button
@@ -186,39 +191,57 @@ export function PelagoEngineeringTopBarStrip({
 
         <Tooltip>
           <TooltipTrigger asChild>
-            <button
-              type="button"
-              data-pelago-eng-action="bottom-terminal"
-              aria-pressed={bottomActive}
-              aria-label={bottomPaneLabel}
-              {...keepPaneFocusPressProps}
-              onClick={handleBottomPaneClick}
-              className={layoutBtnClass(bottomActive)}
-            >
-              <PanelBottom className="size-3.5" aria-hidden />
-            </button>
+            <span className="inline-flex">
+              <button
+                type="button"
+                data-pelago-eng-action="bottom-terminal"
+                aria-pressed={bottomActive}
+                aria-label={workspacePanelsUnavailable ? openWorkspaceTip : bottomPaneLabel}
+                disabled={workspacePanelsUnavailable}
+                {...keepPaneFocusPressProps}
+                onClick={handleBottomPaneClick}
+                className={cn(
+                  layoutBtnClass(bottomActive),
+                  workspacePanelsUnavailable && 'cursor-not-allowed opacity-45'
+                )}
+              >
+                <PanelBottom className="size-3.5" aria-hidden />
+              </button>
+            </span>
           </TooltipTrigger>
           <TooltipContent side="bottom" sideOffset={4}>
-            {bottomPaneLabel}
+            {workspacePanelsUnavailable ? openWorkspaceTip : bottomPaneLabel}
           </TooltipContent>
         </Tooltip>
 
         <Tooltip>
           <TooltipTrigger asChild>
-            <button
-              type="button"
-              data-pelago-eng-action="right-agent"
-              aria-pressed={rightActive}
-              aria-label={t('pelago.ide.toggleRightAgent', 'Toggle Right AI Agent Panel')}
-              {...keepPaneFocusPressProps}
-              onClick={handleRightAgentClick}
-              className={layoutBtnClass(rightActive)}
-            >
-              <PanelRight className="size-3.5" aria-hidden />
-            </button>
+            <span className="inline-flex">
+              <button
+                type="button"
+                data-pelago-eng-action="right-agent"
+                aria-pressed={rightActive}
+                aria-label={
+                  workspacePanelsUnavailable
+                    ? openWorkspaceTip
+                    : t('pelago.ide.toggleRightAgent', 'Toggle Right AI Agent Panel')
+                }
+                disabled={workspacePanelsUnavailable}
+                {...keepPaneFocusPressProps}
+                onClick={handleRightAgentClick}
+                className={cn(
+                  layoutBtnClass(rightActive),
+                  workspacePanelsUnavailable && 'cursor-not-allowed opacity-45'
+                )}
+              >
+                <PanelRight className="size-3.5" aria-hidden />
+              </button>
+            </span>
           </TooltipTrigger>
           <TooltipContent side="bottom" sideOffset={4}>
-            {t('pelago.ide.toggleRightAgent', 'Toggle Right AI Agent Panel')}
+            {workspacePanelsUnavailable
+              ? openWorkspaceTip
+              : t('pelago.ide.toggleRightAgent', 'Toggle Right AI Agent Panel')}
           </TooltipContent>
         </Tooltip>
       </div>

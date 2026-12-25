@@ -5,6 +5,7 @@ import { PELAGO_ARTIFACT_MAX_SOURCE_BYTES } from '../../../shared/ztc-bots/pelag
 import { assertWindowsUsableEntryName } from '../../filesystem/windows-entry-name'
 import { assertNoSymlinkBetween } from '../../pelago-direct/pelago-direct-path-primitives'
 import { hasSensitiveExternalRelativePath } from '../../pelago-direct/pelago-direct-readonly-allowlist'
+import { isSensitiveWorkspaceSecretPath } from '../../pelago-direct/pelago-direct-tool-registry'
 import { readGroundedDocumentFile } from '../../pelago-grounding/pelago-document-source-parser'
 import type { PdfVisionOcrContext } from '../../pelago-grounding/pelago-pdf-vision-ocr'
 import type { GroundingSourceInput } from '../../pelago-grounding/pelago-grounded-artifact-builder'
@@ -167,7 +168,24 @@ export async function resolveArtifactSourceInput(args: {
     await assertNoSymlinkBetween(lexicalRoot, resolvedCandidate)
   }
 
-  const realCandidate = resolve(await realpathAcrossWslDriveMount(windowsFsPath(resolvedCandidate)))
+  let realCandidate: string
+  try {
+    realCandidate = resolve(await realpathAcrossWslDriveMount(windowsFsPath(resolvedCandidate)))
+  } catch (err: unknown) {
+    const code =
+      err && typeof err === 'object' && 'code' in err && typeof err.code === 'string'
+        ? err.code
+        : null
+    if (code === 'ENOENT' || code === 'ENOTDIR') {
+      throw new Error(
+        `Source file not found or inaccessible: "${requestedPath}". Please check the file path.`
+      )
+    }
+    if (code === 'EACCES' || code === 'EPERM') {
+      throw new Error(`Permission denied reading source file: "${requestedPath}".`)
+    }
+    throw err
+  }
   const matchedRoot = findMostSpecificArtifactRoot(allowedRoots, realCandidate)
   if (isAgentCaller && !matchedRoot) {
     throw new Error(
@@ -186,12 +204,14 @@ export async function resolveArtifactSourceInput(args: {
     : null
   if (
     isAgentCaller &&
-    matchedRoot !== botOwnRoot &&
     workspacePath &&
-    hasSensitiveExternalRelativePath(workspacePath)
+    (isSensitiveWorkspaceSecretPath(workspacePath) ||
+      (matchedRoot !== botOwnRoot && hasSensitiveExternalRelativePath(workspacePath)))
   ) {
     throw new Error(
-      `Refusing to read sensitive file "${workspacePath}" from external workspace.`
+      matchedRoot === botOwnRoot
+        ? `Refusing to read sensitive credential file "${workspacePath}" from bot workspace.`
+        : `Refusing to read sensitive file "${workspacePath}" from external workspace.`
     )
   }
   let effectiveWorktreeId =

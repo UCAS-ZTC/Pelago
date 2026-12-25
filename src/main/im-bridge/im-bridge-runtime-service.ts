@@ -1,11 +1,16 @@
 // Top-level runtime service wiring Feishu/Telegram transports, pairing, commands, chat, approvals & events.
 import { dirname } from 'node:path'
-import type {
-  ImBridgeActivePairingInfo,
-  ImBridgeChannelId,
-  ImBridgeSnapshot,
-  ImChannelDiagnosticReport
+import {
+  isSafeImChannelId,
+  type ImBridgeActivePairingInfo,
+  type ImBridgeChannelId,
+  type ImBridgeSnapshot,
+  type ImChannelDiagnosticReport
 } from '../../shared/im-bridge/im-bridge-schemas'
+import {
+  defaultImChannelAdapterRegistry,
+  type ImChannelAdapterRegistry
+} from './im-bridge-adapter-registry'
 import type { ZtcEventEnvelope } from '../../shared/ztc-events/ztc-event-types'
 import type { BotsDbWorkerClient } from '../bots/db-worker/bots-db-worker-client'
 import { subscribeSystemPowerLifecycle } from '../power/system-power-lifecycle'
@@ -38,6 +43,7 @@ import { createImBridgeSubsystems } from './im-bridge-runtime-subsystems'
 import { resolveRuntimeDigestLocale } from './im-bridge-runtime-wiring'
 
 export class ImBridgeRuntimeService {
+  readonly registry: ImChannelAdapterRegistry
   readonly configStore: ImBridgeConfigStore
   readonly pairing: ImBridgePairingStore
   readonly transports: ImBridgeChannelTransports
@@ -56,9 +62,15 @@ export class ImBridgeRuntimeService {
   constructor(
     private readonly runtime: () => OrcaRuntimeService,
     private readonly notifyChanged: () => void,
-    options?: { configStore?: ImBridgeConfigStore; db?: ImBridgeDbRemote }
+    options?: {
+      configStore?: ImBridgeConfigStore
+      db?: ImBridgeDbRemote
+      registry?: ImChannelAdapterRegistry
+    }
   ) {
-    this.configStore = options?.configStore ?? createImBridgeConfigStore()
+    this.registry = options?.registry ?? defaultImChannelAdapterRegistry
+    this.configStore =
+      options?.configStore ?? createImBridgeConfigStore({ registry: this.registry })
     this.durableDb = options?.db
     this.pairing = new ImBridgePairingStore(this.configStore)
     if (!options?.configStore) {
@@ -77,6 +89,9 @@ export class ImBridgeRuntimeService {
       db: this.durableDb
     })
     this.transports = subsystems.transports
+    if (options?.registry) {
+      this.transports.setRegistry(options.registry)
+    }
     this.approvalSync = subsystems.approvalSync
     this.chatRouter = subsystems.chatRouter
     this.commandRouter = subsystems.commandRouter
@@ -134,7 +149,7 @@ export class ImBridgeRuntimeService {
     return run
   }
 
-  private reconcileTransports(forceChannel?: ImBridgeChannelId | 'all'): Promise<void> {
+  private reconcileTransports(forceChannel?: string): Promise<void> {
     return this.runSerialized(async () => {
       if (this.disposed) {
         return
@@ -143,21 +158,29 @@ export class ImBridgeRuntimeService {
       if (this.disposed) {
         return
       }
-      const anyEnabled = config.feishu.enabled || config.telegram.enabled
+      const adapters = this.registry.list()
+      const extraConfigs: Record<string, Record<string, unknown>> = {}
+      let anyEnabled = false
+      for (const adapter of adapters) {
+        const chCfg = isSafeImChannelId(adapter.id)
+          ? (config[adapter.id] as unknown as Record<string, unknown>)
+          : await this.configStore.readChannelConfig(adapter.id)
+        if (!isSafeImChannelId(adapter.id)) {
+          extraConfigs[adapter.id] = chCfg
+        }
+        if (adapter.isEnabled(chCfg)) {
+          anyEnabled = true
+        }
+      }
       if (!anyEnabled && !this.started) {
         return
       }
-      const [feishuSecret, telegramSecret] = await Promise.all([
-        this.configStore.vault.getSecret('feishu').catch(() => null),
-        this.configStore.vault.getSecret('telegram').catch(() => null)
-      ])
+      const secretEntries = await Promise.all(
+        adapters.map(async (a) => [a.id, await this.configStore.readChannelSecret(a.id).catch(() => null)] as const)
+      )
+      const secrets = Object.fromEntries(secretEntries)
       if (!this.disposed) {
-        // Reconcile transports BEFORE starting subsystems so recovered pending replies/cards find live clients.
-        this.transports.reconcile(
-          config,
-          { feishu: feishuSecret, telegram: telegramSecret },
-          forceChannel
-        )
+        this.transports.reconcile(config, secrets, forceChannel, extraConfigs)
         if (anyEnabled) {
           this.ensureSubsystemsStarted()
           void this.chatRouter.reconcilePendingNow().catch(() => undefined)
@@ -180,7 +203,7 @@ export class ImBridgeRuntimeService {
     )
   }
 
-  private async finishMutated(forceChannel?: ImBridgeChannelId | 'all'): Promise<ImBridgeSnapshot> {
+  private async finishMutated(forceChannel?: string): Promise<ImBridgeSnapshot> {
     await this.reconcileTransports(forceChannel)
     this.notifyChanged()
     return this.getSnapshot()
@@ -196,16 +219,18 @@ export class ImBridgeRuntimeService {
       durableStoreReady: Boolean(this.durableDb)
     })
 
-  async updateFeishu(patch: FeishuConfigUpdateInput): Promise<ImBridgeSnapshot> {
+  async updateChannel(channel: string, patch: Record<string, unknown>): Promise<ImBridgeSnapshot> {
     this.assertAlive()
-    await this.configStore.updateFeishu(patch)
+    await this.configStore.updateChannel(channel, patch)
     return this.finishMutated()
   }
 
+  async updateFeishu(patch: FeishuConfigUpdateInput): Promise<ImBridgeSnapshot> {
+    return this.updateChannel('feishu', patch as Record<string, unknown>)
+  }
+
   async updateTelegram(patch: TelegramConfigUpdateInput): Promise<ImBridgeSnapshot> {
-    this.assertAlive()
-    await this.configStore.updateTelegram(patch)
-    return this.finishMutated()
+    return this.updateChannel('telegram', patch as Record<string, unknown>)
   }
 
   async updateVoice(patch: ImVoiceConfigUpdateInput): Promise<ImBridgeSnapshot> {
@@ -215,13 +240,14 @@ export class ImBridgeRuntimeService {
     return this.getSnapshot()
   }
 
-  diagnose = (channel: ImBridgeChannelId): Promise<ImChannelDiagnosticReport> => {
+  diagnose = (channel: string): Promise<ImChannelDiagnosticReport> => {
     this.assertAlive()
     return runImBridgeChannelDiagnostic(
       {
         configStore: this.configStore,
         getLocale: () => resolveRuntimeDigestLocale(this.runtime()),
-        onTelegramCommandSync: (sync) => this.transports.recordTelegramCommandSync(sync)
+        onTelegramCommandSync: (sync) => this.transports.recordTelegramCommandSync(sync),
+        registry: this.registry
       },
       channel
     )

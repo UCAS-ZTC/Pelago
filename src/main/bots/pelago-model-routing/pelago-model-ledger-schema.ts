@@ -38,6 +38,9 @@ CREATE TABLE IF NOT EXISTS pelago_model_usage_events (
 );
 CREATE INDEX IF NOT EXISTS idx_pelago_usage_bot_time ON pelago_model_usage_events(bot_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_pelago_usage_time ON pelago_model_usage_events(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_pelago_usage_session_time ON pelago_model_usage_events(session_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_pelago_usage_dept_time ON pelago_model_usage_events(dept_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_pelago_usage_scope_time ON pelago_model_usage_events(usage_scope, created_at DESC);
 CREATE TABLE IF NOT EXISTS pelago_cache_affinity (
   scope_key TEXT PRIMARY KEY,
   provider_id TEXT NOT NULL,
@@ -59,6 +62,151 @@ export const MODEL_LEDGER_MIGRATION_SQLS: readonly string[] = [
   "ALTER TABLE pelago_model_usage_events ADD COLUMN usage_scope TEXT NOT NULL DEFAULT ''",
   "ALTER TABLE pelago_model_usage_events ADD COLUMN token_source TEXT NOT NULL DEFAULT 'unknown'"
 ]
+
+export const MODEL_LEDGER_INDEX_SQLS: readonly string[] = [
+  'CREATE INDEX IF NOT EXISTS idx_pelago_usage_session_time ON pelago_model_usage_events(session_id, created_at DESC)',
+  'CREATE INDEX IF NOT EXISTS idx_pelago_usage_dept_time ON pelago_model_usage_events(dept_id, created_at DESC)',
+  'CREATE INDEX IF NOT EXISTS idx_pelago_usage_scope_time ON pelago_model_usage_events(usage_scope, created_at DESC)'
+]
+
+export type ModelLedgerSpendTotals = {
+  dailyUsd: number
+  weeklyUsd: number
+  dailyQuotaUnits: number
+}
+
+export type ModelLedgerGroupedSpendRow = {
+  botId: string
+  deptId: string | null
+  usageScope: string
+  routingSource: string
+  dailyUsd: number
+  weeklyUsd: number
+  dailyQuotaUnits: number
+}
+
+export type ModelLedgerSpendTotalsSnapshot = {
+  company: ModelLedgerSpendTotals
+  byBot: Record<string, ModelLedgerSpendTotals>
+  rows: ModelLedgerGroupedSpendRow[]
+}
+
+export const ALL_SPEND_TOTALS_SNAPSHOT_SQL = `SELECT
+  bot_id, dept_id, usage_scope, routing_source,
+  COALESCE(SUM(CASE WHEN created_at >= ? AND cost_basis != 'unmetered' THEN cost_usd ELSE 0 END), 0) AS daily_usd,
+  COALESCE(SUM(CASE WHEN cost_basis != 'unmetered' THEN cost_usd ELSE 0 END), 0) AS weekly_usd,
+  COALESCE(SUM(CASE WHEN created_at >= ? AND billing_kind != 'local' THEN CASE WHEN quota_weight > 0 THEN quota_weight ELSE 1 END ELSE 0 END), 0) AS daily_quota
+FROM pelago_model_usage_events
+WHERE created_at >= ?
+GROUP BY bot_id, dept_id, usage_scope, routing_source`
+
+const roundSpendUsd = (v: number): number => Math.round(v * 10_000) / 10_000
+const roundSpendQuota = (v: number): number => Math.round(v * 100) / 100
+
+function isCompanyScopeRow(row: {
+  botId: string
+  usageScope: string
+  routingSource: string
+}): boolean {
+  if (row.usageScope === 'company') {
+    return true
+  }
+  return (
+    !row.usageScope &&
+    row.botId !== '__direct__' &&
+    row.botId !== '__engineering__' &&
+    row.routingSource !== 'avatar-generation'
+  )
+}
+
+export function buildSpendTotalsSnapshot(
+  rawRows: readonly {
+    bot_id: string
+    dept_id: string | null
+    usage_scope: string | null
+    routing_source: string | null
+    daily_usd: number
+    weekly_usd: number
+    daily_quota: number
+  }[]
+): ModelLedgerSpendTotalsSnapshot {
+  let compDaily = 0
+  let compWeekly = 0
+  let compQuota = 0
+  const botAcc = new Map<string, { daily: number; weekly: number; quota: number }>()
+  const rows: ModelLedgerGroupedSpendRow[] = []
+  for (const r of rawRows) {
+    const dailyUsd = Number.isFinite(r.daily_usd) && r.daily_usd > 0 ? r.daily_usd : 0
+    const weeklyUsd = Number.isFinite(r.weekly_usd) && r.weekly_usd > 0 ? r.weekly_usd : 0
+    const dailyQuotaUnits = Number.isFinite(r.daily_quota) && r.daily_quota > 0 ? r.daily_quota : 0
+    const row: ModelLedgerGroupedSpendRow = {
+      botId: r.bot_id,
+      deptId: r.dept_id ?? null,
+      usageScope: r.usage_scope ?? '',
+      routingSource: r.routing_source ?? '',
+      dailyUsd,
+      weeklyUsd,
+      dailyQuotaUnits
+    }
+    rows.push(row)
+    if (isCompanyScopeRow(row)) {
+      compDaily += dailyUsd
+      compWeekly += weeklyUsd
+      compQuota += dailyQuotaUnits
+    }
+    const existing = botAcc.get(row.botId)
+    if (existing) {
+      existing.daily += dailyUsd
+      existing.weekly += weeklyUsd
+      existing.quota += dailyQuotaUnits
+    } else {
+      botAcc.set(row.botId, { daily: dailyUsd, weekly: weeklyUsd, quota: dailyQuotaUnits })
+    }
+  }
+  const byBot: Record<string, ModelLedgerSpendTotals> = {}
+  for (const [botId, acc] of botAcc) {
+    byBot[botId] = {
+      dailyUsd: roundSpendUsd(acc.daily),
+      weeklyUsd: roundSpendUsd(acc.weekly),
+      dailyQuotaUnits: roundSpendQuota(acc.quota)
+    }
+  }
+  return {
+    company: {
+      dailyUsd: roundSpendUsd(compDaily),
+      weeklyUsd: roundSpendUsd(compWeekly),
+      dailyQuotaUnits: roundSpendQuota(compQuota)
+    },
+    byBot,
+    rows
+  }
+}
+
+export function computeDepartmentTotalsFromSnapshot(
+  snapshot: ModelLedgerSpendTotalsSnapshot,
+  deptIds: readonly string[],
+  memberBotIds?: readonly string[]
+): ModelLedgerSpendTotals {
+  const deptSet = new Set(deptIds.filter(Boolean))
+  const botSet = new Set((memberBotIds ?? []).filter(Boolean))
+  let dailyUsd = 0
+  let weeklyUsd = 0
+  let dailyQuotaUnits = 0
+  for (const row of snapshot.rows) {
+    const matchDept = row.deptId !== null && deptSet.has(row.deptId)
+    const matchNullDeptMember = row.deptId === null && botSet.has(row.botId)
+    if (matchDept || matchNullDeptMember) {
+      dailyUsd += row.dailyUsd
+      weeklyUsd += row.weeklyUsd
+      dailyQuotaUnits += row.dailyQuotaUnits
+    }
+  }
+  return {
+    dailyUsd: roundSpendUsd(dailyUsd),
+    weeklyUsd: roundSpendUsd(weeklyUsd),
+    dailyQuotaUnits: roundSpendQuota(dailyQuotaUnits)
+  }
+}
 
 export function buildSummarizeUsageSql(whereClause: string): string {
   return `SELECT bot_id, agent, model, tier, billing_kind, cost_basis, routing_source, task_kind, usage_scope,

@@ -37,6 +37,18 @@ export {
   assertProtectedRemoteWorkspacePath,
   resolveRemotePosixPath
 } from './workspace-bridge/direct-workspace-bridge'
+import { isSensitiveWorkspaceSecretPath } from './pelago-direct-tool-registry'
+import {
+  assertNotProtectedBotToolsPath,
+  assertSensitiveReadAllowed,
+  isApprovedSensitiveReadPath,
+  withApprovedSensitiveReadPath
+} from './pelago-direct-sensitive-read-grant'
+export {
+  isApprovedSensitiveReadPath,
+  isSensitiveWorkspaceSecretPath,
+  withApprovedSensitiveReadPath
+}
 
 function combinedExternalReadOptions(
   options?: DirectReadSandboxOptions & DirectWriteSandboxOptions
@@ -85,8 +97,14 @@ async function resolveRootAndCandidate(
 export async function resolveSandboxedReadPath(
   launchDirectory: string,
   rawPath: string,
-  options?: DirectReadSandboxOptions & DirectWriteSandboxOptions
-): Promise<{ realRoot: string; targetPath: string; displayPath: string }> {
+  options?: DirectReadSandboxOptions &
+    DirectWriteSandboxOptions & { actsForOwner?: boolean; approvedSensitiveRead?: boolean }
+): Promise<{
+  realRoot: string
+  targetPath: string
+  displayPath: string
+  isExternalReadonly?: boolean
+}> {
   let rootResult: { realRoot: string; resolved: string; realTarget: string }
   try {
     rootResult = await resolveRootAndCandidate(launchDirectory, rawPath)
@@ -100,7 +118,12 @@ export async function resolveSandboxedReadPath(
     ) {
       const allowed = await resolveAllowedExternalReadPath(rawPath, extOptions)
       if (allowed) {
-        return allowed
+        assertSensitiveReadAllowed(
+          allowed.displayPath,
+          [allowed.displayPath, allowed.targetPath],
+          options
+        )
+        return { ...allowed, isExternalReadonly: true }
       }
     }
     throw error
@@ -118,7 +141,14 @@ export async function resolveSandboxedReadPath(
   if (!info.isFile()) {
     throw new PathSandboxError(`Path "${rawPath}" is not a regular file.`)
   }
-  return { realRoot, targetPath: fsTarget, displayPath: toDisplayRelPath(realRoot, resolved) }
+  const displayPath = toDisplayRelPath(realRoot, resolved)
+  const realDisplayPath = toDisplayRelPath(realRoot, realTarget)
+  assertSensitiveReadAllowed(
+    realDisplayPath,
+    [displayPath, realDisplayPath, resolved, realTarget],
+    options
+  )
+  return { realRoot, targetPath: fsTarget, displayPath }
 }
 
 /** Resolves an existing directory inside `launchDirectory` or explicit read-only allowlists (defaults to workspace root). */
@@ -158,41 +188,6 @@ export async function resolveSandboxedDirPath(
     throw new PathSandboxError(`Path "${rawPath}" is not a directory.`)
   }
   return { realRoot, dirPath: fsDir, displayPath: toDisplayRelPath(realRoot, realTarget) }
-}
-
-const ALWAYS_PROTECTED_PATH_SEGMENTS = new Set([
-  '.git',
-  '.orca',
-  '.husky',
-  '.githooks',
-  '.gitattributes',
-  '.gitmodules'
-])
-
-function assertNotProtectedBotToolsPath(
-  realRoot: string,
-  resolved: string,
-  realTarget: string
-): void {
-  for (const candidate of [resolved, realTarget]) {
-    const relPosix = toDisplayRelPath(realRoot, candidate).toLowerCase()
-    if (relPosix === '.orca/bot-tools.json' || relPosix.startsWith('.orca/bot-tool-credentials')) {
-      throw new PathSandboxError(
-        'Cannot modify protected Pelago MCP tool configuration files from coding tools.'
-      )
-    }
-    const segments = relPosix.split('/').filter(Boolean)
-    if (segments.some((seg) => seg === '.orca')) {
-      throw new PathSandboxError(
-        'Cannot modify protected Pelago configuration files from coding tools.'
-      )
-    }
-    if (segments.some((seg) => ALWAYS_PROTECTED_PATH_SEGMENTS.has(seg))) {
-      throw new PathSandboxError(
-        'Cannot modify protected git hook, git metadata, or git config files from coding tools.'
-      )
-    }
-  }
 }
 
 /** Resolves a file path for creation or overwrite; forbids symlinks, junctions & unsafe Windows names. */

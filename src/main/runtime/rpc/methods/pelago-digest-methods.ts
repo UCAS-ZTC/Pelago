@@ -4,21 +4,11 @@ import {
   PelagoDigestStatusParams
 } from '../../../../shared/ztc-bots/pelago-operating-digest-rpc'
 import { generatePelagoOperatingDigestOnHost } from '../../../bots/pelago-org/pelago-operating-digest-service'
-import { getContextBotCliAuth } from '../server/bot-cli-auth-tokens'
-import { isAgentRpcCaller } from '../callers/rpc-caller-identity'
-import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
+import { assertHostDesktopOwner } from './bots-caller-gates'
+import { defineMethod, type RpcContext } from '../core'
 
 function requireDigestOwner(context: RpcContext): void {
-  if (
-    !context.caller ||
-    context.plugin ||
-    getContextBotCliAuth(context) !== null ||
-    isAgentRpcCaller(context.caller) ||
-    context.callerScope?.kind === 'mobile' ||
-    (context.callerScope?.kind === 'runtime-paired' && context.callerScope.browser === true)
-  ) {
-    throw new InvalidArgumentError('Only the desktop owner can generate host operating digests.')
-  }
+  assertHostDesktopOwner(context, 'Only the desktop owner can generate host operating digests.')
 }
 
 export const PELAGO_DIGEST_METHODS = [

@@ -1,6 +1,7 @@
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import { z } from 'zod'
 import { isChromeExtensionId } from '../../../shared/browser/extensions/browser-extension-url'
 import type {
@@ -47,8 +48,10 @@ export function registerBrowserExtensionHandlers(ipc: IpcHandleRegistrar = ipcMa
   registerBrowserExtensionToolbarHandlers(ipc)
   registerBrowserExtensionSidePanelHandlers(ipc)
   registerBrowserExtensionWebStoreHandlers(ipc)
-  ipc.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
     'browserExtensions:list',
+    'main-only',
     (event, args: unknown): Promise<BrowserExtensionListResult> => {
       const parsed = profileArgs.safeParse(args)
       if (!isTrustedBrowserRenderer(event.sender) || !parsed.success) {
@@ -57,7 +60,7 @@ export function registerBrowserExtensionHandlers(ipc: IpcHandleRegistrar = ipcMa
       return listBrowserExtensionsForProfile(parsed.data.profileId)
     }
   )
-  ipc.handle('browserExtensions:setEnabled', (event, args: unknown) => {
+  trustedIpc.handle('browserExtensions:setEnabled', 'main-only', (event, args: unknown) => {
     const parsed = extensionArgs.extend({ enabled: z.boolean() }).safeParse(args)
     if (!isTrustedBrowserRenderer(event.sender) || !parsed.success) {
       return UNTRUSTED
@@ -65,35 +68,35 @@ export function registerBrowserExtensionHandlers(ipc: IpcHandleRegistrar = ipcMa
     const { profileId, extensionId, enabled } = parsed.data
     return setBrowserExtensionEnabled(profileId, extensionId, enabled)
   })
-  ipc.handle('browserExtensions:remove', (event, args: unknown) => {
+  trustedIpc.handle('browserExtensions:remove', 'main-only', (event, args: unknown) => {
     const parsed = extensionArgs.safeParse(args)
     if (!isTrustedBrowserRenderer(event.sender) || !parsed.success) {
       return UNTRUSTED
     }
     return removeBrowserExtension(parsed.data.extensionId)
   })
-  ipc.handle('browserExtensions:loadUnpacked', (event, args: unknown) => {
+  trustedIpc.handle('browserExtensions:loadUnpacked', 'main-only', (event, args: unknown) => {
     const parsed = profileArgs.extend({ directory: z.string().min(1) }).safeParse(args)
     if (!isTrustedBrowserRenderer(event.sender) || !parsed.success) {
       return UNTRUSTED
     }
     return addUnpackedBrowserExtension(parsed.data.profileId, parsed.data.directory)
   })
-  ipc.handle('browserExtensions:reload', (event, args: unknown) => {
+  trustedIpc.handle('browserExtensions:reload', 'main-only', (event, args: unknown) => {
     const parsed = extensionArgs.safeParse(args)
     if (!isTrustedBrowserRenderer(event.sender) || !parsed.success) {
       return UNTRUSTED
     }
     return reloadUnpackedBrowserExtension(parsed.data.extensionId)
   })
-  ipc.handle('browserExtensions:openOptions', (event, args: unknown) => {
+  trustedIpc.handle('browserExtensions:openOptions', 'main-only', (event, args: unknown) => {
     const parsed = extensionArgs.safeParse(args)
     if (!isTrustedBrowserRenderer(event.sender) || !parsed.success) {
       return UNTRUSTED
     }
     return openBrowserExtensionOptions(parsed.data.profileId, parsed.data.extensionId)
   })
-  ipc.handle('browserExtensions:reviewUpdate', (event, args: unknown) => {
+  trustedIpc.handle('browserExtensions:reviewUpdate', 'main-only', (event, args: unknown) => {
     const parsed = extensionArgs.safeParse(args)
     if (!isTrustedBrowserRenderer(event.sender) || !parsed.success) {
       return UNTRUSTED

@@ -19,6 +19,8 @@ const mocks = vi.hoisted(() => ({
   fetchPelagoModelCatalog: vi.fn(),
   listZtcEventRules: vi.fn(),
   listModelFabricProviders: vi.fn(),
+  upsertModelFabricProvider: vi.fn(),
+  upsertModelFabricRouteGroup: vi.fn(),
   listPelagoPipelines: vi.fn(),
   fetchPelagoA2aStatus: vi.fn(),
   importSnapshotDepartments: vi.fn(),
@@ -51,7 +53,9 @@ vi.mock('@/components/settings/bots/ztc-shared/pelago-model-registry-client', ()
   savePelagoModelPolicy: vi.fn()
 }))
 vi.mock('@/components/settings/bots/ztc-shared/pelago-model-fabric-client', () => ({
-  listModelFabricProviders: (...args: unknown[]) => mocks.listModelFabricProviders(...args)
+  listModelFabricProviders: (...args: unknown[]) => mocks.listModelFabricProviders(...args),
+  upsertModelFabricProvider: (...args: unknown[]) => mocks.upsertModelFabricProvider(...args),
+  upsertModelFabricRouteGroup: (...args: unknown[]) => mocks.upsertModelFabricRouteGroup(...args)
 }))
 vi.mock('@/components/ztc-events/ztc-events-client', () => ({
   listZtcEventRules: (...args: unknown[]) => mocks.listZtcEventRules(...args),
@@ -148,6 +152,8 @@ beforeEach(() => {
   mocks.fetchPelagoModelCatalog.mockResolvedValue({ overrides: [], companyPolicy: null })
   mocks.listZtcEventRules.mockResolvedValue({ rules: [] })
   mocks.listModelFabricProviders.mockResolvedValue({ providers: [], routeGroups: [] })
+  mocks.upsertModelFabricProvider.mockResolvedValue({ provider: {} })
+  mocks.upsertModelFabricRouteGroup.mockResolvedValue({ routeGroup: {} })
   mocks.listPelagoPipelines.mockResolvedValue({ pipelines: [] })
   mocks.fetchPelagoA2aStatus.mockResolvedValue({ peers: [] })
   mocks.exportSnapshotTopicsAndBots.mockResolvedValue({ sharedTopics: undefined, bots: undefined })
@@ -519,5 +525,128 @@ describe('Pelago Company Snapshot headBotId preservation, merge defaults, and im
     expect(msg).toContain('2 topics')
     expect(msg).toContain('1 pipelines')
     expect(msg).toContain('2 route groups')
+  })
+
+  it('R2-13: detects origin-bound keyed provider conflicts in replace preview and skips or resets cleanly without mid-import crashes', async () => {
+    const liveOpenAiProvider = {
+      id: 'openai',
+      label: 'OpenAI Official',
+      presetId: 'openai',
+      protocol: 'openai-chat',
+      baseUrl: 'https://api.openai.com/v1',
+      authHeaderMode: 'bearer',
+      enabled: true,
+      keys: [
+        {
+          keyId: 'k1',
+          label: 'Primary',
+          maskedTail: '…9999',
+          enabled: true,
+          order: 0,
+          addedAt: 1
+        }
+      ],
+      models: [{ id: 'gpt-4o-mini', enabled: true }],
+      failover: { cooldownMs: 60_000, maxAttempts: 2 },
+      createdAt: 1,
+      updatedAt: 1
+    }
+    const incoming: PelagoCompanySnapshot = {
+      schemaVersion: PELAGO_SNAPSHOT_SCHEMA_VERSION,
+      exportedAt: 1000,
+      modelFabricProviders: [
+        {
+          id: 'openai',
+          label: 'OpenAI Corporate Relay',
+          presetId: 'openai',
+          protocol: 'openai-chat',
+          baseUrl: 'https://relay.example.com/v1',
+          authHeaderMode: 'bearer',
+          enabled: true,
+          requiresApiKey: true,
+          models: [{ id: 'gpt-4o-mini', enabled: true }],
+          failover: { cooldownMs: 60_000, maxAttempts: 2 }
+        },
+        {
+          id: 'new-provider',
+          label: 'Fresh Provider',
+          presetId: 'custom',
+          protocol: 'openai-chat',
+          baseUrl: 'https://fresh.example.com/v1',
+          authHeaderMode: 'bearer',
+          enabled: true,
+          requiresApiKey: true,
+          models: [{ id: 'fresh-1', enabled: true }],
+          failover: { cooldownMs: 60_000, maxAttempts: 2 }
+        }
+      ]
+    }
+
+    mocks.fetchPelagoOrgState.mockResolvedValue(makeDefaultOrgState())
+    mocks.listLiveHostBotsForSnapshot.mockResolvedValue([])
+    mocks.listModelFabricProviders.mockResolvedValue({
+      providers: [liveOpenAiProvider],
+      routeGroups: []
+    })
+    mocks.importSnapshotDepartments.mockResolvedValue({
+      departmentsApplied: 0,
+      snapshotIdToLiveId: new Map()
+    })
+    mocks.importSnapshotTopicsAndBots.mockResolvedValue({
+      topicsApplied: 0,
+      botsApplied: 0,
+      botIdMap: new Map()
+    })
+
+    // Preview detects origin-bound conflict in replace mode (and NOT in merge mode).
+    const mergePreview = await previewPelagoSnapshotImport(incoming, { kind: 'local' }, 'merge', false)
+    expect(mergePreview.modelFabricOriginResetProviderIds).toEqual([])
+
+    const replacePreview = await previewPelagoSnapshotImport(
+      incoming,
+      { kind: 'local' },
+      'replace',
+      false
+    )
+    expect(replacePreview.modelFabricOriginResetProviderIds).toEqual(['openai'])
+    expect(replacePreview.modelFabricProvidersToAdd).toBe(1)
+    expect(replacePreview.modelFabricProvidersToUpdate).toBe(0)
+
+    // Without explicit consent, protected provider is skipped safely while the rest of import succeeds.
+    const skippedSummary = await applyPelagoSnapshotImport({
+      incoming,
+      target: { kind: 'local' },
+      mode: 'replace',
+      includeShellRules: false,
+      resetOriginBoundKeys: false
+    })
+    expect(skippedSummary.providersSkippedOriginProtected).toBe(1)
+    expect(skippedSummary.providersSkippedOriginProtectedIds).toEqual(['openai'])
+    expect(skippedSummary.providersApplied).toBe(1)
+    expect(mocks.upsertModelFabricProvider).toHaveBeenCalledTimes(1)
+    expect(mocks.upsertModelFabricProvider).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'new-provider' }),
+      { kind: 'local' }
+    )
+
+    // With explicit consent, protected provider receives resetKeysOnOriginChange: true and succeeds.
+    mocks.upsertModelFabricProvider.mockClear()
+    const resetSummary = await applyPelagoSnapshotImport({
+      incoming,
+      target: { kind: 'local' },
+      mode: 'replace',
+      includeShellRules: false,
+      resetOriginBoundKeys: true
+    })
+    expect(resetSummary.providersSkippedOriginProtected).toBe(0)
+    expect(resetSummary.providersApplied).toBe(2)
+    expect(mocks.upsertModelFabricProvider).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'openai',
+        baseUrl: 'https://relay.example.com/v1',
+        resetKeysOnOriginChange: true
+      }),
+      { kind: 'local' }
+    )
   })
 })

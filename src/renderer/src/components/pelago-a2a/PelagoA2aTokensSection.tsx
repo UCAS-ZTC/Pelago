@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import type { PelagoA2aClientTokenMeta } from '../../../../shared/pelago-a2a/pelago-a2a-contract'
 
@@ -93,6 +94,15 @@ export function PelagoA2aTokensSection({
   const skillIds = exposedSkills.map((s) => s.id)
   const activeScopedSkills = selectedSkillIds.filter((id) => skillIds.includes(id))
   const canCopyPairing = Boolean(cardUrl || endpointUrl)
+  const missingMintInputs =
+    !tokenLabel.trim() || (!allowAllSkills && activeScopedSkills.length === 0)
+  const mintDisabledReason =
+    !busy && !offline && missingMintInputs
+      ? t(
+          'pelago.a2a.mintTokenDisabledReason',
+          'Enter a token label and select at least one allowed skill.'
+        )
+      : undefined
 
   const handleCopyPairing = (includeToken: boolean) => {
     onCopyText(
@@ -235,19 +245,30 @@ export function PelagoA2aTokensSection({
         >
           <SlidersHorizontal className="size-3" aria-hidden />
         </Button>
-        <Button
-          size="xs"
-          disabled={
-            busy ||
-            offline ||
-            !tokenLabel.trim() ||
-            (!allowAllSkills && activeScopedSkills.length === 0)
-          }
-          onClick={handleMintSubmit}
-        >
-          <Plus className="size-3" aria-hidden />
-          {t('pelago.a2a.createToken', 'Mint Token')}
-        </Button>
+        {(() => {
+          const mintButton = (
+            <Button size="xs" disabled={busy || offline || missingMintInputs} onClick={handleMintSubmit}>
+              <Plus className="size-3" aria-hidden />
+              {t('pelago.a2a.createToken', 'Mint Token')}
+            </Button>
+          )
+          return mintDisabledReason ? (
+            <TooltipProvider delayDuration={150}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="inline-flex cursor-not-allowed" title={mintDisabledReason}>
+                    {mintButton}
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent side="top" sideOffset={4}>
+                  {mintDisabledReason}
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          ) : (
+            mintButton
+          )
+        })()}
       </div>
 
       {showQuotas ? (

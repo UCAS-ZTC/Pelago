@@ -1,69 +1,25 @@
 // Strict positive allowlist for single read-only shell commands under Pelago Direct governance.
 import { tokenizeStrictSingleCommand } from './pelago-direct-command-tokenizer'
+import {
+  isAllowedExternalGitLogArgs,
+  isUnsafeGitArg,
+  READONLY_GIT_NEGATIVE_PATHSPECS
+} from './pelago-direct-readonly-git-rules'
+
+export { READONLY_GIT_NEGATIVE_PATHSPECS }
 
 const ZERO_ARG_READONLY_CMDS = new Set(['pwd', 'whoami', 'hostname'])
 const SAFE_GIT_READONLY_SUBCMDS = new Set(['status', 'log', 'diff', 'show', 'rev-parse', 'branch'])
-const FORBIDDEN_GIT_FLAGS = new Set([
-  '-c',
-  '-C',
-  '--git-dir',
-  '--work-tree',
-  '--no-index',
-  '--ext-diff',
-  '--textconv',
-  '--output',
-  '-o',
-  '-D',
-  '-d',
-  '-m',
-  '-M',
-  '-f',
-  '--force',
-  '--delete',
-  '--move',
-  '--copy',
-  '--set-upstream-to',
-  '--unset-upstream'
-])
-
-function isUnsafeGitArg(arg: string): boolean {
-  if (
-    arg === '..' ||
-    arg.startsWith('../') ||
-    arg.startsWith('..\\') ||
-    arg.includes('/..') ||
-    arg.includes('\\..') ||
-    arg.startsWith('/') ||
-    arg.startsWith('\\') ||
-    arg.startsWith('~') ||
-    /^[a-zA-Z]:/.test(arg) ||
-    /[|&;<>`$(){}\r\n]/.test(arg)
-  ) {
-    return true
-  }
-  const flagName = arg.includes('=') ? arg.slice(0, arg.indexOf('=')) : arg
-  if (FORBIDDEN_GIT_FLAGS.has(flagName)) {
-    return true
-  }
-  const lower = arg.replace(/\\/g, '/').toLowerCase()
-  if (
-    lower === '.orca' ||
-    lower.startsWith('.orca/') ||
-    lower.includes('/.orca/') ||
-    lower === '.env' ||
-    lower.startsWith('.env.') ||
-    lower.includes('/.env')
-  ) {
-    return true
-  }
-  return false
-}
+const EXTERNAL_TRIGGER_SAFE_GIT_SUBCMDS = new Set(['status', 'rev-parse', 'branch', 'log'])
 
 /**
  * Strict positive allowlist for single read-only shell commands (no file-reading binaries like `cat`/`ls`
- * that bypass `resolveSandboxedReadPath`, no chaining, no redirects/subshells, no external API connectors).
+ * that bypass `resolveSandboxedReadPath`, no chaining, no redirects/subshells, no sensitive git object paths).
  */
-export function isStrictReadOnlyShellCommand(command: string): boolean {
+export function isStrictReadOnlyShellCommand(
+  command: string,
+  options?: { actsForOwner?: boolean }
+): boolean {
   const trimmed = command.trim()
   if (!trimmed) {
     return false
@@ -84,11 +40,77 @@ export function isStrictReadOnlyShellCommand(command: string): boolean {
     return false
   }
   const rest = tokens.slice(2).map((t) => t.text)
+  if (options?.actsForOwner === false) {
+    if (!EXTERNAL_TRIGGER_SAFE_GIT_SUBCMDS.has(sub)) {
+      return false
+    }
+    if (sub === 'log') {
+      return isAllowedExternalGitLogArgs(rest)
+    }
+  }
   if (sub === 'branch') {
-    // Only allow `git branch`, `git branch --show-current`, or `git branch --list` (never create/delete branches).
     return rest.every(
       (arg) => arg === '--show-current' || arg === '--list' || arg === '-a' || arg === '--all'
     )
   }
-  return rest.every((arg) => !isUnsafeGitArg(arg))
+  if (!rest.every((arg) => !isUnsafeGitArg(arg))) {
+    return false
+  }
+  if (sub === 'show') {
+    // Never allow mixing `<rev>:<path>` blob specs with other positional revs or `--` pathspecs in `git show`.
+    const colonArgs = rest.filter((a) => !a.startsWith('-') && a.includes(':'))
+    if (colonArgs.length > 0) {
+      const nonFlagArgs = rest.filter((a) => !a.startsWith('-'))
+      if (colonArgs.length !== 1 || nonFlagArgs.length !== 1 || rest.includes('--')) {
+        return false
+      }
+    }
+  }
+  return true
+}
+
+/**
+ * Builds direct `git` argv with recursive case-insensitive negative exclusion pathspecs appended
+ * for allowed read-only `git diff`, `git log`, and `git show <rev>` commands so tracked sensitive
+ * files (root or nested `.env`, `.ENV`, `.orca`, `.git/config`, keys, DBs) never leak.
+ */
+export function buildSafeReadOnlyGitArgv(
+  command: string,
+  options?: { actsForOwner?: boolean }
+): string[] | null {
+  if (!isStrictReadOnlyShellCommand(command, options)) {
+    return null
+  }
+  const tokens = tokenizeStrictSingleCommand(command.trim())
+  if (!tokens || tokens.length < 2) {
+    return null
+  }
+  const cmd = tokens[0]!.text.toLowerCase()
+  const sub = tokens[1]!.text
+  if ((cmd !== 'git' && cmd !== 'git.exe') || (sub !== 'diff' && sub !== 'log' && sub !== 'show')) {
+    return null
+  }
+  const args = tokens.slice(1).map((t) => t.text)
+  if (sub === 'show') {
+    const rest = args.slice(1)
+    if (rest.some((a) => a.includes(':'))) {
+      // Single vetted non-sensitive `<rev>:<path>` blob spec (Git forbids pathspecs on blob specs).
+      return args
+    }
+    if (args.includes('--')) {
+      return [...args, ...READONLY_GIT_NEGATIVE_PATHSPECS]
+    }
+    return [...args, '--', '.', ...READONLY_GIT_NEGATIVE_PATHSPECS]
+  }
+  if (args.includes('--')) {
+    return [...args, ...READONLY_GIT_NEGATIVE_PATHSPECS]
+  }
+  if (sub === 'log') {
+    return [...args, '--', '.', ...READONLY_GIT_NEGATIVE_PATHSPECS]
+  }
+  const hasExplicitPathArg = args.slice(1).some((a) => !a.startsWith('-'))
+  if (hasExplicitPathArg) {
+    return [...args, '--', ...READONLY_GIT_NEGATIVE_PATHSPECS]
+  }
+  return [...args, '--', '.', ...READONLY_GIT_NEGATIVE_PATHSPECS]
 }

@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 import { getLocalWorktreeCatalogVersion } from '../../../workspaces/catalog/local-worktree-scan-generation'
 import type { RemoveWorktreeResult } from '../../../../shared/worktree/create-types'
 import { getRepoExecutionHostId } from '../../../../shared/execution-host/execution-host'
@@ -38,9 +39,10 @@ export function registerWorktreeRemovalHandlers(
   context: WorktreeIpcContext,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
   const { store, options, worktreeRemovalsInFlight } = context
 
-  ipc.handle('worktrees:previewNestedRemoval', async (_event, args: RemoveWorktreeArgs) => {
+  trustedIpc.handle('worktrees:previewNestedRemoval', 'main-and-space', async (_event, args: RemoveWorktreeArgs) => {
     const { repoId, worktreePath } = parseWorktreeId(args.worktreeId)
     const repo = resolveRepoForExecutionHost(store, repoId, args.hostId)
     if (!repo) {
@@ -147,7 +149,7 @@ export function registerWorktreeRemovalHandlers(
       }
     }
   }
-  ipc.handle('worktrees:remove', (_event, args: RemoveWorktreeArgs) => {
+  trustedIpc.handle('worktrees:remove', 'main-and-space', (_event, args: RemoveWorktreeArgs) => {
     const repo = resolveRepoForExecutionHost(
       store,
       parseWorktreeId(args.worktreeId).repoId,

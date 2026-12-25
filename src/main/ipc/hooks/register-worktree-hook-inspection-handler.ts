@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
 import {
   getRepoDialableSshTargetId,
@@ -20,8 +21,9 @@ export function registerWorktreeHookInspectionHandler(
 ): void {
   const { store } = context
 
-  ipc.handle(
+  createTrustedIpcRegistrar(ipc).handle(
     'hooks:inspectSetupScriptImports',
+    'main-only',
     async (_event, args: { repoId: string; hostId?: ExecutionHostId }) => {
       const repo = resolveRepoForExecutionHost(store, args.repoId, args.hostId)
       // SSH ownership must never fall through to local filesystem inspection.

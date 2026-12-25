@@ -315,14 +315,14 @@ describe('R4-1A workspace.exec confinement & secret stripping challenger', () =>
       await expect(
         WORKSPACE_EXEC_METHOD.handler(
           { worktree: 'id:wt-1', command: 'echo hi', cwd: badCwd, timeoutMs: 5000 },
-          { runtime: fakeRuntime, connectionId: 'c1' } as never
+          { runtime: fakeRuntime, connectionId: 'c1', caller: { kind: 'desktop' } } as never
         )
       ).rejects.toThrow(PathSandboxError)
     }
 
     const okRes = await WORKSPACE_EXEC_METHOD.handler(
       { worktree: 'id:wt-1', command: 'echo inside-ok', cwd: 'sub', timeoutMs: 10_000 },
-      { runtime: fakeRuntime, connectionId: 'c1' } as never
+      { runtime: fakeRuntime, connectionId: 'c1', caller: { kind: 'desktop' } } as never
     )
     expect(okRes.exitCode).toBe(0)
     expect(okRes.stdout).toContain('inside-ok')
@@ -362,7 +362,7 @@ describe('R4-1A workspace.exec confinement & secret stripping challenger', () =>
 
       const res = await WORKSPACE_EXEC_METHOD.handler(
         { worktree: 'id:wt-env', command: probeCmd, timeoutMs: 15_000 },
-        { runtime: fakeRuntime, connectionId: 'c-env' } as never
+        { runtime: fakeRuntime, connectionId: 'c-env', caller: { kind: 'desktop' } } as never
       )
       expect(res.exitCode).toBe(0)
       expect(res.stdout).not.toContain('orca-bot-tok-secret')
@@ -744,7 +744,7 @@ describe('R4-1A orcad-template resolvers & SSH/WSL brand hygiene challenger', ()
         executionHostId: 'ssh:box-plain',
         relativePath: 'README.md'
       },
-      { runtime: fakeRuntime } as never
+      { runtime: fakeRuntime, caller: { kind: 'desktop' } } as never
     )) as { summary: { available: boolean; unavailableReason?: string } }
     expect(rpcRes.summary.available).toBe(false)
     expect(rpcRes.summary.unavailableReason).toBe('remote_unserved')

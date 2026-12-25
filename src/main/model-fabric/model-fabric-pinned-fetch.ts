@@ -6,6 +6,10 @@ import { Readable } from 'node:stream'
 import type { AddressLookup } from '../bots/tool-oauth/oauth-endpoint-address'
 import { getMainHttpClient } from '../network/http-client'
 import {
+  assertNotInternalLoopbackControlTarget,
+  assertProxiedUrlSsrfPrecheck
+} from '../security/proxied-url-ssrf-precheck'
+import {
   assertUpstreamUrlAllowed,
   assertUpstreamUrlSyntacticallyAllowed
 } from './model-fabric-address-guard'
@@ -113,9 +117,7 @@ function sendPinnedNodeRequest(
 
     let settled = false
     const finishReject = (error: Error) => {
-      if (settled) {
-        return
-      }
+      if (settled) { return }
       settled = true
       clearTimeout(connectTimer)
       input.signal?.removeEventListener('abort', onAbort)
@@ -153,13 +155,7 @@ function sendPinnedNodeRequest(
         const webHeaders = incomingHeadersToWeb(res.headers)
         if (NULL_BODY_STATUSES.has(status)) {
           res.resume()
-          resolve(
-            new Response(null, {
-              status,
-              statusText: res.statusMessage ?? '',
-              headers: webHeaders
-            })
-          )
+          resolve(new Response(null, { status, statusText: res.statusMessage ?? '', headers: webHeaders }))
           return
         }
         const bodyStream = maybeDecompressResponse(res, webHeaders)
@@ -226,26 +222,33 @@ export function createGuardedUpstreamFetch(
     resolveDns?: AddressLookup
     /** Custom proxy transport, `null` to force direct-only, or omit for env + Electron/system proxy support. */
     proxyFetch?: ((url: string, init?: RequestInit) => Promise<Response>) | null
+    /** Only A2A outbound peer clients may dial loopback ports registered under category `'a2a'` when `allowPrivateNetwork` is true. */
+    allowA2aLoopbackPeers?: boolean
   } = {}
 ): UpstreamFetchFn {
   const defaultEnvProxyFetch = options.proxyFetch === undefined ? createDefaultEnvProxyFetch() : null
   return async (input) => {
+    const allowA2aLoopbackPeers =
+      input.allowPrivateNetwork === true && options.allowA2aLoopbackPeers === true
     const precheck = assertUpstreamUrlSyntacticallyAllowed(input.url, {
       allowPrivateNetwork: input.allowPrivateNetwork
     })
+    assertNotInternalLoopbackControlTarget(precheck.url, undefined, { allowA2aLoopbackPeers })
     const activeProxyFetch = !precheck.isLoopback
       ? await resolveActiveProxyFetch(precheck.url, options.proxyFetch, defaultEnvProxyFetch)
       : null
     if (activeProxyFetch) {
+      await assertProxiedUrlSsrfPrecheck(input.url, {
+        allowPrivateNetwork: input.allowPrivateNetwork,
+        allowA2aLoopbackPeers,
+        resolveDns: options.resolveDns,
+        signal: input.signal
+      })
       const timeoutMs = input.connectTimeoutMs ?? DEFAULT_CONNECT_TIMEOUT_MS
       const timeoutCtrl = new AbortController()
-      const timer = setTimeout(() => {
-        timeoutCtrl.abort(new Error(`Upstream connection timed out after ${timeoutMs}ms.`))
-      }, timeoutMs)
+      const timer = setTimeout(() => timeoutCtrl.abort(new Error(`Upstream connection timed out after ${timeoutMs}ms.`)), timeoutMs)
       timer.unref?.()
-      const signal = input.signal
-        ? AbortSignal.any([input.signal, timeoutCtrl.signal])
-        : timeoutCtrl.signal
+      const signal = input.signal ? AbortSignal.any([input.signal, timeoutCtrl.signal]) : timeoutCtrl.signal
       let response: Response
       try {
         const init: RequestInit = {
@@ -282,6 +285,9 @@ export function createGuardedUpstreamFetch(
     const checked = await assertUpstreamUrlAllowed(input.url, {
       allowPrivateNetwork: input.allowPrivateNetwork,
       resolve: options.resolveDns
+    })
+    assertNotInternalLoopbackControlTarget(checked.url, checked.resolvedAddresses, {
+      allowA2aLoopbackPeers
     })
     return sendPinnedNodeRequest(checked.url, checked.dialableAddresses[0]!, input)
   }

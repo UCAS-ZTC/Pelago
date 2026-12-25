@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import type { GitHubRepositoryIdentity as GitHubOwnerRepo } from '../../../shared/github/repositories/repository-identity'
 import type { GitHubPullRequestStateUpdate } from '../../../shared/work-items/issue-mutation-types'
 import { markPRReadyForReview } from '../../github/client/update/pr-ready'
@@ -35,8 +36,10 @@ export function registerGitHubPRMutationHandlers(
   store: Store,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
-  ipc.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
     'gh:updatePRTitle',
+    'main-only',
     async (
       event,
       args: { repoPath: string; prNumber: number; title: string; prRepo?: GitHubOwnerRepo | null }
@@ -55,8 +58,9 @@ export function registerGitHubPRMutationHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'gh:mergePR',
+    'main-only',
     async (
       event,
       args: GitHubRepoScopedArgs & {
@@ -81,8 +85,9 @@ export function registerGitHubPRMutationHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'gh:setPRAutoMerge',
+    'main-only',
     async (
       event,
       args: GitHubRepoScopedArgs & {
@@ -107,8 +112,9 @@ export function registerGitHubPRMutationHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'gh:updatePRState',
+    'main-only',
     async (
       event,
       args: GitHubRepoScopedArgs & {
@@ -138,8 +144,9 @@ export function registerGitHubPRMutationHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'gh:markPRReadyForReview',
+    'main-only',
     async (
       event,
       args: GitHubRepoScopedArgs & {
@@ -167,8 +174,9 @@ export function registerGitHubPRMutationHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'gh:rerunPRChecks',
+    'main-only',
     async (
       _event,
       args: GitHubRepoScopedArgs & {
@@ -196,8 +204,9 @@ export function registerGitHubPRMutationHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'gh:requestPRReviewers',
+    'main-only',
     async (
       event,
       args: GitHubRepoScopedArgs & {
@@ -220,8 +229,9 @@ export function registerGitHubPRMutationHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'gh:removePRReviewers',
+    'main-only',
     async (
       event,
       args: GitHubRepoScopedArgs & {

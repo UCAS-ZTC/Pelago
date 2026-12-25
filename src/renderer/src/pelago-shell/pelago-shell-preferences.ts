@@ -3,7 +3,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useAppStore } from '@/store/index'
 import { hasAnyEnabledExternalAgents } from '../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
-import { getLatestPelagoReleaseNote } from '../../../shared/ztc-bots/pelago-release-notes'
+import { LATEST_PELAGO_RELEASE_VERSION } from '../../../shared/ztc-bots/pelago-latest-release-version'
 
 export type PelagoShellVariant = 'company-desk'
 export type PelagoStatusBarMode = 'always' | 'projects-only' | 'hidden'
@@ -266,8 +266,9 @@ export function usePelagoEmployeeDrawerOpen(): boolean {
 }
 
 export function usePelagoAppVersion(): string {
-  const fallback = getLatestPelagoReleaseNote().version
-  const [version, setVersion] = useState<string>(() => cachedAppVersion ?? fallback)
+  const [version, setVersion] = useState<string>(
+    () => cachedAppVersion ?? LATEST_PELAGO_RELEASE_VERSION
+  )
   useEffect(() => {
     if (cachedAppVersion) {
       return

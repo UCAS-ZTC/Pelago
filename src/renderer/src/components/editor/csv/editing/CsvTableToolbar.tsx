@@ -1,5 +1,6 @@
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -60,6 +61,26 @@ export function CsvTableToolbar({
           (_, offset) => selectedColumns.firstColumn + offset
         )
       : []
+  const selectCellFirstTooltip = !selection
+    ? t('pelago.editor.csv.selectCellFirstTooltip', 'Select a table cell first.')
+    : undefined
+  const wrapCellAction = (button: React.JSX.Element): React.JSX.Element =>
+    selectCellFirstTooltip ? (
+      <TooltipProvider delayDuration={150}>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span className="inline-flex cursor-not-allowed" title={selectCellFirstTooltip}>
+              {button}
+            </span>
+          </TooltipTrigger>
+          <TooltipContent side="top" sideOffset={4}>
+            {selectCellFirstTooltip}
+          </TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
+    ) : (
+      button
+    )
   return (
     <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
       <div className="min-w-0 flex-1 max-w-xs">
@@ -70,15 +91,21 @@ export function CsvTableToolbar({
           onChange={(event) => onFilter(event.target.value)}
         />
       </div>
-      <Button variant="ghost" size="xs" disabled={!selection || !canEdit} onClick={onEdit}>
-        {t('csv.edit', 'Edit cell')}
-      </Button>
-      <Button variant="ghost" size="xs" disabled={!selection} onClick={onCopy}>
-        {t('csv.copy', 'Copy')}
-      </Button>
-      <Button variant="ghost" size="xs" disabled={!selection || !canEdit} onClick={onPaste}>
-        {t('csv.paste', 'Paste')}
-      </Button>
+      {wrapCellAction(
+        <Button variant="ghost" size="xs" disabled={!selection || !canEdit} onClick={onEdit}>
+          {t('csv.edit', 'Edit cell')}
+        </Button>
+      )}
+      {wrapCellAction(
+        <Button variant="ghost" size="xs" disabled={!selection} onClick={onCopy}>
+          {t('csv.copy', 'Copy')}
+        </Button>
+      )}
+      {wrapCellAction(
+        <Button variant="ghost" size="xs" disabled={!selection || !canEdit} onClick={onPaste}>
+          {t('csv.paste', 'Paste')}
+        </Button>
+      )}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" size="xs" disabled={!canEdit || !columnCount}>

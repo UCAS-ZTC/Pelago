@@ -1,0 +1,105 @@
+// Scoped Gate-1 approval store & sensitive/protected path assertions for Pelago Direct path sandboxing.
+import { AsyncLocalStorage } from 'node:async_hooks'
+import { PathSandboxError, toDisplayRelPath } from './pelago-direct-path-primitives'
+import {
+  isSensitiveWorkspaceSecretPath,
+  normalizeDirectPolicyPath
+} from './pelago-direct-tool-registry'
+
+const approvedSensitiveReadStore = new AsyncLocalStorage<ReadonlySet<string>>()
+const ALWAYS_PROTECTED_PATH_SEGMENTS = new Set([
+  '.git',
+  '.orca',
+  '.husky',
+  '.githooks',
+  '.gitattributes',
+  '.gitmodules'
+])
+
+function normalizeApprovalCandidate(raw: string): string {
+  return normalizeDirectPolicyPath(raw).toLowerCase()
+}
+
+/** Runs an explicitly Gate-1/owner-approved sensitive read scoped strictly to exact canonical path(s). */
+export function withApprovedSensitiveReadPath<T>(
+  approvedPaths: string | readonly string[],
+  fn: () => Promise<T>
+): Promise<T> {
+  const list = typeof approvedPaths === 'string' ? [approvedPaths] : approvedPaths
+  const grants = new Set<string>()
+  for (const p of list) {
+    const norm = normalizeApprovalCandidate(p)
+    if (norm) {
+      grants.add(norm)
+    }
+  }
+  return approvedSensitiveReadStore.run(grants, fn)
+}
+
+/** Checks whether the current async call holds an exact Gate-1 approval grant for any candidate path. */
+export function isApprovedSensitiveReadPath(
+  candidates: readonly (string | undefined)[]
+): boolean {
+  const grants = approvedSensitiveReadStore.getStore()
+  if (!grants || grants.size === 0) {
+    return false
+  }
+  for (const cand of candidates) {
+    if (!cand) {
+      continue
+    }
+    const norm = normalizeApprovalCandidate(cand)
+    if (norm && grants.has(norm)) {
+      return true
+    }
+  }
+  return false
+}
+
+/** Enforces sensitive credential file refusal unless explicitly approved by Gate-1/owner. */
+export function assertSensitiveReadAllowed(
+  displayPath: string,
+  candidates: readonly (string | undefined)[],
+  options?: { actsForOwner?: boolean; approvedSensitiveRead?: boolean }
+): void {
+  if (!candidates.some((c) => Boolean(c) && isSensitiveWorkspaceSecretPath(c!))) {
+    return
+  }
+  if (options?.actsForOwner === false) {
+    throw new PathSandboxError(
+      `Refusing to read sensitive credential file "${displayPath}" on an external/untrusted trigger (blocked by security policy).`
+    )
+  }
+  if (options?.approvedSensitiveRead !== true && !isApprovedSensitiveReadPath(candidates)) {
+    throw new PathSandboxError(
+      `Refusing to read sensitive credential file "${displayPath}" without explicit approval (blocked by security policy).`
+    )
+  }
+}
+
+/** Blocks coding tool writes/deletes into `.orca`, `.git`, and git hook configuration directories. */
+export function assertNotProtectedBotToolsPath(
+  realRoot: string,
+  resolved: string,
+  realTarget: string
+): void {
+  for (const candidate of [resolved, realTarget]) {
+    const relPosix = toDisplayRelPath(realRoot, candidate).toLowerCase()
+    if (relPosix === '.orca/bot-tools.json' || relPosix.startsWith('.orca/bot-tool-credentials')) {
+      throw new PathSandboxError(
+        'Cannot modify protected Pelago MCP tool configuration files from coding tools.'
+      )
+    }
+    const segments = relPosix.split('/').filter(Boolean)
+    if (segments.includes('.orca')) {
+      throw new PathSandboxError(
+        'Cannot modify protected Pelago configuration files from coding tools.'
+      )
+    }
+    if (segments.some((seg) => ALWAYS_PROTECTED_PATH_SEGMENTS.has(seg))) {
+      throw new PathSandboxError(
+        'Cannot modify protected git hook, git metadata, or git config files from coding tools.'
+      )
+    }
+  }
+}

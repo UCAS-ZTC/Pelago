@@ -24,6 +24,10 @@ import { runtimeBotWork, type BotWorkRuntime } from '../bots/bot-work-runtime'
 import type { WorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import type { WorkspaceLineage } from '../../shared/worktree/lineage-types'
 import { BotsDbWorkerClient } from '../bots/db-worker/bots-db-worker-client'
+import { createModelLedgerRemote, pelagoModelLedgerStoreFile } from '../bots/db-worker/pelago-model-ledger-ops'
+import { bindHostModelLedgerWorker } from '../bots/pelago-model-routing/pelago-model-ledger-singleton'
+import { registerModelUsageRecordedListener } from '../bots/pelago-model-routing/pelago-model-usage-recorder'
+import { registerModelRoutingDepartmentsReader } from '../bots/pelago-model-routing/pelago-org-departments-readonly'
 import { profileAccountUserId } from '../orca-profiles/profile-account-user-id'
 import { getProfileUserDataPath } from '../orca-profiles/profile-storage-paths'
 import { OrcaRuntimeWithLinearCommands } from './integrations/linear/linear-commands'
@@ -198,20 +202,14 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithLinearCommands 
   /** The runtime's one bots DB worker: every bot store's SQL runs in it, off this thread. */
   private readonly botsDb = new BotsDbWorkerClient()
 
-  /** Which worker each bot conversation's code work went to. */
+  /** Off-main-thread FinOps & handoff-checkpoint SQLite ledger hosted in `bots-db-worker`. */
+  readonly pelagoModelLedger = (() => {
+    bindHostModelLedgerWorker(this.botsDb)
+    return createModelLedgerRemote(this.botsDb, () => pelagoModelLedgerStoreFile(botsRootFolder()))
+  })()
   readonly botWork = runtimeBotWork(this.botWorkRuntime, this.botsDb)
-
-  /** Hark-style live interactive cards updated by bots and displayed in the Command Center. */
-  readonly botCards = new ZtcCardsHost({
-    db: this.botsDb,
-    notify: (scope) => this.botChangeNotices.changed(scope)
-  })
-
-  /** Pelago verified artifacts & source-grounding provenance store (off-main-thread DB worker). */
-  readonly pelagoArtifacts = new PelagoArtifactsHost({
-    db: this.botsDb,
-    notify: (scope) => this.botChangeNotices.changed(scope)
-  })
+  readonly botCards = new ZtcCardsHost({ db: this.botsDb, notify: (scope) => this.botChangeNotices.changed(scope) })
+  readonly pelagoArtifacts = new PelagoArtifactsHost({ db: this.botsDb, notify: (scope) => this.botChangeNotices.changed(scope) })
 
   /** Result-driven event engine (rules, causal trace, local webhook, 0-token card updates). */
   readonly ztcEvents = createRuntimeZtcEvents(
@@ -223,13 +221,18 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithLinearCommands 
   )
 
   /** Pelago governance audit/proposals and zero-token event-driven hierarchical delegation host. */
-  readonly pelagoOrg = createRuntimePelagoOrg(
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: OrcaRuntimeWithBots is only instantiated as OrcaRuntimeService; PelagoOrgHost reads runtime lazily.
-    this as unknown as Parameters<typeof createRuntimePelagoOrg>[0],
-    this.botsDb,
-    () => this.botChangeNotices.changed({ kinds: ['org'] }),
-    () => this.store?.getSettings?.()?.uiLanguage
-  )
+  readonly pelagoOrg = (() => {
+    const host = createRuntimePelagoOrg(
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: OrcaRuntimeWithBots is only instantiated as OrcaRuntimeService; PelagoOrgHost reads runtime lazily.
+      this as unknown as Parameters<typeof createRuntimePelagoOrg>[0],
+      this.botsDb,
+      () => this.botChangeNotices.changed({ kinds: ['org'] }),
+      () => this.store?.getSettings?.()?.uiLanguage
+    )
+    registerModelRoutingDepartmentsReader(() => host.listDepartmentsCached())
+    registerModelUsageRecordedListener((botIds) => this.botChangeNotices.changed({ kinds: ['finops'], ...(botIds?.length ? { botIds } : {}) }))
+    return host
+  })()
 
   /** Pelago Phase 2 declarative SOP pipelines, 0-token quality gates, and model-swap eval host. */
   readonly pelagoPipelines = createRuntimePelagoPipelines(
@@ -360,9 +363,10 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithLinearCommands 
 
   /** Releases bot host watchers, webhook listener, card/event stores, and the shared DB worker. */
   async disposeBotsHost(): Promise<void> {
-    for (const stop of this.stopSettingsChangeSources) {
-      stop()
-    }
+    registerModelRoutingDepartmentsReader(null)
+    registerModelUsageRecordedListener(null)
+    bindHostModelLedgerWorker(null)
+    for (const stop of this.stopSettingsChangeSources) { stop() }
     await this.imBridge.flushPersistence().catch(() => undefined)
     this.pelagoDesktopBriefing.dispose()
     this.imBridge.dispose()

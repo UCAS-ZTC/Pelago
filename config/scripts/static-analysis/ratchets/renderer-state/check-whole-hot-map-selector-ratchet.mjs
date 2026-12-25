@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { globSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import { pathToFileURL } from 'node:url'
@@ -11,13 +12,50 @@ const BASELINE_PATH = 'config/whole-hot-map-selector-baseline.txt'
 const CONFIG_PATH = 'config/oxlint-whole-hot-map-ratchet.json'
 const RULE = 'app-store-performance(no-whole-hot-map-selector)'
 const FIELD = /^The whole (\w+) map /
+const INDIRECT_STORE_SELECTOR_RULES = [
+  {
+    field: 'selectWorktreesByRepo',
+    pattern:
+      /\buse[A-Z][A-Za-z0-9]*Store\(\s*(?:selectWorktreesByRepo|\(\s*([A-Za-z_$][\w$]*)\s*\)\s*=>\s*selectWorktreesByRepo\(\s*\1\s*\))\s*\)/,
+    // Frozen pre-existing legacy consumers outside PelagoIdeStatusBar; no new file may bypass the hot-map ratchet via selectWorktreesByRepo.
+    frozenLegacyFiles: new Set([
+      'src/renderer/src/pelago-shell/PelagoIdeWorkspaceTree.tsx',
+      'src/renderer/src/components/activity/inbox/ActivityInbox.tsx',
+      'src/renderer/src/components/automations/use-automations-page-store-state.ts',
+      'src/renderer/src/components/dashboard/snapshot/useLiveDashboardSnapshot.ts',
+      'src/renderer/src/components/editor/git-graph/git-graph-ref-menu.tsx',
+      'src/renderer/src/components/editor/markdown-preview/surface/use-markdown-preview-source-foundation.ts',
+      'src/renderer/src/components/new-workspace/branch-selection/ComposerParentWorktreePicker.tsx',
+      'src/renderer/src/components/setup-guide/use-setup-guide-progress.ts',
+      'src/renderer/src/components/sidebar/host-lifecycle/HostRemoveDialogSurface.tsx',
+      'src/renderer/src/components/sidebar/workspace-actions/deletion/RemoveFolderDialog.tsx',
+      'src/renderer/src/components/sidebar/workspace-board/surface/use-visible-workspace-kanban-worktree-ids.ts',
+      'src/renderer/src/components/sidebar/workspace-status/presentation/use-workspace-board-statuses.ts',
+      'src/renderer/src/components/sidebar/worktree-list/listing/use-empty-project-placeholders.ts',
+      'src/renderer/src/components/sidebar/worktree-list/listing/use-sort-order.ts',
+      'src/renderer/src/components/sidebar/worktree-list/listing/use-visible-worktrees.ts',
+      'src/renderer/src/components/sidebar/worktree-list/rows/use-project-group-dialogs.ts',
+      'src/renderer/src/components/skills/installation/SkillBundleInstallFlow.tsx',
+      'src/renderer/src/components/skills/installation/SkillInstallDialog.tsx',
+      'src/renderer/src/components/status-bar/workspace-storage/manager/use-workspace-space-manager-bindings.ts',
+      'src/renderer/src/components/worktree-jump/state/use-worktree-jump-palette-store-state.ts',
+      'src/renderer/src/hooks/composer-state/workspace-target/composer-target-store.ts'
+    ])
+  },
+  {
+    field: 'detectedWorktreesByRepo',
+    pattern:
+      /\buse[A-Z][A-Za-z0-9]*Store\(\s*\(\s*([A-Za-z_$][\w$]*)\s*\)\s*=>\s*\1\.detectedWorktreesByRepo\b\s*\)/,
+    frozenLegacyFiles: new Set()
+  }
+]
 export const HEADER = [
   '# Store selectors returning a whole fleet-keyed map, per file and field.',
   '# This is a RATCHET: counts may only go DOWN. Select a stable derived answer instead.',
   '# Prune after a fix: pnpm check:whole-hot-map-selector-ratchet --prune'
 ]
 
-/** `file:field` → number of selectors in that file returning the whole map. */
+/** `file:field` -> number of selectors in that file returning the whole map. */
 export function countWholeHotMapSelectors(diagnostics, root = process.cwd()) {
   const counts = new Map()
   for (const diagnostic of diagnostics) {
@@ -31,15 +69,52 @@ export function countWholeHotMapSelectors(diagnostics, root = process.cwd()) {
   return counts
 }
 
+/** Catches helper-wrapped fleet-map selectors (selectWorktreesByRepo / detectedWorktreesByRepo) that bypass AST field checks. */
+export function collectIndirectWholeHotMapSelectorCounts(root = process.cwd()) {
+  const counts = new Map()
+  const rendererRoot = path.resolve(root, 'src/renderer/src')
+  const files = globSync('**/*.{ts,tsx}', { cwd: rendererRoot })
+  for (const rel of files) {
+    if (/\.(?:test|spec|fixture)\.[cm]?tsx?$/.test(rel)) {
+      continue
+    }
+    const absPath = path.join(rendererRoot, rel)
+    const repoRel = path.relative(root, absPath).split(path.sep).join('/')
+    const lines = readFileSync(absPath, 'utf8').split(/\r?\n/)
+    for (let i = 0; i < lines.length; i += 1) {
+      const line = lines[i]
+      const prevLine = i > 0 ? lines[i - 1] : ''
+      if (prevLine.includes('oxlint-disable-next-line app-store-performance/no-whole-hot-map-selector')) {
+        continue
+      }
+      for (const rule of INDIRECT_STORE_SELECTOR_RULES) {
+        if (rule.frozenLegacyFiles.has(repoRel)) {
+          continue
+        }
+        if (rule.pattern.test(line)) {
+          const key = `${repoRel}:${rule.field}`
+          counts.set(key, (counts.get(key) ?? 0) + 1)
+        }
+      }
+    }
+  }
+  return counts
+}
+
 export function collectWholeHotMapSelectorCounts(root = process.cwd()) {
-  const oxlint = resolveOxlintInvocation(path.resolve(root))
+  const resolvedRoot = path.resolve(root)
+  const oxlint = resolveOxlintInvocation(resolvedRoot)
   // Warnings exit 0; a parse or plugin failure exits non-zero and throws here.
   const output = execFileSync(
     oxlint.command,
     [...oxlint.prefixArgs, '--config', CONFIG_PATH, '--format', 'json', 'src/renderer/src'],
     { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, windowsHide: true }
   )
-  return countWholeHotMapSelectors(JSON.parse(output).diagnostics, path.resolve(root))
+  const counts = countWholeHotMapSelectors(JSON.parse(output).diagnostics, resolvedRoot)
+  for (const [key, count] of collectIndirectWholeHotMapSelectorCounts(resolvedRoot)) {
+    counts.set(key, (counts.get(key) ?? 0) + count)
+  }
+  return counts
 }
 
 export function main(root = process.cwd(), arg = undefined) {

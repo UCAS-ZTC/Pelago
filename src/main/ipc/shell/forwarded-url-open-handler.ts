@@ -5,10 +5,13 @@ import {
   isForwardedUrlOpenRequest,
   type ForwardedUrlOpenResult
 } from '../../../shared/workspace/ports/forwarded-url-open'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 
 export function registerForwardedUrlOpenHandler(ipc: IpcHandleRegistrar = ipcMain): void {
-  ipc.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
     'shell:openForwardedUrl',
+    'main-only',
     async (_event, request: unknown): Promise<ForwardedUrlOpenResult> => {
       if (!isForwardedUrlOpenRequest(request)) {
         return { opened: false }

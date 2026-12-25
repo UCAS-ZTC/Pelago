@@ -11,6 +11,13 @@ import type {
   PelagoProposalStatus
 } from '../../../shared/ztc-bots/pelago-governance-contract'
 import type { PelagoDelegationGrantScope } from '../../../shared/ztc-bots/pelago-org-schema'
+import type SyncDatabase from '../../sqlite/sync-database'
+
+const ORG_RETENTION_WINDOW_MS = 90 * 24 * 60 * 60 * 1_000
+const MAX_RETAINED_AUDITS = 5_000
+const PROTECTED_UNROLLED_AUDITS = 200
+const MAX_RETAINED_SETTLED_PROPOSALS = 2_000
+const MAX_RETAINED_SETTLED_DELEGATIONS = 2_000
 
 export const PELAGO_ORG_SCHEMA = `
 CREATE TABLE IF NOT EXISTS pelago_governance_audit (
@@ -260,4 +267,52 @@ export function delegationRowToRecord(row: Record<string, unknown>): PelagoDeleg
     settledAt: optNum(row.settled_at),
     revisionStartedAt: optNum(row.revision_started_at)
   }
+}
+
+export type PelagoOrgPruneResult = {
+  auditsDeleted: number
+  proposalsDeleted: number
+  delegationsDeleted: number
+}
+
+/** Prunes old/excess governance audits, settled proposals, and settled delegations while protecting active & recent unrolled records. */
+export function prunePelagoOrgRetentionRows(db: SyncDatabase, now = Date.now()): PelagoOrgPruneResult {
+  const cutoff = now - ORG_RETENTION_WINDOW_MS
+  const protectedAudits = `SELECT audit_id FROM pelago_governance_audit WHERE rolled_back_at IS NULL ORDER BY created_at DESC LIMIT ${PROTECTED_UNROLLED_AUDITS}`
+  let auditsDeleted = Number(
+    db.prepare(`DELETE FROM pelago_governance_audit WHERE created_at < ? AND audit_id NOT IN (${protectedAudits})`).run(cutoff).changes
+  )
+  const auditExcess = Number(db.prepare('SELECT COUNT(*) AS cnt FROM pelago_governance_audit').get()?.cnt ?? 0) - MAX_RETAINED_AUDITS
+  if (auditExcess > 0) {
+    auditsDeleted += Number(
+      db.prepare(`DELETE FROM pelago_governance_audit WHERE audit_id IN (SELECT audit_id FROM pelago_governance_audit WHERE audit_id NOT IN (${protectedAudits}) ORDER BY created_at ASC LIMIT ?)`).run(auditExcess).changes
+    )
+  }
+
+  let proposalsDeleted = Number(
+    db.prepare("DELETE FROM pelago_governance_proposals WHERE status IN ('approved', 'rejected') AND COALESCE(decided_at, created_at) < ?").run(cutoff).changes
+  )
+  const proposalExcess =
+    Number(db.prepare("SELECT COUNT(*) AS cnt FROM pelago_governance_proposals WHERE status IN ('approved', 'rejected')").get()?.cnt ?? 0) -
+    MAX_RETAINED_SETTLED_PROPOSALS
+  if (proposalExcess > 0) {
+    proposalsDeleted += Number(
+      db.prepare("DELETE FROM pelago_governance_proposals WHERE proposal_id IN (SELECT proposal_id FROM pelago_governance_proposals WHERE status IN ('approved', 'rejected') ORDER BY COALESCE(decided_at, created_at) ASC LIMIT ?)").run(proposalExcess).changes
+    )
+  }
+
+  const openChildGuard =
+    "NOT EXISTS (SELECT 1 FROM pelago_delegations c WHERE c.parent_delegation_id = pelago_delegations.delegation_id AND (c.settled_at IS NULL OR c.status NOT IN ('accepted', 'rejected', 'canceled', 'failed')))"
+  let delegationsDeleted = Number(
+    db.prepare(`DELETE FROM pelago_delegations WHERE status IN ('accepted', 'rejected', 'canceled', 'failed') AND settled_at IS NOT NULL AND settled_at < ? AND ${openChildGuard}`).run(cutoff).changes
+  )
+  const delExcess =
+    Number(db.prepare("SELECT COUNT(*) AS cnt FROM pelago_delegations WHERE status IN ('accepted', 'rejected', 'canceled', 'failed') AND settled_at IS NOT NULL").get()?.cnt ?? 0) -
+    MAX_RETAINED_SETTLED_DELEGATIONS
+  if (delExcess > 0) {
+    delegationsDeleted += Number(
+      db.prepare(`DELETE FROM pelago_delegations WHERE delegation_id IN (SELECT delegation_id FROM pelago_delegations WHERE status IN ('accepted', 'rejected', 'canceled', 'failed') AND settled_at IS NOT NULL AND ${openChildGuard} ORDER BY settled_at ASC LIMIT ?)`).run(delExcess).changes
+    )
+  }
+  return { auditsDeleted, proposalsDeleted, delegationsDeleted }
 }

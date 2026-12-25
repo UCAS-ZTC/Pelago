@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 import {
   resolveConflict,
   stageFile,
@@ -32,9 +33,11 @@ export function registerFilesystemGitIndexHandlers(
   context: FilesystemHandlerContext,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
   const { store } = context
-  ipc.handle(
+  trustedIpc.handle(
     'git:stage',
+    'main-only',
     async (
       _event,
       args: { worktreePath: string; filePath: string; connectionId?: string }
@@ -51,8 +54,9 @@ export function registerFilesystemGitIndexHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'git:resolveConflict',
+    'main-only',
     async (
       _event,
       args: {
@@ -80,8 +84,9 @@ export function registerFilesystemGitIndexHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'git:unstage',
+    'main-only',
     async (
       _event,
       args: { worktreePath: string; filePath: string; connectionId?: string }
@@ -98,8 +103,9 @@ export function registerFilesystemGitIndexHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'git:discard',
+    'main-only',
     async (
       _event,
       args: { worktreePath: string; filePath: string; connectionId?: string }
@@ -116,8 +122,9 @@ export function registerFilesystemGitIndexHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'git:bulkDiscard',
+    'main-only',
     async (
       _event,
       args: { worktreePath: string; filePaths: string[]; connectionId?: string }
@@ -137,8 +144,9 @@ export function registerFilesystemGitIndexHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'git:bulkStage',
+    'main-only',
     async (
       _event,
       args: { worktreePath: string; filePaths: string[]; connectionId?: string; scope?: unknown }
@@ -168,8 +176,9 @@ export function registerFilesystemGitIndexHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'git:bulkUnstage',
+    'main-only',
     async (
       _event,
       args: { worktreePath: string; filePaths: string[]; connectionId?: string }

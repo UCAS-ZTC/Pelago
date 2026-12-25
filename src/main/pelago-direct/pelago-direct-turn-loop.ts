@@ -5,6 +5,7 @@ import type {
   ModelFabricIrRequest,
   ModelFabricIrUsage
 } from '../model-fabric/model-fabric-ir-types'
+import { readMalformedFrameCount } from '../model-fabric/model-fabric-sse-usage'
 import { rememberSessionExecutedModel } from '../native-chat/agent-session-wire/journal-ingress/pelago-turn-routing-cache'
 import { addDirectIrUsage } from './pelago-direct-journal-input'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
@@ -23,6 +24,11 @@ import {
   applyDirectIterationCompaction,
   handleDirectSseStreamError
 } from './pelago-direct-turn-loop-iteration'
+import {
+  buildDirectIterationStreamMeta,
+  checkDirectTurnBudgetHardLock,
+  evaluateZeroBodyCompletion
+} from './pelago-direct-turn-loop-completion'
 import { prepareDirectTurnLoopState } from './pelago-direct-turn-loop-setup'
 import { streamDirectWithRecovery } from './pelago-direct-turn-recovery'
 
@@ -97,30 +103,17 @@ export async function runPelagoDirectTurnLoop(
   let emittedLiveCompaction = false
   let activeWindowTokens = contextProfile.contextWindowTokens
   let sseOverflowRetries = 0
+  let reasoningOnlyRetries = 0
   for (let iteration = 1; iteration <= maxIterations; iteration += 1) {
     if (params.signal.aborted) {
       return interrupted(iteration - 1)
     }
-    let lockReason: string | null = null
-    try {
-      lockReason = (await params.checkBudgetHardLocked?.()) ?? null
-    } catch (error) {
-      if (params.signal.aborted) {
-        return interrupted(iteration - 1)
-      }
-      return failed(
-        iteration - 1,
-        scrubDirectToolText(
-          error instanceof Error ? error.message : 'Budget check failed.',
-          secrets
-        )
-      )
-    }
-    if (params.signal.aborted) {
+    const budgetCheck = await checkDirectTurnBudgetHardLock(params, secrets)
+    if (budgetCheck.status === 'interrupted') {
       return interrupted(iteration - 1)
     }
-    if (lockReason) {
-      return failed(iteration - 1, lockReason)
+    if (budgetCheck.status === 'failed') {
+      return failed(iteration - 1, budgetCheck.errorMessage)
     }
 
     const compactStep = applyDirectIterationCompaction({
@@ -145,22 +138,12 @@ export async function runPelagoDirectTurnLoop(
       ...(reasoningEffort ? { reasoningEffort } : {}),
       stream: true
     })
-    const streamMeta = {
-      sessionId: params.sessionId,
-      agent: params.agent,
-      selection: activeSelection,
-      ...(params.botId ? { botId: params.botId } : {}),
-      ...(activeExplicit !== undefined ? { explicit: activeExplicit } : {}),
-      ...(params.fence !== undefined ? { fence: params.fence } : {}),
-      ...(rememberedRouting?.tier ? { tier: rememberedRouting.tier } : {}),
-      routingSource: rememberedRouting?.source ?? 'pelago-direct',
-      ...(rememberedRouting?.taskKind ? { taskKind: rememberedRouting.taskKind } : {}),
-      ...(rememberedRouting?.reason ? { routingReason: rememberedRouting.reason } : {}),
-      ...(rememberedRouting?.escalatedFromTier
-        ? { escalatedFromTier: rememberedRouting.escalatedFromTier }
-        : {}),
-      signal: params.signal
-    }
+    const streamMeta = buildDirectIterationStreamMeta({
+      params,
+      activeSelection,
+      activeExplicit,
+      rememberedRouting
+    })
     const opened = await streamDirectWithRecovery({
       params,
       streamMeta,
@@ -188,8 +171,17 @@ export async function runPelagoDirectTurnLoop(
       activeWindowTokens = opened.narrowedWindowTokens
     }
     const stream = opened.stream
-
     executedModel = `${stream.providerId}/${stream.modelId}`
+    let malformedFrameCount = 0
+    const observedStream = {
+      ...stream,
+      events: (async function* () {
+        for await (const ev of stream.events) {
+          malformedFrameCount += readMalformedFrameCount(ev)
+          yield ev
+        }
+      })()
+    }
     let iterOut: DirectStreamIterationResult
     try {
       iterOut = await streamDirectIteration({
@@ -198,7 +190,7 @@ export async function runPelagoDirectTurnLoop(
         turnScope: params.turnScope,
         sink: params.sink,
         signal: params.signal,
-        stream,
+        stream: observedStream,
         iteration,
         seenCallIds
       })
@@ -211,10 +203,7 @@ export async function runPelagoDirectTurnLoop(
       }
       return failed(
         iteration,
-        scrubDirectToolText(
-          error instanceof Error ? error.message : 'Upstream stream interrupted.',
-          secrets
-        )
+        scrubDirectToolText(error instanceof Error ? error.message : 'Upstream stream interrupted.', secrets)
       )
     }
     const iterUsage = stream.getUsage()
@@ -256,10 +245,29 @@ export async function runPelagoDirectTurnLoop(
           : 'Upstream stream ended prematurely (incomplete response).'
       )
     }
+    if (malformedFrameCount > 0) {
+      params.emitNotice?.(
+        `malformed_sse: Response may be incomplete — upstream stream contained ${malformedFrameCount} malformed data frame(s) that could not be parsed.`
+      )
+    }
     if (params.fence !== undefined) {
       rememberSessionExecutedModel(params.sessionId, params.fence, iterOut.modelLabel)
     }
     if (iterOut.toolCalls.length === 0) {
+      const completion = evaluateZeroBodyCompletion({
+        iterOut,
+        messages,
+        reasoningOnlyRetries,
+        iteration,
+        maxIterations
+      })
+      if (completion.action === 'retry') {
+        reasoningOnlyRetries = completion.reasoningOnlyRetries
+        continue
+      }
+      if (completion.action === 'fail') {
+        return failed(iteration, completion.errorMessage)
+      }
       if (iterOut.stopReason === 'max_tokens') {
         params.emitNotice?.(
           'Response reached the model output token limit and may be incomplete. Send "continue" if you want me to finish.'

@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 import type {
   PendingRuntimeSubscription,
   RetainedRemoteRuntimeSubscription
@@ -20,8 +21,10 @@ export function registerRuntimeEnvironmentSubscriptionControls(
   pendingSubscriptions: Map<string, PendingRuntimeSubscription>,
   remoteRuntimeSubscriptions: Map<string, RetainedRemoteRuntimeSubscription>
 ): void {
-  ipcMain.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipcMain)
+  trustedIpc.handle(
     'runtimeEnvironments:unsubscribe',
+    'main-only',
     (event, args: { subscriptionId: string }): { unsubscribed: boolean } => {
       const pending = pendingSubscriptions.get(args.subscriptionId)
       if (pending?.ownerWebContentsId === event.sender.id) {
@@ -54,14 +57,16 @@ export function registerRuntimeEnvironmentSubscriptionControls(
     }
     return subscription.sendBinary(bytes)
   }
-  ipcMain.on(
+  trustedIpc.on(
     'runtimeEnvironments:subscriptionBinary',
+    'main-only',
     (event, args: { subscriptionId?: unknown; bytes?: unknown }) => {
       sendBinaryToOwnedSubscription(event.sender.id, args)
     }
   )
-  ipcMain.handle(
+  trustedIpc.handle(
     'runtimeEnvironments:sendSubscriptionBinary',
+    'main-only',
     (event, args: { subscriptionId?: unknown; bytes?: unknown }): boolean =>
       sendBinaryToOwnedSubscription(event.sender.id, args)
   )

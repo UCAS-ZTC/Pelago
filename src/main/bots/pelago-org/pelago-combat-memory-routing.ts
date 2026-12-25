@@ -53,7 +53,7 @@ export async function resolvePolicyGatedConsolidationRoute(
     if (!policy || policy.departmentsUnavailable) {
       return { ok: false, reason: 'budget_locked' }
     }
-    const budget = evaluateLayeredBotBudgetStatus({
+    const budget = await evaluateLayeredBotBudgetStatus({
       bot: authorBot,
       companyPolicy: policy.company,
       departments: policy.departments,
@@ -93,7 +93,7 @@ export async function resolvePolicyGatedConsolidationRoute(
       buildPelagoModelCatalog(runtime, { includeExcluded: true })
     ])
     const effective = resolveEffectiveModelPolicy({ company, departmentChain: [], bot: undefined })
-    const budget = evaluateLayeredBotBudgetStatus({
+    const budget = await evaluateLayeredBotBudgetStatus({
       bot: null,
       companyPolicy: company,
       departments: [],

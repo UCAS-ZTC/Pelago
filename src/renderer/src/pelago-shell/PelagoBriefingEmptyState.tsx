@@ -135,7 +135,7 @@ export function PelagoBriefingEmptyState({
       data-pelago-briefing-empty=""
       className="@container flex min-h-0 w-full flex-1 flex-col gap-4"
     >
-      <div className="grid min-h-0 flex-[1.05] grid-cols-1 gap-4 @[54rem]:grid-cols-[minmax(0,1.35fr)_minmax(21rem,1fr)] @[54rem]:items-stretch">
+      <div className="grid shrink-0 grid-cols-1 gap-4 @[54rem]:min-h-0 @[54rem]:flex-[1.05] @[54rem]:grid-cols-[minmax(0,1.35fr)_minmax(21rem,1fr)] @[54rem]:items-stretch">
         <section className="pelago-hero-card pelago-empty-stage flex flex-col justify-between gap-6 rounded-2xl border border-primary/20 p-6 sm:p-8">
           <div className="flex flex-col gap-5">
             <div className="flex items-center gap-3.5">
@@ -220,7 +220,7 @@ export function PelagoBriefingEmptyState({
         </section>
       </div>
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 @[44rem]:grid-cols-3">
+      <div className="grid shrink-0 grid-cols-1 gap-4 @[44rem]:grid-cols-3 @[54rem]:min-h-0 @[54rem]:flex-1">
         {capabilities.map((cap) => {
           const Icon = cap.icon
           return (

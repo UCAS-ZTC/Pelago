@@ -4,6 +4,7 @@ import { usePelagoWorkspaceTier } from '@/app-shell/appearance/pelago-experience
 import { CLOSE_ALL_CONTEXT_MENUS_EVENT } from '@/lib/overlay-interaction/close-all-context-menus'
 import { usePelagoStatusBarStyle } from '@/pelago-shell/pelago-atelier-preferences'
 import { PelagoFloatingQuotaCapsule, PelagoQuotaDock } from '@/pelago-shell/PelagoQuotaDock'
+import { useAppStore } from '@/store/index'
 import { shouldOpenStatusBarContextMenu } from './composition/status-bar-context-menu-policy'
 import { useStatusBarController } from './composition/use-status-bar-controller'
 import { PelagoCompactStatusBar } from './PelagoCompactStatusBar'
@@ -20,6 +21,7 @@ export function StatusBarSurface({
   useTranslation()
   const workspaceTier = usePelagoWorkspaceTier()
   const statusBarStyle = usePelagoStatusBarStyle()
+  const activeView = useAppStore((s) => s.activeView)
   const controller = useStatusBarController(floatingTerminalOpen)
   if (!controller) {
     return null
@@ -42,6 +44,9 @@ export function StatusBarSurface({
       )
     }
     if (statusBarStyle === 'floating') {
+      if (activeView === 'settings') {
+        return null
+      }
       return (
         <PelagoFloatingQuotaCapsule
           controller={controller}

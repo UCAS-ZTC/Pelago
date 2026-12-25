@@ -607,6 +607,7 @@ describe('R2 Security & Engine Remediation', () => {
     const res = (await applyMethod.handler(
       { evalId: 'peval_atomic_1' } as never,
       {
+        caller: { kind: 'desktop' },
         runtime: {
           bots: { list: () => [{ id: 'bot-chief', name: 'Chief', org: { role: 'chief' } }] },
           pelagoOrg: {

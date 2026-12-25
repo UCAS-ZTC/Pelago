@@ -259,7 +259,7 @@ export function MobilePageContent({
             </Suspense>
           </div>
         ) : (
-          <PelagoMobileImBridgeAside onOpenImChannels={openImChannels} />
+          <PelagoMobileImBridgeAside imSnapshot={imSnapshot} />
         )}
       </section>
 

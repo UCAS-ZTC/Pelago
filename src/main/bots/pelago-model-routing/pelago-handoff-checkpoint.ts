@@ -10,7 +10,8 @@ import {
   formatCheckpointForHandoff,
   parseCheckpointSummaryJson
 } from './pelago-handoff-checkpoint-parser'
-import { getHostModelLedgerStore, type PelagoModelLedgerStore } from './pelago-model-ledger-store'
+import type { PelagoModelLedgerRemote } from '../db-worker/pelago-model-ledger-ops'
+import { getHostModelLedgerRemote, type PelagoModelLedgerStore } from './pelago-model-ledger-store'
 
 export {
   formatCheckpointForHandoff,
@@ -113,7 +114,7 @@ export async function resolveSmartHandoffCheckpoint(input: {
   smartCheckpoint?: boolean
   timeoutMs?: number
   runner?: HandoffCheckpointRunner | null
-  ledger?: PelagoModelLedgerStore
+  ledger?: PelagoModelLedgerStore | PelagoModelLedgerRemote
 }): Promise<{
   summary: PelagoHandoffCheckpointSummary
   formattedText: string
@@ -131,8 +132,12 @@ export async function resolveSmartHandoffCheckpoint(input: {
   ) {
     return null
   }
-  const store = input.ledger ?? safeOpenHostLedger()
-  const cached = store?.getHandoffCheckpoint(input.sessionId, input.epoch, input.throughSequence)
+  const ledgerSource = input.ledger ?? safeResolveHostLedgerRemote()
+  const cached = ledgerSource
+    ? await Promise.resolve(
+        ledgerSource.getHandoffCheckpoint(input.sessionId, input.epoch, input.throughSequence)
+      ).catch(() => null)
+    : null
   if (cached) {
     return {
       summary: cached.summary,
@@ -165,13 +170,17 @@ export async function resolveSmartHandoffCheckpoint(input: {
   const finalSummary: PelagoHandoffCheckpointSummary = { ...summary, modifiedFiles: mergedFiles }
   const modelUsed = cleanCheckpointLine(generated.modelUsed, 80) ?? 'economy'
   try {
-    store?.saveHandoffCheckpoint({
-      sessionId: input.sessionId,
-      epoch: input.epoch,
-      throughSequence: input.throughSequence,
-      summary: finalSummary,
-      modelUsed
-    })
+    if (ledgerSource) {
+      await Promise.resolve(
+        ledgerSource.saveHandoffCheckpoint({
+          sessionId: input.sessionId,
+          epoch: input.epoch,
+          throughSequence: input.throughSequence,
+          summary: finalSummary,
+          modelUsed
+        })
+      )
+    }
   } catch {
     // Non-fatal cache write failure.
   }
@@ -183,9 +192,9 @@ export async function resolveSmartHandoffCheckpoint(input: {
   }
 }
 
-function safeOpenHostLedger(): PelagoModelLedgerStore | null {
+function safeResolveHostLedgerRemote(): PelagoModelLedgerRemote | null {
   try {
-    return getHostModelLedgerStore()
+    return getHostModelLedgerRemote()
   } catch {
     return null
   }

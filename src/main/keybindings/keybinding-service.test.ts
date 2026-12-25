@@ -42,6 +42,20 @@ describe('KeybindingService dispatch overrides', () => {
       type: 'toggleAgentDashboard'
     })
   })
+
+  it('[R1-38] ignores legacySearchDefaults for clean Windows installs so Ctrl+K stays bound to worktree.palette', () => {
+    const homePath = mkdtempSync(join(tmpdir(), 'orca-keybindings-clean-'))
+    homes.push(homePath)
+    const service = new KeybindingService({
+      homePath,
+      platform: 'win32',
+      legacySearchDefaults: true
+    })
+    const ctrlK = { type: 'keyDown', key: 'k', code: 'KeyK', control: true }
+    expect(resolveWindowShortcutAction(ctrlK, 'win32', service.getOverrides())).toEqual({
+      type: 'toggleWorktreePalette'
+    })
+  })
 })
 
 describe('[E-05] resolveUserHomePath', () => {

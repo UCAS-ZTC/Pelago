@@ -1,5 +1,7 @@
 // Live Cards grid with pinned/regular zones, zone-local custom ordering, digest footer, and legacy demo cleanup.
 import { LayoutDashboard, Loader2, Pin, RotateCcw, Trash2 } from 'lucide-react'
+import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
+import { RecoverableRenderErrorBoundary } from '@/components/error-boundaries/RecoverableRenderErrorBoundary'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
@@ -15,13 +17,24 @@ import {
   type ZtcCardRecord
 } from '../../../../shared/ztc-cards/ztc-card-types'
 import { PelagoDigestCardFooter } from './PelagoDigestControls'
+import {
+  DashboardSectionBoundary,
+  PelagoCardErrorFallback
+} from './PelagoDashboardErrorFallbacks'
 import type { ActiveDrillDown } from './ZtcCardDrillDownView'
 import { ZtcCardItem } from './ZtcCardItem'
-import { ZtcLiveOverviewGrid } from './ZtcLiveSummaryBlocks'
 import { pelagoCardKey } from './pelago-card-ordering'
 import { cardGridSpanClass, resolveAdaptiveCardsGridClass } from './pelago-cards-grid-layout'
 import { PELAGO_CARD_DRAG_MIME, usePelagoCardReorder } from './use-pelago-card-reorder'
 import type { ZtcCardsRuntimeTarget } from './ztc-cards-client'
+
+const LazyZtcLiveOverviewGrid = lazyWithRetry(
+  () =>
+    import('./ZtcLiveSummaryBlocks').then((module) => ({
+      default: module.ZtcLiveOverviewGrid
+    })),
+  { reloadKey: 'pelago-cards-live-overview' }
+)
 
 export const LEGACY_DEMO_CARD_ID = 'ztc-demo-command-metrics'
 export const PLAYBOOK_SAMPLE_CARD_TAG = 'playbook-sample'
@@ -149,14 +162,9 @@ export function PelagoCardsSection({
           const footerSlot =
             digestPeriod && onRegenerateDigest && onAskChiefDigest && onScheduleDigestRoutine ? (
               <PelagoDigestCardFooter
-                period={digestPeriod}
-                busy={digestBusy}
-                hasChief={hasChief}
-                chiefPaused={chiefPaused}
-                chiefName={chiefName}
-                hostId={hostId}
-                rawTerminology={rawTerminology}
-                offline={offline || digestUnavailable}
+                period={digestPeriod} busy={digestBusy} hasChief={hasChief}
+                chiefPaused={chiefPaused} chiefName={chiefName} hostId={hostId}
+                rawTerminology={rawTerminology} offline={offline || digestUnavailable}
                 cardMode={cardDigestMode}
                 onRegenerate={() =>
                   onRegenerateDigest(digestPeriod, card.pinned, false, cardDigestMode)
@@ -168,74 +176,69 @@ export function PelagoCardsSection({
                 onScheduleRoutine={() => onScheduleDigestRoutine(digestPeriod)}
               />
             ) : undefined
+          const reorderProps = showReorder
+            ? {
+                canMoveEarlier: index > 0,
+                canMoveLater: index < zoneCards.length - 1,
+                busy: reordering,
+                disabled: filtersActive || offline,
+                disabledReason,
+                isDropTarget:
+                  dropTarget?.zone === zone && dropTarget.key === cardKey &&
+                  dragState?.zone === zone && dragState.key !== cardKey,
+                onMoveEarlier: () => handleZoneMove(zoneCards, index, index - 1),
+                onMoveLater: () => handleZoneMove(zoneCards, index, index + 1),
+                onDragStart: () => { setDragState({ zone, key: cardKey }); setDropTarget(null) },
+                onDragOver: (event: React.DragEvent) => {
+                  if (!canAcceptZoneDrop(event, zone, cardKey)) { return }
+                  event.preventDefault()
+                  event.dataTransfer.dropEffect = 'move'
+                  if (dropTarget?.zone !== zone || dropTarget.key !== cardKey) {
+                    setDropTarget({ zone, key: cardKey })
+                  }
+                },
+                onDragLeave: (event: React.DragEvent) => {
+                  const next = event.relatedTarget
+                  if (next instanceof Node && event.currentTarget.contains(next)) { return }
+                  if (dropTarget?.zone === zone && dropTarget.key === cardKey) { setDropTarget(null) }
+                },
+                onDrop: (event: React.DragEvent) => {
+                  if (canAcceptZoneDrop(event, zone, cardKey) && dragState) {
+                    event.preventDefault()
+                    handleZoneDropByKey(zoneCards, dragState.key, cardKey)
+                  }
+                  setDragState(null)
+                  setDropTarget(null)
+                },
+                onDragEnd: () => { setDragState(null); setDropTarget(null) }
+              }
+            : undefined
 
           return (
-            <div
-              key={cardKey}
-              className={cn('min-w-0 h-full', cardGridSpanClass(card, index, zoneCards))}
-            >
-              <ZtcCardItem
-                card={card}
-                ownerLabel={botNameById.get(card.ownerBotId) ?? card.ownerBotId}
-                offline={offline}
-                target={target}
-                footerSlot={footerSlot}
-                reorder={
-                  showReorder
-                    ? {
-                        canMoveEarlier: index > 0,
-                        canMoveLater: index < zoneCards.length - 1,
-                        busy: reordering,
-                        disabled: filtersActive || offline,
-                        disabledReason,
-                        isDropTarget:
-                          dropTarget?.zone === zone &&
-                          dropTarget.key === cardKey &&
-                          dragState?.zone === zone &&
-                          dragState.key !== cardKey,
-                        onMoveEarlier: () => handleZoneMove(zoneCards, index, index - 1),
-                        onMoveLater: () => handleZoneMove(zoneCards, index, index + 1),
-                        onDragStart: () => {
-                          setDragState({ zone, key: cardKey })
-                          setDropTarget(null)
-                        },
-                        onDragOver: (event) => {
-                          if (!canAcceptZoneDrop(event, zone, cardKey)) {
-                            return
-                          }
-                          event.preventDefault()
-                          event.dataTransfer.dropEffect = 'move'
-                          if (dropTarget?.zone !== zone || dropTarget.key !== cardKey) {
-                            setDropTarget({ zone, key: cardKey })
-                          }
-                        },
-                        onDragLeave: (event) => {
-                          const next = event.relatedTarget
-                          if (next instanceof Node && event.currentTarget.contains(next)) {
-                            return
-                          }
-                          if (dropTarget?.zone === zone && dropTarget.key === cardKey) {
-                            setDropTarget(null)
-                          }
-                        },
-                        onDrop: (event) => {
-                          if (canAcceptZoneDrop(event, zone, cardKey) && dragState) {
-                            event.preventDefault()
-                            handleZoneDropByKey(zoneCards, dragState.key, cardKey)
-                          }
-                          setDragState(null)
-                          setDropTarget(null)
-                        },
-                        onDragEnd: () => {
-                          setDragState(null)
-                          setDropTarget(null)
-                        }
-                      }
-                    : undefined
-                }
-                onSelectDrillDown={(drillDown) => onSelectDrillDown({ card, drillDown })}
-                onChanged={() => void onRefreshCards()}
-              />
+            <div key={cardKey} className={cn('min-w-0 h-full', cardGridSpanClass(card, index, zoneCards))}>
+              <RecoverableRenderErrorBoundary
+                boundaryId={`pelago.card.${card.ownerBotId}.${card.cardId}`}
+                surface="page"
+                compact
+                resetKey={`${card.ownerBotId}:${card.cardId}:${card.version}`}
+                fallback={({ reset }) => (
+                  <PelagoCardErrorFallback
+                    card={card} offline={offline} target={target}
+                    onRetry={reset} onRemoved={() => void onRefreshCards()}
+                  />
+                )}
+              >
+                <ZtcCardItem
+                  card={card}
+                  ownerLabel={botNameById.get(card.ownerBotId) ?? card.ownerBotId}
+                  offline={offline}
+                  target={target}
+                  footerSlot={footerSlot}
+                  reorder={reorderProps}
+                  onSelectDrillDown={(drillDown) => onSelectDrillDown({ card, drillDown })}
+                  onChanged={() => void onRefreshCards()}
+                />
+              </RecoverableRenderErrorBoundary>
             </div>
           )
         })}
@@ -362,26 +365,32 @@ export function PelagoCardsSection({
       ) : null}
 
       {showOverview ? (
-        <ZtcLiveOverviewGrid
-          key={hostId}
-          hostId={hostId}
-          target={target}
-          botId={
-            ownerFilter !== 'all' && ownerFilter !== ZTC_CARD_SHARED_OWNER_ID
-              ? ownerFilter
-              : undefined
-          }
-          onSelectTaskDrillDown={(drillDown) =>
-            onSelectDrillDown({
-              card: {
-                cardId: 'live-tasks',
-                ownerBotId: ZTC_CARD_SHARED_OWNER_ID,
-                title: t('ztc.commandCenter.liveTasksTitle', 'Live Bot Tasks')
-              },
-              drillDown
-            })
-          }
-        />
+        <DashboardSectionBoundary
+          boundaryId="pelago.cards.live-overview"
+          resetKey={`${hostId}:${ownerFilter}`}
+          compact
+        >
+          <LazyZtcLiveOverviewGrid
+            key={hostId}
+            hostId={hostId}
+            target={target}
+            botId={
+              ownerFilter !== 'all' && ownerFilter !== ZTC_CARD_SHARED_OWNER_ID
+                ? ownerFilter
+                : undefined
+            }
+            onSelectTaskDrillDown={(drillDown) =>
+              onSelectDrillDown({
+                card: {
+                  cardId: 'live-tasks',
+                  ownerBotId: ZTC_CARD_SHARED_OWNER_ID,
+                  title: t('ztc.commandCenter.liveTasksTitle', 'Live Bot Tasks')
+                },
+                drillDown
+              })
+            }
+          />
+        </DashboardSectionBoundary>
       ) : null}
     </>
   )

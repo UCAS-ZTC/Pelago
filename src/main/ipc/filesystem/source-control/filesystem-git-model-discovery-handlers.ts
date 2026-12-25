@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 import type { IpcHandleRegistrar } from '../../lazy-ipc-handle-group'
 import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent'
 import type { CommitMessageAgentRuntimeTarget } from '../../../text-generation/execution/commit-message-agent-environment'
@@ -18,8 +19,9 @@ export function registerFilesystemGitModelDiscoveryHandlers(
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
   const { store, commitMessageAgentEnv } = context
-  ipc.handle(
+  createTrustedIpcRegistrar(ipc).handle(
     'git:discoverCommitMessageModels',
+    'main-only',
     async (
       _event,
       args: { agentId: string; worktreePath?: string; connectionId?: string }

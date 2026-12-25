@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import { PLUGIN_HOOK_SPECS } from '../../../shared/plugins/events/plugin-hook-payloads'
 import type { EditorSaveHookDecision } from '../../../shared/plugins/events/plugin-editor-save-hook'
 import { PluginHookDeniedError, runPluginHook } from '../../plugins/hooks/plugin-hook-dispatch'
@@ -10,8 +11,10 @@ import { PluginHookDeniedError, runPluginHook } from '../../plugins/hooks/plugin
  * renderer path, so they are decided here, on the desktop, before the write leaves it.
  */
 export function registerPluginEditorSaveHookHandler(ipc: IpcHandleRegistrar = ipcMain): void {
-  ipc.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
     'plugins:editorSaveHook',
+    'main-only',
     async (_event, payload: unknown): Promise<EditorSaveHookDecision> => {
       const schema = PLUGIN_HOOK_SPECS['editor.save.before'].payload
       const parsed = schema.safeParse(payload)

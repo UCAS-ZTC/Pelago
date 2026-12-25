@@ -2,6 +2,7 @@
 // grant, from a click in this app's window. No runtime RPC reaches this, so no paired client can.
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from './lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from './renderer-requests/main-renderer-sender-trust'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import type { ConnectorCloud } from '../connector-cloud/connector-cloud'
@@ -21,8 +22,10 @@ export function registerSlackHandOffHandlers(
   if (ipc === ipcMain) {
     ipcMain.removeHandler('slackHandOff:redeem')
   }
-  ipc.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
     'slackHandOff:redeem',
+    'main-only',
     (_event, raw: unknown): Promise<BotSlackResult<ConnectorBotSlackAppResponse>> => {
       const { code } = RedeemArgs.parse(raw)
       return withBotsCloudClient(cloud(), (client) => client.redeemSlackHandOff(code))

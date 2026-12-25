@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
 import type { TaskSourceContext } from '../../../shared/work-items/task-source-context'
 import type { Store } from '../../persistence/loading-store/store'
@@ -24,8 +25,10 @@ export function registerGitLabWorkItemHandlers(
   store: Store,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
-  ipc.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
     'gitlab:listWorkItems',
+    'main-only',
     async (
       _event,
       args: {
@@ -52,8 +55,9 @@ export function registerGitLabWorkItemHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'gitlab:workItemDetails',
+    'main-only',
     async (
       _event,
       args: GitLabRepoSelectorArgs & {
@@ -85,8 +89,9 @@ export function registerGitLabWorkItemHandlers(
   )
 
   // Pasted URLs can name another project; use the parsed path instead of cwd.
-  ipc.handle(
+  trustedIpc.handle(
     'gitlab:workItemByPath',
+    'main-only',
     async (
       _event,
       args: GitLabRepoSelectorArgs & {

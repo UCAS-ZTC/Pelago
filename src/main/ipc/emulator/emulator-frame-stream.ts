@@ -1,4 +1,5 @@
 import { BrowserWindow, ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
 import { randomUUID } from 'node:crypto'
 import { MjpegFrameStream } from '../../emulator/mjpeg-frame-stream'
@@ -28,8 +29,10 @@ function frameToArrayBuffer(frame: Buffer<ArrayBufferLike>): ArrayBuffer {
 }
 
 export function registerEmulatorFrameStreamHandlers(ipc: IpcHandleRegistrar = ipcMain): void {
-  ipc.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
     'emulator:frameStreamStart',
+    'main-only',
     (event, args: { streamUrl: string; streamKey?: string }): { streamId: string } => {
       const owner = event.sender
       const ownerWindow = BrowserWindow.fromWebContents(owner)
@@ -79,7 +82,7 @@ export function registerEmulatorFrameStreamHandlers(ipc: IpcHandleRegistrar = ip
     }
   )
 
-  ipc.handle('emulator:frameStreamStop', (_event, args: { streamId: string }) => {
+  trustedIpc.handle('emulator:frameStreamStop', 'main-only', (_event, args: { streamId: string }) => {
     stopFrameStream(args.streamId)
   })
 }

@@ -1,6 +1,8 @@
 // Unified Shared Bot Hub (~/.orca/bots/_shared): frameless 2-col knowledge OS in Pelago Company Desk.
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
+import { lazyWithPreload } from '@/app-shell/startup/lazy-with-retry'
+import { RecoverableRenderErrorBoundary } from '@/components/error-boundaries/RecoverableRenderErrorBoundary'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { ownBotHost } from '@/lib/bot-hosts'
@@ -8,18 +10,50 @@ import type { ZtcSharedHubTab } from '@/store/slices/ui/ui-slice-contract-core'
 import { parseBotMemoryFacts } from '../../../../../../shared/bot-memory-lines'
 import { normalizeExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import type { Bot } from '../../../../../../shared/bot-types'
-import { PelagoCredentialVaultTab } from './PelagoCredentialVaultTab'
-import { PelagoModelRegistryHubTab } from './PelagoModelRegistryHubTab'
 import { PelagoSharedBrainSideRail } from './PelagoSharedBrainSideRail'
 import {
   PelagoSharedBrainInlineTabs,
   PelagoSharedBrainTopBarActions
 } from './PelagoSharedBrainTopBarActions'
-import { ZtcSharedDefaultsTab } from './ZtcSharedDefaultsTab'
 import { ZtcSharedMemoryTab } from './ZtcSharedMemoryTab'
 import { ZtcSharedSoulEditor } from './ZtcSharedSoulEditor'
 import { useZtcSharedHubState } from './use-ztc-shared-hub-state'
 import type { ZtcSharedRuntimeTarget } from './ztc-shared-bot-client'
+
+const LazyPelagoCredentialVaultTab = lazyWithPreload(
+  () =>
+    import('./PelagoCredentialVaultTab').then((module) => ({
+      default: module.PelagoCredentialVaultTab
+    })),
+  { reloadKey: 'pelago-shared-vault' }
+)
+
+const LazyPelagoModelRegistryHubTab = lazyWithPreload(
+  () =>
+    import('./PelagoModelRegistryHubTab').then((module) => ({
+      default: module.PelagoModelRegistryHubTab
+    })),
+  { reloadKey: 'pelago-shared-models' }
+)
+
+const LazyZtcSharedDefaultsTab = lazyWithPreload(
+  () =>
+    import('./ZtcSharedDefaultsTab').then((module) => ({
+      default: module.ZtcSharedDefaultsTab
+    })),
+  { reloadKey: 'pelago-shared-defaults' }
+)
+
+function SharedBrainTabFallback(): React.JSX.Element {
+  return (
+    <div
+      aria-busy="true"
+      className="flex min-h-32 flex-1 items-center justify-center rounded-xl border border-border/60 bg-card/40 p-6 text-xs text-muted-foreground"
+    >
+      <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
+    </div>
+  )
+}
 
 export type ZtcSharedHubTabId = ZtcSharedHubTab
 
@@ -179,25 +213,36 @@ export function ZtcSharedBotHubCard({
     />
   ) : null
   const defaultsNode = data ? (
-    <ZtcSharedDefaultsTab
-      folder={data.folder}
-      defaults={data.defaults}
-      sharedSkills={data.sharedSkills}
-      target={stableTarget}
-      offline={offline}
-      frameless={frameless}
-      hideInheritanceToggles
-      onUpdated={(next) => setData((prev) => (prev ? { ...prev, defaults: next } : prev))}
-      onSkillsChanged={() => load()}
-    />
+    <Suspense fallback={<SharedBrainTabFallback />}>
+      <LazyZtcSharedDefaultsTab
+        folder={data.folder}
+        defaults={data.defaults}
+        sharedSkills={data.sharedSkills}
+        target={stableTarget}
+        offline={offline}
+        frameless={frameless}
+        hideInheritanceToggles
+        onUpdated={(next) => setData((prev) => (prev ? { ...prev, defaults: next } : prev))}
+        onSkillsChanged={() => load()}
+      />
+    </Suspense>
   ) : null
   const modelsNode = data ? (
-    <PelagoModelRegistryHubTab
-      target={stableTarget}
-      folder={data.folder}
-      offline={offline}
-      refreshSignal={refreshTick}
-    />
+    <RecoverableRenderErrorBoundary
+      boundaryId="pelago.shared.models"
+      surface="page"
+      compact
+      resetKey={`${targetKey}:models`}
+    >
+      <Suspense fallback={<SharedBrainTabFallback />}>
+        <LazyPelagoModelRegistryHubTab
+          target={stableTarget}
+          folder={data.folder}
+          offline={offline}
+          refreshSignal={refreshTick}
+        />
+      </Suspense>
+    </RecoverableRenderErrorBoundary>
   ) : null
 
   return (
@@ -237,44 +282,60 @@ export function ZtcSharedBotHubCard({
           ) : (
             <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 @[58rem]/team-pane:grid-cols-[minmax(0,1fr)_clamp(18.5rem,22%,24rem)] @[58rem]/team-pane:items-stretch">
               <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-                {currentTab === 'memory' ? (
-                  memoryNode
-                ) : currentTab === 'instructions' ? (
-                  soulEditor
-                ) : currentTab === 'departments' ? (
-                  (departmentMemoriesSlot ?? null)
-                ) : currentTab === 'vault' ? (
-                  <PelagoCredentialVaultTab
-                    key={targetKey}
-                    bots={bots}
-                    target={stableTarget}
-                    offline={offline}
-                    refreshSignal={refreshTick}
-                  />
-                ) : (
-                  defaultsNode
-                )}
+                <RecoverableRenderErrorBoundary
+                  boundaryId={`pelago.shared.${currentTab}`}
+                  surface="page"
+                  compact
+                  resetKey={`${targetKey}:${currentTab}`}
+                >
+                  {currentTab === 'memory' ? (
+                    memoryNode
+                  ) : currentTab === 'instructions' ? (
+                    soulEditor
+                  ) : currentTab === 'departments' ? (
+                    (departmentMemoriesSlot ?? null)
+                  ) : currentTab === 'vault' ? (
+                    <Suspense fallback={<SharedBrainTabFallback />}>
+                      <LazyPelagoCredentialVaultTab
+                        key={targetKey}
+                        bots={bots}
+                        target={stableTarget}
+                        offline={offline}
+                        refreshSignal={refreshTick}
+                      />
+                    </Suspense>
+                  ) : (
+                    defaultsNode
+                  )}
+                </RecoverableRenderErrorBoundary>
               </div>
               <div className="min-w-0 @[58rem]/team-pane:flex @[58rem]/team-pane:flex-col">
-                <PelagoSharedBrainSideRail
-                  hostId={hostId ? (normalizeExecutionHostId(hostId) ?? undefined) : undefined}
-                  target={stableTarget}
-                  bots={bots}
-                  defaults={data.defaults}
-                  sharedSkillCount={data.sharedSkills.length}
-                  factCount={factCount}
-                  topicCount={data.topics.length}
-                  soulChars={soulDraft.length}
-                  folder={data.folder}
-                  activeTab={currentTab}
-                  offline={offline}
-                  refreshSeq={refreshTick}
-                  onDefaultsUpdated={(next) =>
-                    setData((prev) => (prev ? { ...prev, defaults: next } : prev))
-                  }
-                  onOpenModels={() => selectTab('models')}
-                  onSelectTab={selectTab}
-                />
+                <RecoverableRenderErrorBoundary
+                  boundaryId="pelago.shared.side-rail"
+                  surface="sidebar"
+                  compact
+                  resetKey={`${targetKey}:${currentTab}`}
+                >
+                  <PelagoSharedBrainSideRail
+                    hostId={hostId ? (normalizeExecutionHostId(hostId) ?? undefined) : undefined}
+                    target={stableTarget}
+                    bots={bots}
+                    defaults={data.defaults}
+                    sharedSkillCount={data.sharedSkills.length}
+                    factCount={factCount}
+                    topicCount={data.topics.length}
+                    soulChars={soulDraft.length}
+                    folder={data.folder}
+                    activeTab={currentTab}
+                    offline={offline}
+                    refreshSeq={refreshTick}
+                    onDefaultsUpdated={(next) =>
+                      setData((prev) => (prev ? { ...prev, defaults: next } : prev))
+                    }
+                    onOpenModels={() => selectTab('models')}
+                    onSelectTab={selectTab}
+                  />
+                </RecoverableRenderErrorBoundary>
               </div>
             </div>
           )}

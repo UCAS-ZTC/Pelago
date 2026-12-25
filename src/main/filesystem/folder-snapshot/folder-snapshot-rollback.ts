@@ -21,17 +21,62 @@ import {
   type WorkspaceSnapshotPaths
 } from './folder-snapshot-types'
 
+async function normalizeValidatedRollbackPaths(
+  relativePaths: readonly string[],
+  sourceReal: string
+): Promise<Set<string>> {
+  const allowed = new Set<string>()
+  for (const raw of relativePaths) {
+    if (typeof raw !== 'string') {
+      throw new Error('Invalid rollback path: expected a relative file path string.')
+    }
+    const trimmed = raw.trim()
+    if (
+      !trimmed ||
+      /\p{Cc}/u.test(trimmed) ||
+      trimmed.startsWith('/') ||
+      trimmed.startsWith('\\') ||
+      /^[A-Za-z]:/.test(trimmed)
+    ) {
+      throw new Error(`Invalid rollback path outside workspace root: ${raw}`)
+    }
+    const normalized = trimmed.replaceAll('\\', '/')
+    const segments = normalized.split('/')
+    if (segments.some((seg) => !seg || seg === '.' || seg === '..')) {
+      throw new Error(`Refusing relative path traversal in rollback: ${raw}`)
+    }
+    const livePath = resolve(sourceReal, normalized)
+    if (!isInsideRealRoot(sourceReal, livePath)) {
+      throw new Error(`Refusing rollback outside workspace folder: ${raw}`)
+    }
+    await assertNoSymlinkBetween(sourceReal, livePath)
+    const st = await lstat(windowsFsPath(livePath)).catch((err: unknown) =>
+      (err as NodeJS.ErrnoException)?.code === 'ENOENT' ? null : Promise.reject(err)
+    )
+    if (st && (st.isSymbolicLink() || !st.isFile())) {
+      throw new Error(`Refusing rollback targeting symlink or directory: ${raw}`)
+    }
+    allowed.add(normalized)
+  }
+  return allowed
+}
+
 export async function executeFolderSnapshotRollback(args: {
   paths: WorkspaceSnapshotPaths
   workspaceKey: string
   sourceReal: string
+  relativePaths?: readonly string[]
 }): Promise<FolderSnapshotRollbackResult> {
-  const { paths, workspaceKey, sourceReal } = args
+  const { paths, workspaceKey, sourceReal, relativePaths } = args
   const manifest = await readSafeSnapshotJson<SnapshotManifest>(paths.manifestPath)
   const baselineStat = await lstat(windowsFsPath(paths.baselineDir)).catch(() => null)
   if (!manifest || !baselineStat?.isDirectory()) {
     throw new Error('No baseline snapshot exists for this folder workspace.')
   }
+  const requestedSet =
+    relativePaths !== undefined
+      ? await normalizeValidatedRollbackPaths(relativePaths, sourceReal)
+      : null
   const baselineReal = resolve(await realpath(windowsFsPath(paths.baselineDir)))
   const liveScan = await scanRegularDirectoryFiles(sourceReal, { enforceCaps: false })
   const diff = await computeLiveFolderDiff({
@@ -41,7 +86,11 @@ export async function executeFolderSnapshotRollback(args: {
     liveFiles: liveScan.files,
     vaultSecrets: []
   })
-  if (diff.changes.length === 0) {
+  const targetChanges =
+    requestedSet !== null
+      ? diff.changes.filter((change) => requestedSet.has(change.path))
+      : diff.changes
+  if (targetChanges.length === 0) {
     return {
       summary: manifestToSummary(manifest, await hasSnapshotBackup(paths.backupManifestPath)),
       restoredCount: 0,
@@ -50,7 +99,7 @@ export async function executeFolderSnapshotRollback(args: {
       backupCreatedAt: Date.now()
     }
   }
-  for (const change of diff.changes) {
+  for (const change of targetChanges) {
     const livePath = resolve(sourceReal, change.path)
     if (!isInsideRealRoot(sourceReal, livePath)) {
       throw new Error(`Refusing rollback outside workspace folder: ${change.path}`)
@@ -71,7 +120,7 @@ export async function executeFolderSnapshotRollback(args: {
   const backupFilesReal = resolve(await realpath(windowsFsPath(backupFilesStage)))
   const backupEntries: BackupManifestEntry[] = []
   let idx = 0
-  for (const change of diff.changes) {
+  for (const change of targetChanges) {
     if (change.status === 'deleted') {
       backupEntries.push({ path: change.path, op: 'deleted_in_live' })
       continue
@@ -103,7 +152,7 @@ export async function executeFolderSnapshotRollback(args: {
   // Apply deletions BEFORE additions/modifications so Windows case-only renames restore cleanly.
   let removedCount = 0
   let restoredCount = 0
-  for (const change of diff.changes) {
+  for (const change of targetChanges) {
     if (change.status !== 'added') {
       continue
     }
@@ -113,7 +162,7 @@ export async function executeFolderSnapshotRollback(args: {
     await pruneEmptyParentDirs(dirname(target), sourceReal)
     removedCount += 1
   }
-  for (const change of diff.changes) {
+  for (const change of targetChanges) {
     if (change.status === 'added') {
       continue
     }

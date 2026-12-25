@@ -155,9 +155,10 @@ async function ensureDirAndCleanTmp(filePath: string, ownerTag: string): Promise
   const key = `${normalizeFileQueueKey(filePath)}\0${ownerTag}`
   let pending = cleanupPromises.get(key)
   if (!pending) {
-    pending = removeStaleDurableWriteTempFiles(filePath, { retiredOwner: ownerTag }).catch(
-      () => undefined
-    )
+    pending = removeStaleDurableWriteTempFiles(filePath, {
+      ownerTag,
+      minimumAgeMs: 60_000
+    }).catch(() => undefined)
     cleanupPromises.set(key, pending)
   }
   await pending

@@ -3,6 +3,8 @@ import {
   getClaudeWslProfileRouter
 } from '../../../claude-accounts/profiles/routing/claude-profile-installed-router'
 import { getPtyIpc } from '../pty-host-bindings'
+import type { PtyRendererDelivery } from '../session'
+import { createTrustedPtyIpcRegistrar } from './trusted-pty-ipc'
 import {
   CLAUDE_ACCOUNT_FUNCTION_DAEMON_PROTOCOL_VERSION,
   CLAUDE_ACCOUNT_FUNCTION_REVERTED_DAEMON_PROTOCOL_VERSION
@@ -17,11 +19,15 @@ function lacksClaudeFunction(protocolVersion: number): boolean {
   )
 }
 
-type Deps = { getLocalPtyProviderStartupPromise: () => Promise<void> | undefined }
+type Deps = {
+  mainWindow?: PtyRendererDelivery
+  getLocalPtyProviderStartupPromise: () => Promise<void> | undefined
+}
 
 export function installPtyClaudeOldTerminalIpcHandler(deps: Deps): void {
-  getPtyIpc().handle(
+  createTrustedPtyIpcRegistrar(getPtyIpc(), deps.mainWindow).handle(
     'pty:openedBeforeClaudeAccounts',
+    'main-only',
     async (_event, args: { id: unknown; target?: unknown }): Promise<boolean> => {
       const target = paneTarget(args?.target)
       if (typeof args?.id !== 'string' || !target) {

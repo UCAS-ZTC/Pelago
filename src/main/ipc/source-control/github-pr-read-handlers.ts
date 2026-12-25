@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import type { GitHubReactionContent } from '../../../shared/github/comments/comment-types'
 import type { GitHubRepositoryIdentity as GitHubOwnerRepo } from '../../../shared/github/repositories/repository-identity'
 import type { TaskSourceContext } from '../../../shared/work-items/task-source-context'
@@ -21,7 +22,8 @@ export function registerGitHubPRReadHandlers(
   store: Store,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
-  ipc.handle('gh:repoSlug', (_event, args: { repoPath: string }) => {
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle('gh:repoSlug', 'main-only', (_event, args: { repoPath: string }) => {
     const repo = assertRegisteredGitHubRepo(args, store)
     const localGitOptions = getGitHubLocalGitOptionArgs(store, repo)[0]
     return localGitOptions
@@ -31,7 +33,7 @@ export function registerGitHubPRReadHandlers(
       : getRepoSlug(repo.path, getGitHubRepoConnectionId(repo))
   })
 
-  ipc.handle('gh:repoUpstream', (_event, args: { repoPath: string }) => {
+  trustedIpc.handle('gh:repoUpstream', 'main-only', (_event, args: { repoPath: string }) => {
     const repo = assertRegisteredGitHubRepo(args, store)
     const localGitOptions = getGitHubLocalGitOptionArgs(store, repo)[0]
     return localGitOptions
@@ -41,8 +43,9 @@ export function registerGitHubPRReadHandlers(
       : getRepoUpstream(repo.path, getGitHubRepoConnectionId(repo))
   })
 
-  ipc.handle(
+  trustedIpc.handle(
     'gh:prChecks',
+    'main-only',
     (
       _event,
       args: {
@@ -78,8 +81,9 @@ export function registerGitHubPRReadHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'gh:prCheckDetails',
+    'main-only',
     (
       _event,
       args: {
@@ -109,8 +113,9 @@ export function registerGitHubPRReadHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'gh:prComments',
+    'main-only',
     (
       _event,
       args: {
@@ -133,8 +138,9 @@ export function registerGitHubPRReadHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'gh:setPRCommentReaction',
+    'main-only',
     (
       _event,
       args: {
@@ -163,8 +169,9 @@ export function registerGitHubPRReadHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'gh:resolveReviewThread',
+    'main-only',
     async (
       _event,
       args: {

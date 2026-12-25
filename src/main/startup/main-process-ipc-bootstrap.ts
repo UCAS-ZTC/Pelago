@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../ipc/renderer-requests/main-renderer-sender-trust'
 import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../shared/workspace-layout/layout-owner-switch'
 import { logStartupMilestone } from './diagnostics/startup-diagnostics'
 import { mainProcessState as state } from './main-process-state'
@@ -14,17 +15,18 @@ import {
 import { subscribeAgentSessionUploadRemoval } from '../native-chat/agent-session-attachments/agent-session-attachment-store-registry'
 
 export function registerMainProcessIpcHandlers(): void {
-  ipcMain.handle('app:awaitFirstWindowStartupServices', async () => {
+  const trustedIpc = createTrustedIpcRegistrar(ipcMain)
+  trustedIpc.handle('app:awaitFirstWindowStartupServices', 'main-only', async () => {
     await Promise.all([
       state.firstWindowStartupServicesReady,
       state.managedWslCliStartupBarrierReady
     ])
   })
   // Git needs shell PATH/WSL registration, not daemon/hooks; separate barriers keep worktree hydration off terminal startup.
-  ipcMain.handle('app:awaitGitEnvironmentStartupBarrier', async () => {
+  trustedIpc.handle('app:awaitGitEnvironmentStartupBarrier', 'main-only', async () => {
     await Promise.all([state.shellPathReady, state.managedWslCliStartupBarrierReady])
   })
-  ipcMain.handle('app:prepareTerminalStartupRestoration', async () => {
+  trustedIpc.handle('app:prepareTerminalStartupRestoration', 'main-only', async () => {
     await Promise.all([
       state.firstWindowStartupServicesReady,
       state.managedWslCliStartupBarrierReady
@@ -32,7 +34,9 @@ export function registerMainProcessIpcHandlers(): void {
     await state.core.runtime?.prepareStructuredAgentSessionStartupRestoration()
   })
   // Only hosts holding a saved/new structured chat have local rows for the renderer to mirror.
-  ipcMain.handle('app:holdsStructuredAgentSessions', () => structuredAgentSessionsHeld())
+  trustedIpc.handle('app:holdsStructuredAgentSessions', 'all-trusted-ui', () =>
+    structuredAgentSessionsHeld()
+  )
   onStructuredAgentSessionsHeldChanged((held) => {
     const window = state.mainWindow
     if (window && !window.isDestroyed() && !window.webContents.isDestroyed()) {
@@ -46,7 +50,10 @@ export function registerMainProcessIpcHandlers(): void {
       window.webContents.send('app:agentSessionUploadRemoved', uploadDir)
     }
   })
-  ipcMain.handle('app:recoverLegacyWorkerTerminalsForRendererStartup', async (_event, options) => {
+  trustedIpc.handle(
+    'app:recoverLegacyWorkerTerminalsForRendererStartup',
+    'main-only',
+    async (_event, options: { afterReconnect?: boolean } | undefined) => {
     const { recoverLegacyWorkerTerminalsForRendererStartup } =
       await import('./pty-startup/legacy-worker-renderer-recovery')
     return recoverLegacyWorkerTerminalsForRendererStartup({
@@ -80,11 +87,13 @@ export function registerMainProcessIpcHandlers(): void {
     })
   })
   // Renderer pulls after listener mount so early Settings requests survive.
-  ipcMain.handle('ui:consumePendingOpenSettings', (event) =>
+  trustedIpc.handle('ui:consumePendingOpenSettings', 'main-only', (event) =>
     state.pendingOpenSettings.matches(event.sender.id, { consume: true })
   )
-  ipcMain.handle('ui:consumePendingSkillShare', () => state.deepLinks.consumeSkillShare())
-  ipcMain.handle('ui:consumePendingBotLink', async () => {
+  trustedIpc.handle('ui:consumePendingSkillShare', 'main-only', () =>
+    state.deepLinks.consumeSkillShare()
+  )
+  trustedIpc.handle('ui:consumePendingBotLink', 'main-only', async () => {
     const settings = state.store?.getSettings()
     // Bots off: the link only brings Pelago forward.
     if (!areHostBotsEnabled(settings)) {
@@ -130,15 +139,17 @@ export function registerMainProcessIpcHandlers(): void {
       return readSessionWorkers(state.core.runtime, sessionId, { connectorOnly: true })
     })
   })
-  ipcMain.handle('ui:consumePendingQuitAndStopAllSessions', (event) =>
+  trustedIpc.handle('ui:consumePendingQuitAndStopAllSessions', 'main-only', (event) =>
     consumeQuitAndStopAllSessionsRequest(event.sender.id)
   )
-  ipcMain.handle('ui:quitAfterStoppingAllSessions', (event) =>
+  trustedIpc.handle('ui:quitAfterStoppingAllSessions', 'main-only', (event) =>
     quitAfterRendererStoppedAllSessions(event.sender.id)
   )
-  ipcMain.handle('ui:consumePendingPluginInstallLink', () => state.pluginInstallLinks.consume())
+  trustedIpc.handle('ui:consumePendingPluginInstallLink', 'main-only', () =>
+    state.pluginInstallLinks.consume()
+  )
   // Pull delivers cold-start Open With and proves the listener is ready for later pushes.
-  ipcMain.handle('ui:consumePendingMarkdownFileOpens', async () => {
+  trustedIpc.handle('ui:consumePendingMarkdownFileOpens', 'main-only', async () => {
     state.osDocumentOpenListenerReady = true
     const filePaths = state.osOpenedDocuments.consume()
     if (filePaths.length === 0) {
@@ -153,8 +164,9 @@ export function registerMainProcessIpcHandlers(): void {
       throw error
     }
   })
-  ipcMain.handle(
+  trustedIpc.handle(
     'app:startupDiagnostic',
+    'all-trusted-ui',
     (_event, event: string, details?: Record<string, unknown>) => {
       if (!state.startupDiagnosticsEnabled || !event.startsWith('renderer-')) {
         return

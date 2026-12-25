@@ -4,6 +4,10 @@
 // for it (`tool-relay` hello), and the two are spliced.
 import { randomUUID } from 'node:crypto'
 import { createServer, type Server, type Socket } from 'node:net'
+import {
+  registerInternalLoopbackControlPort,
+  unregisterInternalLoopbackControlPort
+} from '../../pelago-direct/internal-loopback-ports'
 import { DaemonToolRelayKeptGrants } from './daemon-tool-relay-kept-grants'
 import type { ToolRelayFrontEventPayload } from '../protocol/daemon-tool-relay-front-protocol'
 
@@ -128,7 +132,10 @@ export class DaemonToolRelayFront {
           reject(new Error('Tool relay front has no port'))
           return
         }
-        resolve(this.port)
+        const boundPort = this.port
+        registerInternalLoopbackControlPort(boundPort)
+        server.once('close', () => unregisterInternalLoopbackControlPort(boundPort))
+        resolve(boundPort)
       })
     })
     return this.listening
@@ -266,6 +273,9 @@ export class DaemonToolRelayFront {
       socket.destroy()
     }
     this.answering.clear()
+    if (this.port !== null) {
+      unregisterInternalLoopbackControlPort(this.port)
+    }
     this.server?.close()
     this.server = null
   }

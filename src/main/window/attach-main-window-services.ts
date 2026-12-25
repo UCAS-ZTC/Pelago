@@ -250,7 +250,11 @@ function registerTccPromptNoticeHandlers(mainWindow: BrowserWindow): void {
   })
   mainWebContents.on('render-process-gone', releaseOwnerClaim)
   const ownsNotice = (event: IpcMainInvokeEvent): boolean =>
-    !mainWindow.isDestroyed() && !mainWebContents.isDestroyed() && event.sender === mainWebContents
+    !mainWindow.isDestroyed() &&
+    !mainWebContents.isDestroyed() &&
+    event.sender === mainWebContents &&
+    Boolean(event.senderFrame) &&
+    event.senderFrame === mainWebContents.mainFrame
   ipcMain.handle(consumeChannel, (event) =>
     ownsNotice(event) ? consumePendingTccPromptNotice(handlerToken) : null
   )
@@ -296,7 +300,9 @@ function registerAppReloadHandler(
     if (
       mainWindow.isDestroyed() ||
       mainWebContents.isDestroyed() ||
-      event.sender !== mainWebContents
+      event.sender !== mainWebContents ||
+      !event.senderFrame ||
+      event.senderFrame !== mainWebContents.mainFrame
     ) {
       return
     }

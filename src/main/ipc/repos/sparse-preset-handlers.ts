@@ -1,4 +1,5 @@
 import { type BrowserWindow, ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import { randomUUID } from 'node:crypto'
 import type { Store } from '../../persistence/loading-store/store'
 import type { SparsePreset } from '../../../shared/worktree/create-types'
@@ -17,12 +18,14 @@ export function registerSparsePresetHandlers(
   store: Store,
   ipc: Pick<typeof ipcMain, 'handle'> = ipcMain
 ): void {
-  ipc.handle('sparsePresets:list', (_event, args: { repoId: string }) => {
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle('sparsePresets:list', 'main-only', (_event, args: { repoId: string }) => {
     return store.getSparsePresets(args.repoId)
   })
 
-  ipc.handle(
+  trustedIpc.handle(
     'sparsePresets:save',
+    'main-only',
     (
       _event,
       args: { repoId: string; id?: string; name: string; directories: string[] }
@@ -61,7 +64,10 @@ export function registerSparsePresetHandlers(
     }
   )
 
-  ipc.handle('sparsePresets:remove', (_event, args: { repoId: string; presetId: string }) => {
+  trustedIpc.handle(
+    'sparsePresets:remove',
+    'main-only',
+    (_event, args: { repoId: string; presetId: string }) => {
     const repo = store.getRepo(args.repoId)
     if (!repo) {
       throw new Error(`Repo "${args.repoId}" not found`)

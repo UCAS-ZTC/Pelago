@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from './renderer-requests/main-renderer-sender-trust'
 import type { IpcHandleRegistrar } from './lazy-ipc-handle-group'
 import { sanitizeOnboardingUpdate } from '../persistence/applying-settings/onboarding-normalization'
 import type { Store } from '../persistence/loading-store/store'
@@ -13,13 +14,14 @@ export function registerOnboardingHandlers(store: Store, ipc: IpcHandleRegistrar
     ipcMain.removeHandler('onboarding:getChatUiLaunchTipVariant')
   }
 
-  ipc.handle('onboarding:get', (): OnboardingState => store.getOnboarding())
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle('onboarding:get', 'main-only', (): OnboardingState => store.getOnboarding())
   // Sanitize untyped IPC keys and values before persisting onboarding state.
-  ipc.handle('onboarding:update', (_event, updates: unknown): OnboardingState => {
+  trustedIpc.handle('onboarding:update', 'main-only', (_event, updates: unknown): OnboardingState => {
     return store.updateOnboarding(sanitizeOnboardingUpdate(updates))
   })
   // 'none' skips the tip this launch without marking it seen, so it returns once consent resolves.
-  ipc.handle('onboarding:getChatUiLaunchTipVariant', (): ChatUiLaunchTipVariant =>
+  trustedIpc.handle('onboarding:getChatUiLaunchTipVariant', 'main-only', (): ChatUiLaunchTipVariant =>
     isChatUiLaunchTipDeferredForConsent() ? 'none' : store.getChatUiLaunchTipVariant()
   )
 }

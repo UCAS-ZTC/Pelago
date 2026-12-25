@@ -16,7 +16,6 @@ import {
 import { resolveHostDigestLocale } from '../../../bots/pelago-org/pelago-operating-digest-labels'
 import {
   authorizePelagoGovernance,
-  isLocalHumanCliCaller,
   resolveCallerBotFromRpc
 } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import {
@@ -30,31 +29,12 @@ import {
   readZtcSharedDefaults,
   writeZtcSharedDefaults
 } from '../../../bots/ztc-shared/ztc-shared-defaults-and-skills'
-import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
+import { defineMethod } from '../core'
+import { assertHostDesktopOwner } from './bots-caller-gates'
 import { ZTC_BOTS_SHARED_MEMORY_METHODS } from './ztc-bots-shared-memory'
 import { ZTC_BOTS_SHARED_TOPIC_METHODS } from './ztc-bots-shared-topics'
 
 const sharedDefaultsQueues = new Map<string, Promise<void>>()
-
-function requireLocalDesktopMemoryOwner(context: RpcContext): void {
-  if (
-    !context.caller ||
-    context.plugin ||
-    context.pairedDeviceId ||
-    context.caller.kind === 'paired-device' ||
-    (context.callerScope && context.callerScope.kind !== 'owner')
-  ) {
-    throw new InvalidArgumentError(
-      'Combat memory consolidation must be accessed directly from the local desktop host.'
-    )
-  }
-  const resolved = resolveCallerBotFromRpc(context, {})
-  if (resolved.isAgent && !isLocalHumanCliCaller(context, {}, resolved)) {
-    throw new InvalidArgumentError(
-      'Only the desktop owner or local CLI can access company combat memory consolidation.'
-    )
-  }
-}
 
 export const ZTC_BOTS_SHARED_METHODS = [
   defineMethod({
@@ -100,16 +80,14 @@ export const ZTC_BOTS_SHARED_METHODS = [
       return runKeyedSerializedOperation(sharedDefaultsQueues, 'shared-defaults', async () => {
         const before = await readZtcSharedDefaults()
         const touchesPrivilegePolicy = defaultsPatchTouchesPrivilegePolicy(before, params.defaults)
-        if (
-          touchesPrivilegePolicy &&
-          (context.callerScope?.kind === 'mobile' ||
-            (context.callerScope?.kind === 'runtime-paired' && context.callerScope.browser === true) ||
-            ((params.defaults.combatMemoryAutoEnabled !== undefined ||
-              params.defaults.combatMemoryDaytimeCatchup !== undefined) &&
-              (context.pairedDeviceId !== undefined || context.caller?.kind === 'paired-device')))
-        ) {
-          throw new InvalidArgumentError(
-            'Privilege, schedule, and memory policy defaults must be updated from the desktop owner.'
+        const resolved = resolveCallerBotFromRpc(context, params)
+        const touchesMemorySchedulePolicy =
+          params.defaults.combatMemoryAutoEnabled !== undefined ||
+          params.defaults.combatMemoryDaytimeCatchup !== undefined
+        if ((touchesPrivilegePolicy || touchesMemorySchedulePolicy) && !resolved.isAgent) {
+          assertHostDesktopOwner(
+            context,
+            'Privilege, schedule, and memory policy defaults must be updated by the desktop owner.'
           )
         }
         const gate = await authorizePelagoGovernance(context, params, {
@@ -159,6 +137,13 @@ export const ZTC_BOTS_SHARED_METHODS = [
     permission: 'workspace',
     params: ZtcSharedSaveSoulParams,
     handler: async (params, context) => {
+      const resolved = resolveCallerBotFromRpc(context, params)
+      if (!resolved.isAgent) {
+        assertHostDesktopOwner(
+          context,
+          'Shared global instructions (SOUL.md) must be updated by the desktop owner.'
+        )
+      }
       const gate = await authorizePelagoGovernance(context, params, {
         action: 'shared_soul.set'
       })
@@ -207,10 +192,13 @@ export const ZTC_BOTS_SHARED_METHODS = [
   ...ZTC_BOTS_SHARED_MEMORY_METHODS,
   defineMethod({
     name: 'bots.shared.memory.consolidate',
-    permission: 'workspace',
+    permission: 'host-admin',
     params: ZtcSharedMemoryConsolidateParams,
     handler: async (params, context) => {
-      requireLocalDesktopMemoryOwner(context)
+      assertHostDesktopOwner(
+        context,
+        'Combat memory consolidation must be accessed by the desktop owner.'
+      )
       const locale = params.locale ?? resolveHostDigestLocale(context.runtime)
       const lookbackMs =
         typeof params.lookbackHours === 'number' ? params.lookbackHours * 60 * 60 * 1000 : undefined
@@ -226,7 +214,10 @@ export const ZTC_BOTS_SHARED_METHODS = [
     permission: 'workspace',
     params: ZtcSharedMemoryStatusParams,
     handler: async (_params, context) => {
-      requireLocalDesktopMemoryOwner(context)
+      assertHostDesktopOwner(
+        context,
+        'Combat memory consolidation status must be accessed by the desktop owner.'
+      )
       return getCombatMemoryConsolidationStatus()
     }
   }),

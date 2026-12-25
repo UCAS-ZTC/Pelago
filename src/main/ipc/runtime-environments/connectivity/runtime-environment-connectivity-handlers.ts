@@ -4,6 +4,7 @@ import {
 } from '../requests/runtime-environment-call-failure'
 import { desktopChatCreationHistory } from '../../../runtime/client/navigation/desktop-chat-creation-history'
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 import {
   addEnvironmentFromPairingCode,
   listEnvironments,
@@ -61,82 +62,62 @@ export function registerRuntimeEnvironmentConnectivityHandlers({
   getUserDataPath,
   invalidateTransport
 }: ConnectivityHandlerOptions): void {
-  ipcMain.handle('runtimeEnvironments:desktopCreatedChatIds', () =>
+  const trustedIpc = createTrustedIpcRegistrar(ipcMain)
+  trustedIpc.handle('runtimeEnvironments:desktopCreatedChatIds', 'main-only', () =>
     desktopChatCreationHistory(getUserDataPath()).sessionIds()
   )
-  ipcMain.handle('runtimeEnvironments:getStatusSnapshots', () =>
+  trustedIpc.handle('runtimeEnvironments:getStatusSnapshots', 'main-only', () =>
     getRuntimeEnvironmentStatusSnapshots()
   )
-  ipcMain.handle('runtimeEnvironments:list', async () => {
+  trustedIpc.handle('runtimeEnvironments:list', 'main-only', async () => {
     const environments = (await listEnvironments(getUserDataPath())).filter(
       (environment) => !isGatedOffWslHost(environment)
     )
     await readSettingsWithRuntimeEnvironmentPreference(store, getUserDataPath())
     return environments.map(publicRuntimeEnvironmentWithHostKey)
   })
-  ipcMain.handle(
-    'runtimeEnvironments:addFromPairingCode',
-    async (
-      _event,
-      args: { name: string; pairingCode: string }
-    ): Promise<{ environment: PublicKnownRuntimeEnvironment }> => {
-      // An unverified code must not replace a working pairing.
-      const environment = await addEnvironmentFromPairingCode(getUserDataPath(), args)
-      clearRuntimeEnvironmentManualDisconnect(environment.id)
-      return { environment: redactRuntimeEnvironment(environment) }
+  trustedIpc.handle('runtimeEnvironments:addFromPairingCode', 'main-only', async (_event, args: { name: string; pairingCode: string }): Promise<{ environment: PublicKnownRuntimeEnvironment }> => {
+    // An unverified code must not replace a working pairing.
+    const environment = await addEnvironmentFromPairingCode(getUserDataPath(), args)
+    clearRuntimeEnvironmentManualDisconnect(environment.id)
+    return { environment: redactRuntimeEnvironment(environment) }
+  })
+  trustedIpc.handle('runtimeEnvironments:verifyAndAddFromPairingCode', 'main-only', async (_event, args: { name: string; pairingCode: string; allowLoopback?: boolean }) => {
+    const result = await verifyAndAddRuntimeEnvironmentFromPairingCode(getUserDataPath(), args)
+    if (result.ok) {
+      await publishVerifiedPairing(
+        getUserDataPath(),
+        result,
+        result.updatedExisting ? { invalidateTransport } : null
+      )
     }
-  )
-  ipcMain.handle(
-    'runtimeEnvironments:verifyAndAddFromPairingCode',
-    async (_event, args: { name: string; pairingCode: string; allowLoopback?: boolean }) => {
-      const result = await verifyAndAddRuntimeEnvironmentFromPairingCode(getUserDataPath(), args)
-      if (result.ok) {
-        await publishVerifiedPairing(
-          getUserDataPath(),
-          result,
-          result.updatedExisting ? { invalidateTransport } : null
-        )
-      }
-      return result
-    }
-  )
-  ipcMain.handle('runtimeEnvironments:resolve', async (_event, args: { selector: string }) =>
+    return result
+  })
+  trustedIpc.handle('runtimeEnvironments:resolve', 'main-only', async (_event, args: { selector: string }) =>
     redactRuntimeEnvironment(await resolveEnvironment(getUserDataPath(), args.selector))
   )
   registerRuntimeEnvironmentRemoveHandler({ store, getUserDataPath, invalidateTransport })
-  ipcMain.handle(
-    'runtimeEnvironments:disconnect',
-    async (
-      _event,
-      args: { selector: string }
-    ): Promise<{ disconnected: PublicKnownRuntimeEnvironment }> => {
-      const environment = await resolveEnvironment(getUserDataPath(), args.selector)
-      const runtimeLayer = { userDataPath: getUserDataPath(), invalidateTransport }
-      await disconnectRuntimeEnvironmentForUser(environment.id, runtimeLayer)
-      closeLegacySelectorTransport(args.selector, environment.id)
-      // Also clear the managed host SSH connection shown in Settings (#30085).
-      await disconnectManagedHostOfEnvironmentForUser(environment, runtimeLayer)
-      return { disconnected: redactRuntimeEnvironment(environment) }
-    }
-  )
-  ipcMain.handle(
-    'runtimeEnvironments:connect',
-    async (
-      _event,
-      args: { selector: string; timeoutMs?: number }
-    ): Promise<RuntimeRpcResponse<RuntimeStatus>> => {
-      const environment = await resolveEnvironment(getUserDataPath(), args.selector)
-      assertWslHostReachable(environment)
-      clearRuntimeEnvironmentManualDisconnect(environment.id)
-      noteRuntimeEnvironmentConnectRequested(environment.id)
-      clearSshCredentialDeclinedForEnvironment(environment)
-      await liftSshUserDisconnectForEnvironment(environment)
-      await connectThroughOwningService(environment)
-      return getRuntimeEnvironmentStatus(getUserDataPath(), environment.id, args.timeoutMs, {
-        reconnect: true
-      })
-    }
-  )
+  trustedIpc.handle('runtimeEnvironments:disconnect', 'main-only', async (_event, args: { selector: string }): Promise<{ disconnected: PublicKnownRuntimeEnvironment }> => {
+    const environment = await resolveEnvironment(getUserDataPath(), args.selector)
+    const runtimeLayer = { userDataPath: getUserDataPath(), invalidateTransport }
+    await disconnectRuntimeEnvironmentForUser(environment.id, runtimeLayer)
+    closeLegacySelectorTransport(args.selector, environment.id)
+    // Also clear the managed host SSH connection shown in Settings (#30085).
+    await disconnectManagedHostOfEnvironmentForUser(environment, runtimeLayer)
+    return { disconnected: redactRuntimeEnvironment(environment) }
+  })
+  trustedIpc.handle('runtimeEnvironments:connect', 'main-only', async (_event, args: { selector: string; timeoutMs?: number }): Promise<RuntimeRpcResponse<RuntimeStatus>> => {
+    const environment = await resolveEnvironment(getUserDataPath(), args.selector)
+    assertWslHostReachable(environment)
+    clearRuntimeEnvironmentManualDisconnect(environment.id)
+    noteRuntimeEnvironmentConnectRequested(environment.id)
+    clearSshCredentialDeclinedForEnvironment(environment)
+    await liftSshUserDisconnectForEnvironment(environment)
+    await connectThroughOwningService(environment)
+    return getRuntimeEnvironmentStatus(getUserDataPath(), environment.id, args.timeoutMs, {
+      reconnect: true
+    })
+  })
 }
 
 export function registerRuntimeEnvironmentPassiveHandlers(
@@ -149,12 +130,8 @@ export function registerRuntimeEnvironmentPassiveHandlers(
 }
 
 function registerPassiveStatusHandler(getUserDataPath: () => string): void {
-  ipcMain.handle(
-    'runtimeEnvironments:getStatus',
-    async (
-      _event,
-      args: { selector: string; timeoutMs?: number; observeOnly?: true; force?: true }
-    ): Promise<RuntimeRpcResponse<RuntimeStatus>> => {
+  const trustedIpc = createTrustedIpcRegistrar(ipcMain)
+  trustedIpc.handle('runtimeEnvironments:getStatus', 'main-only', async (_event, args: { selector: string; timeoutMs?: number; observeOnly?: true; force?: true }): Promise<RuntimeRpcResponse<RuntimeStatus>> => {
       const environment = await resolveEnvironment(getUserDataPath(), args.selector)
       if (isRuntimeEnvironmentManuallyDisconnected(environment.id)) {
         return manuallyDisconnectedResponse(environment)
@@ -194,8 +171,9 @@ function registerPassiveCallHandler(
   recordAnswer?: RecordRuntimeEnvironmentAnswer,
   settingsReader?: RemoteServerPolicySettingsReader
 ): void {
-  ipcMain.handle(
+  createTrustedIpcRegistrar(ipcMain).handle(
     'runtimeEnvironments:call',
+    'main-only',
     async (
       _event,
       args: {

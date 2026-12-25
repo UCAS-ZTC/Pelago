@@ -1,6 +1,5 @@
 // mcpServers.*: the host's own MCP server list, for any of the user's clients. Every change tells
 // the other clients to re-read.
-import type { McpServer } from '../../../../shared/mcp-servers/mcp-servers'
 import {
   McpServerAdd,
   McpServerAgentFilesAllow,
@@ -38,10 +37,16 @@ import { addMcpServers } from '../../../mcp-servers/mcp-host-list-add'
 import { mcpHostListFolder } from '../../../mcp-servers/mcp-host-list-folder'
 import { withMcpAgentProblems } from '../../../mcp-servers/mcp-agent-problems'
 import { mcpServerConnection } from '../../../mcp-servers/mcp-server-connection'
-import { rpcCallerOperationKey } from '../callers/rpc-caller-identity'
-import { sharedMcpProcesses } from '../../../mcp-servers/shared-process/shared-mcp-processes'
-import { defineMethod, type RpcContext } from '../core'
+import { defineMethod } from '../core'
 import { mcpServersOfPaste } from '../../../mcp-servers/mcp-server-paste'
+import {
+  assertHostMcpConnectCaller,
+  assertHostMcpOwner,
+  assertHostMcpReadCaller,
+  changed,
+  onHost,
+  problemsClient
+} from './mcp-servers-auth'
 import { resolveHostMcpServerProblems } from './mcp-servers-problems'
 import {
   agentMcpImportHost,
@@ -51,63 +56,25 @@ import {
   moveAgentMcpServer
 } from './mcp-servers-import'
 
-/** The list's last epoch told to clients: concurrent calls that see the same write tell them once. */
-let announcedEpoch: number | null = null
-
-/**
- * Runs `work`. A change (`true`) also tells every other client to re-read the list; `'written'`
- * does only when the list was written since the call began and no other call has told them of that
- * write yet, so work that wrote and then failed still tells them.
- */
-export async function onHost<T>(
-  context: RpcContext,
-  work: () => Promise<T>,
-  changes: boolean | 'written' = false
-): Promise<T> {
-  const folder = mcpHostListFolder()
-  const epoch = botToolsEpoch(folder)
-  let done = false
-  try {
-    const result = await work()
-    done = true
-    return result
-  } finally {
-    const now = botToolsEpoch(folder)
-    const written = now !== epoch && now !== announcedEpoch
-    if (changes === 'written' ? written : changes && done) {
-      announcedEpoch = now
-      context.runtime.notifyMcpServersChanged()
-      // A shared server removed, unshared or edited stops now, not on its next request.
-      void sharedMcpProcesses.reconcile(folder).catch(() => {})
-    }
-  }
-}
-
-export const changed = (server: McpServer) => ({ server })
-
-/** The asking window or connection, and the request it names, if any: cancelling with one drops
- *  only that request, so trays and Settings in one window don't end each other's checks. */
-function problemsClient(context: RpcContext, requestId?: string): string {
-  const client =
-    context.connectionId ??
-    (context.caller ? rpcCallerOperationKey(context.caller) : 'unidentified')
-  return requestId ? `${client}\0${requestId}` : client
-}
+export { changed, onHost }
 
 export const MCP_SERVER_METHODS = [
   defineMethod({
     name: 'mcpServers.list',
     permission: 'workspace',
     params: McpServersList,
-    handler: (_params, context) =>
-      onHost(context, async () => withMcpAgentProblems(await readMcpHostList()))
+    handler: (_params, context) => {
+      assertHostMcpReadCaller(context)
+      return onHost(context, async () => withMcpAgentProblems(await readMcpHostList()))
+    }
   }),
   defineMethod({
     name: 'mcpServers.add',
     permission: 'workspace',
     params: McpServerAdd,
-    handler: (params, context) =>
-      onHost(
+    handler: (params, context) => {
+      assertHostMcpOwner(context)
+      return onHost(
         context,
         async () => {
           const given =
@@ -125,19 +92,24 @@ export const MCP_SERVER_METHODS = [
         },
         'written'
       )
+    }
   }),
   defineMethod({
     name: 'mcpServers.details',
     permission: 'workspace',
     params: McpServerTarget,
-    handler: (params, context) => onHost(context, () => mcpServerDetails(params.id))
+    handler: (params, context) => {
+      assertHostMcpReadCaller(context)
+      return onHost(context, () => mcpServerDetails(params.id))
+    }
   }),
   defineMethod({
     name: 'mcpServers.update',
     permission: 'workspace',
     params: McpServerUpdate,
-    handler: (params, context) =>
-      onHost(
+    handler: (params, context) => {
+      assertHostMcpOwner(context)
+      return onHost(
         context,
         async () =>
           changed(
@@ -147,13 +119,15 @@ export const MCP_SERVER_METHODS = [
           ),
         'written'
       )
+    }
   }),
   defineMethod({
     name: 'mcpServers.remove',
     permission: 'workspace',
     params: McpServerTarget,
-    handler: (params, context) =>
-      onHost(
+    handler: (params, context) => {
+      assertHostMcpOwner(context)
+      return onHost(
         context,
         async () => {
           await removeMcpServer(params.id)
@@ -161,13 +135,15 @@ export const MCP_SERVER_METHODS = [
         },
         'written'
       )
+    }
   }),
   defineMethod({
     name: 'mcpServers.problems',
     permission: 'workspace',
     params: McpServerProblems,
-    handler: (params, context) =>
-      onHost(context, async () => {
+    handler: (params, context) => {
+      assertHostMcpOwner(context)
+      return onHost(context, async () => {
         const agentKey = params.agent ?? 'auto'
         const remote = params.scope === 'remote'
         const folder = mcpHostListFolder()
@@ -191,36 +167,42 @@ export const MCP_SERVER_METHODS = [
         )
         return { problems }
       })
+    }
   }),
   defineMethod({
     // The asking window let go; the check's CLI and servers close once no other client waits on it.
     name: 'mcpServers.cancelProblems',
     permission: 'workspace',
     params: McpServerProblemsCancel,
-    handler: (params, context) =>
-      onHost(context, async () => {
+    handler: (params, context) => {
+      assertHostMcpReadCaller(context)
+      return onHost(context, async () => {
         cancelHostListHealthChecks(problemsClient(context, params.requestId))
         return { cancelled: true }
       })
+    }
   }),
   defineMethod({
     name: 'mcpServers.setAgentEnabled',
     permission: 'workspace',
     params: McpServerSetAgentEnabled,
-    handler: (params, context) =>
-      onHost(
+    handler: (params, context) => {
+      assertHostMcpOwner(context)
+      return onHost(
         context,
         async () =>
           changed(await setMcpServerAgentEnabled(params.id, params.agent, params.enabled)),
         'written'
       )
+    }
   }),
   defineMethod({
     name: 'mcpServers.setWorkspaces',
     permission: 'workspace',
     params: McpServerSetWorkspaces,
-    handler: (params, context) =>
-      onHost(
+    handler: (params, context) => {
+      assertHostMcpOwner(context)
+      return onHost(
         context,
         async () =>
           changed(
@@ -228,51 +210,66 @@ export const MCP_SERVER_METHODS = [
           ),
         'written'
       )
+    }
   }),
   defineMethod({
     name: 'mcpServers.setSharedProcess',
     permission: 'workspace',
     params: McpServerSetSharedProcess,
-    handler: (params, context) =>
-      onHost(
+    handler: (params, context) => {
+      assertHostMcpOwner(context)
+      return onHost(
         context,
         async () => changed(await setMcpServerSharedProcess(params.id, params.enabled)),
         'written'
       )
+    }
   }),
   defineMethod({
     name: 'mcpServers.discover',
     permission: 'workspace',
     params: McpServerDiscover,
-    handler: (_params, context) =>
-      onHost(context, async () => ({
+    handler: (_params, context) => {
+      assertHostMcpReadCaller(context)
+      return onHost(context, async () => ({
         servers: await listAgentMcpServers(agentMcpImportHost(context.runtime))
       }))
+    }
   }),
   defineMethod({
     name: 'mcpServers.move',
     permission: 'workspace',
     params: McpServerMove,
-    handler: (params, context) =>
-      onHost(context, () => importAgentMcpServer(context, params, moveAgentMcpServer), true)
+    handler: (params, context) => {
+      assertHostMcpOwner(context)
+      return onHost(context, () => importAgentMcpServer(context, params, moveAgentMcpServer), true)
+    }
   }),
   defineMethod({
     name: 'mcpServers.copy',
     permission: 'workspace',
     params: McpServerImport,
-    handler: (params, context) =>
-      onHost(context, () => importAgentMcpServer(context, params, copyAgentMcpServer), 'written')
+    handler: (params, context) => {
+      assertHostMcpOwner(context)
+      return onHost(
+        context,
+        () => importAgentMcpServer(context, params, copyAgentMcpServer),
+        'written'
+      )
+    }
   }),
   defineMethod({
     name: 'mcpServers.agentFiles.allow',
     permission: 'workspace',
     params: McpServerAgentFilesAllow,
-    handler: (params, context) =>
-      onHost(
+    handler: (params, context) => {
+      assertHostMcpOwner(context)
+      return onHost(
         context,
         async () => ({ agentFiles: await setMcpAgentFileAllowed(params.agent, params.allowed) }),
         'written'
       )
+    }
   }),
   defineMethod({
     // `orca mcp connect` in Grok's, Cursor's and Droid's own MCP files. The answer carries the
@@ -280,15 +277,15 @@ export const MCP_SERVER_METHODS = [
     name: 'mcpServers.connect',
     permission: 'workspace',
     params: McpServerConnect,
-    handler: (params, context) =>
-      onHost(context, () =>
+    handler: async (params, context) => {
+      const botCliAuth = assertHostMcpConnectCaller(context)
+      return onHost(context, () =>
         mcpServerConnection(context.runtime, {
           ...params,
-          ...(context.pairedDeviceId !== undefined
-            ? { pairedDeviceId: context.pairedDeviceId }
-            : {})
+          botCliAuth
         })
       )
+    }
   }),
   defineMethod({
     name: 'mcpServers.sessions.stale',
@@ -296,13 +293,19 @@ export const MCP_SERVER_METHODS = [
     requires: ['unshownPlacement'],
     permission: 'workspace',
     params: McpServerSessions,
-    handler: (_params, context) => onHost(context, () => context.runtime.countMcpStaleTerminals())
+    handler: (_params, context) => {
+      assertHostMcpReadCaller(context)
+      return onHost(context, () => context.runtime.countMcpStaleTerminals())
+    }
   }),
   defineMethod({
     name: 'mcpServers.sessions.restart',
     requires: ['unshownPlacement'],
     permission: 'workspace',
     params: McpServerSessions,
-    handler: (_params, context) => onHost(context, () => context.runtime.restartMcpStaleTerminals())
+    handler: (_params, context) => {
+      assertHostMcpOwner(context)
+      return onHost(context, () => context.runtime.restartMcpStaleTerminals())
+    }
   })
 ]

@@ -17,8 +17,8 @@ import { botToolRelay } from '../../../bots/tool-relay/bot-tool-relay'
 import { invalidatePelagoDirectMcpForBot } from '../../../pelago-direct/pelago-direct-mcp-bridge'
 import { mcpHostListFolder } from '../../../mcp-servers/mcp-host-list-folder'
 import { mcpServerEntriesForLaunch } from '../../../mcp-servers/mcp-host-list-launch'
-import { defineMethod, InvalidArgumentError } from '../core'
-import { isAgentRpcCaller } from '../callers/rpc-caller-identity'
+import { defineMethod } from '../core'
+import { assertBotManagementOwner } from './bots-caller-gates'
 import { targetBot } from './bots-tools-target'
 
 async function syncBotHostMcpRelayBlocks(
@@ -56,9 +56,7 @@ export const BOT_TOOLS_HOST_MCP_METHODS = [
     permission: 'workspace',
     params: BotToolsSetHostMcpServers,
     handler: async (params, context) => {
-      if (!context.caller || isAgentRpcCaller(context.caller)) {
-        throw new InvalidArgumentError('Change which servers a bot gets in Pelago.')
-      }
+      assertBotManagementOwner(context, 'Change which servers a bot gets in Pelago.')
       let changed = false
       const bot = await context.runtime.bots.update(targetBot(params, context).id, (current) => {
         changed = ztcBotHostMcpEnabled(current.hostMcpServers) !== params.enabled
@@ -81,9 +79,7 @@ export const BOT_TOOLS_HOST_MCP_METHODS = [
     permission: 'workspace',
     params: BotToolsSetHostMcpServerDisabled,
     handler: async (params, context) => {
-      if (!context.caller || isAgentRpcCaller(context.caller)) {
-        throw new InvalidArgumentError('Change which servers a bot gets in Pelago.')
-      }
+      assertBotManagementOwner(context, 'Change which servers a bot gets in Pelago.')
       let changed = false
       const bot = await context.runtime.bots.update(targetBot(params, context).id, (current) => {
         const next = ztcToggleDisabledHostMcpId(

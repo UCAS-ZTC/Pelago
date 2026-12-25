@@ -6,6 +6,7 @@ import {
 } from '../../../shared/pets/pet-import-failure-copy'
 import { BrowserWindow, dialog, ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import { copyFile, mkdir, readFile, rm, stat } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { basename, extname, join, normalize, sep } from 'node:path'
@@ -41,7 +42,8 @@ async function withPetImportFailure(
 }
 
 export function registerPetHandlers(ipc: IpcHandleRegistrar = ipcMain): void {
-  ipc.handle('pet:import', (event) =>
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle('pet:import', 'main-only', (event) =>
     withPetImportFailure(async (): Promise<CustomPet | null> => {
       const senderWindow =
         BrowserWindow.fromWebContents(event.sender) ?? BrowserWindow.getFocusedWindow()
@@ -108,10 +110,13 @@ export function registerPetHandlers(ipc: IpcHandleRegistrar = ipcMain): void {
     })
   )
 
-  ipc.handle('pet:importPetBundle', (event) => withPetImportFailure(() => importPetBundle(event)))
+  trustedIpc.handle('pet:importPetBundle', 'main-only', (event) =>
+    withPetImportFailure(() => importPetBundle(event))
+  )
 
-  ipc.handle(
+  trustedIpc.handle(
     'pet:read',
+    'main-only',
     async (
       _event,
       id: string,
@@ -139,8 +144,9 @@ export function registerPetHandlers(ipc: IpcHandleRegistrar = ipcMain): void {
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'pet:delete',
+    'main-only',
     async (_event, id: string, fileName: string, kind?: 'image' | 'bundle'): Promise<void> => {
       let parsed: z.infer<typeof PetFileRequestSchema>
       try {

@@ -1,4 +1,5 @@
 import { BrowserWindow, ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import type { PluginService } from '../../plugins/plugin-service'
 import { pluginStatusBarRevision } from '../../plugins/status-bar/plugin-status-bar-state'
 import { PLUGIN_STATUS_BAR_CHANGED_CHANNEL } from '../../../shared/plugins/contributions/plugin-status-bar-state'
@@ -6,7 +7,11 @@ import { PLUGIN_STATUS_BAR_CHANGED_CHANNEL } from '../../../shared/plugins/contr
 /** Desktop windows read the workers' status bar changes, then hear each new snapshot. */
 export function registerPluginStatusBarHandlers(pluginService: PluginService): void {
   const { statusBar } = pluginService.options
-  ipcMain.handle('plugins:statusBarState', () => statusBar?.snapshot() ?? {})
+  createTrustedIpcRegistrar(ipcMain).handle(
+    'plugins:statusBarState',
+    'all-trusted-ui',
+    () => statusBar?.snapshot() ?? {}
+  )
   if (!statusBar) {
     return
   }

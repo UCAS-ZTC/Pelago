@@ -1,5 +1,6 @@
 // Run execution lifecycle (CAS claim, resume restoration, timeout, completion/pause/failure settlement).
 import { randomUUID } from 'node:crypto'
+import { BoundedMap } from '../../../shared/collections/bounded-map'
 import {
   PELAGO_PIPELINE_DEFAULT_TIMEOUT_MS,
   type PelagoPipelineDefinition,
@@ -7,6 +8,37 @@ import {
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
 import { clearDryRunArtifacts } from './pelago-pipeline-dryrun-artifacts'
 import type { PelagoPipelineEngineDeps } from './pelago-pipeline-engine'
+import { evaluatePipelineGate } from './pelago-pipeline-gates'
+
+export type EvalHumanApprovalContext = {
+  simulateHumanApprovals: boolean
+  baselineDecisionsByNodeId: Readonly<Record<string, 'approved' | 'rejected'>>
+}
+
+const evalHumanApprovalContexts = new BoundedMap<string, EvalHumanApprovalContext>({
+  maxEntries: 64
+})
+
+export function registerEvalHumanApprovalContext(
+  correlationId: string,
+  context: EvalHumanApprovalContext
+): void {
+  if (correlationId) {
+    evalHumanApprovalContexts.set(correlationId, context)
+  }
+}
+
+export function readEvalHumanApprovalContext(
+  correlationId: string | undefined
+): EvalHumanApprovalContext | null {
+  return correlationId ? (evalHumanApprovalContexts.get(correlationId) ?? null) : null
+}
+
+export function clearEvalHumanApprovalContext(correlationId: string | undefined): void {
+  if (correlationId) {
+    evalHumanApprovalContexts.delete(correlationId)
+  }
+}
 import {
   prepareAndSyncPipelineWorkspace,
   restorePipelinePriorSteps,
@@ -114,10 +146,47 @@ export async function executePipelineRunLifecycle(args: {
       signal: controller.signal
     }
 
+    const evalApprovalCtx =
+      claimed.dryRunSinks === true && claimed.triggerKind === 'eval_replay'
+        ? readEvalHumanApprovalContext(claimed.correlationId)
+        : null
+    const canSimulateHumanApprovals =
+      claimed.dryRunSinks === true &&
+      claimed.triggerKind === 'eval_replay' &&
+      evalApprovalCtx?.simulateHumanApprovals === true
+
     const nodeDeps: PipelineNodeExecutorDeps = {
       executeAgentStep: deps.executeAgentStep,
       executeRemoteAgentStep: deps.executeRemoteAgentStep,
-      evaluateGate: deps.evaluateGate,
+      evaluateGate: async (nodeCtx, gateNode, evalRoot) => {
+        if (
+          gateNode.gate.kind === 'human_approval' &&
+          canSimulateHumanApprovals &&
+          nodeCtx.run.dryRunSinks === true &&
+          nodeCtx.run.triggerKind === 'eval_replay'
+        ) {
+          const decision = evalApprovalCtx?.baselineDecisionsByNodeId[gateNode.id] ?? null
+          return evaluatePipelineGate(
+            {
+              getArtifact: async () => null,
+              getManyArtifactSummaries: async () => [],
+              checkSourceFreshness: async () => [],
+              now: deps.now
+            },
+            {
+              gate: gateNode.gate,
+              evalRoot,
+              prevStepArtifactIds: nodeCtx.lastArtifactIds,
+              runArtifactIds: nodeCtx.run.artifactIds,
+              runId: nodeCtx.run.runId,
+              dryRunSinks: true,
+              simulateHumanApprovals: true,
+              baselineApprovalDecision: decision
+            }
+          )
+        }
+        return deps.evaluateGate(nodeCtx, gateNode, evalRoot)
+      },
       executeSubpipeline: args.executeSubpipeline,
       applySinks: (...params) => {
         controller.signal.throwIfAborted()

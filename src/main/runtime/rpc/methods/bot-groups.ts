@@ -12,39 +12,18 @@ import {
 } from '../../../../shared/bots/bot-group'
 import { listBotGroupSharedFilesForGroup } from '../../../bots/bot-group-files'
 import { runtimeBotGroups } from '../../../bots/bot-group-runtime'
-import { isAgentRpcCaller } from '../callers/rpc-caller-identity'
 import { defineMethod, type RpcContext } from '../core'
-import { getContextBotCliAuth } from '../server/bot-cli-auth-tokens'
+import {
+  assertHumanOwner,
+  isLocalDesktopOwner,
+  type CallerIdentityContext
+} from './bots-caller-gates'
 
-/** Rooms are run by their human owner, on the desktop or a paired device (never agents, bots, or plugins). */
-export function assertBotGroupOwner(
-  context: Pick<RpcContext, 'caller' | 'plugin' | 'callerScope' | 'pairedDeviceId'>
-): void {
-  if (
-    getContextBotCliAuth(context as RpcContext) !== null ||
-    Boolean(context.plugin) ||
-    isAgentRpcCaller(context.caller) ||
-    (context.callerScope !== undefined && context.callerScope.kind !== 'owner')
-  ) {
-    throw new Error(
-      'Use the group chat as its human owner. Bots use the explicit question or handoff action.'
-    )
-  }
-  if (context.caller?.kind === 'desktop' || context.caller?.kind === 'paired-device') {
-    return
-  }
-  throw new Error(
+/** Rooms are run by their human owner, on local desktop or authenticated paired desktop/mobile (never browser, agents, bots, or plugins). */
+export function assertBotGroupOwner(context: CallerIdentityContext): void {
+  assertHumanOwner(
+    context,
     'Use the group chat as its human owner. Bots use the explicit question or handoff action.'
-  )
-}
-
-function isLocalDesktopOwner(context: RpcContext): boolean {
-  return (
-    context.caller?.kind === 'desktop' &&
-    !context.plugin &&
-    context.pairedDeviceId === undefined &&
-    getContextBotCliAuth(context) === null &&
-    (!context.callerScope || context.callerScope.kind === 'owner')
   )
 }
 

@@ -21,8 +21,22 @@ function stripUnsafeControlChars(text: string): string {
   return text.replace(/\p{Cc}/gu, (ch) => (ch === '\n' || ch === '\t' || ch === '\r' ? ch : ' '))
 }
 
+const PEM_PRIVATE_KEY_RE =
+  /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g
+const CREDENTIALED_URI_RE =
+  /\b(postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|rediss?|amqps?|mssql):\/\/([^\s:@/?#]+):([^\s@/?#]+)@/gi
+const NPMRC_AUTH_TOKEN_RE = /(\b_authToken\s*=\s*)([^\s"'`]+)/gi
+
+function redactHighRiskSecretShapes(text: string): string {
+  return text
+    .replace(PEM_PRIVATE_KEY_RE, '[REDACTED_PRIVATE_KEY]')
+    .replace(CREDENTIALED_URI_RE, '$1://$2:[REDACTED]@')
+    .replace(NPMRC_AUTH_TOKEN_RE, '$1[REDACTED]')
+}
+
 /**
- * Scrubs active vault secrets, URL query keys, Bearer/sk-/AIza tokens, and high-signal secret shapes.
+ * Scrubs active vault secrets, URL query keys, Bearer/sk-/AIza tokens, PEM private keys,
+ * credentialed DB URIs, `.npmrc` auth tokens, and high-signal secret shapes.
  * Intentionally avoids `redactString`, which blanks normal `UPPER_CASE=...` lines in `.env.example`/code.
  */
 export function scrubDirectToolText(raw: string, vaultSecrets: readonly string[] = []): string {
@@ -36,7 +50,7 @@ export function scrubDirectToolText(raw: string, vaultSecrets: readonly string[]
           .toSorted((a, b) => b.length - a.length)
       : vaultSecrets
   const layer1 = redactSecretsFromText(noCtrl, ordered)
-  return redactSecretLike(layer1)
+  return redactHighRiskSecretShapes(redactSecretLike(layer1))
 }
 
 /** Clamps UTF-8 text keeping both head & tail context when exceeding `limitBytes`. */

@@ -18,6 +18,7 @@ import { actionGoesToSlack, slackActionArgs } from '../../../connector-cloud/con
 import { cloudConversation } from '../../../../shared/connectors/connector-cloud-contract'
 import { chatPaneKey } from '../../../external-conversations/external-conversation-chat'
 import { defineMethod, type RpcContext } from '../core'
+import { assertConnectorBotSessionCaller } from './connector-session-auth'
 import type { z } from 'zod'
 import type { BotActingTurn } from '../../../bots/bot-request-asker'
 import { botTurnFor } from '../../../bots/bot-turn-for'
@@ -125,13 +126,18 @@ export async function actAsBot(
   context: RpcContext,
   turn?: BotActingTurn
 ) {
+  const notBotMessage =
+    "This isn't a bot's chat. Connector actions act as a bot: run them from a bot's chat or one of its automation runs."
+  assertConnectorBotSessionCaller(
+    sessionId,
+    context,
+    notBotMessage,
+    (msg) => new ConnectorActError('not_a_bot_session', msg)
+  )
   const { runtime } = context
   const bot = runtime.bots.enabled() ? botOfSession(runtime.bots, sessionId) : null
   if (!bot) {
-    throw new ConnectorActError(
-      'not_a_bot_session',
-      "This isn't a bot's chat. Connector actions act as a bot: run them from a bot's chat or one of its automation runs."
-    )
+    throw new ConnectorActError('not_a_bot_session', notBotMessage)
   }
   if (runtime.lookAround.botOfTidyUp(sessionId)) {
     throw new ConnectorActError('look_around_reads_only', REPLY_ONLY_REFUSAL)

@@ -1,4 +1,5 @@
 import { BrowserWindow, ipcMain, type WebContents } from 'electron'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
 import { randomUUID } from 'node:crypto'
 import { AvccFrameStream } from '../../emulator/avcc-frame-stream'
@@ -32,8 +33,11 @@ export function registerEmulatorVideoStreamHandlers(
     subscription.unsubscribe()
   }
 
-  ipc.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+
+  trustedIpc.handle(
     'emulator:videoStreamStart',
+    'main-only',
     (event, args: { deviceId: string; streamId?: string; streamUrl?: string }) => {
       const owner = event.sender
       if (!BrowserWindow.fromWebContents(owner)) {
@@ -129,7 +133,7 @@ export function registerEmulatorVideoStreamHandlers(
     }
   )
 
-  ipc.handle('emulator:videoStreamStop', (event, args: { streamId: string }) => {
+  trustedIpc.handle('emulator:videoStreamStop', 'main-only', (event, args: { streamId: string }) => {
     stopSubscription(args.streamId, event.sender)
   })
 }

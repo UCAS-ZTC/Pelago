@@ -1,4 +1,6 @@
 import { normalizeRelativePath } from '../../../../../shared/file-access/cross-platform-path'
+import type { PelagoTextEncodingId } from '../../../../../shared/rpc-contract/filesystem/files-target-params'
+import { translate } from '@/i18n/i18n'
 
 import type { RuntimeFileOperationArgs } from '../runtime-file-client-types'
 import {
@@ -10,6 +12,8 @@ import {
   localAccess
 } from '../runtime-file-routing'
 import { callRuntimeFileMutation } from './runtime-file-mutation-rpc'
+import { callRuntimeRpc } from '../../rpc/calls/runtime-rpc-call'
+import { captureRuntimeEnvironmentRequestRevision } from '../../rpc/environment-revisions/runtime-environment-revision'
 import { toRuntimeWorktreeSelector } from '../../rpc/targets/runtime-worktree-selector'
 import type { LocalFileAccess } from '../../../../../shared/file-access/local-file-access'
 import { REMOTE_RUNTIME_MAX_FILE_WRITE_CONTENT_BYTES } from '../../../../../shared/remote-runtime/remote-runtime-memory-limits'
@@ -19,8 +23,57 @@ import {
   type FileWriteDiskPrecondition,
   type FileWriteResult
 } from '../../../../../shared/file-write/file-write-disk-precondition'
+import {
+  getObservedRemoteHostEncodingSupport,
+  normalizeRemoteTextEncoding,
+  recordRemoteHostEncodingSupport
+} from '../reads/runtime-remote-file-content'
 import { writeRemoteFileIfUnchanged } from './runtime-file-write-disk-precondition'
 import { writeRemoteFileStaged } from './runtime-staged-file-save'
+
+export class RemoteHostEncodingUpgradeRequiredError extends Error {
+  readonly code = 'REMOTE_HOST_ENCODING_UNSUPPORTED'
+  readonly encoding: PelagoTextEncodingId
+
+  constructor(encoding: PelagoTextEncodingId) {
+    super(
+      translate(
+        'pelago.ide.encoding.remoteHostUpgradeRequired',
+        'This remote host does not yet support saving non-UTF-8 encoding ({{encoding}}). Upgrade remote orcad before saving to avoid overwriting the original encoding.',
+        { encoding: encoding.toUpperCase() }
+      )
+    )
+    this.name = 'RemoteHostEncodingUpgradeRequiredError'
+    this.encoding = encoding
+  }
+}
+
+async function ensureRemoteHostSupportsEncoding(
+  target: { kind: 'environment'; environmentId: string },
+  worktree: string,
+  relativePath: string,
+  pairingRevision: number | undefined,
+  encoding: PelagoTextEncodingId
+): Promise<void> {
+  let supported = getObservedRemoteHostEncodingSupport(target.environmentId, pairingRevision)
+  if (supported === undefined) {
+    try {
+      const probe = await callRuntimeRpc<{ encoding?: unknown }>(
+        target,
+        'files.read',
+        { worktree, relativePath },
+        { timeoutMs: 10_000, expectedEnvironmentPairingRevision: pairingRevision }
+      )
+      supported = typeof probe?.encoding === 'string' && probe.encoding.length > 0
+      recordRemoteHostEncodingSupport(target.environmentId, pairingRevision, supported)
+    } catch {
+      supported = false
+    }
+  }
+  if (!supported) {
+    throw new RemoteHostEncodingUpgradeRequiredError(encoding)
+  }
+}
 
 /** Null when the content fits one request; otherwise the refusal an older host's frame cap needs. */
 function remoteWriteTooLargeError(content: string): Error | null {
@@ -52,7 +105,8 @@ export async function writeRuntimeFile(
   access?: LocalFileAccess,
   diskPrecondition?: FileWriteDiskPrecondition,
   /** Runs at the last moment before the bytes are sent; throwing aborts the write. */
-  beforeSend?: () => void
+  beforeSend?: () => void,
+  encoding?: string
 ): Promise<FileWriteResult> {
   const remoteArgs = getRemoteFileArgs(context, filePath)
   if (!remoteArgs) {
@@ -63,6 +117,7 @@ export async function writeRuntimeFile(
         withSshMutationExpectation(context, {
           filePath,
           content,
+          ...(encoding ? { encoding } : {}),
           connectionId: context.connectionId,
           ...localAccess(context.connectionId, access),
           ...(diskPrecondition ? { diskPrecondition } : {})
@@ -70,8 +125,28 @@ export async function writeRuntimeFile(
       )
     )
   }
+  const normalizedEncoding = normalizeRemoteTextEncoding(encoding)
+  const requiresEncodingSupport =
+    normalizedEncoding !== undefined && normalizedEncoding !== 'utf-8'
+  if (requiresEncodingSupport) {
+    const pairingRevision = captureRuntimeEnvironmentRequestRevision(
+      remoteArgs.target.environmentId,
+      context.expectedEnvironmentPairingRevision
+    )
+    await ensureRemoteHostSupportsEncoding(
+      remoteArgs.target,
+      remoteArgs.worktreeSelector,
+      remoteArgs.relativePath,
+      pairingRevision,
+      normalizedEncoding
+    )
+  }
   const tooLarge = remoteWriteTooLargeError(content)
   if (tooLarge) {
+    if (requiresEncodingSupport) {
+      // Staged saves upload UTF-8 bytes directly; refuse rather than silently overwriting a non-UTF-8 file.
+      throw new RemoteHostEncodingUpgradeRequiredError(normalizedEncoding)
+    }
     const target = remoteArgs.target
     const location = withSshMutationExpectation(context, {
       worktree: remoteArgs.worktreeSelector,
@@ -89,7 +164,8 @@ export async function writeRuntimeFile(
   const params = withSshMutationExpectation(context, {
     worktree: remoteArgs.worktreeSelector,
     relativePath: remoteArgs.relativePath,
-    content
+    content,
+    ...(requiresEncodingSupport ? { encoding: normalizedEncoding } : {})
   })
   if (!diskPrecondition) {
     await callRuntimeFileMutation(

@@ -39,6 +39,7 @@ import {
 } from './shell-owned-path-target'
 import { inspectLinkedFile } from './linked-file-inspection'
 import { registerShellPathExistenceHandlers } from './shell-path-existence-handlers'
+import { assertTrustedIpcSender } from '../renderer-requests/main-renderer-sender-trust'
 
 const REPO_ICON_IMAGE_MIME_TYPES: Record<string, string> = {
   '.png': 'image/png'
@@ -156,7 +157,8 @@ export function registerShellHandlers(
 ): void {
   ipc.handle(
     'shell:openPath',
-    async (_event, path: string, ownerHostId: unknown): Promise<void> => {
+    async (event, path: string, ownerHostId: unknown): Promise<void> => {
+      assertTrustedIpcSender(event, 'all-trusted-ui', 'shell:openPath')
       // Preserve the legacy fire-and-forget contract while applying the common path validation.
       void (await openInFileManager(path, ownerHostId))
     }
@@ -164,19 +166,24 @@ export function registerShellHandlers(
 
   ipc.handle(
     'shell:openInFileManager',
-    (_event, path: string, ownerHostId: unknown): Promise<ShellOpenLocalPathResult> =>
-      openInFileManager(path, ownerHostId)
+    (event, path: string, ownerHostId: unknown): Promise<ShellOpenLocalPathResult> => {
+      assertTrustedIpcSender(event, 'all-trusted-ui', 'shell:openInFileManager')
+      return openInFileManager(path, ownerHostId)
+    }
   )
 
   ipc.handle(
     'shell:openInExternalEditor',
-    (_event, request: ShellOpenExternalEditorRequest): Promise<ShellOpenExternalEditorResult> =>
-      openInExternalEditor(store, request, listRuntimeEnvironments)
+    (event, request: ShellOpenExternalEditorRequest): Promise<ShellOpenExternalEditorResult> => {
+      assertTrustedIpcSender(event, 'all-trusted-ui', 'shell:openInExternalEditor')
+      return openInExternalEditor(store, request, listRuntimeEnvironments)
+    }
   )
 
   registerForwardedUrlOpenHandler(ipc)
 
-  ipc.handle('shell:openUrl', (_event, rawUrl: string) => {
+  ipc.handle('shell:openUrl', (event, rawUrl: string) => {
+    assertTrustedIpcSender(event, 'all-trusted-ui', 'shell:openUrl')
     let parsed: URL
     try {
       parsed = new URL(rawUrl)
@@ -194,17 +201,20 @@ export function registerShellHandlers(
   ipc.handle(
     'shell:openFilePath',
     async (
-      _event,
+      event,
       filePath: string,
       ownerHostId: unknown,
       location?: RuntimeFileOpenPosition
-    ): Promise<boolean> =>
-      (await openWithSystemDefault(filePath, ownerHostId, false, location)) !== 'failed'
+    ): Promise<boolean> => {
+      assertTrustedIpcSender(event, 'all-trusted-ui', 'shell:openFilePath')
+      return (await openWithSystemDefault(filePath, ownerHostId, false, location)) !== 'failed'
+    }
   )
 
   ipc.handle(
     'shell:openFileUri',
-    async (_event, rawUri: string, ownerHostId: unknown): Promise<ShellOpenFileResult> => {
+    async (event, rawUri: string, ownerHostId: unknown): Promise<ShellOpenFileResult> => {
+      assertTrustedIpcSender(event, 'all-trusted-ui', 'shell:openFileUri')
       const filePath = localFileUriPath(rawUri)
       // Callers of this channel show `open-in-editor` results in an Orca editor tab.
       return filePath === null ? 'failed' : openWithSystemDefault(filePath, ownerHostId, true)
@@ -213,120 +223,59 @@ export function registerShellHandlers(
 
   registerShellPathExistenceHandlers(ipc)
 
-  ipc.handle(
-    'shell:pickDirectory',
-    async (event, args: { defaultPath?: string }): Promise<string | null> => {
-      const result = await showSingleFlightOpenDialog(
-        {
-          defaultPath: args.defaultPath,
-          // macOS creation-enabled pickers can create typed prefixes; this picker grants existing folders only.
-          properties: ['openDirectory']
-        },
-        BrowserWindow.fromWebContents(event.sender)
-      )
-      if (result.canceled || result.filePaths.length === 0) {
-        return null
-      }
-      return result.filePaths[0]
-    }
-  )
+  ipc.handle('shell:pickDirectory', async (event, args: { defaultPath?: string }): Promise<string | null> => {
+    assertTrustedIpcSender(event, 'all-trusted-ui', 'shell:pickDirectory')
+    const result = await showSingleFlightOpenDialog(
+      { defaultPath: args.defaultPath, properties: ['openDirectory'] },
+      BrowserWindow.fromWebContents(event.sender)
+    )
+    return result.canceled || result.filePaths.length === 0 ? null : result.filePaths[0]
+  })
 
   // Native dialogs avoid Electron prompt/file-input reliability issues.
   ipc.handle('shell:pickAttachment', async (event): Promise<string | null> => {
-    const result = await showSingleFlightOpenDialog(
-      {
-        properties: ['openFile']
-      },
-      BrowserWindow.fromWebContents(event.sender)
-    )
-    if (result.canceled || result.filePaths.length === 0) {
-      return null
-    }
-    return result.filePaths[0]
+    assertTrustedIpcSender(event, 'all-trusted-ui', 'shell:pickAttachment')
+    const result = await showSingleFlightOpenDialog({ properties: ['openFile'] }, BrowserWindow.fromWebContents(event.sender))
+    return result.canceled || result.filePaths.length === 0 ? null : result.filePaths[0]
   })
 
   // Keep single-file callers, including interpreter selection, on pickAttachment.
   ipc.handle('shell:pickAttachments', async (event): Promise<string[]> => {
-    const result = await showSingleFlightOpenDialog(
-      {
-        properties: ['openFile', 'multiSelections']
-      },
-      BrowserWindow.fromWebContents(event.sender)
-    )
+    assertTrustedIpcSender(event, 'all-trusted-ui', 'shell:pickAttachments')
+    const result = await showSingleFlightOpenDialog({ properties: ['openFile', 'multiSelections'] }, BrowserWindow.fromWebContents(event.sender))
     return result.canceled ? [] : result.filePaths
   })
 
   ipc.handle('shell:pickImage', async (event): Promise<string | null> => {
+    assertTrustedIpcSender(event, 'all-trusted-ui', 'shell:pickImage')
     const result = await showSingleFlightOpenDialog(
-      {
-        properties: ['openFile'],
-        filters: [
-          {
-            name: translateMain('native.dialog.images', 'Images'),
-            extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'ico']
-          }
-        ]
-      },
+      { properties: ['openFile'], filters: [{ name: translateMain('native.dialog.images', 'Images'), extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'ico'] }] },
       BrowserWindow.fromWebContents(event.sender)
     )
-    if (result.canceled || result.filePaths.length === 0) {
-      return null
-    }
-    return result.filePaths[0]
+    return result.canceled || result.filePaths.length === 0 ? null : result.filePaths[0]
   })
 
   ipc.handle('shell:pickRepoIconImage', async (event): Promise<RepoIconPickResult> => {
+    assertTrustedIpcSender(event, 'all-trusted-ui', 'shell:pickRepoIconImage')
     const result = await showSingleFlightOpenDialog(
-      {
-        properties: ['openFile'],
-        filters: [
-          {
-            name: translateMain('native.dialog.repoIconImages', 'Repo icon images'),
-            extensions: ['png']
-          }
-        ]
-      },
+      { properties: ['openFile'], filters: [{ name: translateMain('native.dialog.repoIconImages', 'Repo icon images'), extensions: ['png'] }] },
       BrowserWindow.fromWebContents(event.sender)
     )
-    if (result.canceled || result.filePaths.length === 0) {
-      return null
-    }
-
+    if (result.canceled || result.filePaths.length === 0) { return null }
     const filePath = result.filePaths[0]
-    const extension = extname(filePath).toLowerCase()
-    const mimeType = REPO_ICON_IMAGE_MIME_TYPES[extension]
-    if (!mimeType) {
-      return repoIconPickFailure('notPng')
-    }
-
-    const stats = await stat(filePath)
-    if (stats.size > MAX_REPO_ICON_UPLOAD_BYTES) {
-      return repoIconPickFailure('tooLarge')
-    }
-
+    const mimeType = REPO_ICON_IMAGE_MIME_TYPES[extname(filePath).toLowerCase()]
+    if (!mimeType) { return repoIconPickFailure('notPng') }
+    if ((await stat(filePath)).size > MAX_REPO_ICON_UPLOAD_BYTES) { return repoIconPickFailure('tooLarge') }
     const buffer = await readFile(filePath)
-    return {
-      dataUrl: `data:${mimeType};base64,${buffer.toString('base64')}`,
-      fileName: basename(filePath)
-    }
+    return { dataUrl: `data:${mimeType};base64,${buffer.toString('base64')}`, fileName: basename(filePath) }
   })
 
   ipc.handle('shell:pickAudio', async (event): Promise<string | null> => {
+    assertTrustedIpcSender(event, 'all-trusted-ui', 'shell:pickAudio')
     const result = await showSingleFlightOpenDialog(
-      {
-        properties: ['openFile'],
-        filters: [
-          {
-            name: translateMain('native.dialog.audio', 'Audio'),
-            extensions: ['ogg', 'mp3', 'wav', 'm4a', 'aac', 'flac']
-          }
-        ]
-      },
+      { properties: ['openFile'], filters: [{ name: translateMain('native.dialog.audio', 'Audio'), extensions: ['ogg', 'mp3', 'wav', 'm4a', 'aac', 'flac'] }] },
       BrowserWindow.fromWebContents(event.sender)
     )
-    if (result.canceled || result.filePaths.length === 0) {
-      return null
-    }
-    return result.filePaths[0]
+    return result.canceled || result.filePaths.length === 0 ? null : result.filePaths[0]
   })
 }

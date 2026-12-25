@@ -1,4 +1,5 @@
 import { getPtyIpc } from '../pty-host-bindings'
+import { createTrustedPtyIpcRegistrar } from './trusted-pty-ipc'
 import {
   getTerminalViewerColors,
   seedTerminalViewerColors,
@@ -11,7 +12,7 @@ import { publishColorQueryReplyColors } from '../provider/registry'
 import type { PtyIpcSession } from '../session'
 
 export function installTerminalViewAttributesIpc(
-  session: Pick<PtyIpcSession, 'getSettings' | 'options'>
+  session: Pick<PtyIpcSession, 'getSettings' | 'options' | 'mainWindow'>
 ): void {
   setTerminalViewerColorsListener(publishColorQueryReplyColors)
   const settings = session.getSettings?.()
@@ -25,13 +26,17 @@ export function installTerminalViewAttributesIpc(
   if (current) {
     publishColorQueryReplyColors(current)
   }
-  const ipcMain = getPtyIpc()
-  ipcMain.removeAllListeners('pty:terminalViewAttributes')
-  ipcMain.on('pty:terminalViewAttributes', (_event, args: unknown) => {
-    // Malformed palettes would give TUIs incorrect color replies.
-    const attributes = validateTerminalViewAttributes(args)
-    if (attributes) {
-      setTerminalViewAttributes(attributes)
+  const ipcSurface = getPtyIpc()
+  ipcSurface.removeAllListeners('pty:terminalViewAttributes')
+  createTrustedPtyIpcRegistrar(ipcSurface, session.mainWindow).on(
+    'pty:terminalViewAttributes',
+    'main-only',
+    (_event, args: unknown) => {
+      // Malformed palettes would give TUIs incorrect color replies.
+      const attributes = validateTerminalViewAttributes(args)
+      if (attributes) {
+        setTerminalViewAttributes(attributes)
+      }
     }
-  })
+  )
 }

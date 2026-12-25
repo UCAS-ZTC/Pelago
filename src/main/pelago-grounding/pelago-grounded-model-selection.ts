@@ -1,13 +1,13 @@
 // Model Fabric tier-aware selection helper for source-grounded artifact extraction.
-import { isManagedModelFabricAgent } from '../../shared/model-fabric/model-fabric-harness-capabilities'
+import type { BotAgent } from '../../shared/bot-types'
 import {
   isSafeModelFabricModelId,
   isSafeModelFabricProviderId
 } from '../../shared/model-fabric/model-fabric-identifiers'
 import { parseModelSpecParts } from '../../shared/model-fabric/model-fabric-spec-parser'
 import type { ModelFabricSelection } from '../../shared/model-fabric/model-fabric-schemas'
-import { resolveModelClassification } from '../../shared/ztc-bots/pelago-model-registry-defaults'
 import type { PelagoRoutableTier } from '../../shared/ztc-bots/pelago-model-registry-schema'
+import { resolveEffectiveModelClassification } from '../bots/pelago-model-routing/pelago-model-effective-classification'
 import { readModelCatalogOverrides } from '../bots/pelago-model-routing/pelago-model-registry-store'
 import type { ModelFabricRuntimeService } from '../model-fabric/model-fabric-runtime-service'
 import {
@@ -44,7 +44,7 @@ export async function resolveExtractionModelSelection(
 ): Promise<{
   selection: ModelFabricSelection
   tier: PelagoRoutableTier
-  agent: 'claude' | 'codex'
+  agent: BotAgent
 }> {
   const [snapshot, overrides] = await Promise.all([
     svc.store.listProviders(),
@@ -60,7 +60,7 @@ export async function resolveExtractionModelSelection(
     .toSorted(
       (a, b) => (isLocalModelFabricProvider(a) ? 0 : 1) - (isLocalModelFabricProvider(b) ? 0 : 1)
     )
-  const agent: 'claude' | 'codex' = isManagedModelFabricAgent('claude') ? 'claude' : 'codex'
+  const agent: BotAgent = 'pelago-direct'
   const tierAllowed = (tier: PelagoRoutableTier): boolean =>
     !allowedTiers || allowedTiers.includes(tier)
 
@@ -95,10 +95,17 @@ export async function resolveExtractionModelSelection(
         )
       }
       const isFreeLocal = isLocalModelFabricProvider(provider) && !hasExplicitModelPricing(listed)
-      const resolved = resolveModelClassification(agent, modelId, overrides, provider.id, {
-        ...(listed?.tier ? { tier: listed.tier } : {}),
-        billingKind: isFreeLocal ? 'local' : 'api'
-      })
+      const resolved = resolveEffectiveModelClassification(
+        agent,
+        modelId,
+        overrides,
+        provider.id,
+        {
+          ...(listed?.tier ? { tier: listed.tier } : {}),
+          billingKind: isFreeLocal ? 'local' : 'api'
+        },
+        true
+      )
       if (resolved.tier === 'excluded' || !tierAllowed(resolved.tier)) {
         throw new Error(
           `Model "${trimmedSpec}" (${resolved.tier}) is disallowed by bot model policy.`
@@ -114,10 +121,17 @@ export async function resolveExtractionModelSelection(
       const hit = provider.models.find((m) => m.enabled !== false && m.id === targetModelId)
       if (hit) {
         const isFreeLocal = isLocalModelFabricProvider(provider) && !hasExplicitModelPricing(hit)
-        const resolved = resolveModelClassification(agent, hit.id, overrides, provider.id, {
-          ...(hit.tier ? { tier: hit.tier } : {}),
-          billingKind: isFreeLocal ? 'local' : 'api'
-        })
+        const resolved = resolveEffectiveModelClassification(
+          agent,
+          hit.id,
+          overrides,
+          provider.id,
+          {
+            ...(hit.tier ? { tier: hit.tier } : {}),
+            billingKind: isFreeLocal ? 'local' : 'api'
+          },
+          true
+        )
         if (resolved.tier === 'excluded' || !tierAllowed(resolved.tier)) {
           throw new Error(
             `Model "${trimmedSpec}" (${resolved.tier}) is disallowed by bot model policy.`
@@ -146,10 +160,17 @@ export async function resolveExtractionModelSelection(
         if (m.enabled === false || !m.id.trim()) {
           return false
         }
-        const resolved = resolveModelClassification(agent, m.id, overrides, provider.id, {
-          ...(m.tier ? { tier: m.tier } : {}),
-          billingKind: isLocal && !hasExplicitModelPricing(m) ? 'local' : 'api'
-        })
+        const resolved = resolveEffectiveModelClassification(
+          agent,
+          m.id,
+          overrides,
+          provider.id,
+          {
+            ...(m.tier ? { tier: m.tier } : {}),
+            billingKind: isLocal && !hasExplicitModelPricing(m) ? 'local' : 'api'
+          },
+          true
+        )
         return resolved.tier === tierPref
       })
       if (hit) {

@@ -1,4 +1,5 @@
 import { type BrowserWindow, ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import { randomUUID } from 'node:crypto'
 import { throwIfSignalAborted } from '../../../shared/concurrency/abort-signal-reason'
 import type { Store } from '../../persistence/loading-store/store'
@@ -56,7 +57,8 @@ export function registerRepoCloneHandlers(
   enqueueMetadata: RepositoryMetadataOwner['enqueueRepositoryMetadata'],
   ipc: Pick<typeof ipcMain, 'handle'> = ipcMain
 ): void {
-  ipc.handle('repos:cloneAbort', async () => {
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle('repos:cloneAbort', 'main-only', async () => {
     abortActiveDesktopClones()
   })
 
@@ -78,11 +80,11 @@ export function registerRepoCloneHandlers(
     return repo
   }
 
-  ipc.handle('repos:checkCloneTarget', (_event, args: CloneTargetArgs) =>
+  trustedIpc.handle('repos:checkCloneTarget', 'main-only', (_event, args: CloneTargetArgs) =>
     checkCloneTarget(args, findLocalSaved, LOCAL_EXECUTION_HOST_ID)
   )
 
-  ipc.handle('repos:clone', async (_event, args: CloneTargetArgs): Promise<Repo> => {
+  trustedIpc.handle('repos:clone', 'main-only', async (_event, args: CloneTargetArgs): Promise<Repo> => {
     const clonePath = deriveValidatedClonePath(args)
     // Register before canonicalization and lock wait so Cancel can abort at any pre-spawn point.
     const pendingController = new AbortController()

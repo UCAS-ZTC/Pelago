@@ -120,59 +120,114 @@ describe('[P0-4] Protocol encoders strip reasoning effort for non-reasoning mode
   })
 })
 
-describe('[P1-14] Model Fabric proxy pipeline & local DNS bypass under proxy', () => {
-  it('routes via Electron proxySession skipping poisoned local DNS while still blocking literal IMDS/private IPs', async () => {
-    const seenUrls: string[] = []
-    vi.spyOn(mainHttpClient, 'getMainHttpClient').mockReturnValue({
-      proxySession: () => ({
-        resolveProxy: async () => 'PROXY 127.0.0.1:7890'
-      }),
-      fetch: async (url: string) => {
-        seenUrls.push(url)
-        return new Response('proxied-ok', { status: 200 })
-      }
-    } as unknown as ReturnType<typeof mainHttpClient.getMainHttpClient>)
+describe('[P1-14] Model Fabric proxy pipeline & SSRF precheck under proxy', () => {
+  it('routes valid public domains via Electron proxySession despite failing local DNS while blocking IMDS, single-label, and DNS rebinding', async () => {
+    const proxyEnvKeys = ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'http_proxy', 'https_proxy', 'all_proxy']
+    const savedEnv = proxyEnvKeys.map((k) => [k, process.env[k]] as const)
+    for (const k of proxyEnvKeys) {
+      delete process.env[k]
+    }
+    try {
+      const seenUrls: string[] = []
+      vi.spyOn(mainHttpClient, 'getMainHttpClient').mockReturnValue({
+        proxySession: () => ({
+          resolveProxy: async () => 'PROXY 127.0.0.1:7890'
+        }),
+        fetch: async (url: string) => {
+          seenUrls.push(url)
+          return new Response('proxied-ok', { status: 200 })
+        }
+      } as unknown as ReturnType<typeof mainHttpClient.getMainHttpClient>)
 
-    const guardedFetch = createGuardedUpstreamFetch({
-      resolveDns: async () => {
-        throw new Error('Poisoned local DNS should never be called when proxied')
-      }
-    })
-
-    const okRes = await guardedFetch({
-      url: 'https://api.anthropic.com/v1/messages',
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: Buffer.from('{}'),
-      signal: new AbortController().signal
-    })
-    expect(okRes.status).toBe(200)
-    expect(await okRes.text()).toBe('proxied-ok')
-    expect(seenUrls).toEqual(['https://api.anthropic.com/v1/messages'])
-
-    // Literal cloud metadata IP is STILL blocked even under proxy
-    await expect(
-      guardedFetch({
-        url: 'http://169.254.169.254/latest/meta-data/',
-        method: 'GET',
-        headers: {},
-        signal: new AbortController().signal
+      const guardedFetch = createGuardedUpstreamFetch({
+        resolveDns: async () => {
+          throw new Error('Poisoned local DNS failure')
+        }
       })
-    ).rejects.toThrow()
 
-    // Direct mode (`proxyFetch: null` or `DIRECT`) still runs strict DNS SSRF guard
-    const directFetch = createGuardedUpstreamFetch({
-      proxyFetch: null,
-      resolveDns: async () => ['169.254.169.254']
-    })
-    await expect(
-      directFetch({
-        url: 'https://rebinding.example.com/v1/chat/completions',
+      const okRes = await guardedFetch({
+        url: 'https://api.anthropic.com/v1/messages',
         method: 'POST',
-        headers: {},
+        headers: { 'content-type': 'application/json' },
+        body: Buffer.from('{}'),
         signal: new AbortController().signal
       })
-    ).rejects.toThrow()
+      expect(okRes.status).toBe(200)
+      expect(await okRes.text()).toBe('proxied-ok')
+      expect(seenUrls).toEqual(['https://api.anthropic.com/v1/messages'])
+
+      // Literal cloud metadata IP, forbidden metadata label, and single-label intranet host are blocked under proxy
+      await expect(
+        guardedFetch({
+          url: 'http://169.254.169.254/latest/meta-data/',
+          method: 'GET',
+          headers: {},
+          signal: new AbortController().signal
+        })
+      ).rejects.toThrow()
+      await expect(
+        guardedFetch({
+          url: 'http://metadata/latest/meta-data/',
+          method: 'GET',
+          headers: {},
+          signal: new AbortController().signal
+        })
+      ).rejects.toThrow(/Blocked upstream hostname|single-label/i)
+      await expect(
+        guardedFetch({
+          url: 'http://intranet/secret',
+          method: 'GET',
+          headers: {},
+          signal: new AbortController().signal
+        })
+      ).rejects.toThrow(/single-label/i)
+
+      // DNS rebinding to IMDS or loopback is blocked even when Electron proxy is active (R2-06)
+      const rebindProxiedImds = createGuardedUpstreamFetch({
+        resolveDns: async () => ['169.254.169.254']
+      })
+      await expect(
+        rebindProxiedImds({
+          url: 'https://rebind-imds.example.com/v1/chat/completions',
+          method: 'POST',
+          headers: {},
+          signal: new AbortController().signal
+        })
+      ).rejects.toThrow()
+      const rebindProxiedLoopback = createGuardedUpstreamFetch({
+        resolveDns: async () => ['127.0.0.1']
+      })
+      await expect(
+        rebindProxiedLoopback({
+          url: 'https://rebind-local.example.com/v1/chat/completions',
+          method: 'POST',
+          headers: {},
+          signal: new AbortController().signal
+        })
+      ).rejects.toThrow()
+
+      // Direct mode (`proxyFetch: null` or `DIRECT`) still runs strict DNS SSRF guard
+      const directFetch = createGuardedUpstreamFetch({
+        proxyFetch: null,
+        resolveDns: async () => ['169.254.169.254']
+      })
+      await expect(
+        directFetch({
+          url: 'https://rebinding.example.com/v1/chat/completions',
+          method: 'POST',
+          headers: {},
+          signal: new AbortController().signal
+        })
+      ).rejects.toThrow()
+    } finally {
+      for (const [k, v] of savedEnv) {
+        if (v === undefined) {
+          delete process.env[k]
+        } else {
+          process.env[k] = v
+        }
+      }
+    }
   })
 })
 

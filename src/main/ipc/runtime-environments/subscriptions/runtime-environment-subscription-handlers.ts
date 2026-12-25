@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 import { registerRuntimeEnvironmentSubscriptionControls } from './runtime-environment-binary-payload'
 import type {
   RuntimeEnvironmentSubscribeArgs,
@@ -10,8 +11,10 @@ import { electronDocumentEndpoint } from '../../../backend-desktop/electron-docu
 export function registerRuntimeEnvironmentSubscriptionHandlers(
   args: RuntimeEnvironmentSubscriptionHandlerDependencies
 ): void {
-  ipcMain.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipcMain)
+  trustedIpc.handle(
     'runtimeEnvironments:subscribe',
+    'main-only',
     (event, subscribe: RuntimeEnvironmentSubscribeArgs) =>
       subscribeRuntimeEnvironmentForDocument(args, electronDocumentEndpoint(event), subscribe)
   )

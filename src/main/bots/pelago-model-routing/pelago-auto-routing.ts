@@ -126,7 +126,7 @@ export async function resolveTaskRouteForBot(
   }
   const { effective, company, departments, departmentsUnavailable } = loaded
   const failClosed = isFailClosedLocked(company)
-  const budgetStatus = evaluateLayeredBotBudgetStatus({
+  const budgetStatus = await evaluateLayeredBotBudgetStatus({
     bot,
     companyPolicy: company,
     departments,

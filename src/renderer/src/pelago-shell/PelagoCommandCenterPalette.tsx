@@ -24,6 +24,7 @@ import {
   type CommandCenterMode
 } from './pelago-ide-command-center-data'
 import { filterRecentWorkspaces, reopenRecentWorkspace, usePelagoRecentWorkspaces } from './pelago-recent-workspaces'
+import { openLocalFolderWithOneStepPicker } from './PelagoIdeWelcomeHub'
 
 export function PelagoCommandCenterPalette({
   open,
@@ -114,10 +115,10 @@ export function PelagoCommandCenterPalette({
   const recentWorkspaces = usePelagoRecentWorkspaces()
   const filteredWorkspaces = useMemo(
     () =>
-      parsedMode.mode === 'workspaces' || (parsedMode.mode === 'files' && !activeWorktreeId)
+      parsedMode.mode === 'workspaces'
         ? filterRecentWorkspaces(recentWorkspaces, parsedMode.search)
         : [],
-    [activeWorktreeId, parsedMode.mode, parsedMode.search, recentWorkspaces]
+    [parsedMode.mode, parsedMode.search, recentWorkspaces]
   )
 
   const { captureReturnFocus, skipReturnFocus } = useModalReturnFocus(open)
@@ -186,7 +187,7 @@ export function PelagoCommandCenterPalette({
   const firstItemValue =
     parsedMode.mode === 'commands'
       ? (filteredCommands[0]?.id ?? '')
-      : parsedMode.mode === 'workspaces' || !activeWorktreeId
+      : parsedMode.mode === 'workspaces'
         ? (filteredWorkspaces[0]?.key ?? '')
         : (filteredFiles[0]?.path ?? '')
 
@@ -291,7 +292,7 @@ export function PelagoCommandCenterPalette({
               </CommandItem>
             ))
           )
-        ) : parsedMode.mode === 'workspaces' || !activeWorktreeId ? (
+        ) : parsedMode.mode === 'workspaces' ? (
           filteredWorkspaces.length === 0 ? (
             <CommandEmpty>{t('pelago.commandCenter.noWorkspaces', '未找到匹配的最近工作区')}</CommandEmpty>
           ) : (
@@ -325,6 +326,53 @@ export function PelagoCommandCenterPalette({
               )
             })
           )
+        ) : !activeWorktreeId ? (
+          <div
+            data-pelago-command-no-workspace-hint=""
+            className="flex flex-col items-center gap-3 px-4 py-6 text-center"
+          >
+            <p className="text-xs text-muted-foreground">
+              {t(
+                'pelago.ide.commandCenter.noWorkspaceFilesHint',
+                '请先打开一个项目或文件夹以搜索文件（或输入 > 执行命令）'
+              )}
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <button
+                type="button"
+                data-pelago-command-open-folder=""
+                onClick={() => {
+                  skipReturnFocus()
+                  handleOpenChange(false)
+                  void openLocalFolderWithOneStepPicker()
+                }}
+                className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-accent"
+              >
+                <Folder className="size-3.5 text-primary" aria-hidden />
+                <span>{t('pelago.welcomeHub.openLocalFolder', '打开本地文件夹')}</span>
+              </button>
+              <button
+                type="button"
+                data-pelago-command-switch-commands=""
+                onClick={() => switchModePrefix('commands')}
+                className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-muted/40 px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              >
+                <Terminal className="size-3.5" aria-hidden />
+                <span>{t('pelago.commandCenter.tabCommands', '命令')} (&gt;)</span>
+              </button>
+              {recentWorkspaces.length > 0 ? (
+                <button
+                  type="button"
+                  data-pelago-command-switch-workspaces=""
+                  onClick={() => switchModePrefix('workspaces')}
+                  className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-muted/40 px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                >
+                  <FolderGit2 className="size-3.5" aria-hidden />
+                  <span>{t('pelago.commandCenter.tabWorkspaces', '工作区')} (@)</span>
+                </button>
+              ) : null}
+            </div>
+          </div>
         ) : fileListing.loading && !absoluteQuery ? (
           <div className="py-6 text-center text-xs text-muted-foreground">{t('auto.components.QuickOpen.722a21e1a8', 'Loading files...')}</div>
         ) : rgGuidance ? (

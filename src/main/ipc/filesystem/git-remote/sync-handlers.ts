@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 
 import type { GitPushTarget } from '../../../../shared/worktree/types'
 import type { GitUpstreamStatus } from '../../../../shared/git/status/git-status-types'
@@ -28,10 +29,12 @@ export function registerGitRemoteSyncHandlers(
   context: FilesystemHandlerContext,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
   const { store } = context
 
-  ipc.handle(
+  trustedIpc.handle(
     'git:upstreamStatus',
+    'main-only',
     async (
       _event,
       args: { worktreePath: string; connectionId?: string; pushTarget?: GitPushTarget }
@@ -50,8 +53,9 @@ export function registerGitRemoteSyncHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'git:fetch',
+    'main-only',
     async (
       _event,
       args: {
@@ -91,8 +95,9 @@ export function registerGitRemoteSyncHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'git:syncFork',
+    'main-only',
     async (
       _event,
       args: {

@@ -5,6 +5,7 @@
  */
 import { randomUUID } from 'node:crypto'
 import { app, ipcMain, type IpcMainInvokeEvent } from 'electron'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import type {
   WslDriveUncConversionRequest,
   WslDriveUncConversionResult
@@ -50,8 +51,10 @@ export function registerWslDriveUncConversionHandlers(
   for (const channel of WSL_DRIVE_UNC_CONVERSION_CHANNELS) {
     ipcMain.removeHandler(channel)
   }
-  ipcMain.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipcMain)
+  trustedIpc.handle(
     'wslDriveUnc:convert',
+    'main-only',
     async (event: IpcMainInvokeEvent, args: unknown): Promise<WslDriveUncConversionResult> => {
       // Opt-in, so the setting off or a block learned this run stops a conversion before it starts.
       if (!isAvailable() || !wslHostsOptedIn(store.getSettings())) {
@@ -93,16 +96,21 @@ export function registerWslDriveUncConversionHandlers(
     }
   )
   // The rest follow the journal, which only Windows writes, so they answer on any platform.
-  ipcMain.handle('wslDriveUnc:lastOutcomes', (): WslDriveUncConversionOutcome[] =>
-    wslHostsGateOpen() ? lastWslDriveUncConversionOutcomes() : []
+  trustedIpc.handle(
+    'wslDriveUnc:lastOutcomes',
+    'main-only',
+    (): WslDriveUncConversionOutcome[] =>
+      wslHostsGateOpen() ? lastWslDriveUncConversionOutcomes() : []
   )
-  ipcMain.handle(
+  trustedIpc.handle(
     'wslDriveUnc:listPendingRendererRewrites',
+    'main-only',
     (): WslDriveUncPendingRendererRewrite[] =>
       wslHostsGateOpen() ? listPendingWslDriveUncRendererRewrites(app.getPath('userData')) : []
   )
-  ipcMain.handle(
+  trustedIpc.handle(
     'wslDriveUnc:recordStoreRewritten',
+    'main-only',
     (event: IpcMainInvokeEvent, args: unknown): WslMoveRecordStoreRewrittenResult => {
       if (!wslHostsGateOpen()) {
         return { recorded: false, reason: 'gated-off' }

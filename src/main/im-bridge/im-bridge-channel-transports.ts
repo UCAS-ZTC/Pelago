@@ -1,40 +1,33 @@
-// Live Feishu (WS + REST) and Telegram (long-poll + Bot API) transport coordinator.
-import { createHash } from 'node:crypto'
+// Registry-driven live IM transport coordinator (Feishu, Telegram & registered extension channels).
 import type { TelegramCommandSyncStatus } from '../../shared/im-bridge/im-bridge-diagnostics-schemas'
 import {
-  IM_BRIDGE_CHANNELS,
+  isSafeImChannelId,
   type ImBridgeChannelId,
   type ImBridgeConfigFile,
   type ImBridgeConnectionState,
   type ImBridgeOwnerBinding
 } from '../../shared/im-bridge/im-bridge-schemas'
-import { FeishuRestClient } from './feishu-rest-client'
-import { FeishuWsClient } from './feishu-ws-client'
+import {
+  defaultImChannelAdapterRegistry,
+  type ImChannelAdapterRegistry,
+  type ImChannelTransportHandle
+} from './im-bridge-adapter-registry'
 import type { ImCallbackTapOutcome } from './im-bridge-approval-sync'
-import type { ImBridgeLocale } from './im-bridge-i18n'
 import {
   deliverImApprovalCard,
   deliverImTextOrMarkdown,
-  dispatchFeishuCardCallback,
-  dispatchTelegramCallbackQuery,
   feishuTemplateForSeverity,
   patchImApprovalCard,
   scrubImTransportError,
-  TELEGRAM_IM_BOT_COMMANDS,
   type ActiveImClients
 } from './im-bridge-channel-delivery'
-import {
-  parseFeishuInboundMessage,
-  parseTelegramInboundMessage,
-  type ImInboundMessage
-} from './im-bridge-inbound-types'
+import type { ImBridgeLocale } from './im-bridge-i18n'
+import type { ImInboundMessage } from './im-bridge-inbound-types'
 import {
   deliverImMediaAttachment,
   downloadImInboundAttachment
 } from './im-bridge-media-delivery'
-import { createImUpstreamFetch } from './im-bridge-proxy-fetch'
 import type { TelegramOffsetStore } from './im-bridge-state-store'
-import { TelegramBotClient } from './telegram-bot-client'
 
 export type ImChannelLiveMetrics = {
   state: ImBridgeConnectionState
@@ -60,51 +53,66 @@ export type ImChannelTransportsDeps = {
   getPairedOwner?: (channel: ImBridgeChannelId) => Promise<ImBridgeOwnerBinding | null>
   getLocale?: () => ImBridgeLocale
   telegramOffsetStore?: TelegramOffsetStore
+  registry?: ImChannelAdapterRegistry
 }
 
-const sha256 = (value: string): string => createHash('sha256').update(value).digest('hex')
-
 export class ImBridgeChannelTransports {
-  private feishuWs: FeishuWsClient | null = null
-  private feishuRest: FeishuRestClient | null = null
-  private feishuFingerprint: string | null = null
-  private telegram: TelegramBotClient | null = null
-  private telegramFingerprint: string | null = null
-  private readonly metrics: Record<ImBridgeChannelId, ImChannelLiveMetrics> = {
-    feishu: { state: 'disabled' },
-    telegram: { state: 'disabled' }
+  private registry: ImChannelAdapterRegistry
+  private readonly handles = new Map<string, ImChannelTransportHandle>()
+  private readonly metrics = new Map<string, ImChannelLiveMetrics>()
+
+  constructor(private readonly deps: ImChannelTransportsDeps) {
+    this.registry = deps.registry ?? defaultImChannelAdapterRegistry
+    for (const id of this.registry.listIds()) {
+      this.metrics.set(id, { state: 'disabled' })
+    }
   }
 
-  constructor(private readonly deps: ImChannelTransportsDeps) {}
+  setRegistry(registry: ImChannelAdapterRegistry): void {
+    this.registry = registry
+    for (const id of registry.listIds()) {
+      this.ensureMetrics(id)
+    }
+  }
 
-  getMetrics(channel: ImBridgeChannelId): ImChannelLiveMetrics {
-    return { ...this.metrics[channel] }
+  private ensureMetrics(channel: string): ImChannelLiveMetrics {
+    let m = this.metrics.get(channel)
+    if (!m) {
+      m = { state: 'disabled' }
+      this.metrics.set(channel, m)
+    }
+    return m
+  }
+
+  getMetrics(channel: string): ImChannelLiveMetrics {
+    return { ...this.ensureMetrics(channel) }
   }
 
   recordTelegramCommandSync(sync: { ok: boolean; count: number; error?: string }): void {
-    this.metrics.telegram.commandSync = sync.ok
+    const m = this.ensureMetrics('telegram')
+    m.commandSync = sync.ok
       ? { syncedCount: sync.count, syncedAt: Date.now() }
       : { lastError: scrubImTransportError(sync.error ?? 'setMyCommands failed') }
-    this.deps.onStatusChanged('telegram', this.metrics.telegram.state)
+    this.deps.onStatusChanged('telegram', m.state)
   }
 
   private activeClients(): ActiveImClients {
     return {
-      feishuRest: this.feishuRest,
-      telegram: this.telegram,
+      feishuRest: this.handles.get('feishu')?.feishuRest ?? null,
+      telegram: this.handles.get('telegram')?.telegramClient ?? null,
       markOutbound: (ch) => {
-        this.metrics[ch].lastOutboundAt = Date.now()
+        this.ensureMetrics(ch).lastOutboundAt = Date.now()
       }
     }
   }
 
   private setStatus(
-    channel: ImBridgeChannelId,
+    channel: string,
     state: ImBridgeConnectionState,
     error?: string,
     botIdentity?: string
   ): void {
-    const m = this.metrics[channel]
+    const m = this.ensureMetrics(channel)
     m.state = state
     if (state === 'connected') {
       m.connectedAt = Date.now()
@@ -122,170 +130,81 @@ export class ImBridgeChannelTransports {
     } else if (state === 'disabled' || state === 'disconnected') {
       delete m.botIdentity
     }
-    this.deps.onStatusChanged(channel, state)
+    if (channel === 'telegram' && (state === 'disabled' || state === 'disconnected')) {
+      delete m.commandSync
+    }
+    this.deps.onStatusChanged(isSafeImChannelId(channel) ? channel : undefined, state)
   }
 
   reconcile(
     config: ImBridgeConfigFile,
-    secrets: Record<ImBridgeChannelId, string | null>,
-    forceChannel?: ImBridgeChannelId | 'all'
+    secrets: Record<string, string | null>,
+    forceChannel?: string,
+    extraChannelConfigs?: Record<string, Record<string, unknown>>
   ): void {
-    this.reconcileFeishu(config.feishu, secrets.feishu, forceChannel === 'feishu' || forceChannel === 'all')
-    this.reconcileTelegram(config.telegram, secrets.telegram, forceChannel === 'telegram' || forceChannel === 'all')
-  }
-
-  private reconcileFeishu(
-    cfg: ImBridgeConfigFile['feishu'],
-    appSecret: string | null,
-    force: boolean
-  ): void {
-    if (!cfg.enabled) {
-      this.stopFeishu('disabled')
-      return
-    }
-    if (!cfg.appId || !appSecret) {
-      this.stopFeishu('error', 'Feishu App ID and App Secret are required.')
-      return
-    }
-    const useSystemProxy = cfg.useSystemProxy !== false
-    const fp = JSON.stringify([cfg.domain, cfg.appId, sha256(appSecret), cfg.customBaseUrl ?? '', cfg.allowPrivateNetwork, useSystemProxy])
-    if (!force && this.feishuFingerprint === fp && this.feishuWs && this.feishuRest) {
-      return
-    }
-    this.stopFeishu('disconnected')
-    this.feishuFingerprint = fp
-    const fetchUpstream = createImUpstreamFetch({ useSystemProxy })
-    this.feishuRest = new FeishuRestClient({
-      appId: cfg.appId,
-      appSecret,
-      domain: cfg.domain,
-      customBaseUrl: cfg.customBaseUrl,
-      allowPrivateNetwork: cfg.allowPrivateNetwork,
-      fetchUpstream
-    })
-    this.feishuWs = new FeishuWsClient({
-      appId: cfg.appId,
-      appSecret,
-      domain: cfg.domain,
-      customBaseUrl: cfg.customBaseUrl,
-      allowPrivateNetwork: cfg.allowPrivateNetwork,
-      useSystemProxy,
-      locale: this.deps.getLocale?.() === 'en' ? 'en' : 'zh',
-      fetchUpstream,
-      callbacks: {
-        onStatus: (st, err) => this.setStatus('feishu', st, err, cfg.appId),
-        onEvent: async (eventType, payload) => {
-          const msg = parseFeishuInboundMessage(eventType, payload)
-          if (msg) {
-            this.metrics.feishu.lastInboundAt = Date.now()
-            await this.deps.onInboundMessage(msg)
-          }
-        },
-        onCardAction: (payload) =>
-          dispatchFeishuCardCallback(payload, this.deps.onCallbackTap, () => {
-            this.metrics.feishu.lastInboundAt = Date.now()
-          }),
-        onLateCardUpdate: async (openMessageId, card, ctx) => {
-          const paired = await this.deps.getPairedOwner?.('feishu').catch(() => null)
-          if (!paired || !ctx?.operatorOpenId || paired.ownerUserId !== ctx.operatorOpenId || (ctx.openChatId && ctx.openChatId !== paired.dmChatId)) {
-            return
-          }
-          void this.feishuRest?.patchInteractiveCard(openMessageId, card).catch(() => undefined)
-        },
-        onLateCardError: async ({ operatorOpenId, openMessageId, openChatId, errorMessage }) => {
-          const rest = this.feishuRest
-          const paired = await this.deps.getPairedOwner?.('feishu').catch(() => null)
-          if (!rest || !paired) { return }
-          const operatorMatches = operatorOpenId ? paired.ownerUserId === operatorOpenId : Boolean(openChatId && openChatId === paired.dmChatId)
-          if (!operatorMatches || (openChatId && openChatId !== paired.dmChatId)) { return }
-          const text = `⚠️ ${scrubImTransportError(errorMessage)}`
-          void (openMessageId
-            ? rest.replyMessage(openMessageId, 'text', { text }).catch(() => rest.sendTextMessage(paired.dmChatId, text))
-            : rest.sendTextMessage(paired.dmChatId, text)
-          ).catch(() => undefined)
+    for (const adapter of this.registry.list()) {
+      const chCfg = isSafeImChannelId(adapter.id)
+        ? (config[adapter.id] as unknown as Record<string, unknown>)
+        : (extraChannelConfigs?.[adapter.id] ?? adapter.defaultConfig())
+      const next = adapter.reconcileTransport({
+        config: chCfg,
+        secret: secrets[adapter.id] ?? null,
+        force: forceChannel === adapter.id || forceChannel === 'all',
+        currentHandle: this.handles.get(adapter.id) ?? null,
+        callbacks: {
+          setStatus: (st, err, id) => this.setStatus(adapter.id, st, err, id),
+          markInbound: () => {
+            this.ensureMetrics(adapter.id).lastInboundAt = Date.now()
+          },
+          onInboundMessage: this.deps.onInboundMessage,
+          onCallbackTap: this.deps.onCallbackTap,
+          onTelegramUsernameLearned: this.deps.onTelegramUsernameLearned,
+          onTelegramCommandSync: (sync) => this.recordTelegramCommandSync(sync),
+          getPairedOwner:
+            isSafeImChannelId(adapter.id) && this.deps.getPairedOwner
+              ? () => this.deps.getPairedOwner!(adapter.id as ImBridgeChannelId)
+              : undefined,
+          getLocale: this.deps.getLocale,
+          telegramOffsetStore: this.deps.telegramOffsetStore
         }
+      })
+      if (next) {
+        this.handles.set(adapter.id, next)
+      } else {
+        this.handles.delete(adapter.id)
       }
-    })
-    this.feishuWs.start()
-  }
-
-  private reconcileTelegram(
-    cfg: ImBridgeConfigFile['telegram'],
-    botToken: string | null,
-    force: boolean
-  ): void {
-    if (!cfg.enabled) {
-      this.stopTelegram('disabled')
-      return
     }
-    if (!botToken) {
-      this.stopTelegram('error', 'Telegram Bot Token is required.')
-      return
-    }
-    const fp = JSON.stringify([
-      sha256(botToken),
-      cfg.customBaseUrl ?? '',
-      cfg.allowPrivateNetwork,
-      cfg.useSystemProxy
-    ])
-    if (!force && this.telegramFingerprint === fp && this.telegram) {
-      return
-    }
-    this.stopTelegram('disconnected')
-    this.telegramFingerprint = fp
-    const fetchUpstream = createImUpstreamFetch({ useSystemProxy: cfg.useSystemProxy })
-    this.telegram = new TelegramBotClient({
-      botToken,
-      customBaseUrl: cfg.customBaseUrl,
-      allowPrivateNetwork: cfg.allowPrivateNetwork,
-      fetchUpstream,
-      offsetStore: this.deps.telegramOffsetStore,
-      commands: TELEGRAM_IM_BOT_COMMANDS,
-      callbacks: {
-        onStatus: (st, err, username) => {
-          if (username) {
-            this.deps.onTelegramUsernameLearned(username)
-          }
-          this.setStatus('telegram', st, err, username ? `@${username}` : cfg.botUsername)
-        },
-        onCommandSync: (sync) => this.recordTelegramCommandSync(sync),
-        onMessage: async (raw) => {
-          const msg = parseTelegramInboundMessage(raw)
-          if (msg) {
-            this.metrics.telegram.lastInboundAt = Date.now()
-            await this.deps.onInboundMessage(msg)
-          }
-        },
-        onCallbackQuery: (cq) =>
-          dispatchTelegramCallbackQuery(this.telegram, cq, this.deps.onCallbackTap, () => {
-            this.metrics.telegram.lastInboundAt = Date.now()
-          })
-      }
-    })
-    this.telegram.start()
-  }
-
-  private stopFeishu(state: ImBridgeConnectionState, error?: string): void {
-    this.feishuWs?.stop(); this.feishuWs = null; this.feishuRest = null; this.feishuFingerprint = null
-    this.setStatus('feishu', state, error)
-  }
-
-  private stopTelegram(state: ImBridgeConnectionState, error?: string): void {
-    this.telegram?.stop(); this.telegram = null; this.telegramFingerprint = null
-    delete this.metrics.telegram.commandSync
-    this.setStatus('telegram', state, error)
   }
 
   stopAll(): void {
-    for (const ch of IM_BRIDGE_CHANNELS) {
-      if (ch === 'feishu') { this.stopFeishu('disconnected') } else { this.stopTelegram('disconnected') }
+    for (const id of new Set([...this.registry.listIds(), ...this.handles.keys()])) {
+      this.handles.get(id)?.stop()
+      this.handles.delete(id)
+      this.setStatus(id, 'disconnected')
     }
   }
 
-  notifyHostWake(): void { this.feishuWs?.notifyHostWake(); this.telegram?.notifyHostWake() }
+  notifyHostWake(): void {
+    for (const handle of this.handles.values()) {
+      handle.notifyHostWake()
+    }
+  }
 
-  sendTextOrMarkdown = (input: Parameters<typeof deliverImTextOrMarkdown>[1]): Promise<string | null> =>
-    deliverImTextOrMarkdown(this.activeClients(), input)
+  sendTextOrMarkdown = (
+    input: Parameters<typeof deliverImTextOrMarkdown>[1]
+  ): Promise<string | null> => {
+    const custom = this.handles.get(input.channel)?.sendText
+    if (custom) {
+      return custom(input).then((id) => {
+        if (id) {
+          this.ensureMetrics(input.channel).lastOutboundAt = Date.now()
+        }
+        return id
+      })
+    }
+    return deliverImTextOrMarkdown(this.activeClients(), input)
+  }
+
   sendApprovalCard = (input: Parameters<typeof deliverImApprovalCard>[1]): Promise<string | null> =>
     deliverImApprovalCard(this.activeClients(), input)
   updateApprovalCard = (input: Parameters<typeof patchImApprovalCard>[1]): Promise<void> =>
@@ -299,13 +218,27 @@ export class ImBridgeChannelTransports {
     severity: 'info' | 'warning' | 'critical'
   }): Promise<string | null> {
     return this.sendTextOrMarkdown({
-      channel: input.channel, dmChatId: input.dmChatId, title: input.title,
-      text: input.body, markdown: true, template: feishuTemplateForSeverity(input.severity)
+      channel: input.channel,
+      dmChatId: input.dmChatId,
+      title: input.title,
+      text: input.body,
+      markdown: true,
+      template: feishuTemplateForSeverity(input.severity)
     })
   }
 
   downloadAttachment = (input: Parameters<typeof downloadImInboundAttachment>[1]) =>
     downloadImInboundAttachment(this.activeClients(), input)
-  sendMedia = (input: Parameters<typeof deliverImMediaAttachment>[1]) =>
-    deliverImMediaAttachment(this.activeClients(), input)
+  sendMedia = (input: Parameters<typeof deliverImMediaAttachment>[1]): Promise<string | null> => {
+    const custom = this.handles.get(input.channel)?.sendMedia
+    if (custom) {
+      return custom(input as unknown as Record<string, unknown>).then((id) => {
+        if (id) {
+          this.ensureMetrics(input.channel).lastOutboundAt = Date.now()
+        }
+        return id
+      })
+    }
+    return deliverImMediaAttachment(this.activeClients(), input)
+  }
 }

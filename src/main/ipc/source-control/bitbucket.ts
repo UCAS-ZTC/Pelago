@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import {
   connectBitbucket,
   disconnectBitbucket,
@@ -36,8 +37,10 @@ function normalizeConnectInput(value: unknown): BitbucketConnectArgs | null {
 }
 
 export function registerBitbucketHandlers(ipc: IpcHandleRegistrar = ipcMain): void {
-  ipc.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
     'bitbucket:connect',
+    'main-only',
     async (_event, args: unknown): Promise<BitbucketConnectResult> => {
       const input = normalizeConnectInput(args)
       if (!input) {
@@ -52,12 +55,16 @@ export function registerBitbucketHandlers(ipc: IpcHandleRegistrar = ipcMain): vo
     }
   )
 
-  ipc.handle('bitbucket:disconnect', async (): Promise<void> => {
+  trustedIpc.handle('bitbucket:disconnect', 'main-only', async (): Promise<void> => {
     await disconnectBitbucket()
     _resetPreflightCache()
   })
 
-  ipc.handle('bitbucket:status', async (): Promise<BitbucketConnectionStatus> => {
-    return getBitbucketConnectionStatus()
-  })
+  trustedIpc.handle(
+    'bitbucket:status',
+    'main-only',
+    async (): Promise<BitbucketConnectionStatus> => {
+      return getBitbucketConnectionStatus()
+    }
+  )
 }

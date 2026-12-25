@@ -5,9 +5,9 @@ import { Loader2 } from 'lucide-react'
 import { cn } from '@/lib/class-names'
 
 const trackClassName =
-  'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border border-transparent p-0.5 transition-colors data-[state=checked]:bg-foreground data-[state=unchecked]:bg-muted-foreground/30'
+  'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border border-transparent p-0.5 transition-colors data-[state=checked]:bg-[var(--switch-checked-bg,var(--foreground))] data-[state=unchecked]:bg-[var(--switch-unchecked-bg,color-mix(in_srgb,var(--muted-foreground)_30%,transparent))]'
 const thumbClassName =
-  'pointer-events-none block size-3.5 translate-x-0 rounded-full bg-background shadow-sm transition-transform data-[state=checked]:translate-x-4'
+  'pointer-events-none block size-3.5 translate-x-0 rounded-full bg-background shadow-sm transition-transform data-[state=checked]:translate-x-4 data-[state=checked]:bg-[var(--switch-checked-thumb,var(--background))]'
 const compactTrackClassName = 'h-3.5 w-6 border-0 p-0.5'
 const compactThumbClassName = 'size-2.5 data-[state=checked]:translate-x-2.5'
 
@@ -37,7 +37,7 @@ function Switch({
         'cursor-pointer outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed',
         // A pending switch is unavailable but stays at full strength; its spinner says why.
         !pending && 'aria-disabled:opacity-50',
-        pending === 'turning-on' && 'data-[state=checked]:bg-foreground/45',
+        pending === 'turning-on' && 'opacity-70',
         className
       )}
       aria-busy={pending ? true : undefined}

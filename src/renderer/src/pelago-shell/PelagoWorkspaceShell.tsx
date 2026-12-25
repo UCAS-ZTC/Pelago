@@ -4,14 +4,18 @@ import { usePelagoWorkspaceTier } from '@/app-shell/appearance/pelago-experience
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
 import type { AppChromeLayout } from '@/app-shell/chrome/use-app-chrome-layout'
 import { PelagoRailAttentionPublisher } from '@/components/app-rail/use-pelago-rail-attention'
+import { RecoverableRenderErrorBoundary } from '@/components/error-boundaries/RecoverableRenderErrorBoundary'
 import { cn } from '@/lib/class-names'
 import { useAppStore } from '@/store/index'
-import { PelagoContextDrawerSlot } from './PelagoContextDrawerSlot'
-import { PelagoIdeAgentPanel } from './PelagoIdeAgentPanel'
-import { PelagoIdeExplorerSidebar } from './PelagoIdeExplorerSidebar'
-import { PelagoIdeWorkbenchColumn } from './PelagoIdeWorkbenchColumn'
 import { PelagoNarrowIdeSheets, PelagoNarrowSidebarDrawer, PelagoShellDialogs } from './PelagoNarrowOverlays'
 import { PelagoPrimarySidebarSlot } from './PelagoPrimarySidebarSlot'
+import {
+  PelagoContextDrawerBoundarySlot,
+  PelagoIdeAgentPanelSlot,
+  PelagoIdeExplorerSlot,
+  PelagoStageWorkbenchSlot,
+  PelagoTopBarErrorFallback
+} from './PelagoShellLazySlots'
 import { PelagoDesktopRightSidebarSlot, PelagoProjectsTreeSlots } from './PelagoShellSideSlots'
 import { setPelagoIdeDedicatedEditorWorktree, usePelagoIdeKeepAliveTarget, usePelagoIdeLayout } from './pelago-ide-layout-store'
 import { resolvePelagoIdeAgentPanelMount } from './pelago-ide-editor-continuity'
@@ -138,6 +142,11 @@ export function PelagoWorkspaceShell({
     narrowMode, showCursorIdeLayout: vis.showCursorIdeLayout, rightAgentOpen: ideLayout.rightAgentOpen,
     activeWorktreeId, activeHostId: activeHost.hostId, keepAliveTarget
   })
+  const mountIdeWorkbenchColumn =
+    vis.showCursorIdeLayout ||
+    vis.showDedicatedIdeEditor ||
+    vis.showWelcomeHub ||
+    keepAliveTarget !== null
 
   useLayoutEffect(() => {
     setPelagoIdeDedicatedEditorWorktree(
@@ -199,17 +208,24 @@ export function PelagoWorkspaceShell({
   }
 
   const renderSidebar = (inDrawer: boolean) => (
-    <PelagoPrimarySidebarSlot
-      inDrawer={inDrawer} isEngineeringMode={isEngineeringMode} isWebClient={isWebClient}
-      layout={layout} sidebarMode={sidebarMode} projectsTreeOpen={projectsTreeOpen}
-      appVersion={appVersion} statusBarRendered={statusBarRendered} hostId={activeHost.hostId}
-      bots={shell.hostBots} groups={shell.hostGroups} departments={shell.primaryDepartments}
-      deptNameById={shell.deptNameById} activeBot={activeBot} activeGroup={activeGroup}
-      onAfterNavigate={inDrawer ? closeAllNarrowDrawers : undefined}
-      onChangeMode={inDrawer ? undefined : handleManualSidebarMode}
-      onToggleProjectsTree={handleToggleProjectsTree}
-      onOpenWhatsNew={handleOpenWhatsNew} onOpenFeedback={() => setFeedbackOpen(true)}
-    />
+    <RecoverableRenderErrorBoundary
+      boundaryId={inDrawer ? 'pelago.company-sidebar.narrow' : 'pelago.company-sidebar'}
+      surface="sidebar"
+      compact
+      resetKey={`${activeHost.hostId}:${isEngineeringMode ? 'pro' : 'simple'}`}
+    >
+      <PelagoPrimarySidebarSlot
+        inDrawer={inDrawer} isEngineeringMode={isEngineeringMode} isWebClient={isWebClient}
+        layout={layout} sidebarMode={sidebarMode} projectsTreeOpen={projectsTreeOpen}
+        appVersion={appVersion} statusBarRendered={statusBarRendered} hostId={activeHost.hostId}
+        bots={shell.hostBots} groups={shell.hostGroups} departments={shell.primaryDepartments}
+        deptNameById={shell.deptNameById} activeBot={activeBot} activeGroup={activeGroup}
+        onAfterNavigate={inDrawer ? closeAllNarrowDrawers : undefined}
+        onChangeMode={inDrawer ? undefined : handleManualSidebarMode}
+        onToggleProjectsTree={handleToggleProjectsTree}
+        onOpenWhatsNew={handleOpenWhatsNew} onOpenFeedback={() => setFeedbackOpen(true)}
+      />
+    </RecoverableRenderErrorBoundary>
   )
 
   const contextDrawerProps = {
@@ -249,41 +265,46 @@ export function PelagoWorkspaceShell({
 
               <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
                 {!layout.zenMode ? (
-                  <PelagoTopBar
-                    layout={layout}
-                    isEngineeringMode={isEngineeringMode}
-                    sidebarVisible={vis.showDesktopSidebar}
-                    sidebarInRailMode={vis.showDesktopSidebar && sidebarMode === 'rail'}
-                    narrowMode={narrowMode}
-                    isWebClient={isWebClient}
-                    activeWorktreeId={activeWorktreeId}
-                    activeBot={activeBot}
-                    activeGroup={activeGroup}
-                    activeGroupRoom={shell.activeGroupRoom}
-                    activeGroupThreadId={shell.activeGroupThreadId}
-                    contextDrawerOpen={contextDrawerOpen}
-                    onToggleContextDrawer={handleToggleContextDrawer}
-                    activeHostId={activeHost.hostId}
-                    hostOptions={hostOptions}
-                    appVersion={appVersion}
-                    showWhatsNewPill={showWhatsNewPill}
-                    onSelectHost={onSelectHost}
-                    onToggleSidebar={handleToggleSidebar}
-                    onToggleProjectsTree={handleToggleProjectsTree}
-                    narrowIdeSheet={narrowIdeSheet}
-                    onToggleNarrowIdeSheet={handleToggleNarrowIdeSheet}
-                    onOpenWhatsNew={handleOpenWhatsNew}
-                    onDismissWhatsNew={() => markPelagoWhatsNewSeen(appVersion)}
-                    budget={topBar.budget}
-                    onHeaderRef={topBar.onHeaderRef}
-                    onStartSlotRef={topBar.onStartSlotRef}
-                    onEndSlotRef={topBar.onEndSlotRef}
-                  />
+                  <RecoverableRenderErrorBoundary
+                    boundaryId="pelago.topbar"
+                    surface="workspace-shell"
+                    compact
+                    resetKey={`${activeHost.hostId}:${layout.activeView}:${isEngineeringMode ? 'pro' : 'simple'}`}
+                    fallback={({ reset }) => (
+                      <PelagoTopBarErrorFallback
+                        isEngineeringMode={isEngineeringMode}
+                        onRetry={reset}
+                      />
+                    )}
+                  >
+                    <PelagoTopBar
+                      layout={layout} isEngineeringMode={isEngineeringMode}
+                      sidebarVisible={vis.showDesktopSidebar}
+                      sidebarInRailMode={vis.showDesktopSidebar && sidebarMode === 'rail'}
+                      narrowMode={narrowMode} isWebClient={isWebClient}
+                      activeWorktreeId={activeWorktreeId} activeBot={activeBot}
+                      activeGroup={activeGroup} activeGroupRoom={shell.activeGroupRoom}
+                      activeGroupThreadId={shell.activeGroupThreadId}
+                      contextDrawerOpen={contextDrawerOpen}
+                      onToggleContextDrawer={handleToggleContextDrawer}
+                      activeHostId={activeHost.hostId} hostOptions={hostOptions}
+                      appVersion={appVersion} showWhatsNewPill={showWhatsNewPill}
+                      onSelectHost={onSelectHost} onToggleSidebar={handleToggleSidebar}
+                      onToggleProjectsTree={handleToggleProjectsTree}
+                      narrowIdeSheet={narrowIdeSheet}
+                      onToggleNarrowIdeSheet={handleToggleNarrowIdeSheet}
+                      onOpenWhatsNew={handleOpenWhatsNew}
+                      onDismissWhatsNew={() => markPelagoWhatsNewSeen(appVersion)}
+                      budget={topBar.budget} onHeaderRef={topBar.onHeaderRef}
+                      onStartSlotRef={topBar.onStartSlotRef} onEndSlotRef={topBar.onEndSlotRef}
+                    />
+                  </RecoverableRenderErrorBoundary>
                 ) : null}
 
                 <div className="relative flex min-h-0 flex-1 flex-row overflow-hidden">
                   {vis.showCursorIdeLayout && !narrowMode && ideLayout.leftOpen ? (
-                    <PelagoIdeExplorerSidebar
+                    <PelagoIdeExplorerSlot
+                      hostId={activeHost.hostId}
                       activeTab={ideLayout.leftTab}
                       width={ideWidths.leftWidth}
                       maxWidth={ideWidths.maxLeftWidth}
@@ -320,7 +341,8 @@ export function PelagoWorkspaceShell({
                       !isEngineeringMode && needsLeftStageMargin && 'sm:ml-2'
                     )}
                   >
-                    <PelagoIdeWorkbenchColumn
+                    <PelagoStageWorkbenchSlot
+                      mountIdeWorkbenchColumn={mountIdeWorkbenchColumn}
                       pageColumnRef={pageColumnRef}
                       showCursorIdeLayout={vis.showCursorIdeLayout}
                       showDedicatedIdeEditor={vis.showDedicatedIdeEditor}
@@ -334,16 +356,17 @@ export function PelagoWorkspaceShell({
 
                     {isEngineeringMode ? null : floatingToggle}
                     {vis.showInlineContextDrawer ? (
-                      <PelagoContextDrawerSlot
+                      <PelagoContextDrawerBoundarySlot
                         {...contextDrawerProps}
+                        resetKey={activeEntityKey}
                         onClose={onCloseDesktopDrawer}
                       />
                     ) : null}
                   </div>
 
                   {agentPanelMount ? (
-                    <PelagoIdeAgentPanel
-                      key={agentPanelMount.key}
+                    <PelagoIdeAgentPanelSlot
+                      mountKey={agentPanelMount.key}
                       worktreeId={agentPanelMount.worktreeId}
                       width={ideWidths.rightWidth}
                       maxWidth={ideWidths.maxRightWidth}
@@ -351,20 +374,27 @@ export function PelagoWorkspaceShell({
                     />
                   ) : null}
 
-                  <PelagoNarrowIdeSheets
-                    showCursorIdeChrome={vis.showCursorIdeChrome}
-                    showCursorIdeLayout={vis.showCursorIdeLayout}
-                    narrowMode={narrowMode}
-                    narrowIdeSheet={narrowIdeSheet}
-                    leftTab={ideLayout.leftTab}
-                    hostId={activeHost.hostId}
-                    activeWorktreeId={activeWorktreeId}
-                    isWebClient={isWebClient}
-                    onClose={() => setNarrowIdeSheet(null)}
-                  />
+                  {narrowMode && narrowIdeSheet !== null ? (
+                    <PelagoNarrowIdeSheets
+                      showCursorIdeChrome={vis.showCursorIdeChrome}
+                      showCursorIdeLayout={vis.showCursorIdeLayout}
+                      narrowMode={narrowMode}
+                      narrowIdeSheet={narrowIdeSheet}
+                      leftTab={ideLayout.leftTab}
+                      hostId={activeHost.hostId}
+                      activeWorktreeId={activeWorktreeId}
+                      isWebClient={isWebClient}
+                      onClose={() => setNarrowIdeSheet(null)}
+                    />
+                  ) : null}
 
                   {vis.showContextDrawer && narrowMode ? (
-                    <PelagoContextDrawerSlot {...contextDrawerProps} narrow onClose={() => setNarrowContextDrawerOpen(false)} />
+                    <PelagoContextDrawerBoundarySlot
+                      {...contextDrawerProps}
+                      resetKey={activeEntityKey}
+                      narrow
+                      onClose={() => setNarrowContextDrawerOpen(false)}
+                    />
                   ) : null}
                   {vis.showDesktopRightSidebar && rightSidebar ? (
                     <PelagoDesktopRightSidebarSlot maxWidth={rightSidebarMaxWidth} siblingReservePx={siblingReservePx}>

@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 import type { IpcHandleRegistrar } from '../../lazy-ipc-handle-group'
 import {
   BrowserClientHostPlacementPreparationRequest,
@@ -14,8 +15,9 @@ export function registerRuntimeEnvironmentBrowserClientHostHandler(
   },
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
-  ipc.handle(
+  createTrustedIpcRegistrar(ipc).handle(
     'runtimeEnvironments:prepareBrowserClientHostPlacement',
+    'main-only',
     async (_event, input: unknown): Promise<BrowserPageCreationPlacement> => {
       const args = BrowserClientHostPlacementPreparationRequest.parse(input)
       const userDataPath = options.getUserDataPath()

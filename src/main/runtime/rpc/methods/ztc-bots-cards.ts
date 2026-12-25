@@ -13,6 +13,7 @@ import {
 } from '../../../../shared/ztc-cards/ztc-card-schema'
 import { runtimeBotChats } from '../../../bots/bot-chat-session'
 import { defineMethod, InvalidArgumentError } from '../core'
+import { assertBotManagementOwner, assertNonBrowserNonPluginCaller } from './bots-caller-gates'
 import {
   assertBotCardActionsSafe,
   assertBotMayMutateCardId,
@@ -116,6 +117,10 @@ export const ZTC_BOTS_CARDS_METHODS = [
     permission: 'workspace',
     params: ZtcCardUpsertParams,
     handler: async (params, context) => {
+      assertNonBrowserNonPluginCaller(
+        context,
+        'Only the owner or a verified bot session can modify dashboard cards.'
+      )
       const isAgent = isBotCardAgentCaller(context)
       assertBotMayMutateCardId(params.cardId, isAgent)
       assertBotCardActionsSafe(isAgent, params.actions, params.blocks)
@@ -150,6 +155,10 @@ export const ZTC_BOTS_CARDS_METHODS = [
     permission: 'workspace',
     params: ZtcCardPatchPointParams,
     handler: async (params, context) => {
+      assertNonBrowserNonPluginCaller(
+        context,
+        'Only the owner or a verified bot session can modify dashboard cards.'
+      )
       const isAgent = isBotCardAgentCaller(context)
       assertBotMayMutateCardId(params.cardId, isAgent)
       assertBotCardActionsSafe(isAgent, params.drillDown?.actions)
@@ -183,9 +192,7 @@ export const ZTC_BOTS_CARDS_METHODS = [
     permission: 'workspace',
     params: ZtcCardUpdateMetaParams,
     handler: async (params, context) => {
-      if (isBotCardAgentCaller(context)) {
-        throw new InvalidArgumentError('Only the owner can pin or resize cards from the dashboard.')
-      }
+      assertBotManagementOwner(context, 'Only the owner can pin or resize cards from the dashboard.')
       const card = await context.runtime.botCards.updateMeta(params.ownerBotId, params.cardId, {
         pinned: params.pinned,
         sortOrder: params.sortOrder,
@@ -202,6 +209,10 @@ export const ZTC_BOTS_CARDS_METHODS = [
     permission: 'workspace',
     params: ZtcCardRemoveParams,
     handler: async (params, context) => {
+      assertNonBrowserNonPluginCaller(
+        context,
+        'Only the owner or a verified bot session can modify dashboard cards.'
+      )
       const isAgent = isBotCardAgentCaller(context)
       assertBotMayMutateCardId(params.cardId, isAgent)
       const { ownerBotId } = await resolveCardOwner(context.runtime, params, context, {
@@ -217,9 +228,7 @@ export const ZTC_BOTS_CARDS_METHODS = [
     permission: 'workspace',
     params: ZtcCardExecuteActionParams,
     handler: async (params, context) => {
-      if (isBotCardAgentCaller(context)) {
-        throw new InvalidArgumentError('Only the owner can trigger card UI actions.')
-      }
+      assertBotManagementOwner(context, 'Only the owner can trigger card UI actions.')
       const card = await context.runtime.botCards.get(params.ownerBotId, params.cardId)
       if (!card) {
         throw new InvalidArgumentError(`Card not found: ${params.ownerBotId}/${params.cardId}`)

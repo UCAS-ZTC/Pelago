@@ -132,14 +132,16 @@ export async function resolveBotModelRouteRuntime(
   const catalog = { ...fullCatalog, entries }
   const budgetHardLocked =
     request.budgetHardLocked ??
-    evaluateLayeredBotBudgetStatus({
-      bot,
-      companyPolicy: company,
-      departments,
-      departmentsUnavailable,
-      allBots: runtime.bots.list(),
-      effectiveBudget: effective.budget
-    }).hardLocked
+    (
+      await evaluateLayeredBotBudgetStatus({
+        bot,
+        companyPolicy: company,
+        departments,
+        departmentsUnavailable,
+        allBots: runtime.bots.list(),
+        effectiveBudget: effective.budget
+      })
+    ).hardLocked
   const { fallbackModel, fallbackProviderId, fallbackModelTier } = resolveFallbackTier(
     bot,
     fullCatalog.entries,
@@ -175,14 +177,16 @@ export async function resolveBackgroundTaskBot(
   try {
     const { effective, company, departments, departmentsUnavailable } =
       await loadEffectiveModelPolicyForBot(runtime, bot)
-    budgetHardLocked = evaluateLayeredBotBudgetStatus({
-      bot,
-      companyPolicy: company,
-      departments,
-      departmentsUnavailable,
-      allBots: runtime.bots.list(),
-      effectiveBudget: effective.budget
-    }).hardLocked
+    budgetHardLocked = (
+      await evaluateLayeredBotBudgetStatus({
+        bot,
+        companyPolicy: company,
+        departments,
+        departmentsUnavailable,
+        allBots: runtime.bots.list(),
+        effectiveBudget: effective.budget
+      })
+    ).hardLocked
     policyChecked = true
     if (effective.routingMode === 'fixed' && !budgetHardLocked) {
       return bot

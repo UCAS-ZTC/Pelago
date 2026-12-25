@@ -5,11 +5,17 @@ import {
   resolveCallerBotFromRpc
 } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import { InvalidArgumentError, type RpcContext } from '../core'
+import { isPairedBrowserCaller } from './bots-caller-gates'
 
 export async function resolveRunCallerProvenance(
   context: RpcContext,
   params: { callerSessionId?: string; botToken?: string }
 ) {
+  if (!context.caller || Boolean(context.plugin) || isPairedBrowserCaller(context)) {
+    throw new InvalidArgumentError(
+      'Pipeline operation requires the owner desktop/CLI or a verified local bot session.'
+    )
+  }
   const resolved = resolveCallerBotFromRpc(context, params)
   const isHumanCli = isLocalHumanCliCaller(context, params, resolved)
   const isOwner = !resolved.isAgent || isHumanCli

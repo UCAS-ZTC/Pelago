@@ -18,14 +18,18 @@ import {
   type HonestSavingsPolicyContext
 } from '../../../bots/pelago-model-routing/pelago-model-finops-honest-savings'
 import { resolveEffectiveModelPolicy } from '../../../../shared/ztc-bots/pelago-model-policy-resolution'
-import { getHostModelLedgerStore } from '../../../bots/pelago-model-routing/pelago-model-ledger-store'
+import { computeDepartmentTotalsFromSnapshot } from '../../../bots/pelago-model-routing/pelago-model-ledger-schema'
+import {
+  getHostModelLedgerStore,
+  resolveModelLedgerRemote
+} from '../../../bots/pelago-model-routing/pelago-model-ledger-store'
 import { readCompanyModelPolicy } from '../../../bots/pelago-model-routing/pelago-model-registry-store'
 import { resolveEffectiveModelPolicyFromLoaded } from '../../../bots/pelago-model-routing/pelago-model-router-runtime'
 import { botTurnFor } from '../../../bots/bot-turn-for'
 import { resolveCallerBotFromRpc } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import { getContextBotCliAuth } from '../server/bot-cli-auth-tokens'
 import { defineMethod, InvalidArgumentError } from '../core'
-import { ownerOnly } from './bots-caller-gates'
+import { assertHostDesktopOwner } from './bots-caller-gates'
 import { findPelagoBotBySelector } from './pelago-model-bot-actions-methods'
 
 const APPROACHING_HARD_CAP_RATIO = 0.8
@@ -81,12 +85,16 @@ function collectSubtreeMemberIds(
 
 export const PELAGO_MODEL_CLEAR_LEDGER_METHOD = defineMethod({
   name: 'pelago.models.clearLedger',
-  permission: 'workspace',
+  permission: 'host-admin',
   params: PelagoModelClearLedgerParams,
   handler: async (_params, context) => {
-    ownerOnly(context, 'Only the owner can clear the model FinOps ledger.')
+    assertHostDesktopOwner(context, 'Only the desktop owner can clear the model FinOps ledger.')
     try {
-      const deleted = getHostModelLedgerStore().clearUsageEvents()
+      const ledger =
+        context.runtime.pelagoModelLedger ??
+        resolveModelLedgerRemote(() => getHostModelLedgerStore())
+      const deleted = await ledger.clearUsageEvents()
+      context.runtime.notifyBotsChanged?.({ kinds: ['finops'] })
       return { ok: true as const, deleted }
     } catch {
       throw new InvalidArgumentError('Model FinOps ledger is temporarily unavailable.')
@@ -110,7 +118,7 @@ export const PELAGO_MODEL_FINOPS_METHOD = defineMethod({
       !resolved.isAgent &&
       getContextBotCliAuth(context) === null &&
       (context.caller.kind === 'desktop' ||
-        (context.caller.kind === 'paired-device' && context.caller.agent !== true))
+        (context.caller.kind === 'paired-device' && !context.caller.agent))
     if (!isOwner && !resolved.callerBot) {
       throw new InvalidArgumentError(
         'Run finops queries from Pelago UI or inside a verified bot session.'
@@ -164,12 +172,14 @@ export const PELAGO_MODEL_FINOPS_METHOD = defineMethod({
     const allBots = context.runtime.bots.enabled() ? context.runtime.bots.list() : []
 
     try {
-      const ledger = getHostModelLedgerStore()
+      const ledger =
+        context.runtime.pelagoModelLedger ??
+        resolveModelLedgerRemote(() => getHostModelLedgerStore())
       const deptSubtreeIds = deptId ? collectDepartmentSubtreeIds(departments, deptId) : undefined
       const deptMemberBotIds = deptSubtreeIds
         ? collectSubtreeMemberIds(departments, deptSubtreeIds, allBots)
         : undefined
-      const rawSummary = ledger.summarizeUsage({
+      const rawSummary = await ledger.summarizeUsage({
         windowDays: params.windowDays ?? 7,
         ...(scopedBot ? { botId: scopedBot.id } : {}),
         ...(deptId ? { deptId, departments, memberBotIds: deptMemberBotIds } : {}),
@@ -200,14 +210,26 @@ export const PELAGO_MODEL_FINOPS_METHOD = defineMethod({
           ? allBots.filter((b) => normalizeBotOrg(b).departmentId === deptId)
           : allBots
 
+      const needsSpendSnapshot =
+        (isOwner &&
+          (Boolean(company?.budget) ||
+            (!departmentsUnavailable && departments.some((d) => Boolean(d.modelPolicy?.budget))))) ||
+        alertCandidates.some((bot) =>
+          Boolean(
+            resolveEffectiveModelPolicyFromLoaded(company, departments, bot, departmentsUnavailable)
+              .budget
+          )
+        )
+      const spendSnapshot = needsSpendSnapshot ? await ledger.readAllSpendTotalsSnapshot() : null
+      const zeroTotals = { dailyUsd: 0, weeklyUsd: 0, dailyQuotaUnits: 0 }
+
       const budgetAlerts: PelagoBotBudgetStatus[] = []
-      if (isOwner) {
+      if (isOwner && spendSnapshot) {
         if (company?.budget) {
-          const companyTotals = ledger.readCompanySpendTotals()
           const companyAlert = evaluateScopeBudgetAlert(
             'company',
             company.budget,
-            companyTotals,
+            spendSnapshot.company,
             'Company'
           )
           if (companyAlert) {
@@ -243,7 +265,11 @@ export const PELAGO_MODEL_FINOPS_METHOD = defineMethod({
             }
             const subtreeIds = collectDepartmentSubtreeIds(departments, dept.deptId)
             const memberBotIds = collectSubtreeMemberIds(departments, subtreeIds, allBots)
-            const totals = ledger.readDepartmentSpendTotals(subtreeIds, undefined, memberBotIds)
+            const totals = computeDepartmentTotalsFromSnapshot(
+              spendSnapshot,
+              subtreeIds,
+              memberBotIds
+            )
             const deptAlert = evaluateScopeBudgetAlert(
               `dept:${dept.deptId}`,
               dept.modelPolicy.budget,
@@ -257,20 +283,22 @@ export const PELAGO_MODEL_FINOPS_METHOD = defineMethod({
         }
       }
 
-      for (const bot of alertCandidates) {
-        const effective = resolveEffectiveModelPolicyFromLoaded(
-          company,
-          departments,
-          bot,
-          departmentsUnavailable
-        )
-        if (!effective.budget) {
-          continue
-        }
-        const totals = ledger.readBotSpendTotals(bot.id)
-        const status = evaluateBotBudgetStatus(bot.id, effective.budget, totals, bot.name)
-        if (status.level !== 'ok') {
-          budgetAlerts.push(status)
+      if (spendSnapshot) {
+        for (const bot of alertCandidates) {
+          const effective = resolveEffectiveModelPolicyFromLoaded(
+            company,
+            departments,
+            bot,
+            departmentsUnavailable
+          )
+          if (!effective.budget) {
+            continue
+          }
+          const totals = spendSnapshot.byBot[bot.id] ?? zeroTotals
+          const status = evaluateBotBudgetStatus(bot.id, effective.budget, totals, bot.name)
+          if (status.level !== 'ok') {
+            budgetAlerts.push(status)
+          }
         }
       }
       return { ...summary, budgetAlerts }

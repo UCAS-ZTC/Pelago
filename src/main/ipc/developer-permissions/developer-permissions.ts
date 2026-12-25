@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process'
 import dgram from 'node:dgram'
 import { ipcMain, shell, systemPreferences } from 'electron'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import { getMacosFullDiskAccessStatus } from '../../macos-permissions/macos-full-disk-access-status'
 import { getTerminalHostsFullDiskAccessStatus } from '../../daemon/permissions/daemon-full-disk-access-status'
 import { testLocalNetworkConnection } from './local-network-connection-test'
@@ -218,12 +219,18 @@ async function requestPermission(
 }
 
 export function registerDeveloperPermissionHandlers(ipc: IpcHandleRegistrar = ipcMain): void {
-  ipc.handle('developerPermissions:getStatus', async (): Promise<DeveloperPermissionState[]> => {
-    return Promise.all(DEVELOPER_PERMISSION_IDS.map(getPermissionState))
-  })
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
+    'developerPermissions:getStatus',
+    'main-only',
+    async (): Promise<DeveloperPermissionState[]> => {
+      return Promise.all(DEVELOPER_PERMISSION_IDS.map(getPermissionState))
+    }
+  )
 
-  ipc.handle(
+  trustedIpc.handle(
     'developerPermissions:request',
+    'main-only',
     async (
       _event,
       args: { id: DeveloperPermissionId }
@@ -235,16 +242,20 @@ export function registerDeveloperPermissionHandlers(ipc: IpcHandleRegistrar = ip
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'developerPermissions:openSettings',
+    'main-only',
     async (_event, args: { id: DeveloperPermissionId }): Promise<void> => {
       await openPrivacyPane(args.id)
     }
   )
 
-  ipc.handle('developerPermissions:testLocalNetworkConnection', async (_event, args: unknown) =>
-    testLocalNetworkConnection(
-      args && typeof args === 'object' ? (args as { host?: unknown; port?: unknown }) : {}
-    )
+  trustedIpc.handle(
+    'developerPermissions:testLocalNetworkConnection',
+    'main-only',
+    async (_event, args: unknown) =>
+      testLocalNetworkConnection(
+        args && typeof args === 'object' ? (args as { host?: unknown; port?: unknown }) : {}
+      )
   )
 }

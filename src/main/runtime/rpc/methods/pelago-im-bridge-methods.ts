@@ -16,7 +16,7 @@ import {
   LastGoodHandEditedError,
   LastGoodUnreadableError
 } from '../../../model-fabric/lastgood-json-file'
-import { isAgentRpcCaller } from '../callers/rpc-caller-identity'
+import { assertHostDesktopOwner } from './bots-caller-gates'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
 
 const OWNER_REFUSAL = 'Only the desktop owner can configure, pair, or inspect IM Bridge channels.'
@@ -25,15 +25,7 @@ const URL_CRED_OR_QUERY_RE =
   /\b(https?|wss?):\/\/(?:[^/\s@]+@)?([^/\s?#]+(?:\/[^\s?#]*)?)(\?[^\s#]*)?/gi
 
 function requireImBridgeOwner(context: RpcContext): void {
-  if (
-    !context.caller ||
-    context.plugin ||
-    isAgentRpcCaller(context.caller) ||
-    context.callerScope?.kind === 'mobile' ||
-    (context.callerScope?.kind === 'runtime-paired' && context.callerScope.browser === true)
-  ) {
-    throw new InvalidArgumentError(OWNER_REFUSAL)
-  }
+  assertHostDesktopOwner(context, OWNER_REFUSAL)
 }
 
 function mapImBridgeError(error: unknown): never {

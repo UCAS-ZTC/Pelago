@@ -37,7 +37,7 @@ const PRESET_TABLES: Record<LocaleBucket, Record<BuiltinPreset, PelagoOrgTermino
       ownerLabel: '创始人',
       chiefLabel: '总裁助理',
       chiefShortLabel: '总助',
-      leadLabel: 'Leader',
+      leadLabel: '主管',
       memberLabel: '成员',
       departmentLabel: '部门',
       squadLabel: '小组'
@@ -79,7 +79,7 @@ const PRESET_TABLES: Record<LocaleBucket, Record<BuiltinPreset, PelagoOrgTermino
       ownerLabel: '創辦人',
       chiefLabel: '總裁助理',
       chiefShortLabel: '總助',
-      leadLabel: 'Leader',
+      leadLabel: '主管',
       memberLabel: '成員',
       departmentLabel: '部門',
       squadLabel: '小組'

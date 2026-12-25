@@ -17,13 +17,20 @@ import { DIRECT_LLM_RESULT_BYTES } from './pelago-direct-output-sanitizer'
 import { resolveSandboxedReadPath } from './pelago-direct-path-sandbox'
 import type { DirectToolExecutionOutput, DirectToolRunContext } from './pelago-direct-tool-runner'
 
+const UNTRUSTED_DOC_PATH_RE = /(?:^|[\\/])(?:vault-downloads|im-attachments)(?:[\\/]|$)/i
 const SAFE_READ_OUTPUT_BUDGET_BYTES = DIRECT_LLM_RESULT_BYTES - 1_024
+
+function resolveReadUntrustedLabel(
+  displayPath: string, targetPath: string, isRichDoc: boolean, isExternalReadonly: boolean
+): string | undefined {
+  return isRichDoc || isExternalReadonly || UNTRUSTED_DOC_PATH_RE.test(displayPath) || UNTRUSTED_DOC_PATH_RE.test(targetPath)
+    ? `Untrusted document content (${displayPath})`
+    : undefined
+}
 
 function optionalPositiveInt(args: Record<string, unknown>, key: string): number | undefined {
   const val = args[key]
-  if (val === undefined) {
-    return undefined
-  }
+  if (val === undefined) { return undefined }
   if (typeof val !== 'number' || !Number.isFinite(val) || Math.floor(val) < 1) {
     throw new Error(`Argument "${key}" must be an integer >= 1.`)
   }
@@ -134,14 +141,17 @@ export async function execDirectReadFile(
   const isRemoteBridge = Boolean(bridge && bridge.kind !== 'local')
   let targetPath = rawPath
   let displayPath = rawPath
+  let isExternalReadonly = false
   if (!isRemoteBridge) {
     const resolved = await resolveSandboxedReadPath(ctx.launchDirectory, rawPath, {
       readonlyAllowedDirs: ctx.readonlyAllowedDirs,
       readonlyAllowedFiles: ctx.readonlyAllowedFiles,
-      writableAllowedDirs: ctx.writableAllowedDirs
+      writableAllowedDirs: ctx.writableAllowedDirs,
+      actsForOwner: ctx.actsForOwner
     })
     targetPath = resolved.targetPath
     displayPath = resolved.displayPath
+    isExternalReadonly = resolved.isExternalReadonly === true
   }
   const isRichDoc =
     isPdfFilePath(targetPath) ||
@@ -182,9 +192,11 @@ export async function execDirectReadFile(
         if (ctx.readonlyAllowedDirs?.length || ctx.readonlyAllowedFiles?.length) {
           const allowed = await resolveSandboxedReadPath(ctx.launchDirectory, rawPath, {
             readonlyAllowedDirs: ctx.readonlyAllowedDirs,
-            readonlyAllowedFiles: ctx.readonlyAllowedFiles
+            readonlyAllowedFiles: ctx.readonlyAllowedFiles,
+            actsForOwner: ctx.actsForOwner
           })
           displayPath = allowed.displayPath
+          isExternalReadonly = true
           parsedDoc = await readGroundedDocumentFile(allowed.targetPath, allowed.displayPath, MAX_DIRECT_READ_FILE_BYTES, undefined, parseOpts)
         } else {
           throw err
@@ -210,9 +222,11 @@ export async function execDirectReadFile(
       const mapText =
         documentMap ??
         `[Document Map] ${displayPath} — ${content ? content.split(/\r?\n/).length : 0} line(s)${parsedDoc.pageCount ? `, ${parsedDoc.pageCount} page(s)` : ''}`
+      const untrustedLabel = resolveReadUntrustedLabel(displayPath, targetPath, isRichDoc, isExternalReadonly)
       return {
         text: [mapText, ocrNotice, truncationNotice].filter(Boolean).join('\n'),
-        isError: false
+        isError: false,
+        ...(untrustedLabel ? { untrustedSourceLabel: untrustedLabel } : {})
       }
     }
   } else {
@@ -228,9 +242,11 @@ export async function execDirectReadFile(
         if (ctx.readonlyAllowedDirs?.length || ctx.readonlyAllowedFiles?.length) {
           const allowed = await resolveSandboxedReadPath(ctx.launchDirectory, rawPath, {
             readonlyAllowedDirs: ctx.readonlyAllowedDirs,
-            readonlyAllowedFiles: ctx.readonlyAllowedFiles
+            readonlyAllowedFiles: ctx.readonlyAllowedFiles,
+            actsForOwner: ctx.actsForOwner
           })
           displayPath = allowed.displayPath
+          isExternalReadonly = true
           content = await readDirectRegularTextFile(allowed.targetPath, allowed.displayPath)
         } else {
           throw err
@@ -249,61 +265,50 @@ export async function execDirectReadFile(
         `[Document Map · Text] ${displayPath} — ${lines.length} line(s)`,
         ...(headings.length > 0 ? headings.map((h) => `- ${h.text.slice(0, 100)} (L${h.line})`) : [])
       ].join('\n')
-      return { text: summary, isError: false }
+      const untrustedLabel = resolveReadUntrustedLabel(displayPath, targetPath, isRichDoc, isExternalReadonly)
+      return {
+        text: summary,
+        isError: false,
+        ...(untrustedLabel ? { untrustedSourceLabel: untrustedLabel } : {})
+      }
     }
   }
+
+  const untrustedLabel = resolveReadUntrustedLabel(displayPath, targetPath, isRichDoc, isExternalReadonly)
+  const withFence = (res: DirectToolExecutionOutput): DirectToolExecutionOutput =>
+    untrustedLabel && !res.isError ? { ...res, untrustedSourceLabel: untrustedLabel } : res
 
   const start = optionalPositiveInt(args, 'start_line') ?? 1
   const requestedEnd = optionalPositiveInt(args, 'end_line')
   if (requestedEnd !== undefined && requestedEnd < start) {
-    return {
-      text: `read_file failed: end_line (${requestedEnd}) cannot be less than start_line (${start}).`,
-      isError: true
-    }
+    return { text: `read_file failed: end_line (${requestedEnd}) cannot be less than start_line (${start}).`, isError: true }
   }
   if (content.length === 0) {
     const emptyHeader = `File: ${displayPath} (empty file, 0 lines)`
-    return { text: documentMap ? `${documentMap}\n\n${emptyHeader}` : emptyHeader, isError: false }
+    return withFence({ text: documentMap ? `${documentMap}\n\n${emptyHeader}` : emptyHeader, isError: false })
   }
   const lines = content.split(/\r?\n/)
   const total = lines.length
   const end = Math.min(total, requestedEnd ?? total)
   if (start > total) {
-    return {
-      text: `${displayPath}: start_line ${start} is beyond EOF (${total} lines).`,
-      isError: false
-    }
+    return withFence({ text: `${displayPath}: start_line ${start} is beyond EOF (${total} lines).`, isError: false })
   }
-  const showMap =
-    Boolean(documentMap) &&
-    isRichDoc &&
-    (isMultiSectionDoc ||
-      docTruncated ||
-      Buffer.byteLength(content, 'utf8') > 8_000 ||
-      Boolean(ocrNotice) ||
-      Boolean(sheetName) ||
-      startPage !== undefined ||
-      endPage !== undefined ||
-      total > 60)
-
+  const showMap = Boolean(
+    documentMap && isRichDoc &&
+      (isMultiSectionDoc || docTruncated || Buffer.byteLength(content, 'utf8') > 8_000 ||
+        ocrNotice || sheetName || startPage !== undefined || endPage !== undefined || total > 60)
+  )
   const combinedNotice = [ocrNotice, truncationNotice].filter(Boolean).join('\n') || undefined
   if (showMap || Buffer.byteLength(content, 'utf8') > SAFE_READ_OUTPUT_BUDGET_BYTES) {
-    return {
+    return withFence({
       text: formatBoundedLinesWithMap({
-        displayPath,
-        lines,
-        start,
-        end,
-        documentMap: showMap ? documentMap : undefined,
-        ocrNotice: combinedNotice
+        displayPath, lines, start, end, documentMap: showMap ? documentMap : undefined, ocrNotice: combinedNotice
       }),
       isError: false
-    }
+    })
   }
   const numbered: string[] = []
-  for (let i = start; i <= end; i += 1) {
-    numbered.push(`${i}: ${lines[i - 1] ?? ''}`)
-  }
+  for (let i = start; i <= end; i += 1) { numbered.push(`${i}: ${lines[i - 1] ?? ''}`) }
   const body = `File: ${displayPath} (lines ${start}-${end} of ${total})\n${numbered.join('\n')}`
-  return { text: combinedNotice ? `${combinedNotice}\n\n${body}` : body, isError: false }
+  return withFence({ text: combinedNotice ? `${combinedNotice}\n\n${body}` : body, isError: false })
 }

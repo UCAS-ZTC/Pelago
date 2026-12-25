@@ -9,7 +9,7 @@ import type { PelagoPipelineDefinition, PelagoPipelineRun } from '../../shared/z
 import { getMainHttpClient, setMainHttpClient } from '../network/http-client'
 import { probePelagoA2aPeerCard, sendPelagoA2aPeerTask } from './pelago-a2a-client'
 import { createPelagoA2aConfigStore } from './pelago-a2a-config-store'
-import { parseSafeHttpHostHeader } from './pelago-a2a-network'
+import { detectActiveLanIpv4, parseSafeHttpHostHeader } from './pelago-a2a-network'
 import { PelagoA2aRuntimeService } from './pelago-a2a-runtime-service'
 import { PelagoA2aHttpServer } from './pelago-a2a-server'
 import type { PelagoA2aSecretVault } from './pelago-a2a-vault'
@@ -325,16 +325,18 @@ describe('v0.1.20 A2A rate-limit separation, SSE client, LAN Host, proxy & atomi
         req.end()
       })
 
-    const res = await fetchWithRawHost(`192.168.1.88:${boundPort}`)
+    const validLanHost = `${detectActiveLanIpv4() ?? '127.0.0.1'}:${boundPort}`
+    const res = await fetchWithRawHost(validLanHost)
     expect(res.status).toBe(200)
     const card = JSON.parse(res.body) as { url: string }
-    expect(card.url).toBe(`http://192.168.1.88:${boundPort}/a2a`)
+    expect(card.url).toBe(`http://${validLanHost}/a2a`)
 
-    // Hostile Host header (path/injection chars) must be rejected and fall back to server advertised host.
+    // Unallowlisted / hostile Host headers MUST be rejected with HTTP 421 Misdirected Request (R2-24).
+    const unallowed = await fetchWithRawHost(`192.0.2.99:${boundPort}`)
+    expect(unallowed.status).toBe(421)
+
     const hostile = await fetchWithRawHost('evil.example/inject')
-    expect(hostile.status).toBe(200)
-    const fallbackCard = JSON.parse(hostile.body) as { url: string }
-    expect(fallbackCard.url).not.toContain('evil.example')
+    expect(hostile.status).toBe(421)
   })
 
   it('rolls back config and keeps existing A2A server online when switching to an occupied port (EADDRINUSE)', async () => {

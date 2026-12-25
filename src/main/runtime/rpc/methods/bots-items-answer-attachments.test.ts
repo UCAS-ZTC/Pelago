@@ -485,6 +485,7 @@ it('admits bot --file attachments to Home Chat when the item chat is closed or d
     )!
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: exercises bots.items.comment maker refusal against real stores.
     const makerContext = {
+      caller: { kind: 'local-cli' as const },
       orchestrationCaller: { kind: 'session', sessionId: ANOTHER_BOT_HOME },
       runtime: {
         bots: { list: () => [bot, makerBot], enabled: () => true, assertEnabled: () => {} },

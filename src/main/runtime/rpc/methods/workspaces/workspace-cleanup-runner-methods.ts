@@ -12,6 +12,7 @@ import {
   releaseCodexHistoryDiskUsage
 } from '../../../../codex/history/disk-usage/codex-history-disk-usage'
 import { defineMethod, type RpcContext } from '../../core'
+import { assertNonBrowserNonPluginNonBotCaller } from '../bots-caller-gates'
 
 // Ids come from clients, so one socket can't release another's read.
 function codexHistoryConsumer(connectionId: string | undefined, consumerId: string): string {
@@ -66,8 +67,15 @@ export const WORKSPACE_CLEANUP_RUNNER_METHODS = [
     name: 'workspaceCleanup.runNow',
     permission: 'workspace',
     params: WorkspaceCleanupRunNowParams,
-    handler: async (params, { runtime }) =>
-      (await ensureWorkspaceCleanupRunner(runtime)).runNow(params.trigger ?? 'run-now')
+    handler: async (params, context) => {
+      assertNonBrowserNonPluginNonBotCaller(
+        context,
+        'Only the owner or local CLI can run destructive workspace cleanup.'
+      )
+      return (await ensureWorkspaceCleanupRunner(context.runtime)).runNow(
+        params.trigger ?? 'run-now'
+      )
+    }
   }),
   defineMethod({
     name: 'workspaceCleanup.report',

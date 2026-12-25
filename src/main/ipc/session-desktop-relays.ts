@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from './renderer-requests/main-renderer-sender-trust'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import type { Store } from '../persistence/loading-store/store'
@@ -133,11 +134,13 @@ export function registerDesktopRelayHandlers(
       return { patch: kept, changedTabIds, refused, stored }
     }
   }
+  const trustedIpc = createTrustedIpcRegistrar(ipcMain)
   // Answering proves this main registered the apply handler; older mains reject the probe.
-  ipcMain.handle('session:desktop-relays-version', () => DESKTOP_RELAY_WRITE_VERSION)
+  trustedIpc.handle('session:desktop-relays-version', 'main-only', () => DESKTOP_RELAY_WRITE_VERSION)
 
-  ipcMain.handle(
+  trustedIpc.handle(
     'session:apply-desktop-relays',
+    'main-only',
     (_event, args: unknown): DesktopRelayWriteResult => {
       const { hosts } = desktopRelayWriteSchema.parse(args)
       const result: DesktopRelayWriteResult = {

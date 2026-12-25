@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
 import {
   getRepoDialableSshTargetId,
@@ -19,8 +20,9 @@ export function registerWorktreeHookCheckHandler(
 ): void {
   const { store, runtime } = context
 
-  ipc.handle(
+  createTrustedIpcRegistrar(ipc).handle(
     'hooks:check',
+    'main-only',
     async (
       _event,
       args: {

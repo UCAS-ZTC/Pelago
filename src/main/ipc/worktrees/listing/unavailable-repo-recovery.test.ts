@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process'
 import { mkdir, mkdtemp, readdir, realpath, rename, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import type { BrowserWindow, IpcMainInvokeEvent } from 'electron'
 import { expect, it, vi } from 'vitest'
@@ -25,6 +26,8 @@ import { registerWorktreeChangeInvalidator } from './worktree-change-invalidator
 import { invalidateDetectedWorktreeScanCache } from './detected-worktree-scan-cache'
 import { closeAllWatchers } from '../../filesystem/watchers/filesystem-watcher-shutdown'
 import { registerFilesystemWatcherHandlers } from '../../filesystem/watchers/filesystem-watcher-handlers'
+import { clearTrustedUIRendererWebContentsId, setTrustedUIRendererWebContentsId } from '../../ui'
+import { desktopRendererHtmlPath } from '../../../window/desktop-bundle-paths'
 import { rewatchLocalRootAfterRemount } from '../../filesystem/watchers/filesystem-watcher-local-subscription'
 import { WatcherProcessFailure } from '../../filesystem/watcher-process/parcel-watcher-process-failure'
 
@@ -85,13 +88,19 @@ it('re-lists the repo and resyncs Files when a missing drive appears', async () 
   })
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The fixture provides the store reads and metadata writes used by this listing.
   const store = fixtureStore as unknown as Store
+  const mainUrl = pathToFileURL(desktopRendererHtmlPath('index.html')).href
+  const mainFrame = { url: mainUrl }
   const sender = {
     id: 1,
     isDestroyed: () => false,
+    getType: () => 'window',
+    getURL: () => mainUrl,
+    mainFrame,
     on: vi.fn(),
     removeListener: vi.fn(),
     send: vi.fn()
   }
+  setTrustedUIRendererWebContentsId(sender.id)
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The catalog watcher uses only the window lifetime and its WebContents sender in this fixture.
   const mainWindow = { isDestroyed: () => false, webContents: sender } as unknown as BrowserWindow
   const list = () => listDetectedWorktreesForCapturedRepo(store, repo, () => true)
@@ -161,8 +170,8 @@ it('re-lists the repo and resyncs Files when a missing drive appears', async () 
     const filesWatch = vi
       .mocked(ipcMain.handle)
       .mock.calls.find(([name]) => name === 'fs:watchWorktree')?.[1]
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The captured watch handler only reads sender from the IPC event.
-    const request = { sender } as unknown as IpcMainInvokeEvent
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The captured watch handler reads trusted mainFrame & sender from the IPC event.
+    const request = { sender, senderFrame: mainFrame } as unknown as IpcMainInvokeEvent
     expect(await filesWatch?.(request, { worktreePath: repoPath })).toBe('watching')
     expect(await filesWatch?.(request, { worktreePath: linkedPath })).toBe('watching')
     expect(await filesWatch?.(request, { worktreePath: folderPath })).toBe('deferred')
@@ -202,6 +211,7 @@ it('re-lists the repo and resyncs Files when a missing drive appears', async () 
     expect(await readdir(repoPath)).toContain('README.md')
     expect(await readdir(linkedPath)).toContain('example.txt')
   } finally {
+    clearTrustedUIRendererWebContentsId(sender.id)
     await disposeWorktreeBaseDirectoryWatchers()
     await closeAllWatchers()
     stopInvalidation()

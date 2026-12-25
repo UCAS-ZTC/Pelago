@@ -46,6 +46,16 @@ import {
 import { isPelagoDirectVaultProxyToolName } from './pelago-direct-vault-tool-defs'
 import { isPelagoDirectWebToolName } from './pelago-direct-web-tool-defs'
 
+import {
+  clearDirectSessionFileWrites,
+  hasDirectSessionFileWrites,
+  markDirectSessionFileWritten
+} from './pelago-direct-tool-registry'
+export {
+  clearDirectSessionFileWrites,
+  hasDirectSessionFileWrites,
+  markDirectSessionFileWritten
+}
 export type {
   DirectToolDispatchContext,
   DirectToolDispatchOutcome
@@ -69,10 +79,14 @@ export async function dispatchDirectToolCall(
     state: AgentJournalToolCallItem['state'],
     rawOutput?: string,
     endedAs?: AgentJournalToolCallItem['endedAs'],
-    webSearchResults?: readonly NativeChatWebSearchResult[]
+    webSearchResults?: readonly NativeChatWebSearchResult[],
+    untrustedSourceLabel?: string
   ): void => {
     const output =
       rawOutput !== undefined ? buildDirectJournalPayload(rawOutput, ctx.secrets) : undefined
+    const cleanUntrustedLabel = untrustedSourceLabel
+      ? scrubDirectToolText(untrustedSourceLabel, ctx.secrets).replace(/[\r\n]+/g, ' ').trim().slice(0, 180)
+      : undefined
     ctx.sink.appendItem(
       toolIdentity,
       {
@@ -83,7 +97,8 @@ export async function dispatchDirectToolCall(
         state,
         ...(endedAs ? { endedAs } : {}),
         ...(output ? { output } : {}),
-        ...(webSearchResults?.length ? { webSearchResults: [...webSearchResults] } : {})
+        ...(webSearchResults?.length ? { webSearchResults: [...webSearchResults] } : {}),
+        ...(cleanUntrustedLabel ? { untrustedSourceLabel: cleanUntrustedLabel } : {})
       },
       { turnScope: ctx.turnScope }
     )
@@ -99,30 +114,13 @@ export async function dispatchDirectToolCall(
   if (call.name === ENABLE_TOOLS_TOOL_NAME) {
     if (ctx.readOnlyMode === 'reply-only') {
       emitToolRow('failed', REPLY_ONLY_REFUSAL)
-      return makeDirectToolResult(
-        call,
-        REPLY_ONLY_REFUSAL,
-        true,
-        ctx.secrets,
-        undefined,
-        ctx.maxToolResultBytes
-      )
+      return makeDirectToolResult(call, REPLY_ONLY_REFUSAL, true, ctx.secrets, undefined, ctx.maxToolResultBytes)
     }
-    if (!ctx.compactToolController) {
-      const msg = 'All authorized tools are already active in full mode.'
-      emitToolRow('completed', msg)
-      return makeDirectToolResult(call, msg, false, ctx.secrets, undefined, ctx.maxToolResultBytes)
-    }
-    const expanded = ctx.compactToolController.expand(parsed.value)
-    emitToolRow('completed', expanded.text)
-    return makeDirectToolResult(
-      call,
-      expanded.text,
-      false,
-      ctx.secrets,
-      undefined,
-      ctx.maxToolResultBytes
-    )
+    const text = ctx.compactToolController
+      ? ctx.compactToolController.expand(parsed.value).text
+      : 'All authorized tools are already active in full mode.'
+    emitToolRow('completed', text)
+    return makeDirectToolResult(call, text, false, ctx.secrets, undefined, ctx.maxToolResultBytes)
   }
 
   const isBotSession = ctx.isBotHomeSession === true
@@ -152,6 +150,7 @@ export async function dispatchDirectToolCall(
     isBotSession,
     hasBoundPersona: liveCtx.hasBoundPersona === true,
     isStructuredWorkerSession: liveCtx.isStructuredWorkerSession === true,
+    hasSessionFileWrites: hasDirectSessionFileWrites(liveCtx.sessionId),
     actsForOwner: liveCtx.actsForOwner,
     vaultProxyEnabled: liveCtx.vaultProxyEnabled,
     hasCollabServices: Boolean(liveCtx.pelagoDirectCollab),

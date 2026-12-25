@@ -59,8 +59,13 @@ export function computePelagoBaseVisibility(input: {
   const showInlineContextDrawer = showContextDrawer && !narrowMode
   const showDesktopRightSidebar =
     !narrowMode && ((!isEngineeringMode && !hasBotOrGroup) || showVaultRightSidebar)
+  // Auto-hide the company desktop sidebar while Settings is open so Settings' own sidebar has full breathing room.
   const showDesktopSidebar =
-    !layout.zenMode && !narrowMode && !isEngineeringMode && sidebarMode !== 'hidden'
+    !layout.zenMode &&
+    !narrowMode &&
+    !isEngineeringMode &&
+    layout.activeView !== 'settings' &&
+    sidebarMode !== 'hidden'
 
   return {
     showContextDrawer,

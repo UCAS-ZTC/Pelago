@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import { isStablePaneId } from '../../../shared/workspace-layout/stable-pane-id'
 import { agentHookServer } from '../../agent-hooks/server/agent-hook-server'
 import { isValidPaneKey } from '../../agent-hooks/server/server-status-identity'
@@ -16,7 +17,8 @@ export function registerAgentPaneAuthorityIpcHandlers(
   ipcMain.removeAllListeners('agentStatus:retirePaneAuthority')
   ipcMain.removeAllListeners('agentStatus:restorePaneAuthority')
   ipcMain.removeAllListeners('agentStatus:transferPaneAuthority')
-  ipcMain.on('agentStatus:restorePaneAuthority', (_event, paneKey: unknown) => {
+  const trustedIpc = createTrustedIpcRegistrar(ipcMain)
+  trustedIpc.on('agentStatus:restorePaneAuthority', 'main-only', (_event, paneKey: unknown) => {
     if (typeof paneKey !== 'string' || !isValidPaneKey(paneKey)) {
       return
     }
@@ -26,8 +28,9 @@ export function registerAgentPaneAuthorityIpcHandlers(
       console.warn('[agent-hooks] restorePaneAuthority failed:', err)
     }
   })
-  ipcMain.on(
+  trustedIpc.on(
     'agentStatus:retirePaneAuthority',
+    'main-only',
     (_event, paneKey: unknown, retirementId: unknown) => {
       if (typeof paneKey !== 'string' || !isValidPaneKey(paneKey)) {
         return
@@ -46,7 +49,7 @@ export function registerAgentPaneAuthorityIpcHandlers(
       }
     }
   )
-  ipcMain.on('agentStatus:transferPaneAuthority', (_event, value: unknown) => {
+  trustedIpc.on('agentStatus:transferPaneAuthority', 'main-only', (_event, value: unknown) => {
     if (!value || typeof value !== 'object') {
       return
     }

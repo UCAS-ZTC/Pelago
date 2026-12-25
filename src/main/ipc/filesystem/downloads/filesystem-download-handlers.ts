@@ -1,5 +1,6 @@
 import { BrowserWindow, dialog, ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 import { randomUUID } from 'node:crypto'
 import { open, writeFile } from 'node:fs/promises'
 import { SshHostNotServedError } from '../../../providers/ssh-host-not-served-error'
@@ -28,9 +29,11 @@ export function registerFilesystemDownloadHandlers(
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
   const { downloadSessions, closeDownloadSession } = context
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
 
-  ipc.handle(
+  trustedIpc.handle(
     'fs:downloadFile',
+    'main-only',
     async (_event, args: { filePath?: string; connectionId?: string }): Promise<never> => {
       validateRequiredString(args?.filePath, 'filePath')
       const connectionId = validateRequiredString(args?.connectionId, 'connectionId')
@@ -38,8 +41,9 @@ export function registerFilesystemDownloadHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'fs:downloadFolder',
+    'main-only',
     async (_event, args: { dirPath?: string; connectionId?: string }): Promise<never> => {
       validateRequiredString(args?.dirPath, 'dirPath')
       const connectionId = validateRequiredString(args?.connectionId, 'connectionId')
@@ -47,8 +51,9 @@ export function registerFilesystemDownloadHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'fs:saveDownloadedFile',
+    'main-only',
     async (
       event,
       args: { suggestedName?: string; content?: string; encoding?: 'utf8' | 'base64' }
@@ -86,8 +91,9 @@ export function registerFilesystemDownloadHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'fs:startDownloadedFile',
+    'main-only',
     async (
       event,
       args: { suggestedName?: string }
@@ -159,8 +165,9 @@ export function registerFilesystemDownloadHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'fs:appendDownloadedFileChunk',
+    'main-only',
     async (
       _event,
       args: { transferId?: string; contentBase64?: string }
@@ -177,8 +184,9 @@ export function registerFilesystemDownloadHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'fs:finishDownloadedFile',
+    'main-only',
     async (
       _event,
       args: { transferId?: string }
@@ -205,8 +213,9 @@ export function registerFilesystemDownloadHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'fs:cancelDownloadedFile',
+    'main-only',
     async (_event, args: { transferId?: string }): Promise<{ ok: true }> => {
       const transferId = validateRequiredString(args?.transferId, 'transferId')
       await closeDownloadSession(transferId, true)

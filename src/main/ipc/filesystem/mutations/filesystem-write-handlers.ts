@@ -23,20 +23,24 @@ import { replaceLocalFileBytesIfUnchanged } from '../../../filesystem/local-file
 import type { FileBytesWritePrecondition } from '../../../../shared/file-write/file-bytes-write'
 import { windowsFsPath } from '../../../wsl/filesystem/wsl-unc-drive-fs-path'
 import { TRASH_DELETE_FAILED_MESSAGE } from '../../../../shared/file-access/trash-delete-failure'
+import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 
 export function registerFilesystemWriteHandlers(
   context: FilesystemHandlerContext,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
   const { store } = context
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
 
-  ipc.handle(
+  trustedIpc.handle(
     'fs:writeFile',
+    'main-only',
     async (
       _event,
       args: {
         filePath: string
         content: string
+        encoding?: string
         connectionId?: string
         access?: LocalFileAccess
         diskPrecondition?: FileWriteDiskPrecondition
@@ -62,12 +66,18 @@ export function registerFilesystemWriteHandlers(
           throw error
         }
       }
-      return writeLocalTextFileWithDiskPrecondition(filePath, args.content, args.diskPrecondition)
+      return writeLocalTextFileWithDiskPrecondition(
+        filePath,
+        args.content,
+        args.diskPrecondition,
+        args.encoding
+      )
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'fs:writeFileBytes',
+    'main-only',
     async (
       _event,
       args: {
@@ -99,8 +109,9 @@ export function registerFilesystemWriteHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'fs:deletePath',
+    'main-only',
     async (
       _event,
       args: {

@@ -2,6 +2,7 @@ import { AiVaultPrepareSessionResumeParams } from '../../../shared/rpc-contract/
 import { prepareStructuredChatCliFork } from '../../ai-vault/structured-sessions/structured-chat-cli-fork'
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import type {
   AiVaultPrepareSessionResumeRequest,
   AiVaultPrepareSessionResumeResult,
@@ -33,11 +34,16 @@ export function registerAiVaultResumeHandler(
   options: AiVaultResumeHandlerOptions,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
-  ipc.handle('aiVault:prepareSessionResume', (_event, args: AiVaultPrepareSessionResumeRequest) =>
-    prepareAiVaultSessionResume(args, options)
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
+    'aiVault:prepareSessionResume',
+    'main-only',
+    (_event, args: AiVaultPrepareSessionResumeRequest) => prepareAiVaultSessionResume(args, options)
   )
-  ipc.handle('aiVault:prepareSessionHandoff', (_event, args: AiVaultSessionHandoffArgs) =>
-    prepareAiVaultSessionHandoff(args)
+  trustedIpc.handle(
+    'aiVault:prepareSessionHandoff',
+    'main-only',
+    (_event, args: AiVaultSessionHandoffArgs) => prepareAiVaultSessionHandoff(args)
   )
 }
 

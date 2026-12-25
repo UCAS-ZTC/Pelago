@@ -65,6 +65,7 @@ export const fsApi = {
     access?: LocalFileAccess
     wakeWslDistro?: boolean
     rangePreview?: boolean
+    encoding?: string
   }): Promise<{
     content: string
     isBinary: boolean
@@ -73,6 +74,7 @@ export const fsApi = {
     size?: number
     mimeType?: string
     fileIdentity?: string
+    encoding?: string
   }> => ipcRenderer.invoke('fs:readFile', args),
   readPreviewRange: (args: { url: string; offset: number; length: number }): Promise<Uint8Array> =>
     ipcRenderer.invoke('fs:readPreviewRange', args),
@@ -142,6 +144,7 @@ export const fsApi = {
     args: {
       filePath: string
       content: string
+      encoding?: string
       connectionId?: string
       access?: LocalFileAccess
       diskPrecondition?: FileWriteDiskPrecondition

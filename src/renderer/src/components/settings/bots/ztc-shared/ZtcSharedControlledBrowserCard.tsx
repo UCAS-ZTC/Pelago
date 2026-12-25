@@ -1,18 +1,19 @@
-// Isolated Controlled Built-in Browser status, Owner Login window launcher & session clear strip inside Shared Brain (R2-2).
+// Isolated Controlled Built-in Browser status, Owner Login window launcher & session clear strip inside Shared Brain (R2-05).
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { ExternalLink, Loader2, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react'
+import { RefreshCw, ShieldCheck } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { useTranslate } from '@/i18n/use-translate'
 import { ownBotHost } from '@/lib/bot-hosts'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import type {
   PelagoControlledBrowserClearResult,
   PelagoControlledBrowserOpenLoginResult,
+  PelagoControlledBrowserProfileSummary,
   PelagoControlledBrowserSessionStatus
 } from '../../../../../../shared/ztc-bots/pelago-controlled-browser-contract'
+import { ZtcSharedControlledBrowserControls } from './ZtcSharedControlledBrowserControls'
 
 type Props = {
   disabled: boolean
@@ -25,15 +26,20 @@ export function ZtcSharedControlledBrowserCard({
 }: Props): React.JSX.Element {
   const t = useTranslate()
   const [status, setStatus] = useState<PelagoControlledBrowserSessionStatus | null>(null)
+  const [selectedProfileId, setSelectedProfileId] = useState<string>('')
   const [loading, setLoading] = useState(isLocalHost)
   const [opening, setOpening] = useState(false)
   const [clearing, setClearing] = useState(false)
+  const [clearingAll, setClearingAll] = useState(false)
   const [loginUrl, setLoginUrl] = useState('')
   const [feedbackError, setFeedbackError] = useState<string | null>(null)
   const mountedRef = useRef(true)
   const refreshSeqRef = useRef(0)
   const tRef = useRef(t)
-  tRef.current = t
+
+  useEffect(() => {
+    tRef.current = t
+  }, [t])
 
   useEffect(() => {
     mountedRef.current = true
@@ -42,48 +48,51 @@ export function ZtcSharedControlledBrowserCard({
     }
   }, [])
 
-  const refreshStatus = useCallback(async (silent = false) => {
-    if (!isLocalHost) {
-      setLoading(false)
-      return
-    }
-    const seq = ++refreshSeqRef.current
-    if (!silent) {
-      setLoading(true)
-    }
-    try {
-      const next = await callRuntimeRpc<PelagoControlledBrowserSessionStatus>(
-        ownBotHost().target,
-        'pelago.browser.status',
-        {}
-      )
-      if (mountedRef.current && seq === refreshSeqRef.current && next) {
-        setStatus(next)
-        setFeedbackError(null)
+  const refreshStatus = useCallback(
+    async (silent = false, profileOverride?: string) => {
+      if (!isLocalHost) {
+        setLoading(false)
+        return
       }
-    } catch (err) {
-      if (mountedRef.current && seq === refreshSeqRef.current && !silent) {
-        setFeedbackError(
-          err instanceof Error
-            ? err.message
-            : tRef.current(
-                'pelago.controlledBrowser.statusLoadFailed',
-                'Could not load controlled browser session status.'
-              )
+      const effectiveProfileId =
+        profileOverride !== undefined ? profileOverride : selectedProfileId
+      const seq = ++refreshSeqRef.current
+      if (!silent) {
+        setLoading(true)
+      }
+      try {
+        const next = await callRuntimeRpc<PelagoControlledBrowserSessionStatus>(
+          ownBotHost().target,
+          'pelago.browser.status',
+          effectiveProfileId ? { profileId: effectiveProfileId } : {}
         )
+        if (mountedRef.current && seq === refreshSeqRef.current && next) {
+          setStatus(next)
+          setFeedbackError(null)
+        }
+      } catch (err) {
+        if (mountedRef.current && seq === refreshSeqRef.current && !silent) {
+          setFeedbackError(
+            err instanceof Error
+              ? err.message
+              : tRef.current(
+                  'pelago.controlledBrowser.statusLoadFailed',
+                  'Could not load controlled browser session status.'
+                )
+          )
+        }
       }
-    } finally {
       if (mountedRef.current && seq === refreshSeqRef.current && !silent) {
         setLoading(false)
       }
-    }
-  }, [isLocalHost])
+    },
+    [isLocalHost, selectedProfileId]
+  )
 
   useEffect(() => {
     void refreshStatus()
   }, [refreshStatus])
 
-  // Auto-sync signed-in domain count when returning from the Owner Login window or while it is open.
   const loginWindowOpen = status?.loginWindowOpen === true
   useEffect(() => {
     if (!isLocalHost) {
@@ -113,39 +122,54 @@ export function ZtcSharedControlledBrowserCard({
     return () => clearInterval(pollTimer)
   }, [isLocalHost, loginWindowOpen, refreshStatus])
 
+  const profiles: PelagoControlledBrowserProfileSummary[] = Array.isArray(status?.profiles)
+    ? status.profiles
+    : []
+  const selectedProfile =
+    profiles.find((p) => (p.profileId ?? '') === selectedProfileId) ?? null
+
   const handleOpenLoginWindow = async (): Promise<void> => {
-    if (disabled || opening || clearing) {
+    if (disabled || opening || clearing || clearingAll) {
       return
     }
     setOpening(true)
     setFeedbackError(null)
     try {
       const trimmed = loginUrl.trim()
+      const payload: { url?: string; profileId?: string; profileLabel?: string } = {}
+      if (trimmed) {
+        payload.url = trimmed
+      }
+      if (selectedProfileId) {
+        payload.profileId = selectedProfileId
+        if (selectedProfile?.label) {
+          payload.profileLabel = selectedProfile.label
+        }
+      }
       const res = await callRuntimeRpc<PelagoControlledBrowserOpenLoginResult>(
         ownBotHost().target,
         'pelago.browser.openLoginWindow',
-        trimmed ? { url: trimmed } : {}
+        payload
       )
-      if (!mountedRef.current) {
-        return
-      }
-      if (!res?.ok) {
-        const msg =
-          res?.error ||
-          t(
-            'pelago.controlledBrowser.openFailed',
-            'Could not open the controlled browser login window.'
+      if (mountedRef.current) {
+        if (!res?.ok) {
+          const msg =
+            res?.error ||
+            t(
+              'pelago.controlledBrowser.openFailed',
+              'Could not open the controlled browser login window.'
+            )
+          setFeedbackError(msg)
+          toast.error(msg)
+        } else {
+          toast.success(
+            t(
+              'pelago.controlledBrowser.openedToast',
+              'Controlled browser opened in an isolated login profile. Close it after signing in.'
+            )
           )
-        setFeedbackError(msg)
-        toast.error(msg)
-      } else {
-        toast.success(
-          t(
-            'pelago.controlledBrowser.openedToast',
-            'Controlled browser opened in an isolated login profile. Close it after signing in.'
-          )
-        )
-        await refreshStatus(true)
+          await refreshStatus(true)
+        }
       }
     } catch (err) {
       if (mountedRef.current) {
@@ -159,45 +183,48 @@ export function ZtcSharedControlledBrowserCard({
         setFeedbackError(msg)
         toast.error(msg)
       }
-    } finally {
-      if (mountedRef.current) {
-        setOpening(false)
-      }
+    }
+    if (mountedRef.current) {
+      setOpening(false)
     }
   }
 
-  const handleClearSession = async (): Promise<void> => {
-    if (disabled || opening || clearing) {
+  const handleClearSession = async (clearAllPartitions = false): Promise<void> => {
+    if (disabled || opening || clearing || clearingAll) {
       return
     }
-    setClearing(true)
+    if (clearAllPartitions) {
+      setClearingAll(true)
+    } else {
+      setClearing(true)
+    }
     setFeedbackError(null)
     try {
+      const payload = !clearAllPartitions && selectedProfileId ? { profileId: selectedProfileId } : {}
       const res = await callRuntimeRpc<PelagoControlledBrowserClearResult>(
         ownBotHost().target,
         'pelago.browser.clearSession',
-        {}
+        payload
       )
-      if (!mountedRef.current) {
-        return
+      if (mountedRef.current) {
+        if (!res?.ok) {
+          const msg = t(
+            'pelago.controlledBrowser.clearFailed',
+            'Could not clear controlled browser session.'
+          )
+          setFeedbackError(msg)
+          toast.error(msg)
+        } else {
+          toast.success(
+            t(
+              'pelago.controlledBrowser.clearedToast',
+              'Cleared isolated controlled browser session ({{count}} site(s)).',
+              { count: res.clearedDomains }
+            )
+          )
+          await refreshStatus()
+        }
       }
-      if (!res?.ok) {
-        const msg = t(
-          'pelago.controlledBrowser.clearFailed',
-          'Could not clear controlled browser session.'
-        )
-        setFeedbackError(msg)
-        toast.error(msg)
-        return
-      }
-      toast.success(
-        t(
-          'pelago.controlledBrowser.clearedToast',
-          'Cleared isolated controlled browser session ({{count}} site(s)).',
-          { count: res.clearedDomains }
-        )
-      )
-      await refreshStatus()
     } catch (err) {
       if (mountedRef.current) {
         const msg =
@@ -207,10 +234,10 @@ export function ZtcSharedControlledBrowserCard({
         setFeedbackError(msg)
         toast.error(msg)
       }
-    } finally {
-      if (mountedRef.current) {
-        setClearing(false)
-      }
+    }
+    if (mountedRef.current) {
+      setClearing(false)
+      setClearingAll(false)
     }
   }
 
@@ -233,9 +260,9 @@ export function ZtcSharedControlledBrowserCard({
 
   const signedInDomains = Array.isArray(status?.signedInDomains) ? status.signedInDomains : []
   const signedInCount = status?.signedInDomainCount ?? signedInDomains.length
-  const visibleDomains = signedInDomains.slice(0, 6)
-  const hiddenDomainCount = Math.max(0, signedInCount - visibleDomains.length)
+  const totalSignedInCount = status?.totalSignedInDomainCount ?? signedInCount
   const unavailable = status !== null && !status.available
+  const busy = opening || clearing || clearingAll
   const refreshLabel = t(
     'pelago.controlledBrowser.refreshAria',
     'Refresh controlled browser session status'
@@ -269,7 +296,7 @@ export function ZtcSharedControlledBrowserCard({
             type="button"
             variant="ghost"
             size="icon-xs"
-            disabled={loading || opening || clearing}
+            disabled={loading || busy}
             onClick={() => void refreshStatus()}
             aria-label={refreshLabel}
             title={refreshLabel}
@@ -289,96 +316,36 @@ export function ZtcSharedControlledBrowserCard({
         )}
       </p>
 
-      <form
-        className="flex flex-col gap-2 @[44rem]/team-pane:flex-row @[44rem]/team-pane:items-center"
-        onSubmit={(event) => {
-          event.preventDefault()
-          void handleOpenLoginWindow()
+      <ZtcSharedControlledBrowserControls
+        profiles={profiles}
+        selectedProfileId={selectedProfileId}
+        onSelectProfile={(nextProfileId) => {
+          setSelectedProfileId(nextProfileId)
+          if (feedbackError) {
+            setFeedbackError(null)
+          }
         }}
-      >
-        <Input
-          value={loginUrl}
-          disabled={disabled || opening || clearing || unavailable}
-          onChange={(event) => {
-            setLoginUrl(event.target.value)
-            if (feedbackError) {
-              setFeedbackError(null)
-            }
-          }}
-          placeholder={t(
-            'pelago.controlledBrowser.urlPlaceholder',
-            'Optional login URL (e.g. https://oa.example.com/login)'
-          )}
-          aria-label={t('pelago.controlledBrowser.urlAria', 'Controlled browser login URL')}
-          variant="code"
-          className="h-8 min-w-0 flex-1"
-        />
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <Button
-            type="submit"
-            size="xs"
-            disabled={disabled || opening || clearing || unavailable}
-            data-pelago-open-controlled-browser=""
-          >
-            {opening ? (
-              <Loader2 className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />
-            ) : (
-              <ExternalLink className="size-3" aria-hidden />
-            )}
-            {t('pelago.controlledBrowser.openLoginButton', 'Open Controlled Browser for Owner Login')}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="xs"
-            disabled={
-              disabled ||
-              opening ||
-              clearing ||
-              unavailable ||
-              (signedInCount === 0 && (status?.activeBotPages ?? 0) === 0 && !loginWindowOpen)
-            }
-            onClick={() => void handleClearSession()}
-            data-pelago-clear-controlled-browser=""
-          >
-            {clearing ? (
-              <Loader2 className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />
-            ) : (
-              <Trash2 className="size-3" aria-hidden />
-            )}
-            {t('pelago.controlledBrowser.clearSessionButton', 'Clear Session')}
-          </Button>
-        </div>
-      </form>
-
-      {unavailable ? (
-        <p className="text-2xs text-muted-foreground">
-          {t(
-            'pelago.controlledBrowser.unavailableNotice',
-            'Controlled built-in browser requires the Pelago desktop application.'
-          )}
-        </p>
-      ) : null}
-
-      {visibleDomains.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-2xs text-muted-foreground">
-            {t('pelago.controlledBrowser.savedSitesLabel', 'Active session domains:')}
-          </span>
-          {visibleDomains.map((domain) => (
-            <Badge key={domain} variant="outline">
-              {domain}
-            </Badge>
-          ))}
-          {hiddenDomainCount > 0 ? <Badge variant="outline">+{hiddenDomainCount}</Badge> : null}
-        </div>
-      ) : null}
-
-      {feedbackError ? (
-        <p role="alert" className="break-words text-2xs text-status-warning-text">
-          {feedbackError}
-        </p>
-      ) : null}
+        loginUrl={loginUrl}
+        onLoginUrlChange={(nextUrl) => {
+          setLoginUrl(nextUrl)
+          if (feedbackError) {
+            setFeedbackError(null)
+          }
+        }}
+        onOpenLoginWindow={() => void handleOpenLoginWindow()}
+        onClearSession={(clearAll) => void handleClearSession(clearAll)}
+        signedInDomains={signedInDomains}
+        signedInCount={signedInCount}
+        totalSignedInCount={totalSignedInCount}
+        activeBotPages={status?.activeBotPages ?? 0}
+        loginWindowOpen={loginWindowOpen}
+        disabled={disabled}
+        unavailable={unavailable}
+        opening={opening}
+        clearing={clearing}
+        clearingAll={clearingAll}
+        feedbackError={feedbackError}
+      />
     </div>
   )
 }

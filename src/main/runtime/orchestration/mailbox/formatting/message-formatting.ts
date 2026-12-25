@@ -83,6 +83,44 @@ export type MessageFormattingAuthority =
   | 'legacy_recovery_replay'
   | 'legacy_read_only'
 
+export type PelagoDirectRecipientPredicate = (lookup: {
+  toHandle?: string
+  botId?: string
+}) => boolean
+
+let pelagoDirectRecipientPredicate: PelagoDirectRecipientPredicate | null = null
+
+/** Registers a live runtime lookup identifying whether a recipient mailbox/bot runs on `pelago-direct`. */
+export function registerPelagoDirectRecipientPredicate(
+  predicate: PelagoDirectRecipientPredicate | null
+): void {
+  pelagoDirectRecipientPredicate = predicate
+}
+
+/** Returns true when the recipient explicitly or dynamically runs on `pelago-direct`. */
+export function isPelagoDirectRecipient(lookup: {
+  toHandle?: string
+  botId?: string
+  recipientAgent?: string
+}): boolean {
+  if (lookup.recipientAgent !== undefined) {
+    return lookup.recipientAgent === 'pelago-direct'
+  }
+  return pelagoDirectRecipientPredicate?.(lookup) === true
+}
+
+function hasNativeTeammateReplyPayload(payload: string | null | undefined): boolean {
+  if (!payload || !payload.includes('teammate_reply')) {
+    return false
+  }
+  try {
+    const parsed = JSON.parse(payload) as { botRequest?: { answer?: unknown } }
+    return typeof parsed?.botRequest?.answer === 'string' && parsed.botRequest.answer.includes('teammate_reply')
+  } catch {
+    return false
+  }
+}
+
 export type MessageFormattingOptions = {
   authority?: MessageFormattingAuthority
   /** Recorded links distinguish peer mail from local messages with similar sender labels; a bot
@@ -94,6 +132,8 @@ export type MessageFormattingOptions = {
   supportedActionHints?: readonly string[]
   /** The CLI name the recipient runs; a chat's reply line must name the one it has. */
   cliCommand?: OrchestrationCliCommand
+  /** Optional explicit recipient agent id (when `'pelago-direct'`, renders native `teammate_reply` guidance). */
+  recipientAgent?: string
   /** A finished task's report offers its follow-up instead of a reply its worker would never read. */
   followUp?: ReportFollowUpAction
   /** The open item a finished worker was started for, read when the report is shown. */
@@ -185,13 +225,25 @@ export function formatMessageBannerWithContent(
     msg.from_handle !== BOT_ITEM_MAIL_SENDER &&
     !isBackgroundWakeSender(msg.from_handle)
   ) {
-    const explicitFrom =
-      msg.to_handle.startsWith('run:') || msg.to_handle.startsWith('dispatch:')
-        ? ''
-        : ` --from ${msg.to_handle}`
-    lines.push(
-      `[Reply: ${options.cliCommand ?? 'orca'} orchestration reply --id ${msg.id}${explicitFrom} --body "..."]`
-    )
+    const useNativeTeammateReply =
+      isPelagoDirectRecipient({
+        toHandle: msg.to_handle,
+        recipientAgent: options.recipientAgent
+      }) ||
+      (options.recipientAgent === undefined && hasNativeTeammateReplyPayload(msg.payload))
+    if (useNativeTeammateReply) {
+      lines.push(
+        `[Reply: call native tool teammate_reply({ message_id: "${msg.id}", body: "..." }) \u2014 NEVER invoke run_shell with orchestration reply]`
+      )
+    } else {
+      const explicitFrom =
+        msg.to_handle.startsWith('run:') || msg.to_handle.startsWith('dispatch:')
+          ? ''
+          : ` --from ${msg.to_handle}`
+      lines.push(
+        `[Reply: ${options.cliCommand ?? 'orca'} orchestration reply --id ${msg.id}${explicitFrom} --body "..."]`
+      )
+    }
   }
   if (authority === 'current' && options.reportItem) {
     lines.push(`[${formatBotItemReportHint(options.reportItem, options.cliCommand ?? 'orca')}]`)

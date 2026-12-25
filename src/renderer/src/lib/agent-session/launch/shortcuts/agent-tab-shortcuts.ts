@@ -9,8 +9,8 @@ import {
   normalizeDisabledTuiAgents,
   pickTuiAgent
 } from '../../../../../../shared/agent-launch/catalog/tui-agent-selection'
+import { supportsPelagoDirectHost } from '../../../../../../shared/agent-launch/pelago-direct-host-support'
 import type { TuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent'
-import type { Worktree } from '../../../../../../shared/worktree/types'
 import type { AppState } from '@/store/types'
 import { loadDetectedAgentsForWorktree } from '@/lib/agent-session/launch/inventory/agent-detection-target-inventory'
 import {
@@ -19,10 +19,6 @@ import {
   type ProspectiveWorkspace,
   worktreeLaunchWorkspace
 } from '@/lib/agent-session/launch/routing/agent-launch-route-input'
-import { findFirstIndexedWorktree } from '@/lib/workspace/ownership/worktree-runtime-owner-index'
-import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
-import { LOCAL_EXECUTION_HOST_ID } from '../../../../../../shared/execution-host/execution-host'
-import { parseWslUncPath } from '../../../../../../shared/file-access/wsl-paths'
 import { agentChoiceMayOpenAsChat } from '@/lib/agent-session/launch/inventory/host-chat-program'
 import {
   ensureAgentLaunchPreferences,
@@ -56,29 +52,15 @@ export function listBoundAgentTabActions(
   return bound
 }
 
-function isLocalNativeWorkspaceForDirect(
+function isPelagoDirectSupportedForWorkspace(
   store: AgentLaunchRouteStore,
   workspace: ProspectiveWorkspace
 ): boolean {
   const route = buildAgentLaunchRouteInput(store, { agent: 'pelago-direct', workspace })
-  if (
-    route.executionHostId !== LOCAL_EXECUTION_HOST_ID ||
-    route.projectExecutionKind === 'ssh' ||
-    route.projectRuntime?.status === 'repair-required' ||
-    route.projectRuntime?.runtime.kind === 'wsl'
-  ) {
-    return false
-  }
-  const worktreePath = workspace.worktreeId
-    ? findFirstIndexedWorktree<Worktree>(selectWorktreesByRepo(store) ?? {}, workspace.worktreeId)
-        ?.path
-    : undefined
-  const repoPath =
-    !worktreePath && workspace.repoId
-      ? store.repos?.find((entry) => entry.id === workspace.repoId)?.path
-      : undefined
-  const candidatePath = worktreePath ?? repoPath
-  return !(candidatePath && parseWslUncPath(candidatePath))
+  return supportsPelagoDirectHost(route.executionHostId, {
+    projectExecutionKind: route.projectExecutionKind,
+    projectRuntime: route.projectRuntime
+  })
 }
 
 /** Use the enabled/detected or chat-capable default, then auto-pick; blank applies only to workspace creation, so explicit agent chords still launch. */
@@ -106,12 +88,14 @@ export function resolveDefaultAgentForWorkspace(args: {
   chatIn?: { store: AgentLaunchRouteStore; workspace: ProspectiveWorkspace }
 }): TuiAgent | null {
   const { chatIn } = args
-  const isLocalNative = chatIn ? isLocalNativeWorkspaceForDirect(chatIn.store, chatIn.workspace) : false
+  const directSupported = chatIn
+    ? isPelagoDirectSupportedForWorkspace(chatIn.store, chatIn.workspace)
+    : false
   const chosenUsable = (agent: TuiAgent): boolean => {
     if (!chatIn) {
       return false
     }
-    if (agent === 'pelago-direct' && !isLocalNative) {
+    if (agent === 'pelago-direct' && !directSupported) {
       return false
     }
     return agentChoiceMayOpenAsChat(

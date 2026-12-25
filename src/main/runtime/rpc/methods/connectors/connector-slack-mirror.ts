@@ -6,7 +6,7 @@ import {
   ConnectorSlackMirrorStatus
 } from '../../../../../shared/rpc-contract/connectors/connector-params'
 import { defineMethod } from '../../core'
-import { ownerOnly } from '../bots-caller-gates'
+import { assertBotManagementOwner } from '../bots-caller-gates'
 import type { OrcaRuntimeService } from '../../../orca-runtime'
 import type { SlackMirror } from '../../../../external-conversations/slack-mirror'
 
@@ -26,7 +26,7 @@ export const CONNECTOR_SLACK_MIRROR_METHODS = [
     permission: 'workspace',
     params: ConnectorSlackMirrorSet,
     handler: (params, context) => {
-      ownerOnly(context, REFUSAL)
+      assertBotManagementOwner(context, REFUSAL)
       return { ok: requireMirror(context.runtime).setMirror(params.sessionId, params.on) }
     }
   }),
@@ -35,7 +35,7 @@ export const CONNECTOR_SLACK_MIRROR_METHODS = [
     permission: 'workspace',
     params: ConnectorSlackMirrorPost,
     handler: async (params, context) => {
-      ownerOnly(context, REFUSAL)
+      assertBotManagementOwner(context, REFUSAL)
       const mirror = requireMirror(context.runtime)
       const { sessionId, itemId } = params
       const ok =
@@ -52,7 +52,7 @@ export const CONNECTOR_SLACK_MIRROR_METHODS = [
     permission: 'workspace',
     params: ConnectorSlackMirrorStatus,
     handler: async (params, context) => {
-      ownerOnly(context, REFUSAL)
+      assertBotManagementOwner(context, REFUSAL)
       return { status: await requireMirror(context.runtime).status(params.sessionId) }
     }
   })

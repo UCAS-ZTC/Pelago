@@ -157,7 +157,7 @@ export async function launchPelagoIdeAgentSession({
   const fileContext = trimmedContext
     ? `${trimmedContext}\n`
     : activeRelativePath
-      ? `[Active file: ${activeRelativePath}]\n`
+      ? `${translate('pelago.ide.context.activeFileLine', 'Current file: `{{path}}`', { path: activeRelativePath })}\n\n`
       : ''
   const fullText = `${modePrefix}${fileContext}${prompt}`
   const sessionId = createBrowserUuid()

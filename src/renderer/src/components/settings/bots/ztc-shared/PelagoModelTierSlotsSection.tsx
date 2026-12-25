@@ -3,6 +3,7 @@ import React, { useMemo, useState } from 'react'
 import { ChevronDown, ChevronRight, Download, RotateCcw, Sparkles, Upload } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import {
   PELAGO_MODEL_SPECIALTIES,
@@ -83,6 +84,26 @@ export function PelagoModelTierSlotsSection({
     frontier: 'bg-[var(--status-warning-text)]'
   }
 
+  const resetDisabledReason =
+    !busy && !hasOverrides
+      ? t(
+          'pelago.modelRegistry.resetAllDisabledTooltip',
+          'All model tiers are already using default routing policies.'
+        )
+      : undefined
+  const resetAllButton = (
+    <Button
+      type="button"
+      size="xs"
+      variant="ghost"
+      disabled={busy || !hasOverrides}
+      onClick={onRequestResetAll}
+    >
+      <RotateCcw className="size-3" aria-hidden="true" />
+      {t('ztc.modelRegistry.resetAll', 'Reset defaults')}
+    </Button>
+  )
+
   return (
     <section className="space-y-3 rounded-xl border border-border bg-card p-4 pelago-surface-card">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -116,16 +137,22 @@ export function PelagoModelTierSlotsSection({
             <Download className="size-3" aria-hidden="true" />
             {t('ztc.modelRegistry.export', 'Export')}
           </Button>
-          <Button
-            type="button"
-            size="xs"
-            variant="ghost"
-            disabled={busy || !hasOverrides}
-            onClick={onRequestResetAll}
-          >
-            <RotateCcw className="size-3" aria-hidden="true" />
-            {t('ztc.modelRegistry.resetAll', 'Reset defaults')}
-          </Button>
+          {resetDisabledReason ? (
+            <TooltipProvider delayDuration={150}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="inline-flex cursor-not-allowed" title={resetDisabledReason}>
+                    {resetAllButton}
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent side="top" sideOffset={4}>
+                  {resetDisabledReason}
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          ) : (
+            resetAllButton
+          )}
         </div>
       </div>
 

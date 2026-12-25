@@ -1,5 +1,7 @@
 import { isRemoteRuntimePtyId } from '../../../../shared/remote-runtime/remote-runtime-pty-id'
 import { getPtyIpc } from '../pty-host-bindings'
+import type { PtyRendererDelivery } from '../session'
+import { createTrustedPtyIpcRegistrar } from './trusted-pty-ipc'
 import { parseAppSshPtyId } from '../../../../shared/remote-runtime/ssh/ssh-pty-id'
 import {
   findPaneCodexOnSharedServer,
@@ -28,7 +30,10 @@ const CODEX_SHELL_FUNCTION_PROTOCOL_BY_SHELL: ReadonlyMap<string, number> = new 
   ['fish', CODEX_FISH_SHELL_FUNCTION_DAEMON_PROTOCOL_VERSION]
 ])
 
-type Deps = { getLocalPtyProviderStartupPromise: () => Promise<void> | undefined }
+type Deps = {
+  mainWindow?: PtyRendererDelivery
+  getLocalPtyProviderStartupPromise: () => Promise<void> | undefined
+}
 
 async function findLocalPaneRootPid(deps: Deps, id: unknown): Promise<number | null> {
   // WSL/SSH Codex state belongs to the execution host.
@@ -57,7 +62,10 @@ function handleLocalPane<T>(
   run: (id: string, rootPid: number) => Promise<T>,
   refused: T
 ): void {
-  getPtyIpc().handle(channel, async (_event, args: { id: string }): Promise<T> => {
+  createTrustedPtyIpcRegistrar(getPtyIpc(), deps.mainWindow).handle(
+    channel,
+    'main-only',
+    async (_event, args: { id: string }): Promise<T> => {
     try {
       const rootPid = await findLocalPaneRootPid(deps, args?.id)
       return rootPid === null ? refused : await run(args.id, rootPid)

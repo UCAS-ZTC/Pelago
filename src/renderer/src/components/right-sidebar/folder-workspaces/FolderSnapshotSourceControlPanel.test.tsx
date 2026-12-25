@@ -201,6 +201,15 @@ describe('FolderSnapshotSourceControlPanel (R4-1A)', () => {
       expect(screen.getByText('工作区与快照基线一致')).toBeTruthy()
     })
 
+    // [R2-33] Clean snapshot disables rollback with hover Tooltip explaining why.
+    const disabledRollbackBtn = screen.getByRole('button', {
+      name: /回滚到快照/
+    }) as HTMLButtonElement
+    expect(disabledRollbackBtn.disabled).toBe(true)
+    expect(disabledRollbackBtn.closest('span[title]')?.getAttribute('title')).toBe(
+      'Workspace matches the snapshot baseline; there are no changes to roll back.'
+    )
+
     // Restore pre-rollback backup
     fireEvent.click(screen.getByRole('button', { name: /恢复回滚前备份/ }))
     await vi.waitFor(() => {

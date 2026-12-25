@@ -1,4 +1,6 @@
 import { getPtyIpc } from '../pty-host-bindings'
+import type { PtyRendererDelivery } from '../session'
+import { createTrustedPtyIpcRegistrar } from './trusted-pty-ipc'
 import type { Store } from '../../../persistence/loading-store/store'
 import type { OrcaRuntimeService } from '../../../runtime/orca-runtime'
 import { rekeyMovedPaneOwners } from '../../../runtime/terminal/identity/moved-pane-owner-rekey'
@@ -28,15 +30,20 @@ export async function commitLeafMoveAndRekey(
 }
 
 export function installPtyLeafMoveIpcHandler(deps: {
+  mainWindow?: PtyRendererDelivery
   store?: Store
   runtime?: OrcaRuntimeService
 }): void {
-  getPtyIpc().handle('pty:moveLeafToNewTab', async (event, args: unknown) => {
-    if (!isTerminalLeafMoveRequest(args)) {
-      return { status: 'refused', reason: 'invalid_request' } satisfies TerminalLeafMoveResult
+  createTrustedPtyIpcRegistrar(getPtyIpc(), deps.mainWindow).handle(
+    'pty:moveLeafToNewTab',
+    'main-only',
+    async (event, args: unknown) => {
+      if (!isTerminalLeafMoveRequest(args)) {
+        return { status: 'refused', reason: 'invalid_request' } satisfies TerminalLeafMoveResult
+      }
+      return commitRelayedPaneMove(event.sender, args.targetTabId, () =>
+        commitLeafMoveAndRekey(deps, args)
+      )
     }
-    return commitRelayedPaneMove(event.sender, args.targetTabId, () =>
-      commitLeafMoveAndRekey(deps, args)
-    )
-  })
+  )
 }

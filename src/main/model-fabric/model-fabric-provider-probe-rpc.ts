@@ -45,15 +45,20 @@ export async function runOwnerProviderProbe(
     fail(norm.reason)
   }
   const authHeaderMode = params.authHeaderMode ?? saved?.authHeaderMode ?? defaults.authHeaderMode
-  // Never transmit saved encrypted vault keys to a modified URL, protocol, or auth mode.
+  // Never transmit saved encrypted vault keys to a modified URL, protocol, auth mode, or escalated private-network flag.
+  const effectiveAllowPrivateNetwork =
+    params.allowPrivateNetwork !== undefined
+      ? params.allowPrivateNetwork
+      : saved?.allowPrivateNetwork === true
   const matchesSavedTarget =
     saved !== null &&
     norm.normalized === saved.baseUrl &&
     protocol === saved.protocol &&
-    authHeaderMode === saved.authHeaderMode
+    authHeaderMode === saved.authHeaderMode &&
+    effectiveAllowPrivateNetwork === (saved.allowPrivateNetwork === true)
   if (saved && !params.apiKey && !matchesSavedTarget && authHeaderMode !== 'none') {
     fail(
-      'Provide an explicit API key or save the updated endpoint before probing a changed URL, protocol, or auth mode.'
+      'Provide an explicit API key or save the updated endpoint before probing a changed URL, protocol, auth mode, or private-network setting.'
     )
   }
   const target: ModelFabricProvider = saved

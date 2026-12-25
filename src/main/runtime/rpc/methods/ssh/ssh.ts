@@ -10,6 +10,7 @@ import {
 import { isManagedOrcadSshTarget } from '../../../../ssh/targets/ssh-target-runtime-ownership'
 import { browseSshDirectory } from '../../../../ssh/filesystem/ssh-remote-directory-browse'
 import { defineMethod } from '../../core'
+import { assertNonBrowserNonPluginNonBotCaller } from '../rpc-caller-identity-gates'
 import {
   getPublicSshError,
   getPublicSshState
@@ -91,6 +92,9 @@ function toSshEditableTarget(target: SshTargetRecord): SshEditableTarget {
   }
 }
 
+const SSH_TARGET_MUTATION_REFUSAL =
+  'Only the owner or local CLI can manage or browse SSH targets.'
+
 export const SSH_METHODS = [
   defineMethod({
     name: 'ssh.getState',
@@ -141,13 +145,17 @@ export const SSH_METHODS = [
     name: 'ssh.listEditableTargets',
     permission: 'workspace',
     params: null,
-    handler: () => ({ targets: listRegisteredSshTargets().map(toSshEditableTarget) })
+    handler: (_params, context) => {
+      assertNonBrowserNonPluginNonBotCaller(context, SSH_TARGET_MUTATION_REFUSAL)
+      return { targets: listRegisteredSshTargets().map(toSshEditableTarget) }
+    }
   }),
   defineMethod({
     name: 'ssh.addTarget',
     permission: 'workspace',
     params: SshTargetAdd,
-    handler: (params) => {
+    handler: (params, context) => {
+      assertNonBrowserNonPluginNonBotCaller(context, SSH_TARGET_MUTATION_REFUSAL)
       const result = getRegisteredSshTargetMutations().add({
         ...withExplicitRemoteCliControl(params.target),
         source: 'manual'
@@ -162,7 +170,8 @@ export const SSH_METHODS = [
     name: 'ssh.updateTarget',
     permission: 'workspace',
     params: SshTargetUpdate,
-    handler: (params) => {
+    handler: (params, context) => {
+      assertNonBrowserNonPluginNonBotCaller(context, SSH_TARGET_MUTATION_REFUSAL)
       // Replace semantics clear omitted optional fields, matching SSH settings.
       const updated = getRegisteredSshTargetMutations().update(params.targetId, {
         ...pickSshEditableFields(withExplicitRemoteCliControl(params.target)),
@@ -178,7 +187,8 @@ export const SSH_METHODS = [
     name: 'ssh.removeTarget',
     permission: 'workspace',
     params: SshTarget,
-    handler: async (params) => {
+    handler: async (params, context) => {
+      assertNonBrowserNonPluginNonBotCaller(context, SSH_TARGET_MUTATION_REFUSAL)
       await getRegisteredSshTargetMutations().remove(params.targetId)
       return { removed: true }
     }
@@ -187,7 +197,8 @@ export const SSH_METHODS = [
     name: 'ssh.browseDir',
     permission: 'workspace',
     params: SshBrowseDir,
-    handler: (params) => {
+    handler: (params, context) => {
+      assertNonBrowserNonPluginNonBotCaller(context, SSH_TARGET_MUTATION_REFUSAL)
       const manager = getSshConnectionManager()
       if (!manager) {
         throw new SshTargetManagementUnservedError()

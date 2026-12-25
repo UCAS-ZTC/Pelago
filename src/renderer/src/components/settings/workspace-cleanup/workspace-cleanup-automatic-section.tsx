@@ -5,6 +5,10 @@ import { formatUiRelativeTime } from '@/i18n/relative-time-format'
 import { cn } from '@/lib/class-names'
 import { formatBytes } from '../../../../../shared/text/format-bytes'
 import { joinSentences } from '../../../../../shared/text/sentence-joining'
+import {
+  getDefaultWorkspaceCleanupRules,
+  type WorkspaceCleanupRules
+} from '../../../../../shared/workspace-cleanup/workspace-cleanup-policy'
 import type { WorkspaceCleanupReport } from '../../../../../shared/workspace-cleanup/workspace-cleanup-run'
 import { useAppStateValue } from '@/store/retained-views/app-state-view'
 import { Button } from '../../ui/button'
@@ -86,6 +90,7 @@ function formatLastRun(
  */
 export function WorkspaceCleanupAutomaticSection({
   anyRuleOn,
+  rules: explicitRules,
   report,
   readAt,
   cleaningUp,
@@ -94,6 +99,7 @@ export function WorkspaceCleanupAutomaticSection({
   children
 }: {
   anyRuleOn: boolean
+  rules?: WorkspaceCleanupRules
   report: WorkspaceCleanupReport | null
   /** When `report` was read. */
   readAt: number
@@ -106,6 +112,25 @@ export function WorkspaceCleanupAutomaticSection({
 }): React.JSX.Element {
   const t = useTranslate()
   const query = useAppStateValue((state) => state.settingsSearchQuery)
+  const storeRules = useAppStateValue((state) => state.settings?.workspaceCleanupPolicy)
+  const rules = explicitRules ?? storeRules ?? getDefaultWorkspaceCleanupRules()
+  const primaryRulesOn = rules.merged.enabled || rules.unchanged.enabled || rules.inactive.enabled
+  const automationRulesOn = rules.automationRuns.enabled || rules.orchestrationWorkers.enabled
+  const botWorkspacesOn = rules.botWorkspaces.enabled
+  const badgeLabel = !anyRuleOn
+    ? t('components.settings.workspaceCleanup.automatic.off', 'Off')
+    : primaryRulesOn
+      ? t('components.settings.workspaceCleanup.automatic.on', 'On')
+      : automationRulesOn && botWorkspacesOn
+        ? t(
+            'pelago.workspaceCleanup.onWorkersAndBots',
+            'On (AI employees & automation workers only)'
+          )
+        : automationRulesOn
+          ? t('pelago.workspaceCleanup.onAutomationOnly', 'On (automation workers only)')
+          : botWorkspacesOn
+            ? t('pelago.workspaceCleanup.onBotsOnly', 'On (AI employee workspaces only)')
+            : t('pelago.workspaceCleanup.onProjectOnly', 'On (project rules only)')
   const search = getWorkspaceCleanupSettingsSearchParts()
   const lastRun = report?.runs[0]
   const running = cleaningUp || report?.running === true
@@ -185,9 +210,7 @@ export function WorkspaceCleanupAutomaticSection({
             anyRuleOn ? 'bg-status-success' : 'bg-muted-foreground/60'
           )}
         />
-        {anyRuleOn
-          ? t('components.settings.workspaceCleanup.automatic.on', 'On')
-          : t('components.settings.workspaceCleanup.automatic.off', 'Off')}
+        {badgeLabel}
       </span>
     </span>
   )

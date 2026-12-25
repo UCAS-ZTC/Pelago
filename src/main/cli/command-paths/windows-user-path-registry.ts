@@ -5,9 +5,21 @@ import {
   type WindowsNativeRegistryModule
 } from '../../windows/windows-native-registry'
 
+export type WindowsUserPathErrorCode =
+  | 'non_windows'
+  | 'registry_key_unreadable'
+  | 'registry_value_unsupported'
+  | 'registry_value_unreadable'
+
 export type WindowsUserPathReadResult =
   | { state: 'success'; value: string | null; expandable: boolean }
-  | { state: 'unknown'; detail: string }
+  | { state: 'unknown'; code?: WindowsUserPathErrorCode; detail: string }
+
+export function formatWindowsUserPathFailureDetail(
+  result: Extract<WindowsUserPathReadResult, { state: 'unknown' }>
+): string {
+  return result.code ? `[windows_path_${result.code}] ${result.detail}` : result.detail
+}
 
 type WindowsUserPathRegistryReaderOptions = {
   platform?: NodeJS.Platform
@@ -39,6 +51,7 @@ export class WindowsUserPathRegistryReader {
     if (this.platform !== 'win32') {
       return {
         state: 'unknown',
+        code: 'non_windows',
         detail: 'The Windows user PATH registry is only available on Windows.'
       }
     }
@@ -93,6 +106,7 @@ export class WindowsUserPathRegistryReader {
       if (!key || typeof key !== 'object') {
         return {
           state: 'unknown',
+          code: 'registry_key_unreadable',
           detail: 'Pelago could not read the Windows user PATH registry key.'
         }
       }
@@ -109,6 +123,7 @@ export class WindowsUserPathRegistryReader {
       ) {
         return {
           state: 'unknown',
+          code: 'registry_value_unsupported',
           detail: 'The Windows user PATH registry value has an unsupported format.'
         }
       }
@@ -120,6 +135,7 @@ export class WindowsUserPathRegistryReader {
     } catch {
       return {
         state: 'unknown',
+        code: 'registry_value_unreadable',
         detail: 'Pelago could not read the Windows user PATH registry value.'
       }
     }

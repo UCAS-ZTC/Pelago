@@ -15,7 +15,12 @@ import {
   resolveCallerBotFromRpc
 } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import { defineMethod, InvalidArgumentError } from '../core'
-import { localDesktopOwnerOnly } from './bots-caller-gates'
+import {
+  assertHostDesktopOwner,
+  assertNonBrowserNonPluginCaller,
+  isHostDesktopOwner,
+  isPairedBrowserCaller
+} from './bots-caller-gates'
 import { ZTC_EVENT_RULE_METHODS } from './ztc-events-rule-methods'
 
 const RESERVED_INTERNAL_EVENT_PREFIXES = [
@@ -35,22 +40,22 @@ export const ZTC_EVENTS_METHODS = [
     permission: 'workspace',
     params: ZtcEventEmitParams,
     handler: async (params, context) => {
-      if (!context.caller || context.plugin) {
+      if (!context.caller || context.plugin || isPairedBrowserCaller(context)) {
         throw new InvalidArgumentError('Unauthorized caller cannot emit events.')
       }
       const resolved = resolveCallerBotFromRpc(context, params)
       const isHumanCli = isLocalHumanCliCaller(context, params, resolved)
-      const isPairedOrRemote = Boolean(
-        context.pairedDeviceId ||
-        context.caller.kind === 'paired-device' ||
-        (context.callerScope && context.callerScope.kind !== 'owner')
-      )
-      const isLocalDesktopOwner =
-        context.caller.kind === 'desktop' && !isPairedOrRemote && !resolved.isAgent
-      const isLocalHumanOwner = isLocalDesktopOwner || (isHumanCli && !isPairedOrRemote)
+      const hostDesktopOwner = isHostDesktopOwner(context)
+      if (!resolved.isAgent && !hostDesktopOwner) {
+        assertHostDesktopOwner(
+          context,
+          'Emitting events requires desktop owner access or an authenticated bot/CLI caller.'
+        )
+      }
+      const isHostHumanOwner = hostDesktopOwner || (isHumanCli && context.pairedDeviceId === undefined)
       const lowerType = params.type.toLowerCase()
       if (
-        !isLocalHumanOwner &&
+        !isHostHumanOwner &&
         RESERVED_INTERNAL_EVENT_PREFIXES.some((prefix) => lowerType.startsWith(prefix))
       ) {
         throw new InvalidArgumentError(
@@ -58,13 +63,11 @@ export const ZTC_EVENTS_METHODS = [
         )
       }
       const callerBot = resolved.callerBot
-      const safeSource = isLocalHumanOwner
-        ? (params.source ?? (context.caller.kind === 'desktop' ? 'owner' : 'cli'))
-        : isPairedOrRemote
-          ? `paired:${context.pairedDeviceId ?? 'remote'}`
-          : callerBot
-            ? `bot:${callerBot.id}`
-            : 'agent'
+      const safeSource = isHostHumanOwner
+        ? (params.source ?? (hostDesktopOwner ? 'owner' : 'cli'))
+        : callerBot
+          ? `bot:${callerBot.id}`
+          : 'agent'
       return context.runtime.ztcEvents.engine.emit({
         type: params.type,
         source: safeSource,
@@ -98,6 +101,17 @@ export const ZTC_EVENTS_METHODS = [
       const enabledRoutes = (await context.runtime.ztcEvents.engine.listRules())
         .filter((rule) => rule.enabled)
         .flatMap((rule) => rule.routes)
+      const hasPrivilegedEnabledRoute = enabledRoutes.some(
+        (route) =>
+          route.action.kind === 'run_command' ||
+          (route.action.kind === 'run_pipeline' && route.action.allowTrustedTools === true)
+      )
+      if (hasPrivilegedEnabledRoute) {
+        assertHostDesktopOwner(
+          context,
+          'Replaying events when run_command or trusted-tool rules are active requires desktop owner access.'
+        )
+      }
       const gate = await authorizePelagoGovernance(context, params, {
         action: 'event_rule.toggle',
         eventRoutes: enabledRoutes,
@@ -116,6 +130,10 @@ export const ZTC_EVENTS_METHODS = [
     permission: 'workspace',
     params: ZtcBotReturnSetParams,
     handler: async (params, context) => {
+      assertNonBrowserNonPluginCaller(
+        context,
+        'Unauthorized caller cannot record explicit event returns.'
+      )
       const resolved = resolveCallerBotFromRpc(context, params)
       const key =
         params.callerSessionId?.trim() || params.runId?.trim() || resolved.verifiedSessionId
@@ -153,19 +171,22 @@ export const ZTC_EVENTS_METHODS = [
     params: ZtcEventWebhookStatusParams,
     handler: async (params, context) => {
       if (params.revealToken) {
-        localDesktopOwnerOnly(context, 'Only the local desktop owner can reveal the local webhook token.')
+        assertHostDesktopOwner(
+          context,
+          'Only the desktop owner can reveal the local webhook token.'
+        )
       }
       return { webhook: await context.runtime.ztcEvents.webhook.status(params.revealToken) }
     }
   }),
   defineMethod({
     name: 'events.webhook.set',
-    permission: 'workspace',
+    permission: 'host-admin',
     params: ZtcEventWebhookSetParams,
     handler: async (params, context) => {
-      localDesktopOwnerOnly(
+      assertHostDesktopOwner(
         context,
-        'Only the local desktop owner can configure the local webhook listener.'
+        'Only the desktop owner can configure the local webhook listener.'
       )
       return { webhook: await context.runtime.ztcEvents.webhook.configure(params) }
     }

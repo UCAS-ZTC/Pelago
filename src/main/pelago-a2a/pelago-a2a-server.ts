@@ -1,33 +1,22 @@
-// Pure node:http local A2A Server (default OFF): atomic port-swap lifecycle, LAN discovery, JSON-RPC & SSE.
+// Pure node:http local A2A Server (default OFF): atomic port-swap lifecycle, Host/Origin rebind guards, JSON-RPC & SSE.
 import type { IncomingMessage, Server, ServerResponse } from 'node:http'
 import type { PelagoA2aServerConfig, PelagoA2aTask } from '../../shared/pelago-a2a/pelago-a2a-contract'
-import type {
-  PelagoPipelineDefinition,
-  PelagoPipelineRun,
-  PelagoPipelineTrajectoryEvent
-} from '../../shared/ztc-bots/pelago-pipeline-contract'
+import type { PelagoPipelineDefinition, PelagoPipelineRun, PelagoPipelineTrajectoryEvent } from '../../shared/ztc-bots/pelago-pipeline-contract'
 import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { buildPelagoAgentCard, projectPipelineRunToA2aTask } from './pelago-a2a-card-projector'
+import {
+  assertValidA2aHostHeader,
+  isCrossSiteAgentCardRequest,
+  type ExtendedA2aServerConfig
+} from './pelago-a2a-host-guard'
 import {
   bindA2aHttpServer,
   closeA2aHttpServer,
   detectActiveLanIpv4,
-  parseSafeHttpHostHeader,
   writeA2aHttpError
 } from './pelago-a2a-network'
-import {
-  createPelagoA2aRateLimitPersistence,
-  type PelagoA2aRateLimitPersistence,
-  type PelagoA2aRateLimitStore
-} from './pelago-a2a-rate-limit-store'
-import {
-  PelagoA2aHttpError,
-  PelagoA2aIpRateLimiter,
-  PelagoA2aTokenDigestCache,
-  PelagoA2aTokenRateLimiter,
-  authenticateA2aBearerToken,
-  extractBearerToken
-} from './pelago-a2a-server-auth'
+import { createPelagoA2aRateLimitPersistence, type PelagoA2aRateLimitPersistence, type PelagoA2aRateLimitStore } from './pelago-a2a-rate-limit-store'
+import { PelagoA2aHttpError, PelagoA2aIpRateLimiter, PelagoA2aTokenDigestCache, PelagoA2aTokenRateLimiter, authenticateA2aBearerToken, extractBearerToken } from './pelago-a2a-server-auth'
 import type { ActiveA2aSseStream } from './pelago-a2a-server-handlers'
 import { createA2aStreamSlotReserver, dispatchA2aJsonRpc } from './pelago-a2a-server-rpc'
 import type { PelagoA2aSecretVault } from './pelago-a2a-vault'
@@ -35,19 +24,16 @@ import type { PelagoA2aSecretVault } from './pelago-a2a-vault'
 const JSON_HEADERS: Record<string, string> = {
   'Content-Type': 'application/json; charset=utf-8',
   'Cache-Control': 'no-store',
-  'X-Content-Type-Options': 'nosniff'
+  'X-Content-Type-Options': 'nosniff',
+  Vary: 'Origin'
 }
 
 export type PelagoA2aServerDeps = {
   getConfig: () => Promise<PelagoA2aServerConfig>
   listDefinitions: () => Promise<PelagoPipelineDefinition[]>
   startExternalPipelineRun: (input: {
-    pipelineId: string
-    input: Record<string, unknown>
-    callerTokenId: string
-    messageId?: string
-    maxCostUsd: number
-    correlationId?: string
+    pipelineId: string; input: Record<string, unknown>; callerTokenId: string
+    messageId?: string; maxCostUsd: number; correlationId?: string
   }) => Promise<PelagoPipelineRun>
   waitForRun: (runId: string) => Promise<PelagoPipelineRun | null>
   getRun: (runId: string) => Promise<PelagoPipelineRun | null>
@@ -79,43 +65,32 @@ export class PelagoA2aHttpServer {
 
   constructor(private readonly deps: PelagoA2aServerDeps) {
     this.rateLimitPersist = createPelagoA2aRateLimitPersistence(deps.rateLimitStore)
-    this.rateLimiter = new PelagoA2aTokenRateLimiter((snap) =>
-      this.rateLimitPersist.enqueueSave(snap)
-    )
+    this.rateLimiter = new PelagoA2aTokenRateLimiter((snap) => this.rateLimitPersist.enqueueSave(snap))
   }
 
   private advertisedHost(): string {
-    if (this.listeningHost === '0.0.0.0') {
-      return detectActiveLanIpv4() ?? '127.0.0.1'
-    }
-    return this.listeningHost ?? '127.0.0.1'
+    return this.listeningHost === '0.0.0.0' ? detectActiveLanIpv4() ?? '127.0.0.1' : this.listeningHost ?? '127.0.0.1'
   }
 
   getStatus() {
     const listening = this.server !== null && this.listeningPort !== null
     const base = listening ? `http://${this.advertisedHost()}:${this.listeningPort}` : null
     return {
-      listening,
-      listeningPort: this.listeningPort,
+      listening, listeningPort: this.listeningPort,
       cardUrl: base ? `${base}/.well-known/agent-card.json` : null,
       endpointUrl: base ? `${base}/a2a` : null,
-      activeStreams: this.activeStreams.size,
-      lastError: this.lastError
+      activeStreams: this.activeStreams.size, lastError: this.lastError
     }
   }
 
-  invalidateTokenCache(tokenId?: string): void {
-    this.digestCache.invalidate(tokenId)
-  }
+  invalidateTokenCache(tokenId?: string): void { this.digestCache.invalidate(tokenId) }
 
   revokeTokenStreams(tokenId: string): void {
     this.digestCache.invalidate(tokenId)
     this.rateLimiter.prune(tokenId)
     this.readRateLimiter.prune(tokenId)
     for (const entry of Array.from(this.activeStreams.values())) {
-      if (entry.tokenId === tokenId) {
-        entry.close()
-      }
+      if (entry.tokenId === tokenId) { entry.close() }
     }
   }
 
@@ -127,74 +102,39 @@ export class PelagoA2aHttpServer {
 
   private bindCandidate(bindHost: '127.0.0.1' | '0.0.0.0', port: number, myEpoch: number) {
     return bindA2aHttpServer({
-      bindHost,
-      port,
-      isStale: () => myEpoch !== this.lifecycleEpoch,
+      bindHost, port, isStale: () => myEpoch !== this.lifecycleEpoch,
       onRequest: (req, res) => this.handleHttp(req, res),
-      onRuntimeError: (msg) => {
-        this.lastError = msg
-      }
+      onRuntimeError: (msg) => { this.lastError = msg }
     })
   }
 
   applyConfig(config: PelagoA2aServerConfig): Promise<void> {
     const myEpoch = ++this.lifecycleEpoch
     return this.runLifecycle(async () => {
-      if (myEpoch !== this.lifecycleEpoch) {
-        return
-      }
-      if (!config.enabled) {
-        await this.stopInternal()
-        this.lastError = null
-        return
-      }
-      if (
-        this.server &&
-        this.listeningHost === config.bindHost &&
-        (config.port === 0 || this.listeningPort === config.port)
-      ) {
-        return
-      }
+      if (myEpoch !== this.lifecycleEpoch) { return }
+      if (!config.enabled) { await this.stopInternal(); this.lastError = null; return }
+      if (this.server && this.listeningHost === config.bindHost && (config.port === 0 || this.listeningPort === config.port)) { return }
       await this.rateLimitPersist.hydrate(this.rateLimiter)
-      if (myEpoch !== this.lifecycleEpoch) {
-        return
-      }
-      const prevServer = this.server
-      const prevHost = this.listeningHost
-      const prevPort = this.listeningPort
-      const samePortHostSwitch =
-        prevServer !== null &&
-        prevPort !== null &&
-        config.port !== 0 &&
-        prevPort === config.port &&
-        prevHost !== config.bindHost
-
+      if (myEpoch !== this.lifecycleEpoch) { return }
+      const { server: prevServer, listeningHost: prevHost, listeningPort: prevPort } = this
+      const samePortHostSwitch = prevServer !== null && prevPort !== null && config.port !== 0 && prevPort === config.port && prevHost !== config.bindHost
       if (samePortHostSwitch && prevHost) {
         await this.stopInternal()
         try {
           const next = await this.bindCandidate(config.bindHost, config.port, myEpoch)
-          if (next) {
-            this.activateBound(next.server, config.bindHost, next.port)
-          }
+          if (next) { this.activateBound(next.server, config.bindHost, next.port) }
         } catch (err) {
           const restored = await this.bindCandidate(prevHost, prevPort, myEpoch).catch(() => null)
-          if (restored) {
-            this.activateBound(restored.server, prevHost, restored.port)
-          }
+          if (restored) { this.activateBound(restored.server, prevHost, restored.port) }
           throw err
         }
         return
       }
-      // Bind new port FIRST so EADDRINUSE keeps the existing server live without interruption.
       const next = await this.bindCandidate(config.bindHost, config.port, myEpoch)
-      if (!next) {
-        return
-      }
+      if (!next) { return }
       this.activateBound(next.server, config.bindHost, next.port)
       if (prevServer) {
-        for (const entry of Array.from(this.activeStreams.values())) {
-          entry.close()
-        }
+        for (const entry of Array.from(this.activeStreams.values())) { entry.close() }
         this.activeStreams.clear()
         await closeA2aHttpServer(prevServer)
       }
@@ -202,10 +142,7 @@ export class PelagoA2aHttpServer {
   }
 
   private activateBound(server: Server, host: '127.0.0.1' | '0.0.0.0', port: number): void {
-    this.server = server
-    this.listeningHost = host
-    this.listeningPort = port
-    this.lastError = null
+    this.server = server; this.listeningHost = host; this.listeningPort = port; this.lastError = null
   }
 
   stop(): Promise<void> {
@@ -214,32 +151,22 @@ export class PelagoA2aHttpServer {
   }
 
   private async stopInternal(): Promise<void> {
-    for (const entry of Array.from(this.activeStreams.values())) {
-      entry.close()
-    }
+    for (const entry of Array.from(this.activeStreams.values())) { entry.close() }
     this.activeStreams.clear()
     await this.rateLimitPersist.flush()
     this.ipLimiter.clear()
     this.readRateLimiter.prune()
     this.digestCache.invalidate()
     const running = this.server
-    this.server = null
-    this.listeningPort = null
-    this.listeningHost = null
-    if (running) {
-      await closeA2aHttpServer(running)
-    }
+    this.server = null; this.listeningPort = null; this.listeningHost = null
+    if (running) { await closeA2aHttpServer(running) }
   }
 
-  private resolvePublicBase(config: PelagoA2aServerConfig, reqHostHeader?: string): string {
-    if (config.publicBaseUrl?.trim()) {
-      return config.publicBaseUrl.trim().replace(/\/+$/, '')
-    }
-    if (this.listeningHost === '0.0.0.0') {
-      const safeReqHost = parseSafeHttpHostHeader(reqHostHeader)
-      if (safeReqHost) {
-        return `http://${safeReqHost}`
-      }
+  private resolvePublicBase(config: ExtendedA2aServerConfig, validatedHost?: string): string {
+    if (config.publicBaseUrl?.trim()) { return config.publicBaseUrl.trim().replace(/\/+$/, '') }
+    if (config.publicOrigin?.trim()) { return config.publicOrigin.trim().replace(/\/+$/, '') }
+    if (this.listeningHost === '0.0.0.0' && validatedHost) {
+      return `http://${validatedHost}`
     }
     return `http://${this.advertisedHost()}:${this.listeningPort ?? config.port}`
   }
@@ -256,39 +183,34 @@ export class PelagoA2aHttpServer {
   private async handleHttp(req: IncomingMessage, res: ServerResponse): Promise<void> {
     try {
       let url: URL
-      try {
-        url = new URL(req.url ?? '/', 'http://127.0.0.1')
-      } catch {
-        throw new PelagoA2aHttpError(400, -32600, 'Malformed request URL.')
-      }
+      try { url = new URL(req.url ?? '/', 'http://127.0.0.1') } catch { throw new PelagoA2aHttpError(400, -32600, 'Malformed request URL.') }
       if (!this.ipLimiter.admit(req.socket?.remoteAddress ?? 'unknown')) {
         throw new PelagoA2aHttpError(429, -32029, 'Too many requests from this address.')
       }
-      const config = await this.deps.getConfig()
-      if (
-        req.method === 'GET' &&
-        (url.pathname === '/.well-known/agent-card.json' || url.pathname === '/.well-known/agent.json')
-      ) {
-        const hasAuthHeader =
-          typeof req.headers.authorization === 'string' && req.headers.authorization.trim().length > 0
-        const token = await authenticateA2aBearerToken(
-          extractBearerToken(req),
-          config.tokens,
-          this.deps.vault,
-          this.digestCache
-        )
+      const config = (await this.deps.getConfig()) as ExtendedA2aServerConfig
+      const validatedHost = assertValidA2aHostHeader(
+        req,
+        config,
+        this.listeningHost,
+        this.listeningPort
+      )
+      if (req.method === 'GET' && (url.pathname === '/.well-known/agent-card.json' || url.pathname === '/.well-known/agent.json')) {
+        const hasAuthHeader = typeof req.headers.authorization === 'string' && req.headers.authorization.trim().length > 0
+        const token = await authenticateA2aBearerToken(extractBearerToken(req), config.tokens, this.deps.vault, this.digestCache)
         if ((!config.publicCard && !token) || (hasAuthHeader && !token)) {
           res.writeHead(401, JSON_HEADERS)
           res.end(JSON.stringify({ error: 'Bearer authentication required for Agent Card.' }))
           return
         }
+        if (!token && isCrossSiteAgentCardRequest(req, config, this.listeningPort, this.advertisedHost(), validatedHost)) {
+          res.writeHead(403, JSON_HEADERS)
+          res.end(JSON.stringify({ error: 'Cross-site Agent Card access requires Bearer authentication.' }))
+          return
+        }
         const defs = await this.deps.listDefinitions()
         const card = buildPelagoAgentCard({
-          config,
-          allDefinitions: defs,
-          endpointUrl: `${this.resolvePublicBase(config, req.headers.host)}/a2a`,
-          appVersion: this.deps.appVersion,
-          allowedSkillIds: token ? token.allowedSkillIds : null
+          config, allDefinitions: defs, endpointUrl: `${this.resolvePublicBase(config, validatedHost)}/a2a`,
+          appVersion: this.deps.appVersion, allowedSkillIds: token ? token.allowedSkillIds : null
         })
         res.writeHead(200, JSON_HEADERS)
         res.end(JSON.stringify(card))
@@ -296,14 +218,9 @@ export class PelagoA2aHttpServer {
       }
       if (req.method === 'POST' && (url.pathname === '/a2a' || url.pathname === '/')) {
         await dispatchA2aJsonRpc(req, res, {
-          deps: this.deps,
-          config,
-          jsonHeaders: JSON_HEADERS,
-          rateLimiter: this.rateLimiter,
-          readRateLimiter: this.readRateLimiter,
-          digestCache: this.digestCache,
-          activeStreams: this.activeStreams,
-          reserveStreamSlot: this.reserveStreamSlot,
+          deps: this.deps, config, jsonHeaders: JSON_HEADERS, rateLimiter: this.rateLimiter,
+          readRateLimiter: this.readRateLimiter, digestCache: this.digestCache,
+          activeStreams: this.activeStreams, reserveStreamSlot: this.reserveStreamSlot,
           toTask: (r) => this.toTask(r)
         })
         return

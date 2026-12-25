@@ -9,26 +9,12 @@ import {
   previewPelagoAuditRollback,
   rollbackPelagoAuditRecordWithDetail
 } from '../../../bots/pelago-org/pelago-governance-rollback'
-import { isAgentRpcCaller } from '../callers/rpc-caller-identity'
-import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
-import { getContextBotCliAuth } from '../server/bot-cli-auth-tokens'
-import { localDesktopOwnerOnly, ownerOnly } from './bots-caller-gates'
-
-/** Pre-lookup owner authentication gate (blocks plugins, missing callers, bot CLI, and agent callers before DB lookup). */
-function assertIdentifiedHumanOwnerCaller(context: RpcContext, refusal: string): void {
-  ownerOnly(context, refusal)
-  const isHumanDesktopOrPaired =
-    !context.plugin &&
-    Boolean(context.caller) &&
-    !isAgentRpcCaller(context.caller) &&
-    getContextBotCliAuth(context) === null &&
-    (!context.callerScope || context.callerScope.kind === 'owner') &&
-    (context.caller?.kind === 'desktop' ||
-      (context.caller?.kind === 'paired-device' && context.caller.agent !== true))
-  if (!isHumanDesktopOrPaired) {
-    throw new InvalidArgumentError(refusal)
-  }
-}
+import { defineMethod, InvalidArgumentError } from '../core'
+import {
+  assertHostDesktopOwner,
+  assertHumanOwner,
+  isHostDesktopOwner
+} from './bots-caller-gates'
 
 function isDesktopOnlyAuditAction(action: PelagoGovernanceAuditRecord['action']): boolean {
   return (
@@ -48,10 +34,10 @@ export const PELAGO_ORG_AUDIT_METHODS = [
     permission: 'workspace',
     params: PelagoAuditRollbackPreviewParams,
     handler: async (params, context) => {
-      // File rollback conflict previews read workspace file diffs -> strictly local desktop owner only (prevents existence oracle too).
-      localDesktopOwnerOnly(
+      // File rollback conflict previews read workspace file diffs -> host desktop owner only (prevents existence oracle too).
+      assertHostDesktopOwner(
         context,
-        'Execution audit rollback previews must be performed directly by the human owner on the desktop host.'
+        'Execution audit rollback previews must be performed by the human desktop owner.'
       )
       const existing = await context.runtime.pelagoOrg.getAudit(params.auditId)
       if (!existing) {
@@ -67,13 +53,13 @@ export const PELAGO_ORG_AUDIT_METHODS = [
     permission: 'workspace',
     params: PelagoAuditRollbackParams,
     handler: async (params, context) => {
-      assertIdentifiedHumanOwnerCaller(
+      assertHumanOwner(
         context,
         'Only the human owner can roll back governance audit records.'
       )
       const existing = await context.runtime.pelagoOrg.getAudit(params.auditId)
       if (!existing) {
-        if (context.pairedDeviceId !== undefined) {
+        if (!isHostDesktopOwner(context)) {
           throw new InvalidArgumentError(
             'Audit rollback unavailable or requires direct desktop host access.'
           )
@@ -81,9 +67,9 @@ export const PELAGO_ORG_AUDIT_METHODS = [
         throw new InvalidArgumentError(`Audit entry not found: ${params.auditId}`)
       }
       if (isDesktopOnlyAuditAction(existing.action)) {
-        localDesktopOwnerOnly(
+        assertHostDesktopOwner(
           context,
-          'Execution, pipeline, and event-rule audit rollbacks must be performed directly on the desktop host.'
+          'Execution, pipeline, and event-rule audit rollbacks must be performed by the desktop owner.'
         )
       }
       const { audit: rolledBack, rollbackDetail } = await rollbackPelagoAuditRecordWithDetail(

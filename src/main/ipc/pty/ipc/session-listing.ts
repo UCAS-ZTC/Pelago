@@ -1,6 +1,8 @@
 import type { ResourceViewAdmission } from '../../../../shared/diagnostics/resource-view-admission'
 import { assertResourceViewVisible } from '../../../window/visibility/resource-view-admission'
 import { getPtyIpc } from '../pty-host-bindings'
+import type { PtyRendererDelivery } from '../session'
+import { createTrustedPtyIpcRegistrar } from './trusted-pty-ipc'
 import {
   PtyProcessListAdmission,
   visitPtyProcessListingsInBatches
@@ -18,13 +20,15 @@ import {
 } from '../../../../shared/execution-host/execution-host'
 
 export function installPtySessionListingIpcHandler(deps: {
+  mainWindow?: PtyRendererDelivery
   getLocalPtyProviderStartupPromise: (hostId?: ResolvedPtyHost) => Promise<void> | undefined
 }): void {
-  const ipcMain = getPtyIpc()
+  const trustedIpc = createTrustedPtyIpcRegistrar(getPtyIpc(), deps.mainWindow)
   const { getLocalPtyProviderStartupPromise } = deps
 
-  ipcMain.handle(
+  trustedIpc.handle(
     'pty:listSessions',
+    'main-only',
     async (
       event,
       scope?: PtySessionListScope,

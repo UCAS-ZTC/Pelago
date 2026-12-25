@@ -11,7 +11,9 @@ import type { BotGroupReplyIntent } from '../runtime/orchestration/db/bot-groups
 import { isHostShuttingDown } from '../startup/quit/host-shutdown-state'
 import { requireStructuredHost } from './bot-chat-session'
 import { runtimeBotGroups, type BotGroupRuntime } from './bot-group-runtime'
-import { reserveFanoutConvergenceAfterSettlement } from './bot-group-convergence'
+import { tryConvergeFanoutLocked } from './bot-group-convergence'
+import { reserveConvergenceAfterTurnFailureWith } from './bot-group-convergence-recovery'
+import { hasPendingMentionRelaysForTarget } from './bot-group-mention-relay-queue'
 import { deliverTurn } from './bot-group-delivery'
 import { handOffGroupMentions } from './bot-group-mention-handoffs'
 
@@ -134,11 +136,16 @@ async function settleReply(
   })
   if (!finished) {
     groups.changed(groupId)
-    if (message.fanoutParentOpId) {
-      const synthesis = await reserveFanoutConvergenceAfterSettlement(
+    const rootRequestId = message.rootRequestId ?? message.id
+    if (
+      message.fanoutParentOpId ||
+      hasPendingMentionRelaysForTarget(groups, groupId, message.threadId, rootRequestId, turn.botId)
+    ) {
+      const synthesis = await reserveConvergenceAfterTurnFailureWith(
         groups,
         message.id,
-        turn.operationId
+        turn.operationId,
+        tryConvergeFanoutLocked
       )
       if (synthesis) {
         for (const synthesisTurn of synthesis.turns) {

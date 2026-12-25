@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 import type { GitAbortOperationRequest } from '../../../../shared/git/status/git-status-types'
 import { getConnectionExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import {
@@ -16,9 +17,11 @@ export function registerFilesystemGitAbortHandlers(
   context: FilesystemHandlerContext,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
   const { store } = context
-  ipc.handle(
+  trustedIpc.handle(
     'git:abortMerge',
+    'main-only',
     async (
       _event,
       args: { worktreePath: string; connectionId?: string } & GitAbortOperationRequest
@@ -38,8 +41,9 @@ export function registerFilesystemGitAbortHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'git:abortRebase',
+    'main-only',
     async (
       _event,
       args: { worktreePath: string; connectionId?: string } & GitAbortOperationRequest

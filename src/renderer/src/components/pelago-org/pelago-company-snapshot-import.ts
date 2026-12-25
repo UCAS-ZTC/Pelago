@@ -24,15 +24,9 @@ import {
   importSnapshotTopicsAndBots,
   listLiveHostBotsForSnapshot
 } from './pelago-company-snapshot-bots-topics'
+import { summarizeLiveModelFabricProviders } from './pelago-company-snapshot-fabric-import'
 import { importSnapshotGroupMetaToHost } from './pelago-company-snapshot-group-meta'
-import { importSnapshotPipelinesToHost } from './pelago-company-snapshot-pipelines'
-import {
-  importRemappedSnapshotEventRules,
-  sortSnapshotPipelinesChildrenFirst,
-  type SnapshotIdRemapContext
-} from './pelago-company-snapshot-remap'
 import { fetchLiveSnapshotState } from './pelago-company-snapshot-live-state'
-import { importSnapshotSharedSkills } from './pelago-company-snapshot-skills'
 import {
   buildSnapshotGovernancePatch,
   detectAutonomousGovernanceEscalation,
@@ -48,6 +42,13 @@ import {
   pickDefaultsPatch,
   readDefinedDefaultKeys
 } from './pelago-company-snapshot-patch'
+import { importSnapshotPipelinesToHost } from './pelago-company-snapshot-pipelines'
+import {
+  importRemappedSnapshotEventRules,
+  sortSnapshotPipelinesChildrenFirst,
+  type SnapshotIdRemapContext
+} from './pelago-company-snapshot-remap'
+import { importSnapshotSharedSkills } from './pelago-company-snapshot-skills'
 import { savePelagoGovernanceSettings, type PelagoOrgRpcTarget } from './pelago-org-client'
 
 export { isLegacySnapshotRpcError } from './pelago-company-snapshot-patch'
@@ -61,21 +62,20 @@ export async function previewPelagoSnapshotImport(
   target: PelagoOrgRpcTarget,
   mode: PelagoSnapshotImportMode,
   includeShellRules: boolean,
-  options?: { includeAutonomousPolicy?: boolean }
+  options?: {
+    includeAutonomousPolicy?: boolean
+    includePrivateNetwork?: boolean
+    resetOriginBoundKeys?: boolean
+  }
 ): Promise<PelagoSnapshotPreviewSummary> {
   const {
-    orgState,
-    sharedHub,
-    modelCatalog,
-    rulesRes,
-    modelFabricRes,
-    pipelinesRes,
-    a2aRes,
-    liveBots,
-    liveSharedSkills
+    orgState, sharedHub, modelCatalog, rulesRes, modelFabricRes,
+    liveProviderSummaries, pipelinesRes, a2aRes, liveBots, liveSharedSkills
   } = await fetchLiveSnapshotState(target)
   const liveDepts = orgState.departments ?? []
   const liveProviders = modelFabricRes?.providers ?? []
+  const providerSummaries =
+    liveProviderSummaries ?? summarizeLiveModelFabricProviders(liveProviders)
   const livePipelines = pipelinesRes.pipelines
   const existingFacts = parseBotMemoryFacts(sharedHub.memory).map((f) => f.text.trim())
   const diff = computePelagoSnapshotDiff(
@@ -102,15 +102,20 @@ export async function previewPelagoSnapshotImport(
       liveProviderIdsWithKeys: new Set(
         liveProviders.filter((p) => p.keys.some((k) => k.enabled)).map((p) => p.id)
       ),
+      liveProviders: providerSummaries,
+      ...(options?.includePrivateNetwork !== undefined
+        ? { includePrivateNetwork: options.includePrivateNetwork }
+        : {}),
+      ...(options?.resetOriginBoundKeys !== undefined
+        ? { resetOriginBoundKeys: options.resetOriginBoundKeys }
+        : {}),
       liveRouteGroupIds: new Set((modelFabricRes?.routeGroups ?? []).map((g) => g.id)),
       liveA2aPeerIds: new Set((a2aRes?.peers ?? []).map((p) => p.peerId)),
       isRemoteHost: target.kind === 'environment',
-      liveSharedTopicNamesLower: new Set(
-        (sharedHub.topics ?? []).map((topic) => topic.trim().toLowerCase())
-      ),
+      liveSharedTopicNamesLower: new Set((sharedHub.topics ?? []).map((t) => t.trim().toLowerCase())),
       liveSharedSkillKeysLower: new Set(
         liveSharedSkills.map(
-          (item) => `${item.skillName.trim().toLowerCase()}/${item.relativePath.trim().toLowerCase()}`
+          (i) => `${i.skillName.trim().toLowerCase()}/${i.relativePath.trim().toLowerCase()}`
         )
       ),
       liveBotNamesLower: new Set(liveBots.map((bot) => bot.name.trim().toLowerCase()))
@@ -121,8 +126,7 @@ export async function previewPelagoSnapshotImport(
   const allowAutonomous = options?.includeAutonomousPolicy === true
   const autonomousPolicyEscalation = detectAutonomousGovernanceEscalation(incoming, orgState)
   const willUpdateGovernance =
-    Object.keys(buildSnapshotGovernancePatch(incoming, orgState, mode, { allowAutonomous }))
-      .length > 0
+    Object.keys(buildSnapshotGovernancePatch(incoming, orgState, mode, { allowAutonomous })).length > 0
   return { ...diff, willUpdateGovernance, autonomousPolicyEscalation }
 }
 
@@ -133,56 +137,39 @@ export async function applyPelagoSnapshotImport(params: {
   includeShellRules: boolean
   includePrivateNetwork?: boolean
   includeAutonomousPolicy?: boolean
-}): Promise<{
-  departmentsApplied: number
-  rulesApplied: number
-  pipelinesApplied: number
-  factsAdded: number
-  topicsApplied: number
-  skillsApplied: number
-  botsApplied: number
-  providersApplied: number
-  providersSkippedLegacy: number
-  routeGroupsApplied: number
-  routeGroupsSkippedLegacy: number
-  unresolvedRuleRefs: number
-  unresolvedPipelineRefs: number
-}> {
+  resetOriginBoundKeys?: boolean
+}) {
   const {
-    incoming,
-    target,
-    mode,
-    includeShellRules,
+    incoming, target, mode, includeShellRules,
     includePrivateNetwork = false,
-    includeAutonomousPolicy = false
+    includeAutonomousPolicy = false,
+    resetOriginBoundKeys = false
   } = params
-  const { orgState, sharedHub, modelCatalog, rulesRes, modelFabricRes, pipelinesRes, liveBots } =
-    await fetchLiveSnapshotState(target)
+  const {
+    orgState, sharedHub, modelCatalog, rulesRes, modelFabricRes,
+    liveProviderSummaries, pipelinesRes, liveBots
+  } = await fetchLiveSnapshotState(target)
   const preExistingBotIds = new Set(liveBots.map((bot) => bot.id))
 
   const liveProviderIds =
     modelFabricRes === null ? null : new Set(modelFabricRes.providers.map((p) => p.id))
+  const providerSummaries =
+    liveProviderSummaries ?? summarizeLiveModelFabricProviders(modelFabricRes?.providers)
   const providerImport = await importSnapshotModelFabricProviders(
     incoming.modelFabricProviders,
     liveProviderIds,
     mode,
     target,
-    includePrivateNetwork
+    includePrivateNetwork,
+    { liveProviders: providerSummaries, resetOriginBoundKeys }
   )
   const knownProviderIds = new Set([...(liveProviderIds ?? []), ...providerImport.appliedIds])
   const liveRouteGroupIds =
     modelFabricRes === null ? null : new Set((modelFabricRes.routeGroups ?? []).map((g) => g.id))
   const routeGroupImport = await importSnapshotModelFabricRouteGroups(
-    incoming.modelFabricRouteGroups,
-    liveRouteGroupIds,
-    knownProviderIds,
-    mode,
-    target
+    incoming.modelFabricRouteGroups, liveRouteGroupIds, knownProviderIds, mode, target
   )
-  const knownRouteGroupIds = new Set([
-    ...(liveRouteGroupIds ?? []),
-    ...routeGroupImport.appliedIds
-  ])
+  const knownRouteGroupIds = new Set([...(liveRouteGroupIds ?? []), ...routeGroupImport.appliedIds])
 
   const defaultsPatch = pickDefaultsPatch(incoming.sharedDefaults, sharedHub.defaults, mode)
   if (Object.keys(defaultsPatch).length > 0) {
@@ -210,33 +197,17 @@ export async function applyPelagoSnapshotImport(params: {
       : 0
 
   const { departmentsApplied, snapshotIdToLiveId } = await importSnapshotDepartments({
-    incoming,
-    existingDepartments: orgState.departments ?? [],
-    hasModelCatalog: modelCatalog !== null,
-    mode,
-    target
+    incoming, existingDepartments: orgState.departments ?? [],
+    hasModelCatalog: modelCatalog !== null, mode, target
   })
-
   const skillsApplied = await importSnapshotSharedSkills(incoming, mode, target)
-
   const { topicsApplied, botsApplied, botIdMap } = await importSnapshotTopicsAndBots({
-    incoming,
-    existingTopics: sharedHub.topics ?? [],
-    departmentIdMap: snapshotIdToLiveId,
-    knownProviderIds,
-    knownRouteGroupIds,
-    target,
-    mode
+    incoming, existingTopics: sharedHub.topics ?? [],
+    departmentIdMap: snapshotIdToLiveId, knownProviderIds, knownRouteGroupIds, target, mode
   })
-
   await restoreSnapshotDepartmentHeads({
-    incoming,
-    snapshotIdToLiveId,
-    mode,
-    target,
-    preExistingBotIds
+    incoming, snapshotIdToLiveId, mode, target, preExistingBotIds
   })
-
   await importSnapshotModelRegistry(incoming, modelCatalog, mode, target)
 
   const postImportBots =
@@ -312,6 +283,8 @@ export async function applyPelagoSnapshotImport(params: {
   return {
     departmentsApplied, rulesApplied, pipelinesApplied, factsAdded, topicsApplied, skillsApplied, botsApplied,
     providersApplied: providerImport.applied, providersSkippedLegacy: providerImport.skippedLegacy,
+    providersSkippedOriginProtected: providerImport.skippedOriginProtected ?? 0,
+    providersSkippedOriginProtectedIds: providerImport.skippedOriginProtectedIds ?? [],
     routeGroupsApplied: routeGroupImport.applied, routeGroupsSkippedLegacy: routeGroupImport.skippedLegacy,
     unresolvedRuleRefs, unresolvedPipelineRefs
   }

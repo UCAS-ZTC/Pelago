@@ -17,6 +17,10 @@ import { parseWorkspaceKey } from '../../../../../shared/workspace/identity/work
 import { folderSnapshotService } from '../../../../filesystem/folder-snapshot/folder-snapshot-service'
 import type { OrcaRuntimeService } from '../../../orca-runtime'
 import { defineMethod, InvalidArgumentError } from '../../core'
+import { assertHostDesktopOwner } from '../bots-caller-gates'
+
+const FOLDER_SNAPSHOT_OWNER_REFUSAL =
+  'Folder snapshot operations must be performed directly by the human owner on the desktop host.'
 
 type ResolvedSnapshotTarget = {
   workspaceId: string
@@ -100,9 +104,10 @@ export const FOLDER_SNAPSHOT_METHODS = [
     name: 'folderSnapshot.ensureBaseline',
     permission: 'workspace',
     params: FolderSnapshotEnsureBaselineParams,
-    handler: async (params, { runtime }) => {
+    handler: async (params, context) => {
+      assertHostDesktopOwner(context, FOLDER_SNAPSHOT_OWNER_REFUSAL)
       const target = await resolveFolderSnapshotTarget(
-        runtime,
+        context.runtime,
         params.workspaceId,
         params.executionHostId
       )
@@ -115,9 +120,10 @@ export const FOLDER_SNAPSHOT_METHODS = [
     name: 'folderSnapshot.statusDiff',
     permission: 'workspace',
     params: FolderSnapshotStatusDiffParams,
-    handler: async (params, { runtime }) => {
+    handler: async (params, context) => {
+      assertHostDesktopOwner(context, FOLDER_SNAPSHOT_OWNER_REFUSAL)
       const target = await resolveFolderSnapshotTarget(
-        runtime,
+        context.runtime,
         params.workspaceId,
         params.executionHostId
       )
@@ -131,9 +137,10 @@ export const FOLDER_SNAPSHOT_METHODS = [
     name: 'folderSnapshot.createCheckpoint',
     permission: 'workspace',
     params: FolderSnapshotCreateCheckpointParams,
-    handler: async (params, { runtime }) => {
+    handler: async (params, context) => {
+      assertHostDesktopOwner(context, FOLDER_SNAPSHOT_OWNER_REFUSAL)
       const target = await resolveFolderSnapshotTarget(
-        runtime,
+        context.runtime,
         params.workspaceId,
         params.executionHostId
       )
@@ -146,31 +153,38 @@ export const FOLDER_SNAPSHOT_METHODS = [
     name: 'folderSnapshot.rollback',
     permission: 'workspace',
     params: FolderSnapshotRollbackParams,
-    handler: async (params, { runtime }) => {
+    handler: async (params, context) => {
+      assertHostDesktopOwner(context, FOLDER_SNAPSHOT_OWNER_REFUSAL)
       const target = await resolveFolderSnapshotTarget(
-        runtime,
+        context.runtime,
         params.workspaceId,
         params.executionHostId
       )
-      if (params.restorePreRollbackBackup === true) {
-        return folderSnapshotService.restorePreRollbackBackup(
-          target.workspaceId,
-          target.sourceDir,
-          { executionHostId: target.executionHostId }
-        )
-      }
-      return folderSnapshotService.rollback(target.workspaceId, target.sourceDir, {
-        executionHostId: target.executionHostId
-      })
+      const result =
+        params.restorePreRollbackBackup === true
+          ? await folderSnapshotService.restorePreRollbackBackup(
+              target.workspaceId,
+              target.sourceDir,
+              { executionHostId: target.executionHostId }
+            )
+          : await folderSnapshotService.rollback(target.workspaceId, target.sourceDir, {
+              executionHostId: target.executionHostId,
+              ...(params.relativePaths !== undefined ? { relativePaths: params.relativePaths } : {})
+            })
+      console.info(
+        `[folder-snapshot-audit] rollback workspace=${target.workspaceId} scope=${params.relativePaths ? `files(${params.relativePaths.length})` : 'all'} restorePreRollbackBackup=${params.restorePreRollbackBackup === true} restored=${result.restoredCount} removed=${result.removedCount}`
+      )
+      return result
     }
   }),
   defineMethod({
     name: 'folderSnapshot.discard',
     permission: 'workspace',
     params: FolderSnapshotDiscardParams,
-    handler: async (params, { runtime }) => {
+    handler: async (params, context) => {
+      assertHostDesktopOwner(context, FOLDER_SNAPSHOT_OWNER_REFUSAL)
       const target = await resolveFolderSnapshotTarget(
-        runtime,
+        context.runtime,
         params.workspaceId,
         params.executionHostId
       ).catch(() => null)

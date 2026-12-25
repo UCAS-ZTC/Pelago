@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
 import type { Store } from '../../persistence/loading-store/store'
 import {
@@ -23,17 +24,21 @@ import {
 import { registerGitLabWorkItemHandlers } from './gitlab-work-item-handlers'
 
 export function registerGitLabHandlers(store: Store, ipc: IpcHandleRegistrar = ipcMain): void {
-  ipc.handle('gitlab:viewer', async () => {
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle('gitlab:viewer', 'main-only', async () => {
     return getAuthenticatedViewer()
   })
 
-  ipc.handle('gitlab:diagnoseAuth', async () => diagnoseAuth())
+  trustedIpc.handle('gitlab:diagnoseAuth', 'main-only', async () => diagnoseAuth())
 
-  ipc.handle('gitlab:rateLimit', async (_event, args?: { force?: boolean; host?: string | null }) =>
-    getRateLimit({ force: Boolean(args?.force), host: args?.host ?? null })
+  trustedIpc.handle(
+    'gitlab:rateLimit',
+    'main-only',
+    async (_event, args?: { force?: boolean; host?: string | null }) =>
+      getRateLimit({ force: Boolean(args?.force), host: args?.host ?? null })
   )
 
-  ipc.handle('gitlab:projectSlug', async (_event, args: GitLabRepoSelectorArgs) => {
+  trustedIpc.handle('gitlab:projectSlug', 'main-only', async (_event, args: GitLabRepoSelectorArgs) => {
     const repo = assertRegisteredRepo(args, store)
     return getProjectSlug(repo.path, repoConnectionId(repo), ...hostedReviewOptionArgs(store, repo))
   })
@@ -45,7 +50,7 @@ export function registerGitLabHandlers(store: Store, ipc: IpcHandleRegistrar = i
   registerGitLabCiJobHandlers(store, ipc)
 
   // Todos are user-scoped; repoPath is only the registration guard.
-  ipc.handle('gitlab:todos', async (_event, args: GitLabRepoSelectorArgs) => {
+  trustedIpc.handle('gitlab:todos', 'main-only', async (_event, args: GitLabRepoSelectorArgs) => {
     const repo = assertRegisteredRepo(args, store)
     return listTodos(repo.path, repoConnectionId(repo), ...localGitOptionArgs(store, repo))
   })

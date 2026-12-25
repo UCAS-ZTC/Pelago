@@ -209,17 +209,14 @@ export function AccountsPane({
     : null
   // An unusable ~/.codex leaves the mirror serving stale settings; surface why edits are ignored.
   const [codexConfigSync, setCodexConfigSync] = useState<CodexConfigSyncStatus | null>(null)
+  const shouldWatchCodexSync =
+    codexAllowed && !isRemoteAccountScope && accountRuntime.runtime === 'host'
   useEffect(() => {
-    // Sync status describes local host homes; skip polling when Codex is off or viewing WSL/remote scopes.
-    if (!codexAllowed || isRemoteAccountScope || accountRuntime.runtime !== 'host') {
-      setCodexConfigSync(null)
-      return
-    }
-    // Retry transient managed-home locks serially; lock release changes no effect dependency and overlapping polls could apply stale results.
+    if (!shouldWatchCodexSync) { return }
     return watchCodexConfigSyncStatus(setCodexConfigSync)
-    // Selection changes choose a different mirrored home; refetch rather than describe the previous account.
-  }, [codexAllowed, isRemoteAccountScope, accountRuntime.runtime, activeCodexAccountId, codexAccountsLoaded])
-  const codexConfigSyncWarning = getCodexConfigSyncWarning(codexConfigSync)
+  }, [shouldWatchCodexSync, activeCodexAccountId, codexAccountsLoaded])
+  const effectiveCodexConfigSync = shouldWatchCodexSync ? codexConfigSync : null
+  const codexConfigSyncWarning = getCodexConfigSyncWarning(effectiveCodexConfigSync)
   const systemCodexMissingSignIn = activeCodexAuthWarning === 'missing-sign-in'
   const systemCodexNeedsSignIn = activeCodexAccountId === null && Boolean(activeCodexAuthWarning)
   const accountRuntimeUnavailable =
@@ -244,82 +241,27 @@ export function AccountsPane({
   // One construction site: each runner reads the owner ref only when its action settles.
   const { runCodexAccountAction, runClaudeAccountAction, renameAccount } =
     createAccountsPaneRunners({
-      settings,
-      accountOwner,
-      hostLabel: accountRuntimeSentenceLabel,
-      isCurrentAccountOwner,
-      accountRuntime,
-      isRemoteAccountScope,
-      codexAccounts,
-      setCodexAccounts,
-      setCodexAccountsLoaded,
-      setCodexAction,
-      claudeAccounts,
-      setClaudeAccounts,
-      setClaudeAction,
-      setRenamingAccountKeys,
-      fetchSettings,
-      recordFeatureInteraction
+      settings, accountOwner, hostLabel: accountRuntimeSentenceLabel, isCurrentAccountOwner,
+      accountRuntime, isRemoteAccountScope, codexAccounts, setCodexAccounts, setCodexAccountsLoaded,
+      setCodexAction, claudeAccounts, setClaudeAccounts, setClaudeAction, setRenamingAccountKeys,
+      fetchSettings, recordFeatureInteraction
     })
   const model: AccountsPaneSectionModel = {
-    settings,
-    accountOrder,
-    accountOwner,
-    updateSettings,
-    updateSettingsOrThrow,
-    onAccountLocationChange,
-    searchQuery,
-    recordFeatureInteraction,
-    wslSupportedPlatform,
-    wslAvailable,
-    wslDistros,
-    wslCapabilitiesLoading,
-    localAccountRuntime,
-    localAccountRuntimeSentenceLabel,
-    isRemoteAccountScope,
-    remoteServerName,
-    remoteAccountScopeNotice,
-    accountRuntime,
-    accountRuntimeSentenceLabel,
-    accountRuntimeUnavailable,
-    accountVisibilityOptions,
-    claudeAccounts,
-    claudeAction,
+    settings, accountOrder, accountOwner, updateSettings, updateSettingsOrThrow,
+    onAccountLocationChange, searchQuery, recordFeatureInteraction, wslSupportedPlatform,
+    wslAvailable, wslDistros, wslCapabilitiesLoading, localAccountRuntime,
+    localAccountRuntimeSentenceLabel, isRemoteAccountScope, remoteServerName,
+    remoteAccountScopeNotice, accountRuntime, accountRuntimeSentenceLabel,
+    accountRuntimeUnavailable, accountVisibilityOptions, claudeAccounts, claudeAction,
     visibleClaudeAccounts,
-    systemClaudeActive: isSystemDefaultActive(
-      claudeAccounts,
-      visibleClaudeAccounts,
-      accountRuntime,
-      accountVisibilityOptions
-    ),
-    setRemoveClaudeTarget,
-    setRenameTarget,
-    renameAccount,
-    renamingAccountKeys,
-    runClaudeAccountAction,
-    codexAccounts,
-    codexAction,
-    visibleCodexAccounts,
-    systemCodexActive: isSystemDefaultActive(
-      codexAccounts,
-      visibleCodexAccounts,
-      accountRuntime,
-      accountVisibilityOptions
-    ),
-    systemCodexNeedsSignIn,
-    systemCodexMissingSignIn,
-    systemCodexIdentity,
-    activeCodexAuthWarning,
-    activeCodexAccountId,
-    codexConfigSync,
-    codexConfigSyncWarning,
-    codexRateLimits,
-    codexRateLimitTarget,
-    claudeAccountUsage,
-    codexAccountUsage,
-    setRemoveCodexTarget,
-    runCodexAccountAction,
-    recordOpenCodeSettingEdit
+    systemClaudeActive: isSystemDefaultActive(claudeAccounts, visibleClaudeAccounts, accountRuntime, accountVisibilityOptions),
+    setRemoveClaudeTarget, setRenameTarget, renameAccount, renamingAccountKeys,
+    runClaudeAccountAction, codexAccounts, codexAction, visibleCodexAccounts,
+    systemCodexActive: isSystemDefaultActive(codexAccounts, visibleCodexAccounts, accountRuntime, accountVisibilityOptions),
+    systemCodexNeedsSignIn, systemCodexMissingSignIn, systemCodexIdentity, activeCodexAuthWarning,
+    activeCodexAccountId, codexConfigSync: effectiveCodexConfigSync, codexConfigSyncWarning,
+    codexRateLimits, codexRateLimitTarget, claudeAccountUsage, codexAccountUsage,
+    setRemoveCodexTarget, runCodexAccountAction, recordOpenCodeSettingEdit
   }
   // A desktop reads Grok/Cursor/Copilot from its own files; the web client gets its server's meter.
   const readsOwnerLocalAccounts = !isRemoteAccountScope || isWebClientLocation()

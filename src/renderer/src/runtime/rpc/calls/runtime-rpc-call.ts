@@ -1,4 +1,6 @@
 import { waitForPromiseWithSignal } from '../../../../../shared/concurrency/abort-signal-reason'
+import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
+import { ORCHESTRATION_CONTRACT_VERSION } from '../../../../../shared/orchestration/orchestration-runtime-capabilities'
 import type {
   RuntimeRpcResponse,
   RuntimeRpcSuccess
@@ -32,6 +34,83 @@ type RuntimeRpcCallOptions = {
   /** A paired host keeps this orchestration write's receipt under this key, as local IPC does.
    *  Not with `signal`: an abortable call carries none. */
   orchestrationRequestId?: string
+}
+
+async function callLocalRuntimeRpc(
+  method: string,
+  params: unknown,
+  options: RuntimeRpcCallOptions
+): Promise<RuntimeRpcResponse<unknown>> {
+  const callId = createNonSecureContextUuid()
+  const timeoutMs =
+    typeof options.timeoutMs === 'number' && Number.isFinite(options.timeoutMs) && options.timeoutMs > 0
+      ? Math.floor(options.timeoutMs)
+      : undefined
+  const cancelInMain = (): void => {
+    window.api.runtime.cancelCall?.(callId)
+  }
+  const ipcPromise = window.api.runtime.call({
+    callId,
+    method,
+    params,
+    ...(timeoutMs !== undefined ? { timeoutMs } : {}),
+    ...(options.orchestrationRequestId
+      ? {
+          orchestration: {
+            contractVersion: ORCHESTRATION_CONTRACT_VERSION,
+            requestId: options.orchestrationRequestId
+          }
+        }
+      : {})
+  })
+  if (!options.signal && timeoutMs === undefined) {
+    return ipcPromise
+  }
+  return new Promise<RuntimeRpcResponse<unknown>>((resolve, reject) => {
+    let settled = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const cleanup = (): void => {
+      if (timer !== undefined) {
+        clearTimeout(timer)
+        timer = undefined
+      }
+      options.signal?.removeEventListener('abort', onAbort)
+    }
+    const finishResolve = (value: RuntimeRpcResponse<unknown>): void => {
+      if (settled) {
+        return
+      }
+      settled = true
+      cleanup()
+      resolve(value)
+    }
+    const finishReject = (error: unknown): void => {
+      if (settled) {
+        return
+      }
+      settled = true
+      cleanup()
+      reject(error)
+    }
+    const onAbort = (): void => {
+      cancelInMain()
+      finishReject(createRuntimeRpcAbortError())
+    }
+    if (options.signal) {
+      if (options.signal.aborted) {
+        onAbort()
+        return
+      }
+      options.signal.addEventListener('abort', onAbort, { once: true })
+    }
+    if (timeoutMs !== undefined) {
+      timer = setTimeout(() => {
+        cancelInMain()
+        finishReject(new Error(`Runtime RPC '${method}' timed out after ${timeoutMs}ms`))
+      }, timeoutMs)
+    }
+    ipcPromise.then(finishResolve, finishReject)
+  })
 }
 
 export async function callRuntimeRpc<TResult>(
@@ -89,7 +168,7 @@ export async function callRuntimeRpcResponse<TResult>(
   options.beforeSend?.()
   const response =
     target.kind === 'local'
-      ? await window.api.runtime.call({ method, params: nextParams })
+      ? await callLocalRuntimeRpc(method, nextParams, options)
       : await callRuntimeEnvironmentWithRevision({
           environmentId: target.environmentId,
           method,

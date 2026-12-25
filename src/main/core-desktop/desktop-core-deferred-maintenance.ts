@@ -4,6 +4,7 @@ import type { Store } from '../persistence/loading-store/store'
 import { isAgentStatusHooksEnabledForAgent } from '../../shared/agent-hook-listener/configuration/agent-status-hooks-setting'
 import { isExternalAgentVisibleInPelago } from '../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import { registerLazyIpcHandleGroup } from '../ipc/lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../ipc/renderer-requests/main-renderer-sender-trust'
 import type { WorkspaceCleanupRunner } from '../workspaces/cleanup/workspace-cleanup-runner'
 import { registerWorkspaceCleanupRunnerLoader } from '../workspaces/cleanup/workspace-cleanup-runner-registry'
 import { worktreeRemovalLifetime } from '../workspaces/removal/worktree-removal-lifetime'
@@ -43,13 +44,14 @@ export function registerDeferredDesktopCoreServices(
   // background `gh api` subprocesses or emit unhandled `star-nag:show` events, while keeping
   // preload IPC channels safely no-op.
   registerLazyIpcHandleGroup(STAR_NAG_IPC_CHANNELS, async (ipc) => {
+    const trustedIpc = createTrustedIpcRegistrar(ipc)
     for (const channel of STAR_NAG_IPC_CHANNELS) {
       if (channel === 'star-nag:starOrca') {
-        ipc.handle(channel, () => false)
+        trustedIpc.handle(channel, 'main-only', () => false)
       } else if (channel === 'star-nag:agentValueMoment') {
-        ipc.handle(channel, () => ({ status: 'skipped' as const }))
+        trustedIpc.handle(channel, 'main-only', () => ({ status: 'skipped' as const }))
       } else {
-        ipc.handle(channel, () => undefined)
+        trustedIpc.handle(channel, 'main-only', () => undefined)
       }
     }
   })

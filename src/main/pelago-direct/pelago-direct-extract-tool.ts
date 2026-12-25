@@ -166,14 +166,14 @@ export async function execDirectExtractGrounded(
         })
       ).catch(async (err) => {
         if (!ctx.readonlyAllowedDirs?.length && !ctx.readonlyAllowedFiles?.length) { throw err }
-        const allowed = await resolveSandboxedReadPath(ctx.launchDirectory, rawFilePath, { readonlyAllowedDirs: ctx.readonlyAllowedDirs, readonlyAllowedFiles: ctx.readonlyAllowedFiles })
+        const allowed = await resolveSandboxedReadPath(ctx.launchDirectory, rawFilePath, { readonlyAllowedDirs: ctx.readonlyAllowedDirs, readonlyAllowedFiles: ctx.readonlyAllowedFiles, actsForOwner: ctx.actsForOwner })
         return { doc: await readGroundedDocumentFile(allowed.targetPath, allowed.displayPath, PELAGO_ARTIFACT_MAX_SOURCE_BYTES, undefined, parseOpts), displayPath: allowed.displayPath, targetPath: allowed.targetPath }
       })
       parsedDoc = remoteRes.doc
       resolvedDisplayPath = remoteRes.displayPath
       resolvedTargetPath = 'targetPath' in remoteRes ? remoteRes.targetPath : remoteRes.displayPath
     } else {
-      const resolved = await resolveSandboxedReadPath(ctx.launchDirectory, rawFilePath, { readonlyAllowedDirs: ctx.readonlyAllowedDirs, readonlyAllowedFiles: ctx.readonlyAllowedFiles, writableAllowedDirs: ctx.writableAllowedDirs })
+      const resolved = await resolveSandboxedReadPath(ctx.launchDirectory, rawFilePath, { readonlyAllowedDirs: ctx.readonlyAllowedDirs, readonlyAllowedFiles: ctx.readonlyAllowedFiles, writableAllowedDirs: ctx.writableAllowedDirs, actsForOwner: ctx.actsForOwner })
       parsedDoc = await readGroundedDocumentFile(resolved.targetPath, resolved.displayPath, PELAGO_ARTIFACT_MAX_SOURCE_BYTES, undefined, parseOpts)
       resolvedDisplayPath = resolved.displayPath
       resolvedTargetPath = resolved.targetPath
@@ -304,6 +304,7 @@ export async function execDirectExtractGrounded(
       truncated: docTruncated,
       truncationWarning: docTruncationWarning
     }),
-    isError: false
+    isError: false,
+    untrustedSourceLabel: `Extracted document content (${sourceLabel})`
   }
 }

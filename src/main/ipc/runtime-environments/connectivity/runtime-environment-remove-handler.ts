@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 import {
   removeEnvironment,
   resolveEnvironment
@@ -34,8 +35,10 @@ export function registerRuntimeEnvironmentRemoveHandler({
   getUserDataPath,
   invalidateTransport
 }: ConnectivityHandlerOptions): void {
-  ipcMain.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipcMain)
+  trustedIpc.handle(
     'runtimeEnvironments:remove',
+    'main-only',
     async (
       _event,
       args: { selector: string }

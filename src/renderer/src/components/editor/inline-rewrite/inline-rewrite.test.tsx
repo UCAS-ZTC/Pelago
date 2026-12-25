@@ -11,6 +11,8 @@ import {
   shiftHunksForExternalChanges
 } from './inline-rewrite-diff'
 import { InlineRewriteHost } from './InlineRewriteHost'
+import { MonacoInlineDiffReviewOverlay } from './MonacoInlineDiffReviewOverlay'
+import { setupContextualCopy } from '../contextual-copy/setup-contextual-copy'
 
 const rpcMocks = vi.hoisted(() => ({
   callRuntimeRpc: vi.fn().mockResolvedValue({ ok: true }),
@@ -506,5 +508,272 @@ describe('Monaco Inline AI Rewrite', () => {
     expect(mixedEditor.getLines()).toEqual(['new1', 'keep', 'new2'])
     mixedEditor.trigger('keyboard', 'undo', null)
     expect(mixedEditor.getLines()).toEqual(['old1', 'keep', 'old2'])
+  })
+
+  it('uses non-overlapping ABOVE preference (never EXACT) for multi-line short-first-line hunks and notifies onActiveChange during rewrite (R1-49)', async () => {
+    let streamHandlers: { onEvent: (e: unknown) => void; onError: (e: unknown) => void; onClose: () => void } | null = null
+    rpcMocks.subscribeRuntimeRpc.mockImplementation(async (_target, method, _params, handlers) => {
+      if (method === 'pelago.ide.inlineRewrite') {
+        streamHandlers = handlers
+      }
+      return { unsubscribe: vi.fn() }
+    })
+
+    const onActiveChange = vi.fn()
+    const docEditor = createFakeMonacoHarness(['export function add(a: number, b: number) {', '  return a + b', '}'])
+    docEditor.setSelection({ startLineNumber: 1, startColumn: 1, endLineNumber: 1, endColumn: 44, isEmpty: () => false })
+    render(
+      <InlineRewriteHost
+        editor={docEditor as never}
+        filePath="/repo/math.ts"
+        language="typescript"
+        enabled
+        onActiveChange={onActiveChange}
+      />
+    )
+    expect(onActiveChange).toHaveBeenLastCalledWith(false)
+
+    const action = docEditor.getActions().find((a) => a.id === 'pelago.inlineRewrite')!
+    act(() => { action.run() })
+    expect(onActiveChange).toHaveBeenLastCalledWith(true)
+
+    const textarea = await screen.findByLabelText('AI 行内改写指令')
+    fireEvent.change(textarea, { target: { value: 'Add JSDoc' } })
+    fireEvent.keyDown(textarea, { key: 'Enter', shiftKey: false })
+    await waitFor(() => expect(streamHandlers).not.toBeNull())
+
+    act(() => {
+      streamHandlers!.onEvent({
+        type: 'done',
+        text: '/**\n * Adds two numbers.\n */\nexport function add(a: number, b: number) {'
+      })
+    })
+    await waitFor(() => expect(screen.getByRole('button', { name: '全部采纳' })).toBeTruthy())
+    expect(onActiveChange).toHaveBeenLastCalledWith(true)
+
+    const widget = docEditor.getWidgets().get('pelago.inlineRewrite.hunk.hunk-0')!
+    const pos = widget.getPosition() as { position: { lineNumber: number; column: number }; preference: number[] }
+    // Must prefer ABOVE (1), never EXACT (0) which overflows onto the next line of code.
+    expect(pos.preference[0]).toBe(1)
+    expect(pos.preference).not.toContain(0)
+    // Pure insertion at line 1 adds 1-line top spacer ViewZone so ABOVE widget has headroom.
+    expect(docEditor.getZones().size).toBe(1)
+    // Bar height capped <= lineHeight - 2 (18px for default 20px line height).
+    expect(Number.parseInt(widget.getDomNode().style.height, 10)).toBeLessThanOrEqual(18)
+
+    fireEvent.click(screen.getByRole('button', { name: '全部采纳' }))
+    await waitFor(() => expect(onActiveChange).toHaveBeenLastCalledWith(false))
+  })
+
+  it('hides contextual-copy popup with display:none !important and active-state suppression during inline rewrite (R2-28)', async () => {
+    // 1) CSS !important rule overrides inline style="display: block" on contextual-copy hint node.
+    const hostRoot = document.createElement('div')
+    hostRoot.setAttribute('data-monaco-editor-root', '')
+    hostRoot.setAttribute('data-inline-rewrite-active', 'true')
+    const styleEl = document.createElement('style')
+    styleEl.textContent =
+      '[data-inline-rewrite-active="true"] [widgetid^="orca.copy-context-hint."] { display: none !important; }'
+    const hintNode = document.createElement('div')
+    hintNode.setAttribute('widgetid', 'orca.copy-context-hint.app.ts')
+    hintNode.setAttribute('style', 'display: block')
+    hostRoot.append(styleEl, hintNode)
+    document.body.append(hostRoot)
+    expect(getComputedStyle(hintNode).display).toBe('none')
+
+    // 2) setupContextualCopy suppresses copyHintNode inline display when data-inline-rewrite-active flips to "true".
+    const wrapper = document.createElement('div')
+    wrapper.setAttribute('data-monaco-editor-root', '')
+    const editorDom = document.createElement('div')
+    wrapper.append(editorDom)
+    document.body.append(wrapper)
+
+    const selectionListeners = new Set<(e: { source: string }) => void>()
+    let copyWidget: { getDomNode: () => HTMLElement; getPosition: () => unknown } | null = null
+    const selection = {
+      startLineNumber: 1,
+      startColumn: 1,
+      endLineNumber: 2,
+      endColumn: 10,
+      isEmpty: () => false,
+      getStartPosition: () => ({ lineNumber: 1, column: 1 }),
+      getEndPosition: () => ({ lineNumber: 2, column: 10 })
+    }
+    const fakeCopyEditor = {
+      getContainerDomNode: () => editorDom,
+      getModel: () => ({
+        isDisposed: () => false,
+        getLineCount: () => 2,
+        getLineMaxColumn: () => 20,
+        getValueInRange: () => 'const x = 1',
+        getValueLengthInRange: () => 11,
+        getEOL: () => '\n'
+      }),
+      getSelection: () => selection,
+      getSelections: () => [selection],
+      getScrolledVisiblePosition: () => ({ top: 40, left: 10, height: 20 }),
+      getLayoutInfo: () => ({ height: 400 }),
+      hasTextFocus: () => true,
+      addContentWidget: (w: { getDomNode: () => HTMLElement; getPosition: () => unknown }) => {
+        copyWidget = w
+        editorDom.append(w.getDomNode())
+      },
+      layoutContentWidget: vi.fn(),
+      removeContentWidget: vi.fn(),
+      onDidChangeCursorSelection: (cb: (e: { source: string }) => void) => {
+        selectionListeners.add(cb)
+        return { dispose: () => selectionListeners.delete(cb) }
+      },
+      onDidScrollChange: () => ({ dispose: () => undefined }),
+      onDidFocusEditorText: () => ({ dispose: () => undefined }),
+      onDidBlurEditorText: () => ({ dispose: () => undefined }),
+      onDidLayoutChange: () => ({ dispose: () => undefined }),
+      onDidChangeModel: () => ({ dispose: () => undefined }),
+      onDidChangeModelContent: () => ({ dispose: () => undefined }),
+      onDidChangeConfiguration: () => ({ dispose: () => undefined }),
+      onDidContentSizeChange: () => ({ dispose: () => undefined }),
+      onDidChangeHiddenAreas: () => ({ dispose: () => undefined }),
+      onDidChangeModelDecorations: () => ({ dispose: () => undefined }),
+      onDidChangeViewZones: () => ({ dispose: () => undefined }),
+      onDidDispose: () => ({ dispose: () => undefined })
+    }
+
+    setupContextualCopy({
+      editorInstance: fakeCopyEditor as never,
+      filePath: '/repo/app.ts',
+      setCopyToast: vi.fn(),
+      propsRef: { current: { relativePath: 'app.ts', language: 'typescript' } },
+      copyToastTimeoutRef: { current: null }
+    })
+
+    // Before inline rewrite: hint is visible.
+    for (const listener of selectionListeners) {
+      listener({ source: 'mouse' })
+    }
+    expect(copyWidget!.getDomNode().style.display).toBe('block')
+
+    // Activate inline rewrite -> MutationObserver immediately hides hint and clears position.
+    wrapper.setAttribute('data-inline-rewrite-active', 'true')
+    await waitFor(() => expect(copyWidget!.getDomNode().style.display).toBe('none'))
+    expect(copyWidget!.getPosition()).toBeNull()
+
+    // Even if selection fires again while active, hint stays hidden!
+    for (const listener of selectionListeners) {
+      listener({ source: 'mouse' })
+    }
+    expect(copyWidget!.getDomNode().style.display).toBe('none')
+  })
+
+  it('guards MonacoInlineDiffReviewOverlay against 0-line, disposed, and shrunk models without throwing Illegal value for lineNumber (R2-29)', () => {
+    const strictShrunkModel = {
+      isDisposed: () => false,
+      getLineCount: () => 2,
+      getLineMaxColumn: (ln: number) => {
+        if (ln < 1 || ln > 2) {
+          throw new Error('Illegal value for lineNumber')
+        }
+        return 8
+      }
+    }
+    const zeroLineModel = {
+      isDisposed: () => false,
+      getLineCount: () => 0,
+      getLineMaxColumn: () => {
+        throw new Error('Illegal value for lineNumber')
+      }
+    }
+    const disposedModel = {
+      isDisposed: () => true,
+      getLineCount: () => 10,
+      getLineMaxColumn: () => {
+        throw new Error('Model is disposed')
+      }
+    }
+
+    let currentModel: unknown = zeroLineModel
+    const addedWidgets: { getPosition: () => unknown }[] = []
+    const mockEditor = {
+      getModel: () => currentModel,
+      createDecorationsCollection: vi.fn(() => ({ clear: vi.fn() })),
+      getOption: () => 20,
+      getLayoutInfo: () => ({ contentLeft: 40, contentWidth: 600, height: 300 }),
+      changeViewZones: (cb: (acc: { addZone: () => string; removeZone: () => void }) => void) =>
+        cb({ addZone: () => 'z1', removeZone: vi.fn() }),
+      addContentWidget: (w: { getPosition: () => unknown }) => {
+        addedWidgets.push(w)
+      },
+      removeContentWidget: vi.fn()
+    }
+
+    const outOfBoundsHunks = [
+      {
+        id: 'hunk-oob',
+        index: 0,
+        originalLines: ['old line'],
+        newLines: ['new line 1', 'new line 2'],
+        afterLineNumber: 50,
+        newStartLine: 51,
+        newEndLine: 55,
+        status: 'pending' as const
+      }
+    ]
+
+    // 0-line model -> short-circuits safely, 0 throws.
+    const { rerender, unmount } = render(
+      <MonacoInlineDiffReviewOverlay
+        editor={mockEditor as never}
+        hunks={outOfBoundsHunks}
+        activeHunkIndex={0}
+        streaming={false}
+        onAcceptHunk={vi.fn()}
+        onRejectHunk={vi.fn()}
+        onAcceptAll={vi.fn()}
+        onRejectAll={vi.fn()}
+        onNavigateHunk={vi.fn()}
+      />
+    )
+    expect(mockEditor.createDecorationsCollection).not.toHaveBeenCalled()
+
+    // Disposed model -> short-circuits safely, 0 throws.
+    currentModel = disposedModel
+    rerender(
+      <MonacoInlineDiffReviewOverlay
+        editor={mockEditor as never}
+        hunks={outOfBoundsHunks}
+        activeHunkIndex={0}
+        streaming={false}
+        onAcceptHunk={vi.fn()}
+        onRejectHunk={vi.fn()}
+        onAcceptAll={vi.fn()}
+        onRejectAll={vi.fn()}
+        onNavigateHunk={vi.fn()}
+      />
+    )
+    expect(mockEditor.createDecorationsCollection).not.toHaveBeenCalled()
+
+    // Shrunk 2-line model with hunks pointing to lines 51..55 -> clamps cleanly to [1, 2], 0 throws.
+    currentModel = strictShrunkModel
+    rerender(
+      <MonacoInlineDiffReviewOverlay
+        editor={mockEditor as never}
+        hunks={[...outOfBoundsHunks]}
+        activeHunkIndex={0}
+        streaming={false}
+        onAcceptHunk={vi.fn()}
+        onRejectHunk={vi.fn()}
+        onAcceptAll={vi.fn()}
+        onRejectAll={vi.fn()}
+        onNavigateHunk={vi.fn()}
+      />
+    )
+    expect(mockEditor.createDecorationsCollection).toHaveBeenCalledTimes(1)
+    expect(addedWidgets).toHaveLength(1)
+    expect(addedWidgets[0]!.getPosition()).toMatchObject({
+      position: { lineNumber: 2 }
+    })
+
+    // Model shrinks to 0 lines before cleanup -> live widget getPosition returns null instead of throwing.
+    currentModel = zeroLineModel
+    expect(addedWidgets[0]!.getPosition()).toBeNull()
+    expect(() => unmount()).not.toThrow()
   })
 })

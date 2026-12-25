@@ -25,6 +25,11 @@ import {
   singleProtocolOrNull,
   type ResolvedGrantPlan
 } from './model-fabric-gateway-target-resolution'
+import {
+  isHtmlContentType,
+  looksLikeHtmlDocument,
+  UPSTREAM_HTML_RESPONSE_MESSAGE
+} from './model-fabric-inprocess-body'
 import { isJsonRecord, type ModelFabricIrUsage } from './model-fabric-ir-types'
 import {
   createGatewayUsageFinisher,
@@ -207,6 +212,13 @@ export async function proxyAuthenticatedGatewayRequest(params: {
     if (!buf) {
       return
     }
+    if (
+      route.kind === 'infer' &&
+      (isHtmlContentType(contentType) || looksLikeHtmlDocument(buf.toString('utf8', 0, 512)))
+    ) {
+      sendGatewayJsonError(res, 502, UPSTREAM_HTML_RESPONSE_MESSAGE, errStyle)
+      return
+    }
     const headers: Record<string, string> = {}
     copySafeUpstreamHeaders(upRes, headers)
     let usage: ModelFabricIrUsage | null = null
@@ -253,6 +265,13 @@ export async function proxyAuthenticatedGatewayRequest(params: {
 
   const rawJsonBuf = await readSafeBuf()
   if (!rawJsonBuf) {
+    return
+  }
+  if (
+    route.kind === 'infer' &&
+    (isHtmlContentType(contentType) || looksLikeHtmlDocument(rawJsonBuf.toString('utf8', 0, 512)))
+  ) {
+    sendGatewayJsonError(res, 502, UPSTREAM_HTML_RESPONSE_MESSAGE, errStyle)
     return
   }
   let upJson: unknown

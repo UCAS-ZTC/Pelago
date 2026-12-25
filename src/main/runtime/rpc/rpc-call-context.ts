@@ -28,6 +28,6 @@ export function rpcCallContext(
 export function guardedRpcCallContext(...args: Parameters<typeof rpcCallContext>): RpcContext {
   const context = rpcCallContext(...args)
   const [runtime, request, , , , params] = args
-  assertLookAroundMayCall(runtime, request, context.pairedDeviceId, params)
+  assertLookAroundMayCall(runtime, request, context.pairedDeviceId, params, context)
   return context
 }

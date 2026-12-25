@@ -1,5 +1,5 @@
 // Pelago domain page router serving Home (Ask Chief + Needs-You Inbox + Live Cards), Team (Org/Shared/Playbooks), and Hub Events.
-import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
@@ -9,24 +9,20 @@ import {
 } from '@/pelago-shell/pelago-topbar-context'
 import { useAppStore } from '@/store/index'
 import { writePersistedZtcDashboardNavState } from '@/store/slices/ui/ui-slice-task-actions'
-import { PelagoDepartmentMemoriesHubSection } from '../pelago-org/PelagoDepartmentMemoriesHubSection'
-import { PelagoOrgPanel } from '../pelago-org/PelagoOrgPanel'
-import { PelagoPipelinesPanel } from '../pelago-pipelines/PelagoPipelinesPanel'
 import { usePelagoPipelinesData } from '../pelago-pipelines/use-pelago-pipelines-data'
-import { PelagoTeamOrgDrawerTrigger } from '../pelago-org/PelagoTeamOrgDrawerTrigger'
-import { PelagoTeamOrgSidebar } from '../pelago-org/PelagoTeamOrgSidebar'
 import { RailPage, RailPageBody, RailPageScroll, RAIL_PAGE_GUTTER_X } from '../rail-page/RailPage'
 import { RailPageToolbar } from '../rail-page/RailPageToolbar'
-import { ZtcSharedBotHubCard } from '../settings/bots/ztc-shared/ZtcSharedBotHubCard'
-import { ZtcEventsPanel } from '../ztc-events/ZtcEventsPanel'
 import { PelagoBriefingFilterSlot } from './PelagoCardsFilterPopover'
+import { DashboardSectionBoundary } from './PelagoDashboardErrorFallbacks'
 import { PelagoDashboardPageHeader } from './PelagoDashboardPageHeader'
-import { PelagoHomeBentoView } from './PelagoHomeBentoView'
-import { PelagoHubIntegrationsPanel } from './PelagoHubIntegrationsPanel'
-import { PelagoPlaybookGuideTab } from './PelagoPlaybookGuideTab'
+import { PelagoDashboardSectionContent } from './PelagoDashboardSectionContent'
 import { PelagoSectionTabsBar } from './PelagoSectionTabsBar'
-import { ZtcCardDrillDownView } from './ZtcCardDrillDownView'
-import { openPelagoWelcomeWizard } from './pelago-onboarding-preferences'
+import {
+  LazyPelagoTeamOrgDrawerTrigger,
+  LazyPelagoTeamOrgSidebar,
+  LazyZtcCardDrillDownView,
+  preloadDashboardSection
+} from './pelago-dashboard-lazy-views'
 import {
   readDashboardSectionScrollTop,
   writeDashboardSectionScrollTop
@@ -48,6 +44,7 @@ export default function ZtcDashboardPage(): React.JSX.Element {
   const detailsFallback = t('ztc.cards.detailsFallback', 'Card Details')
 
   useEffect(() => {
+    preloadDashboardSection(section)
     writePersistedZtcDashboardNavState({
       ztcDashboardSection: section,
       ztcSharedHubTab: sharedHubTab,
@@ -57,7 +54,6 @@ export default function ZtcDashboardPage(): React.JSX.Element {
 
   const state = usePelagoDashboardState(section)
   const {
-    hosts,
     activeHost,
     activeTarget,
     hostOptions,
@@ -174,16 +170,23 @@ export default function ZtcDashboardPage(): React.JSX.Element {
 
       <RailPageBody className={isTeam && !isCompanyDesk ? 'flex-row' : undefined}>
         {isTeam && !isCompanyDesk ? (
-          <PelagoTeamOrgSidebar
-            key={activeHost.hostId}
-            hostId={activeHost.hostId}
-            target={activeTarget}
-            bots={bots}
-            orgState={org.state}
-            onRefreshOrg={org.refresh}
-            variant="embedded"
-            onNavigateTeamSection={setSection}
-          />
+          <DashboardSectionBoundary
+            boundaryId="pelago.dashboard.team-sidebar"
+            resetKey={`${activeHost.hostId}:team-sidebar`}
+            compact
+            fallback={null}
+          >
+            <LazyPelagoTeamOrgSidebar
+              key={activeHost.hostId}
+              hostId={activeHost.hostId}
+              target={activeTarget}
+              bots={bots}
+              orgState={org.state}
+              onRefreshOrg={org.refresh}
+              variant="embedded"
+              onNavigateTeamSection={setSection}
+            />
+          </DashboardSectionBoundary>
         ) : null}
         <div
           className={cn('flex min-h-0 min-w-0 flex-1 flex-col', isTeam && '@container/team-pane')}
@@ -202,14 +205,16 @@ export default function ZtcDashboardPage(): React.JSX.Element {
                   </div>
                 }
                 end={
-                  <PelagoTeamOrgDrawerTrigger
-                    hostId={activeHost.hostId}
-                    target={activeTarget}
-                    bots={bots}
-                    orgState={org.state}
-                    onRefreshOrg={org.refresh}
-                    onNavigateTeamSection={setSection}
-                  />
+                  <Suspense fallback={null}>
+                    <LazyPelagoTeamOrgDrawerTrigger
+                      hostId={activeHost.hostId}
+                      target={activeTarget}
+                      bots={bots}
+                      orgState={org.state}
+                      onRefreshOrg={org.refresh}
+                      onNavigateTeamSection={setSection}
+                    />
+                  </Suspense>
                 }
               />
             </>
@@ -244,135 +249,25 @@ export default function ZtcDashboardPage(): React.JSX.Element {
                 RAIL_PAGE_GUTTER_X
               )}
             >
-              {isHome ? (
-                <PelagoHomeBentoView
-                  hostId={activeHost.hostId}
-                  target={activeTarget}
-                  offline={hostOffline}
-                  bots={bots}
-                  botNameById={state.botNameById}
-                  chiefBot={state.chiefBot}
-                  orgState={org.state}
-                  pendingApprovalCount={state.pendingApprovalCount}
-                  activeRuleCount={state.activeRuleCount}
-                  recentEventCount={eventsData.events.length}
-                  eventRules={eventsData.rules}
-                  eventsError={eventsData.error}
-                  filtersActive={
-                    state.effectiveOwnerFilter !== 'all' ||
-                    state.effectiveTagFilter !== null ||
-                    state.search.trim().length > 0
-                  }
-                  inboxRefreshSeq={state.inboxRefreshSeq}
-                  ownerFilter={state.effectiveOwnerFilter}
-                  showOverview={state.showOverview}
-                  cards={cards}
-                  filteredCards={filteredCards}
-                  pipelines={homePipelinesData.pipelines}
-                  pipelineRuns={homePipelinesData.runs}
-                  error={state.error}
-                  removingDemo={state.removingDemo}
-                  initialLoading={
-                    (loading && cards.length === 0) || (org.loading && org.state === null)
-                  }
-                  refreshBusy={loading || eventsData.loading || org.loading}
-                  onNavigateSection={setSection}
-                  onOpenModelRegistry={openModelRegistry}
-                  onOpenTemplates={() => openModal('bot-templates')}
-                  onOpenFolder={() =>
-                    openModal('add-repo', {
-                      entryRequest: { id: Date.now(), hostId: activeHost.hostId, kind: 'open' }
-                    })
-                  }
-                  onToggleOverview={() => state.setShowOverview((prev) => !prev)}
-                  onRefreshAll={() => {
-                    state.handleRefresh()
-                    void homePipelinesData.refresh()
-                  }}
-                  onRefreshOrg={org.refresh}
-                  onRefreshCards={state.refreshCards}
-                  onRefreshPipelines={homePipelinesData.refresh}
-                  onRemoveDemoCards={() => void state.removeDemoCards()}
-                  onResetFilters={state.resetCardFilters}
-                  onSelectDrillDown={state.setActiveDrillDown}
-                />
-              ) : section === 'org' ? (
-                <PelagoOrgPanel
-                  key={activeHost.hostId}
-                  hostId={activeHost.hostId}
-                  target={activeTarget}
-                  refreshSeq={state.inboxRefreshSeq}
-                  bots={bots}
-                  state={org.state}
-                  loading={org.loading}
-                  error={org.error}
-                  onRefresh={org.refresh}
-                />
-              ) : isPipelines ? (
-                <PelagoPipelinesPanel
-                  key={activeHost.hostId}
-                  hostId={activeHost.hostId}
-                  target={activeTarget}
-                  bots={bots}
-                  offline={hostOffline}
-                />
-              ) : isEvents ? (
-                <ZtcEventsPanel
-                  key={activeHost.hostId}
-                  hostId={activeHost.hostId}
-                  target={activeTarget}
-                  bots={bots}
-                  offline={hostOffline}
-                />
-              ) : isIntegrations ? (
-                <PelagoHubIntegrationsPanel
-                  key={activeHost.hostId}
-                  hostId={activeHost.hostId}
-                  target={activeTarget}
-                  hasMultipleHosts={hosts.length > 1}
-                  offline={hostOffline}
-                  mcpSubPage={state.activeMcpSubPage}
-                  onMcpSubPage={setMcpSubPage}
-                />
-              ) : section === 'shared' ? (
-                <ZtcSharedBotHubCard
-                  key={activeHost.hostId}
-                  hostId={activeHost.hostId}
-                  bots={bots}
-                  target={activeTarget}
-                  activeTab={sharedHubTab}
-                  onTabChange={setSharedHubTab}
-                  frameless={isTopBarMounted}
-                  offline={hostOffline}
-                  departmentMemoriesSlot={
-                    <PelagoDepartmentMemoriesHubSection
-                      hostId={activeHost.hostId}
-                      target={activeTarget}
-                      departments={org.state?.departments ?? []}
-                      loading={org.loading}
-                      error={org.error}
-                      offline={hostOffline}
-                      frame="card"
-                      onOpenOrg={() => setSection('org')}
-                    />
-                  }
-                />
-              ) : (
-                <PelagoPlaybookGuideTab
-                  key={`guide:${activeHost.hostId}`}
-                  hostId={activeHost.hostId}
-                  target={activeTarget}
-                  bots={bots}
-                  departments={org.state?.departments ?? []}
-                  orgReady={org.state !== null}
-                  offline={hostOffline}
-                  onNavigateSection={setSection}
-                  onCardsChanged={state.refreshCards}
-                  onEventsChanged={eventsData.refresh}
-                  onOrgChanged={org.refresh}
-                  onOpenWelcome={() => openPelagoWelcomeWizard(1, activeTarget)}
-                />
-              )}
+              <PelagoDashboardSectionContent
+                section={section}
+                sharedHubTab={sharedHubTab}
+                integrationsSubTab={integrationsSubTab}
+                isTopBarMounted={isTopBarMounted}
+                state={state}
+                homePipelines={homePipelinesData.pipelines}
+                homePipelineRuns={homePipelinesData.runs}
+                onSetSection={setSection}
+                onSetSharedHubTab={setSharedHubTab}
+                onOpenModelRegistry={openModelRegistry}
+                onOpenTemplates={() => openModal('bot-templates')}
+                onOpenFolder={() =>
+                  openModal('add-repo', {
+                    entryRequest: { id: Date.now(), hostId: activeHost.hostId, kind: 'open' }
+                  })
+                }
+                onRefreshHomePipelines={homePipelinesData.refresh}
+              />
             </div>
           </RailPageScroll>
         </div>
@@ -388,12 +283,18 @@ export default function ZtcDashboardPage(): React.JSX.Element {
           </SheetTitle>
           <SheetDescription className="sr-only">{detailsFallback}</SheetDescription>
           {liveDrillDown ? (
-            <ZtcCardDrillDownView
-              active={liveDrillDown}
-              mode="sheet"
-              hostId={activeHost.hostId}
-              target={activeTarget}
-            />
+            <DashboardSectionBoundary
+              boundaryId="pelago.dashboard.drilldown"
+              resetKey={`${activeHost.hostId}:${liveDrillDown.card.ownerBotId}:${liveDrillDown.card.cardId}`}
+              compact
+            >
+              <LazyZtcCardDrillDownView
+                active={liveDrillDown}
+                mode="sheet"
+                hostId={activeHost.hostId}
+                target={activeTarget}
+              />
+            </DashboardSectionBoundary>
           ) : null}
         </SheetContent>
       </Sheet>

@@ -6,14 +6,20 @@ import {
   saveZcodePlanApiKeyCredential
 } from '../../zcode/zcode-plan-credential-commands'
 import type { RateLimitService } from '../../rate-limits/service/rate-limit-service'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 
 export function registerZcodePlanCredentialsHandlers(
   rateLimits: RateLimitService | null,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
-  ipc.handle('zcodePlanCredentials:getStatus', () => getZcodePlanCredentialsStatus())
-  ipc.handle('zcodePlanCredentials:saveApiKey', (_event, key: unknown) =>
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle('zcodePlanCredentials:getStatus', 'main-only', () =>
+    getZcodePlanCredentialsStatus()
+  )
+  trustedIpc.handle('zcodePlanCredentials:saveApiKey', 'main-only', (_event, key: unknown) =>
     saveZcodePlanApiKeyCredential(rateLimits, key)
   )
-  ipc.handle('zcodePlanCredentials:clearApiKey', () => clearZcodePlanApiKeyCredential(rateLimits))
+  trustedIpc.handle('zcodePlanCredentials:clearApiKey', 'main-only', () =>
+    clearZcodePlanApiKeyCredential(rateLimits)
+  )
 }

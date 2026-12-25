@@ -142,8 +142,8 @@ export async function tryExecuteGroundedExtractStep(args: {
     modelFabricService: svc,
     dryRun: run.dryRunSinks,
     signal: args.signal,
-    checkBudgetHardLocked: () => {
-      const check = evaluateLayeredBotBudgetStatus({
+    checkBudgetHardLocked: async () => {
+      const check = await evaluateLayeredBotBudgetStatus({
         bot,
         companyPolicy: args.companyPolicy,
         departments: args.departments,

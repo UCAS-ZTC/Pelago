@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import { readFile, stat } from 'node:fs/promises'
 import { extname, normalize } from 'node:path'
 import type { Store } from '../../persistence/loading-store/store'
@@ -23,8 +24,10 @@ export function registerNotificationSoundHandlers(
   if (ipc === ipcMain) {
     ipcMain.removeHandler('notifications:resolveSoundPath')
   }
-  ipc.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
     'notifications:resolveSoundPath',
+    'main-only',
     async (_event, options?: { force?: boolean }): Promise<NotificationSoundPathResult> => {
       // Custom audio bypasses OS notification muting; explicit previews bypass this gate.
       if (options?.force !== true && (await isNotificationFocusActive())) {
@@ -45,7 +48,7 @@ export function registerNotificationSoundHandlers(
   if (ipc === ipcMain) {
     ipcMain.removeHandler('notifications:loadSound')
   }
-  ipc.handle('notifications:loadSound', async (): Promise<NotificationSoundDataResult> => {
+  trustedIpc.handle('notifications:loadSound', 'main-only', async (): Promise<NotificationSoundDataResult> => {
     const selectedSound = getSelectedNotificationSoundPath(store.getSettings().notifications)
     if (!selectedSound.path) {
       return { ok: false, reason: selectedSound.reason ?? 'missing-path' }

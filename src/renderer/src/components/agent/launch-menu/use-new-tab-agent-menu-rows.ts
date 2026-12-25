@@ -18,6 +18,7 @@ import { readRuntimeStatusesForView } from '@/store/slices/runtime-status/views/
 import { useAppStateValueWithHostStatuses } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { STRUCTURED_AGENT_SESSION_AVAILABILITY_RUNTIME_CAPABILITY as AVAILABILITY } from '../../../../../shared/agent-session/capabilities/structured-agent-session-surface-capabilities'
 import * as ExecutionHost from '../../../../../shared/execution-host/execution-host'
+import { supportsPelagoDirectHost } from '../../../../../shared/agent-launch/pelago-direct-host-support'
 import { useAgentPickerRefusedWake } from './use-agent-picker-refused-wake'
 import { workspaceKindForWorktreeId } from '../../../../../shared/agent-launch/contracts/workspace-launch-kind'
 import { useHostStructuredAgentsVersion } from '@/runtime/native-chat/agent-catalogs/chat-provider-agents'
@@ -212,7 +213,9 @@ export function useAgentMenuObservation(
       availability?.state === 'received' ? availability.byAgent.get(agent) : undefined
     if (published?.state === 'refused') {
       const r = published.reason
-      return agent === 'pelago-direct' && local && r === 'agent'
+      return agent === 'pelago-direct' &&
+        supportsPelagoDirectHost(facts.executionHostId) &&
+        r === 'agent'
         ? 'yes'
         : r === 'windows' || r === 'too-old'
           ? r

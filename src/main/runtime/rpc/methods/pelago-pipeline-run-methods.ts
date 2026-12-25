@@ -12,6 +12,7 @@ import {
 import { assertBotAuthorizedForPipelineRun } from '../../../bots/pelago-pipelines/pelago-pipeline-bot-auth'
 import { analyzePipelineSecurityScope } from '../../../bots/pelago-pipelines/pelago-pipeline-security-scope'
 import { readZtcSharedDefaults } from '../../../bots/ztc-shared/ztc-shared-defaults-and-skills'
+import { assertHostDesktopOwner, isHostDesktopOwner } from './bots-caller-gates'
 import { defineMethod, InvalidArgumentError } from '../core'
 import { resolveRunCallerProvenance } from './pelago-pipeline-caller-provenance'
 import { PELAGO_PIPELINE_EVAL_METHODS } from './pelago-pipeline-eval-methods'
@@ -29,14 +30,16 @@ export const PELAGO_PIPELINE_RUN_METHODS = [
       const def = allDefs.find((d) => d.pipelineId === params.pipelineId) ?? null
       const scope = def ? analyzePipelineSecurityScope(allDefs, def.rootNode, def.pipelineId) : null
 
-      if (context.pairedDeviceId !== undefined) {
+      if ((caller.isOwner || context.pairedDeviceId !== undefined) && !isHostDesktopOwner(context)) {
         if (params.modelOverrides && params.modelOverrides.length > 0) {
-          throw new InvalidArgumentError(
+          assertHostDesktopOwner(
+            context,
             'Pipeline modelOverrides must be launched from the desktop host.'
           )
         }
         if (scope?.hasShell || scope?.hasWriteFile) {
-          throw new InvalidArgumentError(
+          assertHostDesktopOwner(
+            context,
             'Pipelines containing shell gates or write_file sinks must be launched from the desktop host.'
           )
         }
@@ -200,7 +203,7 @@ export const PELAGO_PIPELINE_RUN_METHODS = [
       if (!caller.isOwner) {
         throw new InvalidArgumentError('Only the owner can resume a paused SOP pipeline.')
       }
-      if (context.pairedDeviceId !== undefined) {
+      if (!isHostDesktopOwner(context)) {
         const existingRun = await context.runtime.pelagoPipelines.getRun(params.runId)
         if (existingRun) {
           const allDefs = await context.runtime.pelagoPipelines.listDefinitions(false)
@@ -209,7 +212,8 @@ export const PELAGO_PIPELINE_RUN_METHODS = [
             ? analyzePipelineSecurityScope(allDefs, def.rootNode, def.pipelineId)
             : null
           if (scope?.hasShell || scope?.hasWriteFile) {
-            throw new InvalidArgumentError(
+            assertHostDesktopOwner(
+              context,
               'Pipelines containing shell gates or write_file sinks must be resumed from the desktop host.'
             )
           }
@@ -253,7 +257,7 @@ export const PELAGO_PIPELINE_RUN_METHODS = [
       if (!caller.isOwner) {
         throw new InvalidArgumentError('Only the owner can approve or reject a pipeline gate.')
       }
-      if (context.pairedDeviceId !== undefined && params.decision === 'approved') {
+      if (!isHostDesktopOwner(context) && params.decision === 'approved') {
         const existingRun = await context.runtime.pelagoPipelines.getRun(params.runId)
         if (existingRun) {
           const allDefs = await context.runtime.pelagoPipelines.listDefinitions(false)
@@ -262,7 +266,8 @@ export const PELAGO_PIPELINE_RUN_METHODS = [
             ? analyzePipelineSecurityScope(allDefs, def.rootNode, def.pipelineId)
             : null
           if (scope?.hasShell || scope?.hasWriteFile) {
-            throw new InvalidArgumentError(
+            assertHostDesktopOwner(
+              context,
               'Pipelines containing shell gates or write_file sinks must be approved from the desktop host.'
             )
           }

@@ -1,4 +1,5 @@
 import { BrowserWindow, Notification, ipcMain, powerMonitor } from 'electron'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import { readDesktopAwayState } from '../../notifications/desktop-away-state'
 import { closeDesktopNotification } from '../../notifications/desktop-notification'
 import type { Store } from '../../persistence/loading-store/store'
@@ -33,8 +34,11 @@ const NOTIFICATION_PERMISSION_IPC_CHANNELS = [
 let stopRuntimeAttentionEvents: (() => void) | undefined
 
 export function registerNotificationHandlers(store: Store, runtime?: OrcaRuntimeService): void {
+  const trustedIpc = createTrustedIpcRegistrar(ipcMain)
   ipcMain.removeHandler('notifications:getDesktopAwayState')
-  ipcMain.handle('notifications:getDesktopAwayState', () => readDesktopAwayState(powerMonitor))
+  trustedIpc.handle('notifications:getDesktopAwayState', 'main-only', () =>
+    readDesktopAwayState(powerMonitor)
+  )
 
   for (const channel of NOTIFICATION_PERMISSION_IPC_CHANNELS) {
     ipcMain.removeHandler(channel)
@@ -115,8 +119,9 @@ export function registerNotificationHandlers(store: Store, runtime?: OrcaRuntime
   )
 
   ipcMain.removeHandler('notifications:acknowledgeAttention')
-  ipcMain.handle(
+  trustedIpc.handle(
     'notifications:acknowledgeAttention',
+    'main-only',
     (
       _event,
       acknowledgement: NotificationAttentionAcknowledgement,
@@ -125,8 +130,9 @@ export function registerNotificationHandlers(store: Store, runtime?: OrcaRuntime
   )
 
   ipcMain.removeHandler('notifications:dismiss')
-  ipcMain.handle(
+  trustedIpc.handle(
     'notifications:dismiss',
+    'main-only',
     (
       _event,
       ids: string[],
@@ -246,8 +252,9 @@ export function registerNotificationHandlers(store: Store, runtime?: OrcaRuntime
 
   // A cleared remote prompt must also retire alerts forwarded to this desktop's phones.
   ipcMain.removeHandler('notifications:settleStructuredPrompts')
-  ipcMain.handle(
+  trustedIpc.handle(
     'notifications:settleStructuredPrompts',
+    'main-only',
     (
       _event,
       scope: unknown,
@@ -266,8 +273,9 @@ export function registerNotificationHandlers(store: Store, runtime?: OrcaRuntime
   )
 
   ipcMain.removeHandler('notifications:dispatch')
-  ipcMain.handle(
+  trustedIpc.handle(
     'notifications:dispatch',
+    'main-only',
     async (_event, args: NotificationDispatchRequest): Promise<NotificationDispatchResult> => {
       const deliveryService = await getDeliveryService()
       return deliveryService.dispatch(args)

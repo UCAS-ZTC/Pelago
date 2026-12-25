@@ -652,4 +652,97 @@ describe('ZTC shared prompt and shared memory engine', () => {
     const enSnap = await readZtcSharedSnapshot(localBotHomeFilesystem, root, 'en')
     expect(enSnap.soul).toContain('Never overwrite me.')
   })
+
+  it('[R1-08] removes orchestration send shell CLI guidance for pelago-direct preambles and rosters while preserving CLI guidance for external agents', async () => {
+    const root = tempRoot()
+    const directPreamble = buildBotPreamble({
+      name: 'DirectMember',
+      agent: 'pelago-direct',
+      soul: 'You write clean technical specs.',
+      memory: null
+    })
+    expect(directPreamble).toContain('teammate_send')
+    expect(directPreamble).toContain('delegation_dispatch')
+    expect(directPreamble).toContain('NEVER invoke `run_shell` with')
+    expect(directPreamble).not.toContain('orchestration send --to bot:')
+
+    const cliPreamble = buildBotPreamble({
+      name: 'ClaudeMember',
+      agent: 'claude',
+      soul: 'You write clean technical specs.',
+      memory: null
+    })
+    expect(cliPreamble).toContain(`${BOT_ORCA_CLI} orchestration send --to bot:`)
+
+    const makeTeamBot = (
+      id: string,
+      name: string,
+      agent: 'pelago-direct' | 'claude',
+      role: 'chief' | 'lead' | 'member',
+      managerBotId: string | null = null
+    ) => ({
+      id,
+      name,
+      folder: id,
+      slug: id,
+      description: `${name} role`,
+      agent,
+      paused: false,
+      home: `/tmp/${id}`,
+      members: [],
+      slack: null,
+      linear: null,
+      github: null,
+      chatSessionId: `sess-${id}`,
+      org: { role, managerBotId },
+      createdAt: 1,
+      updatedAt: 1
+    })
+
+    const directChief = makeTeamBot('chief-d', 'DirectChief', 'pelago-direct', 'chief', null)
+    const directMember = makeTeamBot('mem-d', 'DirectMember', 'pelago-direct', 'member', 'chief-d')
+    const directPeer = makeTeamBot('peer-d', 'DirectPeer', 'pelago-direct', 'member', 'chief-d')
+    const flatA = makeTeamBot('flat-a', 'FlatA', 'pelago-direct', 'member', null)
+    const flatB = makeTeamBot('flat-b', 'FlatB', 'pelago-direct', 'member', null)
+    const cliPeer = makeTeamBot('cli-a', 'CliA', 'claude', 'member', null)
+
+    for (const locale of ['en', 'zh-CN'] as const) {
+      const hierarchySection = await buildPelagoOrgRosterSection({
+        selfBotId: directMember.id,
+        allBots: [directChief, directMember, directPeer] as never,
+        departments: [],
+        locale,
+        policy: 'balanced',
+        fs: localBotHomeFilesystem,
+        botsRoot: root
+      })
+      expect(hierarchySection).not.toBeNull()
+      expect(hierarchySection).toContain('teammate_send')
+      expect(hierarchySection).not.toContain('orchestration send --to bot:')
+
+      const flatSection = await buildPelagoOrgRosterSection({
+        selfBotId: flatA.id,
+        allBots: [flatA, flatB] as never,
+        departments: [],
+        locale,
+        policy: 'balanced',
+        fs: localBotHomeFilesystem,
+        botsRoot: root
+      })
+      expect(flatSection).not.toBeNull()
+      expect(flatSection).toContain('teammate_send')
+      expect(flatSection).not.toContain('orchestration send --to bot:')
+    }
+
+    const cliFlatSection = await buildPelagoOrgRosterSection({
+      selfBotId: cliPeer.id,
+      allBots: [cliPeer, flatB] as never,
+      departments: [],
+      locale: 'en',
+      policy: 'balanced',
+      fs: localBotHomeFilesystem,
+      botsRoot: root
+    })
+    expect(cliFlatSection).toContain('orchestration send --to bot:')
+  })
 })

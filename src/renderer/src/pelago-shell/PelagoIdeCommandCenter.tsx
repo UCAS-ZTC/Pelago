@@ -8,6 +8,7 @@ import { addAppKeyListener, removeAppKeyListener } from '@/lib/keyboard/app-keyb
 import { basename } from '@/lib/path'
 import { useAppStore } from '@/store/index'
 import { PelagoCommandCenterPalette } from './PelagoCommandCenterPalette'
+import { usePelagoIdeFocusedFileId } from './pelago-ide-focused-file'
 
 export function PelagoIdeCommandCenter({
   activeWorktreeId,
@@ -25,16 +26,13 @@ export function PelagoIdeCommandCenter({
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [initialQuery, setInitialQuery] = useState('')
 
+  const focusedFileId = usePelagoIdeFocusedFileId(activeWorktreeId)
   const activeFilePath = useAppStore((s) => {
-    if (!activeWorktreeId) {
-      return null
-    }
-    const activeId = s.activeFileIdByWorktree[activeWorktreeId] ?? s.activeFileId
-    if (!activeId) {
+    if (!activeWorktreeId || !focusedFileId) {
       return null
     }
     return (
-      s.openFiles.find((file) => file.id === activeId && file.worktreeId === activeWorktreeId)
+      s.openFiles.find((file) => file.id === focusedFileId && file.worktreeId === activeWorktreeId)
         ?.relativePath ?? null
     )
   })

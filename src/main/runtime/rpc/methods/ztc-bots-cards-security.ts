@@ -1,4 +1,5 @@
 // Security, caller-identity, and action-forgery guards for `bots.cards.*` RPC methods.
+import type { Bot } from '../../../../shared/bot-types'
 import { effectiveBotAuthority } from '../../../../shared/ztc-bots/pelago-org-authority'
 import { normalizeBotOrg } from '../../../../shared/ztc-bots/pelago-org-tree'
 import { isPelagoDigestCardId } from '../../../../shared/ztc-bots/pelago-operating-digest'
@@ -9,6 +10,7 @@ import type { OrcaRuntimeService } from '../../orca-runtime'
 import { isAgentRpcCaller } from '../callers/rpc-caller-identity'
 import { InvalidArgumentError, type RpcContext } from '../core'
 import { getContextBotCliAuth } from '../server/bot-cli-auth-tokens'
+import { assertNonBrowserNonPluginCaller, isPairedBrowserCaller } from './bots-caller-gates'
 
 const RESERVED_CARD_EVENT_PREFIXES = [
   'local.',
@@ -22,10 +24,13 @@ const RESERVED_CARD_EVENT_PREFIXES = [
 const RESERVED_DIRECTIVE_CARD_PREFIX = /^directive-/i
 
 /** Fail-closed agent/non-owner caller check for dashboard card mutations and action forgery checks. */
-export function isBotCardAgentCaller(context: Pick<RpcContext, 'caller' | 'plugin' | 'pairedDeviceId'>): boolean {
+export function isBotCardAgentCaller(
+  context: Pick<RpcContext, 'caller' | 'plugin' | 'pairedDeviceId' | 'callerScope'>
+): boolean {
   return (
     !context.caller ||
     Boolean(context.plugin) ||
+    isPairedBrowserCaller(context as RpcContext) ||
     getContextBotCliAuth(context as RpcContext) !== null ||
     isAgentRpcCaller(context.caller)
   )
@@ -110,9 +115,16 @@ export async function resolveCardOwner(
   context: RpcContext,
   options: { write?: boolean; allowOrphanOwner?: boolean } = {}
 ): Promise<{ ownerBotId: string; callerBotId: string | null }> {
+  if (options.write) {
+    assertNonBrowserNonPluginCaller(
+      context,
+      'Only the owner or a verified bot session can modify dashboard cards.'
+    )
+  }
   const isAgent = isBotCardAgentCaller(context)
   const botCliAuth = getContextBotCliAuth(context)
-  let callerBot = botOfCaller(runtime, params.callerSessionId, context.pairedDeviceId)
+  // Fail closed: never trust caller-supplied callerSessionId without a transport-verified botCliAuth session token.
+  let callerBot: Bot | null = null
   if (botCliAuth !== null) {
     if (botCliAuth.kind === 'shared-tool-process') {
       throw new InvalidArgumentError(

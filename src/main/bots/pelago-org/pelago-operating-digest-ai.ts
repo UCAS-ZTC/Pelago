@@ -97,7 +97,7 @@ async function resolvePolicyGatedDigestRoute(runtime: OrcaRuntimeService, author
     if (!policy || policy.departmentsUnavailable) {
       return { ok: false as const, reason: 'budget_locked' as const }
     }
-    const budget = evaluateLayeredBotBudgetStatus({
+    const budget = await evaluateLayeredBotBudgetStatus({
       bot: authorBot,
       companyPolicy: policy.company,
       departments: policy.departments,
@@ -123,7 +123,7 @@ async function resolvePolicyGatedDigestRoute(runtime: OrcaRuntimeService, author
       buildPelagoModelCatalog(runtime, { includeExcluded: true })
     ])
     const effective = resolveEffectiveModelPolicy({ company, departmentChain: [], bot: undefined })
-    const budget = evaluateLayeredBotBudgetStatus({
+    const budget = await evaluateLayeredBotBudgetStatus({
       bot: null,
       companyPolicy: company,
       departments: [],

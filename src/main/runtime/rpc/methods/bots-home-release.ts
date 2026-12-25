@@ -9,6 +9,7 @@ import { getAppEnvironment } from '../../../../shared/app-lifecycle/app-environm
 import { listEnvironments } from '../../../../shared/remote-runtime/host-store/runtime-environment-store'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { defineMethod } from '../core'
+import { assertBotManagementOwner } from './bots-caller-gates'
 
 /** Best-effort: an unreachable or older server keeps its link until the bot's next delete reaches it. */
 export async function releaseBotHomeOnServers(
@@ -46,8 +47,10 @@ export const WORKTREE_RELEASE_BOT_HOME_METHOD = defineMethod({
   name: 'worktree.releaseBotHome',
   permission: 'workspace',
   params: WorktreeReleaseBotHome,
-  handler: ({ botHomeKey, installationId }, { runtime }) =>
-    isWorkspaceKey(botHomeKey)
-      ? runtime.releaseBotHome(botHomeKey, installationId)
+  handler: ({ botHomeKey, installationId }, context) => {
+    assertBotManagementOwner(context, 'Only the owner can release a bot home workspace.')
+    return isWorkspaceKey(botHomeKey)
+      ? context.runtime.releaseBotHome(botHomeKey, installationId)
       : { released: 0 }
+  }
 })

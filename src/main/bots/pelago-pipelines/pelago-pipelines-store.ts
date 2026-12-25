@@ -41,6 +41,8 @@ import {
   selectTrajectoryEvents,
   upsertEvalReport
 } from './pelago-pipelines-trajectory-store'
+import { aggregateEvalCases } from './pelago-pipeline-eval-metrics'
+import { evalRowToRecord } from './pelago-pipelines-schema'
 
 export type { PelagoPipelineRunPatch, PelagoPipelineRunsListFilter, PelagoPipelineStepPatch }
 
@@ -53,72 +55,26 @@ export class PelagoPipelinesStore {
     return new PelagoPipelinesStore(openPipelineDatabase(path))
   }
 
-  dispose(): void {
-    if (this.closed) {
-      return
-    }
-    this.closed = true
-    this.db.close()
-  }
-
-  shrinkMemory(): void {
-    if (!this.db.isTransaction) {
-      try {
-        this.db.pragma('shrink_memory')
-      } catch {
-        // Best-effort page cache release.
-      }
-    }
-  }
-
-  listDefinitions(enabledOnly = false): PelagoPipelineDefinition[] {
-    return selectPipelineDefinitions(this.db, enabledOnly)
-  }
-
-  getDefinition(pipelineId: string): PelagoPipelineDefinition | null {
-    return selectPipelineDefinition(this.db, pipelineId)
-  }
-
-  upsertDefinition(def: PelagoPipelineDefinition): PelagoPipelineDefinition {
-    return upsertPipelineDefinition(this.db, def)
-  }
-
+  dispose(): void { if (!this.closed) { this.closed = true; this.db.close() } }
+  shrinkMemory(): void { if (!this.db.isTransaction) { try { this.db.pragma('shrink_memory') } catch {} } }
+  listDefinitions(enabledOnly = false): PelagoPipelineDefinition[] { return selectPipelineDefinitions(this.db, enabledOnly) }
+  getDefinition(pipelineId: string): PelagoPipelineDefinition | null { return selectPipelineDefinition(this.db, pipelineId) }
+  upsertDefinition(def: PelagoPipelineDefinition): PelagoPipelineDefinition { return upsertPipelineDefinition(this.db, def) }
   upsertDefinitionsAtomic(defs: readonly PelagoPipelineDefinition[]): PelagoPipelineDefinition[] {
     return withPipelineTransaction(this.db, () => defs.map((def) => upsertPipelineDefinition(this.db, def)))
   }
-
-  toggleDefinition(
-    pipelineId: string,
-    enabled: boolean,
-    now = Date.now()
-  ): PelagoPipelineDefinition | null {
-    const res = this.db
-      .prepare('UPDATE pipeline_definitions SET enabled = ?, updated_at = ? WHERE pipeline_id = ?')
-      .run(enabled ? 1 : 0, now, pipelineId)
+  toggleDefinition(pipelineId: string, enabled: boolean, now = Date.now()): PelagoPipelineDefinition | null {
+    const res = this.db.prepare('UPDATE pipeline_definitions SET enabled = ?, updated_at = ? WHERE pipeline_id = ?').run(enabled ? 1 : 0, now, pipelineId)
     return Number(res.changes) > 0 ? this.getDefinition(pipelineId) : null
   }
-
-  setDefinitionSchedule(
-    pipelineId: string,
-    schedule: PelagoPipelineSchedule | null,
-    now = Date.now()
-  ): PelagoPipelineDefinition | null {
-    const res = this.db
-      .prepare(
-        'UPDATE pipeline_definitions SET schedule_json = ?, updated_at = ? WHERE pipeline_id = ?'
-      )
-      .run(schedule ? JSON.stringify(schedule) : null, now, pipelineId)
+  setDefinitionSchedule(pipelineId: string, schedule: PelagoPipelineSchedule | null, now = Date.now()): PelagoPipelineDefinition | null {
+    const res = this.db.prepare('UPDATE pipeline_definitions SET schedule_json = ?, updated_at = ? WHERE pipeline_id = ?').run(schedule ? JSON.stringify(schedule) : null, now, pipelineId)
     return Number(res.changes) > 0 ? this.getDefinition(pipelineId) : null
   }
-
   deleteDefinition(pipelineId: string): boolean {
     return withPipelineTransaction(this.db, () => {
-      const deleted =
-        this.db.prepare('DELETE FROM pipeline_definitions WHERE pipeline_id = ?').run(pipelineId)
-          .changes > 0
-      if (deleted) {
-        this.db.prepare('DELETE FROM pipeline_cron_slots WHERE pipeline_id = ?').run(pipelineId)
-      }
+      const deleted = this.db.prepare('DELETE FROM pipeline_definitions WHERE pipeline_id = ?').run(pipelineId).changes > 0
+      if (deleted) { this.db.prepare('DELETE FROM pipeline_cron_slots WHERE pipeline_id = ?').run(pipelineId) }
       return deleted
     })
   }
@@ -327,5 +283,32 @@ export class PelagoPipelinesStore {
   }
   getEvalReport(evalId: string): PelagoPipelineEvalReport | null { return selectEvalReport(this.db, evalId) }
   listEvalReports(pipelineId?: string, limit?: number): PelagoPipelineEvalReport[] { return selectEvalReports(this.db, pipelineId, limit) }
+  failStaleEvalReports(
+    now = Date.now(),
+    reason = 'Host restarted while model-swap evaluation was in progress.'
+  ): number {
+    return withPipelineTransaction(this.db, () => {
+      const stale = this.db
+        .prepare("SELECT * FROM pipeline_eval_reports WHERE status IN ('submitted', 'working')")
+        .all()
+        .map(evalRowToRecord)
+      for (const report of stale) {
+        const updatedCases = report.cases.map((c) =>
+          c.candidateStatus === 'submitted' || c.candidateStatus === 'working'
+            ? { ...c, candidateStatus: 'failed' as const, errorMessage: c.errorMessage ?? reason }
+            : c
+        )
+        upsertEvalReport(this.db, {
+          ...report,
+          status: 'failed',
+          cases: updatedCases,
+          aggregate: aggregateEvalCases(updatedCases),
+          updatedAt: now,
+          settledAt: now
+        })
+      }
+      return stale.length
+    })
+  }
   pruneRetention(now = Date.now()): number { return withPipelineTransaction(this.db, () => prunePipelineRunsRetention(this.db, now)) }
 }

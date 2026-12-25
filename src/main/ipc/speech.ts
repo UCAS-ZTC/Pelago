@@ -7,6 +7,7 @@ import {
   type MessagePortMain
 } from 'electron'
 import type { IpcHandleRegistrar } from './lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from './renderer-requests/main-renderer-sender-trust'
 import { abortWhenRendererGone } from './renderer-requests/renderer-lifetime-abort'
 import { dictationTermsFor } from '../../shared/speech/dictation/dictation-dictionary'
 import { dictationTextSettingsFor } from '../../shared/speech/dictation/dictation-cleanup'
@@ -47,68 +48,61 @@ export function registerSpeechHandlers(
   options?: { attachAudioPortListener?: boolean }
 ): (event: IpcMainEvent, sessionId: string) => void {
   reconcileUnsupportedSpeechSettings(store)
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
 
-  ipc.handle(
-    'speech:cleanUpDictation',
-    (
-      _event,
-      args: { text: string; context?: DictationContext; requestId: string }
-    ): Promise<DictationCleanupResult> => {
-      if (typeof args?.text !== 'string' || args.text.length > MAX_CLEANUP_TEXT_LENGTH) {
-        return Promise.resolve({
-          status: 'failed',
-          reason: 'Dictated text is too long to clean up.'
-        })
-      }
-      return cleanUpDictatedText(
-        {
-          text: args.text,
-          terms: dictationTermsFor(store.getSettings().voice, {
-            dictationTerms: args.context?.repoTerms,
-            displayName: args.context?.repoName
-          }),
-          requestId: typeof args.requestId === 'string' ? args.requestId : undefined
-        },
-        { getSettings: () => store.getSettings(), getAgentEnvResolvers: () => agentEnvResolvers }
-      )
+  trustedIpc.handle('speech:cleanUpDictation', 'main-only', (_event, args: { text: string; context?: DictationContext; requestId: string }): Promise<DictationCleanupResult> => {
+    if (typeof args?.text !== 'string' || args.text.length > MAX_CLEANUP_TEXT_LENGTH) {
+      return Promise.resolve({
+        status: 'failed',
+        reason: 'Dictated text is too long to clean up.'
+      })
     }
-  )
+    return cleanUpDictatedText(
+      {
+        text: args.text,
+        terms: dictationTermsFor(store.getSettings().voice, {
+          dictationTerms: args.context?.repoTerms,
+          displayName: args.context?.repoName
+        }),
+        requestId: typeof args.requestId === 'string' ? args.requestId : undefined
+      },
+      { getSettings: () => store.getSettings(), getAgentEnvResolvers: () => agentEnvResolvers }
+    )
+  })
 
-  ipc.handle('speech:cancelDictationCleanup', (_event, requestId: unknown) => {
+  trustedIpc.handle('speech:cancelDictationCleanup', 'main-only', (_event, requestId: unknown) => {
     if (typeof requestId === 'string') {
       cancelDictationCleanup(requestId)
     }
   })
 
-  ipc.handle('speech:getCatalog', () => getAvailableSpeechModels(SPEECH_MODEL_CATALOG))
-  ipc.handle('speech:getModelStates', () => getSpeechModelManager(store).getModelStates())
-  ipc.handle('speech:getOpenAiApiKeyStatus', async () => ({
+  trustedIpc.handle('speech:getCatalog', 'main-only', () => getAvailableSpeechModels(SPEECH_MODEL_CATALOG))
+  trustedIpc.handle('speech:getModelStates', 'main-only', () => getSpeechModelManager(store).getModelStates())
+  trustedIpc.handle('speech:getOpenAiApiKeyStatus', 'main-only', async () => ({
     configured: await hasOpenAiSpeechApiKey(),
     protection: await getOpenAiSpeechApiKeyProtection()
   }))
-  ipc.handle('speech:saveOpenAiApiKey', async (_event, apiKey: string) => {
+  trustedIpc.handle('speech:saveOpenAiApiKey', 'main-only', async (_event, apiKey: string) => {
     await saveVerifiedOpenAiSpeechApiKey(apiKey)
     return { configured: true, protection: await getOpenAiSpeechApiKeyProtection() }
   })
-  ipc.handle('speech:clearOpenAiApiKey', async () => {
+  trustedIpc.handle('speech:clearOpenAiApiKey', 'main-only', async () => {
     await clearOpenAiSpeechApiKey()
     return { configured: false, protection: null }
   })
-  ipc.handle('speech:getOpenAiCompatibleProvider', async () => {
+  trustedIpc.handle('speech:getOpenAiCompatibleProvider', 'main-only', async () => {
     try {
       return await summarizeOpenAiCompatibleSpeechProvider()
     } catch {
       return null
     }
   })
-  ipc.handle(
-    'speech:saveOpenAiCompatibleProvider',
-    (_event, input: OpenAiCompatibleSpeechProvider) =>
-      saveVerifiedOpenAiCompatibleSpeechProvider(input)
+  trustedIpc.handle('speech:saveOpenAiCompatibleProvider', 'main-only', (_event, input: OpenAiCompatibleSpeechProvider) =>
+    saveVerifiedOpenAiCompatibleSpeechProvider(input)
   )
-  ipc.handle('speech:clearOpenAiCompatibleProvider', () => clearOpenAiCompatibleSpeechProvider())
+  trustedIpc.handle('speech:clearOpenAiCompatibleProvider', 'main-only', () => clearOpenAiCompatibleSpeechProvider())
 
-  ipc.handle('speech:downloadModel', async (event, modelId: string) => {
+  trustedIpc.handle('speech:downloadModel', 'main-only', async (event, modelId: string) => {
     const manager = getSpeechModelManager(store)
     const window = BrowserWindow.fromWebContents(event.sender)
     if (!window) {
@@ -137,11 +131,11 @@ export function registerSpeechHandlers(
     }
   })
 
-  ipc.handle('speech:cancelDownload', async (_event, modelId: string) => {
+  trustedIpc.handle('speech:cancelDownload', 'main-only', async (_event, modelId: string) => {
     getSpeechModelManager(store).cancelDownload(modelId)
   })
 
-  ipc.handle('speech:deleteModel', async (_event, modelId: string) => {
+  trustedIpc.handle('speech:deleteModel', 'main-only', async (_event, modelId: string) => {
     await deleteLocalSpeechModel({
       store,
       modelManager: getSpeechModelManager(store),
@@ -166,12 +160,10 @@ export function registerSpeechHandlers(
     }
   }
   if (options?.attachAudioPortListener !== false) {
-    ipcMain.on('speech:audioPort', handleAudioPort)
+    createTrustedIpcRegistrar(ipcMain).on('speech:audioPort', 'main-only', handleAudioPort)
   }
 
-  ipc.handle(
-    'speech:startDictation',
-    async (event, modelId: string, context?: DictationContext, sessionId = 'desktop') => {
+  trustedIpc.handle('speech:startDictation', 'main-only', async (event, modelId: string, context?: DictationContext, sessionId: string = 'desktop') => {
       const senderId = event.sender.id
       const owner = getDesktopOwner(senderId, sessionId)
       const audioPort = pendingAudioPorts.get(owner)
@@ -293,18 +285,15 @@ export function registerSpeechHandlers(
     }
   )
 
-  ipc.handle(
-    'speech:feedAudio',
-    async (_event, buffer: Uint8Array, sampleRate: number, sessionId = 'desktop') => {
-      // Preload sends bytes because contextBridge/IPC can zero Float32Array data.
-      const samples = new Float32Array(buffer.buffer, buffer.byteOffset, buffer.byteLength / 4)
-      return getSpeechSttService(store).feedAudio(
-        samples,
-        sampleRate,
-        getDesktopOwner(_event.sender.id, sessionId)
-      )
-    }
-  )
+  trustedIpc.handle('speech:feedAudio', 'main-only', async (_event, buffer: Uint8Array, sampleRate: number, sessionId: string = 'desktop') => {
+    // Preload sends bytes because contextBridge/IPC can zero Float32Array data.
+    const samples = new Float32Array(buffer.buffer, buffer.byteOffset, buffer.byteLength / 4)
+    return getSpeechSttService(store).feedAudio(
+      samples,
+      sampleRate,
+      getDesktopOwner(_event.sender.id, sessionId)
+    )
+  })
 
   const handleStop =
     (discard: boolean) =>
@@ -316,7 +305,7 @@ export function registerSpeechHandlers(
         listener.cleanup()
       }
     }
-  ipc.handle('speech:stopDictation', handleStop(false))
-  ipc.handle('speech:cancelDictation', handleStop(true))
+  trustedIpc.handle('speech:stopDictation', 'main-only', handleStop(false))
+  trustedIpc.handle('speech:cancelDictation', 'main-only', handleStop(true))
   return handleAudioPort
 }

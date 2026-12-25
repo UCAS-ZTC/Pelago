@@ -1,6 +1,4 @@
 // SQLite store for Pelago Verified Artifacts and Shared Brain provenance sidecar. Runs inside bots DB worker only.
-import { mkdirSync } from 'node:fs'
-import { dirname } from 'node:path'
 import { clampUtf8TextPrefix } from '../../../shared/text/utf8-byte-limits'
 import {
   PELAGO_ARTIFACT_MAX_SNAPSHOT_BYTES,
@@ -8,8 +6,12 @@ import {
   type PelagoVerifiedArtifact,
   type PelagoVerifiedArtifactSummary
 } from '../../../shared/ztc-bots/pelago-verified-artifact-contract'
-import { hardenSqliteDatabaseFiles } from '../../sqlite/harden-database-files'
-import SyncDatabase from '../../sqlite/sync-database'
+import {
+  hasTableColumn,
+  openWalDatabase,
+  runInWalTransaction
+} from '../../sqlite/open-wal-database'
+import type SyncDatabase from '../../sqlite/sync-database'
 import {
   linkArtifactMemoryProvenance,
   listArtifactMemoryProvenance,
@@ -29,44 +31,43 @@ export type {
   PelagoMemoryProvenanceLinkInput
 } from './pelago-artifacts-rows'
 
+const ARTIFACT_PRUNE_EVERY_WRITES = 50
+const ARTIFACT_PRUNE_INTERVAL_MS = 60 * 60 * 1_000
+
 export class PelagoArtifactsStore {
   private closed = false
+  private writesSincePrune = 0
+  private lastPrunedAt = 0
 
   private constructor(private readonly db: SyncDatabase) {}
 
   static open(path: string): PelagoArtifactsStore {
-    if (path !== ':memory:') {
-      mkdirSync(dirname(path), { recursive: true })
-    }
-    const db = new SyncDatabase(path)
-    db.pragma('journal_mode = WAL')
-    db.pragma('busy_timeout = 5000')
-    db.exec(PELAGO_ARTIFACTS_SCHEMA)
-    const cols = db.prepare('PRAGMA table_info(pelago_artifacts)').all()
-    if (!cols.some((col) => col.name === 'metadata_json')) {
-      db.exec('ALTER TABLE pelago_artifacts ADD COLUMN metadata_json TEXT')
-    }
-    hardenSqliteDatabaseFiles(path)
+    const db = openWalDatabase({
+      path,
+      schemaVersion: 1,
+      migrate: (conn) => {
+        conn.exec(PELAGO_ARTIFACTS_SCHEMA)
+        if (!hasTableColumn(conn, 'pelago_artifacts', 'metadata_json')) {
+          conn.exec('ALTER TABLE pelago_artifacts ADD COLUMN metadata_json TEXT')
+        }
+      }
+    })
     return new PelagoArtifactsStore(db)
   }
 
   private runInTransaction<T>(fn: () => T): T {
-    if (this.db.isTransaction) {
-      return fn()
+    return runInWalTransaction(this.db, fn)
+  }
+
+  private maybePruneRetention(now: number): void {
+    this.writesSincePrune += 1
+    const intervalElapsed = this.lastPrunedAt > 0 && now - this.lastPrunedAt >= ARTIFACT_PRUNE_INTERVAL_MS
+    if (this.writesSincePrune < ARTIFACT_PRUNE_EVERY_WRITES && !intervalElapsed) {
+      return
     }
-    this.db.exec('BEGIN IMMEDIATE')
-    try {
-      const value = fn()
-      this.db.exec('COMMIT')
-      return value
-    } catch (error) {
-      try {
-        this.db.exec('ROLLBACK')
-      } catch {
-        // Ignore secondary rollback errors.
-      }
-      throw error
-    }
+    this.writesSincePrune = 0
+    this.lastPrunedAt = now
+    pruneArtifactRetentionRows(this.db, now)
   }
 
   dispose(): void {
@@ -159,7 +160,7 @@ export class PelagoArtifactsStore {
           persisted.updatedAt,
           persisted.expiresAt
         )
-      this.pruneRetention(Date.now())
+      this.maybePruneRetention(Date.now())
     })
     return persisted
   }
@@ -258,6 +259,8 @@ export class PelagoArtifactsStore {
   }
 
   pruneRetention(now = Date.now()): number {
+    this.writesSincePrune = 0
+    this.lastPrunedAt = now
     return this.runInTransaction(() => pruneArtifactRetentionRows(this.db, now))
   }
 

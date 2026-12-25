@@ -30,6 +30,23 @@ import {
 } from './pelago-ide-split-store'
 import { usePelagoIdePaneResize } from './use-pelago-ide-pane-resize'
 
+const PANE_BODY_CONSOLIDATED_HEADER_CLASS =
+  'relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden ' +
+  '[&:has(>[data-pelago-ide-breadcrumbs]):has(.editor-header)>div]:static ' +
+  '[&:has(>[data-pelago-ide-breadcrumbs]):has(.editor-header)>[data-pelago-ide-breadcrumbs]]:pr-44 ' +
+  '[&:has(>[data-pelago-ide-breadcrumbs]):has(.editor-header)_.editor-header]:pointer-events-none ' +
+  '[&:has(>[data-pelago-ide-breadcrumbs]):has(.editor-header)_.editor-header]:absolute ' +
+  '[&:has(>[data-pelago-ide-breadcrumbs]):has(.editor-header)_.editor-header]:top-0 ' +
+  '[&:has(>[data-pelago-ide-breadcrumbs]):has(.editor-header)_.editor-header]:right-0 ' +
+  '[&:has(>[data-pelago-ide-breadcrumbs]):has(.editor-header)_.editor-header]:z-10 ' +
+  '[&:has(>[data-pelago-ide-breadcrumbs]):has(.editor-header)_.editor-header]:h-7 ' +
+  '[&:has(>[data-pelago-ide-breadcrumbs]):has(.editor-header)_.editor-header]:min-h-0 ' +
+  '[&:has(>[data-pelago-ide-breadcrumbs]):has(.editor-header)_.editor-header]:border-b-0 ' +
+  '[&:has(>[data-pelago-ide-breadcrumbs]):has(.editor-header)_.editor-header]:bg-transparent ' +
+  '[&:has(>[data-pelago-ide-breadcrumbs]):has(.editor-header)_.editor-header>*]:pointer-events-auto ' +
+  '[&:has(>[data-pelago-ide-breadcrumbs]):has(.editor-header)_.editor-header-actions]:bg-[var(--editor-surface)] ' +
+  '[&:has(>[data-pelago-ide-breadcrumbs]):has(.editor-header)_.editor-header-actions]:pl-2'
+
 export function PelagoIdeSplitStage({
   worktreeId,
   hidden = false,
@@ -283,6 +300,7 @@ export function PelagoIdeSplitStage({
         data-pelago-ide-pane="left"
         data-focused={!splitActive || splitState.focusedPane === 'left' ? 'true' : 'false'}
         aria-label={t('pelago.ide.split.leftPaneAria', 'Left editor pane')}
+        onMouseDownCapture={() => worktreeId && splitActive && setPelagoIdeFocusedPane(worktreeId, 'left')}
         onPointerDownCapture={() => worktreeId && splitActive && setPelagoIdeFocusedPane(worktreeId, 'left')}
         onFocusCapture={() => worktreeId && splitActive && setPelagoIdeFocusedPane(worktreeId, 'left')}
         style={splitActive ? { width: `${splitState.splitRatio * 100}%` } : undefined}
@@ -318,7 +336,11 @@ export function PelagoIdeSplitStage({
           onSplitActiveRight={() => leftActiveItem && handleSplitRightItem(leftActiveItem)}
         />
         {newFileBar}
-        <div style={leftAnchorStyle} className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <div
+          style={leftAnchorStyle}
+          data-pelago-ide-consolidated-header="true"
+          className={PANE_BODY_CONSOLIDATED_HEADER_CLASS}
+        >
           {renderPaneBody('left', leftActiveItem, handleBreadcrumbSelectFile)}
         </div>
       </div>
@@ -342,6 +364,7 @@ export function PelagoIdeSplitStage({
             data-pelago-ide-pane="right"
             data-focused={splitState.focusedPane === 'right' ? 'true' : 'false'}
             aria-label={t('pelago.ide.split.rightPaneAria', 'Right editor pane')}
+            onMouseDownCapture={() => setPelagoIdeFocusedPane(worktreeId, 'right')}
             onPointerDownCapture={() => setPelagoIdeFocusedPane(worktreeId, 'right')}
             onFocusCapture={() => setPelagoIdeFocusedPane(worktreeId, 'right')}
             className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
@@ -368,7 +391,11 @@ export function PelagoIdeSplitStage({
               onReorder={(keys) => reorderPelagoIdeRightTabs(worktreeId, keys)}
               onCloseSplitPane={() => closePelagoIdeRightSplit(worktreeId)}
             />
-            <div style={rightAnchorStyle} className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+            <div
+              style={rightAnchorStyle}
+              data-pelago-ide-consolidated-header="true"
+              className={PANE_BODY_CONSOLIDATED_HEADER_CLASS}
+            >
               {renderPaneBody('right', rightActiveItem, handleBreadcrumbSelectFile)}
             </div>
           </div>

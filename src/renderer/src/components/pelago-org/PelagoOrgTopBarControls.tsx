@@ -56,8 +56,8 @@ export function PelagoOrgTopBarControls({
     return null
   }
 
-  const showCtaLabel = topBarInnerWidth >= 820
-  const showSecondaryLabels = topBarInnerWidth >= 980
+  const showCtaLabel = topBarInnerWidth >= 720
+  const showSecondaryLabels = topBarInnerWidth >= 760
   const showPolicyPill = topBarInnerWidth >= ORG_TOPBAR_POLICY_PILL_WIDTH
 
   const termsLabel = t('ztc.org.terms.btnLabel', 'Terminology ({{chief}})', {

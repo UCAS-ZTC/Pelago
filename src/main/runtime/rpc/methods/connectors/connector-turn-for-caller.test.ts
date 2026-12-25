@@ -32,6 +32,7 @@ const runtime = {
 
 function context(callerSessionId?: string): unknown {
   return {
+    caller: { kind: 'local-cli' as const },
     runtime,
     ...(callerSessionId
       ? {

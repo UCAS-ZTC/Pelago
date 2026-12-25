@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import { appStarSourceSchema } from '../../../shared/github/repositories/gh-star-source'
 import { resolveGhAccountRequiredHost } from '../../github/accounts/account-binding-required-host'
 import { diagnoseGhAuth } from '../../github/accounts/auth-diagnose'
@@ -19,9 +20,10 @@ export function registerGitHubAccountHandlers(
   store: Store,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
-  ipc.handle('gh:viewer', () => getAuthenticatedViewer())
-  ipc.handle('gh:checkOrcaStarred', () => checkOrcaStarred())
-  ipc.handle('gh:starOrca', async (_event, source: unknown) => {
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle('gh:viewer', 'main-only', () => getAuthenticatedViewer())
+  trustedIpc.handle('gh:checkOrcaStarred', 'main-only', () => checkOrcaStarred())
+  trustedIpc.handle('gh:starOrca', 'main-only', async (_event, source: unknown) => {
     const sourceParse = appStarSourceSchema.safeParse(source)
     const starred = await starOrca()
     if (starred && sourceParse.success) {
@@ -33,14 +35,17 @@ export function registerGitHubAccountHandlers(
     return starred
   })
 
-  ipc.handle('gh:rateLimit', (_event, args?: { force?: boolean }) =>
+  trustedIpc.handle('gh:rateLimit', 'main-only', (_event, args?: { force?: boolean }) =>
     getRateLimit(args?.force ? { force: true } : undefined)
   )
 
-  ipc.handle('gh:diagnoseAuth', (_event, args?: { host?: string }) => diagnoseGhAuth(args?.host))
+  trustedIpc.handle('gh:diagnoseAuth', 'main-only', (_event, args?: { host?: string }) =>
+    diagnoseGhAuth(args?.host)
+  )
 
-  ipc.handle(
+  trustedIpc.handle(
     'gh:listBindableAccounts',
+    'main-only',
     async (_event, args: { repoPath: string; repoId?: string; refreshCapability?: boolean }) => {
       const repo = assertRegisteredGitHubRepo(args, store)
       const localGitOptions = getGitHubLocalGitOptionArgs(store, repo)[0] ?? {}
@@ -52,8 +57,9 @@ export function registerGitHubAccountHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'gh:validateAccountBinding',
+    'main-only',
     async (_event, args: { repoPath: string; repoId?: string; host: string; user: string }) => {
       const repo = assertRegisteredGitHubRepo(args, store)
       const localGitOptions = getGitHubLocalGitOptionArgs(store, repo)[0] ?? {}

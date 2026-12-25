@@ -13,6 +13,7 @@ import type {
   SubscribeNativeChatTranscriptArgs
 } from '../native-chat/transcript-watching/transcript-watch-contract'
 import { abortWhenRendererGone } from './renderer-requests/renderer-lifetime-abort'
+import { createTrustedIpcRegistrar } from './renderer-requests/main-renderer-sender-trust'
 import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { openNativeChatTranscript } from '../native-chat/transcript-discovery/native-chat-open-wake'
 import type { IpcHandleRegistrar } from './lazy-ipc-handle-group'
@@ -205,18 +206,17 @@ async function handleSubscribe(event: IpcMainEvent, args: NativeChatSubscribeArg
         return
       }
       // Legacy clients ignore pending but still stop spinning on the empty snapshot.
-      const payload: NativeChatAppendedPayload = {
+      sender.send('nativeChat:appended', {
         subscriptionId,
         frame: { type: 'snapshot', messages: [], hasMore: false, pending: true }
-      }
-      sender.send('nativeChat:appended', payload)
+      } satisfies NativeChatAppendedPayload)
     },
     onInitialSnapshot: (messages, hasMore, _beforeOffset, error, lifecycle) => {
       if (!canPublish()) {
         return
       }
       // Put initial drain errors on the first frame so clients cannot remain stuck loading.
-      const payload: NativeChatAppendedPayload = {
+      sender.send('nativeChat:appended', {
         subscriptionId,
         frame: {
           type: 'snapshot',
@@ -225,8 +225,7 @@ async function handleSubscribe(event: IpcMainEvent, args: NativeChatSubscribeArg
           ...(error ? { error } : {}),
           ...(lifecycle ? { lifecycle } : {})
         }
-      }
-      sender.send('nativeChat:appended', payload)
+      } satisfies NativeChatAppendedPayload)
     },
     onReplace: (messages, hasMore, _beforeOffset, lifecycle) => {
       if (!canPublish()) {
@@ -234,27 +233,17 @@ async function handleSubscribe(event: IpcMainEvent, args: NativeChatSubscribeArg
       }
       sender.send('nativeChat:appended', {
         subscriptionId,
-        frame: {
-          type: 'replacement',
-          messages,
-          hasMore,
-          ...(lifecycle ? { lifecycle } : {})
-        }
+        frame: { type: 'replacement', messages, hasMore, ...(lifecycle ? { lifecycle } : {}) }
       } satisfies NativeChatAppendedPayload)
     },
     onAppend: (messages, lifecycle) => {
       if (!canPublish()) {
         return
       }
-      const payload: NativeChatAppendedPayload = {
+      sender.send('nativeChat:appended', {
         subscriptionId,
-        frame: {
-          type: 'appended',
-          messages,
-          ...(lifecycle ? { lifecycle } : {})
-        }
-      }
-      sender.send('nativeChat:appended', payload)
+        frame: { type: 'appended', messages, ...(lifecycle ? { lifecycle } : {}) }
+      } satisfies NativeChatAppendedPayload)
     }
   }
   let subscription: NativeChatTranscriptSubscription
@@ -282,54 +271,39 @@ async function handleSubscribe(event: IpcMainEvent, args: NativeChatSubscribeArg
   bySubId.set(subscriptionId, { subscription })
   liveSubscriptions.set(sender.id, bySubId)
   if (!subscription.watching && canPublish()) {
-    const payload: NativeChatAppendedPayload = {
+    sender.send('nativeChat:appended', {
       subscriptionId,
-      frame: {
-        type: 'snapshot',
-        messages: [],
-        hasMore: false,
-        error: 'Transcript unavailable'
-      }
-    }
-    sender.send('nativeChat:appended', payload)
+      frame: { type: 'snapshot', messages: [], hasMore: false, error: 'Transcript unavailable' }
+    } satisfies NativeChatAppendedPayload)
   }
 }
 
 /** Test-only: drop all live and pending transcript subscriptions between runs. */
 export function clearNativeChatSubscriptions(): void {
-  const senderIds = new Set([
-    ...senderLifetimes.keys(),
-    ...liveSubscriptions.keys(),
-    ...pendingSubscriptions.keys()
-  ])
-  for (const senderId of senderIds) {
-    teardownAllForSender(senderId)
-  }
+  const senderIds = new Set([...senderLifetimes.keys(), ...liveSubscriptions.keys(), ...pendingSubscriptions.keys()])
+  for (const senderId of senderIds) { teardownAllForSender(senderId) }
   pendingSubscriptions.clear()
 }
 
 export function registerNativeChatHandleChannels(ipc: IpcHandleRegistrar = ipcMain): void {
-  ipc.handle('nativeChat:readSession', (_event, args: NativeChatReadSessionArgs) =>
-    readSession(args)
-  )
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle('nativeChat:readSession', 'main-only', (_event, args: NativeChatReadSessionArgs) => readSession(args))
   // Failure output is local-only because paired hosts do not transmit agent output.
-  ipc.handle('nativeChat:conversationNameFailureOutput', (_event, sessionId: unknown) => {
+  trustedIpc.handle('nativeChat:conversationNameFailureOutput', 'main-only', (_event, sessionId: unknown) => {
     const naming = getStructuredAgentSessionHost()?.deps.conversationNaming
     return typeof sessionId === 'string' ? (naming?.failureOutput(sessionId) ?? null) : null
   })
 }
 
-export function handleNativeChatSubscribeEvent(
-  event: IpcMainEvent,
-  args: NativeChatSubscribeArgs
-): void {
+export function handleNativeChatSubscribeEvent(event: IpcMainEvent, args: NativeChatSubscribeArgs): void {
   void handleSubscribe(event, args)
 }
 
 export function registerNativeChatHandlers(): void {
   registerNativeChatHandleChannels(ipcMain)
-  ipcMain.on('nativeChat:subscribe', handleNativeChatSubscribeEvent)
-  ipcMain.on('nativeChat:unsubscribe', (event, args: { subscriptionId: string }) => {
+  const trustedIpc = createTrustedIpcRegistrar(ipcMain)
+  trustedIpc.on('nativeChat:subscribe', 'main-only', handleNativeChatSubscribeEvent)
+  trustedIpc.on('nativeChat:unsubscribe', 'main-only', (event, args: { subscriptionId: string }) => {
     teardownSubscription(event.sender.id, args.subscriptionId)
   })
 }

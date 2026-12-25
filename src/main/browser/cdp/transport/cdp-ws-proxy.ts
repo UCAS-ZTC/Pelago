@@ -16,6 +16,10 @@ import { CdpPageInputCommands, type ShowAgentPointer } from '../input/cdp-page-i
 import { admitCdpProxyRequest, verifyCdpProxyUpgrade } from './cdp-loopback-request-guard'
 import { parseCdpClientCommand } from './cdp-client-command'
 import {
+  registerInternalLoopbackControlPort,
+  unregisterInternalLoopbackControlPort
+} from '../../../pelago-direct/internal-loopback-ports'
+import {
   assertRemoteCliPageAccess,
   runUnderRemoteCliPageAdmission
 } from '../../routing/input-ownership/remote-cli-page-admission'
@@ -149,6 +153,9 @@ export class CdpWsProxy {
         const addr = this.httpServer!.address()
         if (typeof addr === 'object' && addr) {
           this.port = addr.port
+          const boundPort = this.port
+          registerInternalLoopbackControlPort(boundPort)
+          this.httpServer?.once('close', () => unregisterInternalLoopbackControlPort(boundPort))
           resolve(this.getEndpoint())
         } else {
           failStart(new Error('Failed to bind proxy server'))
@@ -167,6 +174,9 @@ export class CdpWsProxy {
       if (this.wss) {
         this.wss.close()
         this.wss = null
+      }
+      if (this.port > 0) {
+        unregisterInternalLoopbackControlPort(this.port)
       }
       if (this.httpServer) {
         this.httpServer.close()

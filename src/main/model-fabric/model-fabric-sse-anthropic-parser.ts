@@ -5,7 +5,11 @@ import {
 } from './model-fabric-anthropic-response-codec'
 import { extractAnthropicCacheSignal } from './model-fabric-cache-signal'
 import { emptyIrUsage, isJsonRecord, type ModelFabricIrStopReason } from './model-fabric-ir-types'
-import { iterateSseEvents } from './model-fabric-sse-usage'
+import {
+  buildMalformedSseErrorEvent,
+  buildStreamEndEvent,
+  iterateSseEvents
+} from './model-fabric-sse-usage'
 import {
   mergeStreamUsage,
   type ModelFabricStreamEvent,
@@ -52,6 +56,8 @@ export async function* parseAnthropicSseStream(
   let started = false
   let sawToolCall = false
   let sawStopReason = false
+  let sawOutput = false
+  let malformedEventCount = 0
   let blockSeq = 0
   let stopReason: ModelFabricIrStopReason = 'end_turn'
   let msgId = `msg_${Date.now()}`
@@ -69,9 +75,11 @@ export async function* parseAnthropicSseStream(
     try {
       parsed = JSON.parse(trimmed)
     } catch {
+      malformedEventCount += 1
       continue
     }
     if (!isJsonRecord(parsed)) {
+      malformedEventCount += 1
       continue
     }
     const type = typeof parsed.type === 'string' ? parsed.type : evt.event
@@ -128,6 +136,7 @@ export async function* parseAnthropicSseStream(
       const block = parsed.content_block
       const blockKey = `anth:${idx}:${blockSeq++}`
       if (block.type === 'thinking') {
+        sawOutput = true
         const rawSig = typeof block.signature === 'string' ? block.signature : ''
         openBlocks.set(idx, {
           blockKey,
@@ -140,6 +149,7 @@ export async function* parseAnthropicSseStream(
           yield { kind: 'block_delta', blockKey, deltaType: 'thinking', text: block.thinking }
         }
       } else if (block.type === 'redacted_thinking') {
+        sawOutput = true
         openBlocks.set(idx, {
           blockKey,
           blockKind: 'thinking',
@@ -149,6 +159,7 @@ export async function* parseAnthropicSseStream(
         })
         yield { kind: 'block_start', blockKey, blockKind: 'thinking' }
       } else if (block.type === 'text') {
+        sawOutput = true
         openBlocks.set(idx, { blockKey, blockKind: 'text', signature: '', sawInputDelta: false })
         yield { kind: 'block_start', blockKey, blockKind: 'text' }
         if (typeof block.text === 'string' && block.text) {
@@ -156,6 +167,7 @@ export async function* parseAnthropicSseStream(
         }
       } else if (block.type === 'tool_use' && typeof block.name === 'string' && block.name) {
         sawToolCall = true
+        sawOutput = true
         const callId = typeof block.id === 'string' && block.id ? block.id : `toolu_${blockSeq}`
         const hasInitInput = isJsonRecord(block.input) && Object.keys(block.input).length > 0
         openBlocks.set(idx, {
@@ -258,33 +270,37 @@ export async function* parseAnthropicSseStream(
       continue
     }
     if (type === 'message_stop') {
+      if (malformedEventCount > 0 && !sawOutput) {
+        yield buildMalformedSseErrorEvent(malformedEventCount)
+        return
+      }
       if (!started) {
         yield { kind: 'stream_start', id: msgId, model: msgModel }
       }
       for (const open of openBlocks.values()) {
-        for (const ev of buildCloseEvents(open)) {
-          yield ev
-        }
+        yield* buildCloseEvents(open)
       }
       openBlocks.clear()
       const finalStop = stopReason === 'end_turn' && sawToolCall ? 'tool_use' : stopReason
-      yield { kind: 'stream_end', stopReason: finalStop, usage: { ...usage } }
+      yield buildStreamEndEvent(finalStop, { ...usage }, malformedEventCount)
       return
     }
   }
 
+  if (malformedEventCount > 0 && !sawOutput) {
+    yield buildMalformedSseErrorEvent(malformedEventCount)
+    return
+  }
   if (!started) {
     yield { kind: 'stream_start', id: msgId, model: msgModel }
   }
   for (const open of openBlocks.values()) {
-    for (const ev of buildCloseEvents(open)) {
-      yield ev
-    }
+    yield* buildCloseEvents(open)
   }
   const finalStop: ModelFabricIrStopReason = sawStopReason
     ? stopReason === 'end_turn' && sawToolCall
       ? 'tool_use'
       : stopReason
     : 'incomplete'
-  yield { kind: 'stream_end', stopReason: finalStop, usage: { ...usage } }
+  yield buildStreamEndEvent(finalStop, { ...usage }, malformedEventCount)
 }

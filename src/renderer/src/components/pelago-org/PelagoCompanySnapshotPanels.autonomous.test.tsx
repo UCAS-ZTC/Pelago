@@ -48,6 +48,7 @@ function makeBaseDiff(
     modelFabricProvidersToUpdate: 0,
     modelFabricProvidersMissingKeys: 0,
     modelFabricPrivateNetworkCount: 0,
+    modelFabricOriginResetProviderIds: [],
     modelFabricRouteGroupsToAdd: 0,
     modelFabricRouteGroupsToUpdate: 0,
     modelFabricUnsupported: false,

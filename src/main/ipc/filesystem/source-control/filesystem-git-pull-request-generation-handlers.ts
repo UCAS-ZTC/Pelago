@@ -3,6 +3,7 @@ import {
   textGenerationFailureCodeFields
 } from '../../../../shared/text-generation/text-generation-failure-copy'
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 import type { IpcHandleRegistrar } from '../../lazy-ipc-handle-group'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import type { ResolvedSourceControlAiGenerationParams } from '../../../../shared/source-control/ai/source-control-ai-operation-resolution'
@@ -36,8 +37,10 @@ export function registerFilesystemGitPullRequestGenerationHandlers(
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
   const { store, commitMessageAgentEnv } = context
-  ipc.handle(
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle(
     'git:generatePullRequestFields',
+    'main-only',
     async (
       _event,
       args: {
@@ -61,12 +64,9 @@ export function registerFilesystemGitPullRequestGenerationHandlers(
       const baseSettings = store.getSettings()
       const requestSettings = {
         ...baseSettings,
-        ...(args.sourceControlAi !== undefined ? { sourceControlAi: args.sourceControlAi } : {}),
-        ...(args.agentCmdOverrides !== undefined
-          ? { agentCmdOverrides: args.agentCmdOverrides }
-          : {})
+        ...(args.sourceControlAi !== undefined ? { sourceControlAi: args.sourceControlAi } : {})
       }
-      const resolvedSettings = args.sourceControlAiResolvedParams
+      const rawResolved = args.sourceControlAiResolvedParams
         ? { ok: true as const, params: args.sourceControlAiResolvedParams }
         : resolveCommitMessageSettings(
             requestSettings,
@@ -74,6 +74,19 @@ export function registerFilesystemGitPullRequestGenerationHandlers(
             'pullRequest',
             await getRepoForSourceControlAi(store, args)
           )
+      const resolvedSettings = rawResolved.ok
+        ? {
+            ok: true as const,
+            params: {
+              ...rawResolved.params,
+              agentCommandOverride:
+                rawResolved.params.agentId === 'custom'
+                  ? undefined
+                  : baseSettings.agentCmdOverrides?.[rawResolved.params.agentId]?.trim() ||
+                    undefined
+            }
+          }
+        : rawResolved
       if (!resolvedSettings.ok) {
         return {
           success: false,
@@ -156,8 +169,9 @@ export function registerFilesystemGitPullRequestGenerationHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'git:cancelGeneratePullRequestFields',
+    'main-only',
     async (_event, args: { worktreePath: string; connectionId?: string }): Promise<void> => {
       if (args.connectionId) {
         return

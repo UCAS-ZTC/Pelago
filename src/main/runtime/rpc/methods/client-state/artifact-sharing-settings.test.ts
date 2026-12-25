@@ -148,8 +148,8 @@ it('refuses publishing changes from a browser and persists paired desktop consen
       await expect(callBrowser('settings.update', patch)).resolves.toMatchObject({
         ok: false,
         error: {
-          code: 'invalid_argument',
-          message: 'Change artifact publishing from the Pelago desktop app.'
+          code: 'forbidden',
+          message: expect.stringMatching(/browser-paired/)
         }
       })
       expect(readPersistedGrant()).toBe(false)

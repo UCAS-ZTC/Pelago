@@ -66,6 +66,7 @@ export function createOpenFileMutations(
   | 'markFileDirty'
   | 'setExternalMutation'
   | 'setLastKnownDiskSignature'
+  | 'setFileEncoding'
   | 'setTerminalArtifactGrant'
   | 'clearSelfMoveEcho'
   | 'clearUntitled'
@@ -207,7 +208,55 @@ export function createOpenFileMutations(
       set((s) => updateEditorBuffer(s, fileId, { externalMutation: mutation ?? undefined })),
 
     setLastKnownDiskSignature: (fileId, signature) =>
-      set((s) => updateEditorBuffer(s, fileId, { lastKnownDiskSignature: signature })),
+      set((s) => {
+        const updated = updateEditorBuffer(s, fileId, { lastKnownDiskSignature: signature })
+        if (updated !== s) {
+          return updated
+        }
+        // Keep every sibling view sharing this record synchronized even when the initiating view already matched.
+        const siblingIds = new Set(editorBufferSiblingViewIds(s, fileId))
+        siblingIds.add(fileId)
+        const hasDriftedSibling = s.openFiles.some(
+          (candidate) =>
+            siblingIds.has(candidate.id) &&
+            !Object.is(candidate.lastKnownDiskSignature, signature)
+        )
+        return hasDriftedSibling
+          ? writeEditorBuffer(s, fileId, { lastKnownDiskSignature: signature })
+          : s
+      }),
+
+    setFileEncoding: (fileId, encoding, opts) =>
+      set((s) => {
+        const target = s.openFiles.find((f) => f.id === fileId)
+        if (!target) {
+          return s
+        }
+        const nextRequested =
+          opts?.requested === true ? encoding : opts?.requested === false ? undefined : target.requestedEncoding
+        const nextNonce = opts?.bumpReload ? (target.fileContentReloadNonce ?? 0) + 1 : target.fileContentReloadNonce
+        if (
+          target.encoding === encoding &&
+          target.requestedEncoding === nextRequested &&
+          target.fileContentReloadNonce === nextNonce
+        ) {
+          return s
+        }
+        return {
+          openFiles: s.openFiles.map((f) =>
+            f.id === fileId
+              ? {
+                  ...f,
+                  encoding,
+                  ...(nextRequested !== undefined
+                    ? { requestedEncoding: nextRequested }
+                    : { requestedEncoding: undefined }),
+                  ...(nextNonce !== undefined ? { fileContentReloadNonce: nextNonce } : {})
+                }
+              : f
+          )
+        }
+      }),
 
     // Why: never touches readOnly, which also guards transcripts and keeps dirty drafts out of sessions.
     setTerminalArtifactGrant: (fileId, grantId) =>

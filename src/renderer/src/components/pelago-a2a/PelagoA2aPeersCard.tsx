@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { PelagoA2aPeerConfig } from '../../../../shared/pelago-a2a/pelago-a2a-contract'
@@ -47,6 +48,11 @@ export function PelagoA2aPeersCard({
   const formLocked = busyId !== null || offline
   const isSavingForm =
     busyId === 'add' || (editingPeer !== null && busyId === `edit:${editingPeer.peerId}`)
+  const missingPeerInputs = !name.trim() || !cardUrl.trim()
+  const addPeerDisabledReason =
+    !formLocked && missingPeerInputs
+      ? t('pelago.a2a.addPeerDisabledReason', 'Enter both the peer name and Agent Card URL first.')
+      : undefined
 
   const resetForm = () => {
     setEditingPeerId(null)
@@ -141,6 +147,30 @@ export function PelagoA2aPeersCard({
     })
   }
 
+  const savePeerButton = (
+    <Button size="xs" disabled={formLocked || missingPeerInputs} onClick={handleSavePeer}>
+      {editingPeer ? (
+        <>
+          {isSavingForm ? (
+            <Loader2 className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />
+          ) : (
+            <Save className="size-3" aria-hidden />
+          )}
+          {t('pelago.common.save', 'Save')}
+        </>
+      ) : (
+        <>
+          {isSavingForm ? (
+            <Loader2 className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />
+          ) : (
+            <Plus className="size-3" aria-hidden />
+          )}
+          {t('pelago.a2a.addPeer', 'Add Peer')}
+        </>
+      )}
+    </Button>
+  )
+
   return (
     <section className="@container flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs">
       <div className="flex items-center gap-2">
@@ -194,13 +224,13 @@ export function PelagoA2aPeersCard({
             onChange={(e) => setCardUrl(e.target.value)}
           />
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="w-full">
           <Input
             type="password"
             autoComplete="off"
             density="compact"
             disabled={formLocked}
-            className="min-w-44 flex-1"
+            className="w-full"
             value={bearerToken}
             placeholder={
               editingPeer?.hasToken && !clearToken
@@ -221,45 +251,47 @@ export function PelagoA2aPeersCard({
               }
             }}
           />
-          {editingPeer?.hasToken ? (
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-3">
+            {editingPeer?.hasToken ? (
+              <label className="flex items-center gap-1.5 text-3xs text-muted-foreground">
+                <Switch
+                  checked={clearToken}
+                  disabled={formLocked}
+                  onCheckedChange={setClearToken}
+                />
+                <span>{t('pelago.a2a.clearPeerToken', 'Clear token')}</span>
+              </label>
+            ) : null}
             <label className="flex items-center gap-1.5 text-3xs text-muted-foreground">
-              <Switch checked={clearToken} disabled={formLocked} onCheckedChange={setClearToken} />
-              <span>{t('pelago.a2a.clearPeerToken', 'Clear token')}</span>
+              <Switch
+                checked={allowPrivate}
+                disabled={formLocked}
+                onCheckedChange={setAllowPrivate}
+              />
+              <span>{t('pelago.a2a.allowPrivateLabel', 'Allow LAN / Loopback')}</span>
             </label>
-          ) : null}
-          <label className="flex items-center gap-1.5 text-3xs text-muted-foreground">
-            <Switch
-              checked={allowPrivate}
-              disabled={formLocked}
-              onCheckedChange={setAllowPrivate}
-            />
-            <span>{t('pelago.a2a.allowPrivateLabel', 'Allow LAN / Loopback')}</span>
-          </label>
-          <Button
-            size="xs"
-            disabled={formLocked || !name.trim() || !cardUrl.trim()}
-            onClick={handleSavePeer}
-          >
-            {editingPeer ? (
-              <>
-                {isSavingForm ? (
-                  <Loader2 className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />
-                ) : (
-                  <Save className="size-3" aria-hidden />
-                )}
-                {t('pelago.common.save', 'Save')}
-              </>
-            ) : (
-              <>
-                {isSavingForm ? (
-                  <Loader2 className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />
-                ) : (
-                  <Plus className="size-3" aria-hidden />
-                )}
-                {t('pelago.a2a.addPeer', 'Add Peer')}
-              </>
-            )}
-          </Button>
+          </div>
+          {addPeerDisabledReason ? (
+            <TooltipProvider delayDuration={150}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span
+                    className="inline-flex cursor-not-allowed"
+                    title={addPeerDisabledReason}
+                  >
+                    {savePeerButton}
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent side="top" sideOffset={4}>
+                  {addPeerDisabledReason}
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          ) : (
+            savePeerButton
+          )}
         </div>
       </div>
 

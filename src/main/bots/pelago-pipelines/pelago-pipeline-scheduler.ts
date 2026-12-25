@@ -134,6 +134,7 @@ export class PelagoPipelineScheduler {
       this.timer = null
       void this.sync()
     }, bounded)
+    this.timer.unref?.()
   }
 
   private async firePipelineIfAllowed(

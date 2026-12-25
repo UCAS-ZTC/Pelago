@@ -1244,6 +1244,7 @@ import {
 import { NetworkPortForwardAttachParams } from '../workspace/ports/port-forward-loopback-host'
 import {
   PelagoBrowserClearSessionParams,
+  PelagoBrowserListProfilesParams,
   PelagoBrowserOpenLoginParams,
   PelagoBrowserStatusParams
 } from '../ztc-bots/pelago-controlled-browser-contract'
@@ -2444,6 +2445,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'pelago.artifacts.remove': PelagoArtifactRemoveParams,
   'pelago.artifacts.verify': PelagoArtifactVerifyParams,
   'pelago.browser.clearSession': PelagoBrowserClearSessionParams,
+  'pelago.browser.listProfiles': PelagoBrowserListProfilesParams,
   'pelago.browser.openLoginWindow': PelagoBrowserOpenLoginParams,
   'pelago.browser.status': PelagoBrowserStatusParams,
   'pelago.digest.generate': PelagoDigestGenerateParams,

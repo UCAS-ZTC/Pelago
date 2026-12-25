@@ -6,14 +6,20 @@ import {
   saveDeepSeekApiKeyCredential
 } from '../../deepseek/deepseek-credential-commands'
 import type { RateLimitService } from '../../rate-limits/service/rate-limit-service'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 
 export function registerDeepSeekCredentialsHandlers(
   rateLimits: RateLimitService | null,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
-  ipc.handle('deepseekCredentials:getStatus', () => getDeepSeekCredentialsStatus())
-  ipc.handle('deepseekCredentials:saveApiKey', (_event, key: unknown) =>
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle('deepseekCredentials:getStatus', 'main-only', () =>
+    getDeepSeekCredentialsStatus()
+  )
+  trustedIpc.handle('deepseekCredentials:saveApiKey', 'main-only', (_event, key: unknown) =>
     saveDeepSeekApiKeyCredential(rateLimits, key)
   )
-  ipc.handle('deepseekCredentials:clearApiKey', () => clearDeepSeekApiKeyCredential(rateLimits))
+  trustedIpc.handle('deepseekCredentials:clearApiKey', 'main-only', () =>
+    clearDeepSeekApiKeyCredential(rateLimits)
+  )
 }

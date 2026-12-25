@@ -40,6 +40,7 @@ export async function readRuntimeFileContent(
   return {
     content: markup,
     isBinary: false,
+    ...(result.encoding ? { encoding: result.encoding } : {}),
     ...(result.fileIdentity ? { fileIdentity: result.fileIdentity } : {})
   }
 }
@@ -56,7 +57,8 @@ async function readRuntimeFileContentAsStored({
   terminalArtifactGrantId,
   expectedEnvironmentPairingRevision,
   pageOversizedBinary,
-  wakeWslDistro
+  wakeWslDistro,
+  encoding
 }: RuntimeFileReadArgs): Promise<RuntimeReadableFileContent> {
   assertExternalSshReadOwnership(target, connectionId, expectedExternalSshTargetId)
   if (target.kind !== 'environment' || !worktreeId) {
@@ -67,7 +69,8 @@ async function readRuntimeFileContentAsStored({
       ...localAccess(connectionId, access),
       ...(wakeWslDistro && !connectionId ? { wakeWslDistro } : {}),
       // A viewer reads images and PDFs by URL; baseline checks keep base64.
-      ...(pageOversizedBinary && !connectionId ? { rangePreview: true } : {})
+      ...(pageOversizedBinary && !connectionId ? { rangePreview: true } : {}),
+      ...(encoding ? { encoding } : {})
     })
   }
   // Why: decided synchronously so ordinary reads pin their pairing without an extra await.
@@ -89,7 +92,7 @@ async function readRuntimeFileContentAsStored({
 
   return readRemoteFileContent(
     { target, worktree: address.worktreeSelector, relativePath: address.relativePath },
-    { pageOversizedBinary: pageOversizedBinary === true }
+    { pageOversizedBinary: pageOversizedBinary === true, encoding }
   )
 }
 

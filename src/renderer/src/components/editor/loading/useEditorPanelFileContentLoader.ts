@@ -209,6 +209,7 @@ export function useEditorPanelFileContentLoader({
         const allowPagedPreview =
           !restoredOpenFile?.isDirty &&
           (!/\.(csv|tsv)$/i.test(filePath) || useAppStore.getState().editorDrafts[id] === undefined)
+        const requestedEncoding = restoredOpenFile?.requestedEncoding
         // Keep file authorization and editable drafts isolated between concurrent reads.
         const readArgs: RuntimeFileReadArgs = {
           target: readTarget,
@@ -222,10 +223,11 @@ export function useEditorPanelFileContentLoader({
           terminalArtifactGrantId: readGrantId,
           expectedEnvironmentPairingRevision: readGrantPairing,
           pageOversizedBinary: true,
-          ...(options?.wakeWslDistro ? { wakeWslDistro: true } : {})
+          ...(options?.wakeWslDistro ? { wakeWslDistro: true } : {}),
+          ...(requestedEncoding ? { encoding: requestedEncoding } : {})
         }
         const readPathKey = `${readScope ?? ''}::${filePath}`
-        const key = `${readPathKey}::${JSON.stringify(acquisition?.provenance)}::${access?.kind ?? ''}${allowPagedPreview ? '' : '::editable'}${options?.wakeWslDistro ? '::wake' : ''}`
+        const key = `${readPathKey}::${JSON.stringify(acquisition?.provenance)}::${access?.kind ?? ''}${allowPagedPreview ? '' : '::editable'}${options?.wakeWslDistro ? '::wake' : ''}${requestedEncoding ? `::enc:${requestedEncoding}` : ''}`
         const result = await readEditorPanelFileContent(key, options, () =>
           readEditorCsvFileContent(readArgs, allowPagedPreview)
         )
@@ -265,26 +267,19 @@ export function useEditorPanelFileContentLoader({
             : readArgs
           : null
         const loaded = byteSource ? { ...result, byteSource } : result
+        const loadedEncoding = (result as { encoding?: string }).encoding ?? requestedEncoding
+        if (!result.isBinary && loadedEncoding) {
+          state.setFileEncoding(id, loadedEncoding)
+        }
         setFileContents((prev) =>
           requestCurrent() ? { ...prev, [id]: keepShownCsvPreview(prev[id], loaded) } : prev
         )
         stampCleanTabDiskBaseline(id, result)
       } catch (err) {
-        if (!requestCurrent()) {
-          return
-        }
-        const failure = getEditorFileLoadFailureContent(
-          useAppStore.getState(),
-          worktreeId,
-          readConnectionId,
-          err
-        )
+        if (!requestCurrent()) { return }
+        const failure = getEditorFileLoadFailureContent(useAppStore.getState(), worktreeId, readConnectionId, err)
         applyEditorFileLoadFailure({
-          error: err,
-          fileId: id,
-          filePath,
-          tabs: openFilesRef.current,
-          failure,
+          error: err, fileId: id, filePath, tabs: openFilesRef.current, failure,
           setFileContents: (update) =>
             setFileContents((prev) =>
               requestCurrent() ? (typeof update === 'function' ? update(prev) : update) : prev

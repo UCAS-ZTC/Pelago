@@ -5,6 +5,7 @@ import { McpServerPreviewPaste } from '../../../../shared/rpc-contract/mcp-serve
 import { listMcpServers } from '../../../mcp-servers/mcp-host-list'
 import { mcpServersOfPaste } from '../../../mcp-servers/mcp-server-paste'
 import { defineMethod } from '../core'
+import { assertHostMcpReadCaller } from './mcp-servers-auth'
 import { onHost } from './mcp-servers'
 
 export const MCP_SERVER_PASTE_METHODS = [
@@ -12,8 +13,9 @@ export const MCP_SERVER_PASTE_METHODS = [
     name: 'mcpServers.previewPaste',
     permission: 'workspace',
     params: McpServerPreviewPaste,
-    handler: (params, context) =>
-      onHost(context, async () => {
+    handler: (params, context) => {
+      assertHostMcpReadCaller(context)
+      return onHost(context, async () => {
         // The names Add would keep: a taken one becomes name-2, as a paste's does.
         const taken = new Set((await listMcpServers()).map((server) => server.name))
         const servers = mcpServersOfPaste(params.source).map((server) => {
@@ -27,5 +29,6 @@ export const MCP_SERVER_PASTE_METHODS = [
         })
         return { servers }
       })
+    }
   })
 ]

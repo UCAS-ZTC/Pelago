@@ -137,4 +137,21 @@ describe('nativeChatTurnFold', () => {
       .map((row) => row.id)
     expect(visibleIds).toEqual(['m0', 'm1', 'm4'])
   })
+
+  it('[R2-12] keeps the last non-empty partial assistant prose visible outside collapsed failed-turn disclosure while folding earlier work', () => {
+    const failureNotice: NativeChatBlock = {
+      type: 'text',
+      text: 'upstream_stream_reset: socket hang up',
+      tone: 'error'
+    }
+    const folded = foldedRows([
+      ['user', [text('Summarize the report.')]],
+      ['assistant', [text('Reading file first.'), call]],
+      ['tool', [result]],
+      ['assistant', [text('Partial streamed summary before reset\n\n[Stream interrupted before completion]')]],
+      ['system', [failureNotice]]
+    ])
+    // Only pre-tool narration (1) and tool result (2) fold; partial assistant prose (3) and error row (4) stay visible!
+    expect(folded).toEqual([1, 2])
+  })
 })

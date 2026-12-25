@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
 import {
   GenerateIssueSummary,
@@ -17,7 +18,8 @@ export function registerJiraIssueSummaryGenerationHandlers(
   commitMessageAgentEnv?: CommitMessageAgentEnvironmentResolvers,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
-  ipc.handle('jira:generateIssueSummary', async (event, args: unknown) => {
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle('jira:generateIssueSummary', 'main-only', async (event, args: unknown) => {
     const request = GenerateIssueSummary.parse(args)
     const owner = `window:${event.sender.id}`
     const cancel = (): void => cancelJiraIssueSummaryRequest(owner, request)
@@ -35,7 +37,7 @@ export function registerJiraIssueSummaryGenerationHandlers(
       releaseDestroyed()
     }
   })
-  ipc.handle('jira:cancelGenerateIssueSummary', (event, args: unknown) => {
+  trustedIpc.handle('jira:cancelGenerateIssueSummary', 'main-only', (event, args: unknown) => {
     cancelJiraIssueSummaryRequest(
       `window:${event.sender.id}`,
       CancelGenerateIssueSummary.parse(args)

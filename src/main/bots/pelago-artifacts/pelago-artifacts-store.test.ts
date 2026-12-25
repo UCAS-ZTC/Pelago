@@ -270,4 +270,30 @@ describe('PelagoArtifactsStore & source-reader security boundaries', () => {
       })
     ).rejects.toThrow(/confined/i)
   })
+
+  it('[R1-04] opens transactionally with WAL user_version and throttles retention pruning without serving expired artifacts', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'pelago-art-wal-'))
+    tempDirs.push(dir)
+    const dbPath = join(dir, 'artifacts.sqlite')
+    const store = PelagoArtifactsStore.open(dbPath)
+    try {
+      const expired = verifyClaimsDeterministically({
+        title: 'Expired Metric',
+        producerKind: 'bot_cli',
+        producerBotId: 'bot-a',
+        source: { kind: 'inline_text', label: 'old.md', text: 'Margin 50%' },
+        claims: [{ extractionClass: 'metric', extractionText: 'Margin 50%' }]
+      })
+      store.save({ ...expired, expiresAt: Date.now() - 5_000 })
+      // Even before the 50-write throttle fires, reads never return expired artifacts.
+      expect(store.getManySummaries([expired.artifactId])).toHaveLength(0)
+      expect(store.list({ botId: 'bot-a' })).toHaveLength(0)
+
+      // Explicit prune removes expired rows cleanly.
+      const pruned = store.pruneRetention(Date.now())
+      expect(pruned).toBeGreaterThanOrEqual(1)
+    } finally {
+      store.dispose()
+    }
+  })
 })

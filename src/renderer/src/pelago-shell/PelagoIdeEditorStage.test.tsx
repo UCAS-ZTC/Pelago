@@ -37,8 +37,13 @@ vi.mock(
 
 import { PelagoIdeEditorStage } from './PelagoIdeEditorStage'
 import { PelagoIdeNewFileBar } from './PelagoIdeNewFileBar'
+import { PelagoIdeBreadcrumbs } from './PelagoIdeBreadcrumbs'
+import { EditorHeaderHostContext } from '@/components/editor/panel/EditorPanelShell'
+import { EditorPanelHeader } from '@/components/editor/panel/header/EditorPanelHeader'
+import { DiffNavigationProvider } from '@/components/editor/diff/review/diff-navigation-context'
 import { createWorkspaceCodeFile, validateNewWorkspaceFilePath } from './pelago-ide-new-file'
 import { setPelagoExperienceMode } from '@/app-shell/appearance/pelago-experience-mode-store'
+import { useMemo, useState } from 'react'
 
 const initialStoreState = useAppStore.getState()
 
@@ -350,5 +355,171 @@ describe('PelagoIdeEditorStage', () => {
         configurable: true
       })
     }
+  })
+
+  it('collapses 3-layer editor chrome into 2 rows by hosting EditorPanelHeader actions inside PelagoIdeBreadcrumbs for .ts, .md, and Diff tabs (R2-30)', async () => {
+    const onToggleSideBySide = vi.fn()
+    const onToggleToc = vi.fn()
+    const onEditorToggleChange = vi.fn()
+
+    function HostedHarness({
+      file,
+      isMarkdown,
+      isDiffSurface,
+      isSingleDiff,
+      hasEditorToggle,
+      canShowToc
+    }: {
+      file: {
+        id: string
+        filePath: string
+        relativePath: string
+        worktreeId: string
+        language: string
+        isDirty: boolean
+        mode: 'edit' | 'diff'
+        diffSource?: 'unstaged'
+      }
+      isMarkdown: boolean
+      isDiffSurface: boolean
+      isSingleDiff: boolean
+      hasEditorToggle: boolean
+      canShowToc: boolean
+    }): React.JSX.Element {
+      const [slotEl, setSlotEl] = useState<HTMLDivElement | null>(null)
+      const headerHostValue = useMemo(
+        () => ({ hostInBreadcrumbs: true, container: slotEl }),
+        [slotEl]
+      )
+      return (
+        <TooltipProvider>
+          <DiffNavigationProvider>
+            <div data-test-stage="">
+              <div data-pelago-ide-editor-tabs="" />
+              <PelagoIdeBreadcrumbs
+                worktreeId={file.worktreeId}
+                activeFile={file as never}
+                pane="left"
+                actionsSlotRef={setSlotEl}
+              />
+              <EditorHeaderHostContext.Provider value={headerHostValue}>
+                <EditorPanelHeader
+                  activeFile={file as never}
+                  viewStateId={file.id}
+                  copiedPathVisible={false}
+                  isSingleDiff={isSingleDiff}
+                  isDiffSurface={isDiffSurface}
+                  isMarkdown={isMarkdown}
+                  isCsv={false}
+                  isNotebook={false}
+                  hasEditorToggle={hasEditorToggle}
+                  availableEditorToggleModes={isMarkdown ? ['source', 'rich', 'preview'] : []}
+                  effectiveToggleValue={isMarkdown ? 'rich' : 'source'}
+                  canOpenPreview={false}
+                  canShowMarkdownPreview={false}
+                  canShowMarkdownTableOfContents={canShowToc}
+                  isMarkdownTableOfContentsDisabled={false}
+                  shouldShowMarkdownExportAction={isMarkdown}
+                  canExportMarkdownToPdf={isMarkdown}
+                  showMarkdownTableOfContents={false}
+                  canShowMarkdownFrontmatterToggle={false}
+                  markdownFrontmatterVisible={false}
+                  sideBySide={true}
+                  openFileState={{ canOpen: isSingleDiff }}
+                  onCopyPath={vi.fn()}
+                  onOpenDiffTargetFile={vi.fn()}
+                  onOpenPreview={vi.fn()}
+                  onOpenMarkdownPreview={vi.fn()}
+                  onToggleSideBySide={onToggleSideBySide}
+                  onEditorToggleChange={onEditorToggleChange}
+                  onToggleMarkdownTableOfContents={onToggleToc}
+                  onToggleMarkdownFrontmatter={vi.fn()}
+                  onExportMarkdownToPdf={vi.fn()}
+                  hostInBreadcrumbs
+                  hostedPortalContainer={slotEl}
+                />
+              </EditorHeaderHostContext.Provider>
+            </div>
+          </DiffNavigationProvider>
+        </TooltipProvider>
+      )
+    }
+
+    // 1) Plain TypeScript file: strictly 2 header rows (tabs + breadcrumbs), zero .editor-header bar.
+    const { container, rerender } = render(
+      <HostedHarness
+        file={{
+          id: 'D:/repo/app.ts',
+          filePath: 'D:/repo/app.ts',
+          relativePath: 'app.ts',
+          worktreeId: 'wt-1',
+          language: 'typescript',
+          isDirty: false,
+          mode: 'edit'
+        }}
+        isMarkdown={false}
+        isDiffSurface={false}
+        isSingleDiff={false}
+        hasEditorToggle={false}
+        canShowToc={false}
+      />
+    )
+    await waitFor(() =>
+      expect(container.querySelector('[data-pelago-ide-breadcrumb-actions="left"] [data-pelago-ide-hosted-editor-actions]')).toBeTruthy()
+    )
+    expect(container.querySelector('.editor-header')).toBeNull()
+
+    // 2) Markdown file: ToC & view toggle actions live inside breadcrumbs row, still zero .editor-header bar!
+    rerender(
+      <HostedHarness
+        file={{
+          id: 'D:/repo/README.md',
+          filePath: 'D:/repo/README.md',
+          relativePath: 'README.md',
+          worktreeId: 'wt-1',
+          language: 'markdown',
+          isDirty: false,
+          mode: 'edit'
+        }}
+        isMarkdown
+        isDiffSurface={false}
+        isSingleDiff={false}
+        hasEditorToggle
+        canShowToc
+      />
+    )
+    expect(container.querySelector('.editor-header')).toBeNull()
+    const tocBtn = container.querySelector(
+      '[data-pelago-ide-breadcrumb-actions="left"] button[aria-label="Table of Contents"]'
+    ) as HTMLButtonElement
+    expect(tocBtn).toBeTruthy()
+    fireEvent.click(tocBtn)
+    expect(onToggleToc).toHaveBeenCalledTimes(1)
+
+    // 3) Single Diff file: Prev/Next change & Open file actions live inside breadcrumbs row, still zero .editor-header bar!
+    rerender(
+      <HostedHarness
+        file={{
+          id: 'diff:wt-1:unstaged:app.ts',
+          filePath: 'D:/repo/app.ts',
+          relativePath: 'app.ts',
+          worktreeId: 'wt-1',
+          language: 'typescript',
+          isDirty: false,
+          mode: 'diff',
+          diffSource: 'unstaged'
+        }}
+        isMarkdown={false}
+        isDiffSurface
+        isSingleDiff
+        hasEditorToggle={false}
+        canShowToc={false}
+      />
+    )
+    expect(container.querySelector('.editor-header')).toBeNull()
+    const actionsSlot = container.querySelector('[data-pelago-ide-breadcrumb-actions="left"]')!
+    expect(actionsSlot.querySelector('button[aria-label="Open file"]')).toBeTruthy()
+    expect(actionsSlot.querySelector('button[aria-label="Previous change"]')).toBeTruthy()
+    expect(actionsSlot.querySelector('button[aria-label="Next change"]')).toBeTruthy()
   })
 })

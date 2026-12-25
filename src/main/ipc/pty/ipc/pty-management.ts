@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 import { DegradedDaemonPtyProvider } from '../../../daemon/providers/routing/degraded-daemon-pty-provider'
 import type { DaemonPtyAdapter } from '../../../daemon/providers/adapter/daemon-pty-adapter'
 import {
@@ -130,6 +131,7 @@ export async function confirmNoDaemonSessionsRemain(): Promise<boolean> {
 export function registerDaemonManagementHandlers(
   ipc: Pick<typeof ipcMain, 'handle'> = ipcMain
 ): void {
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
   if (ipc === ipcMain) {
     const suffixes =
       'listSessions killAll killOne restart macTccAttribution resetFolderAccess severedDaemon restartSeveredDaemon asyncIoHealth'
@@ -138,7 +140,7 @@ export function registerDaemonManagementHandlers(
     }
   }
 
-  ipc.handle('pty:management:asyncIoHealth', async (): Promise<DaemonAsyncIoStatus> => {
+  trustedIpc.handle('pty:management:asyncIoHealth', 'main-only', async (): Promise<DaemonAsyncIoStatus> => {
     const provider = getDaemonProvider()
     if (!provider) {
       return { state: 'unverifiable' }
@@ -157,67 +159,53 @@ export function registerDaemonManagementHandlers(
   })
 
   // Live terminals may outlast deleted AppImage runtime files; offer verified restart recovery.
-  ipc.handle('pty:management:severedDaemon', async () => ({
+  trustedIpc.handle('pty:management:severedDaemon', 'main-only', async () => ({
     severed: await readSeveredDaemonStatus().catch(() => null)
   }))
-  ipc.handle(
-    'pty:management:restartSeveredDaemon',
-    async (_event, args: unknown): Promise<SeveredDaemonRestartResult> => {
-      const expected = parseSeveredDaemonIncarnation(args)
-      if (!expected) {
-        return { status: 'refused', reason: 'unverifiable' }
-      }
-      return restartSeveredDaemon(expected)
+  trustedIpc.handle('pty:management:restartSeveredDaemon', 'main-only', async (_event, args: unknown): Promise<SeveredDaemonRestartResult> => {
+    const expected = parseSeveredDaemonIncarnation(args)
+    if (!expected) {
+      return { status: 'refused', reason: 'unverifiable' }
     }
-  )
+    return restartSeveredDaemon(expected)
+  })
 
   // The focus-time poll carries macOS attribution and folder-access evidence (STA-3491, STA-7948).
-  ipc.handle(
-    'pty:management:macTccAttribution',
-    async (): Promise<{
-      health: MacDaemonTccAttributionHealth
-      folderAccessMismatch: DaemonFolderAccessMismatchNotice | null
-    }> => {
-      // Independent evidence reads must not erase folder-access state when health probing fails.
-      const health = await getCurrentDaemonMacTccAttributionHealth().catch(
-        (): MacDaemonTccAttributionHealth => 'unknown'
-      )
-      const identity = readCurrentDaemonIdentity()
-      // Returning from System Settings is the opportunity to detect completed repair.
-      await refreshDaemonFolderAccessProbe(identity).catch(() => {})
-      return { health, folderAccessMismatch: getDaemonFolderAccessMismatch(identity) }
-    }
-  )
+  trustedIpc.handle('pty:management:macTccAttribution', 'main-only', async (): Promise<{
+    health: MacDaemonTccAttributionHealth
+    folderAccessMismatch: DaemonFolderAccessMismatchNotice | null
+  }> => {
+    // Independent evidence reads must not erase folder-access state when health probing fails.
+    const health = await getCurrentDaemonMacTccAttributionHealth().catch(
+      (): MacDaemonTccAttributionHealth => 'unknown'
+    )
+    const identity = readCurrentDaemonIdentity()
+    // Returning from System Settings is the opportunity to detect completed repair.
+    await refreshDaemonFolderAccessProbe(identity).catch(() => {})
+    return { health, folderAccessMismatch: getDaemonFolderAccessMismatch(identity) }
+  })
 
   // Clearing TCC state and prompting require an explicit user action; keep them out of polling.
-  ipc.handle(
-    'pty:management:resetFolderAccess',
-    async (): Promise<DaemonFolderAccessResetResult> => {
-      try {
-        return await resetFolderAccessForDaemon(readCurrentDaemonIdentity())
-      } catch {
-        return { outcome: 'unsupported' }
-      }
+  trustedIpc.handle('pty:management:resetFolderAccess', 'main-only', async (): Promise<DaemonFolderAccessResetResult> => {
+    try {
+      return await resetFolderAccessForDaemon(readCurrentDaemonIdentity())
+    } catch {
+      return { outcome: 'unsupported' }
     }
-  )
+  })
 
-  ipc.handle(
-    'pty:management:listSessions',
-    async (): Promise<{ sessions: DaemonSessionInfo[]; degraded: boolean }> => {
-      const sessions = await collectSessions(getDaemonAdapters())
-      return { sessions, degraded: isDaemonDegraded() }
-    }
-  )
+  trustedIpc.handle('pty:management:listSessions', 'main-only', async (): Promise<{ sessions: DaemonSessionInfo[]; degraded: boolean }> => {
+    const sessions = await collectSessions(getDaemonAdapters())
+    return { sessions, degraded: isDaemonDegraded() }
+  })
 
   // Stop sessions across current and legacy adapters while leaving daemon processes alive.
-  ipc.handle(
-    'pty:management:killAll',
-    async (): Promise<{
-      killedCount: number
-      remainingCount: number
-      killedSessionIds: string[]
-      listingIncomplete?: boolean
-    }> => {
+  trustedIpc.handle('pty:management:killAll', 'main-only', async (): Promise<{
+    killedCount: number
+    remainingCount: number
+    killedSessionIds: string[]
+    listingIncomplete?: boolean
+  }> => {
       const adapters = getDaemonAdapters()
       if (adapters.length === 0 && isLocalPtyStartupDeferred()) {
         return { killedCount: 0, remainingCount: 0, killedSessionIds: [] }
@@ -282,32 +270,29 @@ export function registerDaemonManagementHandlers(
     }
   )
 
-  ipc.handle(
-    'pty:management:killOne',
-    async (_event, args: { sessionId: string }): Promise<{ success: boolean }> => {
-      if (typeof args?.sessionId !== 'string' || args.sessionId.length === 0) {
-        return { success: false }
-      }
-      const adapters = getDaemonAdapters()
-      const sessions = await collectSessions(adapters)
-      const match = sessions.find((s) => s.sessionId === args.sessionId)
-      if (!match) {
-        return { success: false }
-      }
-      const owner = adapters.find((a) => a.protocolVersion === match.protocolVersion)
-      if (!owner) {
-        return { success: false }
-      }
-      try {
-        await owner.shutdown(args.sessionId, { immediate: true })
-        return { success: true }
-      } catch {
-        return { success: false }
-      }
+  trustedIpc.handle('pty:management:killOne', 'main-only', async (_event, args: { sessionId: string }): Promise<{ success: boolean }> => {
+    if (typeof args?.sessionId !== 'string' || args.sessionId.length === 0) {
+      return { success: false }
     }
-  )
+    const adapters = getDaemonAdapters()
+    const sessions = await collectSessions(adapters)
+    const match = sessions.find((s) => s.sessionId === args.sessionId)
+    if (!match) {
+      return { success: false }
+    }
+    const owner = adapters.find((a) => a.protocolVersion === match.protocolVersion)
+    if (!owner) {
+      return { success: false }
+    }
+    try {
+      await owner.shutdown(args.sessionId, { immediate: true })
+      return { success: true }
+    } catch {
+      return { success: false }
+    }
+  })
 
-  ipc.handle('pty:management:restart', async (): Promise<{ success: boolean }> => {
+  trustedIpc.handle('pty:management:restart', 'main-only', async (): Promise<{ success: boolean }> => {
     try {
       if (isLocalPtyStartupDeferred()) {
         await ensureTerminalRuntimeStartupServices().localPtyProviderReady

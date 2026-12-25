@@ -8,20 +8,26 @@ import {
   saveMiniMaxSessionCookieCredential
 } from '../../minimax/minimax-credential-commands'
 import type { RateLimitService } from '../../rate-limits/service/rate-limit-service'
+import { createTrustedIpcRegistrar } from '../renderer-requests/main-renderer-sender-trust'
 
 export function registerMiniMaxCredentialsHandlers(
   rateLimits: RateLimitService | null,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
-  ipc.handle('minimaxCredentials:getStatus', () => getMiniMaxCredentialsStatus())
-  ipc.handle('minimaxCredentials:saveCookie', (_event, cookie: unknown) =>
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
+  trustedIpc.handle('minimaxCredentials:getStatus', 'main-only', () =>
+    getMiniMaxCredentialsStatus()
+  )
+  trustedIpc.handle('minimaxCredentials:saveCookie', 'main-only', (_event, cookie: unknown) =>
     saveMiniMaxSessionCookieCredential(rateLimits, cookie)
   )
-  ipc.handle('minimaxCredentials:clearCookie', () =>
+  trustedIpc.handle('minimaxCredentials:clearCookie', 'main-only', () =>
     clearMiniMaxSessionCookieCredential(rateLimits)
   )
-  ipc.handle('minimaxCredentials:saveApiKey', (_event, key: unknown) =>
+  trustedIpc.handle('minimaxCredentials:saveApiKey', 'main-only', (_event, key: unknown) =>
     saveMiniMaxApiKeyCredential(rateLimits, key)
   )
-  ipc.handle('minimaxCredentials:clearApiKey', () => clearMiniMaxApiKeyCredential(rateLimits))
+  trustedIpc.handle('minimaxCredentials:clearApiKey', 'main-only', () =>
+    clearMiniMaxApiKeyCredential(rateLimits)
+  )
 }

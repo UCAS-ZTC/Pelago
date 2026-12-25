@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../../lazy-ipc-handle-group'
+import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 import type { GitPushTarget } from '../../../../shared/worktree/types'
 import { gitFastForward, gitPull, gitPush } from '../../../git/remotes/remote'
 import { gitPullRebaseFromBase } from '../../../git/remotes/remote-rebase'
@@ -19,10 +20,12 @@ export function registerGitRemoteBranchMutationHandlers(
   context: FilesystemHandlerContext,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
+  const trustedIpc = createTrustedIpcRegistrar(ipc)
   const { store } = context
 
-  ipc.handle(
+  trustedIpc.handle(
     'git:push',
+    'main-only',
     async (
       _event,
       args: {
@@ -67,8 +70,9 @@ export function registerGitRemoteBranchMutationHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'git:pull',
+    'main-only',
     async (
       _event,
       args: {
@@ -108,8 +112,9 @@ export function registerGitRemoteBranchMutationHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'git:fastForward',
+    'main-only',
     async (
       _event,
       args: {
@@ -149,8 +154,9 @@ export function registerGitRemoteBranchMutationHandlers(
     }
   )
 
-  ipc.handle(
+  trustedIpc.handle(
     'git:rebaseFromBase',
+    'main-only',
     async (
       _event,
       args: { worktreePath: string; baseRef: string; connectionId?: string }

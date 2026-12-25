@@ -46,7 +46,17 @@ export class ModelFabricRuntimeService {
       onUsage: (record) => void this.handleUsage(record),
       checkBudgetLock: (botId) => this.checkBudgetLock(botId)
     })
+    if (
+      options.affinityStore?.loadActiveAsync &&
+      (options.affinityStore.shouldEagerHydrate?.() ?? true)
+    ) {
+      void this.hydrateCacheAffinity()
+    }
   }
+
+  /** Non-blocking background hydration of persisted prompt-cache affinity entries via DB worker. */
+  hydrateCacheAffinity = (now?: number): Promise<void> =>
+    this.gateway.inProcessDeps().affinity.hydrateAsync(now)
 
   setBotResolver = (resolver: (botId: string) => Bot | undefined): void => {
     this.botResolver = resolver

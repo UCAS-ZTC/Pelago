@@ -17,6 +17,7 @@ import {
 import { decodeWindowsShellOutput } from '../../../../windows/windows-shell-output-decoding'
 import { windowsFsPath } from '../../../../wsl/filesystem/wsl-unc-drive-fs-path'
 import { defineMethod, type RpcAnyMethodDeclaration } from '../../core'
+import { assertHostDesktopOwner } from '../bots-caller-gates'
 
 const DEFAULT_EXEC_TIMEOUT_MS = 30_000
 const MAX_EXEC_CAPTURE_BYTES = 512 * 1024
@@ -68,7 +69,12 @@ export const WORKSPACE_EXEC_METHOD = defineMethod({
   name: WORKSPACE_EXEC_METHOD_NAME,
   permission: 'workspace',
   params: WorkspaceExecParams,
-  handler: async (params, { runtime, signal, connectionId }): Promise<WorkspaceExecResult> => {
+  handler: async (params, context): Promise<WorkspaceExecResult> => {
+    assertHostDesktopOwner(
+      context,
+      'Only the desktop owner or an authenticated headless runtime host can execute workspace commands.'
+    )
+    const { runtime, signal, connectionId } = context
     const command = params.command.trim()
     if (!command) {
       throw new Error('Shell command must be non-empty.')

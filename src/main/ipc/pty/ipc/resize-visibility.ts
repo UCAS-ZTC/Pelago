@@ -280,14 +280,20 @@ export function installPtyResizeVisibilityIpc(session: PtyIpcSession): void {
   })
 
   ipcMain.removeAllListeners('pty:signal')
-  ipcMain.on('pty:signal', (_event, args: { id: string; signal: string }) => {
+  ipcMain.on('pty:signal', (event, args: { id: string; signal: string }) => {
+    if (!isMainWindowPtyIpcEvent(event, mainWindow)) {
+      return
+    }
     tryGetProviderForPty(args.id)
       ?.sendSignal(args.id, args.signal)
       .catch(() => {})
   })
 
   ipcMain.removeAllListeners('pty:clearBuffer')
-  ipcMain.on('pty:clearBuffer', (_event, args: { id: string }) => {
+  ipcMain.on('pty:clearBuffer', (event, args: { id: string }) => {
+    if (!isMainWindowPtyIpcEvent(event, mainWindow)) {
+      return
+    }
     // Clear provider-side state so prompt repaint cannot reuse a stale cursor row.
     tryGetProviderForPty(args.id)
       ?.clearBuffer(args.id)
@@ -296,7 +302,10 @@ export function installPtyResizeVisibilityIpc(session: PtyIpcSession): void {
   })
 
   ipcMain.removeAllListeners('pty:resetInputModes')
-  ipcMain.on('pty:resetInputModes', (_event, args: { id: string }) => {
+  ipcMain.on('pty:resetInputModes', (event, args: { id: string }) => {
+    if (!isMainWindowPtyIpcEvent(event, mainWindow)) {
+      return
+    }
     // Older daemon/relay rejection leaves its model modes until reattach.
     tryGetProviderForPty(args.id)
       ?.resetInputModes(args.id)
