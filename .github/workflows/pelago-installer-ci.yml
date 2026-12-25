@@ -80,6 +80,10 @@ jobs:
         shell: pwsh
         run: node config/nsis/run-rollback-verification.mjs
 
+      - name: Build workspace packages for Vitest contract suite
+        shell: pwsh
+        run: pnpm run build:packages
+
       - name: Run installer rollback Vitest contract suite
         shell: pwsh
         run: pnpm exec vitest run --config config/vitest.config.ts config/scripts/ztc/pelago-installer-rollback.test.ts

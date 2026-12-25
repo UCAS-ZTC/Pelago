@@ -90,6 +90,7 @@ function findTmpFilesRecursive(dir: string): string[] {
 }
 
 beforeEach(() => {
+  vi.spyOn(process, 'platform', 'get').mockReturnValue('win32')
   state.profileRoot = makeTempDir('pelago-snap-profile-')
   state.renameFailuresRemaining = 0
   state.unlinkFailuresRemaining = 0
@@ -99,6 +100,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.restoreAllMocks()
   while (tempDirs.length > 0) {
     const dir = tempDirs.pop()!
     rmSync(dir, { recursive: true, force: true })

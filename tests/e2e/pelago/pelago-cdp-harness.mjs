@@ -4,7 +4,6 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
 
 function removeDirBestEffort(targetDir) {
   try {
@@ -311,16 +310,8 @@ export async function createCdpSession(wsUrl) {
   }
 }
 
-export async function startFakeUpstreamServer(repoRoot = process.cwd(), port = 0) {
-  const scriptPath = path.join(
-    repoRoot,
-    '.agents',
-    'skills',
-    'pelago-reality-qa',
-    'scripts',
-    'fake-upstream-server.mjs'
-  )
-  const mod = await import(pathToFileURL(scriptPath).href)
+export async function startFakeUpstreamServer(_repoRoot = process.cwd(), port = 0) {
+  const mod = await import('./pelago-fake-upstream-server.mjs')
   const { server, state } = mod.createPelagoFakeUpstreamServer()
   await new Promise((resolve, reject) => {
     server.once('error', reject)
