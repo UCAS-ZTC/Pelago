@@ -40,6 +40,7 @@ import {
 import { isHoldingForNewerProtocolDaemon } from '../../daemon/providers/routing/daemon-newer-protocol-hold'
 import { getDaemonProvider } from '../../daemon/providers/lifecycle/daemon-provider-state'
 import { isLocalPtyStartupDeferred } from '../pty-startup/main-process-pty-startup'
+import { sanitizePelagoDialogOptions } from '../../../shared/i18n/pelago-brand-copy'
 import type { MainWindowOpenOptions } from '../../window/main-window/main-window-contracts'
 import type { DesktopActivationRequest } from '../serve-launch/serve-desktop-activation'
 
@@ -145,8 +146,9 @@ let stoppingAllSessionsWebContentsId: number | null = null
 export function showMessageBoxOnMainWindow(
   options: MessageBoxOptions
 ): Promise<MessageBoxReturnValue> {
+  const sanitized = sanitizePelagoDialogOptions(options)
   const window = state.mainWindow && !state.mainWindow.isDestroyed() ? state.mainWindow : undefined
-  return window ? dialog.showMessageBox(window, options) : dialog.showMessageBox(options)
+  return window ? dialog.showMessageBox(window, sanitized) : dialog.showMessageBox(sanitized)
 }
 
 /**

@@ -12,6 +12,8 @@ import type { PreloadApi } from '../../api-types'
 export const settingsApi = {
   protectSharedDraft: (mode: 'seal' | 'open', key: string, data: string) =>
     ipcRenderer.invoke('settings:protectSharedDraft', mode, key, data),
+  getDraftProtectionStatus: (): Promise<'os' | 'session-only'> =>
+    ipcRenderer.invoke('settings:getDraftProtectionStatus'),
   get: () => ipcRenderer.invoke('settings:get'),
 
   getSync: () => ipcRenderer.sendSync('settings:get-sync'),

@@ -1,5 +1,6 @@
 import type { i18n as I18nInstance } from 'i18next'
 import { withPluralCategoriesFromOther } from '../i18n/i18n-plural-family'
+import { sanitizePelagoLocaleCatalog } from '../i18n/pelago-brand-copy'
 import { structuralValuesEqual } from '../collections/structural-value-equality'
 import type { PluginLanguagePackRegistration } from './artifacts/plugin-language-pack-artifact'
 
@@ -36,7 +37,7 @@ export function replacePluginLanguagePackResources(
     i18n.addResourceBundle(
       pack.resourceLanguage,
       'translation',
-      withPluralCategoriesFromOther(pack.catalog, categories),
+      withPluralCategoriesFromOther(sanitizePelagoLocaleCatalog(pack.catalog), categories),
       true,
       true
     )

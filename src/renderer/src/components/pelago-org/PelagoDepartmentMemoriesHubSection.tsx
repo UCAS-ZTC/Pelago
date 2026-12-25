@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
+import { clearScopedDraft } from '@/lib/drafts/encrypted-scoped-drafts'
 import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
 import { PelagoDepartmentMemoryTab } from './PelagoDepartmentMemoryTab'
 import type { PelagoOrgRpcTarget } from './pelago-org-client'
@@ -64,13 +65,20 @@ export function PelagoDepartmentMemoriesHubSection({
     }
     confirmingRef.current = true
     try {
-      return await confirmDiscard({
+      const confirmed = await confirmDiscard({
         title: t('ztc.org.dept.discardMemoryTitle', 'Discard unsaved department memory?'),
         description: t(
           'ztc.org.dept.discardMemoryDesc',
           'You have unsaved edits in department MEMORY.md that will be lost.'
         )
       })
+      if (confirmed) {
+        const currentDeptId = isCardFrame ? inlineDept?.deptId : activeDept?.deptId
+        if (currentDeptId) {
+          clearScopedDraft('dept-memory', [hostId, currentDeptId])
+        }
+      }
+      return confirmed
     } finally {
       confirmingRef.current = false
     }

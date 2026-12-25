@@ -1,3 +1,4 @@
+import { sanitizePelagoErrorPayload } from '../../../../shared/i18n/pelago-brand-copy'
 import { BotFailureError } from '../../../../shared/bots/bot-failure-copy'
 import { BranchSwitchCollisionError } from '../../../git/worktrees/checkout/branch-switch-target'
 import { BotItemError } from '../../../bots/bot-item-error'
@@ -74,12 +75,7 @@ export function errorResponse(
   message: string,
   data?: unknown
 ): RpcFailure {
-  return {
-    id,
-    ok: false,
-    error: data === undefined ? { code, message } : { code, message, data },
-    _meta: meta
-  }
+  return { id, ok: false, error: sanitizePelagoErrorPayload(code, message, data), _meta: meta }
 }
 
 const COMPUTER_PASSTHROUGH_CODES: ReadonlySet<string> = new Set(Object.values(COMPUTER_ERROR_CODES))

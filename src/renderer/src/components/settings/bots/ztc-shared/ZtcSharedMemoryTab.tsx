@@ -1,39 +1,33 @@
 // Shared Memory tab (quick-add, debounced search & source filter, paginated facts, topics, undoable history).
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Brain } from 'lucide-react'
-import { toast } from 'sonner'
-import { draftKey, memoryDrafts } from './shared-hub-drafts'
 import { PelagoEvidenceDrawer } from '@/components/pelago-evidence/PelagoEvidenceDrawer'
 import { Badge } from '@/components/ui/badge'
 import { useTranslate } from '@/i18n/use-translate'
-import { runWithFinally } from '@/lib/run-with-finally'
+import { useEncryptedDraft } from '@/lib/drafts/use-encrypted-draft'
 import { parseBotMemoryFacts } from '../../../../../../shared/bot-memory-lines'
 import type { Bot } from '../../../../../../shared/bot-types'
-import type { BotMemoryHistoryRow } from '../../../../../../shared/bots/bot-memory-history'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
+import { getDiskBaselineSignature } from '../../../../../../shared/file-write/disk-baseline-signature'
 import type {
   PelagoMemoryProvenanceRecord,
   ZtcEvidenceRef
 } from '../../../../../../shared/ztc-bots/pelago-verified-artifact-contract'
-import { useDebouncedValue } from './use-pelago-unsaved-confirm'
-import { ZtcSharedMemoryAddBar } from './ZtcSharedMemoryAddBar'
 import { PelagoMemorySuggestionsBar } from './PelagoMemorySuggestionsBar'
+import { draftKey } from './shared-hub-drafts'
+import { useDebouncedValue } from './use-pelago-unsaved-confirm'
+import { useZtcSharedMemoryActions } from './use-ztc-shared-memory-actions'
+import { ZtcSharedMemoryAddBar } from './ZtcSharedMemoryAddBar'
 import { ZtcSharedMemoryFactList, ZtcSharedMemoryHistoryList } from './ZtcSharedMemoryFactList'
 import {
   ZtcSharedMemoryFilterBar,
   type SharedMemoryProvenanceFilter
 } from './ZtcSharedMemoryFilterBar'
-import {
-  addZtcSharedMemory,
-  editZtcSharedMemory,
-  forgetZtcSharedMemory,
-  readZtcSharedMemoryHistory,
-  undoZtcSharedMemory,
-  type ZtcSharedRuntimeTarget
-} from './ztc-shared-bot-client'
+import type { ZtcSharedRuntimeTarget } from './ztc-shared-bot-client'
 import { ZtcSharedTopicEditor } from './ZtcSharedTopicEditor'
 
 const EMPTY_BOTS: readonly Bot[] = []
+const EMPTY_DISK_SIG = getDiskBaselineSignature('')
 
 type ZtcSharedMemoryTabProps = {
   folder?: string
@@ -54,11 +48,13 @@ export function ZtcSharedMemoryTab(props: ZtcSharedMemoryTabProps): React.JSX.El
       ? `env:${props.target.environmentId}`
       : 'local'
   const scope = draftKey(targetKey, props.folder)
-  return <ZtcSharedMemoryTabInner key={scope} targetKey={scope} {...props} />
+  return <ZtcSharedMemoryTabInner key={scope} scopeKey={scope} targetKey={targetKey} {...props} />
 }
 
 function ZtcSharedMemoryTabInner({
+  scopeKey,
   targetKey,
+  folder = '',
   memory,
   topics,
   bots = EMPTY_BOTS,
@@ -68,12 +64,28 @@ function ZtcSharedMemoryTabInner({
   offline = false,
   inputRef,
   onReload
-}: ZtcSharedMemoryTabProps & { targetKey: string }): React.JSX.Element {
+}: ZtcSharedMemoryTabProps & { scopeKey: string; targetKey: string }): React.JSX.Element {
   const t = useTranslate()
-  const draft = memoryDrafts.useDrafts((drafts) => drafts.get(targetKey) ?? '')
-  const setDraft = (text: string) => {
-    memoryDrafts.set(targetKey, text || undefined)
-  }
+  const scopeParts = useMemo(() => [targetKey, folder], [folder, targetKey])
+  const actions = useZtcSharedMemoryActions({
+    scopeKey,
+    targetKey,
+    folder,
+    scopeParts,
+    target,
+    offline,
+    onReload
+  })
+  const addDraft = useEncryptedDraft({
+    kind: 'memory-add',
+    scopeParts,
+    diskText: '',
+    diskSignature: EMPTY_DISK_SIG,
+    loaded: true,
+    saving: actions.busy,
+    legacyKey: scopeKey
+  })
+
   const [query, setQuery] = useState('')
   const debouncedQuery = useDebouncedValue(query, 150)
   const [sourceFilter, setSourceFilter] = useState<string>('all')
@@ -82,29 +94,14 @@ function ZtcSharedMemoryTabInner({
     title: string
     evidence: ZtcEvidenceRef
   } | null>(null)
-  const [busyToken, setBusyToken] = useState<string | null>(null)
-  const [showHistory, setShowHistory] = useState(false)
-  const [historyRows, setHistoryRows] = useState<BotMemoryHistoryRow[]>([])
   const historyRef = useRef<HTMLDivElement | null>(null)
-  const mountedRef = useRef(true)
-  const targetKeyRef = useRef(targetKey)
 
   useEffect(() => {
-    targetKeyRef.current = targetKey
-  }, [targetKey])
-  useEffect(() => {
-    mountedRef.current = true
-    return () => {
-      mountedRef.current = false
-    }
-  }, [])
-  useEffect(() => {
-    if (showHistory) {
+    if (actions.showHistory) {
       historyRef.current?.scrollIntoView({ block: 'nearest' })
     }
-  }, [showHistory])
+  }, [actions.showHistory])
 
-  const busy = busyToken === targetKey
   const facts = useMemo(() => parseBotMemoryFacts(memory), [memory])
   const sources = useMemo(
     () =>
@@ -157,161 +154,29 @@ function ZtcSharedMemoryTabInner({
     return { botById: byId, botByName: byName }
   }, [bots])
 
-  const isCurrent = (callTarget: string) =>
-    mountedRef.current && targetKeyRef.current === callTarget
-
-  const refreshHistoryIfOpen = async (callTarget: string): Promise<void> => {
-    if (!showHistory) {
-      return
-    }
-    try {
-      const { rows } = await readZtcSharedMemoryHistory(target)
-      if (isCurrent(callTarget)) {
-        setHistoryRows(rows)
-      }
-    } catch {
-      // Non-fatal; existing rows stay visible until next toggle.
-    }
-  }
-
-  const runAction = async (
-    fallbackError: string,
-    fn: (callTarget: string) => Promise<void>
-  ): Promise<void> => {
-    if (offline) {
-      return
-    }
-    const callTarget = targetKey
-    setBusyToken(callTarget)
-    await runWithFinally(
-      async () => {
-        try {
-          await fn(callTarget)
-        } catch (error: unknown) {
-          if (isCurrent(callTarget)) {
-            toast.error(error instanceof Error ? error.message : fallbackError)
-          }
-        }
-      },
-      () => {
-        if (mountedRef.current) {
-          setBusyToken((cur) => (cur === callTarget ? null : cur))
-        }
-      }
-    )
-  }
-
-  const handleAdd = async (event: React.FormEvent): Promise<void> => {
-    event.preventDefault()
-    const trimmed = draft.trim()
-    if (!trimmed || offline) {
-      return
-    }
-    await runAction(t('ztc.shared.memory.addFailed', 'Could not add shared memory'), async (callTarget) => {
-      const res = await addZtcSharedMemory(trimmed, target)
-      if (memoryDrafts.get(callTarget) === draft) {
-        setDraft('')
-      }
-      if (!isCurrent(callTarget)) {
-        return
-      }
-      toast.success(
-        res.alreadyInMemory
-          ? t('ztc.shared.memory.alreadyExists', 'Already in shared memory')
-          : t('ztc.shared.memory.added', 'Added to shared memory')
-      )
-      await Promise.all([onReload(), refreshHistoryIfOpen(callTarget)])
-    })
-  }
-
-  const handleEdit = async (factText: string, nextText: string): Promise<boolean> => {
-    let saved = false
-    await runAction(
-      t('ztc.shared.memory.editFailed', 'Could not update shared memory fact'),
-      async (callTarget) => {
-        await editZtcSharedMemory(factText, nextText, target)
-        if (!isCurrent(callTarget)) {
-          return
-        }
-        saved = true
-        toast.success(t('ztc.shared.memory.edited', 'Updated shared memory fact'))
-        await Promise.all([onReload(), refreshHistoryIfOpen(callTarget)])
-      }
-    )
-    return saved
-  }
-
-  const handleForget = async (factText: string): Promise<void> => {
-    await runAction(
-      t('ztc.shared.memory.removeFailed', 'Could not remove shared memory'),
-      async (callTarget) => {
-        const res = await forgetZtcSharedMemory(factText, target)
-        if (!isCurrent(callTarget)) {
-          return
-        }
-        toast.success(
-          res.forgot
-            ? t('ztc.shared.memory.removed', 'Removed from shared memory')
-            : t('ztc.shared.memory.alreadyRemoved', 'Fact was already removed; refreshed list')
-        )
-        await Promise.all([onReload(), refreshHistoryIfOpen(callTarget)])
-      }
-    )
-  }
-
-  const toggleHistory = async (): Promise<void> => {
-    if (showHistory) {
-      setShowHistory(false)
-      return
-    }
-    await runAction(
-      t('ztc.shared.memory.historyLoadFailed', 'Could not load shared memory history'),
-      async (callTarget) => {
-        const { rows } = await readZtcSharedMemoryHistory(target)
-        if (isCurrent(callTarget)) {
-          setHistoryRows(rows)
-          setShowHistory(true)
-        }
-      }
-    )
-  }
-
-  const handleUndo = async (id: string): Promise<void> => {
-    await runAction(t('ztc.shared.memory.undoFailed', 'Could not undo change'), async (callTarget) => {
-      const { undone } = await undoZtcSharedMemory(id, target)
-      if (!isCurrent(callTarget)) {
-        return
-      }
-      toast.success(
-        undone
-          ? t('ztc.shared.memory.undone', 'Change undone')
-          : t('ztc.shared.memory.nothingToUndo', 'Nothing left to undo for that row')
-      )
-      const { rows } = await readZtcSharedMemoryHistory(target)
-      if (isCurrent(callTarget)) {
-        setHistoryRows(rows)
-        await onReload()
-      }
-    })
-  }
-
   const applyStarter = (text: string): void => {
-    setDraft(text)
+    addDraft.setText(text)
     inputRef?.current?.focus()
   }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3.5">
-      <div className="rounded-xl border border-border bg-card pelago-surface-card [&>form]:border-0 [&>form]:bg-transparent [&>form]:shadow-none">
+      <div className="rounded-xl border border-border bg-card pelago-surface-card [&>div>form]:border-0 [&>div>form]:bg-transparent [&>div>form]:shadow-none">
         <ZtcSharedMemoryAddBar
           inputRef={inputRef}
-          draft={draft}
-          busy={busy}
+          draft={addDraft.text}
+          busy={actions.busy}
           offline={offline}
-          showHistory={showHistory}
-          onDraftChange={setDraft}
-          onSubmit={(event) => void handleAdd(event)}
-          onToggleHistory={() => void toggleHistory()}
+          showHistory={actions.showHistory}
+          restored={addDraft.restored}
+          protection={addDraft.protection}
+          onDraftChange={addDraft.setText}
+          onDiscardRestored={addDraft.discard}
+          onSubmit={(event) => {
+            event.preventDefault()
+            void actions.handleAdd(addDraft.text)
+          }}
+          onToggleHistory={() => void actions.toggleHistory()}
         />
       </div>
 
@@ -322,12 +187,12 @@ function ZtcSharedMemoryTabInner({
         onApplied={onReload}
       />
 
-      {showHistory ? (
+      {actions.showHistory ? (
         <div ref={historyRef}>
           <ZtcSharedMemoryHistoryList
-            rows={historyRows}
-            disabled={busy || offline}
-            onUndo={(id) => void handleUndo(id)}
+            rows={actions.historyRows}
+            disabled={actions.busy || offline}
+            onUndo={(id) => void actions.handleUndo(id)}
           />
         </div>
       ) : null}
@@ -365,11 +230,14 @@ function ZtcSharedMemoryTabInner({
         <ZtcSharedMemoryFactList
           totalCount={facts.length}
           facts={filteredFacts}
+          allFacts={facts}
           filterKey={`${debouncedQuery}:${activeSource}:${activeProvenance}`}
+          scopeTargetKey={targetKey}
+          folder={folder}
           botById={botById}
           botByName={botByName}
           provenanceByFact={provenanceByFact}
-          disabled={busy || offline}
+          disabled={actions.busy || offline}
           onPickStarter={applyStarter}
           onInspectProvenance={(factText, prov) =>
             setActiveEvidence({
@@ -380,8 +248,9 @@ function ZtcSharedMemoryTabInner({
               }
             })
           }
-          onEdit={handleEdit}
-          onForget={(factText) => void handleForget(factText)}
+          onEdit={actions.handleEdit}
+          onAddAsNewFact={actions.handleAddAsNewFact}
+          onForget={(factText) => void actions.handleForget(factText)}
           onResetFilters={() => {
             setQuery('')
             setSourceFilter('all')
@@ -401,6 +270,7 @@ function ZtcSharedMemoryTabInner({
       <div className="rounded-xl border border-border bg-card p-3.5 pelago-surface-card">
         <ZtcSharedTopicEditor
           topics={topics}
+          folder={folder}
           target={target}
           offline={offline}
           onSaved={onReload}

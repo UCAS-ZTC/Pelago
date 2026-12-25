@@ -29,7 +29,12 @@ import { TerminalSettingsPreview } from '../appearance/TerminalSettingsPreview'
 import { WarpThemeImportButton } from './WarpThemeImportButton'
 import { YamlThemeImportButton } from './YamlThemeImportButton'
 import {
+  DEFAULT_TERMINAL_DIVIDER_DARK,
+  DEFAULT_TERMINAL_DIVIDER_LIGHT
+} from '../../../../../../shared/terminal-themes/terminal-theme-defaults'
+import {
   getAvailableTerminalThemeOptions,
+  normalizeTerminalThemeSelection,
   resolveEffectiveTerminalAppearance
 } from '@/lib/terminal/appearance/terminal-theme'
 import type { TerminalThemeOption } from '@/lib/terminal/appearance/terminal-theme'
@@ -122,7 +127,9 @@ export function TerminalThemeCatalogSection({
   const showCustomControls = !lightModeMatchesDark
   // Light mode that matches dark paints the dark slot, so its overrides are the ones the preview shows.
   const advancedContent = renderAdvancedContent?.(lightModeMatchesDark ? 'dark' : target)
-  const selectedTheme = isLightTarget ? settings.terminalThemeLight : settings.terminalThemeDark
+  const selectedTheme = normalizeTerminalThemeSelection(
+    isLightTarget ? settings.terminalThemeLight : settings.terminalThemeDark
+  )
   const deleteImportedTheme = (theme: TerminalThemeOption): void => {
     const themeId = parseCustomTerminalThemeSelection(theme.value)
     if (!themeId) {
@@ -308,7 +315,7 @@ export function TerminalThemeCatalogSection({
                   ? settings.terminalDividerColorLight
                   : settings.terminalDividerColorDark
               }
-              fallback={isLightTarget ? '#d4d4d8' : '#3f3f46'}
+              fallback={isLightTarget ? DEFAULT_TERMINAL_DIVIDER_LIGHT : DEFAULT_TERMINAL_DIVIDER_DARK}
               onChange={(value) =>
                 updateSettings(
                   isLightTarget

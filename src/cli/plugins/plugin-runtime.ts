@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { isAbsolute, resolve } from 'node:path'
 import type { CommandHandler, HandlerContext } from '../dispatch/dispatch'
+import { sanitizePelagoCliText } from '../discovery/known-cli-roots'
 import { printPluginResult, requirePluginPathArg } from './plugin-cli-output'
 import { RuntimeClientError, RuntimeRpcFailureError } from '../runtime/connection/types'
 import {
@@ -131,7 +132,9 @@ function formatDevLoad(result: DevLoadResult): string {
   return [
     `${result.added ? 'Loaded' : 'Reloaded'} ${result.pluginKey} from ${result.path} (${how}).`,
     result.plugin ? formatPluginRow(result.plugin) : '',
-    'Orca reloads it (and restarts its worker) when its files change; `orca plugin logs` shows what it printed.'
+    sanitizePelagoCliText(
+      'Orca reloads it (and restarts its worker) when its files change; `orca plugin logs` shows what it printed.'
+    )
   ]
     .filter(Boolean)
     .join('\n')
@@ -268,7 +271,7 @@ export const PLUGIN_RUNTIME_HANDLERS: Record<string, CommandHandler> = {
       ctx,
       result,
       result.opened === 0
-        ? `${result.pluginKey} has no open panel or editor; open one in Orca, then run this again.`
+        ? `${result.pluginKey} ${sanitizePelagoCliText('has no open panel or editor; open one in Orca, then run this again.')}`
         : `Opened DevTools for ${result.opened} ${result.pluginKey} frame(s).`
     )
   },

@@ -6,7 +6,7 @@ export const PELAGO_ARTIFACT_COMMAND_SPECS: CommandSpec[] = [
   {
     path: ['bot', 'artifact', 'extract'],
     summary:
-      'Extract source-grounded structured facts with exact character offsets via Model Fabric + WordAligner',
+      'Extract source-grounded structured facts with exact character offsets via Model Routing Center + WordAligner',
     usage:
       'orca bot artifact extract (--file <path> | --text <str>) --instructions <prompt> [--title <str>] [--classes <a,b>] [--strict] [--passes 1|2] [--model <spec>] [--worktree <id>] [--task <id>] [--json]',
     allowedFlags: [

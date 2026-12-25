@@ -12,12 +12,18 @@ const CLEAR = '#00000000'
 export const MAC_BLUR_VIBRANCY = 'under-window'
 export const NEBULA_AURA_DARK_BACKGROUND = '#171320'
 export const NEBULA_AURA_LIGHT_BACKGROUND = '#f2f1f8'
+export const CLASSIC_DARK_BACKGROUND = '#0a0a0a'
+export const CLASSIC_LIGHT_BACKGROUND = '#ffffff'
 
 export function resolveInitialWindowBackgroundColor(
   theme: GlobalSettings['theme'] | undefined,
-  systemPrefersDark: boolean
+  systemPrefersDark: boolean,
+  palette: GlobalSettings['appearanceBuiltInPalette'] | undefined = 'nebula-aura'
 ): string {
   const dark = theme === 'dark' ? true : theme === 'light' ? false : systemPrefersDark
+  if (palette === 'classic') {
+    return dark ? CLASSIC_DARK_BACKGROUND : CLASSIC_LIGHT_BACKGROUND
+  }
   return dark ? NEBULA_AURA_DARK_BACKGROUND : NEBULA_AURA_LIGHT_BACKGROUND
 }
 

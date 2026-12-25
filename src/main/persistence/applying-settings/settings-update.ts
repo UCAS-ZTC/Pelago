@@ -4,14 +4,8 @@ import { stampDefaultOnMigrationGuards } from './default-on-migration-guards'
 import { normalizeNativeChatAppearanceSettings } from '../../../shared/native-chat/settings/native-chat-appearance-settings'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import { normalizeDisabledTuiAgents } from '../../../shared/agent-launch/catalog/tui-agent-selection'
-import {
-  normalizePelagoDefaultModelFabric,
-  normalizePelagoEnabledExternalAgents
-} from '../../../shared/agent-launch/catalog/pelago-external-agent-policy'
-import {
-  normalizeAgentDefaultSurface,
-  normalizeNativeChatProviderChoices
-} from '../../../shared/native-chat/settings/native-chat-providers'
+import { normalizePelagoDefaultModelFabric, normalizePelagoEnabledExternalAgents } from '../../../shared/agent-launch/catalog/pelago-external-agent-policy'
+import { normalizeAgentDefaultSurface, normalizeNativeChatProviderChoices } from '../../../shared/native-chat/settings/native-chat-providers'
 import { resolveNestedWorkerMaxDepth } from '../../../shared/orchestration/workers/nested-worker-depth'
 import { sanitizeAgentLaunchProfileUpdates } from '../../../shared/agent-launch/choices/tui-agent-launch-defaults'
 import { normalizeTerminalQuickCommands } from '../../../shared/terminal/quick-commands/terminal-quick-commands'
@@ -92,6 +86,9 @@ export function updateSettings(
   }
   if ('linuxTilingWindowMode' in updates) {
     sanitizedUpdates.linuxTilingWindowMode = updates.linuxTilingWindowMode === true
+  }
+  if ('appearanceBuiltInPalette' in updates) {
+    sanitizedUpdates.appearanceBuiltInPalette = updates.appearanceBuiltInPalette === 'classic' ? 'classic' : 'nebula-aura'
   }
   if ('artifactSharingEnabled' in updates) {
     sanitizedUpdates.artifactSharingEnabled = updates.artifactSharingEnabled === true

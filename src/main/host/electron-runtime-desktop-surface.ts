@@ -1,4 +1,5 @@
 import { BrowserWindow, Notification, powerMonitor, webContents } from 'electron'
+import { sanitizePelagoUserText } from '../../shared/i18n/pelago-brand-copy'
 import { isResourceWindowVisible } from '../window/visibility/resource-view-admission'
 import { readDesktopAwayState } from '../notifications/desktop-away-state'
 import { showDesktopNotification } from '../notifications/desktop-notification'
@@ -29,8 +30,10 @@ export const electronRuntimeDesktopSurface: RuntimeDesktopSurface = {
     if (!Notification.isSupported()) {
       return false
     }
+    const safeTitle = sanitizePelagoUserText(title)
+    const safeBody = sanitizePelagoUserText(body)
     const show = ({ silent, play }: ChosenNotificationSound): void => {
-      showDesktopNotification(new Notification({ title, body, silent }))
+      showDesktopNotification(new Notification({ title: safeTitle, body: safeBody, silent }))
       play?.()
     }
     const chosen = resolveChosenNotificationSound(sound)

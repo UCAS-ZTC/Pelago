@@ -40,6 +40,18 @@ import type { TerminalPaneManagerOptionsContext } from './terminal-pane-mount-co
 import { resolveTerminalInlineImagesEnabled } from '../../../../../shared/terminal/images/terminal-inline-images-settings'
 import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../../shared/workspace-layout/layout-owner-switch'
 import { layoutOwnerPaneGestures } from '../layout/ownership/terminal-pane-layout-owner-gestures'
+import { windowBackdropActive } from '@/app-shell/appearance/window-backdrop'
+import { composeActiveTerminalTheme } from '../appearance/terminal-appearance'
+import {
+  getSystemPrefersDark,
+  resolveAppearanceMinimumContrastRatio,
+  resolveEffectiveTerminalAppearance,
+  terminalSettingsUnderForcedColors
+} from '@/lib/terminal/appearance/terminal-theme'
+import {
+  resolveInitialDocumentTerminalMode,
+  resolveSyncNebulaTerminalTheme
+} from '@/lib/terminal/appearance/sync-terminal-theme'
 
 export function createTerminalPaneManagerOptions(
   context: TerminalPaneManagerOptionsContext
@@ -163,9 +175,48 @@ export function createTerminalPaneManagerOptions(
         executionHostId: owner?.executionHostId ?? UNRESOLVED_OWNER_HOST_ID,
         tuiAgent: knownTuiAgent
       }
+      // Seed xterm's initial palette at construction so Frame 0 never flashes default black/white.
+      const initialAppearance = currentSettings
+        ? resolveEffectiveTerminalAppearance(currentSettings, getSystemPrefersDark())
+        : null
+      const effectiveSettings =
+        currentSettings && initialAppearance
+          ? terminalSettingsUnderForcedColors(currentSettings, initialAppearance)
+          : null
+      const backdropActive = Boolean(
+        initialAppearance && !initialAppearance.forcedColors && windowBackdropActive()
+      )
+      const baseComposedTheme =
+        effectiveSettings && initialAppearance
+          ? composeActiveTerminalTheme(initialAppearance.theme, effectiveSettings)
+          : null
+      const initialTheme =
+        effectiveSettings && initialAppearance
+          ? backdropActive
+            ? composeActiveTerminalTheme(initialAppearance.theme, {
+                ...effectiveSettings,
+                terminalBackgroundOpacity: 0
+              })
+            : baseComposedTheme
+          : resolveSyncNebulaTerminalTheme(resolveInitialDocumentTerminalMode())
+      const allowTransparency =
+        backdropActive ||
+        (effectiveSettings?.terminalBackgroundOpacity !== undefined &&
+          effectiveSettings.terminalBackgroundOpacity < 1)
+      const minimumContrastRatio =
+        initialAppearance && currentSettings
+          ? resolveAppearanceMinimumContrastRatio(
+              initialAppearance,
+              baseComposedTheme?.background,
+              currentSettings.terminalMinimumContrastRatio
+            )
+          : undefined
       return {
         ...buildWindowsPtyCompatibilityOptions(ptyBackendContext),
         ...buildTerminalKeyboardProtocolOptions(ptyBackendContext),
+        ...(initialTheme ? { theme: initialTheme } : {}),
+        allowTransparency,
+        ...(minimumContrastRatio !== undefined ? { minimumContrastRatio } : {}),
         fontSize: currentSettings?.terminalFontSize ?? 14,
         fontFamily: buildFontFamily(
           pluginFontFamilyWhenLoaded(currentSettings?.terminalFontFamily ?? '')

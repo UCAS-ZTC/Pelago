@@ -19,6 +19,7 @@ import {
 } from './terminal-custom-themes'
 import type { TerminalOscColorQueryReplyColors } from '../terminal/protocol/queries/terminal-osc-color-reply'
 import { TERMINAL_THEME_CATALOG } from './terminal-theme-catalog'
+import { resolveCanonicalBuiltInNebulaSelection } from '../plugins/appearance/builtin-nebula-plugin-dedupe'
 import {
   DEFAULT_TERMINAL_THEME_DARK,
   DEFAULT_TERMINAL_THEME_LIGHT
@@ -44,9 +45,11 @@ export function selectTerminalTheme(
 ): TerminalThemeSelection {
   const mode = settings.theme === 'system' ? (systemPrefersDark ? 'dark' : 'light') : settings.theme
   const useLightVariant = mode === 'light' && settings.terminalUseSeparateLightTheme
-  const themeName = useLightVariant
+  const rawThemeName = useLightVariant
     ? settings.terminalThemeLight || DEFAULT_TERMINAL_THEME_LIGHT
     : settings.terminalThemeDark || DEFAULT_TERMINAL_THEME_DARK
+  const themeName =
+    resolveCanonicalBuiltInNebulaSelection(rawThemeName)?.terminalThemeName ?? rawThemeName
   return { mode, useLightVariant, themeName }
 }
 
@@ -62,6 +65,10 @@ export function lookupTerminalTheme(
   settings: TerminalThemeLookupSettings | undefined,
   selection: string
 ): TerminalThemeMap[string] | null {
+  const canonicalNebula = resolveCanonicalBuiltInNebulaSelection(selection)
+  if (canonicalNebula) {
+    return TERMINAL_THEME_CATALOG[canonicalNebula.terminalThemeName] ?? null
+  }
   if (selection.startsWith('plugin:')) {
     // Why: like app and icon themes, a switched-off plugin's palette falls back to the default
     // but stays saved, so turning the plugin back on restores it.

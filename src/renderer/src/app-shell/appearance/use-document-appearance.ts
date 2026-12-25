@@ -3,25 +3,18 @@ import { useShallow } from 'zustand/react/shallow'
 import { buildAppFontFamily } from '@/app-shell/appearance/app-font-family'
 import { applyCodeFontSmoothing } from '@/lib/editor/appearance/code-font-smoothing'
 import { applyMarkdownCodeFontFamily } from '@/lib/editor/appearance/markdown-code-font'
-import { useSplitDividerSetting } from '@/hooks/theme/use-split-divider-setting'
 import { rebuildAllTerminalWebglRenderers } from '@/lib/pane-manager/pane-manager-registry'
 import { applyThemeBackground } from './theme-background'
 import { syncThemeBackgroundVideo } from './theme-background-video'
 import { usePrefersReducedMotion } from '../../hooks/theme/usePrefersReducedMotion'
 import { useWindowActive } from '../../lib/window-activity/use-window-active'
 import { tolerantPluginThemeBackgroundRegistration } from '../../../../shared/plugins/artifacts/plugin-theme-background'
-import {
-  findCodeEditorTheme,
-  paintCodeEditorColors,
-  resolveCodeEditorTheme
-} from '../../lib/editor/appearance/code-editor-theme'
 import { browserColorProbe } from './plugin-theme-tokens'
 import {
   TINTED_HOST_PILL_OUTLINE_MIX_TOKEN,
   tintedSidebarHostPillOutlineMix
 } from './left-sidebar-appearance'
-import { useCodeEditorThemeStore } from '../../store/appearance/code-editor-theme'
-import { useAppThemePaint } from './use-app-theme-paint'
+import { useWindowAppearance } from './use-window-appearance'
 import {
   usePluginAppThemeSync,
   usePluginTerminalPaletteRefresh
@@ -39,19 +32,12 @@ export function useDocumentAppearance(): void {
     requestedDark,
     appTheme,
     pluginTheme,
-    pluginThemes,
     pluginThemesLoaded,
     ready,
-    appPainted,
     builtInPalette
-  } = useAppThemePaint()
-  const editorTheme = findCodeEditorTheme(
-    useAppStore((s) => (dark ? s.settings?.editorThemeDark : s.settings?.editorThemeLight)),
-    pluginThemes
-  )
+  } = useWindowAppearance({ publishSnapshot: true, migrateLegacyPalette: true })
   usePluginTerminalPaletteRefresh()
   usePluginAppThemeSync()
-  useSplitDividerSetting()
   const appFontFamily = useAppStore((s) => s.settings?.appFontFamily)
   const codeFontSmoothing = useAppStore((s) => s.settings?.codeFontSmoothing)
   const editorFontFamily = useAppStore((s) => s.settings?.editorFontFamily)
@@ -135,26 +121,6 @@ export function useDocumentAppearance(): void {
       syncThemeBackgroundVideo(video, windowActive)
     }
   }, [pluginThemesLoaded, video, windowActive])
-
-  // Why after useAppThemePaint: a followed editor reads the colors it just painted. Built-in
-  // choices resolve before the plugin list loads; a plugin choice follows the app until then.
-  useEffect(() => {
-    if (!theme) {
-      return
-    }
-    const computed = getComputedStyle(document.documentElement)
-    const codeEditorTheme = resolveCodeEditorTheme({
-      dark,
-      appTheme,
-      selected: editorTheme,
-      appPainted: appPainted.current,
-      readDocument: (token) => computed.getPropertyValue(token),
-      probe: browserColorProbe,
-      builtInPalette
-    })
-    paintCodeEditorColors(codeEditorTheme.override)
-    useCodeEditorThemeStore.setState(codeEditorTheme)
-  }, [appTheme, appPainted, builtInPalette, editorTheme, pluginThemesLoaded, theme, dark])
 
   useEffect(() => {
     document.documentElement.style.setProperty(

@@ -98,7 +98,7 @@ export async function recordStructuredAgentSessionOptionIntent(
       refusal: refuse(
         'agent_session_operation_invalid',
         { reason: 'agentCommandNotRunnable' },
-        'Switch model via agentSession.switchProvider (modelFabric: null) while Model Fabric is active.'
+        'Switch model via agentSession.switchProvider (modelFabric: null) while Model Routing Center is active.'
       )
     }
   }

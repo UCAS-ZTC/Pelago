@@ -1,209 +1,182 @@
 import type { TextStyle } from 'react-native'
 import { codeFontFamily } from './mobile-code-font'
 
-// Desktop's main.css tokens per scheme; keep mobile on these instead of introducing inline colors.
+// Nebula Aura Violet (dark) & Nebula Aura Light palettes synchronized with Pelago desktop tokens.
 
 export type MobileColorScheme = 'light' | 'dark'
 
-const darkColors = {
-  // --background, --sidebar, --secondary, --border
-  bgBase: '#0a0a0a',
-  bgPanel: '#171717',
-  bgRaised: '#262626',
-  borderSubtle: 'rgba(255, 255, 255, 0.07)',
-  // Hairlines between rows; borderSubtle stays for card edges.
-  separator: 'rgba(255, 255, 255, 0.07)',
-  editorSurface: '#1e1e1e',
-  // Sheets sit a step above the screen, their groups a step above the sheet (the desktop's sidebar and secondary).
-  sheetSurface: '#171717',
-  sheetGroup: '#262626',
-  // A page of grouped rows (Settings): the screen's own black in dark.
-  groupedPage: '#0a0a0a',
-  // A translucent grey that reads on any surface: off switches, and chips or picked segments on a sheet group.
-  translucentFill: 'rgba(120, 120, 128, 0.36)',
-  // --chat-composer-surface painted over --chat-canvas, and --chat-composer-border.
-  composerSurface: '#1f1f1f',
-  composerBorder: 'rgba(250, 250, 250, 0.09)',
-  composerControl: '#262626',
-  // A floating card's hairline edge (the answer card), a step stronger than the composer's.
-  floatingCardBorder: 'rgba(250, 250, 250, 0.16)',
-  // An unfilled choice's edge on a card, 3:1 against it (WCAG 1.4.11), and the faint fill of the picked one.
-  choiceBorder: 'rgba(255, 255, 255, 0.34)',
-  choiceSelectedFill: 'rgba(134, 239, 172, 0.08)',
-  // A small filled pill on a card (a queued row's Steer): light needs more than bgRaised to read on white.
-  cardPillFill: '#262626',
-  // A text field's edge, 3:1 on the screen, a sheet and a sheet group (WCAG 1.4.11): desktop's dark --ring.
-  inputBorder: '#737373',
-  skillToken: '#8ab4f8',
-  skillTokenSurface: 'rgba(59, 130, 246, 0.2)',
-  // Your own message: --chat-user-surface and --chat-user-border over --chat-canvas, text in --chat-foreground-strong.
-  chatUserSurface: '#262626',
-  chatUserBorder: 'rgba(250, 250, 250, 0.06)',
-  chatForegroundStrong: '#e3e3e3',
-  // --chat-canvas: the chat's one ground, under its header, tabs, transcript and composer.
-  chatCanvas: '#161616',
-  // A box inside a chat or rendered Markdown: bgPanel would vanish on chatCanvas, so dark lifts it to bgRaised.
-  chatPanel: '#262626',
+const darkColors = Object.freeze({
+  // --background, --sidebar, --popover, --border
+  bgBase: '#171320',
+  bgPanel: '#12101c',
+  bgRaised: '#241e35',
+  borderSubtle: '#3d3945',
+  separator: '#3d3945',
+  editorSurface: '#171320',
+  sheetSurface: '#1f1a2e',
+  sheetGroup: '#241e35',
+  groupedPage: '#171320',
+  translucentFill: 'rgba(166, 150, 201, 0.28)',
+  composerSurface: '#1f1a2e',
+  composerBorder: 'rgba(232, 228, 240, 0.14)',
+  composerControl: '#241e35',
+  floatingCardBorder: 'rgba(232, 228, 240, 0.2)',
+  choiceBorder: 'rgba(232, 228, 240, 0.36)',
+  choiceSelectedFill: 'rgba(110, 231, 168, 0.1)',
+  cardPillFill: '#312a47',
+  // >= 3:1 against bgBase, bgPanel, sheetSurface, sheetGroup and bgRaised (WCAG 1.4.11).
+  inputBorder: '#8577a6',
+  skillToken: '#a78bfa',
+  skillTokenSurface: 'rgba(167, 139, 250, 0.2)',
+  chatUserSurface: '#241e35',
+  chatUserBorder: 'rgba(232, 228, 240, 0.1)',
+  chatForegroundStrong: '#e8e4f0',
+  chatCanvas: '#171320',
+  chatPanel: '#241e35',
 
-  // --foreground, --muted-foreground, --chat-foreground-faint
-  textPrimary: '#fafafa',
-  textSecondary: '#acacac',
-  // 4.5:1 on sheetGroup, bgRaised and chatPanel.
-  textMuted: '#8f8f8f',
+  // --foreground, secondary, --muted-foreground (all >= 4.5:1 on every surface)
+  textPrimary: '#e8e4f0',
+  textSecondary: '#b8acd4',
+  textMuted: '#a696c9',
 
-  // --primary: the filled primary-action surface.
-  surfaceBright: '#e5e5e5',
-  // A list screen's floating create (+) button: the accent, as on Home, since a pale disc glares on the dark page.
-  createActionFill: '#3276f2',
-  onCreateActionFill: '#ffffff',
+  surfaceBright: '#e8e4f0',
+  createActionFill: '#e06baa',
+  onCreateActionFill: '#12101c',
 
-  accentBlue: '#3276f2',
-  // White text preserves contrast on saturated accent fills.
-  onAccent: '#ffffff',
+  // --primary / --primary-foreground (6.14:1 contrast)
+  accentBlue: '#e06baa',
+  onAccent: '#12101c',
 
-  // --status-success, --status-warning, --destructive
-  statusGreen: '#86efac',
-  statusAmber: '#eab308',
-  // Amber as words: the fill colour is under 4.5:1 on white.
-  statusAmberText: '#eab308',
-  // Desktop's --agent-working and its emerald done dot; light steps each down to 3:1 or better on white.
-  agentWorking: '#eab308',
-  agentDone: '#10b981',
-  // Desktop's --agent-question: something waits on the owner (an item that needs you).
-  agentQuestion: '#f97316',
-  // Desktop's --agent-question-text and bg-agent-question/12: the Needs you tag's words and fill.
-  agentQuestionText: '#fdba74',
-  agentQuestionTint: 'rgba(249, 115, 22, 0.12)',
-  // Text on an agentQuestion fill (a count badge): 4.5:1 in both schemes, which white is not.
-  onAgentQuestion: '#0a0a0a',
-  statusRed: '#ff6568',
-  // Desktop's --destructive-foreground: dark ink on the light-red dark fill.
-  onStatusRed: '#450a0a',
-  // Match desktop’s merge CTA fill and text.
-  mergeGreen: '#16a34a',
+  statusGreen: '#6ee7a8',
+  statusAmber: '#e8dc78',
+  statusAmberText: '#e8dc78',
+  agentWorking: '#e8dc78',
+  agentDone: '#6ee7a8',
+  agentQuestion: '#e8a574',
+  agentQuestionText: '#f3be96',
+  agentQuestionTint: 'rgba(232, 165, 116, 0.14)',
+  onAgentQuestion: '#12101c',
+  statusRed: '#f07188',
+  onStatusRed: '#12101c',
+  mergeGreen: '#257a52',
   onMergeGreen: '#ffffff',
-  // Desktop's merged-PR purple (`dark:text-purple-300`).
-  statusPurple: '#d8b4fe',
-  gitDecorationAdded: '#81b88b',
-  gitDecorationDeleted: '#c74e39',
-  gitDecorationModified: '#e2c08d',
-  // GitHub's (Primer) diff colours, Kelvin's choice for every phone diff: row ground, line-number cell over it,
-  // the +/− sign, unchanged line numbers, and the blue "unchanged lines" fold band.
-  diffAddedBg: 'rgba(46, 160, 67, 0.15)',
-  diffDeletedBg: 'rgba(248, 81, 73, 0.13)',
-  diffAddedGutter: 'rgba(63, 185, 80, 0.3)',
-  diffDeletedGutter: 'rgba(248, 81, 73, 0.3)',
-  diffAddedSign: '#3fb950',
-  diffDeletedSign: '#f85149',
-  diffLineNumber: '#6e7681',
-  diffFoldBg: 'rgba(56, 139, 253, 0.1)',
-  diffFoldGutter: 'rgba(56, 139, 253, 0.22)',
-  diffFoldText: '#4493f8',
-  // Desktop's `--chat-diff-*`: decoration mixed toward foreground for tinted rows.
-  chatDiffAdded: '#a5ccac',
-  chatDiffRemoved: '#d68273',
+  statusPurple: '#a78bfa',
+  gitDecorationAdded: '#6ee7a8',
+  gitDecorationDeleted: '#f07188',
+  gitDecorationModified: '#67cfe9',
+  diffAddedBg: 'rgba(110, 231, 168, 0.14)',
+  diffDeletedBg: 'rgba(240, 113, 136, 0.14)',
+  diffAddedGutter: 'rgba(110, 231, 168, 0.28)',
+  diffDeletedGutter: 'rgba(240, 113, 136, 0.28)',
+  diffAddedSign: '#6ee7a8',
+  diffDeletedSign: '#f07188',
+  diffLineNumber: '#a696c9',
+  diffFoldBg: 'rgba(103, 207, 233, 0.12)',
+  diffFoldGutter: 'rgba(103, 207, 233, 0.24)',
+  diffFoldText: '#67cfe9',
+  chatDiffAdded: '#9eecc3',
+  chatDiffRemoved: '#f49cab',
 
-  // GitHub's Primer dark syntax palette (prettylights); type is its built-in orange, tag covers keys and tag names.
-  syntaxComment: '#8b949e',
-  syntaxKeyword: '#ff7b72',
-  syntaxString: '#a5d6ff',
-  syntaxNumber: '#79c0ff',
-  syntaxType: '#ffa657',
-  syntaxFunction: '#d2a8ff',
-  syntaxVariable: '#ffa657',
-  syntaxMeta: '#79c0ff',
-  syntaxTag: '#7ee787',
+  // Matches desktop NEBULA_AURA_TOKEN_COLORS.dark (>= 4.5:1 on all dark surfaces)
+  syntaxComment: '#a696c9',
+  syntaxKeyword: '#e06baa',
+  syntaxString: '#e8dc78',
+  syntaxNumber: '#e8a574',
+  syntaxType: '#67cfe9',
+  syntaxFunction: '#6ee7a8',
+  syntaxVariable: '#e8a574',
+  syntaxMeta: '#a78bfa',
+  syntaxTag: '#e06baa',
 
-  // Terminal WebView background (Tokyonight) — separate from app chrome
-  terminalBg: '#1a1b26'
-}
+  terminalBg: '#171320'
+})
 
 export type MobilePalette = { readonly [K in keyof typeof darkColors]: string }
 
-const lightColors: MobilePalette = {
-  bgBase: '#ffffff',
-  bgPanel: '#fafafa',
-  bgRaised: '#f5f5f5',
-  borderSubtle: '#e5e5e5',
-  separator: '#d4d4d4',
-  editorSurface: '#ffffff',
-  // Light inverts it: a grey sheet under white groups, as iOS does.
-  sheetSurface: '#f5f5f5',
-  sheetGroup: '#ffffff',
-  // Grey under white groups, as iOS does; on white the groups vanish.
-  groupedPage: '#f5f5f5',
-  translucentFill: 'rgba(120, 120, 128, 0.16)',
-  composerSurface: '#ffffff',
-  composerBorder: 'rgba(10, 10, 10, 0.11)',
-  composerControl: '#f5f5f5',
-  floatingCardBorder: 'rgba(10, 10, 10, 0.14)',
-  choiceBorder: 'rgba(0, 0, 0, 0.44)',
-  choiceSelectedFill: 'rgba(20, 118, 56, 0.06)',
-  cardPillFill: 'rgba(120, 120, 128, 0.16)',
-  // Desktop's light --ring (#a1a1a1) is under 3:1 on white, so both schemes share the dark one.
-  inputBorder: '#737373',
-  skillToken: '#1d4ed8',
-  skillTokenSurface: 'rgba(59, 130, 246, 0.12)',
-  chatUserSurface: '#f5f5f5',
-  chatUserBorder: 'rgba(10, 10, 10, 0.07)',
-  chatForegroundStrong: '#1e1e1e',
-  chatCanvas: '#ffffff',
-  chatPanel: '#fafafa',
+const lightColors: MobilePalette = Object.freeze({
+  bgBase: '#f2f1f8',
+  bgPanel: '#faf9fd',
+  bgRaised: '#e7e5f0',
+  borderSubtle: '#d7d6dd',
+  separator: '#c7c6ce',
+  editorSurface: '#f2f1f8',
+  sheetSurface: '#e7e5f0',
+  sheetGroup: '#faf9fd',
+  groupedPage: '#f2f1f8',
+  translucentFill: 'rgba(90, 84, 115, 0.14)',
+  composerSurface: '#faf9fd',
+  composerBorder: 'rgba(46, 45, 58, 0.14)',
+  composerControl: '#e7e5f0',
+  floatingCardBorder: 'rgba(46, 45, 58, 0.16)',
+  choiceBorder: 'rgba(46, 45, 58, 0.44)',
+  choiceSelectedFill: 'rgba(61, 154, 110, 0.08)',
+  cardPillFill: '#e0dcf0',
+  // >= 3:1 against bgBase, bgPanel, sheetSurface, sheetGroup and bgRaised (WCAG 1.4.11).
+  inputBorder: '#6d6782',
+  skillToken: '#5746b8',
+  skillTokenSurface: 'rgba(87, 70, 184, 0.12)',
+  chatUserSurface: '#e7e5f0',
+  chatUserBorder: 'rgba(46, 45, 58, 0.09)',
+  chatForegroundStrong: '#2e2d3a',
+  chatCanvas: '#f2f1f8',
+  chatPanel: '#faf9fd',
 
-  textPrimary: '#0a0a0a',
-  textSecondary: '#525252',
-  textMuted: '#696969',
+  // --foreground, secondary, --muted-foreground (all >= 4.5:1 on every surface)
+  textPrimary: '#2e2d3a',
+  textSecondary: '#4b4663',
+  textMuted: '#5a5473',
 
-  surfaceBright: '#171717',
-  createActionFill: '#171717',
+  surfaceBright: '#2e2d3a',
+  createActionFill: '#7c3f9e',
   onCreateActionFill: '#ffffff',
 
-  accentBlue: '#225be3',
+  // --primary / --primary-foreground (6.86:1 contrast)
+  accentBlue: '#7c3f9e',
   onAccent: '#ffffff',
 
-  statusGreen: '#147638',
-  statusAmber: '#ca8a04',
-  statusAmberText: '#a16207',
-  agentWorking: '#a16207',
-  agentDone: '#147638',
-  agentQuestion: '#ea580c',
-  agentQuestionText: '#c2410c',
-  agentQuestionTint: 'rgba(234, 88, 12, 0.12)',
-  onAgentQuestion: '#0a0a0a',
-  statusRed: '#e40014',
+  statusGreen: '#21744d',
+  statusAmber: '#9a8a2e',
+  statusAmberText: '#6b5d12',
+  agentWorking: '#6b5d12',
+  agentDone: '#21744d',
+  agentQuestion: '#c07840',
+  agentQuestionText: '#93501c',
+  agentQuestionTint: 'rgba(192, 120, 64, 0.12)',
+  onAgentQuestion: '#12101c',
+  statusRed: '#b03045',
   onStatusRed: '#ffffff',
-  mergeGreen: '#16a34a',
+  mergeGreen: '#21744d',
   onMergeGreen: '#ffffff',
-  statusPurple: '#9333ea',
-  gitDecorationAdded: '#587c0c',
-  gitDecorationDeleted: '#ad0707',
-  gitDecorationModified: '#895503',
-  diffAddedBg: '#dafbe1',
-  diffDeletedBg: '#ffebe9',
-  diffAddedGutter: '#aceebb',
-  diffDeletedGutter: '#ffcecb',
-  diffAddedSign: '#1a7f37',
-  diffDeletedSign: '#cf222e',
-  diffLineNumber: '#6e7781',
-  diffFoldBg: '#ddf4ff',
-  diffFoldGutter: 'rgba(84, 174, 255, 0.4)',
-  diffFoldText: '#0969da',
-  chatDiffAdded: '#415a0b',
-  chatDiffRemoved: '#7c0808',
+  statusPurple: '#7c3f9e',
+  gitDecorationAdded: '#21744d',
+  gitDecorationDeleted: '#b03045',
+  gitDecorationModified: '#146696',
+  diffAddedBg: '#dcf5e7',
+  diffDeletedBg: '#fce5e8',
+  diffAddedGutter: '#b6e8cd',
+  diffDeletedGutter: '#f6c4cc',
+  diffAddedSign: '#21744d',
+  diffDeletedSign: '#b03045',
+  diffLineNumber: '#5a5473',
+  diffFoldBg: '#e0f1fa',
+  diffFoldGutter: 'rgba(20, 102, 150, 0.28)',
+  diffFoldText: '#146696',
+  chatDiffAdded: '#1e6443',
+  chatDiffRemoved: '#9b2c3b',
 
-  // GitHub's Primer light syntax palette (prettylights).
-  syntaxComment: '#59636e',
-  syntaxKeyword: '#cf222e',
-  syntaxString: '#0a3069',
-  syntaxNumber: '#0550ae',
-  syntaxType: '#953800',
-  syntaxFunction: '#8250df',
-  syntaxVariable: '#953800',
-  syntaxMeta: '#0550ae',
-  syntaxTag: '#116329',
+  // Nebula Aura Light syntax tokens darkened where needed for >= 4.5:1 WCAG AA on all light surfaces
+  syntaxComment: '#5a5473',
+  syntaxKeyword: '#7c3f9e',
+  syntaxString: '#736413',
+  syntaxNumber: '#944f1a',
+  syntaxType: '#146696',
+  syntaxFunction: '#21744d',
+  syntaxVariable: '#944f1a',
+  syntaxMeta: '#5746b8',
+  syntaxTag: '#7c3f9e',
 
-  terminalBg: '#1a1b26'
-}
+  terminalBg: '#f2f1f8'
+})
 
 const palettes: Record<MobileColorScheme, MobilePalette> = { dark: darkColors, light: lightColors }
 

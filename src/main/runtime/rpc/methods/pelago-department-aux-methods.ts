@@ -1,4 +1,5 @@
 // Shared proposal/audit helpers and RPC methods for Pelago Department Memory & Group-Channel Metadata.
+import { getDiskBaselineSignature } from '../../../../shared/file-write/disk-baseline-signature'
 import {
   PelagoDepartmentMemoryGetParams,
   PelagoDepartmentMemorySaveParams,
@@ -11,7 +12,7 @@ import { generatePelagoDepartmentCharter } from '../../../bots/pelago-org/pelago
 import {
   readPelagoDepartmentMemory,
   withPelagoDepartmentMemoryLock,
-  writePelagoDepartmentMemory
+  writePelagoDepartmentMemoryChecked
 } from '../../../bots/pelago-org/pelago-department-memory'
 import { authorizePelagoGovernance } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import type { OrcaRuntimeService } from '../../orca-runtime'
@@ -100,7 +101,7 @@ export const PELAGO_DEPARTMENT_AUX_METHODS = [
         throw new InvalidArgumentError(`Leader bot not found: ${params.leaderBotId}`)
       }
       const gate = await authorizePelagoGovernance(context, params, { action: 'group_meta.set' })
-      const clean = stripPelagoCaller(params)
+      const { expectedPurposeSignature, ...clean } = stripPelagoCaller(params)
       if (gate.verdict === 'propose') {
         return queueDepartmentProposal(
           context.runtime,
@@ -113,6 +114,43 @@ export const PELAGO_DEPARTMENT_AUX_METHODS = [
         )
       }
       const before = await context.runtime.pelagoOrg.getGroupMeta(params.groupId)
+      if (params.purpose !== undefined && expectedPurposeSignature !== undefined) {
+        const cas =
+          typeof context.runtime.pelagoOrg.upsertGroupMetaWithPurposePrecondition === 'function'
+            ? await context.runtime.pelagoOrg.upsertGroupMetaWithPurposePrecondition(
+                clean,
+                expectedPurposeSignature
+              )
+            : (() => {
+                const currentSig = getDiskBaselineSignature(before?.purpose ?? '')
+                return currentSig !== expectedPurposeSignature
+                  ? ({
+                      ok: false as const,
+                      conflict: true as const,
+                      groupMeta: before,
+                      purposeSignature: currentSig
+                    })
+                  : null
+              })()
+        if (cas && !cas.ok) {
+          return cas
+        }
+        const groupMeta = cas ? cas.groupMeta : await context.runtime.pelagoOrg.upsertGroupMeta(clean)
+        const purposeSignature = cas
+          ? cas.purposeSignature
+          : getDiskBaselineSignature(groupMeta.purpose ?? '')
+        await recordDepartmentAudit(
+          context.runtime,
+          gate,
+          'group_meta.set',
+          params.groupId,
+          `Updated channel type/leader for ${params.groupId}`,
+          params.reason,
+          { groupMeta: before },
+          { groupMeta }
+        )
+        return { ok: true as const, groupMeta, purposeSignature }
+      }
       const groupMeta = await context.runtime.pelagoOrg.upsertGroupMeta(clean)
       await recordDepartmentAudit(
         context.runtime,
@@ -124,7 +162,11 @@ export const PELAGO_DEPARTMENT_AUX_METHODS = [
         { groupMeta: before },
         { groupMeta }
       )
-      return { groupMeta }
+      return {
+        ok: true as const,
+        groupMeta,
+        purposeSignature: getDiskBaselineSignature(groupMeta.purpose ?? '')
+      }
     }
   }),
 
@@ -156,7 +198,8 @@ export const PELAGO_DEPARTMENT_AUX_METHODS = [
           )
         }
       }
-      return { deptId: params.deptId, text: await readPelagoDepartmentMemory(params.deptId) }
+      const text = await readPelagoDepartmentMemory(params.deptId)
+      return { deptId: params.deptId, text, signature: getDiskBaselineSignature(text) }
     }
   }),
 
@@ -186,7 +229,20 @@ export const PELAGO_DEPARTMENT_AUX_METHODS = [
       }
       return withPelagoDepartmentMemoryLock(params.deptId, async () => {
         const prev = await readPelagoDepartmentMemory(params.deptId)
-        const text = await writePelagoDepartmentMemory(params.deptId, params.text)
+        const res = await writePelagoDepartmentMemoryChecked(
+          params.deptId,
+          params.text,
+          params.expectedSignature
+        )
+        if (!res.ok) {
+          return {
+            ok: false as const,
+            conflict: true as const,
+            deptId: params.deptId,
+            text: res.text,
+            signature: res.signature
+          }
+        }
         await recordDepartmentAudit(
           context.runtime,
           gate,
@@ -195,9 +251,9 @@ export const PELAGO_DEPARTMENT_AUX_METHODS = [
           `Updated department MEMORY.md for "${dept.name}"`,
           params.reason,
           { deptId: params.deptId, text: prev },
-          { deptId: params.deptId, text }
+          { deptId: params.deptId, text: res.text }
         )
-        return { deptId: params.deptId, text }
+        return { ok: true as const, deptId: params.deptId, text: res.text, signature: res.signature }
       })
     }
   }),

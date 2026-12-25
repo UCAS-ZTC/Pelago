@@ -3,6 +3,10 @@ import { Loader2, Store, Zap } from 'lucide-react'
 import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
 import type { PluginThemeRegistration } from '../../../../../../shared/plugins/artifacts/plugin-theme-artifact'
 import {
+  isRedundantBuiltInNebulaPluginTheme,
+  resolveCanonicalBuiltInNebulaSelection
+} from '../../../../../../shared/plugins/appearance/builtin-nebula-plugin-dedupe'
+import {
   editorThemeSlotUpdate,
   MATCH_TERMINAL_APP_THEME,
   pluginAppThemeSlotUpdate
@@ -36,12 +40,16 @@ type BuiltInTheme = GlobalSettings['theme']
 
 const BUILT_IN = 'built-in'
 const FOLLOW_APP = 'follow-app'
-const NEBULA_PLUGIN_KEY = 'stablyai.orca-nebula-aura-theme'
-const BUILT_IN_NEBULA_SLUGS = ['nebula-aura-light', 'nebula-aura-violet'] as const
 
-const isRedundantBuiltInNebula = (pluginKey: string, id: string): boolean =>
-  pluginKey === NEBULA_PLUGIN_KEY &&
-  BUILT_IN_NEBULA_SLUGS.some((slug) => id === slug || id.endsWith(`:${slug}`) || id.endsWith(`/${slug}`))
+function isRedundantCatalogNebula(theme: CatalogAppTheme): boolean {
+  return (
+    isRedundantBuiltInNebulaPluginTheme(theme.value, theme.listing.pluginKey) ||
+    isRedundantBuiltInNebulaPluginTheme(
+      theme.label.trim().toLowerCase().replace(/\s+/g, '-'),
+      theme.listing.pluginKey
+    )
+  )
+}
 
 const browseThemesLabel = (t: Translate = translate): string =>
   t('auto.components.settings.AppearanceThemeControl.browseThemes', 'Browse themes')
@@ -170,17 +178,15 @@ export function AppearanceThemeSlotSelect({
   const t = useTranslate()
   const palette = usePelagoBuiltInPalette()
   const allThemes = usePluginThemes()
-  const selectedId = base === 'dark' ? settings.pluginAppThemeDark : settings.pluginAppThemeLight
+  const rawSelectedId = base === 'dark' ? settings.pluginAppThemeDark : settings.pluginAppThemeLight
+  const selectedId = resolveCanonicalBuiltInNebulaSelection(rawSelectedId) ? null : rawSelectedId
   const themes = allThemes.filter(
     (theme) =>
-      theme.base === base &&
-      (theme.id === selectedId || !isRedundantBuiltInNebula(theme.pluginKey, theme.id))
+      theme.base === base && !isRedundantBuiltInNebulaPluginTheme(theme.id, theme.pluginKey)
   )
   const canBrowsePlugins = canBrowsePluginThemes(settings)
   const catalog = useCatalogAppThemes(base, allThemes, canBrowsePlugins)
-  const catalogThemes = catalog.themes.filter(
-    (theme) => !isRedundantBuiltInNebula(theme.listing.pluginKey, theme.value)
-  )
+  const catalogThemes = catalog.themes.filter((theme) => !isRedundantCatalogNebula(theme))
   const pluginTerminalThemes = usePluginTerminalThemes()
   const active = themes.find((theme) => theme.id === selectedId)
   const value =
@@ -324,10 +330,11 @@ export function CodeEditorThemeSelect({
   const palette = usePelagoBuiltInPalette()
   const allThemes = usePluginThemes()
   const rawChoice = base === 'dark' ? settings.editorThemeDark : settings.editorThemeLight
+  const normalizedChoice = resolveCanonicalBuiltInNebulaSelection(rawChoice) ? null : rawChoice
   const themes = allThemes.filter(
-    (theme) => theme.id === rawChoice || !isRedundantBuiltInNebula(theme.pluginKey, theme.id)
+    (theme) => !isRedundantBuiltInNebulaPluginTheme(theme.id, theme.pluginKey)
   )
-  const selected = findCodeEditorTheme(rawChoice, themes)
+  const selected = findCodeEditorTheme(normalizedChoice, themes)
   return (
     <SettingsSearchableSelect
       ariaLabel={label}

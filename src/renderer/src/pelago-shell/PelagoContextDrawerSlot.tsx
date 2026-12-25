@@ -19,6 +19,7 @@ export type PelagoContextDrawerSlotProps = {
   sameHostBots: readonly Bot[]
   departments: readonly PelagoDepartmentRecord[]
   groupMetaList: readonly PelagoGroupMetaRecord[]
+  groupMetaLoaded?: boolean
   hostLabel: string | null
   worktreeId: string | null
   botTarget: PelagoOrgRpcTarget
@@ -94,6 +95,7 @@ export function PelagoContextDrawerSlot({
   sameHostBots,
   departments,
   groupMetaList,
+  groupMetaLoaded = true,
   hostLabel,
   worktreeId,
   botTarget,
@@ -126,6 +128,7 @@ export function PelagoContextDrawerSlot({
       sameHostBots={sameHostBots}
       departments={departments}
       groupMetaList={groupMetaList}
+      groupMetaLoaded={groupMetaLoaded}
       hostLabel={hostLabel}
       worktreeId={worktreeId}
       onClose={onClose}

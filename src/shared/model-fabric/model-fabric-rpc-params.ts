@@ -25,9 +25,10 @@ import {
 const CONTROL_CHAR_RE = /\p{Cc}/u
 
 const ProviderIdParam = () =>
-  z.string().refine(isSafeModelFabricProviderId, 'Invalid Model Fabric provider ID.')
+  z.string().refine(isSafeModelFabricProviderId, 'Invalid Model Routing Center provider ID.')
 
-const KeyIdParam = () => z.string().refine(isSafeModelFabricKeyId, 'Invalid Model Fabric key ID.')
+const KeyIdParam = () =>
+  z.string().refine(isSafeModelFabricKeyId, 'Invalid Model Routing Center key ID.')
 
 const SafeLabelParam = () =>
   z

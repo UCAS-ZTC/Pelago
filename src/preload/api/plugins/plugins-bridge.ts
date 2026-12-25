@@ -23,6 +23,10 @@ import type {
   PluginHostLogLine
 } from './plugin-host-api'
 import type { PluginHostListEntry } from '../../../shared/plugins/plugin-list-entry'
+import type {
+  AppliedPluginAppThemeSnapshotMap,
+  AppliedPluginAppThemeSnapshotUpdate
+} from '../../../shared/plugins/appearance/applied-plugin-theme-snapshot'
 import type { PreloadApi } from '../../api-types'
 
 export const pluginsApi = {
@@ -133,6 +137,20 @@ export const pluginsApi = {
     ipcRenderer.on('plugins:autoUpdateChanged', listener)
     return () => {
       ipcRenderer.removeListener('plugins:autoUpdateChanged', listener)
+    }
+  },
+  getAppliedAppThemeSnapshotSync: (): AppliedPluginAppThemeSnapshotMap =>
+    ipcRenderer.sendSync('plugins:getAppliedAppThemeSnapshotSync'),
+  setAppliedAppThemeSnapshot: (update: AppliedPluginAppThemeSnapshotUpdate): Promise<void> =>
+    ipcRenderer.invoke('plugins:setAppliedAppThemeSnapshot', update),
+  onAppliedThemeChanged: (callback): (() => void) => {
+    const listener = (
+      _event: Electron.IpcRendererEvent,
+      snapshot: AppliedPluginAppThemeSnapshotMap
+    ): void => callback(snapshot)
+    ipcRenderer.on('plugins:appliedThemeChanged', listener)
+    return () => {
+      ipcRenderer.removeListener('plugins:appliedThemeChanged', listener)
     }
   }
 } satisfies PreloadApi['plugins']

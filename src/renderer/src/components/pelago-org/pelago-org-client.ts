@@ -136,6 +136,16 @@ export function syncPelagoDepartmentChannelRpc(
   return callRuntimeRpc(target, 'bots.org.departments.syncChannel', { deptId })
 }
 
+export type SetPelagoGroupMetaResult =
+  | {
+      ok?: true
+      groupMeta?: PelagoGroupMetaRecord
+      purposeSignature?: string
+      pendingApproval?: boolean
+      proposal?: unknown
+    }
+  | { ok: false; conflict: true; groupMeta: PelagoGroupMetaRecord | null; purposeSignature: string }
+
 export function setPelagoGroupMeta(
   params: {
     groupId: string
@@ -143,23 +153,35 @@ export function setPelagoGroupMeta(
     customKindLabel?: string | null
     leaderBotId?: string | null
     purpose?: string | null
+    expectedPurposeSignature?: string
   },
   target: PelagoOrgRpcTarget = defaultTarget()
-): Promise<{ groupMeta?: PelagoGroupMetaRecord }> {
+): Promise<SetPelagoGroupMetaResult> {
   return callRuntimeRpc(target, 'bots.org.groupMeta.set', params)
 }
 
 export function fetchPelagoDepartmentMemory(
   deptId: string,
   target: PelagoOrgRpcTarget = defaultTarget()
-): Promise<{ deptId: string; text: string }> {
+): Promise<{ deptId: string; text: string; signature?: string }> {
   return callRuntimeRpc(target, 'bots.org.departments.memory.get', { deptId })
 }
 
+export type SavePelagoDepartmentMemoryResult =
+  | {
+      ok?: true
+      deptId?: string
+      text?: string
+      signature?: string
+      pendingApproval?: boolean
+      proposal?: unknown
+    }
+  | { ok: false; conflict: true; deptId?: string; text: string; signature: string }
+
 export function savePelagoDepartmentMemory(
-  params: { deptId: string; text: string },
+  params: { deptId: string; text: string; expectedSignature?: string },
   target: PelagoOrgRpcTarget = defaultTarget()
-): Promise<{ deptId: string; text: string }> {
+): Promise<SavePelagoDepartmentMemoryResult> {
   return callRuntimeRpc(target, 'bots.org.departments.memory.save', params)
 }
 

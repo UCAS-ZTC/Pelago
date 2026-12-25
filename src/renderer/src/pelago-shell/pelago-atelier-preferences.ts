@@ -1,11 +1,24 @@
 // Persisted Pelago v0.0.7 Executive Atelier preferences: 3-state sidebar, monogram avatars, configurable quota bar, drawer auto-mode, and built-in palette.
 import { useSyncExternalStore } from 'react'
 
+export {
+  applyPelagoBuiltInPaletteToDocument,
+  getPelagoBuiltInPalette,
+  migrateLegacyBuiltInPaletteToSettings,
+  pelagoPaletteToPersistedPalette,
+  persistedPaletteToPelagoPalette,
+  resetPelagoBuiltInPaletteStateForTesting,
+  setPelagoBuiltInPalette,
+  syncPelagoBuiltInPaletteFromSettings,
+  usePelagoBuiltInPalette,
+  type PelagoBuiltInPalette,
+  type PersistedBuiltInPalette
+} from './pelago-built-in-palette'
+
 export type PelagoSidebarMode = 'expanded' | 'rail' | 'hidden'
 export type PelagoAvatarStyle = 'monogram' | 'mascot'
 export type PelagoStatusBarStyle = 'dock' | 'floating' | 'compact'
 export type PelagoDrawerOverride = 'auto' | 'open' | 'closed'
-export type PelagoBuiltInPalette = 'archipelago' | 'classic'
 
 const SIDEBAR_MODE_KEY = 'pelago.companySidebarMode.v1'
 const LEGACY_SIDEBAR_OPEN_KEY = 'pelago.companySidebarOpen.v1'
@@ -13,7 +26,6 @@ const AVATAR_STYLE_KEY = 'pelago.avatarStyle.v1'
 const STATUS_BAR_STYLE_KEY = 'pelago.statusBarStyle.v1'
 const STATUS_BAR_QUIET_META_KEY = 'pelago.statusBarQuietMeta.v1'
 const DRAWER_OVERRIDE_KEY = 'pelago.employeeDrawerOverride.v1'
-const BUILTIN_PALETTE_KEY = 'pelago.builtInPalette.v1'
 
 const TRACKED_KEYS = new Set([
   SIDEBAR_MODE_KEY,
@@ -21,8 +33,7 @@ const TRACKED_KEYS = new Set([
   AVATAR_STYLE_KEY,
   STATUS_BAR_STYLE_KEY,
   STATUS_BAR_QUIET_META_KEY,
-  DRAWER_OVERRIDE_KEY,
-  BUILTIN_PALETTE_KEY
+  DRAWER_OVERRIDE_KEY
 ])
 
 type Listener = () => void
@@ -34,7 +45,6 @@ let cachedAvatarStyle: PelagoAvatarStyle | null = null
 let cachedStatusBarStyle: PelagoStatusBarStyle | null = null
 let cachedQuietMeta: boolean | null = null
 let cachedDrawerOverride: PelagoDrawerOverride | null = null
-let cachedPalette: PelagoBuiltInPalette | null = null
 
 function readStorage(key: string): string | null {
   try {
@@ -90,21 +100,6 @@ function parseDrawerOverride(raw: string | null): PelagoDrawerOverride {
   return 'auto'
 }
 
-function parseBuiltInPalette(raw: string | null): PelagoBuiltInPalette {
-  return raw === 'classic' ? 'classic' : 'archipelago'
-}
-
-export function applyPelagoBuiltInPaletteToDocument(palette: PelagoBuiltInPalette): void {
-  if (typeof document === 'undefined') {
-    return
-  }
-  if (palette === 'classic') {
-    document.documentElement.dataset.pelagoTheme = 'classic'
-  } else {
-    delete document.documentElement.dataset.pelagoTheme
-  }
-}
-
 function onStorage(event: StorageEvent): void {
   if (event.key !== null && !TRACKED_KEYS.has(event.key)) {
     return
@@ -114,8 +109,6 @@ function onStorage(event: StorageEvent): void {
   cachedStatusBarStyle = parseStatusBarStyle(readStorage(STATUS_BAR_STYLE_KEY))
   cachedQuietMeta = parseQuietMeta(readStorage(STATUS_BAR_QUIET_META_KEY))
   cachedDrawerOverride = parseDrawerOverride(readStorage(DRAWER_OVERRIDE_KEY))
-  cachedPalette = parseBuiltInPalette(readStorage(BUILTIN_PALETTE_KEY))
-  applyPelagoBuiltInPaletteToDocument(cachedPalette)
   notify()
 }
 
@@ -135,7 +128,6 @@ function subscribe(listener: Listener): () => void {
       cachedStatusBarStyle = null
       cachedQuietMeta = null
       cachedDrawerOverride = null
-      cachedPalette = null
     }
   }
 }
@@ -231,25 +223,6 @@ export function usePelagoDrawerOverride(): PelagoDrawerOverride {
   return useSyncExternalStore(subscribe, getPelagoDrawerOverride, () => 'auto')
 }
 
-export function getPelagoBuiltInPalette(): PelagoBuiltInPalette {
-  cachedPalette ??= parseBuiltInPalette(readStorage(BUILTIN_PALETTE_KEY))
-  return cachedPalette
-}
-
-export function setPelagoBuiltInPalette(next: PelagoBuiltInPalette): void {
-  if (getPelagoBuiltInPalette() === next) {
-    return
-  }
-  cachedPalette = next
-  writeStorage(BUILTIN_PALETTE_KEY, next)
-  applyPelagoBuiltInPaletteToDocument(next)
-  notify()
-}
-
-export function usePelagoBuiltInPalette(): PelagoBuiltInPalette {
-  return useSyncExternalStore(subscribe, getPelagoBuiltInPalette, () => 'archipelago')
-}
-
 /** Deterministic 0..5 monogram palette slot derived from bot id/name. */
 export function hashPelagoMonogramSlot(seed: string): number {
   let hash = 2166136261
@@ -258,9 +231,4 @@ export function hashPelagoMonogramSlot(seed: string): number {
     hash = Math.imul(hash, 16777619)
   }
   return (hash >>> 0) % 6
-}
-
-// Synchronously apply persisted Classic palette before first paint & plugin-theme built-in snapshot.
-if (typeof document !== 'undefined') {
-  applyPelagoBuiltInPaletteToDocument(getPelagoBuiltInPalette())
 }

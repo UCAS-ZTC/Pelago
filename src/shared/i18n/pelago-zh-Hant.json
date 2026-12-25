@@ -1822,6 +1822,13 @@
             "ce13a742d0": "在 PATH 中註冊了 `pelago`。"
           }
         }
+      },
+      "emulator": {
+        "pane": {
+          "MobileEmulatorAgentSetupGuideSteps": {
+            "64fb057667": "教導代理程式使用此工作樹的 pelago emulator 命令。"
+          }
+        }
       }
     },
     "App": {
@@ -5083,6 +5090,25 @@
     }
   },
   "pelago": {
+    "drafts": {
+      "conflictTitle": "磁碟內容已更新 — 已保留你的草稿",
+      "conflictDetail": "在你編輯期間，其他工作階段或員工更新了此內容。可展開差異對比，選擇載入磁碟最新版或以我的草稿覆寫。",
+      "conflictToast": "磁碟內容已變更，已保留你的草稿 — 請對比後選擇載入最新版或覆寫。",
+      "diffLegend": "− 磁碟最新版  /  + 我的草稿",
+      "diffTruncated": "僅顯示前 160 行差異…",
+      "showDiff": "差異對比",
+      "hideDiff": "收合差異",
+      "reloadDisk": "載入磁碟最新版",
+      "overwriteMine": "以我的草稿覆寫",
+      "restoredAt": "已恢復未儲存草稿（儲存於 {{time}}）",
+      "discardRestored": "丟棄恢復的草稿",
+      "sessionOnlyNotice": "目前環境無系統鑰匙圈，草稿僅於本次工作階段內受保護",
+      "pendingApprovalPreserved": "已提交審批，你的草稿已安全保留。",
+      "factMissingTitle": "原事實已在磁碟上被修改或刪除",
+      "factMissingDetail": "已為你保留編輯中的草稿。你可以將其作為新事實儲存，或丟棄草稿。",
+      "discardDraft": "丟棄草稿",
+      "saveAsNewFact": "作為新事實儲存"
+    },
     "workspaceHub": {
       "title": "開啟或建立工作區",
       "tabLabel": "工作區位置",

@@ -1,3 +1,9 @@
 export const DEFAULT_TERMINAL_THEME_DARK = 'Nebula Aura Violet'
 export const DEFAULT_TERMINAL_THEME_LIGHT = 'Nebula Aura Light'
+export const DEFAULT_TERMINAL_DIVIDER_DARK = '#3d3945'
+export const DEFAULT_TERMINAL_DIVIDER_LIGHT = '#d7d6dd'
+export const LEGACY_DEFAULT_TERMINAL_THEME_DARK = 'Ghostty Default Style Dark'
+export const LEGACY_DEFAULT_TERMINAL_THEME_LIGHT = 'Builtin Tango Light'
+export const LEGACY_DEFAULT_TERMINAL_DIVIDER_DARK = '#3f3f46'
+export const LEGACY_DEFAULT_TERMINAL_DIVIDER_LIGHT = '#d4d4d8'
 export const TERMINAL_THEME_NAME_MAX_LENGTH = 256

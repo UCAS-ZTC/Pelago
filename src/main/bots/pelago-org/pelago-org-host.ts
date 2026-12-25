@@ -1,15 +1,8 @@
 // Runtime host for Pelago Org Governance (audit, proposals) and Zero-Token Event-Driven Delegations.
 import { access } from 'node:fs/promises'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
-import type {
-  PelagoDepartmentRecord,
-  PelagoGroupMetaRecord
-} from '../../../shared/ztc-bots/pelago-department-schema'
-import {
-  isPelagoExecutionGovernanceAction,
-  type PelagoGovernanceProposalRecord,
-  type PelagoProposalStatus
-} from '../../../shared/ztc-bots/pelago-governance-contract'
+import type { PelagoDepartmentRecord, PelagoGroupMetaRecord } from '../../../shared/ztc-bots/pelago-department-schema'
+import { isPelagoExecutionGovernanceAction, type PelagoGovernanceProposalRecord, type PelagoProposalStatus } from '../../../shared/ztc-bots/pelago-governance-contract'
 import { cancelExecutionApprovalsForBot } from './pelago-exec-approval-registry'
 import type { StructuredAgentSessionRequestFailure } from '../../native-chat/agent-session-wire/observations/structured-agent-session-request-failures'
 import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-paths'
@@ -19,15 +12,9 @@ import { botOfSessionOrPersona } from '../bot-session-tabs'
 import type { BotsDbWorkerClient } from '../db-worker/bots-db-worker-client'
 import { buildPelagoSupervisorDeps } from './pelago-delegation-session-cancel'
 import { PelagoDelegationSupervisor } from './pelago-delegation-supervisor'
-import {
-  bindPelagoGroupContextResolver,
-  resolveSafeGroupFolderPath
-} from './pelago-group-context-registry'
+import { bindPelagoGroupContextResolver, resolveSafeGroupFolderPath } from './pelago-group-context-registry'
 import { pelagoOrgStoreFile, type PelagoOrgRemote } from './pelago-org-ops'
-import type {
-  PelagoDepartmentUpsertRowInput,
-  PelagoGroupMetaUpsertRowInput
-} from './pelago-department-queries'
+import type { PelagoDepartmentUpsertRowInput, PelagoGroupMetaUpsertRowInput } from './pelago-department-queries'
 import type { PelagoAuditAppendInput, PelagoProposalCreateInput } from './pelago-org-store'
 
 const STALL_SWEEP_INTERVAL_MS = 30_000
@@ -300,6 +287,11 @@ export class PelagoOrgHost {
     (await this.hasActiveStore()) ? this.store().getGroupMeta(id) : null
   upsertGroupMeta = (input: PelagoGroupMetaUpsertRowInput) =>
     this.notifySaved(() => this.store().upsertGroupMeta(input))
+  upsertGroupMetaWithPurposePrecondition = async (input: PelagoGroupMetaUpsertRowInput, expectedSig: string) => {
+    const res = await this.store().upsertGroupMetaWithPurposePrecondition(input, expectedSig)
+    if (res.ok) { this.deps.notify() }
+    return res
+  }
   deleteGroupMeta = async (id: string): Promise<boolean> =>
     (await this.hasActiveStore()) ? this.notifySaved(() => this.store().deleteGroupMeta(id)) : false
 

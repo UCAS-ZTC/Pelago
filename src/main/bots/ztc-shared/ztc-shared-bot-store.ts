@@ -1,5 +1,5 @@
 // ZTC shared bot folder (~/.orca/bots/_shared): global SOUL.md, MEMORY.md, memory/*.md, and skills/.
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import {
   botMemoryChange,
   botMemoryDate,
@@ -26,12 +26,27 @@ import { readSafeZtcSharedFile, writeSafeZtcSharedFile } from './ztc-shared-safe
 import { readZtcSharedTopic } from './ztc-shared-topic-store'
 
 let sharedMemoryOpChain: Promise<unknown> = Promise.resolve()
+const soulWriteChains = new Map<string, Promise<unknown>>()
 
 /** Serializes `_shared/MEMORY.md` read-before + mutation + provenance operations to prevent TOCTOU races. */
 export async function serializedZtcSharedMemoryOp<T>(fn: () => Promise<T>): Promise<T> {
   const next = sharedMemoryOpChain.catch(() => undefined).then(fn)
   sharedMemoryOpChain = next
   return next
+}
+
+async function serializedZtcSoulOp<T>(botsRoot: string, fn: () => Promise<T>): Promise<T> {
+  const key = resolve(botsRoot).toLowerCase()
+  const prev = soulWriteChains.get(key) ?? Promise.resolve()
+  const next = prev.catch(() => undefined).then(fn)
+  soulWriteChains.set(key, next)
+  try {
+    return await next
+  } finally {
+    if (soulWriteChains.get(key) === next) {
+      soulWriteChains.delete(key)
+    }
+  }
 }
 
 export function ztcSharedBotsFolder(botsRoot: string = botsRootFolder()): string {
@@ -163,34 +178,36 @@ export async function writeZtcSharedSoul(
   | { ok: true; soulSignature: string }
   | { ok: false; conflict: true; soul: string; soulSignature: string }
 > {
-  const folder = await ensureZtcSharedBotFolder(fs, botsRoot)
-  const useSafeLocal = fs === localBotHomeFilesystem
-  const path = join(folder, ZTC_SHARED_SOUL_FILE)
-  const current =
-    (useSafeLocal
-      ? await readSafeZtcSharedFile(ZTC_SHARED_SOUL_FILE, botsRoot)
-      : await fs.readText(path)) ?? ''
-  const currentSignature = getDiskBaselineSignature(current)
-  if (expectedSignature !== undefined && expectedSignature !== currentSignature) {
-    return { ok: false, conflict: true, soul: current, soulSignature: currentSignature }
-  }
-  if (useSafeLocal) {
-    await writeSafeZtcSharedFile(ZTC_SHARED_SOUL_FILE, text, botsRoot)
-  } else if (expectedSignature !== undefined) {
-    const replaced = await fs.replaceText(path, current, text)
-    if (!replaced) {
-      const latest = (await fs.readText(path)) ?? ''
-      return {
-        ok: false,
-        conflict: true,
-        soul: latest,
-        soulSignature: getDiskBaselineSignature(latest)
-      }
+  return serializedZtcSoulOp(botsRoot, async () => {
+    const folder = await ensureZtcSharedBotFolder(fs, botsRoot)
+    const useSafeLocal = fs === localBotHomeFilesystem
+    const path = join(folder, ZTC_SHARED_SOUL_FILE)
+    const current =
+      (useSafeLocal
+        ? await readSafeZtcSharedFile(ZTC_SHARED_SOUL_FILE, botsRoot)
+        : await fs.readText(path)) ?? ''
+    const currentSignature = getDiskBaselineSignature(current)
+    if (expectedSignature !== undefined && expectedSignature !== currentSignature) {
+      return { ok: false, conflict: true, soul: current, soulSignature: currentSignature }
     }
-  } else {
-    await fs.writeText(path, text)
-  }
-  return { ok: true, soulSignature: getDiskBaselineSignature(text) }
+    if (useSafeLocal) {
+      await writeSafeZtcSharedFile(ZTC_SHARED_SOUL_FILE, text, botsRoot)
+    } else if (expectedSignature !== undefined) {
+      const replaced = await fs.replaceText(path, current, text)
+      if (!replaced) {
+        const latest = (await fs.readText(path)) ?? ''
+        return {
+          ok: false,
+          conflict: true,
+          soul: latest,
+          soulSignature: getDiskBaselineSignature(latest)
+        }
+      }
+    } else {
+      await fs.writeText(path, text)
+    }
+    return { ok: true, soulSignature: getDiskBaselineSignature(text) }
+  })
 }
 
 /** Adds one fact to ~/.orca/bots/_shared/MEMORY.md with optional bot provenance tag (` · from: <name>`). */
@@ -221,6 +238,15 @@ export async function addZtcSharedMemoryFact(
   return { alreadyInMemory, line: writtenLine }
 }
 
+export class ZtcSharedMemoryFactConflictError extends Error {
+  readonly code = 'FACT_MISSING_OR_CHANGED' as const
+
+  constructor(message = 'That shared memory changed meanwhile. Refresh and try again.') {
+    super(message)
+    this.name = 'ZtcSharedMemoryFactConflictError'
+  }
+}
+
 export async function editZtcSharedMemoryFact(
   memory: Pick<BotMemoryRecord, 'change'>,
   input: { fact?: string; text: string },
@@ -237,7 +263,7 @@ export async function editZtcSharedMemoryFact(
     }
     const existing = parseBotMemoryFacts(file).find((entry) => entry.text === input.fact)
     if (!existing) {
-      throw new Error('That shared memory changed meanwhile. Refresh and try again.')
+      throw new ZtcSharedMemoryFactConflictError()
     }
     return botMemoryChange(file, editBotMemoryFact(file, existing, input.text))
   })
@@ -289,5 +315,7 @@ export {
   deleteZtcSharedTopic,
   readZtcSharedTopic,
   serializedZtcTopicOp,
-  writeZtcSharedTopic
+  writeZtcSharedTopic,
+  writeZtcSharedTopicChecked,
+  type WriteZtcSharedTopicResult
 } from './ztc-shared-topic-store'

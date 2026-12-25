@@ -149,7 +149,7 @@ it('refuses publishing changes from a browser and persists paired desktop consen
         ok: false,
         error: {
           code: 'invalid_argument',
-          message: 'Change artifact publishing from the Orca desktop app.'
+          message: 'Change artifact publishing from the Pelago desktop app.'
         }
       })
       expect(readPersistedGrant()).toBe(false)

@@ -1,4 +1,5 @@
 import type { CommandHandler } from '../../dispatch/dispatch'
+import { sanitizePelagoCliText } from '../../discovery/known-cli-roots'
 import { createPluginFromTemplate, PluginCreateError } from './plugin-create'
 import {
   inspectPluginFolder,
@@ -34,7 +35,9 @@ function formatGrants(report: PluginValidationReport): string[] {
   return [
     ...formatPluginGrantLines(plugin),
     plugin.needsApproval
-      ? '  Loading or enabling it needs --approve <fingerprint>; Orca prints the fingerprint.'
+      ? sanitizePelagoCliText(
+          '  Loading or enabling it needs --approve <fingerprint>; Orca prints the fingerprint.'
+        )
       : '  Content only: loads without approval.'
   ]
 }
@@ -115,7 +118,7 @@ export const PLUGIN_AUTHORING_HANDLERS: Record<string, CommandHandler> = {
           ? [`  ${created.typeFiles.join(', ')} (generated typings, ignored by Git)`]
           : []),
         ...formatGrants(report),
-        'Next: orca plugin dev load <dir>'
+        sanitizePelagoCliText('Next: orca plugin dev load <dir>')
       ].join('\n')
     )
   },
@@ -134,7 +137,7 @@ export const PLUGIN_AUTHORING_HANDLERS: Record<string, CommandHandler> = {
       ctx,
       { path: dir, files },
       [
-        `Wrote Orca plugin typings into ${dir}:`,
+        `${sanitizePelagoCliText('Wrote Orca plugin typings')} into ${dir}:`,
         ...files.map((file) => `  ${file}`),
         'Extend them from tsconfig.json: { "extends": "./.orca/types/tsconfig.json" }'
       ].join('\n')

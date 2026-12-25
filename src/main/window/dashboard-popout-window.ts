@@ -127,7 +127,8 @@ export function createOrFocusDashboardPopout(
     autoHideMenuBar: true,
     backgroundColor: resolveInitialWindowBackgroundColor(
       nativeSettings?.getSettings().theme,
-      nativeTheme.shouldUseDarkColors
+      nativeTheme.shouldUseDarkColors,
+      nativeSettings?.getSettings().appearanceBuiltInPalette
     ),
     // Use native movable/closable chrome on every platform; the popout renders no custom titlebar.
     webPreferences: {

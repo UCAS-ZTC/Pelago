@@ -1,4 +1,5 @@
 import type { CommandHandler } from '../dispatch/dispatch'
+import { sanitizePelagoCliText } from '../discovery/known-cli-roots'
 import { writeStdoutLine } from '../output/stdout-line'
 import { loadCanonicalGuides } from './bundled-skill-guide-table'
 import { SKILL_GUIDE_GET_HANDLER } from './skill-guide-get'
@@ -9,7 +10,7 @@ export const SKILL_HANDLERS: Record<string, CommandHandler> = {
     // Canonical sorting keeps output stable across generated-registry changes.
     const topics = (await loadCanonicalGuides()).map((guide) => ({
       name: guide.name,
-      description: guide.description.replace(/\s+/g, ' ').trim()
+      description: sanitizePelagoCliText(guide.description.replace(/\s+/g, ' ').trim())
     }))
     writeStdoutLine(
       json

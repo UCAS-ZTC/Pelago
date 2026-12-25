@@ -1,12 +1,31 @@
 import type { ITheme } from '@xterm/xterm'
 import type { PaneManager } from '@/lib/pane-manager/pane-manager'
+import {
+  DEFAULT_TERMINAL_THEME_DARK,
+  DEFAULT_TERMINAL_THEME_LIGHT
+} from '../../../../../shared/terminal-themes/terminal-theme-defaults'
 import { getTheme } from './terminal-themes-data'
 
 const lastSyncedThemeKeyByTerminal = new WeakMap<object, string>()
 const lastBackgroundByManager = new WeakMap<object, string>()
 
+export function resolveInitialDocumentTerminalMode(): 'light' | 'dark' {
+  if (typeof document !== 'undefined') {
+    if (document.documentElement.classList.contains('light')) {
+      return 'light'
+    }
+    if (document.documentElement.classList.contains('dark')) {
+      return 'dark'
+    }
+  }
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+  }
+  return 'dark'
+}
+
 export function resolveSyncNebulaTerminalTheme(mode: 'light' | 'dark'): ITheme {
-  const name = mode === 'dark' ? 'Nebula Aura Violet' : 'Nebula Aura Light'
+  const name = mode === 'dark' ? DEFAULT_TERMINAL_THEME_DARK : DEFAULT_TERMINAL_THEME_LIGHT
   return (
     getTheme(name) ?? {
       background: mode === 'dark' ? '#171320' : '#f2f1f8',

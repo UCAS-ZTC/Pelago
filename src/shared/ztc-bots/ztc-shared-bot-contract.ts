@@ -137,6 +137,7 @@ export const ZtcSharedTopicWriteParams = lazyZodSchema(() =>
   z.strictObject({
     name: TopicNameSchema,
     content: z.string().max(200_000),
+    expectedSignature: z.string().max(128).optional(),
     ...pelagoBotCallerFields()
   })
 )

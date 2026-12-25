@@ -52,11 +52,11 @@ export const PELAGO_V011_RELEASE_NOTE: PelagoReleaseNoteEntry = {
       titleZh: '统一会话级路由通路与全场景内联切换器',
       titleZhHant: '統一工作階段路由通路與全場景內嵌切換器',
       summaryEn:
-        'Adds tri-state session modelFabric routing (explicit, native opt-out, inherit) with capability gating for older remote hosts, atomic lease-checked runtimeFence bumps, token revocation, and native handle-pool isolation. Mounts a dedicated provider-first Model Routing Center / Custom Models collapsible section in regular workspace chats, Employee Home Chats, and the workspace + new-tab menu without writing workspace runs to the company FinOps ledger.',
+        'Adds tri-state session Model Routing Center routing (explicit, native opt-out, inherit) with capability gating for older remote hosts, atomic lease-checked runtimeFence bumps, token revocation, and native handle-pool isolation. Mounts a dedicated provider-first Model Routing Center / Custom Models collapsible section in regular workspace chats, Employee Home Chats, and the workspace + new-tab menu without writing workspace runs to the company FinOps ledger.',
       summaryZh:
-        '引入三态会话级 modelFabric 字段与远端主机能力位门控，通过原子 lease 校验推进 runtimeFence、吊销旧令牌并隔离原生句柄池；在普通工作区对话、员工主对话输入框切换弹窗与工作区 + 新建标签菜单中新增专属供应商优先「模型路由中心 / 自定义模型」折叠分区，且工作区会话绝不写入公司 FinOps 账本。',
+        '引入三态会话级模型路由中心字段与远端主机能力位门控，通过原子 lease 校验推进 runtimeFence、吊销旧令牌并隔离原生句柄池；在普通工作区对话、员工主对话输入框切换弹窗与工作区 + 新建标签菜单中新增专属供应商优先「模型路由中心 / 自定义模型」折叠分区，且工作区会话绝不写入公司 FinOps 账本。',
       summaryZhHant:
-        '引入三態工作階段 modelFabric 欄位與遠端主機能力位元閘門，透過原子 lease 檢核推進 runtimeFence、撤銷舊權杖並隔離原生控制代碼池；於一般工作區對話、員工主對話輸入框切換彈窗與工作區 + 新增分頁選單新增專屬供應商優先「模型路由中心 / 自訂模型」收合分區，且工作區工作階段絕不寫入公司 FinOps 帳本。'
+        '引入三態工作階段模型路由中心欄位與遠端主機能力位元閘門，透過原子 lease 檢核推進 runtimeFence、撤銷舊權杖並隔離原生控制代碼池；於一般工作區對話、員工主對話輸入框切換彈窗與工作區 + 新增分頁選單新增專屬供應商優先「模型路由中心 / 自訂模型」收合分區，且工作區工作階段絕不寫入公司 FinOps 帳本。'
     }
   ]
 }

@@ -49,6 +49,7 @@ export function normalizeLoadedGlobalSettings(
     migratedTerminalScrollback,
     migratedTerminalFontWeight,
     migratedTerminalTuiScrollSensitivity,
+    migratedNebulaAuraDefaults,
     migratedSourceControlAi,
     migratedOptionAsAlt,
     migratedFloatingTerminalEnabled,
@@ -88,9 +89,16 @@ export function normalizeLoadedGlobalSettings(
     ...parsed.settings?.voice,
     ...migrateDictationShortcutMode(parsed.settings)
   }
+  const migratedNebula = migratedNebulaAuraDefaults.settings
   const matchTerminalSidebarInputs = {
-    pluginAppThemeLight: pluginOwnedSettings.pluginAppThemeLight,
-    pluginAppThemeDark: pluginOwnedSettings.pluginAppThemeDark,
+    pluginAppThemeLight:
+      'pluginAppThemeLight' in migratedNebula
+        ? migratedNebula.pluginAppThemeLight
+        : pluginOwnedSettings.pluginAppThemeLight,
+    pluginAppThemeDark:
+      'pluginAppThemeDark' in migratedNebula
+        ? migratedNebula.pluginAppThemeDark
+        : pluginOwnedSettings.pluginAppThemeDark,
     leftSidebarAppearanceMode: parsed.settings?.leftSidebarAppearanceMode
   }
 
@@ -166,10 +174,13 @@ export function normalizeLoadedGlobalSettings(
     ),
     terminalCustomThemes: normalizeTerminalCustomThemes(parsed.settings?.terminalCustomThemes),
     ...pluginOwnedSettings,
+    ...migratedNebula,
     ...syncLegacyMatchTerminalSidebar(
       matchTerminalSidebarInputs,
       hasLegacyMatchTerminalSidebar(matchTerminalSidebarInputs)
     ),
+    appearanceBuiltInPalette:
+      parsed.settings?.appearanceBuiltInPalette === 'classic' ? 'classic' : 'nebula-aura',
     appIcon: normalizeAppIconId(parsed.settings?.appIcon),
     mobilePairingCustomAddress,
     mobilePairingCustomAddresses,

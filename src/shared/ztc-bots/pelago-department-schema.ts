@@ -151,6 +151,7 @@ export const PelagoGroupMetaSetParams = lazyZodSchema(() =>
     customKindLabel: SafeLabelSchema(24).nullable().optional(),
     leaderBotId: z.string().trim().min(1).nullable().optional(),
     purpose: z.string().trim().max(PELAGO_GROUP_PURPOSE_MAX_CHARS).nullable().optional(),
+    expectedPurposeSignature: z.string().max(128).optional(),
     ...pelagoBotCallerFields()
   })
 )
@@ -165,6 +166,7 @@ export const PelagoDepartmentMemorySaveParams = lazyZodSchema(() =>
   z.strictObject({
     deptId: PelagoDepartmentIdSchema,
     text: z.string().max(120_000),
+    expectedSignature: z.string().max(128).optional(),
     ...pelagoBotCallerFields()
   })
 )

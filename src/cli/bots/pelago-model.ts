@@ -64,7 +64,7 @@ function readProviderFlag(flags: Map<string, string | boolean>): string | undefi
   if (!value || !isSafeModelFabricProviderId(value)) {
     throw new RuntimeClientError(
       'invalid_argument',
-      `Invalid --provider "${value}". Expected a Model Fabric provider ID or "pelago-group".`
+      `Invalid --provider "${value}". Expected a Model Routing Center provider ID or "pelago-group".`
     )
   }
   return value

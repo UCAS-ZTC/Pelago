@@ -1,5 +1,6 @@
 import type * as Monaco from 'monaco-editor'
 import type { CodeEditorThemeChoice } from '../../../../../shared/plugins/appearance/plugin-appearance-settings-types'
+import { resolveCanonicalBuiltInNebulaSelection } from '../../../../../shared/plugins/appearance/builtin-nebula-plugin-dedupe'
 import type { PluginThemeRegistration } from '../../../../../shared/plugins/artifacts/plugin-theme-artifact'
 import { pluginAppThemeCssFallback } from '../../../../../shared/plugins/artifacts/plugin-theme-css-fallbacks'
 import { derivePluginMonacoTheme, type PluginMonacoTheme } from './plugin-monaco-theme'
@@ -45,22 +46,13 @@ const CLASSIC_EDITOR_COLORS: Record<ThemeBase, CodeEditorColors> = {
 export const PELAGO_MONACO_THEME_LIGHT = 'pelago-nebula-aura-light'
 export const PELAGO_MONACO_THEME_DARK = 'pelago-nebula-aura-violet'
 
+export function isStaticBuiltInPelagoMonacoTheme(name: string): boolean {
+  return name === PELAGO_MONACO_THEME_LIGHT || name === PELAGO_MONACO_THEME_DARK
+}
+
 const NEBULA_AURA_ACCENT_TOKENS: Record<ThemeBase, Record<string, string>> = {
   light: { '--accent': '#eee6f2', '--ring': '#9b59b6', '--popover': '#faf9fd', '--text-link': '#7c3f9e' },
   dark: { '--accent': '#372135', '--ring': '#e06baa', '--popover': '#241e35', '--text-link': '#e06baa' }
-}
-
-function readNebulaToken(base: ThemeBase, token: string): string {
-  const c = NEBULA_AURA_EDITOR_COLORS[base]
-  const map: Record<string, string> = {
-    '--background': c.background,
-    '--editor-surface': c.background,
-    '--foreground': c.foreground,
-    '--muted-foreground': c.mutedForeground,
-    '--border': c.border,
-    ...NEBULA_AURA_ACCENT_TOKENS[base]
-  }
-  return map[token] ?? ''
 }
 
 export function buildBuiltInNebulaMonacoThemeData(
@@ -101,6 +93,22 @@ export function defineBuiltInPelagoMonacoThemes(monacoApi: {
   monacoApi.editor.defineTheme(PELAGO_MONACO_THEME_DARK, buildBuiltInNebulaMonacoThemeData('dark'))
 }
 
+let cachedStaticNebulaThemes: Record<ThemeBase, PluginMonacoTheme> | null = null
+
+function staticBuiltInNebulaMonacoTheme(base: ThemeBase): PluginMonacoTheme {
+  cachedStaticNebulaThemes ??= {
+    light: {
+      name: PELAGO_MONACO_THEME_LIGHT,
+      data: buildBuiltInNebulaMonacoThemeData('light')
+    },
+    dark: {
+      name: PELAGO_MONACO_THEME_DARK,
+      data: buildBuiltInNebulaMonacoThemeData('dark')
+    }
+  }
+  return cachedStaticNebulaThemes[base]
+}
+
 function builtInEditorColors(
   base: ThemeBase,
   builtInPalette: 'archipelago' | 'classic' = 'archipelago'
@@ -108,13 +116,16 @@ function builtInEditorColors(
   return builtInPalette === 'classic' ? CLASSIC_EDITOR_COLORS[base] : NEBULA_AURA_EDITOR_COLORS[base]
 }
 
-/** A saved choice's theme; null follows the app, also for a disabled or removed plugin. */
+/** A saved choice's theme; null follows the app, also for a disabled, removed, or built-in Nebula plugin. */
 export function findCodeEditorTheme(
   choice: CodeEditorThemeChoice | null | undefined,
   themes: readonly PluginThemeRegistration[]
 ): ThemeBase | PluginThemeRegistration | null {
   if (choice === 'light' || choice === 'dark') {
     return choice
+  }
+  if (resolveCanonicalBuiltInNebulaSelection(choice)) {
+    return null
   }
   return themes.find((theme) => theme.id === choice) ?? null
 }
@@ -163,21 +174,6 @@ function monacoColors(
   }
 }
 
-function builtInNebulaMonacoTheme(
-  base: ThemeBase,
-  readDocument: (token: string) => string,
-  probe: ColorProbe
-): PluginMonacoTheme | null {
-  const link = readDocument('--text-link').trim()
-  return derivePluginMonacoTheme({
-    base,
-    read: readDocument,
-    painted: link ? { '--text-link': link } : {},
-    probe,
-    tokenColors: NEBULA_AURA_TOKEN_COLORS[base]
-  })
-}
-
 /** The theme every Monaco surface uses for the app's current mode. */
 export function resolveCodeEditorTheme(input: {
   dark: boolean
@@ -203,7 +199,8 @@ export function resolveCodeEditorTheme(input: {
       : selected.id === appTheme?.id)
   if (sameAsApp) {
     return {
-      // Why read the document: a followed editor matches what was painted, built-ins included.
+      // Why static built-in theme: monaco-setup pre-registers pelago-nebula-aura-* synchronously,
+      // avoiding an async orca-plugin-<hash> swap on first paint when no plugin theme is active.
       monaco: appTheme
         ? derivePluginMonacoTheme({
             base: appTheme.base,
@@ -213,22 +210,14 @@ export function resolveCodeEditorTheme(input: {
             tokenColors: appTheme.tokenColors
           })
         : useBuiltInNebula
-          ? builtInNebulaMonacoTheme(appBase, input.readDocument, input.probe)
+          ? staticBuiltInNebulaMonacoTheme(appBase)
           : null,
       override: null
     }
   }
   if (typeof selected === 'string') {
     const colors = builtInEditorColors(selected, palette)
-    const monaco = useBuiltInNebula
-      ? derivePluginMonacoTheme({
-          base: selected,
-          read: (token) => readNebulaToken(selected, token),
-          painted: { '--text-link': NEBULA_AURA_ACCENT_TOKENS[selected]['--text-link'] },
-          probe: input.probe,
-          tokenColors: NEBULA_AURA_TOKEN_COLORS[selected]
-        })
-      : null
+    const monaco = useBuiltInNebula ? staticBuiltInNebulaMonacoTheme(selected) : null
     return { monaco, override: { base: selected, colors } }
   }
   // Why the theme's own tokens: the document shows the app theme. The same contrast gate as an

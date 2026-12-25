@@ -82,6 +82,8 @@ export function ZtcSharedBotHubCard({
     soulDraft,
     setSoulDraft,
     soulConflict,
+    soulRestored,
+    draftProtection,
     loading,
     savingSoul,
     error,
@@ -134,6 +136,8 @@ export function ZtcSharedBotHubCard({
       offline={offline}
       frameless={frameless}
       conflict={soulConflict}
+      restored={soulRestored}
+      protection={draftProtection}
       onChange={setSoulDraft}
       onSave={() => void handleSaveSoul()}
       onDiscard={handleDiscardSoul}

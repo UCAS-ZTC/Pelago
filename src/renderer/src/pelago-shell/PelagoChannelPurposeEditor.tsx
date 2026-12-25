@@ -1,7 +1,8 @@
-// Standalone Channel Working Agreement (`groupMeta.purpose`) editor for non-department War Room channels.
-import { useId, useRef, useState } from 'react'
+// Standalone Channel Working Agreement (`groupMeta.purpose`) editor with unified encrypted drafts, pre-CAS fallback & CAS.
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { BookOpen, Loader2, RotateCcw, Save } from 'lucide-react'
 import { toast } from 'sonner'
+import { PelagoDraftStatusBanner } from '@/components/pelago-drafts/PelagoDraftStatusBanner'
 import {
   setPelagoGroupMeta,
   type PelagoOrgRpcTarget
@@ -11,68 +12,153 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
+import {
+  isRemoteHostPreCas,
+  isUnrecognizedExpectedSigError,
+  markRemoteHostPreCas
+} from '@/lib/drafts/cas-compat'
+import {
+  normalizeLineEndings,
+  reconcileScopedDraftAfterSave
+} from '@/lib/drafts/encrypted-scoped-drafts'
+import { useEncryptedDraft } from '@/lib/drafts/use-encrypted-draft'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { BotGroup } from '../../../shared/bots/bot-group'
+import { getDiskBaselineSignature } from '../../../shared/file-write/disk-baseline-signature'
 import {
   PELAGO_GROUP_PURPOSE_MAX_CHARS,
   type PelagoGroupMetaRecord
 } from '../../../shared/ztc-bots/pelago-department-schema'
 
+const trimmedEqual = (a: string, b: string): boolean =>
+  normalizeLineEndings(a).trim() === normalizeLineEndings(b).trim()
+
 export function ChannelPurposeEditor({
   group,
   groupMeta,
+  groupMetaLoaded = true,
   target,
   offline
 }: {
   group: BotGroup
   groupMeta: PelagoGroupMetaRecord | null
+  groupMetaLoaded?: boolean
   target: PelagoOrgRpcTarget | null
   offline: boolean
 }): React.JSX.Element {
   const t = useTranslate()
   const textareaId = useId()
   const serverPurpose = groupMeta?.purpose ?? ''
-  // Track both the saved value and the server value observed at save time so any later
-  // server push (`serverPurpose !== serverAtSave`) immediately supersedes the optimistic cache.
+  // Track the locally persisted value + server baseline seen at save time so any later push supersedes it.
   const [optimistic, setOptimistic] = useState<{ saved: string; serverAtSave: string } | null>(null)
-  const [draft, setDraft] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
-  const draftRef = useRef<string | null>(null)
-  draftRef.current = draft
+  const containerRef = useRef<HTMLElement>(null)
+
+  const clearStaleOptimistic = (latestServer: string) => {
+    setOptimistic((prev) => (prev !== null && latestServer !== prev.serverAtSave ? null : prev))
+  }
+  useEffect(() => {
+    clearStaleOptimistic(serverPurpose)
+  }, [serverPurpose])
 
   const baselinePurpose =
     optimistic !== null && serverPurpose === optimistic.serverAtSave
       ? optimistic.saved
       : serverPurpose
-  const currentValue = draft ?? baselinePurpose
-  const trimmedLen = currentValue.trim().length
-  const overLimit = trimmedLen > PELAGO_GROUP_PURPOSE_MAX_CHARS
-  const dirty = draft !== null && currentValue.trim() !== baselinePurpose.trim()
+  const baselineSignature = getDiskBaselineSignature(baselinePurpose)
+  const scopeParts = useMemo(() => [group.hostId, group.id], [group.hostId, group.id])
 
-  const handleSave = async () => {
-    if (offline || !target || saving || overLimit) {
+  const purposeDraft = useEncryptedDraft({
+    kind: 'channel-purpose',
+    scopeParts,
+    diskText: baselinePurpose,
+    diskSignature: baselineSignature,
+    loaded: groupMetaLoaded,
+    saving,
+    entityLabel: group.name,
+    isEqualToDisk: trimmedEqual,
+    discardContainerRef: containerRef
+  })
+
+  const trimmedLen = purposeDraft.text.trim().length
+  const overLimit = trimmedLen > PELAGO_GROUP_PURPOSE_MAX_CHARS
+
+  const savePurpose = async (rawSubmitted: string, expectedSig: string): Promise<void> => {
+    const trimmed = rawSubmitted.trim()
+    if (offline || !target || !groupMetaLoaded || saving || trimmed.length > PELAGO_GROUP_PURPOSE_MAX_CHARS) {
       return
     }
-    const rawSubmitted = currentValue
-    const trimmed = rawSubmitted.trim()
     const serverSnapshot = serverPurpose
+    const draftBaseSig = purposeDraft.expectedSignature
+    const remoteEnvId = target.kind === 'environment' ? target.environmentId : null
+    const shouldSendCas = remoteEnvId === null || !isRemoteHostPreCas('channel-purpose', remoteEnvId)
     setSaving(true)
     await runWithFinally(
       async () => {
         try {
           // Send partial update with `purpose` ONLY so `kind`, `customKindLabel`, and `leaderBotId` are never clobbered.
-          const res = await setPelagoGroupMeta(
-            {
-              groupId: group.id,
-              purpose: trimmed || null
-            },
-            target
-          )
-          const persisted = res.groupMeta?.purpose ?? trimmed
-          setOptimistic({ saved: persisted, serverAtSave: serverSnapshot })
-          if (draftRef.current === rawSubmitted) {
-            setDraft(null)
+          const callSetMeta = (includeCas: boolean) =>
+            setPelagoGroupMeta(
+              {
+                groupId: group.id,
+                purpose: trimmed || null,
+                ...(includeCas ? { expectedPurposeSignature: expectedSig } : {})
+              },
+              target
+            )
+          let res: Awaited<ReturnType<typeof setPelagoGroupMeta>>
+          try {
+            res = await callSetMeta(shouldSendCas)
+          } catch (err) {
+            if (
+              shouldSendCas &&
+              remoteEnvId !== null &&
+              isUnrecognizedExpectedSigError(err, 'expectedPurposeSignature')
+            ) {
+              markRemoteHostPreCas('channel-purpose', remoteEnvId)
+              res = await callSetMeta(false)
+            } else {
+              throw err
+            }
           }
+          if (res && 'conflict' in res && res.conflict) {
+            const diskPurpose = res.groupMeta?.purpose ?? ''
+            const diskSig = res.purposeSignature ?? getDiskBaselineSignature(diskPurpose)
+            setOptimistic({ saved: diskPurpose, serverAtSave: serverSnapshot })
+            purposeDraft.handleSaveConflict(diskPurpose, diskSig)
+            toast.error(
+              t(
+                'pelago.drafts.conflictToast',
+                'Content changed on disk. Your draft was preserved — compare, reload, or overwrite.'
+              )
+            )
+            return
+          }
+          if (res && 'pendingApproval' in res && res.pendingApproval) {
+            toast.info(
+              t(
+                'pelago.drafts.pendingApprovalPreserved',
+                'Submitted for approval; your draft has been preserved.'
+              )
+            )
+            return
+          }
+          const persisted = res.groupMeta?.purpose ?? trimmed
+          const nextSig =
+            res && 'purposeSignature' in res && res.purposeSignature
+              ? res.purposeSignature
+              : getDiskBaselineSignature(persisted)
+          reconcileScopedDraftAfterSave(
+            'channel-purpose',
+            scopeParts,
+            rawSubmitted,
+            persisted,
+            [draftBaseSig, expectedSig],
+            nextSig,
+            trimmedEqual
+          )
+          setOptimistic({ saved: persisted, serverAtSave: serverSnapshot })
+          purposeDraft.clearOnSaved(persisted, nextSig)
           toast.success(t('pelago.warroom.purposeSaved', 'Channel purpose saved.'))
         } catch (err) {
           toast.error(err instanceof Error ? err.message : t('ztc.org.saveFailed', 'Save failed.'))
@@ -82,10 +168,23 @@ export function ChannelPurposeEditor({
     )
   }
 
+  const handleReloadConflict = (): void => {
+    if (purposeDraft.conflict) {
+      setOptimistic({ saved: purposeDraft.conflict.diskText, serverAtSave: serverPurpose })
+    }
+    purposeDraft.acceptDisk()
+  }
+
+  const handleOverwriteConflict = (): void => {
+    const { text, expectedSignature } = purposeDraft.keepMine()
+    void savePurpose(text, expectedSignature)
+  }
+
   return (
     <section
+      ref={containerRef}
       data-pelago-warroom-channel-purpose-section=""
-      data-pelago-unsaved-dirty={dirty ? 'true' : undefined}
+      data-pelago-unsaved-dirty={purposeDraft.dirty ? 'true' : undefined}
       className="space-y-2"
     >
       <div className="flex items-center justify-between gap-2 text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -112,6 +211,21 @@ export function ChannelPurposeEditor({
           </p>
         ) : (
           <>
+            {groupMetaLoaded ? (
+              <PelagoDraftStatusBanner
+                compact
+                conflict={purposeDraft.conflict}
+                draftText={purposeDraft.text}
+                restored={purposeDraft.restored}
+                protection={purposeDraft.protection}
+                dirty={purposeDraft.dirty}
+                saving={saving}
+                offline={offline}
+                onReloadDisk={handleReloadConflict}
+                onOverwriteMine={handleOverwriteConflict}
+                onDiscardRestored={purposeDraft.discard}
+              />
+            ) : null}
             <Label htmlFor={textareaId} className="sr-only">
               {t('pelago.warroom.channelPurposeTitle', 'Channel Working Agreement')}
             </Label>
@@ -119,9 +233,9 @@ export function ChannelPurposeEditor({
               id={textareaId}
               data-pelago-warroom-channel-purpose=""
               rows={6}
-              disabled={!target || saving}
-              value={currentValue}
-              onChange={(event) => setDraft(event.target.value)}
+              disabled={!target || !groupMetaLoaded || saving}
+              value={purposeDraft.text}
+              onChange={(event) => purposeDraft.setText(event.target.value)}
               className="min-h-[7rem] resize-y"
               placeholder={t(
                 'pelago.warroom.channelPurposePlaceholder',
@@ -138,13 +252,13 @@ export function ChannelPurposeEditor({
                 {trimmedLen} / {PELAGO_GROUP_PURPOSE_MAX_CHARS}
               </span>
               <div className="flex items-center gap-1.5">
-                {dirty ? (
+                {purposeDraft.dirty ? (
                   <Button
                     type="button"
                     size="xs"
                     variant="ghost"
                     disabled={saving}
-                    onClick={() => setDraft(null)}
+                    onClick={purposeDraft.discard}
                   >
                     <RotateCcw className="size-3" aria-hidden />
                     <span>{t('pelago.warroom.resetShort', 'Reset')}</span>
@@ -154,8 +268,8 @@ export function ChannelPurposeEditor({
                   type="button"
                   size="xs"
                   data-pelago-warroom-purpose-save=""
-                  disabled={!target || saving || !dirty || overLimit}
-                  onClick={() => void handleSave()}
+                  disabled={!target || !groupMetaLoaded || saving || !purposeDraft.dirty || overLimit}
+                  onClick={() => void savePurpose(purposeDraft.text, purposeDraft.expectedSignature)}
                 >
                   {saving ? (
                     <Loader2 className="size-3 animate-spin" aria-hidden />

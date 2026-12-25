@@ -5,6 +5,7 @@ import { usePelagoBuiltInPalette } from '@/pelago-shell/pelago-atelier-preferenc
 import { useCodeEditorThemeStore } from '@/store/appearance/code-editor-theme'
 import {
   defineBuiltInPelagoMonacoThemes,
+  isStaticBuiltInPelagoMonacoTheme,
   PELAGO_MONACO_THEME_DARK,
   PELAGO_MONACO_THEME_LIGHT
 } from './code-editor-theme'
@@ -41,8 +42,14 @@ export function useMonacoTheme(isDarkOverride?: boolean): string {
   const [defined, setDefined] = useState(() => definedThemes)
 
   useEffect(() => {
-    // Why forced colors: the high-contrast theme wins, so loading Monaco for a plugin theme is waste.
-    if (forcedColors || !pluginTheme || definedThemes.has(pluginTheme.name)) {
+    // Why forced colors / static built-in: high-contrast wins, and pelago-nebula-aura-* are
+    // pre-registered synchronously in monaco-setup, so no async defineTheme swap is needed.
+    if (
+      forcedColors ||
+      !pluginTheme ||
+      isStaticBuiltInPelagoMonacoTheme(pluginTheme.name) ||
+      definedThemes.has(pluginTheme.name)
+    ) {
       return
     }
     let current = true
@@ -68,6 +75,18 @@ export function useMonacoTheme(isDarkOverride?: boolean): string {
       : isDark
         ? PELAGO_MONACO_THEME_DARK
         : PELAGO_MONACO_THEME_LIGHT
+  // Explicit `isDarkOverride` callers (e.g. diff/preview surfaces) win over the document's static built-in theme unless an explicit editor theme override is set.
+  if (
+    !editorBase &&
+    isDarkOverride !== undefined &&
+    pluginTheme &&
+    isStaticBuiltInPelagoMonacoTheme(pluginTheme.name)
+  ) {
+    return builtInTheme
+  }
   // Why built-in Nebula Aura until pluginTheme is defined: never flash white `vs` on dark mode or switches.
-  return pluginTheme && defined.has(pluginTheme.name) ? pluginTheme.name : builtInTheme
+  return pluginTheme &&
+    (isStaticBuiltInPelagoMonacoTheme(pluginTheme.name) || defined.has(pluginTheme.name))
+    ? pluginTheme.name
+    : builtInTheme
 }

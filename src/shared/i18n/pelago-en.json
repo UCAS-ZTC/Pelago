@@ -1282,6 +1282,13 @@
             "ce13a742d0": "Registered `pelago` in PATH."
           }
         }
+      },
+      "emulator": {
+        "pane": {
+          "MobileEmulatorAgentSetupGuideSteps": {
+            "64fb057667": "Teaches agents the pelago emulator commands for this worktree."
+          }
+        }
       }
     },
     "hooks": {
@@ -1685,6 +1692,25 @@
     }
   },
   "pelago": {
+    "drafts": {
+      "conflictTitle": "Content changed on disk — your draft was preserved",
+      "conflictDetail": "Another session or employee updated this content while you were editing. Compare differences, reload the latest disk version, or overwrite with your draft.",
+      "conflictToast": "Content changed on disk. Your draft was preserved — compare, reload, or overwrite.",
+      "diffLegend": "− Disk latest  /  + My draft",
+      "diffTruncated": "Showing first 160 diff lines…",
+      "showDiff": "Compare diff",
+      "hideDiff": "Hide diff",
+      "reloadDisk": "Reload disk version",
+      "overwriteMine": "Overwrite with my draft",
+      "restoredAt": "Restored unsaved draft (saved at {{time}})",
+      "discardRestored": "Discard restored draft",
+      "sessionOnlyNotice": "No system keychain in this environment — drafts are protected for this session only.",
+      "pendingApprovalPreserved": "Submitted for approval; your draft has been preserved.",
+      "factMissingTitle": "Original fact was modified or removed on disk",
+      "factMissingDetail": "Your edited draft was preserved. Save it as a new shared fact or discard the draft.",
+      "discardDraft": "Discard draft",
+      "saveAsNewFact": "Save as new fact"
+    },
     "workspaceHub": {
       "title": "Open or create a workspace",
       "tabLabel": "Workspace location",

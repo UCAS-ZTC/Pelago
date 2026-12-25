@@ -35,6 +35,7 @@ export const PELAGO_ORG_OPS = [
   'listGroupMeta',
   'getGroupMeta',
   'upsertGroupMeta',
+  'upsertGroupMetaWithPurposePrecondition',
   'deleteGroupMeta'
 ] as const satisfies readonly (keyof PelagoOrgStore)[]
 

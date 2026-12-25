@@ -64,7 +64,8 @@ export function createOrFocusWorkspaceSpaceWindow(
     autoHideMenuBar: true,
     backgroundColor: resolveInitialWindowBackgroundColor(
       nativeSettings.getSettings().theme,
-      nativeTheme.shouldUseDarkColors
+      nativeTheme.shouldUseDarkColors,
+      nativeSettings.getSettings().appearanceBuiltInPalette
     ),
     webPreferences: {
       preload: desktopPreloadPath(),

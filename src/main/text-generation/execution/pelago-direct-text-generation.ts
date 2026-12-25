@@ -58,7 +58,7 @@ export async function runPelagoDirectTextGeneration(input: {
     return {
       success: false,
       error:
-        'No active Model Fabric provider is configured for Pelago Direct. Configure a provider in Model Routing settings.'
+        'No active Model Routing Center provider is configured for Pelago Direct. Configure a provider in Model Routing Center settings.'
     }
   }
   if (input.shouldExecute && !input.shouldExecute()) {

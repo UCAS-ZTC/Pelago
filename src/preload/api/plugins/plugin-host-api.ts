@@ -44,6 +44,10 @@ import type { PluginHostListEntry } from '../../../shared/plugins/plugin-list-en
 import type { PluginStatusBarOverrides } from '../../../shared/plugins/contributions/plugin-status-bar-state'
 import type { PluginDeclaredSettingsSnapshot } from '../../../shared/plugins/contributions/plugin-settings-values'
 import type { PluginJsonValue } from '../../../shared/plugins/workers/plugin-host-api-storage-schemas'
+import type {
+  AppliedPluginAppThemeSnapshotMap,
+  AppliedPluginAppThemeSnapshotUpdate
+} from '../../../shared/plugins/appearance/applied-plugin-theme-snapshot'
 
 export type PluginHostLogLine = {
   ts: number
@@ -282,6 +286,12 @@ export type PluginsApi = {
     text: string
   }) => Promise<EditorSaveHookDecision>
   onStatusBarChanged?: (callback: (overrides: PluginStatusBarOverrides) => void) => () => void
+  /** Synchronous read of main's active plugin app theme snapshot for Frame-0 companion windows. */
+  getAppliedAppThemeSnapshotSync?: () => AppliedPluginAppThemeSnapshotMap
+  /** Publishes the main window's painted plugin app theme snapshot to companion windows. */
+  setAppliedAppThemeSnapshot?: (update: AppliedPluginAppThemeSnapshotUpdate) => Promise<void>
+  /** Fires when main updates the active plugin app theme snapshot for companion windows. */
+  onAppliedThemeChanged?: (callback: (snapshot: AppliedPluginAppThemeSnapshotMap) => void) => () => void
 }
 
 export type PluginAutoUpdateEvent = {

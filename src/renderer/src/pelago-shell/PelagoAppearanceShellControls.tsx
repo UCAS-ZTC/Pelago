@@ -9,7 +9,9 @@ import {
 } from '@/components/settings/appearance/pelago-appearance-search'
 import { SearchableSetting } from '@/components/settings/section-layout/SearchableSetting'
 import { useTranslate } from '@/i18n/use-translate'
+import { useAppStore } from '@/store/index'
 import {
+  pelagoPaletteToPersistedPalette,
   setPelagoAvatarStyle,
   setPelagoBuiltInPalette,
   usePelagoAvatarStyle,
@@ -37,6 +39,15 @@ export function PelagoShellLayoutSetting({
     'pelago.settings.paletteDesc',
     'Use built-in Nebula Aura (Light / Violet) or neutral Classic monochrome when no plugin theme is active.'
   )
+  const handlePaletteChange = (next: PelagoBuiltInPalette): void => {
+    const { settings, updateSettings } = useAppStore.getState()
+    if (settings) {
+      setPelagoBuiltInPalette(next, { persist: false })
+      void updateSettings({ appearanceBuiltInPalette: pelagoPaletteToPersistedPalette(next) })
+    } else {
+      setPelagoBuiltInPalette(next)
+    }
+  }
   return (
     <>
       <SearchableSetting
@@ -80,7 +91,7 @@ export function PelagoShellLayoutSetting({
             <SettingsSegmentedControl<PelagoBuiltInPalette>
               ariaLabel={paletteTitle}
               value={palette}
-              onChange={setPelagoBuiltInPalette}
+              onChange={handlePaletteChange}
               options={[
                 {
                   value: 'archipelago',

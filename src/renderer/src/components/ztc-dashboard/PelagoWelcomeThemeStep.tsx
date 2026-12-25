@@ -15,6 +15,10 @@ import {
   UI_LANGUAGE_SYSTEM,
   type BuiltInUiLanguage
 } from '../../../../shared/i18n/ui-language'
+import {
+  isRedundantBuiltInNebulaPluginTheme,
+  NEBULA_AURA_PLUGIN_KEY
+} from '../../../../shared/plugins/appearance/builtin-nebula-plugin-dedupe'
 import { MATCH_TERMINAL_APP_THEME } from '../../../../shared/plugins/appearance/plugin-theme-settings'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import {
@@ -29,8 +33,6 @@ import {
   type ThemeLookSettings
 } from '../onboarding/onboarding-theme-look-settings'
 
-const NEBULA_PLUGIN_KEY = 'stablyai.orca-nebula-aura-theme'
-const BUILT_IN_NEBULA_SLUGS = new Set(['nebula-aura-light', 'nebula-aura-violet'])
 const NEBULA_ORDER: readonly string[] = ['nebula-aura-dark', 'nebula-aura-midnight']
 const FALLBACK_BUILTIN_PALETTES: readonly string[] = [
   'Catppuccin Latte',
@@ -44,15 +46,6 @@ const LANGUAGE_CHOICES: readonly { id: BuiltInUiLanguage; label: string }[] = [
   { id: UI_LANGUAGE_CHINESE_TRADITIONAL, label: '繁體中文' },
   { id: UI_LANGUAGE_ENGLISH, label: 'English' }
 ]
-
-function isBuiltInNebulaVariant(id: string): boolean {
-  for (const slug of BUILT_IN_NEBULA_SLUGS) {
-    if (id === slug || id.endsWith(`:${slug}`) || id.endsWith(`/${slug}`)) {
-      return true
-    }
-  }
-  return false
-}
 
 function nebulaSortRank(id: string): number {
   const idx = NEBULA_ORDER.findIndex(
@@ -144,8 +137,8 @@ export function PelagoWelcomeThemeStep({
       .filter(
         (l) =>
           l.kind === 'plugin' &&
-          l.theme.pluginKey === NEBULA_PLUGIN_KEY &&
-          !isBuiltInNebulaVariant(l.id)
+          l.theme.pluginKey === NEBULA_AURA_PLUGIN_KEY &&
+          !isRedundantBuiltInNebulaPluginTheme(l.theme.id, l.theme.pluginKey)
       )
       .toSorted((a, b) => nebulaSortRank(a.id) - nebulaSortRank(b.id))
     const fallbackPalettes =

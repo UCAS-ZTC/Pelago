@@ -11,6 +11,16 @@ import { subscribeToTerminalUserInput } from '@/components/terminal-pane/input/t
 import { noteTerminalWebglAtlasTyping } from '@/lib/pane-manager/terminal-rendering/terminal-webgl-atlas-rebuild-interaction'
 import { installTerminalNativeCopyGutterTrim } from '@/components/terminal-pane/clipboard/terminal-native-copy-gutter'
 import { isWindowsUserAgent } from '@/app-shell/platform/user-agent-platform'
+import { composeActiveTerminalTheme } from '@/components/terminal-pane/appearance/terminal-appearance'
+import {
+  getSystemPrefersDark,
+  resolveEffectiveTerminalAppearance,
+  terminalSettingsUnderForcedColors
+} from '@/lib/terminal/appearance/terminal-theme'
+import {
+  resolveInitialDocumentTerminalMode,
+  resolveSyncNebulaTerminalTheme
+} from '@/lib/terminal/appearance/sync-terminal-theme'
 import type { PreviewTerminalLinkHandlers } from './rendering/preview-terminal-links'
 import { installPreviewTerminalCompatibility } from './rendering/preview-terminal-compatibility'
 import { createPreviewClipboardPaster } from './input/preview-terminal-paste'
@@ -47,7 +57,21 @@ export type StandaloneTerminal = {
 /** Null when xterm can't open in the container. */
 export function openStandaloneTerminal(args: StandaloneTerminalArgs): StandaloneTerminal | null {
   const { container, kittyKeyboardModes } = args
-  const terminal = new Terminal(args.options)
+  let initialTheme = args.options.theme
+  if (!initialTheme) {
+    const currentSettings = args.getSettings()
+    if (currentSettings) {
+      const appearance = resolveEffectiveTerminalAppearance(currentSettings, getSystemPrefersDark())
+      initialTheme =
+        composeActiveTerminalTheme(
+          appearance.theme,
+          terminalSettingsUnderForcedColors(currentSettings, appearance)
+        ) ?? resolveSyncNebulaTerminalTheme(appearance.mode)
+    } else {
+      initialTheme = resolveSyncNebulaTerminalTheme(resolveInitialDocumentTerminalMode())
+    }
+  }
+  const terminal = new Terminal({ ...args.options, theme: initialTheme })
   try {
     terminal.open(container)
   } catch {

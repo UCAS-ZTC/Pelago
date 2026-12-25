@@ -37,6 +37,7 @@ export function PelagoDepartmentContextDrawer({
   sameHostBots,
   departments,
   groupMetaList,
+  groupMetaLoaded = true,
   hostLabel,
   worktreeId,
   onClose,
@@ -47,6 +48,7 @@ export function PelagoDepartmentContextDrawer({
   sameHostBots: readonly Bot[]
   departments: readonly PelagoDepartmentRecord[]
   groupMetaList: readonly PelagoGroupMetaRecord[]
+  groupMetaLoaded?: boolean
   hostLabel: string | null
   worktreeId: string | null
   onClose: () => void
@@ -376,7 +378,7 @@ export function PelagoDepartmentContextDrawer({
             activeTab === 'memory' ? 'flex' : 'hidden'
           )}
         >
-          <PelagoDepartmentMemoryTab group={group} linkedDept={linkedDept} groupMeta={groupMeta} offline={offline} onJump={jumpTo} />
+          <PelagoDepartmentMemoryTab group={group} linkedDept={linkedDept} groupMeta={groupMeta} groupMetaLoaded={groupMetaLoaded} offline={offline} onJump={jumpTo} />
         </div>
 
         {activeTab === 'workspace' ? (

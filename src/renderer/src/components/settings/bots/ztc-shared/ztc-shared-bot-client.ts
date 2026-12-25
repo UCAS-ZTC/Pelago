@@ -35,14 +35,16 @@ export function readZtcSharedHub(
   return callRuntimeRpc<ZtcSharedHubData>(target, 'bots.shared.get', locale ? { locale } : {})
 }
 
+export type SaveZtcSharedSoulResult =
+  | { ok: true; soulSignature: string }
+  | { ok: false; conflict: true; soul: string; soulSignature: string }
+  | { soul: string; soulSignature: string; pendingApproval: true; proposal?: unknown }
+
 export function saveZtcSharedSoul(
   text: string,
   expectedSignature?: string,
   target: ZtcSharedRuntimeTarget = defaultTarget()
-): Promise<
-  | { ok: true; soulSignature: string }
-  | { ok: false; conflict: true; soul: string; soulSignature: string }
-> {
+): Promise<SaveZtcSharedSoulResult> {
   return callRuntimeRpc(target, 'bots.shared.saveSoul', {
     text,
     ...(expectedSignature !== undefined ? { expectedSignature } : {})
@@ -52,22 +54,26 @@ export function saveZtcSharedSoul(
 export function addZtcSharedMemory(
   text: string,
   target: ZtcSharedRuntimeTarget = defaultTarget()
-): Promise<{ alreadyInMemory: boolean; line: string }> {
+): Promise<{ alreadyInMemory: boolean; line: string; pendingApproval?: boolean; proposal?: unknown }> {
   return callRuntimeRpc(target, 'bots.shared.memory.add', { text })
 }
+
+export type EditZtcSharedMemoryResult =
+  | { ok?: true; alreadyInMemory?: boolean; pendingApproval?: boolean; proposal?: unknown }
+  | { ok: false; conflict: true; reason: 'fact_missing_or_changed' }
 
 export function editZtcSharedMemory(
   fact: string,
   text: string,
   target: ZtcSharedRuntimeTarget = defaultTarget()
-): Promise<{ alreadyInMemory?: boolean }> {
+): Promise<EditZtcSharedMemoryResult> {
   return callRuntimeRpc(target, 'bots.shared.memory.edit', { fact, text })
 }
 
 export function forgetZtcSharedMemory(
   fact: string,
   target: ZtcSharedRuntimeTarget = defaultTarget()
-): Promise<{ forgot: boolean }> {
+): Promise<{ forgot: boolean; pendingApproval?: boolean; proposal?: unknown }> {
   return callRuntimeRpc(target, 'bots.shared.memory.forget', { fact })
 }
 
@@ -120,22 +126,31 @@ export function fetchCombatMemoryStatus(
 export function readZtcSharedTopic(
   name: string,
   target: ZtcSharedRuntimeTarget = defaultTarget()
-): Promise<{ name: string; content: string | null }> {
+): Promise<{ name: string; content: string | null; signature?: string }> {
   return callRuntimeRpc(target, 'bots.shared.topic.read', { name })
 }
+
+export type SaveZtcSharedTopicResult =
+  | { ok?: true; saved: string; signature?: string; pendingApproval?: boolean; proposal?: unknown }
+  | { ok: false; conflict: true; content: string; signature: string }
 
 export function saveZtcSharedTopic(
   name: string,
   content: string,
-  target: ZtcSharedRuntimeTarget = defaultTarget()
-): Promise<{ saved: string }> {
-  return callRuntimeRpc(target, 'bots.shared.topic.write', { name, content })
+  target: ZtcSharedRuntimeTarget = defaultTarget(),
+  expectedSignature?: string
+): Promise<SaveZtcSharedTopicResult> {
+  return callRuntimeRpc(target, 'bots.shared.topic.write', {
+    name,
+    content,
+    ...(expectedSignature !== undefined ? { expectedSignature } : {})
+  })
 }
 
 export function deleteZtcSharedTopic(
   name: string,
   target: ZtcSharedRuntimeTarget = defaultTarget()
-): Promise<{ deleted: boolean }> {
+): Promise<{ deleted: boolean; pendingApproval?: boolean; proposal?: unknown }> {
   return callRuntimeRpc(target, 'bots.shared.topic.delete', { name })
 }
 

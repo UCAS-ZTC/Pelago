@@ -1,4 +1,6 @@
 import type { CommandHandler, HandlerContext } from '../dispatch/dispatch'
+import { KNOWN_CLI_ROOTS, sanitizePelagoCliText } from '../discovery/known-cli-roots'
+import { resolveInvokedCliCommand } from '../orchestration/recovery/runtime-compatibility'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { writeStdoutLine } from '../output/stdout-line'
 import {
@@ -15,6 +17,26 @@ import {
 
 type GuideSelection = { full: boolean; reference: string | null; listReferences: boolean }
 type HostGate = (markdown: string) => Promise<string>
+
+const ORCA_PLACEHOLDER_CMD_RE =
+  /(^|[^A-Za-z0-9_/.:\\@=-])ORCA([ \t]+)(--?[A-Za-z0-9-]+|<[A-Za-z][^>\s]*>|[a-z][a-z0-9-]*)(?=$|[^A-Za-z0-9_-])/g
+const AMBIGUOUS_IS_AFTER_RE = /^(?:[ \t]+-|[`)'"\r\n]|$)/
+
+export function renderSkillGuideMarkdown(markdown: string): string {
+  const command = resolveInvokedCliCommand()
+  const substituted = markdown.replace(
+    ORCA_PLACEHOLDER_CMD_RE,
+    (full, prefix: string, spaces: string, follower: string, offset: number, source: string) => {
+      if (follower === 'is' && !AMBIGUOUS_IS_AFTER_RE.test(source.slice(offset + full.length))) {
+        return full
+      }
+      return follower.startsWith('-') || follower.startsWith('<') || KNOWN_CLI_ROOTS.has(follower)
+        ? `${prefix}${command}${spaces}${follower}`
+        : full
+    }
+  )
+  return sanitizePelagoCliText(substituted)
+}
 
 // Query the host at most once, and only when the served text has host-gated blocks.
 function createHostGate(ctx: HandlerContext): HostGate {
@@ -107,7 +129,7 @@ async function requireReference(
   if (markdown.trim().length === 0) {
     throw new RuntimeClientError(
       'invalid_argument',
-      `Reference "${requested}" for ${guide.name} is unavailable: the Orca feature it covers is turned off on this host.`
+      `Reference "${requested}" for ${guide.name} is unavailable: the Pelago feature it covers is turned off on this host.`
     )
   }
   return { name: match.name, markdown }
@@ -152,23 +174,25 @@ export const SKILL_GUIDE_GET_HANDLER: Record<string, CommandHandler> = {
 
     if (selection.reference !== null) {
       const reference = await requireReference(guide, selection.reference, gate)
+      const rendered = renderSkillGuideMarkdown(reference.markdown)
       writeStdoutLine(
         json
           ? JSON.stringify(
-              { name: guide.name, reference: reference.name, markdown: reference.markdown },
+              { name: guide.name, reference: reference.name, markdown: rendered },
               null,
               2
             )
-          : reference.markdown
+          : rendered
       )
       return
     }
 
     const kernel = await gate(guide.markdown)
-    const markdown =
+    const rawMarkdown =
       selection.full && guide.references.length > 0
         ? composeFullGuide(kernel, await servedReferences(guide, gate))
         : kernel
+    const markdown = renderSkillGuideMarkdown(rawMarkdown)
     writeStdoutLine(
       json
         ? JSON.stringify({ name: guide.name, full: selection.full, markdown }, null, 2)

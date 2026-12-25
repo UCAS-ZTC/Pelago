@@ -51,12 +51,14 @@ export function PelagoDepartmentMemoryTab({
   group,
   linkedDept,
   groupMeta,
+  groupMetaLoaded = true,
   offline,
   onJump
 }: {
   group?: BotGroup
   linkedDept?: PelagoDepartmentRecord | null
   groupMeta?: PelagoGroupMetaRecord | null
+  groupMetaLoaded?: boolean
   offline?: boolean
   onJump: PelagoDrawerJumpFn
 }): React.JSX.Element {
@@ -79,6 +81,7 @@ export function PelagoDepartmentMemoryTab({
           key={`${group.hostId}:${group.id}`}
           group={group}
           groupMeta={groupMeta ?? null}
+          groupMetaLoaded={groupMetaLoaded}
           target={target}
           offline={Boolean(offline)}
         />

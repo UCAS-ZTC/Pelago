@@ -9,7 +9,8 @@ import { DashboardPopoutRoot } from './components/dashboard-popout/DashboardPopo
 import { RecoverableRenderErrorBoundary } from './components/error-boundaries/RecoverableRenderErrorBoundary'
 import { installRendererCrashDiagnostics } from './diagnostics/crash-reporting/crash-diagnostics'
 import { recordRendererCrashBreadcrumb } from './diagnostics/crash-reporting/crash-breadcrumb-recorder'
-import { applyStartupAppTheme, useAppThemePaint } from './app-shell/appearance/use-app-theme-paint'
+import { applyStartupAppTheme } from './app-shell/appearance/use-app-theme-paint'
+import { useWindowAppearance } from './app-shell/appearance/use-window-appearance'
 import { buildAppFontFamily } from './app-shell/appearance/app-font-family'
 import { applyCodeFontSmoothing } from './lib/editor/appearance/code-font-smoothing'
 import { I18nProvider } from './i18n/I18nProvider'
@@ -61,7 +62,7 @@ if (!rootElement) {
 function PopoutSettingsSync(): null {
   const settings = useAppStore((state) => state.settings)
   useReduceVisualEffects(settings?.reduceVisualEffects)
-  useAppThemePaint()
+  useWindowAppearance()
 
   useEffect(() => {
     let disposed = false

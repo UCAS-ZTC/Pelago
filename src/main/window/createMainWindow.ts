@@ -145,7 +145,11 @@ export function createMainWindow(
     ...windowMaterialOptions(
       windowMaterial,
       process.platform,
-      resolveInitialWindowBackgroundColor(settings?.theme, nativeTheme.shouldUseDarkColors)
+      resolveInitialWindowBackgroundColor(
+        settings?.theme,
+        nativeTheme.shouldUseDarkColors,
+        settings?.appearanceBuiltInPalette
+      )
     ),
     // Keep macOS traffic lights inset; hide Windows native chrome to avoid duplicate titlebars.
     titleBarStyle:

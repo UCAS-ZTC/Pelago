@@ -22,26 +22,23 @@ import {
   type ForcedColorsPalette
 } from './forced-colors-terminal-theme'
 import { resolveTerminalMinimumContrastRatio } from '../../../../../shared/terminal-themes/terminal-contrast-correction'
+import {
+  DEFAULT_TERMINAL_DIVIDER_DARK,
+  DEFAULT_TERMINAL_DIVIDER_LIGHT
+} from '../../../../../shared/terminal-themes/terminal-theme-defaults'
+import {
+  isRedundantBuiltInNebulaPluginTheme,
+  resolveCanonicalBuiltInNebulaSelection
+} from '../../../../../shared/plugins/appearance/builtin-nebula-plugin-dedupe'
+
+export { DEFAULT_TERMINAL_DIVIDER_DARK, DEFAULT_TERMINAL_DIVIDER_LIGHT }
 
 export const BUILTIN_TERMINAL_THEME_NAMES = getThemeNames()
 
-const NEBULA_PLUGIN_KEY = 'stablyai.orca-nebula-aura-theme'
-const BUILTIN_NEBULA_SLUGS = new Set(['nebula-aura-light', 'nebula-aura-violet'])
-
-function isRedundantBuiltInNebulaTerminalPlugin(theme: PluginTerminalThemeRegistration): boolean {
-  if (theme.pluginKey !== NEBULA_PLUGIN_KEY) {
-    return false
-  }
-  for (const slug of BUILTIN_NEBULA_SLUGS) {
-    if (theme.id === slug || theme.id.endsWith(`:${slug}`) || theme.id.endsWith(`/${slug}`)) {
-      return true
-    }
-  }
-  return false
+/** Normalizes legacy Nebula Aura Light/Violet plugin IDs onto Pelago's built-in themes so pickers never go blank. */
+export function normalizeTerminalThemeSelection(selection: string): string {
+  return resolveCanonicalBuiltInNebulaSelection(selection)?.terminalThemeName ?? selection
 }
-
-export const DEFAULT_TERMINAL_DIVIDER_DARK = '#3f3f46'
-export const DEFAULT_TERMINAL_DIVIDER_LIGHT = '#d4d4d8'
 
 export type EffectiveTerminalAppearance = {
   mode: 'dark' | 'light'
@@ -92,7 +89,7 @@ export function getAvailableTerminalThemeOptions(
     })
   )
   const filteredPluginThemes = pluginThemes.filter(
-    (theme) => !isRedundantBuiltInNebulaTerminalPlugin(theme)
+    (theme) => !isRedundantBuiltInNebulaPluginTheme(theme.id, theme.pluginKey)
   )
   const labels = disambiguatedPluginContentLabels(
     filteredPluginThemes,

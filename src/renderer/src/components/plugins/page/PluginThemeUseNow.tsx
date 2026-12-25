@@ -4,6 +4,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { usePluginIconThemes } from '@/store/plugins/appearance/plugin-icon-themes'
 import { useSettingsDarkTheme } from '@/hooks/theme/use-document-dark-theme'
 import { selectTerminalTheme } from '../../../../../shared/terminal-themes/terminal-theme-selection'
+import { isRedundantBuiltInNebulaPluginTheme } from '../../../../../shared/plugins/appearance/builtin-nebula-plugin-dedupe'
 import { pluginAppThemeSlotUpdate } from '../../../../../shared/plugins/appearance/plugin-theme-settings'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { useAppStore } from '@/store'
@@ -36,10 +37,18 @@ export function PluginThemeUseNow({
   fallback?: React.ReactNode
 }): React.JSX.Element | null {
   const t = useTranslate()
-  const themes = usePluginThemes().filter((theme) => theme.pluginKey === pluginKey)
+  const themes = usePluginThemes().filter(
+    (theme) =>
+      theme.pluginKey === pluginKey &&
+      !isRedundantBuiltInNebulaPluginTheme(theme.id, theme.pluginKey)
+  )
   const icons = usePluginIconThemes().filter((theme) => theme.pluginKey === pluginKey)
   const terminalThemes = usePluginTerminalThemes()
-  const terminals = terminalThemes.filter((theme) => theme.pluginKey === pluginKey)
+  const terminals = terminalThemes.filter(
+    (theme) =>
+      theme.pluginKey === pluginKey &&
+      !isRedundantBuiltInNebulaPluginTheme(theme.id, theme.pluginKey)
+  )
   const settings = useAppStore((state) => state.settings)
   const updateSettingsOrThrow = useAppStore((state) => state.updateSettingsOrThrow)
   const dark = useSettingsDarkTheme()

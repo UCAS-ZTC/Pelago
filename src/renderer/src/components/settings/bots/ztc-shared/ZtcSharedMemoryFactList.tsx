@@ -1,44 +1,33 @@
-// Editorial knowledge fact cards & undoable history list for ZtcSharedMemoryTab.
-import { useState } from 'react'
-import { Brain, Check, Pencil, Plus, RotateCcw, Trash2, User, X } from 'lucide-react'
+// Editorial knowledge fact cards with encrypted inline edit manifest recovery and unfiltered disk checks.
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Brain, Pencil, Plus, Trash2, User } from 'lucide-react'
 import { BotAvatar } from '@/components/bots/BotAvatar'
+import { PelagoVerificationBadge } from '@/components/pelago-evidence/PelagoEvidenceDrawer'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { useIntlLocale, useTranslate, type Translate } from '@/i18n/use-translate'
+import { useTranslate } from '@/i18n/use-translate'
+import {
+  draftScopeKey,
+  factEditScopedDrafts,
+  sha256Base64UrlSync
+} from '@/lib/drafts/encrypted-scoped-drafts'
 import type { BotMemoryFact } from '../../../../../../shared/bot-memory-lines'
 import type { Bot } from '../../../../../../shared/bot-types'
-import type {
-  BotMemoryAuthor,
-  BotMemoryHistoryRow
-} from '../../../../../../shared/bots/bot-memory-history'
 import type { PelagoMemoryProvenanceRecord } from '../../../../../../shared/ztc-bots/pelago-verified-artifact-contract'
-import { PelagoVerificationBadge } from '@/components/pelago-evidence/PelagoEvidenceDrawer'
+import { restoreFactEditManifest, unregisterActiveFactEdit } from './fact-edit-manifest'
+import { ZtcSharedMemoryFactEditRow, type FactEditOutcome } from './ZtcSharedMemoryFactEditRow'
 
-export function memoryHistoryActorLabel(author: BotMemoryAuthor, t: Translate): string {
-  switch (author.kind) {
-    case 'owner':
-      return t('ztc.shared.memory.actorOwner', 'Owner')
-    case 'undo':
-      return t('ztc.shared.memory.actorUndo', 'Undo')
-    case 'bot':
-      return t('ztc.shared.memory.actorBot', 'Employee')
-    case 'chat':
-      return t('ztc.shared.memory.actorChat', 'Chat')
-    case 'kept':
-      return t('ztc.shared.memory.actorKept', 'Preserved')
-    case 'tidy-up':
-      return t('ztc.shared.memory.actorTidyUp', 'Tidy-up')
-  }
-}
+export { memoryHistoryActorLabel, ZtcSharedMemoryHistoryList } from './ZtcSharedMemoryHistoryList'
 
 const FACTS_PAGE_SIZE = 50
-const HISTORY_PAGE_SIZE = 30
 
 export function ZtcSharedMemoryFactList({
   totalCount,
   facts,
+  allFacts,
   filterKey = '',
+  scopeTargetKey = 'local',
+  folder = '',
   botById,
   botByName,
   provenanceByFact,
@@ -46,243 +35,275 @@ export function ZtcSharedMemoryFactList({
   onInspectProvenance,
   onPickStarter,
   onEdit,
+  onAddAsNewFact,
   onForget,
   onResetFilters
 }: {
   totalCount: number
   facts: readonly BotMemoryFact[]
+  allFacts?: readonly BotMemoryFact[]
   filterKey?: string
+  scopeTargetKey?: string
+  folder?: string
   botById: ReadonlyMap<string, Bot>
   botByName: ReadonlyMap<string, Bot>
   provenanceByFact?: Readonly<Record<string, PelagoMemoryProvenanceRecord>>
   disabled: boolean
   onInspectProvenance?: (factText: string, prov: PelagoMemoryProvenanceRecord) => void
   onPickStarter?: (text: string) => void
-  onEdit?: (factText: string, nextText: string) => Promise<boolean> | void
+  onEdit?: (factText: string, nextText: string) => Promise<FactEditOutcome> | FactEditOutcome
+  onAddAsNewFact?: (nextText: string) => Promise<boolean>
   onForget: (factText: string) => void
   onResetFilters: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const [editingLine, setEditingLine] = useState<number | null>(null)
-  const [editDraft, setEditDraft] = useState('')
-  const [savingEdit, setSavingEdit] = useState(false)
+  const authoritativeFacts = allFacts ?? facts
+  const [editingFactText, setEditingFactText] = useState<string | null>(null)
+  const [serverConflictFact, setServerConflictFact] = useState<string | null>(null)
+  const dismissedFactsRef = useRef<Set<string>>(new Set())
   const [pageState, setPageState] = useState<{ key: string; limit: number }>({
     key: filterKey,
     limit: FACTS_PAGE_SIZE
   })
   const visibleLimit = pageState.key === filterKey ? pageState.limit : FACTS_PAGE_SIZE
+  const visibleFacts = useMemo(() => facts.slice(0, visibleLimit), [facts, visibleLimit])
+  const remainingFacts = facts.length - visibleFacts.length
+
+  // Restore active inline edit from encrypted manifest (covering deleted facts and facts past page 1) + visible facts.
+  useEffect(() => {
+    if (!onEdit || editingFactText !== null) {
+      return
+    }
+    let live = true
+    void (async () => {
+      const manifestOriginals = await restoreFactEditManifest(scopeTargetKey, folder)
+      if (!live) {
+        return
+      }
+      for (const originalText of manifestOriginals) {
+        if (dismissedFactsRef.current.has(originalText)) {
+          continue
+        }
+        const parts = [scopeTargetKey, folder, sha256Base64UrlSync(originalText)]
+        const restored = await factEditScopedDrafts.restore(draftScopeKey(parts), { scopeParts: parts })
+        if (!live) {
+          return
+        }
+        const existsOnDisk = authoritativeFacts.some((fact) => fact.text === originalText)
+        if (restored && (restored.text !== originalText || !existsOnDisk)) {
+          const idx = facts.findIndex((fact) => fact.text === originalText)
+          if (idx >= visibleLimit) {
+            setPageState({ key: filterKey, limit: idx + 1 })
+          }
+          setEditingFactText(originalText)
+          return
+        }
+        if (!restored) {
+          unregisterActiveFactEdit(scopeTargetKey, folder, originalText)
+        }
+      }
+      const candidates = visibleFacts.filter((fact) => !dismissedFactsRef.current.has(fact.text))
+      if (candidates.length === 0) {
+        return
+      }
+      const hits = await Promise.all(
+        candidates.map(async (fact) => {
+          const parts = [scopeTargetKey, folder, sha256Base64UrlSync(fact.text)]
+          const restored = await factEditScopedDrafts.restore(draftScopeKey(parts), { scopeParts: parts })
+          return restored && restored.text !== fact.text ? fact.text : null
+        })
+      )
+      if (!live) {
+        return
+      }
+      const match = hits.find((item): item is string => item !== null)
+      if (match) {
+        setEditingFactText(match)
+      }
+    })()
+    return () => {
+      live = false
+    }
+  }, [authoritativeFacts, editingFactText, facts, filterKey, folder, onEdit, scopeTargetKey, visibleFacts, visibleLimit])
 
   const startEdit = (fact: BotMemoryFact): void => {
-    setEditingLine(fact.line)
-    setEditDraft(fact.text)
+    dismissedFactsRef.current.delete(fact.text)
+    setServerConflictFact(null)
+    setEditingFactText(fact.text)
   }
 
-  const cancelEdit = (): void => {
-    setEditingLine(null)
-    setEditDraft('')
+  const closeEdit = (): void => {
+    if (editingFactText !== null) {
+      dismissedFactsRef.current.add(editingFactText)
+    }
+    setServerConflictFact(null)
+    setEditingFactText(null)
   }
 
-  const commitEdit = async (fact: BotMemoryFact): Promise<void> => {
-    const trimmed = editDraft.trim()
-    if (!trimmed || !onEdit || savingEdit) {
-      return
-    }
-    if (trimmed === fact.text) {
-      cancelEdit()
-      return
-    }
-    setSavingEdit(true)
-    try {
-      const ok = await onEdit(fact.text, trimmed)
-      if (ok !== false) {
-        cancelEdit()
-      }
-    } finally {
-      setSavingEdit(false)
-    }
-  }
+  const editingFactMissingOnDisk =
+    editingFactText !== null && !authoritativeFacts.some((fact) => fact.text === editingFactText)
+  const editingFactShownInList =
+    editingFactText !== null && visibleFacts.some((fact) => fact.text === editingFactText)
+  const pinnedEditCard =
+    editingFactText !== null && !editingFactShownInList ? (
+      <div className="rounded-xl border border-border bg-card p-3.5 pelago-surface-card">
+        <ZtcSharedMemoryFactEditRow
+          originalFactText={editingFactText}
+          scopeTargetKey={scopeTargetKey}
+          folder={folder}
+          disabled={disabled}
+          missingOnDisk={editingFactMissingOnDisk || serverConflictFact === editingFactText}
+          onCommit={onEdit}
+          onSaveAsNew={onAddAsNewFact}
+          onConflictDetected={() => setServerConflictFact(editingFactText)}
+          onClose={closeEdit}
+        />
+      </div>
+    ) : null
+
   if (totalCount === 0) {
     const starters = [
-      t(
-        'pelago.shared.memory.starter1',
-        'Always include source links and verify claims before reporting.'
-      ),
+      t('pelago.shared.memory.starter1', 'Always include source links and verify claims before reporting.'),
       t('pelago.shared.memory.starter2', 'Reply concisely with clear action items and owners.'),
-      t(
-        'pelago.shared.memory.starter3',
-        'Run typecheck and tests before summarizing code changes.'
-      )
+      t('pelago.shared.memory.starter3', 'Run typecheck and tests before summarizing code changes.')
     ]
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-5 rounded-xl border border-border/80 bg-card px-6 py-10 text-center pelago-surface-card pelago-empty-stage">
-        <div className="flex flex-col items-center gap-3">
-          <div className="flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary ring-1 ring-primary/15">
-            <Brain className="size-5" aria-hidden />
-          </div>
-          <p className="max-w-[48ch] text-xs leading-relaxed text-muted-foreground">
-            {t(
-              'ztc.shared.memory.empty',
-              'No shared facts yet. Facts added here or by any bot hot-reload into all active bot sessions on their next turn.'
-            )}
-          </p>
-        </div>
-        {onPickStarter ? (
-          <div className="flex w-full max-w-2xl flex-col items-center gap-2.5">
-            <span className="text-3xs font-medium tracking-wide text-muted-foreground">
-              {t('pelago.shared.memory.starterHint', 'Try a quick starter rule:')}
-            </span>
-            <div className="grid w-full grid-cols-1 gap-2 @[44rem]/team-pane:grid-cols-3">
-              {starters.map((text) => (
-                <button
-                  key={text}
-                  type="button"
-                  disabled={disabled}
-                  onClick={() => onPickStarter(text)}
-                  className="group flex min-w-0 cursor-pointer items-start gap-2 rounded-xl border border-border/80 bg-background/75 px-3 py-2.5 text-left text-2xs leading-relaxed text-foreground/90 transition-colors hover:border-primary/40 hover:bg-accent/60 hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <Plus
-                    className="mt-0.5 size-3.5 shrink-0 text-primary/80 transition-transform group-hover:scale-110"
-                    aria-hidden
-                  />
-                  <span className="min-w-0 flex-1 break-words">{text}</span>
-                </button>
-              ))}
+      <div className="flex flex-1 flex-col gap-3">
+        {pinnedEditCard}
+        <div className="flex flex-1 flex-col items-center justify-center gap-5 rounded-xl border border-border/80 bg-card px-6 py-10 text-center pelago-surface-card pelago-empty-stage">
+          <div className="flex flex-col items-center gap-3">
+            <div className="flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary ring-1 ring-primary/15">
+              <Brain className="size-5" aria-hidden />
             </div>
+            <p className="max-w-[48ch] text-xs leading-relaxed text-muted-foreground">
+              {t('ztc.shared.memory.empty', 'No shared facts yet. Facts added here or by any bot hot-reload into all active bot sessions on their next turn.')}
+            </p>
           </div>
-        ) : null}
+          {onPickStarter ? (
+            <div className="flex w-full max-w-2xl flex-col items-center gap-2.5">
+              <span className="text-3xs font-medium tracking-wide text-muted-foreground">
+                {t('pelago.shared.memory.starterHint', 'Try a quick starter rule:')}
+              </span>
+              <div className="grid w-full grid-cols-1 gap-2 @[44rem]/team-pane:grid-cols-3">
+                {starters.map((text) => (
+                  <button
+                    key={text}
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => onPickStarter(text)}
+                    className="group flex min-w-0 cursor-pointer items-start gap-2 rounded-xl border border-border/80 bg-background/75 px-3 py-2.5 text-left text-2xs leading-relaxed text-foreground/90 transition-colors hover:border-primary/40 hover:bg-accent/60 hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Plus className="mt-0.5 size-3.5 shrink-0 text-primary/80 transition-transform group-hover:scale-110" aria-hidden />
+                    <span className="min-w-0 flex-1 break-words">{text}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </div>
       </div>
     )
   }
+
   if (facts.length === 0) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-2.5 rounded-xl border border-border/80 bg-card px-5 py-10 text-center text-xs text-muted-foreground pelago-surface-card pelago-empty-stage">
-        <p className="max-w-[48ch] leading-relaxed">
-          {t('pelago.shared.memory.noMatches', 'No shared facts match your filter.')}
-        </p>
-        <Button type="button" size="xs" variant="outline" onClick={onResetFilters}>
-          {t('pelago.briefing.filterReset', 'Reset')}
-        </Button>
+      <div className="flex flex-1 flex-col gap-3">
+        {pinnedEditCard}
+        <div className="flex flex-1 flex-col items-center justify-center gap-2.5 rounded-xl border border-border/80 bg-card px-5 py-10 text-center text-xs text-muted-foreground pelago-surface-card pelago-empty-stage">
+          <p className="max-w-[48ch] leading-relaxed">
+            {t('pelago.shared.memory.noMatches', 'No shared facts match your filter.')}
+          </p>
+          <Button type="button" size="xs" variant="outline" onClick={onResetFilters}>
+            {t('pelago.briefing.filterReset', 'Reset')}
+          </Button>
+        </div>
       </div>
     )
   }
-  const visibleFacts = facts.slice(0, visibleLimit)
-  const remainingFacts = facts.length - visibleFacts.length
+
   return (
     <div className="flex flex-1 flex-col justify-between gap-3">
+      {pinnedEditCard}
       <ul className="grid grid-cols-1 gap-2.5 @[68rem]/team-pane:grid-cols-2">
         {visibleFacts.map((fact) => {
-        const key = fact.source?.toLowerCase()
-        const matchedBot = key ? (botById.get(key) ?? botByName.get(key)) : undefined
-        const prov = provenanceByFact?.[fact.text]
-        const isEditing = editingLine === fact.line
-        return (
-          <li
-            key={fact.line}
-            className="flex items-start justify-between gap-3 rounded-xl border border-border bg-card p-3.5 pelago-surface-card transition-colors hover:border-foreground/15"
-          >
-            <div className="min-w-0 flex-1 space-y-2">
-              {isEditing ? (
-                <div className="flex items-center gap-1.5">
-                  <Input
-                    density="compact"
-                    value={editDraft}
-                    disabled={disabled || savingEdit}
-                    aria-label={t('ztc.shared.memory.editInputAria', 'Edit shared memory fact')}
-                    onChange={(event) => setEditDraft(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter') {
-                        event.preventDefault()
-                        void commitEdit(fact)
-                      } else if (event.key === 'Escape') {
-                        cancelEdit()
-                      }
-                    }}
-                    className="min-w-0 flex-1"
-                    autoFocus
+          const key = fact.source?.toLowerCase()
+          const matchedBot = key ? (botById.get(key) ?? botByName.get(key)) : undefined
+          const prov = provenanceByFact?.[fact.text]
+          const isEditing = editingFactText === fact.text
+          return (
+            <li
+              key={fact.line}
+              className="flex items-start justify-between gap-3 rounded-xl border border-border bg-card p-3.5 pelago-surface-card transition-colors hover:border-foreground/15"
+            >
+              <div className="min-w-0 flex-1 space-y-2">
+                {isEditing ? (
+                  <ZtcSharedMemoryFactEditRow
+                    originalFactText={fact.text}
+                    scopeTargetKey={scopeTargetKey}
+                    folder={folder}
+                    disabled={disabled}
+                    missingOnDisk={serverConflictFact === fact.text}
+                    onCommit={onEdit}
+                    onSaveAsNew={onAddAsNewFact}
+                    onConflictDetected={() => setServerConflictFact(fact.text)}
+                    onClose={closeEdit}
                   />
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="icon-xs"
-                    aria-label={t('ztc.shared.memory.saveEditAria', 'Save fact')}
-                    disabled={disabled || savingEdit || !editDraft.trim()}
-                    onClick={() => void commitEdit(fact)}
-                  >
-                    <Check className="size-3.5" aria-hidden />
-                  </Button>
+                ) : (
+                  <p className="text-xs leading-relaxed break-words text-foreground">{fact.text}</p>
+                )}
+                <div className="flex min-w-0 flex-wrap items-center gap-2 text-3xs text-muted-foreground">
+                  {matchedBot ? (
+                    <span title={matchedBot.name} className="inline-flex min-w-0 max-w-full items-center gap-1.5 font-medium text-foreground/85">
+                      <BotAvatar bot={matchedBot} className="size-4 shrink-0 rounded text-3xs" />
+                      <span className="truncate">{matchedBot.name}</span>
+                    </span>
+                  ) : fact.source ? (
+                    <span title={fact.source} className="inline-flex min-w-0 max-w-full items-center gap-1">
+                      <User className="size-3 shrink-0" aria-hidden />
+                      <Badge variant="secondary" className="max-w-full shrink">
+                        <span className="truncate">{fact.source}</span>
+                      </Badge>
+                    </span>
+                  ) : null}
+                  {fact.date ? <span className="font-mono tabular-nums">{fact.date}</span> : null}
+                  {prov ? (
+                    <PelagoVerificationBadge
+                      verdict={prov.verdict}
+                      groundedCount={prov.groundedCount}
+                      totalClaims={prov.totalClaims}
+                      onClick={() => onInspectProvenance?.(fact.text, prov)}
+                    />
+                  ) : null}
+                </div>
+              </div>
+              {!isEditing ? (
+                <div className="flex shrink-0 items-center gap-0.5">
+                  {onEdit ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      aria-label={t('ztc.shared.memory.editAria', 'Edit shared fact')}
+                      disabled={disabled}
+                      onClick={() => startEdit(fact)}
+                    >
+                      <Pencil className="size-3.5 text-muted-foreground" aria-hidden />
+                    </Button>
+                  ) : null}
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon-xs"
-                    aria-label={t('pelago.common.cancel', 'Cancel')}
-                    disabled={savingEdit}
-                    onClick={cancelEdit}
+                    aria-label={t('ztc.shared.memory.removeAria', 'Remove shared fact')}
+                    disabled={disabled}
+                    onClick={() => onForget(fact.text)}
                   >
-                    <X className="size-3.5" aria-hidden />
+                    <Trash2 className="size-3.5 text-muted-foreground" aria-hidden />
                   </Button>
                 </div>
-              ) : (
-                <p className="text-xs leading-relaxed break-words text-foreground">{fact.text}</p>
-              )}
-              <div className="flex min-w-0 flex-wrap items-center gap-2 text-3xs text-muted-foreground">
-                {matchedBot ? (
-                  <span
-                    title={matchedBot.name}
-                    className="inline-flex min-w-0 max-w-full items-center gap-1.5 font-medium text-foreground/85"
-                  >
-                    <BotAvatar bot={matchedBot} className="size-4 shrink-0 rounded text-3xs" />
-                    <span className="truncate">{matchedBot.name}</span>
-                  </span>
-                ) : fact.source ? (
-                  <span
-                    title={fact.source}
-                    className="inline-flex min-w-0 max-w-full items-center gap-1"
-                  >
-                    <User className="size-3 shrink-0" aria-hidden />
-                    <Badge variant="secondary" className="max-w-full shrink">
-                      <span className="truncate">{fact.source}</span>
-                    </Badge>
-                  </span>
-                ) : null}
-                {fact.date ? <span className="font-mono tabular-nums">{fact.date}</span> : null}
-                {prov ? (
-                  <PelagoVerificationBadge
-                    verdict={prov.verdict}
-                    groundedCount={prov.groundedCount}
-                    totalClaims={prov.totalClaims}
-                    onClick={() => onInspectProvenance?.(fact.text, prov)}
-                  />
-                ) : null}
-              </div>
-            </div>
-            {!isEditing ? (
-              <div className="flex shrink-0 items-center gap-0.5">
-                {onEdit ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    aria-label={t('ztc.shared.memory.editAria', 'Edit shared fact')}
-                    disabled={disabled}
-                    onClick={() => startEdit(fact)}
-                  >
-                    <Pencil className="size-3.5 text-muted-foreground" aria-hidden />
-                  </Button>
-                ) : null}
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label={t('ztc.shared.memory.removeAria', 'Remove shared fact')}
-                  disabled={disabled}
-                  onClick={() => onForget(fact.text)}
-                >
-                  <Trash2 className="size-3.5 text-muted-foreground" aria-hidden />
-                </Button>
-              </div>
-            ) : null}
-          </li>
-        )
+              ) : null}
+            </li>
+          )
         })}
       </ul>
       {remainingFacts > 0 ? (
@@ -291,99 +312,12 @@ export function ZtcSharedMemoryFactList({
             type="button"
             size="xs"
             variant="outline"
-            onClick={() =>
-              setPageState({ key: filterKey, limit: visibleLimit + FACTS_PAGE_SIZE })
-            }
+            onClick={() => setPageState({ key: filterKey, limit: visibleLimit + FACTS_PAGE_SIZE })}
           >
-            {t('ztc.shared.memory.showMoreFacts', 'Show more ({{remaining}} remaining)', {
-              remaining: remainingFacts
-            })}
+            {t('ztc.shared.memory.showMoreFacts', 'Show more ({{remaining}} remaining)', { remaining: remainingFacts })}
           </Button>
         </div>
       ) : null}
-    </div>
-  )
-}
-
-export function ZtcSharedMemoryHistoryList({
-  rows,
-  disabled,
-  onUndo
-}: {
-  rows: readonly BotMemoryHistoryRow[]
-  disabled: boolean
-  onUndo: (id: string) => void
-}): React.JSX.Element {
-  const t = useTranslate()
-  const locale = useIntlLocale()
-  const [limit, setLimit] = useState(HISTORY_PAGE_SIZE)
-  const visibleRows = rows.slice(0, limit)
-  const remainingRows = rows.length - visibleRows.length
-  return (
-    <div className="space-y-2 rounded-xl border border-border bg-card p-3.5 pelago-surface-card">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-2xs font-semibold tracking-wider text-muted-foreground uppercase">
-          {t('ztc.shared.memory.historyTitle', 'Shared Memory History (Undoable)')}
-        </p>
-        {rows.length > 0 ? (
-          <span className="font-mono text-3xs text-muted-foreground tabular-nums">
-            {remainingRows > 0 ? `${visibleRows.length} / ${rows.length}` : rows.length}
-          </span>
-        ) : null}
-      </div>
-      {rows.length === 0 ? (
-        <p className="text-xs text-muted-foreground">
-          {t('ztc.shared.memory.historyEmpty', 'No history recorded yet.')}
-        </p>
-      ) : (
-        <>
-          <ul className="space-y-1.5">
-            {visibleRows.map((row) => (
-              <li
-                key={row.id}
-                className="flex items-center justify-between gap-2 rounded-md border border-border/60 bg-background px-2.5 py-1.5 text-xs"
-              >
-                <div className="min-w-0 flex-1">
-                  <span className="font-mono text-2xs text-muted-foreground">
-                    {new Date(row.at).toLocaleString(locale)} · {memoryHistoryActorLabel(row.by, t)}
-                  </span>
-                  <p className="truncate text-foreground">
-                    {row.change.added.length > 0 ? `+${row.change.added.length} ` : ''}
-                    {row.change.removed.length > 0 ? `-${row.change.removed.length} ` : ''}
-                    {row.change.added[0]?.line ?? row.change.removed[0]?.line ?? ''}
-                  </p>
-                </div>
-                {row.undoable !== false ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="xs"
-                    disabled={disabled}
-                    onClick={() => onUndo(row.id)}
-                  >
-                    <RotateCcw className="size-3" aria-hidden />
-                    {t('ztc.shared.memory.undo', 'Undo')}
-                  </Button>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-          {remainingRows > 0 ? (
-            <div className="flex justify-center pt-1">
-              <Button
-                type="button"
-                size="xs"
-                variant="outline"
-                onClick={() => setLimit((prev) => prev + HISTORY_PAGE_SIZE)}
-              >
-                {t('ztc.shared.memory.showMoreHistory', 'Show more ({{remaining}} remaining)', {
-                  remaining: remainingRows
-                })}
-              </Button>
-            </div>
-          ) : null}
-        </>
-      )}
     </div>
   )
 }

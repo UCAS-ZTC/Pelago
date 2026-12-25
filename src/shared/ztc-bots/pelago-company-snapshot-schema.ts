@@ -217,13 +217,13 @@ export const PelagoCompanySnapshotSchema = lazyZodSchema(() =>
         snapshot.modelFabricProviders,
         'modelFabricProviders',
         'id',
-        'Model Fabric provider id'
+        'Model Routing Center provider id'
       )
       checkUnique(
         snapshot.modelFabricRouteGroups,
         'modelFabricRouteGroups',
         'id',
-        'Model Fabric route group id'
+        'Model Routing Center route group id'
       )
       checkUnique(snapshot.pipelines, 'pipelines', 'pipelineId', 'SOP pipeline id')
       checkUnique(snapshot.a2aPeers, 'a2aPeers', 'peerId', 'A2A peer id')

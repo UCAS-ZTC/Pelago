@@ -28,10 +28,12 @@ export type PluginDevWatchShotHost = {
 /** Statuses whose panels Orca draws; an errored or invalid reload has nothing new to show. */
 export const PLUGIN_DEV_WATCH_SHOOTABLE = new Set(['running', 'idle', 'restarting'])
 
+const DESKTOP_APP_ONLY_SHOT_RE = /only available in the (?:Orca|Pelago) desktop app/
+
 /** A host that cannot capture now never will this session: too old, or no desktop window. */
 export function isLastingShotFailure(error: unknown): boolean {
   if (error instanceof RuntimeRpcFailureError) {
-    return error.response.error.message.includes('only available in the Orca desktop app')
+    return DESKTOP_APP_ONLY_SHOT_RE.test(error.response.error.message)
   }
   return error instanceof RuntimeClientError && error.code === 'runtime_unsupported'
 }

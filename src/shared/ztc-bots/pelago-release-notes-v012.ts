@@ -52,11 +52,11 @@ export const PELAGO_V012_RELEASE_NOTE: PelagoReleaseNoteEntry = {
       titleZh: '六项 模型路由中心 v2 安全与稳定性加固',
       titleZhHant: '六項 模型路由中心 v2 安全與穩定性加固',
       summaryEn:
-        'Defaults .pelago.json private-network provider import to opt-in off, preserves modelFabric on next-turn restore, keeps zero circular imports, replaces CRUD CLI version probe storms with targeted provider-change events, refines Route Group Pace tie-breaking with X-Should-Retry: false on exhausted 429, blocks disabled models, and wires Model Routing Center into the continuation picker.',
+        'Defaults .pelago.json private-network provider import to opt-in off, preserves Model Routing Center bindings on next-turn restore, keeps zero circular imports, replaces CRUD CLI version probe storms with targeted provider-change events, refines Route Group Pace tie-breaking with X-Should-Retry: false on exhausted 429, blocks disabled models, and wires Model Routing Center into the continuation picker.',
       summaryZh:
-        '.pelago.json 导入私有网络端点默认关闭并需显式勾选；next-turn 恢复保留 modelFabric；保持零循环导入并以定向事件刷新目录避免外部 CLI 探测风暴；优化路由组 Pace 决胜并在耗尽 429 附带 X-Should-Retry: false；严格拦截禁用模型并补全续聊弹窗 模型路由中心 接线。',
+        '.pelago.json 导入私有网络端点默认关闭并需显式勾选；next-turn 恢复保留模型路由中心绑定；保持零循环导入并以定向事件刷新目录避免外部 CLI 探测风暴；优化路由组 Pace 决胜并在耗尽 429 附带 X-Should-Retry: false；严格拦截禁用模型并补全续聊弹窗 模型路由中心 接线。',
       summaryZhHant:
-        '.pelago.json 匯入私人網路端點預設關閉並需明確勾選；next-turn 還原保留 modelFabric；保持零循環匯入並以定向事件重新整理目錄避免外部 CLI 探測風暴；最佳化路由群組 Pace 決勝並於耗盡 429 附帶 X-Should-Retry: false；嚴格攔截停用模型並補全續聊彈窗 模型路由中心 接線。'
+        '.pelago.json 匯入私人網路端點預設關閉並需明確勾選；next-turn 還原保留模型路由中心綁定；保持零循環匯入並以定向事件重新整理目錄避免外部 CLI 探測風暴；最佳化路由群組 Pace 決勝並於耗盡 429 附帶 X-Should-Retry: false；嚴格攔截停用模型並補全續聊彈窗 模型路由中心 接線。'
     }
   ]
 }

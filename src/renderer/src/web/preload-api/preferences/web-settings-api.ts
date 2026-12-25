@@ -28,6 +28,8 @@ export function createWebSettingsApi(): Pick<Partial<PreloadApi>, 'agentAwake'> 
 } {
   return {
     settings: {
+      getDraftProtectionStatus: (): Promise<'os' | 'session-only'> =>
+        Promise.resolve('session-only'),
       get: async () => getRuntimeBackedStoredSettings(),
       // Why: localStorage-backed settings are synchronous, so the pre-hydration kill-switch read works the same as desktop.
       getSync: () => settingsForActiveVisibilityOwner(getStoredSettings()),

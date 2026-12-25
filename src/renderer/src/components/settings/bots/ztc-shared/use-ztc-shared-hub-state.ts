@@ -4,25 +4,38 @@ import { toast } from 'sonner'
 import { useTranslate } from '@/i18n/use-translate'
 import { ownBotHost } from '@/lib/bot-hosts'
 import { onBotsChanged } from '@/lib/bots-changed-window-event'
+import {
+  isLineEndingNormalizedEqual,
+  useDraftProtectionMode
+} from '@/lib/drafts/encrypted-scoped-drafts'
 import { runWithFinally } from '@/lib/run-with-finally'
 import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
 import { normalizeExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
-import { usePelagoUnsavedConfirm } from './use-pelago-unsaved-confirm'
 import { draftKey, memoryDrafts, soulDrafts } from './shared-hub-drafts'
-import { readZtcSharedHub, saveZtcSharedSoul, type ZtcSharedHubData, type ZtcSharedRuntimeTarget } from './ztc-shared-bot-client'
+import { usePelagoUnsavedConfirm } from './use-pelago-unsaved-confirm'
+import {
+  readZtcSharedHub,
+  type ZtcSharedHubData,
+  type ZtcSharedRuntimeTarget
+} from './ztc-shared-bot-client'
+import {
+  pendingSoulSaves,
+  persistSoulDraft,
+  promptHostSwitchSoulDiscard,
+  resolveLoadedSoulState,
+  type SoulConflictState
+} from './ztc-shared-soul-save-helper'
 
-export type SoulConflictState = { diskSoul: string; diskSignature: string }
+export type { SoulConflictState }
 
-const pendingSoulSaves = new Set<string>()
-
-export function useZtcSharedHubState({ hostId, stableTarget, targetKey, offline }: {
-  hostId?: string
-  stableTarget?: ZtcSharedRuntimeTarget
-  targetKey: string
-  offline?: boolean
+export function useZtcSharedHubState({
+  hostId, stableTarget, targetKey, offline
+}: {
+  hostId?: string; stableTarget?: ZtcSharedRuntimeTarget; targetKey: string; offline?: boolean
 }) {
   const t = useTranslate()
   const confirmDiscard = usePelagoUnsavedConfirm()
+  const draftProtection = useDraftProtectionMode()
   const tRef = useRef(t)
   const confirmRef = useRef(confirmDiscard)
   useEffect(() => {
@@ -33,6 +46,7 @@ export function useZtcSharedHubState({ hostId, stableTarget, targetKey, offline 
   const [data, setData] = useState<ZtcSharedHubData | null>(null)
   const [soulDraft, setSoulDraft] = useState('')
   const [soulConflict, setSoulConflict] = useState<SoulConflictState | null>(null)
+  const [soulRestored, setSoulRestored] = useState<{ savedAt: number } | null>(null)
   const [loading, setLoading] = useState(true)
   const [savingSoul, setSavingSoul] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -42,24 +56,28 @@ export function useZtcSharedHubState({ hostId, stableTarget, targetKey, offline 
   const soulDraftRef = useRef('')
   const dirtyRef = useRef(false)
   const mountedRef = useRef(true)
+  const editedInMountRef = useRef(false)
   const loadSeqRef = useRef(0)
+
   const changeSoulDraft = (text: string) => {
     if (!data) {
       return
     }
+    editedInMountRef.current = true
+    setSoulRestored(null)
     const key = draftKey(targetKey, data.folder)
-    // A pending save may soon replace the baseline the user just typed back.
-    if (text === data.soul && !soulConflict && !pendingSoulSaves.has(key)) {
+    if (isLineEndingNormalizedEqual(text, data.soul) && !soulConflict && !pendingSoulSaves.has(key)) {
       soulDrafts.delete(key)
     } else {
-      soulDrafts.set(key, { text, soul: data.soul, soulSignature: data.soulSignature })
+      soulDrafts.set(key, { text, soul: data.soul, soulSignature: data.soulSignature, savedAt: Date.now() })
     }
     setSoulDraft(text)
   }
 
   const soulDirty =
     data !== null &&
-    (soulDraft !== data.soul || Boolean(soulConflict && soulDraft !== soulConflict.diskSoul))
+    (!isLineEndingNormalizedEqual(soulDraft, data.soul) ||
+      Boolean(soulConflict && !isLineEndingNormalizedEqual(soulDraft, soulConflict.diskSoul)))
   useEffect(() => {
     targetKeyRef.current = targetKey
     dataRef.current = data
@@ -72,6 +90,32 @@ export function useZtcSharedHubState({ hostId, stableTarget, targetKey, offline 
     return () => {
       mountedRef.current = false
     }
+  }, [])
+
+  // React to cross-window BroadcastChannel updates/deletes on soulDrafts.
+  useEffect(() => {
+    return soulDrafts.useDrafts.subscribe((nextMap) => {
+      const currentData = dataRef.current
+      if (!currentData) {
+        return
+      }
+      const key = draftKey(targetKeyRef.current, currentData.folder)
+      if (pendingSoulSaves.has(key)) {
+        return
+      }
+      const entry = nextMap.get(key)
+      const nextText = entry ? entry.text : currentData.soul
+      if (nextText === soulDraftRef.current) {
+        return
+      }
+      soulDraftRef.current = nextText
+      dirtyRef.current = !isLineEndingNormalizedEqual(nextText, currentData.soul)
+      setSoulDraft(nextText)
+      if (!entry) {
+        setSoulConflict(null)
+        setSoulRestored(null)
+      }
+    })
   }, [])
 
   const load = useCallback(
@@ -97,35 +141,23 @@ export function useZtcSharedHubState({ hostId, stableTarget, targetKey, offline 
             if (!mountedRef.current || loadSeqRef.current !== seq) {
               return
             }
-            const draft = soulDrafts.get(key)
-            // Ignore self-triggered refresh notifications while our own save IPC is still in flight.
-            const conflict = draft && !pendingSoulSaves.has(key) && draft.text !== hub.soul && draft.soul !== hub.soul
-            const next = conflict
-              ? { ...hub, soul: draft.soul, soulSignature: draft.soulSignature }
-              : hub
-            if (draft?.text === hub.soul && !pendingSoulSaves.has(key)) {
-              soulDrafts.delete(key)
-            }
-            dataRef.current = next
-            soulDraftRef.current = draft?.text ?? hub.soul
-            dirtyRef.current = soulDraftRef.current !== hub.soul
-            setData(next)
-            setSoulDraft(soulDraftRef.current)
-            setSoulConflict(conflict ? { diskSoul: hub.soul, diskSignature: hub.soulSignature } : null)
+            const resolved = resolveLoadedSoulState(key, hub, editedInMountRef.current)
+            dataRef.current = resolved.nextData
+            soulDraftRef.current = resolved.draftText
+            dirtyRef.current = !isLineEndingNormalizedEqual(resolved.draftText, hub.soul)
+            setData(resolved.nextData)
+            setSoulDraft(resolved.draftText)
+            setSoulConflict(resolved.conflict)
+            setSoulRestored(resolved.restored)
           } catch (err: unknown) {
-            if (!mountedRef.current || loadSeqRef.current !== seq) {
+            if (!mountedRef.current || loadSeqRef.current !== seq || silent) {
               return
             }
-            if (!silent) {
-              setError(
-                err instanceof Error
-                  ? err.message
-                  : tRef.current(
-                      'ztc.shared.loadFailed',
-                      'Failed to load shared bot configuration'
-                    )
-              )
-            }
+            setError(
+              err instanceof Error
+                ? err.message
+                : tRef.current('ztc.shared.loadFailed', 'Failed to load shared bot configuration')
+            )
           }
         },
         () => {
@@ -145,36 +177,20 @@ export function useZtcSharedHubState({ hostId, stableTarget, targetKey, offline 
     prevLoadTargetRef.current = targetKey
     if (switchedTarget) {
       if (dirtyRef.current && dataRef.current) {
-        const key = draftKey(prevTarget, dataRef.current.folder)
-        const unsavedDraft = soulDrafts.get(key)
-        void confirmRef
-          .current({
-            title: tRef.current('ztc.shared.hostSwitchDirtyTitle', 'Discard unsaved SOUL.md edits?'),
-            description: tRef.current(
-              'ztc.shared.hostSwitchDirtyDesc',
-              'You switched hosts with unsaved SOUL.md edits. Discard them, or keep editing to cache your draft until you return.'
-            )
-          })
-          .then((discard) => {
-            if (!unsavedDraft || soulDrafts.get(key) !== unsavedDraft || targetKeyRef.current === prevTarget) {
-              return
-            }
-            if (discard) {
-              soulDrafts.delete(key)
-            } else {
-              toast.info(
-                tRef.current(
-                  'ztc.shared.soulDraftKeptForHost',
-                  'Unsaved SOUL.md draft kept for the previous host.'
-                )
-              )
-            }
-          })
+        promptHostSwitchSoulDiscard({
+          prevTarget,
+          folder: dataRef.current.folder,
+          currentTargetRef: targetKeyRef,
+          confirm: confirmRef.current,
+          t: tRef.current
+        })
       }
       loadSeqRef.current += 1
+      editedInMountRef.current = false
       setData(null)
       setSoulDraft('')
       setSoulConflict(null)
+      setSoulRestored(null)
       setSavingSoul(false)
       setError(null)
     }
@@ -189,13 +205,9 @@ export function useZtcSharedHubState({ hostId, stableTarget, targetKey, offline 
     if (offline) {
       return
     }
-    return onBotsChanged(
-      () => {
-        void load(true)
-      },
-      effectiveHostId,
-      { kinds: ['settings', 'org', 'artifacts', 'bot'] }
-    )
+    return onBotsChanged(() => void load(true), effectiveHostId, {
+      kinds: ['settings', 'org', 'artifacts', 'bot']
+    })
   }, [effectiveHostId, load, offline])
 
   const handleSaveSoul = async (expectedSignatureOverride?: string): Promise<void> => {
@@ -214,51 +226,33 @@ export function useZtcSharedHubState({ hostId, stableTarget, targetKey, offline 
     await runWithFinally(
       async () => {
         try {
-          const result = await saveZtcSharedSoul(draftToSave, expectedSig, stableTarget)
-          if (result.ok) {
-            const pending = soulDrafts.get(key)
-            if (pending?.text === draftToSave) {
-              soulDrafts.delete(key)
-            } else if (pending && pending.soulSignature === data.soulSignature) {
-              soulDrafts.set(key, { text: pending.text, soul: draftToSave, soulSignature: result.soulSignature })
-            }
-          }
+          const result = await persistSoulDraft({
+            key, draftToSave, expectedSig, baseSoulSignature: data.soulSignature, stableTarget
+          })
           if (!mountedRef.current || targetKeyRef.current !== callTarget) {
             return
           }
-          if (!result.ok) {
-            setSoulConflict({ diskSoul: result.soul, diskSignature: result.soulSignature })
-            toast.error(
-              t(
-                'ztc.shared.soulConflictPreserved',
-                'SOUL.md changed on disk. Your draft was preserved — choose Overwrite or Reload.'
-              )
-            )
+          if ('pendingApproval' in result && result.pendingApproval) {
+            toast.info(t('pelago.drafts.pendingApprovalPreserved', 'Submitted for approval; your draft has been preserved.'))
             return
           }
+          if ('ok' in result && !result.ok) {
+            setSoulConflict({ diskSoul: result.soul, diskSignature: result.soulSignature })
+            toast.error(t('ztc.shared.soulConflictPreserved', 'SOUL.md changed on disk. Your draft was preserved — choose Overwrite or Reload.'))
+            return
+          }
+          const nextSignature = 'soulSignature' in result ? result.soulSignature : expectedSig
           loadSeqRef.current += 1
-          dataRef.current = dataRef.current
-            ? { ...dataRef.current, soul: draftToSave, soulSignature: result.soulSignature }
-            : null
-          dirtyRef.current = soulDraftRef.current !== draftToSave
+          dataRef.current = dataRef.current ? { ...dataRef.current, soul: draftToSave, soulSignature: nextSignature } : null
+          dirtyRef.current = !isLineEndingNormalizedEqual(soulDraftRef.current, draftToSave)
           setLoading(false)
           setSoulConflict(null)
-          setData((prev) =>
-            prev ? { ...prev, soul: draftToSave, soulSignature: result.soulSignature } : prev
-          )
-          toast.success(
-            t(
-              'ztc.shared.soulSaved',
-              'Shared global instructions saved (hot-reloads on bots’ next turn)'
-            )
-          )
+          setSoulRestored(null)
+          setData((prev) => (prev ? { ...prev, soul: draftToSave, soulSignature: nextSignature } : prev))
+          toast.success(t('ztc.shared.soulSaved', 'Shared global instructions saved (hot-reloads on bots’ next turn)'))
         } catch (err: unknown) {
           if (mountedRef.current && targetKeyRef.current === callTarget) {
-            toast.error(
-              err instanceof Error
-                ? err.message
-                : t('ztc.shared.soulSaveFailed', 'Could not save shared instructions')
-            )
+            toast.error(err instanceof Error ? err.message : t('ztc.shared.soulSaveFailed', 'Could not save shared instructions'))
           }
         }
       },
@@ -272,10 +266,9 @@ export function useZtcSharedHubState({ hostId, stableTarget, targetKey, offline 
   }
 
   const handleOverwriteConflict = (): void => {
-    if (!soulConflict) {
-      return
+    if (soulConflict) {
+      void handleSaveSoul(soulConflict.diskSignature)
     }
-    void handleSaveSoul(soulConflict.diskSignature)
   }
 
   const handleReloadConflict = (): void => {
@@ -294,6 +287,7 @@ export function useZtcSharedHubState({ hostId, stableTarget, targetKey, offline 
     setData((prev) => (prev ? { ...prev, soul: diskSoul, soulSignature: diskSignature } : prev))
     setSoulDraft(diskSoul)
     setSoulConflict(null)
+    setSoulRestored(null)
   }
 
   const handleDiscardSoul = (): void => {
@@ -308,10 +302,12 @@ export function useZtcSharedHubState({ hostId, stableTarget, targetKey, offline 
     soulDrafts.delete(draftKey(targetKey, data.folder))
     dirtyRef.current = false
     setSoulDraft(data.soul)
+    setSoulRestored(null)
   }
 
   return {
-    data, setData, soulDraft, setSoulDraft: changeSoulDraft, soulConflict, loading, savingSoul, error,
-    load, handleSaveSoul, handleOverwriteConflict, handleReloadConflict, handleDiscardSoul
+    data, setData, soulDraft, setSoulDraft: changeSoulDraft, soulConflict, soulRestored,
+    draftProtection, loading, savingSoul, error, load, handleSaveSoul,
+    handleOverwriteConflict, handleReloadConflict, handleDiscardSoul
   }
 }

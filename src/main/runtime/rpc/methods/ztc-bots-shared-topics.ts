@@ -1,4 +1,5 @@
 // Shared topic document RPC methods (`bots.shared.topic.read`, `bots.shared.topic.write`, `bots.shared.topic.delete`).
+import { getDiskBaselineSignature } from '../../../../shared/file-write/disk-baseline-signature'
 import {
   ZtcSharedTopicDeleteParams,
   ZtcSharedTopicReadParams,
@@ -9,7 +10,7 @@ import {
   deleteZtcSharedTopic,
   readZtcSharedTopic,
   serializedZtcTopicOp,
-  writeZtcSharedTopic
+  writeZtcSharedTopicChecked
 } from '../../../bots/ztc-shared/ztc-shared-bot-store'
 import { defineMethod } from '../core'
 
@@ -18,10 +19,14 @@ export const ZTC_BOTS_SHARED_TOPIC_METHODS = [
     name: 'bots.shared.topic.read',
     permission: 'workspace',
     params: ZtcSharedTopicReadParams,
-    handler: async (params) => ({
-      name: params.name,
-      content: await readZtcSharedTopic(params.name)
-    })
+    handler: async (params) => {
+      const content = await readZtcSharedTopic(params.name)
+      return {
+        name: params.name,
+        content,
+        signature: getDiskBaselineSignature(content ?? '')
+      }
+    }
   }),
   defineMethod({
     name: 'bots.shared.topic.write',
@@ -49,11 +54,18 @@ export const ZTC_BOTS_SHARED_TOPIC_METHODS = [
         })
         return { saved: params.name, pendingApproval: true, proposal }
       }
-      const prev = await serializedZtcTopicOp(params.name, async () => {
+      const outcome = await serializedZtcTopicOp(params.name, async () => {
         const before = gate.actorKind === 'bot' ? await readZtcSharedTopic(params.name) : null
-        await writeZtcSharedTopic(params.name, params.content)
-        return before
+        const writeResult = await writeZtcSharedTopicChecked(
+          params.name,
+          params.content,
+          params.expectedSignature
+        )
+        return { before, writeResult }
       })
+      if (!outcome.writeResult.ok) {
+        return outcome.writeResult
+      }
       if (gate.actorKind === 'bot') {
         await context.runtime.pelagoOrg.recordAudit({
           actorKind: 'bot',
@@ -65,11 +77,11 @@ export const ZTC_BOTS_SHARED_TOPIC_METHODS = [
           targetId: `_shared/memory/${params.name}`,
           summary: `Updated shared topic memory/${params.name}`,
           reason: params.reason ?? null,
-          beforeJson: JSON.stringify({ name: params.name, content: prev }),
+          beforeJson: JSON.stringify({ name: params.name, content: outcome.before }),
           afterJson: JSON.stringify({ name: params.name, content: params.content })
         })
       }
-      return { saved: params.name }
+      return { ok: true as const, saved: params.name, signature: outcome.writeResult.signature }
     }
   }),
   defineMethod({

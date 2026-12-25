@@ -1,13 +1,23 @@
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
+import type {
+  AppliedPluginAppThemeSnapshotMap,
+  AppliedPluginThemeSnapshot
+} from '../../../../shared/plugins/appearance/applied-plugin-theme-snapshot'
+import { resolveCanonicalBuiltInNebulaSelection } from '../../../../shared/plugins/appearance/builtin-nebula-plugin-dedupe'
 import { MATCH_TERMINAL_APP_THEME } from '../../../../shared/plugins/appearance/plugin-theme-settings'
 import type { PluginThemeRegistration } from '../../../../shared/plugins/artifacts/plugin-theme-artifact'
 import { useAppStore } from '../../store'
 import { usePluginThemeStore, usePluginThemes } from '../../store/plugins/appearance/plugin-themes'
 import { useDocumentDarkTheme, useSettingsDarkTheme } from '@/hooks/theme/use-document-dark-theme'
 import { useSystemPrefersDark } from '@/hooks/theme/use-system-prefers-dark'
-import { usePelagoBuiltInPalette } from '@/pelago-shell/pelago-atelier-preferences'
+import {
+  applyPelagoBuiltInPaletteToDocument,
+  getPelagoBuiltInPalette,
+  syncPelagoBuiltInPaletteFromSettings,
+  usePelagoBuiltInPalette
+} from '@/pelago-shell/pelago-atelier-preferences'
 import {
   applyCachedPluginAppTheme,
   applyDocumentTheme,
@@ -65,16 +75,23 @@ export type AppThemePaintState = {
   builtInPalette: 'archipelago' | 'classic'
 }
 
+export type UseAppThemePaintOptions = {
+  /** Only the main window publishes its painted plugin theme snapshot to main for companion windows. */
+  publishSnapshot?: boolean
+}
+
 /** Paints the document in the selected app theme (a plugin's or Match Terminal's) and its mode.
  *  Every Orca window runs this, so pop-outs follow the main window's theme. */
-export function useAppThemePaint(): AppThemePaintState {
+export function useAppThemePaint(options?: UseAppThemePaintOptions): AppThemePaintState {
+  const publishSnapshot = options?.publishSnapshot === true
   const theme = useAppStore((s) => s.settings?.theme)
   const requestedDark = useSettingsDarkTheme()
   const dark = useDocumentDarkTheme()
   const builtInPalette = usePelagoBuiltInPalette()
-  const selected = useAppStore((s) =>
+  const rawSelected = useAppStore((s) =>
     requestedDark ? s.settings?.pluginAppThemeDark : s.settings?.pluginAppThemeLight
   )
+  const selected = resolveCanonicalBuiltInNebulaSelection(rawSelected) ? null : rawSelected
   const pluginThemes = usePluginThemes()
   const matchTerminal = selected === MATCH_TERMINAL_APP_THEME
   const terminalTheme = useTerminalAppTheme(matchTerminal)
@@ -98,9 +115,19 @@ export function useAppThemePaint(): AppThemePaintState {
     // Why wait for the list: until it loads, the startup cache is still the right paint.
     // Why theme & builtInPalette too: contrast is checked against the active built-in palette snapshot.
     if (ready && theme) {
-      appPainted.current = applyPluginAppTheme(appTheme)
+      const painted = applyPluginAppTheme(appTheme)
+      appPainted.current = painted
+      if (publishSnapshot && typeof window !== 'undefined') {
+        const slot = requestedDark ? 'dark' : 'light'
+        const snapshot: AppliedPluginThemeSnapshot | null = appTheme
+          ? { id: appTheme.id, revision: appTheme.revision, base: appTheme.base, tokens: painted }
+          : null
+        void window.api?.plugins
+          ?.setAppliedAppThemeSnapshot?.({ slot, snapshot })
+          ?.catch(() => undefined)
+      }
     }
-  }, [appTheme, builtInPalette, ready, theme, dark])
+  }, [appTheme, builtInPalette, publishSnapshot, ready, requestedDark, theme, dark])
 
   return {
     theme,
@@ -116,20 +143,47 @@ export function useAppThemePaint(): AppThemePaintState {
   }
 }
 
-/** First paint of a pop-out window: its mode, and its last app theme while settings still pick it.
- *  The cache lives in the window's own in-memory partition, so a first open shows built-ins until
- *  the theme list loads. */
+/** First paint of a companion window (pop-out / Space): applies its persisted built-in palette,
+ *  mode, and main's active plugin app theme snapshot synchronously before React renders. */
 export function applyStartupAppTheme(settings: GlobalSettings | null): void {
   const painted = resolvePaintedTheme(settings)
+  const paintedDark = resolveDocumentTheme(painted)
+  const palette = settings
+    ? syncPelagoBuiltInPaletteFromSettings(settings.appearanceBuiltInPalette, paintedDark)
+    : getPelagoBuiltInPalette()
   applyDocumentTheme(painted, { disableTransitions: false })
-  const cached = readCachedPluginAppTheme()
+  applyPelagoBuiltInPaletteToDocument(palette, paintedDark)
+
   const requestedDark = resolveDocumentTheme(settings?.theme ?? 'system')
-  const selected = requestedDark ? settings?.pluginAppThemeDark : settings?.pluginAppThemeLight
-  if (
-    cached &&
-    cached.id === selected &&
-    (cached.base === 'dark') === resolveDocumentTheme(painted)
-  ) {
+  const rawSelected = requestedDark ? settings?.pluginAppThemeDark : settings?.pluginAppThemeLight
+  const selected = resolveCanonicalBuiltInNebulaSelection(rawSelected) ? null : rawSelected
+  const slot = requestedDark ? 'dark' : 'light'
+  let snapshotMap: AppliedPluginAppThemeSnapshotMap | null = null
+  try {
+    snapshotMap = window.api?.plugins?.getAppliedAppThemeSnapshotSync?.() ?? null
+  } catch {
+    snapshotMap = null
+  }
+  if (snapshotMap !== null && Object.hasOwn(snapshotMap, slot)) {
+    const hostSnapshot = snapshotMap[slot] ?? null
+    if (
+      hostSnapshot &&
+      selected &&
+      hostSnapshot.id === selected &&
+      (hostSnapshot.base === 'dark') === paintedDark
+    ) {
+      applyCachedPluginAppTheme(hostSnapshot)
+    } else {
+      // Authoritative null from main (e.g. plugin disabled): clear stale partition cache instead of flashing it.
+      applyPluginAppTheme(null)
+    }
+    return
+  }
+  if (!selected) {
+    return
+  }
+  const cached = readCachedPluginAppTheme()
+  if (cached && cached.id === selected && (cached.base === 'dark') === paintedDark) {
     applyCachedPluginAppTheme(cached)
   }
 }

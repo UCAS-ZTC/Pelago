@@ -78,17 +78,26 @@ it('ignores a late restore after a new edit and keeps memory available if a writ
   await vi.waitFor(() => expect(disk.error).toHaveBeenCalledOnce())
 })
 
-it('migrates legacy text and never falls back to plaintext when protection is unavailable', async () => {
+it('migrates legacy text to v2 hashed keys and never falls back to plaintext when protection is unavailable', async () => {
   const { memoryDrafts } = await import('./shared-hub-drafts')
   disk.values.set('memory:one', 'legacy')
   await memoryDrafts.restore('one')
   expect(memoryDrafts.get('one')).toBe('legacy')
-  expect(disk.values.get('memory:one')).toEqual({ version: 1, sealed: expect.any(String) })
+  expect(disk.values.has('memory:one')).toBe(false)
+  const v2Entries = [...disk.values.entries()].filter(([k]) =>
+    k.startsWith('pelago-draft:v2:memory-add:')
+  )
+  expect(v2Entries).toHaveLength(1)
+  expect(v2Entries[0][1]).toEqual({
+    version: 2,
+    sealed: expect.any(String),
+    updatedAt: expect.any(Number)
+  })
   disk.protect.mockResolvedValueOnce(null)
   memoryDrafts.set('two', 'private')
   await vi.waitFor(() => expect(disk.error).toHaveBeenCalledOnce())
   expect(memoryDrafts.get('two')).toBe('private')
-  expect(disk.values.has('memory:two')).toBe(false)
+  expect(disk.values.size).toBe(1)
 })
 
 it('keeps unreadable drafts intact and never restores a stale write after discard', async () => {

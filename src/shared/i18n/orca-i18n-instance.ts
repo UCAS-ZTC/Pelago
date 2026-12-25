@@ -7,7 +7,12 @@ import i18next, {
   type TOptions
 } from 'i18next'
 import { withEnglishPluralDefault } from './i18n-plural-family'
-import { sanitizePelagoBrandCopy, sanitizePelagoLocaleCatalog } from './pelago-brand-copy'
+import {
+  isPlainCatalogRecord,
+  sanitizePelagoBrandCopy,
+  sanitizePelagoLocaleCatalog,
+  sanitizePelagoTranslateOptions
+} from './pelago-brand-copy'
 import { isPseudoLocalizationLocale, pseudoLocalizeString } from './pseudo-localization'
 import { DEFAULT_UI_LOCALE } from './ui-locale'
 import type { PluginLanguagePackRegistration } from '../plugins/artifacts/plugin-language-pack-artifact'
@@ -71,32 +76,26 @@ export function createOrcaI18n(options: {
     ...options.initOptions
   })
 
+  // Also sanitize defaultValue* passed directly to i18n.t (e.g. via <Trans>) without touching interpolation params.
+  const originalT = i18n.t
+  const wrappedT = (...args: unknown[]): unknown => {
+    const nextArgs = [...args]
+    if (nextArgs.length >= 2 && typeof nextArgs[1] === 'string') {
+      nextArgs[1] = sanitizePelagoBrandCopy(nextArgs[1])
+    }
+    const lastIndex = nextArgs.length - 1
+    if (lastIndex >= 1 && isPlainCatalogRecord(nextArgs[lastIndex])) {
+      nextArgs[lastIndex] = sanitizePelagoTranslateOptions(nextArgs[lastIndex])
+    }
+    return Reflect.apply(originalT, i18n, nextArgs)
+  }
+  i18n.t = wrappedT as unknown as I18nInstance['t']
+
   return {
     i18n,
     translate: (key, fallback, translateOptions) => {
       const brandedFallback = sanitizePelagoBrandCopy(fallback)
-      let brandedOptions = translateOptions
-      if (translateOptions) {
-        let nextOptions: Record<string, unknown> | null = null
-        for (const defaultKey of [
-          'defaultValue',
-          'defaultValue_zero',
-          'defaultValue_one',
-          'defaultValue_two',
-          'defaultValue_few',
-          'defaultValue_many',
-          'defaultValue_other'
-        ] as const) {
-          const raw = translateOptions[defaultKey]
-          if (typeof raw === 'string' && raw.includes('Orca')) {
-            nextOptions ??= { ...translateOptions }
-            nextOptions[defaultKey] = sanitizePelagoBrandCopy(raw)
-          }
-        }
-        if (nextOptions) {
-          brandedOptions = nextOptions
-        }
-      }
+      const brandedOptions = sanitizePelagoTranslateOptions(translateOptions)
       const value = i18n.t(key, withEnglishPluralDefault(brandedFallback, brandedOptions))
       return isPseudoLocalizationLocale(i18n.language) ? pseudoLocalizeString(value) : value
     },

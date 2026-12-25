@@ -3,13 +3,24 @@ import { useAppStore } from '@/store/index'
 import { useSystemPrefersDark } from '@/hooks/theme/use-system-prefers-dark'
 import {
   DEFAULT_TERMINAL_DIVIDER_DARK,
-  DEFAULT_TERMINAL_DIVIDER_LIGHT
-} from '@/lib/terminal/appearance/terminal-theme'
+  DEFAULT_TERMINAL_DIVIDER_LIGHT,
+  LEGACY_DEFAULT_TERMINAL_DIVIDER_DARK,
+  LEGACY_DEFAULT_TERMINAL_DIVIDER_LIGHT
+} from '../../../../shared/terminal-themes/terminal-theme-defaults'
 import { selectTerminalTheme } from '../../../../shared/terminal-themes/terminal-theme-selection'
+
+const DEFAULT_LIGHT_DIVIDERS = new Set([
+  DEFAULT_TERMINAL_DIVIDER_LIGHT,
+  LEGACY_DEFAULT_TERMINAL_DIVIDER_LIGHT
+])
+const DEFAULT_DARK_DIVIDERS = new Set([
+  DEFAULT_TERMINAL_DIVIDER_DARK,
+  LEGACY_DEFAULT_TERMINAL_DIVIDER_DARK
+])
 
 /**
  * A divider color changed from its default also paints tab-group splits, above any theme token;
- * the default stays unset so the built-in 3:1 split color (or the theme's) shows.
+ * current and legacy defaults stay unset so the built-in 3:1 split color (or the theme's) shows.
  */
 export function useSplitDividerSetting(): void {
   const systemPrefersDark = useSystemPrefersDark()
@@ -23,8 +34,8 @@ export function useSplitDividerSetting(): void {
   useEffect(() => {
     const style = document.documentElement.style
     const value = color?.trim()
-    const fallback = light ? DEFAULT_TERMINAL_DIVIDER_LIGHT : DEFAULT_TERMINAL_DIVIDER_DARK
-    if (value && value.toLowerCase() !== fallback && CSS.supports('color', value)) {
+    const defaults = light ? DEFAULT_LIGHT_DIVIDERS : DEFAULT_DARK_DIVIDERS
+    if (value && !defaults.has(value.toLowerCase()) && CSS.supports('color', value)) {
       style.setProperty('--split-divider-setting', value)
     } else {
       style.removeProperty('--split-divider-setting')

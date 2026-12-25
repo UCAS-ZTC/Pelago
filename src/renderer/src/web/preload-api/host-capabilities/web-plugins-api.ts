@@ -4,12 +4,20 @@ import type { PluginsApi } from '../../../../../preload/api/plugins/plugin-host-
  *  crashes callers expecting lists and records. */
 export function createWebPluginsApi(): Pick<
   PluginsApi,
-  'getAutoUpdateState' | 'takeUpdateReviewNotices' | 'getInstallCounts'
+  | 'getAutoUpdateState'
+  | 'takeUpdateReviewNotices'
+  | 'getInstallCounts'
+  | 'getAppliedAppThemeSnapshotSync'
+  | 'setAppliedAppThemeSnapshot'
+  | 'onAppliedThemeChanged'
 > {
   return {
     getAutoUpdateState: () => Promise.resolve({ updated: {}, needsReview: {} }),
     // Why empty: taking marks the host's notices told, which would hide them from its desktop app.
     takeUpdateReviewNotices: () => Promise.resolve([]),
-    getInstallCounts: () => Promise.resolve({})
+    getInstallCounts: () => Promise.resolve({}),
+    getAppliedAppThemeSnapshotSync: () => ({}),
+    setAppliedAppThemeSnapshot: () => Promise.resolve(),
+    onAppliedThemeChanged: () => () => {}
   }
 }

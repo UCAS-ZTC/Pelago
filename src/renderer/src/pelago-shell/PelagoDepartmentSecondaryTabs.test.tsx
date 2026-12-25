@@ -49,6 +49,7 @@ vi.mock('./PelagoDepartmentArtifactsSection', () => ({
 
 import { BotGroupPeerRequestLine } from '@/components/bots/BotGroupPeerRequestLine'
 import { isSafeDirectOpenDeliverable } from '@/lib/safe-deliverable-file-open'
+import { getDiskBaselineSignature } from '../../../shared/file-write/disk-baseline-signature'
 import { PELAGO_GROUP_PURPOSE_MAX_CHARS } from '../../../shared/ztc-bots/pelago-department-schema'
 import { PelagoDepartmentFilesSection } from './PelagoDepartmentFilesSection'
 import {
@@ -149,7 +150,11 @@ describe('PelagoDepartmentMemoryTab (P1-2)', () => {
 
     await waitFor(() =>
       expect(mocks.saveDeptMemory).toHaveBeenCalledWith(
-        { deptId: 'dept-strat', text: '- Updated strategy rule' },
+        {
+          deptId: 'dept-strat',
+          text: '- Updated strategy rule',
+          expectedSignature: getDiskBaselineSignature('- Initial Q4 guideline')
+        },
         { kind: 'local' }
       )
     )
@@ -191,12 +196,13 @@ describe('PelagoDepartmentMemoryTab (P1-2)', () => {
     expect(saveBtn.disabled).toBe(false)
     fireEvent.click(saveBtn)
 
-    // Partial update MUST send ONLY `groupId` and `purpose` so `leaderBotId` & `kind` are never clobbered (S9).
+    // Partial update MUST send ONLY `groupId`, `purpose`, and CAS signature so `leaderBotId` & `kind` are never clobbered (S9).
     await waitFor(() =>
       expect(mocks.setGroupMeta).toHaveBeenCalledWith(
         {
           groupId: 'grp-strat',
-          purpose: 'New channel rule'
+          purpose: 'New channel rule',
+          expectedPurposeSignature: getDiskBaselineSignature('Old rule')
         },
         { kind: 'local' }
       )

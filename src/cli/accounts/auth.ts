@@ -21,7 +21,7 @@ function assertHostSupportsSignIn(
   return assertHostCapability(
     ctx,
     capability,
-    'The running Orca on this host is too old to sign in from the terminal. Update Orca on this host and try again.'
+    'The running Pelago on this host is too old to sign in from the terminal. Update Pelago on this host and try again.'
   )
 }
 
@@ -43,11 +43,11 @@ function formatStatus(status: OrcaAccountServerStatus): string {
     lines.push(`Signed in as ${status.email ?? 'unknown'}${org}`)
     if (status.lastConfirmedAt) {
       lines.push(
-        `Last confirmed by Orca Cloud: ${new Date(status.lastConfirmedAt).toLocaleString()}`
+        `Last confirmed by Pelago Cloud: ${new Date(status.lastConfirmedAt).toLocaleString()}`
       )
     }
   } else if (status.state === 'unconfigured') {
-    lines.push('Orca account sign-in is not configured for this build.')
+    lines.push('Pelago account sign-in is not configured for this build.')
   } else {
     lines.push(
       status.state === 'reconnect-required' ? 'Signed out: sign in again.' : 'Not signed in.'
@@ -60,7 +60,7 @@ function formatStatus(status: OrcaAccountServerStatus): string {
   if (warning) {
     lines.push(warning)
   } else if (status.storage.kind === 'refused') {
-    lines.push(`Orca can't save a sign-in on this host: ${status.storage.reason}`)
+    lines.push(`Pelago can't save a sign-in on this host: ${status.storage.reason}`)
   }
   return lines.join('\n')
 }
@@ -85,7 +85,7 @@ export async function runAuthLogin(
   ctx: HandlerContext,
   interrupts: AuthInterruptSource = processInterrupts
 ): Promise<void> {
-  rejectRemoteFlags(ctx, 'orca auth login')
+  rejectRemoteFlags(ctx, 'pelago auth login')
   const orgFlag = ctx.flags.get('org')
   if (orgFlag === true) {
     throw new RuntimeClientError('invalid_argument', 'Missing a value for --org.')
@@ -110,7 +110,7 @@ export async function runAuthLogin(
       const warning = describeStorageWarning(before)
       process.stderr.write(
         [
-          `Sign in Orca on ${prompt.machineLabel}:`,
+          `Sign in Pelago on ${prompt.machineLabel}:`,
           '',
           `  ${prompt.verificationUrl}`,
           '',
@@ -124,9 +124,9 @@ export async function runAuthLogin(
     },
     interrupted: {
       finished:
-        'Interrupted, but the sign-in had already finished: this host is signed in. Run `orca auth logout` to undo it.',
+        'Interrupted, but the sign-in had already finished: this host is signed in. Run `pelago auth logout` to undo it.',
       unconfirmed:
-        "Interrupted, and the host didn't confirm the sign-in stopped. Run `orca auth status` to check."
+        "Interrupted, and the host didn't confirm the sign-in stopped. Run `pelago auth status` to check."
     }
   })
   if (done.phase === 'waiting' || done.phase === 'starting') {
@@ -150,7 +150,7 @@ export async function runAuthLogin(
     const lines = [formatStatus(status)]
     if (typeof orgFlag !== 'string' && (status.organizations?.length ?? 0) > 1) {
       lines.push(
-        `This account belongs to ${status.organizations?.length} organizations. Pick one with \`orca auth login --switch --org <name>\`.`
+        `This account belongs to ${status.organizations?.length} organizations. Pick one with \`pelago auth login --switch --org <name>\`.`
       )
     }
     return lines.join('\n')
@@ -160,7 +160,7 @@ export async function runAuthLogin(
 export const AUTH_HANDLERS: Record<string, CommandHandler> = {
   'auth login': (ctx) => runAuthLogin(ctx),
   'auth status': async (ctx) => {
-    rejectRemoteFlags(ctx, 'orca auth status')
+    rejectRemoteFlags(ctx, 'pelago auth status')
     await assertHostSupportsSignIn(ctx)
     const status = await ctx.client.call<OrcaAccountServerStatus>('orcaAccount.status')
     printResult(status, ctx.json, formatStatus)
@@ -169,7 +169,7 @@ export const AUTH_HANDLERS: Record<string, CommandHandler> = {
     }
   },
   'auth logout': async (ctx) => {
-    rejectRemoteFlags(ctx, 'orca auth logout')
+    rejectRemoteFlags(ctx, 'pelago auth logout')
     await assertHostSupportsSignIn(ctx)
     const status = await ctx.client.call<OrcaAccountServerStatus>('orcaAccount.signOut')
     printResult(status, ctx.json, formatStatus)

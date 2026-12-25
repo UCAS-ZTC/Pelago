@@ -24,6 +24,7 @@ vi.mock('./ztc-shared-bot-client', () => ({
   deleteZtcSharedTopic: (...args: unknown[]) => mocks.deleteZtcSharedTopic(...args)
 }))
 
+import { getDiskBaselineSignature } from '../../../../../../shared/file-write/disk-baseline-signature'
 import {
   isValidTopicFilename,
   normalizeTopicFilename,
@@ -91,7 +92,12 @@ describe('ZtcSharedTopicEditor Unicode / Chinese topic filenames (P3-57)', () =>
     fireEvent.click(screen.getByRole('button', { name: /^Create$/i }))
 
     await waitFor(() => {
-      expect(mocks.saveZtcSharedTopic).toHaveBeenCalledWith('架构规范.md', '# 架构规范\n\n', undefined)
+      expect(mocks.saveZtcSharedTopic).toHaveBeenCalledWith(
+        '架构规范.md',
+        '# 架构规范\n\n',
+        undefined,
+        getDiskBaselineSignature('')
+      )
     })
     expect(mocks.toastError).not.toHaveBeenCalled()
     expect(onSaved).toHaveBeenCalledTimes(1)

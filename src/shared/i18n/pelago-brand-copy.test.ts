@@ -4,7 +4,8 @@ import { createOrcaI18n } from './orca-i18n-instance'
 import {
   sanitizePelagoBrandCopy,
   sanitizePelagoLocaleCatalog,
-  sanitizePelagoTranslateOptions
+  sanitizePelagoTranslateOptions,
+  sanitizePelagoUserText
 } from './pelago-brand-copy'
 import { mergeLocaleCatalogWithOverlay } from './pelago-locale-overlay-apply'
 import pelagoEn from './pelago-en.json'
@@ -85,7 +86,18 @@ describe('sanitizePelagoBrandCopy', () => {
       'Mention @Orca helper in Pelago'
     )
     const sanitizerSource = readFileSync(new URL('./pelago-brand-copy.ts', import.meta.url), 'utf8')
+    const maskSource = readFileSync(new URL('./pelago-brand-span-mask.ts', import.meta.url), 'utf8')
     expect(sanitizerSource).not.toContain('(?<')
+    expect(maskSource).not.toContain('(?<')
+    // Model routing terminology and optional CLI command pass preserve protected tokens.
+    expect(
+      sanitizePelagoUserText(
+        'Orca Model Fabric and local Magpie with magpie/copilot/gpt-4o via orca status',
+        { cliCommand: 'pelago', knownCliRoots: new Set(['status']) }
+      )
+    ).toBe(
+      'Pelago Model Routing Center and Model Routing Center (Local) with magpie/copilot/gpt-4o via pelago status'
+    )
     // Helper sanitizes defaultValue* options without mutating input objects or interpolation params.
     const opts = { defaultValue_one: '1 Orca item', host: 'Orca-Host' }
     const sanitizedOpts = sanitizePelagoTranslateOptions(opts)

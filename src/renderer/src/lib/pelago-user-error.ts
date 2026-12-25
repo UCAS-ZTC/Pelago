@@ -2,7 +2,7 @@
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { displayIpcErrorMessage } from '@/runtime/errors/ipc-error'
-import { sanitizePelagoBrandCopy } from '../../../shared/i18n/pelago-brand-copy'
+import { sanitizePelagoUserText } from '../../../shared/i18n/pelago-brand-copy'
 
 type ErrorPatternRule = {
   matches: (lower: string) => boolean
@@ -134,11 +134,11 @@ export function formatPelagoUiError(
 ): string {
   const raw = extractRawErrorMessage(error)
   if (!raw) {
-    return fallback ? sanitizePelagoBrandCopy(fallback) : ''
+    return fallback ? sanitizePelagoUserText(fallback) : ''
   }
-  const cleaned = sanitizePelagoBrandCopy(displayIpcErrorMessage(raw, t) ?? raw).trim()
+  const cleaned = sanitizePelagoUserText(displayIpcErrorMessage(raw, t) ?? raw).trim()
   if (!cleaned) {
-    return fallback ? sanitizePelagoBrandCopy(fallback) : ''
+    return fallback ? sanitizePelagoUserText(fallback) : ''
   }
   const lower = cleaned.toLowerCase()
   for (const rule of ERROR_PATTERN_RULES) {

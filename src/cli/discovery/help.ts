@@ -1,6 +1,7 @@
-import { sanitizePelagoBrandCopy } from '../../shared/i18n/pelago-brand-copy'
+import { sanitizePelagoUserText } from '../../shared/i18n/pelago-brand-copy'
 import { resolveInvokedCliCommand } from '../orchestration/recovery/runtime-compatibility'
 import type { CommandSpec } from './command-spec'
+import { KNOWN_CLI_ROOTS } from './known-cli-roots'
 import {
   findCommandSpec,
   isCommandGroup,
@@ -14,8 +15,8 @@ import { ROOT_HELP_TEXT_PRIMARY } from './root-help-text-primary'
 import { ROOT_HELP_TEXT_SECONDARY } from './root-help-text-secondary'
 
 const ROOT_HELP_TEXT = [ROOT_HELP_TEXT_PRIMARY, ROOT_HELP_TEXT_SECONDARY].join('\n')
-// Command lines only: leaves `name:pelago`, `name:orca`, paths, `pelago://`, `orca://`, `orca-ide` and hyphenated names intact.
-const CLI_COMMAND_WORD = /(^|[\s`(])(?:pelago|orca)(?=\s|$|[`)'"])/gm
+// Only rewrites standalone `pelago` command words when an alias like ORCA_CLI_COMMAND=orca is active.
+const PELAGO_CLI_COMMAND_WORD = /(^|[\s`(])pelago(?=\s|$|[`)'"])/gm
 
 export function printHelp(specs: CommandSpec[], commandPath: string[] = []): void {
   console.log(formatHelp(specs, commandPath))
@@ -34,7 +35,9 @@ export function formatHelp(specs: CommandSpec[], commandPath: string[]): string 
   if (commandPath.length > 0) {
     const { nextSteps } = unknownCommandData(specs, commandPath)
     const recovery = nextSteps.map((step) => `Next step: ${step}`).join('\n')
-    return `Unknown command: ${commandPath.join(' ')}${recovery ? `\n${recovery}` : ''}\n\n${withInvokedCliCommand(ROOT_HELP_TEXT)}`
+    return withInvokedCliCommand(
+      `Unknown command: ${commandPath.join(' ')}${recovery ? `\n${recovery}` : ''}\n\n${ROOT_HELP_TEXT}`
+    )
   }
 
   return withInvokedCliCommand(ROOT_HELP_TEXT)
@@ -42,10 +45,13 @@ export function formatHelp(specs: CommandSpec[], commandPath: string[]): string 
 
 function withInvokedCliCommand(text: string): string {
   const command = resolveInvokedCliCommand()
-  return sanitizePelagoBrandCopy(text).replace(
-    CLI_COMMAND_WORD,
-    (_match, prefix: string) => `${prefix}${command}`
-  )
+  const sanitized = sanitizePelagoUserText(text, {
+    cliCommand: command,
+    knownCliRoots: KNOWN_CLI_ROOTS
+  })
+  return command === 'pelago'
+    ? sanitized
+    : sanitized.replace(PELAGO_CLI_COMMAND_WORD, (_match, prefix: string) => `${prefix}${command}`)
 }
 
 export function formatCommandHelp(spec: CommandSpec): string {

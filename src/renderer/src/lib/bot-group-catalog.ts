@@ -15,6 +15,7 @@ import { createNonSecureContextUuid as createBrowserUuid } from '../../../shared
 import { cancelPendingBotThreadOpen } from './agent-session/open/bot-thread-open-lifecycle'
 import { cancelPendingChatOpen } from './agent-session/open/chat-open-intent'
 import { activateAndRevealFolderWorkspaceWithOutcome } from './workspace/activation/worktree-activation'
+import { clearScopedDraft } from './drafts/encrypted-scoped-drafts'
 import type { AppState } from '../store/types'
 import { selectFrontTab } from '../store/slices/tabs/active-tab-selection'
 
@@ -148,6 +149,7 @@ export function selectActiveBotGroupRoomId(state: AppState): string | null {
 /** Deletes the group on its host, then closes its room tab. */
 export async function deleteBotGroup(group: BotGroup): Promise<void> {
   await callBotRpc(group, 'bots.groups.delete', { groupId: group.id })
+  clearScopedDraft('channel-purpose', [group.hostId, group.id])
   const state = useAppStore.getState()
   for (const roomId of [group.id, ...(group.threads ?? []).map((thread) => thread.id)]) {
     const room = roomTab(state, group, roomId)

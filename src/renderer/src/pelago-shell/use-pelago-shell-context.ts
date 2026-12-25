@@ -220,6 +220,11 @@ export function usePelagoShellContext(activeView: string) {
   const activeEntityGroupMeta = activeEntityHostId
     ? (orgContextValue.groupMetaByHost.get(activeEntityHostId) ?? EMPTY_GROUP_META)
     : EMPTY_GROUP_META
+  const activeEntityOrgLoaded = activeEntityHostId
+    ? activeEntityHostId === activeHost.hostId
+      ? primaryOrg.state !== null
+      : secondaryOrg.state !== null
+    : true
 
   return {
     hosts,
@@ -240,6 +245,7 @@ export function usePelagoShellContext(activeView: string) {
     activeEntityHostLabel,
     activeEntitySameHostBots,
     activeEntityDepartments,
-    activeEntityGroupMeta
+    activeEntityGroupMeta,
+    activeEntityOrgLoaded
   }
 }

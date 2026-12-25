@@ -1,4 +1,5 @@
 import { dialog, type BrowserWindow } from 'electron'
+import { sanitizePelagoDialogOptions } from '../../shared/i18n/pelago-brand-copy'
 import { createRuntimeRpcStartupFailureDialogOptions } from '../runtime/rpc/server/runtime-rpc-startup-failure'
 import { waitForWindowToShow } from '../window/visibility/wait-for-window-to-show'
 
@@ -10,7 +11,10 @@ export async function showRuntimeRpcStartupFailureDialog(
     return
   }
   try {
-    await dialog.showMessageBox(parentWindow, createRuntimeRpcStartupFailureDialogOptions(error))
+    await dialog.showMessageBox(
+      parentWindow,
+      sanitizePelagoDialogOptions(createRuntimeRpcStartupFailureDialogOptions(error))
+    )
   } catch (dialogError) {
     console.error('[runtime] Failed to show RPC startup failure dialog:', dialogError)
   }

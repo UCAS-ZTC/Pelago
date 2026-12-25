@@ -136,7 +136,7 @@ export async function switchStructuredAgentSessionProvider(
             refusal: refuse(
               'agent_session_operation_invalid',
               { reason: 'requestMalformed' },
-              `${params.agent} does not support managed Model Fabric routing.`
+              `${params.agent} does not support managed Model Routing Center routing.`
             )
           }
         }

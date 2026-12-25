@@ -313,5 +313,8 @@ export class PelagoOrgStore {
   getGroupMeta = (id: string): PelagoGroupMetaRecord | null => deptQ.getGroupMetaRow(this.db, id)
   upsertGroupMeta = (input: deptQ.PelagoGroupMetaUpsertRowInput, now = Date.now()) =>
     deptQ.upsertGroupMetaRow(this.db, input, now)
+  upsertGroupMetaWithPurposePrecondition = (
+    input: deptQ.PelagoGroupMetaUpsertRowInput, expectedPurposeSignature: string, now = Date.now()
+  ) => deptQ.upsertGroupMetaWithPurposePreconditionRow(this.db, input, expectedPurposeSignature, now)
   deleteGroupMeta = (id: string): boolean => deptQ.deleteGroupMetaRow(this.db, id)
 }

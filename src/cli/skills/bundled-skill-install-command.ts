@@ -6,6 +6,7 @@ import { isLocalEnvironmentSelector } from '../hosts/local-environment-selector'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { getDefaultUserDataPath } from '../runtime/profile/metadata'
 import { getRepeatedStringFlag } from '../arguments/flags'
+import { sanitizePelagoCliText } from '../discovery/known-cli-roots'
 import { writeStdoutLine } from '../output/stdout-line'
 import { skillsCliAgentAliases } from './skills-cli-agent-aliases'
 import { loadCanonicalGuides, type BundledSkillGuide } from './bundled-skill-guide-table'
@@ -113,8 +114,8 @@ function formatSkillSelectionHelp(verb: SkillMutationVerb, skillNames: string[])
     `Choose one or more skills to ${verb}:`,
     ...skillNames.map((name) => `  ${name}`),
     '',
-    `Usage: orca skills ${verb} --skill <name> [--skill <name> ...]`,
-    `   or: orca skills ${verb} --all`
+    sanitizePelagoCliText(`Usage: orca skills ${verb} --skill <name> [--skill <name> ...]`),
+    sanitizePelagoCliText(`   or: orca skills ${verb} --all`)
   ].join('\n')
 }
 
@@ -195,7 +196,7 @@ export function createSkillMutationHandler(verb: SkillMutationVerb): CommandHand
         : []
     const notInstalledLines = notInstalled.map(
       (name) =>
-        `${name}: not installed, so skipped. Install it with: orca skills install --skill ${name}`
+        `${name}: not installed, so skipped. Install it with: ${sanitizePelagoCliText('orca skills install')} --skill ${name}`
     )
     // Why the home's own separator: path.join would mix them for a home from another OS.
     const backupFolder = collapseHomePath(
@@ -205,8 +206,9 @@ export function createSkillMutationHandler(verb: SkillMutationVerb): CommandHand
     const forceHint = hasReplaceableLeave(plan)
       ? [
           '',
-          'Rerun with --force to replace skipped copies where possible. ' +
-            `Orca moves each copy it replaces, including any extra files, to ${backupFolder} first.`
+          `Rerun with --force to replace skipped copies where possible. ${sanitizePelagoCliText(
+            'Orca moves each copy it replaces, including any extra files,'
+          )} to ${backupFolder} first.`
         ]
       : []
 
@@ -269,7 +271,9 @@ export function createSkillMutationHandler(verb: SkillMutationVerb): CommandHand
       )
     ])
     if (lines.length === 0 && notInstalledLines.length === 0) {
-      lines.push('No Orca skills are installed here, so there is nothing to update.')
+      lines.push(
+        sanitizePelagoCliText('No Orca skills are installed here, so there is nothing to update.')
+      )
     }
     writeStdoutLine([...lines, ...notInstalledLines, ...forceHint].join('\n'))
   }

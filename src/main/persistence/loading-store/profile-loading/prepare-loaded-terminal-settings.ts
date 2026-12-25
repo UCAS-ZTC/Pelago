@@ -14,6 +14,7 @@ import {
 import { splitLegacyTerminalColorOverrides } from '../../../../shared/terminal-themes/terminal-color-overrides'
 import { migrateWindowsTerminalFontWeight } from '../../../../shared/terminal/appearance/terminal-font-weight-windows-regular'
 import {
+  migrateNebulaAuraDefaults,
   migrateTerminalScrollbackRows,
   migrateTerminalTuiScrollSensitivityDefault
 } from '../../applying-settings/terminal-settings-migrations'
@@ -39,6 +40,7 @@ export type PreparedLoadedTerminalSettings = {
     >
     needsSave: boolean
   }
+  migratedNebulaAuraDefaults: ReturnType<typeof migrateNebulaAuraDefaults>
   migratedSourceControlAi: NonNullable<GlobalSettings['sourceControlAi']>
   migratedOptionAsAlt: GlobalSettings['terminalMacOptionAsAlt']
   migratedFloatingTerminalEnabled: GlobalSettings['floatingTerminalEnabled']
@@ -147,6 +149,13 @@ export function prepareLoadedTerminalSettings(
   if (parsed.settings?.terminalColorOverridesSplit !== true) {
     markNeedsSave()
   }
+  // Evaluate after splitting legacy overrides so pre-split custom colors protect both slots.
+  const migratedNebulaAuraDefaults = migrateNebulaAuraDefaults(
+    parsed.settings ? { ...parsed.settings, ...migratedTerminalColorOverrides } : undefined
+  )
+  if (migratedNebulaAuraDefaults.needsSave) {
+    markNeedsSave()
+  }
   const floatingTerminalCwdMigrated =
     parsed.settings?.floatingTerminalCwdMigratedToAppWorkspace === true
   // Repair the old empty notes-directory migration; terminal cwd and notes now resolve separately.
@@ -203,6 +212,7 @@ export function prepareLoadedTerminalSettings(
     migratedTerminalScrollback,
     migratedTerminalFontWeight,
     migratedTerminalTuiScrollSensitivity,
+    migratedNebulaAuraDefaults,
     migratedSourceControlAi,
     migratedOptionAsAlt,
     migratedFloatingTerminalEnabled,

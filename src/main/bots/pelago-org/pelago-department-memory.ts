@@ -1,7 +1,9 @@
 // Per-department shared MEMORY.md store under ~/.orca/bots/_departments/<deptId>/MEMORY.md.
 import { rm, rmdir } from 'node:fs/promises'
 import { join, posix, resolve, sep } from 'node:path'
+import { getDiskBaselineSignature } from '../../../shared/file-write/disk-baseline-signature'
 import { isValidPelagoDepartmentId } from '../../../shared/ztc-bots/pelago-department-schema'
+import { writeLocalTextFileWithDiskPrecondition } from '../../filesystem/local-file-io/local-disk-write-precondition'
 import { botsRootFolder, localBotHomeFilesystem, type BotHomeFilesystem } from '../bot-home'
 
 export const PELAGO_DEPARTMENTS_FOLDER = '_departments'
@@ -78,6 +80,77 @@ export async function writePelagoDepartmentMemory(
     : join(folder, PELAGO_DEPARTMENT_MEMORY_FILE)
   await fs.writeText(filePath, normalized)
   return normalized
+}
+
+export type WritePelagoDepartmentMemoryResult =
+  | { ok: true; text: string; signature: string }
+  | { ok: false; conflict: true; text: string; signature: string }
+
+export async function writePelagoDepartmentMemoryChecked(
+  deptId: string,
+  text: string,
+  expectedSignature?: string,
+  fs: Pick<BotHomeFilesystem, 'readText' | 'makeDirectory' | 'writeText'> &
+    Partial<Pick<BotHomeFilesystem, 'replaceText'>> = localBotHomeFilesystem,
+  botsRoot?: string
+): Promise<WritePelagoDepartmentMemoryResult> {
+  const folder = resolveDepartmentFolder(deptId, botsRoot)
+  const filePath = isPosixAbsolute(folder)
+    ? posix.join(folder, PELAGO_DEPARTMENT_MEMORY_FILE)
+    : join(folder, PELAGO_DEPARTMENT_MEMORY_FILE)
+  const rawCurrent = await fs.readText(filePath)
+  const currentText = rawCurrent ?? ''
+  const currentSignature = getDiskBaselineSignature(currentText)
+  if (expectedSignature !== undefined && expectedSignature !== currentSignature) {
+    return { ok: false, conflict: true, text: currentText, signature: currentSignature }
+  }
+  await fs.makeDirectory(folder)
+  const normalized = text.replace(/\r\n/g, '\n')
+  if (expectedSignature !== undefined) {
+    if (rawCurrent === null) {
+      const created = await fs.writeText(filePath, normalized, { exclusive: true })
+      if (!created) {
+        const latest = (await fs.readText(filePath)) ?? ''
+        return {
+          ok: false,
+          conflict: true,
+          text: latest,
+          signature: getDiskBaselineSignature(latest)
+        }
+      }
+      return { ok: true, text: normalized, signature: getDiskBaselineSignature(normalized) }
+    }
+    if (fs === localBotHomeFilesystem) {
+      const writeRes = await writeLocalTextFileWithDiskPrecondition(filePath, normalized, {
+        expectedSignature
+      })
+      if (!writeRes.ok) {
+        const latest = (await fs.readText(filePath)) ?? ''
+        return {
+          ok: false,
+          conflict: true,
+          text: latest,
+          signature: getDiskBaselineSignature(latest)
+        }
+      }
+      return { ok: true, text: normalized, signature: getDiskBaselineSignature(normalized) }
+    }
+    if (fs.replaceText) {
+      const replaced = await fs.replaceText(filePath, rawCurrent, normalized)
+      if (!replaced) {
+        const latest = (await fs.readText(filePath)) ?? ''
+        return {
+          ok: false,
+          conflict: true,
+          text: latest,
+          signature: getDiskBaselineSignature(latest)
+        }
+      }
+      return { ok: true, text: normalized, signature: getDiskBaselineSignature(normalized) }
+    }
+  }
+  await fs.writeText(filePath, normalized)
+  return { ok: true, text: normalized, signature: getDiskBaselineSignature(normalized) }
 }
 
 /** Removes `_departments/<deptId>/MEMORY.md` (and empty parent dir) so a recreated slug never inherits stale memory. */

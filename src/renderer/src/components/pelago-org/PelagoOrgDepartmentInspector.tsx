@@ -14,6 +14,8 @@ import { normalizeBotOrg } from '../../../../shared/ztc-bots/pelago-org-tree'
 import { PelagoDepartmentChannelLinkField } from './PelagoDepartmentChannelLinkField'
 import { PelagoDepartmentCharterField } from './PelagoDepartmentCharterField'
 import { DepartmentAccentSwatches, DepartmentInspectorFooter, DepartmentInspectorHeader, DepartmentInspectorSelect, DepartmentMemberChipPicker, DepartmentOptionsSwitches } from './PelagoDepartmentFormControls'
+import { clearScopedDraft } from '@/lib/drafts/encrypted-scoped-drafts'
+import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
 import { PelagoDepartmentMemoryTab } from './PelagoDepartmentMemoryTab'
 import { PelagoModelPolicyOverrideSection } from './PelagoModelPolicyOverrideSection'
 import { buildDeptInspectorBaseline, isDeptInspectorDirty, PelagoUnsavedDiscardBanner, usePelagoSheetUnsavedGuard } from './PelagoUnsavedDiscardGuard'
@@ -162,6 +164,12 @@ export function PelagoOrgDepartmentInspector({
   const handleConfirmPending = () => {
     const action = pendingAction
     setPendingAction(null)
+    const shouldClearMemoryDraft =
+      memoryDirty && (!action || action.kind !== 'tab' || action.tab === 'info')
+    if (shouldClearMemoryDraft) {
+      clearScopedDraft('dept-memory', [getRuntimeTargetHostId(target), department.deptId])
+      setMemoryDirty(false)
+    }
     if (!action || action.kind === 'close') {
       onClose()
       return
@@ -169,8 +177,6 @@ export function PelagoOrgDepartmentInspector({
     if (action.kind === 'tab') {
       if (action.tab === 'memory') {
         resetProfileDraft()
-      } else {
-        setMemoryDirty(false)
       }
       setActiveTab(action.tab)
       return
@@ -250,10 +256,13 @@ export function PelagoOrgDepartmentInspector({
 
   const handleConfirmDelete = () =>
     void runAction(async () => {
-      await deletePelagoDepartment(
+      const res = await deletePelagoDepartment(
         { deptId: department.deptId, deleteLinkedChannel: deleteChannel },
         target
       )
+      if (!('pendingApproval' in res && res.pendingApproval)) {
+        clearScopedDraft('dept-memory', [getRuntimeTargetHostId(target), department.deptId])
+      }
       toast.success(t('ztc.org.dept.deleted', 'Department deleted.'))
       onClose()
       await onChanged()

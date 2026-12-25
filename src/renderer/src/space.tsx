@@ -21,7 +21,8 @@ import {
   applyDocumentTheme,
   readCachedPluginAppTheme
 } from './app-shell/appearance/document-theme'
-import { applyStartupAppTheme, useAppThemePaint } from './app-shell/appearance/use-app-theme-paint'
+import { applyStartupAppTheme } from './app-shell/appearance/use-app-theme-paint'
+import { useWindowAppearance } from './app-shell/appearance/use-window-appearance'
 import { applyWindowMaterialToDocument } from './app-shell/appearance/window-material-runtime'
 import { buildAppFontFamily } from './app-shell/appearance/app-font-family'
 import { getOrCreateRendererRoot } from './app-shell/startup/react-renderer-root'
@@ -57,7 +58,32 @@ function SpaceWindowRoot(): React.JSX.Element {
   const settings = useAppStore((state) => state.settings)
   const activeModal = useAppStore((state) => state.activeModal)
   useReduceVisualEffects(settings?.reduceVisualEffects)
-  useAppThemePaint()
+  useWindowAppearance()
+
+  useEffect(() => {
+    let disposed = false
+    const offChanged = window.api.settings?.onChanged?.((updates) => {
+      if (disposed) {
+        return
+      }
+      const current = useAppStore.getState().settings
+      if (current) {
+        useAppStore.setState({ settings: { ...current, ...updates } })
+      }
+    })
+    void window.api.settings
+      ?.get?.()
+      .then((next) => {
+        if (!disposed) {
+          useAppStore.setState({ settings: next })
+        }
+      })
+      .catch(() => undefined)
+    return () => {
+      disposed = true
+      offChanged?.()
+    }
+  }, [])
 
   useEffect(() => {
     const api = window.api.workspaceSpace

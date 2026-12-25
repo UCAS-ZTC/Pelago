@@ -15,6 +15,8 @@ import {
   registerLazyPluginMarketplaceHandlers,
   type PluginMarketplaceHandlerServicesSource
 } from './lazy-plugin-marketplaces-ipc'
+import { isRedundantBuiltInNebulaPluginTheme } from '../../../shared/plugins/appearance/builtin-nebula-plugin-dedupe'
+import { registerPluginAppliedThemeSnapshotHandlers } from './plugin-applied-theme-snapshot-ipc'
 import { registerLazyIpcHandleGroup } from '../lazy-ipc-handle-group'
 
 const PLUGIN_FRAME_ENTRY_IPC_CHANNELS = [
@@ -81,8 +83,17 @@ export function registerPluginHandlers(
   }
   const { contentPacks } = pluginService
   handleContentPacks('plugins:listLanguagePacks', () => contentPacks.languagePacks.list())
-  handleContentPacks('plugins:listThemes', () => contentPacks.themes.list())
-  handleContentPacks('plugins:listTerminalThemes', () => contentPacks.terminalThemes.list())
+  handleContentPacks('plugins:listThemes', () =>
+    contentPacks.themes
+      .list()
+      .filter((theme) => !isRedundantBuiltInNebulaPluginTheme(theme.id, theme.pluginKey))
+  )
+  handleContentPacks('plugins:listTerminalThemes', () =>
+    contentPacks.terminalThemes
+      .list()
+      .filter((theme) => !isRedundantBuiltInNebulaPluginTheme(theme.id, theme.pluginKey))
+  )
+  registerPluginAppliedThemeSnapshotHandlers()
   handleContentPacks('plugins:listIconThemes', () => contentPacks.iconThemes.list())
   handleContentPacks('plugins:loadIconTheme', (id) =>
     typeof id === 'string' ? contentPacks.iconThemes.load(id) : null

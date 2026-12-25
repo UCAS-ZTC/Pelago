@@ -109,4 +109,8 @@ export type GlobalSettingsBase = AntigravityChatAuthSettings &
     pelagoEnabledExternalAgents?: TuiAgent[]
     /** Optional global default Model Fabric provider model or route group used by Pelago Direct. */
     pelagoDefaultModelFabric?: ModelFabricSelectionRef | null
+    /** Built-in surface palette when no plugin app theme is active; default is Nebula Aura. */
+    appearanceBuiltInPalette?: 'nebula-aura' | 'classic'
+    /** One-shot migration guard for upgrading legacy Ghostty/Tango + divider defaults to Nebula Aura. */
+    terminalNebulaAuraDefaultsMigrated?: boolean
   }

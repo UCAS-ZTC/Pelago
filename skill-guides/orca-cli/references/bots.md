@@ -15,7 +15,7 @@ These Pelago-native commands work completely locally in standalone mode (zero ex
 | Read or update company shared memory and topic docs | `ORCA bot shared-memory list\|add\|forget\|search\|topic-read\|topic-write ...` |
 | Read or update company shared soul & defaults | `ORCA bot shared-soul get\|set`, `ORCA bot shared-defaults get\|set` |
 | Manage departments, department memory & org tree | `ORCA bot dept list\|create\|update\|delete\|assign\|sync-channel\|memory-get\|memory-set`, `ORCA bot org tree\|assign`, `ORCA bot configure` |
-| Inspect, run, or switch bot Model Fabric bindings | `ORCA bot model catalog\|run\|switch ...` |
+| Inspect, run, or switch bot Model Routing Center bindings | `ORCA bot model catalog\|run\|switch ...` |
 | Manage live dashboard metric cards | `ORCA bot card list\|show\|upsert\|patch\|remove ...` |
 | Toggle shared host MCP servers for a bot | `ORCA bot tools host-mcp (--on \| --off \| --mute <id> \| --unmute <id>) [--bot <name>]` |
 | Record structured JSON return value for current turn | `ORCA bot return (--data <json> \| --file <path\|->) [--json]` |

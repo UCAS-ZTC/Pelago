@@ -16,19 +16,19 @@ export function runtimeRestartingError(
     const seconds = Math.round((now - restart.writtenAt) / 1000)
     return new RuntimeClientError(
       'runtime_unavailable',
-      `Orca restarted ${seconds} s ago but hasn't come back, so it may be down. Your terminal session is still running.`,
+      `Pelago restarted ${seconds} s ago but hasn't come back, so it may be down. Your terminal session is still running.`,
       {
         requestSent: false,
         restarting: runtimeRestartingData(restart, now),
         nextSteps: [
-          `Tell the user Orca may need to be reopened. Run '${command} open' only if they ask.`
+          `Tell the user Pelago may need to be reopened. Run '${command} open' only if they ask.`
         ]
       }
     )
   }
   return new RuntimeClientError(
     'runtime_unavailable',
-    'Orca is restarting (an update or relaunch is in progress). Your terminal session is still running.',
+    'Pelago is restarting (an update or relaunch is in progress). Your terminal session is still running.',
     {
       requestSent: false,
       restarting: runtimeRestartingData(restart, now),
@@ -52,19 +52,19 @@ export function runtimeRestartingData(
 export function runtimeRestartedSincePreflightError(): RuntimeClientError {
   return new RuntimeClientError(
     'runtime_unavailable',
-    'Orca restarted while this command was running, so nothing was sent.',
+    'Pelago restarted while this command was running, so nothing was sent.',
     {
       requestSent: false,
-      nextSteps: ['Run the command again; it checks the restarted Orca first.']
+      nextSteps: ['Run the command again; it checks the restarted Pelago first.']
     }
   )
 }
 
-/** No nextSteps, so the CLI adds its plain "Orca isn't running right now" guidance. */
+/** No nextSteps, so the CLI adds its plain "Pelago isn't running right now" guidance. */
 export function runtimeNotRunningError(): RuntimeClientError {
   return new RuntimeClientError(
     'runtime_unavailable',
-    'Orca is not running: the process that last served this profile has exited.',
+    'Pelago is not running: the process that last served this profile has exited.',
     { requestSent: false }
   )
 }

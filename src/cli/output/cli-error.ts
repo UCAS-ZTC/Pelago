@@ -13,6 +13,7 @@ import {
 import type { RuntimeRpcFailure } from '../../shared/remote-runtime/rpc/runtime-rpc-envelope'
 import { RuntimeClientError, RuntimeRpcFailureError } from '../runtime/connection/types'
 import { readableWslDistroCliRefusal } from '../hosts/wsl-distro-cli-refusal'
+import { sanitizeCliRpcFailure, sanitizePelagoCliText } from '../discovery/known-cli-roots'
 import { resolveInvokedCliCommand } from '../orchestration/recovery/runtime-compatibility'
 import { linearNotConnectedRecovery } from '../linear/linear-not-connected-recovery'
 
@@ -68,8 +69,8 @@ export function cliErrorCode(error: unknown): string | undefined {
 }
 
 export function formatCliError(error: unknown, context: CliErrorContext = {}): string {
-  const message = readableWslDistroCliRefusal(
-    error instanceof Error ? error.message : String(error)
+  const message = sanitizePelagoCliText(
+    readableWslDistroCliRefusal(error instanceof Error ? error.message : String(error))
   )
   const selector = contextRecovery(error, context)
   const workspaceChoices =
@@ -180,45 +181,35 @@ export function formatOrchestrationErrorLine(
   message: string,
   level: 'error' | 'warning' = 'error'
 ): string {
-  return `${level}: ${code}: ${message.split('\n')[0]}`
+  return `${level}: ${code}: ${sanitizePelagoCliText(message.split('\n')[0] ?? '')}`
 }
 
-function cliErrorJsonResponse(
+export function cliErrorJsonResponse(
   error: unknown,
-  context: CliErrorContext,
-  selector: ContextRecovery | undefined
+  context: CliErrorContext = {},
+  selector: ContextRecovery | undefined = contextRecovery(error, context)
 ): RuntimeRpcFailure {
   if (error instanceof RuntimeRpcFailureError) {
     const sidecarExit = computerSidecarExitRecovery(error, context)
     const response = sidecarExit
       ? { ...error.response, error: { ...error.response.error, data: sidecarExit } }
       : withAutomationOwnerConflictRecovery(error.response)
-    return selector
-      ? {
-          ...response,
-          error: {
-            ...response.error,
-            data: mergeContextRecovery(response.error.data, selector)
-          }
-        }
-      : response
+    return sanitizeCliRpcFailure(
+      selector
+        ? { ...response, error: { ...response.error, data: mergeContextRecovery(response.error.data, selector) } }
+        : response
+    )
   }
-  return {
+  return sanitizeCliRpcFailure({
     id: 'local',
     ok: false,
     error: {
-      code:
-        matchAutomationOwnerConflict(error) ??
-        (error instanceof RuntimeClientError ? error.code : 'runtime_error'),
-      message: stripAutomationOwnerConflictCode(
-        error instanceof Error ? error.message : String(error)
-      ),
+      code: matchAutomationOwnerConflict(error) ?? (error instanceof RuntimeClientError ? error.code : 'runtime_error'),
+      message: stripAutomationOwnerConflictCode(error instanceof Error ? error.message : String(error)),
       data: localCliErrorData(error, context)
     },
-    _meta: {
-      runtimeId: null
-    }
-  }
+    _meta: { runtimeId: null }
+  })
 }
 
 function withAutomationOwnerConflictRecovery(response: RuntimeRpcFailure): RuntimeRpcFailure {
@@ -243,7 +234,7 @@ function formatMessageWithNextSteps(message: string, nextSteps: readonly string[
   if (nextSteps.length === 0) {
     return message
   }
-  return `${message}\n${nextSteps.map((step) => `Next step: ${step}`).join('\n')}`
+  return `${message}\n${nextSteps.map((step) => `Next step: ${sanitizePelagoCliText(step)}`).join('\n')}`
 }
 
 // Preserve both mutation request IDs and selector recovery hints.

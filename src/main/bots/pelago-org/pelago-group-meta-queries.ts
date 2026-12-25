@@ -1,4 +1,5 @@
 // SQLite query helpers for pelago_group_meta (channel type, custom badge, leader triage).
+import { getDiskBaselineSignature } from '../../../shared/file-write/disk-baseline-signature'
 import {
   PELAGO_GROUP_KINDS,
   type PelagoGroupKind,
@@ -133,6 +134,47 @@ export function upsertGroupMetaRow(
     now
   )
   return getGroupMetaRow(db, input.groupId)!
+}
+
+export type GroupMetaPurposeCasResult =
+  | { ok: true; groupMeta: PelagoGroupMetaRecord; purposeSignature: string }
+  | { ok: false; conflict: true; groupMeta: PelagoGroupMetaRecord | null; purposeSignature: string }
+
+export function upsertGroupMetaWithPurposePreconditionRow(
+  db: SyncDatabase,
+  input: PelagoGroupMetaUpsertRowInput,
+  expectedPurposeSignature: string,
+  now = Date.now()
+): GroupMetaPurposeCasResult {
+  const run = (): GroupMetaPurposeCasResult => {
+    const existing = getGroupMetaRow(db, input.groupId)
+    const currentSignature = getDiskBaselineSignature(existing?.purpose ?? '')
+    if (currentSignature !== expectedPurposeSignature) {
+      return { ok: false, conflict: true, groupMeta: existing, purposeSignature: currentSignature }
+    }
+    const saved = upsertGroupMetaRow(db, input, now)
+    return {
+      ok: true,
+      groupMeta: saved,
+      purposeSignature: getDiskBaselineSignature(saved.purpose ?? '')
+    }
+  }
+  if (db.isTransaction) {
+    return run()
+  }
+  db.exec('BEGIN IMMEDIATE')
+  try {
+    const result = run()
+    db.exec('COMMIT')
+    return result
+  } catch (err) {
+    try {
+      db.exec('ROLLBACK')
+    } catch {
+      // Ignore rollback failure when transaction is already closed.
+    }
+    throw err
+  }
 }
 
 export function deleteGroupMetaRow(db: SyncDatabase, groupId: string): boolean {

@@ -215,7 +215,7 @@ export function PelagoWorkspaceShell({
   const contextDrawerProps = {
     activeBot, activeGroup, activeGroupRoom: shell.activeGroupRoom,
     sameHostBots: shell.activeEntitySameHostBots, departments: shell.activeEntityDepartments,
-    groupMetaList: shell.activeEntityGroupMeta, hostLabel: shell.activeEntityHostLabel,
+    groupMetaList: shell.activeEntityGroupMeta, groupMetaLoaded: shell.activeEntityOrgLoaded, hostLabel: shell.activeEntityHostLabel,
     worktreeId: activeWorktreeId, botTarget: shell.activeBotTarget
   }
   const onSelectHost = (id: string) => {

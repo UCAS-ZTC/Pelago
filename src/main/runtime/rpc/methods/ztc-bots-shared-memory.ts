@@ -1,35 +1,23 @@
 // Governed RPC methods for `~/.orca/bots/_shared/MEMORY.md` (`bots.shared.memory.*`).
 import { parseBotMemoryFacts } from '../../../../shared/bot-memory-lines'
 import {
-  ZTC_SHARED_MEMORY_BOT_ID,
-  ZtcSharedEmptyParams,
-  ZtcSharedMemoryAddParams,
-  ZtcSharedMemoryEditParams,
-  ZtcSharedMemoryForgetParams,
-  ZtcSharedMemorySearchParams,
+  ZTC_SHARED_MEMORY_BOT_ID, ZtcSharedEmptyParams, ZtcSharedMemoryAddParams,
+  ZtcSharedMemoryEditParams, ZtcSharedMemoryForgetParams, ZtcSharedMemorySearchParams,
   ZtcSharedMemoryUndoParams
 } from '../../../../shared/ztc-bots/ztc-shared-bot-contract'
 import { botOfCaller } from '../../../bots/bot-of-caller'
 import {
-  authorizePelagoGovernance,
-  isLocalHumanCliCaller,
-  resolveCallerBotFromRpc
+  authorizePelagoGovernance, isLocalHumanCliCaller, resolveCallerBotFromRpc
 } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import {
-  addZtcSharedMemoryFact,
-  editZtcSharedMemoryFact,
-  ensureZtcSharedBotFolder,
-  readZtcSharedSnapshot,
-  searchZtcSharedMemory,
-  serializedZtcSharedMemoryOp
+  addZtcSharedMemoryFact, editZtcSharedMemoryFact, ensureZtcSharedBotFolder,
+  readZtcSharedSnapshot, searchZtcSharedMemory, serializedZtcSharedMemoryOp,
+  ZtcSharedMemoryFactConflictError
 } from '../../../bots/ztc-shared/ztc-shared-bot-store'
 import { defineMethod, InvalidArgumentError } from '../core'
 import {
-  auditBotSharedMemoryAction,
-  boundedBeforeSharedMemoryJson,
-  createSharedMemoryProposal,
-  linkSharedMemoryEvidence,
-  validateSharedMemoryEvidence
+  auditBotSharedMemoryAction, boundedBeforeSharedMemoryJson, createSharedMemoryProposal,
+  linkSharedMemoryEvidence, validateSharedMemoryEvidence
 } from './ztc-bots-shared-memory-audit'
 
 export const ZTC_BOTS_SHARED_MEMORY_METHODS = [
@@ -147,10 +135,18 @@ export const ZTC_BOTS_SHARED_MEMORY_METHODS = [
       context.runtime.bots.assertEnabled()
       return serializedZtcSharedMemoryOp(async () => {
         const beforeSnap = gate.actorKind === 'bot' ? await readZtcSharedSnapshot() : null
-        const result = await editZtcSharedMemoryFact(context.runtime.bots.memory, {
-          fact: params.fact,
-          text: params.text
-        })
+        let result: { alreadyInMemory?: boolean }
+        try {
+          result = await editZtcSharedMemoryFact(context.runtime.bots.memory, {
+            fact: params.fact,
+            text: params.text
+          })
+        } catch (err) {
+          if (err instanceof ZtcSharedMemoryFactConflictError) {
+            return { ok: false as const, conflict: true as const, reason: 'fact_missing_or_changed' as const }
+          }
+          throw err
+        }
         if (params.fact !== undefined && params.fact.trim() !== params.text.trim()) {
           await context.runtime.pelagoArtifacts
             .unlinkMemoryProvenance('shared', params.fact)
@@ -166,7 +162,7 @@ export const ZTC_BOTS_SHARED_MEMORY_METHODS = [
           JSON.stringify({ text: params.text, ...result })
         )
         context.runtime.notifyBotsChanged({ kinds: ['settings'] })
-        return result
+        return { ok: true as const, ...result }
       })
     }
   }),

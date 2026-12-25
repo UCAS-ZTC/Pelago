@@ -1,5 +1,6 @@
 import { statSync } from 'node:fs'
 import type { MessageBoxOptions, MessageBoxReturnValue } from 'electron'
+import { sanitizePelagoDialogOptions } from '../../../../shared/i18n/pelago-brand-copy'
 import { getActiveProfileStateLocation } from '../offline-access/profile-state-active-location'
 import { profileStateDatabaseFiles } from '../database/profile-state-storage-classification'
 import type { ProfileStateRepairSection } from '../recovery/profile-state-section-repair'
@@ -44,21 +45,23 @@ export async function presentProfileStateStartupRecoveryDialog(
         'Quit Orca and resolve the profile-state authority before retrying.'
       )
   const detail = `${deps.message}\n\n${nextStep}`
-  const { response } = await deps.showMessageBox({
-    type: 'error',
-    buttons,
-    defaultId: buttons.length - 1,
-    cancelId: buttons.length - 1,
-    title: deps.translate(
-      'profileState.startupRecovery.title',
-      'Orca profile state cannot be opened'
-    ),
-    message: deps.translate(
-      'profileState.startupRecovery.message',
-      'Orca cannot safely open this profile.'
-    ),
-    detail
-  })
+  const { response } = await deps.showMessageBox(
+    sanitizePelagoDialogOptions({
+      type: 'error',
+      buttons,
+      defaultId: buttons.length - 1,
+      cancelId: buttons.length - 1,
+      title: deps.translate(
+        'profileState.startupRecovery.title',
+        'Orca profile state cannot be opened'
+      ),
+      message: deps.translate(
+        'profileState.startupRecovery.message',
+        'Orca cannot safely open this profile.'
+      ),
+      detail
+    })
+  )
   if (response === 0 && deps.recoveryCommand) {
     await deps.copyToClipboard(deps.recoveryCommand)
   }
@@ -113,43 +116,45 @@ export async function chooseProfileStateCopy(
     time === undefined
       ? ''
       : ` ${deps.translate('profileState.copyChoice.lastSaved', 'Last saved {{time}}.', { time: format(time) })}`
-  const { response } = await deps.showMessageBox({
-    type: 'warning',
-    buttons: [
-      deps.translate('profileState.copyChoice.useSqliteButton', 'Use SQLite (Recommended)'),
-      deps.translate('profileState.copyChoice.useJsonButton', 'Use JSON'),
-      deps.translate('profileState.copyChoice.quitButton', 'Quit')
-    ],
-    defaultId: 0,
-    cancelId: 2,
-    noLink: true,
-    title: deps.translate('profileState.copyChoice.title', 'Choose profile state'),
-    message: deps.translate(
-      'profileState.copyChoice.message',
-      'This profile has two saved copies that don’t match.'
-    ),
-    detail: [
-      deps.translate(
-        'profileState.copyChoice.cause',
-        'This usually happens after opening the profile in an older version of Orca.'
+  const { response } = await deps.showMessageBox(
+    sanitizePelagoDialogOptions({
+      type: 'warning',
+      buttons: [
+        deps.translate('profileState.copyChoice.useSqliteButton', 'Use SQLite (Recommended)'),
+        deps.translate('profileState.copyChoice.useJsonButton', 'Use JSON'),
+        deps.translate('profileState.copyChoice.quitButton', 'Quit')
+      ],
+      defaultId: 0,
+      cancelId: 2,
+      noLink: true,
+      title: deps.translate('profileState.copyChoice.title', 'Choose profile state'),
+      message: deps.translate(
+        'profileState.copyChoice.message',
+        'This profile has two saved copies that don’t match.'
       ),
-      '',
-      deps.translate(
-        'profileState.copyChoice.sqliteOption',
-        'SQLite: what this version of Orca saved. Changes made in the older version are discarded.'
-      ) + savedAt(deps.sqliteSavedAt),
-      '',
-      deps.translate(
-        'profileState.copyChoice.jsonOption',
-        'JSON: includes changes made in the older version. Changes this version saved since then are discarded.'
-      ) + savedAt(deps.jsonSavedAt),
-      '',
-      deps.translate(
-        'profileState.copyChoice.archiveNote',
-        'Orca archives both copies before switching, then restarts.'
-      )
-    ].join('\n')
-  })
+      detail: [
+        deps.translate(
+          'profileState.copyChoice.cause',
+          'This usually happens after opening the profile in an older version of Orca.'
+        ),
+        '',
+        deps.translate(
+          'profileState.copyChoice.sqliteOption',
+          'SQLite: what this version of Orca saved. Changes made in the older version are discarded.'
+        ) + savedAt(deps.sqliteSavedAt),
+        '',
+        deps.translate(
+          'profileState.copyChoice.jsonOption',
+          'JSON: includes changes made in the older version. Changes this version saved since then are discarded.'
+        ) + savedAt(deps.jsonSavedAt),
+        '',
+        deps.translate(
+          'profileState.copyChoice.archiveNote',
+          'Orca archives both copies before switching, then restarts.'
+        )
+      ].join('\n')
+    })
+  )
   return response === 0 ? 'current-sqlite' : response === 1 ? 'current-json' : undefined
 }
 
@@ -206,34 +211,36 @@ export async function chooseProfileStateRepair(
             ),
             ''
           ]
-  const { response } = await deps.showMessageBox({
-    type: 'warning',
-    buttons: [
-      deps.translate('profileState.repairChoice.repairButton', 'Repair and Restart'),
-      deps.translate('profileState.repairChoice.quitButton', 'Quit')
-    ],
-    defaultId: 0,
-    cancelId: 1,
-    noLink: true,
-    title: deps.translate('profileState.repairChoice.title', 'Repair profile'),
-    message: deps.translate(
-      'profileState.repairChoice.message',
-      "Part of this profile's saved state is damaged."
-    ),
-    detail: [
-      ...new Set(lines),
-      '',
-      deps.translate(
-        'profileState.repairChoice.restUnchanged',
-        'Everything else stays as it is now.'
+  const { response } = await deps.showMessageBox(
+    sanitizePelagoDialogOptions({
+      type: 'warning',
+      buttons: [
+        deps.translate('profileState.repairChoice.repairButton', 'Repair and Restart'),
+        deps.translate('profileState.repairChoice.quitButton', 'Quit')
+      ],
+      defaultId: 0,
+      cancelId: 1,
+      noLink: true,
+      title: deps.translate('profileState.repairChoice.title', 'Repair profile'),
+      message: deps.translate(
+        'profileState.repairChoice.message',
+        "Part of this profile's saved state is damaged."
       ),
-      '',
-      ...projectNote,
-      deps.translate(
-        'profileState.repairChoice.damagedCopyKept',
-        'Orca keeps a copy of the damaged file in its data folder, then restarts.'
-      )
-    ].join('\n')
-  })
+      detail: [
+        ...new Set(lines),
+        '',
+        deps.translate(
+          'profileState.repairChoice.restUnchanged',
+          'Everything else stays as it is now.'
+        ),
+        '',
+        ...projectNote,
+        deps.translate(
+          'profileState.repairChoice.damagedCopyKept',
+          'Orca keeps a copy of the damaged file in its data folder, then restarts.'
+        )
+      ].join('\n')
+    })
+  )
   return response === 0
 }

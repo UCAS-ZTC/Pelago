@@ -74,7 +74,7 @@ describe('orca plugin update --all', () => {
         data: {
           updates: result.updates,
           failed: [FAILED],
-          nextSteps: ['To retry acme.bad and see how to fix it, run: orca plugin update acme.bad']
+          nextSteps: ['To retry acme.bad and see how to fix it, run: pelago plugin update acme.bad']
         }
       }
     })

@@ -106,7 +106,7 @@ export const ROOT_HELP_TEXT_PRIMARY = [
   '  bot artifact              Extract, verify, list, show, or remove source-grounded local artifacts',
   '  bot dept                  Manage departments and department memory (list|create|update|delete|assign|sync-channel|memory-get|memory-set)',
   '  bot org                   Inspect or update the reporting tree (tree|assign) and bot configure',
-  '  bot model                 Inspect catalog, run, or switch bot Model Fabric bindings (catalog|run|switch)',
+  '  bot model                 Inspect catalog, run, or switch bot Model Routing Center bindings (catalog|run|switch)',
   '  bot card                  Manage live dashboard metric cards (list|show|upsert|patch|remove)',
   '  bot shared-memory         Manage company shared memory & topic docs (list|add|forget|search|topic-read|topic-write)',
   '  bot shared-soul|shared-defaults  Read or update company-wide soul and default policies',
