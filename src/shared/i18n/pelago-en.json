@@ -3964,7 +3964,8 @@
         "customBaseUrlLabel": "Custom API Base URL (optional)",
         "allowPrivateNetLabel": "Allow private LAN / localhost endpoint",
         "vaultStored": "Secret in OS vault",
-        "useSystemProxyLabel": "Use system / app HTTP proxy (for WebSocket and API)"
+        "useSystemProxyLabel": "Use system / app HTTP proxy (for WebSocket and API)",
+        "outboundDlp": "Outbound DLP active"
       },
       "feishu": {
         "title": "Feishu / Lark",
@@ -3976,7 +3977,8 @@
         "appIdLabel": "App ID",
         "appSecretLabel": "App Secret",
         "secretPlaceholder": "Enter Feishu App Secret",
-        "missingCredentials": "Enter Feishu App ID and App Secret before enabling this channel."
+        "missingCredentials": "Enter Feishu App ID and App Secret before enabling this channel.",
+        "titleLark": "Lark (Global)"
       },
       "telegram": {
         "title": "Telegram Bot",
@@ -4078,7 +4080,49 @@
       "hostOffline": "This host is currently offline. Reconnect the host to manage IM channel settings.",
       "channelFeishu": "Feishu",
       "channelTelegram": "Telegram",
-      "enableSwitchDisabledReason": "Save valid channel credentials before enabling this IM channel."
+      "enableSwitchDisabledReason": "Save valid channel credentials before enabling this IM channel.",
+      "blocked": {
+        "title": "Recently blocked senders ({{count}})",
+        "ringCap": "Last 10",
+        "kindGroup": "Group",
+        "kindUser": "User",
+        "approve": "Approve",
+        "dismiss": "Dismiss",
+        "approvedToast": "Sender approved"
+      },
+      "dingtalk": {
+        "title": "DingTalk Stream",
+        "subtitle": "Pure-TS Stream WebSocket with 30s Ping/Pong keepalive, ActionCard/Markdown replies, and outbound DLP.",
+        "enableAria": "Enable DingTalk Stream channel",
+        "clientIdLabel": "Client ID (AppKey)",
+        "clientSecretLabel": "Client Secret (AppSecret)",
+        "secretPlaceholder": "Enter DingTalk Client Secret"
+      },
+      "emailDraft": {
+        "title": "Email Raw-Material Inbox (Draft-Only)",
+        "subtitle": "Ingests emails with EN/ZH quote stripping. AI employees can ONLY create reviewable drafts — autonomous sending is structurally blocked.",
+        "enableAria": "Enable Email Draft-Only Inbox",
+        "hardGateNote": "Hard send gate active: AI cannot send external emails. All drafts pass outbound DLP and wait for human review ({{drafts}} drafts, {{inbox}} ingested).",
+        "imapHostLabel": "IMAP Host",
+        "imapPortLabel": "IMAP Port (TLS)",
+        "usernameLabel": "Account Email / Username",
+        "passwordLabel": "App Password",
+        "passwordPlaceholder": "Enter IMAP app password",
+        "draftOnlyBadge": "Draft-Only Gate"
+      },
+      "weixin": {
+        "title": "WeChat iLink (Experimental Personal)",
+        "experimentalBadge": "Experimental · Opt-In",
+        "subtitle": "Personal-use iLink long-poll channel with single-user /pair binding, AES-128-ECB CDN, 1h stale-token cooldown, and 100% outbound DLP. Not an enterprise SLA channel.",
+        "enableAria": "Enable experimental WeChat iLink channel",
+        "consentLabel": "I understand this is an experimental personal WeChat iLink integration (no enterprise SLA; sessions may expire with a 1-hour -14 cooldown) and opt in at my own discretion.",
+        "cooldownNotice": "WeChat iLink session expired (-14). Polling is paused for 1 hour — scan a fresh QR code to resume immediately.",
+        "qrReady": "QR login URL ready — scan in WeChat, then check status.",
+        "qrConfirmed": "WeChat iLink login confirmed",
+        "startQr": "Start QR login",
+        "checkQr": "Check scan status",
+        "logout": "Disconnect"
+      }
     },
     "voice": {
       "unbundledLocalTitle": "Offline speech runtime is excluded in this slim build",
@@ -5877,6 +5921,29 @@
       "compactingNow": "Compacting…",
       "compactTriggered": "Context compaction started.",
       "compactFailed": "Could not compact context."
+    },
+    "tts": {
+      "title": "Cloud Read-Aloud & Voice Reply (TTS)",
+      "subtitle": "Zero-bloat cloud speech synthesis for Desktop Briefings, Chat read-aloud, and optional IM voice replies.",
+      "readyBadge": "Vault-secured",
+      "unconfiguredBadge": "Not configured",
+      "samplePhrase": "Pelago briefing read-aloud is ready.",
+      "enableAria": "Enable Cloud TTS",
+      "providerLabel": "Cloud TTS Provider",
+      "providerOpenAi": "OpenAI-Compatible (/v1/audio/speech)",
+      "providerDoubao": "Doubao / Volcano Engine",
+      "providerDashScope": "DashScope (Alibaba Cloud)",
+      "apiKeyLabel": "API Key / Access Token",
+      "apiKeyPlaceholder": "Enter provider API key",
+      "modelLabel": "Model",
+      "voiceLabel": "Voice ID",
+      "appIdLabel": "Volcano Engine App ID",
+      "baseUrlLabel": "Custom Endpoint URL (optional)",
+      "imVoiceReplyLabel": "Synthesize IM voice replies",
+      "toastSaved": "Cloud TTS settings saved",
+      "readAloud": "Read aloud",
+      "stopReadAloud": "Stop reading aloud",
+      "synthesizing": "Synthesizing speech…"
     }
   },
   "crashReport": {

@@ -25,8 +25,10 @@ import type {
   ImBridgeSnapshot,
   ImChannelDiagnosticReport
 } from '../../../../shared/im-bridge/im-bridge-schemas'
+import type { BlockedSenderEntry } from '../../../../shared/im-bridge/im-bridge-extended-schemas'
 import type { PelagoOperatingDigestMode } from '../../../../shared/ztc-bots/ztc-shared-defaults-schema'
 import type { UpdateFeishuImInput } from './pelago-im-bridge-client'
+import { PelagoImBlockedSendersList } from './PelagoImBlockedSendersList'
 import { PelagoImDiagnosticReportCard } from './PelagoImDiagnosticReportCard'
 import { PelagoImFeishuAdvancedFields } from './PelagoImFeishuAdvancedFields'
 import { PelagoImPairingBanner } from './PelagoImPairingBanner'
@@ -60,7 +62,9 @@ export function PelagoImFeishuCard({
   onReconnect,
   diagnosticReport = null,
   diagnosing = false,
-  onDiagnose
+  onDiagnose,
+  onApproveBlocked,
+  onDismissBlocked
 }: {
   snapshot: ImBridgeSnapshot; bots: readonly Bot[]; activePairing: ImBridgeActivePairingInfo | null
   busy: boolean; offline?: boolean; digestMode?: PelagoOperatingDigestMode
@@ -69,6 +73,8 @@ export function PelagoImFeishuCard({
   onStartPairing: () => void; onRevokePairing: () => void; onTestSend: () => void
   onSendBriefingNow: () => void; onReconnect: () => void
   diagnosticReport?: ImChannelDiagnosticReport | null; diagnosing?: boolean; onDiagnose?: () => void
+  onApproveBlocked?: (entry: BlockedSenderEntry) => void
+  onDismissBlocked?: (entry: BlockedSenderEntry) => void
 }): React.JSX.Element {
   const t = useTranslate()
   const cfg = snapshot.feishu
@@ -172,7 +178,9 @@ export function PelagoImFeishuCard({
           <div className="flex flex-wrap items-center gap-2">
             <MessageSquare className="size-4 shrink-0 text-foreground" aria-hidden />
             <h3 className="text-sm font-semibold text-foreground">
-              {t('pelago.imBridge.feishu.title', 'Feishu / Lark')}
+              {domain === 'lark'
+                ? t('pelago.imBridge.feishu.titleLark', 'Lark (Global)')
+                : t('pelago.imBridge.feishu.title', 'Feishu / Lark')}
             </h3>
             <PelagoImStatusBadge state={status.state} />
           </div>
@@ -364,6 +372,15 @@ export function PelagoImFeishuCard({
                 : undefined
           }
           onRun={onDiagnose}
+        />
+      ) : null}
+
+      {onApproveBlocked && onDismissBlocked && (status.blockedSenders?.length ?? 0) > 0 ? (
+        <PelagoImBlockedSendersList
+          entries={status.blockedSenders!}
+          disabled={disabled}
+          onApprove={onApproveBlocked}
+          onDismiss={onDismissBlocked}
         />
       ) : null}
 

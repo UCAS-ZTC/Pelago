@@ -6,6 +6,9 @@ import {
 } from '../model-fabric/model-fabric-pinned-fetch'
 import type { FeishuCard20Document } from './feishu-card-builder'
 import { classifyFeishuApiError } from './feishu-api-diagnostics'
+import { executeFeishuSendWithOutcome, throwClassifiedFeishuApiError, type FeishuSendOutcome } from './feishu-send-outcome'
+import { extractFeishuTopicId } from './feishu-topic-isolation'
+export { LarkApiRejectedError, type FeishuSendOutcome } from './feishu-send-outcome'
 import {
   assertSafeFeishuPathToken,
   downloadFeishuMessageResource,
@@ -199,14 +202,10 @@ export class FeishuRestClient {
       })
     }
     if (!res.ok || (typeof parsed.code === 'number' && parsed.code !== 0)) {
-      throw classifyFeishuApiError({
-        httpStatus: res.status,
-        apiCode: parsed.code,
-        msg: parsed.msg,
-        rawBody: rawText,
-        fallbackMessage: this.redactSecret(
-          `Feishu API ${method} ${path} failed (${parsed.code ?? res.status}): ${parsed.msg ?? res.statusText}`
-        )
+      throwClassifiedFeishuApiError({
+        httpStatus: res.status, apiCode: parsed.code, msg: parsed.msg, rawBody: rawText,
+        fallbackMessage: this.redactSecret(`Feishu API ${method} ${path} failed (${parsed.code ?? res.status}): ${parsed.msg ?? res.statusText}`),
+        classify: classifyFeishuApiError
       })
     }
     return parsed.data ?? (parseJsonRecord(rawText) ?? {})
@@ -251,19 +250,28 @@ export class FeishuRestClient {
   }
 
   async replyMessage(
-    parentMessageId: string,
-    msgType: 'text' | 'interactive',
-    content: Record<string, unknown>,
-    signal?: AbortSignal
-  ): Promise<{ messageId: string }> {
+    parentMessageId: string, msgType: 'text' | 'interactive', content: Record<string, unknown>,
+    signal?: AbortSignal, options?: { replyInThread?: boolean }
+  ): Promise<{ messageId: string; threadId?: string }> {
     const safeId = assertSafeFeishuPathToken(parentMessageId, 'parent_message_id')
     const data = await this.requestAuthed(
-      'POST',
-      `/open-apis/im/v1/messages/${encodeURIComponent(safeId)}/reply`,
-      { msg_type: msgType, content: JSON.stringify(content) },
+      'POST', `/open-apis/im/v1/messages/${encodeURIComponent(safeId)}/reply`,
+      { msg_type: msgType, content: JSON.stringify(content), ...(options?.replyInThread ? { reply_in_thread: true } : {}) },
       signal
     )
-    return { messageId: typeof data.message_id === 'string' ? data.message_id : '' }
+    const threadId = extractFeishuTopicId(data)
+    return { messageId: typeof data.message_id === 'string' ? data.message_id : '', ...(threadId ? { threadId } : {}) }
+  }
+
+  sendMessageWithOutcome(input: {
+    receiveId: string; text: string; receiveIdType?: 'chat_id' | 'open_id'
+    replyToMessageId?: string; replyInThread?: boolean; signal?: AbortSignal
+  }): Promise<FeishuSendOutcome> {
+    return executeFeishuSendWithOutcome(() =>
+      input.replyToMessageId
+        ? this.replyMessage(input.replyToMessageId, 'text', { text: input.text }, input.signal, { replyInThread: input.replyInThread })
+        : this.sendTextMessage(input.receiveId, input.text, input.receiveIdType ?? 'chat_id', input.signal)
+    )
   }
 
   /** Patches an existing Feishu Interactive Card in-place (e.g. disabling buttons after desktop approval). */

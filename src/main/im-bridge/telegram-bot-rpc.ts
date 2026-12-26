@@ -36,6 +36,8 @@ import {
   splitTelegramText,
   TELEGRAM_MAX_MESSAGE_CHARS
 } from './telegram-html-format'
+import { markdownToRichMessages } from './telegram-rich-message'
+import { isSilentReplySentinel } from './telegram-group-guard'
 
 const REST_TIMEOUT_MS = 20_000
 const textEncoder = new TextEncoder()
@@ -175,6 +177,35 @@ export class TelegramBotRpcTransport {
         sent = await this.callMethod('sendMessage', TelegramMessageSchema, plainPayload, { signal: options?.signal })
       }
       messageIds.push(sent.message_id)
+    }
+    return { messageId: messageIds.at(-1) ?? 0, messageIds }
+  }
+
+  /** Telegram Bot API 10.1 `sendRichMessage` with entity-safe chunking & automatic HTML fallback. */
+  async sendRichMessage(
+    chatId: string | number, markdown: string,
+    options?: { replyToMessageId?: number; buttons?: readonly (readonly TelegramInlineButton[])[]; signal?: AbortSignal }
+  ): Promise<{ messageId: number; messageIds: number[]; suppressed?: boolean }> {
+    if (isSilentReplySentinel(markdown)) { return { messageId: 0, messageIds: [], suppressed: true } }
+    const richChunks = markdownToRichMessages(markdown)
+    if (richChunks.length === 0) { throw new Error('Telegram rich message text cannot be empty.') }
+    const messageIds: number[] = []
+    for (let i = 0; i < richChunks.length; i += 1) {
+      const inlineKeyboard = i === richChunks.length - 1 && options?.buttons?.length ? buildTelegramInlineKeyboard(options.buttons) : undefined
+      const payload: Record<string, unknown> = {
+        chat_id: chatId, rich_message: richChunks[i]!,
+        ...(i === 0 && options?.replyToMessageId ? { reply_parameters: { message_id: options.replyToMessageId, allow_sending_without_reply: true } } : {}),
+        ...(inlineKeyboard ? { reply_markup: { inline_keyboard: inlineKeyboard } } : {})
+      }
+      try {
+        const sent = await this.callMethod('sendRichMessage', TelegramMessageSchema, payload, { signal: options?.signal })
+        messageIds.push(sent.message_id)
+      } catch (err) {
+        if (i === 0 && err instanceof Error && /404|method not found|unknown method|rich_message/i.test(err.message)) {
+          return this.sendMessage(chatId, markdown, { markdown: true, ...options })
+        }
+        throw err
+      }
     }
     return { messageId: messageIds.at(-1) ?? 0, messageIds }
   }

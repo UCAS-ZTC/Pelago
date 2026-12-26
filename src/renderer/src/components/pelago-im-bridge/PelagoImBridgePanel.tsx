@@ -30,7 +30,10 @@ import {
   type UpdateTelegramImInput
 } from './pelago-im-bridge-client'
 import { PelagoImBridgeOverviewCard } from './PelagoImBridgeOverviewCard'
+import { PelagoImExtendedChannelsSection } from './PelagoImExtendedChannelsSection'
 import { PelagoImFeishuCard } from './PelagoImFeishuCard'
+import { approveImBlockedSender, dismissImBlockedSender } from './pelago-im-bridge-extended-client'
+import type { BlockedSenderEntry } from '../../../../shared/im-bridge/im-bridge-extended-schemas'
 import { PelagoImTelegramCard } from './PelagoImTelegramCard'
 import { PelagoImVoiceSettingsCard } from './PelagoImVoiceSettingsCard'
 import { useImBridgeDigestMode } from './use-im-bridge-digest-mode'
@@ -42,40 +45,23 @@ type BusyChannelMap = Record<ImBridgeChannelId, boolean>
 type ImChannelCardDescriptor = {
   id: ImBridgeChannelId
   render: (args: {
-    key: string
-    snapshot: ImBridgeSnapshot
-    bots: ReturnType<typeof useHostBots>
-    activePairing: ImBridgeActivePairingInfo | null
-    busy: boolean
-    offline: boolean
+    key: string; snapshot: ImBridgeSnapshot; bots: ReturnType<typeof useHostBots>
+    activePairing: ImBridgeActivePairingInfo | null; busy: boolean; offline: boolean
     digestMode: ReturnType<typeof useImBridgeDigestMode>['digestMode']
     onDigestModeChange: ReturnType<typeof useImBridgeDigestMode>['handleDigestModeChange']
     onUpdateFeishu: (patch: UpdateFeishuImInput) => Promise<boolean>
     onUpdateTelegram: (patch: UpdateTelegramImInput) => Promise<boolean>
-    onStartPairing: () => void
-    onRevokePairing: () => void
-    onTestSend: () => void
-    onSendBriefingNow: () => void
-    onReconnect: () => void
+    onStartPairing: () => void; onRevokePairing: () => void; onTestSend: () => void
+    onSendBriefingNow: () => void; onReconnect: () => void
     diagnosticReport: ReturnType<typeof useImBridgePanelDiagnostics>['diagnosticReports'][ImBridgeChannelId]
-    diagnosing: boolean
-    onDiagnose: () => void
+    diagnosing: boolean; onDiagnose: () => void
+    onApproveBlocked?: (entry: BlockedSenderEntry) => void; onDismissBlocked?: (entry: BlockedSenderEntry) => void
   }) => React.JSX.Element
 }
 
 const IM_CHANNEL_DESCRIPTORS: readonly ImChannelCardDescriptor[] = [
-  {
-    id: 'feishu',
-    render: ({ key, onUpdateFeishu, onUpdateTelegram: _unused, ...rest }) => (
-      <PelagoImFeishuCard key={key} {...rest} onUpdate={onUpdateFeishu} />
-    )
-  },
-  {
-    id: 'telegram',
-    render: ({ key, onUpdateTelegram, onUpdateFeishu: _unused, ...rest }) => (
-      <PelagoImTelegramCard key={key} {...rest} onUpdate={onUpdateTelegram} />
-    )
-  }
+  { id: 'feishu', render: ({ key, onUpdateFeishu, onUpdateTelegram: _u, ...rest }) => <PelagoImFeishuCard key={key} {...rest} onUpdate={onUpdateFeishu} /> },
+  { id: 'telegram', render: ({ key, onUpdateTelegram, onUpdateFeishu: _u, onApproveBlocked: _a, onDismissBlocked: _d, ...rest }) => <PelagoImTelegramCard key={key} {...rest} onUpdate={onUpdateTelegram} /> }
 ]
 
 function isLocalDesktopOnlyError(err: unknown): boolean {
@@ -310,6 +296,23 @@ function PelagoImBridgePanelContent({
     })
   }
 
+  const handleApproveBlocked = (entry: BlockedSenderEntry) => {
+    const ch: ImBridgeChannelId = entry.channel === 'telegram' ? 'telegram' : 'feishu'
+    void runChannelAction(ch, async () => {
+      const next = await approveImBlockedSender({ channel: ch, kind: entry.kind, id: entry.id }, target)
+      loadSeqRef.current += 1
+      if (mountedRef.current) { applySnapshot(next); toast.success(t('pelago.imBridge.blocked.approvedToast', 'Sender approved')) }
+    })
+  }
+  const handleDismissBlocked = (entry: BlockedSenderEntry) => {
+    const ch: ImBridgeChannelId = entry.channel === 'telegram' ? 'telegram' : 'feishu'
+    void runChannelAction(ch, async () => {
+      const next = await dismissImBlockedSender({ channel: ch, kind: entry.kind, id: entry.id }, target)
+      loadSeqRef.current += 1
+      if (mountedRef.current) { applySnapshot(next) }
+    })
+  }
+
   const handleUpdateVoice = (patch: UpdateImVoiceInput) => {
     if (offline || savingVoice) { return }
     setSavingVoice(true)
@@ -352,26 +355,15 @@ function PelagoImBridgePanelContent({
         <div className="flex items-start gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
           <WifiOff className="mt-0.5 size-3.5 shrink-0" aria-hidden />
           <span className="min-w-0 max-w-[68ch] leading-relaxed break-words">
-            {t(
-              'pelago.imBridge.hostOffline',
-              'This host is currently offline. Reconnect the host to manage IM channel settings.'
-            )}
+            {t('pelago.imBridge.hostOffline', 'This host is currently offline. Reconnect the host to manage IM channel settings.')}
           </span>
         </div>
       ) : null}
-
       {localDesktopOnly ? (
-        <div
-          role="status"
-          data-pelago-local-desktop-only-banner=""
-          className="flex items-start gap-2 rounded-lg border border-border bg-muted/35 px-3 py-2.5 text-xs text-muted-foreground"
-        >
+        <div role="status" data-pelago-local-desktop-only-banner="" className="flex items-start gap-2 rounded-lg border border-border bg-muted/35 px-3 py-2.5 text-xs text-muted-foreground">
           <Info className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
           <span className="min-w-0 max-w-[68ch] leading-relaxed break-words">
-            {t(
-              'pelago.remote.localDesktopOnlyNotice',
-              'This setting on a desktop host can only be managed directly on that desktop machine.'
-            )}
+            {t('pelago.remote.localDesktopOnlyNotice', 'This setting on a desktop host can only be managed directly on that desktop machine.')}
           </span>
         </div>
       ) : error ? (
@@ -411,10 +403,21 @@ function PelagoImBridgePanelContent({
                 onReconnect: () => handleReconnect(descriptor.id),
                 diagnosticReport: diagnosticReports[descriptor.id],
                 diagnosing: diagnosingChannels[descriptor.id],
-                onDiagnose: () => handleDiagnose(descriptor.id)
+                onDiagnose: () => handleDiagnose(descriptor.id),
+                onApproveBlocked: handleApproveBlocked,
+                onDismissBlocked: handleDismissBlocked
               })
             )}
           </div>
+          <PelagoImExtendedChannelsSection
+            snapshot={snapshot}
+            target={target}
+            offline={offline}
+            onSnapshotUpdated={(next) => {
+              loadSeqRef.current += 1
+              applySnapshot(next)
+            }}
+          />
         </>
       ) : null}
     </div>

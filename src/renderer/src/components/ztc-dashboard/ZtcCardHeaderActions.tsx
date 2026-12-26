@@ -1,6 +1,7 @@
 // Header action strip (reorder arrows, span cycle, pin toggle, remove confirm) for ZtcCardItem.
 import { ArrowDown, ArrowUp, Columns2, Pin, PinOff, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { PelagoReadAloudButton } from '@/components/speech/PelagoReadAloudButton'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import type { ZtcCardSpan } from '../../../../shared/ztc-cards/ztc-card-types'
@@ -16,6 +17,7 @@ export function ZtcCardHeaderActions({
   reorder,
   reorderBlocked,
   reorderTitle,
+  readAloudText,
   onCycleSpan,
   onTogglePin,
   onRemove,
@@ -30,6 +32,7 @@ export function ZtcCardHeaderActions({
   reorder?: ZtcCardReorderControl
   reorderBlocked: boolean
   reorderTitle: string
+  readAloudText?: string
   onCycleSpan: () => void
   onTogglePin: () => void
   onRemove: () => void
@@ -95,6 +98,9 @@ export function ZtcCardHeaderActions({
             />
           </Button>
         </>
+      ) : null}
+      {readAloudText ? (
+        <PelagoReadAloudButton text={readAloudText} disabled={actionBlocked} />
       ) : null}
       {!compact ? (
         <Button

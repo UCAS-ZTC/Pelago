@@ -71,6 +71,12 @@ export class TelegramBotClient {
     text: string,
     options?: Parameters<TelegramBotRpcTransport['sendMessage']>[2]
   ): Promise<{ messageId: number; messageIds: number[] }> => this.rpc.sendMessage(chatId, text, options)
+  sendRichMessage = (
+    chatId: string | number,
+    markdown: string,
+    options?: Parameters<TelegramBotRpcTransport['sendRichMessage']>[2]
+  ): Promise<{ messageId: number; messageIds: number[]; suppressed?: boolean }> =>
+    this.rpc.sendRichMessage(chatId, markdown, options)
   editMessageText = (
     chatId: string | number,
     messageId: number,

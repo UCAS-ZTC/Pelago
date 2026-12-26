@@ -32,6 +32,7 @@ import { runImBridgeChannelDiagnostic } from './im-bridge-diagnostics-runner'
 import { registerImBridgeSpeechSettingsStore } from './im-bridge-local-stt'
 import { imBridgeStoreFile, type ImBridgeDbRemote } from './im-bridge-sqlite-ops'
 import type { ImBridgeEventPush } from './im-bridge-event-push'
+import type { ImBridgeExtendedChannels } from './im-bridge-extended-channels'
 import {
   assertImChannelReadyForPairing,
   buildImBridgeSnapshot,
@@ -52,6 +53,7 @@ export class ImBridgeRuntimeService {
   readonly commandRouter: ImBridgeCommandRouter
   readonly eventPush: ImBridgeEventPush
   readonly briefingScheduler: ImBridgeBriefingScheduler
+  readonly extended: ImBridgeExtendedChannels
 
   private started = false
   private disposed = false
@@ -97,6 +99,7 @@ export class ImBridgeRuntimeService {
     this.commandRouter = subsystems.commandRouter
     this.eventPush = subsystems.eventPush
     this.briefingScheduler = subsystems.briefingScheduler
+    this.extended = subsystems.extended
   }
 
   startIfEnabled(): void {
@@ -128,6 +131,7 @@ export class ImBridgeRuntimeService {
     this.disposed = true
     this.stopPowerWatch?.(); this.stopPowerWatch = null
     this.briefingScheduler.dispose(); this.eventPush.dispose(); this.approvalSync.dispose(); this.chatRouter.dispose()
+    this.extended.dispose()
     this.transports.stopAll()
   }
 
@@ -214,10 +218,27 @@ export class ImBridgeRuntimeService {
       configStore: this.configStore,
       transports: this.transports,
       pairing: this.pairing,
+      extended: this.extended,
       getPendingReplyCounts: () => this.chatRouter.getPendingReplyCounts(),
       getPendingPromptCounts: () => this.approvalSync.getPendingPromptCounts(),
       durableStoreReady: Boolean(this.durableDb)
     })
+
+  async approveBlockedSender(input: { channel: ImBridgeChannelId; kind: 'user' | 'group'; id: string }): Promise<ImBridgeSnapshot> {
+    this.assertAlive(); await this.extended.approveBlockedSender(this.configStore, input); return this.getSnapshot()
+  }
+  async dismissBlockedSender(input: { channel: ImBridgeChannelId; kind: 'user' | 'group'; id: string }): Promise<ImBridgeSnapshot> {
+    this.assertAlive(); this.extended.dismissBlockedSender(input); return this.getSnapshot()
+  }
+  async updateDingTalk(patch: Record<string, unknown>): Promise<ImBridgeSnapshot> {
+    this.assertAlive(); await this.extended.updateDingTalk(patch); return this.getSnapshot()
+  }
+  async updateEmailDraft(patch: Record<string, unknown>): Promise<ImBridgeSnapshot> {
+    this.assertAlive(); await this.extended.updateEmailDraft(patch); return this.getSnapshot()
+  }
+  async updateWeixin(patch: Record<string, unknown>): Promise<ImBridgeSnapshot> {
+    this.assertAlive(); await this.extended.updateWeixin(patch); return this.getSnapshot()
+  }
 
   async updateChannel(channel: string, patch: Record<string, unknown>): Promise<ImBridgeSnapshot> {
     this.assertAlive()

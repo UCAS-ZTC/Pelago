@@ -7363,7 +7363,8 @@
         "customBaseUrlLabel": "自定义 API 基础地址（可选）",
         "allowPrivateNetLabel": "允许局域网 / 本机私有地址",
         "vaultStored": "密钥已存入系统保险库",
-        "useSystemProxyLabel": "使用系统 / 应用 HTTP 代理（用于 WebSocket 与 API）"
+        "useSystemProxyLabel": "使用系统 / 应用 HTTP 代理（用于 WebSocket 与 API）",
+        "outboundDlp": "出站 DLP 防泄漏已启用"
       },
       "feishu": {
         "title": "飞书 / Lark",
@@ -7375,7 +7376,8 @@
         "appIdLabel": "App ID",
         "appSecretLabel": "App Secret",
         "secretPlaceholder": "输入飞书应用 App Secret",
-        "missingCredentials": "请先填写飞书 App ID 和 App Secret 后再启用该通道。"
+        "missingCredentials": "请先填写飞书 App ID 和 App Secret 后再启用该通道。",
+        "titleLark": "Lark（国际版）"
       },
       "telegram": {
         "title": "Telegram 机器人",
@@ -7477,7 +7479,49 @@
       "hostOffline": "当前主机处于离线状态，请重新连接主机后再管理 IM 通道配置。",
       "channelFeishu": "飞书",
       "channelTelegram": "Telegram",
-      "enableSwitchDisabledReason": "请先保存有效通道凭据后再启用该 IM 通道。"
+      "enableSwitchDisabledReason": "请先保存有效通道凭据后再启用该 IM 通道。",
+      "blocked": {
+        "title": "最近拦截的发送者（{{count}}）",
+        "ringCap": "最近 10 条",
+        "kindGroup": "群聊",
+        "kindUser": "用户",
+        "approve": "一键批准",
+        "dismiss": "忽略",
+        "approvedToast": "已批准该发送者"
+      },
+      "dingtalk": {
+        "title": "钉钉 Stream 模式",
+        "subtitle": "纯 TypeScript Stream 长连接，支持 30 秒心跳保活、Markdown/卡片回复与全量出站 DLP 防泄漏。",
+        "enableAria": "启用钉钉 Stream 通道",
+        "clientIdLabel": "Client ID（AppKey）",
+        "clientSecretLabel": "Client Secret（AppSecret）",
+        "secretPlaceholder": "输入钉钉应用密钥"
+      },
+      "emailDraft": {
+        "title": "邮件原料收件箱（仅草稿模式）",
+        "subtitle": "自动剥离中英文引用历史并入库原料；AI 员工只能生成待审草稿，架构级禁止自动发信。",
+        "enableAria": "启用邮件仅草稿收件箱",
+        "hardGateNote": "发信硬闸已启用：AI 永远无法自主外发邮件。所有草稿均经过出站 DLP 扫描并等待人工审核（{{drafts}} 份草稿，{{inbox}} 封已入库）。",
+        "imapHostLabel": "IMAP 服务器",
+        "imapPortLabel": "IMAP 端口（TLS）",
+        "usernameLabel": "邮箱账号 / 用户名",
+        "passwordLabel": "授权码 / 应用密码",
+        "passwordPlaceholder": "输入 IMAP 应用授权码",
+        "draftOnlyBadge": "仅草稿硬闸"
+      },
+      "weixin": {
+        "title": "微信 iLink（实验性个人通道）",
+        "experimentalBadge": "实验性 · 手动开启",
+        "subtitle": "仅限个人自用的 iLink 长轮询通道，支持单用户 /pair 绑定、AES-128-ECB CDN、-14 一小时冷却与 100% 出站 DLP。非企业级 SLA 通道。",
+        "enableAria": "启用实验性微信 iLink 通道",
+        "consentLabel": "我已知晓此为实验性个人微信 iLink 集成（无企业 SLA 保障，会话过期会触发 1 小时 -14 冷却），并自愿开启。",
+        "cooldownNotice": "微信 iLink 会话已过期（-14），轮询已暂停 1 小时；重新扫码登录即可立即恢复。",
+        "qrReady": "登录二维码已就绪，请用微信扫码后点击检查状态。",
+        "qrConfirmed": "微信 iLink 登录已确认",
+        "startQr": "获取登录二维码",
+        "checkQr": "检查扫码状态",
+        "logout": "断开登录"
+      }
     },
     "voice": {
       "unbundledLocalTitle": "当前精简版未内置离线语音引擎",
@@ -9276,6 +9320,29 @@
       "compactingNow": "正在压缩…",
       "compactTriggered": "已触发上下文压缩。",
       "compactFailed": "触发上下文压缩失败。"
+    },
+    "tts": {
+      "title": "云端朗读与语音回复（TTS）",
+      "subtitle": "零体积膨胀的轻量云端语音合成，支持桌面简报朗读、对话回复朗读及可选 IM 语音回复。",
+      "readyBadge": "密钥库保护",
+      "unconfiguredBadge": "未配置",
+      "samplePhrase": "Pelago 桌面简报语音朗读已就绪。",
+      "enableAria": "启用云端语音合成",
+      "providerLabel": "云端 TTS 服务商",
+      "providerOpenAi": "OpenAI 兼容接口（/v1/audio/speech）",
+      "providerDoubao": "豆包 / 火山引擎语音合成",
+      "providerDashScope": "阿里云百炼 DashScope",
+      "apiKeyLabel": "API Key / 访问令牌",
+      "apiKeyPlaceholder": "输入服务商 API Key",
+      "modelLabel": "模型名称",
+      "voiceLabel": "音色 ID",
+      "appIdLabel": "火山引擎 App ID",
+      "baseUrlLabel": "自定义接口地址（可选）",
+      "imVoiceReplyLabel": "为 IM 回复合成语音",
+      "toastSaved": "云端 TTS 设置已保存",
+      "readAloud": "朗读内容",
+      "stopReadAloud": "停止朗读",
+      "synthesizing": "正在合成语音…"
     }
   },
   "crashReport": {

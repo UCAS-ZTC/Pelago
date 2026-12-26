@@ -3,6 +3,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { cn } from '../../../../lib/class-names'
 import { useTranslate } from '../../../../i18n/use-translate'
 import { NativeChatCopyButton } from './NativeChatCopyButton'
+import { PelagoReadAloudButton } from '@/components/speech/PelagoReadAloudButton'
 import { NativeChatMessageTimestamp } from '../rows/NativeChatMessageTimestamp'
 import {
   formatFinopsRoutingSourceLabel,
@@ -146,7 +147,10 @@ export function NativeChatAgentControls({
       {/* A visual line means nothing pasted outside Orca, so the copy leaves it out. An image-only
           response has nothing to copy, so it has no Copy. */}
       {markdown.length > 0 ? (
-        <NativeChatCopyButton text={withoutNativeChatVisualDirectiveLines(markdown)} />
+        <>
+          <NativeChatCopyButton text={withoutNativeChatVisualDirectiveLines(markdown)} />
+          <PelagoReadAloudButton text={withoutNativeChatVisualDirectiveLines(markdown)} />
+        </>
       ) : null}
       {action}
       <Tooltip>

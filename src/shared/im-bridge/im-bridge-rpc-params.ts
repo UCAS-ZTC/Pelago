@@ -34,6 +34,9 @@ export const PelagoImUpdateFeishuParams = lazyZodSchema(() =>
     allowPrivateNetwork: z.boolean().optional(),
     useSystemProxy: z.boolean().optional(),
     briefingTime: z.string().trim().regex(IM_BRIEFING_TIME_RE).nullable().optional(),
+    replyInThread: z.boolean().optional(),
+    allowedUserIds: z.array(z.string().trim().min(1).max(128).refine(noControlChars)).max(100).optional(),
+    allowedChatIds: z.array(z.string().trim().min(1).max(128).refine(noControlChars)).max(100).optional(),
     pushSubscriptions: PushSubscriptionsPatchSchema.optional()
   })
 )
@@ -47,6 +50,9 @@ export const PelagoImUpdateTelegramParams = lazyZodSchema(() =>
     allowPrivateNetwork: z.boolean().optional(),
     useSystemProxy: z.boolean().optional(),
     briefingTime: z.string().trim().regex(IM_BRIEFING_TIME_RE).nullable().optional(),
+    replyInThread: z.boolean().optional(),
+    allowedUserIds: z.array(z.string().trim().min(1).max(128).refine(noControlChars)).max(100).optional(),
+    allowedChatIds: z.array(z.string().trim().min(1).max(128).refine(noControlChars)).max(100).optional(),
     pushSubscriptions: PushSubscriptionsPatchSchema.optional()
   })
 )
@@ -94,5 +100,80 @@ export const PelagoImUpdateVoiceParams = lazyZodSchema(() =>
   z.strictObject({
     enabled: z.boolean().optional(),
     languageHint: z.string().trim().min(2).max(24).regex(BCP47_LANGUAGE_HINT_RE).nullable().optional()
+  })
+)
+
+export const PelagoImApproveBlockedSenderParams = lazyZodSchema(() =>
+  z.strictObject({
+    channel: ImBridgeChannelIdSchema,
+    kind: z.enum(['user', 'group']),
+    id: z.string().trim().min(1).max(128).refine(noControlChars)
+  })
+)
+
+export const PelagoImDismissBlockedSenderParams = lazyZodSchema(() =>
+  z.strictObject({
+    channel: ImBridgeChannelIdSchema,
+    kind: z.enum(['user', 'group']),
+    id: z.string().trim().min(1).max(128).refine(noControlChars)
+  })
+)
+
+export const PelagoImUpdateDingTalkParams = lazyZodSchema(() =>
+  z.strictObject({
+    enabled: z.boolean().optional(),
+    clientId: z.string().trim().max(128).refine(noControlChars).optional(),
+    clientSecret: z.string().max(IM_BRIDGE_MAX_SECRET_LENGTH).nullable().optional(),
+    defaultBotId: z.string().trim().max(128).refine(noControlChars).nullable().optional(),
+    allowPrivateNetwork: z.boolean().optional(),
+    useSystemProxy: z.boolean().optional(),
+    pushSubscriptions: PushSubscriptionsPatchSchema.optional()
+  })
+)
+
+export const PelagoImUpdateEmailDraftParams = lazyZodSchema(() =>
+  z.strictObject({
+    enabled: z.boolean().optional(),
+    imapHost: z.string().trim().max(255).refine(noControlChars).optional(),
+    imapPort: z.number().int().min(1).max(65535).optional(),
+    imapSecure: z.boolean().optional(),
+    username: z.string().trim().max(255).refine(noControlChars).optional(),
+    password: z.string().max(IM_BRIDGE_MAX_SECRET_LENGTH).nullable().optional(),
+    userAddress: z.string().trim().max(255).refine(noControlChars).nullable().optional(),
+    pollIntervalSec: z.number().int().min(30).max(3600).optional()
+  })
+)
+
+export const PelagoImListEmailDraftsParams = lazyZodSchema(() => z.strictObject({}))
+
+export const PelagoImCreateEmailDraftParams = lazyZodSchema(() =>
+  z.strictObject({
+    to: z.array(z.string().trim().min(1).max(255).refine(noControlChars)).min(1).max(20),
+    cc: z.array(z.string().trim().min(1).max(255).refine(noControlChars)).max(20).optional(),
+    subject: z.string().trim().min(1).max(500).refine(noControlChars),
+    body: z.string().min(1).max(50_000),
+    inReplyTo: z.string().trim().max(255).refine(noControlChars).optional(),
+    sourceEmailId: z.string().trim().max(128).refine(noControlChars).optional()
+  })
+)
+
+export const PelagoImDeleteEmailDraftParams = lazyZodSchema(() =>
+  z.strictObject({
+    draftId: z.string().trim().min(1).max(128).refine(noControlChars)
+  })
+)
+
+export const PelagoImUpdateWeixinParams = lazyZodSchema(() =>
+  z.strictObject({
+    enabled: z.boolean().optional(),
+    experimentalWeixinConsentAccepted: z.boolean().optional(),
+    defaultBotId: z.string().trim().max(128).refine(noControlChars).nullable().optional(),
+    baseUrl: z.string().trim().max(512).refine(noControlChars).nullable().optional()
+  })
+)
+
+export const PelagoImWeixinQrParams = lazyZodSchema(() =>
+  z.strictObject({
+    action: z.enum(['start', 'poll', 'logout'])
   })
 )

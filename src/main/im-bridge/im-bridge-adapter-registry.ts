@@ -10,6 +10,7 @@ import {
   type TelegramChannelStoredConfig
 } from '../../shared/im-bridge/im-bridge-schemas'
 import { buildFeishuConsoleAuthUrl, probeFeishuBridgeDiagnostics } from './feishu-api-diagnostics'
+import { resolveFeishuBrandProfile } from './feishu-brand-helpers'
 import { FeishuRestClient } from './feishu-rest-client'
 import { FeishuWsClient } from './feishu-ws-client'
 import type { ImCallbackTapOutcome } from './im-bridge-approval-sync'
@@ -31,6 +32,7 @@ import type { TelegramOffsetStore } from './im-bridge-state-store'
 import { TelegramBotClient } from './telegram-bot-client'
 import { probeTelegramBridgeDiagnostics } from './telegram-bot-diagnostics'
 import { TelegramBotRpcTransport } from './telegram-bot-rpc'
+import { TelegramMediaGroupAggregator } from './telegram-media-group'
 
 const sha256 = (value: string): string => createHash('sha256').update(value).digest('hex')
 
@@ -119,6 +121,9 @@ export const feishuChannelAdapter: ImChannelAdapter<FeishuChannelStoredConfig> =
       ...(typeof patch.appId === 'string' ? { appId: patch.appId.trim() } : {}),
       ...(patch.allowPrivateNetwork !== undefined ? { allowPrivateNetwork: Boolean(patch.allowPrivateNetwork) } : {}),
       ...(patch.useSystemProxy !== undefined ? { useSystemProxy: Boolean(patch.useSystemProxy) } : {}),
+      ...(patch.replyInThread !== undefined ? { replyInThread: Boolean(patch.replyInThread) } : {}),
+      ...(Array.isArray(patch.allowedUserIds) ? { allowedUserIds: patch.allowedUserIds as string[] } : {}),
+      ...(Array.isArray(patch.allowedChatIds) ? { allowedChatIds: patch.allowedChatIds as string[] } : {}),
       ...(patch.pushSubscriptions
         ? { pushSubscriptions: { ...prev.pushSubscriptions, ...(patch.pushSubscriptions as Partial<FeishuChannelStoredConfig['pushSubscriptions']>) } }
         : {})
@@ -129,7 +134,7 @@ export const feishuChannelAdapter: ImChannelAdapter<FeishuChannelStoredConfig> =
   reconcileTransport: ({ config, secret, force, currentHandle, callbacks }) => {
     const cfg = config as unknown as FeishuChannelStoredConfig
     if (!cfg.enabled) { currentHandle?.stop(); callbacks.setStatus('disabled'); return null }
-    if (!cfg.appId || !secret) { currentHandle?.stop(); callbacks.setStatus('error', 'Feishu App ID and App Secret are required.'); return null }
+    if (!cfg.appId || !secret) { currentHandle?.stop(); callbacks.setStatus('error', resolveFeishuBrandProfile(cfg.domain, { locale: callbacks.getLocale?.() }).missingCredsMessage); return null }
     const useSystemProxy = cfg.useSystemProxy !== false
     const fp = JSON.stringify([cfg.domain, cfg.appId, sha256(secret), cfg.customBaseUrl ?? '', cfg.allowPrivateNetwork, useSystemProxy])
     if (!force && currentHandle?.fingerprint === fp) { return currentHandle }
@@ -210,6 +215,9 @@ export const telegramChannelAdapter: ImChannelAdapter<TelegramChannelStoredConfi
       ...(patch.enabled !== undefined ? { enabled: Boolean(patch.enabled) } : {}),
       ...(patch.allowPrivateNetwork !== undefined ? { allowPrivateNetwork: Boolean(patch.allowPrivateNetwork) } : {}),
       ...(patch.useSystemProxy !== undefined ? { useSystemProxy: Boolean(patch.useSystemProxy) } : {}),
+      ...(patch.replyInThread !== undefined ? { replyInThread: Boolean(patch.replyInThread) } : {}),
+      ...(Array.isArray(patch.allowedUserIds) ? { allowedUserIds: patch.allowedUserIds as string[] } : {}),
+      ...(Array.isArray(patch.allowedChatIds) ? { allowedChatIds: patch.allowedChatIds as string[] } : {}),
       ...(patch.pushSubscriptions
         ? { pushSubscriptions: { ...prev.pushSubscriptions, ...(patch.pushSubscriptions as Partial<TelegramChannelStoredConfig['pushSubscriptions']>) } }
         : {})
@@ -231,17 +239,16 @@ export const telegramChannelAdapter: ImChannelAdapter<TelegramChannelStoredConfi
     currentHandle?.stop()
     callbacks.setStatus('disconnected')
     const fetchUpstream = createImUpstreamFetch({ useSystemProxy: cfg.useSystemProxy })
+    const albumAggregator = new TelegramMediaGroupAggregator(async (msg) => { callbacks.markInbound(); await callbacks.onInboundMessage(msg) })
     let client: TelegramBotClient | null = null
     client = new TelegramBotClient({
       botToken: secret, customBaseUrl: cfg.customBaseUrl, allowPrivateNetwork: cfg.allowPrivateNetwork,
       fetchUpstream, offsetStore: callbacks.telegramOffsetStore, commands: TELEGRAM_IM_BOT_COMMANDS,
       callbacks: {
-        onStatus: (st, err, username) => {
-          if (username) { callbacks.onTelegramUsernameLearned(username) }
-          callbacks.setStatus(st, err, username ? `@${username}` : cfg.botUsername)
-        },
+        onStatus: (st, err, username) => { if (username) { callbacks.onTelegramUsernameLearned(username) }; callbacks.setStatus(st, err, username ? `@${username}` : cfg.botUsername) },
         onCommandSync: callbacks.onTelegramCommandSync,
         onMessage: async (raw) => {
+          if (raw.media_group_id) { await albumAggregator.push(raw); return }
           const msg = parseTelegramInboundMessage(raw)
           if (msg) { callbacks.markInbound(); await callbacks.onInboundMessage(msg) }
         },
@@ -249,7 +256,7 @@ export const telegramChannelAdapter: ImChannelAdapter<TelegramChannelStoredConfi
       }
     })
     client.start()
-    return { fingerprint: fp, telegramClient: client, stop: () => client?.stop(), notifyHostWake: () => client?.notifyHostWake() }
+    return { fingerprint: fp, telegramClient: client, stop: () => { albumAggregator.dispose(); client?.stop() }, notifyHostWake: () => client?.notifyHostWake() }
   },
   diagnose: async ({ config, secret, locale, checkedAt, signal, onTelegramCommandSync }) => {
     const cfg = config as unknown as TelegramChannelStoredConfig
@@ -273,27 +280,18 @@ export const telegramChannelAdapter: ImChannelAdapter<TelegramChannelStoredConfi
 
 export class ImChannelAdapterRegistry {
   private readonly adapters = new Map<string, ImChannelAdapter>()
-  register<TConfig extends Record<string, unknown>, TPatch extends Record<string, unknown>>(
-    adapter: ImChannelAdapter<TConfig, TPatch>
-  ): this {
-    this.adapters.set(adapter.id, adapter as unknown as ImChannelAdapter)
-    return this
+  register<TConfig extends Record<string, unknown>, TPatch extends Record<string, unknown>>(adapter: ImChannelAdapter<TConfig, TPatch>): this {
+    this.adapters.set(adapter.id, adapter as unknown as ImChannelAdapter); return this
   }
   unregister(id: string): boolean { return this.adapters.delete(id) }
   has(id: string): boolean { return this.adapters.has(id) }
   get(id: string): ImChannelAdapter | undefined { return this.adapters.get(id) }
   require(id: string): ImChannelAdapter {
-    const found = this.adapters.get(id)
-    if (!found) { throw new Error(`Unsupported IM channel adapter: ${id}`) }
-    return found
+    const found = this.adapters.get(id); if (!found) { throw new Error(`Unsupported IM channel adapter: ${id}`) }; return found
   }
   list(): ImChannelAdapter[] { return [...this.adapters.values()] }
   listIds(): string[] { return [...this.adapters.keys()] }
-  createZeroCountMap(): Record<string, number> {
-    const out: Record<string, number> = {}
-    for (const id of this.adapters.keys()) { out[id] = 0 }
-    return out
-  }
+  createZeroCountMap(): Record<string, number> { return Object.fromEntries([...this.adapters.keys()].map((id) => [id, 0])) }
 }
 
 export function createDefaultImChannelAdapterRegistry(): ImChannelAdapterRegistry {

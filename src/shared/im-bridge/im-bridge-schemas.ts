@@ -9,7 +9,12 @@ import {
   type ImBridgeVoiceReadiness,
   type TelegramCommandSyncStatus
 } from './im-bridge-diagnostics-schemas'
+import type {
+  BlockedSenderEntry,
+  ImBridgeExtendedSnapshotSection
+} from './im-bridge-extended-schemas'
 export * from './im-bridge-diagnostics-schemas'
+export * from './im-bridge-extended-schemas'
 
 export const IM_BRIDGE_CHANNELS = ['feishu', 'telegram'] as const
 export type ImBridgeChannelId = (typeof IM_BRIDGE_CHANNELS)[number]
@@ -149,6 +154,9 @@ export type FeishuChannelStoredConfig = {
   allowPrivateNetwork: boolean
   useSystemProxy?: boolean
   briefingTime?: string
+  replyInThread?: boolean
+  allowedUserIds?: string[]
+  allowedChatIds?: string[]
   pushSubscriptions: ImBridgePushSubscriptions
   pairedOwner: ImBridgeOwnerBinding | null
 }
@@ -163,6 +171,9 @@ export const FeishuChannelStoredConfigSchema = lazyZodSchema(() =>
     allowPrivateNetwork: z.boolean().default(false),
     useSystemProxy: z.boolean().optional(),
     briefingTime: z.string().trim().regex(IM_BRIEFING_TIME_RE).optional(),
+    replyInThread: z.boolean().optional(),
+    allowedUserIds: z.array(z.string().trim().min(1).max(128).refine(noControlChars)).max(100).optional(),
+    allowedChatIds: z.array(z.string().trim().min(1).max(128).refine(noControlChars)).max(100).optional(),
     pushSubscriptions: ImBridgePushSubscriptionsSchema.default(defaultImBridgePushSubscriptions),
     pairedOwner: ImBridgeOwnerBindingSchema.nullable().default(null)
   })
@@ -213,22 +224,8 @@ export const ImBridgeConfigFileSchema = lazyZodSchema(() =>
 export function defaultImBridgeConfigFile(): ImBridgeConfigFile {
   return {
     version: 1,
-    feishu: {
-      enabled: false,
-      domain: 'feishu',
-      appId: '',
-      allowPrivateNetwork: false,
-      useSystemProxy: true,
-      pushSubscriptions: defaultImBridgePushSubscriptions(),
-      pairedOwner: null
-    },
-    telegram: {
-      enabled: false,
-      allowPrivateNetwork: false,
-      useSystemProxy: true,
-      pushSubscriptions: defaultImBridgePushSubscriptions(),
-      pairedOwner: null
-    },
+    feishu: { enabled: false, domain: 'feishu', appId: '', allowPrivateNetwork: false, useSystemProxy: true, pushSubscriptions: defaultImBridgePushSubscriptions(), pairedOwner: null },
+    telegram: { enabled: false, allowPrivateNetwork: false, useSystemProxy: true, pushSubscriptions: defaultImBridgePushSubscriptions(), pairedOwner: null },
     voice: defaultImBridgeVoiceConfig()
   }
 }
@@ -259,9 +256,10 @@ export type ImBridgeChannelRuntimeStatus = {
   activePairing: { expiresAt: number; attemptsRemaining: number } | null
   pendingReplyCount?: number
   pendingPromptCount?: number
+  blockedSenders?: BlockedSenderEntry[]
 }
 
-export type ImBridgeSnapshot = {
+export type ImBridgeSnapshot = ImBridgeExtendedSnapshotSection & {
   feishu: ImBridgeChannelPublicConfig<FeishuChannelStoredConfig>
   telegram: ImBridgeChannelPublicConfig<TelegramChannelStoredConfig>
   voice?: ImBridgeVoiceConfig

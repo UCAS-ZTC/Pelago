@@ -9,6 +9,7 @@ import {
 } from '../../shared/im-bridge/im-bridge-schemas'
 import type { ImBridgeChannelTransports } from './im-bridge-channel-transports'
 import type { ImBridgeConfigStore } from './im-bridge-config-store'
+import type { ImBridgeExtendedChannels } from './im-bridge-extended-channels'
 import type { ImBridgePairingStore } from './im-bridge-pairing-store'
 import { inspectImBridgeVoiceReadiness } from './im-bridge-voice-transcription'
 
@@ -16,6 +17,7 @@ export async function buildImBridgeSnapshot(deps: {
   configStore: ImBridgeConfigStore
   transports: ImBridgeChannelTransports
   pairing: ImBridgePairingStore
+  extended?: ImBridgeExtendedChannels
   getPendingReplyCounts?: () => Record<ImBridgeChannelId, number>
   getPendingPromptCounts?: () => Record<ImBridgeChannelId, number>
   durableStoreReady?: boolean
@@ -40,6 +42,7 @@ export async function buildImBridgeSnapshot(deps: {
   ): ImBridgeChannelRuntimeStatus => {
     const cfg = config[ch]
     const m = deps.transports.getMetrics(ch)
+    const blocked = deps.extended?.blockedSenders.list(ch) ?? []
     return {
       channel: ch,
       enabled: cfg.enabled,
@@ -54,9 +57,13 @@ export async function buildImBridgeSnapshot(deps: {
       pairedOwner: cfg.pairedOwner,
       activePairing: deps.pairing.getPublicPairingState(ch),
       pendingReplyCount: replyCounts[ch],
-      pendingPromptCount: promptCounts[ch]
+      pendingPromptCount: promptCounts[ch],
+      ...(blocked.length > 0 ? { blockedSenders: blocked } : {})
     }
   }
+  const extendedSection = deps.extended
+    ? await deps.extended.buildSnapshotSection().catch(() => ({}))
+    : {}
   const voice = config.voice ?? defaultImBridgeVoiceConfig()
   const voiceReadiness = await (
     deps.inspectVoiceReadiness ?? (() => inspectImBridgeVoiceReadiness(voice))
@@ -66,6 +73,7 @@ export async function buildImBridgeSnapshot(deps: {
     sourceKind: 'none' as const
   }))
   return {
+    ...extendedSection,
     feishu: {
       ...config.feishu,
       hasSecret: Boolean(feishuSecret),

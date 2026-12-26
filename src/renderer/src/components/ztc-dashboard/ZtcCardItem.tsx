@@ -50,6 +50,21 @@ export type ZtcCardReorderControl = {
   onDragEnd: () => void
 }
 
+function extractCardReadAloudText(card: ZtcCardRecord): string {
+  const parts: string[] = [card.title]
+  if (card.subtitle) {
+    parts.push(card.subtitle)
+  }
+  for (const block of card.blocks) {
+    if (block.type === 'markdown' && block.content) {
+      parts.push(block.content)
+    } else if (block.type === 'metrics' && Array.isArray(block.items)) {
+      parts.push(block.items.map((item) => `${item.label}: ${item.value}`).join(', '))
+    }
+  }
+  return parts.join('\n').trim()
+}
+
 export function ZtcCardItem({
   card,
   ownerLabel,
@@ -279,6 +294,7 @@ export function ZtcCardItem({
               reorder={reorder}
               reorderBlocked={reorderBlocked}
               reorderTitle={reorderTitle}
+              readAloudText={extractCardReadAloudText(card)}
               onCycleSpan={() => void cycleSpan()}
               onTogglePin={() => void togglePin()}
               onRemove={() => void remove()}

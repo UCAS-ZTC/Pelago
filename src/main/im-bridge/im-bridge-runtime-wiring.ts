@@ -33,6 +33,7 @@ import {
   createSqliteTelegramOffsetStore
 } from './im-bridge-durable-adapters'
 import { dispatchInboundImMessage } from './im-bridge-owner-dispatch'
+import type { BlockedRingBuffer } from './im-bridge-blocked-ring-buffer'
 import type { ImBridgePairingStore } from './im-bridge-pairing-store'
 import type { ImBridgeDbRemote } from './im-bridge-sqlite-ops'
 import {
@@ -54,6 +55,7 @@ export function createRuntimeImBridgeTransports(args: {
   getApprovalSync: () => ImBridgeApprovalSync
   getBriefingScheduler: () => ImBridgeBriefingScheduler
   getLocale: () => PelagoDigestLocale
+  blockedSenders?: BlockedRingBuffer
   isDisposed: () => boolean
   notifyChanged: () => void
   persistState: boolean
@@ -75,6 +77,7 @@ export function createRuntimeImBridgeTransports(args: {
               approvalSync: args.getApprovalSync(),
               transports,
               getLocale: args.getLocale,
+              blockedSenders: args.blockedSenders,
               notifyChanged: () => {
                 args.notifyChanged()
                 void args.configStore

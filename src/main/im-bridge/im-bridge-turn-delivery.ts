@@ -1,6 +1,7 @@
 // Pending IM turn-reply queue helpers and fallback-protected reply delivery.
 import type { ImBridgeChannelId } from '../../shared/im-bridge/im-bridge-schemas'
 import { scrubDirectToolText } from '../pelago-direct/pelago-direct-output-sanitizer'
+import { isAmbiguousDeliveryTimeout, isLarkPermanentRejection } from './feishu-send-outcome'
 
 export type PendingImDelivery = {
   id: string
@@ -93,6 +94,14 @@ export async function deliverCompletedImReplies(args: {
     console.warn(
       `[im-bridge] turn reply delivery failed (${entry.channel}/${entry.botName}): ${safeReason}`
     )
+    // Never blindly double-send on Feishu ambiguous timeout (`delivery: 'unknown'`) or permanent rejection.
+    if (
+      entry.channel === 'feishu' &&
+      (isAmbiguousDeliveryTimeout(outcome.reason) || isLarkPermanentRejection(outcome.reason))
+    ) {
+      failedIds.push(entry.id)
+      continue
+    }
     const fallbackOk = await args
       .deliverReply({
         channel: entry.channel,

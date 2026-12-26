@@ -48,16 +48,25 @@ import {
   DesktopBrowserBridgeResultParams
 } from '../browser/client-hosting/desktop-browser-bridge-protocol'
 import {
+  PelagoImApproveBlockedSenderParams,
+  PelagoImCreateEmailDraftParams,
+  PelagoImDeleteEmailDraftParams,
   PelagoImDiagnoseParams,
+  PelagoImDismissBlockedSenderParams,
+  PelagoImListEmailDraftsParams,
   PelagoImReconnectParams,
   PelagoImRevokePairingParams,
   PelagoImSendBriefingParams,
   PelagoImStartPairingParams,
   PelagoImStatusParams,
   PelagoImTestSendParams,
+  PelagoImUpdateDingTalkParams,
+  PelagoImUpdateEmailDraftParams,
   PelagoImUpdateFeishuParams,
   PelagoImUpdateTelegramParams,
-  PelagoImUpdateVoiceParams
+  PelagoImUpdateVoiceParams,
+  PelagoImUpdateWeixinParams,
+  PelagoImWeixinQrParams
 } from '../im-bridge/im-bridge-rpc-params'
 import { MobileWebBundleChunkParamsSchema } from '../mobile-web-bundle/bundle-rpc-contract'
 import { MobileWebBundleLocaleCatalogParamsSchema } from '../mobile-web-bundle/locale-catalog-contract'
@@ -1268,6 +1277,11 @@ import {
   SkillUploadChunkRequestSchema,
   SkillUploadCommitRequestSchema
 } from '../skills/sharing/skill-upload-session-contract'
+import {
+  PelagoTtsStatusParams,
+  PelagoTtsSynthesizeParams,
+  PelagoTtsUpdateConfigParams
+} from '../speech/tts-types'
 import {
   PelagoSupportBuildBundleParams,
   PelagoSupportCreateSessionParams,
@@ -2500,16 +2514,25 @@ export const RPC_PARAMS_BY_METHOD = {
   'pelago.digest.status': PelagoDigestStatusParams,
   'pelago.ide.inlineRewrite': PelagoIdeInlineRewriteParams,
   'pelago.ide.inlineRewriteCancel': PelagoIdeInlineRewriteCancelParams,
+  'pelago.im.approveBlockedSender': PelagoImApproveBlockedSenderParams,
+  'pelago.im.createEmailDraft': PelagoImCreateEmailDraftParams,
+  'pelago.im.deleteEmailDraft': PelagoImDeleteEmailDraftParams,
   'pelago.im.diagnose': PelagoImDiagnoseParams,
+  'pelago.im.dismissBlockedSender': PelagoImDismissBlockedSenderParams,
+  'pelago.im.listEmailDrafts': PelagoImListEmailDraftsParams,
   'pelago.im.reconnect': PelagoImReconnectParams,
   'pelago.im.revokePairing': PelagoImRevokePairingParams,
   'pelago.im.sendBriefing': PelagoImSendBriefingParams,
   'pelago.im.startPairing': PelagoImStartPairingParams,
   'pelago.im.status': PelagoImStatusParams,
   'pelago.im.testSend': PelagoImTestSendParams,
+  'pelago.im.updateDingTalk': PelagoImUpdateDingTalkParams,
+  'pelago.im.updateEmailDraft': PelagoImUpdateEmailDraftParams,
   'pelago.im.updateFeishu': PelagoImUpdateFeishuParams,
   'pelago.im.updateTelegram': PelagoImUpdateTelegramParams,
   'pelago.im.updateVoice': PelagoImUpdateVoiceParams,
+  'pelago.im.updateWeixin': PelagoImUpdateWeixinParams,
+  'pelago.im.weixinQr': PelagoImWeixinQrParams,
   'pelago.modelFabric.addKey': PelagoModelFabricAddKeyParams,
   'pelago.modelFabric.deleteProvider': PelagoModelFabricDeleteProviderParams,
   'pelago.modelFabric.deleteRouteGroup': PelagoModelFabricDeleteRouteGroupParams,
@@ -2579,6 +2602,9 @@ export const RPC_PARAMS_BY_METHOD = {
   'pelago.threadBrief.listProposals': PelagoThreadBriefProposalListParams,
   'pelago.threadBrief.revise': PelagoThreadBriefReviseParams,
   'pelago.threadBrief.reviseProposal': PelagoThreadBriefProposalReviseParams,
+  'pelago.tts.status': PelagoTtsStatusParams,
+  'pelago.tts.synthesize': PelagoTtsSynthesizeParams,
+  'pelago.tts.updateConfig': PelagoTtsUpdateConfigParams,
   'pelago.webSearch.getConfig': PelagoWebSearchGetConfigParams,
   'pelago.webSearch.saveConfig': PelagoWebSearchSaveConfigParams,
   'pelago.webSearch.test': PelagoWebSearchTestParams,

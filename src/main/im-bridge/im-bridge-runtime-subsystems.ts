@@ -7,6 +7,7 @@ import type { ImBridgeChatRouter } from './im-bridge-chat-router'
 import type { ImBridgeCommandRouter } from './im-bridge-command-router'
 import type { ImBridgeConfigStore } from './im-bridge-config-store'
 import { ImBridgeEventPush } from './im-bridge-event-push'
+import { ImBridgeExtendedChannels } from './im-bridge-extended-channels'
 import { collectMergedImSecrets } from './im-bridge-owner-dispatch'
 import type { ImBridgePairingStore } from './im-bridge-pairing-store'
 import {
@@ -26,6 +27,7 @@ export type ImBridgeSubsystems = {
   commandRouter: ImBridgeCommandRouter
   eventPush: ImBridgeEventPush
   briefingScheduler: ImBridgeBriefingScheduler
+  extended: ImBridgeExtendedChannels
 }
 
 export function createImBridgeSubsystems(args: {
@@ -43,6 +45,11 @@ export function createImBridgeSubsystems(args: {
   let approvalSync: ImBridgeApprovalSync | undefined
   let briefingScheduler: ImBridgeBriefingScheduler | undefined
 
+  const extended = new ImBridgeExtendedChannels({
+    collectSecrets,
+    notifyChanged: args.notifyChanged
+  })
+
   const transports = createRuntimeImBridgeTransports({
     configStore: args.configStore,
     getCommandRouter: () => commandRouter!,
@@ -50,6 +57,7 @@ export function createImBridgeSubsystems(args: {
     getApprovalSync: () => approvalSync!,
     getBriefingScheduler: () => briefingScheduler!,
     getLocale: () => resolveRuntimeDigestLocale(args.runtime()),
+    blockedSenders: extended.blockedSenders,
     isDisposed: args.isDisposed,
     notifyChanged: args.notifyChanged,
     persistState: args.persistState,
@@ -103,5 +111,5 @@ export function createImBridgeSubsystems(args: {
     db: args.db
   })
 
-  return { transports, approvalSync, chatRouter, commandRouter, eventPush, briefingScheduler }
+  return { transports, approvalSync, chatRouter, commandRouter, eventPush, briefingScheduler, extended }
 }

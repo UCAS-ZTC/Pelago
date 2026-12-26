@@ -21,6 +21,7 @@ import {
   type ImInboundMessage
 } from './im-bridge-inbound-types'
 import { isVerifiedPairedOwnerMessage } from './im-bridge-pairing-store'
+import type { BlockedRingBuffer } from './im-bridge-blocked-ring-buffer'
 import { preprocessInboundImVoice } from './im-bridge-voice-dispatch'
 import type { ImVoiceTranscribeInput, ImVoiceTranscribeResult } from './im-bridge-voice-transcription'
 export { buildImBridgeSnapshot } from './im-bridge-snapshot'
@@ -34,6 +35,7 @@ export async function dispatchInboundImMessage(
     transports: ImBridgeChannelTransports
     notifyChanged: () => void
     getLocale?: () => ImBridgeLocale
+    blockedSenders?: BlockedRingBuffer
     transcribeVoice?: (input: ImVoiceTranscribeInput) => Promise<ImVoiceTranscribeResult>
   },
   msg: ImInboundMessage
@@ -61,6 +63,10 @@ export async function dispatchInboundImMessage(
   }
   const chCfg = config[msg.channel]
   if (!isVerifiedPairedOwnerMessage(chCfg.pairedOwner, msg)) {
+    if (deps.blockedSenders) {
+      deps.blockedSenders.record({ id: msg.isPrivateChat ? msg.senderUserId : msg.chatId, kind: msg.isPrivateChat ? 'user' : 'group', channel: msg.channel, displayName: msg.senderDisplayName, chatId: msg.chatId, preview: msg.text || '[attachment]', at: msg.timestampMs })
+      deps.notifyChanged()
+    }
     return
   }
   const voiceOutcome = await preprocessInboundImVoice(

@@ -1,16 +1,25 @@
 // Owner-only RPC methods for Pelago IM Remote Control Bridge (`pelago.im.*`).
 import { redactSecretLike } from '../../../../shared/crash-reporting/crash-report-redaction'
 import {
+  PelagoImApproveBlockedSenderParams,
+  PelagoImCreateEmailDraftParams,
+  PelagoImDeleteEmailDraftParams,
   PelagoImDiagnoseParams,
+  PelagoImDismissBlockedSenderParams,
+  PelagoImListEmailDraftsParams,
   PelagoImReconnectParams,
   PelagoImRevokePairingParams,
   PelagoImSendBriefingParams,
   PelagoImStartPairingParams,
   PelagoImStatusParams,
   PelagoImTestSendParams,
+  PelagoImUpdateDingTalkParams,
+  PelagoImUpdateEmailDraftParams,
   PelagoImUpdateFeishuParams,
   PelagoImUpdateTelegramParams,
-  PelagoImUpdateVoiceParams
+  PelagoImUpdateVoiceParams,
+  PelagoImUpdateWeixinParams,
+  PelagoImWeixinQrParams
 } from '../../../../shared/im-bridge/im-bridge-rpc-params'
 import {
   LastGoodHandEditedError,
@@ -154,6 +163,102 @@ export const PELAGO_IM_BRIDGE_METHODS = [
     handler: async (params, context) => {
       requireImBridgeOwner(context)
       return context.runtime.imBridge.updateVoice(params).catch(mapImBridgeError)
+    }
+  }),
+
+  defineMethod({
+    name: 'pelago.im.approveBlockedSender',
+    permission: 'accounts-admin',
+    params: PelagoImApproveBlockedSenderParams,
+    handler: async (params, context) => {
+      requireImBridgeOwner(context)
+      return context.runtime.imBridge.approveBlockedSender(params).catch(mapImBridgeError)
+    }
+  }),
+
+  defineMethod({
+    name: 'pelago.im.dismissBlockedSender',
+    permission: 'accounts-admin',
+    params: PelagoImDismissBlockedSenderParams,
+    handler: async (params, context) => {
+      requireImBridgeOwner(context)
+      return context.runtime.imBridge.dismissBlockedSender(params).catch(mapImBridgeError)
+    }
+  }),
+
+  defineMethod({
+    name: 'pelago.im.updateDingTalk',
+    permission: 'accounts-admin',
+    params: PelagoImUpdateDingTalkParams,
+    handler: async (params, context) => {
+      requireImBridgeOwner(context)
+      return context.runtime.imBridge.updateDingTalk(params).catch(mapImBridgeError)
+    }
+  }),
+
+  defineMethod({
+    name: 'pelago.im.updateEmailDraft',
+    permission: 'accounts-admin',
+    params: PelagoImUpdateEmailDraftParams,
+    handler: async (params, context) => {
+      requireImBridgeOwner(context)
+      return context.runtime.imBridge.updateEmailDraft(params).catch(mapImBridgeError)
+    }
+  }),
+
+  defineMethod({
+    name: 'pelago.im.listEmailDrafts',
+    permission: 'accounts-admin',
+    params: PelagoImListEmailDraftsParams,
+    handler: async (_params, context) => {
+      requireImBridgeOwner(context)
+      return context.runtime.imBridge.extended.listEmailDrafts().catch(mapImBridgeError)
+    }
+  }),
+
+  defineMethod({
+    name: 'pelago.im.createEmailDraft',
+    permission: 'accounts-admin',
+    params: PelagoImCreateEmailDraftParams,
+    handler: async (params, context) => {
+      requireImBridgeOwner(context)
+      return context.runtime.imBridge.extended.emailService
+        .createDraft({ ...params, actor: 'human' })
+        .catch(mapImBridgeError)
+    }
+  }),
+
+  defineMethod({
+    name: 'pelago.im.deleteEmailDraft',
+    permission: 'accounts-admin',
+    params: PelagoImDeleteEmailDraftParams,
+    handler: async (params, context) => {
+      requireImBridgeOwner(context)
+      return {
+        deleted: await context.runtime.imBridge.extended.emailService
+          .deleteDraft(params.draftId)
+          .catch(mapImBridgeError)
+      }
+    }
+  }),
+
+  defineMethod({
+    name: 'pelago.im.updateWeixin',
+    permission: 'accounts-admin',
+    params: PelagoImUpdateWeixinParams,
+    handler: async (params, context) => {
+      requireImBridgeOwner(context)
+      return context.runtime.imBridge.updateWeixin(params).catch(mapImBridgeError)
+    }
+  }),
+
+  defineMethod({
+    name: 'pelago.im.weixinQr',
+    permission: 'accounts-admin',
+    params: PelagoImWeixinQrParams,
+    handler: async (params, context) => {
+      requireImBridgeOwner(context)
+      return context.runtime.imBridge.extended.handleWeixinQrAction(params.action).catch(mapImBridgeError)
     }
   })
 ] as const

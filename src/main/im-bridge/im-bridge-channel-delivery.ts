@@ -4,6 +4,8 @@ import type { ImBridgeChannelId } from '../../shared/im-bridge/im-bridge-schemas
 import { sliceAtCodeUnitLimit } from '../../shared/text/surrogate-safe-text-slice'
 import { buildFeishuCard20, type FeishuCardTemplate } from './feishu-card-builder'
 import { isFeishuCardFallbackAllowed, isFeishuReplyFallbackAllowed } from './feishu-api-diagnostics'
+import { isSilentReplySentinel } from './telegram-group-guard'
+import { shouldSendAsRichMessage } from './telegram-rich-message'
 import { sanitizeImInlineText } from './im-bridge-command-format'
 import type { FeishuRestClient } from './feishu-rest-client'
 import type { FeishuCardActionResponse } from './feishu-ws-client'
@@ -160,6 +162,9 @@ export async function deliverImTextOrMarkdown(
     template?: FeishuCardTemplate
   }
 ): Promise<string | null> {
+  if (isSilentReplySentinel(input.text)) {
+    return null
+  }
   if (input.channel === 'feishu') {
     const rest = clients.feishuRest
     if (!rest) {
@@ -213,10 +218,10 @@ export async function deliverImTextOrMarkdown(
     input.replyToMessageId && /^\d+$/.test(input.replyToMessageId)
       ? Number.parseInt(input.replyToMessageId, 10)
       : undefined
-  const res = await clients.telegram.sendMessage(input.dmChatId, body, {
-    markdown: Boolean(input.markdown || input.title),
-    ...(replyNum ? { replyToMessageId: replyNum } : {})
-  })
+  const useRich = Boolean(input.markdown || input.title) && shouldSendAsRichMessage(body)
+  const res = useRich
+    ? await clients.telegram.sendRichMessage(input.dmChatId, body, replyNum ? { replyToMessageId: replyNum } : undefined)
+    : await clients.telegram.sendMessage(input.dmChatId, body, { markdown: Boolean(input.markdown || input.title), ...(replyNum ? { replyToMessageId: replyNum } : {}) })
   clients.markOutbound('telegram')
   return res.messageId ? String(res.messageId) : null
 }

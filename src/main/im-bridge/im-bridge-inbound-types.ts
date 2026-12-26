@@ -5,6 +5,7 @@ import { sliceAtCodeUnitLimit } from '../../shared/text/surrogate-safe-text-slic
 import type { PelagoDepartmentRecord } from '../../shared/ztc-bots/pelago-department-schema'
 import { resolveDynamicOrgBotTarget } from '../../shared/ztc-bots/pelago-org-tree'
 import { parseJsonRecord, toJsonRecord } from './feishu-ws-frame-reassembler'
+import { extractFeishuTopicId, feishuConversationScopeKey } from './feishu-topic-isolation'
 import {
   classifyFeishuUnsupportedAttachment,
   classifyTelegramUnsupportedAttachment,
@@ -35,6 +36,10 @@ export type ImInboundMessage = {
   messageId: string
   /** Optional parent message id when the owner explicitly replied to an earlier IM card/message. */
   replyToMessageId?: string
+  /** Feishu/Lark group topic thread_id (`group:topic:<thread_id>` isolation). */
+  topicId?: string
+  /** Deterministic conversation isolation scope key (e.g. `group:topic:<thread_id>`). */
+  conversationScopeKey?: string
   text: string
   attachments?: ImInboundAttachment[]
   unsupportedAttachment?: ImUnsupportedAttachmentKind
@@ -125,13 +130,23 @@ export function parseFeishuInboundMessage(
   if (!text && attachments.length === 0 && !unsupportedAttachment) {
     return null
   }
+  const isPrivateChat = message.chat_type === 'p2p'
+  const topicId = isPrivateChat ? undefined : extractFeishuTopicId(message)
+  const conversationScopeKey = feishuConversationScopeKey({
+    isPrivateChat,
+    senderUserId: openId,
+    topicId,
+    messageId
+  })
   return {
     channel: 'feishu',
     senderUserId: openId,
     chatId,
-    isPrivateChat: message.chat_type === 'p2p',
+    isPrivateChat,
     messageId,
     ...(parentId ? { replyToMessageId: parentId } : {}),
+    ...(topicId ? { topicId } : {}),
+    conversationScopeKey,
     text,
     ...(attachments.length > 0 ? { attachments } : {}),
     ...(unsupportedAttachment ? { unsupportedAttachment } : {}),
