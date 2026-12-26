@@ -20,144 +20,15 @@ import {
   openLocalDeliverableOrReveal
 } from '@/lib/safe-deliverable-file-open'
 import { openWorktreeDiffInEngineeringMode } from '@/pelago-shell/pelago-engineering-review-jump'
+import type { PelagoCodeDeliverySummary } from '../../../../shared/ztc-bots/pelago-code-delivery-contract'
+import type { ZtcEvidenceRef } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import {
-  parsePelagoCodeDeliverySummary,
-  type PelagoCodeDeliverySummary
-} from '../../../../shared/ztc-bots/pelago-code-delivery-contract'
-import type {
-  PelagoVerificationVerdict,
-  ZtcEvidenceRef
-} from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
+  isServerPersistedFullReportPath,
+  parseDelegationUiDeliverables,
+  type ParsedDelegationUiDeliverables
+} from './pelago-delegation-deliverables-parser'
 
-export type ParsedDelegationUiDeliverables = {
-  artifactIds: string[]
-  deliverablePaths: string[]
-  fullReportPath: string | null
-  codeDelivery: PelagoCodeDeliverySummary | null
-  codeDeliveries: PelagoCodeDeliverySummary[]
-  verification?: {
-    verdict: PelagoVerificationVerdict
-    groundedCount: number
-    totalClaims: number
-  }
-}
-
-function normalizeStringList(raw: unknown): string[] {
-  if (!Array.isArray(raw)) {
-    return []
-  }
-  const seen = new Set<string>()
-  const out: string[] = []
-  for (const item of raw) {
-    if (typeof item !== 'string') {
-      continue
-    }
-    const trimmed = item.trim()
-    if (!trimmed || seen.has(trimmed)) {
-      continue
-    }
-    seen.add(trimmed)
-    out.push(trimmed)
-  }
-  return out
-}
-
-function isVerdict(value: unknown): value is PelagoVerificationVerdict {
-  return (
-    value === 'verified' ||
-    value === 'partial' ||
-    value === 'ungrounded' ||
-    value === 'unverified'
-  )
-}
-
-export function parseDelegationUiDeliverables(
-  resultJson: string | null | undefined
-): ParsedDelegationUiDeliverables {
-  if (!resultJson?.trim()) {
-    return {
-      artifactIds: [],
-      deliverablePaths: [],
-      fullReportPath: null,
-      codeDelivery: null,
-      codeDeliveries: []
-    }
-  }
-  try {
-    const parsed: unknown = JSON.parse(resultJson)
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return {
-        artifactIds: [],
-        deliverablePaths: [],
-        fullReportPath: null,
-        codeDelivery: null,
-        codeDeliveries: []
-      }
-    }
-    const obj = parsed as Record<string, unknown>
-    const artifactIds = normalizeStringList(obj.artifactIds)
-    const deliverablePaths = normalizeStringList([
-      ...(Array.isArray(obj.deliverablePaths) ? obj.deliverablePaths : []),
-      ...(Array.isArray(obj.files) ? obj.files : [])
-    ])
-    const fullReportPath =
-      typeof obj.fullReportPath === 'string' && obj.fullReportPath.trim()
-        ? obj.fullReportPath.trim()
-        : null
-    const codeDeliveries: PelagoCodeDeliverySummary[] = []
-    const seenWts = new Set<string>()
-    const addCode = (cd: PelagoCodeDeliverySummary | null) => {
-      if (!cd || seenWts.has(cd.worktreeId) || codeDeliveries.length >= 6) {
-        return
-      }
-      seenWts.add(cd.worktreeId)
-      codeDeliveries.push(cd)
-    }
-    addCode(parsePelagoCodeDeliverySummary(obj.codeDelivery))
-    if (Array.isArray(obj.codeDeliveries)) {
-      for (const item of obj.codeDeliveries) {
-        addCode(parsePelagoCodeDeliverySummary(item))
-      }
-    }
-    const codeDelivery = codeDeliveries[0] ?? null
-    let verification: ParsedDelegationUiDeliverables['verification']
-    if (obj.verification && typeof obj.verification === 'object' && !Array.isArray(obj.verification)) {
-      const v = obj.verification as Record<string, unknown>
-      if (
-        isVerdict(v.verdict) &&
-        typeof v.groundedCount === 'number' &&
-        typeof v.totalClaims === 'number'
-      ) {
-        verification = {
-          verdict: v.verdict,
-          groundedCount: v.groundedCount,
-          totalClaims: v.totalClaims
-        }
-      }
-    }
-    return {
-      artifactIds,
-      deliverablePaths,
-      fullReportPath,
-      codeDelivery,
-      codeDeliveries,
-      ...(verification ? { verification } : {})
-    }
-  } catch {
-    return {
-      artifactIds: [],
-      deliverablePaths: [],
-      fullReportPath: null,
-      codeDelivery: null,
-      codeDeliveries: []
-    }
-  }
-}
-
-function isServerPersistedFullReportPath(filePath: string): boolean {
-  const normalized = filePath.replace(/\\/g, '/').toLowerCase()
-  return normalized.includes('/deliverables/delegations/') && normalized.endsWith('-report.md')
-}
+export { parseDelegationUiDeliverables, type ParsedDelegationUiDeliverables }
 
 export function PelagoDelegationDeliverablesStrip({
   resultJson,
