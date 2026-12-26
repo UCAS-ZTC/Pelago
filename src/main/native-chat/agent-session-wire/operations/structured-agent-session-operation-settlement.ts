@@ -138,6 +138,7 @@ export async function resolveHandover(
             clientMessageId,
             state: 'accepted',
             providerIdentity: outcome.providerIdentity,
+            ...(outcome.answeredInTurn ? { answeredInTurn: outcome.answeredInTurn } : {}),
             fence: ctx.fence
           }
         : outcome.state === 'rejected'

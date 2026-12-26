@@ -4,17 +4,37 @@ import type { Bot } from '../../shared/bot-types'
 import type { ModelFabricSelectionRef } from '../../shared/model-fabric/model-fabric-identifiers'
 import type { NativeChatBlock } from '../../shared/native-chat/native-chat-types'
 import { registerActivePelagoDirectTurn } from './pelago-direct-active-turns-registry'
+import { collectPelagoDirectSessionAttachmentFiles } from './pelago-direct-attachment-files'
+import { resolveDirectUserMessageParts } from './pelago-direct-attachments'
+import type { PelagoDirectBackgroundJobRegistry } from './pelago-direct-background-promotion'
 import type { buildDirectJournalIdentity } from './pelago-direct-journal-input'
 import type { PelagoDirectAttachedFilesCache } from './pelago-direct-local-commands'
 import type { PelagoDirectMcpBridge } from './pelago-direct-mcp-bridge'
 import { runPelagoDirectLocalPipelineTurn } from './pelago-direct-pipeline-command'
 import type { PelagoDirectPromptRegistry } from './pelago-direct-prompt-registry'
+import {
+  acceptDirectSteerDispatch,
+  PelagoDirectSteeringQueue,
+  type DirectSteerResolver
+} from './pelago-direct-steering'
 import type { PelagoDirectInteractionMode } from './pelago-direct-tool-definitions'
 import { executePelagoDirectSessionTurn } from './pelago-direct-session-turn'
-import type { PelagoDirectSessionDeps } from './pelago-direct-session-types'
+import { raceWithUnrefTimeout, rejectDirectDispatch } from './pelago-direct-session-turn-helpers'
+import type {
+  PelagoDirectSessionDeps,
+  RunPelagoDirectSessionTurnParams
+} from './pelago-direct-session-types'
+import type {
+  AgentSessionDispatchOutcome,
+  StructuredAgentSessionAdapter
+} from '../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 
 export type ActiveDirectTurn = {
   turnId: string
+  turnIdentity?: ReturnType<typeof buildDirectJournalIdentity>
+  turnScope?: { kind: 'turn'; turnItemId: string }
+  isLocalPipeline?: boolean
+  steering?: PelagoDirectSteeringQueue
   controller: AbortController
   done: Promise<void>
   releaseRegistry: () => void
@@ -28,6 +48,7 @@ export function startPelagoDirectActiveTurn(input: {
   attachedFilesCache: PelagoDirectAttachedFilesCache
   effectiveWindowCapByModel: Map<string, number>
   mcpBridge: PelagoDirectMcpBridge
+  backgroundJobs: PelagoDirectBackgroundJobRegistry
   shouldEmitCompactionNotice: (
     floorKey: string,
     count: number,
@@ -85,7 +106,24 @@ export function startPelagoDirectActiveTurn(input: {
       isEnded: input.isEnded,
       onDone
     }).finally(releaseRegistry)
-    return { turnId, controller, done, releaseRegistry }
+    return {
+      turnId,
+      turnIdentity: input.turnIdentity,
+      turnScope: input.turnScope,
+      isLocalPipeline: true,
+      controller,
+      done,
+      releaseRegistry
+    }
+  }
+  const steering = new PelagoDirectSteeringQueue(deps.sessionId, input.userItemId)
+  const unsubscribeSteer = steering.onQueued(() => {
+    input.backgroundJobs.promoteAllForeground('steer')
+  })
+  const cleanupTurn = (): void => {
+    unsubscribeSteer()
+    steering.seal()
+    releaseRegistry()
   }
   const modelCapKey = `${resolved.selection.providerId}::${resolved.selection.modelId}`
   const effectiveWindowCapTokens = input.effectiveWindowCapByModel.get(modelCapKey)
@@ -120,10 +158,108 @@ export function startPelagoDirectActiveTurn(input: {
     bot,
     worktreeId: record?.location.workspaceId ?? null,
     mcpBridge: input.mcpBridge,
+    steering,
+    backgroundJobs: input.backgroundJobs,
     shouldEmitCompactionNotice: input.shouldEmitCompactionNotice,
     isEnded: input.isEnded,
     controller,
     onDone
-  }).finally(releaseRegistry)
-  return { turnId, controller, done, releaseRegistry }
+  }).finally(cleanupTurn)
+  return {
+    turnId,
+    turnIdentity: input.turnIdentity,
+    turnScope: input.turnScope,
+    isLocalPipeline: false,
+    steering,
+    controller,
+    done,
+    releaseRegistry
+  }
+}
+
+/** Attempts to inject a dispatch as a mid-step steer into a live turn; falls back cleanly if sealed. */
+export async function steerActivePelagoDirectTurn(input: {
+  dispatch: Parameters<StructuredAgentSessionAdapter['dispatch']>[0]
+  text: string
+  active: ActiveDirectTurn
+  sink: PelagoDirectSessionDeps['sink']
+  heldSends: Set<string>
+  selected: ReadonlyMap<string, string>
+  isClosed: () => boolean
+}): Promise<{ outcome: AgentSessionDispatchOutcome | null; prepared: boolean }> {
+  const { dispatch, text, active } = input
+  if (active.isLocalPipeline || !active.steering || !active.turnIdentity || !active.turnScope) {
+    return { outcome: rejectDirectDispatch('queueFull'), prepared: false }
+  }
+  const exited = () => input.isClosed() || (dispatch.isCurrent ? !dispatch.isCurrent() : false)
+  if (active.steering.isSealed()) {
+    await raceWithUnrefTimeout(active.done, 2_000)
+    dispatch.signal?.throwIfAborted()
+    return exited()
+      ? { outcome: rejectDirectDispatch('providerExited'), prepared: false }
+      : { outcome: null, prepared: false }
+  }
+  dispatch.onInputPreparation?.()
+  input.heldSends.add(dispatch.clientMessageId)
+  try {
+    await dispatch.beforeDispatch?.()
+    dispatch.onExecutionSnapshot?.()
+    dispatch.signal?.throwIfAborted()
+    if (exited()) {
+      return { outcome: rejectDirectDispatch('providerExited'), prepared: true }
+    }
+    const res = acceptDirectSteerDispatch({
+      steering: active.steering,
+      sink: input.sink,
+      turnIdentity: active.turnIdentity,
+      turnScope: active.turnScope,
+      clientMessageId: dispatch.clientMessageId,
+      text,
+      body: dispatch.body,
+      requestedAt: dispatch.requestedAt ?? Date.now(),
+      ranOptions: Object.fromEntries(input.selected)
+    })
+    if (res.kind === 'accepted') {
+      return { outcome: res.outcome, prepared: true }
+    }
+    await raceWithUnrefTimeout(active.done, 2_000)
+    dispatch.signal?.throwIfAborted()
+    return exited()
+      ? { outcome: rejectDirectDispatch('providerExited'), prepared: true }
+      : { outcome: null, prepared: true }
+  } finally {
+    input.heldSends.delete(dispatch.clientMessageId)
+  }
+}
+
+/** Builds the attachment-aware IR parts resolver for mid-turn steering messages. */
+export function createDirectSteerPartsResolver(input: {
+  args: RunPelagoDirectSessionTurnParams
+  actsForOwner: boolean
+  imageOpts?: Parameters<typeof resolveDirectUserMessageParts>[1]
+  readonlyAllowedFilesMutable?: string[]
+}): DirectSteerResolver | undefined {
+  const { args, actsForOwner, imageOpts, readonlyAllowedFilesMutable } = input
+  if (!args.steering || !imageOpts) {
+    return undefined
+  }
+  return async (steer) => {
+    const resolved = await resolveDirectUserMessageParts(steer.blocks, imageOpts)
+    if (actsForOwner && readonlyAllowedFilesMutable) {
+      const extraFiles = await collectPelagoDirectSessionAttachmentFiles({
+        attachmentStoreRoot: args.attachmentStoreRoot,
+        blocks: steer.blocks,
+        historyUserTexts: steer.text ? [steer.text] : [],
+        actsForOwner: true,
+        isUploadClaimed: args.isAttachmentUploadClaimed
+      }).catch(() => [])
+      for (const filePath of extraFiles) {
+        if (!readonlyAllowedFilesMutable.includes(filePath)) {
+          readonlyAllowedFilesMutable.push(filePath)
+        }
+        args.sessionAttachedCache?.files.add(filePath)
+      }
+    }
+    return resolved
+  }
 }

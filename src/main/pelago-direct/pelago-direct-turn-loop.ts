@@ -9,6 +9,7 @@ import { readMalformedFrameCount } from '../model-fabric/model-fabric-sse-usage'
 import { rememberSessionExecutedModel } from '../native-chat/agent-session-wire/journal-ingress/pelago-turn-routing-cache'
 import { addDirectIrUsage } from './pelago-direct-journal-input'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
+import { MAX_STEERING_EXTRA_ITERATIONS } from './pelago-direct-steering'
 import {
   streamDirectIteration,
   type DirectStreamIterationResult
@@ -23,12 +24,13 @@ import {
 import {
   applyDirectIterationCompaction,
   handleDirectSseStreamError,
-  publishDirectTurnEstimatedContextTokens
+  injectSafeBoundarySteersAndBackgroundResults,
+  publishDirectTurnEstimatedContextTokens,
+  resolveZeroToolStepWithSteering
 } from './pelago-direct-turn-loop-iteration'
 import {
   buildDirectIterationStreamMeta,
-  checkDirectTurnBudgetHardLock,
-  evaluateZeroBodyCompletion
+  checkDirectTurnBudgetHardLock
 } from './pelago-direct-turn-loop-completion'
 import { prepareDirectTurnLoopState } from './pelago-direct-turn-loop-setup'
 import { streamDirectWithRecovery } from './pelago-direct-turn-recovery'
@@ -100,16 +102,25 @@ export async function runPelagoDirectTurnLoop(
   let activeWindowTokens = contextProfile.contextWindowTokens
   let sseOverflowRetries = 0
   let reasoningOnlyRetries = 0
-  for (let iteration = 1; iteration <= maxIterations; iteration += 1) {
+  let effectiveMaxIterations = maxIterations
+  const steeringMaxCap = maxIterations + MAX_STEERING_EXTRA_ITERATIONS
+  for (let iteration = 1; iteration <= effectiveMaxIterations; iteration += 1) {
     if (params.signal.aborted) {
       return interrupted(iteration - 1)
     }
-    const budgetCheck = await checkDirectTurnBudgetHardLock(params, secrets)
-    if (budgetCheck.status === 'interrupted') {
-      return interrupted(iteration - 1)
+    const boundary = await injectSafeBoundarySteersAndBackgroundResults({ params, messages })
+    if (params.signal.aborted) { return interrupted(iteration - 1) }
+    if (boundary.injectedSteers > 0 && iteration >= effectiveMaxIterations) {
+      effectiveMaxIterations = Math.min(steeringMaxCap, iteration + 1)
     }
-    if (budgetCheck.status === 'failed') {
-      return failed(iteration - 1, budgetCheck.errorMessage)
+    const budgetCheck = await checkDirectTurnBudgetHardLock(params, secrets)
+    if (budgetCheck.status === 'interrupted') { return interrupted(iteration - 1) }
+    if (budgetCheck.status === 'failed') { return failed(iteration - 1, budgetCheck.errorMessage) }
+
+    const runningBgHint = params.backgroundJobs?.getRunningSummaryForModelContext()
+    const buildIterSystem = (disabled: boolean): string[] => {
+      const base = buildSystemForState(disabled)
+      return runningBgHint ? [...base, runningBgHint] : base
     }
 
     const compactStep = applyDirectIterationCompaction({
@@ -117,7 +128,7 @@ export async function runPelagoDirectTurnLoop(
       messages,
       iteration,
       activeWindowTokens,
-      iterSystem: buildSystemForState(toolsDisabled),
+      iterSystem: buildIterSystem(toolsDisabled),
       iterTools: getActiveTools(toolsDisabled),
       pinnedCurrentTurnIndex,
       emittedLiveCompaction
@@ -128,7 +139,7 @@ export async function runPelagoDirectTurnLoop(
 
     const buildIr = (disabled: boolean): ModelFabricIrRequest => ({
       model: activeSelection.modelId,
-      system: buildSystemForState(disabled),
+      system: buildIterSystem(disabled),
       messages: messages.map((m) => ({ role: m.role, parts: [...m.parts] })),
       tools: [...getActiveTools(disabled)],
       ...(reasoningEffort ? { reasoningEffort } : {}),
@@ -182,28 +193,17 @@ export async function runPelagoDirectTurnLoop(
     let iterOut: DirectStreamIterationResult
     try {
       iterOut = await streamDirectIteration({
-        agent: params.agent,
-        sessionId: params.sessionId,
-        turnScope: params.turnScope,
-        sink: params.sink,
-        signal: params.signal,
-        stream: observedStream,
-        iteration,
-        seenCallIds
+        agent: params.agent, sessionId: params.sessionId, turnScope: params.turnScope,
+        sink: params.sink, signal: params.signal, stream: observedStream, iteration, seenCallIds
       })
     } catch (error) {
       const iterUsage = stream.getUsage()
       addDirectIrUsage(totalUsage, iterUsage)
       await contextUsage.record(stream.providerId, stream.modelId, iterUsage)
-      if (params.signal.aborted) {
-        return interrupted(iteration)
-      }
+      if (params.signal.aborted) { return interrupted(iteration) }
       return failed(
         iteration,
-        scrubDirectToolText(
-          error instanceof Error ? error.message : 'Upstream stream interrupted.',
-          secrets
-        )
+        scrubDirectToolText(error instanceof Error ? error.message : 'Upstream stream interrupted.', secrets)
       )
     }
     const iterUsage = stream.getUsage()
@@ -254,24 +254,22 @@ export async function runPelagoDirectTurnLoop(
       rememberSessionExecutedModel(params.sessionId, params.fence, iterOut.modelLabel)
     }
     if (iterOut.toolCalls.length === 0) {
-      const completion = evaluateZeroBodyCompletion({
-        iterOut,
-        messages,
-        reasoningOnlyRetries,
-        iteration,
-        maxIterations
+      const zeroDecision = await resolveZeroToolStepWithSteering({
+        params, iterOut, messages, reasoningOnlyRetries, iteration, maxIterations: effectiveMaxIterations
       })
-      if (completion.action === 'retry') {
-        reasoningOnlyRetries = completion.reasoningOnlyRetries
+      if (params.signal.aborted) { return interrupted(iteration) }
+      if (zeroDecision.action === 'steer_continue') {
+        reasoningOnlyRetries = 0
+        effectiveMaxIterations = Math.min(steeringMaxCap, Math.max(effectiveMaxIterations, iteration + 1))
         continue
       }
-      if (completion.action === 'fail') {
-        return failed(iteration, completion.errorMessage)
+      if (zeroDecision.action === 'retry') {
+        reasoningOnlyRetries = zeroDecision.reasoningOnlyRetries
+        continue
       }
+      if (zeroDecision.action === 'fail') { return failed(iteration, zeroDecision.errorMessage) }
       if (iterOut.stopReason === 'max_tokens') {
-        params.emitNotice?.(
-          'Response reached the model output token limit and may be incomplete. Send "continue" if you want me to finish.'
-        )
+        params.emitNotice?.('Response reached the model output token limit and may be incomplete. Send "continue" if you want me to finish.')
       }
       return buildOutcome('completed', iteration)
     }
@@ -289,10 +287,14 @@ export async function runPelagoDirectTurnLoop(
     if (batchOutcome === 'interrupted') {
       return interrupted(iteration)
     }
+    if (params.steering?.hasPending() && iteration >= effectiveMaxIterations) {
+      effectiveMaxIterations = Math.min(steeringMaxCap, iteration + 1)
+    }
   }
 
-    return failed(maxIterations, `Reached maximum tool loop iterations (${maxIterations}).`)
+    return failed(effectiveMaxIterations, `Reached maximum tool loop iterations (${effectiveMaxIterations}).`)
   } finally {
+    params.steering?.seal()
     params.sink.setActivity?.(null)
   }
 }

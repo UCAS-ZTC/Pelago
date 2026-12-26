@@ -270,6 +270,7 @@ export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter
   holdsDispatch = (id: string): boolean => this.sessions.get(id)?.holdsDispatch ?? false
   heldSends = (id: string): ReadonlySet<string> | undefined => this.sessions.get(id)?.heldSends
   liveTurnId = (id: string): string | null | undefined => this.sessions.get(id)?.liveTurnId
+  steeringMode = (id: string): 'inject' | 'queue' | undefined => this.sessions.get(id)?.steeringMode
   confirmIdle = async (id: string): Promise<'idle' | 'busy' | 'unknown'> =>
     !this.sessions.get(id) || this.sessions.get(id)!.closed || !this.sessions.get(id)!.holdsDispatch
       ? 'idle'

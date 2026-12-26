@@ -14,6 +14,7 @@ import type {
   ModelFabricIrPart
 } from '../model-fabric/model-fabric-ir-types'
 import type { ModelFabricRuntimeService } from '../model-fabric/model-fabric-runtime-service'
+import type { PelagoDirectBackgroundJobRegistry } from './pelago-direct-background-promotion'
 import type { PelagoDirectCollabServices } from './pelago-direct-collab-types'
 import type { PelagoDirectCompactToolController } from './pelago-direct-compact-tools'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
@@ -30,6 +31,7 @@ import type {
   DirectWriteSandboxOptions
 } from './pelago-direct-path-sandbox'
 import type { PelagoDirectPromptRegistry } from './pelago-direct-prompt-registry'
+import type { PelagoDirectSteeringQueue } from './pelago-direct-steering'
 import type {
   PelagoDirectEventSink,
   PendingDirectToolCall
@@ -95,6 +97,10 @@ export type DirectToolDispatchContext = DirectReadSandboxOptions &
     mcpToolMeta?: ReadonlyMap<string, PelagoDirectMcpToolMeta>
     compactToolController?: PelagoDirectCompactToolController
     maxToolResultBytes?: number
+    steering?: PelagoDirectSteeringQueue
+    backgroundJobs?: PelagoDirectBackgroundJobRegistry
+    isEnded?: () => boolean
+    emitNotice?: (text: string, presentation?: 'turn-notice' | 'compaction') => void
     callMcpTool?: (
       qualifiedName: string,
       args: Record<string, unknown>,

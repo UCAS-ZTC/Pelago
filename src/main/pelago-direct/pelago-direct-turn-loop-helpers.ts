@@ -16,6 +16,7 @@ import type {
   ModelFabricIrTool,
   ModelFabricIrUsage
 } from '../model-fabric/model-fabric-ir-types'
+import type { PelagoDirectBackgroundJobRegistry } from './pelago-direct-background-promotion'
 import type { PelagoDirectCollabServices } from './pelago-direct-collab-types'
 import type { PelagoDirectCompactToolController } from './pelago-direct-compact-tools'
 import type { DirectContextBudget } from './pelago-direct-context-budget'
@@ -34,6 +35,11 @@ import type {
   DirectWriteSandboxOptions
 } from './pelago-direct-path-sandbox'
 import type { PelagoDirectPromptRegistry } from './pelago-direct-prompt-registry'
+import {
+  emitSteerSkippedToolCall,
+  type DirectSteerResolver,
+  type PelagoDirectSteeringQueue
+} from './pelago-direct-steering'
 import type {
   DirectStreamIterationResult,
   PelagoDirectEventSink
@@ -121,6 +127,10 @@ export type PelagoDirectTurnParams = DirectReadSandboxOptions &
       }
     ) => Promise<PelagoVerifiedArtifact | null>
     mcpTools?: readonly PelagoDirectMcpToolMeta[]
+    steering?: PelagoDirectSteeringQueue
+    backgroundJobs?: PelagoDirectBackgroundJobRegistry
+    resolveSteerMessageParts?: DirectSteerResolver
+    isEnded?: () => boolean
     callMcpTool?: (
       qualifiedName: string,
       args: Record<string, unknown>,
@@ -251,6 +261,21 @@ export async function executeDirectIterationTools(input: {
     if (params.signal.aborted) {
       return 'interrupted'
     }
+    if (params.steering?.hasPending()) {
+      const skipped = emitSteerSkippedToolCall({
+        agent: params.agent,
+        sessionId: params.sessionId,
+        turnScope: params.turnScope,
+        sink: params.sink,
+        call,
+        secrets,
+        maxToolResultBytes: maxToolResultBytes ?? params.maxToolResultBytes
+      })
+      if (skipped.kind === 'result') {
+        resultParts.push(skipped.part)
+      }
+      continue
+    }
     const liveActsForOwner = params.getActsForOwner ? params.getActsForOwner() : params.actsForOwner
     const liveStructuredWorker = params.getIsStructuredWorkerSession
       ? params.getIsStructuredWorkerSession()
@@ -282,7 +307,11 @@ export async function executeDirectIterationTools(input: {
           : undefined,
       mcpToolMeta,
       compactToolController: compactToolController ?? params.compactToolController,
-      maxToolResultBytes: maxToolResultBytes ?? params.maxToolResultBytes
+      maxToolResultBytes: maxToolResultBytes ?? params.maxToolResultBytes,
+      steering: params.steering,
+      backgroundJobs: params.backgroundJobs,
+      isEnded: params.isEnded,
+      emitNotice: params.emitNotice
     })
     if (dispatched.kind === 'interrupted') {
       return 'interrupted'

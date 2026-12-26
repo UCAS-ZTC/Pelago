@@ -268,7 +268,9 @@ export async function executePelagoDirectSessionTurn(
         allowedTiers,
         webAccessPolicy,
         checkBudgetHardLocked,
-        mcpTools: mcpSnap.tools
+        mcpTools: mcpSnap.tools,
+        imageOpts,
+        readonlyAllowedFilesMutable: readonlyAllowedFiles
       })
     )
     outcome = res.outcome
@@ -280,6 +282,7 @@ export async function executePelagoDirectSessionTurn(
     const raw = error instanceof Error ? error.message : 'Pelago Direct turn failed.'
     errorMessage = scrubDirectToolText(raw, vaultSecrets)
   } finally {
+    args.steering?.seal()
     if (mcpPrepared) {
       args.mcpBridge?.endTurn()
     }

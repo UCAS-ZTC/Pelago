@@ -1,6 +1,4 @@
 // MCP, collaboration, and sandboxed tool execution handlers for Pelago Direct tool dispatch.
-import { randomUUID } from 'node:crypto'
-import { isAbsolute, relative, resolve } from 'node:path'
 import type { AgentJournalToolCallItem } from '../../shared/agent-session/journal/agent-session-journal-types'
 import type { NativeChatWebSearchResult } from '../../shared/native-chat/tools/native-chat-tool-identity'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
@@ -10,12 +8,7 @@ import {
   isPelagoDirectDevAndArtifactToolName,
   type PelagoDirectCollabToolName
 } from './pelago-direct-collab-tool-defs'
-import { buildDirectJournalIdentity } from './pelago-direct-journal-input'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
-import {
-  buildDirectJournalPayload,
-  scrubDirectToolText
-} from './pelago-direct-output-sanitizer'
 import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
 import type { PelagoDirectToolName } from './pelago-direct-tool-definitions'
 import {
@@ -29,12 +22,19 @@ import {
   recordPostExecutionAudit,
   type PreExecutionAuditState
 } from './pelago-direct-tool-exec-gate'
-import {
-  isSensitiveWorkspaceSecretPath,
-  withApprovedSensitiveReadPath
-} from './pelago-direct-path-sandbox'
+import { withApprovedSensitiveReadPath } from './pelago-direct-path-sandbox'
 import { markDirectSessionFileWritten } from './pelago-direct-tool-dispatch'
-import { executeDirectSandboxedTool } from './pelago-direct-tool-runner'
+import {
+  executeDirectSandboxedTool,
+  type DirectToolExecutionOutput
+} from './pelago-direct-tool-runner'
+import {
+  collectApprovedSensitiveReadPaths,
+  emitSandboxedDiffJournalItem,
+  executeWithDirectBackgroundPromotion,
+  isBackgroundJobStoppedFailure,
+  recordCollabPostExecutionAudit
+} from './pelago-direct-background-promotion-dispatch'
 import type { PinnedVaultApprovalState } from './pelago-direct-vault-precheck'
 
 export { makeDirectToolResult }
@@ -61,7 +61,23 @@ export async function dispatchDirectMcpToolCall(args: {
     emitToolRow('failed', msg)
     return makeDirectToolResult(call, msg, true, ctx.secrets)
   }
-  const mcpOut = await ctx.callMcpTool(call.name, parsedArgs, ctx.signal)
+  const mcpStep = await executeWithDirectBackgroundPromotion({
+    call,
+    parsedArgs,
+    ctx,
+    emitToolRow,
+    execute: (jobSignal) => ctx.callMcpTool!(call.name, parsedArgs, jobSignal),
+    onBackgroundSettled: async (job, result) => {
+      await recordPostExecutionAudit(call, parsedArgs, ctx, preAudit, {
+        isError: result ? result.isError : true,
+        interrupted: isBackgroundJobStoppedFailure(job)
+      })
+    }
+  })
+  if (mcpStep.promoted) {
+    return mcpStep.outcome
+  }
+  const mcpOut = mcpStep.result
   await recordPostExecutionAudit(call, parsedArgs, ctx, preAudit, {
     isError: mcpOut.isError,
     interrupted: ctx.signal.aborted
@@ -94,59 +110,42 @@ export async function dispatchDirectCollabToolCall(args: {
       toolName === 'a2a_delegate')
       ? (ctx.botId ?? null)
       : null)
-  const collabOut = await executeDirectCollabTool(toolName, parsedArgs, {
-    sessionId: ctx.sessionId,
-    initialBotId: effectiveCollabBotId,
-    services: ctx.pelagoDirectCollab,
-    secrets: ctx.secrets,
-    cwd: ctx.launchDirectory,
-    allowedRoots: [
-      ...(ctx.writableAllowedDirs ?? []),
-      ...(ctx.readonlyAllowedDirs ?? [])
-    ],
-    readonlyAllowedFiles: ctx.readonlyAllowedFiles,
-    interactionMode: liveCtx.interactionMode,
-    pinnedA2aAnchor,
-    signal: liveCtx.signal
-  })
-  if (toolName === 'im_send_file' || toolName === 'code_task_start' || toolName === 'a2a_delegate') {
-    let a2aAuditMeta:
-      | { peerName?: string; endpointHost?: string; remoteTaskId?: string; state?: string }
-      | undefined
-    if (toolName === 'a2a_delegate') {
-      try {
-        const parsedOut = JSON.parse(collabOut.text) as Record<string, unknown>
-        a2aAuditMeta = {
-          ...(typeof parsedOut.peerName === 'string' ? { peerName: parsedOut.peerName } : {}),
-          ...(typeof parsedOut.endpointHost === 'string'
-            ? { endpointHost: parsedOut.endpointHost }
-            : {}),
-          ...(typeof parsedOut.remoteTaskId === 'string'
-            ? { remoteTaskId: parsedOut.remoteTaskId }
-            : {}),
-          ...(typeof parsedOut.state === 'string' ? { state: parsedOut.state } : {})
-        }
-      } catch {
-        // Leave undefined if error text wasn't JSON.
-      }
-    }
-    await recordPostExecutionAudit(call, parsedArgs, liveCtx, preAudit, {
-      isError: collabOut.isError,
-      interrupted: liveCtx.signal.aborted,
-      ...(a2aAuditMeta ? { a2aAuditMeta } : {})
+  const runCollab = (jobSignal: AbortSignal) =>
+    executeDirectCollabTool(toolName, parsedArgs, {
+      sessionId: ctx.sessionId,
+      initialBotId: effectiveCollabBotId,
+      services: ctx.pelagoDirectCollab,
+      secrets: ctx.secrets,
+      cwd: ctx.launchDirectory,
+      allowedRoots: [
+        ...(ctx.writableAllowedDirs ?? []),
+        ...(ctx.readonlyAllowedDirs ?? [])
+      ],
+      readonlyAllowedFiles: ctx.readonlyAllowedFiles,
+      interactionMode: liveCtx.interactionMode,
+      pinnedA2aAnchor,
+      signal: jobSignal
     })
-  }
+  const collabStep = await executeWithDirectBackgroundPromotion({
+    call, parsedArgs, ctx: liveCtx, emitToolRow, execute: runCollab,
+    onBackgroundSettled: async (job, result) => {
+      await recordCollabPostExecutionAudit({
+        call, toolName, parsedArgs, liveCtx, preAudit,
+        out: result ?? { text: job.output, isError: true },
+        interrupted: isBackgroundJobStoppedFailure(job)
+      })
+    }
+  })
+  if (collabStep.promoted) { return collabStep.outcome }
+  const collabOut = collabStep.result
+  await recordCollabPostExecutionAudit({
+    call, toolName, parsedArgs, liveCtx, preAudit, out: collabOut, interrupted: liveCtx.signal.aborted
+  })
   if (ctx.signal.aborted) {
     emitToolRow('failed', collabOut.text || 'Collaboration tool call interrupted.', 'interrupted')
     return { kind: 'interrupted' }
   }
-  emitToolRow(
-    collabOut.isError ? 'failed' : 'completed',
-    collabOut.text,
-    undefined,
-    undefined,
-    collabOut.untrustedSourceLabel
-  )
+  emitToolRow(collabOut.isError ? 'failed' : 'completed', collabOut.text, undefined, undefined, collabOut.untrustedSourceLabel)
   if (collabOut.untrustedSourceLabel) {
     return makeFencedUntrustedToolResultWithOverflow(
       call,
@@ -189,36 +188,42 @@ export async function dispatchDirectSandboxedToolCall(args: {
           .getWebAccessPolicy()
           .catch(() => ({ enabled: false, allowedDomains: [], blockedDomains: [] }))
       : liveCtx.webAccessPolicy
-  const runSandboxed = () =>
+  const runSandboxed = (jobSignal: AbortSignal): Promise<DirectToolExecutionOutput> =>
     executeDirectSandboxedTool(toolName, parsedArgs, {
       ...liveCtx,
+      signal: jobSignal,
       webAccessPolicy: postWaitWebPolicy,
       governancePolicy,
       vaultSecrets: liveCtx.secrets,
       ...(pinnedVaultApproval ? { pinnedVaultApproval } : {}),
       ...(pinnedBrowserTarget ? { pinnedBrowserTarget } : {})
     })
-  const sensitiveReadArg =
-    liveCtx.actsForOwner !== false &&
-    (toolName === 'read_file' || toolName === 'extract_grounded')
-      ? typeof (toolName === 'read_file' ? parsedArgs.path : parsedArgs.file_path) === 'string'
-        ? String(toolName === 'read_file' ? parsedArgs.path : parsedArgs.file_path).trim()
-        : ''
-      : ''
-  const approvedSensitivePaths: string[] = []
-  if (sensitiveReadArg && isSensitiveWorkspaceSecretPath(sensitiveReadArg)) {
-    approvedSensitivePaths.push(sensitiveReadArg)
-    if (isAbsolute(sensitiveReadArg) && liveCtx.launchDirectory) {
-      const rel = relative(resolve(liveCtx.launchDirectory), resolve(sensitiveReadArg)).replaceAll('\\', '/')
-      if (rel && !rel.startsWith('..')) {
-        approvedSensitivePaths.push(rel)
-      }
-    }
-  }
-  const executed =
+  const approvedSensitivePaths = collectApprovedSensitiveReadPaths(toolName, parsedArgs, liveCtx)
+  const invokeSandboxed = (jobSignal: AbortSignal) =>
     approvedSensitivePaths.length > 0
-      ? await withApprovedSensitiveReadPath(approvedSensitivePaths, runSandboxed)
-      : await runSandboxed()
+      ? withApprovedSensitiveReadPath(approvedSensitivePaths, () => runSandboxed(jobSignal))
+      : runSandboxed(jobSignal)
+  const sandboxStep = await executeWithDirectBackgroundPromotion({
+    call,
+    parsedArgs,
+    ctx: liveCtx,
+    emitToolRow,
+    execute: invokeSandboxed,
+    onBackgroundSettled: async (job, result) => {
+      await recordPostExecutionAudit(call, parsedArgs, liveCtx, preAudit, {
+        isError: result ? result.isError : true,
+        interrupted: isBackgroundJobStoppedFailure(job),
+        diffPatch: result?.diff?.patch,
+        webAuditMeta: result?.webAuditMeta,
+        vaultAuditMeta: result?.vaultAuditMeta,
+        browserAuditMeta: result?.browserAuditMeta
+      })
+    }
+  })
+  if (sandboxStep.promoted) {
+    return sandboxStep.outcome
+  }
+  const executed = sandboxStep.result
   if (
     !executed.isError &&
     (toolName === 'write_file' || toolName === 'edit_file' || toolName === 'delete_file')
@@ -251,20 +256,7 @@ export async function dispatchDirectSandboxedToolCall(args: {
     executed.webSearchResults,
     executed.untrustedSourceLabel
   )
-  if (executed.diff) {
-    const safeDiffPath = scrubDirectToolText(executed.diff.path, liveCtx.secrets)
-    liveCtx.sink.appendItem(
-      buildDirectJournalIdentity(liveCtx.agent, liveCtx.sessionId, `pd-diff:${randomUUID()}`),
-      {
-        kind: 'diff',
-        path: safeDiffPath,
-        paths: [safeDiffPath],
-        patch: buildDirectJournalPayload(executed.diff.patch, liveCtx.secrets)
-      },
-      { turnScope: liveCtx.turnScope }
-    )
-    liveCtx.sink.publish()
-  }
+  emitSandboxedDiffJournalItem(liveCtx, executed.diff)
   if (executed.untrustedSourceLabel) {
     return makeFencedUntrustedToolResultWithOverflow(
       call,

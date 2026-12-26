@@ -17,6 +17,7 @@ import {
   markPelagoDirectTurnManuallyAborted
 } from './pelago-direct-active-turns-registry'
 import { hasDirectDispatchContent } from './pelago-direct-attachments'
+import { PelagoDirectBackgroundJobRegistry } from './pelago-direct-background-promotion'
 import { closeControlledBrowserSession } from './pelago-direct-browser-port'
 import { buildDirectJournalIdentity } from './pelago-direct-journal-input'
 import {
@@ -47,6 +48,7 @@ import {
 } from './pelago-direct-session-turn-helpers'
 import {
   startPelagoDirectActiveTurn,
+  steerActivePelagoDirectTurn,
   type ActiveDirectTurn
 } from './pelago-direct-session-turn-launch'
 import type { PelagoDirectSessionDeps } from './pelago-direct-session-types'
@@ -63,9 +65,10 @@ export class PelagoDirectSession {
   readonly selected = new Map<string, string>()
   readonly heldSends = new Set<string>()
   readonly mcpBridge: PelagoDirectMcpBridge
+  readonly backgroundJobs: PelagoDirectBackgroundJobRegistry
   private readonly effectiveWindowCapByModel = new Map<string, number>()
   private userPickedModel = false
-  private dispatching = false
+  private dispatchLaunchPromise: Promise<void> | null = null
   permissionChoice: AgentChatPermissionChoice
   activeTurn: ActiveDirectTurn | null = null
   opened = false
@@ -75,6 +78,7 @@ export class PelagoDirectSession {
 
   constructor(readonly deps: PelagoDirectSessionDeps) {
     this.mcpBridge = new PelagoDirectMcpBridge({ initialBotId: deps.initialBotId ?? null })
+    this.backgroundJobs = new PelagoDirectBackgroundJobRegistry(deps.sessionId)
     for (const [k, v] of Object.entries(deps.initialOptions)) {
       if (v) {
         this.selected.set(k, k === 'interactionMode' ? normalizePelagoDirectInteractionMode(v) : v)
@@ -83,17 +87,16 @@ export class PelagoDirectSession {
     this.permissionChoice = deps.initialPermissionMode ?? 'ask'
   }
 
-  get liveTurnId(): string | null {
-    return this.activeTurn?.turnId ?? null
-  }
-  get holdsDispatch(): boolean {
-    return this.activeTurn !== null || this.heldSends.size > 0
-  }
+  get liveTurnId(): string | null { return this.activeTurn?.turnId ?? null }
+  get steeringMode(): 'inject' | 'queue' { return this.activeTurn?.isLocalPipeline ? 'queue' : 'inject' }
+  get holdsDispatch(): boolean { return this.activeTurn !== null || this.heldSends.size > 0 }
+  listBackgroundJobs = () => this.backgroundJobs.listJobs()
+  getBackgroundJob = (jobId: string) => this.backgroundJobs.getJob(jobId)
+  waitForBackgroundJob = (jobId: string, timeoutMs?: number) => this.backgroundJobs.waitForJob(jobId, timeoutMs)
+  cancelBackgroundJob = (jobId: string, reason?: string) => this.backgroundJobs.cancelJob(jobId, reason)
 
   async open(): Promise<StructuredAgentSessionProviderOpenResult> {
-    if (this.closed) {
-      throw new Error('Pelago Direct session closed before open.')
-    }
+    if (this.closed) { throw new Error('Pelago Direct session closed before open.') }
     const record = this.deps.readRecord()
     const { models, defaultModelId, nextModel } = await loadPelagoDirectOpenCatalog({
       explicitUserModelOption: this.userPickedModel ? this.selected.get('model') : undefined,
@@ -110,49 +113,49 @@ export class PelagoDirectSession {
     return {
       ...buildDirectProviderHandleLink(this.deps.sessionId, this.deps.fence, record),
       reportedOptions: Object.fromEntries(this.selected),
-      catalogListing: {
-        models,
-        ...(defaultModelId ? { configuredDefault: { modelId: defaultModelId } } : {})
-      }
+      catalogListing: { models, ...(defaultModelId ? { configuredDefault: { modelId: defaultModelId } } : {}) }
     }
   }
 
   setOption(key: string, value: string): Readonly<Record<string, string>> {
-    if (key === 'model') {
-      this.userPickedModel = true
-    }
+    if (key === 'model') { this.userPickedModel = true }
     return applyPelagoDirectOption(this.selected, key, value)
   }
 
   async dispatch(input: DirectDispatchInput): Promise<AgentSessionDispatchOutcome> {
-    if (this.closed || (input.isCurrent && !input.isCurrent())) {
-      return rejectDirectDispatch('providerExited')
-    }
-    if (this.activeTurn || this.dispatching) {
-      return rejectDirectDispatch('queueFull')
-    }
+    const exited = () => this.closed || (input.isCurrent ? !input.isCurrent() : false)
+    if (exited()) { return rejectDirectDispatch('providerExited') }
     const text = extractDirectUserText(input.body)
-    if (!text && !hasDirectDispatchContent(input.body.blocks)) {
-      return rejectDirectDispatch('attachmentUnreadable')
-    }
+    if (!text && !hasDirectDispatchContent(input.body.blocks)) { return rejectDirectDispatch('attachmentUnreadable') }
     input.signal?.throwIfAborted()
-    input.onInputPreparation?.()
-    this.dispatching = true
+    if (this.dispatchLaunchPromise) {
+      await raceWithUnrefTimeout(this.dispatchLaunchPromise, 5_000)
+      input.signal?.throwIfAborted()
+      if (exited()) { return rejectDirectDispatch('providerExited') }
+    }
+    let alreadyPrepared = false
+    if (this.activeTurn) {
+      const steerRes = await steerActivePelagoDirectTurn({
+        dispatch: input, text, active: this.activeTurn, sink: this.deps.sink,
+        heldSends: this.heldSends, selected: this.selected, isClosed: () => this.closed
+      })
+      if (steerRes.outcome) { return steerRes.outcome }
+      alreadyPrepared = steerRes.prepared
+    }
+    if (this.activeTurn || this.dispatchLaunchPromise) { return rejectDirectDispatch('queueFull') }
+    if (!alreadyPrepared) { input.onInputPreparation?.() }
+    let releaseLaunch!: () => void
+    this.dispatchLaunchPromise = new Promise<void>((r) => { releaseLaunch = r })
     try {
-      return await this.runAuthorizedDispatch(input, text)
+      return await this.runAuthorizedDispatch(input, text, alreadyPrepared)
     } finally {
-      this.dispatching = false
+      this.dispatchLaunchPromise = null
+      releaseLaunch()
     }
   }
 
-  private async resolveDispatchTarget(
-    input: DirectDispatchInput,
-    bot: Bot | null,
-    isLocalCommand: boolean
-  ) {
-    if (isLocalCommand) {
-      return null
-    }
+  private async resolveDispatchTarget(input: DirectDispatchInput, bot: Bot | null, isLocalCommand: boolean) {
+    if (isLocalCommand) { return null }
     return resolvePelagoDirectSelection({
       turnModelOption: input.executionOptions?.model,
       explicitUserModelOption: this.userPickedModel ? this.selected.get('model') : undefined,
@@ -165,7 +168,8 @@ export class PelagoDirectSession {
 
   private async runAuthorizedDispatch(
     input: DirectDispatchInput,
-    text: string
+    text: string,
+    alreadyPrepared = false
   ): Promise<AgentSessionDispatchOutcome> {
     const isLocalHelp = isPelagoDirectHelpCommand(text, input.body.blocks)
     const isLocalPipeline =
@@ -186,8 +190,10 @@ export class PelagoDirectSession {
 
     this.heldSends.add(input.clientMessageId)
     try {
-      await input.beforeDispatch?.()
-      input.onExecutionSnapshot?.()
+      if (!alreadyPrepared) {
+        await input.beforeDispatch?.()
+        input.onExecutionSnapshot?.()
+      }
       input.signal?.throwIfAborted()
       if (this.closed || (input.isCurrent && !input.isCurrent())) {
         return rejectDirectDispatch('providerExited')
@@ -220,6 +226,7 @@ export class PelagoDirectSession {
         deps: this.deps, prompts: this.prompts, alwaysAllowed: this.alwaysAllowed,
         unlockedCompactTools: this.unlockedCompactTools, attachedFilesCache: this.attachedFilesCache,
         effectiveWindowCapByModel: this.effectiveWindowCapByModel, mcpBridge: this.mcpBridge,
+        backgroundJobs: this.backgroundJobs,
         shouldEmitCompactionNotice: this.shouldEmitCompactionNotice,
         getPermissionChoice: () => this.permissionChoice, isEnded: () => this.endedEmitted,
         clearActiveIfCurrent: (id) => { if (this.activeTurn?.turnId === id) { this.activeTurn = null } },
@@ -258,6 +265,7 @@ export class PelagoDirectSession {
       return { cancelled: false }
     }
     markPelagoDirectTurnManuallyAborted(this.deps.sessionId, active.turnId)
+    active.steering?.cancelAll('user-cancelled')
     this.prompts.cancelAll()
     cancelExecutionApprovalsForSession(this.deps.sessionId, 'Turn interrupted before approval.')
     active.controller.abort('user-cancelled')
@@ -282,9 +290,12 @@ export class PelagoDirectSession {
       const abortReason = isPelagoDirectTurnInterruptedByUpdate(this.deps.sessionId, active.turnId)
         ? 'update-quit'
         : 'session-closed'
+      active.steering?.cancelAll(abortReason)
       active.controller.abort(abortReason)
     }
+    this.backgroundJobs.disposeAll('session-closed')
     await this.awaitTurnEnd(2_000)
+    await this.backgroundJobs.awaitSettled(1_500)
     active?.releaseRegistry()
     await closeControlledBrowserSession(this.deps.sessionId)
     await this.mcpBridge.close()

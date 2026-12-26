@@ -1,7 +1,8 @@
 // Per-iteration live compaction and SSE stream error recovery helpers for the Pelago Direct turn loop.
 import type { AgentSessionFailureFact } from '../../shared/agent-session/failures/agent-session-failure'
 import type { ModelFabricSelectionRef } from '../../shared/model-fabric/model-fabric-identifiers'
-import type { ModelFabricIrMessage, ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
+import type { ModelFabricIrMessage, ModelFabricIrPart, ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
+import { formatCompletedJobsForModelContext } from './pelago-direct-background-promotion'
 import {
   computeDirectContextBudget,
   estimateIrMessageTokens,
@@ -17,8 +18,13 @@ import {
   rememberModelToolsUnsupported
 } from './pelago-direct-error-recovery'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
+import {
+  appendUserPartsToIrMessages,
+  foldSteeringMessagesIntoIr
+} from './pelago-direct-steering'
 import type { DirectStreamIterationResult } from './pelago-direct-stream-iteration'
 import { capRecentToolResultImages } from './pelago-direct-turn-images'
+import { evaluateZeroBodyCompletion } from './pelago-direct-turn-loop-completion'
 import type { PelagoDirectTurnParams } from './pelago-direct-turn-loop-helpers'
 import {
   applyEmergencyOverflowCompaction,
@@ -185,4 +191,90 @@ export function handleDirectSseStreamError(args: {
     action: 'fail',
     errorMessage: scrubDirectToolText(args.iterOut.streamError ?? '', args.secrets)
   }
+}
+
+/** Drains completed promoted background jobs and queued steering messages at a safe step boundary. */
+export async function injectSafeBoundarySteersAndBackgroundResults(args: {
+  params: PelagoDirectTurnParams
+  messages: ModelFabricIrMessage[]
+}): Promise<{ injectedSteers: number; injectedCompletions: number }> {
+  const { params, messages } = args
+  let injectedCompletions = 0
+  const completed = params.backgroundJobs?.drainCompletedForModelContext() ?? []
+  if (completed.length > 0) {
+    const formatted = formatCompletedJobsForModelContext(completed)
+    if (formatted) {
+      appendUserPartsToIrMessages(messages, [{ kind: 'text', text: formatted }])
+      injectedCompletions = completed.length
+    }
+  }
+  let injectedSteers = 0
+  if (params.steering?.hasPending()) {
+    const folded = await foldSteeringMessagesIntoIr({
+      steering: params.steering,
+      messages,
+      resolveSteerParts: params.resolveSteerMessageParts,
+      emitNotice: params.emitNotice
+    })
+    injectedSteers = folded.count
+  }
+  return { injectedSteers, injectedCompletions }
+}
+
+function appendStreamedAssistantStep(
+  iterOut: DirectStreamIterationResult,
+  messages: ModelFabricIrMessage[]
+): void {
+  const textParts: ModelFabricIrPart[] =
+    iterOut.textParts.length > 0
+      ? iterOut.textParts
+      : iterOut.text.trim()
+        ? [{ kind: 'text', text: iterOut.text }]
+        : []
+  const assistantParts: ModelFabricIrPart[] = [...iterOut.thinkingParts, ...textParts]
+  if (assistantParts.length > 0) {
+    messages.push({ role: 'assistant', parts: assistantParts })
+  }
+}
+
+export type ZeroToolStepDecision =
+  | { action: 'complete' }
+  | { action: 'steer_continue' }
+  | { action: 'retry'; reasoningOnlyRetries: number }
+  | { action: 'fail'; errorMessage: string }
+
+/**
+ * Evaluates zero-tool completion while guaranteeing steers arriving during pure-text streaming or
+ * right before turn completion continue seamlessly instead of dropping or racing.
+ */
+export async function resolveZeroToolStepWithSteering(args: {
+  params: PelagoDirectTurnParams
+  iterOut: DirectStreamIterationResult
+  messages: ModelFabricIrMessage[]
+  reasoningOnlyRetries: number
+  iteration: number
+  maxIterations: number
+}): Promise<ZeroToolStepDecision> {
+  const { params, iterOut, messages } = args
+  if (params.steering?.hasPending()) {
+    appendStreamedAssistantStep(iterOut, messages)
+    await injectSafeBoundarySteersAndBackgroundResults({ params, messages })
+    return { action: 'steer_continue' }
+  }
+  const completion = evaluateZeroBodyCompletion({
+    iterOut,
+    messages,
+    reasoningOnlyRetries: args.reasoningOnlyRetries,
+    iteration: args.iteration,
+    maxIterations: args.maxIterations
+  })
+  if (completion.action === 'retry' || completion.action === 'fail') {
+    return completion
+  }
+  if (params.steering && !params.steering.trySealIfEmpty()) {
+    appendStreamedAssistantStep(iterOut, messages)
+    await injectSafeBoundarySteersAndBackgroundResults({ params, messages })
+    return { action: 'steer_continue' }
+  }
+  return { action: 'complete' }
 }

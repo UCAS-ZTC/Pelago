@@ -22,8 +22,10 @@ import type {
 } from './pelago-direct-attachment-files'
 import type { buildDirectJournalIdentity } from './pelago-direct-journal-input'
 import type { PelagoDirectAttachedFilesCache } from './pelago-direct-local-commands'
+import type { PelagoDirectBackgroundJobRegistry } from './pelago-direct-background-promotion'
 import type { PelagoDirectMcpBridge } from './pelago-direct-mcp-bridge'
 import type { PelagoDirectPromptRegistry } from './pelago-direct-prompt-registry'
+import type { PelagoDirectSteeringQueue } from './pelago-direct-steering'
 import type { DirectStandingInstructionsSnapshot } from './pelago-direct-standing-instructions'
 import type { PelagoDirectInteractionMode } from './pelago-direct-tool-definitions'
 import type { PelagoDirectCollabServices } from './pelago-direct-collab-types'
@@ -167,6 +169,8 @@ export type RunPelagoDirectSessionTurnParams = {
   ) => Promise<PelagoVerifiedArtifact | null>
   pelagoDirectCollab?: PelagoDirectCollabServices
   mcpBridge?: PelagoDirectMcpBridge
+  steering?: PelagoDirectSteeringQueue
+  backgroundJobs?: PelagoDirectBackgroundJobRegistry
   unlockedCompactTools?: Set<string>
   effectiveWindowCapTokens?: number
   onEffectiveWindowNarrowed?: (capTokens: number) => void

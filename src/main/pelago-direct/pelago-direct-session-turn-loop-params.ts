@@ -29,6 +29,7 @@ import type { DirectContextBudget } from './pelago-direct-context-budget'
 import type { DirectModelContextProfile } from './pelago-direct-context-usage'
 import type { PelagoDirectCompactToolController } from './pelago-direct-compact-tools'
 import { resolveTurnDepartments } from './pelago-direct-local-commands'
+import { createDirectSteerPartsResolver } from './pelago-direct-session-turn-launch'
 import type { RunPelagoDirectSessionTurnParams } from './pelago-direct-session-types'
 import type { PelagoDirectTurnParams } from './pelago-direct-turn-loop-helpers'
 import type { PelagoDirectPermissionMode } from './pelago-direct-tool-definitions'
@@ -139,7 +140,7 @@ export async function replayAndScrubDirectTurnHistory(input: {
   const { args, contextBudget, replayImageLimit, imageOpts, vaultSecrets, emitNotice } = input
   const replay = await replayJournalToIrMessagesWithMeta(args.reads(), {
     signal: args.controller.signal,
-    skipItemIds: args.skipIds,
+    skipItemIds: args.steering?.trackedUserItemIds ?? args.skipIds,
     maxTokens: contextBudget.replayTokenBudget,
     maxBytes: contextBudget.replayMaxBytes,
     perMessageMaxBytes: contextBudget.perMessageReplayBytes,
@@ -217,8 +218,15 @@ export function buildPelagoDirectTurnLoopParams(input: {
   webAccessPolicy: PelagoWebAccessPolicy
   checkBudgetHardLocked?: PelagoDirectTurnParams['checkBudgetHardLocked']
   mcpTools: readonly PelagoDirectMcpToolMeta[]
+  imageOpts?: Parameters<typeof resolveDirectUserMessageParts>[1]
+  readonlyAllowedFilesMutable?: string[]
 }): PelagoDirectTurnParams {
   const { args, liveBot, personaUnavailable, accessors, assembled } = input
+  const resolveSteerMessageParts = createDirectSteerPartsResolver({
+    args, actsForOwner: input.actsForOwner, imageOpts: input.imageOpts,
+    readonlyAllowedFilesMutable: input.readonlyAllowedFilesMutable
+  })
+  const liveReadonlyFiles = input.readonlyAllowedFilesMutable ?? input.readonlyAllowedFiles
   return {
     sessionId: args.sessionId,
     agent: 'pelago-direct',
@@ -228,9 +236,7 @@ export function buildPelagoDirectTurnLoopParams(input: {
     hasBoundPersona: input.hasBoundPersona && !personaUnavailable,
     allowAutonomousA2a: accessors.allowAutonomousA2a,
     getAllowAutonomousA2a: accessors.getAllowAutonomousA2a,
-    ...(args.onEffectiveWindowNarrowed
-      ? { onEffectiveWindowNarrowed: args.onEffectiveWindowNarrowed }
-      : {}),
+    ...(args.onEffectiveWindowNarrowed ? { onEffectiveWindowNarrowed: args.onEffectiveWindowNarrowed } : {}),
     isStructuredWorkerSession: input.isStructuredWorkerSession,
     getIsStructuredWorkerSession: accessors.getIsStructuredWorkerSession,
     actsForOwner: input.actsForOwner,
@@ -261,9 +267,7 @@ export function buildPelagoDirectTurnLoopParams(input: {
     signal: args.controller.signal,
     contextProfile: assembled.contextProfile,
     contextBudget: assembled.contextBudget,
-    ...(assembled.compactToolController
-      ? { compactToolController: assembled.compactToolController }
-      : {}),
+    ...(assembled.compactToolController ? { compactToolController: assembled.compactToolController } : {}),
     toolsDisabled: assembled.toolsDisabled,
     replayCompactedNoticeEmitted: input.replayCompactedNoticeEmitted,
     maxToolResultBytes: assembled.contextBudget.perToolResultBytes,
@@ -271,21 +275,11 @@ export function buildPelagoDirectTurnLoopParams(input: {
     vaultSecrets: input.vaultSecrets,
     resolveCallerVaultScope: input.resolveCallerVaultScope,
     vaultProxyEnabled: assembled.hasVaultProxy,
-    ...(assembled.hasControlledBrowser !== undefined
-      ? { hasControlledBrowser: assembled.hasControlledBrowser }
-      : {}),
-    ...(input.liveReadonlyAllowedDirs?.length
-      ? { readonlyAllowedDirs: input.liveReadonlyAllowedDirs }
-      : {}),
-    ...(input.liveWritableAllowedDirs?.length
-      ? { writableAllowedDirs: input.liveWritableAllowedDirs }
-      : {}),
-    ...(input.liveReadonlyAllowedWorkspaces?.length
-      ? { readonlyAllowedWorkspaces: input.liveReadonlyAllowedWorkspaces }
-      : {}),
-    ...(input.readonlyAllowedFiles.length > 0
-      ? { readonlyAllowedFiles: input.readonlyAllowedFiles }
-      : {}),
+    ...(assembled.hasControlledBrowser !== undefined ? { hasControlledBrowser: assembled.hasControlledBrowser } : {}),
+    ...(input.liveReadonlyAllowedDirs?.length ? { readonlyAllowedDirs: input.liveReadonlyAllowedDirs } : {}),
+    ...(input.liveWritableAllowedDirs?.length ? { writableAllowedDirs: input.liveWritableAllowedDirs } : {}),
+    ...(input.liveReadonlyAllowedWorkspaces?.length ? { readonlyAllowedWorkspaces: input.liveReadonlyAllowedWorkspaces } : {}),
+    ...(liveReadonlyFiles.length > 0 || (args.steering && input.actsForOwner) ? { readonlyAllowedFiles: liveReadonlyFiles } : {}),
     ...(accessors.getBotToolsToken ? { getBotToolsToken: accessors.getBotToolsToken } : {}),
     ...(input.allowedTiers ? { allowedTiers: input.allowedTiers } : {}),
     webAccessPolicy: input.webAccessPolicy,
@@ -293,11 +287,12 @@ export function buildPelagoDirectTurnLoopParams(input: {
     ...(input.checkBudgetHardLocked ? { checkBudgetHardLocked: input.checkBudgetHardLocked } : {}),
     ...(args.saveVerifiedArtifact ? { saveVerifiedArtifact: args.saveVerifiedArtifact } : {}),
     ...(args.loadVerifiedArtifact ? { loadVerifiedArtifact: args.loadVerifiedArtifact } : {}),
+    ...(args.steering ? { steering: args.steering } : {}),
+    ...(args.backgroundJobs ? { backgroundJobs: args.backgroundJobs } : {}),
+    ...(resolveSteerMessageParts ? { resolveSteerMessageParts } : {}),
+    isEnded: args.isEnded,
     ...(assembled.hasExposedMcp && args.mcpBridge
-      ? {
-          mcpTools: input.mcpTools,
-          callMcpTool: (name, toolArgs, signal) => args.mcpBridge!.callTool(name, toolArgs, signal)
-        }
+      ? { mcpTools: input.mcpTools, callMcpTool: (name, toolArgs, signal) => args.mcpBridge!.callTool(name, toolArgs, signal) }
       : {})
   }
 }

@@ -17,6 +17,7 @@ import {
   scrubAndBoundDirectInput
 } from './pelago-direct-journal-input'
 import { buildDirectJournalPayload, scrubDirectToolText } from './pelago-direct-output-sanitizer'
+import { STEER_SKIPPED_TOOL_OUTPUT } from './pelago-direct-steering'
 import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
 import { isPelagoDirectToolName } from './pelago-direct-tool-definitions'
 import {
@@ -109,6 +110,11 @@ export async function dispatchDirectToolCall(
     const errText = `Invalid tool arguments: ${parsed.error}`
     emitToolRow('failed', errText)
     return makeDirectToolResult(call, errText, true, ctx.secrets, undefined, ctx.maxToolResultBytes)
+  }
+
+  if (ctx.steering?.hasPending() && call.name !== ENABLE_TOOLS_TOOL_NAME) {
+    emitToolRow('completed', STEER_SKIPPED_TOOL_OUTPUT)
+    return makeDirectToolResult(call, STEER_SKIPPED_TOOL_OUTPUT, false, ctx.secrets, undefined, ctx.maxToolResultBytes)
   }
 
   if (call.name === ENABLE_TOOLS_TOOL_NAME) {
