@@ -18,6 +18,7 @@ import { matchesSettingsSearch } from '../search/settings-search'
 import { useAppStore } from '../../../store/index'
 import { OrcaUninstallSection } from './uninstall/OrcaUninstallSection'
 import { PelagoCompanySnapshotDialog } from '@/components/pelago-org/PelagoCompanySnapshotDialog'
+import { PelagoStorageDiagnosticsCard } from './PelagoStorageDiagnosticsCard'
 import { ownBotHost } from '@/lib/bot-hosts'
 import { emitBotsChangedWindowEvent } from '@/lib/bots-changed-window-event'
 import { DeleteAccountSection } from './account-deletion/DeleteAccountSection'
@@ -210,6 +211,18 @@ export function AdvancedPane({ settings, updateSettings }: AdvancedPaneProps): R
         onOpenChange={setSnapshotOpen}
         onImported={() => emitBotsChangedWindowEvent(ownBotHost().hostId)}
       />
+
+      <SettingsGroup
+        title={t('pelago.storage.settingsGroupTitle', 'Storage & Data')}
+        description={t(
+          'pelago.storage.settingsGroupDesc',
+          'Inspect local SQLite, WAL, search index, and Model Routing Center ledger disk usage and reclaim unused space safely.'
+        )}
+      >
+        <SearchableSetting {...getAdvancedSearchEntry().storageReclaim} id="advanced-storage-reclaim">
+          <PelagoStorageDiagnosticsCard />
+        </SearchableSetting>
+      </SettingsGroup>
 
       <SettingsGroup
         title={t('auto.components.settings.AdvancedPane.network', 'Network')}

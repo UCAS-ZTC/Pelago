@@ -9,7 +9,8 @@ import {
 import {
   hasTableColumn,
   openWalDatabase,
-  runInWalTransaction
+  runInWalTransaction,
+  shrinkAndReclaimIdleWalDatabase
 } from '../../sqlite/open-wal-database'
 import type SyncDatabase from '../../sqlite/sync-database'
 import {
@@ -79,13 +80,7 @@ export class PelagoArtifactsStore {
   }
 
   shrinkMemory(): void {
-    if (!this.db.isTransaction) {
-      try {
-        this.db.pragma('shrink_memory')
-      } catch {
-        // Best-effort page cache release.
-      }
-    }
+    shrinkAndReclaimIdleWalDatabase(this.db)
   }
 
   save(artifact: PelagoVerifiedArtifact): PelagoVerifiedArtifact {

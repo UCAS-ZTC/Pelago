@@ -9,7 +9,11 @@ import type {
   PelagoModelUsageEventInput
 } from '../../../shared/ztc-bots/pelago-model-finops-types'
 import type { CacheAffinityEntry } from '../../model-fabric/model-fabric-cache-affinity'
-import { hasTableColumn, openWalDatabase } from '../../sqlite/open-wal-database'
+import {
+  hasTableColumn,
+  openWalDatabase,
+  shrinkAndReclaimIdleWalDatabase
+} from '../../sqlite/open-wal-database'
 import type SyncDatabase from '../../sqlite/sync-database'
 import {
   aggregateUsageEventRows,
@@ -84,7 +88,7 @@ export class PelagoModelLedgerStore {
 
   close(): void { if (!this.closed) { this.closed = true; this.db.close() } }
   dispose(): void { this.close() }
-  shrinkMemory(): void { if (!this.closed && !this.db.isTransaction) { try { this.db.pragma('shrink_memory') } catch {} } }
+  shrinkMemory(): void { if (!this.closed) { shrinkAndReclaimIdleWalDatabase(this.db) } }
 
   pruneExpired(now = Date.now(), force = false): void {
     if (this.closed || (!force && now - this.lastPrunedAt < PRUNE_INTERVAL_MS)) { return }

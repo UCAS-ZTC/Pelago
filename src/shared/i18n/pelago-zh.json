@@ -6795,6 +6795,47 @@
         "saveFailed": "保存定时简报设置失败。"
       }
     },
+    "storage": {
+      "alreadyCompactBanner": "已检查 {{count}} 个数据库（共 {{after}}），当前空间已处于紧凑状态。",
+      "cardDesc": "对本机所有 Pelago 数据库执行安全的 WAL 截断与增量空间回收，不会删除对话记录或配置。",
+      "cardTitle": "本机数据库存储",
+      "categories": {
+        "artifacts": "溯源产物",
+        "botRuntime": "员工运行时",
+        "cards": "动态简报卡片",
+        "companyOrg": "组织与治理",
+        "modelRouting": "模型路由中心",
+        "orchestration": "协同编排",
+        "other": "其他本机数据",
+        "pipelines": "SOP 流水线",
+        "profileState": "工作区状态",
+        "searchIndex": "AI Vault 搜索索引",
+        "sessionJournal": "会话日志"
+      },
+      "keywords": {
+        "disk": "磁盘",
+        "reclaim": "释放磁盘空间",
+        "sqlite": "sqlite",
+        "storage": "存储",
+        "vacuum": "压缩清理"
+      },
+      "loadError": "无法读取本机存储诊断信息。",
+      "loading": "正在统计本机数据库占用…",
+      "metricDatabases": "数据库数量",
+      "metricReclaimable": "可回收估算",
+      "metricTotal": "总磁盘占用",
+      "metricWal": "WAL 日志",
+      "reclaimBtn": "释放磁盘空间",
+      "reclaimError": "释放磁盘空间失败，请等待活跃任务完成后重试。",
+      "reclaimedBanner": "已安全释放 {{reclaimed}}（{{before}} → {{after}}），覆盖 {{count}} 个数据库。",
+      "reclaimingBtn": "正在释放…",
+      "refreshAria": "刷新磁盘占用统计",
+      "settingsGroupDesc": "查看本机 SQLite、WAL 日志、全文搜索索引与模型路由中心账本的磁盘占用，并安全释放闲置空间。",
+      "settingsGroupTitle": "存储与数据",
+      "toggleDetailsHide": "收起数据库明细",
+      "toggleDetailsShow": "展开各数据库明细（{{count}}）",
+      "webUnsupported": "磁盘空间释放功能仅可在 Pelago 桌面端使用。"
+    },
     "snapshot": {
       "chooseImportBtn": "导入 .pelago.json…",
       "confirmImportBtn": "确认应用快照",

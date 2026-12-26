@@ -2,6 +2,7 @@
 // shapes. A newer Orca's file opens read-only unless every step this build lacks left its floor alone.
 import type SyncDatabase from '../sqlite/sync-database'
 import {
+  assertSqliteForeignKeyIntegrity,
   migrateSqliteSchema,
   type SqliteMigration,
   type SqliteSchemaAccess
@@ -250,6 +251,7 @@ export function migrateBotItems(db: SyncDatabase): SqliteSchemaAccess {
   if (access === 'current') {
     db.exec(BOT_ITEMS_INDEX_SQL)
     ensureActiveItemLinksTable(db, ACTIVE_ITEM_LINKS_TRIGGERS_SQL)
+    assertSqliteForeignKeyIntegrity(db, 'bot-items')
   }
   return access
 }

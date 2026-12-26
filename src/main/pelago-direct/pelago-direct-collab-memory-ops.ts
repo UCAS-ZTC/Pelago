@@ -1,4 +1,5 @@
 // Governed shared & department memory operations for Pelago Direct native collaboration tools.
+import { scoreSharedMemoryLineMatch } from '../../shared/text/cjk-tokenizer'
 import type { Bot } from '../../shared/bot-types'
 import { normalizeBotOrg } from '../../shared/ztc-bots/pelago-org-tree'
 import { ztcBotSharedMemoryEnabled } from '../../shared/ztc-bots/ztc-shared-bot-contract'
@@ -38,39 +39,29 @@ import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 const MAX_COMPANY_MEMORY_FACT_CHARS = 2_000
 const MAX_DEPARTMENT_MEMORY_CHARS = 120_000
 
-function searchRawSharedMemory(
+export function searchRawSharedMemory(
   raw: { memory: string | null; topics?: readonly { name: string; content: string | null }[] },
   query: string
 ): { file: string; line: number; text: string }[] {
-  const terms = query
-    .toLowerCase()
-    .split(/\s+/)
-    .filter((w) => w.length > 0)
-  if (terms.length === 0) {
-    return []
-  }
-  const matches: { file: string; line: number; text: string }[] = []
-  const scan = (file: string, content: string | null) => {
-    if (!content) {
-      return
-    }
+  const trimmed = query.trim()
+  if (!trimmed) { return [] }
+  const scored: { file: string; line: number; text: string; score: number; order: number }[] = []
+  let order = 0
+  const scan = (file: string, content: string | null): void => {
+    if (!content) { return }
     const lines = content.split(/\r?\n/)
-    for (let i = 0; i < lines.length && matches.length < 25; i += 1) {
+    for (let i = 0; i < lines.length; i += 1) {
       const line = lines[i]!
-      const lower = line.toLowerCase()
-      if (terms.every((t) => lower.includes(t))) {
-        matches.push({ file, line: i + 1, text: line.trim().slice(0, 280) })
+      const score = scoreSharedMemoryLineMatch(line, trimmed)
+      if (score > 0) {
+        scored.push({ file, line: i + 1, text: line.trim().slice(0, 280), score, order: order++ })
       }
     }
   }
   scan('MEMORY.md', raw.memory)
-  for (const topic of raw.topics ?? []) {
-    if (matches.length >= 25) {
-      break
-    }
-    scan(`memory/${topic.name}`, topic.content)
-  }
-  return matches
+  for (const topic of raw.topics ?? []) { scan(`memory/${topic.name}`, topic.content) }
+  scored.sort((a, b) => b.score - a.score || a.order - b.order)
+  return scored.slice(0, 25).map(({ file, line, text }) => ({ file, line, text }))
 }
 
 async function authorizeInProcessBotGovernance(
@@ -140,13 +131,11 @@ export async function readCollabSharedMemory(
     throw new Error(`Not authorized to read department memory for ${targetDeptId}.`)
   }
   const text = await readPelagoDepartmentMemory(targetDeptId)
-  return {
-    scope: 'department',
-    departmentId: dept.deptId,
-    departmentName: dept.name,
-    text: text.slice(0, 12_000),
-    truncated: text.length > 12_000
+  if (input.query?.trim()) {
+    const q = input.query.trim()
+    return { scope: 'department', departmentId: dept.deptId, departmentName: dept.name, query: q, matches: searchRawSharedMemory({ memory: text }, q) }
   }
+  return { scope: 'department', departmentId: dept.deptId, departmentName: dept.name, text: text.slice(0, 12_000), truncated: text.length > 12_000 }
 }
 
 export async function writeCollabSharedMemory(

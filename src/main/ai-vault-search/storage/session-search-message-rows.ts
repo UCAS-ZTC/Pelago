@@ -1,6 +1,7 @@
 import type SyncDatabase from '../../sqlite/sync-database'
 import type { TranscriptMessage } from '../../ai-vault/transcripts/session-transcript-consumers'
-import { identifierShadowText } from './session-search-identifier-split'
+import { segmentCjkText } from '../../../shared/text/cjk-tokenizer'
+import { sessionSearchShadowText } from './session-search-identifier-split'
 
 const CHUNK_TARGET_CHARS = 8000
 
@@ -93,10 +94,11 @@ export function insertSearchMessage(
     message.timestamp,
     message.textTruncated ? 1 : 0
   ).lastInsertRowid
-  const user = message.role === 'user' ? text : ''
-  const assistant = message.role === 'assistant' ? text : ''
-  const tool = message.role === 'tool' ? text : ''
-  stmts.insertFts.run(id, user, assistant, tool, identifierShadowText(text))
+  const indexedText = segmentCjkText(text)
+  const user = message.role === 'user' ? indexedText : ''
+  const assistant = message.role === 'assistant' ? indexedText : ''
+  const tool = message.role === 'tool' ? indexedText : ''
+  stmts.insertFts.run(id, user, assistant, tool, sessionSearchShadowText(text))
 }
 
 /** Delete matching metadata and FTS rows in the caller’s transaction; limit retention work per step. */

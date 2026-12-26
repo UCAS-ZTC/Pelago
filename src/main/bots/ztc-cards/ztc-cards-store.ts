@@ -3,7 +3,11 @@ import {
   ZTC_CARD_SHARED_OWNER_ID,
   type ZtcCardRecord
 } from '../../../shared/ztc-cards/ztc-card-types'
-import { hasTableColumn, openWalDatabase } from '../../sqlite/open-wal-database'
+import {
+  hasTableColumn,
+  openWalDatabase,
+  shrinkAndReclaimIdleWalDatabase
+} from '../../sqlite/open-wal-database'
 import type SyncDatabase from '../../sqlite/sync-database'
 import {
   ZTC_CARDS_SCHEMA,
@@ -51,13 +55,7 @@ export class ZtcCardsStore {
   }
 
   shrinkMemory(): void {
-    if (!this.db.isTransaction) {
-      try {
-        this.db.pragma('shrink_memory')
-      } catch {
-        // Best-effort page cache release.
-      }
-    }
+    shrinkAndReclaimIdleWalDatabase(this.db)
   }
 
   pruneExpired(now = Date.now()): number {

@@ -12,7 +12,8 @@ import { TEXT_TASK_PROMPT_OPENINGS } from '../../../shared/text-generation/text-
 // Cache transcript content verbatim; outbound snippet policy belongs at the transport boundary.
 
 // Bump to discard and rebuild this transcript-derived cache.
-export const SESSION_SEARCH_SCHEMA_VERSION = 8
+// v9: zero-dependency CJK word segmentation + bigram shadow indexing for Chinese/mixed search recall.
+export const SESSION_SEARCH_SCHEMA_VERSION = 9
 
 // Keep paths and C++ intact; omit # so #123 also matches 123.
 const TOKENIZER = `tokenize="unicode61 tokenchars '_.-/+'"`

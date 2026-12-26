@@ -194,6 +194,7 @@ describe('Pelago Windows NSIS transactional upgrade rollback', () => {
       'pelago-progress.nsh',
       'orca-installer-hooks.nsh',
       'orca-process-check.nsh',
+      'pelago-explorer-context-menu.nsh',
       'pelago-installer-test-harness.nsi'
     ]
 
@@ -268,6 +269,29 @@ describe('Pelago Windows NSIS transactional upgrade rollback', () => {
 
     expect(hooksNsh).toContain('!insertmacro PELAGO_POST_INSTALL_VERIFY')
     expect(hooksNsh).toContain('!insertmacro PELAGO_POST_INSTALL_COMMIT')
+    expect(hooksNsh).toContain('!include "${__FILEDIR__}\\pelago-explorer-context-menu.nsh"')
+    expect(hooksNsh).toContain('!insertmacro PELAGO_INSTALL_EXPLORER_CONTEXT_MENU')
+    expect(hooksNsh).toContain('!insertmacro PELAGO_UNINSTALL_EXPLORER_CONTEXT_MENU')
+  })
+
+  it('scopes optional Explorer folder context menu strictly to HKCU Directory\\shell\\Pelago and cleans up on uninstall', () => {
+    const ctxMenuNsh = readNsis('pelago-explorer-context-menu.nsh')
+    expect(ctxMenuNsh).toContain("Add 'Open with ${PRODUCT_NAME}' to folder context menu")
+    expect(ctxMenuNsh).toContain('在文件夹右键菜单添加「用 ${PRODUCT_NAME} 打开」')
+    expect(ctxMenuNsh).toContain('WriteRegStr HKCU "Software\\Classes\\Directory\\shell\\Pelago"')
+    expect(ctxMenuNsh).toContain(
+      'WriteRegStr HKCU "Software\\Classes\\Directory\\Background\\shell\\Pelago"'
+    )
+    expect(ctxMenuNsh).toContain('DeleteRegKey HKCU "Software\\Classes\\Directory\\shell\\Pelago"')
+    expect(ctxMenuNsh).toContain(
+      'DeleteRegKey HKCU "Software\\Classes\\Directory\\Background\\shell\\Pelago"'
+    )
+    // Must NEVER touch HKLM, SHELL_CONTEXT, or hijack file associations.
+    const activeLines = stripNsisComments(ctxMenuNsh).join('\n')
+    expect(activeLines).not.toMatch(/\bHKLM\b/i)
+    expect(activeLines).not.toMatch(/\bSHELL_CONTEXT\b/)
+    expect(activeLines).not.toMatch(/OpenWithProgids|FileExts|\\\*\\shell/i)
+    expect(ctxMenuNsh).toContain('${If} $installMode != "all"')
   })
 
   it('enforces same-volume sibling atomic backup staging, lock retries, reparse-point safety, and userData exclusion', () => {

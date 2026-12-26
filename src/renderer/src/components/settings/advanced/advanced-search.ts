@@ -103,6 +103,20 @@ export const getAdvancedSearchEntry = createLocalizedCatalog(
           ...translateSearchKeyword('pelago.snapshot.keywords.pelagoJson', '.pelago.json')
         ]
       },
+      storageReclaim: {
+        title: translate('pelago.storage.settingsGroupTitle', 'Storage & Data'),
+        description: translate(
+          'pelago.storage.settingsGroupDesc',
+          'Inspect local SQLite, WAL, search index, and Model Routing Center ledger disk usage and reclaim unused space safely.'
+        ),
+        keywords: [
+          ...translateSearchKeyword('pelago.storage.keywords.storage', 'storage'),
+          ...translateSearchKeyword('pelago.storage.keywords.disk', 'disk'),
+          ...translateSearchKeyword('pelago.storage.keywords.reclaim', 'reclaim space'),
+          ...translateSearchKeyword('pelago.storage.keywords.sqlite', 'sqlite'),
+          ...translateSearchKeyword('pelago.storage.keywords.vacuum', 'vacuum')
+        ]
+      },
       uninstall: {
         title: translate('settings.uninstall.title', 'Uninstall Orca'),
         description: translate(
@@ -151,6 +165,7 @@ export function getAdvancedPaneSearchEntries(
     getAdvancedSearchEntry().cloudCompatibility,
     getAdvancedSearchEntry().http1Compatibility,
     getAdvancedSearchEntry().companySnapshot,
+    getAdvancedSearchEntry().storageReclaim,
     getAdvancedSearchEntry().uninstall,
     ...(options.includeDeleteAccount ? [getAdvancedSearchEntry().deleteAccount] : [])
   ]

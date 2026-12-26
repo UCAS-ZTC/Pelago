@@ -6795,6 +6795,47 @@
         "saveFailed": "儲存定時簡報設定失敗。"
       }
     },
+    "storage": {
+      "alreadyCompactBanner": "已檢查 {{count}} 個資料庫（共 {{after}}），目前空間已處於緊湊狀態。",
+      "cardDesc": "對本機所有 Pelago 資料庫執行安全的 WAL 截斷與增量空間回收，不會刪除對話記錄或設定。",
+      "cardTitle": "本機資料庫儲存",
+      "categories": {
+        "artifacts": "溯源產物",
+        "botRuntime": "員工執行階段",
+        "cards": "動態簡報卡片",
+        "companyOrg": "組織與治理",
+        "modelRouting": "模型路由中心",
+        "orchestration": "協同編排",
+        "other": "其他本機資料",
+        "pipelines": "SOP 流程管線",
+        "profileState": "工作區狀態",
+        "searchIndex": "AI Vault 搜尋索引",
+        "sessionJournal": "會話日誌"
+      },
+      "keywords": {
+        "disk": "磁碟",
+        "reclaim": "釋放磁碟空間",
+        "sqlite": "sqlite",
+        "storage": "儲存",
+        "vacuum": "壓縮清理"
+      },
+      "loadError": "無法讀取本機儲存診斷資訊。",
+      "loading": "正在統計本機資料庫佔用…",
+      "metricDatabases": "資料庫數量",
+      "metricReclaimable": "可回收估算",
+      "metricTotal": "總磁碟佔用",
+      "metricWal": "WAL 日誌",
+      "reclaimBtn": "釋放磁碟空間",
+      "reclaimError": "釋放磁碟空間失敗，請等待活躍任務完成後重試。",
+      "reclaimedBanner": "已安全釋放 {{reclaimed}}（{{before}} → {{after}}），涵蓋 {{count}} 個資料庫。",
+      "reclaimingBtn": "正在釋放…",
+      "refreshAria": "重新整理磁碟佔用統計",
+      "settingsGroupDesc": "檢視本機 SQLite、WAL 日誌、全文搜尋索引與模型路由中心帳本的磁碟佔用，並安全釋放閒置空間。",
+      "settingsGroupTitle": "儲存與資料",
+      "toggleDetailsHide": "收起資料庫明細",
+      "toggleDetailsShow": "展開各資料庫明細（{{count}}）",
+      "webUnsupported": "磁碟空間釋放功能僅可在 Pelago 桌面端使用。"
+    },
     "snapshot": {
       "chooseImportBtn": "匯入 .pelago.json…",
       "confirmImportBtn": "確認套用快照",

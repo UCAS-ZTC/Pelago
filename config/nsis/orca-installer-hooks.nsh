@@ -3,6 +3,7 @@
 !include "${__FILEDIR__}\orca-process-check.nsh"
 !include "${__FILEDIR__}\orca-user-path-cleanup.nsh"
 !include "${__FILEDIR__}\orca-other-install-check.nsh"
+!include "${__FILEDIR__}\pelago-explorer-context-menu.nsh"
 
 ; #10138/#23225: electron-builder’s APP_ASSOCIATE overwrites the extension’s default without backup,
 ; and APP_UNASSOCIATE never restores it. Register only additive ProgID/OpenWithProgids/SupportedTypes
@@ -181,6 +182,7 @@
   !insertmacro ORCA_REGISTER_DOCUMENT_OPEN_WITH ".mdx" "${MARKDOWN_PROGID}"
   !insertmacro ORCA_REGISTER_DOCUMENT_OPEN_WITH ".csv" "${TABULAR_PROGID}"
   !insertmacro ORCA_REGISTER_DOCUMENT_OPEN_WITH ".tsv" "${TABULAR_PROGID}"
+  !insertmacro PELAGO_INSTALL_EXPLORER_CONTEXT_MENU
   !insertmacro ORCA_REPAIR_MOVED_SHORTCUT "$newStartMenuLink"
   !insertmacro ORCA_REPAIR_MOVED_SHORTCUT "$newDesktopLink"
   !insertmacro PELAGO_REFRESH_SHORTCUT_DESCRIPTION "$newStartMenuLink"
@@ -307,6 +309,7 @@
     !insertmacro ORCA_UNREGISTER_DOCUMENT_OPEN_WITH ".mdx" "${MARKDOWN_PROGID}"
     !insertmacro ORCA_UNREGISTER_DOCUMENT_OPEN_WITH ".csv" "${TABULAR_PROGID}"
     !insertmacro ORCA_UNREGISTER_DOCUMENT_OPEN_WITH ".tsv" "${TABULAR_PROGID}"
+    !insertmacro PELAGO_UNINSTALL_EXPLORER_CONTEXT_MENU
     System::Call "shell32::SHChangeNotify(i,i,i,i) (0x08000000, 0x1000, 0, 0)"
     Pop $2
     Pop $1

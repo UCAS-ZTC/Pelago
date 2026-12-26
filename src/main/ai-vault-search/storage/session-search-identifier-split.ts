@@ -1,4 +1,5 @@
 // Store split identifier terms separately so queries can match part of a symbol or path.
+import { cjkShadowText } from '../../../shared/text/cjk-tokenizer'
 
 const RAW_TOKEN = /[A-Za-z0-9_./-]+/g
 const CAMEL_PIECE = /[A-Z]+(?![a-z])|[A-Z][a-z0-9]*|[a-z0-9]+/g
@@ -95,4 +96,17 @@ export function identifierShadowText(text: string, limit?: number): string {
     return ''
   }
   return identifierShadowTerms(text, limit).join(' ')
+}
+
+/** Combined shadow index column: split code identifiers + CJK bigrams/multi-char words. */
+export function sessionSearchShadowText(text: string, limit?: number): string {
+  const identifiers = identifierShadowText(text, limit)
+  const cjk = cjkShadowText(text, limit)
+  if (!identifiers) {
+    return cjk
+  }
+  if (!cjk) {
+    return identifiers
+  }
+  return `${identifiers} ${cjk}`
 }

@@ -47,6 +47,31 @@ export function writeFloorAfter(migrations: readonly SqliteMigration[], version:
   return 0
 }
 
+/** Asserts zero foreign-key violations (and zero dangling references to dropped tables) before COMMIT. */
+export function assertSqliteForeignKeyIntegrity(
+  db: SyncDatabase,
+  context = 'sqlite-migration'
+): void {
+  const violations = db.prepare('PRAGMA foreign_key_check').all() as {
+    table?: string
+    rowid?: number
+    parent?: string
+    fkid?: number
+  }[]
+  if (violations.length > 0) {
+    const sample = violations
+      .slice(0, 5)
+      .map(
+        (entry) =>
+          `${entry.table ?? '?'}#${entry.rowid ?? '?'}->${entry.parent ?? '?'}`
+      )
+      .join(', ')
+    throw new Error(
+      `SQLite foreign_key_check failed after ${context} (${violations.length} violation(s): ${sample})`
+    )
+  }
+}
+
 /** Runs the steps a file lacks, each one transaction that also records the floor. */
 export function migrateSqliteSchema(
   db: SyncDatabase,
@@ -60,6 +85,7 @@ export function migrateSqliteSchema(
     db.exec('BEGIN IMMEDIATE')
     try {
       db.exec(migrations[step]!.sql)
+      assertSqliteForeignKeyIntegrity(db, `migration step ${step + 1}`)
       writeSqliteWriteFloor(db, writeFloorAfter(migrations, step + 1))
       db.exec(`PRAGMA user_version = ${step + 1}`)
       db.exec('COMMIT')

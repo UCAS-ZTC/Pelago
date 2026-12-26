@@ -14,7 +14,8 @@ import type { PelagoDelegationGrantScope } from '../../../shared/ztc-bots/pelago
 import {
   hasTableColumn,
   openWalDatabase,
-  runInWalTransaction
+  runInWalTransaction,
+  shrinkAndReclaimIdleWalDatabase
 } from '../../sqlite/open-wal-database'
 import type SyncDatabase from '../../sqlite/sync-database'
 import {
@@ -158,7 +159,7 @@ export class PelagoOrgStore {
   }
 
   dispose(): void { if (!this.closed) { this.closed = true; this.db.close() } }
-  shrinkMemory(): void { if (!this.db.isTransaction) { try { this.db.pragma('shrink_memory') } catch {} } }
+  shrinkMemory(): void { shrinkAndReclaimIdleWalDatabase(this.db) }
 
   appendAudit(input: PelagoAuditAppendInput, now = Date.now()): PelagoGovernanceAuditRecord {
     const auditId = `A-${randomUUID().slice(0, 8)}`

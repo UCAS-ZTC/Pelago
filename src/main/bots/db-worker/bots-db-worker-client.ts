@@ -27,6 +27,11 @@ import {
 } from '../pelago-pipelines/pelago-pipelines-ops'
 import { IM_BRIDGE_DB_OPS, type ImBridgeDbRemote } from '../../im-bridge/im-bridge-sqlite-ops'
 import type {
+  PelagoStorageDiagnosticsSnapshot,
+  PelagoStorageReclaimResult
+} from '../../../shared/ztc-bots/pelago-storage-reclaim-contract'
+import type { PelagoDiscoveredDatabase } from '../../sqlite/pelago-storage-discovery'
+import type {
   BotsDbStoreName,
   BotsDbWorkerRequest,
   BotsDbWorkerResponse
@@ -35,6 +40,7 @@ import type {
 const WORKER_ENTRY_FILENAME = 'bots-db-worker-entry.js'
 // One call's budget from dispatch: a cold open (migration, WAL) plus a lock wait.
 const OPERATION_TIMEOUT_MS = 10_000
+const STORAGE_RECLAIM_TIMEOUT_MS = 30_000
 const IDLE_TEARDOWN_MS = 60_000
 const MAX_QUEUED_CALLS = 500
 
@@ -83,10 +89,16 @@ export class BotsDbWorkerClient {
   }
 
   /** One store call in the worker; a store's refusal comes back as the same error. */
-  async call(store: BotsDbStoreName, path: string, op: string, args: unknown[]): Promise<unknown> {
+  async call(
+    store: BotsDbStoreName,
+    path: string,
+    op: string,
+    args: unknown[],
+    timeoutMs = this.timeoutMs
+  ): Promise<unknown> {
     let response: BotsDbWorkerResponse
     try {
-      response = await this.queue.dispatch((id) => ({ id, store, path, op, args }), this.timeoutMs)
+      response = await this.queue.dispatch((id) => ({ id, store, path, op, args }), timeoutMs)
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       if (store !== 'items') {
@@ -186,6 +198,25 @@ export class BotsDbWorkerClient {
     )
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: each op forwards its own arguments to the store method of that name.
     return remote as unknown as ImBridgeDbRemote
+  }
+
+  /** Off-main-thread SQLite storage diagnostics and safe space reclamation across Pelago databases. */
+  storage(): {
+    inspect: (entries: readonly PelagoDiscoveredDatabase[]) => Promise<PelagoStorageDiagnosticsSnapshot>
+    reclaim: (entries: readonly PelagoDiscoveredDatabase[]) => Promise<PelagoStorageReclaimResult>
+  } {
+    return {
+      inspect: async (entries) =>
+        (await this.call('storage', '__storage__', 'inspect', [entries])) as PelagoStorageDiagnosticsSnapshot,
+      reclaim: async (entries) =>
+        (await this.call(
+          'storage',
+          '__storage__',
+          'reclaim',
+          [entries],
+          STORAGE_RECLAIM_TIMEOUT_MS
+        )) as PelagoStorageReclaimResult
+    }
   }
 
   dispose(): void {

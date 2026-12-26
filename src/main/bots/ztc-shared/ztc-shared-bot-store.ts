@@ -1,5 +1,6 @@
 // ZTC shared bot folder (~/.orca/bots/_shared): global SOUL.md, MEMORY.md, memory/*.md, and skills/.
 import { join, resolve } from 'node:path'
+import { scoreSharedMemoryLineMatch } from '../../../shared/text/cjk-tokenizer'
 import {
   botMemoryChange,
   botMemoryDate,
@@ -279,20 +280,21 @@ export async function searchZtcSharedMemory(
   botsRoot: string = botsRootFolder()
 ): Promise<{ file: string; line: string }[]> {
   const snapshot = await readZtcSharedSnapshot(fs, botsRoot)
-  const terms = query.toLowerCase().split(/\s+/).filter(Boolean)
-  if (terms.length === 0) {
+  const trimmedQuery = query.trim()
+  if (!trimmedQuery) {
     return []
   }
-  const matches: { file: string; line: string }[] = []
+  const scored: { file: string; line: string; score: number; order: number }[] = []
+  let order = 0
   const scan = (file: string, content: string): void => {
     for (const raw of content.split(/\r?\n/)) {
       const trimmed = raw.trim()
       if (!trimmed) {
         continue
       }
-      const lower = trimmed.toLowerCase()
-      if (terms.every((term) => lower.includes(term))) {
-        matches.push({ file, line: trimmed })
+      const score = scoreSharedMemoryLineMatch(trimmed, trimmedQuery)
+      if (score > 0) {
+        scored.push({ file, line: trimmed, score, order: order++ })
       }
     }
   }
@@ -308,7 +310,8 @@ export async function searchZtcSharedMemory(
       scan(`memory/${topic}`, content)
     }
   }
-  return matches.slice(0, 100)
+  scored.sort((a, b) => b.score - a.score || a.order - b.order)
+  return scored.slice(0, 100).map(({ file, line }) => ({ file, line }))
 }
 
 export {

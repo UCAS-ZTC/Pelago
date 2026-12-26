@@ -29,6 +29,11 @@ import {
   isPelagoModelLedgerOp
 } from './pelago-model-ledger-ops'
 import { PelagoModelLedgerStore } from '../pelago-model-routing/pelago-model-ledger-store'
+import {
+  inspectPelagoSqliteDatabases,
+  reclaimPelagoSqliteDatabases
+} from '../../sqlite/pelago-storage-reclaim-worker'
+import type { PelagoDiscoveredDatabase } from '../../sqlite/pelago-storage-discovery'
 import type {
   BotsDbStoreName,
   BotsDbWorkerRequest,
@@ -150,6 +155,26 @@ function openModelLedger(path: string): OpenStore {
   }
 }
 
+function openStorage(_path: string): OpenStore {
+  return {
+    call: (op, args) => {
+      const entries = (Array.isArray(args[0]) ? args[0] : []) as readonly PelagoDiscoveredDatabase[]
+      if (op === 'inspect') {
+        return { found: true, value: inspectPelagoSqliteDatabases(entries) }
+      }
+      if (op === 'reclaim') {
+        for (const store of opened.values()) {
+          store.shrinkMemory()
+        }
+        return { found: true, value: reclaimPelagoSqliteDatabases(entries) }
+      }
+      return { found: false }
+    },
+    shrinkMemory: () => undefined,
+    dispose: () => undefined
+  }
+}
+
 /** Each store this worker hosts, by the name requests carry. */
 const STORES: Record<BotsDbStoreName, (path: string) => OpenStore> = {
   items: openItems,
@@ -160,7 +185,8 @@ const STORES: Record<BotsDbStoreName, (path: string) => OpenStore> = {
   artifacts: openArtifacts,
   pipelines: openPipelines,
   imBridge: openImBridge,
-  modelLedger: openModelLedger
+  modelLedger: openModelLedger,
+  storage: openStorage
 }
 
 const opened = new Map<string, OpenStore>()

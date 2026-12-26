@@ -1330,6 +1330,10 @@ import {
   PelagoPipelineUpsertParams
 } from '../ztc-bots/pelago-pipeline-rpc-params'
 import {
+  PelagoStorageDiagnosticsParams,
+  PelagoStorageReclaimParams
+} from '../ztc-bots/pelago-storage-reclaim-contract'
+import {
   PelagoArtifactExtractParams,
   PelagoArtifactGetParams,
   PelagoArtifactListParams,
@@ -2510,6 +2514,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'pelago.pipelines.schedule.set': PelagoPipelineScheduleSetParams,
   'pelago.pipelines.toggle': PelagoPipelineToggleParams,
   'pelago.pipelines.upsert': PelagoPipelineUpsertParams,
+  'pelago.storage.diagnostics': PelagoStorageDiagnosticsParams,
+  'pelago.storage.reclaim': PelagoStorageReclaimParams,
   'pelago.webSearch.getConfig': PelagoWebSearchGetConfigParams,
   'pelago.webSearch.saveConfig': PelagoWebSearchSaveConfigParams,
   'pelago.webSearch.test': PelagoWebSearchTestParams,

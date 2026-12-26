@@ -8,6 +8,7 @@ import type {
   PelagoPipelineTrajectoryEvent
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
 import type { PelagoTaskState } from '../../../shared/ztc-bots/pelago-verified-artifact-contract'
+import { shrinkAndReclaimIdleWalDatabase } from '../../sqlite/open-wal-database'
 import type SyncDatabase from '../../sqlite/sync-database'
 import { openPipelineDatabase, withPipelineTransaction } from './pelago-pipelines-database'
 import { applyRunTransition, type RunTransition } from './pelago-pipeline-transitions'
@@ -56,7 +57,7 @@ export class PelagoPipelinesStore {
   }
 
   dispose(): void { if (!this.closed) { this.closed = true; this.db.close() } }
-  shrinkMemory(): void { if (!this.db.isTransaction) { try { this.db.pragma('shrink_memory') } catch {} } }
+  shrinkMemory(): void { shrinkAndReclaimIdleWalDatabase(this.db) }
   listDefinitions(enabledOnly = false): PelagoPipelineDefinition[] { return selectPipelineDefinitions(this.db, enabledOnly) }
   getDefinition(pipelineId: string): PelagoPipelineDefinition | null { return selectPipelineDefinition(this.db, pipelineId) }
   upsertDefinition(def: PelagoPipelineDefinition): PelagoPipelineDefinition { return upsertPipelineDefinition(this.db, def) }

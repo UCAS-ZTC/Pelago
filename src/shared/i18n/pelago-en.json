@@ -3396,6 +3396,47 @@
         "saveFailed": "Failed to save scheduled briefing settings."
       }
     },
+    "storage": {
+      "alreadyCompactBanner": "Checked {{count}} databases ({{after}}) — storage is already compact.",
+      "cardDesc": "Runs WAL truncation and incremental vacuum across local Pelago databases without deleting conversations or settings.",
+      "cardTitle": "Local Database Storage",
+      "categories": {
+        "artifacts": "Verified Artifacts",
+        "botRuntime": "Employee Runtime",
+        "cards": "Live Briefing Cards",
+        "companyOrg": "Organization & Governance",
+        "modelRouting": "Model Routing Center",
+        "orchestration": "Orchestration",
+        "other": "Other Local Data",
+        "pipelines": "SOP Pipelines",
+        "profileState": "Workspace State",
+        "searchIndex": "AI Vault Search Index",
+        "sessionJournal": "Session Journal"
+      },
+      "keywords": {
+        "disk": "disk",
+        "reclaim": "reclaim space",
+        "sqlite": "sqlite",
+        "storage": "storage",
+        "vacuum": "vacuum"
+      },
+      "loadError": "Could not read local storage diagnostics.",
+      "loading": "Calculating local database usage…",
+      "metricDatabases": "Databases",
+      "metricReclaimable": "Reclaimable",
+      "metricTotal": "Total Footprint",
+      "metricWal": "WAL Logs",
+      "reclaimBtn": "Reclaim Space",
+      "reclaimError": "Could not reclaim disk space. Try again when active tasks finish.",
+      "reclaimedBanner": "Reclaimed {{reclaimed}} ({{before}} → {{after}}) across {{count}} databases.",
+      "reclaimingBtn": "Reclaiming…",
+      "refreshAria": "Refresh storage usage",
+      "settingsGroupDesc": "Inspect local SQLite, WAL, search index, and Model Routing Center ledger disk usage and reclaim unused space safely.",
+      "settingsGroupTitle": "Storage & Data",
+      "toggleDetailsHide": "Hide database breakdown",
+      "toggleDetailsShow": "Show database breakdown ({{count}})",
+      "webUnsupported": "Disk space reclamation is available in the Pelago desktop app."
+    },
     "snapshot": {
       "chooseImportBtn": "Import .pelago.json…",
       "confirmImportBtn": "Apply snapshot",

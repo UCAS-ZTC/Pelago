@@ -1,3 +1,4 @@
+import { extractCjkBigramTerms, segmentCjkText } from '../../../shared/text/cjk-tokenizer'
 import type { SessionSearchScope } from './session-search-engine-types'
 import { identifierShadowTerms } from '../storage/session-search-identifier-split'
 
@@ -36,7 +37,8 @@ export function isLiteralQuery(query: string): boolean {
 
 export function indexTokens(query: string, limit = Number.POSITIVE_INFINITY): string[] {
   const out: string[] = []
-  for (const match of query.matchAll(INDEX_TOKEN)) {
+  const prepared = segmentCjkText(query)
+  for (const match of prepared.matchAll(INDEX_TOKEN)) {
     const token = match[0]
     // Ignore punctuation-only tokens even though FTS5 indexes them.
     if (/[\p{L}\p{N}\p{Co}]/u.test(token)) {
@@ -71,6 +73,11 @@ export function planSessionSearchQuery(
       }
     }
   }
+  for (const bigram of extractCjkBigramTerms(query, 24)) {
+    if (!terms.includes(bigram) && !extra.includes(bigram)) {
+      extra.push(bigram)
+    }
+  }
   return {
     literal,
     truncated,
@@ -80,21 +87,25 @@ export function planSessionSearchQuery(
   }
 }
 
-// Quote terms so punctuation is searched literally rather than parsed as FTS syntax.
+// Quote terms so punctuation, FTS operators, and control NUL bytes are searched literally.
 export function quoteFtsTerm(term: string): string {
-  return `"${term.replaceAll('"', '""')}"`
+  const sanitized = term.replaceAll('\u0000', '').replaceAll('"', '""')
+  return `"${sanitized}"`
 }
 
 export function phraseExpression(terms: readonly string[]): string {
-  return quoteFtsTerm(terms.join(' '))
+  const filtered = terms.filter((term) => term.length > 0)
+  return filtered.length > 0 ? quoteFtsTerm(filtered.join(' ')) : '""'
 }
 
 export function andExpression(terms: readonly string[]): string {
-  return terms.map(quoteFtsTerm).join(' AND ')
+  const filtered = terms.filter((term) => term.length > 0)
+  return filtered.length > 0 ? filtered.map(quoteFtsTerm).join(' AND ') : '""'
 }
 
 export function orExpression(terms: readonly string[]): string {
-  return terms.map(quoteFtsTerm).join(' OR ')
+  const filtered = terms.filter((term) => term.length > 0)
+  return filtered.length > 0 ? filtered.map(quoteFtsTerm).join(' OR ') : '""'
 }
 
 const CONVERSATION_COLUMNS = '{user_text assistant_text}'
