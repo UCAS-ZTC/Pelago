@@ -15,6 +15,7 @@ import { NativeChatComposerRoomProvider } from '../NativeChatComposerRoomProvide
 import { NativeChatComposerDetails } from './controls/NativeChatComposerDetails'
 import { NativeChatComposerField } from './editor/NativeChatComposerField'
 import { useNativeChatComposerMedia } from './use-native-chat-composer-media'
+import { useNativeChatComposerLoopClosure } from './use-native-chat-composer-loop-closure'
 import { nativeChatComposerSendState } from './submit/native-chat-composer-send-state'
 import { useNativeChatSteerChordPreview } from './controls/use-native-chat-steer-chord-preview'
 import { useNativeChatComposerHandle } from './editor/use-native-chat-composer-handle'
@@ -308,6 +309,22 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       resolveTarget
     })
 
+    const loopClosure = useNativeChatComposerLoopClosure({
+      draftScopeKey,
+      draft,
+      setDraft,
+      setCaret,
+      rootRef: root,
+      textareaRef,
+      disabled,
+      inputOwnedByCard,
+      editSession: Boolean(editSession),
+      launchPrompt: Boolean(launchPrompt),
+      isWorking,
+      agent,
+      structuredTransport
+    })
+
     const handleKeyDown = useNativeChatComposerKeyDown({
       autocomplete: mentions.autocomplete,
       mentionFiles: mentions.mentionFiles,
@@ -327,6 +344,8 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       hasAttachments: imageAttachments.length > 0,
       ...(!editSession && steerHead ? { steerHead } : {}),
       chordSteersHead: sendButton.chordSteersHead,
+      onStashDraft: loopClosure.handleStashToggle,
+      onUndoRemoveAttachment: attachments.undoRemoveImageAttachment,
       setActiveSuggestion: picker.navigateSuggestion,
       setDraft,
       setCaret
@@ -404,6 +423,10 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
             sessionOptionsSurface={sessionOptions.surface}
             sessionOptionsSnapshot={sessionOptions.snapshot}
             contextUsage={contextUsageSummary}
+            onCompactNow={loopClosure.onCompactNow}
+            compacting={loopClosure.compacting}
+            compactDisabled={loopClosure.compactDisabled}
+            promptStash={loopClosure.promptStash}
             sessionOptionsPickerRequest={structuredTransport?.optionPickerRequest ?? null}
             harnessSwitch={structuredTransport?.harnessSwitch ?? null}
             agent={agent}

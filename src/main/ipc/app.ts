@@ -30,6 +30,7 @@ import { registerMacSymbolicHotkeysProbeHandler } from './keyboard/macos-symboli
 import { registerRendererShutdownCheckpointHandler } from './renderer-shutdown-checkpoint'
 import type { RendererShutdownCheckpointService } from '../core-desktop/renderer-shutdown-checkpoint-service'
 import { registerMacKeyboardLayoutChangeNotifications } from './keyboard/macos-keyboard-layout-change-notifications'
+import { registerOsFileDragOutIpc } from './os-file-drag-out'
 import { isProfileStateSaveDelayed } from '../startup/profile-startup/profile-state-save-delay'
 import { readCommandStdout } from './keyboard/macos-keyboard-input-source'
 
@@ -330,4 +331,5 @@ export function registerAppHandlers(store: Store, options: RegisterAppHandlersOp
     assertTrustedIpcSender(event, 'main-only', 'app:pickFloatingWorkspaceDirectory')
     return pickFloatingWorkspaceDirectory(event, store)
   })
+  registerOsFileDragOutIpc()
 }

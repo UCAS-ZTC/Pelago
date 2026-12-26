@@ -1,4 +1,5 @@
 // Native desktop scheduler for daily/weekly executive briefings (independent of IM Bridge) & daytime memory catch-up.
+import { isQuietScheduledBriefing } from '../../../shared/ztc-bots/pelago-attention-triage'
 import type { PelagoDigestLocale } from '../../../shared/ztc-bots/pelago-operating-digest-rpc'
 import {
   normalizeOperatingDigestSchedule,
@@ -214,7 +215,7 @@ export class PelagoDesktopBriefingScheduler {
         this.failedWeeklyKey = null
       }
       await writeDesktopBriefingState(state, statePath).catch(() => undefined)
-      if (this.deps.onScheduledDigest) {
+      if (this.deps.onScheduledDigest && !isQuietScheduledBriefing(res.imMarkdown)) {
         await this.deps
           .onScheduledDigest({ period, dateKey: todayKey, weekKey, locale, imMarkdown: res.imMarkdown })
           .catch(() => undefined)

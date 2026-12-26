@@ -14,6 +14,7 @@ import { toast } from 'sonner'
 import { PelagoVerificationBadge } from '@/components/pelago-evidence/PelagoVerificationBadge'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
+import { handleOsFileDragStart, isLocalDraggableFilePath } from '@/lib/files/drag-out-os-file'
 import {
   basenameOfFilePath,
   openLocalDeliverableOrReveal
@@ -368,6 +369,14 @@ export function PelagoDelegationDeliverablesStrip({
             <button
               type="button"
               data-pelago-delegation-file={filePath}
+              draggable={canOpenLocalFile && isLocalDraggableFilePath(filePath) ? true : undefined}
+              onDragStart={
+                canOpenLocalFile && isLocalDraggableFilePath(filePath)
+                  ? (event) => {
+                      handleOsFileDragStart(event, filePath)
+                    }
+                  : undefined
+              }
               onClick={() => void openOrCopyFile(filePath)}
               className="inline-flex min-w-0 flex-1 items-center gap-1 px-1.5 py-0.5 text-3xs text-foreground/90 transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               title={primaryTitle}

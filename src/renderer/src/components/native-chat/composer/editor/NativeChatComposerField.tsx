@@ -7,7 +7,9 @@ import { cn } from '@/lib/class-names'
 import { NativeChatComposerMenus } from '../pickers/NativeChatComposerMenus'
 import { NativeChatComposerActions } from '../controls/NativeChatComposerActions'
 import { NativeChatComposerNotices } from '../controls/NativeChatComposerNotices'
+import { NativeChatPromptStashPill } from '../controls/NativeChatPromptStashPill'
 import { NativeChatImageAttachmentPreview } from '../../attachments/chips/NativeChatImageAttachmentPreview'
+import { markComposerTextEdited } from '../../attachments/chips/native-chat-attachment-undo-stack'
 
 import { useNativeChatComposerDraftUnsaved } from '../../drafts/use-native-chat-draft-unsaved'
 import { useNativeChatComposerGlow } from '../../native-chat-composer-glow'
@@ -84,6 +86,10 @@ export function NativeChatComposerField({
   sessionOptionsSurface,
   sessionOptionsSnapshot,
   contextUsage,
+  onCompactNow,
+  compacting,
+  compactDisabled,
+  promptStash,
   sessionOptionsPickerRequest,
   harnessSwitch,
   goalMode,
@@ -120,6 +126,7 @@ export function NativeChatComposerField({
   const editorChange = useLatestHandler((input: NativeChatComposerInput) => {
     const value = input.value
     editorDraftRef.current = value
+    markComposerTextEdited(draftScopeKey)
     onDraftChange(value, input)
   })
   const editorSelect = useLatestHandler(onTextareaSelect)
@@ -248,6 +255,7 @@ export function NativeChatComposerField({
             )}
             className="mb-1.5"
           />
+          {promptStash ? <NativeChatPromptStashPill stash={promptStash} /> : null}
           {joinedCard}
           <div
             ref={card}
@@ -382,6 +390,9 @@ export function NativeChatComposerField({
                 sessionOptionsSurface={sessionOptionsSurface}
                 sessionOptionsSnapshot={sessionOptionsSnapshot}
                 contextUsage={contextUsage}
+                onCompactNow={onCompactNow}
+                compacting={compacting}
+                compactDisabled={compactDisabled}
                 sessionOptionsPickerRequest={sessionOptionsPickerRequest}
                 harnessSwitch={harnessSwitch}
                 focusComposer={focusComposer}

@@ -3,15 +3,17 @@ import type { Translate } from '@/i18n/use-translate'
 import type { HostAccessRequest } from '@/lib/bot-access-requests'
 import type { DashboardCard } from '../../../../shared/agent-status/presentation/dashboard-snapshot'
 import type { Bot } from '../../../../shared/bot-types'
-import type { BotItem } from '../../../../shared/bots/bot-items'
+import { isBotItemSnoozed } from '../../../../shared/bots/bot-items'
 import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
+import {
+  isQuietHeartbeatText,
+  tidyAttentionGist
+} from '../../../../shared/ztc-bots/pelago-attention-triage'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
-import type { PelagoGovernanceProposalRecord } from '../../../../shared/ztc-bots/pelago-governance-contract'
 import { computeScreenAskIdForProposal } from '../../../../shared/approvals/screen-ask-id'
-import type { UnifiedApprovalAsk } from '../../../../shared/approvals/unified-approval-ask'
 import type { PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
 import { labelDelegationStatus } from '../pelago-org/PelagoDelegationRow'
 import { formatLocalizedDelegationNote } from '../pelago-org/pelago-delegation-localized-messages'
@@ -19,67 +21,14 @@ import {
   extractExecutionProposalPreview,
   formatGovernanceRecordDisplay
 } from '../pelago-org/pelago-governance-format'
+import type { BotNeedsYouEntry, PelagoNeedsYouItem } from './pelago-needs-you-inbox-filter'
 
-export type PelagoNeedsYouItem =
-  | {
-      id: string
-      kind: 'approval'
-      priority: number
-      createdAt: number
-      title: string
-      subtitle: string
-      screenAskId?: string
-      proposal: PelagoGovernanceProposalRecord
-    }
-  | {
-      id: string
-      kind: 'external-cli-ask'
-      priority: number
-      createdAt: number
-      title: string
-      subtitle: string
-      screenAskId: string
-      ask: UnifiedApprovalAsk
-    }
-  | {
-      id: string
-      kind: 'delegation'
-      priority: number
-      createdAt: number
-      title: string
-      subtitle: string
-      delegation: PelagoDelegationRecord
-    }
-  | {
-      id: string
-      kind: 'access-request'
-      priority: number
-      createdAt: number
-      title: string
-      subtitle: string
-      request: HostAccessRequest
-    }
-  | {
-      id: string
-      kind: 'bot-item'
-      priority: number
-      createdAt: number
-      title: string
-      subtitle: string
-      bot: Bot
-      item: BotItem
-    }
-  | {
-      id: string
-      kind: 'agent-session'
-      priority: number
-      createdAt: number
-      title: string
-      subtitle: string
-      card: DashboardCard
-    }
-
-export type BotNeedsYouEntry = { bot: Bot; item: BotItem }
+export {
+  filterPelagoNeedsYouItems,
+  type BotNeedsYouEntry,
+  type PelagoNeedsYouFilter,
+  type PelagoNeedsYouItem
+} from './pelago-needs-you-inbox-filter'
 
 const ATTENTION_DELEGATION_STATUSES = new Set<PelagoDelegationRecord['status']>([
   'failed',
@@ -92,10 +41,7 @@ function delegationPriority(status: PelagoDelegationRecord['status']): number {
   if (status === 'failed' || status === 'escalated') {
     return 1
   }
-  if (status === 'stalled') {
-    return 2
-  }
-  return 3
+  return status === 'stalled' ? 2 : 3
 }
 
 export function buildPelagoNeedsYouItems({
@@ -106,7 +52,8 @@ export function buildPelagoNeedsYouItems({
   dashboardCards,
   liveBotById,
   botNameById,
-  t
+  t,
+  now = Date.now()
 }: {
   hostId: ExecutionHostId
   orgState: PelagoOrgStateSnapshot | null
@@ -116,6 +63,7 @@ export function buildPelagoNeedsYouItems({
   liveBotById: ReadonlyMap<string, Bot>
   botNameById: ReadonlyMap<string, string>
   t: Translate
+  now?: number
 }): PelagoNeedsYouItem[] {
   const out: PelagoNeedsYouItem[] = []
 
@@ -125,28 +73,23 @@ export function buildPelagoNeedsYouItems({
     const formatted = formatGovernanceRecordDisplay(proposal, t)
     const isA2aApproval = proposal.action === 'exec.a2a_invoke'
     const rawPreview = isA2aApproval ? extractExecutionProposalPreview(proposal) : null
-    const briefTitle = (() => {
-      if (isA2aApproval) {
-        try {
-          const parsed = JSON.parse(proposal.payloadJson || '{}') as {
-            peerName?: string
-            peerId?: string
-            skillId?: string
-            domain?: string
-          }
-          const peer = parsed.peerName?.trim() || parsed.peerId?.trim() || proposal.targetId
-          const skill = parsed.skillId?.trim()
-          return skill ? `A2A · ${peer} (${skill})` : `A2A · ${peer}`
-        } catch {
-          return formatted.title
+    let briefTitle = formatted.title
+    if (isA2aApproval) {
+      try {
+        const parsed = JSON.parse(proposal.payloadJson || '{}') as {
+          peerName?: string
+          peerId?: string
+          skillId?: string
         }
+        const peer = parsed.peerName?.trim() || parsed.peerId?.trim() || proposal.targetId
+        const skill = parsed.skillId?.trim()
+        briefTitle = skill ? `A2A · ${peer} (${skill})` : `A2A · ${peer}`
+      } catch {
+        briefTitle = formatted.title
       }
-      return formatted.title
-    })()
-    const briefSubtitle = (() => {
-      if (!isA2aApproval || !rawPreview) {
-        return `${actor} · ${formatted.actionLabel}`
-      }
+    }
+    let briefSubtitle = `${actor} · ${formatted.actionLabel}`
+    if (isA2aApproval && rawPreview) {
       const promptIdx = rawPreview.indexOf('\nprompt:')
       const promptPart =
         promptIdx !== -1
@@ -154,12 +97,12 @@ export function buildPelagoNeedsYouItems({
           : rawPreview.startsWith('prompt:')
             ? rawPreview.slice('prompt:'.length).trim()
             : rawPreview
-      const cleanSnippet = promptPart.replace(/\s+/g, ' ').slice(0, 140)
-      return `${actor} · ${cleanSnippet}`
-    })()
+      briefSubtitle = `${actor} · ${promptPart.replace(/\s+/g, ' ').slice(0, 140)}`
+    }
     out.push({
       id: `approval:${proposal.proposalId}`,
       kind: 'approval',
+      tier: 'attention',
       priority: 0,
       createdAt: proposal.createdAt,
       title: briefTitle,
@@ -175,6 +118,7 @@ export function buildPelagoNeedsYouItems({
     out.push({
       id: `cli-ask:${ask.askId}`,
       kind: 'external-cli-ask',
+      tier: 'attention',
       priority: 0,
       createdAt: ask.createdAt,
       title: ask.title,
@@ -193,13 +137,18 @@ export function buildPelagoNeedsYouItems({
       (del.lastError ? formatLocalizedDelegationNote(t, del.lastError) : '') ||
       del.summary ||
       labelDelegationStatus(del.status, t)
+    const isSubmitted = del.status === 'submitted'
+    const quiet = isSubmitted && isQuietHeartbeatText(del.summary ?? del.title)
+    const gist = tidyAttentionGist(del.summary ?? detail, del.title)
     out.push({
       id: `delegation:${del.delegationId}`,
       kind: 'delegation',
+      tier: quiet ? 'quiet' : isSubmitted ? 'items' : 'attention',
       priority: delegationPriority(del.status),
       createdAt: del.updatedAt,
       title: del.title,
-      subtitle: `${assignee} · ${detail}`,
+      subtitle: `${assignee} · ${gist || detail}`,
+      ...(gist ? { tidyGist: gist } : {}),
       delegation: del
     })
   }
@@ -217,6 +166,7 @@ export function buildPelagoNeedsYouItems({
     out.push({
       id: `access:${request.hostId}:${request.requestId}`,
       kind: 'access-request',
+      tier: 'attention',
       priority: 3,
       createdAt: request.createdAt,
       title: requester,
@@ -227,16 +177,22 @@ export function buildPelagoNeedsYouItems({
 
   for (const { bot, item } of botNeedsYou) {
     const liveBot = liveBotById.get(bot.id)
-    if (!liveBot || liveBot.paused) {
+    if (!liveBot || liveBot.paused || isBotItemSnoozed(item, now)) {
       continue
     }
+    const rawQuestion = item.question?.gist || item.question?.text || ''
+    const quiet = isQuietHeartbeatText(rawQuestion || item.title)
+    const hasExplicitDecision = Boolean(item.question?.decisions && item.question.decisions.length > 0)
+    const gist = tidyAttentionGist(rawQuestion, item.title)
     out.push({
       id: `bot-item:${liveBot.id}:${item.uid}`,
       kind: 'bot-item',
+      tier: quiet ? 'quiet' : hasExplicitDecision ? 'attention' : 'items',
       priority: 4,
       createdAt: item.lastActivityAt,
       title: item.title,
-      subtitle: `${liveBot.name} · #${item.number}`,
+      subtitle: gist ? `${liveBot.name} · #${item.number} · ${gist}` : `${liveBot.name} · #${item.number}`,
+      ...(gist ? { tidyGist: gist } : {}),
       bot: liveBot,
       item
     })
@@ -250,56 +206,21 @@ export function buildPelagoNeedsYouItems({
       continue
     }
     const title = card.conversationName || card.task || `${card.repoName} / ${card.worktreeName}`
-    const subtitle =
-      card.askSummary || card.lastAgentMessage || `${card.repoName} · ${card.worktreeName}`
+    const rawDetail = card.askSummary || card.lastAgentMessage || `${card.repoName} · ${card.worktreeName}`
+    const quiet = isQuietHeartbeatText(card.askSummary || card.lastAgentMessage)
+    const gist = tidyAttentionGist(rawDetail, title)
     out.push({
       id: `agent:${card.paneKey}`,
       kind: 'agent-session',
+      tier: quiet ? 'quiet' : 'attention',
       priority: 5,
       createdAt: card.stateChangedAt || card.startedAt,
       title,
-      subtitle,
+      subtitle: gist || rawDetail,
+      ...(gist ? { tidyGist: gist } : {}),
       card
     })
   }
 
   return out.toSorted((a, b) => a.priority - b.priority || b.createdAt - a.createdAt)
-}
-
-export type PelagoNeedsYouFilter = 'all' | 'governance' | 'bot' | 'agent'
-
-export function filterPelagoNeedsYouItems(
-  items: readonly PelagoNeedsYouItem[],
-  filter: PelagoNeedsYouFilter
-): {
-  govCount: number
-  botCount: number
-  agentCount: number
-  effectiveFilter: PelagoNeedsYouFilter
-  filtered: PelagoNeedsYouItem[]
-} {
-  const govCount = items.filter(
-    (i) => i.kind === 'approval' || i.kind === 'delegation' || i.kind === 'external-cli-ask'
-  ).length
-  const botCount = items.filter((i) => i.kind === 'bot-item' || i.kind === 'access-request').length
-  const agentCount = items.filter((i) => i.kind === 'agent-session').length
-  const effectiveFilter: PelagoNeedsYouFilter =
-    (filter === 'governance' && govCount === 0) ||
-    (filter === 'bot' && botCount === 0) ||
-    (filter === 'agent' && agentCount === 0)
-      ? 'all'
-      : filter
-  const filtered = items.filter((item) => {
-    if (effectiveFilter === 'all') {
-      return true
-    }
-    if (effectiveFilter === 'governance') {
-      return item.kind === 'approval' || item.kind === 'delegation' || item.kind === 'external-cli-ask'
-    }
-    if (effectiveFilter === 'bot') {
-      return item.kind === 'bot-item' || item.kind === 'access-request'
-    }
-    return item.kind === 'agent-session'
-  })
-  return { govCount, botCount, agentCount, effectiveFilter, filtered }
 }

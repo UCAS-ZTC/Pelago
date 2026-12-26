@@ -103,4 +103,28 @@ describe('PelagoDesktopBriefingScheduler R1-06 monotonic ISO watermark', () => {
       scheduler.dispose()
     }
   })
+
+  it('suppresses noisy onScheduledDigest handoff when scheduled briefing is HEARTBEAT_OK (W2-01)', async () => {
+    mocks.generateDigest.mockResolvedValueOnce({
+      modeRequested: 'ai',
+      modeUsed: 'ai',
+      imMarkdown: 'HEARTBEAT_OK'
+    })
+    const onScheduledDigest = vi.fn(async () => undefined)
+    const dec25Morning = new Date(2026, 11, 25, 10, 0, 0).getTime()
+    const scheduler = new PelagoDesktopBriefingScheduler({
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: minimal runtime stub for briefing scheduler unit test.
+      runtime: () => ({}) as never,
+      stateFilePath: 'fake-state.json',
+      now: () => dec25Morning,
+      onScheduledDigest
+    })
+    try {
+      await scheduler.tick()
+      expect(mocks.generateDigest).toHaveBeenCalledTimes(1)
+      expect(onScheduledDigest).not.toHaveBeenCalled()
+    } finally {
+      scheduler.dispose()
+    }
+  })
 })

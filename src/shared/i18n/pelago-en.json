@@ -2030,7 +2030,10 @@
       "filterRosterPlaceholder": "Filter roster…",
       "clearFilterAria": "Clear roster filter",
       "noFilterMatches": "No matching employees or channels",
-      "clearFilter": "Clear filter"
+      "clearFilter": "Clear filter",
+      "workingSection": "Working",
+      "deletedConversationToast": "Deleted \"{{label}}\"",
+      "deletedConversationGeneric": "Conversation deleted"
     },
     "topbar": {
       "toggleSidebar": "Toggle company sidebar",
@@ -5836,6 +5839,33 @@
       "revisePlaceholder": "Revise in one sentence…",
       "dismiss": "Dismiss",
       "topicProposalTitle": "Topic Proposal"
+    },
+    "triage": {
+      "tierAttentionCount": "Decisions ({{count}})",
+      "tierItemsCount": "Updates ({{count}})",
+      "settleAll": "Settle all ({{count}})",
+      "settleAllTooltip": "Settle all non-blocking updates without touching approvals or decisions (Ctrl/Cmd+Shift+S)",
+      "settledAllToast": "Settled {{count}} update(s); decisions preserved.",
+      "settledOneToast": "Marked update as read.",
+      "snoozedToast": "Snoozed for 2 hours.",
+      "snoozeAria": "Snooze {{title}} for 2 hours",
+      "snoozeShort": "Snooze 2h",
+      "settleOneAria": "Mark {{title}} as read",
+      "settleShort": "Mark read",
+      "undo": "Undo",
+      "quietArchivedSummary": "{{count}} routine heartbeat / silent check-in(s) auto-archived"
+    },
+    "composer": {
+      "stashedDraftLabel": "Stashed draft",
+      "restoreStashAction": "Restore",
+      "restoreStashTooltip": "Restore stashed draft (Ctrl/Cmd+S)",
+      "dismissStashAria": "Discard stashed draft",
+      "contextThresholdLabel": "Auto-compact threshold: {{percent}}%",
+      "contextNearLimit": "Ready to compact",
+      "compactNow": "Compact now",
+      "compactingNow": "Compacting…",
+      "compactTriggered": "Context compaction started.",
+      "compactFailed": "Could not compact context."
     }
   },
   "crashReport": {

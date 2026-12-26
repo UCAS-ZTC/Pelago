@@ -18,6 +18,7 @@ import { foldBotStatus, type BotRowStatus } from '../../../shared/bots/bot-row-s
 import { folderWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
 import type { ResolvedPelagoOrgTerminology } from '../../../shared/ztc-bots/pelago-org-terminology'
 import { normalizeBotOrg } from '../../../shared/ztc-bots/pelago-org-tree'
+import { SidebarShortcutKbd } from './PelagoCompanySidebarWorkingSection'
 import { buildPelagoSidebarRoleSubtitle } from './pelago-sidebar-roster-grouping'
 
 export {
@@ -86,6 +87,7 @@ export function PelagoSidebarBotRow({
   isActive,
   needsYouCount,
   isUnread,
+  shortcutBadge,
   onOpen,
   onInspect,
   onTogglePause,
@@ -96,6 +98,7 @@ export function PelagoSidebarBotRow({
   isActive: boolean
   needsYouCount: number
   isUnread: boolean
+  shortcutBadge?: number
   onOpen: () => void
   onInspect?: () => void
   onTogglePause?: () => void
@@ -142,6 +145,7 @@ export function PelagoSidebarBotRow({
             {bot.name}
           </span>
           {isChief ? <Crown className="size-3 shrink-0 text-primary" aria-hidden /> : null}
+          <SidebarShortcutKbd index={shortcutBadge} />
           {needsYouCount > 0 ? (
             <span className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-primary px-1 font-mono text-3xs font-semibold text-primary-foreground tabular-nums">
               {needsYouCount}

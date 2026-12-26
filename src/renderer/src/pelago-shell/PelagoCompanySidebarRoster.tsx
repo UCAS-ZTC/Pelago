@@ -11,6 +11,7 @@ import type { ExecutionHostId } from '../../../shared/execution-host/execution-h
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import type { ResolvedPelagoOrgTerminology } from '../../../shared/ztc-bots/pelago-org-terminology'
 import type { PelagoPrimaryNavItem } from './PelagoCompanySidebarRail'
+import { SidebarShortcutKbd } from './PelagoCompanySidebarWorkingSection'
 import {
   PelagoSidebarEmployeeInspectorSheet,
   usePelagoSidebarEmployeeActions
@@ -19,11 +20,13 @@ import { PelagoSidebarBotRow, type PelagoRosterGroup } from './PelagoSidebarRost
 
 export function PelagoCompanySidebarPinnedNav({
   primaryItems,
+  badgeIndexById,
   showSearch,
   searchQuery,
   onSearchChange
 }: {
   primaryItems: readonly PelagoPrimaryNavItem[]
+  badgeIndexById?: ReadonlyMap<string, number>
   showSearch: boolean
   searchQuery: string
   onSearchChange: (value: string) => void
@@ -50,6 +53,7 @@ export function PelagoCompanySidebarPinnedNav({
             >
               <Icon className="size-3.5 shrink-0 opacity-85" aria-hidden />
               <span className="min-w-0 flex-1 truncate">{item.label}</span>
+              <SidebarShortcutKbd index={badgeIndexById?.get(`nav:${item.id}`)} />
               {item.badge ? (
                 <Badge variant="secondary">{item.badge}</Badge>
               ) : item.meta ? (
@@ -111,6 +115,7 @@ export function PelagoCompanySidebarRoster({
   needsYouByBotId,
   unreadByBotKey,
   collapsedGroupIds,
+  badgeIndexById,
   isSearching,
   onToggleCollapseGroup,
   onOpenBot,
@@ -127,6 +132,7 @@ export function PelagoCompanySidebarRoster({
   needsYouByBotId: ReadonlyMap<string, number>
   unreadByBotKey: ReadonlyMap<string, boolean>
   collapsedGroupIds: ReadonlySet<string>
+  badgeIndexById?: ReadonlyMap<string, number>
   isSearching: boolean
   onToggleCollapseGroup: (groupId: string) => void
   onOpenBot: (bot: Bot) => void
@@ -285,6 +291,7 @@ export function PelagoCompanySidebarRoster({
                       isActive={activeView === 'terminal' && activeBotId === bot.id}
                       needsYouCount={needsYouByBotId.get(bot.id) ?? 0}
                       isUnread={unreadByBotKey.get(botRefKey(bot)) === true}
+                      shortcutBadge={badgeIndexById?.get(`bot:${bot.id}`)}
                       onOpen={() => onOpenBot(bot)}
                       onInspect={() => setInspectedBotId(bot.id)}
                       onTogglePause={() => void employeeActions.togglePause(bot)}

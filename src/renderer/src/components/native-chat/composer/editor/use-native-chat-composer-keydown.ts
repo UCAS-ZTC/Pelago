@@ -40,6 +40,10 @@ export type UseNativeChatComposerKeyDownArgs = {
   steerHead?: (() => boolean) | undefined
   /** Cmd/Ctrl+Enter on an empty composer sends the head card now: where its other way is a steer, or no turn runs (a stopped, paused queue). */
   chordSteersHead?: boolean
+  /** Cmd/Ctrl+S stashes or restores the composer draft. */
+  onStashDraft?: () => boolean
+  /** Cmd/Ctrl+Z restores the most recently removed attachment when attachment undo is armed. */
+  onUndoRemoveAttachment?: () => boolean
   setActiveSuggestion: Dispatch<SetStateAction<number>>
   setDraft: Dispatch<SetStateAction<string>>
   setCaret: Dispatch<SetStateAction<number>>
@@ -62,6 +66,8 @@ export function useNativeChatComposerKeyDown({
   send,
   steerHead,
   chordSteersHead = false,
+  onStashDraft,
+  onUndoRemoveAttachment,
   setActiveSuggestion,
   setDraft,
   setCaret
@@ -134,6 +140,24 @@ export function useNativeChatComposerKeyDown({
         interrupt?.()
         return
       }
+      const primaryMod = isMacPlatform()
+        ? event.metaKey && !event.ctrlKey
+        : event.ctrlKey && !event.metaKey
+      if (primaryMod && !event.shiftKey && !event.altKey) {
+        const lowerKey = event.key.toLowerCase()
+        if (lowerKey === 's' && onStashDraft) {
+          if (onStashDraft()) {
+            event.preventDefault()
+          }
+          return
+        }
+        if (lowerKey === 'z' && onUndoRemoveAttachment) {
+          if (onUndoRemoveAttachment()) {
+            event.preventDefault()
+          }
+          return
+        }
+      }
       const modified = event.key === 'Enter' && (isMacPlatform() ? event.metaKey : event.ctrlKey)
       // Why before Shift+Enter: that adds a newline, and this chord leaves the draft alone.
       if (modified && event.shiftKey) {
@@ -203,6 +227,8 @@ export function useNativeChatComposerKeyDown({
       send,
       steerHead,
       chordSteersHead,
+      onStashDraft,
+      onUndoRemoveAttachment,
       setActiveSuggestion,
       setCaret,
       setDraft

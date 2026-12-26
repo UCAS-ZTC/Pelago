@@ -5,6 +5,7 @@ import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { openBotHomeTab } from '@/lib/bot-catalog'
 import { formatShortTimeAgo } from '../../../../shared/time-format/short-time-ago'
 import { cn } from '@/lib/class-names'
+import { usePendingDeletedChatKeys } from '@/lib/agent-session/chat-deletion/use-delayed-undo-chat-delete'
 import { useAppStore } from '@/store'
 import type { Bot } from '../../../../shared/bot-types'
 import {
@@ -70,7 +71,15 @@ export function BotSidebarChats({
   onOpen: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const { chats, workspaceChats } = tree
+  const { chats: rawChats, workspaceChats } = tree
+  const pendingDeletedKeys = usePendingDeletedChatKeys()
+  const chats = useMemo(
+    () =>
+      pendingDeletedKeys.size === 0
+        ? rawChats
+        : rawChats.filter((chat) => !pendingDeletedKeys.has(`bot-chat:${bot.hostId}:${chat.chatId}`)),
+    [bot.hostId, pendingDeletedKeys, rawChats]
+  )
   // Only this bot's chats' folds, so a fold anywhere else re-renders nothing here.
   // Only the chats it lists, keyed once per chat list, not on every store write the selector runs for.
   const listed = useMemo(() => botSidebarListedChats(chats), [chats])

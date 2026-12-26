@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { FileTypeIcon } from '@/components/icons/FileTypeIcon'
 import { cn } from '@/lib/class-names'
+import { handleOsFileDragStart, isLocalDraggableFilePath } from '@/lib/files/drag-out-os-file'
 
 /** The card's single open target; its label starts the card's accessible name and its tooltip says where it goes. */
 export type NativeChatFileCardAction = {
@@ -62,9 +63,21 @@ export function NativeChatFileCard({
       : // Never wider than its column, so a long name truncates instead of overflowing a narrow chat.
         'max-w-[min(18rem,100%)] gap-2.5 rounded-lg border border-chat-code-border px-2.5 py-2'
   )
+  const draggable = isLocalDraggableFilePath(path)
+  const onDragStart = draggable
+    ? (event: React.DragEvent<HTMLElement>) => {
+        handleOsFileDragStart(event, path)
+      }
+    : undefined
   if (!action) {
     return (
-      <div className={className} aria-disabled title={path}>
+      <div
+        className={className}
+        aria-disabled
+        title={path}
+        draggable={draggable || undefined}
+        onDragStart={onDragStart}
+      >
         {content}
       </div>
     )
@@ -72,6 +85,8 @@ export function NativeChatFileCard({
   return (
     <button
       type="button"
+      draggable={draggable || undefined}
+      onDragStart={onDragStart}
       className={cn(
         className,
         'cursor-pointer hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'

@@ -72,6 +72,10 @@ export type NativeChatComposerActionsProps = {
   onExitGoalMode?: () => void
   /** Absent until the session has reported or the transcript can estimate. */
   contextUsage?: NativeChatContextUsageSummary | null
+  /** One-click manual compaction trigger inside the context usage popover. */
+  onCompactNow?: () => void | Promise<void>
+  compacting?: boolean
+  compactDisabled?: boolean
   /** The chat's agent, whose permission modes the picker describes. */
   agent?: string
   /** A launch prompt: Attach and dictation are its only controls; launching is the panel's. */
@@ -109,6 +113,9 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
   harnessSwitch,
   onExitGoalMode,
   contextUsage,
+  onCompactNow,
+  compacting = false,
+  compactDisabled = false,
   focusComposer,
   agent,
   launchPrompt = false
@@ -289,7 +296,14 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
           {
             id: 'context',
             priority: 0,
-            content: <NativeChatContextUsageRing usage={contextUsage} />
+            content: (
+              <NativeChatContextUsageRing
+                usage={contextUsage}
+                onCompactNow={onCompactNow}
+                compacting={compacting}
+                compactDisabled={compactDisabled}
+              />
+            )
           }
         ]
       : []),

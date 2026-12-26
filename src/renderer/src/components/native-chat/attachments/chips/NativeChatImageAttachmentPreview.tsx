@@ -3,6 +3,7 @@ import { FileText, Image as ImageIcon, ImageOff, X } from 'lucide-react'
 import { translate } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { basename } from '@/lib/path'
+import { handleOsFileDragStart, isLocalDraggableFilePath } from '@/lib/files/drag-out-os-file'
 import { useLocalImageSrc } from '@/components/editor/document-images/useLocalImageSrc'
 import { localImagePathToSrc } from '@/components/editor/document-images/local-image-src-path'
 import { observeTranscriptVisibility } from '../../media/images/native-chat-image-visibility'
@@ -219,11 +220,20 @@ function NativeChatImageThumbnail({
   // The thumbnail may be the downscaled clipboard preview; copy only the file.
   const copySrc = copyableNativeChatImageSrc(localSrc)
 
+  const canDragOut = !isPending && isLocalDraggableFilePath(attachment.path)
   return (
     <>
       <div ref={thumbnailRef} className="relative size-14 shrink-0">
         <button
           type="button"
+          draggable={canDragOut || undefined}
+          onDragStart={
+            canDragOut
+              ? (event) => {
+                  handleOsFileDragStart(event, attachment.path)
+                }
+              : undefined
+          }
           aria-label={numberedLabel(
             number,
             isPending

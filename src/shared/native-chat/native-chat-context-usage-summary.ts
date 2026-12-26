@@ -7,23 +7,54 @@ export type NativeChatContextUsageSummary = {
   windowTokens: number | null
   percentage: number
   estimated: boolean
+  /** W1-01 calibrated auto-compaction threshold percentage (50-80%, default 80%). */
+  compactionThresholdPercent?: number
   /** Largest first, as a share of the window; empty rows are dropped, and deferred rows sit outside the used total. */
   rows: readonly { name: string; tokens: number; percentage: number; deferred?: true }[]
 }
 
 /** Past this the window is nearly spent, so the ring turns red to say so. */
 const CRITICAL_PERCENTAGE = 90
+/** Default W1-01 calibrated auto-compaction threshold for standard/large windows. */
+export const DEFAULT_COMPACTION_THRESHOLD_PERCENT = 80
 
-/** What a ring draws: its fill clamped to 0-100, the red state, and the token counts as shown. */
+/**
+ * Computes the W1-01 calibrated auto-compaction threshold percentage matching
+ * `computeDirectContextBudget` + `applyDirectIterationCompaction`:
+ * reserves output (min(8192, max(512, 20%))) + safety margin (8%) and applies 88% live-turn factor, clamped [50, 80].
+ */
+export function computeCompactionThresholdPercent(windowTokens: number | null): number {
+  if (windowTokens === null || !Number.isFinite(windowTokens) || windowTokens <= 0) {
+    return DEFAULT_COMPACTION_THRESHOLD_PERCENT
+  }
+  const win = Math.max(2_048, Math.floor(windowTokens))
+  const reservedOutput = Math.min(8_192, Math.max(512, Math.floor(win * 0.2)))
+  const safetyMargin = Math.max(256, Math.floor(win * 0.08))
+  const availableInput = Math.max(512, win - reservedOutput - safetyMargin)
+  const liveTurnBudget = Math.min(280_000, Math.max(768, Math.floor(availableInput * 0.88)))
+  return Math.max(50, Math.min(80, Math.round((liveTurnBudget / win) * 100)))
+}
+
+/** What a ring draws: its fill clamped to 0-100, the red state, calibrated compaction threshold, and token counts. */
 export function contextUsageRingReadout(usage: NativeChatContextUsageSummary): {
   filled: number
   critical: boolean
+  compactionThresholdPercent: number
+  aboveCompactionThreshold: boolean
   /** Null when the provider states only a percentage. */
   tokens: { used: string; window: string } | null
 } {
+  const compactionThresholdPercent =
+    typeof usage.compactionThresholdPercent === 'number' &&
+    Number.isFinite(usage.compactionThresholdPercent)
+      ? Math.max(50, Math.min(95, Math.round(usage.compactionThresholdPercent)))
+      : computeCompactionThresholdPercent(usage.windowTokens)
+  const filled = Math.min(Math.max(usage.percentage, 0), 100)
   return {
-    filled: Math.min(Math.max(usage.percentage, 0), 100),
+    filled,
     critical: usage.percentage >= CRITICAL_PERCENTAGE,
+    compactionThresholdPercent,
+    aboveCompactionThreshold: usage.percentage >= compactionThresholdPercent,
     tokens:
       usage.usedTokens === null || usage.windowTokens === null
         ? null

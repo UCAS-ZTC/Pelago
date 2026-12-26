@@ -4,6 +4,7 @@ import {
   Bot as BotIcon,
   Check,
   CheckCircle2,
+  Clock,
   Code2,
   ExternalLink,
   GitBranch,
@@ -30,7 +31,9 @@ export function PelagoNeedsYouRow({
   onDecideProposal,
   onResolveExternalCliAsk,
   onAcceptDelegation,
-  onReviewCodeDelivery
+  onReviewCodeDelivery,
+  onSnoozeItem,
+  onSettleItem
 }: {
   item: PelagoNeedsYouItem
   selected: boolean
@@ -50,6 +53,8 @@ export function PelagoNeedsYouRow({
   ) => void
   onAcceptDelegation: (delegationId: string) => void
   onReviewCodeDelivery?: (codeDelivery: PelagoCodeDeliverySummary, assigneeBotId: string) => void
+  onSnoozeItem?: (item: PelagoNeedsYouItem) => void
+  onSettleItem?: (item: PelagoNeedsYouItem) => void
 }): React.JSX.Element {
   const t = useTranslate()
   const parsedDeliv =
@@ -68,6 +73,7 @@ export function PelagoNeedsYouRow({
 
   return (
     <li
+      data-pelago-needs-you-tier={item.tier}
       className={cn(
         'flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-md px-2.5 py-2 transition-colors',
         selected ? 'bg-accent/55' : 'hover:bg-muted/35'
@@ -262,6 +268,38 @@ export function PelagoNeedsYouRow({
             </span>
           </Button>
         )}
+        {item.tier === 'items' && onSnoozeItem ? (
+          <Button
+            type="button"
+            size="xs"
+            variant="ghost"
+            disabled={busy}
+            data-pelago-triage-snooze={item.id}
+            aria-label={t('pelago.triage.snoozeAria', 'Snooze {{title}} for 2 hours', {
+              title: item.title
+            })}
+            title={t('pelago.triage.snoozeShort', 'Snooze 2h')}
+            onClick={() => onSnoozeItem(item)}
+          >
+            <Clock className="size-3" aria-hidden />
+          </Button>
+        ) : null}
+        {item.tier === 'items' && onSettleItem ? (
+          <Button
+            type="button"
+            size="xs"
+            variant="ghost"
+            disabled={busy}
+            data-pelago-triage-settle={item.id}
+            aria-label={t('pelago.triage.settleOneAria', 'Mark {{title}} as read', {
+              title: item.title
+            })}
+            title={t('pelago.triage.settleShort', 'Mark read')}
+            onClick={() => onSettleItem(item)}
+          >
+            <Check className="size-3" aria-hidden />
+          </Button>
+        ) : null}
       </div>
     </li>
   )

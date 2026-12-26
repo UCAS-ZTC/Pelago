@@ -5429,7 +5429,10 @@
       "filterRosterPlaceholder": "筛选成员或频道…",
       "clearFilterAria": "清空筛选",
       "noFilterMatches": "没有匹配的员工或频道",
-      "clearFilter": "清除筛选"
+      "clearFilter": "清除筛选",
+      "workingSection": "正在处理",
+      "deletedConversationToast": "已删除「{{label}}」",
+      "deletedConversationGeneric": "已删除会话"
     },
     "topbar": {
       "toggleSidebar": "折叠/展开公司侧栏",
@@ -9235,6 +9238,33 @@
       "revisePlaceholder": "一句话修正简报…",
       "dismiss": "忽略",
       "topicProposalTitle": "主题聚合建议"
+    },
+    "triage": {
+      "tierAttentionCount": "待你拍板 ({{count}})",
+      "tierItemsCount": "待关注进展 ({{count}})",
+      "settleAll": "一键清零进展 ({{count}})",
+      "settleAllTooltip": "标记所有非阻塞进展已读，不触碰审批与决策项 (Ctrl/Cmd+Shift+S)",
+      "settledAllToast": "已清零 {{count}} 条进展，待你拍板事项已保留。",
+      "settledOneToast": "已标记该进展为已读。",
+      "snoozedToast": "已暂缓 2 小时。",
+      "snoozeAria": "暂缓「{{title}}」2 小时",
+      "snoozeShort": "暂缓 2 小时",
+      "settleOneAria": "将「{{title}}」标记为已读",
+      "settleShort": "标为已读",
+      "undo": "撤销",
+      "quietArchivedSummary": "已自动静默归档 {{count}} 条例行巡检 / 心跳"
+    },
+    "composer": {
+      "stashedDraftLabel": "已暂存草稿",
+      "restoreStashAction": "恢复",
+      "restoreStashTooltip": "恢复已暂存草稿 (Ctrl/Cmd+S)",
+      "dismissStashAria": "丢弃暂存草稿",
+      "contextThresholdLabel": "自动压缩阈值：{{percent}}%",
+      "contextNearLimit": "建议立即压缩",
+      "compactNow": "立即压缩",
+      "compactingNow": "正在压缩…",
+      "compactTriggered": "已触发上下文压缩。",
+      "compactFailed": "触发上下文压缩失败。"
     }
   },
   "crashReport": {

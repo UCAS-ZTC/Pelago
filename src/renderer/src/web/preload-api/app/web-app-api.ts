@@ -63,7 +63,8 @@ export function createWebAppApi(): Partial<PreloadApi> {
       writeTerminalRenderDesyncEvidence: () =>
         Promise.reject(
           new Error('Terminal render evidence is unavailable in the browser fallback.')
-        )
+        ),
+      startDragFile: undefined
     }
   }
 }

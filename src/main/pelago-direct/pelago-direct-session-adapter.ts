@@ -12,6 +12,7 @@ import type { StructuredAgentRuntimeAdapter } from '../runtime/agent-session/ins
 import { resolveAgentSessionLaunchDirectory } from '../runtime/agent-session/launch/agent-session-launch-directory'
 import { collectActiveModelFabricVaultSecrets, listPelagoDirectModelOptions } from './pelago-direct-model-catalog'
 import { createDirectActsForOwnerReader, withDirectBotTokenSecret } from './pelago-direct-bot-token'
+import { runPelagoDirectManualCompaction } from './pelago-direct-manual-compaction'
 import { PelagoDirectSession } from './pelago-direct-session-state'
 import { generateDirectShortText, prepareDirectSessionLaunchContext } from './pelago-direct-session-turn-helpers'
 import { refreshDirectStandingInstructions } from './pelago-direct-standing-instructions'
@@ -185,6 +186,9 @@ export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter
         this.sessions.get(input.sessionId) === session && (input.isCurrent?.() ?? true)
     })
   }
+
+  compact: NonNullable<StructuredAgentSessionAdapter['compact']> = (input) =>
+    runPelagoDirectManualCompaction(this.requireLive(input.sessionId, input.fence), input.command)
 
   answerPrompt: StructuredAgentSessionAdapter['answerPrompt'] = (input) =>
     this.requireLive(input.sessionId, input.fence).answerPrompt(input.itemId, input.response, input.commit)

@@ -5429,7 +5429,10 @@
       "filterRosterPlaceholder": "篩選成員或頻道…",
       "clearFilterAria": "清除篩選",
       "noFilterMatches": "沒有符合的員工或頻道",
-      "clearFilter": "清除篩選"
+      "clearFilter": "清除篩選",
+      "workingSection": "正在處理",
+      "deletedConversationToast": "已刪除「{{label}}」",
+      "deletedConversationGeneric": "已刪除對話"
     },
     "topbar": {
       "toggleSidebar": "摺疊/展開公司側欄",
@@ -9235,6 +9238,33 @@
       "revisePlaceholder": "一句話修正簡報…",
       "dismiss": "略過",
       "topicProposalTitle": "主題聚合建議"
+    },
+    "triage": {
+      "tierAttentionCount": "待你拍板 ({{count}})",
+      "tierItemsCount": "待關注進展 ({{count}})",
+      "settleAll": "一鍵清零進展 ({{count}})",
+      "settleAllTooltip": "將所有非阻塞進展標為已讀，不觸動審批與決策項目 (Ctrl/Cmd+Shift+S)",
+      "settledAllToast": "已清零 {{count}} 則進展，待你拍板事項已保留。",
+      "settledOneToast": "已將該進展標記為已讀。",
+      "snoozedToast": "已推遲 2 小時。",
+      "snoozeAria": "推遲「{{title}}」2 小時",
+      "snoozeShort": "推遲 2 小時",
+      "settleOneAria": "將「{{title}}」標記為已讀",
+      "settleShort": "標為已讀",
+      "undo": "復原",
+      "quietArchivedSummary": "已自動靜默歸檔 {{count}} 則例行巡檢 / 心跳"
+    },
+    "composer": {
+      "stashedDraftLabel": "已暫存草稿",
+      "restoreStashAction": "還原",
+      "restoreStashTooltip": "還原已暫存草稿 (Ctrl/Cmd+S)",
+      "dismissStashAria": "捨棄暫存草稿",
+      "contextThresholdLabel": "自動壓縮門檻：{{percent}}%",
+      "contextNearLimit": "建議立即壓縮",
+      "compactNow": "立即壓縮",
+      "compactingNow": "正在壓縮…",
+      "compactTriggered": "已觸發上下文壓縮。",
+      "compactFailed": "觸發上下文壓縮失敗。"
     }
   },
   "crashReport": {

@@ -31,6 +31,7 @@ import {
   useDeleteOrcaChat,
   useOrcaChatDeleteHostReason
 } from '@/lib/agent-session/chat-deletion/orca-chat-delete'
+import { scheduleDelayedUndoDelete } from '@/lib/agent-session/chat-deletion/use-delayed-undo-chat-delete'
 import type { Bot } from '../../../../shared/bot-types'
 import { botChatOffersDelete, type BotChatTreeChat } from '../../../../shared/bots/bot-chat-tree'
 
@@ -142,7 +143,18 @@ function BotChatMenuItems({
             label={label}
             reason={hostReason}
             kind={kind}
-            onDelete={() => void deleteChat({ hostId: bot.hostId, sessionId: chat.chatId })}
+            onDelete={() =>
+              scheduleDelayedUndoDelete({
+                key: `bot-chat:${bot.hostId}:${chat.chatId}`,
+                label: chat.title ?? undefined,
+                onCommitDelete: () =>
+                  void deleteChat({
+                    hostId: bot.hostId,
+                    sessionId: chat.chatId,
+                    skipConfirm: true
+                  })
+              })
+            }
           />
         </>
       ) : null}

@@ -6,6 +6,10 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
+import {
+  scheduleDelayedUndoDelete,
+  usePendingDeletedChatKeys
+} from '@/lib/agent-session/chat-deletion/use-delayed-undo-chat-delete'
 import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
 import { getStructuredAgentSessionStatusFeed } from '@/runtime/native-chat/status/structured-agent-session-status-feed'
 import type { RuntimeClientTarget } from '../../../shared/remote-runtime/host-catalog/runtime-client-target'
@@ -74,7 +78,12 @@ export function PelagoIdeThreadSwitcher({
   const [open, setOpen] = useState(false)
   const [renamingThreadId, setRenamingThreadId] = useState<string | null>(null)
   const [renameDraft, setRenameDraft] = useState('')
-  const workingIds = useWorkingThreadSessionIds(threads, target)
+  const pendingDeletedKeys = usePendingDeletedChatKeys()
+  const visibleThreads = useMemo(
+    () => threads.filter((item) => !pendingDeletedKeys.has(`ide-thread:${item.threadId}`)),
+    [pendingDeletedKeys, threads]
+  )
+  const workingIds = useWorkingThreadSessionIds(visibleThreads, target)
 
   const headerTitle =
     activeThread?.title.trim() ||
@@ -109,9 +118,9 @@ export function PelagoIdeThreadSwitcher({
                 <span className="truncate">{activeThread.targetBranch}</span>
               </span>
             ) : null}
-            {threads.length > 1 ? (
+            {visibleThreads.length > 1 ? (
               <span className="shrink-0 rounded-full bg-sidebar-accent px-1.5 py-0.2 text-3xs text-muted-foreground tabular-nums">
-                {threads.length}
+                {visibleThreads.length}
               </span>
             ) : null}
             <ChevronDown className="size-3 shrink-0 text-muted-foreground" aria-hidden />
@@ -142,13 +151,13 @@ export function PelagoIdeThreadSwitcher({
             </button>
           </div>
 
-          {threads.length === 0 ? (
+          {visibleThreads.length === 0 ? (
             <div className="px-2 py-4 text-center text-2xs text-muted-foreground">
               {t('pelago.ide.threads.emptyHistory', '暂无历史对话线程，发送消息即可开始。')}
             </div>
           ) : (
             <div className="scrollbar-sleek flex max-h-64 flex-col gap-0.5 overflow-y-auto">
-              {threads.map((thread) => {
+              {visibleThreads.map((thread) => {
                 const isActive = activeThread?.threadId === thread.threadId
                 const isRenaming = renamingThreadId === thread.threadId
                 const isWorking = Boolean(thread.sessionId && workingIds.has(thread.sessionId))
@@ -244,7 +253,11 @@ export function PelagoIdeThreadSwitcher({
                           aria-label={t('pelago.ide.threads.delete', '删除线程')}
                           onClick={(e) => {
                             e.stopPropagation()
-                            onDeleteThread(thread.threadId)
+                            scheduleDelayedUndoDelete({
+                              key: `ide-thread:${thread.threadId}`,
+                              label,
+                              onCommitDelete: () => onDeleteThread(thread.threadId)
+                            })
                           }}
                           className="inline-flex size-5 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-destructive/15 hover:text-destructive"
                         >

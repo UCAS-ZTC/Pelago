@@ -16,14 +16,19 @@ import type {
   NativeChatPendingAttachmentOptions
 } from '../intake/native-chat-session-attachment-drop'
 import {
-  addNativeChatPendingAttachment,
-  appendNativeChatAttachmentsAfterPending,
   clearNativeChatPendingAttachments,
   createScopedFailedAttachmentActions,
+  addNativeChatPendingAttachment,
+  appendNativeChatAttachmentsAfterPending,
   settleNativeChatPendingAttachment,
   settleNativeChatPendingAttachmentReferences,
   nativeChatPendingAttachmentSnapshot
 } from './native-chat-pending-attachment-cache'
+import {
+  clearComposerAttachmentUndoStack,
+  recordRemovedAttachmentIfEligible,
+  undoRemovedAttachmentIntoDraft
+} from './native-chat-attachment-undo-stack'
 import { nativeChatPendingAttachmentScope } from './native-chat-pending-attachment-scopes'
 import { useNativeChatComposerImageChips } from './use-native-chat-composer-image-chips'
 import { createNonSecureContextUuid as createUuidV4 } from '../../../../../../shared/identifiers/non-secure-context-uuid'
@@ -298,6 +303,17 @@ export function useNativeChatComposerAttachments({
     ]
   )
   const pastedTextSaving = useNativeChatPastedTextAdmission(attachmentScopeKey) === 'saving'
+  const undoRemoveImageAttachment = useCallback(
+    () =>
+      undoRemovedAttachmentIntoDraft({
+        scopeKey: destinationScope(),
+        imageReferences,
+        editor: scopeEditor(destinationScope()),
+        setPreview
+      }),
+    [destinationScope, imageReferences, scopeEditor, setPreview]
+  )
+
   return {
     pendingChips,
     scopeEditor,
@@ -306,14 +322,18 @@ export function useNativeChatComposerAttachments({
     attachResolvedPaths,
     clearImageAttachments: () => {
       releaseAllPreviews()
+      clearComposerAttachmentUndoStack(destinationScope())
       clearNativeChatPendingAttachments(attachmentScopeKey)
       updateNativeChatComposerDraft(attachmentScopeKey, { images: [] }, 'immediate')
     },
     flushPendingAttachments,
     removeImageAttachment: (id) => {
+      const scope = destinationScope()
+      recordRemovedAttachmentIfEligible(scope, imageAttachments, id, imageReferences)
       releasePreview(id)
-      removeImageWithReferences(destinationScope(), scopeEditor(), id)
+      removeImageWithReferences(scope, scopeEditor(), id)
     },
+    undoRemoveImageAttachment,
     retryImageAttachment: failedActions.retry,
     beginPendingImageAttachment,
     resolvePendingImageAttachment,

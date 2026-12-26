@@ -4,6 +4,7 @@ import type { ComposerAutocomplete } from '../../../../shared/native-chat/input/
 import type { NativeChatPickerItem } from '../../../../shared/native-chat/input/composer/native-chat-picker-items'
 import type { NativeChatMentionFiles } from './composer/pickers/use-native-chat-mention-files'
 import type { NativeChatComposerNotice } from './composer/controls/native-chat-composer-notice'
+import type { NativeChatPromptStashControl } from './composer/controls/NativeChatPromptStashPill'
 import type { NativeChatContextUsageSummary } from '../../../../shared/native-chat/native-chat-context-usage-summary'
 import type { NativeChatAfterStopSend } from './composer/submit/native-chat-composer-target'
 import type {
@@ -88,6 +89,10 @@ export type NativeChatComposerFieldProps = {
   sessionOptionsSurface: SessionOptionsSurface | null
   sessionOptionsSnapshot: SessionOptionDescriptor[]
   contextUsage?: NativeChatContextUsageSummary | null
+  onCompactNow?: () => void | Promise<void>
+  compacting?: boolean
+  compactDisabled?: boolean
+  promptStash?: NativeChatPromptStashControl | null
   sessionOptionsPickerRequest?: NativeChatOptionPickerRequest | null
   harnessSwitch?: NativeChatHarnessSwitchControl | null
   goalMode?: NativeChatComposerGoalMode

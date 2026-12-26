@@ -112,5 +112,8 @@ export const appApi = {
   pickFloatingWorkspaceDirectory: (): Promise<string | null> =>
     ipcRenderer.invoke('app:pickFloatingWorkspaceDirectory'),
   writeTerminalRenderDesyncEvidence: (args: WriteTerminalRenderDesyncEvidenceArgs) =>
-    ipcRenderer.invoke('terminal:writeRenderDesyncEvidence', args)
+    ipcRenderer.invoke('terminal:writeRenderDesyncEvidence', args),
+  startDragFile: (filePath: string): void => {
+    ipcRenderer.send('app:startDragFile', filePath)
+  }
 } satisfies PreloadApi['app']

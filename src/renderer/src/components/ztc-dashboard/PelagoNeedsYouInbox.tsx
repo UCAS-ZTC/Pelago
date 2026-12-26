@@ -3,7 +3,6 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { CheckCircle2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
 import { openWorktreeDiffInEngineeringMode } from '@/pelago-shell/pelago-engineering-review-jump'
@@ -15,6 +14,7 @@ import {
   type ExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
 import type { PelagoCodeDeliverySummary } from '../../../../shared/ztc-bots/pelago-code-delivery-contract'
+import { partitionAttentionTriage } from '../../../../shared/ztc-bots/pelago-attention-triage'
 import {
   actOnPelagoDelegationRpc,
   decidePelagoProposal,
@@ -22,10 +22,16 @@ import {
   type PelagoOrgRpcTarget,
   type PelagoOrgStateSnapshot
 } from '../pelago-org/pelago-org-client'
+import {
+  PelagoNeedsYouFilterBar,
+  PelagoNeedsYouQuietFold
+} from './PelagoNeedsYouQuietFold'
 import { PelagoNeedsYouRow } from './PelagoNeedsYouRow'
 import { activatePelagoNeedsYouItem } from './pelago-needs-you-inbox-actions'
 import { filterPelagoNeedsYouItems, type PelagoNeedsYouFilter } from './pelago-needs-you-inbox-items'
+import { usePelagoTriageLocalState } from './pelago-triage-snooze-store'
 import { usePelagoNeedsYouInbox, type PelagoNeedsYouItem } from './use-pelago-needs-you-inbox'
+import { usePelagoNeedsYouTriageActions } from './use-pelago-needs-you-triage-actions'
 
 function isNestedInteractiveTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) {
@@ -57,7 +63,25 @@ export function PelagoNeedsYouInbox({
 }): React.JSX.Element {
   const t = useTranslate()
   const { items, dashboardCards, refreshBotItems } = usePelagoNeedsYouInbox({ hostId, bots, orgState })
+  const triageLocal = usePelagoTriageLocalState()
+  const partitioned = useMemo(
+    () =>
+      partitionAttentionTriage(items, {
+        settledItemIds: triageLocal.settledItemIds,
+        snoozedUntilById: triageLocal.snoozedUntilById
+      }),
+    [items, triageLocal.settledItemIds, triageLocal.snoozedUntilById]
+  )
+  const visibleItems = useMemo(
+    () => [...partitioned.attention, ...partitioned.items],
+    [partitioned.attention, partitioned.items]
+  )
+  const { settleAllProgressItems, settleSingleItem, snoozeItem } = usePelagoNeedsYouTriageActions({
+    progressItems: partitioned.items,
+    refreshBotItems
+  })
   const [filter, setFilter] = useState<PelagoNeedsYouFilter>('all')
+  const [quietExpanded, setQuietExpanded] = useState(false)
   const [selectedIdx, setSelectedIdx] = useState(0)
   const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(() => new Set())
   const busyIdsRef = useRef<Set<string>>(new Set())
@@ -76,10 +100,8 @@ export function PelagoNeedsYouInbox({
     }
   }, [refreshBotItems, refreshSeq])
 
-  const { govCount, botCount, agentCount, effectiveFilter, filtered } = useMemo(
-    () => filterPelagoNeedsYouItems(items, filter),
-    [filter, items]
-  )
+  const { attentionCount, itemsCount, govCount, botCount, agentCount, effectiveFilter, filtered } =
+    useMemo(() => filterPelagoNeedsYouItems(visibleItems, filter), [filter, visibleItems])
 
   const safeIdx = filtered.length === 0 ? 0 : Math.min(selectedIdx, filtered.length - 1)
 
@@ -229,27 +251,35 @@ export function PelagoNeedsYouInbox({
     }
   }
 
-  if (items.length === 0) {
+  if (visibleItems.length === 0) {
     return (
-      <div
-        className={
-          bentoCompanion
-            ? 'flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-2.5 text-xs text-muted-foreground shadow-xs'
-            : 'flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/20 px-3.5 py-2 text-xs text-muted-foreground'
-        }
-      >
-        <div className="flex min-w-0 items-center gap-2">
-          <CheckCircle2 className="size-3.5 shrink-0 text-status-success" />
-          <span className="leading-snug">
-            {t(
-              'ztc.home.inbox.allClear',
-              'All clear — no pending approvals, bot questions, or blocked coding agents.'
-            )}
+      <div className="flex flex-col gap-1.5">
+        <div
+          className={
+            bentoCompanion
+              ? 'flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-2.5 text-xs text-muted-foreground shadow-xs'
+              : 'flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/20 px-3.5 py-2 text-xs text-muted-foreground'
+          }
+        >
+          <div className="flex min-w-0 items-center gap-2">
+            <CheckCircle2 className="size-3.5 shrink-0 text-status-success" />
+            <span className="leading-snug">
+              {t(
+                'ztc.home.inbox.allClear',
+                'All clear — no pending approvals, bot questions, or blocked coding agents.'
+              )}
+            </span>
+          </div>
+          <span className="shrink-0 text-2xs tabular-nums">
+            {t('ztc.home.inbox.zeroPending', '0 pending')}
           </span>
         </div>
-        <span className="shrink-0 text-2xs tabular-nums">
-          {t('ztc.home.inbox.zeroPending', '0 pending')}
-        </span>
+        <PelagoNeedsYouQuietFold
+          quietItems={partitioned.quiet}
+          expanded={quietExpanded}
+          onToggle={() => setQuietExpanded((prev) => !prev)}
+          onActivateItem={(item) => void activateItem(item)}
+        />
       </div>
     )
   }
@@ -268,57 +298,24 @@ export function PelagoNeedsYouInbox({
           <span className="text-sm font-medium text-foreground">
             {t('ztc.home.inbox.title', 'Needs You')}
           </span>
-          <Badge variant="default">{items.length}</Badge>
+          <Badge variant="default">{visibleItems.length}</Badge>
           {!bentoCompanion ? (
             <span className="hidden text-2xs text-muted-foreground sm:inline">
               {t('ztc.home.inbox.keyboardHint', '↑/↓ select · Enter open')}
             </span>
           ) : null}
         </div>
-        <div className="flex flex-wrap items-center gap-1">
-          <Button
-            size="xs"
-            aria-pressed={effectiveFilter === 'all'}
-            variant={effectiveFilter === 'all' ? 'secondary' : 'ghost'}
-            onClick={() => selectFilter('all')}
-          >
-            {t('ztc.home.inbox.filterAllCount', 'All ({{count}})', { count: items.length })}
-          </Button>
-          {govCount > 0 ? (
-            <Button
-              size="xs"
-              aria-pressed={effectiveFilter === 'governance'}
-              variant={effectiveFilter === 'governance' ? 'secondary' : 'ghost'}
-              onClick={() => selectFilter('governance')}
-            >
-              {t('ztc.home.inbox.filterGovCount', 'Approvals & Delegations ({{count}})', {
-                count: govCount
-              })}
-            </Button>
-          ) : null}
-          {botCount > 0 ? (
-            <Button
-              size="xs"
-              aria-pressed={effectiveFilter === 'bot'}
-              variant={effectiveFilter === 'bot' ? 'secondary' : 'ghost'}
-              onClick={() => selectFilter('bot')}
-            >
-              {t('ztc.home.inbox.filterBotCount', 'Bot Items ({{count}})', { count: botCount })}
-            </Button>
-          ) : null}
-          {agentCount > 0 ? (
-            <Button
-              size="xs"
-              aria-pressed={effectiveFilter === 'agent'}
-              variant={effectiveFilter === 'agent' ? 'secondary' : 'ghost'}
-              onClick={() => selectFilter('agent')}
-            >
-              {t('ztc.home.inbox.filterAgentCount', 'Coding Agents ({{count}})', {
-                count: agentCount
-              })}
-            </Button>
-          ) : null}
-        </div>
+        <PelagoNeedsYouFilterBar
+          totalCount={visibleItems.length}
+          attentionCount={attentionCount}
+          itemsCount={itemsCount}
+          govCount={govCount}
+          botCount={botCount}
+          agentCount={agentCount}
+          effectiveFilter={effectiveFilter}
+          onSelectFilter={selectFilter}
+          onSettleAll={settleAllProgressItems}
+        />
       </div>
 
       <ul
@@ -353,9 +350,17 @@ export function PelagoNeedsYouInbox({
             onReviewCodeDelivery={(delivery, botId) =>
               void reviewCodeDelivery(item.id, delivery, botId)
             }
+            onSnoozeItem={(targetItem) => void snoozeItem(targetItem)}
+            onSettleItem={settleSingleItem}
           />
         ))}
       </ul>
+      <PelagoNeedsYouQuietFold
+        quietItems={partitioned.quiet}
+        expanded={quietExpanded}
+        onToggle={() => setQuietExpanded((prev) => !prev)}
+        onActivateItem={(item) => void activateItem(item)}
+      />
     </section>
   )
 }

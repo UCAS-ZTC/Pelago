@@ -1,0 +1,106 @@
+// Types and 3-tier / category filtering for PelagoNeedsYouInbox.
+import type { HostAccessRequest } from '@/lib/bot-access-requests'
+import type { DashboardCard } from '../../../../shared/agent-status/presentation/dashboard-snapshot'
+import type { Bot } from '../../../../shared/bot-types'
+import type { BotItem } from '../../../../shared/bots/bot-items'
+import type { PelagoAttentionTier } from '../../../../shared/ztc-bots/pelago-attention-triage'
+import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
+import type { PelagoGovernanceProposalRecord } from '../../../../shared/ztc-bots/pelago-governance-contract'
+import type { UnifiedApprovalAsk } from '../../../../shared/approvals/unified-approval-ask'
+
+type NeedsYouBase = {
+  id: string
+  tier?: PelagoAttentionTier
+  priority: number
+  createdAt: number
+  title: string
+  subtitle: string
+  tidyGist?: string
+}
+
+export type PelagoNeedsYouItem =
+  | (NeedsYouBase & {
+      kind: 'approval'
+      screenAskId?: string
+      proposal: PelagoGovernanceProposalRecord
+    })
+  | (NeedsYouBase & {
+      kind: 'external-cli-ask'
+      screenAskId: string
+      ask: UnifiedApprovalAsk
+    })
+  | (NeedsYouBase & {
+      kind: 'delegation'
+      delegation: PelagoDelegationRecord
+    })
+  | (NeedsYouBase & {
+      kind: 'access-request'
+      request: HostAccessRequest
+    })
+  | (NeedsYouBase & {
+      kind: 'bot-item'
+      bot: Bot
+      item: BotItem
+    })
+  | (NeedsYouBase & {
+      kind: 'agent-session'
+      card: DashboardCard
+    })
+
+export type BotNeedsYouEntry = { bot: Bot; item: BotItem }
+
+export type PelagoNeedsYouFilter =
+  | 'all'
+  | 'attention'
+  | 'items'
+  | 'governance'
+  | 'bot'
+  | 'agent'
+
+export function filterPelagoNeedsYouItems(
+  items: readonly PelagoNeedsYouItem[],
+  filter: PelagoNeedsYouFilter
+): {
+  attentionCount: number
+  itemsCount: number
+  govCount: number
+  botCount: number
+  agentCount: number
+  effectiveFilter: PelagoNeedsYouFilter
+  filtered: PelagoNeedsYouItem[]
+} {
+  const attentionCount = items.filter((i) => (i.tier ?? 'attention') === 'attention').length
+  const itemsCount = items.filter((i) => i.tier === 'items').length
+  const govCount = items.filter(
+    (i) => i.kind === 'approval' || i.kind === 'delegation' || i.kind === 'external-cli-ask'
+  ).length
+  const botCount = items.filter((i) => i.kind === 'bot-item' || i.kind === 'access-request').length
+  const agentCount = items.filter((i) => i.kind === 'agent-session').length
+  const effectiveFilter: PelagoNeedsYouFilter =
+    (filter === 'attention' && attentionCount === 0) ||
+    (filter === 'items' && itemsCount === 0) ||
+    (filter === 'governance' && govCount === 0) ||
+    (filter === 'bot' && botCount === 0) ||
+    (filter === 'agent' && agentCount === 0)
+      ? 'all'
+      : filter
+  const filtered = items.filter((item) => {
+    if (effectiveFilter === 'all') {
+      return true
+    }
+    if (effectiveFilter === 'attention') {
+      return (item.tier ?? 'attention') === 'attention'
+    }
+    if (effectiveFilter === 'items') {
+      return item.tier === 'items'
+    }
+    if (effectiveFilter === 'governance') {
+      return item.kind === 'approval' || item.kind === 'delegation' || item.kind === 'external-cli-ask'
+    }
+    if (effectiveFilter === 'bot') {
+      return item.kind === 'bot-item' || item.kind === 'access-request'
+    }
+    return item.kind === 'agent-session'
+  })
+  return { attentionCount, itemsCount, govCount, botCount, agentCount, effectiveFilter, filtered }
+}

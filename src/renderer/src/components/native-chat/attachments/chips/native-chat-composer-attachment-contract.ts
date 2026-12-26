@@ -33,6 +33,8 @@ export type NativeChatComposerAttachments = {
   clearImageAttachments: () => void
   flushPendingAttachments: () => void
   removeImageAttachment: (id: string) => void
+  /** Restores the most recently removed attachment (Ctrl/Cmd+Z); true when one was restored. */
+  undoRemoveImageAttachment: () => boolean
   retryImageAttachment: (id: string) => void
   /** `serverOwned`: an image the paste saved on the remote target's own server, not a client file. */
   beginPendingImageAttachment: (

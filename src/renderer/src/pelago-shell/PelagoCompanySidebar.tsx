@@ -1,9 +1,7 @@
 // Unified 256px Executive Atelier left sidebar (pinned primary nav, searchable/collapsible roster) & 64px monogram rail.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Brain, Code2, Home, Layers, Network, Zap } from 'lucide-react'
 import { hasMacTrafficLights } from '@/app-shell/chrome/app-window-chrome'
 import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
-import { openCodeWorkspaceFromRail } from '@/components/app-rail/pelago-code-workspace-switch'
 import { usePelagoPublishedAttention } from '@/components/app-rail/use-pelago-rail-attention'
 import { usePelagoOrgTerminology } from '@/components/pelago-org/pelago-org-display'
 import { useHostBotNeedsYouMap } from '@/components/pelago-org/pelago-team-sidebar-sorting'
@@ -18,12 +16,18 @@ import type { ExecutionHostId } from '../../../shared/execution-host/execution-h
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import logo from '../../../../resources/logo.svg'
 import { PelagoCompanySidebarChannelsSection } from './PelagoCompanySidebarChannelsSection'
-import { PelagoCompanySidebarRail, type PelagoPrimaryNavItem } from './PelagoCompanySidebarRail'
+import { PelagoCompanySidebarRail } from './PelagoCompanySidebarRail'
 import {
   PelagoCompanySidebarPinnedNav,
   PelagoCompanySidebarRoster
 } from './PelagoCompanySidebarRoster'
+import { PelagoCompanySidebarWorkingSection } from './PelagoCompanySidebarWorkingSection'
 import { switchPelagoWorkspaceTier } from './pelago-mode-workspace-memory'
+import {
+  useLiveWorkingBotIds,
+  usePelagoWorkingSidebarStability
+} from './use-pelago-working-sidebar-stability'
+import { usePelagoCompanySidebarNav } from './use-pelago-company-sidebar-nav'
 import {
   buildUnreadBotKeyMap,
   filterSidebarChannelGroups,
@@ -162,87 +166,45 @@ export function PelagoCompanySidebar({
     [groups, searchQuery]
   )
   const flatSortedBots = useMemo(() => rosterGroups.flatMap((group) => group.bots), [rosterGroups])
+  const liveWorkingBotIds = useLiveWorkingBotIds(bots)
+  const {
+    stableWorkingItems: stableWorkingBots,
+    liveWorkingSet,
+    activePinnedId
+  } = usePelagoWorkingSidebarStability({
+    items: flatSortedBots,
+    liveWorkingIds: liveWorkingBotIds,
+    activeItemId: activeView === 'terminal' ? activeBotId : null
+  })
 
   const navAndClose = (action: () => void) => {
     action()
     onAfterNavigate?.()
   }
 
-  const isBriefing = activeView === 'ztc-dashboard' && ztcSection === 'cards'
-  const isOrg = activeView === 'ztc-dashboard' && ztcSection === 'org'
-  const isModels =
-    activeView === 'ztc-dashboard' && ztcSection === 'shared' && ztcSharedHubTab === 'models'
-  const isShared =
-    activeView === 'ztc-dashboard' && ztcSection === 'shared' && ztcSharedHubTab !== 'models'
-  const isProjects =
-    (activeView === 'terminal' && activeBotId === null && resolvedActiveGroupId === null) ||
-    activeView === 'tasks' ||
-    activeView === 'artifacts'
-  const isAutomations =
-    (activeView === 'ztc-dashboard' &&
-      (ztcSection === 'pipelines' ||
-        ztcSection === 'events' ||
-        ztcSection === 'integrations' ||
-        ztcSection === 'guide')) ||
-    activeView === 'automations' ||
-    activeView === 'skills' ||
-    activeView === 'plugins'
-
-  const primaryItems: PelagoPrimaryNavItem[] = [
-    {
-      id: 'briefing',
-      label: t('pelago.nav.briefing', 'Briefing'),
-      icon: Home,
-      active: isBriefing,
-      badge: attention.homeNeedsYou > 0 ? attention.homeNeedsYou : null,
-      onClick: () => runNav((s) => s.openZtcDashboardPage('cards'), onAfterNavigate)
-    },
-    {
-      id: 'org',
-      label: t('pelago.nav.organization', 'Organization'),
-      icon: Network,
-      active: isOrg,
-      badge: attention.teamPendingApprovals > 0 ? attention.teamPendingApprovals : null,
-      onClick: () => runNav((s) => s.openZtcDashboardPage('org'), onAfterNavigate)
-    },
-    {
-      id: 'projects',
-      label: t('pelago.nav.projects', 'Projects'),
-      icon: Code2,
-      active: isProjects,
-      meta: repoCount > 0 ? String(repoCount) : null,
-      onClick: () => runNav(() => openCodeWorkspaceFromRail(useAppStore), onAfterNavigate)
-    },
-    {
-      id: 'models',
-      label: t('pelago.nav.models', 'Models & Keys'),
-      icon: Layers,
-      active: isModels,
-      onClick: () =>
-        runNav((s) => s.openZtcDashboardPage('shared', { sharedTab: 'models' }), onAfterNavigate)
-    },
-    {
-      id: 'shared',
-      label: t('pelago.nav.sharedBrain', 'Shared Brain'),
-      icon: Brain,
-      active: isShared,
-      onClick: () =>
-        runNav(
-          (s) =>
-            s.openZtcDashboardPage('shared', {
-              sharedTab: s.ztcSharedHubTab === 'models' ? 'memory' : s.ztcSharedHubTab
-            }),
-          onAfterNavigate
-        )
-    },
-    {
-      id: 'automations',
-      label: t('pelago.nav.automations', 'Automations'),
-      icon: Zap,
-      active: isAutomations,
-      onClick: () => runNav((s) => s.openZtcDashboardPage('pipelines'), onAfterNavigate)
-    }
-  ]
+  const openBotNav = useCallback(
+    (bot: Bot) =>
+      runNav(() => {
+        void openBotHomeTab(bot)
+      }, onAfterNavigate),
+    [onAfterNavigate]
+  )
+  const { primaryItems, badgeIndexById } = usePelagoCompanySidebarNav({
+    activeView,
+    ztcSection,
+    ztcSharedHubTab,
+    repoCount,
+    activeBotId,
+    resolvedActiveGroupId,
+    homeNeedsYou: attention.homeNeedsYou,
+    teamPendingApprovals: attention.teamPendingApprovals,
+    stableWorkingBots,
+    flatSortedBots,
+    shortcutsEnabled: mode === 'expanded' || inDrawer,
+    runNav,
+    openBotNav,
+    onAfterNavigate
+  })
 
   if (mode === 'rail' && !inDrawer) {
     return (
@@ -320,6 +282,7 @@ export function PelagoCompanySidebar({
 
       <PelagoCompanySidebarPinnedNav
         primaryItems={primaryItems}
+        badgeIndexById={badgeIndexById}
         showSearch={showSearch}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
@@ -344,6 +307,17 @@ export function PelagoCompanySidebar({
           </div>
         ) : (
           <>
+            {!isSearching ? (
+              <PelagoCompanySidebarWorkingSection
+                workingBots={stableWorkingBots}
+                liveWorkingSet={liveWorkingSet}
+                activePinnedId={activePinnedId}
+                activeBotId={activeBotId}
+                activeView={activeView}
+                badgeIndexById={badgeIndexById}
+                onOpenBot={openBotNav}
+              />
+            ) : null}
             {!isSearching || visibleRosterGroups.length > 0 ? (
               <PelagoCompanySidebarRoster
                 hostId={hostId}
@@ -356,13 +330,10 @@ export function PelagoCompanySidebar({
                 needsYouByBotId={needsYouByBotId}
                 unreadByBotKey={unreadByBotKey}
                 collapsedGroupIds={collapsedGroupIds}
+                badgeIndexById={badgeIndexById}
                 isSearching={isSearching}
                 onToggleCollapseGroup={toggleCollapseGroup}
-                onOpenBot={(bot) =>
-                  runNav(() => {
-                    void openBotHomeTab(bot)
-                  }, onAfterNavigate)
-                }
+                onOpenBot={openBotNav}
                 onHireClick={() =>
                   navAndClose(() => useAppStore.getState().openModal('bot-templates'))
                 }

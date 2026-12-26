@@ -85,6 +85,8 @@ export type AppApi = {
   writeTerminalRenderDesyncEvidence: (
     args: WriteTerminalRenderDesyncEvidenceArgs
   ) => Promise<WriteTerminalRenderDesyncEvidenceResult>
+  /** Starts a native OS drag-out operation for a validated local file path. */
+  startDragFile?: (filePath: string) => void
 }
 
 export type PlatformApi = {
