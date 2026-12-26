@@ -150,6 +150,7 @@ jobs:
             src/main/acp/requests/w0-05-acp-session-permissions.test.ts \
             src/main/ai-vault-search/query/session-search-cjk.test.ts \
             src/main/power/w0-02-awake-and-install-blocking.test.ts \
+            src/main/runtime/rpc/methods/structured-sessions/conversation/structured-agent-session-send-compatibility.test.ts \
             src/main/runtime/rpc/methods/structured-sessions/conversation/w0-04-05-recovery-and-revoke-rpc.test.ts \
             src/main/sqlite/open-wal-database.test.ts \
             src/main/sqlite/pelago-storage-reclaim.test.ts \
@@ -183,8 +184,12 @@ jobs:
             src/main/bots/bot-background-agents.test.ts \
             src/main/bots/bot-preamble-direct.test.ts \
             src/main/bots/tool-oauth/bot-tool-oauth.test.ts \
-            src/main/agent-hooks/gate/windows-pre-tool-use-gate.test.ts \
+            src/main/agent-hooks/gate \
             src/main/agent-hooks/installation/pelago-external-agent-background-gates.test.ts \
+            src/main/agent-hooks/installation/scripts/hook-token-argv-isolation.test.ts \
+            src/main/claude/hooks/claude-managed-event-hook.test.ts \
+            src/main/native-chat/agent-session-journal/journal-domain-history-tombstones.test.ts \
+            src/main/native-chat/agent-session-wire/observations/structured-agent-session-turn-completion-held.test.ts \
             src/main/ai-vault/discovery/pelago-direct-and-external-gate.test.ts \
             src/main/cli/packaged-assets/bundled-cli-launcher-path.test.ts \
             src/main/ipc/orca-uninstall.test.ts \
@@ -263,6 +268,7 @@ jobs:
             src/renderer/src/components/native-chat/pane/actions/revoke-tool-permissions-ui.test.tsx \
             src/renderer/src/components/native-chat/prompts/native-chat-question-draft-recovery.test.tsx \
             src/renderer/src/components/native-chat/prompts/native-chat-typing-approval-guard.test.tsx \
+            src/renderer/src/components/native-chat/prompts/structured-agent-session-prompt-response.test.ts \
             src/renderer/src/components/settings/advanced/PelagoStorageDiagnosticsCard.test.tsx \
             src/renderer/src/components/settings/advanced/PelagoWindowsIntegrationCard.test.tsx \
             src/renderer/src/components/settings/advanced/account-deletion/DeleteAccountDialogContent.test.tsx \
