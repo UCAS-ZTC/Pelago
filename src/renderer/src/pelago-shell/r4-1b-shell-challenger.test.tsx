@@ -72,6 +72,11 @@ const mocks = vi.hoisted(() => ({
   readFileExplorerDirectory: vi.fn(async () => ({ entries: [] }))
 }))
 
+vi.mock('monaco-editor', () => ({
+  editor: {
+    defineTheme: vi.fn()
+  }
+}))
 vi.mock('../components/native-chat/pane/routing/NativeChatSurfaceHost', () => ({
   NativeChatSurfaceHost: (props: { activeWorktreeId: string | null }) => {
     mocks.capturedChatHostProps.push({ activeWorktreeId: props.activeWorktreeId })
