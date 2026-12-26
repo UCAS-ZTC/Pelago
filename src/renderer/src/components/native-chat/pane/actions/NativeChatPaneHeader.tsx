@@ -1,5 +1,5 @@
 import { Fragment } from 'react'
-import { MessageSquarePlus, SquareSplitVertical } from 'lucide-react'
+import { MessageSquarePlus, ShieldOff, SquareSplitVertical } from 'lucide-react'
 import { ShortcutKeyCombo } from '@/components/ui/ShortcutKeyCombo'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -10,6 +10,7 @@ import { agentForksConversations } from '../../../../../../shared/agent-launch/s
 import type { NativeChatTabSession } from '../../../tab-bar/session-actions/tab-session-history-switch'
 import { useDocumentDarkTheme } from '@/hooks/theme/use-document-dark-theme'
 import { useStructuredChatPaneActions } from './use-structured-chat-pane-actions'
+import { useRevokeToolPermissions } from './use-revoke-tool-permissions'
 import { NativeChatResumeInCliButton } from './NativeChatResumeInCliButton'
 import { useBotForChatTab } from '../../../bots/bot-workspace'
 import { BotHomeBanner } from '../../../bots/home-chat/BotHomeBanner'
@@ -52,6 +53,11 @@ export function NativeChatPaneHeader({
   const tabHostId = useAppStore(
     (state) =>
       state.unifiedTabsByWorktree[worktreeId]?.find((entry) => entry.id === tabId)?.executionHostId
+  )
+  const revokePermissions = useRevokeToolPermissions(nativeChat.sessionId, tabHostId)
+  const revokePermissionsLabel = t(
+    'components.native-chat.revokeToolPermissions',
+    'Revoke Tool Permissions'
   )
   const bot = useBotForChatTab(worktreeId, tabHostId)
   // A bot's chats stay native chats.
@@ -123,6 +129,26 @@ export function NativeChatPaneHeader({
         ) : null}
         {!relocatedToTopBar ? (
           <>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="pane-title"
+                  size="icon-xs"
+                  aria-label={revokePermissionsLabel}
+                  disabled={revokePermissions.pending}
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    void revokePermissions.revoke()
+                  }}
+                >
+                  <ShieldOff className="size-3" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" sideOffset={4}>
+                {revokePermissionsLabel}
+              </TooltipContent>
+            </Tooltip>
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button

@@ -6,6 +6,7 @@ import {
   showWindowWithoutStealingFocus
 } from './activation/foreground-activation-policy'
 import { installPrivilegedWindowNavigationPolicy } from './security/privileged-window-navigation'
+import { isWindowDevToolsEnabled } from './security/window-devtools-policy'
 import { sendToTrustedUIRenderer } from '../ipc/ui'
 import type { NativeSettingsProjection } from '../core-desktop/native-settings-projection'
 import type { UIZoomDirection } from '../../shared/app-lifecycle/windows/ui-zoom-level'
@@ -70,6 +71,7 @@ export function createOrFocusWorkspaceSpaceWindow(
     webPreferences: {
       preload: desktopPreloadPath(),
       sandbox: true,
+      devTools: isWindowDevToolsEnabled({ isPackaged: app.isPackaged }),
       partition: 'orca-workspace-space-window',
       webviewTag: false,
       additionalArguments: sharedPreloadWindowArguments()

@@ -9,6 +9,7 @@ import {
 import { rectHasVisibleAreaOnAnyDisplay } from './presentation/window-bounds-validation'
 import { sendToTrustedUIRenderer } from '../ipc/ui'
 import { installPrivilegedWindowNavigationPolicy } from './security/privileged-window-navigation'
+import { isWindowDevToolsEnabled } from './security/window-devtools-policy'
 import type { UIZoomDirection } from '../../shared/app-lifecycle/windows/ui-zoom-level'
 import type { KeybindingOverrides } from '../../shared/keybindings/types'
 import { installCompanionWindowZoom, zoomCompanionWindow } from './companion-window-zoom'
@@ -134,6 +135,7 @@ export function createOrFocusDashboardPopout(
     webPreferences: {
       preload: desktopPreloadPath(),
       sandbox: true,
+      devTools: isWindowDevToolsEnabled({ isPackaged: app.isPackaged }),
       // Chromium shares zoom by origin; isolate the session to keep popout zoom local.
       partition: DASHBOARD_POPOUT_PARTITION,
       // No webviews run here; disable embedding and omit host identity so client-placed pages stay mirrors.

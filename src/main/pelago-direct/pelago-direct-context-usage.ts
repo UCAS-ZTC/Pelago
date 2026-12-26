@@ -13,6 +13,20 @@ import { isLocalModelFabricProvider } from '../model-fabric/model-fabric-usage-c
 /** Threshold (inclusive) at or below which Pelago Direct switches to compact on-demand tool loading. */
 export const COMPACT_TOOLS_CONTEXT_THRESHOLD_TOKENS = 32_768
 
+/** Authorized tool count above which Pelago Direct auto-enables compact mode regardless of context window. */
+export const COMPACT_TOOLS_COUNT_THRESHOLD = 28
+
+/** Returns whether compact on-demand tool loading should be active for this turn. */
+export function shouldEnableCompactToolsMode(
+  contextProfile: Pick<DirectModelContextProfile, 'compactToolsMode'>,
+  authorizedToolCount: number
+): boolean {
+  return (
+    authorizedToolCount > 0 &&
+    (contextProfile.compactToolsMode || authorizedToolCount > COMPACT_TOOLS_COUNT_THRESHOLD)
+  )
+}
+
 const VALID_REASONING_EFFORTS = new Set<ModelFabricIrReasoningEffort>([
   'none',
   'minimal',

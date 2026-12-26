@@ -1,5 +1,5 @@
 import { useAgentStatus } from '@/runtime/agent-status/use-agent-status'
-import { PanelBottomClose, PanelRightClose, X } from 'lucide-react'
+import { PanelBottomClose, PanelRightClose, ShieldOff, X } from 'lucide-react'
 import {
   DropdownMenuItem,
   DropdownMenuSeparator,
@@ -7,8 +7,10 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useTranslate } from '@/i18n/use-translate'
 import { useShortcutLabel } from '@/lib/keyboard/useShortcutLabel'
+import { useAppStore } from '@/store'
 import { NativeChatProviderSessionIdMenuItem } from './NativeChatProviderSessionIdMenuItem'
 import { NativeChatCopyOrcaSessionIdMenuItem } from './NativeChatCopyOrcaSessionIdMenuItem'
+import { useRevokeToolPermissions } from './use-revoke-tool-permissions'
 import { useStructuredChatPaneActions } from './use-structured-chat-pane-actions'
 import { chatPaneKey } from '../../../../../../shared/agent-session/view/structured-agent-session-projection'
 
@@ -25,6 +27,12 @@ export function NativeChatStructuredPaneMenuItems({
 }): React.JSX.Element {
   const t = useTranslate()
   const actions = useStructuredChatPaneActions(pane.tabId, pane.worktreeId, pane.groupId)
+  const tabHostId = useAppStore(
+    (state) =>
+      state.unifiedTabsByWorktree[pane.worktreeId]?.find((entry) => entry.id === pane.tabId)
+        ?.executionHostId
+  )
+  const revokePermissions = useRevokeToolPermissions(pane.sessionId, tabHostId)
   const closeShortcut = useShortcutLabel('tab.close')
   // Why: hashing the key inside the selector would rerun it on every store write.
   const paneKey = chatPaneKey(pane.sessionId)
@@ -41,6 +49,14 @@ export function NativeChatStructuredPaneMenuItems({
         <PanelBottomClose />
         {t('components.native-chat.splitDown', 'Split Down')}
         <DropdownMenuShortcut>{splitShortcutLabels?.down}</DropdownMenuShortcut>
+      </DropdownMenuItem>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem
+        disabled={revokePermissions.pending}
+        onSelect={() => void revokePermissions.revoke()}
+      >
+        <ShieldOff />
+        {t('components.native-chat.revokeToolPermissions', 'Revoke Tool Permissions')}
       </DropdownMenuItem>
       {providerSessionId || resolveOrcaSessionId ? (
         <>

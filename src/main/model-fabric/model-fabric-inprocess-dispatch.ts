@@ -41,6 +41,14 @@ import {
   mergeStreamUsage,
   type ModelFabricStreamEvent
 } from './model-fabric-stream-ir-types'
+import { guardOutboundIrToolCatalog } from './model-fabric-tool-catalog-guard'
+
+export {
+  guardOutboundIrToolCatalog,
+  MODEL_FABRIC_TOOL_COUNT_HARD_LIMIT,
+  MODEL_FABRIC_TOOL_COUNT_WARN_THRESHOLD,
+  type OutboundToolCatalogGuardResult
+} from './model-fabric-tool-catalog-guard'
 
 export {
   ModelFabricInProcessError,
@@ -112,7 +120,8 @@ export async function completeIrInProcess(
   meta: ModelFabricInProcessRequestMeta,
   ir: ModelFabricIrRequest
 ): Promise<ModelFabricInProcessTextResult> {
-  const opened = await openInProcessUpstream(deps, meta, ir, false)
+  const guardedIr = guardOutboundIrToolCatalog(ir, meta).ir
+  const opened = await openInProcessUpstream(deps, meta, guardedIr, false)
   try {
     const { provider, modelId } = opened.target
     const buf = await readSafeInProcessBody(deps, opened)
@@ -170,7 +179,8 @@ export async function streamIrInProcess(
   meta: ModelFabricInProcessRequestMeta,
   ir: ModelFabricIrRequest
 ): Promise<ModelFabricInProcessStreamResult> {
-  const opened = await openInProcessUpstream(deps, meta, ir, true)
+  const guardedIr = guardOutboundIrToolCatalog(ir, meta).ir
+  const opened = await openInProcessUpstream(deps, meta, guardedIr, true)
   const { provider, modelId } = opened.target
   const cumulative = isCumulativePromptProtocol(provider.protocol)
   const accUsage = emptyIrUsage()

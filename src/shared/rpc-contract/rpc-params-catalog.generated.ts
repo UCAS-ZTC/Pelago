@@ -1096,6 +1096,7 @@ import {
   QueuedMessageUpdateParams
 } from './structured-agent-session/structured-agent-session-queued-edit-params'
 import { RenameParams } from './structured-agent-session/structured-agent-session-rename-params'
+import { AgentSessionRevokePermissionsParams } from './structured-agent-session/structured-agent-session-revoke-permissions-params'
 import {
   EarlierOperationsParams,
   SendRecordedParams
@@ -1104,6 +1105,10 @@ import {
   LiveTextShownParams,
   SubscribeParams
 } from './structured-agent-session/structured-agent-session-subscribe-params'
+import {
+  AgentSessionUpdateRecoveryActionParams,
+  AgentSessionUpdateRecoverySnapshotParams
+} from './structured-agent-session/structured-agent-session-update-recovery-params'
 import { CancelUsageLimitContinueParams } from './structured-agent-session/usage-limit-continue-params'
 import { CreateAgentSessionParams, EnsureAgentSessionParams } from './terminal/agent-session-params'
 import { TerminalInferCodexQuestionSkip } from './terminal/terminal-codex-question-params'
@@ -1507,6 +1512,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'agentSession.restartResumableDismiss': RestartResumableParams,
   'agentSession.restartResume': RestartResumeParams,
   'agentSession.reveal': RevealParams,
+  'agentSession.revokeToolPermissions': AgentSessionRevokePermissionsParams,
   'agentSession.rewind': RewindParams,
   'agentSession.send': SendParams,
   'agentSession.sendRecorded': SendRecordedParams,
@@ -1521,6 +1527,9 @@ export const RPC_PARAMS_BY_METHOD = {
   'agentSession.threadGoal': ThreadGoalParams,
   'agentSession.toolCaller': ToolCallerParams,
   'agentSession.unsubscribe': UnsubscribeParams,
+  'agentSession.updateRecoveryDismiss': AgentSessionUpdateRecoveryActionParams,
+  'agentSession.updateRecoveryResume': AgentSessionUpdateRecoveryActionParams,
+  'agentSession.updateRecoverySnapshot': AgentSessionUpdateRecoverySnapshotParams,
   'agentSessionAttachment.read': AttachmentReadParams,
   'agentSessionAttachment.readTextChunk': AttachmentTextReadParams,
   'agentSessionAttachment.uploadAbort': AttachmentUploadIdParams,

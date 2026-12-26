@@ -8,6 +8,12 @@ import {
 } from '../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
 import type { AcpRequestPresentation } from '../acp-dialects/acp-dialect'
 import { AcpRpcError } from '../transport/acp-errors'
+import {
+  RequestPermissionResponseSchema,
+  type RequestPermissionRequest
+} from '../generated/acp-protocol.generated'
+import { readAcpPermissionRequest } from '../protocol/acp-permission-requests'
+import { AcpSessionPermissionAllowlist } from './acp-session-permission-allowlist'
 import { ACP_FORM_ELICITATION_METHOD } from './acp-form-elicitation'
 import { acpUrlElicitationPresentation, isAcpUrlElicitation } from './acp-url-elicitation'
 import type { AcpRequestContext } from '../transport/acp-json-rpc-peer'
@@ -18,6 +24,8 @@ type OpenRequest = {
   presentation: AcpRequestPresentation
   /** Protocol cancellation can answer permissions immediately, even while a claim is saved. */
   permission: boolean
+  /** Parsed permission request retained to isolate `allow_always` into Pelago's session allowlist. */
+  permissionRequest?: RequestPermissionRequest
   signal: AbortSignal
   claimed: boolean
   /** Deferred withdrawal applies if the claimed answer fails to save. */
@@ -27,6 +35,7 @@ type OpenRequest = {
 
 export class AcpStructuredPrompts {
   private readonly open = new Map<string, OpenRequest>()
+  readonly sessionAllowlist = new AcpSessionPermissionAllowlist()
 
   constructor(
     private readonly lane: () => AcpStructuredLane | null,
@@ -52,6 +61,16 @@ export class AcpStructuredPrompts {
     if (!lane || context.id === null) {
       throw new AcpRpcError(-32603, 'ACP request arrived with no session to show it')
     }
+    const permissionRequest =
+      method === 'session/request_permission'
+        ? readAcpPermissionRequest(params, () => {}) ?? undefined
+        : undefined
+    if (permissionRequest && this.admits() && !context.signal.aborted) {
+      const autoReply = this.sessionAllowlist.matchAutoApprove(permissionRequest)
+      if (autoReply) {
+        return Promise.resolve(autoReply)
+      }
+    }
     const translated = lane.translator.request(method, params, context.id)
     if (translated.settled) {
       if (this.admits()) {
@@ -75,6 +94,7 @@ export class AcpStructuredPrompts {
         key,
         presentation,
         permission: method === 'session/request_permission',
+        ...(permissionRequest ? { permissionRequest } : {}),
         signal: context.signal,
         claimed: false,
         withdrawing: false,
@@ -128,6 +148,15 @@ export class AcpStructuredPrompts {
       }
       throw error
     }
+    if (entry.permissionRequest) {
+      const parsedReply = RequestPermissionResponseSchema.safeParse(reply)
+      if (parsedReply.success) {
+        reply = this.sessionAllowlist.recordAndSanitizeReply(
+          entry.permissionRequest,
+          parsedReply.data
+        ).response
+      }
+    }
     entry.settle(reply)
     // Release the timeline's hold; withdrawal keeps the committed answer.
     const lane = this.lane()
@@ -158,8 +187,14 @@ export class AcpStructuredPrompts {
     this.lane()?.apply([{ type: 'request.withdrawn', request: entry.key }])
   }
 
+  /** Clears all in-memory session-scoped tool permission grants for this ACP session. */
+  revokeSessionPermissions(): number {
+    return this.sessionAllowlist.revokeAll()
+  }
+
   clear(): void {
     this.open.clear()
+    this.sessionAllowlist.revokeAll()
     this.lane()?.agentTurn.awaitRequests(false)
   }
 

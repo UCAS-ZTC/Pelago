@@ -95,6 +95,32 @@ export function readAcpPermissionRequest(
   return request.data
 }
 
+/**
+ * Prevents external ACP CLIs from persisting global/project config rules when the user chooses
+ * session-scoped `allow_always`: always downgrade the upstream wire reply to `allow_once` whenever
+ * the agent offered an `allow_once` option, while Pelago tracks session grants in memory (W0-05).
+ */
+export function downgradeAcpAllowAlwaysResponse(
+  request: RequestPermissionRequest,
+  response: RequestPermissionResponse
+): { response: RequestPermissionResponse; downgradedFromAllowAlways: boolean } {
+  if (response.outcome.outcome !== 'selected') {
+    return { response, downgradedFromAllowAlways: false }
+  }
+  const chosen = request.options.find((option) => option.optionId === response.outcome.optionId)
+  if (!chosen || chosen.kind !== 'allow_always') {
+    return { response, downgradedFromAllowAlways: false }
+  }
+  const allowOnce = request.options.find((option) => option.kind === 'allow_once')
+  if (!allowOnce) {
+    return { response, downgradedFromAllowAlways: false }
+  }
+  return {
+    response: { outcome: { outcome: 'selected', optionId: allowOnce.optionId } },
+    downgradedFromAllowAlways: true
+  }
+}
+
 /** Cancel on handler failure, malformed replies or unoffered options. */
 export function answerAcpPermission(
   request: RequestPermissionRequest,
@@ -139,7 +165,8 @@ export function answerAcpPermission(
             finish(cancelled, 'handler selected an unavailable option')
             return
           }
-          finish(parsed.data)
+          const sanitized = downgradeAcpAllowAlwaysResponse(request, parsed.data).response
+          finish(sanitized)
         },
         (error) => finish(cancelled, `handler failed: ${String(error)}`)
       )

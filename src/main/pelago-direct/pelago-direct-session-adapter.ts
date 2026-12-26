@@ -223,6 +223,12 @@ export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter
     return { current: Object.fromEntries(session.selected), models }
   }
 
+  revokeSessionPermissions: NonNullable<StructuredAgentSessionAdapter['revokeSessionPermissions']> = (
+    id
+  ) => ({
+    revokedCount: this.sessions.get(id)?.revokeToolPermissions() ?? 0
+  })
+
   /** Live `/mcp` status & reconnect handler for Pelago Direct sessions. */
   manageMcp: NonNullable<StructuredAgentSessionAdapter['manageMcp']> = async (
     record,

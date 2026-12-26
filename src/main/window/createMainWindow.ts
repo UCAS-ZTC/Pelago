@@ -52,6 +52,7 @@ import {
   TRAFFIC_LIGHT_X
 } from './main-window/main-window-visual-lifecycle'
 import { installMainWindowWebviewSecurity } from './security/main-window-webview-security'
+import { isWindowDevToolsEnabled } from './security/window-devtools-policy'
 import { rectHasVisibleAreaOnAnyDisplay } from './presentation/window-bounds-validation'
 import { installWindowsPathRegistryChangeListener } from '../pty/environment/windows-path-registry-change'
 import { recordAgentSessionRuntimeEnd } from '../runtime/agent-session/records/agent-session-runtime-end-record'
@@ -173,6 +174,7 @@ export function createMainWindow(
     webPreferences: {
       preload: desktopPreloadPath(),
       sandbox: true,
+      devTools: isWindowDevToolsEnabled({ isPackaged: app.isPackaged }),
       webviewTag: true,
       // Pass host identity at birth so the renderer has it before first snapshot, without waiting for IPC registration.
       additionalArguments: [

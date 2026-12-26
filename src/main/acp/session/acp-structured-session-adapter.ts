@@ -257,6 +257,10 @@ export class AcpStructuredSessionAdapter implements SessionAdapter {
   answerPrompt: SessionAdapter['answerPrompt'] = (input) =>
     this.live(input.sessionId).prompts.answer(input)
 
+  revokeSessionPermissions: NonNullable<SessionAdapter['revokeSessionPermissions']> = (id) => ({
+    revokedCount: this.children.sessions.get(id)?.prompts.revokeSessionPermissions() ?? 0
+  })
+
   setOption = (input: SetOptionInput) => {
     const session = this.live(input.sessionId)
     // Bound option writes so they cannot hold the session queue indefinitely.

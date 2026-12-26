@@ -52,6 +52,8 @@ export const mainProcessState = {
   hasOpenedMainWindow: false,
   /** User quit bypasses running-process confirmation during close. */
   isQuitting: false,
+  /** Defensive flag set while replacing/recovering the main window so window-all-closed never exits. */
+  isRecoveringMainWindow: false,
   store: null as Store | null,
   // Main's native consumers read settings through this; it never exposes the Store.
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: widens the null slot assigned by main-process-ready-foundation.

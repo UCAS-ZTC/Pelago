@@ -13,6 +13,7 @@ import {
 import {
   parseDirectReasoningEffort,
   resolveDirectContextProfile,
+  shouldEnableCompactToolsMode,
   type DirectModelContextProfile
 } from './pelago-direct-context-usage'
 import {
@@ -131,11 +132,11 @@ export async function prepareDirectTurnLoopState(
     )
   }
 
+  const compactToolsActive =
+    !toolsDisabled && shouldEnableCompactToolsMode(contextProfile, allAuthorizedTools.length)
   const compactToolController =
     params.compactToolController ??
-    (!toolsDisabled && contextProfile.compactToolsMode && allAuthorizedTools.length > 0
-      ? createCompactToolController(allAuthorizedTools)
-      : undefined)
+    (compactToolsActive ? createCompactToolController(allAuthorizedTools) : undefined)
   if (
     compactToolController &&
     compactToolController.getDeferredCategories().length > 0 &&
@@ -146,8 +147,11 @@ export async function prepareDirectTurnLoopState(
       'compact-tools'
     )
   ) {
+    const compactReason = contextProfile.compactToolsMode
+      ? `${formatCompactWindowLabel(contextProfile.contextWindowTokens)} context`
+      : `${allAuthorizedTools.length} tools available`
     params.emitNotice?.(
-      `Compact tool mode enabled for ${activeSelection.modelId} (${formatCompactWindowLabel(contextProfile.contextWindowTokens)} context): loaded ${compactToolController.initialToolCount} core tools with on-demand expansion.`
+      `Compact tool mode enabled for ${activeSelection.modelId} (${compactReason}): loaded ${compactToolController.initialToolCount} core tools with on-demand expansion.`
     )
   }
 

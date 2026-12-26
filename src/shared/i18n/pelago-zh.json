@@ -4914,7 +4914,12 @@
         "elsewhereRow_one": "{{chat}}，{{count}} 个工作者正在运行，打开聊天",
         "elsewhereRowStatic_one": "{{chat}}，{{count}} 个工作者正在运行",
         "elsewhereSpoken_one": "其他聊天中有 {{count}} 个工作者正在运行"
-      }
+      },
+      "revokeToolPermissions": "撤回工具授权",
+      "revokeToolPermissionsSuccess_one": "已撤回本会话的 {{count}} 项工具授权。",
+      "revokeToolPermissionsSuccess_other": "已撤回本会话的 {{count}} 项工具授权。",
+      "revokeToolPermissionsEmpty": "当前会话没有可撤回的工具授权。",
+      "revokeToolPermissionsFailed": "无法撤回工具授权。"
     },
     "onboarding": {
       "flow": {
@@ -9007,6 +9012,24 @@
       "csv": {
         "selectCellFirstTooltip": "请先选中表格单元格。"
       }
+    },
+    "updateRecovery": {
+      "headline_one": "更新中断了 {{count}} 个运行中的任务。",
+      "headline_other": "更新中断了 {{count}} 个运行中的任务。",
+      "close": "关闭",
+      "subtitle": "一键续跑因更新中断的 Pelago Direct 对话与 SOP 流水线。",
+      "resuming": "正在续跑…",
+      "resumeAll": "一键续跑",
+      "details": "详情",
+      "dismiss": "忽略",
+      "directTag": "直连对话",
+      "untitledDirect": "Pelago Direct 对话",
+      "pipelineTag": "流水线",
+      "resumeOne": "续跑",
+      "resumedToast_one": "已续跑 {{count}} 个中断的任务。",
+      "resumedToast_other": "已续跑 {{count}} 个中断的任务。",
+      "resumePartialFailed": "部分中断的任务无法自动续跑。",
+      "resumeFailed": "续跑中断的任务失败。"
     }
   },
   "crashReport": {

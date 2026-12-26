@@ -4,24 +4,21 @@ import {
   type ComputerAwakeMode,
   type ComputerAwakeStatus
 } from '../../shared/app-lifecycle/computer-awake-mode'
-import { LinuxLidSleepAssertion } from './linux-lid-sleep-assertion'
-import { MacosSystemSleepAssertion } from './macos-system-sleep-assertion'
+import {
+  AgentAwakeBlockerController,
+  type PlatformAwakeAssertion,
+  type PowerSaveBlockerAdapter
+} from './agent-awake-blocker-controller'
+import {
+  AGENT_AWAKE_IN_PROCESS_TAIL_GRACE_MS,
+  AgentAwakeInProcessLease
+} from './agent-awake-in-process-lease'
 import { AgentAwakeStatusLease, type AgentAwakeStatus } from './agent-awake-status-lease'
+
+export { AGENT_AWAKE_IN_PROCESS_TAIL_GRACE_MS }
 
 /** A pane working on a WSL host, stamped with this machine's receipt time, never the host's clock. */
 export type WslHostAwakeStatus = { paneKey: string; receivedAt: number }
-
-type PowerSaveBlocker = {
-  start: (type: 'prevent-app-suspension' | 'prevent-display-sleep') => number
-  stop: (id: number) => void
-  isStarted: (id: number) => boolean
-}
-
-type PlatformAwakeAssertion = {
-  start: (reason: string) => boolean | void
-  stop: (reason: string) => void
-  dispose: () => void
-}
 
 type PowerMonitorEventSource = {
   on: (event: 'resume', listener: () => void) => void
@@ -31,7 +28,8 @@ type PowerMonitorEventSource = {
 type Logger = Pick<Console, 'debug' | 'warn'>
 
 type AgentAwakeServiceOptions = {
-  blocker?: PowerSaveBlocker
+  blocker?: PowerSaveBlockerAdapter
+  inProcessTailGraceMs?: number
   linuxAssertion?: PlatformAwakeAssertion
   logger?: Logger
   macosAssertion?: PlatformAwakeAssertion
@@ -43,45 +41,39 @@ type AgentAwakeServiceOptions = {
 export class AgentAwakeService {
   private mode: ComputerAwakeMode = 'off'
   private blockedByTeam = false
-  private blockerId: number | null = null
   private readonly statusListeners = new Set<(status: ComputerAwakeStatus) => void>()
   private lastPublishedStatus: ComputerAwakeStatus | null = null
-  private readonly blocker: PowerSaveBlocker
-  private readonly linuxAssertion: PlatformAwakeAssertion
-  private readonly logger: Logger
-  private readonly macosAssertion: PlatformAwakeAssertion
-  private readonly platform: NodeJS.Platform
+  private readonly blockers: AgentAwakeBlockerController
   private readonly now: () => number
   private readonly statusLease: AgentAwakeStatusLease
   // Why separate: WSL-host agents report through their host's session stream, not the local hook server.
   private readonly wslHostStatusLease: AgentAwakeStatusLease
+  private readonly inProcessLease: AgentAwakeInProcessLease
   private readonly wslHostKeysByEnvironment = new Map<string, string[]>()
   private readonly unsubscribeResume: (() => void) | null
 
   constructor(options: AgentAwakeServiceOptions = {}) {
-    this.blocker = options.blocker ?? powerSaveBlocker
-    this.logger = options.logger ?? console
+    const logger = options.logger ?? console
     this.now = options.now ?? Date.now
     this.statusLease = new AgentAwakeStatusLease(this.now, () => this.refresh('stale-expiry'))
     this.wslHostStatusLease = new AgentAwakeStatusLease(this.now, () =>
       this.refresh('stale-expiry')
     )
-    // Preventing Windows lid sleep requires changing the user’s global power plan.
-    this.linuxAssertion =
-      options.linuxAssertion ??
-      new LinuxLidSleepAssertion({
-        logger: this.logger,
-        now: this.now,
-        onUnexpectedFailure: (reason) => this.refresh(reason)
-      })
-    this.macosAssertion =
-      options.macosAssertion ??
-      new MacosSystemSleepAssertion({
-        logger: this.logger,
-        now: this.now,
-        onUnexpectedFailure: (reason) => this.refresh(reason)
-      })
-    this.platform = options.platform ?? process.platform
+    this.inProcessLease = new AgentAwakeInProcessLease(
+      this.now,
+      () => this.refresh('in-process-tail-grace-expiry'),
+      options.inProcessTailGraceMs
+    )
+    this.blockers = new AgentAwakeBlockerController({
+      blocker: options.blocker ?? powerSaveBlocker,
+      logger,
+      now: this.now,
+      platform: options.platform ?? process.platform,
+      getMode: () => this.mode,
+      onAssertionFailure: (reason) => this.refresh(reason),
+      linuxAssertion: options.linuxAssertion,
+      macosAssertion: options.macosAssertion
+    })
     const resumeSource = options.powerMonitor === undefined ? powerMonitor : options.powerMonitor
     if (resumeSource) {
       const onResume = () => this.refresh('power-resume')
@@ -162,6 +154,35 @@ export class AgentAwakeService {
     }
   }
 
+  /** Acquires a wake lease for in-process work (Pelago Direct turns or SOP Pipelines) with a 45s tail grace window. */
+  acquireInProcessWorkLease(leaseKey: string): () => void {
+    this.beginInProcessWorkLease(leaseKey)
+    let released = false
+    return () => {
+      if (released) {
+        return
+      }
+      released = true
+      this.endInProcessWorkLease(leaseKey)
+    }
+  }
+
+  beginInProcessWorkLease(leaseKey: string): void {
+    this.inProcessLease.acquire(leaseKey)
+    this.refresh('in-process-lease-acquired')
+  }
+
+  endInProcessWorkLease(leaseKey: string): void {
+    if (this.inProcessLease.release(leaseKey)) {
+      this.refresh('in-process-lease-released')
+    }
+  }
+
+  syncInProcessWorkLeases(leaseKeys: Iterable<string>): void {
+    this.inProcessLease.syncActive(leaseKeys)
+    this.refresh('in-process-lease-sync')
+  }
+
   getStatus(): ComputerAwakeStatus {
     const mode = this.effectiveMode()
     const workingAgentCount = this.getEligibleRunningStatusCount()
@@ -174,7 +195,7 @@ export class AgentAwakeService {
   /** Local agents this runtime has seen working recently, independent of the awake setting.
    *  WSL-host agents are left out: they run git inside their distro, not on this machine's repos. */
   getWorkingAgentCount(): number {
-    return this.statusLease.countEligible()
+    return this.statusLease.countEligible() + this.inProcessLease.activeCount()
   }
 
   subscribe(listener: (status: ComputerAwakeStatus) => void): () => void {
@@ -185,10 +206,9 @@ export class AgentAwakeService {
   dispose(): void {
     this.statusLease.dispose()
     this.wslHostStatusLease.dispose()
+    this.inProcessLease.dispose()
     this.unsubscribeResume?.()
-    this.stopBlocker('dispose')
-    this.macosAssertion.dispose()
-    this.linuxAssertion.dispose()
+    this.blockers.dispose()
   }
 
   private effectiveMode(): ComputerAwakeMode {
@@ -203,19 +223,7 @@ export class AgentAwakeService {
   private applyAwakeDecision(reason: string, runningStatusCount: number): void {
     const mode = this.effectiveMode()
     const shouldBlock = mode === 'on' || (mode === 'auto' && runningStatusCount > 0)
-    if (shouldBlock) {
-      const macosAssertionActive = this.startMacosAssertion(reason)
-      if (this.platform !== 'darwin' || !macosAssertionActive) {
-        this.startBlocker(reason, runningStatusCount)
-      } else {
-        this.stopBlocker('macos-assertion-active', runningStatusCount)
-      }
-      this.startLinuxAssertion(reason)
-    } else {
-      this.stopBlocker(reason, runningStatusCount)
-      this.stopMacosAssertion(reason)
-      this.stopLinuxAssertion(reason)
-    }
+    this.blockers.apply(shouldBlock, reason, runningStatusCount)
     this.publishStatus(shouldBlock)
   }
 
@@ -234,100 +242,10 @@ export class AgentAwakeService {
   }
 
   private getEligibleRunningStatusCount(): number {
-    return this.statusLease.countEligible() + this.wslHostStatusLease.countEligible()
-  }
-
-  private startBlocker(reason: string, runningStatusCount: number): void {
-    if (this.blockerId !== null) {
-      if (this.reconcileBlocker('start-reconcile')) {
-        return
-      }
-    }
-    try {
-      const id = this.blocker.start('prevent-display-sleep')
-      this.blockerId = id
-      this.reconcileBlocker('post-start')
-    } catch (err) {
-      this.logger.warn('[agent-awake] failed to start blocker', {
-        reason,
-        mode: this.mode,
-        runningStatusCount,
-        error: err
-      })
-    }
-  }
-
-  private startMacosAssertion(reason: string): boolean {
-    return this.runAssertion(this.macosAssertion, 'start', 'macOS system', reason)
-  }
-
-  private startLinuxAssertion(reason: string): void {
-    this.runAssertion(this.linuxAssertion, 'start', 'Linux lid', reason)
-  }
-
-  private stopMacosAssertion(reason: string): void {
-    this.runAssertion(this.macosAssertion, 'stop', 'macOS system', reason)
-  }
-
-  private stopLinuxAssertion(reason: string): void {
-    this.runAssertion(this.linuxAssertion, 'stop', 'Linux lid', reason)
-  }
-
-  private runAssertion(
-    assertion: PlatformAwakeAssertion,
-    action: 'start' | 'stop',
-    label: string,
-    reason: string
-  ): boolean {
-    try {
-      return assertion[action](reason) !== false
-    } catch (err) {
-      this.logger.warn(`[agent-awake] failed to ${action} ${label} sleep assertion`, {
-        reason,
-        mode: this.mode,
-        error: err
-      })
-      return false
-    }
-  }
-
-  private stopBlocker(reason: string, runningStatusCount = 0): void {
-    if (this.blockerId === null) {
-      return
-    }
-    const id = this.blockerId
-    try {
-      this.blocker.stop(id)
-    } catch (err) {
-      this.logger.warn('[agent-awake] failed to stop blocker', {
-        reason,
-        mode: this.mode,
-        runningStatusCount,
-        blockerId: id,
-        error: err
-      })
-    }
-    this.reconcileBlocker('post-stop')
-  }
-
-  private reconcileBlocker(reason: string): boolean {
-    if (this.blockerId === null) {
-      return false
-    }
-    const id = this.blockerId
-    try {
-      const isStarted = this.blocker.isStarted(id)
-      if (!isStarted) {
-        this.blockerId = null
-      }
-      return isStarted
-    } catch (err) {
-      this.logger.warn('[agent-awake] failed to reconcile blocker', {
-        reason,
-        blockerId: id,
-        error: err
-      })
-      return true
-    }
+    return (
+      this.statusLease.countEligible() +
+      this.wslHostStatusLease.countEligible() +
+      this.inProcessLease.countEligible()
+    )
   }
 }

@@ -196,6 +196,10 @@ export type StructuredAgentSessionAdapter = AdapterControls & {
     record: AgentSessionRecord,
     operation: AgentSessionMcpOperation
   ): Promise<AgentSessionMcpResult>
+  /** Clears all in-memory session-scoped tool permission grants (`alwaysAllowed` / ACP session allowlist). */
+  revokeSessionPermissions?(
+    sessionId: string
+  ): { revokedCount: number } | Promise<{ revokedCount: number }>
   /** Records the person's approval of one action the agent's automatic review denied; the retry is
    *  still reviewed. False: no running agent to record it. */
   approveAutoReviewDenial?(input: {

@@ -110,6 +110,16 @@ function installWillQuitHandler(): void {
     const updateQuitInProgress = isQuittingForUpdate()
     void (async () => {
       try {
+        if (updateQuitInProgress) {
+          // Persist active Direct & Pipeline sessions atomically BEFORE teardown aborts them (W0-04).
+          const { captureAndPersistUpdateQuitRecoverySnapshot } =
+            await import('../../runtime/recovery/update-quit-recovery-snapshot')
+          await captureAndPersistUpdateQuitRecoverySnapshot({
+            appVersion: app.getVersion()
+          }).catch((error: unknown) => {
+            console.warn('[quit] Failed to persist update-quit recovery snapshot:', error)
+          })
+        }
         const { beginDesktopCoreShutdown } =
           await import('../../core-desktop/desktop-core-shutdown')
         const coreTeardowns = beginDesktopCoreShutdown(

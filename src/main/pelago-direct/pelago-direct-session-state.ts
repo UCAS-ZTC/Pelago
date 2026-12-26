@@ -4,28 +4,29 @@ import type { AgentChatPermissionChoice } from '../../shared/agent-launch/permis
 import { agentJournalItemKey } from '../../shared/agent-session/journal/agent-session-journal-item-key'
 import type { AgentSessionPromptResponse } from '../../shared/agent-session/requests/prompts/agent-session-question-answer'
 import type { Bot } from '../../shared/bot-types'
-import { getHostModelFabricService } from '../model-fabric/model-fabric-runtime-service'
 import { cancelExecutionApprovalsForSession } from '../bots/pelago-org/pelago-exec-approval-registry'
-import { closeControlledBrowserSession } from './pelago-direct-browser-port'
+import { getHostModelFabricService } from '../model-fabric/model-fabric-runtime-service'
 import type {
   AgentSessionDispatchOutcome,
   StructuredAgentSessionAdapter
 } from '../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 import { AgentSessionPromptUnavailableError } from '../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
 import type { StructuredAgentSessionProviderOpenResult } from '../native-chat/agent-session-wire/startup/structured-agent-session-provider-open-contract'
+import {
+  isPelagoDirectTurnInterruptedByUpdate,
+  markPelagoDirectTurnManuallyAborted
+} from './pelago-direct-active-turns-registry'
 import { hasDirectDispatchContent } from './pelago-direct-attachments'
+import { closeControlledBrowserSession } from './pelago-direct-browser-port'
 import { buildDirectJournalIdentity } from './pelago-direct-journal-input'
 import {
   emitPelagoDirectLocalHelpTurn,
   isPelagoDirectHelpCommand,
   type PelagoDirectAttachedFilesCache
 } from './pelago-direct-local-commands'
-import {
-  isPelagoDirectPipelineCommand,
-  runPelagoDirectLocalPipelineTurn
-} from './pelago-direct-pipeline-command'
 import { PelagoDirectMcpBridge } from './pelago-direct-mcp-bridge'
 import { resolvePelagoDirectSelection } from './pelago-direct-model-catalog'
+import { isPelagoDirectPipelineCommand } from './pelago-direct-pipeline-command'
 import { PelagoDirectPromptRegistry } from './pelago-direct-prompt-registry'
 import {
   applyPelagoDirectOption,
@@ -35,7 +36,6 @@ import {
 } from './pelago-direct-session-options'
 import {
   buildDirectProviderHandleLink,
-  executePelagoDirectSessionTurn,
   extractDirectUserText,
   rejectDirectDispatch
 } from './pelago-direct-session-turn'
@@ -45,12 +45,15 @@ import {
   loadPelagoDirectOpenCatalog,
   raceWithUnrefTimeout
 } from './pelago-direct-session-turn-helpers'
+import {
+  startPelagoDirectActiveTurn,
+  type ActiveDirectTurn
+} from './pelago-direct-session-turn-launch'
 import type { PelagoDirectSessionDeps } from './pelago-direct-session-types'
 
 export type { PelagoDirectSessionDeps }
 
 type DirectDispatchInput = Parameters<StructuredAgentSessionAdapter['dispatch']>[0]
-type ActiveDirectTurn = { turnId: string; controller: AbortController; done: Promise<void> }
 
 export class PelagoDirectSession {
   readonly prompts = new PelagoDirectPromptRegistry()
@@ -200,50 +203,29 @@ export class PelagoDirectSession {
       // Reuse the client submission identity directly so handover decorations never duplicate user bubbles.
       const userIdentity = { provider: 'orca' as const, clientMessageId: input.clientMessageId }
       const userItemId = agentJournalItemKey(userIdentity)
-      this.deps.sink.appendItem(turnIdentity, { kind: 'turn', turnId, state: 'running', userItemId, startedAt, requestedAt }, { turnScope })
+      this.deps.sink.appendItem(
+        turnIdentity,
+        { kind: 'turn', turnId, state: 'running', userItemId, startedAt, requestedAt },
+        { turnScope }
+      )
       this.deps.sink.publish()
 
       if (isLocalHelp) {
-        emitPelagoDirectLocalHelpTurn({ sessionId: this.deps.sessionId, turnId, turnIdentity, turnScope, userItemId, startedAt, requestedAt, sink: this.deps.sink })
-        return { state: 'accepted', providerIdentity: userIdentity, ranOptions: Object.fromEntries(this.selected) }
-      }
-      if (isLocalPipeline || !resolved) {
-        const controller = new AbortController()
-        const done = runPelagoDirectLocalPipelineTurn({
-          sessionId: this.deps.sessionId,
-          workspaceId: this.deps.readRecord()?.location.workspaceId ?? null,
-          turnId, turnIdentity, turnScope, userItemId, startedAt, requestedAt, text,
-          botToolsToken: this.deps.botToolsToken, signal: controller.signal,
-          sink: this.deps.sink, readActsForOwner: this.deps.readActsForOwner,
-          pelagoDirectCollab: this.deps.pelagoDirectCollab, isEnded: () => this.endedEmitted,
-          onDone: () => { if (this.activeTurn?.turnId === turnId) { this.activeTurn = null } }
+        emitPelagoDirectLocalHelpTurn({
+          sessionId: this.deps.sessionId, turnId, turnIdentity, turnScope, userItemId, startedAt, requestedAt, sink: this.deps.sink
         })
-        this.activeTurn = { turnId, controller, done }
         return { state: 'accepted', providerIdentity: userIdentity, ranOptions: Object.fromEntries(this.selected) }
       }
-      const controller = new AbortController()
-      const modelCapKey = `${resolved.selection.providerId}::${resolved.selection.modelId}`
-      const effectiveWindowCapTokens = this.effectiveWindowCapByModel.get(modelCapKey)
-      const done = executePelagoDirectSessionTurn({
-        ...this.deps, prompts: this.prompts, alwaysAllowed: this.alwaysAllowed,
-        unlockedCompactTools: this.unlockedCompactTools,
-        ...(effectiveWindowCapTokens ? { effectiveWindowCapTokens } : {}),
-        onEffectiveWindowNarrowed: (capTokens) => {
-          const prev = this.effectiveWindowCapByModel.get(modelCapKey)
-          if (!prev || capTokens < prev) { this.effectiveWindowCapByModel.set(modelCapKey, capTokens) }
-        },
-        sessionAttachedCache: this.attachedFilesCache, permissionChoice: this.permissionChoice,
-        getPermissionChoice: () => this.permissionChoice,
-        turnId, turnIdentity, turnScope, userItemId, startedAt, requestedAt, text,
-        userBlocks: input.body.blocks, selection: resolved.selection, explicit: resolved.explicit,
-        ...(effort ? { reasoningEffort: effort } : {}),
-        interactionMode, skipIds: new Set([userItemId]), bot,
-        worktreeId: this.deps.readRecord()?.location.workspaceId ?? null,
-        mcpBridge: this.mcpBridge, shouldEmitCompactionNotice: this.shouldEmitCompactionNotice,
-        isEnded: () => this.endedEmitted, controller,
-        onDone: () => { if (this.activeTurn?.turnId === turnId) { this.activeTurn = null } }
+      this.activeTurn = startPelagoDirectActiveTurn({
+        deps: this.deps, prompts: this.prompts, alwaysAllowed: this.alwaysAllowed,
+        unlockedCompactTools: this.unlockedCompactTools, attachedFilesCache: this.attachedFilesCache,
+        effectiveWindowCapByModel: this.effectiveWindowCapByModel, mcpBridge: this.mcpBridge,
+        shouldEmitCompactionNotice: this.shouldEmitCompactionNotice,
+        getPermissionChoice: () => this.permissionChoice, isEnded: () => this.endedEmitted,
+        clearActiveIfCurrent: (id) => { if (this.activeTurn?.turnId === id) { this.activeTurn = null } },
+        isLocalPipeline, turnId, turnIdentity, turnScope, userItemId, startedAt, requestedAt, text,
+        userBlocks: input.body.blocks, resolved, ...(effort ? { effort } : {}), interactionMode, bot
       })
-      this.activeTurn = { turnId, controller, done }
       return { state: 'accepted', providerIdentity: userIdentity, ranOptions: Object.fromEntries(this.selected) }
     } finally {
       this.heldSends.delete(input.clientMessageId)
@@ -264,14 +246,21 @@ export class PelagoDirectSession {
     }
   }
 
+  revokeToolPermissions(): number {
+    const count = this.alwaysAllowed.size
+    this.alwaysAllowed.clear()
+    return count
+  }
+
   interruptActiveTurn(turnId?: string): { cancelled: boolean; turnId?: string } {
     const active = this.activeTurn
     if (!active || (turnId !== undefined && active.turnId !== turnId)) {
       return { cancelled: false }
     }
+    markPelagoDirectTurnManuallyAborted(this.deps.sessionId, active.turnId)
     this.prompts.cancelAll()
     cancelExecutionApprovalsForSession(this.deps.sessionId, 'Turn interrupted before approval.')
-    active.controller.abort('turn-cancelled')
+    active.controller.abort('user-cancelled')
     return { cancelled: true, turnId: active.turnId }
   }
 
@@ -288,8 +277,15 @@ export class PelagoDirectSession {
     this.effectiveWindowCapByModel.clear()
     this.prompts.cancelAll()
     cancelExecutionApprovalsForSession(this.deps.sessionId, 'Session closed before approval.')
-    this.activeTurn?.controller.abort('session-closed')
+    const active = this.activeTurn
+    if (active) {
+      const abortReason = isPelagoDirectTurnInterruptedByUpdate(this.deps.sessionId, active.turnId)
+        ? 'update-quit'
+        : 'session-closed'
+      active.controller.abort(abortReason)
+    }
     await this.awaitTurnEnd(2_000)
+    active?.releaseRegistry()
     await closeControlledBrowserSession(this.deps.sessionId)
     await this.mcpBridge.close()
     getHostModelFabricService().revokeSessionByFence(this.deps.sessionId, this.deps.fence)

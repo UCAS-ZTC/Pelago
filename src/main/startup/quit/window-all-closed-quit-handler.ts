@@ -10,7 +10,9 @@ export function installWindowAllClosedHandler(): void {
         platform: process.platform,
         isQuitting: state.isQuitting,
         isServeMode: state.isServeMode,
-        hasOpenedMainWindow: state.hasOpenedMainWindow
+        hasOpenedMainWindow: state.hasOpenedMainWindow,
+        isRecoveringMainWindow:
+          state.isRecoveringMainWindow || state.recoveryReloadInFlight.isActive()
       })
     ) {
       app.quit()

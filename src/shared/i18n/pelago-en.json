@@ -1393,7 +1393,12 @@
         "switchTo": "Switch to {{agent}}",
         "pendingNextTurn": "Switches to {{agent}} for your next message",
         "failed": "Could not switch agent"
-      }
+      },
+      "revokeToolPermissions": "Revoke Tool Permissions",
+      "revokeToolPermissionsSuccess_one": "Revoked {{count}} tool permission for this session.",
+      "revokeToolPermissionsSuccess_other": "Revoked {{count}} tool permissions for this session.",
+      "revokeToolPermissionsEmpty": "No session tool permissions to revoke.",
+      "revokeToolPermissionsFailed": "Could not revoke tool permissions."
     },
     "terminalPane": {
       "TerminalContextMenu": {
@@ -5608,6 +5613,24 @@
       "cloudNotReady": "Speech model not ready. Configure a cloud transcription endpoint or API key in Settings > Voice.",
       "enableInVoiceSettings": "Enable voice dictation in Settings → Voice",
       "noCloudModel": "No speech model selected. Configure a cloud transcription endpoint or API key in Settings > Voice."
+    },
+    "updateRecovery": {
+      "headline_one": "{{count}} task was interrupted by the update.",
+      "headline_other": "{{count}} tasks were interrupted by the update.",
+      "close": "Close",
+      "subtitle": "Resume interrupted Pelago Direct chats and SOP pipelines where they left off.",
+      "resuming": "Resuming…",
+      "resumeAll": "Resume all",
+      "details": "Details",
+      "dismiss": "Dismiss",
+      "directTag": "Direct",
+      "untitledDirect": "Pelago Direct chat",
+      "pipelineTag": "Pipeline",
+      "resumeOne": "Resume",
+      "resumedToast_one": "Resumed {{count}} interrupted task.",
+      "resumedToast_other": "Resumed {{count}} interrupted tasks.",
+      "resumePartialFailed": "Some interrupted tasks could not be resumed automatically.",
+      "resumeFailed": "Failed to resume interrupted tasks."
     }
   },
   "crashReport": {

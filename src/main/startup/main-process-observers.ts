@@ -7,6 +7,10 @@ import { provideHostUsageAnalytics } from '../usage/host-usage-analytics'
 import { BACKEND_PUBLIC_USAGE_METHOD } from '../../shared/backend/backend-service-contract'
 import { AgentAwakeService } from '../power/agent-awake-service'
 import { bindAgentAwakeToHookStatus } from '../power/agent-awake-hook-status-binding'
+import {
+  listActiveInProcessAwakeLeases,
+  subscribeInProcessAwakeLeases
+} from '../power/in-process-awake-leases'
 import { normalizeComputerAwakeMode } from '../../shared/app-lifecycle/computer-awake-mode'
 import { registerSystemResumeBroadcast } from '../power/system-resume-broadcast'
 import { recordWakeSignal } from '../power/wake-signal-clock'
@@ -97,6 +101,16 @@ export function initializeMainProcessObservers(store: Store): void {
   )
   // Hydrated rows preserve UI only; only this runtime's live hook events may keep the machine awake.
   state.agentAwakeService.setStatuses([])
+  state.agentAwakeService.syncInProcessWorkLeases(
+    listActiveInProcessAwakeLeases().map((entry) => entry.leaseKey)
+  )
+  const unsubscribeInProcessAwakeLeases = subscribeInProcessAwakeLeases((event) => {
+    if (event.type === 'acquired') {
+      state.agentAwakeService?.beginInProcessWorkLease(event.leaseKey)
+    } else {
+      state.agentAwakeService?.endInProcessWorkLease(event.leaseKey)
+    }
+  })
   const unsubscribeHookStatus = bindAgentAwakeToHookStatus(agentHookServer, state.agentAwakeService)
   const unsubscribeKeepAwakePolicy = onTeamFeatureBlockChanged(
     ORCA_CLOUD_TEAM_POLICY_FLAGS.keepAwake,
@@ -120,6 +134,7 @@ export function initializeMainProcessObservers(store: Store): void {
   }
   state.unsubscribeAgentAwakeStatusChanges = () => {
     wslAwakeDisposed = true
+    unsubscribeInProcessAwakeLeases()
     unsubscribeHookStatus()
     unsubscribeKeepAwakePolicy()
     stopWslHostAgentAwake?.()

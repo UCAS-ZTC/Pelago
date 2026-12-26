@@ -15,7 +15,11 @@ import {
   computeDirectContextBudget,
   resolveStandingInstructionsMaxBytes
 } from './pelago-direct-context-budget'
-import { resolveDirectContextProfile } from './pelago-direct-context-usage'
+import {
+  COMPACT_TOOLS_CONTEXT_THRESHOLD_TOKENS,
+  resolveDirectContextProfile,
+  shouldEnableCompactToolsMode
+} from './pelago-direct-context-usage'
 import { isModelToolsKnownUnsupported } from './pelago-direct-error-recovery'
 import { resolveLiveDirectPermissionMode } from './pelago-direct-local-commands'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
@@ -185,7 +189,9 @@ export async function assembleTurnToolsAndBudget(input: {
       ? {
           ...rawContextProfile,
           contextWindowTokens: narrowedWindow,
-          compactToolsMode: rawContextProfile.compactToolsMode || narrowedWindow <= 32_768
+          compactToolsMode:
+            rawContextProfile.compactToolsMode ||
+            narrowedWindow <= COMPACT_TOOLS_CONTEXT_THRESHOLD_TOKENS
         }
       : rawContextProfile
   const hasExposedMcp = args.interactionMode === 'default' && mcpTools.length > 0
@@ -216,10 +222,11 @@ export async function assembleTurnToolsAndBudget(input: {
     contextProfile.supportsTools === false ||
     (contextProfile.supportsTools !== true &&
       isModelToolsKnownUnsupported(selection.providerId, selection.modelId))
-  const compactToolController =
-    !toolsDisabled && contextProfile.compactToolsMode && allAuthorizedTools.length > 0
-      ? createCompactToolController(allAuthorizedTools, args.unlockedCompactTools)
-      : undefined
+  const compactToolsActive =
+    !toolsDisabled && shouldEnableCompactToolsMode(contextProfile, allAuthorizedTools.length)
+  const compactToolController = compactToolsActive
+    ? createCompactToolController(allAuthorizedTools, args.unlockedCompactTools)
+    : undefined
   const activeTurnTools = toolsDisabled
     ? []
     : compactToolController
@@ -236,7 +243,7 @@ export async function assembleTurnToolsAndBudget(input: {
     hasA2aCollab,
     interactionMode: args.interactionMode,
     liveStandingInstructions: input.liveStandingInstructions,
-    compactMode: contextProfile.compactToolsMode,
+    compactMode: compactToolsActive,
     deferredToolCategories: compactToolController?.getDeferredCategories(),
     maxStandingBytes: resolveStandingInstructionsMaxBytes(contextProfile.contextWindowTokens),
     toolsDisabled

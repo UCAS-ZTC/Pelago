@@ -2,6 +2,7 @@
 export function createWebContentsTimedFlag(defaultDurationMs = 10_000): {
   mark: (webContentsId: number, durationMs?: number) => void
   clear: (webContentsId?: number) => void
+  isActive: () => boolean
   matches: (webContentsId: number, options?: { consume?: boolean }) => boolean
 } {
   let state: { webContentsId: number; until: number } | null = null
@@ -13,6 +14,13 @@ export function createWebContentsTimedFlag(defaultDurationMs = 10_000): {
       if (webContentsId === undefined || state?.webContentsId === webContentsId) {
         state = null
       }
+    },
+    isActive() {
+      if (!state || Date.now() > state.until) {
+        state = null
+        return false
+      }
+      return true
     },
     matches(webContentsId, options) {
       if (!state || Date.now() > state.until) {

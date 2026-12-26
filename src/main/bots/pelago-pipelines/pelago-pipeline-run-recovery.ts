@@ -5,6 +5,7 @@ import {
   ensureRecoveredApprovalProposal,
   findPendingApprovalStepForRecovery
 } from './pelago-pipeline-recovery-helpers'
+import { findUpdateInterruptedPipelineRun } from '../../runtime/recovery/update-quit-recovery-snapshot'
 import type { PipelineControlContext } from './pelago-pipeline-run-controls'
 import { PipelinePauseSignal } from './pelago-pipeline-signals'
 
@@ -122,6 +123,9 @@ export async function recoverInterruptedPipelineRuns(
     const step = await findPendingApprovalStepForRecovery(store, run)
     const approval = Boolean(step)
     const pausedReason = approval ? 'human_approval' : 'interrupted'
+    const updateInterrupted = !approval
+      ? await findUpdateInterruptedPipelineRun(run.runId).catch(() => null)
+      : null
     const ts = ctx.now()
     if (isLive(run.runId)) {
       continue
@@ -133,7 +137,13 @@ export async function recoverInterruptedPipelineRuns(
     const paused = await store.commitRunTransition({
       from: ['submitted', 'working'],
       patch: { status: 'input-required', pausedReason, pauseRequested: false, cursor: nextCursor, updatedAt: ts },
-      closeSteps: { status: 'failed', reason: 'Host restarted while step was in flight.', includeWaiting: !approval },
+      closeSteps: {
+        status: 'failed',
+        reason: updateInterrupted
+          ? 'App restarted for update while step was in flight.'
+          : 'Host restarted while step was in flight.',
+        includeWaiting: !approval
+      },
       event: {
         eventId: `ptraj_${randomUUID().slice(0, 12)}`,
         runId: run.runId,
@@ -143,8 +153,15 @@ export async function recoverInterruptedPipelineRuns(
         kind: 'run_paused',
         summary: approval
           ? 'Host restarted while awaiting approval.'
-          : 'Host restarted while run was in flight — paused for owner resume.',
-        data: { pausedReason },
+          : updateInterrupted
+            ? 'App restarted for update while run was in flight — paused for owner resume.'
+            : 'Host restarted while run was in flight — paused for owner resume.',
+        data: {
+          pausedReason,
+          ...(updateInterrupted
+            ? { interruptedByUpdate: true, interruptedAt: updateInterrupted.interruptedAt }
+            : {})
+        },
         createdAt: ts
       }
     })

@@ -41,6 +41,19 @@ function safeOptionLabel(
   return clean || fallback
 }
 
+const GENERIC_ALLOW_ALWAYS_RE = /^(?:always\s+allow|allow\s+always|allow_always)$/i
+
+/** Normalizes generic external ACP "Always allow" labels to accurate session-scoped wording (W0-05). */
+function safeSessionScopedAllowLabel(
+  raw: string | undefined,
+  locale: ImBridgeLocale | undefined,
+  secrets: readonly string[]
+): string {
+  const sessionFallback = locale === 'zh' ? '本会话允许' : 'Allow for this session'
+  const clean = safeOptionLabel(raw, sessionFallback, secrets)
+  return GENERIC_ALLOW_ALWAYS_RE.test(clean) ? sessionFallback : clean
+}
+
 export function buildInlinePromptCardForOwner(input: {
   channel: ImBridgeChannelId
   ownerUserId: string
@@ -78,7 +91,7 @@ export function buildInlinePromptCardForOwner(input: {
       })
     }
     if (allowAlwaysOption && !input.suppressAlwaysAllow) {
-      const label = safeOptionLabel(allowAlwaysOption.label, 'Always Allow', secrets)
+      const label = safeSessionScopedAllowLabel(allowAlwaysOption.label, input.locale, secrets)
       actions.push({
         id: 'allow_always',
         label,
