@@ -2,11 +2,20 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { setSecretStore } from '../../../shared/secure-storage/secret-store'
 import { CloudTtsService } from './cloud-tts-service'
 import { createCloudTtsStore } from './cloud-tts-store'
 
 const tempDirs: string[] = []
+beforeEach(() => {
+  setSecretStore({
+    isEncryptionAvailable: () => true,
+    encryptString: (plain) => Buffer.from(plain, 'utf8'),
+    decryptString: (cipher) => cipher.toString('utf8'),
+    describeProtectionGap: () => null
+  })
+})
 afterEach(() => {
   while (tempDirs.length > 0) {
     rmSync(tempDirs.pop()!, { recursive: true, force: true })

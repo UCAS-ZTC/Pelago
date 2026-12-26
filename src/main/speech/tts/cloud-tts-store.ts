@@ -73,12 +73,11 @@ export function createCloudTtsStore(options?: {
   }
 
   async function getPublicStatus(): Promise<CloudTtsPublicStatus> {
-    const [cfg, apiKey, protection] = await Promise.all([
-      readConfig(),
-      vault.getKey(cfgProviderKey(await readConfig()), TTS_VAULT_SLOT).catch(() => null),
+    const cfg = await readConfig()
+    const [keyForCurrent, protection] = await Promise.all([
+      vault.getKey(cfg.provider, TTS_VAULT_SLOT).catch(() => null),
       vault.protection().catch(() => null)
     ])
-    const keyForCurrent = apiKey ?? (await vault.getKey(cfg.provider, TTS_VAULT_SLOT).catch(() => null))
     const hasApiKey = Boolean(keyForCurrent)
     const configured = hasApiKey && (cfg.provider !== 'doubao' || Boolean(cfg.appId?.trim()))
     const tail = maskImSecretTail(keyForCurrent)
@@ -89,10 +88,6 @@ export function createCloudTtsStore(options?: {
       vaultProtected: protection !== 'plaintext',
       configured
     }
-  }
-
-  function cfgProviderKey(cfg: CloudTtsConfig): string {
-    return cfg.provider
   }
 
   async function updateConfig(patch: CloudTtsUpdateInput): Promise<CloudTtsPublicStatus> {
@@ -109,19 +104,25 @@ export function createCloudTtsStore(options?: {
       nextBaseUrl = undefined
     }
     const nextEffectiveUrl = nextBaseUrl ?? DEFAULT_TTS_BASE_URLS[nextProvider]
+    const nextAllowPrivateNetwork =
+      patch.allowPrivateNetwork !== undefined ? patch.allowPrivateNetwork : prev.allowPrivateNetwork
     const existingKey = await vault.getKey(nextProvider, TTS_VAULT_SLOT).catch(() => null)
-    const sameProviderOriginChanged =
-      nextProvider === prev.provider &&
-      originOfUrl(prevEffectiveUrl) !== originOfUrl(nextEffectiveUrl)
+    const referenceOriginForNextProvider =
+      nextProvider === prev.provider
+        ? originOfUrl(prevEffectiveUrl)
+        : originOfUrl(DEFAULT_TTS_BASE_URLS[nextProvider])
+    const originChanged = referenceOriginForNextProvider !== originOfUrl(nextEffectiveUrl)
+    const privateNetworkChanged = nextAllowPrivateNetwork !== prev.allowPrivateNetwork
+    const requiresOriginReset = originChanged || privateNetworkChanged
 
     if (
-      sameProviderOriginChanged &&
+      requiresOriginReset &&
       existingKey &&
       patch.apiKey === undefined &&
       patch.resetKeyOnOriginChange !== true
     ) {
       throw new Error(
-        'Changing TTS baseUrl origin while an API key is saved requires resetKeyOnOriginChange: true or providing a new apiKey.'
+        'Changing TTS baseUrl origin or allowPrivateNetwork while an API key is saved requires resetKeyOnOriginChange: true or providing a new apiKey.'
       )
     }
 
@@ -161,7 +162,7 @@ export function createCloudTtsStore(options?: {
       }
     }
 
-    if (sameProviderOriginChanged && patch.resetKeyOnOriginChange === true && patch.apiKey === undefined) {
+    if (requiresOriginReset && patch.resetKeyOnOriginChange === true && patch.apiKey === undefined) {
       await vault.deleteKey(nextProvider, TTS_VAULT_SLOT)
     }
     if (patch.apiKey === null) {

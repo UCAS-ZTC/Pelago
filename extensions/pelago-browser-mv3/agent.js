@@ -18,6 +18,7 @@ import {
 } from "./cdp.js";
 import { clickAt, pressKey, typeText } from "./input.js";
 import { captureBackgroundSafe } from "./screenshot-capture.js";
+import { assertPelagoOwnedTab } from "./remote-control.js";
 import { findElement, takeSnapshot } from "./snapshot.js";
 import {
   assignToPelagoGroup,
@@ -50,27 +51,105 @@ const SHADOW_OCCLUSION_CHECK_FN = `function(x, y) {
   return "<" + hit.tagName.toLowerCase() + idPart + ">" + (label ? " \\"" + label + "\\"" : "");
 }`;
 
-const INSPECT_TARGET_FN = `function() {
-  const el = this;
-  const form = el.closest ? el.closest("form") : null;
+export const INSPECT_TARGET_FN = `function() {
+  const collectDeepIframes = (root, out, budget) => {
+    if (!root || out.length >= 20 || budget.left <= 0) return;
+    const queue = [root];
+    while (queue.length > 0 && out.length < 20 && budget.left > 0) {
+      const cur = queue.shift();
+      budget.left -= 1;
+      if (!cur) continue;
+      if (cur.tagName === "IFRAME") {
+        const hint = (cur.getAttribute("src") || cur.src || cur.title || cur.id || "").trim().slice(0, 200);
+        if (hint) out.push(hint);
+      }
+      if (cur.shadowRoot) queue.push(cur.shadowRoot);
+      const children = cur.children || cur.childNodes || [];
+      for (let i = 0; i < children.length && budget.left > 0; i++) {
+        const child = children[i];
+        if (child && child.nodeType === 1) queue.push(child);
+      }
+    }
+  };
+  const collectSubtreeNodes = (root) => {
+    const nodes = [];
+    const queue = root ? [root] : [];
+    let guard = 0;
+    while (queue.length > 0 && guard++ < 250) {
+      const cur = queue.shift();
+      if (!cur || cur.nodeType !== 1) continue;
+      nodes.push(cur);
+      if (cur.shadowRoot) {
+        for (const ch of cur.shadowRoot.children || []) queue.push(ch);
+      }
+      for (const ch of cur.children || []) queue.push(ch);
+    }
+    return nodes;
+  };
+  const joinUnique = (vals, maxLen) => {
+    const seen = new Set();
+    const out = [];
+    for (const v of vals) {
+      const s = String(v || "").trim();
+      if (s && !seen.has(s)) { seen.add(s); out.push(s); }
+    }
+    return out.join(" ").slice(0, maxLen);
+  };
+  const el = this && this.nodeType === 1 ? this : null;
+  const nodes = el ? collectSubtreeNodes(el) : [];
+  const types = nodes.map((n) => (n.getAttribute && (n.getAttribute("type") || "")) || "").filter(Boolean);
+  const inputType = types.find((t) => t.toLowerCase() === "password") || types[0] || "";
+  const autocompletes = nodes.map((n) => (n.getAttribute && (n.getAttribute("autocomplete") || "")) || "").filter(Boolean);
+  const autocomplete =
+    autocompletes.find((a) => a.toLowerCase() === "one-time-code") ||
+    autocompletes.find((a) => a.toLowerCase().includes("password")) ||
+    joinUnique(autocompletes, 120);
+  const form = el && el.closest ? el.closest("form") : null;
+  const iframes = [];
+  collectDeepIframes(document.documentElement || document, iframes, { left: 2500 });
   const pageText = (document.body ? document.body.innerText : "").slice(0, 4000);
-  const iframes = [...document.querySelectorAll("iframe")].map((f) => (f.src || f.title || "").slice(0, 200));
   return {
     url: location.href,
     title: document.title || "",
-    tagName: (el.tagName || "").toLowerCase(),
-    inputType: (el.getAttribute && (el.getAttribute("type") || "")) || "",
-    autocomplete: (el.getAttribute && (el.getAttribute("autocomplete") || "")) || "",
-    name: (el.getAttribute && (el.getAttribute("name") || "")) || "",
-    id: el.id || "",
-    ariaLabel: (el.getAttribute && (el.getAttribute("aria-label") || "")) || "",
-    placeholder: (el.getAttribute && (el.getAttribute("placeholder") || "")) || "",
-    text: (el.innerText || el.textContent || "").trim().slice(0, 200),
+    tagName: el ? (el.tagName || "").toLowerCase() : "",
+    inputType,
+    autocomplete,
+    name: joinUnique(nodes.map((n) => (n.getAttribute && n.getAttribute("name")) || ""), 160),
+    id: joinUnique(nodes.map((n) => n.id || ""), 160),
+    ariaLabel: joinUnique(nodes.map((n) => (n.getAttribute && n.getAttribute("aria-label")) || ""), 200),
+    placeholder: joinUnique(nodes.map((n) => (n.getAttribute && n.getAttribute("placeholder")) || ""), 200),
+    text: el ? (el.innerText || el.textContent || "").trim().slice(0, 200) : "",
     formAction: form ? (form.getAttribute("action") || "") : "",
     iframeHints: iframes.slice(0, 20),
     pageSnippet: pageText,
   };
 }`;
+
+const INSPECT_POINT_OR_ACTIVE_EXPR = (args) => {
+  const mode =
+    typeof args.x === "number" && typeof args.y === "number"
+      ? `(() => {
+          let hit = document.elementFromPoint(${Number(args.x)}, ${Number(args.y)});
+          let g = 0;
+          while (hit && hit.shadowRoot && g++ < 12) {
+            const inner = hit.shadowRoot.elementFromPoint(${Number(args.x)}, ${Number(args.y)});
+            if (!inner || inner === hit) break;
+            hit = inner;
+          }
+          return hit;
+        })()`
+      : args.useActiveElement
+        ? `(() => {
+            let active = document.activeElement;
+            let g = 0;
+            while (active && active.shadowRoot && active.shadowRoot.activeElement && g++ < 12) {
+              active = active.shadowRoot.activeElement;
+            }
+            return active && active !== document.body && active !== document.documentElement ? active : null;
+          })()`
+        : "null";
+  return `((${INSPECT_TARGET_FN}).call(${mode}))`;
+};
 
 let activeCalls = 0;
 
@@ -318,13 +397,23 @@ const ACTIONS = {
   },
 
   async inspectTarget(session, args) {
-    const t = await prepareTab(session, args);
+    let t;
+    if (args.strictPelagoTab === true) {
+      const tabId = await assertPelagoOwnedTab(args.tab);
+      t = state(tabId);
+      t.ownerSession = session;
+      await attach(tabId);
+    } else {
+      t = await prepareTab(session, args);
+    }
     if (!args.ref) {
-      const info = await read(
-        t,
-        `({ url: location.href, title: document.title || "", pageSnippet: (document.body ? document.body.innerText : "").slice(0, 4000), iframeHints: [...document.querySelectorAll("iframe")].map((f) => (f.src || f.title || "").slice(0, 200)).slice(0, 20) })`
-      ).catch(() => ({ url: "", title: "", pageSnippet: "", iframeHints: [] }));
-      return { tabId: t.tabId, ...info };
+      const info = await read(t, INSPECT_POINT_OR_ACTIVE_EXPR(args)).catch(() => ({
+        url: "",
+        title: "",
+        pageSnippet: "",
+        iframeHints: [],
+      }));
+      return { tabId: t.tabId, ...(info || {}) };
     }
     const el = await findElement(t, args.ref);
     const meta = await callOnElement(t, el, INSPECT_TARGET_FN);
@@ -416,7 +505,54 @@ const ACTIONS = {
     const t = await prepareTab(session, args);
     const format = args.format === "png" ? "png" : "jpeg";
     const params = { format, ...(format === "jpeg" ? { quality: 80 } : {}) };
-    if (args.fullPage) {
+    if (args.ref) {
+      const el = await findElement(t, args.ref);
+      if (el.sid) await revealOopifChain(t, el.sid);
+      await send(t.tabId, "DOM.scrollIntoViewIfNeeded", { backendNodeId: el.backend }, el.sid).catch(
+        () => {}
+      );
+      const frameOffset = await computeOopifOffset(t, el.sid);
+      let quads = [];
+      try {
+        quads = (await send(t.tabId, "DOM.getContentQuads", { backendNodeId: el.backend }, el.sid))
+          .quads;
+      } catch {
+        quads = [];
+      }
+      if (!quads || quads.length === 0) {
+        throw fault(
+          "UNACTIONABLE",
+          `${el.ref} (${el.role} "${el.name}") has no visible layout box to screenshot.`
+        );
+      }
+      const q = quads[0];
+      const xs = [q[0], q[2], q[4], q[6]];
+      const ys = [q[1], q[3], q[5], q[7]];
+      const x0 = Math.min(...xs);
+      const x1 = Math.max(...xs);
+      const y0 = Math.min(...ys);
+      const y1 = Math.max(...ys);
+      const width = Math.max(0, x1 - x0);
+      const height = Math.max(0, y1 - y0);
+      if (width <= 0 || height <= 0) {
+        throw fault(
+          "UNACTIONABLE",
+          `${el.ref} (${el.role} "${el.name}") has zero layout dimensions.`
+        );
+      }
+      const lm = await send(t.tabId, "Page.getLayoutMetrics").catch(() => ({}));
+      const view = lm.cssVisualViewport || lm.visualViewport || {};
+      const scrollX = Number(view.pageX) || 0;
+      const scrollY = Number(view.pageY) || 0;
+      params.clip = {
+        x: Math.max(0, x0 + frameOffset.x + scrollX),
+        y: Math.max(0, y0 + frameOffset.y + scrollY),
+        width,
+        height,
+        scale: 1,
+      };
+      params.captureBeyondViewport = true;
+    } else if (args.fullPage) {
       const lm = await send(t.tabId, "Page.getLayoutMetrics").catch(() => ({}));
       const content = lm.cssContentSize || lm.contentSize;
       if (content) {

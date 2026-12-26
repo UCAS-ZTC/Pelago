@@ -3948,6 +3948,7 @@
       },
       "status": {
         "connected": "Connected",
+        "ready": "Ready",
         "connecting": "Connecting",
         "disconnected": "Disconnected",
         "error": "Error",

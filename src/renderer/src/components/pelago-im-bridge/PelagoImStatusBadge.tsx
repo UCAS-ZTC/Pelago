@@ -13,6 +13,9 @@ export function PelagoImStatusBadge({
   if (state === 'connected') {
     return <Badge variant="success">{t('pelago.imBridge.status.connected', 'Connected')}</Badge>
   }
+  if (state === 'ready' || state === 'configured') {
+    return <Badge variant="secondary">{t('pelago.imBridge.status.ready', 'Ready')}</Badge>
+  }
   if (state === 'connecting') {
     return <Badge variant="warning">{t('pelago.imBridge.status.connecting', 'Connecting')}</Badge>
   }

@@ -25,7 +25,7 @@ export const PELAGO_DIRECT_COLLAB_TOOL_NAMES = [
   'delegation_dispatch', 'delegation_report', 'delegation_escalate', 'delegation_action',
   'delegation_list', 'teammate_send', 'teammate_reply', 'dashboard_card_upsert',
   'pipeline_list', 'pipeline_run', 'pipeline_run_status',
-  'shared_memory_read', 'shared_memory_write', 'im_send_file',
+  'shared_memory_read', 'shared_memory_write', 'im_send_file', 'draft_email',
   ...PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOL_NAMES,
   ...PELAGO_DIRECT_A2A_TOOL_NAMES
 ] as const

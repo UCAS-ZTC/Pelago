@@ -113,6 +113,11 @@ export const DEFAULT_LAZY_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] = [
       ]
     }
   ),
+  prefixRpcMethodGroup(
+    ['browser.mv3.'],
+    async () => (await import('./browser/browser-mv3-rpc-methods')).BROWSER_MV3_METHODS,
+    { streamingNames: ['browser.mv3.remote.screencast'] }
+  ),
   ...LAZY_BROWSER_RPC_METHOD_GROUPS,
   prefixRpcMethodGroup(
     ['accounts.'],

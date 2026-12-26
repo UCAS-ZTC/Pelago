@@ -162,8 +162,11 @@ function validateOriginsForMode(
         .map((id) => id.trim().toLowerCase())
         .filter((id) => isValidChromeExtensionId(id))
     )
-    if (options.isUpgrade && originValues.length === 0) {
-      return { error: reject('disallowed-origin', 'chrome-extension Origin header is required.') }
+    if (originValues.length === 0) {
+      if (options.isUpgrade) {
+        return { error: reject('disallowed-origin', 'chrome-extension Origin header is required.') }
+      }
+      return { allExplicitlyAllowlisted: false }
     }
     for (const rawOrigin of originValues) {
       const extId = parseChromeExtensionOrigin(rawOrigin)
@@ -171,7 +174,7 @@ function validateOriginsForMode(
         return { error: reject('disallowed-origin', 'Extension Origin is not in the Pelago allowlist.') }
       }
     }
-    return { allExplicitlyAllowlisted: false }
+    return { allExplicitlyAllowlisted: true }
   }
   let allExplicitlyAllowlisted = originValues.length > 0
   for (const rawOrigin of originValues) {

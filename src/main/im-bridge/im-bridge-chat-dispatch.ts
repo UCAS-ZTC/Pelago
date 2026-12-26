@@ -10,6 +10,7 @@ import {
 } from './im-bridge-attachments'
 import { toDurablePendingReply } from './im-bridge-chat-recovery'
 import type { ImChatRouterHost } from './im-bridge-chat-router'
+import type { FeishuTopicSessionRouter } from './feishu-topic-isolation'
 import { imCopy, type ImBridgeLocale } from './im-bridge-i18n'
 import { IM_UNSUPPORTED_ATTACHMENT_NOTICE, type ImInboundMessage } from './im-bridge-inbound-types'
 import type { ImBridgeDbRemote } from './im-bridge-sqlite-ops'
@@ -46,7 +47,9 @@ export async function stageAndAdmitImOwnerTurn(input: {
   downloadAttachment?: InboundAttachmentDownloader
   storeAttachmentFile?: (name: string, bytes: Uint8Array) => Promise<string>
   locale?: ImBridgeLocale
-  ensureBotChatSession: (botId: string) => Promise<string>
+  ensureBotChatSession: (botId: string, scopeKey?: string) => Promise<string>
+  topicRouter?: FeishuTopicSessionRouter
+  replyInThread?: boolean
   requireHost: () => Promise<ImChatRouterHost>
   attachToHost: (host: ImChatRouterHost) => void
   resolveTurnRoute?: ImTurnRouteResolver
@@ -107,7 +110,16 @@ export async function stageAndAdmitImOwnerTurn(input: {
     let sessionId = ''
     let pendingId = ''
     try {
-      sessionId = await input.ensureBotChatSession(input.bot.id)
+      const scopeKey = input.msg.conversationScopeKey
+      const resolvedScope =
+        input.topicRouter && scopeKey && !input.msg.isPrivateChat
+          ? input.topicRouter.getOrCreateSessionKey(
+              input.msg.chatId,
+              scopeKey,
+              () => `${input.bot.id}:${input.msg.chatId}:${scopeKey}`
+            )
+          : undefined
+      sessionId = await input.ensureBotChatSession(input.bot.id, resolvedScope)
       const host = await input.requireHost()
       if (input.isDisposed()) {
         return { ok: false, error: 'IM bridge stopped.' }
@@ -153,6 +165,10 @@ export async function stageAndAdmitImOwnerTurn(input: {
         channel: input.msg.channel,
         dmChatId: input.owner.dmChatId,
         replyToMessageId: input.cleanMsgId,
+        ...(input.replyInThread ? { replyInThread: true } : {}),
+        ...(!input.msg.isPrivateChat ? { isGroupChat: true } : {}),
+        ...(input.msg.conversationScopeKey ? { conversationScopeKey: input.msg.conversationScopeKey } : {}),
+        ...(input.msg.topicId ? { topicId: input.msg.topicId } : {}),
         botId: input.bot.id,
         botName: input.bot.name,
         createdAt: now,

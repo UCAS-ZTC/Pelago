@@ -173,18 +173,29 @@ export class ImBridgePairingStore {
   }
 }
 
-/** Fail-closed sender verification: true ONLY for the paired owner inside their exact P2P DM. */
+export type ImSenderAllowlist = {
+  allowedUserIds?: readonly string[]
+  allowedChatIds?: readonly string[]
+}
+
+/** Fail-closed sender verification: true ONLY for the paired owner DM or explicitly approved allowlist user/group. */
 export function isVerifiedPairedOwnerMessage(
   pairedOwner: ImBridgeOwnerBinding | null,
-  input: { senderUserId: string; chatId: string; isPrivateChat: boolean }
-): pairedOwner is ImBridgeOwnerBinding {
-  if (!pairedOwner || !input.isPrivateChat) {
+  input: { senderUserId: string; chatId: string; isPrivateChat: boolean },
+  allowlist?: ImSenderAllowlist
+): boolean {
+  if (!input.senderUserId || !input.chatId) {
     return false
   }
-  return (
-    input.senderUserId.length > 0 &&
-    input.chatId.length > 0 &&
-    input.senderUserId === pairedOwner.ownerUserId &&
-    input.chatId === pairedOwner.dmChatId
-  )
+  if (input.isPrivateChat) {
+    if (
+      pairedOwner &&
+      input.senderUserId === pairedOwner.ownerUserId &&
+      input.chatId === pairedOwner.dmChatId
+    ) {
+      return true
+    }
+    return Boolean(allowlist?.allowedUserIds?.includes(input.senderUserId))
+  }
+  return Boolean(allowlist?.allowedChatIds?.includes(input.chatId))
 }

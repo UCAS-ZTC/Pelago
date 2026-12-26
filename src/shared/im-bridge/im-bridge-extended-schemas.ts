@@ -39,6 +39,8 @@ export type DingTalkChannelStoredConfig = {
   defaultBotId?: string
   allowPrivateNetwork: boolean
   useSystemProxy: boolean
+  allowedUserIds?: string[]
+  allowedChatIds?: string[]
   pushSubscriptions: ImBridgePushSubscriptions
   pairedOwner: ImBridgeOwnerBinding | null
 }
@@ -50,6 +52,8 @@ export const DingTalkChannelStoredConfigSchema = lazyZodSchema(() =>
     defaultBotId: z.string().trim().min(1).max(128).refine(noControlChars).optional(),
     allowPrivateNetwork: z.boolean().default(false),
     useSystemProxy: z.boolean().default(true),
+    allowedUserIds: z.array(z.string().trim().min(1).max(128).refine(noControlChars)).max(100).optional(),
+    allowedChatIds: z.array(z.string().trim().min(1).max(128).refine(noControlChars)).max(100).optional(),
     pushSubscriptions: z
       .strictObject({
         governanceApprovals: z.boolean().default(true),
@@ -137,6 +141,7 @@ export type WeixinIlinkChannelStoredConfig = {
   experimentalWeixinConsentAcceptedAt?: number
   baseUrl?: string
   cdnBaseUrl?: string
+  allowPrivateNetwork: boolean
   botId?: string
   userId?: string
   defaultBotId?: string
@@ -150,6 +155,7 @@ export const WeixinIlinkChannelStoredConfigSchema = lazyZodSchema(() =>
     experimentalWeixinConsentAcceptedAt: z.number().int().nonnegative().optional(),
     baseUrl: z.string().trim().max(512).refine(noControlChars).optional(),
     cdnBaseUrl: z.string().trim().max(512).refine(noControlChars).optional(),
+    allowPrivateNetwork: z.boolean().default(false),
     botId: z.string().trim().max(128).refine(noControlChars).optional(),
     userId: z.string().trim().max(128).refine(noControlChars).optional(),
     defaultBotId: z.string().trim().min(1).max(128).refine(noControlChars).optional(),
@@ -232,6 +238,7 @@ export function defaultWeixinIlinkConfig(): WeixinIlinkChannelStoredConfig {
   return {
     enabled: false,
     experimentalWeixinConsentAccepted: false,
+    allowPrivateNetwork: false,
     pairedOwner: null
   }
 }

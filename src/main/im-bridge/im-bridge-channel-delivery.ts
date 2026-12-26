@@ -156,6 +156,9 @@ export async function deliverImTextOrMarkdown(
     channel: ImBridgeChannelId
     dmChatId: string
     replyToMessageId?: string
+    replyInThread?: boolean
+    onFeishuThreadCreated?: (chatId: string, parentMessageId: string, threadId: string) => void
+    onTelegramReplySent?: (chatId: string) => void
     title?: string
     text: string
     markdown?: boolean
@@ -167,44 +170,33 @@ export async function deliverImTextOrMarkdown(
   }
   if (input.channel === 'feishu') {
     const rest = clients.feishuRest
-    if (!rest) {
-      return null
-    }
-    let res: { messageId: string }
+    if (!rest) { return null }
+    let res: { messageId: string; threadId?: string }
+    const replyOpts = input.replyInThread ? { replyInThread: true } : undefined
     if (input.markdown || input.title) {
       const fallbackPlain = input.title ? `${input.title}\n\n${input.text}` : input.text
       try {
-        const card = buildFeishuCard20({
-          title: input.title ?? 'Pelago',
-          markdown: input.text,
-          template: input.template ?? 'blue'
-        })
+        const card = buildFeishuCard20({ title: input.title ?? 'Pelago', markdown: input.text, template: input.template ?? 'blue' })
         res = input.replyToMessageId
-          ? await rest.replyMessage(input.replyToMessageId, 'interactive', card).catch((replyErr) => {
-              if (!isFeishuReplyFallbackAllowed(replyErr)) {
-                throw replyErr
-              }
+          ? await rest.replyMessage(input.replyToMessageId, 'interactive', card, undefined, replyOpts).catch((e) => {
+              if (!isFeishuReplyFallbackAllowed(e)) { throw e }
               return rest.sendInteractiveCard(input.dmChatId, card)
             })
           : await rest.sendInteractiveCard(input.dmChatId, card)
       } catch (cardErr) {
-        if (!isFeishuCardFallbackAllowed(cardErr)) {
-          throw cardErr
-        }
-        // Automatic plain-text fallback only when Feishu rejects interactive card rendering.
+        if (!isFeishuCardFallbackAllowed(cardErr)) { throw cardErr }
         res = await rest.sendTextMessage(input.dmChatId, fallbackPlain)
       }
     } else if (input.replyToMessageId) {
-      res = await rest
-        .replyMessage(input.replyToMessageId, 'text', { text: input.text })
-        .catch((replyErr) => {
-          if (!isFeishuReplyFallbackAllowed(replyErr)) {
-            throw replyErr
-          }
-          return rest.sendTextMessage(input.dmChatId, input.text)
-        })
+      res = await rest.replyMessage(input.replyToMessageId, 'text', { text: input.text }, undefined, replyOpts).catch((e) => {
+        if (!isFeishuReplyFallbackAllowed(e)) { throw e }
+        return rest.sendTextMessage(input.dmChatId, input.text)
+      })
     } else {
       res = await rest.sendTextMessage(input.dmChatId, input.text)
+    }
+    if (res.threadId && input.replyToMessageId && input.replyInThread) {
+      input.onFeishuThreadCreated?.(input.dmChatId, input.replyToMessageId, res.threadId)
     }
     clients.markOutbound('feishu')
     return res.messageId || null
@@ -223,6 +215,7 @@ export async function deliverImTextOrMarkdown(
     ? await clients.telegram.sendRichMessage(input.dmChatId, body, replyNum ? { replyToMessageId: replyNum } : undefined)
     : await clients.telegram.sendMessage(input.dmChatId, body, { markdown: Boolean(input.markdown || input.title), ...(replyNum ? { replyToMessageId: replyNum } : {}) })
   clients.markOutbound('telegram')
+  input.onTelegramReplySent?.(input.dmChatId)
   return res.messageId ? String(res.messageId) : null
 }
 

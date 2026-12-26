@@ -388,12 +388,10 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithLinearCommands 
     for (const stop of this.stopSettingsChangeSources) { stop() }
     await this.imBridge.flushPersistence().catch(() => undefined)
     this.pelagoDesktopBriefing.dispose(); this.imBridge.dispose()
-    await this.pelagoA2a.dispose().catch(() => undefined)
+    await this.pelagoA2a.dispose().catch(() => undefined); await import('../browser/mv3-extension/mv3-bridge-service').then((m) => m.stopPelagoMv3BrowserBridge()).catch(() => undefined)
     this.botChangeNotices.dispose(); this.botCards.dispose(); this.pelagoArtifacts.dispose()
     this.pelagoPipelines.dispose(); this.pelagoPrCi.dispose(); this.pelagoReferences.dispose(); this.pelagoOrg.dispose()
     await this.ztcEvents.dispose(); this.botsDb.dispose()
-    void import('../bots/pelago-model-routing/pelago-model-ledger-store')
-      .then(({ closeHostModelLedgerStore }) => closeHostModelLedgerStore())
-      .catch(() => undefined)
+    void import('../bots/pelago-model-routing/pelago-model-ledger-store').then((m) => m.closeHostModelLedgerStore()).catch(() => undefined)
   }
 }

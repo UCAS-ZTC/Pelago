@@ -228,6 +228,16 @@ export async function executeDirectCollabTool(
           secrets: ctx.secrets
         })
         break
+      case 'draft_email': {
+        if (!ctx.services.draftEmail) { throw new Error('Email draft bridge service is unavailable in this session.') }
+        const to = optStrArray(args, 'to') ?? []
+        if (to.length === 0) { throw new Error('Argument "to" must contain at least one recipient email address.') }
+        result = await ctx.services.draftEmail(caller, {
+          to, cc: optStrArray(args, 'cc'), subject: reqBoundedStr(args, 'subject', 500), body: reqBoundedStr(args, 'body', 50_000),
+          inReplyTo: optBoundedStr(args, 'in_reply_to', 255), sourceEmailId: optBoundedStr(args, 'source_email_id', 128), secrets: ctx.secrets
+        })
+        break
+      }
       case 'workspace_list':
       case 'code_task_start':
       case 'code_branch_inspect':

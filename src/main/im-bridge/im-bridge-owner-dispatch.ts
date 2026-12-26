@@ -20,8 +20,10 @@ import {
   IM_UNSUPPORTED_ATTACHMENT_NOTICE,
   type ImInboundMessage
 } from './im-bridge-inbound-types'
-import { isVerifiedPairedOwnerMessage } from './im-bridge-pairing-store'
+import type { FeishuTopicSessionRouter } from './feishu-topic-isolation'
 import type { BlockedRingBuffer } from './im-bridge-blocked-ring-buffer'
+import { preflightInboundImMessage } from './im-bridge-owner-preflight'
+import type { TelegramGroupContinueGuard } from './telegram-group-guard'
 import { preprocessInboundImVoice } from './im-bridge-voice-dispatch'
 import type { ImVoiceTranscribeInput, ImVoiceTranscribeResult } from './im-bridge-voice-transcription'
 export { buildImBridgeSnapshot } from './im-bridge-snapshot'
@@ -36,6 +38,8 @@ export async function dispatchInboundImMessage(
     notifyChanged: () => void
     getLocale?: () => ImBridgeLocale
     blockedSenders?: BlockedRingBuffer
+    topicRouter?: FeishuTopicSessionRouter
+    telegramGroupGuard?: TelegramGroupContinueGuard
     transcribeVoice?: (input: ImVoiceTranscribeInput) => Promise<ImVoiceTranscribeResult>
   },
   msg: ImInboundMessage
@@ -62,23 +66,23 @@ export async function dispatchInboundImMessage(
     return
   }
   const chCfg = config[msg.channel]
-  if (!isVerifiedPairedOwnerMessage(chCfg.pairedOwner, msg)) {
-    if (deps.blockedSenders) {
-      deps.blockedSenders.record({ id: msg.isPrivateChat ? msg.senderUserId : msg.chatId, kind: msg.isPrivateChat ? 'user' : 'group', channel: msg.channel, displayName: msg.senderDisplayName, chatId: msg.chatId, preview: msg.text || '[attachment]', at: msg.timestampMs })
-      deps.notifyChanged()
-    }
-    return
-  }
+  const auth = await preflightInboundImMessage({
+    config, msg, transports: deps.transports, blockedSenders: deps.blockedSenders,
+    topicRouter: deps.topicRouter, telegramGroupGuard: deps.telegramGroupGuard, notifyChanged: deps.notifyChanged
+  })
+  if (!auth) { return }
+  const { allowlist, replyChatId, replyInThread, effectiveOwner, normalizedMsg, onFeishuThreadCreated, onTelegramReplySent } = auth
+  const replyExtra = { replyInThread, onFeishuThreadCreated, onTelegramReplySent }
   const voiceOutcome = await preprocessInboundImVoice(
     {
       transports: deps.transports,
       voiceConfig: config.voice,
-      dmChatId: chCfg.pairedOwner.dmChatId,
+      dmChatId: replyChatId,
       locale: deps.getLocale?.() ?? 'en',
       collectSecrets: () => collectMergedImSecrets(deps.configStore),
       transcribeVoice: deps.transcribeVoice
     },
-    msg
+    normalizedMsg
   )
   if (voiceOutcome.kind === 'handled') {
     return
@@ -97,85 +101,37 @@ export async function dispatchInboundImMessage(
       : hasForwardableContent
         ? IM_CAPTION_ATTACHMENT_IGNORED_NOTICE
         : IM_UNSUPPORTED_ATTACHMENT_NOTICE
-    await deps.transports
-      .sendTextOrMarkdown({
-        channel: effectiveMsg.channel,
-        dmChatId: chCfg.pairedOwner.dmChatId,
-        replyToMessageId: effectiveMsg.messageId,
-        text: localizedNotice
-      })
-      .catch(() => undefined)
-    if (!hasForwardableContent) {
-      return
-    }
+    await deps.transports.sendTextOrMarkdown({ channel: effectiveMsg.channel, dmChatId: replyChatId, replyToMessageId: effectiveMsg.messageId, ...replyExtra, text: localizedNotice }).catch(() => undefined)
+    if (!hasForwardableContent) { return }
   }
   if (!hasSupportedAttachments) {
-    const cmdResult = await deps.commandRouter.tryHandleOwnerCommand(effectiveMsg, {
-      activeBotId: chCfg.pairedOwner.activeBotId,
-      defaultBotId: chCfg.defaultBotId
-    })
+    const cmdResult = await deps.commandRouter.tryHandleOwnerCommand(effectiveMsg, { activeBotId: effectiveOwner.activeBotId, defaultBotId: chCfg.defaultBotId })
     if (cmdResult) {
-      await deps.transports
-        .sendTextOrMarkdown({
-          channel: effectiveMsg.channel,
-          dmChatId: chCfg.pairedOwner.dmChatId,
-          replyToMessageId: effectiveMsg.messageId,
-          text: cmdResult.replyText,
-          markdown: cmdResult.markdown
-        })
-        .catch(() => undefined)
+      await deps.transports.sendTextOrMarkdown({ channel: effectiveMsg.channel, dmChatId: replyChatId, replyToMessageId: effectiveMsg.messageId, ...replyExtra, text: cmdResult.replyText, markdown: cmdResult.markdown }).catch(() => undefined)
       return
     }
-    const interactive = await deps.approvalSync
-      ?.tryHandleOwnerTextReply(effectiveMsg, chCfg.pairedOwner)
-      .catch(() => ({ handled: false as const }))
+    const interactive = await deps.approvalSync?.tryHandleOwnerTextReply(effectiveMsg, effectiveOwner).catch(() => ({ handled: false as const }))
     if (interactive?.handled) {
-      await deps.transports
-        .sendTextOrMarkdown({
-          channel: effectiveMsg.channel,
-          dmChatId: chCfg.pairedOwner.dmChatId,
-          replyToMessageId: effectiveMsg.messageId,
-          text: interactive.replyText,
-          markdown: true
-        })
-        .catch(() => undefined)
+      await deps.transports.sendTextOrMarkdown({ channel: effectiveMsg.channel, dmChatId: replyChatId, replyToMessageId: effectiveMsg.messageId, ...replyExtra, text: interactive.replyText, markdown: true }).catch(() => undefined)
       return
     }
   }
   const dispatched = await deps.chatRouter.dispatchOwnerMessage({
-    msg: effectiveMsg,
-    owner: chCfg.pairedOwner,
-    defaultBotId: chCfg.defaultBotId,
+    msg: effectiveMsg, owner: effectiveOwner, allowlist, replyInThread, defaultBotId: chCfg.defaultBotId,
     ...(voiceOutcome.voiceChatPrefix ? { voiceChatPrefix: voiceOutcome.voiceChatPrefix } : {})
   })
   if (!dispatched.ok) {
     const secrets = await collectMergedImSecrets(deps.configStore).catch(() => [])
-    await deps.transports
-      .sendTextOrMarkdown({
-        channel: effectiveMsg.channel,
-        dmChatId: chCfg.pairedOwner.dmChatId,
-        replyToMessageId: effectiveMsg.messageId,
-        text: scrubDirectToolText(dispatched.error, secrets)
-      })
-      .catch(() => undefined)
+    await deps.transports.sendTextOrMarkdown({ channel: effectiveMsg.channel, dmChatId: replyChatId, replyToMessageId: effectiveMsg.messageId, ...replyExtra, text: scrubDirectToolText(dispatched.error, secrets) }).catch(() => undefined)
     return
   }
   if (dispatched.attachmentWarnings && dispatched.attachmentWarnings.length > 0) {
     const secrets = await collectMergedImSecrets(deps.configStore).catch(() => [])
-    const safeList = dispatched.attachmentWarnings
-      .map((w) => sliceAtCodeUnitLimit(scrubDirectToolText(w, secrets), 180))
-      .join('\n• ')
-    await deps.transports
-      .sendTextOrMarkdown({
-        channel: effectiveMsg.channel,
-        dmChatId: chCfg.pairedOwner.dmChatId,
-        replyToMessageId: effectiveMsg.messageId,
-        text: imCopy(deps.getLocale?.()).attachmentPartialWarning(
-          sanitizeImInlineText(dispatched.bot.name, 48),
-          safeList
-        )
-      })
-      .catch(() => undefined)
+    const safeList = dispatched.attachmentWarnings.map((w) => sliceAtCodeUnitLimit(scrubDirectToolText(w, secrets), 180)).join('\n• ')
+    await deps.transports.sendTextOrMarkdown({
+      channel: effectiveMsg.channel, dmChatId: replyChatId, replyToMessageId: effectiveMsg.messageId, ...replyExtra,
+      text: imCopy(deps.getLocale?.()).attachmentPartialWarning(sanitizeImInlineText(dispatched.bot.name, 48), safeList)
+    }).catch(() => undefined)
   }
 }
 

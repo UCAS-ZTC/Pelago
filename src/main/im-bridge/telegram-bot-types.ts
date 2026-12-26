@@ -44,7 +44,7 @@ export type TelegramMessage = {
   text?: string
   caption?: string
   media_group_id?: string
-  reply_to_message?: { message_id: number }
+  reply_to_message?: { message_id: number; from?: TelegramUser }
   photo?: unknown
   document?: unknown
   audio?: unknown
@@ -68,7 +68,7 @@ export const TelegramMessageSchema = lazyZodSchema(() =>
     text: z.string().optional(),
     caption: z.string().optional(),
     media_group_id: z.string().optional(),
-    reply_to_message: z.looseObject({ message_id: z.number() }).optional()
+    reply_to_message: z.looseObject({ message_id: z.number(), from: TelegramUserSchema.optional() }).optional()
   })
 )
 

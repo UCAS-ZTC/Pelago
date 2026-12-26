@@ -2,6 +2,8 @@
 import { randomBytes, randomUUID } from 'node:crypto'
 import { redactSecretLike } from '../../shared/crash-reporting/crash-report-redaction'
 import type { WeixinQrLoginState } from '../../shared/im-bridge/im-bridge-extended-schemas'
+import { isExplicitLoopbackHost } from '../../shared/model-fabric/model-fabric-url-normalization'
+import type { UpstreamFetchFn } from '../model-fabric/model-fabric-pinned-fetch'
 import { assertOutboundAttachmentSafe, assertOutboundTextSafe } from './im-bridge-outbound-dlp'
 import {
   decryptWeixinAes128Ecb,
@@ -20,6 +22,42 @@ export type WeixinIlinkCredentials = {
 
 const BASE_INFO = { channel_version: '0.1.0' }
 const ITEM_TYPE_TEXT = 1
+
+export function createGuardedWeixinFetch(
+  fetchUpstream: UpstreamFetchFn,
+  allowPrivateNetwork: boolean
+): typeof fetch {
+  return (async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+    const parsed = new URL(url)
+    if (!allowPrivateNetwork) {
+      if (parsed.protocol !== 'https:') {
+        throw new Error(`Blocked non-HTTPS WeChat iLink URL: ${parsed.protocol}`)
+      }
+      if (isExplicitLoopbackHost(parsed.hostname)) {
+        throw new Error(`Blocked loopback WeChat iLink host: ${parsed.hostname}`)
+      }
+    }
+    const method = (init?.method ?? 'GET').toUpperCase()
+    const headers: Record<string, string> = {}
+    if (init?.headers) {
+      new Headers(init.headers).forEach((v, k) => { headers[k] = v })
+    }
+    const rawBody = init?.body
+    const body =
+      typeof rawBody === 'string'
+        ? new TextEncoder().encode(rawBody)
+        : rawBody instanceof Uint8Array
+          ? rawBody
+          : rawBody instanceof ArrayBuffer
+            ? new Uint8Array(rawBody)
+            : undefined
+    return fetchUpstream({
+      url, method: method as 'GET' | 'POST' | 'PATCH' | 'DELETE', headers,
+      ...(body ? { body } : {}), signal: init?.signal ?? undefined, allowPrivateNetwork, connectTimeoutMs: 15_000
+    })
+  }) as typeof fetch
+}
 
 export function redactWeixinError(text: string, token?: string): string {
   const clean = token ? text.split(token).join('[REDACTED]') : text

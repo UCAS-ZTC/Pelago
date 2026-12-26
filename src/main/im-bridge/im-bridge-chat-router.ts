@@ -24,6 +24,7 @@ import {
   reconcileSessionPendingReplies,
   type OwnerTargetVerifier
 } from './im-bridge-chat-recovery'
+import type { FeishuTopicSessionRouter } from './feishu-topic-isolation'
 import { imCopy, type ImBridgeLocale } from './im-bridge-i18n'
 import {
   IM_UNSUPPORTED_ATTACHMENT_NOTICE,
@@ -31,7 +32,7 @@ import {
   resolveDefaultImBot,
   type ImInboundMessage
 } from './im-bridge-inbound-types'
-import { isVerifiedPairedOwnerMessage } from './im-bridge-pairing-store'
+import { isVerifiedPairedOwnerMessage, type ImSenderAllowlist } from './im-bridge-pairing-store'
 import type { ImBridgeDbRemote } from './im-bridge-sqlite-ops'
 import {
   PENDING_TURN_TTL_MS,
@@ -54,7 +55,8 @@ export type ImChatRouterHost = StructuredAgentTurnHost &
 export type ImChatRouterDeps = {
   listBots: () => readonly Bot[]
   listDepartments: () => Promise<readonly PelagoDepartmentRecord[]>
-  ensureBotChatSession: (botId: string) => Promise<string>
+  ensureBotChatSession: (botId: string, scopeKey?: string) => Promise<string>
+  topicRouter?: FeishuTopicSessionRouter
   requireHost: () => Promise<ImChatRouterHost>
   getHost?: () => ImChatRouterHost | null
   onHostChanged?: (listener: () => void) => () => void
@@ -234,10 +236,12 @@ export class ImBridgeChatRouter {
   async dispatchOwnerMessage(input: {
     msg: ImInboundMessage
     owner: ImBridgeOwnerBinding
+    allowlist?: ImSenderAllowlist
+    replyInThread?: boolean
     defaultBotId?: string
     voiceChatPrefix?: string
   }): Promise<{ ok: true; bot: Bot; sessionId: string; attachmentWarnings?: string[] } | { ok: false; error: string }> {
-    if (!isVerifiedPairedOwnerMessage(input.owner, input.msg)) {
+    if (!isVerifiedPairedOwnerMessage(input.owner, input.msg, input.allowlist)) {
       return { ok: false, error: 'Unauthorized sender.' }
     }
     await this.ensureHydrated()
@@ -283,7 +287,10 @@ export class ImBridgeChatRouter {
       cleanMsgId, pendingBySession: this.pendingBySession, db: this.deps.db,
       downloadAttachment: this.deps.downloadAttachment, storeAttachmentFile: this.deps.storeAttachmentFile,
       locale: this.deps.getLocale?.(),
-      ensureBotChatSession: this.deps.ensureBotChatSession, requireHost: this.deps.requireHost,
+      ensureBotChatSession: this.deps.ensureBotChatSession,
+      topicRouter: this.deps.topicRouter,
+      replyInThread: input.replyInThread,
+      requireHost: this.deps.requireHost,
       attachToHost: (h) => this.attachToHost(h), resolveTurnRoute: this.deps.resolveTurnRoute,
       isDisposed: () => this.disposed, onPendingChanged: this.deps.onPendingChanged
     })

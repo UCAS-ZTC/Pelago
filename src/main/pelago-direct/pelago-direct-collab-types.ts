@@ -162,6 +162,18 @@ export type PelagoDirectCollabServices = {
       secrets?: readonly string[]
     }
   ) => Promise<Record<string, unknown>>
+  draftEmail?: (
+    caller: PelagoDirectCollabCaller,
+    input: {
+      to: string[]
+      cc?: string[]
+      subject: string
+      body: string
+      inReplyTo?: string
+      sourceEmailId?: string
+      secrets?: readonly string[]
+    }
+  ) => Promise<Record<string, unknown>>
   listWorkspaces?: (
     caller: PelagoDirectCollabCaller,
     input: { kind?: 'all' | 'repo' | 'folder' }

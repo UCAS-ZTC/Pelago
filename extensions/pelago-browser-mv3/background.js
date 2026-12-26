@@ -2,11 +2,9 @@
 // Connects to Pelago's zero-trust local WebSocket bridge using a per-session CSPRNG token.
 
 import {
-  attach,
   attachedTabs,
   bindDebuggerListeners,
   dropKept,
-  keep,
   onAttached,
   onUserStopped,
   send,
@@ -14,7 +12,11 @@ import {
   stopByUser,
 } from "./cdp.js";
 import { runAgentAction } from "./agent.js";
-import { clickAt, movePointer, pressKey, scrollWheel, typeText } from "./input.js";
+import {
+  dispatchRemoteInputForPelagoTab,
+  startRemoteScreencastForPelagoTab,
+  stopRemoteScreencastForPelagoTab,
+} from "./remote-control.js";
 import { listBrowserTabs, summarizePelagoTabGroups } from "./tabs-isolation.js";
 
 const DEFAULT_BRIDGE_PORT = 23041;
@@ -166,54 +168,12 @@ async function handleBridgeCommand(method, params) {
       await publishExtensionStatus({ stoppedByUser: true });
       return res;
     }
-    case "remote.screencastStart": {
-      const tabId = Number(params.tabId);
-      const t = await attach(tabId);
-      t.remoteViewer = true;
-      keep(tabId, true);
-      await send(tabId, "Page.startScreencast", {
-        format: params.format === "png" ? "png" : "jpeg",
-        quality: Number(params.quality) || 75,
-        maxWidth: Number(params.maxWidth) || 1280,
-        maxHeight: Number(params.maxHeight) || 800,
-        everyNthFrame: 1,
-      });
-      return { ok: true, tabId };
-    }
-    case "remote.screencastStop": {
-      const tabId = Number(params.tabId);
-      const t = state(tabId);
-      t.remoteViewer = false;
-      await send(tabId, "Page.stopScreencast").catch(() => {});
-      keep(tabId, false);
-      return { ok: true, tabId };
-    }
-    case "remote.input": {
-      const tabId = Number(params.tabId);
-      const t = await attach(tabId);
-      t.remoteViewer = true;
-      if (params.kind === "click") {
-        await clickAt(t, Number(params.x) || 0, Number(params.y) || 0, {
-          button: params.button || "left",
-          double: Boolean(params.double),
-        });
-      } else if (params.kind === "move") {
-        await movePointer(t, Number(params.x) || 0, Number(params.y) || 0);
-      } else if (params.kind === "wheel") {
-        await scrollWheel(
-          t,
-          Number(params.x) || 0,
-          Number(params.y) || 0,
-          Number(params.deltaX) || 0,
-          Number(params.deltaY) || 0
-        );
-      } else if (params.kind === "key") {
-        await pressKey(t, String(params.key || ""));
-      } else if (params.kind === "text") {
-        await typeText(t, String(params.text || ""));
-      }
-      return { ok: true, tabId };
-    }
+    case "remote.screencastStart":
+      return startRemoteScreencastForPelagoTab(params);
+    case "remote.screencastStop":
+      return stopRemoteScreencastForPelagoTab(params);
+    case "remote.input":
+      return dispatchRemoteInputForPelagoTab(params);
     default:
       throw new Error(`Unsupported MV3 bridge method: ${method}`);
   }

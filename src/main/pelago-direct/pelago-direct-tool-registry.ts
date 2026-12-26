@@ -59,6 +59,7 @@ const BUILTIN_DIRECT_TOOL_DESCRIPTORS: readonly DirectToolDescriptor[] = [
   { name: 'shared_memory_read', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false, readOnlyCollab: true },
   { name: 'shared_memory_write', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false },
   { name: 'im_send_file', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false },
+  { name: 'draft_email', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false },
   { name: 'workspace_list', accessKind: 'collab', compactCategory: 'dev_code', untrustedOutput: false, readOnlyCollab: true },
   { name: 'code_task_start', accessKind: 'collab', compactCategory: 'dev_code', untrustedOutput: false },
   { name: 'code_branch_inspect', accessKind: 'collab', compactCategory: 'dev_code', untrustedOutput: false, readOnlyCollab: true },

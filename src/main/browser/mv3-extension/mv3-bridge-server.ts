@@ -236,7 +236,14 @@ export class PelagoMv3BrowserBridge {
   async enforceSensitiveActionGate(
     action: 'click' | 'type' | 'submit',
     session: string,
-    args: { tab?: number | string; ref?: string }
+    args: {
+      tab?: number | string
+      ref?: string
+      x?: number
+      y?: number
+      useActiveElement?: boolean
+      strictPelagoTab?: boolean
+    }
   ): Promise<void> {
     const inspection = await this.requestExtension<Mv3TargetInspection>('agent.action', {
       action: 'inspectTarget',
@@ -301,7 +308,8 @@ export class PelagoMv3BrowserBridge {
     return this.requestExtension('stop', tabId !== undefined ? { tabId } : {})
   }
 
-  startRemoteScreencast(tabId: number, opts: { format?: 'png' | 'jpeg'; quality?: number; maxWidth?: number; maxHeight?: number } = {}) {
+  async startRemoteScreencast(tabId: number, opts: { format?: 'png' | 'jpeg'; quality?: number; maxWidth?: number; maxHeight?: number } = {}) {
+    await this.enforceSensitiveActionGate('click', 'remote', { tab: tabId, useActiveElement: true, strictPelagoTab: true })
     return this.requestExtension('remote.screencastStart', { tabId, ...opts })
   }
 
@@ -309,7 +317,12 @@ export class PelagoMv3BrowserBridge {
     return this.requestExtension('remote.screencastStop', { tabId })
   }
 
-  dispatchRemoteInput(tabId: number, input: Mv3RemoteInputEvent) {
+  async dispatchRemoteInput(tabId: number, input: Mv3RemoteInputEvent) {
+    const action = input.kind === 'key' && input.key === 'Enter' ? 'submit' : input.kind === 'text' || input.kind === 'key' ? 'type' : 'click'
+    await this.enforceSensitiveActionGate(action, 'remote', {
+      tab: tabId, strictPelagoTab: true,
+      ...(input.kind === 'text' || input.kind === 'key' ? { useActiveElement: true } : { x: input.x, y: input.y })
+    })
     return this.requestExtension('remote.input', { tabId, ...input })
   }
 }

@@ -7347,6 +7347,7 @@
       },
       "status": {
         "connected": "已連線",
+        "ready": "已就緒",
         "connecting": "連線中",
         "disconnected": "已中斷",
         "error": "異常",

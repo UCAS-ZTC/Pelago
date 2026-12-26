@@ -1,11 +1,12 @@
 // RPC methods for Pelago Browser MV3 extension bridge & Mobile Remote Browser control.
-import { defineMethod, InvalidArgumentError } from '../../core'
-import { assertHostDesktopOwner } from '../bots-caller-gates'
+import { defineMethod, defineStreamingMethod, InvalidArgumentError } from '../../core'
+import { assertHostDesktopOwner, assertHumanOwner } from '../bots-caller-gates'
 import {
   BrowserMv3AllowExtensionParams,
   BrowserMv3ClickParams,
   BrowserMv3OpenParams,
   BrowserMv3RemoteInputParams,
+  BrowserMv3RemoteScreencastParams,
   BrowserMv3RemoteScreencastStartParams,
   BrowserMv3RemoteScreencastStopParams,
   BrowserMv3ResolveTakeoverParams,
@@ -159,7 +160,10 @@ export const BROWSER_MV3_METHODS = [
     permission: 'workspace',
     params: BrowserMv3ResolveTakeoverParams,
     handler: async (params, context) => {
-      assertHostDesktopOwner(context, OWNER_PAIRING_REFUSAL)
+      assertHumanOwner(
+        context,
+        'Only the desktop or mobile owner can resolve Pelago Browser takeover requests.'
+      )
       const bridge = await ensurePelagoMv3BrowserBridgeStarted()
       const resolved = bridge.resolveTakeover(params.takeoverId, params.decision)
       if (!resolved) {
@@ -167,6 +171,36 @@ export const BROWSER_MV3_METHODS = [
       }
       return { ok: true, takeover: resolved }
     }
+  }),
+  defineStreamingMethod({
+    name: 'browser.mv3.remote.screencast',
+    permission: 'workspace',
+    params: BrowserMv3RemoteScreencastParams,
+    handler: async (params, context, emit) =>
+      runBridgeCall(async () => {
+        const bridge = await ensurePelagoMv3BrowserBridgeStarted()
+        const { tabId, ...opts } = params
+        const unsub = bridge.onScreencastFrame((frame) => {
+          if (frame.tabId === tabId) {
+            emit({ type: 'frame', frame })
+          }
+        })
+        try {
+          await bridge.startRemoteScreencast(tabId, opts)
+          emit({ type: 'started', tabId })
+          await new Promise<void>((resolve) => {
+            const signal = context.signal
+            if (!signal || signal.aborted) {
+              resolve()
+              return
+            }
+            signal.addEventListener('abort', () => resolve(), { once: true })
+          })
+        } finally {
+          unsub()
+          await bridge.stopRemoteScreencast(tabId).catch(() => undefined)
+        }
+      })
   }),
   defineMethod({
     name: 'browser.mv3.remote.screencastStart',

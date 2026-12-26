@@ -163,12 +163,39 @@ export const PelagoImDeleteEmailDraftParams = lazyZodSchema(() =>
   })
 )
 
+export const PelagoImExportEmailDraftParams = lazyZodSchema(() =>
+  z.strictObject({
+    draftId: z.string().trim().min(1).max(128).refine(noControlChars)
+  })
+)
+
+export const PelagoImIngestEmailParams = lazyZodSchema(() =>
+  z.strictObject({
+    uid: z.number().int().nonnegative().optional(),
+    from: z.string().trim().min(1).max(255).refine(noControlChars),
+    to: z.array(z.string().trim().min(1).max(255).refine(noControlChars)).max(20).optional(),
+    subject: z.string().trim().max(500).refine(noControlChars),
+    body: z.string().max(200_000),
+    receivedAt: z.number().int().nonnegative().optional(),
+    messageId: z.string().trim().max(255).refine(noControlChars).optional(),
+    userAddress: z.string().trim().max(255).refine(noControlChars).optional()
+  })
+)
+
+export const PelagoImListEmailInboxParams = lazyZodSchema(() =>
+  z.strictObject({
+    limit: z.number().int().min(1).max(200).optional()
+  })
+)
+
 export const PelagoImUpdateWeixinParams = lazyZodSchema(() =>
   z.strictObject({
     enabled: z.boolean().optional(),
     experimentalWeixinConsentAccepted: z.boolean().optional(),
     defaultBotId: z.string().trim().max(128).refine(noControlChars).nullable().optional(),
-    baseUrl: z.string().trim().max(512).refine(noControlChars).nullable().optional()
+    baseUrl: z.string().trim().max(512).refine(noControlChars).nullable().optional(),
+    allowPrivateNetwork: z.boolean().optional(),
+    resetKeyOnOriginChange: z.boolean().optional()
   })
 )
 

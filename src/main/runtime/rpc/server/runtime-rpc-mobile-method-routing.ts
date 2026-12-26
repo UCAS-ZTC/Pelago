@@ -90,6 +90,7 @@ export const EXECUTION_HOST_METHODS = [
   'browser.mv3.screenshot',
   'browser.mv3.stop',
   'browser.mv3.resolveTakeover',
+  'browser.mv3.remote.screencast',
   'browser.mv3.remote.screencastStart',
   'browser.mv3.remote.screencastStop',
   'browser.mv3.remote.input',

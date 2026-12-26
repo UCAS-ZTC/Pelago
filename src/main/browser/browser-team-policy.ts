@@ -76,7 +76,17 @@ const HUMAN_VIEWER_BROWSER_RPC_METHODS = new Set<string>([
   'browser.clientHost.fileChannel.read',
   'browser.clientHost.fileChannel.write',
   'browser.clientHost.fileChannel.abort',
-  'browser.clientPage.initializationAction'
+  'browser.clientPage.initializationAction',
+  'browser.mv3.status',
+  'browser.mv3.tabs',
+  'browser.mv3.stop',
+  'browser.mv3.allowExtension',
+  'browser.mv3.rotateToken',
+  'browser.mv3.resolveTakeover',
+  'browser.mv3.remote.screencast',
+  'browser.mv3.remote.screencastStart',
+  'browser.mv3.remote.screencastStop',
+  'browser.mv3.remote.input'
 ])
 
 let agentBrowserUseEnabledResolver: (() => boolean) | null = null
@@ -112,8 +122,9 @@ export function assertTeamAllowsBrowserRpc(
   if (!method.startsWith('browser.')) {
     return
   }
+  const isMv3Method = method.startsWith('browser.mv3.')
   const blockedByTeam = isTeamBrowserUseBlocked()
-  const blockedBySetting = !blockedByTeam && isAgentBrowserUseDisabledBySetting()
+  const blockedBySetting = !blockedByTeam && !isMv3Method && isAgentBrowserUseDisabledBySetting()
   if (!blockedByTeam && !blockedBySetting) {
     return
   }

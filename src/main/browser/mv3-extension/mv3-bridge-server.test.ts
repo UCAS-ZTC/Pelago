@@ -2,8 +2,13 @@ import http from 'node:http'
 import { afterEach, describe, expect, it } from 'vitest'
 import { WebSocket } from 'ws'
 import { MV3_BRIDGE_WS_PATH, Mv3BridgeError, PelagoMv3BrowserBridge } from './mv3-bridge-server'
+import { ensurePelagoMv3BrowserBridgeStarted, getPelagoMv3BrowserBridgeIfStarted, stopPelagoMv3BrowserBridge } from './mv3-bridge-service'
 import { evaluateMv3SensitiveAction } from './mv3-sensitive-action-gate'
 import type { Mv3RemoteScreencastFrame, Mv3TargetInspection } from './mv3-bridge-types'
+import { assertTeamAllowsBrowserRpc, setAgentBrowserUseEnabledResolver } from '../browser-team-policy'
+import { BROWSER_MV3_METHODS } from '../../runtime/rpc/methods/browser/browser-mv3-rpc-methods'
+import { DEFAULT_LAZY_RPC_METHOD_GROUPS } from '../../runtime/rpc/methods/lazy-rpc-method-groups'
+import { LAZY_BROWSER_RPC_METHOD_GROUPS } from '../../runtime/rpc/methods/lazy-browser-rpc-method-groups'
 
 const ALLOWED_EXT_ID = 'abcdefghijklmnopabcdefghijklmnop'
 const UNLISTED_EXT_ID = 'ponmlkjihgfedcbaponmlkjihgfedcba'
@@ -285,8 +290,16 @@ describe('PelagoMv3BrowserBridge Zero-Trust Origin+Host+Token security & Sensiti
 
     const receivedMethods: string[] = []
     dialed.ws.on('message', (raw) => {
-      const msg = JSON.parse(raw.toString('utf8')) as { id?: string; method?: string }
+      const msg = JSON.parse(raw.toString('utf8')) as {
+        id?: string
+        method?: string
+        params?: { action?: string }
+      }
       if (!msg.id || !msg.method) {
+        return
+      }
+      if (msg.method === 'agent.action' && msg.params?.action === 'inspectTarget') {
+        dialed.ws.send(JSON.stringify({ id: msg.id, result: { tabId: 9, url: 'https://example.com' } }))
         return
       }
       receivedMethods.push(msg.method)
@@ -328,5 +341,215 @@ describe('PelagoMv3BrowserBridge Zero-Trust Origin+Host+Token security & Sensiti
         text: '\u7acb\u5373\u652f\u4ed8'
       })
     ).toMatchObject({ sensitive: true, category: 'payment' })
+  })
+
+  it('allows real Chromium Sec-Fetch-Site: cross-site for allowlisted chrome-extension while rejecting unlisted/missing origins', async () => {
+    const bridge = new PelagoMv3BrowserBridge({ port: 0, allowedExtensionIds: [ALLOWED_EXT_ID] })
+    bridges.push(bridge)
+    const { port, token } = await bridge.start()
+
+    // Real Chromium extension fetch/WS sends Sec-Fetch-Site: cross-site to 127.0.0.1 -> MUST succeed for allowlisted ID.
+    const allowedCrossSiteHttp = await rawHttpGet({
+      port,
+      path: '/health',
+      headers: {
+        Host: `127.0.0.1:${port}`,
+        Origin: `chrome-extension://${ALLOWED_EXT_ID}`,
+        'Sec-Fetch-Site': 'cross-site',
+        Authorization: `Bearer ${token}`
+      }
+    })
+    expect(allowedCrossSiteHttp.statusCode).toBe(200)
+
+    const allowedCrossSiteWs = await dialWs({
+      port,
+      path: `${MV3_BRIDGE_WS_PATH}?token=${encodeURIComponent(token)}`,
+      headers: {
+        Origin: `chrome-extension://${ALLOWED_EXT_ID}`,
+        'Sec-Fetch-Site': 'cross-site'
+      }
+    })
+    expect(allowedCrossSiteWs.ok).toBe(true)
+    if (allowedCrossSiteWs.ok) {
+      sockets.push(allowedCrossSiteWs.ws)
+    }
+
+    // Missing Origin + Sec-Fetch-Site: cross-site MUST still fail closed 403.
+    const noOriginCrossSite = await rawHttpGet({
+      port,
+      path: '/health',
+      headers: {
+        Host: `127.0.0.1:${port}`,
+        'Sec-Fetch-Site': 'cross-site',
+        Authorization: `Bearer ${token}`
+      }
+    })
+    expect(noOriginCrossSite.statusCode).toBe(403)
+
+    // Unlisted extension + Sec-Fetch-Site: cross-site MUST fail closed 403.
+    const unlistedCrossSite = await dialWs({
+      port,
+      path: `${MV3_BRIDGE_WS_PATH}?token=${encodeURIComponent(token)}`,
+      headers: {
+        Origin: `chrome-extension://${UNLISTED_EXT_ID}`,
+        'Sec-Fetch-Site': 'cross-site'
+      }
+    })
+    expect(unlistedCrossSite).toEqual({ ok: false, statusCode: 403 })
+  })
+
+  it('enforces Sensitive-Action Gate + strictPelagoTab on remote.screencastStart & remote.input and normalizes ref casing in approvedOnceTokens', async () => {
+    const bridge = new PelagoMv3BrowserBridge({ port: 0, allowedExtensionIds: [ALLOWED_EXT_ID] })
+    bridges.push(bridge)
+    const { port, token } = await bridge.start()
+
+    const dialed = await dialWs({
+      port,
+      path: `${MV3_BRIDGE_WS_PATH}?token=${encodeURIComponent(token)}`,
+      headers: { Origin: `chrome-extension://${ALLOWED_EXT_ID}`, 'Sec-Fetch-Site': 'cross-site' }
+    })
+    expect(dialed.ok).toBe(true)
+    if (!dialed.ok) { return }
+    sockets.push(dialed.ws)
+
+    const inspectArgsSeen: Record<string, unknown>[] = []
+    const dispatchedRemote: string[] = []
+    let nextInspection: Mv3TargetInspection = {
+      tabId: 12,
+      url: 'https://app.example.com/login',
+      inputType: 'password',
+      autocomplete: 'current-password'
+    }
+
+    dialed.ws.on('message', (raw) => {
+      const msg = JSON.parse(raw.toString('utf8')) as {
+        id?: string
+        method?: string
+        params?: { action?: string; args?: Record<string, unknown> }
+      }
+      if (!msg.id || !msg.method) { return }
+      if (msg.method === 'agent.action' && msg.params?.action === 'inspectTarget') {
+        inspectArgsSeen.push(msg.params.args ?? {})
+        dialed.ws.send(JSON.stringify({ id: msg.id, result: nextInspection }))
+        return
+      }
+      dispatchedRemote.push(msg.method)
+      dialed.ws.send(JSON.stringify({ id: msg.id, result: { ok: true, tabId: 12 } }))
+    })
+
+    // 1. remote.screencastStart blocked on password page and sends strictPelagoTab: true
+    await expect(bridge.startRemoteScreencast(12)).rejects.toMatchObject({ code: 'HUMAN_TAKEOVER_REQUIRED' })
+    expect(inspectArgsSeen.at(-1)?.strictPelagoTab).toBe(true)
+    expect(dispatchedRemote).toEqual([])
+
+    // 2. remote.input (text) blocked on focused password input
+    await expect(bridge.dispatchRemoteInput(12, { kind: 'text', text: 'secret' })).rejects.toMatchObject({
+      code: 'HUMAN_TAKEOVER_REQUIRED'
+    })
+    expect(inspectArgsSeen.at(-1)?.strictPelagoTab).toBe(true)
+    expect(inspectArgsSeen.at(-1)?.useActiveElement).toBe(true)
+    expect(dispatchedRemote).toEqual([])
+
+    // 3. P2-3: approvedOnceTokens normalizes ref casing (approve uppercase E1 -> consumes on lowercase e1)
+    nextInspection = {
+      tabId: 12,
+      url: 'https://checkout.stripe.com/pay/cs_case',
+      tagName: 'button',
+      text: 'Pay Now'
+    }
+    let takeoverId = ''
+    await expect(bridge.click({ ref: 'E1' })).rejects.toSatisfy((err: unknown) => {
+      if (!(err instanceof Mv3BridgeError)) { return false }
+      takeoverId = err.takeover?.id ?? ''
+      return err.code === 'HUMAN_TAKEOVER_REQUIRED'
+    })
+    bridge.resolveTakeover(takeoverId, 'approved_once')
+    await expect(bridge.click({ ref: 'e1' })).resolves.toMatchObject({ ok: true })
+  })
+
+  it('registers browser.mv3.* outside LAZY_BROWSER_RPC_METHOD_GROUPS & browserUseEnabled gate, allows mobile resolveTakeover, streams screencast RPC, and disposes cleanly', async () => {
+    // 1. Unblocked default pairing (#338 P1-1)
+    setAgentBrowserUseEnabledResolver(() => false)
+    try {
+      expect(() => assertTeamAllowsBrowserRpc('browser.mv3.status', { kind: 'desktop' })).not.toThrow()
+      expect(() => assertTeamAllowsBrowserRpc('browser.mv3.allowExtension', { kind: 'desktop' })).not.toThrow()
+      expect(() => assertTeamAllowsBrowserRpc('browser.mv3.tabs', { kind: 'local-cli' })).not.toThrow()
+    } finally {
+      setAgentBrowserUseEnabledResolver(null)
+    }
+
+    const mv3Group = DEFAULT_LAZY_RPC_METHOD_GROUPS.find((g) => g.matches('browser.mv3.status'))
+    expect(mv3Group).toBeDefined()
+    expect(mv3Group).not.toBe(LAZY_BROWSER_RPC_METHOD_GROUPS[0])
+    expect(mv3Group?.streamingNames).toContain('browser.mv3.remote.screencast')
+    const mv3Loaded = await mv3Group!.load()
+    expect(mv3Loaded.some((m) => m.name === 'browser.mv3.status')).toBe(true)
+    expect(mv3Loaded.some((m) => m.name === 'browser.mv3.remote.screencast')).toBe(true)
+
+    // 2. Lifecycle start & dispose (#337 P0-3)
+    const singleton = await ensurePelagoMv3BrowserBridgeStarted()
+    expect(getPelagoMv3BrowserBridgeIfStarted()).toBe(singleton)
+    expect(singleton.getPort()).toBeGreaterThan(0)
+
+    // 3. Mobile resolveTakeover allowed via assertHumanOwner (#337 P1-2) while agent caller is refused
+    const resolveMethod = BROWSER_MV3_METHODS.find((m) => m.name === 'browser.mv3.resolveTakeover')!
+    const mobileCtx = { caller: { kind: 'paired-device', deviceId: 'phone-1', agent: false }, callerScope: { kind: 'mobile', deviceId: 'phone-1' } }
+    await expect(
+      (resolveMethod.handler as (p: unknown, c: unknown) => Promise<unknown>)(
+        { takeoverId: 'missing_id', decision: 'denied' },
+        mobileCtx
+      )
+    ).rejects.toThrow(/Unknown takeover request/)
+
+    const agentCtx = { caller: { kind: 'local-cli' }, callerScope: { kind: 'local-cli' } }
+    await expect(
+      (resolveMethod.handler as (p: unknown, c: unknown) => Promise<unknown>)(
+        { takeoverId: 'missing_id', decision: 'denied' },
+        agentCtx
+      )
+    ).rejects.toThrow(/desktop or mobile owner/i)
+
+    // 4. Streaming screencast RPC wires bridge.onScreencastFrame() (#337 P0-1)
+    singleton.allowExtensionId(ALLOWED_EXT_ID)
+    const dialed = await dialWs({
+      port: singleton.getPort()!,
+      path: `${MV3_BRIDGE_WS_PATH}?token=${encodeURIComponent(singleton.getAuthToken())}`,
+      headers: { Origin: `chrome-extension://${ALLOWED_EXT_ID}`, 'Sec-Fetch-Site': 'cross-site' }
+    })
+    expect(dialed.ok).toBe(true)
+    if (dialed.ok) {
+      sockets.push(dialed.ws)
+      dialed.ws.on('message', (raw) => {
+        const msg = JSON.parse(raw.toString('utf8')) as { id?: string; method?: string; params?: { action?: string } }
+        if (!msg.id) { return }
+        if (msg.method === 'agent.action' && msg.params?.action === 'inspectTarget') {
+          dialed.ws.send(JSON.stringify({ id: msg.id, result: { tabId: 7, url: 'https://example.com' } }))
+          return
+        }
+        dialed.ws.send(JSON.stringify({ id: msg.id, result: { ok: true, tabId: 7 } }))
+        if (msg.method === 'remote.screencastStart') {
+          dialed.ws.send(JSON.stringify({ type: 'screencast_frame', tabId: 7, data: 'FRAME_B64', metadata: { deviceWidth: 800 } }))
+        }
+      })
+      const streamMethod = BROWSER_MV3_METHODS.find((m) => m.name === 'browser.mv3.remote.screencast')!
+      const ac = new AbortController()
+      const emitted: unknown[] = []
+      const runStream = (streamMethod.handler as (p: unknown, c: unknown, emit: (v: unknown) => void) => Promise<void>)(
+        { tabId: 7, format: 'jpeg', quality: 70 },
+        { signal: ac.signal },
+        (ev) => {
+          emitted.push(ev)
+          if ((ev as { type?: string }).type === 'frame') {
+            ac.abort()
+          }
+        }
+      )
+      await runStream
+      expect(emitted.some((e) => (e as { type?: string }).type === 'started')).toBe(true)
+      expect(emitted.some((e) => (e as { type?: string; frame?: { data?: string } }).type === 'frame' && (e as { frame: { data: string } }).frame.data === 'FRAME_B64')).toBe(true)
+    }
+
+    await stopPelagoMv3BrowserBridge()
+    expect(getPelagoMv3BrowserBridgeIfStarted()).toBeNull()
   })
 })

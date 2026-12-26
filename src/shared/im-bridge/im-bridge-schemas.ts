@@ -29,6 +29,8 @@ export const IM_BRIDGE_STATES = [
   'disconnected',
   'connecting',
   'connected',
+  'configured',
+  'ready',
   'error'
 ] as const
 export type ImBridgeConnectionState = (typeof IM_BRIDGE_STATES)[number]
@@ -187,6 +189,9 @@ export type TelegramChannelStoredConfig = {
   useSystemProxy: boolean
   botUsername?: string
   briefingTime?: string
+  replyInThread?: boolean
+  allowedUserIds?: string[]
+  allowedChatIds?: string[]
   pushSubscriptions: ImBridgePushSubscriptions
   pairedOwner: ImBridgeOwnerBinding | null
 }
@@ -200,6 +205,9 @@ export const TelegramChannelStoredConfigSchema = lazyZodSchema(() =>
     useSystemProxy: z.boolean().default(true),
     botUsername: z.string().trim().min(1).max(128).refine(noControlChars).optional(),
     briefingTime: z.string().trim().regex(IM_BRIEFING_TIME_RE).optional(),
+    replyInThread: z.boolean().optional(),
+    allowedUserIds: z.array(z.string().trim().min(1).max(128).refine(noControlChars)).max(100).optional(),
+    allowedChatIds: z.array(z.string().trim().min(1).max(128).refine(noControlChars)).max(100).optional(),
     pushSubscriptions: ImBridgePushSubscriptionsSchema.default(defaultImBridgePushSubscriptions),
     pairedOwner: ImBridgeOwnerBindingSchema.nullable().default(null)
   })

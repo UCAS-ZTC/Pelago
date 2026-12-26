@@ -60,6 +60,9 @@ export async function attachOrcadRuntimeServices(args: {
   runtime.imBridge.startIfEnabled()
   runtime.pelagoDesktopBriefing.start()
   void runtime.pelagoA2a.startIfEnabled()
+  void import('../../browser/mv3-extension/mv3-bridge-service')
+    .then(({ ensurePelagoMv3BrowserBridgeStarted }) => ensurePelagoMv3BrowserBridgeStarted())
+    .catch((err: unknown) => console.warn('[mv3-bridge] startup failed:', err))
   return relay
 }
 

@@ -123,7 +123,7 @@ export class Mv3SensitiveActionGateStore {
   private readonly approvedOnceTokens = new Set<string>()
 
   private approvalKey(tabId: number, action: string, ref?: string): string {
-    return `${tabId}:${action}:${ref ?? ''}`
+    return `${tabId}:${action}:${(ref ?? '').trim().toLowerCase()}`
   }
 
   consumeApprovedOnce(tabId: number, action: 'click' | 'type' | 'submit', ref?: string): boolean {

@@ -6,10 +6,13 @@ import type { ImBridgeChannelTransports } from './im-bridge-channel-transports'
 import type { ImBridgeChatRouter } from './im-bridge-chat-router'
 import type { ImBridgeCommandRouter } from './im-bridge-command-router'
 import type { ImBridgeConfigStore } from './im-bridge-config-store'
+import { FeishuTopicSessionRouter } from './feishu-topic-isolation'
 import { ImBridgeEventPush } from './im-bridge-event-push'
 import { ImBridgeExtendedChannels } from './im-bridge-extended-channels'
+import { dispatchExtendedImEmployeeTurn } from './im-bridge-extended-turn'
 import { collectMergedImSecrets } from './im-bridge-owner-dispatch'
 import type { ImBridgePairingStore } from './im-bridge-pairing-store'
+import { TelegramGroupContinueGuard } from './telegram-group-guard'
 import {
   createRuntimeImBridgeApprovalSync,
   createRuntimeImBridgeBriefingScheduler,
@@ -45,9 +48,22 @@ export function createImBridgeSubsystems(args: {
   let approvalSync: ImBridgeApprovalSync | undefined
   let briefingScheduler: ImBridgeBriefingScheduler | undefined
 
+  const topicRouter = new FeishuTopicSessionRouter()
+  const telegramGroupGuard = new TelegramGroupContinueGuard()
   const extended = new ImBridgeExtendedChannels({
     collectSecrets,
-    notifyChanged: args.notifyChanged
+    notifyChanged: args.notifyChanged,
+    pipeline: {
+      getCommandRouter: () => commandRouter,
+      getChatRouter: () => chatRouter,
+      getApprovalSync: () => approvalSync,
+      dispatchEmployeeChat: (input) =>
+        dispatchExtendedImEmployeeTurn({
+          runtime: args.runtime,
+          collectSecrets,
+          ...input
+        })
+    }
   })
 
   const transports = createRuntimeImBridgeTransports({
@@ -58,6 +74,8 @@ export function createImBridgeSubsystems(args: {
     getBriefingScheduler: () => briefingScheduler!,
     getLocale: () => resolveRuntimeDigestLocale(args.runtime()),
     blockedSenders: extended.blockedSenders,
+    topicRouter,
+    telegramGroupGuard,
     isDisposed: args.isDisposed,
     notifyChanged: args.notifyChanged,
     persistState: args.persistState,
@@ -78,6 +96,8 @@ export function createImBridgeSubsystems(args: {
     runtime: args.runtime,
     transports,
     collectSecrets,
+    topicRouter,
+    telegramGroupGuard,
     db: args.db,
     isSessionAwaitingPrompt: (sid) => approvalSync!.isSessionAwaitingPrompt(sid),
     onPendingChanged: args.notifyChanged

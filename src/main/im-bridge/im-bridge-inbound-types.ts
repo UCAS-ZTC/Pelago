@@ -36,6 +36,8 @@ export type ImInboundMessage = {
   messageId: string
   /** Optional parent message id when the owner explicitly replied to an earlier IM card/message. */
   replyToMessageId?: string
+  /** True when the inbound Telegram message is a direct reply to a bot message. */
+  isReplyToBot?: boolean
   /** Feishu/Lark group topic thread_id (`group:topic:<thread_id>` isolation). */
   topicId?: string
   /** Deterministic conversation isolation scope key (e.g. `group:topic:<thread_id>`). */
@@ -169,6 +171,7 @@ export function parseTelegramInboundMessage(msg: TelegramMessage): ImInboundMess
     typeof msg.reply_to_message?.message_id === 'number'
       ? String(msg.reply_to_message.message_id)
       : undefined
+  const isReplyToBot = msg.reply_to_message?.from?.is_bot === true
   const nameParts = [msg.from.first_name, msg.from.last_name].filter(
     (s): s is string => typeof s === 'string' && s.trim().length > 0
   )
@@ -187,6 +190,7 @@ export function parseTelegramInboundMessage(msg: TelegramMessage): ImInboundMess
     isPrivateChat: msg.chat.type === 'private',
     messageId: String(msg.message_id),
     ...(replyToMessageId ? { replyToMessageId } : {}),
+    ...(isReplyToBot ? { isReplyToBot: true } : {}),
     text,
     ...(attachments.length > 0 ? { attachments } : {}),
     ...(unsupportedAttachment ? { unsupportedAttachment } : {}),

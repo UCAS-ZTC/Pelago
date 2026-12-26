@@ -537,4 +537,150 @@ describe('Pelago MV3 Extension runtime guarantees (isolation, 20s auto-detach, U
       'Input.insertText:"!"'
     ])
   })
+
+  it('refuses remote.screencastStart, remote.input, and strictPelagoTab inspectTarget on user tabs outside Pelago Tab Group', async () => {
+    const env = installChromeMock()
+    const remote = await import('../../../../extensions/pelago-browser-mv3/remote-control.js')
+    const agent = await import('../../../../extensions/pelago-browser-mv3/agent.js')
+    const iso = await import('../../../../extensions/pelago-browser-mv3/tabs-isolation.js')
+
+    // User tab 1 is NOT in a Pelago Tab Group -> MUST fail closed without attaching debugger!
+    await expect(remote.startRemoteScreencastForPelagoTab({ tabId: 1 })).rejects.toMatchObject({
+      code: 'USER_TAB_FORBIDDEN'
+    })
+    await expect(
+      remote.dispatchRemoteInputForPelagoTab({ tabId: 1, kind: 'click', x: 50, y: 50 })
+    ).rejects.toMatchObject({ code: 'USER_TAB_FORBIDDEN' })
+    await expect(
+      agent.runAgentAction('inspectTarget', 'remote', { tab: 1, strictPelagoTab: true })
+    ).rejects.toMatchObject({ code: 'USER_TAB_FORBIDDEN' })
+    expect(env.attachedSet.has(1)).toBe(false)
+
+    // Pelago-owned tab succeeds cleanly.
+    const pelagoTab = await iso.openAgentTab('sess-remote', 'https://example.com')
+    await expect(remote.startRemoteScreencastForPelagoTab({ tabId: pelagoTab.id })).resolves.toMatchObject({
+      ok: true,
+      tabId: pelagoTab.id
+    })
+    await expect(
+      remote.dispatchRemoteInputForPelagoTab({ tabId: pelagoTab.id, kind: 'click', x: 20, y: 30 })
+    ).resolves.toMatchObject({ ok: true, tabId: pelagoTab.id })
+  })
+
+  it('inspects wrapper-child password inputs and Shadow DOM Turnstile iframes inside INSPECT_TARGET_FN', async () => {
+    const agent = await import('../../../../extensions/pelago-browser-mv3/agent.js')
+    const { evaluateMv3SensitiveAction } = await import('./mv3-sensitive-action-gate')
+
+    // Build a lightweight synthetic DOM tree with a wrapper <div> containing <input type="password">
+    // AND a Shadow DOM host containing a Cloudflare Turnstile <iframe>.
+    const pwInput = {
+      nodeType: 1,
+      tagName: 'INPUT',
+      id: 'user-pw',
+      children: [],
+      getAttribute: (k: string) => ({ type: 'password', autocomplete: 'current-password', name: 'pwd' }[k] ?? null)
+    }
+    const wrapperDiv = {
+      nodeType: 1,
+      tagName: 'DIV',
+      id: 'pw-wrapper',
+      children: [pwInput],
+      innerText: '',
+      getAttribute: () => null,
+      closest: () => null
+    }
+    const turnstileIframe = {
+      nodeType: 1,
+      tagName: 'IFRAME',
+      id: 'cf-turnstile',
+      src: 'https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/b/turnstile',
+      children: [],
+      getAttribute: (k: string) => (k === 'src' ? 'https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/b/turnstile' : null)
+    }
+    const shadowHost = {
+      nodeType: 1,
+      tagName: 'DIV',
+      id: 'captcha-host',
+      children: [],
+      shadowRoot: { nodeType: 11, children: [turnstileIframe] },
+      getAttribute: () => null
+    }
+    const fakeDocument = {
+      title: 'Sign in',
+      body: { innerText: 'Sign in to workspace' },
+      documentElement: { nodeType: 1, tagName: 'HTML', children: [wrapperDiv, shadowHost] }
+    }
+    const fn = new Function('document', 'location', `return (${agent.INSPECT_TARGET_FN});`)(
+      fakeDocument,
+      { href: 'https://app.example.com/signin' }
+    )
+    const inspected = fn.call(wrapperDiv)
+    expect(inspected.inputType).toBe('password')
+    expect(inspected.autocomplete).toBe('current-password')
+    expect(inspected.iframeHints).toContain(
+      'https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/b/turnstile'
+    )
+    expect(evaluateMv3SensitiveAction('type', { tabId: 1, ...inspected })).toMatchObject({
+      sensitive: true,
+      category: 'captcha'
+    })
+    expect(
+      evaluateMv3SensitiveAction('type', { tabId: 1, ...inspected, iframeHints: [] })
+    ).toMatchObject({ sensitive: true, category: 'password' })
+  })
+
+  it('clips screenshot to element bounding box when --ref is provided and parses JPEG SOF past >4KB EXIF/ICC', async () => {
+    const env = installChromeMock()
+    const agent = await import('../../../../extensions/pelago-browser-mv3/agent.js')
+    const shotMod = await import('../../../../extensions/pelago-browser-mv3/screenshot-capture.js')
+
+    // 1. JPEG with 10KB APP1 EXIF segment before SOF0 (width=640, height=480) and occluded (32x32)
+    const buildJpegWithLargeExif = (w: number, h: number, exifPayloadLen: number): string => {
+      const app1Len = exifPayloadLen + 2
+      const buf = Buffer.alloc(2 + 2 + app1Len + 11 + 2, 0)
+      let off = 0
+      buf[off++] = 0xff; buf[off++] = 0xd8 // SOI
+      buf[off++] = 0xff; buf[off++] = 0xe1 // APP1
+      buf.writeUInt16BE(app1Len, off); off += 2
+      off += exifPayloadLen
+      buf[off++] = 0xff; buf[off++] = 0xc0 // SOF0
+      buf.writeUInt16BE(9, off); off += 2
+      buf[off++] = 8 // precision
+      buf.writeUInt16BE(h, off); off += 2
+      buf.writeUInt16BE(w, off); off += 2
+      buf[off++] = 3 // components
+      buf[off++] = 0xff; buf[off++] = 0xd9 // EOI
+      return buf.toString('base64')
+    }
+    const largeExif640 = buildJpegWithLargeExif(640, 480, 10_000)
+    expect(shotMod.parseImageDimensionsFromBase64(largeExif640)).toEqual({
+      width: 640,
+      height: 480,
+      format: 'jpeg'
+    })
+    const largeExifOccluded = buildJpegWithLargeExif(32, 32, 10_000)
+    expect(shotMod.isOccludedOrTinyCapture({ data: largeExifOccluded })).toBe(true)
+
+    // 2. screenshot --ref passes clip bounding box + scroll offset to Page.captureScreenshot
+    const snap = await agent.runAgentAction('snapshot', 'sess-clip', {})
+    const captured: Record<string, unknown>[] = []
+    env.setSendHandler((_target, method, params) => {
+      if (method === 'Page.getLayoutMetrics') {
+        return { cssVisualViewport: { clientWidth: 1280, clientHeight: 800, pageX: 5, pageY: 20 } }
+      }
+      if (method === 'Page.captureScreenshot') {
+        captured.push(params)
+        return { data: makePngBase64(100, 40) }
+      }
+      return undefined
+    })
+    const shot = await agent.runAgentAction('screenshot', 'sess-clip', {
+      tab: snap.tabId,
+      ref: 'e1',
+      format: 'png'
+    })
+    expect(shot.ok).toBe(true)
+    expect(captured[0]?.clip).toEqual({ x: 15, y: 30, width: 100, height: 40, scale: 1 })
+    expect(captured[0]?.captureBeyondViewport).toBe(true)
+  })
 })

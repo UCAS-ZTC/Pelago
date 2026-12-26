@@ -9,8 +9,8 @@ const FALLBACK_FRAME_TIMEOUT_MS = 6_000;
 
 function decodeBase64Prefix(base64, maxBytes = 256) {
   if (typeof base64 !== "string" || base64.length < 8) return null;
-  const chars = Math.min(base64.length, Math.ceil((maxBytes * 4) / 3) + 4);
-  const sliced = base64.slice(0, chars - (chars % 4));
+  const maxChars = maxBytes === Infinity ? base64.length : Math.min(base64.length, Math.ceil((maxBytes * 4) / 3) + 4);
+  const sliced = maxChars >= base64.length ? base64 : base64.slice(0, maxChars - (maxChars % 4));
   try {
     const raw = atob(sliced);
     const bytes = new Uint8Array(raw.length);
@@ -19,6 +19,45 @@ function decodeBase64Prefix(base64, maxBytes = 256) {
   } catch {
     return null;
   }
+}
+
+function isJpegSofMarker(marker) {
+  return (
+    (marker >= 0xc0 && marker <= 0xc3) ||
+    (marker >= 0xc5 && marker <= 0xc7) ||
+    (marker >= 0xc9 && marker <= 0xcb) ||
+    (marker >= 0xcd && marker <= 0xcf)
+  );
+}
+
+function scanJpegSof(bytes) {
+  let i = 2;
+  while (i < bytes.length) {
+    while (i < bytes.length && bytes[i] !== 0xff) i += 1;
+    while (i < bytes.length && bytes[i] === 0xff) i += 1;
+    if (i >= bytes.length) return { done: false };
+    const marker = bytes[i];
+    i += 1;
+    // Standalone markers without length field (RST0..RST7, TEM, SOI, EOI)
+    if (marker === 0x00 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd9)) {
+      if (marker === 0xd9) return { done: true, dims: null };
+      continue;
+    }
+    // Start of Scan (compressed image data): no SOF will follow
+    if (marker === 0xda) return { done: true, dims: null };
+    if (i + 1 >= bytes.length) return { done: false };
+    const len = (bytes[i] << 8) | bytes[i + 1];
+    if (len < 2) return { done: true, dims: null };
+    if (isJpegSofMarker(marker)) {
+      if (i + 6 >= bytes.length) return { done: false };
+      const height = (bytes[i + 3] << 8) | bytes[i + 4];
+      const width = (bytes[i + 5] << 8) | bytes[i + 6];
+      return { done: true, dims: { width, height, format: "jpeg" } };
+    }
+    if (i + len > bytes.length) return { done: false };
+    i += len;
+  }
+  return { done: false };
 }
 
 /** Parses width and height from a base64 PNG or JPEG image header without DOM dependencies. */
@@ -40,20 +79,15 @@ export function parseImageDimensionsFromBase64(base64) {
     return { width, height, format: "png" };
   }
 
-  // JPEG: FF D8 ... SOF0..SOF3 (0xC0..0xC3)
+  // JPEG: FF D8 ... scan past arbitrarily large EXIF/ICC/XMP segments until SOF
   if (bytes[0] === 0xff && bytes[1] === 0xd8) {
-    let i = 2;
-    while (i + 9 < bytes.length) {
-      if (bytes[i] !== 0xff) break;
-      const marker = bytes[i + 1];
-      const len = (bytes[i + 2] << 8) | bytes[i + 3];
-      if (len < 2) break;
-      if (marker >= 0xc0 && marker <= 0xc3) {
-        const height = (bytes[i + 5] << 8) | bytes[i + 6];
-        const width = (bytes[i + 7] << 8) | bytes[i + 8];
-        return { width, height, format: "jpeg" };
-      }
-      i += 2 + len;
+    const first = scanJpegSof(bytes);
+    if (first.done) return first.dims;
+    for (const budget of [65_536, 524_288, Infinity]) {
+      const expanded = decodeBase64Prefix(base64, budget);
+      if (!expanded) return null;
+      const scan = scanJpegSof(expanded);
+      if (scan.done || budget === Infinity) return scan.dims ?? null;
     }
   }
   return null;
@@ -165,7 +199,10 @@ export async function captureBackgroundSafe(t, params = {}, timeoutMs = DEFAULT_
     chrome.debugger.onEvent.removeListener(ackNudgeFrame);
   }
 
-  if (primary && !isOccludedOrTinyCapture(primary)) {
+  const intentionalSmallClip = Boolean(
+    params.clip && (params.clip.width <= OCCLUDED_MAX_DIM || params.clip.height <= OCCLUDED_MAX_DIM)
+  );
+  if (primary && (intentionalSmallClip ? typeof primary.data === "string" && primary.data.length >= 48 : !isOccludedOrTinyCapture(primary))) {
     const dims = parseImageDimensionsFromBase64(primary.data);
     return {
       data: primary.data,

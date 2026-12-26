@@ -1,6 +1,11 @@
-// Pure-Node WeChat iLink opt-in experimental personal channel client (MIN_EMPTY_POLL_MS>=1000, -14 1h cooldown, DLP).
+// Pure-Node WeChat iLink opt-in experimental personal channel client (MIN_EMPTY_POLL_MS>=1000, -14 1h cooldown, DLP & SSRF guard).
 import type { WeixinQrLoginState } from '../../shared/im-bridge/im-bridge-extended-schemas'
 import {
+  createGuardedUpstreamFetch,
+  type UpstreamFetchFn
+} from '../model-fabric/model-fabric-pinned-fetch'
+import {
+  createGuardedWeixinFetch,
   downloadWeixinCdnMedia,
   encryptWeixinDlpAttachment,
   fetchWeixinQrCode,
@@ -33,9 +38,11 @@ export type WeixinIlinkClientOptions = {
   experimentalWeixinConsentAccepted: boolean
   baseUrl?: string
   cdnBaseUrl?: string
+  allowPrivateNetwork?: boolean
   credentials?: WeixinIlinkCredentials | null
   pairedUserId?: string | null
   fetchFn?: typeof fetch
+  fetchUpstream?: UpstreamFetchFn
   now?: () => number
   sleep?: (ms: number, signal?: AbortSignal) => Promise<void>
   collectSecrets?: () => Promise<string[]>
@@ -94,7 +101,9 @@ export class WeixinIlinkClient {
     this.cdnBase = (opts.cdnBaseUrl ?? WEIXIN_ILINK_CDN_BASE).replace(/\/+$/, '')
     this.credentials = opts.credentials ?? null
     this.pairedUserId = opts.pairedUserId ?? null
-    this.fetchFn = opts.fetchFn ?? fetch
+    this.fetchFn =
+      opts.fetchFn ??
+      createGuardedWeixinFetch(opts.fetchUpstream ?? createGuardedUpstreamFetch(), opts.allowPrivateNetwork === true)
     this.now = opts.now ?? Date.now
     this.sleep = opts.sleep ?? defaultSleep
   }

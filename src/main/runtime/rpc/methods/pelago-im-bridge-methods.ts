@@ -6,7 +6,10 @@ import {
   PelagoImDeleteEmailDraftParams,
   PelagoImDiagnoseParams,
   PelagoImDismissBlockedSenderParams,
+  PelagoImExportEmailDraftParams,
+  PelagoImIngestEmailParams,
   PelagoImListEmailDraftsParams,
+  PelagoImListEmailInboxParams,
   PelagoImReconnectParams,
   PelagoImRevokePairingParams,
   PelagoImSendBriefingParams,
@@ -239,6 +242,43 @@ export const PELAGO_IM_BRIDGE_METHODS = [
           .deleteDraft(params.draftId)
           .catch(mapImBridgeError)
       }
+    }
+  }),
+
+  defineMethod({
+    name: 'pelago.im.exportEmailDraft',
+    permission: 'accounts-admin',
+    params: PelagoImExportEmailDraftParams,
+    handler: async (params, context) => {
+      requireImBridgeOwner(context)
+      const eml = await context.runtime.imBridge.extended.emailService
+        .exportDraftAsEml(params.draftId)
+        .catch(mapImBridgeError)
+      return { draftId: params.draftId, eml }
+    }
+  }),
+
+  defineMethod({
+    name: 'pelago.im.ingestEmail',
+    permission: 'accounts-admin',
+    params: PelagoImIngestEmailParams,
+    handler: async (params, context) => {
+      requireImBridgeOwner(context)
+      return context.runtime.imBridge.extended.emailService
+        .ingestEmail(params)
+        .catch(mapImBridgeError)
+    }
+  }),
+
+  defineMethod({
+    name: 'pelago.im.listEmailInbox',
+    permission: 'accounts-admin',
+    params: PelagoImListEmailInboxParams,
+    handler: async (params, context) => {
+      requireImBridgeOwner(context)
+      return context.runtime.imBridge.extended.emailService
+        .listInbox(params.limit)
+        .catch(mapImBridgeError)
     }
   }),
 

@@ -13,7 +13,6 @@ import {
 import { decideAndApplyPelagoProposal } from '../bots/pelago-org/pelago-proposal-decision'
 import { agentHookServer } from '../agent-hooks/server/agent-hook-server'
 import { resolveRuntimeImDirectTurnRoute } from './im-bridge-turn-route'
-import { sanitizeImInlineText } from './im-bridge-command-format'
 import { retryRuntimePipelineGateWithNote } from './im-bridge-gate-retry'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { ImBridgeApprovalSync } from './im-bridge-approval-sync'
@@ -32,10 +31,13 @@ import {
   createSqliteBriefingDateStore,
   createSqliteTelegramOffsetStore
 } from './im-bridge-durable-adapters'
+import type { FeishuTopicSessionRouter } from './feishu-topic-isolation'
 import { dispatchInboundImMessage } from './im-bridge-owner-dispatch'
 import type { BlockedRingBuffer } from './im-bridge-blocked-ring-buffer'
 import type { ImBridgePairingStore } from './im-bridge-pairing-store'
 import type { ImBridgeDbRemote } from './im-bridge-sqlite-ops'
+import { deliverRuntimeImTurnReply, type VoiceReplySynthesizer } from './im-bridge-turn-reply-voice'
+import type { TelegramGroupContinueGuard } from './telegram-group-guard'
 import {
   createImBridgeApprovalStateStore,
   createTelegramOffsetStore,
@@ -56,6 +58,8 @@ export function createRuntimeImBridgeTransports(args: {
   getBriefingScheduler: () => ImBridgeBriefingScheduler
   getLocale: () => PelagoDigestLocale
   blockedSenders?: BlockedRingBuffer
+  topicRouter?: FeishuTopicSessionRouter
+  telegramGroupGuard?: TelegramGroupContinueGuard
   isDisposed: () => boolean
   notifyChanged: () => void
   persistState: boolean
@@ -78,6 +82,8 @@ export function createRuntimeImBridgeTransports(args: {
               transports,
               getLocale: args.getLocale,
               blockedSenders: args.blockedSenders,
+              topicRouter: args.topicRouter,
+              telegramGroupGuard: args.telegramGroupGuard,
               notifyChanged: () => {
                 args.notifyChanged()
                 void args.configStore
@@ -155,6 +161,9 @@ export function createRuntimeImBridgeChatRouter(args: {
   runtime: () => OrcaRuntimeService
   transports: ImBridgeChannelTransports
   collectSecrets: () => Promise<string[]>
+  topicRouter?: FeishuTopicSessionRouter
+  telegramGroupGuard?: TelegramGroupContinueGuard
+  synthesizeVoiceReply?: VoiceReplySynthesizer
   db?: ImBridgeDbRemote
   isSessionAwaitingPrompt: (sessionId: string) => boolean
   onPendingChanged: () => void
@@ -163,22 +172,13 @@ export function createRuntimeImBridgeChatRouter(args: {
     listBots: () => args.runtime().bots.list(),
     listDepartments: () => args.runtime().pelagoOrg.listDepartments(),
     ensureBotChatSession: (botId) => runtimeBotChats(args.runtime()).ensure(botId),
+    topicRouter: args.topicRouter,
     requireHost: () => requireStructuredHost(args.runtime()),
     downloadAttachment: (input) => args.transports.downloadAttachment(input),
-    deliverReply: async ({ channel, dmChatId, replyToMessageId, botName, text, failed, plainTextFallback }) => {
-      const safeBot = sanitizeImInlineText(botName, 48) || 'Agent'
-      const msgId = await args.transports.sendTextOrMarkdown({
-        channel, dmChatId, replyToMessageId,
-        ...(plainTextFallback ? {} : { title: failed ? `${safeBot} · Error` : safeBot }),
-        text, markdown: !plainTextFallback, template: failed ? 'red' : 'blue'
-      })
-      if (!msgId) {
-        throw new Error(`Channel "${channel}" transport is not connected.`)
-      }
-    },
+    deliverReply: (input) => deliverRuntimeImTurnReply(args, input),
     verifyOwnerTarget: async (channel, dmChatId) => {
-      const { config } = await args.runtime().imBridge.configStore.readConfig()
-      return Boolean(config[channel].enabled && config[channel].pairedOwner?.dmChatId === dmChatId)
+      const ch = (await args.runtime().imBridge.configStore.readConfig()).config[channel]
+      return Boolean(ch.enabled && (ch.pairedOwner?.dmChatId === dmChatId || ch.allowedChatIds?.includes(dmChatId) || (ch.allowedUserIds && ch.allowedUserIds.length > 0)))
     },
     getLocale: () => resolveRuntimeDigestLocale(args.runtime()),
     collectSecrets: args.collectSecrets,

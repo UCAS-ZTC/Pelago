@@ -3,7 +3,6 @@ import { join } from 'node:path'
 import {
   DingTalkChannelStoredConfigSchema,
   EmailDraftChannelStoredConfigSchema,
-  WeixinIlinkChannelStoredConfigSchema,
   type DingTalkChannelStoredConfig,
   type EmailDraftChannelStoredConfig,
   type EmailDraftRecord,
@@ -28,7 +27,13 @@ import {
   writeExtendedConfigFile,
   type ExtendedConfigFile
 } from './im-bridge-extended-config'
-import { WeixinIlinkClient } from './weixin-ilink-client'
+import {
+  dispatchDingTalkInboundMessage,
+  sendDingTalkAttachmentWithDlp,
+  type ExtendedImPipelineDeps
+} from './im-bridge-extended-dispatch'
+import { applyWeixinConfigUpdate, createWiredWeixinClient } from './im-bridge-extended-weixin'
+import type { WeixinIlinkClient } from './weixin-ilink-client'
 import { assertWeixinExperimentalConsent } from './weixin-ilink-crypto'
 
 const EXT_CFG_FILE = 'pelago-im-bridge-extended.json'
@@ -41,6 +46,7 @@ export class ImBridgeExtendedChannels {
   private readonly vault: ModelFabricKeyVault
   private dingtalkClient: DingTalkStreamClient | null = null
   private weixinClient: WeixinIlinkClient | null = null
+  private pipeline: ExtendedImPipelineDeps
   private readonly states: Record<'dingtalk' | 'emailDraft' | 'weixinIlink', ExtendedChannelRuntimeStatus> = {
     dingtalk: { channel: 'dingtalk', enabled: false, configured: false, state: 'disabled' },
     emailDraft: { channel: 'emailDraft', enabled: false, configured: false, state: 'disabled' },
@@ -52,16 +58,19 @@ export class ImBridgeExtendedChannels {
       dataDir?: string
       collectSecrets: () => Promise<string[]>
       notifyChanged: () => void
+      pipeline?: ExtendedImPipelineDeps
+      createDingTalkClient?: (opts: ConstructorParameters<typeof DingTalkStreamClient>[0]) => DingTalkStreamClient
+      createWeixinClient?: (opts: ConstructorParameters<typeof WeixinIlinkClient>[0]) => WeixinIlinkClient
     }
   ) {
     const dir = deps.dataDir ?? defaultModelFabricDataDir()
     this.cfgPath = join(dir, EXT_CFG_FILE)
     this.vault = createModelFabricKeyVault(join(dir, EXT_VAULT_FILE))
-    this.emailService = new EmailDraftBridgeService({
-      dataDir: dir,
-      collectSecrets: () => this.allSecrets()
-    })
+    this.pipeline = deps.pipeline ?? {}
+    this.emailService = new EmailDraftBridgeService({ dataDir: dir, collectSecrets: () => this.allSecrets() })
   }
+
+  setPipeline(pipeline: ExtendedImPipelineDeps): void { this.pipeline = pipeline }
 
   async allSecrets(): Promise<string[]> {
     const [base, ext] = await Promise.all([
@@ -74,17 +83,34 @@ export class ImBridgeExtendedChannels {
   readConfig = (): Promise<ExtendedConfigFile> => readExtendedConfigFile(this.cfgPath)
   private saveConfig = (next: ExtendedConfigFile): Promise<void> => writeExtendedConfigFile(this.cfgPath, next)
 
+  async reconcileAll(): Promise<void> {
+    const cfg = await this.readConfig()
+    await Promise.all([
+      this.reconcileDingTalk(cfg.dingtalk),
+      this.reconcileEmailDraft(cfg.emailDraft),
+      this.reconcileWeixin(cfg.weixinIlink)
+    ])
+    this.deps.notifyChanged()
+  }
+
+  notifyHostWake(): void {
+    this.dingtalkClient?.notifyHostWake()
+    void this.readConfig()
+      .then((cfg) => (cfg.weixinIlink.enabled && cfg.weixinIlink.experimentalWeixinConsentAccepted && !this.weixinClient ? this.reconcileWeixin(cfg.weixinIlink) : undefined))
+      .catch(() => undefined)
+  }
+
   async approveBlockedSender(
     configStore: ImBridgeConfigStore,
     input: { channel: ImBridgeChannelId; kind: 'user' | 'group'; id: string }
   ): Promise<void> {
     this.blockedSenders.remove(input.channel, input.kind, input.id)
-    if (input.channel === 'feishu') {
+    if (input.channel === 'feishu' || input.channel === 'telegram') {
       const { config } = await configStore.readConfig()
       const field = input.kind === 'group' ? 'allowedChatIds' : 'allowedUserIds'
-      const cur = config.feishu[field] ?? []
+      const cur = config[input.channel][field] ?? []
       if (!cur.includes(input.id)) {
-        await configStore.updateChannel('feishu', { [field]: [...cur, input.id] })
+        await configStore.updateChannel(input.channel, { [field]: [...cur, input.id] })
       }
     }
     this.deps.notifyChanged()
@@ -113,9 +139,9 @@ export class ImBridgeExtendedChannels {
     this.deps.notifyChanged()
   }
 
-  private async reconcileDingTalk(cfg: DingTalkChannelStoredConfig): Promise<void> {
-    this.dingtalkClient?.stop()
-    this.dingtalkClient = null
+  async reconcileDingTalk(cfgOverride?: DingTalkChannelStoredConfig): Promise<void> {
+    const cfg = cfgOverride ?? (await this.readConfig()).dingtalk
+    this.dingtalkClient?.stop(); this.dingtalkClient = null
     const secret = await this.vault.getKey('dingtalk', 'client-secret').catch(() => null)
     const configured = Boolean(cfg.clientId && secret)
     if (!cfg.enabled) {
@@ -126,23 +152,42 @@ export class ImBridgeExtendedChannels {
       this.states.dingtalk = { channel: 'dingtalk', enabled: true, configured: false, state: 'error', lastError: 'DingTalk Client ID and Client Secret are required.' }
       return
     }
-    const client = new DingTalkStreamClient({
+    const factory = this.deps.createDingTalkClient ?? ((o) => new DingTalkStreamClient(o))
+    const client = factory({
       clientId: cfg.clientId, clientSecret: secret, allowPrivateNetwork: cfg.allowPrivateNetwork,
       collectSecrets: () => this.allSecrets(),
       callbacks: {
         onStatus: (state, err) => {
-          this.states.dingtalk = {
-            ...this.states.dingtalk, enabled: true, configured: true, state,
-            ...(state === 'connected' ? { connectedAt: Date.now(), lastError: undefined } : {}),
-            ...(err ? { lastError: err } : {})
-          }
+          this.states.dingtalk = { ...this.states.dingtalk, enabled: true, configured: true, state, ...(state === 'connected' ? { connectedAt: Date.now(), lastError: undefined } : {}), ...(err ? { lastError: err } : {}) }
           this.deps.notifyChanged()
         },
-        onMessage: async () => { this.states.dingtalk.lastInboundAt = Date.now(); this.deps.notifyChanged() }
+        onMessage: async (msg) => {
+          this.states.dingtalk.lastInboundAt = Date.now(); this.deps.notifyChanged()
+          const latest = (await this.readConfig()).dingtalk
+          await dispatchDingTalkInboundMessage({
+            msg, cfg: latest, client, blockedSenders: this.blockedSenders,
+            collectSecrets: () => this.allSecrets(), notifyChanged: this.deps.notifyChanged, pipeline: this.pipeline
+          })
+        }
       }
     })
     this.dingtalkClient = client
     client.start()
+  }
+
+  assertDingTalkAttachmentAllowed(bytes: Uint8Array, fileName: string, secrets?: readonly string[]): Promise<{ allowed: true }> {
+    if (!this.dingtalkClient) { throw new Error('DingTalk Stream client is not connected.') }
+    return sendDingTalkAttachmentWithDlp({ client: this.dingtalkClient, bytes, fileName, secrets })
+  }
+
+  private async reconcileEmailDraft(cfg: EmailDraftChannelStoredConfig): Promise<void> {
+    const secret = await this.vault.getKey('email-draft', 'imap-password').catch(() => null)
+    const configured = Boolean(cfg.imapHost && cfg.username && secret)
+    this.states.emailDraft = {
+      channel: 'emailDraft', enabled: cfg.enabled, configured,
+      state: !cfg.enabled ? 'disabled' : configured ? 'ready' : 'error',
+      ...(cfg.enabled && !configured ? { lastError: 'IMAP host, username, and password are required.' } : {})
+    }
   }
 
   async updateEmailDraft(patch: Record<string, unknown>): Promise<void> {
@@ -159,44 +204,50 @@ export class ImBridgeExtendedChannels {
     })
     if (patch.userAddress === null) { delete next.userAddress }
     else if (typeof patch.userAddress === 'string' && patch.userAddress.trim()) { next.userAddress = patch.userAddress.trim() }
-    if (patch.password === null) { await this.vault.deleteKey('emailDraft', 'imap-password') }
+    if (patch.password === null) { await this.vault.deleteKey('email-draft', 'imap-password') }
     else if (typeof patch.password === 'string' && patch.password.trim()) {
-      await this.vault.setKey('emailDraft', 'imap-password', patch.password.trim())
+      await this.vault.setKey('email-draft', 'imap-password', patch.password.trim())
     }
     await this.saveConfig({ ...cfg, emailDraft: next })
-    const secret = await this.vault.getKey('emailDraft', 'imap-password').catch(() => null)
-    const configured = Boolean(next.imapHost && next.username && secret)
-    this.states.emailDraft = {
-      channel: 'emailDraft', enabled: next.enabled, configured,
-      state: !next.enabled ? 'disabled' : configured ? 'connected' : 'error',
-      ...(next.enabled && !configured ? { lastError: 'IMAP host, username, and password are required.' } : {})
-    }
+    await this.reconcileEmailDraft(next)
     this.deps.notifyChanged()
+  }
+
+  private buildWeixinClient(cfg: WeixinIlinkChannelStoredConfig, token: string | null): WeixinIlinkClient {
+    return createWiredWeixinClient({
+      cfg, token, vault: this.vault, blockedSenders: this.blockedSenders,
+      stateRef: () => this.states.weixinIlink,
+      setState: (s) => { this.states.weixinIlink = s },
+      readConfig: this.readConfig, saveConfig: this.saveConfig,
+      allSecrets: () => this.allSecrets(), notifyChanged: this.deps.notifyChanged,
+      getPipeline: () => this.pipeline, factory: this.deps.createWeixinClient
+    })
+  }
+
+  async reconcileWeixin(cfgOverride?: WeixinIlinkChannelStoredConfig): Promise<void> {
+    const cfg = cfgOverride ?? (await this.readConfig()).weixinIlink
+    this.weixinClient?.stop(); this.weixinClient = null
+    const token = await this.vault.getKey('weixin-ilink', 'bot-token').catch(() => null)
+    const configured = Boolean(token && cfg.experimentalWeixinConsentAccepted)
+    if (!cfg.enabled || !cfg.experimentalWeixinConsentAccepted) {
+      this.states.weixinIlink = { channel: 'weixinIlink', enabled: false, configured, state: 'disabled' }
+      return
+    }
+    if (!token) {
+      this.states.weixinIlink = { channel: 'weixinIlink', enabled: true, configured: false, state: 'disconnected', lastError: 'Scan WeChat iLink QR code to connect.' }
+      return
+    }
+    const client = this.buildWeixinClient(cfg, token)
+    this.weixinClient = client
+    this.states.weixinIlink = { channel: 'weixinIlink', enabled: true, configured: true, state: 'connecting' }
+    client.start()
   }
 
   async updateWeixin(patch: Record<string, unknown>): Promise<void> {
     const cfg = await this.readConfig()
-    const consent = patch.experimentalWeixinConsentAccepted !== undefined
-      ? Boolean(patch.experimentalWeixinConsentAccepted) : cfg.weixinIlink.experimentalWeixinConsentAccepted
-    const nextEnabled = patch.enabled !== undefined ? Boolean(patch.enabled) : cfg.weixinIlink.enabled
-    if (nextEnabled) { assertWeixinExperimentalConsent(consent) }
-    const next: WeixinIlinkChannelStoredConfig = WeixinIlinkChannelStoredConfigSchema.parse({
-      ...cfg.weixinIlink,
-      enabled: consent ? nextEnabled : false,
-      experimentalWeixinConsentAccepted: consent,
-      ...(consent && !cfg.weixinIlink.experimentalWeixinConsentAcceptedAt ? { experimentalWeixinConsentAcceptedAt: Date.now() } : {})
-    })
-    if (patch.baseUrl === null) { delete next.baseUrl }
-    else if (typeof patch.baseUrl === 'string' && patch.baseUrl.trim()) { next.baseUrl = patch.baseUrl.trim() }
+    const next = await applyWeixinConfigUpdate({ cfg, patch, vault: this.vault })
     await this.saveConfig({ ...cfg, weixinIlink: next })
-    if (!next.enabled) {
-      this.weixinClient?.stop(); this.weixinClient = null
-      this.states.weixinIlink = {
-        channel: 'weixinIlink', enabled: false,
-        configured: Boolean(await this.vault.getKey('weixinIlink', 'bot-token').catch(() => null)),
-        state: 'disabled'
-      }
-    }
+    await this.reconcileWeixin(next)
     this.deps.notifyChanged()
   }
 
@@ -204,31 +255,23 @@ export class ImBridgeExtendedChannels {
     const cfg = await this.readConfig()
     if (action === 'logout') {
       this.weixinClient?.stop(); this.weixinClient = null
-      await this.vault.deleteKey('weixinIlink', 'bot-token')
+      await this.vault.deleteKey('weixin-ilink', 'bot-token')
       await this.saveConfig({ ...cfg, weixinIlink: { ...cfg.weixinIlink, enabled: false, pairedOwner: null } })
+      this.states.weixinIlink = { channel: 'weixinIlink', enabled: false, configured: false, state: 'disabled' }
       this.deps.notifyChanged()
       return { status: 'idle' }
     }
     assertWeixinExperimentalConsent(cfg.weixinIlink.experimentalWeixinConsentAccepted)
     if (!this.weixinClient) {
-      const token = await this.vault.getKey('weixinIlink', 'bot-token').catch(() => null)
-      this.weixinClient = new WeixinIlinkClient({
-        experimentalWeixinConsentAccepted: true, baseUrl: cfg.weixinIlink.baseUrl,
-        credentials: token ? { botToken: token, baseUrl: cfg.weixinIlink.baseUrl ?? 'https://ilinkai.weixin.qq.com', botId: cfg.weixinIlink.botId ?? '', userId: cfg.weixinIlink.userId ?? '' } : null,
-        collectSecrets: () => this.allSecrets(),
-        onCredentials: async (creds) => {
-          await this.vault.setKey('weixinIlink', 'bot-token', creds.botToken)
-          const cur = await this.readConfig()
-          await this.saveConfig({ ...cur, weixinIlink: { ...cur.weixinIlink, botId: creds.botId, userId: creds.userId, baseUrl: creds.baseUrl } })
-          this.deps.notifyChanged()
-        },
-        onStatus: (state, err) => {
-          this.states.weixinIlink = { ...this.states.weixinIlink, state, ...(err ? { lastError: err } : {}) }
-          this.deps.notifyChanged()
-        }
-      })
+      const token = await this.vault.getKey('weixin-ilink', 'bot-token').catch(() => null)
+      this.weixinClient = this.buildWeixinClient(cfg.weixinIlink, token)
     }
-    return action === 'start' ? this.weixinClient.startQrLogin() : this.weixinClient.pollQrLoginStatus()
+    const res = action === 'start' ? await this.weixinClient.startQrLogin() : await this.weixinClient.pollQrLoginStatus()
+    if (action === 'poll' && res.status === 'confirmed') {
+      const refreshed = await this.readConfig()
+      if (refreshed.weixinIlink.enabled) { this.weixinClient.start() }
+    }
+    return res
   }
 
   listEmailDrafts = (): Promise<EmailDraftRecord[]> => this.emailService.listDrafts()

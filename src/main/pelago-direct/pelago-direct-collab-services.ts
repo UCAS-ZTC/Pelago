@@ -178,6 +178,26 @@ export function createPelagoDirectCollabServices(
         caller.sessionId,
         input
       ),
+    draftEmail: async (caller, input) => {
+      await requireVerifiedOwnerBot(runtime, caller)
+      const draft = await runtime.imBridge.extended.emailService.createDraft({
+        to: input.to,
+        ...(input.cc ? { cc: input.cc } : {}),
+        subject: input.subject,
+        body: input.body,
+        ...(input.inReplyTo ? { inReplyTo: input.inReplyTo } : {}),
+        ...(input.sourceEmailId ? { sourceEmailId: input.sourceEmailId } : {}),
+        actor: 'ai',
+        secrets: input.secrets
+      })
+      return {
+        draftId: draft.id,
+        status: draft.status,
+        canAutoSend: draft.canAutoSend,
+        to: draft.to,
+        subject: draft.subject
+      }
+    },
     listWorkspaces: async (caller, input) =>
       listCollabWorkspaces(
         runtime,

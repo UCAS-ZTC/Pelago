@@ -105,11 +105,13 @@ export class ImBridgeRuntimeService {
   startIfEnabled(): void {
     if (!this.disposed) {
       void this.reconcileTransports().catch((err: unknown) => { console.warn('[im-bridge] startup reconcile failed', err) })
+      void this.extended.reconcileAll().catch((err: unknown) => { console.warn('[im-bridge] extended channels startup reconcile failed', err) })
     }
   }
   notifyHostWake(): void {
     if (!this.disposed) {
       this.transports.notifyHostWake()
+      this.extended.notifyHostWake()
       this.briefingScheduler.notifyHostWake()
       void this.chatRouter.reconcilePendingNow().catch(() => undefined)
     }
@@ -241,24 +243,12 @@ export class ImBridgeRuntimeService {
   }
 
   async updateChannel(channel: string, patch: Record<string, unknown>): Promise<ImBridgeSnapshot> {
-    this.assertAlive()
-    await this.configStore.updateChannel(channel, patch)
-    return this.finishMutated()
+    this.assertAlive(); await this.configStore.updateChannel(channel, patch); return this.finishMutated()
   }
-
-  async updateFeishu(patch: FeishuConfigUpdateInput): Promise<ImBridgeSnapshot> {
-    return this.updateChannel('feishu', patch as Record<string, unknown>)
-  }
-
-  async updateTelegram(patch: TelegramConfigUpdateInput): Promise<ImBridgeSnapshot> {
-    return this.updateChannel('telegram', patch as Record<string, unknown>)
-  }
-
+  updateFeishu = (patch: FeishuConfigUpdateInput): Promise<ImBridgeSnapshot> => this.updateChannel('feishu', patch as Record<string, unknown>)
+  updateTelegram = (patch: TelegramConfigUpdateInput): Promise<ImBridgeSnapshot> => this.updateChannel('telegram', patch as Record<string, unknown>)
   async updateVoice(patch: ImVoiceConfigUpdateInput): Promise<ImBridgeSnapshot> {
-    this.assertAlive()
-    await this.configStore.updateVoice(patch)
-    this.notifyChanged()
-    return this.getSnapshot()
+    this.assertAlive(); await this.configStore.updateVoice(patch); this.notifyChanged(); return this.getSnapshot()
   }
 
   diagnose = (channel: string): Promise<ImChannelDiagnosticReport> => {
@@ -316,7 +306,10 @@ export class ImBridgeRuntimeService {
     return res
   }
 
-  reconnect = (channel?: ImBridgeChannelId): Promise<ImBridgeSnapshot> => this.finishMutated(channel ?? 'all')
+  reconnect = async (channel?: ImBridgeChannelId): Promise<ImBridgeSnapshot> => {
+    if (!channel) { await this.extended.reconcileAll().catch(() => undefined) }
+    return this.finishMutated(channel ?? 'all')
+  }
 }
 
 export const createRuntimeImBridge = (

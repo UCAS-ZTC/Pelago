@@ -62,8 +62,8 @@ export async function buildExtendedChannelsSnapshot(args: {
 }): Promise<ImBridgeExtendedSnapshotSection> {
   const [dtSec, emSec, wxSec] = await Promise.all([
     args.vault.getKey('dingtalk', 'client-secret').catch(() => null),
-    args.vault.getKey('emailDraft', 'imap-password').catch(() => null),
-    args.vault.getKey('weixinIlink', 'bot-token').catch(() => null)
+    args.vault.getKey('email-draft', 'imap-password').catch(() => null),
+    args.vault.getKey('weixin-ilink', 'bot-token').catch(() => null)
   ])
   const { cfg, states } = args
   const dtConfigured = Boolean(cfg.dingtalk.clientId && dtSec)
@@ -96,7 +96,13 @@ export async function buildExtendedChannelsSnapshot(args: {
         ...states.emailDraft,
         enabled: cfg.emailDraft.enabled,
         configured: emConfigured,
-        state: !cfg.emailDraft.enabled ? 'disabled' : emConfigured ? 'connected' : 'error',
+        state: !cfg.emailDraft.enabled
+          ? 'disabled'
+          : !emConfigured
+            ? 'error'
+            : states.emailDraft.state === 'error'
+              ? 'error'
+              : 'ready',
         pendingDraftCount: args.pendingDraftCount,
         inboxCount: args.inboxCount
       },

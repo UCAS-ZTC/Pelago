@@ -88,6 +88,16 @@ export const BrowserMv3ResolveTakeoverParams = lazyZodSchema(() =>
   })
 )
 
+export const BrowserMv3RemoteScreencastParams = lazyZodSchema(() =>
+  z.strictObject({
+    tabId: z.number().int().positive(),
+    format: z.enum(['png', 'jpeg']).optional(),
+    quality: z.number().int().min(10).max(100).optional(),
+    maxWidth: z.number().int().min(160).max(2560).optional(),
+    maxHeight: z.number().int().min(160).max(1600).optional()
+  })
+)
+
 export const BrowserMv3RemoteScreencastStartParams = lazyZodSchema(() =>
   z.strictObject({
     tabId: z.number().int().positive(),

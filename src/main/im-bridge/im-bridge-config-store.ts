@@ -73,6 +73,9 @@ export type FeishuConfigUpdateInput = Partial<{
   allowPrivateNetwork: boolean
   useSystemProxy: boolean
   briefingTime: string | null
+  replyInThread: boolean
+  allowedUserIds: string[]
+  allowedChatIds: string[]
   pushSubscriptions: Partial<ImBridgePushSubscriptions>
 }>
 
@@ -85,6 +88,9 @@ export type TelegramConfigUpdateInput = Partial<{
   useSystemProxy: boolean
   botUsername: string | null
   briefingTime: string | null
+  replyInThread: boolean
+  allowedUserIds: string[]
+  allowedChatIds: string[]
   pushSubscriptions: Partial<ImBridgePushSubscriptions>
 }>
 
