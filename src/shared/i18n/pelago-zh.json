@@ -6841,6 +6841,26 @@
       "toggleDetailsShow": "展开各数据库明细（{{count}}）",
       "webUnsupported": "磁盘空间释放功能仅可在 Pelago 桌面端使用。"
     },
+    "osFolderOpen": {
+      "failed": "无法在 Pelago 中打开该文件夹。"
+    },
+    "windowsIntegration": {
+      "disabledToast": "已从 Windows 资源管理器文件夹右键菜单移除「用 Pelago 打开」。",
+      "enabledToast": "已在 Windows 资源管理器文件夹右键菜单添加「用 Pelago 打开」。",
+      "explorerMenuDesc": "仅写入当前用户的 Windows 资源管理器右键菜单（HKCU，不修改任何文件关联），可直接从任意文件夹或盘符打开 Pelago，卸载时自动清理。",
+      "explorerMenuTitle": "在文件夹右键菜单添加「用 Pelago 打开」",
+      "keywords": {
+        "contextMenu": "右键菜单",
+        "explorer": "资源管理器",
+        "folder": "文件夹",
+        "openWith": "用 Pelago 打开"
+      },
+      "loadError": "无法读取 Windows 资源管理器集成状态。",
+      "settingsGroupDesc": "无需管理员权限的当前用户级 Windows 资源管理器右键集成。",
+      "settingsGroupTitle": "Windows 系统集成",
+      "unsupportedHint": "右键菜单集成仅在已安装的 Pelago Windows 桌面端中可用。",
+      "updateError": "无法更新 Windows 资源管理器文件夹右键菜单。"
+    },
     "snapshot": {
       "chooseImportBtn": "导入 .pelago.json…",
       "confirmImportBtn": "确认应用快照",

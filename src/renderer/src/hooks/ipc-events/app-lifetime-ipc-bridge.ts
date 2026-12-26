@@ -33,6 +33,7 @@ import { registerMobileDriverIpcBridge } from './mobile-driver/mobile-driver-ipc
 import { registerOrcaProfileAuthIpcBridge } from '../../components/orca-profiles/orca-profile-auth-ipc-bridge'
 import { registerPluginViewIpcBridge } from '../../components/plugins/view/plugin-view-ipc-bridge'
 import { registerPreflightWslRetryIpcBridge } from '../../runtime/hosts/wsl/preflight-wsl-retry-ipc-bridge'
+import { registerOsFolderOpenBridge } from './native-app/os-folder-open-bridge'
 import { registerOsMarkdownFileOpenBridge } from './native-app/os-markdown-file-open-bridge'
 import { registerBotDeepLinkIpcBridge } from './bot-deep-link-ipc-bridge'
 import { registerProjectCatalogIpcBridge } from './workspace-catalog/project-catalog-ipc-bridge'
@@ -169,6 +170,7 @@ export function installAppLifetimeIpcEvents(): () => void {
   registerPreflightWslRetryIpcBridge(unsubs)
   registerWorkspaceShortcutIpcBridge(unsubs)
   registerOsMarkdownFileOpenBridge(unsubs)
+  registerOsFolderOpenBridge(unsubs)
   registerBotDeepLinkIpcBridge(unsubs)
   registerWslAccountNoticeIpcBridge(unsubs)
   unsubs.push(

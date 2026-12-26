@@ -1,4 +1,8 @@
-import { extractCjkBigramTerms, segmentCjkText } from '../../../shared/text/cjk-tokenizer'
+import {
+  containsCjk,
+  extractCjkBigramTerms,
+  segmentCjkText
+} from '../../../shared/text/cjk-tokenizer'
 import type { SessionSearchScope } from './session-search-engine-types'
 import { identifierShadowTerms } from '../storage/session-search-identifier-split'
 
@@ -109,8 +113,15 @@ export function orExpression(terms: readonly string[]): string {
 }
 
 const CONVERSATION_COLUMNS = '{user_text assistant_text}'
+const CONVERSATION_CJK_COLUMNS = '{user_text assistant_text identifiers}'
 
 // Parenthesize the expression so the column filter applies to every term.
 export function scopedExpression(scope: SessionSearchScope, expression: string): string {
-  return scope === 'all' ? expression : `${CONVERSATION_COLUMNS}: (${expression})`
+  if (scope === 'all') {
+    return expression
+  }
+  // CJK boundary-crossing bigrams (e.g. `球拍` inside `乒乓球拍卖`) live in `identifiers`;
+  // include it for CJK conversation queries while keeping `tool_text` excluded.
+  const columns = containsCjk(expression) ? CONVERSATION_CJK_COLUMNS : CONVERSATION_COLUMNS
+  return `${columns}: (${expression})`
 }

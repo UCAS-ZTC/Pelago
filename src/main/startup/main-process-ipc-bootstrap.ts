@@ -164,6 +164,25 @@ export function registerMainProcessIpcHandlers(): void {
       throw error
     }
   })
+  // Pull delivers cold-start folder opens (e.g. Explorer "Open with Pelago") and marks readiness.
+  trustedIpc.handle('ui:consumePendingFolderOpens', 'main-only', async () => {
+    const {
+      osOpenedFolders,
+      resolveOsOpenedFolders,
+      setOsFolderOpenListenerReady
+    } = await import('./open-routing/os-opened-folders')
+    setOsFolderOpenListenerReady(true)
+    const folderPaths = osOpenedFolders.consume()
+    if (folderPaths.length === 0) {
+      return []
+    }
+    try {
+      return await resolveOsOpenedFolders(folderPaths, { skipExecutablePath: process.execPath })
+    } catch (error) {
+      osOpenedFolders.restore(folderPaths)
+      throw error
+    }
+  })
   trustedIpc.handle(
     'app:startupDiagnostic',
     'all-trusted-ui',

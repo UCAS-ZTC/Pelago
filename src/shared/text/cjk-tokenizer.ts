@@ -6,7 +6,8 @@ const HAS_CJK_RE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u
 const CJK_RUN_RE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]+/gu
 // Matches non-CJK characters that SQLite FTS5 `unicode61 tokenchars '_.-/+'` treats as part of a token.
 const NON_CJK_TOKEN_CHAR_RE = /[\p{L}\p{N}\p{M}\p{Co}_./+-]/u
-const NON_CJK_WORD_RE = /[A-Za-z0-9_./+-]+/g
+const NON_CJK_WORD_RE = /[\p{L}\p{N}\p{M}\p{Co}_./+-]+/gu
+const HAS_WORD_CHAR_RE = /[\p{L}\p{N}\p{Co}]/u
 
 type WordSegmenter = {
   segment(input: string): Iterable<{ segment: string; isWordLike?: boolean }>
@@ -242,11 +243,11 @@ function scoreCjkRunAgainstLine(lowerLine: string, run: string): number {
  * ASCII/code-symbol recall. Returns `0` when the line does not match; higher scores rank better.
  */
 export function scoreSharedMemoryLineMatch(line: string, query: string): number {
-  const trimmedQuery = query.trim().toLowerCase()
+  const trimmedQuery = query.trim().normalize('NFC').toLowerCase()
   if (!trimmedQuery) {
     return 0
   }
-  const lowerLine = line.toLowerCase()
+  const lowerLine = line.normalize('NFC').toLowerCase()
   if (!lowerLine) {
     return 0
   }
@@ -265,12 +266,16 @@ export function scoreSharedMemoryLineMatch(line: string, query: string): number 
   let totalScore = 0
   let matchedAnyGroup = false
 
-  // 1. Every non-CJK token (e.g. `TypeScript`, `foo_bar.ts`, `v0.1.32`) must appear verbatim.
+  // 1. Every non-CJK word token (Latin, Cyrillic, Greek, accented scripts, code symbols like
+  // `TypeScript`, `foo_bar.ts`, `v0.1.32`) must appear verbatim; ignore standalone punctuation.
   const strippedCjk = trimmedQuery.replace(CJK_RUN_RE, ' ')
   NON_CJK_WORD_RE.lastIndex = 0
-  let asciiMatch: RegExpExecArray | null
-  while ((asciiMatch = NON_CJK_WORD_RE.exec(strippedCjk)) !== null) {
-    const token = asciiMatch[0]
+  let nonCjkMatch: RegExpExecArray | null
+  while ((nonCjkMatch = NON_CJK_WORD_RE.exec(strippedCjk)) !== null) {
+    const token = nonCjkMatch[0]
+    if (!HAS_WORD_CHAR_RE.test(token)) {
+      continue
+    }
     if (!lowerLine.includes(token)) {
       return 0
     }

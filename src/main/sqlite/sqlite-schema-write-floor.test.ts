@@ -84,6 +84,19 @@ describe('sqlite-schema-write-floor post-migration PRAGMA foreign_key_check (W0-
       expect(migrateBotItems(db)).toBe('current')
       expect(db.pragma('user_version', { simple: true })).toBe(BOT_ITEMS_MIGRATIONS.length)
       expect(() => assertSqliteForeignKeyIntegrity(db, 'bot-items-verify')).not.toThrow()
+
+      // Subsequent unchanged startups (`access === 'current'`, no migrations run) must not run
+      // PRAGMA foreign_key_check on every open.
+      db.pragma('foreign_keys = OFF')
+      db.exec(`
+        CREATE TABLE legacy_parents (id TEXT PRIMARY KEY);
+        CREATE TABLE legacy_children (id TEXT PRIMARY KEY, parent_id TEXT NOT NULL REFERENCES legacy_parents(id));
+        INSERT INTO legacy_children (id, parent_id) VALUES ('orphan-1', 'missing-parent');
+      `)
+      expect(migrateBotItems(db)).toBe('current')
+      expect(() => assertSqliteForeignKeyIntegrity(db, 'explicit-check')).toThrow(
+        /foreign_key_check failed/i
+      )
     } finally {
       db.close()
     }

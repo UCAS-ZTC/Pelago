@@ -161,11 +161,12 @@
         !insertmacro PELAGO_RESOLVE_CTX_MENU_STRINGS $R3 $R4
         WriteRegStr HKCU "Software\Classes\Directory\shell\Pelago" "" "$R3"
         WriteRegStr HKCU "Software\Classes\Directory\shell\Pelago" "Icon" "$appExe,0"
-        WriteRegStr HKCU "Software\Classes\Directory\shell\Pelago\command" "" '"$appExe" "%1"'
+        ; Trailing \. prevents Windows CommandLineToArgvW from turning drive roots like "D:\" into an escaped quote.
+        WriteRegStr HKCU "Software\Classes\Directory\shell\Pelago\command" "" '"$appExe" "%1\."'
 
         WriteRegStr HKCU "Software\Classes\Directory\Background\shell\Pelago" "" "$R3"
         WriteRegStr HKCU "Software\Classes\Directory\Background\shell\Pelago" "Icon" "$appExe,0"
-        WriteRegStr HKCU "Software\Classes\Directory\Background\shell\Pelago\command" "" '"$appExe" "%V"'
+        WriteRegStr HKCU "Software\Classes\Directory\Background\shell\Pelago\command" "" '"$appExe" "%V\."'
       ${ElseIf} $R2 == "0"
         DeleteRegKey HKCU "Software\Classes\Directory\shell\Pelago"
         DeleteRegKey HKCU "Software\Classes\Directory\Background\shell\Pelago"

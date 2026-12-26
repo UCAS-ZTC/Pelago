@@ -48,6 +48,7 @@ describe('PelagoStorageDiagnosticsCard (W0-09 Settings -> Storage & Data UI)', (
         databaseCount: 5,
         databases: [
           {
+            path: '/userData/bots/_shared/pelago-model-ledger.sqlite',
             name: 'pelago-model-ledger.sqlite',
             category: 'model-routing',
             bytes: 6 * 1024 * 1024,
@@ -56,11 +57,21 @@ describe('PelagoStorageDiagnosticsCard (W0-09 Settings -> Storage & Data UI)', (
             autoVacuum: 'incremental'
           },
           {
-            name: 'session-search.sqlite',
-            category: 'search-index',
-            bytes: 6 * 1024 * 1024,
-            walBytes: 1024 * 1024,
-            reclaimableBytes: 2 * 1024 * 1024,
+            path: '/userData/profiles/default/profile-state.db',
+            name: 'profile-state.db',
+            category: 'profile-state',
+            bytes: 4 * 1024 * 1024,
+            walBytes: 512 * 1024,
+            reclaimableBytes: 1024 * 1024,
+            autoVacuum: 'incremental'
+          },
+          {
+            path: '/userData/profiles/work/profile-state.db',
+            name: 'profile-state.db',
+            category: 'profile-state',
+            bytes: 2 * 1024 * 1024,
+            walBytes: 512 * 1024,
+            reclaimableBytes: 1024 * 1024,
             autoVacuum: 'incremental'
           }
         ],
@@ -86,31 +97,39 @@ describe('PelagoStorageDiagnosticsCard (W0-09 Settings -> Storage & Data UI)', (
         measuredAt: Date.now()
       })
 
-    render(<PelagoStorageDiagnosticsCard />)
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      render(<PelagoStorageDiagnosticsCard />)
 
-    await waitFor(() => {
-      expect(screen.getByText('12.0 MB')).toBeTruthy()
-    })
-    expect(screen.getByText('5')).toBeTruthy()
+      await waitFor(() => {
+        expect(screen.getByText('12.0 MB')).toBeTruthy()
+      })
+      expect(screen.getByText('5')).toBeTruthy()
 
-    // Expand database breakdown to verify localized Model Routing Center label.
-    fireEvent.click(screen.getByText('Show database breakdown (2)'))
-    expect(screen.getByText('Model Routing Center')).toBeTruthy()
-    expect(screen.getByText('pelago-model-ledger.sqlite')).toBeTruthy()
+      // Expand database breakdown to verify localized Model Routing Center label
+      // and duplicate-filename profiles keyed cleanly by unique db.path.
+      fireEvent.click(screen.getByText('Show database breakdown (3)'))
+      expect(screen.getByText('Model Routing Center')).toBeTruthy()
+      expect(screen.getByText('pelago-model-ledger.sqlite')).toBeTruthy()
+      expect(screen.getAllByText('profile-state.db')).toHaveLength(2)
+      expect(consoleErrorSpy).not.toHaveBeenCalled()
 
-    // Click Reclaim Space and verify freed bytes banner & refreshed metrics.
-    const reclaimBtn = screen.getByRole('button', { name: /Reclaim Space/i })
-    fireEvent.click(reclaimBtn)
+      // Click Reclaim Space and verify freed bytes banner & refreshed metrics.
+      const reclaimBtn = screen.getByRole('button', { name: /Reclaim Space/i })
+      fireEvent.click(reclaimBtn)
 
-    await waitFor(() => {
-      const feedback = screen.getByRole('status')
-      expect(feedback.textContent).toContain('Reclaimed 4.00 MB')
-      expect(feedback.textContent).toContain('12.0 MB → 8.00 MB')
-    })
+      await waitFor(() => {
+        const feedback = screen.getByRole('status')
+        expect(feedback.textContent).toContain('Reclaimed 4.00 MB')
+        expect(feedback.textContent).toContain('12.0 MB → 8.00 MB')
+      })
 
-    await waitFor(() => {
-      expect(screen.getByText('8.00 MB')).toBeTruthy()
-    })
-    expect(callRuntimeRpcMock).toHaveBeenCalledWith({ kind: 'local' }, 'pelago.storage.reclaim', {})
+      await waitFor(() => {
+        expect(screen.getByText('8.00 MB')).toBeTruthy()
+      })
+      expect(callRuntimeRpcMock).toHaveBeenCalledWith({ kind: 'local' }, 'pelago.storage.reclaim', {})
+    } finally {
+      consoleErrorSpy.mockRestore()
+    }
   })
 })

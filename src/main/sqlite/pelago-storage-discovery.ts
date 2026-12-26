@@ -1,11 +1,14 @@
 // Async filesystem discovery for Pelago SQLite databases (zero sync fs on main event loop).
-import { lstat, readdir } from 'node:fs/promises'
+import { lstat, open, readdir } from 'node:fs/promises'
 import { basename, join, resolve } from 'node:path'
 import type { PelagoStorageDatabaseCategory } from '../../shared/ztc-bots/pelago-storage-reclaim-contract'
 import { journalDomainDatabasePath } from '../native-chat/agent-session-journal/database/journal-host-database'
 import { ztcSharedBotsFolder } from '../bots/ztc-shared/ztc-shared-bot-store'
 
 const SQLITE_DB_FILE_RE = /\.(?:sqlite|sqlite3|db)$/i
+const BACKUP_DB_FILE_RE = /\.backup(?:[.-][^\\/]+)*\.(?:sqlite|sqlite3|db)$/i
+const EXCLUDED_OS_DB_NAMES = new Set(['thumbs.db', 'ehthumbs.db', 'ehthumbs_vista.db'])
+const SQLITE_MAGIC_HEADER = Buffer.from('SQLite format 3\0', 'ascii')
 
 export type PelagoDiscoveredDatabase = {
   path: string
@@ -33,7 +36,7 @@ export function classifyPelagoDatabaseCategory(fileName: string): PelagoStorageD
   if (lower.includes('session-search') || lower.includes('parse-cache')) {
     return 'search-index'
   }
-  if (lower.includes('journal')) {
+  if (lower.includes('journal') || lower.includes('agent-session-domain')) {
     return 'session-journal'
   }
   if (lower.includes('profile-state')) {
@@ -53,6 +56,31 @@ export function classifyPelagoDatabaseCategory(fileName: string): PelagoStorageD
   return 'other'
 }
 
+async function hasSqliteMagicHeader(filePath: string): Promise<boolean> {
+  let handle: Awaited<ReturnType<typeof open>> | null = null
+  try {
+    handle = await open(filePath, 'r')
+    const header = Buffer.alloc(SQLITE_MAGIC_HEADER.length)
+    const { bytesRead } = await handle.read(header, 0, SQLITE_MAGIC_HEADER.length, 0)
+    return bytesRead === SQLITE_MAGIC_HEADER.length && header.equals(SQLITE_MAGIC_HEADER)
+  } catch {
+    return false
+  } finally {
+    await handle?.close().catch(() => {})
+  }
+}
+
+function isEligibleDatabaseFileName(name: string): boolean {
+  if (!SQLITE_DB_FILE_RE.test(name)) {
+    return false
+  }
+  const lower = name.toLowerCase()
+  if (EXCLUDED_OS_DB_NAMES.has(lower) || BACKUP_DB_FILE_RE.test(lower)) {
+    return false
+  }
+  return true
+}
+
 async function addIfRegularSqliteFile(
   filePath: string,
   seen: Set<string>,
@@ -69,7 +97,10 @@ async function addIfRegularSqliteFile(
       return
     }
     const name = basename(canonical)
-    if (!SQLITE_DB_FILE_RE.test(name)) {
+    if (!isEligibleDatabaseFileName(name)) {
+      return
+    }
+    if (!(await hasSqliteMagicHeader(canonical))) {
       return
     }
     seen.add(dedupKey)
@@ -95,7 +126,7 @@ async function scanDirectoryForSqliteFiles(
     return
   }
   for (const entry of entries) {
-    if (entry.isSymbolicLink() || !entry.isFile() || !SQLITE_DB_FILE_RE.test(entry.name)) {
+    if (entry.isSymbolicLink() || !entry.isFile() || !isEligibleDatabaseFileName(entry.name)) {
       continue
     }
     await addIfRegularSqliteFile(join(dirPath, entry.name), seen, out)

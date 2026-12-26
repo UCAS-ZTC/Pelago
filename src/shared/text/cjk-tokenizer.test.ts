@@ -78,4 +78,26 @@ describe('cjk-tokenizer (W0-06 zero-dependency Intl.Segmenter + CJK bigrams)', (
       scoreSharedMemoryLineMatch(line, '模型路由中心超时排查')
     )
   })
+
+  it('ignores standalone punctuation and preserves non-ASCII non-CJK scripts in mixed CJK queries', () => {
+    const line =
+      '- 2026-04-03 模型路由中心排查工作区超时问题，同步 café 菜单、привет 状态与 αβγ 指标。'
+
+    // Standalone punctuation separators must never become required match tokens (P1-11).
+    expect(matchesSharedMemoryLine(line, '模型路由中心 / 超时')).toBe(true)
+    expect(matchesSharedMemoryLine(line, '模型路由中心 - 超时')).toBe(true)
+    expect(matchesSharedMemoryLine(line, '工作区.')).toBe(true)
+    expect(matchesSharedMemoryLine(line, '工作区 + 超时...')).toBe(true)
+
+    // Non-ASCII non-CJK scripts (accented Latin, Cyrillic, Greek) must be enforced (P2-4).
+    expect(matchesSharedMemoryLine(line, '模型路由中心 café')).toBe(true)
+    expect(matchesSharedMemoryLine(line, '模型路由中心 cafe\u0301')).toBe(true)
+    expect(matchesSharedMemoryLine(line, '工作区 привет')).toBe(true)
+    expect(matchesSharedMemoryLine(line, '超时 αβγ')).toBe(true)
+
+    // Missing non-ASCII non-CJK script must still reject the line (no silent drop).
+    expect(matchesSharedMemoryLine(line, '模型路由中心 naïve')).toBe(false)
+    expect(matchesSharedMemoryLine(line, '工作区 пока')).toBe(false)
+    expect(matchesSharedMemoryLine(line, '超时 δϵζ')).toBe(false)
+  })
 })

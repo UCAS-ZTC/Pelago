@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { FileJson, Info, Loader2, RotateCw } from 'lucide-react'
 import { isOrcaAccountSelfDeleteAvailable } from '../../../../../shared/orca-profiles/account-deletion'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import { isWindowsUserAgent } from '@/app-shell/platform/user-agent-platform'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { useOrcaProfileAuthStatusRefresh } from '@/components/orca-profiles/use-orca-profile-auth-status-refresh'
 import { useMountedRef } from '@/hooks/useMountedRef'
@@ -19,6 +20,7 @@ import { useAppStore } from '../../../store/index'
 import { OrcaUninstallSection } from './uninstall/OrcaUninstallSection'
 import { PelagoCompanySnapshotDialog } from '@/components/pelago-org/PelagoCompanySnapshotDialog'
 import { PelagoStorageDiagnosticsCard } from './PelagoStorageDiagnosticsCard'
+import { PelagoWindowsIntegrationCard } from './PelagoWindowsIntegrationCard'
 import { ownBotHost } from '@/lib/bot-hosts'
 import { emitBotsChangedWindowEvent } from '@/lib/bots-changed-window-event'
 import { DeleteAccountSection } from './account-deletion/DeleteAccountSection'
@@ -33,6 +35,7 @@ export function AdvancedPane({ settings, updateSettings }: AdvancedPaneProps): R
   const searchQuery = useAppStore((s) => s.settingsSearchQuery)
   const authStatus = useAppStore((s) => s.orcaProfileAuthStatus)
   const cloudCompatEnabled = settings.pelagoCloudCompatEnabled === true
+  const showWindowsIntegration = isWindowsUserAgent() && !isWebClientLocation()
   const showAccountDeletion =
     cloudCompatEnabled && !isWebClientLocation() && isOrcaAccountSelfDeleteAvailable(authStatus)
   useOrcaProfileAuthStatusRefresh(cloudCompatEnabled)
@@ -223,6 +226,23 @@ export function AdvancedPane({ settings, updateSettings }: AdvancedPaneProps): R
           <PelagoStorageDiagnosticsCard />
         </SearchableSetting>
       </SettingsGroup>
+
+      {showWindowsIntegration ? (
+        <SettingsGroup
+          title={t('pelago.windowsIntegration.settingsGroupTitle', 'Windows Integration')}
+          description={t(
+            'pelago.windowsIntegration.settingsGroupDesc',
+            'Optional per-user Windows Explorer integration without administrator privileges.'
+          )}
+        >
+          <SearchableSetting
+            {...getAdvancedSearchEntry().windowsExplorerContextMenu}
+            id="advanced-windows-explorer-context-menu"
+          >
+            <PelagoWindowsIntegrationCard />
+          </SearchableSetting>
+        </SettingsGroup>
+      ) : null}
 
       <SettingsGroup
         title={t('auto.components.settings.AdvancedPane.network', 'Network')}

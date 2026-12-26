@@ -21,6 +21,7 @@ export type PelagoStorageDatabaseCategory =
 export type PelagoStorageAutoVacuumMode = 'none' | 'full' | 'incremental'
 
 export type PelagoStorageDatabaseDiagnostics = {
+  path: string
   name: string
   category: PelagoStorageDatabaseCategory
   bytes: number
@@ -42,6 +43,7 @@ export type PelagoStorageDiagnosticsSnapshot = {
 export type PelagoStorageReclaimMode = 'incremental' | 'vacuum' | 'checkpoint-only' | 'skipped'
 
 export type PelagoStorageReclaimDatabaseResult = {
+  path: string
   name: string
   category: PelagoStorageDatabaseCategory
   beforeBytes: number

@@ -6841,6 +6841,26 @@
       "toggleDetailsShow": "展開各資料庫明細（{{count}}）",
       "webUnsupported": "磁碟空間釋放功能僅可在 Pelago 桌面端使用。"
     },
+    "osFolderOpen": {
+      "failed": "無法在 Pelago 中開啟該資料夾。"
+    },
+    "windowsIntegration": {
+      "disabledToast": "已從 Windows 檔案總管資料夾右鍵選單移除「以 Pelago 開啟」。",
+      "enabledToast": "已在 Windows 檔案總管資料夾右鍵選單新增「以 Pelago 開啟」。",
+      "explorerMenuDesc": "僅寫入目前使用者的 Windows 檔案總管右鍵選單（HKCU，不修改任何檔案關聯），可直接從任意資料夾或磁碟機開啟 Pelago，解除安裝時自動清理。",
+      "explorerMenuTitle": "在資料夾右鍵選單新增「以 Pelago 開啟」",
+      "keywords": {
+        "contextMenu": "右鍵選單",
+        "explorer": "檔案總管",
+        "folder": "資料夾",
+        "openWith": "以 Pelago 開啟"
+      },
+      "loadError": "無法讀取 Windows 檔案總管整合狀態。",
+      "settingsGroupDesc": "無需系統管理員權限的目前使用者級 Windows 檔案總管右鍵整合。",
+      "settingsGroupTitle": "Windows 系統整合",
+      "unsupportedHint": "右鍵選單整合僅在已安裝的 Pelago Windows 桌面端中可用。",
+      "updateError": "無法更新 Windows 檔案總管資料夾右鍵選單。"
+    },
     "snapshot": {
       "chooseImportBtn": "匯入 .pelago.json…",
       "confirmImportBtn": "確認套用快照",

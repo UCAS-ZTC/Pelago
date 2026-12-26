@@ -3442,6 +3442,26 @@
       "toggleDetailsShow": "Show database breakdown ({{count}})",
       "webUnsupported": "Disk space reclamation is available in the Pelago desktop app."
     },
+    "osFolderOpen": {
+      "failed": "Failed to open the folder in Pelago."
+    },
+    "windowsIntegration": {
+      "disabledToast": "Removed \"Open with Pelago\" from Windows Explorer folder context menus.",
+      "enabledToast": "Added \"Open with Pelago\" to Windows Explorer folder context menus.",
+      "explorerMenuDesc": "Registers a per-user Windows Explorer right-click entry (HKCU only, never touches file associations) so any folder or drive can be opened directly in Pelago. Automatically cleaned up on uninstall.",
+      "explorerMenuTitle": "Add \"Open with Pelago\" to folder context menu",
+      "keywords": {
+        "contextMenu": "context menu",
+        "explorer": "explorer",
+        "folder": "folder",
+        "openWith": "open with"
+      },
+      "loadError": "Could not read Windows Explorer integration status.",
+      "settingsGroupDesc": "Optional per-user Windows Explorer integration without administrator privileges.",
+      "settingsGroupTitle": "Windows Integration",
+      "unsupportedHint": "Explorer context menu integration requires the installed Pelago Windows desktop app.",
+      "updateError": "Could not update Windows Explorer folder context menu."
+    },
     "snapshot": {
       "chooseImportBtn": "Import .pelago.json…",
       "confirmImportBtn": "Apply snapshot",

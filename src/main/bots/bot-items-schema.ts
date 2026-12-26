@@ -247,11 +247,15 @@ const ACTIVE_ITEM_LINKS_TRIGGERS_SQL = `
 /** Runs the steps a file lacks. A newer build's file gets none of this build's open-time DDL: its
  *  schema is that build's, and an older trigger or index would undo it. */
 export function migrateBotItems(db: SyncDatabase): SqliteSchemaAccess {
+  const versionBefore = Number(db.pragma('user_version', { simple: true }) ?? 0)
   const access = migrateSqliteSchema(db, BOT_ITEMS_MIGRATIONS)
   if (access === 'current') {
     db.exec(BOT_ITEMS_INDEX_SQL)
     ensureActiveItemLinksTable(db, ACTIVE_ITEM_LINKS_TRIGGERS_SQL)
-    assertSqliteForeignKeyIntegrity(db, 'bot-items')
+    // Only run full foreign_key_check when schema migrations actually ran on this open.
+    if (versionBefore < BOT_ITEMS_MIGRATIONS.length) {
+      assertSqliteForeignKeyIntegrity(db, 'bot-items')
+    }
   }
   return access
 }

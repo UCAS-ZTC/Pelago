@@ -282,6 +282,10 @@ describe('Pelago Windows NSIS transactional upgrade rollback', () => {
     expect(ctxMenuNsh).toContain(
       'WriteRegStr HKCU "Software\\Classes\\Directory\\Background\\shell\\Pelago"'
     )
+    expect(ctxMenuNsh).toContain('\'"$appExe" "%1\\."\'')
+    expect(ctxMenuNsh).toContain('\'"$appExe" "%V\\."\'')
+    expect(ctxMenuNsh).not.toContain('\'"$appExe" "%V"\'')
+    expect(ctxMenuNsh).not.toContain('\'"$appExe" "%1"\'')
     expect(ctxMenuNsh).toContain('DeleteRegKey HKCU "Software\\Classes\\Directory\\shell\\Pelago"')
     expect(ctxMenuNsh).toContain(
       'DeleteRegKey HKCU "Software\\Classes\\Directory\\Background\\shell\\Pelago"'

@@ -1,10 +1,14 @@
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PELAGO_STORAGE_METHODS } from '../runtime/rpc/methods/pelago-storage-methods'
+import * as hardenModule from './harden-database-files'
 import { openWalDatabase } from './open-wal-database'
-import { discoverPelagoSqliteDatabases } from './pelago-storage-discovery'
+import {
+  classifyPelagoDatabaseCategory,
+  discoverPelagoSqliteDatabases
+} from './pelago-storage-discovery'
 import {
   inspectPelagoSqliteDatabases,
   reclaimPelagoSqliteDatabases
@@ -103,8 +107,12 @@ describe('Pelago storage diagnostics & one-click Reclaim Space (W0-09)', () => {
     expect(diagBefore.databaseCount).toBe(4)
     expect(diagBefore.totalBytes).toBeGreaterThan(0)
     expect(diagBefore.reclaimableBytes).toBeGreaterThan(0)
+    expect(diagBefore.databases.every((d) => d.path.length > 0)).toBe(true)
 
+    const hardenSpy = vi.spyOn(hardenModule, 'hardenSqliteDatabaseFiles')
     const result = reclaimPelagoSqliteDatabases(discovered)
+    expect(hardenSpy).toHaveBeenCalledWith(ledgerDbPath)
+    hardenSpy.mockRestore()
     expect(result.databaseCount).toBe(4)
     expect(result.beforeBytes).toBeGreaterThan(result.afterBytes)
     expect(result.reclaimedBytes).toBe(result.beforeBytes - result.afterBytes)
@@ -145,5 +153,88 @@ describe('Pelago storage diagnostics & one-click Reclaim Space (W0-09)', () => {
 
     await expect(diagMethod.handler({}, nonOwnerContext)).rejects.toThrow(/desktop owner/i)
     await expect(reclaimMethod.handler({}, nonOwnerContext)).rejects.toThrow(/desktop owner/i)
+  })
+
+  it('excludes non-SQLite .db files and timestamped .backup.*.db files, and classifies agent-session-domain.db as session-journal', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'pelago-storage-discovery-filter-'))
+    tempDirs.push(root)
+    const userDataPath = join(root, 'userData')
+    const botsRoot = join(root, 'bots')
+    mkdirSync(join(userDataPath, 'profiles', 'default'), { recursive: true })
+    mkdirSync(join(botsRoot, '_shared'), { recursive: true })
+
+    // Real SQLite session domain DB must be discovered and classified under session-journal.
+    const domainDbPath = join(userDataPath, 'agent-session-domain.db')
+    const domainDb = openWalDatabase({
+      path: domainDbPath,
+      schemaVersion: 2,
+      migrate: (conn) => {
+        conn.exec('CREATE TABLE sessions (id TEXT PRIMARY KEY)')
+      }
+    })
+    domainDb.close()
+
+    // Valid SQLite timestamped backup must be excluded from active breakdown.
+    const backupDbPath = join(
+      userDataPath,
+      'profiles',
+      'default',
+      'profile-state.db.backup.1766701234.db'
+    )
+    const backupDb = openWalDatabase({
+      path: backupDbPath,
+      schemaVersion: 3,
+      migrate: (conn) => {
+        conn.exec('CREATE TABLE kv (k TEXT PRIMARY KEY)')
+      }
+    })
+    backupDb.close()
+
+    // Non-SQLite .db files (Windows Thumbs.db and arbitrary binary .db) must be excluded.
+    writeFileSync(join(userDataPath, 'Thumbs.db'), Buffer.from('not-a-sqlite-file-header'))
+    writeFileSync(join(userDataPath, 'custom-cache.db'), Buffer.from('LevelDB-binary-payload'))
+
+    const discovered = await discoverPelagoSqliteDatabases({ userDataPath, botsRoot })
+    expect(discovered.map((d) => d.name)).toEqual(['agent-session-domain.db'])
+    expect(discovered[0]?.category).toBe('session-journal')
+    expect(classifyPelagoDatabaseCategory('agent-session-domain.db')).toBe('session-journal')
+  })
+
+  it('skips VACUUM on newer-schema databases during downgrade via sqliteSchemaAccess guard', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'pelago-storage-downgrade-guard-'))
+    tempDirs.push(root)
+    const userDataPath = join(root, 'userData')
+    const botsRoot = join(root, 'bots')
+    mkdirSync(join(userDataPath, 'profiles', 'default'), { recursive: true })
+
+    // Simulate a future Pelago build's profile-state.db (user_version = 999, auto_vacuum = NONE)
+    // with substantial free pages that would otherwise trigger VACUUM.
+    const futureDbPath = join(userDataPath, 'profiles', 'default', 'profile-state.db')
+    const futureDb = new SyncDatabase(futureDbPath)
+    futureDb.pragma('auto_vacuum = NONE')
+    futureDb.exec('CREATE TABLE future_kv (id INTEGER PRIMARY KEY, body TEXT NOT NULL)')
+    const bigRow = 'F'.repeat(10_000)
+    const insert = futureDb.prepare('INSERT INTO future_kv (body) VALUES (?)')
+    futureDb.exec('BEGIN IMMEDIATE')
+    for (let i = 0; i < 40; i += 1) {
+      insert.run(bigRow)
+    }
+    futureDb.exec('COMMIT')
+    futureDb.exec('DELETE FROM future_kv WHERE id > 1')
+    futureDb.pragma('user_version = 999')
+    futureDb.close()
+
+    const discovered = await discoverPelagoSqliteDatabases({ userDataPath, botsRoot })
+    const result = reclaimPelagoSqliteDatabases(discovered)
+    expect(result.databases).toHaveLength(1)
+    expect(result.databases[0]?.mode).toBe('skipped')
+
+    const verify = new SyncDatabase(futureDbPath, { readonly: true, fileMustExist: true })
+    try {
+      expect(verify.pragma('user_version', { simple: true })).toBe(999)
+      expect(verify.pragma('auto_vacuum', { simple: true })).toBe(0)
+    } finally {
+      verify.close()
+    }
   })
 })

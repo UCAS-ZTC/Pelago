@@ -28,10 +28,8 @@ import {
   clearMainWindowAgentStatusListeners,
   installMainWindowAgentStatusListeners
 } from './main-window-agent-status'
-import {
-  mainProcessState as state,
-  runWithMainWindowRecovery
-} from '../main-process-state'
+import { mainProcessState as state, runWithMainWindowRecovery } from '../main-process-state'
+import { setOsFolderOpenListenerReady } from '../open-routing/os-opened-folders'
 import {
   clearExpectedRendererReload,
   clearRecoveryReloadInFlight,
@@ -200,6 +198,7 @@ export async function openMainWindow(options: MainWindowOpenOptions = {}): Promi
     logStartupMilestone('did-finish-load')
     // Reload removes the listener; hold pushes until the fresh renderer pulls to prove readiness.
     state.osDocumentOpenListenerReady = false
+    setOsFolderOpenListenerReady(false)
     const currentStore = state.store
     if (currentStore && resolveConsent(currentStore.getSettings()).effective === 'enabled') {
       trackAppOpenedOnce()

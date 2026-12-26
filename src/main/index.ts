@@ -28,6 +28,10 @@ import { shouldActivateDesktopForSecondInstance } from './startup/profile-startu
 import type { DeepLink } from './startup/deep-link-state'
 import { resolveOsOpenedDocuments } from './startup/open-routing/os-opened-documents'
 import {
+  osOpenedFolders,
+  publishOsOpenedFoldersToWindow
+} from './startup/open-routing/os-opened-folders'
+import {
   formatProfileStateStartupFailure,
   isDivergedProfileStateFailure,
   profileStateStartupFailureClass
@@ -83,7 +87,7 @@ function focusExistingWindow(request: DesktopActivationRequest = {}): void {
 }
 
 const requestDesktopHandoff = createDesktopHandoff({
-  drainArguments: () => desktopHandoffArguments(state)
+  drainArguments: () => [...desktopHandoffArguments(state), ...osOpenedFolders.consume()]
 })
 
 function publishDeepLink(link: DeepLink): void {
@@ -99,12 +103,17 @@ function publishDeepLink(link: DeepLink): void {
   }
 }
 
+function publishOsOpenedFolders(): void {
+  publishOsOpenedFoldersToWindow(state.mainWindow, { skipExecutablePath: process.execPath })
+}
+
 function requestDesktopActivation(argv: readonly string[] = []): void {
   state.deepLinks.capture(argv, publishDeepLink)
   state.pluginInstallLinks.capture(argv, (link) => {
     state.mainWindow?.webContents.send('ui:openPluginInstallLink', link)
   })
   state.osOpenedDocuments.capture(argv, publishOsOpenedDocuments)
+  osOpenedFolders.capture(argv, publishOsOpenedFolders, { skipExecutablePath: process.execPath })
   // Duplicate serve launches must not activate a desktop on a headless server (#11935).
   if (!shouldActivateDesktopForSecondInstance(argv)) {
     return
@@ -209,6 +218,10 @@ if (preflightReady) {
   state.pluginInstallLinks.capture(process.argv)
   // The first renderer pulls on mount; nothing listens this early.
   state.osOpenedDocuments.capture(process.argv)
+  osOpenedFolders.capture(process.argv, undefined, {
+    skipExecutablePath: process.execPath,
+    ignoredPaths: !app.isPackaged && process.defaultApp ? [app.getAppPath()] : undefined
+  })
   registerMainProcessIpcHandlers()
   installMainProcessQuitHandlers()
   void app.whenReady().then(async () => {

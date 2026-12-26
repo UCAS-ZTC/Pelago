@@ -21,7 +21,8 @@ const LEGACY_SEARCH_AGENTS: readonly AiVaultAgent[] = [
   'droid',
   'cline',
   'kimi',
-  'muse'
+  'muse',
+  'pelago-direct'
 ]
 
 export function compatibleSearchAgents(

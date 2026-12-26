@@ -1353,6 +1353,10 @@ import {
   PelagoWebSearchTestParams
 } from '../ztc-bots/pelago-web-search-config'
 import {
+  PelagoWindowsExplorerContextMenuSetEnabledParams,
+  PelagoWindowsExplorerContextMenuStatusParams
+} from '../ztc-bots/pelago-windows-explorer-context-menu-contract'
+import {
   ZtcSharedEmptyParams,
   ZtcSharedGetParams,
   ZtcSharedMemoryAddParams,
@@ -2528,6 +2532,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'pelago.webSearch.getConfig': PelagoWebSearchGetConfigParams,
   'pelago.webSearch.saveConfig': PelagoWebSearchSaveConfigParams,
   'pelago.webSearch.test': PelagoWebSearchTestParams,
+  'pelago.windows.explorerContextMenu.setEnabled': PelagoWindowsExplorerContextMenuSetEnabledParams,
+  'pelago.windows.explorerContextMenu.status': PelagoWindowsExplorerContextMenuStatusParams,
   'plugins.catalogAdd': PluginCatalogAddParams,
   'plugins.catalogList': null,
   'plugins.catalogRemove': PluginCatalogRemoveParams,

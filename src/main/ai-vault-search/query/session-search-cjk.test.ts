@@ -2,6 +2,8 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { AI_VAULT_AGENTS } from '../../../shared/ai-vault/contracts/ai-vault-types'
+import { compatibleSearchAgents } from '../../../shared/ai-vault/search/ai-vault-search-agent-compatibility'
 import { searchRawSharedMemory } from '../../pelago-direct/pelago-direct-collab-memory-ops'
 import { searchZtcSharedMemory } from '../../bots/ztc-shared/ztc-shared-bot-store'
 import SyncDatabase from '../../sqlite/sync-database'
@@ -71,9 +73,15 @@ describe('AI Vault Search & Shared Memory CJK tokenization (W0-06)', () => {
     const mixedHits = harness.engine.search({ query: 'TypeScript函数调用' }).hits
     expect(mixedHits.map((h) => h.sessionId)).toContain('1')
 
-    // CJK bigram shadow column catches boundary-crossing compounds (`球拍` in `乒乓球拍卖完了`).
-    const bigramHits = harness.engine.search({ query: '球拍' }).hits
+    // CJK bigram shadow column catches boundary-crossing compounds (`球拍` in `乒乓球拍卖完了`)
+    // in BOTH `scope: 'all'` AND `scope: 'conversation'`.
+    const bigramHits = harness.engine.search({ query: '球拍', scope: 'all' }).hits
     expect(bigramHits.map((h) => h.sessionId)).toEqual(['2'])
+
+    const convBigramHits = harness.engine.search({ query: '球拍', scope: 'conversation' }).hits
+    expect(convBigramHits.map((h) => h.sessionId)).toEqual(['2'])
+    expect(convBigramHits[0]?.evidence?.snippet).toContain('[[球拍]]')
+    expect(convBigramHits[0]?.evidence?.snippet).toContain('乒乓[[球拍]]卖完了')
 
     // Pure code symbols remain 100% intact for unicode61 tokenchars '_.-/+'.
     const codeHits = harness.engine.search({ query: 'foo_bar.ts' }).hits
@@ -199,5 +207,44 @@ describe('AI Vault Search & Shared Memory CJK tokenization (W0-06)', () => {
     const sharedHits = await searchZtcSharedMemory('工作区远程连接超时排查', mockFs, '/mock/bots')
     expect(sharedHits).toHaveLength(1)
     expect(sharedHits[0]!.file).toBe('MEMORY.md')
+  })
+
+  it('collapses artificial segmentation spaces in CJK FTS5 snippets while preserving [[ ]] highlight markers', async () => {
+    const harness = await openSessionSearchHarness('ss-cjk-snippet-spacing')
+    harnesses.push(harness)
+
+    addSyntheticSession(harness.db, {
+      id: 1,
+      agent: 'pelago-direct',
+      text: '模型路由中心 已完成星港量子检索验证。'
+    })
+    addSyntheticSession(harness.db, {
+      id: 2,
+      agent: 'pelago-direct',
+      text: '我们在模型路由中心排查 TypeScript 函数调用和 foo_bar.ts 超时问题。'
+    })
+
+    const res = harness.engine.search({ query: '模型路由中心', scope: 'conversation' })
+    const hit1 = res.hits.find((h) => h.sessionId === '1')
+    expect(hit1?.evidence?.snippet).toBe('[[模型路由中心]] 已完成星港量子检索验证。')
+
+    const hit2 = res.hits.find((h) => h.sessionId === '2')
+    expect(hit2?.evidence?.snippet).toContain('[[模型路由中心]]')
+    expect(hit2?.evidence?.snippet).toContain('TypeScript')
+    expect(hit2?.evidence?.snippet).toContain('函数调用')
+    expect(hit2?.evidence?.snippet).not.toContain('模 型')
+    expect(hit2?.evidence?.snippet).not.toContain('路 由')
+
+    // Searching code symbols inside mixed CJK text keeps code tokens intact and collapses adjacent CJK spaces.
+    const codeRes = harness.engine.search({ query: 'foo_bar.ts', scope: 'conversation' })
+    const codeHit = codeRes.hits.find((h) => h.sessionId === '2')
+    expect(codeHit?.evidence?.snippet).toContain('[[foo_bar.ts]]')
+    expect(codeHit?.evidence?.snippet).toContain('超时问题')
+  })
+
+  it('includes pelago-direct in compatibleSearchAgents even when supportedAgents is omitted', () => {
+    const compatible = compatibleSearchAgents(AI_VAULT_AGENTS, {})
+    expect(compatible).toContain('pelago-direct')
+    expect(compatibleSearchAgents(['pelago-direct'], {})).toEqual(['pelago-direct'])
   })
 })

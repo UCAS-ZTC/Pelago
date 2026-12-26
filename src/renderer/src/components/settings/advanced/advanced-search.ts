@@ -117,6 +117,25 @@ export const getAdvancedSearchEntry = createLocalizedCatalog(
           ...translateSearchKeyword('pelago.storage.keywords.vacuum', 'vacuum')
         ]
       },
+      windowsExplorerContextMenu: {
+        title: translate(
+          'pelago.windowsIntegration.explorerMenuTitle',
+          'Add "Open with Pelago" to folder context menu'
+        ),
+        description: translate(
+          'pelago.windowsIntegration.explorerMenuDesc',
+          'Registers a per-user Windows Explorer right-click entry (HKCU only, never touches file associations) so any folder or drive can be opened directly in Pelago. Automatically cleaned up on uninstall.'
+        ),
+        keywords: [
+          ...translateSearchKeyword('pelago.windowsIntegration.keywords.explorer', 'explorer'),
+          ...translateSearchKeyword(
+            'pelago.windowsIntegration.keywords.contextMenu',
+            'context menu'
+          ),
+          ...translateSearchKeyword('pelago.windowsIntegration.keywords.openWith', 'open with'),
+          ...translateSearchKeyword('pelago.windowsIntegration.keywords.folder', 'folder')
+        ]
+      },
       uninstall: {
         title: translate('settings.uninstall.title', 'Uninstall Orca'),
         description: translate(
@@ -166,6 +185,7 @@ export function getAdvancedPaneSearchEntries(
     getAdvancedSearchEntry().http1Compatibility,
     getAdvancedSearchEntry().companySnapshot,
     getAdvancedSearchEntry().storageReclaim,
+    getAdvancedSearchEntry().windowsExplorerContextMenu,
     getAdvancedSearchEntry().uninstall,
     ...(options.includeDeleteAccount ? [getAdvancedSearchEntry().deleteAccount] : [])
   ]

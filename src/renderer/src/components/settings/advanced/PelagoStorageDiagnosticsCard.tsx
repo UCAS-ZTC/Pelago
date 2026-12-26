@@ -323,7 +323,7 @@ export function PelagoStorageDiagnosticsCard(): React.JSX.Element {
             <div className="mt-2 divide-y divide-border/40 rounded-md border border-border/50 bg-muted/15">
               {snapshot.databases.map((db) => (
                 <div
-                  key={db.name}
+                  key={db.path}
                   className="flex items-center justify-between gap-3 px-3 py-1.5 text-xs"
                 >
                   <div className="flex min-w-0 items-center gap-2">

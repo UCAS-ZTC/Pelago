@@ -1,3 +1,4 @@
+import { containsCjk } from '../../../shared/text/cjk-tokenizer'
 import type SyncDatabase from '../../sqlite/sync-database'
 import type { SessionSearchRoute, SessionSearchScope } from './session-search-engine-types'
 import type { SessionSearchFrozenHit } from './session-search-ranked-cursor'
@@ -27,6 +28,7 @@ const RECENT_SCAN_FACTOR = 20
 // BM25 column order: user, assistant, tool, identifiers.
 const FULL_WEIGHTS = '3.0, 2.0, 1.0, 1.0'
 const CONVERSATION_WEIGHTS = '3.0, 2.0, 0.0, 0.0'
+const CONVERSATION_CJK_WEIGHTS = '3.0, 2.0, 0.0, 0.5'
 
 // Keep SQL text stable for statement-cache reuse.
 const SESSION_COLUMN_LIST = (
@@ -69,8 +71,11 @@ export type Retrieved = {
   repairedTerms?: string[]
 }
 
-export function scopedWeights(scope: SessionSearchScope): string {
-  return scope === 'all' ? FULL_WEIGHTS : CONVERSATION_WEIGHTS
+export function scopedWeights(scope: SessionSearchScope, expression?: string): string {
+  if (scope === 'all') {
+    return FULL_WEIGHTS
+  }
+  return expression && containsCjk(expression) ? CONVERSATION_CJK_WEIGHTS : CONVERSATION_WEIGHTS
 }
 
 export class SessionSearchRetrieval {
@@ -281,7 +286,7 @@ export class SessionSearchRetrieval {
     const ids = [...admitted.keys()]
     // Why: one range cursor retains BM25's corpus statistics across all admitted rows.
     const scores = this.db
-      .prepare(`SELECT rowid, -bm25(messages_fts, ${scopedWeights(scope.scope)}) AS score
+      .prepare(`SELECT rowid, -bm25(messages_fts, ${scopedWeights(scope.scope, expression)}) AS score
         FROM messages_fts WHERE messages_fts MATCH ?
         AND rowid >= CAST(? AS INTEGER) AND rowid <= CAST(? AS INTEGER)`)
       .iterate(scopedExpression(scope.scope, expression), Math.min(...ids), Math.max(...ids))
