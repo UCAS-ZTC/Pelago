@@ -13,6 +13,7 @@ describe('check-local-http-server-guard-ratchet', () => {
     expect(report.staleAllowlist).toEqual([])
     expect(report.guarded.map((entry) => entry.file)).toEqual([
       'src/main/agent-hooks/server/server-lifecycle.ts',
+      'src/main/browser/mv3-extension/mv3-bridge-transport.ts',
       'src/main/ports/workspace-labels/localhost-worktree-label-proxy.ts',
       'src/main/runtime/rpc/transports/websocket/ws-transport.ts'
     ])

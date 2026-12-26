@@ -13,7 +13,8 @@ export const LAZY_BROWSER_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] = [
         { BROWSER_CLIENT_HOST_METHODS },
         { DESKTOP_BROWSER_BRIDGE_RPC_METHODS },
         { BROWSER_CLIENT_FILE_CHANNEL_METHODS },
-        { BROWSER_NETWORK_TUNNEL_METHODS }
+        { BROWSER_NETWORK_TUNNEL_METHODS },
+        { BROWSER_MV3_METHODS }
       ] = await Promise.all([
         import('./browser/browser-core'),
         import('./browser/browser-identity-rpc'),
@@ -23,7 +24,8 @@ export const LAZY_BROWSER_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] = [
         import('./browser/browser-client-host'),
         import('./browser/desktop-browser-bridge'),
         import('./browser/browser-client-file-channel'),
-        import('./browser/browser-network-tunnel')
+        import('./browser/browser-network-tunnel'),
+        import('./browser/browser-mv3-rpc-methods')
       ])
       return [
         ...BROWSER_CORE_METHODS,
@@ -34,7 +36,8 @@ export const LAZY_BROWSER_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] = [
         ...BROWSER_CLIENT_HOST_METHODS,
         ...DESKTOP_BROWSER_BRIDGE_RPC_METHODS,
         ...BROWSER_CLIENT_FILE_CHANNEL_METHODS,
-        ...BROWSER_NETWORK_TUNNEL_METHODS
+        ...BROWSER_NETWORK_TUNNEL_METHODS,
+        ...BROWSER_MV3_METHODS
       ]
     },
     {
