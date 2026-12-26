@@ -30,3 +30,4 @@ export type WorkerThreadRole =
   | 'orca-warp-theme-parser'
   | 'orca-workspace-space-scan'
   | 'orcad-event-loop-watchdog'
+  | 'pelago-pptx-compiler'

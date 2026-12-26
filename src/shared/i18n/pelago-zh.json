@@ -9613,5 +9613,19 @@
     "startupFailure": {
       "detail": "Pelago 仍可正常工作，但本会话中 pelago status、pelago terminal 和编排等命令不可用，\n\n{{guidance}}\n\n原因：{{cause}}"
     }
+  },
+  "presentations": {
+    "title": "溯源演示文稿",
+    "generateAction": "生成演示文稿",
+    "verifyAction": "核验演示文稿",
+    "preflightPassed": "编译前检查通过（共 {{slides}} 页，{{citations}} 条溯源引用）",
+    "preflightBlocked": "编译前检查拦截：发现 {{errors}} 处错误",
+    "ungroundedNumberError": "第 {{slideId}} 页包含未落地数值 {{value}}，未在已核验来源中找到",
+    "visualQaPassed": "视觉质检通过（{{score}}/100，门槛 >= {{threshold}}）",
+    "visualQaFailed": "视觉质检未达标（{{score}}/100，门槛 >= {{threshold}}）",
+    "visualQaDegraded": "视觉质检已降级：{{reason}}",
+    "rendererReady": "LibreOffice 无头渲染器就绪",
+    "rendererMissing": "本机未检测到 LibreOffice 无头渲染器",
+    "groundingTrailHeading": "来源溯源轨迹"
   }
 }

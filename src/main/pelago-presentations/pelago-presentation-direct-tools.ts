@@ -1,0 +1,314 @@
+// Sandboxed Pelago Direct executors for `generate_presentation` and `verify_presentation`.
+import type { PelagoPresentationPreviewMetadata } from '../../shared/pelago-presentations/pelago-presentation-types'
+import {
+  PELAGO_ARTIFACT_MAX_SOURCE_BYTES,
+  type PelagoVerifiedArtifact
+} from '../../shared/ztc-bots/pelago-verified-artifact-contract'
+import { resolveSandboxedReadPath } from '../pelago-direct/pelago-direct-path-sandbox'
+import type {
+  DirectToolExecutionOutput,
+  DirectToolRunContext
+} from '../pelago-direct/pelago-direct-tool-runner'
+import { readGroundedDocumentFile } from '../pelago-grounding/pelago-document-source-parser'
+import { extractPptxGroundingSource } from '../pelago-grounding/pelago-pptx-source-parser'
+import type { GroundingSourceCorpus } from './pelago-presentation-grounding-lint'
+import {
+  compileAndVerifyPresentation,
+  inspectPptxBufferMetadata
+} from './pelago-presentation-pipeline'
+import { lintPresentationSpec } from './pelago-presentation-linter'
+import { renderPptxBufferToSlideImages } from './pelago-presentation-renderer-manager'
+import {
+  readSandboxedBinaryFile,
+  resolveSlideMediaAssets,
+  writeSandboxedPptxFile
+} from './pelago-presentation-sandbox-io'
+import { runPresentationVisualQa } from './pelago-presentation-visual-qa'
+
+function parseStringArray(raw: unknown): string[] {
+  if (!Array.isArray(raw)) {
+    return []
+  }
+  return raw
+    .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+    .map((v) => v.trim())
+    .slice(0, 20)
+}
+
+async function loadGroundingCorpus(args: {
+  artifactIds: readonly string[]
+  sourceFiles: readonly string[]
+  ctx: DirectToolRunContext
+}): Promise<{ artifacts: PelagoVerifiedArtifact[]; sourceTexts: GroundingSourceCorpus[] }> {
+  const artifacts: PelagoVerifiedArtifact[] = []
+  if (args.artifactIds.length > 0 && args.ctx.loadVerifiedArtifact) {
+    for (const id of args.artifactIds) {
+      const loaded = await args.ctx.loadVerifiedArtifact(id, {
+        botId: args.ctx.botId ?? null,
+        sessionId: args.ctx.sessionId,
+        actsForOwner: args.ctx.actsForOwner === true,
+        isStructuredWorkerSession: args.ctx.isStructuredWorkerSession === true
+      })
+      if (loaded) {
+        artifacts.push(loaded)
+      }
+    }
+  }
+  const sourceTexts: GroundingSourceCorpus[] = []
+  for (const rel of args.sourceFiles) {
+    const resolved = await resolveSandboxedReadPath(args.ctx.launchDirectory, rel, {
+      readonlyAllowedDirs: args.ctx.readonlyAllowedDirs,
+      readonlyAllowedFiles: args.ctx.readonlyAllowedFiles,
+      writableAllowedDirs: args.ctx.writableAllowedDirs,
+      actsForOwner: args.ctx.actsForOwner
+    })
+    const doc = await readGroundedDocumentFile(
+      resolved.targetPath,
+      resolved.displayPath,
+      PELAGO_ARTIFACT_MAX_SOURCE_BYTES
+    )
+    sourceTexts.push({ label: resolved.displayPath, text: doc.text })
+  }
+  return { artifacts, sourceTexts }
+}
+
+/** Executes `generate_presentation`: grounds, lints, compiles OOXML .pptx, runs Vision QA, writes via path sandbox. */
+export async function execDirectGeneratePresentation(
+  args: Record<string, unknown>,
+  ctx: DirectToolRunContext
+): Promise<DirectToolExecutionOutput> {
+  const outputPath = typeof args.output_path === 'string' ? args.output_path.trim() : ''
+  if (!outputPath) {
+    return { text: 'generate_presentation requires a non-empty "output_path" ending in ".pptx".', isError: true }
+  }
+  if (!args.spec || typeof args.spec !== 'object' || Array.isArray(args.spec)) {
+    return { text: 'generate_presentation requires a structured "spec" object.', isError: true }
+  }
+  const artifactIds = parseStringArray(args.artifact_ids)
+  const sourceFiles = parseStringArray(args.source_files)
+  const { artifacts, sourceTexts } = await loadGroundingCorpus({ artifactIds, sourceFiles, ctx })
+
+  const strictGrounding = args.strict_grounding !== false
+  const runVisualQa = args.run_visual_qa !== false
+  const maxRepairPasses =
+    typeof args.max_repair_passes === 'number' && Number.isFinite(args.max_repair_passes)
+      ? Math.max(0, Math.min(3, Math.floor(args.max_repair_passes)))
+      : 2
+
+  // Load any sandboxed local media assets referenced by slides before compiling.
+  const preCheck = await compileAndVerifyPresentation({
+    rawSpec: args.spec,
+    grounding: { artifacts, sourceTexts, strictGrounding },
+    runVisualQa: false
+  })
+  if (!preCheck.ok) {
+    return { text: `generate_presentation failed (${preCheck.stage}): ${preCheck.error}`, isError: true }
+  }
+
+  const resolvedMedia = await resolveSlideMediaAssets({
+    spec: preCheck.spec,
+    launchDirectory: ctx.launchDirectory,
+    readOptions: {
+      readonlyAllowedDirs: ctx.readonlyAllowedDirs,
+      readonlyAllowedFiles: ctx.readonlyAllowedFiles,
+      writableAllowedDirs: ctx.writableAllowedDirs,
+      actsForOwner: ctx.actsForOwner
+    }
+  })
+
+  const pipeline = await compileAndVerifyPresentation({
+    rawSpec: preCheck.spec,
+    grounding: { artifacts, sourceTexts, strictGrounding },
+    resolvedMediaBySlideId: resolvedMedia,
+    runVisualQa,
+    maxRepairPasses,
+    visionQa: {
+      modelFabricService: ctx.modelFabricService,
+      activeSelection: ctx.activeSelection,
+      allowedTiers: ctx.allowedTiers,
+      botId: ctx.botId,
+      sessionId: ctx.sessionId,
+      signal: ctx.signal,
+      checkBudgetHardLocked: ctx.checkBudgetHardLocked
+    }
+  })
+  if (!pipeline.ok) {
+    return { text: `generate_presentation failed (${pipeline.stage}): ${pipeline.error}`, isError: true }
+  }
+
+  const written = await writeSandboxedPptxFile({
+    launchDirectory: ctx.launchDirectory,
+    outputPath,
+    buffer: pipeline.compiled.buffer,
+    writableAllowedDirs: ctx.writableAllowedDirs
+  })
+
+  const preview: PelagoPresentationPreviewMetadata = {
+    filePath: written.targetPath,
+    displayPath: written.displayPath,
+    sha256: pipeline.compiled.sha256,
+    byteLength: written.byteLength,
+    slideCount: pipeline.compiled.slideCount,
+    themeId: pipeline.spec.themeId,
+    title: pipeline.spec.title,
+    groundedCitationCount: pipeline.lintReport.verifiedCitationCount,
+    preflightValid: pipeline.lintReport.valid,
+    preflightErrorCount: pipeline.lintReport.errors.length,
+    preflightWarningCount: pipeline.lintReport.warnings.length,
+    qaScorecard: pipeline.qaScorecard,
+    slidesSummary: pipeline.slidesSummary,
+    generatedAt: Date.now()
+  }
+
+  const lines = [
+    `Generated presentation: ${preview.displayPath} (${preview.byteLength} bytes, ${preview.slideCount} slides, SHA-256: ${preview.sha256.slice(0, 12)})`,
+    `Theme: ${preview.themeId} | Verified citations: ${preview.groundedCitationCount} | Preflight warnings: ${preview.preflightWarningCount}`,
+    `Visual QA: ${preview.qaScorecard.status}${preview.qaScorecard.overallScore !== null ? ` (score ${preview.qaScorecard.overallScore}/100, gate >=${preview.qaScorecard.passingScore}, passes=${preview.qaScorecard.passesCompleted}, repairs=${preview.qaScorecard.repairAppliedCount})` : ''}`,
+    ...(preview.qaScorecard.degradedReason ? [`Note: ${preview.qaScorecard.degradedReason}`] : []),
+    `PreviewMetadata: ${JSON.stringify(preview)}`
+  ]
+  return { text: lines.join('\n'), isError: false }
+}
+
+/** Executes `verify_presentation`: validates OOXML integrity, grounding coverage, and optional Vision QA. */
+export async function execDirectVerifyPresentation(
+  args: Record<string, unknown>,
+  ctx: DirectToolRunContext
+): Promise<DirectToolExecutionOutput> {
+  const rawPath = typeof args.path === 'string' ? args.path.trim() : ''
+  if (!rawPath) {
+    return { text: 'verify_presentation requires a non-empty "path" to a .pptx file.', isError: true }
+  }
+  const read = await readSandboxedBinaryFile(ctx.launchDirectory, rawPath, {
+    readonlyAllowedDirs: ctx.readonlyAllowedDirs,
+    readonlyAllowedFiles: ctx.readonlyAllowedFiles,
+    writableAllowedDirs: ctx.writableAllowedDirs,
+    actsForOwner: ctx.actsForOwner
+  })
+
+  const extracted = extractPptxGroundingSource(read.bytes, read.displayPath)
+  const artifactIds = parseStringArray(args.artifact_ids)
+  const sourceFiles = parseStringArray(args.source_files)
+  const { artifacts, sourceTexts } = await loadGroundingCorpus({ artifactIds, sourceFiles, ctx })
+
+  let preview = inspectPptxBufferMetadata({
+    buffer: read.bytes,
+    filePath: read.targetPath,
+    displayPath: read.displayPath
+  })
+
+  // Cross-check extracted slide prose numbers when artifacts or source files are supplied.
+  if (artifacts.length > 0 || sourceTexts.length > 0) {
+    const syntheticSlides = preview.slidesSummary.map((s) => {
+      const rawSlideBlock =
+        extracted.text
+          .split(`--- Slide ${s.slideNumber} ---`)[1]
+          ?.split(`--- Slide ${s.slideNumber + 1} ---`)[0] ?? ''
+      const bodyOnlyBlock = rawSlideBlock.split('[Speaker Notes]')[0] ?? rawSlideBlock
+      const bullets = bodyOnlyBlock
+        .split('\n')
+        .map((l) => l.trim())
+        .filter((l) => l && !l.startsWith('Sources:') && !/^\d+\s*\/\s*\d+$/.test(l))
+        .slice(0, 12)
+      return {
+        id: s.slideId,
+        layout: 'summary' as const,
+        title: s.title,
+        bullets,
+        citations: []
+      }
+    })
+    const lint = lintPresentationSpec(
+      {
+        version: 1,
+        revision: 1,
+        title: preview.title,
+        author: 'Pelago',
+        themeId: 'nebula-aura-light',
+        aspectRatio: '16:9',
+        design: {
+          density: 'balanced',
+          minTitleFontPt: 18,
+          minBodyFontPt: 12,
+          minContrastRatio: 4.5,
+          maxBulletsPerSlide: 12,
+          maxWordsPerSlide: 300,
+          requireCitations: false
+        },
+        slides: syntheticSlides
+      },
+      { artifacts, sourceTexts, strictGrounding: true }
+    )
+    const numErrors = lint.errors.filter((e) => e.code === 'ungrounded_number')
+    preview = {
+      ...preview,
+      preflightValid: numErrors.length === 0,
+      preflightErrorCount: numErrors.length,
+      preflightWarningCount: lint.warnings.length
+    }
+  }
+
+  if (args.run_visual_qa === true) {
+    const rendered = await renderPptxBufferToSlideImages({
+      pptxBuffer: read.bytes,
+      slideIds: preview.slidesSummary.map((s) => s.slideId),
+      signal: ctx.signal
+    })
+    if (rendered.ok) {
+      const qa = await runPresentationVisualQa({
+        spec: {
+          version: 1,
+          revision: 1,
+          title: preview.title,
+          author: 'Pelago',
+          themeId: 'nebula-aura-light',
+          aspectRatio: '16:9',
+          design: {
+            density: 'balanced',
+            minTitleFontPt: 24,
+            minBodyFontPt: 14,
+            minContrastRatio: 4.5,
+            maxBulletsPerSlide: 6,
+            maxWordsPerSlide: 150,
+            requireCitations: false
+          },
+          slides: preview.slidesSummary.map((s) => ({
+            id: s.slideId,
+            layout: 'summary',
+            title: s.title,
+            citations: []
+          }))
+        },
+        images: rendered.images,
+        ctx: {
+          modelFabricService: ctx.modelFabricService,
+          activeSelection: ctx.activeSelection,
+          allowedTiers: ctx.allowedTiers,
+          botId: ctx.botId,
+          sessionId: ctx.sessionId,
+          signal: ctx.signal,
+          checkBudgetHardLocked: ctx.checkBudgetHardLocked
+        }
+      })
+      preview = { ...preview, qaScorecard: qa }
+    } else {
+      preview = {
+        ...preview,
+        qaScorecard: {
+          ...preview.qaScorecard,
+          status: 'degraded',
+          rendererStatus: rendered.status,
+          degradedReason: rendered.reason
+        }
+      }
+    }
+  }
+
+  const summary = [
+    `Verified presentation: ${preview.displayPath} (${preview.slideCount} slides, ${preview.byteLength} bytes, OOXML valid)`,
+    `Grounding trail citations: ${preview.groundedCitationCount} | Numeric grounding valid: ${preview.preflightValid}`,
+    `Visual QA: ${preview.qaScorecard.status}${preview.qaScorecard.overallScore !== null ? ` (${preview.qaScorecard.overallScore}/100)` : ''}`,
+    `PreviewMetadata: ${JSON.stringify(preview)}`
+  ]
+  return { text: summary.join('\n'), isError: false }
+}

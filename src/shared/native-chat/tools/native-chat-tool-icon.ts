@@ -73,6 +73,8 @@ const CATEGORY_BY_ROW_WORD = new Map<string, NativeChatToolCategory>([
   ['read_file', 'read'],
   ['list_files', 'listFiles'],
   ['extract_grounded', 'search'],
+  ['generate_presentation', 'fileChange'],
+  ['verify_presentation', 'search'],
   ['vault_list_credentials', 'mcpToolCall'],
   ['vault_http_request', 'mcpToolCall'],
   ['im_send_file', 'mcpToolCall'],

@@ -9613,5 +9613,19 @@
     "startupFailure": {
       "detail": "Pelago 仍可正常運作，但在此工作階段中無法使用 pelago status、pelago terminal 和 orchestration 等命令。\n\n{{guidance}}\n\n原因：{{cause}}"
     }
+  },
+  "presentations": {
+    "title": "溯源簡報",
+    "generateAction": "產生簡報",
+    "verifyAction": "核驗簡報",
+    "preflightPassed": "編譯前檢查通過（共 {{slides}} 頁，{{citations}} 條溯源引用）",
+    "preflightBlocked": "編譯前檢查攔截：發現 {{errors}} 處錯誤",
+    "ungroundedNumberError": "第 {{slideId}} 頁包含未落地數值 {{value}}，未在已核驗來源中找到",
+    "visualQaPassed": "視覺品管通過（{{score}}/100，門檻 >= {{threshold}}）",
+    "visualQaFailed": "視覺品管未達標（{{score}}/100，門檻 >= {{threshold}}）",
+    "visualQaDegraded": "視覺品管已降級：{{reason}}",
+    "rendererReady": "LibreOffice 無頭算繪器就緒",
+    "rendererMissing": "本機未偵測到 LibreOffice 無頭算繪器",
+    "groundingTrailHeading": "來源溯源軌跡"
   }
 }

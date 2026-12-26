@@ -32,7 +32,9 @@ export async function resolveFileTargetForAudit(
   | { ok: true; absPath: string; displayPath: string }
   | { ok: false; sandboxError?: string }
 > {
-  const rawPath = readDirectArgStr(args, 'path')
+  const rawPath =
+    readDirectArgStr(args, 'path') ||
+    (toolName === 'generate_presentation' ? readDirectArgStr(args, 'output_path') : '')
   if (!rawPath) {
     return { ok: false }
   }

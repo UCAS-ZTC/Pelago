@@ -101,6 +101,10 @@ import {
   PelagoA2aTokenRevokeParams
 } from '../pelago-a2a/pelago-a2a-schemas'
 import {
+  PelagoPresentationInspectParams,
+  PelagoPresentationRendererStatusParams
+} from '../pelago-presentations/pelago-presentation-rpc-params'
+import {
   PelagoReferencesResolveParams,
   PelagoReferencesSearchParams,
   PelagoScratchCiteParams,
@@ -2554,6 +2558,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'pelago.pipelines.schedule.set': PelagoPipelineScheduleSetParams,
   'pelago.pipelines.toggle': PelagoPipelineToggleParams,
   'pelago.pipelines.upsert': PelagoPipelineUpsertParams,
+  'pelago.presentations.inspect': PelagoPresentationInspectParams,
+  'pelago.presentations.rendererStatus': PelagoPresentationRendererStatusParams,
   'pelago.references.resolve': PelagoReferencesResolveParams,
   'pelago.references.scratchCite': PelagoScratchCiteParams,
   'pelago.references.scratchCreate': PelagoScratchCreateParams,

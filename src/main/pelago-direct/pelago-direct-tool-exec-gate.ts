@@ -146,7 +146,10 @@ export async function evaluateExecutionGovernanceGate(
   }
 
   const isFsMutation =
-    call.name === 'write_file' || call.name === 'edit_file' || call.name === 'delete_file'
+    call.name === 'write_file' ||
+    call.name === 'edit_file' ||
+    call.name === 'delete_file' ||
+    call.name === 'generate_presentation'
   const resolvedResult = isFsMutation
     ? await resolveFileTargetForAudit(call.name, parsedArgs, ctx)
     : null

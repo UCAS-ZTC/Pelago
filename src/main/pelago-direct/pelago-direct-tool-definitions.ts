@@ -2,6 +2,7 @@
 import type { AgentSessionExecutionOptions } from '../../shared/agent-session/options/protocol/agent-session-execution-options'
 import type { ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
 import { PELAGO_DIRECT_REFERENCE_TOOL } from './pelago-direct-reference-tool'
+import { PELAGO_DIRECT_PRESENTATION_TOOLS } from '../pelago-presentations/pelago-presentation-tool-defs'
 
 export type PelagoDirectInteractionMode = NonNullable<
   AgentSessionExecutionOptions['interactionMode']
@@ -19,6 +20,8 @@ export const PELAGO_DIRECT_TOOL_NAMES = [
   'ask_user_question',
   'extract_grounded',
   'resolve_reference',
+  'generate_presentation',
+  'verify_presentation',
   'web_search',
   'web_fetch',
   'vault_list_credentials',
@@ -289,5 +292,6 @@ export const PELAGO_DIRECT_TOOLS: readonly ModelFabricIrTool[] = [
       }
     }
   },
-  PELAGO_DIRECT_REFERENCE_TOOL
+  PELAGO_DIRECT_REFERENCE_TOOL,
+  ...PELAGO_DIRECT_PRESENTATION_TOOLS
 ]

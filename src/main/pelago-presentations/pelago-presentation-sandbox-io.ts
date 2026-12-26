@@ -1,0 +1,159 @@
+// Sandboxed `O_NOFOLLOW` binary file reader & atomic `.pptx` writer integrated with Pelago path sandbox.
+import { constants as fsConstants } from 'node:fs'
+import { lstat, open, realpath, rename, unlink, writeFile } from 'node:fs/promises'
+import { extname } from 'node:path'
+import type { PelagoPresentationSpec } from '../../shared/pelago-presentations/pelago-presentation-types'
+import { readLocalFileBounded } from '../filesystem/local-file-io/local-regular-file-read'
+import {
+  buildDirectTmpWritePath,
+  verifyDirectTargetBeforeMutate
+} from '../pelago-direct/pelago-direct-file-io'
+import {
+  ensureSandboxedParentDir,
+  PathSandboxError,
+  resolveSandboxedReadPath,
+  resolveSandboxedWritePath,
+  type DirectReadSandboxOptions,
+  type DirectWriteSandboxOptions
+} from '../pelago-direct/pelago-direct-path-sandbox'
+import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
+import type { ResolvedSlideMediaAsset } from './pelago-pptx-slide-builder'
+
+export const MAX_PPTX_FILE_BYTES = 16 * 1024 * 1024
+export const MAX_SLIDE_MEDIA_BYTES = 4 * 1024 * 1024
+
+function buildReadFlags(): number {
+  let flags = fsConstants.O_RDONLY
+  if (typeof fsConstants.O_NONBLOCK === 'number') {
+    flags |= fsConstants.O_NONBLOCK
+  }
+  if (typeof fsConstants.O_NOFOLLOW === 'number') {
+    flags |= fsConstants.O_NOFOLLOW
+  }
+  return flags
+}
+
+function normalizeWinRealpath(target: string): string {
+  return target.replace(/^\\\\\?\\/, '').toLowerCase()
+}
+
+/** Reads a binary regular file inside the Pelago path sandbox with `O_NOFOLLOW` & Windows TOCTOU checks. */
+export async function readSandboxedBinaryFile(
+  launchDirectory: string,
+  rawPath: string,
+  options?: DirectReadSandboxOptions &
+    DirectWriteSandboxOptions & { actsForOwner?: boolean; maxBytes?: number }
+): Promise<{ bytes: Buffer; targetPath: string; displayPath: string }> {
+  const resolved = await resolveSandboxedReadPath(launchDirectory, rawPath, options)
+  const fsTarget = windowsFsPath(resolved.targetPath)
+  const maxBytes = options?.maxBytes ?? MAX_PPTX_FILE_BYTES
+  const isWin = process.platform === 'win32'
+  let preLstat: Awaited<ReturnType<typeof lstat>> | null = null
+  let preReal: string | null = null
+  if (isWin) {
+    preLstat = await lstat(fsTarget, { bigint: true })
+    if (preLstat.isSymbolicLink() || !preLstat.isFile()) {
+      throw new PathSandboxError(`Refusing binary read: "${resolved.displayPath}" is not a regular file.`)
+    }
+    preReal = await realpath(fsTarget)
+  }
+  const handle = await open(fsTarget, buildReadFlags())
+  try {
+    const stats = await handle.stat({ bigint: true })
+    if (!stats.isFile()) {
+      throw new PathSandboxError(`Path "${resolved.displayPath}" is not a regular file.`)
+    }
+    if (isWin && preLstat && preReal !== null) {
+      if (stats.dev !== preLstat.dev || stats.ino !== preLstat.ino) {
+        throw new PathSandboxError(`Refusing read: "${resolved.displayPath}" changed during open.`)
+      }
+      const postReal = await realpath(fsTarget).catch(() => null)
+      if (!postReal || normalizeWinRealpath(postReal) !== normalizeWinRealpath(preReal)) {
+        throw new PathSandboxError(`Refusing read: "${resolved.displayPath}" changed during open.`)
+      }
+    }
+    const bytes = await readLocalFileBounded(handle, maxBytes, Number(stats.size))
+    return { bytes, targetPath: resolved.targetPath, displayPath: resolved.displayPath }
+  } finally {
+    await handle.close()
+  }
+}
+
+/** Atomically writes a binary `.pptx` buffer inside the Pelago path sandbox with `O_NOFOLLOW` symlink guards. */
+export async function writeSandboxedPptxFile(args: {
+  launchDirectory: string
+  outputPath: string
+  buffer: Uint8Array
+  writableAllowedDirs?: readonly string[]
+}): Promise<{ targetPath: string; displayPath: string; byteLength: number }> {
+  if (args.buffer.byteLength > MAX_PPTX_FILE_BYTES) {
+    throw new Error(`Presentation exceeds maximum size (${MAX_PPTX_FILE_BYTES} bytes).`)
+  }
+  if (extname(args.outputPath.trim()).toLowerCase() !== '.pptx') {
+    throw new PathSandboxError(`Presentation output path must end with ".pptx": "${args.outputPath}".`)
+  }
+  const resolved = await resolveSandboxedWritePath(args.launchDirectory, args.outputPath, {
+    writableAllowedDirs: args.writableAllowedDirs
+  })
+  await ensureSandboxedParentDir(resolved.realRoot, resolved.targetPath)
+  const fsTarget = windowsFsPath(resolved.targetPath)
+  await verifyDirectTargetBeforeMutate(resolved.realRoot, fsTarget)
+
+  const tmpPath = buildDirectTmpWritePath(fsTarget)
+  try {
+    await writeFile(tmpPath, args.buffer, { mode: 0o600 })
+    await verifyDirectTargetBeforeMutate(resolved.realRoot, fsTarget)
+    try {
+      await rename(tmpPath, fsTarget)
+    } catch {
+      // Windows fallback when destination is transiently locked; re-verify non-symlink before direct write.
+      await verifyDirectTargetBeforeMutate(resolved.realRoot, fsTarget)
+      await writeFile(fsTarget, args.buffer, { mode: 0o600 })
+      await unlink(tmpPath).catch(() => undefined)
+    }
+  } catch (err) {
+    await unlink(tmpPath).catch(() => undefined)
+    throw err
+  }
+  return {
+    targetPath: resolved.targetPath,
+    displayPath: resolved.displayPath,
+    byteLength: args.buffer.byteLength
+  }
+}
+
+/** Loads slide media assets (inline validated SVG or sandboxed workspace PNG/SVG files). */
+export async function resolveSlideMediaAssets(args: {
+  spec: PelagoPresentationSpec
+  launchDirectory: string
+  readOptions?: DirectReadSandboxOptions & DirectWriteSandboxOptions & { actsForOwner?: boolean }
+}): Promise<Map<string, ResolvedSlideMediaAsset>> {
+  const map = new Map<string, ResolvedSlideMediaAsset>()
+  for (const slide of args.spec.slides) {
+    const media = slide.media
+    if (!media) {
+      continue
+    }
+    if (media.kind === 'svg' && media.svg) {
+      map.set(slide.id, {
+        extension: 'svg',
+        bytes: Buffer.from(media.svg, 'utf8'),
+        altText: media.altText
+      })
+      continue
+    }
+    if (media.path) {
+      const read = await readSandboxedBinaryFile(args.launchDirectory, media.path, {
+        ...args.readOptions,
+        maxBytes: MAX_SLIDE_MEDIA_BYTES
+      })
+      const ext = extname(media.path).toLowerCase() === '.svg' ? 'svg' : 'png'
+      map.set(slide.id, {
+        extension: ext,
+        bytes: read.bytes,
+        altText: media.altText
+      })
+    }
+  }
+  return map
+}

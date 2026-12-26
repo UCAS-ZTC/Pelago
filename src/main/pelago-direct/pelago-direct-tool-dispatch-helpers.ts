@@ -120,13 +120,23 @@ export async function resolveAuthorizedSharedDeliverableFlags(
   isAuthorizedSharedDeliverableWrite: boolean
   isAuthorizedSharedDeliverableMutation: boolean
 }> {
+  const targetPath =
+    typeof args.path === 'string' && args.path.trim().length > 0
+      ? args.path.trim()
+      : toolName === 'generate_presentation' &&
+          typeof args.output_path === 'string' &&
+          args.output_path.trim().length > 0
+        ? args.output_path.trim()
+        : ''
   if (
-    (toolName !== 'write_file' && toolName !== 'edit_file' && toolName !== 'delete_file') ||
+    (toolName !== 'write_file' &&
+      toolName !== 'edit_file' &&
+      toolName !== 'delete_file' &&
+      toolName !== 'generate_presentation') ||
     ctx.isBotHomeSession !== true ||
     ctx.actsForOwner !== true ||
     !ctx.writableAllowedDirs?.length ||
-    typeof args.path !== 'string' ||
-    args.path.trim().length === 0
+    targetPath.length === 0
   ) {
     return {
       isAuthorizedSharedDeliverableWrite: false,
@@ -135,10 +145,10 @@ export async function resolveAuthorizedSharedDeliverableFlags(
   }
   const resolvedShared =
     toolName === 'delete_file'
-      ? await resolveAllowedExternalDeletePath(args.path.trim(), {
+      ? await resolveAllowedExternalDeletePath(targetPath, {
           writableAllowedDirs: ctx.writableAllowedDirs
         }).catch(() => null)
-      : await resolveAllowedExternalWritePath(args.path.trim(), {
+      : await resolveAllowedExternalWritePath(targetPath, {
           writableAllowedDirs: ctx.writableAllowedDirs
         }).catch(() => null)
   const isAuthorizedSharedDeliverableMutation = resolvedShared !== null

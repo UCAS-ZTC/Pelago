@@ -223,7 +223,12 @@ export function classifyDirectToolPolicy(
   const browserVerdict = classifyBrowserDirectToolPolicy(toolName, args, ctx)
   if (browserVerdict) { return browserVerdict }
   if (READ_ONLY_TOOLS.has(toolName)) {
-    const readPath = toolName === 'read_file' ? readStr(args, 'path') : toolName === 'extract_grounded' ? readStr(args, 'file_path') : ''
+    const readPath =
+      toolName === 'read_file' || toolName === 'verify_presentation'
+        ? readStr(args, 'path')
+        : toolName === 'extract_grounded'
+          ? readStr(args, 'file_path')
+          : ''
     if (readPath && isSensitiveWorkspaceSecretPath(readPath)) {
       if (ctx.actsForOwner === false) {
         return { decision: 'deny', reason: `Refusing to read sensitive credential file "${readPath}" on an external/untrusted trigger.` }
@@ -242,7 +247,7 @@ export function classifyDirectToolPolicy(
   if (ctx.interactionMode === 'plan' || ctx.interactionMode === 'ask') {
     return readOnlyInteractionRefusal(ctx.interactionMode, `Tool "${toolName}"`)
   }
-  const rawPath = readStr(args, 'path')
+  const rawPath = readStr(args, 'path') || (toolName === 'generate_presentation' ? readStr(args, 'output_path') : '')
   const rawCmd = readStr(args, 'command')
   const rawCwd = readStr(args, 'cwd')
   if (toolName === 'run_shell' && !rawCmd) { return { decision: 'deny', reason: 'Shell command cannot be empty.' } }
@@ -302,6 +307,6 @@ export function classifyDirectToolPolicy(
     toolName === 'run_shell' ? shellApprovalKey(rawCmd, rawCwd) : toolName === 'delete_file' ? `delete_file:${rawPath}` : toolName
   if (ctx.alwaysAllowed.has(approvalKey)) { return { decision: 'allow' } }
   if (toolName === 'run_shell') { return { decision: 'ask', approvalKey, title: 'Run shell command', detail: rawCmd } }
-  const verb = toolName === 'write_file' ? 'Write file' : toolName === 'edit_file' ? 'Edit file' : 'Delete file'
+  const verb = toolName === 'write_file' || toolName === 'generate_presentation' ? 'Write file' : toolName === 'edit_file' ? 'Edit file' : 'Delete file'
   return { decision: 'ask', approvalKey, title: rawPath ? `${verb}: ${rawPath}` : verb, detail: rawPath || '(no path)', ...(rawPath ? { blockedPath: rawPath } : {}) }
 }

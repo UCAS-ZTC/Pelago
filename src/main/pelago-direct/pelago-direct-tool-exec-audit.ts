@@ -72,7 +72,12 @@ export async function capturePreExecutionAuditState(
     return { approvedProposalId }
   }
 
-  if (call.name === 'write_file' || call.name === 'edit_file' || call.name === 'delete_file') {
+  if (
+    call.name === 'write_file' ||
+    call.name === 'edit_file' ||
+    call.name === 'delete_file' ||
+    call.name === 'generate_presentation'
+  ) {
     const resolvedFile = await resolveFileTargetForAudit(call.name, parsedArgs, ctx)
     if (!resolvedFile.ok) {
       return { approvedProposalId }

@@ -24,6 +24,10 @@ import {
   execDirectResolveReference,
   type DirectReferenceResolverFn
 } from './pelago-direct-reference-tool'
+import {
+  execDirectGeneratePresentation,
+  execDirectVerifyPresentation
+} from '../pelago-presentations/pelago-presentation-direct-tools'
 import { execDirectGrep, execDirectListFiles } from './pelago-direct-search-tools'
 import type { PelagoDirectToolName } from './pelago-direct-tool-definitions'
 import { execDirectWebFetch, execDirectWebSearch } from './pelago-direct-web-executor'
@@ -223,6 +227,8 @@ const DIRECT_SANDBOXED_TOOL_EXECUTORS = {
   delete_file: (args, ctx) => execDeleteFile(args, ctx),
   extract_grounded: (args, ctx) => execDirectExtractGrounded(args, ctx),
   resolve_reference: (args, ctx, secrets) => execDirectResolveReference(args, ctx, secrets),
+  generate_presentation: (args, ctx) => execDirectGeneratePresentation(args, ctx),
+  verify_presentation: (args, ctx) => execDirectVerifyPresentation(args, ctx),
   web_search: (args, ctx, secrets) => execDirectWebSearch(args, ctx, secrets),
   web_fetch: (args, ctx, secrets) => execDirectWebFetch(args, ctx, secrets),
   vault_list_credentials: (_args, ctx, secrets) => execDirectVaultListCredentials(ctx, secrets),

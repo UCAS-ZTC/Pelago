@@ -43,6 +43,7 @@ import { PELAGO_MODEL_FABRIC_METHODS } from './pelago-model-fabric-methods'
 import { PELAGO_MODEL_ROUTING_METHODS } from './pelago-model-routing-methods'
 import { PELAGO_IM_BRIDGE_METHODS } from './pelago-im-bridge-methods'
 import { PELAGO_ARTIFACTS_METHODS } from './pelago-artifacts-methods'
+import { PELAGO_PRESENTATIONS_METHODS } from './pelago-presentations-methods'
 import { PELAGO_PIPELINE_METHODS } from './pelago-pipeline-methods'
 import { PELAGO_A2A_METHODS } from './pelago-a2a-methods'
 import { PELAGO_CREDENTIAL_VAULT_METHODS } from './pelago-credential-vault-methods'
@@ -99,6 +100,7 @@ export const BOT_RPC_METHODS = [
   ...PELAGO_MODEL_FABRIC_METHODS,
   ...PELAGO_IM_BRIDGE_METHODS,
   ...PELAGO_ARTIFACTS_METHODS,
+  ...PELAGO_PRESENTATIONS_METHODS,
   ...PELAGO_PIPELINE_METHODS,
   ...PELAGO_A2A_METHODS,
   ...PELAGO_CREDENTIAL_VAULT_METHODS,

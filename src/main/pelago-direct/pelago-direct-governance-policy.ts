@@ -30,7 +30,7 @@ import {
 
 export { isStrictReadOnlyShellCommand }
 
-const MUTATING_FS_TOOLS = new Set(['write_file', 'edit_file', 'delete_file'])
+const MUTATING_FS_TOOLS = new Set(['write_file', 'edit_file', 'delete_file', 'generate_presentation'])
 
 function readStr(args: Record<string, unknown>, key: string): string {
   const v = args[key]
@@ -213,7 +213,10 @@ export function classifyExecutionGovernanceGate(input: {
 
   // File writes, edits & deletes
   if (isMutatingFs) {
-    const rawPath = readStr(input.args, 'path') || '(workspace file)'
+    const rawPath =
+      readStr(input.args, 'path') ||
+      (input.toolName === 'generate_presentation' ? readStr(input.args, 'output_path') : '') ||
+      '(workspace file)'
     if (input.toolName === 'delete_file') {
       return {
         mode: 'governance_proposal',
@@ -231,7 +234,7 @@ export function classifyExecutionGovernanceGate(input: {
       input.governancePolicy === 'approval' ||
       (input.isStructuredWorkerSession && isSensitiveWorkerBuildScriptPath(rawPath))
     ) {
-      const verb = input.toolName === 'write_file' ? 'Write' : 'Edit'
+      const verb = input.toolName === 'write_file' || input.toolName === 'generate_presentation' ? 'Write' : 'Edit'
       return {
         mode: 'governance_proposal',
         action: 'exec.file_write',

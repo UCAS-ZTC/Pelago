@@ -6023,5 +6023,19 @@
     "startupFailure": {
       "detail": "Pelago will continue to work, but commands such as pelago status, pelago terminal, and orchestration are unavailable for this session.\n\n{{guidance}}\n\nCause: {{cause}}"
     }
+  },
+  "presentations": {
+    "title": "Grounded Presentations",
+    "generateAction": "Generate Presentation",
+    "verifyAction": "Verify Presentation",
+    "preflightPassed": "Preflight passed ({{slides}} slides, {{citations}} grounded citations)",
+    "preflightBlocked": "Preflight blocked: {{errors}} error(s) found before compilation",
+    "ungroundedNumberError": "Slide {{slideId}} contains ungrounded number {{value}} not found in verified sources",
+    "visualQaPassed": "Visual QA passed ({{score}}/100, gate >= {{threshold}})",
+    "visualQaFailed": "Visual QA below gate ({{score}}/100, gate >= {{threshold}})",
+    "visualQaDegraded": "Visual QA degraded: {{reason}}",
+    "rendererReady": "LibreOffice headless renderer ready",
+    "rendererMissing": "LibreOffice headless renderer not detected locally",
+    "groundingTrailHeading": "Source Grounding Trail"
   }
 }

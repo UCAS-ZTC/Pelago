@@ -241,13 +241,22 @@ export async function dispatchDirectSandboxedToolCall(args: {
   const executed = sandboxStep.result
   if (
     !executed.isError &&
-    (toolName === 'write_file' || toolName === 'edit_file' || toolName === 'delete_file')
+    (toolName === 'write_file' ||
+      toolName === 'edit_file' ||
+      toolName === 'delete_file' ||
+      toolName === 'generate_presentation')
   ) {
     markDirectSessionFileWritten(liveCtx.sessionId)
-    if (typeof parsedArgs.path === 'string') {
+    const changedPath =
+      typeof parsedArgs.path === 'string'
+        ? parsedArgs.path
+        : toolName === 'generate_presentation' && typeof parsedArgs.output_path === 'string'
+          ? parsedArgs.output_path
+          : null
+    if (changedPath) {
       liveCtx.pelagoDirectCollab?.notifyWorkspaceFileChanged?.({
         sessionId: liveCtx.sessionId,
-        path: parsedArgs.path,
+        path: changedPath,
         cwd: liveCtx.launchDirectory
       })
     }
