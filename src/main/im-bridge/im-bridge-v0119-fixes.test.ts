@@ -5,6 +5,7 @@ import type { PelagoPipelineRun } from '../../shared/ztc-bots/pelago-pipeline-co
 import type { ZtcEventEnvelope } from '../../shared/ztc-events/ztc-event-types'
 import * as envProxyMod from '../model-fabric/model-fabric-env-proxy'
 import * as mainHttpClientMod from '../network/http-client'
+import * as ssrfPrecheckMod from '../security/proxied-url-ssrf-precheck'
 import { classifyBuiltInImPush } from './im-bridge-event-push'
 import { parseImSlashCommand } from './im-bridge-inbound-types'
 import {
@@ -139,6 +140,10 @@ describe('v0.1.19 IM Bridge Fixes', () => {
     process.env.HTTPS_PROXY = 'http://127.0.0.1:7890'
     delete process.env.NO_PROXY
     try {
+      vi.spyOn(ssrfPrecheckMod, 'assertProxiedUrlSsrfPrecheck').mockImplementation(async (rawUrl) => ({
+        url: new URL(rawUrl),
+        isLoopback: false
+      }))
       const envFetchSpy = vi.fn(async () => new Response('env-proxy-ok', { status: 200 }))
       vi.spyOn(envProxyMod, 'createDefaultEnvProxyFetch').mockReturnValue(envFetchSpy)
 

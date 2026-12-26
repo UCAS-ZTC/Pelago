@@ -1,5 +1,11 @@
 // Unit tests for W0-02: AgentAwakeService in-process Direct/Pipeline leases (with 45s tail grace) & automatic install blocking.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('electron', () => ({
+  powerMonitor: { on: vi.fn(), off: vi.fn() },
+  powerSaveBlocker: { start: vi.fn(), stop: vi.fn(), isStarted: vi.fn(() => false) }
+}))
+
 import {
   _resetActivePelagoPipelineRunsForTests,
   registerActivePelagoPipelineRun
