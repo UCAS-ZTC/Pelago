@@ -1250,6 +1250,13 @@ import {
   SkillUploadChunkRequestSchema,
   SkillUploadCommitRequestSchema
 } from '../skills/sharing/skill-upload-session-contract'
+import {
+  PelagoSupportBuildBundleParams,
+  PelagoSupportCreateSessionParams,
+  PelagoSupportDestroySessionParams,
+  PelagoSupportHealthSnapshotParams,
+  PelagoSupportSendMessageParams
+} from '../support/pelago-support-contract'
 import { NetworkPortForwardAttachParams } from '../workspace/ports/port-forward-loopback-host'
 import {
   PelagoBrowserClearSessionParams,
@@ -2535,6 +2542,11 @@ export const RPC_PARAMS_BY_METHOD = {
   'pelago.pipelines.upsert': PelagoPipelineUpsertParams,
   'pelago.storage.diagnostics': PelagoStorageDiagnosticsParams,
   'pelago.storage.reclaim': PelagoStorageReclaimParams,
+  'pelago.support.buildBundle': PelagoSupportBuildBundleParams,
+  'pelago.support.createSession': PelagoSupportCreateSessionParams,
+  'pelago.support.destroySession': PelagoSupportDestroySessionParams,
+  'pelago.support.healthSnapshot': PelagoSupportHealthSnapshotParams,
+  'pelago.support.sendMessage': PelagoSupportSendMessageParams,
   'pelago.webSearch.getConfig': PelagoWebSearchGetConfigParams,
   'pelago.webSearch.saveConfig': PelagoWebSearchSaveConfigParams,
   'pelago.webSearch.test': PelagoWebSearchTestParams,

@@ -324,6 +324,10 @@ export function sendOpenCrashReport(targetWindow?: BrowserWindow | null): void {
   resolveMenuTargetRenderer(targetWindow)?.send('ui:openCrashReport')
 }
 
+export function sendOpenSupportAssistant(targetWindow?: BrowserWindow | null): void {
+  resolveMenuTargetRenderer(targetWindow)?.send('ui:openSupportAssistant')
+}
+
 export function sendOpenWorktreePalette(targetWindow?: BrowserWindow | null): void {
   resolveMenuTargetRenderer(targetWindow)?.send('ui:toggleWorktreePalette', { openOnly: true })
 }

@@ -14,6 +14,7 @@ import {
   openSettingsFromSystemMenu,
   runUserInitiatedUpdateCheck,
   sendOpenCrashReport,
+  sendOpenSupportAssistant,
   sendOpenFeatureTour,
   sendOpenSetupGuide,
   sendOpenWorktreePalette
@@ -52,6 +53,10 @@ export async function initializeMainProcessI18nAndMenu(): Promise<void> {
     onOpenCrashReport: (targetWindow) => {
       recordCrashBreadcrumb('crash_report_opened')
       sendOpenCrashReport(targetWindow instanceof BrowserWindow ? targetWindow : null)
+    },
+    onOpenSupportAssistant: (targetWindow) => {
+      recordCrashBreadcrumb('support_assistant_opened')
+      sendOpenSupportAssistant(targetWindow instanceof BrowserWindow ? targetWindow : null)
     },
     onOpenFeatureTour: (targetWindow) => {
       recordCrashBreadcrumb('feature_tour_opened')

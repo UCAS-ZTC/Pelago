@@ -6,6 +6,7 @@ import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import { useTranslate } from '@/i18n/use-translate'
 import { RecoverableRenderErrorBoundary } from '../components/error-boundaries/RecoverableRenderErrorBoundary'
 import { CrashReportDialog } from '../components/crash-report/CrashReportDialog'
+import { PelagoSupportDialogHost } from '../components/pelago-support/PelagoSupportDialogHost'
 import { MarkdownTemplatePicker } from '../components/editor/markdown/documents/MarkdownTemplatePicker'
 import RecentTabSwitcher from '../components/tab-bar/recent-switcher/RecentTabSwitcher'
 import { SkillFreshnessUpdateDialogHost } from '../components/skills/freshness/SkillFreshnessUpdateDialogHost'
@@ -269,6 +270,9 @@ export const AppRootSurfaces = memo(function AppRootSurfaces(props: {
       >
         <CrashReportDialog />
       </RecoverableRenderErrorBoundary>
+      <ModalBoundary boundaryId="modal.pelago-support" resetKey={activeModal}>
+        <PelagoSupportDialogHost />
+      </ModalBoundary>
       {(voiceEnabled || dictationState !== 'idle') && (
         <Suspense fallback={null}>
           <OverlayBoundary boundaryId="overlay.dictation" resetKey={activeView}>

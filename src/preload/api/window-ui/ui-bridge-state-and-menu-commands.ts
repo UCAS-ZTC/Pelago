@@ -93,6 +93,11 @@ export const uiStateAndMenuCommandsApi = {
     ipcRenderer.on('ui:openCrashReport', listener)
     return () => ipcRenderer.removeListener('ui:openCrashReport', listener)
   },
+  onOpenSupportAssistant: (callback: () => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent) => callback()
+    ipcRenderer.on('ui:openSupportAssistant', listener)
+    return () => ipcRenderer.removeListener('ui:openSupportAssistant', listener)
+  },
   onToggleLeftSidebar: (callback: () => void): (() => void) => {
     const listener = (_event: Electron.IpcRendererEvent) => callback()
     ipcRenderer.on('ui:toggleLeftSidebar', listener)

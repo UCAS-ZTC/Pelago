@@ -20,6 +20,7 @@ import { useAppStore } from '../../../store/index'
 import { OrcaUninstallSection } from './uninstall/OrcaUninstallSection'
 import { PelagoCompanySnapshotDialog } from '@/components/pelago-org/PelagoCompanySnapshotDialog'
 import { PelagoStorageDiagnosticsCard } from './PelagoStorageDiagnosticsCard'
+import { PelagoSupportSettingsCard } from '@/components/pelago-support/PelagoSupportSettingsCard'
 import { PelagoWindowsIntegrationCard } from './PelagoWindowsIntegrationCard'
 import { ownBotHost } from '@/lib/bot-hosts'
 import { emitBotsChangedWindowEvent } from '@/lib/bots-changed-window-event'
@@ -214,6 +215,18 @@ export function AdvancedPane({ settings, updateSettings }: AdvancedPaneProps): R
         onOpenChange={setSnapshotOpen}
         onImported={() => emitBotsChangedWindowEvent(ownBotHost().hostId)}
       />
+
+      <SettingsGroup
+        title={t('pelago.support.settingsGroupTitle', 'Troubleshooting & Diagnostics')}
+        description={t(
+          'pelago.support.settingsGroupDesc',
+          'Zero-privilege 30-minute in-memory troubleshooting assistant with offline 0-token diagnostics and DLP-scrubbed bundle export.'
+        )}
+      >
+        <SearchableSetting {...getAdvancedSearchEntry().troubleshootingSupport} id="advanced-troubleshooting-support">
+          <PelagoSupportSettingsCard />
+        </SearchableSetting>
+      </SettingsGroup>
 
       <SettingsGroup
         title={t('pelago.storage.settingsGroupTitle', 'Storage & Data')}

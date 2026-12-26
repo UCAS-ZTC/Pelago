@@ -103,6 +103,20 @@ export const getAdvancedSearchEntry = createLocalizedCatalog(
           ...translateSearchKeyword('pelago.snapshot.keywords.pelagoJson', '.pelago.json')
         ]
       },
+      troubleshootingSupport: {
+        title: translate('pelago.support.settingsGroupTitle', 'Troubleshooting & Diagnostics'),
+        description: translate(
+          'pelago.support.settingsGroupDesc',
+          'Zero-privilege 30-minute in-memory troubleshooting assistant with offline 0-token diagnostics and DLP-scrubbed bundle export.'
+        ),
+        keywords: [
+          ...translateSearchKeyword('pelago.support.keywords.support', 'support'),
+          ...translateSearchKeyword('pelago.support.keywords.troubleshoot', 'troubleshoot'),
+          ...translateSearchKeyword('pelago.support.keywords.diagnostics', 'diagnostics'),
+          ...translateSearchKeyword('pelago.support.keywords.bundle', 'diagnostic bundle'),
+          ...translateSearchKeyword('pelago.support.keywords.offline', 'offline triage')
+        ]
+      },
       storageReclaim: {
         title: translate('pelago.storage.settingsGroupTitle', 'Storage & Data'),
         description: translate(
@@ -184,6 +198,7 @@ export function getAdvancedPaneSearchEntries(
     getAdvancedSearchEntry().cloudCompatibility,
     getAdvancedSearchEntry().http1Compatibility,
     getAdvancedSearchEntry().companySnapshot,
+    getAdvancedSearchEntry().troubleshootingSupport,
     getAdvancedSearchEntry().storageReclaim,
     getAdvancedSearchEntry().windowsExplorerContextMenu,
     getAdvancedSearchEntry().uninstall,

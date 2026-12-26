@@ -30,6 +30,7 @@ type RegisterAppMenuOptions = AppMenuQuitHandlers & {
   onOpenSetupGuide: (window?: Electron.BaseWindow | null) => void
   onOpenFeatureTour: (window?: Electron.BaseWindow | null) => void
   onOpenCrashReport: (window?: Electron.BaseWindow | null) => void
+  onOpenSupportAssistant?: (window?: Electron.BaseWindow | null) => void
   onCheckForUpdates: (options: UpdateCheckOptions) => void
   onBeforeReload?: (options: { ignoreCache: boolean; webContentsId: number }) => void
   onZoomIn: () => void
@@ -54,6 +55,7 @@ function buildAndApplyMenu(options: RegisterAppMenuOptions): void {
     onOpenWorktreePalette,
     onOpenSetupGuide,
     onOpenCrashReport,
+    onOpenSupportAssistant,
     onCheckForUpdates,
     onBeforeReload,
     onZoomIn,
@@ -122,6 +124,16 @@ function buildAndApplyMenu(options: RegisterAppMenuOptions): void {
     label: translateMain('menu.reportCrash', 'Report Crash...'),
     click: (_menuItem, window) => onOpenCrashReport(window)
   }
+
+  const supportAssistantItem: Electron.MenuItemConstructorOptions | null = onOpenSupportAssistant
+    ? {
+        label: translateMain(
+          'pelago.support.menuTroubleshootingAssistant',
+          'Troubleshooting Assistant...'
+        ),
+        click: (_menuItem, window) => onOpenSupportAssistant(window)
+      }
+    : null
 
   const macAppMenu: Electron.MenuItemConstructorOptions = {
     label: options.appMenuLabel ?? app.name,
@@ -252,6 +264,7 @@ function buildAndApplyMenu(options: RegisterAppMenuOptions): void {
   const helpMenu: Electron.MenuItemConstructorOptions = {
     label: translateMain('menu.help', 'Help'),
     submenu: [
+      ...(supportAssistantItem ? [supportAssistantItem] : []),
       crashReportItem,
       { type: 'separator' },
       setupGuideItem,

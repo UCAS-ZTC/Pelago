@@ -9086,6 +9086,77 @@
       "errorOpenModelRouting": "模型路由中心",
       "errorShowDetails": "查看技術詳情",
       "errorHideDetails": "收起技術詳情"
+    },
+    "support": {
+      "menuTroubleshootingAssistant": "故障排查助手…",
+      "settingsGroupTitle": "故障排查與脫敏診斷",
+      "settingsGroupDesc": "零權限 30 分鐘純記憶體暫時排查助手，支援離線 0-Token 診斷、雙向本機 DLP 防外洩與可審查診斷包匯出。",
+      "settingsRowTitle": "零權限自防禦排查助手與脫敏診斷包",
+      "settingsRowDesc": "30 分鐘純記憶體暫時工作階段（零工具權限），支援離線 0-Token 診斷、雙向本機金鑰攔截，以及逐項勾選的脫敏診斷包匯出。",
+      "openAssistantBtn": "開啟排查助手",
+      "exportDiagnosticsBtn": "匯出脫敏診斷包",
+      "webUnsupported": "故障排查助手與本機診斷包匯出僅在 Pelago 桌面用戶端中可用。",
+      "keywords": {
+        "support": "客服排查",
+        "troubleshoot": "故障排查",
+        "diagnostics": "系統診斷",
+        "bundle": "診斷包匯出",
+        "offline": "離線排查"
+      },
+      "dialogTitle": "Pelago 故障排查助手",
+      "dialogDesc": "零權限 30 分鐘純記憶體暫時工作階段，內建雙向本機 DLP 防外洩與離線 0-Token 確定性診斷引擎。",
+      "tabs": {
+        "chat": "排查對話",
+        "health": "系統健康",
+        "bundle": "審查與匯出"
+      },
+      "badges": {
+        "zeroTools": "工具權限: 0",
+        "ephemeral": "30分鐘純記憶體"
+      },
+      "mode": {
+        "offlineOn": "離線 0-Token：已開啟",
+        "auto": "自動／離線備援"
+      },
+      "clearSessionBtn": "清除工作階段",
+      "emptyTitle": "直接描述您的故障現象 — 線上可走模型路由中心，離線或未設定模型也能 0-Token 排查。",
+      "emptyHint": "目前工作階段絕不寫入磁碟、不持有任何系統工具，且會在資料離機前自動攔截 API Key 與憑證保險庫金鑰。",
+      "roleUser": "您",
+      "roleAssistant": "Pelago 排查助手",
+      "modeBadgeOffline": "離線 0-Token",
+      "modeBadgeOnline": "模型路由中心",
+      "inputPlaceholder": "描述現象（例如代理 TLS 錯誤、缺少 API Key、Ollama 無法連線、Windows OpenSSH 卡頓、IM 橋接斷線、SQLite 空間膨脹）…",
+      "privacyFootnote": "切勿貼上真實金鑰 — 本機 DLP 會自動攔截金鑰特徵與憑證保險庫明文。",
+      "sendBtn": "開始排查",
+      "sessionCreateError": "無法建立暫時排查工作階段。",
+      "sendError": "傳送排查訊息失敗。",
+      "triage": {
+        "observedSignal": "偵測到訊號：{{value}}",
+        "zeroTokenBadge": "0-Token 本機規則"
+      },
+      "health": {
+        "statusHealthy": "正常",
+        "statusDegraded": "降級",
+        "statusError": "異常",
+        "statusUnconfigured": "未設定",
+        "statusUnavailable": "不可用",
+        "meta": "Pelago {{version}} · {{platform}}/{{arch}} · Node {{node}}",
+        "loading": "正在採集唯讀子系統健康快照…",
+        "refreshBtn": "重新整理",
+        "detectedIssuesTitle": "自動定位的根因與修復指引",
+        "allClear": "目前唯讀健康快照未發現阻塞性子系統異常。"
+      },
+      "bundle": {
+        "loadError": "無法產生脫敏診斷包。",
+        "copiedToast": "已複製脫敏後的診斷包至剪貼簿。",
+        "copyFailed": "寫入剪貼簿失敗。",
+        "downloadedToast": "已匯出脫敏診斷包。",
+        "dlpBanner": "已由雙向本機 DLP 與憑證保險庫精確防外洩層預脫敏。您可以取消勾選任何不想分享的區塊或欄位。",
+        "redactedCount": "已脫敏 {{count}} 處",
+        "reviewSectionsTitle": "審查並勾選匯出欄位",
+        "copyBtn": "複製",
+        "exportBtn": "匯出"
+      }
     }
   },
   "crashReport": {

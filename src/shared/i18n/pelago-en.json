@@ -5687,6 +5687,77 @@
       "errorOpenModelRouting": "Model Routing Center",
       "errorShowDetails": "Show details",
       "errorHideDetails": "Hide details"
+    },
+    "support": {
+      "menuTroubleshootingAssistant": "Troubleshooting Assistant...",
+      "settingsGroupTitle": "Troubleshooting & Diagnostics",
+      "settingsGroupDesc": "Zero-privilege 30-minute in-memory troubleshooting assistant with offline 0-token diagnostics and DLP-scrubbed bundle export.",
+      "settingsRowTitle": "Zero-Privilege Troubleshooting & Sanitized Diagnostics",
+      "settingsRowDesc": "30-minute in-memory assistant with zero tools, offline 0-token diagnostics, bidirectional DLP secret defense, and reviewable bundle export.",
+      "openAssistantBtn": "Open Assistant",
+      "exportDiagnosticsBtn": "Export Diagnostics",
+      "webUnsupported": "Troubleshooting Assistant & local diagnostic export are available in the Pelago desktop app.",
+      "keywords": {
+        "support": "support",
+        "troubleshoot": "troubleshoot",
+        "diagnostics": "diagnostics",
+        "bundle": "diagnostic bundle",
+        "offline": "offline triage"
+      },
+      "dialogTitle": "Pelago Troubleshooting Assistant",
+      "dialogDesc": "Zero-privilege 30-minute in-memory support session with bidirectional local DLP and offline 0-token diagnostics.",
+      "tabs": {
+        "chat": "Assistant",
+        "health": "System Health",
+        "bundle": "Review & Export"
+      },
+      "badges": {
+        "zeroTools": "Tools: 0",
+        "ephemeral": "30m In-Memory"
+      },
+      "mode": {
+        "offlineOn": "Offline 0-Token: On",
+        "auto": "Auto / Offline"
+      },
+      "clearSessionBtn": "Clear",
+      "emptyTitle": "Describe your issue — works online via Model Routing Center and 100% offline with 0 tokens.",
+      "emptyHint": "This session never writes to disk, holds zero system tools, and automatically blocks API keys or Vault secrets before anything leaves your device.",
+      "roleUser": "You",
+      "roleAssistant": "Pelago Support",
+      "modeBadgeOffline": "Offline 0-Token",
+      "modeBadgeOnline": "Model Routing Center",
+      "inputPlaceholder": "Describe symptoms (e.g. proxy TLS error, missing API key, Ollama unreachable, Windows OpenSSH stall, IM Bridge disconnect, SQLite disk bloat)...",
+      "privacyFootnote": "Never paste raw secrets — local DLP blocks secret shapes & Credential Vault values automatically.",
+      "sendBtn": "Diagnose",
+      "sessionCreateError": "Could not start an ephemeral support session.",
+      "sendError": "Could not send troubleshooting message.",
+      "triage": {
+        "observedSignal": "Observed: {{value}}",
+        "zeroTokenBadge": "0-Token Local Rule"
+      },
+      "health": {
+        "statusHealthy": "Healthy",
+        "statusDegraded": "Degraded",
+        "statusError": "Error",
+        "statusUnconfigured": "Unconfigured",
+        "statusUnavailable": "Unavailable",
+        "meta": "Pelago {{version}} · {{platform}}/{{arch}} · Node {{node}}",
+        "loading": "Collecting read-only subsystem snapshots...",
+        "refreshBtn": "Refresh",
+        "detectedIssuesTitle": "Detected Root-Cause Guidance",
+        "allClear": "No blocking subsystem issues detected in the current read-only snapshot."
+      },
+      "bundle": {
+        "loadError": "Could not build diagnostic bundle.",
+        "copiedToast": "Sanitized diagnostic bundle copied to clipboard.",
+        "copyFailed": "Could not write to clipboard.",
+        "downloadedToast": "Sanitized diagnostic bundle saved.",
+        "dlpBanner": "Pre-scrubbed by bidirectional local DLP & Credential Vault blocker. Uncheck any section or field you prefer not to share.",
+        "redactedCount": "{{count}} redacted",
+        "reviewSectionsTitle": "Review & Redact Fields",
+        "copyBtn": "Copy",
+        "exportBtn": "Export"
+      }
     }
   },
   "crashReport": {
