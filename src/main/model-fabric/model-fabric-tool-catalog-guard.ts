@@ -33,20 +33,41 @@ export type OutboundToolCatalogGuardResult = {
 }
 
 function compactOverflowTool(tool: ModelFabricIrTool): ModelFabricIrTool {
-  if (!tool.description || tool.description.length <= MAX_COMPACTED_OVERFLOW_DESC_CHARS) {
+  if (!tool.description) {
+    return tool
+  }
+  const codePoints = Array.from(tool.description)
+  if (codePoints.length <= MAX_COMPACTED_OVERFLOW_DESC_CHARS) {
     return tool
   }
   return {
     ...tool,
-    description: `${tool.description.slice(0, MAX_COMPACTED_OVERFLOW_DESC_CHARS - 1).trimEnd()}…`
+    description: `${codePoints.slice(0, MAX_COMPACTED_OVERFLOW_DESC_CHARS - 1).join('').trimEnd()}\u2026`
   }
+}
+
+function collectForcedToolChoiceNames(toolChoice: ModelFabricIrRequest['toolChoice']): Set<string> {
+  const forced = new Set<string>()
+  if (!toolChoice) {
+    return forced
+  }
+  if (toolChoice.kind === 'tool' && toolChoice.name) {
+    forced.add(toolChoice.name)
+  } else if (toolChoice.kind === 'allowed_tools' && Array.isArray(toolChoice.names)) {
+    for (const name of toolChoice.names) {
+      if (name) {
+        forced.add(name)
+      }
+    }
+  }
+  return forced
 }
 
 /**
  * Guards outbound IR tool catalogs against silent runaway prompt bloat and provider tool-count rejections:
  * - `> 60` tools: emits a structured warning log.
- * - `> 120` tools: applies a hard ceiling preserving core tools + `enable_tools` first, then built-in tools,
- *   then remaining MCP/extension tools up to the cap.
+ * - `> 120` tools: applies a hard ceiling preserving `ir.toolChoice`-referenced tools first, then
+ *   core tools + `enable_tools`, then built-in tools, then remaining MCP/extension tools up to the cap.
  */
 export function guardOutboundIrToolCatalog(
   ir: ModelFabricIrRequest,
@@ -86,7 +107,9 @@ export function guardOutboundIrToolCatalog(
     }
   }
 
+  const forcedNames = collectForcedToolChoiceNames(ir.toolChoice)
   const seen = new Set<string>()
+  const forcedBucket: ModelFabricIrTool[] = []
   const coreBucket: ModelFabricIrTool[] = []
   const builtinBucket: ModelFabricIrTool[] = []
   const externalBucket: ModelFabricIrTool[] = []
@@ -96,7 +119,9 @@ export function guardOutboundIrToolCatalog(
       continue
     }
     seen.add(tool.name)
-    if (PRIORITY_CORE_TOOL_NAMES.has(tool.name)) {
+    if (forcedNames.has(tool.name)) {
+      forcedBucket.push(tool)
+    } else if (PRIORITY_CORE_TOOL_NAMES.has(tool.name)) {
       coreBucket.push(tool)
     } else if (!tool.name.startsWith('mcp__')) {
       builtinBucket.push(compactOverflowTool(tool))
@@ -105,7 +130,7 @@ export function guardOutboundIrToolCatalog(
     }
   }
 
-  const guardedTools = [...coreBucket, ...builtinBucket, ...externalBucket].slice(
+  const guardedTools = [...forcedBucket, ...coreBucket, ...builtinBucket, ...externalBucket].slice(
     0,
     MODEL_FABRIC_TOOL_COUNT_HARD_LIMIT
   )
@@ -116,7 +141,8 @@ export function guardOutboundIrToolCatalog(
       ...baseLog,
       effectiveToolCount: guardedTools.length,
       droppedToolCount: originalToolCount - guardedTools.length,
-      preservedCoreToolCount: Math.min(coreBucket.length, guardedTools.length)
+      preservedForcedToolCount: Math.min(forcedBucket.length, guardedTools.length),
+      preservedCoreToolCount: Math.min(coreBucket.length, Math.max(0, guardedTools.length - forcedBucket.length))
     }
   )
 

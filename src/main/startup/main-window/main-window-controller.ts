@@ -28,9 +28,13 @@ import {
   clearMainWindowAgentStatusListeners,
   installMainWindowAgentStatusListeners
 } from './main-window-agent-status'
-import { mainProcessState as state } from '../main-process-state'
+import {
+  mainProcessState as state,
+  runWithMainWindowRecovery
+} from '../main-process-state'
 import {
   clearExpectedRendererReload,
+  clearRecoveryReloadInFlight,
   markExpectedRendererReload,
   markRecoveryReloadInFlight,
   getExpectedTeardownScope,
@@ -212,6 +216,7 @@ export async function openMainWindow(options: MainWindowOpenOptions = {}): Promi
       }
     }
     clearExpectedRendererReload(rendererWebContentsId)
+    clearRecoveryReloadInFlight(rendererWebContentsId)
     clearMainWindowAgentStatusListeners()
   })
   const hostInitialization = Promise.withResolvers<void>()
@@ -267,4 +272,17 @@ export async function openMainWindow(options: MainWindowOpenOptions = {}): Promi
   loadMainWindow(window, options.loadObserver)
   hostInitialization.resolve()
   return window
+}
+
+/** Destroys a broken main window (if still present) and opens a fresh replacement under recovery guard. */
+export function recreateMainWindowForRecovery(
+  options: MainWindowOpenOptions = {}
+): Promise<BrowserWindow> {
+  return runWithMainWindowRecovery(async () => {
+    const stale = state.mainWindow
+    if (stale && !stale.isDestroyed()) {
+      stale.destroy()
+    }
+    return await openMainWindow(options)
+  })
 }

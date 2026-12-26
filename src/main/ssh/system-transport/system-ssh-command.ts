@@ -5,7 +5,7 @@ import type { SshTarget } from '../../../shared/remote-runtime/ssh/ssh-types'
 import { wrapRemoteCommandForPosixShell } from '../remote-exec/ssh-posix-command-wrapper'
 import type { SshExecOptions } from '../connection/ssh-exec-options'
 import { buildSshArgs, type SystemSshBuildArgsOptions } from './system-ssh-args'
-import { findSystemSsh } from './system-ssh-binary'
+import { findSystemSsh, resolveSystemSsh } from './system-ssh-binary'
 import { terminateSystemSsh } from './system-ssh-termination'
 
 type SystemSshProcess = {
@@ -31,9 +31,10 @@ export type SystemSshCommandOptions = SshExecOptions &
 /** Expose system SSH stdin/stdout as the relay channel when ssh2 cannot provide the required authentication/reuse. */
 export function spawnSystemSsh(
   target: SshTarget,
-  options?: SystemSshBuildArgsOptions
+  options?: SystemSshBuildArgsOptions,
+  resolvedSshPath?: string | null
 ): SystemSshProcess {
-  const sshPath = findSystemSsh()
+  const sshPath = resolvedSshPath === undefined ? findSystemSsh() : resolvedSshPath
   if (!sshPath) {
     throw new Error(
       'No system ssh binary found. Install OpenSSH to use FIDO2 keys or ControlMaster.'
@@ -49,12 +50,21 @@ export function spawnSystemSsh(
   return wrapChildProcess(proc)
 }
 
+export async function spawnSystemSshAsync(
+  target: SshTarget,
+  options?: SystemSshBuildArgsOptions
+): Promise<SystemSshProcess> {
+  const sshPath = await resolveSystemSsh()
+  return spawnSystemSsh(target, options, sshPath)
+}
+
 export function spawnSystemSshCommand(
   target: SshTarget,
   command: string,
-  options?: SystemSshCommandOptions
+  options?: SystemSshCommandOptions,
+  resolvedSshPath?: string | null
 ): SystemSshCommandChannel {
-  const sshPath = findSystemSsh()
+  const sshPath = resolvedSshPath === undefined ? findSystemSsh() : resolvedSshPath
   if (!sshPath) {
     throw new Error(
       'No system ssh binary found. Install OpenSSH to use ProxyUseFdpass, FIDO2 keys, or ControlMaster.'
@@ -74,6 +84,15 @@ export function spawnSystemSshCommand(
     channel.stdin.end()
   }
   return channel
+}
+
+export async function spawnSystemSshCommandAsync(
+  target: SshTarget,
+  command: string,
+  options?: SystemSshCommandOptions
+): Promise<SystemSshCommandChannel> {
+  const sshPath = await resolveSystemSsh()
+  return spawnSystemSshCommand(target, command, options, sshPath)
 }
 
 function wrapChildProcess(proc: ChildProcess): SystemSshProcess {

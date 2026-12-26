@@ -198,6 +198,7 @@ export function buildPelagoDirectTurnLoopParams(input: {
     contextBudget: DirectContextBudget
     compactToolController?: PelagoDirectCompactToolController | null
     toolsDisabled: boolean
+    hasControlledBrowser?: boolean
     hasVaultProxy: boolean
     hasExposedMcp: boolean
   }
@@ -270,6 +271,9 @@ export function buildPelagoDirectTurnLoopParams(input: {
     vaultSecrets: input.vaultSecrets,
     resolveCallerVaultScope: input.resolveCallerVaultScope,
     vaultProxyEnabled: assembled.hasVaultProxy,
+    ...(assembled.hasControlledBrowser !== undefined
+      ? { hasControlledBrowser: assembled.hasControlledBrowser }
+      : {}),
     ...(input.liveReadonlyAllowedDirs?.length
       ? { readonlyAllowedDirs: input.liveReadonlyAllowedDirs }
       : {}),

@@ -2,13 +2,16 @@ import http, { type IncomingMessage, type Server } from 'node:http'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { PassThrough } from 'node:stream'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { WebSocket, WebSocketServer } from 'ws'
 import {
   checkLocalHttpOriginAndHost,
+  isStrictLoopbackHost,
   parseAllowedOriginEntries,
   parseHostAuthority,
   parseOriginAuthority,
+  rejectLocalUpgradeWithHttpStatus,
   type GuardableRequest
 } from './local-http-origin-guard'
 import { LocalhostWorktreeLabelProxy } from '../ports/workspace-labels/localhost-worktree-label-proxy'
@@ -119,13 +122,49 @@ describe('local-http-origin-guard unit tests', () => {
     expect(parseOriginAuthority('http://127.0.0.1:9420@evil.com')).toBeNull()
   })
 
-  it('ignores wildcards when parsing allowed origin lists and normalizes ws/wss schemes', () => {
+  it('ignores wildcards, allows URL path prefixes in allowed origin lists, normalizes ws/wss, and canonicalizes expanded IPv6 loopback', () => {
     expect(
-      parseAllowedOriginEntries(['*', 'https://paired.example.com', 'wss://ws.example.com:8443'])
+      parseAllowedOriginEntries([
+        '*',
+        'https://paired.example.com/pelago/web',
+        'http://proxy.internal:8443/prefix?foo=bar',
+        'wss://ws.example.com:8443/rpc',
+        'http://user:pass@evil.com/prefix'
+      ])
     ).toEqual([
       { scheme: 'https', host: 'paired.example.com', port: '' },
+      { scheme: 'http', host: 'proxy.internal', port: '8443' },
       { scheme: 'https', host: 'ws.example.com', port: '8443' }
     ])
+    // Strict Origin header parser still rejects path prefixes.
+    expect(parseOriginAuthority('https://paired.example.com/pelago/web')).toBeNull()
+
+    expect(isStrictLoopbackHost('0:0:0:0:0:0:0:1')).toBe(true)
+    expect(isStrictLoopbackHost('0000:0000:0000:0000:0000:0000:0000:0001')).toBe(true)
+    expect(isStrictLoopbackHost('::0:1')).toBe(true)
+    expect(isStrictLoopbackHost('0:0:0:0:0:ffff:127.0.0.1')).toBe(true)
+    expect(isStrictLoopbackHost('::ffff:7f00:1')).toBe(true)
+    expect(isStrictLoopbackHost('0:0:0:0:0:0:0:2')).toBe(false)
+    expect(isStrictLoopbackHost('::ffff:192.168.1.1')).toBe(false)
+    expect(parseHostAuthority('[0:0:0:0:0:0:0:1]:9420')).toEqual({ host: '::1', port: '9420' })
+    expect(
+      checkLocalHttpOriginAndHost(
+        makeReq({ host: '[0:0:0:0:0:0:0:1]:9420' }),
+        { mode: 'strict-loopback', expectedPort: 9420 }
+      )
+    ).toMatchObject({ ok: true, host: '::1', port: '9420' })
+  })
+
+  it('attaches safe error handling and cleans up sockets in rejectLocalUpgradeWithHttpStatus', () => {
+    const fakeSocket = new PassThrough()
+    const chunks: Buffer[] = []
+    fakeSocket.on('data', (chunk: Buffer) => chunks.push(chunk))
+    rejectLocalUpgradeWithHttpStatus(fakeSocket, 403)
+    expect(fakeSocket.listenerCount('error')).toBeGreaterThan(0)
+    // Emitting EPIPE must not throw uncaught and must destroy the socket cleanly.
+    expect(() => fakeSocket.emit('error', Object.assign(new Error('EPIPE'), { code: 'EPIPE' }))).not.toThrow()
+    expect(fakeSocket.destroyed).toBe(true)
+    expect(Buffer.concat(chunks).toString('utf8')).toContain('HTTP/1.1 403 Forbidden')
   })
 
   it('blocks DNS rebinding, duplicate Host, and port mismatches across modes', () => {
@@ -197,7 +236,8 @@ describe('local-http-origin-guard unit tests', () => {
     ).toMatchObject({ ok: false, statusCode: 403, reason: 'disallowed-origin' })
   })
 
-  it('enforces Sec-Fetch-Site rules accurately for strict and paired-browser modes', () => {
+  it('enforces Sec-Fetch-Site rules accurately for strict, worktree-label-proxy, and paired-browser modes', () => {
+    // Passive top-level GET document navigation (e.g. OAuth callback / cross-worktree link) is allowed in strict-worktree-label-proxy.
     expect(
       checkLocalHttpOriginAndHost(
         makeReq({
@@ -207,6 +247,71 @@ describe('local-http-origin-guard unit tests', () => {
           'sec-fetch-dest': 'document'
         }),
         { mode: 'strict-worktree-label-proxy', expectedPort: 51234 }
+      )
+    ).toMatchObject({ ok: true })
+
+    expect(
+      checkLocalHttpOriginAndHost(
+        makeReq({
+          host: 'app.orca.localhost:51234',
+          'sec-fetch-site': 'same-site',
+          'sec-fetch-mode': 'navigate',
+          'sec-fetch-dest': 'document'
+        }),
+        { mode: 'strict-worktree-label-proxy', expectedPort: 51234 }
+      )
+    ).toMatchObject({ ok: true })
+
+    // Cross-site POST, XHR/fetch, subresource script, and WS upgrades remain strictly blocked in strict-worktree-label-proxy.
+    expect(
+      checkLocalHttpOriginAndHost(
+        makeReq(
+          {
+            host: 'app.orca.localhost:51234',
+            'sec-fetch-site': 'cross-site',
+            'sec-fetch-mode': 'navigate',
+            'sec-fetch-dest': 'document'
+          },
+          { method: 'POST' }
+        ),
+        { mode: 'strict-worktree-label-proxy', expectedPort: 51234 }
+      )
+    ).toMatchObject({ ok: false, statusCode: 403, reason: 'cross-site-fetch-metadata' })
+
+    expect(
+      checkLocalHttpOriginAndHost(
+        makeReq({
+          host: 'app.orca.localhost:51234',
+          'sec-fetch-site': 'cross-site',
+          'sec-fetch-mode': 'cors',
+          'sec-fetch-dest': 'empty'
+        }),
+        { mode: 'strict-worktree-label-proxy', expectedPort: 51234 }
+      )
+    ).toMatchObject({ ok: false, statusCode: 403, reason: 'cross-site-fetch-metadata' })
+
+    expect(
+      checkLocalHttpOriginAndHost(
+        makeReq({
+          host: 'app.orca.localhost:51234',
+          'sec-fetch-site': 'cross-site',
+          'sec-fetch-mode': 'navigate',
+          'sec-fetch-dest': 'document'
+        }),
+        { mode: 'strict-worktree-label-proxy', expectedPort: 51234, isUpgrade: true }
+      )
+    ).toMatchObject({ ok: false, statusCode: 403, reason: 'cross-site-fetch-metadata' })
+
+    // strict-loopback still rejects even passive cross-site GET navigation.
+    expect(
+      checkLocalHttpOriginAndHost(
+        makeReq({
+          host: '127.0.0.1:9420',
+          'sec-fetch-site': 'cross-site',
+          'sec-fetch-mode': 'navigate',
+          'sec-fetch-dest': 'document'
+        }),
+        { mode: 'strict-loopback', expectedPort: 9420 }
       )
     ).toMatchObject({ ok: false, statusCode: 403, reason: 'cross-site-fetch-metadata' })
 
@@ -421,6 +526,19 @@ describe('LocalhostWorktreeLabelProxy HTTP & WS security integration', () => {
     })
     expect(navOk).toEqual({ statusCode: 200, body: 'dev-server-ok' })
 
+    // 7b. Legitimate trailing-dot Host + passive cross-site OAuth callback GET navigate/document -> 200
+    const trailingDotRedirect = await sendRawHttpRequest({
+      port: proxyPort,
+      path: '/oauth/callback?code=ok',
+      headers: {
+        host: `${labeledUrl.hostname}.:${proxyPort}`,
+        'sec-fetch-site': 'cross-site',
+        'sec-fetch-mode': 'navigate',
+        'sec-fetch-dest': 'document'
+      }
+    })
+    expect(trailingDotRedirect).toEqual({ statusCode: 200, body: 'dev-server-ok' })
+
     // 8. Legitimate same-origin POST -> 200
     const sameOriginPost = await sendRawHttpRequest({
       port: proxyPort,
@@ -447,7 +565,7 @@ describe('LocalhostWorktreeLabelProxy HTTP & WS security integration', () => {
       expect(msg).toBe('echo:hmr-ping')
       sameOriginWs.ws.terminate()
     }
-    expect(upstreamHttpHits).toBe(2)
+    expect(upstreamHttpHits).toBe(3)
     expect(upstreamWsHits).toBe(1)
   })
 })

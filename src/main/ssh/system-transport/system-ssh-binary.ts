@@ -25,6 +25,8 @@ export {
   type WindowsSystemSshProbeDeps
 }
 
+export const WINDOWS_SSH_CACHE_TTL_MS = 60_000
+
 export type ResolveSystemSshOptions = WindowsSystemSshProbeDeps & {
   platform?: NodeJS.Platform
 }
@@ -32,10 +34,92 @@ export type ResolveSystemSshOptions = WindowsSystemSshProbeDeps & {
 type WindowsSshCacheEntry = {
   key: string
   resolved: string | null | undefined
+  expiresAt: number
   inFlight: Promise<string | null> | null
 }
 
-let windowsSshCache: WindowsSshCacheEntry | null = null
+export type WindowsSystemSshCache = {
+  resolve: (
+    env: NodeJS.ProcessEnv,
+    probe: () => Promise<string | null>
+  ) => Promise<string | null>
+  peek: (env: NodeJS.ProcessEnv) => {
+    hasValue: boolean
+    value: string | null
+    expired: boolean
+    inFlight: boolean
+  }
+  reset: () => void
+}
+
+/**
+ * Bounded-TTL memoization cache for Windows OpenSSH resolution so post-launch `ssh-add` keys
+ * are picked up cleanly without restarting Pelago while avoiding per-command probe overhead.
+ */
+export function createWindowsSystemSshCache(
+  ttlMs = WINDOWS_SSH_CACHE_TTL_MS,
+  now: () => number = Date.now
+): WindowsSystemSshCache {
+  let entry: WindowsSshCacheEntry | null = null
+
+  return {
+    resolve(env, probe) {
+      const key = windowsCacheKey(env)
+      const currentTime = now()
+      if (entry?.key === key) {
+        if (entry.inFlight) {
+          return entry.inFlight
+        }
+        if (entry.resolved !== undefined && currentTime < entry.expiresAt) {
+          return Promise.resolve(entry.resolved)
+        }
+      }
+
+      const next: WindowsSshCacheEntry = {
+        key,
+        resolved: entry?.key === key ? entry.resolved : undefined,
+        expiresAt: 0,
+        inFlight: null
+      }
+      const promise = probe()
+        .then((resolved) => {
+          if (entry === next) {
+            next.resolved = resolved
+            next.expiresAt = now() + ttlMs
+            next.inFlight = null
+          }
+          return resolved
+        })
+        .catch(() => {
+          if (entry === next) {
+            next.inFlight = null
+            next.expiresAt = 0
+          }
+          return null
+        })
+      next.inFlight = promise
+      entry = next
+      return promise
+    },
+    peek(env) {
+      const key = windowsCacheKey(env)
+      if (!entry || entry.key !== key || entry.resolved === undefined) {
+        return { hasValue: false, value: null, expired: true, inFlight: Boolean(entry?.inFlight) }
+      }
+      return {
+        hasValue: true,
+        value: entry.resolved,
+        expired: now() >= entry.expiresAt,
+        inFlight: entry.inFlight !== null
+      }
+    },
+    reset() {
+      entry = null
+    }
+  }
+}
+
+const defaultWindowsSshCache = createWindowsSystemSshCache()
 
 function systemSshPaths(platform: NodeJS.Platform, env: NodeJS.ProcessEnv = process.env): string[] {
   if (platform !== 'win32') {
@@ -180,43 +264,16 @@ export async function resolveSystemSsh(options?: ResolveSystemSshOptions): Promi
     return resolveWindowsSystemSshUncached(env, options ?? {})
   }
 
-  const key = windowsCacheKey(env)
-  if (windowsSshCache?.key === key) {
-    if (windowsSshCache.resolved !== undefined) {
-      return windowsSshCache.resolved
-    }
-    if (windowsSshCache.inFlight) {
-      return windowsSshCache.inFlight
-    }
-  }
-
-  const entry: WindowsSshCacheEntry = { key, resolved: undefined, inFlight: null }
-  const promise = resolveWindowsSystemSshUncached(env, {})
-    .then((resolved) => {
-      if (windowsSshCache === entry) {
-        entry.resolved = resolved
-        entry.inFlight = null
-      }
-      return resolved
-    })
-    .catch(() => {
-      if (windowsSshCache === entry) {
-        entry.inFlight = null
-      }
-      return null
-    })
-  entry.inFlight = promise
-  windowsSshCache = entry
-  return promise
+  return defaultWindowsSshCache.resolve(env, () => resolveWindowsSystemSshUncached(env, {}))
 }
 
 export function resetSystemSshCacheForTests(): void {
-  windowsSshCache = null
+  defaultWindowsSshCache.reset()
 }
 
 /**
  * Synchronous system SSH lookup. Respects explicit `ORCA_SYSTEM_SSH_PATH` overrides and immediately
- * returns the memoized Windows fast-path binary once resolved (warming the async probe on first call
+ * returns the memoized Windows fast-path binary once resolved (warming/refreshing the async probe
  * without blocking the main event loop).
  */
 export function findSystemSsh(): string | null {
@@ -224,9 +281,12 @@ export function findSystemSsh(): string | null {
     return process.env.ORCA_SYSTEM_SSH_PATH
   }
   if (process.platform === 'win32') {
-    const key = windowsCacheKey(process.env)
-    if (windowsSshCache?.key === key && windowsSshCache.resolved !== undefined) {
-      return windowsSshCache.resolved
+    const cached = defaultWindowsSshCache.peek(process.env)
+    if (cached.hasValue) {
+      if (cached.expired && !cached.inFlight) {
+        void resolveSystemSsh()
+      }
+      return cached.value
     }
     // Warm the non-blocking OpenSSH 7.x probe for subsequent calls without stalling the event loop.
     void resolveSystemSsh()

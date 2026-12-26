@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  createWindowsSystemSshCache,
   deriveGitSshFromGitPath,
   findSystemSsh,
   isSlowWindowsOpenSshVersion,
@@ -8,6 +9,7 @@ import {
   resetSystemSshCacheForTests,
   resolveSystemSsh,
   selectWindowsSystemSsh,
+  WINDOWS_SSH_CACHE_TTL_MS,
   WINDOWS_SSH_PROBE_TIMEOUT_MS,
   type WindowsSshCommandResult
 } from './system-ssh-binary'
@@ -78,6 +80,16 @@ describe('Windows OpenSSH 7.x version and ssh-add classifiers', () => {
     )
     expect(deriveGitSshFromGitPath('C:\\Program Files\\Git\\cmd')).toBe(
       'C:\\Program Files\\Git\\usr\\bin\\ssh.exe'
+    )
+    // Trailing backslashes/slashes on Windows PATH entries must still derive Git ssh.exe.
+    expect(deriveGitSshFromGitPath('D:\\Tools\\Git\\cmd\\')).toBe(
+      'D:\\Tools\\Git\\usr\\bin\\ssh.exe'
+    )
+    expect(deriveGitSshFromGitPath('C:\\Program Files\\Git\\mingw64\\bin\\\\')).toBe(
+      'C:\\Program Files\\Git\\usr\\bin\\ssh.exe'
+    )
+    expect(deriveGitSshFromGitPath('D:/Tools/Git/cmd/')).toBe(
+      'D:\\Tools\\Git\\usr\\bin\\ssh.exe'
     )
     expect(deriveGitSshFromGitPath('C:\\Windows\\System32')).toBeNull()
   })
@@ -344,6 +356,101 @@ describe('resolveSystemSsh & probeWindowsSystemSsh scenarios', () => {
     expect(second).toBe(first)
     if (process.platform === 'win32' && first !== null) {
       expect(findSystemSsh()).toBe(first)
+    }
+  })
+
+  it('expires windowsSshCache after bounded TTL so post-launch ssh-add keys are picked up without restart', async () => {
+    expect(WINDOWS_SSH_CACHE_TTL_MS).toBe(60_000)
+    let now = 10_000
+    let agentLoadedKey = false
+    const cache = createWindowsSystemSshCache(WINDOWS_SSH_CACHE_TTL_MS, () => now)
+    const existing = new Set([
+      SYSTEM32_SSH.toLowerCase(),
+      SYSTEM32_SSH_ADD.toLowerCase(),
+      GIT_SSH.toLowerCase()
+    ])
+    const runProbe = vi.fn(async () => {
+      const probe = await probeWindowsSystemSsh(SYSTEM32_SSH, {
+        env: WIN_ENV,
+        isFile: async (p) => existing.has(p.toLowerCase()),
+        runCommand: async (program, args) => {
+          if (program === SYSTEM32_SSH && args[0] === '-V') {
+            return cmdResult({ stderr: 'OpenSSH_for_Windows_7.7p1, LibreSSL 2.6.5\r\n' })
+          }
+          if (program === SYSTEM32_SSH_ADD && args[0] === '-l') {
+            return agentLoadedKey
+              ? cmdResult({ code: 0, stdout: '256 SHA256:freshkey user@pc (ED25519)\r\n' })
+              : cmdResult({ code: 1, stderr: 'The agent has no identities.\r\n' })
+          }
+          return cmdResult({ stderr: 'OpenSSH_9.8p1, OpenSSL 3.2.2\r\n' })
+        }
+      })
+      return selectWindowsSystemSsh(probe)
+    })
+
+    // 1. Cold start without agent keys -> prefers Git ssh.exe.
+    expect(await cache.resolve(WIN_ENV, runProbe)).toBe(GIT_SSH)
+    expect(runProbe).toHaveBeenCalledTimes(1)
+    expect(cache.peek(WIN_ENV)).toMatchObject({ hasValue: true, value: GIT_SSH, expired: false })
+
+    // 2. Within TTL -> cached result reused without re-probing.
+    now += 30_000
+    expect(await cache.resolve(WIN_ENV, runProbe)).toBe(GIT_SSH)
+    expect(runProbe).toHaveBeenCalledTimes(1)
+
+    // 3. User runs `ssh-add` after launch and TTL expires -> re-probes and switches back to System32 ssh.exe!
+    agentLoadedKey = true
+    now += 30_001
+    expect(cache.peek(WIN_ENV)).toMatchObject({ hasValue: true, value: GIT_SSH, expired: true })
+    expect(await cache.resolve(WIN_ENV, runProbe)).toBe(SYSTEM32_SSH)
+    expect(runProbe).toHaveBeenCalledTimes(2)
+    expect(cache.peek(WIN_ENV)).toMatchObject({
+      hasValue: true,
+      value: SYSTEM32_SSH,
+      expired: false
+    })
+  })
+
+  it('wires resolveSystemSsh() across async SSH command, file-transfer, port-forward, and loopback-admission entrypoints', async () => {
+    const fs = await import('node:fs')
+    const path = await import('node:path')
+    const baseDir = import.meta.dirname
+    const expectedFiles = [
+      'system-ssh-command.ts',
+      'file-transfer/system-ssh-file-transfer.ts',
+      'forwarding/system-ssh-forward-process.ts',
+      'forwarding/system-ssh-loopback-route-admission.ts'
+    ]
+    for (const rel of expectedFiles) {
+      const source = fs.readFileSync(path.join(baseDir, rel), 'utf8')
+      expect(source, `${rel} must await resolveSystemSsh()`).toContain('resolveSystemSsh()')
+    }
+    const { admitSystemSshLoopbackRoute } = await import(
+      './forwarding/system-ssh-loopback-route-admission'
+    )
+    const { spawnSystemSshCommandAsync } = await import('./system-ssh-command')
+    const prevOverride = process.env.ORCA_SYSTEM_SSH_PATH
+    process.env.ORCA_SYSTEM_SSH_PATH = 'C:\\NonExistent\\resolved-by-async-ssh.exe'
+    try {
+      const admission = await admitSystemSshLoopbackRoute(
+        {
+          id: 't1',
+          label: 't1',
+          host: 'example.com',
+          port: 22,
+          username: 'u',
+          source: 'manual'
+        },
+        {}
+      )
+      expect(admission.admitted).toBe(false)
+      expect(typeof spawnSystemSshCommandAsync).toBe('function')
+    } finally {
+      if (prevOverride === undefined) {
+        delete process.env.ORCA_SYSTEM_SSH_PATH
+      } else {
+        process.env.ORCA_SYSTEM_SSH_PATH = prevOverride
+      }
     }
   })
 })

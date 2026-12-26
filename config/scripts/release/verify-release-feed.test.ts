@@ -19,6 +19,7 @@ const SCRIPT_PATH = resolve(import.meta.dirname, 'verify-release-feed.mjs')
 type MockAsset = {
   body: Buffer
   advertisedContentLength?: number | null
+  ignoreRange?: boolean
   redirectTo?: string
   transientFailuresRemaining?: number
   transientStatus?: number
@@ -140,6 +141,14 @@ async function startMockReleaseServer(routes: Map<string, MockAsset>): Promise<M
     }
 
     if (req.headers.range === 'bytes=0-0') {
+      if (asset.ignoreRange) {
+        res.writeHead(200, {
+          'content-type': 'application/octet-stream',
+          'content-length': String(asset.body.byteLength)
+        })
+        res.end(asset.body)
+        return
+      }
       res.writeHead(206, {
         'content-type': 'application/octet-stream',
         'content-range': `bytes 0-0/${asset.body.byteLength}`,
@@ -231,6 +240,30 @@ describe('verify-release-feed CLI parsing and parsers', () => {
     const parsedWithNotes = parseLatestYml(ymlWithReleaseNotes, '0.1.32')
     expect(parsedWithNotes.ok).toBe(true)
     expect(parsedWithNotes.size).toBe(fixture.setupBytes.byteLength)
+
+    // P2-7: trailing `#` comments on single-quoted and double-quoted YAML scalars are supported.
+    const setupSha512 = sha512Base64(fixture.setupBytes)
+    const commentedQuotedYml = [
+      "version: '0.1.32' # release version",
+      'files:',
+      `  - url: "${fixture.setupExeName}" # primary installer`,
+      `    sha512: '${setupSha512}' # digest`,
+      `    size: ${fixture.setupBytes.byteLength} # bytes`,
+      `path: "${fixture.setupExeName}"   # duplicate path`,
+      `sha512: "${setupSha512}" # top-level digest`,
+      "releaseDate: '2026-12-25T15:12:44.186Z' # utc # extra",
+      "note: 'hash # inside quotes' # trailing comment",
+      ''
+    ].join('\n')
+    const parsedQuotedComments = parseLatestYml(commentedQuotedYml, '0.1.32')
+    expect(parsedQuotedComments.ok).toBe(true)
+    expect(parsedQuotedComments.version).toBe('0.1.32')
+    expect(parsedQuotedComments.size).toBe(fixture.setupBytes.byteLength)
+
+    // Non-comment trailing garbage after quoted scalar is still rejected.
+    const badTrailing = parseLatestYml("version: '0.1.32' junk\n", '0.1.32')
+    expect(badTrailing.ok).toBe(false)
+    expect(badTrailing.errors[0]).toContain('not valid YAML')
 
     const partialSums = parseSha256Sums(
       `${'a'.repeat(64)}  Pelago-0.1.32-windows-setup.exe\n`,
@@ -419,5 +452,27 @@ describe('verify-release-feed against local ephemeral HTTP server', () => {
     })
     expect(failRes.ok).toBe(false)
     expect(failRes.failures.some((f) => f.includes('SHA256SUMS.txt digest mismatch'))).toBe(true)
+  })
+
+  it('accepts HTTP 200 Content-Length fallback when ranged GET ignores Range header', async () => {
+    const fixture = buildValidReleaseFixture('0.1.32')
+    const routes = buildStandardRoutes(fixture)
+    const exeRoute = routes.get(`/releases/download/v0.1.32/${fixture.setupExeName}`)
+    if (exeRoute) {
+      exeRoute.advertisedContentLength = null
+      exeRoute.ignoreRange = true
+    }
+    const server = await startMockReleaseServer(routes)
+
+    const result = await verifyReleaseFeed({
+      version: '0.1.32',
+      baseUrl: server.baseUrl,
+      retries: 0,
+      retryDelayMs: 5
+    })
+    expect(result.ok).toBe(true)
+    expect(result.failures).toEqual([])
+    const exeCheck = result.assetChecks.find((c) => c.name === fixture.setupExeName)
+    expect(exeCheck?.contentLength).toBe(fixture.setupBytes.byteLength)
   })
 })

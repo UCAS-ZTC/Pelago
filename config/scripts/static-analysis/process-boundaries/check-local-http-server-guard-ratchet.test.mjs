@@ -18,7 +18,7 @@ describe('check-local-http-server-guard-ratchet', () => {
     ])
   })
 
-  it('flags unguarded http.createServer, https.createServer, aliased imports, require, and WebSocketServer', () => {
+  it('flags unguarded http/https/http2/new http.Server/WebSocketServer listeners', () => {
     const sources = new Map([
       [
         'src/main/example/raw-http.ts',
@@ -27,6 +27,18 @@ describe('check-local-http-server-guard-ratchet', () => {
       [
         'src/main/example/aliased-https.ts',
         `import { createServer as mkTls } from 'node:https'\nexport const s = mkTls({}, () => {})\n`
+      ],
+      [
+        'src/main/example/new-http-server.ts',
+        `import http from 'node:http'\nexport const s = new http.Server(() => {})\n`
+      ],
+      [
+        'src/main/example/http2-server.ts',
+        `import http2 from 'node:http2'\nexport const s = http2.createServer(() => {})\n`
+      ],
+      [
+        'src/main/example/http2-secure.ts',
+        `import { createSecureServer } from 'node:http2'\nexport const s = createSecureServer({}, () => {})\n`
       ],
       [
         'src/main/example/raw-ws.ts',
@@ -41,8 +53,66 @@ describe('check-local-http-server-guard-ratchet', () => {
     expect(report.unguarded.map((entry) => entry.file)).toEqual([
       'src/main/example/aliased-https.ts',
       'src/main/example/cjs-http.cjs',
+      'src/main/example/http2-secure.ts',
+      'src/main/example/http2-server.ts',
+      'src/main/example/new-http-server.ts',
       'src/main/example/raw-http.ts',
       'src/main/example/raw-ws.ts'
+    ])
+  })
+
+  it('enforces PER-LISTENER guarding and catches mixed guarded+unguarded listeners in the same file', () => {
+    const mixedHttpAndWs = `
+      import http from 'node:http'
+      import { WebSocketServer } from 'ws'
+      import { createLocalHttpOriginGuardListener } from '../security/local-http-origin-guard'
+      const s = http.createServer(createLocalHttpOriginGuardListener({ mode: 'strict-loopback' }, () => {}))
+      export const wss = new WebSocketServer({ server: s })
+    `
+    const mixedTwoHttp = `
+      import http from 'node:http'
+      import { createLocalHttpOriginGuardListener } from '../security/local-http-origin-guard'
+      export const safe = http.createServer(createLocalHttpOriginGuardListener({ mode: 'strict-loopback' }, () => {}))
+      export const leaked = http.createServer((_req, res) => res.end('oops'))
+    `
+    const unguardedUpgrade = `
+      import http from 'node:http'
+      import { createLocalHttpOriginGuardListener } from '../security/local-http-origin-guard'
+      const s = http.createServer(createLocalHttpOriginGuardListener({ mode: 'strict-loopback' }, () => {}))
+      s.on('upgrade', (_req, socket) => socket.end())
+    `
+    const partialTernary = `
+      import http from 'node:http'
+      import { createLocalHttpOriginGuardListener } from '../security/local-http-origin-guard'
+      const guarded = createLocalHttpOriginGuardListener({ mode: 'strict-loopback' }, () => {})
+      export const s = http.createServer(process.env.X ? guarded : (_req, res) => res.end())
+    `
+    const report = evaluateLocalHttpServerSources(
+      new Map([
+        ['src/main/example/mixed-http-ws.ts', mixedHttpAndWs],
+        ['src/main/example/mixed-two-http.ts', mixedTwoHttp],
+        ['src/main/example/unguarded-upgrade.ts', unguardedUpgrade],
+        ['src/main/example/partial-ternary.ts', partialTernary]
+      ]),
+      new Map()
+    )
+    expect(report.unguarded).toEqual([
+      {
+        file: 'src/main/example/mixed-http-ws.ts',
+        serverCalls: [{ kind: 'new WebSocketServer', line: 6, guarded: false }]
+      },
+      {
+        file: 'src/main/example/mixed-two-http.ts',
+        serverCalls: [{ kind: 'http.createServer', line: 5, guarded: false }]
+      },
+      {
+        file: 'src/main/example/partial-ternary.ts',
+        serverCalls: [{ kind: 'http.createServer', line: 5, guarded: false }]
+      },
+      {
+        file: 'src/main/example/unguarded-upgrade.ts',
+        serverCalls: [{ kind: 'http.createServer', line: 4, guarded: false }]
+      }
     ])
   })
 
@@ -62,14 +132,23 @@ describe('check-local-http-server-guard-ratchet', () => {
     expect(report.guarded).toEqual([])
   })
 
-  it('accepts listeners wired to local-http-origin-guard and flags stale allowlist entries', () => {
+  it('accepts per-listener guarded http/http2/new Server/WS listeners and flags stale allowlist entries', () => {
     const guardedSource = `
-      import { createServer } from 'node:http'
-      import { createLocalHttpOriginGuardListener } from '../security/local-http-origin-guard'
-      export const s = createServer(createLocalHttpOriginGuardListener({ mode: 'strict-loopback' }, () => {}))
+      import http from 'node:http'
+      import http2 from 'node:http2'
+      import { WebSocketServer } from 'ws'
+      import { createLocalHttpOriginGuardListener, createLocalWsVerifyClient } from '../security/local-http-origin-guard'
+      export const s1 = new http.Server(createLocalHttpOriginGuardListener({ mode: 'strict-loopback' }, () => {}))
+      export const s2 = http2.createServer(createLocalHttpOriginGuardListener({ mode: 'strict-loopback' }, () => {}))
+      export const wss = new WebSocketServer({ server: s1, verifyClient: createLocalWsVerifyClient({ mode: 'paired-browser' }) })
     `
     expect(inspectLocalHttpServerSource('src/main/example/safe.ts', guardedSource)).toEqual({
-      serverCalls: [{ kind: 'http.createServer', line: 4 }],
+      serverCalls: [
+        { kind: 'new http.Server', line: 6, guarded: true },
+        { kind: 'http2.createServer', line: 7, guarded: true },
+        { kind: 'new WebSocketServer', line: 8, guarded: true }
+      ],
+      unguardedCalls: [],
       usesSharedGuard: true
     })
 

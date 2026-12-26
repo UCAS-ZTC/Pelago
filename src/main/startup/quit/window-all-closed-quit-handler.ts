@@ -11,8 +11,8 @@ export function installWindowAllClosedHandler(): void {
         isQuitting: state.isQuitting,
         isServeMode: state.isServeMode,
         hasOpenedMainWindow: state.hasOpenedMainWindow,
-        isRecoveringMainWindow:
-          state.isRecoveringMainWindow || state.recoveryReloadInFlight.isActive()
+        // Only genuine destroy+recreate window recovery suppresses quit; in-place recoveryReloadInFlight must never block user X close.
+        isRecoveringMainWindow: state.isRecoveringMainWindow
       })
     ) {
       app.quit()

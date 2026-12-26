@@ -5,7 +5,7 @@ import type { SshTarget } from '../../../../shared/remote-runtime/ssh/ssh-types'
 import { parseSshGOutput } from '../../config/ssh-g-config-resolution'
 import { requiresSystemSshForSecurityKey } from '../ssh-transport-selection'
 import { buildSshArgs, type SystemSshBuildArgsOptions } from '../system-ssh-args'
-import { findSystemSsh } from '../system-ssh-binary'
+import { resolveSystemSsh } from '../system-ssh-binary'
 
 const LOOPBACK_ROUTE_ADMISSION_TIMEOUT_MS = 5_000
 
@@ -30,7 +30,7 @@ export async function admitSystemSshLoopbackRoute(
   target: SshTarget,
   options: SystemSshBuildArgsOptions
 ): Promise<LoopbackRouteAdmission> {
-  const sshPath = findSystemSsh()
+  const sshPath = await resolveSystemSsh()
   if (!sshPath) {
     return refuse('no system ssh binary')
   }

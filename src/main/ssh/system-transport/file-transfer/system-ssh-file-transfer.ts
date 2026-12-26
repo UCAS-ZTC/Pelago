@@ -7,13 +7,13 @@ import type { SshTarget } from '../../../../shared/remote-runtime/ssh/ssh-types'
 import { getTarProgram } from '../../../../shared/archives/zip-extractor-command'
 import { quotePosixShell } from '../../../../shared/shell/launch/shell-argument-quoting'
 import { wrapRemoteCommandForPosixShell } from '../../remote-exec/ssh-posix-command-wrapper'
-import { findSystemSsh } from '../system-ssh-binary'
+import { resolveSystemSsh } from '../system-ssh-binary'
 import {
   buildSshArgs,
   getSystemSshBuildArgsFromOperationOptions,
   type SystemSshBuildArgsOptions
 } from '../system-ssh-args'
-import { spawnSystemSshCommand } from '../system-ssh-command'
+import { spawnSystemSshCommandAsync } from '../system-ssh-command'
 import { terminateSystemSsh } from '../system-ssh-termination'
 import {
   isWindowsRemoteHost,
@@ -59,7 +59,8 @@ export async function uploadDirectoryViaSystemSsh(
     return
   }
 
-  const sshPath = findSystemSsh()
+  const sshPath = await resolveSystemSsh()
+  throwIfAborted(options?.signal)
   if (!sshPath) {
     throw new Error('No system ssh binary found. Install OpenSSH to use system SSH transport.')
   }
@@ -265,10 +266,11 @@ async function createWindowsUploadDirectoriesViaPowerShell(
   payload: string,
   options: SystemSshOperationOptions
 ): Promise<void> {
-  const channel = spawnSystemSshCommand(target, makeWindowsCreateDirectoriesCommand(), {
+  const channel = await spawnSystemSshCommandAsync(target, makeWindowsCreateDirectoriesCommand(), {
     wrapCommand: false,
     ...getSystemSshBuildArgsFromOperationOptions(options)
   })
+  throwIfAborted(options.signal)
   const closePromise = awaitWithSystemSshAbort(
     options.signal,
     () => channel.close(),

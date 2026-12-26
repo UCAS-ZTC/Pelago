@@ -1,28 +1,33 @@
 #!/usr/bin/env node
 /**
- * Static-analysis security ratchet: every production HTTP/HTTPS/WebSocket server listener
- * (`http.createServer`, `https.createServer`, `new WebSocketServer`) in `src/main/` MUST either
- * enforce the shared `src/main/security/local-http-origin-guard.ts` guard OR appear in the
- * explicitly audited allowlist below with a documented defense-in-depth rationale.
+ * Static-analysis security ratchet: EVERY individual production HTTP/HTTPS/HTTP2/WebSocket server
+ * listener (`http.createServer`, `https.createServer`, `new http.Server`, `new https.Server`,
+ * `http2.createServer`, `http2.createSecureServer`, `new WebSocketServer`) in `src/main/` MUST
+ * enforce `src/main/security/local-http-origin-guard.ts` PER LISTENER OR appear in the explicitly
+ * audited legacy allowlist below.
  */
 import { globSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import { pathToFileURL } from 'node:url'
 import ts from 'typescript-api'
-import { literalString, propertyName, unwrap } from '../module-requests/static-module-specifiers.mjs'
+import { unwrap } from '../module-requests/static-module-specifiers.mjs'
+import {
+  collectAttachedEventHandlers,
+  createGuardVerifier,
+  findObjectPropertyValue,
+  getAssignedBindingNames,
+  HTTP2_MODULES,
+  HTTP_MODULES,
+  isMemberOf,
+  normalized,
+  parseModuleContext,
+  WS_MODULES
+} from './local-http-server-guard-ast.mjs'
 import { isTestOnlySourcePath } from './test-only-source-path.mjs'
 
 const ROOT = path.resolve(import.meta.dirname, '../../..', '..')
 const SCAN_GLOB = 'src/main/**/*.{ts,tsx,mts,cts,js,mjs,cjs}'
-const HTTP_MODULES = new Set(['http', 'node:http', 'https', 'node:https'])
-const WS_MODULES = new Set(['ws'])
-const GUARD_MODULE_BASENAME = 'local-http-origin-guard'
-const GUARD_EXPORTS = new Set([
-  'checkLocalHttpOriginAndHost',
-  'createLocalHttpOriginGuardListener',
-  'createLocalWsVerifyClient'
-])
 
 /**
  * Explicitly audited pre-existing local HTTP/WS servers in `src/main/` that enforce their own
@@ -64,10 +69,6 @@ export const AUDITED_LOCAL_HTTP_SERVER_ALLOWLIST = new Map([
   ]
 ])
 
-function normalized(filePath) {
-  return filePath.replaceAll('\\', '/')
-}
-
 export function isAuditedMainSourcePath(relPath) {
   const norm = normalized(relPath)
   return (
@@ -79,230 +80,147 @@ export function isAuditedMainSourcePath(relPath) {
   )
 }
 
-function moduleFromCall(node) {
-  const unwrapped = unwrap(node)
-  if (!unwrapped || !ts.isCallExpression(unwrapped)) {
-    return null
-  }
-  const isRequire =
-    ts.isIdentifier(unwrapped.expression) && unwrapped.expression.text === 'require'
-  const isBuiltin =
-    ts.isPropertyAccessExpression(unwrapped.expression) &&
-    ts.isIdentifier(unwrapped.expression.expression) &&
-    unwrapped.expression.expression.text === 'process' &&
-    unwrapped.expression.name.text === 'getBuiltinModule'
-  if (!isRequire && !isBuiltin) {
-    return null
-  }
-  return literalString(unwrapped.arguments[0])
-}
-
-function isGuardModuleSpecifier(specifier) {
-  if (!specifier) {
-    return false
-  }
-  const clean = specifier.replace(/\.[cm]?[jt]sx?$/, '')
-  return clean === GUARD_MODULE_BASENAME || clean.endsWith(`/${GUARD_MODULE_BASENAME}`)
-}
-
 /**
- * Inspects a single source file AST for `http.createServer` / `https.createServer` / `new WebSocketServer`
- * and whether it imports and invokes `local-http-origin-guard`.
+ * Inspects a single source file AST for EVERY individual HTTP/HTTPS/HTTP2/WS listener and verifies
+ * per-listener `local-http-origin-guard` coverage (including `new http.Server()` and `http2.createServer()`).
  */
-export function inspectLocalHttpServerSource(filePath, contents) {
-  // Fast lexical pre-filter avoids parsing thousands of unrelated files; escaped identifiers still fall through to full AST.
+export function inspectLocalHttpServerSource(
+  filePath,
+  contents,
+  sources = null,
+  parsedCache = new Map()
+) {
   if (
     !contents.includes('\\u') &&
-    !/\b(?:createServer|WebSocketServer|Server)\b/.test(contents)
+    (!/(?:http|ws)/i.test(contents) ||
+      !/\b(?:createServer|createSecureServer|WebSocketServer|Server)\b/.test(contents))
   ) {
-    return { serverCalls: [], usesSharedGuard: false }
-  }
-  const source = ts.createSourceFile(filePath, contents, ts.ScriptTarget.Latest, true)
-  if (source.parseDiagnostics.length > 0) {
-    throw new Error(`Cannot parse ${filePath}; local-http-server-guard ratchet must not skip it.`)
+    return { serverCalls: [], unguardedCalls: [], usesSharedGuard: false }
   }
 
-  const httpNamespaces = new Set()
-  const httpCreateServerBindings = new Set()
-  const wsNamespaces = new Set()
-  const wsServerBindings = new Set()
-  const guardNamespaces = new Set()
-  const guardFunctionBindings = new Set()
-
+  const ctx = parseModuleContext(filePath, contents)
+  const verifier = createGuardVerifier(ctx, sources, parsedCache)
+  const attachedEvents = collectAttachedEventHandlers(ctx)
   const serverCalls = []
-  let usesSharedGuard = false
-
-  function registerModuleBinding(specifier, clause) {
-    if (HTTP_MODULES.has(specifier)) {
-      if (clause.name) {
-        httpNamespaces.add(clause.name.text)
-      }
-      const named = clause.namedBindings
-      if (named && ts.isNamespaceImport(named)) {
-        httpNamespaces.add(named.name.text)
-      } else if (named && ts.isNamedImports(named)) {
-        for (const el of named.elements) {
-          if (el.isTypeOnly) {
-            continue
-          }
-          const imported = (el.propertyName ?? el.name).text
-          if (imported === 'createServer') {
-            httpCreateServerBindings.add(el.name.text)
-          }
-        }
-      }
-      return
-    }
-    if (WS_MODULES.has(specifier)) {
-      if (clause.name) {
-        wsNamespaces.add(clause.name.text)
-      }
-      const named = clause.namedBindings
-      if (named && ts.isNamespaceImport(named)) {
-        wsNamespaces.add(named.name.text)
-      } else if (named && ts.isNamedImports(named)) {
-        for (const el of named.elements) {
-          if (el.isTypeOnly) {
-            continue
-          }
-          const imported = (el.propertyName ?? el.name).text
-          if (imported === 'WebSocketServer' || imported === 'Server') {
-            wsServerBindings.add(el.name.text)
-          }
-        }
-      }
-      return
-    }
-    if (isGuardModuleSpecifier(specifier)) {
-      if (clause.name) {
-        guardNamespaces.add(clause.name.text)
-      }
-      const named = clause.namedBindings
-      if (named && ts.isNamespaceImport(named)) {
-        guardNamespaces.add(named.name.text)
-      } else if (named && ts.isNamedImports(named)) {
-        for (const el of named.elements) {
-          if (el.isTypeOnly) {
-            continue
-          }
-          const imported = (el.propertyName ?? el.name).text
-          if (GUARD_EXPORTS.has(imported)) {
-            guardFunctionBindings.add(el.name.text)
-          }
-        }
-      }
-    }
-  }
-
-  function registerRequireDeclaration(node) {
-    if (!node.initializer) {
-      return
-    }
-    const specifier = moduleFromCall(node.initializer)
-    if (!specifier) {
-      return
-    }
-    if (ts.isIdentifier(node.name)) {
-      if (HTTP_MODULES.has(specifier)) {
-        httpNamespaces.add(node.name.text)
-      } else if (WS_MODULES.has(specifier)) {
-        wsNamespaces.add(node.name.text)
-      } else if (isGuardModuleSpecifier(specifier)) {
-        guardNamespaces.add(node.name.text)
-      }
-      return
-    }
-    if (ts.isObjectBindingPattern(node.name)) {
-      for (const el of node.name.elements) {
-        if (!ts.isIdentifier(el.name)) {
-          continue
-        }
-        const keyNode = el.propertyName ?? el.name
-        const key = ts.isIdentifier(keyNode) ? keyNode.text : literalString(keyNode)
-        if (HTTP_MODULES.has(specifier) && key === 'createServer') {
-          httpCreateServerBindings.add(el.name.text)
-        } else if (WS_MODULES.has(specifier) && (key === 'WebSocketServer' || key === 'Server')) {
-          wsServerBindings.add(el.name.text)
-        } else if (isGuardModuleSpecifier(specifier) && GUARD_EXPORTS.has(key)) {
-          guardFunctionBindings.add(el.name.text)
-        }
-      }
-    }
-  }
-
-  function isMemberOf(expr, namespaceSet, expectedName, expectedSpecifierSet) {
-    if (!ts.isPropertyAccessExpression(expr) && !ts.isElementAccessExpression(expr)) {
-      return false
-    }
-    const member = propertyName(expr)
-    if (member !== expectedName) {
-      return false
-    }
-    const target = unwrap(expr.expression)
-    if (target && ts.isIdentifier(target) && namespaceSet.has(target.text)) {
-      return true
-    }
-    const requiredSpec = moduleFromCall(expr.expression)
-    return requiredSpec !== null && expectedSpecifierSet.has(requiredSpec)
-  }
 
   function lineOf(node) {
-    return source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1
+    return ctx.source.getLineAndCharacterOfPosition(node.getStart(ctx.source)).line + 1
   }
 
-  // Pass 1: collect imports / require bindings.
-  function collectBindings(node) {
-    if (
-      ts.isImportDeclaration(node) &&
-      ts.isStringLiteral(node.moduleSpecifier) &&
-      node.importClause &&
-      !node.importClause.isTypeOnly
-    ) {
-      registerModuleBinding(node.moduleSpecifier.text, node.importClause)
-    } else if (ts.isVariableDeclaration(node)) {
-      registerRequireDeclaration(node)
+  function pickHttpListenerArgs(args) {
+    if (!args || args.length === 0) {
+      return []
     }
-    ts.forEachChild(node, collectBindings)
+    const last = unwrap(args.at(-1))
+    if (args.length === 1 && last && ts.isObjectLiteralExpression(last)) {
+      return []
+    }
+    return last ? [last] : []
   }
-  collectBindings(source)
 
-  // Pass 2: locate server instantiations and guard invocations.
-  function visitCalls(node) {
+  function isHttpListenerGuarded(node, args) {
+    const bindingNames = getAssignedBindingNames(node)
+    const directArgs = pickHttpListenerArgs(args)
+    const attachedRequests = []
+    const attachedUpgrades = []
+    for (const name of bindingNames) {
+      const bucket = attachedEvents.get(name)
+      if (bucket) {
+        attachedRequests.push(...bucket.request)
+        attachedUpgrades.push(...bucket.upgrade)
+      }
+    }
+    const requestHandlers = [...directArgs, ...attachedRequests]
+    if (requestHandlers.length === 0) {
+      return false
+    }
+    if (!requestHandlers.every((handler) => verifier.isHttpHandlerGuarded(handler))) {
+      return false
+    }
+    if (attachedUpgrades.length > 0) {
+      return attachedUpgrades.every((handler) => verifier.isUpgradeGuarded(handler))
+    }
+    return true
+  }
+
+  function isWsListenerGuarded(node) {
+    const optsArg = node.arguments?.[0]
+    const verifyClientExpr = optsArg ? findObjectPropertyValue(optsArg, 'verifyClient') : null
+    if (verifyClientExpr && verifier.isWsVerifyGuarded(verifyClientExpr)) {
+      return true
+    }
+    const noServerExpr = optsArg ? findObjectPropertyValue(optsArg, 'noServer') : null
+    const isNoServer = noServerExpr !== null && noServerExpr.kind === ts.SyntaxKind.TrueKeyword
+    if (isNoServer) {
+      const scopes = []
+      for (const name of getAssignedBindingNames(node)) {
+        const bucket = attachedEvents.get(name)
+        if (bucket) {
+          scopes.push(...bucket.handleUpgradeScopes)
+        }
+      }
+      if (scopes.length > 0 && scopes.every((scope) => verifier.isUpgradeGuarded(scope))) {
+        return true
+      }
+    }
+    return false
+  }
+
+  function visit(node) {
     if (ts.isCallExpression(node)) {
       const callee = unwrap(node.expression)
       if (callee) {
         if (
-          (ts.isIdentifier(callee) && httpCreateServerBindings.has(callee.text)) ||
-          isMemberOf(callee, httpNamespaces, 'createServer', HTTP_MODULES)
+          (ts.isIdentifier(callee) && ctx.httpCreateServerBindings.has(callee.text)) ||
+          isMemberOf(callee, ctx.httpNamespaces, ['createServer'], HTTP_MODULES)
         ) {
-          serverCalls.push({ kind: 'http.createServer', line: lineOf(node) })
-        }
-        if (
-          (ts.isIdentifier(callee) && guardFunctionBindings.has(callee.text)) ||
-          ((ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee)) &&
-            GUARD_EXPORTS.has(propertyName(callee)) &&
-            ts.isIdentifier(unwrap(callee.expression)) &&
-            guardNamespaces.has(unwrap(callee.expression).text))
+          serverCalls.push({
+            kind: 'http.createServer',
+            line: lineOf(node),
+            guarded: isHttpListenerGuarded(node, node.arguments)
+          })
+        } else if (
+          (ts.isIdentifier(callee) && ctx.http2CreateServerBindings.has(callee.text)) ||
+          isMemberOf(callee, ctx.http2Namespaces, ['createServer', 'createSecureServer'], HTTP2_MODULES)
         ) {
-          usesSharedGuard = true
+          serverCalls.push({
+            kind: 'http2.createServer',
+            line: lineOf(node),
+            guarded: isHttpListenerGuarded(node, node.arguments)
+          })
         }
       }
     } else if (ts.isNewExpression(node)) {
       const ctor = unwrap(node.expression)
-      if (
-        ctor &&
-        ((ts.isIdentifier(ctor) && wsServerBindings.has(ctor.text)) ||
-          isMemberOf(ctor, wsNamespaces, 'WebSocketServer', WS_MODULES) ||
-          isMemberOf(ctor, wsNamespaces, 'Server', WS_MODULES))
-      ) {
-        serverCalls.push({ kind: 'new WebSocketServer', line: lineOf(node) })
+      if (ctor) {
+        if (
+          (ts.isIdentifier(ctor) && ctx.httpServerCtorBindings.has(ctor.text)) ||
+          isMemberOf(ctor, ctx.httpNamespaces, ['Server'], HTTP_MODULES)
+        ) {
+          serverCalls.push({
+            kind: 'new http.Server',
+            line: lineOf(node),
+            guarded: isHttpListenerGuarded(node, node.arguments)
+          })
+        } else if (
+          (ts.isIdentifier(ctor) && ctx.wsServerBindings.has(ctor.text)) ||
+          isMemberOf(ctor, ctx.wsNamespaces, ['WebSocketServer', 'Server'], WS_MODULES)
+        ) {
+          serverCalls.push({
+            kind: 'new WebSocketServer',
+            line: lineOf(node),
+            guarded: isWsListenerGuarded(node)
+          })
+        }
       }
     }
-    ts.forEachChild(node, visitCalls)
+    ts.forEachChild(node, visit)
   }
-  visitCalls(source)
+  visit(ctx.source)
 
-  return { serverCalls, usesSharedGuard }
+  const unguardedCalls = serverCalls.filter((call) => !call.guarded)
+  const usesSharedGuard = serverCalls.length > 0 && unguardedCalls.length === 0
+  return { serverCalls, unguardedCalls, usesSharedGuard }
 }
 
 export function evaluateLocalHttpServerSources(
@@ -312,13 +230,23 @@ export function evaluateLocalHttpServerSources(
   const unguarded = []
   const guarded = []
   const allowlistedActive = new Set()
+  const parsedCache = new Map()
+  const normalizedSources = new Map(
+    [...sources.entries()].map(([rawFile, text]) => [normalized(rawFile), text])
+  )
 
-  for (const [rawFile, contents] of [...sources.entries()].sort(([a], [b]) => (a < b ? -1 : 1))) {
-    const file = normalized(rawFile)
+  for (const [file, contents] of [...normalizedSources.entries()].sort(([a], [b]) =>
+    a < b ? -1 : 1
+  )) {
     if (!isAuditedMainSourcePath(file)) {
       continue
     }
-    const { serverCalls, usesSharedGuard } = inspectLocalHttpServerSource(file, contents)
+    const { serverCalls, unguardedCalls, usesSharedGuard } = inspectLocalHttpServerSource(
+      file,
+      contents,
+      normalizedSources,
+      parsedCache
+    )
     if (serverCalls.length === 0) {
       continue
     }
@@ -330,7 +258,7 @@ export function evaluateLocalHttpServerSources(
       allowlistedActive.add(file)
       continue
     }
-    unguarded.push({ file, serverCalls })
+    unguarded.push({ file, serverCalls: unguardedCalls })
   }
 
   const staleAllowlist = [...allowlist.keys()]
@@ -355,7 +283,7 @@ export function main(root = ROOT) {
   for (const { file, serverCalls } of unguarded) {
     const lines = serverCalls.map((call) => `${call.kind}@L${call.line}`).join(', ')
     console.error(
-      `::error file=${file}::Unguarded local HTTP/WS listener (${lines}). Every http/https.createServer or WebSocketServer in src/main/ must enforce src/main/security/local-http-origin-guard.ts (Host + Origin + Sec-Fetch-Site DNS-rebinding & cross-site guard) or have a security-audited allowlist entry.`
+      `::error file=${file}::Unguarded local HTTP/WS listener (${lines}). Every http/https/http2 server or WebSocketServer in src/main/ must enforce src/main/security/local-http-origin-guard.ts per listener (Host + Origin + Sec-Fetch-Site DNS-rebinding & cross-site guard) or have a security-audited allowlist entry.`
     )
   }
   for (const entry of staleAllowlist) {

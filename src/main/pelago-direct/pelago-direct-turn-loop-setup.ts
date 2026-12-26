@@ -6,6 +6,7 @@ import type {
 } from '../model-fabric/model-fabric-ir-types'
 import { readRememberedTurnRouting } from '../native-chat/agent-session-wire/journal-ingress/pelago-turn-routing-cache'
 import { withDirectBotTokenSecret } from './pelago-direct-bot-token'
+import { isHostControlledBrowserAvailable } from './pelago-direct-browser-port'
 import {
   createCompactToolController,
   type PelagoDirectCompactToolController
@@ -81,6 +82,8 @@ export async function prepareDirectTurnLoopState(
     mcpTools.length > 0 ? new Map(mcpTools.map((meta) => [meta.qualifiedName, meta])) : undefined
   const webAccessEnabled =
     (params.webAccessPolicy?.enabled ?? true) && params.actsForOwner !== false
+  const hasControlledBrowser =
+    params.hasControlledBrowser ?? (webAccessEnabled && isHostControlledBrowserAvailable())
   const vaultProxyEnabled =
     params.vaultProxyEnabled ??
     (params.actsForOwner === true && Boolean(params.resolveCallerVaultScope))
@@ -90,7 +93,8 @@ export async function prepareDirectTurnLoopState(
     mcpTools,
     params.collabTools ?? [],
     webAccessEnabled,
-    vaultProxyEnabled
+    vaultProxyEnabled,
+    hasControlledBrowser
   )
 
   const policyCheck = await resolveDirectLoopPolicySelection(params, secrets)
@@ -149,7 +153,7 @@ export async function prepareDirectTurnLoopState(
   ) {
     const compactReason = contextProfile.compactToolsMode
       ? `${formatCompactWindowLabel(contextProfile.contextWindowTokens)} context`
-      : `${allAuthorizedTools.length} tools available`
+      : `${compactToolController.totalAuthorizedToolCount} tools available`
     params.emitNotice?.(
       `Compact tool mode enabled for ${activeSelection.modelId} (${compactReason}): loaded ${compactToolController.initialToolCount} core tools with on-demand expansion.`
     )

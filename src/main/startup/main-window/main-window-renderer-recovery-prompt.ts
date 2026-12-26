@@ -7,6 +7,7 @@ import {
   type RendererRecoveryPromptFailure
 } from '../../window/renderer-recovery/renderer-recovery-prompt'
 import { mainProcessState as state } from '../main-process-state'
+import { recreateMainWindowForRecovery } from './main-window-controller'
 import { describeInstallDirAclPoison } from '../windows-install-permissions/windows-install-dir-acl-recovery'
 import { quitFromUserCommand, showMessageBoxOnMainWindow } from './main-window-actions'
 
@@ -28,6 +29,12 @@ export async function showRendererRecoveryPrompt(
     copyToClipboard: (text) => clipboard.writeText(text),
     reload: () => {
       if (!state.mainWindow || state.mainWindow.isDestroyed()) {
+        if (!state.isQuitting) {
+          recordDurableCrashBreadcrumb('renderer_recovery_manual_retry')
+          void recreateMainWindowForRecovery().catch((error: unknown) =>
+            console.warn('[window] Failed to recreate main window during recovery:', error)
+          )
+        }
         return
       }
       recordDurableCrashBreadcrumb('renderer_recovery_manual_retry')

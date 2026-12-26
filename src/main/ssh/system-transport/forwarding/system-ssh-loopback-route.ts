@@ -13,7 +13,7 @@ import {
   type SystemSshBuildArgsOptions,
   type SystemSshLoopbackRouteArgs
 } from '../system-ssh-args'
-import { spawnSystemSshCommand } from '../system-ssh-command'
+import { spawnSystemSshCommandAsync } from '../system-ssh-command'
 import {
   startSystemSshPortForwardProcess,
   waitForSystemSshForwardStartup
@@ -145,19 +145,19 @@ function stopLoopbackForward(
   void signalProcessTree(forwardProcess).catch(killForward)
 }
 
-function probeLoopbackRoute(
+async function probeLoopbackRoute(
   target: SshTarget,
   options: SystemSshBuildArgsOptions,
   signal?: AbortSignal
 ): Promise<void> {
   signal?.throwIfAborted()
-  const channel = spawnSystemSshCommand(target, `echo ${LOOPBACK_ROUTE_PROBE_MARKER}`, {
+  const channel = await spawnSystemSshCommandAsync(target, `echo ${LOOPBACK_ROUTE_PROBE_MARKER}`, {
     ...options,
     nonInteractive: true,
     wrapCommand: false,
     closeStdin: true
   })
-  return new Promise((resolve, reject) => {
+  return await new Promise((resolve, reject) => {
     let stdout = ''
     let settled = false
     const finish = (error?: Error, closeChannel = false): void => {

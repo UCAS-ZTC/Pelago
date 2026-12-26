@@ -122,6 +122,24 @@ export const mainProcessState = {
   tray: null as Tray | null
 }
 
+let mainWindowRecoveryDepth = 0
+
+/**
+ * Runs a genuine destroy+recreate main-window recovery sequence while holding
+ * `mainProcessState.isRecoveringMainWindow === true` so `window-all-closed` does not exit
+ * mid-replacement. Always restores `false` once all nested recoveries settle.
+ */
+export async function runWithMainWindowRecovery<T>(task: () => Promise<T> | T): Promise<T> {
+  mainWindowRecoveryDepth += 1
+  mainProcessState.isRecoveringMainWindow = true
+  try {
+    return await task()
+  } finally {
+    mainWindowRecoveryDepth = Math.max(0, mainWindowRecoveryDepth - 1)
+    mainProcessState.isRecoveringMainWindow = mainWindowRecoveryDepth > 0
+  }
+}
+
 export function gpuFallbackEnvironment(): GpuFallbackEnvironment {
   return {
     appVersion: app.getVersion(),

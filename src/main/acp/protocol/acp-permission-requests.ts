@@ -97,27 +97,34 @@ export function readAcpPermissionRequest(
 
 /**
  * Prevents external ACP CLIs from persisting global/project config rules when the user chooses
- * session-scoped `allow_always`: always downgrade the upstream wire reply to `allow_once` whenever
- * the agent offered an `allow_once` option, while Pelago tracks session grants in memory (W0-05).
+ * session-scoped `allow_always`: downgrades the upstream wire reply to `allow_once` whenever the
+ * agent offered an `allow_once` option, and fails closed (`cancelled`) if no `allow_once` option
+ * exists so `allow_always` NEVER leaks upstream (W0-05).
  */
 export function downgradeAcpAllowAlwaysResponse(
   request: RequestPermissionRequest,
   response: RequestPermissionResponse
-): { response: RequestPermissionResponse; downgradedFromAllowAlways: boolean } {
+): {
+  response: RequestPermissionResponse
+  downgradedFromAllowAlways: boolean
+  blockedAllowAlways: boolean
+} {
   if (response.outcome.outcome !== 'selected') {
-    return { response, downgradedFromAllowAlways: false }
+    return { response, downgradedFromAllowAlways: false, blockedAllowAlways: false }
   }
   const chosen = request.options.find((option) => option.optionId === response.outcome.optionId)
   if (!chosen || chosen.kind !== 'allow_always') {
-    return { response, downgradedFromAllowAlways: false }
+    return { response, downgradedFromAllowAlways: false, blockedAllowAlways: false }
   }
   const allowOnce = request.options.find((option) => option.kind === 'allow_once')
   if (!allowOnce) {
-    return { response, downgradedFromAllowAlways: false }
+    // Fail closed: never leak persistent allow_always upstream when allow_once is unavailable.
+    return { response: cancelled, downgradedFromAllowAlways: false, blockedAllowAlways: true }
   }
   return {
     response: { outcome: { outcome: 'selected', optionId: allowOnce.optionId } },
-    downgradedFromAllowAlways: true
+    downgradedFromAllowAlways: true,
+    blockedAllowAlways: false
   }
 }
 
@@ -165,8 +172,13 @@ export function answerAcpPermission(
             finish(cancelled, 'handler selected an unavailable option')
             return
           }
-          const sanitized = downgradeAcpAllowAlwaysResponse(request, parsed.data).response
-          finish(sanitized)
+          const sanitized = downgradeAcpAllowAlwaysResponse(request, parsed.data)
+          finish(
+            sanitized.response,
+            sanitized.blockedAllowAlways
+              ? 'blocked allow_always because agent did not offer allow_once'
+              : undefined
+          )
         },
         (error) => finish(cancelled, `handler failed: ${String(error)}`)
       )

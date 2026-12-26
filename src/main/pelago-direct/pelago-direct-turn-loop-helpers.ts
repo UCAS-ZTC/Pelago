@@ -94,6 +94,7 @@ export type PelagoDirectTurnParams = DirectReadSandboxOptions &
     vaultSecrets?: readonly string[]
     resolveCallerVaultScope?: () => Promise<VaultProxyCallerScope>
     vaultProxyEnabled?: boolean
+    hasControlledBrowser?: boolean
     allowedTiers?: readonly PelagoRoutableTier[]
     webAccessPolicy?: PelagoWebAccessPolicy
     getWebAccessPolicy?: () => Promise<PelagoWebAccessPolicy>

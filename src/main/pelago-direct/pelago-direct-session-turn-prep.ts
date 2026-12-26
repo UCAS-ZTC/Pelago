@@ -256,6 +256,7 @@ export async function assembleTurnToolsAndBudget(input: {
   return {
     contextProfile,
     hasExposedMcp,
+    hasControlledBrowser,
     hasVaultProxy,
     collabTools,
     toolsDisabled,

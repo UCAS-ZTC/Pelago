@@ -21,6 +21,18 @@ function stripTrailingDot(hostname: string): string {
   return hostname.endsWith('.') ? hostname.slice(0, -1) : hostname
 }
 
+function canonicalizeIpv6(host: string): string | null {
+  if (isIP(host) !== 6) {
+    return null
+  }
+  try {
+    const serialized = new URL(`http://[${host}]/`).hostname
+    return serialized.startsWith('[') && serialized.endsWith(']') ? serialized.slice(1, -1) : null
+  } catch {
+    return null
+  }
+}
+
 function parsePort(rawPort: string): string | null {
   if (!/^\d{1,5}$/.test(rawPort)) {
     return null
@@ -41,14 +53,15 @@ export function parseHostAuthority(rawValue: string): { host: string; port: stri
       return null
     }
     const bare = match[1]!.toLowerCase()
-    if (isIP(bare) !== 6) {
+    const canonical = canonicalizeIpv6(bare)
+    if (!canonical) {
       return null
     }
     if (match[2] !== undefined) {
       const port = parsePort(match[2])
-      return port ? { host: bare, port } : null
+      return port ? { host: canonical, port } : null
     }
-    return { host: bare, port: '' }
+    return { host: canonical, port: '' }
   }
   const firstColon = trimmed.indexOf(':')
   const lastColon = trimmed.lastIndexOf(':')
@@ -121,13 +134,24 @@ export function expectedPortMatches(port: string, expectedPort: number): boolean
   return port === String(expectedPort) || (port === '' && (expectedPort === 80 || expectedPort === 443))
 }
 
-/** Exact loopback hosts (localhost, 127.0.0.0/8, ::1, ::ffff:127.0.0.0/8) — excludes arbitrary *.localhost subdomains. */
+/** Exact loopback hosts (localhost, 127.0.0.0/8, ::1 / expanded IPv6 loopback, ::ffff:127.0.0.0/8) — excludes arbitrary *.localhost subdomains. */
 export function isStrictLoopbackHost(host: string): boolean {
-  if (host === 'localhost' || host === '::1') {
+  const lower = stripTrailingDot(host.trim().toLowerCase())
+  if (lower === 'localhost' || lower === '::1') {
     return true
   }
-  const v4 = host.startsWith('::ffff:') ? host.slice(7) : host
-  return isIP(v4) === 4 && v4.startsWith('127.')
+  if (isIP(lower) === 4) {
+    return lower.startsWith('127.')
+  }
+  const canonical6 = canonicalizeIpv6(lower)
+  if (!canonical6) {
+    return false
+  }
+  if (canonical6 === '::1') {
+    return true
+  }
+  // RFC 4291 IPv4-mapped IPv6 addresses in 127.0.0.0/8 serialize via WHATWG URL as `::ffff:7fXX:XXXX`.
+  return /^::ffff:7f[0-9a-f]{2}:[0-9a-f]{1,4}$/.test(canonical6)
 }
 
 /** Hosts public DNS cannot bind to an attacker domain: IPs, single-label local names, and local suffixes. */
@@ -189,16 +213,12 @@ export function parseAllowedOriginEntries(
       continue
     }
     if (trimmed.includes('://')) {
-      const origin = parseOriginAuthority(trimmed)
-      if (origin) {
-        parsed.push(origin)
-        continue
-      }
-      const wsMatch = /^ws(s?):\/\/([^/?#@\s]+)/i.exec(trimmed)
-      const authority = wsMatch ? parseHostAuthority(wsMatch[2]!) : null
-      if (wsMatch && authority) {
+      const urlMatch = /^(https?|wss?):\/\/([^/?#@\s]+)(?:[/?#].*)?$/i.exec(trimmed)
+      const authority = urlMatch ? parseHostAuthority(urlMatch[2]!) : null
+      if (urlMatch && authority) {
+        const rawScheme = urlMatch[1]!.toLowerCase()
         parsed.push({
-          scheme: wsMatch[1] ? 'https' : 'http',
+          scheme: rawScheme === 'https' || rawScheme === 'wss' ? 'https' : 'http',
           host: authority.host,
           port: authority.port
         })

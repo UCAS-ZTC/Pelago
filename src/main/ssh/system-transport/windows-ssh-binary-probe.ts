@@ -94,7 +94,10 @@ export function deriveGitSshFromGitPath(gitBinaryOrDir: string): string | null {
   if (!cleaned) {
     return null
   }
-  const normalized = win32.normalize(cleaned)
+  const normalized = win32.normalize(cleaned).replace(/\\+$/, '')
+  if (!normalized) {
+    return null
+  }
   const lower = normalized.toLowerCase()
   const suffixes = [
     '\\mingw64\\bin\\git.exe',

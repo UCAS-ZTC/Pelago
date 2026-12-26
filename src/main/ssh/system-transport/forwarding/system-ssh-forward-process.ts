@@ -3,7 +3,7 @@ import { spawnProcess } from '@orca/process-host'
 import { connect } from 'node:net'
 import { createSshOperationAbortError } from '../../connection/ssh-exec-options'
 import { buildForwardProcessSshArgs, type SystemSshBuildArgsOptions } from '../system-ssh-args'
-import { findSystemSsh } from '../system-ssh-binary'
+import { findSystemSsh, resolveSystemSsh } from '../system-ssh-binary'
 import { reserveLocalForwardPort } from './system-ssh-forward-port-reservation'
 import type { SshTarget } from '../../../../shared/remote-runtime/ssh/ssh-types'
 
@@ -27,9 +27,10 @@ export function spawnSystemSshPortForward(
   localPort: number,
   remoteHost: string,
   remotePort: number,
-  options?: SystemSshBuildArgsOptions
+  options?: SystemSshBuildArgsOptions,
+  resolvedSshPath?: string | null
 ): ChildProcess {
-  const sshPath = findSystemSsh()
+  const sshPath = resolvedSshPath === undefined ? findSystemSsh() : resolvedSshPath
   if (!sshPath) {
     throw new Error(
       'No system ssh binary found. Install OpenSSH to use system SSH port forwarding.'
@@ -72,7 +73,7 @@ export function buildSystemSshPortForwardArgs(
 }
 
 /** Only managed tunnels may cancel a master's persisted forward; generic fixed-port callers never do. */
-export function startSystemSshPortForwardProcess(
+export async function startSystemSshPortForwardProcess(
   target: SshTarget,
   localPort: number,
   remoteHost: string,
@@ -85,24 +86,17 @@ export function startSystemSshPortForwardProcess(
     localPort === 0
       ? undefined
       : buildSystemSshPortForwardArgs(target, localPort, remoteHost, remotePort, options)
-  return reserveLocalForwardPort(localPort, orphanArgs).then((boundPort) => {
-    signal?.throwIfAborted()
-    const process = spawnSystemSshPortForward(target, boundPort, remoteHost, remotePort, options)
-    stopOnOwnListenFailure(process, boundPort)
-    return {
-      process,
-      localPort: boundPort,
-      waitForStartup: () => waitForSystemSshForwardStartup(process, boundPort),
-      close: () => waitForSystemSshForwardStop(process),
-      dispose: () => {
-        try {
-          process.kill('SIGTERM')
-        } catch {
-          /* best-effort teardown */
-        }
-      }
-    }
-  })
+  const [boundPort, sshPath] = await Promise.all([reserveLocalForwardPort(localPort, orphanArgs), resolveSystemSsh()])
+  signal?.throwIfAborted()
+  const proc = spawnSystemSshPortForward(target, boundPort, remoteHost, remotePort, options, sshPath)
+  stopOnOwnListenFailure(proc, boundPort)
+  return {
+    process: proc,
+    localPort: boundPort,
+    waitForStartup: () => waitForSystemSshForwardStartup(proc, boundPort),
+    close: () => waitForSystemSshForwardStop(proc),
+    dispose: () => { try { proc.kill('SIGTERM') } catch { /* best-effort teardown */ } }
+  }
 }
 
 /** OpenSSH's report that it could not listen on `localPort`, as opposed to an ssh_config forward. */

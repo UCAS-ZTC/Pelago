@@ -196,6 +196,8 @@ export class LocalhostWorktreeLabelProxy {
       isUpgrade: true
     })
     if (!guard.ok) {
+      this.upgradeSockets.add(socket)
+      socket.once('close', () => this.upgradeSockets.delete(socket))
       rejectLocalUpgradeWithHttpStatus(socket, guard.statusCode)
       return
     }
@@ -241,10 +243,12 @@ export class LocalhostWorktreeLabelProxy {
   }
 
   private routeForRequest(request: IncomingMessage): RegisteredRoute | null {
-    const host =
+    const rawHost =
       String(request.headers.host ?? '')
+        .trim()
         .split(':')[0]
         ?.toLowerCase() ?? ''
+    const host = rawHost.endsWith('.') ? rawHost.slice(0, -1) : rawHost
     if (!host.endsWith(ORCA_LOCALHOST_SUFFIX)) {
       return null
     }

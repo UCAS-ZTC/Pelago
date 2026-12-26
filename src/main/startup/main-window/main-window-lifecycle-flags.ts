@@ -39,6 +39,10 @@ export function markRecoveryReloadInFlight(webContentsId: number, durationMs = 1
   state.recoveryReloadInFlight.mark(webContentsId, durationMs)
 }
 
+export function clearRecoveryReloadInFlight(webContentsId?: number): void {
+  state.recoveryReloadInFlight.clear(webContentsId)
+}
+
 export function isRecoveryReloadInFlight(webContentsId: number): boolean {
   // Consume once for recovery did-finish-load so later genuine reloads still sweep orphaned PTYs.
   return state.recoveryReloadInFlight.matches(webContentsId, { consume: true })

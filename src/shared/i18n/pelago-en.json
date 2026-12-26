@@ -3533,6 +3533,7 @@
       "compactionCountOne": "{{base}} · {{count}} earlier message",
       "compactionCount": "{{base}} · {{count}} earlier messages",
       "compactToolsNotice": "Compact tool mode enabled for {{model}} ({{window}} context): loaded {{count}} core tools with on-demand expansion.",
+      "compactToolsCountNotice": "Compact tool mode enabled for {{model}} ({{total}} tools available): loaded {{count}} core tools with on-demand expansion.",
       "plainChatFallbackNotice": "Model \"{{model}}\" does not support native tool calling. Automatically switched to plain-chat mode; select a tool-capable model in Model Routing Center when you need file, web, or collaboration tools.",
       "chatOnlyConfiguredNotice": "Model \"{{model}}\" is configured or detected as chat-only (no native tool calling). Running without workspace or web tools.",
       "outputLimitNotice": "Response reached the model output token limit and may be incomplete. Send \"continue\" if you want me to finish.",

@@ -25,22 +25,59 @@ function isValidBase64Sha512(value) {
   return Buffer.from(trimmed, 'base64').byteLength === 64
 }
 
+function parseSingleQuotedScalar(trimmed) {
+  let out = ''
+  for (let i = 1; i < trimmed.length; i += 1) {
+    if (trimmed[i] === "'") {
+      if (trimmed[i + 1] === "'") {
+        out += "'"
+        i += 1
+        continue
+      }
+      const trailing = trimmed.slice(i + 1)
+      if (trailing.length === 0 || /^\s+#.*$/.test(trailing)) {
+        return out
+      }
+      throw new Error(`unexpected trailing content after single-quoted YAML scalar: ${trimmed}`)
+    }
+    out += trimmed[i]
+  }
+  throw new Error(`unterminated single-quoted YAML scalar: ${trimmed}`)
+}
+
+function parseDoubleQuotedScalar(trimmed) {
+  let escaped = false
+  for (let i = 1; i < trimmed.length; i += 1) {
+    const ch = trimmed[i]
+    if (escaped) {
+      escaped = false
+      continue
+    }
+    if (ch === '\\') {
+      escaped = true
+      continue
+    }
+    if (ch === '"') {
+      const trailing = trimmed.slice(i + 1)
+      if (trailing.length === 0 || /^\s+#.*$/.test(trailing)) {
+        return JSON.parse(trimmed.slice(0, i + 1))
+      }
+      throw new Error(`unexpected trailing content after double-quoted YAML scalar: ${trimmed}`)
+    }
+  }
+  throw new Error(`unterminated double-quoted YAML scalar: ${trimmed}`)
+}
+
 function unquoteYamlScalar(raw) {
   const trimmed = raw.trim()
   if (trimmed.length === 0) {
     return ''
   }
   if (trimmed.startsWith("'")) {
-    if (trimmed.length < 2 || !trimmed.endsWith("'")) {
-      throw new Error(`unterminated single-quoted YAML scalar: ${trimmed}`)
-    }
-    return trimmed.slice(1, -1).replaceAll("''", "'")
+    return parseSingleQuotedScalar(trimmed)
   }
   if (trimmed.startsWith('"')) {
-    if (trimmed.length < 2 || !trimmed.endsWith('"')) {
-      throw new Error(`unterminated double-quoted YAML scalar: ${trimmed}`)
-    }
-    return JSON.parse(trimmed)
+    return parseDoubleQuotedScalar(trimmed)
   }
   return trimmed.replace(/\s+#.*$/, '').trim()
 }
@@ -105,7 +142,7 @@ function parseLatestYamlDocument(text) {
       }
       seenAnyKey = true
       const rawVal = kv.rawValue.trim()
-      if (/^[|>][+-]?\d*$/.test(rawVal)) {
+      if (/^[|>][+-]?\d*(?:\s+#.*)?$/.test(rawVal)) {
         blockScalarIndent = indent
         continue
       }
@@ -156,7 +193,7 @@ function parseLatestYamlDocument(text) {
       if (!kv) {
         throw new Error(`invalid files[] property at line ${idx + 1}: ${trimmed}`)
       }
-      if (/^[|>][+-]?\d*$/.test(kv.rawValue.trim())) {
+      if (/^[|>][+-]?\d*(?:\s+#.*)?$/.test(kv.rawValue.trim())) {
         blockScalarIndent = indent
         continue
       }

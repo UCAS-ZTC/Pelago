@@ -332,6 +332,11 @@ async function checkPublicAssetHead({
     totalAttempts += rangedRes.attempts
     if (rangedRes.ok && rangedRes.response) {
       contentLength = parseContentRangeTotal(rangedRes.response.headers.get('content-range'))
+      if (contentLength === null && rangedRes.response.status === 200) {
+        contentLength = parsePositiveHeaderLength(
+          rangedRes.response.headers.get('content-length')
+        ).value
+      }
       await cancelResponseBody(rangedRes.response)
     }
   }

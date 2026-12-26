@@ -141,8 +141,18 @@ jobs:
         run: |
           pnpm exec vitest run --config config/vitest.config.ts \
             src/main/pelago-direct \
+            src/main/acp/requests/w0-05-acp-session-permissions.test.ts \
+            src/main/ai-vault-search/query/session-search-cjk.test.ts \
+            src/main/power/w0-02-awake-and-install-blocking.test.ts \
+            src/main/runtime/rpc/methods/structured-sessions/conversation/w0-04-05-recovery-and-revoke-rpc.test.ts \
+            src/main/sqlite/open-wal-database.test.ts \
+            src/main/sqlite/pelago-storage-reclaim.test.ts \
+            src/main/sqlite/sqlite-schema-write-floor.test.ts \
+            src/main/startup/quit/w0-04-update-recovery-and-window-guards.test.ts \
             src/main/security \
             src/main/ssh/system-transport/system-ssh-binary.test.ts \
+            config/scripts/ci/unit-selection/check-test-file-runners.test.mjs \
+            config/scripts/release/verify-release-feed.test.ts \
             config/scripts/static-analysis/process-boundaries/check-local-http-server-guard-ratchet.test.mjs \
             src/main/pelago-grounding \
             src/main/pelago-a2a \
@@ -209,6 +219,7 @@ jobs:
             src/shared/agent-launch/catalog/pelago-external-agent-policy.test.ts \
             src/shared/agent-session/lifecycle/provider-switch/pelago-provider-handle-pool.test.ts \
             src/shared/model-fabric/model-fabric-batch-keys.test.ts \
+            src/shared/text/cjk-tokenizer.test.ts \
             src/preload/browser/extensions/web-store/browser-extension-web-store-wording.test.ts \
             src/cli/bots/pelago-delegation.test.ts \
             src/cli/bots/pelago-pipelines.test.ts \
@@ -229,6 +240,14 @@ jobs:
             src/renderer/src/components/automations/authoring/AutomationBotTargetFields.test.tsx \
             src/renderer/src/components/cmd-j/pelago-quick-actions-policy.test.tsx \
             src/renderer/src/components/new-workspace/composer/new-workspace-pelago-direct-eligibility.test.ts \
+            src/renderer/src/components/native-chat/attachments/chips/native-chat-failed-attachment-retry.test.tsx \
+            src/renderer/src/components/native-chat/composer/submit/native-chat-morph-coyote-guard.test.tsx \
+            src/renderer/src/components/native-chat/conversation/turns/native-chat-ttft-estimate.test.tsx \
+            src/renderer/src/components/native-chat/messages/diagnostics/provider-error-summary.test.tsx \
+            src/renderer/src/components/native-chat/messages/notices/pelago-direct-notice-i18n.test.ts \
+            src/renderer/src/components/native-chat/prompts/native-chat-question-draft-recovery.test.tsx \
+            src/renderer/src/components/native-chat/prompts/native-chat-typing-approval-guard.test.tsx \
+            src/renderer/src/components/settings/advanced/PelagoStorageDiagnosticsCard.test.tsx \
             src/renderer/src/components/settings/advanced/account-deletion/DeleteAccountDialogContent.test.tsx \
             src/renderer/src/components/bots/bot-connectors.test.tsx \
             src/renderer/src/components/bots/ImportBotDialog.test.tsx \
@@ -275,6 +294,7 @@ jobs:
             src/renderer/src/i18n/renderer-i18n-catalog-load.test.ts \
             src/renderer/src/lib/drafts \
             src/renderer/src/lib/editor/appearance/nebula-aura-default-theme.test.ts \
+            src/renderer/src/lib/overlay-interaction/submenu-safe-triangle.test.tsx \
             src/renderer/src/lib/pelago-user-error.test.ts \
             src/renderer/src/lib/source-control/ai/pelago-direct-auto-launch.test.ts \
             src/renderer/src/pelago-shell

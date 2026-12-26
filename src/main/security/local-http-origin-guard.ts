@@ -225,7 +225,7 @@ export function checkLocalHttpOriginAndHost(
   if (!originCheck.allExplicitlyAllowlisted) {
     const fetchSites = collectHeaderValues(req, 'sec-fetch-site').map((v) => v.trim().toLowerCase())
     const allowPassive =
-      options.mode === 'paired-browser' &&
+      (options.mode === 'paired-browser' || options.mode === 'strict-worktree-label-proxy') &&
       !options.isUpgrade &&
       isPassiveTopLevelDocumentNavigation(req)
     for (const site of fetchSites) {
@@ -241,13 +241,27 @@ export function checkLocalHttpOriginAndHost(
   return { ok: true, host: parsedHost.host, port: parsedHost.port }
 }
 
-/** Rejects a raw HTTP Upgrade socket with a well-formed 403 response and closes it cleanly. */
+/** Rejects a raw HTTP Upgrade socket with a well-formed 403 response and destroys it cleanly. */
 export function rejectLocalUpgradeWithHttpStatus(socket: Duplex, statusCode = 403): void {
-  if (!socket.destroyed) {
-    socket.end(
-      `HTTP/1.1 ${statusCode} Forbidden\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: 9\r\nConnection: close\r\n\r\nForbidden`
-    )
+  if (socket.destroyed) {
+    return
   }
+  const destroySafely = (): void => {
+    if (!socket.destroyed) {
+      socket.destroy()
+    }
+  }
+  socket.on('error', destroySafely)
+  const closeTimer = setTimeout(destroySafely, 1_000)
+  closeTimer.unref?.()
+  socket.once('close', () => clearTimeout(closeTimer))
+  socket.once('end', () => {
+    clearTimeout(closeTimer)
+    destroySafely()
+  })
+  socket.end(
+    `HTTP/1.1 ${statusCode} Forbidden\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: 9\r\nConnection: close\r\n\r\nForbidden`
+  )
 }
 
 /** Wraps an HTTP RequestListener with Host + Origin + Sec-Fetch-Site validation. */

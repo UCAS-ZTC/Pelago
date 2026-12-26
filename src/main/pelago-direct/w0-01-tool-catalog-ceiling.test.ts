@@ -403,4 +403,106 @@ describe('W0-01: Model Routing Center outbound tool-count guard', () => {
       svc.close()
     }
   })
+
+  it('preserves ir.toolChoice forced/allowed_tools past index 120 and slices overflow descriptions by Unicode code points', () => {
+    const warn = vi.fn()
+    // Build a description with a surrogate-pair emoji right across UTF-16 index 158..160.
+    const emojiDesc = `${'a'.repeat(158)}\u{1F680}\u{20000}trailing-text`
+    const rawTools: ModelFabricIrTool[] = [
+      ...Array.from({ length: 135 }, (_, i) =>
+        makeTool(`mcp__bulk__tool_${i}`, i === 0 ? emojiDesc : 'y'.repeat(240))
+      ),
+      makeTool('read_file', 'Read file'),
+      makeTool(ENABLE_TOOLS_TOOL_NAME, 'Enable deferred tools')
+    ]
+
+    const forcedSingle = guardOutboundIrToolCatalog(
+      { ...makeIrWithTools(rawTools), toolChoice: { kind: 'tool', name: 'mcp__bulk__tool_134' } },
+      meta,
+      { warn }
+    )
+    expect(forcedSingle.truncated).toBe(true)
+    expect(forcedSingle.ir.tools).toHaveLength(120)
+    expect(forcedSingle.ir.tools[0]?.name).toBe('mcp__bulk__tool_134')
+    const compactedEmojiTool = forcedSingle.ir.tools.find((t) => t.name === 'mcp__bulk__tool_0')
+    expect(compactedEmojiTool?.description).toBeDefined()
+    expect(compactedEmojiTool!.description!.isWellFormed()).toBe(true)
+    expect(compactedEmojiTool!.description!.endsWith('\u2026')).toBe(true)
+    expect(Array.from(compactedEmojiTool!.description!).length).toBeLessThanOrEqual(160)
+
+    const forcedAllowed = guardOutboundIrToolCatalog(
+      {
+        ...makeIrWithTools(rawTools),
+        toolChoice: {
+          kind: 'allowed_tools',
+          names: ['mcp__bulk__tool_130', 'mcp__bulk__tool_134'],
+          mode: 'any'
+        }
+      },
+      meta,
+      { warn }
+    )
+    const allowedNames = new Set(forcedAllowed.ir.tools.map((t) => t.name))
+    expect(allowedNames.has('mcp__bulk__tool_130')).toBe(true)
+    expect(allowedNames.has('mcp__bulk__tool_134')).toBe(true)
+    expect(allowedNames.has('read_file')).toBe(true)
+  })
+
+  it('includes hasControlledBrowser tools in compact-mode tool count notice inside prepareDirectTurnLoopState', async () => {
+    const store = {
+      listProviders: async () => ({
+        providers: [makeCloudProvider(200_000)],
+        routeGroups: [],
+        recoveredFromBackup: false
+      })
+    }
+    const noticesWithoutBrowser: string[] = []
+    const noticesWithBrowser: string[] = []
+    const baseInput = {
+      agent: 'pelago-direct' as const,
+      launchDirectory: process.cwd(),
+      turnScope: { kind: 'turn' as const, turnItemId: 'turn-browser-count' },
+      selection: { providerId: 'cloud-anth', modelId: 'claude-sonnet-4-6' },
+      policyVerified: true,
+      systemPrompts: ['System prompt'],
+      history: [],
+      userParts: [{ kind: 'text' as const, text: 'Hello' }],
+      permissionMode: 'ask' as const,
+      interactionMode: 'default' as const,
+      readOnlyMode: null,
+      alwaysAllowed: new Set<string>(),
+      prompts: new PelagoDirectPromptRegistry(),
+      sink: makeSink(),
+      modelFabricService: { streamIr: vi.fn(), store } as never,
+      signal: new AbortController().signal,
+      mcpTools: makeMcpTools(25)
+    }
+
+    const withoutBrowser = await prepareDirectTurnLoopState(
+      {
+        ...baseInput,
+        sessionId: 'sess-w0-01-no-browser',
+        hasControlledBrowser: false,
+        emitNotice: (text) => noticesWithoutBrowser.push(text)
+      },
+      4
+    )
+    const withBrowser = await prepareDirectTurnLoopState(
+      {
+        ...baseInput,
+        sessionId: 'sess-w0-01-with-browser',
+        hasControlledBrowser: true,
+        emitNotice: (text) => noticesWithBrowser.push(text)
+      },
+      4
+    )
+    expect(withoutBrowser.ok).toBe(true)
+    expect(withBrowser.ok).toBe(true)
+    if (withoutBrowser.ok && withBrowser.ok) {
+      const countWithout = withoutBrowser.state.compactToolController!.totalAuthorizedToolCount
+      const countWith = withBrowser.state.compactToolController!.totalAuthorizedToolCount
+      expect(countWith).toBeGreaterThan(countWithout)
+      expect(noticesWithBrowser.some((n) => n.includes(`(${countWith} tools available)`))).toBe(true)
+    }
+  })
 })

@@ -3,6 +3,8 @@ import type { Translate } from '@/i18n/use-translate'
 
 const COMPACT_TOOLS_NOTICE_RE =
   /^Compact tool mode enabled for (.+?) \((.+?) context\): loaded (\d+) core tools with on-demand expansion\.$/
+const COMPACT_TOOLS_COUNT_NOTICE_RE =
+  /^Compact tool mode enabled for (.+?) \((\d+) tools available\): loaded (\d+) core tools with on-demand expansion\.$/
 const PLAIN_CHAT_FALLBACK_RE =
   /^Model "(.+?)" does not support native tool calling\. Automatically switched to plain-chat mode;/
 const CHAT_ONLY_CONFIGURED_RE =
@@ -107,6 +109,18 @@ export function localizePelagoDirectTurnNotice(text: string, t: Translate): stri
       'pelago.direct.compactToolsNotice',
       'Compact tool mode enabled for {{model}} ({{window}} context): loaded {{count}} core tools with on-demand expansion.',
       { model: compactMatch[1], window: compactMatch[2], count: Number(compactMatch[3]) }
+    )
+  }
+  const compactCountMatch = COMPACT_TOOLS_COUNT_NOTICE_RE.exec(trimmed)
+  if (compactCountMatch?.[1] && compactCountMatch[2] && compactCountMatch[3]) {
+    return t(
+      'pelago.direct.compactToolsCountNotice',
+      'Compact tool mode enabled for {{model}} ({{total}} tools available): loaded {{count}} core tools with on-demand expansion.',
+      {
+        model: compactCountMatch[1],
+        total: Number(compactCountMatch[2]),
+        count: Number(compactCountMatch[3])
+      }
     )
   }
   const fallbackMatch = PLAIN_CHAT_FALLBACK_RE.exec(trimmed)

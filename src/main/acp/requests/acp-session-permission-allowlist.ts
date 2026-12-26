@@ -4,41 +4,9 @@ import type {
   RequestPermissionResponse
 } from '../generated/acp-protocol.generated'
 import { downgradeAcpAllowAlwaysResponse } from '../protocol/acp-permission-requests'
+import { deriveAcpPermissionGrantKey } from './acp-permission-grant-key'
 
-function readNestedString(obj: unknown, ...keys: string[]): string | null {
-  let cursor: unknown = obj
-  for (const key of keys) {
-    if (!cursor || typeof cursor !== 'object' || !(key in cursor)) {
-      return null
-    }
-    cursor = (cursor as Record<string, unknown>)[key]
-  }
-  return typeof cursor === 'string' && cursor.trim().length > 0 ? cursor.trim() : null
-}
-
-/**
- * Derives a stable, tool-scoped key for an external ACP permission request so "Allow for this session"
- * auto-approves subsequent matching requests within the same Pelago session without granting unrelated tools.
- */
-export function deriveAcpPermissionGrantKey(request: RequestPermissionRequest): string {
-  const toolCall = request.toolCall as Record<string, unknown>
-  const explicitName =
-    readNestedString(toolCall, 'name') ??
-    readNestedString(toolCall, '_meta', 'goose', 'toolCall', 'toolName') ??
-    readNestedString(toolCall, '_meta', 'toolName')
-  const kind = readNestedString(toolCall, 'kind')
-  if (explicitName) {
-    return `acp:tool:${explicitName.toLowerCase()}${kind ? `:${kind.toLowerCase()}` : ''}`
-  }
-  if (kind) {
-    return `acp:kind:${kind.toLowerCase()}`
-  }
-  const title = readNestedString(toolCall, 'title')
-  if (title) {
-    return `acp:title:${title.toLowerCase().slice(0, 80)}`
-  }
-  return 'acp:default'
-}
+export { deriveAcpPermissionGrantKey }
 
 export function isAcpAllowAlwaysSelected(
   request: RequestPermissionRequest,
@@ -64,12 +32,14 @@ export class AcpSessionPermissionAllowlist {
   }
 
   has(request: RequestPermissionRequest): boolean {
-    return this.allowedKeys.has(deriveAcpPermissionGrantKey(request))
+    const key = deriveAcpPermissionGrantKey(request)
+    return key !== null && this.allowedKeys.has(key)
   }
 
   /**
-   * Intercepts a user's reply to an ACP permission prompt: if `allow_always` was chosen, records the
-   * permission in this session's in-memory allowlist and returns an `allow_once` wire reply upstream.
+   * Intercepts a user's reply to an ACP permission prompt: if `allow_always` was chosen, downgrades
+   * the upstream wire reply to `allow_once` (or fails closed to `cancelled` if unavailable) and
+   * records a strictly scoped in-memory grant ONLY when `deriveAcpPermissionGrantKey` succeeds.
    */
   recordAndSanitizeReply(
     request: RequestPermissionRequest,
@@ -78,13 +48,18 @@ export class AcpSessionPermissionAllowlist {
     if (!isAcpAllowAlwaysSelected(request, response)) {
       return { response, recordedGrantKey: null }
     }
-    const key = deriveAcpPermissionGrantKey(request)
-    this.allowedKeys.add(key)
     const downgraded = downgradeAcpAllowAlwaysResponse(request, response)
+    if (!downgraded.downgradedFromAllowAlways) {
+      return { response: downgraded.response, recordedGrantKey: null }
+    }
+    const key = deriveAcpPermissionGrantKey(request)
+    if (key !== null) {
+      this.allowedKeys.add(key)
+    }
     return { response: downgraded.response, recordedGrantKey: key }
   }
 
-  /** Returns an immediate `allow_once` reply when a matching tool was already allowed in this session. */
+  /** Returns an immediate `allow_once` reply when a matching scoped tool was already allowed in this session. */
   matchAutoApprove(request: RequestPermissionRequest): RequestPermissionResponse | null {
     if (!this.has(request)) {
       return null

@@ -6932,6 +6932,7 @@
       "compactionCountOne": "{{base}} · 已归纳 {{count}} 条早期消息",
       "compactionCount": "{{base}} · 已归纳 {{count}} 条早期消息",
       "compactToolsNotice": "已为 {{model}}（{{window}} 上下文）启用精简工具模式：首轮加载 {{count}} 个核心工具，其余能力按需动态展开。",
+      "compactToolsCountNotice": "已为 {{model}}（共 {{total}} 个可用工具）启用精简工具模式：首轮加载 {{count}} 个核心工具，其余能力按需动态展开。",
       "plainChatFallbackNotice": "模型「{{model}}」不支持原生工具调用，已自动切换为纯聊天模式；如需文件、联网或团队协作工具，请在「模型路由中心」选择支持工具的模型。",
       "chatOnlyConfiguredNotice": "模型「{{model}}」已配置或识别为仅纯聊天（不支持原生工具调用），本次对话不加载工作区与联网工具。",
       "outputLimitNotice": "本次回复已达到单轮输出长度上限，内容可能尚未写完；如需补充完整，请回复「继续」。",

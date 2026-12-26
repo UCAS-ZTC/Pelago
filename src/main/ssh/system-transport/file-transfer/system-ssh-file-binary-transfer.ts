@@ -10,7 +10,7 @@ import {
   getSystemSshBuildArgsFromOperationOptions,
   type SystemSshBuildArgsOptions
 } from '../system-ssh-args'
-import { spawnSystemSshCommand } from '../system-ssh-command'
+import { spawnSystemSshCommandAsync } from '../system-ssh-command'
 import { isWindowsRemoteHost, type RemoteHostPlatform } from '../../remote-host/ssh-remote-platform'
 import { powerShellCommand } from '../../remote-exec/ssh-remote-powershell'
 import { quotePowerShellLiteral as powerShellLiteral } from '../../../../shared/shell/launch/powershell-native-argument'
@@ -49,7 +49,7 @@ export async function downloadFileViaSystemSsh(
   const command = isWindows
     ? makeWindowsReadFileCommand(remotePath)
     : `cat ${quotePosixShell(remotePath)}`
-  const channel = spawnSystemSshCommand(target, command, {
+  const channel = await spawnSystemSshCommandAsync(target, command, {
     wrapCommand: !isWindows,
     closeStdin: true,
     ...getSystemSshBuildArgsFromOperationOptions(options)
@@ -96,7 +96,7 @@ export async function writeBufferViaSystemSsh(
     return
   }
 
-  const channel = spawnSystemSshCommand(
+  const channel = await spawnSystemSshCommandAsync(
     target,
     makePosixWriteFileCommand(remotePath, options),
     getSystemSshBuildArgsFromOperationOptions(options)
@@ -151,7 +151,7 @@ export async function uploadFileViaSystemSsh(
       return
     }
 
-    const channel = spawnSystemSshCommand(
+    const channel = await spawnSystemSshCommandAsync(
       target,
       makePosixWriteFileCommand(remotePath, options),
       getSystemSshBuildArgsFromOperationOptions(options)

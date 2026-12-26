@@ -3,7 +3,10 @@ export function shouldQuitWhenAllWindowsClosed(options: {
   isQuitting: boolean
   isServeMode: boolean
   hasOpenedMainWindow: boolean
-  /** Defensive guard (W0-04 / Alma PM-186): never quit mid-recovery while recreating or reloading the main window. */
+  /**
+   * Defensive guard (W0-04 / Alma PM-186): true ONLY during genuine destroy+recreate main window
+   * recovery (never for in-place reloads, so normal user X close on Windows/Linux always quits).
+   */
   isRecoveringMainWindow?: boolean
 }): boolean {
   if (options.isQuitting) {

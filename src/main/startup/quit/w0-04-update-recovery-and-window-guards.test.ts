@@ -22,8 +22,28 @@ import {
   UPDATE_QUIT_RECOVERY_TTL_MS
 } from '../../runtime/recovery/update-quit-recovery-snapshot'
 import { isWindowDevToolsEnabled } from '../../window/security/window-devtools-policy'
+import { mainProcessState, runWithMainWindowRecovery } from '../main-process-state'
 import { createWebContentsTimedFlag } from '../main-window/web-contents-timed-flag'
+import { installWindowAllClosedHandler } from './window-all-closed-quit-handler'
 import { shouldQuitWhenAllWindowsClosed } from './window-all-closed-quit-policy'
+
+const mockElectronApp = vi.hoisted(() => {
+  const listeners = new Map<string, (() => void)[]>()
+  return {
+    listeners,
+    on: vi.fn((event: string, cb: () => void) => {
+      const list = listeners.get(event) ?? []
+      list.push(cb)
+      listeners.set(event, list)
+    }),
+    quit: vi.fn(),
+    getVersion: () => '0.1.32'
+  }
+})
+
+vi.mock('electron', () => ({
+  app: mockElectronApp
+}))
 
 const tempDirs: string[] = []
 
@@ -288,6 +308,64 @@ describe('W0-04: window-all-closed recovery guard & packaged devTools gate', () 
     expect(timed.isActive()).toBe(true)
     timed.clear(42)
     expect(timed.isActive()).toBe(false)
+  })
+
+  it('allows normal user X close within 10s of recoveryReloadInFlight and only blocks quit during runWithMainWindowRecovery', async () => {
+    const prevPlatform = Object.getOwnPropertyDescriptor(process, 'platform')
+    Object.defineProperty(process, 'platform', { value: 'win32', configurable: true })
+    mockElectronApp.listeners.clear()
+    mockElectronApp.on.mockClear()
+    mockElectronApp.quit.mockClear()
+
+    mainProcessState.isQuitting = false
+    mainProcessState.isServeMode = false
+    mainProcessState.hasOpenedMainWindow = true
+    mainProcessState.isRecoveringMainWindow = false
+    mainProcessState.recoveryReloadInFlight.clear()
+
+    try {
+      installWindowAllClosedHandler()
+      const handlers = mockElectronApp.listeners.get('window-all-closed') ?? []
+      expect(handlers).toHaveLength(1)
+      const fireWindowAllClosed = handlers[0]!
+
+      // 1. In-place recovery reload is active (10s TTL), user clicks X (isQuitting === false) -> MUST quit!
+      mainProcessState.recoveryReloadInFlight.mark(77, 10_000)
+      expect(mainProcessState.recoveryReloadInFlight.isActive()).toBe(true)
+      fireWindowAllClosed()
+      expect(mockElectronApp.quit).toHaveBeenCalledTimes(1)
+
+      // 2. Genuine destroy+recreate recovery via runWithMainWindowRecovery -> MUST NOT quit mid-recovery!
+      mockElectronApp.quit.mockClear()
+      await runWithMainWindowRecovery(async () => {
+        expect(mainProcessState.isRecoveringMainWindow).toBe(true)
+        fireWindowAllClosed()
+        expect(mockElectronApp.quit).not.toHaveBeenCalled()
+        // Nested recovery preserves true until outer completes.
+        await runWithMainWindowRecovery(() => {
+          expect(mainProcessState.isRecoveringMainWindow).toBe(true)
+        })
+        expect(mainProcessState.isRecoveringMainWindow).toBe(true)
+      })
+      expect(mainProcessState.isRecoveringMainWindow).toBe(false)
+
+      // 3. Even if destroy+recreate throws, isRecoveringMainWindow resets cleanly to false so user X close works.
+      await expect(
+        runWithMainWindowRecovery(async () => {
+          expect(mainProcessState.isRecoveringMainWindow).toBe(true)
+          throw new Error('window recreate failed')
+        })
+      ).rejects.toThrow('window recreate failed')
+      expect(mainProcessState.isRecoveringMainWindow).toBe(false)
+      fireWindowAllClosed()
+      expect(mockElectronApp.quit).toHaveBeenCalledTimes(1)
+    } finally {
+      mainProcessState.recoveryReloadInFlight.clear()
+      mainProcessState.isRecoveringMainWindow = false
+      if (prevPlatform) {
+        Object.defineProperty(process, 'platform', prevPlatform)
+      }
+    }
   })
 
   it('disables devTools in packaged builds unless explicitly opted in via PELAGO_ALLOW_DEVTOOLS=1', () => {
