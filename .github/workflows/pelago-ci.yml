@@ -83,8 +83,12 @@ jobs:
             src/main/pelago-presentations
             src/main/references
             src/main/support
+            src/main/browser/mv3-extension
+            src/main/computer-use
+            src/main/speech/tts
             src/main/window/pip
             src/main/window/quick-chat
+            src/main/bots/memory-index
             src/main/bots/pelago-pipelines
             src/main/bots/pelago-artifacts
             src/main/bots/pelago-model-routing
@@ -100,6 +104,7 @@ jobs:
             src/main/agent-cli-update
             src/main/agent-hooks/gate
             src/shared/approvals
+            src/shared/browser/mv3-extension
             src/shared/im-bridge
             src/shared/model-fabric
             src/shared/pelago-a2a
@@ -112,6 +117,7 @@ jobs:
             src/shared/ztc-events
             src/renderer/src/components/bots
             src/renderer/src/components/focus-capsule
+            src/renderer/src/components/generative-widget
             src/renderer/src/components/pelago-a2a
             src/renderer/src/components/pelago-drafts
             src/renderer/src/components/pelago-evidence
@@ -122,6 +128,8 @@ jobs:
             src/renderer/src/components/pip
             src/renderer/src/components/quick-chat
             src/renderer/src/components/settings/bots/ztc-shared
+            src/renderer/src/components/settings/browser/mv3
+            src/renderer/src/components/speech
             src/renderer/src/components/ztc-dashboard
             src/renderer/src/components/ztc-events
             src/renderer/src/lib/drafts
@@ -133,6 +141,7 @@ jobs:
           PELAGO_RENDERER_DIRS=(
             src/renderer/src/components/bots
             src/renderer/src/components/focus-capsule
+            src/renderer/src/components/generative-widget
             src/renderer/src/components/pelago-a2a
             src/renderer/src/components/pelago-drafts
             src/renderer/src/components/pelago-evidence
@@ -143,6 +152,8 @@ jobs:
             src/renderer/src/components/pip
             src/renderer/src/components/quick-chat
             src/renderer/src/components/settings/bots/ztc-shared
+            src/renderer/src/components/settings/browser/mv3
+            src/renderer/src/components/speech
             src/renderer/src/components/ztc-dashboard
             src/renderer/src/components/ztc-events
             src/renderer/src/lib/drafts
@@ -185,9 +196,14 @@ jobs:
             src/main/pelago-presentations \
             src/main/references \
             src/main/support \
+            src/main/browser/mv3-extension \
+            src/main/computer-use \
+            src/main/speech/tts \
+            src/main/plugins/hooks/blind-review-isolation.test.ts \
             src/main/ipc/settings/shared-draft-storage.test.ts \
             src/main/ipc/plugins/plugin-applied-theme-snapshot-ipc.test.ts \
             src/main/persistence/applying-settings/terminal-settings-migrations.test.ts \
+            src/main/bots/memory-index \
             src/main/bots/pelago-pipelines \
             src/main/bots/pelago-artifacts \
             src/main/bots/pelago-vault \
@@ -200,6 +216,7 @@ jobs:
             src/main/bots/ztc-shared \
             src/main/bots/ztc-events \
             src/main/bots/pelago-bot-chat-merge-context.test.ts \
+            src/main/bots/pelago-hotspot-team.test.ts \
             src/main/bots/pelago-employee-ide-persona.test.ts \
             src/main/bots/bot-new-record.test.ts \
             src/main/bots/bot-change-notices.test.ts \
@@ -207,6 +224,7 @@ jobs:
             src/main/bots/bot-preamble-direct.test.ts \
             src/main/bots/tool-oauth/bot-tool-oauth.test.ts \
             src/main/agent-hooks/gate \
+            src/main/agent-hooks/external-cli-hibernation.test.ts \
             src/main/agent-hooks/installation/pelago-external-agent-background-gates.test.ts \
             src/main/agent-hooks/installation/scripts/hook-token-argv-isolation.test.ts \
             src/main/claude/hooks/claude-managed-event-hook.test.ts \
@@ -267,6 +285,7 @@ jobs:
             src/cli/bots/pelago-pipelines.test.ts \
             src/cli/bots/pelago-pipelines-v018.test.ts \
             src/cli/bots/ztc-shared-memory.test.ts \
+            src/cli/browser/browser-mv3.test.ts \
             src/cli/output/pelago-cli-brand-hygiene.test.ts \
             src/cli/discovery/help.test.ts \
             src/cli/discovery/pelago-cli-help-brand.test.ts \
@@ -286,6 +305,7 @@ jobs:
             src/renderer/src/components/native-chat-recovery/toast/PelagoUpdateRecoveryToastHost.test.tsx \
             src/renderer/src/components/native-chat/attachments/chips/native-chat-failed-attachment-retry.test.tsx \
             src/renderer/src/components/native-chat/composer/native-chat-composer-w2-01.test.tsx \
+            src/renderer/src/components/native-chat/composer/controls/NativeChatBlindReviewToggle.test.tsx \
             src/renderer/src/components/native-chat/composer/submit/native-chat-morph-coyote-guard.test.tsx \
             src/renderer/src/components/native-chat/conversation/turns/native-chat-ttft-estimate.test.tsx \
             src/renderer/src/components/native-chat/mentions/PelagoReferenceChip.test.tsx \
@@ -304,6 +324,7 @@ jobs:
             src/renderer/src/components/bots/NewBotDialog.target-department.test.tsx \
             src/renderer/src/components/bots/items/ItemAutomationChip.test.tsx \
             src/renderer/src/components/focus-capsule \
+            src/renderer/src/components/generative-widget \
             src/renderer/src/components/mobile/MobilePageContent.standalone.test.tsx \
             src/renderer/src/components/onboarding/AgentStep.pelago-policy.test.tsx \
             src/renderer/src/components/pelago-a2a \
