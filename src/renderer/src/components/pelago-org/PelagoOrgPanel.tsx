@@ -414,11 +414,7 @@ export function PelagoOrgPanel({
         onSaved={onRefresh}
       />
 
-      <PelagoHotspotTeamDialog
-        open={hotspotTeamOpen}
-        target={target}
-        onClose={() => setHotspotTeamOpen(false)}
-      />
+      <PelagoHotspotTeamDialog open={hotspotTeamOpen} target={target} onClose={() => setHotspotTeamOpen(false)} />
     </div>
   )
 }

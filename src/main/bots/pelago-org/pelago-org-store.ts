@@ -163,7 +163,7 @@ export class PelagoOrgStore {
   shrinkMemory(): void { shrinkAndReclaimIdleWalDatabase(this.db) }
 
   appendAudit(input: PelagoAuditAppendInput, now = Date.now()): PelagoGovernanceAuditRecord {
-    const auditId = `A-${randomUUID().slice(0, 8)}`
+    const auditId = `A-${randomUUID().replaceAll('-', '').slice(0, 16)}`
     this.db.prepare(
       'INSERT INTO pelago_governance_audit (audit_id, actor_kind, actor_bot_id, actor_bot_name, authorized_by_bot_id, delegation_id, action, target_id, summary, reason, before_json, after_json, rolled_back_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)'
     ).run(
@@ -194,7 +194,7 @@ export class PelagoOrgStore {
     const proposalId =
       typeof input.proposalId === 'string' && /^P-[a-zA-Z0-9_-]{6,32}$/.test(input.proposalId)
         ? input.proposalId
-        : `P-${randomUUID().slice(0, 8)}`
+        : `P-${randomUUID().replaceAll('-', '').slice(0, 16)}`
     this.db.prepare(
       "INSERT INTO pelago_governance_proposals (proposal_id, actor_bot_id, actor_bot_name, authorized_by_bot_id, delegation_id, action, target_id, summary, reason, payload_json, status, decision_note, created_at, decided_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', NULL, ?, NULL)"
     ).run(

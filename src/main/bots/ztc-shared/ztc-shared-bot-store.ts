@@ -14,7 +14,6 @@ import {
   buildLocalizedSharedSoulSeed,
   isDefaultZtcSharedMemory,
   isDefaultZtcSharedSoul,
-  ZTC_SHARED_FOLDER_NAME,
   ZTC_SHARED_MEMORY_BOT_ID,
   ZTC_SHARED_MEMORY_FILE,
   ZTC_SHARED_SOUL_FILE,
@@ -24,6 +23,11 @@ import { botsRootFolder, localBotHomeFilesystem, type BotHomeFilesystem } from '
 import type { BotMemoryRecord } from '../bot-memory-record'
 import { readBotMemoryTopics } from '../bot-turn-memory-update'
 import { searchSharedBrainDerivedMemory } from '../memory-index/shared-memory-derived-index'
+import {
+  ensureZtcSharedBotFolder,
+  ztcSharedBotsFolder,
+  ztcSharedSkillsFolder
+} from './ztc-shared-folder'
 import { readSafeZtcSharedFile, writeSafeZtcSharedFile } from './ztc-shared-safe-fs'
 import { readZtcSharedTopic } from './ztc-shared-topic-store'
 
@@ -51,32 +55,7 @@ async function serializedZtcSoulOp<T>(botsRoot: string, fn: () => Promise<T>): P
   }
 }
 
-export function ztcSharedBotsFolder(botsRoot: string = botsRootFolder()): string {
-  return join(botsRoot, ZTC_SHARED_FOLDER_NAME)
-}
-
-export function ztcSharedSkillsFolder(botsRoot: string = botsRootFolder()): string {
-  return join(ztcSharedBotsFolder(botsRoot), 'skills')
-}
-
-/** Idempotently initializes ~/.orca/bots/_shared without overwriting user-edited files. */
-export async function ensureZtcSharedBotFolder(
-  fs: Pick<BotHomeFilesystem, 'makeDirectory' | 'writeText'> = localBotHomeFilesystem,
-  botsRoot: string = botsRootFolder(),
-  locale?: string
-): Promise<string> {
-  const folder = ztcSharedBotsFolder(botsRoot)
-  await fs.makeDirectory(join(folder, 'memory'))
-  await fs.makeDirectory(join(folder, 'skills'))
-  // `exclusive: true` guarantees existing user-edited SOUL.md / MEMORY.md are never overwritten.
-  await fs.writeText(join(folder, ZTC_SHARED_SOUL_FILE), buildLocalizedSharedSoulSeed(locale), {
-    exclusive: true
-  })
-  await fs.writeText(join(folder, ZTC_SHARED_MEMORY_FILE), buildLocalizedSharedMemorySeed(locale), {
-    exclusive: true
-  })
-  return folder
-}
+export { ensureZtcSharedBotFolder, ztcSharedBotsFolder, ztcSharedSkillsFolder }
 
 export type ZtcSharedTopicSnapshot = {
   name: string

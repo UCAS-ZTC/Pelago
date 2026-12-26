@@ -13,7 +13,7 @@ export function createDelegationRow(
   input: PelagoDelegationCreateInput,
   now = Date.now()
 ): PelagoDelegationRecord {
-  const delegationId = `D-${randomUUID().slice(0, 8)}`
+  const delegationId = `D-${randomUUID().replaceAll('-', '').slice(0, 16)}`
   db.prepare(
     `INSERT INTO pelago_delegations (
        delegation_id, batch_id, expected_count, parent_delegation_id, issuer_bot_id, issuer_session_id,

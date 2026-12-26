@@ -1,5 +1,5 @@
 // Modal dialog surfacing the 30-day Git Hotspot One-Click Team Builder & Heterogeneous Cross-Review proposal.
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { AlertCircle, Flame, Loader2, RefreshCw, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -32,6 +32,7 @@ export function PelagoHotspotTeamDialog({
   const [error, setError] = useState<string | null>(null)
   const [data, setData] = useState<PelagoHotspotTeamProposalRpcResponse | null>(null)
   const [selectedWorkspace, setSelectedWorkspace] = useState<string>('')
+  const selectedWorkspaceRef = useRef<string>('')
 
   const runScan = useCallback(
     async (workspaceDir?: string) => {
@@ -44,6 +45,7 @@ export function PelagoHotspotTeamDialog({
           maxModules: 4
         })
         setData(res)
+        selectedWorkspaceRef.current = res.workspaceDir
         setSelectedWorkspace(res.workspaceDir)
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err))
@@ -56,9 +58,9 @@ export function PelagoHotspotTeamDialog({
 
   useEffect(() => {
     if (open) {
-      void runScan(selectedWorkspace || undefined)
+      void runScan(selectedWorkspaceRef.current || undefined)
     }
-  }, [open, runScan, selectedWorkspace])
+  }, [open, runScan])
 
   const proposal = data?.proposal ?? null
 
@@ -87,6 +89,7 @@ export function PelagoHotspotTeamDialog({
               value={selectedWorkspace}
               onChange={(ev) => {
                 const next = ev.target.value
+                selectedWorkspaceRef.current = next
                 setSelectedWorkspace(next)
                 void runScan(next)
               }}
@@ -122,7 +125,7 @@ export function PelagoHotspotTeamDialog({
             <span>{error}</span>
           </div>
         ) : proposal ? (
-          <div className="flex max-h-96 flex-col gap-3 overflow-y-auto pr-1 text-xs">
+          <div className="flex max-h-96 flex-col gap-3 overflow-y-auto scrollbar-sleek pr-1 text-xs">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="secondary">
                 {t('w209.hotspotCommitsCount', '{{count}} commits ({{days}}d)', {

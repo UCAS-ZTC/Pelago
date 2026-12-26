@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ShieldAlert, ShieldCheck, Sparkles } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { useTranslate } from '@/i18n/use-translate'
+import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
 import { redactWidgetSecrets } from './generative-widget-sanitizer'
 import {
   buildGenerativeWidgetSrcDoc,
@@ -32,18 +33,13 @@ export type PelagoGenerativeWidgetProps = {
 const EMPTY_VAULT_SECRETS: readonly string[] = []
 
 function createCsprngChannelToken(): string {
-  if (typeof globalThis.crypto !== 'undefined') {
-    if (typeof globalThis.crypto.getRandomValues === 'function') {
-      const bytes = new Uint8Array(16)
-      globalThis.crypto.getRandomValues(bytes)
-      const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
-      return `pelago-w-${hex}`
-    }
-    if (typeof globalThis.crypto.randomUUID === 'function') {
-      return `pelago-w-${globalThis.crypto.randomUUID().replaceAll('-', '')}`
-    }
+  if (globalThis.crypto !== undefined && typeof globalThis.crypto.getRandomValues === 'function') {
+    const bytes = new Uint8Array(16)
+    globalThis.crypto.getRandomValues(bytes)
+    const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
+    return `pelago-w-${hex}`
   }
-  return `pelago-w-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
+  return `pelago-w-${createNonSecureContextUuid().replaceAll('-', '')}`
 }
 
 export function PelagoGenerativeWidget({

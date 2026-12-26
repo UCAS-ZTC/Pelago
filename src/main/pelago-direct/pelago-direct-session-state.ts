@@ -5,28 +5,17 @@ import { agentJournalItemKey } from '../../shared/agent-session/journal/agent-se
 import type { AgentSessionPromptResponse } from '../../shared/agent-session/requests/prompts/agent-session-question-answer'
 import type { Bot } from '../../shared/bot-types'
 import { cancelExecutionApprovalsForSession } from '../bots/pelago-org/pelago-exec-approval-registry'
-import {
-  clearSessionBlindReviewMode,
-  isSessionBlindReviewMode,
-  setSessionBlindReviewMode
-} from '../plugins/hooks/blind-review-isolation'
-import { getHostModelFabricService } from '../model-fabric/model-fabric-runtime-service'
+import { setSessionBlindReviewMode } from '../plugins/hooks/blind-review-isolation'
 import type {
   AgentSessionDispatchOutcome,
   StructuredAgentSessionAdapter
 } from '../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 import { AgentSessionPromptUnavailableError } from '../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
 import type { StructuredAgentSessionProviderOpenResult } from '../native-chat/agent-session-wire/startup/structured-agent-session-provider-open-contract'
-import {
-  isPelagoDirectTurnInterruptedByUpdate,
-  markPelagoDirectTurnManuallyAborted
-} from './pelago-direct-active-turns-registry'
+import { markPelagoDirectTurnManuallyAborted } from './pelago-direct-active-turns-registry'
 import { hasDirectDispatchContent } from './pelago-direct-attachments'
 import { PelagoDirectBackgroundJobRegistry } from './pelago-direct-background-promotion'
-import { closeControlledBrowserSession } from './pelago-direct-browser-port'
-import { clearSessionCalibrationState } from './pelago-direct-context-usage'
 import { buildDirectJournalIdentity } from './pelago-direct-journal-input'
-import { clearSessionToolClearingWatermark } from './pelago-direct-tool-clearing'
 import {
   emitPelagoDirectLocalHelpTurn,
   isPelagoDirectHelpCommand,
@@ -42,6 +31,10 @@ import {
   resolveAndSyncDirectDispatchOptions,
   syncPelagoDirectSelectedEffort
 } from './pelago-direct-session-options'
+import {
+  closePelagoDirectSessionResources,
+  syncDirectSessionBlindReviewFromPersisted
+} from './pelago-direct-session-teardown'
 import {
   buildDirectProviderHandleLink,
   extractDirectUserText,
@@ -202,13 +195,11 @@ export class PelagoDirectSession {
       input.executionOptions,
       this.deps.readRecord()?.options?.interactionMode
     )
-    const persistedBlindReview =
-      this.selected.get('blindReviewMode') ?? this.deps.readRecord()?.options?.blindReviewMode
-    if (persistedBlindReview === 'true' || persistedBlindReview === 'false') {
-      setSessionBlindReviewMode(this.deps.sessionId, persistedBlindReview === 'true')
-    } else if (isSessionBlindReviewMode(this.deps.sessionId)) {
-      this.selected.set('blindReviewMode', 'true')
-    }
+    syncDirectSessionBlindReviewFromPersisted(
+      this.deps.sessionId,
+      this.selected,
+      this.deps.readRecord()?.options?.blindReviewMode
+    )
 
     this.heldSends.add(input.clientMessageId)
     try {
@@ -305,26 +296,15 @@ export class PelagoDirectSession {
     this.attachedFilesCache.files.clear()
     this.unlockedCompactTools.clear()
     this.effectiveWindowCapByModel.clear()
-    clearSessionCalibrationState(this.deps.sessionId)
-    clearSessionBlindReviewMode(this.deps.sessionId)
-    void clearSessionToolClearingWatermark(this.deps.sessionId).catch(() => undefined)
-    this.prompts.cancelAll()
-    cancelExecutionApprovalsForSession(this.deps.sessionId, 'Session closed before approval.')
-    const active = this.activeTurn
-    if (active) {
-      const abortReason = isPelagoDirectTurnInterruptedByUpdate(this.deps.sessionId, active.turnId)
-        ? 'update-quit'
-        : 'session-closed'
-      active.steering?.cancelAll(abortReason)
-      active.controller.abort(abortReason)
-    }
-    this.backgroundJobs.disposeAll('session-closed')
-    await this.awaitTurnEnd(2_000)
-    await this.backgroundJobs.awaitSettled(1_500)
-    active?.releaseRegistry()
-    await closeControlledBrowserSession(this.deps.sessionId)
-    await this.mcpBridge.close()
-    getHostModelFabricService().revokeSessionByFence(this.deps.sessionId, this.deps.fence)
+    await closePelagoDirectSessionResources({
+      sessionId: this.deps.sessionId,
+      fence: this.deps.fence,
+      active: this.activeTurn,
+      prompts: this.prompts,
+      backgroundJobs: this.backgroundJobs,
+      mcpBridge: this.mcpBridge,
+      awaitTurnEnd: (timeoutMs) => this.awaitTurnEnd(timeoutMs)
+    })
     if (!this.endedEmitted) {
       this.endedEmitted = true
       const { sessionId, fence, generation } = this.deps

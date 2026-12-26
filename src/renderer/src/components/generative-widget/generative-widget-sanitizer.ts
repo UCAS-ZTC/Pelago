@@ -59,10 +59,18 @@ function decodeHtmlEntities(raw: string): string {
     .replace(/&newline;?/gi, '\n')
 }
 
+function stripControlAndSpaceChars(value: string): string {
+  let out = ''
+  for (let i = 0; i < value.length; i += 1) {
+    if (value.charCodeAt(i) > 0x20) {
+      out += value[i]
+    }
+  }
+  return out
+}
+
 function isDangerousScheme(rawValue: string): boolean {
-  const decoded = decodeHtmlEntities(rawValue)
-    .replace(/[\u0000-\u0020]+/g, '')
-    .toLowerCase()
+  const decoded = stripControlAndSpaceChars(decodeHtmlEntities(rawValue)).toLowerCase()
   return (
     decoded.startsWith('javascript:') ||
     decoded.startsWith('vbscript:') ||
@@ -78,8 +86,12 @@ function neutralizeDangerousUriAttributes(html: string): string {
       if (!isDangerousScheme(rawValue)) {
         return match
       }
-      if (dbl !== undefined) return `${prefix}"#"`
-      if (sgl !== undefined) return `${prefix}'#'`
+      if (dbl !== undefined) {
+        return `${prefix}"#"`
+      }
+      if (sgl !== undefined) {
+        return `${prefix}'#'`
+      }
       return `${prefix}#`
     }
   )
