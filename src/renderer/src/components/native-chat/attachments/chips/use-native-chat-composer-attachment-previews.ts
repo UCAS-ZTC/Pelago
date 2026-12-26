@@ -1,12 +1,13 @@
 import { useNativeChatPaneLifetimeEffect } from '../../pane/ownership/native-chat-pane-lifetime'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { isPreviewUrlRetainedInUndoStack } from './native-chat-attachment-undo-stack'
 import type { NativeChatComposerImageAttachment } from './native-chat-image-attachment'
 
 const NO_PREVIEWS: ReadonlyMap<string, string> = new Map()
 
-/** Object URLs minted from a clipboard blob leak until revoked; data URLs don't. */
+/** Object URLs minted from a clipboard blob leak until revoked; defer revocation while held in undo stack. */
 function releasePreviewUrl(previewUrl: string | undefined): void {
-  if (previewUrl?.startsWith('blob:')) {
+  if (previewUrl?.startsWith('blob:') && !isPreviewUrlRetainedInUndoStack(previewUrl)) {
     URL.revokeObjectURL(previewUrl)
   }
 }
@@ -39,11 +40,14 @@ export function useNativeChatComposerAttachmentPreviews(
     previewsRef.current = next
     setPreviews(next)
   }, [])
+  const activeIdsKey = [
+    ...settled.map((image) => image.id),
+    ...pending.map((chip) => chip.id)
+  ].join('\0')
   useEffect(() => {
+    const activeIds = new Set(activeIdsKey ? activeIdsKey.split('\0') : [])
     const current = previewsRef.current
-    const gone = [...current.keys()].filter(
-      (id) => !settled.some((image) => image.id === id) && !pending.some((chip) => chip.id === id)
-    )
+    const gone = [...current.keys()].filter((id) => !activeIds.has(id))
     if (gone.length === 0) {
       return
     }
@@ -53,7 +57,7 @@ export function useNativeChatComposerAttachmentPreviews(
       next.delete(id)
     }
     updatePreviews(next)
-  }, [pending, settled, updatePreviews])
+  }, [activeIdsKey, updatePreviews])
 
   const setPreview = useCallback(
     (id: string, previewUrl: string | undefined) => {

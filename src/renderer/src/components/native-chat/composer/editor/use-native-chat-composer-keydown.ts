@@ -148,12 +148,14 @@ export function useNativeChatComposerKeyDown({
         if (lowerKey === 's' && onStashDraft) {
           if (onStashDraft()) {
             event.preventDefault()
+            event.stopPropagation()
           }
           return
         }
         if (lowerKey === 'z' && onUndoRemoveAttachment) {
           if (onUndoRemoveAttachment()) {
             event.preventDefault()
+            event.stopPropagation()
           }
           return
         }

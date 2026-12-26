@@ -249,4 +249,25 @@ describe('usePelagoNeedsYouInbox & usePelagoRailAttention parity (P3-57)', () =>
       expect(rail.result.current.teamPendingApprovals).toBe(1)
     })
   })
+
+  it('excludes quiet-folded HEARTBEAT_OK submitted delegations from Briefing nav badge count (#338 P2-1)', async () => {
+    mocks.selectedHostId = LOCAL_EXECUTION_HOST_ID
+    mocks.bots = []
+    mocks.dashboardCards = []
+    mocks.accessRequests = []
+    mocks.fetchPelagoOrgState.mockResolvedValueOnce({
+      pendingProposals: [{ proposalId: 'p-1' }],
+      pendingExternalCliAsks: [],
+      delegations: [
+        { delegationId: 'd-real', status: 'submitted', title: 'Q3 Report', summary: 'Q3 ready' },
+        { delegationId: 'd-quiet', status: 'submitted', title: 'Hourly patrol', summary: 'HEARTBEAT_OK' }
+      ]
+    })
+
+    const rail = renderHook(() => usePelagoRailAttention())
+    await waitFor(() => {
+      // Only 1 proposal + 1 real delegation = 2 (HEARTBEAT_OK is quiet-folded, NOT counted).
+      expect(rail.result.current.homeNeedsYou).toBe(2)
+    })
+  })
 })

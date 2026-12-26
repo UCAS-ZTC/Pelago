@@ -57,7 +57,10 @@ export function createPipMonitorWindow(options: {
       webviewTag: false,
       devTools: isWindowDevToolsEnabled({ isPackaged: app.isPackaged }),
       partition: PIP_PARTITION,
-      additionalArguments: sharedPreloadWindowArguments()
+      additionalArguments: [
+        ...sharedPreloadWindowArguments(),
+        '--pelago-floating-surface=pip'
+      ]
     }
   })
 

@@ -2,6 +2,10 @@ import { contextBridge, ipcRenderer } from 'electron'
 import { HIDDEN_WINDOW_FRAME_PUMP_STOP_CHANNEL } from '../shared/app-lifecycle/windows/hidden-window-frame-pump'
 import { installHiddenWindowFramePump } from './renderer/hidden-window-frame-pump'
 import type { PreloadApi } from './api-types'
+import {
+  buildFloatingSurfacePreloadApi,
+  resolveFloatingSurfacePreloadMode
+} from './floating-surface-api'
 import { installBrowserFindListener } from './renderer/renderer-runtime'
 import { exposeLayoutOwner } from './renderer/layout-owner-bridge'
 import { appApi } from './api/app-bridge'
@@ -105,8 +109,6 @@ import { e2eApi } from './api/diagnostics/e2e-bridge'
 import { mobileApi } from './api/mobile/mobile-bridge'
 import { agentStatusApi } from './api/agent-status/agent-status-bridge'
 import { speechApi } from './api/speech/speech-bridge'
-
-installBrowserFindListener()
 
 const telemetryTrackApi: PreloadApi['telemetryTrack'] = (name, props) =>
   ipcRenderer.invoke('telemetry:track', name, props)
@@ -229,27 +231,46 @@ const api = {
   pip: pipMonitorApi
 } satisfies PreloadApi
 
-exposeLayoutOwner(process.argv)
+const floatingSurfaceMode = resolveFloatingSurfacePreloadMode(process.argv)
 
-if (process.contextIsolated) {
-  try {
-    contextBridge.exposeInMainWorld('api', api)
-  } catch (error) {
-    console.error(error)
+if (floatingSurfaceMode !== null) {
+  const minimalApi = buildFloatingSurfacePreloadApi(floatingSurfaceMode, {
+    quickChat: quickChatApi,
+    pip: pipMonitorApi
+  })
+  if (process.contextIsolated) {
+    try {
+      contextBridge.exposeInMainWorld('api', minimalApi)
+    } catch (error) {
+      console.error(error)
+    }
+  } else {
+    window.api = minimalApi as PreloadApi
   }
 } else {
-  window.api = api
-}
+  installBrowserFindListener()
+  exposeLayoutOwner(process.argv)
 
-installHiddenWindowFramePump(
-  process.argv,
-  (stop) => ipcRenderer.once(HIDDEN_WINDOW_FRAME_PUMP_STOP_CHANNEL, stop),
-  {
-    rootStyle: () => document.documentElement?.style ?? null,
-    requestAnimationFrame: (callback) => window.requestAnimationFrame(callback),
-    every: (callback, ms) => {
-      const handle = window.setInterval(callback, ms)
-      return () => window.clearInterval(handle)
+  if (process.contextIsolated) {
+    try {
+      contextBridge.exposeInMainWorld('api', api)
+    } catch (error) {
+      console.error(error)
     }
+  } else {
+    window.api = api
   }
-)
+
+  installHiddenWindowFramePump(
+    process.argv,
+    (stop) => ipcRenderer.once(HIDDEN_WINDOW_FRAME_PUMP_STOP_CHANNEL, stop),
+    {
+      rootStyle: () => document.documentElement?.style ?? null,
+      requestAnimationFrame: (callback) => window.requestAnimationFrame(callback),
+      every: (callback, ms) => {
+        const handle = window.setInterval(callback, ms)
+        return () => window.clearInterval(handle)
+      }
+    }
+  )
+}

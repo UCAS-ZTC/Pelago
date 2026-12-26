@@ -12,6 +12,7 @@ import { isBackgroundLaunch } from '../activation/foreground-activation-policy'
 import {
   DEFAULT_QUICK_CHAT_SHORTCUT,
   QUICK_CHAT_CHANNELS,
+  type ForegroundWindowContext,
   type QuickChatDispatchToMainPayload,
   type QuickChatExpandPayload,
   type QuickChatMainSyncPayload,
@@ -32,6 +33,43 @@ import {
   hideQuickChatWindow,
   showQuickChatWindowNearCursor
 } from './quick-chat-window'
+
+const MAX_CONTEXT_APP_CHARS = 80
+const MAX_CONTEXT_TITLE_CHARS = 160
+// Strip Unicode control characters (including CR/LF/NUL/TAB) so renderer-supplied context cannot spoof prompt framing.
+const CONTROL_CHARS_RE = /\p{Cc}+/gu
+const SELF_APP_RE = /^(?:pelago|orca)(?:\.exe)?$/i
+
+export function sanitizeQuickChatContext(raw: unknown): ForegroundWindowContext | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return null
+  }
+  const candidate = raw as Record<string, unknown>
+  if (typeof candidate.appName !== 'string') {
+    return null
+  }
+  const appName = candidate.appName
+    .replace(CONTROL_CHARS_RE, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, MAX_CONTEXT_APP_CHARS)
+  if (!appName || SELF_APP_RE.test(appName)) {
+    return null
+  }
+  const rawTitle = typeof candidate.windowTitle === 'string' ? candidate.windowTitle : ''
+  const windowTitle = rawTitle
+    .replace(CONTROL_CHARS_RE, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, MAX_CONTEXT_TITLE_CHARS)
+  const capturedAt =
+    typeof candidate.capturedAt === 'number' &&
+    Number.isFinite(candidate.capturedAt) &&
+    candidate.capturedAt > 0
+      ? candidate.capturedAt
+      : Date.now()
+  return { appName, windowTitle, capturedAt }
+}
 
 const sessionState = new QuickChatSessionState()
 let shortcutManager: QuickChatShortcutManager | null = null
@@ -180,10 +218,11 @@ export function registerQuickChatHandlers(
       }
       const text = rawText.slice(0, MAX_QUICK_CHAT_CHARS)
       const optInEnabled = nativeSettings.getSettings().quickChatForegroundContextEnabled === true
-      const contextChip =
-        optInEnabled && payload?.includeContext !== false
-          ? (payload?.context ?? sessionState.activeContext)
-          : null
+      const resolvedContext =
+        payload?.context !== undefined
+          ? sanitizeQuickChatContext(payload.context)
+          : sanitizeQuickChatContext(sessionState.activeContext)
+      const contextChip = optInEnabled && payload?.includeContext !== false ? resolvedContext : null
       const userMsg = sessionState.appendUserMessage(text, contextChip)
       const dispatchPayload: QuickChatDispatchToMainPayload = {
         messageId: userMsg.id,

@@ -145,6 +145,7 @@ export async function replayAndScrubDirectTurnHistory(input: {
     ? { ...imageOpts, supportsVision, maxImages: supportsVision ? replayImageLimit : Math.max(1, replayImageLimit) }
     : undefined
   const replay = await replayJournalToIrMessagesWithMeta(args.reads(), {
+    sessionId: args.sessionId,
     signal: args.controller.signal,
     skipItemIds: args.steering?.trackedUserItemIds ?? args.skipIds,
     maxTokens: contextBudget.replayTokenBudget,

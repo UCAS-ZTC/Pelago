@@ -38,6 +38,8 @@ vi.mock('../pelago-org/pelago-org-client', () => ({
 }))
 
 import { PelagoNeedsYouInbox } from './PelagoNeedsYouInbox'
+import { filterPelagoCards, isQuietHeartbeatBriefingCard } from './pelago-dashboard-card-filter'
+import type { ZtcCardRecord } from '../../../../shared/ztc-cards/ztc-card-types'
 
 function makeOrgState(): PelagoOrgStateSnapshot {
   return {
@@ -211,5 +213,44 @@ describe('PelagoNeedsYouInbox W2-01 3-tier triage', () => {
 
     expect(screen.queryByText('Weekly growth brief')).toBeNull()
     expect(container.querySelectorAll('[data-pelago-needs-you-tier="attention"]')).toHaveLength(1)
+  })
+
+  it('hides unpinned HEARTBEAT_OK quiet briefing cards from the default briefing card list while keeping actionable and pinned cards', () => {
+    const baseCard: ZtcCardRecord = {
+      cardId: 'card-patrol',
+      ownerBotId: 'bot-ops',
+      title: '每小时例行巡检',
+      subtitle: '待验收 · 巡检专员 已提交结论',
+      status: 'ok',
+      span: 1,
+      tags: ['directive', 'briefing'],
+      pinned: false,
+      sortOrder: 0,
+      version: 2,
+      blocks: [{ type: 'markdown', content: 'HEARTBEAT_OK' }],
+      actions: [],
+      updatedByBotId: 'bot-ops',
+      createdAt: 1,
+      updatedAt: 2,
+      expiresAt: null
+    }
+    const realCard: ZtcCardRecord = {
+      ...baseCard,
+      cardId: 'card-q3',
+      title: 'Q3 竞品价格追踪汇报',
+      blocks: [{ type: 'markdown', content: '已完成 Q3 竞品价格追踪对比表并同步至共享大脑。' }]
+    }
+    const pinnedPatrolCard: ZtcCardRecord = {
+      ...baseCard,
+      cardId: 'card-patrol-pinned',
+      pinned: true
+    }
+
+    expect(isQuietHeartbeatBriefingCard(baseCard)).toBe(true)
+    expect(isQuietHeartbeatBriefingCard(realCard)).toBe(false)
+    expect(isQuietHeartbeatBriefingCard(pinnedPatrolCard)).toBe(false)
+
+    const filtered = filterPelagoCards([baseCard, realCard, pinnedPatrolCard], 'all', null, '')
+    expect(filtered.map((c) => c.cardId)).toEqual(['card-q3', 'card-patrol-pinned'])
   })
 })

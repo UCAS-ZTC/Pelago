@@ -3,8 +3,7 @@
 import { useEffect } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import { openBotHomeTab, useBots } from '@/lib/bot-catalog'
-import { useAppStore } from '@/store/index'
-import { setPelagoIdeRightAgentOpen } from '@/pelago-shell/pelago-ide-layout-store'
+import { deliverPromptToActiveWorktreeAgent } from '@/pelago-shell/pelago-ide-direct-prompt-delivery'
 import { normalizeBotOrg } from '../../../../shared/ztc-bots/pelago-org-tree'
 import type { Bot } from '../../../../shared/bot-types'
 import type {
@@ -106,18 +105,42 @@ export function QuickChatMainBridge(): null {
         return
       }
 
-      // Graceful Pelago Direct fallback when no Chief of Staff is configured yet.
-      setPelagoIdeRightAgentOpen(true)
-      void api.syncFromMain({
-        reply: {
-          inReplyToId: payload.messageId,
-          role: 'system',
-          text: t(
-            'pelago.quickChat.directFallbackDelivered',
-            'No Chief of Staff configured yet — opened Pelago Direct in the main window. Expand to continue.'
-          )
-        }
+      // Graceful Pelago Direct fallback when no Chief of Staff is configured yet:
+      // forward `formatted` into the active worktree agent send/composer path instead of dropping it.
+      void deliverPromptToActiveWorktreeAgent(formatted, {
+        mode: 'send',
+        switchToTerminalView: true
       })
+        .then((res) => {
+          void api.syncFromMain({
+            reply: {
+              inReplyToId: payload.messageId,
+              role: res.kind === 'sent' || res.kind === 'launched' ? 'assistant' : 'system',
+              text:
+                res.ok
+                  ? t(
+                      'pelago.quickChat.directFallbackDelivered',
+                      'No Chief of Staff configured yet — opened Pelago Direct in the main window. Expand to continue.'
+                    )
+                  : t(
+                      'pelago.quickChat.dispatchFallbackNotice',
+                      'Message queued in Pelago. Expand to continue in the main window.'
+                    )
+            }
+          })
+        })
+        .catch(() => {
+          void api.syncFromMain({
+            reply: {
+              inReplyToId: payload.messageId,
+              role: 'system',
+              text: t(
+                'pelago.quickChat.dispatchFallbackNotice',
+                'Message queued in Pelago. Expand to continue in the main window.'
+              )
+            }
+          })
+        })
     })
 
     const offExpand = api.onExpandInMain((payload) => {
@@ -129,9 +152,11 @@ export function QuickChatMainBridge(): null {
         void openBotHomeTab(chiefBot, payload.draft ? { draft: payload.draft } : undefined)
         return
       }
-      // Graceful fallback: focus active terminal/IDE AI pane in main window.
-      useAppStore.getState().setActiveView('terminal')
-      setPelagoIdeRightAgentOpen(true)
+      // Graceful fallback: open active worktree AI pane and carry payload.draft into its composer.
+      void deliverPromptToActiveWorktreeAgent(payload.draft ?? '', {
+        mode: 'draft',
+        switchToTerminalView: true
+      })
     })
 
     return () => {

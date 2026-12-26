@@ -221,4 +221,28 @@ describe('PelagoHomeBentoView isSereneIdle vs PelagoNeedsYouInbox', () => {
     expect(screen.getByTestId('needs-you-inbox')).toBeTruthy()
     expect(mocks.headerProps?.pendingApprovalCount).toBe(1)
   })
+
+  it('excludes quiet-folded HEARTBEAT_OK submitted delegations from Briefing header pending count (#338 P2-1)', () => {
+    const org = makeOrgState({
+      delegations: [
+        {
+          delegationId: 'D-real',
+          assigneeBotId: 'bot-1',
+          status: 'submitted',
+          title: 'Q3 Report',
+          summary: 'Q3 pricing comparison completed.'
+        } as unknown as PelagoDelegationRecord,
+        {
+          delegationId: 'D-quiet',
+          assigneeBotId: 'bot-1',
+          status: 'submitted',
+          title: 'Hourly patrol',
+          summary: 'HEARTBEAT_OK'
+        } as unknown as PelagoDelegationRecord
+      ]
+    })
+    renderBento(org, 1, [SAMPLE_BOT])
+    // 1 pending approval + 1 real delegation = 2 (quiet HEARTBEAT_OK excluded).
+    expect(mocks.headerProps?.pendingApprovalCount).toBe(2)
+  })
 })

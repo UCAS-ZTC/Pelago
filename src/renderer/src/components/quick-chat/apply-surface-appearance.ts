@@ -18,6 +18,7 @@ export function applyWindowSurfaceAppearance(appearance: WindowSurfaceAppearance
     root.removeAttribute('data-pelago-theme')
   }
   root.classList.toggle('reduce-visual-effects', appearance.reduceVisualEffects)
+  root.setAttribute('data-orca-scrollbars', 'sleek')
 
   const normalized = normalizeUiLanguage(appearance.uiLanguage)
   void setRendererUiLanguage(normalized).catch(() => undefined)

@@ -303,7 +303,8 @@ export function registerAppHandlers(store: Store, options: RegisterAppHandlersOp
 
   registerMacSymbolicHotkeysProbeHandler(readCommandStdout)
 
-  ipcMain.handle('app:setUnreadDockBadgeCount', (_event, count: number) => {
+  ipcMain.handle('app:setUnreadDockBadgeCount', (event, count: number) => {
+    assertTrustedIpcSender(event, 'main-only', 'app:setUnreadDockBadgeCount')
     setUnreadDockBadgeCount(Number.isFinite(count) ? count : 0)
   })
 
@@ -331,5 +332,5 @@ export function registerAppHandlers(store: Store, options: RegisterAppHandlersOp
     assertTrustedIpcSender(event, 'main-only', 'app:pickFloatingWorkspaceDirectory')
     return pickFloatingWorkspaceDirectory(event, store)
   })
-  registerOsFileDragOutIpc()
+  registerOsFileDragOutIpc(store)
 }

@@ -16,6 +16,7 @@ import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
+import { isQuietHeartbeatText } from '../../../../shared/ztc-bots/pelago-attention-triage'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 
 const ATTENTION_DELEGATION_STATUSES = new Set<PelagoDelegationRecord['status']>([
@@ -159,8 +160,10 @@ export function usePelagoRailAttention(): PelagoRailAttentionCounts {
           }
           const approvals =
             snapshot.pendingProposals.length + (snapshot.pendingExternalCliAsks?.length ?? 0)
-          const delegations = snapshot.delegations.filter((d) =>
-            ATTENTION_DELEGATION_STATUSES.has(d.status)
+          const delegations = snapshot.delegations.filter(
+            (d) =>
+              ATTENTION_DELEGATION_STATUSES.has(d.status) &&
+              !(d.status === 'submitted' && isQuietHeartbeatText(d.summary ?? d.title))
           ).length
           const activeDelegations = snapshot.delegations.filter((d) =>
             ACTIVE_DELEGATION_STATUSES.has(d.status)
@@ -196,7 +199,10 @@ export function usePelagoRailAttention(): PelagoRailAttentionCounts {
       if ((card.executionHostId ?? LOCAL_EXECUTION_HOST_ID) !== activeHostId) {
         continue
       }
-      if (card.bucket === 'attention') {
+      if (
+        card.bucket === 'attention' &&
+        !isQuietHeartbeatText(card.askSummary || card.lastAgentMessage)
+      ) {
         attention += 1
       } else if (card.bucket === 'working') {
         working += 1

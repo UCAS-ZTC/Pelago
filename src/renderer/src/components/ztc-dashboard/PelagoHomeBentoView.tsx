@@ -17,6 +17,7 @@ import type {
   PelagoPipelineDefinition,
   PelagoPipelineRun
 } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
+import { isQuietHeartbeatText } from '../../../../shared/ztc-bots/pelago-attention-triage'
 import type { ZtcCardRecord } from '../../../../shared/ztc-cards/ztc-card-types'
 import type { ZtcEventRule } from '../../../../shared/ztc-events/ztc-event-types'
 import { PelagoDepartmentEfficiencyCard } from '../pelago-org/PelagoDepartmentEfficiencyCard'
@@ -144,17 +145,14 @@ export function PelagoHomeBentoView(props: {
   const activeDelegations = delegations.filter((d) =>
     ACTIVE_DELEGATION_STATUSES.has(d.status)
   ).length
-  const attentionDelegationCount = delegations.filter((d) =>
-    ATTENTION_DELEGATION_STATUSES.has(d.status)
+  const attentionDelegationCount = delegations.filter(
+    (d) => ATTENTION_DELEGATION_STATUSES.has(d.status) && !(d.status === 'submitted' && isQuietHeartbeatText(d.summary ?? d.title))
   ).length
   const hostAccessRequestCount = accessRequests.filter((request) => request.hostId === hostId).length
   let botNeedsYouCount = 0
-  for (const count of needsYouByBotId.values()) {
-    botNeedsYouCount += count
-  }
+  for (const count of needsYouByBotId.values()) { botNeedsYouCount += count }
   const blockedCodingAgentCount = dashboard.cards.filter(
-    (card) =>
-      card.bucket === 'attention' && (card.executionHostId ?? LOCAL_EXECUTION_HOST_ID) === hostId
+    (card) => card.bucket === 'attention' && (card.executionHostId ?? LOCAL_EXECUTION_HOST_ID) === hostId && !isQuietHeartbeatText(card.askSummary || card.lastAgentMessage)
   ).length
   const pendingProposalCount = Math.max(
     pendingApprovalCount,

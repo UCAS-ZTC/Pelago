@@ -9,11 +9,21 @@ import {
 } from '../../../../../shared/native-chat/native-chat-context-usage-summary'
 import {
   canUndoComposerAttachmentRemoval,
+  clearComposerAttachmentUndoStack,
   markComposerTextEdited,
   popRemovedComposerAttachment,
+  recordRemovedAttachmentIfEligible,
   recordRemovedComposerAttachment,
-  resetComposerAttachmentUndoStacksForTests
+  resetComposerAttachmentUndoStacksForTests,
+  undoRemovedAttachmentIntoDraft
 } from '../attachments/chips/native-chat-attachment-undo-stack'
+import { useNativeChatComposerAttachmentPreviews } from '../attachments/chips/use-native-chat-composer-attachment-previews'
+import { removeImageWithReferences } from './editor/native-chat-composer-image-references'
+import { useNativeChatComposerKeyDown } from './editor/use-native-chat-composer-keydown'
+import {
+  readNativeChatComposerDraft,
+  updateNativeChatComposerDraft
+} from '../drafts/native-chat-composer-draft-store'
 import {
   resetPromptStashForTests,
   useNativeChatPromptStash
@@ -111,10 +121,84 @@ describe('W2-01 Type-to-Focus', () => {
     document.body.appendChild(dialog)
     fireEvent.keyDown(window, { key: 'y' })
     expect(focus).toHaveBeenCalledTimes(1)
-
-    rootDiv.remove()
-    input.remove()
     dialog.remove()
+
+    // Blocked when focus sits on button, [role="tree"], [role="grid"], [role="tab"], or .monaco-list.
+    const blockedElements = [
+      Object.assign(document.createElement('button'), { textContent: 'Run' }),
+      Object.assign(document.createElement('div'), { tabIndex: 0 }),
+      Object.assign(document.createElement('div'), { tabIndex: 0 }),
+      Object.assign(document.createElement('div'), { tabIndex: 0 }),
+      Object.assign(document.createElement('div'), { tabIndex: 0, className: 'monaco-list' })
+    ]
+    blockedElements[1]!.setAttribute('role', 'tree')
+    blockedElements[2]!.setAttribute('role', 'grid')
+    blockedElements[3]!.setAttribute('role', 'tab')
+    for (const el of blockedElements) {
+      document.body.appendChild(el)
+      el.focus()
+      fireEvent.keyDown(el, { key: 'k' })
+      el.remove()
+    }
+    expect(focus).toHaveBeenCalledTimes(1)
+
+    // Blocked when composer or an ancestor pane has opacity: 0 or visibility: hidden.
+    const pane = document.createElement('div')
+    pane.style.opacity = '0'
+    pane.appendChild(rootDiv)
+    document.body.appendChild(pane)
+    fireEvent.keyDown(window, { key: 'z' })
+    expect(focus).toHaveBeenCalledTimes(1)
+
+    pane.style.opacity = '1'
+    pane.style.visibility = 'hidden'
+    fireEvent.keyDown(window, { key: 'q' })
+    expect(focus).toHaveBeenCalledTimes(1)
+
+    pane.remove()
+    input.remove()
+  })
+
+  it('calls event.stopPropagation() when Ctrl/Cmd+S handles Prompt Stash', () => {
+    const onStashDraft = vi.fn(() => true)
+    const { result } = renderHook(() =>
+      useNativeChatComposerKeyDown({
+        autocomplete: { mode: 'none' },
+        mentionFiles: { files: [], loading: false } as never,
+        completeMention: vi.fn(),
+        activeSuggestion: 0,
+        draft: 'hello',
+        isComposing: () => false,
+        completePickerItem: vi.fn(),
+        dispatchPickerCommand: vi.fn(),
+        dismissPicker: vi.fn(),
+        interrupt: undefined,
+        send: vi.fn(),
+        onStashDraft,
+        setActiveSuggestion: vi.fn(),
+        setDraft: vi.fn(),
+        setCaret: vi.fn()
+      })
+    )
+
+    const preventDefault = vi.fn()
+    const stopPropagation = vi.fn()
+    result.current({
+      key: 's',
+      ctrlKey: true,
+      metaKey: false,
+      shiftKey: false,
+      altKey: false,
+      defaultPrevented: false,
+      keyCode: 83,
+      nativeEvent: { isComposing: false },
+      preventDefault,
+      stopPropagation
+    } as never)
+
+    expect(onStashDraft).toHaveBeenCalledTimes(1)
+    expect(preventDefault).toHaveBeenCalledTimes(1)
+    expect(stopPropagation).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -140,6 +224,90 @@ describe('W2-01 Attachment Ctrl/Cmd+Z Undo stack', () => {
     // Once user types normal text, attachment undo disarms so native text Ctrl+Z wins.
     markComposerTextEdited('scope-a')
     expect(canUndoComposerAttachmentRemoval('scope-a')).toBe(false)
+  })
+
+  it('keeps blob preview URL live and undo armed across programmatic ref removal, then restores both on Ctrl+Z and revokes on clear', () => {
+    const scopeKey = 'scope-blob-undo-e2e'
+    const blobUrl = 'blob:pelago-test/pasted-48x48'
+    const revokeSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+
+    updateNativeChatComposerDraft(
+      scopeKey,
+      { text: '', images: [{ id: 'img-blob-1', path: '/tmp/pasted.png' }] },
+      'immediate'
+    )
+
+    const settled = [{ id: 'img-blob-1', path: '/tmp/pasted.png' }]
+    const { result, rerender } = renderHook(
+      ({ items }) => useNativeChatComposerAttachmentPreviews(items, []),
+      { initialProps: { items: settled } }
+    )
+
+    act(() => {
+      result.current.setPreview('img-blob-1', blobUrl)
+    })
+    expect(result.current.previews.get('img-blob-1')).toBe(blobUrl)
+
+    // Simulate clicking Remove Attachment while editor triggers onChange -> markComposerTextEdited.
+    const fakeEditor = {
+      value: '',
+      selectionStart: 0,
+      selectionEnd: 0,
+      disabled: false,
+      removeImageReferences: () => {
+        markComposerTextEdited(scopeKey)
+      },
+      insertText: () => {
+        markComposerTextEdited(scopeKey)
+      }
+    } as unknown as NativeChatComposerInput
+
+    act(() => {
+      recordRemovedAttachmentIfEligible(
+        scopeKey,
+        [{ id: 'img-blob-1', path: '/tmp/pasted.png', previewUrl: blobUrl }],
+        'img-blob-1',
+        true
+      )
+      result.current.releasePreview('img-blob-1')
+      removeImageWithReferences(scopeKey, fakeEditor, 'img-blob-1')
+    })
+    rerender({ items: [] })
+
+    // Removal MUST keep undo armed and MUST NOT revoke the blob preview URL yet!
+    expect(readNativeChatComposerDraft(scopeKey).images).toHaveLength(0)
+    expect(canUndoComposerAttachmentRemoval(scopeKey)).toBe(true)
+    expect(revokeSpy).not.toHaveBeenCalledWith(blobUrl)
+
+    // Pressing Ctrl+Z restores both the attachment AND the still-valid blob preview URL!
+    let restored = false
+    act(() => {
+      restored = undoRemovedAttachmentIntoDraft({
+        scopeKey,
+        imageReferences: true,
+        editor: fakeEditor,
+        setPreview: result.current.setPreview
+      })
+    })
+    rerender({ items: [...readNativeChatComposerDraft(scopeKey).images] })
+    expect(restored).toBe(true)
+    expect(readNativeChatComposerDraft(scopeKey).images.map((i) => i.id)).toEqual(['img-blob-1'])
+    expect(result.current.previews.get('img-blob-1')).toBe(blobUrl)
+    expect(revokeSpy).not.toHaveBeenCalledWith(blobUrl)
+
+    // Removing again and clearing the undo stack MUST revoke the blob URL (zero leak).
+    act(() => {
+      recordRemovedAttachmentIfEligible(
+        scopeKey,
+        [{ id: 'img-blob-1', path: '/tmp/pasted.png', previewUrl: blobUrl }],
+        'img-blob-1',
+        true
+      )
+      result.current.releasePreview('img-blob-1')
+      clearComposerAttachmentUndoStack(scopeKey)
+    })
+    expect(revokeSpy).toHaveBeenCalledWith(blobUrl)
+    revokeSpy.mockRestore()
   })
 })
 

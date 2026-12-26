@@ -189,9 +189,12 @@ export function QuickChatWindowRoot(): React.JSX.Element {
       </header>
 
       {/* Live conversation stream */}
-      <div className="flex-1 space-y-2.5 overflow-y-auto scrollbar-sleek px-3 py-3">
+      <div
+        data-testid="quick-chat-stream"
+        className="flex flex-1 flex-col gap-2.5 overflow-y-auto scrollbar-sleek px-3 py-3"
+      >
         {messages.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center gap-1.5 text-center">
+          <div className="flex flex-1 flex-col items-center justify-center gap-1.5 text-center scrollbar-sleek">
             <p className="text-xs font-medium text-foreground">
               {t('pelago.quickChat.emptyTitle', 'Instant command line to your Chief of Staff')}
             </p>
@@ -203,39 +206,41 @@ export function QuickChatWindowRoot(): React.JSX.Element {
             </p>
           </div>
         ) : (
-          messages.map((msg) => (
-            <div
-              key={msg.id}
-              className={
-                msg.role === 'user'
-                  ? 'ml-8 flex flex-col items-end gap-1'
-                  : 'mr-8 flex flex-col items-start gap-1'
-              }
-            >
-              {msg.contextChip ? (
-                <span className="inline-flex max-w-full items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-[10px] text-muted-foreground">
-                  <AppWindow className="size-2.5 shrink-0" aria-hidden />
-                  <span className="truncate">
-                    {msg.contextChip.appName}
-                    {msg.contextChip.windowTitle && msg.contextChip.windowTitle !== msg.contextChip.appName
-                      ? ` · ${msg.contextChip.windowTitle}`
-                      : ''}
-                  </span>
-                </span>
-              ) : null}
+          <>
+            {messages.map((msg) => (
               <div
+                key={msg.id}
                 className={
                   msg.role === 'user'
-                    ? 'max-w-full whitespace-pre-wrap break-words rounded-xl bg-primary px-3 py-2 text-xs text-primary-foreground'
-                    : 'max-w-full whitespace-pre-wrap break-words rounded-xl border border-border bg-muted/60 px-3 py-2 text-xs text-foreground'
+                    ? 'ml-8 flex flex-col items-end gap-1'
+                    : 'mr-8 flex flex-col items-start gap-1'
                 }
               >
-                {msg.text}
+                {msg.contextChip ? (
+                  <span className="inline-flex max-w-full items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-[10px] text-muted-foreground">
+                    <AppWindow className="size-2.5 shrink-0" aria-hidden />
+                    <span className="truncate">
+                      {msg.contextChip.appName}
+                      {msg.contextChip.windowTitle && msg.contextChip.windowTitle !== msg.contextChip.appName
+                        ? ` · ${msg.contextChip.windowTitle}`
+                        : ''}
+                    </span>
+                  </span>
+                ) : null}
+                <div
+                  className={
+                    msg.role === 'user'
+                      ? 'max-w-full whitespace-pre-wrap break-words rounded-xl bg-primary px-3 py-2 text-xs text-primary-foreground'
+                      : 'max-w-full whitespace-pre-wrap break-words rounded-xl border border-border bg-muted/60 px-3 py-2 text-xs text-foreground'
+                  }
+                >
+                  {msg.text}
+                </div>
               </div>
-            </div>
-          ))
+            ))}
+            <div ref={listEndRef} />
+          </>
         )}
-        <div ref={listEndRef} />
       </div>
 
       {/* Opt-in removable foreground context chip + composer */}
@@ -282,7 +287,7 @@ export function QuickChatWindowRoot(): React.JSX.Element {
               'pelago.quickChat.inputPlaceholder',
               'Ask Chief anything... (Enter to send, Esc to hide)'
             )}
-            className="min-h-10 max-h-24 flex-1 resize-none rounded-lg border border-input bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+            className="min-h-10 max-h-24 flex-1 resize-none overflow-y-auto scrollbar-sleek rounded-lg border border-input bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
           />
           <Button
             type="button"

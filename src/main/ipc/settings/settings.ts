@@ -1,7 +1,12 @@
-import { BrowserWindow, ipcMain } from 'electron'
+import { BrowserWindow, ipcMain, type WebContents } from 'electron'
 import type { Store } from '../../persistence/loading-store/store'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import type { PersistedState } from '../../../shared/orca-profiles/persisted-state-types'
+import { isDashboardPopoutRenderer } from '../../window/dashboard-popout-window'
+import { isPipMonitorRenderer } from '../../window/pip/pip-ipc-trust'
+import { isQuickChatRenderer } from '../../window/quick-chat/quick-chat-ipc-trust'
+import { isWorkspaceSpaceWindowRenderer } from '../../window/workspace-space-window'
+import { isTrustedUIRenderer } from '../ui'
 import { registerLazySettingsImportAndAppIconHandlers } from './lazy-settings-import-and-app-icon-ipc'
 import { getDraftProtectionStatus, protectSharedDraft } from './shared-draft-storage'
 import type { AgentAwakeService } from '../../power/agent-awake-service'
@@ -31,6 +36,17 @@ function haveSameEnabledExternalAgents(
 
 const registryRoot = getRuntimeEnvironmentRegistryRoot
 
+function isTrustedSettingsBroadcastTarget(wc: WebContents): boolean {
+  if (wc.isDestroyed() || isQuickChatRenderer(wc) || isPipMonitorRenderer(wc)) {
+    return false
+  }
+  return (
+    isTrustedUIRenderer(wc) ||
+    isWorkspaceSpaceWindowRenderer(wc) ||
+    isDashboardPopoutRenderer(wc)
+  )
+}
+
 export function registerSettingsHandlers(
   store: Store,
   agentAwakeService?: AgentAwakeService
@@ -50,7 +66,7 @@ export function registerSettingsHandlers(
   )
   agentAwakeService?.subscribe?.((status) => {
     for (const window of BrowserWindow.getAllWindows()) {
-      if (!window.isDestroyed()) {
+      if (!window.isDestroyed() && isTrustedSettingsBroadcastTarget(window.webContents)) {
         window.webContents.send('agentAwake:changed', status)
       }
     }
@@ -68,7 +84,11 @@ export function registerSettingsHandlers(
     for (const window of BrowserWindow.getAllWindows()) {
       const isOrigin =
         originWebContentsId !== undefined && window.webContents.id === originWebContentsId
-      if (!window.isDestroyed() && !isOrigin) {
+      if (
+        !window.isDestroyed() &&
+        !isOrigin &&
+        isTrustedSettingsBroadcastTarget(window.webContents)
+      ) {
         window.webContents.send('settings:changed', rendererUpdates)
       }
     }

@@ -104,7 +104,10 @@ export function ensureQuickChatWindow(
       webviewTag: false,
       devTools: isWindowDevToolsEnabled({ isPackaged: app.isPackaged }),
       partition: QUICK_CHAT_PARTITION,
-      additionalArguments: sharedPreloadWindowArguments()
+      additionalArguments: [
+        ...sharedPreloadWindowArguments(),
+        '--pelago-floating-surface=quick-chat'
+      ]
     }
   })
 

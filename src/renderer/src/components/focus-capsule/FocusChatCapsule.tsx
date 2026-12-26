@@ -92,6 +92,7 @@ export function FocusChatCapsule({
     setPrompt('')
     if (onSubmitPrompt) {
       onSubmitPrompt(trimmed)
+      setExpanded(false)
       return
     }
     // Expand the AI chat pane or route to Chief of Staff if no engineering worktree agent pane is mounted.

@@ -1,6 +1,29 @@
 // Pure card filtering and live drill-down reconciliation for Pelago Home.
+import {
+  isQuietHeartbeatText,
+  isQuietScheduledBriefing
+} from '../../../../shared/ztc-bots/pelago-attention-triage'
 import type { ZtcCardRecord } from '../../../../shared/ztc-cards/ztc-card-types'
 import type { ActiveDrillDown } from './ZtcCardDrillDownView'
+
+/** True when an unpinned briefing card only carries routine HEARTBEAT_OK / silent-patrol noise. */
+export function isQuietHeartbeatBriefingCard(card: ZtcCardRecord): boolean {
+  if (card.pinned) {
+    return false
+  }
+  if (card.blocks.length === 0) {
+    return isQuietHeartbeatText(card.subtitle ?? card.title)
+  }
+  const markdownBlocks = card.blocks.filter(
+    (block): block is Extract<ZtcCardRecord['blocks'][number], { type: 'markdown' }> =>
+      block.type === 'markdown'
+  )
+  if (markdownBlocks.length === 0 || markdownBlocks.length !== card.blocks.length) {
+    return false
+  }
+  const hasNonEmptyBody = markdownBlocks.some((block) => block.content.trim().length > 0)
+  return hasNonEmptyBody && markdownBlocks.every((block) => isQuietScheduledBriefing(block.content))
+}
 
 export function filterPelagoCards(
   cards: readonly ZtcCardRecord[],
@@ -10,6 +33,9 @@ export function filterPelagoCards(
 ): ZtcCardRecord[] {
   const q = search.trim().toLowerCase()
   return cards.filter((card) => {
+    if (!q && !tagFilter && isQuietHeartbeatBriefingCard(card)) {
+      return false
+    }
     if (ownerFilter !== 'all' && card.ownerBotId !== ownerFilter) {
       return false
     }

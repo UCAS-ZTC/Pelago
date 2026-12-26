@@ -4,6 +4,7 @@ import type { PersistedUIState } from '../../shared/orca-profiles/persisted-ui-s
 import { isFeatureInteractionId } from '../../shared/feature-education/interactions/feature-interactions'
 import { isWslMoveWindowWriteHeld } from '../persistence/moving-wsl-projects/quiescence/wsl-move-window-write-hold'
 import {
+  createTrustedIpcRegistrar,
   isTrustedMainRendererSender,
   type MainRendererSender
 } from './renderer-requests/main-renderer-sender-trust'
@@ -65,15 +66,17 @@ export function registerUIHandlers(
 ): void {
   store.onUIChanged((ui) => sendToTrustedUIRenderer('ui:stateChanged', ui))
 
+  const trustedIpc = createTrustedIpcRegistrar(ipcMain)
+
   registerLazyIpcHandleGroup(UI_JIRA_FILTER_IPC_CHANNELS, async (ipc) => {
     const { registerUiJiraFilterHandlers } = await import('./ui-jira-filters-ipc')
     registerUiJiraFilterHandlers(store, ipc)
   })
-  ipcMain.handle('ui:get', () => {
+  trustedIpc.handle('ui:get', 'trusted-desktop', () => {
     return store.getUI()
   })
 
-  ipcMain.handle('ui:set', (_event, args: Partial<PersistedUIState>) => {
+  trustedIpc.handle('ui:set', 'trusted-desktop', (_event, args: Partial<PersistedUIState>) => {
     // A window a WSL move rewrote under is stale until main reloads it.
     if (!isWslMoveWindowWriteHeld()) {
       store.updateUI(args)
@@ -81,15 +84,19 @@ export function registerUIHandlers(
   })
 
   // The window's Activity marks go per key, so a paired device's change to another key is never overwritten.
-  ipcMain.handle('ui:patchActivityMarks', (_event, patch: ActivityMarkPatch, live?: unknown) => {
-    if (!isWslMoveWindowWriteHeld()) {
-      const liveKeys =
-        Array.isArray(live) && live.every((key) => typeof key === 'string') ? live : undefined
-      activityMarkRegistryFor(store).apply(patch, liveKeys)
+  trustedIpc.handle(
+    'ui:patchActivityMarks',
+    'trusted-desktop',
+    (_event, patch: ActivityMarkPatch, live?: unknown) => {
+      if (!isWslMoveWindowWriteHeld()) {
+        const liveKeys =
+          Array.isArray(live) && live.every((key) => typeof key === 'string') ? live : undefined
+        activityMarkRegistryFor(store).apply(patch, liveKeys)
+      }
     }
-  })
+  )
 
-  ipcMain.handle('ui:recordFeatureInteraction', (_event, id: unknown) => {
+  trustedIpc.handle('ui:recordFeatureInteraction', 'trusted-desktop', (_event, id: unknown) => {
     if (!isFeatureInteractionId(id)) {
       throw new Error('invalid_feature_interaction_id')
     }

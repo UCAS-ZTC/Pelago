@@ -21,6 +21,7 @@ import {
   withoutImageReference
 } from '../../../../../../shared/native-chat/attachments/native-chat-image-reference'
 import { withoutImageReferenceNodes } from './native-chat-prompt-document-text'
+import { withSuppressedAttachmentUndoTextEdit } from '../../attachments/chips/native-chat-attachment-undo-stack'
 
 /** A chip for each image at the caret, or after the draft when the editor takes no input. */
 export function insertImageReferences(
@@ -81,7 +82,9 @@ export function settlePendingImageReferences<T>(
   const result = run()
   const row = nativeChatImageRowIds(scopeKey)
   for (const { id } of waiting.filter((chip) => !row.includes(chip.id))) {
-    removeImageReferences(scopeKey, input, id)
+    withSuppressedAttachmentUndoTextEdit(scopeKey, () => {
+      removeImageReferences(scopeKey, input, id)
+    })
   }
   return result
 }
@@ -112,7 +115,9 @@ export function removeImageWithReferences(
     }
     return
   }
-  removeImageReferences(scopeKey, input, id)
+  withSuppressedAttachmentUndoTextEdit(scopeKey, () => {
+    removeImageReferences(scopeKey, input, id)
+  })
   const images = readNativeChatComposerDraft(scopeKey).images
   updateNativeChatComposerDraft(
     scopeKey,

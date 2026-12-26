@@ -3,7 +3,7 @@ import { useEffect, useRef, type Dispatch, type RefObject, type SetStateAction }
 import type { NativeChatComposerInput } from '../editor/native-chat-composer-input'
 
 const BLOCKED_FOCUS_SELECTOR =
-  'input, textarea, select, [contenteditable="true"], [contenteditable=""], [role="textbox"], [role="dialog"], [aria-modal="true"], [role="menu"], [role="listbox"], .xterm, [data-terminal-surface]'
+  'input, textarea, select, button, [role="button"], [contenteditable="true"], [contenteditable=""], [role="textbox"], [role="dialog"], [aria-modal="true"], [role="menu"], [role="listbox"], [role="tree"], [role="treeitem"], [role="grid"], [role="gridcell"], [role="tab"], [role="tablist"], .monaco-list, .xterm, [data-terminal-surface]'
 
 function isElementBlockedForTypeToFocus(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) {
@@ -22,16 +22,38 @@ function hasOpenModalDialog(): boolean {
   return Boolean(document.querySelector('[role="dialog"], [aria-modal="true"]'))
 }
 
+function isElementComputedVisible(el: HTMLElement): boolean {
+  if (
+    el.hasAttribute('hidden') ||
+    el.getAttribute('aria-hidden') === 'true' ||
+    el.hasAttribute('inert')
+  ) {
+    return false
+  }
+  if (typeof window === 'undefined') {
+    return true
+  }
+  const style = window.getComputedStyle(el)
+  if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse') {
+    return false
+  }
+  const opacity = Number.parseFloat(style.opacity)
+  if (Number.isFinite(opacity) && opacity <= 0) {
+    return false
+  }
+  return true
+}
+
 function isComposerVisible(root: HTMLElement | null): boolean {
   if (!root || !root.isConnected) {
     return false
   }
-  if (root.closest('[hidden], [aria-hidden="true"]')) {
-    return false
-  }
-  const style = typeof window !== 'undefined' ? window.getComputedStyle(root) : null
-  if (style && (style.display === 'none' || style.visibility === 'hidden')) {
-    return false
+  let cursor: HTMLElement | null = root
+  while (cursor) {
+    if (!isElementComputedVisible(cursor)) {
+      return false
+    }
+    cursor = cursor.parentElement
   }
   return true
 }

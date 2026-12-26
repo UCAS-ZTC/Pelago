@@ -5,6 +5,12 @@ import type { ModelFabricIrMessage } from '../model-fabric/model-fabric-ir-types
 import type { AgentSessionJournalReads } from '../native-chat/agent-session-journal/journal-reads'
 import { estimateIrMessageTokens } from './pelago-direct-context-budget'
 import {
+  applyCompactionCheckpointToReplayResult,
+  extractCheckpointUserText,
+  isCompactionCheckpointApplicable,
+  loadSessionCompactionCheckpoint
+} from './pelago-direct-compaction-checkpoint-store'
+import {
   buildCompactedHistoryDigest,
   DEFAULT_COMPACTION_DIGEST_MAX_BYTES,
   scrubReplayedIrMessages
@@ -31,6 +37,10 @@ export type DirectJournalReplayResult = {
   compactedMessages: number
   /** Canonical floor key observed during the exact replay read (eliminates TOCTOU). */
   floorKey?: string
+  /** Journal epoch observed during replay (used to bind persisted compaction checkpoints). */
+  epoch?: string | null
+  /** Highest post-floor journal sequence folded into this replay. */
+  maxSequence?: number
   /** Highest compacted-message count already recorded in a post-floor compaction divider (avoids duplicate dividers on restart). */
   priorCompactionCount?: number
   /** Post-floor root user message texts captured BEFORE compaction (preserves attachment allowlists). */
@@ -184,6 +194,8 @@ export async function replayJournalToIrMessagesWithMeta(
   reads: Pick<AgentSessionJournalReads, 'contextFloor' | 'visitItems'> &
     Partial<Pick<AgentSessionJournalReads, 'cursor'>>,
   options: {
+    sessionId?: string
+    compactionStorageRoot?: string
     maxBytes?: number
     maxTokens?: number
     perMessageMaxBytes?: number
@@ -199,24 +211,33 @@ export async function replayJournalToIrMessagesWithMeta(
     const beforeEpoch = (await reads.cursor?.())?.epoch
     const floor = await reads.contextFloor()
     const floorSeq = floor && (!beforeEpoch || floor.epoch === beforeEpoch) ? floor.sequence : 0
+    const floorKey = floorSeq > 0 && floor ? `${floor.epoch}:${floor.sequence}` : '0'
+    const rawCk = options.sessionId
+      ? await loadSessionCompactionCheckpoint(options.sessionId, options.compactionStorageRoot)
+      : null
+    const checkpoint = isCompactionCheckpointApplicable(rawCk, { floorKey, floorSeq, epoch: beforeEpoch })
+      ? rawCk
+      : null
     const collected: AgentJournalRenderItem[] = []
+    const preCheckpointUserTexts: string[] = []
     let priorCompactionCount = 0
+    let maxSequence = floorSeq
     await reads.visitItems(
-      {
-        kinds: ['message', 'tool-call', 'status'],
-        ...(options.signal ? { signal: options.signal } : {})
-      },
+      { kinds: ['message', 'tool-call', 'status'], ...(options.signal ? { signal: options.signal } : {}) },
       (_itemId, sequence, body, _attribution, item) => {
-        if (floorSeq > 0 && sequence <= floorSeq) {
-          return
-        }
+        if (floorSeq > 0 && sequence <= floorSeq) { return }
         if (body.kind === 'status') {
           if (isRootAgentJournalItem(item) && body.presentation === 'compaction') {
             const match = /\b(\d+)\s+earlier\s+(?:session\s+)?message/i.exec(body.text)
-            const count = match?.[1] ? Math.max(1, Number(match[1])) : 1
-            if (count > priorCompactionCount) {
-              priorCompactionCount = count
-            }
+            priorCompactionCount = Math.max(priorCompactionCount, match?.[1] ? Math.max(1, Number(match[1])) : 1)
+          }
+          return
+        }
+        if (!options.skipItemIds?.has(item.itemId) && sequence > maxSequence) { maxSequence = sequence }
+        if (checkpoint && sequence <= checkpoint.throughSequence) {
+          if (isRootAgentJournalItem(item) && body.kind === 'message' && body.role === 'user') {
+            const userText = extractCheckpointUserText(body.blocks)
+            if (userText) { preCheckpointUserTexts.push(userText) }
           }
           return
         }
@@ -224,14 +245,16 @@ export async function replayJournalToIrMessagesWithMeta(
       }
     )
     const afterEpoch = (await reads.cursor?.())?.epoch
-    if (beforeEpoch && afterEpoch && beforeEpoch !== afterEpoch && attempt === 0) {
-      continue
-    }
-    collected.sort(
-      (a, b) => a.sequence - b.sequence || (a.sequenceIndex ?? 0) - (b.sequenceIndex ?? 0)
-    )
+    if (beforeEpoch && afterEpoch && beforeEpoch !== afterEpoch && attempt === 0) { continue }
+    collected.sort((a, b) => a.sequence - b.sequence || (a.sequenceIndex ?? 0) - (b.sequenceIndex ?? 0))
     const result = journalItemsToIrMessagesWithMeta(collected, options)
-    const floorKey = floorSeq > 0 && floor ? `${floor.epoch}:${floor.sequence}` : '0'
+    if (checkpoint) {
+      maxSequence = applyCompactionCheckpointToReplayResult({
+        checkpoint, result, preCheckpointUserTexts, maxSequence,
+        supportsVision: options.supportsVision, merge: pushMergedMessage,
+        downgradeVision: downgradeIrMessagesForVisionCapability
+      })
+    }
     if (options.imageReplay && result.messages.length > 0) {
       const effectiveSupportsVision =
         options.supportsVision ?? options.imageReplay.supportsVision
@@ -273,9 +296,15 @@ export async function replayJournalToIrMessagesWithMeta(
         }
       }
     }
-    return { ...result, floorKey, ...(priorCompactionCount > 0 ? { priorCompactionCount } : {}) }
+    return {
+      ...result,
+      floorKey,
+      epoch: beforeEpoch ?? null,
+      maxSequence,
+      ...(priorCompactionCount > 0 ? { priorCompactionCount } : {})
+    }
   }
-  return { messages: [], compactedMessages: 0, floorKey: '0', postFloorUserTexts: [] }
+  return { messages: [], compactedMessages: 0, floorKey: '0', epoch: null, maxSequence: 0, postFloorUserTexts: [] }
 }
 
 export async function replayJournalToIrMessages(

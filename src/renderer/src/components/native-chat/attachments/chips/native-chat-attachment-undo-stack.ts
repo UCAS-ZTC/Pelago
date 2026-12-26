@@ -23,6 +23,45 @@ type ScopeUndoState = {
 
 const MAX_UNDO_DEPTH = 20
 const undoByScope = new Map<string, ScopeUndoState>()
+const suppressedTextEditDepthByScope = new Map<string, number>()
+
+function revokeBlobPreviewUrlIfUnused(previewUrl: string | undefined): void {
+  if (!previewUrl?.startsWith('blob:') || isPreviewUrlRetainedInUndoStack(previewUrl)) {
+    return
+  }
+  if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+    URL.revokeObjectURL(previewUrl)
+  }
+}
+
+/** True while any scope's attachment undo stack retains this preview URL so it stays valid on Ctrl/Cmd+Z. */
+export function isPreviewUrlRetainedInUndoStack(previewUrl: string | undefined): boolean {
+  if (!previewUrl) {
+    return false
+  }
+  for (const state of undoByScope.values()) {
+    if (state.stack.some((entry) => entry.previewUrl === previewUrl)) {
+      return true
+    }
+  }
+  return false
+}
+
+/** Suppresses `markComposerTextEdited` during programmatic attachment-reference removal or undo restoration. */
+export function withSuppressedAttachmentUndoTextEdit<T>(scopeKey: string, run: () => T): T {
+  const nextDepth = (suppressedTextEditDepthByScope.get(scopeKey) ?? 0) + 1
+  suppressedTextEditDepthByScope.set(scopeKey, nextDepth)
+  try {
+    return run()
+  } finally {
+    const remaining = (suppressedTextEditDepthByScope.get(scopeKey) ?? 1) - 1
+    if (remaining <= 0) {
+      suppressedTextEditDepthByScope.delete(scopeKey)
+    } else {
+      suppressedTextEditDepthByScope.set(scopeKey, remaining)
+    }
+  }
+}
 
 function ensureScope(scopeKey: string): ScopeUndoState {
   let state = undoByScope.get(scopeKey)
@@ -40,7 +79,8 @@ export function recordRemovedComposerAttachment(
   const state = ensureScope(scopeKey)
   state.stack.push(entry)
   if (state.stack.length > MAX_UNDO_DEPTH) {
-    state.stack.shift()
+    const evicted = state.stack.shift()
+    revokeBlobPreviewUrlIfUnused(evicted?.previewUrl)
   }
   state.lastActionWasAttachmentRemove = true
 }
@@ -95,13 +135,18 @@ export function undoRemovedAttachmentIntoDraft(args: {
     args.setPreview(restored.id, restored.previewUrl)
   }
   if (restored.hadInlineReference && args.imageReferences) {
-    insertImageReferences(args.scopeKey, args.editor, [restored.id])
+    withSuppressedAttachmentUndoTextEdit(args.scopeKey, () => {
+      insertImageReferences(args.scopeKey, args.editor, [restored.id])
+    })
   }
   return true
 }
 
 /** Called on regular draft text edits so Ctrl/Cmd+Z stays with native text undo after typing. */
 export function markComposerTextEdited(scopeKey: string): void {
+  if ((suppressedTextEditDepthByScope.get(scopeKey) ?? 0) > 0) {
+    return
+  }
   const state = undoByScope.get(scopeKey)
   if (state) {
     state.lastActionWasAttachmentRemove = false
@@ -128,9 +173,20 @@ export function popRemovedComposerAttachment(
 }
 
 export function clearComposerAttachmentUndoStack(scopeKey: string): void {
+  const removed = undoByScope.get(scopeKey)
   undoByScope.delete(scopeKey)
+  if (removed) {
+    for (const entry of removed.stack) {
+      revokeBlobPreviewUrlIfUnused(entry.previewUrl)
+    }
+  }
 }
 
 export function resetComposerAttachmentUndoStacksForTests(): void {
+  const entries = [...undoByScope.values()].flatMap((s) => s.stack)
   undoByScope.clear()
+  suppressedTextEditDepthByScope.clear()
+  for (const entry of entries) {
+    revokeBlobPreviewUrlIfUnused(entry.previewUrl)
+  }
 }

@@ -6,7 +6,33 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { QuickChatStateSnapshot } from '../../../../shared/window-surfaces/quick-chat-types'
 import type { PipMonitorWindowSnapshot } from '../../../../shared/window-surfaces/pip-monitor-types'
 import { QuickChatWindowRoot } from './QuickChatWindowRoot'
+import { QuickChatMainBridge } from './QuickChatMainBridge'
 import { PipMonitorWindowRoot } from '../pip/PipMonitorWindowRoot'
+
+const bridgeMocks = vi.hoisted(() => ({
+  deliverPromptToActiveWorktreeAgent: vi.fn<
+    (
+      rawText: string,
+      options?: { worktreeId?: string | null; mode?: 'send' | 'draft'; switchToTerminalView?: boolean }
+    ) => Promise<{ ok: boolean; kind: 'sent' | 'launched' | 'drafted' | 'unavailable'; worktreeId: string | null }>
+  >(async () => ({
+    ok: true,
+    kind: 'sent' as const,
+    worktreeId: 'wt-1'
+  }))
+}))
+
+vi.mock('@/lib/bot-catalog', () => ({
+  useBots: () => [],
+  openBotHomeTab: vi.fn(async () => true)
+}))
+
+vi.mock('@/pelago-shell/pelago-ide-direct-prompt-delivery', () => ({
+  deliverPromptToActiveWorktreeAgent: (
+    rawText: string,
+    options?: { worktreeId?: string | null; mode?: 'send' | 'draft'; switchToTerminalView?: boolean }
+  ) => bridgeMocks.deliverPromptToActiveWorktreeAgent(rawText, options)
+}))
 
 vi.mock('@/i18n/use-translate', () => ({
   useTranslate: () => (_key: string, fallback: string) => fallback
@@ -131,6 +157,69 @@ describe('QuickChatWindowRoot', () => {
     // One-click expand to main window.
     fireEvent.click(screen.getByRole('button', { name: 'Expand to main Pelago window' }))
     expect(quickChatMock.expand).toHaveBeenCalledTimes(1)
+
+    // Sleek scrollbar styling applied on document root, stream, and textarea (#338 P2-4).
+    expect(document.documentElement.getAttribute('data-orca-scrollbars')).toBe('sleek')
+    expect(screen.getByTestId('quick-chat-stream').className).toContain('scrollbar-sleek')
+    expect(textarea.className).toContain('scrollbar-sleek')
+  })
+})
+
+describe('QuickChatMainBridge direct-fallback delivery (W2-02 P1)', () => {
+  it('delivers formatted message on dispatch and carries payload.draft on expand when no Chief of Staff exists', async () => {
+    const dispatchHandlers: ((payload: unknown) => void)[] = []
+    const expandHandlers: ((payload: unknown) => void)[] = []
+    const syncFromMain = vi.fn(async () => {})
+    bridgeMocks.deliverPromptToActiveWorktreeAgent.mockClear()
+
+    ;(window as unknown as { api: Record<string, unknown> }).api = {
+      quickChat: {
+        syncFromMain,
+        onDispatchToMain: (fn: (payload: unknown) => void) => {
+          dispatchHandlers.push(fn)
+          return () => {}
+        },
+        onExpandInMain: (fn: (payload: unknown) => void) => {
+          expandHandlers.push(fn)
+          return () => {}
+        }
+      }
+    }
+
+    render(<QuickChatMainBridge />)
+
+    for (const handler of dispatchHandlers) {
+      handler({
+        messageId: 'qc-msg-1',
+        text: 'Check failing build',
+        target: { kind: 'direct-fallback', botId: null, hostId: null, name: 'Pelago Direct' },
+        contextChip: { appName: 'VSCode', windowTitle: 'main.ts', capturedAt: 1 }
+      })
+    }
+
+    await waitFor(() => {
+      expect(bridgeMocks.deliverPromptToActiveWorktreeAgent).toHaveBeenCalledWith(
+        '[Context: VSCode — main.ts]\nCheck failing build',
+        { mode: 'send', switchToTerminalView: true }
+      )
+    })
+
+    for (const handler of expandHandlers) {
+      handler({
+        botId: null,
+        hostId: null,
+        targetKind: 'direct-fallback',
+        draft: 'Carry this draft into composer',
+        messages: []
+      })
+    }
+
+    await waitFor(() => {
+      expect(bridgeMocks.deliverPromptToActiveWorktreeAgent).toHaveBeenCalledWith(
+        'Carry this draft into composer',
+        { mode: 'draft', switchToTerminalView: true }
+      )
+    })
   })
 })
 
