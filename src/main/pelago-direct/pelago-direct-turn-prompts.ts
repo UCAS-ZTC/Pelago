@@ -22,6 +22,10 @@ const BASE_SYSTEM_PROMPT =
   'read_file natively extracts PDFs (automatically falling back to Vision OCR for scanned/image-only pages), DOCX, XLSX, and PPTX, prepending a Document Map for long files—use start_page/end_page (PDF/PPTX), sheet_name (XLSX), start_line/end_line, or outline_only: true to inspect middle sections cleanly without truncation. ' +
   'Never invent file contents or command outputs; inspect files before editing and give concise, accurate answers.'
 
+const COMPACT_HASHLINE_EDIT_GUIDANCE =
+  'For reliable file edits, call read_file(path=..., hashline: true) to get LINE#HASH| line anchors (e.g. "42#a7| const x = 1"), ' +
+  'then apply changes with edit_file(path=..., hashline_edits=[{op:"replace"|"insert_after"|"delete", anchor:"42#a7", content:"..."}]).'
+
 export function buildDirectTurnSystemPrompts(args: {
   hasExposedMcp: boolean
   hasWebAccess?: boolean
@@ -31,6 +35,7 @@ export function buildDirectTurnSystemPrompts(args: {
   interactionMode?: 'default' | 'plan' | 'ask'
   liveStandingInstructions: string | null
   compactMode?: boolean
+  preferHashlineEditing?: boolean
   deferredToolCategories?: readonly string[]
   maxStandingBytes?: number
   toolsDisabled?: boolean
@@ -60,6 +65,9 @@ export function buildDirectTurnSystemPrompts(args: {
   if (args.compactMode) {
     const compactEnv = `Runtime: OS=${osLabel}, local time=${now.toLocaleString('sv-SE', { hour12: false })} (${timeZone}). Do not run shell commands merely to check time or re-list visible workspaces.`
     const compactExtras: string[] = []
+    if (args.preferHashlineEditing !== false && args.interactionMode !== 'plan' && args.interactionMode !== 'ask') {
+      compactExtras.push(COMPACT_HASHLINE_EDIT_GUIDANCE)
+    }
     if (args.deferredToolCategories && args.deferredToolCategories.length > 0) {
       const a2aNote = args.deferredToolCategories.includes('a2a')
         ? ' Use category "a2a" to contact external partner teams (跨团队/外部伙伴协作).'
@@ -112,9 +120,14 @@ export function buildDirectTurnSystemPrompts(args: {
     'Built-in list_files, read_file, and grep already show EVERY file and directory you are authorized to access (including your workspace and all listed Shared Deliverable Workspaces). ' +
     'NEVER call run_shell (ls, dir, find, cat, head, tail, date, pwd, tree) to check the time, re-list directories, or probe parent/sibling folders outside your listed workspaces—doing so pauses the team on a manual owner approval prompt. ' +
     'If listed workspaces have no source data files yet, proceed directly with the available context using write_file/edit_file and clearly note any unverified items.'
+  const hashlineHint =
+    args.preferHashlineEditing === true && args.interactionMode !== 'plan' && args.interactionMode !== 'ask'
+      ? COMPACT_HASHLINE_EDIT_GUIDANCE
+      : null
   return [
     BASE_SYSTEM_PROMPT,
     runtimeEnvHint,
+    ...(hashlineHint ? [hashlineHint] : []),
     ...(webHint ? [webHint] : []),
     ...(browserHint ? [browserHint] : []),
     ...(vaultProxyHint ? [vaultProxyHint] : []),

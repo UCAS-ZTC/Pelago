@@ -1,4 +1,4 @@
-// Tiered compact tool loading and on-demand `enable_tools` expansion for small-context/local models (R3-4).
+// Monotonic append-only compact tool loading & seamless direct invocation for Prompt Cache stability (W1-02).
 import type { ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
 import {
   buildCompactIrTool,
@@ -24,18 +24,21 @@ export type PelagoDirectCompactToolController = {
   readonly initialToolCount: number
   readonly totalAuthorizedToolCount: number
   getActiveTools: () => ModelFabricIrTool[]
+  getAuthorizedTools: () => readonly ModelFabricIrTool[]
   getDeferredCategories: () => CompactToolCategory[]
+  isAuthorized: (toolName: string) => boolean
+  isActive: (toolName: string) => boolean
   expand: (args: Record<string, unknown>) => CompactToolExpansionResult
   autoActivateIfAuthorized: (toolName: string) => boolean
 }
 
 function buildEnableToolsDefinition(
-  remainingByCategory: ReadonlyMap<CompactToolCategory, readonly ModelFabricIrTool[]>
+  deferredByCategory: ReadonlyMap<CompactToolCategory, readonly ModelFabricIrTool[]>
 ): ModelFabricIrTool {
-  const categories = [...remainingByCategory.keys()]
+  const categories = [...deferredByCategory.keys()]
   const summary = categories
     .map((cat) => {
-      const list = remainingByCategory.get(cat)!
+      const list = deferredByCategory.get(cat)!
       const sample = list
         .slice(0, 4)
         .map((t) => t.name)
@@ -66,35 +69,60 @@ function buildEnableToolsDefinition(
 }
 
 /**
- * Manages compact first-turn tool loading and dynamic in-turn expansion strictly bounded
- * to `allAuthorizedTools` (never bypasses session read-only, plan, RBAC, or MCP gates).
+ * Manages monotonic append-only compact tool loading strictly bounded to `allAuthorizedTools`.
+ * Prefix order is deterministic and immutable across `expand()` / `autoActivateIfAuthorized()`:
+ *   `[...compactCoreTools, immutableEnableToolsDef?, ...appendedUnlockedTools]`
+ * so earlier tool definitions NEVER reorder or mutate, preserving upstream Prompt Cache prefixes.
  */
 export function createCompactToolController(
   allAuthorizedTools: readonly ModelFabricIrTool[],
   persistedUnlockedNames?: Set<string>
 ): PelagoDirectCompactToolController {
   const authorizedByName = new Map<string, ModelFabricIrTool>()
-  const compactCoreByName = new Map<string, ModelFabricIrTool>()
+  const authorizedList: ModelFabricIrTool[] = []
+  const compactCoreList: ModelFabricIrTool[] = []
+  const coreNames = new Set<string>()
   const activeNames = new Set<string>()
-  const expandedNames = new Set<string>()
+  const appendedOrder: string[] = []
+  const initialDeferredByCategory = new Map<CompactToolCategory, ModelFabricIrTool[]>()
 
   for (const tool of allAuthorizedTools) {
     if (authorizedByName.has(tool.name)) {
       continue
     }
     authorizedByName.set(tool.name, tool)
-    if (classifyCompactToolCategory(tool.name) === 'core') {
+    authorizedList.push(tool)
+    const cat = classifyCompactToolCategory(tool.name)
+    if (cat === 'core') {
+      coreNames.add(tool.name)
       activeNames.add(tool.name)
-      compactCoreByName.set(tool.name, buildCompactIrTool(tool))
-    } else if (persistedUnlockedNames?.has(tool.name)) {
-      activeNames.add(tool.name)
-      expandedNames.add(tool.name)
+      compactCoreList.push(buildCompactIrTool(tool))
+    } else {
+      const list = initialDeferredByCategory.get(cat) ?? []
+      list.push(tool)
+      initialDeferredByCategory.set(cat, list)
     }
   }
 
+  // Re-append previously unlocked tools strictly in their persisted insertion order (never interleaved with core).
+  if (persistedUnlockedNames) {
+    for (const unlocked of persistedUnlockedNames) {
+      if (authorizedByName.has(unlocked) && !activeNames.has(unlocked)) {
+        activeNames.add(unlocked)
+        appendedOrder.push(unlocked)
+      }
+    }
+  }
+
+  // Built ONCE from the initial deferrable catalog so its schema/position never mutates and breaks Prompt Cache.
+  const fixedEnableToolsDef =
+    initialDeferredByCategory.size > 0
+      ? buildEnableToolsDefinition(initialDeferredByCategory)
+      : null
+
   const computeRemainingByCategory = (): Map<CompactToolCategory, ModelFabricIrTool[]> => {
     const map = new Map<CompactToolCategory, ModelFabricIrTool[]>()
-    for (const tool of authorizedByName.values()) {
+    for (const tool of authorizedList) {
       if (activeNames.has(tool.name)) {
         continue
       }
@@ -106,41 +134,43 @@ export function createCompactToolController(
     return map
   }
 
+  const appendAuthorized = (toolName: string): boolean => {
+    if (!authorizedByName.has(toolName) || activeNames.has(toolName)) {
+      return false
+    }
+    activeNames.add(toolName)
+    appendedOrder.push(toolName)
+    persistedUnlockedNames?.add(toolName)
+    return true
+  }
+
+  const initialToolCount = activeNames.size
+
   return {
     compactMode: true,
-    initialToolCount: activeNames.size,
-    totalAuthorizedToolCount: authorizedByName.size,
+    initialToolCount,
+    totalAuthorizedToolCount: authorizedList.length,
+    getAuthorizedTools: () => authorizedList,
+    isAuthorized: (toolName: string) => authorizedByName.has(toolName),
+    isActive: (toolName: string) => activeNames.has(toolName),
     getDeferredCategories: () => [...computeRemainingByCategory().keys()],
     getActiveTools: () => {
-      const tools: ModelFabricIrTool[] = []
-      for (const name of activeNames) {
-        if (expandedNames.has(name)) {
-          const full = authorizedByName.get(name)
-          if (full) {
-            tools.push(full)
-          }
-        } else {
-          const compact = compactCoreByName.get(name) ?? authorizedByName.get(name)
-          if (compact) {
-            tools.push(compact)
-          }
-        }
+      const tools: ModelFabricIrTool[] = [...compactCoreList]
+      if (fixedEnableToolsDef) {
+        tools.push(fixedEnableToolsDef)
       }
-      const remaining = computeRemainingByCategory()
-      if (remaining.size > 0) {
-        tools.push(buildEnableToolsDefinition(remaining))
+      for (const name of appendedOrder) {
+        if (coreNames.has(name)) {
+          continue
+        }
+        const full = authorizedByName.get(name)
+        if (full) {
+          tools.push(full)
+        }
       }
       return tools
     },
-    autoActivateIfAuthorized: (toolName: string) => {
-      if (!authorizedByName.has(toolName) || activeNames.has(toolName)) {
-        return false
-      }
-      activeNames.add(toolName)
-      expandedNames.add(toolName)
-      persistedUnlockedNames?.add(toolName)
-      return true
-    },
+    autoActivateIfAuthorized: (toolName: string) => appendAuthorized(toolName),
     expand: (args: Record<string, unknown>): CompactToolExpansionResult => {
       const rawCats = Array.isArray(args.categories)
         ? args.categories
@@ -162,7 +192,7 @@ export function createCompactToolController(
       const alreadyActive: string[] = []
       let omittedCount = 0
 
-      for (const tool of authorizedByName.values()) {
+      for (const tool of authorizedList) {
         const lowerName = tool.name.toLowerCase()
         const cat = classifyCompactToolCategory(tool.name)
         const matchesName = nameSet.has(lowerName)
@@ -185,10 +215,9 @@ export function createCompactToolController(
           omittedCount += 1
           continue
         }
-        activeNames.add(tool.name)
-        expandedNames.add(tool.name)
-        persistedUnlockedNames?.add(tool.name)
-        activated.push(tool.name)
+        if (appendAuthorized(tool.name)) {
+          activated.push(tool.name)
+        }
       }
 
       const remainingCategories = [...computeRemainingByCategory().keys()]
@@ -222,12 +251,7 @@ export function createCompactToolController(
       if (remainingCategories.length > 0 && activated.length > 0) {
         lines.push(`Remaining deferred categories: ${remainingCategories.join(', ')}.`)
       }
-      return {
-        activated,
-        alreadyActive,
-        remainingCategories,
-        text: lines.join('\n')
-      }
+      return { activated, alreadyActive, remainingCategories, text: lines.join('\n') }
     }
   }
 }

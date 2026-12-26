@@ -29,6 +29,8 @@ import type { PelagoDirectTurnParams } from './pelago-direct-turn-loop-helpers'
 
 const CHAT_ONLY_FALLBACK_SYSTEM_HINT =
   'Native tool calling is disabled for the active model (chat-only mode). Answer directly without emitting tool calls.'
+const HASHLINE_COMPACT_LOCAL_HINT =
+  'For reliable file edits, call read_file(path=..., hashline: true) for LINE#HASH| anchors and apply changes via edit_file(path=..., hashline_edits=[...]).'
 
 function formatCompactWindowLabel(tokens: number): string {
   if (tokens >= 1_000_000) {
@@ -166,11 +168,24 @@ export async function prepareDirectTurnLoopState(
         ? compactToolController.getActiveTools()
         : allAuthorizedTools
 
+  const preferHashlineGuidance =
+    !toolsDisabled &&
+    params.interactionMode === 'default' &&
+    params.readOnlyMode === null &&
+    (compactToolsActive ||
+      contextProfile.compactToolsMode ||
+      contextProfile.isLocalProvider ||
+      contextProfile.isOllamaEndpoint)
   const buildSystemForState = (disabled: boolean): string[] => {
-    if (!disabled || params.systemPrompts.some((s) => s.includes('chat-only mode'))) {
-      return [...params.systemPrompts]
+    if (disabled) {
+      return params.systemPrompts.some((s) => s.includes('chat-only mode'))
+        ? [...params.systemPrompts]
+        : [...params.systemPrompts, CHAT_ONLY_FALLBACK_SYSTEM_HINT]
     }
-    return [...params.systemPrompts, CHAT_ONLY_FALLBACK_SYSTEM_HINT]
+    if (preferHashlineGuidance && !params.systemPrompts.some((s) => s.includes('hashline_edits'))) {
+      return [...params.systemPrompts, HASHLINE_COMPACT_LOCAL_HINT]
+    }
+    return [...params.systemPrompts]
   }
 
   const rememberedRouting = readRememberedTurnRouting(

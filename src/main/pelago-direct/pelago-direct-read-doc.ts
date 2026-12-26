@@ -12,8 +12,13 @@ import {
   getSessionWorkspaceBridge,
   withTempRemoteDocumentFile
 } from './workspace-bridge/direct-workspace-bridge'
-import { MAX_DIRECT_READ_FILE_BYTES, readDirectRegularTextFile } from './pelago-direct-file-io'
+import {
+  formatDirectReadLine,
+  MAX_DIRECT_READ_FILE_BYTES,
+  readDirectRegularTextFile
+} from './pelago-direct-file-io'
 import { DIRECT_LLM_RESULT_BYTES } from './pelago-direct-output-sanitizer'
+import { resolveSessionOverflowReadPath } from './pelago-direct-overflow-store'
 import { resolveSandboxedReadPath } from './pelago-direct-path-sandbox'
 import type { DirectToolExecutionOutput, DirectToolRunContext } from './pelago-direct-tool-runner'
 
@@ -68,31 +73,23 @@ function formatBoundedLinesWithMap(args: {
   lines: readonly string[]
   start: number
   end: number
+  hashline: boolean
   documentMap?: string
   ocrNotice?: string
 }): string {
-  const { displayPath, lines, start, end, documentMap, ocrNotice } = args
+  const { displayPath, lines, start, end, hashline, documentMap, ocrNotice } = args
   const total = lines.length
-  const prefixParts: string[] = []
-  if (documentMap) {
-    prefixParts.push(documentMap)
-  }
-  if (ocrNotice) {
-    prefixParts.push(ocrNotice)
-  }
+  const prefixParts = [documentMap, ocrNotice].filter((p): p is string => Boolean(p))
   const header = `File: ${displayPath} (lines ${start}-${end} of ${total})`
   const prefix = prefixParts.length > 0 ? `${prefixParts.join('\n')}\n\n${header}\n` : `${header}\n`
-  const prefixBytes = Buffer.byteLength(prefix, 'utf8')
-  const footerReserve = 280
-  const bodyBudget = Math.max(1_024, SAFE_READ_OUTPUT_BUDGET_BYTES - prefixBytes - footerReserve)
-
+  const bodyBudget = Math.max(1_024, SAFE_READ_OUTPUT_BUDGET_BYTES - Buffer.byteLength(prefix, 'utf8') - 280)
   const numbered: string[] = []
   let usedBytes = 0
   let lastIncluded = start - 1
   let clipped = false
 
   for (let i = start; i <= end; i += 1) {
-    const entry = `${i}: ${lines[i - 1] ?? ''}`
+    const entry = formatDirectReadLine(i, lines[i - 1] ?? '', hashline)
     const cost = Buffer.byteLength(entry, 'utf8') + 1
     if (usedBytes + cost > bodyBudget) {
       if (numbered.length === 0) {
@@ -107,15 +104,10 @@ function formatBoundedLinesWithMap(args: {
     lastIncluded = i
   }
 
-  if (!clipped) {
-    return `${prefix}${numbered.join('\n')}`
-  }
+  if (!clipped) { return `${prefix}${numbered.join('\n')}` }
   const omittedLines = Math.max(0, end - lastIncluded)
   const nextStart = Math.min(total, lastIncluded + 1)
-  const footer =
-    `\n\n[Showing lines ${start}-${lastIncluded} of ${total} (${omittedLines} more line(s) omitted to stay within display budget; ` +
-    `use read_file with start_line: ${nextStart} or start_page/end_page/sheet_name to inspect remaining sections cleanly)]`
-  return `${prefix}${numbered.join('\n')}${footer}`
+  return `${prefix}${numbered.join('\n')}\n\n[Showing lines ${start}-${lastIncluded} of ${total} (${omittedLines} more line(s) omitted to stay within display budget; use read_file with start_line: ${nextStart} or start_page/end_page/sheet_name to inspect remaining sections cleanly)]`
 }
 
 /** Executes `read_file` with automatic scanned-PDF Vision OCR, Document Map navigation, and targeted slicing. */
@@ -137,12 +129,14 @@ export async function execDirectReadFile(
   }
   const sheetName = optionalTrimmedString(args, 'sheet_name')
   const outlineOnly = args.outline_only === true
-  const bridge = getSessionWorkspaceBridge(ctx.sessionId)
+  const hashline = args.hashline === true
+  const overflowRes = await resolveSessionOverflowReadPath(ctx.sessionId, rawPath, ctx.overflowBaseDir)
+  const bridge = overflowRes.kind === 'allowed' ? undefined : getSessionWorkspaceBridge(ctx.sessionId)
   const isRemoteBridge = Boolean(bridge && bridge.kind !== 'local')
-  let targetPath = rawPath
-  let displayPath = rawPath
+  let targetPath = overflowRes.kind === 'allowed' ? overflowRes.targetPath : rawPath
+  let displayPath = overflowRes.kind === 'allowed' ? overflowRes.displayPath : rawPath
   let isExternalReadonly = false
-  if (!isRemoteBridge) {
+  if (overflowRes.kind === 'not-overflow' && !isRemoteBridge) {
     const resolved = await resolveSandboxedReadPath(ctx.launchDirectory, rawPath, {
       readonlyAllowedDirs: ctx.readonlyAllowedDirs,
       readonlyAllowedFiles: ctx.readonlyAllowedFiles,
@@ -302,13 +296,13 @@ export async function execDirectReadFile(
   if (showMap || Buffer.byteLength(content, 'utf8') > SAFE_READ_OUTPUT_BUDGET_BYTES) {
     return withFence({
       text: formatBoundedLinesWithMap({
-        displayPath, lines, start, end, documentMap: showMap ? documentMap : undefined, ocrNotice: combinedNotice
+        displayPath, lines, start, end, hashline, documentMap: showMap ? documentMap : undefined, ocrNotice: combinedNotice
       }),
       isError: false
     })
   }
   const numbered: string[] = []
-  for (let i = start; i <= end; i += 1) { numbered.push(`${i}: ${lines[i - 1] ?? ''}`) }
+  for (let i = start; i <= end; i += 1) { numbered.push(formatDirectReadLine(i, lines[i - 1] ?? '', hashline)) }
   const body = `File: ${displayPath} (lines ${start}-${end} of ${total})\n${numbered.join('\n')}`
   return withFence({ text: combinedNotice ? `${combinedNotice}\n\n${body}` : body, isError: false })
 }

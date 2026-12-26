@@ -3,7 +3,6 @@ import { randomUUID } from 'node:crypto'
 import { isAbsolute, relative, resolve } from 'node:path'
 import type { AgentJournalToolCallItem } from '../../shared/agent-session/journal/agent-session-journal-types'
 import type { NativeChatWebSearchResult } from '../../shared/native-chat/tools/native-chat-tool-identity'
-import { untrustedContent } from '../../shared/quoted-text-fence'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import type { ControlledBrowserPinnedTargetExpectation } from './pelago-direct-browser-port'
 import { executeDirectCollabTool } from './pelago-direct-collab-executor'
@@ -21,7 +20,8 @@ import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
 import type { PelagoDirectToolName } from './pelago-direct-tool-definitions'
 import {
   makeDirectToolResult,
-  makeFencedUntrustedToolResult,
+  makeDirectToolResultWithOverflow,
+  makeFencedUntrustedToolResultWithOverflow,
   type DirectToolDispatchContext,
   type DirectToolDispatchOutcome
 } from './pelago-direct-tool-dispatch-helpers'
@@ -72,15 +72,7 @@ export async function dispatchDirectMcpToolCall(args: {
   }
   const mcpLabel = `MCP tool ${mcpMeta.serverName}/${mcpMeta.displayToolName} output`
   emitToolRow(mcpOut.isError ? 'failed' : 'completed', mcpOut.text, undefined, undefined, mcpLabel)
-  const fenced = untrustedContent(mcpLabel, mcpOut.text)
-  return makeDirectToolResult(
-    call,
-    fenced,
-    mcpOut.isError,
-    ctx.secrets,
-    undefined,
-    ctx.maxToolResultBytes
-  )
+  return makeFencedUntrustedToolResultWithOverflow(call, mcpLabel, mcpOut.text, mcpOut.isError, ctx)
 }
 
 export async function dispatchDirectCollabToolCall(args: {
@@ -156,23 +148,15 @@ export async function dispatchDirectCollabToolCall(args: {
     collabOut.untrustedSourceLabel
   )
   if (collabOut.untrustedSourceLabel) {
-    return makeFencedUntrustedToolResult(
+    return makeFencedUntrustedToolResultWithOverflow(
       call,
       collabOut.untrustedSourceLabel,
       collabOut.text,
       collabOut.isError,
-      liveCtx.secrets,
-      liveCtx.maxToolResultBytes
+      liveCtx
     )
   }
-  return makeDirectToolResult(
-    call,
-    collabOut.text,
-    collabOut.isError,
-    ctx.secrets,
-    undefined,
-    ctx.maxToolResultBytes
-  )
+  return makeDirectToolResultWithOverflow(call, collabOut.text, collabOut.isError, liveCtx)
 }
 
 export async function dispatchDirectSandboxedToolCall(args: {
@@ -282,22 +266,20 @@ export async function dispatchDirectSandboxedToolCall(args: {
     liveCtx.sink.publish()
   }
   if (executed.untrustedSourceLabel) {
-    return makeFencedUntrustedToolResult(
+    return makeFencedUntrustedToolResultWithOverflow(
       call,
       executed.untrustedSourceLabel,
       executed.text,
       executed.isError,
-      liveCtx.secrets,
-      liveCtx.maxToolResultBytes,
+      liveCtx,
       executed.images
     )
   }
-  return makeDirectToolResult(
+  return makeDirectToolResultWithOverflow(
     call,
     executed.text,
     executed.isError,
-    liveCtx.secrets,
-    executed.images,
-    liveCtx.maxToolResultBytes
+    liveCtx,
+    executed.images
   )
 }

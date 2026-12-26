@@ -68,6 +68,11 @@ export const PELAGO_DIRECT_TOOLS: readonly ModelFabricIrTool[] = [
           type: 'boolean',
           description:
             'When true, return only the lightweight Document Map (TOC, page count, headings, or sheet dimensions) without full body text.'
+        },
+        hashline: {
+          type: 'boolean',
+          description:
+            'When true, prefix each line with a compact content anchor "LINE#HASH| content" (e.g. "42#a7| const x = 1") for edit_file hashline_edits.'
         }
       },
       required: ['path']
@@ -131,7 +136,7 @@ export const PELAGO_DIRECT_TOOLS: readonly ModelFabricIrTool[] = [
   {
     name: 'edit_file',
     description:
-      'Replace an exact text snippet inside an existing file in the workspace or an authorized Shared Deliverable Workspace and emit a diff.',
+      'Edit an existing file in the workspace or an authorized Shared Deliverable Workspace via exact old_text/new_text replacement OR content-anchored hashline_edits (from read_file with hashline: true) and emit a diff.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -142,9 +147,24 @@ export const PELAGO_DIRECT_TOOLS: readonly ModelFabricIrTool[] = [
         },
         old_text: { type: 'string', description: 'Exact text to find and replace.' },
         new_text: { type: 'string', description: 'Replacement text.' },
-        replace_all: { type: 'boolean', description: 'Replace every occurrence (default false).' }
+        replace_all: { type: 'boolean', description: 'Replace every occurrence (default false).' },
+        hashline_edits: {
+          type: 'array',
+          description:
+            'Anchored line edits using LINE#HASH tags from read_file(hashline: true). Alternative to old_text/new_text.',
+          items: {
+            type: 'object',
+            properties: {
+              op: { type: 'string', enum: ['replace', 'insert_after', 'delete'] },
+              anchor: { type: 'string', description: 'Target line anchor "LINE#HASH" (e.g. "42#a7").' },
+              end_anchor: { type: 'string', description: 'Optional inclusive end anchor for range replace/delete.' },
+              content: { type: 'string', description: 'Replacement or inserted text (multiline allowed).' }
+            },
+            required: ['op', 'anchor']
+          }
+        }
       },
-      required: ['path', 'old_text', 'new_text']
+      required: ['path']
     }
   },
   {

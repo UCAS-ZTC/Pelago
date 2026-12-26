@@ -1,0 +1,228 @@
+// Curated tool-name & argument-name alias tables, high-risk parameter redlines & typo matching (W1-02).
+import type { ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
+
+/**
+ * SECURITY REDLINE: High-risk/destructive parameter names that MUST NEVER be auto-guessed,
+ * fuzzy-renamed into, coerced from strings into truthy flags, or auto-filled with defaults.
+ */
+export const HIGH_RISK_TOOL_PARAMETERS: ReadonlySet<string> = new Set([
+  'command',
+  'url',
+  'delete',
+  'force',
+  'overwrite',
+  'rm'
+])
+
+/** Destructive tools that must NEVER be fuzzy-guessed via edit-distance typo matching. */
+const NO_FUZZY_TOOL_TARGETS: ReadonlySet<string> = new Set(['delete_file', 'run_shell'])
+const TOOL_NAMESPACE_RE = /^[A-Za-z0-9_-]+(?:[:./][A-Za-z0-9_-]+)*[:./]([A-Za-z0-9_-]+)$/
+
+export const normalizeToolIdent = (raw: string): string =>
+  raw.toLowerCase().replace(/[^a-z0-9]/g, '')
+
+export function isHighRiskToolParameter(paramName: string): boolean {
+  const lower = paramName.trim().toLowerCase()
+  const norm = normalizeToolIdent(paramName)
+  return HIGH_RISK_TOOL_PARAMETERS.has(lower) || HIGH_RISK_TOOL_PARAMETERS.has(norm)
+}
+
+/** Curated safe tool-name aliases (normalized -> candidate Pelago Direct tool names). */
+export const SAFE_TOOL_NAME_ALIASES: Readonly<Record<string, readonly string[]>> = {
+  read: ['read_file'],
+  viewfile: ['read_file'],
+  openfile: ['read_file'],
+  getfile: ['read_file'],
+  showfile: ['read_file'],
+  cat: ['read_file'],
+  write: ['write_file'],
+  writetofile: ['write_file'],
+  createfile: ['write_file'],
+  savefile: ['write_file'],
+  edit: ['edit_file'],
+  strreplace: ['edit_file'],
+  strreplaceeditor: ['edit_file'],
+  searchreplace: ['edit_file'],
+  replaceinfile: ['edit_file'],
+  patchfile: ['edit_file'],
+  modifyfile: ['edit_file'],
+  glob: ['list_files'],
+  findfiles: ['list_files'],
+  listdirectory: ['list_files'],
+  listdir: ['list_files'],
+  ls: ['list_files'],
+  ripgrep: ['grep'],
+  rg: ['grep'],
+  grepsearch: ['grep'],
+  searchcontent: ['grep'],
+  searchtext: ['grep'],
+  findinfiles: ['grep'],
+  searchweb: ['web_search'],
+  googlesearch: ['web_search'],
+  fetch: ['web_fetch'],
+  fetchurl: ['web_fetch'],
+  askuser: ['ask_user_question'],
+  askquestion: ['ask_user_question']
+}
+
+/**
+ * Curated safe argument-name aliases (normalized -> candidate schema property names).
+ * NEVER maps into high-risk/destructive targets (`command`, `url`, `delete`, `force`, `overwrite`, `rm`).
+ */
+export const SAFE_ARG_KEY_ALIASES: Readonly<Record<string, readonly string[]>> = {
+  filepath: ['path', 'file_path'],
+  path: ['file_path', 'path'],
+  file: ['path', 'file_path'],
+  filename: ['path', 'file_path'],
+  targetfile: ['path', 'file_path'],
+  targetpath: ['path', 'file_path'],
+  absolutepath: ['path', 'file_path'],
+  startline: ['start_line'],
+  fromline: ['start_line'],
+  offset: ['start_line'],
+  endline: ['end_line'],
+  toline: ['end_line'],
+  startpage: ['start_page'],
+  endpage: ['end_page'],
+  sheetname: ['sheet_name'],
+  sheet: ['sheet_name'],
+  outlineonly: ['outline_only'],
+  maxresults: ['max_results'],
+  maxcount: ['max_results'],
+  limit: ['max_results'],
+  headlimit: ['max_results'],
+  casesensitive: ['case_sensitive'],
+  globpattern: ['glob', 'pattern'],
+  filepattern: ['glob'],
+  include: ['glob'],
+  searchpattern: ['pattern'],
+  regexp: ['pattern'],
+  search: ['pattern', 'query', 'old_text'],
+  keyword: ['query', 'pattern'],
+  directory: ['path', 'cwd'],
+  dir: ['path', 'cwd'],
+  folder: ['path', 'cwd'],
+  workingdir: ['cwd'],
+  workingdirectory: ['cwd'],
+  timeout: ['timeout_ms'],
+  contents: ['content'],
+  body: ['content'],
+  text: ['content', 'text'],
+  oldstring: ['old_text'],
+  oldstr: ['old_text'],
+  original: ['old_text'],
+  originalstring: ['old_text'],
+  searchtext: ['old_text'],
+  find: ['old_text'],
+  before: ['old_text'],
+  newstring: ['new_text'],
+  newstr: ['new_text'],
+  replacement: ['new_text'],
+  replacementstring: ['new_text'],
+  replacetext: ['new_text'],
+  after: ['new_text'],
+  updated: ['new_text'],
+  all: ['replace_all'],
+  global: ['replace_all'],
+  edits: ['hashline_edits'],
+  lineedits: ['hashline_edits'],
+  usehashline: ['hashline'],
+  hashlines: ['hashline']
+}
+
+export function isBoundedEditDistanceOne(a: string, b: string): boolean {
+  if (a === b) {
+    return true
+  }
+  if (Math.abs(a.length - b.length) > 1) {
+    return false
+  }
+  let i = 0
+  let j = 0
+  let edits = 0
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) {
+      i += 1
+      j += 1
+      continue
+    }
+    edits += 1
+    if (edits > 1) {
+      return false
+    }
+    if (a.length === b.length) {
+      if (i + 1 < a.length && a[i] === b[i + 1] && a[i + 1] === b[i]) {
+        i += 2
+        j += 2
+      } else {
+        i += 1
+        j += 1
+      }
+    } else if (a.length > b.length) {
+      i += 1
+    } else {
+      j += 1
+    }
+  }
+  if (i < a.length || j < b.length) {
+    edits += 1
+  }
+  return edits <= 1
+}
+
+function stripNamespacePrefix(name: string): string {
+  if (name.startsWith('mcp__')) {
+    return name
+  }
+  const m = TOOL_NAMESPACE_RE.exec(name)
+  return m ? m[1]! : name
+}
+
+/** Resolves a misnamed/typo'd tool name strictly within `availableTools`. */
+export function resolveDirectToolName(
+  requested: string,
+  availableTools: readonly Pick<ModelFabricIrTool, 'name'>[]
+): string | null {
+  const trimmed = requested.trim()
+  if (!trimmed) {
+    return null
+  }
+  const names = availableTools.map((t) => t.name)
+  if (names.includes(trimmed)) {
+    return trimmed
+  }
+  const byNorm = new Map<string, string>()
+  for (const name of names) {
+    const norm = normalizeToolIdent(name)
+    if (!byNorm.has(norm)) {
+      byNorm.set(norm, name)
+    }
+  }
+  const bare = stripNamespacePrefix(trimmed)
+  if (bare !== trimmed && names.includes(bare)) {
+    return bare
+  }
+  const reqNorm = normalizeToolIdent(bare)
+  const directNorm = byNorm.get(reqNorm)
+  if (directNorm) {
+    return directNorm
+  }
+  for (const candidate of SAFE_TOOL_NAME_ALIASES[reqNorm] ?? []) {
+    const resolved = byNorm.get(normalizeToolIdent(candidate))
+    if (resolved) {
+      return resolved
+    }
+  }
+  if (reqNorm.length >= 5) {
+    const fuzzyMatches: string[] = []
+    for (const name of names) {
+      if (!NO_FUZZY_TOOL_TARGETS.has(name) && isBoundedEditDistanceOne(reqNorm, normalizeToolIdent(name))) {
+        fuzzyMatches.push(name)
+      }
+    }
+    if (fuzzyMatches.length === 1) {
+      return fuzzyMatches[0]!
+    }
+  }
+  return null
+}

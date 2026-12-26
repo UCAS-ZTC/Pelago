@@ -5,6 +5,7 @@ import type { NativeChatImageRefBlock } from '../../shared/native-chat/native-ch
 import type { ModelFabricIrMessage, ModelFabricIrPart } from '../model-fabric/model-fabric-ir-types'
 import type { SessionUploadClaimChecker } from './pelago-direct-attachment-files'
 import { resolveDirectUserMessageParts } from './pelago-direct-attachments'
+import { formatDowngradedImagePlaceholder } from './pelago-direct-vision-gate'
 
 export const DEFAULT_MAX_REPLAY_IMAGES = 2
 export const DEFAULT_MAX_REPLAY_IMAGE_BYTES = 4 * 1024 * 1024
@@ -16,6 +17,7 @@ export type DirectJournalImageReplayOptions = {
   isUploadClaimed?: SessionUploadClaimChecker
   maxImages?: number
   maxTotalImageBytes?: number
+  supportsVision?: boolean
   signal?: AbortSignal
 }
 
@@ -60,6 +62,21 @@ export async function hydrateRecentReplayImages(args: {
     return
   }
   recentRefs.reverse()
+  if (args.imageReplay.supportsVision === false) {
+    const notice = formatDowngradedImagePlaceholder(
+      `${recentRefs.length} historical image(s)`,
+      false,
+      'session history'
+    )
+    for (let i = args.messages.length - 1; i >= 0; i -= 1) {
+      const msg = args.messages[i]!
+      if (msg.role === 'user' && !msg.parts.some((p) => p.kind === 'tool_result')) {
+        msg.parts.push({ kind: 'text', text: notice })
+        return
+      }
+    }
+    return
+  }
 
   const resolved = await resolveDirectUserMessageParts(recentRefs, {
     launchDirectory: args.imageReplay.launchDirectory,

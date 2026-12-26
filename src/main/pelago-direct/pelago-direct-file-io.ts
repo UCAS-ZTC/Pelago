@@ -13,6 +13,11 @@ import { isENOENT } from '../filesystem/local-file-io/filesystem-path-containmen
 import { readLocalFileBounded } from '../filesystem/local-file-io/local-regular-file-read'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 import { assertNoSymlinkBetween, PathSandboxError } from './pelago-direct-path-sandbox'
+import {
+  applyHashlineEdits,
+  formatHashlineLine,
+  type HashlineApplyResult
+} from './pelago-direct-hashline'
 import { computeBridgeDiff } from './workspace-bridge/direct-workspace-bridge'
 
 export const MAX_DIRECT_READ_FILE_BYTES = 2 * 1024 * 1024
@@ -226,4 +231,18 @@ export async function verifyDirectTargetBeforeMutate(
 
 export function buildDirectTmpWritePath(fsTarget: string): string {
   return join(dirname(fsTarget), `.pelago-direct-${randomUUID()}.tmp`)
+}
+
+/** Formats a single 1-based line for `read_file` in standard (`42: text`) or hashline (`42#a7| text`) mode. */
+export function formatDirectReadLine(lineNumber: number, text: string, hashline: boolean): string {
+  return hashline ? formatHashlineLine(lineNumber, text) : `${lineNumber}: ${text}`
+}
+
+/** Applies anchored `hashline_edits` to a file's text content with stale-hash and nearby re-anchor guards. */
+export function applyDirectHashlineEditsToText(
+  displayPath: string,
+  beforeText: string,
+  rawEdits: readonly unknown[]
+): HashlineApplyResult {
+  return applyHashlineEdits(beforeText, rawEdits, { displayPath })
 }

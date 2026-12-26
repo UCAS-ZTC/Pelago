@@ -1,5 +1,5 @@
 // Sandboxed executors for Pelago Direct file, search & shell tools (zero Electron / raw child_process).
-import type { DirectToolDiff } from './pelago-direct-file-io'
+import { applyDirectHashlineEditsToText, type DirectToolDiff } from './pelago-direct-file-io'
 import { execDirectReadFile } from './pelago-direct-read-doc'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import { withDirectBotTokenSecret } from './pelago-direct-bot-token'
@@ -70,6 +70,8 @@ export type DirectToolRunContext = {
   readonlyAllowedWorkspaces?: readonly RegisteredReadableWorkspace[]
   allowedTiers?: readonly PelagoRoutableTier[]
   activeSelection?: ModelFabricSelectionRef
+  supportsVision?: boolean
+  overflowBaseDir?: string
   webAccessPolicy?: PelagoWebAccessPolicy
   modelFabricService?: Pick<ModelFabricRuntimeService, 'streamIr' | 'completeIrText' | 'store'>
   checkBudgetHardLocked?: () => Promise<string | null> | string | null
@@ -126,10 +128,34 @@ async function execEditFile(
   ctx: DirectToolRunContext
 ): Promise<DirectToolExecutionOutput> {
   const rawPath = requiredString(args, 'path')
+  const bridge = resolveSessionBridge(ctx)
+  if (Array.isArray(args.hashline_edits)) {
+    const readRes = await bridge.readTextFile(rawPath, {
+      signal: ctx.signal,
+      writableAllowedDirs: ctx.writableAllowedDirs
+    })
+    const applied = applyDirectHashlineEditsToText(readRes.displayPath, readRes.text, args.hashline_edits)
+    if (!applied.ok) {
+      return { text: applied.errorText, isError: true }
+    }
+    const written = await bridge.writeTextFile(rawPath, applied.content, {
+      signal: ctx.signal,
+      writableAllowedDirs: ctx.writableAllowedDirs
+    })
+    const reanchorNote =
+      applied.reanchored.length > 0
+        ? ` (re-anchored: ${applied.reanchored.map((r) => `${r.from}->${r.to}`).join(', ')})`
+        : ''
+    return {
+      text: `Edited ${written.displayPath} via hashline (${applied.appliedCount} edit${applied.appliedCount === 1 ? '' : 's'})${reanchorNote}.`,
+      isError: false,
+      ...(written.diff ? { diff: written.diff } : {})
+    }
+  }
   const oldText = requiredString(args, 'old_text')
   const newText = requiredString(args, 'new_text')
   const replaceAll = args.replace_all === true
-  const res = await resolveSessionBridge(ctx).editTextFile(rawPath, oldText, newText, replaceAll, {
+  const res = await bridge.editTextFile(rawPath, oldText, newText, replaceAll, {
     signal: ctx.signal,
     writableAllowedDirs: ctx.writableAllowedDirs
   })

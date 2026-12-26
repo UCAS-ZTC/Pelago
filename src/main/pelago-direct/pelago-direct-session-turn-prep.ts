@@ -235,6 +235,11 @@ export async function assembleTurnToolsAndBudget(input: {
   const hasA2aCollab = allAuthorizedTools.some(
     (tool) => tool.name === 'a2a_list_peers' || tool.name === 'a2a_delegate'
   )
+  const preferHashlineEditing =
+    compactToolsActive ||
+    contextProfile.compactToolsMode ||
+    contextProfile.isLocalProvider ||
+    contextProfile.isOllamaEndpoint
   const systemPrompts = buildDirectTurnSystemPrompts({
     hasExposedMcp,
     hasWebAccess,
@@ -244,6 +249,7 @@ export async function assembleTurnToolsAndBudget(input: {
     interactionMode: args.interactionMode,
     liveStandingInstructions: input.liveStandingInstructions,
     compactMode: compactToolsActive,
+    preferHashlineEditing,
     deferredToolCategories: compactToolController?.getDeferredCategories(),
     maxStandingBytes: resolveStandingInstructionsMaxBytes(contextProfile.contextWindowTokens),
     toolsDisabled

@@ -22,6 +22,7 @@ import {
   hydrateRecentReplayImages,
   type DirectJournalImageReplayOptions
 } from './pelago-direct-replay-images'
+import { downgradeIrMessagesForVisionCapability } from './pelago-direct-vision-gate'
 
 export { scrubReplayedIrMessages, type DirectJournalImageReplayOptions }
 
@@ -46,6 +47,7 @@ export function journalItemsToIrMessagesWithMeta(
     perToolMaxBytes?: number
     digestMaxBytes?: number
     skipItemIds?: ReadonlySet<string>
+    supportsVision?: boolean
   } = {}
 ): DirectJournalReplayResult {
   const tokenLimit =
@@ -152,6 +154,9 @@ export function journalItemsToIrMessagesWithMeta(
   for (const msg of flat) {
     pushMergedMessage(merged, msg.role, msg.parts)
   }
+  if (options.supportsVision === false) {
+    downgradeIrMessagesForVisionCapability(merged, false)
+  }
   return {
     messages: merged,
     compactedMessages: digestText ? droppedMessages.length : 0,
@@ -168,6 +173,7 @@ export function journalItemsToIrMessages(
     perToolMaxBytes?: number
     digestMaxBytes?: number
     skipItemIds?: ReadonlySet<string>
+    supportsVision?: boolean
   } = {}
 ): ModelFabricIrMessage[] {
   return journalItemsToIrMessagesWithMeta(items, options).messages
@@ -185,6 +191,7 @@ export async function replayJournalToIrMessagesWithMeta(
     digestMaxBytes?: number
     signal?: AbortSignal
     skipItemIds?: ReadonlySet<string>
+    supportsVision?: boolean
     imageReplay?: DirectJournalImageReplayOptions
   } = {}
 ): Promise<DirectJournalReplayResult> {
@@ -226,25 +233,34 @@ export async function replayJournalToIrMessagesWithMeta(
     const result = journalItemsToIrMessagesWithMeta(collected, options)
     const floorKey = floorSeq > 0 && floor ? `${floor.epoch}:${floor.sequence}` : '0'
     if (options.imageReplay && result.messages.length > 0) {
-      const usedReplayTok = result.messages.reduce((s, m) => s + estimateIrMessageTokens(m), 0)
-      const maxImgByBudget =
-        options.maxTokens !== undefined &&
-        Number.isFinite(options.maxTokens) &&
-        options.maxTokens > 0
-          ? Math.max(0, Math.floor((options.maxTokens - usedReplayTok) / 1_600))
-          : (options.imageReplay.maxImages ?? 2)
-      const effectiveMaxImages = Math.min(options.imageReplay.maxImages ?? 2, maxImgByBudget)
-      if (effectiveMaxImages > 0) {
-        await hydrateRecentReplayImages({
-          items: collected,
-          messages: result.messages,
-          skipItemIds: options.skipItemIds,
-          imageReplay: {
-            ...options.imageReplay,
-            maxImages: effectiveMaxImages,
-            signal: options.imageReplay.signal ?? options.signal
-          }
-        })
+      const effectiveSupportsVision =
+        options.supportsVision ?? options.imageReplay.supportsVision
+      if (effectiveSupportsVision === false) {
+        downgradeIrMessagesForVisionCapability(result.messages, false)
+      } else {
+        const usedReplayTok = result.messages.reduce((s, m) => s + estimateIrMessageTokens(m), 0)
+        const maxImgByBudget =
+          options.maxTokens !== undefined &&
+          Number.isFinite(options.maxTokens) &&
+          options.maxTokens > 0
+            ? Math.max(0, Math.floor((options.maxTokens - usedReplayTok) / 1_600))
+            : (options.imageReplay.maxImages ?? 2)
+        const effectiveMaxImages = Math.min(options.imageReplay.maxImages ?? 2, maxImgByBudget)
+        if (effectiveMaxImages > 0) {
+          await hydrateRecentReplayImages({
+            items: collected,
+            messages: result.messages,
+            skipItemIds: options.skipItemIds,
+            imageReplay: {
+              ...options.imageReplay,
+              ...(effectiveSupportsVision !== undefined
+                ? { supportsVision: effectiveSupportsVision }
+                : {}),
+              maxImages: effectiveMaxImages,
+              signal: options.imageReplay.signal ?? options.signal
+            }
+          })
+        }
       }
     }
     return { ...result, floorKey, ...(priorCompactionCount > 0 ? { priorCompactionCount } : {}) }

@@ -1,5 +1,9 @@
 // Target file resolution and pre-approval diff preview helpers for Pelago Direct execution auditing.
-import { buildBoundedDirectDiff, readDirectPriorForWrite } from './pelago-direct-file-io'
+import {
+  applyDirectHashlineEditsToText,
+  buildBoundedDirectDiff,
+  readDirectPriorForWrite
+} from './pelago-direct-file-io'
 import {
   PathSandboxError,
   resolveSandboxedDeletePath,
@@ -67,6 +71,17 @@ export async function buildPreApprovalFileDiffPreview(
         prior.status === 'text' ? prior.text : '',
         args.content
       )?.patch
+    }
+    if (toolName === 'edit_file' && Array.isArray(args.hashline_edits)) {
+      const prior = await readDirectPriorForWrite(absPath, displayPath)
+      if (prior.status !== 'text') {
+        return undefined
+      }
+      const applied = applyDirectHashlineEditsToText(displayPath, prior.text, args.hashline_edits)
+      if (!applied.ok || applied.content === prior.text) {
+        return undefined
+      }
+      return buildBoundedDirectDiff(displayPath, `a/${displayPath}`, prior.text, applied.content)?.patch
     }
     if (
       toolName === 'edit_file' &&

@@ -6,6 +6,7 @@ import {
   buildStreamEndEvent,
   iterateSseEvents
 } from './model-fabric-sse-usage'
+import { applyOpenAiChatSseToolRecovery } from './model-fabric-sse-tool-recovery'
 import {
   mergeStreamUsage,
   type ModelFabricStreamEvent,
@@ -29,29 +30,17 @@ type PendingChatTool = {
 function buildStartEvents(entry: PendingChatTool): ModelFabricStreamEvent[] {
   entry.started = true
   const out: ModelFabricStreamEvent[] = [
-    {
-      kind: 'block_start',
-      blockKey: entry.blockKey,
-      blockKind: 'tool_call',
-      callId: entry.callId,
-      name: entry.name,
-      callKind: 'function'
-    }
+    { kind: 'block_start', blockKey: entry.blockKey, blockKind: 'tool_call', callId: entry.callId, name: entry.name, callKind: 'function' }
   ]
   for (const buffered of entry.bufferedArgs) {
-    out.push({
-      kind: 'block_delta',
-      blockKey: entry.blockKey,
-      deltaType: 'tool_args',
-      text: buffered
-    })
+    out.push({ kind: 'block_delta', blockKey: entry.blockKey, deltaType: 'tool_args', text: buffered })
   }
   entry.bufferedArgs = []
   entry.bufferedChars = 0
   return out
 }
 
-export async function* parseOpenAiChatSseStream(
+async function* parseRawOpenAiChatSseStream(
   body: ReadableStream<Uint8Array>,
   options: ModelFabricStreamParserOptions
 ): AsyncGenerator<ModelFabricStreamEvent> {
@@ -249,12 +238,7 @@ export async function* parseOpenAiChatSseStream(
           }
           if (argPart) {
             if (entry.started) {
-              yield {
-                kind: 'block_delta',
-                blockKey: entry.blockKey,
-                deltaType: 'tool_args',
-                text: argPart
-              }
+              yield { kind: 'block_delta', blockKey: entry.blockKey, deltaType: 'tool_args', text: argPart }
             } else if (entry.bufferedChars + argPart.length <= MAX_BUFFERED_ARG_CHARS) {
               entry.bufferedArgs.push(argPart)
               entry.bufferedChars += argPart.length
@@ -299,4 +283,13 @@ export async function* parseOpenAiChatSseStream(
       : stopReason
     : 'incomplete'
   yield buildStreamEndEvent(finalStop, { ...usage }, malformedEventCount)
+}
+
+export async function* parseOpenAiChatSseStream(
+  body: ReadableStream<Uint8Array>,
+  options: ModelFabricStreamParserOptions
+): AsyncGenerator<ModelFabricStreamEvent> {
+  yield* applyOpenAiChatSseToolRecovery(parseRawOpenAiChatSseStream(body, options), {
+    allowedToolNames: options.allowedToolNames
+  })
 }

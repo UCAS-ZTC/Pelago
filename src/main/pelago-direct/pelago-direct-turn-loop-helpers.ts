@@ -43,6 +43,9 @@ import type {
   PelagoDirectPermissionMode
 } from './pelago-direct-tool-definitions'
 import { dispatchDirectToolCall } from './pelago-direct-tool-dispatch'
+import { toolsForDirectMode } from './pelago-direct-tool-policy'
+import { healDirectToolCall } from './pelago-direct-tool-schema-repair'
+import { resolveDirectModelSupportsVision } from './pelago-direct-vision-gate'
 
 export type PelagoDirectTurnParams = DirectReadSandboxOptions &
   DirectWriteSandboxOptions & {
@@ -87,6 +90,8 @@ export type PelagoDirectTurnParams = DirectReadSandboxOptions &
     maxIterations?: number
     maxContextBytes?: number
     maxToolResultBytes?: number
+    supportsVision?: boolean
+    overflowBaseDir?: string
     contextProfile?: DirectModelContextProfile
     contextBudget?: DirectContextBudget
     compactToolController?: PelagoDirectCompactToolController
@@ -206,10 +211,31 @@ export async function executeDirectIterationTools(input: {
     compactToolController,
     maxToolResultBytes
   } = input
+  const activeCtrl = compactToolController ?? params.compactToolController
+  const authorizedTools =
+    activeCtrl?.getAuthorizedTools() ??
+    toolsForDirectMode(
+      params.readOnlyMode,
+      params.interactionMode,
+      params.mcpTools ?? [],
+      params.collabTools ?? [],
+      (params.webAccessPolicy?.enabled ?? true) && params.actsForOwner !== false,
+      params.vaultProxyEnabled ?? false,
+      params.hasControlledBrowser ?? false
+    )
+  const healedCalls = iterOut.toolCalls.map((call) => {
+    const healed = healDirectToolCall(call, authorizedTools)
+    return healed.changed ? { ...call, name: healed.name, argsJson: healed.argsJson } : call
+  })
+  const supportsVision = await resolveDirectModelSupportsVision(
+    activeSelection ?? params.selection,
+    params.modelFabricService.store,
+    params.supportsVision
+  )
   const assistantParts: ModelFabricIrPart[] = [
     ...iterOut.thinkingParts,
     ...iterOut.textParts,
-    ...iterOut.toolCalls.map((call): ModelFabricIrPart => ({
+    ...healedCalls.map((call): ModelFabricIrPart => ({
       kind: 'tool_call',
       id: call.callId,
       name: call.name,
@@ -221,7 +247,7 @@ export async function executeDirectIterationTools(input: {
   messages.push({ role: 'assistant', parts: assistantParts })
 
   const resultParts: ModelFabricIrPart[] = []
-  for (const call of iterOut.toolCalls) {
+  for (const call of healedCalls) {
     if (params.signal.aborted) {
       return 'interrupted'
     }
@@ -232,6 +258,7 @@ export async function executeDirectIterationTools(input: {
     const dispatched = await dispatchDirectToolCall(call, {
       ...params,
       activeSelection: activeSelection ?? params.selection,
+      supportsVision,
       isStructuredWorkerSession: liveStructuredWorker,
       actsForOwner: liveActsForOwner,
       allowAutonomousA2a: params.getAllowAutonomousA2a

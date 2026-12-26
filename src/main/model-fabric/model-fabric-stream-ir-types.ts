@@ -44,6 +44,7 @@ export type ModelFabricStreamParserOptions = {
   stallMs?: number
   onCacheSignal?: (signal: ModelFabricCacheSignal) => void
   onKeepalive?: () => void
+  allowedToolNames?: ReadonlySet<string>
 }
 
 export type ModelFabricStreamEmitterOptions = {

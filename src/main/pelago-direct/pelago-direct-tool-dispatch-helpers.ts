@@ -23,6 +23,8 @@ import {
   DIRECT_LLM_RESULT_BYTES,
   scrubDirectToolText
 } from './pelago-direct-output-sanitizer'
+import { buildScrubbedLlmToolTextWithOverflow } from './pelago-direct-overflow-store'
+import { gateToolResultImagesForVision } from './pelago-direct-vision-gate'
 import type {
   DirectReadSandboxOptions,
   DirectWriteSandboxOptions
@@ -72,6 +74,8 @@ export type DirectToolDispatchContext = DirectReadSandboxOptions &
     vaultProxyEnabled?: boolean
     allowedTiers?: readonly PelagoRoutableTier[]
     activeSelection?: ModelFabricSelectionRef
+    supportsVision?: boolean
+    overflowBaseDir?: string
     webAccessPolicy?: PelagoWebAccessPolicy
     getWebAccessPolicy?: () => Promise<PelagoWebAccessPolicy>
     readonlyAllowedWorkspaces?: readonly RegisteredReadableWorkspace[]
@@ -161,6 +165,39 @@ export function makeDirectToolResult(
   }
 }
 
+export async function makeDirectToolResultWithOverflow(
+  call: PendingDirectToolCall,
+  text: string,
+  isError: boolean,
+  ctx: Pick<DirectToolDispatchContext, 'sessionId' | 'secrets' | 'maxToolResultBytes' | 'supportsVision' | 'overflowBaseDir'>,
+  images?: readonly ModelFabricIrImagePart[]
+): Promise<DirectToolDispatchOutcome> {
+  const gated =
+    images?.length && ctx.supportsVision !== undefined
+      ? gateToolResultImagesForVision({ text, images }, ctx.supportsVision, call.name)
+      : { text, images }
+  const overflowed = await buildScrubbedLlmToolTextWithOverflow({
+    sessionId: ctx.sessionId,
+    callId: call.callId,
+    rawText: gated.text,
+    vaultSecrets: ctx.secrets,
+    maxBytes: ctx.maxToolResultBytes,
+    overflowBaseDir: ctx.overflowBaseDir
+  })
+  return {
+    kind: 'result',
+    part: {
+      kind: 'tool_result',
+      callId: call.callId,
+      name: call.name,
+      callKind: 'function',
+      text: overflowed.text,
+      isError,
+      ...(gated.images?.length ? { images: [...gated.images] } : {})
+    }
+  }
+}
+
 export function makeFencedUntrustedToolResult(
   call: PendingDirectToolCall,
   untrustedSourceLabel: string,
@@ -185,6 +222,42 @@ export function makeFencedUntrustedToolResult(
       text: fenced,
       isError,
       ...(images?.length ? { images: [...images] } : {})
+    }
+  }
+}
+
+export async function makeFencedUntrustedToolResultWithOverflow(
+  call: PendingDirectToolCall,
+  untrustedSourceLabel: string,
+  rawText: string,
+  isError: boolean,
+  ctx: Pick<DirectToolDispatchContext, 'sessionId' | 'secrets' | 'maxToolResultBytes' | 'supportsVision' | 'overflowBaseDir'>,
+  images?: readonly ModelFabricIrImagePart[]
+): Promise<DirectToolDispatchOutcome> {
+  const gated =
+    images?.length && ctx.supportsVision !== undefined
+      ? gateToolResultImagesForVision({ text: rawText, images }, ctx.supportsVision, call.name)
+      : { text: rawText, images }
+  const scrubbed = scrubDirectToolText(gated.text, ctx.secrets).replace(/>{32,}/g, '>>>')
+  const resultCap = ctx.maxToolResultBytes ?? DIRECT_LLM_RESULT_BYTES
+  const overflowed = await buildScrubbedLlmToolTextWithOverflow({
+    sessionId: ctx.sessionId,
+    callId: call.callId,
+    rawText: scrubbed,
+    vaultSecrets: ctx.secrets,
+    maxBytes: Math.max(1_536, resultCap - 768),
+    overflowBaseDir: ctx.overflowBaseDir
+  })
+  return {
+    kind: 'result',
+    part: {
+      kind: 'tool_result',
+      callId: call.callId,
+      name: call.name,
+      callKind: 'function',
+      text: untrustedContent(untrustedSourceLabel, overflowed.text),
+      isError,
+      ...(gated.images?.length ? { images: [...gated.images] } : {})
     }
   }
 }

@@ -28,11 +28,12 @@ const COMPACT_CORE_TOOL_NAMES = new Set([
 
 const COMPACT_CORE_DESCRIPTIONS: Readonly<Record<string, string>> = {
   read_file:
-    'Read a file or document (supports start_line/end_line, start_page/end_page, sheet_name, outline_only).',
+    'Read a file or document (supports start_line/end_line, hashline: true for LINE#HASH anchors, start_page/end_page, sheet_name, outline_only).',
   list_files: 'List workspace files (optional path, query, max_results).',
   grep: 'Search text or regex in workspace files.',
   write_file: 'Create or overwrite a UTF-8 file in workspace or shared deliverables.',
-  edit_file: 'Replace exact text in an existing file.',
+  edit_file:
+    'Edit an existing file via exact old_text/new_text OR content-anchored hashline_edits (replace/insert_after/delete using LINE#HASH from read_file).',
   run_shell: 'Run a shell command inside the workspace directory.',
   web_search: 'Search public web sources and return cited snippets.',
   delegation_report: 'Submit your task progress or final deliverable summary to your manager.',

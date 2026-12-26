@@ -21,6 +21,10 @@ import {
   isLikelyUnsupportedToolImageError,
   stripAllToolResultImages
 } from './pelago-direct-turn-images'
+import {
+  downgradeIrMessagesForVisionCapability,
+  resolveDirectModelSupportsVision
+} from './pelago-direct-vision-gate'
 import type { PelagoDirectTurnParams } from './pelago-direct-turn-loop-helpers'
 
 const MAX_OVERFLOW_RETRIES = 2
@@ -169,6 +173,15 @@ export async function streamDirectWithRecovery(args: {
   let overflowRetries = 0
   let strippedImages = false
   let narrowedWindowTokens: number | undefined
+
+  const supportsVision = await resolveDirectModelSupportsVision(
+    args.activeSelection,
+    args.params.modelFabricService.store,
+    args.params.supportsVision
+  )
+  if (!supportsVision) {
+    downgradeIrMessagesForVisionCapability(args.messages, supportsVision)
+  }
 
   for (let attempt = 0; attempt <= MAX_RECOVERY_ATTEMPTS; attempt += 1) {
     try {

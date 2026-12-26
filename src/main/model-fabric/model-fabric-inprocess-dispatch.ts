@@ -242,7 +242,8 @@ export async function streamIrInProcess(
             model: modelId,
             signal: opened.controller.signal,
             stallMs: deps.stallMs,
-            onCacheSignal: (sig) => mergeCacheSignalMax(cacheAcc, sig)
+            onCacheSignal: (sig) => mergeCacheSignalMax(cacheAcc, sig),
+            allowedToolNames: new Set(guardedIr.tools.map((t) => t.name))
           }),
           opened.plan.allSecrets
         )

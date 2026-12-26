@@ -14,35 +14,23 @@ import {
   type ControlledBrowserActionResponse
 } from './pelago-direct-browser-port'
 import type { DirectToolExecutionOutput, DirectToolRunContext } from './pelago-direct-tool-runner'
+import {
+  formatDowngradedImagePlaceholder,
+  gateToolResultImagesForVision,
+  resolveDirectModelSupportsVision
+} from './pelago-direct-vision-gate'
 import { containsOutboundSecret } from './pelago-direct-web-url-guard'
 
-function readStr(args: Record<string, unknown>, key: string): string {
-  const val = args[key]
-  return typeof val === 'string' ? val.trim() : ''
+const readStr = (args: Record<string, unknown>, key: string): string =>
+  typeof args[key] === 'string' ? args[key].trim() : ''
+const readOptionalInt = (args: Record<string, unknown>, key: string): number | undefined =>
+  typeof args[key] === 'number' && Number.isFinite(args[key]) ? Math.floor(args[key]) : undefined
+const safeHostLabel = (rawUrl: string): string => {
+  try { return new URL(rawUrl).host.toLowerCase() } catch { return 'webpage' }
 }
-
-function readOptionalInt(args: Record<string, unknown>, key: string): number | undefined {
-  const val = args[key]
-  if (typeof val !== 'number' || !Number.isFinite(val)) {
-    return undefined
-  }
-  return Math.floor(val)
-}
-
-function safeHostLabel(rawUrl: string): string {
-  try {
-    return new URL(rawUrl).host.toLowerCase()
-  } catch {
-    return 'webpage'
-  }
-}
-
-function normalizeScrollDirection(raw: string): 'down' | 'up' | 'top' | 'bottom' {
+const normalizeScrollDirection = (raw: string): 'down' | 'up' | 'top' | 'bottom' => {
   const lower = raw.toLowerCase()
-  if (lower === 'up' || lower === 'top' || lower === 'bottom') {
-    return lower
-  }
-  return 'down'
+  return lower === 'up' || lower === 'top' || lower === 'bottom' ? lower : 'down'
 }
 
 const BROWSER_BODY_MARKERS = ['\nInteractive Elements (', '\nVisible Content:'] as const
@@ -90,6 +78,7 @@ export function injectBrowserProfileHeader(text: string, profileId?: string): st
 function formatOutcome(
   toolName: PelagoControlledBrowserToolName,
   res: ControlledBrowserActionResponse,
+  supportsVision: boolean,
   ref?: string,
   profileId?: string
 ): DirectToolExecutionOutput {
@@ -115,23 +104,14 @@ function formatOutcome(
     ...(ref ? { ref } : {}),
     ...(res.elementLabel ? { elementLabel: res.elementLabel } : {})
   }
-  return {
+  const baseOut: DirectToolExecutionOutput = {
     text: injectBrowserProfileHeader(res.text, profileId),
     isError: false,
     untrustedSourceLabel: `Controlled browser page (${host})`,
     browserAuditMeta: auditMeta,
-    ...(res.image
-      ? {
-          images: [
-            {
-              kind: 'image' as const,
-              mediaType: res.image.mediaType,
-              data: res.image.data
-            }
-          ]
-        }
-      : {})
+    ...(res.image ? { images: [{ kind: 'image' as const, mediaType: res.image.mediaType, data: res.image.data }] } : {})
   }
+  return gateToolResultImagesForVision(baseOut, supportsVision, toolName)
 }
 
 async function resolveBrowserProfileId(ctx: DirectToolRunContext): Promise<string | undefined> {
@@ -172,6 +152,13 @@ export async function execDirectControlledBrowserTool(
       }
     : undefined
 
+  const sharedReq = {
+    sessionId: ctx.sessionId,
+    ...(profileId ? { profileId } : {}),
+    domainPolicy,
+    vaultSecrets: secrets,
+    signal: ctx.signal
+  }
   let request: ControlledBrowserActionRequest
   let refUsed: string | undefined
 
@@ -181,64 +168,33 @@ export async function execDirectControlledBrowserTool(
       if (!url) {
         return { text: 'browser_open requires a non-empty string argument "url".', isError: true }
       }
-      assertControlledBrowserUrlSyntactic(url, {
-        domainPolicy,
-        enforceDomainPolicy: true,
-        vaultSecrets: secrets
-      })
-      request = {
-        kind: 'open',
-        sessionId: ctx.sessionId,
-        ...(profileId ? { profileId } : {}),
-        url,
-        waitMs: readOptionalInt(args, 'wait_ms'),
-        domainPolicy,
-        vaultSecrets: secrets,
-        signal: ctx.signal
-      }
+      assertControlledBrowserUrlSyntactic(url, { domainPolicy, enforceDomainPolicy: true, vaultSecrets: secrets })
+      request = { kind: 'open', ...sharedReq, url, waitMs: readOptionalInt(args, 'wait_ms') }
       break
     }
     case 'browser_snapshot': {
-      request = {
-        kind: 'snapshot',
-        sessionId: ctx.sessionId,
-        ...(profileId ? { profileId } : {}),
-        maxChars: readOptionalInt(args, 'max_chars'),
-        domainPolicy,
-        vaultSecrets: secrets,
-        signal: ctx.signal
-      }
+      request = { kind: 'snapshot', ...sharedReq, maxChars: readOptionalInt(args, 'max_chars') }
       break
     }
     case 'browser_click': {
       const ref = normalizeBrowserElementRef(args.ref)
       if (!ref) {
-        return {
-          text: 'browser_click requires a valid semantic element ref (e.g. "e3") from browser_snapshot.',
-          isError: true
-        }
+        return { text: 'browser_click requires a valid semantic element ref (e.g. "e3") from browser_snapshot.', isError: true }
       }
       refUsed = ref
       request = {
         kind: 'click',
-        sessionId: ctx.sessionId,
-        ...(profileId ? { profileId } : {}),
+        ...sharedReq,
         ref,
         waitMs: readOptionalInt(args, 'wait_ms'),
-        ...(ctx.pinnedBrowserTarget ? { pinnedTarget: ctx.pinnedBrowserTarget } : {}),
-        domainPolicy,
-        vaultSecrets: secrets,
-        signal: ctx.signal
+        ...(ctx.pinnedBrowserTarget ? { pinnedTarget: ctx.pinnedBrowserTarget } : {})
       }
       break
     }
     case 'browser_type': {
       const ref = normalizeBrowserElementRef(args.ref)
       if (!ref) {
-        return {
-          text: 'browser_type requires a valid semantic element ref (e.g. "e2") from browser_snapshot.',
-          isError: true
-        }
+        return { text: 'browser_type requires a valid semantic element ref (e.g. "e2") from browser_snapshot.', isError: true }
       }
       if (typeof args.value !== 'string') {
         return { text: 'browser_type requires a string argument "value".', isError: true }
@@ -247,25 +203,18 @@ export async function execDirectControlledBrowserTool(
         return { text: 'browser_type "value" exceeds maximum 8000 characters.', isError: true }
       }
       if (containsOutboundSecret(args.value, secrets)) {
-        return {
-          text: 'Refusing browser_type because the input value appears to contain secret material.',
-          isError: true
-        }
+        return { text: 'Refusing browser_type because the input value appears to contain secret material.', isError: true }
       }
       refUsed = ref
       request = {
         kind: 'type',
-        sessionId: ctx.sessionId,
-        ...(profileId ? { profileId } : {}),
+        ...sharedReq,
         ref,
         value: args.value,
         submit: args.submit === true,
         clearFirst: args.clear_first !== false,
         waitMs: readOptionalInt(args, 'wait_ms'),
-        ...(ctx.pinnedBrowserTarget ? { pinnedTarget: ctx.pinnedBrowserTarget } : {}),
-        domainPolicy,
-        vaultSecrets: secrets,
-        signal: ctx.signal
+        ...(ctx.pinnedBrowserTarget ? { pinnedTarget: ctx.pinnedBrowserTarget } : {})
       }
       break
     }
@@ -273,40 +222,45 @@ export async function execDirectControlledBrowserTool(
       const rawRef = readStr(args, 'ref')
       const ref = rawRef ? (normalizeBrowserElementRef(rawRef) ?? undefined) : undefined
       if (rawRef && !ref) {
-        return {
-          text: `Invalid element ref "${rawRef}". Pass a valid ref like "e10" from browser_snapshot.`,
-          isError: true
-        }
+        return { text: `Invalid element ref "${rawRef}". Pass a valid ref like "e10" from browser_snapshot.`, isError: true }
       }
       refUsed = ref
       request = {
         kind: 'scroll',
-        sessionId: ctx.sessionId,
-        ...(profileId ? { profileId } : {}),
+        ...sharedReq,
         direction: normalizeScrollDirection(readStr(args, 'direction')),
         pixels: readOptionalInt(args, 'pixels'),
         ref,
-        waitMs: readOptionalInt(args, 'wait_ms'),
-        domainPolicy,
-        vaultSecrets: secrets,
-        signal: ctx.signal
+        waitMs: readOptionalInt(args, 'wait_ms')
       }
       break
     }
     case 'browser_screenshot': {
-      request = {
-        kind: 'screenshot',
-        sessionId: ctx.sessionId,
-        ...(profileId ? { profileId } : {}),
-        label: readStr(args, 'label') || undefined,
-        domainPolicy,
-        vaultSecrets: secrets,
-        signal: ctx.signal
+      const supportsVision = await resolveDirectModelSupportsVision(
+        ctx.activeSelection,
+        ctx.modelFabricService?.store,
+        ctx.supportsVision
+      )
+      if (!supportsVision) {
+        return {
+          text: injectBrowserProfileHeader(
+            formatDowngradedImagePlaceholder('image/png', ctx.supportsVision, 'browser_screenshot'),
+            profileId
+          ),
+          isError: false,
+          browserAuditMeta: { toolName: name }
+        }
       }
+      request = { kind: 'screenshot', ...sharedReq, label: readStr(args, 'label') || undefined }
       break
     }
   }
 
+  const supportsVision = await resolveDirectModelSupportsVision(
+    ctx.activeSelection,
+    ctx.modelFabricService?.store,
+    ctx.supportsVision
+  )
   const response = await executeControlledBrowserAction(request)
-  return formatOutcome(name, response, refUsed, profileId)
+  return formatOutcome(name, response, supportsVision, refUsed, profileId)
 }

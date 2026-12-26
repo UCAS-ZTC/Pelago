@@ -420,6 +420,7 @@ describe('Controlled Browser Mode A/B/C Governance, Tool Exposure & Multimodal W
       {
         launchDirectory: process.cwd(),
         sessionId: 'sess-img',
+        supportsVision: true,
         webAccessPolicy: { enabled: true, allowedDomains: [], blockedDomains: [] }
       }
     )
