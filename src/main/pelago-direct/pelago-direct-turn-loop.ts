@@ -9,6 +9,7 @@ import { readMalformedFrameCount } from '../model-fabric/model-fabric-sse-usage'
 import { rememberSessionExecutedModel } from '../native-chat/agent-session-wire/journal-ingress/pelago-turn-routing-cache'
 import { addDirectIrUsage } from './pelago-direct-journal-input'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
+import { prependDirectReferencePointerCards } from './pelago-direct-reference-tool'
 import { MAX_STEERING_EXTRA_ITERATIONS } from './pelago-direct-steering'
 import {
   streamDirectIteration,
@@ -48,9 +49,15 @@ export const PELAGO_DIRECT_MAX_ITERATIONS = 32
 export async function runPelagoDirectTurnLoop(
   params: PelagoDirectTurnParams
 ): Promise<PelagoDirectTurnResult> {
+  const enrichedUserParts = await prependDirectReferencePointerCards({
+    sessionId: params.sessionId,
+    messageId: params.turnScope.kind === 'turn' ? params.turnScope.turnItemId : params.sessionId,
+    userParts: params.userParts,
+    ctx: { sessionId: params.sessionId, launchDirectory: params.launchDirectory, workspaceId: params.worktreeId ?? null, callerBotId: params.botId ?? null, actsForOwner: params.actsForOwner === true, vaultSecrets: params.vaultSecrets ?? [] }
+  }).catch(() => params.userParts)
   const messages: ModelFabricIrMessage[] = [
     ...params.history.map((m) => ({ role: m.role, parts: [...m.parts] })),
-    { role: 'user', parts: [...params.userParts] }
+    { role: 'user', parts: [...enrichedUserParts] }
   ]
   let pinnedCurrentTurnIndex = params.history.length
   const seenCallIds = collectHistoryCallIds(params.history)

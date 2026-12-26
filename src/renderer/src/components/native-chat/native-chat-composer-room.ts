@@ -36,6 +36,11 @@ import {
 import { useNativeChatMentionChatDrill } from './composer/pickers/use-native-chat-mention-chat-drill'
 import { nativeChatMentionChatOptions } from './composer/pickers/NativeChatMentionChatList'
 import type { NativeChatMentionToken } from './composer/editor/native-chat-composer-input'
+import { formatPelagoInlineReference } from '../../../../shared/references/pelago-reference-uri'
+import {
+  toPelagoRefMentionValue,
+  usePelagoReferenceMentions
+} from './mentions/use-pelago-reference-mentions'
 
 const memberOf = (room: NativeChatComposerRoom | undefined, value: string) =>
   room?.mentions.find((mention) => nativeChatMentionValue(mention) === value)
@@ -112,6 +117,14 @@ export function useNativeChatComposerMentions(
     ...files,
     query: room && !room.withFiles ? null : fileQuery
   })
+  const pelagoRefs = usePelagoReferenceMentions({
+    query: ownRoom ? null : query,
+    workspaceId: files.structuredWorktreeId
+  })
+  const pelagoRefValues = useMemo(
+    () => pelagoRefs.candidates.map((c) => toPelagoRefMentionValue(c.uri)),
+    [pelagoRefs.candidates]
+  )
   const ranked = useMemo(
     () => (room && query !== null ? rankNativeChatRoomMembers(room.mentions, query, recent) : null),
     [room, query, recent]
@@ -122,60 +135,59 @@ export function useNativeChatComposerMentions(
   )
   const mentionFiles = useMemo<NativeChatMentionFiles>(() => {
     if (!room) {
-      return workspaceFiles
+      return pelagoRefValues.length > 0
+        ? { ...workspaceFiles, files: [...workspaceFiles.files, ...pelagoRefValues] }
+        : workspaceFiles
     }
     if (room.withFiles) {
       return fileQuery === null
-        ? { files: pickable, loading: false, failed: false }
-        : { ...workspaceFiles, files: [...pickable, ...workspaceFiles.files] }
+        ? { files: [...pickable, ...pelagoRefValues], loading: false, failed: false }
+        : { ...workspaceFiles, files: [...pickable, ...workspaceFiles.files, ...pelagoRefValues] }
     }
     return query === null ? NO_MATCHES : { files: pickable, loading: false, failed: false }
-  }, [room, query, fileQuery, pickable, workspaceFiles])
+  }, [room, query, fileQuery, pickable, workspaceFiles, pelagoRefValues])
   const botIdOf = useCallback((value: string) => memberOf(room, value)?.id ?? null, [room])
   const chooseMention = useCallback(
     (value: string) => {
+      const pelagoCandidate = pelagoRefs.byValue.get(value)
+      if (pelagoCandidate) {
+        const inlineToken = formatPelagoInlineReference(pelagoCandidate.title, pelagoCandidate.uri)
+        completeMention(value, inlineToken, drill.parent?.from)
+        return
+      }
       const id = botIdOf(value)
-      // The chat's own bot alone is this chat's bot: its row opens its other chats instead.
       if (id !== null && drillPicker && id === drillPicker.selfId) {
         drill.enter(id)
         return
       }
       const token = ownRoom ? undefined : botChatRoom?.token?.(value)
       const member = memberOf(room, value)
-      if (member) {
-        // Keyed the way the ranking reads it, so a member with a key but no recentKey still leads.
-        recordNativeChatRecentMention(member.recentKey ?? member.name)
-      }
-      // Back from a bot's chats, the pick replaces the `@` and the filter typed after it.
+      if (member) { recordNativeChatRecentMention(member.recentKey ?? member.name) }
       const picked = member ? (token ?? `@${member.name}`) : undefined
-      if (drill.parent) {
-        completeMention(value, picked, drill.parent.from)
-      } else {
-        completeMention(value, picked)
-      }
+      completeMention(value, picked, drill.parent?.from)
     },
-    [botIdOf, drillPicker, drill, completeMention, room, ownRoom, botChatRoom]
+    [botIdOf, drillPicker, drill, completeMention, room, ownRoom, botChatRoom, pelagoRefs.byValue]
   )
 
   const chosen = useBotChatPillChecks(draft, chatPicker)
-  const roomContext = useMemo<ContextType<typeof NativeChatRoomContext>>(
-    () =>
-      room
-        ? {
-            replies: room.replies?.(draft) ?? null,
-            mentions: room.mentions,
-            withFiles: room.withFiles === true,
-            unavailable:
-              ranked?.matches.filter((match) => match.unavailable).map((match) => match.value) ??
-              [],
-            matches: ranked?.matches,
-            recentCount: ranked?.recentCount ?? 0,
-            query: query ?? '',
-            ...(drillPicker ? { chats: { picker: drillPicker, drill } } : {})
-          }
-        : null,
-    [room, draft, ranked, query, drillPicker, drill]
-  )
+  const roomContext = useMemo<ContextType<typeof NativeChatRoomContext>>(() => {
+    if (!room) {
+      return pelagoRefs.byValue.size > 0
+        ? { replies: null, mentions: [], withFiles: true, unavailable: [], query: query ?? '', pelagoReferences: pelagoRefs.byValue }
+        : null
+    }
+    return {
+      replies: room.replies?.(draft) ?? null,
+      mentions: room.mentions,
+      withFiles: room.withFiles === true,
+      unavailable: ranked?.matches.filter((m) => m.unavailable).map((m) => m.value) ?? [],
+      matches: ranked?.matches,
+      recentCount: ranked?.recentCount ?? 0,
+      query: query ?? '',
+      ...(pelagoRefs.byValue.size > 0 ? { pelagoReferences: pelagoRefs.byValue } : {}),
+      ...(drillPicker ? { chats: { picker: drillPicker, drill } } : {})
+    }
+  }, [room, draft, ranked, query, drillPicker, drill, pelagoRefs.byValue])
 
   const handleKey = useCallback(
     (event: KeyboardEvent<HTMLElement>, activeSuggestion: number): boolean => {

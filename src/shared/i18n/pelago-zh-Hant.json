@@ -9207,6 +9207,34 @@
       "awaitingFrame": "正在即時監控 AI 操作畫面…",
       "emergencyStop": "急停",
       "takeover": "接管操作"
+    },
+    "references": {
+      "pickerHeading": "引用與暫存參考",
+      "pointerCardAria": "引用指標卡片",
+      "loadingPointer": "正在解析引用…",
+      "scratchPreserved": "已引用 · 永久保留",
+      "scratchExpired": "已過期",
+      "expandFull": "展開完整內容",
+      "kinds": {
+        "file": "檔案",
+        "bot": "員工",
+        "chat": "對話",
+        "sop": "流程",
+        "approval": "審批",
+        "task": "任務",
+        "memory": "記憶",
+        "artifact": "產物",
+        "cron": "排程",
+        "worktree": "工作樹",
+        "pr": "合併請求",
+        "scratch": "暫存"
+      }
+    },
+    "threadBrief": {
+      "title": "對話簡報",
+      "revisePlaceholder": "一句話修正簡報…",
+      "dismiss": "略過",
+      "topicProposalTitle": "主題聚合建議"
     }
   },
   "crashReport": {

@@ -48,6 +48,7 @@ import { createRuntimeZtcEvents } from '../bots/ztc-events/ztc-event-runtime-wir
 import { createRuntimePelagoOrg } from '../bots/pelago-org/pelago-org-host'
 import { createRuntimePelagoPrCi } from '../bots/pelago-pr-ci/pelago-pr-ci-runtime-service'
 import { createRuntimePelagoDesktopBriefing } from '../bots/pelago-org/pelago-desktop-briefing-scheduler'
+import { createRuntimePelagoReferences } from '../references/pelago-reference-runtime-adapter'
 import { emitWorkerDispatchSettledToZtcEvents } from '../bots/ztc-events/ztc-event-producers'
 import { createRuntimeImBridge } from '../im-bridge/im-bridge-runtime-service'
 import { createRuntimePelagoA2a } from '../pelago-a2a/pelago-a2a-runtime-service'
@@ -281,6 +282,9 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithLinearCommands 
   /** Bounded PR/CI lifecycle supervisor wired to bot deliveries, cancellations, and shutdown. */
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: OrcaRuntimeWithBots is only instantiated as OrcaRuntimeService; PelagoPrCiRuntimeService reads runtime lazily.
   readonly pelagoPrCi = createRuntimePelagoPrCi(this as unknown as Parameters<typeof createRuntimePelagoPrCi>[0])
+  /** Unified `@` pelago:// bidirectional reference host (12 kinds + 30-min scratch + temporalIndex + threadBrief clerk). */
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: OrcaRuntimeWithBots is only instantiated as OrcaRuntimeService; PelagoReferencesRuntimeFacade reads runtime lazily.
+  readonly pelagoReferences = createRuntimePelagoReferences(this as unknown as Parameters<typeof createRuntimePelagoReferences>[0])
 
   private readonly botJournal = journaledItemsNotice(this, (scope) =>
     this.botChangeNotices.changed(scope)
@@ -386,7 +390,7 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithLinearCommands 
     this.pelagoDesktopBriefing.dispose(); this.imBridge.dispose()
     await this.pelagoA2a.dispose().catch(() => undefined)
     this.botChangeNotices.dispose(); this.botCards.dispose(); this.pelagoArtifacts.dispose()
-    this.pelagoPipelines.dispose(); this.pelagoPrCi.dispose(); this.pelagoOrg.dispose()
+    this.pelagoPipelines.dispose(); this.pelagoPrCi.dispose(); this.pelagoReferences.dispose(); this.pelagoOrg.dispose()
     await this.ztcEvents.dispose(); this.botsDb.dispose()
     void import('../bots/pelago-model-routing/pelago-model-ledger-store')
       .then(({ closeHostModelLedgerStore }) => closeHostModelLedgerStore())

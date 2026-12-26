@@ -3,6 +3,7 @@ import type { NativeChatRoomMemberMatch } from '../../../../shared/native-chat/i
 import type { NativeChatComposerRoom } from './composer/native-chat-composer-types'
 import type { NativeChatBotChatPicker } from './native-chat-mention-chats'
 import type { NativeChatMentionChatDrill } from './composer/pickers/use-native-chat-mention-chat-drill'
+import type { PelagoReferenceCandidate } from '../../../../shared/references/pelago-reference-contracts'
 
 /** The composer's room, if any: its reply control for this draft, its `@` members, and the matching
  *  members `@` shows but can't pick. */
@@ -20,6 +21,8 @@ export const NativeChatRoomContext = createContext<{
   /** Leading rows bare `@` lists under "Recent". */
   recentCount?: number
   query?: string
+  /** Matching `pelago://` entity references and 30-min scratch clips keyed by mention value. */
+  pelagoReferences?: ReadonlyMap<string, PelagoReferenceCandidate>
 } | null>(null)
 
 /** The owner's bots a chat's composers list under `@`; `token` is what picking one puts in the

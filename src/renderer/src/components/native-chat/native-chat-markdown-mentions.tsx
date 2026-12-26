@@ -14,6 +14,12 @@ import {
   type SlackPeople
 } from '../../../../shared/connectors/slack-message-markup'
 import { showSlackMentionTokens } from '../../../../shared/connectors/slack-mention-tokens'
+import { PELAGO_REFERENCE_SCHEME } from '../../../../shared/references/pelago-reference-kinds'
+import {
+  parsePelagoReferenceUri,
+  splitPelagoInlineReferences
+} from '../../../../shared/references/pelago-reference-uri'
+import { PelagoReferenceChip } from './mentions/PelagoReferenceChip'
 
 /** Room member names whose `@Name` mentions render as chips in this chat's messages. */
 export const NativeChatMentionNamesContext = createContext<readonly string[] | null>(null)
@@ -29,7 +35,8 @@ export function withBoundBotMentions(
     return names
   }
   return content.includes(`](${BOT_ADDRESS_PREFIX}`) ||
-    content.includes(`](${BOT_CHAT_MENTION_PREFIX}`)
+    content.includes(`](${BOT_CHAT_MENTION_PREFIX}`) ||
+    content.includes(`](${PELAGO_REFERENCE_SCHEME}`)
     ? NO_NAMES
     : null
 }
@@ -49,6 +56,9 @@ export const NativeChatMentionEveryoneContext = createContext(true)
 // Hast property sanitize must let through to the span renderer.
 const MENTION_PROPERTY = 'dataOrcaMention'
 const BOT_CHAT_PROPERTY = 'dataOrcaBotChat'
+const PELAGO_REF_URI_PROPERTY = 'dataPelagoRefUri'
+const PELAGO_REF_KIND_PROPERTY = 'dataPelagoRefKind'
+const PELAGO_REF_LABEL_PROPERTY = 'dataPelagoRefLabel'
 const SKIPPED = new Set([
   'code',
   'inlineCode',
@@ -78,10 +88,42 @@ function mentionNode(text: string, chat?: string): MarkdownNode {
   }
 }
 
+function pelagoRefNode(label: string, uri: string, kind: string): MarkdownNode {
+  return {
+    type: 'text',
+    value: `@${label}`,
+    data: {
+      hName: 'span',
+      hProperties: {
+        [PELAGO_REF_URI_PROPERTY]: uri,
+        [PELAGO_REF_KIND_PROPERTY]: kind,
+        [PELAGO_REF_LABEL_PROPERTY]: label
+      }
+    }
+  }
+}
+
 function mentionNodes(value: string, names: readonly string[], everyone: boolean): MarkdownNode[] {
-  return botGroupMentionSegments(value, names, everyone).map((segment) =>
-    segment.mention ? mentionNode(segment.text) : { type: 'text', value: segment.text }
-  )
+  return splitPelagoInlineReferences(value).flatMap((piece) => {
+    if (typeof piece !== 'string') {
+      return [pelagoRefNode(piece.label, piece.ref.uri, piece.ref.kind)]
+    }
+    return botGroupMentionSegments(piece, names, everyone).map((segment) =>
+      segment.mention ? mentionNode(segment.text) : { type: 'text', value: segment.text }
+    )
+  })
+}
+
+function pickedPelagoRef(node: MarkdownNode & { url?: string }): MarkdownNode | null {
+  if (node.type !== 'link' || !node.url) {
+    return null
+  }
+  const ref = parsePelagoReferenceUri(node.url)
+  if (!ref) {
+    return null
+  }
+  const label = plainText(node).trim() || ref.id
+  return pelagoRefNode(label, ref.uri, ref.kind)
 }
 
 // `[Bot: <name>](bot:<id>)`, a bot picked in a workspace chat, parses as a link; it shows as its chip,
@@ -125,7 +167,10 @@ function splitMentions(
     if (child.type === 'text' && child.value !== undefined && !child.data) {
       return mentionNodes(child.value, names, everyone)
     }
-    const bot = (slackMentions ? slackMention(child) : null) ?? pickedBot(child, source)
+    const bot =
+      (slackMentions ? slackMention(child) : null) ??
+      pickedBot(child, source) ??
+      pickedPelagoRef(child)
     if (bot) {
       return [bot]
     }
@@ -141,8 +186,18 @@ const MENTION_CHIP = 'rounded-sm bg-accent px-0.5 font-medium text-foreground'
 function MentionSpan({
   node: _node,
   'data-orca-bot-chat': chat,
+  'data-pelago-ref-uri': pelagoUri,
+  'data-pelago-ref-label': pelagoLabel,
   ...props
-}: SpanProps & { 'data-orca-bot-chat'?: string }): React.JSX.Element {
+}: SpanProps & {
+  'data-orca-bot-chat'?: string
+  'data-pelago-ref-uri'?: string
+  'data-pelago-ref-label'?: string
+}): React.JSX.Element {
+  if (pelagoUri) {
+    const label = pelagoLabel || (typeof props.children === 'string' ? props.children.replace(/^@/, '') : pelagoUri)
+    return <PelagoReferenceChip uri={pelagoUri} label={label} />
+  }
   if (chat) {
     return <BotChatMentionChip {...props} chat={chat} />
   }
@@ -194,7 +249,15 @@ export function createNativeChatMentionExtension(
         splitMentions(tree, names, everyone, String(file.value), slackMentions)
       }
     ],
-    sanitizeAttributes: { span: [MENTION_PROPERTY, BOT_CHAT_PROPERTY] },
+    sanitizeAttributes: {
+      span: [
+        MENTION_PROPERTY,
+        BOT_CHAT_PROPERTY,
+        PELAGO_REF_URI_PROPERTY,
+        PELAGO_REF_KIND_PROPERTY,
+        PELAGO_REF_LABEL_PROPERTY
+      ]
+    },
     components: { span: MentionSpan }
   }
 }

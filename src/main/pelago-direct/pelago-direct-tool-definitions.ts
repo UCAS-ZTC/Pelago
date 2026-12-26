@@ -1,6 +1,7 @@
 // Canonical 9 Tier-B tool schemas (4-dialect JSON Schema safe: Anthropic / OpenAI / Responses / Gemini).
 import type { AgentSessionExecutionOptions } from '../../shared/agent-session/options/protocol/agent-session-execution-options'
 import type { ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
+import { PELAGO_DIRECT_REFERENCE_TOOL } from './pelago-direct-reference-tool'
 
 export type PelagoDirectInteractionMode = NonNullable<
   AgentSessionExecutionOptions['interactionMode']
@@ -17,6 +18,7 @@ export const PELAGO_DIRECT_TOOL_NAMES = [
   'run_shell',
   'ask_user_question',
   'extract_grounded',
+  'resolve_reference',
   'web_search',
   'web_fetch',
   'vault_list_credentials',
@@ -286,5 +288,6 @@ export const PELAGO_DIRECT_TOOLS: readonly ModelFabricIrTool[] = [
         model_spec: { type: 'string', description: 'Optional providerId@model override.' }
       }
     }
-  }
+  },
+  PELAGO_DIRECT_REFERENCE_TOOL
 ]

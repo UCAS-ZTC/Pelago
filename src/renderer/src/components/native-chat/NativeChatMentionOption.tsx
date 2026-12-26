@@ -11,6 +11,8 @@ import {
   nativeChatMentionValue,
   type NativeChatRoomMention
 } from './composer/native-chat-composer-types'
+import type { PelagoReferenceCandidate } from '../../../../shared/references/pelago-reference-contracts'
+import { PelagoReferenceMentionRow } from './mentions/PelagoReferenceMentionRow'
 
 function Highlighted({
   text,
@@ -48,12 +50,17 @@ function Highlighted({
 export function NativeChatMentionOption({
   value,
   member,
-  match
+  match,
+  pelagoRef
 }: {
   value: string
   member: NativeChatRoomMention | undefined
   match?: NativeChatRoomMemberMatch
+  pelagoRef?: PelagoReferenceCandidate
 }): React.JSX.Element {
+  if (pelagoRef) {
+    return <PelagoReferenceMentionRow candidate={pelagoRef} />
+  }
   if (member) {
     const paused = Boolean(member.unavailable)
     return (

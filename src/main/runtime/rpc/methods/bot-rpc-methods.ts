@@ -51,6 +51,7 @@ import { PELAGO_CONTROLLED_BROWSER_METHODS } from './pelago-controlled-browser-m
 import { PELAGO_STORAGE_METHODS } from './pelago-storage-methods'
 import { PELAGO_SUPPORT_METHODS } from './pelago-support-methods'
 import { PELAGO_WINDOWS_METHODS } from './pelago-windows-methods'
+import { PELAGO_REFERENCES_METHODS } from './pelago-references-methods'
 
 export const BOT_RPC_METHODS = [
   ...BOT_METHODS,
@@ -105,5 +106,6 @@ export const BOT_RPC_METHODS = [
   ...PELAGO_CONTROLLED_BROWSER_METHODS,
   ...PELAGO_STORAGE_METHODS,
   ...PELAGO_SUPPORT_METHODS,
-  ...PELAGO_WINDOWS_METHODS
+  ...PELAGO_WINDOWS_METHODS,
+  ...PELAGO_REFERENCES_METHODS
 ] as const

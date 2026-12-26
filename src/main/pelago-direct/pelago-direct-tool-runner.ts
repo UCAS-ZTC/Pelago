@@ -20,6 +20,10 @@ import { execDirectControlledBrowserTool } from './pelago-direct-browser-executo
 import type { PelagoBrowserAuditMeta } from './pelago-direct-browser-governance'
 import type { ControlledBrowserPinnedTargetExpectation } from './pelago-direct-browser-port'
 import { execDirectExtractGrounded } from './pelago-direct-extract-tool'
+import {
+  execDirectResolveReference,
+  type DirectReferenceResolverFn
+} from './pelago-direct-reference-tool'
 import { execDirectGrep, execDirectListFiles } from './pelago-direct-search-tools'
 import type { PelagoDirectToolName } from './pelago-direct-tool-definitions'
 import { execDirectWebFetch, execDirectWebSearch } from './pelago-direct-web-executor'
@@ -80,6 +84,7 @@ export type DirectToolRunContext = {
     artifactId: string,
     caller: { botId?: string | null; sessionId: string; actsForOwner?: boolean; isStructuredWorkerSession?: boolean }
   ) => Promise<PelagoVerifiedArtifact | null>
+  resolveReference?: DirectReferenceResolverFn
 }
 
 function requiredString(args: Record<string, unknown>, key: string): string {
@@ -217,6 +222,7 @@ const DIRECT_SANDBOXED_TOOL_EXECUTORS = {
   edit_file: (args, ctx) => execEditFile(args, ctx),
   delete_file: (args, ctx) => execDeleteFile(args, ctx),
   extract_grounded: (args, ctx) => execDirectExtractGrounded(args, ctx),
+  resolve_reference: (args, ctx, secrets) => execDirectResolveReference(args, ctx, secrets),
   web_search: (args, ctx, secrets) => execDirectWebSearch(args, ctx, secrets),
   web_fetch: (args, ctx, secrets) => execDirectWebFetch(args, ctx, secrets),
   vault_list_credentials: (_args, ctx, secrets) => execDirectVaultListCredentials(ctx, secrets),

@@ -101,6 +101,20 @@ import {
   PelagoA2aTokenRevokeParams
 } from '../pelago-a2a/pelago-a2a-schemas'
 import {
+  PelagoReferencesResolveParams,
+  PelagoReferencesSearchParams,
+  PelagoScratchCiteParams,
+  PelagoScratchCreateParams,
+  PelagoScratchDeleteParams,
+  PelagoScratchListParams,
+  PelagoTemporalQueryParams,
+  PelagoThreadBriefGetParams,
+  PelagoThreadBriefProposalDismissParams,
+  PelagoThreadBriefProposalListParams,
+  PelagoThreadBriefProposalReviseParams,
+  PelagoThreadBriefReviseParams
+} from '../references/pelago-reference-contracts'
+import {
   OrcadDeclareClientParamsSchema,
   OrcadPeerDesktopsParamsSchema
 } from '../remote-runtime/orcad-lifecycle/orcad-peer-desktops-contract'
@@ -2540,6 +2554,13 @@ export const RPC_PARAMS_BY_METHOD = {
   'pelago.pipelines.schedule.set': PelagoPipelineScheduleSetParams,
   'pelago.pipelines.toggle': PelagoPipelineToggleParams,
   'pelago.pipelines.upsert': PelagoPipelineUpsertParams,
+  'pelago.references.resolve': PelagoReferencesResolveParams,
+  'pelago.references.scratchCite': PelagoScratchCiteParams,
+  'pelago.references.scratchCreate': PelagoScratchCreateParams,
+  'pelago.references.scratchDelete': PelagoScratchDeleteParams,
+  'pelago.references.scratchList': PelagoScratchListParams,
+  'pelago.references.search': PelagoReferencesSearchParams,
+  'pelago.references.temporalQuery': PelagoTemporalQueryParams,
   'pelago.storage.diagnostics': PelagoStorageDiagnosticsParams,
   'pelago.storage.reclaim': PelagoStorageReclaimParams,
   'pelago.support.buildBundle': PelagoSupportBuildBundleParams,
@@ -2547,6 +2568,11 @@ export const RPC_PARAMS_BY_METHOD = {
   'pelago.support.destroySession': PelagoSupportDestroySessionParams,
   'pelago.support.healthSnapshot': PelagoSupportHealthSnapshotParams,
   'pelago.support.sendMessage': PelagoSupportSendMessageParams,
+  'pelago.threadBrief.dismissProposal': PelagoThreadBriefProposalDismissParams,
+  'pelago.threadBrief.get': PelagoThreadBriefGetParams,
+  'pelago.threadBrief.listProposals': PelagoThreadBriefProposalListParams,
+  'pelago.threadBrief.revise': PelagoThreadBriefReviseParams,
+  'pelago.threadBrief.reviseProposal': PelagoThreadBriefProposalReviseParams,
   'pelago.webSearch.getConfig': PelagoWebSearchGetConfigParams,
   'pelago.webSearch.saveConfig': PelagoWebSearchSaveConfigParams,
   'pelago.webSearch.test': PelagoWebSearchTestParams,

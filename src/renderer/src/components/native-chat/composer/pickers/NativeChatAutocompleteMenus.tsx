@@ -28,6 +28,7 @@ import { NativeChatMentionChatList } from './NativeChatMentionChatList'
 import { cn } from '@/lib/class-names'
 import { localizeSlashCommandDescription } from './native-chat-slash-command-descriptions'
 import { nativeChatPickerEmptyText } from './native-chat-picker-empty-text'
+import { isPelagoRefMentionValue } from '../../mentions/use-pelago-reference-mentions'
 
 export const NativeChatPickerMenu = memo(function NativeChatPickerMenu({
   autocomplete,
@@ -292,21 +293,23 @@ export const NativeChatMentionMenu = memo(function NativeChatMentionMenu({
           : room?.withFiles && room.unavailable.length > 0
             ? null
             : nativeChatMentionEmptyText(room !== null, room?.query)
-  // The room's bots lead, then this chat's crew agents, then files, each under its heading.
   const { bots, agentCount, listed } = groupNativeChatMentionValues(
     files,
     room?.mentions,
     room?.agents
   )
   const recent = Math.min(room?.recentCount ?? 0, bots)
-  const fileCount = files.length - listed
+  const firstRefIdx = files.findIndex((v, i) => i >= listed && isPelagoRefMentionValue(v))
+  const fileEnd = firstRefIdx === -1 ? files.length : firstRefIdx
+  const fileCount = fileEnd - listed
+  const hasPelagoRefs = fileEnd < files.length
   const grouped = room?.withFiles === true && bots + room.unavailable.length > 0
   const botsHeaded = grouped || agentCount > 0 || recent > 0
-  // Paused bots are listed in the Bots group too, so they keep its heading when no other bot matches.
   const pausedListed = grouped && (room?.unavailable.length ?? 0) > 0
   const headed = grouped || agentCount > 0
   const option = (path: string, index: number) => {
     const member = room ? memberOf(path) : undefined
+    const pelagoRef = room?.pelagoReferences?.get(path)
     const selected = index === selectedIndex
     const opens = member?.id && chats?.picker.offers(member.id) ? member.id : null
     const row = (
@@ -318,14 +321,14 @@ export const NativeChatMentionMenu = memo(function NativeChatMentionMenu({
         onChoose={() => onChoose(path)}
         onHover={room && onHover ? () => onHover(index) : undefined}
         onPointerEnter={member?.id ? () => setHovered(member.id ?? null) : undefined}
-        title={room ? nativeChatMentionTitle(path, room.mentions) : undefined}
-        // Room for the Chats action; important, as the row's own px-2 comes later in the CSS.
+        title={pelagoRef ? `${pelagoRef.title} (${pelagoRef.uri})` : room ? nativeChatMentionTitle(path, room.mentions) : undefined}
         className={cn(member && 'items-center', opens && '!pr-20')}
       >
         <NativeChatMentionOption
           value={path}
           member={member}
           match={room ? matchOf(path) : undefined}
+          pelagoRef={pelagoRef}
         />
         {opens ? (
           <span className="sr-only">
@@ -358,7 +361,6 @@ export const NativeChatMentionMenu = memo(function NativeChatMentionMenu({
       </div>
     )
   }
-  // In a room the polite region counts what Enter can pick.
   return (
     <PickerListbox id={listboxId} maxHeight={room ? 'calc(var(--spacing) * 74)' : undefined}>
       {recent > 0 ? <PickerGroupHeading kind="recent" /> : null}
@@ -369,13 +371,15 @@ export const NativeChatMentionMenu = memo(function NativeChatMentionMenu({
       </div>
       {grouped ? <NativeChatUnavailableMentions room={room} /> : null}
       {agentCount > 0 ? <PickerGroupHeading kind="agents" /> : null}
-      <div className="flex flex-col gap-0.5">
-        {files.slice(bots, listed).map((path, index) => option(path, index + bots))}
-      </div>
-      {headed && files.length > listed ? <PickerGroupHeading kind="files" /> : null}
-      <div className="flex flex-col gap-0.5">
-        {files.slice(listed).map((path, index) => option(path, index + listed))}
-      </div>
+      <div className="flex flex-col gap-0.5">{files.slice(bots, listed).map((p, i) => option(p, i + bots))}</div>
+      {(headed || hasPelagoRefs) && fileCount > 0 ? <PickerGroupHeading kind="files" /> : null}
+      <div className="flex flex-col gap-0.5">{files.slice(listed, fileEnd).map((p, i) => option(p, i + listed))}</div>
+      {hasPelagoRefs ? (
+        <>
+          <PickerGroupHeading kind="references" />
+          <div className="flex flex-col gap-0.5">{files.slice(fileEnd).map((p, i) => option(p, i + fileEnd))}</div>
+        </>
+      ) : null}
       {statusText ? (
         <PickerStatus>
           {mention.loading ? <LoadingSpinner className="size-3.5" /> : null}
@@ -383,13 +387,7 @@ export const NativeChatMentionMenu = memo(function NativeChatMentionMenu({
         </PickerStatus>
       ) : null}
       <div aria-live="polite" className="sr-only">
-        {nativeChatMentionAnnouncement(
-          room?.withFiles,
-          bots,
-          fileCount,
-          statusText,
-          mention.loading || mention.failed
-        )}
+        {nativeChatMentionAnnouncement(room?.withFiles, bots, fileCount, statusText, mention.loading || mention.failed)}
       </div>
     </PickerListbox>
   )

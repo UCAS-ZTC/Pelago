@@ -5808,6 +5808,34 @@
       "awaitingFrame": "Monitoring live agent actions...",
       "emergencyStop": "Emergency Stop",
       "takeover": "Take Over"
+    },
+    "references": {
+      "pickerHeading": "References & Scratch",
+      "pointerCardAria": "Reference pointer card",
+      "loadingPointer": "Resolving reference…",
+      "scratchPreserved": "Cited · Preserved",
+      "scratchExpired": "Expired",
+      "expandFull": "Expand full content",
+      "kinds": {
+        "file": "File",
+        "bot": "Employee",
+        "chat": "Chat",
+        "sop": "SOP",
+        "approval": "Approval",
+        "task": "Task",
+        "memory": "Memory",
+        "artifact": "Artifact",
+        "cron": "Schedule",
+        "worktree": "Worktree",
+        "pr": "PR",
+        "scratch": "Scratch"
+      }
+    },
+    "threadBrief": {
+      "title": "Thread Brief",
+      "revisePlaceholder": "Revise in one sentence…",
+      "dismiss": "Dismiss",
+      "topicProposalTitle": "Topic Proposal"
     }
   },
   "crashReport": {
