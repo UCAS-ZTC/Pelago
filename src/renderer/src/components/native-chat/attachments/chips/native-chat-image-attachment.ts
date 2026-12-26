@@ -11,4 +11,10 @@ export type NativeChatComposerImageAttachment = {
   pendingName?: string
   /** Set on an image the draft names but can't send: the file to attach again. */
   unavailableName?: string
+  /** True when attachment validation/read/upload failed and inline Retry is available. */
+  failed?: boolean
+  /** Display name preserved on a failed attachment chip. */
+  failedName?: string
+  /** Concise error explanation shown on the failed attachment chip tooltip. */
+  failedReason?: string
 }

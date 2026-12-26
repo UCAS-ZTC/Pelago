@@ -17,7 +17,9 @@ export type PelagoDirectEventSink = Pick<
   StructuredAgentSessionEventSink,
   'appendItem' | 'publish' | 'bindLiveText' | 'publishLiveText'
 > &
-  Partial<Pick<StructuredAgentSessionEventSink, 'tryAppendItem' | 'setContextUsage'>>
+  Partial<
+    Pick<StructuredAgentSessionEventSink, 'tryAppendItem' | 'setContextUsage' | 'setActivity'>
+  >
 
 export type PendingDirectToolCall = {
   callId: string
@@ -55,8 +57,16 @@ export async function streamDirectIteration(params: {
   const { agent, sessionId, turnScope, sink, signal, stream, iteration } = params
   const seenCallIds = params.seenCallIds ?? new Set<string>()
   const modelLabel = `${stream.providerId}/${stream.modelId}`
-  const msgIdentity = buildDirectJournalIdentity(agent, sessionId, `pd-msg:${randomUUID()}:${iteration}`)
-  const thinkIdentity = buildDirectJournalIdentity(agent, sessionId, `pd-think:${randomUUID()}:${iteration}`)
+  const msgIdentity = buildDirectJournalIdentity(
+    agent,
+    sessionId,
+    `pd-msg:${randomUUID()}:${iteration}`
+  )
+  const thinkIdentity = buildDirectJournalIdentity(
+    agent,
+    sessionId,
+    `pd-think:${randomUUID()}:${iteration}`
+  )
   let text = ''
   let thinking = ''
   let streamError: string | undefined
@@ -64,6 +74,13 @@ export async function streamDirectIteration(params: {
   let stopReason: ModelFabricIrStopReason | undefined
   let msgSeeded = false
   let thinkSeeded = false
+  let firstTokenCleared = false
+  const clearPreTokenActivity = (): void => {
+    if (!firstTokenCleared) {
+      firstTokenCleared = true
+      sink.setActivity?.(null)
+    }
+  }
   let lastPublishAt = 0
   let trailingTimer: ReturnType<typeof setTimeout> | null = null
   const openCalls = new Map<string, PendingDirectToolCall>()
@@ -131,6 +148,7 @@ export async function streamDirectIteration(params: {
       }
       if (ev.kind === 'block_start') {
         if (ev.blockKind === 'tool_call') {
+          clearPreTokenActivity()
           openCalls.set(ev.blockKey, {
             callId: allocateUniqueCallId(ev.callId, seenCallIds),
             name: ev.name?.trim() || 'unknown',
@@ -151,8 +169,14 @@ export async function streamDirectIteration(params: {
             openTexts.set(ev.blockKey, { text: ev.text })
           }
           if (!msgSeeded) {
+            clearPreTokenActivity()
             msgSeeded = true
-            sink.appendItem(msgIdentity, makeMsgBody(text, 'running'), { turnScope }, liveRows.committed('msg'))
+            sink.appendItem(
+              msgIdentity,
+              makeMsgBody(text, 'running'),
+              { turnScope },
+              liveRows.committed('msg')
+            )
             sink.publish()
             lastPublishAt = Date.now()
           } else {
@@ -167,8 +191,14 @@ export async function streamDirectIteration(params: {
             openThinking.set(ev.blockKey, { text: ev.text, signature: '' })
           }
           if (!thinkSeeded) {
+            clearPreTokenActivity()
             thinkSeeded = true
-            sink.appendItem(thinkIdentity, makeThinkBody(thinking, 'running'), { turnScope }, liveRows.committed('think'))
+            sink.appendItem(
+              thinkIdentity,
+              makeThinkBody(thinking, 'running'),
+              { turnScope },
+              liveRows.committed('think')
+            )
             sink.publish()
             lastPublishAt = Date.now()
           } else {

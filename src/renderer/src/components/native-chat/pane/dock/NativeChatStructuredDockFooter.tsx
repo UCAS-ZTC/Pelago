@@ -25,7 +25,8 @@ export function NativeChatStructuredDockFooter({
   steerHead,
   transport,
   notices,
-  messages
+  messages,
+  onBeforeSend
 }: {
   pane: Omit<NativeChatStructuredViewProps, 'mode'>
   paneKey: string
@@ -43,6 +44,7 @@ export function NativeChatStructuredDockFooter({
   transport: ComposerProps['structuredTransport']
   notices: ComposerProps['notices']
   messages: NonNullable<ComposerProps['recallSource']>['messages']
+  onBeforeSend?: () => void
 }): React.JSX.Element {
   return (
     <>
@@ -70,6 +72,7 @@ export function NativeChatStructuredDockFooter({
           steerHead={steerHead}
           structuredTransport={transport}
           notices={notices}
+          onBeforeSend={onBeforeSend}
           recallSource={{ messages, withoutImageMarkers: true }}
         />
       ) : null}

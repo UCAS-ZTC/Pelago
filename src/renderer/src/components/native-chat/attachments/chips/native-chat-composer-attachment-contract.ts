@@ -33,6 +33,7 @@ export type NativeChatComposerAttachments = {
   clearImageAttachments: () => void
   flushPendingAttachments: () => void
   removeImageAttachment: (id: string) => void
+  retryImageAttachment: (id: string) => void
   /** `serverOwned`: an image the paste saved on the remote target's own server, not a client file. */
   beginPendingImageAttachment: (
     previewUrl?: string,

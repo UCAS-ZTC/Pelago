@@ -6949,7 +6949,9 @@
       "malformedSseError": "上游回傳了 {{count}} 個無法解析的損毀 SSE 資料幀，未能產出有效內容，請點擊重試。",
       "reasoningOnlyEmptyResponse": "模型僅輸出了思考過程而未產生正文回覆，請點擊重試。",
       "turnFailed": "本輪執行在完成前失敗，請重試。",
-      "turnInterrupted": "本輪執行在完成前被中斷。"
+      "turnInterrupted": "本輪執行在完成前被中斷。",
+      "ttftContextEstimate": "· ~{{tokens}} tokens",
+      "ttftContextEstimateTitle": "正在讀取約 {{tokens}} tokens 上下文，等待首個字輸出"
     },
     "modelFabric": {
       "title": "自訂供應商與模型路由中心",
@@ -9030,6 +9032,30 @@
       "resumedToast_other": "已續跑 {{count}} 個中斷的任務。",
       "resumePartialFailed": "部分中斷的任務無法自動續跑。",
       "resumeFailed": "續跑中斷的任務失敗。"
+    },
+    "uxGuards": {
+      "approvalTypingGuardCue": "有待確認審批 — 可繼續輸入，按 Enter 將安全傳送訊息而不會誤點審批。",
+      "approvalRedirectCue": "審批等待中 — 按 Enter 可直接傳送新指令改派，或點擊下方按鈕處理。",
+      "approvalReviewAction": "查看審批",
+      "questionDraftRestoredNotice": "提問已結束，你輸入的內容已自動恢復到輸入框。",
+      "attachmentFailedShort": "處理失敗",
+      "attachmentRetryButton": "重試",
+      "attachmentFailedBlocksOne": "有附件處理失敗，請重試或移除後再傳送。",
+      "attachmentFailedBlocksMany": "有多個附件處理失敗，請重試或移除後再傳送。",
+      "errorHtmlResponse": "上游傳回了 HTML 頁面而非 API JSON，請在模型路由中心檢查 Base URL 設定。",
+      "errorRateLimit": "已觸發速率限制 — 請稍後重試，或前往模型路由中心切換路由。",
+      "errorOverloaded": "模型服務商目前負載過高，請稍後重試。",
+      "errorAuth": "驗證失敗 — 請前往模型路由中心檢查 API 金鑰。",
+      "errorQuota": "模型額度或餘額不足 — 請前往模型路由中心檢查或切換模型。",
+      "errorModelNotFound": "找不到所選模型 — 請前往模型路由中心核對模型 ID。",
+      "errorContextLimit": "目前對話超出該模型的上下文長度上限。",
+      "errorTimeout": "請求逾時，模型服務商未能及時回應。",
+      "errorNetwork": "無法連線至模型服務商 — 請檢查網路或在模型路由中心核對 Base URL。",
+      "errorUpstream5xx": "上游模型服務商暫時無法使用，請稍後重試。",
+      "errorRetryAction": "重試",
+      "errorOpenModelRouting": "模型路由中心",
+      "errorShowDetails": "查看技術詳情",
+      "errorHideDetails": "收起技術詳情"
     }
   },
   "crashReport": {

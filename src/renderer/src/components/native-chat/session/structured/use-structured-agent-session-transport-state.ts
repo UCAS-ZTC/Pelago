@@ -55,6 +55,14 @@ export function useStructuredAgentSessionTransportState(
     () => selectStructuredAgentTurnActivity(rows, turnId, enabled ? state.activity : null),
     [enabled, rows, state.activity, turnId]
   )
+  const estimatedContextTokens =
+    enabled &&
+    turnId !== null &&
+    state.activity?.turnId === turnId &&
+    typeof state.activity.estimatedContextTokens === 'number' &&
+    state.activity.estimatedContextTokens > 0
+      ? state.activity.estimatedContextTokens
+      : null
   const turnTiming = useStructuredAgentTurnTiming(
     {
       items: journalItems,
@@ -91,6 +99,7 @@ export function useStructuredAgentSessionTransportState(
     turnId,
     isWorking,
     turnActivity,
+    estimatedContextTokens,
     // A queued message is the next prompt already; a guess beside it would mislead.
     promptSuggestion:
       enabled && !state.queuedMessages?.length ? (state.promptSuggestion ?? null) : null,

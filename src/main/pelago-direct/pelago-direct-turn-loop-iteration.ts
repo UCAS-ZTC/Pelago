@@ -1,11 +1,12 @@
 // Per-iteration live compaction and SSE stream error recovery helpers for the Pelago Direct turn loop.
 import type { AgentSessionFailureFact } from '../../shared/agent-session/failures/agent-session-failure'
 import type { ModelFabricSelectionRef } from '../../shared/model-fabric/model-fabric-identifiers'
-import type {
-  ModelFabricIrMessage,
-  ModelFabricIrTool
-} from '../model-fabric/model-fabric-ir-types'
-import { computeDirectContextBudget, type DirectContextBudget } from './pelago-direct-context-budget'
+import type { ModelFabricIrMessage, ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
+import {
+  computeDirectContextBudget,
+  estimateIrMessageTokens,
+  type DirectContextBudget
+} from './pelago-direct-context-budget'
 import {
   compactLiveTurnMessages,
   DEFAULT_COMPACTION_DIGEST_MAX_BYTES
@@ -24,6 +25,28 @@ import {
   buildContextFullFailureFact,
   CONTEXT_FULL_GUIDANCE_MESSAGE
 } from './pelago-direct-turn-recovery'
+
+/** Computes and publishes pre-dispatch context token size so slow local models show TTFT context hints. */
+export function publishDirectTurnEstimatedContextTokens(
+  params: PelagoDirectTurnParams,
+  iterBudget: DirectContextBudget,
+  messages: readonly ModelFabricIrMessage[]
+): number {
+  let estimatedContextTokens = Math.max(0, Math.round(iterBudget.overheadTokens))
+  for (const msg of messages) {
+    estimatedContextTokens += estimateIrMessageTokens(msg)
+  }
+  const turnId =
+    params.turnId ?? (params.turnScope.kind === 'turn' ? params.turnScope.turnItemId : undefined)
+  if (turnId && estimatedContextTokens > 0) {
+    params.sink.setActivity?.({
+      turnId,
+      text: '',
+      estimatedContextTokens
+    })
+  }
+  return estimatedContextTokens
+}
 
 export function applyDirectIterationCompaction(args: {
   params: PelagoDirectTurnParams
@@ -68,11 +91,7 @@ export function applyDirectIterationCompaction(args: {
     pinnedCurrentTurnIndex = compacted.pinnedCurrentTurnIndex
     const skipDuplicateIter1Divider =
       args.iteration === 1 && args.params.replayCompactedNoticeEmitted === true
-    if (
-      compacted.compactedMessages > 0 &&
-      !emittedLiveCompaction &&
-      !skipDuplicateIter1Divider
-    ) {
+    if (compacted.compactedMessages > 0 && !emittedLiveCompaction && !skipDuplicateIter1Divider) {
       emittedLiveCompaction = true
       args.params.emitNotice?.(
         `Compacted ${compacted.compactedMessages} earlier message(s) in-turn to stay within context limits.`,

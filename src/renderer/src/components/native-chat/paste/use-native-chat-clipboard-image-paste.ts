@@ -5,6 +5,7 @@ import {
   chipScopes,
   pendingClipboardImages
 } from '../attachments/chips/native-chat-pending-attachment-scopes'
+import { failNativeChatPendingAttachment } from '../attachments/chips/native-chat-pending-attachment-cache'
 import {
   resolveNativeChatRuntimeSessionAttachmentOwner,
   resolveNativeChatStructuredDraftAttachmentOwner,
@@ -111,8 +112,19 @@ export function useNativeChatClipboardImagePaste({
     setNotice
   ])
 
+  const retrySaveRef = useRef<
+    | ((
+        owner: NativeChatAttachmentOwner,
+        pendingId: string | null,
+        besideText: boolean,
+        ready?: () => void,
+        eventImage?: Blob
+      ) => Promise<boolean>)
+    | null
+  >(null)
+
   // Return whether the original editor still owns the caret after settlement.
-  return useCallback(
+  const saveClipboardImage = useCallback(
     async (
       owner: NativeChatAttachmentOwner,
       pendingId: string | null,
@@ -129,6 +141,29 @@ export function useNativeChatClipboardImagePaste({
         setNotice
       })
       if (saved.status !== 'saved') {
+        const indexedScope = pendingId ? chipScopes.get(pendingId) : undefined
+        const failedScope =
+          indexedScope !== undefined
+            ? currentDraftScope(indexedScope)
+            : attachmentScopeKey !== undefined
+              ? currentDraftScope(attachmentScopeKey)
+              : undefined
+        const removed = pendingId ? pendingClipboardImages.get(pendingId) === 'removed' : false
+        if (
+          pendingId &&
+          failedScope &&
+          !removed &&
+          canComplete() &&
+          saved.status === 'failed' &&
+          failNativeChatPendingAttachment(failedScope, pendingId, {
+            reason: nativeChatImagePasteFailedNotice(),
+            retry: () => {
+              void retrySaveRef.current?.(owner, pendingId, besideText, ready, eventImage)
+            }
+          })
+        ) {
+          return false
+        }
         dropImagePaste(pendingId)
         return false
       }
@@ -197,4 +232,8 @@ export function useNativeChatClipboardImagePaste({
       setNotice
     ]
   )
+  useLayoutEffect(() => {
+    retrySaveRef.current = saveClipboardImage
+  }, [saveClipboardImage])
+  return saveClipboardImage
 }

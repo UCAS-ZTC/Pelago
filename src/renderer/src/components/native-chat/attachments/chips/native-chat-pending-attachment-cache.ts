@@ -25,6 +25,14 @@ import {
   nativeChatPendingAttachmentScope,
   pendingClipboardImages
 } from './native-chat-pending-attachment-scopes'
+import {
+  clearDroppedFailedRetries,
+  clearFailedAttachmentRetry,
+  createFailedAttachmentChipActions,
+  transitionFailedAttachmentToRetry,
+  transitionPendingAttachmentToFailed,
+  type FailedAttachmentRetryHandler
+} from './native-chat-failed-attachment-retry'
 
 const EMPTY: readonly NativeChatComposerImageAttachment[] = Object.freeze([])
 const pendingCache = new Map<string, readonly NativeChatComposerImageAttachment[]>()
@@ -116,18 +124,58 @@ export function takeNativeChatPendingAttachment(
 ): NativeChatComposerImageAttachment | undefined {
   scopeKey = nativeChatPendingAttachmentScope(scopeKey, id)
   const current = nativeChatPendingAttachmentSnapshot(scopeKey)
-  const taken = current.find((attachment) => attachment.id === id && attachment.pending)
+  const taken = current.find(
+    (attachment) => attachment.id === id && (attachment.pending || attachment.failed === true)
+  )
   if (taken) {
+    clearFailedAttachmentRetry(id)
     writePending(scopeKey, trimSettled(current.filter((attachment) => attachment !== taken)))
   }
   return taken
+}
+
+export function failNativeChatPendingAttachment(
+  scopeKey: string,
+  id: string,
+  info: { name?: string; reason?: string; retry: FailedAttachmentRetryHandler }
+): boolean {
+  scopeKey = nativeChatPendingAttachmentScope(scopeKey, id)
+  const next = transitionPendingAttachmentToFailed(
+    nativeChatPendingAttachmentSnapshot(scopeKey),
+    id,
+    info
+  )
+  if (!next) {
+    return false
+  }
+  writePending(scopeKey, next)
+  return true
+}
+
+export function retryNativeChatPendingAttachment(scopeKey: string, id: string): boolean {
+  scopeKey = nativeChatPendingAttachmentScope(scopeKey, id)
+  const res = transitionFailedAttachmentToRetry(nativeChatPendingAttachmentSnapshot(scopeKey), id)
+  if (!res) {
+    return false
+  }
+  writePending(scopeKey, res.next)
+  void Promise.resolve(res.retry())
+  return true
+}
+
+export function createScopedFailedAttachmentActions(destinationScope: () => string) {
+  return createFailedAttachmentChipActions({
+    resolveScope: (id) => nativeChatPendingAttachmentScope(destinationScope(), id),
+    fail: failNativeChatPendingAttachment,
+    retry: retryNativeChatPendingAttachment
+  })
 }
 
 /** A finished image stays in the queue only to keep its place behind a chip attached before it. */
 function trimSettled(
   queue: readonly NativeChatComposerImageAttachment[]
 ): readonly NativeChatComposerImageAttachment[] {
-  const waiting = queue.findIndex((chip) => chip.pending)
+  const waiting = queue.findIndex((chip) => chip.pending || chip.failed === true)
   return waiting === -1 ? [] : queue.slice(waiting)
 }
 
@@ -140,24 +188,7 @@ function heldAfter(
   return queue.slice(index + 1).find(({ id }) => held.has(id))?.id
 }
 
-/** Interleave pending chips by attachment order so completion cannot reorder thumbnails or numbers. */
-export function nativeChatImageRow<T extends { id: string }>(
-  images: readonly T[],
-  queue: readonly NativeChatComposerImageAttachment[]
-): (T | NativeChatComposerImageAttachment)[] {
-  const held = new Set(images.map(({ id }) => id))
-  const ahead = new Map<string, NativeChatComposerImageAttachment[]>()
-  let waiting: NativeChatComposerImageAttachment[] = []
-  for (const chip of queue) {
-    if (held.has(chip.id)) {
-      ahead.set(chip.id, waiting)
-      waiting = []
-    } else if (chip.pending) {
-      waiting.push(chip)
-    }
-  }
-  return [...images.flatMap((image) => [...(ahead.get(image.id) ?? []), image]), ...waiting]
-}
+export { nativeChatImageRow } from './native-chat-failed-attachment-retry'
 
 /** Move outstanding operations with their draft; completion resolves by chip identity after the source closes. */
 export function moveNativeChatPendingAttachments(from: string, to: string): void {
@@ -261,14 +292,15 @@ export function clearNativeChatPendingAttachments(
   scopeKey = currentDraftScope(scopeKey)
   const pending = pendingCache.get(scopeKey)
   if (pending) {
-    writePending(
-      scopeKey,
-      keepClipboardImages
-        ? trimSettled(
-            pending.filter((chip) => !chip.pending || pendingClipboardImages.has(chip.id))
+    const kept = keepClipboardImages
+      ? trimSettled(
+          pending.filter(
+            (chip) => (!chip.pending && !chip.failed) || pendingClipboardImages.has(chip.id)
           )
-        : []
-    )
+        )
+      : []
+    clearDroppedFailedRetries(pending, kept)
+    writePending(scopeKey, kept)
   }
 }
 
@@ -282,7 +314,6 @@ export function dropNativeChatPendingAttachmentsWhere(
   }
 }
 
-/** Drop only closed-tab pane chips; conversation scopes survive tab closure. */
 export function dropNativeChatPendingAttachmentsForTab(tabId: string): void {
   dropNativeChatPendingAttachmentsWhere(
     (scopeKey) =>

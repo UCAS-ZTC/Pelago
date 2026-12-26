@@ -1,7 +1,9 @@
 import { useCallback } from 'react'
 import type { NativeChatComposerInput } from './native-chat-composer-input'
+import { recordComposerKeystroke } from '../../prompts/native-chat-typing-approval-guard'
 
 export function useNativeChatDraftEvents({
+  draftScopeKey,
   setDraft,
   setCaret,
   setActiveSuggestion,
@@ -10,6 +12,7 @@ export function useNativeChatDraftEvents({
   flushPendingAttachments,
   draft
 }: {
+  draftScopeKey?: string
   draft: string
   setDraft: (text: string) => void
   setCaret: (caret: number) => void
@@ -20,13 +23,16 @@ export function useNativeChatDraftEvents({
 }) {
   const onDraftChange = useCallback(
     (value: string, element: NativeChatComposerInput) => {
+      if (draftScopeKey && value !== draft) {
+        recordComposerKeystroke(draftScopeKey)
+      }
       const caret = element.selectionStart ?? value.length
       setDraft(value)
       setCaret(caret)
       handleDraftOrCaretChange(value, caret)
       setActiveSuggestion(0)
     },
-    [setDraft, setCaret, handleDraftOrCaretChange, setActiveSuggestion]
+    [draft, draftScopeKey, setDraft, setCaret, handleDraftOrCaretChange, setActiveSuggestion]
   )
   return {
     onDraftChange,

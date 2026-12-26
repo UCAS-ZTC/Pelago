@@ -36,6 +36,7 @@ import {
   admitNativeChatPastedText,
   resolveNativeChatPastedText
 } from '../../paste/native-chat-composer-pasted-text-references'
+import { useNativeChatMorphCoyoteGuard } from './native-chat-morph-coyote-guard'
 
 export type NativeChatComposerGoalMode = {
   /** True while the draft is an objective rather than a message. */
@@ -65,6 +66,8 @@ export function useNativeChatComposerSubmit(args: {
   sendStructured: NativeChatStructuredComposerSend
   /** Commands Orca owns, like `/resume`; `consume` true means the draft never reaches the agent. */
   orcaCommands?: Pick<NativeChatResumeCommand, 'consume' | 'matchesDraft'>
+  isWorking?: boolean
+  onBeforeSend?: () => void
   setDraft: (value: string) => void
   setCaret: (caret: number) => void
 }): {
@@ -74,8 +77,18 @@ export function useNativeChatComposerSubmit(args: {
 } {
   const { caret, disabled, draft, draftScopeKey, imageAttachments, sendPty, sendStructured } = args
   const held = args.held === true
-  const { agent, orcaCommands, setCaret, setDraft, structuredTransport, submitEmpty, textareaRef } =
-    args
+  const {
+    agent,
+    isWorking = false,
+    onBeforeSend,
+    orcaCommands,
+    setCaret,
+    setDraft,
+    structuredTransport,
+    submitEmpty,
+    textareaRef
+  } = args
+  const coyoteGuard = useNativeChatMorphCoyoteGuard(isWorking, draftScopeKey)
   const threadGoal = structuredTransport?.threadGoal
   // Goal entry is part of the draft: it survives the chat view being released.
   const [entered, setEntered] = useNativeChatViewState(`goal-entry:${draftScopeKey}`, false)
@@ -210,6 +223,9 @@ export function useNativeChatComposerSubmit(args: {
 
   const send = useCallback(
     (intent?: NativeChatComposerSendIntent) => {
+      if (coyoteGuard.shouldBlock(intent?.source ?? 'pointer')) {
+        return
+      }
       // Before goal mode too: a navigation command must never become an objective.
       if (orcaCommands?.consume(draft)) {
         return
@@ -236,10 +252,12 @@ export function useNativeChatComposerSubmit(args: {
           setGoal(intent)
         }
       } else if (!structuredTransport) {
+        onBeforeSend?.()
         sendPty()
       } else if (!disabled && draft.trim() === '' && imageAttachments.length === 0) {
         submitEmpty?.()
       } else if (!disabled) {
+        onBeforeSend?.()
         if (intent) {
           sendStructured(draft, imageAttachments, intent)
         } else {
@@ -249,7 +267,9 @@ export function useNativeChatComposerSubmit(args: {
     },
     [
       active,
+      coyoteGuard,
       submitEmpty,
+      onBeforeSend,
       orcaCommands,
       disabled,
       draft,

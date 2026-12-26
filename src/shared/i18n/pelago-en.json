@@ -3550,7 +3550,9 @@
       "malformedSseError": "Upstream returned {{count}} malformed SSE data frame(s) that could not be parsed. Please retry.",
       "reasoningOnlyEmptyResponse": "The model produced only reasoning tokens without a final reply. Please retry.",
       "turnFailed": "Turn failed before completion. Please retry.",
-      "turnInterrupted": "Turn was interrupted before completion."
+      "turnInterrupted": "Turn was interrupted before completion.",
+      "ttftContextEstimate": "· ~{{tokens}} tokens",
+      "ttftContextEstimateTitle": "Reading ~{{tokens}} tokens of context before first token"
     },
     "modelFabric": {
       "title": "Custom Providers & Model Routing Center",
@@ -5631,6 +5633,30 @@
       "resumedToast_other": "Resumed {{count}} interrupted tasks.",
       "resumePartialFailed": "Some interrupted tasks could not be resumed automatically.",
       "resumeFailed": "Failed to resume interrupted tasks."
+    },
+    "uxGuards": {
+      "approvalTypingGuardCue": "Approval waiting — keep typing; pressing Enter sends your message without approving.",
+      "approvalRedirectCue": "Approval waiting — press Enter to redirect the agent, or choose an option below.",
+      "approvalReviewAction": "Review approval",
+      "questionDraftRestoredNotice": "Question ended — your typed answer was restored to the composer.",
+      "attachmentFailedShort": "Upload failed",
+      "attachmentRetryButton": "Retry",
+      "attachmentFailedBlocksOne": "An attachment failed. Retry or remove it to send.",
+      "attachmentFailedBlocksMany": "Some attachments failed. Retry or remove them to send.",
+      "errorHtmlResponse": "Upstream returned an HTML page instead of API JSON — check Base URL in Model Routing Center.",
+      "errorRateLimit": "Rate limit reached — retry in a moment or switch route in Model Routing Center.",
+      "errorOverloaded": "The model provider is temporarily overloaded — retry shortly.",
+      "errorAuth": "Authentication failed — check your API key in Model Routing Center.",
+      "errorQuota": "Provider quota or balance exhausted — check Model Routing Center.",
+      "errorModelNotFound": "Model not found — verify the model ID in Model Routing Center.",
+      "errorContextLimit": "Conversation exceeded the model's context limit.",
+      "errorTimeout": "The request timed out before the model provider answered.",
+      "errorNetwork": "Could not reach the model provider — check network or Base URL in Model Routing Center.",
+      "errorUpstream5xx": "The upstream model provider is temporarily unavailable.",
+      "errorRetryAction": "Retry",
+      "errorOpenModelRouting": "Model Routing Center",
+      "errorShowDetails": "Show details",
+      "errorHideDetails": "Hide details"
     }
   },
   "crashReport": {

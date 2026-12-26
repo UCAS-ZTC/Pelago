@@ -22,6 +22,7 @@ import {
 } from './native-chat-prompt-suggestion-accept'
 import { NativeChatPromptSuggestionBadge } from './NativeChatPromptSuggestionBadge'
 import { useNativeChatDockJoinedCard } from '../../pane/dock/native-chat-dock-joined-card'
+import { clearComposerKeystroke } from '../../prompts/native-chat-typing-approval-guard'
 
 function noop(): void {}
 
@@ -69,6 +70,7 @@ export function NativeChatComposerField({
   onChooseMentionFile,
   onHoverMentionOption,
   onRemoveImageAttachment,
+  onRetryImageAttachment,
   onAttach,
   onDictationToggle,
   onDictationHoldStart,
@@ -152,6 +154,7 @@ export function NativeChatComposerField({
     if (compositionWasActive) {
       settleImeValue(textareaRef.current!)
     }
+    clearComposerKeystroke(draftScopeKey)
     notifyNativeChatComposerState()
   })
   const editorCompositionStart = useLatestHandler(() => {
@@ -273,6 +276,7 @@ export function NativeChatComposerField({
                     hostEnvironmentId={attachmentEnvironmentId}
                     number={numberImages ? index + 1 : undefined}
                     onRemove={onRemoveImageAttachment}
+                    onRetry={onRetryImageAttachment}
                   />
                 ))}
               </div>

@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react'
 import { NATIVE_CHAT_ROOT_SELECTOR } from '@/components/native-chat/paste/native-chat-paste-request'
 import { replacesComposerMidDraft } from './native-chat-prompt-card-draft-handoff'
+import { isComposerActivelyTypingInRoot } from './native-chat-typing-approval-guard'
 
 const PROMPT_CARD_WANTS_FOCUS_SELECTOR = '[data-native-chat-prompt-card-focus]'
 export const PROMPT_CARD_FOCUS_TARGET_SELECTOR =
@@ -90,10 +91,12 @@ export function useNativeChatPromptCardFocus(
     previousStepRef.current = step
     const card = cardRef.current
     const active = document.activeElement
-    // Arriving cards must not steal keys from find or queued-message edits.
+    // Arriving cards must not steal keys from find, queued-message edits, or an actively typed composer (<1.5s).
+    const isApprovalCard = card?.getAttribute('data-native-chat-approval-card') === 'true'
     if (
       card &&
       shouldFocus &&
+      !(isApprovalCard && isComposerActivelyTypingInRoot(card)) &&
       isInNativeChatPaneOf(card, active) &&
       (active === card || !card.contains(active) || stepChanged) &&
       !active?.closest('[data-native-chat-find-bar], [data-queued-message-editor]')

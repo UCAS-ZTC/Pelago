@@ -15,7 +15,8 @@ export function NativeChatInteractiveCard({
   requiresTerminal = false,
   onAnswerInTerminal,
   shouldFocus = false,
-  answerInputRef
+  answerInputRef,
+  draftScopeKey
 }: {
   card: NonNullable<InteractivePromptCard>
   send: NativeChatInteractiveSend
@@ -29,6 +30,8 @@ export function NativeChatInteractiveCard({
   shouldFocus?: boolean
   /** Paste target while the prompt card replaces the composer. */
   answerInputRef?: React.RefObject<HTMLTextAreaElement | null>
+  /** Composer draft scope for recovering typed custom answers on question expiry/cancel/supersede. */
+  draftScopeKey?: string
 }): React.JSX.Element {
   const { sendAnswer, sendRawVerified, cancelPending, cancelAsk } = send
   // Keep paced multi-step answers visible until delivery settles; block duplicate submissions meanwhile.
@@ -63,10 +66,14 @@ export function NativeChatInteractiveCard({
         />
       )
     }
+    const promptKey = nativeChatAskDismissKey(card.prompt)
     return (
       <NativeChatQuestionCard
-        key={nativeChatAskDismissKey(card.prompt)}
+        key={promptKey}
         prompt={card.prompt}
+        recoveryTarget={
+          draftScopeKey && promptKey ? { scopeKey: draftScopeKey, promptKey } : undefined
+        }
         isSubmitting={submitting}
         isCancelling={cancelling}
         answerInputRef={answerInputRef}

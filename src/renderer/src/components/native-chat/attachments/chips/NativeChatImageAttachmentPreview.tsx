@@ -19,6 +19,7 @@ import { chatImageAccess } from '@/lib/files/access/local-file-access'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import { runtimeTargetForOwnerEnvironment } from '@/runtime/rpc/targets/runtime-client-target'
 import { nativeChatImageNumberLabel } from '../../composer/editor/NativeChatImageReferencePill'
+import { NativeChatFailedAttachmentChip } from './NativeChatFailedAttachmentChip'
 
 type Props = {
   attachment: NativeChatComposerImageAttachment
@@ -28,14 +29,27 @@ type Props = {
   hostEnvironmentId?: string
   /** Absent where the image only shows, as an answer held to send later does. */
   onRemove?: (id: string) => void
+  /** Inline retry callback for failed attachment chips. */
+  onRetry?: (id: string) => void
 }
 
 export function NativeChatImageAttachmentPreview({
   attachment,
   hostEnvironmentId,
   number,
-  onRemove
+  onRemove,
+  onRetry
 }: Props): React.JSX.Element {
+  if (attachment.failed === true) {
+    return (
+      <NativeChatFailedAttachmentChip
+        attachment={attachment}
+        number={number}
+        onRetry={onRetry}
+        onRemove={onRemove}
+      />
+    )
+  }
   if (attachment.unavailableName !== undefined) {
     return (
       <NativeChatUnavailableImageChip

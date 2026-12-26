@@ -15,6 +15,8 @@ import { useNativeChatLaunchPromptDeliveryNotice } from './session/terminal/deli
 import { NativeChatComposer } from './composer/NativeChatComposer'
 import { useNativeChatCanSend } from './host-access/use-native-chat-can-send'
 import { NativeChatInteractiveCard } from './prompts/NativeChatInteractiveCard'
+import { useNativeChatQuestionDraftRecovery } from './prompts/native-chat-question-draft-recovery'
+import { nativeChatAskDismissKey } from '../../../../shared/native-chat/input/questions/native-chat-ask-dismiss-key'
 import type { NativeChatComposerHandle } from './composer/native-chat-composer-types'
 import { nativeChatAskRequiresTerminal } from '../../../../shared/native-chat/native-chat-agent-support'
 import { useNativeChatTerminalPromptCard } from './prompts/use-native-chat-interactive-prompt-card'
@@ -278,6 +280,14 @@ export function NativeChatResolvedView({
     }
   })
 
+  const activeTerminalQuestionKey =
+    mountedPromptCard?.kind === 'question'
+      ? nativeChatAskDismissKey(mountedPromptCard.prompt)
+      : null
+  useNativeChatQuestionDraftRecovery({
+    draftScopeKey: paneKey,
+    activeQuestionKey: activeTerminalQuestionKey
+  })
   return (
     // Relative: a subagent sheet slides up over this pane.
     <NativeChatSurface surface={surface} working={isWorking} className="relative">
@@ -323,6 +333,7 @@ export function NativeChatResolvedView({
               }
               shouldFocus={shownPromptCard !== null && isVisible && isFocusedGroup}
               answerInputRef={questionAnswerInputRef}
+              draftScopeKey={paneKey}
             />
           </div>
         ) : null}

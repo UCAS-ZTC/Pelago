@@ -23,6 +23,10 @@ import {
 } from './NativeChatQuestionCardParts'
 import { useNativeChatDockRefit } from '../pane/dock/use-native-chat-dock-fit'
 import {
+  markQuestionCardSubmitted,
+  recordQuestionCardDraft
+} from './native-chat-question-draft-recovery'
+import {
   askAcceptsEmptyAnswer,
   askConfirmAction,
   askQuestionShowsPreviews,
@@ -53,6 +57,7 @@ export function NativeChatQuestionCard({
   look,
   draft,
   memoryKey,
+  recoveryTarget,
   joinedAbove = null
 }: NativeChatQuestionCardProps): React.JSX.Element {
   const t = useTranslate()
@@ -117,6 +122,14 @@ export function NativeChatQuestionCard({
     setOtherText((prev) => {
       const next = [...prev]
       next[qi] = value
+      if (recoveryTarget) {
+        recordQuestionCardDraft(
+          recoveryTarget.scopeKey,
+          recoveryTarget.promptKey,
+          next,
+          freeTextInputs?.map((input) => input?.initialValue)
+        )
+      }
       return next
     })
     if (value.trim().length > 0) {
@@ -165,6 +178,9 @@ export function NativeChatQuestionCard({
       setIndex(firstEmpty)
     } else if (answeredSteps.some(Boolean)) {
       latchRef.current = true
+      if (recoveryTarget) {
+        markQuestionCardSubmitted(recoveryTarget.scopeKey, recoveryTarget.promptKey)
+      }
       // Queued before onAnswer, so even a throwing send commits and releases the latch.
       setAttempt((value) => value + 1)
       onAnswer(resolved)

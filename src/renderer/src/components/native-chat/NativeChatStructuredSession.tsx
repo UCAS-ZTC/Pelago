@@ -1,5 +1,4 @@
 import { useNativeChatStructuredSessionController } from './use-native-chat-structured-session-controller'
-import { useBotLinkPrompt } from '@/lib/agent-session/open/bot-link-item-target'
 import { NativeChatUsageLimitActionsProvider } from './usage/NativeChatUsageLimitActions'
 import { NativeChatStructuredDockFooter } from './pane/dock/NativeChatStructuredDockFooter'
 import { NativeChatOrcaStopContext } from './messages/notices/native-chat-orca-stop-context'
@@ -8,6 +7,7 @@ import { useNativeChatStructuredPaneNotices } from '@/components/native-chat/mes
 import { useNativeChatSessionSwapState } from './pane/ownership/use-native-chat-session-swap-state'
 import { useStructuredChatLiveSession } from './session/structured/use-structured-chat-live-session'
 import { NativeChatStructuredPromptCard } from './prompts/NativeChatStructuredPromptCard'
+import { useNativeChatStructuredUxGuards } from './prompts/use-native-chat-structured-ux-guards'
 import { NativeChatHistoryPlaceholder } from './host-access/NativeChatHistoryPlaceholder'
 import { NativeChatSubagentTranscripts } from './subagents/NativeChatSubagentTranscripts'
 import { NativeChatSubagentSheetLayer } from './subagents/NativeChatSubagentSheetLayer'
@@ -42,7 +42,6 @@ import { useNativeChatComposerError } from './composer/controls/use-native-chat-
 import { useNativeChatProvisionalLaunch } from './host-access/use-native-chat-provisional-launch'
 import { NativeChatRowActionsProvider } from './messages/actions/NativeChatRowActionsProvider'
 import { NativeChatQueuedMessageList } from './queue/NativeChatQueuedMessageList'
-import { cancelStructuredPrompt } from './session/structured/writes/native-chat-structured-stop-controls'
 import { useNativeChatBotHome } from './NativeChatBotHomeScope'
 import { useNativeChatPaneFork } from '@/components/native-chat/messages/actions/use-native-chat-fork'
 import { NativeChatDockTranscript } from './pane/dock/NativeChatDock'
@@ -61,7 +60,6 @@ import { useBotForWorkspace } from '@/components/bots/bot-workspace'
 import { isBotGroupMemberSession } from '../../../../shared/bots/bot-group'
 import { useNativeChatHostSendGate } from '@/components/native-chat/host-access/use-native-chat-host-send-gate'
 import { useStructuredAgentSessionStartFailureFacts } from '@/components/native-chat/messages/notices/use-structured-agent-session-start-failure-facts'
-import { pendingPromptsAllUnanswerableHere } from '../../../../shared/agent-session/requests/prompts/agent-session-approval-subject'
 import { NativeChatHostSetupContext } from '@/components/native-chat/host-access/native-chat-host-setup'
 import {
   NativeChatWorkerChipHost,
@@ -143,15 +141,19 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
     composerRef,
     rewind: controller.rewind.surface
   })
-  const prompt = useBotLinkPrompt(props.sessionId, controller.prompts)
-  // Unknown prompts leave the composer usable; a send starts a turn whose cancel can resolve them.
-  const promptsUnanswerable = pendingPromptsAllUnanswerableHere(controller.prompts)
   // A bot's page whose server is down keeps its last read; the recovery card stands in for the composer.
   const pageBot = useBotForWorkspace(ownerWorktreeId ?? null)
   const botServerDown = pageBot !== null && hostOutage !== null && hostOutage.kind !== 'stopped'
   const subagents = useStructuredNativeChatSubagents({ ...activeProps, paneKey, controller })
-  const composerShown =
-    (prompt === null || promptsUnanswerable) && readFailure?.final !== true && !botServerDown
+  const uxGuards = useNativeChatStructuredUxGuards({
+    pane: props,
+    controller,
+    promptResponse,
+    answerInputRef: questionAnswerInputRef,
+    readFailedFinal: readFailure?.final === true,
+    botServerDown
+  })
+  const { prompt, promptsUnanswerable, composerShown } = uxGuards
   const sessionActive = hostExecution.phase === 'ready' || controller.turnId !== null
   const install = useNativeChatInstallSlot(
     activeProps,
@@ -237,20 +239,19 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
     hostNotice: botServerDown ? null : hostNotice,
     kickoffSignIn: bot.signInOwed
   })
-  const usageDock = {
-    shown: !readFailure?.final,
-    composerShown,
-    answerablePrompt: prompt !== null && !promptsUnanswerable,
-    rootRef: surface.rootRef,
-    questionAnswerInputRef,
-    focusComposer
-  }
   const usageProviderProps = {
     recovery: controller,
     pane: activeProps,
     directory: fileLinkContext,
     view: continuation.view,
-    dock: usageDock
+    dock: {
+      shown: !readFailure?.final,
+      composerShown,
+      answerablePrompt: prompt !== null && !promptsUnanswerable,
+      rootRef: surface.rootRef,
+      questionAnswerInputRef,
+      focusComposer
+    }
   }
   return (
     <NativeChatAntigravityAuthProvider target={install.antigravityAuth}>
@@ -321,6 +322,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
                                 settledTurns={controller.settledTurns}
                                 awaitingInput={prompt === null ? null : 'shown'}
                                 turnActivity={controller.turnActivity}
+                                estimatedContextTokens={controller.estimatedContextTokens}
                                 stopping={bot.stopControls.stopping}
                                 structuredAttachments
                                 runtimeContext={imageRuntimeContext}
@@ -358,12 +360,8 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
               {composerShown ? null : <NativeChatPromptSlotNotices notices={notices} />}
               {subagents.promptSlot(
                 <NativeChatStructuredPromptCard
-                  key={prompt ? `${prompt.itemId}:${prompt.revision}` : undefined}
-                  prompt={prompt}
-                  promptResponse={promptResponse}
-                  onCancel={() => cancelStructuredPrompt(controller, prompt)}
-                  shouldFocus={!promptsUnanswerable && props.isVisible && props.isFocusedGroup}
-                  answerInputRef={questionAnswerInputRef}
+                  key={uxGuards.promptKey}
+                  {...uxGuards.promptCardProps}
                 />
               )}
               {nativeChatStructuredAsyncQuestion(
@@ -390,6 +388,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
                 {...{ install, agentLabel, transport, notices }}
                 setupFailedInCard={viewState.kind === 'ready' && bot.setupFailed}
                 composerStopControls={bot.stopControls.composer}
+                onBeforeSend={uxGuards.onBeforeComposerSend}
                 steerHead={
                   bot.stopControls.stopping || hostExecution.pendingSwitch !== null
                     ? undefined

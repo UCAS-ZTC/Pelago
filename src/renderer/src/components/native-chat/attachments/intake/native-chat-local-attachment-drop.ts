@@ -51,6 +51,7 @@ export async function attachNativeChatLocalAttachmentPaths(args: {
     setNotice
   } = args
   const pending = [...reserved]
+  const keptFailedIds = new Set<string>()
   try {
     if (pending.length === 0) {
       return
@@ -80,8 +81,20 @@ export async function attachNativeChatLocalAttachmentPaths(args: {
         }
         readable.push(entry)
       } catch {
-        // Skip unreadable paths, matching workspace composer drops.
-        chips.drop(entry.chipId)
+        const baseName = entry.path.split(/[\\/]/).pop() || entry.path
+        const reason = nativeChatAttachmentUnreadableNotice()
+        if (
+          chips.fail?.(entry.chipId, {
+            name: baseName,
+            reason,
+            retry: () => attachNativeChatLocalAttachmentPaths({ ...args, reserved: [entry] })
+          })
+        ) {
+          keptFailedIds.add(entry.chipId)
+          claimedPaths.add(entry.path)
+        } else {
+          chips.drop(entry.chipId)
+        }
       }
     }
     if (isAbandoned()) {
@@ -98,7 +111,7 @@ export async function attachNativeChatLocalAttachmentPaths(args: {
     if (legacyOfficeNotice) {
       setNotice(legacyOfficeNotice)
     }
-    const prepared = pending.splice(0)
+    const prepared = pending.splice(0).filter(({ chipId }) => !keptFailedIds.has(chipId))
     const retainedPaths = new Set<string>()
     readable.forEach(({ path }) => claimedPaths.add(path))
     attachResolvedPaths(
@@ -140,7 +153,9 @@ export async function attachNativeChatLocalAttachmentPaths(args: {
     setNotice(nativeChatAttachmentUnreadableNotice())
   } finally {
     for (const { chipId } of pending) {
-      chips.drop(chipId)
+      if (!keptFailedIds.has(chipId)) {
+        chips.drop(chipId)
+      }
     }
   }
 }

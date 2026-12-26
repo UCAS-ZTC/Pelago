@@ -21,7 +21,7 @@ import {
 import { getWslHostsPausedShortLabel } from '@/components/sidebar/host-admission/wsl/wsl-host-row-status'
 import { WslDistroSubmenuRow } from './WslDistroSubmenuRow'
 import { stepSubmenuOptionFocus } from './submenu-option-focus'
-import { pointerHeadsFor, useDelayedSubmenuClose } from './use-delayed-submenu-close'
+import { useSubmenuSafeTriangle } from '@/lib/overlay-interaction/use-submenu-safe-triangle'
 
 /** How long a pointer may cross other Add host rows on its way into the WSL list. */
 const WSL_CLOSE_DELAY_MS = 200
@@ -36,6 +36,8 @@ export function RecipesSubmenuRow({
   recipes,
   selectedRecipeId,
   onArm,
+  onTriggerPointerMove,
+  onPointerEnterPanel,
   onSelectRecipe
 }: {
   open: boolean
@@ -45,6 +47,8 @@ export function RecipesSubmenuRow({
   recipes: readonly EphemeralVmRecipeOption[]
   selectedRecipeId: string | null
   onArm: () => void
+  onTriggerPointerMove?: (event: React.MouseEvent) => void
+  onPointerEnterPanel?: () => void
   onSelectRecipe: (recipeId: string) => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -52,7 +56,7 @@ export function RecipesSubmenuRow({
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverAnchor asChild>
-        <div>
+        <div onMouseMove={onTriggerPointerMove}>
           <RunTargetRow
             icon={<Cloud className="size-3.5 shrink-0 text-muted-foreground" />}
             label={getEphemeralVmLabel(t)}
@@ -73,6 +77,8 @@ export function RecipesSubmenuRow({
         side="right"
         align="start"
         sideOffset={6}
+        data-recipes-submenu=""
+        onPointerEnter={onPointerEnterPanel}
         className={SUBMENU_CONTENT}
         onOpenAutoFocus={(event) => event.preventDefault()}
       >
@@ -110,6 +116,8 @@ export function AddHostSubmenuRow({
   armed,
   optionId,
   onArm,
+  onTriggerPointerMove,
+  onPointerEnterPanel,
   onAddSshHost,
   onAddRemoteServer,
   onAddWslDistro
@@ -121,6 +129,8 @@ export function AddHostSubmenuRow({
   armed: boolean
   optionId: string | undefined
   onArm: () => void
+  onTriggerPointerMove?: (event: React.MouseEvent) => void
+  onPointerEnterPanel?: () => void
   onAddSshHost?: () => void
   onAddRemoteServer?: () => void
   /** Sets up a distro found on this PC; shown only where WSL hosts take new work (Windows, setting on). */
@@ -138,29 +148,18 @@ export function AddHostSubmenuRow({
   }
   const wslOpen = open && showWsl && wslOpenedBy !== null
   const listRef = React.useRef<HTMLDivElement>(null)
-  // A pointer heading diagonally for a lower distro crosses SSH and Remote; close only if it stays.
+  // Geometric safe-triangle corridor keeps the WSL submenu alive while moving diagonally across siblings.
   const closeWsl = React.useCallback(() => setWslOpenedBy(null), [])
-  const { schedule: scheduleWslClose, cancel: keepWslOpen } = useDelayedSubmenuClose(
-    closeWsl,
-    WSL_CLOSE_DELAY_MS
-  )
-  // While the pointer keeps closing in on the open list, its close waits (a light safe triangle).
-  const lastPointer = React.useRef<{ x: number; y: number } | null>(null)
-  const headingForWsl = React.useRef(false)
-  const trackPointer = (event: React.MouseEvent): void => {
-    const to = { x: event.clientX, y: event.clientY }
-    const list = document.querySelector('[data-wsl-distro-menu]')?.getBoundingClientRect()
-    headingForWsl.current = Boolean(
-      list && lastPointer.current && pointerHeadsFor(list, lastPointer.current, to)
-    )
-    lastPointer.current = to
-  }
+  const wslTriangle = useSubmenuSafeTriangle({
+    activeKey: wslOpen ? 'wsl' : null,
+    getSubmenuRect: () =>
+      document.querySelector('[data-wsl-distro-menu]')?.getBoundingClientRect() ?? null,
+    onClose: closeWsl,
+    graceMs: WSL_CLOSE_DELAY_MS
+  })
   const armOther = (key: string): void => {
     setHoveredKey(key)
-    if (headingForWsl.current) {
-      keepWslOpen()
-    }
-    scheduleWslClose()
+    wslTriangle.requestClose()
   }
   React.useEffect(() => {
     if (open && focusOnOpen) {
@@ -184,7 +183,10 @@ export function AddHostSubmenuRow({
           data-armed={armed || undefined}
           data-run-target-add-host="true"
           onMouseDown={(event) => event.preventDefault()}
-          onMouseMove={onArm}
+          onMouseMove={(event) => {
+            onTriggerPointerMove?.(event)
+            onArm()
+          }}
           onClick={() => onOpenChange(true)}
           className={cn(COMBOBOX_MENU_ROW, armed && 'bg-accent text-accent-foreground')}
         >
@@ -201,6 +203,8 @@ export function AddHostSubmenuRow({
         side="right"
         align="end"
         sideOffset={6}
+        data-add-host-submenu=""
+        onPointerEnter={onPointerEnterPanel}
         className={SUBMENU_CONTENT}
         onOpenAutoFocus={(event) => {
           event.preventDefault()
@@ -221,7 +225,7 @@ export function AddHostSubmenuRow({
           role="listbox"
           aria-label={addHostLabel}
           onMouseLeave={() => setHoveredKey(null)}
-          onMouseMoveCapture={trackPointer}
+          onMouseMoveCapture={wslTriangle.trackPointer}
           onKeyDown={(event) => {
             if (event.key === 'ArrowLeft') {
               event.preventDefault()
@@ -239,16 +243,20 @@ export function AddHostSubmenuRow({
               onOpenChange={(next) => setWslOpenedBy(next ? (wslOpenedBy ?? 'pointer') : null)}
               armed={hoveredKey === 'wsl' || wslOpen}
               onArm={() => setHoveredKey('wsl')}
-              onHoverOpen={() => {
-                keepWslOpen()
+              onHoverOpen={(event) => {
+                if (event) {
+                  wslTriangle.noteTriggerPointer('wsl', event)
+                } else {
+                  wslTriangle.cancelClose()
+                }
                 setHoveredKey('wsl')
                 setWslOpenedBy((current) => current ?? 'pointer')
               }}
               onKeyboardOpen={() => {
-                keepWslOpen()
+                wslTriangle.cancelClose()
                 setWslOpenedBy('keyboard')
               }}
-              onPointerEnterList={keepWslOpen}
+              onPointerEnterList={wslTriangle.cancelClose}
               onReturnFocus={() =>
                 listRef.current
                   ?.querySelector<HTMLElement>('[data-wsl-distro-row] [role="option"]')

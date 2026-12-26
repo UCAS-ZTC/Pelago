@@ -37,10 +37,15 @@ import {
   type BotContextChange
 } from '../../../../../../shared/bots/bot-context-note'
 import { NativeChatDividerRow } from '../../NativeChatDividerRow'
-import { NativeChatCompactionRow } from './NativeChatCompactionRow'
 import { NativeChatHostStatusLine } from './NativeChatHostStatusLine'
 import { agentSessionRestartNoteText } from './agent-session-restart-note-text'
 import * as Details from '../diagnostics/NativeChatProviderDetails'
+import {
+  NativeChatCompactionDividerNotice,
+  NativeChatNoticeFoldedErrorRow,
+  NativeChatSettledPermissionNoticeRow,
+  resolveFoldedNoticeError
+} from './NativeChatNoticeFoldedErrorRow'
 import { NativeChatSetupButton } from '../../host-access/NativeChatSetupButton'
 import {
   isNativeChatFailureRowResolved,
@@ -121,24 +126,7 @@ export function NativeChatNoticeRow({
   }
   if (look.kind === 'divider') {
     if (look.label === 'compaction') {
-      const baseLabel = t('components.native-chat.notices.compaction', NATIVE_CHAT_NOTICE_COPY.compaction)
-      const countMatch = /\b(\d+)\s+earlier\s+(?:session\s+)?message/i.exec(block.text)
-      const countNum = countMatch?.[1] ? Number(countMatch[1]) : 0
-      const label =
-        countNum > 0
-          ? t(
-              countNum === 1 ? 'pelago.direct.compactionCountOne' : 'pelago.direct.compactionCount',
-              countNum === 1
-                ? '{{base}} · {{count}} earlier message'
-                : '{{base}} · {{count}} earlier messages',
-              { base: baseLabel, count: countNum }
-            )
-          : baseLabel
-      const tooltip =
-        block.text && block.text !== NATIVE_CHAT_NOTICE_COPY.compaction
-          ? localizePelagoDirectTurnNotice(block.text, t)
-          : undefined
-      return <NativeChatCompactionRow label={label} title={tooltip} />
+      return <NativeChatCompactionDividerNotice text={block.text} t={t} />
     }
     const label = t(
       'components.native-chat.notices.contextCleared',
@@ -219,39 +207,14 @@ export function NativeChatNoticeRow({
     )
   }
   if (look.kind === 'settled-permission') {
-    const agent = agentName ?? look.agent
-    const summary =
-      look.decision === 'approved'
-        ? t(
-            'components.native-chat.notices.safetyReviewApproved',
-            '{{agent}} approved this action. View details.',
-            { agent }
-          )
-        : look.decision === 'denied'
-          ? t(
-              'components.native-chat.notices.permissionDenied',
-              '{{agent}} denied permission. View details.',
-              { agent }
-            )
-          : t(
-              'components.native-chat.notices.safetyReview',
-              '{{agent}} reported a safety review warning. View details.',
-              { agent }
-            )
-    const payload = block.providerFrame?.payload
     return (
-      <Details.NativeChatDetailsDisclosure summary={summary} bodyClassName={toneClass(look.tone)}>
-        {block.text}
-        {payload ? '\n\n' : ''}
-        {payload?.truncated
-          ? `${t(
-              'components.native-chat.notices.truncatedResponse',
-              'Provider response truncated (original size: {{bytes}} bytes).',
-              { bytes: payload.byteLength }
-            )}\n`
-          : ''}
-        {payload?.head}
-      </Details.NativeChatDetailsDisclosure>
+      <NativeChatSettledPermissionNoticeRow
+        agent={agentName ?? look.agent}
+        decision={look.decision}
+        bodyClassName={toneClass(look.tone)}
+        block={block}
+        t={t}
+      />
     )
   }
   // Name Orca and its host as the stop cause; without host context, preserve the original words.
@@ -348,42 +311,59 @@ export function NativeChatNoticeRow({
         : tone === 'notice'
           ? Info
           : null
+  const localizedText =
+    tone === 'notice' || tone === 'warning' || tone === 'error'
+      ? localizePelagoDirectTurnNotice(text, t)
+      : text
+  const foldedErrorView = resolveFoldedNoticeError({
+    tone,
+    localizedText,
+    detail,
+    failure,
+    block,
+    t
+  })
   const details =
-    block.providerFrame || detail ? (
+    !foldedErrorView && (block.providerFrame || detail) ? (
       <Details.ProviderFrameRow
         block={block}
         detail={detail}
         summary={t('components.native-chat.notices.details', 'Details')}
       />
     ) : null
-  const row = (resolved: boolean): React.JSX.Element => (
-    <div
-      // A usage-limit notice copies its error through the transcript's Copy message.
-      data-native-chat-message-id={
-        failure?.kind === 'usageLimitReached' && orcaStop === undefined ? messageId : undefined
-      }
-      className={cn(
-        'space-y-2 text-sm text-chat-foreground',
-        Icon && !resolved && 'rounded-md border border-border bg-muted/20 p-3',
-        tone && toneClass(resolved ? 'notice' : tone)
-      )}
-    >
-      <div className="flex items-start gap-2">
-        {Icon ? <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0" /> : null}
-        <p className="min-w-0 flex-1 whitespace-pre-wrap break-words">
-          {tone === 'notice' || tone === 'warning' || tone === 'error'
-            ? localizePelagoDirectTurnNotice(text, t)
-            : text}
-        </p>
-        {continueOffered ? (
-          <NativeChatInterruptedContinueButton onContinue={orcaStopView.continueNow} />
-        ) : null}
+  const row = (resolved: boolean): React.JSX.Element =>
+    foldedErrorView && !resolved ? (
+      <NativeChatNoticeFoldedErrorRow
+        view={foldedErrorView}
+        block={block}
+        failure={failure}
+        messageId={messageId}
+        agentName={agentName}
+        onRetry={continueOffered ? orcaStopView.continueNow : undefined}
+      />
+    ) : (
+      <div
+        data-native-chat-message-id={
+          failure?.kind === 'usageLimitReached' && orcaStop === undefined ? messageId : undefined
+        }
+        className={cn(
+          'space-y-2 text-sm text-chat-foreground',
+          Icon && !resolved && 'rounded-md border border-border bg-muted/20 p-3',
+          tone && toneClass(resolved ? 'notice' : tone)
+        )}
+      >
+        <div className="flex items-start gap-2">
+          {Icon ? <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0" /> : null}
+          <p className="min-w-0 flex-1 whitespace-pre-wrap break-words">{localizedText}</p>
+          {continueOffered ? (
+            <NativeChatInterruptedContinueButton onContinue={orcaStopView.continueNow} />
+          ) : null}
+        </div>
+        <NativeChatSetupButton failureKind={block.failure?.kind} rowId={messageId} />
+        {resolved ? null : <NativeChatNoticeAuthRecovery block={block} agentName={agentName} />}
+        {details}
       </div>
-      <NativeChatSetupButton failureKind={block.failure?.kind} rowId={messageId} />
-      {resolved ? null : <NativeChatNoticeAuthRecovery block={block} agentName={agentName} />}
-      {details}
-    </div>
-  )
+    )
   if (!named && failure?.kind === 'notSignedIn') {
     // The fact names the failure, so an older host's longer sentence still reads as the short one;
     // words beyond the standard sentence stay under Details.

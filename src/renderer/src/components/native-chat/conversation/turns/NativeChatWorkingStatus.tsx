@@ -10,6 +10,10 @@ import {
   NATIVE_CHAT_TURN_STATUS_COPY
 } from '../../../../../../shared/native-chat/transcript/turns/native-chat-turn-status'
 import type { AgentTurnOutcome } from '../../../../../../shared/agent-status/lifecycle/agent-turn-outcome'
+import {
+  formatEstimatedContextTokenCount,
+  shouldShowTtftContextEstimate
+} from '../../../../../../shared/native-chat/transcript/turns/native-chat-ttft-estimate'
 import { useNativeChatElapsedSeconds } from './use-native-chat-elapsed-seconds'
 
 // Literal keys with literal fallbacks: a dynamic key registers no catalog reference.
@@ -51,6 +55,8 @@ export function NativeChatWorkingStatus({
   startedAt,
   workedSeconds,
   verdict,
+  estimatedContextTokens = null,
+  awaitingFirstToken = true,
   expanded = false,
   onToggleExpanded,
   actions,
@@ -61,6 +67,10 @@ export function NativeChatWorkingStatus({
   startedAt: number | null
   workedSeconds?: number | null
   verdict?: AgentTurnOutcome
+  /** Pre-dispatch context token estimate shown during slow-model TTFT silence (>10s). */
+  estimatedContextTokens?: number | null
+  /** True while still waiting for the first streamed output token of the active turn. */
+  awaitingFirstToken?: boolean
   expanded?: boolean
   onToggleExpanded?: () => void
   /** Controls at the line's end; the rule under the status spans them too. */
@@ -111,11 +121,35 @@ export function NativeChatWorkingStatus({
       />
     ) : null
   const active = workedSeconds == null && !pendingLabel
+  const showTtftEstimate = shouldShowTtftContextEstimate({
+    active,
+    awaitingFirstToken,
+    elapsedSeconds,
+    estimatedContextTokens
+  })
+  const formattedContextTokens = showTtftEstimate
+    ? formatEstimatedContextTokenCount(estimatedContextTokens ?? 0)
+    : ''
   const content = (
     <>
       {identity}
       {bot?.showName ? <span className="mr-1 text-chat-foreground">{bot.name}</span> : null}
       <span>{label}</span>
+      {formattedContextTokens ? (
+        <span
+          data-native-chat-ttft-estimate="true"
+          title={t(
+            'pelago.direct.ttftContextEstimateTitle',
+            'Reading ~{{tokens}} tokens of context before first token',
+            { tokens: formattedContextTokens }
+          )}
+          className="text-chat-foreground-faint tabular-nums"
+        >
+          {t('pelago.direct.ttftContextEstimate', '· ~{{tokens}} tokens', {
+            tokens: formattedContextTokens
+          })}
+        </span>
+      ) : null}
       {caret}
     </>
   )

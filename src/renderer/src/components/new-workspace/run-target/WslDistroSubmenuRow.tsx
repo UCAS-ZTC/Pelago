@@ -41,7 +41,7 @@ export function WslDistroSubmenuRow({
   armed: boolean
   onArm: () => void
   /** The pointer rests on the row: open the list, as a menu's submenu does. */
-  onHoverOpen: () => void
+  onHoverOpen: (event?: React.MouseEvent) => void
   /** Enter or ArrowRight on the row: open the list and move focus into it. */
   onKeyboardOpen: () => void
   /** The pointer reached the list: a pending close from crossing other rows is cancelled. */

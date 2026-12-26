@@ -22,7 +22,8 @@ import {
 } from './pelago-direct-turn-loop-helpers'
 import {
   applyDirectIterationCompaction,
-  handleDirectSseStreamError
+  handleDirectSseStreamError,
+  publishDirectTurnEstimatedContextTokens
 } from './pelago-direct-turn-loop-iteration'
 import {
   buildDirectIterationStreamMeta,
@@ -32,7 +33,10 @@ import {
 import { prepareDirectTurnLoopState } from './pelago-direct-turn-loop-setup'
 import { streamDirectWithRecovery } from './pelago-direct-turn-recovery'
 
-export type { PelagoDirectTurnParams, PelagoDirectTurnResult } from './pelago-direct-turn-loop-helpers'
+export type {
+  PelagoDirectTurnParams,
+  PelagoDirectTurnResult
+} from './pelago-direct-turn-loop-helpers'
 
 export const PELAGO_DIRECT_MAX_ITERATIONS = 32
 
@@ -144,6 +148,7 @@ export async function runPelagoDirectTurnLoop(
       activeExplicit,
       rememberedRouting
     })
+    publishDirectTurnEstimatedContextTokens(params, iterBudget, messages)
     const opened = await streamDirectWithRecovery({
       params,
       streamMeta,
@@ -203,7 +208,10 @@ export async function runPelagoDirectTurnLoop(
       }
       return failed(
         iteration,
-        scrubDirectToolText(error instanceof Error ? error.message : 'Upstream stream interrupted.', secrets)
+        scrubDirectToolText(
+          error instanceof Error ? error.message : 'Upstream stream interrupted.',
+          secrets
+        )
       )
     }
     const iterUsage = stream.getUsage()

@@ -19,6 +19,7 @@ import {
   addNativeChatPendingAttachment,
   appendNativeChatAttachmentsAfterPending,
   clearNativeChatPendingAttachments,
+  createScopedFailedAttachmentActions,
   settleNativeChatPendingAttachment,
   settleNativeChatPendingAttachmentReferences,
   nativeChatPendingAttachmentSnapshot
@@ -276,24 +277,27 @@ export function useNativeChatComposerAttachments({
     [destinationScope, releasePreview, scopeEditor, serverOwnedPendingIds]
   )
 
+  const failedActions = useMemo(
+    () => createScopedFailedAttachmentActions(destinationScope),
+    [destinationScope]
+  )
   const pendingChips = useMemo(
     (): NativeChatPendingAttachmentChips => ({
       begin: beginPendingImageAttachment,
       resolve: resolvePendingImageAttachment,
       drop: dropPendingImageAttachment,
-      // Use the caret while mounted; persist into the scope draft through IME composition and unmounts.
+      fail: failedActions.fail,
       attachReferences: attachPendingReferences
     }),
     [
       attachPendingReferences,
       beginPendingImageAttachment,
       dropPendingImageAttachment,
+      failedActions.fail,
       resolvePendingImageAttachment
     ]
   )
-
   const pastedTextSaving = useNativeChatPastedTextAdmission(attachmentScopeKey) === 'saving'
-
   return {
     pendingChips,
     scopeEditor,
@@ -310,6 +314,7 @@ export function useNativeChatComposerAttachments({
       releasePreview(id)
       removeImageWithReferences(destinationScope(), scopeEditor(), id)
     },
+    retryImageAttachment: failedActions.retry,
     beginPendingImageAttachment,
     resolvePendingImageAttachment,
     revealPendingImageAttachment,

@@ -54,6 +54,8 @@ export type NativeChatTranscriptRowContext = {
   timedRows?: ReadonlyMap<string, readonly NativeChatTimedRow[]>
   structuredAttachments?: boolean
   runtimeContext?: RuntimeFileOperationArgs | null
+  estimatedContextTokens?: number | null
+  awaitingFirstToken?: boolean
   onToggleExpandedTurn: (turnKey: string) => void
   /** Opens a subagent's own view; absent where the transcript has none to open. */
   onOpenSubagent?: (agentId: string) => void
@@ -175,6 +177,8 @@ export const NativeChatTranscriptRow = memo(function NativeChatTranscriptRow({
       startedAt={status.startedAt}
       workedSeconds={status.workedSeconds}
       verdict={status.verdict}
+      estimatedContextTokens={slot.activeTurnIsWorking ? context.estimatedContextTokens : null}
+      awaitingFirstToken={slot.activeTurnIsWorking ? context.awaitingFirstToken : false}
       compactionBelow={compactionBelow}
       expanded={expanded === true}
       onToggleExpanded={

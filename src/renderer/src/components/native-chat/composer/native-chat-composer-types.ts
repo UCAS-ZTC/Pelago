@@ -87,6 +87,8 @@ export type NativeChatComposerProps = {
   answerCommandLocally?: NativeChatLocalCommandAnswer
   /** Anything sent to the terminal: a message, a command or a session option. */
   onSubmitted?: () => void
+  /** Hook invoked immediately before dispatching a user message (e.g. safe approval redirect). */
+  onBeforeSend?: () => void
   /** Picker-only agent commands continue in the hosted TUI after dispatch. */
   onSwitchToTerminal?: () => void
   /** The tab's launch seed as this pane sees it. */

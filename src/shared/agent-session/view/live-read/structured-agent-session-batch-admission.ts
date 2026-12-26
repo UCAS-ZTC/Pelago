@@ -86,6 +86,7 @@ export function isNoopAgentSessionBatch(input: {
     restatesStructuredAgentSessionHostWork(event, state) &&
     input.activity?.turnId === state.activity?.turnId &&
     input.activity?.text === state.activity?.text &&
+    input.activity?.estimatedContextTokens === state.activity?.estimatedContextTokens &&
     input.promptSuggestion?.id === state.promptSuggestion?.id &&
     sameAgentSessionContextUsage(input.liveContextUsage, state.liveContextUsage) &&
     state.status === 'ready' &&

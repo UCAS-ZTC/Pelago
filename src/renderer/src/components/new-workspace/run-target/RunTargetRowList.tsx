@@ -18,6 +18,8 @@ export default function RunTargetRowList({
   matchedRecipes,
   recipesOpen,
   onArm,
+  onRecipesTriggerPointerMove,
+  onRecipesPointerEnterPanel,
   onRecipesOpenChange,
   onSelectHost,
   onSelectRecipe
@@ -30,6 +32,8 @@ export default function RunTargetRowList({
   matchedRecipes: readonly EphemeralVmRecipeOption[]
   recipesOpen: boolean
   onArm: (key: string, submenu: 'recipes' | null) => void
+  onRecipesTriggerPointerMove?: (event: React.MouseEvent) => void
+  onRecipesPointerEnterPanel?: () => void
   onRecipesOpenChange: (open: boolean) => void
   onSelectHost: (option: RunTargetHostOption) => void
   onSelectRecipe: (recipeId: string) => void
@@ -81,6 +85,8 @@ export default function RunTargetRowList({
             recipes={matchedRecipes}
             selectedRecipeId={selectedRecipeId}
             onArm={() => onArm(row.key, 'recipes')}
+            onTriggerPointerMove={onRecipesTriggerPointerMove}
+            onPointerEnterPanel={onRecipesPointerEnterPanel}
             onSelectRecipe={onSelectRecipe}
           />
         )

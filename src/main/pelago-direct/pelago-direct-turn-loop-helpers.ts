@@ -43,80 +43,81 @@ import { dispatchDirectToolCall } from './pelago-direct-tool-dispatch'
 
 export type PelagoDirectTurnParams = DirectReadSandboxOptions &
   DirectWriteSandboxOptions & {
-  sessionId: string
-  agent: BotAgent
-  botId?: string
-  initialBotId?: string | null
-  isBotHomeSession?: boolean
-  hasBoundPersona?: boolean
-  isStructuredWorkerSession?: boolean
-  getIsStructuredWorkerSession?: () => boolean
-  actsForOwner?: boolean
-  getActsForOwner?: () => boolean
-  allowAutonomousA2a?: boolean
-  getAllowAutonomousA2a?: () => boolean
-  pelagoDirectCollab?: PelagoDirectCollabServices
-  collabTools?: readonly ModelFabricIrTool[]
-  worktreeId?: string | null
-  fence?: number
-  spawnToken?: string
-  botToolsToken?: string
-  getBotToolsToken?: () => string | undefined
-  launchDirectory: string
-  turnScope: AgentJournalTurnScope
-  selection: ModelFabricSelectionRef
-  explicitSelection?: boolean
-  reasoningEffort?: string
-  systemPrompts: readonly string[]
-  history: readonly ModelFabricIrMessage[]
-  userParts: readonly ModelFabricIrPart[]
-  permissionMode: PelagoDirectPermissionMode
-  getPermissionMode?: () => PelagoDirectPermissionMode
-  interactionMode: PelagoDirectInteractionMode
-  readOnlyMode: ReadOnlySessionMode | null
-  alwaysAllowed: Set<string>
-  prompts: PelagoDirectPromptRegistry
-  sink: PelagoDirectEventSink
-  modelFabricService: Pick<ModelFabricRuntimeService, 'streamIr'> &
-    Partial<Pick<ModelFabricRuntimeService, 'completeIrText' | 'store'>>
-  signal: AbortSignal
-  maxIterations?: number
-  maxContextBytes?: number
-  maxToolResultBytes?: number
-  contextProfile?: DirectModelContextProfile
-  contextBudget?: DirectContextBudget
-  compactToolController?: PelagoDirectCompactToolController
-  toolsDisabled?: boolean
-  replayCompactedNoticeEmitted?: boolean
-  onEffectiveWindowNarrowed?: (capTokens: number) => void
-  emitNotice?: (text: string, presentation?: 'turn-notice' | 'compaction') => void
-  vaultSecrets?: readonly string[]
-  resolveCallerVaultScope?: () => Promise<VaultProxyCallerScope>
-  vaultProxyEnabled?: boolean
-  allowedTiers?: readonly PelagoRoutableTier[]
-  webAccessPolicy?: PelagoWebAccessPolicy
-  getWebAccessPolicy?: () => Promise<PelagoWebAccessPolicy>
-  readonlyAllowedWorkspaces?: readonly RegisteredReadableWorkspace[]
-  policyVerified?: boolean
-  baseEnv?: Readonly<Record<string, string | undefined>>
-  checkBudgetHardLocked?: () => Promise<string | null> | string | null
-  saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
-  loadVerifiedArtifact?: (
-    artifactId: string,
-    caller: {
-      botId?: string | null
-      sessionId: string
-      actsForOwner?: boolean
-      isStructuredWorkerSession?: boolean
-    }
-  ) => Promise<PelagoVerifiedArtifact | null>
-  mcpTools?: readonly PelagoDirectMcpToolMeta[]
-  callMcpTool?: (
-    qualifiedName: string,
-    args: Record<string, unknown>,
+    sessionId: string
+    agent: BotAgent
+    botId?: string
+    initialBotId?: string | null
+    isBotHomeSession?: boolean
+    hasBoundPersona?: boolean
+    isStructuredWorkerSession?: boolean
+    getIsStructuredWorkerSession?: () => boolean
+    actsForOwner?: boolean
+    getActsForOwner?: () => boolean
+    allowAutonomousA2a?: boolean
+    getAllowAutonomousA2a?: () => boolean
+    pelagoDirectCollab?: PelagoDirectCollabServices
+    collabTools?: readonly ModelFabricIrTool[]
+    worktreeId?: string | null
+    fence?: number
+    spawnToken?: string
+    botToolsToken?: string
+    getBotToolsToken?: () => string | undefined
+    launchDirectory: string
+    turnId?: string
+    turnScope: AgentJournalTurnScope
+    selection: ModelFabricSelectionRef
+    explicitSelection?: boolean
+    reasoningEffort?: string
+    systemPrompts: readonly string[]
+    history: readonly ModelFabricIrMessage[]
+    userParts: readonly ModelFabricIrPart[]
+    permissionMode: PelagoDirectPermissionMode
+    getPermissionMode?: () => PelagoDirectPermissionMode
+    interactionMode: PelagoDirectInteractionMode
+    readOnlyMode: ReadOnlySessionMode | null
+    alwaysAllowed: Set<string>
+    prompts: PelagoDirectPromptRegistry
+    sink: PelagoDirectEventSink
+    modelFabricService: Pick<ModelFabricRuntimeService, 'streamIr'> &
+      Partial<Pick<ModelFabricRuntimeService, 'completeIrText' | 'store'>>
     signal: AbortSignal
-  ) => Promise<{ text: string; isError: boolean }>
-}
+    maxIterations?: number
+    maxContextBytes?: number
+    maxToolResultBytes?: number
+    contextProfile?: DirectModelContextProfile
+    contextBudget?: DirectContextBudget
+    compactToolController?: PelagoDirectCompactToolController
+    toolsDisabled?: boolean
+    replayCompactedNoticeEmitted?: boolean
+    onEffectiveWindowNarrowed?: (capTokens: number) => void
+    emitNotice?: (text: string, presentation?: 'turn-notice' | 'compaction') => void
+    vaultSecrets?: readonly string[]
+    resolveCallerVaultScope?: () => Promise<VaultProxyCallerScope>
+    vaultProxyEnabled?: boolean
+    allowedTiers?: readonly PelagoRoutableTier[]
+    webAccessPolicy?: PelagoWebAccessPolicy
+    getWebAccessPolicy?: () => Promise<PelagoWebAccessPolicy>
+    readonlyAllowedWorkspaces?: readonly RegisteredReadableWorkspace[]
+    policyVerified?: boolean
+    baseEnv?: Readonly<Record<string, string | undefined>>
+    checkBudgetHardLocked?: () => Promise<string | null> | string | null
+    saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
+    loadVerifiedArtifact?: (
+      artifactId: string,
+      caller: {
+        botId?: string | null
+        sessionId: string
+        actsForOwner?: boolean
+        isStructuredWorkerSession?: boolean
+      }
+    ) => Promise<PelagoVerifiedArtifact | null>
+    mcpTools?: readonly PelagoDirectMcpToolMeta[]
+    callMcpTool?: (
+      qualifiedName: string,
+      args: Record<string, unknown>,
+      signal: AbortSignal
+    ) => Promise<{ text: string; isError: boolean }>
+  }
 
 export type PelagoDirectTurnResult = {
   outcome: 'completed' | 'interrupted' | 'failed'
@@ -211,9 +212,7 @@ export async function executeDirectIterationTools(input: {
     if (params.signal.aborted) {
       return 'interrupted'
     }
-    const liveActsForOwner = params.getActsForOwner
-      ? params.getActsForOwner()
-      : params.actsForOwner
+    const liveActsForOwner = params.getActsForOwner ? params.getActsForOwner() : params.actsForOwner
     const liveStructuredWorker = params.getIsStructuredWorkerSession
       ? params.getIsStructuredWorkerSession()
       : params.isStructuredWorkerSession === true

@@ -21,6 +21,7 @@ import { AddHostSubmenuRow } from './RunTargetSubmenus'
 import RunTargetRowList from './RunTargetRowList'
 import RunTargetField from './RunTargetField'
 import { HostListOverflowNote } from '@/components/host-picker/HostListOverflowNote'
+import { useSubmenuSafeTriangle } from '@/lib/overlay-interaction/use-submenu-safe-triangle'
 import type { WslHostDistro } from '../../../../../shared/remote-runtime/wsl-hosts/wsl-host-types'
 
 type RunTargetComboboxProps = {
@@ -67,6 +68,21 @@ export default function RunTargetCombobox({
   const t = useTranslate()
   const [submenu, setSubmenu] = useState<'recipes' | 'add-host' | 'add-host-keyboard' | null>(null)
   const addHostOpen = submenu === 'add-host' || submenu === 'add-host-keyboard'
+  const activeSubmenuKey = submenu === 'recipes' ? 'recipes' : addHostOpen ? 'add-host' : null
+  const closeSubmenu = useCallback(() => setSubmenu(null), [])
+  const submenuTriangle = useSubmenuSafeTriangle({
+    activeKey: activeSubmenuKey,
+    getSubmenuRect: () => {
+      const selector =
+        activeSubmenuKey === 'recipes'
+          ? '[data-recipes-submenu]'
+          : activeSubmenuKey === 'add-host'
+            ? '[data-add-host-submenu]'
+            : null
+      return selector ? (document.querySelector(selector)?.getBoundingClientRect() ?? null) : null
+    },
+    onClose: closeSubmenu
+  })
 
   const hasAddHost = Boolean(onAddSshHost || onAddRemoteServer || onAddWslDistro)
   const hasManageHosts = Boolean(onManageHosts)
@@ -258,6 +274,7 @@ export default function RunTargetCombobox({
           id={listId}
           role="listbox"
           aria-label={t('auto.components.new.workspace.RunTargetCombobox.listLabel', 'Run targets')}
+          onMouseMoveCapture={submenuTriangle.trackPointer}
           className="flex min-h-0 flex-col"
         >
           <div
@@ -288,8 +305,17 @@ export default function RunTargetCombobox({
                 if (submenu === 'add-host-keyboard') {
                   inputRef.current?.focus()
                 }
+                if (nextSubmenu === null && activeSubmenuKey !== null) {
+                  submenuTriangle.requestClose()
+                  return
+                }
+                submenuTriangle.cancelClose()
                 setSubmenu(nextSubmenu)
               }}
+              onRecipesTriggerPointerMove={(event) =>
+                submenuTriangle.noteTriggerPointer('recipes', event)
+              }
+              onRecipesPointerEnterPanel={submenuTriangle.cancelClose}
               onRecipesOpenChange={(next) => setSubmenu(next ? 'recipes' : null)}
               onSelectHost={selectHost}
               onSelectRecipe={selectRecipe}
@@ -310,10 +336,15 @@ export default function RunTargetCombobox({
                   }
                   onArm={() => {
                     arm(RUN_TARGET_ADD_HOST_KEY)
+                    submenuTriangle.cancelClose()
                     if (!addHostOpen) {
                       setSubmenu('add-host')
                     }
                   }}
+                  onTriggerPointerMove={(event) =>
+                    submenuTriangle.noteTriggerPointer('add-host', event)
+                  }
+                  onPointerEnterPanel={submenuTriangle.cancelClose}
                   {...(onAddSshHost
                     ? {
                         onAddSshHost: () => {
@@ -347,9 +378,9 @@ export default function RunTargetCombobox({
                   aria-selected={armedRow?.key === RUN_TARGET_MANAGE_HOSTS_KEY}
                   data-armed={armedRow?.key === RUN_TARGET_MANAGE_HOSTS_KEY || undefined}
                   onMouseDown={(event) => event.preventDefault()}
-                  onMouseMove={() => {
+                  onMouseMove={(event) => {
                     arm(RUN_TARGET_MANAGE_HOSTS_KEY)
-                    setSubmenu(null)
+                    submenuTriangle.requestClose({ x: event.clientX, y: event.clientY })
                   }}
                   onClick={() => {
                     close()

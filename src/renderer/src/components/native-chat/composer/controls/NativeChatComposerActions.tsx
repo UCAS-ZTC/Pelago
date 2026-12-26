@@ -28,6 +28,7 @@ import { NativeChatContextUsageRing } from '../../usage/NativeChatContextUsageRi
 import type { NativeChatContextUsageSummary } from '../../../../../../shared/native-chat/native-chat-context-usage-summary'
 import type { NativeChatOptionPickerRequest } from '../../session/options/controls/native-chat-option-picker-request'
 import type { NativeChatSteerChordPreview } from '../../../../../../shared/native-chat/input/composer/use-native-chat-steer-chord-preview'
+import { useNativeChatMorphCoyoteGuard } from '../submit/native-chat-morph-coyote-guard'
 
 export type NativeChatComposerActionsProps = {
   editSession?: { cancel: () => void }
@@ -116,6 +117,7 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
   })
   // Like Enter, a typed draft sends while the agent works; Esc still stops.
   const stops = isWorking && !hasDraft
+  const coyoteGuard = useNativeChatMorphCoyoteGuard(isWorking)
   const handleCriticalAction = (event: React.MouseEvent<HTMLButtonElement>): void => {
     // Ignore a double-click’s second press after Send becomes Stop so it cannot cancel the newly started turn.
     if (event.detail > 1) {
@@ -124,6 +126,10 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
     if (stops) {
       onStop?.()
     } else {
+      // Prevent accidental Send click immediately after Stop morphs to Send at turn end (350ms).
+      if (!editSession && coyoteGuard.shouldBlock('pointer')) {
+        return
+      }
       onSend()
     }
   }
@@ -177,6 +183,7 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
   ) : (
     <NativeChatComposerPrimaryButton
       data-native-chat-critical-action={stops ? 'stop' : undefined}
+      data-native-chat-coyote-guard={!stops && coyoteGuard.pointerGuarded ? 'true' : undefined}
       focusComposer={focusComposer}
       aria-label={
         stops

@@ -34,6 +34,11 @@ export type NativeChatPendingAttachmentChips = {
   ) => boolean
   /** Removes the chip; false when the user already removed it, so its file must not attach. */
   drop: (id: string) => boolean
+  /** Keeps a failed chip visible with an inline error indicator and one-click Retry callback. */
+  fail?: (
+    id: string,
+    info: { name?: string; reason?: string; retry: () => void | Promise<void> }
+  ) => boolean
   /** Persist @path references in the draft through IME composition and remounts. */
   attachReferences: (
     references: { id: string; path: string }[],
@@ -137,12 +142,27 @@ async function attachNativeChatUploadedPaths(args: {
       args.chips.drop(chipId)
     }
   }
+  const markFailedOrDrop = (entry: NativeChatReservedAttachment, reason: string): boolean => {
+    const name = basename(entry.path)
+    if (
+      args.chips.fail?.(entry.chipId, {
+        name,
+        reason,
+        retry: () => attachNativeChatUploadedPaths({ ...args, pending: [entry] })
+      })
+    ) {
+      return true
+    }
+    return args.chips.drop(entry.chipId)
+  }
   let stored: Map<string, string>
   let reasons: Map<string, string>
   try {
     const result = await args.upload(pending.map(({ path }) => path))
     if (!result.ok) {
-      dropAll()
+      for (const entry of pending) {
+        markFailedOrDrop(entry, result.notice)
+      }
       args.setNotice(result.notice)
       return
     }
@@ -170,11 +190,13 @@ async function attachNativeChatUploadedPaths(args: {
   }
   const notAttached: { name: string; reason: string }[] = []
   const references: { id: string; path: string }[] = []
-  for (const { path, chipId } of pending) {
+  for (const entry of pending) {
+    const { path, chipId } = entry
     const storedPath = stored.get(path)
     if (!storedPath) {
-      if (args.chips.drop(chipId)) {
-        notAttached.push({ name: basename(path), reason: reasons.get(path) ?? '' })
+      const reason = reasons.get(path) ?? ''
+      if (markFailedOrDrop(entry, reason)) {
+        notAttached.push({ name: basename(path), reason })
       }
       continue
     }

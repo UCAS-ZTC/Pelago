@@ -6,6 +6,8 @@ import { NativeChatCopyButton } from '../../messages/actions/NativeChatCopyButto
 import { NativeChatActionButton } from './NativeChatActionButton'
 import { NativeChatSignInRow } from '../../host-access/NativeChatSignInRow'
 import { NativeChatDetailsDisclosure } from '../../messages/diagnostics/NativeChatProviderDetails'
+import { foldProviderError } from '../../messages/diagnostics/provider-error-summary'
+import { NativeChatFoldedErrorCard } from '../../messages/diagnostics/NativeChatFoldedErrorCard'
 import type { NativeChatComposerNotice } from './native-chat-composer-notice'
 
 /** Keep the live region mounted so screen readers announce the first notice; show errors first. */
@@ -102,6 +104,11 @@ function NoticeRow({ notice }: { notice: NativeChatComposerNotice }): React.JSX.
           ? AlertCircle
           : Paperclip
   const dismissLabel = t('components.native-chat.notices.dismiss', 'Dismiss')
+  const foldedError =
+    isError && !notice.content ? foldProviderError(notice.text, notice.errorText, t) : null
+  const useFoldedError =
+    foldedError !== null &&
+    (foldedError.details !== null || foldedError.suggestModelRouting || Boolean(notice.errorText))
   return (
     <li data-notice-kind={notice.kind} className={cn(isError && 'bg-destructive/5')}>
       <div className="flex items-start gap-2 px-2.5 py-1.5">
@@ -114,16 +121,20 @@ function NoticeRow({ notice }: { notice: NativeChatComposerNotice }): React.JSX.
             isHostWarning && 'text-destructive'
           )}
         />
-        <p
-          className={cn(
-            'min-w-0 flex-1 select-text py-px leading-5 [overflow-wrap:anywhere]',
-            'text-muted-foreground',
-            isError && 'text-foreground',
-            isHostWarning && 'text-destructive'
-          )}
-        >
-          {notice.content ?? notice.text}
-        </p>
+        {useFoldedError ? (
+          <NativeChatFoldedErrorCard folded={foldedError} compact />
+        ) : (
+          <p
+            className={cn(
+              'min-w-0 flex-1 select-text py-px leading-5 [overflow-wrap:anywhere]',
+              'text-muted-foreground',
+              isError && 'text-foreground',
+              isHostWarning && 'text-destructive'
+            )}
+          >
+            {notice.content ?? notice.text}
+          </p>
+        )}
         {notice.action ? <NoticeAction {...notice.action} /> : null}
         {notice.onDismiss ? (
           <Button
@@ -138,7 +149,7 @@ function NoticeRow({ notice }: { notice: NativeChatComposerNotice }): React.JSX.
           </Button>
         ) : null}
       </div>
-      {notice.errorText ? (
+      {!useFoldedError && notice.errorText ? (
         <div className="relative mb-2 ml-8 mr-2.5 rounded-md border border-border bg-muted">
           <pre className="scrollbar-sleek max-h-28 select-text overflow-auto whitespace-pre-wrap break-words py-1.5 pl-2 pr-8 font-mono text-2xs text-foreground">
             {notice.errorText}

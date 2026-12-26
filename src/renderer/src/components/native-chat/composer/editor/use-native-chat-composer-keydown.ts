@@ -147,10 +147,10 @@ export function useNativeChatComposerKeyDown({
       if (event.key === 'Enter' && !event.shiftKey) {
         event.preventDefault()
         if (!modified) {
-          send()
+          send({ source: 'keyboard' })
         } else if (draft.trim() !== '' || hasAttachments) {
           // The other thing than the setting, for this one message.
-          send({ alternate: true })
+          send({ alternate: true, source: 'keyboard' })
         } else if (chordSteersHead && !event.repeat) {
           // Nothing of its own to steer, so the head card goes; never where the chord means queue,
           // or a second press would steer the card the first one just queued.

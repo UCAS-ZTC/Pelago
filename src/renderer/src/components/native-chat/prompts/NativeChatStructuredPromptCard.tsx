@@ -7,6 +7,10 @@ import { agentSessionPromptQuestions } from '../../../../../shared/agent-session
 import { structuredQuestionCard } from '../../../../../shared/native-chat/input/questions/structured-agent-question-card'
 import { chatApprovalFromJournal } from '../../../../../shared/native-chat/input/native-chat-interactive-prompt'
 import { NativeChatApprovalCard } from './NativeChatApprovalCard'
+import {
+  NativeChatApprovalTypingGuardBanner,
+  type NativeChatApprovalTypingGuardCue
+} from './NativeChatApprovalTypingGuardBanner'
 import { NativeChatStructuredQuestionCard } from './NativeChatStructuredQuestionCard'
 import { NativeChatPromptStrip } from './NativeChatPromptCollapse'
 import {
@@ -25,13 +29,19 @@ export function NativeChatStructuredPromptCard({
   promptResponse,
   onCancel,
   shouldFocus,
-  answerInputRef
+  answerInputRef,
+  draftScopeKey,
+  approvalTypingGuardCue,
+  onFocusApproval
 }: {
   prompt: PromptItem | null
   promptResponse: PromptResponse
   onCancel: () => void
   shouldFocus: boolean
   answerInputRef: RefObject<HTMLTextAreaElement | null>
+  draftScopeKey?: string
+  approvalTypingGuardCue?: NativeChatApprovalTypingGuardCue
+  onFocusApproval?: () => void
 }): React.JSX.Element | null {
   const joined = useNativeChatDockJoinedCard('prompt')
   const promptKey = prompt ? `${prompt.itemId}:${prompt.revision}` : undefined
@@ -45,19 +55,27 @@ export function NativeChatStructuredPromptCard({
     return (
       <>
         <NativeChatDockDetachedCardSlot card={joined} />
+        {approvalTypingGuardCue ? (
+          <NativeChatApprovalTypingGuardBanner
+            cue={approvalTypingGuardCue}
+            onFocusApproval={onFocusApproval}
+          />
+        ) : null}
         <NativeChatApprovalCard
           approval={chatApprovalFromJournal(prompt.body)}
           memoryKey={promptKey}
           onChoose={(optionId) => void promptResponse.respond(prompt, { kind: 'option', optionId })}
           isSubmitting={promptResponse.holds(prompt)}
           onCancel={onCancel}
-          shouldFocus={shouldFocus}
+          shouldFocus={shouldFocus && !approvalTypingGuardCue}
         />
       </>
     )
   }
   if (prompt?.body.kind === 'question') {
     const questions = agentSessionPromptQuestions(prompt.body)
+    const recoveryTarget =
+      draftScopeKey && promptKey ? { scopeKey: draftScopeKey, promptKey } : undefined
     // Collapsing only frees transcript room; the composer stays away while the agent waits on the answer.
     return (
       <>
@@ -70,6 +88,7 @@ export function NativeChatStructuredPromptCard({
           <NativeChatStructuredQuestionCard
             questions={questions}
             memoryKey={promptKey}
+            recoveryTarget={recoveryTarget}
             onAnswer={(response) => void promptResponse.respond(prompt, response)}
             isSubmitting={promptResponse.holds(prompt)}
             onCancel={onCancel}
