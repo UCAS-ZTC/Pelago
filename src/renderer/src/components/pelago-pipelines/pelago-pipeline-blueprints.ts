@@ -18,6 +18,7 @@ import {
   buildPartnerA2aAuditRoot,
   buildRiskTriageBranchRoot
 } from './pelago-pipeline-v019-blueprints'
+import { PELAGO_RACE_PIPELINE_BLUEPRINT } from './pelago-pipeline-race-blueprint'
 
 export type PelagoPipelineBlueprintRoleSlot = {
   slotId: string
@@ -271,7 +272,8 @@ export const PELAGO_PIPELINE_BLUEPRINTS: readonly PelagoPipelineBlueprint[] = [
       }
     ],
     buildRootNode: buildA2aReadOnlyBriefRoot
-  }
+  },
+  PELAGO_RACE_PIPELINE_BLUEPRINT
 ]
 
 /** Auto-matches blueprint role slots to active bots on the current host, falling back to `$chief`. */

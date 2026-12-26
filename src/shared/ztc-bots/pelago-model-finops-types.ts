@@ -139,6 +139,36 @@ export type PelagoRecentRouteEntry = {
   createdAt: number
 }
 
+export type PelagoOutputCompressionEventInput = {
+  id: string
+  sessionId: string
+  botId?: string | null
+  commandFamily: string
+  rawTokens: number
+  compressedTokens: number
+  savedTokens: number
+  usageScope?: PelagoUsageScope
+  createdAt?: number
+}
+
+export type PelagoOutputCompressionFamilyRow = {
+  commandFamily: string
+  events: number
+  rawTokens: number
+  compressedTokens: number
+  savedTokens: number
+  savingsPercent: number
+}
+
+export type PelagoOutputCompressionSavingsSummary = {
+  events: number
+  rawTokens: number
+  compressedTokens: number
+  savedTokens: number
+  savingsPercent: number
+  byFamily: PelagoOutputCompressionFamilyRow[]
+}
+
 export type PelagoModelFinopsSummary = {
   windowDays: number
   generatedAt: number
@@ -176,6 +206,8 @@ export type PelagoModelFinopsSummary = {
   byTaskKind?: PelagoModelTaskKindUsageRow[]
   byScope?: PelagoModelScopeUsageRow[]
   recentRoutes?: PelagoRecentRouteEntry[]
+  /** Honest token savings recorded by the post-policy RTK shell output compressor. */
+  outputCompressionSavings?: PelagoOutputCompressionSavingsSummary
   budgetAlerts: PelagoBotBudgetStatus[]
 }
 

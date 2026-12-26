@@ -52,6 +52,18 @@ CREATE TABLE IF NOT EXISTS pelago_cache_affinity (
 );
 CREATE INDEX IF NOT EXISTS idx_pelago_affinity_expires ON pelago_cache_affinity(expires_at);
 CREATE INDEX IF NOT EXISTS idx_pelago_affinity_provider ON pelago_cache_affinity(provider_id, key_id);
+CREATE TABLE IF NOT EXISTS pelago_output_compression_savings (
+  id TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL,
+  bot_id TEXT,
+  command_family TEXT NOT NULL,
+  raw_tokens INTEGER NOT NULL,
+  compressed_tokens INTEGER NOT NULL,
+  saved_tokens INTEGER NOT NULL,
+  usage_scope TEXT NOT NULL DEFAULT 'engineering',
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_pelago_rtk_time ON pelago_output_compression_savings(created_at DESC);
 `
 
 export const MODEL_LEDGER_MIGRATION_SQLS: readonly string[] = [

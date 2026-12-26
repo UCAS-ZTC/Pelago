@@ -6067,5 +6067,32 @@
     "rendererReady": "LibreOffice headless renderer ready",
     "rendererMissing": "LibreOffice headless renderer not detected locally",
     "groundingTrailHeading": "Source Grounding Trail"
+  },
+  "generativeWidget": {
+    "defaultTitle": "Interactive Visual Artifact",
+    "streamingBadge": "Streaming",
+    "sandboxedBadge": "Sandboxed",
+    "secretsRedactedBadge": "{{count}} secret(s) redacted"
+  },
+  "raceBlueprint": {
+    "title": "Parallel Race & Heterogeneous Review",
+    "summary": "Dispatches competing tracks in parallel across heterogeneous model families, then a blind cross-review judge scores and publishes the winner.",
+    "flow": "Parallel [Racer A || Racer B] -> Blind Heterogeneous Judge -> 0-Token Verdict Gate -> Live Card",
+    "roleRacerA": "Competitor A",
+    "roleRacerB": "Competitor B",
+    "roleJudge": "Cross-Review Judge",
+    "parallelTitle": "Parallel Competing Solutions (Race)",
+    "racerATitle": "Competitor A (Primary Track)",
+    "racerBTitle": "Competitor B (Heterogeneous Challenger)",
+    "judgeTitle": "Heterogeneous Cross-Review Judge",
+    "gateTitle": "0-Token Race Verdict Schema Gate",
+    "cardTitle": "Race Cross-Review Verdict · {{input.task}}"
+  },
+  "w209": {
+    "ptcTitle": "Sandboxed Batch Script (PTC)",
+    "rtkSavingsBadge": "RTK saved {{tokens}} tokens ({{percent}}%)",
+    "memoryIndexReadOnly": "Read-only derived semantic index over MEMORY.md",
+    "hotspotTeamTitle": "30-Day Git Hotspot Team Builder",
+    "heterogeneousReviewVerified": "Heterogeneous cross-review verified ({{families}} families)"
   }
 }

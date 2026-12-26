@@ -97,6 +97,8 @@ export type DirectToolDispatchContext = DirectReadSandboxOptions &
     mcpToolMeta?: ReadonlyMap<string, PelagoDirectMcpToolMeta>
     compactToolController?: PelagoDirectCompactToolController
     maxToolResultBytes?: number
+    ptcNestingDepth?: number
+    rtkOutputCompression?: boolean
     steering?: PelagoDirectSteeringQueue
     backgroundJobs?: PelagoDirectBackgroundJobRegistry
     isEnded?: () => boolean

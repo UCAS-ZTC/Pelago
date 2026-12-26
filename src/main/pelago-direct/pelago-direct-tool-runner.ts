@@ -89,6 +89,7 @@ export type DirectToolRunContext = {
     caller: { botId?: string | null; sessionId: string; actsForOwner?: boolean; isStructuredWorkerSession?: boolean }
   ) => Promise<PelagoVerifiedArtifact | null>
   resolveReference?: DirectReferenceResolverFn
+  rtkOutputCompression?: boolean
 }
 
 function requiredString(args: Record<string, unknown>, key: string): string {
@@ -213,7 +214,9 @@ async function execRunShell(
     timeoutMs: optionalPositiveInt(args, 'timeout_ms'),
     signal: ctx.signal,
     baseEnv: ctx.baseEnv,
-    vaultSecrets: secrets
+    vaultSecrets: secrets,
+    rtkOutputCompression: ctx.rtkOutputCompression,
+    botId: ctx.botId
   })
   return { text: res.combinedText, isError: res.isError }
 }
@@ -241,13 +244,13 @@ const DIRECT_SANDBOXED_TOOL_EXECUTORS = {
   browser_screenshot: (args, ctx, secrets) => execDirectControlledBrowserTool('browser_screenshot', args, ctx, secrets),
   run_shell: execRunShell
 } as const satisfies Record<
-  Exclude<PelagoDirectToolName, 'ask_user_question'>,
+  Exclude<PelagoDirectToolName, 'ask_user_question' | 'run_batch_script'>,
   DirectSandboxedToolExecutor
 >
 
 /** Dispatches a single sandboxed Pelago Direct non-question tool call safely via the declarative executor map. */
 export async function executeDirectSandboxedTool(
-  name: Exclude<PelagoDirectToolName, 'ask_user_question'>,
+  name: Exclude<PelagoDirectToolName, 'ask_user_question' | 'run_batch_script'>,
   args: Record<string, unknown>,
   ctx: DirectToolRunContext
 ): Promise<DirectToolExecutionOutput> {

@@ -47,6 +47,8 @@ import {
 import { isPelagoDirectVaultProxyToolName } from './pelago-direct-vault-tool-defs'
 import { isPelagoDirectWebToolName } from './pelago-direct-web-tool-defs'
 
+import { dispatchDirectPtcBatchToolCall } from './ptc/pelago-direct-ptc-dispatch'
+import { PTC_TOOL_NAME } from './ptc/pelago-direct-ptc-types'
 import {
   clearDirectSessionFileWrites,
   hasDirectSessionFileWrites,
@@ -279,7 +281,10 @@ export async function dispatchDirectToolCall(
       })
     }
 
-    if (!isPelagoDirectToolName(call.name) || call.name === 'ask_user_question') {
+    if (call.name === PTC_TOOL_NAME) {
+      return await dispatchDirectPtcBatchToolCall({ call, parsedArgs: parsed.value, liveCtx, emitToolRow, dispatchSubCall: dispatchDirectToolCall })
+    }
+    if (!isPelagoDirectToolName(call.name) || call.name === 'ask_user_question' || call.name === PTC_TOOL_NAME) {
       const unknownMsg = `Unknown tool "${call.name}".`
       emitToolRow('failed', unknownMsg)
       return makeDirectToolResult(call, unknownMsg, true, ctx.secrets)

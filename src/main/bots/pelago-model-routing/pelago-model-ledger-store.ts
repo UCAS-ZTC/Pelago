@@ -6,7 +6,9 @@ import { sliceAtCodeUnitLimit } from '../../../shared/text/surrogate-safe-text-s
 import type {
   PelagoHandoffCheckpointSummary,
   PelagoModelFinopsSummary,
-  PelagoModelUsageEventInput
+  PelagoModelUsageEventInput,
+  PelagoOutputCompressionEventInput,
+  PelagoOutputCompressionSavingsSummary
 } from '../../../shared/ztc-bots/pelago-model-finops-types'
 import type { CacheAffinityEntry } from '../../model-fabric/model-fabric-cache-affinity'
 import {
@@ -36,6 +38,10 @@ import {
   type RawRecentRouteRow,
   type UsageSummaryQueryOptions
 } from './pelago-model-ledger-queries'
+import {
+  insertOutputCompressionEventRow,
+  queryOutputCompressionSummary
+} from './pelago-model-ledger-rtk'
 import {
   ALL_SPEND_TOTALS_SNAPSHOT_SQL,
   buildScopedSpendTotalsSql,
@@ -68,7 +74,7 @@ export class PelagoModelLedgerStore {
   static open(path: string): PelagoModelLedgerStore {
     const db = openWalDatabase({
       path,
-      schemaVersion: 2,
+      schemaVersion: 3,
       migrate: (conn) => {
         conn.exec(MODEL_LEDGER_SCHEMA_SQL)
         for (const migrationSql of MODEL_LEDGER_MIGRATION_SQLS) {
@@ -95,6 +101,7 @@ export class PelagoModelLedgerStore {
     this.lastPrunedAt = now
     this.db.prepare('DELETE FROM pelago_handoff_checkpoints WHERE created_at < ?').run(now - CHECKPOINT_RETENTION_MS)
     this.db.prepare('DELETE FROM pelago_model_usage_events WHERE created_at < ?').run(now - USAGE_RETENTION_MS)
+    this.db.prepare('DELETE FROM pelago_output_compression_savings WHERE created_at < ?').run(now - USAGE_RETENTION_MS)
     this.db.prepare('DELETE FROM pelago_cache_affinity WHERE expires_at <= ?').run(now)
   }
 
@@ -260,8 +267,10 @@ export class PelagoModelLedgerStore {
         ...params
       ) as RawUsageEventRow[]
     const summary = aggregateUsageEventRows(rows, windowDays, now)
+    const rtkSavings = this.summarizeOutputCompressionSavings(windowDays, now)
+    const withRtk = rtkSavings.events > 0 ? { ...summary, outputCompressionSavings: rtkSavings } : summary
     if (!options.includeRecentRoutes) {
-      return summary
+      return withRtk
     }
     const recentRaw = this.db
       .prepare(
@@ -273,7 +282,7 @@ export class PelagoModelLedgerStore {
          LIMIT 40`
       )
       .all(...params) as RawRecentRouteRow[]
-    return { ...summary, recentRoutes: mapRecentRouteRows(recentRaw) }
+    return { ...withRtk, recentRoutes: mapRecentRouteRows(recentRaw) }
   }
 
   readSessionSpendUsd(sessionId: string, sinceMs = 0): number {
@@ -288,6 +297,20 @@ export class PelagoModelLedgerStore {
       )
       .get(sessionId, Math.max(0, Math.floor(sinceMs))) as { total_usd: number } | undefined
     return roundUsd(safeNonNegNumber(row?.total_usd))
+  }
+
+  recordOutputCompressionEvent(event: PelagoOutputCompressionEventInput): boolean {
+    if (this.closed) { return false }
+    const now = event.createdAt ?? Date.now()
+    const inserted = insertOutputCompressionEventRow(this.db, event, now)
+    if (inserted) { this.pruneExpired(now) }
+    return inserted
+  }
+
+  summarizeOutputCompressionSavings(windowDays = 7, now = Date.now()): PelagoOutputCompressionSavingsSummary {
+    return this.closed
+      ? { events: 0, rawTokens: 0, compressedTokens: 0, savedTokens: 0, savingsPercent: 0, byFamily: [] }
+      : queryOutputCompressionSummary(this.db, windowDays, now)
   }
 
   /** Deletes all recorded usage events (e.g. clearing historical test runs). */

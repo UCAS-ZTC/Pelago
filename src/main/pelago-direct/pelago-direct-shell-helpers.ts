@@ -4,6 +4,7 @@ import { delimiter, isAbsolute, join } from 'node:path'
 import { runProcess } from '@orca/process-host'
 import { decodeWindowsShellOutput } from '../windows/windows-shell-output-decoding'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
+import type { RtkCompressionMetrics } from './pelago-direct-rtk-output-filter'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 
 const UNTRUSTED_PATH_SEGMENT_RE = /(?:^|[\\/])(?:node_modules|\.venv|venv)(?:$|[\\/])/i
@@ -57,6 +58,7 @@ export type DirectShellResult = {
   stderr: string
   combinedText: string
   isError: boolean
+  rtkCompression?: RtkCompressionMetrics
 }
 
 export function stripLeadingUtf8ContinuationBytes(buf: Buffer, truncated: boolean): Buffer {

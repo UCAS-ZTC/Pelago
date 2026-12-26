@@ -57,6 +57,8 @@ export type DirectBridgeRunCommandArgs = {
   stripAmbientOrcaAuth?: boolean
   baseEnv?: Readonly<Record<string, string | undefined>>
   vaultSecrets?: readonly string[]
+  rtkOutputCompression?: boolean
+  botId?: string
   signal?: AbortSignal
 }
 

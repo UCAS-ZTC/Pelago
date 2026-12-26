@@ -68,9 +68,9 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-describe('R3-3: All 7 Built-in SOP Blueprints Verification', () => {
-  it('validates AST structure and closed-loop contracts across all 7 built-in SOP blueprints', () => {
-    expect(PELAGO_PIPELINE_BLUEPRINTS).toHaveLength(7)
+describe('R3-3: All Built-in SOP Blueprints Verification', () => {
+  it('validates AST structure and closed-loop contracts across all 8 built-in SOP blueprints', () => {
+    expect(PELAGO_PIPELINE_BLUEPRINTS).toHaveLength(8)
 
     for (const bp of PELAGO_PIPELINE_BLUEPRINTS) {
       const roleBindings = Object.fromEntries(bp.roles.map((r) => [r.slotId, 'bot-1']))

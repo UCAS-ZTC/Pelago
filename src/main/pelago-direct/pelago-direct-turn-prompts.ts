@@ -26,6 +26,22 @@ const COMPACT_HASHLINE_EDIT_GUIDANCE =
   'For reliable file edits, call read_file(path=..., hashline: true) to get LINE#HASH| line anchors (e.g. "42#a7| const x = 1"), ' +
   'then apply changes with edit_file(path=..., hashline_edits=[{op:"replace"|"insert_after"|"delete", anchor:"42#a7", content:"..."}]).'
 
+function formatLocalIsoDate(date: Date): string {
+  const yyyy = String(date.getFullYear()).padStart(4, '0')
+  const mm = String(date.getMonth() + 1).padStart(2, '0')
+  const dd = String(date.getDate()).padStart(2, '0')
+  return `${yyyy}-${mm}-${dd}`
+}
+
+/**
+ * Formats an exact per-turn clock block intended strictly for non-cached dynamic tail placement
+ * (never inside the cacheable static system prompt prefix).
+ */
+export function buildDirectTurnDynamicClockTail(now: Date = new Date()): string {
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'local'
+  return `Turn clock context (dynamic tail): local time=${now.toLocaleString('sv-SE', { hour12: false })} (${timeZone}).`
+}
+
 export function buildDirectTurnSystemPrompts(args: {
   hasExposedMcp: boolean
   hasWebAccess?: boolean
@@ -39,9 +55,13 @@ export function buildDirectTurnSystemPrompts(args: {
   deferredToolCategories?: readonly string[]
   maxStandingBytes?: number
   toolsDisabled?: boolean
+  now?: Date
+  includeExactClockTail?: boolean
 }): string[] {
-  const now = new Date()
+  const now = args.now ?? new Date()
+  const localDate = formatLocalIsoDate(now)
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'local'
+  const dynamicClockTail = args.includeExactClockTail ? [buildDirectTurnDynamicClockTail(now)] : []
   const osLabel =
     process.platform === 'win32'
       ? 'Windows'
@@ -55,22 +75,23 @@ export function buildDirectTurnSystemPrompts(args: {
       : trimmedStanding
 
   if (args.toolsDisabled) {
-    const chatOnlyEnv = `Runtime: OS=${osLabel}, local time=${now.toLocaleString('sv-SE', { hour12: false })} (${timeZone}).`
+    const chatOnlyEnv = `Runtime: OS=${osLabel}, local date=${localDate} (${timeZone}).`
     return [
       'You are Pelago Direct running over Model Routing Center in chat-only mode. Native tool calling is disabled for the active model; answer directly, concisely, and honestly without emitting tool calls or inventing unseen workspace contents.',
       chatOnlyEnv,
-      ...(boundedStanding ? [boundedStanding] : [])
+      ...(boundedStanding ? [boundedStanding] : []),
+      ...dynamicClockTail
     ]
   }
   if (args.compactMode) {
-    const compactEnv = `Runtime: OS=${osLabel}, local time=${now.toLocaleString('sv-SE', { hour12: false })} (${timeZone}). Do not run shell commands merely to check time or re-list visible workspaces.`
+    const compactEnv = `Runtime: OS=${osLabel}, local date=${localDate} (${timeZone}). Do not run shell commands merely to check time or re-list visible workspaces.`
     const compactExtras: string[] = []
     if (args.preferHashlineEditing !== false && args.interactionMode !== 'plan' && args.interactionMode !== 'ask') {
       compactExtras.push(COMPACT_HASHLINE_EDIT_GUIDANCE)
     }
     if (args.deferredToolCategories && args.deferredToolCategories.length > 0) {
       const a2aNote = args.deferredToolCategories.includes('a2a')
-        ? ' Use category "a2a" to contact external partner teams (跨团队/外部伙伴协作).'
+        ? ' Use category "a2a" to contact external partner teams (\u8de8\u56e2\u961f/\u5916\u90e8\u4f19\u4f34\u534f\u4f5c).'
         : ''
       compactExtras.push(
         `Compact tool mode is active to fit the model context window. Call enable_tools(categories=[...]) whenever you need additional capabilities: ${args.deferredToolCategories.join(', ')}.${a2aNote}`
@@ -80,7 +101,8 @@ export function buildDirectTurnSystemPrompts(args: {
       COMPACT_BASE_SYSTEM_PROMPT,
       compactEnv,
       ...compactExtras,
-      ...(boundedStanding ? [boundedStanding] : [])
+      ...(boundedStanding ? [boundedStanding] : []),
+      ...dynamicClockTail
     ]
   }
   const mcpHint = args.hasExposedMcp
@@ -116,7 +138,7 @@ export function buildDirectTurnSystemPrompts(args: {
       ? 'Read-only Ask mode is active: inspect files, search, and read authorized web/reference context to answer questions directly. File writes, edits, deletions, shell commands, and mutating tools are strictly disabled.'
       : null
   const runtimeEnvHint =
-    `Runtime environment: OS=${osLabel}, current local date/time=${now.toLocaleString('sv-SE', { hour12: false })} (${timeZone}). ` +
+    `Runtime environment: OS=${osLabel}, current local date=${localDate} (${timeZone}). ` +
     'Built-in list_files, read_file, and grep already show EVERY file and directory you are authorized to access (including your workspace and all listed Shared Deliverable Workspaces). ' +
     'NEVER call run_shell (ls, dir, find, cat, head, tail, date, pwd, tree) to check the time, re-list directories, or probe parent/sibling folders outside your listed workspaces—doing so pauses the team on a manual owner approval prompt. ' +
     'If listed workspaces have no source data files yet, proceed directly with the available context using write_file/edit_file and clearly note any unverified items.'
@@ -134,7 +156,8 @@ export function buildDirectTurnSystemPrompts(args: {
     ...(a2aHint ? [a2aHint] : []),
     ...(askModeHint ? [askModeHint] : []),
     ...(mcpHint ? [mcpHint] : []),
-    ...(boundedStanding ? [boundedStanding] : [])
+    ...(boundedStanding ? [boundedStanding] : []),
+    ...dynamicClockTail
   ]
 }
 

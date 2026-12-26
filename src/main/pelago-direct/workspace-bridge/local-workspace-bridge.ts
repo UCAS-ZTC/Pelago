@@ -265,7 +265,9 @@ export class LocalWorkspaceBridge implements DirectWorkspaceBridge {
       timeoutMs: args.timeoutMs,
       signal: args.signal,
       baseEnv: args.baseEnv,
-      vaultSecrets: args.vaultSecrets
+      vaultSecrets: args.vaultSecrets,
+      rtkOutputCompression: args.rtkOutputCompression,
+      botId: args.botId
     })
   }
 

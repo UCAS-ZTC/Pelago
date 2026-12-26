@@ -96,7 +96,10 @@ export function toolsForDirectMode(
   const vaultTools = vaultProxyEnabled ? PELAGO_DIRECT_VAULT_TOOLS : []
   if (interactionMode === 'plan' || interactionMode === 'ask') {
     const base = PELAGO_DIRECT_TOOLS.filter(
-      (t) => READ_ONLY_TOOLS.has(t.name) || (interactionMode === 'plan' && t.name === 'ask_user_question')
+      (t) =>
+        READ_ONLY_TOOLS.has(t.name) ||
+        t.name === 'run_batch_script' ||
+        (interactionMode === 'plan' && t.name === 'ask_user_question')
     )
     const roCollab = collabTools.filter((t) => isReadOnlyDirectCollabToolName(t.name))
     const roVault = interactionMode === 'plan' ? vaultTools.filter((t) => t.name === 'vault_list_credentials') : []
@@ -239,6 +242,10 @@ export function classifyDirectToolPolicy(
         ? { decision: 'allow' }
         : { decision: 'ask', approvalKey: secretKey, title: `Read sensitive credential file: ${normalizedReadPath}`, detail: normalizedReadPath, blockedPath: normalizedReadPath }
     }
+    return { decision: 'allow' }
+  }
+  if (toolName === 'run_batch_script') {
+    // Pure Worker/VM orchestrator: has zero direct host privileges; every inner pelagoTool() call goes through full policy & governance.
     return { decision: 'allow' }
   }
   if (toolName === 'ask_user_question') {

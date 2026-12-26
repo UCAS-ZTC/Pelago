@@ -9657,5 +9657,32 @@
     "rendererReady": "LibreOffice 无头渲染器就绪",
     "rendererMissing": "本机未检测到 LibreOffice 无头渲染器",
     "groundingTrailHeading": "来源溯源轨迹"
+  },
+  "generativeWidget": {
+    "defaultTitle": "交互式可视化产物",
+    "streamingBadge": "流式更新中",
+    "sandboxedBadge": "安全沙盒隔离",
+    "secretsRedactedBadge": "已拦截脱敏 {{count}} 处密钥"
+  },
+  "raceBlueprint": {
+    "title": "并行竞速与异构交叉审查",
+    "summary": "并发调度不同模型家族独立产出竞品方案，再由异构盲审裁判打分并发布胜出结果。",
+    "flow": "并行 [赛道 A || 赛道 B] -> 异构盲审裁判 -> 0-Token 裁决门控 -> 实时卡片",
+    "roleRacerA": "竞速选手 A",
+    "roleRacerB": "竞速选手 B",
+    "roleJudge": "异构交叉审查裁判",
+    "parallelTitle": "并行竞速方案（Race）",
+    "racerATitle": "竞速选手 A（主赛道）",
+    "racerBTitle": "竞速选手 B（异构挑战赛道）",
+    "judgeTitle": "异构模型交叉审查裁判",
+    "gateTitle": "0-Token 竞速裁决结构门控",
+    "cardTitle": "竞速交叉审查裁决 · {{input.task}}"
+  },
+  "w209": {
+    "ptcTitle": "安全沙盒批处理脚本（PTC）",
+    "rtkSavingsBadge": "RTK 节省 {{tokens}} tokens（{{percent}}%）",
+    "memoryIndexReadOnly": "基于 MEMORY.md 真相源的只读派生语义索引",
+    "hotspotTeamTitle": "30 天 Git 热点一键建队",
+    "heterogeneousReviewVerified": "已启用异构模型交叉审查（{{families}} 个模型家族）"
   }
 }

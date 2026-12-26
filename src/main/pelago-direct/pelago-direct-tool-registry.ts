@@ -5,16 +5,7 @@ import { getAppEnvironment, hasAppEnvironment } from '../../shared/app-lifecycle
 import type { CompactToolCategory } from './pelago-direct-compact-tool-catalog'
 
 export type DirectToolAccessKind =
-  | 'strict_read_only'
-  | 'read_only'
-  | 'edit'
-  | 'delete'
-  | 'shell'
-  | 'question'
-  | 'web'
-  | 'vault'
-  | 'browser'
-  | 'collab'
+  | 'strict_read_only' | 'read_only' | 'edit' | 'delete' | 'shell' | 'batch' | 'question' | 'web' | 'vault' | 'browser' | 'collab'
 
 export type DirectToolDescriptor = {
   readonly name: string
@@ -34,6 +25,7 @@ const BUILTIN_DIRECT_TOOL_DESCRIPTORS: readonly DirectToolDescriptor[] = [
   { name: 'edit_file', accessKind: 'edit', compactCategory: 'core', untrustedOutput: false },
   { name: 'delete_file', accessKind: 'delete', compactCategory: 'files_extra', untrustedOutput: false },
   { name: 'run_shell', accessKind: 'shell', compactCategory: 'core', untrustedOutput: false },
+  { name: 'run_batch_script', accessKind: 'batch', compactCategory: 'files_extra', untrustedOutput: false },
   { name: 'ask_user_question', accessKind: 'question', compactCategory: 'files_extra', untrustedOutput: false },
   { name: 'extract_grounded', accessKind: 'read_only', compactCategory: 'web_research', untrustedOutput: true },
   { name: 'resolve_reference', accessKind: 'strict_read_only', compactCategory: 'files_extra', untrustedOutput: true },

@@ -11,6 +11,12 @@ import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import { resolveSandboxedDirPath } from './pelago-direct-path-sandbox'
 import { buildSafeReadOnlyGitArgv } from './pelago-direct-readonly-shell'
 import {
+  compressPostScrubShellOutput,
+  recordRtkCompressionToFinopsLedger,
+  type RtkCompressionMetrics,
+  type RtkFinopsRecorderTarget
+} from './pelago-direct-rtk-output-filter'
+import {
   BLOCKED_SECRET_ENV_NAMES,
   buildSealedDirectShellEnv,
   dedupeWin32EnvKeys,
@@ -117,6 +123,10 @@ export async function runDirectSandboxedShell(args: {
   signal?: AbortSignal
   baseEnv?: Readonly<Record<string, string | undefined>>
   vaultSecrets?: readonly string[]
+  rtkOutputCompression?: boolean
+  rtkFinopsLedger?: RtkFinopsRecorderTarget | null
+  botId?: string
+  onRtkSavingsRecorded?: (metrics: RtkCompressionMetrics) => void
 }): Promise<DirectShellResult> {
   const command = args.command.trim()
   if (!command) {
@@ -193,8 +203,24 @@ export async function runDirectSandboxedShell(args: {
   const stderrRaw = res.stderrBytes
     ? decodeWindowsShellOutput(stripLeadingUtf8ContinuationBytes(res.stderrBytes, truncated))
     : res.stderr
-  const stdout = scrubDirectToolText(stdoutRaw, secrets)
-  const stderr = scrubDirectToolText(stderrRaw, secrets)
+  const scrubbedStdout = scrubDirectToolText(stdoutRaw, secrets)
+  const scrubbedStderr = scrubDirectToolText(stderrRaw, secrets)
+  // Tension B invariant: RTK output compression runs strictly AFTER policy, safe git argv, and DLP secret scrubbing.
+  const filtered = compressPostScrubShellOutput({
+    originalCommand: command,
+    stdout: scrubbedStdout,
+    stderr: scrubbedStderr,
+    enabled: args.rtkOutputCompression === true
+  })
+  const stdout = filtered.stdout
+  const stderr = filtered.stderr
+  if (filtered.metrics.applied) {
+    recordRtkCompressionToFinopsLedger(args.rtkFinopsLedger, filtered.metrics, {
+      sessionId: args.sessionId,
+      botId: args.botId
+    })
+    args.onRtkSavingsRecorded?.(filtered.metrics)
+  }
   const sections: string[] = []
   if (res.timedOut) {
     sections.push(`[Timed out after ${timeoutMs}ms]`)
@@ -208,6 +234,11 @@ export async function runDirectSandboxedShell(args: {
   if (truncated) {
     sections.push('[Note: process output exceeded capture limit; tail shown.]')
   }
+  if (filtered.metrics.applied) {
+    sections.push(
+      `[rtk_savings family=${filtered.metrics.family} saved_tokens=${filtered.metrics.savedTokens} savings_pct=${filtered.metrics.savingsPercent}%]`
+    )
+  }
   const statusLine = `exit_code=${res.code === null ? 'null' : String(res.code)}${res.signal ? ` signal=${res.signal}` : ''}`
   sections.push(statusLine)
   const isError = res.timedOut || res.code !== 0 || Boolean(args.signal?.aborted)
@@ -219,6 +250,7 @@ export async function runDirectSandboxedShell(args: {
     stdout,
     stderr,
     combinedText: sections.join('\n'),
-    isError
+    isError,
+    ...(filtered.metrics.applied ? { rtkCompression: filtered.metrics } : {})
   }
 }

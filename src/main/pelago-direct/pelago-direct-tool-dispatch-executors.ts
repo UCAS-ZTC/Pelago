@@ -167,7 +167,7 @@ export async function dispatchDirectCollabToolCall(args: {
 
 export async function dispatchDirectSandboxedToolCall(args: {
   call: PendingDirectToolCall
-  toolName: Exclude<PelagoDirectToolName, 'ask_user_question'>
+  toolName: Exclude<PelagoDirectToolName, 'ask_user_question' | 'run_batch_script'>
   parsedArgs: Record<string, unknown>
   liveCtx: DirectToolDispatchContext
   needsLiveWebPolicy: boolean
