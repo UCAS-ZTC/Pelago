@@ -1,5 +1,5 @@
 // Comprehensive unit tests for W1-05: Hashline (`LINE#HASH| content`) anchored line editing & tool integration.
-import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, symlink, writeFile } from 'node:fs/promises'
 import { rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -13,6 +13,7 @@ import {
   formatHashlineText,
   parseHashlineAnchor
 } from './pelago-direct-hashline'
+import * as fileIo from './pelago-direct-file-io'
 import { PelagoDirectPromptRegistry } from './pelago-direct-prompt-registry'
 import { PELAGO_DIRECT_TOOLS } from './pelago-direct-tool-definitions'
 import { executeDirectSandboxedTool } from './pelago-direct-tool-runner'
@@ -254,5 +255,118 @@ describe('W1-05: Integration with read_file, edit_file, schemas & compact/local 
       expect(system.join('\n')).toContain('hashline: true')
       expect(system.join('\n')).toContain('hashline_edits')
     }
+  })
+
+  it('[P1-14] rejects insert_after overlapping replace/delete AND preserves input order for same-anchor insert_after batches', () => {
+    const lines = ['l1', 'l2', 'l3', 'l4'].join('\n')
+    const overlapReplace = applyHashlineEdits(lines, [
+      { op: 'replace', anchor: formatHashlineTag(1, 'l1'), end_anchor: formatHashlineTag(3, 'l3'), content: 'replaced' },
+      { op: 'insert_after', anchor: formatHashlineTag(2, 'l2'), content: 'should-reject' }
+    ])
+    expect(overlapReplace.ok).toBe(false)
+    if (!overlapReplace.ok) {
+      expect(overlapReplace.errorText).toMatch(/overlapping/i)
+    }
+
+    const overlapDelete = applyHashlineEdits(lines, [
+      { op: 'delete', anchor: formatHashlineTag(1, 'l1'), end_anchor: formatHashlineTag(3, 'l3') },
+      { op: 'insert_after', anchor: formatHashlineTag(3, 'l3'), content: 'should-reject' }
+    ])
+    expect(overlapDelete.ok).toBe(false)
+
+    // Multiple insert_after edits on the SAME anchor preserve exact input order [A, B, C]
+    const multiInsert = applyHashlineEdits(lines, [
+      { op: 'insert_after', anchor: formatHashlineTag(2, 'l2'), content: 'A' },
+      { op: 'insert_after', anchor: formatHashlineTag(2, 'l2'), content: 'B' },
+      { op: 'insert_after', anchor: formatHashlineTag(2, 'l2'), content: 'C' }
+    ])
+    expect(multiInsert.ok).toBe(true)
+    if (multiInsert.ok) {
+      expect(multiInsert.content).toBe(['l1', 'l2', 'A', 'B', 'C', 'l3', 'l4'].join('\n'))
+    }
+
+    // Also preserves input order on final line without trailing newline
+    const tailInsert = applyHashlineEdits('only', [
+      { op: 'insert_after', anchor: formatHashlineTag(1, 'only'), content: 'first' },
+      { op: 'insert_after', anchor: formatHashlineTag(1, 'only'), content: 'second' }
+    ])
+    expect(tailInsert.ok).toBe(true)
+    if (tailInsert.ok) {
+      expect(tailInsert.content).toBe('only\nfirst\nsecond')
+    }
+  })
+
+  it('[P1-15 & P2-8] enforces write-path sandbox BEFORE reading, avoids double-read, and preserves UTF-8 BOM & mixed EOLs', async () => {
+    const ws = await makeTempWs()
+    await mkdir(join(ws, '.git'), { recursive: true })
+    await writeFile(join(ws, '.git', 'config'), '[core]\n\tsecretMarker = DO_NOT_LEAK\n', 'utf8')
+    await mkdir(join(ws, '.husky'), { recursive: true })
+    await writeFile(join(ws, '.husky', 'pre-commit'), '#!/bin/sh\necho SECRET_HOOK\n', 'utf8')
+
+    // Protected paths (.git/*, .husky/*) MUST fail write sandbox BEFORE reading — never leaking lines in mismatch!
+    for (const protectedPath of ['.git/config', '.husky/pre-commit']) {
+      const blocked = await executeDirectSandboxedTool(
+        'edit_file',
+        { path: protectedPath, hashline_edits: [{ op: 'replace', anchor: '1#00', content: 'pwn' }] },
+        { launchDirectory: ws, sessionId: 'sess-hash-sec' }
+      )
+      expect(blocked.isError).toBe(true)
+      expect(blocked.text).not.toContain('DO_NOT_LEAK')
+      expect(blocked.text).not.toContain('SECRET_HOOK')
+      expect(blocked.text).not.toContain('>>> ')
+    }
+
+    // Symlink target MUST be rejected before reading
+    const realFile = join(ws, 'real.txt')
+    await writeFile(realFile, 'real secret line\n', 'utf8')
+    const linkFile = join(ws, 'link.txt')
+    try {
+      await symlink(realFile, linkFile)
+      const linkEdit = await executeDirectSandboxedTool(
+        'edit_file',
+        { path: 'link.txt', hashline_edits: [{ op: 'replace', anchor: '1#00', content: 'x' }] },
+        { launchDirectory: ws, sessionId: 'sess-hash-sec' }
+      )
+      expect(linkEdit.isError).toBe(true)
+      expect(linkEdit.text).not.toContain('real secret line')
+    } catch {
+      // Symlink creation may require privilege on some Windows hosts.
+    }
+
+    // UTF-8 BOM + mixed EOL preservation + single read (no double read!)
+    const bomMixedPath = join(ws, 'bom-mixed.ts')
+    const rawMixed = Buffer.concat([
+      Buffer.from([0xef, 0xbb, 0xbf]),
+      Buffer.from('const a = 1\nconst b = 2\r\nconst c = 3\nconst d = 4\n', 'utf8')
+    ])
+    await writeFile(bomMixedPath, rawMixed)
+
+    const readRes = await executeDirectSandboxedTool(
+      'read_file',
+      { path: 'bom-mixed.ts', hashline: true },
+      { launchDirectory: ws, sessionId: 'sess-hash-bom' }
+    )
+    expect(readRes.isError).toBe(false)
+    const cTag = formatHashlineTag(3, 'const c = 3')
+    expect(readRes.text).toContain(`${cTag}| const c = 3`)
+
+    const readSpy = vi.spyOn(fileIo, 'readDirectRegularTextFileWithBytes')
+    const editRes = await executeDirectSandboxedTool(
+      'edit_file',
+      { path: 'bom-mixed.ts', hashline_edits: [{ op: 'replace', anchor: cTag, content: 'const c = 30' }] },
+      { launchDirectory: ws, sessionId: 'sess-hash-bom' }
+    )
+    expect(editRes.isError).toBe(false)
+    // Strictly single file read (eliminated double read via readTextFile + writeTextFile)!
+    expect(readSpy).toHaveBeenCalledTimes(1)
+    readSpy.mockRestore()
+
+    const diskBytes = await readFile(bomMixedPath)
+    // UTF-8 BOM (EF BB BF) preserved intact!
+    expect(diskBytes[0]).toBe(0xef)
+    expect(diskBytes[1]).toBe(0xbb)
+    expect(diskBytes[2]).toBe(0xbf)
+    // Mixed EOLs preserved per-line: line 1 LF, line 2 CRLF, line 3 LF, line 4 LF!
+    expect(diskBytes.subarray(3).toString('utf8')).toBe('const a = 1\nconst b = 2\r\nconst c = 30\nconst d = 4\n')
   })
 })

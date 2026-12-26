@@ -5,6 +5,8 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { foldProviderError, scrubProviderErrorSecrets } from './provider-error-summary'
 import { NativeChatFoldedErrorCard } from './NativeChatFoldedErrorCard'
+import zhOverlay from '../../../../../../shared/i18n/pelago-zh.json'
+import zhHantOverlay from '../../../../../../shared/i18n/pelago-zh-Hant.json'
 
 let container: HTMLDivElement
 let root: ReturnType<typeof createRoot>
@@ -181,5 +183,32 @@ describe('Provider error 1-line clean fold', () => {
     const detailsText = container.querySelector('[data-native-chat-error-details-body]')?.textContent
     expect(detailsText).not.toContain(fakeApiKey)
     expect(detailsText).toContain('[redacted-secret]')
+  })
+
+  it('[#274 P2-2] localizes runaway_tool_args folded error headline cleanly across en, zh, and zh-Hant', () => {
+    const raw =
+      'runaway_tool_args: Tool call "write_file" arguments degenerated into "runaway_loop_token " repeated across 16384 characters; stream aborted by runaway circuit breaker. Retry with concise valid arguments.'
+    const makeT = (overlay: Record<string, unknown>) => (key: string, fallback?: string) => {
+      let cur: unknown = overlay
+      for (const seg of key.split('.')) {
+        cur = cur && typeof cur === 'object' && seg in cur ? (cur as Record<string, unknown>)[seg] : undefined
+      }
+      return typeof cur === 'string' ? cur : (fallback ?? key)
+    }
+
+    const foldedEn = foldProviderError(raw)
+    expect(foldedEn.category).toBe('runaway-tool-args')
+    expect(foldedEn.suggestRetry).toBe(true)
+    expect(foldedEn.suggestModelRouting).toBe(true)
+    expect(foldedEn.headline).toContain('repetitive loop')
+    expect(foldedEn.details).toContain('runaway_tool_args')
+
+    const foldedZh = foldProviderError(raw, null, makeT(zhOverlay) as never)
+    expect(foldedZh.category).toBe('runaway-tool-args')
+    expect(foldedZh.headline).toBe('工具调用参数陷入重复循环，已自动熔断中止 — 请重试或切换模型。')
+    expect(foldedZh.details).toContain('write_file')
+
+    const foldedZhHant = foldProviderError(raw, null, makeT(zhHantOverlay) as never)
+    expect(foldedZhHant.headline).toBe('工具呼叫參數陷入重複迴圈，已自動熔斷中止 — 請重試或切換模型。')
   })
 })

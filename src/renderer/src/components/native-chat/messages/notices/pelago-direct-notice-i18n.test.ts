@@ -64,4 +64,49 @@ describe('localizePelagoDirectTurnNotice (W0-01 compact tools count localization
       localizePelagoDirectTurnNotice(rawContextNotice, makeTranslator(enOverlay) as never)
     ).toBe(rawContextNotice)
   })
+
+  it('localizes W1-04 background-promotion turn notices and W1-02 runaway_tool_args across zh, zh-Hant, and en', () => {
+    const promoted =
+      'Promoted run_shell(pnpm test) to background job bg_440d55ab to handle your new steering message.'
+    expect(localizePelagoDirectTurnNotice(promoted, makeTranslator(zhOverlay) as never)).toBe(
+      '已将 run_shell(pnpm test) 转为后台任务 bg_440d55ab 继续运行，优先响应你的新指令。'
+    )
+    expect(localizePelagoDirectTurnNotice(promoted, makeTranslator(zhHantOverlay) as never)).toBe(
+      '已將 run_shell(pnpm test) 轉為背景任務 bg_440d55ab 繼續執行，優先回應你的新指令。'
+    )
+    expect(localizePelagoDirectTurnNotice(promoted, makeTranslator(enOverlay) as never)).toBe(
+      promoted
+    )
+
+    const completed = 'Background job bg_440d55ab (run_shell(pnpm test)) completed.'
+    expect(localizePelagoDirectTurnNotice(completed, makeTranslator(zhOverlay) as never)).toBe(
+      '后台任务 bg_440d55ab（run_shell(pnpm test)）已完成。'
+    )
+    expect(localizePelagoDirectTurnNotice(completed, makeTranslator(zhHantOverlay) as never)).toBe(
+      '背景任務 bg_440d55ab（run_shell(pnpm test)）已完成。'
+    )
+    expect(localizePelagoDirectTurnNotice(completed, makeTranslator(enOverlay) as never)).toBe(
+      completed
+    )
+
+    const failed = 'Background job bg_99aabbcc (web_fetch(https://example.com)) failed.'
+    expect(localizePelagoDirectTurnNotice(failed, makeTranslator(zhOverlay) as never)).toBe(
+      '后台任务 bg_99aabbcc（web_fetch(https://example.com)）执行失败。'
+    )
+    expect(localizePelagoDirectTurnNotice(failed, makeTranslator(zhHantOverlay) as never)).toBe(
+      '背景任務 bg_99aabbcc（web_fetch(https://example.com)）執行失敗。'
+    )
+
+    const runaway =
+      'runaway_tool_args: Tool call "write_file" arguments degenerated into "loop " repeated across 16384 characters; stream aborted by runaway circuit breaker.'
+    expect(localizePelagoDirectTurnNotice(runaway, makeTranslator(zhOverlay) as never)).toBe(
+      '工具调用参数陷入重复循环，已自动熔断中止 — 请重试或切换模型。'
+    )
+    expect(localizePelagoDirectTurnNotice(runaway, makeTranslator(zhHantOverlay) as never)).toBe(
+      '工具呼叫參數陷入重複迴圈，已自動熔斷中止 — 請重試或切換模型。'
+    )
+    expect(localizePelagoDirectTurnNotice(runaway, makeTranslator(enOverlay) as never)).toBe(
+      'Tool arguments degenerated into a repetitive loop and were stopped automatically — please retry.'
+    )
+  })
 })

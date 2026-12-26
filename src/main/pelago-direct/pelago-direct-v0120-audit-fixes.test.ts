@@ -488,7 +488,7 @@ describe('[P2-45 & P3-56] Image byte estimate, mid-turn compaction, multi-turn i
         }
       ],
       messages,
-      imageReplay: { launchDirectory: dir, actsForOwner: true, maxImages: 2 }
+      imageReplay: { launchDirectory: dir, actsForOwner: true, maxImages: 2, supportsVision: true }
     })
     const replayedImages = messages[0]!.parts.filter((p) => p.kind === 'image')
     expect(replayedImages).toHaveLength(2)

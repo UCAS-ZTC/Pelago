@@ -1,6 +1,6 @@
 // 100% ASCII-safe opener/closer scanners for leaked DeepSeek DSML / special-token & Qwen tool blocks (W1-02).
 
-export type LeakedBlockKind = 'dsml' | 'ds-calls' | 'ds-call' | 'tool-call'
+export type LeakedBlockKind = 'dsml' | 'dsml-invoke' | 'ds-calls' | 'ds-call' | 'tool-call'
 
 export const LEAK_BARS_PATTERN = '[|\\uFF5C]'
 export const LEAK_OPEN_PATTERN = '[<\\uFF1C]'
@@ -12,6 +12,8 @@ export function buildDsmlTagPattern(closing: boolean, name: string): string {
 }
 
 const DSML_CALLS_CLOSE_RE = new RegExp(`${buildDsmlTagPattern(true, '(?:function_)?calls')}\\s*${LEAK_CLOSE_PATTERN}`)
+const DSML_INVOKE_CLOSE_RE = new RegExp(`${buildDsmlTagPattern(true, 'invoke')}\\s*${LEAK_CLOSE_PATTERN}`)
+const FENCED_JSON_OPEN_RE = /^```(?:json|jsonc|json5)?[ \t]*\r?\n/i
 const DS_CALLS_END_RE = new RegExp(
   `${LEAK_OPEN_PATTERN}\\s*${LEAK_BARS_PATTERN}\\s*tool${LEAK_SEP_PATTERN}calls${LEAK_SEP_PATTERN}end\\s*${LEAK_BARS_PATTERN}\\s*${LEAK_CLOSE_PATTERN}`
 )
@@ -33,7 +35,11 @@ const isBar = (c: string): boolean => c === '|' || c === '\uFF5C'
 const isSpace = (c: string): boolean => c === ' ' || c === '\t' || c === '\n' || c === '\r'
 const isCloseBracket = (c: string): boolean => c === '>' || c === '\uFF1E'
 
-function matchDsmlOpener(chars: readonly string[]): { full: boolean; partial: boolean } {
+function matchDsmlOpener(chars: readonly string[]): {
+  kind?: 'dsml' | 'dsml-invoke'
+  full: boolean
+  partial: boolean
+} {
   let i = 1
   while (i < chars.length && isSpace(chars[i]!)) { i += 1 }
   let bars = 0
@@ -56,7 +62,11 @@ function matchDsmlOpener(chars: readonly string[]): { full: boolean; partial: bo
   if (i === chars.length) { return { full: false, partial: true } }
   if (bars === 0) { return { full: false, partial: false } }
   const rest = chars.slice(i).join('')
-  if (DSML_KEYWORDS.some((kw) => rest.startsWith(kw))) { return { full: true, partial: false } }
+  for (const kw of DSML_KEYWORDS) {
+    if (rest.startsWith(kw)) {
+      return { kind: kw === 'invoke' ? 'dsml-invoke' : 'dsml', full: true, partial: false }
+    }
+  }
   if (DSML_KEYWORDS.some((kw) => kw.startsWith(rest))) { return { full: false, partial: true } }
   return { full: false, partial: false }
 }
@@ -106,6 +116,20 @@ function matchToolCallOpener(chars: readonly string[]): { full: boolean; partial
   return { full: isCloseBracket(chars[i]!), partial: false }
 }
 
+export function matchLeakedToolOpenerAt(
+  text: string,
+  at: number
+): { kind?: LeakedBlockKind; full: boolean; partial: boolean } {
+  const chars = Array.from(text.slice(at, at + OPENER_MAX_CHARS + 2))
+  const d = matchDsmlOpener(chars)
+  if (d.full) { return { kind: d.kind, full: true, partial: false } }
+  const t = matchDsTokenOpener(chars)
+  if (t.full) { return { kind: t.kind, full: true, partial: false } }
+  const q = matchToolCallOpener(chars)
+  if (q.full) { return { kind: 'tool-call', full: true, partial: false } }
+  return { full: false, partial: d.partial || t.partial || q.partial }
+}
+
 export function scanLeakedToolOpener(text: string): {
   start: number
   kind?: LeakedBlockKind
@@ -118,16 +142,9 @@ export function scanLeakedToolOpener(text: string): {
     if (at === -1) {
       return { start: -1, full: false }
     }
-    const chars = Array.from(text.slice(at, at + OPENER_MAX_CHARS + 2))
-    const d = matchDsmlOpener(chars)
-    if (d.full) { return { start: at, kind: 'dsml', full: true } }
-    const t = matchDsTokenOpener(chars)
-    if (t.full) { return { start: at, kind: t.kind, full: true } }
-    const q = matchToolCallOpener(chars)
-    if (q.full) { return { start: at, kind: 'tool-call', full: true } }
-    if (d.partial || t.partial || q.partial) {
-      return { start: at, full: false }
-    }
+    const matched = matchLeakedToolOpenerAt(text, at)
+    if (matched.full) { return { start: at, kind: matched.kind, full: true } }
+    if (matched.partial) { return { start: at, full: false } }
     off = at + 1
   }
   return { start: -1, full: false }
@@ -152,6 +169,17 @@ function findToolCallCloseEnd(block: string): number {
   let i = bodyStart
   while (i < block.length && isSpace(block[i]!)) { i += 1 }
   if (i >= block.length) { return -1 }
+  if (block[i] === '`') {
+    const tail = block.slice(i)
+    const fm = FENCED_JSON_OPEN_RE.exec(tail)
+    if (fm) {
+      i += fm[0].length
+      while (i < block.length && isSpace(block[i]!)) { i += 1 }
+      if (i >= block.length) { return -1 }
+    } else if (!tail.includes('\n') && tail.length < 32) {
+      return -1
+    }
+  }
   const first = block[i]!
   if (first === '{' || first === '[') {
     let inStr = false
@@ -196,6 +224,10 @@ function findToolCallCloseEnd(block: string): number {
 export function findLeakedBlockCloseEnd(kind: LeakedBlockKind, block: string): number {
   if (kind === 'dsml') {
     const m = DSML_CALLS_CLOSE_RE.exec(block)
+    return m ? m.index + m[0].length : -1
+  }
+  if (kind === 'dsml-invoke') {
+    const m = DSML_INVOKE_CLOSE_RE.exec(block)
     return m ? m.index + m[0].length : -1
   }
   if (kind === 'ds-calls') {

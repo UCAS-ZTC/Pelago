@@ -36,7 +36,9 @@ import {
   collectPelagoDirectTurnPrepInputs,
   replayAndScrubDirectTurnHistory
 } from './pelago-direct-session-turn-loop-params'
+import { endMcpBridgeTurnSafely } from './pelago-direct-background-promotion-dispatch'
 import { runPelagoDirectTurnLoop } from './pelago-direct-turn-loop'
+import { resolveDirectModelSupportsVision } from './pelago-direct-vision-gate'
 
 export {
   buildDirectProviderHandleLink,
@@ -208,14 +210,10 @@ export async function executePelagoDirectSessionTurn(
       actsForOwner,
       liveStandingInstructions
     })
+    const supportsVision = await resolveDirectModelSupportsVision(policyResult.selection, modelFabricService.store)
     const { replay, floorKey, replayCompactedNoticeEmitted, scrubbedHistory } =
       await replayAndScrubDirectTurnHistory({
-        args,
-        contextBudget: assembled.contextBudget,
-        replayImageLimit,
-        imageOpts,
-        vaultSecrets,
-        emitNotice
+        args, contextBudget: assembled.contextBudget, replayImageLimit, supportsVision, imageOpts, vaultSecrets, emitNotice
       })
     const readonlyAllowedFiles = await resolveTurnReadonlyAttachedFiles({
       attachmentStoreRoot: args.attachmentStoreRoot,
@@ -251,6 +249,7 @@ export async function executePelagoDirectSessionTurn(
         isStructuredWorkerSession,
         actsForOwner,
         selection: policyResult.selection,
+        supportsVision,
         downgraded: policyResult.downgraded,
         accessors,
         assembled,
@@ -283,9 +282,7 @@ export async function executePelagoDirectSessionTurn(
     errorMessage = scrubDirectToolText(raw, vaultSecrets)
   } finally {
     args.steering?.seal()
-    if (mcpPrepared) {
-      args.mcpBridge?.endTurn()
-    }
+    if (mcpPrepared) { endMcpBridgeTurnSafely(args.mcpBridge, args.backgroundJobs) }
     args.prompts.cancelAll()
     settlePelagoDirectTurn({ ...args, outcome, errorMessage, failure, contextUsage })
     args.onDone()

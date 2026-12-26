@@ -80,10 +80,7 @@ export function sendStructuredAgentSessionTurn(
     /** The journal has the message: called as soon as its admission commits. */
     admitted?: () => void
   } & Parameters<typeof sendTellingAdmitted>[2] &
-    Pick<
-      StructuredSendAdmissionParams,
-      'expectedContinuationLaunch' | 'expectedEpoch' | 'admitting'
-    >,
+    Pick<StructuredSendAdmissionParams, 'expectedContinuationLaunch' | 'expectedEpoch' | 'admitting' | 'serverRoutedOptions' | 'serverRoutedSelection'>,
   arrival?: Parameters<typeof sendPreparation>[2]
 ): Promise<AgentSessionMutationResult<AgentSessionSendResult>> {
   const plan = sendPlan(params)

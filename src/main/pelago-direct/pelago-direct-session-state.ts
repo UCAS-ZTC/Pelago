@@ -128,19 +128,21 @@ export class PelagoDirectSession {
     const text = extractDirectUserText(input.body)
     if (!text && !hasDirectDispatchContent(input.body.blocks)) { return rejectDirectDispatch('attachmentUnreadable') }
     input.signal?.throwIfAborted()
-    if (this.dispatchLaunchPromise) {
-      await raceWithUnrefTimeout(this.dispatchLaunchPromise, 5_000)
-      input.signal?.throwIfAborted()
-      if (exited()) { return rejectDirectDispatch('providerExited') }
-    }
     let alreadyPrepared = false
-    if (this.activeTurn) {
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      if (this.dispatchLaunchPromise) {
+        await raceWithUnrefTimeout(this.dispatchLaunchPromise, 5_000)
+        input.signal?.throwIfAborted()
+        if (exited()) { return rejectDirectDispatch('providerExited') }
+      }
+      if (!this.activeTurn) { break }
       const steerRes = await steerActivePelagoDirectTurn({
         dispatch: input, text, active: this.activeTurn, sink: this.deps.sink,
-        heldSends: this.heldSends, selected: this.selected, isClosed: () => this.closed
+        heldSends: this.heldSends, selected: this.selected, isClosed: () => this.closed, alreadyPrepared
       })
       if (steerRes.outcome) { return steerRes.outcome }
-      alreadyPrepared = steerRes.prepared
+      alreadyPrepared = alreadyPrepared || steerRes.prepared
+      if (!this.activeTurn && !this.dispatchLaunchPromise) { break }
     }
     if (this.activeTurn || this.dispatchLaunchPromise) { return rejectDirectDispatch('queueFull') }
     if (!alreadyPrepared) { input.onInputPreparation?.() }

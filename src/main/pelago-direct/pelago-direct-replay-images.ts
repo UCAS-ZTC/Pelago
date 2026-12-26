@@ -62,10 +62,10 @@ export async function hydrateRecentReplayImages(args: {
     return
   }
   recentRefs.reverse()
-  if (args.imageReplay.supportsVision === false) {
+  if (args.imageReplay.supportsVision !== true) {
     const notice = formatDowngradedImagePlaceholder(
       `${recentRefs.length} historical image(s)`,
-      false,
+      args.imageReplay.supportsVision,
       'session history'
     )
     for (let i = args.messages.length - 1; i >= 0; i -= 1) {

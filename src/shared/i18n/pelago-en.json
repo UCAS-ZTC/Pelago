@@ -3573,6 +3573,9 @@
       "reasoningOnlyEmptyResponse": "The model produced only reasoning tokens without a final reply. Please retry.",
       "turnFailed": "Turn failed before completion. Please retry.",
       "turnInterrupted": "Turn was interrupted before completion.",
+      "backgroundJobPromoted": "Promoted {{label}} to background job {{jobId}} to handle your new steering message.",
+      "backgroundJobCompleted": "Background job {{jobId}} ({{label}}) completed.",
+      "backgroundJobFailed": "Background job {{jobId}} ({{label}}) failed.",
       "ttftContextEstimate": "· ~{{tokens}} tokens",
       "ttftContextEstimateTitle": "Reading ~{{tokens}} tokens of context before first token"
     },
@@ -5675,6 +5678,7 @@
       "errorTimeout": "The request timed out before the model provider answered.",
       "errorNetwork": "Could not reach the model provider — check network or Base URL in Model Routing Center.",
       "errorUpstream5xx": "The upstream model provider is temporarily unavailable.",
+      "errorRunawayToolArgs": "Tool arguments degenerated into a repetitive loop and were stopped automatically — please retry.",
       "errorRetryAction": "Retry",
       "errorOpenModelRouting": "Model Routing Center",
       "errorShowDetails": "Show details",

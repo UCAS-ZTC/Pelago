@@ -1,6 +1,7 @@
 // Async TTL and size-cap pruning for the session-isolated Pelago Direct overflow store (W1-02).
 import { readdir, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
+import { OVERFLOW_META_SUFFIX, safeCompanionMetaForPrune } from './pelago-direct-overflow-safety'
 
 export const DEFAULT_OVERFLOW_TTL_MS = 24 * 60 * 60 * 1000
 const MAX_FILES_PER_SESSION = 64
@@ -38,21 +39,37 @@ export async function pruneOverflowBaseDir(
   }
   const survivors: EntryInfo[] = []
 
+  const removeWithMeta = async (fullPath: string): Promise<void> => {
+    await rm(fullPath, { force: true }).catch(() => undefined)
+    const metaPath = safeCompanionMetaForPrune(fullPath)
+    if (metaPath) {
+      await rm(metaPath, { force: true }).catch(() => undefined)
+    }
+  }
+
   for (const dirEntry of dirEntries) {
     if (!dirEntry.isDirectory()) {
       continue
     }
     const sessionDir = join(baseDir, dirEntry.name)
     const files = await readdir(sessionDir, { withFileTypes: true }).catch(() => [])
+    const txtNames = new Set(files.filter((f) => f.name.endsWith('.txt')).map((f) => f.name))
     const keptInSession: EntryInfo[] = []
     for (const file of files) {
       const fullPath = join(sessionDir, file.name)
+      if (file.name.endsWith(OVERFLOW_META_SUFFIX)) {
+        const companionTxt = `${file.name.slice(0, -OVERFLOW_META_SUFFIX.length)}.txt`
+        if (!txtNames.has(companionTxt)) {
+          await rm(fullPath, { force: true }).catch(() => undefined)
+        }
+        continue
+      }
       const info = await stat(fullPath).catch(() => null)
       if (!info || !info.isFile()) {
         continue
       }
       if (info.mtimeMs < cutoff) {
-        await rm(fullPath, { force: true }).catch(() => undefined)
+        await removeWithMeta(fullPath)
         removedFiles += 1
       } else {
         keptInSession.push({ fullPath, mtimeMs: info.mtimeMs, size: info.size })
@@ -62,7 +79,7 @@ export async function pruneOverflowBaseDir(
       keptInSession.sort((a, b) => a.mtimeMs - b.mtimeMs)
       const excess = keptInSession.splice(0, keptInSession.length - maxPerSession)
       for (const item of excess) {
-        await rm(item.fullPath, { force: true }).catch(() => undefined)
+        await removeWithMeta(item.fullPath)
         removedFiles += 1
       }
     }
@@ -82,7 +99,7 @@ export async function pruneOverflowBaseDir(
       if (remaining <= maxTotalFiles && totalBytes <= maxTotalBytes) {
         break
       }
-      await rm(item.fullPath, { force: true }).catch(() => undefined)
+      await removeWithMeta(item.fullPath)
       removedFiles += 1
       remaining -= 1
       totalBytes -= item.size

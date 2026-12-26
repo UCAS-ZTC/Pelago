@@ -7,6 +7,11 @@ import {
   mapResponsesStatusToStopReason
 } from './model-fabric-responses-response-codec'
 import {
+  applySseRunawayToolArgsBreaker,
+  buildRunawayToolArgsErrorEvent,
+  RunawayToolArgsBreaker
+} from './model-fabric-sse-runaway-breaker'
+import {
   buildMalformedSseErrorEvent,
   buildStreamEndEvent,
   iterateSseEvents
@@ -52,13 +57,14 @@ function flushOpenItem(open: OpenResponsesItem): ModelFabricStreamEvent[] {
   return out
 }
 
-export async function* parseOpenAiResponsesSseStream(
+async function* parseRawOpenAiResponsesSseStream(
   body: ReadableStream<Uint8Array>,
   options: ModelFabricStreamParserOptions
 ): AsyncGenerator<ModelFabricStreamEvent> {
   const usage = emptyIrUsage()
   const items = new Map<string, OpenResponsesItem>()
   const indexToKey = new Map<number, string>()
+  const customBreaker = new RunawayToolArgsBreaker()
   let started = false
   let sawToolCall = false
   let sawOutput = false
@@ -172,6 +178,7 @@ export async function* parseOpenAiResponsesSseStream(
         const callId =
           typeof item.call_id === 'string' && item.call_id ? item.call_id : `call_${outIdx}`
         items.set(itemId, { ...base, blockKind: 'tool_call', callKind })
+        if (callKind === 'custom') { customBreaker.register(blockKey, item.name) }
         yield { kind: 'block_start', blockKey, blockKind: 'tool_call', callId, itemId, name: item.name, callKind }
       }
       continue
@@ -194,6 +201,11 @@ export async function* parseOpenAiResponsesSseStream(
       const open = resolveItem(parsed)
       if (open) {
         open.sawDelta = true
+        const tripped = customBreaker.observe(open.blockKey, parsed.delta)
+        if (tripped) {
+          yield buildRunawayToolArgsErrorEvent(tripped.toolName, tripped.unit)
+          return
+        }
         if (open.customChars + parsed.delta.length <= MAX_CUSTOM_INPUT_CHARS) {
           open.customChunks.push(parsed.delta)
           open.customChars += parsed.delta.length
@@ -217,49 +229,26 @@ export async function* parseOpenAiResponsesSseStream(
       indexToKey.delete(open.outIdx)
       if (open.blockKind === 'tool_call') {
         if (open.callKind === 'custom') {
-          const raw =
-            open.customChunks.length > 0
-              ? open.customChunks.join('')
-              : typeof item.input === 'string'
-                ? item.input
-                : ''
-          yield {
-            kind: 'block_delta',
-            blockKey: open.blockKey,
-            deltaType: 'tool_args',
-            text: JSON.stringify({ input: raw })
-          }
+          const tripped = customBreaker.checkFinal(open.blockKey)
+          customBreaker.finish(open.blockKey)
+          if (tripped) { yield buildRunawayToolArgsErrorEvent(tripped.toolName, tripped.unit); return }
+          const raw = open.customChunks.length > 0 ? open.customChunks.join('') : typeof item.input === 'string' ? item.input : ''
+          yield { kind: 'block_delta', blockKey: open.blockKey, deltaType: 'tool_args', text: JSON.stringify({ input: raw }) }
         } else if (!open.sawDelta && typeof item.arguments === 'string' && item.arguments) {
-          yield {
-            kind: 'block_delta',
-            blockKey: open.blockKey,
-            deltaType: 'tool_args',
-            text: item.arguments
-          }
+          yield { kind: 'block_delta', blockKey: open.blockKey, deltaType: 'tool_args', text: item.arguments }
         }
       } else if (!open.sawDelta && open.blockKind === 'thinking') {
         for (const part of extractResponsesReasoningParts(item)) {
           if (part.kind === 'thinking' && part.text) {
-            yield {
-              kind: 'block_delta',
-              blockKey: open.blockKey,
-              deltaType: 'thinking',
-              text: part.text
-            }
+            yield { kind: 'block_delta', blockKey: open.blockKey, deltaType: 'thinking', text: part.text }
           }
         }
       } else if (!open.sawDelta && open.blockKind === 'text') {
         const text = extractResponsesTextContent(item.content)
-        if (text) {
-          yield { kind: 'block_delta', blockKey: open.blockKey, deltaType: 'text', text }
-        }
+        if (text) { yield { kind: 'block_delta', blockKey: open.blockKey, deltaType: 'text', text } }
       }
       const hasEnc = typeof item.encrypted_content === 'string' && item.encrypted_content.length > 0
-      yield {
-        kind: 'block_stop',
-        blockKey: open.blockKey,
-        ...(hasEnc ? { sealed: { ...item }, sealedBy: 'openai-responses' } : {})
-      }
+      yield { kind: 'block_stop', blockKey: open.blockKey, ...(hasEnc ? { sealed: { ...item }, sealedBy: 'openai-responses' } : {}) }
       continue
     }
     if (type === 'response.completed' || type === 'response.incomplete') {
@@ -302,4 +291,11 @@ export async function* parseOpenAiResponsesSseStream(
   items.clear()
   indexToKey.clear()
   yield buildStreamEndEvent('incomplete', { ...usage }, malformedEventCount)
+}
+
+export async function* parseOpenAiResponsesSseStream(
+  body: ReadableStream<Uint8Array>,
+  options: ModelFabricStreamParserOptions
+): AsyncGenerator<ModelFabricStreamEvent> {
+  yield* applySseRunawayToolArgsBreaker(parseRawOpenAiResponsesSseStream(body, options))
 }

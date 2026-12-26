@@ -154,8 +154,8 @@ export function journalItemsToIrMessagesWithMeta(
   for (const msg of flat) {
     pushMergedMessage(merged, msg.role, msg.parts)
   }
-  if (options.supportsVision === false) {
-    downgradeIrMessagesForVisionCapability(merged, false)
+  if (options.supportsVision !== true) {
+    downgradeIrMessagesForVisionCapability(merged, options.supportsVision)
   }
   return {
     messages: merged,
@@ -235,8 +235,20 @@ export async function replayJournalToIrMessagesWithMeta(
     if (options.imageReplay && result.messages.length > 0) {
       const effectiveSupportsVision =
         options.supportsVision ?? options.imageReplay.supportsVision
-      if (effectiveSupportsVision === false) {
-        downgradeIrMessagesForVisionCapability(result.messages, false)
+      if (effectiveSupportsVision !== true) {
+        downgradeIrMessagesForVisionCapability(result.messages, effectiveSupportsVision)
+        const placeholderLimit = Math.max(1, options.imageReplay.maxImages ?? 2)
+        await hydrateRecentReplayImages({
+          items: collected,
+          messages: result.messages,
+          skipItemIds: options.skipItemIds,
+          imageReplay: {
+            ...options.imageReplay,
+            supportsVision: effectiveSupportsVision,
+            maxImages: placeholderLimit,
+            signal: options.imageReplay.signal ?? options.signal
+          }
+        })
       } else {
         const usedReplayTok = result.messages.reduce((s, m) => s + estimateIrMessageTokens(m), 0)
         const maxImgByBudget =
@@ -253,9 +265,7 @@ export async function replayJournalToIrMessagesWithMeta(
             skipItemIds: options.skipItemIds,
             imageReplay: {
               ...options.imageReplay,
-              ...(effectiveSupportsVision !== undefined
-                ? { supportsVision: effectiveSupportsVision }
-                : {}),
+              supportsVision: true,
               maxImages: effectiveMaxImages,
               signal: options.imageReplay.signal ?? options.signal
             }

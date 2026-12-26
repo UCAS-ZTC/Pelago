@@ -14,13 +14,15 @@ import { windowsFsPath } from '../../wsl/filesystem/wsl-unc-drive-fs-path'
 import {
   buildBoundedDirectDiff,
   buildDirectTmpWritePath,
+  hasUtf8Bom,
   MAX_DIRECT_READ_FILE_BYTES,
   MAX_DIRECT_WRITE_FILE_BYTES,
+  preserveUtf8Bom,
   readDirectPriorForWrite,
-  readDirectRegularTextFile,
   readDirectRegularTextFileWithBytes,
   verifyDirectTargetBeforeMutate
 } from '../pelago-direct-file-io'
+import { editLocalHashlineFile } from '../pelago-direct-hashline-file-io'
 import {
   ensureSandboxedParentDir,
   resolveSandboxedDeletePath,
@@ -142,20 +144,25 @@ export class LocalWorkspaceBridge implements DirectWorkspaceBridge {
       opts?.writableAllowedDirs?.length ? { writableAllowedDirs: opts.writableAllowedDirs } : undefined
     )
     const fsTarget = windowsFsPath(targetPath)
-    const before = await readDirectRegularTextFile(fsTarget, displayPath)
+    const { text: before, rawBytes } = await readDirectRegularTextFileWithBytes(fsTarget, displayPath)
     const replaced = applyTextEditReplacement(displayPath, before, oldText, newText, replaceAll)
     if ('errorText' in replaced) {
       return replaced
     }
-    if (Buffer.byteLength(replaced.after, 'utf8') > MAX_DIRECT_WRITE_FILE_BYTES) {
+    const finalContent = preserveUtf8Bom(replaced.after, hasUtf8Bom(rawBytes))
+    if (Buffer.byteLength(finalContent, 'utf8') > MAX_DIRECT_WRITE_FILE_BYTES) {
       throw new Error(`edit_file result exceeds ${MAX_DIRECT_WRITE_FILE_BYTES} bytes limit.`)
     }
     opts?.signal?.throwIfAborted()
     await assertLocalWriteTargetIsRegularFile(fsTarget)
     await verifyDirectTargetBeforeMutate(realRoot, fsTarget)
-    await writeFileDurable(buildDirectTmpWritePath(fsTarget), fsTarget, replaced.after)
+    await writeFileDurable(buildDirectTmpWritePath(fsTarget), fsTarget, finalContent)
     const diff = buildBoundedDirectDiff(displayPath, `a/${displayPath}`, before, replaced.after)
     return { replacements: replaced.count, displayPath, ...(diff ? { diff } : {}) }
+  }
+
+  editHashlineFile(rawPath: string, rawEdits: readonly unknown[], opts?: DirectBridgeWriteOptions) {
+    return editLocalHashlineFile(this.rootPath, rawPath, rawEdits, opts)
   }
 
   async deleteFile(rawPath: string, opts?: DirectBridgeWriteOptions) {

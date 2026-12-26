@@ -1,6 +1,7 @@
 // Streaming SSE parser: Gemini `:streamGenerateContent?alt=sse` -> canonical stream IR events.
 import { extractGeminiUsage, mapGeminiFinishReason } from './model-fabric-gemini-response-codec'
 import { emptyIrUsage, isJsonRecord, type ModelFabricIrStopReason } from './model-fabric-ir-types'
+import { applySseRunawayToolArgsBreaker } from './model-fabric-sse-runaway-breaker'
 import {
   buildMalformedSseErrorEvent,
   buildStreamEndEvent,
@@ -12,7 +13,7 @@ import {
   type ModelFabricStreamParserOptions
 } from './model-fabric-stream-ir-types'
 
-export async function* parseGeminiSseStream(
+async function* parseRawGeminiSseStream(
   body: ReadableStream<Uint8Array>,
   options: ModelFabricStreamParserOptions
 ): AsyncGenerator<ModelFabricStreamEvent> {
@@ -249,4 +250,11 @@ export async function* parseGeminiSseStream(
       : stopReason
     : 'incomplete'
   yield buildStreamEndEvent(finalStop, { ...usage }, malformedEventCount)
+}
+
+export async function* parseGeminiSseStream(
+  body: ReadableStream<Uint8Array>,
+  options: ModelFabricStreamParserOptions
+): AsyncGenerator<ModelFabricStreamEvent> {
+  yield* applySseRunawayToolArgsBreaker(parseRawGeminiSseStream(body, options))
 }

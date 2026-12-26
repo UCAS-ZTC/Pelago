@@ -1,5 +1,6 @@
 // Session-scoped lossless foreground-to-background task promotion registry for Pelago Direct.
 import { randomUUID } from 'node:crypto'
+import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import {
   applyPromotedJobSettlement,
   buildPromotedJobLabel,
@@ -102,6 +103,7 @@ export class PelagoDirectBackgroundJobRegistry {
     secrets: readonly string[]
     foregroundSignal: AbortSignal
     shouldPromoteImmediately?: () => boolean
+    defaultUntrustedSourceLabel?: string
     execute: (jobSignal: AbortSignal) => Promise<TResult>
     onBackgroundSettled?: (
       job: PromotedBackgroundJobSnapshot,
@@ -123,10 +125,18 @@ export class PelagoDirectBackgroundJobRegistry {
     }
 
     const fgKey = `${input.callId}:${randomUUID()}`
-    let settled = false
+    const defaultUntrusted = input.defaultUntrustedSourceLabel
+      ? scrubDirectToolText(input.defaultUntrustedSourceLabel, input.secrets)
+      : undefined
+    // Single atomic state prevents microtask race from settling both foreground AND background.
+    let outcomeState: 'pending' | 'foreground' | 'background' = 'pending'
     let promotedJob: PromotedBackgroundJob | null = null
-    let resolvePromoted!: (snap: PromotedBackgroundJobSnapshot) => void
-    const promotedPromise = new Promise<PromotedBackgroundJobSnapshot>((r) => { resolvePromoted = r })
+    let resolveOutcome!: (outcome: PromotableRunOutcome<TResult>) => void
+    let rejectOutcome!: (err: unknown) => void
+    const outcomePromise = new Promise<PromotableRunOutcome<TResult>>((res, rej) => {
+      resolveOutcome = res
+      rejectOutcome = rej
+    })
     const executionPromise = Promise.resolve().then(() => input.execute(jobController.signal))
     executionPromise.catch(() => undefined)
 
@@ -154,13 +164,15 @@ export class PelagoDirectBackgroundJobRegistry {
     }
 
     const promoter = (): PromotedBackgroundJobSnapshot | null => {
-      if (settled || this.disposed) { return null }
-      settled = true
+      if (outcomeState !== 'pending' || this.disposed) { return null }
+      outcomeState = 'background'
+      this.activeForeground.delete(fgKey)
       input.foregroundSignal.removeEventListener('abort', onForegroundAbort)
       const jobId = `bg_${randomUUID().slice(0, 8)}`
       const job: PromotedBackgroundJob = {
         jobId, sessionId: this.sessionId, toolName: input.toolName, callId: input.callId,
         label: input.label, startedAt, promotedAt: Date.now(), status: 'running', output: '',
+        ...(defaultUntrusted ? { untrustedSourceLabel: defaultUntrusted } : {}),
         completionNotified: false,
         abort: (reason = 'session-closed') => {
           if (!jobController.signal.aborted) { jobController.abort(reason) }
@@ -175,26 +187,29 @@ export class PelagoDirectBackgroundJobRegistry {
       )
       this.jobPromises.set(jobId, bgSettlement)
       this.emitEvent({ type: 'promoted', job: snap })
-      resolvePromoted(snap)
+      resolveOutcome({ promoted: true as const, job: snap })
       return snap
     }
 
     this.activeForeground.set(fgKey, promoter)
-    try {
-      if (input.shouldPromoteImmediately?.()) { promoter() }
-      return await Promise.race([
-        executionPromise.then((value) => {
-          settled = true
-          return { promoted: false as const, value }
-        }),
-        promotedPromise.then((job) => ({ promoted: true as const, job }))
-      ])
-    } finally {
-      this.activeForeground.delete(fgKey)
-      if (!promotedJob) {
+    executionPromise.then(
+      (value) => {
+        if (outcomeState !== 'pending') { return }
+        outcomeState = 'foreground'
+        this.activeForeground.delete(fgKey)
         input.foregroundSignal.removeEventListener('abort', onForegroundAbort)
+        resolveOutcome({ promoted: false as const, value })
+      },
+      (err: unknown) => {
+        if (outcomeState !== 'pending') { return }
+        outcomeState = 'foreground'
+        this.activeForeground.delete(fgKey)
+        input.foregroundSignal.removeEventListener('abort', onForegroundAbort)
+        rejectOutcome(err)
       }
-    }
+    )
+    if (input.shouldPromoteImmediately?.()) { promoter() }
+    return outcomePromise
   }
 
   drainCompletedForModelContext(): PromotedBackgroundJobSnapshot[] {

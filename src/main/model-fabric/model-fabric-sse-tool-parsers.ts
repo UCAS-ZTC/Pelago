@@ -93,10 +93,8 @@ function resolveAllowedName(rawName: string, allowedToolNames?: ReadonlySet<stri
   if (!trimmed || !VALID_TOOL_NAME_RE.test(trimmed)) {
     return null
   }
-  if (!allowedToolNames) {
-    return trimmed
-  }
-  if (allowedToolNames.size === 0) {
+  // Fail-closed: require a non-empty declared tool allowlist before recovering text markup into calls.
+  if (!allowedToolNames || allowedToolNames.size === 0) {
     return null
   }
   if (allowedToolNames.has(trimmed)) {
@@ -266,7 +264,7 @@ export function parseLeakedToolCallBlock(
   block: string,
   allowedToolNames?: ReadonlySet<string>
 ): RecoveredLeakedToolCall[] {
-  if (kind === 'dsml') {
+  if (kind === 'dsml' || kind === 'dsml-invoke') {
     return parseDsmlBlock(block, allowedToolNames)
   }
   if (kind === 'ds-calls' || kind === 'ds-call') {

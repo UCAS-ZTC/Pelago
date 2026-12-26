@@ -7,6 +7,7 @@ import { writeStringViaSftp } from '../../ssh/file-transfer/sftp/sftp-upload'
 import { execCommand, isSshCommandExitError } from '../../ssh/remote-exec/remote-exec-command'
 import { connectRegisteredSshTarget, getSshConnectionManager } from '../../ssh/targets/ssh-target-registry'
 import { decodeDirectTextBuffer, MAX_DIRECT_READ_FILE_BYTES, MAX_DIRECT_WRITE_FILE_BYTES } from '../pelago-direct-file-io'
+import { editRemoteHashlineFile } from '../pelago-direct-hashline-file-io'
 import { PathSandboxError } from '../pelago-direct-path-primitives'
 import {
   isApprovedSensitiveReadPath,
@@ -208,6 +209,26 @@ export class SshFallbackWorkspaceBridge implements DirectWorkspaceBridge {
     return { replacements: replaced.count, displayPath, ...(diff ? { diff } : {}) }
   }
 
+  async editHashlineFile(rawPath: string, rawEdits: readonly unknown[], opts?: DirectBridgeWriteOptions) {
+    assertNoRemoteControlChars(rawPath)
+    const { targetPosix, displayPath } = resolveRemotePosixPath(this.rootPath, rawPath)
+    assertProtectedRemoteWorkspacePath(displayPath)
+    return editRemoteHashlineFile({
+      displayPath, rawEdits, signal: opts?.signal,
+      read: () => this.readTextFile(rawPath, { signal: opts?.signal }),
+      computeDiff: (dp, oldName, b, a) => this.computeDiff(dp, oldName, b, a),
+      write: async (finalContent) => {
+        const conn = await this.requireConnection()
+        await (conn.usesSystemSshTransport()
+          ? systemSshWriteTextFile(conn, this.rootPath, displayPath, finalContent, opts?.signal)
+          : this.withSftp(opts?.signal, async (sftp) => {
+              const { resolvedTarget } = await assertSftpContainment(sftp, this.rootPath, targetPosix, true)
+              await writeStringViaSftp(sftp, resolvedTarget, finalContent)
+            }))
+      }
+    })
+  }
+
   async deleteFile(rawPath: string, opts?: DirectBridgeWriteOptions) {
     assertNoRemoteControlChars(rawPath)
     const { targetPosix, displayPath } = resolveRemotePosixPath(this.rootPath, rawPath)
@@ -236,9 +257,7 @@ export class SshFallbackWorkspaceBridge implements DirectWorkspaceBridge {
   }
 
   async listFiles(args: DirectBridgeListArgs, opts?: DirectBridgeReadOptions) {
-    if (args.path) {
-      assertNoRemoteControlChars(args.path)
-    }
+    if (args.path) { assertNoRemoteControlChars(args.path) }
     const { targetPosix, displayPath } = args.path ? resolveRemotePosixPath(this.rootPath, args.path) : { targetPosix: this.rootPath, displayPath: '.' }
     if (displayPath !== '.' && isSensitiveWorkspaceSecretPath(displayPath)) {
       return { text: `No files found under ${displayPath}.`, isError: false }
@@ -247,17 +266,12 @@ export class SshFallbackWorkspaceBridge implements DirectWorkspaceBridge {
     await this.assertDirContained(conn, targetPosix, displayPath, opts?.signal)
     const limit = Math.min(MAX_LIST_RESULTS, Math.max(1, args.maxResults ?? DEFAULT_LIST_RESULTS))
     const query = args.query?.trim().toLowerCase()
-    const out = await execCommand(conn, buildRemoteListFilesScript(targetPosix), {
-      timeoutMs: SSH_OP_TIMEOUT_MS,
-      signal: opts?.signal
-    })
+    const out = await execCommand(conn, buildRemoteListFilesScript(targetPosix), { timeoutMs: SSH_OP_TIMEOUT_MS, signal: opts?.signal })
     return formatRemoteListResult(out, displayPath, limit, query)
   }
 
   async grep(args: DirectBridgeGrepArgs, opts?: DirectBridgeReadOptions) {
-    if (args.path) {
-      assertNoRemoteControlChars(args.path)
-    }
+    if (args.path) { assertNoRemoteControlChars(args.path) }
     const { targetPosix, displayPath } = args.path ? resolveRemotePosixPath(this.rootPath, args.path) : { targetPosix: this.rootPath, displayPath: '.' }
     if (displayPath !== '.' && isSensitiveWorkspaceSecretPath(displayPath)) {
       return { text: `No matches found for "${args.pattern}".`, isError: false }
@@ -267,10 +281,7 @@ export class SshFallbackWorkspaceBridge implements DirectWorkspaceBridge {
     const maxResults = Math.min(MAX_GREP_RESULTS, Math.max(1, args.maxResults ?? DEFAULT_GREP_RESULTS))
     let raw = ''
     try {
-      raw = await execCommand(conn, buildRemoteGrepScript(targetPosix, args), {
-        timeoutMs: SSH_OP_TIMEOUT_MS,
-        signal: opts?.signal
-      })
+      raw = await execCommand(conn, buildRemoteGrepScript(targetPosix, args), { timeoutMs: SSH_OP_TIMEOUT_MS, signal: opts?.signal })
     } catch (err) {
       if (isSshCommandExitError(err) && err.exitCode === 1 && !err.stdout.trim()) {
         return { text: `No matches found for "${args.pattern}".`, isError: false }
@@ -281,25 +292,19 @@ export class SshFallbackWorkspaceBridge implements DirectWorkspaceBridge {
   }
 
   async runCommand(args: DirectBridgeRunCommandArgs): Promise<DirectShellResult> {
-    if (args.cwd) {
-      assertNoRemoteControlChars(args.cwd)
-    }
+    if (args.cwd) { assertNoRemoteControlChars(args.cwd) }
     const { targetPosix, displayPath } = args.cwd ? resolveRemotePosixPath(this.rootPath, args.cwd) : { targetPosix: this.rootPath, displayPath: '.' }
     const conn = await this.requireConnection()
     await this.assertDirContained(conn, targetPosix, displayPath, args.signal)
     const timeoutMs = Math.max(500, Math.min(args.timeoutMs ?? 30_000, 300_000))
     const secrets = args.vaultSecrets ?? []
     const prepared = prepareRemoteRunCommand(targetPosix, args.command)
-    if ('refused' in prepared) {
-      return prepared.refused
-    }
+    if ('refused' in prepared) { return prepared.refused }
     const { cmd } = prepared
     let stderrAcc = ''
     try {
       const stdoutRaw = await execCommand(conn, cmd, {
-        timeoutMs,
-        signal: args.signal,
-        onStderr: (chunk) => { stderrAcc += chunk }
+        timeoutMs, signal: args.signal, onStderr: (chunk) => { stderrAcc += chunk }
       })
       return formatRemoteShellSuccess(stdoutRaw, stderrAcc, secrets)
     } catch (err) {

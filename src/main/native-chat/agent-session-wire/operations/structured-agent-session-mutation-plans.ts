@@ -126,6 +126,8 @@ function sendSource(params: {
 
 export function sendPlan(
   params: StructuredAgentSessionSendMutation & {
+    serverRoutedOptions?: Readonly<Record<string, string>>
+    serverRoutedSelection?: Readonly<Record<string, string>>
     retryUnknown?: true
     userSend?: true
     /** Host-sent personal text; userSend always implies this. */
@@ -146,12 +148,15 @@ export function sendPlan(
     // retryUnknown is compatibility-only; recorded sends replay without redelivery.
     run: async (ctx) => {
       const source = sendSource(params)
+      const effectiveOptions = params.serverRoutedOptions ?? params.options
+      const effectiveSelection =
+        params.serverRoutedSelection !== undefined ? params.serverRoutedSelection : params.selection
       return performSend(ctx, {
         origin: params.userSend ? 'client' : 'host',
         ...(source ? { source } : {}),
         clientMessageId,
-        ...(params.options ? { options: params.options } : {}),
-        ...(params.selection !== undefined ? { selection: params.selection } : {}),
+        ...(effectiveOptions ? { options: effectiveOptions } : {}),
+        ...(effectiveSelection !== undefined ? { selection: effectiveSelection } : {}),
         // Body-only, so the reducer's echo aliasing never sees control fields or the sender.
         payloadFingerprint: agentSessionSendBodyFingerprint(params.envelope.sessionId, params.body),
         body: params.body

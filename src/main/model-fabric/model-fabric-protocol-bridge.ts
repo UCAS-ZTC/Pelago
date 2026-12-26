@@ -254,6 +254,7 @@ export async function streamCrossProtocolSse(params: {
   signal?: AbortSignal
   stallMs?: number
   customToolNames?: ReadonlySet<string>
+  allowedToolNames?: ReadonlySet<string>
   redactSecrets?: readonly string[]
   onThoughtSignature?: (callId: string, signature: string) => void
   onCacheSignal?: (signal: ModelFabricCacheSignal) => void
@@ -267,7 +268,9 @@ export async function streamCrossProtocolSse(params: {
     model: params.model,
     signal: params.signal,
     stallMs: params.stallMs,
-    onCacheSignal: params.onCacheSignal
+    onCacheSignal: params.onCacheSignal,
+    // Fail-closed: only declared request tool names may be recovered from plain-text markup.
+    allowedToolNames: params.allowedToolNames ?? new Set<string>()
   })
   const trackedEvents = (async function* (): AsyncGenerator<ModelFabricStreamEvent> {
     try {

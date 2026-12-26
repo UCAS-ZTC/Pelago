@@ -29,6 +29,7 @@ export type ProviderErrorCategory =
   | 'network'
   | 'upstream-5xx'
   | 'html-response'
+  | 'runaway-tool-args'
   | 'generic'
 
 export type ProviderErrorClassification = {
@@ -56,6 +57,16 @@ type ClassificationRule = {
 }
 
 const CLASSIFICATION_RULES: readonly ClassificationRule[] = [
+  {
+    category: 'runaway-tool-args',
+    key: 'pelago.uxGuards.errorRunawayToolArgs',
+    fallback:
+      'Tool arguments degenerated into a repetitive loop and were stopped automatically — please retry.',
+    suggestRetry: true,
+    suggestModelRouting: true,
+    matches: (_t, l) =>
+      l.includes('runaway_tool_args') || l.includes('runaway circuit breaker')
+  },
   {
     category: 'html-response',
     key: 'pelago.uxGuards.errorHtmlResponse',

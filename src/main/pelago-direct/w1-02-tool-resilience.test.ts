@@ -102,11 +102,11 @@ describe('W1-02: Schema-aware tool-call self-healing & security redlines', () =>
     expect(resolveDirectToolName('read_flie', PELAGO_DIRECT_TOOLS)).toBe('read_file')
     expect(resolveDirectToolName('str_replace', PELAGO_DIRECT_TOOLS)).toBe('edit_file')
 
-    // Bidirectional file_path <-> path + scalar coercion ("10" -> 10, "true" -> true)
+    // Safe non-destructive key alias/casing + scalar coercion ("10" -> 10, "true" -> true)
     const healedRead = healDirectToolCall(
       {
         name: 'ReadFile',
-        argsJson: '{"file_path": "src/index.ts", "startLine": "10", "end_line": "25", "hashline": "true"}'
+        argsJson: '{"path": "src/index.ts", "startLine": "10", "end_line": "25", "hashline": "true"}'
       },
       PELAGO_DIRECT_TOOLS
     )
@@ -118,11 +118,11 @@ describe('W1-02: Schema-aware tool-call self-healing & security redlines', () =>
       hashline: true
     })
 
-    // Reverse direction: path -> file_path on extract_grounded
+    // extract_grounded safe scalar coercion & camelCase key repair
     const healedExtract = healDirectToolCall(
       {
         name: 'extract_grounded',
-        argsJson: '{"path": "report.pdf", "strictGrounding": "true", "passes": "2"}'
+        argsJson: '{"file_path": "report.pdf", "strictGrounding": "true", "passes": "2"}'
       },
       PELAGO_DIRECT_TOOLS
     )
@@ -136,7 +136,7 @@ describe('W1-02: Schema-aware tool-call self-healing & security redlines', () =>
     const healedEdit = healDirectToolCall(
       {
         name: 'EditFile',
-        argsJson: '{"filePath": "a.ts", "old_string": "foo", "new_string": "bar", "replaceAll": "false"}'
+        argsJson: '{"path": "a.ts", "old_string": "foo", "new_string": "bar", "replaceAll": "false"}'
       },
       PELAGO_DIRECT_TOOLS
     )
@@ -391,7 +391,7 @@ describe('W1-02: Monotonic tool catalog & seamless direct invocation', () => {
               kind: 'block_delta' as const,
               blockKey: 'tc0',
               deltaType: 'tool_args' as const,
-              text: '{"file_path": "target.txt", "startLine": "1", "endLine": "1"}'
+              text: '{"path": "target.txt", "startLine": "1", "endLine": "1"}'
             }
             yield { kind: 'block_stop' as const, blockKey: 'tc0' }
             yield {
@@ -405,7 +405,7 @@ describe('W1-02: Monotonic tool catalog & seamless direct invocation', () => {
               kind: 'block_delta' as const,
               blockKey: 'tc1',
               deltaType: 'tool_args' as const,
-              text: '{"file_path": "target.txt"}'
+              text: '{"path": "target.txt"}'
             }
             yield { kind: 'block_stop' as const, blockKey: 'tc1' }
             yield { kind: 'stream_end' as const, stopReason: 'tool_use' as const }

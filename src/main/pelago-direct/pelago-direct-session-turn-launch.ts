@@ -186,24 +186,30 @@ export async function steerActivePelagoDirectTurn(input: {
   heldSends: Set<string>
   selected: ReadonlyMap<string, string>
   isClosed: () => boolean
+  alreadyPrepared?: boolean
 }): Promise<{ outcome: AgentSessionDispatchOutcome | null; prepared: boolean }> {
   const { dispatch, text, active } = input
+  const alreadyPrepared = input.alreadyPrepared === true
   if (active.isLocalPipeline || !active.steering || !active.turnIdentity || !active.turnScope) {
-    return { outcome: rejectDirectDispatch('queueFull'), prepared: false }
+    return { outcome: rejectDirectDispatch('queueFull'), prepared: alreadyPrepared }
   }
   const exited = () => input.isClosed() || (dispatch.isCurrent ? !dispatch.isCurrent() : false)
   if (active.steering.isSealed()) {
     await raceWithUnrefTimeout(active.done, 2_000)
     dispatch.signal?.throwIfAborted()
     return exited()
-      ? { outcome: rejectDirectDispatch('providerExited'), prepared: false }
-      : { outcome: null, prepared: false }
+      ? { outcome: rejectDirectDispatch('providerExited'), prepared: alreadyPrepared }
+      : { outcome: null, prepared: alreadyPrepared }
   }
-  dispatch.onInputPreparation?.()
+  if (!alreadyPrepared) {
+    dispatch.onInputPreparation?.()
+  }
   input.heldSends.add(dispatch.clientMessageId)
   try {
-    await dispatch.beforeDispatch?.()
-    dispatch.onExecutionSnapshot?.()
+    if (!alreadyPrepared) {
+      await dispatch.beforeDispatch?.()
+      dispatch.onExecutionSnapshot?.()
+    }
     dispatch.signal?.throwIfAborted()
     if (exited()) {
       return { outcome: rejectDirectDispatch('providerExited'), prepared: true }

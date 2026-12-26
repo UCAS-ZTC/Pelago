@@ -6,6 +6,7 @@ import type { RuntimeFileReadChunkResult } from '../../../shared/file-content/ru
 import { WORKSPACE_EXEC_METHOD_NAME, type WorkspaceExecResult } from '../../../shared/rpc-contract/workspaces/workspace-exec-params'
 import { callRuntimeEnvironment } from '../../ipc/runtime-environments/requests/runtime-environment-transport-routing'
 import { decodeDirectTextBuffer, MAX_DIRECT_READ_FILE_BYTES, MAX_DIRECT_WRITE_FILE_BYTES } from '../pelago-direct-file-io'
+import { editRemoteHashlineFile } from '../pelago-direct-hashline-file-io'
 import { scrubDirectToolText } from '../pelago-direct-output-sanitizer'
 import { PathSandboxError } from '../pelago-direct-path-primitives'
 import type { DirectShellResult } from '../pelago-direct-shell-runner'
@@ -163,6 +164,20 @@ export class RuntimeEnvironmentWorkspaceBridge implements DirectWorkspaceBridge 
     await this.callRpc<unknown>('files.write', { worktree: this.worktreeSelector, relativePath: displayPath, content: replaced.after }, RUNTIME_RPC_TIMEOUT_MS, opts?.signal)
     const diff = this.computeDiff(displayPath, `a/${displayPath}`, before, replaced.after)
     return { replacements: replaced.count, displayPath, ...(diff ? { diff } : {}) }
+  }
+
+  async editHashlineFile(rawPath: string, rawEdits: readonly unknown[], opts?: DirectBridgeWriteOptions) {
+    const { displayPath } = resolveRuntimeWorkspacePath(this.rootPath, rawPath)
+    assertProtectedRemoteWorkspacePath(displayPath)
+    return editRemoteHashlineFile({
+      displayPath,
+      rawEdits,
+      signal: opts?.signal,
+      read: () => this.readTextFile(rawPath, { signal: opts?.signal }),
+      computeDiff: (dp, oldName, b, a) => this.computeDiff(dp, oldName, b, a),
+      write: (content) =>
+        this.callRpc<unknown>('files.write', { worktree: this.worktreeSelector, relativePath: displayPath, content }, RUNTIME_RPC_TIMEOUT_MS, opts?.signal).then(() => undefined)
+    })
   }
 
   async deleteFile(rawPath: string, opts?: DirectBridgeWriteOptions) {

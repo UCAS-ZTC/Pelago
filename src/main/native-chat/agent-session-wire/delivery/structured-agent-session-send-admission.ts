@@ -27,6 +27,8 @@ export type StructuredSendAdmissionParams = {
   queuedImageCards?: boolean
   options?: Readonly<Record<string, string>>
   selection?: Readonly<Record<string, string>>
+  serverRoutedOptions?: Readonly<Record<string, string>>
+  serverRoutedSelection?: Readonly<Record<string, string>>
   optionsAgent?: StructuredAgentId
   userSend?: true
   personsMessage?: true
@@ -81,10 +83,13 @@ export async function admitStructuredAgentSessionSend(
     params.envelope.expectedRuntimeFence < record.providerSwitchedAtFence
   )
   // Never bake the outgoing harness's model/effort onto a send composed for a previous or pending harness.
+  const effectiveOptions = params.serverRoutedOptions ?? params.options
+  const effectiveSelection =
+    params.serverRoutedSelection !== undefined ? params.serverRoutedSelection : params.selection
   const captured =
     pendingSwitch || staleOptionsAgent || staleSwitchFence
       ? { options: undefined }
-      : captureStructuredExecutionOptions(ctx, params.options, params.selection)
+      : captureStructuredExecutionOptions(ctx, effectiveOptions, effectiveSelection)
   if ('refusal' in captured) {
     return { ok: false as const, refusal: captured.refusal }
   }

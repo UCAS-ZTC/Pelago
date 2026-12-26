@@ -25,6 +25,7 @@ export type PelagoDirectCompactToolController = {
   readonly totalAuthorizedToolCount: number
   getActiveTools: () => ModelFabricIrTool[]
   getAuthorizedTools: () => readonly ModelFabricIrTool[]
+  getInitialDeferredCategories: () => CompactToolCategory[]
   getDeferredCategories: () => CompactToolCategory[]
   isAuthorized: (toolName: string) => boolean
   isActive: (toolName: string) => boolean
@@ -153,6 +154,7 @@ export function createCompactToolController(
     getAuthorizedTools: () => authorizedList,
     isAuthorized: (toolName: string) => authorizedByName.has(toolName),
     isActive: (toolName: string) => activeNames.has(toolName),
+    getInitialDeferredCategories: () => [...initialDeferredByCategory.keys()],
     getDeferredCategories: () => [...computeRemainingByCategory().keys()],
     getActiveTools: () => {
       const tools: ModelFabricIrTool[] = [...compactCoreList]

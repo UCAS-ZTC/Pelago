@@ -250,7 +250,8 @@ export async function assembleTurnToolsAndBudget(input: {
     liveStandingInstructions: input.liveStandingInstructions,
     compactMode: compactToolsActive,
     preferHashlineEditing,
-    deferredToolCategories: compactToolController?.getDeferredCategories(),
+    // Keep deferred category list immutable across turns so Turn 2+ system prompt never busts Prompt Cache.
+    deferredToolCategories: compactToolController?.getInitialDeferredCategories(),
     maxStandingBytes: resolveStandingInstructionsMaxBytes(contextProfile.contextWindowTokens),
     toolsDisabled
   })

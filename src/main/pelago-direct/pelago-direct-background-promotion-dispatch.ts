@@ -38,6 +38,7 @@ export async function executeWithDirectBackgroundPromotion<TResult extends Promo
     call: PendingDirectToolCall
     parsedArgs: Record<string, unknown>
     ctx: DirectToolDispatchContext
+    defaultUntrustedSourceLabel?: string
     emitToolRow: (
       state: 'running' | 'completed' | 'failed',
       rawOutput?: string,
@@ -53,7 +54,7 @@ export async function executeWithDirectBackgroundPromotion<TResult extends Promo
     ) => Promise<void> | void
   }
 ): Promise<PromotableToolStepResult<TResult>> {
-  const { call, parsedArgs, ctx, emitToolRow, execute, onBackgroundSettled } = input
+  const { call, parsedArgs, ctx, defaultUntrustedSourceLabel, emitToolRow, execute, onBackgroundSettled } = input
   if (!ctx.backgroundJobs || !isPromotableDirectTool(call.name)) {
     return { promoted: false, result: await execute(ctx.signal) }
   }
@@ -64,6 +65,8 @@ export async function executeWithDirectBackgroundPromotion<TResult extends Promo
     label,
     secrets: ctx.secrets,
     foregroundSignal: ctx.signal,
+    shouldPromoteImmediately: () => Boolean(ctx.steering?.hasPending()),
+    ...(defaultUntrustedSourceLabel ? { defaultUntrustedSourceLabel } : {}),
     execute,
     onBackgroundSettled: async (job, result, error) => {
       await onBackgroundSettled(job, result, error)
@@ -169,6 +172,28 @@ export function collectApprovedSensitiveReadPaths(
     }
   }
   return approved
+}
+
+/** Defers `mcpBridge.endTurn()` while promoted `mcp__*` background jobs are still running. */
+export function endMcpBridgeTurnSafely(
+  mcpBridge: { endTurn: () => void } | undefined,
+  backgroundJobs: { listJobs: () => { jobId: string; status: string; toolName: string }[]; waitForJob: (id: string) => Promise<unknown> } | undefined
+): void {
+  if (!mcpBridge) {
+    return
+  }
+  const runningMcpIds =
+    backgroundJobs
+      ?.listJobs()
+      .filter((j) => j.status === 'running' && j.toolName.startsWith('mcp__'))
+      .map((j) => j.jobId) ?? []
+  if (runningMcpIds.length === 0) {
+    mcpBridge.endTurn()
+    return
+  }
+  void Promise.allSettled(runningMcpIds.map((id) => backgroundJobs!.waitForJob(id))).finally(() =>
+    mcpBridge.endTurn()
+  )
 }
 
 export function emitSandboxedDiffJournalItem(

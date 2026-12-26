@@ -36,8 +36,10 @@ export async function sendStructuredAgentSessionForClient(
   const typedBy = typedByOf(context)
   const actsForOwner =
     !typedBy || typedBy.by === 'host' || (typedBy.by === 'device' && typedBy.own === true)
-  let routedOptions = params.options
-  let routedSelection = params.selection
+  // Keep client-signed `params.options` / `params.selection` intact for `envelope.payloadFingerprint` verification;
+  // pass server-side policy routing overrides out-of-band via `serverRoutedOptions` / `serverRoutedSelection`.
+  let serverRoutedOptions: Readonly<Record<string, string>> | undefined
+  let serverRoutedSelection: Readonly<Record<string, string>> | undefined
   if (context.runtime.bots?.enabled?.()) {
     const bot = resolveBotForZtcEventSession(context.runtime, params.envelope.sessionId, undefined)
     if (bot) {
@@ -124,11 +126,11 @@ export async function sendStructuredAgentSessionForClient(
             !actsForOwner)
         ) {
           // `captureStructuredExecutionOptions` ignores `options` whenever `selection !== undefined`,
-          // so write the routed model into `selection` when desktop clients supply `selection`.
-          if (routedSelection !== undefined) {
-            routedSelection = { ...routedSelection, model: routed.turnModelId }
+          // so write the routed model into `serverRoutedSelection` when desktop clients supply `selection`.
+          if (params.selection !== undefined) {
+            serverRoutedSelection = { ...params.selection, model: routed.turnModelId }
           } else {
-            routedOptions = { ...routedOptions, model: routed.turnModelId }
+            serverRoutedOptions = { ...params.options, model: routed.turnModelId }
           }
         }
       }
@@ -137,8 +139,8 @@ export async function sendStructuredAgentSessionForClient(
   // Person provenance lets undelivered text recover as an ordinary queued card.
   const result = await host.send(structuredCallerFor(context), {
     ...params,
-    ...(routedOptions ? { options: routedOptions } : {}),
-    ...(routedSelection !== undefined ? { selection: routedSelection } : {}),
+    serverRoutedOptions,
+    serverRoutedSelection,
     body: { ...params.body, ...(typedBy ? { typedBy } : {}) },
     userSend: true,
     queuedImageCards: readsQueuedImageCards(context)

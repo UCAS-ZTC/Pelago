@@ -141,7 +141,7 @@ export function formatCompletedJobsForModelContext(
         MAX_PROMOTED_JOB_MODEL_INJECT_BYTES
       ).text
       const renderedBody = job.untrustedSourceLabel
-        ? untrustedContent(job.untrustedSourceLabel, bounded)
+        ? untrustedContent(job.untrustedSourceLabel, bounded.replace(/>{32,}/g, '>>>'))
         : bounded
       return [
         `[Background Job ${job.status === 'completed' ? 'Completed' : 'Failed'}: ${job.jobId}]`,
@@ -193,16 +193,17 @@ export function applyPromotedJobSettlement(
     scrubDirectToolText(rawText, secrets),
     MAX_PROMOTED_JOB_OUTPUT_BYTES
   ).text
+  if (result?.untrustedSourceLabel) {
+    job.untrustedSourceLabel = scrubDirectToolText(result.untrustedSourceLabel, secrets)
+  }
+  const safeOutput = job.untrustedSourceLabel ? scrubbed.replace(/>{32,}/g, '>>>') : scrubbed
   const isErr = result ? result.isError : true
   job.status = isErr ? 'failed' : 'completed'
   job.completedAt = Date.now()
-  job.output = scrubbed
+  job.output = safeOutput
   job.isError = isErr
   if (isErr) {
-    job.errorMessage = scrubbed
-  }
-  if (result?.untrustedSourceLabel) {
-    job.untrustedSourceLabel = scrubDirectToolText(result.untrustedSourceLabel, secrets)
+    job.errorMessage = safeOutput
   }
   return true
 }

@@ -5,6 +5,7 @@ import {
 } from './model-fabric-anthropic-response-codec'
 import { extractAnthropicCacheSignal } from './model-fabric-cache-signal'
 import { emptyIrUsage, isJsonRecord, type ModelFabricIrStopReason } from './model-fabric-ir-types'
+import { applySseRunawayToolArgsBreaker } from './model-fabric-sse-runaway-breaker'
 import {
   buildMalformedSseErrorEvent,
   buildStreamEndEvent,
@@ -31,12 +32,7 @@ type OpenAnthropicBlock = {
 function buildCloseEvents(open: OpenAnthropicBlock): ModelFabricStreamEvent[] {
   const events: ModelFabricStreamEvent[] = []
   if (open.blockKind === 'tool_call' && !open.sawInputDelta && open.initialInputJson) {
-    events.push({
-      kind: 'block_delta',
-      blockKey: open.blockKey,
-      deltaType: 'tool_args',
-      text: open.initialInputJson
-    })
+    events.push({ kind: 'block_delta', blockKey: open.blockKey, deltaType: 'tool_args', text: open.initialInputJson })
   }
   events.push({
     kind: 'block_stop',
@@ -47,7 +43,7 @@ function buildCloseEvents(open: OpenAnthropicBlock): ModelFabricStreamEvent[] {
   return events
 }
 
-export async function* parseAnthropicSseStream(
+async function* parseRawAnthropicSseStream(
   body: ReadableStream<Uint8Array>,
   options: ModelFabricStreamParserOptions
 ): AsyncGenerator<ModelFabricStreamEvent> {
@@ -197,44 +193,15 @@ export async function* parseAnthropicSseStream(
       const delta = parsed.delta
       if (delta.type === 'text_delta' && typeof delta.text === 'string' && delta.text) {
         yield { kind: 'block_delta', blockKey: open.blockKey, deltaType: 'text', text: delta.text }
-      } else if (
-        delta.type === 'thinking_delta' &&
-        typeof delta.thinking === 'string' &&
-        delta.thinking
-      ) {
-        yield {
-          kind: 'block_delta',
-          blockKey: open.blockKey,
-          deltaType: 'thinking',
-          text: delta.thinking
-        }
-      } else if (
-        delta.type === 'signature_delta' &&
-        typeof delta.signature === 'string' &&
-        delta.signature
-      ) {
+      } else if (delta.type === 'thinking_delta' && typeof delta.thinking === 'string' && delta.thinking) {
+        yield { kind: 'block_delta', blockKey: open.blockKey, deltaType: 'thinking', text: delta.thinking }
+      } else if (delta.type === 'signature_delta' && typeof delta.signature === 'string' && delta.signature) {
         const remaining = MAX_SIGNATURE_CHARS - open.signature.length
-        if (remaining > 0) {
-          open.signature += delta.signature.slice(0, remaining)
-        }
-        yield {
-          kind: 'block_delta',
-          blockKey: open.blockKey,
-          deltaType: 'thinking_signature',
-          text: delta.signature
-        }
-      } else if (
-        delta.type === 'input_json_delta' &&
-        typeof delta.partial_json === 'string' &&
-        delta.partial_json
-      ) {
+        if (remaining > 0) { open.signature += delta.signature.slice(0, remaining) }
+        yield { kind: 'block_delta', blockKey: open.blockKey, deltaType: 'thinking_signature', text: delta.signature }
+      } else if (delta.type === 'input_json_delta' && typeof delta.partial_json === 'string' && delta.partial_json) {
         open.sawInputDelta = true
-        yield {
-          kind: 'block_delta',
-          blockKey: open.blockKey,
-          deltaType: 'tool_args',
-          text: delta.partial_json
-        }
+        yield { kind: 'block_delta', blockKey: open.blockKey, deltaType: 'tool_args', text: delta.partial_json }
       }
       continue
     }
@@ -303,4 +270,11 @@ export async function* parseAnthropicSseStream(
       : stopReason
     : 'incomplete'
   yield buildStreamEndEvent(finalStop, { ...usage }, malformedEventCount)
+}
+
+export async function* parseAnthropicSseStream(
+  body: ReadableStream<Uint8Array>,
+  options: ModelFabricStreamParserOptions
+): AsyncGenerator<ModelFabricStreamEvent> {
+  yield* applySseRunawayToolArgsBreaker(parseRawAnthropicSseStream(body, options))
 }

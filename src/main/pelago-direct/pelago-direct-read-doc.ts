@@ -131,6 +131,8 @@ export async function execDirectReadFile(
   const outlineOnly = args.outline_only === true
   const hashline = args.hashline === true
   const overflowRes = await resolveSessionOverflowReadPath(ctx.sessionId, rawPath, ctx.overflowBaseDir)
+  const overflowUntrustedLabel =
+    overflowRes.kind === 'allowed' ? overflowRes.untrustedSourceLabel : undefined
   const bridge = overflowRes.kind === 'allowed' ? undefined : getSessionWorkspaceBridge(ctx.sessionId)
   const isRemoteBridge = Boolean(bridge && bridge.kind !== 'local')
   let targetPath = overflowRes.kind === 'allowed' ? overflowRes.targetPath : rawPath
@@ -216,7 +218,8 @@ export async function execDirectReadFile(
       const mapText =
         documentMap ??
         `[Document Map] ${displayPath} — ${content ? content.split(/\r?\n/).length : 0} line(s)${parsedDoc.pageCount ? `, ${parsedDoc.pageCount} page(s)` : ''}`
-      const untrustedLabel = resolveReadUntrustedLabel(displayPath, targetPath, isRichDoc, isExternalReadonly)
+      const untrustedLabel =
+        overflowUntrustedLabel ?? resolveReadUntrustedLabel(displayPath, targetPath, isRichDoc, isExternalReadonly)
       return {
         text: [mapText, ocrNotice, truncationNotice].filter(Boolean).join('\n'),
         isError: false,
@@ -259,7 +262,8 @@ export async function execDirectReadFile(
         `[Document Map · Text] ${displayPath} — ${lines.length} line(s)`,
         ...(headings.length > 0 ? headings.map((h) => `- ${h.text.slice(0, 100)} (L${h.line})`) : [])
       ].join('\n')
-      const untrustedLabel = resolveReadUntrustedLabel(displayPath, targetPath, isRichDoc, isExternalReadonly)
+      const untrustedLabel =
+        overflowUntrustedLabel ?? resolveReadUntrustedLabel(displayPath, targetPath, isRichDoc, isExternalReadonly)
       return {
         text: summary,
         isError: false,
@@ -268,7 +272,8 @@ export async function execDirectReadFile(
     }
   }
 
-  const untrustedLabel = resolveReadUntrustedLabel(displayPath, targetPath, isRichDoc, isExternalReadonly)
+  const untrustedLabel =
+    overflowUntrustedLabel ?? resolveReadUntrustedLabel(displayPath, targetPath, isRichDoc, isExternalReadonly)
   const withFence = (res: DirectToolExecutionOutput): DirectToolExecutionOutput =>
     untrustedLabel && !res.isError ? { ...res, untrustedSourceLabel: untrustedLabel } : res
 

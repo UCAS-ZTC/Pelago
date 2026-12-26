@@ -6,7 +6,10 @@ import type {
   ModelFabricIrPart,
   ModelFabricIrUsage
 } from '../model-fabric/model-fabric-ir-types'
-import type { PelagoDirectCompactToolController } from './pelago-direct-compact-tools'
+import {
+  ENABLE_TOOLS_TOOL_NAME,
+  type PelagoDirectCompactToolController
+} from './pelago-direct-compact-tools'
 import {
   buildDirectContextUsage,
   getSessionCalibrationState,
@@ -110,8 +113,12 @@ export async function executeDirectIterationTools(input: {
       params.vaultProxyEnabled ?? false,
       params.hasControlledBrowser ?? false
     )
+  const enableToolsDef = activeCtrl
+    ?.getActiveTools()
+    .find((t) => t.name === ENABLE_TOOLS_TOOL_NAME)
+  const repairCatalog = enableToolsDef ? [...authorizedTools, enableToolsDef] : authorizedTools
   const healedCalls = iterOut.toolCalls.map((call) => {
-    const healed = healDirectToolCall(call, authorizedTools)
+    const healed = healDirectToolCall(call, repairCatalog)
     return healed.changed ? { ...call, name: healed.name, argsJson: healed.argsJson } : call
   })
   const supportsVision = await resolveDirectModelSupportsVision(

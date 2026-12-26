@@ -1,10 +1,15 @@
 // Comprehensive unit tests for W1-02: Stream-level DSML/Qwen leak recovery & 16 KB runaway circuit breaker.
 import { describe, expect, it } from 'vitest'
+import { streamCrossProtocolSse } from './model-fabric-protocol-bridge'
+import { parseAnthropicSseStream } from './model-fabric-sse-anthropic-parser'
+import { parseGeminiSseStream } from './model-fabric-sse-gemini-parser'
 import { parseOpenAiChatSseStream } from './model-fabric-sse-openai-chat-parser'
+import { parseOpenAiResponsesSseStream } from './model-fabric-sse-responses-parser'
 import {
   detectRunawayToolArgsUnit,
   RUNAWAY_TOOL_ARGS_ERROR_CODE,
-  RUNAWAY_TOOL_ARGS_WINDOW_CHARS
+  RUNAWAY_TOOL_ARGS_WINDOW_CHARS,
+  RunawayToolArgsBreaker
 } from './model-fabric-sse-tool-recovery'
 import type { ModelFabricStreamEvent } from './model-fabric-stream-ir-types'
 
@@ -283,5 +288,202 @@ describe('W1-02: 16 KB runaway repetitive-argument circuit breaker', () => {
     expect(cancelled).toBe(true)
     // Stopped right after 16 KB (~27-35 chunks), nowhere near 1,000 chunks!
     expect(pullsEmitted).toBeLessThan(45)
+  })
+
+  it('[P0-04] never executes <tool_call> or DSML examples inside Markdown code fences (``` / ~~~) or inline backticks', async () => {
+    const fencedBacktick =
+      'Here is an example:\n```xml\n<tool_call>{"name":"read_file","arguments":{"path":"README.md"}}</tool_call>\n```\nDone.'
+    const backtickEvents = await collectStream(
+      parseOpenAiChatSseStream(buildSseFromTextChunks(splitFixedChunks(fencedBacktick, 3)), {
+        model: 'qwen2.5:14b',
+        allowedToolNames: new Set(['read_file'])
+      })
+    )
+    expect(backtickEvents.some((e) => e.kind === 'block_start' && e.blockKind === 'tool_call')).toBe(false)
+    const backtickText = backtickEvents
+      .filter((e): e is Extract<ModelFabricStreamEvent, { kind: 'block_delta' }> => e.kind === 'block_delta' && e.deltaType === 'text')
+      .map((e) => e.text)
+      .join('')
+    expect(backtickText).toBe(fencedBacktick)
+    expect(backtickEvents.at(-1)).toMatchObject({ kind: 'stream_end', stopReason: 'end_turn' })
+
+    const fencedTilde =
+      'Example:\n~~~\n<\uFF5CDSML\uFF5Cfunction_calls>\n<\uFF5CDSML\uFF5Cinvoke name="read_file"></\uFF5CDSML\uFF5Cinvoke>\n</\uFF5CDSML\uFF5Cfunction_calls>\n~~~\nEnd.'
+    const tildeEvents = await collectStream(
+      parseOpenAiChatSseStream(buildSseFromTextChunks(splitFixedChunks(fencedTilde, 5)), {
+        model: 'deepseek-chat',
+        allowedToolNames: new Set(['read_file'])
+      })
+    )
+    expect(tildeEvents.some((e) => e.kind === 'block_start' && e.blockKind === 'tool_call')).toBe(false)
+
+    const inlineCode =
+      'Single `<tool_call>{"name":"read_file","arguments":{"path":"a.ts"}}</tool_call>` and double ``<tool_call>{"name":"read_file","arguments":{"path":"b.ts"}}</tool_call>``.'
+    const inlineEvents = await collectStream(
+      parseOpenAiChatSseStream(buildSseFromTextChunks(splitFixedChunks(inlineCode, 4)), {
+        model: 'qwen2.5:14b',
+        allowedToolNames: new Set(['read_file'])
+      })
+    )
+    expect(inlineEvents.some((e) => e.kind === 'block_start' && e.blockKind === 'tool_call')).toBe(false)
+
+    // Real leaked call AFTER closing a Markdown code fence MUST still recover!
+    const fenceThenReal =
+      '```xml\n<tool_call>{"name":"read_file","arguments":{"path":"example.ts"}}</tool_call>\n```\n' +
+      '<tool_call>{"name":"read_file","arguments":{"path":"real.ts"}}</tool_call>'
+    const mixedEvents = await collectStream(
+      parseOpenAiChatSseStream(buildSseFromTextChunks(splitFixedChunks(fenceThenReal, 6)), {
+        model: 'qwen2.5:14b',
+        allowedToolNames: new Set(['read_file'])
+      })
+    )
+    const recoveredArgs = mixedEvents
+      .filter((e): e is Extract<ModelFabricStreamEvent, { kind: 'block_delta' }> => e.kind === 'block_delta' && e.deltaType === 'tool_args')
+      .map((e) => JSON.parse(e.text))
+    expect(recoveredArgs).toEqual([{ path: 'real.ts' }])
+  })
+
+  it('[P0-04] fails closed when allowedToolNames is omitted in parser and streamCrossProtocolSse', async () => {
+    const leak = '<tool_call>{"name":"read_file","arguments":{"path":"README.md"}}</tool_call>'
+    const omittedEvents = await collectStream(
+      parseOpenAiChatSseStream(buildSseFromTextChunks([leak]), { model: 'qwen2.5:14b' })
+    )
+    expect(omittedEvents.some((e) => e.kind === 'block_start' && e.blockKind === 'tool_call')).toBe(false)
+
+    const emittedNoTools: string[] = []
+    await streamCrossProtocolSse({
+      incomingProtocol: 'anthropic-messages',
+      upstreamProtocol: 'openai-chat',
+      body: buildSseFromTextChunks([leak]),
+      writeText: (t) => { emittedNoTools.push(t) },
+      model: 'qwen2.5:14b'
+    })
+    expect(emittedNoTools.join('')).not.toContain('"type":"tool_use"')
+
+    const emittedWithTools: string[] = []
+    await streamCrossProtocolSse({
+      incomingProtocol: 'anthropic-messages',
+      upstreamProtocol: 'openai-chat',
+      body: buildSseFromTextChunks([leak]),
+      writeText: (t) => { emittedWithTools.push(t) },
+      model: 'qwen2.5:14b',
+      allowedToolNames: new Set(['read_file'])
+    })
+    expect(emittedWithTools.join('')).toContain('"type":"tool_use"')
+  })
+
+  it('[P1-4] enforces 16 KB runaway breaker across Anthropic, OpenAI Responses (function + custom), Gemini & throttles cleanly', async () => {
+    const enc = new TextEncoder()
+    const chunk = 'repeat_unit '.repeat(128) // 1536 chars
+
+    // 1. Anthropic Messages SSE runaway input_json_delta
+    let anthPulls = 0
+    let anthCancelled = false
+    const anthStream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        anthPulls += 1
+        if (anthPulls === 1) {
+          controller.enqueue(enc.encode(`event: message_start\ndata: ${JSON.stringify({ type: 'message_start', message: { id: 'm1', model: 'claude' } })}\n\nevent: content_block_start\ndata: ${JSON.stringify({ type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id: 'tu1', name: 'write_file', input: {} } })}\n\n`))
+          return
+        }
+        if (anthPulls > 100) { controller.close(); return }
+        controller.enqueue(enc.encode(`event: content_block_delta\ndata: ${JSON.stringify({ type: 'content_block_delta', index: 0, delta: { type: 'input_json_delta', partial_json: chunk } })}\n\n`))
+      },
+      cancel() { anthCancelled = true }
+    })
+    const anthEvents = await collectStream(parseAnthropicSseStream(anthStream, { model: 'claude' }))
+    expect(anthEvents.find((e) => e.kind === 'stream_error')).toMatchObject({ code: RUNAWAY_TOOL_ARGS_ERROR_CODE })
+    expect(anthCancelled).toBe(true)
+    expect(anthPulls).toBeLessThan(25)
+
+    // 2. OpenAI Responses SSE runaway function_call AND custom_tool_call
+    const respBody = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(enc.encode(`data: ${JSON.stringify({ type: 'response.created', response: { id: 'r1', model: 'gpt-5' } })}\n\ndata: ${JSON.stringify({ type: 'response.output_item.added', output_index: 0, item: { id: 'fc1', type: 'function_call', call_id: 'c1', name: 'write_file' } })}\n\n`))
+        for (let i = 0; i < 16; i += 1) {
+          controller.enqueue(enc.encode(`data: ${JSON.stringify({ type: 'response.function_call_arguments.delta', item_id: 'fc1', delta: chunk })}\n\n`))
+        }
+        controller.close()
+      }
+    })
+    const respEvents = await collectStream(parseOpenAiResponsesSseStream(respBody, { model: 'gpt-5' }))
+    expect(respEvents.find((e) => e.kind === 'stream_error')).toMatchObject({ code: RUNAWAY_TOOL_ARGS_ERROR_CODE })
+
+    const customRespBody = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(enc.encode(`data: ${JSON.stringify({ type: 'response.output_item.added', output_index: 0, item: { id: 'ct1', type: 'custom_tool_call', call_id: 'c2', name: 'apply_patch' } })}\n\n`))
+        for (let i = 0; i < 16; i += 1) {
+          controller.enqueue(enc.encode(`data: ${JSON.stringify({ type: 'response.custom_tool_call_input.delta', item_id: 'ct1', delta: chunk })}\n\n`))
+        }
+        controller.close()
+      }
+    })
+    const customEvents = await collectStream(parseOpenAiResponsesSseStream(customRespBody, { model: 'gpt-5' }))
+    expect(customEvents.find((e) => e.kind === 'stream_error')).toMatchObject({ code: RUNAWAY_TOOL_ARGS_ERROR_CODE })
+
+    // 3. Gemini SSE runaway functionCall args
+    const gemBody = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(enc.encode(`data: ${JSON.stringify({ candidates: [{ content: { parts: [{ functionCall: { name: 'write_file', args: { content: 'gem_loop '.repeat(2200) } } }] }, finishReason: 'STOP' }] })}\n\n`))
+        controller.close()
+      }
+    })
+    const gemEvents = await collectStream(parseGeminiSseStream(gemBody, { model: 'gemini-2.5-pro' }))
+    expect(gemEvents.find((e) => e.kind === 'stream_error')).toMatchObject({ code: RUNAWAY_TOOL_ARGS_ERROR_CODE })
+
+    // 4. Throttle sanity: 28 KB legitimate non-repeating args in tiny 32-char deltas stays clean & fast.
+    const breaker = new RunawayToolArgsBreaker()
+    breaker.register('k1', 'write_file')
+    const valid = Array.from({ length: 700 }, (_, i) => `const line_${i} = ${i * 17};\n`).join('')
+    for (let i = 0; i < valid.length; i += 32) {
+      expect(breaker.observe('k1', valid.slice(i, i + 32))).toBeNull()
+    }
+    expect(breaker.checkFinal('k1')).toBeNull()
+  })
+
+  it('[P2-3] preserves trailing prose after bare DSML invoke, avoids truncating fenced JSON in <tool_call>, and catches stream_end runaway', async () => {
+    // 1. Bare <|DSML|invoke> closes on </|DSML|invoke> and preserves trailing prose
+    const bareInvoke =
+      '<\uFF5CDSML\uFF5Cinvoke name="read_file"><\uFF5CDSML\uFF5Cparameter name="path" string="true">a.ts</\uFF5CDSML\uFF5Cparameter></\uFF5CDSML\uFF5Cinvoke>\nTrailing prose stays intact.'
+    const bareEvents = await collectStream(
+      parseOpenAiChatSseStream(buildSseFromTextChunks(splitFixedChunks(bareInvoke, 8)), {
+        model: 'deepseek-chat',
+        allowedToolNames: new Set(['read_file'])
+      })
+    )
+    const bareText = bareEvents
+      .filter((e): e is Extract<ModelFabricStreamEvent, { kind: 'block_delta' }> => e.kind === 'block_delta' && e.deltaType === 'text')
+      .map((e) => e.text)
+      .join('')
+    expect(bareText).toContain('Trailing prose stays intact.')
+    expect(bareEvents.some((e) => e.kind === 'block_start' && e.blockKind === 'tool_call' && e.name === 'read_file')).toBe(true)
+
+    // 2. Fenced JSON inside <tool_call> containing literal </tool_call> inside a string value
+    const fencedJsonLeak =
+      '<tool_call>\n```json\n{"name":"write_file","arguments":{"content":"literal </tool_call> tag"}}\n```\n</tool_call>'
+    const fencedEvents = await collectStream(
+      parseOpenAiChatSseStream(buildSseFromTextChunks(splitFixedChunks(fencedJsonLeak, 10)), {
+        model: 'qwen2.5:14b',
+        allowedToolNames: new Set(['write_file'])
+      })
+    )
+    const fencedArgs = fencedEvents
+      .filter((e): e is Extract<ModelFabricStreamEvent, { kind: 'block_delta' }> => e.kind === 'block_delta' && e.deltaType === 'tool_args')
+      .map((e) => JSON.parse(e.text))
+    expect(fencedArgs).toEqual([{ content: 'literal </tool_call> tag' }])
+
+    // 3. stream_end without prior block_stop still checks runawayUnit!
+    const { applyOpenAiChatSseToolRecovery } = await import('./model-fabric-sse-tool-recovery')
+    const rawRunawayEnd = (async function* (): AsyncGenerator<ModelFabricStreamEvent> {
+      yield { kind: 'block_start', blockKey: 'tx0', blockKind: 'text' }
+      yield { kind: 'block_delta', blockKey: 'tx0', deltaType: 'text', text: `<tool_call>{"a":"${'z '.repeat(8180)}` }
+      // Push just over 16 KB with unchecked remainder then jump straight to stream_end (no block_stop)
+      yield { kind: 'block_delta', blockKey: 'tx0', deltaType: 'text', text: 'z '.repeat(20) }
+      yield { kind: 'stream_end', stopReason: 'end_turn' }
+    })()
+    const endEvents = await collectStream(
+      applyOpenAiChatSseToolRecovery(rawRunawayEnd, { allowedToolNames: new Set(['write_file']) })
+    )
+    expect(endEvents.find((e) => e.kind === 'stream_error')).toMatchObject({ code: RUNAWAY_TOOL_ARGS_ERROR_CODE })
   })
 })

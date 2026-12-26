@@ -238,6 +238,16 @@ export function formatDirectReadLine(lineNumber: number, text: string, hashline:
   return hashline ? formatHashlineLine(lineNumber, text) : `${lineNumber}: ${text}`
 }
 
+/** Returns true when `buf` starts with a UTF-8 BOM (`EF BB BF`). */
+export function hasUtf8Bom(buf: Buffer): boolean {
+  return buf.byteLength >= 3 && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf
+}
+
+/** Re-prepends UTF-8 BOM when the original file had one so edits never strip BOM bytes. */
+export function preserveUtf8Bom(content: string, hadBom: boolean): string {
+  return hadBom && !content.startsWith('\uFEFF') ? `\uFEFF${content}` : content
+}
+
 /** Applies anchored `hashline_edits` to a file's text content with stale-hash and nearby re-anchor guards. */
 export function applyDirectHashlineEditsToText(
   displayPath: string,

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, posix } from 'node:path'
 import { createTwoFilesPatch } from 'diff'
 import type { DirectToolDiff } from '../pelago-direct-file-io'
+import type { DirectHashlineEditResult } from '../pelago-direct-hashline-file-io'
 import { assertCleanRawPath, PathSandboxError } from '../pelago-direct-path-primitives'
 import type { DirectShellResult } from '../pelago-direct-shell-runner'
 
@@ -85,6 +86,11 @@ export type DirectWorkspaceBridge = {
   ): Promise<
     { replacements: number; displayPath: string; diff?: DirectToolDiff } | { errorText: string }
   >
+  editHashlineFile(
+    rawPath: string,
+    rawEdits: readonly unknown[],
+    opts?: DirectBridgeWriteOptions
+  ): Promise<DirectHashlineEditResult>
   deleteFile(rawPath: string, opts?: DirectBridgeWriteOptions): Promise<{ displayPath: string }>
   listFiles(
     args: DirectBridgeListArgs,

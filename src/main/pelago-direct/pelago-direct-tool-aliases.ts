@@ -11,20 +11,75 @@ export const HIGH_RISK_TOOL_PARAMETERS: ReadonlySet<string> = new Set([
   'delete',
   'force',
   'overwrite',
-  'rm'
+  'rm',
+  'path',
+  'cwd',
+  'submit',
+  'method'
 ])
 
-/** Destructive tools that must NEVER be fuzzy-guessed via edit-distance typo matching. */
-const NO_FUZZY_TOOL_TARGETS: ReadonlySet<string> = new Set(['delete_file', 'run_shell'])
+/** Token-level high-risk terms matched inside compound snake_case / kebab-case / camelCase keys. */
+const HIGH_RISK_COMPOUND_TOKENS: ReadonlySet<string> = new Set([
+  'command',
+  'cmd',
+  'url',
+  'uri',
+  'endpoint',
+  'delete',
+  'force',
+  'overwrite',
+  'rm',
+  'path',
+  'cwd',
+  'workdir',
+  'submit',
+  'method',
+  'destroy',
+  'purge',
+  'drop'
+])
+
+/** Destructive or side-effecting tools that must NEVER be fuzzy-guessed via edit-distance typo matching. */
+export const NO_FUZZY_TOOL_TARGETS: ReadonlySet<string> = new Set([
+  'delete_file',
+  'run_shell',
+  'write_file',
+  'edit_file',
+  'vault_http_request',
+  'im_send_file',
+  'a2a_delegate',
+  'delegation_dispatch',
+  'code_task_start',
+  'browser_click',
+  'browser_type'
+])
 const TOOL_NAMESPACE_RE = /^[A-Za-z0-9_-]+(?:[:./][A-Za-z0-9_-]+)*[:./]([A-Za-z0-9_-]+)$/
 
 export const normalizeToolIdent = (raw: string): string =>
   raw.toLowerCase().replace(/[^a-z0-9]/g, '')
 
+function splitToolIdentTokens(raw: string): string[] {
+  return raw
+    .trim()
+    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1_$2')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+}
+
 export function isHighRiskToolParameter(paramName: string): boolean {
   const lower = paramName.trim().toLowerCase()
   const norm = normalizeToolIdent(paramName)
-  return HIGH_RISK_TOOL_PARAMETERS.has(lower) || HIGH_RISK_TOOL_PARAMETERS.has(norm)
+  if (HIGH_RISK_TOOL_PARAMETERS.has(lower) || HIGH_RISK_TOOL_PARAMETERS.has(norm)) {
+    return true
+  }
+  return splitToolIdentTokens(paramName).some((tok) => HIGH_RISK_COMPOUND_TOKENS.has(tok))
+}
+
+export function isNoFuzzyToolTarget(toolName: string): boolean {
+  const lower = toolName.trim().toLowerCase()
+  return NO_FUZZY_TOOL_TARGETS.has(lower) || lower.startsWith('mcp__')
 }
 
 /** Curated safe tool-name aliases (normalized -> candidate Pelago Direct tool names). */
@@ -67,16 +122,9 @@ export const SAFE_TOOL_NAME_ALIASES: Readonly<Record<string, readonly string[]>>
 
 /**
  * Curated safe argument-name aliases (normalized -> candidate schema property names).
- * NEVER maps into high-risk/destructive targets (`command`, `url`, `delete`, `force`, `overwrite`, `rm`).
+ * NEVER maps into high-risk/destructive targets (`command`, `url`, `delete`, `force`, `overwrite`, `rm`, `path`, `cwd`, `submit`, `method`).
  */
 export const SAFE_ARG_KEY_ALIASES: Readonly<Record<string, readonly string[]>> = {
-  filepath: ['path', 'file_path'],
-  path: ['file_path', 'path'],
-  file: ['path', 'file_path'],
-  filename: ['path', 'file_path'],
-  targetfile: ['path', 'file_path'],
-  targetpath: ['path', 'file_path'],
-  absolutepath: ['path', 'file_path'],
   startline: ['start_line'],
   fromline: ['start_line'],
   offset: ['start_line'],
@@ -99,11 +147,6 @@ export const SAFE_ARG_KEY_ALIASES: Readonly<Record<string, readonly string[]>> =
   regexp: ['pattern'],
   search: ['pattern', 'query', 'old_text'],
   keyword: ['query', 'pattern'],
-  directory: ['path', 'cwd'],
-  dir: ['path', 'cwd'],
-  folder: ['path', 'cwd'],
-  workingdir: ['cwd'],
-  workingdirectory: ['cwd'],
   timeout: ['timeout_ms'],
   contents: ['content'],
   body: ['content'],
@@ -216,7 +259,7 @@ export function resolveDirectToolName(
   if (reqNorm.length >= 5) {
     const fuzzyMatches: string[] = []
     for (const name of names) {
-      if (!NO_FUZZY_TOOL_TARGETS.has(name) && isBoundedEditDistanceOne(reqNorm, normalizeToolIdent(name))) {
+      if (!isNoFuzzyToolTarget(name) && isBoundedEditDistanceOne(reqNorm, normalizeToolIdent(name))) {
         fuzzyMatches.push(name)
       }
     }

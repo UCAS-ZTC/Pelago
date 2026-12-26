@@ -23,6 +23,11 @@ const APPROVAL_WAIT_A2A_RE =
   /^Waiting for Founder approval before delegating to external A2A peer "(.+?)"(?: \((.+?)\))?\. Check Home Briefing, Org Governance, or IM\.$/
 const APPROVAL_WAIT_GENERIC_RE =
   /^Waiting for Founder approval \((.+?)\): (.+?)\.$/
+const BG_JOB_PROMOTED_RE =
+  /^Promoted (.+) to background job ([^\s]+) to handle your new steering message\.$/
+const BG_JOB_SETTLED_RE =
+  /^Background job ([^\s]+) \((.+)\) (completed|failed)\.$/
+const RUNAWAY_TOOL_ARGS_RE = /^runaway_tool_args:/i
 const UPSTREAM_STREAM_RESET_RE = /^upstream_stream_reset:/i
 const UPSTREAM_HTML_RESPONSE_RE = /^upstream_html_response:/i
 const MALFORMED_SSE_WARNING_RE =
@@ -41,7 +46,8 @@ export function isPelagoDirectDiagnosticNotice(text: string): boolean {
     UPSTREAM_STREAM_RESET_RE.test(trimmed) ||
     UPSTREAM_HTML_RESPONSE_RE.test(trimmed) ||
     MALFORMED_SSE_FALLBACK_RE.test(trimmed) ||
-    REASONING_ONLY_EMPTY_RE.test(trimmed)
+    REASONING_ONLY_EMPTY_RE.test(trimmed) ||
+    RUNAWAY_TOOL_ARGS_RE.test(trimmed)
   )
 }
 
@@ -95,6 +101,12 @@ export function localizePelagoDirectTurnNotice(text: string, t: Translate): stri
     return t(
       'pelago.direct.reasoningOnlyEmptyResponse',
       'The model produced only reasoning tokens without a final reply. Please retry.'
+    )
+  }
+  if (RUNAWAY_TOOL_ARGS_RE.test(trimmed)) {
+    return t(
+      'pelago.uxGuards.errorRunawayToolArgs',
+      'Tool arguments degenerated into a repetitive loop and were stopped automatically — please retry.'
     )
   }
   if (PELAGO_TURN_FAILED_RE.test(trimmed)) {
@@ -191,6 +203,28 @@ export function localizePelagoDirectTurnNotice(text: string, t: Translate): stri
       'Waiting for Founder approval before executing: {{summary}} (open Home Briefing or Org Governance to review and approve).',
       { summary: genWait[2] }
     )
+  }
+  const bgPromoted = BG_JOB_PROMOTED_RE.exec(trimmed)
+  if (bgPromoted?.[1] && bgPromoted[2]) {
+    return t(
+      'pelago.direct.backgroundJobPromoted',
+      'Promoted {{label}} to background job {{jobId}} to handle your new steering message.',
+      { label: bgPromoted[1], jobId: bgPromoted[2] }
+    )
+  }
+  const bgSettled = BG_JOB_SETTLED_RE.exec(trimmed)
+  if (bgSettled?.[1] && bgSettled[2] && bgSettled[3]) {
+    return bgSettled[3] === 'completed'
+      ? t(
+          'pelago.direct.backgroundJobCompleted',
+          'Background job {{jobId}} ({{label}}) completed.',
+          { jobId: bgSettled[1], label: bgSettled[2] }
+        )
+      : t(
+          'pelago.direct.backgroundJobFailed',
+          'Background job {{jobId}} ({{label}}) failed.',
+          { jobId: bgSettled[1], label: bgSettled[2] }
+        )
   }
   return text
 }

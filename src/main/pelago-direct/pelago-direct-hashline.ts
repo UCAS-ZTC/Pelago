@@ -8,13 +8,16 @@ import {
   formatHashlineText,
   HashlineMismatchError,
   MAX_HASHLINE_REANCHOR_RADIUS,
+  normalizeRawHashlineEditEntry,
   parseHashlineAnchor,
+  splitHashlineLinesWithEol,
   type HashlineAnchor,
   type HashlineApplyFailure,
   type HashlineApplyResult,
   type HashlineApplySuccess,
   type HashlineEditInput,
   type HashlineEditOpKind,
+  type HashlineLineEntry,
   type HashlineMismatch,
   type HashlineReanchorNote
 } from './pelago-direct-hashline-format'
@@ -129,47 +132,6 @@ function extractEditLines(edit: HashlineEditInput): string[] {
   throw new Error(`Hashline "${edit.op}" edit requires "content" (string) or "lines" (string[]).`)
 }
 
-function normalizeRawEditEntry(raw: unknown, index: number): HashlineEditInput {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    throw new Error(`hashline_edits[${index}] must be an object.`)
-  }
-  const rec = raw as Record<string, unknown>
-  const rawOp = typeof rec.op === 'string' ? rec.op.trim().toLowerCase() : ''
-  const op: HashlineEditOpKind | null =
-    rawOp === 'replace' || rawOp === 'insert_after' || rawOp === 'delete' ? rawOp : null
-  if (!op) {
-    throw new Error(`hashline_edits[${index}].op must be "replace", "insert_after", or "delete".`)
-  }
-  const anchorRaw =
-    typeof rec.anchor === 'string'
-      ? rec.anchor
-      : typeof rec.ref === 'string'
-        ? rec.ref
-        : typeof rec.pos === 'string'
-          ? rec.pos
-          : ''
-  if (!anchorRaw.trim()) {
-    throw new Error(`hashline_edits[${index}] requires a non-empty "anchor" (e.g. "42#a7").`)
-  }
-  const endRaw =
-    typeof rec.end_anchor === 'string'
-      ? rec.end_anchor
-      : typeof rec.end_ref === 'string'
-        ? rec.end_ref
-        : typeof rec.end === 'string'
-          ? rec.end
-          : undefined
-  const content = typeof rec.content === 'string' ? rec.content : undefined
-  const lines = Array.isArray(rec.lines) ? rec.lines.map((v) => String(v)) : undefined
-  return {
-    op,
-    anchor: anchorRaw,
-    ...(endRaw?.trim() ? { end_anchor: endRaw } : {}),
-    ...(content !== undefined ? { content } : {}),
-    ...(lines !== undefined ? { lines } : {})
-  }
-}
-
 /** Applies anchored hashline edits atomically with stale-hash checks and bounded nearby re-anchoring. */
 export function applyHashlineEdits(
   text: string,
@@ -181,15 +143,17 @@ export function applyHashlineEdits(
   }
   const rawRadius = options.reanchorRadius ?? DEFAULT_HASHLINE_REANCHOR_RADIUS
   const radius = Math.max(0, Math.min(MAX_HASHLINE_REANCHOR_RADIUS, Math.floor(rawRadius)))
-  const eol = text.includes('\r\n') ? '\r\n' : '\n'
-  const fileLines = text.length === 0 ? [] : text.split(/\r?\n/)
+  const hasBom = text.startsWith('\uFEFF')
+  const body = hasBom ? text.slice(1) : text
+  const { entries: origEntries, dominantEol } = splitHashlineLinesWithEol(body)
+  const fileLines = origEntries.map((entry) => entry.text)
   const mismatches: HashlineMismatch[] = []
   const reanchored: HashlineReanchorNote[] = []
   const prepared: PreparedEdit[] = []
 
   try {
     for (let i = 0; i < rawEdits.length; i += 1) {
-      const edit = normalizeRawEditEntry(rawEdits[i], i)
+      const edit = normalizeRawHashlineEditEntry(rawEdits[i], i)
       const startRes = resolveAnchorWithNearbyReanchor(parseHashlineAnchor(edit.anchor), fileLines, radius)
       if (!startRes.ok) {
         mismatches.push(startRes.mismatch)
@@ -245,6 +209,19 @@ export function applyHashlineEdits(
       }
     }
   }
+  for (const ins of prepared) {
+    if (ins.op !== 'insert_after') {
+      continue
+    }
+    const overlap = mutating.find((m) => m.startLine <= ins.startLine && ins.startLine <= m.endLine)
+    if (overlap) {
+      return {
+        ok: false,
+        errorText: `Overlapping hashline edit ranges: insert_after line ${ins.startLine} overlaps ${overlap.op} lines ${overlap.startLine}-${overlap.endLine}.`,
+        mismatches: []
+      }
+    }
+  }
 
   const ordered = prepared.toSorted((a, b) => {
     const aLine = a.op === 'insert_after' ? a.startLine : a.endLine
@@ -252,29 +229,59 @@ export function applyHashlineEdits(
     if (bLine !== aLine) {
       return bLine - aLine
     }
-    return (a.op === 'insert_after' ? 0 : 1) - (b.op === 'insert_after' ? 0 : 1) || a.idx - b.idx
+    const opOrder = (a.op === 'insert_after' ? 0 : 1) - (b.op === 'insert_after' ? 0 : 1)
+    if (opOrder !== 0) {
+      return opOrder
+    }
+    // Same-anchor insert_after splices at the same index: apply descending idx to preserve input order.
+    return b.idx - a.idx
   })
 
-  const outLines = [...fileLines]
+  const outEntries: HashlineLineEntry[] = origEntries.map((entry) => ({ ...entry }))
   let firstChangedLine: number | undefined
   const track = (line: number): void => {
     firstChangedLine = firstChangedLine === undefined ? line : Math.min(firstChangedLine, line)
   }
   for (const edit of ordered) {
     if (edit.op === 'insert_after') {
-      outLines.splice(edit.startLine, 0, ...edit.newLines)
+      const anchorEntry = outEntries[edit.startLine - 1]!
+      const insertEol: '\r\n' | '\n' = anchorEntry.eol || dominantEol
+      if (anchorEntry.eol === '') {
+        anchorEntry.eol = insertEol
+        const inserted: HashlineLineEntry[] = edit.newLines.map((line, i) => ({
+          text: line,
+          eol: i < edit.newLines.length - 1 ? insertEol : ''
+        }))
+        outEntries.splice(edit.startLine, 0, ...inserted)
+      } else {
+        const inserted: HashlineLineEntry[] = edit.newLines.map((line) => ({ text: line, eol: insertEol }))
+        outEntries.splice(edit.startLine, 0, ...inserted)
+      }
       track(edit.startLine + 1)
     } else if (edit.op === 'delete') {
-      outLines.splice(edit.startLine - 1, edit.endLine - edit.startLine + 1)
+      const count = edit.endLine - edit.startLine + 1
+      const deletedTailEol = outEntries[edit.endLine - 1]?.eol ?? ''
+      outEntries.splice(edit.startLine - 1, count)
+      if (deletedTailEol === '' && edit.startLine > 1 && edit.startLine - 1 === outEntries.length) {
+        outEntries[edit.startLine - 2]!.eol = ''
+      }
       track(edit.startLine)
     } else {
-      outLines.splice(edit.startLine - 1, edit.endLine - edit.startLine + 1, ...edit.newLines)
+      const count = edit.endLine - edit.startLine + 1
+      const firstOrigEol = outEntries[edit.startLine - 1]?.eol || dominantEol
+      const lastOrigEol = outEntries[edit.endLine - 1]?.eol ?? ''
+      const replacement: HashlineLineEntry[] = edit.newLines.map((line, i) => ({
+        text: line,
+        eol: i < edit.newLines.length - 1 ? firstOrigEol : lastOrigEol
+      }))
+      outEntries.splice(edit.startLine - 1, count, ...replacement)
       track(edit.startLine)
     }
   }
+  const rebuilt = outEntries.map((entry) => `${entry.text}${entry.eol}`).join('')
   return {
     ok: true,
-    content: outLines.join(eol),
+    content: hasBom ? `\uFEFF${rebuilt}` : rebuilt,
     appliedCount: ordered.length,
     ...(firstChangedLine !== undefined ? { firstChangedLine } : {}),
     reanchored

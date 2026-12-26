@@ -215,7 +215,7 @@ export function repairDirectToolArgsAgainstSchema(
     if (!prop) {
       continue
     }
-    if (value === null && !requiredSet.has(key)) {
+    if (value === null && !requiredSet.has(key) && !isHighRiskToolParameter(key)) {
       const types = collectSchemaTypes(prop)
       if (types.size > 0 && !types.has('null')) {
         delete healed[key]

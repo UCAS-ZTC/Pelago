@@ -142,3 +142,74 @@ export class HashlineMismatchError extends Error {
     this.name = 'HashlineMismatchError'
   }
 }
+
+export type HashlineLineEntry = { text: string; eol: '\r\n' | '\n' | '' }
+
+export function splitHashlineLinesWithEol(body: string): {
+  entries: HashlineLineEntry[]
+  dominantEol: '\r\n' | '\n'
+} {
+  if (body.length === 0) {
+    return { entries: [], dominantEol: '\n' }
+  }
+  const entries: HashlineLineEntry[] = []
+  let crlfCount = 0
+  let lfCount = 0
+  let start = 0
+  for (let i = 0; i < body.length; i += 1) {
+    const code = body.charCodeAt(i)
+    if (code === 13 && body.charCodeAt(i + 1) === 10) {
+      entries.push({ text: body.slice(start, i), eol: '\r\n' })
+      crlfCount += 1
+      i += 1
+      start = i + 1
+    } else if (code === 10) {
+      entries.push({ text: body.slice(start, i), eol: '\n' })
+      lfCount += 1
+      start = i + 1
+    }
+  }
+  entries.push({ text: body.slice(start), eol: '' })
+  return { entries, dominantEol: crlfCount > lfCount ? '\r\n' : '\n' }
+}
+
+export function normalizeRawHashlineEditEntry(raw: unknown, index: number): HashlineEditInput {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new Error(`hashline_edits[${index}] must be an object.`)
+  }
+  const rec = raw as Record<string, unknown>
+  const rawOp = typeof rec.op === 'string' ? rec.op.trim().toLowerCase() : ''
+  const op: HashlineEditOpKind | null =
+    rawOp === 'replace' || rawOp === 'insert_after' || rawOp === 'delete' ? rawOp : null
+  if (!op) {
+    throw new Error(`hashline_edits[${index}].op must be "replace", "insert_after", or "delete".`)
+  }
+  const anchorRaw =
+    typeof rec.anchor === 'string'
+      ? rec.anchor
+      : typeof rec.ref === 'string'
+        ? rec.ref
+        : typeof rec.pos === 'string'
+          ? rec.pos
+          : ''
+  if (!anchorRaw.trim()) {
+    throw new Error(`hashline_edits[${index}] requires a non-empty "anchor" (e.g. "42#a7").`)
+  }
+  const endRaw =
+    typeof rec.end_anchor === 'string'
+      ? rec.end_anchor
+      : typeof rec.end_ref === 'string'
+        ? rec.end_ref
+        : typeof rec.end === 'string'
+          ? rec.end
+          : undefined
+  const content = typeof rec.content === 'string' ? rec.content : undefined
+  const lines = Array.isArray(rec.lines) ? rec.lines.map((v) => String(v)) : undefined
+  return {
+    op,
+    anchor: anchorRaw,
+    ...(endRaw?.trim() ? { end_anchor: endRaw } : {}),
+    ...(content !== undefined ? { content } : {}),
+    ...(lines !== undefined ? { lines } : {})
+  }
+}

@@ -6972,6 +6972,9 @@
       "reasoningOnlyEmptyResponse": "模型僅輸出了思考過程而未產生正文回覆，請點擊重試。",
       "turnFailed": "本輪執行在完成前失敗，請重試。",
       "turnInterrupted": "本輪執行在完成前被中斷。",
+      "backgroundJobPromoted": "已將 {{label}} 轉為背景任務 {{jobId}} 繼續執行，優先回應你的新指令。",
+      "backgroundJobCompleted": "背景任務 {{jobId}}（{{label}}）已完成。",
+      "backgroundJobFailed": "背景任務 {{jobId}}（{{label}}）執行失敗。",
       "ttftContextEstimate": "· ~{{tokens}} tokens",
       "ttftContextEstimateTitle": "正在讀取約 {{tokens}} tokens 上下文，等待首個字輸出"
     },
@@ -9074,6 +9077,7 @@
       "errorTimeout": "請求逾時，模型服務商未能及時回應。",
       "errorNetwork": "無法連線至模型服務商 — 請檢查網路或在模型路由中心核對 Base URL。",
       "errorUpstream5xx": "上游模型服務商暫時無法使用，請稍後重試。",
+      "errorRunawayToolArgs": "工具呼叫參數陷入重複迴圈，已自動熔斷中止 — 請重試或切換模型。",
       "errorRetryAction": "重試",
       "errorOpenModelRouting": "模型路由中心",
       "errorShowDetails": "查看技術詳情",

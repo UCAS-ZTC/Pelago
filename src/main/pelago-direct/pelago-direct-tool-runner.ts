@@ -1,5 +1,5 @@
 // Sandboxed executors for Pelago Direct file, search & shell tools (zero Electron / raw child_process).
-import { applyDirectHashlineEditsToText, type DirectToolDiff } from './pelago-direct-file-io'
+import type { DirectToolDiff } from './pelago-direct-file-io'
 import { execDirectReadFile } from './pelago-direct-read-doc'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import { withDirectBotTokenSecret } from './pelago-direct-bot-token'
@@ -130,26 +130,21 @@ async function execEditFile(
   const rawPath = requiredString(args, 'path')
   const bridge = resolveSessionBridge(ctx)
   if (Array.isArray(args.hashline_edits)) {
-    const readRes = await bridge.readTextFile(rawPath, {
+    const res = await bridge.editHashlineFile(rawPath, args.hashline_edits, {
       signal: ctx.signal,
       writableAllowedDirs: ctx.writableAllowedDirs
     })
-    const applied = applyDirectHashlineEditsToText(readRes.displayPath, readRes.text, args.hashline_edits)
-    if (!applied.ok) {
-      return { text: applied.errorText, isError: true }
+    if ('errorText' in res) {
+      return { text: res.errorText, isError: true }
     }
-    const written = await bridge.writeTextFile(rawPath, applied.content, {
-      signal: ctx.signal,
-      writableAllowedDirs: ctx.writableAllowedDirs
-    })
     const reanchorNote =
-      applied.reanchored.length > 0
-        ? ` (re-anchored: ${applied.reanchored.map((r) => `${r.from}->${r.to}`).join(', ')})`
+      res.reanchored.length > 0
+        ? ` (re-anchored: ${res.reanchored.map((r) => `${r.from}->${r.to}`).join(', ')})`
         : ''
     return {
-      text: `Edited ${written.displayPath} via hashline (${applied.appliedCount} edit${applied.appliedCount === 1 ? '' : 's'})${reanchorNote}.`,
+      text: `Edited ${res.displayPath} via hashline (${res.appliedCount} edit${res.appliedCount === 1 ? '' : 's'})${reanchorNote}.`,
       isError: false,
-      ...(written.diff ? { diff: written.diff } : {})
+      ...(res.diff ? { diff: res.diff } : {})
     }
   }
   const oldText = requiredString(args, 'old_text')

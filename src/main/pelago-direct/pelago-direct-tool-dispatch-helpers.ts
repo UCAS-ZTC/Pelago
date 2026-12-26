@@ -179,7 +179,7 @@ export async function makeDirectToolResultWithOverflow(
   images?: readonly ModelFabricIrImagePart[]
 ): Promise<DirectToolDispatchOutcome> {
   const gated =
-    images?.length && ctx.supportsVision !== undefined
+    images?.length && ctx.supportsVision !== true
       ? gateToolResultImagesForVision({ text, images }, ctx.supportsVision, call.name)
       : { text, images }
   const overflowed = await buildScrubbedLlmToolTextWithOverflow({
@@ -241,7 +241,7 @@ export async function makeFencedUntrustedToolResultWithOverflow(
   images?: readonly ModelFabricIrImagePart[]
 ): Promise<DirectToolDispatchOutcome> {
   const gated =
-    images?.length && ctx.supportsVision !== undefined
+    images?.length && ctx.supportsVision !== true
       ? gateToolResultImagesForVision({ text: rawText, images }, ctx.supportsVision, call.name)
       : { text: rawText, images }
   const scrubbed = scrubDirectToolText(gated.text, ctx.secrets).replace(/>{32,}/g, '>>>')
@@ -252,7 +252,8 @@ export async function makeFencedUntrustedToolResultWithOverflow(
     rawText: scrubbed,
     vaultSecrets: ctx.secrets,
     maxBytes: Math.max(1_536, resultCap - 768),
-    overflowBaseDir: ctx.overflowBaseDir
+    overflowBaseDir: ctx.overflowBaseDir,
+    untrustedSourceLabel
   })
   return {
     kind: 'result',

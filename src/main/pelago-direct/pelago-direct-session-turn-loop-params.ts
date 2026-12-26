@@ -133,11 +133,16 @@ export async function replayAndScrubDirectTurnHistory(input: {
   args: RunPelagoDirectSessionTurnParams
   contextBudget: DirectContextBudget
   replayImageLimit: number
+  supportsVision: boolean
   imageOpts: Parameters<typeof resolveDirectUserMessageParts>[1]
   vaultSecrets: readonly string[]
   emitNotice: NonNullable<PelagoDirectTurnParams['emitNotice']>
 }) {
-  const { args, contextBudget, replayImageLimit, imageOpts, vaultSecrets, emitNotice } = input
+  const { args, contextBudget, replayImageLimit, supportsVision, imageOpts, vaultSecrets, emitNotice } = input
+  const shouldInspectHistoryImages = replayImageLimit > 0 || !supportsVision
+  const imageReplay = shouldInspectHistoryImages
+    ? { ...imageOpts, supportsVision, maxImages: supportsVision ? replayImageLimit : Math.max(1, replayImageLimit) }
+    : undefined
   const replay = await replayJournalToIrMessagesWithMeta(args.reads(), {
     signal: args.controller.signal,
     skipItemIds: args.steering?.trackedUserItemIds ?? args.skipIds,
@@ -146,23 +151,17 @@ export async function replayAndScrubDirectTurnHistory(input: {
     perMessageMaxBytes: contextBudget.perMessageReplayBytes,
     perToolMaxBytes: contextBudget.perToolReplayBytes,
     digestMaxBytes: contextBudget.digestMaxBytes,
-    ...(replayImageLimit > 0 ? { imageReplay: { ...imageOpts, maxImages: replayImageLimit } } : {})
+    supportsVision,
+    ...(imageReplay ? { imageReplay } : {})
   })
   const floorKey = replay.floorKey ?? '0'
   const replayCompactedNoticeEmitted =
     replay.compactedMessages > 0 &&
     (args.shouldEmitCompactionNotice
-      ? args.shouldEmitCompactionNotice(
-          floorKey,
-          replay.compactedMessages,
-          replay.priorCompactionCount
-        )
+      ? args.shouldEmitCompactionNotice(floorKey, replay.compactedMessages, replay.priorCompactionCount)
       : true)
   if (replayCompactedNoticeEmitted) {
-    emitNotice(
-      `Compacted ${replay.compactedMessages} earlier session message(s) into a concise context summary.`,
-      'compaction'
-    )
+    emitNotice(`Compacted ${replay.compactedMessages} earlier session message(s) into a concise context summary.`, 'compaction')
   }
   return {
     replay,
@@ -181,6 +180,7 @@ export function buildPelagoDirectTurnLoopParams(input: {
   isStructuredWorkerSession: boolean
   actsForOwner: boolean
   selection: ModelFabricSelectionRef
+  supportsVision: boolean
   downgraded: boolean
   accessors: {
     allowAutonomousA2a: boolean
@@ -250,6 +250,7 @@ export function buildPelagoDirectTurnLoopParams(input: {
     turnId: args.turnId,
     turnScope: args.turnScope,
     selection: input.selection,
+    supportsVision: input.supportsVision,
     explicitSelection: input.downgraded ? false : args.explicit,
     ...(args.reasoningEffort ? { reasoningEffort: args.reasoningEffort } : {}),
     policyVerified: true,

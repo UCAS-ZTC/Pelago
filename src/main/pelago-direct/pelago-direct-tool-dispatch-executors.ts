@@ -61,12 +61,17 @@ export async function dispatchDirectMcpToolCall(args: {
     emitToolRow('failed', msg)
     return makeDirectToolResult(call, msg, true, ctx.secrets)
   }
+  const mcpLabel = `MCP tool ${mcpMeta.serverName}/${mcpMeta.displayToolName} output`
   const mcpStep = await executeWithDirectBackgroundPromotion({
     call,
     parsedArgs,
     ctx,
+    defaultUntrustedSourceLabel: mcpLabel,
     emitToolRow,
-    execute: (jobSignal) => ctx.callMcpTool!(call.name, parsedArgs, jobSignal),
+    execute: async (jobSignal) => {
+      const out = await ctx.callMcpTool!(call.name, parsedArgs, jobSignal)
+      return { ...out, untrustedSourceLabel: mcpLabel }
+    },
     onBackgroundSettled: async (job, result) => {
       await recordPostExecutionAudit(call, parsedArgs, ctx, preAudit, {
         isError: result ? result.isError : true,
@@ -86,7 +91,6 @@ export async function dispatchDirectMcpToolCall(args: {
     emitToolRow('failed', mcpOut.text || 'MCP tool call interrupted.', 'interrupted')
     return { kind: 'interrupted' }
   }
-  const mcpLabel = `MCP tool ${mcpMeta.serverName}/${mcpMeta.displayToolName} output`
   emitToolRow(mcpOut.isError ? 'failed' : 'completed', mcpOut.text, undefined, undefined, mcpLabel)
   return makeFencedUntrustedToolResultWithOverflow(call, mcpLabel, mcpOut.text, mcpOut.isError, ctx)
 }
@@ -126,8 +130,11 @@ export async function dispatchDirectCollabToolCall(args: {
       pinnedA2aAnchor,
       signal: jobSignal
     })
+  const collabUntrustedLabel =
+    toolName === 'a2a_delegate' ? 'External A2A peer response' : undefined
   const collabStep = await executeWithDirectBackgroundPromotion({
     call, parsedArgs, ctx: liveCtx, emitToolRow, execute: runCollab,
+    ...(collabUntrustedLabel ? { defaultUntrustedSourceLabel: collabUntrustedLabel } : {}),
     onBackgroundSettled: async (job, result) => {
       await recordCollabPostExecutionAudit({
         call, toolName, parsedArgs, liveCtx, preAudit,
@@ -203,10 +210,18 @@ export async function dispatchDirectSandboxedToolCall(args: {
     approvedSensitivePaths.length > 0
       ? withApprovedSensitiveReadPath(approvedSensitivePaths, () => runSandboxed(jobSignal))
       : runSandboxed(jobSignal)
+  const defaultExternalLabel =
+    toolName === 'web_fetch' ||
+    toolName === 'web_search' ||
+    toolName === 'vault_http_request' ||
+    toolName.startsWith('browser_')
+      ? `External ${toolName} output`
+      : undefined
   const sandboxStep = await executeWithDirectBackgroundPromotion({
     call,
     parsedArgs,
     ctx: liveCtx,
+    ...(defaultExternalLabel ? { defaultUntrustedSourceLabel: defaultExternalLabel } : {}),
     emitToolRow,
     execute: invokeSandboxed,
     onBackgroundSettled: async (job, result) => {

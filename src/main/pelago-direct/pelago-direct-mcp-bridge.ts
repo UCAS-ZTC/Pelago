@@ -81,6 +81,7 @@ export class PelagoDirectMcpBridge {
   private idleTimer: ReturnType<typeof setTimeout> | null = null
   private disposed = false
   private activeTurns = 0
+  private activeCalls = 0
   private opChain: Promise<void> = Promise.resolve()
   private liveReadBot: (() => Bot | null) | null = null
   private liveReadActsForOwner: (() => boolean) | null = null
@@ -105,10 +106,10 @@ export class PelagoDirectMcpBridge {
 
   private scheduleIdleClose(): void {
     this.clearIdleTimer()
-    if (this.disposed || this.activeTurns > 0 || this.handles.size === 0) { return }
+    if (this.disposed || this.activeTurns > 0 || this.activeCalls > 0 || this.handles.size === 0) { return }
     this.idleTimer = setTimeout(() => {
       this.idleTimer = null
-      if (this.activeTurns === 0) { void this.enqueue(() => this.closeAllHandles()) }
+      if (this.activeTurns === 0 && this.activeCalls === 0) { void this.enqueue(() => this.closeAllHandles()) }
     }, this.deps.idleCloseMs ?? IDLE_CLOSE_MS)
     this.idleTimer.unref()
   }
@@ -309,7 +310,13 @@ export class PelagoDirectMcpBridge {
         return { text: check.ok ? `MCP server "${owner.serverName}" was closed.` : check.reason, isError: true }
       }
     }
-    return handle.callTool(owner.rawToolName, args, signal)
+    this.activeCalls += 1
+    this.clearIdleTimer()
+    try { return await handle.callTool(owner.rawToolName, args, signal) }
+    finally {
+      this.activeCalls = Math.max(0, this.activeCalls - 1)
+      if (this.activeTurns === 0 && this.activeCalls === 0) { this.scheduleIdleClose() }
+    }
   }
 
   async close(): Promise<void> {

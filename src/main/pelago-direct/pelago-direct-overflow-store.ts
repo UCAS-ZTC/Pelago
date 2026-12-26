@@ -1,13 +1,10 @@
 // Session-isolated, secret-scrubbed tool output overflow store with 0o600 hardening & TTL cleanup (W1-02).
 import { createHash, randomUUID } from 'node:crypto'
-import { chmod, lstat, mkdir, open, rename, rm } from 'node:fs/promises'
+import { chmod, lstat, mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
+import { isAbsolute, join, relative, resolve } from 'node:path'
 import { getAppEnvironment, hasAppEnvironment } from '../../shared/app-lifecycle/app-environment'
-import {
-  isDescendantOrEqual,
-  isENOENT
-} from '../filesystem/local-file-io/filesystem-path-containment'
+import { isDescendantOrEqual } from '../filesystem/local-file-io/filesystem-path-containment'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 import { readDirectRegularTextFile } from './pelago-direct-file-io'
 import {
@@ -20,6 +17,14 @@ import {
   pruneOverflowBaseDir,
   scheduleOpportunisticOverflowPrune
 } from './pelago-direct-overflow-prune'
+import {
+  countOverflowTextLines,
+  readOverflowUntrustedMeta,
+  sanitizeOverflowUntrustedLabel,
+  syncOverflowUntrustedMeta,
+  verifyOverflowBaseDirSafety,
+  writeOwnerOnlyFileAtomic
+} from './pelago-direct-overflow-safety'
 import {
   assertCleanRawPath,
   assertNoSymlinkBetween,
@@ -35,11 +40,12 @@ export type OverflowSpillResult = {
   safeCallId: string
   byteLength: number
   lineCount: number
+  untrustedSourceLabel?: string
 }
 
 export type SessionOverflowReadResolution =
   | { kind: 'not-overflow' }
-  | { kind: 'allowed'; targetPath: string; displayPath: string }
+  | { kind: 'allowed'; targetPath: string; displayPath: string; untrustedSourceLabel?: string }
 
 /** Resolves the base directory for session-isolated overflow files. */
 export function resolveDefaultOverflowBaseDir(overrideBaseDir?: string): string {
@@ -56,7 +62,8 @@ export function resolveDefaultOverflowBaseDir(overrideBaseDir?: string): string 
       // Fall back to OS temp dir if userData is unavailable.
     }
   }
-  return join(tmpdir(), 'pelago-direct-overflow')
+  const uidSuffix = typeof process.getuid === 'function' ? `-${process.getuid()}` : ''
+  return join(tmpdir(), `pelago-direct-overflow${uidSuffix}`)
 }
 
 /** Deterministic collision-free, path-traversal-proof session directory segment. */
@@ -84,47 +91,6 @@ export function toSafeOverflowCallId(callId: string): string {
   return `${slug}-${hash}`
 }
 
-function countTextLines(text: string): number {
-  if (!text) {
-    return 0
-  }
-  let lines = 1
-  for (let i = 0; i < text.length; i += 1) {
-    if (text.charCodeAt(i) === 10) {
-      lines += 1
-    }
-  }
-  return lines
-}
-
-async function writeOwnerOnlyFileAtomic(targetPath: string, content: string): Promise<void> {
-  const fsTarget = windowsFsPath(targetPath)
-  const existing = await lstat(fsTarget).catch((err: unknown) =>
-    isENOENT(err) ? null : Promise.reject(err)
-  )
-  if (existing?.isSymbolicLink() || existing?.isDirectory()) {
-    throw new PathSandboxError('Refusing to overwrite symlink or directory in overflow store.')
-  }
-  const tmpPath = join(dirname(fsTarget), `.overflow-${randomUUID().slice(0, 12)}.tmp`)
-  const handle = await open(tmpPath, 'wx', 0o600)
-  try {
-    await handle.writeFile(content, 'utf8')
-    await handle.chmod(0o600).catch(() => undefined)
-  } catch (err) {
-    await handle.close().catch(() => undefined)
-    await rm(tmpPath, { force: true }).catch(() => undefined)
-    throw err
-  }
-  await handle.close()
-  try {
-    await rename(tmpPath, fsTarget)
-    await chmod(fsTarget, 0o600).catch(() => undefined)
-  } catch (err) {
-    await rm(tmpPath, { force: true }).catch(() => undefined)
-    throw err
-  }
-}
-
 /**
  * Scrubs `rawText` FIRST via `scrubDirectToolText` (ZERO raw secrets ever written to disk),
  * then persists it strictly under `<overflowBase>/<safeSessionId>/<safeCallId>.txt` with `0o600`.
@@ -136,6 +102,7 @@ export async function spillScrubbedToolOverflow(args: {
   vaultSecrets?: readonly string[]
   overflowBaseDir?: string
   ttlMs?: number
+  untrustedSourceLabel?: string
 }): Promise<{ scrubbedText: string; spill: OverflowSpillResult | null }> {
   const scrubbedText = scrubDirectToolText(args.rawText, args.vaultSecrets ?? [])
   if (!args.sessionId.trim() || !scrubbedText) {
@@ -145,23 +112,39 @@ export async function spillScrubbedToolOverflow(args: {
     const baseDir = resolveDefaultOverflowBaseDir(args.overflowBaseDir)
     const safeSessionId = toSafeOverflowSessionId(args.sessionId)
     const safeCallId = toSafeOverflowCallId(args.callId)
-    const sessionDir = join(baseDir, safeSessionId)
     await mkdir(baseDir, { recursive: true, mode: 0o700 })
-    await chmod(baseDir, 0o700).catch(() => undefined)
-    await mkdir(sessionDir, { recursive: true, mode: 0o700 })
-    await chmod(sessionDir, 0o700).catch(() => undefined)
+    await verifyOverflowBaseDirSafety(baseDir, true)
     const realBase = await canonicalAcrossWsl(baseDir)
-    const realSessionDir = await canonicalAcrossWsl(sessionDir)
+    const rebasedSessionDir = join(realBase, safeSessionId)
+    await mkdir(rebasedSessionDir, { recursive: true, mode: 0o700 })
+    await chmod(rebasedSessionDir, 0o700).catch(() => undefined)
+    await assertNoSymlinkBetween(realBase, rebasedSessionDir)
+    const realSessionDir = await canonicalAcrossWsl(rebasedSessionDir)
     if (!isDescendantOrEqual(realSessionDir, realBase)) {
       throw new PathSandboxError('Session overflow directory escaped overflow store root.')
     }
-    await assertNoSymlinkBetween(realBase, sessionDir)
+    const cleanUntrustedLabel = sanitizeOverflowUntrustedLabel(
+      args.untrustedSourceLabel,
+      args.vaultSecrets ?? []
+    )
     const filePath = join(realSessionDir, `${safeCallId}.txt`)
+    await assertNoSymlinkBetween(realBase, filePath)
+    await syncOverflowUntrustedMeta(filePath, cleanUntrustedLabel, writeOwnerOnlyFileAtomic)
     await writeOwnerOnlyFileAtomic(filePath, scrubbedText)
     const byteLength = Buffer.byteLength(scrubbedText, 'utf8')
-    const lineCount = countTextLines(scrubbedText)
+    const lineCount = countOverflowTextLines(scrubbedText)
     scheduleOpportunisticOverflowPrune(realBase, args.ttlMs ?? DEFAULT_OVERFLOW_TTL_MS)
-    return { scrubbedText, spill: { filePath, safeSessionId, safeCallId, byteLength, lineCount } }
+    return {
+      scrubbedText,
+      spill: {
+        filePath,
+        safeSessionId,
+        safeCallId,
+        byteLength,
+        lineCount,
+        ...(cleanUntrustedLabel ? { untrustedSourceLabel: cleanUntrustedLabel } : {})
+      }
+    }
   } catch {
     return { scrubbedText, spill: null }
   }
@@ -176,6 +159,7 @@ export async function buildScrubbedLlmToolTextWithOverflow(args: {
   maxBytes?: number
   overflowBaseDir?: string
   ttlMs?: number
+  untrustedSourceLabel?: string
 }): Promise<{ text: string; spill: OverflowSpillResult | null }> {
   const cap =
     args.maxBytes !== undefined && Number.isFinite(args.maxBytes) && args.maxBytes >= 512
@@ -194,7 +178,8 @@ export async function buildScrubbedLlmToolTextWithOverflow(args: {
     rawText: scrubbed,
     vaultSecrets: args.vaultSecrets,
     overflowBaseDir: args.overflowBaseDir,
-    ttlMs: args.ttlMs
+    ttlMs: args.ttlMs,
+    untrustedSourceLabel: args.untrustedSourceLabel
   })
   if (!spill) {
     return { text: boundUtf8HeadTail(scrubbed, cap).text, spill: null }
@@ -234,26 +219,39 @@ export async function resolveSessionOverflowReadPath(
   if (!sessionId.trim()) {
     throw new PathSandboxError('Refusing overflow read without an active sessionId.')
   }
+  await verifyOverflowBaseDirSafety(baseAbs, false)
+  let rebasedCandidate = candidateAbs
+  if (!isDescendantOrEqual(rebasedCandidate, realBase) && isDescendantOrEqual(rebasedCandidate, baseAbs)) {
+    const relFromBase = relative(baseAbs, rebasedCandidate)
+    rebasedCandidate = relFromBase ? resolve(realBase, relFromBase) : realBase
+  }
   const safeSessionId = toSafeOverflowSessionId(sessionId)
   const ownSessionDir = join(realBase, safeSessionId)
   const realOwnSessionDir = await canonicalAcrossWsl(ownSessionDir).catch(() => ownSessionDir)
-  const targetForCheck = realCandidate ?? candidateAbs
+  const targetForCheck = realCandidate ?? rebasedCandidate
   if (!isDescendantOrEqual(targetForCheck, realOwnSessionDir)) {
     throw new PathSandboxError(
       'Refusing cross-session overflow read: file does not belong to the active session.'
     )
   }
   const rel = relative(realOwnSessionDir, targetForCheck)
-  if (!rel || rel === '.' || rel.includes('/') || rel.includes('\\') || rel === '..') {
+  if (!rel || rel === '.' || rel.includes('/') || rel.includes('\\') || rel === '..' || !rel.endsWith('.txt')) {
     throw new PathSandboxError('Refusing invalid overflow file path.')
   }
-  await assertNoSymlinkBetween(realBase, candidateAbs)
+  await assertNoSymlinkBetween(realBase, rebasedCandidate)
   const fsTarget = windowsFsPath(targetForCheck)
   const info = await lstat(fsTarget)
   if (info.isSymbolicLink() || !info.isFile()) {
     throw new PathSandboxError('Refusing overflow read: target is not a regular file.')
   }
-  return { kind: 'allowed', targetPath: fsTarget, displayPath: `overflow/${rel}` }
+  const displayPath = `overflow/${rel}`
+  const untrustedSourceLabel = await readOverflowUntrustedMeta(fsTarget, displayPath)
+  return {
+    kind: 'allowed',
+    targetPath: fsTarget,
+    displayPath,
+    ...(untrustedSourceLabel ? { untrustedSourceLabel } : {})
+  }
 }
 
 /** Programmatically retrieves a scrubbed overflow file strictly scoped to `sessionId`. */
@@ -263,7 +261,7 @@ export async function readSessionOverflowFile(args: {
   overflowBaseDir?: string
   startLine?: number
   endLine?: number
-}): Promise<{ text: string; totalLines: number; displayPath: string }> {
+}): Promise<{ text: string; totalLines: number; displayPath: string; untrustedSourceLabel?: string }> {
   const resolved = await resolveSessionOverflowReadPath(
     args.sessionId,
     args.filePath,
@@ -275,15 +273,16 @@ export async function readSessionOverflowFile(args: {
   const full = await readDirectRegularTextFile(resolved.targetPath, resolved.displayPath)
   const lines = full ? full.split(/\r?\n/) : []
   const totalLines = lines.length
+  const meta = resolved.untrustedSourceLabel ? { untrustedSourceLabel: resolved.untrustedSourceLabel } : {}
   if (args.startLine === undefined && args.endLine === undefined) {
-    return { text: full, totalLines, displayPath: resolved.displayPath }
+    return { text: full, totalLines, displayPath: resolved.displayPath, ...meta }
   }
   const start = Math.max(1, Math.floor(args.startLine ?? 1))
   const end = Math.min(totalLines, Math.floor(args.endLine ?? totalLines))
   if (end < start || start > totalLines) {
-    return { text: '', totalLines, displayPath: resolved.displayPath }
+    return { text: '', totalLines, displayPath: resolved.displayPath, ...meta }
   }
-  return { text: lines.slice(start - 1, end).join('\n'), totalLines, displayPath: resolved.displayPath }
+  return { text: lines.slice(start - 1, end).join('\n'), totalLines, displayPath: resolved.displayPath, ...meta }
 }
 
 export async function pruneOverflowStore(options: {
