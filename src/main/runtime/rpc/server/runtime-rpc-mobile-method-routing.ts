@@ -83,6 +83,16 @@ export const EXECUTION_HOST_METHODS = [
   'browser.stop',
   'browser.tabCreate',
   'browser.viewport',
+  // Pelago MV3 Chrome/Edge extension bridge + Mobile Remote Browser control.
+  'browser.mv3.status',
+  'browser.mv3.tabs',
+  'browser.mv3.open',
+  'browser.mv3.screenshot',
+  'browser.mv3.stop',
+  'browser.mv3.resolveTakeover',
+  'browser.mv3.remote.screencastStart',
+  'browser.mv3.remote.screencastStop',
+  'browser.mv3.remote.input',
   // Pasted images must land on the host whose terminal reads the path.
   'clipboard.abortImageUpload',
   'clipboard.appendImageUploadChunk',

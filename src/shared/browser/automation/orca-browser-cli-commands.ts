@@ -4,6 +4,16 @@ import { orcaCliInvocations } from '../../cli/orca-cli-invocations'
  *  lazy handler imports so the renderer and mobile can read them too. */
 export const ORCA_BROWSER_CLI_COMMAND_KEYS = {
   'browser-extension': ['extension list', 'extension reload'],
+  'browser-mv3': [
+    'browser status',
+    'browser tabs',
+    'browser open',
+    'browser snapshot',
+    'browser click',
+    'browser type',
+    'browser screenshot',
+    'browser stop'
+  ],
   'browser-identity': ['browser identity get', 'browser identity set'],
   'browser-nav': [
     'snapshot',

@@ -412,6 +412,22 @@ import {
   Upload,
   Wait
 } from './browser/browser-interaction-params'
+import {
+  BrowserMv3AllowExtensionParams,
+  BrowserMv3ClickParams,
+  BrowserMv3OpenParams,
+  BrowserMv3RemoteInputParams,
+  BrowserMv3RemoteScreencastStartParams,
+  BrowserMv3RemoteScreencastStopParams,
+  BrowserMv3ResolveTakeoverParams,
+  BrowserMv3RotateTokenParams,
+  BrowserMv3ScreenshotParams,
+  BrowserMv3SnapshotParams,
+  BrowserMv3StatusParams,
+  BrowserMv3StopParams,
+  BrowserMv3TabsParams,
+  BrowserMv3TypeParams
+} from './browser/browser-mv3-params'
 import { Screenshot, Snapshot } from './browser/browser-observation-params'
 import {
   ClipboardWrite,
@@ -1888,6 +1904,20 @@ export const RPC_PARAMS_BY_METHOD = {
   'browser.mouseMove': MouseXY,
   'browser.mouseUp': MouseButton,
   'browser.mouseWheel': MouseWheel,
+  'browser.mv3.allowExtension': BrowserMv3AllowExtensionParams,
+  'browser.mv3.click': BrowserMv3ClickParams,
+  'browser.mv3.open': BrowserMv3OpenParams,
+  'browser.mv3.remote.input': BrowserMv3RemoteInputParams,
+  'browser.mv3.remote.screencastStart': BrowserMv3RemoteScreencastStartParams,
+  'browser.mv3.remote.screencastStop': BrowserMv3RemoteScreencastStopParams,
+  'browser.mv3.resolveTakeover': BrowserMv3ResolveTakeoverParams,
+  'browser.mv3.rotateToken': BrowserMv3RotateTokenParams,
+  'browser.mv3.screenshot': BrowserMv3ScreenshotParams,
+  'browser.mv3.snapshot': BrowserMv3SnapshotParams,
+  'browser.mv3.status': BrowserMv3StatusParams,
+  'browser.mv3.stop': BrowserMv3StopParams,
+  'browser.mv3.tabs': BrowserMv3TabsParams,
+  'browser.mv3.type': BrowserMv3TypeParams,
   'browser.network': LimitParam,
   'browser.openUrl': BrowserOpenUrlParams,
   'browser.pagePromptAnswer': PagePromptAnswer,

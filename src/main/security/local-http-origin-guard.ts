@@ -5,9 +5,11 @@ import {
   expectedPortMatches,
   isLocalNonRebindableHost,
   isStrictLoopbackHost,
+  isValidChromeExtensionId,
   isValidWorktreeLabelHost,
   matchesAllowlist,
   parseAllowedOriginEntries,
+  parseChromeExtensionOrigin,
   parseHostAuthority,
   parseOriginAuthority,
   portsEquivalent,
@@ -19,7 +21,9 @@ import {
 export {
   ALLOWED_ORIGINS_ENV_VARS,
   isStrictLoopbackHost,
+  isValidChromeExtensionId,
   parseAllowedOriginEntries,
+  parseChromeExtensionOrigin,
   parseHostAuthority,
   parseOriginAuthority,
   type AllowedOriginEntry
@@ -31,6 +35,7 @@ export type LocalHttpOriginGuardMode =
   | 'strict-worktree-label-proxy'
   | 'paired-browser'
   | 'strict-loopback'
+  | 'chrome-extension'
 
 export type LocalHttpOriginGuardOptions = {
   mode: LocalHttpOriginGuardMode
@@ -38,6 +43,8 @@ export type LocalHttpOriginGuardOptions = {
   expectedPort?: number | null
   /** Explicit allowlist entries (origins or host[:port]), e.g. from --pairing-address or env. */
   allowedOrigins?: readonly (string | AllowedOriginEntry)[]
+  /** Strict allowlist of 32-char Chromium/Edge extension IDs for `mode: 'chrome-extension'`. */
+  allowedExtensionIds?: readonly string[]
   /** Set true for HTTP Upgrade / WebSocket handshake validation. */
   isUpgrade?: boolean
   /** Hostname suffix for strict-worktree-label-proxy mode (defaults to '.orca.localhost'). */
@@ -116,7 +123,7 @@ function validateHostForMode(
   allowlist: readonly AllowedOriginEntry[],
   options: LocalHttpOriginGuardOptions
 ): LocalHttpOriginGuardResult | null {
-  if (options.mode === 'strict-loopback') {
+  if (options.mode === 'strict-loopback' || options.mode === 'chrome-extension') {
     if (!isStrictLoopbackHost(parsedHost.host)) {
       return reject('disallowed-host', 'Host header must be a loopback address.')
     }
@@ -146,8 +153,26 @@ function validateOriginsForMode(
   originValues: readonly string[],
   parsedHost: { host: string; port: string },
   allowlist: readonly AllowedOriginEntry[],
-  mode: LocalHttpOriginGuardMode
+  options: LocalHttpOriginGuardOptions
 ): { error: LocalHttpOriginGuardResult } | { allExplicitlyAllowlisted: boolean } {
+  const { mode } = options
+  if (mode === 'chrome-extension') {
+    const allowedIds = new Set(
+      (options.allowedExtensionIds ?? [])
+        .map((id) => id.trim().toLowerCase())
+        .filter((id) => isValidChromeExtensionId(id))
+    )
+    if (options.isUpgrade && originValues.length === 0) {
+      return { error: reject('disallowed-origin', 'chrome-extension Origin header is required.') }
+    }
+    for (const rawOrigin of originValues) {
+      const extId = parseChromeExtensionOrigin(rawOrigin)
+      if (!extId || !allowedIds.has(extId)) {
+        return { error: reject('disallowed-origin', 'Extension Origin is not in the Pelago allowlist.') }
+      }
+    }
+    return { allExplicitlyAllowlisted: false }
+  }
   let allExplicitlyAllowlisted = originValues.length > 0
   for (const rawOrigin of originValues) {
     if (mode === 'strict-loopback') {
@@ -216,7 +241,7 @@ export function checkLocalHttpOriginAndHost(
     collectHeaderValues(req, 'origin'),
     parsedHost,
     allowlist,
-    options.mode
+    options
   )
   if ('error' in originCheck) {
     return originCheck.error

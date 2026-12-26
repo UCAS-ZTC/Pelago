@@ -9,6 +9,7 @@ export const ROOT_HELP_TEXT_SECONDARY = [
   '  tab profile list|create|delete|set|show|use-default|clone  Manage browser session profiles',
   '  tab switch|close          Switch or close a browser tab by --index or --page',
   '  extension list|reload     List or reload installed browser extensions',
+  '  browser status|tabs|open|snapshot|click|type|screenshot|stop  Drive Chrome/Edge via Pelago MV3 extension',
   '',
   'Browser DOM Automation [full build only; requires bundled agent-browser, omitted in slim releases]:',
   '  snapshot                  [full build only] Accessibility snapshot with element refs (e.g. @e1, @e2)',

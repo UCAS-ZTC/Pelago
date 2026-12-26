@@ -104,6 +104,20 @@ export function parseOriginAuthority(rawOrigin: string): ParsedAuthority | null 
   }
 }
 
+const CHROME_EXTENSION_ID_RE = /^[a-p]{32}$/
+
+/** Validates a Chromium/Edge 32-char lowercase [a-p] extension ID. */
+export function isValidChromeExtensionId(id: string): boolean {
+  return CHROME_EXTENSION_ID_RE.test(id.trim().toLowerCase())
+}
+
+/** Strict parser for `chrome-extension://<32-char-id>` Origin headers used by MV3 bridges. */
+export function parseChromeExtensionOrigin(rawOrigin: string): string | null {
+  const trimmed = rawOrigin.trim()
+  const match = /^chrome-extension:\/\/([a-p]{32})\/?$/i.exec(trimmed)
+  return match ? match[1]!.toLowerCase() : null
+}
+
 function effectivePort(port: string, scheme: '' | 'http' | 'https'): string {
   if (port === '' || (scheme === 'http' && port === '80') || (scheme === 'https' && port === '443')) {
     return ''

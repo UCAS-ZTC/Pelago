@@ -8,6 +8,11 @@ export const BROWSER_HANDLER_GROUPS: readonly HandlerGroup[] = [
     load: async () => (await import('./browser-extension.js')).BROWSER_EXTENSION_HANDLERS
   },
   {
+    name: 'browser-mv3',
+    keys: ORCA_BROWSER_CLI_COMMAND_KEYS['browser-mv3'],
+    load: async () => (await import('./browser-mv3.js')).BROWSER_MV3_HANDLERS
+  },
+  {
     name: 'browser-identity',
     keys: ORCA_BROWSER_CLI_COMMAND_KEYS['browser-identity'],
     load: async () => (await import('./browser-identity.js')).BROWSER_IDENTITY_HANDLERS

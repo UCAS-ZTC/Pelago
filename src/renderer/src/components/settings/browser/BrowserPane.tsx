@@ -27,6 +27,8 @@ import { BrowserSessionCookiesSection } from './profiles/BrowserSessionCookiesSe
 import { BrowserNewProfileDialog } from './profiles/BrowserNewProfileDialog'
 import { BrowserExtensionsSection } from './extensions/BrowserExtensionsSection'
 import { getBrowserExtensionsSearchEntry } from './extensions/browser-extensions-search'
+import { BrowserMv3ExtensionSection } from './mv3/BrowserMv3ExtensionSection'
+import { getBrowserMv3SearchEntry } from './mv3/browser-mv3-search'
 import { BrowserPasswordsSection } from './passwords/BrowserPasswordsSection'
 import { getBrowserPasswordsSearchEntry } from './passwords/browser-passwords-copy'
 import {
@@ -244,16 +246,22 @@ export function BrowserPane({
   const showExtensions =
     matchesSettingsSearch(searchQuery, [getBrowserExtensionsSearchEntry()]) &&
     selectedBrowserSessionHostId === LOCAL_EXECUTION_HOST_ID
+  const showBrowserMv3 =
+    matchesSettingsSearch(searchQuery, [getBrowserMv3SearchEntry()]) &&
+    selectedBrowserSessionHostId === LOCAL_EXECUTION_HOST_ID
 
   return (
     <div ref={setBrowserPaneRootNode} className="space-y-8">
-      {showBrowserUse ? (
+      {showBrowserUse || showBrowserMv3 ? (
         <SettingsGroup>
-          <BrowserUseSetup
-            hostId={selectedBrowserSessionHostId}
-            onConfigureMoreBrowsers={scrollToSessionCookies}
-            onOpenComputerUse={onOpenComputerUse}
-          />
+          {showBrowserUse ? (
+            <BrowserUseSetup
+              hostId={selectedBrowserSessionHostId}
+              onConfigureMoreBrowsers={scrollToSessionCookies}
+              onOpenComputerUse={onOpenComputerUse}
+            />
+          ) : null}
+          {showBrowserMv3 ? <BrowserMv3ExtensionSection /> : null}
         </SettingsGroup>
       ) : null}
 
