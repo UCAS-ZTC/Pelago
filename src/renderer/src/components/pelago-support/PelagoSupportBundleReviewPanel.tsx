@@ -181,7 +181,7 @@ export function PelagoSupportBundleReviewPanel({
       ) : null}
 
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-        <div className="max-h-72 space-y-2 overflow-y-auto rounded-lg border border-border/70 bg-card p-3">
+        <div className="max-h-72 space-y-2 overflow-y-auto scrollbar-sleek rounded-lg border border-border/70 bg-card p-3">
           <div className="flex items-center justify-between">
             <span className="font-medium text-foreground">
               {t('pelago.support.bundle.reviewSectionsTitle', 'Review & Redact Fields')}
@@ -290,7 +290,7 @@ export function PelagoSupportBundleReviewPanel({
               <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
             </div>
           ) : (
-            <pre className="h-56 overflow-auto rounded-md border border-border/50 bg-muted/30 p-2.5 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-foreground">
+            <pre className="h-56 overflow-auto scrollbar-sleek rounded-md border border-border/50 bg-muted/30 p-2.5 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-foreground">
               {previewText}
             </pre>
           )}

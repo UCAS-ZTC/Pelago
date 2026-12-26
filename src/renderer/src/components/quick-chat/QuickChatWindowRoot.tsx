@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
+import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
 import type { QuickChatStateSnapshot } from '../../../../shared/window-surfaces/quick-chat-types'
 import { applyWindowSurfaceAppearance } from './apply-surface-appearance'
 
@@ -188,7 +189,7 @@ export function QuickChatWindowRoot(): React.JSX.Element {
       </header>
 
       {/* Live conversation stream */}
-      <div className="flex-1 space-y-2.5 overflow-y-auto px-3 py-3">
+      <div className="flex-1 space-y-2.5 overflow-y-auto scrollbar-sleek px-3 py-3">
         {messages.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-1.5 text-center">
             <p className="text-xs font-medium text-foreground">
@@ -269,6 +270,9 @@ export function QuickChatWindowRoot(): React.JSX.Element {
             rows={2}
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => {
+              if (isImeOwnedKeyboardEvent(event)) {
+                return
+              }
               if (event.key === 'Enter' && !event.shiftKey) {
                 event.preventDefault()
                 void handleSend()

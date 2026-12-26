@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowUp, Minimize2, PanelRightOpen, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
+import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
 import { setPelagoIdeRightAgentOpen } from '@/pelago-shell/pelago-ide-layout-store'
 import { exitPelagoZenMode } from '@/app-shell/appearance/pelago-experience-mode-store'
 import { openBotHomeTab, useBots } from '@/lib/bot-catalog'
@@ -196,6 +197,9 @@ export function FocusChatCapsule({
         value={prompt}
         onChange={(event) => setPrompt(event.target.value)}
         onKeyDown={(event) => {
+          if (isImeOwnedKeyboardEvent(event)) {
+            return
+          }
           if (event.key === 'Escape') {
             event.preventDefault()
             setExpanded(false)

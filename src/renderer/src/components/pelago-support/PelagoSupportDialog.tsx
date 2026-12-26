@@ -303,7 +303,7 @@ export function PelagoSupportDialog({
 
         {tab === 'chat' ? (
           <div className="space-y-3">
-            <div className="max-h-72 space-y-2.5 overflow-y-auto rounded-lg border border-border/60 bg-muted/20 p-3 text-xs">
+            <div className="max-h-72 space-y-2.5 overflow-y-auto scrollbar-sleek rounded-lg border border-border/60 bg-muted/20 p-3 text-xs">
               {messages.length === 0 ? (
                 <div className="space-y-1.5 text-muted-foreground">
                   <p className="font-medium text-foreground">
