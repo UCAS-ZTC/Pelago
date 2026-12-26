@@ -85,8 +85,13 @@ export function PelagoIdeThreadSwitcher({
   )
   const workingIds = useWorkingThreadSessionIds(visibleThreads, target)
 
+  const effectiveActiveThread =
+    activeThread && !pendingDeletedKeys.has(`ide-thread:${activeThread.threadId}`)
+      ? activeThread
+      : (visibleThreads[0] ?? null)
+
   const headerTitle =
-    activeThread?.title.trim() ||
+    effectiveActiveThread?.title.trim() ||
     t('pelago.ide.agentTitle', 'AI Coding Agent')
 
   const commitRename = (threadId: string): void => {
@@ -112,10 +117,10 @@ export function PelagoIdeThreadSwitcher({
             <span className="min-w-0 flex-1 truncate text-xs font-medium text-sidebar-foreground">
               {headerTitle}
             </span>
-            {activeThread?.executionTarget === 'worktree' && activeThread.targetBranch ? (
+            {effectiveActiveThread?.executionTarget === 'worktree' && effectiveActiveThread.targetBranch ? (
               <span className="inline-flex max-w-20 shrink-0 items-center gap-0.5 rounded bg-primary/12 px-1 py-0.5 font-mono text-3xs text-primary">
                 <GitBranch className="size-2.5 shrink-0" aria-hidden />
-                <span className="truncate">{activeThread.targetBranch}</span>
+                <span className="truncate">{effectiveActiveThread.targetBranch}</span>
               </span>
             ) : null}
             {visibleThreads.length > 1 ? (

@@ -9,7 +9,7 @@ type PendingDeleteEntry = {
   key: string
   timer: ReturnType<typeof setTimeout>
   commit: () => void | Promise<unknown>
-  toastId: string | number
+  toastId: string | number | undefined
 }
 
 const pendingEntries = new Map<string, PendingDeleteEntry>()
@@ -46,7 +46,10 @@ export function cancelDelayedUndoDelete(key: string): boolean {
   }
   clearTimeout(entry.timer)
   pendingEntries.delete(key)
-  toast.dismiss(entry.toastId)
+  const toastDismiss: unknown = toast.dismiss
+  if (entry.toastId !== undefined && typeof toastDismiss === 'function') {
+    toast.dismiss(entry.toastId)
+  }
   emit()
   return true
 }
@@ -75,7 +78,7 @@ export function scheduleDelayedUndoDelete({
       })
     : translate('pelago.sidebar.deletedConversationGeneric', 'Conversation deleted')
 
-  const toastId = toast(message, {
+  const toastOptions = {
     duration: delayMs,
     action: {
       label: translate('pelago.triage.undo', 'Undo'),
@@ -83,7 +86,15 @@ export function scheduleDelayedUndoDelete({
         cancelDelayedUndoDelete(key)
       }
     }
-  })
+  }
+  const toastFn: unknown = toast
+  const toastInfo: unknown = toast.info
+  const toastId =
+    typeof toastFn === 'function'
+      ? toast(message, toastOptions)
+      : typeof toastInfo === 'function'
+        ? toast.info(message, toastOptions)
+        : undefined
 
   const timer = setTimeout(() => {
     const entry = pendingEntries.get(key)

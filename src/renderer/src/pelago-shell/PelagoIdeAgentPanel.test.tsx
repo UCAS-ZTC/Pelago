@@ -55,6 +55,7 @@ vi.mock('@/components/ui/activity-portal-container', () => ({
 }))
 
 import { PelagoIdeAgentPanel } from './PelagoIdeAgentPanel'
+import { resetDelayedUndoDeletesForTests } from '@/lib/agent-session/chat-deletion/use-delayed-undo-chat-delete'
 import {
   getEffectivePelagoWorkspaceTier,
   setPelagoWorkspaceTier
@@ -93,6 +94,7 @@ describe('PelagoIdeAgentPanel', () => {
 
   afterEach(() => {
     cleanup()
+    resetDelayedUndoDeletesForTests()
     resetPelagoIdeAgentSessionRegistryForTest()
     useAppStore.setState(initialStoreState, true)
   })
