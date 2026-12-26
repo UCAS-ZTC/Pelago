@@ -41,7 +41,12 @@ export function collectHistoryCallIds(history: readonly ModelFabricIrMessage[]):
 }
 
 export function createDirectContextUsageRecorder(params: PelagoDirectTurnParams): {
-  record: (providerId: string, modelId: string, iterUsage: ModelFabricIrUsage) => Promise<void>
+  record: (
+    providerId: string,
+    modelId: string,
+    iterUsage: ModelFabricIrUsage,
+    meta?: { messageCount: number; estimatedTotalTokens: number }
+  ) => Promise<void>
   getLatest: () => AgentSessionContextUsage | undefined
 } {
   let latestContextUsage: AgentSessionContextUsage | undefined
@@ -50,7 +55,8 @@ export function createDirectContextUsageRecorder(params: PelagoDirectTurnParams)
     record: async (
       providerId: string,
       modelId: string,
-      iterUsage: ModelFabricIrUsage
+      iterUsage: ModelFabricIrUsage,
+      meta?: { messageCount: number; estimatedTotalTokens: number }
     ): Promise<void> => {
       const cacheKey = `${providerId}/${modelId}`
       let windowTokens = windowCache.get(cacheKey)
@@ -72,7 +78,10 @@ export function createDirectContextUsageRecorder(params: PelagoDirectTurnParams)
           recordMeasuredUsageCalibration(prevCal, {
             modelId,
             usage: iterUsage,
-            messageCount: params.history.length + 1
+            messageCount: meta?.messageCount ?? params.history.length + 1,
+            ...(meta && meta.estimatedTotalTokens > 0
+              ? { estimatedTotalTokens: meta.estimatedTotalTokens }
+              : {})
           })
         )
       }

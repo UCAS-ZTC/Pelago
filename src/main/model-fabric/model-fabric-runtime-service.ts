@@ -15,7 +15,7 @@ import { persistModelFabricUsageRecord } from './model-fabric-usage-costing'
 export { isBotRecordEligibleForModelFabric, resolveEffectiveRecordModelFabric, type ModelFabricSessionRecordRef } from './model-fabric-usage-costing'
 import { assertHarnessSupportsManagedProtocol, buildHarnessModelFabricEnv, type SessionModelFabricLaunchEnv } from './model-fabric-harness-env'
 export type { SessionModelFabricLaunchEnv } from './model-fabric-harness-env'
-import { completeIrInProcess, streamIrInProcess, type GatewayInflightMeta, type ModelFabricInProcessRequestMeta } from './model-fabric-inprocess-dispatch'
+import { completeIrInProcess, streamIrInProcess, type GatewayInflightMeta, type ModelFabricInProcessRequestMeta, type ModelFabricInProcessStreamResult } from './model-fabric-inprocess-dispatch'
 import type { ModelFabricIrRequest } from './model-fabric-ir-types'
 import { ModelFabricLoopbackGateway, type ModelFabricUsageRecord } from './model-fabric-loopback-gateway'
 import { createGuardedUpstreamFetch, type UpstreamFetchFn } from './model-fabric-pinned-fetch'
@@ -217,15 +217,16 @@ export class ModelFabricRuntimeService {
       throw new Error(`Pelago budget hard cap reached: ${lockReason}`)
     }
   }
-  streamIr = async (m: ModelFabricInProcessRequestMeta, ir: ModelFabricIrRequest) => {
+  streamIr = async (
+    m: ModelFabricInProcessRequestMeta,
+    ir: ModelFabricIrRequest
+  ): Promise<ModelFabricInProcessStreamResult> => {
     await this.assertBudgetUnlocked(m.botId)
     const release = trackInFlightBudgetRequest(m.botId)
     let released = false
     let started = false
     const releaseInFlight = (): void => {
-      if (released) {
-        return
-      }
+      if (released) { return }
       released = true
       this.inFlightBudgetReleasers.delete(releaseInFlight)
       m.signal?.removeEventListener('abort', releaseInFlight)
@@ -258,20 +259,13 @@ export class ModelFabricRuntimeService {
       return run()
     }
     const events: typeof res.events = {
-      [Symbol.asyncIterator]() {
-        return this
-      },
-      async [Symbol.asyncDispose]() {
-        await this.return(undefined)
-      },
-      next(...args) {
-        started = true
-        return inner.next(...args)
-      },
+      [Symbol.asyncIterator]() { return this },
+      async [Symbol.asyncDispose]() { await this.return(undefined) },
+      next(...args) { started = true; return inner.next(...args) },
       return: (v) => settle(() => (started ? inner : res.events).return(v)),
       throw: (e) => settle(() => (started ? inner : res.events).throw(e))
     }
-    return { ...res, events }
+    return { ...res, events, abort: (reason?: unknown) => { res.abort?.(reason); releaseInFlight() } }
   }
   completeIrText = async (m: ModelFabricInProcessRequestMeta, ir: ModelFabricIrRequest) => {
     await this.assertBudgetUnlocked(m.botId)

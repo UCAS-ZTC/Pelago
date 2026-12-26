@@ -19,7 +19,9 @@ import {
 import { hasDirectDispatchContent } from './pelago-direct-attachments'
 import { PelagoDirectBackgroundJobRegistry } from './pelago-direct-background-promotion'
 import { closeControlledBrowserSession } from './pelago-direct-browser-port'
+import { clearSessionCalibrationState } from './pelago-direct-context-usage'
 import { buildDirectJournalIdentity } from './pelago-direct-journal-input'
+import { clearSessionToolClearingWatermark } from './pelago-direct-tool-clearing'
 import {
   emitPelagoDirectLocalHelpTurn,
   isPelagoDirectHelpCommand,
@@ -285,6 +287,8 @@ export class PelagoDirectSession {
     this.attachedFilesCache.files.clear()
     this.unlockedCompactTools.clear()
     this.effectiveWindowCapByModel.clear()
+    clearSessionCalibrationState(this.deps.sessionId)
+    void clearSessionToolClearingWatermark(this.deps.sessionId).catch(() => undefined)
     this.prompts.cancelAll()
     cancelExecutionApprovalsForSession(this.deps.sessionId, 'Session closed before approval.')
     const active = this.activeTurn

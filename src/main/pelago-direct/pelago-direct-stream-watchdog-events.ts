@@ -41,7 +41,3 @@ export function isRealStreamActivityEvent(ev: ModelFabricStreamEvent): boolean {
   }
   return ev.kind === 'block_stop' && Boolean(ev.argsJson || ev.signature || ev.sealed || ev.thoughtSignature)
 }
-
-export function isKeepaliveStreamEvent(ev: ModelFabricStreamEvent): boolean {
-  return ev.kind === 'keepalive'
-}

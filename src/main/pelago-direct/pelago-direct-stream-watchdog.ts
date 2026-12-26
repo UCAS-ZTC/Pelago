@@ -2,7 +2,6 @@
 import type { ModelFabricStreamEvent } from '../model-fabric/model-fabric-stream-ir-types'
 import {
   DirectStreamWatchdogError,
-  isKeepaliveStreamEvent,
   isRealStreamActivityEvent,
   type DirectStreamWatchdogOptions,
   type DirectStreamWatchdogReason
@@ -10,7 +9,6 @@ import {
 
 export {
   DirectStreamWatchdogError,
-  isKeepaliveStreamEvent,
   isRealStreamActivityEvent,
   type DirectStreamWatchdogOptions,
   type DirectStreamWatchdogReason
@@ -52,6 +50,7 @@ export class DirectStreamWatchdog {
   private primary = emptyLayer()
   private keepalive = emptyLayer()
   private probeTimer: ReturnType<typeof setTimeout> | null = null
+  private externalPausePollTimer: ReturnType<typeof setTimeout> | null = null
   private lastProbeMono = 0
   private cumulativeBlockedMs = 0
   private sawKeepalive = false
@@ -76,63 +75,41 @@ export class DirectStreamWatchdog {
     this.onTimeout = options.onTimeout
   }
 
-  get signal(): AbortSignal {
-    return this.controller.signal
-  }
-
-  get error(): DirectStreamWatchdogError | null {
-    return this.timeoutError
-  }
-
-  getGraceStrikesUsed(): number {
-    return this.graceStrikesUsed
-  }
-
-  isPaused(): boolean {
-    return this.pauseDepth > 0 || this.externalPaused || this.isExternallyPaused?.() === true
-  }
+  get signal(): AbortSignal { return this.controller.signal }
+  get error(): DirectStreamWatchdogError | null { return this.timeoutError }
+  getGraceStrikesUsed(): number { return this.graceStrikesUsed }
+  isPaused(): boolean { return this.pauseDepth > 0 || this.externalPaused || this.isExternallyPaused?.() === true }
 
   start(): void {
-    if (this.started || this.disposed) {
+    if (this.started || this.disposed) { return }
+    this.started = true
+    if (this.pauseDepth > 0) { return }
+    if (this.isExternallyPaused?.()) {
+      this.enterExternalPausePoll()
       return
     }
-    this.started = true
     this.startProbe()
     this.armLayer('primary', this.primaryMs)
   }
 
   notifyRealActivity(): void {
-    if (this.disposed || this.timeoutError) {
-      return
-    }
-    if (!this.started) {
-      this.start()
-    }
+    if (this.disposed || this.timeoutError) { return }
+    if (!this.started) { this.start() }
     this.graceStrikesUsed = 0
     if (this.isPaused()) {
       this.primary.remainingMs = this.primaryMs
-      if (this.sawKeepalive && this.keepaliveMs > 0) {
-        this.keepalive.remainingMs = this.keepaliveMs
-      }
+      if (this.sawKeepalive && this.keepaliveMs > 0) { this.keepalive.remainingMs = this.keepaliveMs }
       return
     }
     this.armLayer('primary', this.primaryMs)
-    if (this.sawKeepalive && this.keepaliveMs > 0) {
-      this.armLayer('keepalive', this.keepaliveMs)
-    }
+    if (this.sawKeepalive && this.keepaliveMs > 0) { this.armLayer('keepalive', this.keepaliveMs) }
   }
 
   notifyKeepalive(): void {
-    if (this.disposed || this.timeoutError) {
-      return
-    }
-    if (!this.started) {
-      this.start()
-    }
+    if (this.disposed || this.timeoutError) { return }
+    if (!this.started) { this.start() }
     this.sawKeepalive = true
-    if (this.keepaliveMs <= 0) {
-      return
-    }
+    if (this.keepaliveMs <= 0) { return }
     if (this.isPaused()) {
       this.keepalive.remainingMs = this.keepaliveMs
       return
@@ -141,27 +118,13 @@ export class DirectStreamWatchdog {
   }
 
   observeEvent(ev: ModelFabricStreamEvent): void {
-    if (isKeepaliveStreamEvent(ev)) {
-      this.notifyKeepalive()
-    } else if (isRealStreamActivityEvent(ev)) {
-      this.notifyRealActivity()
-    }
+    if (isRealStreamActivityEvent(ev)) { this.notifyRealActivity() }
   }
 
   pause(): () => void {
-    if (this.disposed) {
-      return () => undefined
-    }
+    if (this.disposed) { return () => undefined }
     if (this.pauseDepth === 0) {
-      const now = this.nowMono()
-      this.stopProbe()
-      for (const layer of [this.primary, this.keepalive]) {
-        if (layer.timer !== null) {
-          layer.remainingMs = Math.max(1, layer.scheduledDelayMs - Math.max(0, now - layer.armedAtMono))
-          clearTimeout(layer.timer)
-          layer.timer = null
-        }
-      }
+      this.freezeActiveTimers()
     }
     this.pauseDepth += 1
     let released = false
@@ -174,13 +137,14 @@ export class DirectStreamWatchdog {
   }
 
   resume(): void {
-    if (this.disposed || this.pauseDepth === 0) {
-      return
-    }
+    if (this.disposed || this.pauseDepth === 0) { return }
     this.pauseDepth -= 1
-    if (this.pauseDepth > 0 || this.externalPaused || !this.started || this.timeoutError) {
+    if (this.pauseDepth > 0 || !this.started || this.timeoutError) { return }
+    if (this.isExternallyPaused?.()) {
+      this.enterExternalPausePoll()
       return
     }
+    if (this.externalPaused) { return }
     this.startProbe()
     if (this.primaryMs > 0) {
       this.armLayer('primary', this.primary.remainingMs > 0 ? this.primary.remainingMs : this.primaryMs)
@@ -197,9 +161,7 @@ export class DirectStreamWatchdog {
   }
 
   dispose(): void {
-    if (this.disposed) {
-      return
-    }
+    if (this.disposed) { return }
     this.disposed = true
     for (const layer of [this.primary, this.keepalive]) {
       if (layer.timer !== null) {
@@ -207,30 +169,73 @@ export class DirectStreamWatchdog {
         layer.timer = null
       }
     }
+    this.stopExternalPausePoll()
     this.stopProbe()
   }
 
-  private startProbe(): void {
-    if (this.probeTimer !== null || this.disposed || this.primaryMs <= 0) {
-      return
+  private freezeActiveTimers(): void {
+    const now = this.nowMono()
+    this.stopProbe()
+    for (const layer of [this.primary, this.keepalive]) {
+      if (layer.timer !== null) {
+        layer.remainingMs = Math.max(1, layer.scheduledDelayMs - Math.max(0, now - layer.armedAtMono))
+        clearTimeout(layer.timer)
+        layer.timer = null
+      }
     }
+  }
+
+  private enterExternalPausePoll(): void {
+    this.externalPaused = true
+    this.freezeActiveTimers()
+    if (this.externalPausePollTimer !== null || this.disposed || this.timeoutError) { return }
+    const activeMin = this.sawKeepalive && this.keepaliveMs > 0 ? this.keepaliveMs : this.primaryMs
+    const pollMs = Math.max(10, Math.min(DEFAULT_PAUSE_POLL_MS, activeMin || DEFAULT_PAUSE_POLL_MS))
+    const poll = (): void => {
+      if (this.disposed || this.timeoutError) {
+        this.externalPausePollTimer = null
+        return
+      }
+      this.externalPausePollTimer = setTimeout(() => {
+        this.externalPausePollTimer = null
+        if (this.disposed || this.timeoutError) { return }
+        if (this.isExternallyPaused?.()) {
+          poll()
+          return
+        }
+        this.externalPaused = false
+        if (this.pauseDepth > 0 || !this.started) { return }
+        this.startProbe()
+        if (this.primaryMs > 0) { this.armLayer('primary', this.primaryMs) }
+        if (this.sawKeepalive && this.keepaliveMs > 0) { this.armLayer('keepalive', this.keepaliveMs) }
+      }, pollMs)
+      this.externalPausePollTimer.unref?.()
+    }
+    poll()
+  }
+
+  private stopExternalPausePoll(): void {
+    if (this.externalPausePollTimer !== null) {
+      clearTimeout(this.externalPausePollTimer)
+      this.externalPausePollTimer = null
+    }
+  }
+
+  private startProbe(): void {
+    if (this.probeTimer !== null || this.disposed || this.primaryMs <= 0) { return }
     this.lastProbeMono = this.nowMono()
     const tick = (): void => {
-      if (this.disposed || this.pauseDepth > 0 || this.timeoutError) {
+      if (this.disposed || this.pauseDepth > 0 || this.externalPaused || this.timeoutError) {
         this.probeTimer = null
         return
       }
       this.probeTimer = setTimeout(() => {
         this.probeTimer = null
-        if (this.disposed || this.pauseDepth > 0 || this.timeoutError) {
-          return
-        }
+        if (this.disposed || this.pauseDepth > 0 || this.externalPaused || this.timeoutError) { return }
         const now = this.nowMono()
         const lag = Math.max(0, now - this.lastProbeMono - this.probeIntervalMs)
         this.lastProbeMono = now
-        if (lag >= MIN_STALL_NOISE_MS) {
-          this.cumulativeBlockedMs += lag
-        }
+        if (lag >= MIN_STALL_NOISE_MS) { this.cumulativeBlockedMs += lag }
         tick()
       }, this.probeIntervalMs)
       this.probeTimer.unref?.()
@@ -251,9 +256,7 @@ export class DirectStreamWatchdog {
       clearTimeout(layer.timer)
       layer.timer = null
     }
-    if (this.disposed || this.timeoutError || delayMs <= 0) {
-      return
-    }
+    if (this.disposed || this.timeoutError || delayMs <= 0) { return }
     layer.armedAtMono = this.nowMono()
     layer.scheduledDelayMs = delayMs
     layer.remainingMs = delayMs
@@ -266,23 +269,12 @@ export class DirectStreamWatchdog {
   }
 
   private handleLayerFire(kind: 'primary' | 'keepalive'): void {
-    if (this.disposed || this.timeoutError || this.pauseDepth > 0) {
-      return
-    }
+    if (this.disposed || this.timeoutError || this.pauseDepth > 0) { return }
     const layer = kind === 'primary' ? this.primary : this.keepalive
     const fullMs = kind === 'primary' ? this.primaryMs : this.keepaliveMs
     if (this.isExternallyPaused?.()) {
-      this.externalPaused = true
-      layer.timer = setTimeout(() => {
-        layer.timer = null
-        if (!this.isExternallyPaused?.()) {
-          this.externalPaused = false
-          this.armLayer(kind, fullMs)
-          return
-        }
-        this.handleLayerFire(kind)
-      }, Math.max(10, Math.min(DEFAULT_PAUSE_POLL_MS, fullMs)))
-      layer.timer.unref?.()
+      layer.remainingMs = fullMs
+      this.enterExternalPausePoll()
       return
     }
     const overrunMs = Math.max(0, this.nowMono() - layer.armedAtMono - layer.scheduledDelayMs)
@@ -305,11 +297,7 @@ export class DirectStreamWatchdog {
     const err = new DirectStreamWatchdogError(code, thresholdMs, localStall, this.graceStrikesUsed)
     this.timeoutError = err
     this.dispose()
-    try {
-      this.onTimeout?.(err)
-    } catch {
-      // Ignore diagnostic callback errors.
-    }
+    try { this.onTimeout?.(err) } catch { /* ignore diagnostic errors */ }
     this.controller.abort(err)
   }
 }

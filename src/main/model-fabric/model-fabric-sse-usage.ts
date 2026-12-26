@@ -1,4 +1,4 @@
-// Idle-byte stall watchdog, SSE event iterator, and pass-through usage sniffing for all 4 dialects.
+// SSE event iterator, diagnostics helpers, and pass-through usage sniffing for all 4 dialects.
 import type { ModelFabricProtocol } from '../../shared/model-fabric/model-fabric-identifiers'
 import type { ModelFabricCacheSignal } from './model-fabric-cache-signal'
 import {
@@ -7,17 +7,20 @@ import {
   type ModelFabricIrStopReason,
   type ModelFabricIrUsage
 } from './model-fabric-ir-types'
+import { readChunksWithStallWatch } from './model-fabric-sse-stall-watch'
 import type { ModelFabricStreamEvent } from './model-fabric-stream-ir-types'
 import { sniffSseDataUsage } from './model-fabric-usage-sniffer'
 
+export {
+  DEFAULT_STREAM_STALL_MS,
+  readChunksWithStallWatch,
+  StreamStalledError,
+  UpstreamStreamResetError
+} from './model-fabric-sse-stall-watch'
 export { extractJsonBodyUsage, extractJsonCacheSignal } from './model-fabric-usage-sniffer'
 
-export const DEFAULT_STREAM_STALL_MS = 120_000
-const MAX_TIMEOUT_MS = 2_147_483_647
 const DEFAULT_MAX_EVENT_BYTES = 8 * 1024 * 1024
 export const MALFORMED_SSE_ERROR_CODE = 'malformed_sse'
-const PEER_RESET_RE =
-  /^(?:aborted|terminated)$|\b(?:econnreset|econnaborted|epipe|etimedout|premature close|socket hang up|other side closed|unexpected eof|connection reset)\b/i
 
 export type StreamEndEventWithDiagnostics = Extract<
   ModelFabricStreamEvent,
@@ -54,126 +57,12 @@ export function readMalformedFrameCount(ev: ModelFabricStreamEvent): number {
   return typeof count === 'number' && count > 0 ? count : 0
 }
 
-export class StreamStalledError extends Error {
-  constructor(readonly stallMs: number) {
-    super(`Upstream stream stalled with no new bytes for ${stallMs}ms.`)
-    this.name = 'StreamStalledError'
-  }
-}
-
-export class UpstreamStreamResetError extends Error {
-  readonly code = 'upstream_stream_reset'
-  constructor(detail?: string) {
-    super(
-      detail
-        ? `upstream_stream_reset: Upstream connection closed unexpectedly mid-stream (${detail}). Please retry.`
-        : 'upstream_stream_reset: Upstream connection closed unexpectedly mid-stream. Please retry.'
-    )
-    this.name = 'UpstreamStreamResetError'
-  }
-}
-
-function classifyPeerStreamReset(err: unknown): UpstreamStreamResetError | null {
-  let cur: unknown = err
-  for (let depth = 0; depth < 4 && cur !== null && cur !== undefined; depth += 1) {
-    const rec = typeof cur === 'object' ? (cur as { message?: unknown; code?: unknown; name?: unknown; cause?: unknown }) : null
-    const msg = typeof rec?.message === 'string' ? rec.message.trim() : typeof cur === 'string' ? cur.trim() : ''
-    const code = typeof rec?.code === 'string' ? rec.code.trim() : ''
-    if (PEER_RESET_RE.test(msg) || (code && PEER_RESET_RE.test(code)) || rec?.name === 'AbortError') {
-      return new UpstreamStreamResetError(code || msg || 'socket reset')
-    }
-    cur = rec?.cause
-  }
-  return null
-}
-
 export type SseEvent = { event: string; data: string }
-
-function abortErrorOf(signal: AbortSignal): Error {
-  return signal.reason instanceof Error ? signal.reason : new Error('Stream aborted.')
-}
-
-/** Reads chunks from a Web `ReadableStream`, timing only pending reads (never downstream backpressure). */
-export async function* readChunksWithStallWatch(
-  body: ReadableStream<Uint8Array>,
-  options: { signal?: AbortSignal; stallMs?: number } = {}
-): AsyncGenerator<Uint8Array> {
-  const rawStall = options.stallMs ?? DEFAULT_STREAM_STALL_MS
-  const stallMs =
-    Number.isFinite(rawStall) && rawStall > 0 ? Math.min(Math.round(rawStall), MAX_TIMEOUT_MS) : 0
-  const reader = body.getReader()
-  let finished = false
-
-  try {
-    if (options.signal?.aborted) {
-      throw abortErrorOf(options.signal)
-    }
-    while (true) {
-      const readResult = await new Promise<ReadableStreamReadResult<Uint8Array>>(
-        (resolve, reject) => {
-          let settled = false
-          let timer: ReturnType<typeof setTimeout> | null = null
-          const cleanup = () => {
-            if (timer) {
-              clearTimeout(timer)
-              timer = null
-            }
-            options.signal?.removeEventListener('abort', onAbort)
-          }
-          const fail = (err: Error) => {
-            if (settled) {
-              return
-            }
-            settled = true
-            cleanup()
-            void reader.cancel(err).catch(() => undefined)
-            reject(err)
-          }
-          const onAbort = () => fail(abortErrorOf(options.signal!))
-          options.signal?.addEventListener('abort', onAbort, { once: true })
-          if (stallMs > 0) {
-            timer = setTimeout(() => fail(new StreamStalledError(stallMs)), stallMs)
-            timer.unref?.()
-          }
-          reader.read().then(
-            (res) => {
-              if (!settled) {
-                settled = true
-                cleanup()
-                resolve(res)
-              }
-            },
-            (err: unknown) => {
-              if (options.signal?.aborted) {
-                fail(abortErrorOf(options.signal))
-                return
-              }
-              const resetErr = classifyPeerStreamReset(err)
-              fail(resetErr ?? (err instanceof Error ? err : new Error(String(err))))
-            }
-          )
-        }
-      )
-      if (readResult.done) {
-        finished = true
-        break
-      }
-      if (readResult.value && readResult.value.byteLength > 0) {
-        yield readResult.value
-      }
-    }
-  } finally {
-    if (!finished) {
-      await reader.cancel().catch(() => undefined)
-    }
-    reader.releaseLock()
-  }
-}
 
 /** Parses UTF-8 SSE frames from a `ReadableStream` with idle-byte stall watch and frame-size cap. */
 export async function* iterateSseEvents(
   body: ReadableStream<Uint8Array>,
-  options: { signal?: AbortSignal; stallMs?: number; maxEventBytes?: number; onKeepalive?: (comment: string) => void } = {}
+  options: { signal?: AbortSignal; stallMs?: number; maxEventBytes?: number; isPaused?: () => boolean } = {}
 ): AsyncGenerator<SseEvent> {
   const maxEventBytes = options.maxEventBytes ?? DEFAULT_MAX_EVENT_BYTES
   const decoder = new TextDecoder('utf-8')
@@ -207,12 +96,9 @@ export async function* iterateSseEvents(
           yield evt
         }
       } else if (line.startsWith(':')) {
-        options.onKeepalive?.(line.slice(1).trim())
+        // Ignore SSE keepalive/comment lines.
       } else if (line.startsWith('event:')) {
         eventName = line.slice(6).trim()
-        if (/^(?:ping|keepalive|keep-alive|heartbeat)$/i.test(eventName)) {
-          options.onKeepalive?.(eventName)
-        }
       } else if (line.startsWith('data:')) {
         const payload = line.startsWith('data: ') ? line.slice(6) : line.slice(5)
         dataBytes += payload.length

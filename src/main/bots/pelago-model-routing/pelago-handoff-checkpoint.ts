@@ -11,7 +11,6 @@ import {
   CHECKPOINT_MAX_ITEMS_PER_SECTION,
   cleanCheckpointLine,
   cleanCheckpointList,
-  formatCheckpointForHandoff,
   parseCheckpointSummaryJson
 } from './pelago-handoff-checkpoint-parser'
 import type { PelagoModelLedgerRemote } from '../db-worker/pelago-model-ledger-ops'
@@ -145,7 +144,7 @@ export async function resolveSmartHandoffCheckpoint(input: {
   if (cached) {
     return {
       summary: cached.summary,
-      formattedText: formatCheckpointForHandoff(cached.summary, cached.modelUsed),
+      formattedText: formatAnchoredCheckpointForHandoff(cached.summary, cached.modelUsed),
       modelUsed: cached.modelUsed,
       fromCache: true
     }
@@ -198,7 +197,7 @@ export async function resolveSmartHandoffCheckpoint(input: {
   }
   return {
     summary: finalSummary,
-    formattedText: formatCheckpointForHandoff(finalSummary, modelUsed),
+    formattedText: formatAnchoredCheckpointForHandoff(finalSummary, modelUsed, input.excerptText),
     modelUsed,
     fromCache: false
   }

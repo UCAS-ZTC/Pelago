@@ -1,4 +1,5 @@
 // L2 4-part anchored iterative context compaction + 3-tier (L1 watermark -> L2 economy -> L0 fallback) orchestrator.
+import { fenceQuotedText } from '../../shared/quoted-text-fence'
 import { tryRunHandoffCheckpointViaModelFabric } from '../bots/pelago-model-routing/pelago-model-subrun-http'
 import type { ModelFabricIrMessage } from '../model-fabric/model-fabric-ir-types'
 import {
@@ -10,8 +11,12 @@ import {
   formatMessagesForEconomySummary,
   mergeCheckpointAndKeptMessages,
   runCompactionCallWithTimeout,
-  splitEvictedAndKeptForAnchored
+  splitEvictedAndKeptForAnchored,
+  type EconomyCompactionRunner,
+  type ThreeTierCompactionOptions,
+  type ThreeTierCompactionResult
 } from './pelago-direct-anchored-compaction-helpers'
+import { estimateIrMessageBytes } from './pelago-direct-compaction-digest'
 import { finalizeSummary } from './pelago-direct-compaction-facts'
 import {
   buildGapVerificationPrompt,
@@ -23,10 +28,14 @@ import { estimateIrMessageTokens } from './pelago-direct-context-budget'
 import { clearIrToolOutputsWithWatermark } from './pelago-direct-tool-clearing'
 import {
   archiveEvictedTurnsToDisk,
+  createEmptyToolClearingWatermark,
+  saveSessionToolClearingWatermark,
   type SessionToolClearingWatermark
 } from './pelago-direct-tool-clearing-store'
 import {
   decideDirectAutoCompaction,
+  estimateCalibratedContextTokens,
+  invalidateMeasuredAnchorAfterL1Clearing,
   markCompactionExecuted,
   type DirectCompactionDecision,
   type DirectUsageCalibrationState
@@ -35,76 +44,17 @@ import {
 export {
   ANCHORED_CHECKPOINT_PREFIX,
   ANCHORED_COMPACTION_SYSTEM_PROMPT,
-  ANCHORED_COMPACTION_UPDATE_SYSTEM_PROMPT
+  ANCHORED_COMPACTION_UPDATE_SYSTEM_PROMPT,
+  type EconomyCompactionRunner,
+  type L0FallbackCompactor,
+  type ThreeTierCompactionOptions,
+  type ThreeTierCompactionResult
 } from './pelago-direct-anchored-compaction-helpers'
 export { finalizeSummary } from './pelago-direct-compaction-facts'
 export { gapCandidates } from './pelago-direct-compaction-gaps'
 
 const DEFAULT_ECONOMY_TIMEOUT_MS = 12_000
 const DEFAULT_GAP_TIMEOUT_MS = 6_000
-
-export type EconomyCompactionRunner = (
-  prompt: string,
-  signal: AbortSignal,
-  meta?: { botId?: string; phase: 'checkpoint' | 'gap' }
-) => Promise<{ text: string; modelUsed: string } | null>
-
-export type L0FallbackCompactor = (
-  messages: readonly ModelFabricIrMessage[],
-  opts: {
-    maxTokens?: number
-    maxBytes?: number
-    digestMaxBytes?: number
-    pinnedCurrentTurnIndex?: number
-  }
-) => {
-  messages: ModelFabricIrMessage[]
-  compactedMessages: number
-  trimmedToolResults: number
-  pinnedCurrentTurnIndex: number
-}
-
-export type ThreeTierCompactionOptions = {
-  sessionId: string
-  modelId: string
-  botId?: string
-  contextWindowTokens: number
-  overheadTokens?: number
-  thresholdPercent?: number
-  maxTokens: number
-  maxBytes?: number
-  digestMaxBytes?: number
-  pinnedCurrentTurnIndex?: number
-  keepRecentUnits?: number
-  vaultSecrets?: readonly string[]
-  storageRoot?: string
-  persistWatermark?: boolean
-  archiveToDisk?: boolean
-  enableL2EconomyCompaction?: boolean
-  enableGapVerification?: boolean
-  economyTimeoutMs?: number
-  gapTimeoutMs?: number
-  economyRunner?: EconomyCompactionRunner | null
-  calibrationState?: DirectUsageCalibrationState | null
-  priorWatermark?: SessionToolClearingWatermark | null
-  l0Fallback?: L0FallbackCompactor
-  now?: number
-}
-
-export type ThreeTierCompactionResult = {
-  tierUsed: 'none' | 'L1_watermark' | 'L2_anchored' | 'L0_fallback'
-  messages: ModelFabricIrMessage[]
-  compactedMessages: number
-  trimmedToolResults: number
-  pinnedCurrentTurnIndex: number
-  checkpointText: string | null
-  modelUsed: string | null
-  gapPassExecuted: boolean
-  archivePaths: string[]
-  watermark: SessionToolClearingWatermark | null
-  calibrationState: DirectUsageCalibrationState | null
-  decision: DirectCompactionDecision | null
-}
 
 const defaultEconomyRunner: EconomyCompactionRunner = async (prompt, signal, meta) =>
   tryRunHandoffCheckpointViaModelFabric(prompt, signal, meta?.botId ? { botId: meta.botId } : undefined)
@@ -113,6 +63,7 @@ async function runAnchoredL2Step(args: {
   messages: readonly ModelFabricIrMessage[]
   runner: EconomyCompactionRunner
   options: ThreeTierCompactionOptions
+  effectiveMaxTokens: number
   pinnedRaw: number
   secrets: readonly string[]
   l1ArchivePaths: readonly string[]
@@ -125,7 +76,7 @@ async function runAnchoredL2Step(args: {
   const { options, runner, secrets, now } = args
   const split = splitEvictedAndKeptForAnchored(
     args.messages,
-    options.maxTokens,
+    args.effectiveMaxTokens,
     args.pinnedRaw,
     options.keepRecentUnits ?? 2
   )
@@ -134,8 +85,8 @@ async function runAnchoredL2Step(args: {
   }
   const evictedText = formatMessagesForEconomySummary(split.evicted, secrets)
   const prompt = split.previousCheckpoint
-    ? `${ANCHORED_COMPACTION_UPDATE_SYSTEM_PROMPT}\n\n<previous-checkpoint>\n${split.previousCheckpoint}\n</previous-checkpoint>\n\n<new-turns>\n${evictedText}\n</new-turns>`
-    : `${ANCHORED_COMPACTION_SYSTEM_PROMPT}\n\n<conversation>\n${evictedText}\n</conversation>`
+    ? `${ANCHORED_COMPACTION_UPDATE_SYSTEM_PROMPT}\n\n<previous-checkpoint>\n${fenceQuotedText(split.previousCheckpoint)}\n</previous-checkpoint>\n\n<new-turns>\n${fenceQuotedText(evictedText)}\n</new-turns>`
+    : `${ANCHORED_COMPACTION_SYSTEM_PROMPT}\n\n<conversation>\n${fenceQuotedText(evictedText)}\n</conversation>`
   const primary = await runCompactionCallWithTimeout(
     (sig) => runner(prompt, sig, { botId: options.botId, phase: 'checkpoint' }),
     options.economyTimeoutMs ?? DEFAULT_ECONOMY_TIMEOUT_MS
@@ -180,6 +131,13 @@ async function runAnchoredL2Step(args: {
   const allArchives = [...new Set([...split.priorArchivePaths, ...args.l1ArchivePaths, ...(turnsArchive ? [turnsArchive] : [])])]
   const checkpointText = buildAnchoredCheckpointMessageText(primary.modelUsed, finalized, allArchives)
   const merged = mergeCheckpointAndKeptMessages(checkpointText, split.kept, split.pinnedMsgRef)
+  const resetWm: SessionToolClearingWatermark = {
+    ...createEmptyToolClearingWatermark(options.sessionId, now),
+    archiveByCallId: { ...args.watermark.archiveByCallId }
+  }
+  if (options.persistWatermark !== false) {
+    await saveSessionToolClearingWatermark(resetWm, options.storageRoot, { reset: true }).catch(() => undefined)
+  }
   return {
     tierUsed: 'L2_anchored',
     messages: merged.messages,
@@ -190,7 +148,7 @@ async function runAnchoredL2Step(args: {
     modelUsed: primary.modelUsed,
     gapPassExecuted,
     archivePaths: allArchives,
-    watermark: args.watermark,
+    watermark: resetWm,
     calibrationState: args.calibration ? markCompactionExecuted(args.calibration, merged.messages.length, now) : null,
     decision: args.decision
   }
@@ -204,6 +162,12 @@ export async function runThreeTierContextCompaction(
   const now = options.now ?? Date.now()
   const secrets = options.vaultSecrets ?? []
   const pinnedRaw = options.pinnedCurrentTurnIndex ?? Math.max(0, messages.length - 1)
+  const overheadTokens = Math.max(0, Math.round(options.overheadTokens ?? 0))
+  const contextWindow =
+    Number.isFinite(options.contextWindowTokens) && options.contextWindowTokens > 0
+      ? Math.max(1, Math.floor(options.contextWindowTokens))
+      : 128_000
+  const threshold = Math.max(5, Math.min(95, options.thresholdPercent ?? 80))
   let calibration = options.calibrationState ?? null
   let decision: DirectCompactionDecision | null = null
 
@@ -211,9 +175,9 @@ export async function runThreeTierContextCompaction(
     decision = decideDirectAutoCompaction(calibration, {
       modelId: options.modelId,
       messages,
-      overheadTokens: options.overheadTokens ?? 0,
-      contextWindowTokens: options.contextWindowTokens,
-      thresholdPercent: options.thresholdPercent,
+      overheadTokens,
+      contextWindowTokens: contextWindow,
+      thresholdPercent: threshold,
       now
     })
     calibration = decision.nextState
@@ -231,9 +195,17 @@ export async function runThreeTierContextCompaction(
     }
   }
 
+  const scaleFactor =
+    decision && decision.effectiveTokens > decision.heuristicTokens && decision.heuristicTokens > 0
+      ? decision.effectiveTokens / decision.heuristicTokens
+      : calibration && Number.isFinite(calibration.wireRatio) && calibration.wireRatio > 1
+        ? calibration.wireRatio
+        : 1
+  const effectiveMaxTokens = Math.max(256, Math.floor(options.maxTokens / scaleFactor))
+
   const l1 = await clearIrToolOutputsWithWatermark(messages, {
     sessionId: options.sessionId,
-    targetTokenLimit: options.maxTokens,
+    targetTokenLimit: effectiveMaxTokens,
     vaultSecrets: secrets,
     storageRoot: options.storageRoot,
     persist: options.persistWatermark,
@@ -241,19 +213,49 @@ export async function runThreeTierContextCompaction(
     priorWatermark: options.priorWatermark,
     now
   })
-  const afterL1Tokens = l1.messages.reduce((sum, m) => sum + estimateIrMessageTokens(m), 0)
+  const l1Mutated = l1.clearedCount > 0 || l1.advanced || l1.appliedExisting
+  if (calibration && l1Mutated) {
+    calibration = invalidateMeasuredAnchorAfterL1Clearing(calibration, l1.messages.length, now)
+  }
   const archivePaths = l1.archivePath ? [l1.archivePath] : []
-  if (afterL1Tokens <= options.maxTokens) {
-    return buildEmptyThreeTierResult({
-      tierUsed: l1.advanced || l1.appliedExisting ? 'L1_watermark' : 'none',
+  const withinBytes =
+    options.maxBytes === undefined ||
+    l1.messages.reduce((sum, m) => sum + estimateIrMessageBytes(m), 0) <= options.maxBytes
+
+  if (calibration) {
+    const postL1Est = estimateCalibratedContextTokens(calibration, {
+      modelId: options.modelId,
       messages: l1.messages,
-      pinnedCurrentTurnIndex: pinnedRaw,
-      trimmedToolResults: l1.clearedCount,
-      archivePaths,
-      watermark: l1.watermark,
-      calibrationState: calibration,
-      decision
+      overheadTokens
     })
+    const postL1UsagePercent = (postL1Est.effectiveTokens / contextWindow) * 100
+    const postL1MsgTokens = Math.max(0, postL1Est.effectiveTokens - overheadTokens)
+    if (l1Mutated && postL1UsagePercent < threshold && postL1MsgTokens <= options.maxTokens && withinBytes) {
+      return buildEmptyThreeTierResult({
+        tierUsed: 'L1_watermark',
+        messages: l1.messages,
+        pinnedCurrentTurnIndex: pinnedRaw,
+        trimmedToolResults: l1.clearedCount,
+        archivePaths,
+        watermark: l1.watermark,
+        calibrationState: markCompactionExecuted(calibration, l1.messages.length, now),
+        decision
+      })
+    }
+  } else {
+    const afterL1Tokens = l1.messages.reduce((sum, m) => sum + estimateIrMessageTokens(m), 0)
+    if (afterL1Tokens <= effectiveMaxTokens && withinBytes) {
+      return buildEmptyThreeTierResult({
+        tierUsed: l1.advanced || l1.appliedExisting ? 'L1_watermark' : 'none',
+        messages: l1.messages,
+        pinnedCurrentTurnIndex: pinnedRaw,
+        trimmedToolResults: l1.clearedCount,
+        archivePaths,
+        watermark: l1.watermark,
+        calibrationState: null,
+        decision
+      })
+    }
   }
 
   const runner =
@@ -267,6 +269,7 @@ export async function runThreeTierContextCompaction(
       messages: l1.messages,
       runner,
       options,
+      effectiveMaxTokens,
       pinnedRaw,
       secrets,
       l1ArchivePaths: archivePaths,
@@ -282,7 +285,7 @@ export async function runThreeTierContextCompaction(
   }
 
   const l0 = (options.l0Fallback ?? builtinAnchoredL0Fallback)(l1.messages, {
-    maxTokens: options.maxTokens,
+    maxTokens: effectiveMaxTokens,
     ...(options.maxBytes !== undefined ? { maxBytes: options.maxBytes } : {}),
     ...(options.digestMaxBytes !== undefined ? { digestMaxBytes: options.digestMaxBytes } : {}),
     pinnedCurrentTurnIndex: pinnedRaw

@@ -11,10 +11,12 @@ import type { ModelFabricRuntimeService } from '../model-fabric/model-fabric-run
 import { isLocalModelFabricProvider } from '../model-fabric/model-fabric-usage-costing'
 
 export {
+  clearSessionCalibrationState,
   createInitialCalibrationState,
   decideDirectAutoCompaction,
   estimateCalibratedContextTokens,
   getSessionCalibrationState,
+  invalidateMeasuredAnchorAfterL1Clearing,
   isCrossModelFamily,
   markCompactionExecuted,
   modelTokenizerFamily,

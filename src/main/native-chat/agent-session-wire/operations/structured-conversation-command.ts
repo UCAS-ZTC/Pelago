@@ -1,3 +1,5 @@
+import { clearSessionCalibrationState } from '../../../pelago-direct/pelago-direct-usage-calibration'
+import { clearSessionToolClearingWatermark } from '../../../pelago-direct/pelago-direct-tool-clearing-store'
 import { neverThrowingStructuredAgentSessionLogger } from '../host/structured-agent-session-logger'
 import type {
   AgentSessionConversationCommand,
@@ -167,6 +169,8 @@ async function clearUnderSerialize(
     }
   })
   if (result.ok && command === 'clear') {
+    clearSessionCalibrationState(sessionId)
+    void clearSessionToolClearingWatermark(sessionId).catch(() => undefined)
     context.clearPromptSuggestion?.(sessionId)
     try {
       context.publishConversationName?.(sessionId)

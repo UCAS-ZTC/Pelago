@@ -66,6 +66,7 @@ export type ModelFabricInProcessStreamResult = {
   events: AsyncGenerator<ModelFabricStreamEvent>
   getUsage: () => ModelFabricIrUsage
   subscribeKeepalive?: (fn: () => void) => () => void
+  abort?: (reason?: unknown) => void
 }
 
 export type ModelFabricInProcessTextResult = {
@@ -199,19 +200,15 @@ export async function streamIrInProcess(
   let clearPreStartAbort = (): void => undefined
   const isAlive = () => !deps.isClosed() && !opened.controller.signal.aborted
   const dispose = (finishedCleanly: boolean): void => {
-    if (disposed) {
-      return
-    }
+    if (disposed) { return }
     disposed = true
     clearPreStartAbort()
     const settled = partialTracker.settle(accUsage)
     if (finishedCleanly && isAlive()) {
-      recordInProcessAffinityAndUsage(
-        deps, meta, opened, settled ? settled.usage : accUsage, cacheAcc, true, Boolean(settled?.estimated)
-      )
+      recordInProcessAffinityAndUsage(deps, meta, opened, settled ? settled.usage : accUsage, cacheAcc, true, Boolean(settled?.estimated))
     } else {
       if (!finishedCleanly) {
-        void opened.response.body?.cancel().catch(() => undefined)
+        void (keepaliveBridge ? keepaliveBridge.cancel() : opened.response.body?.cancel().catch(() => undefined))
       }
       if (settled && hasAnyIrUsage(settled.usage)) {
         recordInProcessAffinityAndUsage(deps, meta, opened, settled.usage, cacheAcc, false, settled.estimated)
@@ -219,7 +216,12 @@ export async function streamIrInProcess(
     }
     opened.release()
   }
+  const abortStream = (reason?: unknown): void => {
+    if (!opened.controller.signal.aborted) { opened.controller.abort(reason ?? new Error('Model Routing Center stream aborted.')) }
+    dispose(false)
+  }
 
+  const effectiveStallMs = meta.externalWatchdog ? 0 : deps.stallMs
   const inner = (async function* (): AsyncGenerator<ModelFabricStreamEvent> {
     const blockCallIds = new Map<string, string>()
     let finishedCleanly = false
@@ -232,7 +234,7 @@ export async function streamIrInProcess(
         source = redactStreamErrors(
           decodeOllamaNativeChatNdjsonStream(opened.response.body, modelId, {
             signal: opened.controller.signal,
-            stallMs: deps.stallMs
+            stallMs: effectiveStallMs
           }),
           opened.plan.allSecrets
         )
@@ -242,7 +244,7 @@ export async function streamIrInProcess(
           parser(keepaliveBridge ? keepaliveBridge.body : opened.response.body, {
             model: modelId,
             signal: opened.controller.signal,
-            stallMs: deps.stallMs,
+            stallMs: effectiveStallMs,
             onCacheSignal: (sig) => mergeCacheSignalMax(cacheAcc, sig),
             allowedToolNames: new Set(guardedIr.tools.map((t) => t.name))
           }),
@@ -302,6 +304,7 @@ export async function streamIrInProcess(
     protocol: provider.protocol,
     events: guarded.events,
     getUsage: () => partialTracker.settle(accUsage)?.usage ?? { ...accUsage },
+    abort: abortStream,
     ...(keepaliveBridge ? { subscribeKeepalive: keepaliveBridge.subscribeKeepalive } : {})
   }
 }

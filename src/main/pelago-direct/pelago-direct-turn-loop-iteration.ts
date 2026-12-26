@@ -1,17 +1,9 @@
-// Per-iteration live compaction and SSE stream error recovery helpers for the Pelago Direct turn loop.
+// Per-iteration SSE stream error recovery, steering injection, and compaction re-exports for Pelago Direct.
 import type { AgentSessionFailureFact } from '../../shared/agent-session/failures/agent-session-failure'
 import type { ModelFabricSelectionRef } from '../../shared/model-fabric/model-fabric-identifiers'
-import type { ModelFabricIrMessage, ModelFabricIrPart, ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
+import type { ModelFabricIrMessage, ModelFabricIrPart } from '../model-fabric/model-fabric-ir-types'
 import { formatCompletedJobsForModelContext } from './pelago-direct-background-promotion'
-import {
-  computeDirectContextBudget,
-  estimateIrMessageTokens,
-  type DirectContextBudget
-} from './pelago-direct-context-budget'
-import {
-  compactLiveTurnMessages,
-  DEFAULT_COMPACTION_DIGEST_MAX_BYTES
-} from './pelago-direct-context-compaction'
+import type { DirectContextBudget } from './pelago-direct-context-budget'
 import {
   isContextWindowOverflowError,
   isUnsupportedToolsError,
@@ -23,7 +15,6 @@ import {
   foldSteeringMessagesIntoIr
 } from './pelago-direct-steering'
 import type { DirectStreamIterationResult } from './pelago-direct-stream-iteration'
-import { capRecentToolResultImages } from './pelago-direct-turn-images'
 import { evaluateZeroBodyCompletion } from './pelago-direct-turn-loop-completion'
 import type { PelagoDirectTurnParams } from './pelago-direct-turn-loop-helpers'
 import {
@@ -32,83 +23,13 @@ import {
   CONTEXT_FULL_GUIDANCE_MESSAGE
 } from './pelago-direct-turn-recovery'
 
-/** Computes and publishes pre-dispatch context token size so slow local models show TTFT context hints. */
-export function publishDirectTurnEstimatedContextTokens(
-  params: PelagoDirectTurnParams,
-  iterBudget: DirectContextBudget,
-  messages: readonly ModelFabricIrMessage[]
-): number {
-  let estimatedContextTokens = Math.max(0, Math.round(iterBudget.overheadTokens))
-  for (const msg of messages) {
-    estimatedContextTokens += estimateIrMessageTokens(msg)
-  }
-  const turnId =
-    params.turnId ?? (params.turnScope.kind === 'turn' ? params.turnScope.turnItemId : undefined)
-  if (turnId && estimatedContextTokens > 0) {
-    params.sink.setActivity?.({
-      turnId,
-      text: '',
-      estimatedContextTokens
-    })
-  }
-  return estimatedContextTokens
-}
+export {
+  applyDirectIterationCompaction,
+  computeDirectHeuristicTotalTokens,
+  publishDirectTurnEstimatedContextTokens
+} from './pelago-direct-turn-loop-compaction'
 
-export function applyDirectIterationCompaction(args: {
-  params: PelagoDirectTurnParams
-  messages: ModelFabricIrMessage[]
-  iteration: number
-  activeWindowTokens: number
-  iterSystem: readonly string[]
-  iterTools: readonly ModelFabricIrTool[]
-  pinnedCurrentTurnIndex: number
-  emittedLiveCompaction: boolean
-}): {
-  iterBudget: DirectContextBudget
-  pinnedCurrentTurnIndex: number
-  emittedLiveCompaction: boolean
-} {
-  if (args.iteration > 1) {
-    capRecentToolResultImages(args.messages)
-  }
-  const iterBudget = computeDirectContextBudget({
-    contextWindowTokens: args.activeWindowTokens,
-    systemPrompts: args.iterSystem,
-    tools: args.iterTools
-  })
-  const liveCompactionOpts =
-    args.params.maxContextBytes !== undefined
-      ? {
-          maxBytes: args.params.maxContextBytes,
-          digestMaxBytes: DEFAULT_COMPACTION_DIGEST_MAX_BYTES,
-          pinnedCurrentTurnIndex: args.pinnedCurrentTurnIndex
-        }
-      : {
-          maxTokens: iterBudget.liveTurnTokenBudget,
-          maxBytes: iterBudget.liveTurnMaxBytes,
-          digestMaxBytes: iterBudget.digestMaxBytes,
-          pinnedCurrentTurnIndex: args.pinnedCurrentTurnIndex
-        }
-  const compacted = compactLiveTurnMessages(args.messages, liveCompactionOpts)
-  let pinnedCurrentTurnIndex = args.pinnedCurrentTurnIndex
-  let emittedLiveCompaction = args.emittedLiveCompaction
-  if (compacted.compactedMessages > 0 || compacted.trimmedToolResults > 0) {
-    args.messages.splice(0, args.messages.length, ...compacted.messages)
-    pinnedCurrentTurnIndex = compacted.pinnedCurrentTurnIndex
-    const skipDuplicateIter1Divider =
-      args.iteration === 1 && args.params.replayCompactedNoticeEmitted === true
-    if (compacted.compactedMessages > 0 && !emittedLiveCompaction && !skipDuplicateIter1Divider) {
-      emittedLiveCompaction = true
-      args.params.emitNotice?.(
-        `Compacted ${compacted.compactedMessages} earlier message(s) in-turn to stay within context limits.`,
-        'compaction'
-      )
-    }
-  }
-  return { iterBudget, pinnedCurrentTurnIndex, emittedLiveCompaction }
-}
-
-export function handleDirectSseStreamError(args: {
+export async function handleDirectSseStreamError(args: {
   params: PelagoDirectTurnParams
   iterOut: DirectStreamIterationResult
   activeSelection: ModelFabricSelectionRef
@@ -122,7 +43,7 @@ export function handleDirectSseStreamError(args: {
   sseOverflowRetries: number
   iterBudget: DirectContextBudget
   secrets: readonly string[]
-}):
+}): Promise<
   | {
       action: 'retry'
       toolsDisabled: boolean
@@ -130,7 +51,8 @@ export function handleDirectSseStreamError(args: {
       activeWindowTokens: number
       sseOverflowRetries: number
     }
-  | { action: 'fail'; errorMessage: string; failure?: AgentSessionFailureFact } {
+  | { action: 'fail'; errorMessage: string; failure?: AgentSessionFailureFact }
+> {
   const sseErr = {
     message: `${args.iterOut.streamErrorCode ?? ''} ${args.iterOut.streamError ?? ''}`.trim()
   }
@@ -158,12 +80,26 @@ export function handleDirectSseStreamError(args: {
   if (isContextWindowOverflowError(sseErr)) {
     if (nothingStreamed && args.sseOverflowRetries < 2 && args.iteration < args.maxIterations) {
       const nextRetries = args.sseOverflowRetries + 1
-      const step = applyEmergencyOverflowCompaction({
+      const economyRunner =
+        args.params.economyCompactionRunner !== undefined
+          ? args.params.economyCompactionRunner
+          : args.params.modelFabricService.completeIrText
+            ? undefined
+            : null
+      const step = await applyEmergencyOverflowCompaction({
+        sessionId: args.params.sessionId,
+        modelId: args.activeSelection.modelId,
+        botId: args.params.botId,
+        contextWindowTokens: args.activeWindowTokens,
         messages: args.messages,
         pinnedCurrentTurnIndex: args.pinnedCurrentTurnIndex,
         liveTurnTokenBudget: args.iterBudget.liveTurnTokenBudget,
         digestMaxBytes: args.iterBudget.digestMaxBytes,
         retryIndex: nextRetries,
+        vaultSecrets: args.secrets,
+        storageRoot: args.params.compactionStorageRoot,
+        enableL2EconomyCompaction: args.params.enableL2EconomyCompaction,
+        economyRunner,
         emitNotice: args.params.emitNotice
       })
       if (step.progressed) {

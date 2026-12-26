@@ -46,6 +46,7 @@ export type DispatchedGatewayTarget = {
   response: Response
   usedKeyId: string | null
   scopeKey: string | null
+  streamingFallbackUsed?: boolean
 }
 
 /** Selects candidate targets (applying cache affinity & `Cheapest`/`Pace`) and dispatches with failover. */
@@ -175,7 +176,14 @@ export async function dispatchAcrossGrantTargets(params: {
         await result.response.body?.cancel().catch(() => undefined)
         continue
       }
-      return { target, built, response: result.response, usedKeyId: result.usedKeyId, scopeKey }
+      return {
+        target,
+        built,
+        response: result.response,
+        usedKeyId: result.usedKeyId,
+        scopeKey,
+        ...(result.streamingFallbackUsed ? { streamingFallbackUsed: true } : {})
+      }
     } catch (error) {
       if (params.signal.aborted || !hasMoreTargets) {
         throw error

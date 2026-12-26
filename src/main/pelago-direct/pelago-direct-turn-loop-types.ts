@@ -17,6 +17,7 @@ import type {
   ModelFabricIrUsage
 } from '../model-fabric/model-fabric-ir-types'
 import type { ModelFabricRuntimeService } from '../model-fabric/model-fabric-runtime-service'
+import type { EconomyCompactionRunner } from './pelago-direct-anchored-compaction'
 import type { PelagoDirectBackgroundJobRegistry } from './pelago-direct-background-promotion'
 import type { PelagoDirectCollabServices } from './pelago-direct-collab-types'
 import type { PelagoDirectCompactToolController } from './pelago-direct-compact-tools'
@@ -33,6 +34,10 @@ import type {
   PelagoDirectSteeringQueue
 } from './pelago-direct-steering'
 import type { PelagoDirectEventSink } from './pelago-direct-stream-iteration'
+import type {
+  DirectStreamWatchdog,
+  DirectStreamWatchdogOptions
+} from './pelago-direct-stream-watchdog'
 import type {
   PelagoDirectInteractionMode,
   PelagoDirectPermissionMode
@@ -83,6 +88,10 @@ export type PelagoDirectTurnParams = DirectReadSandboxOptions &
     maxToolResultBytes?: number
     supportsVision?: boolean
     overflowBaseDir?: string
+    compactionStorageRoot?: string
+    enableL2EconomyCompaction?: boolean
+    economyCompactionRunner?: EconomyCompactionRunner | null
+    streamWatchdog?: DirectStreamWatchdog | DirectStreamWatchdogOptions
     contextProfile?: DirectModelContextProfile
     contextBudget?: DirectContextBudget
     compactToolController?: PelagoDirectCompactToolController

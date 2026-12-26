@@ -85,10 +85,6 @@ export async function dispatchWithKeyFailover(params: {
   let lastError: unknown = null
   let learnedAuthHeader: ModelFabricLearnedAuthMode | undefined
   let attempts = 0
-  const prepared =
-    params.method === 'POST'
-      ? prepareRequestBodyWithCompatCache(params.url, params.body)
-      : { body: params.body, bodyObj: null, hadCacheControl: false }
 
   for (let i = 0; i < candidates.length; i += 1) {
     const candidate = candidates[i]!
@@ -96,6 +92,10 @@ export async function dispatchWithKeyFailover(params: {
     const hasMore = i + 1 < candidates.length
     attempts += 1
     const startedAt = Date.now()
+    const prepared =
+      params.method === 'POST'
+        ? prepareRequestBodyWithCompatCache(params.url, params.body)
+        : { body: params.body, bodyObj: null, hadCacheControl: false }
     health?.beginInflight(provider.id, metricKeyId, startedAt)
 
     const sendOnce = async (

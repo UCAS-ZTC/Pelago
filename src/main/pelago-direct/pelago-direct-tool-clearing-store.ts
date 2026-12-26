@@ -1,12 +1,17 @@
 // Session-isolated 0o600 persistence for L1 tool-clearing watermarks and scrubbed compaction archives.
-import { chmod, mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { createHash, randomUUID } from 'node:crypto'
+import { constants } from 'node:fs'
+import { chmod, lstat, mkdir, open, readdir, rename, unlink } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import type { ModelFabricIrMessage } from '../model-fabric/model-fabric-ir-types'
 import { defaultModelFabricDataDir } from '../model-fabric/model-fabric-key-vault'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 
 const MAX_ARCHIVE_VALUE_CHARS = 2 * 1024 * 1024
+const MAX_ARCHIVES_PER_SESSION = 32
+const MAX_ARCHIVE_MAP_ENTRIES = 512
 const WATERMARK_FILENAME = 'tool-clearing-watermark.json'
+const O_NOFOLLOW_FLAG = typeof constants.O_NOFOLLOW === 'number' ? constants.O_NOFOLLOW : 0
 
 export type SessionToolClearingWatermark = {
   version: 1
@@ -20,7 +25,9 @@ export type SessionToolClearingWatermark = {
 const memoryWatermarks = new Map<string, SessionToolClearingWatermark>()
 
 export function sanitizeCompactionSessionId(sessionId: string): string {
-  return sessionId.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 120) || 'unknown'
+  const hash = createHash('sha256').update(sessionId).digest('hex').slice(0, 12)
+  const safe = sessionId.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 100) || 'unknown'
+  return `${safe}-${hash}`
 }
 
 export function resolveSessionCompactionDir(sessionId: string, storageRoot?: string): string {
@@ -44,17 +51,56 @@ export function createEmptyToolClearingWatermark(
   }
 }
 
+function isEnoent(err: unknown): boolean {
+  return Boolean(err && typeof err === 'object' && 'code' in err && err.code === 'ENOENT')
+}
+
 async function ensurePrivateDir(dir: string): Promise<void> {
-  await mkdir(dir, { recursive: true, mode: 0o700 })
+  const existing = await lstat(dir).catch((err: unknown) => (isEnoent(err) ? null : Promise.reject(err)))
+  if (!existing) {
+    await mkdir(dir, { recursive: true, mode: 0o700 })
+  }
+  const st = existing ?? (await lstat(dir))
+  if (st.isSymbolicLink() || !st.isDirectory()) {
+    throw new Error(`Refusing non-directory or symlink compaction dir: ${dir}`)
+  }
   await chmod(dir, 0o700).catch(() => undefined)
 }
 
+async function readPrivateFileNoFollow(filePath: string): Promise<string> {
+  const st = await lstat(filePath)
+  if (st.isSymbolicLink() || !st.isFile()) {
+    throw new Error(`Refusing to read non-regular or symlink file: ${filePath}`)
+  }
+  const fh = await open(filePath, constants.O_RDONLY | O_NOFOLLOW_FLAG)
+  try {
+    if (!(await fh.stat()).isFile()) { throw new Error(`Refusing non-regular file: ${filePath}`) }
+    return await fh.readFile({ encoding: 'utf8' })
+  } finally {
+    await fh.close()
+  }
+}
+
 async function writePrivateFileAtomic(filePath: string, content: string): Promise<void> {
-  const tmp = `${filePath}.${process.pid}.${Date.now()}.tmp`
-  await writeFile(tmp, content, { encoding: 'utf8', mode: 0o600 })
-  await chmod(tmp, 0o600).catch(() => undefined)
-  await rename(tmp, filePath)
-  await chmod(filePath, 0o600).catch(() => undefined)
+  const existing = await lstat(filePath).catch((err: unknown) => (isEnoent(err) ? null : Promise.reject(err)))
+  if (existing && (existing.isSymbolicLink() || !existing.isFile())) {
+    throw new Error(`Refusing to overwrite symlink or non-regular file: ${filePath}`)
+  }
+  const tmp = `${filePath}.${process.pid}.${randomUUID()}.tmp`
+  let fh: Awaited<ReturnType<typeof open>> | null = null
+  try {
+    fh = await open(tmp, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | O_NOFOLLOW_FLAG, 0o600)
+    await fh.writeFile(content, { encoding: 'utf8' })
+    await fh.chmod(0o600).catch(() => undefined)
+    await fh.close()
+    fh = null
+    await rename(tmp, filePath)
+    await chmod(filePath, 0o600).catch(() => undefined)
+  } catch (err) {
+    if (fh) { await fh.close().catch(() => undefined) }
+    await unlink(tmp).catch(() => undefined)
+    throw err
+  }
 }
 
 async function nextArchiveSeq(dir: string): Promise<number> {
@@ -72,6 +118,40 @@ async function nextArchiveSeq(dir: string): Promise<number> {
   return max + 1
 }
 
+async function pruneOldArchives(dir: string): Promise<void> {
+  try {
+    const files: { seq: number; name: string }[] = []
+    for (const name of await readdir(dir)) {
+      const m = /^(\d+)-.+\.md$/.exec(name)
+      if (m?.[1]) {
+        files.push({ seq: Number(m[1]), name })
+      }
+    }
+    if (files.length <= MAX_ARCHIVES_PER_SESSION) {
+      return
+    }
+    files.sort((a, b) => a.seq - b.seq)
+    const excess = files.slice(0, files.length - MAX_ARCHIVES_PER_SESSION)
+    for (const item of excess) {
+      const target = join(dir, item.name)
+      const st = await lstat(target).catch(() => null)
+      if (st && !st.isSymbolicLink() && st.isFile()) {
+        await unlink(target).catch(() => undefined)
+      }
+    }
+  } catch {
+    // Best-effort archive pruning.
+  }
+}
+
+function boundArchiveMap(map: Readonly<Record<string, string>>): Record<string, string> {
+  const entries = Object.entries(map)
+  if (entries.length <= MAX_ARCHIVE_MAP_ENTRIES) {
+    return { ...map }
+  }
+  return Object.fromEntries(entries.slice(-MAX_ARCHIVE_MAP_ENTRIES))
+}
+
 export async function loadSessionToolClearingWatermark(
   sessionId: string,
   storageRoot?: string
@@ -83,7 +163,7 @@ export async function loadSessionToolClearingWatermark(
   }
   const filePath = join(resolveSessionCompactionDir(sessionId, storageRoot), WATERMARK_FILENAME)
   try {
-    const raw = await readFile(filePath, 'utf8')
+    const raw = await readPrivateFileNoFollow(filePath)
     const parsed: unknown = JSON.parse(raw)
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
       const obj = parsed as Record<string, unknown>
@@ -111,24 +191,25 @@ export async function loadSessionToolClearingWatermark(
         sessionId,
         toolOutputsClearedThrough: idx,
         toolOutputsClearedThroughCallId: callId,
-        archiveByCallId,
-        updatedAt: typeof obj.updatedAt === 'number' ? obj.updatedAt : Date.now()
+        archiveByCallId: boundArchiveMap(archiveByCallId),
+        updatedAt: typeof obj.updatedAt === 'number' && Number.isFinite(obj.updatedAt) ? obj.updatedAt : Date.now()
       }
       memoryWatermarks.set(cacheKey, loaded)
       return { ...loaded, archiveByCallId: { ...loaded.archiveByCallId } }
     }
   } catch {
-    // Missing or corrupt watermark starts fresh.
+    // Missing, symlinked, or corrupt watermark starts fresh.
   }
   return createEmptyToolClearingWatermark(sessionId)
 }
 
 export async function saveSessionToolClearingWatermark(
   watermark: SessionToolClearingWatermark,
-  storageRoot?: string
+  storageRoot?: string,
+  options?: { reset?: boolean }
 ): Promise<void> {
   const cacheKey = `${storageRoot ?? ''}::${watermark.sessionId}`
-  const existing = memoryWatermarks.get(cacheKey)
+  const existing = options?.reset ? undefined : memoryWatermarks.get(cacheKey)
   const monotonicIdx = Math.max(
     existing?.toolOutputsClearedThrough ?? -1,
     watermark.toolOutputsClearedThrough
@@ -138,16 +219,37 @@ export async function saveSessionToolClearingWatermark(
     sessionId: watermark.sessionId,
     toolOutputsClearedThrough: monotonicIdx,
     toolOutputsClearedThroughCallId:
-      watermark.toolOutputsClearedThrough >= (existing?.toolOutputsClearedThrough ?? -1)
+      options?.reset || watermark.toolOutputsClearedThrough >= (existing?.toolOutputsClearedThrough ?? -1)
         ? watermark.toolOutputsClearedThroughCallId
         : (existing?.toolOutputsClearedThroughCallId ?? null),
-    archiveByCallId: { ...existing?.archiveByCallId, ...watermark.archiveByCallId },
+    archiveByCallId: boundArchiveMap({ ...existing?.archiveByCallId, ...watermark.archiveByCallId }),
     updatedAt: watermark.updatedAt
   }
   memoryWatermarks.set(cacheKey, merged)
   const dir = resolveSessionCompactionDir(watermark.sessionId, storageRoot)
   await ensurePrivateDir(dir)
   await writePrivateFileAtomic(join(dir, WATERMARK_FILENAME), JSON.stringify(merged, null, 2))
+}
+
+export async function clearSessionToolClearingWatermark(
+  sessionId: string,
+  storageRoot?: string
+): Promise<void> {
+  if (storageRoot !== undefined) {
+    memoryWatermarks.delete(`${storageRoot}::${sessionId}`)
+  } else {
+    const suffix = `::${sessionId}`
+    for (const key of Array.from(memoryWatermarks.keys())) {
+      if (key.endsWith(suffix)) {
+        memoryWatermarks.delete(key)
+      }
+    }
+  }
+  const filePath = join(resolveSessionCompactionDir(sessionId, storageRoot), WATERMARK_FILENAME)
+  const st = await lstat(filePath).catch(() => null)
+  if (st && !st.isSymbolicLink() && st.isFile()) {
+    await unlink(filePath).catch(() => undefined)
+  }
 }
 
 export async function archiveClearedToolOutputsToDisk(params: {
@@ -181,8 +283,8 @@ export async function archiveClearedToolOutputsToDisk(params: {
       `## tool: ${item.name} · call \`${item.callId}\`${item.isError ? ' (error)' : ''}\n\n\`\`\`\n${bounded}\n\`\`\`\n\n`
     )
   }
-  await writeFile(filePath, chunks.join(''), { encoding: 'utf8', mode: 0o600 })
-  await chmod(filePath, 0o600).catch(() => undefined)
+  await writePrivateFileAtomic(filePath, chunks.join(''))
+  await pruneOldArchives(dir)
   return filePath
 }
 
@@ -206,8 +308,8 @@ export async function archiveEvictedTurnsToDisk(params: {
     `# Compaction Archive #${seq} — session ${sanitizeCompactionSessionId(params.sessionId)}\n\n` +
     `Archived ${createdAt.toISOString()} (${params.messages.length} message(s), secret-scrubbed).\n\n---\n\n` +
     `${params.formattedBody}\n`
-  await writeFile(filePath, doc, { encoding: 'utf8', mode: 0o600 })
-  await chmod(filePath, 0o600).catch(() => undefined)
+  await writePrivateFileAtomic(filePath, doc)
+  await pruneOldArchives(dir)
   return filePath
 }
 

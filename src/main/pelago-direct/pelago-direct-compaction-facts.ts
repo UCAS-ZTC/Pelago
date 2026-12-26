@@ -270,10 +270,17 @@ export function finalizeSummary(
   sections[2] = factsOut.slice(0, MAX_HARD_FACTS_LINES)
 
   const goalOut = isNoneOnly(sections[0]!) ? [] : [...sections[0]!]
+  const untrustedConstraintRe =
+    /^[-*\s"]*(?:\[Tool Result:|\[Tool:|\[Orca:|\[Background job|\[Completed background|(?:USER|ASSISTANT|TOOL|TOOL_RESULT|CONTEXT_DATA):)|<{3,}|>{3,}/i
   for (const c of options.extraConstraints ?? []) {
-    const normalized = c.trim().startsWith('-') ? c.trim() : `- ${c.trim()}`
+    const cleaned = c.replace(/[\r\n\p{Cc}]+/gu, ' ').trim()
+    if (!cleaned || untrustedConstraintRe.test(cleaned)) {
+      continue
+    }
+    const normalized = cleaned.startsWith('-') ? cleaned : `- ${cleaned}`
     const stripped = normalized.replace(/^-\s*"?|"?$/g, '')
     if (
+      stripped &&
       !fullText.includes(stripped) &&
       !goalOut.some((l) => l.trim() === normalized) &&
       goalOut.length < MAX_CONSTRAINTS_LINES

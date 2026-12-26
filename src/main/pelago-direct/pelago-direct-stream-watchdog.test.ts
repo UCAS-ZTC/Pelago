@@ -1,11 +1,26 @@
-// Unit tests for W1-03 dual-layer event-loop-aware stream watchdog & streamDirectIteration integration.
+// Unit & integration tests for W1-03 dual-layer event-loop-aware stream watchdog & live abort/pause wiring.
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { _resetSecretStoreForTests, setSecretStore } from '../../shared/secure-storage/secret-store'
+import {
+  clearExecutionApprovalWaitersForTests,
+  registerExecutionApprovalWaiter,
+  resolveExecutionApprovalWaiter
+} from '../bots/pelago-org/pelago-exec-approval-registry'
+import type { UpstreamFetchFn } from '../model-fabric/model-fabric-pinned-fetch'
+import { createModelFabricProviderStore } from '../model-fabric/model-fabric-provider-store'
+import { ModelFabricRuntimeService } from '../model-fabric/model-fabric-runtime-service'
+import { readChunksWithStallWatch, StreamStalledError } from '../model-fabric/model-fabric-sse-usage'
 import type { ModelFabricStreamEvent } from '../model-fabric/model-fabric-stream-ir-types'
+import { PelagoDirectPromptRegistry } from './pelago-direct-prompt-registry'
 import { streamDirectIteration } from './pelago-direct-stream-iteration'
 import {
   DirectStreamWatchdog,
   DirectStreamWatchdogError
 } from './pelago-direct-stream-watchdog'
+import { runPelagoDirectTurnLoop } from './pelago-direct-turn-loop'
 
 function makeSink() {
   const appended: unknown[] = []
@@ -42,7 +57,7 @@ describe('W1-03 Dual-Layer Event-Loop-Aware Stream Watchdog', () => {
 
     // Keepalives every 2.5s keep Layer 2 alive, but MUST NOT reset Layer 1 primary 10s idle timeout!
     vi.advanceTimersByTime(2_500)
-    wd.observeEvent({ kind: 'keepalive', comment: 'ping' })
+    wd.notifyKeepalive()
     vi.advanceTimersByTime(2_500)
     wd.observeEvent({ kind: 'block_delta', blockKey: 't0', deltaType: 'text', text: '' })
     wd.notifyKeepalive()
@@ -233,8 +248,246 @@ describe('W1-03 Dual-Layer Event-Loop-Aware Stream Watchdog', () => {
     const err = await caught
     expect(err).toBeInstanceOf(DirectStreamWatchdogError)
     expect((err as DirectStreamWatchdogError).code).toBe('keepalive_dead_socket')
-    // Partial assistant row was finalized cleanly in `finally`!
+    // Partial assistant row was finalized cleanly in `finally` with interrupted marker (P2-6)!
     expect(JSON.stringify(appended)).toContain('Partial streamed text')
+    expect(JSON.stringify(appended)).toContain('[Stream interrupted before completion]')
     expect(JSON.stringify(appended)).toContain('"state":"completed"')
+  })
+
+  it('[P1-7] re-arms BOTH primary and keepalive timers after external pause poll unpauses', () => {
+    let approvalPending = true
+    const wd = new DirectStreamWatchdog({
+      primaryIdleTimeoutMs: 10_000,
+      keepaliveDeadSocketMs: 3_000,
+      isExternallyPaused: () => approvalPending
+    })
+    wd.start()
+    // Keepalive arrives WHILE externally paused -> must re-arm keepalive timer once unpaused!
+    wd.notifyKeepalive()
+    vi.advanceTimersByTime(60_000)
+    expect(wd.signal.aborted).toBe(false)
+
+    approvalPending = false
+    vi.advanceTimersByTime(1_000) // poll wakes and re-arms primary (10s) AND keepalive (3s)
+    expect(wd.signal.aborted).toBe(false)
+    vi.advanceTimersByTime(3_000)
+    expect(wd.signal.aborted).toBe(true)
+    expect(wd.error?.code).toBe('keepalive_dead_socket')
+    wd.dispose()
+  })
+
+  it('[P1-7] aligns readChunksWithStallWatch with pause state and 3 event-loop grace strikes', async () => {
+    let paused = true
+    let stallSkewMs = 0
+    let pushChunk!: (chunk: Uint8Array) => void
+    let closeStream!: () => void
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        pushChunk = (c) => controller.enqueue(c)
+        closeStream = () => controller.close()
+      }
+    })
+    const chunks: Uint8Array[] = []
+    const readerDone = (async () => {
+      for await (const ch of readChunksWithStallWatch(body, {
+        stallMs: 2_000,
+        isPaused: () => paused,
+        maxEventLoopGraceStrikes: 3,
+        nowMono: () => performance.now() + stallSkewMs
+      })) {
+        chunks.push(ch)
+      }
+    })()
+
+    // While paused for 60s -> ZERO StreamStalledError!
+    await vi.advanceTimersByTimeAsync(60_000)
+    paused = false
+    await vi.advanceTimersByTimeAsync(1_000) // poll unpauses and arms 2s stall watch
+
+    // 3 consecutive host event-loop stalls (each 1.5s overrun) -> granted 3 grace strikes!
+    for (let i = 0; i < 3; i += 1) {
+      stallSkewMs += 1_500
+      await vi.advanceTimersByTimeAsync(2_000)
+    }
+    // Chunk arrives on strike 3 -> resets grace strikes and completes cleanly!
+    pushChunk(new Uint8Array([65]))
+    closeStream()
+    await readerDone
+    expect(chunks).toHaveLength(1)
+
+    // Without pause or event-loop overrun, real silent stall STILL throws StreamStalledError!
+    const deadBody = new ReadableStream<Uint8Array>({ start() {} })
+    const errPromise = (async () => {
+      for await (const _c of readChunksWithStallWatch(deadBody, { stallMs: 1_000 })) {
+        // never yields
+      }
+    })().then(
+      () => null,
+      (err: unknown) => err
+    )
+    await vi.advanceTimersByTimeAsync(1_050)
+    expect(await errPromise).toBeInstanceOf(StreamStalledError)
+  })
+})
+
+describe('W1-03 P0-06 & P1-7 live runPelagoDirectTurnLoop watchdog abort & approval pause integration', () => {
+  const tempDirs: string[] = []
+
+  afterEach(() => {
+    clearExecutionApprovalWaitersForTests()
+    _resetSecretStoreForTests()
+    while (tempDirs.length > 0) {
+      rmSync(tempDirs.pop()!, { recursive: true, force: true })
+    }
+  })
+
+  async function makeRuntimeService(fetchUpstream: UpstreamFetchFn) {
+    setSecretStore({
+      isEncryptionAvailable: () => true,
+      encryptString: (plain) => Buffer.from(plain, 'utf8'),
+      decryptString: (cipher) => cipher.toString('utf8'),
+      describeProtectionGap: () => null
+    })
+    const dir = mkdtempSync(join(tmpdir(), 'pelago-wd-p006-'))
+    tempDirs.push(dir)
+    const store = createModelFabricProviderStore({ dataDir: dir })
+    await store.upsertProvider({
+      id: 'p-wd',
+      presetId: 'custom',
+      label: 'Watchdog Test',
+      protocol: 'openai-chat',
+      baseUrl: 'https://wd.example.com/v1',
+      authHeaderMode: 'bearer',
+      enabled: true,
+      models: [{ id: 'wd-model' }]
+    })
+    await store.addProviderKey('p-wd', { label: 'k1', secret: ['sk', 'wd', 'test', '9999'].join('-') })
+    return new ModelFabricRuntimeService(store, { fetchUpstream })
+  }
+
+  it('[P0-06] Layer 1 watchdog timeout during : ping flood IMMEDIATELY aborts upstream fetch signal & releases body/inflight', async () => {
+    let upstreamSignal: AbortSignal | undefined
+    let bodyCancelled = false
+    let pingInterval: ReturnType<typeof setInterval> | null = null
+    const svc = await makeRuntimeService(async (req) => {
+      upstreamSignal = req.signal
+      const encoder = new TextEncoder()
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(encoder.encode(': ping\n\n'))
+          pingInterval = setInterval(() => {
+            try {
+              controller.enqueue(encoder.encode(': ping\n\n'))
+            } catch {
+              if (pingInterval) { clearInterval(pingInterval); pingInterval = null }
+            }
+          }, 30)
+        },
+        cancel() {
+          bodyCancelled = true
+          if (pingInterval) { clearInterval(pingInterval); pingInterval = null }
+        }
+      })
+      return new Response(stream, { status: 200, headers: { 'content-type': 'text/event-stream' } })
+    })
+
+    try {
+      const res = await runPelagoDirectTurnLoop({
+        sessionId: 'sess-p0-06-flood',
+        agent: 'pelago-direct',
+        launchDirectory: process.cwd(),
+        turnScope: { kind: 'turn', turnItemId: 'turn-p0-06' },
+        selection: { providerId: 'p-wd', modelId: 'wd-model' },
+        policyVerified: true,
+        systemPrompts: ['sys'],
+        history: [],
+        userParts: [{ kind: 'text', text: 'hello' }],
+        permissionMode: 'ask',
+        interactionMode: 'default',
+        readOnlyMode: null,
+        alwaysAllowed: new Set(),
+        prompts: new PelagoDirectPromptRegistry(),
+        sink: makeSink().sink,
+        modelFabricService: svc,
+        signal: new AbortController().signal,
+        toolsDisabled: true,
+        streamWatchdog: { primaryIdleTimeoutMs: 140, keepaliveDeadSocketMs: 80, eventLoopProbeIntervalMs: 30 }
+      })
+      expect(res.outcome).toBe('failed')
+      expect(res.errorMessage).toContain('idle timeout')
+      expect(upstreamSignal?.aborted).toBe(true)
+      expect(bodyCancelled).toBe(true)
+      expect((svc as unknown as { inFlightBudgetReleasers: Set<unknown> }).inFlightBudgetReleasers.size).toBe(0)
+    } finally {
+      if (pingInterval) { clearInterval(pingInterval) }
+      svc.close()
+    }
+  })
+
+  it('[P1-7] live prompts & exec-approval waiters pause/resume the turn watchdog so human wait never triggers false timeout', async () => {
+    const prompts = new PelagoDirectPromptRegistry()
+    let emitDelta!: () => void
+    const encoder = new TextEncoder()
+    const svc = await makeRuntimeService(async () => {
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(encoder.encode(': ping\n\n'))
+          emitDelta = () => {
+            controller.enqueue(
+              encoder.encode(
+                'data: {"id":"1","choices":[{"delta":{"content":"Approved cleanly"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'
+              )
+            )
+            controller.close()
+          }
+        }
+      })
+      return new Response(stream, { status: 200, headers: { 'content-type': 'text/event-stream' } })
+    })
+
+    try {
+      // Open a pending human approval prompt BEFORE the 100ms watchdog window elapses!
+      const appr = prompts.createApproval()
+      const execWaiter = registerExecutionApprovalWaiter({
+        proposalId: 'P-wd-pause',
+        sessionId: 'sess-p1-7-pause',
+        botId: 'bot-1',
+        action: 'exec.shell',
+        fingerprint: 'fp-1'
+      })
+      const turnPromise = runPelagoDirectTurnLoop({
+        sessionId: 'sess-p1-7-pause',
+        agent: 'pelago-direct',
+        launchDirectory: process.cwd(),
+        turnScope: { kind: 'turn', turnItemId: 'turn-p1-7' },
+        selection: { providerId: 'p-wd', modelId: 'wd-model' },
+        policyVerified: true,
+        systemPrompts: ['sys'],
+        history: [],
+        userParts: [{ kind: 'text', text: 'hello' }],
+        permissionMode: 'ask',
+        interactionMode: 'default',
+        readOnlyMode: null,
+        alwaysAllowed: new Set(),
+        prompts,
+        sink: makeSink().sink,
+        modelFabricService: svc,
+        signal: new AbortController().signal,
+        toolsDisabled: true,
+        streamWatchdog: { primaryIdleTimeoutMs: 120, keepaliveDeadSocketMs: 60, eventLoopProbeIntervalMs: 30 }
+      })
+
+      // Wait 220ms (> both 60ms keepalive & 120ms primary timeouts!) while human approvals are pending.
+      await new Promise((r) => setTimeout(r, 220))
+      prompts.cancelRequest(appr.requestId)
+      resolveExecutionApprovalWaiter('P-wd-pause', { approved: true })
+      await execWaiter.promise
+      emitDelta()
+
+      const res = await turnPromise
+      expect(res.outcome).toBe('completed')
+    } finally {
+      svc.close()
+    }
   })
 })

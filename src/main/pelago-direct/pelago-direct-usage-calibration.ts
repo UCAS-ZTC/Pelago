@@ -1,9 +1,24 @@
 // Usage.inputTokens calibration anchor, cross-family tokenizer reset, and verify->suspended->re-arm anti-thrash.
 import type { ModelFabricIrMessage, ModelFabricIrUsage } from '../model-fabric/model-fabric-ir-types'
+import {
+  isCrossModelFamily,
+  MIN_ESTIMATE_FOR_WIRE_RATIO,
+  modelTokenizerFamily,
+  safeNonNeg,
+  safeWireRatio,
+  thrashReArmThresholdTokens,
+  wireToEstimateRatio
+} from './pelago-direct-calibration-math'
 import { estimateIrMessageTokens } from './pelago-direct-context-budget'
 
-const MAX_WIRE_RATIO = 3
-const MIN_ESTIMATE_FOR_WIRE_RATIO = 8_000
+export {
+  isCrossModelFamily,
+  modelTokenizerFamily,
+  thrashReArmGrowthTokens,
+  thrashReArmThresholdTokens,
+  wireToEstimateRatio
+} from './pelago-direct-calibration-math'
+
 const MAX_CALIBRATION_SESSIONS = 512
 
 export type DirectCompactionThrashPhase = 'idle' | 'verify' | 'suspended'
@@ -67,59 +82,6 @@ export function createInitialCalibrationState(now = Date.now()): DirectUsageCali
   }
 }
 
-/** Coarse tokenizer family so cross-family switches (e.g. Gemini -> Claude) re-anchor safely. */
-export function modelTokenizerFamily(model: string | null | undefined): string {
-  const raw = (model ?? '').trim()
-  const idx = raw.lastIndexOf(':')
-  const s = (idx !== -1 ? raw.slice(idx + 1) : raw).toLowerCase()
-  if (!s) {
-    return ''
-  }
-  for (const fam of ['claude', 'gemini', 'deepseek', 'qwen', 'glm']) {
-    if (s.includes(fam)) {
-      return fam
-    }
-  }
-  if (s.includes('gpt-') || s.includes('codex') || /^o[134]/.test(s)) {
-    return 'openai'
-  }
-  return ''
-}
-
-export function isCrossModelFamily(
-  prevModel: string | null | undefined,
-  nextModel: string | null | undefined
-): boolean {
-  const prev = modelTokenizerFamily(prevModel)
-  const next = modelTokenizerFamily(nextModel)
-  return prev !== '' && next !== '' && prev !== next
-}
-
-export function wireToEstimateRatio(measuredTokens: number, estimatedTokens: number): number {
-  if (!(measuredTokens > 0) || !(estimatedTokens >= MIN_ESTIMATE_FOR_WIRE_RATIO)) {
-    return 1
-  }
-  const ratio = measuredTokens / estimatedTokens
-  return Number.isFinite(ratio) && ratio > 1 ? Math.min(ratio, MAX_WIRE_RATIO) : 1
-}
-
-export function thrashReArmGrowthTokens(contextWindow: number): number {
-  if (!Number.isFinite(contextWindow) || contextWindow <= 0) {
-    return 0
-  }
-  return Math.min(50_000, Math.max(1, Math.floor(contextWindow * 0.1)))
-}
-
-export function thrashReArmThresholdTokens(contextWindow: number, suspendedAtTokens: number): number {
-  const growth = thrashReArmGrowthTokens(contextWindow)
-  if (growth <= 0 || !Number.isFinite(suspendedAtTokens) || suspendedAtTokens <= 0) {
-    return 0
-  }
-  const minGrowth = Math.max(1, Math.floor(growth * 0.25))
-  const ceiling = Math.floor(contextWindow * 0.95)
-  return Math.min(suspendedAtTokens + growth, Math.max(suspendedAtTokens + minGrowth, ceiling))
-}
-
 /** Records real provider `usage.inputTokens` (+ cache tokens) as calibration anchor. */
 export function recordMeasuredUsageCalibration(
   prev: DirectUsageCalibrationState,
@@ -133,20 +95,20 @@ export function recordMeasuredUsageCalibration(
 ): DirectUsageCalibrationState {
   const now = input.now ?? Date.now()
   const measuredTotal =
-    Math.max(0, input.usage.inputTokens) +
-    Math.max(0, input.usage.cacheReadTokens) +
-    Math.max(0, input.usage.cacheCreationTokens)
+    safeNonNeg(input.usage.inputTokens) +
+    safeNonNeg(input.usage.cacheReadTokens) +
+    safeNonNeg(input.usage.cacheCreationTokens)
   if (measuredTotal <= 0) {
     return { ...prev, updatedAt: now }
   }
   const crossModel = isCrossModelFamily(prev.modelId, input.modelId)
-  const est = input.estimatedTotalTokens ?? 0
+  const est = safeNonNeg(input.estimatedTotalTokens)
   const wireRatio =
     est >= MIN_ESTIMATE_FOR_WIRE_RATIO
       ? wireToEstimateRatio(measuredTotal, est)
       : crossModel
         ? 1
-        : prev.wireRatio
+        : safeWireRatio(prev.wireRatio)
   const resetSuspended = crossModel && prev.thrashPhase === 'suspended'
   return {
     ...prev,
@@ -154,10 +116,24 @@ export function recordMeasuredUsageCalibration(
     tokenizerFamily: modelTokenizerFamily(input.modelId),
     wireRatio,
     lastMeasuredTotalInputTokens: measuredTotal,
-    lastMeasuredMessageCount: Math.max(0, input.messageCount),
+    lastMeasuredMessageCount: Math.floor(safeNonNeg(input.messageCount)),
     lastEstimatedAtAnchor: est > 0 ? est : prev.lastEstimatedAtAnchor,
     thrashPhase: resetSuspended ? 'idle' : prev.thrashPhase,
     thrashSuspendedAtTokens: resetSuspended ? 0 : prev.thrashSuspendedAtTokens,
+    updatedAt: now
+  }
+}
+
+/** Clears stale measured wire anchor after in-place L1 tool clearing while keeping `wireRatio`. */
+export function invalidateMeasuredAnchorAfterL1Clearing(
+  prev: DirectUsageCalibrationState,
+  remainingMessageCount: number,
+  now = Date.now()
+): DirectUsageCalibrationState {
+  return {
+    ...prev,
+    lastMeasuredTotalInputTokens: 0,
+    lastMeasuredMessageCount: Math.floor(safeNonNeg(remainingMessageCount)),
     updatedAt: now
   }
 }
@@ -170,7 +146,7 @@ export function markCompactionExecuted(
   return {
     ...prev,
     lastMeasuredTotalInputTokens: 0,
-    lastMeasuredMessageCount: Math.max(0, remainingMessageCount),
+    lastMeasuredMessageCount: Math.floor(safeNonNeg(remainingMessageCount)),
     thrashPhase: 'verify',
     thrashSuspendedAtTokens: 0,
     compactionCount: prev.compactionCount + 1,
@@ -183,22 +159,24 @@ export function estimateCalibratedContextTokens(
   input: { modelId: string; messages: readonly ModelFabricIrMessage[]; overheadTokens: number }
 ): DirectCalibratedTokenEstimate {
   const msgTokens = input.messages.reduce((sum, m) => sum + estimateIrMessageTokens(m), 0)
-  const heuristicTokens = Math.max(0, Math.round(input.overheadTokens)) + msgTokens
+  const heuristicTokens = Math.round(safeNonNeg(input.overheadTokens)) + msgTokens
   const crossModel = isCrossModelFamily(state.modelId, input.modelId)
-  if (state.lastMeasuredTotalInputTokens > 0 && input.messages.length >= state.lastMeasuredMessageCount) {
+  const measuredAnchor = safeNonNeg(state.lastMeasuredTotalInputTokens)
+  const anchorMsgCount = Math.floor(safeNonNeg(state.lastMeasuredMessageCount))
+  if (measuredAnchor > 0 && input.messages.length >= anchorMsgCount) {
     const appended = input.messages
-      .slice(state.lastMeasuredMessageCount)
+      .slice(anchorMsgCount)
       .reduce((sum, m) => sum + estimateIrMessageTokens(m), 0)
-    const anchoredCount = state.lastMeasuredTotalInputTokens + appended
+    const anchoredCount = measuredAnchor + appended
     return {
       effectiveTokens: crossModel ? Math.max(anchoredCount, heuristicTokens) : anchoredCount,
       heuristicTokens,
       anchored: true,
       crossModelFamily: crossModel,
-      wireRatio: crossModel ? 1 : state.wireRatio
+      wireRatio: crossModel ? 1 : safeWireRatio(state.wireRatio)
     }
   }
-  const effectiveRatio = crossModel ? 1 : state.wireRatio
+  const effectiveRatio = crossModel ? 1 : safeWireRatio(state.wireRatio)
   return {
     effectiveTokens: Math.round(heuristicTokens * effectiveRatio),
     heuristicTokens,
@@ -221,8 +199,13 @@ export function decideDirectAutoCompaction(
   }
 ): DirectCompactionDecision {
   const now = input.now ?? Date.now()
-  const contextWindow = Math.max(1, Math.floor(input.contextWindowTokens))
-  const threshold = Math.max(5, Math.min(95, input.thresholdPercent ?? 80))
+  const rawWindow = safeNonNeg(input.contextWindowTokens)
+  const contextWindow = Math.max(1, Math.floor(rawWindow > 0 ? rawWindow : 128_000))
+  const rawThresh =
+    typeof input.thresholdPercent === 'number' && Number.isFinite(input.thresholdPercent)
+      ? input.thresholdPercent
+      : 80
+  const threshold = Math.max(5, Math.min(95, rawThresh))
   const est = estimateCalibratedContextTokens(state, input)
   const usagePercent = (est.effectiveTokens / contextWindow) * 100
   const exceeds = usagePercent >= threshold
@@ -247,23 +230,35 @@ export function decideDirectAutoCompaction(
     nextState
   })
 
-  if (state.thrashPhase === 'verify' && state.lastMeasuredTotalInputTokens > 0) {
-    if ((state.lastMeasuredTotalInputTokens / contextWindow) * 100 >= threshold) {
-      const verifyReArm = thrashReArmThresholdTokens(contextWindow, state.lastMeasuredTotalInputTokens)
-      if (verifyReArm > 0 && est.effectiveTokens >= verifyReArm) {
-        return reply(true, 'thrash_rearmed_growth', idleNext)
+  if (state.thrashPhase === 'verify') {
+    const measured = safeNonNeg(state.lastMeasuredTotalInputTokens)
+    if (measured > 0) {
+      if ((measured / contextWindow) * 100 >= threshold) {
+        const verifyReArm = thrashReArmThresholdTokens(contextWindow, measured)
+        if (verifyReArm > 0 && est.effectiveTokens >= verifyReArm) {
+          return reply(true, 'thrash_rearmed_growth', idleNext)
+        }
+        return reply(false, 'thrash_suspended', {
+          ...baseNext,
+          thrashPhase: 'suspended',
+          thrashSuspendedAtTokens: measured
+        })
       }
+      return reply(exceeds, exceeds ? 'threshold_exceeded' : 'post_compaction_verified_ok', idleNext)
+    }
+    if (exceeds) {
       return reply(false, 'thrash_suspended', {
         ...baseNext,
         thrashPhase: 'suspended',
-        thrashSuspendedAtTokens: state.lastMeasuredTotalInputTokens
+        thrashSuspendedAtTokens: Math.max(1, est.effectiveTokens)
       })
     }
-    return reply(exceeds, exceeds ? 'threshold_exceeded' : 'post_compaction_verified_ok', idleNext)
+    return reply(false, 'post_compaction_verified_ok', idleNext)
   }
 
   if (state.thrashPhase === 'suspended') {
-    const reArmAt = thrashReArmThresholdTokens(contextWindow, state.thrashSuspendedAtTokens)
+    const suspendedAt = safeNonNeg(state.thrashSuspendedAtTokens)
+    const reArmAt = thrashReArmThresholdTokens(contextWindow, suspendedAt)
     if (usagePercent < threshold - 10) {
       return reply(false, 'thrash_rearmed_drop', idleNext)
     }
@@ -273,7 +268,7 @@ export function decideDirectAutoCompaction(
     if (reArmAt > 0 && est.effectiveTokens >= reArmAt) {
       return reply(true, 'thrash_rearmed_growth', idleNext)
     }
-    if (state.thrashSuspendedAtTokens <= 0 && usagePercent >= 90 && usagePercent >= threshold + 10) {
+    if (suspendedAt <= 0 && usagePercent >= 90 && usagePercent >= threshold + 10) {
       return reply(true, 'thrash_rearmed_ceiling', idleNext)
     }
     return reply(false, 'thrash_suspended', baseNext)
@@ -292,9 +287,7 @@ export function getSessionCalibrationState(sessionId: string): DirectUsageCalibr
   const initial = createInitialCalibrationState()
   if (sessionCalibrationStates.size >= MAX_CALIBRATION_SESSIONS) {
     const oldest = sessionCalibrationStates.keys().next().value
-    if (oldest !== undefined) {
-      sessionCalibrationStates.delete(oldest)
-    }
+    if (oldest !== undefined) { sessionCalibrationStates.delete(oldest) }
   }
   sessionCalibrationStates.set(sessionId, initial)
   return initial
@@ -307,11 +300,13 @@ export function setSessionCalibrationState(
   sessionCalibrationStates.delete(sessionId)
   if (sessionCalibrationStates.size >= MAX_CALIBRATION_SESSIONS) {
     const oldest = sessionCalibrationStates.keys().next().value
-    if (oldest !== undefined) {
-      sessionCalibrationStates.delete(oldest)
-    }
+    if (oldest !== undefined) { sessionCalibrationStates.delete(oldest) }
   }
   sessionCalibrationStates.set(sessionId, state)
+}
+
+export function clearSessionCalibrationState(sessionId: string): void {
+  sessionCalibrationStates.delete(sessionId)
 }
 
 export function resetSessionCalibrationStatesForTests(): void {

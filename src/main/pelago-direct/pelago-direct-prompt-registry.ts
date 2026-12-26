@@ -55,6 +55,24 @@ type PendingEntry = PendingApprovalEntry | PendingQuestionEntry
 export class PelagoDirectPromptRegistry {
   private readonly byRequestId = new Map<string, PendingEntry>()
   private readonly requestByItemId = new Map<string, string>()
+  private readonly pendingListeners = new Set<(hasPending: boolean) => void>()
+
+  onPendingChanged(listener: (hasPending: boolean) => void): () => void {
+    this.pendingListeners.add(listener)
+    return () => {
+      this.pendingListeners.delete(listener)
+    }
+  }
+
+  private notifyPendingListeners(hasPending: boolean): void {
+    for (const listener of Array.from(this.pendingListeners)) {
+      try {
+        listener(hasPending)
+      } catch {
+        // Ignore diagnostic/watchdog listener errors.
+      }
+    }
+  }
 
   createApproval(signal?: AbortSignal): {
     requestId: string
@@ -255,6 +273,7 @@ export class PelagoDirectPromptRegistry {
   }
 
   private registerEntry(entry: PendingEntry, signal?: AbortSignal): void {
+    const wasEmpty = this.byRequestId.size === 0
     this.byRequestId.set(entry.requestId, entry)
     const onAbort = (): void => this.cancelOne(entry.requestId)
     signal?.addEventListener('abort', onAbort, { once: true })
@@ -270,6 +289,9 @@ export class PelagoDirectPromptRegistry {
         signal?.removeEventListener('abort', onAbort)
         orig(outcome)
       }
+    }
+    if (wasEmpty) {
+      this.notifyPendingListeners(true)
     }
   }
 
@@ -295,6 +317,9 @@ export class PelagoDirectPromptRegistry {
     this.byRequestId.delete(entry.requestId)
     if (entry.itemId && this.requestByItemId.get(entry.itemId) === entry.requestId) {
       this.requestByItemId.delete(entry.itemId)
+    }
+    if (this.byRequestId.size === 0) {
+      this.notifyPendingListeners(false)
     }
   }
 }

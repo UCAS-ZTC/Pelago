@@ -4,7 +4,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { _resetSecretStoreForTests, setSecretStore } from '../../shared/secure-storage/secret-store'
-import { resetGatewayCompatGuardCachesForTests } from './model-fabric-gateway-compat-guards'
+import {
+  isCacheControlRefused,
+  resetGatewayCompatGuardCachesForTests,
+  tapSseKeepaliveFrames
+} from './model-fabric-gateway-compat-guards'
+import { zonedClockToMs } from './model-fabric-ratelimit-tz'
 import type { ModelFabricIrRequest } from './model-fabric-ir-types'
 import { KeyCooldownTracker } from './model-fabric-key-cooldown'
 import type { UpstreamFetchFn } from './model-fabric-pinned-fetch'
@@ -387,5 +392,321 @@ describe('W1-03 Bilingual (EN + ZH) quota/rate-limit resetAt time parser & 429 c
     const rem = cooldowns.cooldownRemainingMs('p-zh-rl', 'k1')
     expect(rem).toBeGreaterThan(240_000)
     expect(rem).toBeLessThanOrEqual(300_000)
+  })
+})
+
+describe('W1-03 Fixes: P1-8 Keepalive Tap, P1-9 Loopback Fallback, P1-10 cache_control, P1-11 TZ/Date, P2-6 Key Loop', () => {
+  const provider = {
+    id: 'p-fix-relay',
+    label: 'Fix Relay',
+    presetId: 'custom' as const,
+    protocol: 'openai-chat' as const,
+    baseUrl: 'https://fix-relay.example.com/v1',
+    authHeaderMode: 'bearer' as const,
+    enabled: true,
+    keys: [],
+    models: [{ id: 'm1' }],
+    failover: { cooldownMs: 30_000, maxAttempts: 2 },
+    createdAt: 1,
+    updatedAt: 1
+  }
+
+  it('[P1-8] handles 0-byte chunks without hanging, avoids mid-line : & nested ping false positives, and cancels pre-start stream cleanly', async () => {
+    const encoder = new TextEncoder()
+    let keepaliveHits = 0
+    const hugePayload = `${'a'.repeat(70_000)}:not-a-comment-after-64k`
+    const src = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array(0)) // 0-byte chunk MUST NOT hang!
+        controller.enqueue(encoder.encode(`data: {"id":"1","choices":[{"delta":{"content":"${hugePayload}"}}]}\n\n`))
+        controller.enqueue(encoder.encode('data: {"id":"1","choices":[{"delta":{"content":"Example {\\"type\\":\\"ping\\"}"}}]}\n\n'))
+        controller.enqueue(encoder.encode(': real-keepalive\n\n'))
+        controller.enqueue(encoder.encode('data: {"type":"ping"}\n\n'))
+        controller.close()
+      }
+    })
+    const tapped = tapSseKeepaliveFrames(src, () => {
+      keepaliveHits += 1
+    })
+    const text = await new Response(tapped).text()
+    expect(text).toContain(': real-keepalive')
+    expect(keepaliveHits).toBe(2) // ONLY `: real-keepalive` and top-level `{"type":"ping"}`!
+
+    // Pre-start abort on streamIrInProcess cleanly cancels upstream ReadableStream (never blocked by locked body).
+    const store = makeStore()
+    await store.upsertProvider({
+      id: 'p-prestart',
+      presetId: 'custom',
+      label: 'PreStart',
+      protocol: 'openai-chat',
+      baseUrl: 'https://prestart.example.com/v1',
+      authHeaderMode: 'bearer',
+      enabled: true,
+      models: [{ id: 'm1' }]
+    })
+    await store.addProviderKey('p-prestart', { label: 'k1', secret: ['sk', 'pre', 'start', '1111'].join('-') })
+    let cancelled = false
+    const svc = new ModelFabricRuntimeService(store, {
+      fetchUpstream: async () =>
+        new Response(
+          new ReadableStream<Uint8Array>({
+            start() {},
+            cancel() {
+              cancelled = true
+            }
+          }),
+          { status: 200, headers: { 'content-type': 'text/event-stream' } }
+        )
+    })
+    try {
+      const ac = new AbortController()
+      const stream = await svc.streamIr(
+        {
+          sessionId: 'sess-prestart',
+          agent: 'pelago-direct',
+          selection: { providerId: 'p-prestart', modelId: 'm1' },
+          signal: ac.signal
+        },
+        baseIr('hi', true)
+      )
+      // Abort BEFORE calling stream.events.next()!
+      ac.abort(new Error('pre-start-abort'))
+      await new Promise((r) => setTimeout(r, 20))
+      expect(cancelled).toBe(true)
+      await stream.events.return(undefined)
+    } finally {
+      svc.close()
+    }
+  })
+
+  it('[P1-9] loopback gateway proxy folds same-protocol streaming-fallback JSON into text/event-stream SSE frames', async () => {
+    const store = makeStore()
+    await store.upsertProvider({
+      id: 'p-gw-fb',
+      presetId: 'custom',
+      label: 'GW Fallback',
+      protocol: 'openai-chat',
+      baseUrl: 'https://gw-fb.example.com/v1',
+      authHeaderMode: 'bearer',
+      enabled: true,
+      models: [{ id: 'm-fb' }]
+    })
+    await store.addProviderKey('p-gw-fb', { label: 'k1', secret: ['sk', 'gw', 'fb', '5555'].join('-') })
+    const svc = new ModelFabricRuntimeService(store, {
+      fetchUpstream: async (req) => {
+        const body = JSON.parse(Buffer.from(req.body ?? []).toString('utf8')) as { stream?: boolean }
+        if (body.stream === true) {
+          return new Response(
+            JSON.stringify({ error: { message: 'Streaming is not supported for this model.' } }),
+            { status: 400, headers: { 'content-type': 'application/json' } }
+          )
+        }
+        return new Response(
+          JSON.stringify({
+            id: 'chatcmpl_gw_fb',
+            model: 'm-fb',
+            choices: [{ index: 0, message: { role: 'assistant', content: 'Loopback SSE folded!' }, finish_reason: 'stop' }],
+            usage: { prompt_tokens: 10, completion_tokens: 5 }
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        )
+      }
+    })
+    try {
+      const grant = await svc.gateway.grantSession({
+        sessionId: 'sess-gw-fb',
+        agent: 'codex',
+        providerId: 'p-gw-fb',
+        modelId: 'm-fb'
+      })
+      const httpRes = await fetch(`${grant.baseUrl}/v1/chat/completions`, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${grant.token}`,
+          'content-type': 'application/json',
+          accept: 'text/event-stream'
+        },
+        body: JSON.stringify({ model: 'm-fb', stream: true, messages: [{ role: 'user', content: 'hi' }] })
+      })
+      expect(httpRes.status).toBe(200)
+      expect(httpRes.headers.get('content-type')).toContain('text/event-stream')
+      const sseBody = await httpRes.text()
+      expect(sseBody).toContain('data: ')
+      expect(sseBody).toContain('Loopback SSE folded!')
+      expect(sseBody).toContain('data: [DONE]')
+    } finally {
+      svc.close()
+    }
+  })
+
+  it('[P1-10 & P2-6] strips top-level/nested cache_control, ignores "error": null, never retries 401/403/429, and refreshes prepared per key', async () => {
+    const key1 = ['sk', 'cc', 'fix', '1111'].join('-')
+    const key2 = ['sk', 'cc', 'fix', '2222'].join('-')
+
+    // 1. Top-level + nested cache_control stripped cleanly on HTTP 200 SSE rejection!
+    const topNestedPayload = Buffer.from(
+      JSON.stringify({
+        model: 'm1',
+        stream: true,
+        cache_control: { type: 'ephemeral' },
+        input: [{ role: 'user', content: [{ type: 'input_text', text: 'hi', cache_control: { type: 'ephemeral' } }] }]
+      }),
+      'utf8'
+    )
+    const seen1: string[] = []
+    const rTop = await dispatchWithKeyFailover({
+      provider,
+      keys: [{ keyId: 'k1', label: 'k1', secret: key1 }],
+      url: 'https://fix-relay.example.com/v1/responses',
+      method: 'POST',
+      body: topNestedPayload,
+      cooldowns: new KeyCooldownTracker(),
+      fetchUpstream: async (req) => {
+        const raw = Buffer.from(req.body ?? []).toString('utf8')
+        seen1.push(raw)
+        if (raw.includes('cache_control')) {
+          return new Response('data: {"error":{"message":"top-level cache_control unsupported"}}\n\n', {
+            status: 200,
+            headers: { 'content-type': 'text/event-stream' }
+          })
+        }
+        return new Response('data: {"id":"ok","choices":[{"delta":{"content":"stripped-all"}}]}\n\n', {
+          status: 200,
+          headers: { 'content-type': 'text/event-stream' }
+        })
+      }
+    })
+    expect(rTop.cacheControlStripped).toBe(true)
+    expect(seen1).toHaveLength(2)
+    expect(seen1[1]).not.toContain('cache_control')
+    expect(await rTop.response.text()).toContain('stripped-all')
+
+    // 2. `"error": null` in normal SSE chunk MUST NOT trigger retry or double-billing!
+    let nullErrCalls = 0
+    const rNullErr = await dispatchWithKeyFailover({
+      provider,
+      keys: [{ keyId: 'k1', label: 'k1', secret: key1 }],
+      url: 'https://null-err.example.com/v1/chat/completions',
+      method: 'POST',
+      body: Buffer.from(
+        JSON.stringify({ model: 'm-ok', stream: true, cache_control: { type: 'ephemeral' }, messages: [] }),
+        'utf8'
+      ),
+      cooldowns: new KeyCooldownTracker(),
+      fetchUpstream: async () => {
+        nullErrCalls += 1
+        return new Response(
+          'data: {"id":"1","error":null,"choices":[{"delta":{"content":"Use cache_control carefully."}}]}\n\n',
+          { status: 200, headers: { 'content-type': 'text/event-stream' } }
+        )
+      }
+    })
+    expect(nullErrCalls).toBe(1)
+    expect(rNullErr.cacheControlStripped).toBeUndefined()
+    expect(isCacheControlRefused('https://null-err.example.com/v1/chat/completions', 'm-ok')).toBe(false)
+    expect(await rNullErr.response.text()).toContain('Use cache_control carefully.')
+
+    // 3. HTTP 401/403/429 mentioning cache_control MUST NEVER retry or poison cache!
+    for (const status of [401, 403, 429]) {
+      let authCalls = 0
+      const url = `https://no-poison-${status}.example.com/v1/chat/completions`
+      const rAuth = await dispatchWithKeyFailover({
+        provider,
+        keys: [{ keyId: 'k1', label: 'k1', secret: key1 }],
+        url,
+        method: 'POST',
+        body: Buffer.from(
+          JSON.stringify({ model: 'm-auth', stream: true, cache_control: { type: 'ephemeral' }, messages: [] }),
+          'utf8'
+        ),
+        cooldowns: new KeyCooldownTracker(),
+        fetchUpstream: async () => {
+          authCalls += 1
+          return new Response(JSON.stringify({ error: { message: `denied near cache_control (${status})` } }), {
+            status,
+            headers: { 'content-type': 'application/json' }
+          })
+        }
+      })
+      expect(authCalls).toBe(1)
+      expect(rAuth.response.status).toBe(status)
+      expect(isCacheControlRefused(url, 'm-auth')).toBe(false)
+    }
+
+    // 4. [P2-6] Key 1 discovers cache_control refusal then hits 429 -> Key 2 starts directly WITHOUT cache_control!
+    const key2Bodies: string[] = []
+    const rKeyLoop = await dispatchWithKeyFailover({
+      provider,
+      keys: [
+        { keyId: 'k1', label: 'k1', secret: key1 },
+        { keyId: 'k2', label: 'k2', secret: key2 }
+      ],
+      url: 'https://key-loop.example.com/v1/chat/completions',
+      method: 'POST',
+      body: Buffer.from(
+        JSON.stringify({ model: 'm-kl', stream: true, cache_control: { type: 'ephemeral' }, messages: [] }),
+        'utf8'
+      ),
+      cooldowns: new KeyCooldownTracker(),
+      fetchUpstream: async (req) => {
+        const raw = Buffer.from(req.body ?? []).toString('utf8')
+        if ((req.headers.authorization ?? '').includes(key1)) {
+          if (raw.includes('cache_control')) {
+            return new Response(JSON.stringify({ error: { message: 'cache_control rejected' } }), { status: 400 })
+          }
+          return new Response(JSON.stringify({ error: { message: 'rate limit' } }), { status: 429 })
+        }
+        key2Bodies.push(raw)
+        return new Response(JSON.stringify({ ok: true }), { status: 200 })
+      }
+    })
+    expect(rKeyLoop.usedKeyId).toBe('k2')
+    expect(key2Bodies).toHaveLength(1)
+    expect(key2Bodies[0]).not.toContain('cache_control')
+  })
+
+  it('[P1-11] fixes all 6 bilingual resetAt date/TZ/regex edge cases', () => {
+    const now = Date.parse('2026-12-26T04:00:00.000Z')
+    const utcPlus8 = { defaultUtcOffsetMinutes: 480 }
+
+    // 1. Prefixed ISO with Z MUST stay UTC (not shifted by 8 hours!)
+    const prefixedIsoZ = parseBilingualRateLimitResetAt('Rate limit resets at 2026-12-26T05:00:00Z', now, utcPlus8)
+    expect(prefixedIsoZ?.resetAtIso).toBe('2026-12-26T05:00:00.000Z')
+
+    // 2. Global /g relative regexes skip preceding non-digit phrases!
+    expect(
+      parseBilingualRateLimitResetAt('Please wait while checking quota, then try again in 5 minutes.', now)?.delayMs
+    ).toBe(5 * 60_000)
+    expect(
+      parseBilingualRateLimitResetAt('请求失败后重试，请在 3 分钟后重试', now, utcPlus8)?.delayMs
+    ).toBe(3 * 60_000)
+    expect(
+      parseBilingualRateLimitResetAt('稍候查询配额中，请等待 45 秒', now, utcPlus8)?.delayMs
+    ).toBe(45_000)
+
+    // 3. Negative zero-hour offset (-00:30) keeps negative sign (+30 min in UTC, NOT -30 min!)
+    expect(
+      parseBilingualRateLimitResetAt('Resets at 2026-12-26T05:00:00-00:30', now, utcPlus8)?.resetAtIso
+    ).toBe('2026-12-26T05:30:00.000Z')
+    expect(
+      parseBilingualRateLimitResetAt('Try again at 10:00 UTC-0:30', now)?.resetAtIso
+    ).toBe('2026-12-26T10:30:00.000Z')
+
+    // 4. Invalid calendar dates (Feb 31) rejected instead of rolling over to Mar 3!
+    expect(parseBilingualRateLimitResetAt('Resets at 2026-02-31T10:00:00Z', now)).toBeNull()
+    expect(parseBilingualRateLimitResetAt('将于 2026年2月31日 10:00 重置', now, utcPlus8)).toBeNull()
+    expect(parseBilingualRateLimitResetAt('Retry until Sat, 31 Feb 2026 10:00:00 GMT', now)).toBeNull()
+
+    // 5. CST disambiguation: English CST = UTC-6; Chinese context CST = UTC+8!
+    expect(
+      parseBilingualRateLimitResetAt('Rate limit resets 2026/12/26 14:30 CST', now)?.resetAtIso
+    ).toBe('2026-12-26T20:30:00.000Z')
+    expect(
+      parseBilingualRateLimitResetAt('请于 2026/12/26 14:30 CST 重试', now, utcPlus8)?.resetAtIso
+    ).toBe('2026-12-26T06:30:00.000Z')
+
+    // 6. DST spring-forward nonexistent wall clock shifts FORWARD (03:30 EDT = 07:30Z), NEVER backwards (01:30 EST = 06:30Z)!
+    const springForward = zonedClockToMs(2026, 3, 8, 2, 30, 'America/New_York')
+    expect(springForward).toBe(Date.parse('2026-03-08T07:30:00.000Z'))
   })
 })

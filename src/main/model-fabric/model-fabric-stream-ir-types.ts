@@ -34,7 +34,6 @@ export type ModelFabricStreamEvent =
       argsJson?: string
     }
   | { kind: 'usage_delta'; usage: Partial<ModelFabricIrUsage>; cumulativePrompt?: boolean }
-  | { kind: 'keepalive'; comment?: string }
   | { kind: 'stream_end'; stopReason: ModelFabricIrStopReason; usage?: ModelFabricIrUsage }
   | { kind: 'stream_error'; message: string; status?: number; code?: string }
 
@@ -43,7 +42,6 @@ export type ModelFabricStreamParserOptions = {
   signal?: AbortSignal
   stallMs?: number
   onCacheSignal?: (signal: ModelFabricCacheSignal) => void
-  onKeepalive?: () => void
   allowedToolNames?: ReadonlySet<string>
 }
 

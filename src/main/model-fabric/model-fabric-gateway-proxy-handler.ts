@@ -144,7 +144,7 @@ export async function proxyAuthenticatedGatewayRequest(params: {
     return
   }
 
-  const { target, built, response: upRes, usedKeyId, scopeKey } = dispatched
+  const { target, built, response: upRes, usedKeyId, scopeKey, streamingFallbackUsed } = dispatched
   const { provider, modelId } = target
   const sameProtocol = route.protocol === provider.protocol
   const secrets = plan.allSecrets
@@ -172,21 +172,11 @@ export async function proxyAuthenticatedGatewayRequest(params: {
 
   if (!upRes.ok) {
     const buf = await readSafeBuf()
-    if (buf) {
-      sendRedactedUpstreamError({
-        res,
-        status: upRes.status,
-        contentType,
-        rawBody: buf,
-        sameProtocol,
-        errStyle,
-        secrets
-      })
-    }
+    if (buf) { sendRedactedUpstreamError({ res, status: upRes.status, contentType, rawBody: buf, sameProtocol, errStyle, secrets }) }
     return
   }
 
-  if (sameProtocol) {
+  if (sameProtocol && !(streamingFallbackUsed === true && built.wantStream && !isSse && route.kind === 'infer')) {
     if (isSse && upRes.body) {
       const headers: Record<string, string> = { 'cache-control': 'no-cache' }
       copySafeUpstreamHeaders(upRes, headers)

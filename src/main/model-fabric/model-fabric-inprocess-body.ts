@@ -50,6 +50,8 @@ export type ModelFabricInProcessRequestMeta = {
   explicit?: boolean
   fence?: number
   signal?: AbortSignal
+  /** True when an outer dual-layer `DirectStreamWatchdog` supervises idle/pause/grace-strike aborts. */
+  externalWatchdog?: boolean
 }
 
 export type InProcessModelFabricDispatchDeps = {

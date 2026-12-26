@@ -9,8 +9,14 @@ import type {
   ModelFabricIrRequest,
   ModelFabricIrTool
 } from '../model-fabric/model-fabric-ir-types'
-import { compactLiveTurnMessages } from './pelago-direct-context-compaction'
+import { compactDirectContextThreeTier } from './pelago-direct-context-compaction'
+import type { EconomyCompactionRunner } from './pelago-direct-anchored-compaction'
 import { estimateIrMessageTokens } from './pelago-direct-context-budget'
+import {
+  getSessionCalibrationState,
+  markCompactionExecuted,
+  setSessionCalibrationState
+} from './pelago-direct-context-usage'
 import {
   isContextWindowOverflowError,
   isUnsupportedToolsError,
@@ -97,15 +103,23 @@ export function shrinkOversizedMessagesToBudget(
   return shrunk
 }
 
-/** Runs one emergency compaction step in-place; returns whether token footprint actually decreased. */
-export function applyEmergencyOverflowCompaction(args: {
+/** Runs one emergency 3-tier compaction step in-place; returns whether token footprint actually decreased. */
+export async function applyEmergencyOverflowCompaction(args: {
+  sessionId?: string
+  modelId?: string
+  botId?: string
+  contextWindowTokens?: number
   messages: ModelFabricIrMessage[]
   pinnedCurrentTurnIndex: number
   liveTurnTokenBudget: number
   digestMaxBytes: number
   retryIndex: number
+  vaultSecrets?: readonly string[]
+  storageRoot?: string
+  enableL2EconomyCompaction?: boolean
+  economyRunner?: EconomyCompactionRunner | null
   emitNotice?: (text: string, presentation?: 'turn-notice' | 'compaction') => void
-}): { progressed: boolean; pinnedCurrentTurnIndex: number } {
+}): Promise<{ progressed: boolean; pinnedCurrentTurnIndex: number }> {
   const hadImages = stripAllToolResultImages(args.messages)
   const beforeTokens = args.messages.reduce((sum, m) => sum + estimateIrMessageTokens(m), 0)
   const budgetScale = args.retryIndex <= 1 ? 0.65 : 0.4
@@ -113,10 +127,21 @@ export function applyEmergencyOverflowCompaction(args: {
     512,
     Math.min(Math.floor(beforeTokens * 0.55), Math.floor(args.liveTurnTokenBudget * budgetScale))
   )
-  const compacted = compactLiveTurnMessages(args.messages, {
+  const compacted = await compactDirectContextThreeTier(args.messages, {
+    sessionId: args.sessionId ?? 'emergency',
+    modelId: args.modelId ?? 'unknown',
+    ...(args.botId ? { botId: args.botId } : {}),
+    contextWindowTokens: args.contextWindowTokens ?? Math.max(2_048, args.liveTurnTokenBudget * 2),
     maxTokens: emergencyTokenLimit,
     digestMaxBytes: Math.min(args.digestMaxBytes, 2_048),
-    pinnedCurrentTurnIndex: args.pinnedCurrentTurnIndex
+    pinnedCurrentTurnIndex: args.pinnedCurrentTurnIndex,
+    vaultSecrets: args.vaultSecrets,
+    storageRoot: args.storageRoot,
+    persistWatermark: Boolean(args.sessionId),
+    archiveToDisk: Boolean(args.sessionId),
+    enableL2EconomyCompaction: args.enableL2EconomyCompaction,
+    economyRunner: args.economyRunner,
+    calibrationState: null
   })
   const afterCompactionTokens = compacted.messages.reduce(
     (sum, m) => sum + estimateIrMessageTokens(m),
@@ -137,6 +162,12 @@ export function applyEmergencyOverflowCompaction(args: {
       : false
   const progressed = compactionShrunk || shrunkOversized || hadImages
   if (progressed) {
+    if (args.sessionId) {
+      setSessionCalibrationState(
+        args.sessionId,
+        markCompactionExecuted(getSessionCalibrationState(args.sessionId), args.messages.length)
+      )
+    }
     args.emitNotice?.(
       compactionShrunk && compacted.compactedMessages > 0
         ? `Context window reached; automatically compacted ${compacted.compactedMessages} earlier message(s) to continue.`
@@ -212,12 +243,26 @@ export async function streamDirectWithRecovery(args: {
       if (isContextWindowOverflowError(error)) {
         if (overflowRetries < MAX_OVERFLOW_RETRIES) {
           overflowRetries += 1
-          const step = applyEmergencyOverflowCompaction({
+          const economyRunner =
+            args.params.economyCompactionRunner !== undefined
+              ? args.params.economyCompactionRunner
+              : args.params.modelFabricService.completeIrText
+                ? undefined
+                : null
+          const step = await applyEmergencyOverflowCompaction({
+            sessionId: args.params.sessionId,
+            modelId: args.activeSelection.modelId,
+            botId: args.params.botId,
+            contextWindowTokens: args.contextWindowTokens,
             messages: args.messages,
             pinnedCurrentTurnIndex: pinnedIdx,
             liveTurnTokenBudget: args.liveTurnTokenBudget,
             digestMaxBytes: args.digestMaxBytes,
             retryIndex: overflowRetries,
+            vaultSecrets: args.secrets,
+            storageRoot: args.params.compactionStorageRoot,
+            enableL2EconomyCompaction: args.params.enableL2EconomyCompaction,
+            economyRunner,
             emitNotice: args.emitNotice
           })
           pinnedIdx = step.pinnedCurrentTurnIndex

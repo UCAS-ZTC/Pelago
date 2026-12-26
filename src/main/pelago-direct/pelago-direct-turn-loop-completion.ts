@@ -16,6 +16,8 @@ export function buildDirectIterationStreamMeta(input: {
   params: PelagoDirectTurnParams
   activeSelection: ModelFabricSelectionRef
   activeExplicit?: boolean
+  signalOverride?: AbortSignal
+  externalWatchdog?: boolean
   rememberedRouting?: {
     tier?: PelagoRoutableTier
     source?: string
@@ -39,7 +41,8 @@ export function buildDirectIterationStreamMeta(input: {
     ...(rememberedRouting?.escalatedFromTier
       ? { escalatedFromTier: rememberedRouting.escalatedFromTier }
       : {}),
-    signal: params.signal
+    ...(input.externalWatchdog ? { externalWatchdog: true } : {}),
+    signal: input.signalOverride ?? params.signal
   }
 }
 

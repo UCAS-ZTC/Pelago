@@ -19,6 +19,41 @@ type PendingExecutionWaiter = {
 }
 
 const waitersByProposalId = new Map<string, PendingExecutionWaiter>()
+const pendingSessionListeners = new Map<string, Set<(hasPending: boolean) => void>>()
+
+function notifySessionPendingChanged(sessionId: string): void {
+  const listeners = pendingSessionListeners.get(sessionId)
+  if (!listeners || listeners.size === 0) {
+    return
+  }
+  const hasPending = hasPendingExecutionApprovalForSession(sessionId)
+  for (const listener of Array.from(listeners)) {
+    try {
+      listener(hasPending)
+    } catch {
+      // Ignore listener errors.
+    }
+  }
+}
+
+/** Subscribes to execution-approval pending transitions for `sessionId` (used by stream watchdog pause/resume). */
+export function onExecutionApprovalPendingChanged(
+  sessionId: string,
+  listener: (hasPending: boolean) => void
+): () => void {
+  let set = pendingSessionListeners.get(sessionId)
+  if (!set) {
+    set = new Set()
+    pendingSessionListeners.set(sessionId, set)
+  }
+  set.add(listener)
+  return () => {
+    set?.delete(listener)
+    if (set && set.size === 0) {
+      pendingSessionListeners.delete(sessionId)
+    }
+  }
+}
 
 /** Registers a suspended tool call waiting on a durable governance proposal; resolves once on decision or abort. */
 export function registerExecutionApprovalWaiter(input: {
@@ -42,6 +77,7 @@ export function registerExecutionApprovalWaiter(input: {
     if (input.signal) {
       input.signal.removeEventListener('abort', onAbort)
     }
+    notifySessionPendingChanged(input.sessionId)
   }
 
   const finish = (decision: ExecutionApprovalDecision): void => {
@@ -78,6 +114,7 @@ export function registerExecutionApprovalWaiter(input: {
     createdAt: Date.now(),
     resolve: finish
   })
+  notifySessionPendingChanged(input.sessionId)
 
   if (input.signal) {
     input.signal.addEventListener('abort', onAbort, { once: true })

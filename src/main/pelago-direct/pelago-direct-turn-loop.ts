@@ -14,6 +14,7 @@ import {
   streamDirectIteration,
   type DirectStreamIterationResult
 } from './pelago-direct-stream-iteration'
+import { createDirectIterationWatchdogBinding } from './pelago-direct-stream-watchdog-runner'
 import {
   collectHistoryCallIds,
   createDirectContextUsageRecorder,
@@ -23,6 +24,7 @@ import {
 } from './pelago-direct-turn-loop-helpers'
 import {
   applyDirectIterationCompaction,
+  computeDirectHeuristicTotalTokens,
   handleDirectSseStreamError,
   injectSafeBoundarySteersAndBackgroundResults,
   publishDirectTurnEstimatedContextTokens,
@@ -123,15 +125,10 @@ export async function runPelagoDirectTurnLoop(
       return runningBgHint ? [...base, runningBgHint] : base
     }
 
-    const compactStep = applyDirectIterationCompaction({
-      params,
-      messages,
-      iteration,
-      activeWindowTokens,
-      iterSystem: buildIterSystem(toolsDisabled),
-      iterTools: getActiveTools(toolsDisabled),
-      pinnedCurrentTurnIndex,
-      emittedLiveCompaction
+    const compactStep = await applyDirectIterationCompaction({
+      params, activeModelId: activeSelection.modelId, secrets, messages, iteration, activeWindowTokens,
+      iterSystem: buildIterSystem(toolsDisabled), iterTools: getActiveTools(toolsDisabled),
+      pinnedCurrentTurnIndex, emittedLiveCompaction
     })
     const { iterBudget } = compactStep
     pinnedCurrentTurnIndex = compactStep.pinnedCurrentTurnIndex
@@ -145,75 +142,67 @@ export async function runPelagoDirectTurnLoop(
       ...(reasoningEffort ? { reasoningEffort } : {}),
       stream: true
     })
-    const streamMeta = buildDirectIterationStreamMeta({
-      params,
-      activeSelection,
-      activeExplicit,
-      rememberedRouting
+    const wdBinding = createDirectIterationWatchdogBinding({
+      sessionId: params.sessionId, signal: params.signal, prompts: params.prompts, watchdogInput: params.streamWatchdog
     })
-    publishDirectTurnEstimatedContextTokens(params, iterBudget, messages)
-    const opened = await streamDirectWithRecovery({
-      params,
-      streamMeta,
-      activeSelection,
-      messages,
-      pinnedCurrentTurnIndex,
-      toolsDisabled,
-      contextWindowTokens: activeWindowTokens,
-      liveTurnTokenBudget: iterBudget.liveTurnTokenBudget,
-      digestMaxBytes: iterBudget.digestMaxBytes,
-      secrets,
-      getActiveTools,
-      buildIr,
-      emitNotice: params.emitNotice
-    })
-    if (opened.kind === 'interrupted') {
-      return interrupted(iteration)
-    }
-    if (opened.kind === 'failed') {
-      return failed(iteration, opened.errorMessage, opened.failure)
-    }
-    toolsDisabled = opened.toolsDisabled
-    pinnedCurrentTurnIndex = opened.pinnedCurrentTurnIndex
-    if (opened.narrowedWindowTokens && opened.narrowedWindowTokens < activeWindowTokens) {
-      activeWindowTokens = opened.narrowedWindowTokens
-    }
-    const stream = opened.stream
-    executedModel = `${stream.providerId}/${stream.modelId}`
-    let malformedFrameCount = 0
-    const observedStream = {
-      ...stream,
-      events: (async function* () {
-        for await (const ev of stream.events) {
-          malformedFrameCount += readMalformedFrameCount(ev)
-          yield ev
-        }
-      })()
-    }
     let iterOut: DirectStreamIterationResult
+    let malformedFrameCount = 0
     try {
-      iterOut = await streamDirectIteration({
-        agent: params.agent, sessionId: params.sessionId, turnScope: params.turnScope,
-        sink: params.sink, signal: params.signal, stream: observedStream, iteration, seenCallIds
+      const streamMeta = buildDirectIterationStreamMeta({
+        params, activeSelection, activeExplicit, rememberedRouting,
+        signalOverride: wdBinding.signal, externalWatchdog: true
       })
-    } catch (error) {
+      publishDirectTurnEstimatedContextTokens(params, iterBudget, messages, activeSelection.modelId)
+      const opened = await streamDirectWithRecovery({
+        params, streamMeta, activeSelection, messages, pinnedCurrentTurnIndex, toolsDisabled,
+        contextWindowTokens: activeWindowTokens, liveTurnTokenBudget: iterBudget.liveTurnTokenBudget,
+        digestMaxBytes: iterBudget.digestMaxBytes, secrets, getActiveTools, buildIr, emitNotice: params.emitNotice
+      })
+      if (opened.kind === 'interrupted') { return interrupted(iteration) }
+      if (opened.kind === 'failed') { return failed(iteration, opened.errorMessage, opened.failure) }
+      toolsDisabled = opened.toolsDisabled
+      pinnedCurrentTurnIndex = opened.pinnedCurrentTurnIndex
+      if (opened.narrowedWindowTokens && opened.narrowedWindowTokens < activeWindowTokens) {
+        activeWindowTokens = opened.narrowedWindowTokens
+      }
+      const dispatchedHeuristicTokens = computeDirectHeuristicTotalTokens(iterBudget, messages)
+      const dispatchedMessageCount = messages.length
+      const stream = opened.stream
+      executedModel = `${stream.providerId}/${stream.modelId}`
+      const observedStream = {
+        ...stream,
+        events: (async function* () {
+          for await (const ev of stream.events) { malformedFrameCount += readMalformedFrameCount(ev); yield ev }
+        })()
+      }
+      try {
+        iterOut = await streamDirectIteration({
+          agent: params.agent, sessionId: params.sessionId, turnScope: params.turnScope,
+          sink: params.sink, signal: params.signal, stream: observedStream,
+          iteration, seenCallIds, watchdog: wdBinding.watchdog
+        })
+      } catch (error) {
+        const iterUsage = stream.getUsage()
+        addDirectIrUsage(totalUsage, iterUsage)
+        await contextUsage.record(stream.providerId, stream.modelId, iterUsage, {
+          messageCount: dispatchedMessageCount, estimatedTotalTokens: dispatchedHeuristicTokens
+        })
+        if (params.signal.aborted) { return interrupted(iteration) }
+        return failed(iteration, scrubDirectToolText(error instanceof Error ? error.message : 'Upstream stream interrupted.', secrets))
+      }
       const iterUsage = stream.getUsage()
       addDirectIrUsage(totalUsage, iterUsage)
-      await contextUsage.record(stream.providerId, stream.modelId, iterUsage)
-      if (params.signal.aborted) { return interrupted(iteration) }
-      return failed(
-        iteration,
-        scrubDirectToolText(error instanceof Error ? error.message : 'Upstream stream interrupted.', secrets)
-      )
+      await contextUsage.record(stream.providerId, stream.modelId, iterUsage, {
+        messageCount: dispatchedMessageCount, estimatedTotalTokens: dispatchedHeuristicTokens
+      })
+    } finally {
+      wdBinding.dispose()
     }
-    const iterUsage = stream.getUsage()
-    addDirectIrUsage(totalUsage, iterUsage)
-    await contextUsage.record(stream.providerId, stream.modelId, iterUsage)
     if (params.signal.aborted) {
       return interrupted(iteration)
     }
     if (iterOut.streamError) {
-      const errOutcome = handleDirectSseStreamError({
+      const errOutcome = await handleDirectSseStreamError({
         params,
         iterOut,
         activeSelection,

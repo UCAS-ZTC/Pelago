@@ -6,6 +6,7 @@ import type {
 import { estimateTextTokens } from './pelago-direct-context-budget'
 import {
   archiveClearedToolOutputsToDisk,
+  clearSessionToolClearingWatermark,
   createEmptyToolClearingWatermark,
   loadSessionToolClearingWatermark,
   resetToolClearingWatermarksForTests,
@@ -17,6 +18,7 @@ import {
 
 export {
   archiveClearedToolOutputsToDisk,
+  clearSessionToolClearingWatermark,
   createEmptyToolClearingWatermark,
   loadSessionToolClearingWatermark,
   resetToolClearingWatermarksForTests,
@@ -122,17 +124,22 @@ export function collectToolOutputEntries(
 function resolveExistingBoundary(
   entries: readonly ToolOutputEntry[],
   prior: SessionToolClearingWatermark | null | undefined
-): number {
+): { boundary: number; unmatched: boolean } {
   if (!prior || prior.toolOutputsClearedThrough < 0) {
-    return -1
+    return { boundary: -1, unmatched: false }
   }
+  const maxSafeBoundary = entries.length - 1 - TOOL_CLEARING_KEEP_LAST_RESULTS
   if (prior.toolOutputsClearedThroughCallId) {
     const idx = entries.findIndex((e) => e.callId === prior.toolOutputsClearedThroughCallId)
-    if (idx !== -1) {
-      return idx
+    if (idx === -1) {
+      return { boundary: -1, unmatched: true }
+    }
+    return {
+      boundary: maxSafeBoundary < 0 ? -1 : Math.min(idx, maxSafeBoundary),
+      unmatched: false
     }
   }
-  return Math.min(prior.toolOutputsClearedThrough, entries.length - 1)
+  return { boundary: -1, unmatched: true }
 }
 
 /** Plans a monotonic watermark advance; returns null when reclaimable savings are below 8,000 tokens. */
@@ -180,7 +187,12 @@ export function applyToolOutputWatermark(
   boundaryIndex: number,
   archiveByCallId: Readonly<Record<string, string>> = {}
 ): { messages: ModelFabricIrMessage[]; clearedCount: number } {
-  if (boundaryIndex < 0) {
+  const totalToolResults = messages.reduce(
+    (sum, m) => sum + m.parts.filter((p) => p.kind === 'tool_result').length,
+    0
+  )
+  const safeBoundary = Math.min(boundaryIndex, totalToolResults - 1 - TOOL_CLEARING_KEEP_LAST_RESULTS)
+  if (safeBoundary < 0) {
     return { messages: messages.map((m) => ({ role: m.role, parts: [...m.parts] })), clearedCount: 0 }
   }
   let toolIndex = 0
@@ -188,23 +200,12 @@ export function applyToolOutputWatermark(
   const out = messages.map((msg) => ({
     role: msg.role,
     parts: msg.parts.map((part) => {
-      if (part.kind !== 'tool_result') {
-        return part
-      }
-      const curIdx = toolIndex
-      toolIndex += 1
-      if (curIdx > boundaryIndex) {
-        return part
-      }
-      const chars = isClearableToolResult(part)
-      if (chars === null) {
-        return part
-      }
+      if (part.kind !== 'tool_result') { return part }
+      const curIdx = toolIndex++
+      const chars = curIdx <= safeBoundary ? isClearableToolResult(part) : null
+      if (chars === null) { return part }
       clearedCount += 1
-      return {
-        ...part,
-        text: formatClearedToolPointer(chars, part.callId, archiveByCallId[part.callId])
-      }
+      return { ...part, text: formatClearedToolPointer(chars, part.callId, archiveByCallId[part.callId]) }
     })
   }))
   return { messages: out, clearedCount }
@@ -223,7 +224,7 @@ export async function clearIrToolOutputsWithWatermark(
       ? await loadSessionToolClearingWatermark(options.sessionId, options.storageRoot)
       : createEmptyToolClearingWatermark(options.sessionId, now))
   const entries = collectToolOutputEntries(messages)
-  const existingBoundary = resolveExistingBoundary(entries, prior)
+  const { boundary: existingBoundary, unmatched } = resolveExistingBoundary(entries, prior)
   const plan = planToolOutputClearing(
     entries,
     toolOutputProtectTokens(options.targetTokenLimit),
@@ -231,10 +232,21 @@ export async function clearIrToolOutputsWithWatermark(
   )
 
   if (!plan) {
-    const applied = applyToolOutputWatermark(messages, existingBoundary, prior.archiveByCallId)
+    const activeWatermark: SessionToolClearingWatermark = unmatched
+      ? {
+          ...createEmptyToolClearingWatermark(options.sessionId, now),
+          archiveByCallId: { ...prior.archiveByCallId }
+        }
+      : prior
+    if (unmatched && persist) {
+      await saveSessionToolClearingWatermark(activeWatermark, options.storageRoot, {
+        reset: true
+      }).catch(() => undefined)
+    }
+    const applied = applyToolOutputWatermark(messages, existingBoundary, activeWatermark.archiveByCallId)
     return {
       messages: applied.messages,
-      watermark: prior,
+      watermark: activeWatermark,
       advanced: false,
       appliedExisting: existingBoundary >= 0 && applied.clearedCount > 0,
       savedTokens: 0,
@@ -276,13 +288,19 @@ export async function clearIrToolOutputsWithWatermark(
   const nextWatermark: SessionToolClearingWatermark = {
     version: 1,
     sessionId: options.sessionId,
-    toolOutputsClearedThrough: Math.max(prior.toolOutputsClearedThrough, plan.boundaryIndex),
+    toolOutputsClearedThrough: unmatched
+      ? plan.boundaryIndex
+      : Math.max(prior.toolOutputsClearedThrough, plan.boundaryIndex),
     toolOutputsClearedThroughCallId: plan.throughCallId,
     archiveByCallId: nextArchiveMap,
     updatedAt: now
   }
   if (persist) {
-    await saveSessionToolClearingWatermark(nextWatermark, options.storageRoot).catch(() => undefined)
+    await saveSessionToolClearingWatermark(
+      nextWatermark,
+      options.storageRoot,
+      unmatched ? { reset: true } : undefined
+    ).catch(() => undefined)
   }
   const applied = applyToolOutputWatermark(messages, plan.boundaryIndex, nextArchiveMap)
   return {

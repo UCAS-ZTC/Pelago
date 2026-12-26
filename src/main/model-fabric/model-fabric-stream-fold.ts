@@ -6,8 +6,8 @@ import {
   type ModelFabricIrStopReason
 } from './model-fabric-ir-types'
 import {
-  bodyHasCacheControl,
   buildNonStreamingFallbackBody,
+  hasCacheControlKey,
   isCacheControlErrorText,
   isCacheControlRefused,
   isStreamingSetupRejection,
@@ -155,7 +155,7 @@ export function prepareRequestBodyWithCompatCache(
   body: Uint8Array | undefined
 ): { body: Uint8Array | undefined; bodyObj: Record<string, unknown> | null; hadCacheControl: boolean } {
   const bodyObj = tryParseJsonBodyObject(body)
-  const hadCacheControl = bodyHasCacheControl(body)
+  const hadCacheControl = bodyObj ? hasCacheControlKey(bodyObj) : false
   if (!bodyObj || !hadCacheControl || !isCacheControlRefused(url, bodyObj.model)) {
     return { body, bodyObj, hadCacheControl }
   }
@@ -173,7 +173,7 @@ export function prepareRequestBodyWithCompatCache(
 /**
  * Applies post-response relay compatibility guards cleanly (at most one retry per guard):
  * 1. HTTP 200 SSE first-frame `cache_control` rejection -> strip `cache_control` & retry once.
- * 2. HTTP 4xx `cache_control` rejection -> strip `cache_control` & retry once.
+ * 2. HTTP 400/422 `cache_control` rejection -> strip `cache_control` & retry once (never 401/403/429).
  * 3. Clean streaming setup rejection on `stream: true` -> rewrite `stream: false` & retry once.
  */
 export async function applyUpstreamCompatGuards(params: {
@@ -199,15 +199,19 @@ export async function applyUpstreamCompatGuards(params: {
     }
     const strippedObj = JSON.parse(JSON.stringify(bodyObj)) as Record<string, unknown>
     if (stripCacheControlFromJsonObject(strippedObj)) {
+      await peeked.cancel()
       rememberCacheControlRefused(params.url, bodyObj.model)
       bodyObj = strippedObj
       cacheControlStrippedRetry = true
       res = await params.retrySend(Buffer.from(JSON.stringify(strippedObj), 'utf8'))
+    } else {
+      return { response: peeked.response, cacheControlStrippedRetry: false, streamingFallbackUsed: false }
     }
   }
 
   if (!res.ok && bodyObj && res.status >= 400 && res.status <= 501) {
-    const checkCacheControl = params.hadCacheControl && !cacheControlStrippedRetry && res.status < 500
+    const checkCacheControl =
+      params.hadCacheControl && !cacheControlStrippedRetry && [400, 422].includes(res.status)
     const checkStreamFallback =
       bodyObj.stream === true && [400, 404, 405, 406, 422, 501].includes(res.status)
     if (checkCacheControl || checkStreamFallback) {
@@ -239,22 +243,34 @@ export async function applyUpstreamCompatGuards(params: {
   return { response: res, cacheControlStrippedRetry, streamingFallbackUsed }
 }
 
-/** Creates a tiny pub/sub keepalive emitter + stream tap for `streamIrInProcess`. */
+/** Creates a tiny pub/sub keepalive emitter + stream tap with safe cancel handle for `streamIrInProcess`. */
 export function createKeepaliveStreamBridge(
   body: ReadableStream<Uint8Array>,
   tap: (body: ReadableStream<Uint8Array>, onKeepalive: () => void) => ReadableStream<Uint8Array>
-): { body: ReadableStream<Uint8Array>; subscribeKeepalive: (fn: () => void) => () => void } {
+): {
+  body: ReadableStream<Uint8Array>
+  subscribeKeepalive: (fn: () => void) => () => void
+  cancel: (reason?: unknown) => Promise<void>
+} {
   const listeners = new Set<() => void>()
   const emit = () => {
     for (const fn of listeners) {
       fn()
     }
   }
+  const tapped = tap(body, emit)
   return {
-    body: tap(body, emit),
+    body: tapped,
     subscribeKeepalive: (fn) => {
       listeners.add(fn)
       return () => listeners.delete(fn)
+    },
+    cancel: async (reason?: unknown) => {
+      if (!tapped.locked) {
+        await tapped.cancel(reason).catch(() => undefined)
+      } else if (!body.locked) {
+        await body.cancel(reason).catch(() => undefined)
+      }
     }
   }
 }
