@@ -1,0 +1,33 @@
+# Pelago Postmortems
+
+Lean, high-signal institutional memory of real P0/P1 incidents and cross-version regressions.
+Read relevant reports here **before** modifying a hardened subsystem, and never weaken a linked Regression Fence.
+
+## When to Write a Postmortem
+
+**Write one when:**
+
+- A **P0 or P1** defect affects security, data integrity, credential boundaries, failover/routing correctness, packaging/release integrity, or crash/startup reliability.
+- A **cross-version regression** breaks an invariant that previously shipped cleanly.
+- The **same bug class recurs** in a subsystem despite an earlier fix.
+
+**Do NOT write one for:**
+
+- Routine feature work, refactors, typo/copy tweaks, or one-off minor UI polish.
+- Automated bulk commit dumps — every entry must be intentionally curated and grounded in verified commits.
+
+## Naming & Mandatory Rules
+
+1. **Filename format**: `YYYYMMDD-<short-kebab-slug>.md` (UTC date of the verified fix commit, e.g. `20261224-orcad-template-non-ascii-regex-and-electron-import-leak.md`).
+   - Date + slug avoids sequential numbering collisions across parallel PRs and worktrees.
+2. **Mandatory Regression Fence**: Every postmortem MUST link to at least one permanent automated fence (Vitest test, static ratchet, or release verification script) that fails if the bug returns.
+3. **Facts only**: Cite real commit SHAs, file paths, symbols, and verification commands. Never speculate or fabricate incidents.
+4. **Stay lean**: Start from [`TEMPLATE.md`](TEMPLATE.md) and aim for 40–90 lines.
+
+## Index
+
+| Date       | Severity | Subsystem                            | Incident                                                                                                                                                                  | Permanent Regression Fence                                                                                                                              |
+| :--------- | :------: | :----------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 2026-12-25 |    P0    | Model Routing Center / Vault         | [Provider cross-origin API key migration & HTTP 200 HTML / truncated stream failover](20261225-provider-cross-origin-key-migration-and-html-stream-failover.md)           | `pelago-model-fabric-methods.test.ts`, `model-fabric-gateway.test.ts`, `model-fabric-inprocess-dispatch.test.ts`, `model-fabric-cross-protocol.test.ts` |
+| 2026-12-24 |    P0    | Privacy & Release Security           | [Commit-history secret leaks & raw secret-literal test fixtures bypassing working-tree scan](20261224-privacy-guard-commit-history-secret-leak-prevention.md)             | `config/scripts/ztc/ztc-privacy-guard.test.ts`, `.github/workflows/pelago-privacy-check.yml`                                                            |
+| 2026-12-24 |    P1    | Packaging & Native Runtime (`orcad`) | [Unescaped non-ASCII regex literals & Electron import leak breaking cross-platform `orcad-template`](20261224-orcad-template-non-ascii-regex-and-electron-import-leak.md) | `orcad-entry-build.mjs`, `check-runtime-electron-ratchet.mjs`, `verify-packaged-orcad-template.cjs`                                                     |

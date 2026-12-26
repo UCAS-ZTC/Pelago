@@ -477,6 +477,20 @@ jobs:
           gh release edit "$TAG" --repo "${GITHUB_REPOSITORY}" --draft=false
           echo "Verified all Windows assets and published release $TAG."
 
+      - name: Verify published release feed over public HTTPS
+        shell: bash
+        env:
+          TAG: ${{ steps.release_meta.outputs.tag }}
+          VERSION: ${{ steps.release_meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          node config/scripts/release/verify-release-feed.mjs \
+            --tag "$TAG" \
+            --version "$VERSION" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --retries 8 \
+            --retry-delay-ms 10000
+
       - name: Upload Windows installer artifacts
         if: always()
         uses: actions/upload-artifact@v7
