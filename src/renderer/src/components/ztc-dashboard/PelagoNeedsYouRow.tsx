@@ -105,7 +105,7 @@ export function PelagoNeedsYouRow({
               </Badge>
             ) : null}
             {item.kind === 'external-cli-ask' ? (
-              <Badge variant="secondary" data-pelago-screen-ask-id={item.screenAskId} className="shrink-0 font-mono text-3xs">
+              <Badge variant="referenceLabel" data-pelago-screen-ask-id={item.screenAskId} className="shrink-0">
                 {item.screenAskId}
               </Badge>
             ) : null}

@@ -139,7 +139,8 @@ export async function completeIrInProcess(
             parser: getStreamParser(provider.protocol),
             signal: opened.controller.signal,
             stallMs: deps.stallMs,
-            onCacheSignal: (sig) => mergeCacheSignalMax(cacheAcc, sig)
+            onCacheSignal: (sig) => mergeCacheSignalMax(cacheAcc, sig),
+            allowedToolNames: new Set(guardedIr.tools.map((t) => t.name))
           })
         : (() => {
             const json = parseJsonObjectResponse(buf, provider.protocol, opened.plan.allSecrets, provider.id, contentType)

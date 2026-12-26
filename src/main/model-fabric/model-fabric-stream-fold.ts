@@ -268,6 +268,7 @@ export function decodeSseBufferAsIrResponse(params: {
   signal: AbortSignal
   stallMs: number
   onCacheSignal?: (sig: ModelFabricCacheSignal) => void
+  allowedToolNames?: ReadonlySet<string>
 }): Promise<ModelFabricIrResponse> {
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
@@ -279,7 +280,8 @@ export function decodeSseBufferAsIrResponse(params: {
     model: params.modelId,
     signal: params.signal,
     stallMs: params.stallMs,
-    onCacheSignal: params.onCacheSignal
+    onCacheSignal: params.onCacheSignal,
+    allowedToolNames: params.allowedToolNames
   })
   return collectStreamEventsAsIrResponse(
     events,

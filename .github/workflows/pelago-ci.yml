@@ -71,6 +71,9 @@ jobs:
       - name: Verify local HTTP/WS origin-guard ratchet
         run: node config/scripts/static-analysis/process-boundaries/check-local-http-server-guard-ratchet.mjs
 
+      - name: Verify SendKey identity ratchet
+        run: pnpm run check:send-key-identity-ratchet
+
       - name: Pelago static lint & ast-grep gates
         run: |
           PELAGO_DIRS=(
@@ -81,6 +84,7 @@ jobs:
             src/main/bots/pelago-artifacts
             src/main/bots/pelago-model-routing
             src/main/bots/pelago-org
+            src/main/bots/pelago-pr-ci
             src/main/bots/pelago-vault
             src/main/bots/ztc-cards
             src/main/bots/ztc-events
@@ -88,6 +92,8 @@ jobs:
             src/main/im-bridge
             src/main/model-fabric
             src/main/agent-cli-update
+            src/main/agent-hooks/gate
+            src/shared/approvals
             src/shared/im-bridge
             src/shared/model-fabric
             src/shared/pelago-a2a
@@ -154,6 +160,7 @@ jobs:
             config/scripts/ci/unit-selection/check-test-file-runners.test.mjs \
             config/scripts/release/verify-release-feed.test.ts \
             config/scripts/static-analysis/process-boundaries/check-local-http-server-guard-ratchet.test.mjs \
+            config/scripts/static-analysis/ratchets/native-chat/check-send-key-identity-ratchet.test.mjs \
             src/main/pelago-grounding \
             src/main/pelago-a2a \
             src/main/ipc/settings/shared-draft-storage.test.ts \
@@ -165,6 +172,7 @@ jobs:
             src/main/bots/pelago-model-routing \
             src/main/model-fabric \
             src/main/bots/pelago-org \
+            src/main/bots/pelago-pr-ci \
             src/main/bots/ztc-cards \
             src/main/bots/ztc-shared \
             src/main/bots/ztc-events \
@@ -175,6 +183,7 @@ jobs:
             src/main/bots/bot-background-agents.test.ts \
             src/main/bots/bot-preamble-direct.test.ts \
             src/main/bots/tool-oauth/bot-tool-oauth.test.ts \
+            src/main/agent-hooks/gate/windows-pre-tool-use-gate.test.ts \
             src/main/agent-hooks/installation/pelago-external-agent-background-gates.test.ts \
             src/main/ai-vault/discovery/pelago-direct-and-external-gate.test.ts \
             src/main/cli/packaged-assets/bundled-cli-launcher-path.test.ts \
@@ -205,6 +214,7 @@ jobs:
             src/main/rate-limits/service/service-pelago-plan-a-gating.test.ts \
             src/main/im-bridge \
             src/main/agent-cli-update \
+            src/shared/approvals \
             src/shared/ztc-bots \
             src/shared/remote-runtime/pairing/pairing.test.ts \
             src/shared/updater/release-channel.test.ts \
@@ -236,6 +246,7 @@ jobs:
             config/scripts/ztc/pelago-installer-rollback.test.ts \
             config/scripts/dependency-security/audit-tools/dependency-security-audit.test.ts \
             tests/e2e/pelago/pelago-e2e-harness.unit.test.ts \
+            tests/eval/pelago-frontier-eval.test.ts \
             src/renderer/src/app-shell/appearance/use-window-appearance.test.tsx \
             src/renderer/src/components/app-rail/AppRailAccountMenuContent.test.tsx \
             src/renderer/src/components/artifacts/ArtifactsPage.local.test.tsx \
@@ -303,7 +314,8 @@ jobs:
             src/renderer/src/lib/overlay-interaction/submenu-safe-triangle.test.tsx \
             src/renderer/src/lib/pelago-user-error.test.ts \
             src/renderer/src/lib/source-control/ai/pelago-direct-auto-launch.test.ts \
-            src/renderer/src/pelago-shell
+            src/renderer/src/pelago-shell \
+            src/renderer/src/store/diagnostics/vanish-guard.test.ts
 
       - name: Pelago Mobile theme & brand hygiene Vitest suites
         run: |
