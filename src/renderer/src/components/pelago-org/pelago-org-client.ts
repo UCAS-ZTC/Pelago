@@ -281,3 +281,29 @@ export function actOnPelagoDelegationRpc(
 ): Promise<{ delegation: PelagoDelegationRecord }> {
   return callRuntimeRpc(target, 'bots.delegation.action', params)
 }
+
+export type PelagoHotspotTeamProposalRpcResponse = {
+  workspaceDir: string
+  availableWorkspaces: { worktreeId: string; name: string; rootPath: string; kind: string }[]
+  proposal: {
+    windowDays: number
+    commitsAnalyzed: number
+    hotspots: { modulePath: string; domain: string; commitCount: number; fileTouches: number; distinctAuthors: number; hotspotScore: number; hotFiles: string[] }[]
+    teamRoles: {
+      roleId: string; name: string; title: string; ownedModules: string[]; domain: string
+      authorModel: { providerId: string; modelId: string; tier: string; family: string }
+      reviewerModel: { providerId: string; modelId: string; tier: string; family: string }
+      heterogeneousPair: boolean; rationale: string
+    }[]
+    heterogeneousCrossReviewVerified: boolean
+    distinctModelFamilies: string[]
+    advisoryNote: string | null
+  }
+}
+
+export function fetchPelagoHotspotTeamProposal(
+  target: PelagoOrgRpcTarget = defaultTarget(),
+  params: { workspaceDir?: string; windowDays?: number; maxModules?: number } = {}
+): Promise<PelagoHotspotTeamProposalRpcResponse> {
+  return callRuntimeRpc(target, 'bots.org.hotspotTeamProposal', params)
+}

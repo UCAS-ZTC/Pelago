@@ -1096,6 +1096,10 @@ import { CurrentRequestsParams } from './structured-agent-session/agent-session-
 import { ReadVisualParams } from './structured-agent-session/agent-session-visual-params'
 import { SkipAsyncQuestionsParams } from './structured-agent-session/skip-async-questions-params'
 import { AutoReviewApprovalParams } from './structured-agent-session/structured-agent-session-auto-review-params'
+import {
+  GetBlindReviewParams,
+  SetBlindReviewParams
+} from './structured-agent-session/structured-agent-session-blind-review-params'
 import { ContinueInterruptedParams } from './structured-agent-session/structured-agent-session-continue-params'
 import {
   AttachParams,
@@ -1346,6 +1350,7 @@ import {
   PelagoOrgStateParams,
   PelagoProposalDecideParams
 } from '../ztc-bots/pelago-governance-contract'
+import { PelagoHotspotTeamProposalParams } from '../ztc-bots/pelago-hotspot-team-contract'
 import {
   PelagoModelAutoRecommendParams,
   PelagoModelBotRunParams,
@@ -1550,6 +1555,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'agentSession.earlierOperations': EarlierOperationsParams,
   'agentSession.ensure': AttachParams,
   'agentSession.find': FindParams,
+  'agentSession.getBlindReview': GetBlindReviewParams,
   'agentSession.handoffStatus': HandoffStatusParams,
   'agentSession.history': HistoryParams,
   'agentSession.hold': HoldParams,
@@ -1581,6 +1587,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'agentSession.rewind': RewindParams,
   'agentSession.send': SendParams,
   'agentSession.sendRecorded': SendRecordedParams,
+  'agentSession.setBlindReview': SetBlindReviewParams,
   'agentSession.setOption': SetOptionParams,
   'agentSession.skipAsyncQuestions': SkipAsyncQuestionsParams,
   'agentSession.sleepWorkspace': SleepWorkspaceParams,
@@ -1760,6 +1767,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.org.departments.syncChannel': PelagoDepartmentSyncChannelParams,
   'bots.org.departments.upsert': PelagoDepartmentUpsertParams,
   'bots.org.groupMeta.set': PelagoGroupMetaSetParams,
+  'bots.org.hotspotTeamProposal': PelagoHotspotTeamProposalParams,
   'bots.org.proposals.decide': PelagoProposalDecideParams,
   'bots.org.state': PelagoOrgStateParams,
   'bots.request.outcome': BotRequestOutcomeParams,

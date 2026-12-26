@@ -66,6 +66,8 @@ export type NativeChatComposerActionsProps = {
   onStop?: () => void
   sessionOptionsSurface: SessionOptionsSurface | null
   sessionOptionsSnapshot: SessionOptionDescriptor[]
+  blindReviewEnabled?: boolean
+  onToggleBlindReview?: (next: boolean) => void
   sessionOptionsPickerRequest?: NativeChatOptionPickerRequest | null
   harnessSwitch?: NativeChatHarnessSwitchControl | null
   focusComposer?: () => void
@@ -110,6 +112,8 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
   onStop,
   sessionOptionsSurface,
   sessionOptionsSnapshot,
+  blindReviewEnabled,
+  onToggleBlindReview,
   sessionOptionsPickerRequest,
   harnessSwitch,
   onExitGoalMode,
@@ -251,7 +255,13 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
     {
       id: 'blind-review',
       priority: 4,
-      content: <NativeChatBlindReviewToggle scopeKey={scopeKey} />
+      content: (
+        <NativeChatBlindReviewToggle
+          scopeKey={scopeKey}
+          enabled={blindReviewEnabled}
+          onToggle={onToggleBlindReview}
+        />
+      )
     },
     ...(mode
       ? [

@@ -5,6 +5,11 @@ import { agentJournalItemKey } from '../../shared/agent-session/journal/agent-se
 import type { AgentSessionPromptResponse } from '../../shared/agent-session/requests/prompts/agent-session-question-answer'
 import type { Bot } from '../../shared/bot-types'
 import { cancelExecutionApprovalsForSession } from '../bots/pelago-org/pelago-exec-approval-registry'
+import {
+  clearSessionBlindReviewMode,
+  isSessionBlindReviewMode,
+  setSessionBlindReviewMode
+} from '../plugins/hooks/blind-review-isolation'
 import { getHostModelFabricService } from '../model-fabric/model-fabric-runtime-service'
 import type {
   AgentSessionDispatchOutcome,
@@ -86,6 +91,9 @@ export class PelagoDirectSession {
         this.selected.set(k, k === 'interactionMode' ? normalizePelagoDirectInteractionMode(v) : v)
       }
     }
+    if (this.selected.get('blindReviewMode') === 'true') {
+      setSessionBlindReviewMode(deps.sessionId, true)
+    }
     this.permissionChoice = deps.initialPermissionMode ?? 'ask'
   }
 
@@ -121,6 +129,9 @@ export class PelagoDirectSession {
 
   setOption(key: string, value: string): Readonly<Record<string, string>> {
     if (key === 'model') { this.userPickedModel = true }
+    if (key === 'blindReviewMode') {
+      setSessionBlindReviewMode(this.deps.sessionId, value === 'true')
+    }
     return applyPelagoDirectOption(this.selected, key, value)
   }
 
@@ -191,6 +202,13 @@ export class PelagoDirectSession {
       input.executionOptions,
       this.deps.readRecord()?.options?.interactionMode
     )
+    const persistedBlindReview =
+      this.selected.get('blindReviewMode') ?? this.deps.readRecord()?.options?.blindReviewMode
+    if (persistedBlindReview === 'true' || persistedBlindReview === 'false') {
+      setSessionBlindReviewMode(this.deps.sessionId, persistedBlindReview === 'true')
+    } else if (isSessionBlindReviewMode(this.deps.sessionId)) {
+      this.selected.set('blindReviewMode', 'true')
+    }
 
     this.heldSends.add(input.clientMessageId)
     try {
@@ -288,6 +306,7 @@ export class PelagoDirectSession {
     this.unlockedCompactTools.clear()
     this.effectiveWindowCapByModel.clear()
     clearSessionCalibrationState(this.deps.sessionId)
+    clearSessionBlindReviewMode(this.deps.sessionId)
     void clearSessionToolClearingWatermark(this.deps.sessionId).catch(() => undefined)
     this.prompts.cancelAll()
     cancelExecutionApprovalsForSession(this.deps.sessionId, 'Session closed before approval.')

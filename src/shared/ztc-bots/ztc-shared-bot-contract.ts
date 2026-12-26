@@ -114,7 +114,10 @@ export const ZtcSharedMemoryUndoParams = lazyZodSchema(() =>
 
 export const ZtcSharedMemorySearchParams = lazyZodSchema(() =>
   z.strictObject({
-    query: z.string().trim().min(1, 'Missing search query').max(500)
+    query: z.string().trim().min(1, 'Missing search query').max(500),
+    dryRun: z.boolean().optional(),
+    limit: z.number().int().min(1).max(100).optional(),
+    orderBy: z.enum(['hybrid', 'chronology_desc', 'chronology_asc']).optional()
   })
 )
 

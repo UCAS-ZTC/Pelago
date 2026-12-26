@@ -231,7 +231,7 @@ export type RtkFinopsRecorderTarget = {
   recordOutputCompressionEvent: (event: {
     id: string; sessionId: string; botId?: string | null; commandFamily: string
     rawTokens: number; compressedTokens: number; savedTokens: number; usageScope?: PelagoUsageScope; createdAt?: number
-  }) => boolean
+  }) => boolean | Promise<boolean>
 }
 
 /** Records honest post-policy RTK token savings into the Model Routing Center FinOps ledger. */
@@ -242,11 +242,47 @@ export function recordRtkCompressionToFinopsLedger(
 ): boolean {
   if (!ledger || !metrics.applied || !metrics.family || metrics.savedTokens <= 0) { return false }
   try {
-    return ledger.recordOutputCompressionEvent({
+    const res = ledger.recordOutputCompressionEvent({
       id: `rtk:${randomUUID()}`, sessionId: meta.sessionId, botId: meta.botId ?? null,
       commandFamily: metrics.family, rawTokens: metrics.estimatedRawTokens,
       compressedTokens: metrics.estimatedCompressedTokens, savedTokens: metrics.savedTokens,
       usageScope: meta.usageScope ?? (meta.botId ? 'company' : 'engineering'), createdAt: meta.now ?? Date.now()
     })
+    if (res && typeof (res as Promise<boolean>).catch === 'function') {
+      void (res as Promise<boolean>).catch(() => false)
+      return true
+    }
+    return Boolean(res)
   } catch { return false }
+}
+
+/** Shared post-scrub RTK compression + FinOps recording helper for native & WSL shell branches. */
+export function applyPostScrubRtkFilterAndRecord(input: {
+  originalCommand: string
+  scrubbedStdout: string
+  scrubbedStderr: string
+  enabled?: boolean
+  ledger?: RtkFinopsRecorderTarget | null
+  sessionId: string
+  botId?: string | null
+  onRecorded?: (metrics: RtkCompressionMetrics) => void
+}): RtkFilterResult & { footerLine?: string } {
+  const filtered = compressPostScrubShellOutput({
+    originalCommand: input.originalCommand,
+    stdout: input.scrubbedStdout,
+    stderr: input.scrubbedStderr,
+    enabled: input.enabled === true
+  })
+  if (filtered.metrics.applied) {
+    recordRtkCompressionToFinopsLedger(input.ledger, filtered.metrics, {
+      sessionId: input.sessionId,
+      botId: input.botId
+    })
+    input.onRecorded?.(filtered.metrics)
+    return {
+      ...filtered,
+      footerLine: `[rtk_savings family=${filtered.metrics.family} saved_tokens=${filtered.metrics.savedTokens} savings_pct=${filtered.metrics.savingsPercent}%]`
+    }
+  }
+  return filtered
 }

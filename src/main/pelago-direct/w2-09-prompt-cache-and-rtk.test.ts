@@ -14,6 +14,8 @@ import {
   detectRtkCommandFamily,
   recordRtkCompressionToFinopsLedger
 } from './pelago-direct-rtk-output-filter'
+import { PELAGO_MODEL_LEDGER_OPS } from '../bots/db-worker/pelago-model-ledger-ops'
+import { LocalWorkspaceBridge } from './workspace-bridge/local-workspace-bridge'
 import { runDirectSandboxedShell } from './pelago-direct-shell-runner'
 import { classifyDirectToolPolicy } from './pelago-direct-tool-policy'
 import {
@@ -252,6 +254,23 @@ describe('W2-09 Safe Post-Policy RTK Shell Output Compressor (Tension B)', () =>
           { sessionId: 'sess-rtk-1' }
         )
       ).toBe(false)
+
+      // Live wiring: LocalWorkspaceBridge.runCommand forwards rtkOutputCompression + rtkFinopsLedger
+      // AND PELAGO_MODEL_LEDGER_OPS exposes recordOutputCompressionEvent for off-main-thread workers.
+      expect(PELAGO_MODEL_LEDGER_OPS).toContain('recordOutputCompressionEvent')
+      const bridge = new LocalWorkspaceBridge(repo)
+      const bridgeRes = await bridge.runCommand({
+        sessionId: 'sess-rtk-bridge',
+        command: 'git diff',
+        vaultSecrets: [fakeSecret],
+        rtkOutputCompression: true,
+        rtkFinopsLedger: ledger
+      })
+      expect(bridgeRes.exitCode).toBe(0)
+      expect(bridgeRes.combinedText).not.toContain(fakeSecret)
+      expect(bridgeRes.rtkCompression?.applied).toBe(true)
+      const afterBridge = ledger.summarizeUsage({ windowDays: 7 })
+      expect(afterBridge.outputCompressionSavings?.events).toBe(2)
     } finally {
       ledger.close()
     }

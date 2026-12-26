@@ -34,6 +34,7 @@ export abstract class AgentHookServerPaneSleep extends AgentHookServerAuthorityF
         this.dropStatusEntry(paneKey, { preserveResumeIdentity: false })
       }
     }
+    this.externalCliLifecycle.prune(new Set(this.state.lastStatusByPaneKey.keys()))
   }
 
   retireSleepingPaneOnSpawn(
@@ -53,6 +54,7 @@ export abstract class AgentHookServerPaneSleep extends AgentHookServerAuthorityF
     if (!row?.paneSleep) {
       return
     }
+    this.externalCliLifecycle.notePaneSpawnWake(resolved)
     // A dropped resume leaves a shell; only the same conversation keeps its accepted turn.
     if (
       resumed &&
@@ -161,6 +163,7 @@ export abstract class AgentHookServerPaneSleep extends AgentHookServerAuthorityF
     } = previous.payload
     // Sleep cut an unfinished turn short; that reads Interrupted, never a completion.
     const now = Date.now()
+    this.externalCliLifecycle.notePaneSleep(previous, now)
     const midTurn = previous.payload.state !== 'done' && previous.providerSessionOnly !== true
     const row: EnrichedAgentHookEventPayload = {
       ...accepted,

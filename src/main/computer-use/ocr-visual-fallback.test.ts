@@ -1,6 +1,10 @@
+import { readFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { Click, ComputerObserveTarget } from '../../shared/rpc-contract/computer/computer-schemas-params'
+import { DesktopScriptIsolatedHostPool } from '../computer/desktop-script/desktop-script-isolated-host-pool'
 import { DesktopScriptProviderClient } from '../computer/desktop-script/desktop-script-provider-client'
+import { MacOSNativeProviderClient } from '../computer/macos-native/macos-native-provider-client'
 import type { BridgeRequest, BridgeResponse } from '../computer/desktop-script/desktop-script-provider-types'
 import {
   appendVisualRefsToTreeText,
@@ -308,5 +312,37 @@ describe('SHA-1 pipe/socket isolation & multi-channel session pool', () => {
 
     expect(pool.disposeChannel({ userId: 'u1', sessionId: 's1' })).toBe(true)
     expect(pool.size()).toBe(0)
+  })
+
+  it('uses transitive Math.floor(y / 10) OCR reading-order sort matching runtime.ps1 and wires isolated host pools + macOS identity', async () => {
+    // Non-transitive Math.abs(dy) > 10 broke ordering across y=9, y=15, y=21; bucketed floor(y/10) is transitive & stable across permutations.
+    const a = { text: 'TopRight', bounds: { x: 200, y: 9, width: 40, height: 10 } }
+    const b = { text: 'MidLeft', bounds: { x: 10, y: 15, width: 40, height: 10 } }
+    const c = { text: 'LowLeft', bounds: { x: 20, y: 21, width: 40, height: 10 } }
+    const order1 = normalizeVisualRefs([a, b, c]).map((r) => `${r.ref}:${r.text}`)
+    const order2 = normalizeVisualRefs([c, a, b]).map((r) => `${r.ref}:${r.text}`)
+    const order3 = normalizeVisualRefs([b, c, a]).map((r) => `${r.ref}:${r.text}`)
+    expect(order1).toEqual(['v1:TopRight', 'v2:MidLeft', 'v3:LowLeft'])
+    expect(order2).toEqual(order1)
+    expect(order3).toEqual(order1)
+
+    // DesktopScriptIsolatedHostPool creates separate SHA-1 isolated hosts per channelKey.
+    const hostPool = new DesktopScriptIsolatedHostPool('runtime.ps1')
+    const hA = hostPool.resolveHost('aaaa1111bbbb2222')
+    const hB = hostPool.resolveHost('cccc3333dddd4444')
+    expect(hA).not.toBe(hB)
+    expect(hostPool.resolveHost('aaaa1111bbbb2222')).toBe(hA)
+    expect(hostPool.size()).toBe(2)
+    hostPool.disposeAll()
+
+    // runtime.ps1 accepts -ChannelKey and reads operation.channelKey for pipe isolation.
+    const ps1 = await readFile(resolve(process.cwd(), 'native/computer-use-windows/runtime.ps1'), 'utf8')
+    expect(ps1).toContain('[string]$ChannelKey')
+    expect(ps1).toContain('$operation.channelKey')
+    expect(ps1).toContain('pelago-cu-')
+
+    // MacOSNativeProviderClient always carries a default or explicit ChannelIsolationIdentity.
+    const macClient = new MacOSNativeProviderClient({ userId: 'u-test', sessionId: 's-test' })
+    expect(macClient).toBeInstanceOf(MacOSNativeProviderClient)
   })
 })

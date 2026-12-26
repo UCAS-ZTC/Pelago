@@ -107,10 +107,12 @@ export function normalizeVisualRefs(
     })
   }
 
+  // Transitive bucketed reading-order sort matching runtime.ps1 (`[Math]::Floor(y / 10.0)`) so v1..vN never renumber.
   valid.sort((left, right) => {
-    const dy = left.bounds.y - right.bounds.y
-    if (Math.abs(dy) > 10) {
-      return dy
+    const leftBand = Math.floor(left.bounds.y / 10)
+    const rightBand = Math.floor(right.bounds.y / 10)
+    if (leftBand !== rightBand) {
+      return leftBand - rightBand
     }
     if (left.bounds.x !== right.bounds.x) {
       return left.bounds.x - right.bounds.x

@@ -9801,6 +9801,7 @@
     "racerBTitle": "竞速选手 B（异构挑战赛道）",
     "judgeTitle": "异构模型交叉审查裁判",
     "gateTitle": "0-Token 竞速裁决结构门控",
+    "publishTitle": "发布已验证的竞速裁决卡片",
     "cardTitle": "竞速交叉审查裁决 · {{input.task}}"
   },
   "w209": {
@@ -9808,6 +9809,14 @@
     "rtkSavingsBadge": "RTK 节省 {{tokens}} tokens（{{percent}}%）",
     "memoryIndexReadOnly": "基于 MEMORY.md 真相源的只读派生语义索引",
     "hotspotTeamTitle": "30 天 Git 热点一键建队",
+    "hotspotTeamShort": "热点建队",
+    "hotspotTeamDescription": "扫描近期 Git 提交历史（自动排除敏感文件），按模块热度推荐负责人角色并配对异构交叉审查模型。",
+    "hotspotWorkspaceLabel": "工作区",
+    "hotspotRescan": "重新扫描",
+    "hotspotScanning": "正在分析 30 天 Git 热点…",
+    "hotspotCommitsCount": "{{count}} 次提交（{{days}} 天）",
+    "hotspotNoCommits": "该工作区近 30 天内未发现 Git 提交记录。",
+    "singleFamilyAdvisory": "当前仅配置了单一模型家族",
     "heterogeneousReviewVerified": "已启用异构模型交叉审查（{{families}} 个模型家族）"
   }
 }

@@ -38,6 +38,7 @@ import {
 } from './pelago-direct-vault-executor'
 import type { PelagoVaultProxyAuditMeta } from './pelago-direct-vault-governance'
 import type { PinnedVaultApprovalState } from './pelago-direct-vault-precheck'
+import type { RtkFinopsRecorderTarget } from './pelago-direct-rtk-output-filter'
 import type { VaultProxyCallerScope } from '../bots/pelago-vault/pelago-credential-vault-store'
 
 export type { DirectToolDiff }
@@ -90,6 +91,7 @@ export type DirectToolRunContext = {
   ) => Promise<PelagoVerifiedArtifact | null>
   resolveReference?: DirectReferenceResolverFn
   rtkOutputCompression?: boolean
+  rtkFinopsLedger?: RtkFinopsRecorderTarget | null
 }
 
 function requiredString(args: Record<string, unknown>, key: string): string {
@@ -216,6 +218,7 @@ async function execRunShell(
     baseEnv: ctx.baseEnv,
     vaultSecrets: secrets,
     rtkOutputCompression: ctx.rtkOutputCompression,
+    rtkFinopsLedger: ctx.rtkFinopsLedger,
     botId: ctx.botId
   })
   return { text: res.combinedText, isError: res.isError }

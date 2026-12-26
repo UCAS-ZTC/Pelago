@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { validatePipelineAstStructure } from '../../shared/ztc-bots/pelago-pipeline-ast-checks'
 import { buildRaceCompetingBlueprintRoot } from '../../shared/ztc-bots/pelago-race-blueprint'
 import { READONLY_GIT_NEGATIVE_PATHSPECS } from '../pelago-direct/pelago-direct-readonly-shell'
+import { PELAGO_ORG_HOTSPOT_TEAM_METHOD } from '../runtime/rpc/methods/pelago-org-hotspot-method'
 import {
   buildHotspotGitLogArgv,
   buildWorkspaceHotspotTeamProposal,
@@ -115,5 +116,55 @@ describe('W2-09 30-Day Git Hotspot Team Builder & Heterogeneous Cross-Review', (
     }
     expect(ast.steps[1]?.kind).toBe('agent_step')
     expect(ast.steps[2]?.kind).toBe('gate_step')
+    expect(ast.steps[3]?.kind).toBe('agent_step')
+    // P1-7: race-judge has NO upsert_card sink; race-verdict-gate runs BEFORE race-publish (upsert_card).
+    if (ast.steps[1]?.kind === 'agent_step') {
+      expect(ast.steps[1].sinks).toBeUndefined()
+    }
+    if (ast.steps[3]?.kind === 'agent_step') {
+      expect(ast.steps[3].id).toBe('race-publish')
+      expect(ast.steps[3].sinks?.[0]?.kind).toBe('upsert_card')
+    }
+  })
+
+  it('defaults Race blueprint to distinct heterogeneous tiers/specialties and wires bots.org.hotspotTeamProposal RPC', async () => {
+    const bpAst = buildRaceCompetingBlueprintRoot()
+    expect(validatePipelineAstStructure(bpAst)).toBeNull()
+    const parallel = bpAst.steps[0]
+    expect(parallel?.kind).toBe('parallel')
+    if (parallel?.kind === 'parallel') {
+      const [a, b] = parallel.branches
+      expect(a?.kind === 'agent_step' && b?.kind === 'agent_step').toBe(true)
+      if (a?.kind === 'agent_step' && b?.kind === 'agent_step') {
+        expect(a.tier).not.toBe(b.tier)
+        expect(a.specialty).not.toBe(b.specialty)
+      }
+    }
+    // Live RPC handler works end-to-end on a real Git repo for human owner callers.
+    const repo = await mkdtemp(join(tmpdir(), 'pelago-hotspot-rpc-'))
+    tempDirs.push(repo)
+    execFileSync('git', ['init', '-q'], { cwd: repo })
+    execFileSync('git', ['config', 'user.email', 'dev@pelago.local'], { cwd: repo })
+    execFileSync('git', ['config', 'user.name', 'Pelago Dev'], { cwd: repo })
+    await mkdir(join(repo, 'src', 'main', 'core'), { recursive: true })
+    await writeFile(join(repo, 'src', 'main', 'core', 'app.ts'), 'export const x = 1\n', 'utf8')
+    execFileSync('git', ['add', '.'], { cwd: repo })
+    execFileSync('git', ['commit', '-q', '-m', 'init'], { cwd: repo })
+
+    // Non-owner / unauthenticated callers are strictly rejected by assertHumanOwner.
+    await expect(
+      PELAGO_ORG_HOTSPOT_TEAM_METHOD.handler(
+        { workspaceDir: repo, windowDays: 30, maxModules: 3 },
+        { caller: { kind: 'agent', sessionId: 's1' }, runtime: {} } as never
+      )
+    ).rejects.toThrow(/human owner/i)
+
+    const rpcRes = await PELAGO_ORG_HOTSPOT_TEAM_METHOD.handler(
+      { workspaceDir: repo, windowDays: 30, maxModules: 3 },
+      { caller: { kind: 'desktop' }, callerScope: { kind: 'owner' }, runtime: {} } as never
+    )
+    expect(rpcRes.workspaceDir).toBe(repo)
+    expect(rpcRes.proposal.commitsAnalyzed).toBe(1)
+    expect(rpcRes.proposal.hotspots[0]?.modulePath).toBe('src/main/core')
   })
 })

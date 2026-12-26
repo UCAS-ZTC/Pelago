@@ -6211,6 +6211,7 @@
     "racerBTitle": "Competitor B (Heterogeneous Challenger)",
     "judgeTitle": "Heterogeneous Cross-Review Judge",
     "gateTitle": "0-Token Race Verdict Schema Gate",
+    "publishTitle": "Publish Verified Race Verdict Card",
     "cardTitle": "Race Cross-Review Verdict · {{input.task}}"
   },
   "w209": {
@@ -6218,6 +6219,14 @@
     "rtkSavingsBadge": "RTK saved {{tokens}} tokens ({{percent}}%)",
     "memoryIndexReadOnly": "Read-only derived semantic index over MEMORY.md",
     "hotspotTeamTitle": "30-Day Git Hotspot Team Builder",
+    "hotspotTeamShort": "Hotspot Team",
+    "hotspotTeamDescription": "Scans recent Git history (excluding sensitive files) to propose module-owning roles paired with heterogeneous cross-review models.",
+    "hotspotWorkspaceLabel": "Workspace",
+    "hotspotRescan": "Rescan",
+    "hotspotScanning": "Analyzing 30-day Git hotspots…",
+    "hotspotCommitsCount": "{{count}} commits ({{days}}d)",
+    "hotspotNoCommits": "No Git commits found in the last 30 days for this workspace.",
+    "singleFamilyAdvisory": "Single model family configured",
     "heterogeneousReviewVerified": "Heterogeneous cross-review verified ({{families}} families)"
   }
 }

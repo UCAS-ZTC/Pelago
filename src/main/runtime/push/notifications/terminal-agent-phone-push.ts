@@ -32,6 +32,8 @@ import type { MobileNotificationDispatchEvent } from './runtime-mobile-notificat
 import { TerminalAgentTurnNews } from './terminal-agent-turn-news'
 import type { RuntimeClientEventBus } from '../../client/events/runtime-client-event-bus'
 import { TerminalHooklessNews, type TerminalHooklessNewsItem } from './terminal-hookless-news'
+import { PhoneAlertGate } from '../../../agent-hooks/phone-alert-gate'
+import { mapHookStateToExternalCliStatus } from '../../../agent-hooks/external-cli-lifecycle-bridge'
 
 export type TerminalAgentWorkspaceLabels = { repoLabel?: string; worktreeLabel?: string }
 
@@ -72,6 +74,7 @@ export type TerminalAgentPhonePushDeps = {
 export class TerminalAgentPhonePush {
   // The burst gate the window's fan-out applies, per workspace.
   private readonly recentDispatches = new Map<string, number>()
+  private readonly phoneAlertGate = new PhoneAlertGate({ startupMs: 0 })
   private readonly turnNews: TerminalAgentTurnNews<TurnNews>
   private readonly hooklessNews: TerminalHooklessNews
 
@@ -132,6 +135,15 @@ export class TerminalAgentPhonePush {
     this.turnNews.observe(change)
     if (change.kind === 'moved' && change.to === 'working') {
       this.hooklessNews.noteWorking(change.paneKey)
+      this.phoneAlertGate.evaluate(
+        { paneId: change.paneKey, from: 'idle', to: 'working' },
+        change.at
+      )
+    } else if (change.kind === 'observed' && change.phase === 'working') {
+      this.phoneAlertGate.evaluate(
+        { paneId: change.paneKey, from: 'idle', to: 'working' },
+        change.at
+      )
     }
   }
 
@@ -245,8 +257,24 @@ export class TerminalAgentPhonePush {
     // The window's own fan-out gates the phone on these same preferences.
     const desktopAllowed = !settings || isNotificationSourceEnabled(settings, source, agentState)
     const now = this.deps.now()
+    const mappedStatus = mapHookStateToExternalCliStatus(turnState)
+    const isUrgentBlock = mappedStatus === 'blocked'
+    if (paneKey && (isUrgentBlock || mappedStatus === 'done' || mappedStatus === 'error')) {
+      const gateDecision = this.phoneAlertGate.evaluate(
+        {
+          paneId: paneKey,
+          from: 'working',
+          to: mappedStatus,
+          ...(isUrgentBlock ? { blockedKind: 'approval' as const, urgent: true } : {})
+        },
+        now
+      )
+      if (!gateDecision.allow) {
+        return
+      }
+    }
     const burstKey = JSON.stringify([desktopAllowed, source, agentState, decided.worktreeId])
-    if (!reserveNotificationCooldown(this.recentDispatches, burstKey, now)) {
+    if (!isUrgentBlock && !reserveNotificationCooldown(this.recentDispatches, burstKey, now)) {
       return
     }
     // Only the alert that goes out is rebuilt; a refresh keeps its source, state and workspace.

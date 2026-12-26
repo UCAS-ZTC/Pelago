@@ -40,6 +40,7 @@ import type {
   PelagoDirectInteractionMode,
   PelagoDirectPermissionMode
 } from './pelago-direct-tool-definitions'
+import type { RtkFinopsRecorderTarget } from './pelago-direct-rtk-output-filter'
 import {
   resolveAllowedExternalDeletePath,
   resolveAllowedExternalWritePath
@@ -99,6 +100,7 @@ export type DirectToolDispatchContext = DirectReadSandboxOptions &
     maxToolResultBytes?: number
     ptcNestingDepth?: number
     rtkOutputCompression?: boolean
+    rtkFinopsLedger?: RtkFinopsRecorderTarget | null
     steering?: PelagoDirectSteeringQueue
     backgroundJobs?: PelagoDirectBackgroundJobRegistry
     isEnded?: () => boolean

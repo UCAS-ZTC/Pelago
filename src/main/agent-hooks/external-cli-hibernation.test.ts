@@ -1,4 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
+import { AgentHookServer } from './server/agent-hook-server'
+import { TerminalAgentPhonePush } from '../runtime/push/notifications/terminal-agent-phone-push'
+import type { MobileNotificationDispatchEvent } from '../runtime/push/notifications/runtime-mobile-notification-controller'
 import {
   DEFAULT_EXTERNAL_CLI_IDLE_TIMEOUT_MS,
   detectDisconnectedAgentBanner,
@@ -414,5 +417,113 @@ describe('PhoneAlertGate: non-urgent rate-limiting/coalescing & urgent approval 
         t + PHONE_ALERT_DONE_COOLDOWN_MS / 2
       )
     ).toMatchObject({ allow: true, urgent: true, reason: 'urgent_approval_punch_through' })
+  })
+
+  it('wires ExternalCliLifecycleBridge into AgentHookServer and PhoneAlertGate into TerminalAgentPhonePush live', () => {
+    const server = new AgentHookServer()
+    try {
+      // /goal and Company Mode structured tasks are protected from hibernation on pane sleep, while normal idle CLI hibernates with 60s carry on wake.
+      const goalProtected = server.externalCliLifecycle.notePaneSleep(
+        {
+          paneKey: 'pane-goal',
+          tabId: 'tab-1',
+          worktreeId: 'wt-1',
+          connectionId: null,
+          receivedAt: 1_000,
+          stateStartedAt: 1_000,
+          providerSession: { id: 'prov-goal' },
+          payload: { agentType: 'claude', state: 'idle', prompt: '/goal ship release' }
+        } as never,
+        5_000_000
+      )
+      expect(goalProtected.hibernated).toBeNull()
+      expect(goalProtected.protectedReason).toBe('active_goal')
+
+      const normalSleep = server.externalCliLifecycle.notePaneSleep(
+        {
+          paneKey: 'pane-idle',
+          tabId: 'tab-2',
+          worktreeId: 'wt-1',
+          connectionId: null,
+          receivedAt: 1_000,
+          stateStartedAt: 1_000,
+          providerSession: { id: 'prov-idle' },
+          payload: { agentType: 'codex', state: 'idle' }
+        } as never,
+        5_000_000
+      )
+      expect(normalSleep.hibernated?.providerSessionId).toBe('prov-idle')
+      expect(server.externalCliLifecycle.hibernation.isHibernated('pane-idle')).toBe(true)
+
+      const woke = server.externalCliLifecycle.notePaneSpawnWake('pane-idle', 5_000_500)
+      expect(woke?.providerSessionId).toBe('prov-idle')
+      const carried = server.externalCliLifecycle.resolveDisplayState(
+        'pane-idle',
+        { agentType: null, state: 'idle', terminalTitle: 'pwsh.exe' },
+        5_010_000
+      )
+      expect(carried.carried).toBe(true)
+      expect(carried.providerSessionId).toBe('prov-idle')
+
+      // Shell-return reconciliation via AgentHookServer detects Codex disconnect banner.
+      const exitCheck = server.reconcileExternalCliShellExit('pane-idle', {
+        currentState: 'working',
+        foregroundProcess: 'pwsh.exe',
+        screen: 'Disconnected from this task.\nTo reconnect, run: codex resume 019c9999\nPS C:\\repo>'
+      })
+      expect(exitCheck.returnedToShell).toBe(true)
+      expect(exitCheck.crashed).toBe(true)
+      expect(exitCheck.resumeCommand).toBe('codex resume 019c9999')
+    } finally {
+      server.stop()
+    }
+
+    // Live TerminalAgentPhonePush gates non-urgent done churn via PhoneAlertGate while allowing urgent blocking approvals to punch through.
+    let now = 500_000
+    const dispatched: MobileNotificationDispatchEvent[] = []
+    let currentRow: Record<string, unknown> = {
+      paneKey: 'pane-push-1',
+      tabId: 'tab-push',
+      worktreeId: 'wt-push',
+      connectionId: null,
+      receivedAt: now,
+      stateStartedAt: now,
+      state: 'done',
+      agentType: 'claude'
+    }
+    const push = new TerminalAgentPhonePush({
+      hasWindow: () => false,
+      readNotificationSettings: () => undefined,
+      readWorkspaceLabels: () => ({ repoLabel: 'pelago', worktreeLabel: 'main' }),
+      isWorkspaceMuted: () => false,
+      readOrchestration: () => undefined,
+      readTerminalTitle: () => null,
+      readHookRow: () => currentRow as never,
+      dispatch: (ev) => dispatched.push(ev),
+      onClientEvent: () => () => {},
+      setTimer: (run) => {
+        run()
+        return { cancel: () => {} }
+      },
+      now: () => now
+    })
+    const ws = { worktreeId: 'wt-push', sshHostId: null }
+    push.observe({ kind: 'moved', paneKey: 'pane-push-1', workspace: ws, from: 'rest', to: 'working', at: now, transition: 'prompt-submitted' })
+    push.observe({ kind: 'moved', paneKey: 'pane-push-1', workspace: ws, from: 'working', to: 'rest', at: now + 100, transition: 'turn-finished' })
+    expect(dispatched).toHaveLength(1)
+
+    // Second done within 60s cooldown is coalesced by PhoneAlertGate.
+    now += 10_000
+    currentRow = { ...currentRow, receivedAt: now, stateStartedAt: now, state: 'done' }
+    push.observe({ kind: 'moved', paneKey: 'pane-push-1', workspace: ws, from: 'rest', to: 'working', at: now, transition: 'prompt-submitted' })
+    push.observe({ kind: 'moved', paneKey: 'pane-push-1', workspace: ws, from: 'working', to: 'rest', at: now + 100, transition: 'turn-finished' })
+    expect(dispatched).toHaveLength(1)
+
+    // Urgent blocking approval punches straight through cooldown immediately!
+    now += 5_000
+    currentRow = { ...currentRow, receivedAt: now, stateStartedAt: now, state: 'waiting', toolName: 'Bash' }
+    push.observe({ kind: 'moved', paneKey: 'pane-push-1', workspace: ws, from: 'working', to: 'needs-you', at: now, transition: 'needs-input' })
+    expect(dispatched).toHaveLength(2)
+    expect(dispatched[1]?.agentState).toBe('waiting')
   })
 })

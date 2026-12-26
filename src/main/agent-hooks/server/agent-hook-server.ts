@@ -16,6 +16,8 @@ import { probeAgentProcessPresence } from '../../../shared/agent-status/process/
 import { readHostAgentProcess } from './windows-hook-agent-process'
 import { followPaneClaudeContinuation } from './server-claude-continuation'
 import { AgentHookServerLifecycle } from './server-lifecycle'
+import type { ShellReturnProbeInput, ShellReturnReconciliation } from '../external-cli-shell-return'
+import { mapHookStateToExternalCliStatus } from '../external-cli-lifecycle-bridge'
 
 export class AgentHookServer extends AgentHookServerLifecycle {
   private readonly presenceChecks = new WeakMap<
@@ -34,6 +36,28 @@ export class AgentHookServer extends AgentHookServerLifecycle {
   /** The runtime that answers workers' Claude PermissionRequests; null passes them all. */
   setClaudePermissionHolds(holds: ClaudePermissionHolds | null): void {
     this.claudePermissionHooks.set(holds)
+  }
+
+  /** Reconciles an external CLI pane returning to a bare shell (or crashing with a resume banner). */
+  reconcileExternalCliShellExit(
+    paneKey: string,
+    probe: Omit<ShellReturnProbeInput, 'currentState'> & { currentState?: ShellReturnProbeInput['currentState'] }
+  ): ShellReturnReconciliation {
+    const resolved = this.resolvePaneKeyAlias(paneKey)
+    const row = this.state.lastStatusByPaneKey.get(resolved)
+    const currentState = probe.currentState ?? mapHookStateToExternalCliStatus(row?.payload.state)
+    const result = this.externalCliLifecycle.reconcileShellReturn(resolved, {
+      ...probe,
+      currentState,
+      agentType: probe.agentType ?? row?.payload.agentType ?? null
+    })
+    if (result.returnedToShell && row && !row.agentPresence?.ended) {
+      this.reconcileEndedProcessForPaneKeys([resolved], {
+        preserveResumeIdentity: true,
+        endedPresence: row.agentPresence ? { ...row.agentPresence, ended: true } : undefined
+      })
+    }
+    return result
   }
 
   /** Issue pane-root bindings for a relay's request on the link generation current when it

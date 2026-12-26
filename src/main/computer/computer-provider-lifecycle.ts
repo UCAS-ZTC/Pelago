@@ -1,4 +1,5 @@
 import { MacOSNativeProviderClient } from './macos-native/macos-native-provider-client'
+import { resolveCurrentUserScope } from '../computer-use/session-pipe-isolation'
 import { shouldUseMacOSNativeProvider } from './macos-native/macos-native-provider-availability'
 import {
   DesktopScriptProviderClient,
@@ -16,7 +17,11 @@ type ComputerProviderLifecycleDeps = {
 
 const defaultDeps: ComputerProviderLifecycleDeps = {
   shouldUseMacOSNativeProvider,
-  createMacOSNativeProvider: () => new MacOSNativeProviderClient(),
+  createMacOSNativeProvider: () =>
+    new MacOSNativeProviderClient({
+      userId: resolveCurrentUserScope(),
+      channelId: 'macos-native'
+    }),
   shouldUseDesktopScriptProvider,
   createDesktopScriptProvider: () => new DesktopScriptProviderClient()
 }

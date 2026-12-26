@@ -7,6 +7,7 @@ import type { DirectToolDiff } from '../pelago-direct-file-io'
 import type { DirectHashlineEditResult } from '../pelago-direct-hashline-file-io'
 import { assertCleanRawPath, PathSandboxError } from '../pelago-direct-path-primitives'
 import type { DirectShellResult } from '../pelago-direct-shell-runner'
+import type { RtkFinopsRecorderTarget } from '../pelago-direct-rtk-output-filter'
 
 export const WORKSPACE_BRIDGE_MAX_DIFF_COMBINED_BYTES = 512 * 1024
 
@@ -58,6 +59,7 @@ export type DirectBridgeRunCommandArgs = {
   baseEnv?: Readonly<Record<string, string | undefined>>
   vaultSecrets?: readonly string[]
   rtkOutputCompression?: boolean
+  rtkFinopsLedger?: RtkFinopsRecorderTarget | null
   botId?: string
   signal?: AbortSignal
 }

@@ -15,8 +15,13 @@ const SECRET_RULES: readonly { kind: string; pattern: RegExp; replacement: strin
   },
   {
     kind: 'api_key',
-    pattern: /\b(?:sk-(?:proj-|ant-api\d+-|live-|test-)?[A-Za-z0-9_-]{16,}|AIza[0-9A-Za-z_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{14,}|AKIA[0-9A-Z]{16})\b/g,
+    pattern: /\b(?:sk-(?:proj-|ant-api\d+-|live-|test-)?[A-Za-z0-9_-]{16,}|AIza[0-9A-Za-z_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[baprs]-[A-Za-z0-9-]{14,}|AKIA[0-9A-Z]{16})\b/g,
     replacement: '[REDACTED_SECRET]'
+  },
+  {
+    kind: 'jwt_token',
+    pattern: /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{12,}\b/g,
+    replacement: '[REDACTED_JWT]'
   },
   {
     kind: 'bearer_token',
@@ -36,7 +41,49 @@ const SECRET_RULES: readonly { kind: string; pattern: RegExp; replacement: strin
 ]
 
 const DANGEROUS_META_OR_BASE_RE = /<(?:base|meta\s+[^>]*http-equiv\s*=\s*["']?refresh)[^>]*>/gi
-const JAVASCRIPT_URI_ATTR_RE = /(\b(?:href|src|xlink:href|action)\s*=\s*["'])\s*javascript:[^"']*(["'])/gi
+const URI_ATTR_RE =
+  /(\b(?:href|src|xlink:href|action|formaction)\s*=\s*)(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi
+
+function decodeHtmlEntities(raw: string): string {
+  return raw
+    .replace(/&#x([0-9a-f]+);?/gi, (_, hex: string) => {
+      const code = Number.parseInt(hex, 16)
+      return Number.isFinite(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : ''
+    })
+    .replace(/&#(\d+);?/g, (_, dec: string) => {
+      const code = Number.parseInt(dec, 10)
+      return Number.isFinite(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : ''
+    })
+    .replace(/&colon;?/gi, ':')
+    .replace(/&tab;?/gi, '\t')
+    .replace(/&newline;?/gi, '\n')
+}
+
+function isDangerousScheme(rawValue: string): boolean {
+  const decoded = decodeHtmlEntities(rawValue)
+    .replace(/[\u0000-\u0020]+/g, '')
+    .toLowerCase()
+  return (
+    decoded.startsWith('javascript:') ||
+    decoded.startsWith('vbscript:') ||
+    decoded.startsWith('data:text/html')
+  )
+}
+
+function neutralizeDangerousUriAttributes(html: string): string {
+  return html.replace(
+    URI_ATTR_RE,
+    (match: string, prefix: string, dbl?: string, sgl?: string, unquoted?: string) => {
+      const rawValue = dbl ?? sgl ?? unquoted ?? ''
+      if (!isDangerousScheme(rawValue)) {
+        return match
+      }
+      if (dbl !== undefined) return `${prefix}"#"`
+      if (sgl !== undefined) return `${prefix}'#'`
+      return `${prefix}#`
+    }
+  )
+}
 
 function escapeRegExp(literal: string): string {
   return literal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -80,10 +127,10 @@ export function redactWidgetSecrets(
     }
   }
 
-  // 3. Neutralize navigation hijack primitives (`<base>`, meta refresh, `javascript:` URIs).
-  output = output
-    .replace(DANGEROUS_META_OR_BASE_RE, '<!-- blocked-tag -->')
-    .replace(JAVASCRIPT_URI_ATTR_RE, '$1#$2')
+  // 3. Neutralize navigation hijack primitives (`<base>`, meta refresh, quoted/unquoted/entity-encoded `javascript:` URIs).
+  output = neutralizeDangerousUriAttributes(
+    output.replace(DANGEROUS_META_OR_BASE_RE, '<!-- blocked-tag -->')
+  )
 
   return {
     sanitizedHtml: output,

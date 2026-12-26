@@ -23,6 +23,7 @@ import {
   usePelagoOrgSearchJumpState
 } from './PelagoOrgSearchJumpBar'
 import { PelagoOrgTerminologyDialog } from './PelagoOrgTerminologyDialog'
+import { PelagoHotspotTeamDialog } from './PelagoHotspotTeamDialog'
 import {
   ORG_TOPBAR_MIN_WIDTH,
   ORG_TOPBAR_POLICY_PILL_WIDTH,
@@ -80,6 +81,7 @@ export function PelagoOrgPanel({
   const [createDeptParentId, setCreateDeptParentId] = useState<string | null>()
   const [policyExpanded, setPolicyExpanded] = useState(false)
   const [termsOpen, setTermsOpen] = useState(false)
+  const [hotspotTeamOpen, setHotspotTeamOpen] = useState(false)
   const { searchQuery, setSearchQuery, deptNameById, searchJumpContextValue, handleSearchJump } =
     usePelagoOrgSearchJumpState({
       bots,
@@ -219,6 +221,7 @@ export function PelagoOrgPanel({
         loading={loading}
         onViewModeChange={setViewMode}
         onOpenTerms={() => setTermsOpen(true)}
+        onOpenHotspotTeam={() => setHotspotTeamOpen(true)}
         onTogglePolicy={() => setPolicyExpanded((v) => !v)}
         onCreateDept={() => setCreateDeptParentId(null)}
         onRefresh={() => void handleRefreshAll()}
@@ -409,6 +412,12 @@ export function PelagoOrgPanel({
         initial={state?.orgTerminology}
         onClose={() => setTermsOpen(false)}
         onSaved={onRefresh}
+      />
+
+      <PelagoHotspotTeamDialog
+        open={hotspotTeamOpen}
+        target={target}
+        onClose={() => setHotspotTeamOpen(false)}
       />
     </div>
   )

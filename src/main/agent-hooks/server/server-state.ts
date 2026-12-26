@@ -48,8 +48,10 @@ import { cliWriterTopology } from './cli-writer-observation'
 import { toAgentStatusIpcPayload } from './server-status-identity'
 import type { AgentProcessPresence } from '../../../shared/agent-status/process/agent-process-presence'
 import type { SleepingAgentSessionRecord } from '../../../shared/agent-session/lifecycle/agent-session-resume'
+import { ExternalCliLifecycleBridge } from '../external-cli-lifecycle-bridge'
 
 export abstract class AgentHookServerState extends AgentHookServerStateContract {
+  readonly externalCliLifecycle = new ExternalCliLifecycleBridge()
   protected terminalPaneLifecycle: {
     /** Answers the record that was saved when the agent quit. */
     retireSavedRecord?(paneKey: string, exitedAt: number): SleepingAgentSessionRecord | undefined

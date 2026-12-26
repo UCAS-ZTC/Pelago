@@ -3,6 +3,7 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PelagoGenerativeWidget } from './PelagoGenerativeWidget'
+import { NativeChatCodeBlock } from '../native-chat/markdown/code/NativeChatCodeBlock'
 import { redactWidgetSecrets } from './generative-widget-sanitizer'
 import {
   GENERATIVE_WIDGET_CSP,
@@ -41,6 +42,12 @@ describe('W2-09 Sandboxed Streaming Generative UI Widget', () => {
     const syntheticApiKey = ['sk', 'proj', 'WidgetSecretKey1234567890'].join('-')
     const syntheticVault = ['pelago', 'vault', 'customSecret999'].join('_')
     const syntheticBearer = ['Bearer', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.payload'].join(' ')
+    const syntheticJwt = [
+      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9',
+      'eyJzdWIiOiIxMjM0NTY3ODkwIn0',
+      'SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c'
+    ].join('.')
+    const syntheticGithubPat = ['github_pat', '11ABCDEFG01234567890_abcdefghijklmnop'].join('_')
     const syntheticDbUri = ['postgres://admin', 'SuperPass9876@db.internal:5432/prod'].join(':')
 
     const dirtyHtml = `
@@ -48,18 +55,27 @@ describe('W2-09 Sandboxed Streaming Generative UI Widget', () => {
         <p>Key: ${syntheticApiKey}</p>
         <p>Vault: ${syntheticVault}</p>
         <p>Auth: ${syntheticBearer}</p>
+        <p>JWT: ${syntheticJwt}</p>
+        <p>PAT: ${syntheticGithubPat}</p>
         <p>DB: ${syntheticDbUri}</p>
-        <a href="javascript:alert(1)">click</a>
+        <a href="javascript:alert(1)">quoted</a>
+        <a href=javascript:alert(2)>unquoted</a>
+        <a href="&#x6a;avascript:alert(3)">hex-entity</a>
+        <a href="&#106;ava&#x09;script:alert(4)">dec-tab-entity</a>
       </div>
     `
     const guarded = redactWidgetSecrets(dirtyHtml, [syntheticVault])
     expect(guarded.hasBlockedSecrets).toBe(true)
-    expect(guarded.redactedCount).toBeGreaterThanOrEqual(4)
+    expect(guarded.redactedCount).toBeGreaterThanOrEqual(6)
     expect(guarded.sanitizedHtml).not.toContain(syntheticApiKey)
     expect(guarded.sanitizedHtml).not.toContain(syntheticVault)
+    expect(guarded.sanitizedHtml).not.toContain(syntheticJwt)
+    expect(guarded.sanitizedHtml).not.toContain(syntheticGithubPat)
     expect(guarded.sanitizedHtml).not.toContain('eyJhbGciOiJIUzI1Ni')
     expect(guarded.sanitizedHtml).not.toContain('SuperPass9876')
     expect(guarded.sanitizedHtml).not.toContain('javascript:alert')
+    expect(guarded.sanitizedHtml).not.toContain('&#x6a;avascript')
+    expect(guarded.sanitizedHtml).not.toContain('&#106;ava&#x09;script')
 
     render(
       <PelagoGenerativeWidget
@@ -95,6 +111,12 @@ describe('W2-09 Sandboxed Streaming Generative UI Widget', () => {
     )
     // srcDoc stays identical (zero full-frame reload flicker!) while postMessage delivers the morphed update.
     expect(iframe.getAttribute('srcdoc')).toBe(initialSrcDoc)
+    // P1-6a: initial mount while isStreaming=true must NOT execute inline <script> early!
+    expect(initialSrcDoc).toContain('applyHtml(')
+    expect(initialSrcDoc).toContain(', false);')
+    // P1-6b: CSPRNG channelToken (32 hex chars, never React useId()) + ev.source === window.parent check.
+    expect(initialSrcDoc).toMatch(/CHANNEL_TOKEN = "pelago-w-[0-9a-f]{32}"/)
+    expect(initialSrcDoc).toContain('if (ev.source !== window.parent) return;')
     expect(postMessageSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         type: 'pelago-widget:update',
@@ -103,5 +125,17 @@ describe('W2-09 Sandboxed Streaming Generative UI Widget', () => {
       }),
       '*'
     )
+  })
+
+  it('wires PelagoGenerativeWidget live into NativeChatCodeBlock for pelago-widget markdown fences', () => {
+    render(
+      <NativeChatCodeBlock language="pelago-widget" fenceClosed>
+        {'<!-- title: Live KPI Card -->\n<div><strong>99.9%</strong> uptime</div>'}
+      </NativeChatCodeBlock>
+    )
+    const iframe = screen.getByTitle('Live KPI Card') as HTMLIFrameElement
+    expect(iframe.tagName).toBe('IFRAME')
+    expect(iframe.getAttribute('sandbox')).toBe('allow-scripts')
+    expect(iframe.getAttribute('srcdoc')).toContain('99.9%')
   })
 })

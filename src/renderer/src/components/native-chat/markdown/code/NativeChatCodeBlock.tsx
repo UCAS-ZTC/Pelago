@@ -9,6 +9,7 @@ import { NativeChatMarkdownCodeBlockContext } from '../native-chat-markdown-code
 import { useNativeChatDisclosure } from '../../messages/disclosure/native-chat-disclosure-store'
 import { NativeChatHighlightedCode } from './NativeChatHighlightedCode'
 import { NativeChatHtmlPreview, NativeChatHtmlViewToggle } from './NativeChatHtmlPreview'
+import { PelagoGenerativeWidget } from '@/components/generative-widget/PelagoGenerativeWidget'
 import { isHtmlDocumentCodeBlock } from '../../../../../../shared/markdown/html-document-fences'
 import { observeTranscriptVisibility } from '../../media/images/native-chat-image-visibility'
 
@@ -39,7 +40,11 @@ export function NativeChatCodeBlock({
     blockKey && `code-wrap:${blockKey}`,
     false
   )
-  const htmlDocument = !plain && isHtmlDocumentCodeBlock(language, code)
+  const isGenerativeWidget =
+    !plain &&
+    typeof language === 'string' &&
+    /^(?:pelago-widget|pelago-ui|generative-widget)$/i.test(language.trim())
+  const htmlDocument = !plain && !isGenerativeWidget && isHtmlDocumentCodeBlock(language, code)
   const { open: previewOpen, setOpen: setPreviewing } = useNativeChatDisclosure(
     blockKey && `code-preview:${blockKey}`,
     false
@@ -49,6 +54,18 @@ export function NativeChatCodeBlock({
   const content = useRef<HTMLPreElement | null>(null)
   const highlights = Boolean(language && code && !plain)
   const colored = useSeenOnScreen(content, highlights && deferHighlight && !previewing)
+  if (isGenerativeWidget && code.trim().length > 0) {
+    const titleMatch = /^\s*<!--\s*title:\s*([^\r\n]+?)\s*-->/i.exec(code)
+    return (
+      <div className="my-3 min-w-0 max-w-full" data-native-chat-generative-widget="">
+        <PelagoGenerativeWidget
+          html={code}
+          title={titleMatch?.[1]?.trim()}
+          isStreaming={growing && !fenceClosed}
+        />
+      </div>
+    )
+  }
   const actions = code ? (
     <>
       <NativeChatCodeWrapButton wrapped={wrapped} onToggle={() => setWrapped(!wrapped)} />

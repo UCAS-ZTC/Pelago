@@ -14,6 +14,10 @@ import {
   readZtcSharedSnapshot, searchZtcSharedMemory, serializedZtcSharedMemoryOp,
   ZtcSharedMemoryFactConflictError
 } from '../../../bots/ztc-shared/ztc-shared-bot-store'
+import {
+  searchSharedBrainDerivedMemory,
+  syncSharedBrainDerivedMemoryIndex
+} from '../../../bots/memory-index/shared-memory-derived-index'
 import { defineMethod, InvalidArgumentError } from '../core'
 import {
   auditBotSharedMemoryAction, boundedBeforeSharedMemoryJson, createSharedMemoryProposal,
@@ -103,6 +107,7 @@ export const ZTC_BOTS_SHARED_MEMORY_METHODS = [
           })
         )
         context.runtime.notifyBotsChanged({ kinds: ['settings'] })
+        void syncSharedBrainDerivedMemoryIndex().catch(() => undefined)
         return result
       })
     }
@@ -162,6 +167,7 @@ export const ZTC_BOTS_SHARED_MEMORY_METHODS = [
           JSON.stringify({ text: params.text, ...result })
         )
         context.runtime.notifyBotsChanged({ kinds: ['settings'] })
+        void syncSharedBrainDerivedMemoryIndex().catch(() => undefined)
         return { ok: true as const, ...result }
       })
     }
@@ -219,6 +225,7 @@ export const ZTC_BOTS_SHARED_MEMORY_METHODS = [
         )
         if (forgot) {
           context.runtime.notifyBotsChanged({ kinds: ['settings'] })
+          void syncSharedBrainDerivedMemoryIndex().catch(() => undefined)
         }
         return { forgot }
       })
@@ -286,6 +293,7 @@ export const ZTC_BOTS_SHARED_MEMORY_METHODS = [
         )
         if (undone) {
           context.runtime.notifyBotsChanged({ kinds: ['settings'] })
+          void syncSharedBrainDerivedMemoryIndex().catch(() => undefined)
         }
         return { undone }
       })
@@ -295,6 +303,16 @@ export const ZTC_BOTS_SHARED_MEMORY_METHODS = [
     name: 'bots.shared.memory.search',
     permission: 'workspace',
     params: ZtcSharedMemorySearchParams,
-    handler: async (params) => ({ matches: await searchZtcSharedMemory(params.query) })
+    handler: async (params) => {
+      const [matches, semanticPreview] = await Promise.all([
+        searchZtcSharedMemory(params.query),
+        searchSharedBrainDerivedMemory(params.query, {
+          dryRun: params.dryRun,
+          limit: params.limit,
+          orderBy: params.orderBy
+        }).catch(() => null)
+      ])
+      return { matches, ...(semanticPreview ? { semanticPreview } : {}) }
+    }
   })
 ] as const

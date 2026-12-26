@@ -22,6 +22,7 @@ import { useNativeChatComposerHandle } from './editor/use-native-chat-composer-h
 import { useNativeChatComposerKeyDown } from './editor/use-native-chat-composer-keydown'
 import { useNativeChatSendLifecycle } from '../session/terminal/send/use-native-chat-send-lifecycle'
 import { useNativeChatComposerSessionOptions } from './controls/use-native-chat-composer-session-options'
+import { useNativeChatBlindReview } from './controls/use-native-chat-blind-review'
 import {
   useNativeChatDictation,
   nativeChatDictationFieldProps
@@ -210,6 +211,12 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       structuredTransport
     })
     const contextUsageSummary = useNativeChatContextUsageSummary(structuredTransport)
+    const blindReview = useNativeChatBlindReview({
+      scopeKey: draftScopeKey,
+      sessionId: structuredTransport?.sessionId ?? null,
+      terminalId: targetPtyId,
+      sessionOptionsSurface: sessionOptions.surface
+    })
 
     const sendStructured = useNativeChatRoomSend(
       useNativeChatStructuredComposerSend({
@@ -422,6 +429,8 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
             onStop={interrupt}
             sessionOptionsSurface={sessionOptions.surface}
             sessionOptionsSnapshot={sessionOptions.snapshot}
+            blindReviewEnabled={blindReview.enabled}
+            onToggleBlindReview={blindReview.onToggle}
             contextUsage={contextUsageSummary}
             onCompactNow={loopClosure.onCompactNow}
             compacting={loopClosure.compacting}

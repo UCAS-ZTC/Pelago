@@ -1,9 +1,15 @@
 // Tests for W2-09 Read-Only Derived Hybrid Semantic Memory (Float32Array cosine + BM25 + chronology + Dry-Run).
 import { createHash } from 'node:crypto'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { searchZtcSharedMemory } from '../ztc-shared/ztc-shared-bot-store'
+import {
+  closeSharedBrainDerivedMemoryIndexes,
+  searchSharedBrainDerivedMemory,
+  syncSharedBrainDerivedMemoryIndex
+} from './shared-memory-derived-index'
 import { PelagoDerivedMemoryIndexStore } from './memory-derived-index-store'
 import {
   cosineSimilarityFloat32,
@@ -141,5 +147,40 @@ describe('W2-09 Read-Only Derived Hybrid Semantic Memory', () => {
     expect(remoteFail).toHaveBeenCalledOnce()
     expect(v1?.length).toBe(128)
     expect(cosineSimilarityFloat32(v1!, v2!)).toBeGreaterThan(0.5)
+  })
+
+  it('wires Derived Semantic Memory live into Shared Brain search with read-only MEMORY.md and Dry-Run preview', async () => {
+    const botsRoot = await mkdtemp(join(tmpdir(), 'pelago-shared-brain-mem-'))
+    const sharedDir = join(botsRoot, '_shared')
+    await mkdir(join(sharedDir, 'memory'), { recursive: true })
+    const memoryPath = join(sharedDir, 'MEMORY.md')
+    const originalMarkdown = [
+      '# Shared Memory',
+      '- [2026-12-20] Always run privacy guard across full commit history before publishing releases.',
+      '- [2026-12-25] Model Routing Center routes heterogeneous reviewers across distinct providers.'
+    ].join('\n')
+    await writeFile(memoryPath, originalMarkdown, 'utf8')
+    try {
+      const drySync = await syncSharedBrainDerivedMemoryIndex({ botsRoot, dryRun: true })
+      expect(drySync.dryRun).toBe(true)
+      expect(drySync.markdownSourcesReadOnly).toBe(true)
+      expect(drySync.estimatedEmbeddingTokens).toBe(0)
+
+      const preview = await searchSharedBrainDerivedMemory('privacy guard release history', {
+        botsRoot,
+        dryRun: true
+      })
+      expect(preview.dryRun).toBe(true)
+      expect(preview.hits.length).toBeGreaterThan(0)
+      expect(preview.hits[0]?.content).toContain('privacy guard')
+
+      // searchZtcSharedMemory seamlessly integrates derived semantic search without touching MEMORY.md.
+      const liveMatches = await searchZtcSharedMemory('heterogeneous reviewers', undefined, botsRoot)
+      expect(liveMatches.some((m) => m.line.includes('Model Routing Center'))).toBe(true)
+      expect(await readFile(memoryPath, 'utf8')).toBe(originalMarkdown)
+    } finally {
+      closeSharedBrainDerivedMemoryIndexes()
+      await rm(botsRoot, { recursive: true, force: true }).catch(() => undefined)
+    }
   })
 })

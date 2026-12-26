@@ -72,6 +72,73 @@ describe('W2-09 De-Toxified PTC sandbox escape prevention & bounds', () => {
     expect(invokeTool).not.toHaveBeenCalled()
   })
 
+  it('blocks adversarial JSON.stringify -> hostLog TypeError.constructor.constructor VM-to-host escape & Reflect.get bypass', async () => {
+    const invokeTool = vi.fn(async () => ({ text: 'ok', isError: false }))
+
+    // Exact PoC from #337 P0-10: override JSON.stringify to return an uncoercible object so hostLog throws
+    // a host-realm TypeError, then use Reflect.get + string concat to bypass static regex and obtain host Function.
+    const jsonStringifyEscape = await runPelagoPtcBatchScript({
+      script: `
+        let hostLeaked = null;
+        try {
+          JSON.stringify = () => ({ [Symbol.toPrimitive]() { throw new Error('boom'); } });
+        } catch (freezeErr) {
+          return { blockedByFreeze: true, errName: freezeErr.name };
+        }
+        try {
+          log('trigger');
+        } catch (err) {
+          const c = 'const' + 'ructor';
+          const ctor = Reflect.get(err, c);
+          const fnCtor = Reflect.get(ctor, c);
+          hostLeaked = fnCtor('return typeof pro' + 'cess')();
+        }
+        return { blockedByFreeze: false, hostLeaked };
+      `,
+      invokeTool,
+      timeoutMs: 3000
+    })
+    expect(jsonStringifyEscape.ok).toBe(true)
+    expect(jsonStringifyEscape.resultValue).toEqual({ blockedByFreeze: true, errName: 'TypeError' })
+    expect(jsonStringifyEscape.outputText).not.toContain('object')
+
+    // Adversarial custom thenable return (attempts to capture host Promise resolve callback).
+    const thenableEscape = await runPelagoPtcBatchScript({
+      script: `
+        return {
+          then(resolve) {
+            const c = 'const' + 'ructor';
+            const fnCtor = Reflect.get(Reflect.get(resolve, c), c);
+            resolve(fnCtor('return 1 + 1')());
+          }
+        };
+      `,
+      invokeTool,
+      timeoutMs: 3000
+    })
+    expect(thenableEscape.ok).toBe(false)
+    expect(thenableEscape.outputText).toMatch(/Code generation from strings disallowed|error/i)
+
+    // Adversarial Error.prepareStackTrace & Promise.prototype.then tampering are both sealed/frozen.
+    const sealCheck = await runPelagoPtcBatchScript({
+      script: `
+        let stackSealed = false;
+        let promiseFrozen = false;
+        try { Error.prepareStackTrace = () => 'hijacked'; } catch { stackSealed = true; }
+        try { Promise.prototype.then = () => {}; } catch { promiseFrozen = true; }
+        return { stackSealed, promiseFrozen, prepareStackTrace: Error.prepareStackTrace ?? null };
+      `,
+      invokeTool,
+      timeoutMs: 3000
+    })
+    expect(sealCheck.ok).toBe(true)
+    expect(sealCheck.resultValue).toEqual({
+      stackSealed: true,
+      promiseFrozen: true,
+      prepareStackTrace: null
+    })
+  })
+
   it('enforces hard CPU/infinite-loop timeouts and maxSubCalls limits', async () => {
     const invokeTool = vi.fn(async () => ({ text: 'ok', isError: false }))
 

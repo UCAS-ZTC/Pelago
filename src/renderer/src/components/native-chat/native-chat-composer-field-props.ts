@@ -88,6 +88,8 @@ export type NativeChatComposerFieldProps = {
   onStop?: () => void
   sessionOptionsSurface: SessionOptionsSurface | null
   sessionOptionsSnapshot: SessionOptionDescriptor[]
+  blindReviewEnabled?: boolean
+  onToggleBlindReview?: (next: boolean) => void
   contextUsage?: NativeChatContextUsageSummary | null
   onCompactNow?: () => void | Promise<void>
   compacting?: boolean

@@ -16,6 +16,8 @@ import {
   setSessionBlindReviewMode,
   type PluginHookRunner
 } from './plugin-hook-dispatch'
+import { STRUCTURED_AGENT_SESSION_PROMPT_RESPONSE_METHODS } from '../../runtime/rpc/methods/structured-sessions/conversation/structured-agent-session-prompt-response'
+import { PelagoDirectSession } from '../../pelago-direct/pelago-direct-session-state'
 
 const promptSchema = z.object({
   terminalId: z.string(),
@@ -163,5 +165,50 @@ describe('Blind-Review Mode plugin memory hook isolation', () => {
     // Clearing session flag removes it from session registry.
     clearSessionBlindReviewMode('term-blind')
     expect(isSessionBlindReviewMode('term-blind')).toBe(false)
+  })
+
+  it('wires agentSession.setBlindReview RPC and PelagoDirectSession.setOption("blindReviewMode") into plugin-hook-dispatch', async () => {
+    const setRpc = STRUCTURED_AGENT_SESSION_PROMPT_RESPONSE_METHODS.find(
+      (m) => m.name === 'agentSession.setBlindReview'
+    )!
+    const getRpc = STRUCTURED_AGENT_SESSION_PROMPT_RESPONSE_METHODS.find(
+      (m) => m.name === 'agentSession.getBlindReview'
+    )!
+    await setRpc.handler({ sessionKey: 'sess-rpc-blind', enabled: true }, {} as never)
+    const status = await getRpc.handler({ sessionKey: 'sess-rpc-blind' }, {} as never)
+    expect(status.enabled).toBe(true)
+
+    const sessionPromptSchema = z.object({ sessionId: z.string(), prompt: z.string() })
+    const suppressed = await runPluginHook('agent.prompt.before', sessionPromptSchema, {
+      sessionId: 'sess-rpc-blind',
+      prompt: 'Audit this secret diff'
+    })
+    expect(suppressed.prompt).toBe('Audit this secret diff')
+    expect(runSpy).not.toHaveBeenCalled()
+
+    const directSession = new PelagoDirectSession({
+      sessionId: 'sess-direct-blind',
+      fence: 1,
+      spawnToken: 'tok',
+      generation: 'g1',
+      launchDirectory: process.cwd(),
+      sink: {
+        appendItem: vi.fn(),
+        bindLiveText: vi.fn(() => () => undefined),
+        publishLiveText: vi.fn(() => ({ accepted: true as const })),
+        publish: vi.fn(() => ({ accepted: true as const }))
+      } as never,
+      reads: () => ({ contextFloor: null, visitItems: vi.fn(), cursor: { epoch: 'e', sequence: 0 } }) as never,
+      readRecord: () => null,
+      readBot: () => null,
+      readOnlyMode: null,
+      standingInstructions: null,
+      initialOptions: {},
+      onLifecycle: vi.fn()
+    })
+    directSession.setOption('blindReviewMode', 'true')
+    expect(isSessionBlindReviewMode('sess-direct-blind')).toBe(true)
+    directSession.setOption('blindReviewMode', 'false')
+    expect(isSessionBlindReviewMode('sess-direct-blind')).toBe(false)
   })
 })

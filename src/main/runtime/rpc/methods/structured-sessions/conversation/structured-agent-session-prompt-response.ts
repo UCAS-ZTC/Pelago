@@ -18,6 +18,15 @@ import { refuse } from '../../../../../../shared/agent-session/failures/agent-se
 import { isBotGroupMemberSession } from '../../../../../../shared/bots/bot-group'
 import { assertBotManagementOwner } from '../../bots-caller-gates'
 import { RespondToQuestionParams } from '../../../../../../shared/rpc-contract/structured-agent-session/structured-agent-session-question-params'
+import {
+  GetBlindReviewParams,
+  SetBlindReviewParams
+} from '../../../../../../shared/rpc-contract/structured-agent-session/structured-agent-session-blind-review-params'
+import {
+  isGlobalBlindReviewMode,
+  isSessionBlindReviewMode,
+  setSessionBlindReviewMode
+} from '../../../../../plugins/hooks/blind-review-isolation'
 
 export const STRUCTURED_AGENT_SESSION_PROMPT_RESPONSE_METHODS = [
   defineMethod({
@@ -63,6 +72,29 @@ export const STRUCTURED_AGENT_SESSION_PROMPT_RESPONSE_METHODS = [
         params
       )
     }
+  }),
+  defineMethod({
+    name: 'agentSession.setBlindReview',
+    permission: 'workspace',
+    params: SetBlindReviewParams,
+    handler: async (params) => {
+      setSessionBlindReviewMode(params.sessionKey, params.enabled)
+      return {
+        sessionKey: params.sessionKey,
+        enabled: isSessionBlindReviewMode(params.sessionKey),
+        globalDefault: isGlobalBlindReviewMode()
+      }
+    }
+  }),
+  defineMethod({
+    name: 'agentSession.getBlindReview',
+    permission: 'workspace',
+    params: GetBlindReviewParams,
+    handler: async (params) => ({
+      sessionKey: params.sessionKey,
+      enabled: isSessionBlindReviewMode(params.sessionKey),
+      globalDefault: isGlobalBlindReviewMode()
+    })
   }),
   defineMethod({
     name: 'agentSession.switchProvider',

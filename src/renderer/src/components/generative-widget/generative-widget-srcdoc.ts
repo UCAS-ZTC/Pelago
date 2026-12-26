@@ -23,10 +23,12 @@ export function buildGenerativeWidgetSrcDoc(options: {
   initialHtml: string
   theme: GenerativeWidgetThemeSnapshot
   channelToken: string
+  isStreaming?: boolean
 }): string {
   const themeCss = buildWidgetThemeCss(options.theme)
   const initialJson = escapeScriptSafeJson(options.initialHtml)
   const tokenJson = escapeScriptSafeJson(options.channelToken)
+  const initialFinalLiteral = options.isStreaming ? 'false' : 'true'
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -124,6 +126,7 @@ export function buildGenerativeWidgetSrcDoc(options: {
   }
 
   window.addEventListener('message', function (ev) {
+    if (ev.source !== window.parent) return;
     var data = ev && ev.data;
     if (!data || typeof data !== 'object' || data.token !== CHANNEL_TOKEN) return;
     if (data.type === 'pelago-widget:update') {
@@ -133,7 +136,7 @@ export function buildGenerativeWidgetSrcDoc(options: {
     }
   });
 
-  applyHtml(${initialJson}, true);
+  applyHtml(${initialJson}, ${initialFinalLiteral});
 })();
 </script>
 </body>

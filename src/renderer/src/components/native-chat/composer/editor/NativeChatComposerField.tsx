@@ -85,6 +85,8 @@ export function NativeChatComposerField({
   onStop,
   sessionOptionsSurface,
   sessionOptionsSnapshot,
+  blindReviewEnabled,
+  onToggleBlindReview,
   contextUsage,
   onCompactNow,
   compacting,
@@ -389,6 +391,8 @@ export function NativeChatComposerField({
                 onStop={onStop ? stop : undefined}
                 sessionOptionsSurface={sessionOptionsSurface}
                 sessionOptionsSnapshot={sessionOptionsSnapshot}
+                blindReviewEnabled={blindReviewEnabled}
+                onToggleBlindReview={onToggleBlindReview}
                 contextUsage={contextUsage}
                 onCompactNow={onCompactNow}
                 compacting={compacting}

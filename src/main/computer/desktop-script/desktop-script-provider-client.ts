@@ -43,6 +43,11 @@ import {
   DesktopScriptRuntimeHost,
   isRuntimeHostUnavailable
 } from './runtime-host/desktop-script-runtime-host'
+import {
+  DesktopScriptIsolatedHostPool,
+  maybeEnrichWindowsVisualRefs,
+  resolveRequestHost
+} from './desktop-script-isolated-host-pool'
 import { DesktopScriptSnapshotStore } from './snapshots/desktop-script-snapshot-store'
 import { readSubtreeSnapshot } from './snapshots/desktop-script-subtree-snapshot'
 import { normalizeBridgeApp, renderSnapshot } from './snapshots/desktop-script-snapshot-rendering'
@@ -57,6 +62,7 @@ export class DesktopScriptProviderClient {
   private readonly snapshotStore = new DesktopScriptSnapshotStore()
   readonly snapshots = this.snapshotStore.snapshots
   private providerCapabilities: ComputerProviderCapabilities | null = null
+  private readonly isolatedHostPool: DesktopScriptIsolatedHostPool | null
 
   constructor(
     private readonly platform: DesktopScriptPlatform = requiredPlatform(),
@@ -64,13 +70,20 @@ export class DesktopScriptProviderClient {
     private readonly runtimeHost: DesktopScriptRuntimeHost | null = defaultRuntimeHost(
       platform,
       scriptPath
-    )
-  ) {}
+    ),
+    useIsolatedChannelPool = runtimeHost instanceof DesktopScriptRuntimeHost
+  ) {
+    this.isolatedHostPool =
+      platform === 'windows' && useIsolatedChannelPool
+        ? new DesktopScriptIsolatedHostPool(scriptPath)
+        : null
+  }
 
   shutdown(): void {
     this.snapshotStore.clear()
     this.providerCapabilities = null
     this.runtimeHost?.dispose()
+    this.isolatedHostPool?.disposeAll()
   }
 
   async listApps(): Promise<ComputerListAppsResult> {
@@ -127,13 +140,17 @@ export class DesktopScriptProviderClient {
         params
       })
     }
-    const response = await this.callBridge({
-      tool: 'get_app_state',
-      app,
-      windowId: optionalNumberParam(params, 'windowId'),
-      windowIndex: optionalNumberParam(params, 'windowIndex'),
-      ...observeExtraRequestParams(params)
-    })
+    const response = await maybeEnrichWindowsVisualRefs(
+      this.platform,
+      await this.callBridge({
+        tool: 'get_app_state',
+        app,
+        windowId: optionalNumberParam(params, 'windowId'),
+        windowIndex: optionalNumberParam(params, 'windowIndex'),
+        ...observeExtraRequestParams(params)
+      }),
+      params
+    )
     return this.rememberAndRender(app, response, params.noScreenshot === true, params)
   }
 
@@ -217,7 +234,7 @@ export class DesktopScriptProviderClient {
   }
 
   private async callBridge(request: BridgeRequest): Promise<BridgeResponse> {
-    const host = this.runtimeHost
+    const host = resolveRequestHost(this.runtimeHost, this.isolatedHostPool, request)
     if (host) {
       try {
         return checkedBridgeResponse(await host.request(request), '')

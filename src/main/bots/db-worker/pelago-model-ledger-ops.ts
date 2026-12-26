@@ -10,6 +10,7 @@ export const PELAGO_MODEL_LEDGER_OPS = [
   'saveHandoffCheckpoint',
   'hasUsageEvent',
   'recordUsageEvent',
+  'recordOutputCompressionEvent',
   'readBotSpendTotals',
   'readDepartmentSpendTotals',
   'readCompanySpendTotals',

@@ -2,12 +2,16 @@ param(
     [Parameter(Position = 0)]
     [string]$OperationPath,
     # Serve mode emits the Add-Type P/Invoke assembly once per session, avoiding per-operation compilation.
-    [switch]$Serve
+    [switch]$Serve,
+    # Optional deterministic SHA-1 short hash isolating this session's named pipe / channel scope.
+    [string]$ChannelKey = ""
 )
 
 $ErrorActionPreference = "Stop"
 # Progress records would corrupt the one-JSON-response-per-line serve pipe.
 $ProgressPreference = "SilentlyContinue"
+$script:OrcaChannelKey = if (-not [string]::IsNullOrWhiteSpace($ChannelKey)) { $ChannelKey.Trim() } elseif (-not [string]::IsNullOrWhiteSpace($env:PELAGO_CU_CHANNEL_KEY)) { $env:PELAGO_CU_CHANNEL_KEY.Trim() } else { "" }
+$script:OrcaIsolatedPipeName = if (-not [string]::IsNullOrWhiteSpace($env:PELAGO_CU_PIPE_NAME)) { $env:PELAGO_CU_PIPE_NAME.Trim() } elseif ($script:OrcaChannelKey -match '^[0-9a-fA-F]{8,40}$') { "\\.\pipe\pelago-cu-$($script:OrcaChannelKey.ToLowerInvariant())" } else { "" }
 $utf8NoBom = New-Object System.Text.UTF8Encoding $false
 [Console]::InputEncoding = $utf8NoBom
 [Console]::OutputEncoding = $utf8NoBom
@@ -2893,7 +2897,12 @@ function Invoke-OrcaOperation($Operation) {
 function Invoke-OrcaServeLoop {
     # Announce readiness after Add-Type and before reading: absence proves no request ran and permits safe replay.
     # A missing response cannot prove that; replay could duplicate input.
-    [Console]::Out.WriteLine('{"ready":true}')
+    $readyPayload = if (-not [string]::IsNullOrWhiteSpace($script:OrcaChannelKey)) {
+        ConvertTo-Json ([pscustomobject]@{ ready = $true; channelKey = $script:OrcaChannelKey; pipeName = $script:OrcaIsolatedPipeName }) -Compress
+    } else {
+        '{"ready":true}'
+    }
+    [Console]::Out.WriteLine($readyPayload)
     [Console]::Out.Flush()
     # NDJSON request/response lines may exceed 1 MiB with screenshots; console line IO is memory-bounded.
     while ($true) {
@@ -2901,9 +2910,18 @@ function Invoke-OrcaServeLoop {
         if ($null -eq $line) { break }
         if ([string]::IsNullOrWhiteSpace($line)) { continue }
         $requestId = $null
+        $requestChannelKey = $script:OrcaChannelKey
         try {
             $operation = $line | ConvertFrom-Json
             $requestId = $operation.requestId
+            if ($null -ne $operation.channelKey -and -not [string]::IsNullOrWhiteSpace([string]$operation.channelKey)) {
+                $candidateKey = ([string]$operation.channelKey).Trim()
+                if ($candidateKey -match '^[0-9a-fA-F]{8,40}$') {
+                    $requestChannelKey = $candidateKey.ToLowerInvariant()
+                    $script:OrcaChannelKey = $requestChannelKey
+                    $script:OrcaIsolatedPipeName = "\\.\pipe\pelago-cu-$requestChannelKey"
+                }
+            }
             $response = Invoke-OrcaOperation $operation
         } catch {
             $response = [pscustomobject]@{ ok = $false; error = [string]$_.Exception.Message }
@@ -2916,6 +2934,9 @@ function Invoke-OrcaServeLoop {
         # Echo id to bind the response; unmatched replies indicate stream desynchronization.
         if ($null -ne $requestId) {
             $response | Add-Member -NotePropertyName requestId -NotePropertyValue $requestId -Force
+        }
+        if (-not [string]::IsNullOrWhiteSpace($requestChannelKey)) {
+            $response | Add-Member -NotePropertyName channelKey -NotePropertyValue $requestChannelKey -Force
         }
         [Console]::Out.WriteLine((ConvertTo-Json $response -Depth 100 -Compress))
         [Console]::Out.Flush()

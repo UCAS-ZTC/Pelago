@@ -25,6 +25,10 @@ import {
   NativeProviderLineBuffer,
   startMacOSNativeProviderSocket
 } from './macos-native-provider-transport'
+import {
+  resolveCurrentUserScope,
+  type ChannelIsolationIdentity
+} from '../../computer-use/session-pipe-isolation'
 import { validateComputerProviderActionParams } from '../action-contracts/computer-provider-action-validation'
 import { normalizeComputerActionResult } from '../action-contracts/computer-action-verification-normalization'
 import { RuntimeClientError } from '../runtime-client-error'
@@ -44,6 +48,14 @@ export class MacOSNativeProviderClient {
   private providerCapabilities: ComputerProviderCapabilities | null = null
   private socketListenerCleanup: (() => void) | null = null
   private socketStartGeneration = 0
+  private readonly isolationIdentity: ChannelIsolationIdentity
+
+  constructor(isolationIdentity?: ChannelIsolationIdentity) {
+    this.isolationIdentity = isolationIdentity ?? {
+      userId: resolveCurrentUserScope(),
+      channelId: 'macos-native'
+    }
+  }
   async listApps(): Promise<ComputerListAppsResult> {
     return (await this.call('listApps', {})) as ComputerListAppsResult
   }
@@ -201,7 +213,8 @@ export class MacOSNativeProviderClient {
       isCurrent: (socketPath) =>
         this.socketStartGeneration === startGeneration &&
         (this.socketPath === null || this.socketPath === socketPath),
-      providerProcess: this.providerProcess
+      providerProcess: this.providerProcess,
+      isolationIdentity: this.isolationIdentity
     })
     this.socketDirectory = started.socketDirectory
     this.socketPath = started.socketPath

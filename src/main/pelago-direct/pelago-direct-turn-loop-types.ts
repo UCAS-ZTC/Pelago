@@ -42,6 +42,7 @@ import type {
   PelagoDirectInteractionMode,
   PelagoDirectPermissionMode
 } from './pelago-direct-tool-definitions'
+import type { RtkFinopsRecorderTarget } from './pelago-direct-rtk-output-filter'
 
 export type PelagoDirectTurnParams = DirectReadSandboxOptions &
   DirectWriteSandboxOptions & {
@@ -125,6 +126,8 @@ export type PelagoDirectTurnParams = DirectReadSandboxOptions &
     backgroundJobs?: PelagoDirectBackgroundJobRegistry
     resolveSteerMessageParts?: DirectSteerResolver
     isEnded?: () => boolean
+    rtkOutputCompression?: boolean
+    rtkFinopsLedger?: RtkFinopsRecorderTarget | null
     callMcpTool?: (
       qualifiedName: string,
       args: Record<string, unknown>,

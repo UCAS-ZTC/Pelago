@@ -46,11 +46,15 @@ export const PELAGO_RACE_PIPELINE_BLUEPRINT: PelagoPipelineBlueprint = {
     buildRaceCompetingBlueprintRoot({
       racerA: {
         botTarget: roleTargets.racerA ?? '$chief',
-        tier: 'balanced'
+        tier: 'balanced',
+        specialty: 'coding',
+        modelFamily: 'primary-balanced'
       },
       racerB: {
         botTarget: roleTargets.racerB ?? '$chief',
-        tier: 'balanced'
+        tier: 'frontier',
+        specialty: 'reasoning',
+        modelFamily: 'challenger-frontier'
       },
       judgeBotTarget: roleTargets.judge ?? '$chief',
       judgeTier: 'frontier',
@@ -60,6 +64,7 @@ export const PELAGO_RACE_PIPELINE_BLUEPRINT: PelagoPipelineBlueprint = {
         racerBTitle: t('raceBlueprint.racerBTitle', 'Competitor B (Heterogeneous Challenger)'),
         judgeTitle: t('raceBlueprint.judgeTitle', 'Heterogeneous Cross-Review Judge'),
         gateTitle: t('raceBlueprint.gateTitle', '0-Token Race Verdict Schema Gate'),
+        publishTitle: t('raceBlueprint.publishTitle', 'Publish Verified Race Verdict Card'),
         cardTitle: t('raceBlueprint.cardTitle', 'Race Cross-Review Verdict · {{input.task}}')
       }
     })

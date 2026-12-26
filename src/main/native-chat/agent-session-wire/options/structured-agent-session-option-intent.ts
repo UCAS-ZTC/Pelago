@@ -14,6 +14,7 @@ import type {
   TurnOutcome
 } from '../operations/structured-agent-session-turns'
 import { isAgentSessionInteractionMode } from '../../../../shared/agent-session/options/permissions/agent-session-interaction-mode'
+import { setSessionBlindReviewMode } from '../../../plugins/hooks/blind-review-isolation'
 import {
   type savedAgentSessionCatalogModels,
   structuredAgentSessionPickReply
@@ -26,6 +27,9 @@ function acceptsOptionPick(
   key: string,
   value: string
 ): boolean {
+  if (key === 'blindReviewMode') {
+    return value === 'true' || value === 'false'
+  }
   const definition = agents.definition(provider)
   return key === AGENT_CHAT_PERMISSION_MODE_OPTION_ID
     ? definition !== null &&
@@ -126,6 +130,9 @@ export async function recordStructuredAgentSessionOptionIntent(
     options =
       (await deps.store.updateRecord(picked.sessionId, { kind: 'pick-option', args: picked }))
         .options ?? {}
+    if (input.key === 'blindReviewMode') {
+      setSessionBlindReviewMode(sessionId, input.value === 'true')
+    }
   }
   ctx.publish()
   return {

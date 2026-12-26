@@ -2,6 +2,7 @@
 import { createPortal } from 'react-dom'
 import {
   Building2,
+  Flame,
   GitBranch,
   LayoutList,
   Plus,
@@ -30,6 +31,7 @@ export function PelagoOrgTopBarControls({
   loading,
   onViewModeChange,
   onOpenTerms,
+  onOpenHotspotTeam,
   onTogglePolicy,
   onCreateDept,
   onRefresh
@@ -45,6 +47,7 @@ export function PelagoOrgTopBarControls({
   loading: boolean
   onViewModeChange: (mode: 'pyramid' | 'list') => void
   onOpenTerms: () => void
+  onOpenHotspotTeam?: () => void
   onTogglePolicy: () => void
   onCreateDept: () => void
   onRefresh: () => void
@@ -126,6 +129,20 @@ export function PelagoOrgTopBarControls({
 
   const endNode = (
     <div className="flex shrink-0 items-center gap-1">
+      {onOpenHotspotTeam ? (
+        <Button
+          type="button"
+          size={showSecondaryLabels ? 'xs' : 'icon-xs'}
+          variant="outline"
+          title={t('w209.hotspotTeamTitle', '30-Day Git Hotspot Team Builder')}
+          aria-label={t('w209.hotspotTeamTitle', '30-Day Git Hotspot Team Builder')}
+          data-hotspot-team-trigger=""
+          onClick={onOpenHotspotTeam}
+        >
+          <Flame className="size-3 text-primary" aria-hidden />
+          {showSecondaryLabels ? <span>{t('w209.hotspotTeamShort', 'Hotspot Team')}</span> : null}
+        </Button>
+      ) : null}
       <Button
         type="button"
         size={showSecondaryLabels ? 'xs' : 'icon-xs'}

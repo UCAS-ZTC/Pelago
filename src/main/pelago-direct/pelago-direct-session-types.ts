@@ -29,6 +29,7 @@ import type { PelagoDirectSteeringQueue } from './pelago-direct-steering'
 import type { DirectStandingInstructionsSnapshot } from './pelago-direct-standing-instructions'
 import type { PelagoDirectInteractionMode } from './pelago-direct-tool-definitions'
 import type { PelagoDirectCollabServices } from './pelago-direct-collab-types'
+import type { RtkFinopsRecorderTarget } from './pelago-direct-rtk-output-filter'
 
 export type PelagoDirectSessionDeps = {
   sessionId: string
@@ -180,6 +181,8 @@ export type RunPelagoDirectSessionTurnParams = {
     priorJournalCompactedCount?: number
   ) => boolean
   isEnded: () => boolean
+  rtkOutputCompression?: boolean
+  rtkFinopsLedger?: RtkFinopsRecorderTarget | null
   controller: AbortController
   onDone: () => void
 }

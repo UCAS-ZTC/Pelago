@@ -9,6 +9,7 @@ import type {
 } from '../../shared/ztc-bots/pelago-model-registry-schema'
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import { readCompanyModelPolicy } from '../bots/pelago-model-routing/pelago-model-registry-store'
+import { getHostModelLedgerRemote } from '../bots/pelago-model-routing/pelago-model-ledger-singleton'
 import type { RegisteredReadableWorkspace } from '../bots/pelago-registered-workspaces'
 import type {
   ModelFabricIrMessage,
@@ -292,6 +293,8 @@ export function buildPelagoDirectTurnLoopParams(input: {
     ...(args.backgroundJobs ? { backgroundJobs: args.backgroundJobs } : {}),
     ...(resolveSteerMessageParts ? { resolveSteerMessageParts } : {}),
     isEnded: args.isEnded,
+    rtkOutputCompression: args.rtkOutputCompression ?? true,
+    rtkFinopsLedger: args.rtkFinopsLedger !== undefined ? args.rtkFinopsLedger : getHostModelLedgerRemote(),
     ...(assembled.hasExposedMcp && args.mcpBridge
       ? { mcpTools: input.mcpTools, callMcpTool: (name, toolArgs, signal) => args.mcpBridge!.callTool(name, toolArgs, signal) }
       : {})

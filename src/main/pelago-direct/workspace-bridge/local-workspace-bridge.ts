@@ -31,6 +31,7 @@ import {
   resolveSandboxedWritePath
 } from '../pelago-direct-path-sandbox'
 import { scrubDirectToolText } from '../pelago-direct-output-sanitizer'
+import { applyPostScrubRtkFilterAndRecord } from '../pelago-direct-rtk-output-filter'
 import { execDirectGrep, execDirectListFiles } from '../pelago-direct-search-tools'
 import {
   DIRECT_SHELL_DEFAULT_TIMEOUT_MS,
@@ -229,13 +230,26 @@ export class LocalWorkspaceBridge implements DirectWorkspaceBridge {
         signal: args.signal
       })
       const secrets = args.vaultSecrets ?? []
-      const stdout = scrubDirectToolText(res.stdout, secrets)
-      const stderr = scrubDirectToolText(res.stderr, secrets)
+      const scrubbedStdout = scrubDirectToolText(res.stdout, secrets)
+      const scrubbedStderr = scrubDirectToolText(res.stderr, secrets)
+      // Tension B invariant: post-policy & post-DLP RTK compression + FinOps recording on WSL branch too.
+      const filtered = applyPostScrubRtkFilterAndRecord({
+        originalCommand: args.command,
+        scrubbedStdout,
+        scrubbedStderr,
+        enabled: args.rtkOutputCompression === true,
+        ledger: args.rtkFinopsLedger,
+        sessionId: args.sessionId,
+        botId: args.botId
+      })
+      const stdout = filtered.stdout
+      const stderr = filtered.stderr
       const sections: string[] = []
       if (res.timedOut) { sections.push(`[Timed out after ${timeoutMs}ms]`) }
       if (stdout.trim()) { sections.push(stdout.trimEnd()) }
       if (stderr.trim()) { sections.push(`[stderr]\n${stderr.trimEnd()}`) }
       if (res.outputTruncated) { sections.push('[Note: process output exceeded capture limit; tail shown.]') }
+      if (filtered.footerLine) { sections.push(filtered.footerLine) }
       sections.push(`exit_code=${res.code === null ? 'null' : String(res.code)}`)
       return {
         exitCode: res.code,
@@ -245,7 +259,8 @@ export class LocalWorkspaceBridge implements DirectWorkspaceBridge {
         stdout,
         stderr,
         combinedText: sections.join('\n'),
-        isError: res.timedOut || res.code !== 0 || Boolean(args.signal?.aborted)
+        isError: res.timedOut || res.code !== 0 || Boolean(args.signal?.aborted),
+        ...(filtered.metrics.applied ? { rtkCompression: filtered.metrics } : {})
       }
     }
     return runDirectSandboxedShell({
@@ -261,6 +276,7 @@ export class LocalWorkspaceBridge implements DirectWorkspaceBridge {
       baseEnv: args.baseEnv,
       vaultSecrets: args.vaultSecrets,
       rtkOutputCompression: args.rtkOutputCompression,
+      rtkFinopsLedger: args.rtkFinopsLedger,
       botId: args.botId
     })
   }

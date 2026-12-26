@@ -11,6 +11,7 @@ import {
   RuntimeHostAvailability,
   START_FAILURE_COOLDOWN_MS
 } from './desktop-script-runtime-availability'
+import { buildWindowsIsolatedPipeName } from '../../../computer-use/session-pipe-isolation'
 import { RuntimeClientError } from '../../runtime-client-error'
 import {
   isExecutionPolicyBlocked,
@@ -29,6 +30,7 @@ export type DesktopScriptRuntimeHostOptions = {
   requestTimeoutMs?: number
   idleShutdownMs?: number
   cooldownMs?: number
+  channelKey?: string
   now?: () => number
   warn?: (message: string) => void
 }
@@ -167,13 +169,20 @@ export class DesktopScriptRuntimeHost {
     }
     this.childReady = false
     this.childAnswered = false
+    const channelKey = this.options.channelKey?.trim()
+    const serveArgs = channelKey ? ['-Serve', '-ChannelKey', channelKey] : ['-Serve']
+    const env = channelKey
+      ? {
+          ...process.env,
+          PELAGO_CU_CHANNEL_KEY: channelKey,
+          PELAGO_CU_PIPE_NAME: buildWindowsIsolatedPipeName({ channelId: channelKey })
+        }
+      : process.env
     const channel: DesktopScriptServeChannel = startServeChannel(
       {
         program: (this.options.powerShellPath ?? windowsPowerShellPath)(),
-        args: windowsPowerShellRuntimeArgs(this.scriptPath, this.availability.executionPolicy, [
-          '-Serve'
-        ]),
-        env: process.env
+        args: windowsPowerShellRuntimeArgs(this.scriptPath, this.availability.executionPolicy, serveArgs),
+        env
       },
       this.options.spawn ?? spawnProcess,
       {

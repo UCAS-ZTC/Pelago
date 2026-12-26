@@ -23,6 +23,7 @@ import {
 import { botsRootFolder, localBotHomeFilesystem, type BotHomeFilesystem } from '../bot-home'
 import type { BotMemoryRecord } from '../bot-memory-record'
 import { readBotMemoryTopics } from '../bot-turn-memory-update'
+import { searchSharedBrainDerivedMemory } from '../memory-index/shared-memory-derived-index'
 import { readSafeZtcSharedFile, writeSafeZtcSharedFile } from './ztc-shared-safe-fs'
 import { readZtcSharedTopic } from './ztc-shared-topic-store'
 
@@ -311,7 +312,25 @@ export async function searchZtcSharedMemory(
     }
   }
   scored.sort((a, b) => b.score - a.score || a.order - b.order)
-  return scored.slice(0, 100).map(({ file, line }) => ({ file, line }))
+  const merged = scored.slice(0, 100).map(({ file, line }) => ({ file, line }))
+  if (fs === localBotHomeFilesystem) {
+    try {
+      const semantic = await searchSharedBrainDerivedMemory(trimmedQuery, { botsRoot, limit: 24 })
+      const seen = new Set(merged.map((m) => `${m.file}\0${m.line}`))
+      for (const hit of semantic.hits) {
+        if (hit.hybridScore <= 0) { continue }
+        const relFile = hit.sourceId.startsWith('shared:') ? hit.sourceId.slice(7) : ZTC_SHARED_MEMORY_FILE
+        const key = `${relFile}\0${hit.content}`
+        if (!seen.has(key)) {
+          seen.add(key)
+          merged.push({ file: relFile, line: hit.content })
+        }
+      }
+    } catch {
+      // Never let optional derived index issues block plain Markdown search.
+    }
+  }
+  return merged.slice(0, 100)
 }
 
 export {
