@@ -14,7 +14,8 @@ export function useNativeChatTurnStatus({
   isWorking,
   workingStartedAt,
   settledTurns,
-  thinking = false
+  thinking = false,
+  transitionReason
 }: {
   /** Each row's turn, as `nativeChatTurnMembership` places it. */
   turnKeys: readonly (string | undefined)[]
@@ -26,6 +27,8 @@ export function useNativeChatTurnStatus({
   settledTurns?: NativeChatSettledTurns | null
   /** Whether the turn is reasoning right now, derived from its journal content. */
   thinking?: boolean
+  /** Explicit sync reason: `'reset'` prevents synthesizing a completion duration on idle drop. */
+  transitionReason?: string
 }): {
   active: NativeChatTurnStatus | null
   completedByTurn: Readonly<Record<string, NativeChatTurnStatus>>
@@ -44,10 +47,11 @@ export function useNativeChatTurnStatus({
         validTurnKeys,
         isWorking,
         workingStartedAt,
+        transitionReason,
         now: Date.now()
       })
     )
-  }, [activeTurnKey, isWorking, validTurnKeys, workingStartedAt])
+  }, [activeTurnKey, isWorking, transitionReason, validTurnKeys, workingStartedAt])
 
   // Stable identity keeps status-only renders from rebuilding transcript slots.
   return useMemo(

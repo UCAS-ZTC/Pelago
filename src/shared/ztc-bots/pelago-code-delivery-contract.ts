@@ -20,6 +20,24 @@ export type PelagoCodeDeliveryCheck = {
   timedOut?: boolean
 }
 
+export type PelagoCodeDeliveryPrLifecycleState =
+  | 'draft'
+  | 'open'
+  | 'review'
+  | 'checks_pending'
+  | 'merging'
+  | 'settled'
+  | 'ci_failed'
+  | 'escalated'
+
+export type PelagoCodeDeliveryPullRequest = {
+  url: string
+  number?: number
+  state: PelagoCodeDeliveryPrLifecycleState
+  fixAttempts?: number
+  escalationReason?: string
+}
+
 export type PelagoCodeDeliverySummary = {
   worktreeId: string
   repoId?: string
@@ -35,6 +53,7 @@ export type PelagoCodeDeliverySummary = {
   files: PelagoCodeDeliveryFileStat[]
   checks: PelagoCodeDeliveryCheck[]
   dispatchId?: string
+  pullRequest?: PelagoCodeDeliveryPullRequest
   mergedIntoBranch?: string
   mergedAt?: string
   mergedCommitSha?: string
@@ -52,6 +71,43 @@ const VALID_FILE_STATUSES = new Set<PelagoCodeDeliveryFileStatus>([
   'renamed',
   'untracked'
 ])
+
+const VALID_PR_STATES = new Set<PelagoCodeDeliveryPrLifecycleState>([
+  'draft',
+  'open',
+  'review',
+  'checks_pending',
+  'merging',
+  'settled',
+  'ci_failed',
+  'escalated'
+])
+
+function parsePullRequestSummary(raw: unknown): PelagoCodeDeliveryPullRequest | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return undefined
+  }
+  const row = raw as Record<string, unknown>
+  const url = boundedStr(row.url, 512)
+  const state =
+    typeof row.state === 'string' &&
+    VALID_PR_STATES.has(row.state as PelagoCodeDeliveryPrLifecycleState)
+      ? (row.state as PelagoCodeDeliveryPrLifecycleState)
+      : null
+  if (!url || !state) {
+    return undefined
+  }
+  const number = nonNegInt(row.number)
+  const fixAttempts = nonNegInt(row.fixAttempts)
+  const escalationReason = boundedStr(row.escalationReason, 256)
+  return {
+    url,
+    ...(number !== undefined && number > 0 ? { number } : {}),
+    state,
+    ...(fixAttempts !== undefined ? { fixAttempts } : {}),
+    ...(escalationReason ? { escalationReason } : {})
+  }
+}
 
 const UNSAFE_DELIVERY_TEXT_RE =
   /[\p{Cc}\u200b-\u200f\u2028\u2029\u202a-\u202e\u2060-\u206f\ufeff]/gu
@@ -145,6 +201,7 @@ export function parsePelagoCodeDeliverySummary(raw: unknown): PelagoCodeDelivery
   const baseCommit = boundedStr(obj.baseCommit, 128)
   const headCommit = boundedStr(obj.headCommit, 128)
   const dispatchId = boundedStr(obj.dispatchId, 128)
+  const pullRequest = parsePullRequestSummary(obj.pullRequest)
   const mergedIntoBranch = boundedStr(obj.mergedIntoBranch, 256)
   const mergedAt = boundedStr(obj.mergedAt, 64)
   const mergedCommitSha = boundedStr(obj.mergedCommitSha, 128)
@@ -165,6 +222,7 @@ export function parsePelagoCodeDeliverySummary(raw: unknown): PelagoCodeDelivery
     files,
     checks,
     ...(dispatchId ? { dispatchId } : {}),
+    ...(pullRequest ? { pullRequest } : {}),
     ...(mergedIntoBranch ? { mergedIntoBranch } : {}),
     ...(mergedAt ? { mergedAt } : {}),
     ...(mergedCommitSha ? { mergedCommitSha } : {}),

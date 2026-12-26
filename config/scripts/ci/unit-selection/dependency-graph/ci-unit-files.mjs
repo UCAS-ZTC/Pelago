@@ -10,6 +10,7 @@ export const UNIT_INCLUDE = [
   'config/scripts/**/*.test.ts',
   'config/scripts/**/*.test.mjs',
   'tests/tools/**/*.test.mjs',
+  'tests/eval/**/*.test.ts',
   'tests/e2e/**/*.unit.test.ts'
 ]
 

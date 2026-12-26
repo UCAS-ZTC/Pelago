@@ -41,7 +41,8 @@ export type NativeChatMorphCoyoteGuard = {
  */
 export function useNativeChatMorphCoyoteGuard(
   isWorking: boolean,
-  scopeKey?: string
+  scopeKey?: string,
+  transitionReason?: string
 ): NativeChatMorphCoyoteGuard {
   const prevRef = useRef<{ isWorking: boolean; scopeKey: string | undefined }>({
     isWorking,
@@ -55,7 +56,8 @@ export function useNativeChatMorphCoyoteGuard(
     const scopeChanged = prev.scopeKey !== scopeKey
     prevRef.current = { isWorking, scopeKey }
 
-    if (scopeChanged || isWorking) {
+    // Bare `reason: 'reset'` syncs are state replacements, never turn-completion transitions.
+    if (scopeChanged || isWorking || transitionReason === 'reset') {
       morphEndedAtRef.current = null
       setPointerGuarded(false)
       return
@@ -70,7 +72,7 @@ export function useNativeChatMorphCoyoteGuard(
       return () => window.clearTimeout(timer)
     }
     return undefined
-  }, [isWorking, scopeKey])
+  }, [isWorking, scopeKey, transitionReason])
 
   const shouldBlock = useCallback(
     (source: MorphCoyoteSubmitSource, now: number = Date.now()): boolean => {

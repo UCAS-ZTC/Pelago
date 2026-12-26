@@ -80,7 +80,8 @@ export function NativeChatMessageList({
   botHome,
   turnBot,
   structuredAttachments = false,
-  workerChip
+  workerChip,
+  lastTransitionReason
 }: NativeChatMessageListProps): React.JSX.Element {
   const receipts = useNativeChatQuestionReceipts(journalItems)
   const scrollRef = useRef<HTMLDivElement | null>(null)
@@ -144,7 +145,8 @@ export function NativeChatMessageList({
     isWorking: turnWorking,
     workingStartedAt,
     settledTurns,
-    thinking
+    thinking,
+    transitionReason: lastTransitionReason
   })
   // Only unshown prompts need a waiting tail row; prompt cards explain their own wait.
   const { tailRow, waitingFor } = useNativeChatTranscriptTail(working, awaitingInput, {

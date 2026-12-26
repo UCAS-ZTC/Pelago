@@ -36,6 +36,7 @@ export function createReadOwner(
     }
   }
   const store = createStructuredAgentSessionReadSnapshotStore({
+    sessionId,
     emit,
     observeActivity: (state) => activity.observe(state),
     canTrim: () => !disposed && historyReaders.size === 0

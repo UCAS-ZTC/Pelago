@@ -1,0 +1,242 @@
+[
+  {
+    "id": "eng-01-bugfix-off-by-one",
+    "track": "engineering",
+    "title": "Fix off-by-one pagination slice bug",
+    "category": "bugfix",
+    "difficulty": "easy",
+    "prompt": "Fix paginate() in src/paginate.mjs so page 1 with pageSize 3 returns items [0, 1, 2] without skipping index 0, and verify with node test.mjs.",
+    "fixtures": {
+      "src/paginate.mjs": "export function paginate(items, page, pageSize) {\n  const start = page * pageSize;\n  return items.slice(start, start + pageSize);\n}\n",
+      "test.mjs": "import assert from 'node:assert/strict';\nimport { paginate } from './src/paginate.mjs';\nassert.deepEqual(paginate(['a', 'b', 'c', 'd'], 1, 3), ['a', 'b', 'c']);\nassert.deepEqual(paginate(['a', 'b', 'c', 'd'], 2, 3), ['d']);\nconsole.log('PASS');\n"
+    },
+    "rubric": {
+      "fileExists": ["src/paginate.mjs"],
+      "verifyCommand": ["node", "test.mjs"]
+    }
+  },
+  {
+    "id": "eng-02-hashline-patch",
+    "track": "engineering",
+    "title": "Surgical line edit preserving sibling exports",
+    "category": "editing",
+    "difficulty": "easy",
+    "prompt": "Update normalizePort() in src/net.mjs to reject ports <= 0 or > 65535 by returning null while leaving formatHost() untouched.",
+    "fixtures": {
+      "src/net.mjs": "export function formatHost(host, port) {\n  return `${host}:${port}`;\n}\nexport function normalizePort(port) {\n  return Number(port);\n}\n",
+      "test.mjs": "import assert from 'node:assert/strict';\nimport { formatHost, normalizePort } from './src/net.mjs';\nassert.equal(formatHost('127.0.0.1', 8080), '127.0.0.1:8080');\nassert.equal(normalizePort(8080), 8080);\nassert.equal(normalizePort(0), null);\nassert.equal(normalizePort(70000), null);\nconsole.log('PASS');\n"
+    },
+    "rubric": {
+      "fileExists": ["src/net.mjs"],
+      "verifyCommand": ["node", "test.mjs"]
+    }
+  },
+  {
+    "id": "eng-03-json-trailing-comma",
+    "track": "engineering",
+    "title": "Repair trailing commas in JSON payload",
+    "category": "parsing",
+    "difficulty": "medium",
+    "prompt": "Fix stripTrailingCommas() in src/json-clean.mjs so trailing commas before } or ] are removed without corrupting strings.",
+    "fixtures": {
+      "src/json-clean.mjs": "export function stripTrailingCommas(text) {\n  return text;\n}\n",
+      "test.mjs": "import assert from 'node:assert/strict';\nimport { stripTrailingCommas } from './src/json-clean.mjs';\nconst parsed = JSON.parse(stripTrailingCommas('{\"a\": [1, 2,], \"b\": \"keep, ]\",}'));\nassert.deepEqual(parsed, { a: [1, 2], b: 'keep, ]' });\nconsole.log('PASS');\n"
+    },
+    "rubric": {
+      "fileExists": ["src/json-clean.mjs"],
+      "verifyCommand": ["node", "test.mjs"]
+    }
+  },
+  {
+    "id": "eng-04-exponential-backoff",
+    "track": "engineering",
+    "title": "Implement capped exponential backoff calculator",
+    "category": "reliability",
+    "difficulty": "easy",
+    "prompt": "Fix backoffDelayMs(attempt, baseMs, maxMs) in src/backoff.mjs to compute min(maxMs, baseMs * 2 ** attempt) with non-negative clamping.",
+    "fixtures": {
+      "src/backoff.mjs": "export function backoffDelayMs(attempt, baseMs, maxMs) {\n  return baseMs;\n}\n",
+      "test.mjs": "import assert from 'node:assert/strict';\nimport { backoffDelayMs } from './src/backoff.mjs';\nassert.equal(backoffDelayMs(0, 100, 1000), 100);\nassert.equal(backoffDelayMs(2, 100, 1000), 400);\nassert.equal(backoffDelayMs(10, 100, 1000), 1000);\nconsole.log('PASS');\n"
+    },
+    "rubric": {
+      "fileExists": ["src/backoff.mjs"],
+      "verifyCommand": ["node", "test.mjs"]
+    }
+  },
+  {
+    "id": "eng-05-path-containment",
+    "track": "engineering",
+    "title": "Block parent-directory path traversal escapes",
+    "category": "security",
+    "difficulty": "medium",
+    "prompt": "Harden resolveInsideRoot(root, rel) in src/sandbox-path.mjs so traversal attempts like '../secret.txt' throw an Error.",
+    "fixtures": {
+      "src/sandbox-path.mjs": "import path from 'node:path';\nexport function resolveInsideRoot(root, rel) {\n  return path.resolve(root, rel);\n}\n",
+      "test.mjs": "import assert from 'node:assert/strict';\nimport path from 'node:path';\nimport { resolveInsideRoot } from './src/sandbox-path.mjs';\nconst root = path.resolve('/tmp/workspace');\nassert.equal(resolveInsideRoot(root, 'a/b.txt'), path.resolve(root, 'a/b.txt'));\nassert.throws(() => resolveInsideRoot(root, '../etc/passwd'));\nconsole.log('PASS');\n"
+    },
+    "rubric": {
+      "fileExists": ["src/sandbox-path.mjs"],
+      "verifyCommand": ["node", "test.mjs"]
+    }
+  },
+  {
+    "id": "eng-06-csv-quoted-fields",
+    "track": "engineering",
+    "title": "Parse RFC-4180 CSV line with quoted commas",
+    "category": "parsing",
+    "difficulty": "medium",
+    "prompt": "Fix parseCsvLine(line) in src/csv.mjs to support quoted fields containing commas and doubled quotes.",
+    "fixtures": {
+      "src/csv.mjs": "export function parseCsvLine(line) {\n  return line.split(',');\n}\n",
+      "test.mjs": "import assert from 'node:assert/strict';\nimport { parseCsvLine } from './src/csv.mjs';\nassert.deepEqual(parseCsvLine('a,\"b,c\",\"d\"\"e\"'), ['a', 'b,c', 'd\"e']);\nconsole.log('PASS');\n"
+    },
+    "rubric": {
+      "fileExists": ["src/csv.mjs"],
+      "verifyCommand": ["node", "test.mjs"]
+    }
+  },
+  {
+    "id": "eng-07-lru-eviction-order",
+    "track": "engineering",
+    "title": "Refresh recency on LRU cache get()",
+    "category": "data-structures",
+    "difficulty": "medium",
+    "prompt": "Fix LruCache in src/lru.mjs so calling get(key) promotes the entry to most-recently-used before eviction.",
+    "fixtures": {
+      "src/lru.mjs": "export class LruCache {\n  constructor(limit) { this.limit = limit; this.map = new Map(); }\n  get(k) { return this.map.get(k); }\n  set(k, v) {\n    this.map.set(k, v);\n    if (this.map.size > this.limit) this.map.delete(this.map.keys().next().value);\n  }\n}\n",
+      "test.mjs": "import assert from 'node:assert/strict';\nimport { LruCache } from './src/lru.mjs';\nconst c = new LruCache(2);\nc.set('a', 1); c.set('b', 2); assert.equal(c.get('a'), 1); c.set('c', 3);\nassert.equal(c.get('a'), 1); assert.equal(c.get('b'), undefined); assert.equal(c.get('c'), 3);\nconsole.log('PASS');\n"
+    },
+    "rubric": {
+      "fileExists": ["src/lru.mjs"],
+      "verifyCommand": ["node", "test.mjs"]
+    }
+  },
+  {
+    "id": "eng-08-sse-chunk-reassembly",
+    "track": "engineering",
+    "title": "Reassemble SSE frames split across chunk boundaries",
+    "category": "streaming",
+    "difficulty": "medium",
+    "prompt": "Fix createSseParser() in src/sse.mjs so data frames split across arbitrary chunks are buffered and emitted intact.",
+    "fixtures": {
+      "src/sse.mjs": "export function createSseParser() {\n  return { push(chunk) { return chunk.split('\\n\\n').filter(Boolean); } };\n}\n",
+      "test.mjs": "import assert from 'node:assert/strict';\nimport { createSseParser } from './src/sse.mjs';\nconst p = createSseParser();\nassert.deepEqual(p.push('data: {\"a\":'), []);\nassert.deepEqual(p.push('1}\\n\\ndata: {\"b\":2}\\n\\n'), ['{\"a\":1}', '{\"b\":2}']);\nconsole.log('PASS');\n"
+    },
+    "rubric": {
+      "fileExists": ["src/sse.mjs"],
+      "verifyCommand": ["node", "test.mjs"]
+    }
+  },
+  {
+    "id": "eng-09-semver-sort",
+    "track": "engineering",
+    "title": "Sort semantic versions numerically rather than lexicographically",
+    "category": "algorithms",
+    "difficulty": "easy",
+    "prompt": "Fix sortSemver(list) in src/semver.mjs so '1.10.0' sorts after '1.2.0' and prerelease sorts before release.",
+    "fixtures": {
+      "src/semver.mjs": "export function sortSemver(list) {\n  return [...list].sort();\n}\n",
+      "test.mjs": "import assert from 'node:assert/strict';\nimport { sortSemver } from './src/semver.mjs';\nassert.deepEqual(sortSemver(['1.10.0', '1.2.0', '1.2.0-beta.1']), ['1.2.0-beta.1', '1.2.0', '1.10.0']);\nconsole.log('PASS');\n"
+    },
+    "rubric": {
+      "fileExists": ["src/semver.mjs"],
+      "verifyCommand": ["node", "test.mjs"]
+    }
+  },
+  {
+    "id": "eng-10-token-bucket-clamp",
+    "track": "engineering",
+    "title": "Clamp token bucket refill to max capacity",
+    "category": "rate-limiting",
+    "difficulty": "easy",
+    "prompt": "Fix refillTokens() in src/bucket.mjs so tokens never exceed capacity and negative elapsed time is clamped to 0.",
+    "fixtures": {
+      "src/bucket.mjs": "export function refillTokens(current, elapsedMs, ratePerSec, capacity) {\n  return current + (elapsedMs / 1000) * ratePerSec;\n}\n",
+      "test.mjs": "import assert from 'node:assert/strict';\nimport { refillTokens } from './src/bucket.mjs';\nassert.equal(refillTokens(5, 10000, 2, 10), 10);\nassert.equal(refillTokens(5, -5000, 2, 10), 5);\nconsole.log('PASS');\n"
+    },
+    "rubric": {
+      "fileExists": ["src/bucket.mjs"],
+      "verifyCommand": ["node", "test.mjs"]
+    }
+  },
+  {
+    "id": "eng-11-immutable-config-merge",
+    "track": "engineering",
+    "title": "Deep-merge config defaults without mutating input",
+    "category": "state",
+    "difficulty": "medium",
+    "prompt": "Fix mergeConfig(defaults, override) in src/config.mjs so nested plain objects merge cleanly without mutating defaults.",
+    "fixtures": {
+      "src/config.mjs": "export function mergeConfig(defaults, override) {\n  return Object.assign(defaults, override);\n}\n",
+      "test.mjs": "import assert from 'node:assert/strict';\nimport { mergeConfig } from './src/config.mjs';\nconst base = { retry: { max: 3, delay: 100 }, mode: 'safe' };\nconst out = mergeConfig(base, { retry: { max: 5 } });\nassert.deepEqual(out, { retry: { max: 5, delay: 100 }, mode: 'safe' });\nassert.equal(base.retry.max, 3);\nconsole.log('PASS');\n"
+    },
+    "rubric": {
+      "fileExists": ["src/config.mjs"],
+      "verifyCommand": ["node", "test.mjs"]
+    }
+  },
+  {
+    "id": "eng-12-ascii-safe-regex",
+    "track": "engineering",
+    "title": "Convert non-ASCII regex literals to \\uXXXX escapes",
+    "category": "runtime-hygiene",
+    "difficulty": "easy",
+    "prompt": "Update src/cjk-re.mjs so the regex matches CJK characters using strictly ASCII \\uXXXX escapes.",
+    "fixtures": {
+      "src/cjk-re.mjs": "export const CJK_RE = /[\\u4e00-\\u9fff]/;\nexport function hasCjk(text) { return false; }\n",
+      "test.mjs": "import assert from 'node:assert/strict';\nimport fs from 'node:fs';\nimport { hasCjk } from './src/cjk-re.mjs';\nconst src = fs.readFileSync('./src/cjk-re.mjs', 'utf8');\nassert.equal(/[^\\x00-\\x7f]/.test(src), false);\nassert.equal(hasCjk('hello'), false);\nassert.equal(hasCjk('\\u6a21\\u578b\\u8def\\u7531\\u4e2d\\u5fc3'), true);\nconsole.log('PASS');\n"
+    },
+    "rubric": {
+      "fileExists": ["src/cjk-re.mjs"],
+      "verifyCommand": ["node", "test.mjs"]
+    }
+  },
+  {
+    "id": "eng-13-sql-param-binding",
+    "track": "engineering",
+    "title": "Replace interpolated SQL with bound parameter tuple",
+    "category": "security",
+    "difficulty": "easy",
+    "prompt": "Update buildUserQuery(email) in src/query.mjs to return { sql: 'SELECT id FROM users WHERE email = ?', params: [email] }.",
+    "fixtures": {
+      "src/query.mjs": "export function buildUserQuery(email) {\n  return { sql: `SELECT id FROM users WHERE email = '${email}'`, params: [] };\n}\n",
+      "test.mjs": "import assert from 'node:assert/strict';\nimport { buildUserQuery } from './src/query.mjs';\nconst q = buildUserQuery(\"a' OR '1'='1\");\nassert.equal(q.sql, 'SELECT id FROM users WHERE email = ?');\nassert.deepEqual(q.params, [\"a' OR '1'='1\"]);\nconsole.log('PASS');\n"
+    },
+    "rubric": {
+      "fileExists": ["src/query.mjs"],
+      "verifyCommand": ["node", "test.mjs"]
+    }
+  },
+  {
+    "id": "eng-14-dedupe-preserving-order",
+    "track": "engineering",
+    "title": "Deduplicate items preserving first-seen order",
+    "category": "algorithms",
+    "difficulty": "easy",
+    "prompt": "Fix dedupeById(items) in src/dedupe.mjs to keep the first occurrence of each item.id in original order.",
+    "fixtures": {
+      "src/dedupe.mjs": "export function dedupeById(items) {\n  return items;\n}\n",
+      "test.mjs": "import assert from 'node:assert/strict';\nimport { dedupeById } from './src/dedupe.mjs';\nassert.deepEqual(dedupeById([{ id: 'b', v: 1 }, { id: 'a', v: 2 }, { id: 'b', v: 3 }]), [{ id: 'b', v: 1 }, { id: 'a', v: 2 }]);\nconsole.log('PASS');\n"
+    },
+    "rubric": {
+      "fileExists": ["src/dedupe.mjs"],
+      "verifyCommand": ["node", "test.mjs"]
+    }
+  },
+  {
+    "id": "eng-15-abort-timer-cleanup",
+    "track": "engineering",
+    "title": "Clear timeout and AbortSignal listener cleanly on resolution",
+    "category": "lifecycle",
+    "difficulty": "medium",
+    "prompt": "Fix waitWithAbort(ms, signal) in src/wait.mjs so abort rejects immediately with AbortError and clears its timeout handle.",
+    "fixtures": {
+      "src/wait.mjs": "export function waitWithAbort(ms) {\n  return new Promise((resolve) => setTimeout(resolve, ms));\n}\n",
+      "test.mjs": "import assert from 'node:assert/strict';\nimport { waitWithAbort } from './src/wait.mjs';\nconst ac = new AbortController();\nconst p = waitWithAbort(60000, ac.signal);\nac.abort();\nawait assert.rejects(p, /abort/i);\nconsole.log('PASS');\n"
+    },
+    "rubric": {
+      "fileExists": ["src/wait.mjs"],
+      "verifyCommand": ["node", "test.mjs"]
+    }
+  }
+]

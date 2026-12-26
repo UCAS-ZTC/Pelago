@@ -6,14 +6,17 @@ import {
   type StructuredAgentSessionAction,
   type StructuredAgentSessionState
 } from '../../../../../../../shared/agent-session/view/live-read/structured-agent-session-reducer'
+import { auditStructuredSessionTransition } from '@/store/diagnostics/structured-session-vanish-audit'
 import type { StructuredAgentSessionReadSnapshot } from './structured-agent-session-read-owner-contract'
 
 /** Owns the mutable read snapshot and reduction transitions for one structured session read owner. */
 export function createStructuredAgentSessionReadSnapshotStore({
+  sessionId = 'structured-session',
   emit,
   observeActivity,
   canTrim
 }: {
+  sessionId?: string
   emit: () => void
   observeActivity: (state: StructuredAgentSessionState) => void
   canTrim: () => boolean
@@ -33,7 +36,8 @@ export function createStructuredAgentSessionReadSnapshotStore({
     emit()
   }
   const apply = (action: StructuredAgentSessionAction): void => {
-    const state = reduceStructuredAgentSession(snapshot.state, action, Date.now())
+    const reduced = reduceStructuredAgentSession(snapshot.state, action, Date.now())
+    const state = auditStructuredSessionTransition(snapshot.state, reduced, action, sessionId)
     if (
       state.submissions !== snapshot.state.submissions ||
       state.queuedMessages !== snapshot.state.queuedMessages

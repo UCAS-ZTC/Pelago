@@ -111,6 +111,7 @@ export function useStructuredAgentSessionTransportState(
     /** Working only because the queue is about to send: nothing is in flight to stop yet. */
     queueSendsNext,
     backgroundTasks,
-    conversationBusy: Boolean(turnId || backgroundTasks.isMonitoring)
+    conversationBusy: Boolean(turnId || backgroundTasks.isMonitoring),
+    lastTransitionReason: enabled ? state.lastTransitionReason : undefined
   }
 }

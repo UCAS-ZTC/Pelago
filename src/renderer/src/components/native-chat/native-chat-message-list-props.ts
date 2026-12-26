@@ -57,4 +57,6 @@ export type NativeChatMessageListProps = {
   runtimeContext?: RuntimeFileOperationArgs | null
   /** A bot Chat's kickoff view, and a new bot's first screen over the transcript. */
   botHome?: NativeChatBotKickoffView
+  /** Explicit sync reason: `'reset'` suppresses completion side-effects on idle transitions. */
+  lastTransitionReason?: string
 }

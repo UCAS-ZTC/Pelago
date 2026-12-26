@@ -169,6 +169,7 @@ export function reduceNativeChatTurnTiming(
     validTurnKeys,
     isWorking,
     workingStartedAt,
+    transitionReason,
     now
   }: {
     activeTurnKey: string
@@ -177,6 +178,8 @@ export function reduceNativeChatTurnTiming(
     validTurnKeys: ReadonlySet<string>
     isWorking: boolean
     workingStartedAt?: number | null
+    /** Bare `'reset'` syncs must not synthesize local turn-completion durations. */
+    transitionReason?: string
     now: number
   }
 ): NativeChatTurnTimingByTurn {
@@ -215,6 +218,14 @@ export function reduceNativeChatTurnTiming(
 
   if (timing?.workedSeconds != null) {
     return retained
+  }
+  if (transitionReason === 'reset') {
+    if (!timing) {
+      return retained
+    }
+    const next = { ...retained }
+    delete (next as Record<string, NativeChatTurnTiming>)[activeTurnKey]
+    return next
   }
   const startedAt = timing?.startedAt ?? workingStartedAt
   if (startedAt == null) {

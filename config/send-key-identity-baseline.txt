@@ -1,0 +1,4 @@
+# Unsafe mutable-index or transient JSX row keys in structured chat message list rendering.
+# This is a RATCHET: counts may only go DOWN (target: 0). Key message rows by stable
+# `clientMessageId` (agentJournalSubmissionKey) / `nativeChatSlotKey(slot)` / `message.id`.
+# Prune after a fix: pnpm check:send-key-identity-ratchet --prune

@@ -25,6 +25,8 @@ export type AgentSessionTurnCompletion = {
   failure?: AgentSessionFailureFact
   /** The turn's last words were a bot's quiet marker: it finished with nothing to tell anyone. */
   quiet?: true
+  /** Explicit sync reason: `'reset'` must never trigger turn-completion notifications or side-effects. */
+  reason?: 'reset' | 'turn-end'
 }
 
 /** Emit one host-commit edge per newly pending prompt, usually mid-turn; pending revisions retain identity and emit nothing. */

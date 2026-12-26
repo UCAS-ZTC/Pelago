@@ -4,8 +4,10 @@ import { isOrcaSessionId } from '../../../shared/agent-session/identity/orca-ses
 import { fenceQuotedText } from '../../../shared/quoted-text-fence'
 import type {
   PelagoCodeDeliveryFileStat,
+  PelagoCodeDeliveryPullRequest,
   PelagoCodeDeliverySummary
 } from '../../../shared/ztc-bots/pelago-code-delivery-contract'
+import type { PelagoPrTrackRecord } from '../pelago-pr-ci/pelago-pr-ci-types'
 import { MAX_CODE_DELIVERY_FILES } from '../../../shared/ztc-bots/pelago-code-delivery-contract'
 import { getDefaultBaseRefAsync } from '../../git/refs/resolution/repo-default-base-ref'
 import { getBranchCompare } from '../../git/source-control/comparisons/branch-compare'
@@ -235,6 +237,24 @@ export async function collectCodeDeliveryForSession(
   return all[0] ?? null
 }
 
+/** Attaches deterministic PR/CI lifecycle state from PelagoPrCiSupervisor onto a code delivery summary. */
+export function attachPullRequestStateToDelivery(
+  codeDelivery: PelagoCodeDeliverySummary,
+  record: Pick<
+    PelagoPrTrackRecord,
+    'prUrl' | 'prNumber' | 'lifecycleState' | 'fixAttempts' | 'escalationReason'
+  >
+): PelagoCodeDeliverySummary {
+  const pullRequest: PelagoCodeDeliveryPullRequest = {
+    url: record.prUrl,
+    ...(record.prNumber !== undefined && record.prNumber > 0 ? { number: record.prNumber } : {}),
+    state: record.lifecycleState,
+    ...(record.fixAttempts > 0 ? { fixAttempts: record.fixAttempts } : {}),
+    ...(record.escalationReason ? { escalationReason: record.escalationReason } : {})
+  }
+  return { ...codeDelivery, pullRequest }
+}
+
 /** Formats a fenced, prompt-injection-safe summary of `codeDelivery` for superior / coordinator wakeups. */
 export function formatCodeDeliveryPromptLines(
   codeDelivery: PelagoCodeDeliverySummary,
@@ -248,6 +268,15 @@ export function formatCodeDeliveryPromptLines(
   const statText = `${codeDelivery.changedFileCount} file(s), +${codeDelivery.addedLines}/-${codeDelivery.removedLines}`
   const header = `${indent}Code Delivery (${repoPrefix}branch \`${safeBranch}\`${safeBaseRef ? ` vs \`${safeBaseRef}\`` : ''} · worktree \`${safeWorktreeId}\` · ${statText}):`
   const detailLines: string[] = []
+  if (codeDelivery.pullRequest) {
+    const pr = codeDelivery.pullRequest
+    const prRef = pr.number ? `PR #${pr.number}` : 'PR'
+    const attemptsPart = pr.fixAttempts ? ` · auto-fix=${pr.fixAttempts}` : ''
+    const escalationPart = pr.escalationReason ? ` · escalated=${cleanInlineLabel(pr.escalationReason)}` : ''
+    detailLines.push(
+      `${prRef} [${pr.state}] ${cleanInlineLabel(pr.url)}${attemptsPart}${escalationPart}`
+    )
+  }
   for (const f of codeDelivery.files.slice(0, 10)) {
     const statSuffix =
       typeof f.addedLines === 'number' || typeof f.removedLines === 'number'

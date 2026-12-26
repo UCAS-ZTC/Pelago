@@ -163,7 +163,11 @@ export function agentSessionAttentionNews(
   if (edge.type === 'prompt') {
     return { agentState: 'blocked' }
   }
-  const { outcome, awaitingUser, quiet } = edge.completion
+  const { outcome, awaitingUser, quiet, reason } = edge.completion
+  // Bare reset syncs must never fire completion notifications, unread counters, or sound effects.
+  if (reason === 'reset') {
+    return null
+  }
   // ABSENT OUTCOME IS UNKNOWN: a host that predates the field must not read as any verdict.
   if (!AGENT_JOURNAL_TURN_OUTCOMES.includes(outcome)) {
     return null

@@ -1,68 +1,23 @@
 import { trimStructuredAgentSessionHistory } from './structured-agent-session-history-retention'
 import type { AgentSessionCurrentRequestsMarker } from '../../requests/agent-session-current-requests-wire'
-import {
-  hostClockField,
-  replacePage,
-  mergeItems,
-  mergeLiveItems,
-  liveItemsWithinWindow,
-  hasOlderAfterMerge
-} from '../structured-agent-session-history-state'
-import {
-  currentRequestsAfterEvent,
-  currentRequestsState,
-  applyCurrentRequestsMarker,
-  type AgentSessionCurrentRequestsState
-} from '../../requests/agent-session-current-requests'
+import { hostClockField, replacePage, mergeItems, mergeLiveItems, liveItemsWithinWindow, hasOlderAfterMerge } from '../structured-agent-session-history-state'
+import { currentRequestsAfterEvent, currentRequestsState, applyCurrentRequestsMarker, type AgentSessionCurrentRequestsState } from '../../requests/agent-session-current-requests'
 import type { AgentJournalCursor } from '../../journal/agent-session-journal-identity'
-import {
-  admitsAgentSessionBatch,
-  isNoopAgentSessionBatch,
-  liveContextUsageAfterBatch,
-  liveContextUsageAfterSnapshot
-} from './structured-agent-session-batch-admission'
-import type {
-  AgentJournalRenderItem,
-  AgentJournalSubmission
-} from '../../journal/agent-session-journal-types'
-import type {
-  AgentSessionSlashCommand,
-  AgentSessionHistoryPage,
-  AgentSessionLatestTurn,
-  AgentSessionPromptSuggestion,
-  AgentSessionSubscribeEvent,
-  AgentSessionTurnActivity
-} from '../../agent-session-wire'
-import type {
-  AgentSessionQueuedMessage,
-  AgentSessionQueuePause
-} from '../../requests/agent-session-queued-message-wire'
+import { admitsAgentSessionBatch, isNoopAgentSessionBatch, liveContextUsageAfterBatch, liveContextUsageAfterSnapshot } from './structured-agent-session-batch-admission'
+import type { AgentJournalRenderItem, AgentJournalSubmission } from '../../journal/agent-session-journal-types'
+import type { AgentSessionSlashCommand, AgentSessionHistoryPage, AgentSessionLatestTurn, AgentSessionPromptSuggestion, AgentSessionSubscribeEvent, AgentSessionTurnActivity } from '../../agent-session-wire'
+import type { AgentSessionQueuedMessage, AgentSessionQueuePause } from '../../requests/agent-session-queued-message-wire'
 import type { AgentSessionBackgroundTaskState } from '../../background-tasks/agent-session-background-task-wire'
 import type { AgentSessionRefusalReference } from '../../failures/agent-session-wire-refusals'
 import { admitAgentSessionBackgroundTaskState } from '../../background-tasks/agent-session-background-task-state-admission'
-import {
-  LIVE_TRIM_SLACK_OWN_ITEMS,
-  MAX_RETAINED_ITEMS,
-  MAX_RETAINED_OWN_ITEMS,
-  mergeSubmissions,
-  ownItemCount,
-  trimRetainedItems
-} from '../structured-agent-session-item-retention'
+import { LIVE_TRIM_SLACK_OWN_ITEMS, MAX_RETAINED_ITEMS, MAX_RETAINED_OWN_ITEMS, mergeSubmissions, ownItemCount, trimRetainedItems } from '../structured-agent-session-item-retention'
 import { readAgentJournalTurn } from '../../lifecycle/records/agent-session-turn-record'
 import { agentSessionHasOlderTranscript } from '../../conversation-context/agent-session-context-clear'
 import type { AgentSessionContextUsage } from '../../conversation-context/agent-session-context-usage'
 import { queuePublicationRetainingMail } from './retain-queued-mail-blocks'
-import {
-  actionablePromptIdsAfterStructuredAgentSessionBatch,
-  hostWorkingAfterStructuredAgentSessionBatch,
-  latestTurnAfterStructuredAgentSessionBatch
-} from '../structured-agent-session-live-turn'
-import {
-  foldStructuredAgentSubagentRoster,
-  foldStructuredAgentSubagentRosterPage,
-  NO_STRUCTURED_AGENT_SUBAGENT_ROSTER,
-  type StructuredAgentSubagentRoster
-} from '../structured-agent-session-subagent-roster'
+import { actionablePromptIdsAfterStructuredAgentSessionBatch, hostWorkingAfterStructuredAgentSessionBatch, latestTurnAfterStructuredAgentSessionBatch } from '../structured-agent-session-live-turn'
+import { foldStructuredAgentSubagentRoster, foldStructuredAgentSubagentRosterPage, NO_STRUCTURED_AGENT_SUBAGENT_ROSTER, type StructuredAgentSubagentRoster } from '../structured-agent-session-subagent-roster'
+import type { StructuredAgentSessionTransitionReason } from './structured-agent-session-transition-reason'
 
 /** Sample hostNow/receivedAt to convert host turn starts into client-clock anchors when attaching mid-turn. */
 export type StructuredAgentHostClock = {
@@ -111,6 +66,8 @@ export type StructuredAgentSessionState = AgentSessionCurrentRequestsState & {
   working?: boolean
   /** Bump when a live turn revision falls outside the window so whole-journal turn readers refresh. */
   unloadedTurnRevisions?: number
+  /** Distinguishes explicit `reset` syncs from live turn transitions so completion side-effects never fire on bare reset. */
+  lastTransitionReason?: StructuredAgentSessionTransitionReason
 }
 
 export type StructuredAgentSessionAction =
@@ -155,7 +112,8 @@ export function reduceStructuredAgentSession(
   receivedAt: number = Date.now()
 ): StructuredAgentSessionState {
   if (action.type === 'trim-history') {
-    return trimStructuredAgentSessionHistory(state, action.ownLimit)
+    const trimmed = trimStructuredAgentSessionHistory(state, action.ownLimit)
+    return trimmed === state ? state : { ...trimmed, lastTransitionReason: 'trim-history' }
   }
   if (action.type === 'requests-marker') {
     return { ...state, ...applyCurrentRequestsMarker(state, action.marker) }
@@ -181,7 +139,8 @@ export function reduceStructuredAgentSession(
       commands: state.commands,
       // Live subscription state stays authoritative over a possibly stale history answer.
       ...queuePublicationRetainingMail(state.queuedMessages, state, action.page),
-      ...hostClockField(action.page.hostNow, receivedAt, state.hostClock)
+      ...hostClockField(action.page.hostNow, receivedAt, state.hostClock),
+      lastTransitionReason: 'history-page'
     }
   }
   if (action.type === 'older-page') {
@@ -203,7 +162,8 @@ export function reduceStructuredAgentSession(
       subagentRoster: foldStructuredAgentSubagentRosterPage(state.subagentRoster, action.page),
       submissions: mergeSubmissions(state.submissions, action.page.submissions, items),
       hasOlder: agentSessionHasOlderTranscript(items, action.page.hasOlder),
-      ...hostClockField(action.page.hostNow, receivedAt, state.hostClock)
+      ...hostClockField(action.page.hostNow, receivedAt, state.hostClock),
+      lastTransitionReason: 'older-page'
     }
   }
   const event = action.event
@@ -226,7 +186,8 @@ export function reduceStructuredAgentSession(
       promptSuggestion: state.promptSuggestion,
       ...(liveContextUsage !== undefined ? { liveContextUsage } : {}),
       ...queuePublicationRetainingMail(state.queuedMessages, event, event.page, state),
-      ...hostClockField(event.hostNow, receivedAt, state.hostClock)
+      ...hostClockField(event.hostNow, receivedAt, state.hostClock),
+      lastTransitionReason: event.type
     }
   }
   if (!admitsAgentSessionBatch(state, event.batch.cursor)) {
@@ -316,7 +277,8 @@ export function reduceStructuredAgentSession(
     ...(promptSuggestion !== undefined ? { promptSuggestion } : {}),
     ...(liveContextUsage !== undefined ? { liveContextUsage } : {}),
     ...(lostTurnRow ? { unloadedTurnRevisions: (state.unloadedTurnRevisions ?? 0) + 1 } : {}),
-    ...hostClockField(event.hostNow, receivedAt, state.hostClock)
+    ...hostClockField(event.hostNow, receivedAt, state.hostClock),
+    lastTransitionReason: 'batch'
   }
 }
 
