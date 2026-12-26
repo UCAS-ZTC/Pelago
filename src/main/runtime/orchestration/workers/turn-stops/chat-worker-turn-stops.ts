@@ -40,7 +40,11 @@ function chatStop(event: AgentSessionTurnCompletionEvent): ChatStop | null {
     const { sessionId, promptId } = event.prompt
     return { sessionId, stopKey: `prompt:${promptId}`, reason: 'needs-input', promptId }
   }
-  if (event.type !== 'completion' || event.completion.outcome !== 'success') {
+  if (
+    event.type !== 'completion' ||
+    event.completion.reason === 'reset' ||
+    event.completion.outcome !== 'success'
+  ) {
     return null
   }
   const { sessionId, turnId, awaitingUser } = event.completion

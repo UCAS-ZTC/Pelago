@@ -63,7 +63,9 @@ export const STRUCTURED_AGENT_SESSION_TURN_COMPLETION_METHODS = [
               ? event.completion.sessionId
               : event.type === 'prompt'
                 ? event.prompt.sessionId
-                : undefined
+                : event.type === 'reset'
+                  ? event.reset.sessionId
+                  : undefined
           if (
             sessionId === undefined ||
             clientReadsStructuredSessionAgent(ctx, host.sessionAgent(sessionId) ?? '')

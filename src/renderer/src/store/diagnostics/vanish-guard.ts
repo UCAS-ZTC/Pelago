@@ -25,6 +25,8 @@ export type VanishGuardTransitionContext = {
   tombstonedIds?: ReadonlySet<string>
   pendingReplacementIds?: ReadonlySet<string>
   hasOlderAfterTransition?: boolean
+  prevCursorSequence?: number
+  authoritativeCursorSequence?: number
   nowMs?: number
 }
 
@@ -181,9 +183,15 @@ export function createVanishGuard(options: VanishGuardOptions = {}): VanishGuard
     try {
       const nowMs = ctx.nowMs ?? Date.now()
       const reason: VanishGuardReason = ctx.reason ?? 'batch'
+      if (ctx.tombstonedIds) {
+        for (const id of ctx.tombstonedIds) { markTombstone(ctx.sessionId, id, nowMs) }
+      }
       for (const msg of next) {
         if (!msg.isOptimistic) {
-          markLiveWrite(ctx.sessionId, sendKeyOfMessage(msg), nowMs)
+          const key = sendKeyOfMessage(msg)
+          markLiveWrite(ctx.sessionId, key, nowMs)
+          tombstones.delete(scopedKey(ctx.sessionId, key))
+          tombstones.delete(scopedKey(ctx.sessionId, msg.id))
         }
       }
       if (
@@ -197,6 +205,12 @@ export function createVanishGuard(options: VanishGuardOptions = {}): VanishGuard
       ) {
         return { vanishedIds: [], incident: null, healedMessages: next }
       }
+
+      const authoritativeAdvance =
+        (reason === 'snapshot' || reason === 'history-page') &&
+        typeof ctx.prevCursorSequence === 'number' &&
+        typeof ctx.authoritativeCursorSequence === 'number' &&
+        ctx.authoritativeCursorSequence > ctx.prevCursorSequence
 
       const nextKeys = new Set<string>()
       const nextRawIds = new Set<string>()
@@ -227,6 +241,16 @@ export function createVanishGuard(options: VanishGuardOptions = {}): VanishGuard
           ctx.pendingReplacementIds?.has(key) ||
           isPending(ctx.sessionId, key, nowMs)
         ) {
+          continue
+        }
+        if (
+          authoritativeAdvance &&
+          msg.persisted === true &&
+          typeof msg.sequence === 'number' &&
+          msg.sequence <= ctx.authoritativeCursorSequence!
+        ) {
+          // Authoritative forward snapshot/history-page superseded this persisted row (same-epoch delete/rewind).
+          markTombstone(ctx.sessionId, key, nowMs)
           continue
         }
         if (

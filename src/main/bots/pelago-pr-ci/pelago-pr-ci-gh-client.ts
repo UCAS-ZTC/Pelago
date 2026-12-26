@@ -2,6 +2,7 @@
 import { runProcess } from '@orca/process-host'
 import type { ProcessResult, ProcessSpec } from '@orca/process-host/process-spec'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
+import { validateGhPrRef, validateGhRunId } from './pelago-pr-ci-ref-validation'
 import type { PelagoPrFailedCheck, PelagoPrSnapshot } from './pelago-pr-ci-types'
 
 export type GhProcessRunner = (
@@ -105,7 +106,7 @@ function extractActionsRunId(url: string | undefined): string | undefined {
   if (!url) {
     return undefined
   }
-  return ACTIONS_RUN_ID_RE.exec(url)?.[1]
+  return validateGhRunId(ACTIONS_RUN_ID_RE.exec(url)?.[1]) ?? undefined
 }
 
 function parseChecksRollup(rawRollup: unknown): {
@@ -234,10 +235,14 @@ export function createPelagoPrGhClient(options?: {
 
   return {
     async viewPullRequest(repoPath, prRef, signal) {
+      const safePrRef = validateGhPrRef(prRef)
+      if (!safePrRef) {
+        return null
+      }
       const result = await runner(
         {
           program: ghProgram,
-          args: ['pr', 'view', prRef, '--json', GH_VIEW_FIELDS],
+          args: ['pr', 'view', '--json', GH_VIEW_FIELDS, '--', safePrRef],
           cwd: repoPath,
           env: buildSanitizedGhEnv(),
           timeoutMs: GH_VIEW_TIMEOUT_MS,
@@ -257,14 +262,15 @@ export function createPelagoPrGhClient(options?: {
       const logsByRunId = new Map<string, string>()
 
       for (const check of checks) {
-        if (!check.runId || seenRunIds.has(check.runId) || seenRunIds.size >= MAX_FAILED_LOG_RUNS) {
+        const safeRunId = validateGhRunId(check.runId)
+        if (!safeRunId || seenRunIds.has(safeRunId) || seenRunIds.size >= MAX_FAILED_LOG_RUNS) {
           continue
         }
-        seenRunIds.add(check.runId)
+        seenRunIds.add(safeRunId)
         const result = await runner(
           {
             program: ghProgram,
-            args: ['run', 'view', check.runId, '--log-failed'],
+            args: ['run', 'view', '--log-failed', '--', safeRunId],
             cwd: repoPath,
             env: buildSanitizedGhEnv(),
             timeoutMs: GH_LOG_TIMEOUT_MS,
@@ -279,12 +285,13 @@ export function createPelagoPrGhClient(options?: {
             scrubbed.length > MAX_CHECK_LOG_CHARS
               ? scrubbed.slice(-MAX_CHECK_LOG_CHARS)
               : scrubbed
-          logsByRunId.set(check.runId, tail)
+          logsByRunId.set(safeRunId, tail)
         }
       }
 
       return checks.map((check) => {
-        const excerpt = check.runId ? logsByRunId.get(check.runId) : check.logExcerpt
+        const safeRunId = validateGhRunId(check.runId)
+        const excerpt = safeRunId ? logsByRunId.get(safeRunId) : check.logExcerpt
         return excerpt ? { ...check, logExcerpt: excerpt } : check
       })
     }

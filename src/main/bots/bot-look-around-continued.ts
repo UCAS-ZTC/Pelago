@@ -35,7 +35,11 @@ export function settleContinuedLook(
   event: AgentSessionTurnCompletionEvent,
   now: number
 ): string | null {
-  if (event.type !== 'completion' || event.completion.outcome !== 'success') {
+  if (
+    event.type !== 'completion' ||
+    event.completion.reason === 'reset' ||
+    event.completion.outcome !== 'success'
+  ) {
     return null
   }
   const { sessionId } = event.completion

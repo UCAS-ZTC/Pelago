@@ -70,6 +70,13 @@ export type PelagoSupervisorDeps = {
     vaultSecrets: readonly string[],
     options?: { sinceAt?: number }
   ) => Promise<PelagoCodeDeliverySummary[]>
+  trackDeliveryPullRequests?: (input: {
+    text?: string
+    deliveries: readonly PelagoCodeDeliverySummary[]
+    botId?: string
+    sessionId?: string
+  }) => Promise<PelagoCodeDeliverySummary[]>
+  untrackSessionPullRequests?: (sessionId: string) => void
   getArtifactSummaries?: (
     artifactIds: readonly string[]
   ) => Promise<readonly PelagoVerifiedArtifactSummary[]>

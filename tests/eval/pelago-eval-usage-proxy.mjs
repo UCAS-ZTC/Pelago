@@ -1,15 +1,19 @@
 #!/usr/bin/env node
 // Independent zero-dependency HTTP usage & cache audit proxy for Pelago Frontier-Eval.
 // Sits outside Pelago between Model Routing Center and upstream/mock LLM endpoints,
-// independently tallying real input/output/cache-read tokens across OpenAI Chat,
-// OpenAI Responses, Anthropic Messages, and Gemini (both SSE streaming and JSON).
+// independently tallying real uncached input, output, and cache-read tokens across OpenAI Chat,
+// OpenAI Responses, Anthropic Messages, and Gemini (both SSE streaming and JSON), matching
+// Pelago FinOps ledger semantics with 0.00% drift.
 import http from 'node:http'
 import https from 'node:https'
 import fs from 'node:fs'
 import process from 'node:process'
 import { pathToFileURL } from 'node:url'
+import zlib from 'node:zlib'
 
 const LOOPBACK_HOST_RE = /^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/i
+const LOOPBACK_ORIGIN_RE = /^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/i
+const ALLOWED_FETCH_SITES = new Set(['same-origin', 'none'])
 
 function toNonNegInt(value) {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.trunc(value) : null
@@ -23,32 +27,65 @@ function tryParseJson(raw) {
   }
 }
 
+/** Decompresses gzip/deflate/br HTTP response buffers (including chained encodings) to UTF-8 text. */
+export function decodeResponseBody(buffer, contentEncoding = '') {
+  if (!Buffer.isBuffer(buffer) || buffer.length === 0) {
+    return ''
+  }
+  const encodings = String(contentEncoding ?? '')
+    .split(',')
+    .map((part) => part.trim().toLowerCase())
+    .filter((part) => part && part !== 'identity')
+  if (encodings.length === 0) {
+    return buffer.toString('utf8')
+  }
+  let current = buffer
+  for (let idx = encodings.length - 1; idx >= 0; idx -= 1) {
+    const enc = encodings[idx]
+    try {
+      if (enc === 'gzip' || enc === 'x-gzip') {
+        current = zlib.gunzipSync(current)
+      } else if (enc === 'br') {
+        current = zlib.brotliDecompressSync(current)
+      } else if (enc === 'deflate') {
+        try {
+          current = zlib.inflateSync(current)
+        } catch {
+          current = zlib.inflateRawSync(current)
+        }
+      }
+    } catch {
+      return current.toString('utf8')
+    }
+  }
+  return current.toString('utf8')
+}
+
 function parseSseDataPayloads(rawText) {
   const payloads = []
   let dataLines = []
+  const flush = () => {
+    if (dataLines.length === 0) {
+      return
+    }
+    const joined = dataLines.join('\n').trim()
+    dataLines = []
+    if (!joined || joined === '[DONE]') {
+      return
+    }
+    const parsed = tryParseJson(joined)
+    if (parsed && typeof parsed === 'object') {
+      payloads.push(parsed)
+    }
+  }
   for (const line of rawText.split(/\r?\n/)) {
     if (line.startsWith('data:')) {
       dataLines.push(line.slice(5).trimStart())
-    } else if (line.trim() === '' && dataLines.length > 0) {
-      const joined = dataLines.join('\n').trim()
-      dataLines = []
-      if (joined && joined !== '[DONE]') {
-        const parsed = tryParseJson(joined)
-        if (parsed && typeof parsed === 'object') {
-          payloads.push(parsed)
-        }
-      }
+    } else if (line.trim() === '') {
+      flush()
     }
   }
-  if (dataLines.length > 0) {
-    const joined = dataLines.join('\n').trim()
-    if (joined && joined !== '[DONE]') {
-      const parsed = tryParseJson(joined)
-      if (parsed && typeof parsed === 'object') {
-        payloads.push(parsed)
-      }
-    }
-  }
+  flush()
   return payloads
 }
 
@@ -66,38 +103,94 @@ function detectProtocol(urlPath, objects) {
     return 'openai-chat'
   }
   for (const obj of objects) {
-    if (obj && typeof obj === 'object') {
-      if (obj.usageMetadata) {
-        return 'gemini'
-      }
-      if (obj.type === 'message_start' || obj.type === 'message_delta' || obj.type === 'message') {
-        return 'anthropic'
-      }
-      if (obj.response?.usage || obj.usage?.input_tokens !== undefined) {
-        return 'openai-responses'
-      }
-      if (obj.usage?.prompt_tokens !== undefined) {
-        return 'openai-chat'
-      }
+    if (!obj || typeof obj !== 'object') {
+      continue
+    }
+    if (obj.usageMetadata) {
+      return 'gemini'
+    }
+    if (obj.type === 'message_start' || obj.type === 'message_delta' || obj.type === 'message') {
+      return 'anthropic'
+    }
+    if (obj.response?.usage || obj.usage?.input_tokens_details !== undefined) {
+      return 'openai-responses'
+    }
+    if (obj.usage?.prompt_tokens !== undefined || obj.usage?.prompt_tokens_details !== undefined) {
+      return 'openai-chat'
+    }
+    if (obj.usage?.cache_read_input_tokens !== undefined || obj.usage?.cache_creation_input_tokens !== undefined) {
+      return 'anthropic'
+    }
+    if (obj.usage?.input_tokens !== undefined) {
+      return 'openai-responses'
     }
   }
   return 'unknown'
 }
 
-/** Extracts normalized real token & cache usage from an SSE or JSON LLM response body. */
+/** Extracts FinOps-aligned uncached input, output, and cache-read token usage from SSE or JSON LLM responses. */
 export function extractUsageFromPayload(rawText, urlPath = '', contentType = '') {
-  const isSse = /text\/event-stream/i.test(contentType) || /(?:^|\n)data:/m.test(rawText)
+  const text = Buffer.isBuffer(rawText) ? rawText.toString('utf8') : String(rawText ?? '')
+  const isSse = /text\/event-stream/i.test(contentType) || /(?:^|\n)data:/m.test(text)
   const objects = isSse
-    ? parseSseDataPayloads(rawText)
+    ? parseSseDataPayloads(text)
     : (() => {
-        const single = tryParseJson(rawText.trim())
+        const single = tryParseJson(text.trim())
+        if (Array.isArray(single)) {
+          return single.filter((entry) => entry && typeof entry === 'object')
+        }
         return single && typeof single === 'object' ? [single] : []
       })()
   const protocol = detectProtocol(urlPath, objects)
-  let inputTokens = null
-  let outputTokens = null
+  let hasAny = false
+  let uncachedInputTokens = 0
+  let totalPromptMax = 0
+  let outputTokens = 0
   let cacheReadTokens = 0
   let cacheCreationTokens = 0
+
+  const applyInclusivePromptSample = (totalPrompt, cached, out, cacheCreate = null) => {
+    if (totalPrompt !== null || out !== null || cached !== null) {
+      hasAny = true
+    }
+    if (totalPrompt !== null) {
+      totalPromptMax = Math.max(totalPromptMax, totalPrompt)
+    }
+    if (cached !== null) {
+      cacheReadTokens = Math.max(cacheReadTokens, cached)
+    }
+    if (out !== null) {
+      outputTokens = Math.max(outputTokens, out)
+    }
+    if (cacheCreate !== null) {
+      cacheCreationTokens = Math.max(cacheCreationTokens, cacheCreate)
+    }
+    // OpenAI & Gemini include cached tokens inside prompt_tokens / input_tokens / promptTokenCount;
+    // Pelago FinOps ledger stores uncached input separately from cache_read_input_tokens.
+    uncachedInputTokens = Math.max(0, totalPromptMax - cacheReadTokens)
+  }
+
+  const applyAnthropicSample = (usage) => {
+    const inp = toNonNegInt(usage.input_tokens)
+    const out = toNonNegInt(usage.output_tokens)
+    const cRead = toNonNegInt(usage.cache_read_input_tokens)
+    const cCreate = toNonNegInt(usage.cache_creation_input_tokens)
+    if (inp !== null || out !== null || cRead !== null || cCreate !== null) {
+      hasAny = true
+    }
+    if (inp !== null) {
+      uncachedInputTokens = Math.max(uncachedInputTokens, inp)
+    }
+    if (out !== null) {
+      outputTokens = Math.max(outputTokens, out)
+    }
+    if (cRead !== null) {
+      cacheReadTokens = Math.max(cacheReadTokens, cRead)
+    }
+    if (cCreate !== null) {
+      cacheCreationTokens = Math.max(cacheCreationTokens, cCreate)
+    }
+  }
 
   for (const obj of objects) {
     if (!obj || typeof obj !== 'object') {
@@ -105,73 +198,52 @@ export function extractUsageFromPayload(rawText, urlPath = '', contentType = '')
     }
     if (obj.usageMetadata && typeof obj.usageMetadata === 'object') {
       const meta = obj.usageMetadata
-      const prompt = toNonNegInt(meta.promptTokenCount)
+      const promptBase = toNonNegInt(meta.promptTokenCount)
+      const toolPrompt = toNonNegInt(meta.toolUsePromptTokenCount) ?? 0
+      const prompt = promptBase !== null ? promptBase + toolPrompt : null
       const cand = toNonNegInt(meta.candidatesTokenCount)
+      const thoughts = toNonNegInt(meta.thoughtsTokenCount) ?? 0
+      const out = cand !== null ? cand + thoughts : thoughts > 0 ? thoughts : null
       const cached = toNonNegInt(meta.cachedContentTokenCount)
-      if (prompt !== null) {
-        inputTokens = prompt
-      }
-      if (cand !== null) {
-        outputTokens = cand
-      }
-      if (cached !== null) {
-        cacheReadTokens = cached
-      }
+      applyInclusivePromptSample(prompt, cached, out)
       continue
     }
-    if (obj.type === 'message_start' && obj.message?.usage) {
-      const u = obj.message.usage
-      const inp = toNonNegInt(u.input_tokens)
-      const out = toNonNegInt(u.output_tokens)
-      const cRead = toNonNegInt(u.cache_read_input_tokens)
-      const cCreate = toNonNegInt(u.cache_creation_input_tokens)
-      if (inp !== null) {
-        inputTokens = inp
-      }
-      if (out !== null) {
-        outputTokens = out
-      }
-      if (cRead !== null) {
-        cacheReadTokens = cRead
-      }
-      if (cCreate !== null) {
-        cacheCreationTokens = cCreate
-      }
+    if (obj.type === 'message_start' && obj.message?.usage && typeof obj.message.usage === 'object') {
+      applyAnthropicSample(obj.message.usage)
       continue
     }
     const usage = obj.response?.usage ?? obj.usage
     if (!usage || typeof usage !== 'object') {
       continue
     }
-    const inp = toNonNegInt(usage.prompt_tokens) ?? toNonNegInt(usage.input_tokens)
+    const isAnthropicPayload =
+      protocol === 'anthropic' ||
+      ((usage.cache_read_input_tokens !== undefined || usage.cache_creation_input_tokens !== undefined) &&
+        usage.prompt_tokens === undefined &&
+        usage.prompt_tokens_details === undefined &&
+        usage.input_tokens_details === undefined)
+    if (isAnthropicPayload) {
+      applyAnthropicSample(usage)
+      continue
+    }
+    const totalPrompt = toNonNegInt(usage.prompt_tokens) ?? toNonNegInt(usage.input_tokens)
     const out = toNonNegInt(usage.completion_tokens) ?? toNonNegInt(usage.output_tokens)
-    const cRead =
-      toNonNegInt(usage.cache_read_input_tokens) ??
+    const cached =
       toNonNegInt(usage.prompt_tokens_details?.cached_tokens) ??
-      toNonNegInt(usage.input_tokens_details?.cached_tokens)
-    const cCreate = toNonNegInt(usage.cache_creation_input_tokens)
-    if (inp !== null) {
-      inputTokens = inp
-    }
-    if (out !== null) {
-      outputTokens = out
-    }
-    if (cRead !== null) {
-      cacheReadTokens = cRead
-    }
-    if (cCreate !== null) {
-      cacheCreationTokens = cCreate
-    }
+      toNonNegInt(usage.input_tokens_details?.cached_tokens) ??
+      toNonNegInt(usage.prompt_cache_hit_tokens)
+    const cacheCreate = toNonNegInt(usage.cache_creation_input_tokens)
+    applyInclusivePromptSample(totalPrompt, cached, out, cacheCreate)
   }
 
-  if (inputTokens === null && outputTokens === null) {
+  if (!hasAny) {
     return null
   }
   return {
     protocol,
     streaming: isSse,
-    input_tokens: inputTokens ?? 0,
-    output_tokens: outputTokens ?? 0,
+    input_tokens: uncachedInputTokens,
+    output_tokens: outputTokens,
     cache_read_input_tokens: cacheReadTokens,
     cache_creation_input_tokens: cacheCreationTokens
   }
@@ -238,9 +310,20 @@ export async function startEvalUsageProxy({
       res.end(JSON.stringify({ error: 'Forbidden host header' }))
       return
     }
-    if (req.headers.origin && !/^https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?$/i.test(String(req.headers.origin))) {
+    if (req.headers.origin && !LOOPBACK_ORIGIN_RE.test(String(req.headers.origin))) {
       res.writeHead(403, { 'content-type': 'application/json' })
       res.end(JSON.stringify({ error: 'Forbidden cross-origin request' }))
+      return
+    }
+    const fetchSiteHeader = req.headers['sec-fetch-site']
+    const fetchSites = Array.isArray(fetchSiteHeader)
+      ? fetchSiteHeader
+      : fetchSiteHeader !== undefined
+        ? [String(fetchSiteHeader)]
+        : []
+    if (fetchSites.some((site) => !ALLOWED_FETCH_SITES.has(site.trim().toLowerCase()))) {
+      res.writeHead(403, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ error: 'Forbidden cross-site request' }))
       return
     }
     if (req.url === '/__pelago_eval_proxy_health') {
@@ -248,18 +331,49 @@ export async function startEvalUsageProxy({
       res.end(JSON.stringify({ ok: true, requests: totals.requests }))
       return
     }
+
+    let upReq = null
+    let upResRef = null
+    let clientAborted = false
+    const abortUpstream = () => {
+      if (clientAborted) {
+        return
+      }
+      clientAborted = true
+      if (upReq && !upReq.destroyed) {
+        upReq.destroy()
+      }
+      if (upResRef && !upResRef.destroyed) {
+        upResRef.destroy()
+      }
+    }
+    req.on('aborted', abortUpstream)
+    req.on('close', () => {
+      if (!req.complete) {
+        abortUpstream()
+      }
+    })
+    res.on('close', () => {
+      if (!res.writableEnded) {
+        abortUpstream()
+      }
+    })
+
     const reqChunks = []
     req.on('data', (chunk) => reqChunks.push(chunk))
     req.on('end', () => {
+      if (clientAborted || res.destroyed) {
+        return
+      }
       const body = Buffer.concat(reqChunks)
       const basePath = upstream.pathname === '/' ? '' : upstream.pathname.replace(/\/$/, '')
       const targetPath = `${basePath}${req.url || '/'}`
-      const headers = { ...req.headers, host: upstream.host }
+      const headers = { ...req.headers, host: upstream.host, 'accept-encoding': 'identity' }
       delete headers['content-length']
       if (body.length > 0) {
         headers['content-length'] = String(body.length)
       }
-      const upReq = transport.request(
+      upReq = transport.request(
         {
           hostname: upstream.hostname,
           port: upstream.port || (upstream.protocol === 'https:' ? 443 : 80),
@@ -268,24 +382,51 @@ export async function startEvalUsageProxy({
           headers
         },
         (upRes) => {
+          upResRef = upRes
+          if (clientAborted || res.destroyed) {
+            upRes.destroy()
+            return
+          }
           res.writeHead(upRes.statusCode || 200, upRes.headers)
           const resChunks = []
           upRes.on('data', (chunk) => {
+            if (clientAborted || res.destroyed) {
+              upRes.destroy()
+              return
+            }
             resChunks.push(chunk)
             res.write(chunk)
           })
           upRes.on('end', () => {
+            if (clientAborted || res.destroyed) {
+              return
+            }
             res.end()
-            const rawText = Buffer.concat(resChunks).toString('utf8')
+            const rawBuffer = Buffer.concat(resChunks)
+            const contentEncoding = String(upRes.headers['content-encoding'] ?? '')
+            const rawText = decodeResponseBody(rawBuffer, contentEncoding)
             const contentType = String(upRes.headers['content-type'] ?? '')
             const usage = extractUsageFromPayload(rawText, req.url || '', contentType)
             if (usage) {
-              recordUsage({ timestamp: Date.now(), status: upRes.statusCode || 200, path: req.url || '/', ...usage })
+              recordUsage({
+                timestamp: Date.now(),
+                status: upRes.statusCode || 200,
+                path: req.url || '/',
+                ...usage
+              })
+            }
+          })
+          upRes.on('error', () => {
+            if (!res.writableEnded && !res.destroyed) {
+              res.destroy()
             }
           })
         }
       )
       upReq.on('error', (error) => {
+        if (clientAborted || res.destroyed || res.writableEnded) {
+          return
+        }
         if (!res.headersSent) {
           res.writeHead(502, { 'content-type': 'application/json' })
         }

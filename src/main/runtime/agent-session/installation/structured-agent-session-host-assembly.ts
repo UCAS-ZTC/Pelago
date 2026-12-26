@@ -142,7 +142,7 @@ export async function installOnJournal(
       id: 'host-attention-delivery',
       includePrompts: true,
       emit: (event) => {
-        if (event.type === 'end') {
+        if (event.type === 'end' || event.type === 'reset') {
           return
         }
         const sessionId =
@@ -158,7 +158,7 @@ export async function installOnJournal(
     installed.subscribeTurnCompletions({
       id: 'host-turn-context',
       emit: (event) => {
-        if (event.type === 'completion') {
+        if (event.type === 'completion' && event.completion.reason !== 'reset') {
           const { sessionId, turnId, outcome } = event.completion
           turnEnded(
             sessionId,
@@ -180,7 +180,7 @@ export async function installOnJournal(
       id: 'host-turn-replied',
       includeHeld: true,
       emit: (event) => {
-        if (event.type === 'completion') {
+        if (event.type === 'completion' && event.completion.reason !== 'reset') {
           turnReplied(event.completion.sessionId, event.completion.turnId)
         }
       }

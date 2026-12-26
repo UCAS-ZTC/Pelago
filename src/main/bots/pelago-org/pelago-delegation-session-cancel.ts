@@ -83,6 +83,7 @@ export async function cancelPelagoDelegationSessionTurn(
       cancelExecutionApprovalsForDelegation(activeDel.delegationId)
     }
   }
+  runtime.pelagoPrCi?.untrackForSession(sessionId)
   // Never send an untargeted cancel to a shared Bot Home Chat or group room (could abort an unrelated Owner turn).
   if (
     botGroupRoomOfSession(runtime, sessionId) ||
@@ -104,6 +105,9 @@ export async function cancelPelagoDelegationSessionTurn(
         activeWorkerSessionIds.add(link.assigneeOrcaSessionId)
       }
     }
+  }
+  for (const workerSid of activeWorkerSessionIds) {
+    runtime.pelagoPrCi?.untrackForSession(workerSid)
   }
   await Promise.all([
     cancelSingleStructuredSession(sessionId),
@@ -239,6 +243,19 @@ export function buildPelagoSupervisorDeps(input: {
       collectCodeDeliveriesForSession(input.runtime(), sessionId, vaultSecrets, options).catch(
         () => []
       ),
+    trackDeliveryPullRequests: async ({ text, deliveries, botId, sessionId }) => {
+      const prCi = input.runtime().pelagoPrCi
+      if (!prCi) {
+        return [...deliveries]
+      }
+      const tracked = await prCi
+        .trackDeliveryPullRequests({ text, deliveries, botId, sessionId })
+        .catch(() => null)
+      return tracked ? tracked.deliveries : [...deliveries]
+    },
+    untrackSessionPullRequests: (sessionId) => {
+      input.runtime().pelagoPrCi?.untrackForSession(sessionId)
+    },
     getArtifactSummaries: (artifactIds) =>
       input.runtime().pelagoArtifacts.getManySummaries([...artifactIds]).catch(() => []),
     syncDelegationBriefingCard: (delegation) =>

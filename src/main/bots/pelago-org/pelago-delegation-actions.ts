@@ -130,6 +130,9 @@ export async function actOnPelagoDelegation(
       result: { ok: status === 'accepted', status }
     })
     if (status === 'canceled') {
+      if (settled.assigneeSessionId) {
+        deps.untrackSessionPullRequests?.(settled.assigneeSessionId)
+      }
       if (settled.assigneeSessionId && deps.cancelSessionTurn) {
         await deps
           .cancelSessionTurn(settled.assigneeSessionId, settled.delegationId)

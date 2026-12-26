@@ -67,6 +67,7 @@ export function useNativeChatComposerSubmit(args: {
   /** Commands Orca owns, like `/resume`; `consume` true means the draft never reaches the agent. */
   orcaCommands?: Pick<NativeChatResumeCommand, 'consume' | 'matchesDraft'>
   isWorking?: boolean
+  lastTransitionReason?: string
   onBeforeSend?: () => void
   setDraft: (value: string) => void
   setCaret: (caret: number) => void
@@ -80,6 +81,7 @@ export function useNativeChatComposerSubmit(args: {
   const {
     agent,
     isWorking = false,
+    lastTransitionReason,
     onBeforeSend,
     orcaCommands,
     setCaret,
@@ -88,7 +90,7 @@ export function useNativeChatComposerSubmit(args: {
     submitEmpty,
     textareaRef
   } = args
-  const coyoteGuard = useNativeChatMorphCoyoteGuard(isWorking, draftScopeKey)
+  const coyoteGuard = useNativeChatMorphCoyoteGuard(isWorking, draftScopeKey, lastTransitionReason ?? structuredTransport?.lastTransitionReason)
   const threadGoal = structuredTransport?.threadGoal
   // Goal entry is part of the draft: it survives the chat view being released.
   const [entered, setEntered] = useNativeChatViewState(`goal-entry:${draftScopeKey}`, false)

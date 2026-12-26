@@ -42,9 +42,20 @@ export type AgentSessionPromptAttention = {
   asksOnlyQuestions?: true
 }
 
+/** Explicit conversation/epoch reset signal: never conflated with a turn completion broadcast. */
+export type AgentSessionTurnReset = {
+  journalCursor?: AgentJournalCursor
+  scope: AgentSessionExecutionLocation
+  sessionId: string
+  reason: 'reset'
+  resetAt: number
+}
+
 /** Live edges only, no snapshots/replay: drop missed completions/prompts and baseline on reconnect so no durable queue can strand. */
 export type AgentSessionTurnCompletionEvent =
   | { type: 'completion'; completion: AgentSessionTurnCompletion }
   /** Sent only to a subscriber that asked with `includePrompts`, so an older client never sees it. */
   | { type: 'prompt'; prompt: AgentSessionPromptAttention }
+  /** Explicit reset edge emitted on epoch change, rewind, or restore instead of overloading completion broadcasts. */
+  | { type: 'reset'; reset: AgentSessionTurnReset }
   | { type: 'end' }

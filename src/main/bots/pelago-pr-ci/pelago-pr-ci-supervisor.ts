@@ -4,18 +4,19 @@ import type { PelagoCodeDeliverySummary } from '../../../shared/ztc-bots/pelago-
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import { checkBotLayeredBudgetLockReason } from '../pelago-model-routing/pelago-layered-budget'
 import { createPelagoPrGhClient, type PelagoPrGhClient } from './pelago-pr-ci-gh-client'
+import { validateGhPrRef } from './pelago-pr-ci-ref-validation'
 import {
-  buildAutoCiFixPrompt,
   computePrPollDelayMs,
   evaluatePrLifecycleTransition,
-  MAX_CI_FIX_ATTEMPTS
+  MAX_CI_FIX_ATTEMPTS,
+  shouldCheckBudgetForPrFailure
 } from './pelago-pr-ci-state-machine'
+import { executeAutoCiFixDispatch, invokePrCallbackSafe } from './pelago-pr-ci-supervisor-helpers'
 import type {
   PelagoPrBudgetCheckInput,
   PelagoPrBudgetGateResult,
   PelagoPrCiFixDispatchInput,
   PelagoPrEscalationEvent,
-  PelagoPrSnapshot,
   PelagoPrStateChangeEvent,
   PelagoPrTrackRecord,
   TrackPullRequestInput
@@ -26,12 +27,7 @@ export type PelagoPrCiSupervisorOptions = {
   autoFixEnabled?: boolean
   maxFixAttempts?: number
   fixQuietWindowMs?: number
-  pollDelays?: {
-    checksFastMs?: number
-    ciFailedMs?: number
-    idleBaseMs?: number
-    idleMaxMs?: number
-  }
+  pollDelays?: { checksFastMs?: number; ciFailedMs?: number; idleBaseMs?: number; idleMaxMs?: number }
   now?: () => number
   /** Model Routing Center 3-tier budget gate (`模型路由中心` Company -> Department -> Bot). */
   canSpend?: (input: PelagoPrBudgetCheckInput) => Promise<PelagoPrBudgetGateResult>
@@ -39,8 +35,9 @@ export type PelagoPrCiSupervisorOptions = {
   listAllBots?: () => readonly Bot[]
   listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
   dispatchCiFix?: (input: PelagoPrCiFixDispatchInput) => Promise<void>
+  isFixRunning?: (record: PelagoPrTrackRecord) => boolean | Promise<boolean>
   notifyFounder?: (event: PelagoPrEscalationEvent) => void | Promise<void>
-  onStateChange?: (event: PelagoPrStateChangeEvent) => void
+  onStateChange?: (event: PelagoPrStateChangeEvent) => void | Promise<void>
 }
 
 /** Deterministic PR lifecycle supervisor using self-rescheduling backoff timers (zero setInterval). */
@@ -53,6 +50,7 @@ export class PelagoPrCiSupervisor {
   private readonly now: () => number
   private readonly canSpendFn: (input: PelagoPrBudgetCheckInput) => Promise<PelagoPrBudgetGateResult>
   private readonly dispatchCiFix?: PelagoPrCiSupervisorOptions['dispatchCiFix']
+  private readonly isFixRunning?: PelagoPrCiSupervisorOptions['isFixRunning']
   private readonly notifyFounder?: PelagoPrCiSupervisorOptions['notifyFounder']
   private readonly onStateChange?: PelagoPrCiSupervisorOptions['onStateChange']
 
@@ -70,6 +68,7 @@ export class PelagoPrCiSupervisor {
     this.pollDelays = options.pollDelays
     this.now = options.now ?? (() => Date.now())
     this.dispatchCiFix = options.dispatchCiFix
+    this.isFixRunning = options.isFixRunning
     this.notifyFounder = options.notifyFounder
     this.onStateChange = options.onStateChange
     this.canSpendFn =
@@ -90,7 +89,13 @@ export class PelagoPrCiSupervisor {
     if (this.disposed) {
       throw new Error('Cannot track pull request on a disposed PelagoPrCiSupervisor.')
     }
-    const id = input.id?.trim() || input.prUrl.trim()
+    const rawPrUrl = input.prUrl.trim()
+    const validatedRef = validateGhPrRef(rawPrUrl || String(input.prNumber ?? input.branch ?? ''))
+    if (!validatedRef) {
+      throw new Error(`Invalid pull request reference for PelagoPrCiSupervisor: ${rawPrUrl}`)
+    }
+    const normalizedUrl = rawPrUrl ? validatedRef : ''
+    const id = input.id?.trim() || normalizedUrl || validatedRef
     const existing = this.records.get(id)
     if (existing) {
       return existing
@@ -98,7 +103,7 @@ export class PelagoPrCiSupervisor {
     const nowMs = this.now()
     const record: PelagoPrTrackRecord = {
       id,
-      prUrl: input.prUrl.trim(),
+      prUrl: normalizedUrl || rawPrUrl,
       ...(input.prNumber !== undefined ? { prNumber: input.prNumber } : {}),
       repoPath: input.repoPath,
       ...(input.worktreeId ? { worktreeId: input.worktreeId } : {}),
@@ -107,13 +112,16 @@ export class PelagoPrCiSupervisor {
       ...(input.sessionId ? { sessionId: input.sessionId } : {}),
       lifecycleState: input.initialState ?? 'open',
       fixAttempts: 0,
+      fixInFlight: false,
       idlePollCount: 0,
       createdAtMs: nowMs,
       updatedAtMs: nowMs
     }
     this.records.set(id, record)
     if (input.pollImmediately) {
-      void this.pollNow(id)
+      void this.pollNow(id).catch((err: unknown) => {
+        console.warn('[pelago-pr-ci] immediate poll failed', err)
+      })
     } else {
       this.scheduleNextPoll(record)
     }
@@ -172,15 +180,14 @@ export class PelagoPrCiSupervisor {
     if (!current || current.lifecycleState === 'settled' || current.lifecycleState === 'escalated') {
       return current ?? null
     }
+    const prRef = validateGhPrRef(current.prUrl || String(current.prNumber ?? current.branch ?? ''))
+    if (!prRef) {
+      return current
+    }
     this.clearTimer(id)
     this.inFlight.add(id)
     try {
-      const prRef = current.prUrl || String(current.prNumber ?? current.branch ?? '')
-      const snapshot = await this.ghClient.viewPullRequest(
-        current.repoPath,
-        prRef,
-        this.abortController.signal
-      )
+      const snapshot = await this.ghClient.viewPullRequest(current.repoPath, prRef, this.abortController.signal)
       if (this.disposed || !this.records.has(id)) {
         return null
       }
@@ -188,15 +195,21 @@ export class PelagoPrCiSupervisor {
         this.scheduleNextPoll(current)
         return current
       }
-      const needsBudget =
-        this.autoFixEnabled &&
-        snapshot.state === 'OPEN' &&
-        snapshot.mergeable !== 'CONFLICTING' &&
-        snapshot.checksState === 'failure' &&
-        snapshot.checksOver &&
-        current.fixAttempts < this.maxFixAttempts
+      const nowMs = this.now()
+      let evaluated = current
+      if (current.fixInFlight && this.isFixRunning) {
+        const stillRunning = await Promise.resolve(this.isFixRunning(current)).catch(() => false)
+        if (!stillRunning) {
+          evaluated = { ...current, fixInFlight: false, lastFixCompletedAtMs: current.lastFixCompletedAtMs ?? nowMs }
+        }
+      }
+      const needsBudget = shouldCheckBudgetForPrFailure(evaluated, snapshot, {
+        nowMs,
+        autoFixEnabled: this.autoFixEnabled,
+        maxFixAttempts: this.maxFixAttempts
+      })
       const budgetGate = needsBudget
-        ? await this.canSpendFn({ record: current, attempt: current.fixAttempts + 1 }).catch(
+        ? await this.canSpendFn({ record: evaluated, attempt: evaluated.fixAttempts + 1 }).catch(
             (): PelagoPrBudgetGateResult => ({
               allowed: false,
               reason: 'Model Routing Center budget gate error; failing closed.'
@@ -206,31 +219,45 @@ export class PelagoPrCiSupervisor {
       if (this.disposed || !this.records.has(id)) {
         return null
       }
-      const decision = evaluatePrLifecycleTransition(current, snapshot, {
-        nowMs: this.now(),
+      const decision = evaluatePrLifecycleTransition(evaluated, snapshot, {
+        nowMs,
         autoFixEnabled: this.autoFixEnabled,
         budgetGate,
+        requireBudgetGate: true,
         fixQuietWindowMs: this.fixQuietWindowMs,
         maxFixAttempts: this.maxFixAttempts
       })
       let committed = decision.nextRecord
       this.records.set(id, committed)
       if (committed.lifecycleState !== current.lifecycleState) {
-        this.onStateChange?.({
+        await invokePrCallbackSafe('onStateChange', this.onStateChange, {
           record: committed,
           previousState: current.lifecycleState,
           nextState: committed.lifecycleState
         })
       }
       if (decision.action === 'escalate' && decision.escalationReason) {
-        await this.notifyFounder?.({
+        await invokePrCallbackSafe('notifyFounder', this.notifyFounder, {
           record: committed,
           reason: decision.escalationReason,
           message: decision.reasonText ?? `PR #${snapshot.number} escalated (${decision.escalationReason}).`,
           snapshot
         })
       } else if (decision.action === 'dispatch_ci_fix') {
-        committed = await this.runAutoCiFixDispatch(id, committed, snapshot)
+        committed = await executeAutoCiFixDispatch({
+          id,
+          record: committed,
+          snapshot,
+          ghClient: this.ghClient,
+          signal: this.abortController.signal,
+          now: this.now,
+          isActive: () => !this.disposed && this.records.has(id),
+          commitRecord: (next) => this.records.set(id, next),
+          dispatchCiFix: this.dispatchCiFix,
+          isFixRunning: this.isFixRunning,
+          onStateChange: this.onStateChange,
+          notifyFounder: this.notifyFounder
+        })
       }
       if (!this.disposed && this.records.has(id)) {
         this.scheduleNextPoll(committed)
@@ -238,39 +265,6 @@ export class PelagoPrCiSupervisor {
       return committed
     } finally {
       this.inFlight.delete(id)
-    }
-  }
-
-  private async runAutoCiFixDispatch(
-    id: string,
-    record: PelagoPrTrackRecord,
-    snapshot: PelagoPrSnapshot
-  ): Promise<PelagoPrTrackRecord> {
-    const checksWithLogs = await this.ghClient
-      .fetchFailedCheckLogs(record.repoPath, snapshot.failedChecks, this.abortController.signal)
-      .catch(() => snapshot.failedChecks)
-    if (this.disposed || !this.records.has(id) || !this.dispatchCiFix) {
-      return record
-    }
-    const prompt = buildAutoCiFixPrompt(record, snapshot, checksWithLogs)
-    try {
-      await this.dispatchCiFix({ record, snapshot, failedChecks: checksWithLogs, prompt, attempt: record.fixAttempts })
-      return record
-    } catch (error) {
-      const detail = error instanceof Error ? error.message : String(error)
-      const message = `PR #${snapshot.number} auto-CI-fix dispatch failed: ${detail}`
-      const escalated: PelagoPrTrackRecord = {
-        ...record,
-        lifecycleState: 'escalated',
-        idlePollCount: 0,
-        escalationReason: 'dispatch_failed',
-        escalationDetail: message,
-        updatedAtMs: this.now()
-      }
-      this.records.set(id, escalated)
-      this.onStateChange?.({ record: escalated, previousState: record.lifecycleState, nextState: 'escalated' })
-      await this.notifyFounder?.({ record: escalated, reason: 'dispatch_failed', message, snapshot })
-      return escalated
     }
   }
 
@@ -285,7 +279,9 @@ export class PelagoPrCiSupervisor {
     }
     const timer = setTimeout(() => {
       this.timers.delete(record.id)
-      void this.pollNow(record.id)
+      void this.pollNow(record.id).catch((err: unknown) => {
+        console.warn('[pelago-pr-ci] scheduled poll failed', err)
+      })
     }, delayMs)
     timer.unref?.()
     this.timers.set(record.id, timer)

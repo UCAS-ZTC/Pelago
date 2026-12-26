@@ -7,10 +7,7 @@ import type {
   AgentSessionTurnCompletion,
   AgentSessionTurnCompletionEvent
 } from '../../../../shared/agent-session/view/agent-session-turn-completion-wire'
-import type {
-  AgentSessionAttentionEdge,
-  StructuredAttentionState
-} from '../../../../shared/agent-session/view/agent-session-attention'
+import type { StructuredAttentionState } from '../../../../shared/agent-session/view/agent-session-attention'
 import type { AgentChildWorkLivenessCandidate } from '../../../../shared/agent-status/child-work/agent-status-child-work-liveness'
 import type { StructuredAgentSessionLatestRequest } from '../../../../shared/agent-session/requests/structured-agent-session-latest-request'
 import type { AgentSessionJournal } from '../../agent-session-journal/journal-store'
@@ -155,21 +152,27 @@ export class StructuredAgentSessionTurnCompletionFeed {
       this.publishState(session, sessionId, state.pendingPromptIds)
     }
     if (!baseline || options?.historical) {
+      const wasTracked = baseline !== undefined
       this.baselines.set(sessionId, {
         ...cursor,
         settled: settledMark(request),
         held: null,
         prompts
       })
+      if (wasTracked && options?.historical) {
+        this.broadcastReset(session, sessionId, cursor)
+      }
       return
     }
     if (baseline.epoch !== cursor.epoch || cursor.sequence < baseline.sequence) {
-      // Rewind/import changes identity without a provider edge; silently replace the baseline.
+      // Rewind/import changes identity without a provider edge; emit an explicit reset instead of completion.
       baseline.epoch = cursor.epoch
       baseline.sequence = cursor.sequence
       baseline.settled = settledMark(request)
       baseline.held = null
       baseline.prompts = prompts
+      this.publishState(session, sessionId, state.pendingPromptIds)
+      this.broadcastReset(session, sessionId, cursor)
       return
     }
     baseline.sequence = cursor.sequence
@@ -282,6 +285,7 @@ export class StructuredAgentSessionTurnCompletionFeed {
       turnId,
       outcome,
       completedAt: this.deps.now(),
+      reason: 'turn-end' as const,
       // Include attention here: remote clients receive status and completion streams unordered.
       ...(state.summary.status === 'attention'
         ? {
@@ -296,9 +300,29 @@ export class StructuredAgentSessionTurnCompletionFeed {
     }
   }
 
+  private broadcastReset(
+    session: CompletionFeedSession,
+    sessionId: string,
+    cursor: CompletionFeedCursor
+  ): void {
+    this.broadcast(
+      {
+        type: 'reset',
+        reset: {
+          scope: session.params.location,
+          sessionId,
+          journalCursor: cursor,
+          reason: 'reset',
+          resetAt: this.deps.now()
+        }
+      },
+      'all'
+    )
+  }
+
   /** `heard`: for a held end, records who hears it; for any other, those who already did. */
   private broadcast(
-    event: AgentSessionAttentionEdge,
+    event: Exclude<AgentSessionTurnCompletionEvent, { type: 'end' }>,
     audience: TurnCompletionAudience,
     heard?: Set<string>
   ): void {

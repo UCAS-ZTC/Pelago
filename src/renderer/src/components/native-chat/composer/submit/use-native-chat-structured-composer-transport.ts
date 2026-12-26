@@ -249,6 +249,7 @@ export function useNativeChatStructuredComposerTransport(args: {
       sessionId: props.sessionId,
       runtimeEnvironmentId:
         props.target.kind === 'local' ? null : (props.target.environmentId ?? null),
+      lastTransitionReason: controller.lastTransitionReason,
       ...(!transportEnabled
         ? {
             sessionPending: true,

@@ -380,6 +380,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
             attachmentEnvironmentId={structuredTransport?.runtimeEnvironmentId ?? undefined}
             {...sendButton}
             isWorking={isWorking}
+            lastTransitionReason={structuredTransport?.lastTransitionReason}
             isStopping={isStopping}
             afterStop={afterStop}
             attachDisabled={attachDisabled}

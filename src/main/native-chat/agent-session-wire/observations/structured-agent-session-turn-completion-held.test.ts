@@ -94,3 +94,50 @@ it('tells a held answer at its own end, once, to those who hear held ends, befor
     late: ['late']
   })
 })
+
+it('tags real completions with reason="turn-end" and emits explicit reason="reset" on epoch change or rewind without firing completion broadcasts', () => {
+  const feed = new StructuredAgentSessionTurnCompletionFeed({
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the feed reads only params here.
+    sessions: new Map([['chat', { params: { location } }]]) as never,
+    now: () => 42,
+    readStatusState: async () => null,
+    readChildWork: () => []
+  })
+  const received: AgentSessionTurnCompletionEvent[] = []
+  feed.subscribe({
+    id: 'audit',
+    includePrompts: true,
+    emit: (event) => received.push(event)
+  })
+
+  feed.observeProjection('chat', { epoch: 'ep-1', sequence: 1, state: turn('t1', true) })
+  feed.observeProjection('chat', { epoch: 'ep-1', sequence: 2, state: turn('t1', false) })
+  expect(received).toHaveLength(1)
+  expect(received[0]).toMatchObject({
+    type: 'completion',
+    completion: { turnId: 't1', outcome: 'success', reason: 'turn-end' }
+  })
+
+  // Epoch change / conversation reset emits explicit type="reset" with reason="reset", NEVER a completion broadcast.
+  feed.observeProjection('chat', { epoch: 'ep-2', sequence: 1, state: turn('t2', false) })
+  expect(received).toHaveLength(2)
+  expect(received[1]).toEqual({
+    type: 'reset',
+    reset: {
+      scope: location,
+      sessionId: 'chat',
+      journalCursor: { epoch: 'ep-2', sequence: 1 },
+      reason: 'reset',
+      resetAt: 42
+    }
+  })
+
+  // Historical restore on an existing baseline also emits reset, never completion.
+  feed.observeProjection(
+    'chat',
+    { epoch: 'ep-2', sequence: 2, state: turn('t3', false) },
+    { historical: true }
+  )
+  expect(received).toHaveLength(3)
+  expect(received[2]?.type).toBe('reset')
+})

@@ -1,5 +1,6 @@
 // Helper routines for subordinate auto-escalation retries and full delegation report persistence.
 import type { Bot } from '../../../shared/bot-types'
+import type { PelagoCodeDeliverySummary } from '../../../shared/ztc-bots/pelago-code-delivery-contract'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import { BOT_ORCA_CLI } from '../bot-preamble'
 import {
@@ -13,6 +14,40 @@ import {
   notifyBatchBarrierIfComplete,
   RECOVERABLE_DELEGATION_STATUSES
 } from './pelago-delegation-wake'
+
+export async function collectAndTrackDelegationCodeDeliveries(
+  deps: PelagoSupervisorDeps,
+  input: {
+    sessionId: string | null
+    vaultSecrets: readonly string[]
+    sinceAt: number
+    deliveryText?: string
+    botId?: string
+  }
+): Promise<PelagoCodeDeliverySummary[]> {
+  let collected: PelagoCodeDeliverySummary[] = []
+  if (input.sessionId && (deps.collectCodeDeliveries || deps.collectCodeDelivery)) {
+    collected = deps.collectCodeDeliveries
+      ? await deps
+          .collectCodeDeliveries(input.sessionId, input.vaultSecrets, { sinceAt: input.sinceAt })
+          .catch(() => [])
+      : await deps
+          .collectCodeDelivery!(input.sessionId, input.vaultSecrets, { sinceAt: input.sinceAt })
+          .then((one) => (one ? [one] : []))
+          .catch(() => [])
+  }
+  if (!deps.trackDeliveryPullRequests || (!collected.length && !input.deliveryText)) {
+    return collected
+  }
+  return deps
+    .trackDeliveryPullRequests({
+      text: input.deliveryText,
+      deliveries: collected,
+      botId: input.botId,
+      sessionId: input.sessionId ?? undefined
+    })
+    .catch(() => collected)
+}
 
 export async function maybePersistFullDelegationReport(
   deps: PelagoSupervisorDeps,

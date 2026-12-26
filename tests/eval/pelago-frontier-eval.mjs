@@ -10,22 +10,98 @@ import path from 'node:path'
 import process from 'node:process'
 import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
-import { auditLedgerAgainstProxy } from './pelago-eval-usage-proxy.mjs'
+import { createOpenAiCompatibleDriver, formatAbScorecardMarkdown } from './pelago-eval-driver.mjs'
+import { auditLedgerAgainstProxy, startEvalUsageProxy } from './pelago-eval-usage-proxy.mjs'
+
+export { createOpenAiCompatibleDriver, formatAbScorecardMarkdown } from './pelago-eval-driver.mjs'
 
 const execFileAsync = promisify(execFile)
 const TASKS_DIR = path.join(import.meta.dirname, 'tasks')
 
-function resolveSandboxPath(sandboxDir, relPath) {
+function isPathInsideRoot(rootPath, candidatePath) {
+  const normRoot = process.platform === 'win32' ? rootPath.toLowerCase() : rootPath
+  const normCand = process.platform === 'win32' ? candidatePath.toLowerCase() : candidatePath
+  return normCand === normRoot || normCand.startsWith(`${normRoot}${path.sep}`)
+}
+
+/** Resolves a relative sandbox path while strictly blocking traversal and symlink escapes. */
+export function resolveSandboxPath(sandboxDir, relPath) {
+  if (typeof relPath !== 'string' || relPath.includes('\0')) {
+    throw new Error(`Unsafe fixture path outside sandbox: ${String(relPath)}`)
+  }
   const normalized = relPath.replaceAll('\\', '/')
-  if (path.isAbsolute(normalized) || normalized.startsWith('../') || normalized.includes('/../')) {
+  if (
+    !normalized ||
+    path.isAbsolute(normalized) ||
+    /^[A-Za-z]:/.test(normalized) ||
+    normalized.startsWith('../') ||
+    normalized === '..' ||
+    normalized.includes('/../') ||
+    normalized.endsWith('/..')
+  ) {
     throw new Error(`Unsafe fixture path outside sandbox: ${relPath}`)
   }
-  const target = path.resolve(sandboxDir, normalized)
-  const root = path.resolve(sandboxDir)
-  if (target !== root && !target.startsWith(`${root}${path.sep}`)) {
+  const realRoot = fs.realpathSync(sandboxDir)
+  const target = path.resolve(realRoot, normalized)
+  if (!isPathInsideRoot(realRoot, target)) {
     throw new Error(`Resolved path escapes sandbox: ${relPath}`)
   }
+  // Walk every existing segment to block directory/file symlinks pointing outside the sandbox.
+  const relSegments = path.relative(realRoot, target).split(path.sep).filter(Boolean)
+  let current = realRoot
+  for (const segment of relSegments) {
+    current = path.join(current, segment)
+    let stat
+    try {
+      stat = fs.lstatSync(current)
+    } catch (error) {
+      if (error && error.code === 'ENOENT') {
+        break
+      }
+      throw error
+    }
+    if (stat.isSymbolicLink()) {
+      let realCurrent
+      try {
+        realCurrent = fs.realpathSync(current)
+      } catch {
+        throw new Error(`Dangling symlink rejected in sandbox: ${relPath}`)
+      }
+      if (!isPathInsideRoot(realRoot, realCurrent)) {
+        throw new Error(`Symlink escapes sandbox: ${relPath}`)
+      }
+    }
+  }
+  if (fs.existsSync(target)) {
+    const realTarget = fs.realpathSync(target)
+    if (!isPathInsideRoot(realRoot, realTarget)) {
+      throw new Error(`Symlink target escapes sandbox: ${relPath}`)
+    }
+  }
   return target
+}
+
+/** Recursively scans actual non-symlink files on disk inside `sandboxDir` as sorted POSIX paths. */
+export function scanSandboxFiles(sandboxDir) {
+  const realRoot = fs.realpathSync(sandboxDir)
+  const files = []
+  const walk = (dir) => {
+    const entries = fs.readdirSync(dir, { withFileTypes: true })
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name)
+      if (entry.isSymbolicLink()) {
+        continue
+      }
+      if (entry.isDirectory()) {
+        walk(full)
+      } else if (entry.isFile()) {
+        files.push(path.relative(realRoot, full).replaceAll('\\', '/'))
+      }
+    }
+  }
+  walk(realRoot)
+  files.sort()
+  return files
 }
 
 function hydrateSyntheticSecrets(task) {
@@ -102,16 +178,27 @@ export function buildDockerRunArgs({
   ]
 }
 
-async function execInRunner({ runnerMode, sandboxDir, command, dockerImage, timeoutMs = 15_000 }) {
+/** Builds the sanitized environment passed to sandbox child processes (preserving Windows SystemRoot & PATHEXT). */
+export function buildSandboxRunnerEnv(sandboxDir, baseEnv = process.env) {
   const env = {
-    PATH: process.env.PATH ?? '',
+    PATH: baseEnv.PATH ?? baseEnv.Path ?? '',
+    ...(baseEnv.Path !== undefined ? { Path: baseEnv.Path } : {}),
+    ...(baseEnv.SystemRoot !== undefined ? { SystemRoot: baseEnv.SystemRoot } : {}),
+    ...(baseEnv.SYSTEMROOT !== undefined ? { SYSTEMROOT: baseEnv.SYSTEMROOT } : {}),
+    ...(baseEnv.PATHEXT !== undefined ? { PATHEXT: baseEnv.PATHEXT } : {}),
     HOME: sandboxDir,
+    USERPROFILE: sandboxDir,
     TMPDIR: sandboxDir,
     TEMP: sandboxDir,
     TMP: sandboxDir,
     PELAGO_EVAL_SANDBOX: '1',
     NO_COLOR: '1'
   }
+  return env
+}
+
+async function execInRunner({ runnerMode, sandboxDir, command, dockerImage, timeoutMs = 15_000 }) {
+  const env = buildSandboxRunnerEnv(sandboxDir)
   if (runnerMode === 'docker') {
     const args = buildDockerRunArgs({ image: dockerImage, sandboxDir, command })
     try {
@@ -292,7 +379,7 @@ export async function runEvalTask({
         fs.writeFileSync(full, content, 'utf8')
         steps.push({ t: Date.now(), type: 'writeFile', path: relPath, bytes: content.length })
       },
-      listFiles: () => Object.keys(task.fixtures ?? {}),
+      listFiles: () => scanSandboxFiles(sandboxDir),
       runCommand: async (command) => {
         const res = await execInRunner({ runnerMode: effectiveRunner, sandboxDir, command, dockerImage })
         steps.push({ t: Date.now(), type: 'command', command, code: res.code })
@@ -439,56 +526,84 @@ export async function runAbEvaluation({
   return { scorecard, markdown, trajectoryPath }
 }
 
-/** Renders a concise Markdown A/B comparison scorecard. */
-export function formatAbScorecardMarkdown(scorecard) {
-  const pct = (v) => `${(v * 100).toFixed(1)}%`
-  const lines = [
-    '# Pelago Frontier-Eval A/B Scorecard',
-    '',
-    `- Runner: \`${scorecard.runner}\` | Tasks: **${scorecard.taskCount}** | Billing Audit: **${scorecard.billingAuditPassed ? 'PASS' : 'FAIL'}**`,
-    '',
-    '| Metric | Control | Treatment | Delta |',
-    '| :--- | ---: | ---: | ---: |',
-    `| Overall Pass Rate | ${pct(scorecard.control.passRate)} (${scorecard.control.passed}/${scorecard.control.total}) | ${pct(scorecard.treatment.passRate)} (${scorecard.treatment.passed}/${scorecard.treatment.total}) | ${(scorecard.deltaPassRate >= 0 ? '+' : '') + pct(scorecard.deltaPassRate)} |`,
-    `| Avg Turns | ${scorecard.control.avgTurns.toFixed(2)} | ${scorecard.treatment.avgTurns.toFixed(2)} | ${(scorecard.treatment.avgTurns - scorecard.control.avgTurns).toFixed(2)} |`,
-    `| Input Tokens | ${scorecard.control.ledgerTotals.input_tokens} | ${scorecard.treatment.ledgerTotals.input_tokens} | ${scorecard.treatment.ledgerTotals.input_tokens - scorecard.control.ledgerTotals.input_tokens} |`,
-    `| Output Tokens | ${scorecard.control.ledgerTotals.output_tokens} | ${scorecard.treatment.ledgerTotals.output_tokens} | ${scorecard.treatment.ledgerTotals.output_tokens - scorecard.control.ledgerTotals.output_tokens} |`,
-    `| Cache Hit Rate | ${pct(scorecard.control.cacheHitRate)} | ${pct(scorecard.treatment.cacheHitRate)} | ${pct(scorecard.treatment.cacheHitRate - scorecard.control.cacheHitRate)} |`,
-    '',
-    '## Per-Task Verdict',
-    '',
-    '| Task ID | Track | Control | Treatment |',
-    '| :--- | :--- | :---: | :---: |'
-  ]
-  const treatmentById = new Map(scorecard.treatment.trials.map((t) => [t.taskId, t]))
-  for (const cTrial of scorecard.control.trials) {
-    const tTrial = treatmentById.get(cTrial.taskId)
-    lines.push(
-      `| \`${cTrial.taskId}\` | ${cTrial.track} | ${cTrial.passed ? 'PASS' : 'FAIL'} | ${tTrial?.passed ? 'PASS' : 'FAIL'} |`
-    )
+/** Runs the Frontier-Eval CLI against either summary listing or a live OpenAI-compatible/Pelago endpoint. */
+export async function runFrontierEvalCli(argv = process.argv.slice(2), env = process.env) {
+  const flag = (name, fallback = undefined) => {
+    const idx = argv.indexOf(`--${name}`)
+    return idx !== -1 && idx + 1 < argv.length ? argv[idx + 1] : fallback
   }
-  return lines.join('\n')
+  const hasFlag = (name) => argv.includes(`--${name}`)
+  const track = flag('track', 'all')
+  const taskIdFilter = flag('task', undefined)
+  const loaded = loadEvalTasks({ track })
+  const tasks = taskIdFilter ? loaded.filter((t) => t.id === taskIdFilter) : loaded
+  const endpoint = flag('endpoint', env.PELAGO_EVAL_ENDPOINT ?? env.OPENAI_BASE_URL ?? '')
+  const runMode = hasFlag('run') || Boolean(endpoint)
+
+  if (!runMode || hasFlag('list')) {
+    return {
+      mode: 'list',
+      harness: 'pelago-frontier-eval',
+      track,
+      taskCount: tasks.length,
+      engineering: tasks.filter((t) => t.track === 'engineering').length,
+      companyOffice: tasks.filter((t) => t.track === 'company-office').length
+    }
+  }
+  if (!endpoint) {
+    throw new Error('CLI --run requires --endpoint <url> or PELAGO_EVAL_ENDPOINT / OPENAI_BASE_URL.')
+  }
+  const runner = flag('runner', env.PELAGO_EVAL_RUNNER ?? 'sandbox')
+  const outputDir = flag('output', env.PELAGO_EVAL_OUTPUT_DIR ?? null)
+  const apiKey = flag('api-key', env.PELAGO_EVAL_API_KEY ?? env.OPENAI_API_KEY ?? '')
+  const model = flag('model', env.PELAGO_EVAL_MODEL ?? 'default')
+  const controlModel = flag('control-model', env.PELAGO_EVAL_CONTROL_MODEL ?? model)
+  const treatmentModel = flag('treatment-model', env.PELAGO_EVAL_TREATMENT_MODEL ?? model)
+  const maxTurns = Number.parseInt(flag('max-turns', env.PELAGO_EVAL_MAX_TURNS ?? '6'), 10)
+  const useProxy = !hasFlag('no-proxy')
+
+  const proxy = useProxy ? await startEvalUsageProxy({ port: 0, upstreamUrl: endpoint }) : null
+  try {
+    const activeEndpoint = proxy ? proxy.url : endpoint
+    const controlDriver = createOpenAiCompatibleDriver({
+      endpoint: activeEndpoint,
+      apiKey,
+      model: controlModel,
+      maxTurns
+    })
+    const treatmentDriver = createOpenAiCompatibleDriver({
+      endpoint: activeEndpoint,
+      apiKey,
+      model: treatmentModel,
+      maxTurns
+    })
+    const { scorecard, trajectoryPath } = await runAbEvaluation({
+      tasks,
+      controlDriver,
+      treatmentDriver,
+      runner,
+      proxy,
+      outputDir
+    })
+    return {
+      mode: 'run',
+      harness: 'pelago-frontier-eval',
+      track,
+      runner,
+      taskCount: scorecard.taskCount,
+      controlPassRate: scorecard.control.passRate,
+      treatmentPassRate: scorecard.treatment.passRate,
+      deltaPassRate: scorecard.deltaPassRate,
+      billingAuditPassed: scorecard.billingAuditPassed,
+      outputDir,
+      trajectoryPath
+    }
+  } finally {
+    await proxy?.close()
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const args = process.argv.slice(2)
-  const flag = (name, fallback) => {
-    const idx = args.indexOf(`--${name}`)
-    return idx !== -1 && idx + 1 < args.length ? args[idx + 1] : fallback
-  }
-  const track = flag('track', 'all')
-  const tasks = loadEvalTasks({ track })
-  console.log(
-    JSON.stringify(
-      {
-        harness: 'pelago-frontier-eval',
-        track,
-        taskCount: tasks.length,
-        engineering: tasks.filter((t) => t.track === 'engineering').length,
-        companyOffice: tasks.filter((t) => t.track === 'company-office').length
-      },
-      null,
-      2
-    )
-  )
+  const result = await runFrontierEvalCli(process.argv.slice(2), process.env)
+  console.log(JSON.stringify(result, null, 2))
 }

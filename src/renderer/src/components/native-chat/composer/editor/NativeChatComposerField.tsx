@@ -50,6 +50,7 @@ export function NativeChatComposerField({
   sendButtonDisabled,
   sendBlockedReason,
   isWorking,
+  lastTransitionReason,
   hasDraft = false,
   alternateSend,
   isStopping = false,
@@ -363,6 +364,7 @@ export function NativeChatComposerField({
                 sendBlockedReason={sendBlockedReason}
                 draftNotSaved={draftNotSaved}
                 isWorking={isWorking}
+                lastTransitionReason={lastTransitionReason}
                 hasDraft={hasDraft}
                 alternateSend={alternateSend}
                 isStopping={isStopping}

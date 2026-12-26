@@ -48,8 +48,10 @@ export type PelagoPrTrackRecord = {
   sessionId?: string
   lifecycleState: PelagoPrLifecycleState
   fixAttempts: number
+  fixInFlight?: boolean
   lastFixHeadSha?: string
   lastFixDispatchedAtMs?: number
+  lastFixCompletedAtMs?: number
   idlePollCount: number
   escalationReason?: PelagoPrEscalationReason
   escalationDetail?: string

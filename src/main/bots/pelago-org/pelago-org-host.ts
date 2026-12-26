@@ -181,6 +181,7 @@ export class PelagoOrgHost {
 
   async onBotUnavailable(botId: string, reason: string): Promise<void> {
     cancelExecutionApprovalsForBot(botId, `Employee unavailable (${reason}) before approval.`)
+    this.deps.runtime().pelagoPrCi?.untrackForBot(botId)
     if (!(await this.hasActiveStore())) { return }
     await this.supervisor.onSubordinateUnavailable(botId, reason).catch((error: unknown) => {
       console.warn('[pelago-org] subordinate unavailable hook failed', error)

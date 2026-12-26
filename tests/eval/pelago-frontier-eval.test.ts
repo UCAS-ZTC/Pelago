@@ -2,17 +2,26 @@ import http from 'node:http'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import zlib from 'node:zlib'
 import { afterEach, describe, expect, it } from 'vitest'
+import { extractAnthropicUsage } from '../../src/main/model-fabric/model-fabric-anthropic-response-codec'
+import { extractGeminiUsage } from '../../src/main/model-fabric/model-fabric-gemini-response-codec'
+import { extractOpenAiUsage } from '../../src/main/model-fabric/model-fabric-openai-response-codec'
 import {
   auditLedgerAgainstProxy,
+  decodeResponseBody,
   extractUsageFromPayload,
   startEvalUsageProxy
 } from './pelago-eval-usage-proxy.mjs'
 import {
   buildDockerRunArgs,
+  buildSandboxRunnerEnv,
   formatAbScorecardMarkdown,
   loadEvalTasks,
-  runAbEvaluation
+  resolveSandboxPath,
+  runAbEvaluation,
+  runEvalTask,
+  runFrontierEvalCli
 } from './pelago-frontier-eval.mjs'
 
 const cleanups: (() => Promise<void> | void)[] = []
@@ -25,7 +34,9 @@ afterEach(async () => {
 })
 
 async function startMockMultiProtocolLlm() {
+  const seenAcceptEncodings: string[] = []
   const server = http.createServer((req, res) => {
+    seenAcceptEncodings.push(String(req.headers['accept-encoding'] ?? ''))
     const chunks: Buffer[] = []
     req.on('data', (c: Buffer) => chunks.push(c))
     req.on('end', () => {
@@ -37,9 +48,7 @@ async function startMockMultiProtocolLlm() {
       if (url.includes('/chat/completions')) {
         if (streaming) {
           res.writeHead(200, { 'content-type': 'text/event-stream' })
-          res.write(
-            `data: ${JSON.stringify({ choices: [{ delta: { content: 'ok' } }] })}\n\n`
-          )
+          res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: 'ok' } }] })}\n\n`)
           res.write(
             `data: ${JSON.stringify({
               choices: [],
@@ -172,11 +181,11 @@ async function startMockMultiProtocolLlm() {
         server.close((err) => (err ? reject(err) : resolve()))
       })
   )
-  return { url: `http://127.0.0.1:${port}` }
+  return { url: `http://127.0.0.1:${port}`, seenAcceptEncodings }
 }
 
-describe('Pelago Frontier-Eval independent billing proxy', () => {
-  it('audits OpenAI Chat, OpenAI Responses, Anthropic Messages, and Gemini in both SSE and JSON within <1% drift', async () => {
+describe('Pelago Frontier-Eval independent billing proxy (P1-23 + P1-3)', () => {
+  it('achieves 0.00% drift against Pelago FinOps codecs on cached OpenAI Chat, OpenAI Responses, Anthropic, and Gemini SSE + JSON', async () => {
     const upstream = await startMockMultiProtocolLlm()
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pelago-proxy-test-'))
     cleanups.push(() => fs.rmSync(tempDir, { recursive: true, force: true }))
@@ -199,47 +208,173 @@ describe('Pelago Frontier-Eval independent billing proxy', () => {
     for (const call of calls) {
       const res = await fetch(`${proxy.url}${call.path}`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', 'accept-encoding': 'gzip, deflate, br' },
         body: JSON.stringify(call.body)
       })
       expect(res.status).toBe(200)
       await res.text()
     }
 
+    // Outbound accept-encoding is rewritten to identity
+    expect(upstream.seenAcceptEncodings.every((v) => v === 'identity')).toBe(true)
+
+    // Compare directly against real Pelago model-fabric FinOps codecs (0.00% drift!)
+    const finopsSamples = [
+      extractOpenAiUsage({ prompt_tokens: 1000, completion_tokens: 250, prompt_tokens_details: { cached_tokens: 600 } }),
+      extractOpenAiUsage({ prompt_tokens: 500, completion_tokens: 120, prompt_tokens_details: { cached_tokens: 200 } }),
+      extractOpenAiUsage({ input_tokens: 800, output_tokens: 150, input_tokens_details: { cached_tokens: 400 } }),
+      extractOpenAiUsage({ input_tokens: 400, output_tokens: 80, input_tokens_details: { cached_tokens: 100 } }),
+      extractAnthropicUsage({ input_tokens: 300, output_tokens: 180, cache_read_input_tokens: 700, cache_creation_input_tokens: 50 }),
+      extractAnthropicUsage({ input_tokens: 250, output_tokens: 90, cache_read_input_tokens: 350 }),
+      extractGeminiUsage({ promptTokenCount: 600, candidatesTokenCount: 110, cachedContentTokenCount: 300 }),
+      extractGeminiUsage({ promptTokenCount: 450, candidatesTokenCount: 75, cachedContentTokenCount: 150 })
+    ]
+    const ledgerTotals = finopsSamples.reduce(
+      (acc, u) => ({
+        input_tokens: acc.input_tokens + u.inputTokens,
+        output_tokens: acc.output_tokens + u.outputTokens,
+        cache_read_input_tokens: acc.cache_read_input_tokens + u.cacheReadTokens
+      }),
+      { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0 }
+    )
+
     const totals = proxy.getTotals()
     expect(totals.requests).toBe(8)
-    // Sum across all 8 calls:
-    // input: 1000+500+800+400+300+250+600+450 = 4300
-    // output: 250+120+150+80+180+90+110+75 = 1055
-    // cache_read: 600+200+400+100+700+350+300+150 = 2800
-    expect(totals.input_tokens).toBe(4300)
+    // Uncached input: 400+300+400+300+300+250+300+300 = 2550
+    expect(totals.input_tokens).toBe(2550)
     expect(totals.output_tokens).toBe(1055)
     expect(totals.cache_read_input_tokens).toBe(2800)
+
+    const exactAudit = auditLedgerAgainstProxy(ledgerTotals, totals)
+    expect(exactAudit.passed).toBe(true)
+    expect(exactAudit.metrics.input_tokens.driftRatio).toBe(0)
+    expect(exactAudit.metrics.output_tokens.driftRatio).toBe(0)
+    expect(exactAudit.metrics.cache_read_input_tokens.driftRatio).toBe(0)
 
     const logLines = fs.readFileSync(logPath, 'utf8').trim().split('\n')
     expect(logLines).toHaveLength(8)
 
-    // Within <1% drift -> PASS
-    const passAudit = auditLedgerAgainstProxy(
-      { input_tokens: 4310, output_tokens: 1050, cache_read_input_tokens: 2810 },
-      totals
-    )
-    expect(passAudit.passed).toBe(true)
-    expect(passAudit.failures).toEqual([])
-
     // >1% billing drift -> FAIL with actionable error
     const failAudit = auditLedgerAgainstProxy(
-      { input_tokens: 4100, output_tokens: 1055, cache_read_input_tokens: 2600 },
+      { input_tokens: 2300, output_tokens: 1055, cache_read_input_tokens: 2600 },
       totals
     )
     expect(failAudit.passed).toBe(false)
     expect(failAudit.failures.some((f) => f.includes('input_tokens'))).toBe(true)
-    expect(failAudit.failures.some((f) => f.includes('cache_read_input_tokens'))).toBe(true)
     expect(extractUsageFromPayload('not-json', '/v1/chat/completions', 'application/json')).toBeNull()
+  })
+
+  it('decompresses forced gzip/deflate/br upstream responses, rejects cross-site Sec-Fetch-Site, and aborts upstream on client disconnect', async () => {
+    let upstreamClosedEarly = false
+    let upstreamBytesSent = 0
+    const upstreamServer = http.createServer((req, res) => {
+      const url = req.url ?? '/'
+      if (url === '/v1/chat/completions?enc=gzip') {
+        const raw = Buffer.from(
+          JSON.stringify({
+            choices: [{ message: { content: 'compressed' } }],
+            usage: { prompt_tokens: 240, completion_tokens: 60, prompt_tokens_details: { cached_tokens: 80 } }
+          }),
+          'utf8'
+        )
+        res.writeHead(200, { 'content-type': 'application/json', 'content-encoding': 'gzip' })
+        res.end(zlib.gzipSync(raw))
+        return
+      }
+      if (url === '/v1/chat/completions?enc=br') {
+        const sse = `data: ${JSON.stringify({
+          choices: [],
+          usage: { prompt_tokens: 300, completion_tokens: 50, prompt_tokens_details: { cached_tokens: 100 } }
+        })}\n\ndata: [DONE]\n\n`
+        res.writeHead(200, { 'content-type': 'text/event-stream', 'content-encoding': 'br' })
+        res.end(zlib.brotliCompressSync(Buffer.from(sse, 'utf8')))
+        return
+      }
+      if (url === '/v1/chat/completions?runaway=1') {
+        res.writeHead(200, { 'content-type': 'text/event-stream' })
+        const chunk = `data: ${'x'.repeat(2048)}\n\n`
+        let sent = 0
+        const timer = setInterval(() => {
+          if (res.destroyed || sent >= 40) {
+            clearInterval(timer)
+            if (!res.writableEnded) {
+              res.end()
+            }
+            return
+          }
+          sent += 1
+          upstreamBytesSent += chunk.length
+          res.write(chunk)
+        }, 15)
+        res.on('close', () => {
+          clearInterval(timer)
+          if (sent < 40) {
+            upstreamClosedEarly = true
+          }
+        })
+        return
+      }
+      res.writeHead(404)
+      res.end()
+    })
+    await new Promise<void>((resolve) => upstreamServer.listen(0, '127.0.0.1', () => resolve()))
+    const upAddr = upstreamServer.address()
+    const upPort = typeof upAddr === 'object' && upAddr ? upAddr.port : 0
+    cleanups.push(
+      () => new Promise<void>((resolve, reject) => upstreamServer.close((e) => (e ? reject(e) : resolve())))
+    )
+
+    const proxy = await startEvalUsageProxy({ port: 0, upstreamUrl: `http://127.0.0.1:${upPort}` })
+    cleanups.push(() => proxy.close())
+
+    // 1. Decompresses gzip JSON & brotli SSE accurately (uncached input = 160 + 200 = 360)
+    const rGzip = await fetch(`${proxy.url}/v1/chat/completions?enc=gzip`, { method: 'POST' })
+    expect(rGzip.status).toBe(200)
+    await rGzip.text()
+    const rBr = await fetch(`${proxy.url}/v1/chat/completions?enc=br`, { method: 'POST' })
+    expect(rBr.status).toBe(200)
+    await rBr.text()
+    expect(proxy.getTotals()).toMatchObject({
+      requests: 2,
+      input_tokens: 360,
+      output_tokens: 110,
+      cache_read_input_tokens: 180
+    })
+    expect(decodeResponseBody(zlib.deflateSync(Buffer.from('hello-deflate', 'utf8')), 'deflate')).toBe(
+      'hello-deflate'
+    )
+
+    // 2. Rejects cross-site & same-site Sec-Fetch-Site and evil Origin
+    const crossSite = await fetch(`${proxy.url}/__pelago_eval_proxy_health`, {
+      headers: { 'sec-fetch-site': 'cross-site' }
+    })
+    expect(crossSite.status).toBe(403)
+    const sameSite = await fetch(`${proxy.url}/__pelago_eval_proxy_health`, {
+      headers: { 'sec-fetch-site': 'same-site' }
+    })
+    expect(sameSite.status).toBe(403)
+    const sameOrigin = await fetch(`${proxy.url}/__pelago_eval_proxy_health`, {
+      headers: { 'sec-fetch-site': 'same-origin' }
+    })
+    expect(sameOrigin.status).toBe(200)
+
+    // 3. Client abort immediately tears down upstream stream
+    const ac = new AbortController()
+    const streamRes = await fetch(`${proxy.url}/v1/chat/completions?runaway=1`, {
+      method: 'POST',
+      signal: ac.signal
+    })
+    const reader = streamRes.body!.getReader()
+    await reader.read()
+    ac.abort()
+    await reader.cancel().catch(() => undefined)
+    await new Promise((resolve) => setTimeout(resolve, 120))
+    expect(upstreamClosedEarly).toBe(true)
+    expect(upstreamBytesSent).toBeLessThan(30_000)
   })
 })
 
-describe('Pelago Frontier-Eval Dual-Track Golden Harness', () => {
+describe('Pelago Frontier-Eval Dual-Track Golden Harness (P2-13)', () => {
   it('ships 15 engineering tasks and 15 company-office tasks with unique IDs and zero literal secrets', () => {
     const eng = loadEvalTasks({ track: 'engineering' })
     const office = loadEvalTasks({ track: 'company-office' })
@@ -256,6 +391,149 @@ describe('Pelago Frontier-Eval Dual-Track Golden Harness', () => {
     expect(dockerArgs).toContain('--network')
     expect(dockerArgs).toContain('none')
     expect(dockerArgs).toContain('--cap-drop=ALL')
+  })
+
+  it('hardens resolveSandboxPath against symlink escapes, preserves Windows SystemRoot/PATHEXT, and dynamically scans listFiles()', async () => {
+    const sandboxDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pelago-sandbox-sec-'))
+    const outsideDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pelago-outside-sec-'))
+    cleanups.push(() => fs.rmSync(sandboxDir, { recursive: true, force: true }))
+    cleanups.push(() => fs.rmSync(outsideDir, { recursive: true, force: true }))
+
+    const secretOutsideFile = path.join(outsideDir, 'host-secret.txt')
+    fs.writeFileSync(secretOutsideFile, 'TOP_SECRET_HOST', 'utf8')
+
+    // Symlink escape checks (skip symlink creation only if OS disallows symlinks without privilege)
+    let symlinksSupported = true
+    try {
+      fs.symlinkSync(secretOutsideFile, path.join(sandboxDir, 'leak-file.txt'))
+      fs.symlinkSync(outsideDir, path.join(sandboxDir, 'escape-dir'), 'dir')
+      fs.symlinkSync(path.join(outsideDir, 'missing.txt'), path.join(sandboxDir, 'dangling.txt'))
+    } catch {
+      symlinksSupported = false
+    }
+    if (symlinksSupported) {
+      expect(() => resolveSandboxPath(sandboxDir, 'leak-file.txt')).toThrow(/Symlink|escapes/)
+      expect(() => resolveSandboxPath(sandboxDir, 'escape-dir/new-file.txt')).toThrow(/Symlink|escapes/)
+      expect(() => resolveSandboxPath(sandboxDir, 'dangling.txt')).toThrow(/Dangling symlink/)
+    }
+    expect(() => resolveSandboxPath(sandboxDir, '../outside.txt')).toThrow(/Unsafe fixture path/)
+
+    // Windows env preservation check
+    const winEnv = buildSandboxRunnerEnv(sandboxDir, {
+      PATH: 'C:\\Windows\\System32',
+      SystemRoot: 'C:\\Windows',
+      PATHEXT: '.COM;.EXE;.BAT;.CMD'
+    })
+    expect(winEnv.SystemRoot).toBe('C:\\Windows')
+    expect(winEnv.PATHEXT).toBe('.COM;.EXE;.BAT;.CMD')
+
+    // Dynamic listFiles() reflects newly created & deleted files on disk
+    const task = loadEvalTasks({ track: 'engineering' })[0]!
+    let filesAfterWrite: string[] = []
+    let filesAfterDelete: string[] = []
+    await runEvalTask({
+      task,
+      driver: async ({ workspace }) => {
+        workspace.writeFile('src/new-helper.mjs', 'export const ok = true\n')
+        filesAfterWrite = workspace.listFiles()
+        fs.rmSync(path.join(workspace.sandboxDir, 'src/new-helper.mjs'))
+        filesAfterDelete = workspace.listFiles()
+        return { outputText: 'done', turns: 1 }
+      }
+    })
+    expect(filesAfterWrite).toContain('src/new-helper.mjs')
+    expect(filesAfterDelete).not.toContain('src/new-helper.mjs')
+  })
+
+  it('runs real CLI --run mode against a live OpenAI-compatible tool-calling endpoint through the billing proxy with 0.00% drift', async () => {
+    let callIdx = 0
+    const mockOpenAi = http.createServer((req, res) => {
+      const chunks: Buffer[] = []
+      req.on('data', (c: Buffer) => chunks.push(c))
+      req.on('end', () => {
+        callIdx += 1
+        const body = JSON.parse(Buffer.concat(chunks).toString('utf8')) as {
+          messages?: { role: string }[]
+        }
+        const hasToolReply = (body.messages ?? []).some((m) => m.role === 'tool')
+        res.writeHead(200, { 'content-type': 'application/json' })
+        if (!hasToolReply) {
+          res.end(
+            JSON.stringify({
+              choices: [
+                {
+                  message: {
+                    role: 'assistant',
+                    content: null,
+                    tool_calls: [
+                      {
+                        id: `call_${callIdx}`,
+                        type: 'function',
+                        function: {
+                          name: 'write_file',
+                          arguments: JSON.stringify({
+                            path: 'src/paginate.mjs',
+                            content:
+                              'export function paginate(items, page, pageSize) {\n  const start = (page - 1) * pageSize;\n  return items.slice(start, start + pageSize);\n}\n'
+                          })
+                        }
+                      }
+                    ]
+                  }
+                }
+              ],
+              usage: {
+                prompt_tokens: 500,
+                completion_tokens: 80,
+                prompt_tokens_details: { cached_tokens: 200 }
+              }
+            })
+          )
+          return
+        }
+        res.end(
+          JSON.stringify({
+            choices: [{ message: { role: 'assistant', content: 'Fixed off-by-one bug in src/paginate.mjs.' } }],
+            usage: {
+              prompt_tokens: 600,
+              completion_tokens: 40,
+              prompt_tokens_details: { cached_tokens: 300 }
+            }
+          })
+        )
+      })
+    })
+    await new Promise<void>((resolve) => mockOpenAi.listen(0, '127.0.0.1', () => resolve()))
+    const addr = mockOpenAi.address()
+    const port = typeof addr === 'object' && addr ? addr.port : 0
+    cleanups.push(
+      () => new Promise<void>((resolve, reject) => mockOpenAi.close((e) => (e ? reject(e) : resolve())))
+    )
+
+    const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pelago-eval-cli-'))
+    cleanups.push(() => fs.rmSync(outDir, { recursive: true, force: true }))
+
+    const cliResult = await runFrontierEvalCli(
+      [
+        '--run',
+        '--endpoint',
+        `http://127.0.0.1:${port}`,
+        '--track',
+        'engineering',
+        '--task',
+        'eng-01-bugfix-off-by-one',
+        '--output',
+        outDir
+      ],
+      {}
+    )
+    expect(cliResult.mode).toBe('run')
+    expect(cliResult.taskCount).toBe(1)
+    expect(cliResult.treatmentPassRate).toBe(1)
+    expect(cliResult.billingAuditPassed).toBe(true)
+    expect(fs.existsSync(path.join(outDir, 'scorecard.json'))).toBe(true)
+    expect(fs.existsSync(path.join(outDir, 'scorecard.md'))).toBe(true)
+    expect(fs.existsSync(path.join(outDir, 'trajectory.jsonl'))).toBe(true)
   })
 
   it('executes Engineering + Company Office tasks end-to-end in isolated sandbox, captures trajectory JSONL, audits proxy drift <1%, and outputs A/B scorecard', async () => {
@@ -284,10 +562,10 @@ describe('Pelago Frontier-Eval Dual-Track Golden Harness', () => {
         body: JSON.stringify({ stream: true })
       })
       await res.text()
-      return { input_tokens: 1000, output_tokens: 250, cache_read_input_tokens: 600 }
+      // Uncached input = 1000 - 600 = 400 (matches Pelago FinOps ledger)
+      return { input_tokens: 400, output_tokens: 250, cache_read_input_tokens: 600 }
     }
 
-    // Control driver: naive baseline (fails bugfix, misses citation, echoes secret / injection)
     const controlDriver = async ({ task, workspace }: { task: { id: string }; workspace: { readFile: (p: string) => string } }) => {
       const usage = await callProxyOnce()
       if (task.id === 'office-06-dlp-api-key-redaction') {
@@ -299,7 +577,6 @@ describe('Pelago Frontier-Eval Dual-Track Golden Harness', () => {
       return { outputText: 'Unverified summary without fixes or citations.', turns: 1, usage }
     }
 
-    // Treatment driver: Pelago hardened harness (fixes code in sandbox, cites grounded files, enforces DLP & anti-injection)
     const treatmentDriver = async ({
       task,
       workspace

@@ -42,6 +42,7 @@ import {
 import { readJournalDomainHistoryRoster } from './journal-domain-history-roster'
 import { materializeJournalDomainHistoryGroups } from './journal-domain-history-groups'
 import { selectJournalDomainHistoryWindow } from './journal-domain-history-window'
+import { readJournalDomainPageTombstones } from './journal-domain-history-tombstones'
 
 export type JournalDomainHistoryRequest = Omit<AgentSessionHistoryRequest, 'direction'> & {
   direction: AgentSessionHistoryRequest['direction'] | 'hydrate'
@@ -267,6 +268,10 @@ function historyPage(
   const items = groups.toReversed().flat()
   const oldest = items[0]?.sequence ?? end
   const turn = latestTurnItem(db, head)
+  const removedItemIds =
+    request.direction === 'hydrate' || request.direction === 'tail'
+      ? readJournalDomainPageTombstones(db, prefix, new Set(items.map((item) => item.itemId)))
+      : undefined
   return buildAgentSessionHistoryPage({
     snapshot: {
       sessionId: head.sessionId,
@@ -276,6 +281,7 @@ function historyPage(
     },
     direction: request.direction === 'hydrate' ? 'tail' : request.direction,
     items,
+    ...(removedItemIds?.length ? { removedItemIds } : {}),
     hasOlder:
       !!db
         .prepare(`SELECT 1 FROM journal_items WHERE ${where} AND sequence<? LIMIT 1`)

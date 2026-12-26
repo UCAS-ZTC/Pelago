@@ -291,8 +291,7 @@ export function useStructuredAgentSession(args: StructuredAgentSessionViewArgs) 
     estimatedContextTokens: transportState.estimatedContextTokens,
     promptSuggestion: transportState.promptSuggestion,
     backgroundTasks: transportState.backgroundTasks,
-    turnId: transportState.turnId,
-    fence: transportState.fence,
+    turnId: transportState.turnId, fence: transportState.fence, lastTransitionReason: transportState.lastTransitionReason,
     ...structuredAgentSessionStopControl({
       published: transportEnabled,
       ...legacyLaunchStop,

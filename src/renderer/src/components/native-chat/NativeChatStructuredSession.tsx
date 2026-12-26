@@ -327,7 +327,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
                                 structuredAttachments
                                 runtimeContext={imageRuntimeContext}
                                 deliveryNotices={deliveryNotices}
-                                {...{ turnBot, botHome: bot.kickoff, timedRows }}
+                                {...{ turnBot, botHome: bot.kickoff, timedRows, lastTransitionReason: controller.lastTransitionReason }}
                                 isVisible={props.isVisible}
                                 isWorking={controller.isWorking}
                                 workerChip={<NativeChatWorkerChipSlot />}

@@ -12,6 +12,8 @@ import {
   type NativeChatMorphCoyoteGuard
 } from './native-chat-morph-coyote-guard'
 import { NativeChatComposerActions } from '../controls/NativeChatComposerActions'
+import { useNativeChatComposerSubmit } from './use-native-chat-composer-submit'
+import type { NativeChatStructuredComposerTransport } from './native-chat-structured-composer-transport'
 
 let container: HTMLDivElement
 let root: ReturnType<typeof createRoot>
@@ -196,5 +198,107 @@ describe('Stop -> Send morph coyote guard', () => {
       sendButton.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
     })
     expect(onSend).toHaveBeenCalledTimes(1)
+  })
+
+  it('suppresses coyote guard in NativeChatComposerActions and useNativeChatComposerSubmit when lastTransitionReason="reset"', () => {
+    const onSend = vi.fn()
+    const baseProps = {
+      attachDisabled: false,
+      dictationDisabled: false,
+      sendDisabled: false,
+      isDictating: false,
+      isDictationHoldMode: false,
+      onAttach: () => {},
+      onDictationToggle: () => {},
+      onDictationHoldStart: () => {},
+      onDictationHoldEnd: () => {},
+      onSend,
+      onStop: () => {},
+      sessionOptionsSurface: null,
+      sessionOptionsSnapshot: []
+    }
+
+    act(() => {
+      root.render(
+        <TooltipProvider>
+          <NativeChatComposerActions
+            {...baseProps}
+            scopeKey="chat:same"
+            isWorking={true}
+            lastTransitionReason="batch"
+            hasDraft={false}
+          />
+        </TooltipProvider>
+      )
+    })
+    // Same scope drops working due to explicit reset -> must NOT arm coyote guard!
+    act(() => {
+      root.render(
+        <TooltipProvider>
+          <NativeChatComposerActions
+            {...baseProps}
+            scopeKey="chat:same"
+            isWorking={false}
+            lastTransitionReason="reset"
+            hasDraft={true}
+          />
+        </TooltipProvider>
+      )
+    })
+    const sendButton = container.querySelector<HTMLButtonElement>('button[aria-label="Send"]')!
+    expect(sendButton.getAttribute('data-native-chat-coyote-guard')).toBeNull()
+    act(() => {
+      sendButton.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
+    })
+    expect(onSend).toHaveBeenCalledTimes(1)
+
+    // Verify useNativeChatComposerSubmit reads structuredTransport.lastTransitionReason end-to-end
+    const sendStructured = vi.fn(async () => true)
+    let latestSubmit!: ReturnType<typeof useNativeChatComposerSubmit>
+    function SubmitHarness({
+      isWorking,
+      reason
+    }: {
+      isWorking: boolean
+      reason: 'batch' | 'reset'
+    }) {
+      latestSubmit = useNativeChatComposerSubmit({
+        structuredTransport: {
+          lastTransitionReason: reason,
+          optionSnapshot: [],
+          optionsSurface: { setOption: async () => true },
+          capturePresentation: () => () => true,
+          dispatchCommand: async () => ({ kind: 'ignored' }),
+          send: () => true,
+          onError: () => {},
+          runtime: 'local',
+          sessionId: 'sess-reset',
+          runtimeEnvironmentId: null
+        } as unknown as NativeChatStructuredComposerTransport,
+        draftScopeKey: 'scope:submit-reset',
+        draft: 'follow up',
+        caret: 9,
+        textareaRef: { current: null },
+        imageAttachments: [],
+        disabled: false,
+        isWorking,
+        sendPty: () => {},
+        sendStructured,
+        setDraft: () => {},
+        setCaret: () => {}
+      })
+      return null
+    }
+
+    act(() => root.render(<SubmitHarness isWorking={true} reason="batch" />))
+    act(() => root.render(<SubmitHarness isWorking={false} reason="reset" />))
+    act(() => latestSubmit.send({ source: 'keyboard' }))
+    expect(sendStructured).toHaveBeenCalledTimes(1)
+
+    // Contrast: real batch turn-end DOES arm keyboard coyote guard and blocks immediate Enter!
+    act(() => root.render(<SubmitHarness isWorking={true} reason="batch" />))
+    act(() => root.render(<SubmitHarness isWorking={false} reason="batch" />))
+    act(() => latestSubmit.send({ source: 'keyboard' }))
+    expect(sendStructured).toHaveBeenCalledTimes(1)
   })
 })

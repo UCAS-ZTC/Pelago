@@ -146,6 +146,7 @@ export async function executeDelegationPipelineStep(args: {
     await syncLiveSessionTurnRouting(runtime, sessionId, sessionRoute)
 
     onAbort = () => {
+      runtime.pelagoPrCi?.untrackForSession(sessionId)
       void requireStructuredHost(runtime)
         .then((host) => stopChat(host, { sessionId }))
         .catch(() => undefined)
@@ -182,13 +183,28 @@ export async function executeDelegationPipelineStep(args: {
                 : cleanText.slice(0, 8_000)
           }
         : parseJsonOrTextOutput(cleanText, node.outputMode)
-    const codeDelivery = workspaceOverride
+    const rawCodeDelivery = workspaceOverride
       ? await collectPipelineStepCodeDelivery({
           workspace: args.workspace,
           sessionId,
           vaultSecrets
         }).catch(() => null)
       : null
+    let codeDelivery = rawCodeDelivery
+    if (runtime.pelagoPrCi && (rawCodeDelivery || cleanText)) {
+      const tracked = await runtime.pelagoPrCi
+        .trackDeliveryPullRequests({
+          text: cleanText,
+          deliveries: rawCodeDelivery ? [rawCodeDelivery] : [],
+          fallbackRepoPath: args.workspace?.isGitWorktree ? args.workspace.path : undefined,
+          botId: bot.id,
+          sessionId
+        })
+        .catch(() => null)
+      if (rawCodeDelivery && tracked?.deliveries[0]?.pullRequest) {
+        codeDelivery = { ...rawCodeDelivery, pullRequest: tracked.deliveries[0].pullRequest }
+      }
+    }
     const output = codeDelivery ? { ...baseOutput, codeDelivery } : baseOutput
     const sessionArtifacts = await runtime.pelagoArtifacts
       .list({ sessionId, limit: 20 })

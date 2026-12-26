@@ -18,6 +18,7 @@ import type {
 } from '../../../../../../shared/agent-session/agent-session-wire'
 import type { StructuredAgentContextUsage } from '../../../../../../shared/agent-session/conversation-context/structured-agent-session-context-usage'
 import type { NativeChatComposerErrorDetail } from '../controls/native-chat-composer-error-detail'
+import type { StructuredAgentSessionTransitionReason } from '../../../../../../shared/agent-session/view/live-read/structured-agent-session-transition-reason'
 import type { NativeChatSideChat } from '../../messages/actions/use-native-chat-side-chat'
 
 export type NativeChatStructuredComposerTransport = {
@@ -88,4 +89,6 @@ export type NativeChatStructuredComposerTransport = {
   /** The host has not confirmed this chat: session uploads wait for publication. */
   sessionPending?: boolean
   sessionPendingNotice?: string
+  /** Latest structured reducer transition reason so `'reset'` never arms completion side-effects. */
+  lastTransitionReason?: StructuredAgentSessionTransitionReason
 }

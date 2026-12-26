@@ -47,6 +47,8 @@ export type NativeChatComposerFieldProps = {
   /** Why the send button is disabled, when the user can do something about it. */
   sendBlockedReason?: string | null
   isWorking: boolean
+  /** Latest structured sync reason so `'reset'` suppresses completion morph coyote guard. */
+  lastTransitionReason?: string
   /** The draft holds text or images, so Send takes Stop's place while the agent works. */
   hasDraft?: boolean
   /** While the agent works: what Cmd/Ctrl+Enter would do instead of a plain send, when it differs. */

@@ -46,6 +46,7 @@ import { PelagoArtifactsHost } from '../bots/pelago-artifacts/pelago-artifacts-h
 import { createRuntimePelagoPipelines } from '../bots/pelago-pipelines/pelago-pipelines-host'
 import { createRuntimeZtcEvents } from '../bots/ztc-events/ztc-event-runtime-wiring'
 import { createRuntimePelagoOrg } from '../bots/pelago-org/pelago-org-host'
+import { createRuntimePelagoPrCi } from '../bots/pelago-pr-ci/pelago-pr-ci-runtime-service'
 import { createRuntimePelagoDesktopBriefing } from '../bots/pelago-org/pelago-desktop-briefing-scheduler'
 import { emitWorkerDispatchSettledToZtcEvents } from '../bots/ztc-events/ztc-event-producers'
 import { createRuntimeImBridge } from '../im-bridge/im-bridge-runtime-service'
@@ -119,6 +120,7 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithLinearCommands 
       void this.botCards.removeByBot(botId)
       void this.pelagoArtifacts.removeByBot(botId)
       this.pelagoPipelines.onBotUnavailable(botId, 'Bot was removed during pipeline execution.')
+      this.pelagoPrCi.untrackForBot(botId)
       this.bots.memory.removed(botId)
       void this.bots.slackIcons.forget(botId).catch(() => undefined)
     }
@@ -268,6 +270,9 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithLinearCommands 
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: OrcaRuntimeWithBots is only instantiated as OrcaRuntimeService; PelagoDesktopBriefingScheduler reads runtime lazily.
     this as unknown as Parameters<typeof createRuntimePelagoDesktopBriefing>[0]
   )
+  /** Bounded PR/CI lifecycle supervisor wired to bot deliveries, cancellations, and shutdown. */
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: OrcaRuntimeWithBots is only instantiated as OrcaRuntimeService; PelagoPrCiRuntimeService reads runtime lazily.
+  readonly pelagoPrCi = createRuntimePelagoPrCi(this as unknown as Parameters<typeof createRuntimePelagoPrCi>[0])
 
   private readonly botJournal = journaledItemsNotice(this, (scope) =>
     this.botChangeNotices.changed(scope)
@@ -378,6 +383,7 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithLinearCommands 
     this.botCards.dispose()
     this.pelagoArtifacts.dispose()
     this.pelagoPipelines.dispose()
+    this.pelagoPrCi.dispose()
     this.pelagoOrg.dispose()
     await this.ztcEvents.dispose()
     this.botsDb.dispose()

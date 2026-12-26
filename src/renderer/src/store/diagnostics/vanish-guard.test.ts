@@ -195,6 +195,161 @@ describe('VanishGuard diagnostic probe', () => {
     expect(healed.items.map((item) => item.itemId)).toEqual(['orca:c1', 'claude:s1:r1'])
     expect(guard.readIncidents()).toHaveLength(1)
   })
+
+  it('never revives intentionally deleted or same-epoch rewound rows across reconnect/snapshot while still protecting live uncommitted rows', () => {
+    const guard = createVanishGuard({ logWarnings: false })
+    const item1 = makeJournalItem('orca:u1', 1, 'hello')
+    const item2 = makeJournalItem('claude:s1:a1', 2, 'deleted-answer')
+    const item3 = makeJournalItem('orca:u2', 3, 'rewound-turn')
+    const liveStreaming: AgentJournalRenderItem = {
+      itemId: 'claude:s1:streaming',
+      sequence: 4,
+      revision: 1,
+      observedAt: 1_700_000_004_000,
+      body: {
+        kind: 'message',
+        role: 'assistant',
+        state: 'running',
+        blocks: [{ type: 'text', text: 'still streaming...' }]
+      }
+    }
+
+    const initialPage = {
+      sessionId: 'sess-del',
+      epoch: 'ep-1',
+      direction: 'tail' as const,
+      items: [item1, item2, item3],
+      removedItemIds: [],
+      submissions: [],
+      window: {
+        oldest: { epoch: 'ep-1', sequence: 1 },
+        newest: { epoch: 'ep-1', sequence: 3 },
+        nextCursor: { epoch: 'ep-1', sequence: 3 }
+      },
+      liveCursor: { epoch: 'ep-1', sequence: 3 },
+      hasOlder: false,
+      hasNewer: false
+    }
+    const initAction = {
+      type: 'event' as const,
+      event: { type: 'snapshot' as const, sessionId: 'sess-del', fence: 1, page: initialPage }
+    }
+    const s1 = auditStructuredSessionTransition(
+      EMPTY_STRUCTURED_AGENT_SESSION,
+      reduceStructuredAgentSession(EMPTY_STRUCTURED_AGENT_SESSION, initAction),
+      initAction,
+      'sess-del',
+      guard
+    )
+
+    // (a1) Explicit deletion via batch records tombstone via markTombstone
+    const deleteBatch = {
+      type: 'event' as const,
+      event: {
+        type: 'batch' as const,
+        sessionId: 'sess-del',
+        fence: 1,
+        batch: {
+          cursor: { epoch: 'ep-1', sequence: 4 },
+          items: [],
+          removedItemIds: ['claude:s1:a1'],
+          submissions: []
+        }
+      }
+    }
+    const s2 = auditStructuredSessionTransition(
+      s1,
+      reduceStructuredAgentSession(s1, deleteBatch),
+      deleteBatch,
+      'sess-del',
+      guard
+    )
+    expect(s2.items.map((i) => i.itemId)).toEqual(['orca:u1', 'orca:u2'])
+
+    // Subsequent reconnect snapshot with empty removedItemIds MUST NOT revive claude:s1:a1
+    const reconnectSnapshot = {
+      type: 'event' as const,
+      event: {
+        type: 'snapshot' as const,
+        sessionId: 'sess-del',
+        fence: 1,
+        page: {
+          ...initialPage,
+          items: [item1],
+          removedItemIds: [],
+          window: {
+            oldest: { epoch: 'ep-1', sequence: 1 },
+            newest: { epoch: 'ep-1', sequence: 1 },
+            nextCursor: { epoch: 'ep-1', sequence: 1 }
+          },
+          // (a2) Authoritative same-epoch rewind advanced liveCursor to seq 5, dropping item3 (seq 3)
+          liveCursor: { epoch: 'ep-1', sequence: 5 }
+        }
+      }
+    }
+    const s3 = auditStructuredSessionTransition(
+      s2,
+      reduceStructuredAgentSession(s2, reconnectSnapshot),
+      reconnectSnapshot,
+      'sess-del',
+      guard
+    )
+    expect(s3.items.map((i) => i.itemId)).toEqual(['orca:u1'])
+    expect(guard.readIncidents()).toHaveLength(0)
+
+    // (b) Live uncommitted streaming row CANNOT silently vanish on reconnect snapshot
+    const liveBatch = {
+      type: 'event' as const,
+      event: {
+        type: 'batch' as const,
+        sessionId: 'sess-del',
+        fence: 1,
+        batch: {
+          cursor: { epoch: 'ep-1', sequence: 6 },
+          items: [liveStreaming],
+          removedItemIds: [],
+          submissions: []
+        }
+      }
+    }
+    const s4 = auditStructuredSessionTransition(
+      s3,
+      reduceStructuredAgentSession(s3, liveBatch),
+      liveBatch,
+      'sess-del',
+      guard
+    )
+    expect(s4.items.map((i) => i.itemId)).toEqual(['orca:u1', 'claude:s1:streaming'])
+
+    const dropLiveSnapshot = {
+      type: 'event' as const,
+      event: {
+        type: 'snapshot' as const,
+        sessionId: 'sess-del',
+        fence: 1,
+        page: {
+          ...initialPage,
+          items: [item1],
+          removedItemIds: [],
+          window: {
+            oldest: { epoch: 'ep-1', sequence: 1 },
+            newest: { epoch: 'ep-1', sequence: 1 },
+            nextCursor: { epoch: 'ep-1', sequence: 1 }
+          },
+          liveCursor: { epoch: 'ep-1', sequence: 7 }
+        }
+      }
+    }
+    const s5 = auditStructuredSessionTransition(
+      s4,
+      reduceStructuredAgentSession(s4, dropLiveSnapshot),
+      dropLiveSnapshot,
+      'sess-del',
+      guard
+    )
+    expect(s5.items.map((i) => i.itemId)).toEqual(['orca:u1', 'claude:s1:streaming'])
+    expect(guard.readIncidents()).toHaveLength(1)
+  })
 })
 
 describe('Structured chat reason="reset" completion side-effect audit', () => {

@@ -1,9 +1,7 @@
 // Keyed subscriber registry for the turn-completion feed: session-scoped listeners never hear unrelated chats.
 
-import type {
-  AgentSessionAttentionEdge,
-  StructuredAttentionState
-} from '../../../../shared/agent-session/view/agent-session-attention'
+import type { AgentSessionTurnCompletionEvent } from '../../../../shared/agent-session/view/agent-session-turn-completion-wire'
+import type { StructuredAttentionState } from '../../../../shared/agent-session/view/agent-session-attention'
 import {
   hearsTurnCompletionEdge,
   type TurnCompletionAudience
@@ -114,13 +112,17 @@ export class TurnCompletionSubscriberRegistry {
   }
 
   broadcast(
-    event: AgentSessionAttentionEdge,
+    event: Exclude<AgentSessionTurnCompletionEvent, { type: 'end' }>,
     audience: TurnCompletionAudience,
     heard?: Set<string>
   ): void {
     const recording = audience === 'held-aware'
     const sessionId =
-      event.type === 'completion' ? event.completion.sessionId : event.prompt.sessionId
+      event.type === 'completion'
+        ? event.completion.sessionId
+        : event.type === 'prompt'
+          ? event.prompt.sessionId
+          : event.reset.sessionId
     const deliver = (subscriber: StructuredAgentSessionTurnCompletionSubscriber): void => {
       if (
         !hearsTurnCompletionEdge(subscriber, audience) ||
