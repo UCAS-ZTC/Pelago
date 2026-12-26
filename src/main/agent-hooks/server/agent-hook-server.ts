@@ -51,7 +51,7 @@ export class AgentHookServer extends AgentHookServerLifecycle {
       currentState,
       agentType: probe.agentType ?? row?.payload.agentType ?? null
     })
-    if (result.returnedToShell && row && !row.agentPresence?.ended) {
+    if (result.returnedToShell && row && !row.agentPresence?.ended && !row.providerSessionOnly) {
       this.reconcileEndedProcessForPaneKeys([resolved], {
         preserveResumeIdentity: true,
         endedPresence: row.agentPresence ? { ...row.agentPresence, ended: true } : undefined

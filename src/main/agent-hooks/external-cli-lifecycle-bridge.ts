@@ -110,6 +110,94 @@ export class ExternalCliLifecycleBridge {
     return this.hibernation.resolveDisplayState(paneKey, live, now)
   }
 
+  /** Projects an external CLI status/title payload through the 60s anti-flash carry window. */
+  projectStatusPayload<
+    T extends {
+      paneKey: string
+      structuredHost?: unknown
+      paneSleep?: unknown
+      agentType?: string
+      providerSession?: { id: string }
+      state: string
+      prompt?: string
+    }
+  >(row: T, liveTitle?: string | null, now = Date.now()): T {
+    if (row.structuredHost) {
+      return row
+    }
+    const liveAgentType = row.agentType && row.agentType !== 'unknown' ? row.agentType : null
+    const resolved = this.resolveDisplayState(
+      row.paneKey,
+      {
+        agentType: row.paneSleep ? null : liveAgentType,
+        providerSessionId: row.providerSession?.id ?? null,
+        state: mapHookStateToExternalCliStatus(row.state),
+        terminalTitle: liveTitle ?? row.prompt ?? null
+      },
+      now
+    )
+    if (!resolved.carried && !resolved.sleeping) {
+      return row
+    }
+    const nextAgentType = liveAgentType ?? resolved.agentType ?? row.agentType
+    const nextProviderSession =
+      row.providerSession ??
+      (resolved.providerSessionId ? { id: resolved.providerSessionId } : undefined)
+    const nextPrompt =
+      resolved.carried && resolved.terminalTitle && resolved.terminalTitle !== row.prompt
+        ? resolved.terminalTitle
+        : row.prompt
+    if (
+      nextAgentType === row.agentType &&
+      nextProviderSession === row.providerSession &&
+      nextPrompt === row.prompt
+    ) {
+      return row
+    }
+    return {
+      ...row,
+      ...(nextAgentType !== undefined ? { agentType: nextAgentType } : {}),
+      ...(nextProviderSession !== undefined ? { providerSession: nextProviderSession } : {}),
+      ...(nextPrompt !== undefined ? { prompt: nextPrompt } : {})
+    }
+  }
+
+  /** Projects an enriched hook row through the 60s anti-flash carry window before listener/window fanout. */
+  projectEnrichedRow(row: EnrichedAgentHookEventPayload, now = Date.now()): EnrichedAgentHookEventPayload {
+    if (row.structuredHost) {
+      return row
+    }
+    const projected = this.projectStatusPayload(
+      {
+        paneKey: row.paneKey,
+        structuredHost: row.structuredHost,
+        paneSleep: row.paneSleep,
+        agentType: row.payload.agentType,
+        providerSession: row.providerSession,
+        state: row.payload.state,
+        prompt: row.payload.prompt
+      },
+      null,
+      now
+    )
+    if (
+      projected.agentType === row.payload.agentType &&
+      projected.providerSession === row.providerSession &&
+      projected.prompt === row.payload.prompt
+    ) {
+      return row
+    }
+    return {
+      ...row,
+      ...(projected.providerSession ? { providerSession: projected.providerSession } : {}),
+      payload: {
+        ...row.payload,
+        ...(projected.agentType !== undefined ? { agentType: projected.agentType } : {}),
+        ...(projected.prompt !== undefined ? { prompt: projected.prompt } : {})
+      }
+    }
+  }
+
   /** Reconciles an external CLI that exited or crashed back to a bare interactive shell. */
   reconcileShellReturn(paneKey: string, probe: ShellReturnProbeInput): ShellReturnReconciliation {
     const result = this.hibernation.reconcileShellReturn(paneKey, probe)

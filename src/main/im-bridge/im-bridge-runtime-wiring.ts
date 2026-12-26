@@ -2,14 +2,10 @@
 import { dirname, join } from 'node:path'
 import type { ImBridgeChannelId } from '../../shared/im-bridge/im-bridge-schemas'
 import type { PelagoDigestLocale } from '../../shared/ztc-bots/pelago-operating-digest-rpc'
-import { runtimeBotChats } from '../bots/bot-chat-session'
 import { botOfSessionOrPersona } from '../bots/bot-session-tabs'
 import { requireStructuredHost } from '../bots/bot-structured-host'
 import { resolveHostDigestLocale } from '../bots/pelago-org/pelago-operating-digest-labels'
-import {
-  DIGEST_SCHEDULED_REUSE_TTL_MS,
-  generatePelagoOperatingDigestOnHost
-} from '../bots/pelago-org/pelago-operating-digest-service'
+import { DIGEST_SCHEDULED_REUSE_TTL_MS, generatePelagoOperatingDigestOnHost } from '../bots/pelago-org/pelago-operating-digest-service'
 import { decideAndApplyPelagoProposal } from '../bots/pelago-org/pelago-proposal-decision'
 import { agentHookServer } from '../agent-hooks/server/agent-hook-server'
 import { resolveRuntimeImDirectTurnRoute } from './im-bridge-turn-route'
@@ -17,20 +13,13 @@ import { retryRuntimePipelineGateWithNote } from './im-bridge-gate-retry'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { ImBridgeApprovalSync } from './im-bridge-approval-sync'
 import { ImBridgeBriefingScheduler } from './im-bridge-briefing-scheduler'
-import {
-  cancelImBotActiveTurn,
-  isImBotSessionWorking,
-  switchImBotModel
-} from './im-bridge-bot-controls'
+import { cancelImBotActiveTurn, isImBotSessionWorking, switchImBotModel } from './im-bridge-bot-controls'
 import { ImBridgeChannelTransports } from './im-bridge-channel-transports'
 import { ImBridgeChatRouter } from './im-bridge-chat-router'
 import { ImBridgeCommandRouter } from './im-bridge-command-router'
 import { defaultImBridgeConfigPath, type ImBridgeConfigStore } from './im-bridge-config-store'
-import {
-  createSqliteApprovalStateStore,
-  createSqliteBriefingDateStore,
-  createSqliteTelegramOffsetStore
-} from './im-bridge-durable-adapters'
+import { createScopedBotChatEnsurer, verifyImOwnerTarget, type ApprovedDmChatRegistry } from './im-bridge-scoped-sessions'
+import { createSqliteApprovalStateStore, createSqliteBriefingDateStore, createSqliteTelegramOffsetStore } from './im-bridge-durable-adapters'
 import type { FeishuTopicSessionRouter } from './feishu-topic-isolation'
 import { dispatchInboundImMessage } from './im-bridge-owner-dispatch'
 import type { BlockedRingBuffer } from './im-bridge-blocked-ring-buffer'
@@ -38,12 +27,7 @@ import type { ImBridgePairingStore } from './im-bridge-pairing-store'
 import type { ImBridgeDbRemote } from './im-bridge-sqlite-ops'
 import { deliverRuntimeImTurnReply, type VoiceReplySynthesizer } from './im-bridge-turn-reply-voice'
 import type { TelegramGroupContinueGuard } from './telegram-group-guard'
-import {
-  createImBridgeApprovalStateStore,
-  createTelegramOffsetStore,
-  defaultImBridgeApprovalsStatePath,
-  defaultImBridgeTelegramOffsetPath
-} from './im-bridge-state-store'
+import { createImBridgeApprovalStateStore, createTelegramOffsetStore, defaultImBridgeApprovalsStatePath, defaultImBridgeTelegramOffsetPath } from './im-bridge-state-store'
 
 export function resolveRuntimeDigestLocale(runtime: OrcaRuntimeService): PelagoDigestLocale {
   // Always delegate to the single shared host locale resolver so Desktop & IM Bridge digest cache keys never diverge.
@@ -60,6 +44,7 @@ export function createRuntimeImBridgeTransports(args: {
   blockedSenders?: BlockedRingBuffer
   topicRouter?: FeishuTopicSessionRouter
   telegramGroupGuard?: TelegramGroupContinueGuard
+  approvedDmChats?: ApprovedDmChatRegistry
   isDisposed: () => boolean
   notifyChanged: () => void
   persistState: boolean
@@ -84,6 +69,7 @@ export function createRuntimeImBridgeTransports(args: {
               blockedSenders: args.blockedSenders,
               topicRouter: args.topicRouter,
               telegramGroupGuard: args.telegramGroupGuard,
+              onApprovedDmChat: (ch, cid, uid) => args.approvedDmChats?.record(ch, cid, uid),
               notifyChanged: () => {
                 args.notifyChanged()
                 void args.configStore
@@ -163,6 +149,7 @@ export function createRuntimeImBridgeChatRouter(args: {
   collectSecrets: () => Promise<string[]>
   topicRouter?: FeishuTopicSessionRouter
   telegramGroupGuard?: TelegramGroupContinueGuard
+  approvedDmChats?: ApprovedDmChatRegistry
   synthesizeVoiceReply?: VoiceReplySynthesizer
   db?: ImBridgeDbRemote
   isSessionAwaitingPrompt: (sessionId: string) => boolean
@@ -171,14 +158,14 @@ export function createRuntimeImBridgeChatRouter(args: {
   return new ImBridgeChatRouter({
     listBots: () => args.runtime().bots.list(),
     listDepartments: () => args.runtime().pelagoOrg.listDepartments(),
-    ensureBotChatSession: (botId) => runtimeBotChats(args.runtime()).ensure(botId),
+    ensureBotChatSession: createScopedBotChatEnsurer({ runtime: args.runtime }),
     topicRouter: args.topicRouter,
     requireHost: () => requireStructuredHost(args.runtime()),
     downloadAttachment: (input) => args.transports.downloadAttachment(input),
     deliverReply: (input) => deliverRuntimeImTurnReply(args, input),
     verifyOwnerTarget: async (channel, dmChatId) => {
       const ch = (await args.runtime().imBridge.configStore.readConfig()).config[channel]
-      return Boolean(ch.enabled && (ch.pairedOwner?.dmChatId === dmChatId || ch.allowedChatIds?.includes(dmChatId) || (ch.allowedUserIds && ch.allowedUserIds.length > 0)))
+      return verifyImOwnerTarget({ channel, dmChatId, channelConfig: ch, approvedDmChats: args.approvedDmChats })
     },
     getLocale: () => resolveRuntimeDigestLocale(args.runtime()),
     collectSecrets: args.collectSecrets,

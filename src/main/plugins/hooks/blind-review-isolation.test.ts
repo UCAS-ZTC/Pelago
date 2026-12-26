@@ -167,16 +167,40 @@ describe('Blind-Review Mode plugin memory hook isolation', () => {
     expect(isSessionBlindReviewMode('term-blind')).toBe(false)
   })
 
-  it('wires agentSession.setBlindReview RPC and PelagoDirectSession.setOption("blindReviewMode") into plugin-hook-dispatch', async () => {
+  it('wires agentSession.setBlindReview RPC (human-owner gated) and PelagoDirectSession.setOption("blindReviewMode") into plugin-hook-dispatch', async () => {
     const setRpc = STRUCTURED_AGENT_SESSION_PROMPT_RESPONSE_METHODS.find(
       (m) => m.name === 'agentSession.setBlindReview'
     )!
     const getRpc = STRUCTURED_AGENT_SESSION_PROMPT_RESPONSE_METHODS.find(
       (m) => m.name === 'agentSession.getBlindReview'
     )!
-    await setRpc.handler({ sessionKey: 'sess-rpc-blind', enabled: true }, {} as never)
-    const status = await getRpc.handler({ sessionKey: 'sess-rpc-blind' }, {} as never)
+    const desktopOwnerCtx = { caller: { kind: 'desktop' }, callerScope: { kind: 'owner' } } as never
+    const mobileOwnerCtx = {
+      caller: { kind: 'paired-device', agent: false },
+      callerScope: { kind: 'mobile' }
+    } as never
+
+    // Human desktop owner can enable Blind-Review isolation.
+    await setRpc.handler({ sessionKey: 'sess-rpc-blind', enabled: true }, desktopOwnerCtx)
+    const status = await getRpc.handler({ sessionKey: 'sess-rpc-blind' }, desktopOwnerCtx)
     expect(status.enabled).toBe(true)
+
+    // Non-human workspace/agent/CLI/plugin/browser callers MUST be rejected and cannot disable Blind-Review!
+    const unauthorizedCallers = [
+      {},
+      { caller: { kind: 'agent', agent: 'claude' } },
+      { caller: { kind: 'local-cli' } },
+      { caller: { kind: 'paired-device', agent: true }, callerScope: { kind: 'runtime-paired' } },
+      { caller: { kind: 'paired-device', agent: false }, callerScope: { kind: 'runtime-paired', browser: true } },
+      { caller: { kind: 'desktop' }, callerScope: { kind: 'bot-cli' } },
+      { caller: { kind: 'desktop' }, plugin: { key: 'third-party' } }
+    ]
+    for (const badCtx of unauthorizedCallers) {
+      await expect(
+        setRpc.handler({ sessionKey: 'sess-rpc-blind', enabled: false }, badCtx as never)
+      ).rejects.toThrow(/human owner/i)
+    }
+    expect(isSessionBlindReviewMode('sess-rpc-blind')).toBe(true)
 
     const sessionPromptSchema = z.object({ sessionId: z.string(), prompt: z.string() })
     const suppressed = await runPluginHook('agent.prompt.before', sessionPromptSchema, {
@@ -185,6 +209,10 @@ describe('Blind-Review Mode plugin memory hook isolation', () => {
     })
     expect(suppressed.prompt).toBe('Audit this secret diff')
     expect(runSpy).not.toHaveBeenCalled()
+
+    // Authenticated paired mobile human owner can toggle Blind-Review mode.
+    await setRpc.handler({ sessionKey: 'sess-rpc-blind', enabled: false }, mobileOwnerCtx)
+    expect(isSessionBlindReviewMode('sess-rpc-blind')).toBe(false)
 
     const directSession = new PelagoDirectSession({
       sessionId: 'sess-direct-blind',

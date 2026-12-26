@@ -1,5 +1,6 @@
 // Inbound IM owner verification, allowlist resolution, Feishu topic scope & Telegram group continue guard.
 import type {
+  ImBridgeChannelId,
   ImBridgeConfigFile,
   ImBridgeOwnerBinding
 } from '../../shared/im-bridge/im-bridge-schemas'
@@ -28,6 +29,7 @@ export async function preflightInboundImMessage(args: {
   blockedSenders?: BlockedRingBuffer
   topicRouter?: FeishuTopicSessionRouter
   telegramGroupGuard?: TelegramGroupContinueGuard
+  onApprovedDmChat?: (channel: ImBridgeChannelId, dmChatId: string, senderUserId: string) => void
   notifyChanged: () => void
 }): Promise<AuthorizedInboundContext | null> {
   const { config, msg } = args
@@ -50,6 +52,9 @@ export async function preflightInboundImMessage(args: {
       args.notifyChanged()
     }
     return null
+  }
+  if (msg.isPrivateChat && chCfg.allowedUserIds?.includes(msg.senderUserId)) {
+    args.onApprovedDmChat?.(msg.channel, msg.chatId, msg.senderUserId)
   }
   const replyInThread = Boolean(chCfg.replyInThread && msg.channel === 'feishu' && !msg.isPrivateChat)
   const onFeishuThreadCreated = args.topicRouter

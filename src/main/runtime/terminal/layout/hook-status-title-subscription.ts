@@ -7,6 +7,9 @@ import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/workspace-layout/l
 export function subscribeHookStatusTitles(
   server: {
     subscribeEnrichedStatus(listener: (row: EnrichedAgentHookEventPayload) => void): () => void
+    externalCliLifecycle?: {
+      projectStatusPayload: <T extends AgentStatusIpcPayload>(row: T, liveTitle?: string | null) => T
+    }
   },
   runtime: { recordHookStatusTitle(row: AgentStatusIpcPayload): void }
 ): () => void {
@@ -14,7 +17,10 @@ export function subscribeHookStatusTitles(
   if (!ORCA_LAYOUT_OWNER_IS_MAIN) {
     return () => {}
   }
-  return server.subscribeEnrichedStatus((enriched) =>
-    runtime.recordHookStatusTitle(toAgentStatusIpcPayload(enriched))
-  )
+  return server.subscribeEnrichedStatus((enriched) => {
+    const payload = toAgentStatusIpcPayload(enriched)
+    runtime.recordHookStatusTitle(
+      server.externalCliLifecycle ? server.externalCliLifecycle.projectStatusPayload(payload) : payload
+    )
+  })
 }

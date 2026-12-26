@@ -18,7 +18,14 @@ import { createImBridgeConfigStore } from './im-bridge-config-store'
 import { ImBridgeExtendedChannels } from './im-bridge-extended-channels'
 import { OutboundDlpBlockedError } from './im-bridge-outbound-dlp'
 import { dispatchInboundImMessage } from './im-bridge-owner-dispatch'
-import { isVerifiedPairedOwnerMessage } from './im-bridge-pairing-store'
+import { isVerifiedPairedOwnerMessage, ImBridgePairingStore } from './im-bridge-pairing-store'
+import { ImBridgeChatRouter } from './im-bridge-chat-router'
+import {
+  ApprovedDmChatRegistry,
+  createScopedBotChatEnsurer,
+  verifyImOwnerTarget
+} from './im-bridge-scoped-sessions'
+import { createRuntimeImBridgeChatRouter } from './im-bridge-runtime-wiring'
 import { deliverCompletedImReplies } from './im-bridge-turn-delivery'
 import { deliverRuntimeImTurnReply } from './im-bridge-turn-reply-voice'
 import { TelegramGroupContinueGuard } from './telegram-group-guard'
@@ -516,5 +523,243 @@ describe('W2-07 Live Wiring & Security Regressions', () => {
     })
     expect(deliverSpy).not.toHaveBeenCalled()
     expect(suppressed.deliveredIds).toEqual(['e_grp'])
+  })
+
+  it('P0-WeChat-Pair: blocks unauthenticated /pair <any-6-digits> owner hijacking on both paired and unpaired WeChat iLink', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pelago-wx-hijack-'))
+    tempDirs.push(dir)
+    const configStore = createImBridgeConfigStore({ dataDir: dir })
+    const pairing = new ImBridgePairingStore(configStore)
+    const sentReplies: string[] = []
+    const captured: {
+      client?: WeixinIlinkClient
+      opts?: ConstructorParameters<typeof WeixinIlinkClient>[0]
+    } = {}
+    let pollPhase = 0
+
+    const extended = new ImBridgeExtendedChannels({
+      dataDir: dir,
+      collectSecrets: async () => [],
+      notifyChanged: () => undefined,
+      pairing,
+      createWeixinClient: (opts) => {
+        captured.opts = opts
+        const client = new WeixinIlinkClient({
+          ...opts,
+          fetchFn: (async (url: string | URL, init?: RequestInit) => {
+            const u = String(url)
+            if (u.includes('get_bot_qrcode')) {
+              return new Response(JSON.stringify({ ret: 0, qrcode: 'qr_h', qrcode_img_content: 'https://qr.example/h' }), { status: 200 })
+            }
+            if (u.includes('get_qrcode_status')) {
+              return new Response(
+                JSON.stringify({
+                  status: 'confirmed',
+                  bot_token: makeSecret('wx_hijack'),
+                  baseurl: 'https://ilinkai.weixin.qq.com',
+                  ilink_bot_id: 'b_h',
+                  ilink_user_id: 'owner_A'
+                }),
+                { status: 200 }
+              )
+            }
+            if (u.includes('sendmessage')) {
+              sentReplies.push(String(init?.body ?? ''))
+              return new Response(JSON.stringify({ ret: 0, errcode: 0 }), { status: 200 })
+            }
+            pollPhase += 1
+            if (pollPhase === 1) {
+              // Attacker sends /pair 000000 while owner_A is already paired!
+              return new Response(
+                JSON.stringify({
+                  errcode: 0,
+                  get_updates_buf: 'c1',
+                  msgs: [
+                    {
+                      message_id: 'atk_1',
+                      message_type: 1,
+                      from_user_id: 'attacker_B',
+                      context_token: 'ctx_atk',
+                      item_list: [{ type: 1, text_item: { text: '/pair 000000' } }]
+                    }
+                  ]
+                }),
+                { status: 200 }
+              )
+            }
+            return new Response(JSON.stringify({ errcode: 0, msgs: [] }), { status: 200 })
+          }) as unknown as typeof fetch
+        })
+        client.start = () => undefined
+        captured.client = client
+        return client
+      }
+    })
+
+    // 1. Unpaired WeChat iLink MUST reject /pair 000000 when no owner-initiated CSPRNG challenge exists
+    await extended.updateWeixin({ experimentalWeixinConsentAccepted: true, enabled: true })
+    await extended.handleWeixinQrAction('start')
+    expect(captured.opts?.onPairAttempt).toBeDefined()
+    const unpairedNoChallenge = await captured.opts!.onPairAttempt!({ userId: 'attacker_B', rawCode: '000000' })
+    expect(unpairedNoChallenge.ok).toBe(false)
+    expect((await extended.readConfig()).weixinIlink.pairedOwner).toBeNull()
+
+    // 2. Even with an active CSPRNG challenge, a wrong 6-digit code fails, and the exact CSPRNG code succeeds once
+    const activeChallenge = pairing.startPairing('weixinIlink')
+    const wrongCode = activeChallenge.code === '000000' ? '999999' : '000000'
+    const wrongRes = await captured.opts!.onPairAttempt!({ userId: 'owner_A', rawCode: wrongCode })
+    expect(wrongRes.ok).toBe(false)
+    const okRes = await captured.opts!.onPairAttempt!({ userId: 'owner_A', rawCode: activeChallenge.code })
+    expect(okRes.ok).toBe(true)
+    expect((await extended.readConfig()).weixinIlink.pairedOwner?.ownerUserId).toBe('owner_A')
+
+    // 3. Complete QR confirm (owner_A) and verify attacker_B sending /pair 000000 via live pollOnce CANNOT hijack owner_A!
+    await extended.handleWeixinQrAction('poll')
+    const pollRes = await captured.client!.pollOnce()
+    expect(pollRes.processed).toBe(0)
+    expect(sentReplies).toHaveLength(0)
+    expect((await extended.readConfig()).weixinIlink.pairedOwner?.ownerUserId).toBe('owner_A')
+
+    // 4. Direct onPairAttempt from attacker_B is also rejected even if a fresh challenge were active
+    const secondChallenge = pairing.startPairing('weixinIlink')
+    const hijackAttempt = await captured.opts!.onPairAttempt!({ userId: 'attacker_B', rawCode: secondChallenge.code })
+    expect(hijackAttempt.ok).toBe(false)
+    expect((await extended.readConfig()).weixinIlink.pairedOwner?.ownerUserId).toBe('owner_A')
+    extended.dispose()
+  })
+
+  it('P1-Feishu-Topic-And-VerifyTarget: isolates Feishu topics into distinct sessions via real ensureBotChatSession wiring & rejects arbitrary dmChatIds even when allowedUserIds is non-empty', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pelago-topic-target-'))
+    tempDirs.push(dir)
+    const configStore = createImBridgeConfigStore({ dataDir: dir })
+    await configStore.updateChannel('feishu', {
+      enabled: true,
+      appId: 'cli_test',
+      allowedUserIds: ['ou_approved_user'],
+      allowedChatIds: ['oc_approved_group']
+    })
+    await configStore.setPairedOwner('feishu', {
+      ownerUserId: 'ou_owner',
+      dmChatId: 'oc_owner_dm',
+      pairedAt: 100
+    })
+
+    // (a) Two Feishu group topics route to distinct session IDs through real createScopedBotChatEnsurer + ImBridgeChatRouter
+    const topicRouter = new FeishuTopicSessionRouter()
+    const createdSessions = new Map<string, string>()
+    let sessionSeq = 0
+    const bot = { id: 'bot-chief', name: 'Chief', paused: false } as never
+    const ensureBotChatSession = createScopedBotChatEnsurer({
+      runtime: () => ({ bots: { list: () => [bot] } }) as never,
+      ensureHomeSession: async () => 'sess_home_chat',
+      hasSession: async (sid) => createdSessions.has(sid),
+      createScopedSession: async (_b, scope) => {
+        sessionSeq += 1
+        const sid = `sess_topic_${sessionSeq}`
+        createdSessions.set(sid, scope)
+        return sid
+      }
+    })
+    const sentToSessions: string[] = []
+    const fakeHost = {
+      subscribeTurnCompletions: () => () => undefined,
+      journalReads: async () => ({}),
+      deps: { store: { requireWritableRecord: () => ({ lease: { runtimeFence: 1 } }) } },
+      send: async (_caller: unknown, input: { envelope: { sessionId: string; clientOperationId: string } }) => {
+        sentToSessions.push(input.envelope.sessionId)
+        return {
+          ok: true as const,
+          value: { clientMessageId: input.envelope.clientOperationId, submissions: [] }
+        }
+      },
+      waitForSendSettlement: async () => ({ ok: true as const, value: { submissions: [] } })
+    }
+    const router = new ImBridgeChatRouter({
+      listBots: () => [bot],
+      listDepartments: async () => [],
+      ensureBotChatSession,
+      topicRouter,
+      requireHost: async () => fakeHost as never,
+      deliverReply: async () => undefined
+    })
+
+    const owner = { ownerUserId: 'ou_owner', dmChatId: 'oc_approved_group', pairedAt: 100 }
+    const allowlist = { allowedChatIds: ['oc_approved_group'], allowedUserIds: ['ou_approved_user'] }
+    const r1 = await router.dispatchOwnerMessage({
+      msg: {
+        channel: 'feishu', senderUserId: 'ou_owner', chatId: 'oc_approved_group', isPrivateChat: false,
+        messageId: 'm_t1_1', text: 'Topic alpha work', timestampMs: 1,
+        topicId: 'omt_alpha', conversationScopeKey: 'group:topic:omt_alpha'
+      },
+      owner, allowlist
+    })
+    const r2 = await router.dispatchOwnerMessage({
+      msg: {
+        channel: 'feishu', senderUserId: 'ou_owner', chatId: 'oc_approved_group', isPrivateChat: false,
+        messageId: 'm_t2_1', text: 'Topic beta work', timestampMs: 2,
+        topicId: 'omt_beta', conversationScopeKey: 'group:topic:omt_beta'
+      },
+      owner, allowlist
+    })
+    const r1Follow = await router.dispatchOwnerMessage({
+      msg: {
+        channel: 'feishu', senderUserId: 'ou_owner', chatId: 'oc_approved_group', isPrivateChat: false,
+        messageId: 'm_t1_2', text: 'Topic alpha follow-up', timestampMs: 3,
+        topicId: 'omt_alpha', conversationScopeKey: 'group:topic:omt_alpha'
+      },
+      owner, allowlist
+    })
+    const rDm = await router.dispatchOwnerMessage({
+      msg: {
+        channel: 'feishu', senderUserId: 'ou_owner', chatId: 'oc_owner_dm', isPrivateChat: true,
+        messageId: 'm_dm_1', text: 'Direct message', timestampMs: 4
+      },
+      owner: { ownerUserId: 'ou_owner', dmChatId: 'oc_owner_dm', pairedAt: 100 }, allowlist
+    })
+
+    expect(r1.ok && r2.ok && r1Follow.ok && rDm.ok).toBe(true)
+    if (r1.ok && r2.ok && r1Follow.ok && rDm.ok) {
+      expect(r1.sessionId).toBe('sess_topic_1')
+      expect(r2.sessionId).toBe('sess_topic_2')
+      expect(r1.sessionId).not.toBe(r2.sessionId)
+      expect(r1Follow.sessionId).toBe(r1.sessionId)
+      expect(rDm.sessionId).toBe('sess_home_chat')
+    }
+    expect(sentToSessions).toEqual(['sess_topic_1', 'sess_topic_2', 'sess_topic_1', 'sess_home_chat'])
+
+    // (b) Strict verifyOwnerTarget rejects arbitrary unapproved dmChatId even when allowedUserIds is non-empty!
+    const approvedDmChats = new ApprovedDmChatRegistry()
+    const wiredRouter = createRuntimeImBridgeChatRouter({
+      runtime: () => ({
+        bots: { list: () => [bot] },
+        pelagoOrg: { listDepartments: async () => [] },
+        imBridge: { configStore }
+      }) as never,
+      transports: {} as never,
+      collectSecrets: async () => [],
+      topicRouter,
+      approvedDmChats,
+      isSessionAwaitingPrompt: () => false,
+      onPendingChanged: () => undefined
+    })
+    const verify = (wiredRouter as unknown as { deps: { verifyOwnerTarget: (ch: 'feishu' | 'telegram', id: string) => Promise<boolean> } }).deps.verifyOwnerTarget
+    expect(await verify('feishu', 'oc_owner_dm')).toBe(true)
+    expect(await verify('feishu', 'oc_approved_group')).toBe(true)
+    expect(await verify('feishu', 'oc_arbitrary_attacker_dm')).toBe(false)
+
+    // Recording a verified DM chat for an allowlisted user approves ONLY that chat, and revoking the user revokes it.
+    approvedDmChats.record('feishu', 'oc_approved_user_dm', 'ou_approved_user')
+    expect(await verify('feishu', 'oc_approved_user_dm')).toBe(true)
+    expect(await verify('feishu', 'oc_other_stranger_dm')).toBe(false)
+    expect(
+      verifyImOwnerTarget({
+        channel: 'feishu',
+        dmChatId: 'oc_approved_user_dm',
+        channelConfig: { enabled: true, pairedOwner: null, allowedUserIds: [] },
+        approvedDmChats
+      })
+    ).toBe(false)
+    router.dispose()
+    wiredRouter.dispose()
   })
 })

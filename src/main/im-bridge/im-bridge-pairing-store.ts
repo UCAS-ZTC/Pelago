@@ -52,9 +52,18 @@ function sanitizeDisplayName(raw: string | undefined): string | undefined {
   return clean ? sliceAtCodeUnitLimit(clean, 128) : undefined
 }
 
+export type ImBridgePairingChannelId = ImBridgeChannelId | 'weixinIlink'
+
+export type ImPairingCodeCheckOutcome =
+  | { status: 'verified' }
+  | { status: 'no_active_code' }
+  | { status: 'expired' }
+  | { status: 'invalid'; attemptsRemaining: number }
+  | { status: 'locked' }
+
 export class ImBridgePairingStore {
-  private readonly pending = new Map<ImBridgeChannelId, PendingPairingEntry>()
-  private readonly generation = new Map<ImBridgeChannelId, number>()
+  private readonly pending = new Map<ImBridgePairingChannelId, PendingPairingEntry>()
+  private readonly generation = new Map<ImBridgePairingChannelId, number>()
   private readonly channelQueues = new Map<string, Promise<void>>()
   private readonly now: () => number
 
@@ -65,14 +74,14 @@ export class ImBridgePairingStore {
     this.now = options?.now ?? Date.now
   }
 
-  private bumpGeneration(channel: ImBridgeChannelId): number {
+  private bumpGeneration(channel: ImBridgePairingChannelId): number {
     const next = (this.generation.get(channel) ?? 0) + 1
     this.generation.set(channel, next)
     return next
   }
 
   /** Generates a fresh 6-digit CSPRNG pairing code (replaces any prior code on this channel). */
-  startPairing(channel: ImBridgeChannelId): ImBridgeActivePairingInfo {
+  startPairing(channel: ImBridgePairingChannelId): ImBridgeActivePairingInfo {
     this.bumpGeneration(channel)
     const code = String(randomInt(0, 1_000_000)).padStart(6, '0')
     const expiresAt = this.now() + IM_PAIRING_TTL_MS
@@ -82,7 +91,7 @@ export class ImBridgePairingStore {
 
   /** Returns public pairing metadata (never exposes the raw code outside `startPairing`). */
   getPublicPairingState(
-    channel: ImBridgeChannelId
+    channel: ImBridgePairingChannelId
   ): { expiresAt: number; attemptsRemaining: number } | null {
     const entry = this.pending.get(channel)
     if (!entry) {
@@ -98,9 +107,53 @@ export class ImBridgePairingStore {
     }
   }
 
-  clearPending(channel: ImBridgeChannelId): void {
+  clearPending(channel: ImBridgePairingChannelId): void {
     this.bumpGeneration(channel)
     this.pending.delete(channel)
+  }
+
+  private consumePendingCodeLocked(
+    channel: ImBridgePairingChannelId,
+    rawCode: string
+  ):
+    | { status: 'verified'; entry: PendingPairingEntry; consumedGen: number; now: number }
+    | Exclude<ImPairingCodeCheckOutcome, { status: 'verified' }> {
+    const entry = this.pending.get(channel)
+    if (!entry) {
+      return { status: 'no_active_code' }
+    }
+    const now = this.now()
+    if (now >= entry.expiresAt) {
+      this.pending.delete(channel)
+      return { status: 'expired' }
+    }
+    const candidate = rawCode.trim()
+    const matched = SIX_DIGIT_RE.test(candidate) && constantTimeCodeEqual(candidate, entry.code)
+    if (!matched) {
+      entry.failedAttempts += 1
+      if (entry.failedAttempts >= IM_PAIRING_MAX_ATTEMPTS) {
+        this.pending.delete(channel)
+        return { status: 'locked' }
+      }
+      return {
+        status: 'invalid',
+        attemptsRemaining: IM_PAIRING_MAX_ATTEMPTS - entry.failedAttempts
+      }
+    }
+    const consumedGen = this.bumpGeneration(channel)
+    this.pending.delete(channel)
+    return { status: 'verified', entry, consumedGen, now }
+  }
+
+  /** Verifies and consumes an active owner-initiated CSPRNG 6-digit pairing challenge (single-use, 5-try lockout). */
+  verifyPairingCode(
+    channel: ImBridgePairingChannelId,
+    rawCode: string
+  ): Promise<ImPairingCodeCheckOutcome> {
+    return runKeyedSerializedOperation(this.channelQueues, channel, async () => {
+      const outcome = this.consumePendingCodeLocked(channel, rawCode)
+      return outcome.status === 'verified' ? { status: 'verified' } : outcome
+    })
   }
 
   /** Verifies `/pair <code>` strictly in P2P DM; invalidates globally after 5 failures or single use. */
@@ -121,30 +174,11 @@ export class ImBridgePairingStore {
       if (!isSafeBindingId(input.senderUserId) || !isSafeBindingId(input.dmChatId)) {
         return { status: 'invalid_sender' }
       }
-      const entry = this.pending.get(channel)
-      if (!entry) {
-        return { status: 'no_active_code' }
+      const checked = this.consumePendingCodeLocked(channel, input.rawCode)
+      if (checked.status !== 'verified') {
+        return checked
       }
-      const now = this.now()
-      if (now >= entry.expiresAt) {
-        this.pending.delete(channel)
-        return { status: 'expired' }
-      }
-      const candidate = input.rawCode.trim()
-      const matched = SIX_DIGIT_RE.test(candidate) && constantTimeCodeEqual(candidate, entry.code)
-      if (!matched) {
-        entry.failedAttempts += 1
-        if (entry.failedAttempts >= IM_PAIRING_MAX_ATTEMPTS) {
-          this.pending.delete(channel)
-          return { status: 'locked' }
-        }
-        return {
-          status: 'invalid',
-          attemptsRemaining: IM_PAIRING_MAX_ATTEMPTS - entry.failedAttempts
-        }
-      }
-      const consumedGen = this.bumpGeneration(channel)
-      this.pending.delete(channel)
+      const { entry, consumedGen, now } = checked
       const displayName = sanitizeDisplayName(input.senderDisplayName)
       const owner: ImBridgeOwnerBinding = {
         ownerUserId: input.senderUserId.trim(),

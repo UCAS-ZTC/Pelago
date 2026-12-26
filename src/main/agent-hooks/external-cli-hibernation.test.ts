@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { AgentHookServer } from './server/agent-hook-server'
+import { agentHookRuntimeDeps } from './runtime/agent-hook-runtime-deps'
+import { admitLegacyAgentStatus } from '../../shared/agent-hook-listener/listener-state'
+import { AGENT_STATUS_2A_CURRENT_PRODUCER_MODE } from '../../shared/agent-status/transport/agent-status-legacy-adapter'
 import { TerminalAgentPhonePush } from '../runtime/push/notifications/terminal-agent-phone-push'
 import type { MobileNotificationDispatchEvent } from '../runtime/push/notifications/runtime-mobile-notification-controller'
 import {
@@ -525,5 +528,109 @@ describe('PhoneAlertGate: non-urgent rate-limiting/coalescing & urgent approval 
     push.observe({ kind: 'moved', paneKey: 'pane-push-1', workspace: ws, from: 'working', to: 'needs-you', at: now, transition: 'needs-input' })
     expect(dispatched).toHaveLength(2)
     expect(dispatched[1]?.agentState).toBe('waiting')
+  })
+
+  it('invokes live reconcileExternalCliShellExit on PTY/hook exit and resolveDisplayState 60s anti-flash carry on status/title projection', async () => {
+    const server = new AgentHookServer()
+    try {
+      const paneKey = 'tab-live:11111111-1111-4111-8111-111111111111'
+      const resolveSpy = vi.spyOn(server.externalCliLifecycle, 'resolveDisplayState')
+      const shellExitSpy = vi.spyOn(server, 'reconcileExternalCliShellExit')
+
+      // 1. Sleep and wake pane to activate 60s anti-flash carry with a meaningful title and session identity.
+      const sleepAt = Date.now()
+      server.externalCliLifecycle.notePaneSleep(
+        {
+          paneKey,
+          tabId: 'tab-live',
+          worktreeId: 'wt-live',
+          connectionId: null,
+          receivedAt: sleepAt - 30 * 60_000,
+          stateStartedAt: sleepAt - 30 * 60_000,
+          providerSession: { id: 'prov-carry-42' },
+          payload: { agentType: 'codex', state: 'idle' }
+        } as never,
+        sleepAt,
+        { terminalTitle: 'Refactor auth guard' }
+      )
+      server.externalCliLifecycle.notePaneSpawnWake(paneKey, sleepAt + 100)
+
+      // Seed a transient live row with a generic shell title ("pwsh.exe") and unknown agentType during the 60s carry window.
+      const transientRow = {
+        paneKey,
+        tabId: 'tab-live',
+        worktreeId: 'wt-live',
+        connectionId: null,
+        receivedAt: sleepAt + 500,
+        stateStartedAt: sleepAt + 500,
+        payload: { agentType: 'unknown' as const, state: 'working' as const, prompt: 'pwsh.exe' }
+      }
+      admitLegacyAgentStatus(
+        server._getStateForTests(),
+        'main-status-cleanup',
+        transientRow,
+        AGENT_STATUS_2A_CURRENT_PRODUCER_MODE
+      )
+
+      // Live getStatusSnapshot() and getStatusSnapshotForPane() consult externalCliLifecycle.resolveDisplayState!
+      const snapRow = server.getStatusSnapshot().find((r) => r.paneKey === paneKey)
+      const paneRow = server.getStatusSnapshotForPane(paneKey)[0]
+      expect(resolveSpy).toHaveBeenCalled()
+      expect(snapRow?.agentType).toBe('codex')
+      expect(snapRow?.providerSession?.id).toBe('prov-carry-42')
+      expect(snapRow?.prompt).toBe('Refactor auth guard')
+      expect(paneRow?.prompt).toBe('Refactor auth guard')
+
+      // Live emitEnrichedStatus() (main window + title subscribers) also projects through externalCliLifecycle.resolveDisplayState!
+      const recordedTitles: { prompt?: string; agentType?: string; providerSessionId?: string }[] = []
+      const unsub = server.subscribeEnrichedStatus((row) =>
+        recordedTitles.push({
+          prompt: row.payload.prompt,
+          agentType: row.payload.agentType,
+          providerSessionId: row.providerSession?.id
+        })
+      )
+      ;(server as unknown as { emitEnrichedStatus: (row: unknown) => void }).emitEnrichedStatus({
+        paneKey,
+        tabId: 'tab-live',
+        worktreeId: 'wt-live',
+        connectionId: null,
+        receivedAt: sleepAt + 600,
+        stateStartedAt: sleepAt + 600,
+        payload: { agentType: 'unknown', state: 'working', prompt: 'pwsh.exe' }
+      })
+      unsub()
+      expect(recordedTitles.at(-1)).toEqual({
+        prompt: 'Refactor auth guard',
+        agentType: 'codex',
+        providerSessionId: 'prov-carry-42'
+      })
+
+      // 2. Live reconcilePaneProcessExit() invokes server.reconcileExternalCliShellExit when host confirms shell exit!
+      server.setTerminalPaneLifecycle({
+        confirmProcessExit: async () => true,
+        ownsProcess: () => false,
+        isStopping: () => false,
+        isReversibleStop: () => false,
+        isPlaced: () => true
+      })
+      await server.reconcilePaneProcessExit(paneKey)
+      expect(shellExitSpy).toHaveBeenCalledWith(
+        paneKey,
+        expect.objectContaining({ foregroundProcess: 'sh' })
+      )
+
+      // 3. Live agentHookRuntimeDeps.reconcileAgentStatusForEndedProcess invokes server.reconcileExternalCliShellExit on PTY exit!
+      shellExitSpy.mockClear()
+      const runtimeDeps = agentHookRuntimeDeps(
+        server,
+        { read: () => ({}) as never },
+        () => ({}) as never
+      )
+      runtimeDeps.reconcileAgentStatusForEndedProcess([paneKey], undefined)
+      expect(shellExitSpy).toHaveBeenCalledWith(paneKey, expect.objectContaining({ exitCode: 0 }))
+    } finally {
+      server.stop()
+    }
   })
 })

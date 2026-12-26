@@ -9,6 +9,7 @@ import type { ModelFabricKeyVault } from '../model-fabric/model-fabric-key-vault
 import type { BlockedRingBuffer } from './im-bridge-blocked-ring-buffer'
 import type { ExtendedConfigFile } from './im-bridge-extended-config'
 import { dispatchWeixinInboundMessage, type ExtendedImPipelineDeps } from './im-bridge-extended-dispatch'
+import type { ImBridgePairingStore } from './im-bridge-pairing-store'
 import { WeixinIlinkClient } from './weixin-ilink-client'
 import { assertWeixinExperimentalConsent, WEIXIN_ILINK_API_BASE } from './weixin-ilink-crypto'
 
@@ -80,6 +81,7 @@ export function createWiredWeixinClient(args: {
   allSecrets: () => Promise<string[]>
   notifyChanged: () => void
   getPipeline: () => ExtendedImPipelineDeps
+  pairing?: Pick<ImBridgePairingStore, 'verifyPairingCode'>
   factory?: (opts: ConstructorParameters<typeof WeixinIlinkClient>[0]) => WeixinIlinkClient
 }): WeixinIlinkClient {
   const { cfg, token, vault } = args
@@ -122,14 +124,39 @@ export function createWiredWeixinClient(args: {
       args.notifyChanged()
     },
     onPairAttempt: async ({ userId, rawCode }) => {
-      if (!/^\d{6}$/.test(rawCode.trim())) {
-        return { ok: false, replyText: 'Invalid 6-digit pairing code.' }
-      }
       const cur = await args.readConfig()
+      const existingOwnerId = cur.weixinIlink.pairedOwner?.ownerUserId || cur.weixinIlink.userId || null
+      if (existingOwnerId && existingOwnerId !== userId) {
+        return { ok: false, replyText: 'WeChat iLink is already paired to another owner.' }
+      }
+      if (!args.pairing) {
+        return {
+          ok: false,
+          replyText: 'No active WeChat iLink pairing challenge. Start pairing in Pelago Desktop first.'
+        }
+      }
+      const checked = await args.pairing.verifyPairingCode('weixinIlink', rawCode)
+      if (checked.status !== 'verified') {
+        const replyText =
+          checked.status === 'invalid'
+            ? `Invalid pairing code (${checked.attemptsRemaining} attempts remaining).`
+            : checked.status === 'locked'
+              ? 'Pairing code locked after too many failed attempts. Generate a new code in Pelago Desktop.'
+              : checked.status === 'expired'
+                ? 'Pairing code expired. Generate a new code in Pelago Desktop.'
+                : 'No active WeChat iLink pairing challenge. Start pairing in Pelago Desktop first.'
+        return { ok: false, replyText }
+      }
+      const latest = await args.readConfig()
+      const latestOwnerId =
+        latest.weixinIlink.pairedOwner?.ownerUserId || latest.weixinIlink.userId || null
+      if (latestOwnerId && latestOwnerId !== userId) {
+        return { ok: false, replyText: 'WeChat iLink is already paired to another owner.' }
+      }
       await args.saveConfig({
-        ...cur,
+        ...latest,
         weixinIlink: {
-          ...cur.weixinIlink,
+          ...latest.weixinIlink,
           pairedOwner: { ownerUserId: userId, dmChatId: userId, pairedAt: Date.now() }
         }
       })

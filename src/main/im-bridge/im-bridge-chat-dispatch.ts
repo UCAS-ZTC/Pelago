@@ -112,12 +112,14 @@ export async function stageAndAdmitImOwnerTurn(input: {
     try {
       const scopeKey = input.msg.conversationScopeKey
       const resolvedScope =
-        input.topicRouter && scopeKey && !input.msg.isPrivateChat
-          ? input.topicRouter.getOrCreateSessionKey(
-              input.msg.chatId,
-              scopeKey,
-              () => `${input.bot.id}:${input.msg.chatId}:${scopeKey}`
-            )
+        scopeKey && !input.msg.isPrivateChat
+          ? input.topicRouter
+            ? input.topicRouter.getOrCreateSessionKey(
+                input.msg.chatId,
+                scopeKey,
+                () => `${input.bot.id}:${input.msg.chatId}:${scopeKey}`
+              )
+            : `${input.bot.id}:${input.msg.chatId}:${scopeKey}`
           : undefined
       sessionId = await input.ensureBotChatSession(input.bot.id, resolvedScope)
       const host = await input.requireHost()

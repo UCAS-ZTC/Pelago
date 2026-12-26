@@ -14,9 +14,14 @@ import type {
 } from '../../../shared/agent-status/contracts/agent-status-ipc-payload'
 import { UnprovenAgentExits } from './unproven-agent-exits'
 import { agentProviderSessionsEqual } from '../../../shared/agent-session/lifecycle/resume/agent-provider-session-equality'
+import type { ShellReturnProbeInput, ShellReturnReconciliation } from '../external-cli-shell-return'
 
 export abstract class AgentHookServerTabCleanup extends AgentHookServerCleanup {
   abstract checkAgentPresence(paneKey: string): Promise<AgentProcessVerdict | null>
+  abstract reconcileExternalCliShellExit(
+    paneKey: string,
+    probe: Omit<ShellReturnProbeInput, 'currentState'> & { currentState?: ShellReturnProbeInput['currentState'] }
+  ): ShellReturnReconciliation
   protected abstract noticeLaunchlessCommandMark(resolvedPaneKey: string): void
   protected readonly unprovenExits = new UnprovenAgentExits((paneKey) =>
     this.confirmCommandFinishedExit(paneKey)
@@ -78,6 +83,10 @@ export abstract class AgentHookServerTabCleanup extends AgentHookServerCleanup {
       confirmedExit: alone === true ? 'proven' : true,
       known: { paneKey: resolved, identity }
     })
+    this.reconcileExternalCliShellExit(resolved, {
+      ...(alone === true ? { foregroundProcess: 'sh' } : { exitCode: 0 }),
+      agentType: agent ?? null
+    })
     return true
   }
 
@@ -116,6 +125,12 @@ export abstract class AgentHookServerTabCleanup extends AgentHookServerCleanup {
       confirmedExit: confirmedExit === true ? 'proven' : confirmedExit === null,
       known: { paneKey: resolved, identity }
     })
+    if (confirmedExit === true || confirmedExit === null) {
+      this.reconcileExternalCliShellExit(resolved, {
+        ...(confirmedExit === true ? { foregroundProcess: 'sh' } : { exitCode: 0 }),
+        agentType: agent ?? null
+      })
+    }
   }
 
   dropPersistedStatusEntry(identity: AgentStatusCacheIdentity): boolean {

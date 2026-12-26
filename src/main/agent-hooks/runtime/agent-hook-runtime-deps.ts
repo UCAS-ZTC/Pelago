@@ -107,6 +107,11 @@ export function agentHookRuntimeDeps(
         }
       }
       server.reconcileEndedProcessForPaneKeys(keys)
+      if (!sleep) {
+        for (const paneKey of keys) {
+          server.reconcileExternalCliShellExit(paneKey, { exitCode: 0 })
+        }
+      }
     },
     forgetHookAgentExit: (paneKeys) => {
       for (const paneKey of paneKeys) {

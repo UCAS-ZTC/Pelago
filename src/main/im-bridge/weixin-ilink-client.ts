@@ -140,6 +140,7 @@ export class WeixinIlinkClient {
     const res = await pollWeixinQrStatus(this.fetchFn, this.apiBase, this.qrToken, this.qrUrl)
     if (res.credentials) {
       this.credentials = res.credentials
+      if (!this.pairedUserId && res.credentials.userId) { this.pairedUserId = res.credentials.userId }
       this.cooldownUntil = 0
       this.qrToken = null
       await this.opts.onCredentials?.(res.credentials)
@@ -230,14 +231,14 @@ export class WeixinIlinkClient {
       .join('\n')
       .trim()
     if (!text) { return false }
+    if (this.pairedUserId && raw.from_user_id !== this.pairedUserId) { return false }
     const pairMatch = /^\/pair\s+(\d{6})$/i.exec(text)
     if (pairMatch && this.opts.onPairAttempt) {
       const pairRes = await this.opts.onPairAttempt({ userId: raw.from_user_id, rawCode: pairMatch[1]! })
-      if (pairRes.ok) { this.pairedUserId = raw.from_user_id }
+      if (pairRes.ok && !this.pairedUserId) { this.pairedUserId = raw.from_user_id }
       await this.sendTextMessage(raw.from_user_id, pairRes.replyText).catch(() => undefined)
       return true
     }
-    if (this.pairedUserId && raw.from_user_id !== this.pairedUserId) { return false }
     await this.opts.onInboundMessage?.({
       messageId: msgId,
       fromUserId: raw.from_user_id,

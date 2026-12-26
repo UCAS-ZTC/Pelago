@@ -284,6 +284,7 @@ export abstract class AgentHookServerLifecycle extends AgentHookServerClaudeStat
     this.providerRowsByTab = null
     clearAllListenerCaches(this.state)
     if (!options?.keepStatus) {
+      this.externalCliLifecycle.prune(new Set())
       this.resetCanonicalStatus()
       this.notifyStatusChangeListeners()
     }

@@ -40,6 +40,7 @@ export async function dispatchInboundImMessage(
     blockedSenders?: BlockedRingBuffer
     topicRouter?: FeishuTopicSessionRouter
     telegramGroupGuard?: TelegramGroupContinueGuard
+    onApprovedDmChat?: (channel: ImBridgeChannelId, dmChatId: string, senderUserId: string) => void
     transcribeVoice?: (input: ImVoiceTranscribeInput) => Promise<ImVoiceTranscribeResult>
   },
   msg: ImInboundMessage
@@ -68,7 +69,8 @@ export async function dispatchInboundImMessage(
   const chCfg = config[msg.channel]
   const auth = await preflightInboundImMessage({
     config, msg, transports: deps.transports, blockedSenders: deps.blockedSenders,
-    topicRouter: deps.topicRouter, telegramGroupGuard: deps.telegramGroupGuard, notifyChanged: deps.notifyChanged
+    topicRouter: deps.topicRouter, telegramGroupGuard: deps.telegramGroupGuard,
+    onApprovedDmChat: deps.onApprovedDmChat, notifyChanged: deps.notifyChanged
   })
   if (!auth) { return }
   const { allowlist, replyChatId, replyInThread, effectiveOwner, normalizedMsg, onFeishuThreadCreated, onTelegramReplySent } = auth

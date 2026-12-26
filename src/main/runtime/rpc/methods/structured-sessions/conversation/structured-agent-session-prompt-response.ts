@@ -16,7 +16,7 @@ import '../../../../../../shared/rpc-contract/structured-agent-session/structure
 import { isAgentSessionProviderSwitchReleased } from '../../../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch-release'
 import { refuse } from '../../../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import { isBotGroupMemberSession } from '../../../../../../shared/bots/bot-group'
-import { assertBotManagementOwner } from '../../bots-caller-gates'
+import { assertBotManagementOwner, assertHumanOwner } from '../../bots-caller-gates'
 import { RespondToQuestionParams } from '../../../../../../shared/rpc-contract/structured-agent-session/structured-agent-session-question-params'
 import {
   GetBlindReviewParams,
@@ -77,7 +77,8 @@ export const STRUCTURED_AGENT_SESSION_PROMPT_RESPONSE_METHODS = [
     name: 'agentSession.setBlindReview',
     permission: 'workspace',
     params: SetBlindReviewParams,
-    handler: async (params) => {
+    handler: async (params, ctx) => {
+      assertHumanOwner(ctx, 'Only the human owner can change Blind-Review isolation via RPC.')
       setSessionBlindReviewMode(params.sessionKey, params.enabled)
       return {
         sessionKey: params.sessionKey,

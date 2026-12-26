@@ -33,6 +33,7 @@ import {
   type ExtendedImPipelineDeps
 } from './im-bridge-extended-dispatch'
 import { applyWeixinConfigUpdate, createWiredWeixinClient } from './im-bridge-extended-weixin'
+import type { ImBridgePairingStore } from './im-bridge-pairing-store'
 import type { WeixinIlinkClient } from './weixin-ilink-client'
 import { assertWeixinExperimentalConsent } from './weixin-ilink-crypto'
 
@@ -59,6 +60,8 @@ export class ImBridgeExtendedChannels {
       collectSecrets: () => Promise<string[]>
       notifyChanged: () => void
       pipeline?: ExtendedImPipelineDeps
+      pairing?: Pick<ImBridgePairingStore, 'verifyPairingCode'>
+      onApprovedDmChat?: (channel: ImBridgeChannelId, dmChatId: string, senderUserId: string) => void
       createDingTalkClient?: (opts: ConstructorParameters<typeof DingTalkStreamClient>[0]) => DingTalkStreamClient
       createWeixinClient?: (opts: ConstructorParameters<typeof WeixinIlinkClient>[0]) => WeixinIlinkClient
     }
@@ -104,13 +107,15 @@ export class ImBridgeExtendedChannels {
     configStore: ImBridgeConfigStore,
     input: { channel: ImBridgeChannelId; kind: 'user' | 'group'; id: string }
   ): Promise<void> {
+    const blocked = this.blockedSenders.list(input.channel).find((e) => e.kind === input.kind && e.id === input.id)
     this.blockedSenders.remove(input.channel, input.kind, input.id)
     if (input.channel === 'feishu' || input.channel === 'telegram') {
       const { config } = await configStore.readConfig()
       const field = input.kind === 'group' ? 'allowedChatIds' : 'allowedUserIds'
       const cur = config[input.channel][field] ?? []
-      if (!cur.includes(input.id)) {
-        await configStore.updateChannel(input.channel, { [field]: [...cur, input.id] })
+      if (!cur.includes(input.id)) { await configStore.updateChannel(input.channel, { [field]: [...cur, input.id] }) }
+      if (input.kind === 'user' && blocked?.chatId) {
+        this.deps.onApprovedDmChat?.(input.channel, blocked.chatId, input.id)
       }
     }
     this.deps.notifyChanged()
@@ -220,7 +225,7 @@ export class ImBridgeExtendedChannels {
       setState: (s) => { this.states.weixinIlink = s },
       readConfig: this.readConfig, saveConfig: this.saveConfig,
       allSecrets: () => this.allSecrets(), notifyChanged: this.deps.notifyChanged,
-      getPipeline: () => this.pipeline, factory: this.deps.createWeixinClient
+      getPipeline: () => this.pipeline, pairing: this.deps.pairing, factory: this.deps.createWeixinClient
     })
   }
 

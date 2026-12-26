@@ -12,6 +12,7 @@ import { ImBridgeExtendedChannels } from './im-bridge-extended-channels'
 import { dispatchExtendedImEmployeeTurn } from './im-bridge-extended-turn'
 import { collectMergedImSecrets } from './im-bridge-owner-dispatch'
 import type { ImBridgePairingStore } from './im-bridge-pairing-store'
+import { ApprovedDmChatRegistry } from './im-bridge-scoped-sessions'
 import { TelegramGroupContinueGuard } from './telegram-group-guard'
 import {
   createRuntimeImBridgeApprovalSync,
@@ -50,9 +51,12 @@ export function createImBridgeSubsystems(args: {
 
   const topicRouter = new FeishuTopicSessionRouter()
   const telegramGroupGuard = new TelegramGroupContinueGuard()
+  const approvedDmChats = new ApprovedDmChatRegistry()
   const extended = new ImBridgeExtendedChannels({
     collectSecrets,
     notifyChanged: args.notifyChanged,
+    pairing: args.pairing,
+    onApprovedDmChat: (ch, cid, uid) => approvedDmChats.record(ch, cid, uid),
     pipeline: {
       getCommandRouter: () => commandRouter,
       getChatRouter: () => chatRouter,
@@ -76,6 +80,7 @@ export function createImBridgeSubsystems(args: {
     blockedSenders: extended.blockedSenders,
     topicRouter,
     telegramGroupGuard,
+    approvedDmChats,
     isDisposed: args.isDisposed,
     notifyChanged: args.notifyChanged,
     persistState: args.persistState,
@@ -98,6 +103,7 @@ export function createImBridgeSubsystems(args: {
     collectSecrets,
     topicRouter,
     telegramGroupGuard,
+    approvedDmChats,
     db: args.db,
     isSessionAwaitingPrompt: (sid) => approvalSync!.isSessionAwaitingPrompt(sid),
     onPendingChanged: args.notifyChanged

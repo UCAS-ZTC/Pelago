@@ -43,7 +43,7 @@ export abstract class AgentHookServerListeners extends AgentHookServerAgentIdent
   }
 
   protected emitEnrichedStatus(row: EnrichedAgentHookEventPayload): void {
-    const enriched = this.programStatusFacets.stitch(row)
+    const enriched = this.externalCliLifecycle.projectEnrichedRow(this.programStatusFacets.stitch(row))
     this.onAgentStatus?.(enriched)
     for (const listener of this.enrichedStatusListeners) {
       try {
@@ -211,7 +211,9 @@ export abstract class AgentHookServerListeners extends AgentHookServerAgentIdent
   }
 
   getStatusSnapshot(): AgentStatusIpcPayload[] {
-    return this.combinedStatusEntries().map(toAgentStatusIpcPayload)
+    return this.combinedStatusEntries().map((row) =>
+      this.externalCliLifecycle.projectStatusPayload(toAgentStatusIpcPayload(row))
+    )
   }
 
   /** Include metadata-only provider identities. */
@@ -228,7 +230,7 @@ export abstract class AgentHookServerListeners extends AgentHookServerAgentIdent
       : undefined
     return Array.from(new Set([paneKey, ...(handlePaneKey ? [handlePaneKey] : [])]))
       .flatMap((key) => this.combinedStatusEntries(key))
-      .map(toAgentStatusIpcPayload)
+      .map((row) => this.externalCliLifecycle.projectStatusPayload(toAgentStatusIpcPayload(row)))
   }
 
   getPublicStatusSnapshotForPane(
@@ -245,7 +247,11 @@ export abstract class AgentHookServerListeners extends AgentHookServerAgentIdent
     if (legacy) {
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: Main admits enriched legacy rows; the shared view declares their base event type.
       const row = legacy as EnrichedAgentHookEventPayload
-      return [toAgentStatusIpcPayload(this.programStatusFacets.stitch(row))]
+      return [
+        this.externalCliLifecycle.projectStatusPayload(
+          toAgentStatusIpcPayload(this.programStatusFacets.stitch(row))
+        )
+      ]
     }
     const rows: AgentStatusIpcPayload[] = []
     for (const [subjectKey, subject] of this.canonicalSubjectsByPane.get(paneKey) ?? []) {
