@@ -40,9 +40,10 @@ function loadPlainSshTerminalRuntime(): Promise<PlainSshTerminalRuntime> {
         { mayUserSshConfigClaimAlias },
         { getSshHostServerStatus },
         { getSshTargetRegistryStore },
-        { findSystemSsh },
+        { findSystemSsh, resolveSystemSsh },
         { ensureNodePtySpawnHelperExecutable }
       ]) => {
+        void resolveSystemSsh()
         const deps: PlainSshTerminalDeps = {
           getTarget: (targetId) => getSshTargetRegistryStore()?.getTarget(targetId),
           isMoveBlocked: (targetId) => isSshHostMoveBlocked(getSshHostServerStatus(targetId)),
@@ -107,6 +108,10 @@ export function registerPlainSshTerminalHandlers(
     assertTrustedIpcSender(ipcEvent, 'main-only', open)
     const sender = ipcEvent.sender
     const { sessions, deps } = await loadPlainSshTerminalRuntime()
+    if (process.platform === 'win32') {
+      const { resolveSystemSsh } = await import('../../ssh/system-transport/system-ssh-binary')
+      await resolveSystemSsh()
+    }
     if (sender.isDestroyed()) {
       return null
     }

@@ -24,6 +24,7 @@ import { trackEmptyPaneKeyHook } from './server-transport-rules'
 import { AgentHookServerClaudeStatusLineModel } from './server-claude-statusline-model'
 import { OPENCODE_STARTUP_PROMPT_CLAIM_PATH } from '../../../shared/agent-launch/startup/opencode-startup-prompt'
 import { CLAUDE_AGENT_VIEW_PATH } from '../../../shared/agent-hook-listener/providers/claude/view/claude-agent-view'
+import { createLocalHttpOriginGuardListener } from '../../security/local-http-origin-guard'
 
 import type { HookServerStartOptions, NormalizedLocalHook } from './server-types'
 
@@ -67,16 +68,8 @@ export abstract class AgentHookServerLifecycle extends AgentHookServerClaudeStat
       void this.restoreClaudeAgentViews(join(this.endpointDir, 'claude-agent-views.json'))
     }
     const handleRequest = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
-      if (req.method !== 'POST') {
-        res.writeHead(404)
-        res.end()
-        return
-      }
-      if (!isMatchingAgentHookToken(req.headers['x-orca-agent-hook-token'], this.token)) {
-        res.writeHead(403)
-        res.end()
-        return
-      }
+      if (req.method !== 'POST') { res.writeHead(404); res.end(); return }
+      if (!isMatchingAgentHookToken(req.headers['x-orca-agent-hook-token'], this.token)) { res.writeHead(403); res.end(); return }
       const statusHookGeneration = this.statusHookGeneration
       const isStatusCurrent = () =>
         isCurrent() && this.statusHooksEnabled && this.statusHookGeneration === statusHookGeneration
@@ -207,7 +200,7 @@ export abstract class AgentHookServerLifecycle extends AgentHookServerClaudeStat
         return
       }
       // Node ignores handler promises; handleRequest catches request errors internally.
-      const server = (this.server = createServer((req, res) => void handleRequest(req, res)))
+      const server = (this.server = createServer(createLocalHttpOriginGuardListener(() => ({ mode: 'strict-loopback', expectedPort: this.port || undefined }), (req, res) => void handleRequest(req, res))))
       try {
         await listenForAgentHooks(
           server,

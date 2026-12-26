@@ -5,6 +5,11 @@ import { basename, extname, isAbsolute, posix, relative, resolve } from 'node:pa
 import { readBundledWebClientFiles } from '../../../../../shared/web-client/bundled-web-client-manifest'
 import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../../shared/workspace-layout/layout-owner-switch'
 import { LAYOUT_OWNER_META_NAME } from '../../../../../shared/workspace-layout/layout-owner-startup'
+import { createLocalHttpOriginGuardListener } from '../../../../security/local-http-origin-guard'
+
+export type StaticWebClientHandlerOptions = {
+  allowedOrigins?: readonly string[]
+}
 
 const STATIC_WEB_ALLOWED_PATHS = new Set(['/web-index.html'])
 const STATIC_WEB_ALLOWED_PREFIXES = ['/assets/', '/cmaps/', '/standard_fonts/', '/wasm/']
@@ -21,11 +26,24 @@ const STATIC_WEB_CONTENT_TYPES = new Map([
 ])
 
 /** A server without a web client still answers plain HTTP, so callers fail fast instead of hanging. */
-export const answerWithoutWebClient: RequestListener = (_request, response) => {
-  writeHttpStatus(response, 404)
+export function createGuardedNoWebClientHandler(
+  options?: StaticWebClientHandlerOptions
+): RequestListener {
+  return createLocalHttpOriginGuardListener(
+    { mode: 'paired-browser', allowedOrigins: options?.allowedOrigins },
+    (_request, response) => {
+      writeHttpStatus(response, 404)
+    }
+  )
 }
 
-export function createStaticWebClientHandler(staticRoot: string): RequestListener {
+export const answerWithoutWebClient: RequestListener = createGuardedNoWebClientHandler()
+
+export function createStaticWebClientHandler(
+  staticRoot: string,
+  options?: StaticWebClientHandlerOptions
+): RequestListener {
+  const noWebClient = createGuardedNoWebClientHandler(options)
   const resolvedRoot = resolve(staticRoot)
   let files: ReadonlySet<string> | undefined
   try {
@@ -33,14 +51,17 @@ export function createStaticWebClientHandler(staticRoot: string): RequestListene
   } catch (error) {
     // Damaged web installs must not disable the runtime server.
     console.warn(`[ws-transport] browser client disabled: ${String(error)}`)
-    return answerWithoutWebClient
+    return noWebClient
   }
   if (basename(resolvedRoot) === 'renderer' && !files) {
-    return answerWithoutWebClient
+    return noWebClient
   }
-  return (request, response) => {
-    void handleStaticRequest(resolvedRoot, files, request, response)
-  }
+  return createLocalHttpOriginGuardListener(
+    { mode: 'paired-browser', allowedOrigins: options?.allowedOrigins },
+    (request, response) => {
+      void handleStaticRequest(resolvedRoot, files, request, response)
+    }
+  )
 }
 
 async function handleStaticRequest(

@@ -3,7 +3,8 @@ import { createServer as createHttpServer, type Server as HttpServer } from 'nod
 import type { Socket } from 'node:net'
 import { WebSocketServer, type WebSocket } from 'ws'
 import type { RpcTransport } from '../../transport'
-import { answerWithoutWebClient, createStaticWebClientHandler } from './static-web-client-handler'
+import { createGuardedNoWebClientHandler, createStaticWebClientHandler } from './static-web-client-handler'
+import { createLocalWsVerifyClient } from '../../../../security/local-http-origin-guard'
 import {
   attachNodeWebSocketLifecycle,
   clearNodeWebSocketPreAuthTimer,
@@ -56,6 +57,8 @@ export type WebSocketTransportOptions = {
   preAuthTimeoutMs?: number
   // Serve browser assets from the pairing server to avoid another listener.
   staticRoot?: string
+  // Explicit host/origin allowlist (e.g. --pairing-address or reverse-proxy domain) for paired web clients.
+  allowedOrigins?: readonly string[]
   // Source-address policy checked at TCP accept; absent admits every source.
   sourceGuard?: WebSocketSourceGuard
   // Retry persisted fallback first so previously paired endpoints remain reachable (STA-1511).
@@ -74,6 +77,7 @@ export class WebSocketTransport implements RpcTransport {
   private readonly heartbeat: RemoteRuntimeServerHeartbeat
   private readonly preAuthTimeoutMs: number
   private readonly staticRoot: string | undefined
+  private readonly allowedOrigins: readonly string[] | undefined
   private readonly sourceGuard: WebSocketSourceGuard | undefined
   private readonly fallbackPort: number | undefined
   private readonly preferPinnedPort: boolean
@@ -104,6 +108,7 @@ export class WebSocketTransport implements RpcTransport {
     )
     this.preAuthTimeoutMs = opts.preAuthTimeoutMs ?? PRE_AUTH_TIMEOUT_MS
     this.staticRoot = opts.staticRoot
+    this.allowedOrigins = opts.allowedOrigins
     this.sourceGuard = opts.sourceGuard
     this.fallbackPort = opts.fallbackPort
     this.preferPinnedPort = opts.preferPinnedPort === true
@@ -219,8 +224,9 @@ export class WebSocketTransport implements RpcTransport {
   private async tryListen(port: number): Promise<void> {
     await assertPortNotShadowingListener(this.host, port)
     // Without an HTTP request listener, plain HTTP hangs instead of receiving 404 (#30100).
+    const httpOpts = { allowedOrigins: this.allowedOrigins }
     const httpServer = createHttpServer(
-      this.staticRoot ? createStaticWebClientHandler(this.staticRoot) : answerWithoutWebClient
+      this.staticRoot ? createStaticWebClientHandler(this.staticRoot, httpOpts) : createGuardedNoWebClientHandler(httpOpts)
     )
 
     await new Promise<void>((resolve, reject) => {
@@ -247,7 +253,8 @@ export class WebSocketTransport implements RpcTransport {
 
     const wss = new WebSocketServer({
       server: httpServer,
-      maxPayload: WEBSOCKET_TRANSPORT_MAX_MESSAGE_BYTES
+      maxPayload: WEBSOCKET_TRANSPORT_MAX_MESSAGE_BYTES,
+      verifyClient: createLocalWsVerifyClient({ mode: 'paired-browser', allowedOrigins: this.allowedOrigins })
     })
 
     wss.on('connection', (ws, request) => {

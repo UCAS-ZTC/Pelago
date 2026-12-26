@@ -1,8 +1,9 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { connect, createServer, type AddressInfo, type Socket } from 'node:net'
+import { platform as hostPlatform } from 'node:process'
 import type { SshTarget } from '../../../../shared/remote-runtime/ssh/ssh-types'
 import { buildForwardProcessSshArgs, type SystemSshBuildArgsOptions } from '../system-ssh-args'
-import { findSystemSsh } from '../system-ssh-binary'
+import { findSystemSsh, resolveSystemSsh } from '../system-ssh-binary'
 import { waitForSystemSshForwardStop } from './system-ssh-forward-process'
 import { reserveBrowserTunnelOrcaListenerPort } from '../../../browser/network/tunnels/browser-network-tunnel-destination-policy'
 
@@ -22,6 +23,9 @@ export async function startSystemSshDynamicForwardProcess(
   options?: SystemSshBuildArgsOptions,
   signal?: AbortSignal
 ): Promise<SystemSshDynamicForwardProcess> {
+  if (hostPlatform === 'win32') {
+    await resolveSystemSsh()
+  }
   const sshPath = findSystemSsh()
   if (!sshPath) {
     throw new Error('No system ssh binary found. Install OpenSSH to use browser tunneling.')

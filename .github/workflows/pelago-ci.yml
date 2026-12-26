@@ -68,6 +68,9 @@ jobs:
       - name: Verify runtime Electron boundary ratchet
         run: pnpm run check:runtime-electron-ratchet
 
+      - name: Verify local HTTP/WS origin-guard ratchet
+        run: node config/scripts/static-analysis/process-boundaries/check-local-http-server-guard-ratchet.mjs
+
       - name: Pelago static lint & ast-grep gates
         run: |
           PELAGO_DIRS=(
@@ -138,6 +141,9 @@ jobs:
         run: |
           pnpm exec vitest run --config config/vitest.config.ts \
             src/main/pelago-direct \
+            src/main/security \
+            src/main/ssh/system-transport/system-ssh-binary.test.ts \
+            config/scripts/static-analysis/process-boundaries/check-local-http-server-guard-ratchet.test.mjs \
             src/main/pelago-grounding \
             src/main/pelago-a2a \
             src/main/ipc/settings/shared-draft-storage.test.ts \

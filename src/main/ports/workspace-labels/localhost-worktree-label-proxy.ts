@@ -12,6 +12,10 @@ import {
   getLocalhostWorktreeHostLabel,
   getLocalhostWorktreeRouteKey
 } from '../../../shared/workspace/ports/localhost-worktree-labels'
+import {
+  checkLocalHttpOriginAndHost,
+  rejectLocalUpgradeWithHttpStatus
+} from '../../security/local-http-origin-guard'
 
 type RegisteredRoute = LocalhostWorktreeLabelRoute & {
   label: string
@@ -27,6 +31,7 @@ export class LocalhostWorktreeLabelProxy {
   private serverReady: Promise<void> | null = null
   private readonly routes = new Map<string, RegisteredRoute>()
   private readonly routeKeys = new Map<string, string>()
+  private readonly upgradeSockets = new Set<Duplex>()
 
   async registerRoute(route: LocalhostWorktreeLabelRoute): Promise<LocalhostWorktreeLabelResult> {
     const target = parseTargetUrl(route.targetUrl)
@@ -56,6 +61,26 @@ export class LocalhostWorktreeLabelProxy {
         this.routeKeys.delete(route.routeKey)
       }
     }
+  }
+
+  async close(): Promise<void> {
+    const server = this.server
+    this.server = null
+    this.listenPort = null
+    this.serverReady = null
+    this.routes.clear()
+    this.routeKeys.clear()
+    for (const socket of this.upgradeSockets) {
+      socket.destroy()
+    }
+    this.upgradeSockets.clear()
+    if (!server) {
+      return
+    }
+    server.closeAllConnections?.()
+    await new Promise<void>((resolve) => {
+      server.close(() => resolve())
+    })
   }
 
   private async ensureServer(): Promise<void> {
@@ -119,6 +144,16 @@ export class LocalhostWorktreeLabelProxy {
   }
 
   private async handleRequest(request: IncomingMessage, response: ServerResponse): Promise<void> {
+    const guard = checkLocalHttpOriginAndHost(request, {
+      mode: 'strict-worktree-label-proxy',
+      expectedPort: this.listenPort,
+      labelHostSuffix: ORCA_LOCALHOST_SUFFIX
+    })
+    if (!guard.ok) {
+      response.writeHead(guard.statusCode, { 'content-type': 'text/plain; charset=utf-8' })
+      response.end('Forbidden')
+      return
+    }
     const route = this.routeForRequest(request)
     if (!route) {
       response.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' })
@@ -154,6 +189,16 @@ export class LocalhostWorktreeLabelProxy {
   }
 
   private handleUpgrade(request: IncomingMessage, socket: Duplex, head: Buffer): void {
+    const guard = checkLocalHttpOriginAndHost(request, {
+      mode: 'strict-worktree-label-proxy',
+      expectedPort: this.listenPort,
+      labelHostSuffix: ORCA_LOCALHOST_SUFFIX,
+      isUpgrade: true
+    })
+    if (!guard.ok) {
+      rejectLocalUpgradeWithHttpStatus(socket, guard.statusCode)
+      return
+    }
     const route = this.routeForRequest(request)
     if (!route) {
       socket.destroy()
@@ -183,6 +228,14 @@ export class LocalhostWorktreeLabelProxy {
       targetSocket.pipe(socket)
       socket.pipe(targetSocket)
     })
+    this.upgradeSockets.add(socket)
+    this.upgradeSockets.add(targetSocket)
+    const releaseSockets = (): void => {
+      this.upgradeSockets.delete(socket)
+      this.upgradeSockets.delete(targetSocket)
+    }
+    targetSocket.once('close', releaseSockets)
+    socket.once('close', releaseSockets)
     targetSocket.on('error', () => socket.destroy())
     socket.on('error', () => targetSocket.destroy())
   }

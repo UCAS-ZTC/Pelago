@@ -60,6 +60,7 @@ import {
   requiresSystemSshForSecurityKey,
   shouldUseSystemSshTransport
 } from '../system-transport/ssh-transport-selection'
+import { resolveSystemSsh } from '../system-transport/system-ssh-binary'
 import type { FileUploadSession } from '../../providers/filesystem/provider-contract'
 import {
   openSshExecChannel,
@@ -563,6 +564,12 @@ export class SshConnection {
   private async doSystemSshProbe(connectGeneration: number): Promise<void> {
     if (!this.isCurrentConnectAttempt(connectGeneration)) {
       throw createCancelledConnectAttemptError()
+    }
+    if (process.platform === 'win32') {
+      await resolveSystemSsh()
+      if (!this.isCurrentConnectAttempt(connectGeneration)) {
+        throw createCancelledConnectAttemptError()
+      }
     }
     this.useSystemSshTransport = true
     this.client = null

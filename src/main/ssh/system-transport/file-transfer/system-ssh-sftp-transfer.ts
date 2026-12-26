@@ -2,7 +2,7 @@ import { accessSync, constants, existsSync, statSync } from 'node:fs'
 import { posix, win32 } from 'node:path'
 import type { SshTarget } from '../../../../shared/remote-runtime/ssh/ssh-types'
 import { buildSshArgs, type SystemSshBuildArgsOptions } from '../system-ssh-args'
-import { findSystemSsh } from '../system-ssh-binary'
+import { findSystemSsh, resolveSystemSsh } from '../system-ssh-binary'
 import {
   SftpArgTranslationError,
   translateSshArgsToSftpArgs,
@@ -110,6 +110,10 @@ export async function runSftpBatch(
   options?: SftpBatchOptions
 ): Promise<void> {
   throwIfAborted(options?.signal)
+  if (process.platform === 'win32') {
+    await resolveSystemSsh()
+    throwIfAborted(options?.signal)
+  }
   const sftpPath = findSystemSftp()
   if (!sftpPath) {
     throw new SftpSubsystemUnavailableError('no sftp client binary found alongside ssh')
