@@ -92,7 +92,15 @@ export async function runPresentationVisualQa(args: {
   if (!args.ctx.modelFabricService) {
     return degradedScorecard(passingScore, 'Model Routing Center service is unavailable for visual QA.')
   }
-  const candidates = await resolveStrictPresentationVisionCandidates(args.ctx)
+  let candidates: RankedVisionCandidate[]
+  try {
+    candidates = await resolveStrictPresentationVisionCandidates(args.ctx)
+  } catch (err) {
+    return degradedScorecard(
+      passingScore,
+      `Visual QA model selection failed: ${err instanceof Error ? err.message : String(err)}`
+    )
+  }
   if (candidates.length === 0) {
     return degradedScorecard(
       passingScore,
@@ -120,29 +128,39 @@ export async function runPresentationVisualQa(args: {
         parts.push({ kind: 'image', mediaType: item.image.mediaType, data: item.image.dataBase64 })
       }
     }
-    const res = await args.ctx.modelFabricService.completeIrText(
-      {
-        sessionId: args.ctx.sessionId ?? 'pelago-presentation-qa',
-        ...(args.ctx.botId ? { botId: args.ctx.botId } : {}),
-        agent: chosen.agent,
-        selection: chosen.selection,
-        tier: chosen.tier,
-        routingSource: 'presentation-visual-qa',
-        routingReason: 'pixel-level-slide-qa',
-        signal: args.ctx.signal
-      },
-      {
-        model: chosen.selection.modelId,
-        system: [
-          'You are a demanding presentation QA reviewer. Judge actual slide pixels strictly and respond with JSON only.'
-        ],
-        messages: [{ role: 'user', parts }],
-        tools: [],
-        stream: false
-      }
-    )
-    modelLabel = `${res.providerId}/${res.modelId}`
-    const parsed = extractVisualQaJson(res.text)
+    let parsed: Record<string, unknown>
+    try {
+      const res = await args.ctx.modelFabricService.completeIrText(
+        {
+          sessionId: args.ctx.sessionId ?? 'pelago-presentation-qa',
+          ...(args.ctx.botId ? { botId: args.ctx.botId } : {}),
+          agent: chosen.agent,
+          selection: chosen.selection,
+          tier: chosen.tier,
+          routingSource: 'presentation-visual-qa',
+          routingReason: 'pixel-level-slide-qa',
+          signal: args.ctx.signal
+        },
+        {
+          model: chosen.selection.modelId,
+          system: [
+            'You are a demanding presentation QA reviewer. Judge actual slide pixels strictly and respond with JSON only.'
+          ],
+          messages: [{ role: 'user', parts }],
+          tools: [],
+          stream: false
+        }
+      )
+      modelLabel = `${res.providerId}/${res.modelId}`
+      parsed = extractVisualQaJson(res.text)
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : String(err)
+      return degradedScorecard(
+        passingScore,
+        `Visual QA degraded due to reviewer error: ${reason}`,
+        modelLabel
+      )
+    }
     const expectedIds = new Set(batch.map((b) => b.slide.id))
     const rawSlides = Array.isArray(parsed.slides) ? parsed.slides : []
     for (const entry of rawSlides) {

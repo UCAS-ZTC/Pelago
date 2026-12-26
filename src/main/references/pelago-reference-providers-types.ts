@@ -24,6 +24,7 @@ export type PelagoRefChatRecord = {
   readonly title: string
   readonly botId?: string | null
   readonly botName?: string | null
+  readonly chatType?: 'bot-home' | 'direct'
   readonly workspaceId?: string | null
   readonly updatedAt?: number
   readonly summary?: string | null
@@ -44,6 +45,7 @@ export type PelagoRefSopRecord = {
 export type PelagoRefApprovalRecord = {
   readonly id: string
   readonly action: string
+  readonly actorBotId?: string | null
   readonly actorBotName: string
   readonly targetId: string
   readonly summary: string
@@ -59,6 +61,7 @@ export type PelagoRefTaskRecord = {
   readonly title: string
   readonly status: string
   readonly assigneeBotId?: string | null
+  readonly requesterBotId?: string | null
   readonly assigneeName?: string | null
   readonly summary?: string | null
   readonly body?: string | null
@@ -71,6 +74,9 @@ export type PelagoRefMemoryRecord = {
   readonly scope: string
   readonly title: string
   readonly content: string
+  readonly botId?: string | null
+  readonly memoryScopeType?: 'employee' | 'shared' | 'department'
+  readonly ownerName?: string | null
   readonly provenance?: string | null
   readonly updatedAt?: number
 }
@@ -80,9 +86,12 @@ export type PelagoRefArtifactRecord = {
   readonly title: string
   readonly verdict: string
   readonly spanCount: number
+  readonly producerBotId?: string | null
+  readonly sessionId?: string | null
   readonly sourceLabel?: string | null
   readonly summary?: string | null
   readonly fullText?: string | null
+  readonly readFullText?: () => Promise<string | null> | string | null
   readonly createdAt?: number
 }
 
@@ -91,6 +100,7 @@ export type PelagoRefCronRecord = {
   readonly name: string
   readonly schedule: string
   readonly enabled: boolean
+  readonly botId?: string | null
   readonly lastStatus?: string | null
   readonly prompt?: string | null
   readonly updatedAt?: number
@@ -102,6 +112,8 @@ export type PelagoRefPrRecord = {
   readonly title: string
   readonly branch: string
   readonly status: string
+  readonly botId?: string | null
+  readonly worktreeId?: string | null
   readonly ciStatus?: string | null
   readonly url?: string | null
   readonly summary?: string | null

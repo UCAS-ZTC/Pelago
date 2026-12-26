@@ -165,11 +165,27 @@ export async function compileAndVerifyPresentation(
       break
     }
 
-    const review = await runPresentationVisualQa({
-      spec: currentSpec,
-      images: rendered.images,
-      ctx: options.visionQa ?? {}
-    })
+    let review: PelagoPresentationQaScorecard
+    try {
+      review = await runPresentationVisualQa({
+        spec: currentSpec,
+        images: rendered.images,
+        ctx: options.visionQa ?? {}
+      })
+    } catch (err) {
+      lastScorecard = {
+        status: 'degraded',
+        passingScore,
+        overallScore: null,
+        passesCompleted,
+        repairAppliedCount,
+        rendererStatus: 'ready',
+        degradedReason: `Visual QA failed unexpectedly: ${err instanceof Error ? err.message : String(err)}`,
+        slides: [],
+        deckIssues: []
+      }
+      break
+    }
     if (review.status === 'degraded') {
       lastScorecard = {
         ...review,

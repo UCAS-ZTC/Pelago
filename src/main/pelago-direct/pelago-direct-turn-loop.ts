@@ -9,7 +9,10 @@ import { readMalformedFrameCount } from '../model-fabric/model-fabric-sse-usage'
 import { rememberSessionExecutedModel } from '../native-chat/agent-session-wire/journal-ingress/pelago-turn-routing-cache'
 import { addDirectIrUsage } from './pelago-direct-journal-input'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
-import { prependDirectReferencePointerCards } from './pelago-direct-reference-tool'
+import {
+  prependDirectReferencePointerCards,
+  scheduleDirectTurnThreadBriefUpdate
+} from './pelago-direct-reference-tool'
 import { MAX_STEERING_EXTRA_ITERATIONS } from './pelago-direct-steering'
 import {
   streamDirectIteration,
@@ -49,11 +52,15 @@ export const PELAGO_DIRECT_MAX_ITERATIONS = 32
 export async function runPelagoDirectTurnLoop(
   params: PelagoDirectTurnParams
 ): Promise<PelagoDirectTurnResult> {
+  const allowedWorkspaceRoots = [
+    params.launchDirectory, ...(params.writableAllowedDirs ?? []),
+    ...(params.readonlyAllowedDirs ?? []), ...(params.readonlyAllowedWorkspaces?.map((w) => w.rootPath) ?? [])
+  ].filter(Boolean)
   const enrichedUserParts = await prependDirectReferencePointerCards({
     sessionId: params.sessionId,
     messageId: params.turnScope.kind === 'turn' ? params.turnScope.turnItemId : params.sessionId,
     userParts: params.userParts,
-    ctx: { sessionId: params.sessionId, launchDirectory: params.launchDirectory, workspaceId: params.worktreeId ?? null, callerBotId: params.botId ?? null, actsForOwner: params.actsForOwner === true, vaultSecrets: params.vaultSecrets ?? [] }
+    ctx: { sessionId: params.sessionId, launchDirectory: params.launchDirectory, allowedWorkspaceRoots, workspaceId: params.worktreeId ?? null, callerBotId: params.botId ?? null, actsForOwner: params.actsForOwner === true, vaultSecrets: params.vaultSecrets ?? [] }
   }).catch(() => params.userParts)
   const messages: ModelFabricIrMessage[] = [
     ...params.history.map((m) => ({ role: m.role, parts: [...m.parts] })),
@@ -267,6 +274,7 @@ export async function runPelagoDirectTurnLoop(
       if (iterOut.stopReason === 'max_tokens') {
         params.emitNotice?.('Response reached the model output token limit and may be incomplete. Send "continue" if you want me to finish.')
       }
+      scheduleDirectTurnThreadBriefUpdate({ threadId: params.sessionId, messages, finalAssistantText: iterOut.text })
       return buildOutcome('completed', iteration)
     }
 

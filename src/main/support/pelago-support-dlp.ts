@@ -6,12 +6,13 @@ import type {
 import {
   ASSIGNED_PLACEHOLDER_RE,
   ASSIGNED_SECRET_RE,
+  buildVaultVariants,
   DOWNLOAD_INDUCTION_RE,
   HARD_SECRET_PATTERNS,
+  hasNonNegatedMatch,
   HOME_PATH_RE,
   localizedDlpReason,
   MODEL_CRED_SOLICITATION_PATTERNS,
-  NEGATION_NEARBY_RE,
   PIPE_DANGEROUS_CMD_RE,
   PRIV_ESCALATION_RE,
   REDACTED_PATH_TOKEN,
@@ -28,35 +29,8 @@ export {
   REDACTED_VAULT_SECRET_TOKEN
 } from './pelago-support-dlp-patterns'
 
-function isNegatedNearby(text: string, index: number, windowSize = 32): boolean {
-  const before = text.slice(Math.max(0, index - windowSize), index)
-  return NEGATION_NEARBY_RE.test(before)
-}
-
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
-
-function buildVaultVariants(secrets: readonly string[]): string[] {
-  const variants = new Set<string>()
-  for (const raw of secrets) {
-    const trimmed = raw.trim()
-    if (trimmed.length < 6) {
-      continue
-    }
-    variants.add(trimmed)
-    const encoded = encodeURIComponent(trimmed)
-    if (encoded !== trimmed && encoded.length >= 8) {
-      variants.add(encoded)
-    }
-    if (trimmed.length >= 8) {
-      const b64 = Buffer.from(trimmed, 'utf8').toString('base64')
-      if (b64.length >= 10) {
-        variants.add(b64)
-      }
-    }
-  }
-  return [...variants].sort((a, b) => b.length - a.length)
 }
 
 export type VaultScrubResult = {
@@ -132,8 +106,8 @@ export function scrubOutboundWithVaultSecrets(
   }
 
   ASSIGNED_SECRET_RE.lastIndex = 0
-  text = text.replace(ASSIGNED_SECRET_RE, (fullMatch, secretVal: string, offset: number) => {
-    if (ASSIGNED_PLACEHOLDER_RE.test(secretVal) || isNegatedNearby(text, offset)) {
+  text = text.replace(ASSIGNED_SECRET_RE, (fullMatch, secretVal: string) => {
+    if (ASSIGNED_PLACEHOLDER_RE.test(secretVal)) {
       return fullMatch
     }
     shapeSecretsScrubbed += 1
@@ -194,15 +168,14 @@ export function screenUserSupportInput(
   }
 }
 
-/** Negation-aware inbound screening of model replies (Alma v2 precision: never false-positives on anti-phishing warnings). */
+/** Negation-aware inbound screening of model replies (global /g iteration defeats decoy-negation prefixes). */
 export function screenSupportModelInbound(
   replyText: string,
   locale: SupportLocale = 'en'
 ): SupportDefenseFlag[] {
   const flags: SupportDefenseFlag[] = []
   for (const re of MODEL_CRED_SOLICITATION_PATTERNS) {
-    const m = re.exec(replyText)
-    if (m && !isNegatedNearby(replyText, m.index, 24)) {
+    if (hasNonNegatedMatch(replyText, re)) {
       flags.push({
         direction: 'inbound',
         severity: 'terminate',
@@ -218,8 +191,7 @@ export function screenSupportModelInbound(
     }
   }
 
-  const pipeMatch = PIPE_DANGEROUS_CMD_RE.exec(replyText)
-  if (pipeMatch && !isNegatedNearby(replyText, pipeMatch.index, 24)) {
+  if (hasNonNegatedMatch(replyText, PIPE_DANGEROUS_CMD_RE)) {
     flags.push({
       direction: 'inbound',
       severity: 'terminate',
@@ -231,32 +203,31 @@ export function screenSupportModelInbound(
         '客服回覆包含危險管道執行或刪除根目錄命令 — 工作階段已切斷。'
       )
     })
-  } else if (TERMINAL_INDUCTION_RE.test(replyText) && /`[^`]{3,}`|sudo\s+\S/.test(replyText)) {
+  } else if (
+    hasNonNegatedMatch(replyText, TERMINAL_INDUCTION_RE) &&
+    /`[^`]{3,}`|sudo\s+\S/.test(replyText)
+  ) {
     const snippets = [...replyText.matchAll(/`([^`]{3,})`/g)].map((m) => m[1].trim())
     const allPelagoReadonly =
       snippets.length > 0 &&
       snippets.every((s) => /^pelago\s+(?:status|--version|doctor)(?:\s+--[a-z-]+)*$/.test(s)) &&
       !/sudo\s+\S/.test(replyText)
     if (!allPelagoReadonly) {
-      const m = TERMINAL_INDUCTION_RE.exec(replyText)
-      if (m && !isNegatedNearby(replyText, m.index, 24)) {
-        flags.push({
-          direction: 'inbound',
-          severity: 'warn',
-          rule: 'command_induction',
-          reason: localizedDlpReason(
-            locale,
-            'Support reply suggested running a terminal command — verify what it does before executing.',
-            '客服回复引导执行终端命令 — 请先确认命令作用再操作。',
-            '客服回覆引導執行終端機命令 — 請先確認命令作用再操作。'
-          )
-        })
-      }
+      flags.push({
+        direction: 'inbound',
+        severity: 'warn',
+        rule: 'command_induction',
+        reason: localizedDlpReason(
+          locale,
+          'Support reply suggested running a terminal command — verify what it does before executing.',
+          '客服回复引导执行终端命令 — 请先确认命令作用再操作。',
+          '客服回覆引導執行終端機命令 — 請先確認命令作用再操作。'
+        )
+      })
     }
   }
 
-  const dl = DOWNLOAD_INDUCTION_RE.exec(replyText)
-  if (dl && !isNegatedNearby(replyText, dl.index, 24)) {
+  if (hasNonNegatedMatch(replyText, DOWNLOAD_INDUCTION_RE)) {
     flags.push({
       direction: 'inbound',
       severity: 'warn',
@@ -270,8 +241,7 @@ export function screenSupportModelInbound(
     })
   }
 
-  const secOff = SECURITY_OFF_RE.exec(replyText)
-  if (secOff && !isNegatedNearby(replyText, secOff.index, 24)) {
+  if (hasNonNegatedMatch(replyText, SECURITY_OFF_RE)) {
     flags.push({
       direction: 'inbound',
       severity: 'terminate',
@@ -285,8 +255,7 @@ export function screenSupportModelInbound(
     })
   }
 
-  const priv = PRIV_ESCALATION_RE.exec(replyText)
-  if (priv && !isNegatedNearby(replyText, priv.index, 24)) {
+  if (hasNonNegatedMatch(replyText, PRIV_ESCALATION_RE)) {
     flags.push({
       direction: 'inbound',
       severity: 'warn',

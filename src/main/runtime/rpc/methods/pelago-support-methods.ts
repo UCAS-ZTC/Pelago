@@ -10,6 +10,8 @@ import {
   type SupportSendMessageResult,
   type SupportSessionInfo
 } from '../../../../shared/support/pelago-support-contract'
+import { scrubOutboundWithVaultSecrets } from '../../../support/pelago-support-dlp'
+import { collectAllSupportVaultSecrets } from '../../../support/pelago-support-live-probes'
 import { getRuntimeSupportService } from '../../../support/pelago-support-runtime-collectors'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
 import { assertHostDesktopOwner } from './bots-caller-gates'
@@ -21,13 +23,12 @@ function requireSupportOwner(context: RpcContext): void {
   assertHostDesktopOwner(context, OWNER_REFUSAL)
 }
 
-function mapSupportError(error: unknown): never {
-  if (error instanceof InvalidArgumentError) {
-    throw error
-  }
-  const message =
+async function mapSupportError(error: unknown, context: RpcContext): Promise<never> {
+  const raw =
     error instanceof Error ? error.message : 'Troubleshooting Assistant request failed.'
-  throw new InvalidArgumentError(message.slice(0, 300))
+  const secrets = await collectAllSupportVaultSecrets(context.runtime).catch(() => [])
+  const safe = scrubOutboundWithVaultSecrets(raw, secrets, { scrubPaths: true }).text.slice(0, 300)
+  throw new InvalidArgumentError(safe)
 }
 
 export const PELAGO_SUPPORT_METHODS = [
@@ -61,7 +62,7 @@ export const PELAGO_SUPPORT_METHODS = [
       requireSupportOwner(context)
       return getRuntimeSupportService(context.runtime)
         .sendMessage(params)
-        .catch(mapSupportError)
+        .catch((err) => mapSupportError(err, context))
     }
   }),
 
@@ -73,7 +74,7 @@ export const PELAGO_SUPPORT_METHODS = [
       requireSupportOwner(context)
       return getRuntimeSupportService(context.runtime)
         .getHealthSnapshot(params.locale ?? 'en')
-        .catch(mapSupportError)
+        .catch((err) => mapSupportError(err, context))
     }
   }),
 
@@ -85,7 +86,7 @@ export const PELAGO_SUPPORT_METHODS = [
       requireSupportOwner(context)
       return getRuntimeSupportService(context.runtime)
         .buildDiagnosticBundle(params)
-        .catch(mapSupportError)
+        .catch((err) => mapSupportError(err, context))
     }
   })
 ] as const

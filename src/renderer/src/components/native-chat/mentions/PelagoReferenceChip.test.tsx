@@ -43,20 +43,46 @@ describe('W2-03: PelagoReferenceChip & PelagoReferenceMentionRow UI', () => {
     })
   })
 
-  it('renders scratch clip row with kind badge and enables markdown mention detection for pelago:// links', () => {
+  it('renders localized scratch, bot-home chat, and memory rows without raw English leakage', () => {
     render(
-      <PelagoReferenceMentionRow
-        candidate={{
-          uri: 'pelago://scratch/scr-abc123',
-          kind: 'scratch',
-          id: 'scr-abc123',
-          title: 'Pricing Notes',
-          subtitle: 'text | 28m left'
-        }}
-      />
+      <>
+        <PelagoReferenceMentionRow
+          candidate={{
+            uri: 'pelago://scratch/scr-abc123',
+            kind: 'scratch',
+            id: 'scr-abc123',
+            title: 'Pricing Notes',
+            subtitle: 'text | 28m left',
+            meta: { scratchKind: 'text', lifecycleKind: 'expiring', minsLeft: 28 }
+          }}
+        />
+        <PelagoReferenceMentionRow
+          candidate={{
+            uri: 'pelago://chat/sess-alice',
+            kind: 'chat',
+            id: 'sess-alice',
+            title: 'Alice Home Chat',
+            subtitle: 'with Alice',
+            meta: { chatType: 'bot-home', botName: 'Alice' }
+          }}
+        />
+        <PelagoReferenceMentionRow
+          candidate={{
+            uri: 'pelago://memory/bot-alice',
+            kind: 'memory',
+            id: 'bot-alice',
+            title: 'Alice Memory',
+            subtitle: 'employee:Alice',
+            meta: { memoryScopeType: 'employee', ownerName: 'Alice' }
+          }}
+        />
+      </>
     )
     expect(screen.getByText('Pricing Notes')).toBeTruthy()
-    expect(screen.getByText('text | 28m left')).toBeTruthy()
+    expect(screen.getByText('Text · 28m left')).toBeTruthy()
+    expect(screen.getByText('Alice Home Chat')).toBeTruthy()
+    expect(screen.getByText('with Alice')).toBeTruthy()
+    expect(screen.getByText('Employee · Alice')).toBeTruthy()
     expect(withBoundBotMentions(null, 'Check @[Pricing Notes](pelago://scratch/scr-abc123)')).toEqual([])
   })
 })

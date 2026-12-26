@@ -30,7 +30,11 @@ export function inchesToEmu(inches: number): number {
 }
 
 export function ptToHundredths(pt: number): number {
-  return Math.max(600, Math.round(pt * 100))
+  return Math.max(0, Math.round(pt * 100))
+}
+
+function fontPtToHundredths(pt: number): number {
+  return Math.max(600, ptToHundredths(pt))
 }
 
 export function escapeXml(raw: string): string {
@@ -102,7 +106,7 @@ export function buildTextBoxXml(args: {
     }
     const rPrAttrs = [
       'lang="en-US"',
-      `sz="${ptToHundredths(p.fontSizePt)}"`,
+      `sz="${fontPtToHundredths(p.fontSizePt)}"`,
       ...(p.bold ? ['b="1"'] : []),
       ...(p.italic ? ['i="1"'] : []),
       'dirty="0"'
@@ -179,7 +183,7 @@ export function buildTableXml(args: {
   const makeCell = (text: string, fillHex: string, fgHex: string, bold: boolean): string =>
     [
       '<a:tc>',
-      `<a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US" sz="${ptToHundredths(fontSizePt)}"${bold ? ' b="1"' : ''} dirty="0"><a:solidFill><a:srgbClr val="${fgHex}"/></a:solidFill><a:latin typeface="${fontFace}"/><a:ea typeface="${fontFace}"/></a:rPr><a:t>${escapeXml(text)}</a:t></a:r></a:p></a:txBody>`,
+      `<a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US" sz="${fontPtToHundredths(fontSizePt)}"${bold ? ' b="1"' : ''} dirty="0"><a:solidFill><a:srgbClr val="${fgHex}"/></a:solidFill><a:latin typeface="${fontFace}"/><a:ea typeface="${fontFace}"/></a:rPr><a:t>${escapeXml(text)}</a:t></a:r></a:p></a:txBody>`,
       `<a:tcPr marL="91440" marR="91440" marT="45720" marB="45720" anchor="ctr">${borderXml}<a:solidFill><a:srgbClr val="${fillHex}"/></a:solidFill></a:tcPr>`,
       '</a:tc>'
     ].join('')

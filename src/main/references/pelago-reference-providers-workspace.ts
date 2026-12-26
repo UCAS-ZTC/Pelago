@@ -2,6 +2,13 @@
 import type { PelagoReferenceCandidate } from '../../shared/references/pelago-reference-contracts'
 import { formatPelagoReferenceUri } from '../../shared/references/pelago-reference-uri'
 import {
+  canAccessCronRef,
+  canAccessPrRef,
+  canAccessScratchRef,
+  canAccessWorktreeRef,
+  deniedReferenceResult
+} from './pelago-reference-access'
+import {
   clipReferenceText,
   rankPelagoReferenceCandidates,
   scorePelagoReferenceMatch,
@@ -15,8 +22,10 @@ export function createWorkspaceReferenceProviders(
 ): PelagoReferenceProvider[] {
   const worktreeProvider: PelagoReferenceProvider = {
     kind: 'worktree',
-    async search({ query, limit }) {
-      const rows = sources.listWorktrees ? await sources.listWorktrees() : []
+    async search({ query, limit }, ctx) {
+      const rows = (sources.listWorktrees ? await sources.listWorktrees() : []).filter((w) =>
+        canAccessWorktreeRef(w, ctx)
+      )
       const candidates: PelagoReferenceCandidate[] = rows.map((w) => ({
         uri: formatPelagoReferenceUri('worktree', w.id),
         kind: 'worktree',
@@ -27,11 +36,14 @@ export function createWorkspaceReferenceProviders(
       }))
       return query ? rankPelagoReferenceCandidates(candidates, limit) : candidates.slice(0, limit)
     },
-    async resolve(ref, { full }) {
+    async resolve(ref, { full }, ctx) {
       const rows = sources.listWorktrees ? await sources.listWorktrees() : []
       const found = rows.find((w) => w.id === ref.id)
       if (!found) {
         return null
+      }
+      if (!canAccessWorktreeRef(found, ctx)) {
+        return deniedReferenceResult(ref.id, 'worktree')
       }
       return {
         exists: true,
@@ -51,8 +63,10 @@ export function createWorkspaceReferenceProviders(
 
   const prProvider: PelagoReferenceProvider = {
     kind: 'pr',
-    async search({ query, limit }) {
-      const rows = sources.listPrs ? await sources.listPrs() : []
+    async search({ query, limit }, ctx) {
+      const rows = (sources.listPrs ? await sources.listPrs() : []).filter((pr) =>
+        canAccessPrRef(pr, ctx)
+      )
       const candidates: PelagoReferenceCandidate[] = rows.map((pr) => ({
         uri: formatPelagoReferenceUri('pr', pr.id),
         kind: 'pr',
@@ -67,11 +81,14 @@ export function createWorkspaceReferenceProviders(
       }))
       return query ? rankPelagoReferenceCandidates(candidates, limit) : candidates.slice(0, limit)
     },
-    async resolve(ref, { full }) {
+    async resolve(ref, { full }, ctx) {
       const rows = sources.listPrs ? await sources.listPrs() : []
       const found = rows.find((pr) => pr.id === ref.id)
       if (!found) {
         return null
+      }
+      if (!canAccessPrRef(found, ctx)) {
+        return deniedReferenceResult(ref.id, 'pr')
       }
       return {
         exists: true,
@@ -102,8 +119,10 @@ export function createWorkspaceReferenceProviders(
 
   const cronProvider: PelagoReferenceProvider = {
     kind: 'cron',
-    async search({ query, limit }) {
-      const rows = sources.listCrons ? await sources.listCrons() : []
+    async search({ query, limit }, ctx) {
+      const rows = (sources.listCrons ? await sources.listCrons() : []).filter((c) =>
+        canAccessCronRef(c, ctx)
+      )
       const candidates: PelagoReferenceCandidate[] = rows.map((c) => ({
         uri: formatPelagoReferenceUri('cron', c.id),
         kind: 'cron',
@@ -114,11 +133,14 @@ export function createWorkspaceReferenceProviders(
       }))
       return query ? rankPelagoReferenceCandidates(candidates, limit) : candidates.slice(0, limit)
     },
-    async resolve(ref, { full }) {
+    async resolve(ref, { full }, ctx) {
       const rows = sources.listCrons ? await sources.listCrons() : []
       const found = rows.find((c) => c.id === ref.id)
       if (!found) {
         return null
+      }
+      if (!canAccessCronRef(found, ctx)) {
+        return deniedReferenceResult(ref.id, 'cron')
       }
       return {
         exists: true,
@@ -137,12 +159,16 @@ export function createWorkspaceReferenceProviders(
 
   const scratchProvider: PelagoReferenceProvider = {
     kind: 'scratch',
-    async search({ query, limit }) {
+    async search({ query, limit }, ctx) {
       const now = Date.now()
-      const rows = sources.scratchPool.list({ includeExpired: false, limit: 100, now })
+      const rows = sources.scratchPool
+        .list({ includeExpired: false, limit: 100, now })
+        .filter((item) => canAccessScratchRef(item, ctx))
       const candidates: PelagoReferenceCandidate[] = rows.map((item) => {
         const minsLeft =
           item.expiresAt !== null ? Math.max(0, Math.ceil((item.expiresAt - now) / 60_000)) : null
+        const lifecycleKind =
+          item.citedAt !== null ? 'cited' : minsLeft !== null ? 'expiring' : 'pinned'
         const lifecycle =
           item.citedAt !== null ? 'cited · preserved' : minsLeft !== null ? `${minsLeft}m left` : 'pinned'
         return {
@@ -154,16 +180,25 @@ export function createWorkspaceReferenceProviders(
           score: query
             ? scorePelagoReferenceMatch(query, item.label, item.payload.text, item.payload.url)
             : 1,
-          meta: { scratchKind: item.kind, expiresAt: item.expiresAt, citedAt: item.citedAt }
+          meta: {
+            scratchKind: item.kind,
+            lifecycleKind,
+            minsLeft,
+            expiresAt: item.expiresAt,
+            citedAt: item.citedAt
+          }
         }
       })
       return query ? rankPelagoReferenceCandidates(candidates, limit) : candidates.slice(0, limit)
     },
-    async resolve(ref, { full }) {
+    async resolve(ref, { full }, ctx) {
       const now = Date.now()
       const item = sources.scratchPool.get(ref.id, now)
       if (!item) {
         return null
+      }
+      if (!canAccessScratchRef(item, ctx)) {
+        return deniedReferenceResult(ref.id, 'scratch')
       }
       if (item.expiredAt !== null && item.citedAt === null) {
         return {

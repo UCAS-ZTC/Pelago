@@ -4,7 +4,12 @@ import {
   extractPelagoInlineReferences,
   parsePelagoReferenceUri
 } from '../../shared/references/pelago-reference-uri'
-import type { ModelFabricIrPart, ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
+import type {
+  ModelFabricIrMessage,
+  ModelFabricIrPart,
+  ModelFabricIrTool
+} from '../model-fabric/model-fabric-ir-types'
+import type { ThreadBriefMessageInput } from '../bots/pelago-thread-brief/pelago-thread-brief-summarizer'
 import { buildDirectLlmToolText, scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import type {
   PelagoReferenceAccessContext,
@@ -27,15 +32,67 @@ export type DirectReferenceTurnEnricherFn = (input: {
   ctx: PelagoReferenceAccessContext
 }) => Promise<{ block: string }>
 
+export type DirectThreadBriefUpdaterFn = (input: {
+  threadId: string
+  messages: readonly ThreadBriefMessageInput[]
+}) => Promise<void>
+
 let hostReferenceResolver: DirectReferenceResolverFn | null = null
 let hostTurnReferenceEnricher: DirectReferenceTurnEnricherFn | null = null
+let hostTurnBriefUpdater: DirectThreadBriefUpdaterFn | null = null
 
 export function registerHostDirectReferenceResolver(
   resolver: DirectReferenceResolverFn | null,
-  enricher: DirectReferenceTurnEnricherFn | null = null
+  enricher: DirectReferenceTurnEnricherFn | null = null,
+  briefUpdater: DirectThreadBriefUpdaterFn | null = null
 ): void {
   hostReferenceResolver = resolver
   hostTurnReferenceEnricher = enricher
+  hostTurnBriefUpdater = briefUpdater
+}
+
+/** Extracts plain user/assistant conversation turns for background `PelagoThreadBriefClerk.updateBrief()`. */
+export function extractDirectTurnBriefMessages(
+  messages: readonly ModelFabricIrMessage[],
+  finalAssistantText?: string
+): ThreadBriefMessageInput[] {
+  const out: ThreadBriefMessageInput[] = []
+  for (const msg of messages) {
+    if (msg.role !== 'user' && msg.role !== 'assistant') {
+      continue
+    }
+    const text = msg.parts
+      .filter((p): p is Extract<ModelFabricIrPart, { kind: 'text' }> => p.kind === 'text')
+      .map((p) => p.text.trim())
+      .filter((t) => Boolean(t) && !t.startsWith('<referenced_objects>'))
+      .join('\n')
+      .trim()
+    if (text) {
+      out.push({ role: msg.role, text })
+    }
+  }
+  const finalClean = finalAssistantText?.trim()
+  if (finalClean) {
+    out.push({ role: 'assistant', text: finalClean })
+  }
+  return out
+}
+
+/** Triggers non-blocking background `PelagoThreadBriefClerk.updateBrief()` after a completed Direct turn. */
+export function scheduleDirectTurnThreadBriefUpdate(input: {
+  threadId: string
+  messages: readonly ModelFabricIrMessage[]
+  finalAssistantText?: string
+}): void {
+  const updater = hostTurnBriefUpdater
+  if (!updater || !input.threadId) {
+    return
+  }
+  const briefMessages = extractDirectTurnBriefMessages(input.messages, input.finalAssistantText)
+  if (briefMessages.length === 0) {
+    return
+  }
+  void updater({ threadId: input.threadId, messages: briefMessages }).catch(() => undefined)
 }
 
 export const PELAGO_DIRECT_REFERENCE_TOOL: ModelFabricIrTool = {

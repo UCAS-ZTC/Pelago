@@ -7,12 +7,86 @@ import type {
 
 const CJK_OR_WIDE_RE = /[\u2e80-\u9fff\uf900-\ufaff\uff00-\uffef]/
 const UNSAFE_SVG_TAG_RE = /<(?:script|foreignObject|iframe|object|embed)\b/i
-const UNSAFE_SVG_DTD_RE = /<!(?:DOCTYPE|ENTITY)\b/i
+const UNSAFE_SVG_DTD_RE = /<!(?:DOCTYPE|ENTITY|ELEMENT|ATTLIST)\b/i
+const UNSAFE_SVG_PI_RE = /<\?(?!xml(?:\s|\?>))[\s\S]*?\?>|<\?xml-stylesheet\b/i
 const UNSAFE_SVG_EVENT_RE = /\son[a-z]+\s*=/i
-const UNSAFE_SVG_URI_RE = /(?:href|src)\s*=\s*["']\s*(?:https?:|file:|javascript:|data:text\/html)/i
-const UNSAFE_SVG_CSS_RE = /@import\b|url\(\s*["']?\s*(?:https?:|file:|javascript:)/i
+const UNSAFE_SVG_SCHEME_BODY = '(?:https?:|file:|ftps?:|smb:|dav:|javascript:|vbscript:|data:text\\/html|data:image\\/svg\\+xml|\\/\\/|\\\\\\\\)'
+const UNSAFE_SVG_URI_RE = new RegExp(
+  `(?:(?:xlink:)?href|src|action|formaction)\\s*=\\s*(?:["']\\s*${UNSAFE_SVG_SCHEME_BODY}|${UNSAFE_SVG_SCHEME_BODY})`,
+  'i'
+)
+const UNSAFE_SVG_CSS_RE = new RegExp(
+  `@import\\b|url\\(\\s*["']?\\s*${UNSAFE_SVG_SCHEME_BODY}`,
+  'i'
+)
 const UNSAFE_MEDIA_PATH_RE = /(?:^|[\\/])\.\.(?:$|[\\/])|\p{Cc}|^[A-Za-z]:[\\/]/u
 const ALLOWED_MEDIA_EXT_RE = /\.(?:png|svg)$/i
+
+function decodeXmlEntitiesOnce(raw: string): string {
+  return raw
+    .replace(/&#x([0-9a-f]+);?/gi, (_m, hex: string) => {
+      const cp = Number.parseInt(hex, 16)
+      return Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : ''
+    })
+    .replace(/&#([0-9]+);?/g, (_m, dec: string) => {
+      const cp = Number.parseInt(dec, 10)
+      return Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : ''
+    })
+    .replace(/&colon;/gi, ':')
+    .replace(/&tab;/gi, '\t')
+    .replace(/&newline;/gi, '\n')
+    .replace(/&quot;/gi, '"')
+    .replace(/&apos;/gi, "'")
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&amp;/gi, '&')
+}
+
+function stripControlChars(raw: string): string {
+  let out = ''
+  for (let i = 0; i < raw.length; i += 1) {
+    const code = raw.charCodeAt(i)
+    if (code >= 0x20 && code !== 0x7f) {
+      out += raw[i]!
+    } else if (code === 0x09 || code === 0x0a || code === 0x0d) {
+      out += raw[i]!
+    }
+  }
+  return out
+}
+
+function normalizeSvgForInspection(svg: string): string {
+  const decoded = decodeXmlEntitiesOnce(decodeXmlEntitiesOnce(svg))
+  // Collapse whitespace/control chars right after attribute `=` or inside `url(` so `h\tttp:` cannot evade checks.
+  return stripControlChars(decoded)
+    .replace(/(\b(?:(?:xlink:)?href|src|action|formaction)\s*=\s*["']?)([^"'>]+)/gi, (_m, prefix: string, val: string) =>
+      `${prefix}${val.replace(/[\t\r\n ]+/g, '')}`
+    )
+    .replace(/(url\(\s*["']?)([^)"']+)/gi, (_m, prefix: string, val: string) =>
+      `${prefix}${val.replace(/[\t\r\n ]+/g, '')}`
+    )
+}
+
+/** Validates inline or workspace SVG markup against XXE, SSRF, protocol-relative URLs, entity obfuscation & XSS. */
+export function validateSafeSvgContent(svg: string): string | null {
+  if (!/^\s*(?:<\?xml(?:\s[^?]*)?\?>\s*)?<svg\b/i.test(svg)) {
+    return 'SVG must start with a valid <svg> root element (no <?xml-stylesheet?> or arbitrary preamble).'
+  }
+  const normalized = normalizeSvgForInspection(svg)
+  for (const sample of [svg, normalized]) {
+    if (
+      UNSAFE_SVG_PI_RE.test(sample) ||
+      UNSAFE_SVG_DTD_RE.test(sample) ||
+      UNSAFE_SVG_TAG_RE.test(sample) ||
+      UNSAFE_SVG_EVENT_RE.test(sample) ||
+      UNSAFE_SVG_URI_RE.test(sample) ||
+      UNSAFE_SVG_CSS_RE.test(sample)
+    ) {
+      return 'SVG contains unsafe markup (DOCTYPE/ENTITY, xml-stylesheet, script, event handler, or external/protocol-relative URI).'
+    }
+  }
+  return null
+}
 
 function hexToRgb(hex: string): [number, number, number] {
   const clean = hex.replace(/^#/, '')
@@ -128,19 +202,12 @@ export function validateSafePresentationMedia(
       return
     }
     if (media.svg) {
-      const s = media.svg
-      if (
-        !/^\s*(?:<\?xml[^>]*>\s*)?<svg\b/i.test(s) ||
-        UNSAFE_SVG_DTD_RE.test(s) ||
-        UNSAFE_SVG_TAG_RE.test(s) ||
-        UNSAFE_SVG_EVENT_RE.test(s) ||
-        UNSAFE_SVG_URI_RE.test(s) ||
-        UNSAFE_SVG_CSS_RE.test(s)
-      ) {
+      const svgError = validateSafeSvgContent(media.svg)
+      if (svgError) {
         issues.push({
           severity: 'error',
           code: 'unsafe_svg',
-          message: `Slide "${slideId}" contains unsafe SVG (DOCTYPE/ENTITY, script, event handler, or external URI).`,
+          message: `Slide "${slideId}" contains unsafe SVG: ${svgError}`,
           slideId,
           field: 'media'
         })

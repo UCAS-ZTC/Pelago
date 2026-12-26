@@ -7,6 +7,7 @@ import type {
   PelagoTemporalIndexEntry
 } from '../../shared/references/pelago-reference-contracts'
 import { buildPelagoReferencedObjectsContext, type PelagoTurnReferenceMessage } from './pelago-reference-context'
+import { evaluateDefaultReferenceAccess } from './pelago-reference-access'
 import { registerAllPelagoReferenceProviders } from './pelago-reference-providers-org'
 import type { PelagoReferenceDataSources } from './pelago-reference-providers-types'
 import {
@@ -30,9 +31,13 @@ export class PelagoReferencesHost {
   constructor(options: {
     dbPath: string
     sources?: Omit<PelagoReferenceDataSources, 'scratchPool'>
+    defaultCheckAccess?: Parameters<PelagoReferenceRegistry['setDefaultCheckAccess']>[0]
   }) {
     this.store = PelagoReferenceStore.open(options.dbPath)
     this.registry = new PelagoReferenceRegistry()
+    this.registry.setDefaultCheckAccess(
+      options.defaultCheckAccess ?? ((ref, _opts, ctx) => evaluateDefaultReferenceAccess(ref, ctx))
+    )
     this.scratchPool = new PelagoScratchPool(this.store, (uri) => {
       this.registry.invalidateCache(uri)
     })
@@ -45,11 +50,15 @@ export class PelagoReferencesHost {
 
   static openInDir(
     dirPath: string,
-    sources?: Omit<PelagoReferenceDataSources, 'scratchPool'>
+    sources?: Omit<PelagoReferenceDataSources, 'scratchPool'>,
+    options?: {
+      defaultCheckAccess?: Parameters<PelagoReferenceRegistry['setDefaultCheckAccess']>[0]
+    }
   ): PelagoReferencesHost {
     return new PelagoReferencesHost({
       dbPath: join(dirPath, PELAGO_REFERENCES_DB_FILENAME),
-      sources
+      sources,
+      defaultCheckAccess: options?.defaultCheckAccess
     })
   }
 

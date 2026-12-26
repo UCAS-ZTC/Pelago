@@ -2,6 +2,11 @@
 import type { PelagoReferenceCandidate } from '../../shared/references/pelago-reference-contracts'
 import { formatPelagoReferenceUri } from '../../shared/references/pelago-reference-uri'
 import {
+  canAccessArtifactRef,
+  canAccessMemoryRef,
+  deniedReferenceResult
+} from './pelago-reference-access'
+import {
   clipReferenceText,
   rankPelagoReferenceCandidates,
   scorePelagoReferenceMatch,
@@ -14,23 +19,32 @@ export function createKnowledgeReferenceProviders(
 ): PelagoReferenceProvider[] {
   const memoryProvider: PelagoReferenceProvider = {
     kind: 'memory',
-    async search({ query, limit }) {
-      const rows = sources.listMemories ? await sources.listMemories() : []
+    async search({ query, limit }, ctx) {
+      const rows = (sources.listMemories ? await sources.listMemories() : []).filter((m) =>
+        canAccessMemoryRef(m, ctx)
+      )
       const candidates: PelagoReferenceCandidate[] = rows.map((m) => ({
         uri: formatPelagoReferenceUri('memory', m.id),
         kind: 'memory',
         id: m.id,
         title: m.title,
         subtitle: m.scope,
-        score: query ? scorePelagoReferenceMatch(query, m.title, m.content, m.scope) : 1
+        score: query ? scorePelagoReferenceMatch(query, m.title, m.content, m.scope) : 1,
+        meta: {
+          ...(m.memoryScopeType ? { memoryScopeType: m.memoryScopeType } : {}),
+          ...(m.ownerName ? { ownerName: m.ownerName } : {})
+        }
       }))
       return query ? rankPelagoReferenceCandidates(candidates, limit) : candidates.slice(0, limit)
     },
-    async resolve(ref, { full }) {
+    async resolve(ref, { full }, ctx) {
       const rows = sources.listMemories ? await sources.listMemories() : []
       const found = rows.find((m) => m.id === ref.id)
       if (!found) {
         return null
+      }
+      if (!canAccessMemoryRef(found, ctx)) {
+        return deniedReferenceResult(ref.id, 'memory')
       }
       return {
         exists: true,
@@ -47,8 +61,10 @@ export function createKnowledgeReferenceProviders(
 
   const artifactProvider: PelagoReferenceProvider = {
     kind: 'artifact',
-    async search({ query, limit }) {
-      const rows = sources.listArtifacts ? await sources.listArtifacts() : []
+    async search({ query, limit }, ctx) {
+      const rows = (sources.listArtifacts ? await sources.listArtifacts() : []).filter((a) =>
+        canAccessArtifactRef(a, ctx)
+      )
       const candidates: PelagoReferenceCandidate[] = rows.map((a) => ({
         uri: formatPelagoReferenceUri('artifact', a.id),
         kind: 'artifact',
@@ -59,12 +75,20 @@ export function createKnowledgeReferenceProviders(
       }))
       return query ? rankPelagoReferenceCandidates(candidates, limit) : candidates.slice(0, limit)
     },
-    async resolve(ref, { full }) {
+    async resolve(ref, { full }, ctx) {
       const rows = sources.listArtifacts ? await sources.listArtifacts() : []
       const found = rows.find((a) => a.id === ref.id)
       if (!found) {
         return null
       }
+      if (!canAccessArtifactRef(found, ctx)) {
+        return deniedReferenceResult(ref.id, 'artifact')
+      }
+      const loadedFull = full
+        ? found.readFullText
+          ? await found.readFullText()
+          : found.fullText
+        : null
       return {
         exists: true,
         title: found.title,
@@ -73,7 +97,7 @@ export function createKnowledgeReferenceProviders(
           .join(' | '),
         summary: found.summary || `Verified artifact "${found.title}" (${found.verdict}).`,
         updatedAt: found.createdAt,
-        ...(full ? { body: found.fullText ?? found.summary ?? '' } : {})
+        ...(full ? { body: loadedFull ?? found.summary ?? '' } : {})
       }
     }
   }

@@ -2,6 +2,14 @@
 import type { PelagoReferenceCandidate } from '../../shared/references/pelago-reference-contracts'
 import { formatPelagoReferenceUri } from '../../shared/references/pelago-reference-uri'
 import {
+  canAccessApprovalRef,
+  canAccessBotRef,
+  canAccessChatRef,
+  canAccessSopRef,
+  canAccessTaskRef,
+  deniedReferenceResult
+} from './pelago-reference-access'
+import {
   clipReferenceText,
   rankPelagoReferenceCandidates,
   scorePelagoReferenceMatch,
@@ -17,8 +25,10 @@ export function createOrgReferenceProviders(
 ): PelagoReferenceProvider[] {
   const botProvider: PelagoReferenceProvider = {
     kind: 'bot',
-    async search({ query, limit }) {
-      const rows = sources.listBots ? await sources.listBots() : []
+    async search({ query, limit }, ctx) {
+      const rows = (sources.listBots ? await sources.listBots() : []).filter((b) =>
+        canAccessBotRef(b, ctx)
+      )
       const candidates: PelagoReferenceCandidate[] = rows.map((bot) => ({
         uri: formatPelagoReferenceUri('bot', bot.id),
         kind: 'bot',
@@ -31,11 +41,14 @@ export function createOrgReferenceProviders(
       }))
       return query ? rankPelagoReferenceCandidates(candidates, limit) : candidates.slice(0, limit)
     },
-    async resolve(ref, { full }) {
+    async resolve(ref, { full }, ctx) {
       const rows = sources.listBots ? await sources.listBots() : []
       const found = rows.find((b) => b.id === ref.id)
       if (!found) {
         return null
+      }
+      if (!canAccessBotRef(found, ctx)) {
+        return deniedReferenceResult(ref.id, 'bot')
       }
       const subtitle = [found.role, found.department, found.modelTier, found.paused ? 'paused' : 'active']
         .filter(Boolean)
@@ -56,23 +69,32 @@ export function createOrgReferenceProviders(
 
   const chatProvider: PelagoReferenceProvider = {
     kind: 'chat',
-    async search({ query, limit }) {
-      const rows = sources.listChats ? await sources.listChats() : []
+    async search({ query, limit }, ctx) {
+      const rows = (sources.listChats ? await sources.listChats() : []).filter((c) =>
+        canAccessChatRef(c, ctx)
+      )
       const candidates: PelagoReferenceCandidate[] = rows.map((chat) => ({
         uri: formatPelagoReferenceUri('chat', chat.id),
         kind: 'chat',
         id: chat.id,
         title: chat.title,
         subtitle: chat.botName ? `with ${chat.botName}` : undefined,
-        score: query ? scorePelagoReferenceMatch(query, chat.title, chat.botName, chat.summary) : 1
+        score: query ? scorePelagoReferenceMatch(query, chat.title, chat.botName, chat.summary) : 1,
+        meta: {
+          ...(chat.chatType ? { chatType: chat.chatType } : {}),
+          ...(chat.botName ? { botName: chat.botName } : {})
+        }
       }))
       return query ? rankPelagoReferenceCandidates(candidates, limit) : candidates.slice(0, limit)
     },
-    async resolve(ref, { full }) {
+    async resolve(ref, { full }, ctx) {
       const rows = sources.listChats ? await sources.listChats() : []
       const found = rows.find((c) => c.id === ref.id)
       if (!found) {
         return null
+      }
+      if (!canAccessChatRef(found, ctx)) {
+        return deniedReferenceResult(ref.id, 'chat')
       }
       const transcript = full && found.readTranscript ? await found.readTranscript() : null
       return {
@@ -88,8 +110,10 @@ export function createOrgReferenceProviders(
 
   const sopProvider: PelagoReferenceProvider = {
     kind: 'sop',
-    async search({ query, limit }) {
-      const rows = sources.listSops ? await sources.listSops() : []
+    async search({ query, limit }, ctx) {
+      const rows = (sources.listSops ? await sources.listSops() : []).filter((s) =>
+        canAccessSopRef(s, ctx)
+      )
       const candidates: PelagoReferenceCandidate[] = rows.map((sop) => ({
         uri: formatPelagoReferenceUri('sop', sop.id),
         kind: 'sop',
@@ -105,11 +129,14 @@ export function createOrgReferenceProviders(
       }))
       return query ? rankPelagoReferenceCandidates(candidates, limit) : candidates.slice(0, limit)
     },
-    async resolve(ref, { full }) {
+    async resolve(ref, { full }, ctx) {
       const rows = sources.listSops ? await sources.listSops() : []
       const found = rows.find((s) => s.id === ref.id)
       if (!found) {
         return null
+      }
+      if (!canAccessSopRef(found, ctx)) {
+        return deniedReferenceResult(ref.id, 'sop')
       }
       return {
         exists: true,
@@ -130,8 +157,10 @@ export function createOrgReferenceProviders(
 
   const approvalProvider: PelagoReferenceProvider = {
     kind: 'approval',
-    async search({ query, limit }) {
-      const rows = sources.listApprovals ? await sources.listApprovals() : []
+    async search({ query, limit }, ctx) {
+      const rows = (sources.listApprovals ? await sources.listApprovals() : []).filter((p) =>
+        canAccessApprovalRef(p, ctx)
+      )
       const candidates: PelagoReferenceCandidate[] = rows.map((p) => ({
         uri: formatPelagoReferenceUri('approval', p.id),
         kind: 'approval',
@@ -144,11 +173,14 @@ export function createOrgReferenceProviders(
       }))
       return query ? rankPelagoReferenceCandidates(candidates, limit) : candidates.slice(0, limit)
     },
-    async resolve(ref, { full }) {
+    async resolve(ref, { full }, ctx) {
       const rows = sources.listApprovals ? await sources.listApprovals() : []
       const found = rows.find((p) => p.id === ref.id)
       if (!found) {
         return null
+      }
+      if (!canAccessApprovalRef(found, ctx)) {
+        return deniedReferenceResult(ref.id, 'approval')
       }
       return {
         exists: true,
@@ -185,8 +217,10 @@ export function createOrgReferenceProviders(
 
   const taskProvider: PelagoReferenceProvider = {
     kind: 'task',
-    async search({ query, limit }) {
-      const rows = sources.listTasks ? await sources.listTasks() : []
+    async search({ query, limit }, ctx) {
+      const rows = (sources.listTasks ? await sources.listTasks() : []).filter((t) =>
+        canAccessTaskRef(t, ctx)
+      )
       const candidates: PelagoReferenceCandidate[] = rows.map((t) => ({
         uri: formatPelagoReferenceUri('task', t.id),
         kind: 'task',
@@ -199,11 +233,14 @@ export function createOrgReferenceProviders(
       }))
       return query ? rankPelagoReferenceCandidates(candidates, limit) : candidates.slice(0, limit)
     },
-    async resolve(ref, { full }) {
+    async resolve(ref, { full }, ctx) {
       const rows = sources.listTasks ? await sources.listTasks() : []
       const found = rows.find((t) => t.id === ref.id)
       if (!found) {
         return null
+      }
+      if (!canAccessTaskRef(found, ctx)) {
+        return deniedReferenceResult(ref.id, 'task')
       }
       return {
         exists: true,

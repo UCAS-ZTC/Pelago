@@ -1,6 +1,6 @@
-// Electron-free read-only runtime collectors & Model Routing Center online executor for Pelago Support.
-import { statfs } from 'node:fs/promises'
+// Electron-free read-only runtime collectors & budget-aware Model Routing Center online executor for Pelago Support.
 import { botsRootFolder } from '../bots/bot-home'
+import { resolveExtractBudgetGuard } from '../bots/pelago-model-routing/pelago-extract-budget-guard'
 import { getHostModelFabricService } from '../model-fabric/model-fabric-runtime-service'
 import { isLikelyOllamaEndpoint } from '../model-fabric/model-fabric-ollama-probe'
 import { getProfileUserDataPath } from '../orca-profiles/profile-storage-paths'
@@ -8,10 +8,12 @@ import {
   getControlledBrowserSessionStatus,
   listDiscoveredControlledBrowserProfileIds
 } from '../pelago-direct/pelago-direct-browser-port'
-import { collectActiveModelFabricVaultSecrets } from '../pelago-direct/pelago-direct-vault-secrets'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { discoverPelagoSqliteDatabases } from '../sqlite/pelago-storage-discovery'
-import { getCachedWslDistros } from '../wsl/discovery/distro-catalog'
+import {
+  getCachedWslDistros,
+  listRunningWslDistrosAsync
+} from '../wsl/discovery/distro-catalog'
 import type {
   SupportBrowserProbe,
   SupportEnvironmentProbe,
@@ -22,65 +24,63 @@ import type {
   SupportStorageProbe
 } from './pelago-support-health-snapshot'
 import {
-  PelagoSupportService,
-  type SupportOnlineModelExecutor
-} from './pelago-support-service'
+  buildBudgetAwareSupportModelExecutor,
+  collectAllSupportVaultSecrets,
+  inspectProxyAndTlsEnv,
+  probeCommandAvailable,
+  probeLoopbackOllamaReachable,
+  readFreeDiskBytes,
+  readSupportAppVersion
+} from './pelago-support-live-probes'
+import { PelagoSupportService } from './pelago-support-service'
 
-function readAppVersion(runtime: OrcaRuntimeService): string {
-  const candidate = runtime as unknown as {
-    environment?: { getVersion?: () => string }
-  }
-  const fromEnv = candidate.environment?.getVersion?.()
-  if (typeof fromEnv === 'string' && fromEnv.trim()) {
-    return fromEnv.trim()
-  }
-  return process.env.ORCA_APP_VERSION ?? process.env.npm_package_version ?? '0.1.33'
-}
+export { buildBudgetAwareSupportModelExecutor as buildOnlineSupportModelExecutor }
 
-async function readFreeDiskBytes(targetPath: string): Promise<number | null> {
-  try {
-    const stats = await statfs(targetPath)
-    const avail = Number(stats.bavail) * Number(stats.bsize)
-    return Number.isFinite(avail) ? avail : null
-  } catch {
-    return null
-  }
-}
+const GIB = 1024 ** 3
 
 function readRuntimeStoreSafe(runtime: OrcaRuntimeService): {
-  getSettings?: () => { electronHttp1CompatibilityMode?: boolean }
-  getSshTargets?: () => readonly unknown[]
+  getSettings?: () => { electronHttp1CompatibilityMode?: boolean; browserUseEnabled?: boolean }
+  getSshTargets?: () => readonly { id?: string; host?: string; label?: string }[]
 } | null {
   const candidate = runtime as unknown as {
     store?: {
-      getSettings?: () => { electronHttp1CompatibilityMode?: boolean }
-      getSshTargets?: () => readonly unknown[]
+      getSettings?: () => { electronHttp1CompatibilityMode?: boolean; browserUseEnabled?: boolean }
+      getSshTargets?: () => readonly { id?: string; host?: string; label?: string }[]
     } | null
   }
   return candidate.store ?? null
 }
 
-function buildRuntimeCollectors(runtime: OrcaRuntimeService): SupportHealthCollectors {
+/** Exported for testing live runtime collector wiring & IM Bridge secret aggregation. */
+export function buildRuntimeSupportCollectors(runtime: OrcaRuntimeService): SupportHealthCollectors {
   return {
-    appVersion: () => readAppVersion(runtime),
-    collectVaultSecrets: () => collectActiveModelFabricVaultSecrets().catch(() => []),
+    appVersion: () => readSupportAppVersion(runtime),
+    collectVaultSecrets: () => collectAllSupportVaultSecrets(runtime),
 
     collectEnvironment: async (): Promise<SupportEnvironmentProbe> => {
       const userDataPath = getProfileUserDataPath()
-      const freeDiskBytes = await readFreeDiskBytes(userDataPath)
+      const [freeDiskBytes, gitAvailable] = await Promise.all([
+        readFreeDiskBytes(userDataPath),
+        probeCommandAvailable('git', ['--version'])
+      ])
       const settings = readRuntimeStoreSafe(runtime)?.getSettings?.()
-      const proxyConfigured = Boolean(
-        process.env.HTTPS_PROXY ||
-          process.env.HTTP_PROXY ||
-          process.env.https_proxy ||
-          process.env.http_proxy
-      )
+      const envCheck = inspectProxyAndTlsEnv()
+      const failedChecks = [...envCheck.failedChecks]
+      const warnChecks = [...envCheck.warnChecks]
+      if (!gitAvailable) {
+        failedChecks.push('tool.git: git executable is not available on PATH')
+      }
+      if (freeDiskBytes !== null && freeDiskBytes < 1 * GIB) {
+        failedChecks.push(`disk.free: critically low (${(freeDiskBytes / GIB).toFixed(2)} GiB)`)
+      } else if (freeDiskBytes !== null && freeDiskBytes < 5 * GIB) {
+        warnChecks.push(`disk.free: low (${(freeDiskBytes / GIB).toFixed(2)} GiB)`)
+      }
       return {
-        gitAvailable: true,
+        gitAvailable,
         freeDiskBytes,
-        failedChecks: [],
-        warnChecks: [],
-        proxyConfigured,
+        failedChecks,
+        warnChecks,
+        proxyConfigured: envCheck.proxyConfigured,
         http1CompatibilityMode: Boolean(settings?.electronHttp1CompatibilityMode)
       }
     },
@@ -88,27 +88,54 @@ function buildRuntimeCollectors(runtime: OrcaRuntimeService): SupportHealthColle
     collectModelRouting: async (): Promise<SupportModelRoutingProbe> => {
       const svc = getHostModelFabricService()
       const bots = runtime.bots?.enabled?.() ? runtime.bots.list() : []
-      const [listSnap, status] = await Promise.all([svc.store.listProviders(), svc.status(bots)])
+      const [listSnap, status, budgetGuard] = await Promise.all([
+        svc.store.listProviders(),
+        svc.status(bots),
+        resolveExtractBudgetGuard(
+          runtime as unknown as Pick<OrcaRuntimeService, 'pelagoOrg' | 'bots'>,
+          null
+        ).catch(() => null)
+      ])
       const providersMissingKeys: string[] = []
       const ollamaProvidersConfigured: string[] = []
+      const ollamaBaseUrls: string[] = []
+      const rateLimitedProviders: string[] = []
+      const cooldowns = svc.gateway?.inProcessDeps?.().cooldowns
+      const now = Date.now()
+
       for (const provider of listSnap.providers) {
         if (!provider.enabled) { continue }
+        const label = provider.label || provider.id
         if (isLikelyOllamaEndpoint(provider)) {
-          ollamaProvidersConfigured.push(provider.label || provider.id)
+          ollamaProvidersConfigured.push(label)
+          if (provider.baseUrl) { ollamaBaseUrls.push(provider.baseUrl) }
         }
-        if (provider.authHeaderMode !== 'none' && !provider.keys.some((k) => k.enabled)) {
-          providersMissingKeys.push(provider.label || provider.id)
+        const enabledKeys = provider.keys.filter((k) => k.enabled)
+        if (provider.authHeaderMode !== 'none' && enabledKeys.length === 0) {
+          providersMissingKeys.push(label)
+        } else if (
+          cooldowns &&
+          enabledKeys.length > 0 &&
+          enabledKeys.every((k) => cooldowns.cooldownRemainingMs(provider.id, k.keyId, now) > 0)
+        ) {
+          rateLimitedProviders.push(label)
         }
       }
+
+      const [ollamaReachable, budgetLockedReason] = await Promise.all([
+        ollamaBaseUrls.length > 0 ? probeLoopbackOllamaReachable(ollamaBaseUrls) : Promise.resolve(null),
+        budgetGuard ? budgetGuard.checkBudgetHardLocked().catch(() => null) : Promise.resolve(null)
+      ])
+
       return {
         gatewayListening: status.listening,
         totalProviders: status.totalProviderCount,
         enabledProviders: status.enabledProviderCount,
         providersMissingKeys,
         ollamaProvidersConfigured,
-        ollamaReachable: null,
-        rateLimitedProviders: [],
-        budgetLockedReason: null,
+        ollamaReachable,
+        rateLimitedProviders,
+        budgetLockedReason,
         keyVaultProtection: status.keyVaultProtection ?? null
       }
     },
@@ -127,10 +154,19 @@ function buildRuntimeCollectors(runtime: OrcaRuntimeService): SupportHealthColle
       }
       const feishuStatus = snap.statuses.feishu
       const telegramStatus = snap.statuses.telegram
+      const extStatuses = (
+        snap as { extended?: { statuses?: Record<string, { state?: string; lastError?: string | null }> } }
+      ).extended?.statuses
+      const extErrors = extStatuses
+        ? Object.entries(extStatuses)
+            .filter(([, st]) => st?.state === 'error' || Boolean(st?.lastError))
+            .map(([ch, st]) => `${ch}: ${st?.lastError ?? st?.state ?? 'error'}`)
+        : []
+      const extraErr = extErrors.length > 0 ? extErrors.join('; ') : null
       return {
         available: true,
         feishuState: feishuStatus.state,
-        feishuError: feishuStatus.lastError ?? null,
+        feishuError: feishuStatus.lastError ?? extraErr,
         telegramState: telegramStatus.state,
         telegramError: telegramStatus.lastError ?? null,
         pendingReplies: (feishuStatus.pendingReplyCount ?? 0) + (telegramStatus.pendingReplyCount ?? 0)
@@ -157,14 +193,32 @@ function buildRuntimeCollectors(runtime: OrcaRuntimeService): SupportHealthColle
 
     collectSshWsl: async (): Promise<SupportSshWslProbe> => {
       const sshTargets = readRuntimeStoreSafe(runtime)?.getSshTargets?.() ?? []
-      const wslDistros = process.platform === 'win32' ? (getCachedWslDistros() ?? []) : []
+      const sshStallHints: string[] = []
+      if (sshTargets.length > 0) {
+        const sshOk = await probeCommandAvailable('ssh', ['-V'])
+        if (!sshOk) {
+          sshStallHints.push('ssh client executable is missing or unreachable on PATH')
+        }
+      }
+      const isWin = process.platform === 'win32'
+      const wslDistros = isWin ? (getCachedWslDistros() ?? []) : []
+      let wslRunningCount = 0
+      let wslInteropIssue: string | null = null
+      if (isWin && wslDistros.length > 0) {
+        const running = await listRunningWslDistrosAsync({ requireConfirmed: false }).catch(() => null)
+        if (running === null) {
+          wslInteropIssue = 'Unable to query running WSL distributions via wsl.exe.'
+        } else {
+          wslRunningCount = running.length
+        }
+      }
       return {
         platform: process.platform,
         sshHostCount: sshTargets.length,
-        sshStallHints: [],
+        sshStallHints,
         wslDistroCount: wslDistros.length,
-        wslRunningCount: 0,
-        wslInteropIssue: null
+        wslRunningCount,
+        wslInteropIssue
       }
     },
 
@@ -173,50 +227,15 @@ function buildRuntimeCollectors(runtime: OrcaRuntimeService): SupportHealthColle
         getControlledBrowserSessionStatus().catch(() => null),
         listDiscoveredControlledBrowserProfileIds().catch(() => [])
       ])
+      const available = Boolean(status?.available)
       return {
-        available: Boolean(status?.available),
+        available,
         profileCount: Math.max(1, profiles.length),
         hasActiveSession: Boolean(status && (status.signedInDomainCount > 0 || status.activeBotPages > 0)),
-        blockedReason: null
+        blockedReason: available
+          ? null
+          : 'Controlled browser host bridge is unavailable in the current runtime session.'
       }
-    }
-  }
-}
-
-function buildOnlineModelExecutor(): SupportOnlineModelExecutor {
-  return async ({ sessionId, ir, tools }) => {
-    if (ir.tools.length !== 0 || Object.keys(tools).length !== 0) {
-      throw new Error('Zero-privilege invariant violated: tools must remain empty.')
-    }
-    const svc = getHostModelFabricService()
-    const snapshot = await svc.store.listProviders().catch(() => null)
-    const provider = snapshot?.providers.find(
-      (p) =>
-        p.enabled &&
-        p.models.length > 0 &&
-        (p.authHeaderMode === 'none' || p.keys.some((k) => k.enabled))
-    )
-    if (!provider) {
-      return { ok: false, reason: 'no_model' }
-    }
-    const modelId = provider.models[0].id
-    try {
-      const result = await svc.completeIrText(
-        {
-          sessionId: `support:${sessionId}`,
-          agent: 'pelago-direct',
-          selection: { providerId: provider.id, modelId },
-          routingSource: 'pelago-support-zero-privilege'
-        },
-        { ...ir, model: modelId, tools: [], toolChoice: { kind: 'none' } }
-      )
-      return { ok: true, text: result.text }
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      if (/budget\s+hard\s+cap/i.test(message)) {
-        return { ok: false, reason: 'budget_locked' }
-      }
-      return { ok: false, reason: 'model_failed' }
     }
   }
 }
@@ -228,8 +247,8 @@ export function getRuntimeSupportService(runtime: OrcaRuntimeService): PelagoSup
   let service = runtimeServices.get(runtime)
   if (!service) {
     service = new PelagoSupportService({
-      collectors: buildRuntimeCollectors(runtime),
-      executeOnlineModel: buildOnlineModelExecutor()
+      collectors: buildRuntimeSupportCollectors(runtime),
+      executeOnlineModel: buildBudgetAwareSupportModelExecutor(runtime)
     })
     runtimeServices.set(runtime, service)
   }

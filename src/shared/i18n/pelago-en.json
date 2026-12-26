@@ -5905,7 +5905,21 @@
       "pointerCardAria": "Reference pointer card",
       "loadingPointer": "Resolving reference…",
       "scratchPreserved": "Cited · Preserved",
+      "scratchMinutesLeft": "{{minutes}}m left",
+      "scratchPinned": "Pinned",
       "scratchExpired": "Expired",
+      "scratchKinds": {
+        "text": "Text",
+        "file": "File",
+        "web": "Web",
+        "image": "Image"
+      },
+      "botHomeChatTitle": "{{name}} Home Chat",
+      "chatWithBot": "with {{name}}",
+      "employeeMemoryTitle": "{{name}} Memory",
+      "employeeMemoryScope": "Employee · {{name}}",
+      "sharedMemoryTitle": "Company Shared Memory",
+      "sharedMemoryScope": "Company Shared",
       "expandFull": "Expand full content",
       "kinds": {
         "file": "File",

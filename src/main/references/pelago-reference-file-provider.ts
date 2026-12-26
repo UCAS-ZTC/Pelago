@@ -8,6 +8,7 @@ import {
   splitPelagoFileReferenceId
 } from '../../shared/references/pelago-reference-uri'
 import { isSensitiveWorkspaceSecretPath } from '../pelago-direct/pelago-direct-tool-registry'
+import { isNonOwnerReferenceCaller } from './pelago-reference-access'
 import {
   clipReferenceText,
   rankPelagoReferenceCandidates,
@@ -94,12 +95,12 @@ async function readFileSandboxed(
     return { ok: false, denied: false, reason: 'Workspace directory is unavailable.' }
   }
   const authorizedRoots =
-    allowedRoots && allowedRoots.length > 0
+    allowedRoots !== undefined
       ? (await Promise.all(allowedRoots.map((r) => realpath(r).catch(() => null)))).filter(
           (r): r is string => Boolean(r)
         )
       : [realRoot]
-  if (!authorizedRoots.some((authRoot) => isPathInsideRoot(realRoot, authRoot))) {
+  if (authorizedRoots.length === 0 || !authorizedRoots.some((authRoot) => isPathInsideRoot(realRoot, authRoot))) {
     return {
       ok: false,
       denied: true,
@@ -116,6 +117,14 @@ async function readFileSandboxed(
       ok: false,
       denied: true,
       reason: 'Access denied: symlink or path resolves outside the authorized workspace.'
+    }
+  }
+  const canonicalRel = relative(realRoot, realTarget).replace(/\\/g, '/')
+  if (!canonicalRel || isSensitiveWorkspaceSecretPath(canonicalRel)) {
+    return {
+      ok: false,
+      denied: true,
+      reason: 'Access denied: resolved symlink or path targets a sensitive credential or secret file.'
     }
   }
   const st = await stat(realTarget).catch(() => null)
@@ -154,10 +163,33 @@ export function createFileReferenceProvider(
     kind: 'file',
     async search({ query, limit }, ctx) {
       const worktrees = sources.listWorktrees ? await sources.listWorktrees() : []
+      const effectiveRoots =
+        ctx.allowedWorkspaceRoots !== undefined
+          ? ctx.allowedWorkspaceRoots
+          : isNonOwnerReferenceCaller(ctx)
+            ? ctx.launchDirectory
+              ? [ctx.launchDirectory]
+              : []
+            : undefined
+      let scopedWorktrees = worktrees
+      if (effectiveRoots !== undefined) {
+        const realAuth = (
+          await Promise.all(effectiveRoots.map((r) => realpath(r).catch(() => null)))
+        ).filter((r): r is string => Boolean(r))
+        const filtered: (typeof worktrees)[number][] = []
+        for (const wt of worktrees) {
+          const wtReal = await realpath(wt.path).catch(() => null)
+          if (wtReal && realAuth.some((authRoot) => isPathInsideRoot(wtReal, authRoot))) {
+            filtered.push(wt)
+          }
+        }
+        scopedWorktrees = filtered
+      }
       const active =
-        worktrees.find((w) => w.id === ctx.workspaceId) ??
-        worktrees[0] ??
-        (ctx.launchDirectory
+        scopedWorktrees.find((w) => w.id === ctx.workspaceId) ??
+        scopedWorktrees[0] ??
+        (ctx.launchDirectory &&
+        (effectiveRoots === undefined || effectiveRoots.length > 0)
           ? { id: ctx.workspaceId || 'current', name: 'Workspace', path: ctx.launchDirectory }
           : null)
       if (!active) {
@@ -184,7 +216,15 @@ export function createFileReferenceProvider(
       if (!ws) {
         return null
       }
-      const readRes = await readFileSandboxed(ws.rootPath, relPath, ctx.allowedWorkspaceRoots)
+      const effectiveAllowedRoots =
+        ctx.allowedWorkspaceRoots !== undefined
+          ? ctx.allowedWorkspaceRoots
+          : isNonOwnerReferenceCaller(ctx)
+            ? ctx.launchDirectory
+              ? [ctx.launchDirectory]
+              : []
+            : undefined
+      const readRes = await readFileSandboxed(ws.rootPath, relPath, effectiveAllowedRoots)
       if (!readRes.ok) {
         return {
           exists: false,

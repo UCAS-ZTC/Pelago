@@ -4,6 +4,7 @@ import {
   ExternalLink,
   Github,
   Keyboard,
+  LifeBuoy,
   Loader2,
   MessageSquareText,
   RefreshCw,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react'
 import logo from '../../../../../../resources/logo.svg'
 import { useAppStore } from '@/store/index'
+import { openPelagoSupportAssistant } from '@/components/pelago-support/pelago-support-events'
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import { showOnboardingFromRenderer } from '../../onboarding/show-onboarding-event'
 import { SetupGuideProgressRing } from '../../setup-guide/SetupGuideProgressRing'
@@ -151,6 +153,13 @@ export function HelpMenuItems({
         {t('auto.components.sidebar.SidebarSettingsHelpMenu.e565171a7c', 'Keyboard Shortcuts')}
       </DropdownMenuItem>
       {innerSeparator}
+      <DropdownMenuItem
+        data-pelago-open-support-menu=""
+        onSelect={() => openPelagoSupportAssistant('chat')}
+      >
+        <LifeBuoy className="size-3.5" />
+        {t('pelago.support.dialogTitle', 'Pelago Troubleshooting Assistant')}
+      </DropdownMenuItem>
       <DropdownMenuItem onSelect={onOpenFeedback}>
         <MessageSquareText className="size-3.5" />
         {t('auto.components.sidebar.SidebarSettingsHelpMenu.4cf5b868d7', 'Send Feedback')}

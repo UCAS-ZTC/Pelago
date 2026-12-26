@@ -1,5 +1,5 @@
 // Compact bottom footer inside PelagoCompanySidebar: conditional Quotas pill, Mobile link, status bar mode/style popover, Settings, and Help menu.
-import { Code2, Gauge, Layers, MoreHorizontal, Settings, Smartphone, Sparkles } from 'lucide-react'
+import { Code2, Gauge, Layers, LifeBuoy, MoreHorizontal, Settings, Smartphone, Sparkles } from 'lucide-react'
 import {
   exitPelagoZenMode,
   usePelagoExperienceMode,
@@ -7,6 +7,7 @@ import {
 } from '@/app-shell/appearance/pelago-experience-mode-store'
 import { switchPelagoWorkspaceTier } from './pelago-mode-workspace-memory'
 import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
+import { openPelagoSupportAssistant } from '@/components/pelago-support/pelago-support-events'
 import { openPelagoWelcomeWizard } from '@/components/ztc-dashboard/pelago-onboarding-preferences'
 import {
   DropdownMenu,
@@ -282,6 +283,16 @@ export function PelagoSidebarFooter({
                 }}
               >
                 <span>{t('ztc.commandCenter.guide.replayWelcome', 'Replay Welcome Tour')}</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                data-pelago-open-support-menu=""
+                onSelect={() => {
+                  onAfterNavigate?.()
+                  openPelagoSupportAssistant('chat')
+                }}
+              >
+                <LifeBuoy className="size-3.5" aria-hidden />
+                <span>{t('pelago.support.dialogTitle', 'Pelago Troubleshooting Assistant')}</span>
               </DropdownMenuItem>
               <DropdownMenuItem
                 onSelect={() => {

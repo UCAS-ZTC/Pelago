@@ -9304,7 +9304,21 @@
       "pointerCardAria": "引用指针卡片",
       "loadingPointer": "正在解析引用…",
       "scratchPreserved": "已引用 · 永久保留",
+      "scratchMinutesLeft": "剩余 {{minutes}} 分钟",
+      "scratchPinned": "已固定",
       "scratchExpired": "已过期",
+      "scratchKinds": {
+        "text": "文本",
+        "file": "文件",
+        "web": "网页",
+        "image": "图片"
+      },
+      "botHomeChatTitle": "{{name}} 主对话",
+      "chatWithBot": "与 {{name}}",
+      "employeeMemoryTitle": "{{name}} 工作记忆",
+      "employeeMemoryScope": "员工记忆 · {{name}}",
+      "sharedMemoryTitle": "公司共享记忆",
+      "sharedMemoryScope": "公司共享",
       "expandFull": "展开完整内容",
       "kinds": {
         "file": "文件",

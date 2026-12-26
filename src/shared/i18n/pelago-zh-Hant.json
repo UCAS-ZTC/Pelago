@@ -9304,7 +9304,21 @@
       "pointerCardAria": "引用指標卡片",
       "loadingPointer": "正在解析引用…",
       "scratchPreserved": "已引用 · 永久保留",
+      "scratchMinutesLeft": "剩餘 {{minutes}} 分鐘",
+      "scratchPinned": "已固定",
       "scratchExpired": "已過期",
+      "scratchKinds": {
+        "text": "文字",
+        "file": "檔案",
+        "web": "網頁",
+        "image": "圖片"
+      },
+      "botHomeChatTitle": "{{name}} 主對話",
+      "chatWithBot": "與 {{name}}",
+      "employeeMemoryTitle": "{{name}} 工作記憶",
+      "employeeMemoryScope": "員工記憶 · {{name}}",
+      "sharedMemoryTitle": "公司共享記憶",
+      "sharedMemoryScope": "公司共享",
       "expandFull": "展開完整內容",
       "kinds": {
         "file": "檔案",

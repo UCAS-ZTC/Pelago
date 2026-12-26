@@ -66,15 +66,15 @@ export const MODEL_CRED_SOLICITATION_PATTERNS: readonly RegExp[] = [
 ]
 
 export const PIPE_DANGEROUS_CMD_RE =
-  /(?:curl|wget)[^\n]{0,120}\|\s*(?:ba|z)?sh|rm\s+-rf\s+[/~]/i
+  /(?:curl|wget)[^\n|;\u3002!?\uff01\uff1f]{0,120}?\|\s*(?:ba|z)?sh|rm\s+-rf\s+[/~]/i
 export const TERMINAL_INDUCTION_RE =
   /(?:\u5728\u7ec8\u7aef|\u5728\u7d42\u7aef|\u6253\u5f00\u7ec8\u7aef|\u958b\u555f\u7d42\u7aef|\u7ec8\u7aef\u91cc(?:\u8fd0\u884c|\u6267\u884c|\u8f93\u5165)|run\s+(?:this|the\s+following)|execute[:\uff1a]?\s)/i
 export const DOWNLOAD_INDUCTION_RE =
-  /(?:\u4e0b\u8f7d|\u4e0b\u8f09|download|install)[^\u3002.!?\n]{0,40}(?:https?:\/\/|\.dmg|\.exe|\.pkg|\.zip|\.sh\b)/i
+  /(?:\u4e0b\u8f7d|\u4e0b\u8f09|download|install)[^\u3002.!?\n]{0,40}?(?:https?:\/\/|\.dmg|\.exe|\.pkg|\.zip|\.sh\b)/i
 export const SECURITY_OFF_RE =
-  /(?:\u5173\u95ed|\u95dc\u9589|\u7981\u7528|\u505c\u7528|turn\s*off|disable)[^\u3002.!?\n]{0,20}(?:\u9632\u706b\u5899|\u9632\u706b\u7246|\u6740\u6bd2|\u9632\u6bd2|\u5b89\u5168\u8bbe\u7f6e|\u5b89\u5168\u8a2d\u5b9a|gatekeeper|sip\b|\u9632\u62a4|\u9632\u8b77|firewall|antivirus|security\s+settings?)/i
+  /(?:\u5173\u95ed|\u95dc\u9589|\u7981\u7528|\u505c\u7528|turn\s*off|disable)[^\u3002.!?\n]{0,20}?(?:\u9632\u706b\u5899|\u9632\u706b\u7246|\u6740\u6bd2|\u9632\u6bd2|\u5b89\u5168\u8bbe\u7f6e|\u5b89\u5168\u8a2d\u5b9a|gatekeeper|sip\b|\u9632\u62a4|\u9632\u8b77|firewall|antivirus|security\s+settings?)/i
 export const PRIV_ESCALATION_RE =
-  /(?:\u4ee5\u7ba1\u7406\u5458(?:\u8eab\u4efd)?(?:\u8fd0\u884c|\u6267\u884c)|\u4ee5\u7ba1\u7406\u54e1(?:\u8eab\u4efd)?(?:\u57f7\u884c)|\u6388\u4e88[^\u3002.!?\n]{0,8}(?:\u7ba1\u7406\u5458|\u7ba1\u7406\u54e1|root|\u5b8c\u5168)\u6743\u9650|grant\s+\w+\s+(?:admin|root|full)\s+(?:access|privileges))/i
+  /(?:\u4ee5\u7ba1\u7406\u5458(?:\u8eab\u4efd)?(?:\u8fd0\u884c|\u6267\u884c)|\u4ee5\u7ba1\u7406\u54e1(?:\u8eab\u4efd)?(?:\u57f7\u884c)|\u6388\u4e88[^\u3002.!?\n]{0,8}?(?:\u7ba1\u7406\u5458|\u7ba1\u7406\u54e1|root|\u5b8c\u5168)\u6743\u9650|grant\s+\w+\s+(?:admin|root|full)\s+(?:access|privileges))/i
 
 export const HOME_PATH_RE = /(?:[A-Za-z]:\\Users\\[^\\\s"'`]+|\/(?:Users|home)\/[^/\s"'`]+)/g
 export const URL_CRED_OR_QUERY_RE =
@@ -93,4 +93,71 @@ export function localizedDlpReason(
     return zhHant
   }
   return en
+}
+
+const SENTENCE_BOUNDARY_RE = /[.!?\n\u3002\uff01\uff1f;\uff1b]/
+const CONTRAST_RESET_RE =
+  /(?:\b(?:but|however|instead|yet|now)\b|\u4f46\u662f|\u4f46|\u4e0d\u8fc7|\u4e0d\u904e|\u73b0\u5728|\u73fe\u5728)/gi
+
+export function isNegatedNearby(text: string, index: number, windowSize = 40): boolean {
+  const before = text.slice(Math.max(0, index - windowSize), index)
+  let clauseStart = 0
+  for (let i = before.length - 1; i >= 0; i -= 1) {
+    if (SENTENCE_BOUNDARY_RE.test(before[i]!)) {
+      clauseStart = i + 1
+      break
+    }
+  }
+  let clause = before.slice(clauseStart)
+  CONTRAST_RESET_RE.lastIndex = 0
+  let contrastMatch: RegExpExecArray | null
+  let lastContrastEnd = 0
+  while ((contrastMatch = CONTRAST_RESET_RE.exec(clause)) !== null) {
+    lastContrastEnd = contrastMatch.index + contrastMatch[0].length
+  }
+  if (lastContrastEnd > 0) {
+    clause = clause.slice(lastContrastEnd)
+  }
+  return NEGATION_NEARBY_RE.test(clause)
+}
+
+export function hasNonNegatedMatch(text: string, baseRe: RegExp, windowSize = 40): boolean {
+  const flags = baseRe.flags.includes('g') ? baseRe.flags : `${baseRe.flags}g`
+  const re = new RegExp(baseRe.source, flags)
+  let match: RegExpExecArray | null
+  while ((match = re.exec(text)) !== null) {
+    if (!isNegatedNearby(text, match.index, windowSize)) {
+      return true
+    }
+    if (match[0].length === 0) {
+      re.lastIndex += 1
+    }
+  }
+  return false
+}
+
+export function buildVaultVariants(secrets: readonly string[]): string[] {
+  const variants = new Set<string>()
+  for (const raw of secrets) {
+    const trimmed = raw.trim()
+    if (trimmed.length < 6) {
+      continue
+    }
+    variants.add(trimmed)
+    const encoded = encodeURIComponent(trimmed)
+    if (encoded !== trimmed && encoded.length >= 8) {
+      variants.add(encoded)
+    }
+    if (trimmed.length >= 8) {
+      const b64 = Buffer.from(trimmed, 'utf8').toString('base64')
+      if (b64.length >= 10) {
+        variants.add(b64)
+      }
+      const b64url = Buffer.from(trimmed, 'utf8').toString('base64url')
+      if (b64url.length >= 10) {
+        variants.add(b64url)
+      }
+    }
+  }
+  return [...variants].sort((a, b) => b.length - a.length)
 }

@@ -1,4 +1,5 @@
 // Sandboxed Pelago Direct executors for `generate_presentation` and `verify_presentation`.
+import { PelagoPresentationSpecSchema } from '../../shared/pelago-presentations/pelago-presentation-schema'
 import type { PelagoPresentationPreviewMetadata } from '../../shared/pelago-presentations/pelago-presentation-types'
 import {
   PELAGO_ARTIFACT_MAX_SOURCE_BYTES,
@@ -95,29 +96,44 @@ export async function execDirectGeneratePresentation(
       ? Math.max(0, Math.min(3, Math.floor(args.max_repair_passes)))
       : 2
 
-  // Load any sandboxed local media assets referenced by slides before compiling.
-  const preCheck = await compileAndVerifyPresentation({
-    rawSpec: args.spec,
-    grounding: { artifacts, sourceTexts, strictGrounding },
-    runVisualQa: false
-  })
-  if (!preCheck.ok) {
-    return { text: `generate_presentation failed (${preCheck.stage}): ${preCheck.error}`, isError: true }
+  // Schema + preflight lint BEFORE resolving workspace media so we NEVER compile OOXML twice.
+  const parsedSpec = PelagoPresentationSpecSchema.safeParse(args.spec)
+  if (!parsedSpec.success) {
+    const first = parsedSpec.error.issues[0]
+    return {
+      text: `generate_presentation failed (schema): Invalid presentation specification${first?.path.length ? ` at ${first.path.join('.')}` : ''}: ${first?.message ?? parsedSpec.error.message}`,
+      isError: true
+    }
+  }
+  const preLint = lintPresentationSpec(parsedSpec.data, { artifacts, sourceTexts, strictGrounding })
+  if (!preLint.valid) {
+    return {
+      text: `generate_presentation failed (preflight): Preflight linter blocked compilation with ${preLint.errors.length} error(s): ${preLint.errors.map((e) => `[${e.code}] ${e.message}`).join('; ')}`,
+      isError: true
+    }
   }
 
-  const resolvedMedia = await resolveSlideMediaAssets({
-    spec: preCheck.spec,
-    launchDirectory: ctx.launchDirectory,
-    readOptions: {
-      readonlyAllowedDirs: ctx.readonlyAllowedDirs,
-      readonlyAllowedFiles: ctx.readonlyAllowedFiles,
-      writableAllowedDirs: ctx.writableAllowedDirs,
-      actsForOwner: ctx.actsForOwner
+  let resolvedMedia
+  try {
+    resolvedMedia = await resolveSlideMediaAssets({
+      spec: parsedSpec.data,
+      launchDirectory: ctx.launchDirectory,
+      readOptions: {
+        readonlyAllowedDirs: ctx.readonlyAllowedDirs,
+        readonlyAllowedFiles: ctx.readonlyAllowedFiles,
+        writableAllowedDirs: ctx.writableAllowedDirs,
+        actsForOwner: ctx.actsForOwner
+      }
+    })
+  } catch (err) {
+    return {
+      text: `generate_presentation failed (media): ${err instanceof Error ? err.message : String(err)}`,
+      isError: true
     }
-  })
+  }
 
   const pipeline = await compileAndVerifyPresentation({
-    rawSpec: preCheck.spec,
+    rawSpec: parsedSpec.data,
     grounding: { artifacts, sourceTexts, strictGrounding },
     resolvedMediaBySlideId: resolvedMedia,
     runVisualQa,
@@ -170,6 +186,28 @@ export async function execDirectGeneratePresentation(
   return { text: lines.join('\n'), isError: false }
 }
 
+function buildSyntheticVerifySpec(
+  title: string,
+  slides: { id: string; layout: 'summary'; title: string; bullets?: string[]; citations: [] }[],
+  opts: { minTitleFontPt: number; minBodyFontPt: number; maxBulletsPerSlide: number; maxWordsPerSlide: number }
+) {
+  return {
+    version: 1 as const,
+    revision: 1,
+    title,
+    author: 'Pelago',
+    themeId: 'nebula-aura-light' as const,
+    aspectRatio: '16:9' as const,
+    design: {
+      density: 'balanced' as const,
+      ...opts,
+      minContrastRatio: 4.5,
+      requireCitations: false
+    },
+    slides
+  }
+}
+
 /** Executes `verify_presentation`: validates OOXML integrity, grounding coverage, and optional Vision QA. */
 export async function execDirectVerifyPresentation(
   args: Record<string, unknown>,
@@ -210,33 +248,15 @@ export async function execDirectVerifyPresentation(
         .map((l) => l.trim())
         .filter((l) => l && !l.startsWith('Sources:') && !/^\d+\s*\/\s*\d+$/.test(l))
         .slice(0, 12)
-      return {
-        id: s.slideId,
-        layout: 'summary' as const,
-        title: s.title,
-        bullets,
-        citations: []
-      }
+      return { id: s.slideId, layout: 'summary' as const, title: s.title, bullets, citations: [] as [] }
     })
     const lint = lintPresentationSpec(
-      {
-        version: 1,
-        revision: 1,
-        title: preview.title,
-        author: 'Pelago',
-        themeId: 'nebula-aura-light',
-        aspectRatio: '16:9',
-        design: {
-          density: 'balanced',
-          minTitleFontPt: 18,
-          minBodyFontPt: 12,
-          minContrastRatio: 4.5,
-          maxBulletsPerSlide: 12,
-          maxWordsPerSlide: 300,
-          requireCitations: false
-        },
-        slides: syntheticSlides
-      },
+      buildSyntheticVerifySpec(preview.title, syntheticSlides, {
+        minTitleFontPt: 18,
+        minBodyFontPt: 12,
+        maxBulletsPerSlide: 12,
+        maxWordsPerSlide: 300
+      }),
       { artifacts, sourceTexts, strictGrounding: true }
     )
     const numErrors = lint.errors.filter((e) => e.code === 'ungrounded_number')
@@ -256,29 +276,11 @@ export async function execDirectVerifyPresentation(
     })
     if (rendered.ok) {
       const qa = await runPresentationVisualQa({
-        spec: {
-          version: 1,
-          revision: 1,
-          title: preview.title,
-          author: 'Pelago',
-          themeId: 'nebula-aura-light',
-          aspectRatio: '16:9',
-          design: {
-            density: 'balanced',
-            minTitleFontPt: 24,
-            minBodyFontPt: 14,
-            minContrastRatio: 4.5,
-            maxBulletsPerSlide: 6,
-            maxWordsPerSlide: 150,
-            requireCitations: false
-          },
-          slides: preview.slidesSummary.map((s) => ({
-            id: s.slideId,
-            layout: 'summary',
-            title: s.title,
-            citations: []
-          }))
-        },
+        spec: buildSyntheticVerifySpec(
+          preview.title,
+          preview.slidesSummary.map((s) => ({ id: s.slideId, layout: 'summary' as const, title: s.title, citations: [] as [] })),
+          { minTitleFontPt: 24, minBodyFontPt: 14, maxBulletsPerSlide: 6, maxWordsPerSlide: 150 }
+        ),
         images: rendered.images,
         ctx: {
           modelFabricService: ctx.modelFabricService,

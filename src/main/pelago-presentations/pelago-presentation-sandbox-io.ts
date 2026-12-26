@@ -17,6 +17,7 @@ import {
   type DirectWriteSandboxOptions
 } from '../pelago-direct/pelago-direct-path-sandbox'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
+import { validateSafeSvgContent } from './pelago-presentation-lint-helpers'
 import type { ResolvedSlideMediaAsset } from './pelago-pptx-slide-builder'
 
 export const MAX_PPTX_FILE_BYTES = 16 * 1024 * 1024
@@ -135,6 +136,10 @@ export async function resolveSlideMediaAssets(args: {
       continue
     }
     if (media.kind === 'svg' && media.svg) {
+      const svgError = validateSafeSvgContent(media.svg)
+      if (svgError) {
+        throw new PathSandboxError(`Slide "${slide.id}" inline SVG rejected: ${svgError}`)
+      }
       map.set(slide.id, {
         extension: 'svg',
         bytes: Buffer.from(media.svg, 'utf8'),
@@ -148,6 +153,14 @@ export async function resolveSlideMediaAssets(args: {
         maxBytes: MAX_SLIDE_MEDIA_BYTES
       })
       const ext = extname(media.path).toLowerCase() === '.svg' ? 'svg' : 'png'
+      if (ext === 'svg' || media.kind === 'svg') {
+        const svgError = validateSafeSvgContent(read.bytes.toString('utf8'))
+        if (svgError) {
+          throw new PathSandboxError(
+            `Slide "${slide.id}" workspace SVG "${read.displayPath}" rejected: ${svgError}`
+          )
+        }
+      }
       map.set(slide.id, {
         extension: ext,
         bytes: read.bytes,

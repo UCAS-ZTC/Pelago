@@ -41,15 +41,30 @@ export type PresentationRenderResult =
 const activeProcesses = new Set<ChildProcess>()
 let idleCleanupTimer: ReturnType<typeof setTimeout> | undefined
 
-function scheduleIdleProcessCleanup(): void {
+function cancelIdleProcessCleanup(): void {
   if (idleCleanupTimer) {
     clearTimeout(idleCleanupTimer)
+    idleCleanupTimer = undefined
+  }
+}
+
+function scheduleIdleProcessCleanup(): void {
+  cancelIdleProcessCleanup()
+  if (activeProcesses.size > 0) {
+    return
   }
   idleCleanupTimer = setTimeout(() => {
     idleCleanupTimer = undefined
-    shutdownPresentationRenderers()
+    if (activeProcesses.size === 0) {
+      shutdownPresentationRenderers()
+    }
   }, PELAGO_RENDERER_IDLE_CLEANUP_MS)
   idleCleanupTimer.unref?.()
+}
+
+/** Exported for regression testing: ensures idle cleanup never arms or fires while renders are active. */
+export function getActivePresentationRendererCount(): number {
+  return activeProcesses.size
 }
 
 /** Terminates any lingering headless LibreOffice helper processes and clears the 60s idle timer. */
@@ -74,16 +89,17 @@ function spawnBounded(
   command: string,
   args: readonly string[],
   timeoutMs: number,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  spawnFn: typeof spawn = spawn
 ): Promise<{ stdout: string; stderr: string }> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {
       reject(new Error('Presentation rendering aborted.'))
       return
     }
-    const child = spawn(command, [...args], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
+    const child = spawnFn(command, [...args], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
+    cancelIdleProcessCleanup()
     activeProcesses.add(child)
-    scheduleIdleProcessCleanup()
     const stdoutChunks: string[] = []
     const stderrChunks: string[] = []
     let settled = false
@@ -96,6 +112,9 @@ function spawnBounded(
       clearTimeout(timer)
       signal?.removeEventListener('abort', onAbort)
       activeProcesses.delete(child)
+      if (activeProcesses.size === 0) {
+        scheduleIdleProcessCleanup()
+      }
       fn()
     }
     const killChild = () => {
@@ -170,6 +189,7 @@ export async function renderPptxBufferToSlideImages(args: {
   explicitRendererPath?: string
   timeoutMs?: number
   signal?: AbortSignal
+  spawnFn?: typeof spawn
   pdfRasterizer?: HostPdfPageRasterizerFn
   customRenderer?: (input: {
     pptxBuffer: Uint8Array
@@ -217,7 +237,8 @@ export async function renderPptxBufferToSlideImages(args: {
         pptxPath
       ],
       timeoutMs,
-      args.signal
+      args.signal,
+      args.spawnFn
     )
     const pdfPath = join(pdfDir, `${basename(pptxPath, extname(pptxPath))}.pdf`)
     const pdfBytes = new Uint8Array(await readFile(pdfPath))

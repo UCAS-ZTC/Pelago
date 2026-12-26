@@ -94,9 +94,22 @@ function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T
   })
 }
 
+export type PelagoReferenceDefaultAccessChecker = (
+  ref: PelagoReferenceUri,
+  options: { full: boolean },
+  ctx: PelagoReferenceAccessContext
+) => Promise<{ allowed: boolean; reason?: string }> | { allowed: boolean; reason?: string }
+
 export class PelagoReferenceRegistry {
   private readonly providers = new Map<PelagoReferenceKind, PelagoReferenceProvider>()
   private readonly cache = new Map<string, { at: number; value: PelagoResolvedReference }>()
+  private defaultCheckAccess: PelagoReferenceDefaultAccessChecker | null = null
+
+  setDefaultCheckAccess(checker: PelagoReferenceDefaultAccessChecker | null): this {
+    this.defaultCheckAccess = checker
+    this.invalidateCache()
+    return this
+  }
 
   register(provider: PelagoReferenceProvider): this {
     this.providers.set(provider.kind, provider)
@@ -175,21 +188,24 @@ export class PelagoReferenceRegistry {
     const vaultSecrets = ctx.vaultSecrets ?? []
     const scrub = (text: string) => scrubDirectToolText(text, vaultSecrets)
 
-    if (ctx.checkAccess) {
-      const verdict = await ctx.checkAccess(ref, { full })
-      if (!verdict.allowed) {
-        const reason = scrub(verdict.reason || 'Access denied for this reference in current session.')
-        return this.finalizeResult(
-          ref,
-          { exists: false, denied: true, title: ref.id, subtitle: 'permission denied', summary: reason },
-          full,
-          options.label,
-          vaultSecrets
-        )
-      }
+    const accessVerdict = this.defaultCheckAccess
+      ? await this.defaultCheckAccess(ref, { full }, ctx)
+      : { allowed: true }
+    const callerVerdict =
+      accessVerdict.allowed && ctx.checkAccess ? await ctx.checkAccess(ref, { full }) : accessVerdict
+    if (!callerVerdict.allowed) {
+      const reason = scrub(callerVerdict.reason || 'Access denied for this reference in current session.')
+      return this.finalizeResult(
+        ref,
+        { exists: false, denied: true, title: ref.id, subtitle: 'permission denied', summary: reason },
+        full,
+        options.label,
+        vaultSecrets
+      )
     }
 
-    const cacheKey = `${ref.uri}|${full ? 'full' : 'card'}|${ctx.sessionId ?? ''}|${ctx.callerBotId ?? ''}|${ctx.actsForOwner === true ? '1' : '0'}|${ctx.workspaceId ?? ''}`
+    const rootsKey = ctx.allowedWorkspaceRoots ? ctx.allowedWorkspaceRoots.join(',') : ''
+    const cacheKey = `${ref.uri}|${full ? 'full' : 'card'}|${ctx.sessionId ?? ''}|${ctx.callerBotId ?? ''}|${ctx.actsForOwner === true ? '1' : ctx.actsForOwner === false ? '0' : 'u'}|${ctx.workspaceId ?? ''}|${rootsKey}`
     if (!options.label) {
       const hit = this.cache.get(cacheKey)
       if (hit && Date.now() - hit.at < RESOLVE_CACHE_TTL_MS) {
