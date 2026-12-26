@@ -31,3 +31,4 @@ export type WorkerThreadRole =
   | 'orca-workspace-space-scan'
   | 'orcad-event-loop-watchdog'
   | 'pelago-pptx-compiler'
+  | 'pelago-ptc-sandbox'

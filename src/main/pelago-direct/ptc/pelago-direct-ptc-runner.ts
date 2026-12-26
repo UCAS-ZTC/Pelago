@@ -1,6 +1,6 @@
 // Isolated worker_threads + VM sandbox runner for De-Toxified PTC (`run_batch_script`).
 // Zero sh(), zero execSync, zero raw fs/net/fetch; every pelagoTool() call routes through Pelago Direct governance + DLP.
-import { Worker } from 'node:worker_threads'
+import { spawnWorkerThread } from '../../worker-threads/worker-thread-spawn'
 import { scrubDirectToolText } from '../pelago-direct-output-sanitizer'
 import {
   clampPtcInt,
@@ -68,7 +68,8 @@ export async function runPelagoPtcBatchScript(
     let settled = false
     let subCallsExecuted = 0
 
-    const worker = new Worker(PTC_ISOLATED_WORKER_SOURCE, {
+    const worker = spawnWorkerThread(PTC_ISOLATED_WORKER_SOURCE, {
+      name: 'pelago-ptc-sandbox',
       eval: true,
       workerData: { script: validated.script, timeoutMs, maxLogLines: PTC_MAX_LOG_LINES },
       resourceLimits: { maxOldGenerationSizeMb: 48, maxYoungGenerationSizeMb: 16, stackSizeMb: 4 }

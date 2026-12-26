@@ -56,9 +56,7 @@ export class LocalWorkspaceBridge implements DirectWorkspaceBridge {
 
   async assertDirectoryExists(): Promise<void> {
     const info = await stat(windowsFsPath(this.rootPath))
-    if (!info.isDirectory()) {
-      throw new Error(`Workspace path is not a directory: ${this.rootPath}`)
-    }
+    if (!info.isDirectory()) { throw new Error(`Workspace path is not a directory: ${this.rootPath}`) }
   }
 
   async readTextFile(rawPath: string, opts?: DirectBridgeReadOptions) {
@@ -135,9 +133,7 @@ export class LocalWorkspaceBridge implements DirectWorkspaceBridge {
     replaceAll: boolean,
     opts?: DirectBridgeWriteOptions
   ) {
-    if (!oldText) {
-      throw new Error('edit_file "old_text" must be non-empty.')
-    }
+    if (!oldText) { throw new Error('edit_file "old_text" must be non-empty.') }
     const { realRoot, targetPath, displayPath } = await resolveSandboxedWritePath(
       this.rootPath,
       rawPath,
@@ -146,9 +142,7 @@ export class LocalWorkspaceBridge implements DirectWorkspaceBridge {
     const fsTarget = windowsFsPath(targetPath)
     const { text: before, rawBytes } = await readDirectRegularTextFileWithBytes(fsTarget, displayPath)
     const replaced = applyTextEditReplacement(displayPath, before, oldText, newText, replaceAll)
-    if ('errorText' in replaced) {
-      return replaced
-    }
+    if ('errorText' in replaced) { return replaced }
     const finalContent = preserveUtf8Bom(replaced.after, hasUtf8Bom(rawBytes))
     if (Buffer.byteLength(finalContent, 'utf8') > MAX_DIRECT_WRITE_FILE_BYTES) {
       throw new Error(`edit_file result exceeds ${MAX_DIRECT_WRITE_FILE_BYTES} bytes limit.`)

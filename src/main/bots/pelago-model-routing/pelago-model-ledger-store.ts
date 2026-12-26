@@ -234,15 +234,7 @@ export class PelagoModelLedgerStore {
     const daySince = now - DAY_MS
     const rows = this.db
       .prepare(ALL_SPEND_TOTALS_SNAPSHOT_SQL)
-      .all(daySince, daySince, now - 7 * DAY_MS) as {
-      bot_id: string
-      dept_id: string | null
-      usage_scope: string | null
-      routing_source: string | null
-      daily_usd: number
-      weekly_usd: number
-      daily_quota: number
-    }[]
+      .all(daySince, daySince, now - 7 * DAY_MS) as unknown as Parameters<typeof buildSpendTotalsSnapshot>[0]
     return buildSpendTotalsSnapshot(rows)
   }
 
@@ -315,9 +307,7 @@ export class PelagoModelLedgerStore {
 
   /** Deletes all recorded usage events (e.g. clearing historical test runs). */
   clearUsageEvents(): number {
-    if (this.closed) {
-      return 0
-    }
+    if (this.closed) { return 0 }
     const res = this.db.prepare('DELETE FROM pelago_model_usage_events').run()
     return Number(res.changes ?? 0)
   }
