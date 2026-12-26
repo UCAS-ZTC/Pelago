@@ -18,6 +18,7 @@ import { resolvePluginHostEntryPath } from '../../plugins/workers/parent-process
 import { createLazyBundledPluginBootstrapRequester } from './lazy-bundled-plugin-bootstrap'
 import { bindPluginRpcServices } from './main-process-plugin-rpc'
 import { bindPluginDesktopViews } from '../../plugins/view/plugin-view-desktop-binding'
+import { setGlobalBlindReviewMode } from '../../plugins/hooks/plugin-hook-dispatch'
 import {
   normalizePluginConsents,
   normalizePluginIdList
@@ -199,7 +200,11 @@ export async function initializeMainProcessPlugins(core: DesktopCore, store: Sto
         console.warn('[plugins] failed to apply plugin safety-list refresh:', error)
       )
   })
+  setGlobalBlindReviewMode(store.getSettings().blindReviewMode === true)
   store.onSettingsChanged((updates) => {
+    if (updates.blindReviewMode !== undefined) {
+      setGlobalBlindReviewMode(updates.blindReviewMode === true)
+    }
     const cloudMarketplaceActive = isCloudMarketplaceEnabled()
     if (updates.pluginSystemEnabled === true) {
       requestBundledPluginBootstrap()

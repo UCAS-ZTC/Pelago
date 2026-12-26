@@ -51,6 +51,23 @@ export type ComputerWindowInfo = {
   platform?: Record<string, unknown>
 }
 
+export type ComputerVisualRefBounds = {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+export type ComputerVisualRefSource = 'winrt-ocr' | 'apple-vision' | 'fallback'
+
+export type ComputerVisualRef = {
+  ref: string
+  text: string
+  bounds: ComputerVisualRefBounds
+  confidence: number
+  source?: ComputerVisualRefSource
+}
+
 export type ComputerSnapshotData = {
   id: string
   app: ComputerAppInfo
@@ -63,6 +80,10 @@ export type ComputerSnapshotData = {
   disabledElementIndexes?: number[]
   // Present only when treeText is the subtree of this element, read with rootElementIndex.
   rootElementIndex?: number
+  // Numbered OCR visual fallback targets (`v1..vN`) in window pixel coordinates, origin top-left.
+  visualRefs?: ComputerVisualRef[]
+  // True when OCR visual indexing ran for this snapshot.
+  ocrUsed?: boolean
   // Present only when treeText is a diff against the previous snapshot of the same window.
   treeDiff?: {
     baseSnapshotId: string

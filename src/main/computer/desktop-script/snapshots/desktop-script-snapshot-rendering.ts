@@ -1,4 +1,8 @@
 import type { ComputerSnapshotResult } from '../../../../shared/computer/computer-use-runtime-types'
+import {
+  appendVisualRefsToTreeText,
+  normalizeVisualRefs
+} from '../../../computer-use/ocr-visual-fallback'
 import { RuntimeClientError } from '../../runtime-client-error'
 import type { BridgeResponse, BridgeSnapshot, BridgeWindow } from '../desktop-script-provider-types'
 
@@ -7,7 +11,8 @@ export function renderSnapshot(
   noScreenshot: boolean
 ): ComputerSnapshotResult {
   const bounds = snapshot.windowBounds
-  const treeText = renderTreeText(snapshot)
+  const visualRefs = normalizeVisualRefs(snapshot.visualRefs)
+  const treeText = appendVisualRefsToTreeText(renderTreeText(snapshot), visualRefs)
   const focusedElementId = normalizedFocusedElementId(snapshot)
   // Screenshots may be downscaled while action coordinates retain the original window bounds.
   const screenshotWidth =
@@ -59,6 +64,8 @@ export function renderSnapshot(
       ...(snapshot.rootElementIndex === undefined
         ? {}
         : { rootElementIndex: snapshot.rootElementIndex }),
+      ...(visualRefs.length > 0 ? { visualRefs } : {}),
+      ...(snapshot.ocrUsed === true || visualRefs.length > 0 ? { ocrUsed: true } : {}),
       truncation: {
         truncated: snapshot.truncation?.truncated === true,
         maxNodes: snapshot.truncation?.maxNodes,

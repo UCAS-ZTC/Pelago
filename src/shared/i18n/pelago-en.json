@@ -5329,6 +5329,17 @@
       "openGitHubIssue": "Open GitHub Issue",
       "searchOverviewDescription": "Local-only privacy status and redacted diagnostic bundles."
     },
+    "blindReview": {
+      "title": "Blind-Review Mode (plugin memory isolation)",
+      "description": "Suppresses third-party plugin memory and context-injection hooks during sensitive or blind-audit conversations while preserving core governance gates.",
+      "activeBadge": "Blind Review ON",
+      "enableTooltip": "Enable Blind-Review Mode for this session to suppress third-party plugin memory and context-injection hooks.",
+      "disableTooltip": "Blind-Review Mode is ON: third-party plugin memory and context-injection hooks are suppressed while core governance stays active. Click to turn off for this session.",
+      "toggleAriaLabel": "Toggle Blind-Review Mode",
+      "searchKeywordBlind": "blind review",
+      "searchKeywordAudit": "audit",
+      "searchKeywordIsolation": "plugin isolation"
+    },
     "languages": {
       "contributeTranslations": "Localization guide on GitHub…",
       "openRequestIssue": "Open GitHub Issue",

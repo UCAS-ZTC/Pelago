@@ -4,6 +4,31 @@ import {
   type PluginHookName
 } from '../../../shared/plugins/contributions/plugin-hook-contribution'
 import type { PluginHookChainOutcome } from '../../../shared/plugins/workers/plugin-hook-chain'
+import {
+  recordBlindReviewSuppression,
+  shouldSuppressPluginHookForBlindReview,
+  type PluginHookDispatchOptions
+} from './blind-review-isolation'
+
+export {
+  BLIND_REVIEW_CORE_GOVERNANCE_HOOKS,
+  BLIND_REVIEW_SUPPRESSED_HOOKS,
+  clearSessionBlindReviewMode,
+  getBlindReviewSuppressedCount,
+  isGlobalBlindReviewMode,
+  isSessionBlindReviewMode,
+  listBlindReviewSessions,
+  onBlindReviewHookSuppressed,
+  resetBlindReviewIsolationState,
+  setGlobalBlindReviewMode,
+  setSessionBlindReviewMode,
+  shouldSuppressPluginHookForBlindReview,
+  type BlindReviewDecision,
+  type BlindReviewDecisionReason,
+  type BlindReviewSuppressionEvent,
+  type PluginHookCategory,
+  type PluginHookDispatchOptions
+} from './blind-review-isolation'
 
 /**
  * Where Orca's own code meets plugin hooks. Hooks run in the plugin workers of the Orca process
@@ -23,8 +48,14 @@ export function setPluginHookRunner(next: PluginHookRunner | null): void {
   runner = next
 }
 
-export function pluginHookWanted(event: PluginHookName): boolean {
-  return runner?.wants(event) === true
+export function pluginHookWanted(
+  event: PluginHookName,
+  options?: PluginHookDispatchOptions
+): boolean {
+  if (runner?.wants(event) !== true) {
+    return false
+  }
+  return !shouldSuppressPluginHookForBlindReview(event, undefined, options).suppressed
 }
 
 /** A plugin hook refused the action; the message names the plugin and its reason. */
@@ -48,9 +79,15 @@ export class PluginHookDeniedError extends Error {
 export async function runPluginHook<S extends z.ZodType>(
   event: PluginHookName,
   schema: S,
-  payload: z.output<S>
+  payload: z.output<S>,
+  options?: PluginHookDispatchOptions
 ): Promise<z.output<S>> {
   if (!runner?.wants(event)) {
+    return payload
+  }
+  const blindDecision = shouldSuppressPluginHookForBlindReview(event, payload, options)
+  if (blindDecision.suppressed) {
+    recordBlindReviewSuppression(event, blindDecision.matchedSessionKey)
     return payload
   }
   const outcome = await runner.run(event, payload)
@@ -63,8 +100,18 @@ export async function runPluginHook<S extends z.ZodType>(
 }
 
 /** Observe-only hooks: Orca never waits on them. */
-export function notifyPluginHook(event: PluginHookName, payload: unknown): void {
-  if (runner?.wants(event)) {
-    void runner.run(event, payload).catch(() => undefined)
+export function notifyPluginHook(
+  event: PluginHookName,
+  payload: unknown,
+  options?: PluginHookDispatchOptions
+): void {
+  if (!runner?.wants(event)) {
+    return
   }
+  const blindDecision = shouldSuppressPluginHookForBlindReview(event, payload, options)
+  if (blindDecision.suppressed) {
+    recordBlindReviewSuppression(event, blindDecision.matchedSessionKey)
+    return
+  }
+  void runner.run(event, payload).catch(() => undefined)
 }

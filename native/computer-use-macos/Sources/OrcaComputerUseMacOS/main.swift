@@ -183,6 +183,9 @@ struct Snapshot {
     let truncated: Bool
     let maxDepthReached: Bool
     let scope: SnapshotScope?
+    /// Numbered OCR visual fallback targets (`v1..vN`) in window pixel coordinates, origin top-left.
+    let visualRefs: [VisualIndex.Region]
+    let ocrUsed: Bool
     /// On-screen windows of the app (menus and sheets included), so a new or closed window counts as a change.
     let appWindowIds: [CGWindowID]
 
@@ -212,6 +215,8 @@ struct Snapshot {
             truncated: truncated,
             maxDepthReached: maxDepthReached,
             scope: scope,
+            visualRefs: visualRefs,
+            ocrUsed: ocrUsed,
             appWindowIds: appWindowIds
         )
     }
@@ -530,10 +535,14 @@ final class Provider {
         let namespace = snapshotNamespace(params)
         pruneSnapshotCache()
         let subtree = try requestedSubtree(params: params, app: app)
+        let explicitOcr = params["ocr"]?.bool
+        let ocrLanguages = params["ocrLanguages"]?.array?.compactMap(\.string).filter { !$0.isEmpty } ?? []
         let snapshot = try buildSnapshot(
             app: app,
             includeScreenshot: params["noScreenshot"]?.bool != true,
             screenshotOptions: screenshotOptions(params),
+            explicitOcr: explicitOcr,
+            ocrLanguages: ocrLanguages,
             windowId: subtree.map(\.base.windowId) ?? windowId,
             windowIndex: subtree == nil ? windowIndex : nil,
             subtree: subtree,
@@ -813,7 +822,7 @@ final class Provider {
                     "screenshot": true,
                     "annotatedScreenshot": false,
                     "elementFrames": true,
-                    "ocr": false,
+                    "ocr": true,
                     "disabledState": true,
                 ],
                 "actions": [
@@ -979,6 +988,8 @@ final class Provider {
         app: AppDescriptor,
         includeScreenshot: Bool,
         screenshotOptions: ScreenshotOptions,
+        explicitOcr: Bool? = nil,
+        ocrLanguages: [String] = [],
         windowId: CGWindowID?,
         windowIndex: Int?,
         subtree: (root: ElementRecord, base: Snapshot)?,
@@ -1010,13 +1021,15 @@ final class Provider {
         let observable = inventory.windows
         let focused = try focusedWindow(appElement: appElement, app: app, inventory: inventory)
         let focusedTitle = stringAttribute(focused, kAXTitleAttribute as String) ?? app.name
-        let canCaptureScreenshot = includeScreenshot && screenCaptureTrustedSettled()
+        let screenCaptureAllowed = screenCaptureTrustedSettled()
+        let canCaptureScreenshot = includeScreenshot && screenCaptureAllowed
+        let captureForPotentialOcr = explicitOcr != false && subtree == nil && screenCaptureAllowed
         guard let capture = WindowCapture.resolve(
             candidates: observable.map(\.candidate),
             titleHint: focusedTitle,
             windowId: windowId,
             windowIndex: windowIndex,
-            captureImage: canCaptureScreenshot
+            captureImage: canCaptureScreenshot || captureForPotentialOcr
         ) else {
             if let windowId, inventory.unreadableOtherSpace.contains(windowId) {
                 throw unreadableOtherSpaceError(app)
@@ -1077,6 +1090,24 @@ final class Provider {
         } else {
             .skipped
         }
+        let shouldRunOcr = subtree == nil && VisualIndex.shouldTriggerFallback(
+            explicitOcr: explicitOcr,
+            elementCount: elements.count
+        )
+        let visualRefs: [VisualIndex.Region] = if shouldRunOcr, let cgImage = capture.image?.image {
+            VisualIndex.index(
+                cgImage: cgImage,
+                windowSize: capture.bounds.size,
+                languages: ocrLanguages.isEmpty ? VisualIndex.defaultLanguages : ocrLanguages
+            )
+        } else {
+            []
+        }
+        let ocrUsed = shouldRunOcr && capture.image?.image != nil
+        var treeText = renderTreeText(app: app, title: title, rootIndex: subtree?.root.index, lines: renderer.lines, focused: renderer.focusedSummary)
+        if !visualRefs.isEmpty {
+            treeText += "\n\n" + VisualIndex.renderTreeLines(visualRefs).joined(separator: "\n")
+        }
         return Snapshot(
             id: UUID().uuidString,
             app: app,
@@ -1085,7 +1116,7 @@ final class Provider {
             windowId: capture.windowId,
             windowLayer: capture.layer,
             windowVisibility: visibility,
-            treeText: renderTreeText(app: app, title: title, rootIndex: subtree?.root.index, lines: renderer.lines, focused: renderer.focusedSummary),
+            treeText: treeText,
             focusedElementId: renderer.focusedElementId,
             screenshot: screenshot,
             screenshotStatus: screenshotStatus,
@@ -1097,6 +1128,8 @@ final class Provider {
             truncated: renderer.truncated,
             maxDepthReached: renderer.maxDepthReached,
             scope: subtree.map { SnapshotScope(rootIndex: $0.root.index, walkedIndexes: Set(indexes.order)) },
+            visualRefs: visualRefs,
+            ocrUsed: ocrUsed,
             appWindowIds: observable.filter { $0.visibility == .onScreen }.map(\.candidate.windowId).sorted()
         )
     }
@@ -1150,6 +1183,12 @@ final class Provider {
         ]
         if let scope = snapshot.scope {
             snapshotPayload["rootElementIndex"] = scope.rootIndex
+        }
+        if !snapshot.visualRefs.isEmpty {
+            snapshotPayload["visualRefs"] = snapshot.visualRefs.map { $0.jsonDictionary() }
+        }
+        if snapshot.ocrUsed || !snapshot.visualRefs.isEmpty {
+            snapshotPayload["ocrUsed"] = true
         }
         return [
             "snapshot": snapshotPayload,
@@ -1216,6 +1255,27 @@ final class Provider {
                 try RowSelectionClick.confirm(record.element, ax: rowSelection),
                 path: "synthetic",
                 actionName: nil
+            )
+        }
+        if let rawVisualRef = params["visualRef"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines), !rawVisualRef.isEmpty {
+            guard let region = snapshot.visualRefs.first(where: { $0.ref == rawVisualRef }) else {
+                throw ProviderError.coded(
+                    "element_not_found",
+                    "visual ref \(rawVisualRef) is not in the current cached snapshot; run get-app-state with ocr=true and use a fresh v1..vN ref"
+                )
+            }
+            if !foreground {
+                try requireBackgroundInputReachable(snapshot, input: "pointer click")
+            }
+            let point = CGPoint(
+                x: snapshot.windowBounds.minX + region.centerPoint.x,
+                y: snapshot.windowBounds.minY + region.centerPoint.y
+            )
+            unfocusedTargetClick = try clickPointer(at: point, button: button, count: count, modifiers: modifiers, snapshot: snapshot, foreground: foreground)
+            return actionMetadata(
+                path: "synthetic",
+                fallbackReason: "ocrVisualRef",
+                verification: unverifiedAction(reason: "synthetic_input")
             )
         }
         if !foreground {

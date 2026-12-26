@@ -22,6 +22,8 @@ export type PluginSystemSettings = {
   pluginExternalHostGrants?: Record<string, string[]>
   /** Only toggles the app rail's Plugins page; Plugins stay reachable from Settings. */
   showPluginsButton?: boolean
+  /** Suppresses third-party plugin memory & context-injection hooks while preserving core governance. */
+  blindReviewMode?: boolean
 }
 
 type PluginSystemDefaultOnSettings = Pick<

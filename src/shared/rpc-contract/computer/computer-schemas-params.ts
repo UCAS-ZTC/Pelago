@@ -35,6 +35,9 @@ export const ComputerObserveTargetBase = lazyZodSchema(() =>
     restoreWindow: OptionalBoolean,
     // Older runtimes strip this and return the full tree, so callers need no capability check.
     treeDiff: OptionalBoolean,
+    // Enable or suppress OCR visual fallback indexing (`v1..vN`) for accessibility-sparse apps.
+    ocr: OptionalBoolean,
+    ocrLanguages: z.array(z.string().min(1)).max(8).optional(),
     windowId: OptionalNonNegativeInt,
     windowIndex: OptionalNonNegativeInt
   })
@@ -95,6 +98,7 @@ export const ListWindows = lazyZodSchema(() =>
 export const Click = lazyZodSchema(() =>
   ComputerObserveTargetBase.extend({
     elementIndex: OptionalNonNegativeInt,
+    visualRef: OptionalString,
     x: OptionalFiniteNumber,
     y: OptionalFiniteNumber,
     clickCount: OptionalPositiveInt,
@@ -103,12 +107,19 @@ export const Click = lazyZodSchema(() =>
   }).superRefine((value, ctx) => {
     validateComputerTarget(value, ctx)
     const hasElement = value.elementIndex !== undefined
+    const hasVisualRef = value.visualRef !== undefined
     const hasX = value.x !== undefined
     const hasY = value.y !== undefined
-    if (!hasElement && !(hasX && hasY)) {
+    if (hasVisualRef && !/^v[1-9]\d*$/.test(value.visualRef!.trim())) {
       ctx.addIssue({
         code: 'custom',
-        message: 'Click requires --element-index or both --x and --y'
+        message: 'Click --visual-ref must match v1..vN'
+      })
+    }
+    if (!hasElement && !hasVisualRef && !(hasX && hasY)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Click requires --element-index, --visual-ref, or both --x and --y'
       })
     }
     if (hasX !== hasY) {
@@ -117,10 +128,11 @@ export const Click = lazyZodSchema(() =>
         message: 'Click coordinates require both --x and --y'
       })
     }
-    if (hasElement && (hasX || hasY)) {
+    const targetKinds = Number(hasElement) + Number(hasVisualRef) + Number(hasX || hasY)
+    if (targetKinds > 1) {
       ctx.addIssue({
         code: 'custom',
-        message: 'Click accepts either --element-index or coordinate flags, not both'
+        message: 'Click accepts only one of --element-index, --visual-ref, or coordinate flags'
       })
     }
     if (value.modifiers !== undefined) {

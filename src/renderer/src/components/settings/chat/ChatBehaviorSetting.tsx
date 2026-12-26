@@ -19,6 +19,7 @@ import {
   nativeChatShowsPromptSuggestions
 } from '../../../../../shared/native-chat/settings/native-chat-appearance-settings'
 import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
+import { Badge } from '../../ui/badge'
 import type { SettingsHostScope } from '../host-scope/settings-host-scope'
 import { NativeChatUsageLimitContinueSetting } from './NativeChatUsageLimitContinueSetting'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
@@ -68,7 +69,8 @@ export function ChatBehaviorSetting({
     entries.composerSpellcheck,
     entries.composerDetails,
     entries.promptSuggestions,
-    entries.shellEnvironment
+    entries.shellEnvironment,
+    entries.blindReviewMode
   ]
   if (!forceVisible && !matchesSettingsSearch(query, rows)) {
     return null
@@ -81,6 +83,7 @@ export function ChatBehaviorSetting({
   const composerSpellcheckEnabled = settings.nativeChatComposerSpellcheck !== false
   const composerDetailsShown = settings.nativeChatComposerDetails === true
   const promptSuggestions = nativeChatShowsPromptSuggestions(settings)
+  const blindReviewEnabled = settings.blindReviewMode === true
   return (
     <SettingsGroup id="chat-behavior" title={getChatBehaviorTitle(t)}>
       <ChatPermissionSetting
@@ -250,6 +253,29 @@ export function ChatBehaviorSetting({
           updateSettings={updateSettings}
           hostScope={hostScope}
         />
+      </SearchableSetting>
+      <SearchableSetting
+        {...entries.blindReviewMode}
+        id={entries.blindReviewMode.targetSectionId}
+        forceVisible={forceVisible}
+        className="max-w-none"
+      >
+        <div className="space-y-1.5">
+          <SettingsSwitchRow
+            label={entries.blindReviewMode.title}
+            description={entries.blindReviewMode.description}
+            checked={blindReviewEnabled}
+            ariaLabel={t('pelago.blindReview.toggleAriaLabel', 'Toggle Blind-Review Mode')}
+            onChange={() => updateSettings({ blindReviewMode: !blindReviewEnabled })}
+          />
+          {blindReviewEnabled ? (
+            <div className="flex items-center">
+              <Badge variant="secondary" data-blind-review-settings-badge="active">
+                {t('pelago.blindReview.activeBadge', 'Blind Review ON')}
+              </Badge>
+            </div>
+          ) : null}
+        </div>
       </SearchableSetting>
     </SettingsGroup>
   )

@@ -8728,6 +8728,17 @@
       "openGitHubIssue": "前往 GitHub 提交问题",
       "searchOverviewDescription": "本地隐私状态与脱敏诊断日志包。"
     },
+    "blindReview": {
+      "title": "盲审隔离模式（屏蔽第三方插件记忆）",
+      "description": "在敏感或盲审对话期间拦截第三方插件的记忆与上下文注入钩子，同时保留核心治理与安全闸门。",
+      "activeBadge": "盲审隔离已开启",
+      "enableTooltip": "为当前会话开启盲审隔离模式，拦截第三方插件记忆与上下文注入钩子。",
+      "disableTooltip": "盲审隔离模式已开启：第三方插件记忆与上下文注入钩子已被拦截，核心治理闸门仍正常运行。点击可为当前会话关闭。",
+      "toggleAriaLabel": "切换盲审隔离模式",
+      "searchKeywordBlind": "盲审",
+      "searchKeywordAudit": "审计",
+      "searchKeywordIsolation": "插件隔离"
+    },
     "languages": {
       "contributeTranslations": "前往 GitHub 查看语言本地化说明…",
       "openRequestIssue": "打开 GitHub Issue",

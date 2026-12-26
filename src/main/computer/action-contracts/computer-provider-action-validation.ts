@@ -80,12 +80,19 @@ function validateElementOrCoordinates(
   params: Record<string, unknown>
 ): void {
   const hasElement = params.elementIndex !== undefined
+  const hasVisualRef = actionName === 'Click' && params.visualRef !== undefined
   const hasX = params.x !== undefined
   const hasY = params.y !== undefined
-  if (!hasElement && !(hasX && hasY)) {
+  if (hasVisualRef) {
+    const raw = params.visualRef
+    if (typeof raw !== 'string' || !/^v[1-9]\d*$/.test(raw.trim())) {
+      throw new RuntimeClientError('invalid_argument', 'visualRef must match v1..vN')
+    }
+  }
+  if (!hasElement && !hasVisualRef && !(hasX && hasY)) {
     throw new RuntimeClientError(
       'invalid_argument',
-      `${actionName} requires elementIndex or both x and y`
+      `${actionName} requires elementIndex${actionName === 'Click' ? ', visualRef,' : ''} or both x and y`
     )
   }
   if (hasX !== hasY) {
@@ -94,10 +101,11 @@ function validateElementOrCoordinates(
       `${actionName} coordinates require both x and y`
     )
   }
-  if (hasElement && (hasX || hasY)) {
+  const targetKinds = Number(hasElement) + Number(hasVisualRef) + Number(hasX || hasY)
+  if (targetKinds > 1) {
     throw new RuntimeClientError(
       'invalid_argument',
-      `${actionName} accepts either elementIndex or coordinate fields, not both`
+      `${actionName} accepts only one target form (elementIndex${actionName === 'Click' ? ', visualRef,' : ''} or coordinates)`
     )
   }
   if (params.elementIndex !== undefined) {

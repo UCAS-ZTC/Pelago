@@ -23,10 +23,11 @@ import { validateComputerProviderActionParams } from '../action-contracts/comput
 import { execBridge, mapBridgeError } from './desktop-script-provider-bridge'
 import { launchBridgeApp, listBridgeApps } from './desktop-script-apps'
 import {
+  observeExtraRequestParams,
   optionalNumberParam,
   optionalStringParam,
-  screenshotRequestParams,
-  stringParam
+  stringParam,
+  visualClickTargetParams
 } from './desktop-script-provider-params'
 import {
   desktopScriptPlatform,
@@ -131,8 +132,7 @@ export class DesktopScriptProviderClient {
       app,
       windowId: optionalNumberParam(params, 'windowId'),
       windowIndex: optionalNumberParam(params, 'windowIndex'),
-      ...screenshotRequestParams(params),
-      restoreWindow: params.restoreWindow === true
+      ...observeExtraRequestParams(params)
     })
     return this.rememberAndRender(app, response, params.noScreenshot === true, params)
   }
@@ -160,8 +160,7 @@ export class DesktopScriptProviderClient {
       element,
       fromElement,
       toElement,
-      x: optionalNumberParam(params, 'x'),
-      y: optionalNumberParam(params, 'y'),
+      ...visualClickTargetParams(method, params, current),
       from_x: optionalNumberParam(params, 'fromX'),
       from_y: optionalNumberParam(params, 'fromY'),
       to_x: optionalNumberParam(params, 'toX'),
@@ -177,8 +176,7 @@ export class DesktopScriptProviderClient {
       value: optionalStringParam(params, 'value'),
       windowBounds: null,
       ...actionWindowTarget,
-      ...screenshotRequestParams(params),
-      restoreWindow: params.restoreWindow === true
+      ...observeExtraRequestParams(params)
     })
     const action = verifyDesktopAction(
       desktopActionMetadataFromResponse(

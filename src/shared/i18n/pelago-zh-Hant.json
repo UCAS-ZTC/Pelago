@@ -8728,6 +8728,17 @@
       "openGitHubIssue": "前往 GitHub 回報問題",
       "searchOverviewDescription": "本機隱私狀態與去識別化診斷記錄封包。"
     },
+    "blindReview": {
+      "title": "盲審隔離模式（遮蔽第三方外掛記憶）",
+      "description": "在敏感或盲審對話期間攔截第三方外掛的記憶與上下文注入鉤子，同時保留核心治理與安全閘門。",
+      "activeBadge": "盲審隔離已開啟",
+      "enableTooltip": "為目前工作階段開啟盲審隔離模式，攔截第三方外掛記憶與上下文注入鉤子。",
+      "disableTooltip": "盲審隔離模式已開啟：第三方外掛記憶與上下文注入鉤子已被攔截，核心治理閘門仍正常運作。點擊可為目前工作階段關閉。",
+      "toggleAriaLabel": "切換盲審隔離模式",
+      "searchKeywordBlind": "盲審",
+      "searchKeywordAudit": "稽核",
+      "searchKeywordIsolation": "外掛隔離"
+    },
     "languages": {
       "contributeTranslations": "前往 GitHub 查看語言在地化說明…",
       "openRequestIssue": "開啟 GitHub Issue",

@@ -1,6 +1,7 @@
 import type {
   ComputerActionMetadata,
-  ComputerProviderCapabilities
+  ComputerProviderCapabilities,
+  ComputerVisualRef
 } from '../../../shared/computer/computer-use-runtime-types'
 
 export type NativeMethod =
@@ -80,6 +81,8 @@ export type BridgeSnapshot = {
   focusedElementId?: number | null
   selectedText?: string | null
   elements?: BridgeElement[]
+  visualRefs?: ComputerVisualRef[]
+  ocrUsed?: boolean
   /** Set by the client when treeLines show only this element's subtree. */
   rootElementIndex?: number
   /** Cache only: for elements a subtree read returned, the root of the latest read that returned them. */
@@ -167,6 +170,13 @@ export type BridgeRequest = {
   screenshotScale?: number
   screenshotMaxEdge?: number
   restoreWindow?: boolean
+  /** Enable or disable OCR visual fallback (`v1..vN`). */
+  ocr?: boolean
+  ocrLanguages?: string[]
+  /** Target visual OCR ref (`v1..vN`) for click actions. */
+  visualRef?: string
+  /** Deterministic SHA-1 session/channel isolation key. */
+  channelKey?: string
   /** launch_app: let the started app take the foreground. */
   activate?: boolean
 }

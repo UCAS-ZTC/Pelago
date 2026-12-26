@@ -21,6 +21,7 @@ import { NativeChatSessionOptionPickers } from '../../session/options/controls/N
 import type { NativeChatHarnessSwitchControl } from '../../session/options/structured/use-native-chat-harness-switch'
 import { NativeChatComposerPermissionPicker } from '../../session/options/controls/NativeChatPermissionModePicker'
 import { NativeChatComposerGoalChip } from './NativeChatComposerGoalChip'
+import { NativeChatBlindReviewToggle } from './NativeChatBlindReviewToggle'
 import { NativeChatComposerPrimaryButton } from './NativeChatComposerPrimaryButton'
 import { NativeChatAttachButton } from './NativeChatAttachButton'
 import { NativeChatDictationButton } from './NativeChatDictationButton'
@@ -246,6 +247,11 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
           {...(agent ? { agent } : {})}
         />
       )
+    },
+    {
+      id: 'blind-review',
+      priority: 4,
+      content: <NativeChatBlindReviewToggle scopeKey={scopeKey} />
     },
     ...(mode
       ? [

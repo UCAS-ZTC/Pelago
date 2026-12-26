@@ -6,6 +6,10 @@ import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { connectMacOSProviderSocket } from './macos-native-provider-socket'
 import {
+  computeChannelIsolationHash,
+  type ChannelIsolationIdentity
+} from '../../computer-use/session-pipe-isolation'
+import {
   reapMacOSProviderProcess,
   type MacOSProviderProcessOwner
 } from './macos-native-provider-process-reaping'
@@ -92,15 +96,23 @@ export function consumeNativeProviderLines(
 export async function startMacOSNativeProviderSocket({
   helperExecutablePath,
   isCurrent,
-  providerProcess
+  providerProcess,
+  isolationIdentity
 }: {
   helperExecutablePath: string
   isCurrent: (socketPath: string) => boolean
   providerProcess: MacOSProviderProcessOwner
+  isolationIdentity?: ChannelIsolationIdentity
 }): Promise<StartedMacOSProviderSocket> {
-  const socketDirectory = mkdtempSync(join(tmpdir(), 'orca-computer-use-'))
+  const hashSuffix = isolationIdentity
+    ? `${computeChannelIsolationHash(isolationIdentity).shortHash}-`
+    : ''
+  const socketDirectory = mkdtempSync(join(tmpdir(), `orca-cu-${hashSuffix}`))
   chmodSync(socketDirectory, 0o700)
-  const socketPath = join(socketDirectory, 'provider.sock')
+  const socketFileName = isolationIdentity
+    ? `cu-${computeChannelIsolationHash(isolationIdentity).shortHash}.sock`
+    : 'provider.sock'
+  const socketPath = join(socketDirectory, socketFileName)
   const socketToken = randomUUID()
   const socketTokenPath = join(socketDirectory, 'provider.token')
   writeFileSync(socketTokenPath, socketToken, { encoding: 'utf8', mode: 0o600 })

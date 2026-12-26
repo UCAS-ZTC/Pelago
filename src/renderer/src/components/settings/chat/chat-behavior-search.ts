@@ -212,6 +212,19 @@ export const getChatBehaviorEntriesByKey = createLocalizedCatalog(() => ({
       ...translateSearchKeyword('components.settings.nativeChat.shellEnvSearchPath', 'PATH'),
       ...translateSearchKeyword('components.settings.nativeChat.shellEnvSearchProxy', 'proxy')
     ]
+  },
+  blindReviewMode: {
+    targetSectionId: 'chat-blind-review-mode',
+    title: translate('pelago.blindReview.title', 'Blind-Review Mode (plugin memory isolation)'),
+    description: translate(
+      'pelago.blindReview.description',
+      'Suppresses third-party plugin memory and context-injection hooks during sensitive or blind-audit conversations while preserving core governance gates.'
+    ),
+    keywords: [
+      ...translateSearchKeyword('pelago.blindReview.searchKeywordBlind', 'blind review'),
+      ...translateSearchKeyword('pelago.blindReview.searchKeywordAudit', 'audit'),
+      ...translateSearchKeyword('pelago.blindReview.searchKeywordIsolation', 'plugin isolation')
+    ]
   }
 }))
 

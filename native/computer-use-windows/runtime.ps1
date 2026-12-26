@@ -1643,8 +1643,122 @@ function Get-OrcaBoundedScreenshotPayload([System.Drawing.Bitmap]$Bitmap, $Reque
     }
 }
 
-function Get-OrcaScreenshot($ScreenshotRequest, $WindowFrame, [IntPtr]$WindowHandle) {
-    if ($null -eq $ScreenshotRequest -or $null -eq $WindowFrame) { return $null }
+function Invoke-OrcaWinRtOcr([System.Drawing.Bitmap]$Bitmap, [string[]]$Languages = @(), [int]$MaxResults = 80) {
+    if ($null -eq $Bitmap) { return @() }
+    $memoryStream = $null
+    $winRtStream = $null
+    $writer = $null
+    try {
+        Add-Type -AssemblyName System.Runtime.WindowsRuntime -ErrorAction Stop
+        [void][Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType = WindowsRuntime]
+        [void][Windows.Graphics.Imaging.BitmapDecoder, Windows.Foundation, ContentType = WindowsRuntime]
+        [void][Windows.Storage.Streams.InMemoryRandomAccessStream, Windows.Foundation, ContentType = WindowsRuntime]
+        [void][Windows.Storage.Streams.DataWriter, Windows.Foundation, ContentType = WindowsRuntime]
+        [void][Windows.Globalization.Language, Windows.Foundation, ContentType = WindowsRuntime]
+
+        $asTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
+            $_.Name -eq "AsTask" -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq "IAsyncOperation``1"
+        })[0]
+        if ($null -eq $asTaskGeneric) { return @() }
+
+        $awaitOp = {
+            param($Operation, $ResultType)
+            $task = $asTaskGeneric.MakeGenericMethod($ResultType).Invoke($null, @($Operation))
+            if (-not $task.Wait(10000)) { throw "WinRT OCR timed out" }
+            $task.Result
+        }
+
+        $engine = $null
+        if ($null -ne $Languages -and $Languages.Count -gt 0) {
+            foreach ($tag in $Languages) {
+                if ([string]::IsNullOrWhiteSpace($tag)) { continue }
+                try {
+                    $lang = New-Object Windows.Globalization.Language($tag)
+                    if ([Windows.Media.Ocr.OcrEngine]::IsLanguageSupported($lang)) {
+                        $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($lang)
+                        if ($null -ne $engine) { break }
+                    }
+                } catch {}
+            }
+        }
+        if ($null -eq $engine) {
+            $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
+        }
+        if ($null -eq $engine) {
+            foreach ($available in [Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages) {
+                $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($available)
+                if ($null -ne $engine) { break }
+            }
+        }
+        if ($null -eq $engine) { return @() }
+
+        $memoryStream = New-Object System.IO.MemoryStream
+        $Bitmap.Save($memoryStream, [System.Drawing.Imaging.ImageFormat]::Png)
+        $pngBytes = $memoryStream.ToArray()
+
+        $winRtStream = New-Object Windows.Storage.Streams.InMemoryRandomAccessStream
+        $writer = New-Object Windows.Storage.Streams.DataWriter($winRtStream.GetOutputStreamAt(0))
+        $writer.WriteBytes($pngBytes)
+        [void](& $awaitOp ($writer.StoreAsync()) ([uint32]))
+        [void](& $awaitOp ($writer.FlushAsync()) ([bool]))
+        $winRtStream.Seek(0)
+
+        $decoder = & $awaitOp ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($winRtStream)) ([Windows.Graphics.Imaging.BitmapDecoder])
+        $softwareBitmap = & $awaitOp ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
+        $ocrResult = & $awaitOp ($engine.RecognizeAsync($softwareBitmap)) ([Windows.Media.Ocr.OcrResult])
+
+        $raw = New-Object System.Collections.Generic.List[object]
+        foreach ($line in $ocrResult.Lines) {
+            $text = ([string]$line.Text) -replace "\s+", " "
+            $text = $text.Trim()
+            if ([string]::IsNullOrEmpty($text)) { continue }
+            $minX = [double]::PositiveInfinity
+            $minY = [double]::PositiveInfinity
+            $maxX = 0.0
+            $maxY = 0.0
+            foreach ($word in $line.Words) {
+                $rect = $word.BoundingRect
+                if ($rect.X -lt $minX) { $minX = $rect.X }
+                if ($rect.Y -lt $minY) { $minY = $rect.Y }
+                if (($rect.X + $rect.Width) -gt $maxX) { $maxX = $rect.X + $rect.Width }
+                if (($rect.Y + $rect.Height) -gt $maxY) { $maxY = $rect.Y + $rect.Height }
+            }
+            if ([double]::IsInfinity($minX) -or $maxX -le $minX -or $maxY -le $minY) { continue }
+            $raw.Add([pscustomobject]@{
+                text = $text
+                x = [Math]::Round([Math]::Max(0.0, $minX), 2)
+                y = [Math]::Round([Math]::Max(0.0, $minY), 2)
+                width = [Math]::Round([Math]::Max(1.0, $maxX - $minX), 2)
+                height = [Math]::Round([Math]::Max(1.0, $maxY - $minY), 2)
+            })
+        }
+
+        $sorted = @($raw | Sort-Object @{ Expression = { [Math]::Floor($_.y / 10.0) } }, @{ Expression = { $_.x } }, @{ Expression = { $_.y } })
+        $refs = @()
+        $limit = [Math]::Min($sorted.Count, [Math]::Max(1, $MaxResults))
+        for ($i = 0; $i -lt $limit; $i++) {
+            $item = $sorted[$i]
+            $refs += [pscustomobject]@{
+                ref = "v$($i + 1)"
+                text = $item.text
+                bounds = [pscustomobject]@{ x = $item.x; y = $item.y; width = $item.width; height = $item.height }
+                confidence = 1.0
+                source = "winrt-ocr"
+            }
+        }
+        return $refs
+    } catch {
+        # Graceful degradation when WinRT OCR language packs or runtime projections are absent.
+        return @()
+    } finally {
+        if ($null -ne $writer) { try { $writer.Dispose() } catch {} }
+        if ($null -ne $winRtStream) { try { $winRtStream.Dispose() } catch {} }
+        if ($null -ne $memoryStream) { try { $memoryStream.Dispose() } catch {} }
+    }
+}
+
+function Capture-OrcaWindowBitmap($WindowFrame, [IntPtr]$WindowHandle) {
+    if ($null -eq $WindowFrame) { return $null }
     $bitmap = $null
     $graphics = $null
     try {
@@ -1657,7 +1771,9 @@ function Get-OrcaScreenshot($ScreenshotRequest, $WindowFrame, [IntPtr]$WindowHan
             $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
             $graphics.CopyFromScreen([int][Math]::Round($WindowFrame.x), [int][Math]::Round($WindowFrame.y), 0, 0, $bitmap.Size)
         }
-        Get-OrcaBoundedScreenshotPayload $bitmap $ScreenshotRequest
+        $result = $bitmap
+        $bitmap = $null
+        return $result
     } catch {
         $null
     } finally {
@@ -1666,7 +1782,7 @@ function Get-OrcaScreenshot($ScreenshotRequest, $WindowFrame, [IntPtr]$WindowHan
     }
 }
 
-function New-OrcaSnapshot([string]$Query, $ScreenshotRequest, $WindowId = $null, $WindowIndex = $null, [bool]$RestoreWindow = $false, $TreeRoot = $null) {
+function New-OrcaSnapshot([string]$Query, $ScreenshotRequest, $WindowId = $null, $WindowIndex = $null, [bool]$RestoreWindow = $false, $TreeRoot = $null, $OcrMode = $null, $OcrLanguages = $null) {
     $process = Find-OrcaProcess $Query
     $handle = Resolve-OrcaTargetWindow $process $WindowId $WindowIndex
     # Root first: its hang probe must run before ShowWindow, which blocks on a hung window.
@@ -1682,7 +1798,27 @@ function New-OrcaSnapshot([string]$Query, $ScreenshotRequest, $WindowId = $null,
         }
     }
     $tree = Render-OrcaTree $walkRoot $windowFrame (Test-OrcaBrowserProcess $process)
-    $screenshot = Get-OrcaScreenshot $ScreenshotRequest $windowFrame $handle
+    $shouldRunOcr = ($OcrMode -eq $true) -or ($OcrMode -ne $false -and $null -eq $TreeRoot -and @($tree.elements).Count -le 3)
+    $needBitmap = ($null -ne $ScreenshotRequest) -or $shouldRunOcr
+    $capturedBitmap = $null
+    $screenshot = $null
+    $visualRefs = @()
+    $ocrUsed = $false
+    try {
+        if ($needBitmap) {
+            $capturedBitmap = Capture-OrcaWindowBitmap $windowFrame $handle
+        }
+        if ($null -ne $ScreenshotRequest -and $null -ne $capturedBitmap) {
+            $screenshot = Get-OrcaBoundedScreenshotPayload $capturedBitmap $ScreenshotRequest
+        }
+        if ($shouldRunOcr -and $null -ne $capturedBitmap) {
+            $ocrUsed = $true
+            $langs = if ($null -ne $OcrLanguages) { @($OcrLanguages | ForEach-Object { [string]$_ }) } else { @() }
+            $visualRefs = @(Invoke-OrcaWinRtOcr $capturedBitmap $langs)
+        }
+    } finally {
+        if ($null -ne $capturedBitmap) { $capturedBitmap.Dispose() }
+    }
 
     [pscustomobject]@{
         snapshotId = [guid]::NewGuid().ToString()
@@ -1703,6 +1839,8 @@ function New-OrcaSnapshot([string]$Query, $ScreenshotRequest, $WindowId = $null,
         focusedElementId = $null
         selectedText = $null
         elements = @($tree.elements)
+        visualRefs = @($visualRefs)
+        ocrUsed = $ocrUsed
     }
 }
 
@@ -1854,7 +1992,7 @@ function Get-OrcaHandshake {
         supports = [pscustomobject]@{
             apps = [pscustomobject]@{ list = $true; bundleIds = $false; pids = $true; launch = $true }
             windows = [pscustomobject]@{ list = $true; targetById = $true; targetByIndex = $true; focus = $false; moveResize = $false }
-            observation = [pscustomobject]@{ screenshot = $true; annotatedScreenshot = $false; elementFrames = $true; ocr = $false; disabledState = $true }
+            observation = [pscustomobject]@{ screenshot = $true; annotatedScreenshot = $false; elementFrames = $true; ocr = $true; disabledState = $true }
             actions = [pscustomobject]@{
                 click = $true
                 typeText = $true
@@ -2556,7 +2694,7 @@ function Invoke-OrcaOperation($Operation) {
         return Invoke-OrcaLaunchApp $Operation
     }
     if ($Operation.tool -eq "get_app_state") {
-        return [pscustomobject]@{ ok = $true; snapshot = New-OrcaSnapshot $Operation.app $screenshotRequest $Operation.windowId $Operation.windowIndex ([bool]$Operation.restoreWindow) $Operation.root }
+        return [pscustomobject]@{ ok = $true; snapshot = New-OrcaSnapshot $Operation.app $screenshotRequest $Operation.windowId $Operation.windowIndex ([bool]$Operation.restoreWindow) $Operation.root $Operation.ocr $Operation.ocrLanguages }
     }
 
     $process = Find-OrcaProcess $Operation.app
