@@ -1,5 +1,13 @@
-// 0-Token deterministic two-stage context compaction (old tool-output pruning + pinned-turn digest).
+// 3-tier context compaction facade: L0 0-token rule fallback + L1 cache-stable watermark + L2 4-part anchored compaction.
 import type { ModelFabricIrMessage, ModelFabricIrPart } from '../model-fabric/model-fabric-ir-types'
+import {
+  ANCHORED_CHECKPOINT_PREFIX,
+  finalizeSummary,
+  gapCandidates,
+  runThreeTierContextCompaction,
+  type ThreeTierCompactionOptions,
+  type ThreeTierCompactionResult
+} from './pelago-direct-anchored-compaction'
 import {
   buildCompactedHistoryDigest,
   DEFAULT_COMPACTION_DIGEST_MAX_BYTES,
@@ -9,14 +17,32 @@ import {
 } from './pelago-direct-compaction-digest'
 import { estimateIrMessageTokens } from './pelago-direct-context-budget'
 import { boundUtf8HeadTail } from './pelago-direct-output-sanitizer'
+import { clearIrToolOutputsWithWatermark } from './pelago-direct-tool-clearing'
 
 export {
+  ANCHORED_CHECKPOINT_PREFIX,
   buildCompactedHistoryDigest,
+  clearIrToolOutputsWithWatermark,
   DEFAULT_COMPACTION_DIGEST_MAX_BYTES,
   estimateIrMessageBytes,
-  scrubReplayedIrMessages
+  finalizeSummary,
+  gapCandidates,
+  scrubReplayedIrMessages,
+  type ThreeTierCompactionOptions,
+  type ThreeTierCompactionResult
 }
 export const DEFAULT_LIVE_TURN_MAX_BYTES = 220 * 1024
+
+/** 3-tier context compaction (L1 persistent watermark -> L2 4-part anchored -> L0 0-token rule fallback). */
+export function compactDirectContextThreeTier(
+  messages: readonly ModelFabricIrMessage[],
+  options: Omit<ThreeTierCompactionOptions, 'l0Fallback'>
+): Promise<ThreeTierCompactionResult> {
+  return runThreeTierContextCompaction(messages, {
+    ...options,
+    l0Fallback: compactLiveTurnMessages
+  })
+}
 
 function mergeIntoRoleList(
   out: ModelFabricIrMessage[],
@@ -212,11 +238,7 @@ export function compactLiveTurnMessages(
   const keptIndices = new Set<number>([lastUnitIdx])
   let usedTok = units[lastUnitIdx]!.tokens
   let usedBytes = units[lastUnitIdx]!.bytes
-  if (
-    pinnedUnitIdx >= 0 &&
-    pinnedUnitIdx !== lastUnitIdx &&
-    !(standalonePriorDigestUnit && pinnedUnitIdx === 0)
-  ) {
+  if (pinnedUnitIdx >= 0 && pinnedUnitIdx !== lastUnitIdx && !(standalonePriorDigestUnit && pinnedUnitIdx === 0)) {
     keptIndices.add(pinnedUnitIdx)
     usedTok += units[pinnedUnitIdx]!.tokens
     usedBytes += units[pinnedUnitIdx]!.bytes
@@ -227,10 +249,7 @@ export function compactLiveTurnMessages(
       continue
     }
     const u = units[i]!
-    if (
-      (keepTokBudget !== null && usedTok + u.tokens > keepTokBudget) ||
-      (keepByteBudget !== null && usedBytes + u.bytes > keepByteBudget)
-    ) {
+    if ((keepTokBudget !== null && usedTok + u.tokens > keepTokBudget) || (keepByteBudget !== null && usedBytes + u.bytes > keepByteBudget)) {
       break
     }
     keptIndices.add(i)
@@ -242,8 +261,7 @@ export function compactLiveTurnMessages(
   const keptMessages: ModelFabricIrMessage[] = []
   const nextPinnedMsgRef =
     pinnedUnitIdx >= 0
-      ? (units[pinnedUnitIdx]!.messages[pinnedRaw - units[pinnedUnitIdx]!.startIndex] ??
-        units[pinnedUnitIdx]!.messages[0]!)
+      ? (units[pinnedUnitIdx]!.messages[pinnedRaw - units[pinnedUnitIdx]!.startIndex] ?? units[pinnedUnitIdx]!.messages[0]!)
       : null
   for (let i = minKeepIdx; i < units.length; i += 1) {
     if (keptIndices.has(i)) {

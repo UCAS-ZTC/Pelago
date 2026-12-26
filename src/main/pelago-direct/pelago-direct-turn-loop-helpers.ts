@@ -22,7 +22,10 @@ import type { DirectContextBudget } from './pelago-direct-context-budget'
 import type { ModelFabricRuntimeService } from '../model-fabric/model-fabric-runtime-service'
 import {
   buildDirectContextUsage,
+  getSessionCalibrationState,
+  recordMeasuredUsageCalibration,
   resolveDirectContextWindowTokens,
+  setSessionCalibrationState,
   type DirectModelContextProfile
 } from './pelago-direct-context-usage'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
@@ -168,6 +171,15 @@ export function createDirectContextUsageRecorder(params: PelagoDirectTurnParams)
       if (next) {
         latestContextUsage = next
         params.sink.setContextUsage?.(next)
+        const prevCal = getSessionCalibrationState(params.sessionId)
+        setSessionCalibrationState(
+          params.sessionId,
+          recordMeasuredUsageCalibration(prevCal, {
+            modelId,
+            usage: iterUsage,
+            messageCount: params.history.length + 1
+          })
+        )
       }
     },
     getLatest: () => latestContextUsage

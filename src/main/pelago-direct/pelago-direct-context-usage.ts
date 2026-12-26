@@ -1,4 +1,4 @@
-// Reasoning effort parser, model capability/context-window resolver & usage estimator for Pelago Direct.
+// Reasoning effort parser, model capability/context-window resolver & usage calibration for Pelago Direct.
 import type { AgentSessionContextUsage } from '../../shared/agent-session/conversation-context/agent-session-context-usage'
 import { PELAGO_ROUTE_GROUP_PROVIDER_ID } from '../../shared/model-fabric/model-fabric-schemas'
 import {
@@ -9,6 +9,27 @@ import {
 import { isLikelyOllamaEndpoint } from '../model-fabric/model-fabric-ollama-probe'
 import type { ModelFabricRuntimeService } from '../model-fabric/model-fabric-runtime-service'
 import { isLocalModelFabricProvider } from '../model-fabric/model-fabric-usage-costing'
+
+export {
+  createInitialCalibrationState,
+  decideDirectAutoCompaction,
+  estimateCalibratedContextTokens,
+  getSessionCalibrationState,
+  isCrossModelFamily,
+  markCompactionExecuted,
+  modelTokenizerFamily,
+  recordMeasuredUsageCalibration,
+  resetSessionCalibrationStatesForTests,
+  setSessionCalibrationState,
+  thrashReArmGrowthTokens,
+  thrashReArmThresholdTokens,
+  wireToEstimateRatio,
+  type DirectCalibratedTokenEstimate,
+  type DirectCompactionDecision,
+  type DirectCompactionDecisionReason,
+  type DirectCompactionThrashPhase,
+  type DirectUsageCalibrationState
+} from './pelago-direct-usage-calibration'
 
 /** Threshold (inclusive) at or below which Pelago Direct switches to compact on-demand tool loading. */
 export const COMPACT_TOOLS_CONTEXT_THRESHOLD_TOKENS = 32_768

@@ -15,7 +15,14 @@ import { isFailoverStatusCode, type KeyCooldownTracker } from './model-fabric-ke
 import { waitCancellable, type KeyHealthTracker } from './model-fabric-key-health'
 import type { UpstreamFetchFn } from './model-fabric-pinned-fetch'
 import type { ActiveKeySecret } from './model-fabric-provider-store'
-import { parseOfficialRateLimitHeaders } from './model-fabric-ratelimit-headers'
+import {
+  parseOfficialRateLimitHeaders,
+  parseRateLimitResetAtFromText
+} from './model-fabric-ratelimit-headers'
+import {
+  applyUpstreamCompatGuards,
+  prepareRequestBodyWithCompatCache
+} from './model-fabric-stream-fold'
 import {
   bufferedResponse,
   readBoundedResponseText,
@@ -31,6 +38,8 @@ export type DispatchResult = {
   usedKeyId: string | null
   learnedAuthHeader?: ModelFabricLearnedAuthMode
   attempts: number
+  streamingFallbackUsed?: boolean
+  cacheControlStripped?: boolean
 }
 
 /** Dispatches upstream calls with strategy-ordered keys, header ingestion, and dual-auth learning. */
@@ -76,6 +85,10 @@ export async function dispatchWithKeyFailover(params: {
   let lastError: unknown = null
   let learnedAuthHeader: ModelFabricLearnedAuthMode | undefined
   let attempts = 0
+  const prepared =
+    params.method === 'POST'
+      ? prepareRequestBodyWithCompatCache(params.url, params.body)
+      : { body: params.body, bodyObj: null, hadCacheControl: false }
 
   for (let i = 0; i < candidates.length; i += 1) {
     const candidate = candidates[i]!
@@ -85,7 +98,11 @@ export async function dispatchWithKeyFailover(params: {
     const startedAt = Date.now()
     health?.beginInflight(provider.id, metricKeyId, startedAt)
 
-    const sendOnce = async (overrideSingleAuth?: ModelFabricLearnedAuthMode) => {
+    const sendOnce = async (
+      overrideSingleAuth?: ModelFabricLearnedAuthMode,
+      overrideBody?: Uint8Array,
+      overrideAccept?: string
+    ) => {
       const auth = buildUpstreamAuthHeaders({
         protocol: provider.protocol,
         baseUrl: provider.baseUrl,
@@ -96,11 +113,14 @@ export async function dispatchWithKeyFailover(params: {
         anthropicVersion: params.anthropicVersion,
         anthropicBeta: params.anthropicBeta
       })
+      const baseExtra = overrideAccept
+        ? { ...params.extraHeaders, accept: overrideAccept }
+        : params.extraHeaders
       const res = await fetchUpstream({
         url: params.url,
         method: params.method,
-        headers: mergeUpstreamHeaders(params.extraHeaders, auth.headers),
-        body: params.body,
+        headers: mergeUpstreamHeaders(baseExtra, auth.headers),
+        body: overrideBody ?? prepared.body,
         signal: params.signal,
         ...(params.connectTimeoutMs !== undefined ? { connectTimeoutMs: params.connectTimeoutMs } : {}),
         allowPrivateNetwork: provider.allowPrivateNetwork
@@ -150,6 +170,19 @@ export async function dispatchWithKeyFailover(params: {
         }
       }
 
+      const compat =
+        params.method === 'POST'
+          ? await applyUpstreamCompatGuards({
+              url: params.url,
+              response: res,
+              bodyObj: prepared.bodyObj,
+              hadCacheControl: prepared.hadCacheControl,
+              retrySend: async (nextBody, acceptOverride) =>
+                (await sendOnce(undefined, nextBody, acceptOverride)).res
+            })
+          : { response: res, cacheControlStrippedRetry: false, streamingFallbackUsed: false }
+      res = compat.response
+
       const now = Date.now()
       const rlSnap = parseOfficialRateLimitHeaders(res.headers, now)
       if (rlSnap) {
@@ -169,8 +202,24 @@ export async function dispatchWithKeyFailover(params: {
           continue
         }
       } else if (isFailoverStatusCode(res.status)) {
+        let textCooldownMs: number | undefined
+        if (
+          res.status === 429 &&
+          rlSnap?.retryAfterMs === undefined &&
+          rlSnap?.preemptiveCooldownMs === undefined
+        ) {
+          const errBody = await readBoundedResponseText(res, MAX_ERROR_SNIFF_BYTES)
+          const resetAt = parseRateLimitResetAtFromText(errBody, now)
+          if (resetAt !== undefined && resetAt > now) {
+            textCooldownMs = resetAt - now
+          }
+          res = bufferedResponse(res, errBody)
+        }
         const cooldownMs =
-          rlSnap?.retryAfterMs ?? rlSnap?.preemptiveCooldownMs ?? provider.failover.cooldownMs
+          rlSnap?.retryAfterMs ??
+          rlSnap?.preemptiveCooldownMs ??
+          textCooldownMs ??
+          provider.failover.cooldownMs
         cooldowns.markCooldown(provider.id, metricKeyId, cooldownMs, now)
         health?.recordFailure(provider.id, metricKeyId, res.status === 429 ? 1.5 : 1, now)
         if (hasMore) {
@@ -194,7 +243,14 @@ export async function dispatchWithKeyFailover(params: {
         }
       }
 
-      return { response: res, usedKeyId: candidate?.keyId ?? null, learnedAuthHeader, attempts }
+      return {
+        response: res,
+        usedKeyId: candidate?.keyId ?? null,
+        learnedAuthHeader,
+        attempts,
+        ...(compat.streamingFallbackUsed ? { streamingFallbackUsed: true } : {}),
+        ...(compat.cacheControlStrippedRetry ? { cacheControlStripped: true } : {})
+      }
     } catch (error) {
       if (params.signal?.aborted) {
         throw error

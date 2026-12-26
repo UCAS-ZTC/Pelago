@@ -173,7 +173,7 @@ export async function* readChunksWithStallWatch(
 /** Parses UTF-8 SSE frames from a `ReadableStream` with idle-byte stall watch and frame-size cap. */
 export async function* iterateSseEvents(
   body: ReadableStream<Uint8Array>,
-  options: { signal?: AbortSignal; stallMs?: number; maxEventBytes?: number } = {}
+  options: { signal?: AbortSignal; stallMs?: number; maxEventBytes?: number; onKeepalive?: (comment: string) => void } = {}
 ): AsyncGenerator<SseEvent> {
   const maxEventBytes = options.maxEventBytes ?? DEFAULT_MAX_EVENT_BYTES
   const decoder = new TextDecoder('utf-8')
@@ -181,7 +181,6 @@ export async function* iterateSseEvents(
   let eventName = ''
   let dataLines: string[] = []
   let dataBytes = 0
-
   const flushEvent = (): SseEvent | null => {
     if (dataLines.length === 0) {
       eventName = ''
@@ -193,14 +192,12 @@ export async function* iterateSseEvents(
     dataBytes = 0
     return out
   }
-
   for await (const chunk of readChunksWithStallWatch(body, options)) {
     buffer += decoder.decode(chunk, { stream: true })
     if (buffer.length > maxEventBytes) {
       throw new Error(`SSE line exceeded ${maxEventBytes} characters.`)
     }
-    let nlIdx = buffer.indexOf('\n')
-    while (nlIdx !== -1) {
+    for (let nlIdx = buffer.indexOf('\n'); nlIdx !== -1; nlIdx = buffer.indexOf('\n')) {
       const rawLine = buffer.slice(0, nlIdx)
       buffer = buffer.slice(nlIdx + 1)
       const line = rawLine.endsWith('\r') ? rawLine.slice(0, -1) : rawLine
@@ -209,8 +206,13 @@ export async function* iterateSseEvents(
         if (evt) {
           yield evt
         }
+      } else if (line.startsWith(':')) {
+        options.onKeepalive?.(line.slice(1).trim())
       } else if (line.startsWith('event:')) {
         eventName = line.slice(6).trim()
+        if (/^(?:ping|keepalive|keep-alive|heartbeat)$/i.test(eventName)) {
+          options.onKeepalive?.(eventName)
+        }
       } else if (line.startsWith('data:')) {
         const payload = line.startsWith('data: ') ? line.slice(6) : line.slice(5)
         dataBytes += payload.length
@@ -219,7 +221,6 @@ export async function* iterateSseEvents(
         }
         dataLines.push(payload)
       }
-      nlIdx = buffer.indexOf('\n')
     }
   }
 

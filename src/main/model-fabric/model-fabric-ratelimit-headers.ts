@@ -1,5 +1,15 @@
-// ReDoS-safe parser for official HTTP rate-limit response headers (Retry-After, Anthropic, OpenAI).
+// ReDoS-safe parser for official HTTP rate-limit response headers & bilingual EN/ZH resetAt hints.
 import { parseRetryAfterMs } from './model-fabric-key-cooldown'
+import { parseHttpDateMs } from './model-fabric-ratelimit-reset-text'
+
+export {
+  isQuotaOrRateLimitBody,
+  parseBilingualRateLimitResetAt,
+  parseHttpDateMs,
+  parseRateLimitResetAtFromText,
+  type BilingualResetParseOptions,
+  type ParsedResetAtHint
+} from './model-fabric-ratelimit-reset-text'
 
 const MAX_HEADER_LEN = 128
 const MIN_COOLDOWN_MS = 1_000
@@ -108,7 +118,7 @@ export function parseGoDurationMs(raw: string): number | null {
   return matchedAny && Number.isFinite(totalMs) ? Math.ceil(totalMs) : null
 }
 
-/** Parses an official reset header (ISO-8601, Go duration, epoch s/ms, or delta seconds) to epoch ms. */
+/** Parses an official reset header (ISO-8601, HTTP-date, Go duration, epoch s/ms, or delta seconds) to epoch ms. */
 export function parseRateLimitResetAt(raw: string | null, now: number): number | undefined {
   if (!raw || raw.length > MAX_HEADER_LEN) {
     return undefined
@@ -118,17 +128,19 @@ export function parseRateLimitResetAt(raw: string | null, now: number): number |
     if (!Number.isFinite(num) || num < 0) {
       return undefined
     }
-    if (num >= 1_000_000_000_000) {
-      return Math.round(num)
-    }
-    if (num >= 1_000_000_000) {
-      return Math.round(num * 1_000)
-    }
-    return now + Math.ceil(num * 1_000)
+    return num >= 1_000_000_000_000
+      ? Math.round(num)
+      : num >= 1_000_000_000
+        ? Math.round(num * 1_000)
+        : now + Math.ceil(num * 1_000)
   }
   if (ISO_DATE_RE.test(raw)) {
     const ms = Date.parse(raw)
     return Number.isFinite(ms) ? ms : undefined
+  }
+  const httpDateMs = parseHttpDateMs(raw)
+  if (httpDateMs !== undefined) {
+    return httpDateMs
   }
   const goMs = parseGoDurationMs(raw)
   return goMs !== null ? now + goMs : undefined
@@ -259,20 +271,11 @@ export function parseOfficialRateLimitHeaders(
   const unifiedRejected = unifiedStatus === 'rejected' ? true : undefined
   const u5 = parseNonNegNumber(readBounded(headers, 'anthropic-ratelimit-unified-5h-utilization'))
   const u7 = parseNonNegNumber(readBounded(headers, 'anthropic-ratelimit-unified-7d-utilization'))
-  const r5 = parseRateLimitResetAt(
-    readBounded(headers, 'anthropic-ratelimit-unified-5h-reset'),
-    now
-  )
-  const r7 = parseRateLimitResetAt(
-    readBounded(headers, 'anthropic-ratelimit-unified-7d-reset'),
-    now
-  )
+  const r5 = parseRateLimitResetAt(readBounded(headers, 'anthropic-ratelimit-unified-5h-reset'), now)
+  const r7 = parseRateLimitResetAt(readBounded(headers, 'anthropic-ratelimit-unified-7d-reset'), now)
   const rawUtil = maxDefined(u5, u7)
   const unifiedUtilization = rawUtil !== undefined ? Math.min(rawUtil, 1) : undefined
-  const repReset = parseRateLimitResetAt(
-    readBounded(headers, 'anthropic-ratelimit-unified-reset'),
-    now
-  )
+  const repReset = parseRateLimitResetAt(readBounded(headers, 'anthropic-ratelimit-unified-reset'), now)
   const windowReset = (u7 ?? -1) > (u5 ?? -1) ? (r7 ?? r5) : (r5 ?? r7)
   const unifiedResetAt = repReset ?? windowReset
 
@@ -282,10 +285,7 @@ export function parseOfficialRateLimitHeaders(
     const resetTarget =
       maxDefined(
         unifiedRejected ? unifiedResetAt : undefined,
-        maxDefined(
-          reqRemaining === 0 ? reqResetAt : undefined,
-          tokRemaining === 0 ? tokResetAt : undefined
-        )
+        maxDefined(reqRemaining === 0 ? reqResetAt : undefined, tokRemaining === 0 ? tokResetAt : undefined)
       ) ?? minDefined(reqResetAt, tokResetAt)
     const fromReset = resetTarget !== undefined && resetTarget > now ? resetTarget - now : undefined
     const chosen = retryAfterMs ?? fromReset
@@ -295,9 +295,8 @@ export function parseOfficialRateLimitHeaders(
   }
 
   const hasAny =
-    [retryAfterMs, reqLimit, reqRemaining, tokLimit, tokRemaining, unifiedUtilization].some(
-      (v) => v !== undefined
-    ) || unifiedRejected === true
+    [retryAfterMs, reqLimit, reqRemaining, tokLimit, tokRemaining, unifiedUtilization].some((v) => v !== undefined) ||
+    unifiedRejected === true
   if (!hasAny) {
     return null
   }

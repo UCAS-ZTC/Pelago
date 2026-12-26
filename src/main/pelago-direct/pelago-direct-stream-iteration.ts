@@ -10,6 +10,14 @@ import type {
 import type { StructuredAgentSessionEventSink } from '../native-chat/agent-session-wire/journal-ingress/structured-agent-session-event-sink'
 import { StructuredAgentSessionLiveTextRows } from '../native-chat/agent-session-wire/journal-ingress/structured-agent-session-live-text-rows'
 import { allocateUniqueCallId, buildDirectJournalIdentity } from './pelago-direct-journal-input'
+import type {
+  DirectStreamWatchdog,
+  DirectStreamWatchdogOptions
+} from './pelago-direct-stream-watchdog'
+import {
+  iterateStreamEventsWithWatchdog,
+  resolveStreamWatchdog
+} from './pelago-direct-stream-watchdog-runner'
 
 const LIVE_PUBLISH_INTERVAL_MS = 60
 
@@ -53,20 +61,14 @@ export async function streamDirectIteration(params: {
   stream: ModelFabricInProcessStreamResult
   iteration: number
   seenCallIds?: Set<string>
+  watchdog?: DirectStreamWatchdog | DirectStreamWatchdogOptions
 }): Promise<DirectStreamIterationResult> {
   const { agent, sessionId, turnScope, sink, signal, stream, iteration } = params
   const seenCallIds = params.seenCallIds ?? new Set<string>()
   const modelLabel = `${stream.providerId}/${stream.modelId}`
-  const msgIdentity = buildDirectJournalIdentity(
-    agent,
-    sessionId,
-    `pd-msg:${randomUUID()}:${iteration}`
-  )
-  const thinkIdentity = buildDirectJournalIdentity(
-    agent,
-    sessionId,
-    `pd-think:${randomUUID()}:${iteration}`
-  )
+  const msgIdentity = buildDirectJournalIdentity(agent, sessionId, `pd-msg:${randomUUID()}:${iteration}`)
+  const thinkIdentity = buildDirectJournalIdentity(agent, sessionId, `pd-think:${randomUUID()}:${iteration}`)
+  const { watchdog, owned: ownedWatchdog } = resolveStreamWatchdog(params.watchdog)
   let text = ''
   let thinking = ''
   let streamError: string | undefined
@@ -142,7 +144,13 @@ export async function streamDirectIteration(params: {
   }
 
   try {
-    for await (const ev of stream.events) {
+    for await (const ev of iterateStreamEventsWithWatchdog({
+      events: stream.events,
+      signal,
+      watchdog,
+      ownedWatchdog,
+      subscribeKeepalive: stream.subscribeKeepalive
+    })) {
       if (signal.aborted) {
         break
       }

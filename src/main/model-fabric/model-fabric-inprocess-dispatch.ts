@@ -41,6 +41,8 @@ import {
   mergeStreamUsage,
   type ModelFabricStreamEvent
 } from './model-fabric-stream-ir-types'
+import { isSseContentTypeOrBody, tapSseKeepaliveFrames } from './model-fabric-gateway-compat-guards'
+import { createKeepaliveStreamBridge, decodeSseBufferAsIrResponse } from './model-fabric-stream-fold'
 import { guardOutboundIrToolCatalog } from './model-fabric-tool-catalog-guard'
 
 export {
@@ -63,6 +65,7 @@ export type ModelFabricInProcessStreamResult = {
   protocol: ModelFabricProtocol
   events: AsyncGenerator<ModelFabricStreamEvent>
   getUsage: () => ModelFabricIrUsage
+  subscribeKeepalive?: (fn: () => void) => () => void
 }
 
 export type ModelFabricInProcessTextResult = {
@@ -125,20 +128,28 @@ export async function completeIrInProcess(
   try {
     const { provider, modelId } = opened.target
     const buf = await readSafeInProcessBody(deps, opened)
-    const json = parseJsonObjectResponse(
-      buf,
-      provider.protocol,
-      opened.plan.allSecrets,
-      provider.id,
-      opened.response.headers.get('content-type') ?? undefined
-    )
-    const response = opened.ollamaNative
-      ? decodeOllamaNativeChatResponse(json, modelId)
-      : parseResponseToIr(provider.protocol, json, modelId)
+    const contentType = opened.response.headers.get('content-type') ?? undefined
     const cacheAcc = emptyCacheSignal()
-    if (provider.protocol === 'anthropic-messages') {
-      mergeCacheSignalMax(cacheAcc, extractAnthropicCacheSignal(json.usage))
-    }
+    const response =
+      !opened.ollamaNative && isSseContentTypeOrBody(contentType, buf)
+        ? await decodeSseBufferAsIrResponse({
+            buf,
+            protocol: provider.protocol,
+            modelId,
+            parser: getStreamParser(provider.protocol),
+            signal: opened.controller.signal,
+            stallMs: deps.stallMs,
+            onCacheSignal: (sig) => mergeCacheSignalMax(cacheAcc, sig)
+          })
+        : (() => {
+            const json = parseJsonObjectResponse(buf, provider.protocol, opened.plan.allSecrets, provider.id, contentType)
+            if (provider.protocol === 'anthropic-messages') {
+              mergeCacheSignalMax(cacheAcc, extractAnthropicCacheSignal(json.usage))
+            }
+            return opened.ollamaNative
+              ? decodeOllamaNativeChatResponse(json, modelId)
+              : parseResponseToIr(provider.protocol, json, modelId)
+          })()
     const isAlive = () => !deps.isClosed() && !opened.controller.signal.aborted
     if (!isAlive()) {
       if (hasAnyIrUsage(response.usage)) {
@@ -156,18 +167,8 @@ export async function completeIrInProcess(
     if (isAlive()) {
       recordInProcessAffinityAndUsage(deps, meta, opened, response.usage, cacheAcc)
     }
-    const text = response.parts
-      .filter((p) => p.kind === 'text')
-      .map((p) => p.text)
-      .join('')
-    return {
-      providerId: provider.id,
-      modelId,
-      protocol: provider.protocol,
-      text,
-      response,
-      usage: response.usage
-    }
+    const text = response.parts.filter((p) => p.kind === 'text').map((p) => p.text).join('')
+    return { providerId: provider.id, modelId, protocol: provider.protocol, text, response, usage: response.usage }
   } finally {
     opened.release()
   }
@@ -187,6 +188,10 @@ export async function streamIrInProcess(
   const cacheAcc = emptyCacheSignal()
   const contentType = (opened.response.headers.get('content-type') ?? '').toLowerCase()
   const isSse = contentType.includes('text/event-stream') && opened.response.body !== null
+  const keepaliveBridge =
+    isSse && !opened.ollamaNative && opened.response.body
+      ? createKeepaliveStreamBridge(opened.response.body, tapSseKeepaliveFrames)
+      : null
 
   let disposed = false
   const partialTracker = createStreamUsageFallbackTracker(opened.approxInputTokens)
@@ -208,9 +213,7 @@ export async function streamIrInProcess(
         void opened.response.body?.cancel().catch(() => undefined)
       }
       if (settled && hasAnyIrUsage(settled.usage)) {
-        recordInProcessAffinityAndUsage(
-          deps, meta, opened, settled.usage, cacheAcc, false, settled.estimated
-        )
+        recordInProcessAffinityAndUsage(deps, meta, opened, settled.usage, cacheAcc, false, settled.estimated)
       }
     }
     opened.release()
@@ -235,7 +238,7 @@ export async function streamIrInProcess(
       } else if (isSse && opened.response.body) {
         const parser = getStreamParser(provider.protocol)
         source = redactStreamErrors(
-          parser(opened.response.body, {
+          parser(keepaliveBridge ? keepaliveBridge.body : opened.response.body, {
             model: modelId,
             signal: opened.controller.signal,
             stallMs: deps.stallMs,
@@ -276,10 +279,7 @@ export async function streamIrInProcess(
         } else if (ev.kind !== 'stream_error') {
           partialTracker.markEventSeen()
         }
-        if (
-          (ev.kind === 'stream_start' || ev.kind === 'usage_delta' || ev.kind === 'stream_end') &&
-          ev.usage
-        ) {
+        if ((ev.kind === 'stream_start' || ev.kind === 'usage_delta' || ev.kind === 'stream_end') && ev.usage) {
           mergeStreamUsage(accUsage, ev.usage, cumulative)
         }
         if (ev.kind === 'stream_end' && ev.stopReason !== 'incomplete') {
@@ -292,16 +292,14 @@ export async function streamIrInProcess(
     }
   })()
 
-  const guarded = guardUnstartedAsyncGenerator(inner, opened.controller.signal, () =>
-    dispose(false)
-  )
+  const guarded = guardUnstartedAsyncGenerator(inner, opened.controller.signal, () => dispose(false))
   clearPreStartAbort = guarded.clearPreStartAbort
-
   return {
     providerId: provider.id,
     modelId,
     protocol: provider.protocol,
     events: guarded.events,
-    getUsage: () => partialTracker.settle(accUsage)?.usage ?? { ...accUsage }
+    getUsage: () => partialTracker.settle(accUsage)?.usage ?? { ...accUsage },
+    ...(keepaliveBridge ? { subscribeKeepalive: keepaliveBridge.subscribeKeepalive } : {})
   }
 }
