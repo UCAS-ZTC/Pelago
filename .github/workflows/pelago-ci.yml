@@ -80,11 +80,17 @@ jobs:
             src/main/pelago-direct
             src/main/pelago-grounding
             src/main/pelago-a2a
+            src/main/pelago-presentations
+            src/main/references
+            src/main/support
+            src/main/window/pip
+            src/main/window/quick-chat
             src/main/bots/pelago-pipelines
             src/main/bots/pelago-artifacts
             src/main/bots/pelago-model-routing
             src/main/bots/pelago-org
             src/main/bots/pelago-pr-ci
+            src/main/bots/pelago-thread-brief
             src/main/bots/pelago-vault
             src/main/bots/ztc-cards
             src/main/bots/ztc-events
@@ -97,16 +103,24 @@ jobs:
             src/shared/im-bridge
             src/shared/model-fabric
             src/shared/pelago-a2a
+            src/shared/pelago-presentations
+            src/shared/references
+            src/shared/support
+            src/shared/window-surfaces
             src/shared/ztc-bots
             src/shared/ztc-cards
             src/shared/ztc-events
             src/renderer/src/components/bots
+            src/renderer/src/components/focus-capsule
             src/renderer/src/components/pelago-a2a
             src/renderer/src/components/pelago-drafts
             src/renderer/src/components/pelago-evidence
             src/renderer/src/components/pelago-im-bridge
             src/renderer/src/components/pelago-org
             src/renderer/src/components/pelago-pipelines
+            src/renderer/src/components/pelago-support
+            src/renderer/src/components/pip
+            src/renderer/src/components/quick-chat
             src/renderer/src/components/settings/bots/ztc-shared
             src/renderer/src/components/ztc-dashboard
             src/renderer/src/components/ztc-events
@@ -118,12 +132,16 @@ jobs:
           )
           PELAGO_RENDERER_DIRS=(
             src/renderer/src/components/bots
+            src/renderer/src/components/focus-capsule
             src/renderer/src/components/pelago-a2a
             src/renderer/src/components/pelago-drafts
             src/renderer/src/components/pelago-evidence
             src/renderer/src/components/pelago-im-bridge
             src/renderer/src/components/pelago-org
             src/renderer/src/components/pelago-pipelines
+            src/renderer/src/components/pelago-support
+            src/renderer/src/components/pip
+            src/renderer/src/components/quick-chat
             src/renderer/src/components/settings/bots/ztc-shared
             src/renderer/src/components/ztc-dashboard
             src/renderer/src/components/ztc-events
@@ -164,6 +182,9 @@ jobs:
             config/scripts/static-analysis/ratchets/native-chat/check-send-key-identity-ratchet.test.mjs \
             src/main/pelago-grounding \
             src/main/pelago-a2a \
+            src/main/pelago-presentations \
+            src/main/references \
+            src/main/support \
             src/main/ipc/settings/shared-draft-storage.test.ts \
             src/main/ipc/plugins/plugin-applied-theme-snapshot-ipc.test.ts \
             src/main/persistence/applying-settings/terminal-settings-migrations.test.ts \
@@ -174,6 +195,7 @@ jobs:
             src/main/model-fabric \
             src/main/bots/pelago-org \
             src/main/bots/pelago-pr-ci \
+            src/main/bots/pelago-thread-brief \
             src/main/bots/ztc-cards \
             src/main/bots/ztc-shared \
             src/main/bots/ztc-events \
@@ -199,6 +221,7 @@ jobs:
             src/main/runtime/rpc/methods/pelago-model-finops-method.test.ts \
             src/main/runtime/rpc/methods/pelago-model-routing-owner-auth.test.ts \
             src/main/runtime/rpc/methods/pelago-artifacts-methods.security.test.ts \
+            src/main/runtime/rpc/methods/pelago-support-methods.test.ts \
             src/main/runtime/rpc/methods/mcp-servers.test.ts \
             src/main/text-generation/pelago-direct-text-generation.test.ts \
             src/main/uninstall/pelago-w2a-main-fixes.test.ts \
@@ -214,6 +237,8 @@ jobs:
             src/main/updater/releases/updater-release-feed-fetch.test.ts \
             src/main/updater/releases/updater-daemon-protocol-guard.test.ts \
             src/main/window/desktop-integration/app-icon.test.ts \
+            src/main/window/pip \
+            src/main/window/quick-chat \
             src/main/menu/register-app-menu.test.ts \
             src/main/orca-profiles/cloud-auth/profile-cloud-service.test.ts \
             src/main/rate-limits/service/service-pelago-plan-a-gating.test.ts \
@@ -260,8 +285,10 @@ jobs:
             src/renderer/src/components/new-workspace/composer/new-workspace-pelago-direct-eligibility.test.ts \
             src/renderer/src/components/native-chat-recovery/toast/PelagoUpdateRecoveryToastHost.test.tsx \
             src/renderer/src/components/native-chat/attachments/chips/native-chat-failed-attachment-retry.test.tsx \
+            src/renderer/src/components/native-chat/composer/native-chat-composer-w2-01.test.tsx \
             src/renderer/src/components/native-chat/composer/submit/native-chat-morph-coyote-guard.test.tsx \
             src/renderer/src/components/native-chat/conversation/turns/native-chat-ttft-estimate.test.tsx \
+            src/renderer/src/components/native-chat/mentions/PelagoReferenceChip.test.tsx \
             src/renderer/src/components/native-chat/messages/diagnostics/provider-error-summary.test.tsx \
             src/renderer/src/components/native-chat/messages/notices/NativeChatNoticeRow.test.tsx \
             src/renderer/src/components/native-chat/messages/notices/pelago-direct-notice-i18n.test.ts \
@@ -276,6 +303,7 @@ jobs:
             src/renderer/src/components/bots/ImportBotDialog.test.tsx \
             src/renderer/src/components/bots/NewBotDialog.target-department.test.tsx \
             src/renderer/src/components/bots/items/ItemAutomationChip.test.tsx \
+            src/renderer/src/components/focus-capsule \
             src/renderer/src/components/mobile/MobilePageContent.standalone.test.tsx \
             src/renderer/src/components/onboarding/AgentStep.pelago-policy.test.tsx \
             src/renderer/src/components/pelago-a2a \
@@ -284,6 +312,7 @@ jobs:
             src/renderer/src/components/pelago-im-bridge \
             src/renderer/src/components/pelago-org \
             src/renderer/src/components/pelago-pipelines \
+            src/renderer/src/components/quick-chat \
             src/renderer/src/components/right-sidebar/checks-panel/panel/use-checks-panel-visibility.test.ts \
             src/renderer/src/components/right-sidebar/file-explorer/selection/useFileExplorerKeys.test.ts \
             src/renderer/src/components/right-sidebar/source-control/listing/use-worktree-context.test.tsx \
