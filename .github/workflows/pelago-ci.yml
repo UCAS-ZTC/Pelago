@@ -233,6 +233,7 @@ jobs:
             src/main/ai-vault/discovery/pelago-direct-and-external-gate.test.ts \
             src/main/cli/packaged-assets/bundled-cli-launcher-path.test.ts \
             src/main/ipc/orca-uninstall.test.ts \
+            src/main/ipc/os-file-drag-out.test.ts \
             src/main/runtime/rpc/methods/lazy-rpc-method-registry.test.ts \
             src/main/runtime/rpc/methods/pelago-bot-create-governance.test.ts \
             src/main/runtime/rpc/methods/pelago-draft-cas-rpc.test.ts \
