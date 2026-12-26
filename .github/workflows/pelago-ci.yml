@@ -191,7 +191,9 @@ jobs:
             src/main/startup/profile-startup/dev-instance-identity.test.ts \
             src/main/startup/windows-startup/windows-app-data-path.test.ts \
             src/main/startup/open-routing/orca-protocol-registration.test.ts \
+            src/main/startup/open-routing/os-opened-folders.test.ts \
             src/main/startup/deep-link-state.test.ts \
+            src/main/windows/windows-explorer-context-menu.test.ts \
             src/main/power/system-resume-lifecycle.test.ts \
             src/main/host/safe-storage-availability.test.ts \
             src/main/updater/lifecycle/windows-update-install-directory.test.ts \
@@ -240,14 +242,18 @@ jobs:
             src/renderer/src/components/automations/authoring/AutomationBotTargetFields.test.tsx \
             src/renderer/src/components/cmd-j/pelago-quick-actions-policy.test.tsx \
             src/renderer/src/components/new-workspace/composer/new-workspace-pelago-direct-eligibility.test.ts \
+            src/renderer/src/components/native-chat-recovery/toast/PelagoUpdateRecoveryToastHost.test.tsx \
             src/renderer/src/components/native-chat/attachments/chips/native-chat-failed-attachment-retry.test.tsx \
             src/renderer/src/components/native-chat/composer/submit/native-chat-morph-coyote-guard.test.tsx \
             src/renderer/src/components/native-chat/conversation/turns/native-chat-ttft-estimate.test.tsx \
             src/renderer/src/components/native-chat/messages/diagnostics/provider-error-summary.test.tsx \
+            src/renderer/src/components/native-chat/messages/notices/NativeChatNoticeRow.test.tsx \
             src/renderer/src/components/native-chat/messages/notices/pelago-direct-notice-i18n.test.ts \
+            src/renderer/src/components/native-chat/pane/actions/revoke-tool-permissions-ui.test.tsx \
             src/renderer/src/components/native-chat/prompts/native-chat-question-draft-recovery.test.tsx \
             src/renderer/src/components/native-chat/prompts/native-chat-typing-approval-guard.test.tsx \
             src/renderer/src/components/settings/advanced/PelagoStorageDiagnosticsCard.test.tsx \
+            src/renderer/src/components/settings/advanced/PelagoWindowsIntegrationCard.test.tsx \
             src/renderer/src/components/settings/advanced/account-deletion/DeleteAccountDialogContent.test.tsx \
             src/renderer/src/components/bots/bot-connectors.test.tsx \
             src/renderer/src/components/bots/ImportBotDialog.test.tsx \
