@@ -142,7 +142,7 @@ export function PelagoUpdateRecoveryToast({
       </div>
       {expanded ? (
         <div id={listId} className="border-t border-border px-2 py-1.5">
-          <ul className="max-h-56 space-y-1 overflow-y-auto text-xs">
+          <ul className="max-h-56 space-y-1 overflow-y-auto scrollbar-sleek text-xs">
             {snapshot.directSessions.map((item) => (
               <li
                 key={`direct:${item.sessionId}`}

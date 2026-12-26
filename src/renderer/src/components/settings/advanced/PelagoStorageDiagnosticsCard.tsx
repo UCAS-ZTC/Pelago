@@ -79,10 +79,9 @@ export function PelagoStorageDiagnosticsCard(): React.JSX.Element {
             : translate('pelago.storage.loadError', 'Could not read local storage diagnostics.')
         )
       }
-    } finally {
-      if (mountedRef.current) {
-        setLoading(false)
-      }
+    }
+    if (mountedRef.current) {
+      setLoading(false)
     }
   }, [isWebClient, mountedRef])
 
@@ -102,32 +101,31 @@ export function PelagoStorageDiagnosticsCard(): React.JSX.Element {
         'pelago.storage.reclaim',
         {}
       )
-      if (!mountedRef.current) {
-        return
+      if (mountedRef.current) {
+        setLastReclaim(result)
+        const message =
+          result.reclaimedBytes > 0
+            ? t(
+                'pelago.storage.reclaimedBanner',
+                'Reclaimed {{reclaimed}} ({{before}} → {{after}}) across {{count}} databases.',
+                {
+                  reclaimed: formatBytes(result.reclaimedBytes),
+                  before: formatBytes(result.beforeBytes),
+                  after: formatBytes(result.afterBytes),
+                  count: result.databaseCount
+                }
+              )
+            : t(
+                'pelago.storage.alreadyCompactBanner',
+                'Checked {{count}} databases ({{after}}) — storage is already compact.',
+                {
+                  count: result.databaseCount,
+                  after: formatBytes(result.afterBytes)
+                }
+              )
+        toast.success(message)
+        await loadDiagnostics()
       }
-      setLastReclaim(result)
-      const message =
-        result.reclaimedBytes > 0
-          ? t(
-              'pelago.storage.reclaimedBanner',
-              'Reclaimed {{reclaimed}} ({{before}} → {{after}}) across {{count}} databases.',
-              {
-                reclaimed: formatBytes(result.reclaimedBytes),
-                before: formatBytes(result.beforeBytes),
-                after: formatBytes(result.afterBytes),
-                count: result.databaseCount
-              }
-            )
-          : t(
-              'pelago.storage.alreadyCompactBanner',
-              'Checked {{count}} databases ({{after}}) — storage is already compact.',
-              {
-                count: result.databaseCount,
-                after: formatBytes(result.afterBytes)
-              }
-            )
-      toast.success(message)
-      await loadDiagnostics()
     } catch (err) {
       if (mountedRef.current) {
         const msg =
@@ -140,10 +138,9 @@ export function PelagoStorageDiagnosticsCard(): React.JSX.Element {
         setError(msg)
         toast.error(msg)
       }
-    } finally {
-      if (mountedRef.current) {
-        setReclaiming(false)
-      }
+    }
+    if (mountedRef.current) {
+      setReclaiming(false)
     }
   }
 

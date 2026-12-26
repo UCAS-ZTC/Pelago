@@ -80,9 +80,8 @@ function ConnectedPelagoUpdateRecoveryToast({
             ? error.message
             : t('pelago.updateRecovery.resumeFailed', 'Failed to resume interrupted tasks.')
         )
-      } finally {
-        setResuming(false)
       }
+      setResuming(false)
     },
     [closeToast, resuming, t]
   )
@@ -93,11 +92,10 @@ function ConnectedPelagoUpdateRecoveryToast({
       await callRuntimeRpc(LOCAL_TARGET, 'agentSession.updateRecoveryDismiss', {})
     } catch {
       // Best-effort dismissal; still close the toast.
-    } finally {
-      setResuming(false)
-      setSnapshot(null)
-      closeToast()
     }
+    setResuming(false)
+    setSnapshot(null)
+    closeToast()
   }, [closeToast])
 
   if (!snapshot) {

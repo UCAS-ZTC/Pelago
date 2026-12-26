@@ -99,17 +99,20 @@ export function useSubmenuSafeTriangle({
   }, [])
 
   const scheduleCheck = useCallback((): void => {
-    cancelClose()
-    timerRef.current = window.setTimeout(() => {
-      timerRef.current = undefined
-      const pointer = lastPointerRef.current
-      const rect = getRectRef.current()
-      if (getTracker().shouldHold(pointer, rect)) {
-        scheduleCheck()
-        return
-      }
-      onCloseRef.current()
-    }, graceMs)
+    const armTimer = (): void => {
+      cancelClose()
+      timerRef.current = window.setTimeout(() => {
+        timerRef.current = undefined
+        const pointer = lastPointerRef.current
+        const rect = getRectRef.current()
+        if (getTracker().shouldHold(pointer, rect)) {
+          armTimer()
+          return
+        }
+        onCloseRef.current()
+      }, graceMs)
+    }
+    armTimer()
   }, [cancelClose, getTracker, graceMs])
 
   const requestClose = useCallback(

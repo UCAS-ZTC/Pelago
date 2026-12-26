@@ -1,8 +1,9 @@
 // Shared RPC contracts and DTOs for Pelago SQLite storage diagnostics & one-click Reclaim Space.
 import { z } from 'zod'
+import { lazyZodSchema } from '../schema/lazy-zod-schema'
 
-export const PelagoStorageDiagnosticsParams = z.object({}).strict()
-export const PelagoStorageReclaimParams = z.object({}).strict()
+export const PelagoStorageDiagnosticsParams = lazyZodSchema(() => z.object({}).strict())
+export const PelagoStorageReclaimParams = lazyZodSchema(() => z.object({}).strict())
 
 export type PelagoStorageDatabaseCategory =
   | 'company-org'

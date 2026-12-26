@@ -60,9 +60,8 @@ export function useRevokeToolPermissions(
               'Could not revoke tool permissions.'
             )
       )
-    } finally {
-      setPending(false)
     }
+    setPending(false)
   }, [executionHostId, pending, sessionId, t])
 
   return { pending, revoke }
