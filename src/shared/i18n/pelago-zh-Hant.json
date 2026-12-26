@@ -6057,6 +6057,21 @@
       },
       "wsl": {
         "unavailableTooltip": "目前主機未偵測到可用的 WSL 發行版。"
+      },
+      "quickChat": {
+        "sectionTitle": "快捷對話與子母畫面監控",
+        "enableTitle": "全域懸浮快捷對話（問總裁助理）",
+        "enableDesc": "在任意應用程式中使用全域快速鍵呼出懸浮「問總裁助理」視窗。",
+        "shortcutTitle": "全域快捷對話快速鍵",
+        "shortcutDesc": "支援全域組合鍵（如 CommandOrControl+Shift+Space），已佔用衝突時自動避讓。",
+        "shortcutConflict": "該快速鍵不可用或已被其他應用程式佔用，請切換其他預設組合。",
+        "openNow": "立即呼出",
+        "foregroundContextTitle": "附帶目前前景視窗標題標籤（需手動開啟）",
+        "foregroundContextDesc": "隱私優先預設關閉。開啟後僅讀取目前前景應用程式名稱與視窗標題作為可移除標籤，絕不錄影。"
+      },
+      "pip": {
+        "enableTitle": "不搶焦點子母畫面（PiP）員工監控",
+        "enableDesc": "AI 員工執行受控瀏覽器或桌面自動化時，在右下角顯示不搶焦點的懸浮預覽，支援一鍵急停與接管操作。"
       }
     },
     "cmdJ": {
@@ -9157,6 +9172,41 @@
         "copyBtn": "複製",
         "exportBtn": "匯出"
       }
+    },
+    "quickChat": {
+      "title": "問總裁助理",
+      "directFallbackHint": "目前使用 Pelago Direct（在團隊中指派總裁助理即可直連）",
+      "toggleForegroundContext": "切換前景視窗上下文標籤",
+      "foregroundContextOn": "已開啟前景視窗標題上下文（點擊關閉）",
+      "foregroundContextOff": "前景視窗上下文預設關閉（隱私優先；點擊手動開啟）",
+      "expandToMain": "展開至 Pelago 主視窗",
+      "close": "隱藏快捷對話",
+      "emptyTitle": "隨時直連你的總裁助理",
+      "emptyHint": "隨手發問或派發任務，隨時一鍵展開至 Pelago 主視窗繼續對話。",
+      "removeContextChip": "移除目前視窗上下文",
+      "inputPlaceholder": "向總裁助理發問…（Enter 傳送，Esc 隱藏）",
+      "send": "傳送訊息",
+      "dispatchedToChief": "已送達 {{name}}。點擊展開可在 Pelago 主視窗跟進即時對話。",
+      "dispatchFailed": "暫時無法開啟 {{name}}，請展開至 Pelago 主視窗繼續。",
+      "dispatchFallbackNotice": "訊息已同步至 Pelago，請展開至主視窗繼續。",
+      "directFallbackDelivered": "尚未設定總裁助理，已在主視窗開啟 Pelago Direct，點擊展開繼續。"
+    },
+    "focusCapsule": {
+      "workingStatus": "AI 正在處理…",
+      "idleStatus": "AI 就緒",
+      "openPrompt": "向 AI 提問…",
+      "askPlaceholder": "問 AI…",
+      "expandPane": "展開完整 AI 對話面板",
+      "inputPlaceholder": "圍繞目前工作區向 AI 提問…",
+      "sendPrompt": "傳送指令",
+      "collapse": "收合懸浮膠囊"
+    },
+    "pip": {
+      "defaultTitle": "AI 自動化監控",
+      "dismiss": "關閉監控視窗",
+      "awaitingFrame": "正在即時監控 AI 操作畫面…",
+      "emergencyStop": "急停",
+      "takeover": "接管操作"
     }
   },
   "crashReport": {

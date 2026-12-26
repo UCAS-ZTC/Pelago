@@ -29,6 +29,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { DefaultWindowsProjectRuntimeSetting } from './project-runtime/DefaultWindowsProjectRuntimeSetting'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { GeneralConfirmationsSection } from './GeneralConfirmationsSection'
+import { GeneralQuickChatSection } from './GeneralQuickChatSection'
 import { GeneralSearchResults } from './GeneralSearchResults'
 import { getGeneralSubPageTitle, type GeneralSubPage } from './general-sub-pages'
 import { useOpenInMenuDraft } from './OpenInMenuSetting'
@@ -251,6 +252,7 @@ function GeneralRootSettings({
         </SettingsGroup>
       ) : null}
       <GeneralConfirmationsSection settings={settings} updateSettings={updateSettings} />
+      <GeneralQuickChatSection settings={settings} updateSettings={updateSettings} />
       {showNavigation || matchesSettingsSearch(query, autoSaveEntries) ? (
         <SettingsGroup
           title={t('auto.components.settings.GeneralEditorSettingsSection.45c6e85c4d', 'Editor')}

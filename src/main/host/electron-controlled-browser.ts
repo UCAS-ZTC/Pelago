@@ -10,6 +10,11 @@ import type {
 } from '../pelago-direct/pelago-direct-browser-port'
 import { executeControlledBrowserActionOnPage } from './electron-controlled-browser-actions'
 import {
+  clearAllControlledBrowserPipMonitors,
+  clearControlledBrowserPipMonitor,
+  publishControlledBrowserPipUpdate
+} from './electron-controlled-browser-pip'
+import {
   closeOwnerControlledBrowserWindow,
   isOwnerControlledBrowserLoginWindowOpen,
   openOwnerControlledBrowserWindow
@@ -57,6 +62,7 @@ function ensureIdleReaper(): void {
 }
 
 function disposePageState(sessionId: string): boolean {
+  clearControlledBrowserPipMonitor(sessionId)
   const page = pagesBySession.get(sessionId)
   if (!page) {
     return false
@@ -138,6 +144,9 @@ export const electronControlledBrowserBridge: ControlledBrowserHostBridge = {
     const run = page.opChain.then(async () => {
       try {
         result = await executeControlledBrowserActionOnPage(page, request)
+        void publishControlledBrowserPipUpdate(page, request, result, () => {
+          disposePageState(request.sessionId)
+        }).catch(() => undefined)
       } catch (err) {
         result = {
           ok: false,
@@ -182,6 +191,7 @@ export const electronControlledBrowserBridge: ControlledBrowserHostBridge = {
     for (const sessionId of Array.from(pagesBySession.keys())) {
       disposePageState(sessionId)
     }
+    clearAllControlledBrowserPipMonitors()
     await closeOwnerControlledBrowserWindow()
     await flushControlledBrowserCookies()
     await shutdownControlledBrowserSessionProxy()

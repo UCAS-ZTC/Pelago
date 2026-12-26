@@ -18,6 +18,7 @@ import { DESKTOP_TERMINAL_SCROLLBACK_ROWS_DEFAULT } from '../terminal/replay/ter
 import { NESTED_WORKER_MAX_DEPTH_DEFAULT } from '../orchestration/workers/nested-worker-depth'
 import { DEFAULT_TERMINAL_DIVIDER_DARK, DEFAULT_TERMINAL_DIVIDER_LIGHT, DEFAULT_TERMINAL_THEME_DARK, DEFAULT_TERMINAL_THEME_LIGHT } from '../terminal-themes/terminal-theme-defaults'
 import { getDefaultWorkspaceCleanupRules } from '../workspace-cleanup/workspace-cleanup-policy'
+import { DEFAULT_QUICK_CHAT_SHORTCUT } from '../window-surfaces/quick-chat-types'
 
 export function buildDefaultSettings(args: {
   workspaceDir: string
@@ -303,6 +304,10 @@ export function buildDefaultSettings(args: {
     // Local-only QR pairing & offline defaults avoid outbound cloud/updater traffic until explicitly opted in.
     mobilePairingConnectionMode: 'local-only',
     pelagoCloudCompatEnabled: false,
+    quickChatEnabled: true,
+    quickChatShortcut: DEFAULT_QUICK_CHAT_SHORTCUT,
+    quickChatForegroundContextEnabled: false,
+    pipMonitorEnabled: true,
     checkAgentCliUpdates: false,
     mobilePairingCustomAddress: null,
     mobilePairingCustomAddresses: [],

@@ -40,6 +40,7 @@ import type { GiteaGlobalSettings } from '../source-control/gitea-settings'
 import type { ManagedAccountNameSettings } from '../agent-accounts/managed-account-display-names'
 import type { NewTabMenuSettings } from '../new-tab-menu/new-tab-menu-layout'
 import type { UiLanguageSettings } from '../i18n/ui-language-settings'
+import type { QuickChatGlobalSettings } from '../window-surfaces/quick-chat-types'
 import type { ChatDeleteSettings } from '../agent-session/chat-deletion/orca-chat-delete'
 import type { UpdateGlobalSettings } from '../updater/automatic-update-mode'
 import type { TuiAgent } from '../agent-launch/catalog/tui-agent'
@@ -97,6 +98,7 @@ export type GlobalSettingsBase = AntigravityChatAuthSettings &
   ManagedAccountNameSettings &
   NewTabMenuSettings &
   UiLanguageSettings &
+  QuickChatGlobalSettings &
   ChatDeleteSettings &
   FloatingWorkspaceRolloutSettings & {
     experimentalAccountSwitching?: boolean

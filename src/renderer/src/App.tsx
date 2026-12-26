@@ -19,6 +19,8 @@ import { isWebClientLocation } from './app-shell/platform/web-client-location'
 import { AppBackgroundServices } from './app-shell/AppBackgroundServices'
 import { AppRootSurfaces } from './app-shell/AppRootSurfaces'
 import { PelagoZenExitPill } from './app-shell/appearance/PelagoZenExitPill'
+import { QuickChatMainBridge } from './components/quick-chat/QuickChatMainBridge'
+import { FocusChatCapsuleHost } from './components/focus-capsule/FocusChatCapsuleHost'
 import { AppWorkspaceShell } from './app-shell/AppWorkspaceShell'
 import { WindowControls } from './app-shell/chrome/WindowControls'
 import {
@@ -180,6 +182,8 @@ function App(): React.JSX.Element {
       </TooltipProvider>
       {!managedAuthBlocked && (
         <>
+          <QuickChatMainBridge />
+          <FocusChatCapsuleHost />
           <PelagoZenExitPill />
           <SkillFreshnessNudge />
           {/* One account-link confirm at a time, over whatever screen the owner is on. */}

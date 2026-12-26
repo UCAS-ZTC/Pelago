@@ -12,6 +12,8 @@ import {
 import { quitTeardownStartGate } from './quit-teardown-start-gate'
 import { setUnreadDockBadgeCount } from '../../dock/unread-badge'
 import { destroySystemTray } from '../../tray/system-tray'
+import { disposeQuickChatLifecycle } from '../../window/quick-chat/quick-chat-ipc'
+import { disposeAllPipMonitors } from '../../window/pip/pip-window-stack'
 import { waitForMacMenuBarRetirement } from '../../tray/mac-menu-bar-tray'
 import { applyTeamPolicyBeforeQuit, isQuittingForUpdate } from '../../updater/updater-service-slot'
 import { recordUpdaterLifecycle } from '../../updater/updater-lifecycle-diagnostics'
@@ -62,6 +64,8 @@ function stopNativeObserversAndTray(updateQuitInProgress: boolean): void {
     )
   }
   // Remove the Windows tray icon only after renderer vetoes are past.
+  disposeQuickChatLifecycle()
+  disposeAllPipMonitors()
   destroySystemTray()
   setUnreadDockBadgeCount(0)
 }

@@ -6057,6 +6057,21 @@
       },
       "wsl": {
         "unavailableTooltip": "当前主机未检测到可用的 WSL 发行版。"
+      },
+      "quickChat": {
+        "sectionTitle": "快捷对话与画中画监控",
+        "enableTitle": "全局悬浮快捷对话（问总裁助理）",
+        "enableDesc": "在任意应用中使用全局快捷键呼出悬浮“问总裁助理”窗口。",
+        "shortcutTitle": "全局快捷对话快捷键",
+        "shortcutDesc": "支持全局组合键（如 CommandOrControl+Shift+Space），已占用冲突时自动避让。",
+        "shortcutConflict": "该快捷键不可用或已被其他应用占用，请切换其他预设组合。",
+        "openNow": "立即呼出",
+        "foregroundContextTitle": "附带当前前台窗口标题标签（需手动开启）",
+        "foregroundContextDesc": "隐私优先默认关闭。开启后仅读取当前前台应用名与窗口标题作为可移除标签，绝不录屏。"
+      },
+      "pip": {
+        "enableTitle": "不抢焦点画中画（PiP）员工监控",
+        "enableDesc": "AI 员工执行受控浏览器或桌面自动化时，在右下角显示不抢焦点的悬浮预览，支持一键急停与接管操作。"
       }
     },
     "cmdJ": {
@@ -9157,6 +9172,41 @@
         "copyBtn": "复制",
         "exportBtn": "导出"
       }
+    },
+    "quickChat": {
+      "title": "问总裁助理",
+      "directFallbackHint": "当前使用 Pelago Direct（在团队中指派总裁助理即可直连）",
+      "toggleForegroundContext": "切换前台窗口上下文标签",
+      "foregroundContextOn": "已开启前台窗口标题上下文（点击关闭）",
+      "foregroundContextOff": "前台窗口上下文默认关闭（隐私优先；点击手动开启）",
+      "expandToMain": "展开到 Pelago 主窗口",
+      "close": "隐藏快捷对话",
+      "emptyTitle": "随时直连你的总裁助理",
+      "emptyHint": "随手发问或派发任务，随时一键展开到 Pelago 主窗口继续对话。",
+      "removeContextChip": "移除当前窗口上下文",
+      "inputPlaceholder": "向总裁助理发问…（Enter 发送，Esc 隐藏）",
+      "send": "发送消息",
+      "dispatchedToChief": "已送达 {{name}}。点击展开可在 Pelago 主窗口跟进实时对话。",
+      "dispatchFailed": "暂时无法打开 {{name}}，请展开到 Pelago 主窗口继续。",
+      "dispatchFallbackNotice": "消息已同步至 Pelago，请展开到主窗口继续。",
+      "directFallbackDelivered": "尚未配置总裁助理，已在主窗口打开 Pelago Direct，点击展开继续。"
+    },
+    "focusCapsule": {
+      "workingStatus": "AI 正在处理…",
+      "idleStatus": "AI 就绪",
+      "openPrompt": "向 AI 提问…",
+      "askPlaceholder": "问 AI…",
+      "expandPane": "展开完整 AI 对话面板",
+      "inputPlaceholder": "围绕当前工作区向 AI 提问…",
+      "sendPrompt": "发送指令",
+      "collapse": "收起悬浮胶囊"
+    },
+    "pip": {
+      "defaultTitle": "AI 自动化监控",
+      "dismiss": "关闭监控窗口",
+      "awaitingFrame": "正在实时监控 AI 操作画面…",
+      "emergencyStop": "急停",
+      "takeover": "接管操作"
     }
   },
   "crashReport": {

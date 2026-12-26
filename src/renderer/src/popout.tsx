@@ -4,7 +4,7 @@ import './diagnostics/react-commits/react-commit-cascade-observer'
 import './assets/main.css'
 import './assets/pelago-theme.css'
 
-import { StrictMode, useEffect } from 'react'
+import { lazy, StrictMode, Suspense, useEffect } from 'react'
 import { DashboardPopoutRoot } from './components/dashboard-popout/DashboardPopoutRoot'
 import { RecoverableRenderErrorBoundary } from './components/error-boundaries/RecoverableRenderErrorBoundary'
 import { installRendererCrashDiagnostics } from './diagnostics/crash-reporting/crash-diagnostics'
@@ -40,12 +40,31 @@ function applyPopoutFonts(settings: GlobalSettings | null): void {
   applyCodeFontSmoothing(settings?.codeFontSmoothing)
 }
 
+const QuickChatWindowRoot = lazy(() =>
+  import('./components/quick-chat/QuickChatWindowRoot').then((module) => ({
+    default: module.QuickChatWindowRoot
+  }))
+)
+const PipMonitorWindowRoot = lazy(() =>
+  import('./components/pip/PipMonitorWindowRoot').then((module) => ({
+    default: module.PipMonitorWindowRoot
+  }))
+)
+
+const popoutSearchParams = new URLSearchParams(window.location.search)
+const popoutSurface = popoutSearchParams.get('surface')
+const pipMonitorId = popoutSearchParams.get('monitorId') ?? ''
+const isMinimalFloatingSurface = popoutSurface === 'quick-chat' || popoutSurface === 'pip'
+
 // Seed this separate store synchronously to prevent OS-theme flash before async appearance hydration.
+// Minimal floating surfaces (Quick Chat, PiP) stay strictly least-privilege and hydrate via their own IPC.
 let startupSettings: GlobalSettings | null = null
-try {
-  startupSettings = window.api.settings.getSync()
-} catch {
-  // Async hydration below remains available if the startup read fails.
+if (!isMinimalFloatingSurface) {
+  try {
+    startupSettings = window.api.settings.getSync()
+  } catch {
+    // Async hydration below remains available if the startup read fails.
+  }
 }
 if (startupSettings) {
   useAppStore.setState({ settings: startupSettings })
@@ -123,8 +142,20 @@ function PopoutRoot(): React.JSX.Element {
 getOrCreateRendererRoot(rootElement, import.meta.hot?.data).render(
   <StrictMode>
     <I18nProvider>
-      <PopoutSettingsSync />
-      <PopoutRoot />
+      {popoutSurface === 'quick-chat' ? (
+        <Suspense fallback={null}>
+          <QuickChatWindowRoot />
+        </Suspense>
+      ) : popoutSurface === 'pip' ? (
+        <Suspense fallback={null}>
+          <PipMonitorWindowRoot monitorId={pipMonitorId} />
+        </Suspense>
+      ) : (
+        <>
+          <PopoutSettingsSync />
+          <PopoutRoot />
+        </>
+      )}
     </I18nProvider>
   </StrictMode>
 )

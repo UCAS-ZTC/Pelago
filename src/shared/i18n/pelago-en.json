@@ -2658,6 +2658,21 @@
       },
       "wslCliRegistration": {
         "registerDesc": "Register `{{value0}}` in ~/.local/bin inside WSL."
+      },
+      "quickChat": {
+        "sectionTitle": "Quick Chat & Agent Monitor",
+        "enableTitle": "Global Quick Chat (Ask Chief)",
+        "enableDesc": "Summon a floating Ask Chief bar from anywhere using a global keyboard shortcut.",
+        "shortcutTitle": "Global Quick Chat shortcut",
+        "shortcutDesc": "Electron accelerator (e.g. CommandOrControl+Shift+Space). Conflicts are never overwritten.",
+        "shortcutConflict": "Shortcut unavailable or already claimed by another app — try another preset.",
+        "openNow": "Open",
+        "foregroundContextTitle": "Include active window title chip (opt-in)",
+        "foregroundContextDesc": "Disabled by default for privacy. When enabled, captures only the active app name and window title as a removable chip — never screen recording."
+      },
+      "pip": {
+        "enableTitle": "Non-stealing PiP agent monitor",
+        "enableDesc": "Show compact bottom-right live previews with Emergency Stop and Take Over controls while an AI employee automates a browser or desktop task."
       }
     },
     "cmdJ": {
@@ -5758,6 +5773,41 @@
         "copyBtn": "Copy",
         "exportBtn": "Export"
       }
+    },
+    "quickChat": {
+      "title": "Ask Chief",
+      "directFallbackHint": "Using Pelago Direct (assign a Chief of Staff in Team to route directly)",
+      "toggleForegroundContext": "Toggle active window context chip",
+      "foregroundContextOn": "Active window title context enabled (click to disable)",
+      "foregroundContextOff": "Active window context off (privacy-first; click to opt in)",
+      "expandToMain": "Expand to main Pelago window",
+      "close": "Hide Quick Chat",
+      "emptyTitle": "Instant command line to your Chief of Staff",
+      "emptyHint": "Send a quick question or task, then expand to the main Pelago window anytime.",
+      "removeContextChip": "Remove active window context",
+      "inputPlaceholder": "Ask Chief anything... (Enter to send, Esc to hide)",
+      "send": "Send message",
+      "dispatchedToChief": "Delivered to {{name}}. Expand to follow the live conversation in Pelago.",
+      "dispatchFailed": "Could not open {{name}} right now. Expand to Pelago to continue.",
+      "dispatchFallbackNotice": "Message queued in Pelago. Expand to continue in the main window.",
+      "directFallbackDelivered": "No Chief of Staff configured yet — opened Pelago Direct in the main window. Expand to continue."
+    },
+    "focusCapsule": {
+      "workingStatus": "AI is working...",
+      "idleStatus": "AI ready",
+      "openPrompt": "Ask AI...",
+      "askPlaceholder": "Ask AI...",
+      "expandPane": "Expand full AI chat pane",
+      "inputPlaceholder": "Ask AI about this workspace...",
+      "sendPrompt": "Send prompt",
+      "collapse": "Collapse capsule"
+    },
+    "pip": {
+      "defaultTitle": "AI Automation Monitor",
+      "dismiss": "Close monitor",
+      "awaitingFrame": "Monitoring live agent actions...",
+      "emergencyStop": "Emergency Stop",
+      "takeover": "Take Over"
     }
   },
   "crashReport": {

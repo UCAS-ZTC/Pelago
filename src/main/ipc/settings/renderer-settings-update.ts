@@ -55,6 +55,32 @@ export function sanitizeRendererSettingsUpdate(
   ) {
     delete sanitizedArgs.pelagoCloudCompatEnabled
   }
+  if (
+    Object.hasOwn(sanitizedArgs, 'quickChatEnabled') &&
+    typeof sanitizedArgs.quickChatEnabled !== 'boolean'
+  ) {
+    delete sanitizedArgs.quickChatEnabled
+  }
+  if (
+    Object.hasOwn(sanitizedArgs, 'quickChatForegroundContextEnabled') &&
+    typeof sanitizedArgs.quickChatForegroundContextEnabled !== 'boolean'
+  ) {
+    delete sanitizedArgs.quickChatForegroundContextEnabled
+  }
+  if (
+    Object.hasOwn(sanitizedArgs, 'pipMonitorEnabled') &&
+    typeof sanitizedArgs.pipMonitorEnabled !== 'boolean'
+  ) {
+    delete sanitizedArgs.pipMonitorEnabled
+  }
+  if (Object.hasOwn(sanitizedArgs, 'quickChatShortcut')) {
+    const rawShortcut = sanitizedArgs.quickChatShortcut
+    if (typeof rawShortcut === 'string' && rawShortcut.trim().length > 0 && rawShortcut.trim().length <= 64) {
+      sanitizedArgs.quickChatShortcut = rawShortcut.trim()
+    } else {
+      delete sanitizedArgs.quickChatShortcut
+    }
+  }
   if (Object.hasOwn(sanitizedArgs, 'pelagoEnabledExternalAgents')) {
     const rawList = sanitizedArgs.pelagoEnabledExternalAgents
     if (Array.isArray(rawList) && rawList.length <= MAX_EXTERNAL_AGENTS_SETTING_ITEMS) {

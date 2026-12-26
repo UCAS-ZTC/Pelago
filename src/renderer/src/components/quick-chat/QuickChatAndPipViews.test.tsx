@@ -1,0 +1,165 @@
+// @vitest-environment happy-dom
+// Component tests for QuickChatWindowRoot (privacy-first context chip, send, expand)
+// and PipMonitorWindowRoot (live frame, animated virtual cursor trail, Emergency Stop, Takeover).
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { QuickChatStateSnapshot } from '../../../../shared/window-surfaces/quick-chat-types'
+import type { PipMonitorWindowSnapshot } from '../../../../shared/window-surfaces/pip-monitor-types'
+import { QuickChatWindowRoot } from './QuickChatWindowRoot'
+import { PipMonitorWindowRoot } from '../pip/PipMonitorWindowRoot'
+
+vi.mock('@/i18n/use-translate', () => ({
+  useTranslate: () => (_key: string, fallback: string) => fallback
+}))
+
+vi.mock('@/i18n/i18n', () => ({
+  setRendererUiLanguage: vi.fn(async () => {})
+}))
+
+function makeQuickChatState(overrides: Partial<QuickChatStateSnapshot> = {}): QuickChatStateSnapshot {
+  return {
+    visible: true,
+    enabled: true,
+    shortcut: 'CommandOrControl+Shift+Space',
+    shortcutRegistered: true,
+    foregroundContextEnabled: false,
+    activeContext: { appName: 'VSCode', windowTitle: 'README.md', capturedAt: 1 },
+    target: { kind: 'direct-fallback', botId: null, hostId: null, name: 'Pelago Direct' },
+    messages: [],
+    appearance: {
+      theme: 'light',
+      shouldUseDarkColors: false,
+      palette: 'nebula-aura',
+      uiLanguage: 'en',
+      reduceVisualEffects: false
+    },
+    ...overrides
+  }
+}
+
+function makePipSnapshot(overrides: Partial<PipMonitorWindowSnapshot> = {}): PipMonitorWindowSnapshot {
+  return {
+    item: {
+      id: 'browser:1',
+      kind: 'browser',
+      title: 'Invoice Portal',
+      subtitle: 'https://billing.example.com',
+      status: 'active',
+      frame: {
+        dataUrl: 'data:image/jpeg;base64,AAAA',
+        width: 480,
+        height: 300,
+        capturedAt: 1
+      },
+      cursorTrail: [
+        { x: 0.2, y: 0.3, action: 'move', timestamp: 1 },
+        { x: 0.65, y: 0.45, action: 'click', timestamp: 2 }
+      ],
+      updatedAt: 2
+    },
+    stackIndex: 0,
+    totalCount: 2,
+    appearance: {
+      theme: 'dark',
+      shouldUseDarkColors: true,
+      palette: 'nebula-aura',
+      uiLanguage: 'en',
+      reduceVisualEffects: false
+    },
+    ...overrides
+  }
+}
+
+describe('QuickChatWindowRoot', () => {
+  let state = makeQuickChatState()
+  const quickChatMock = {
+    getState: vi.fn(async () => state),
+    send: vi.fn(async ({ text }: { text: string }) => {
+      state = {
+        ...state,
+        messages: [...state.messages, { id: 'm1', role: 'user', text, createdAt: 1 }]
+      }
+      return state
+    }),
+    setContextOptIn: vi.fn(async (enabled: boolean) => {
+      state = { ...state, foregroundContextEnabled: enabled }
+      return state
+    }),
+    dismissContext: vi.fn(async () => {
+      state = { ...state, activeContext: null }
+      return state
+    }),
+    expand: vi.fn(async () => {}),
+    close: vi.fn(async () => {}),
+    onStateChanged: vi.fn(() => () => {})
+  }
+
+  beforeEach(() => {
+    state = makeQuickChatState()
+    vi.clearAllMocks()
+    ;(window as unknown as { api: Record<string, unknown> }).api = {
+      quickChat: quickChatMock
+    }
+  })
+
+  it('hides foreground context chip by default, reveals on opt-in, sends message, and expands to main', async () => {
+    render(<QuickChatWindowRoot />)
+    await waitFor(() => expect(quickChatMock.getState).toHaveBeenCalled())
+
+    // Privacy-first: context chip MUST NOT show while opt-in is disabled.
+    expect(screen.queryByTestId('quick-chat-context-chip')).toBeNull()
+
+    // Opt in to active window context chip.
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle active window context chip' }))
+    await waitFor(() => expect(screen.getByTestId('quick-chat-context-chip')).toBeTruthy())
+    expect(screen.getByText(/VSCode/)).toBeTruthy()
+
+    // Dismiss chip cleanly.
+    fireEvent.click(screen.getByRole('button', { name: 'Remove active window context' }))
+    await waitFor(() => expect(screen.queryByTestId('quick-chat-context-chip')).toBeNull())
+
+    // Send a prompt.
+    const textarea = screen.getByPlaceholderText('Ask Chief anything... (Enter to send, Esc to hide)')
+    fireEvent.change(textarea, { target: { value: 'Draft daily brief' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    await waitFor(() =>
+      expect(quickChatMock.send).toHaveBeenCalledWith(
+        expect.objectContaining({ text: 'Draft daily brief' })
+      )
+    )
+
+    // One-click expand to main window.
+    fireEvent.click(screen.getByRole('button', { name: 'Expand to main Pelago window' }))
+    expect(quickChatMock.expand).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('PipMonitorWindowRoot', () => {
+  const pipMock = {
+    getSnapshot: vi.fn(async () => makePipSnapshot()),
+    emergencyStop: vi.fn(async () => ({ ok: true, id: 'browser:1', action: 'emergency-stop' })),
+    takeover: vi.fn(async () => ({ ok: true, id: 'browser:1', action: 'takeover' })),
+    dismiss: vi.fn(async () => ({ ok: true, id: 'browser:1', action: 'dismiss' })),
+    onSnapshotChanged: vi.fn(() => () => {})
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    ;(window as unknown as { api: Record<string, unknown> }).api = {
+      pip: pipMock
+    }
+  })
+
+  it('renders live thumbnail, virtual cursor trail SVG, Emergency Stop and Take Over controls', async () => {
+    render(<PipMonitorWindowRoot monitorId="browser:1" />)
+    await waitFor(() => expect(screen.getByAltText('Invoice Portal')).toBeTruthy())
+    expect(screen.getByTestId('pip-cursor-trail')).toBeTruthy()
+    expect(screen.getByText('1/2')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Emergency Stop' }))
+    await waitFor(() => expect(pipMock.emergencyStop).toHaveBeenCalledWith('browser:1'))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Take Over' }))
+    await waitFor(() => expect(pipMock.takeover).toHaveBeenCalledWith('browser:1'))
+  })
+})
