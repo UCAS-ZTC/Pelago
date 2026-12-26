@@ -81,7 +81,7 @@ export function useNativeChatStructuredUxGuards(args: {
       promptsUnanswerable ||
       !prompt ||
       prompt.body.kind !== 'approval' ||
-      !approvalGuard.redirectMode
+      !approvalGuard.keepComposerOpen
     ) {
       return
     }

@@ -226,6 +226,7 @@ export function settlePelagoDirectTurn(args: {
   if (args.isEnded()) {
     return
   }
+  args.sink.setActivity?.(null)
   if (args.outcome === 'failed' && (args.failure || args.errorMessage)) {
     const statusBody = args.failure
       ? {

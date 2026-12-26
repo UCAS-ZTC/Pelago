@@ -20,19 +20,21 @@ export function NativeChatStructuredPaneMenuItems({
   splitShortcutLabels,
   resolveOrcaSessionId
 }: {
-  pane: { tabId: string; worktreeId: string; groupId: string; sessionId: string }
+  pane: { tabId: string; worktreeId: string; groupId: string; sessionId: string; agent?: string }
   leadingSeparator: boolean
   splitShortcutLabels?: { right: string; down: string }
   resolveOrcaSessionId?: () => Promise<string | null>
 }): React.JSX.Element {
   const t = useTranslate()
   const actions = useStructuredChatPaneActions(pane.tabId, pane.worktreeId, pane.groupId)
-  const tabHostId = useAppStore(
-    (state) =>
-      state.unifiedTabsByWorktree[pane.worktreeId]?.find((entry) => entry.id === pane.tabId)
-        ?.executionHostId
+  const tabMeta = useAppStore((state) =>
+    state.unifiedTabsByWorktree[pane.worktreeId]?.find((entry) => entry.id === pane.tabId)
   )
-  const revokePermissions = useRevokeToolPermissions(pane.sessionId, tabHostId)
+  const revokePermissions = useRevokeToolPermissions(
+    pane.sessionId,
+    tabMeta?.executionHostId,
+    pane.agent ?? tabMeta?.agentSessionAgent
+  )
   const closeShortcut = useShortcutLabel('tab.close')
   // Why: hashing the key inside the selector would rerun it on every store write.
   const paneKey = chatPaneKey(pane.sessionId)
@@ -50,14 +52,18 @@ export function NativeChatStructuredPaneMenuItems({
         {t('components.native-chat.splitDown', 'Split Down')}
         <DropdownMenuShortcut>{splitShortcutLabels?.down}</DropdownMenuShortcut>
       </DropdownMenuItem>
-      <DropdownMenuSeparator />
-      <DropdownMenuItem
-        disabled={revokePermissions.pending}
-        onSelect={() => void revokePermissions.revoke()}
-      >
-        <ShieldOff />
-        {t('components.native-chat.revokeToolPermissions', 'Revoke Tool Permissions')}
-      </DropdownMenuItem>
+      {revokePermissions.supported ? (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            disabled={revokePermissions.pending}
+            onSelect={() => void revokePermissions.revoke()}
+          >
+            <ShieldOff />
+            {t('components.native-chat.revokeToolPermissions', 'Revoke Tool Permissions')}
+          </DropdownMenuItem>
+        </>
+      ) : null}
       {providerSessionId || resolveOrcaSessionId ? (
         <>
           <DropdownMenuSeparator />

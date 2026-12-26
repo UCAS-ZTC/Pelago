@@ -14,8 +14,10 @@ import {
 import { NativeChatStructuredQuestionCard } from './NativeChatStructuredQuestionCard'
 import {
   formatRecoveredQuestionDraft,
+  hasTrackedQuestionCardDraft,
   mergeRecoveredQuestionDraft,
   resetQuestionCardDraftRegistry,
+  trackedQuestionCardDraftCount,
   useNativeChatQuestionDraftRecovery
 } from './native-chat-question-draft-recovery'
 
@@ -155,5 +157,54 @@ describe('Expired / superseded question card draft recovery', () => {
     act(() => root.render(<Harness promptKey={null} />))
     expect(readNativeChatComposerDraft(SCOPE).text).toBe('')
     expect(toastSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('cleans up tracked activeQuestionDrafts entries on chat switch and unmount without leaking', () => {
+    const scopeA = 'structured-session:q-cleanup-a'
+    const scopeB = 'structured-session:q-cleanup-b'
+
+    function Harness({ scopeKey, promptKey }: { scopeKey: string; promptKey: string | null }) {
+      useNativeChatQuestionDraftRecovery({
+        draftScopeKey: scopeKey,
+        activeQuestionKey: promptKey
+      })
+      return promptKey ? (
+        <TooltipProvider>
+          <NativeChatStructuredQuestionCard
+            key={`${scopeKey}:${promptKey}`}
+            questions={[sampleQuestion]}
+            recoveryTarget={{ scopeKey, promptKey }}
+            onAnswer={() => {}}
+            onCancel={() => {}}
+          />
+        </TooltipProvider>
+      ) : null
+    }
+
+    act(() => root.render(<Harness scopeKey={scopeA} promptKey="q-a:1" />))
+    const inputA = container.querySelector<HTMLTextAreaElement>('[data-native-chat-answer-field]')!
+    act(() => {
+      fireEvent.change(inputA, { target: { value: 'Draft in chat A' } })
+    })
+    expect(hasTrackedQuestionCardDraft(scopeA, 'q-a:1')).toBe(true)
+
+    // Switch to chat B -> chat A's tracked draft is cleared (not leaked, not restored into B).
+    act(() => root.render(<Harness scopeKey={scopeB} promptKey="q-b:1" />))
+    expect(hasTrackedQuestionCardDraft(scopeA, 'q-a:1')).toBe(false)
+    expect(readNativeChatComposerDraft(scopeB).text).toBe('')
+
+    const inputB = container.querySelector<HTMLTextAreaElement>('[data-native-chat-answer-field]')!
+    act(() => {
+      fireEvent.change(inputB, { target: { value: 'Draft in chat B' } })
+    })
+    expect(hasTrackedQuestionCardDraft(scopeB, 'q-b:1')).toBe(true)
+
+    // Unmount pane -> remaining tracked draft is cleaned up completely.
+    act(() => root.unmount())
+    expect(hasTrackedQuestionCardDraft(scopeB, 'q-b:1')).toBe(false)
+    expect(trackedQuestionCardDraftCount()).toBe(0)
+
+    // Re-create root for afterEach cleanup.
+    root = createRoot(container)
   })
 })

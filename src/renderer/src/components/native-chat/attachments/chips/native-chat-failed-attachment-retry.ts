@@ -88,15 +88,54 @@ export function transitionFailedAttachmentToRetry(
   id: string
 ): {
   next: readonly NativeChatComposerImageAttachment[]
+  previousChip: NativeChatComposerImageAttachment
   retry: FailedAttachmentRetryHandler
 } | null {
+  const previousChip = current.find((chip) => chip.id === id && chip.failed === true)
+  if (!previousChip) {
+    return null
+  }
   const retry = takeFailedAttachmentRetry(id)
-  if (!retry || !current.some((chip) => chip.id === id && chip.failed === true)) {
+  if (!retry) {
     return null
   }
   return {
     next: current.map((chip) => (chip.id === id ? toRetryingAttachmentChip(chip) : chip)),
+    previousChip,
     retry
+  }
+}
+
+/** Runs a retry handler safely so sync throws or async rejections restore failed chip state & handler. */
+export function runFailedAttachmentRetrySafely(args: {
+  id: string
+  previousChip: NativeChatComposerImageAttachment
+  retry: FailedAttachmentRetryHandler
+  isStillPending: () => boolean
+  restoreFailed: (info: {
+    name?: string
+    reason?: string
+    retry: FailedAttachmentRetryHandler
+  }) => void
+}): void {
+  const restoreOnFailure = (error: unknown): void => {
+    if (!args.isStillPending()) {
+      return
+    }
+    const reason =
+      error instanceof Error && error.message.trim()
+        ? error.message.trim()
+        : args.previousChip.failedReason
+    args.restoreFailed({
+      name: args.previousChip.failedName ?? args.previousChip.pendingName,
+      reason,
+      retry: args.retry
+    })
+  }
+  try {
+    void Promise.resolve(args.retry()).catch(restoreOnFailure)
+  } catch (error) {
+    restoreOnFailure(error)
   }
 }
 

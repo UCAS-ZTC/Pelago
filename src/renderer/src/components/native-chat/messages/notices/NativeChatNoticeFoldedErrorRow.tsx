@@ -6,7 +6,10 @@ import { NativeChatFoldedErrorCard } from '../diagnostics/NativeChatFoldedErrorC
 import { NativeChatSetupButton } from '../../host-access/NativeChatSetupButton'
 import { NativeChatNoticeAuthRecovery } from '../../antigravity-auth/NativeChatAntigravityAuthRecovery'
 import { NativeChatCompactionRow } from './NativeChatCompactionRow'
-import { localizePelagoDirectTurnNotice } from './pelago-direct-notice-i18n'
+import {
+  isPelagoDirectDiagnosticNotice,
+  localizePelagoDirectTurnNotice
+} from './pelago-direct-notice-i18n'
 import { NATIVE_CHAT_NOTICE_COPY } from '../../../../../../shared/native-chat/transcript/notices/native-chat-notice'
 import * as Details from '../diagnostics/NativeChatProviderDetails'
 
@@ -102,11 +105,18 @@ export function resolveFoldedNoticeError(args: {
   if (args.tone !== 'error') {
     return null
   }
+  const transientProviderFailure =
+    args.failure?.kind === 'providerUnavailable' || args.failure?.kind === 'providerResponseFailed'
   const providerFailureKind =
-    args.failure?.kind === 'providerUnavailable' ||
-    args.failure?.kind === 'providerResponseFailed' ||
-    args.failure?.kind === 'modelUnavailable'
-  const folded = foldProviderError(args.localizedText, args.detail, args.t)
+    transientProviderFailure || args.failure?.kind === 'modelUnavailable'
+  const directDiagnostic = isPelagoDirectDiagnosticNotice(args.block.text)
+  const rawFolded = foldProviderError(args.localizedText, args.detail, args.t)
+  const folded: FoldedProviderError =
+    !rawFolded.suggestRetry &&
+    rawFolded.category === 'generic' &&
+    (transientProviderFailure || directDiagnostic)
+      ? { ...rawFolded, suggestRetry: true }
+      : rawFolded
   const frameText = args.block.providerFrame
     ? `${args.block.providerFrame.provider}: ${args.block.providerFrame.payload.head}${args.block.providerFrame.payload.truncated ? '\n…' : ''}`
     : undefined
@@ -114,7 +124,8 @@ export function resolveFoldedNoticeError(args: {
     folded.details === null &&
     frameText === undefined &&
     !folded.suggestModelRouting &&
-    !providerFailureKind
+    !providerFailureKind &&
+    !directDiagnostic
   ) {
     return null
   }

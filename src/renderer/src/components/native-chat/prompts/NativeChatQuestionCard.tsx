@@ -119,19 +119,17 @@ export function NativeChatQuestionCard({
 
   const setOther = (qi: number, value: string): void => {
     autoAdvance.cancel()
-    setOtherText((prev) => {
-      const next = [...prev]
-      next[qi] = value
-      if (recoveryTarget) {
-        recordQuestionCardDraft(
-          recoveryTarget.scopeKey,
-          recoveryTarget.promptKey,
-          next,
-          freeTextInputs?.map((input) => input?.initialValue)
-        )
-      }
-      return next
-    })
+    const next = [...otherText]
+    next[qi] = value
+    setOtherText(next)
+    if (recoveryTarget) {
+      recordQuestionCardDraft(
+        recoveryTarget.scopeKey,
+        recoveryTarget.promptKey,
+        next,
+        freeTextInputs?.map((input) => input?.initialValue)
+      )
+    }
     if (value.trim().length > 0) {
       chooseTypedAnswer(qi)
     }

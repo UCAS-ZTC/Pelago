@@ -39,6 +39,8 @@ export type NativeChatComposerActionsProps = {
   sendBlockedReason?: string | null
   /** Storage refused this draft; it is held in memory only. */
   draftNotSaved?: boolean
+  /** Stable chat/composer scope key so switching from a working chat to an idle chat does not arm coyote guard. */
+  scopeKey?: string
   isWorking: boolean
   /** The draft holds text or images: while the agent works, Send takes Stop's place. */
   hasDraft?: boolean
@@ -82,6 +84,7 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
   sendDisabled,
   sendBlockedReason,
   draftNotSaved,
+  scopeKey,
   isWorking,
   hasDraft = false,
   alternateSend,
@@ -117,7 +120,7 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
   })
   // Like Enter, a typed draft sends while the agent works; Esc still stops.
   const stops = isWorking && !hasDraft
-  const coyoteGuard = useNativeChatMorphCoyoteGuard(isWorking)
+  const coyoteGuard = useNativeChatMorphCoyoteGuard(isWorking, scopeKey)
   const handleCriticalAction = (event: React.MouseEvent<HTMLButtonElement>): void => {
     // Ignore a double-click’s second press after Send becomes Stop so it cannot cancel the newly started turn.
     if (event.detail > 1) {

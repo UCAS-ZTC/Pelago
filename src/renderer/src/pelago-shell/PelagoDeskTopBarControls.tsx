@@ -4,6 +4,7 @@ import {
   FileText,
   MessageSquarePlus,
   Plus,
+  ShieldOff,
   SquareSplitVertical,
   Terminal
 } from 'lucide-react'
@@ -13,6 +14,7 @@ import { botErrorMessage } from '@/components/bots/bot-presentation'
 import { useBotForChatTab } from '@/components/bots/bot-workspace'
 import { useBotNewChatLaunch } from '@/components/bots/use-bot-new-chat-launch'
 import { NativeChatSettingsButton } from '@/components/native-chat/appearance/NativeChatSettingsButton'
+import { useRevokeToolPermissions } from '@/components/native-chat/pane/actions/use-revoke-tool-permissions'
 import { runNativeChatSplitTarget } from '@/components/native-chat/pane/routing/native-chat-layout-actions'
 import { Button } from '@/components/ui/button'
 import {
@@ -33,12 +35,25 @@ import type { BotGroup } from '../../../shared/bots/bot-group'
 import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
 import { useIsSingleLeafBotDesk } from './use-pelago-desk-tab-strip'
 
-function BotSessionActions({ bot, groupId }: { bot: Bot; groupId: string | undefined }) {
+function BotSessionActions({
+  bot,
+  groupId,
+  activeSession
+}: {
+  bot: Bot
+  groupId: string | undefined
+  activeSession: { sessionId: string; agent: string; executionHostId?: ExecutionHostId } | null
+}) {
   const t = useTranslate()
   const offline = useBotHostOffline(bot.hostId)
   const { newHomeChat, startSideChat } = useBotNewChatLaunch(bot)
   const openNewTerminal = useAppStore((s) => s.openNewTerminalTabInActiveWorkspace)
   const openNewMarkdown = useAppStore((s) => s.openNewMarkdownInActiveWorkspace)
+  const revokePermissions = useRevokeToolPermissions(
+    activeSession?.sessionId ?? '',
+    activeSession?.executionHostId,
+    activeSession?.agent
+  )
 
   return (
     <>
@@ -82,6 +97,20 @@ function BotSessionActions({ bot, groupId }: { bot: Bot; groupId: string | undef
         <FileText className="size-3.5" aria-hidden />
         <span>{t('pelago.desk.newNote', 'New Markdown note')}</span>
       </DropdownMenuItem>
+      {activeSession && revokePermissions.supported ? (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            disabled={offline || revokePermissions.pending}
+            onSelect={() => void revokePermissions.revoke()}
+          >
+            <ShieldOff className="size-3.5" aria-hidden />
+            <span>
+              {t('components.native-chat.revokeToolPermissions', 'Revoke Tool Permissions')}
+            </span>
+          </DropdownMenuItem>
+        </>
+      ) : null}
     </>
   )
 }
@@ -149,17 +178,48 @@ export function PelagoDeskSessionPill({
   worktreeId: string | null
 }): React.JSX.Element | null {
   const t = useTranslate()
-  const { groupId, tabCount } = useAppStore(
-    useShallow((state) => {
-      if (!worktreeId) {
-        return { groupId: undefined, tabCount: 0 }
-      }
-      const groups = state.groupsByWorktree[worktreeId]
-      const activeGroupId = state.activeGroupIdByWorktree[worktreeId] ?? groups?.[0]?.id
-      const tabs = state.unifiedTabsByWorktree[worktreeId]
-      return { groupId: activeGroupId, tabCount: tabs?.length ?? 0 }
-    })
-  )
+  const { groupId, tabCount, activeSessionId, activeSessionAgent, activeSessionHostId } =
+    useAppStore(
+      useShallow((state) => {
+        if (!worktreeId) {
+          return {
+            groupId: undefined,
+            tabCount: 0,
+            activeSessionId: null,
+            activeSessionAgent: undefined,
+            activeSessionHostId: undefined
+          }
+        }
+        const groups = state.groupsByWorktree[worktreeId]
+        const activeGroupId = state.activeGroupIdByWorktree[worktreeId] ?? groups?.[0]?.id
+        const activeGroup = groups?.find((g) => g.id === activeGroupId) ?? groups?.[0]
+        const tabs = state.unifiedTabsByWorktree[worktreeId]
+        const activeTabId = activeGroup?.activeTabId
+        const activeTab =
+          (activeTabId ? tabs?.find((entry) => entry.id === activeTabId) : undefined) ??
+          (activeGroupId
+            ? tabs?.find(
+                (entry) => entry.groupId === activeGroupId && entry.contentType === 'agent-session'
+              )
+            : undefined)
+        const sessionTab = activeTab?.contentType === 'agent-session' ? activeTab : undefined
+        return {
+          groupId: activeGroupId,
+          tabCount: tabs?.length ?? 0,
+          activeSessionId: sessionTab?.entityId ?? activeBot?.chatSessionId ?? null,
+          activeSessionAgent: sessionTab?.agentSessionAgent ?? activeBot?.agent,
+          activeSessionHostId: sessionTab?.executionHostId
+        }
+      })
+    )
+  const activeSession =
+    activeBot && activeSessionId && activeSessionAgent
+      ? {
+          sessionId: activeSessionId,
+          agent: activeSessionAgent,
+          executionHostId: activeSessionHostId
+        }
+      : null
 
   if (!activeBot && !activeGroup) {
     return null
@@ -190,7 +250,9 @@ export function PelagoDeskSessionPill({
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
-        {activeBot ? <BotSessionActions bot={activeBot} groupId={groupId} /> : null}
+        {activeBot ? (
+          <BotSessionActions bot={activeBot} groupId={groupId} activeSession={activeSession} />
+        ) : null}
         {!activeBot && activeGroup ? (
           <GroupSessionActions
             group={activeGroup}
@@ -219,23 +281,39 @@ export function PelagoDeskPaneActions({
       ): {
         tabId: string | null
         groupId: string | null
+        sessionId: string | null
+        agent: string | undefined
         tabHostId: ExecutionHostId | undefined
       } => {
         if (!worktreeId || !activeBot) {
-          return { tabId: null, groupId: null, tabHostId: undefined }
+          return {
+            tabId: null,
+            groupId: null,
+            sessionId: null,
+            agent: undefined,
+            tabHostId: undefined
+          }
         }
         const group = state.groupsByWorktree[worktreeId]?.[0]
         const tabs = state.unifiedTabsByWorktree[worktreeId]
         const sole = group ? tabs?.find((entry) => entry.groupId === group.id) : undefined
+        const isAgentTab = sole?.contentType === 'agent-session'
         return {
-          tabId: sole?.contentType === 'agent-session' ? sole.id : null,
+          tabId: isAgentTab ? sole.id : null,
           groupId: group?.id ?? null,
+          sessionId: isAgentTab ? sole.entityId : null,
+          agent: isAgentTab ? (sole.agentSessionAgent ?? activeBot.agent) : undefined,
           tabHostId: sole?.executionHostId
         }
       }
     )
   )
   const ownerBot = useBotForChatTab(target.tabId ? worktreeId : null, target.tabHostId)
+  const revokePermissions = useRevokeToolPermissions(
+    target.sessionId ?? '',
+    target.tabHostId,
+    target.agent
+  )
 
   if (
     !activeBot ||
@@ -250,10 +328,34 @@ export function PelagoDeskPaneActions({
   }
 
   const splitLabel = t('components.native-chat.splitRight', 'Split Right')
+  const revokePermissionsLabel = t(
+    'components.native-chat.revokeToolPermissions',
+    'Revoke Tool Permissions'
+  )
   const { tabId, groupId } = target
 
   return (
     <div data-pelago-desk-actions="" className="flex items-center gap-0.5">
+      {target.sessionId && revokePermissions.supported ? (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              size="icon-xs"
+              variant="ghost"
+              aria-label={revokePermissionsLabel}
+              data-pelago-desk-revoke-permissions=""
+              disabled={revokePermissions.pending}
+              onClick={() => void revokePermissions.revoke()}
+            >
+              <ShieldOff className="size-3.5" aria-hidden />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" sideOffset={4}>
+            {revokePermissionsLabel}
+          </TooltipContent>
+        </Tooltip>
+      ) : null}
       <Tooltip>
         <TooltipTrigger asChild>
           <Button

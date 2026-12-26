@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react'
 import {
   DEFAULT_SUBMENU_GRACE_MS,
+  DEFAULT_SUBMENU_MAX_HOLD_MS,
   DEFAULT_SUBMENU_TRIANGLE_PAD_Y,
   DEFAULT_SUBMENU_TRIANGLE_SLOP_X,
   SubmenuSafeTriangleTracker,
@@ -16,6 +17,7 @@ export type UseSubmenuSafeTriangleArgs = {
   /** Called once the pointer leaves the safe triangle and the grace window expires. */
   onClose: () => void
   graceMs?: number
+  maxHoldMs?: number
   padY?: number
   slopX?: number
 }
@@ -42,6 +44,7 @@ export function useSubmenuSafeTriangle({
   getSubmenuRect,
   onClose,
   graceMs = DEFAULT_SUBMENU_GRACE_MS,
+  maxHoldMs = DEFAULT_SUBMENU_MAX_HOLD_MS,
   padY = DEFAULT_SUBMENU_TRIANGLE_PAD_Y,
   slopX = DEFAULT_SUBMENU_TRIANGLE_SLOP_X
 }: UseSubmenuSafeTriangleArgs): SubmenuSafeTriangleController {
@@ -58,23 +61,28 @@ export function useSubmenuSafeTriangle({
 
   const getTracker = useCallback((): SubmenuSafeTriangleTracker => {
     if (!trackerRef.current) {
-      trackerRef.current = new SubmenuSafeTriangleTracker({ graceMs, padY, slopX })
+      trackerRef.current = new SubmenuSafeTriangleTracker({ graceMs, maxHoldMs, padY, slopX })
     }
     return trackerRef.current
-  }, [graceMs, padY, slopX])
+  }, [graceMs, maxHoldMs, padY, slopX])
 
-  const cancelClose = useCallback((): void => {
+  const clearTimer = useCallback((): void => {
     if (timerRef.current !== undefined) {
       window.clearTimeout(timerRef.current)
       timerRef.current = undefined
     }
   }, [])
 
+  const cancelClose = useCallback((): void => {
+    clearTimer()
+    trackerRef.current?.cancelPendingDrop()
+  }, [clearTimer])
+
   const reset = useCallback((): void => {
-    cancelClose()
+    clearTimer()
     trackerRef.current?.reset()
     lastPointerRef.current = null
-  }, [cancelClose])
+  }, [clearTimer])
 
   useEffect(() => {
     if (activeKey === null) {
@@ -82,7 +90,7 @@ export function useSubmenuSafeTriangle({
     }
   }, [activeKey, reset])
 
-  useEffect(() => cancelClose, [cancelClose])
+  useEffect(() => clearTimer, [clearTimer])
 
   const noteTriggerPointer = useCallback(
     (key: string, event: { clientX: number; clientY: number }): void => {
@@ -98,22 +106,31 @@ export function useSubmenuSafeTriangle({
     lastPointerRef.current = { x: event.clientX, y: event.clientY }
   }, [])
 
-  const scheduleCheck = useCallback((): void => {
-    const armTimer = (): void => {
-      cancelClose()
-      timerRef.current = window.setTimeout(() => {
-        timerRef.current = undefined
-        const pointer = lastPointerRef.current
-        const rect = getRectRef.current()
-        if (getTracker().shouldHold(pointer, rect)) {
-          armTimer()
-          return
-        }
-        onCloseRef.current()
-      }, graceMs)
-    }
-    armTimer()
-  }, [cancelClose, getTracker, graceMs])
+  const scheduleCheck = useCallback(
+    (initialDelayMs: number): void => {
+      const armTimer = (delayMs: number): void => {
+        clearTimer()
+        timerRef.current = window.setTimeout(() => {
+          timerRef.current = undefined
+          const now = Date.now()
+          const pointer = lastPointerRef.current
+          const rect = getRectRef.current()
+          const tracker = getTracker()
+          if (tracker.shouldHold(pointer, rect, now)) {
+            const remaining = tracker.remainingHoldMs(now)
+            if (remaining > 0) {
+              armTimer(remaining)
+              return
+            }
+          }
+          tracker.reset()
+          onCloseRef.current()
+        }, Math.max(1, delayMs))
+      }
+      armTimer(initialDelayMs)
+    },
+    [clearTimer, getTracker]
+  )
 
   const requestClose = useCallback(
     (point?: Point2D): void => {
@@ -121,17 +138,23 @@ export function useSubmenuSafeTriangle({
       if (point) {
         lastPointerRef.current = point
       }
+      const now = Date.now()
       const rect = getRectRef.current()
-      if (getTracker().shouldHold(targetPoint, rect)) {
-        if (timerRef.current === undefined) {
-          scheduleCheck()
+      const tracker = getTracker()
+      if (tracker.shouldHold(targetPoint, rect, now)) {
+        const remaining = tracker.remainingHoldMs(now)
+        if (remaining > 0) {
+          if (timerRef.current === undefined) {
+            scheduleCheck(remaining)
+          }
+          return
         }
-        return
       }
-      cancelClose()
+      clearTimer()
+      tracker.reset()
       onCloseRef.current()
     },
-    [cancelClose, getTracker, scheduleCheck]
+    [clearTimer, getTracker, scheduleCheck]
   )
 
   return {

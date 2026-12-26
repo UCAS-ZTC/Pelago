@@ -74,7 +74,7 @@ export function useStructuredNativeChatPaneCommands({
         : undefined,
     chatPane:
       ownerWorktreeId && groupId && terminalPaneActions === undefined
-        ? { tabId, worktreeId: ownerWorktreeId, groupId, sessionId }
+        ? { tabId, worktreeId: ownerWorktreeId, groupId, sessionId, agent: pane.agent }
         : undefined
   }
   return { menu, onSplit }

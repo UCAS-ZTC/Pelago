@@ -11,6 +11,10 @@ export type NativeChatOrcaStopView = {
   continueAvailable: boolean
   offeredTurnItemId: string | null
   continueNow: () => void
+  /** Latest failed provider turn's error row itemId eligible for one-click Retry, or null. */
+  retryableErrorItemId?: string | null
+  /** Re-sends the failed provider turn so folded error cards execute a real retry. */
+  retryFailedTurn?: () => void
   /** The latest unresolved usage-limit cut in the journal, even while sending or temporarily blocked. */
   usageLimitCut?: NativeChatUsageLimitCut | null
   usageLimitTurnItemId: string | null

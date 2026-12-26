@@ -107,6 +107,16 @@ export function clearQuestionCardDraft(scopeKey: string, promptKey: string): voi
   activeQuestionDrafts.delete(mapKey(scopeKey, promptKey))
 }
 
+/** Reports whether an active question card draft entry is currently tracked for `(scopeKey, promptKey)`. */
+export function hasTrackedQuestionCardDraft(scopeKey: string, promptKey: string): boolean {
+  return activeQuestionDrafts.has(mapKey(scopeKey, promptKey))
+}
+
+/** Returns total tracked question card draft entries currently held in memory. */
+export function trackedQuestionCardDraftCount(): number {
+  return activeQuestionDrafts.size
+}
+
 /** Test-only helper to clear all tracked question card drafts. */
 export function resetQuestionCardDraftRegistry(): void {
   activeQuestionDrafts.clear()
@@ -173,16 +183,29 @@ export function useNativeChatQuestionDraftRecovery(args: {
   useEffect(() => {
     const prev = prevRef.current
     prevRef.current = { scopeKey: draftScopeKey, questionKey: activeQuestionKey }
-    // Only recover when the question departed within the same chat scope (not on chat swap).
-    if (
-      prev.scopeKey === draftScopeKey &&
-      prev.questionKey !== null &&
-      prev.questionKey !== activeQuestionKey
-    ) {
+    if (prev.questionKey === null) {
+      return
+    }
+    if (prev.scopeKey !== draftScopeKey) {
+      // Chat switch: drop the previous scope's tracked draft instead of leaking it in memory.
+      clearQuestionCardDraft(prev.scopeKey, prev.questionKey)
+      return
+    }
+    // Same chat scope and question departed: restore non-empty unanswered text to the composer.
+    if (prev.questionKey !== activeQuestionKey) {
       const recovered = recoverDepartedQuestionCardDraft(draftScopeKey, prev.questionKey)
       if (recovered) {
         onRecoveredRef.current?.(recovered)
       }
     }
   }, [draftScopeKey, activeQuestionKey])
+
+  useEffect(() => {
+    return () => {
+      const current = prevRef.current
+      if (current.questionKey !== null) {
+        clearQuestionCardDraft(current.scopeKey, current.questionKey)
+      }
+    }
+  }, [])
 }

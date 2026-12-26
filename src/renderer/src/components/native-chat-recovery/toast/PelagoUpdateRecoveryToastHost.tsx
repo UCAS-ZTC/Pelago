@@ -1,15 +1,28 @@
-// Startup host polling the update-quit recovery snapshot RPC and showing a non-intrusive resume toast (W0-04).
-import { useCallback, useEffect, useState } from 'react'
+// Startup host reading the update-quit recovery snapshot RPC with runtime-ready retry & restart-toast deduplication (W0-04).
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useTranslate } from '@/i18n/use-translate'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import { RuntimeRpcCallError } from '@/runtime/rpc/calls/runtime-rpc-result'
+import { useAppStore } from '@/store/index'
+import {
+  localNativeChatRestartStore,
+  useLocalRestartOffersEnabled,
+  useNativeChatRestartOffer,
+  useNativeChatRestartRun
+} from '../offers/native-chat-resume-on-restart-store'
+import type { NativeChatRestartOffer } from '../offers/native-chat-restart-host-offer'
+import type { ResumeRun } from '../runs/native-chat-resume-run'
 import {
   PelagoUpdateRecoveryToast,
   type UpdateRecoverySnapshotView
 } from './PelagoUpdateRecoveryToast'
 
-const UPDATE_RECOVERY_TOAST_ID = 'pelago:update-quit-recovery'
+export const UPDATE_RECOVERY_TOAST_ID = 'pelago:update-quit-recovery'
+export const UPDATE_RECOVERY_RETRY_DELAYS_MS = [150, 400, 1000, 2000] as const
 const LOCAL_TARGET = { kind: 'local' as const }
+
+type UpdateRecoverySnapshotRpcResponse = { snapshot: UpdateRecoverySnapshotView | null }
 
 type UpdateRecoveryResumeRpcResponse = {
   directResults: { sessionId: string; resumed: boolean; error?: string }[]
@@ -17,15 +30,117 @@ type UpdateRecoveryResumeRpcResponse = {
   snapshot: UpdateRecoverySnapshotView | null
 }
 
+/** Collects Direct session IDs already displayed or being resumed by `NativeChatResumeToasts`. */
+export function collectCoveredRestartDirectSessionIds(
+  offer: Pick<NativeChatRestartOffer, 'candidates' | 'failed'>,
+  run: Pick<ResumeRun, 'entries'> | null
+): ReadonlySet<string> {
+  const ids = new Set<string>()
+  for (const item of offer.candidates) {
+    ids.add(item.sessionId)
+  }
+  for (const item of offer.failed) {
+    ids.add(item.sessionId)
+  }
+  for (const entry of run?.entries ?? []) {
+    ids.add(entry.candidate.sessionId)
+  }
+  return ids
+}
+
+/** Filters out Direct sessions already covered by `NativeChatResumeToasts`; returns null when nothing remains. */
+export function dedupeUpdateRecoverySnapshot(
+  snapshot: UpdateRecoverySnapshotView | null,
+  coveredDirectSessionIds: ReadonlySet<string>
+): UpdateRecoverySnapshotView | null {
+  if (!snapshot) {
+    return null
+  }
+  const directSessions =
+    coveredDirectSessionIds.size === 0
+      ? snapshot.directSessions
+      : snapshot.directSessions.filter((item) => !coveredDirectSessionIds.has(item.sessionId))
+  if (directSessions.length === 0 && snapshot.pipelineRuns.length === 0) {
+    return null
+  }
+  return directSessions.length === snapshot.directSessions.length
+    ? snapshot
+    : { ...snapshot, directSessions }
+}
+
+function waitAbortable(delayMs: number, signal?: AbortSignal): Promise<boolean> {
+  if (signal?.aborted) {
+    return Promise.resolve(false)
+  }
+  return new Promise<boolean>((resolve) => {
+    const onAbort = (): void => {
+      window.clearTimeout(timer)
+      resolve(false)
+    }
+    const timer = window.setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort)
+      resolve(true)
+    }, delayMs)
+    signal?.addEventListener('abort', onAbort, { once: true })
+  })
+}
+
+/**
+ * Reads `agentSession.updateRecoverySnapshot` with bounded exponential backoff for transient
+ * startup/runtime-not-ready errors while settling immediately on success or `method_not_found`.
+ */
+export async function readUpdateRecoverySnapshotWithRetry(options?: {
+  callRpc?: () => Promise<UpdateRecoverySnapshotRpcResponse>
+  retryDelaysMs?: readonly number[]
+  signal?: AbortSignal
+}): Promise<{ available: boolean; snapshot: UpdateRecoverySnapshotView | null }> {
+  const callRpc =
+    options?.callRpc ??
+    (() =>
+      callRuntimeRpc<UpdateRecoverySnapshotRpcResponse>(
+        LOCAL_TARGET,
+        'agentSession.updateRecoverySnapshot',
+        {},
+        options?.signal ? { signal: options.signal } : {}
+      ))
+  const delays = options?.retryDelaysMs ?? UPDATE_RECOVERY_RETRY_DELAYS_MS
+  for (let attempt = 0; attempt <= delays.length; attempt += 1) {
+    if (options?.signal?.aborted) {
+      return { available: false, snapshot: null }
+    }
+    try {
+      const res = await callRpc()
+      return { available: true, snapshot: res?.snapshot ?? null }
+    } catch (error) {
+      if (options?.signal?.aborted) {
+        return { available: false, snapshot: null }
+      }
+      if (error instanceof RuntimeRpcCallError && error.code === 'method_not_found') {
+        return { available: true, snapshot: null }
+      }
+      const nextDelay = delays[attempt]
+      if (nextDelay === undefined) {
+        return { available: false, snapshot: null }
+      }
+      const shouldContinue = await waitAbortable(nextDelay, options?.signal)
+      if (!shouldContinue) {
+        return { available: false, snapshot: null }
+      }
+    }
+  }
+  return { available: false, snapshot: null }
+}
+
 function ConnectedPelagoUpdateRecoveryToast({
-  initialSnapshot,
-  toastId
+  snapshot,
+  toastId,
+  onSnapshotChange
 }: {
-  initialSnapshot: UpdateRecoverySnapshotView
+  snapshot: UpdateRecoverySnapshotView
   toastId: string
-}): React.JSX.Element | null {
+  onSnapshotChange: (next: UpdateRecoverySnapshotView | null) => void
+}): React.JSX.Element {
   const t = useTranslate()
-  const [snapshot, setSnapshot] = useState<UpdateRecoverySnapshotView | null>(initialSnapshot)
   const [resuming, setResuming] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
@@ -53,7 +168,7 @@ function ConnectedPelagoUpdateRecoveryToast({
           ...res.directResults.filter((r) => !r.resumed),
           ...res.pipelineResults.filter((r) => !r.resumed)
         ]
-        setSnapshot(res.snapshot)
+        onSnapshotChange(res.snapshot)
         if (resumedCount > 0) {
           toast.success(
             t('pelago.updateRecovery.resumedToast', 'Resumed {{count}} interrupted tasks.', {
@@ -83,24 +198,27 @@ function ConnectedPelagoUpdateRecoveryToast({
       }
       setResuming(false)
     },
-    [closeToast, resuming, t]
+    [closeToast, onSnapshotChange, resuming, t]
   )
 
   const handleDismiss = useCallback(async () => {
     setResuming(true)
     try {
-      await callRuntimeRpc(LOCAL_TARGET, 'agentSession.updateRecoveryDismiss', {})
+      const res = await callRuntimeRpc<{ ok: true; snapshot: UpdateRecoverySnapshotView | null }>(
+        LOCAL_TARGET,
+        'agentSession.updateRecoveryDismiss',
+        {
+          sessionIds: snapshot.directSessions.map((item) => item.sessionId),
+          runIds: snapshot.pipelineRuns.map((run) => run.runId)
+        }
+      )
+      onSnapshotChange(res?.snapshot ?? null)
     } catch {
-      // Best-effort dismissal; still close the toast.
+      onSnapshotChange(null)
     }
     setResuming(false)
-    setSnapshot(null)
     closeToast()
-  }, [closeToast])
-
-  if (!snapshot) {
-    return null
-  }
+  }, [closeToast, onSnapshotChange, snapshot.directSessions, snapshot.pipelineRuns])
 
   return (
     <div className="w-[var(--width,100%)] max-w-full [@media(max-width:600px)]:w-full">
@@ -108,9 +226,14 @@ function ConnectedPelagoUpdateRecoveryToast({
         snapshot={snapshot}
         resuming={resuming}
         errorMessage={errorMessage}
-        onResumeAll={() => void runResume({})}
-        onResumeDirect={(sessionId) => void runResume({ sessionIds: [sessionId] })}
-        onResumePipeline={(runId) => void runResume({ runIds: [runId] })}
+        onResumeAll={() =>
+          void runResume({
+            sessionIds: snapshot.directSessions.map((item) => item.sessionId),
+            runIds: snapshot.pipelineRuns.map((run) => run.runId)
+          })
+        }
+        onResumeDirect={(sessionId) => void runResume({ sessionIds: [sessionId], runIds: [] })}
+        onResumePipeline={(runId) => void runResume({ sessionIds: [], runIds: [runId] })}
         onDismiss={() => void handleDismiss()}
         onClose={closeToast}
       />
@@ -119,40 +242,81 @@ function ConnectedPelagoUpdateRecoveryToast({
 }
 
 export function PelagoUpdateRecoveryToastHost(): null {
+  const runtimeReady = useAppStore((s) => s.workspaceSessionReady || s.settings !== null)
+  const localRestartEnabled = useLocalRestartOffersEnabled()
+  const localRestartOffer = useNativeChatRestartOffer(
+    localRestartEnabled,
+    localNativeChatRestartStore
+  )
+  const localRestartRun = useNativeChatRestartRun(localNativeChatRestartStore)
+  const [rawSnapshot, setRawSnapshot] = useState<UpdateRecoverySnapshotView | null>(null)
+  const settledRef = useRef(false)
+  const toastShownRef = useRef(false)
+
   useEffect(() => {
-    let cancelled = false
-    void callRuntimeRpc<{ snapshot: UpdateRecoverySnapshotView | null }>(
-      LOCAL_TARGET,
-      'agentSession.updateRecoverySnapshot',
-      {}
-    )
-      .then((res) => {
-        if (cancelled || !res?.snapshot) {
-          return
-        }
-        const { snapshot } = res
-        if (snapshot.directSessions.length === 0 && snapshot.pipelineRuns.length === 0) {
-          return
-        }
-        toast.custom(
-          () => (
-            <ConnectedPelagoUpdateRecoveryToast
-              initialSnapshot={snapshot}
-              toastId={UPDATE_RECOVERY_TOAST_ID}
-            />
-          ),
-          {
-            id: UPDATE_RECOVERY_TOAST_ID,
-            duration: Number.POSITIVE_INFINITY
-          }
-        )
-      })
-      .catch(() => {
-        // Older or headless runtimes without this method silently skip.
-      })
+    if (settledRef.current) {
+      return
+    }
+    const controller = new AbortController()
+    void readUpdateRecoverySnapshotWithRetry({ signal: controller.signal }).then((result) => {
+      if (controller.signal.aborted) {
+        return
+      }
+      if (result.available) {
+        settledRef.current = true
+        setRawSnapshot(result.snapshot)
+      }
+    })
     return () => {
-      cancelled = true
+      controller.abort()
+    }
+  }, [runtimeReady])
+
+  const coveredDirectSessionIds = useMemo(
+    () =>
+      localRestartEnabled
+        ? collectCoveredRestartDirectSessionIds(localRestartOffer, localRestartRun)
+        : new Set<string>(),
+    [localRestartEnabled, localRestartOffer, localRestartRun]
+  )
+
+  const visibleSnapshot = useMemo(
+    () => dedupeUpdateRecoverySnapshot(rawSnapshot, coveredDirectSessionIds),
+    [coveredDirectSessionIds, rawSnapshot]
+  )
+
+  useEffect(() => {
+    if (!visibleSnapshot) {
+      if (toastShownRef.current) {
+        toastShownRef.current = false
+        toast.dismiss(UPDATE_RECOVERY_TOAST_ID)
+      }
+      return
+    }
+    toastShownRef.current = true
+    toast.custom(
+      () => (
+        <ConnectedPelagoUpdateRecoveryToast
+          snapshot={visibleSnapshot}
+          toastId={UPDATE_RECOVERY_TOAST_ID}
+          onSnapshotChange={setRawSnapshot}
+        />
+      ),
+      {
+        id: UPDATE_RECOVERY_TOAST_ID,
+        duration: Number.POSITIVE_INFINITY
+      }
+    )
+  }, [visibleSnapshot])
+
+  useEffect(() => {
+    return () => {
+      if (toastShownRef.current) {
+        toastShownRef.current = false
+        toast.dismiss(UPDATE_RECOVERY_TOAST_ID)
+      }
     }
   }, [])
+
   return null
 }

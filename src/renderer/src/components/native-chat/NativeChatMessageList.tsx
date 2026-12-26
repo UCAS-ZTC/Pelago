@@ -296,7 +296,7 @@ export function NativeChatMessageList({
     slots: allSlots
   })
   const awaitingFirstToken =
-    turnWorking && !liveTurnHasFirstOutput(messages, turnKeys, liveTurnKey, thinking)
+    turnWorking && !liveTurnHasFirstOutput(rows, turnKeys, liveTurnKey, thinking)
   const rowContext = useNativeChatTranscriptRowContext({
     session,
     turnBot,

@@ -77,7 +77,13 @@ export type UseNativeChatContextMenuArgs = {
   actions: NativeChatContextMenuActions
   showTerminalPaneActions?: boolean
   splitShortcutLabels?: { right: string; down: string }
-  chatPane?: { tabId: string; worktreeId: string; groupId: string; sessionId: string }
+  chatPane?: {
+    tabId: string
+    worktreeId: string
+    groupId: string
+    sessionId: string
+    agent?: string
+  }
   chatSession?: NativeChatSessionMenuSource
   /** A structured chat tab's Orca session ID; a chat in a terminal pane is that terminal's agent. */
   resolveOrcaSessionId?: () => Promise<string | null>

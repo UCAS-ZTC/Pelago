@@ -9,6 +9,11 @@ import {
   shouldShowTtftContextEstimate,
   TTFT_SILENCE_THRESHOLD_SECONDS
 } from '../../../../../../shared/native-chat/transcript/turns/native-chat-ttft-estimate'
+import {
+  PULL_REQUEST_EVENT_PRESENTATION,
+  withoutPullRequestEventRows
+} from '../../../../../../shared/native-chat/transcript/notices/native-chat-pull-request-event'
+import type { NativeChatMessage } from '../../../../../../shared/native-chat/native-chat-types'
 import { NativeChatWorkingStatus } from './NativeChatWorkingStatus'
 
 let container: HTMLDivElement
@@ -66,6 +71,41 @@ describe('Local slow-model TTFT silence context token estimate', () => {
     expect(
       liveTurnHasFirstOutput([{ role: 'user' }, { role: 'assistant' }], ['t1', 't1'], 't1', false)
     ).toBe(true)
+
+    // When PR/CI event rows are filtered out, pairing filtered `rows` (`shown.messages`) with
+    // `shown.turnKeys` aligns indices 1:1 and clears awaitingFirstToken on the first assistant row.
+    const rawMessages: NativeChatMessage[] = [
+      {
+        id: 'ci-1',
+        role: 'system',
+        timestamp: 1000,
+        source: 'transcript',
+        blocks: [
+          { type: 'text', text: 'CI passed', presentation: PULL_REQUEST_EVENT_PRESENTATION }
+        ]
+      },
+      {
+        id: 'u-1',
+        role: 'user',
+        timestamp: 1001,
+        source: 'transcript',
+        blocks: [{ type: 'text', text: 'Hello' }]
+      },
+      {
+        id: 'a-1',
+        role: 'assistant',
+        timestamp: 1002,
+        source: 'transcript',
+        blocks: [{ type: 'text', text: 'Hi!' }]
+      }
+    ]
+    const rawTurnKeys = [undefined, 't-live', 't-live']
+    const shown = withoutPullRequestEventRows({ messages: rawMessages, turnKeys: rawTurnKeys })
+    expect(shown.messages).toHaveLength(2)
+    expect(shown.turnKeys).toHaveLength(2)
+    expect(liveTurnHasFirstOutput(shown.messages, shown.turnKeys, 't-live', false)).toBe(true)
+    // Regression guard: unfiltered `rawMessages` paired with filtered `shown.turnKeys` shifts indices and misses `a-1`.
+    expect(liveTurnHasFirstOutput(rawMessages, shown.turnKeys, 't-live', false)).toBe(false)
   })
 
   it('displays · ~XX.XK tokens beside the live stopwatch after >10s of TTFT silence and hides once output arrives', () => {

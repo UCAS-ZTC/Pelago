@@ -1,13 +1,33 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CODEX_BROWSER_COMPLETION_PRESENTATION } from '../../../../../../shared/agent-session/journal/codex-browser-completion'
+import type { AgentJournalRenderItem } from '../../../../../../shared/agent-session/journal/agent-session-journal-types'
+import { latestNativeChatFailedTurnRetry } from '../../../../../../shared/native-chat/transcript/continuation/native-chat-failed-turn-retry'
 import { agentSessionWriteNoticeText } from './agent-session-write-notice-text'
+import { NativeChatOrcaStopContext, type NativeChatOrcaStopView } from './native-chat-orca-stop-context'
 import { NativeChatNoticeRow } from './NativeChatNoticeRow'
 import {
   isPelagoDirectDiagnosticNotice,
   localizePelagoDirectTurnNotice
 } from './pelago-direct-notice-i18n'
+
+function makeRetryStopView(
+  retryableErrorItemId: string | null,
+  retryFailedTurn: () => void
+): NativeChatOrcaStopView {
+  return {
+    hostLabel: null,
+    remoteHost: false,
+    continueAvailable: false,
+    offeredTurnItemId: null,
+    continueNow: () => {},
+    retryableErrorItemId,
+    retryFailedTurn,
+    usageLimitTurnItemId: null,
+    continueUsageLimit: () => {}
+  }
+}
 
 afterEach(() => {
   cleanup()
@@ -120,5 +140,78 @@ describe('[R2-12 & R2-26] Pelago Direct SSE/HTML/empty-body notice & error local
     ])
     expect(writeNotice).not.toContain('upstream_html_response:')
     expect(writeNotice).toMatch(/HTML page instead of API JSON/i)
+  })
+
+  it('wires a real Retry button for folded provider errors on failed turns and derives failed-turn prompts cleanly', () => {
+    const items: AgentJournalRenderItem[] = [
+      {
+        itemId: 'user-1',
+        revision: 1,
+        sequence: 1,
+        observedAt: 1000,
+        body: {
+          kind: 'message',
+          role: 'user',
+          state: 'completed',
+          blocks: [{ type: 'text', text: 'Summarize the architecture.' }]
+        }
+      },
+      {
+        itemId: 'turn-1',
+        revision: 1,
+        sequence: 2,
+        observedAt: 1001,
+        turnScope: { kind: 'turn', turnItemId: 'turn-1' },
+        body: {
+          kind: 'turn',
+          turnId: 't-1',
+          state: 'completed',
+          outcome: 'failure',
+          userItemId: 'user-1',
+          startedAt: 1000,
+          completedAt: 2000
+        }
+      },
+      {
+        itemId: 'err-502',
+        revision: 1,
+        sequence: 3,
+        observedAt: 1002,
+        turnScope: { kind: 'turn', turnItemId: 'turn-1' },
+        body: {
+          kind: 'status',
+          tone: 'error',
+          text: 'HTTP 502 Bad Gateway\n<!DOCTYPE html><html><title>502 Bad Gateway</title></html>'
+        }
+      }
+    ]
+
+    const derived = latestNativeChatFailedTurnRetry(items, [])
+    expect(derived).toEqual({
+      turnItemId: 'turn-1',
+      errorItemId: 'err-502',
+      promptText: 'Summarize the architecture.',
+      attachments: []
+    })
+
+    const retryFailedTurn = vi.fn()
+    const stopView = makeRetryStopView(derived?.errorItemId ?? null, retryFailedTurn)
+    render(
+      <NativeChatOrcaStopContext.Provider value={stopView}>
+        <NativeChatNoticeRow
+          messageId="err-502"
+          block={{
+            type: 'text',
+            tone: 'error',
+            text: 'HTTP 502 Bad Gateway\n<!DOCTYPE html><html><title>502 Bad Gateway</title></html>'
+          }}
+        />
+      </NativeChatOrcaStopContext.Provider>
+    )
+
+    const retryBtn = document.querySelector<HTMLButtonElement>('[data-native-chat-error-retry]')
+    expect(retryBtn).not.toBeNull()
+    fireEvent.click(retryBtn!)
+    expect(retryFailedTurn).toHaveBeenCalledTimes(1)
   })
 })

@@ -6,12 +6,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   addNativeChatPendingAttachment,
   clearNativeChatPendingAttachments,
+  dropNativeChatPendingAttachmentsWhere,
   failNativeChatPendingAttachment,
   nativeChatPendingAttachmentSnapshot,
   retryNativeChatPendingAttachment,
   settleNativeChatPendingAttachment
 } from './native-chat-pending-attachment-cache'
-import { resetFailedAttachmentRetryRegistry } from './native-chat-failed-attachment-retry'
+import {
+  hasFailedAttachmentRetry,
+  resetFailedAttachmentRetryRegistry
+} from './native-chat-failed-attachment-retry'
 import { nativeChatImageSendBlock, nativeChatImagesHoldSend } from './native-chat-image-reattach'
 import { NativeChatImageAttachmentPreview } from './NativeChatImageAttachmentPreview'
 import { updateNativeChatComposerDraft } from '../../drafts/native-chat-composer-draft-store'
@@ -118,5 +122,98 @@ describe('Failed attachment inline retry', () => {
     expect(removeBtn).not.toBeNull()
     act(() => removeBtn.click())
     expect(onRemove).toHaveBeenCalledWith('chip-err-1')
+  })
+
+  it('restores failed state and re-registers retry handler on synchronous throw or async rejection without sticking pending', async () => {
+    let syncAttempt = 0
+    const syncRetry = vi.fn(() => {
+      syncAttempt += 1
+      if (syncAttempt === 1) {
+        throw new Error('Disk read failed synchronously')
+      }
+      settleNativeChatPendingAttachment(SCOPE, 'chip-sync-throw', '/tmp/recovered-sync.png')
+    })
+
+    addNativeChatPendingAttachment(SCOPE, {
+      id: 'chip-sync-throw',
+      path: '',
+      pending: true,
+      pendingName: 'sync.png'
+    })
+    failNativeChatPendingAttachment(SCOPE, 'chip-sync-throw', {
+      name: 'sync.png',
+      reason: 'Initial failure',
+      retry: syncRetry
+    })
+
+    expect(() => retryNativeChatPendingAttachment(SCOPE, 'chip-sync-throw')).not.toThrow()
+    const afterSyncFail = nativeChatPendingAttachmentSnapshot(SCOPE)
+    expect(afterSyncFail).toHaveLength(1)
+    expect(afterSyncFail[0]?.pending).toBe(false)
+    expect(afterSyncFail[0]?.failed).toBe(true)
+    expect(afterSyncFail[0]?.failedReason).toBe('Disk read failed synchronously')
+    expect(hasFailedAttachmentRetry('chip-sync-throw')).toBe(true)
+
+    // Second retry succeeds cleanly.
+    expect(retryNativeChatPendingAttachment(SCOPE, 'chip-sync-throw')).toBe(true)
+    expect(nativeChatPendingAttachmentSnapshot(SCOPE)).toHaveLength(0)
+
+    // Async rejection restores failed state and re-registers retry handler.
+    let asyncAttempt = 0
+    const asyncRetry = vi.fn(async () => {
+      asyncAttempt += 1
+      if (asyncAttempt === 1) {
+        throw new Error('Async upload ECONNRESET')
+      }
+      settleNativeChatPendingAttachment(SCOPE, 'chip-async-reject', '/tmp/recovered-async.png')
+    })
+
+    addNativeChatPendingAttachment(SCOPE, {
+      id: 'chip-async-reject',
+      path: '',
+      pending: true,
+      pendingName: 'async.png'
+    })
+    failNativeChatPendingAttachment(SCOPE, 'chip-async-reject', {
+      name: 'async.png',
+      reason: 'Initial async failure',
+      retry: asyncRetry
+    })
+
+    expect(retryNativeChatPendingAttachment(SCOPE, 'chip-async-reject')).toBe(true)
+    await Promise.resolve()
+    await Promise.resolve()
+
+    const afterAsyncFail = nativeChatPendingAttachmentSnapshot(SCOPE)
+    expect(afterAsyncFail).toHaveLength(1)
+    expect(afterAsyncFail[0]?.pending).toBe(false)
+    expect(afterAsyncFail[0]?.failed).toBe(true)
+    expect(afterAsyncFail[0]?.failedReason).toBe('Async upload ECONNRESET')
+    expect(hasFailedAttachmentRetry('chip-async-reject')).toBe(true)
+
+    // Retrying again settles cleanly.
+    expect(retryNativeChatPendingAttachment(SCOPE, 'chip-async-reject')).toBe(true)
+    await Promise.resolve()
+    expect(nativeChatPendingAttachmentSnapshot(SCOPE)).toHaveLength(0)
+  })
+
+  it('clears failed retry handlers when dropping scopes via dropNativeChatPendingAttachmentsWhere to avoid Blob leaks', () => {
+    const leakyScope = 'pane:tab-drop-cleanup-test'
+    addNativeChatPendingAttachment(leakyScope, {
+      id: 'chip-leak-1',
+      path: '',
+      pending: true,
+      pendingName: 'photo.png'
+    })
+    failNativeChatPendingAttachment(leakyScope, 'chip-leak-1', {
+      name: 'photo.png',
+      reason: 'Temporary lock',
+      retry: vi.fn()
+    })
+    expect(hasFailedAttachmentRetry('chip-leak-1')).toBe(true)
+
+    dropNativeChatPendingAttachmentsWhere((scopeKey) => scopeKey === leakyScope)
+    expect(nativeChatPendingAttachmentSnapshot(leakyScope)).toHaveLength(0)
+    expect(hasFailedAttachmentRetry('chip-leak-1')).toBe(false)
   })
 })

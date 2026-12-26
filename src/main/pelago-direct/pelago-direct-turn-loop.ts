@@ -50,45 +50,37 @@ export async function runPelagoDirectTurnLoop(
   ]
   let pinnedCurrentTurnIndex = params.history.length
   const seenCallIds = collectHistoryCallIds(params.history)
-  const totalUsage: ModelFabricIrUsage = {
-    inputTokens: 0,
-    outputTokens: 0,
-    cacheReadTokens: 0,
-    cacheCreationTokens: 0
-  }
+  const totalUsage: ModelFabricIrUsage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheCreationTokens: 0 }
   let executedModel: string | undefined
   const contextUsage = createDirectContextUsageRecorder(params)
-  const interrupted = (iterations: number): PelagoDirectTurnResult => {
-    const latest = contextUsage.getLatest()
-    return {
-      outcome: 'interrupted',
-      iterations,
-      executedModel,
-      usage: totalUsage,
-      ...(latest ? { contextUsage: latest } : {})
-    }
-  }
-  const failed = (
+  const buildOutcome = (
+    outcome: PelagoDirectTurnResult['outcome'],
     iterations: number,
-    errorMessage: string,
-    failure?: AgentSessionFailureFact
+    extra?: { errorMessage?: string; failure?: AgentSessionFailureFact }
   ): PelagoDirectTurnResult => {
     const latest = contextUsage.getLatest()
     return {
-      outcome: 'failed',
+      outcome,
       iterations,
       executedModel,
       usage: totalUsage,
       ...(latest ? { contextUsage: latest } : {}),
-      errorMessage,
-      ...(failure ? { failure } : {})
+      ...(extra?.errorMessage !== undefined ? { errorMessage: extra.errorMessage } : {}),
+      ...(extra?.failure ? { failure: extra.failure } : {})
     }
   }
+  const interrupted = (iterations: number): PelagoDirectTurnResult => buildOutcome('interrupted', iterations)
+  const failed = (
+    iterations: number,
+    errorMessage: string,
+    failure?: AgentSessionFailureFact
+  ): PelagoDirectTurnResult => buildOutcome('failed', iterations, { errorMessage, failure })
 
-  const prepared = await prepareDirectTurnLoopState(params, PELAGO_DIRECT_MAX_ITERATIONS)
-  if (!prepared.ok) {
-    return failed(0, prepared.errorMessage)
-  }
+  try {
+    const prepared = await prepareDirectTurnLoopState(params, PELAGO_DIRECT_MAX_ITERATIONS)
+    if (!prepared.ok) {
+      return failed(0, prepared.errorMessage)
+    }
   const {
     maxIterations,
     secrets,
@@ -281,14 +273,7 @@ export async function runPelagoDirectTurnLoop(
           'Response reached the model output token limit and may be incomplete. Send "continue" if you want me to finish.'
         )
       }
-      const latest = contextUsage.getLatest()
-      return {
-        outcome: 'completed',
-        iterations: iteration,
-        executedModel,
-        usage: totalUsage,
-        ...(latest ? { contextUsage: latest } : {})
-      }
+      return buildOutcome('completed', iteration)
     }
 
     const batchOutcome = await executeDirectIterationTools({
@@ -306,5 +291,8 @@ export async function runPelagoDirectTurnLoop(
     }
   }
 
-  return failed(maxIterations, `Reached maximum tool loop iterations (${maxIterations}).`)
+    return failed(maxIterations, `Reached maximum tool loop iterations (${maxIterations}).`)
+  } finally {
+    params.sink.setActivity?.(null)
+  }
 }

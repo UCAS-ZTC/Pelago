@@ -29,6 +29,7 @@ import {
   clearDroppedFailedRetries,
   clearFailedAttachmentRetry,
   createFailedAttachmentChipActions,
+  runFailedAttachmentRetrySafely,
   transitionFailedAttachmentToRetry,
   transitionPendingAttachmentToFailed,
   type FailedAttachmentRetryHandler
@@ -140,14 +141,8 @@ export function failNativeChatPendingAttachment(
   info: { name?: string; reason?: string; retry: FailedAttachmentRetryHandler }
 ): boolean {
   scopeKey = nativeChatPendingAttachmentScope(scopeKey, id)
-  const next = transitionPendingAttachmentToFailed(
-    nativeChatPendingAttachmentSnapshot(scopeKey),
-    id,
-    info
-  )
-  if (!next) {
-    return false
-  }
+  const next = transitionPendingAttachmentToFailed(nativeChatPendingAttachmentSnapshot(scopeKey), id, info)
+  if (!next) { return false }
   writePending(scopeKey, next)
   return true
 }
@@ -155,11 +150,17 @@ export function failNativeChatPendingAttachment(
 export function retryNativeChatPendingAttachment(scopeKey: string, id: string): boolean {
   scopeKey = nativeChatPendingAttachmentScope(scopeKey, id)
   const res = transitionFailedAttachmentToRetry(nativeChatPendingAttachmentSnapshot(scopeKey), id)
-  if (!res) {
-    return false
-  }
+  if (!res) { return false }
   writePending(scopeKey, res.next)
-  void Promise.resolve(res.retry())
+  const resolveScope = () => nativeChatPendingAttachmentScope(scopeKey, id)
+  runFailedAttachmentRetrySafely({
+    id,
+    previousChip: res.previousChip,
+    retry: res.retry,
+    isStillPending: () =>
+      nativeChatPendingAttachmentSnapshot(resolveScope()).some((chip) => chip.id === id && chip.pending),
+    restoreFailed: (info) => failNativeChatPendingAttachment(resolveScope(), id, info)
+  })
   return true
 }
 
@@ -285,47 +286,38 @@ export function settleNativeChatPendingAttachmentReferences(
   return true
 }
 
-export function clearNativeChatPendingAttachments(
-  scopeKey: string,
-  keepClipboardImages = false
-): void {
+export function clearNativeChatPendingAttachments(scopeKey: string, keepClipboardImages = false): void {
   scopeKey = currentDraftScope(scopeKey)
   const pending = pendingCache.get(scopeKey)
-  if (pending) {
-    const kept = keepClipboardImages
-      ? trimSettled(
-          pending.filter(
-            (chip) => (!chip.pending && !chip.failed) || pendingClipboardImages.has(chip.id)
-          )
-        )
-      : []
-    clearDroppedFailedRetries(pending, kept)
-    writePending(scopeKey, kept)
-  }
+  if (!pending) { return }
+  const kept = keepClipboardImages
+    ? trimSettled(pending.filter((chip) => (!chip.pending && !chip.failed) || pendingClipboardImages.has(chip.id)))
+    : []
+  clearDroppedFailedRetries(pending, kept)
+  writePending(scopeKey, kept)
 }
 
 export function dropNativeChatPendingAttachmentsWhere(
   matches: (scopeKey: string, owner: NativeChatComposerDraftOwner | undefined) => boolean
 ): void {
   for (const scopeKey of new Set([...pendingCache.keys(), ...listeners.keys()])) {
-    if (matches(scopeKey, pendingOwners.get(scopeKey))) {
-      writePending(scopeKey, [])
-    }
+    if (!matches(scopeKey, pendingOwners.get(scopeKey))) { continue }
+    const pending = pendingCache.get(scopeKey)
+    if (pending) { clearDroppedFailedRetries(pending, EMPTY) }
+    writePending(scopeKey, [])
   }
 }
 
 export function dropNativeChatPendingAttachmentsForTab(tabId: string): void {
   dropNativeChatPendingAttachmentsWhere(
     (scopeKey) =>
-      structuredAgentSessionIdOfDraftScope(scopeKey) === null &&
-      nativeChatDraftScopeTabId(scopeKey) === tabId
+      structuredAgentSessionIdOfDraftScope(scopeKey) === null && nativeChatDraftScopeTabId(scopeKey) === tabId
   )
 }
 
 export function dropNativeChatPendingAttachmentsOwnedBy(owner: NativeChatComposerDraftOwner): void {
   dropNativeChatPendingAttachmentsWhere(
     (_scopeKey, pendingOwner) =>
-      pendingOwner?.workspaceId === owner.workspaceId &&
-      pendingOwner.executionHostId === owner.executionHostId
+      pendingOwner?.workspaceId === owner.workspaceId && pendingOwner.executionHostId === owner.executionHostId
   )
 }

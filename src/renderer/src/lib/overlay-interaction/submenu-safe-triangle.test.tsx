@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   DEFAULT_SUBMENU_GRACE_MS,
+  DEFAULT_SUBMENU_MAX_HOLD_MS,
   isPointInSubmenuSafeTriangle,
   isPointInTriangle,
   SubmenuSafeTriangleTracker,
@@ -104,5 +105,59 @@ describe('Submenu safe-triangle pointer grace', () => {
     expect(onClose).not.toHaveBeenCalled()
     act(() => vi.advanceTimersByTime(DEFAULT_SUBMENU_GRACE_MS + 10))
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('closes cleanly and stops all timers when pointer parks stationary on a sibling inside the safe triangle', () => {
+    vi.setSystemTime(new Date('2026-12-26T00:00:00.000Z'))
+    const tracker = new SubmenuSafeTriangleTracker({ graceMs: 160, maxHoldMs: 500 })
+    tracker.noteTrigger('add-host', { x: 150, y: 100 })
+    const parkedPoint = { x: 190, y: 160 }
+    expect(isPointInSubmenuSafeTriangle({ x: 150, y: 100 }, parkedPoint, rightSubmenu)).toBe(true)
+
+    // Initial hold starts at t=1000.
+    expect(tracker.shouldHold(parkedPoint, rightSubmenu, 1000)).toBe(true)
+    // Stationary at t=1100 does NOT extend grace beyond 1160.
+    expect(tracker.shouldHold(parkedPoint, rightSubmenu, 1100)).toBe(true)
+    // Past stationary deadline (t=1160) -> returns false instead of spinning forever.
+    expect(tracker.shouldHold(parkedPoint, rightSubmenu, 1160)).toBe(false)
+
+    // Even continuous slow movement toward the submenu is bounded by maxHoldMs.
+    tracker.noteTrigger('add-host', { x: 150, y: 100 })
+    expect(tracker.shouldHold({ x: 160, y: 110 }, rightSubmenu, 2000)).toBe(true)
+    expect(tracker.shouldHold({ x: 170, y: 120 }, rightSubmenu, 2140)).toBe(true)
+    expect(tracker.shouldHold({ x: 180, y: 130 }, rightSubmenu, 2280)).toBe(true)
+    expect(tracker.shouldHold({ x: 190, y: 140 }, rightSubmenu, 2420)).toBe(true)
+    expect(tracker.shouldHold({ x: 200, y: 150 }, rightSubmenu, 2500)).toBe(false)
+
+    // Verify through the React hook that parked mouse closes once and leaves zero running timers.
+    const onClose = vi.fn()
+    let ctrl!: SubmenuSafeTriangleController
+
+    function Harness({ activeKey }: { activeKey: string | null }) {
+      ctrl = useSubmenuSafeTriangle({
+        activeKey,
+        getSubmenuRect: () => rightSubmenu,
+        onClose,
+        graceMs: DEFAULT_SUBMENU_GRACE_MS,
+        maxHoldMs: DEFAULT_SUBMENU_MAX_HOLD_MS
+      })
+      return null
+    }
+
+    act(() => root.render(<Harness activeKey="add-host" />))
+    act(() => ctrl.noteTriggerPointer('add-host', { clientX: 150, clientY: 100 }))
+    act(() => ctrl.requestClose(parkedPoint))
+    expect(onClose).not.toHaveBeenCalled()
+    expect(vi.getTimerCount()).toBe(1)
+
+    // Advancing past the stationary grace deadline closes the submenu and clears timers.
+    act(() => vi.advanceTimersByTime(DEFAULT_SUBMENU_GRACE_MS + 10))
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(vi.getTimerCount()).toBe(0)
+
+    // Further time elapsing never triggers extra timers or duplicate closes.
+    act(() => vi.advanceTimersByTime(DEFAULT_SUBMENU_MAX_HOLD_MS * 3))
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(vi.getTimerCount()).toBe(0)
   })
 })

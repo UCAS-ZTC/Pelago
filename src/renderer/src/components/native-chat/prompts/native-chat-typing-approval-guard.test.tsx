@@ -1,10 +1,14 @@
 // @vitest-environment happy-dom
 
-import { act } from 'react'
+import { act, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { StructuredPromptItem } from '../../../../../shared/agent-session/view/structured-agent-session-message-projection'
+import { structuredAgentSessionDraftScopeKey } from '../drafts/native-chat-draft-scope'
+import { updateNativeChatComposerDraft } from '../drafts/native-chat-composer-draft-store'
 import { NativeChatApprovalCard } from './NativeChatApprovalCard'
 import { NativeChatApprovalTypingGuardBanner } from './NativeChatApprovalTypingGuardBanner'
+import { useNativeChatStructuredUxGuards } from './use-native-chat-structured-ux-guards'
 import {
   clearComposerKeystroke,
   COMPOSER_TYPING_APPROVAL_GUARD_MS,
@@ -155,5 +159,81 @@ describe('1.5s active-typing approval focus guard + safe redirect', () => {
     expect(state.typingGuarded).toBe(false)
     expect(state.redirectMode).toBe(false)
     expect(state.keepComposerOpen).toBe(false)
+  })
+
+  it('declines or cancels the blocking approval when pressing Enter during active typing (<1.5s) as well as redirect mode', () => {
+    const sessionId = 'sess-approval-enter'
+    const draftScopeKey = structuredAgentSessionDraftScopeKey(sessionId)
+    updateNativeChatComposerDraft(draftScopeKey, { text: 'Stop and inspect first', images: [] }, 'immediate')
+
+    const makePrompt = (
+      options: { id: string; label: string }[],
+      revision = 1
+    ): StructuredPromptItem => ({
+      itemId: `approval-${revision}`,
+      revision,
+      sequence: revision,
+      observedAt: 1000,
+      body: {
+        kind: 'approval',
+        title: 'Run shell command?',
+        description: 'rm -rf dist',
+        detail: null,
+        resolution: { state: 'pending', selectedOptionId: null, resolvedBy: null, resolvedAt: null },
+        options
+      }
+    })
+
+    const respond = vi.fn(async () => true)
+    const cancel = vi.fn(async () => true)
+    let guards!: ReturnType<typeof useNativeChatStructuredUxGuards>
+
+    function Harness({ prompts }: { prompts: StructuredPromptItem[] }) {
+      const answerInputRef = useRef<HTMLTextAreaElement | null>(null)
+      guards = useNativeChatStructuredUxGuards({
+        pane: { sessionId, isVisible: true, isFocusedGroup: true },
+        controller: { prompts, turnId: 'turn-live-1', cancel } as never,
+        promptResponse: { respond } as never,
+        answerInputRef,
+        readFailedFinal: false,
+        botServerDown: false
+      })
+      return null
+    }
+
+    // 1. User typed 300ms ago (<1.5s, phase === 'typing'): pressing Enter declines the blocking approval!
+    recordComposerKeystroke(draftScopeKey)
+    act(() => vi.advanceTimersByTime(300))
+    const promptWithDeny = makePrompt(
+      [
+        { id: 'allow_once', label: 'Allow' },
+        { id: 'deny', label: 'Deny' }
+      ],
+      1
+    )
+    act(() => root.render(<Harness prompts={[promptWithDeny]} />))
+    expect(guards.promptCardProps.approvalTypingGuardCue).toBe('typing')
+    expect(guards.composerShown).toBe(true)
+
+    act(() => guards.onBeforeComposerSend())
+    expect(respond).toHaveBeenCalledTimes(1)
+    expect(respond).toHaveBeenCalledWith(promptWithDeny, { kind: 'option', optionId: 'deny' })
+    expect(guards.promptCardProps.approvalTypingGuardCue).toBeUndefined()
+
+    // 2. Active typing (<1.5s) when approval has NO decline option: falls back to cancelling the prompt.
+    recordComposerKeystroke(draftScopeKey)
+    const promptAllowOnly = makePrompt([{ id: 'allow_once', label: 'Allow' }], 2)
+    act(() => root.render(<Harness prompts={[promptAllowOnly]} />))
+    expect(guards.promptCardProps.approvalTypingGuardCue).toBe('typing')
+
+    act(() => guards.onBeforeComposerSend())
+    expect(cancel).toHaveBeenCalledTimes(1)
+    expect(cancel).toHaveBeenCalledWith('turn-live-1', {
+      itemId: 'approval-2',
+      expectedRevision: 2
+    })
+    expect(guards.promptCardProps.approvalTypingGuardCue).toBeUndefined()
+
+    updateNativeChatComposerDraft(draftScopeKey, { text: '', images: [] }, 'immediate')
   })
 })

@@ -6,6 +6,36 @@ import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { ipcOrRuntimeTargetForHostId } from '@/runtime/rpc/targets/runtime-client-target'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 
+/** Structured providers whose runtime adapter implements session-scoped tool permission revocation. */
+const REVOKE_TOOL_PERMISSIONS_SUPPORTED_AGENTS: ReadonlySet<string> = new Set([
+  'pelago-direct',
+  'grok',
+  'opencode',
+  'opencode2',
+  'omp',
+  'antigravity',
+  'aug',
+  'cline',
+  'codebuddy',
+  'copilot',
+  'cursor',
+  'devin',
+  'droid',
+  'dsh',
+  'goose',
+  'hermes',
+  'kilo',
+  'kimi',
+  'kiro',
+  'mimo-code',
+  'qwen-code'
+])
+
+/** Returns true for Pelago Direct and external ACP providers that support session tool permission revocation. */
+export function supportsSessionToolPermissionRevoke(agent: string | null | undefined): boolean {
+  return typeof agent === 'string' && REVOKE_TOOL_PERMISSIONS_SUPPORTED_AGENTS.has(agent)
+}
+
 type RevokeToolPermissionsResponse = {
   ok: true
   sessionId: string
@@ -15,13 +45,15 @@ type RevokeToolPermissionsResponse = {
 
 export function useRevokeToolPermissions(
   sessionId: string,
-  executionHostId?: ExecutionHostId | null
-): { pending: boolean; revoke: () => Promise<void> } {
+  executionHostId?: ExecutionHostId | null,
+  agent?: string | null
+): { pending: boolean; supported: boolean; revoke: () => Promise<void> } {
   const t = useTranslate()
   const [pending, setPending] = useState(false)
+  const supported = supportsSessionToolPermissionRevoke(agent)
 
   const revoke = useCallback(async () => {
-    if (pending || !sessionId) {
+    if (pending || !sessionId || !supported) {
       return
     }
     setPending(true)
@@ -32,6 +64,10 @@ export function useRevokeToolPermissions(
         'agentSession.revokeToolPermissions',
         { sessionId }
       )
+      if (!result.supported) {
+        setPending(false)
+        return
+      }
       if (result.revokedCount > 0) {
         toast.success(
           t(
@@ -62,7 +98,7 @@ export function useRevokeToolPermissions(
       )
     }
     setPending(false)
-  }, [executionHostId, pending, sessionId, t])
+  }, [executionHostId, pending, sessionId, supported, t])
 
-  return { pending, revoke }
+  return { pending, supported, revoke }
 }

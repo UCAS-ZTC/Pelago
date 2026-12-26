@@ -29,6 +29,7 @@ import {
   latestUnresolvedNativeChatUsageLimitCut,
   NATIVE_CHAT_USAGE_LIMIT_CONTINUE_MESSAGE
 } from '../../../../../shared/native-chat/transcript/continuation/native-chat-usage-limit-cut'
+import { latestNativeChatFailedTurnRetry } from '../../../../../shared/native-chat/transcript/continuation/native-chat-failed-turn-retry'
 import { AGENT_SESSION_CONTINUE_INTERRUPTED_RUNTIME_CAPABILITY } from '../../../../../shared/agent-session/lifecycle/stopping/agent-session-continue-interrupted-capability'
 import {
   failNativeChatInterruptedContinue,
@@ -97,6 +98,10 @@ export function useNativeChatInterruptedContinuation(input: {
     () => latestNativeChatUsageLimitCut(structureRows, input.submissions),
     [structureRows, input.submissions]
   )
+  const failedTurnRetry = useMemo(
+    () => latestNativeChatFailedTurnRetry(structureRows, input.submissions),
+    [structureRows, input.submissions]
+  )
   // Retains the dock card (with controls disabled) and its schedule/account metadata across
   // unconfirmed pending/held submissions until an accepted send or newer turn supersedes it.
   const unresolvedUsageLimitCut = useMemo(
@@ -143,6 +148,43 @@ export function useNativeChatInterruptedContinuation(input: {
     transport.sendBlockedReason === undefined
       ? usageLimitCut.turnItemId
       : null
+  const retryableErrorItemId =
+    failedTurnRetry &&
+    !input.isWorking &&
+    !resuming &&
+    !input.pending.some((entry) => entry.phase === 'sending') &&
+    !transport.sendOut &&
+    transport.sendBlockedReason === undefined
+      ? failedTurnRetry.errorItemId
+      : null
+  const retryFailedTurn = useCallback((): void => {
+    if (
+      !failedTurnRetry ||
+      retryableErrorItemId === null ||
+      getStructuredAgentSessionPendingSends(sessionId).some((entry) => entry.phase === 'sending')
+    ) {
+      return
+    }
+    reportComposerError(null)
+    publishStructuredAgentSessionSends(sessionId, { notice: null })
+    const currentTransport = latestTransport.current
+    const admission = currentTransport.send(
+      failedTurnRetry.promptText,
+      failedTurnRetry.attachments.map((attachment) => ({
+        id: attachment.path,
+        path: attachment.path
+      })),
+      { callerKeepsText: true }
+    )
+    if (admission !== false) {
+      completeNativeChatStructuredUserAction(
+        agent,
+        currentTransport,
+        admission === true ? currentTransport.onSubmitted : undefined
+      )
+      focusComposer()
+    }
+  }, [agent, failedTurnRetry, focusComposer, reportComposerError, retryableErrorItemId, sessionId])
   const continueUsageLimit = useCallback(
     (hadFocus = false): void => {
       if (
@@ -211,6 +253,8 @@ export function useNativeChatInterruptedContinuation(input: {
       continueAvailable,
       offeredTurnItemId: offered,
       continueNow,
+      retryableErrorItemId,
+      retryFailedTurn,
       usageLimitCut: unresolvedUsageLimitCut,
       usageLimitTurnItemId,
       currentTurnItemId,
@@ -230,6 +274,8 @@ export function useNativeChatInterruptedContinuation(input: {
       continueAvailable,
       offered,
       continueNow,
+      retryableErrorItemId,
+      retryFailedTurn,
       unresolvedUsageLimitCut,
       usageLimitTurnItemId,
       currentTurnItemId,

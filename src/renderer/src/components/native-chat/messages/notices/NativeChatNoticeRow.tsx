@@ -331,6 +331,18 @@ export function NativeChatNoticeRow({
         summary={t('components.native-chat.notices.details', 'Details')}
       />
     ) : null
+  const failedTurnRetryOffered =
+    !continueOffered &&
+    foldedErrorView !== null &&
+    foldedErrorView.folded.suggestRetry &&
+    messageId !== undefined &&
+    messageId === orcaStopView.retryableErrorItemId &&
+    orcaStopView.retryFailedTurn !== undefined
+  const foldedErrorRetry = continueOffered
+    ? orcaStopView.continueNow
+    : failedTurnRetryOffered
+      ? orcaStopView.retryFailedTurn
+      : undefined
   const row = (resolved: boolean): React.JSX.Element =>
     foldedErrorView && !resolved ? (
       <NativeChatNoticeFoldedErrorRow
@@ -339,7 +351,7 @@ export function NativeChatNoticeRow({
         failure={failure}
         messageId={messageId}
         agentName={agentName}
-        onRetry={continueOffered ? orcaStopView.continueNow : undefined}
+        onRetry={foldedErrorRetry}
       />
     ) : (
       <div

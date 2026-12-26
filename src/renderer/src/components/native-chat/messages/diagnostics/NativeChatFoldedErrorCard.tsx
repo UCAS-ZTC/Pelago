@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { AlertCircle, ChevronRight, RotateCcw, SlidersHorizontal } from 'lucide-react'
+import { AlertCircle, ChevronDown, ChevronRight, RotateCcw, SlidersHorizontal } from 'lucide-react'
 import { useAppStore } from '@/store/index'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { NativeChatCopyButton } from '../actions/NativeChatCopyButton'
-import type { FoldedProviderError } from './provider-error-summary'
+import { scrubProviderErrorSecrets, type FoldedProviderError } from './provider-error-summary'
 
 /** Navigates directly to the Model Routing Center settings pane. */
 export function openModelRoutingCenterSettings(): void {
@@ -14,7 +14,7 @@ export function openModelRoutingCenterSettings(): void {
 }
 
 /**
- * Compact 1-line folded provider error banner/card with on-demand technical details,
+ * Compact folded provider error banner/card with on-demand technical details,
  * copy button, quick Retry, and quick Model Routing Center navigation.
  */
 export function NativeChatFoldedErrorCard({
@@ -38,7 +38,8 @@ export function NativeChatFoldedErrorCard({
 }): React.JSX.Element {
   const t = useTranslate()
   const [expanded, setExpanded] = useState(false)
-  const combinedDetails = [folded.details, extraDetails?.trim()]
+  const sanitizedExtra = extraDetails?.trim() ? scrubProviderErrorSecrets(extraDetails.trim()) : ''
+  const combinedDetails = [folded.details, sanitizedExtra]
     .filter((part): part is string => Boolean(part && part.length > 0))
     .join('\n\n')
   const hasDetails = combinedDetails.length > 0
@@ -55,19 +56,21 @@ export function NativeChatFoldedErrorCard({
         className
       )}
     >
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-        {!compact ? (
-          <AlertCircle aria-hidden="true" className="size-4 shrink-0 text-destructive" />
-        ) : null}
-        <p
-          title={folded.headline}
-          className={cn(
-            'min-w-0 flex-1 truncate select-text text-foreground',
-            compact ? 'leading-5' : 'leading-snug'
-          )}
-        >
-          {folded.headline}
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-x-2.5 gap-y-1.5">
+        <div className="flex min-w-[min(100%,14rem)] flex-1 items-start gap-2">
+          {!compact ? (
+            <AlertCircle aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-destructive" />
+          ) : null}
+          <p
+            title={folded.headline}
+            className={cn(
+              'min-w-0 flex-1 line-clamp-2 break-words select-text text-foreground',
+              compact ? 'leading-5' : 'leading-snug'
+            )}
+          >
+            {folded.headline}
+          </p>
+        </div>
         <div className="flex shrink-0 flex-wrap items-center gap-1.5">
           {onRetry ? (
             <button
@@ -99,13 +102,19 @@ export function NativeChatFoldedErrorCard({
               onClick={() => setExpanded((open) => !open)}
               className="inline-flex h-6 items-center gap-0.5 rounded-md px-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <ChevronRight
-                aria-hidden="true"
-                className={cn(
-                  'size-3.5 transition-transform motion-reduce:transition-none',
-                  expanded && 'rotate-90'
-                )}
-              />
+              {expanded ? (
+                <ChevronDown
+                  aria-hidden="true"
+                  data-native-chat-error-chevron="down"
+                  className="size-3.5"
+                />
+              ) : (
+                <ChevronRight
+                  aria-hidden="true"
+                  data-native-chat-error-chevron="right"
+                  className="size-3.5"
+                />
+              )}
               <span>
                 {expanded
                   ? t('pelago.uxGuards.errorHideDetails', 'Hide details')

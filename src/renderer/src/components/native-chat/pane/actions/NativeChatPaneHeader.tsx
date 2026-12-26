@@ -54,7 +54,11 @@ export function NativeChatPaneHeader({
     (state) =>
       state.unifiedTabsByWorktree[worktreeId]?.find((entry) => entry.id === tabId)?.executionHostId
   )
-  const revokePermissions = useRevokeToolPermissions(nativeChat.sessionId, tabHostId)
+  const revokePermissions = useRevokeToolPermissions(
+    nativeChat.sessionId,
+    tabHostId,
+    nativeChat.agent
+  )
   const revokePermissionsLabel = t(
     'components.native-chat.revokeToolPermissions',
     'Revoke Tool Permissions'
@@ -129,26 +133,28 @@ export function NativeChatPaneHeader({
         ) : null}
         {!relocatedToTopBar ? (
           <>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="pane-title"
-                  size="icon-xs"
-                  aria-label={revokePermissionsLabel}
-                  disabled={revokePermissions.pending}
-                  onClick={(event) => {
-                    event.stopPropagation()
-                    void revokePermissions.revoke()
-                  }}
-                >
-                  <ShieldOff className="size-3" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom" sideOffset={4}>
-                {revokePermissionsLabel}
-              </TooltipContent>
-            </Tooltip>
+            {revokePermissions.supported ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="pane-title"
+                    size="icon-xs"
+                    aria-label={revokePermissionsLabel}
+                    disabled={revokePermissions.pending}
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      void revokePermissions.revoke()
+                    }}
+                  >
+                    <ShieldOff className="size-3" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom" sideOffset={4}>
+                  {revokePermissionsLabel}
+                </TooltipContent>
+              </Tooltip>
+            ) : null}
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button

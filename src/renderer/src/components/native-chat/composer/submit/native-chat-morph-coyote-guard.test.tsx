@@ -144,4 +144,57 @@ describe('Stop -> Send morph coyote guard', () => {
     })
     expect(onSend).toHaveBeenCalledTimes(1)
   })
+
+  it('does not arm the 350ms click guard when switching scopeKey from a working chat to an idle chat', () => {
+    const onSend = vi.fn()
+    const baseProps = {
+      attachDisabled: false,
+      dictationDisabled: false,
+      sendDisabled: false,
+      isDictating: false,
+      isDictationHoldMode: false,
+      onAttach: () => {},
+      onDictationToggle: () => {},
+      onDictationHoldStart: () => {},
+      onDictationHoldEnd: () => {},
+      onSend,
+      onStop: () => {},
+      sessionOptionsSurface: null,
+      sessionOptionsSnapshot: []
+    }
+
+    act(() => {
+      root.render(
+        <TooltipProvider>
+          <NativeChatComposerActions
+            {...baseProps}
+            scopeKey="chat:working"
+            isWorking={true}
+            hasDraft={false}
+          />
+        </TooltipProvider>
+      )
+    })
+
+    // Switch to a different, idle chat immediately.
+    act(() => {
+      root.render(
+        <TooltipProvider>
+          <NativeChatComposerActions
+            {...baseProps}
+            scopeKey="chat:idle"
+            isWorking={false}
+            hasDraft={true}
+          />
+        </TooltipProvider>
+      )
+    })
+
+    const sendButton = container.querySelector<HTMLButtonElement>('button[aria-label="Send"]')!
+    expect(sendButton.getAttribute('data-native-chat-coyote-guard')).toBeNull()
+    act(() => {
+      sendButton.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
+    })
+    expect(onSend).toHaveBeenCalledTimes(1)
+  })
 })

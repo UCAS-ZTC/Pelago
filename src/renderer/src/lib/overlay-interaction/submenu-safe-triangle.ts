@@ -15,6 +15,9 @@ export type Rect2D = {
 /** Default grace period (ms) holding a submenu open while the pointer crosses sibling items. */
 export const DEFAULT_SUBMENU_GRACE_MS = 160
 
+/** Bounded hard ceiling (ms) for holding a submenu open after leaving its trigger. */
+export const DEFAULT_SUBMENU_MAX_HOLD_MS = 600
+
 /** Default vertical padding (px) added to top and bottom corners of the target submenu edge. */
 export const DEFAULT_SUBMENU_TRIANGLE_PAD_Y = 14
 
@@ -87,24 +90,47 @@ export function isPointInSubmenuSafeTriangle(
   return isPointInTriangle(pointer, exitPoint, topCorner, bottomCorner)
 }
 
+function isPointerMovingTowardSubmenu(
+  previous: Point2D,
+  current: Point2D,
+  exitPoint: Point2D,
+  submenuRect: Rect2D
+): boolean {
+  if (current.x === previous.x && current.y === previous.y) {
+    return false
+  }
+  if (submenuRect.left >= exitPoint.x) {
+    return current.x > previous.x
+  }
+  if (submenuRect.right <= exitPoint.x) {
+    return current.x < previous.x
+  }
+  return false
+}
+
 export type SubmenuSafeTriangleTrackerOptions = {
   graceMs?: number
+  maxHoldMs?: number
   padY?: number
   slopX?: number
 }
 
-/** Stateful safe-triangle corridor + grace window tracker with injectable timestamps for testing. */
+/** Stateful safe-triangle corridor + bounded grace window tracker with injectable timestamps for testing. */
 export class SubmenuSafeTriangleTracker {
   private activeKey: string | null = null
   private exitPoint: Point2D | null = null
+  private lastObservedPoint: Point2D | null = null
   private graceUntil = 0
+  private holdDeadline = 0
   private pendingDrop = false
   private readonly graceMs: number
+  private readonly maxHoldMs: number
   private readonly padY: number
   private readonly slopX: number
 
   constructor(options?: SubmenuSafeTriangleTrackerOptions) {
     this.graceMs = options?.graceMs ?? DEFAULT_SUBMENU_GRACE_MS
+    this.maxHoldMs = Math.max(this.graceMs, options?.maxHoldMs ?? DEFAULT_SUBMENU_MAX_HOLD_MS)
     this.padY = options?.padY ?? DEFAULT_SUBMENU_TRIANGLE_PAD_Y
     this.slopX = options?.slopX ?? DEFAULT_SUBMENU_TRIANGLE_SLOP_X
   }
@@ -113,17 +139,32 @@ export class SubmenuSafeTriangleTracker {
     if (this.activeKey !== key) {
       this.activeKey = key
       this.exitPoint = null
-      this.pendingDrop = false
     }
     if (point) {
       this.exitPoint = { x: point.x, y: point.y }
+      this.lastObservedPoint = { x: point.x, y: point.y }
     }
+    this.cancelPendingDrop()
+  }
+
+  cancelPendingDrop(): void {
+    this.graceUntil = 0
+    this.holdDeadline = 0
     this.pendingDrop = false
   }
 
+  /** Remaining milliseconds until the current hold expires (0 when expired or idle). */
+  remainingHoldMs(now: number = Date.now()): number {
+    if (!this.pendingDrop) {
+      return 0
+    }
+    return Math.max(0, Math.min(this.graceUntil, this.holdDeadline) - now)
+  }
+
   /**
-   * Returns true while the open submenu should stay alive (either inside the diagonal safe
-   * triangle corridor toward `submenuRect`, or within the brief post-exit grace window).
+   * Returns true while the open submenu should stay alive.
+   * Only extends the grace window when the pointer actively progresses toward `submenuRect`
+   * inside the safe triangle, and never exceeds the bounded hard deadline (`maxHoldMs`).
    */
   shouldHold(
     pointer: Point2D | null,
@@ -133,31 +174,39 @@ export class SubmenuSafeTriangleTracker {
     if (this.activeKey === null) {
       return false
     }
+    if (!this.pendingDrop) {
+      this.graceUntil = now + this.graceMs
+      this.holdDeadline = now + this.maxHoldMs
+      this.pendingDrop = true
+      this.lastObservedPoint = pointer ? { x: pointer.x, y: pointer.y } : null
+      return true
+    }
+    if (now >= this.holdDeadline) {
+      return false
+    }
     if (
       pointer &&
       this.exitPoint &&
       submenuRect &&
+      this.lastObservedPoint &&
       isPointInSubmenuSafeTriangle(this.exitPoint, pointer, submenuRect, {
         padY: this.padY,
         slopX: this.slopX
-      })
+      }) &&
+      isPointerMovingTowardSubmenu(this.lastObservedPoint, pointer, this.exitPoint, submenuRect)
     ) {
-      this.graceUntil = now + this.graceMs
-      this.pendingDrop = true
-      return true
+      this.graceUntil = Math.min(now + this.graceMs, this.holdDeadline)
     }
-    if (!this.pendingDrop) {
-      this.graceUntil = now + this.graceMs
-      this.pendingDrop = true
-      return true
-    }
-    return now < this.graceUntil
+    this.lastObservedPoint = pointer ? { x: pointer.x, y: pointer.y } : null
+    return now < this.graceUntil && now < this.holdDeadline
   }
 
   reset(): void {
     this.activeKey = null
     this.exitPoint = null
+    this.lastObservedPoint = null
     this.graceUntil = 0
+    this.holdDeadline = 0
     this.pendingDrop = false
   }
 }

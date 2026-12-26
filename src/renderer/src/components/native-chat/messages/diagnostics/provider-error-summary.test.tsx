@@ -3,7 +3,7 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { foldProviderError } from './provider-error-summary'
+import { foldProviderError, scrubProviderErrorSecrets } from './provider-error-summary'
 import { NativeChatFoldedErrorCard } from './NativeChatFoldedErrorCard'
 
 let container: HTMLDivElement
@@ -77,15 +77,35 @@ describe('Provider error 1-line clean fold', () => {
       '[data-native-chat-error-details-toggle]'
     )!
     expect(toggleBtn.textContent).toContain('Show details')
+    expect(
+      container.querySelector('[data-native-chat-error-chevron]')?.getAttribute(
+        'data-native-chat-error-chevron'
+      )
+    ).toBe('right')
 
-    // Expanding shows full technical details; collapsing hides it again.
+    // Headline uses multi-line wrapping (`line-clamp-2`) instead of single-line `truncate` so narrow split panes stay readable.
+    const headline = container.querySelector('p')!
+    expect(headline.className).toContain('line-clamp-2')
+    expect(headline.className).not.toContain('truncate')
+
+    // Expanding shows full technical details with a downward chevron; collapsing flips back to right.
     act(() => toggleBtn.click())
     const detailsBody = container.querySelector('[data-native-chat-error-details-body]')
     expect(detailsBody?.textContent).toContain('Trace-Id: abc-123')
     expect(toggleBtn.textContent).toContain('Hide details')
+    expect(
+      container.querySelector('[data-native-chat-error-chevron]')?.getAttribute(
+        'data-native-chat-error-chevron'
+      )
+    ).toBe('down')
 
     act(() => toggleBtn.click())
     expect(container.querySelector('[data-native-chat-error-details-body]')).toBeNull()
+    expect(
+      container.querySelector('[data-native-chat-error-chevron]')?.getAttribute(
+        'data-native-chat-error-chevron'
+      )
+    ).toBe('right')
 
     // Quick actions invoke Retry and Model Routing Center callbacks.
     act(() => container.querySelector<HTMLButtonElement>('[data-native-chat-error-retry]')!.click())
@@ -97,5 +117,69 @@ describe('Provider error 1-line clean fold', () => {
     expect(routingBtn.textContent).toContain('Model Routing Center')
     act(() => routingBtn.click())
     expect(onOpenModelRouting).toHaveBeenCalledTimes(1)
+  })
+
+  it('never misclassifies ordinary local file, git, or composer errors as Model Routing Center provider errors', () => {
+    const fileMissing = foldProviderError('File src/components/foo.ts does not exist')
+    expect(fileMissing.category).toBe('generic')
+    expect(fileMissing.suggestModelRouting).toBe(false)
+    expect(fileMissing.headline).toBe('File src/components/foo.ts does not exist')
+
+    const modelFileMissing = foldProviderError('File src/model.ts does not exist')
+    expect(modelFileMissing.category).toBe('generic')
+    expect(modelFileMissing.suggestModelRouting).toBe(false)
+
+    const gitBranchMissing = foldProviderError('fatal: branch feature/billing does not exist')
+    expect(gitBranchMissing.category).toBe('generic')
+    expect(gitBranchMissing.suggestModelRouting).toBe(false)
+
+    const lineNumber429 = foldProviderError('Syntax error on line 429 in src/billing/invoice.ts')
+    expect(lineNumber429.category).toBe('generic')
+    expect(lineNumber429.suggestModelRouting).toBe(false)
+
+    // Real LLM provider model-not-found & status-framed 429/402/502 still classify accurately.
+    const realModelNotFound = foldProviderError(
+      'HTTP 404: {"error":{"message":"The model `gpt-99-unknown` does not exist or you do not have access to it."}}'
+    )
+    expect(realModelNotFound.category).toBe('model-not-found')
+    expect(realModelNotFound.suggestModelRouting).toBe(true)
+
+    const real429 = foldProviderError('Request failed with status 429')
+    expect(real429.category).toBe('rate-limit')
+    expect(real429.suggestRetry).toBe(true)
+  })
+
+  it('defensively scrubs leaked token-like secrets before rendering folded error details', () => {
+    const fakeApiKey = ['sk', 'proj', 'syntheticTestKey9876543210'].join('-')
+    const fakeBearer = ['Bearer', 'eyJhbGciOiSyntheticTestToken1234567890'].join(' ')
+    const rawError = `HTTP 502 Bad Gateway\nAuthorization: ${fakeBearer}\nKey: ${fakeApiKey}`
+
+    expect(scrubProviderErrorSecrets(rawError)).not.toContain(fakeApiKey)
+    expect(scrubProviderErrorSecrets(rawError)).not.toContain('eyJhbGciOiSyntheticTestToken')
+    // Non-secret prose mentioning Bearer authentication stays intact.
+    expect(scrubProviderErrorSecrets('Use Bearer authentication for this endpoint.')).toBe(
+      'Use Bearer authentication for this endpoint.'
+    )
+
+    const folded = foldProviderError(rawError)
+    expect(folded.details).not.toContain(fakeApiKey)
+    expect(folded.details).not.toContain('eyJhbGciOiSyntheticTestToken')
+    expect(folded.details).toContain('[redacted-secret]')
+
+    act(() => {
+      root.render(
+        <NativeChatFoldedErrorCard
+          folded={folded}
+          extraDetails={`stderr frame with ${fakeApiKey}`}
+        />
+      )
+    })
+    const toggleBtn = container.querySelector<HTMLButtonElement>(
+      '[data-native-chat-error-details-toggle]'
+    )!
+    act(() => toggleBtn.click())
+    const detailsText = container.querySelector('[data-native-chat-error-details-body]')?.textContent
+    expect(detailsText).not.toContain(fakeApiKey)
+    expect(detailsText).toContain('[redacted-secret]')
   })
 })
