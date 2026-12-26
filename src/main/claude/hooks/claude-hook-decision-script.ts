@@ -1,8 +1,8 @@
 import { CLAUDE_PRE_TOOL_USE_DECISION } from '../../agent-hooks/tool-events/agent-tool-plugin-hooks'
 import { CLAUDE_PERMISSION_REQUEST_DECISION } from '../../agent-hooks/server/claude-permission-hook-hold'
 
-/** How long the POSIX script's PreToolUse curl waits for Orca's answer. */
-export const CLAUDE_PRE_TOOL_USE_ANSWER_WAIT_SECONDS = 8
+/** How long the POSIX script's PreToolUse curl waits for Orca's answer (outlasts 120s human hold). */
+export const CLAUDE_PRE_TOOL_USE_ANSWER_WAIT_SECONDS = 126
 
 /**
  * Lets Claude Code's PreToolUse hook print Orca's answer (plugins' `agent.tool.before`), and its
@@ -68,14 +68,23 @@ export function wrapPosixClaudeDecisionPost(postLines: readonly string[]): strin
           ? `${line} 2>/dev/null) || { orca_hook_reply=; spool_hook_event; }`
           : line
     ),
-    // Only a decision for the event that asked is printed; anything else stays `{}` (or denies under fail-closed).
+    // Only an explicit decision for the event that asked is accepted; anything else stays `{}` (or denies under fail-closed).
     'case "$orca_hook_decides:$orca_hook_reply" in',
     `  ${CLAUDE_PRE_TOOL_USE_DECISION}:'{"hookSpecificOutput":{"hookEventName":"PreToolUse"'*'"permissionDecision":"deny"'*'}}')`,
     '    orca_hook_answer=$orca_hook_reply',
     '    printf \'%s\\n\' "$orca_hook_answer"; orca_hook_printed=1',
     '    printf \'%s\\n\' "Tool execution denied by Pelago security gate." >&2',
     '    exit 2 ;;',
-    `  ${CLAUDE_PRE_TOOL_USE_DECISION}:'{"hookSpecificOutput":{"hookEventName":"PreToolUse"'*'}}') orca_hook_answer=$orca_hook_reply ;;`,
+    `  ${CLAUDE_PRE_TOOL_USE_DECISION}:'{"hookSpecificOutput":{"hookEventName":"PreToolUse"'*'"permissionDecision":"allow"'*'}}'|${CLAUDE_PRE_TOOL_USE_DECISION}:'{"hookSpecificOutput":{"hookEventName":"PreToolUse"'*'"permissionDecision":"ask"'*'}}')`,
+    '    orca_hook_answer=$orca_hook_reply ;;',
+    `  ${CLAUDE_PRE_TOOL_USE_DECISION}:'{"hookSpecificOutput":{"hookEventName":"PreToolUse"'*'"updatedInput":'*'}}')`,
+    '    if [ "$pelago_fail_policy" = "fail-closed" ]; then',
+    '      orca_hook_answer=\'{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Pelago hook gate did not return explicit allow decision (fail-closed)."}}\'',
+    '      printf \'%s\\n\' "$orca_hook_answer"; orca_hook_printed=1',
+    '      printf \'%s\\n\' "Pelago hook gate did not return explicit allow decision (fail-closed)." >&2',
+    '      exit 2',
+    '    fi',
+    '    orca_hook_answer=$orca_hook_reply ;;',
     `  ${CLAUDE_PERMISSION_REQUEST_DECISION}:'{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"'*'}}}') orca_hook_answer=$orca_hook_reply ;;`,
     '  *)',
     `    if [ "$orca_hook_decides" = "${CLAUDE_PRE_TOOL_USE_DECISION}" ] && [ "$pelago_fail_policy" = "fail-closed" ]; then`,

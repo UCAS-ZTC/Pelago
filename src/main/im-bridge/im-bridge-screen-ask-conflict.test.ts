@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import type { AgentJournalRenderItem } from '../../shared/agent-session/journal/agent-session-journal-types'
 import {
@@ -16,13 +19,18 @@ import {
   type ImBridgeConfigFile
 } from '../../shared/im-bridge/im-bridge-schemas'
 import type { PelagoGovernanceProposalRecord } from '../../shared/ztc-bots/pelago-governance-contract'
+import { agentHookServer } from '../agent-hooks/server/agent-hook-server'
+import { PelagoOrgStore } from '../bots/pelago-org/pelago-org-store'
 import { decideAndApplyPelagoProposal } from '../bots/pelago-org/pelago-proposal-decision'
 import { validateJournalPendingPrompt } from '../native-chat/agent-session-journal/writing/journal-prompt-mutation'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { AGENT_HOOK_METHODS } from '../runtime/rpc/methods/agent-hooks/agent-hooks'
 import { mapDispatcherError } from '../runtime/rpc/responses/dispatcher-error-response'
 import { ImBridgeApprovalSync } from './im-bridge-approval-sync'
+import { formatImHelpText } from './im-bridge-command-copy'
 import { ImBridgeCommandRouter } from './im-bridge-command-router'
+import { buildExternalCliAskCard, formatExternalCliAskClosedBanner } from './im-bridge-external-cli-ask-cards'
+import { retryRuntimePipelineGateWithNote } from './im-bridge-gate-retry'
 import type { ImInboundMessage } from './im-bridge-inbound-types'
 import type { ImRenderedCardPayload } from './im-bridge-prompt-cards'
 
@@ -378,5 +386,185 @@ describe('IM Bridge external CLI ask cards, /approve slash commands, and 409 ant
         { callerBotId: 'bot-untrusted' } as never
       )
     ).toThrow(/human owner/i)
+
+    // Paired-device RPC cannot allow irreversible external CLI asks (P1-19 parity fence).
+    const pairedAsk = makeCliAsk({ askId: 'cli-paired-1', toolName: 'Bash', danger: true })
+    const getAskSpy = vi
+      .spyOn(agentHookServer.externalPreToolUseGate, 'getPendingAsk')
+      .mockReturnValue(pairedAsk)
+    const pairedCtx = {
+      caller: { kind: 'paired-device', deviceId: 'dev-phone-1' },
+      pairedDeviceId: 'dev-phone-1',
+      callerScope: { kind: 'runtime-paired', browser: false }
+    }
+    try {
+      expect(() =>
+        resolveMethod?.handler(
+          { askId: 'cli-paired-1', decision: 'allow', expectedScreenAskId: pairedAsk.screenAskId },
+          pairedCtx as never
+        )
+      ).toThrow(/desktop host/i)
+    } finally {
+      getAskSpy.mockRestore()
+    }
+  })
+
+  it('closes single-arg /approve TOCTOU, enforces atomic SQLite ScreenAskID + gate-retry 409, includes CLI asks in /status & repush, and localizes cards/help (P1-17, P1-18, P2-12)', async () => {
+    const cliAsk = makeCliAsk({ askId: 'cli-ask-toctou', command: 'npm publish' })
+    const proposal = makeProposal({ proposalId: 'P-toctou01' })
+    const proposalScreenId = computeScreenAskIdForProposal(proposal)
+    const resolveExternalCliAsk = vi.fn(() => ({ ask: cliAsk, decision: 'allow' as const }))
+    const decideProposal = vi.fn(async () => ({ ok: true as const, proposal, audit: null }))
+    const sent: ImRenderedCardPayload[] = []
+
+    const sync = new ImBridgeApprovalSync({
+      readConfig: async () => makePairedConfig(),
+      onProposalEvent: () => () => {},
+      listPendingProposals: async () => [],
+      listPendingExternalCliAsks: async () => [cliAsk],
+      decideProposal,
+      resolveExternalCliAsk,
+      botNameForSession: () => undefined,
+      sendApprovalCard: async ({ card }) => { sent.push(card); return `m-${sent.length}` },
+      updateApprovalCard: async () => {},
+      collectSecrets: async () => [],
+      getHost: () => null,
+      onHostChanged: () => () => {},
+      getLocale: () => 'zh'
+    })
+    const repushed = await sync.repushPendingForChannel('telegram')
+    expect(repushed).toBe(1)
+    expect(sent[0]?.title).toContain('外部 CLI 工具审批')
+    sync.dispose()
+
+    const router = new ImBridgeCommandRouter({
+      pairing: { verifyAndBind: vi.fn() },
+      listBots: () => [],
+      listDepartments: async () => [],
+      listDelegations: async () => [],
+      listPendingProposals: async () => [proposal],
+      listPendingExternalCliAsks: async () => [cliAsk],
+      listRecentEvents: async () => [],
+      listEventRules: async () => [],
+      listPendingInlineApprovals: async () => [],
+      isBotSessionWorking: () => false,
+      setActiveBotId: async () => {},
+      stopBotSession: async () => ({ stopped: false, message: '' }),
+      switchBotModel: async () => '',
+      resolveExternalCliAsk,
+      decideProposal,
+      collectSecrets: async () => [],
+      getLocale: () => 'zh'
+    })
+    const msg = (text: string): ImInboundMessage => ({
+      channel: 'telegram', chatId: '777', senderUserId: '777', isPrivateChat: true,
+      messageId: 'm-t', text, timestampMs: Date.now()
+    })
+
+    // /status counts pendingExternalCliAsks + proposals (1 + 1 = 2).
+    const statusRes = await router.tryHandleOwnerCommand(msg('/status'), {})
+    expect(statusRes?.replyText).toContain('2 pending approvals')
+
+    // Single-arg /approve <askId> and /approve <proposalId> MUST refuse without exact screenAskId!
+    const singleAsk = await router.tryHandleOwnerCommand(msg(`/approve ${cliAsk.askId}`), {})
+    expect(singleAsk?.replyText).toContain(cliAsk.screenAskId)
+    expect(resolveExternalCliAsk).not.toHaveBeenCalled()
+
+    const singleProp = await router.tryHandleOwnerCommand(msg(`/approve ${proposal.proposalId}`), {})
+    expect(singleProp?.replyText).toContain(proposalScreenId)
+    expect(decideProposal).not.toHaveBeenCalled()
+
+    // Truncated screenAskId prefix MUST NOT match.
+    const prefixAsk = await router.tryHandleOwnerCommand(
+      msg(`/approve ${cliAsk.screenAskId.slice(0, 8)}`),
+      {}
+    )
+    expect(prefixAsk?.replyText).toContain('409')
+    expect(resolveExternalCliAsk).not.toHaveBeenCalled()
+
+    // Exact screenAskId single-arg /approve <screenAskId> succeeds.
+    const exactAsk = await router.tryHandleOwnerCommand(msg(`/approve ${cliAsk.screenAskId}`), {})
+    expect(exactAsk?.replyText).toContain('已允许')
+    expect(resolveExternalCliAsk).toHaveBeenCalledTimes(1)
+
+    // Atomic SQLite decideProposalWithScreenAskId rejects mismatched hash without updating status.
+    const tmp = mkdtempSync(join(tmpdir(), 'pelago-org-atomic-'))
+    const store = PelagoOrgStore.open(join(tmp, 'org.sqlite'))
+    try {
+      const created = store.createProposal({
+        proposalId: 'P-atomic01',
+        actorBotId: 'bot-1',
+        actorBotName: 'Alpha',
+        action: 'bot.configure',
+        targetId: 'bot-2',
+        summary: 'Safe config',
+        payloadJson: JSON.stringify({ command: 'v1' })
+      })
+      const liveHash = computeScreenAskIdForProposal(created)
+      expect(
+        store.decideProposalWithScreenAskId(created.proposalId, 'approved', 'ok', 'ask-0000000000000000')
+      ).toMatchObject({ ok: false, code: 'screen_ask_conflict', actualScreenAskId: liveHash })
+      expect(store.getProposal(created.proposalId)?.status).toBe('pending')
+
+      expect(
+        store.decideProposalWithScreenAskId(created.proposalId, 'approved', 'ok', liveHash)
+      ).toMatchObject({ ok: true })
+      expect(store.getProposal(created.proposalId)?.status).toBe('approved')
+    } finally {
+      store.dispose()
+      rmSync(tmp, { recursive: true, force: true })
+    }
+
+    // Pipeline gate retry with note enforces expectedScreenAskId 409.
+    const gateProposal = makeProposal({
+      proposalId: 'P-gate0001',
+      action: 'pipeline.gate_approval',
+      payloadJson: JSON.stringify({ runId: 'run-1', stepId: 's1' })
+    })
+    const resumeRunSpy = vi.fn()
+    const gateRuntime = {
+      pelagoOrg: { getProposal: vi.fn(async () => gateProposal) },
+      pelagoPipelines: {
+        getRun: vi.fn(async () => ({
+          status: 'input-required',
+          pausedReason: 'gate_escalated',
+          cursor: { pendingApprovalProposalId: gateProposal.proposalId }
+        })),
+        engine: { resumeRun: resumeRunSpy }
+      }
+    } as unknown as OrcaRuntimeService
+    const gateConflict = await retryRuntimePipelineGateWithNote(gateRuntime, {
+      proposalId: gateProposal.proposalId,
+      runId: 'run-1',
+      expectedScreenAskId: 'ask-0000000000000000',
+      note: 'retry please',
+      locale: 'zh'
+    })
+    expect(gateConflict.ok).toBe(false)
+    expect(gateConflict.message).toContain('409')
+    expect(resumeRunSpy).not.toHaveBeenCalled()
+
+    // Trilingual localization parity for cards, banners, and /help.
+    for (const locale of ['en', 'zh', 'zh-Hant'] as const) {
+      const help = formatImHelpText(locale)
+      expect(help).toContain('/approve')
+      expect(help).toContain('/deny')
+      const card = buildExternalCliAskCard({ ask: cliAsk, secrets: [], locale })
+      if (locale === 'zh') {
+        expect(card.title).toContain('外部 CLI 工具审批')
+        expect(card.markdown).toContain('请求 ID')
+      } else if (locale === 'zh-Hant') {
+        expect(card.title).toContain('外部 CLI 工具審批')
+        expect(card.markdown).toContain('請求 ID')
+      } else {
+        expect(card.title).toContain('CLI Tool Approval')
+      }
+      expect(
+        formatExternalCliAskClosedBanner(
+          { kind: 'expired', ask: cliAsk, outcome: 'denied_fail_closed', why: 'timeout' },
+          locale
+        ).length
+      ).toBeGreaterThan(0)
+    }
   })
 })

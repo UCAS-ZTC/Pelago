@@ -207,11 +207,14 @@ export async function executeImApprovalCallback(input: {
   const callerKey = `pelago-im-owner:${entry.channel}`
 
   if (entry.targetKind === 'inline_approval' && entry.fallbackCancel) {
-    const prompt = { itemId: entry.itemId, expectedRevision: item.revision }
+    const promptFingerprint = { itemId: entry.itemId, expectedRevision: item.revision }
     const result = await host.cancel(
       { callerKey },
       {
-        prompt,
+        prompt: {
+          ...promptFingerprint,
+          ...(entry.screenAskId ? { expectedScreenAskId: entry.screenAskId } : {})
+        },
         envelope: {
           sessionId: entry.sessionId,
           clientOperationId: mintAgentSessionOperationId(Date.now()),
@@ -219,18 +222,25 @@ export async function executeImApprovalCallback(input: {
           payloadFingerprint: structuredAgentSessionPayloadFingerprint({
             method: 'agentSession.cancel',
             sessionId: entry.sessionId,
-            fields: { prompt }
+            fields: { prompt: promptFingerprint }
           })
         }
       }
     )
     if (!result.ok) {
-      const stale = isPromptAlreadyResolvedRefusal(result.refusal)
-      const msg = stale ? 'Already resolved in Pelago Desktop.' : result.refusal.message
+      const isConflict409 =
+        result.refusal.code === 'agent_session_item_revision_stale' &&
+        result.refusal.details?.statusCode === 409
+      const stale = isConflict409 || isPromptAlreadyResolvedRefusal(result.refusal)
+      const msg = isConflict409
+        ? copy.stalePromptConflict409
+        : stale
+          ? 'Already resolved in Pelago Desktop.'
+          : result.refusal.message
       const updated = stale ? await markResolved(entry.targetKey, msg, resolveOpts) : undefined
       return {
         ok: false,
-        toastType: stale ? 'info' : 'error',
+        toastType: isConflict409 ? 'warning' : stale ? 'info' : 'error',
         toastText: msg,
         updatedCard: updated
       }

@@ -31,9 +31,12 @@ import { getManagedScript as getAntigravityScript } from '../../../antigravity/h
 import { getManagedScript as getClaudeScript } from '../../../claude/hooks/hook-script'
 import { getManagedStatusLineScript } from '../../../claude/hooks/statusline-script'
 import { getManagedScript as getCodexScript } from '../../../codex/hooks/definitions/codex-hook-script'
+import { buildCodexHookCommand } from '../../../codex/hooks/definitions/codex-hook-command-form'
+import { buildCodexManagedHook } from '../../../codex/hooks/definitions/codex-hook-definition'
 import { buildCommandCodeManagedScript } from '../../../command-code/command-code-managed-script'
 import { getManagedScript as getCopilotScript } from '../../../copilot/copilot-managed-script'
 import { getManagedScript as getCursorScript } from '../../../cursor/hook-script'
+import { buildInstalledGrokConfig } from '../../../grok/grok-hook-config'
 import { getGrokManagedScript } from '../../../grok/grok-hook-script'
 import { buildPosixAgentHookPostCommand, buildPosixFormHookPostCommand } from './hook-post-command'
 
@@ -49,6 +52,22 @@ describe('agent hook token auth and argv isolation', () => {
     expect(isMatchingAgentHookToken([SECRET_TOKEN], SECRET_TOKEN)).toBe(false)
     expect(isMatchingAgentHookToken(undefined, SECRET_TOKEN)).toBe(false)
     expect(isMatchingAgentHookToken('', '')).toBe(false)
+  })
+
+  it('enforces W1-06 POSIX parity: Codex no || :, >=125s PreToolUse timeouts, and WSL quoted endpoint.cmd parsing', () => {
+    const codexCmd = buildCodexHookCommand('/home/u/.orca/agent-hooks/codex-hook.sh', 'linux')
+    expect(codexCmd).not.toMatch(/codex-hook\.sh"\s*\|\|\s*:/)
+
+    const codexHook = buildCodexManagedHook(codexCmd, 'PreToolUse')
+    expect(codexHook.timeout).toBeGreaterThanOrEqual(125)
+
+    const grokCfg: { hooks?: Record<string, { hooks?: { timeout?: number }[] }[]> } = {}
+    buildInstalledGrokConfig(grokCfg as never, '/home/u/.orca/agent-hooks/grok-hook.sh', 'grok-hook.sh')
+    expect(grokCfg.hooks?.PreToolUse?.[0]?.hooks?.[0]?.timeout).toBeGreaterThanOrEqual(125)
+
+    const codexPosix = getCodexScript('posix')
+    expect(codexPosix).toContain('curl.exe')
+    expect(codexPosix).toContain('set "')
   })
 
   describe.skipIf(process.platform === 'win32')('POSIX curl argv isolation and FIFO guard', () => {
@@ -389,6 +408,166 @@ describe('agent hook token auth and argv isolation', () => {
           () => 'hit'
         )
       ).toBeUndefined()
+    })
+
+    it('forwards gate session token & session ID cleanly under /bin/sh (dash) without argv leakage and fails closed on missing endpoint or non-allow JSON (P0-11, P0-12, P0-13)', async () => {
+      const gateToken = ['gate', 'tok', 'dash', '9876543210'].join('-')
+      const sessionId = 'sess-posix-dash-1'
+      const realCurl = spawnSync('which', ['curl'], { encoding: 'utf8' }).stdout.trim()
+      const fakeBin = join(workDir, 'bin-gate')
+      mkdirSync(fakeBin)
+      const argvLog = join(workDir, 'curl-gate-argv.log')
+      writeFileSync(
+        join(fakeBin, 'curl'),
+        `#!/bin/sh\nfor a in "$@"; do printf '[%s] ' "$a" >> "${argvLog}"; done\nprintf '\\n' >> "${argvLog}"\nexec "${realCurl}" "$@"\n`,
+        { mode: 0o755 }
+      )
+
+      const claudePath = join(workDir, 'claude-gate.sh')
+      writeFileSync(claudePath, getClaudeScript('posix', { source: 'claude', decidesPreToolUse: true }), { mode: 0o700 })
+      const formPath = join(workDir, 'form-gate.sh')
+      writeFileSync(
+        formPath,
+        [
+          '#!/bin/sh',
+          'payload=$(cat)',
+          ...buildPosixFormHookPostCommand({
+            pathname: '/hook/form-gate',
+            includeLaunchToken: true,
+            dataUrlencodeFields: ['paneKey=${ORCA_PANE_KEY}']
+          })
+        ].join('\n'),
+        { mode: 0o700 }
+      )
+
+      // 1. Scrub-safe env restore (ORCA_AGENT_GATE + ORCA_AGENT_PANE) forwards X-Orca-Hook-Session-Token & X-Orca-Hook-Session-Id via curl -K without argv leak.
+      writeFileSync(argvLog, '')
+      const before = received.length
+      const claudeAllow = await new Promise<{ code: number | null; stdout: string }>((resolve) => {
+        const child = spawn('/bin/sh', [claudePath], {
+          env: {
+            PATH: `${fakeBin}:/usr/bin:/bin`,
+            HOME: workDir,
+            TMPDIR: workDir,
+            ORCA_AGENT_PANE: PANE_KEY,
+            ORCA_AGENT_GATE: gateToken,
+            PELAGO_HOOK_SESSION_ID: sessionId,
+            PELAGO_HOOK_FAIL_POLICY: 'fail-closed',
+            ORCA_AGENT_HOOK_PORT: String(port),
+            ORCA_AGENT_HOOK_TOKEN: SECRET_TOKEN,
+            ORCA_AGENT_HOOK_TRANSPORT: 'raw-json-v1'
+          }
+        })
+        let stdout = ''
+        child.stdout.on('data', (d: Buffer) => { stdout += d.toString('utf8') })
+        child.stdin.end('{"hook_event_name":"PreToolUse","tool_name":"Bash"}')
+        child.on('close', (code) => resolve({ code, stdout: stdout.trim() }))
+      })
+      expect(claudeAllow.code).toBe(0)
+      expect(claudeAllow.stdout).toContain('"permissionDecision":"allow"')
+      expect(received.length).toBe(before + 1)
+      expect(received.at(-1)?.headers['x-orca-hook-session-token']).toBe(gateToken)
+      expect(received.at(-1)?.headers['x-orca-hook-session-id']).toBe(sessionId)
+      expect(readFileSync(argvLog, 'utf8')).not.toContain(gateToken)
+
+      // 2. Form POST branch also forwards gate token & session ID cleanly.
+      writeFileSync(argvLog, '')
+      const beforeForm = received.length
+      const formRes = await new Promise<number | null>((resolve) => {
+        const child = spawn('/bin/sh', [formPath], {
+          env: {
+            PATH: `${fakeBin}:/usr/bin:/bin`,
+            HOME: workDir,
+            TMPDIR: workDir,
+            ORCA_PANE_KEY: PANE_KEY,
+            ORCA_AGENT_LAUNCH_TOKEN: SECRET_LAUNCH,
+            PELAGO_HOOK_GATE_TOKEN: gateToken,
+            PELAGO_HOOK_SESSION_ID: sessionId,
+            ORCA_AGENT_HOOK_PORT: String(port),
+            ORCA_AGENT_HOOK_TOKEN: SECRET_TOKEN
+          }
+        })
+        child.stdin.end('{"event":"PreToolUse"}')
+        child.on('close', resolve)
+      })
+      expect(formRes).toBe(0)
+      expect(received.length).toBe(beforeForm + 1)
+      expect(received.at(-1)?.headers['x-orca-hook-session-token']).toBe(gateToken)
+      expect(received.at(-1)?.headers['x-orca-hook-session-id']).toBe(sessionId)
+      expect(readFileSync(argvLog, 'utf8')).not.toContain(gateToken)
+
+      // 3. Missing endpoint/port on POSIX Claude PreToolUse under fail-closed MUST exit 2 with deny JSON.
+      const missingRes = await new Promise<{ code: number | null; stdout: string }>((resolve) => {
+        const child = spawn('/bin/sh', [claudePath], {
+          env: {
+            PATH: `${fakeBin}:/usr/bin:/bin`,
+            HOME: workDir,
+            TMPDIR: workDir,
+            ORCA_PANE_KEY: PANE_KEY,
+            PELAGO_HOOK_FAIL_POLICY: 'fail-closed'
+          }
+        })
+        let stdout = ''
+        child.stdout.on('data', (d: Buffer) => { stdout += d.toString('utf8') })
+        child.stdin.end('{"hook_event_name":"PreToolUse","tool_name":"Bash"}')
+        child.on('close', (code) => resolve({ code, stdout: stdout.trim() }))
+      })
+      expect(missingRes.code).toBe(2)
+      expect(JSON.parse(missingRes.stdout)).toMatchObject({
+        hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny' }
+      })
+
+      // 4. Bare PreToolUse JSON without "permissionDecision":"allow" MUST be denied under fail-closed.
+      const bareServer = createServer((_req, res) => {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end('{"hookSpecificOutput":{"hookEventName":"PreToolUse"}}')
+      })
+      await new Promise<void>((resolve) => bareServer.listen(0, '127.0.0.1', resolve))
+      const barePort = (bareServer.address() as { port: number }).port
+      try {
+        const bareRes = await new Promise<{ code: number | null; stdout: string }>((resolve) => {
+          const child = spawn('/bin/sh', [claudePath], {
+            env: {
+              PATH: `${fakeBin}:/usr/bin:/bin`,
+              HOME: workDir,
+              TMPDIR: workDir,
+              ORCA_PANE_KEY: PANE_KEY,
+              PELAGO_HOOK_GATE_TOKEN: gateToken,
+              PELAGO_HOOK_FAIL_POLICY: 'fail-closed',
+              ORCA_AGENT_HOOK_PORT: String(barePort),
+              ORCA_AGENT_HOOK_TOKEN: SECRET_TOKEN,
+              ORCA_AGENT_HOOK_TRANSPORT: 'raw-json-v1'
+            }
+          })
+          let stdout = ''
+          child.stdout.on('data', (d: Buffer) => { stdout += d.toString('utf8') })
+          child.stdin.end('{"hook_event_name":"PreToolUse","tool_name":"Bash"}')
+          child.on('close', (code) => resolve({ code, stdout: stdout.trim() }))
+        })
+        expect(bareRes.code).toBe(2)
+        expect(JSON.parse(bareRes.stdout)).toMatchObject({
+          hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny' }
+        })
+      } finally {
+        await new Promise<void>((resolve) => bareServer.close(() => resolve()))
+      }
+
+      // 5. Codex POSIX hook wrapper command MUST propagate exit 2 without swallowing via || :.
+      const codexHookDir = join(workDir, '.orca', 'agent-hooks')
+      mkdirSync(codexHookDir, { recursive: true })
+      const codexDenyScript = join(codexHookDir, 'codex-hook.sh')
+      writeFileSync(codexDenyScript, '#!/bin/sh\nprintf \'{"decision":"block"}\\n\'\nexit 2\n', { mode: 0o700 })
+      const codexWrapper = buildCodexHookCommand(codexDenyScript, 'linux')
+      const wrapperRes = spawnSync('/bin/sh', ['-c', codexWrapper], {
+        env: {
+          PATH: '/usr/bin:/bin',
+          HOME: workDir,
+          ORCA_PANE_KEY: PANE_KEY,
+          ORCA_AGENT_HOOK_PORT: String(port)
+        },
+        encoding: 'utf8'
+      })
+      expect(wrapperRes.status).toBe(2)
     })
   })
 })

@@ -19,6 +19,15 @@ import { applyTerminalImageEnvironment } from './terminal-image-environment'
 import type { TerminalMcpPaneLaunch } from '../../../mcp-servers/terminal/terminal-mcp-launch'
 import { withSpawnTerminalMcpServers } from '../../../mcp-servers/terminal/terminal-mcp-spawn-step'
 import { planClaudeRootLaunch } from '../../../../shared/agent-launch/permissions/claude-root-bypass-launch'
+import { isAgentStatusHooksEnabled } from '../../../../shared/agent-hook-listener/configuration/agent-status-hooks-setting'
+import { addWslEnvKeys } from '../../../../shared/shell/wsl/wsl-env'
+import { agentHookServer } from '../../../agent-hooks/server/agent-hook-server'
+import {
+  enrollPtyHookGateSession,
+  HOOK_GATE_WSL_ENV_KEYS,
+  type HookGateBotStore,
+  type HookGateRuntimeLookup
+} from '../../../agent-hooks/gate/hook-gate-runtime-wiring'
 
 type TrustInput = Parameters<typeof applyAgentWorkspaceTrustToSpawn>[0]
 
@@ -61,6 +70,7 @@ export type PtySpawnLaunchOptionsInput = {
   headlessHost?: boolean
   getSettings?: () => GlobalSettings | undefined
   store: TrustInput['store']
+  runtime?: HookGateRuntimeLookup
   claudeAuth: TrustInput['claudeAuth']
 }
 
@@ -210,6 +220,17 @@ export async function assemblePtySpawnLaunchOptions(input: PtySpawnLaunchOptions
   }
   if (input.paneKey) {
     spawnOptions.paneKey = input.paneKey
+    if (!connectionId && !input.preAdoptedStablePane && isAgentStatusHooksEnabled(settings)) {
+      const enrolled = enrollPtyHookGateSession({
+        server: agentHookServer, paneKey: env.ORCA_PANE_KEY || input.paneKey,
+        sessionId: input.sessionId ?? input.paneKey, launchAgent, launchCommand, worktreeId: args.worktreeId,
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: runtime store optionally exposes getBots/getAllWorkspaceLineage.
+        store: input.store as HookGateBotStore | undefined,
+        runtime: input.runtime
+      })
+      Object.assign(env, enrolled.env)
+      if (process.platform === 'win32' && input.codexRuntime === 'wsl') { addWslEnvKeys(env, HOOK_GATE_WSL_ENV_KEYS) }
+    }
   }
   if (typeof args.tabId === 'string' && args.tabId.length > 0 && args.tabId.length <= 512) {
     spawnOptions.tabId = args.tabId

@@ -4,6 +4,9 @@ import type {
   ExternalCliGateAgent,
   ExternalCliGateFailPolicy
 } from '../../../shared/approvals/unified-approval-ask'
+import type { AgentHookSource } from '../../../shared/agent-hook-listener/transport/agent-hook-relay'
+import { PELAGO_SCRUB_SAFE_GATE_ENV } from '../../../shared/agent-hook-listener/transport/agent-hook-scrub-safe-env'
+import { AGENT_TOOL_DECISION_HEADER } from '../tool-events/agent-tool-plugin-hooks'
 
 export const PELAGO_GATE_SESSION_TOKEN_HEADER = 'x-orca-hook-session-token'
 export const PELAGO_GATE_FAIL_POLICY_HEADER = 'x-orca-hook-fail-policy'
@@ -11,11 +14,14 @@ export const PELAGO_GATE_SESSION_ID_HEADER = 'x-orca-hook-session-id'
 
 export const DEFAULT_HOOK_GATE_SESSION_TOKEN_TTL_MS = 2 * 60 * 60_000
 const MAX_HOOK_GATE_SESSION_TOKEN_TTL_MS = 24 * 60 * 60_000
+const MAX_HOOK_GATE_SESSION_BINDINGS = 4096
+
+export type HookGateBoundAgent = ExternalCliGateAgent | 'any'
 
 export type HookGateSessionRegistration = {
   paneKey: string
   sessionId: string
-  agent: ExternalCliGateAgent
+  agent: HookGateBoundAgent
   failPolicy?: ExternalCliGateFailPolicy
   /** Company Mode governed employees always fail-closed when Pelago is unreachable. */
   governed?: boolean
@@ -30,7 +36,7 @@ export type HookGateSessionBinding = {
   token: string
   paneKey: string
   sessionId: string
-  agent: ExternalCliGateAgent
+  agent: HookGateBoundAgent
   failPolicy: ExternalCliGateFailPolicy
   governed: boolean
   readOnly: boolean
@@ -40,11 +46,19 @@ export type HookGateSessionBinding = {
   expiresAt: number
 }
 
+export type HookGateSessionVerifyFailureReason =
+  | 'session_token_missing'
+  | 'session_token_mismatch'
+  | 'session_token_expired'
+  | 'session_token_unknown'
+  | 'session_agent_mismatch'
+  | 'session_id_mismatch'
+
 export type HookGateSessionVerifyResult =
   | { ok: true; binding: HookGateSessionBinding | null }
   | {
       ok: false
-      reason: 'session_token_missing' | 'session_token_mismatch' | 'session_token_expired' | 'session_token_unknown'
+      reason: HookGateSessionVerifyFailureReason
       binding: HookGateSessionBinding | null
     }
 
@@ -59,6 +73,33 @@ function readSingleHeader(headers: IncomingHttpHeaders, name: string): string | 
   const raw = Array.isArray(value) ? value[0] : value
   const trimmed = typeof raw === 'string' ? raw.trim() : ''
   return trimmed.length > 0 ? trimmed : undefined
+}
+
+function isPreToolUseEnvelope(body: unknown): boolean {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return false
+  }
+  const rec = body as Record<string, unknown>
+  if (rec.hookEventName === 'PreToolUse' || rec.hook_event_name === 'PreToolUse') {
+    return true
+  }
+  const rawPayload = rec.payload
+  if (rawPayload && typeof rawPayload === 'object' && !Array.isArray(rawPayload)) {
+    const p = rawPayload as Record<string, unknown>
+    return p.hook_event_name === 'PreToolUse' || p.hookEventName === 'PreToolUse'
+  }
+  if (typeof rawPayload === 'string' && rawPayload.includes('PreToolUse')) {
+    try {
+      const parsed: unknown = JSON.parse(rawPayload)
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        const p = parsed as Record<string, unknown>
+        return p.hook_event_name === 'PreToolUse' || p.hookEventName === 'PreToolUse'
+      }
+    } catch {
+      return false
+    }
+  }
+  return false
 }
 
 /**
@@ -80,6 +121,7 @@ export function resolveEffectiveHookFailPolicy(
 export function buildHookGatePtyEnv(binding: HookGateSessionBinding): Record<string, string> {
   return {
     PELAGO_HOOK_GATE_TOKEN: binding.token,
+    [PELAGO_SCRUB_SAFE_GATE_ENV]: binding.token,
     PELAGO_HOOK_FAIL_POLICY: binding.failPolicy,
     PELAGO_HOOK_SESSION_ID: binding.sessionId,
     ...(binding.governed ? { PELAGO_COMPANY_GOVERNED: '1' } : {}),
@@ -89,7 +131,7 @@ export function buildHookGatePtyEnv(binding: HookGateSessionBinding): Record<str
 
 /**
  * Per-session short-lived loopback token registry binding each managed external CLI pane
- * to a CSPRNG secret token and explicit fail-open/fail-closed governance policy.
+ * to a CSPRNG secret token, agent, sessionId, and explicit fail-open/fail-closed governance policy.
  */
 export class HookGateSessionTokenStore {
   private readonly byPaneKey = new Map<string, HookGateSessionBinding>()
@@ -99,7 +141,24 @@ export class HookGateSessionTokenStore {
     this.now = options?.now ?? Date.now
   }
 
+  private pruneExpired(): void {
+    const now = this.now()
+    for (const [paneKey, binding] of this.byPaneKey.entries()) {
+      if (now >= binding.expiresAt) {
+        this.byPaneKey.delete(paneKey)
+      }
+    }
+    while (this.byPaneKey.size >= MAX_HOOK_GATE_SESSION_BINDINGS) {
+      const oldestKey = this.byPaneKey.keys().next().value
+      if (oldestKey === undefined) {
+        break
+      }
+      this.byPaneKey.delete(oldestKey)
+    }
+  }
+
   issue(registration: HookGateSessionRegistration): HookGateSessionBinding {
+    this.pruneExpired()
     const issuedAt = this.now()
     const rawTtl = registration.ttlMs ?? DEFAULT_HOOK_GATE_SESSION_TOKEN_TTL_MS
     const ttlMs = Math.min(Math.max(rawTtl, 1_000), MAX_HOOK_GATE_SESSION_TOKEN_TTL_MS)
@@ -148,6 +207,7 @@ export class HookGateSessionTokenStore {
       return null
     }
     if (this.now() >= existing.expiresAt) {
+      this.byPaneKey.delete(existing.paneKey)
       return null
     }
     return existing
@@ -155,10 +215,12 @@ export class HookGateSessionTokenStore {
 
   verify(input: {
     paneKey: string
+    agent?: AgentHookSource
     headers: IncomingHttpHeaders
   }): HookGateSessionVerifyResult {
     const key = input.paneKey.trim()
     const presentedToken = readSingleHeader(input.headers, PELAGO_GATE_SESSION_TOKEN_HEADER)
+    const presentedSessionId = readSingleHeader(input.headers, PELAGO_GATE_SESSION_ID_HEADER)
     const binding = this.byPaneKey.get(key) ?? null
     if (!binding) {
       if (presentedToken !== undefined) {
@@ -174,6 +236,16 @@ export class HookGateSessionTokenStore {
     }
     if (!constantTimeEquals(presentedToken, binding.token)) {
       return { ok: false, reason: 'session_token_mismatch', binding }
+    }
+    if (input.agent !== undefined && binding.agent !== 'any' && binding.agent !== input.agent) {
+      return { ok: false, reason: 'session_agent_mismatch', binding }
+    }
+    if (
+      presentedSessionId !== undefined &&
+      binding.sessionId.length > 0 &&
+      !constantTimeEquals(presentedSessionId, binding.sessionId)
+    ) {
+      return { ok: false, reason: 'session_id_mismatch', binding }
     }
     return { ok: true, binding }
   }
@@ -200,8 +272,12 @@ export class HookGateSessionTokenStore {
 export function verifyHookGateSessionTokenForEnvelope(
   body: unknown,
   headers: IncomingHttpHeaders,
-  tokenStore: HookGateSessionTokenStore
+  tokenStore: HookGateSessionTokenStore,
+  source?: AgentHookSource
 ): HookGateSessionVerifyResult {
+  const presented = readSingleHeader(headers, PELAGO_GATE_SESSION_TOKEN_HEADER)
+  const hasDecision = readSingleHeader(headers, AGENT_TOOL_DECISION_HEADER) !== undefined
+  const isPreToolUse = isPreToolUseEnvelope(body)
   const paneKey =
     body && typeof body === 'object' && !Array.isArray(body) && 'paneKey' in body
       ? typeof (body as { paneKey?: unknown }).paneKey === 'string'
@@ -209,12 +285,21 @@ export function verifyHookGateSessionTokenForEnvelope(
         : ''
       : ''
   if (!paneKey) {
-    const presented = readSingleHeader(headers, PELAGO_GATE_SESSION_TOKEN_HEADER)
     return presented !== undefined
       ? { ok: false, reason: 'session_token_unknown', binding: null }
       : { ok: true, binding: null }
   }
-  return tokenStore.verify({ paneKey, headers })
+  // Non-blocking lifecycle status events (e.g. packaged Windows orca-agent-hook.exe Stop/PostToolUse)
+  // authenticate with X-Orca-Agent-Hook-Token and carry no decision/gate-token headers;
+  // PreToolUse, decision hooks, and any request carrying a gate token MUST strictly verify.
+  if (presented === undefined && !hasDecision && !isPreToolUse) {
+    return { ok: true, binding: null }
+  }
+  const result = tokenStore.verify({ paneKey, ...(source ? { agent: source } : {}), headers })
+  if (result.ok && result.binding) {
+    tokenStore.refresh(result.binding.paneKey)
+  }
+  return result
 }
 
 /** Ends the HTTP response with 403 when a hook envelope fails per-session token verification. */
@@ -222,9 +307,10 @@ export function rejectInvalidHookGateSession(
   body: unknown,
   headers: IncomingHttpHeaders,
   res: { writeHead: (code: number, headers?: Record<string, string>) => unknown; end: (data?: string) => unknown },
-  tokenStore: HookGateSessionTokenStore
+  tokenStore: HookGateSessionTokenStore,
+  source?: AgentHookSource
 ): boolean {
-  const auth = verifyHookGateSessionTokenForEnvelope(body, headers, tokenStore)
+  const auth = verifyHookGateSessionTokenForEnvelope(body, headers, tokenStore, source)
   if (auth.ok) {
     return false
   }

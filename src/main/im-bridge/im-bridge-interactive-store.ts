@@ -20,6 +20,7 @@ export type ImQuestionWizardState = {
   kind: 'question_wizard'
   sessionId: string
   itemId: string
+  screenAskId?: string
   botName?: string
   questions: ImSerializedPromptQuestion[]
   stepIndex: number
@@ -31,6 +32,7 @@ export type ImGateNoteState = {
   kind: 'gate_note'
   proposalId: string
   runId: string
+  screenAskId?: string
   expectedStepExecId?: string
   isHumanApproval?: boolean
   summary: string

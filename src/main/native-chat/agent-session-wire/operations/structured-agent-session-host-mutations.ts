@@ -141,7 +141,7 @@ export function cancelStructuredAgentSessionTurn(
     turnId?: string
     scope?: 'background-tasks'
     taskId?: string
-    prompt?: { itemId: string; expectedRevision: number }
+    prompt?: { itemId: string; expectedRevision: number; expectedScreenAskId?: string }
   }
 ): Promise<AgentSessionMutationResult<AgentSessionCancelResult>> {
   if (params.scope) {

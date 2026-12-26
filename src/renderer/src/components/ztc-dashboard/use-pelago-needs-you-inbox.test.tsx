@@ -231,4 +231,22 @@ describe('usePelagoNeedsYouInbox & usePelagoRailAttention parity (P3-57)', () =>
       expect(rail.result.current.workingAgents).toBe(1)
     })
   })
+
+  it('loads pendingExternalCliAsks in usePelagoRailAttention even in 0-bot Engineering Mode (P1-18, #274 P1-1)', async () => {
+    mocks.selectedHostId = LOCAL_EXECUTION_HOST_ID
+    mocks.bots = []
+    mocks.dashboardCards = []
+    mocks.accessRequests = []
+    mocks.fetchPelagoOrgState.mockResolvedValueOnce({
+      pendingProposals: [],
+      pendingExternalCliAsks: [{ askId: 'cli-zero-1' }],
+      delegations: []
+    })
+
+    const rail = renderHook(() => usePelagoRailAttention())
+    await waitFor(() => {
+      expect(rail.result.current.homeNeedsYou).toBe(1)
+      expect(rail.result.current.teamPendingApprovals).toBe(1)
+    })
+  })
 })

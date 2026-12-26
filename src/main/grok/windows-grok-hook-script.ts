@@ -4,6 +4,7 @@ import {
   buildWindowsHookEnvironmentGuardLines
 } from '../agent-hooks/installation/scripts/hook-stdin-contract'
 import { buildWindowsGateCmdDelegationLines } from '../agent-hooks/gate/windows-pre-tool-use-gate-install'
+import { buildWindowsScrubSafeEnvRestoreLines } from '../../shared/agent-hook-listener/transport/agent-hook-scrub-safe-env'
 
 /** Matches the envelope length cap used by the POSIX grok-hook branch. */
 export const GROK_HOME_ENVELOPE_MAX_LENGTH = 4096
@@ -18,6 +19,7 @@ export function buildWindowsGrokHookScript(): string {
     '@echo off',
     // Inherited delayed expansion would consume literal ! characters in Windows paths and pane identity.
     'setlocal DisableDelayedExpansion',
+    ...buildWindowsScrubSafeEnvRestoreLines(),
     ...buildWindowsGateCmdDelegationLines('grok'),
     WINDOWS_HOOK_ENDPOINT_LOAD_COMMAND,
     ...buildWindowsHookEnvironmentGuardLines(),

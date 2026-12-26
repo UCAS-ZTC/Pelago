@@ -4,7 +4,6 @@ import { useLiveAccessRequests } from '@/components/activity/inbox/use-live-acce
 import { useLiveDashboardSnapshot } from '@/components/dashboard/snapshot/useLiveDashboardSnapshot'
 import { fetchPelagoOrgState } from '@/components/pelago-org/pelago-org-client'
 import { useSelectedPelagoHostId } from '@/components/ztc-dashboard/use-pelago-host-selection'
-import { useBots } from '@/lib/bot-catalog'
 import {
   readBotHostState,
   readBotItemsNeedingOwner,
@@ -94,7 +93,6 @@ export function usePelagoPublishedAttention(): PelagoRailAttentionCounts {
 
 export function usePelagoRailAttention(): PelagoRailAttentionCounts {
   const dashboard = useLiveDashboardSnapshot()
-  const allBots = useBots(true)
   const liveHosts = useLiveBotHosts()
   const selectedHostId = useSelectedPelagoHostId()
   const accessRequests = useLiveAccessRequests()
@@ -107,10 +105,6 @@ export function usePelagoRailAttention(): PelagoRailAttentionCounts {
   const activeHostIsLive = useMemo(
     () => liveHosts.some((entry) => entry.hostId === activeHostId),
     [activeHostId, liveHosts]
-  )
-  const activeHostHasBots = useMemo(
-    () => allBots.some((bot) => bot.hostId === activeHostId),
-    [activeHostId, allBots]
   )
 
   // Reactive zero-RPC bot needs_you count scoped to active host & non-paused bots (matches inbox).
@@ -140,7 +134,7 @@ export function usePelagoRailAttention(): PelagoRailAttentionCounts {
 
   useEffect(() => {
     let active = true
-    if (!activeHostIsLive || !activeHostHasBots) {
+    if (!activeHostIsLive) {
       seqRef.current += 1
       setOrgCounts((prev) =>
         prev.hostId === activeHostId &&
@@ -189,7 +183,7 @@ export function usePelagoRailAttention(): PelagoRailAttentionCounts {
       active = false
       unsub()
     }
-  }, [activeHostHasBots, activeHostId, activeHostIsLive])
+  }, [activeHostId, activeHostIsLive])
 
   const hostAccessRequestCount = useMemo(
     () => accessRequests.filter((req) => req.hostId === activeHostId).length,

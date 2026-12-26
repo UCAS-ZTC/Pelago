@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { UnifiedApprovalAsk } from '../../../../shared/approvals/unified-approval-ask'
 import type { Bot } from '../../../../shared/bot-types'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
@@ -91,15 +92,19 @@ function makeOrgState(overrides: Partial<PelagoOrgStateSnapshot> = {}): PelagoOr
   }
 }
 
-function renderBento(orgState: PelagoOrgStateSnapshot = makeOrgState(), pendingApprovalCount = 0) {
+function renderBento(
+  orgState: PelagoOrgStateSnapshot = makeOrgState(),
+  pendingApprovalCount = 0,
+  bots: readonly Bot[] = [SAMPLE_BOT]
+) {
   return render(
     <PelagoHomeBentoView
       hostId="local"
       target={{ kind: 'local' }}
       offline={false}
-      bots={[SAMPLE_BOT]}
-      botNameById={new Map([['bot-1', 'Chief']])}
-      chiefBot={SAMPLE_BOT}
+      bots={bots}
+      botNameById={new Map(bots.map((b) => [b.id, b.name]))}
+      chiefBot={bots[0] ?? null}
       orgState={orgState}
       pendingApprovalCount={pendingApprovalCount}
       activeRuleCount={0}
@@ -180,4 +185,40 @@ describe('PelagoHomeBentoView isSereneIdle vs PelagoNeedsYouInbox', () => {
       expect(mocks.headerProps?.pendingApprovalCount).toBe(1)
     }
   )
+
+  it('never hides PelagoNeedsYouInbox in Quiet Home or 0-bot Engineering Mode when pendingExternalCliAsks is non-empty (P1-18, #274 P1-1)', () => {
+    const cliAsk: UnifiedApprovalAsk = {
+      askId: 'cli-ask-quiet-1',
+      screenAskId: 'ask-0123456789abcdef',
+      source: 'external_cli_gate',
+      agent: 'codex',
+      sessionId: 'sess-1',
+      paneKey: 'tab-1:leaf-1',
+      toolName: 'Bash',
+      title: 'CODEX · Bash',
+      command: 'git push',
+      detail: 'Confirm command execution.',
+      failPolicy: 'fail-closed',
+      options: [
+        { id: 'allow', label: 'Allow', kind: 'allow_once' },
+        { id: 'deny', label: 'Deny', kind: 'deny' }
+      ],
+      createdAt: 1000,
+      expiresAt: 121000
+    }
+    const orgWithCliAsk = makeOrgState({ pendingExternalCliAsks: [cliAsk] })
+
+    // Quiet Home (1 bot, 0 cards, 0 proposals, pendingApprovalCount prop stale at 0): still renders active Bento + Inbox!
+    const { container, unmount } = renderBento(orgWithCliAsk, 0, [SAMPLE_BOT])
+    expect(container.querySelector('[data-pelago-home-bento="active"]')).not.toBeNull()
+    expect(screen.getByTestId('needs-you-inbox')).toBeTruthy()
+    expect(mocks.headerProps?.pendingApprovalCount).toBe(1)
+    unmount()
+
+    // 0-bot Engineering Mode (bots = []): still leaves empty state and renders active Bento + Inbox!
+    const zeroBot = renderBento(orgWithCliAsk, 0, [])
+    expect(zeroBot.container.querySelector('[data-pelago-home-bento="active"]')).not.toBeNull()
+    expect(screen.getByTestId('needs-you-inbox')).toBeTruthy()
+    expect(mocks.headerProps?.pendingApprovalCount).toBe(1)
+  })
 })

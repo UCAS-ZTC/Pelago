@@ -1,9 +1,10 @@
 // Safe pipeline gate approval / escalated retry handler for IM Bridge note replies (trilingual).
+import { computeScreenAskIdForProposal } from '../../shared/approvals/screen-ask-id'
 import { resolveHostDigestLocale } from '../bots/pelago-org/pelago-operating-digest-labels'
 import { decideAndApplyPelagoProposal } from '../bots/pelago-org/pelago-proposal-decision'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { sanitizeImInlineText } from './im-bridge-command-format'
-import type { ImBridgeLocale } from './im-bridge-i18n'
+import { imCopy, type ImBridgeLocale } from './im-bridge-i18n'
 
 type GateRetryCopy = {
   expired: string
@@ -54,16 +55,25 @@ export async function retryRuntimePipelineGateWithNote(
   input: {
     proposalId: string
     runId: string
+    expectedScreenAskId?: string
     expectedStepExecId?: string
     note: string
     locale?: ImBridgeLocale
   }
 ): Promise<{ ok: boolean; message: string }> {
-  const copy = GATE_COPY[input.locale ?? resolveHostDigestLocale(runtime)]
+  const locale = input.locale ?? resolveHostDigestLocale(runtime)
+  const copy = GATE_COPY[locale]
+  const conflictMessage = imCopy(locale).stalePromptConflict409
   try {
     const proposal = await runtime.pelagoOrg.getProposal(input.proposalId)
     if (!proposal || proposal.status !== 'pending' || proposal.action !== 'pipeline.gate_approval') {
       return { ok: false, message: copy.expired }
+    }
+    if (
+      input.expectedScreenAskId &&
+      computeScreenAskIdForProposal(proposal) !== input.expectedScreenAskId
+    ) {
+      return { ok: false, message: conflictMessage }
     }
     const liveRun = await runtime.pelagoPipelines.getRun(input.runId)
     const safeRunId = sanitizeImInlineText(input.runId, 48)
@@ -84,13 +94,27 @@ export async function retryRuntimePipelineGateWithNote(
         proposalId: input.proposalId,
         decision: 'approved',
         note: input.note,
+        ...(input.expectedScreenAskId ? { expectedScreenAskId: input.expectedScreenAskId } : {}),
         origin: 'im-bridge'
       })
+      if (!decided.ok && decided.code === 'screen_ask_conflict') {
+        return { ok: false, message: conflictMessage }
+      }
       return decided.ok
         ? { ok: true, message: copy.approved(safeRunId) }
         : { ok: false, message: copy.submitFailed(decided.message) }
     }
     if (liveRun.pausedReason === 'gate_escalated') {
+      if (input.expectedScreenAskId) {
+        const latest = await runtime.pelagoOrg.getProposal(input.proposalId)
+        if (
+          !latest ||
+          latest.status !== 'pending' ||
+          computeScreenAskIdForProposal(latest) !== input.expectedScreenAskId
+        ) {
+          return { ok: false, message: conflictMessage }
+        }
+      }
       await runtime.pelagoPipelines.engine.resumeRun(input.runId, input.note, { mode: 'retry' })
       return { ok: true, message: copy.retried(safeRunId) }
     }

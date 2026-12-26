@@ -1,4 +1,5 @@
 // Crash-safe state hydration/persistence and session reconciliation helpers for IM ApprovalSync.
+import type { UnifiedApprovalAsk } from '../../shared/approvals/unified-approval-ask'
 import type { ImBridgeChannelId } from '../../shared/im-bridge/im-bridge-schemas'
 import type { PelagoGovernanceProposalRecord } from '../../shared/ztc-bots/pelago-governance-contract'
 import { scrubDirectToolText } from '../pelago-direct/pelago-direct-output-sanitizer'
@@ -141,6 +142,8 @@ export async function repushPendingApprovalsForChannel(args: {
     proposal: PelagoGovernanceProposalRecord,
     channel: ImBridgeChannelId
   ) => Promise<number>
+  listPendingExternalCliAsks?: () => Promise<readonly UnifiedApprovalAsk[]>
+  pushExternalCliAsk?: (ask: UnifiedApprovalAsk, channel: ImBridgeChannelId) => Promise<number>
   host: ImApprovalSyncHost | null
   knownPendingBySession: ReadonlyMap<string, ReadonlySet<string>>
   pushInlinePrompt: (
@@ -151,6 +154,11 @@ export async function repushPendingApprovalsForChannel(args: {
   ) => Promise<number>
 }): Promise<number> {
   let count = 0
+  if (args.listPendingExternalCliAsks && args.pushExternalCliAsk) {
+    for (const ask of (await args.listPendingExternalCliAsks().catch(() => [])).slice(0, 5)) {
+      count += await args.pushExternalCliAsk(ask, args.channel)
+    }
+  }
   for (const p of (await args.listPendingProposals().catch(() => [])).slice(0, 5)) {
     count += await args.pushGovernanceProposal(p, args.channel)
   }

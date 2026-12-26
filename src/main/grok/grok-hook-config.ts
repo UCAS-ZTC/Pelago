@@ -9,6 +9,8 @@ import {
 } from '../agent-hooks/installation/commands/managed-hook-command-matching'
 
 export const GROK_TOOL_EVENT_MATCHER = '.*'
+// PreToolUse can hold up to 120s for human approval; outlast 126s script wait.
+export const GROK_PRE_TOOL_USE_HOOK_TIMEOUT_SECONDS = 130
 
 export const GROK_EVENTS = [
   { eventName: 'SessionStart', definition: { hooks: [{ type: 'command', command: '' }] } },
@@ -59,7 +61,12 @@ export function buildInstalledGrokConfig(
     const cleaned = removeManagedCommands(current, isManagedCommand)
     const definition: HookDefinition = {
       ...event.definition,
-      hooks: [buildManagedCommandHook(command)]
+      hooks: [
+        buildManagedCommandHook(
+          command,
+          event.eventName === 'PreToolUse' ? GROK_PRE_TOOL_USE_HOOK_TIMEOUT_SECONDS : undefined
+        )
+      ]
     }
     nextHooks[event.eventName] = [...cleaned, definition]
   }

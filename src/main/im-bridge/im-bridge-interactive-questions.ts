@@ -1,5 +1,6 @@
 // Stateful multi-select, free-text & multi-question IM wizard card builder (scrubbed + trilingual).
 import type { AgentJournalQuestionItem } from '../../shared/agent-session/journal/agent-session-journal-types'
+import { computeScreenAskIdForQuestionItem } from '../../shared/approvals/screen-ask-id'
 import { agentSessionPromptQuestions } from '../../shared/agent-session/requests/prompts/agent-session-question-answer'
 import type { ImBridgeChannelId } from '../../shared/im-bridge/im-bridge-schemas'
 import { sliceAtCodeUnitLimit } from '../../shared/text/surrogate-safe-text-slice'
@@ -52,10 +53,12 @@ export function buildQuestionWizardState(input: {
     }))
   }))
   const first = questions[0]
+  const screenAskId = computeScreenAskIdForQuestionItem(input.sessionId, input.item)
   return {
     kind: 'question_wizard',
     sessionId: input.sessionId,
     itemId: input.itemId,
+    screenAskId,
     ...(input.botName ? { botName: sanitizeImInlineText(scrubDirectToolText(input.botName, sec), 48) } : {}),
     questions,
     stepIndex: 0,
@@ -110,6 +113,7 @@ export function renderQuestionWizardCard(input: {
     lines.push('', ...optionDescs)
   }
 
+  const askTag = state.screenAskId ? { screenAskId: state.screenAskId } : {}
   const actions: ImApprovalCardAction[] = []
   if (q.options.length > 0 && q.multiSelect) {
     q.options.forEach((opt, idx) => {
@@ -124,6 +128,7 @@ export function renderQuestionWizardCard(input: {
           targetKey,
           sessionId: state.sessionId,
           itemId: state.itemId,
+          ...askTag,
           questionId: q.id,
           optionId: opt.id,
           actionLabel: baseLabel
@@ -142,6 +147,7 @@ export function renderQuestionWizardCard(input: {
         targetKey,
         sessionId: state.sessionId,
         itemId: state.itemId,
+        ...askTag,
         questionId: q.id
       })
     })
@@ -157,6 +163,7 @@ export function renderQuestionWizardCard(input: {
           targetKey,
           sessionId: state.sessionId,
           itemId: state.itemId,
+          ...askTag,
           questionId: q.id,
           optionId: opt.id,
           actionLabel: label
@@ -175,6 +182,7 @@ export function renderQuestionWizardCard(input: {
         targetKey,
         sessionId: state.sessionId,
         itemId: state.itemId,
+        ...askTag,
         questionId: q.id
       })
     })
@@ -187,7 +195,8 @@ export function renderQuestionWizardCard(input: {
       targetKind: 'inline_question_cancel',
       targetKey,
       sessionId: state.sessionId,
-      itemId: state.itemId
+      itemId: state.itemId,
+      ...askTag
     })
   })
 
@@ -204,11 +213,12 @@ export function renderQuestionWizardCard(input: {
         : q.freeTextQuestionId
           ? 'singleWithText'
           : 'singleOnly'
+  const baseFooter = copy.questionFooter(footerMode)
   return {
     title: copy.questionTitle(who, state.stepIndex + 1, total),
     markdown: lines.join('\n'),
     template: 'turquoise',
-    footerNote: copy.questionFooter(footerMode),
+    footerNote: state.screenAskId ? `${baseFooter} (${state.screenAskId})` : baseFooter,
     actions
   }
 }

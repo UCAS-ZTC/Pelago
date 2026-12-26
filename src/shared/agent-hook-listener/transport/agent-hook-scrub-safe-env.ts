@@ -6,9 +6,13 @@ export const ORCA_SCRUB_SAFE_PANE_ENV = 'ORCA_AGENT_PANE' as const
 /** Alias for `ORCA_AGENT_LAUNCH_TOKEN`. */
 export const ORCA_SCRUB_SAFE_LAUNCH_ENV = 'ORCA_AGENT_LAUNCH' as const
 
+/** Alias for `PELAGO_HOOK_GATE_TOKEN` (no KEY/TOKEN/SECRET/PASSWORD/AUTH substring). */
+export const PELAGO_SCRUB_SAFE_GATE_ENV = 'ORCA_AGENT_GATE' as const
+
 const ALIASES: readonly (readonly [source: string, alias: string])[] = [
   ['ORCA_PANE_KEY', ORCA_SCRUB_SAFE_PANE_ENV],
-  ['ORCA_AGENT_LAUNCH_TOKEN', ORCA_SCRUB_SAFE_LAUNCH_ENV]
+  ['ORCA_AGENT_LAUNCH_TOKEN', ORCA_SCRUB_SAFE_LAUNCH_ENV],
+  ['PELAGO_HOOK_GATE_TOKEN', PELAGO_SCRUB_SAFE_GATE_ENV]
 ]
 
 /** Drop aliases whose source is absent so inherited parent identity cannot claim this pane's hooks. */

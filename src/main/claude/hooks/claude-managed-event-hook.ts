@@ -14,10 +14,23 @@ import { CLAUDE_PRE_TOOL_USE_ANSWER_WAIT_SECONDS } from './claude-hook-decision-
 
 // Why 130 s: a worker's request waits up to Orca's 122 s hold, past Claude's own 2:00 auto-block.
 const CLAUDE_PERMISSION_HOOK_TIMEOUT_SECONDS = 130
-// Why 30 s: past the script's wait for Orca, a loaded host needs the rest to start and spool.
-const CLAUDE_PRE_TOOL_USE_HOOK_TIMEOUT_SECONDS = CLAUDE_PRE_TOOL_USE_ANSWER_WAIT_SECONDS + 22
+// Why 136 s: outlasts the 126 s PreToolUse curl wait (120 s human hold + margin) plus startup headroom.
+const CLAUDE_PRE_TOOL_USE_HOOK_TIMEOUT_SECONDS = Math.max(
+  136,
+  CLAUDE_PRE_TOOL_USE_ANSWER_WAIT_SECONDS + 10
+)
 
-/** The managed entry for one Claude hook event; local POSIX PermissionRequest outlasts Orca's hold. */
+function requiresWindowsBlockingGateScript(
+  eventName: string,
+  settings: typeof CLAUDE_HOOK_SETTINGS
+): boolean {
+  return (
+    settings.scriptBaseName === 'claude-hook' &&
+    (eventName === 'PreToolUse' || eventName === 'PermissionRequest')
+  )
+}
+
+/** The managed entry for one Claude hook event; blocking events bypass orca-agent-hook.exe on Windows. */
 export function getManagedEventHook(
   eventName: string,
   scriptPath: string,
@@ -26,7 +39,10 @@ export function getManagedEventHook(
   options: NativeHookFormOptions = {}
 ): HookCommandConfig {
   if (process.platform === 'win32') {
-    const winHook = getManagedLifecycleHook(scriptPath, settings, nativeHookPath, options)
+    const effectiveNativePath = requiresWindowsBlockingGateScript(eventName, settings)
+      ? null
+      : nativeHookPath
+    const winHook = getManagedLifecycleHook(scriptPath, settings, effectiveNativePath, options)
     if (eventName === 'PermissionRequest') {
       return { ...winHook, timeout: CLAUDE_PERMISSION_HOOK_TIMEOUT_SECONDS }
     }
@@ -77,6 +93,10 @@ export function getInstalledManagedEventHookForms(
       current,
       { ...current, command: getPreviousPosixManagedCommand(settings.scriptBaseName) }
     ]
+  }
+  // Blocking events MUST use the .cmd -> pelago-gate.ps1 launcher (never pass-through orca-agent-hook.exe).
+  if (requiresWindowsBlockingGateScript(eventName, settings)) {
+    return [form(null)]
   }
   // An installed exec form proves its CLI accepted it, whatever the probe now reports.
   return exePath

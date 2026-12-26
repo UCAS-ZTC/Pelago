@@ -24,7 +24,10 @@ import {
   expandWindowsEnvironmentVariables,
   expandWindowsPathEnvironmentVariables
 } from '../../../shared/shell/launch/windows-environment-expansion'
-import { applyScrubSafeAgentEnvAliases } from '../../../shared/agent-hook-listener/transport/agent-hook-scrub-safe-env'
+import {
+  applyScrubSafeAgentEnvAliases,
+  PELAGO_SCRUB_SAFE_GATE_ENV
+} from '../../../shared/agent-hook-listener/transport/agent-hook-scrub-safe-env'
 import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
 import type { PtySubprocessOptions } from './pty-subprocess'
 import { REMOTE_VIEWER_CLIPBOARD_ENV } from '../../../shared/clipboard/remote-viewer-clipboard-env'
@@ -36,6 +39,12 @@ const PANE_IDENTITY_ENV_KEYS = [
   'ORCA_TAB_ID',
   'ORCA_WORKTREE_ID',
   'ORCA_AGENT_LAUNCH_TOKEN',
+  'PELAGO_HOOK_GATE_TOKEN',
+  'PELAGO_HOOK_FAIL_POLICY',
+  'PELAGO_HOOK_SESSION_ID',
+  'PELAGO_COMPANY_GOVERNED',
+  'PELAGO_EMPLOYEE_READONLY',
+  PELAGO_SCRUB_SAFE_GATE_ENV,
   // Not identity but equally per-spawn: an inherited copy names another launch's CLI.
   'ORCA_WSL_CLI_DIR',
   'JCODE_RUNTIME_DIR',

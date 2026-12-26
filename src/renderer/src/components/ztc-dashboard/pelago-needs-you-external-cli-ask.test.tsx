@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { RuntimeRpcCallError } from '@/runtime/rpc/calls/runtime-rpc-result'
+import type { DashboardCard } from '../../../../shared/agent-status/presentation/dashboard-snapshot'
 import { computeScreenAskIdForExternalCliGate } from '../../../../shared/approvals/screen-ask-id'
 import type { UnifiedApprovalAsk } from '../../../../shared/approvals/unified-approval-ask'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
@@ -12,7 +14,9 @@ const mocks = vi.hoisted(() => ({
   toastSuccess: vi.fn(),
   decidePelagoProposal: vi.fn(),
   resolveExternalCliAskRpc: vi.fn(),
-  actOnPelagoDelegationRpc: vi.fn()
+  actOnPelagoDelegationRpc: vi.fn(),
+  revealDashboardAgent: vi.fn((..._args: unknown[]) => true),
+  dashboardCards: [] as DashboardCard[]
 }))
 
 vi.mock('sonner', () => ({
@@ -25,7 +29,7 @@ vi.mock('@/i18n/use-translate', () => ({
   useTranslate: () => (_key: string, fallback: string) => fallback
 }))
 vi.mock('@/components/dashboard/snapshot/useLiveDashboardSnapshot', () => ({
-  useLiveDashboardSnapshot: () => ({ cards: [] })
+  useLiveDashboardSnapshot: () => ({ cards: mocks.dashboardCards })
 }))
 vi.mock('@/components/activity/inbox/use-live-access-requests', () => ({
   useLiveAccessRequests: () => []
@@ -48,7 +52,7 @@ vi.mock('@/lib/bots-changed-window-event', () => ({
   onBotsChanged: () => () => {}
 }))
 vi.mock('@/components/dashboard/navigation/reveal-dashboard-agent', () => ({
-  revealDashboardAgent: () => true
+  revealDashboardAgent: (...args: unknown[]) => mocks.revealDashboardAgent(...args)
 }))
 vi.mock('@/lib/bot-access-requests', () => ({
   reviewAccessRequest: vi.fn()
@@ -103,6 +107,11 @@ function makeExternalCliAsk(overrides: Partial<UnifiedApprovalAsk> = {}): Unifie
 describe('PelagoNeedsYouInbox unified external CLI PreToolUse asks & 409 anti-race UI', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.dashboardCards = []
+  })
+
+  afterEach(() => {
+    cleanup()
   })
 
   it('aggregates external CLI asks with screenAskId at top priority and forwards expectedScreenAskId on Approve', async () => {
@@ -160,20 +169,52 @@ describe('PelagoNeedsYouInbox unified external CLI PreToolUse asks & 409 anti-ra
         { kind: 'local' }
       )
       expect(onRefreshOrg).toHaveBeenCalledTimes(1)
+      expect(mocks.toastSuccess).toHaveBeenCalledWith('CLI tool call allowed.')
     })
   })
 
-  it('shows staleConflictToast and refreshes inbox on 409 screen_ask_conflict error', async () => {
-    const ask = makeExternalCliAsk({ askId: 'ask-ext-409' })
+  it('uses structured screen_ask_conflict error code (not regex on 409), avoids misclassifying port 4090, and focuses pane on row click (P2-11)', async () => {
+    const ask = makeExternalCliAsk({ askId: 'ask-ext-409', paneKey: 'tab-9:leaf-9' })
     const orgState = {
       pendingProposals: [],
       pendingExternalCliAsks: [ask],
       delegations: []
     } as unknown as PelagoOrgStateSnapshot
+    mocks.dashboardCards = [
+      {
+        paneKey: 'tab-9:leaf-9',
+        ptyId: null,
+        agentType: 'codex',
+        bucket: 'working',
+        dotState: 'working',
+        task: 'Release',
+        repoId: 'repo-9',
+        worktreeId: 'wt-9',
+        tabId: 'tab-9',
+        leafId: 'leaf-9',
+        repoName: 'pelago',
+        worktreeName: 'main',
+        executionHostId: LOCAL_EXECUTION_HOST_ID,
+        startedAt: 1,
+        finishedAt: null,
+        stateChangedAt: 2,
+        unseen: false
+      }
+    ]
 
-    mocks.resolveExternalCliAskRpc.mockRejectedValueOnce(
-      new Error('Approval prompt changed before resolution (409 conflict; screen_ask_conflict).')
-    )
+    mocks.resolveExternalCliAskRpc
+      .mockRejectedValueOnce(
+        new RuntimeRpcCallError({
+          id: 'r1',
+          ok: false,
+          error: {
+            code: 'screen_ask_conflict',
+            message: 'Stale prompt',
+            data: { statusCode: 409 }
+          }
+        })
+      )
+      .mockRejectedValueOnce(new Error('Upstream port 4090 connection refused'))
     const onRefreshOrg = vi.fn(async () => {})
 
     render(
@@ -188,15 +229,29 @@ describe('PelagoNeedsYouInbox unified external CLI PreToolUse asks & 409 anti-ra
       />
     )
 
+    // Clicking the external CLI ask row focuses its live terminal pane.
+    fireEvent.click(screen.getByText(ask.title))
+    expect(mocks.revealDashboardAgent).toHaveBeenCalledWith({
+      repoId: 'repo-9',
+      worktreeId: 'wt-9',
+      tabId: 'tab-9',
+      leafId: 'leaf-9',
+      executionHostId: LOCAL_EXECUTION_HOST_ID
+    })
+
     const denyBtn = document.querySelector(`[data-pelago-cli-ask-deny="${ask.askId}"]`)
     expect(denyBtn).toBeTruthy()
     fireEvent.click(denyBtn as Element)
 
     await waitFor(() => {
       expect(onRefreshOrg).toHaveBeenCalledTimes(1)
-      expect(mocks.toastError).toHaveBeenCalledWith(
-        expect.stringMatching(/409 conflict/i)
-      )
+      expect(mocks.toastError).toHaveBeenCalledWith(expect.stringMatching(/409 conflict/i))
+    })
+
+    // Non-conflict error mentioning "4090" must NOT be misclassified as staleConflictToast.
+    fireEvent.click(denyBtn as Element)
+    await waitFor(() => {
+      expect(mocks.toastError).toHaveBeenLastCalledWith('Upstream port 4090 connection refused')
     })
   })
 })

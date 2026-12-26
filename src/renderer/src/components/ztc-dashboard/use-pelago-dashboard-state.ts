@@ -101,7 +101,8 @@ export function usePelagoDashboardState(section: ZtcDashboardSection) {
     () => findChiefBot(bots, { activeOnly: true }) ?? findChiefBot(bots, { activeOnly: false }),
     [bots]
   )
-  const pendingApprovalCount = org.state?.pendingProposals.length ?? 0
+  const pendingApprovalCount =
+    (org.state?.pendingProposals.length ?? 0) + (org.state?.pendingExternalCliAsks?.length ?? 0)
   const activeRuleCount = useMemo(
     () => eventsData.rules.filter((r) => r.enabled && !r.circuitBroken).length,
     [eventsData.rules]

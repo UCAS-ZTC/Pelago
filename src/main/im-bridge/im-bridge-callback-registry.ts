@@ -20,6 +20,7 @@ export type ImCallbackPayload =
       targetKey: string
       proposalId: string
       runId: string
+      screenAskId?: string
       expectedStepExecId?: string
       isHumanApproval?: boolean
     }
@@ -61,6 +62,7 @@ export type ImCallbackPayload =
       targetKey: string
       sessionId: string
       itemId: string
+      screenAskId?: string
       questionId: string
       optionId: string
       actionLabel: string
@@ -70,6 +72,7 @@ export type ImCallbackPayload =
       targetKey: string
       sessionId: string
       itemId: string
+      screenAskId?: string
       questionId: string
     }
   | {
@@ -77,6 +80,7 @@ export type ImCallbackPayload =
       targetKey: string
       sessionId: string
       itemId: string
+      screenAskId?: string
       questionId: string
     }
   | {
@@ -84,6 +88,7 @@ export type ImCallbackPayload =
       targetKey: string
       sessionId: string
       itemId: string
+      screenAskId?: string
     }
 
 function isNonTerminalCallbackKind(kind: ImCallbackPayload['targetKind']): boolean {

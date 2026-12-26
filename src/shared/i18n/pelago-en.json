@@ -377,6 +377,10 @@
         "rejectedToast": "Approval request rejected.",
         "staleConflictToast": "Approval prompt changed or expired (409 conflict) — refreshed list to prevent approving the wrong command."
       },
+      "externalCli": {
+        "allowedToast": "CLI tool call allowed.",
+        "deniedToast": "CLI tool call denied."
+      },
       "role": {
         "member": "Member"
       },

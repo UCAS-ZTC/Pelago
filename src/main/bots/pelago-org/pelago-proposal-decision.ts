@@ -9,6 +9,7 @@ import {
   computeScreenAskIdForProposal,
   SCREEN_ASK_CONFLICT_STATUS
 } from '../../../shared/approvals/screen-ask-id'
+import { runKeyedSerializedOperation } from '../../../shared/concurrency/keyed-serialized-operations'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { InvalidArgumentError } from '../../runtime/rpc/core'
 import {
@@ -16,6 +17,8 @@ import {
   resolveExecutionApprovalWaiter
 } from './pelago-exec-approval-registry'
 import { applyApprovedPelagoProposal } from './pelago-governance-executor'
+
+const proposalDecisionQueues = new Map<string, Promise<void>>()
 
 const DESKTOP_ONLY_PROPOSAL_ACTIONS: ReadonlySet<PelagoGovernanceAction> = new Set([
   'pipeline.upsert',
@@ -67,7 +70,22 @@ function extractGateRunId(payloadJson: string): { runId: string; expectedStepExe
   return { runId: '', expectedStepExecId: '' }
 }
 
-export async function decideAndApplyPelagoProposal(
+export function decideAndApplyPelagoProposal(
+  runtime: OrcaRuntimeService,
+  input: {
+    proposalId: string
+    decision: 'approved' | 'rejected'
+    note?: string | null
+    origin?: ProposalDecisionOrigin
+    expectedScreenAskId?: string
+  }
+): Promise<DecidePelagoProposalResult> {
+  return runKeyedSerializedOperation(proposalDecisionQueues, input.proposalId, () =>
+    decideAndApplyPelagoProposalLocked(runtime, input)
+  )
+}
+
+async function decideAndApplyPelagoProposalLocked(
   runtime: OrcaRuntimeService,
   input: {
     proposalId: string
@@ -171,12 +189,44 @@ export async function decideAndApplyPelagoProposal(
     }
   }
 
-  const decided = await runtime.pelagoOrg.decideProposal(
-    input.proposalId,
-    input.decision,
-    input.note ?? null,
-    { silent: true }
-  )
+  let decided: PelagoGovernanceProposalRecord | null = null
+  if (typeof runtime.pelagoOrg.decideProposalWithScreenAskId === 'function') {
+    const atomic = await runtime.pelagoOrg.decideProposalWithScreenAskId(
+      input.proposalId,
+      input.decision,
+      input.note ?? null,
+      input.expectedScreenAskId,
+      { silent: true }
+    )
+    if (!atomic.ok) {
+      if (atomic.code === 'screen_ask_conflict') {
+        const expected = input.expectedScreenAskId?.trim() ?? ''
+        return {
+          ok: false,
+          code: 'screen_ask_conflict',
+          statusCode: SCREEN_ASK_CONFLICT_STATUS,
+          expectedScreenAskId: expected,
+          actualScreenAskId: atomic.actualScreenAskId ?? null,
+          ...(atomic.existingStatus ? { existingStatus: atomic.existingStatus } : {}),
+          message: `Proposal ${input.proposalId} changed or settled before commit (409 conflict).`
+        }
+      }
+      return {
+        ok: false,
+        code: atomic.code,
+        ...(atomic.existingStatus ? { existingStatus: atomic.existingStatus } : {}),
+        message: `Proposal ${input.proposalId} is no longer pending.`
+      }
+    }
+    decided = atomic.proposal
+  } else {
+    decided = await runtime.pelagoOrg.decideProposal(
+      input.proposalId,
+      input.decision,
+      input.note ?? null,
+      { silent: true }
+    )
+  }
   if (!decided) {
     return {
       ok: false,

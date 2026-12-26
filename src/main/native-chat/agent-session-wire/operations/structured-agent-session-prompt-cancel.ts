@@ -29,7 +29,10 @@ type PendingPrompt = Extract<PendingPromptValidation, { ok: true }>
 
 export async function cancelStructuredAgentSessionPrompt(
   ctx: AgentSessionTurnContext,
-  input: { turnId?: string; prompt: { itemId: string; expectedRevision: number } },
+  input: {
+    turnId?: string
+    prompt: { itemId: string; expectedRevision: number; expectedScreenAskId?: string }
+  },
   routes: {
     stop: () => Promise<StructuredAgentSessionChatStopRun>
     interrupt: () => Promise<CancelOutcome>
@@ -37,6 +40,12 @@ export async function cancelStructuredAgentSessionPrompt(
 ): Promise<CancelOutcome> {
   const validated = await validatePendingPrompt(ctx, input.prompt)
   if (!validated.ok) {
+    if (
+      validated.refusal.code === 'agent_session_item_revision_stale' &&
+      validated.refusal.details?.statusCode === 409
+    ) {
+      return validated
+    }
     return answerCancelOfSettledPrompt(ctx, input, validated)
   }
   const route = ctx.adapter.routePromptCancel?.({
@@ -56,7 +65,7 @@ export async function cancelStructuredAgentSessionPrompt(
   // Recheck after handover: dismiss stale/background prompts without stopping an unrelated live turn.
   // Save dismissal with the receipt unless Stop already committed it.
   if (route.kind === 'dismiss' || !(await raisedByLiveTurn(ctx, validated))) {
-    const dismissed = await dismissPrompt(ctx, validated, true)
+    const dismissed = await dismissPrompt(ctx, validated, true, input.prompt.expectedScreenAskId)
     return dismissed.ok ? cancelled : dismissed
   }
   const stopped = await routes.stop()
@@ -64,7 +73,12 @@ export async function cancelStructuredAgentSessionPrompt(
     return stopped.outcome
   }
   // Stop settles the card before child exit; if Stop ends nothing, answer the provider request here.
-  const dismissed = await dismissPrompt(ctx, validated, !stopped.endsSession)
+  const dismissed = await dismissPrompt(
+    ctx,
+    validated,
+    !stopped.endsSession,
+    input.prompt.expectedScreenAskId
+  )
   return dismissed.ok ? cancelled : dismissed
 }
 
@@ -116,7 +130,8 @@ async function raisedByLiveTurn(
 async function dismissPrompt(
   ctx: AgentSessionTurnContext,
   pending: PendingPrompt,
-  answer: boolean | null
+  answer: boolean | null,
+  expectedScreenAskId?: string
 ): Promise<TurnOutcome<null>> {
   const { item } = pending
   const identity = parseAgentJournalItemKey(item.itemId)
@@ -137,6 +152,7 @@ async function dismissPrompt(
       {
         itemId: item.itemId,
         expectedRevision: item.revision,
+        ...(expectedScreenAskId !== undefined ? { expectedScreenAskId } : {}),
         resolution: {
           state: 'cancelled',
           selectedOptionId: null,

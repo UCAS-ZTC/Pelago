@@ -2,14 +2,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CheckCircle2 } from 'lucide-react'
 import { toast } from 'sonner'
-import { revealDashboardAgent } from '@/components/dashboard/navigation/reveal-dashboard-agent'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
-import { reviewAccessRequest } from '@/lib/bot-access-requests'
-import { openBotHomeTab } from '@/lib/bot-catalog'
 import { runWithFinally } from '@/lib/run-with-finally'
 import { openWorktreeDiffInEngineeringMode } from '@/pelago-shell/pelago-engineering-review-jump'
+import { isScreenAskConflictRpcError } from '@/runtime/rpc/calls/runtime-rpc-result'
 import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-core'
 import type { Bot } from '../../../../shared/bot-types'
 import {
@@ -24,8 +22,8 @@ import {
   type PelagoOrgRpcTarget,
   type PelagoOrgStateSnapshot
 } from '../pelago-org/pelago-org-client'
-import { requestPelagoOrgRailNavigation } from '../pelago-org/pelago-org-rail-navigation'
 import { PelagoNeedsYouRow } from './PelagoNeedsYouRow'
+import { activatePelagoNeedsYouItem } from './pelago-needs-you-inbox-actions'
 import { filterPelagoNeedsYouItems, type PelagoNeedsYouFilter } from './pelago-needs-you-inbox-items'
 import { usePelagoNeedsYouInbox, type PelagoNeedsYouItem } from './use-pelago-needs-you-inbox'
 
@@ -58,7 +56,7 @@ export function PelagoNeedsYouInbox({
   onRefreshOrg: () => Promise<void>
 }): React.JSX.Element {
   const t = useTranslate()
-  const { items, refreshBotItems } = usePelagoNeedsYouInbox({ hostId, bots, orgState })
+  const { items, dashboardCards, refreshBotItems } = usePelagoNeedsYouInbox({ hostId, bots, orgState })
   const [filter, setFilter] = useState<PelagoNeedsYouFilter>('all')
   const [selectedIdx, setSelectedIdx] = useState(0)
   const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(() => new Set())
@@ -105,9 +103,8 @@ export function PelagoNeedsYouInbox({
   const reportApprovalError = async (err: unknown) => {
     await onRefreshOrg().catch(() => undefined)
     const raw = err instanceof Error ? err.message : ''
-    const isConflict = /409|screen_ask_conflict/i.test(raw)
     toast.error(
-      isConflict
+      isScreenAskConflictRpcError(err)
         ? t(
             'ztc.org.proposals.staleConflictToast',
             'Approval prompt changed or expired (409 conflict) — refreshed list to prevent approving the wrong command.'
@@ -116,7 +113,7 @@ export function PelagoNeedsYouInbox({
     )
   }
 
-  const runDecision = async (key: string, approved: boolean, execute: () => Promise<unknown>) => {
+  const runDecision = async (key: string, successToast: string, execute: () => Promise<unknown>) => {
     if (busyIdsRef.current.has(key)) { return }
     markBusy(key, true)
     await runWithFinally(
@@ -124,11 +121,7 @@ export function PelagoNeedsYouInbox({
         try {
           await execute()
           await onRefreshOrg()
-          toast.success(
-            approved
-              ? t('ztc.org.proposals.approvedToast', 'Proposal approved and applied.')
-              : t('ztc.org.proposals.rejectedToast', 'Proposal rejected.')
-          )
+          toast.success(successToast)
         } catch (err) {
           await reportApprovalError(err)
         }
@@ -142,13 +135,21 @@ export function PelagoNeedsYouInbox({
     decision: 'approved' | 'rejected',
     expectedScreenAskId?: string
   ) =>
-    runDecision(`approval:${proposalId}`, decision === 'approved', () =>
-      decidePelagoProposal({ proposalId, decision, expectedScreenAskId }, target)
+    runDecision(
+      `approval:${proposalId}`,
+      decision === 'approved'
+        ? t('ztc.org.proposals.approvedToast', 'Proposal approved and applied.')
+        : t('ztc.org.proposals.rejectedToast', 'Proposal rejected.'),
+      () => decidePelagoProposal({ proposalId, decision, expectedScreenAskId }, target)
     )
 
   const resolveCliAsk = (askId: string, decision: 'allow' | 'deny', expectedScreenAskId: string) =>
-    runDecision(`cli-ask:${askId}`, decision === 'allow', () =>
-      resolveExternalCliAskRpc({ askId, decision, expectedScreenAskId }, target)
+    runDecision(
+      `cli-ask:${askId}`,
+      decision === 'allow'
+        ? t('ztc.org.externalCli.allowedToast', 'CLI tool call allowed.')
+        : t('ztc.org.externalCli.deniedToast', 'CLI tool call denied.'),
+      () => resolveExternalCliAskRpc({ askId, decision, expectedScreenAskId }, target)
     )
 
   const reviewCodeDelivery = async (
@@ -202,59 +203,8 @@ export function PelagoNeedsYouInbox({
     )
   }
 
-  const activateItem = async (item: PelagoNeedsYouItem) => {
-    if (item.kind === 'approval' || item.kind === 'delegation') {
-      requestPelagoOrgRailNavigation({
-        tab: 'approvals',
-        focus: item.kind === 'approval' ? 'proposals' : 'delegations'
-      })
-      onNavigateSection('org')
-      return
-    }
-    if (item.kind === 'access-request') {
-      reviewAccessRequest(item.request)
-      return
-    }
-    if (item.kind === 'bot-item') {
-      try {
-        const opened = await openBotHomeTab(item.bot)
-        if (!opened) {
-          toast.error(
-            t('ztc.home.askChief.openChatFailed', 'Could not open {{name}}’s chat right now.', {
-              name: item.bot.name
-            })
-          )
-        }
-      } catch (err) {
-        toast.error(
-          err instanceof Error
-            ? err.message
-            : t('ztc.home.askChief.openChatFailed', 'Could not open {{name}}’s chat right now.', {
-                name: item.bot.name
-              })
-        )
-      }
-      return
-    }
-    if (item.kind === 'external-cli-ask') {
-      return
-    }
-    const revealed = revealDashboardAgent({
-      repoId: item.card.repoId,
-      worktreeId: item.card.worktreeId,
-      tabId: item.card.tabId,
-      leafId: item.card.leafId,
-      executionHostId: item.card.executionHostId ?? undefined
-    })
-    if (!revealed) {
-      toast.error(
-        t(
-          'ztc.home.inbox.openSessionFailed',
-          'Could not jump to that coding session — it may have closed.'
-        )
-      )
-    }
-  }
+  const activateItem = (item: PelagoNeedsYouItem) =>
+    activatePelagoNeedsYouItem({ item, hostId, bots, dashboardCards, onNavigateSection, t })
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLUListElement>) => {
     if (

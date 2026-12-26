@@ -22,8 +22,9 @@ export async function submitQuestionAnswersToHost(input: {
   channel: ImBridgeChannelId
   sessionId: string
   itemId: string
+  expectedScreenAskId?: string
   answers: AgentSessionQuestionAnswer[]
-}): Promise<{ ok: true } | { ok: false; stale: boolean; message: string }> {
+}): Promise<{ ok: true } | { ok: false; stale: boolean; conflict409?: boolean; message: string }> {
   const item = await readActionableImPrompt(input.host, input.sessionId, input.itemId)
   if (!item || item.body.kind !== 'question' || item.body.resolution.state !== 'pending') {
     return { ok: false, stale: true, message: 'Already resolved in Pelago Desktop.' }
@@ -38,6 +39,7 @@ export async function submitQuestionAnswersToHost(input: {
     {
       kind: 'question',
       ...fields,
+      ...(input.expectedScreenAskId ? { expectedScreenAskId: input.expectedScreenAskId } : {}),
       envelope: {
         sessionId: input.sessionId,
         clientOperationId: mintAgentSessionOperationId(Date.now()),
@@ -53,13 +55,26 @@ export async function submitQuestionAnswersToHost(input: {
   if (res.ok) {
     return { ok: true }
   }
+  const conflict409 =
+    res.refusal.code === 'agent_session_item_revision_stale' &&
+    res.refusal.details?.statusCode === 409
   const reason = typeof res.refusal.details?.reason === 'string' ? res.refusal.details.reason : ''
   const stale =
+    conflict409 ||
     res.refusal.code === 'agent_session_item_revision_stale' ||
     res.refusal.code === 'agent_session_already_resolved' ||
     (res.refusal.code === 'agent_session_operation_invalid' &&
       (reason === 'promptGone' || reason === 'promptOwnerEnded'))
-  return { ok: false, stale, message: stale ? 'Already resolved in Pelago Desktop.' : res.refusal.message }
+  return {
+    ok: false,
+    stale,
+    ...(conflict409 ? { conflict409: true } : {}),
+    message: conflict409
+      ? res.refusal.message
+      : stale
+        ? 'Already resolved in Pelago Desktop.'
+        : res.refusal.message
+  }
 }
 
 export async function cancelQuestionPromptOnHost(input: {
@@ -67,7 +82,10 @@ export async function cancelQuestionPromptOnHost(input: {
   channel: ImBridgeChannelId
   sessionId: string
   itemId: string
-}): Promise<{ ok: true; cancelled: boolean } | { ok: false; stale: boolean; message: string }> {
+  expectedScreenAskId?: string
+}): Promise<
+  { ok: true; cancelled: boolean } | { ok: false; stale: boolean; conflict409?: boolean; message: string }
+> {
   const item = await readActionableImPrompt(input.host, input.sessionId, input.itemId)
   if (
     !item ||
@@ -80,11 +98,14 @@ export async function cancelQuestionPromptOnHost(input: {
   if (fence === undefined) {
     return { ok: false, stale: false, message: 'Session is no longer active.' }
   }
-  const prompt = { itemId: input.itemId, expectedRevision: item.revision }
+  const promptFingerprint = { itemId: input.itemId, expectedRevision: item.revision }
   const res = await input.host.cancel(
     { callerKey: `pelago-im-owner:${input.channel}` },
     {
-      prompt,
+      prompt: {
+        ...promptFingerprint,
+        ...(input.expectedScreenAskId ? { expectedScreenAskId: input.expectedScreenAskId } : {})
+      },
       envelope: {
         sessionId: input.sessionId,
         clientOperationId: mintAgentSessionOperationId(Date.now()),
@@ -92,7 +113,7 @@ export async function cancelQuestionPromptOnHost(input: {
         payloadFingerprint: structuredAgentSessionPayloadFingerprint({
           method: 'agentSession.cancel',
           sessionId: input.sessionId,
-          fields: { prompt }
+          fields: { prompt: promptFingerprint }
         })
       }
     }
@@ -100,8 +121,21 @@ export async function cancelQuestionPromptOnHost(input: {
   if (res.ok) {
     return { ok: true, cancelled: res.value.cancelled }
   }
+  const conflict409 =
+    res.refusal.code === 'agent_session_item_revision_stale' &&
+    res.refusal.details?.statusCode === 409
   const stale =
+    conflict409 ||
     res.refusal.code === 'agent_session_item_revision_stale' ||
     res.refusal.code === 'agent_session_already_resolved'
-  return { ok: false, stale, message: stale ? 'Already resolved in Pelago Desktop.' : res.refusal.message }
+  return {
+    ok: false,
+    stale,
+    ...(conflict409 ? { conflict409: true } : {}),
+    message: conflict409
+      ? res.refusal.message
+      : stale
+        ? 'Already resolved in Pelago Desktop.'
+        : res.refusal.message
+  }
 }

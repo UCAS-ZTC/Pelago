@@ -1,6 +1,7 @@
 import { statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import type { ExternalCliGateAgent } from '../../../shared/approvals/unified-approval-ask'
+import { hardenWindowsCredentialPath } from '../../../shared/secure-storage/windows-credential-file-io'
 import {
   refreshManagedScriptIfPresent,
   restoreManagedScript
@@ -94,14 +95,18 @@ function psSingleQuote(value: string): string {
   return `'${value.replaceAll("'", "''")}'`
 }
 
-/** Builds a safe cross-shell command line invoking `pelago-gate.ps1` for the given external CLI. */
+/** Builds a safe command line invoking `pelago-gate.ps1` (double-quoted for cmd.exe/CreateProcess; optional PowerShell quoting). */
 export function buildWindowsPreToolUseGateCommand(
   scriptPath: string,
   agent: ExternalCliGateAgent,
-  runner: WindowsPowerShellRunner
+  runner: WindowsPowerShellRunner,
+  options?: { shell?: 'cmd' | 'powershell' }
 ): string {
   const slashScript = scriptPath.replaceAll('\\', '/')
-  const scriptArg = /[$`"]/.test(slashScript) ? psSingleQuote(slashScript) : `"${slashScript}"`
+  const scriptArg =
+    options?.shell === 'powershell' && /[$`"]/.test(slashScript)
+      ? psSingleQuote(slashScript)
+      : `"${slashScript.replaceAll('"', '')}"`
   const slashExe = runner.exe.replaceAll('\\', '/')
   const exePart = runner.bare
     ? runner.exe
@@ -118,6 +123,9 @@ export function getWindowsPreToolUseGateScriptPath(siblingScriptPath: string): s
 export function installWindowsPreToolUseGateScript(siblingScriptPath: string): string {
   const gatePath = getWindowsPreToolUseGateScriptPath(siblingScriptPath)
   writeManagedScript(gatePath, buildWindowsPreToolUseGateScript())
+  if (process.platform === 'win32') {
+    void hardenWindowsCredentialPath(gatePath, false).catch(() => undefined)
+  }
   return gatePath
 }
 
@@ -127,16 +135,18 @@ export async function refreshWindowsPreToolUseGateScript(
 ): Promise<void> {
   const gatePath = getWindowsPreToolUseGateScriptPath(siblingScriptPath)
   const content = buildWindowsPreToolUseGateScript()
-  if (createIfSiblingPresent) {
-    await restoreManagedScript(gatePath, content)
-    return
+  await (createIfSiblingPresent
+    ? restoreManagedScript(gatePath, content)
+    : refreshManagedScriptIfPresent(gatePath, content))
+  if (process.platform === 'win32') {
+    await hardenWindowsCredentialPath(gatePath, false).catch(() => undefined)
   }
-  await refreshManagedScriptIfPresent(gatePath, content)
 }
 
 /**
  * Generates `.cmd` shim delegation lines that forward execution to a sibling `pelago-gate.ps1`
- * whenever present, and fail closed for governed/read-only company sessions if the gate script is missing.
+ * whenever present, propagating exit codes outside any `(...)` block (avoiding DisableDelayedExpansion
+ * parse-time `%ERRORLEVEL%` expansion), and failing closed for governed/read-only sessions if absent.
  */
 export function buildWindowsGateCmdDelegationLines(agent: ExternalCliGateAgent): string[] {
   const denyJson =
@@ -147,14 +157,16 @@ export function buildWindowsGateCmdDelegationLines(agent: ExternalCliGateAgent):
     `set "PELAGO_GATE_PS1=%~dp0${PELAGO_WINDOWS_GATE_SCRIPT_NAME}"`,
     'if not exist "%PELAGO_GATE_PS1%" goto :pelago_gate_absent',
     'set "PELAGO_PS_EXE=%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"',
-    'if exist "%PELAGO_PS_EXE%" (',
-    `  "%PELAGO_PS_EXE%" -NoProfile -ExecutionPolicy Bypass -File "%PELAGO_GATE_PS1%" -Agent ${agent}`,
-    '  exit /b %ERRORLEVEL%',
-    ')',
-    'where pwsh.exe >nul 2>nul && (',
-    `  pwsh.exe -NoProfile -ExecutionPolicy Bypass -File "%PELAGO_GATE_PS1%" -Agent ${agent}`,
-    '  exit /b %ERRORLEVEL%',
-    ')',
+    'if exist "%PELAGO_PS_EXE%" goto :pelago_gate_run_ps',
+    'where pwsh.exe >nul 2>nul',
+    'if not errorlevel 1 goto :pelago_gate_run_pwsh',
+    'goto :pelago_gate_absent',
+    ':pelago_gate_run_ps',
+    `"%PELAGO_PS_EXE%" -NoProfile -ExecutionPolicy Bypass -File "%PELAGO_GATE_PS1%" -Agent ${agent}`,
+    'exit /b %ERRORLEVEL%',
+    ':pelago_gate_run_pwsh',
+    `pwsh.exe -NoProfile -ExecutionPolicy Bypass -File "%PELAGO_GATE_PS1%" -Agent ${agent}`,
+    'exit /b %ERRORLEVEL%',
     ':pelago_gate_absent',
     'set "PELAGO_GATE_CLOSED="',
     'if /i "%PELAGO_HOOK_FAIL_POLICY%"=="fail-closed" set "PELAGO_GATE_CLOSED=1"',

@@ -1,6 +1,6 @@
 // Shared HOME builds must freeze command bytes per form to avoid rewrite/trust loops.
 // Bump the form to change bytes; preserve entries from higher forms.
-export const CODEX_HOOK_COMMAND_FORM = 2
+export const CODEX_HOOK_COMMAND_FORM = 3
 
 const FORM_MARKER = /orca-agent-hook-form=(\d+)/
 const STATUS_MESSAGE_FORM = 2
@@ -22,11 +22,11 @@ function buildPosixCommand(): string {
   const rootScript = '"${ORCA_AGENT_HOOK_ROOT-}/agent-hooks/codex-hook.sh"'
   const sharedScript = '"${HOME-}/.orca/agent-hooks/codex-hook.sh"'
   // The root branch stays dormant until Orca sets its root; shared hooks require a pane and port.
-  // Outside Orca or with hooks off, only drain stdin, preserving the frozen command bytes.
+  // Propagate codex-hook.sh exit code (exit 2 blocks denied PreToolUse); outside Orca only drain stdin.
   return [
     `: orca-agent-hook-form=${CODEX_HOOK_COMMAND_FORM};`,
-    `if [ -n "\${ORCA_PANE_KEY-}" ] && [ -n "\${ORCA_AGENT_HOOK_ROOT-}" ] && [ -f ${rootScript} ]; then /bin/sh ${rootScript} || :;`,
-    `elif [ -z "\${ORCA_AGENT_HOOK_ROOT-}" ] && [ -n "\${ORCA_PANE_KEY-}" ] && [ -n "\${ORCA_AGENT_HOOK_PORT-}" ] && [ -f ${sharedScript} ]; then /bin/sh ${sharedScript} || :;`,
+    `if [ -n "\${ORCA_PANE_KEY-}" ] && [ -n "\${ORCA_AGENT_HOOK_ROOT-}" ] && [ -f ${rootScript} ]; then /bin/sh ${rootScript};`,
+    `elif [ -z "\${ORCA_AGENT_HOOK_ROOT-}" ] && [ -n "\${ORCA_PANE_KEY-}" ] && [ -n "\${ORCA_AGENT_HOOK_PORT-}" ] && [ -f ${sharedScript} ]; then /bin/sh ${sharedScript};`,
     `else ${POSIX_STDIN_DRAIN}; fi`
   ].join(' ')
 }

@@ -17,6 +17,8 @@ import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { ownBotHost } from '@/lib/bot-hosts'
 import { runWithFinally } from '@/lib/run-with-finally'
+import { isScreenAskConflictRpcError } from '@/runtime/rpc/calls/runtime-rpc-result'
+import { computeScreenAskIdForProposal } from '../../../../../../shared/approvals/screen-ask-id'
 import { normalizeExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import type { PelagoGovernanceProposalRecord } from '../../../../../../shared/ztc-bots/pelago-governance-contract'
 import type { PelagoCombatMemoryStatusResponse } from '../../../../../../shared/ztc-bots/pelago-operating-digest-schedule'
@@ -225,15 +227,23 @@ export function PelagoMemorySuggestionsBar({
     )
   }
 
-  const handleDecide = async (proposalId: string, decision: 'approved' | 'rejected') => {
-    if (deciding !== null || offline) {
-      return
-    }
-    setDeciding({ id: proposalId, decision })
+  const handleDecide = async (
+    proposal: PelagoGovernanceProposalRecord,
+    decision: 'approved' | 'rejected'
+  ) => {
+    if (deciding !== null || offline) { return }
+    setDeciding({ id: proposal.proposalId, decision })
     await runWithFinally(
       async () => {
         try {
-          await decidePelagoProposal({ proposalId, decision }, orgTarget)
+          await decidePelagoProposal(
+            {
+              proposalId: proposal.proposalId,
+              decision,
+              expectedScreenAskId: computeScreenAskIdForProposal(proposal)
+            },
+            orgTarget
+          )
           toast.success(
             decision === 'approved'
               ? t('ztc.shared.memory.suggestionApproved', 'Approved and saved to memory.')
@@ -241,18 +251,20 @@ export function PelagoMemorySuggestionsBar({
           )
           await Promise.all([refreshOrg(), onApplied()]).catch(() => undefined)
         } catch (err) {
-          toast.error(
-            err instanceof Error
-              ? err.message
-              : t('ztc.org.actionFailed', 'Action failed.')
-          )
+          if (isScreenAskConflictRpcError(err)) {
+            await refreshOrg().catch(() => undefined)
+            toast.error(
+              t(
+                'ztc.org.proposals.staleConflictToast',
+                'Approval prompt changed or expired (409 conflict) — refreshed list to prevent approving the wrong command.'
+              )
+            )
+            return
+          }
+          toast.error(err instanceof Error ? err.message : t('ztc.org.actionFailed', 'Action failed.'))
         }
       },
-      () => {
-        if (mountedRef.current) {
-          setDeciding(null)
-        }
-      }
+      () => { if (mountedRef.current) { setDeciding(null) } }
     )
   }
 
@@ -352,7 +364,7 @@ export function PelagoMemorySuggestionsBar({
                       size="xs"
                       variant="default"
                       disabled={anyBusy || offline}
-                      onClick={() => void handleDecide(proposal.proposalId, 'approved')}
+                      onClick={() => void handleDecide(proposal, 'approved')}
                     >
                       {approvingThis ? (
                         <Loader2
@@ -369,7 +381,7 @@ export function PelagoMemorySuggestionsBar({
                       size="xs"
                       variant="ghost"
                       disabled={anyBusy || offline}
-                      onClick={() => void handleDecide(proposal.proposalId, 'rejected')}
+                      onClick={() => void handleDecide(proposal, 'rejected')}
                     >
                       {rejectingThis ? (
                         <Loader2

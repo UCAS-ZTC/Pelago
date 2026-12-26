@@ -246,13 +246,16 @@ export function cancelPlan(params: {
   turnId?: string
   scope?: 'background-tasks'
   taskId?: string
-  prompt?: { itemId: string; expectedRevision: number }
+  prompt?: { itemId: string; expectedRevision: number; expectedScreenAskId?: string }
   childWork?: () => readonly AgentChildWorkView[] | undefined
   acknowledgeStops?: (evidence: AgentChildWorkEvidence[]) => void
   captureStops?: StructuredAgentSessionBackgroundStopInput['captureStops']
   unlisted?: StructuredAgentSessionBackgroundStopInput['unlisted']
 }): MutationPlan<AgentSessionCancelResult> {
   const named = params.turnId !== undefined ? { turnId: params.turnId } : {}
+  const fingerprintPrompt = params.prompt
+    ? { itemId: params.prompt.itemId, expectedRevision: params.prompt.expectedRevision }
+    : undefined
   return {
     method: 'agentSession.cancel',
     // Chat Stop needs only conversation access; background/prompt cancels need the live child.
@@ -263,7 +266,7 @@ export function cancelPlan(params: {
       ...named,
       ...(params.scope ? { scope: params.scope } : {}),
       ...(params.taskId ? { taskId: params.taskId } : {}),
-      ...(params.prompt ? { prompt: params.prompt } : {})
+      ...(fingerprintPrompt ? { prompt: fingerprintPrompt } : {})
     },
     // Chat Stop uses mutateWithChatStop; this path handles targeted and prompt interrupts.
     run: (ctx) =>

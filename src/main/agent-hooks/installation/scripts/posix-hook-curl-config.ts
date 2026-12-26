@@ -52,6 +52,7 @@ export function buildPosixFormHookPostCommand(options: PosixFormHookPostOptions)
   const suffix = options.suffix ?? ''
   const maxTimeExpr = options.maxTimeVar ? `"\${${options.maxTimeVar}:-1.5}"` : '1.5'
   const extraHeaders = [
+    '-H "X-Orca-Hook-Session-Id: ${PELAGO_HOOK_SESSION_ID:-}" \\',
     ...(options.decisionHeaderVar
       ? [`-H "X-Orca-Hook-Decision: \${${options.decisionHeaderVar}:-}" \\`]
       : []),
@@ -89,7 +90,7 @@ export function buildPosixFormHookPostCommand(options: PosixFormHookPostOptions)
       ...curlLines(
         ['-K "$orca_curl_fd"'],
         '    ',
-        `printf 'header = "X-Orca-Agent-Hook-Token: %s"\\ndata-urlencode = "launchToken=%s"\\n%s' "$orca_curl_tok" "$orca_curl_launch" "\${orca_curl_gate:+header = \\"X-Orca-Hook-Session-Token: $orca_curl_gate\\"\\n}" | { `,
+        `{ printf 'header = "X-Orca-Agent-Hook-Token: %s"\\ndata-urlencode = "launchToken=%s"\\n' "$orca_curl_tok" "$orca_curl_launch"; [ -z "$orca_curl_gate" ] || printf 'header = "X-Orca-Hook-Session-Token: %s"\\n' "$orca_curl_gate"; } | { `,
         '; } 3<&0'
       ),
       '  fi',
@@ -109,7 +110,7 @@ export function buildPosixFormHookPostCommand(options: PosixFormHookPostOptions)
     ...curlLines(
       ['-K "$orca_curl_fd"'],
       '    ',
-      `printf 'header = "X-Orca-Agent-Hook-Token: %s"\\n%s' "$orca_curl_tok" "\${orca_curl_gate:+header = \\"X-Orca-Hook-Session-Token: $orca_curl_gate\\"\\n}" | { `,
+      `{ printf 'header = "X-Orca-Agent-Hook-Token: %s"\\n' "$orca_curl_tok"; [ -z "$orca_curl_gate" ] || printf 'header = "X-Orca-Hook-Session-Token: %s"\\n' "$orca_curl_gate"; } | { `,
       '; } 3<&0'
     ),
     '  fi',

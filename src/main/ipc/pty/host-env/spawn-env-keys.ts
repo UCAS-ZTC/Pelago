@@ -3,7 +3,8 @@ import { CLAUDE_HOOK_PLUGIN_DIR_ENV } from '../../../../shared/agent-hook-listen
 import { ORCA_STRUCTURED_SESSION_ENV } from '../../../../shared/agent-launch/environment/structured-session-marker'
 import {
   ORCA_SCRUB_SAFE_LAUNCH_ENV,
-  ORCA_SCRUB_SAFE_PANE_ENV
+  ORCA_SCRUB_SAFE_PANE_ENV,
+  PELAGO_SCRUB_SAFE_GATE_ENV
 } from '../../../../shared/agent-hook-listener/transport/agent-hook-scrub-safe-env'
 
 export const AGENT_HOOK_RUNTIME_ENV_KEYS = [
@@ -13,6 +14,12 @@ export const AGENT_HOOK_RUNTIME_ENV_KEYS = [
   'ORCA_AGENT_HOOK_VERSION',
   'ORCA_AGENT_HOOK_TRANSPORT',
   'ORCA_AGENT_HOOK_ENDPOINT',
+  'PELAGO_HOOK_GATE_TOKEN',
+  'PELAGO_HOOK_FAIL_POLICY',
+  'PELAGO_HOOK_SESSION_ID',
+  'PELAGO_COMPANY_GOVERNED',
+  'PELAGO_EMPLOYEE_READONLY',
+  PELAGO_SCRUB_SAFE_GATE_ENV,
   CLAUDE_HOOK_PLUGIN_DIR_ENV,
   // Remove the reverted inherited path still present in older PTYs (#2778).
   'ORCA_CLAUDE_AGENT_STATUS_SETTINGS'

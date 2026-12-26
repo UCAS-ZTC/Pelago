@@ -1,7 +1,9 @@
 import { isAgentStatusHooksEnabledForAgent } from '../../../../../shared/agent-hook-listener/configuration/agent-status-hooks-setting'
+import { assertMatchingScreenAskId } from '../../../../../shared/approvals/screen-ask-id'
+import { isReadOnlyAllowedExternalTool } from '../../../../agent-hooks/gate/external-cli-pre-tool-use-policy'
 import { prepareManagedWslCodexHomeBeforeShellLaunch } from '../../../../codex/hooks/installation/managed-wsl-home-shell-preflight'
 import { agentHookServer } from '../../../../agent-hooks/server/agent-hook-server'
-import { defineMethod } from '../../core'
+import { defineMethod, InvalidArgumentError } from '../../core'
 import { assertHumanOwner } from '../bots-caller-gates'
 import {
   ListPendingExternalCliAsksParams,
@@ -46,6 +48,15 @@ export const AGENT_HOOK_METHODS = [
     params: ResolvePendingExternalCliAskParams,
     handler: (params, ctx) => {
       assertHumanOwner(ctx, 'Only the human owner can approve or deny external CLI tool calls.')
+      if (ctx.pairedDeviceId !== undefined && params.decision === 'allow') {
+        const pending = agentHookServer.externalPreToolUseGate.getPendingAsk(params.askId)
+        assertMatchingScreenAskId(params.expectedScreenAskId, pending?.screenAskId ?? null)
+        if (pending && (pending.danger !== false || !isReadOnlyAllowedExternalTool(pending.toolName))) {
+          throw new InvalidArgumentError(
+            'Irreversible external CLI tool approvals must be approved on the desktop host or verified IM bridge.'
+          )
+        }
+      }
       return agentHookServer.externalPreToolUseGate.resolveAsk({
         askId: params.askId,
         decision: params.decision,

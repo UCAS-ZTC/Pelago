@@ -21,6 +21,7 @@ import {
 } from './im-bridge-approval-tracking'
 import type { ImBridgeCallbackRegistry, StoredImCallbackEntry } from './im-bridge-callback-registry'
 import { sanitizeImInlineText } from './im-bridge-command-format'
+import { imExternalCliCopy } from './im-bridge-external-cli-i18n'
 import { imCopy, type ImBridgeLocale } from './im-bridge-i18n'
 import type { ImApprovalCardAction, ImRenderedCardPayload } from './im-bridge-prompt-cards'
 
@@ -47,6 +48,7 @@ export function buildExternalCliAskCard(input: {
 }): ImRenderedCardPayload {
   const { ask, secrets, resolvedBanner } = input
   const copy = imCopy(input.locale)
+  const cliCopy = imExternalCliCopy(input.locale)
   const agentLabel = sanitizeImInlineText(String(ask.agent ?? 'cli').toUpperCase(), 24)
   const actor = ask.botName
     ? `${sanitizeImInlineText(scrubDirectToolText(ask.botName, secrets), 48)} (${agentLabel})`
@@ -55,10 +57,10 @@ export function buildExternalCliAskCard(input: {
   const lines = [
     `**${copy.actor}**: ${actor}`,
     `**${copy.action}**: \`${tool}\``,
-    `**Ask ID**: \`${ask.screenAskId}\``
+    `**${cliCopy.askIdLabel}**: \`${ask.screenAskId}\``
   ]
   if (ask.failPolicy === 'fail-closed') {
-    lines.push('**Policy**: `fail-closed`')
+    lines.push(`**${cliCopy.policyLabel}**: \`fail-closed\``)
   }
   const preview = (ask.command ?? ask.detail ?? ask.argsPreview ?? '').trim()
   if (preview) {
@@ -70,9 +72,7 @@ export function buildExternalCliAskCard(input: {
     lines.push('', `**${copy.status}**: ${resolvedBanner}`)
   }
   return {
-    title: resolvedBanner
-      ? `CLI Tool Resolved · ${agentLabel}`
-      : `CLI Tool Approval · ${agentLabel}`,
+    title: cliCopy.cliAskTitle(agentLabel, Boolean(resolvedBanner)),
     markdown: lines.join('\n'),
     template: resolvedBanner ? 'grey' : ask.failPolicy === 'fail-closed' ? 'orange' : 'blue',
     footerNote: resolvedBanner ?? `${copy.defaultGovFooter} (${ask.screenAskId})`,
@@ -173,12 +173,13 @@ export async function publishExternalCliAskCards(input: {
     if (!input.isChannelStillValid(channel) || !input.isTargetStillLive()) {
       input.callbacks.invalidateTarget(input.targetKey)
       if (input.isChannelStillValid(channel)) {
+        const cliCopy = imExternalCliCopy(input.locale)
         void input
           .updateApprovalCard({
             channel,
             dmChatId: owner.dmChatId,
             messageId: msgId,
-            card: buildResolvedApprovalCard(card, 'Approval no longer pending.')
+            card: buildResolvedApprovalCard(card, cliCopy.cliAskNoLongerPending)
           })
           .catch(() => undefined)
       }
@@ -191,12 +192,16 @@ export async function publishExternalCliAskCards(input: {
 }
 
 export function formatExternalCliAskClosedBanner(
-  ev: Extract<ExternalCliAskLifecycleEvent, { kind: 'resolved' | 'expired' }>
+  ev: Extract<ExternalCliAskLifecycleEvent, { kind: 'resolved' | 'expired' }>,
+  locale?: ImBridgeLocale
 ): string {
+  const cliCopy = imExternalCliCopy(locale)
   if (ev.kind === 'resolved') {
-    return `${ev.decision === 'allow' ? 'Allowed' : 'Denied'} (${ev.resolvedBy}).`
+    return ev.decision === 'allow'
+      ? cliCopy.cliAskAllowedBy(ev.resolvedBy)
+      : cliCopy.cliAskDeniedBy(ev.resolvedBy)
   }
-  return ev.outcome === 'denied_fail_closed' ? 'Expired and denied (fail-closed).' : 'Expired.'
+  return ev.outcome === 'denied_fail_closed' ? cliCopy.cliAskExpiredFailClosed : cliCopy.cliAskExpired
 }
 
 export async function executeExternalCliAskCallback(input: {
@@ -212,13 +217,14 @@ export async function executeExternalCliAskCallback(input: {
 }): Promise<ImCallbackTapOutcome> {
   const { entry, resolveExternalCliAsk, markResolved } = input
   const copy = imCopy(input.locale)
+  const cliCopy = imExternalCliCopy(input.locale)
   const resolveOpts: ImMarkResolvedOptions = {
     originChannel: entry.channel,
     ...(input.originMessageId ? { originMessageId: input.originMessageId } : {}),
     backgroundCrossChannel: entry.channel === 'feishu'
   }
   if (!resolveExternalCliAsk) {
-    return { ok: false, toastType: 'error', toastText: 'External CLI gate resolver is not active.' }
+    return { ok: false, toastType: 'error', toastText: cliCopy.cliAskResolverInactive }
   }
   try {
     await resolveExternalCliAsk({
@@ -227,7 +233,10 @@ export async function executeExternalCliAskCallback(input: {
       expectedScreenAskId: entry.screenAskId,
       resolvedBy: `im-bridge:${entry.channel}`
     })
-    const banner = `${entry.decision === 'allow' ? 'Allowed' : 'Denied'} via ${entry.channel}.`
+    const banner =
+      entry.decision === 'allow'
+        ? cliCopy.cliAskAllowedVia(entry.channel)
+        : cliCopy.cliAskDeniedVia(entry.channel)
     const updated = await markResolved(entry.targetKey, banner, resolveOpts)
     return { ok: true, toastType: 'success', toastText: banner, updatedCard: updated }
   } catch (error) {
@@ -240,7 +249,7 @@ export async function executeExternalCliAskCallback(input: {
         updatedCard: updated
       }
     }
-    const msg = error instanceof Error ? error.message : 'Approval resolution failed.'
+    const msg = error instanceof Error ? error.message : cliCopy.slashApprovalFailed
     const updated = await markResolved(entry.targetKey, msg, resolveOpts)
     return { ok: false, toastType: 'info', toastText: msg.slice(0, 140), updatedCard: updated }
   }

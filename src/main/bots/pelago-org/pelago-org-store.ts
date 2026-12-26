@@ -46,6 +46,7 @@ import {
   prunePelagoOrgRetentionRows,
   type PelagoOrgPruneResult
 } from './pelago-org-rows'
+import { computeScreenAskIdForProposal } from '../../../shared/approvals/screen-ask-id'
 
 const ORG_PRUNE_EVERY_WRITES = 100
 const ORG_PRUNE_INTERVAL_MS = 6 * 60 * 60 * 1_000
@@ -230,12 +231,44 @@ export class PelagoOrgStore {
     const changed = this.db.prepare(
       `UPDATE pelago_governance_proposals SET status = ?, decision_note = ?, decided_at = ? WHERE proposal_id = ? AND status = 'pending'`
     ).run(decision, note ?? null, now, proposalId)
-    if (changed.changes <= 0) {
-      return null
-    }
+    if (changed.changes <= 0) { return null }
     const updated = this.getProposal(proposalId)
     this.maybePruneRetention(now)
     return updated
+  }
+
+  /** Atomically verifies status + optional ScreenAskID and commits the proposal decision inside one WAL transaction. */
+  decideProposalWithScreenAskId(
+    proposalId: string, decision: 'approved' | 'rejected', note?: string | null,
+    expectedScreenAskId?: string, now = Date.now()
+  ):
+    | { ok: true; proposal: PelagoGovernanceProposalRecord }
+    | { ok: false; code: 'not_found' | 'already_decided' | 'screen_ask_conflict'; existingStatus?: string; actualScreenAskId?: string | null } {
+    return runInWalTransaction(this.db, () => {
+      const existing = this.getProposal(proposalId)
+      const expectHash = expectedScreenAskId !== undefined
+      if (!existing) {
+        return expectHash ? { ok: false, code: 'screen_ask_conflict', actualScreenAskId: null } : { ok: false, code: 'not_found' }
+      }
+      if (existing.status !== 'pending') {
+        return expectHash
+          ? { ok: false, code: 'screen_ask_conflict', existingStatus: existing.status, actualScreenAskId: null }
+          : { ok: false, code: 'already_decided', existingStatus: existing.status }
+      }
+      if (expectHash) {
+        const actualScreenAskId = computeScreenAskIdForProposal(existing)
+        if (expectedScreenAskId.trim() !== actualScreenAskId) { return { ok: false, code: 'screen_ask_conflict', actualScreenAskId } }
+      }
+      const changed = this.db.prepare(
+        `UPDATE pelago_governance_proposals SET status = ?, decision_note = ?, decided_at = ? WHERE proposal_id = ? AND status = 'pending'`
+      ).run(decision, note ?? null, now, proposalId)
+      if (changed.changes <= 0) {
+        return expectHash ? { ok: false, code: 'screen_ask_conflict', actualScreenAskId: null } : { ok: false, code: 'already_decided' }
+      }
+      const updated = this.getProposal(proposalId)!
+      this.maybePruneRetention(now)
+      return { ok: true, proposal: updated }
+    })
   }
 
   revertProposalToPending(proposalId: string): PelagoGovernanceProposalRecord | null {
@@ -245,52 +278,33 @@ export class PelagoOrgStore {
     return changed.changes > 0 ? this.getProposal(proposalId) : null
   }
 
-  createDelegation = (i: PelagoDelegationCreateInput, now = Date.now()) => {
-    const created = createDelegationRow(this.db, i, now)
-    this.maybePruneRetention(now)
-    return created
-  }
+  createDelegation = (i: PelagoDelegationCreateInput, now = Date.now()) => { const created = createDelegationRow(this.db, i, now); this.maybePruneRetention(now); return created }
   getDelegation = (id: string) => getDelegationRow(this.db, id)
   findActiveDelegationBySession = (id: string) => findActiveDelegationBySessionRow(this.db, id)
-  findDelegationsForArtifact = (artifactId: string, sessionId?: string | null) =>
-    findDelegationsForArtifactRow(this.db, artifactId, sessionId)
-  updateDelegation = (
-    id: string, patch: PelagoDelegationUpdatePatch, now = Date.now(), expected?: readonly PelagoDelegationStatus[]
-  ) => {
+  findDelegationsForArtifact = (artifactId: string, sessionId?: string | null) => findDelegationsForArtifactRow(this.db, artifactId, sessionId)
+  updateDelegation = (id: string, patch: PelagoDelegationUpdatePatch, now = Date.now(), expected?: readonly PelagoDelegationStatus[]) => {
     const updated = updateDelegationRow(this.db, id, patch, now, expected)
-    if (updated && updated.settledAt !== null) {
-      this.maybePruneRetention(now)
-    }
+    if (updated && updated.settledAt !== null) { this.maybePruneRetention(now) }
     return updated
   }
-  listDelegations = (
-    filter: { botId?: string; batchId?: string; parentDelegationId?: string; activeOnly?: boolean; limit?: number } = {}
-  ) => listDelegationRows(this.db, filter)
-  listBatchDelegations = (scope: { batchId: string; issuerBotId: string | null; parentDelegationId: string | null }) =>
-    listBatchDelegationsRow(this.db, scope)
-  claimBatchNotification = (scope: { batchId: string; issuerBotId: string | null; parentDelegationId: string | null; now?: number }) =>
-    claimBatchNotificationRow(this.db, scope)
+  listDelegations = (filter: { botId?: string; batchId?: string; parentDelegationId?: string; activeOnly?: boolean; limit?: number } = {}) => listDelegationRows(this.db, filter)
+  listBatchDelegations = (scope: { batchId: string; issuerBotId: string | null; parentDelegationId: string | null }) => listBatchDelegationsRow(this.db, scope)
+  claimBatchNotification = (scope: { batchId: string; issuerBotId: string | null; parentDelegationId: string | null; now?: number }) => claimBatchNotificationRow(this.db, scope)
   hasOpenChildDelegations = (parentId: string) => hasOpenChildDelegationsRow(this.db, parentId)
   hasSweepableDelegations = () => hasSweepableDelegationsRow(this.db)
-  touchDelegationActivity = (id: string, now = Date.now()) =>
-    touchDelegationActivityRow(this.db, id, now)
+  touchDelegationActivity = (id: string, now = Date.now()) => touchDelegationActivityRow(this.db, id, now)
   applyStartupGrace = (now = Date.now()) => applyStartupGraceRow(this.db, now)
   listStallCandidates = (now = Date.now()) => listStallCandidateRows(this.db, now)
   listDepartments = (): PelagoDepartmentRecord[] => deptQ.listDepartmentRows(this.db)
   getDepartment = (id: string): PelagoDepartmentRecord | null => deptQ.getDepartmentRow(this.db, id)
-  upsertDepartment = (input: deptQ.PelagoDepartmentUpsertRowInput, now = Date.now()) =>
-    deptQ.upsertDepartmentRow(this.db, input, now)
+  upsertDepartment = (input: deptQ.PelagoDepartmentUpsertRowInput, now = Date.now()) => deptQ.upsertDepartmentRow(this.db, input, now)
   deleteDepartment = (id: string, now = Date.now()) => deptQ.deleteDepartmentRow(this.db, id, now)
-  clearDepartmentHeadBot = (id: string, now = Date.now()) =>
-    deptQ.clearDepartmentHeadBotRows(this.db, id, now)
-  unlinkDepartmentGroup = (id: string, now = Date.now()) =>
-    deptQ.unlinkDepartmentGroupRows(this.db, id, now)
+  clearDepartmentHeadBot = (id: string, now = Date.now()) => deptQ.clearDepartmentHeadBotRows(this.db, id, now)
+  unlinkDepartmentGroup = (id: string, now = Date.now()) => deptQ.unlinkDepartmentGroupRows(this.db, id, now)
   listGroupMeta = (): PelagoGroupMetaRecord[] => deptQ.listGroupMetaRows(this.db)
   getGroupMeta = (id: string): PelagoGroupMetaRecord | null => deptQ.getGroupMetaRow(this.db, id)
-  upsertGroupMeta = (input: deptQ.PelagoGroupMetaUpsertRowInput, now = Date.now()) =>
-    deptQ.upsertGroupMetaRow(this.db, input, now)
-  upsertGroupMetaWithPurposePrecondition = (
-    input: deptQ.PelagoGroupMetaUpsertRowInput, expectedPurposeSignature: string, now = Date.now()
-  ) => deptQ.upsertGroupMetaWithPurposePreconditionRow(this.db, input, expectedPurposeSignature, now)
+  upsertGroupMeta = (input: deptQ.PelagoGroupMetaUpsertRowInput, now = Date.now()) => deptQ.upsertGroupMetaRow(this.db, input, now)
+  upsertGroupMetaWithPurposePrecondition = (input: deptQ.PelagoGroupMetaUpsertRowInput, expectedPurposeSignature: string, now = Date.now()) =>
+    deptQ.upsertGroupMetaWithPurposePreconditionRow(this.db, input, expectedPurposeSignature, now)
   deleteGroupMeta = (id: string): boolean => deptQ.deleteGroupMetaRow(this.db, id)
 }

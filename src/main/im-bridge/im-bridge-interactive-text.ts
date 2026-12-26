@@ -42,6 +42,7 @@ export async function consumeOwnerInteractiveTextReply(input: {
   retryPipelineGateWithNote?: (args: {
     proposalId: string
     runId: string
+    expectedScreenAskId?: string
     expectedStepExecId?: string
     note: string
     channel: ImInboundMessage['channel']
@@ -86,6 +87,7 @@ export async function consumeOwnerInteractiveTextReply(input: {
       const res = await input.retryPipelineGateWithNote({
         proposalId: matched.state.proposalId,
         runId: matched.state.runId,
+        ...(matched.state.screenAskId ? { expectedScreenAskId: matched.state.screenAskId } : {}),
         ...(matched.state.expectedStepExecId ? { expectedStepExecId: matched.state.expectedStepExecId } : {}),
         note: rawText,
         channel: input.msg.channel
@@ -168,13 +170,15 @@ export async function consumeOwnerInteractiveTextReply(input: {
       channel: matched.channel,
       sessionId: wizard.sessionId,
       itemId: wizard.itemId,
+      ...(wizard.screenAskId ? { expectedScreenAskId: wizard.screenAskId } : {}),
       answers: buildQuestionAnswersArray(wizard)
     })
     if (!submitted.ok) {
       if (submitted.stale) {
+        const msg = submitted.conflict409 ? copy.stalePromptConflict409 : copy.bannerResolvedDesktop
         await input.prompts.deleteTarget(matched.targetKey)
-        await input.markResolved(matched.targetKey, copy.bannerResolvedDesktop)
-        return { handled: true, replyText: copy.bannerResolvedDesktop }
+        await input.markResolved(matched.targetKey, msg)
+        return { handled: true, replyText: msg }
       }
       // Keep prompt alive and re-render fresh tokens on non-stale validation/transient error!
       await updateCardInPlace(matched.state)

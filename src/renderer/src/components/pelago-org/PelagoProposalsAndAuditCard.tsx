@@ -8,6 +8,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
+import { isScreenAskConflictRpcError } from '@/runtime/rpc/calls/runtime-rpc-result'
+import { computeScreenAskIdForProposal } from '../../../../shared/approvals/screen-ask-id'
 import type {
   PelagoGovernanceAuditRecord,
   PelagoGovernanceProposalRecord
@@ -56,7 +58,11 @@ export function PelagoProposalsAndAuditCard({
   const [expandedProposalId, setExpandedProposalId] = useState<string | null>(null)
   const [proposalNotes, setProposalNotes] = useState<Record<string, string>>({})
 
-  const handleDecide = async (proposalId: string, decision: 'approved' | 'rejected') => {
+  const handleDecide = async (
+    proposal: PelagoGovernanceProposalRecord,
+    decision: 'approved' | 'rejected'
+  ) => {
+    const { proposalId } = proposal
     if (busyIdsRef.current.has(proposalId)) {
       return
     }
@@ -70,7 +76,15 @@ export function PelagoProposalsAndAuditCard({
       async () => {
         try {
           const note = proposalNotes[proposalId]?.trim()
-          await decidePelagoProposal({ proposalId, decision, ...(note ? { note } : {}) }, target)
+          await decidePelagoProposal(
+            {
+              proposalId,
+              decision,
+              expectedScreenAskId: computeScreenAskIdForProposal(proposal),
+              ...(note ? { note } : {})
+            },
+            target
+          )
           if (mountedRef.current) {
             setProposalNotes((prev) => {
               const copy = { ...prev }
@@ -85,6 +99,16 @@ export function PelagoProposalsAndAuditCard({
           )
           await Promise.resolve(onChanged()).catch(() => undefined)
         } catch (err) {
+          if (isScreenAskConflictRpcError(err)) {
+            await Promise.resolve(onChanged()).catch(() => undefined)
+            toast.error(
+              t(
+                'ztc.org.proposals.staleConflictToast',
+                'Approval prompt changed or expired (409 conflict) — refreshed list to prevent approving the wrong command.'
+              )
+            )
+            return
+          }
           toast.error(
             err instanceof Error ? err.message : t('ztc.org.actionFailed', 'Action failed.')
           )
@@ -216,7 +240,7 @@ export function PelagoProposalsAndAuditCard({
                         size="xs"
                         variant="default"
                         disabled={busy}
-                        onClick={() => void handleDecide(item.proposalId, 'approved')}
+                        onClick={() => void handleDecide(item, 'approved')}
                       >
                         {busyDecision === 'approved' ? (
                           <Loader2
@@ -233,7 +257,7 @@ export function PelagoProposalsAndAuditCard({
                         size="xs"
                         variant="ghost"
                         disabled={busy}
-                        onClick={() => void handleDecide(item.proposalId, 'rejected')}
+                        onClick={() => void handleDecide(item, 'rejected')}
                       >
                         {busyDecision === 'rejected' ? (
                           <Loader2

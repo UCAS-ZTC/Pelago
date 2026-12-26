@@ -8,6 +8,7 @@ import { botTarget } from '@/lib/bot-hosts'
 import { onBotsChanged } from '@/lib/bots-changed-window-event'
 import { runWithFinally } from '@/lib/run-with-finally'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import type { DashboardCard } from '../../../../shared/agent-status/presentation/dashboard-snapshot'
 import type { Bot } from '../../../../shared/bot-types'
 import type { BotItem } from '../../../../shared/bots/bot-items'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
@@ -32,6 +33,7 @@ export function usePelagoNeedsYouInbox({
   orgState: PelagoOrgStateSnapshot | null
 }): {
   items: PelagoNeedsYouItem[]
+  dashboardCards: readonly DashboardCard[]
   botItemsLoading: boolean
   refreshBotItems: () => Promise<void>
 } {
@@ -134,5 +136,5 @@ export function usePelagoNeedsYouInbox({
     [accessRequests, botNameById, botNeedsYou, dashboard.cards, hostId, liveBotById, orgState, t]
   )
 
-  return { items, botItemsLoading, refreshBotItems }
+  return { items, dashboardCards: dashboard.cards, botItemsLoading, refreshBotItems }
 }

@@ -100,6 +100,11 @@ export function agentHookRuntimeDeps(
         for (const paneKey of keys) {
           server.settleTerminalPaneSleep(paneKey, sleep.ptyId, sleep.incarnationId)
         }
+      } else {
+        for (const paneKey of keys) {
+          server.hookGateSessionTokens.revoke(paneKey)
+          server.externalPreToolUseGate.cancelAsksForPane(paneKey, 'disconnect')
+        }
       }
       server.reconcileEndedProcessForPaneKeys(keys)
     },

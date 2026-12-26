@@ -12,6 +12,7 @@ export const PELAGO_ORG_OPS = [
   'listProposals',
   'listPendingPipelineProposals',
   'decideProposal',
+  'decideProposalWithScreenAskId',
   'revertProposalToPending',
   'createDelegation',
   'getDelegation',

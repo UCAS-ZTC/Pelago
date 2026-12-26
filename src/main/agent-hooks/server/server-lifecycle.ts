@@ -26,6 +26,11 @@ import { OPENCODE_STARTUP_PROMPT_CLAIM_PATH } from '../../../shared/agent-launch
 import { CLAUDE_AGENT_VIEW_PATH } from '../../../shared/agent-hook-listener/providers/claude/view/claude-agent-view'
 import { createLocalHttpOriginGuardListener } from '../../security/local-http-origin-guard'
 import { rejectInvalidHookGateSession, respondToMalformedHookBody } from '../gate/hook-gate-session-tokens'
+import {
+  isMatchingPreToolUseDecisionHeader,
+  isSupportedPreToolUseGateAgent
+} from '../gate/external-cli-pre-tool-use-policy'
+import { AGENT_TOOL_DECISION_HEADER } from '../tool-events/agent-tool-plugin-hooks'
 
 import type { HookServerStartOptions, NormalizedLocalHook } from './server-types'
 
@@ -83,27 +88,14 @@ export abstract class AgentHookServerLifecycle extends AgentHookServerClaudeStat
       const pathname = new URL(req.url ?? '/', 'http://127.0.0.1').pathname
       try {
         const body = await readRequestBody(req)
-        if (!isCurrent()) {
-          res.writeHead(204)
-          res.end()
-          return
-        }
+        if (!isCurrent()) { res.writeHead(204); res.end(); return }
         if (pathname === OPENCODE_STARTUP_PROMPT_CLAIM_PATH) {
           res.writeHead(200, { 'content-type': 'application/json' })
           const claim = this.onStartupPromptClaim?.(body)
-          res.end(
-            JSON.stringify({
-              allowed: claim === true,
-              ...(claim === 'pending' ? { pending: true } : {})
-            })
-          )
+          res.end(JSON.stringify({ allowed: claim === true, ...(claim === 'pending' ? { pending: true } : {}) }))
           return
         }
-        if (!isStatusCurrent()) {
-          res.writeHead(404)
-          res.end()
-          return
-        }
+        if (!isStatusCurrent()) { res.writeHead(404); res.end(); return }
         if (pathname === CLAUDE_AGENT_VIEW_PATH) {
           const { durable, observed, ...reply } = this.claudeAgentViews.receive(body, {
             sameMachine: this.claudeViewMayGoQuiet(body)
@@ -116,43 +108,32 @@ export abstract class AgentHookServerLifecycle extends AgentHookServerClaudeStat
           return
         }
         await this.initializeStatusHookOwner()
-        if (!isStatusCurrent()) {
-          res.writeHead(404)
-          res.end()
-          return
-        }
+        if (!isStatusCurrent()) { res.writeHead(404); res.end(); return }
         if (pathname === CLAUDE_STATUSLINE_PATHNAME) {
           const form = readClaudeStatusLineForm(body)
           if (form) {
             const statusLineEvent = readClaudeStatusLineRateLimits(form)
-            if (statusLineEvent) {
-              this.onClaudeStatusLine?.(statusLineEvent)
-            }
+            if (statusLineEvent) { this.onClaudeStatusLine?.(statusLineEvent) }
             const modelReport = readClaudeStatusLineModel(form)
-            if (modelReport) {
-              this.applyClaudeStatusLineModel(modelReport)
-            }
+            if (modelReport) { this.applyClaudeStatusLineModel(modelReport) }
           }
-          res.writeHead(204)
-          res.end()
-          return
+          res.writeHead(204); res.end(); return
         }
         const source = resolveHookSource(pathname)
-        if (!source) {
-          res.writeHead(404)
-          res.end()
-          return
-        }
-        const hookBody = readWindowsHookAgentProcess(
-          mergeAgentHookRequestHeaders(body, req.headers)
-        )
+        if (!source) { res.writeHead(404); res.end(); return }
+        const hookBody = readWindowsHookAgentProcess(mergeAgentHookRequestHeaders(body, req.headers))
         trackEmptyPaneKeyHook(hookBody, this.attributionDiagnostics)
         const aliasedBody = this.normalizeHookBodyPaneKeyAlias(hookBody)
-        if (rejectInvalidHookGateSession(aliasedBody, req.headers, res, this.hookGateSessionTokens)) { return }
-        if (await this.ingestTmuxHook(source, aliasedBody)) {
-          res.writeHead(204)
-          res.end()
+        if (rejectInvalidHookGateSession(aliasedBody, req.headers, res, this.hookGateSessionTokens, source)) {
           return
+        }
+        if (await this.ingestTmuxHook(source, aliasedBody)) {
+          if (
+            isSupportedPreToolUseGateAgent(source) &&
+            isMatchingPreToolUseDecisionHeader(source, req.headers[AGENT_TOOL_DECISION_HEADER]) &&
+            (await this.externalPreToolUseGate.handlePreToolUseRequest(req, res, source, aliasedBody, null, this.hookGateSessionTokens))
+          ) { return }
+          res.writeHead(204); res.end(); return
         }
         await this.checkHookOwner(source, aliasedBody)
         // Why: rollout/transcript reads stay off the main thread; a slow AV open on Windows froze the window (#43539, #55044).
@@ -306,12 +287,8 @@ export abstract class AgentHookServerLifecycle extends AgentHookServerClaudeStat
       this.resetCanonicalStatus()
       this.notifyStatusChangeListeners()
     }
-    this.paneStatusClearListeners.clear()
-    this.statusDropListeners.clear()
-    this.statusChangeListeners.clear()
-    this.statusFreshnessListeners.clear()
-    this.providerSessionChangeListeners.clear()
-    this.enrichedStatusListeners.clear()
-    this.statusRowMutationListeners.clear()
+    this.paneStatusClearListeners.clear(); this.statusDropListeners.clear(); this.statusChangeListeners.clear()
+    this.statusFreshnessListeners.clear(); this.providerSessionChangeListeners.clear()
+    this.enrichedStatusListeners.clear(); this.statusRowMutationListeners.clear()
   }
 }

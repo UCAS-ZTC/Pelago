@@ -209,7 +209,7 @@ export class ImBridgeApprovalSync {
     const key = cliAskTargetKey(ev.ask.askId)
     if (ev.kind === 'opened') { this.liveCliAskIds.add(ev.ask.askId); await this.pushExternalCliAsk(ev.ask); return }
     this.liveCliAskIds.delete(ev.ask.askId)
-    if (!this.resolvingFromIm.has(key)) { await this.markResolved(key, formatExternalCliAskClosedBanner(ev)) }
+    if (!this.resolvingFromIm.has(key)) { await this.markResolved(key, formatExternalCliAskClosedBanner(ev, this.deps.getLocale?.())) }
   }
 
   async pushExternalCliAsk(ask: UnifiedApprovalAsk, onlyChannel?: ImBridgeChannelId): Promise<number> {
@@ -315,6 +315,8 @@ export class ImBridgeApprovalSync {
       channel,
       listPendingProposals: this.deps.listPendingProposals,
       pushGovernanceProposal: (p, ch) => this.pushGovernanceProposal(p, ch),
+      listPendingExternalCliAsks: this.deps.listPendingExternalCliAsks,
+      pushExternalCliAsk: (ask, ch) => { this.liveCliAskIds.add(ask.askId); return this.pushExternalCliAsk(ask, ch) },
       host: this.currentHost(),
       knownPendingBySession: this.knownPendingBySession,
       pushInlinePrompt: (host, sid, itemId, ch) => this.pushInlinePrompt(host, sid, itemId, ch)

@@ -74,6 +74,7 @@ export type ImApprovalSyncDeps = {
   retryPipelineGateWithNote?: (args: {
     proposalId: string
     runId: string
+    expectedScreenAskId?: string
     expectedStepExecId?: string
     note: string
     channel: ImBridgeChannelId

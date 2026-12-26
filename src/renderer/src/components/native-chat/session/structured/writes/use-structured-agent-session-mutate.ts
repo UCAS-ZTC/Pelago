@@ -44,7 +44,8 @@ type WriteArgs = [
   method: string,
   fingerprintMethod: string,
   fields: Record<string, unknown>,
-  operationId?: string
+  operationId?: string,
+  extraParams?: Record<string, unknown>
 ]
 
 export type StructuredAgentSessionWrite = <T>(
@@ -55,6 +56,7 @@ export type StructuredAgentSessionWrite = <T>(
 export type StructuredAgentSessionMutate = <T>(...args: WriteArgs) => Promise<T | null>
 
 export type StructuredAgentSessionAction = {
+  sessionId?: string
   target: RuntimeClientTarget
   write: StructuredAgentSessionWrite
   mutate: StructuredAgentSessionMutate
@@ -123,7 +125,8 @@ export function useStructuredAgentSessionMutate(args: {
       fields: Record<string, unknown>,
       /** The fence when the press happened, read before any await, so a write never retargets. */
       pressedFence: number,
-      operationId?: string
+      operationId?: string,
+      extraParams?: Record<string, unknown>
     ): Promise<ExecutionResult<T>> => {
       let result: AgentSessionMutationResult<T>
       try {
@@ -138,7 +141,8 @@ export function useStructuredAgentSessionMutate(args: {
               fields
             })
           },
-          ...fields
+          ...fields,
+          ...extraParams
         })
       } catch (error) {
         return notDone(
@@ -191,20 +195,21 @@ export function useStructuredAgentSessionMutate(args: {
       method: string,
       fingerprintMethod: string,
       fields: Record<string, unknown>,
-      operationId?: string
+      operationId?: string,
+      extraParams?: Record<string, unknown>
     ): Promise<ExecutionResult<T>> => {
       if (
         !structuredAgentSessionStopIsJoinable(fingerprintMethod, fields) ||
         (await supportsStructuredAgentSessionQuietRepeatedStop(target))
       ) {
-        return send<T>(method, fingerprintMethod, fields, pressedFence, operationId)
+        return send<T>(method, fingerprintMethod, fields, pressedFence, operationId, extraParams)
       }
       // Older hosts lack quiet repeated Stops; retain joining until none remain supported. Only within one fence: a
       // Stop pressed after the runtime moved on must reach the new runtime.
       const key = `${hostKey}:${sessionId}:${pressedFence}:${method}:${JSON.stringify(fields)}`
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the key names the method and fields, so the joined promise is this very call and settles to its T.
       return joinStructuredAgentSessionStop(inFlightStops.current, key, () =>
-        send<T>(method, fingerprintMethod, fields, pressedFence)
+        send<T>(method, fingerprintMethod, fields, pressedFence, undefined, extraParams)
       ) as Promise<ExecutionResult<T>>
     }
     const mutate: StructuredAgentSessionMutate = async <T>(...writeArgs: WriteArgs) => {
@@ -216,7 +221,7 @@ export function useStructuredAgentSessionMutate(args: {
       }
       return outcome.kind === 'done' ? outcome.value : null
     }
-    return { target, write: execute, mutate }
+    return { sessionId, target, write: execute, mutate }
   }, [capturePresentation, enabled, hostKey, inFlightStops, send, sessionId, stateRef, target])
 
   const write = useCallback(

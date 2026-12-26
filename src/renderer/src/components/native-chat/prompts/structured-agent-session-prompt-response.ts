@@ -3,6 +3,10 @@ import {
   supportsStructuredAgentSessionPromptCancel
 } from '@/runtime/native-chat/host-capabilities/structured-agent-session-host-support'
 import {
+  computeScreenAskIdForApprovalItem,
+  computeScreenAskIdForQuestionItem
+} from '../../../../../shared/approvals/screen-ask-id'
+import {
   legacyAgentSessionSelectedOptionId,
   type AgentSessionPromptResponse
 } from '../../../../../shared/agent-session/requests/prompts/agent-session-question-answer'
@@ -39,30 +43,45 @@ export async function respondToStructuredAgentSessionPrompt({
     }
     fields = { ...promptTarget, optionId }
   }
+  const expectedScreenAskId = action.sessionId
+    ? body.kind === 'approval'
+      ? computeScreenAskIdForApprovalItem(action.sessionId, body)
+      : computeScreenAskIdForQuestionItem(action.sessionId, body)
+    : undefined
   return action.mutate<AgentSessionPromptResult>(
     body.kind === 'approval' ? 'agentSession.respondToApproval' : 'agentSession.respondToQuestion',
     `agentSession.respondTo:${body.kind}`,
-    fields
+    fields,
+    undefined,
+    expectedScreenAskId ? { expectedScreenAskId } : undefined
   )
 }
 
 export async function cancelStructuredAgentSessionPrompt(
   action: StructuredAgentSessionAction | null,
   turnId: string | undefined,
-  prompt?: { itemId: string; expectedRevision: number }
+  prompt?: { itemId: string; expectedRevision: number; expectedScreenAskId?: string }
 ) {
   if (!action) {
     return null
   }
-  const promptTarget = prompt && { ...prompt }
+  const promptFingerprintTarget =
+    prompt && { itemId: prompt.itemId, expectedRevision: prompt.expectedRevision }
   const promptSupported =
-    promptTarget !== undefined && (await supportsStructuredAgentSessionPromptCancel(action.target))
+    promptFingerprintTarget !== undefined &&
+    (await supportsStructuredAgentSessionPromptCancel(action.target))
   // Naming neither the card nor a turn would stop the whole chat.
-  if (promptTarget && !promptSupported && !turnId) {
+  if (promptFingerprintTarget && !promptSupported && !turnId) {
     return null
   }
-  return action.mutate('agentSession.cancel', 'agentSession.cancel', {
-    ...(turnId ? { turnId } : {}),
-    ...(promptSupported ? { prompt: promptTarget } : {})
-  })
+  return action.mutate(
+    'agentSession.cancel',
+    'agentSession.cancel',
+    {
+      ...(turnId ? { turnId } : {}),
+      ...(promptSupported ? { prompt: promptFingerprintTarget } : {})
+    },
+    undefined,
+    promptSupported && prompt?.expectedScreenAskId ? { prompt: { ...prompt } } : undefined
+  )
 }

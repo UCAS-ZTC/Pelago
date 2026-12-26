@@ -158,7 +158,7 @@ export function PelagoHomeBentoView(props: {
   ).length
   const pendingProposalCount = Math.max(
     pendingApprovalCount,
-    orgState?.pendingProposals?.length ?? 0
+    (orgState?.pendingProposals?.length ?? 0) + (orgState?.pendingExternalCliAsks?.length ?? 0)
   )
   const totalNeedsYouCount =
     pendingProposalCount +
@@ -343,7 +343,7 @@ export function PelagoHomeBentoView(props: {
               variant="tiles"
               botCount={bots.length}
               chiefName={chiefBot?.name ?? null}
-              pendingApprovalCount={pendingApprovalCount}
+              pendingApprovalCount={pendingProposalCount}
               activeRuleCount={activeRuleCount}
               recentEventCount={recentEventCount}
               onNavigateSection={onNavigateSection}

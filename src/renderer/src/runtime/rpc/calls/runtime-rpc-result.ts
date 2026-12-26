@@ -40,3 +40,26 @@ export function unwrapRuntimeRpcResult<TResult>(response: RuntimeRpcResponse<TRe
 export function isRuntimeScopeForbiddenError(error: unknown): boolean {
   return error instanceof RuntimeRpcCallError && error.code === 'forbidden'
 }
+
+export function isScreenAskConflictRpcError(error: unknown): boolean {
+  if (error instanceof RuntimeRpcCallError) {
+    const data = error.response.error.data
+    return (
+      error.code === 'screen_ask_conflict' ||
+      (typeof data === 'object' &&
+        data !== null &&
+        (data as { statusCode?: unknown }).statusCode === 409)
+    )
+  }
+  if (typeof error === 'object' && error !== null) {
+    const rec = error as { name?: unknown; code?: unknown; statusCode?: unknown }
+    if (
+      rec.name === 'ScreenAskConflictError' ||
+      rec.code === 'screen_ask_conflict' ||
+      rec.statusCode === 409
+    ) {
+      return true
+    }
+  }
+  return false
+}

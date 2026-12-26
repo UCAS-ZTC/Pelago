@@ -235,6 +235,16 @@ export class PelagoOrgHost {
     }
     return saved
   }
+  decideProposalWithScreenAskId = async (
+    id: string, decision: 'approved' | 'rejected', note?: string | null, expectedScreenAskId?: string, options?: { silent?: boolean }
+  ) => {
+    const res = await this.store().decideProposalWithScreenAskId(id, decision, note, expectedScreenAskId)
+    if (res.ok) {
+      this.deps.notify()
+      if (!options?.silent) { this.emitProposalEvent({ kind: 'decided', proposal: res.proposal }) }
+    }
+    return res
+  }
   revertProposalToPending = (id: string) =>
     this.notifySaved(() => this.store().revertProposalToPending(id))
   listDelegations = async (

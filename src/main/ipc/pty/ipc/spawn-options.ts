@@ -44,6 +44,7 @@ export async function buildPtyIpcSpawnOptions(ctx: PtyIpcSpawnState): Promise<vo
     spawnIntent: isRestoreSpawnIntent(args.spawnIntent) ? args.spawnIntent : undefined,
     getSettings: ctx.deps.getSettings,
     store: ctx.deps.store,
+    runtime: ctx.deps.runtime,
     claudeAuth: ctx.claudeAuth
   })
   ctx.spawnOptions = launch.spawnOptions

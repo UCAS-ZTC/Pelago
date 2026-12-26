@@ -29,6 +29,7 @@ import {
   buildPosixClaudeDecisionPreludeLines,
   wrapPosixClaudeDecisionPost
 } from './claude-hook-decision-script'
+import { CLAUDE_PRE_TOOL_USE_DECISION } from '../../agent-hooks/tool-events/agent-tool-plugin-hooks'
 import {
   WINDOWS_CLAUDE_BACKGROUND_JOB_GUARD,
   buildPosixClaudeBackgroundJobGuardLines
@@ -106,6 +107,16 @@ export function getManagedScript(
     '  . "$ORCA_AGENT_HOOK_ENDPOINT" 2>/dev/null || :',
     'fi',
     'if [ -z "$ORCA_AGENT_HOOK_PORT" ] || [ -z "$ORCA_AGENT_HOOK_TOKEN" ] || [ -z "$ORCA_PANE_KEY" ]; then',
+    ...(decides
+      ? [
+          `  if [ "$orca_hook_decides" = "${CLAUDE_PRE_TOOL_USE_DECISION}" ] && [ "$pelago_fail_policy" = "fail-closed" ]; then`,
+          '    orca_hook_answer=\'{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Pelago hook endpoint is unavailable for governed session (fail-closed)."}}\'',
+          '    printf \'%s\\n\' "$orca_hook_answer"; orca_hook_printed=1',
+          '    printf \'%s\\n\' "Pelago hook endpoint is unavailable for governed session (fail-closed)." >&2',
+          '    exit 2',
+          '  fi'
+        ]
+      : []),
     '  spool_hook_event',
     '  exit 0',
     'fi',

@@ -96,8 +96,18 @@ describe('Windows PreToolUse blocking gate script and install helpers', () => {
       'grok',
       { exe: 'pwsh.exe', kind: 'pwsh', bare: true }
     )
-    expect(cmdWithDollar).toContain("'C:/Users/O''Brien $HOME/.orca/pelago-gate.ps1'")
-    expect(cmdWithDollar).toContain('-Agent grok')
+    expect(cmdWithDollar).toBe(
+      `pwsh.exe -NoProfile -ExecutionPolicy Bypass -File "C:/Users/O'Brien $HOME/.orca/pelago-gate.ps1" -Agent grok`
+    )
+
+    const psQuoted = buildWindowsPreToolUseGateCommand(
+      "C:\\Users\\O'Brien $HOME\\.orca\\pelago-gate.ps1",
+      'grok',
+      { exe: 'pwsh.exe', kind: 'pwsh', bare: true },
+      { shell: 'powershell' }
+    )
+    expect(psQuoted).toContain("'C:/Users/O''Brien $HOME/.orca/pelago-gate.ps1'")
+    expect(psQuoted).toContain('-Agent grok')
   })
 
   it('delegates Windows .cmd shims to pelago-gate.ps1 and fails closed if missing in governed mode', () => {
@@ -148,6 +158,7 @@ describe('HookGateSessionTokenStore authentication and fail-policy enforcement',
     const ptyEnv = buildHookGatePtyEnv(binding)
     expect(ptyEnv).toEqual({
       PELAGO_HOOK_GATE_TOKEN: binding.token,
+      ORCA_AGENT_GATE: binding.token,
       PELAGO_HOOK_FAIL_POLICY: 'fail-closed',
       PELAGO_HOOK_SESSION_ID: 'sess-gov-1',
       PELAGO_COMPANY_GOVERNED: '1'

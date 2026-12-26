@@ -173,7 +173,8 @@ export const CancelParams = lazyZodSchema(() =>
       prompt: z
         .object({
           itemId: Identifier('Invalid item id'),
-          expectedRevision: z.number().int().positive()
+          expectedRevision: z.number().int().positive(),
+          expectedScreenAskId: Identifier('Invalid screen ask id', 64).optional()
         })
         .strict()
         .optional()

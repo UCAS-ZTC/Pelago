@@ -80,14 +80,21 @@ export function getCodexManagedHookStatusMessage(command: string): string | unde
     : undefined
 }
 
+// PreToolUse can hold up to 120s for human approval; outlast 126s script wait.
+const CODEX_PRE_TOOL_USE_HOOK_TIMEOUT_SECONDS = 130
+
 // Clamp to Codex's per-event timeout caps (Interrupt: 3s) to avoid startup warnings.
 export function buildCodexManagedHook(
   command: string,
   eventName: (typeof CODEX_EVENTS)[number]
 ): HookCommandConfig {
+  const rawTimeout =
+    eventName === 'PreToolUse'
+      ? CODEX_PRE_TOOL_USE_HOOK_TIMEOUT_SECONDS
+      : MANAGED_HOOK_TIMEOUT_SECONDS
   const hook = buildManagedCommandHook(
     command,
-    normalizeCodexHookTimeoutSec(CODEX_EVENT_LABEL[eventName], MANAGED_HOOK_TIMEOUT_SECONDS)
+    normalizeCodexHookTimeoutSec(CODEX_EVENT_LABEL[eventName], rawTimeout)
   )
   const statusMessage = getCodexManagedHookStatusMessage(command)
   return statusMessage ? { ...hook, statusMessage } : hook

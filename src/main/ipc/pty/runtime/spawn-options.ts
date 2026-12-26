@@ -85,6 +85,7 @@ export async function buildRuntimePtySpawnOptions(
     headlessHost: ctx.deps.runtime?.servesWithoutWindow?.() === true,
     getSettings: ctx.deps.getSettings,
     store: ctx.deps.store,
+    runtime: ctx.deps.runtime,
     claudeAuth: ctx.claudeAuth
   })
   ctx.spawnOptions = launch.spawnOptions

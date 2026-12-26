@@ -117,6 +117,7 @@ export function makeGovernanceCardForOwner(input: {
                     targetKey: input.targetKey,
                     proposalId: input.proposal.proposalId,
                     runId: gate.runId,
+                    screenAskId,
                     ...(gate.expectedStepExecId ? { expectedStepExecId: gate.expectedStepExecId } : {}),
                     isHumanApproval: gate.isHumanApproval
                   }

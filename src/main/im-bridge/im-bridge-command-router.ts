@@ -179,11 +179,12 @@ export class ImBridgeCommandRouter {
   }): Promise<ImCommandResult> {
     const bots = this.deps.listBots()
     const degraded = { flag: false }
-    const [departments, proposals, delegations, inlineApprovals] = await Promise.all([
+    const [departments, proposals, delegations, inlineApprovals, externalCliAsks] = await Promise.all([
       this.safeRead(() => this.deps.listDepartments(), degraded),
       this.safeRead(() => this.deps.listPendingProposals(), degraded),
       this.safeRead(() => this.deps.listDelegations(), degraded),
-      this.safeRead(() => this.deps.listPendingInlineApprovals(), degraded)
+      this.safeRead(() => this.deps.listPendingInlineApprovals(), degraded),
+      this.safeRead(() => this.deps.listPendingExternalCliAsks?.() ?? Promise.resolve([]), degraded)
     ])
     const activeTarget = resolveDefaultImBot(bots, {
       activeBotId: context.activeBotId,
@@ -198,7 +199,7 @@ export class ImBridgeCommandRouter {
       replyText: formatImStatusReply({
         bots,
         activeDelegations,
-        pendingApprovalCount: proposals.length + inlineApprovals.length,
+        pendingApprovalCount: proposals.length + inlineApprovals.length + externalCliAsks.length,
         activeTargetBotId: activeTarget?.id,
         isBotSessionWorking: (sid) => this.deps.isBotSessionWorking(sid),
         degraded: degraded.flag

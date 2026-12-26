@@ -20,12 +20,17 @@ import {
   buildPosixExternalCliPreToolUsePreludeLines,
   buildWindowsGateCmdDelegationLines
 } from '../../../agent-hooks/gate/windows-pre-tool-use-gate-install'
+import {
+  buildPosixScrubSafeEnvRestoreLines,
+  buildWindowsScrubSafeEnvRestoreLines
+} from '../../../../shared/agent-hook-listener/transport/agent-hook-scrub-safe-env'
 
 export function getManagedScript(target: 'local' | 'posix' = 'local'): string {
   if (target === 'local' && process.platform === 'win32') {
     return [
       '@echo off',
       'setlocal DisableDelayedExpansion',
+      ...buildWindowsScrubSafeEnvRestoreLines(),
       ...buildWindowsGateCmdDelegationLines('codex'),
       // Reload the endpoint so surviving PTYs reach the current server after restart.
       WINDOWS_HOOK_ENDPOINT_LOAD_COMMAND,
@@ -39,6 +44,7 @@ export function getManagedScript(target: 'local' | 'posix' = 'local'): string {
 
   return [
     '#!/bin/sh',
+    ...buildPosixScrubSafeEnvRestoreLines(),
     // Same bytes as the default reader; the capture subshell execs cat instead of forking it.
     ...buildPosixHookPayloadCapture('exit', POSIX_HOOK_STDIN_EXEC),
     ...buildPosixExternalCliPreToolUsePreludeLines('codex'),
@@ -52,16 +58,24 @@ export function getManagedScript(target: 'local' | 'posix' = 'local'): string {
     '  unset ORCA_AGENT_HOOK_TRANSPORT',
     '  case "$endpoint_path" in',
     '    *.cmd)',
-    // WSLENV passes endpoint.cmd; parse known assignments because cmd set lines are not POSIX syntax.
+    // WSLENV passes endpoint.cmd; parse both `set KEY=VAL` and quoted `set "KEY=VAL"` assignments.
     '      endpoint_cr=$(printf "\\r")',
     '      while IFS= read -r endpoint_line || [ -n "$endpoint_line" ]; do',
     '        endpoint_line=${endpoint_line%"$endpoint_cr"}',
     '        case "$endpoint_line" in',
-    '          "set ORCA_AGENT_HOOK_PORT="*) ORCA_AGENT_HOOK_PORT=${endpoint_line#*=} ;;',
-    '          "set ORCA_AGENT_HOOK_TOKEN="*) ORCA_AGENT_HOOK_TOKEN=${endpoint_line#*=} ;;',
-    '          "set ORCA_AGENT_HOOK_ENV="*) ORCA_AGENT_HOOK_ENV=${endpoint_line#*=} ;;',
-    '          "set ORCA_AGENT_HOOK_VERSION="*) ORCA_AGENT_HOOK_VERSION=${endpoint_line#*=} ;;',
-    '          "set ORCA_AGENT_HOOK_TRANSPORT="*) ORCA_AGENT_HOOK_TRANSPORT=${endpoint_line#*=} ;;',
+    '          \'set "\'*\'"\') endpoint_line=${endpoint_line#\'set "\'}; endpoint_line=${endpoint_line%\'"\'} ;;',
+    '          \'set \'*) endpoint_line=${endpoint_line#\'set \'} ;;',
+    '          *) continue ;;',
+    '        esac',
+    '        endpoint_key=${endpoint_line%%=*}',
+    '        endpoint_val=${endpoint_line#*=}',
+    '        case "$endpoint_val" in \'"\'*\'"\') endpoint_val=${endpoint_val#\'"\'}; endpoint_val=${endpoint_val%\'"\'} ;; esac',
+    '        case "$endpoint_key" in',
+    '          ORCA_AGENT_HOOK_PORT) ORCA_AGENT_HOOK_PORT=$endpoint_val ;;',
+    '          ORCA_AGENT_HOOK_TOKEN) ORCA_AGENT_HOOK_TOKEN=$endpoint_val ;;',
+    '          ORCA_AGENT_HOOK_ENV) ORCA_AGENT_HOOK_ENV=$endpoint_val ;;',
+    '          ORCA_AGENT_HOOK_VERSION) ORCA_AGENT_HOOK_VERSION=$endpoint_val ;;',
+    '          ORCA_AGENT_HOOK_TRANSPORT) ORCA_AGENT_HOOK_TRANSPORT=$endpoint_val ;;',
     '        esac',
     '      done < "$endpoint_path"',
     '      ;;',
@@ -100,6 +114,15 @@ export function getManagedScript(target: 'local' | 'posix' = 'local'): string {
     '  if orca_hook_reply=$(post_codex_hook curl 0.5 "$max_time" 2>/dev/null); then',
     ...buildPosixExternalCliDecisionReplyLines().map((line) => `    ${line}`),
     '    exit 0',
+    '  fi',
+    '  if is_wsl_runtime; then',
+    '    windows_curl=$(command -v curl.exe 2>/dev/null || true)',
+    '    if [ -n "$windows_curl" ] && [ -x "$windows_curl" ]; then',
+    '      if orca_hook_reply=$(post_codex_hook "$windows_curl" 3 "$max_time" 2>/dev/null); then',
+    ...buildPosixExternalCliDecisionReplyLines().map((line) => `        ${line}`),
+    '        exit 0',
+    '      fi',
+    '    fi',
     '  fi',
     '  if [ "$pelago_fail_policy" = "fail-closed" ]; then pelago_deny_exit "Pelago hook server unreachable (fail-closed)."; fi',
     '  exit 0',

@@ -15,6 +15,7 @@ import {
   buildPosixExternalCliDecisionReplyLines,
   buildPosixExternalCliPreToolUsePreludeLines
 } from '../agent-hooks/gate/windows-pre-tool-use-gate-install'
+import { buildPosixScrubSafeEnvRestoreLines } from '../../shared/agent-hook-listener/transport/agent-hook-scrub-safe-env'
 
 export function getGrokManagedScriptFileName(): string {
   return process.platform === 'win32' ? 'grok-hook.cmd' : 'grok-hook.sh'
@@ -37,6 +38,7 @@ export function getGrokManagedScript(target: 'local' | 'posix' = 'local'): strin
 
   return [
     '#!/bin/sh',
+    ...buildPosixScrubSafeEnvRestoreLines(),
     ...buildPosixHookPayloadCapture('exit', POSIX_HOOK_JSON_STDIN),
     ...buildPosixExternalCliPreToolUsePreludeLines('grok'),
     ...buildPosixHookSpoolLines('grok'),

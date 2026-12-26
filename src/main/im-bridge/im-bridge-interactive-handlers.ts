@@ -79,6 +79,7 @@ export async function executeInteractivePromptCallback(input: {
         kind: 'gate_note',
         proposalId: entry.proposalId,
         runId: entry.runId,
+        ...(entry.screenAskId ? { screenAskId: entry.screenAskId } : {}),
         ...(entry.expectedStepExecId ? { expectedStepExecId: entry.expectedStepExecId } : {}),
         isHumanApproval: entry.isHumanApproval === true,
         summary: `Pipeline ${entry.runId}`
@@ -123,17 +124,26 @@ export async function executeInteractivePromptCallback(input: {
   }
 
   if (entry.targetKind === 'inline_question_cancel') {
+    const expectedScreenAskId =
+      entry.screenAskId ?? (live?.state.kind === 'question_wizard' ? live.state.screenAskId : undefined)
     const cancelled = await cancelQuestionPromptOnHost({
       host,
       channel: entry.channel,
       sessionId: entry.sessionId,
-      itemId: entry.itemId
+      itemId: entry.itemId,
+      ...(expectedScreenAskId ? { expectedScreenAskId } : {})
     })
     if (!cancelled.ok) {
       if (cancelled.stale) {
+        const msg = cancelled.conflict409 ? copy.stalePromptConflict409 : copy.bannerResolvedDesktop
         await prompts.deleteTarget(entry.targetKey)
-        const updated = await markResolved(entry.targetKey, copy.bannerResolvedDesktop, resolveOpts)
-        return { ok: false, toastType: 'info', toastText: copy.bannerResolvedDesktop, updatedCard: updated }
+        const updated = await markResolved(entry.targetKey, msg, resolveOpts)
+        return {
+          ok: false,
+          toastType: cancelled.conflict409 ? 'warning' : 'info',
+          toastText: msg,
+          updatedCard: updated
+        }
       }
       const updated = live?.state.kind === 'question_wizard' ? reRenderChannelCard(live.state) : undefined
       return { ok: false, toastType: 'error', toastText: cancelled.message, updatedCard: updated }
@@ -233,18 +243,26 @@ export async function executeInteractivePromptCallback(input: {
     }
   }
 
+  const expectedScreenAskId = entry.screenAskId ?? wizard.screenAskId
   const submitted = await submitQuestionAnswersToHost({
     host,
     channel: entry.channel,
     sessionId: entry.sessionId,
     itemId: entry.itemId,
+    ...(expectedScreenAskId ? { expectedScreenAskId } : {}),
     answers: buildQuestionAnswersArray(wizard)
   })
   if (!submitted.ok) {
     if (submitted.stale) {
+      const msg = submitted.conflict409 ? copy.stalePromptConflict409 : copy.bannerResolvedDesktop
       await prompts.deleteTarget(entry.targetKey)
-      const updated = await markResolved(entry.targetKey, copy.bannerResolvedDesktop, resolveOpts)
-      return { ok: false, toastType: 'info', toastText: copy.bannerResolvedDesktop, updatedCard: updated }
+      const updated = await markResolved(entry.targetKey, msg, resolveOpts)
+      return {
+        ok: false,
+        toastType: submitted.conflict409 ? 'warning' : 'info',
+        toastText: msg,
+        updatedCard: updated
+      }
     }
     return {
       ok: false,

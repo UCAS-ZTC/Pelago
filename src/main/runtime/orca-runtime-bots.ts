@@ -51,6 +51,8 @@ import { createRuntimePelagoDesktopBriefing } from '../bots/pelago-org/pelago-de
 import { emitWorkerDispatchSettledToZtcEvents } from '../bots/ztc-events/ztc-event-producers'
 import { createRuntimeImBridge } from '../im-bridge/im-bridge-runtime-service'
 import { createRuntimePelagoA2a } from '../pelago-a2a/pelago-a2a-runtime-service'
+import { agentHookServer } from '../agent-hooks/server/agent-hook-server'
+import { wireExternalCliGateToRuntime } from '../agent-hooks/gate/hook-gate-runtime-wiring'
 
 export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithLinearCommands {
   /** Set at construction (orcad: as its account installs); a profile switch publishes another
@@ -239,6 +241,12 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithLinearCommands 
     return host
   })()
 
+  private readonly stopExternalCliGateWiring = wireExternalCliGateToRuntime({
+    server: agentHookServer, listBots: () => this.bots.list(),
+    getAllWorkspaceLineage: () => this.store?.getAllWorkspaceLineage?.() ?? {},
+    notifyOrgChanged: () => this.botChangeNotices.changed({ kinds: ['org'] })
+  })
+
   /** Pelago Phase 2 declarative SOP pipelines, 0-token quality gates, and model-swap eval host. */
   readonly pelagoPipelines = createRuntimePelagoPipelines(
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: OrcaRuntimeWithBots is only instantiated as OrcaRuntimeService; PelagoPipelinesHost reads runtime lazily.
@@ -371,22 +379,15 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithLinearCommands 
 
   /** Releases bot host watchers, webhook listener, card/event stores, and the shared DB worker. */
   async disposeBotsHost(): Promise<void> {
-    registerModelRoutingDepartmentsReader(null)
-    registerModelUsageRecordedListener(null)
-    bindHostModelLedgerWorker(null)
+    this.stopExternalCliGateWiring(); registerModelRoutingDepartmentsReader(null)
+    registerModelUsageRecordedListener(null); bindHostModelLedgerWorker(null)
     for (const stop of this.stopSettingsChangeSources) { stop() }
     await this.imBridge.flushPersistence().catch(() => undefined)
-    this.pelagoDesktopBriefing.dispose()
-    this.imBridge.dispose()
+    this.pelagoDesktopBriefing.dispose(); this.imBridge.dispose()
     await this.pelagoA2a.dispose().catch(() => undefined)
-    this.botChangeNotices.dispose()
-    this.botCards.dispose()
-    this.pelagoArtifacts.dispose()
-    this.pelagoPipelines.dispose()
-    this.pelagoPrCi.dispose()
-    this.pelagoOrg.dispose()
-    await this.ztcEvents.dispose()
-    this.botsDb.dispose()
+    this.botChangeNotices.dispose(); this.botCards.dispose(); this.pelagoArtifacts.dispose()
+    this.pelagoPipelines.dispose(); this.pelagoPrCi.dispose(); this.pelagoOrg.dispose()
+    await this.ztcEvents.dispose(); this.botsDb.dispose()
     void import('../bots/pelago-model-routing/pelago-model-ledger-store')
       .then(({ closeHostModelLedgerStore }) => closeHostModelLedgerStore())
       .catch(() => undefined)

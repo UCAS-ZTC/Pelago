@@ -18,9 +18,11 @@ import {
 import { publishBundledWindowsNativeHookExecutable } from '../../agent-hooks/installation/scripts/windows-native-hook-publish'
 import { WINDOWS_CLAUDE_BACKGROUND_JOB_GUARD } from '../../agent-hooks/installation/scripts/claude-background-job-guard'
 import {
+  getWindowsPreToolUseGateScriptPath,
   installWindowsPreToolUseGateScript,
   refreshWindowsPreToolUseGateScript
 } from '../../agent-hooks/gate/windows-pre-tool-use-gate-install'
+import { buildWindowsScrubSafeEnvRestoreLines } from '../../../shared/agent-hook-listener/transport/agent-hook-scrub-safe-env'
 
 const PAYLOAD_FILE_NAME = 'claude-hook-impl.cmd'
 
@@ -62,6 +64,7 @@ export function getWindowsClaudeHookFileStatus(
     status.state === 'installed' &&
     (!existsSync(entryPath) ||
       !existsSync(getWindowsClaudeHookPayloadPath(entryPath)) ||
+      !existsSync(getWindowsPreToolUseGateScriptPath(entryPath)) ||
       (exeRegistered && !existsSync(getWindowsClaudeHookExecutablePath(entryPath))))
   ) {
     return { ...status, state: 'partial', detail: 'Managed Claude hook script is missing' }
@@ -83,9 +86,19 @@ export function getWindowsClaudeHookEntry(): string {
     `set "ORCA_CLAUDE_HOOK_IMPL=%~dp0${PAYLOAD_FILE_NAME}"`,
     'if not exist "%ORCA_CLAUDE_HOOK_IMPL%" goto :missing_impl',
     // Transfer control without CALL's second expansion of percent signs in the path.
-    // A payload that exists but cannot start (locked, quarantined) falls through to the neutral reply.
+    // A payload that exists but cannot start (locked, quarantined) falls through to the fallback below.
     '"%ORCA_CLAUDE_HOOK_IMPL%"',
     ':missing_impl',
+    ...buildWindowsScrubSafeEnvRestoreLines(),
+    'set "PELAGO_GATE_CLOSED="',
+    'if /i "%PELAGO_HOOK_FAIL_POLICY%"=="fail-closed" set "PELAGO_GATE_CLOSED=1"',
+    'if "%PELAGO_COMPANY_GOVERNED%"=="1" set "PELAGO_GATE_CLOSED=1"',
+    'if "%PELAGO_EMPLOYEE_READONLY%"=="1" set "PELAGO_GATE_CLOSED=1"',
+    'if not defined PELAGO_GATE_CLOSED goto :missing_impl_open',
+    'echo {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Pelago Claude hook payload missing (fail-closed)."}}',
+    '>&2 echo Pelago Claude hook payload missing (fail-closed).',
+    'exit /b 2',
+    ':missing_impl_open',
     'echo {}',
     ...buildWindowsHookEnvironmentGuardLines(),
     WINDOWS_CLAUDE_BACKGROUND_JOB_GUARD,

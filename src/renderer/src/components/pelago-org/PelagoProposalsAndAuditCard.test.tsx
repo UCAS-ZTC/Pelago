@@ -1,15 +1,19 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { toast } from 'sonner'
+import { RuntimeRpcCallError } from '@/runtime/rpc/calls/runtime-rpc-result'
+import { computeScreenAskIdForProposal } from '../../../../shared/approvals/screen-ask-id'
 import type { PelagoGovernanceAuditRecord } from '../../../../shared/ztc-bots/pelago-governance-contract'
 
 const rollbackMock = vi.fn()
+const decideProposalMock = vi.fn()
 
 vi.mock('sonner', () => ({
   toast: { success: vi.fn(), error: vi.fn() }
 }))
 vi.mock('./pelago-org-client', () => ({
-  decidePelagoProposal: vi.fn(),
+  decidePelagoProposal: (...args: unknown[]) => decideProposalMock(...args),
   rollbackPelagoAudit: (...args: unknown[]) => rollbackMock(...args)
 }))
 
@@ -39,6 +43,9 @@ function makeAudit(
 
 beforeEach(() => {
   rollbackMock.mockReset()
+  decideProposalMock.mockReset()
+  vi.mocked(toast.error).mockReset()
+  vi.mocked(toast.success).mockReset()
   rollbackMock.mockResolvedValue({ audit: makeAudit({ rolledBackAt: Date.now() }) })
 })
 
@@ -199,5 +206,55 @@ describe('PelagoProposalsAndAuditCard bot.create rollback visibility', () => {
     )
     expect(screen.getByText('Governance & Execution Audit (Real Rollback)')).toBeTruthy()
     expect(screen.queryByText('Pending Governance & Execution Approvals')).toBeNull()
+  })
+
+  it('forwards expectedScreenAskId on Approve and refreshes with staleConflictToast on 409 screen_ask_conflict (P1-17)', async () => {
+    const proposal = {
+      proposalId: 'P-409-1',
+      actorBotId: 'chief-1',
+      actorBotName: 'Chief',
+      authorizedByBotId: null,
+      delegationId: null,
+      action: 'exec.shell' as const,
+      targetId: 'bot-1',
+      summary: 'Run deploy script',
+      reason: null,
+      payloadJson: JSON.stringify({ command: 'npm run deploy' }),
+      status: 'pending' as const,
+      decisionNote: null,
+      decidedAt: null,
+      createdAt: 1_700_000_000_000
+    }
+    const expectedHash = computeScreenAskIdForProposal(proposal)
+    decideProposalMock.mockRejectedValueOnce(
+      new RuntimeRpcCallError({
+        id: 'rpc-409',
+        ok: false,
+        error: { code: 'screen_ask_conflict', message: 'Conflict', data: { statusCode: 409 } }
+      })
+    )
+    const onChanged = vi.fn(async () => {})
+    render(
+      <PelagoProposalsAndAuditCard
+        target={{ kind: 'local' }}
+        proposals={[proposal]}
+        audits={[]}
+        sections="proposals"
+        onChanged={onChanged}
+      />
+    )
+    fireEvent.click(screen.getByRole('button', { name: /^Approve$/i }))
+    await waitFor(() => {
+      expect(decideProposalMock).toHaveBeenCalledWith(
+        {
+          proposalId: 'P-409-1',
+          decision: 'approved',
+          expectedScreenAskId: expectedHash
+        },
+        { kind: 'local' }
+      )
+      expect(onChanged).toHaveBeenCalledTimes(1)
+      expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/409 conflict/i))
+    })
   })
 })

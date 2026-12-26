@@ -125,6 +125,7 @@ export function buildPosixAgentHookPostCommand(
     `${lineIndent}${indent}-H "Content-Type: application/json" \\`,
     `${lineIndent}${indent}-H "X-Orca-Agent-Hook-Meta-Encoding: base64" \\`,
     `${lineIndent}${indent}-H "X-Orca-Agent-Process: \${orca_agent_process:-}" \\`,
+    `${lineIndent}${indent}-H "X-Orca-Hook-Session-Id: \${PELAGO_HOOK_SESSION_ID:-}" \\`,
     ...(tmux ? [`${lineIndent}${indent}-H "X-Orca-Tmux-Pane: \${orca_tmux_pane:-}" \\`] : []),
     ...(decisionLine ? [`${lineIndent}${indent}${decisionLine}`] : []),
     ...(failPolicyLine ? [`${lineIndent}${indent}${failPolicyLine}`] : []),
@@ -142,6 +143,7 @@ export function buildPosixAgentHookPostCommand(
     `${lineIndent}${indent}--noproxy "127.0.0.1" \\`,
     ...cfgFlags.map((flag) => `${lineIndent}${indent}${flag} \\`),
     `${lineIndent}${indent}-H "Content-Type: application/x-www-form-urlencoded" \\`,
+    `${lineIndent}${indent}-H "X-Orca-Hook-Session-Id: \${PELAGO_HOOK_SESSION_ID:-}" \\`,
     ...(decisionLine ? [`${lineIndent}${indent}${decisionLine}`] : []),
     ...(failPolicyLine ? [`${lineIndent}${indent}${failPolicyLine}`] : []),
     `${lineIndent}${indent}--data-urlencode "paneKey=\${ORCA_PANE_KEY}" \\`,
@@ -161,13 +163,14 @@ export function buildPosixAgentHookPostCommand(
         '        orca_win_tok_cfg= orca_win_meta_cfg= orca_win_tmp_cfg=',
         '        [ -z "$orca_hook_token_cfg" ] || orca_win_tok_cfg=$(wslpath -w "$orca_hook_token_cfg" 2>/dev/null || true)',
         '        [ -z "${orca_hook_meta_curl:-}" ] || [ ! -r "$orca_hook_meta_curl" ] || orca_win_meta_cfg=$(wslpath -w "$orca_hook_meta_curl" 2>/dev/null || true)',
-        '        if [ -n "$orca_win_tok_cfg" ] && [ -n "$orca_win_meta_cfg" ]; then',
+        '        if [ -n "$orca_win_tok_cfg" ] && [ -n "$orca_win_meta_cfg" ] && [ -z "${PELAGO_HOOK_GATE_TOKEN:-}" ]; then',
         ...rawJsonInvoke(['-K "$orca_win_tok_cfg"', '-K "$orca_win_meta_cfg"'], '          '),
         '        else',
         ...escapeCurlConfigValueLines('orca_curl_tok', '"$ORCA_AGENT_HOOK_TOKEN"', '          '),
+        ...escapeCurlConfigValueLines('orca_curl_gate', '"${PELAGO_HOOK_GATE_TOKEN:-}"', '          '),
         '          umask 077',
         '          orca_win_tmp_cfg=$(mktemp "${TMPDIR:-/tmp}/.orca-hook-curl.XXXXXX" 2>/dev/null) &&',
-        `          printf 'header = "X-Orca-Agent-Hook-Token: %s"\\nheader = "X-Orca-Agent-Hook-Meta: %s"\\n' "$orca_curl_tok" "$orca_hook_metadata" > "$orca_win_tmp_cfg" 2>/dev/null &&`,
+        `          { printf 'header = "X-Orca-Agent-Hook-Token: %s"\\nheader = "X-Orca-Agent-Hook-Meta: %s"\\n' "$orca_curl_tok" "$orca_hook_metadata"; [ -z "$orca_curl_gate" ] || printf 'header = "X-Orca-Hook-Session-Token: %s"\\n' "$orca_curl_gate"; } > "$orca_win_tmp_cfg" 2>/dev/null &&`,
         '          orca_win_tmp_path=$(wslpath -w "$orca_win_tmp_cfg" 2>/dev/null) &&',
         ...rawJsonInvoke(['-K "$orca_win_tmp_path"'], '          '),
         '          orca_win_rc=$?',
@@ -202,7 +205,7 @@ export function buildPosixAgentHookPostCommand(
         ...rawJsonInvoke(
           ['-K "$orca_curl_fd"'],
           `${rawJsonPosixIndent}  `,
-          `printf 'header = "X-Orca-Agent-Hook-Token: %s"\\nheader = "X-Orca-Agent-Hook-Meta: %s"\\n%s' "$orca_curl_tok" "$orca_hook_metadata" "\${orca_curl_gate:+header = \\"X-Orca-Hook-Session-Token: $orca_curl_gate\\"\\n}" | { `,
+          `{ printf 'header = "X-Orca-Agent-Hook-Token: %s"\\nheader = "X-Orca-Agent-Hook-Meta: %s"\\n' "$orca_curl_tok" "$orca_hook_metadata"; [ -z "$orca_curl_gate" ] || printf 'header = "X-Orca-Hook-Session-Token: %s"\\n' "$orca_curl_gate"; } | { `,
           '; } 3<&0'
         ),
         `${rawJsonPosixIndent}fi`
@@ -222,7 +225,7 @@ export function buildPosixAgentHookPostCommand(
         ...rawJsonInvoke(
           ['-K "$orca_curl_fd"'],
           rawJsonPosixIndent,
-          `printf 'header = "X-Orca-Agent-Hook-Token: %s"\\nheader = "X-Orca-Agent-Hook-Meta: %s"\\n%s' "$orca_curl_tok" "$orca_hook_metadata" "\${orca_curl_gate:+header = \\"X-Orca-Hook-Session-Token: $orca_curl_gate\\"\\n}" | { `,
+          `{ printf 'header = "X-Orca-Agent-Hook-Token: %s"\\nheader = "X-Orca-Agent-Hook-Meta: %s"\\n' "$orca_curl_tok" "$orca_hook_metadata"; [ -z "$orca_curl_gate" ] || printf 'header = "X-Orca-Hook-Session-Token: %s"\\n' "$orca_curl_gate"; } | { `,
           '; } 3<&0'
         )
       ]
@@ -237,9 +240,10 @@ export function buildPosixAgentHookPostCommand(
           '"${ORCA_AGENT_LAUNCH_TOKEN:-}"',
           '      '
         ),
+        ...escapeCurlConfigValueLines('orca_curl_gate', '"${PELAGO_HOOK_GATE_TOKEN:-}"', '      '),
         '      umask 077',
         '      orca_win_tmp_cfg=$(mktemp "${TMPDIR:-/tmp}/.orca-hook-curl.XXXXXX" 2>/dev/null) &&',
-        `      printf 'header = "X-Orca-Agent-Hook-Token: %s"\\ndata-urlencode = "launchToken=%s"\\n' "$orca_curl_tok" "$orca_curl_launch" > "$orca_win_tmp_cfg" 2>/dev/null &&`,
+        `      { printf 'header = "X-Orca-Agent-Hook-Token: %s"\\ndata-urlencode = "launchToken=%s"\\n' "$orca_curl_tok" "$orca_curl_launch"; [ -z "$orca_curl_gate" ] || printf 'header = "X-Orca-Hook-Session-Token: %s"\\n' "$orca_curl_gate"; } > "$orca_win_tmp_cfg" 2>/dev/null &&`,
         '      orca_win_tmp_path=$(wslpath -w "$orca_win_tmp_cfg" 2>/dev/null) &&',
         ...formInvoke(['-K "$orca_win_tmp_path"'], '      '),
         '      orca_win_rc=$?',
@@ -259,10 +263,11 @@ export function buildPosixAgentHookPostCommand(
       '"${ORCA_AGENT_LAUNCH_TOKEN:-}"',
       formPosixIndent
     ),
+    ...escapeCurlConfigValueLines('orca_curl_gate', '"${PELAGO_HOOK_GATE_TOKEN:-}"', formPosixIndent),
     ...formInvoke(
       ['-K "$orca_curl_fd"'],
       formPosixIndent,
-      `printf 'header = "X-Orca-Agent-Hook-Token: %s"\\ndata-urlencode = "launchToken=%s"\\n' "$orca_curl_tok" "$orca_curl_launch" | { `,
+      `{ printf 'header = "X-Orca-Agent-Hook-Token: %s"\\ndata-urlencode = "launchToken=%s"\\n' "$orca_curl_tok" "$orca_curl_launch"; [ -z "$orca_curl_gate" ] || printf 'header = "X-Orca-Hook-Session-Token: %s"\\n' "$orca_curl_gate"; } | { `,
       '; } 3<&0'
     )
   ]
