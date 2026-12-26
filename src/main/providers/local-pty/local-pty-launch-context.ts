@@ -6,6 +6,7 @@ import { expandWindowsEnvironmentVariables } from '../../../shared/shell/launch/
 import { resolveSafePtyDefaultCwd } from '../working-directory/default-cwd'
 import { REMOTE_VIEWER_CLIPBOARD_ENV } from '../../../shared/clipboard/remote-viewer-clipboard-env'
 import { ORCAD_SERVER_LAUNCH_ENV_KEYS } from '../../../shared/remote-runtime/serve-supervisor/orcad-server-launch-env'
+import { PELAGO_SCRUB_SAFE_GATE_ENV } from '../../../shared/agent-hook-listener/transport/agent-hook-scrub-safe-env'
 import { isLocalCounterPtyId } from '../../../shared/terminal/pty/lifecycle/pty-session-id-format'
 
 const PANE_IDENTITY_ENV_KEYS = [
@@ -13,6 +14,12 @@ const PANE_IDENTITY_ENV_KEYS = [
   'ORCA_TAB_ID',
   'ORCA_WORKTREE_ID',
   'ORCA_AGENT_LAUNCH_TOKEN',
+  'PELAGO_HOOK_GATE_TOKEN',
+  'PELAGO_HOOK_FAIL_POLICY',
+  'PELAGO_HOOK_SESSION_ID',
+  'PELAGO_COMPANY_GOVERNED',
+  'PELAGO_EMPLOYEE_READONLY',
+  PELAGO_SCRUB_SAFE_GATE_ENV,
   'JCODE_RUNTIME_DIR',
   // Per-viewer: an Orca started from a remote viewer's pane must not mark its own local panes.
   REMOTE_VIEWER_CLIPBOARD_ENV,

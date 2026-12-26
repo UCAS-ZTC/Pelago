@@ -229,6 +229,7 @@ export async function assemblePtySpawnLaunchOptions(input: PtySpawnLaunchOptions
         runtime: input.runtime
       })
       Object.assign(env, enrolled.env)
+      input.envToDelete.splice(0, input.envToDelete.length, ...input.envToDelete.filter((k) => !Object.hasOwn(enrolled.env, k)))
       if (process.platform === 'win32' && input.codexRuntime === 'wsl') { addWslEnvKeys(env, HOOK_GATE_WSL_ENV_KEYS) }
     }
   }

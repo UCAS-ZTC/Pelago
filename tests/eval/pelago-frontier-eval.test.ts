@@ -371,6 +371,82 @@ describe('Pelago Frontier-Eval independent billing proxy (P1-23 + P1-3)', () => 
     await new Promise((resolve) => setTimeout(resolve, 120))
     expect(upstreamClosedEarly).toBe(true)
     expect(upstreamBytesSent).toBeLessThan(30_000)
+    // Runaway abort (no usage frame) MUST NOT record any bogus entry!
+    expect(proxy.getTotals().requests).toBe(2)
+  })
+
+  it('[P1-4] captures 100% of real SSE usage when client disconnects right after data: [DONE] before upstream sends chunked EOF', async () => {
+    let upstreamClosed = false
+    let keepOpenTimer: ReturnType<typeof setTimeout> | null = null
+    const upstreamServer = http.createServer((_req, res) => {
+      res.writeHead(200, { 'content-type': 'text/event-stream' })
+      res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: 'hello' } }] })}\n\n`)
+      res.write(
+        `data: ${JSON.stringify({
+          choices: [],
+          usage: {
+            prompt_tokens: 1_000,
+            completion_tokens: 50,
+            prompt_tokens_details: { cached_tokens: 400 }
+          }
+        })}\n\n`
+      )
+      // Simulate real relay/gm: flushes data: [DONE] while keeping chunked response open briefly before 0\r\n\r\n EOF.
+      res.write('data: [DONE]\n\n')
+      keepOpenTimer = setTimeout(() => {
+        if (!res.writableEnded && !res.destroyed) {
+          res.end()
+        }
+      }, 5_000)
+      res.on('close', () => {
+        if (keepOpenTimer) {
+          clearTimeout(keepOpenTimer)
+          keepOpenTimer = null
+        }
+        upstreamClosed = true
+      })
+    })
+    await new Promise<void>((resolve) => upstreamServer.listen(0, '127.0.0.1', () => resolve()))
+    const upAddr = upstreamServer.address()
+    const upPort = typeof upAddr === 'object' && upAddr ? upAddr.port : 0
+    cleanups.push(
+      () => new Promise<void>((resolve, reject) => upstreamServer.close((e) => (e ? reject(e) : resolve())))
+    )
+
+    const proxy = await startEvalUsageProxy({ port: 0, upstreamUrl: `http://127.0.0.1:${upPort}` })
+    cleanups.push(() => proxy.close())
+
+    // Client mirrors Pelago's SSE parser: breaks immediately on data: [DONE] and destroys socket before upstream EOF.
+    const ac = new AbortController()
+    const res = await fetch(`${proxy.url}/v1/chat/completions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ stream: true }),
+      signal: ac.signal
+    })
+    const reader = res.body!.getReader()
+    const dec = new TextDecoder()
+    let seen = ''
+    while (!seen.includes('data: [DONE]')) {
+      const { value, done } = await reader.read()
+      if (done) {
+        break
+      }
+      seen += dec.decode(value, { stream: true })
+    }
+    ac.abort()
+    await reader.cancel().catch(() => undefined)
+    await new Promise((resolve) => setTimeout(resolve, 100))
+
+    expect(upstreamClosed).toBe(true)
+    expect(proxy.getTotals()).toEqual({
+      requests: 1,
+      input_tokens: 600,
+      output_tokens: 50,
+      cache_read_input_tokens: 400,
+      cache_creation_input_tokens: 0
+    })
+    expect(proxy.getRecords()).toHaveLength(1)
   })
 })
 

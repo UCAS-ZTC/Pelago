@@ -229,7 +229,7 @@ export function useStructuredAgentSession(args: StructuredAgentSessionViewArgs) 
     capturePresentation
   })
   return {
-    epoch: state.epoch,
+    sessionId, epoch: state.epoch,
     /** Whether a live `/clear` is fading the old transcript out, and how many this view drew. */
     contextClear: transcript.contextClear,
     /** The transcript has caught up with the host since this pane last started reading. */
@@ -306,7 +306,7 @@ export function useStructuredAgentSession(args: StructuredAgentSessionViewArgs) 
     sendsQueue: structuredAgentSessionSendQueues(queue),
     /** What a plain send does now, and whether its alternate would send any differently. */
     sendFollowUp: nativeChatSendFollowUp((alt) => structuredAgentSessionSendQueues(queue, alt)),
-    cancel: (turnId: string | undefined, prompt?: { itemId: string; expectedRevision: number }) =>
+    cancel: (turnId: string | undefined, prompt?: { itemId: string; expectedRevision: number; expectedScreenAskId?: string }) =>
       cancelStructuredAgentSessionPrompt(admit(), turnId, prompt),
     stopBackgroundTask: (taskId?: string) =>
       stopStructuredAgentSessionBackgroundTask(mutate, taskId),

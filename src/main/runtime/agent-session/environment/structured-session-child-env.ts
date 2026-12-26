@@ -22,7 +22,10 @@ import { ORCA_STRUCTURED_SESSION_ENV } from '../../../../shared/agent-launch/env
 import { withCliRuntimeOnPath } from '../../../../shared/shell/command-resolution/node-cli-command-resolution'
 import { withCliRuntimeOnPathAsync } from '../../../../shared/shell/command-resolution/node-cli-command-async-resolution'
 import { prependOrcaCliDirToChildPath } from '../../../cli/launchers/orca-cli-child-path'
-import { AGENT_HOOK_RUNTIME_ENV_KEYS } from '../../../ipc/pty/host-env/spawn-env-keys'
+import {
+  AGENT_HOOK_RUNTIME_ENV_KEYS,
+  AGENT_PANE_HOOK_GATE_ENV_KEYS
+} from '../../../ipc/pty/host-env/spawn-env-keys'
 import { REMOTE_RUNTIME_SELECTOR_ENV_KEYS } from '../../../ipc/pty/host-env/inherited-orca-identity-env'
 import { resolveStructuredWorkerIdentityForSession } from '../../orchestration/terminal-authority/structured-sessions/structured-worker-authority'
 import { LAYOUT_OWNER_ENV_KEYS } from '../../../../shared/workspace-layout/layout-owner-startup'
@@ -51,6 +54,7 @@ export const STRUCTURED_CHILD_ENV_TO_DELETE: readonly string[] = [
   'TELEGRAM_BOT_TOKEN',
   ORCA_SCRUB_SAFE_PANE_ENV,
   ORCA_SCRUB_SAFE_LAUNCH_ENV,
+  ...AGENT_PANE_HOOK_GATE_ENV_KEYS,
   ...AGENT_HOOK_RUNTIME_ENV_KEYS,
   // Orca's own layout path, as in terminals (build-mode-env.ts).
   // oxlint-disable-next-line unicorn/no-typeof-undefined -- undeclared outside dark builds; a bare read throws.

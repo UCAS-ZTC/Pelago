@@ -254,4 +254,41 @@ describe('PelagoNeedsYouInbox unified external CLI PreToolUse asks & 409 anti-ra
       expect(mocks.toastError).toHaveBeenLastCalledWith('Upstream port 4090 connection refused')
     })
   })
+
+  it('[P2-1] renders external CLI ScreenAskID badge on its own wrapped metadata row so narrow Bento companion titles never squeeze', () => {
+    const ask = makeExternalCliAsk({
+      askId: 'ask-narrow-1',
+      title: 'CODEX · Bash',
+      screenAskId: 'ask-d5264ab1058dd3bd'
+    })
+    const orgState = {
+      pendingProposals: [],
+      pendingExternalCliAsks: [ask],
+      delegations: []
+    } as unknown as PelagoOrgStateSnapshot
+
+    render(
+      <PelagoNeedsYouInbox
+        hostId={LOCAL_EXECUTION_HOST_ID}
+        bots={[]}
+        orgState={orgState}
+        target={{ kind: 'local' }}
+        refreshSeq={0}
+        bentoCompanion
+        onNavigateSection={vi.fn()}
+        onRefreshOrg={vi.fn(async () => {})}
+      />
+    )
+
+    const titleEl = screen.getByText('CODEX · Bash')
+    const badgeEl = document.querySelector(`[data-pelago-screen-ask-id="${ask.screenAskId}"]`)
+    const metaRow = document.querySelector('[data-pelago-needs-you-ask-meta]')
+    expect(badgeEl).toBeTruthy()
+    expect(metaRow).toBeTruthy()
+    expect(metaRow!.contains(badgeEl)).toBe(true)
+    // Title row and badge metadata row are distinct siblings so the 20-char ScreenAskID badge never crushes the title.
+    expect(titleEl.parentElement).not.toBe(metaRow)
+    expect(titleEl.parentElement!.contains(badgeEl)).toBe(false)
+    expect(metaRow!.className).toContain('flex-wrap')
+  })
 })

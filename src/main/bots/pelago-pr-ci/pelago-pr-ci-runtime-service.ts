@@ -47,11 +47,21 @@ export class PelagoPrCiRuntimeService {
       listAllBots: () => this.readRuntime().bots.list(),
       listDepartments: () => this.readRuntime().pelagoOrg.listDepartments(),
       isFixRunning: (record) => {
-        if (!record.sessionId) {
+        const host = getStructuredAgentSessionHost()
+        if (!host) {
           return false
         }
-        const status = getStructuredAgentSessionHost()?.readStatusSummary(record.sessionId)
-        return status?.status === 'working'
+        if (record.sessionId && host.readStatusSummary(record.sessionId)?.status === 'working') {
+          return true
+        }
+        const bot = record.botId
+          ? this.readRuntime().bots.list().find((b) => b.id === record.botId)
+          : undefined
+        return Boolean(
+          bot?.chatSessionId &&
+            bot.chatSessionId !== record.sessionId &&
+            host.readStatusSummary(bot.chatSessionId)?.status === 'working'
+        )
       },
       dispatchCiFix: async ({ record, prompt }) => {
         const runtime = this.readRuntime()

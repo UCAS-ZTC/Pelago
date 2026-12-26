@@ -116,7 +116,7 @@ export class RunawayToolArgsBreaker {
     }
     entry.buffer += delta
     if (entry.buffer.length > 2 * RUNAWAY_TOOL_ARGS_WINDOW_CHARS) {
-      entry.buffer = entry.buffer.slice(-RUNAWAY_TOOL_ARGS_WINDOW_CHARS)
+      entry.buffer = entry.buffer.slice(-(RUNAWAY_TOOL_ARGS_WINDOW_CHARS + 64))
     }
     if (entry.buffer.length < RUNAWAY_TOOL_ARGS_WINDOW_CHARS) {
       return null

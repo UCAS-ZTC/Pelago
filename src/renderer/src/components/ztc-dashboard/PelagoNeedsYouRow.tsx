@@ -95,8 +95,8 @@ export function PelagoNeedsYouRow({
           <Code2 className="size-4 shrink-0 text-status-warning-text" aria-hidden />
         )}
         <span className="min-w-0 flex-1">
-          <span className="flex min-w-0 items-center gap-1.5">
-            <span className="truncate text-xs font-medium text-foreground" title={item.title}>
+          <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+            <span className="min-w-0 truncate text-xs font-medium text-foreground" title={item.title}>
               {item.title}
             </span>
             {isIrreversibleApproval ? (
@@ -104,13 +104,22 @@ export function PelagoNeedsYouRow({
                 {t('ztc.org.proposals.irreversibleShort', 'Irreversible')}
               </Badge>
             ) : null}
-            {item.kind === 'external-cli-ask' ? (
-              <Badge variant="referenceLabel" data-pelago-screen-ask-id={item.screenAskId} className="shrink-0">
-                {item.screenAskId}
-              </Badge>
-            ) : null}
           </span>
-          <span className="block truncate text-2xs text-muted-foreground" title={item.subtitle}>
+          {item.kind === 'external-cli-ask' ? (
+            <span
+              data-pelago-needs-you-ask-meta=""
+              className="mt-0.5 flex max-w-full flex-wrap items-center gap-1.5"
+            >
+              <Badge
+                variant="referenceLabel"
+                data-pelago-screen-ask-id={item.screenAskId}
+                className="max-w-full"
+              >
+                <span className="truncate">{item.screenAskId}</span>
+              </Badge>
+            </span>
+          ) : null}
+          <span className="mt-0.5 block truncate text-2xs text-muted-foreground" title={item.subtitle}>
             {item.subtitle}
           </span>
           {codeDelivery ? (

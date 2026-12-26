@@ -3,6 +3,7 @@ import type { ProcessSpec } from '@orca/process-host/process-spec'
 import type { Bot } from '../../../shared/bot-types'
 import { parsePelagoCodeDeliverySummary } from '../../../shared/ztc-bots/pelago-code-delivery-contract'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { setStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import {
   createPelagoPrGhClient,
   createRuntimePelagoPrCi,
@@ -417,6 +418,79 @@ describe('P1-20: Auto-CI-Fix in-flight grace, same-SHA anti-race, and safe timer
       supervisor.dispose()
     } finally {
       process.off('unhandledRejection', onUnhandled)
+    }
+  })
+
+  it('[P2-3] checks fallback bot.chatSessionId in isFixRunning when subordinate record.sessionId is idle or absent', async () => {
+    let clock = 1_700_000_000_000
+    let homeChatStatus: 'working' | 'idle' = 'working'
+    const dispatches: number[] = []
+    const escalations: PelagoPrEscalationEvent[] = []
+    const mockRuntime = {
+      bots: {
+        list: () => [
+          { id: 'bot-home-1', name: 'CI Engineer', paused: false, chatSessionId: 'sess-home-chat' } as unknown as Bot
+        ]
+      },
+      pelagoOrg: { listDepartments: async () => [] },
+      ztcEvents: { engine: { emit: async () => {} } },
+      notifyBotsChanged: () => {}
+    } as unknown as OrcaRuntimeService
+
+    setStructuredAgentSessionHost({
+      readStatusSummary: (sid: string) =>
+        sid === 'sess-home-chat' ? { status: homeChatStatus } : { status: 'idle' }
+    } as never)
+
+    const service = createRuntimePelagoPrCi(mockRuntime, {
+      ghClient: {
+        viewPullRequest: async () =>
+          makeSnapshot({
+            headRefOid: 'sha-fallback-home',
+            checksState: 'failure',
+            checksOver: true,
+            failedAtMs: 1_699_999_999_000,
+            failedChecks: [{ name: 'ci', runId: '333', conclusion: 'FAILURE' }]
+          }),
+        fetchFailedCheckLogs: async (_repo, checks) => [...checks]
+      },
+      now: () => clock,
+      fixQuietWindowMs: 45_000,
+      canSpend: async () => ({ allowed: true }),
+      dispatchCiFix: async ({ attempt }) => {
+        dispatches.push(attempt)
+      },
+      notifyFounder: (ev) => {
+        escalations.push(ev)
+      }
+    })
+    try {
+      const rec = service.supervisor.trackPullRequest({
+        prUrl: 'https://github.com/pelago-ai/pelago/pull/42',
+        repoPath: '/repo',
+        botId: 'bot-home-1',
+        sessionId: 'sess-closed-subordinate'
+      })
+      await service.supervisor.pollNow(rec.id)
+      expect(dispatches).toEqual([1])
+
+      // 90s later, subordinate session is idle, but fallback Home Chat (`bot.chatSessionId`) is STILL working -> must NOT escalate!
+      clock += 90_000
+      const stillWorking = await service.supervisor.pollNow(rec.id)
+      expect(stillWorking?.lifecycleState).toBe('ci_failed')
+      expect(escalations).toHaveLength(0)
+
+      // Once Home Chat finishes and quiet window elapses, escalation triggers cleanly.
+      homeChatStatus = 'idle'
+      clock += 10_000
+      await service.supervisor.pollNow(rec.id)
+      clock += 50_000
+      const escalated = await service.supervisor.pollNow(rec.id)
+      expect(escalated?.lifecycleState).toBe('escalated')
+      expect(escalated?.escalationReason).toBe('no_progress_after_fix')
+    } finally {
+      service.dispose()
+      setStructuredAgentSessionHost(null)
     }
   })
 })

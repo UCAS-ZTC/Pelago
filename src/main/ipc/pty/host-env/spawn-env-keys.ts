@@ -14,15 +14,19 @@ export const AGENT_HOOK_RUNTIME_ENV_KEYS = [
   'ORCA_AGENT_HOOK_VERSION',
   'ORCA_AGENT_HOOK_TRANSPORT',
   'ORCA_AGENT_HOOK_ENDPOINT',
+  CLAUDE_HOOK_PLUGIN_DIR_ENV,
+  // Remove the reverted inherited path still present in older PTYs (#2778).
+  'ORCA_CLAUDE_AGENT_STATUS_SETTINGS'
+] as const
+
+// Per-pane PreToolUse gate coordinates enrolled after env-deletion assembly; isolated via pane identity.
+export const AGENT_PANE_HOOK_GATE_ENV_KEYS = [
   'PELAGO_HOOK_GATE_TOKEN',
   'PELAGO_HOOK_FAIL_POLICY',
   'PELAGO_HOOK_SESSION_ID',
   'PELAGO_COMPANY_GOVERNED',
   'PELAGO_EMPLOYEE_READONLY',
-  PELAGO_SCRUB_SAFE_GATE_ENV,
-  CLAUDE_HOOK_PLUGIN_DIR_ENV,
-  // Remove the reverted inherited path still present in older PTYs (#2778).
-  'ORCA_CLAUDE_AGENT_STATUS_SETTINGS'
+  PELAGO_SCRUB_SAFE_GATE_ENV
 ] as const
 
 export const AGENT_PANE_HOOK_ENV_KEYS = [
@@ -32,6 +36,7 @@ export const AGENT_PANE_HOOK_ENV_KEYS = [
   'ORCA_AGENT_LAUNCH_TOKEN',
   ORCA_SCRUB_SAFE_PANE_ENV,
   ORCA_SCRUB_SAFE_LAUNCH_ENV,
+  ...AGENT_PANE_HOOK_GATE_ENV_KEYS,
   ...AGENT_HOOK_RUNTIME_ENV_KEYS
 ] as const
 

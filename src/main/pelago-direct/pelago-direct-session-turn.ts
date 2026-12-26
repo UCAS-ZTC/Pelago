@@ -36,6 +36,7 @@ import {
   collectPelagoDirectTurnPrepInputs,
   replayAndScrubDirectTurnHistory
 } from './pelago-direct-session-turn-loop-params'
+import { getSessionCalibrationState, invalidateMeasuredAnchorAfterL1Clearing, setSessionCalibrationState } from './pelago-direct-context-usage'
 import { endMcpBridgeTurnSafely } from './pelago-direct-background-promotion-dispatch'
 import { runPelagoDirectTurnLoop } from './pelago-direct-turn-loop'
 import { resolveDirectModelSupportsVision } from './pelago-direct-vision-gate'
@@ -215,6 +216,14 @@ export async function executePelagoDirectSessionTurn(
       await replayAndScrubDirectTurnHistory({
         args, contextBudget: assembled.contextBudget, replayImageLimit, supportsVision, imageOpts, vaultSecrets, emitNotice
       })
+    const priorCal = getSessionCalibrationState(args.sessionId)
+    if (priorCal.lastMeasuredTotalInputTokens > 0) {
+      const inv = invalidateMeasuredAnchorAfterL1Clearing(priorCal, scrubbedHistory.length)
+      const win = Math.max(1, assembled.contextProfile.contextWindowTokens)
+      const pct = Math.max(50, Math.min(80, Math.round(((assembled.contextBudget.overheadTokens + assembled.contextBudget.liveTurnTokenBudget) / win) * 100)))
+      const nextCal = priorCal.thrashPhase !== 'verify' ? inv : (priorCal.lastMeasuredTotalInputTokens / win) * 100 >= pct ? { ...inv, thrashPhase: 'suspended' as const, thrashSuspendedAtTokens: priorCal.lastMeasuredTotalInputTokens } : { ...inv, thrashPhase: 'idle' as const, thrashSuspendedAtTokens: 0 }
+      setSessionCalibrationState(args.sessionId, nextCal)
+    }
     const readonlyAllowedFiles = await resolveTurnReadonlyAttachedFiles({
       attachmentStoreRoot: args.attachmentStoreRoot,
       actsForOwner,

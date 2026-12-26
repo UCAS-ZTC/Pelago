@@ -1,4 +1,8 @@
 import { agentStopDisplayStatus } from '../../../../../../../shared/agent-status/lifecycle/agent-stop-display-status'
+import {
+  computeScreenAskIdForApprovalItem,
+  computeScreenAskIdForQuestionItem
+} from '../../../../../../../shared/approvals/screen-ask-id'
 import type { useStructuredAgentSession } from '../use-structured-agent-session'
 import type { NativeChatAfterStopSend } from '../../../composer/submit/native-chat-composer-target'
 
@@ -49,13 +53,20 @@ type Session = ReturnType<typeof useStructuredAgentSession>
 
 /** Cancel the shown prompt at its revision; the host routes a card with no running turn. */
 export function cancelStructuredPrompt(
-  controller: Pick<Session, 'cancel' | 'turnId'>,
-  prompt: Session['prompts'][number] | null
+  controller: Pick<Session, 'cancel' | 'turnId'> & { sessionId?: string },
+  prompt: Session['prompts'][number] | null,
+  sessionId = controller.sessionId
 ): void {
   if (prompt) {
+    const expectedScreenAskId = sessionId
+      ? prompt.body.kind === 'approval'
+        ? computeScreenAskIdForApprovalItem(sessionId, prompt.body)
+        : computeScreenAskIdForQuestionItem(sessionId, prompt.body)
+      : undefined
     void controller.cancel(controller.turnId ?? undefined, {
       itemId: prompt.itemId,
-      expectedRevision: prompt.revision
+      expectedRevision: prompt.revision,
+      ...(expectedScreenAskId ? { expectedScreenAskId } : {})
     })
   }
 }

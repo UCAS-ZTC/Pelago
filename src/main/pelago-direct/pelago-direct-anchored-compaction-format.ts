@@ -101,14 +101,14 @@ export function isAnchoredCheckpointPart(part: ModelFabricIrPart): boolean {
   return part.kind === 'text' && part.text.trimStart().startsWith(ANCHORED_CHECKPOINT_PREFIX)
 }
 
+const NON_FOUNDER_USER_PREFIX_RE = /^(?:\[orca:|\[background job|\[completed background)/i
+
 function isNonFounderUserTextPart(part: Extract<ModelFabricIrPart, { kind: 'text' }>): boolean {
   const trimmed = part.text.trimStart()
   return (
     trimmed.startsWith(ANCHORED_CHECKPOINT_PREFIX) ||
     isDigestTextPart(part) ||
-    trimmed.startsWith('[Orca:') ||
-    trimmed.startsWith('[Background job') ||
-    trimmed.startsWith('[Completed background')
+    NON_FOUNDER_USER_PREFIX_RE.test(trimmed)
   )
 }
 

@@ -486,4 +486,46 @@ describe('W1-02: 16 KB runaway repetitive-argument circuit breaker', () => {
     )
     expect(endEvents.find((e) => e.kind === 'stream_error')).toMatchObject({ code: RUNAWAY_TOOL_ARGS_ERROR_CODE })
   })
+
+  it('[P1-3] catches >32 KB single-frame runaway tool calls ending in JSON close delimiters (e.g. Gemini 40 KB functionCall)', async () => {
+    // Direct breaker test: 40 KB single-frame JSON ending in `"}` AND max 64-char closing delimiter tail.
+    const breaker = new RunawayToolArgsBreaker()
+    breaker.register('single-40k', 'write_file')
+    const singleFrame40k = JSON.stringify({ content: 'x'.repeat(40_000) })
+    expect(singleFrame40k.length).toBeGreaterThan(2 * RUNAWAY_TOOL_ARGS_WINDOW_CHARS)
+    expect(breaker.observe('single-40k', singleFrame40k)).toMatchObject({
+      toolName: 'write_file',
+      unit: 'x'
+    })
+
+    breaker.register('single-64close', 'write_file')
+    const maxClose40k = `{"content":"${'ab'.repeat(20_000)}${'}'.repeat(64)}`
+    expect(breaker.observe('single-64close', maxClose40k)).toMatchObject({
+      toolName: 'write_file'
+    })
+
+    // End-to-end Gemini SSE single-frame 40 KB functionCall payload.
+    const enc = new TextEncoder()
+    const gem40kBody = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(
+          enc.encode(
+            `data: ${JSON.stringify({
+              candidates: [
+                {
+                  content: { parts: [{ functionCall: { name: 'write_file', args: { content: 'x'.repeat(40_000) } } }] },
+                  finishReason: 'STOP'
+                }
+              ]
+            })}\n\n`
+          )
+        )
+        controller.close()
+      }
+    })
+    const gemEvents = await collectStream(parseGeminiSseStream(gem40kBody, { model: 'gemini-2.5-pro' }))
+    expect(gemEvents.find((e) => e.kind === 'stream_error')).toMatchObject({
+      code: RUNAWAY_TOOL_ARGS_ERROR_CODE
+    })
+  })
 })

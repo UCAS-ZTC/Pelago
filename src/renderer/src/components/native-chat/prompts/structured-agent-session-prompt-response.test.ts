@@ -15,6 +15,7 @@ import {
   cancelStructuredAgentSessionPrompt,
   respondToStructuredAgentSessionPrompt
 } from './structured-agent-session-prompt-response'
+import { cancelStructuredPrompt } from '../session/structured/writes/native-chat-structured-stop-controls'
 
 describe('structured-agent-session-prompt-response expectedScreenAskId forwarding (P1-17)', () => {
   it('computes and forwards expectedScreenAskId in extraParams (outside fingerprint fields) for approvals and questions', async () => {
@@ -116,5 +117,25 @@ describe('structured-agent-session-prompt-response expectedScreenAskId forwardin
         }
       }
     )
+
+    // P2-2: Desktop prompt-card Cancel threads expectedScreenAskId via cancelStructuredPrompt for approvals & questions.
+    const cancelSpy = vi.fn(async () => null)
+    cancelStructuredPrompt({ cancel: cancelSpy, turnId: 'turn-1', sessionId: 'sess-prompt-1' }, approvalItem)
+    expect(cancelSpy).toHaveBeenLastCalledWith('turn-1', {
+      itemId: 'item-appr-1',
+      expectedRevision: 2,
+      expectedScreenAskId: expectedApprovalHash
+    })
+    cancelStructuredPrompt({ cancel: cancelSpy, turnId: 'turn-1', sessionId: 'sess-prompt-1' }, questionItem)
+    expect(cancelSpy).toHaveBeenLastCalledWith('turn-1', {
+      itemId: 'item-q-1',
+      expectedRevision: 4,
+      expectedScreenAskId: expectedQuestionHash
+    })
+    cancelStructuredPrompt({ cancel: cancelSpy, turnId: 'turn-1' }, approvalItem)
+    expect(cancelSpy).toHaveBeenLastCalledWith('turn-1', {
+      itemId: 'item-appr-1',
+      expectedRevision: 2
+    })
   })
 })

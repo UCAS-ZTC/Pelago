@@ -335,11 +335,34 @@ export async function startEvalUsageProxy({
     let upReq = null
     let upResRef = null
     let clientAborted = false
+    let usageRecorded = false
+    const resChunks = []
+    const recordBufferedUsageOnce = () => {
+      if (usageRecorded || !upResRef || resChunks.length === 0) {
+        return
+      }
+      usageRecorded = true
+      const rawBuffer = Buffer.concat(resChunks)
+      resChunks.length = 0
+      const contentEncoding = String(upResRef.headers['content-encoding'] ?? '')
+      const rawText = decodeResponseBody(rawBuffer, contentEncoding)
+      const contentType = String(upResRef.headers['content-type'] ?? '')
+      const usage = extractUsageFromPayload(rawText, req.url || '', contentType)
+      if (usage) {
+        recordUsage({
+          timestamp: Date.now(),
+          status: upResRef.statusCode || 200,
+          path: req.url || '/',
+          ...usage
+        })
+      }
+    }
     const abortUpstream = () => {
       if (clientAborted) {
         return
       }
       clientAborted = true
+      recordBufferedUsageOnce()
       if (upReq && !upReq.destroyed) {
         upReq.destroy()
       }
@@ -388,7 +411,6 @@ export async function startEvalUsageProxy({
             return
           }
           res.writeHead(upRes.statusCode || 200, upRes.headers)
-          const resChunks = []
           upRes.on('data', (chunk) => {
             if (clientAborted || res.destroyed) {
               upRes.destroy()
@@ -398,23 +420,10 @@ export async function startEvalUsageProxy({
             res.write(chunk)
           })
           upRes.on('end', () => {
-            if (clientAborted || res.destroyed) {
-              return
+            if (!clientAborted && !res.destroyed) {
+              res.end()
             }
-            res.end()
-            const rawBuffer = Buffer.concat(resChunks)
-            const contentEncoding = String(upRes.headers['content-encoding'] ?? '')
-            const rawText = decodeResponseBody(rawBuffer, contentEncoding)
-            const contentType = String(upRes.headers['content-type'] ?? '')
-            const usage = extractUsageFromPayload(rawText, req.url || '', contentType)
-            if (usage) {
-              recordUsage({
-                timestamp: Date.now(),
-                status: upRes.statusCode || 200,
-                path: req.url || '/',
-                ...usage
-              })
-            }
+            recordBufferedUsageOnce()
           })
           upRes.on('error', () => {
             if (!res.writableEnded && !res.destroyed) {
