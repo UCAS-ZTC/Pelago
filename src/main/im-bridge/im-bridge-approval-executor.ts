@@ -1,6 +1,11 @@
 // CAS callback executor for Governance & Inline Tool Approvals/Questions.
 import type { AgentJournalRenderItem } from '../../shared/agent-session/journal/agent-session-journal-types'
+import {
+  computeScreenAskIdForApprovalItem,
+  computeScreenAskIdForQuestionItem
+} from '../../shared/approvals/screen-ask-id'
 import { structuredAgentSessionPayloadFingerprint } from '../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
+import { imCopy, type ImBridgeLocale } from './im-bridge-i18n'
 import type { ImBridgeChannelId } from '../../shared/im-bridge/im-bridge-schemas'
 import type { DecidePelagoProposalResult } from '../bots/pelago-org/pelago-proposal-decision'
 import type { StructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-host'
@@ -100,6 +105,7 @@ export async function executeImApprovalCallback(input: {
     proposalId: string
     decision: 'approved' | 'rejected'
     note: string
+    expectedScreenAskId?: string
   }) => Promise<DecidePelagoProposalResult>
   refreshGovernanceAfterError?: (proposalId: string) => Promise<ImRenderedCardPayload | undefined>
   getHost: () => ImApprovalSyncHost | null
@@ -108,8 +114,10 @@ export async function executeImApprovalCallback(input: {
     banner: string,
     opts?: ImMarkResolvedOptions
   ) => Promise<ImRenderedCardPayload | undefined>
+  locale?: ImBridgeLocale
 }): Promise<ImCallbackTapOutcome> {
   const { entry, decideProposal, getHost, markResolved } = input
+  const copy = imCopy(input.locale)
   const resolveOpts: ImMarkResolvedOptions = {
     originChannel: entry.channel,
     ...(input.originMessageId ? { originMessageId: input.originMessageId } : {}),
@@ -121,11 +129,19 @@ export async function executeImApprovalCallback(input: {
       const res = await decideProposal({
         proposalId: entry.proposalId,
         decision: entry.decision,
-        note: `Decided remotely via ${entry.channel}`
+        note: `Decided remotely via ${entry.channel}`,
+        ...(entry.screenAskId ? { expectedScreenAskId: entry.screenAskId } : {})
       })
       if (!res.ok) {
-        const updated = await markResolved(entry.targetKey, res.message, resolveOpts)
-        return { ok: false, toastType: 'info', toastText: res.message, updatedCard: updated }
+        const conflict = res.code === 'screen_ask_conflict'
+        const msg = conflict ? copy.stalePromptConflict409 : res.message
+        const updated = await markResolved(entry.targetKey, msg, resolveOpts)
+        return {
+          ok: false,
+          toastType: conflict ? 'warning' : 'info',
+          toastText: msg,
+          updatedCard: updated
+        }
       }
       const banner = `${entry.decision === 'approved' ? 'Approved' : 'Rejected'} via ${entry.channel}.`
       const updated = await markResolved(entry.targetKey, banner, resolveOpts)
@@ -167,6 +183,21 @@ export async function executeImApprovalCallback(input: {
       toastType: 'info',
       toastText: 'Already resolved in Pelago Desktop.',
       updatedCard: updated
+    }
+  }
+  if (entry.screenAskId) {
+    const liveScreenAskId =
+      item.body.kind === 'approval'
+        ? computeScreenAskIdForApprovalItem(entry.sessionId, item.body)
+        : computeScreenAskIdForQuestionItem(entry.sessionId, item.body)
+    if (liveScreenAskId !== entry.screenAskId) {
+      const updated = await markResolved(entry.targetKey, copy.stalePromptConflict409, resolveOpts)
+      return {
+        ok: false,
+        toastType: 'warning',
+        toastText: copy.stalePromptConflict409,
+        updatedCard: updated
+      }
     }
   }
   const fence = host.deps.store.getConversation(entry.sessionId)?.currentFence
@@ -230,6 +261,7 @@ export async function executeImApprovalCallback(input: {
     {
       kind,
       ...fields,
+      ...(entry.screenAskId ? { expectedScreenAskId: entry.screenAskId } : {}),
       envelope: {
         sessionId: entry.sessionId,
         clientOperationId: mintAgentSessionOperationId(Date.now()),
@@ -243,10 +275,22 @@ export async function executeImApprovalCallback(input: {
     }
   )
   if (!result.ok) {
-    const stale = isPromptAlreadyResolvedRefusal(result.refusal)
-    const msg = stale ? 'Already resolved in Pelago Desktop.' : result.refusal.message
+    const isConflict409 =
+      result.refusal.code === 'agent_session_item_revision_stale' &&
+      result.refusal.details?.statusCode === 409
+    const stale = isConflict409 || isPromptAlreadyResolvedRefusal(result.refusal)
+    const msg = isConflict409
+      ? copy.stalePromptConflict409
+      : stale
+        ? 'Already resolved in Pelago Desktop.'
+        : result.refusal.message
     const updated = stale ? await markResolved(entry.targetKey, msg, resolveOpts) : undefined
-    return { ok: false, toastType: stale ? 'info' : 'error', toastText: msg, updatedCard: updated }
+    return {
+      ok: false,
+      toastType: isConflict409 ? 'warning' : stale ? 'info' : 'error',
+      toastText: msg,
+      updatedCard: updated
+    }
   }
   const banner = `${entry.actionLabel} via ${entry.channel}.`
   const updated = await markResolved(entry.targetKey, banner, resolveOpts)

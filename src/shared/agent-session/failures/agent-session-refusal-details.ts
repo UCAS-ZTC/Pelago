@@ -26,6 +26,7 @@ import type {
   AgentSessionOwnerVerdict,
   AgentSessionWireRefusalCode
 } from './agent-session-wire-refusals'
+import { readScreenAskConflictFacts } from '../../approvals/screen-ask-id'
 
 export const AGENT_SESSION_REFUSAL_REASONS = {
   agent_session_operation_invalid: [
@@ -189,6 +190,10 @@ type PromptFacts = {
   currentRevision?: number
   /** The winning answer and who gave it. */
   resolution?: AgentJournalResolution
+  /** Typed HTTP-equivalent 409 conflict status when expectedScreenAskId mismatches live prompt. */
+  statusCode?: 409
+  expectedScreenAskId?: string
+  actualScreenAskId?: string | null
 }
 
 type NoFacts = Record<never, never>
@@ -331,7 +336,10 @@ export function readAgentSessionRefusalDetails<C extends AgentSessionWireRefusal
     value.reason === 'transcriptUnreadable' &&
     value.otherFolder === true
       ? { otherFolder: true }
-      : {})
+      : {}),
+    ...(code === 'agent_session_item_revision_stale'
+      ? readScreenAskConflictFacts(value)
+      : undefined)
   }
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the reason was checked against `code`'s list and only the facts `code` lists (plus the verdict every code may carry) were kept.
   return Object.keys(read).length > 0 ? (read as AgentSessionRefusalDetails<C>) : undefined

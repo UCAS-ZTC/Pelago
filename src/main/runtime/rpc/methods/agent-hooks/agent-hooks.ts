@@ -1,7 +1,13 @@
 import { isAgentStatusHooksEnabledForAgent } from '../../../../../shared/agent-hook-listener/configuration/agent-status-hooks-setting'
 import { prepareManagedWslCodexHomeBeforeShellLaunch } from '../../../../codex/hooks/installation/managed-wsl-home-shell-preflight'
+import { agentHookServer } from '../../../../agent-hooks/server/agent-hook-server'
 import { defineMethod } from '../../core'
-import { PrepareCodexForWslPaneParams } from '../../../../../shared/rpc-contract/accounts/agent-hooks-params'
+import { assertHumanOwner } from '../bots-caller-gates'
+import {
+  ListPendingExternalCliAsksParams,
+  PrepareCodexForWslPaneParams,
+  ResolvePendingExternalCliAskParams
+} from '../../../../../shared/rpc-contract/accounts/agent-hooks-params'
 
 export const AGENT_HOOK_METHODS = [
   defineMethod({
@@ -22,6 +28,30 @@ export const AGENT_HOOK_METHODS = [
           runtime.requireStore().getSettings(),
           'codex'
         )
+      })
+    }
+  }),
+  defineMethod({
+    name: 'agentHooks.listPendingAsks',
+    permission: 'workspace',
+    params: ListPendingExternalCliAsksParams,
+    handler: (_params, ctx) => {
+      assertHumanOwner(ctx, 'Only the human owner can inspect pending external CLI approvals.')
+      return { asks: agentHookServer.externalPreToolUseGate.listPendingAsks() }
+    }
+  }),
+  defineMethod({
+    name: 'agentHooks.resolvePendingAsk',
+    permission: 'workspace',
+    params: ResolvePendingExternalCliAskParams,
+    handler: (params, ctx) => {
+      assertHumanOwner(ctx, 'Only the human owner can approve or deny external CLI tool calls.')
+      return agentHookServer.externalPreToolUseGate.resolveAsk({
+        askId: params.askId,
+        decision: params.decision,
+        ...(params.expectedScreenAskId ? { expectedScreenAskId: params.expectedScreenAskId } : {}),
+        ...(params.reason ? { reason: params.reason } : {}),
+        resolvedBy: ctx.pairedDeviceId ? `paired-device:${ctx.pairedDeviceId}` : 'desktop'
       })
     }
   })

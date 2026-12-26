@@ -5,7 +5,6 @@ import {
   type PelagoDelegationRecord
 } from '../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoDepartmentRecord } from '../../shared/ztc-bots/pelago-department-schema'
-import type { PelagoGovernanceProposalRecord } from '../../shared/ztc-bots/pelago-governance-contract'
 import {
   buildPelagoOperatingDigest,
   PELAGO_DIGEST_WINDOW_MS,
@@ -38,6 +37,7 @@ import {
 } from './im-bridge-inbound-types'
 import type { ImBridgePairingStore } from './im-bridge-pairing-store'
 import { handleImPipelineCommand, type ImPipelineCommandDeps } from './im-bridge-pipeline-command'
+import { handleImSlashApprovalCommand, type ImSlashApprovalDeps } from './im-bridge-slash-approval'
 
 export type ImPendingInlineApprovalSummary = {
   sessionId: string
@@ -46,12 +46,11 @@ export type ImPendingInlineApprovalSummary = {
   title: string
 }
 
-export type ImCommandRouterDeps = {
+export type ImCommandRouterDeps = ImSlashApprovalDeps & {
   pairing: Pick<ImBridgePairingStore, 'verifyAndBind'>
   listBots: () => readonly Bot[]
   listDepartments: () => Promise<readonly PelagoDepartmentRecord[]>
   listDelegations: () => Promise<readonly PelagoDelegationRecord[]>
-  listPendingProposals: () => Promise<readonly PelagoGovernanceProposalRecord[]>
   listRecentEvents: (sinceMs: number, limit: number) => Promise<readonly ZtcEventEnvelope[]>
   listEventRules: () => Promise<readonly ZtcEventRule[]>
   listPendingInlineApprovals: () => Promise<readonly ImPendingInlineApprovalSummary[]>
@@ -65,7 +64,6 @@ export type ImCommandRouterDeps = {
     period: PelagoDigestPeriod
     mode?: PelagoOperatingDigestMode
   }) => Promise<string>
-  getLocale?: () => 'en' | 'zh' | 'zh-Hant'
   collectSecrets?: () => Promise<string[]>
   getTelegramBotUsername?: () => string | undefined
 }
@@ -148,6 +146,10 @@ export class ImBridgeCommandRouter {
         break
       case 'approvals':
         result = await this.handleApprovals(msg.channel)
+        break
+      case 'approve':
+      case 'deny':
+        result = await handleImSlashApprovalCommand(this.deps, cmd, msg.channel)
         break
       case 'to':
         result = await this.handleSwitchTarget(msg.channel, cmd)
@@ -238,11 +240,12 @@ export class ImBridgeCommandRouter {
 
   private async handleApprovals(channel: ImInboundMessage['channel']): Promise<ImCommandResult> {
     const degraded = { flag: false }
-    const [proposals, inlineApprovals] = await Promise.all([
+    const [proposals, inlineApprovals, externalCliAsks] = await Promise.all([
       this.safeRead(() => this.deps.listPendingProposals(), degraded),
-      this.safeRead(() => this.deps.listPendingInlineApprovals(), degraded)
+      this.safeRead(() => this.deps.listPendingInlineApprovals(), degraded),
+      this.safeRead(() => this.deps.listPendingExternalCliAsks?.() ?? Promise.resolve([]), degraded)
     ])
-    if (proposals.length === 0 && inlineApprovals.length === 0) {
+    if (proposals.length === 0 && inlineApprovals.length === 0 && externalCliAsks.length === 0) {
       return {
         handled: true,
         replyText: degraded.flag
@@ -256,7 +259,7 @@ export class ImBridgeCommandRouter {
     return {
       handled: true,
       markdown: true,
-      replyText: formatImApprovalsReply(proposals, inlineApprovals, repushed)
+      replyText: formatImApprovalsReply(proposals, inlineApprovals, repushed, externalCliAsks)
     }
   }
 

@@ -62,6 +62,7 @@ export type JournalStartFailureSettlementInput = AgentJournalDispatchRejection &
 export type JournalPromptMutationInput = {
   itemId: string
   expectedRevision: number
+  expectedScreenAskId?: string
   kind?: 'approval' | 'question'
   resolution: AgentJournalResolution
   options: JournalItemAppendOptions

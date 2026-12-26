@@ -84,6 +84,7 @@ type PosixAgentHookPostOptions = {
   curlCommand?: string
   indent?: string
   decisionHeaderVar?: string
+  failPolicyHeaderVar?: string
   /** Take the header from `buildPosixHookMetadataCacheLines` instead of packing it every event. */
   cachedMetadata?: boolean
   /** Convert -K config paths via wslpath when curlCommand may resolve to Windows curl.exe under WSL. */
@@ -102,6 +103,9 @@ export function buildPosixAgentHookPostCommand(
   // Names the decision format the script prints; absent, Orca never waits on plugins.
   const decisionLine = options.decisionHeaderVar
     ? `-H "X-Orca-Hook-Decision: \${${options.decisionHeaderVar}:-}" \\`
+    : null
+  const failPolicyLine = options.failPolicyHeaderVar
+    ? `-H "X-Orca-Hook-Fail-Policy: \${${options.failPolicyHeaderVar}:-fail-open}" \\`
     : null
   const url = `"http://127.0.0.1:\${ORCA_AGENT_HOOK_PORT}/hook/${source}"`
   const packMetadata = options.cachedMetadata
@@ -123,6 +127,7 @@ export function buildPosixAgentHookPostCommand(
     `${lineIndent}${indent}-H "X-Orca-Agent-Process: \${orca_agent_process:-}" \\`,
     ...(tmux ? [`${lineIndent}${indent}-H "X-Orca-Tmux-Pane: \${orca_tmux_pane:-}" \\`] : []),
     ...(decisionLine ? [`${lineIndent}${indent}${decisionLine}`] : []),
+    ...(failPolicyLine ? [`${lineIndent}${indent}${failPolicyLine}`] : []),
     `${lineIndent}${indent}--data-binary @-${suffix}`
   ]
 
@@ -138,6 +143,7 @@ export function buildPosixAgentHookPostCommand(
     ...cfgFlags.map((flag) => `${lineIndent}${indent}${flag} \\`),
     `${lineIndent}${indent}-H "Content-Type: application/x-www-form-urlencoded" \\`,
     ...(decisionLine ? [`${lineIndent}${indent}${decisionLine}`] : []),
+    ...(failPolicyLine ? [`${lineIndent}${indent}${failPolicyLine}`] : []),
     `${lineIndent}${indent}--data-urlencode "paneKey=\${ORCA_PANE_KEY}" \\`,
     `${lineIndent}${indent}--data-urlencode "tabId=\${ORCA_TAB_ID}" \\`,
     `${lineIndent}${indent}--data-urlencode "worktreeId=\${ORCA_WORKTREE_ID}" \\`,
@@ -176,7 +182,7 @@ export function buildPosixAgentHookPostCommand(
   const rawJsonPosixIndent = options.windowsCurlFallback ? '        ' : '    '
   const rawJsonPosixBody = options.cachedMetadata
     ? [
-        `${rawJsonPosixIndent}if [ -n "$orca_hook_token_cfg" ] && [ -n "\${orca_hook_meta_curl:-}" ] && [ -r "$orca_hook_meta_curl" ]; then`,
+        `${rawJsonPosixIndent}if [ -n "$orca_hook_token_cfg" ] && [ -n "\${orca_hook_meta_curl:-}" ] && [ -r "$orca_hook_meta_curl" ] && [ -z "\${PELAGO_HOOK_GATE_TOKEN:-}" ]; then`,
         ...rawJsonInvoke(
           ['-K "$orca_hook_token_cfg"', '-K "$orca_hook_meta_curl"'],
           `${rawJsonPosixIndent}  `
@@ -188,10 +194,15 @@ export function buildPosixAgentHookPostCommand(
           '"$ORCA_AGENT_HOOK_TOKEN"',
           `${rawJsonPosixIndent}  `
         ),
+        ...escapeCurlConfigValueLines(
+          'orca_curl_gate',
+          '"${PELAGO_HOOK_GATE_TOKEN:-}"',
+          `${rawJsonPosixIndent}  `
+        ),
         ...rawJsonInvoke(
           ['-K "$orca_curl_fd"'],
           `${rawJsonPosixIndent}  `,
-          `printf 'header = "X-Orca-Agent-Hook-Token: %s"\\nheader = "X-Orca-Agent-Hook-Meta: %s"\\n' "$orca_curl_tok" "$orca_hook_metadata" | { `,
+          `printf 'header = "X-Orca-Agent-Hook-Token: %s"\\nheader = "X-Orca-Agent-Hook-Meta: %s"\\n%s' "$orca_curl_tok" "$orca_hook_metadata" "\${orca_curl_gate:+header = \\"X-Orca-Hook-Session-Token: $orca_curl_gate\\"\\n}" | { `,
           '; } 3<&0'
         ),
         `${rawJsonPosixIndent}fi`
@@ -203,10 +214,15 @@ export function buildPosixAgentHookPostCommand(
           '"$ORCA_AGENT_HOOK_TOKEN"',
           rawJsonPosixIndent
         ),
+        ...escapeCurlConfigValueLines(
+          'orca_curl_gate',
+          '"${PELAGO_HOOK_GATE_TOKEN:-}"',
+          rawJsonPosixIndent
+        ),
         ...rawJsonInvoke(
           ['-K "$orca_curl_fd"'],
           rawJsonPosixIndent,
-          `printf 'header = "X-Orca-Agent-Hook-Token: %s"\\nheader = "X-Orca-Agent-Hook-Meta: %s"\\n' "$orca_curl_tok" "$orca_hook_metadata" | { `,
+          `printf 'header = "X-Orca-Agent-Hook-Token: %s"\\nheader = "X-Orca-Agent-Hook-Meta: %s"\\n%s' "$orca_curl_tok" "$orca_hook_metadata" "\${orca_curl_gate:+header = \\"X-Orca-Hook-Session-Token: $orca_curl_gate\\"\\n}" | { `,
           '; } 3<&0'
         )
       ]

@@ -4,6 +4,7 @@ import { BoundedMap } from '../../shared/collections/bounded-map'
 import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
 import type { ImBridgeChannelId, ImBridgeOwnerBinding } from '../../shared/im-bridge/im-bridge-schemas'
 import type { PelagoGovernanceProposalRecord } from '../../shared/ztc-bots/pelago-governance-contract'
+import type { ExternalCliAskLifecycleEvent, UnifiedApprovalAsk } from '../../shared/approvals/unified-approval-ask'
 import type { PelagoProposalLifecycleEvent } from '../bots/pelago-org/pelago-org-host'
 import { readZtcSharedDefaults } from '../bots/ztc-shared/ztc-shared-defaults-and-skills'
 import { getStructuredAgentSessionHost, onStructuredAgentSessionHostChanged } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
@@ -14,6 +15,7 @@ import {
   reconcileSessionPendingPrompts, repushPendingApprovalsForChannel, resolveClosedSessionApprovalCards,
   subscribeImApprovalHost, type ImApprovalPersistenceController
 } from './im-bridge-approval-persistence'
+import { formatExternalCliAskClosedBanner, publishExternalCliAskCards } from './im-bridge-external-cli-ask-cards'
 import { publishGovernanceProposalCards, publishInlinePromptCards } from './im-bridge-approval-publisher'
 import {
   dropTrackedChannelMessages, handleImApprovalCallbackTap, recordTrackedApprovalMessage, resolveTrackedApprovalCards,
@@ -31,6 +33,7 @@ export type { ImApprovalSyncHost, ImCallbackTapOutcome } from './im-bridge-appro
 export type { ImApprovalDeliveryMessage, ImApprovalSyncDeps } from './im-bridge-approval-tracking'
 
 const govTargetKey = (proposalId: string): string => `gov:${proposalId}`
+const cliAskTargetKey = (askId: string): string => `cli-ask:${askId}`
 const promptTargetKey = (sessionId: string, itemId: string): string =>
   `prompt:${sessionId}:${itemId}`
 
@@ -42,10 +45,12 @@ export class ImBridgeApprovalSync {
   private readonly resolvingFromIm = new Set<string>()
   private readonly targetQueues = new Map<string, Promise<void>>()
   private readonly decidedGovKeys = new BoundedMap<string, true>({ maxEntries: 512 })
+  private readonly liveCliAskIds = new Set<string>()
   private readonly channelGen: Record<ImBridgeChannelId, number> = { feishu: 0, telegram: 0 }
   private readonly subscriberId = `pelago-im-approvals:${randomUUID()}`
   private attachedHost: ImApprovalSyncHost | null = null
   private stopProposals: (() => void) | null = null
+  private stopCliAsks: (() => void) | null = null
   private stopCompletions: (() => void) | null = null
   private stopHostWatch: (() => void) | null = null
   private readonly persistence: ImApprovalPersistenceController
@@ -83,9 +88,8 @@ export class ImBridgeApprovalSync {
             })
       )
       .catch(() => undefined)
-    this.stopProposals ??= this.deps.onProposalEvent((ev) => {
-      void this.handleProposalLifecycle(ev).catch(() => undefined)
-    })
+    this.stopProposals ??= this.deps.onProposalEvent((ev) => { void this.handleProposalLifecycle(ev).catch(() => undefined) })
+    this.stopCliAsks ??= this.deps.onExternalCliAskEvent?.((ev) => { void this.handleExternalCliAskLifecycle(ev).catch(() => undefined) }) ?? null
     const getHost = this.deps.getHost ?? getStructuredAgentSessionHost
     this.attachHost(getHost())
     const watch = this.deps.onHostChanged ?? onStructuredAgentSessionHostChanged
@@ -102,15 +106,12 @@ export class ImBridgeApprovalSync {
     this.channelGen.feishu += 1
     this.channelGen.telegram += 1
     this.stopProposals?.()
+    this.stopCliAsks?.()
     this.stopHostWatch?.()
     this.stopCompletions?.()
-    this.stopProposals = this.stopHostWatch = this.stopCompletions = this.attachedHost = null
-    this.callbacks.clear()
-    this.interactivePrompts.clear()
-    this.tracked.clear()
-    this.knownPendingBySession.clear()
-    this.resolvingFromIm.clear()
-    this.decidedGovKeys.clear()
+    this.stopProposals = this.stopCliAsks = this.stopHostWatch = this.stopCompletions = this.attachedHost = null
+    this.callbacks.clear(); this.interactivePrompts.clear(); this.tracked.clear(); this.liveCliAskIds.clear()
+    this.knownPendingBySession.clear(); this.resolvingFromIm.clear(); this.decidedGovKeys.clear()
   }
 
   invalidateChannel(channel: ImBridgeChannelId): void {
@@ -203,6 +204,23 @@ export class ImBridgeApprovalSync {
     })
   }
 
+  private async handleExternalCliAskLifecycle(ev: ExternalCliAskLifecycleEvent): Promise<void> {
+    if (this.disposed) { return }
+    const key = cliAskTargetKey(ev.ask.askId)
+    if (ev.kind === 'opened') { this.liveCliAskIds.add(ev.ask.askId); await this.pushExternalCliAsk(ev.ask); return }
+    this.liveCliAskIds.delete(ev.ask.askId)
+    if (!this.resolvingFromIm.has(key)) { await this.markResolved(key, formatExternalCliAskClosedBanner(ev)) }
+  }
+
+  async pushExternalCliAsk(ask: UnifiedApprovalAsk, onlyChannel?: ImBridgeChannelId): Promise<number> {
+    const [config, secrets] = await Promise.all([this.deps.readConfig(), this.getSecrets()])
+    const key = cliAskTargetKey(ask.askId)
+    return publishExternalCliAskCards({
+      ask, config, onlyChannel, secrets, locale: this.deps.getLocale?.(),
+      ...this.commonPublishDeps(key, { ...this.channelGen }, () => !this.disposed && this.liveCliAskIds.has(ask.askId))
+    })
+  }
+
   private async onPromptRaised(host: ImApprovalSyncHost, sid: string, id: string): Promise<void> {
     const set = this.knownPendingBySession.get(sid) ?? new Set<string>()
     this.knownPendingBySession.set(sid, set)
@@ -285,6 +303,7 @@ export class ImBridgeApprovalSync {
           entry, originMessageId, dmChatId: input.chatId ?? '', secrets: await this.getSecrets(),
           callbacks: this.callbacks, prompts: this.interactivePrompts,
           listPendingProposals: this.deps.listPendingProposals, decideProposal: this.deps.decideProposal,
+          resolveExternalCliAsk: this.deps.resolveExternalCliAsk,
           refreshGovernanceAfterError, getHost: this.currentHost, markResolved: this.markResolved,
           onInteractiveUpdated: () => this.persistence.enqueuePersist(), locale
         })

@@ -36,6 +36,10 @@ import type {
   PelagoOperatingDigestScheduleInput
 } from '../../../../shared/ztc-bots/ztc-shared-defaults-schema'
 import type { PelagoDesktopBriefingStatusResponse } from '../../../../shared/ztc-bots/pelago-operating-digest-schedule'
+import type {
+  ExternalCliAskResolutionDecision,
+  UnifiedApprovalAsk
+} from '../../../../shared/approvals/unified-approval-ask'
 
 export { usePelagoOrgState } from './use-pelago-org-state'
 
@@ -56,6 +60,7 @@ export type PelagoOrgStateSnapshot = {
   combatMemoryAutoEnabled?: boolean
   combatMemoryDaytimeCatchup?: boolean
   pendingProposals: PelagoGovernanceProposalRecord[]
+  pendingExternalCliAsks?: UnifiedApprovalAsk[]
   recentAudits: PelagoGovernanceAuditRecord[]
   delegations: PelagoDelegationRecord[]
 }
@@ -208,10 +213,27 @@ export function fetchPelagoDesktopBriefingStatus(
 }
 
 export function decidePelagoProposal(
-  params: { proposalId: string; decision: 'approved' | 'rejected'; note?: string },
+  params: {
+    proposalId: string
+    decision: 'approved' | 'rejected'
+    note?: string
+    expectedScreenAskId?: string
+  },
   target: PelagoOrgRpcTarget = defaultTarget()
 ): Promise<{ proposal: PelagoGovernanceProposalRecord }> {
   return callRuntimeRpc(target, 'bots.org.proposals.decide', params)
+}
+
+export function resolveExternalCliAskRpc(
+  params: {
+    askId: string
+    decision: ExternalCliAskResolutionDecision
+    expectedScreenAskId?: string
+    reason?: string
+  },
+  target: PelagoOrgRpcTarget = defaultTarget()
+): Promise<{ ask: UnifiedApprovalAsk; decision: ExternalCliAskResolutionDecision }> {
+  return callRuntimeRpc(target, 'agentHooks.resolvePendingAsk', params)
 }
 
 export function previewPelagoAuditRollback(

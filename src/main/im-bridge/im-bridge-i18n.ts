@@ -47,6 +47,7 @@ export type ImCardCopy = {
   toastSubmitted: (who: string) => string
   bannerResolvedDesktop: string
   bannerExpired: string
+  stalePromptConflict409: string
   bannerCancelled: (ch: string) => string
   bannerSubmittedCount: (n: number, ch: string) => string
   bannerAnswered: (ch: string, snippet: string) => string
@@ -129,6 +130,7 @@ const EN_COPY: ImCardCopy = {
   toastSubmitted: (who) => `✅ Answer submitted to ${who}.`,
   bannerResolvedDesktop: 'Resolved in Pelago Desktop.',
   bannerExpired: 'Prompt expired or resolved.',
+  stalePromptConflict409: 'Prompt changed or expired before approval (409 conflict) — refused to avoid approving the wrong command.',
   bannerCancelled: (ch) => `Cancelled via ${ch}.`,
   bannerSubmittedCount: (n, ch) => `Submitted (${n} selected) via ${ch}.`,
   bannerAnswered: (ch, s) => `Answered via ${ch}: ${s}`,
@@ -200,6 +202,7 @@ const ZH_COPY: ImCardCopy = {
   toastSubmitted: (who) => `✅ 已将你的回答提交给 ${who}。`,
   bannerResolvedDesktop: '已在 Pelago 桌面端处理。',
   bannerExpired: '该交互请求已过期或已处理。',
+  stalePromptConflict409: '审批内容已变化或过期（409 冲突），已拒绝本次点击以防误批错误命令。',
   bannerCancelled: (ch) => `已通过 ${ch} 取消。`,
   bannerSubmittedCount: (n, ch) => `已通过 ${ch} 提交（共选 ${n} 项）。`,
   bannerAnswered: (ch, s) => `已通过 ${ch} 作答：${s}`,
@@ -264,6 +267,7 @@ const ZH_HANT_COPY: ImCardCopy = {
   toastSubmitted: (who) => `✅ 已將你的回答提交給 ${who}。`,
   bannerResolvedDesktop: '已在 Pelago 桌面端處理。',
   bannerExpired: '該互動請求已過期或已處理。',
+  stalePromptConflict409: '審批內容已變更或過期（409 衝突），已拒絕本次點擊以防誤批錯誤命令。',
   bannerCancelled: (ch) => `已透過 ${ch} 取消。`,
   bannerSubmittedCount: (n, ch) => `已透過 ${ch} 提交（共選 ${n} 項）。`,
   bannerAnswered: (ch, s) => `已透過 ${ch} 作答：${s}`,

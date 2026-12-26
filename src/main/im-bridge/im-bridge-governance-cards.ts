@@ -4,6 +4,11 @@ import type {
   ImBridgeConfigFile
 } from '../../shared/im-bridge/im-bridge-schemas'
 import type { PelagoGovernanceProposalRecord } from '../../shared/ztc-bots/pelago-governance-contract'
+import { computeScreenAskIdForProposal } from '../../shared/approvals/screen-ask-id'
+import {
+  executeExternalCliAskCallback,
+  type ExternalCliAskResolver
+} from './im-bridge-external-cli-ask-cards'
 import {
   isDesktopOnlyGovernanceProposalAction,
   type DecidePelagoProposalResult
@@ -69,17 +74,20 @@ export function makeGovernanceCardForOwner(input: {
       locale: input.locale
     })
   }
+  const screenAskId = computeScreenAskIdForProposal(input.proposal)
   const approveTok = input.callbacks.issue(input.channel, input.ownerUserId, {
     targetKind: 'governance',
     targetKey: input.targetKey,
     proposalId: input.proposal.proposalId,
-    decision: 'approved'
+    decision: 'approved',
+    screenAskId
   })
   const rejectTok = input.callbacks.issue(input.channel, input.ownerUserId, {
     targetKind: 'governance',
     targetKey: input.targetKey,
     proposalId: input.proposal.proposalId,
-    decision: 'rejected'
+    decision: 'rejected',
+    screenAskId
   })
   const gate = extractPipelineGateMeta(input.proposal)
   const noteBtnLabel = input.awaitingRetryNote
@@ -187,7 +195,9 @@ export async function dispatchApprovalCallbackEntry(input: {
     proposalId: string
     decision: 'approved' | 'rejected'
     note: string
+    expectedScreenAskId?: string
   }) => Promise<DecidePelagoProposalResult>
+  resolveExternalCliAsk?: ExternalCliAskResolver
   refreshGovernanceAfterError: (proposalId: string) => Promise<ImRenderedCardPayload | undefined>
   getHost: () => ImApprovalSyncHost | null
   markResolved: (
@@ -232,12 +242,22 @@ export async function dispatchApprovalCallbackEntry(input: {
     input.onInteractiveUpdated()
     return interactive
   }
+  if (input.entry.targetKind === 'external_cli_ask') {
+    return executeExternalCliAskCallback({
+      entry: input.entry,
+      originMessageId: input.originMessageId,
+      resolveExternalCliAsk: input.resolveExternalCliAsk,
+      markResolved: input.markResolved,
+      locale: input.locale
+    })
+  }
   return executeImApprovalCallback({
     entry: input.entry,
     originMessageId: input.originMessageId,
     decideProposal: input.decideProposal,
     refreshGovernanceAfterError: input.refreshGovernanceAfterError,
     getHost: input.getHost,
-    markResolved: input.markResolved
+    markResolved: input.markResolved,
+    locale: input.locale
   })
 }

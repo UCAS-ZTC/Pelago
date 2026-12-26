@@ -5,6 +5,10 @@ import {
   type PelagoGovernanceAuditRecord,
   type PelagoGovernanceProposalRecord
 } from '../../../shared/ztc-bots/pelago-governance-contract'
+import {
+  computeScreenAskIdForProposal,
+  SCREEN_ASK_CONFLICT_STATUS
+} from '../../../shared/approvals/screen-ask-id'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { InvalidArgumentError } from '../../runtime/rpc/core'
 import {
@@ -35,7 +39,15 @@ export type DecidePelagoProposalResult =
       proposal: PelagoGovernanceProposalRecord
       audit: PelagoGovernanceAuditRecord | null
     }
-  | { ok: false; code: 'not_found' | 'already_decided'; message: string; existingStatus?: string }
+  | {
+      ok: false
+      code: 'not_found' | 'already_decided' | 'screen_ask_conflict'
+      statusCode?: 409
+      expectedScreenAskId?: string
+      actualScreenAskId?: string | null
+      message: string
+      existingStatus?: string
+    }
 
 /** Atomically decides a pending proposal, applies approved changes, and cleanly settles stale execution waiters. */
 function extractGateRunId(payloadJson: string): { runId: string; expectedStepExecId: string } {
@@ -62,10 +74,21 @@ export async function decideAndApplyPelagoProposal(
     decision: 'approved' | 'rejected'
     note?: string | null
     origin?: ProposalDecisionOrigin
+    expectedScreenAskId?: string
   }
 ): Promise<DecidePelagoProposalResult> {
   const existing = await runtime.pelagoOrg.getProposal(input.proposalId)
   if (!existing) {
+    if (input.expectedScreenAskId) {
+      return {
+        ok: false,
+        code: 'screen_ask_conflict',
+        statusCode: SCREEN_ASK_CONFLICT_STATUS,
+        expectedScreenAskId: input.expectedScreenAskId.trim(),
+        actualScreenAskId: null,
+        message: `Governance proposal ${input.proposalId} is no longer pending (409 conflict).`
+      }
+    }
     return {
       ok: false,
       code: 'not_found',
@@ -73,11 +96,36 @@ export async function decideAndApplyPelagoProposal(
     }
   }
   if (existing.status !== 'pending') {
+    if (input.expectedScreenAskId) {
+      return {
+        ok: false,
+        code: 'screen_ask_conflict',
+        statusCode: SCREEN_ASK_CONFLICT_STATUS,
+        expectedScreenAskId: input.expectedScreenAskId.trim(),
+        actualScreenAskId: null,
+        existingStatus: existing.status,
+        message: `Proposal ${input.proposalId} was already ${existing.status} (409 conflict).`
+      }
+    }
     return {
       ok: false,
       code: 'already_decided',
       existingStatus: existing.status,
       message: `Proposal ${input.proposalId} was already ${existing.status}.`
+    }
+  }
+  if (input.expectedScreenAskId !== undefined) {
+    const actualScreenAskId = computeScreenAskIdForProposal(existing)
+    const expected = input.expectedScreenAskId.trim()
+    if (expected !== actualScreenAskId) {
+      return {
+        ok: false,
+        code: 'screen_ask_conflict',
+        statusCode: SCREEN_ASK_CONFLICT_STATUS,
+        expectedScreenAskId: expected,
+        actualScreenAskId,
+        message: `Proposal ${input.proposalId} content changed before decision (expected ${expected}, live ${actualScreenAskId}; 409 conflict).`
+      }
     }
   }
   const origin = input.origin ?? 'desktop'

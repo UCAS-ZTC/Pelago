@@ -42,6 +42,8 @@ export const RespondToQuestionParams = lazyZodSchema(() =>
       envelope: MutationEnvelope,
       itemId: Identifier('Invalid item id'),
       expectedRevision: z.number().int().positive(),
+      /** Optional content-hash anti-race lock; mismatch rejects with 409 stale-prompt conflict. */
+      expectedScreenAskId: Identifier('Invalid screen ask id', 64).optional(),
       /** An answer packed into one id, from clients that predate `answers`. */
       optionId: Identifier('Invalid option id', MAX_RESPONSE_OPTION_ID_LENGTH).optional(),
       answers: z.array(QuestionAnswer).min(1).max(MAX_QUESTION_ANSWER_QUESTIONS).optional()

@@ -139,7 +139,11 @@ import {
   SelectCodexAccountForTargetParams,
   SelectDataAccountParams
 } from './accounts/accounts-params'
-import { PrepareCodexForWslPaneParams } from './accounts/agent-hooks-params'
+import {
+  ListPendingExternalCliAsksParams,
+  PrepareCodexForWslPaneParams,
+  ResolvePendingExternalCliAskParams
+} from './accounts/agent-hooks-params'
 import {
   AntigravityAccountMutationParams,
   AntigravityAccountSelectParams,
@@ -1468,7 +1472,9 @@ export const RPC_PARAMS_BY_METHOD = {
   'agentCliUpdate.check': AgentCliUpdateCheckParams,
   'agentCliUpdate.run': AgentCliUpdateRunParams,
   'agentCliUpdate.subscribe': null,
+  'agentHooks.listPendingAsks': ListPendingExternalCliAsksParams,
   'agentHooks.prepareCodexForWslPane': PrepareCodexForWslPaneParams,
+  'agentHooks.resolvePendingAsk': ResolvePendingExternalCliAskParams,
   'agentSession.accountUsage': OptionsParams,
   'agentSession.acknowledgeAttention': AcknowledgeAttentionParams,
   'agentSession.agents': AgentsParams,

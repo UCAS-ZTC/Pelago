@@ -4,6 +4,11 @@ import type {
   ImBridgeConfigFile
 } from '../../shared/im-bridge/im-bridge-schemas'
 import type { PelagoGovernanceProposalRecord } from '../../shared/ztc-bots/pelago-governance-contract'
+import type {
+  ExternalCliAskLifecycleEvent,
+  UnifiedApprovalAsk
+} from '../../shared/approvals/unified-approval-ask'
+import type { ExternalCliAskResolver } from './im-bridge-external-cli-ask-cards'
 import type { PelagoProposalLifecycleEvent } from '../bots/pelago-org/pelago-org-host'
 import type { DecidePelagoProposalResult } from '../bots/pelago-org/pelago-proposal-decision'
 import type { ImBridgeDbRemote } from './im-bridge-sqlite-ops'
@@ -52,8 +57,12 @@ export type ImApprovalSyncDeps = {
     proposalId: string
     decision: 'approved' | 'rejected'
     note: string
+    expectedScreenAskId?: string
   }) => Promise<DecidePelagoProposalResult>
   listPendingProposals: () => Promise<readonly PelagoGovernanceProposalRecord[]>
+  onExternalCliAskEvent?: (listener: (ev: ExternalCliAskLifecycleEvent) => void) => () => void
+  listPendingExternalCliAsks?: () => Promise<readonly UnifiedApprovalAsk[]>
+  resolveExternalCliAsk?: ExternalCliAskResolver
   botNameForSession: (sessionId: string) => string | undefined
   getHost?: () => ImApprovalSyncHost | null
   onHostChanged?: (listener: () => void) => () => void
@@ -238,6 +247,7 @@ export async function handleImApprovalCallbackTap(input: {
         entry.targetKind !== 'governance' &&
         entry.targetKind !== 'governance_retry_note' &&
         entry.targetKind !== 'governance_retry_note_cancel' &&
+        entry.targetKind !== 'external_cli_ask' &&
         input.tracked.has(entry.targetKey) &&
         !input.knownPendingBySession.get(entry.sessionId)?.has(entry.itemId)
       ) {

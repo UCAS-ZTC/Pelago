@@ -163,7 +163,8 @@ export function usePelagoRailAttention(): PelagoRailAttentionCounts {
           if (!active || seq !== seqRef.current) {
             return
           }
-          const approvals = snapshot.pendingProposals.length
+          const approvals =
+            snapshot.pendingProposals.length + (snapshot.pendingExternalCliAsks?.length ?? 0)
           const delegations = snapshot.delegations.filter((d) =>
             ATTENTION_DELEGATION_STATUSES.has(d.status)
           ).length

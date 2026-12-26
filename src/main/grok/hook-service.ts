@@ -13,6 +13,10 @@ import {
 import { writeHooksJson } from '../agent-hooks/installation/configuration/hooks-json-write'
 import { writeManagedScript } from '../agent-hooks/installation/scripts/managed-hook-script-write'
 import { refreshManagedScriptIfPresent } from '../agent-hooks/installation/scripts/managed-hook-script-refresh'
+import {
+  installWindowsPreToolUseGateScript,
+  refreshWindowsPreToolUseGateScript
+} from '../agent-hooks/gate/windows-pre-tool-use-gate-install'
 import { isOrcaOwnedRemnant, removeManagedGrokHookEntries } from './grok-hook-config-cleanup'
 import {
   removeGrokHookBackupEntries,
@@ -83,7 +87,11 @@ function notInstalledStatus(
 
 export class GrokHookService {
   async refreshManagedScripts(): Promise<void> {
-    await refreshManagedScriptIfPresent(getGrokManagedScriptPath(), getGrokManagedScript())
+    const scriptPath = getGrokManagedScriptPath()
+    if (process.platform === 'win32') {
+      await refreshWindowsPreToolUseGateScript(scriptPath)
+    }
+    await refreshManagedScriptIfPresent(scriptPath, getGrokManagedScript())
   }
 
   getStatus(): AgentHookInstallStatus {
@@ -168,6 +176,9 @@ export class GrokHookService {
       getGrokManagedCommand(scriptPath),
       getGrokManagedScriptFileName()
     )
+    if (process.platform === 'win32') {
+      installWindowsPreToolUseGateScript(scriptPath)
+    }
     writeManagedScript(scriptPath, getGrokManagedScript())
     mkdirSync(dirname(configPath), { recursive: true })
     if (readGrokHookConfigRawSync(configPath) !== snapshot.raw) {

@@ -26,7 +26,14 @@ export function getManagedEventHook(
   options: NativeHookFormOptions = {}
 ): HookCommandConfig {
   if (process.platform === 'win32') {
-    return getManagedLifecycleHook(scriptPath, settings, nativeHookPath, options)
+    const winHook = getManagedLifecycleHook(scriptPath, settings, nativeHookPath, options)
+    if (eventName === 'PermissionRequest') {
+      return { ...winHook, timeout: CLAUDE_PERMISSION_HOOK_TIMEOUT_SECONDS }
+    }
+    if (eventName === 'PreToolUse') {
+      return { ...winHook, timeout: CLAUDE_PRE_TOOL_USE_HOOK_TIMEOUT_SECONDS }
+    }
+    return winHook
   }
   const hook = getPosixManagedEventHook(eventName, scriptPath)
   return eventName === 'PermissionRequest'

@@ -2815,6 +2815,7 @@
         "reject": "驳回",
         "approvedToast": "已批准并放行生效。",
         "rejectedToast": "已驳回该请求。",
+        "staleConflictToast": "审批内容已变化或过期（409 冲突），已刷新列表以防误批错误命令。",
         "emptyCompact": "暂无待审批治理提案",
         "irreversibleShort": "不可自动回滚",
         "irreversibleWarn": "不可逆的外部或终端操作 — 执行后无法自动回滚，请在批准前仔细核对。",

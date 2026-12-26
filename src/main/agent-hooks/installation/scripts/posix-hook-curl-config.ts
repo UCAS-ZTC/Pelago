@@ -39,14 +39,26 @@ export type PosixFormHookPostOptions = {
   pathname: string
   includeLaunchToken?: boolean
   dataUrlencodeFields: readonly string[]
+  decisionHeaderVar?: string
+  failPolicyHeaderVar?: string
+  maxTimeVar?: string
   suffix?: string
 }
 
-/** Shared POSIX form-urlencoded POST builder that keeps hook/launch tokens off curl's argv. */
+/** Shared POSIX form-urlencoded POST builder that keeps hook/launch/session tokens off curl's argv. */
 export function buildPosixFormHookPostCommand(options: PosixFormHookPostOptions): string[] {
   const curlCommand = posixCurlCommand()
   const url = `"http://127.0.0.1:\${ORCA_AGENT_HOOK_PORT}${options.pathname}"`
   const suffix = options.suffix ?? ''
+  const maxTimeExpr = options.maxTimeVar ? `"\${${options.maxTimeVar}:-1.5}"` : '1.5'
+  const extraHeaders = [
+    ...(options.decisionHeaderVar
+      ? [`-H "X-Orca-Hook-Decision: \${${options.decisionHeaderVar}:-}" \\`]
+      : []),
+    ...(options.failPolicyHeaderVar
+      ? [`-H "X-Orca-Hook-Fail-Policy: \${${options.failPolicyHeaderVar}:-fail-open}" \\`]
+      : [])
+  ]
   const curlLines = (
     cfgFlags: readonly string[],
     lineIndent: string,
@@ -54,10 +66,11 @@ export function buildPosixFormHookPostCommand(options: PosixFormHookPostOptions)
     tail = ''
   ): string[] => [
     `${lineIndent}${prefix}printf '%s' "$payload" | ${curlCommand} -sS -X POST ${url} \\`,
-    `${lineIndent}  --connect-timeout 0.5 --max-time 1.5 \\`,
+    `${lineIndent}  --connect-timeout 0.5 --max-time ${maxTimeExpr} \\`,
     `${lineIndent}  --noproxy "127.0.0.1" \\`,
     ...cfgFlags.map((flag) => `${lineIndent}  ${flag} \\`),
     `${lineIndent}  -H "Content-Type: application/x-www-form-urlencoded" \\`,
+    ...extraHeaders.map((line) => `${lineIndent}  ${line}`),
     ...options.dataUrlencodeFields.map((field) => `${lineIndent}  --data-urlencode "${field}" \\`),
     `${lineIndent}  --data-urlencode "payload@-"${tail}`
   ]
@@ -66,16 +79,17 @@ export function buildPosixFormHookPostCommand(options: PosixFormHookPostOptions)
     return [
       '{',
       ...resolveEndpointCurlConfigLines('  '),
-      '  if [ -n "$orca_hook_token_cfg" ] && [ -z "${ORCA_AGENT_LAUNCH_TOKEN:-}" ]; then',
+      '  if [ -n "$orca_hook_token_cfg" ] && [ -z "${ORCA_AGENT_LAUNCH_TOKEN:-}" ] && [ -z "${PELAGO_HOOK_GATE_TOKEN:-}" ]; then',
       ...curlLines(['-K "$orca_hook_token_cfg"', '--data-urlencode "launchToken="'], '    '),
       '  else',
       resolveCurlFdLine('    '),
       ...escapeCurlConfigValueLines('orca_curl_tok', '"$ORCA_AGENT_HOOK_TOKEN"', '    '),
       ...escapeCurlConfigValueLines('orca_curl_launch', '"${ORCA_AGENT_LAUNCH_TOKEN:-}"', '    '),
+      ...escapeCurlConfigValueLines('orca_curl_gate', '"${PELAGO_HOOK_GATE_TOKEN:-}"', '    '),
       ...curlLines(
         ['-K "$orca_curl_fd"'],
         '    ',
-        `printf 'header = "X-Orca-Agent-Hook-Token: %s"\\ndata-urlencode = "launchToken=%s"\\n' "$orca_curl_tok" "$orca_curl_launch" | { `,
+        `printf 'header = "X-Orca-Agent-Hook-Token: %s"\\ndata-urlencode = "launchToken=%s"\\n%s' "$orca_curl_tok" "$orca_curl_launch" "\${orca_curl_gate:+header = \\"X-Orca-Hook-Session-Token: $orca_curl_gate\\"\\n}" | { `,
         '; } 3<&0'
       ),
       '  fi',
@@ -86,15 +100,16 @@ export function buildPosixFormHookPostCommand(options: PosixFormHookPostOptions)
   return [
     '{',
     ...resolveEndpointCurlConfigLines('  '),
-    '  if [ -n "$orca_hook_token_cfg" ]; then',
+    '  if [ -n "$orca_hook_token_cfg" ] && [ -z "${PELAGO_HOOK_GATE_TOKEN:-}" ]; then',
     ...curlLines(['-K "$orca_hook_token_cfg"'], '    '),
     '  else',
     resolveCurlFdLine('    '),
     ...escapeCurlConfigValueLines('orca_curl_tok', '"$ORCA_AGENT_HOOK_TOKEN"', '    '),
+    ...escapeCurlConfigValueLines('orca_curl_gate', '"${PELAGO_HOOK_GATE_TOKEN:-}"', '    '),
     ...curlLines(
       ['-K "$orca_curl_fd"'],
       '    ',
-      `printf 'header = "X-Orca-Agent-Hook-Token: %s"\\n' "$orca_curl_tok" | { `,
+      `printf 'header = "X-Orca-Agent-Hook-Token: %s"\\n%s' "$orca_curl_tok" "\${orca_curl_gate:+header = \\"X-Orca-Hook-Session-Token: $orca_curl_gate\\"\\n}" | { `,
       '; } 3<&0'
     ),
     '  fi',

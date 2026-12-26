@@ -4,6 +4,10 @@ import type { AgentHookInstallStatus } from '../../../../shared/agent-hook-liste
 import { dedupeInFlightRun } from '../../../runtime/concurrency/in-flight-run-dedupe'
 import { refreshManagedScriptIfPresent } from '../../../agent-hooks/installation/scripts/managed-hook-script-refresh'
 import { writeManagedScript } from '../../../agent-hooks/installation/scripts/managed-hook-script-write'
+import {
+  installWindowsPreToolUseGateScript,
+  refreshWindowsPreToolUseGateScript
+} from '../../../agent-hooks/gate/windows-pre-tool-use-gate-install'
 import { getOrcaManagedCodexHomePath } from '../../configuration/homes/codex-home-paths'
 import { getManagedScriptPath } from '../definitions/codex-hook-definition'
 import {
@@ -40,7 +44,11 @@ import {
 export class CodexHookService {
   async refreshManagedScripts(): Promise<void> {
     this.localLaunchPreparation.clear()
-    await refreshManagedScriptIfPresent(getManagedScriptPath(), getManagedScript())
+    const scriptPath = getManagedScriptPath()
+    if (process.platform === 'win32') {
+      await refreshWindowsPreToolUseGateScript(scriptPath)
+    }
+    await refreshManagedScriptIfPresent(scriptPath, getManagedScript())
   }
 
   private readonly wslReconciliationGeneration = new Map<string, number>()
@@ -212,7 +220,11 @@ export class CodexHookService {
   async reconcileHooks(): Promise<AgentHookInstallStatus> {
     this.localLaunchPreparation.clear()
     try {
-      writeManagedScript(getManagedScriptPath(), getManagedScript())
+      const scriptPath = getManagedScriptPath()
+      if (process.platform === 'win32') {
+        installWindowsPreToolUseGateScript(scriptPath)
+      }
+      writeManagedScript(scriptPath, getManagedScript())
     } catch (error) {
       console.warn('[codex-hook-service] could not write the Codex hook script:', error)
     }

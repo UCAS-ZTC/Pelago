@@ -13,6 +13,7 @@ export type ImCallbackPayload =
       targetKey: string
       proposalId: string
       decision: 'approved' | 'rejected'
+      screenAskId?: string
     }
   | {
       targetKind: 'governance_retry_note'
@@ -32,8 +33,17 @@ export type ImCallbackPayload =
       targetKey: string
       sessionId: string
       itemId: string
+      screenAskId?: string
       optionId?: string
       fallbackCancel?: true
+      actionLabel: string
+    }
+  | {
+      targetKind: 'external_cli_ask'
+      targetKey: string
+      askId: string
+      screenAskId: string
+      decision: 'allow' | 'deny'
       actionLabel: string
     }
   | {
@@ -41,6 +51,7 @@ export type ImCallbackPayload =
       targetKey: string
       sessionId: string
       itemId: string
+      screenAskId?: string
       questionId: string
       optionId: string
       actionLabel: string

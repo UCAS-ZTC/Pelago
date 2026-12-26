@@ -8,6 +8,11 @@ import {
   type AgentSessionWireRefusal
 } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import { parseAgentJournalItemKey } from '../../../../shared/agent-session/journal/agent-session-journal-item-key'
+import {
+  computeScreenAskIdForApprovalItem,
+  computeScreenAskIdForQuestionItem,
+  SCREEN_ASK_CONFLICT_STATUS
+} from '../../../../shared/approvals/screen-ask-id'
 import type { JournalPromptMutationInput, JournalAppendResult } from '../journal-store-contracts'
 import type { JournalReducerState } from '../projection/journal-reducer'
 import { readJournalInputItem } from '../input-order/journal-input-obligations'
@@ -33,17 +38,72 @@ export function validateJournalPendingPrompt(
   input: {
     itemId: string
     expectedRevision: number
+    expectedScreenAskId?: string
     kind?: 'approval' | 'question'
   }
 ): PendingPromptValidation {
   if (!item) {
+    if (input.expectedScreenAskId !== undefined) {
+      return {
+        ok: false,
+        refusal: refuse(
+          'agent_session_item_revision_stale',
+          {
+            reason: 'promptMoved',
+            statusCode: SCREEN_ASK_CONFLICT_STATUS,
+            expectedScreenAskId: input.expectedScreenAskId.trim(),
+            actualScreenAskId: null
+          },
+          `Prompt ${input.itemId} (${input.expectedScreenAskId.trim()}) is no longer pending (409 conflict).`
+        )
+      }
+    }
     return promptGone(`No item ${input.itemId} in session ${sessionId}.`)
   }
   const prompt = item.body.kind === 'approval' || item.body.kind === 'question' ? item.body : null
   if (!prompt || (input.kind !== undefined && prompt.kind !== input.kind)) {
+    if (input.expectedScreenAskId !== undefined) {
+      return {
+        ok: false,
+        refusal: refuse(
+          'agent_session_item_revision_stale',
+          {
+            reason: 'promptMoved',
+            statusCode: SCREEN_ASK_CONFLICT_STATUS,
+            expectedScreenAskId: input.expectedScreenAskId.trim(),
+            actualScreenAskId: null
+          },
+          `Prompt ${input.itemId} changed type before resolution (409 conflict).`
+        )
+      }
+    }
     return promptGone(
       `Item ${input.itemId} is not a pending${input.kind ? ` ${input.kind}` : ' prompt'}.`
     )
+  }
+  if (input.expectedScreenAskId !== undefined) {
+    const actualScreenAskId =
+      prompt.kind === 'approval'
+        ? computeScreenAskIdForApprovalItem(sessionId, prompt)
+        : computeScreenAskIdForQuestionItem(sessionId, prompt)
+    const expected = input.expectedScreenAskId.trim()
+    if (expected !== actualScreenAskId) {
+      return {
+        ok: false,
+        refusal: refuse(
+          'agent_session_item_revision_stale',
+          {
+            reason: 'promptMoved',
+            statusCode: SCREEN_ASK_CONFLICT_STATUS,
+            expectedScreenAskId: expected,
+            actualScreenAskId,
+            currentRevision: item.revision,
+            resolution: prompt.resolution
+          },
+          `Prompt ${input.itemId} content changed before resolution (expected ${expected}, live ${actualScreenAskId}; 409 conflict).`
+        )
+      }
+    }
   }
   if (item.revision !== input.expectedRevision) {
     return {

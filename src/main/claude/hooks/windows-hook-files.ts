@@ -17,6 +17,10 @@ import {
 } from '../../agent-hooks/installation/commands/windows-native-hook-executable'
 import { publishBundledWindowsNativeHookExecutable } from '../../agent-hooks/installation/scripts/windows-native-hook-publish'
 import { WINDOWS_CLAUDE_BACKGROUND_JOB_GUARD } from '../../agent-hooks/installation/scripts/claude-background-job-guard'
+import {
+  installWindowsPreToolUseGateScript,
+  refreshWindowsPreToolUseGateScript
+} from '../../agent-hooks/gate/windows-pre-tool-use-gate-install'
 
 const PAYLOAD_FILE_NAME = 'claude-hook-impl.cmd'
 
@@ -66,6 +70,7 @@ export function getWindowsClaudeHookFileStatus(
 }
 
 export function installWindowsClaudeHookFiles(entryPath: string, payload: string): void {
+  installWindowsPreToolUseGateScript(entryPath)
   writeManagedScript(getWindowsClaudeHookPayloadPath(entryPath), payload)
   writeManagedScript(entryPath, getWindowsClaudeHookEntry())
 }
@@ -101,7 +106,8 @@ export async function refreshWindowsClaudeHookFiles(
   if (!(await scriptStillExists(entryPath))) {
     return
   }
-  // Publish payload first so a failed migration preserves the old single-file hook.
+  // Publish gate and payload first so a failed migration preserves the old single-file hook.
+  await refreshWindowsPreToolUseGateScript(entryPath, true)
   await restoreManagedScript(getWindowsClaudeHookPayloadPath(entryPath), payload)
   await restoreManagedScript(entryPath, getWindowsClaudeHookEntry())
 }

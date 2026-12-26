@@ -100,12 +100,13 @@ without an approval) or `{}`. A timeout, an error or Orca being down prints `{}`
 proceeds as if Orca were not there. Every other script discards the reply, so for those agents
 `agent.tool.before` only observes.
 
-| Agent                                                                                          | Tool events Orca receives        | Blocks?                                             |
-| ---------------------------------------------------------------------------------------------- | -------------------------------- | --------------------------------------------------- |
-| Claude Code (POSIX)                                                                            | PreToolUse, PostToolUse(Failure) | yes                                                 |
-| Claude Code (Windows `.cmd`)                                                                   | same                             | no: prints `{}` first; follow-up                    |
-| OpenClaude, Qoder, Qwen Code, CodeBuddy                                                        | same, via Claude's script        | no: their honoring of Claude's output is unverified |
-| Codex, Droid, Devin, Kimi, Muse, ZCode, DSH, Command Code, Copilot, Grok, Antigravity          | PreToolUse/PostToolUse           | no: reply discarded                                 |
+| Agent                                                                                          | Tool events Orca receives        | Blocks?                                                                         |
+| ---------------------------------------------------------------------------------------------- | -------------------------------- | ------------------------------------------------------------------------------- |
+| Claude Code (POSIX & Windows `pelago-gate.ps1`)                                                | PreToolUse, PostToolUse(Failure) | yes (session loopback token + explicit fail-open / fail-closed policy)          |
+| Codex (POSIX & Windows `pelago-gate.ps1`)                                                      | PreToolUse, PostToolUse          | yes (`codex-pre-tool-use-v1`, session loopback token + fail-open / fail-closed) |
+| Grok (POSIX & Windows `pelago-gate.ps1`)                                                       | PreToolUse, PostToolUse(Failure) | yes (`grok-pre-tool-use-v1`, session loopback token + fail-open / fail-closed)  |
+| OpenClaude, Qoder, Qwen Code, CodeBuddy                                                        | same, via Claude's script        | no: their honoring of Claude's output is unverified                             |
+| Droid, Devin, Kimi, Muse, ZCode, DSH, Command Code, Copilot, Antigravity                       | PreToolUse/PostToolUse           | no: reply discarded                                                             |
 | Cursor (preToolUse, beforeShellExecution, …), Kiro, Jcode (pre_tool, posted in the background) | their own names                  | no                                                  |
 | Amp, Hermes (plugins)                                                                          | tool.call / pre_tool_call        | no: posts are not awaited for a decision            |
 

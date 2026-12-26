@@ -229,6 +229,8 @@ export const RespondParams = lazyZodSchema(() =>
       itemId: Identifier('Invalid item id'),
       /** Compare-and-set: the revision the client had on screen. */
       expectedRevision: z.number().int().positive(),
+      /** Optional content-hash anti-race lock; mismatch rejects with 409 stale-prompt conflict. */
+      expectedScreenAskId: Identifier('Invalid screen ask id', 64).optional(),
       optionId: Identifier('Invalid option id', MAX_RESPONSE_OPTION_ID_LENGTH)
     })
     .strict()

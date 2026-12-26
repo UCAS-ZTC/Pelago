@@ -33,6 +33,7 @@ import type { AgentSessionTurnContext, TurnOutcome } from './structured-agent-se
 export type AgentSessionPromptRequest = {
   itemId: string
   expectedRevision: number
+  expectedScreenAskId?: string
   kind: 'approval' | 'question'
   /** Legacy clients pack question answers into optionId. */
   optionId?: string
@@ -94,6 +95,13 @@ export async function performPrompt(
 ): Promise<TurnOutcome<AgentSessionPromptResult>> {
   const validated = await validatePendingPrompt(ctx, input)
   if (!validated.ok) {
+    // Never mask an explicit 409 screenAskId mismatch as an idempotent retry.
+    const isScreenAskConflict =
+      validated.refusal.code === 'agent_session_item_revision_stale' &&
+      validated.refusal.details?.statusCode === 409
+    if (isScreenAskConflict) {
+      return validated
+    }
     // A retry after a lost reply has a new operation ID; resolved prompt state proves acceptance.
     const held = await resolvedWithSameChoice(ctx, input)
     return held ? { ok: true, value: held } : validated
@@ -145,6 +153,9 @@ export async function performPrompt(
           {
             itemId: input.itemId,
             expectedRevision: input.expectedRevision,
+            ...(input.expectedScreenAskId !== undefined
+              ? { expectedScreenAskId: input.expectedScreenAskId }
+              : {}),
             kind: input.kind,
             resolution,
             options: {

@@ -29,6 +29,8 @@ import { PELAGO_ORG_AUDIT_METHODS } from './pelago-org-audit-methods'
 import { getContextBotCliAuth } from '../server/bot-cli-auth-tokens'
 import { PELAGO_CONFIGURE_BOT_METHOD } from './pelago-org-configure-method'
 import { defineMethod, InvalidArgumentError } from '../core'
+import { ScreenAskConflictError } from '../../../../shared/approvals/screen-ask-id'
+import { agentHookServer } from '../../../agent-hooks/server/agent-hook-server'
 
 function stripLegacyInlineSnapshot(rawBefore: string | null): string | null {
   if (!rawBefore || !rawBefore.includes('"inlineText"')) {
@@ -77,6 +79,9 @@ export const PELAGO_ORG_METHODS = [
             beforeJson: stripLegacyInlineSnapshot(entry.beforeJson)
           }))
       const sanitizedProposals = isRestrictedCaller ? [] : pendingProposals
+      const pendingExternalCliAsks = isRestrictedCaller
+        ? []
+        : agentHookServer.externalPreToolUseGate.listPendingAsks()
       return {
         tree: buildOrgTreeNodes(bots, departments),
         departments,
@@ -91,6 +96,7 @@ export const PELAGO_ORG_METHODS = [
         combatMemoryAutoEnabled: defaults.combatMemoryAutoEnabled,
         combatMemoryDaytimeCatchup: defaults.combatMemoryDaytimeCatchup,
         pendingProposals: sanitizedProposals,
+        pendingExternalCliAsks,
         recentAudits: sanitizedAudits,
         delegations
       }
@@ -237,9 +243,19 @@ export const PELAGO_ORG_METHODS = [
         proposalId: params.proposalId,
         decision: params.decision,
         note: params.note ?? null,
+        ...(params.expectedScreenAskId ? { expectedScreenAskId: params.expectedScreenAskId } : {}),
         origin: context.pairedDeviceId !== undefined ? 'paired-device' : 'desktop'
       })
       if (!outcome.ok) {
+        if (outcome.code === 'screen_ask_conflict') {
+          throw new ScreenAskConflictError(
+            {
+              expectedScreenAskId: outcome.expectedScreenAskId ?? params.expectedScreenAskId ?? '',
+              actualScreenAskId: outcome.actualScreenAskId ?? null
+            },
+            outcome.message
+          )
+        }
         throw new InvalidArgumentError(outcome.message)
       }
       return { proposal: outcome.proposal, audit: outcome.audit }

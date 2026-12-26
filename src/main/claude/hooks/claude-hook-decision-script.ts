@@ -15,6 +15,8 @@ export function buildPosixClaudeDecisionPreludeLines(): string[] {
     'orca_hook_printed=',
     'orca_hook_answer=',
     'orca_hook_decides=',
+    'pelago_fail_policy=fail-open',
+    'if [ "${PELAGO_HOOK_FAIL_POLICY:-}" = "fail-closed" ] || [ "${PELAGO_COMPANY_GOVERNED:-}" = "1" ] || [ "${PELAGO_EMPLOYEE_READONLY:-}" = "1" ]; then pelago_fail_policy=fail-closed; fi',
     // An early exit (a skip path) still prints the `{}` Claude Code needs.
     'orca_hook_finish() {',
     '  [ -z "$orca_hook_printed" ] || return 0',
@@ -66,10 +68,22 @@ export function wrapPosixClaudeDecisionPost(postLines: readonly string[]): strin
           ? `${line} 2>/dev/null) || { orca_hook_reply=; spool_hook_event; }`
           : line
     ),
-    // Only a decision for the event that asked is printed; anything else stays `{}`.
+    // Only a decision for the event that asked is printed; anything else stays `{}` (or denies under fail-closed).
     'case "$orca_hook_decides:$orca_hook_reply" in',
+    `  ${CLAUDE_PRE_TOOL_USE_DECISION}:'{"hookSpecificOutput":{"hookEventName":"PreToolUse"'*'"permissionDecision":"deny"'*'}}')`,
+    '    orca_hook_answer=$orca_hook_reply',
+    '    printf \'%s\\n\' "$orca_hook_answer"; orca_hook_printed=1',
+    '    printf \'%s\\n\' "Tool execution denied by Pelago security gate." >&2',
+    '    exit 2 ;;',
     `  ${CLAUDE_PRE_TOOL_USE_DECISION}:'{"hookSpecificOutput":{"hookEventName":"PreToolUse"'*'}}') orca_hook_answer=$orca_hook_reply ;;`,
     `  ${CLAUDE_PERMISSION_REQUEST_DECISION}:'{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"'*'}}}') orca_hook_answer=$orca_hook_reply ;;`,
+    '  *)',
+    `    if [ "$orca_hook_decides" = "${CLAUDE_PRE_TOOL_USE_DECISION}" ] && [ "$pelago_fail_policy" = "fail-closed" ]; then`,
+    '      orca_hook_answer=\'{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Pelago hook server unavailable or did not return explicit allow (fail-closed)."}}\'',
+    '      printf \'%s\\n\' "$orca_hook_answer"; orca_hook_printed=1',
+    '      printf \'%s\\n\' "Pelago hook server unavailable or did not return explicit allow (fail-closed)." >&2',
+    '      exit 2',
+    '    fi ;;',
     'esac'
   ]
 }

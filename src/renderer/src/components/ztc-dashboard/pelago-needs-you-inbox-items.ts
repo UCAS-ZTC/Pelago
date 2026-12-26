@@ -10,6 +10,8 @@ import {
 } from '../../../../shared/execution-host/execution-host'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoGovernanceProposalRecord } from '../../../../shared/ztc-bots/pelago-governance-contract'
+import { computeScreenAskIdForProposal } from '../../../../shared/approvals/screen-ask-id'
+import type { UnifiedApprovalAsk } from '../../../../shared/approvals/unified-approval-ask'
 import type { PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
 import { labelDelegationStatus } from '../pelago-org/PelagoDelegationRow'
 import { formatLocalizedDelegationNote } from '../pelago-org/pelago-delegation-localized-messages'
@@ -26,7 +28,18 @@ export type PelagoNeedsYouItem =
       createdAt: number
       title: string
       subtitle: string
+      screenAskId?: string
       proposal: PelagoGovernanceProposalRecord
+    }
+  | {
+      id: string
+      kind: 'external-cli-ask'
+      priority: number
+      createdAt: number
+      title: string
+      subtitle: string
+      screenAskId: string
+      ask: UnifiedApprovalAsk
     }
   | {
       id: string
@@ -151,7 +164,23 @@ export function buildPelagoNeedsYouItems({
       createdAt: proposal.createdAt,
       title: briefTitle,
       subtitle: briefSubtitle,
+      screenAskId: computeScreenAskIdForProposal(proposal),
       proposal
+    })
+  }
+
+  for (const ask of orgState?.pendingExternalCliAsks ?? []) {
+    const actor = ask.botName || (ask.agent ? ask.agent.toUpperCase() : 'CLI')
+    const detailSnippet = (ask.command || ask.detail || ask.toolName).replace(/\s+/g, ' ').slice(0, 140)
+    out.push({
+      id: `cli-ask:${ask.askId}`,
+      kind: 'external-cli-ask',
+      priority: 0,
+      createdAt: ask.createdAt,
+      title: ask.title,
+      subtitle: `${actor} · ${detailSnippet}`,
+      screenAskId: ask.screenAskId,
+      ask
     })
   }
 
@@ -235,4 +264,42 @@ export function buildPelagoNeedsYouItems({
   }
 
   return out.toSorted((a, b) => a.priority - b.priority || b.createdAt - a.createdAt)
+}
+
+export type PelagoNeedsYouFilter = 'all' | 'governance' | 'bot' | 'agent'
+
+export function filterPelagoNeedsYouItems(
+  items: readonly PelagoNeedsYouItem[],
+  filter: PelagoNeedsYouFilter
+): {
+  govCount: number
+  botCount: number
+  agentCount: number
+  effectiveFilter: PelagoNeedsYouFilter
+  filtered: PelagoNeedsYouItem[]
+} {
+  const govCount = items.filter(
+    (i) => i.kind === 'approval' || i.kind === 'delegation' || i.kind === 'external-cli-ask'
+  ).length
+  const botCount = items.filter((i) => i.kind === 'bot-item' || i.kind === 'access-request').length
+  const agentCount = items.filter((i) => i.kind === 'agent-session').length
+  const effectiveFilter: PelagoNeedsYouFilter =
+    (filter === 'governance' && govCount === 0) ||
+    (filter === 'bot' && botCount === 0) ||
+    (filter === 'agent' && agentCount === 0)
+      ? 'all'
+      : filter
+  const filtered = items.filter((item) => {
+    if (effectiveFilter === 'all') {
+      return true
+    }
+    if (effectiveFilter === 'governance') {
+      return item.kind === 'approval' || item.kind === 'delegation' || item.kind === 'external-cli-ask'
+    }
+    if (effectiveFilter === 'bot') {
+      return item.kind === 'bot-item' || item.kind === 'access-request'
+    }
+    return item.kind === 'agent-session'
+  })
+  return { govCount, botCount, agentCount, effectiveFilter, filtered }
 }

@@ -1,5 +1,7 @@
 // Card publishing & pending-prompt enumeration helpers for IM Bridge dual-approval sync.
 import type { AgentJournalRenderItem } from '../../shared/agent-session/journal/agent-session-journal-types'
+import { computeScreenAskIdForApprovalItem } from '../../shared/approvals/screen-ask-id'
+export { buildExternalCliAskCard, buildExternalCliAskCardForOwner, publishExternalCliAskCards } from './im-bridge-external-cli-ask-cards'
 import {
   IM_BRIDGE_CHANNELS,
   type ImBridgeChannelId,
@@ -70,57 +72,24 @@ export function buildInlinePromptCardForOwner(input: {
   const { channel, ownerUserId, sessionId, itemId, targetKey, botName, item, secrets, callbacks } =
     input
   if (item.body.kind === 'approval') {
+    const screenAskId = computeScreenAskIdForApprovalItem(sessionId, item.body)
     const { allowOption, allowAlwaysOption, denyOption } = pickInlineApprovalOptions(
       item.body.options
     )
     const actions: ImApprovalCardAction[] = []
+    const base = { targetKind: 'inline_approval' as const, targetKey, sessionId, itemId, screenAskId }
     if (allowOption) {
       const label = safeOptionLabel(allowOption.label, 'Allow', secrets)
-      actions.push({
-        id: 'allow',
-        label,
-        style: 'primary',
-        token: callbacks.issue(channel, ownerUserId, {
-          targetKind: 'inline_approval',
-          targetKey,
-          sessionId,
-          itemId,
-          optionId: allowOption.id,
-          actionLabel: label
-        })
-      })
+      actions.push({ id: 'allow', label, style: 'primary', token: callbacks.issue(channel, ownerUserId, { ...base, optionId: allowOption.id, actionLabel: label }) })
     }
     if (allowAlwaysOption && !input.suppressAlwaysAllow) {
       const label = safeSessionScopedAllowLabel(allowAlwaysOption.label, input.locale, secrets)
-      actions.push({
-        id: 'allow_always',
-        label,
-        style: 'default',
-        token: callbacks.issue(channel, ownerUserId, {
-          targetKind: 'inline_approval',
-          targetKey,
-          sessionId,
-          itemId,
-          optionId: allowAlwaysOption.id,
-          actionLabel: label
-        })
-      })
+      actions.push({ id: 'allow_always', label, style: 'default', token: callbacks.issue(channel, ownerUserId, { ...base, optionId: allowAlwaysOption.id, actionLabel: label }) })
     }
     const denyLabel = safeOptionLabel(denyOption?.label, 'Deny', secrets)
-    actions.push({
-      id: 'deny',
-      label: denyLabel,
-      style: 'danger',
-      token: callbacks.issue(channel, ownerUserId, {
-        targetKind: 'inline_approval',
-        targetKey,
-        sessionId,
-        itemId,
-        ...(denyOption ? { optionId: denyOption.id } : { fallbackCancel: true }),
-        actionLabel: denyLabel
-      })
-    })
-    return buildInlineApprovalCard({ botName, item: item.body, secrets, actions })
+    actions.push({ id: 'deny', label: denyLabel, style: 'danger', token: callbacks.issue(channel, ownerUserId, { ...base, ...(denyOption ? { optionId: denyOption.id } : { fallbackCancel: true }), actionLabel: denyLabel }) })
+    const card = buildInlineApprovalCard({ botName, item: item.body, secrets, actions })
+    return { ...card, footerNote: `${card.footerNote} (${screenAskId})` }
   }
   if (item.body.kind === 'question') {
     const wizardState = buildQuestionWizardState({ sessionId, itemId, botName, item: item.body, secrets })

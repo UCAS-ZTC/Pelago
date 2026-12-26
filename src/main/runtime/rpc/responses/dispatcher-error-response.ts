@@ -12,6 +12,7 @@ import {
 import { computerUseErrorRecoveryData } from '../../../../shared/computer/computer-use-error-recovery'
 import { errorResponse, mapEmulatorError, mapRuntimeError } from './rpc-response'
 import { PluginHookDeniedError } from '../../../plugins/hooks/plugin-hook-dispatch'
+import { ScreenAskConflictError } from '../../../../shared/approvals/screen-ask-id'
 
 export function invalidArgumentResponse(
   request: RpcRequest,
@@ -47,6 +48,10 @@ export function mapDispatcherError(
   }
   if (error instanceof PluginHookDeniedError) {
     // Final, not transient: a retry sends the same refused action.
+    return errorResponse(request.id, meta, error.code, error.message, error.data)
+  }
+  if (error instanceof ScreenAskConflictError) {
+    // Typed 409 stale-prompt conflict: prompt changed or expired before approval resolution.
     return errorResponse(request.id, meta, error.code, error.message, error.data)
   }
   if (request.method.startsWith('browser.')) {

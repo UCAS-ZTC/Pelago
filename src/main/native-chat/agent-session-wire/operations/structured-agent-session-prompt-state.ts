@@ -35,7 +35,12 @@ export async function answerCancelOfSettledPrompt(
 
 export async function validatePendingPrompt(
   ctx: Pick<AgentSessionTurnContext, 'journal' | 'sessionId'>,
-  input: { itemId: string; expectedRevision: number; kind?: 'approval' | 'question' }
+  input: {
+    itemId: string
+    expectedRevision: number
+    expectedScreenAskId?: string
+    kind?: 'approval' | 'question'
+  }
 ): Promise<PendingPromptValidation> {
   return validateJournalPendingPrompt(
     (await ctx.journal.reads.item(input.itemId)) ?? undefined,

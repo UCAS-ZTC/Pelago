@@ -5,6 +5,7 @@ import {
   removeManagedCommands
 } from '../../../agent-hooks/installation/commands/managed-hook-command-matching'
 import { writeManagedScript } from '../../../agent-hooks/installation/scripts/managed-hook-script-write'
+import { installWindowsPreToolUseGateScript } from '../../../agent-hooks/gate/windows-pre-tool-use-gate-install'
 import type { HookDefinition } from '../../../agent-hooks/installation/configuration/hook-config-schema'
 import { readHooksJson } from '../../../agent-hooks/installation/configuration/hooks-json-read'
 import { syncSystemConfigIntoManagedCodexHome } from '../../configuration/settings/codex-config-mirror'
@@ -150,6 +151,9 @@ export function writeCodexHookInstallEffects(
   const tomlPath = getCodexConfigTomlPath(runtimeHomePath)
 
   config.hooks = nextHooks
+  if (process.platform === 'win32') {
+    installWindowsPreToolUseGateScript(scriptPath)
+  }
   writeManagedScript(scriptPath, getManagedScript())
   try {
     // Config mirroring and approvals need the home before hooks.json creates it.

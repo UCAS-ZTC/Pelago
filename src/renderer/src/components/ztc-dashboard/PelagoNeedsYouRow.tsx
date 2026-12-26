@@ -28,6 +28,7 @@ export function PelagoNeedsYouRow({
   onFocusRow,
   onActivate,
   onDecideProposal,
+  onResolveExternalCliAsk,
   onAcceptDelegation,
   onReviewCodeDelivery
 }: {
@@ -37,7 +38,16 @@ export function PelagoNeedsYouRow({
   canOpenEngineeringReview?: boolean
   onFocusRow: () => void
   onActivate: () => void
-  onDecideProposal: (proposalId: string, decision: 'approved' | 'rejected') => void
+  onDecideProposal: (
+    proposalId: string,
+    decision: 'approved' | 'rejected',
+    expectedScreenAskId?: string
+  ) => void
+  onResolveExternalCliAsk?: (
+    askId: string,
+    decision: 'allow' | 'deny',
+    expectedScreenAskId: string
+  ) => void
   onAcceptDelegation: (delegationId: string) => void
   onReviewCodeDelivery?: (codeDelivery: PelagoCodeDeliverySummary, assigneeBotId: string) => void
 }): React.JSX.Element {
@@ -69,7 +79,7 @@ export function PelagoNeedsYouRow({
         onClick={onActivate}
         className="flex min-w-0 flex-1 basis-40 items-center gap-2.5 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        {item.kind === 'approval' ? (
+        {item.kind === 'approval' || item.kind === 'external-cli-ask' ? (
           <ShieldAlert className="size-4 shrink-0 text-status-warning-text" aria-hidden />
         ) : item.kind === 'delegation' ? (
           item.delegation.status === 'submitted' ? (
@@ -92,6 +102,11 @@ export function PelagoNeedsYouRow({
             {isIrreversibleApproval ? (
               <Badge variant="warning" data-pelago-irreversible-badge="" className="shrink-0">
                 {t('ztc.org.proposals.irreversibleShort', 'Irreversible')}
+              </Badge>
+            ) : null}
+            {item.kind === 'external-cli-ask' ? (
+              <Badge variant="secondary" data-pelago-screen-ask-id={item.screenAskId} className="shrink-0 font-mono text-3xs">
+                {item.screenAskId}
               </Badge>
             ) : null}
           </span>
@@ -147,7 +162,7 @@ export function PelagoNeedsYouRow({
               type="button"
               size="xs"
               disabled={busy}
-              onClick={() => onDecideProposal(item.proposal.proposalId, 'approved')}
+              onClick={() => onDecideProposal(item.proposal.proposalId, 'approved', item.screenAskId)}
             >
               <Check className="size-3" aria-hidden />
               <span>{t('ztc.org.proposals.approve', 'Approve')}</span>
@@ -157,7 +172,31 @@ export function PelagoNeedsYouRow({
               size="xs"
               variant="outline"
               disabled={busy}
-              onClick={() => onDecideProposal(item.proposal.proposalId, 'rejected')}
+              onClick={() => onDecideProposal(item.proposal.proposalId, 'rejected', item.screenAskId)}
+            >
+              <X className="size-3" aria-hidden />
+              <span>{t('ztc.org.proposals.reject', 'Reject')}</span>
+            </Button>
+          </>
+        ) : item.kind === 'external-cli-ask' && onResolveExternalCliAsk ? (
+          <>
+            <Button
+              type="button"
+              size="xs"
+              disabled={busy}
+              data-pelago-cli-ask-allow={item.ask.askId}
+              onClick={() => onResolveExternalCliAsk(item.ask.askId, 'allow', item.screenAskId)}
+            >
+              <Check className="size-3" aria-hidden />
+              <span>{t('ztc.org.proposals.approve', 'Approve')}</span>
+            </Button>
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              disabled={busy}
+              data-pelago-cli-ask-deny={item.ask.askId}
+              onClick={() => onResolveExternalCliAsk(item.ask.askId, 'deny', item.screenAskId)}
             >
               <X className="size-3" aria-hidden />
               <span>{t('ztc.org.proposals.reject', 'Reject')}</span>

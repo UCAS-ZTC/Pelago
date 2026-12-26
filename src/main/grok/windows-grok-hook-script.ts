@@ -3,6 +3,7 @@ import {
   WINDOWS_HOOK_ENDPOINT_LOAD_COMMAND,
   buildWindowsHookEnvironmentGuardLines
 } from '../agent-hooks/installation/scripts/hook-stdin-contract'
+import { buildWindowsGateCmdDelegationLines } from '../agent-hooks/gate/windows-pre-tool-use-gate-install'
 
 /** Matches the envelope length cap used by the POSIX grok-hook branch. */
 export const GROK_HOME_ENVELOPE_MAX_LENGTH = 4096
@@ -17,6 +18,7 @@ export function buildWindowsGrokHookScript(): string {
     '@echo off',
     // Inherited delayed expansion would consume literal ! characters in Windows paths and pane identity.
     'setlocal DisableDelayedExpansion',
+    ...buildWindowsGateCmdDelegationLines('grok'),
     WINDOWS_HOOK_ENDPOINT_LOAD_COMMAND,
     ...buildWindowsHookEnvironmentGuardLines(),
     'set "ORCA_GROK_HOME="',

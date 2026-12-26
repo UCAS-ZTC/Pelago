@@ -20,14 +20,14 @@ import type { PelagoCodeDeliverySummary } from '../../../../shared/ztc-bots/pela
 import {
   actOnPelagoDelegationRpc,
   decidePelagoProposal,
+  resolveExternalCliAskRpc,
   type PelagoOrgRpcTarget,
   type PelagoOrgStateSnapshot
 } from '../pelago-org/pelago-org-client'
 import { requestPelagoOrgRailNavigation } from '../pelago-org/pelago-org-rail-navigation'
 import { PelagoNeedsYouRow } from './PelagoNeedsYouRow'
+import { filterPelagoNeedsYouItems, type PelagoNeedsYouFilter } from './pelago-needs-you-inbox-items'
 import { usePelagoNeedsYouInbox, type PelagoNeedsYouItem } from './use-pelago-needs-you-inbox'
-
-type InboxFilter = 'all' | 'governance' | 'bot' | 'agent'
 
 function isNestedInteractiveTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) {
@@ -59,7 +59,7 @@ export function PelagoNeedsYouInbox({
 }): React.JSX.Element {
   const t = useTranslate()
   const { items, refreshBotItems } = usePelagoNeedsYouInbox({ hostId, bots, orgState })
-  const [filter, setFilter] = useState<InboxFilter>('all')
+  const [filter, setFilter] = useState<PelagoNeedsYouFilter>('all')
   const [selectedIdx, setSelectedIdx] = useState(0)
   const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(() => new Set())
   const busyIdsRef = useRef<Set<string>>(new Set())
@@ -78,32 +78,9 @@ export function PelagoNeedsYouInbox({
     }
   }, [refreshBotItems, refreshSeq])
 
-  const govCount = items.filter((i) => i.kind === 'approval' || i.kind === 'delegation').length
-  const botCount = items.filter((i) => i.kind === 'bot-item' || i.kind === 'access-request').length
-  const agentCount = items.filter((i) => i.kind === 'agent-session').length
-
-  const effectiveFilter: InboxFilter =
-    (filter === 'governance' && govCount === 0) ||
-    (filter === 'bot' && botCount === 0) ||
-    (filter === 'agent' && agentCount === 0)
-      ? 'all'
-      : filter
-
-  const filtered = useMemo(
-    () =>
-      items.filter((item) => {
-        if (effectiveFilter === 'all') {
-          return true
-        }
-        if (effectiveFilter === 'governance') {
-          return item.kind === 'approval' || item.kind === 'delegation'
-        }
-        if (effectiveFilter === 'bot') {
-          return item.kind === 'bot-item' || item.kind === 'access-request'
-        }
-        return item.kind === 'agent-session'
-      }),
-    [effectiveFilter, items]
+  const { govCount, botCount, agentCount, effectiveFilter, filtered } = useMemo(
+    () => filterPelagoNeedsYouItems(items, filter),
+    [filter, items]
   )
 
   const safeIdx = filtered.length === 0 ? 0 : Math.min(selectedIdx, filtered.length - 1)
@@ -120,36 +97,59 @@ export function PelagoNeedsYouInbox({
     setBusyIds(new Set(busyIdsRef.current))
   }
 
-  const selectFilter = (next: InboxFilter) => {
+  const selectFilter = (next: PelagoNeedsYouFilter) => {
     setFilter(next)
     setSelectedIdx(0)
   }
 
-  const decideProposal = async (proposalId: string, decision: 'approved' | 'rejected') => {
-    const key = `approval:${proposalId}`
-    if (busyIdsRef.current.has(key)) {
-      return
-    }
+  const reportApprovalError = async (err: unknown) => {
+    await onRefreshOrg().catch(() => undefined)
+    const raw = err instanceof Error ? err.message : ''
+    const isConflict = /409|screen_ask_conflict/i.test(raw)
+    toast.error(
+      isConflict
+        ? t(
+            'ztc.org.proposals.staleConflictToast',
+            'Approval prompt changed or expired (409 conflict) — refreshed list to prevent approving the wrong command.'
+          )
+        : raw || t('ztc.org.actionFailed', 'Action failed.')
+    )
+  }
+
+  const runDecision = async (key: string, approved: boolean, execute: () => Promise<unknown>) => {
+    if (busyIdsRef.current.has(key)) { return }
     markBusy(key, true)
     await runWithFinally(
       async () => {
         try {
-          await decidePelagoProposal({ proposalId, decision }, target)
+          await execute()
           await onRefreshOrg()
           toast.success(
-            decision === 'approved'
+            approved
               ? t('ztc.org.proposals.approvedToast', 'Proposal approved and applied.')
               : t('ztc.org.proposals.rejectedToast', 'Proposal rejected.')
           )
         } catch (err) {
-          toast.error(
-            err instanceof Error ? err.message : t('ztc.org.actionFailed', 'Action failed.')
-          )
+          await reportApprovalError(err)
         }
       },
       () => markBusy(key, false)
     )
   }
+
+  const decideProposal = (
+    proposalId: string,
+    decision: 'approved' | 'rejected',
+    expectedScreenAskId?: string
+  ) =>
+    runDecision(`approval:${proposalId}`, decision === 'approved', () =>
+      decidePelagoProposal({ proposalId, decision, expectedScreenAskId }, target)
+    )
+
+  const resolveCliAsk = (askId: string, decision: 'allow' | 'deny', expectedScreenAskId: string) =>
+    runDecision(`cli-ask:${askId}`, decision === 'allow', () =>
+      resolveExternalCliAskRpc({ askId, decision, expectedScreenAskId }, target)
+    )
 
   const reviewCodeDelivery = async (
     itemId: string,
@@ -234,6 +234,9 @@ export function PelagoNeedsYouInbox({
               })
         )
       }
+      return
+    }
+    if (item.kind === 'external-cli-ask') {
       return
     }
     const revealed = revealDashboardAgent({
@@ -390,7 +393,12 @@ export function PelagoNeedsYouInbox({
               setSelectedIdx(idx)
               void activateItem(item)
             }}
-            onDecideProposal={(id, decision) => void decideProposal(id, decision)}
+            onDecideProposal={(id, decision, expectedScreenAskId) =>
+              void decideProposal(id, decision, expectedScreenAskId)
+            }
+            onResolveExternalCliAsk={(askId, decision, expectedScreenAskId) =>
+              void resolveCliAsk(askId, decision, expectedScreenAskId)
+            }
             onAcceptDelegation={(id) => void acceptDelegation(id)}
             onReviewCodeDelivery={(delivery, botId) =>
               void reviewCodeDelivery(item.id, delivery, botId)

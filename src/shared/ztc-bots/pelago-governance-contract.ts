@@ -271,7 +271,9 @@ export const PelagoProposalDecideParams = lazyZodSchema(() =>
   z.strictObject({
     proposalId: z.string().min(1),
     decision: z.enum(['approved', 'rejected']),
-    note: z.string().max(400).optional()
+    note: z.string().max(400).optional(),
+    /** Optional ScreenAskID anti-race content hash; mismatch rejects with 409 conflict. */
+    expectedScreenAskId: z.string().trim().min(1).max(64).optional()
   })
 )
 

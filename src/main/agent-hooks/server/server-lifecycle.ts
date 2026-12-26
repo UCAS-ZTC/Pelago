@@ -25,6 +25,7 @@ import { AgentHookServerClaudeStatusLineModel } from './server-claude-statusline
 import { OPENCODE_STARTUP_PROMPT_CLAIM_PATH } from '../../../shared/agent-launch/startup/opencode-startup-prompt'
 import { CLAUDE_AGENT_VIEW_PATH } from '../../../shared/agent-hook-listener/providers/claude/view/claude-agent-view'
 import { createLocalHttpOriginGuardListener } from '../../security/local-http-origin-guard'
+import { rejectInvalidHookGateSession, respondToMalformedHookBody } from '../gate/hook-gate-session-tokens'
 
 import type { HookServerStartOptions, NormalizedLocalHook } from './server-types'
 
@@ -147,6 +148,7 @@ export abstract class AgentHookServerLifecycle extends AgentHookServerClaudeStat
         )
         trackEmptyPaneKeyHook(hookBody, this.attributionDiagnostics)
         const aliasedBody = this.normalizeHookBodyPaneKeyAlias(hookBody)
+        if (rejectInvalidHookGateSession(aliasedBody, req.headers, res, this.hookGateSessionTokens)) { return }
         if (await this.ingestTmuxHook(source, aliasedBody)) {
           res.writeHead(204)
           res.end()
@@ -188,9 +190,8 @@ export abstract class AgentHookServerLifecycle extends AgentHookServerClaudeStat
         if (isHookRequestTruncatedError(error) && !destroyedBySlowlorisCap) {
           this.transportInterference.record({ source: resolveHookSource(pathname) ?? null, error })
         }
-        // Malformed hooks must not block the agent.
-        res.writeHead(204)
-        res.end()
+        // Malformed hooks must not block ordinary sessions, but governed fail-closed hooks must fail closed.
+        respondToMalformedHookBody(req.headers, res)
       }
     }
     // Held, there is no server object yet, and the owner was loaded without draining the offline hook spool.
@@ -251,6 +252,7 @@ export abstract class AgentHookServerLifecycle extends AgentHookServerClaudeStat
     this.startup.stop()
     this.claudeAgentViews.close()
     this.claudePermissionHooks.drain()
+    this.externalPreToolUseGate.drain(); this.hookGateSessionTokens.clear()
     // Terminal status may still have a pending write while hook ingress is disabled.
     if (this.statusHooksEnabled || this.statusPersistTimer) {
       this.flushStatusPersistSync()

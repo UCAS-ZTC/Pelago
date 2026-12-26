@@ -28,6 +28,9 @@ const refusalDetails = lazyZodSchema(() =>
     otherFolder: z.literal(true).optional(),
     currentFence: count,
     currentRevision: count,
+    statusCode: count,
+    expectedScreenAskId: text,
+    actualScreenAskId: z.string().nullable().optional(),
     resolution: AgentJournalKnownSchemas.resolution.optional(),
     owner: z.object({ sessionId: z.string(), workspaceId: z.string() }).optional()
   })

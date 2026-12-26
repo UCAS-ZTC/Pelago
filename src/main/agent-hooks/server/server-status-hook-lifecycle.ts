@@ -11,12 +11,16 @@ import type { AgentHookSource } from '../../../shared/agent-hook-listener/transp
 import type { AgentHookEventPayload } from '../../../shared/agent-hook-listener/listener-event'
 import type { EnrichedAgentHookEventPayload } from './server-types'
 import { respondAfterAgentToolPluginHooks } from '../tool-events/agent-tool-plugin-hooks'
+import { ExternalCliPreToolUseGate } from '../gate/external-cli-pre-tool-use-gate'
+import { HookGateSessionTokenStore } from '../gate/hook-gate-session-tokens'
 import { ClaudePermissionHookHolds } from './claude-permission-hook-hold'
 
 export abstract class AgentHookServerStatusHookLifecycle extends AgentHookServerRuntimeEnv {
   protected readonly claudeContinuations = new ClaudeSessionContinuationTracker()
   readonly claudeAgentViews = this.createClaudeAgentViews()
   protected readonly claudePermissionHooks = new ClaudePermissionHookHolds()
+  readonly hookGateSessionTokens = new HookGateSessionTokenStore()
+  readonly externalPreToolUseGate = new ExternalCliPreToolUseGate()
   private statusHookInitialization: Promise<void> | null = null
   private restoredOwnersChecked: Promise<void> = Promise.resolve()
 
@@ -37,6 +41,18 @@ export abstract class AgentHookServerStatusHookLifecycle extends AgentHookServer
     accepted: AgentHookEventPayload | null
   ): Promise<void> {
     if (accepted && source === 'claude' && this.claudePermissionHooks.hold(req, res, accepted)) {
+      return
+    }
+    if (
+      await this.externalPreToolUseGate.handlePreToolUseRequest(
+        req,
+        res,
+        source,
+        body,
+        accepted,
+        this.hookGateSessionTokens
+      )
+    ) {
       return
     }
     await respondAfterAgentToolPluginHooks(res, source, body, req.headers, accepted)

@@ -33,6 +33,7 @@ import {
   WINDOWS_CLAUDE_BACKGROUND_JOB_GUARD,
   buildPosixClaudeBackgroundJobGuardLines
 } from '../../agent-hooks/installation/scripts/claude-background-job-guard'
+import { buildWindowsGateCmdDelegationLines } from '../../agent-hooks/gate/windows-pre-tool-use-gate-install'
 
 export function getManagedScript(
   target: 'local' | 'posix' = 'local',
@@ -47,13 +48,15 @@ export function getManagedScript(
 ): string {
   const source = options.source ?? 'claude'
   if (target === 'local' && process.platform === 'win32') {
+    const decidesWin = options.decidesPreToolUse === true && source === 'claude'
     return [
       '@echo off',
       'setlocal DisableDelayedExpansion',
+      // CLAUDE_CODE_SUBPROCESS_ENV_SCRUB drops ORCA_PANE_KEY; restore it before any guard or gate reads it.
+      ...buildWindowsScrubSafeEnvRestoreLines(),
+      ...(decidesWin ? buildWindowsGateCmdDelegationLines('claude') : []),
       // Permission hooks fail closed on empty stdout, including skip paths.
       'echo {}',
-      // CLAUDE_CODE_SUBPROCESS_ENV_SCRUB drops ORCA_PANE_KEY; restore it before any guard reads it.
-      ...buildWindowsScrubSafeEnvRestoreLines(),
       // Refresh endpoint coordinates for PTYs surviving an Orca restart.
       WINDOWS_HOOK_ENDPOINT_LOAD_COMMAND,
       // Outside an Orca pane the caller may abandon stdin; exit before owning it (#11549).
@@ -67,7 +70,7 @@ export function getManagedScript(
             'if not "%DEVIN_PROJECT_DIR%"=="" exit /b 0'
           ]
         : []),
-      // Avoid a PowerShell startup per hook.
+      // Avoid a PowerShell startup per hook when pelago-gate.ps1 is absent.
       buildWindowsAgentHookCurlPostCommand(source),
       'exit /b 0',
       ''
@@ -111,6 +114,7 @@ export function getManagedScript(
       ? wrapPosixClaudeDecisionPost(
           buildPosixAgentHookPostCommand(source, {
             decisionHeaderVar: 'orca_hook_decides',
+            failPolicyHeaderVar: 'pelago_fail_policy',
             cachedMetadata: true
           })
         )

@@ -11,6 +11,7 @@ import {
   generatePelagoOperatingDigestOnHost
 } from '../bots/pelago-org/pelago-operating-digest-service'
 import { decideAndApplyPelagoProposal } from '../bots/pelago-org/pelago-proposal-decision'
+import { agentHookServer } from '../agent-hooks/server/agent-hook-server'
 import { resolveRuntimeImDirectTurnRoute } from './im-bridge-turn-route'
 import { sanitizeImInlineText } from './im-bridge-command-format'
 import { retryRuntimePipelineGateWithNote } from './im-bridge-gate-retry'
@@ -124,9 +125,11 @@ export function createRuntimeImBridgeApprovalSync(args: {
   return new ImBridgeApprovalSync({
     readConfig: async () => (await args.configStore.readConfig()).config,
     onProposalEvent: (listener) => args.runtime().pelagoOrg.onProposalEvent(listener),
-    decideProposal: (input) =>
-      decideAndApplyPelagoProposal(args.runtime(), { ...input, origin: 'im-bridge' }),
+    decideProposal: (input) => decideAndApplyPelagoProposal(args.runtime(), { ...input, origin: 'im-bridge' }),
     listPendingProposals: () => args.runtime().pelagoOrg.listProposals('pending', 200),
+    onExternalCliAskEvent: (listener) => agentHookServer.externalPreToolUseGate.subscribe(listener),
+    listPendingExternalCliAsks: () => Promise.resolve(agentHookServer.externalPreToolUseGate.listPendingAsks()),
+    resolveExternalCliAsk: (input) => agentHookServer.externalPreToolUseGate.resolveAsk(input),
     botNameForSession: (sid) => botOfSessionOrPersona(args.runtime().bots, sid)?.name,
     sendApprovalCard: (input) => args.transports.sendApprovalCard(input),
     updateApprovalCard: (input) => args.transports.updateApprovalCard(input),
@@ -198,6 +201,9 @@ export function createRuntimeImBridgeCommandRouter(args: {
     listDepartments: () => args.runtime().pelagoOrg.listDepartments(),
     listDelegations: () => args.runtime().pelagoOrg.listDelegations({ limit: 100 }),
     listPendingProposals: () => args.runtime().pelagoOrg.listProposals('pending', 20),
+    listPendingExternalCliAsks: () => Promise.resolve(agentHookServer.externalPreToolUseGate.listPendingAsks()),
+    decideProposal: (input) => decideAndApplyPelagoProposal(args.runtime(), { ...input, origin: 'im-bridge' }),
+    resolveExternalCliAsk: (input) => agentHookServer.externalPreToolUseGate.resolveAsk(input),
     listRecentEvents: async (sinceMs, limit) =>
       (await args.runtime().ztcEvents.engine.listEvents({ limit })).filter(
         (ev) => ev.occurredAt >= sinceMs

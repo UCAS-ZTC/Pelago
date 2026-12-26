@@ -7,7 +7,7 @@ import {
   pluginHookWanted,
   runPluginHook
 } from '../../plugins/hooks/plugin-hook-dispatch'
-import { readAgentToolCall, type AgentToolCallOwner } from './agent-tool-call-reader'
+import { readAgentToolCall, type AgentToolCall, type AgentToolCallOwner } from './agent-tool-call-reader'
 
 /** Sent by hook scripts that print Orca's answer as Claude Code's PreToolUse decision. */
 export const AGENT_TOOL_DECISION_HEADER = 'x-orca-hook-decision'
@@ -23,6 +23,45 @@ function record(value: unknown): Record<string, unknown> | null {
 
 function claudePreToolUse(fields: Record<string, unknown>): string {
   return JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', ...fields } })
+}
+
+export type AgentToolPluginBeforeVerdict =
+  | { kind: 'allow'; updatedInput?: Record<string, unknown> }
+  | { kind: 'deny'; reason: string }
+
+export function notifyAgentToolPluginAfter(payload: AgentToolCall['payload']): void {
+  if (pluginHookWanted('agent.tool.after')) {
+    notifyPluginHook('agent.tool.after', payload)
+  }
+}
+
+/** Evaluates `agent.tool.before` plugin hooks within DECISION_BUDGET_MS without coupling to wire format. */
+export async function evaluateAgentToolPluginBefore(
+  payload: AgentToolCall['payload']
+): Promise<AgentToolPluginBeforeVerdict> {
+  if (!pluginHookWanted('agent.tool.before')) {
+    return { kind: 'allow' }
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const budget = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), DECISION_BUDGET_MS)
+  })
+  try {
+    const decided = await Promise.race([
+      runPluginHook('agent.tool.before', PLUGIN_HOOK_SPECS['agent.tool.before'].payload, payload),
+      budget
+    ])
+    const input = record(decided?.input)
+    return input && JSON.stringify(input) !== JSON.stringify(payload.input)
+      ? { kind: 'allow', updatedInput: input }
+      : { kind: 'allow' }
+  } catch (error) {
+    return error instanceof PluginHookDeniedError
+      ? { kind: 'deny', reason: `${error.pluginKey}: ${error.reason}` }
+      : { kind: 'allow' }
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 /**
@@ -54,34 +93,14 @@ export async function answerAgentToolPluginHooks(
     notifyPluginHook('agent.tool.before', call.payload)
     return null
   }
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const budget = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), DECISION_BUDGET_MS)
-  })
-  try {
-    const decided = await Promise.race([
-      runPluginHook(
-        'agent.tool.before',
-        PLUGIN_HOOK_SPECS['agent.tool.before'].payload,
-        call.payload
-      ),
-      budget
-    ])
-    const input = record(decided?.input)
-    // Claude Code takes only an object; any other change is left out.
-    return input && JSON.stringify(input) !== JSON.stringify(call.payload.input)
-      ? claudePreToolUse({ updatedInput: input })
-      : null
-  } catch (error) {
-    return error instanceof PluginHookDeniedError
-      ? claudePreToolUse({
-          permissionDecision: 'deny',
-          permissionDecisionReason: `${error.pluginKey}: ${error.reason}`
-        })
-      : null
-  } finally {
-    clearTimeout(timer)
+  const verdict = await evaluateAgentToolPluginBefore(call.payload)
+  if (verdict.kind === 'deny') {
+    return claudePreToolUse({
+      permissionDecision: 'deny',
+      permissionDecisionReason: verdict.reason
+    })
   }
+  return verdict.updatedInput ? claudePreToolUse({ updatedInput: verdict.updatedInput }) : null
 }
 
 /**

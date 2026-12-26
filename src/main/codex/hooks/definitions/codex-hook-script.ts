@@ -15,12 +15,18 @@ import {
   POSIX_HOOK_STDIN_EXEC
 } from '../../../agent-hooks/installation/scripts/hook-stdin-contract'
 import { buildWindowsAgentHookCurlPostCommand } from '../../../agent-hooks/installation/commands/windows-agent-hook-post-command'
+import {
+  buildPosixExternalCliDecisionReplyLines,
+  buildPosixExternalCliPreToolUsePreludeLines,
+  buildWindowsGateCmdDelegationLines
+} from '../../../agent-hooks/gate/windows-pre-tool-use-gate-install'
 
 export function getManagedScript(target: 'local' | 'posix' = 'local'): string {
   if (target === 'local' && process.platform === 'win32') {
     return [
       '@echo off',
       'setlocal DisableDelayedExpansion',
+      ...buildWindowsGateCmdDelegationLines('codex'),
       // Reload the endpoint so surviving PTYs reach the current server after restart.
       WINDOWS_HOOK_ENDPOINT_LOAD_COMMAND,
       ...buildWindowsHookEnvironmentGuardLines(),
@@ -35,6 +41,7 @@ export function getManagedScript(target: 'local' | 'posix' = 'local'): string {
     '#!/bin/sh',
     // Same bytes as the default reader; the capture subshell execs cat instead of forking it.
     ...buildPosixHookPayloadCapture('exit', POSIX_HOOK_STDIN_EXEC),
+    ...buildPosixExternalCliPreToolUsePreludeLines('codex'),
     ...buildHookTmuxPaneCapture(),
     ...buildPosixHookSpoolLines('codex'),
     ...buildPosixClaudeBackgroundJobGuardLines(),
@@ -67,17 +74,20 @@ export function getManagedScript(target: 'local' | 'posix' = 'local'): string {
     '  load_hook_endpoint "$ORCA_AGENT_HOOK_ENDPOINT"',
     'fi',
     'if [ -z "$ORCA_AGENT_HOOK_PORT" ] || [ -z "$ORCA_AGENT_HOOK_TOKEN" ] || [ -z "$ORCA_PANE_KEY" ]; then',
+    '  if [ -n "$orca_hook_decides" ] && [ "$pelago_fail_policy" = "fail-closed" ]; then pelago_deny_exit "Pelago hook endpoint unavailable (fail-closed)."; fi',
     '  spool_hook_event',
     '  exit 0',
     'fi',
     'post_codex_hook() {',
     '  curl_bin="$1"',
     '  connect_timeout="${2:-0.5}"',
-    '  max_time="${3:-1.5}"',
+    '  max_time="${3:-${max_time:-1.5}}"',
     // Send JSON through stdin to keep it off argv and avoid path-encoding IDS alerts.
     ...buildPosixAgentHookPostCommand('codex', {
       curlCommand: '"$curl_bin"',
       indent: '    ',
+      decisionHeaderVar: 'orca_hook_decides',
+      failPolicyHeaderVar: 'pelago_fail_policy',
       cachedMetadata: true,
       windowsCurlFallback: true
     }).map((line) => `  ${line}`),
@@ -86,6 +96,14 @@ export function getManagedScript(target: 'local' | 'posix' = 'local'): string {
     '  [ -n "$WSL_DISTRO_NAME" ] && return 0',
     '  grep -qiE "microsoft|wsl" /proc/sys/kernel/osrelease /proc/version 2>/dev/null',
     '}',
+    'if [ -n "$orca_hook_decides" ]; then',
+    '  if orca_hook_reply=$(post_codex_hook curl 0.5 "$max_time" 2>/dev/null); then',
+    ...buildPosixExternalCliDecisionReplyLines().map((line) => `    ${line}`),
+    '    exit 0',
+    '  fi',
+    '  if [ "$pelago_fail_policy" = "fail-closed" ]; then pelago_deny_exit "Pelago hook server unreachable (fail-closed)."; fi',
+    '  exit 0',
+    'fi',
     'if post_codex_hook curl >/dev/null 2>&1; then',
     '  exit 0',
     'fi',

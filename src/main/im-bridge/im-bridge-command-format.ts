@@ -3,6 +3,8 @@ import { BOT_AGENTS, type Bot, type BotAgent } from '../../shared/bot-types'
 import { isValidModelFabricSelection } from '../../shared/model-fabric/model-fabric-identifiers'
 import { sliceAtCodeUnitLimit } from '../../shared/text/surrogate-safe-text-slice'
 import type { PelagoGovernanceProposalRecord } from '../../shared/ztc-bots/pelago-governance-contract'
+import type { UnifiedApprovalAsk } from '../../shared/approvals/unified-approval-ask'
+import { computeScreenAskIdForProposal } from '../../shared/approvals/screen-ask-id'
 import type { PelagoDepartmentRecord } from '../../shared/ztc-bots/pelago-department-schema'
 import {
   resolveDefaultImBot,
@@ -141,14 +143,25 @@ export function resolveModelCommandArgs(
 export function formatImApprovalsReply(
   proposals: readonly PelagoGovernanceProposalRecord[],
   inlineApprovals: readonly { botName?: string; title: string }[],
-  repushed: number
+  repushed: number,
+  externalCliAsks: readonly UnifiedApprovalAsk[] = []
 ): string {
   const lines = ['**Pending Approvals**', '']
+  if (externalCliAsks.length > 0) {
+    lines.push(`**External CLI Tool Gates (${externalCliAsks.length})**`)
+    for (const ask of externalCliAsks.slice(0, 10)) {
+      const who = ask.botName ? `${sanitizeImInlineText(ask.botName, 40)} · ` : ''
+      lines.push(
+        `- \`${ask.askId}\` · \`${ask.screenAskId}\` · ${who}${sanitizeImInlineText(ask.title, 120)}`
+      )
+    }
+    lines.push('')
+  }
   if (proposals.length > 0) {
     lines.push(`**Company Governance (${proposals.length})**`)
     for (const p of proposals.slice(0, 10)) {
       lines.push(
-        `- \`${p.proposalId.slice(0, 8)}\` · ${sanitizeImInlineText(p.actorBotName, 48)}: ${sanitizeImInlineText(p.summary, 140)}`
+        `- \`${p.proposalId.slice(0, 8)}\` · \`${computeScreenAskIdForProposal(p)}\` · ${sanitizeImInlineText(p.actorBotName, 48)}: ${sanitizeImInlineText(p.summary, 140)}`
       )
     }
     lines.push('')
