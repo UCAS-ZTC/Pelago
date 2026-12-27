@@ -90,6 +90,7 @@ export async function handleDirectSseStreamError(args: {
         sessionId: args.params.sessionId,
         modelId: args.activeSelection.modelId,
         botId: args.params.botId,
+        allowedTiers: args.params.allowedTiers,
         contextWindowTokens: args.activeWindowTokens,
         messages: args.messages,
         pinnedCurrentTurnIndex: args.pinnedCurrentTurnIndex,

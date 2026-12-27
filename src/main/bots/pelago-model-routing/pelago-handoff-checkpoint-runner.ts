@@ -17,7 +17,11 @@ import {
   registerHandoffCheckpointRunner,
   resolveSmartHandoffCheckpoint
 } from './pelago-handoff-checkpoint'
-import { isFailClosedLocked } from '../../../shared/ztc-bots/pelago-model-policy-resolution'
+import {
+  compareRoutableTiers,
+  isFailClosedLocked
+} from '../../../shared/ztc-bots/pelago-model-policy-resolution'
+import { PELAGO_ROUTABLE_TIERS } from '../../../shared/ztc-bots/pelago-model-registry-schema'
 import { checkBotLayeredBudgetLockReason } from './pelago-layered-budget'
 import { readCompanyModelPolicy } from './pelago-model-registry-store'
 import { loadEffectiveModelPolicyForBot } from './pelago-model-router-runtime'
@@ -47,8 +51,9 @@ export function registerDefaultHandoffCheckpointHooks(runtime: OrcaRuntimeServic
     const targetBot = meta?.botId
       ? (runtime.bots.list().find((entry) => entry.id === meta.botId) ?? null)
       : null
-    const companyPolicy = await readCompanyModelPolicy().catch(() => null)
-    if (!companyPolicy || isFailClosedLocked(companyPolicy)) {
+    // `null` means no policy file exists (the default install); an unreadable one is fail-closed locked.
+    const companyPolicy = await readCompanyModelPolicy()
+    if (isFailClosedLocked(companyPolicy)) {
       return null
     }
     const lockReason = await checkBotLayeredBudgetLockReason({
@@ -60,9 +65,25 @@ export function registerDefaultHandoffCheckpointHooks(runtime: OrcaRuntimeServic
       // Fail closed to zero-token Tier 1/2 excerpt instead of spawning an unbudgeted CLI subprocess.
       return null
     }
-    const directHit = await tryRunHandoffCheckpointViaModelFabric(prompt, signal, meta)
+    const maxTier = targetBot
+      ? (await loadEffectiveModelPolicyForBot(runtime, targetBot)).effective.maxTier
+      : undefined
+    const directHit = await tryRunHandoffCheckpointViaModelFabric(prompt, signal, {
+      ...meta,
+      ...(maxTier
+        ? {
+            allowedTiers: PELAGO_ROUTABLE_TIERS.filter(
+              (tier) => compareRoutableTiers(tier, maxTier) <= 0
+            )
+          }
+        : {})
+    })
     if (directHit || signal.aborted) {
       return directHit
+    }
+    if (!companyPolicy) {
+      // Never spawn an external CLI on an install whose owner has not configured model policy.
+      return null
     }
     const settings = runtime.requireStore?.().getSettings()
     if (!settings) {

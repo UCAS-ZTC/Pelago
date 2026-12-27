@@ -10,7 +10,10 @@ import type {
   ModelFabricIrTool
 } from '../model-fabric/model-fabric-ir-types'
 import { compactDirectContextThreeTier } from './pelago-direct-context-compaction'
-import type { EconomyCompactionRunner } from './pelago-direct-anchored-compaction'
+import type {
+  EconomyCompactionRunner,
+  ThreeTierCompactionOptions
+} from './pelago-direct-anchored-compaction'
 import { estimateIrMessageTokens } from './pelago-direct-context-budget'
 import {
   getSessionCalibrationState,
@@ -108,6 +111,7 @@ export async function applyEmergencyOverflowCompaction(args: {
   sessionId?: string
   modelId?: string
   botId?: string
+  allowedTiers?: ThreeTierCompactionOptions['allowedTiers']
   contextWindowTokens?: number
   messages: ModelFabricIrMessage[]
   pinnedCurrentTurnIndex: number
@@ -131,6 +135,7 @@ export async function applyEmergencyOverflowCompaction(args: {
     sessionId: args.sessionId ?? 'emergency',
     modelId: args.modelId ?? 'unknown',
     ...(args.botId ? { botId: args.botId } : {}),
+    allowedTiers: args.allowedTiers,
     contextWindowTokens: args.contextWindowTokens ?? Math.max(2_048, args.liveTurnTokenBudget * 2),
     maxTokens: emergencyTokenLimit,
     digestMaxBytes: Math.min(args.digestMaxBytes, 2_048),
@@ -253,6 +258,7 @@ export async function streamDirectWithRecovery(args: {
             sessionId: args.params.sessionId,
             modelId: args.activeSelection.modelId,
             botId: args.params.botId,
+            allowedTiers: args.params.allowedTiers,
             contextWindowTokens: args.contextWindowTokens,
             messages: args.messages,
             pinnedCurrentTurnIndex: pinnedIdx,
