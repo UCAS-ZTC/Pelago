@@ -236,7 +236,13 @@ describe('wrapRuntimeHomeHookCommand', () => {
         '-c',
         wrapRuntimeHomeHookCommand('missing-orca-hook', { neutralJsonWhenMissing: true })
       ],
-      env: { ...process.env, HOME: tmpDir.replaceAll('\\', '/') },
+      // Outside an Orca pane the Windows branch exits by design, leaving this large input unread.
+      env: {
+        ...paneEnv,
+        ORCA_AGENT_HOOK_PORT: '1',
+        ORCA_AGENT_HOOK_TOKEN: 'unused',
+        HOME: tmpDir.replaceAll('\\', '/')
+      },
       input: 'x'.repeat(1_000_000),
       timeoutMs: 5000
     })
