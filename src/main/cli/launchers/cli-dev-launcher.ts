@@ -219,6 +219,8 @@ export function buildWindowsDevLauncher(
   cliEntryPath: string,
   userDataPath: string
 ): string {
+  // Delayed expansion copies env values without reparsing them, but it also eats `!` and `^` from
+  // %*, so the nested setlocal turns it off (keeping the variables) for the line that forwards args.
   const safeExec = assertSafeWindowsBatchPath(execPathValue, 'execPath')
   const safeCli = assertSafeWindowsBatchPath(cliEntryPath, 'cliEntryPath')
   const safeUserData = assertSafeWindowsBatchPath(userDataPath, 'userDataPath')
@@ -242,7 +244,8 @@ set "ORCA_NODE_REPL_EXTERNAL_MODULE=!NODE_REPL_EXTERNAL_MODULE!"
 set NODE_OPTIONS=
 set NODE_REPL_EXTERNAL_MODULE=
 set ELECTRON_RUN_AS_NODE=1
-"!ELECTRON!" "!CLI!" %*
+setlocal DisableDelayedExpansion
+"%ELECTRON%" "%CLI%" %*
 `
 }
 

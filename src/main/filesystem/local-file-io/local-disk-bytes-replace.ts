@@ -72,7 +72,8 @@ export async function replaceLocalFileBytesIfUnchanged(
         return { ok: false, diskConflict: 'changed' }
       }
     }
-    await assertLocalWriteTargetIsRegularFile(target)
+    // Still a link only when it dangles; the rename below replaces it rather than following it.
+    await assertLocalWriteTargetIsRegularFile(target, { followSymlinks: true })
     const mode = await stat(target).then(
       (stats) => stats.mode & 0o7777,
       () => null

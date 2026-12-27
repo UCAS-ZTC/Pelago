@@ -12,8 +12,7 @@ export const NOT_A_REGULAR_FILE_MESSAGE = 'Not a regular file'
 
 // O_NONBLOCK prevents FIFO-open hangs; regular files ignore it and Windows omits it.
 export const LOCAL_READ_OPEN_FLAGS = constants.O_RDONLY | (constants.O_NONBLOCK ?? 0)
-const LOCAL_WRITE_PROBE_FLAGS =
-  constants.O_WRONLY | (constants.O_NONBLOCK ?? 0) | (constants.O_NOFOLLOW ?? 0)
+const LOCAL_WRITE_PROBE_FLAGS = constants.O_WRONLY | (constants.O_NONBLOCK ?? 0)
 const READ_CHUNK_BYTES = 1024 * 1024
 
 export class FileTooLargeError extends Error {}
@@ -78,10 +77,19 @@ export async function readImageFileSignature(
   return detectImageFileSignature(await readLocalFilePrefix(handle, IMAGE_SIGNATURE_BYTES))
 }
 
-export async function assertLocalWriteTargetIsRegularFile(filePath: string): Promise<void> {
+/**
+ * Refuses a symlink at the path: callers that write in place authorized the real path already, so a
+ * link there was swapped in since. Only a caller that renames over the path, which never writes
+ * through a link, may set `followSymlinks`.
+ */
+export async function assertLocalWriteTargetIsRegularFile(
+  filePath: string,
+  options: { followSymlinks?: boolean } = {}
+): Promise<void> {
+  const noFollow = options.followSymlinks === true ? 0 : (constants.O_NOFOLLOW ?? 0)
   let handle: FileHandle
   try {
-    handle = await open(windowsFsPath(filePath), LOCAL_WRITE_PROBE_FLAGS)
+    handle = await open(windowsFsPath(filePath), LOCAL_WRITE_PROBE_FLAGS | noFollow)
   } catch (error) {
     if (isENOENT(error)) {
       return
