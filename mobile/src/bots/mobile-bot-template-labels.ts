@@ -15,7 +15,15 @@ export function useBotTemplateCategoryLabel(): (category: BotTemplateCategory) =
       case 'planning':
         return t('bots.templates.category.planning', 'Planning & docs')
       case 'ops':
-        return t('bots.templates.category.ops', 'Ops')
+        return t('bots.templates.category.ops', 'System & ops')
+      case 'growth':
+        return t('bots.templates.category.growth', 'Growth & social ops')
+      case 'deals':
+        return t('bots.templates.category.deals', 'AI perks & deals')
+      case 'creative':
+        return t('bots.templates.category.creative', 'Content & visual')
+      case 'research':
+        return t('bots.templates.category.research', 'Research & study')
       case 'personal':
         return t('bots.templates.category.personal', 'Personal assistant')
     }

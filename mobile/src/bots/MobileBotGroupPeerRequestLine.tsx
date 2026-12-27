@@ -1,5 +1,5 @@
 import { View } from 'react-native'
-import { CornerDownRight, Info, Layers, Pause } from 'lucide-react-native'
+import { CornerDownRight, HelpCircle, Info, Layers, Pause } from 'lucide-react-native'
 import type { BotGroupMessage } from '../../../src/shared/bots/bot-group'
 import {
   botGroupPeerLine,
@@ -43,6 +43,20 @@ function peerLineText(t: Translate, line: BotGroupPeerLine): string {
           })
         : t('bots.groups.peerSynthesis', '{{bot}} synthesized team outputs', { bot: line.bot })
     }
+    case 'clarification': {
+      const pending = line.pending.join(', ')
+      return pending
+        ? t(
+            'bots.groups.clarificationWakeLine',
+            'Clarification round {{round}}: {{pending}} asked {{bot}} to clarify before finalizing',
+            { round: line.round, pending, bot: line.bot }
+          )
+        : t(
+            'bots.groups.clarificationWakeFallback',
+            'Clarification round {{round}}: {{bot}} is reviewing open questions',
+            { round: line.round, bot: line.bot }
+          )
+    }
     case 'notice': {
       const targets = line.targets.join(', ')
       if (line.reason === 'hop_limit') {
@@ -63,6 +77,20 @@ function peerLineText(t: Translate, line: BotGroupPeerLine): string {
         return t(
           'bots.groups.handoffNoticeMemberPaused',
           'Employee paused: {{speaker}} mentioned {{targets}}, not woken automatically.',
+          { speaker: line.speaker, targets }
+        )
+      }
+      if (line.reason === 'clarification_limit') {
+        return t(
+          'bots.groups.handoffNoticeClarificationLimit',
+          'Clarification limit reached ({{maxRounds}} rounds): {{speaker}} ended clarification and proceeded to final synthesis ({{targets}}).',
+          { speaker: line.speaker, targets, maxRounds: line.maxRounds ?? 2 }
+        )
+      }
+      if (line.reason === 'clarification_scope') {
+        return t(
+          'bots.groups.handoffNoticeClarificationScope',
+          'Clarification checkpoint: {{speaker}} mentioned {{targets}}, who are not awaiting clarification, so they were not woken automatically.',
           { speaker: line.speaker, targets }
         )
       }
@@ -92,6 +120,13 @@ function marked(line: BotGroupPeerLine): BotGroupPeerLine {
       return { ...line, bot: mark(line.bot) }
     case 'synthesis':
       return { ...line, bot: mark(line.bot) }
+    case 'clarification':
+      // One mark around all the names, because the row draws at most two of them.
+      return {
+        ...line,
+        bot: mark(line.bot),
+        pending: line.pending.length > 0 ? [mark(line.pending.join(', '))] : []
+      }
     case 'paused':
     case 'notice':
       return line
@@ -111,9 +146,11 @@ export function MobileBotGroupPeerRequestLine({ message }: { message: BotGroupMe
       ? Pause
       : line.kind === 'synthesis'
         ? Layers
-        : line.kind === 'notice'
-          ? Info
-          : CornerDownRight
+        : line.kind === 'clarification'
+          ? HelpCircle
+          : line.kind === 'notice'
+            ? Info
+            : CornerDownRight
   return (
     <View style={messageStyles.row}>
       <MobileNativeChatEventRow
