@@ -134,7 +134,14 @@ describe('Local skill workflow & Shared Skills folder open (Item 4)', () => {
       LOCAL_EXECUTION_HOST_ID
     )
 
-    const runtimeCall = vi.fn().mockResolvedValue({ ok: true, result: { filesApplied: 1 } })
+    // The tab also draws the web-search settings, which load on their own once it is open.
+    const runtimeCall = vi.fn(async ({ method }: { method: string }) => ({
+      ok: true,
+      result:
+        method === 'pelago.webSearch.getConfig'
+          ? { provider: 'auto', searxngBaseUrl: null, providers: {}, protection: null }
+          : { filesApplied: 1 }
+    }))
     window.api = {
       ...window.api,
       runtime: { call: runtimeCall }
