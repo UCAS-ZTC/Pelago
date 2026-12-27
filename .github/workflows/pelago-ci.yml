@@ -222,6 +222,7 @@ jobs:
             src/main/bots/bot-change-notices.test.ts \
             src/main/bots/bot-background-agents.test.ts \
             src/main/bots/bot-preamble-direct.test.ts \
+            src/main/bots/bot-preamble-no-undefined-fence.test.ts \
             src/main/bots/tool-oauth/bot-tool-oauth.test.ts \
             src/main/agent-hooks/gate \
             src/main/agent-hooks/external-cli-hibernation.test.ts \
@@ -235,6 +236,7 @@ jobs:
             src/main/ipc/orca-uninstall.test.ts \
             src/main/ipc/os-file-drag-out.test.ts \
             src/main/runtime/rpc/methods/lazy-rpc-method-registry.test.ts \
+            src/main/runtime/rpc/methods/bots-connectors.test.ts \
             src/main/runtime/rpc/methods/pelago-bot-create-governance.test.ts \
             src/main/runtime/rpc/methods/pelago-draft-cas-rpc.test.ts \
             src/main/runtime/rpc/methods/pelago-model-finops-method.test.ts \
@@ -280,9 +282,12 @@ jobs:
             src/shared/agent-launch/catalog/pelago-external-agent-policy.test.ts \
             src/shared/agent-session/lifecycle/provider-switch/pelago-provider-handle-pool.test.ts \
             src/shared/model-fabric/model-fabric-batch-keys.test.ts \
+            src/shared/native-chat/transcript/folding/native-chat-turn-fold.test.ts \
             src/shared/text/cjk-tokenizer.test.ts \
             src/preload/browser/extensions/web-store/browser-extension-web-store-wording.test.ts \
+            src/cli/bots/bot-connectors-auth.test.ts \
             src/cli/bots/pelago-delegation.test.ts \
+            src/cli/bots/pelago-model.test.ts \
             src/cli/bots/pelago-pipelines.test.ts \
             src/cli/bots/pelago-pipelines-v018.test.ts \
             src/cli/bots/ztc-shared-memory.test.ts \
@@ -313,6 +318,7 @@ jobs:
             src/renderer/src/components/native-chat/messages/diagnostics/provider-error-summary.test.tsx \
             src/renderer/src/components/native-chat/messages/notices/NativeChatNoticeRow.test.tsx \
             src/renderer/src/components/native-chat/messages/notices/pelago-direct-notice-i18n.test.ts \
+            src/renderer/src/components/native-chat/messages/rows/NativeChatTurnFoldMixedRow.test.tsx \
             src/renderer/src/components/native-chat/pane/actions/revoke-tool-permissions-ui.test.tsx \
             src/renderer/src/components/native-chat/prompts/native-chat-question-draft-recovery.test.tsx \
             src/renderer/src/components/native-chat/prompts/native-chat-typing-approval-guard.test.tsx \
@@ -360,6 +366,7 @@ jobs:
             src/renderer/src/components/settings/shortcuts/shortcut-row-visibility.test.ts \
             src/renderer/src/components/sidebar/project-admission/dialog/PelagoWorkspaceHub.test.tsx \
             src/renderer/src/components/skills/SkillsPage.cloud-gate.test.tsx \
+            src/renderer/src/components/skills/SkillsPage.hub-canvas.test.tsx \
             src/renderer/src/components/stats/PelagoStatsFinopsSection.test.tsx \
             src/renderer/src/components/status-bar/pelago-status-bar-engineering-and-zero-cli.test.tsx \
             src/renderer/src/components/worktree-jump/workspaces/use-worktree-jump-palette-project-targets.test.ts \

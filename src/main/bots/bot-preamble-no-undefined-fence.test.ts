@@ -347,4 +347,69 @@ describe('Issue 5b fence: role-tiered prompt assembly strips conflicting legacy 
     expect(memberDirect.tools).not.toContain('delegation_dispatch')
     expect(memberDirect.rules).not.toContain('delegation_dispatch')
   })
+
+  it('surfaces Chief/Lead subordinate R/W commands and live permission matrix summary without undefined prefixes', async () => {
+    const root = makeTempDir()
+    const memFs = { readText: async () => '# Role\n\nHandle assigned duties.' }
+    const chiefDirect = makeBot('chief-d', 'ChiefDirect', 'pelago-direct', { role: 'chief' })
+    const leadCli = makeBot('lead-c', 'LeadCli', 'antigravity', {
+      role: 'lead',
+      managerBotId: 'chief-d'
+    })
+    const memberDirect = makeBot('mem-d', 'MemberDirect', 'pelago-direct', {
+      role: 'member',
+      managerBotId: 'lead-c'
+    })
+    const allBots = [chiefDirect, leadCli, memberDirect]
+
+    const chiefRoster = await buildPelagoOrgRosterSection({
+      selfBotId: chiefDirect.id,
+      sessionAgent: 'pelago-direct',
+      allBots,
+      policy: 'balanced',
+      fs: memFs,
+      botsRoot: root
+    })
+    expect(chiefRoster).not.toBeNull()
+    assertNoUndefinedCliPrefix(chiefRoster!, 'chief pelago-direct roster')
+    expect(chiefRoster).toContain('subordinate_inspect')
+    expect(chiefRoster).toContain('subordinate_write')
+    expect(chiefRoster).toContain('governance_matrix')
+    expect(chiefRoster).toContain('Live Permission Matrix')
+    expect(chiefRoster).toContain('staged_approval')
+    expect(chiefRoster).toContain('subordinate.soul.write')
+    expect(chiefRoster).toContain('direct (subordinate.inspect')
+
+    const leadRoster = await buildPelagoOrgRosterSection({
+      selfBotId: leadCli.id,
+      sessionAgent: 'antigravity',
+      allBots,
+      policy: 'balanced',
+      fs: memFs,
+      botsRoot: root
+    })
+    expect(leadRoster).not.toBeNull()
+    assertNoUndefinedCliPrefix(leadRoster!, 'lead antigravity roster')
+    expect(leadRoster).toContain('bot inspect --bot <subordinate>')
+    expect(leadRoster).toContain('bot configure --bot <subordinate>')
+    expect(leadRoster).toContain('bot memory-write')
+    expect(leadRoster).toContain('bot skill-write')
+    expect(leadRoster).toContain('bot governance matrix')
+    expect(leadRoster).toContain('staged_approval')
+
+    const memberRoster = await buildPelagoOrgRosterSection({
+      selfBotId: memberDirect.id,
+      sessionAgent: 'pelago-direct',
+      allBots,
+      policy: 'balanced',
+      fs: memFs,
+      botsRoot: root
+    })
+    expect(memberRoster).not.toBeNull()
+    assertNoUndefinedCliPrefix(memberRoster!, 'member pelago-direct roster')
+    expect(memberRoster).not.toContain('subordinate_write')
+    expect(memberRoster).not.toContain('bot memory-write')
+    expect(memberRoster).not.toContain('bot skill-write')
+    expect(memberRoster).not.toContain('Live Permission Matrix')
+  })
 })

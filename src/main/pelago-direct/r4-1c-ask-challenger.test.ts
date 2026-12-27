@@ -27,6 +27,7 @@ import { PelagoDirectSession } from './pelago-direct-session-state'
 import { dispatchDirectToolCall } from './pelago-direct-tool-dispatch'
 import { PELAGO_DIRECT_TOOL_NAMES } from './pelago-direct-tool-definitions'
 import { classifyDirectToolPolicy, toolsForDirectMode } from './pelago-direct-tool-policy'
+import { defaultDirectToolRegistry } from './pelago-direct-tool-registry'
 import { runPelagoDirectTurnLoop } from './pelago-direct-turn-loop'
 import {
   cancelInlineRewrite,
@@ -149,8 +150,18 @@ describe('R4-1C Ask Mode Bypass Challenger', () => {
     })
 
     const bot = makeFakeBot()
+    const chiefBot = makeFakeBot({ id: 'bot-chal-chief', org: { role: 'chief' } })
     const homeCollab = selectDirectCollabToolsForSession({
       bot,
+      isBotHomeSession: true,
+      actsForOwner: true,
+      hasCollabServices: true,
+      policy: 'balanced',
+      readOnlyMode: null,
+      interactionMode: 'ask'
+    })
+    const chiefHomeCollab = selectDirectCollabToolsForSession({
+      bot: chiefBot,
       isBotHomeSession: true,
       actsForOwner: true,
       hasCollabServices: true,
@@ -174,12 +185,17 @@ describe('R4-1C Ask Mode Bypass Challenger', () => {
     const readOnlyCollabNames = PELAGO_DIRECT_COLLAB_TOOL_NAMES.filter((name) =>
       isReadOnlyDirectCollabToolName(name)
     )
+    const memberReadOnlyCollabNames = readOnlyCollabNames.filter(
+      (name) => defaultDirectToolRegistry.get(name)?.managerOnly !== true
+    )
 
     for (const forbidden of mutatingCollabNames) {
       expect(homeCollab.map((t) => t.name)).not.toContain(forbidden)
+      expect(chiefHomeCollab.map((t) => t.name)).not.toContain(forbidden)
       expect(boundCollab.map((t) => t.name)).not.toContain(forbidden)
     }
-    expect(homeCollab.map((t) => t.name).sort()).toEqual([...readOnlyCollabNames].sort())
+    expect(homeCollab.map((t) => t.name).sort()).toEqual([...memberReadOnlyCollabNames].sort())
+    expect(chiefHomeCollab.map((t) => t.name).sort()).toEqual([...readOnlyCollabNames].sort())
 
     const askToolList = toolsForDirectMode(
       null,

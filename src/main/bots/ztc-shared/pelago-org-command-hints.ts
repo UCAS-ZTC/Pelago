@@ -2,11 +2,38 @@
 import type { Bot, BotAgent } from '../../../shared/bot-types'
 import { inlineUntrusted } from '../../../shared/quoted-text-fence'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
+import { buildPelagoGovernanceMatrix } from '../../../shared/ztc-bots/pelago-governance-matrix'
 import { effectiveBotAuthority } from '../../../shared/ztc-bots/pelago-org-authority'
 import type { PelagoGovernancePolicy } from '../../../shared/ztc-bots/pelago-org-schema'
 import type { ResolvedPelagoOrgTerminology } from '../../../shared/ztc-bots/pelago-org-terminology'
 import { normalizeBotOrg } from '../../../shared/ztc-bots/pelago-org-tree'
 import { BOT_ORCA_CLI } from '../bot-cli-command'
+
+function buildLiveGovernanceMatrixSummary(
+  self: Bot,
+  policy: PelagoGovernancePolicy,
+  ownerLabel: string
+): string {
+  const matrix = buildPelagoGovernanceMatrix(self, policy)
+  const byEffect = (effect: 'direct' | 'staged_approval' | 'approval') =>
+    matrix.entries.filter((entry) => entry.effect === effect).map((entry) => entry.action)
+  const direct = byEffect('direct')
+  const staged = byEffect('staged_approval')
+  const approval = byEffect('approval')
+  const parts: string[] = []
+  if (direct.length > 0) {
+    parts.push(`direct (${direct.join(', ')})`)
+  }
+  if (staged.length > 0) {
+    parts.push(
+      `staged_approval — written immediately as a staged candidate version that takes effect upon ${inlineUntrusted(ownerLabel)} approval (${staged.join(', ')})`
+    )
+  }
+  if (approval.length > 0) {
+    parts.push(`approval (${approval.join(', ')})`)
+  }
+  return `- **Live Permission Matrix (\`policy=${matrix.policy}\`, \`role=${matrix.role}\`)**: ${parts.join('; ')}.`
+}
 
 export function buildIsolatedCodeChangesHint(useNativeCollab = false): string {
   if (useNativeCollab) {
@@ -34,19 +61,30 @@ export function buildPelagoHierarchyCommandHints(input: {
     if (useNativeCollab) {
       hints.push(
         `- **Dispatch directives downward (Native Tool)**: Call \`delegation_dispatch\` with \`to_bot\` (\`<subordinate>\` or \`dept:<Name>\`), \`title\`, \`body\`, and optional \`acceptance_criteria\`, \`batch_id\`, \`expected_count\`, \`notify_policy\` (\`each\`|\`batch_all\`|\`fail_fast_cancel\`). Pelago tracks every delegation and wakes you automatically upon completion, failure, or stall — never assemble shell \`bot dispatch\` strings, never poll subordinates, and never duplicate into \`bot item add\`.`,
-        `- **Supervise & accept/reject (Native Tools)**: Call \`delegation_list\` to inspect delegation status and \`delegation_action\` (\`delegation_id\`, \`action: "accept" | "reject" | "cancel"\`, optional \`feedback\`) to settle deliverables.`,
-        `- **Configure subordinates**: \`${BOT_ORCA_CLI} bot configure --bot <subordinate> --append-soul "<rule>" [--inherit-soul true|false] [--paused true|false]\`.`
+        `- **Supervise & accept/reject (Native Tools)**: Call \`delegation_list\` to inspect delegation status and \`delegation_action\` (\`delegation_id\`, \`action: "accept" | "reject" | "cancel"\`, optional \`feedback\`) to settle deliverables.`
       )
     } else {
       hints.push(
         `- **Dispatch directives downward**: \`${BOT_ORCA_CLI} bot dispatch --to <subordinate|dept:Name> --title "<task>" --body "<details>" [--criteria "<done check>"] [--batch <batch-id> --expected-count <N> --notify each|batch_all|fail_fast_cancel] [--grant manage_own_rules,manage_own_soul]\` (pass \`--expected-count <N>\` for multi-task fan-out batches; use \`--notify fail_fast_cancel\` to abort active siblings and short-circuit wake immediately on any failure/escalation). Pelago's delegation ledger and event engine automatically track every \`bot dispatch\` and wake you upon completion, failure, or stall — never poll subordinates, never duplicate a \`bot dispatch\` into \`bot item add\` / \`bot item link\`, and invoke each \`${BOT_ORCA_CLI} bot ...\` command as ONE single standalone \`run_shell\` call (never chain commands with \`&&\`, \`;\`, or \`|\`).`,
-        `- **Supervise & accept/reject**: \`${BOT_ORCA_CLI} bot delegation list\`, \`${BOT_ORCA_CLI} bot delegation accept --id <D-xxx>\`, \`${BOT_ORCA_CLI} bot delegation reject --id <D-xxx> --feedback "<reason>"\`, \`${BOT_ORCA_CLI} bot delegation cancel --id <D-xxx>\`.`,
-        `- **Configure subordinates**: \`${BOT_ORCA_CLI} bot configure --bot <subordinate> --append-soul "<rule>" [--inherit-soul true|false] [--paused true|false]\`.`
+        `- **Supervise & accept/reject**: \`${BOT_ORCA_CLI} bot delegation list\`, \`${BOT_ORCA_CLI} bot delegation accept --id <D-xxx>\`, \`${BOT_ORCA_CLI} bot delegation reject --id <D-xxx> --feedback "<reason>"\`, \`${BOT_ORCA_CLI} bot delegation cancel --id <D-xxx>\`.`
       )
     }
   }
 
   if (auth.manageSubordinates && (selfOrg.role === 'chief' || selfOrg.role === 'lead')) {
+    if (useNativeCollab) {
+      hints.push(
+        `- **Inspect & edit subordinates (Native Tools)**: Call \`subordinate_inspect\` (\`bot\`, optional \`include_memory\`, \`include_skills\`, \`skill\`, \`topic\`) for direct read access; call \`subordinate_write\` (\`bot\`, \`target: "soul" | "description" | "private_memory" | "private_skill"\`, \`content\`, optional \`mode: "replace" | "append"\`, \`topic\`, \`skill\`, \`reason\`, \`dry_run\`, \`expected_base_sha256\`) to write a staged candidate version immediately (live file stays unchanged until ${inlineUntrusted(terms.ownerLabel)} approves); call \`governance_matrix\` (optional \`bot\`) to inspect live permissions.`,
+        `- **Configure subordinate flags**: \`${BOT_ORCA_CLI} bot configure --bot <subordinate> [--inherit-soul true|false] [--inherit-memory true|false] [--inherit-skills true|false] [--paused true|false] [--dry-run]\`.`
+      )
+    } else {
+      hints.push(
+        `- **Inspect subordinates (direct read)**: \`${BOT_ORCA_CLI} bot inspect --bot <subordinate> [--include-memory] [--include-skills] [--skill <slug>] [--topic <slug>]\`.`,
+        `- **Edit subordinates (staged write -> approve to activate)**: \`${BOT_ORCA_CLI} bot configure --bot <subordinate> [--description "<one-line role>"] [--soul "<md>" | --append-soul "<rule>"] [--inherit-soul true|false] [--paused true|false] [--dry-run]\`, \`${BOT_ORCA_CLI} bot memory-write --bot <subordinate> (--text "<md>" | --append "<md>") [--topic <slug>] [--dry-run]\`, \`${BOT_ORCA_CLI} bot skill-write --bot <subordinate> --skill <slug> --text "<md>" [--dry-run]\`.`,
+        `- **Live governance permission matrix**: \`${BOT_ORCA_CLI} bot governance matrix [--bot <subordinate>]\`.`
+      )
+    }
+    hints.push(buildLiveGovernanceMatrixSummary(self, policy, terms.ownerLabel))
     const createNote =
       policy === 'approval' || !auth.allowAutoCreateSubordinates
         ? ' (queues for owner approval under active governance policy)'

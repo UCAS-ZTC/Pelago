@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { i18n } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
+import { ownBotHost } from '@/lib/bot-hosts'
 import { runWithFinally } from '@/lib/run-with-finally'
 import {
   applyTeamOpsQuickInit,
@@ -90,7 +91,7 @@ export function PelagoTeamOpsQuickInitCard({
               const orgTarget: PelagoOrgRpcTarget =
                 target && target.kind === 'environment'
                   ? { kind: 'environment', environmentId: target.environmentId }
-                  : { kind: 'local' }
+                  : ownBotHost().target
               await savePelagoGovernanceSettings({ operatingDigestSchedule: nextSchedule }, orgTarget)
             }
           })

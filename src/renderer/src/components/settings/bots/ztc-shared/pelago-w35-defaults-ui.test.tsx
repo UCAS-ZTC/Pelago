@@ -16,6 +16,8 @@ import type { NewBotToolPresetController } from '../../../bots/use-new-bot-tool-
 import { writeTeamOpsQuickInitDismissed } from '../../../ztc-dashboard/pelago-dashboard-session-storage'
 import { PelagoModelTierSlotsSection } from './PelagoModelTierSlotsSection'
 import { PelagoTeamOpsQuickInitCard } from './PelagoTeamOpsQuickInitCard'
+import type * as ZtcSharedBotClientModule from './ztc-shared-bot-client'
+import type * as PelagoOrgClientModule from '../../../pelago-org/pelago-org-client'
 
 const mocks = vi.hoisted(() => ({
   saveZtcSharedSoul: vi.fn(),
@@ -23,7 +25,7 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('./ztc-shared-bot-client', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./ztc-shared-bot-client')>()
+  const actual = await importOriginal<typeof ZtcSharedBotClientModule>()
   return {
     ...actual,
     saveZtcSharedSoul: (...args: unknown[]) => mocks.saveZtcSharedSoul(...args)
@@ -31,7 +33,7 @@ vi.mock('./ztc-shared-bot-client', async (importOriginal) => {
 })
 
 vi.mock('../../../pelago-org/pelago-org-client', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../../pelago-org/pelago-org-client')>()
+  const actual = await importOriginal<typeof PelagoOrgClientModule>()
   return {
     ...actual,
     savePelagoGovernanceSettings: (...args: unknown[]) => mocks.savePelagoGovernanceSettings(...args)

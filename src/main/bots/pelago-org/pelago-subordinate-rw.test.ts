@@ -7,6 +7,8 @@ import type { Bot } from '../../../shared/bot-types'
 import { soulSpecialty } from '../../../shared/bot-roster'
 import { buildPelagoGovernanceMatrix } from '../../../shared/ztc-bots/pelago-governance-matrix'
 import type * as BotHomeModule from '../bot-home'
+import type * as ZtcSharedDefaultsAndSkillsModule from '../ztc-shared/ztc-shared-defaults-and-skills'
+import type * as ZtcSharedDefaultsSchemaModule from '../../../shared/ztc-bots/ztc-shared-defaults-schema'
 
 const testState = vi.hoisted(() => ({
   botsRootOverride: null as string | null,
@@ -27,11 +29,11 @@ vi.mock('../pelago-vault/pelago-credential-vault-store', () => ({
   collectAllPelagoCredentialVaultSecrets: async () => testState.vaultSecrets
 }))
 vi.mock('../ztc-shared/ztc-shared-defaults-and-skills', async () => {
-  const actual = await vi.importActual<
-    typeof import('../ztc-shared/ztc-shared-defaults-and-skills')
-  >('../ztc-shared/ztc-shared-defaults-and-skills')
+  const actual = await vi.importActual<typeof ZtcSharedDefaultsAndSkillsModule>(
+    '../ztc-shared/ztc-shared-defaults-and-skills'
+  )
   const { DEFAULT_ZTC_SHARED_BOT_DEFAULTS } = await vi.importActual<
-    typeof import('../../../shared/ztc-bots/ztc-shared-defaults-schema')
+    typeof ZtcSharedDefaultsSchemaModule
   >('../../../shared/ztc-bots/ztc-shared-defaults-schema')
   return {
     ...actual,
