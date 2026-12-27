@@ -3,7 +3,7 @@ import { BOT_QUIET_MARKER } from '../../shared/bot-quiet-result'
 import { SUGGESTION_LIMITS } from '../../shared/bots/bot-look-around'
 import { fenceQuotedText } from '../../shared/quoted-text-fence'
 import { BOT_ACTIVE_WORK, type BotIdleItem } from './bot-active-work'
-import { BOT_ORCA_CLI } from './bot-preamble'
+import { BOT_ORCA_CLI } from './bot-cli-command'
 import type { lookHistory } from './bot-look-around-state'
 
 const DEFAULT_FOCUS =

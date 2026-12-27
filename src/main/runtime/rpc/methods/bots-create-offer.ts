@@ -37,7 +37,12 @@ import {
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import type { OrchestrationWorkerServer } from '../../orchestration/federation/environment-transport'
 import { defineMethod, InvalidArgumentError } from '../core'
-import { assertBotCliSelfTarget, assertNonBrowserNonPluginCaller } from './bots-caller-gates'
+import {
+  assertBotCliSelfTarget,
+  assertNonBrowserNonPluginCaller,
+  resolveBotForBotCliSession,
+  resolveBotSessionIdFromRpcContext
+} from './bots-caller-gates'
 
 const OfferDestinationStatus = lazyZodSchema(() =>
   z.object({
@@ -211,13 +216,18 @@ export const BOT_CREATE_OFFER_METHOD = defineMethod({
     assertNonBrowserNonPluginCaller(context, "Run this from a bot's chat.")
     const { runtime, pairedDeviceId } = context
     runtime.bots.assertEnabled()
+    const sessionId = resolveBotSessionIdFromRpcContext(context, callerSessionId)
     // A session id names a chat only on its own host.
-    const bot = pairedDeviceId === undefined ? botOfSession(runtime.bots, callerSessionId) : null
+    const bot =
+      botOfSession(runtime.bots, sessionId) ??
+      (typeof runtime.bots.enabled === 'function'
+        ? resolveBotForBotCliSession(runtime, sessionId, pairedDeviceId)
+        : null)
     if (!bot) {
       throw new InvalidArgumentError("Run this from a bot's chat.")
     }
     assertBotCliSelfTarget(bot.id, context, 'A bot can only create offers from its own chat.')
-    if (runtime.lookAround.botOfLook(callerSessionId)) {
+    if (runtime.lookAround.botOfLook(sessionId)) {
       throw new InvalidArgumentError(LOOK_AROUND_REFUSAL)
     }
     const wanted = proposal.name.toLowerCase()
@@ -230,10 +240,10 @@ export const BOT_CREATE_OFFER_METHOD = defineMethod({
         message: `Your owner already has a bot named ${proposal.name}; no card was shown. Pick another name.`
       }
     }
-    refuseBotGroupRoomCard(callerSessionId)
+    refuseBotGroupRoomCard(sessionId)
     const host = getStructuredAgentSessionHost()
     // Null for a session this host doesn't run.
-    const chat = await host?.captureAgentStartDestination(callerSessionId)
+    const chat = await host?.captureAgentStartDestination(sessionId)
     if (!host || !chat) {
       throw new InvalidArgumentError('Run this from your chat in Orca.')
     }

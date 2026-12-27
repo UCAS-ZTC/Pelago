@@ -15,25 +15,35 @@ import { LOOK_AROUND_REFUSAL } from '../../../bots/bot-look-around-policy'
 import { refuseBotGroupRoomCard } from '../../../bots/bot-group-session-access'
 import { getStructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
-import { assertBotCliSelfTarget, assertNonBrowserNonPluginCaller } from './bots-caller-gates'
+import {
+  assertBotCliSelfTarget,
+  assertNonBrowserNonPluginCaller,
+  resolveBotForBotCliSession,
+  resolveBotSessionIdFromRpcContext
+} from './bots-caller-gates'
 
 function callingBot(
   context: RpcContext,
-  callerSessionId: string
+  callerSessionId: string | undefined
 ) {
   assertNonBrowserNonPluginCaller(context, "Run this from a bot's chat.")
   const { runtime, pairedDeviceId } = context
   runtime.bots.assertEnabled()
+  const sessionId = resolveBotSessionIdFromRpcContext(context, callerSessionId)
   // A session id names a chat only on its own host.
-  const bot = pairedDeviceId === undefined ? botOfSession(runtime.bots, callerSessionId) : null
+  const bot =
+    botOfSession(runtime.bots, sessionId) ??
+    (typeof runtime.bots.enabled === 'function'
+      ? resolveBotForBotCliSession(runtime, sessionId, pairedDeviceId)
+      : null)
   if (!bot) {
     throw new InvalidArgumentError("Run this from a bot's chat.")
   }
   assertBotCliSelfTarget(bot.id, context, 'A bot can only post import cards to its own chat.')
-  if (runtime.lookAround.botOfLook(callerSessionId)) {
+  if (runtime.lookAround.botOfLook(sessionId)) {
     throw new InvalidArgumentError(LOOK_AROUND_REFUSAL)
   }
-  return bot
+  return { bot, sessionId }
 }
 
 async function writeCard(sessionId: string, body: AgentJournalPlainStatusItem, kind: string) {
@@ -71,9 +81,9 @@ export const BOT_IMPORT_METHODS = [
     permission: 'workspace',
     params: BotImportPlanCard,
     handler: async ({ callerSessionId, plan }, context) => {
-      const bot = callingBot(context, callerSessionId)
+      const { bot, sessionId } = callingBot(context, callerSessionId)
       await writeCard(
-        callerSessionId,
+        sessionId,
         botImportPlanBody({ ...plan, botId: bot.id }),
         'bot-import-plan'
       )
@@ -88,9 +98,9 @@ export const BOT_IMPORT_METHODS = [
     permission: 'workspace',
     params: BotImportDoneCard,
     handler: async ({ callerSessionId, done }, context) => {
-      const bot = callingBot(context, callerSessionId)
+      const { bot, sessionId } = callingBot(context, callerSessionId)
       await writeCard(
-        callerSessionId,
+        sessionId,
         botImportDoneBody({ ...done, botId: bot.id }),
         'bot-import-done'
       )

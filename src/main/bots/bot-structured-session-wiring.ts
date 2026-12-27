@@ -1,16 +1,10 @@
 // A host's structured-session wiring for bots: preambles, own tools, the turn context, and look-around turns.
 import type { Bot } from '../../shared/bot-types'
-import type { ModelFabricSelectionRef } from '../../shared/model-fabric/model-fabric-identifiers'
 import { createBotModelFabricSessionWiring } from './bot-model-fabric-wiring'
 import { BoundedMap } from '../../shared/collections/bounded-map'
-import type { KnownPairedBotRoster } from './paired-bot-rosters'
-import type { StructuredAgentSessionRuntimeDeps } from '../runtime/agent-session/installation/structured-agent-session-runtime-contract'
 import { botHomeFolder, localBotHomeFilesystem } from './bot-home'
 import { ztcBotHostMcpEnabled } from '../../shared/ztc-bot-host-mcp-default'
-import type { BotChatRow } from '../../shared/bots/bot-chat-row'
 import { createBotLookupIndex } from '../../shared/bots/bot-lookup-index'
-import type { BotLookAroundStore } from './bot-look-around-store'
-import type { BotTurnNoteRead } from './bot-active-work'
 import {
   sessionHostMcpChanges,
   sessionLaunchToolsChanged,
@@ -21,24 +15,16 @@ import {
 import { sessionHostMcpDelivered } from '../mcp-servers/session-host-mcp-delivery'
 import { createBotTurnContext } from './bot-turn-context'
 import { withZtcSharedTurnContext } from './ztc-shared/ztc-shared-turn-sync'
-import {
-  appendSharedDeliverablesSection,
-  resolveSharedDeliverableZonesForBot
-} from './pelago-shared-deliverables'
-import {
-  appendZtcTeamRoster,
-  syncZtcSharedSkillsForBot
-} from './ztc-shared/ztc-shared-defaults-and-skills'
+import { syncZtcSharedSkillsForBot } from './ztc-shared/ztc-shared-defaults-and-skills'
 import { ztcBotSharedSkillsEnabled } from '../../shared/ztc-bots/ztc-shared-bot-contract'
-import type { TurnEndedVerdict } from '../native-chat/agent-session-wire/structured-agent-session-turn-context'
-import type { BotChatJournal } from './bot-turn-rows'
-import type { BotRecentChatsSection } from './bot-recent-chats'
-import { BOT_FIRST_RUN_RULES, botSessionAgent } from './bot-preamble'
+import { resolveBotFirstRunRules } from './bot-preamble'
 import { linkBotOwnSkills } from './bot-own-skills'
-import { botSessionInstructions } from './bot-session-instructions'
+import {
+  resolveWiredBotSessionInstructions,
+  type BotStructuredSessionWiringDeps,
+  type BotStructuredSessionWiringResult
+} from './bot-structured-session-instructions'
 import { createBotSessionMentions } from './bot-session-mentions'
-import type { BotController } from './bot-controller'
-import type { BotWorkRecord } from './bot-work-record'
 import {
   botLinkedSkillsFolder,
   linkedSkillListing,
@@ -49,20 +35,10 @@ import {
   NO_LINKED_SKILLS,
   type LinkedSkills
 } from '../native-chat/native-chat-skill-roots'
-import type { FolderWorkspace } from '../../shared/folder-workspaces/folder-workspace-types'
-import type { ProjectGroup } from '../../shared/project/groups/project-group-types'
-import type { Repo } from '../../shared/repository/repo-types'
-import type { PelagoDepartmentRecord } from '../../shared/ztc-bots/pelago-department-schema'
-import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
 import { isNativeLocalLocation } from '../../shared/execution-host/execution-host'
 import { mintPelagoDirectBotIdentityTools } from '../pelago-direct/pelago-direct-bot-token'
-import { buildPelagoEmployeeIdePersona } from './pelago-employee-ide-persona'
-import {
-  appendRegisteredWorkspacesSection,
-  createStoreRegisteredWorkspacesLister,
-  type RegisteredReadableWorkspace
-} from './pelago-registered-workspaces'
+import { createStoreRegisteredWorkspacesLister } from './pelago-registered-workspaces'
 
 /** The agents that reload a watched skills folder mid-chat (checked on Claude 2.1.319, Codex 0.163). */
 const LIVE_SKILLS_PROVIDERS = new Set(['claude', 'codex'])
@@ -70,78 +46,9 @@ const LIVE_SKILLS_PROVIDERS = new Set(['claude', 'codex'])
 /** A bot as the session host's wiring sees it. */
 export type WiredBot = Bot
 
-export function botStructuredSessionWiring(deps: {
-  /** The host's bots, and its projects, which bots link for skills. */
-  store: () => {
-    getBots?: () => readonly Bot[]
-    getRepos: () => readonly Repo[]
-    getFolderWorkspaces?: () => readonly FolderWorkspace[]
-    getProjectGroups?: () => readonly ProjectGroup[]
-    getSettings?: () => { pelagoDefaultModelFabric?: ModelFabricSelectionRef | null; uiLanguage?: string }
-  }
-  /** First-run setup's end, and each bot's MEMORY.md as Orca last recorded it. */
-  bots: Pick<BotController, 'endFirstRun' | 'memory'>
-  /** The bot's chats as a turn end reads them. */
-  chats: BotChatJournal
-  /** Which worker a turn's conversation handed its code work to. */
-  work: Pick<BotWorkRecord, 'turnNote' | 'handedOver' | 'turnEnded'>
-  lookAround: Pick<BotLookAroundStore, 'botOfLook' | 'botOfTidyUp' | 'lookTurnIsQuiet'>
-  /** A turn ended: one that worked on another bot's request and left it unanswered tells that bot. */
-  requestTurnEnded?: (sessionId: string, turnId: string, ended?: TurnEndedVerdict) => void
-  /** A turn's reply is final, before work it started finishes: a group member's goes to its room. */
-  turnReplied: (sessionId: string, turnId: string) => void
-  /** The bots the host holds when this is installed; none when it has no store yet. */
-  botsAtInstall?: readonly Bot[]
-  /** What the bot's other chats did lately, as a turn of this chat may hear of it. */
-  recentChats?: (botId: string, sessionId: string) => Promise<BotRecentChatsSection | null>
-  /** The every-fifth-turn note on questions an owner chat left unanswered; null on other turns. */
-  unansweredQuestionNote?: BotTurnNoteRead
-  /** A bot's chats on this host, each with whether it takes mail, as `sessionId` asks. */
-  botChats?: (bot: Bot, sessionId: string) => Promise<readonly BotChatRow[]>
-  /** The bots on these paired servers as last read, without waiting on the network. */
-  pairedBotRosters?: (servers: ReadonlySet<string>) => Promise<readonly KnownPairedBotRoster[]>
-  /** A paired computer's name while it is connected; null otherwise. */
-  clientName?: (installationId: string) => string | null
-  /** Moves saved values an older Orca left behind out of reach; a launch waits for it. */
-  scrubToolSecrets?: (bot: Bot) => Promise<void>
-  /** Pelago company departments for effective reporting line & department charter/memory injection. */
-  listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
-  /** Owner-registered non-bot local workspaces readable by bot sessions (read-only). */
-  listRegisteredWorkspaces?: () => Promise<readonly RegisteredReadableWorkspace[]>
-  /** Persists a VerifiedArtifact produced inside Pelago Direct turns. */
-  saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
-  loadVerifiedArtifact?: (
-    artifactId: string,
-    caller: {
-      botId?: string | null
-      sessionId: string
-      actsForOwner?: boolean
-      isStructuredWorkerSession?: boolean
-    }
-  ) => Promise<PelagoVerifiedArtifact | null>
-  /** Returns false when a bot session acts for an external teammate or connector origin. */
-  readSessionActsForOwner?: (sessionId: string) => boolean
-}): Required<
-  Pick<
-    StructuredAgentSessionRuntimeDeps,
-    | 'resolveSessionInstructions'
-    | 'resolveSessionToolServers'
-    | 'launchTools'
-    | 'resolveSessionLinkedSkills'
-    | 'prepareSessionLinkedSkills'
-    | 'reportSessionLinkedSkills'
-    | 'prepareSessionLaunch'
-    | 'turnContext'
-    | 'readOnlySession'
-    | 'quietTurnEnd'
-    | 'isBotHome'
-  >
-> &
-  ReturnType<typeof createBotModelFabricSessionWiring> &
-  Pick<
-    StructuredAgentSessionRuntimeDeps,
-    'readSessionActsForOwner' | 'readUiLanguage' | 'listRegisteredWorkspaces'
-  > {
+export function botStructuredSessionWiring(
+  deps: BotStructuredSessionWiringDeps
+): BotStructuredSessionWiringResult {
   const lookup = createBotLookupIndex(() => deps.store().getBots?.() ?? [])
   const botById = (botId: string): Bot | undefined => lookup.byId(botId)
   /** Only a new bot's Chat runs first run; its automations and threads run in the same home without. */
@@ -161,7 +68,8 @@ export function botStructuredSessionWiring(deps: {
     createBotTurnContext(
       localBotHomeFilesystem,
       {
-        rules: (botId, sessionId) => (inFirstRun(botId, sessionId) ? BOT_FIRST_RUN_RULES : null),
+        rules: (botId, sessionId, soul) =>
+          inFirstRun(botId, sessionId) ? resolveBotFirstRunRules(botById(botId), soul) : null,
         ownerTurnEnded: (botId, sessionId) => {
           if (inFirstRun(botId, sessionId)) {
             void deps.bots.endFirstRun(botId).catch(() => {})
@@ -237,42 +145,21 @@ export function botStructuredSessionWiring(deps: {
     clientName: deps.clientName
   })
   return {
-    resolveSessionInstructions: async (record, launchDirectory, linkedSkills, eachStart) => {
-      const homeBot = homeBotOfRecord(record)
-      if (!homeBot) {
-        const personaBot = personaBotOfRecord(record)
-        if (!personaBot) {
-          return linkedSkills?.trim() ? linkedSkills : null
-        }
-        const departments = deps.listDepartments ? await deps.listDepartments().catch(() => []) : []
-        return buildPelagoEmployeeIdePersona({
-          bot: personaBot,
-          departments,
-          linkedSkills
-        })
-      }
-      const base = await botSessionInstructions(turnContext, [homeBot], { ...record, instructionsEachStart: eachStart }, launchDirectory, linkedSkills)
-      const withRoster = await appendZtcTeamRoster(
-        base,
-        homeBot,
-        deps.store().getBots?.() ?? [],
-        deps.listDepartments,
-        readUiLanguage(),
-        botSessionAgent(homeBot.agent, record.provider)
-      )
-      if (!withRoster || !deps.readSessionActsForOwner?.(record.sessionId)) {
-        return withRoster
-      }
-      const departments = deps.listDepartments ? await deps.listDepartments().catch(() => []) : []
-      const sharedZones = await resolveSharedDeliverableZonesForBot({
-        bot: homeBot,
-        actsForOwner: true,
-        sessionId: record.sessionId,
-        departments
-      }).catch(() => [])
-      const withShared = appendSharedDeliverablesSection(withRoster, sharedZones)
-      return appendRegisteredWorkspacesSection(withShared, await listRegisteredWorkspaces().catch(() => []))
-    },
+    resolveSessionInstructions: (record, launchDirectory, linkedSkills, eachStart) =>
+      resolveWiredBotSessionInstructions({
+        record,
+        launchDirectory,
+        linkedSkills,
+        eachStart,
+        homeBot: homeBotOfRecord(record),
+        personaBot: personaBotOfRecord(record),
+        allBots: deps.store().getBots?.() ?? [],
+        turnContext,
+        listDepartments: deps.listDepartments,
+        listRegisteredWorkspaces,
+        readUiLanguage,
+        readSessionActsForOwner: deps.readSessionActsForOwner
+      }),
     // The agent turned its roots down after launch: its next turn gets the list.
     reportSessionLinkedSkills: (sessionId, linkedSkills) => {
       // Later links reach it as a list with paths; an empty folder left it nothing to resend.

@@ -12,6 +12,10 @@ import { resolveGoogleConnect } from '../../../google/google-connect-slot'
 import { readGoogleDefaultAccount } from '../../../google/google-credential-store'
 import { botOfSession } from '../../../bots/bot-session-tabs'
 import { defineMethod, InvalidArgumentError } from '../core'
+import {
+  resolveBotForBotCliSession,
+  resolveBotSessionIdFromRpcContext
+} from './bots-caller-gates'
 import { CONNECTOR_ACT_METHOD } from './connector-act'
 
 type Workspaces = Pick<BotConnectorsView, 'workspaces' | 'workspacesNote'>
@@ -41,14 +45,19 @@ export const BOT_CONNECTORS_METHOD = defineMethod({
   handler: async ({ callerSessionId }, context): Promise<BotConnectorsView> => {
     const { runtime, pairedDeviceId } = context
     runtime.bots.assertEnabled()
+    const sessionId = resolveBotSessionIdFromRpcContext(context, callerSessionId)
     // A session id names a chat only on its own host.
-    const bot = pairedDeviceId === undefined ? botOfSession(runtime.bots, callerSessionId) : null
+    const bot =
+      botOfSession(runtime.bots, sessionId) ??
+      (typeof runtime.bots.enabled === 'function'
+        ? resolveBotForBotCliSession(runtime, sessionId, pairedDeviceId)
+        : null)
     if (!bot) {
       throw new InvalidArgumentError("Run this from a bot's chat.")
     }
     // The cloud's own words when it can't answer: signed out, not connected yet, or an older cloud.
     const act = (verb: 'capabilities' | 'places') =>
-      CONNECTOR_ACT_METHOD.handler({ sessionId: callerSessionId, verb, args: {} }, context)
+      CONNECTOR_ACT_METHOD.handler({ sessionId, verb, args: {} }, context)
     const [gh, capabilities, places] = await Promise.all([
       readGhSignIn(),
       act('capabilities').catch((error: unknown) => (error instanceof Error ? error : null)),

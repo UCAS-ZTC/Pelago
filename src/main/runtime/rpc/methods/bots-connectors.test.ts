@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { formatBotConnectors } from '../../../../shared/bots/bot-connectors-view'
 import type { RpcContext } from '../core'
+import { attachBotCliAuthToContext } from '../server/bot-cli-auth-tokens'
+import { resolveBotSessionIdFromRpcContext } from './bots-caller-gates'
 import { BOT_CONNECTORS_METHOD } from './bots-connectors'
 
 vi.mock('node:os', async (importOriginal) => ({
@@ -65,5 +67,52 @@ describe('orca bot connectors', () => {
     expect(await gitHubLine(false)).toBe(
       "GitHub: `gh`, as your owner. Orca couldn't read gh's sign-in on this computer; `gh auth status` shows it."
     )
+  })
+
+  it('succeeds via transport-bound bot-cli session auth when callerSessionId is absent (Antigravity case) and fails closed on unauthenticated or mismatched calls', async () => {
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: minimal runtime stub for bots.connectors.
+    const makeCtx = (pairedDeviceId?: string) =>
+      ({
+        caller: { kind: 'local-cli' },
+        ...(pairedDeviceId ? { pairedDeviceId } : {}),
+        runtime: {
+          bots: { assertEnabled: () => {} },
+          linearStatus: async () => ({ connected: false }),
+          servesWithoutWindow: () => false
+        }
+      }) as unknown as RpcContext
+
+    // 1. Transport-bound session auth without callerSessionId -> succeeds!
+    const transportCtx = makeCtx()
+    attachBotCliAuthToContext(transportCtx, { kind: 'session', sessionId: 'sess-agy-chief' })
+    const view = await BOT_CONNECTORS_METHOD.handler({}, transportCtx)
+    expect(view.bot).toBe('Ada')
+
+    // 2. Matching explicit callerSessionId -> succeeds!
+    expect(resolveBotSessionIdFromRpcContext(transportCtx, 'sess-agy-chief')).toBe('sess-agy-chief')
+
+    // 3. Mismatched callerSessionId -> fails closed (anti-spoofing)!
+    await expect(
+      BOT_CONNECTORS_METHOD.handler({ callerSessionId: 'sess-other-bot' }, transportCtx)
+    ).rejects.toThrow('callerSessionId does not match the authenticated bot session.')
+
+    // 4. shared-tool-process bot-cli auth -> fails closed!
+    const sharedProcCtx = makeCtx()
+    attachBotCliAuthToContext(sharedProcCtx, { kind: 'shared-tool-process', sessionId: null })
+    await expect(BOT_CONNECTORS_METHOD.handler({}, sharedProcCtx)).rejects.toThrow(
+      "Run this from a bot's chat."
+    )
+
+    // 5. Unauthenticated (no botCliAuth & no callerSessionId) -> fails closed!
+    const unauthCtx = makeCtx()
+    await expect(BOT_CONNECTORS_METHOD.handler({}, unauthCtx)).rejects.toThrow(
+      "Run this from a bot's chat."
+    )
+
+    // 6. Paired device -> fails closed even with callerSessionId!
+    const pairedCtx = makeCtx('device-remote-1')
+    await expect(
+      BOT_CONNECTORS_METHOD.handler({ callerSessionId: 'chat-1' }, pairedCtx)
+    ).rejects.toThrow("Run this from a bot's chat.")
   })
 })

@@ -62,7 +62,7 @@ export type BotLookAroundSetParams = z.infer<typeof BotLookAroundSet>
 export const BotConnectorOffer = lazyZodSchema(() =>
   z
     .object({
-      callerSessionId: requiredString('Run this from your chat.'),
+      callerSessionId: OptionalString,
       source: z.enum(OFFER_SOURCES),
       workspace: z.string().trim().min(1).max(200).optional()
     })
@@ -76,7 +76,7 @@ export type BotConnectorOfferParams = z.infer<typeof BotConnectorOffer>
 
 export const BotConnectors = lazyZodSchema(() =>
   z.object({
-    callerSessionId: requiredString("Run this from a bot's chat.")
+    callerSessionId: OptionalString
   })
 )
 

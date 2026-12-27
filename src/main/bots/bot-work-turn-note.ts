@@ -3,7 +3,7 @@ import {
   sessionWorkerIsRunning,
   type OrchestrationSessionWorkerState
 } from '../../shared/orchestration-session-workers'
-import { BOT_ORCA_CLI } from './bot-preamble'
+import { BOT_ORCA_CLI } from './bot-cli-command'
 import type { BotWorkCheck } from './bot-work-types'
 
 const STATE_WORDS: Record<OrchestrationSessionWorkerState, string> = {

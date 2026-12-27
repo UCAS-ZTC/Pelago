@@ -6,7 +6,7 @@ import { type BotItem, isBotItemSnoozed, isLiveBotItemWorker } from '../../share
 import type { AgentJournalMessageItem } from '../../shared/agent-session/journal/agent-session-journal-types'
 import type { BotWorkerSummary } from '../../shared/bots/bot-work-list'
 import { fenceQuotedText } from '../../shared/quoted-text-fence'
-import { BOT_ORCA_CLI } from './bot-preamble'
+import { BOT_ORCA_CLI } from './bot-cli-command'
 import { cleanBotWorkText } from './bot-work-turn-note'
 
 export const BOT_ACTIVE_WORK = { rows: 12, chars: 1_500, titleChars: 60, prsPerItem: 3 } as const

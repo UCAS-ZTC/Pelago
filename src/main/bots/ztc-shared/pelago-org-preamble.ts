@@ -22,7 +22,7 @@ import {
   normalizeBotOrg
 } from '../../../shared/ztc-bots/pelago-org-tree'
 import { botHomeFolder, type BotHomeFilesystem } from '../bot-home'
-import { BOT_ORCA_CLI } from '../bot-preamble'
+import { BOT_ORCA_CLI } from '../bot-cli-command'
 import {
   buildIsolatedCodeChangesHint,
   buildPelagoHierarchyCommandHints

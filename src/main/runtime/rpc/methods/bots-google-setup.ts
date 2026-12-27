@@ -32,7 +32,8 @@ import { getContextBotCliAuth } from '../server/bot-cli-auth-tokens'
 import {
   assertBotManagementOwner,
   assertNonBrowserNonPluginCaller,
-  resolveBotForBotCliSession
+  resolveBotForBotCliSession,
+  resolveBotSessionIdFromRpcContext
 } from './bots-caller-gates'
 import {
   applied,
@@ -73,12 +74,11 @@ export function whose(
     throw new InvalidArgumentError('Only the owner or the bot itself can manage Google setup.')
   }
   if (botCliAuth?.kind === 'session') {
-    const authSessionId = botCliAuth.sessionId
-    if (params.callerSessionId && params.callerSessionId !== authSessionId) {
-      throw new InvalidArgumentError(
-        'callerSessionId does not match the authenticated bot session.'
-      )
-    }
+    const authSessionId = resolveBotSessionIdFromRpcContext(
+      context,
+      params.callerSessionId,
+      'Only the owner or the bot itself can manage Google setup.'
+    )
     if (runtime.lookAround?.botOfTidyUp?.(authSessionId)) {
       throw new InvalidArgumentError(REPLY_ONLY_REFUSAL)
     }
@@ -253,7 +253,9 @@ export const GOOGLE_SETUP_METHODS = [
       const { botId, actor } = whose(params, context)
       const botCliAuth = getContextBotCliAuth(context)
       const effectiveSessionId =
-        botCliAuth?.kind === 'session' ? botCliAuth.sessionId : params.callerSessionId
+        botCliAuth?.kind === 'session'
+          ? resolveBotSessionIdFromRpcContext(context, params.callerSessionId)
+          : params.callerSessionId
       if (actor === 'bot' && params.change.action === 'start' && !params.change.newApp) {
         const routed = await routeBotStart(context, botId, effectiveSessionId)
         if (routed) {

@@ -18,7 +18,12 @@ import { refuseBotGroupRoomCard } from '../../../bots/bot-group-session-access'
 import { getStructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { defineMethod, InvalidArgumentError } from '../core'
-import { assertBotCliSelfTarget, assertNonBrowserNonPluginCaller } from './bots-caller-gates'
+import {
+  assertBotCliSelfTarget,
+  assertNonBrowserNonPluginCaller,
+  resolveBotForBotCliSession,
+  resolveBotSessionIdFromRpcContext
+} from './bots-caller-gates'
 import { orcaSignInServer } from '../../../bots/orca-sign-in-server'
 import {
   connectorOfferThreadNote,
@@ -36,7 +41,13 @@ function offeringBot(
   pairedDeviceId: string | undefined
 ): Bot {
   // A session id names a chat only on its own host.
-  const bot = pairedDeviceId === undefined ? botOfSession(runtime.bots, callerSessionId) : null
+  const bot =
+    pairedDeviceId === undefined
+      ? (botOfSession(runtime.bots, callerSessionId) ??
+        (typeof runtime.bots.enabled === 'function'
+          ? resolveBotForBotCliSession(runtime, callerSessionId, pairedDeviceId)
+          : null))
+      : null
   if (!bot) {
     throw new InvalidArgumentError("Run this from a bot's chat.")
   }
@@ -158,7 +169,8 @@ export const BOT_CONNECTOR_OFFER_METHOD = defineMethod({
         'Cloud connector offers are disabled in standalone Pelago mode. Enable Orca Cloud compatibility in Settings → Advanced to connect Slack, Linear, GitHub, or Google.'
       )
     }
-    const bot = offeringBot(runtime, callerSessionId, pairedDeviceId)
+    const sessionId = resolveBotSessionIdFromRpcContext(context, callerSessionId)
+    const bot = offeringBot(runtime, sessionId, pairedDeviceId)
     assertBotCliSelfTarget(bot.id, context, 'A bot can only offer connectors from its own chat.')
     const signIn = signInOfferReply(
       bot,
@@ -170,7 +182,7 @@ export const BOT_CONNECTOR_OFFER_METHOD = defineMethod({
       if (signIn.offered) {
         const card = await offerConnectorCard(
           runtime,
-          callerSessionId,
+          sessionId,
           bot,
           { botId: bot.id, source, signIn: true },
           signIn.message
@@ -199,7 +211,7 @@ export const BOT_CONNECTOR_OFFER_METHOD = defineMethod({
     if (reply.offered) {
       const card = await offerConnectorCard(
         runtime,
-        callerSessionId,
+        sessionId,
         bot,
         {
           botId: bot.id,

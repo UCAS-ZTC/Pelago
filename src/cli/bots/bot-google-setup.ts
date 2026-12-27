@@ -1,9 +1,5 @@
 // `orca bot google-setup …`: the bot moves its Google setup run; Orca draws the cards from it.
 import {
-  readInjectedAgentSessionId,
-  readInjectedBotToken
-} from '../../shared/agent-session/lifecycle/launch/agent-session-caller-env'
-import {
   currentGoogleSetupStep,
   GOOGLE_SETUP_STEPS,
   type GoogleSetupRun
@@ -18,17 +14,13 @@ import { getOptionalStringFlag, getRequiredStringFlag } from '../arguments/flags
 import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { callBots } from './bot'
+import { requireBotChatCallerWithToken } from './bot-chat-caller'
 
 type Change = Record<string, unknown> & { action: string }
 
-/** The bot run's token names the bot; its chat id says where it ran. */
-function botCaller(): { botToken?: string; callerSessionId: string } {
-  const id = readInjectedAgentSessionId()
-  if (!id) {
-    throw new RuntimeClientError('invalid_argument', "Run this from a bot's chat.")
-  }
-  const botToken = readInjectedBotToken()
-  return { ...(botToken ? { botToken } : {}), callerSessionId: id }
+/** The bot run's token names the bot; its chat id (or transport auth) says where it ran. */
+function botCaller(): { botToken?: string; callerSessionId?: string } {
+  return requireBotChatCallerWithToken()
 }
 
 type SetupRead = {

@@ -126,6 +126,39 @@ export function resolveBotForBotCliSession(
   return workspaceId ? botOfHomeWorkspace(runtime.bots.list(), workspaceId) : null
 }
 
+/**
+ * Resolves the calling bot session ID from transport-bound bot-cli auth first,
+ * falling back to `explicitCallerSessionId` only when no transport bot-cli auth is present.
+ * Fail-closed: rejects `shared-tool-process`, mismatched explicit session IDs, paired devices,
+ * and calls missing both transport session auth and an explicit callerSessionId.
+ */
+export function resolveBotSessionIdFromRpcContext(
+  context: RpcContext,
+  explicitCallerSessionId?: string | null,
+  refusal = "Run this from a bot's chat."
+): string {
+  const explicit = explicitCallerSessionId?.trim() || undefined
+  const botCliAuth = getContextBotCliAuth(context)
+  if (botCliAuth !== null) {
+    if (botCliAuth.kind !== 'session') {
+      throw new InvalidArgumentError(refusal)
+    }
+    if (explicit !== undefined && explicit !== botCliAuth.sessionId) {
+      throw new InvalidArgumentError(
+        'callerSessionId does not match the authenticated bot session.'
+      )
+    }
+    if (context.pairedDeviceId !== undefined) {
+      throw new InvalidArgumentError(refusal)
+    }
+    return botCliAuth.sessionId
+  }
+  if (context.pairedDeviceId !== undefined || !explicit) {
+    throw new InvalidArgumentError(refusal)
+  }
+  return explicit
+}
+
 /** Rejects any bot-cli session attempting to mutate a different bot record (lateral escalation). */
 export function assertBotCliSelfTarget(
   targetBotId: string,

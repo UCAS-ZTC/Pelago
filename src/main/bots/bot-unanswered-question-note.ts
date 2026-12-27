@@ -9,7 +9,7 @@ import {
   readBotConversationActsFor,
   type BotConversationActsForSources
 } from './bot-conversation-acts-for'
-import { BOT_ORCA_CLI } from './bot-preamble'
+import { BOT_ORCA_CLI } from './bot-cli-command'
 import { fenceQuotedText } from '../../shared/quoted-text-fence'
 import type { BotNeedsYouItem, BotTurnNote } from './bot-active-work'
 

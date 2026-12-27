@@ -6,7 +6,7 @@ import { effectiveBotAuthority } from '../../../shared/ztc-bots/pelago-org-autho
 import type { PelagoGovernancePolicy } from '../../../shared/ztc-bots/pelago-org-schema'
 import type { ResolvedPelagoOrgTerminology } from '../../../shared/ztc-bots/pelago-org-terminology'
 import { normalizeBotOrg } from '../../../shared/ztc-bots/pelago-org-tree'
-import { BOT_ORCA_CLI } from '../bot-preamble'
+import { BOT_ORCA_CLI } from '../bot-cli-command'
 
 export function buildIsolatedCodeChangesHint(useNativeCollab = false): string {
   if (useNativeCollab) {
@@ -44,6 +44,16 @@ export function buildPelagoHierarchyCommandHints(input: {
         `- **Configure subordinates**: \`${BOT_ORCA_CLI} bot configure --bot <subordinate> --append-soul "<rule>" [--inherit-soul true|false] [--paused true|false]\`.`
       )
     }
+  }
+
+  if (auth.manageSubordinates && (selfOrg.role === 'chief' || selfOrg.role === 'lead')) {
+    const createNote =
+      policy === 'approval' || !auth.allowAutoCreateSubordinates
+        ? ' (queues for owner approval under active governance policy)'
+        : ''
+    hints.push(
+      `- **Onboard subordinates**: \`${BOT_ORCA_CLI} bot create --name "<name>" --purpose "<one sentence>" [--role member|lead] [--dept <dept>] [--agent <agent>]\`${createNote}.`
+    )
   }
 
   if (auth.manageSharedHub) {

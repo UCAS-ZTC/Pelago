@@ -25,7 +25,7 @@ import { BotProposalSchema, BotProposalSeedSchema } from '../bots/bot-proposal'
 import { BotLookAroundSchema } from '../bots/bot-look-around'
 import { BotLaunchSchema } from '../bots/bot-launch'
 import { BOT_OFFER_ALREADY_ANSWERED, BotOfferAnswerUpdateSchema } from '../bots/bot-offer-answers'
-import { OptionalBoolean, requiredString } from './rpc-param-primitives'
+import { OptionalBoolean, OptionalString, requiredString } from './rpc-param-primitives'
 import { ACCESS_REQUEST_TOKEN_PATTERN } from '../connector-bot-access-contract'
 import { ModelFabricSelectionSchema } from '../model-fabric/model-fabric-schemas'
 import { PelagoBotOrgSchema } from '../ztc-bots/pelago-org-schema'
@@ -123,7 +123,7 @@ export const BotCreate = lazyZodSchema(() =>
 export const BotCreateOfferRequest = lazyZodSchema(() =>
   BotProposalSchema.omit({ mascot: true, destination: true })
     .extend({
-      callerSessionId: requiredString("Run this from a bot's chat."),
+      callerSessionId: OptionalString,
       on: z
         .string()
         .refine((value) => value.trim().length > 0, 'Missing saved Orca server for --on.')

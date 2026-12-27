@@ -1,7 +1,6 @@
 // `orca bot create --offer`: shows the owner a card proposing a new bot, which creates nothing until
 // they press Create bot. Creating a bot is the owner's, in Orca.
 import * as z from 'zod'
-import { readInjectedAgentSessionId } from '../../shared/agent-session/lifecycle/launch/agent-session-caller-env'
 import { BOT_AGENTS, isBotAgent, type BotAgent } from '../../shared/bot-types'
 import {
   BOTS_CREATE_OFFER_AGENT_RUNTIME_CAPABILITY,
@@ -26,6 +25,7 @@ import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
 import type { RuntimeClient } from '../runtime/client'
 import { callBots } from './bot'
+import { requireBotChatCaller } from './bot-chat-caller'
 import { pelagoCliBotCaller } from './pelago-governance'
 import { WORKTREE_PS_SINCE_READ_LIMIT } from '../workspaces/worktree-ps-recent'
 import { readWorktreePsAcrossServers } from '../workspaces/worktree-ps-fleet'
@@ -127,10 +127,7 @@ function createOffer(
 }
 
 async function offer({ flags, client, json }: Parameters<CommandHandler>[0]): Promise<void> {
-  const callerSessionId = readInjectedAgentSessionId()
-  if (!callerSessionId) {
-    throw new RuntimeClientError('invalid_argument', "Run this from a bot's chat.")
-  }
+  const caller = requireBotChatCaller()
   const agent = agentFlag(getOptionalStringFlag(flags, 'agent'))
   const on = flags.has('on') ? getRequiredStringFlag(flags, 'on') : undefined
   const templateId = getOptionalStringFlag(flags, 'template')
@@ -159,7 +156,7 @@ async function offer({ flags, client, json }: Parameters<CommandHandler>[0]): Pr
   const does = field('does')
   const reports = field('reports')
   const result = await createOffer(client, {
-    callerSessionId,
+    ...caller,
     name:
       getOptionalStringFlag(flags, 'name') ??
       template?.name ??

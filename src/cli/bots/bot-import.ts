@@ -3,7 +3,6 @@
 import { readdir, readFile, realpath, stat } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import type { z } from 'zod'
-import { readInjectedAgentSessionId } from '../../shared/agent-session/lifecycle/launch/agent-session-caller-env'
 import { BOT_IMPORT_APP_LABELS, type BotImportSource } from '../../shared/bots/bot-import'
 import {
   BotImportDoneInputSchema,
@@ -16,15 +15,8 @@ import { getRequiredStringFlag } from '../arguments/flags'
 import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { callBots } from './bot'
+import { requireBotChatCaller } from './bot-chat-caller'
 import { resolveCallerFilePath } from '../arguments/caller-file-path'
-
-function requireCaller(): string {
-  const callerSessionId = readInjectedAgentSessionId()
-  if (!callerSessionId) {
-    throw new RuntimeClientError('invalid_argument', "Run this from a bot's chat.")
-  }
-  return callerSessionId
-}
 
 /** The --file JSON, checked here so a mistake names the field rather than failing on the host. */
 async function readCardFile<T>(path: string, schema: z.ZodType<T>): Promise<T> {
@@ -140,19 +132,19 @@ export const BOT_IMPORT_HANDLERS: Record<string, CommandHandler> = {
     )
   },
   'bot import plan': async ({ flags, client, json }) => {
-    const callerSessionId = requireCaller()
+    const caller = requireBotChatCaller()
     const plan = await readCardFile(getRequiredStringFlag(flags, 'file'), BotImportPlanInputSchema)
     const result = await callBots<{ message: string }>(client, 'bots.import.plan', {
-      callerSessionId,
+      ...caller,
       plan
     })
     printResult(result, json, (value) => value.message)
   },
   'bot import done': async ({ flags, client, json }) => {
-    const callerSessionId = requireCaller()
+    const caller = requireBotChatCaller()
     const done = await readCardFile(getRequiredStringFlag(flags, 'file'), BotImportDoneInputSchema)
     const result = await callBots<{ message: string }>(client, 'bots.import.done', {
-      callerSessionId,
+      ...caller,
       done
     })
     printResult(result, json, (value) => value.message)

@@ -5,7 +5,7 @@ import { cleanBotMemoryLabel } from '../../shared/bots/bot-memory-source'
 import { fenceQuotedText, inlineUntrusted } from '../../shared/quoted-text-fence'
 import { botMessageBody, type BotRunFields } from './bot-run-message-body'
 import { botGroupPostLabel } from './bot-group-post-label'
-import { BOT_ORCA_CLI } from './bot-preamble'
+import { BOT_ORCA_CLI } from './bot-cli-command'
 import { automationRunMemoryLabel } from './bot-turn-source'
 
 export type BotGroupTurnMemberInfo = {

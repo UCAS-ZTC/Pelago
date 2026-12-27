@@ -7,7 +7,7 @@ import { fenceQuotedText, inlineUntrusted } from '../../shared/quoted-text-fence
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { readBotChats } from '../runtime/rpc/methods/bots-chats'
 import { readSharedBotChatTree } from './bot-chat-tree-host'
-import { BOT_ORCA_CLI } from './bot-preamble'
+import { BOT_ORCA_CLI } from './bot-cli-command'
 
 export const BOT_RECENT_CHATS = {
   max: 10,

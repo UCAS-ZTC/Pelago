@@ -10,7 +10,11 @@ import type { OrcaRuntimeService } from '../../orca-runtime'
 import { isAgentRpcCaller } from '../callers/rpc-caller-identity'
 import { InvalidArgumentError, type RpcContext } from '../core'
 import { getContextBotCliAuth } from '../server/bot-cli-auth-tokens'
-import { assertNonBrowserNonPluginCaller } from './bots-caller-gates'
+import {
+  assertNonBrowserNonPluginCaller,
+  resolveBotForBotCliSession,
+  resolveBotSessionIdFromRpcContext
+} from './bots-caller-gates'
 
 function refuseReadOnlySessionForComposio(
   runtime: Pick<OrcaRuntimeService, 'lookAround'>,
@@ -87,27 +91,32 @@ export function setupBot(
   runtime.bots.assertEnabled()
   const botCliAuth = getContextBotCliAuth(context)
   if (botCliAuth) {
-    if (botCliAuth.kind === 'shared-tool-process') {
-      throw new InvalidArgumentError(
-        'Only the owner or the bot itself can manage its Composio apps.'
-      )
-    }
+    const authSessionId = resolveBotSessionIdFromRpcContext(
+      context,
+      params.callerSessionId,
+      'Only the owner or the bot itself can manage its Composio apps.'
+    )
     const resolved = resolveCallerBotFromRpc(context, {
-      callerSessionId: params.callerSessionId
+      callerSessionId: authSessionId
     })
-    refuseReadOnlySessionForComposio(runtime, [botCliAuth.sessionId, resolved.verifiedSessionId])
-    if (!resolved.callerBot) {
+    refuseReadOnlySessionForComposio(runtime, [authSessionId, resolved.verifiedSessionId])
+    const callerBot =
+      resolved.callerBot ??
+      (typeof runtime.bots.enabled === 'function'
+        ? resolveBotForBotCliSession(runtime, authSessionId, context.pairedDeviceId)
+        : null)
+    if (!callerBot) {
       throw new InvalidArgumentError(
         'Only the owner or the bot itself can manage its Composio apps.'
       )
     }
-    if (resolved.callerBot.paused) {
+    if (callerBot.paused) {
       throw new InvalidArgumentError('Paused bots cannot manage their Composio apps.')
     }
-    if (params.botId && params.botId !== resolved.callerBot.id) {
+    if (params.botId && params.botId !== callerBot.id) {
       throw new InvalidArgumentError('A bot can only manage its own Composio apps.')
     }
-    return resolved.callerBot
+    return callerBot
   }
   if (isAgentRpcCaller(context.caller)) {
     if (params.callerSessionId) {

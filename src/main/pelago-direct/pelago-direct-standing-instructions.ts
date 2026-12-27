@@ -3,7 +3,7 @@ import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/ag
 import type { Bot } from '../../shared/bot-types'
 import type { PelagoDepartmentRecord } from '../../shared/ztc-bots/pelago-department-schema'
 import { toolFreeSession, type ReadOnlySessionMode } from '../bots/bot-look-around-policy'
-import { botSessionPreamble } from '../bots/bot-preamble'
+import { botSessionPreamble, resolveBotPromptOrgTier } from '../bots/bot-preamble'
 import {
   appendRegisteredWorkspacesSection,
   mergeReadonlyAllowedDirs,
@@ -159,20 +159,28 @@ export async function refreshDirectStandingInstructions(args: {
 
   if (isBotHomeSession && liveBot) {
     try {
-      const basePreamble = await botSessionPreamble([liveBot], {
-        sessionId: record.sessionId,
-        workspaceId: record.location.workspaceId,
-        launchDirectory,
-        provider: record.provider
-      })
+      const allBots = args.listBots?.() ?? [liveBot]
+      const departments = args.listDepartments ? await args.listDepartments().catch(() => []) : []
+      const orgTier = resolveBotPromptOrgTier(liveBot, allBots, departments)
+      const basePreamble = await botSessionPreamble(
+        [liveBot],
+        {
+          sessionId: record.sessionId,
+          workspaceId: record.location.workspaceId,
+          launchDirectory,
+          provider: record.provider
+        },
+        undefined,
+        undefined,
+        { orgTier }
+      )
       if (basePreamble !== null) {
         const withSkills = skillsPrompt ? `${basePreamble}\n\n${skillsPrompt}` : basePreamble
-        const allBots = args.listBots?.() ?? [liveBot]
         const refreshed = await appendZtcTeamRoster(
           withSkills,
           liveBot,
           allBots,
-          args.listDepartments,
+          args.listDepartments ? async () => departments : undefined,
           args.readUiLanguage?.(),
           'pelago-direct',
           args.actsForOwner === true && !liveBot.paused
