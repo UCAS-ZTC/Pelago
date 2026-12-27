@@ -21,6 +21,7 @@ auditConfig:
 overrides:
   # miniflare pins ws@8.21.0 (GHSA-37g9-w4hg-h9qr is fixed in 8.23.0).
   'ws@>=8 <8.23.0': ^8.23.1
+  'hono@>=4 <4.13.26': 4.13.26
 
 patchedDependencies:
   picomatch@4.0.7: patches/picomatch@4.0.7.patch
