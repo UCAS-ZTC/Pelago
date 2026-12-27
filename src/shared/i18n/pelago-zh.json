@@ -9409,6 +9409,7 @@
       "compactDoneSimple": "上下文压缩完成。",
       "compactSkipped": "当前对话已足够精简，无需压缩。",
       "compactCancelled": "上下文压缩已取消。",
+      "compactStillRunning": "上下文压缩仍在后台进行，请留意对话内的最终压缩结果。",
       "compactFailedWithReason": "上下文压缩失败：{{reason}}",
       "compactFailed": "触发上下文压缩失败。"
     },

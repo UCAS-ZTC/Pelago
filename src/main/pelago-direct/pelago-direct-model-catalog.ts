@@ -39,7 +39,7 @@ function isSelectionReady(
   sel: ModelFabricSelectionRef,
   providers: readonly ModelFabricProvider[],
   routeGroups: readonly ModelFabricRouteGroup[],
-  options?: { requireListedModel?: boolean }
+  options?: { requireListedModel?: boolean; requireListedIfCataloged?: boolean }
 ): boolean {
   const normalized = normalizePelagoDefaultModelFabric(sel)
   if (!normalized) {
@@ -58,7 +58,7 @@ function isSelectionReady(
   ) {
     return false
   }
-  if (options?.requireListedModel) {
+  if (options?.requireListedModel || (options?.requireListedIfCataloged && provider.models.length > 0)) {
     const lower = normalized.modelId.toLowerCase()
     return provider.models.some((m) => m.id.trim().toLowerCase() === lower && m.enabled !== false)
   }
@@ -251,9 +251,11 @@ export function resolvePelagoDirectSessionModelChoice(input: {
     ? persisted && persisted !== input.userPickedAtRecordModel
       ? persisted
       : input.selectedModel?.trim() || persisted
-    : persisted
+    : undefined
   const savedModelOption =
-    explicitUserModelOption ?? (input.record ? undefined : input.selectedModel?.trim() || undefined)
+    explicitUserModelOption ??
+    persisted ??
+    (input.record ? undefined : input.selectedModel?.trim() || undefined)
   return { explicitUserModelOption, savedModelOption }
 }
 
@@ -269,8 +271,10 @@ export async function resolvePelagoDirectSelection(input: {
   const snapshot = await getHostModelFabricProviderStore()
     .listProviders()
     .catch(() => ({ providers: [], routeGroups: [] }))
-  const ready = (sel: ModelFabricSelectionRef, requireListedModel = false): boolean =>
-    isSelectionReady(sel, snapshot.providers, snapshot.routeGroups, { requireListedModel })
+  const ready = (
+    sel: ModelFabricSelectionRef,
+    opts?: { requireListedModel?: boolean; requireListedIfCataloged?: boolean }
+  ): boolean => isSelectionReady(sel, snapshot.providers, snapshot.routeGroups, opts)
 
   const turnParsed = parsePelagoDirectModelOptionId(input.turnModelOption)
   if (turnParsed) {
@@ -285,16 +289,27 @@ export async function resolvePelagoDirectSelection(input: {
     sel: ModelFabricSelectionRef | null | undefined
     explicit: boolean
     requireListedModel?: boolean
+    requireListedIfCataloged?: boolean
   }[] = [
     { sel: parsePelagoDirectModelOptionId(input.explicitUserModelOption), explicit: true },
+    {
+      sel: parsePelagoDirectModelOptionId(input.savedModelOption),
+      explicit: true,
+      requireListedIfCataloged: true
+    },
     { sel: input.recordModelFabric, explicit: true },
-    { sel: parsePelagoDirectModelOptionId(input.savedModelOption), explicit: true },
     { sel: input.botModelFabric, explicit: false },
     { sel: effectiveGlobalDefault, explicit: false, requireListedModel: true }
   ]
   for (const c of candidates) {
     const normalized = normalizePelagoDefaultModelFabric(c.sel)
-    if (normalized && ready(normalized, c.requireListedModel)) {
+    if (
+      normalized &&
+      ready(normalized, {
+        requireListedModel: c.requireListedModel,
+        requireListedIfCataloged: c.requireListedIfCataloged
+      })
+    ) {
       return { selection: normalized, explicit: c.explicit }
     }
   }

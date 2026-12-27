@@ -117,9 +117,32 @@ export function detectCompactionSettlement(
         }
         continue
       }
+      if (
+        item.body.tone === 'warning' &&
+        item.turnScope?.kind === 'turn' &&
+        compactTurnIds.has(item.turnScope.turnItemId) &&
+        (!statusMatch || item.sequence >= statusMatch.sequence)
+      ) {
+        statusMatch = {
+          kind: 'skipped',
+          text: item.body.text,
+          sequence: item.sequence,
+          itemId: item.itemId
+        }
+        continue
+      }
     }
     if (item.body.kind === 'turn' && compactTurnIds.has(item.itemId)) {
-      if (item.body.state === 'completed' && item.body.outcome === 'failure') {
+      if (item.body.state === 'completed' && item.body.outcome === 'success') {
+        if (!turnFallback || item.sequence >= turnFallback.sequence) {
+          turnFallback = {
+            kind: 'compacted',
+            text: '',
+            sequence: item.sequence,
+            itemId: item.itemId
+          }
+        }
+      } else if (item.body.state === 'completed' && item.body.outcome === 'failure') {
         if (!turnFallback || item.sequence >= turnFallback.sequence) {
           turnFallback = {
             kind: 'failed',

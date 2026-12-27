@@ -366,4 +366,99 @@ describe('W2-01 Pelago Direct manual compaction (durable persistence)', () => {
     ] as never)
     expect(facts.used?.kind).toBe('estimate')
   })
+
+  it('preserves an existing 4-part L2 checkpoint on repeated manual compaction when no older turns remain', async () => {
+    const items: FakeJournalItem[] = Array.from({ length: 10 }, (_, idx) => ({
+      itemId: `item-${idx}`,
+      sequence: idx + 1,
+      body: {
+        kind: 'message',
+        role: idx % 2 === 0 ? 'user' : 'assistant',
+        blocks: [{ type: 'text', text: `L2_PROTECT_TURN_${idx} ${'q'.repeat(1600)}` }]
+      }
+    }))
+    const { session, appended } = makeFakeSession({
+      sessionId: 'sess-manual-compact-l2-protect',
+      items
+    })
+    const richCheckpoint = [
+      '## 1. Goal & Constraints',
+      `Preserve every architecture constraint ${'A'.repeat(1200)}`,
+      '## 2. Completed Progress',
+      'Finished turns 0 through 7 with verified migrations.',
+      '## 3. Modified Files & Hard Facts',
+      '`src/main/pelago-direct/pelago-direct-anchored-compaction.ts`',
+      '## 4. Pending & Next Steps',
+      'Keep full 4-part checkpoint intact across repeated /compact clicks.'
+    ].join('\n')
+
+    const economyRunner = vi.fn(async () => ({
+      text: richCheckpoint,
+      modelUsed: 'economy-mock'
+    }))
+
+    // 1st manual compact creates the durable 4-part L2 checkpoint on disk.
+    await runPelagoDirectManualCompaction(session, makeCompactCommand('cmd-l2-first'), {
+      storageRoot: tempRoot,
+      economyRunner
+    })
+    expect((appended[0]!.body as { presentation?: string }).presentation).toBe('compaction')
+    const afterFirst = await loadSessionCompactionCheckpoint(
+      'sess-manual-compact-l2-protect',
+      tempRoot
+    )
+    expect(afterFirst?.checkpointText).toContain('Preserve every architecture constraint')
+    expect(afterFirst?.checkpointText).toContain('Keep full 4-part checkpoint intact')
+
+    // Simulate a 3-message replayed checkpoint state: [checkpoint, assistant(tool_call), user(tool_result)]
+    // (length 3 > 2 and > 256 tokens, but only 1 atomic unit after checkpoint so evicted.length === 0).
+    const savedBeforeSecond = await loadSessionCompactionCheckpoint(
+      'sess-manual-compact-l2-protect',
+      tempRoot
+    )
+    expect(savedBeforeSecond).not.toBeNull()
+    const { saveSessionCompactionCheckpoint } = await import(
+      './pelago-direct-compaction-checkpoint-store'
+    )
+    const threeMsgCheckpoint = {
+      ...savedBeforeSecond!,
+      throughSequence: 10,
+      messages: [
+        { role: 'user' as const, parts: [{ kind: 'text' as const, text: savedBeforeSecond!.checkpointText! }] },
+        {
+          role: 'assistant' as const,
+          parts: [{ kind: 'tool_call' as const, id: 'tc-1', name: 'read_file', argsJson: '{"path":"a.ts"}' }]
+        },
+        {
+          role: 'user' as const,
+          parts: [
+            { kind: 'tool_result' as const, callId: 'tc-1', name: 'read_file', text: `ok ${'y'.repeat(800)}`, isError: false }
+          ]
+        }
+      ]
+    }
+    await saveSessionCompactionCheckpoint(threeMsgCheckpoint, tempRoot)
+
+    appended.length = 0
+    economyRunner.mockClear()
+    await runPelagoDirectManualCompaction(session, makeCompactCommand('cmd-l2-repeat'), {
+      storageRoot: tempRoot,
+      economyRunner
+    })
+
+    const repeatStatus = appended[0]!.body as { text?: string; tone?: string; presentation?: string }
+    expect(repeatStatus.presentation).toBe(AGENT_SESSION_COMPACTION_SKIPPED_PRESENTATION)
+    expect(repeatStatus.tone).toBe('warning')
+    expect(repeatStatus.text).toMatch(/Nothing to compact/i)
+    expect(economyRunner).not.toHaveBeenCalled()
+
+    // Verify the rich 4-part L2 checkpoint on disk was NOT overwritten or degraded to L0!
+    resetCompactionCheckpointsForTests()
+    const afterSecond = await loadSessionCompactionCheckpoint(
+      'sess-manual-compact-l2-protect',
+      tempRoot
+    )
+    expect(afterSecond?.checkpointText).toBe(savedBeforeSecond!.checkpointText)
+    expect(afterSecond?.messages[0]?.parts[0]).toEqual(threeMsgCheckpoint.messages[0]!.parts[0])
+  })
 })

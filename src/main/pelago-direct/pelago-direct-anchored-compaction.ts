@@ -9,6 +9,7 @@ import {
   buildEmptyThreeTierResult,
   builtinAnchoredL0Fallback,
   formatMessagesForEconomySummary,
+  isAnchoredCheckpointPart,
   mergeCheckpointAndKeptMessages,
   runCompactionCallWithTimeout,
   splitEvictedAndKeptForAnchored,
@@ -60,11 +61,9 @@ const defaultEconomyRunner: EconomyCompactionRunner = async (prompt, signal, met
   tryRunHandoffCheckpointViaModelFabric(prompt, signal, meta?.botId ? { botId: meta.botId } : undefined)
 
 async function runAnchoredL2Step(args: {
-  messages: readonly ModelFabricIrMessage[]
+  split: ReturnType<typeof splitEvictedAndKeptForAnchored>
   runner: EconomyCompactionRunner
   options: ThreeTierCompactionOptions
-  effectiveMaxTokens: number
-  pinnedRaw: number
   secrets: readonly string[]
   l1ArchivePaths: readonly string[]
   l1ClearedCount: number
@@ -73,13 +72,7 @@ async function runAnchoredL2Step(args: {
   decision: DirectCompactionDecision | null
   now: number
 }): Promise<ThreeTierCompactionResult | null> {
-  const { options, runner, secrets, now } = args
-  const split = splitEvictedAndKeptForAnchored(
-    args.messages,
-    args.effectiveMaxTokens,
-    args.pinnedRaw,
-    options.keepRecentUnits ?? 2
-  )
+  const { split, options, runner, secrets, now } = args
   if (split.evicted.length === 0) {
     return null
   }
@@ -220,6 +213,21 @@ export async function runThreeTierContextCompaction(
     options.maxBytes === undefined ||
     l1.messages.reduce((sum, m) => sum + estimateIrMessageBytes(m), 0) <= options.maxBytes
 
+  const buildL1Result = (
+    tierUsed: 'none' | 'L1_watermark',
+    calibrationState: DirectUsageCalibrationState | null
+  ) =>
+    buildEmptyThreeTierResult({
+      tierUsed,
+      messages: l1.messages,
+      pinnedCurrentTurnIndex: pinnedRaw,
+      trimmedToolResults: l1.clearedCount,
+      archivePaths,
+      watermark: l1.watermark,
+      calibrationState,
+      decision
+    })
+
   if (calibration) {
     const postL1Est = estimateCalibratedContextTokens(calibration, {
       modelId: options.modelId,
@@ -229,31 +237,10 @@ export async function runThreeTierContextCompaction(
     const postL1UsagePercent = (postL1Est.effectiveTokens / contextWindow) * 100
     const postL1MsgTokens = Math.max(0, postL1Est.effectiveTokens - overheadTokens)
     if (l1Mutated && postL1UsagePercent < threshold && postL1MsgTokens <= options.maxTokens && withinBytes) {
-      return buildEmptyThreeTierResult({
-        tierUsed: 'L1_watermark',
-        messages: l1.messages,
-        pinnedCurrentTurnIndex: pinnedRaw,
-        trimmedToolResults: l1.clearedCount,
-        archivePaths,
-        watermark: l1.watermark,
-        calibrationState: markCompactionExecuted(calibration, l1.messages.length, now),
-        decision
-      })
+      return buildL1Result('L1_watermark', markCompactionExecuted(calibration, l1.messages.length, now))
     }
-  } else {
-    const afterL1Tokens = l1.messages.reduce((sum, m) => sum + estimateIrMessageTokens(m), 0)
-    if (afterL1Tokens <= effectiveMaxTokens && withinBytes) {
-      return buildEmptyThreeTierResult({
-        tierUsed: l1.advanced || l1.appliedExisting ? 'L1_watermark' : 'none',
-        messages: l1.messages,
-        pinnedCurrentTurnIndex: pinnedRaw,
-        trimmedToolResults: l1.clearedCount,
-        archivePaths,
-        watermark: l1.watermark,
-        calibrationState: null,
-        decision
-      })
-    }
+  } else if (l1.messages.reduce((sum, m) => sum + estimateIrMessageTokens(m), 0) <= effectiveMaxTokens && withinBytes) {
+    return buildL1Result(l1.advanced || l1.appliedExisting ? 'L1_watermark' : 'none', null)
   }
 
   const runner =
@@ -262,20 +249,20 @@ export async function runThreeTierContextCompaction(
       : options.economyRunner === undefined
         ? defaultEconomyRunner
         : options.economyRunner
-  if (runner) {
+  const startsWithAnchoredCheckpoint =
+    l1.messages[0]?.role === 'user' && l1.messages[0].parts.some(isAnchoredCheckpointPart)
+  const anchoredSplit =
+    runner || startsWithAnchoredCheckpoint
+      ? splitEvictedAndKeptForAnchored(l1.messages, effectiveMaxTokens, pinnedRaw, options.keepRecentUnits ?? 2)
+      : null
+  // Protect an existing L2 4-part checkpoint from L0 degradation when no uncompacted older turns remain.
+  if (startsWithAnchoredCheckpoint && anchoredSplit && anchoredSplit.evicted.length === 0) {
+    return buildL1Result(l1.clearedCount > 0 ? 'L1_watermark' : 'none', calibration)
+  }
+  if (runner && anchoredSplit) {
     const l2 = await runAnchoredL2Step({
-      messages: l1.messages,
-      runner,
-      options,
-      effectiveMaxTokens,
-      pinnedRaw,
-      secrets,
-      l1ArchivePaths: archivePaths,
-      l1ClearedCount: l1.clearedCount,
-      watermark: l1.watermark,
-      calibration,
-      decision,
-      now
+      split: anchoredSplit, runner, options, secrets, l1ArchivePaths: archivePaths,
+      l1ClearedCount: l1.clearedCount, watermark: l1.watermark, calibration, decision, now
     })
     if (l2) {
       return l2

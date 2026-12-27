@@ -1,4 +1,5 @@
 import { waitForPromiseWithSignal } from '../../../shared/concurrency/abort-signal-reason'
+import { AGENT_SESSION_COMPACTION_SKIPPED_PRESENTATION } from '../../../shared/agent-session/conversation-context/agent-session-compaction'
 import {
   agentSessionFailureFact,
   providerDiagnostic
@@ -70,7 +71,12 @@ export async function compactPiRpcSession(
         {
           type: 'item.close',
           item: `compact-noop:${command.turnId}`,
-          body: { kind: 'status', tone: 'warning', text: error.message }
+          body: {
+            kind: 'status',
+            tone: 'warning',
+            text: error.message,
+            presentation: AGENT_SESSION_COMPACTION_SKIPPED_PRESENTATION
+          }
         }
       ])
       session.turns.commandCompleted()

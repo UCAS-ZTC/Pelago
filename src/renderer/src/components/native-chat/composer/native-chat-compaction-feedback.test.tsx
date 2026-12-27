@@ -58,14 +58,30 @@ function makeTranslator(overlay: Record<string, unknown>) {
 function makeStatusItem(
   sequence: number,
   body: Record<string, unknown>,
-  itemId = `status-${sequence}`
+  itemId = `status-${sequence}`,
+  turnScope?: AgentJournalRenderItem['turnScope']
 ): AgentJournalRenderItem {
   return {
     itemId,
     revision: 1,
     sequence,
     observedAt: 1000 + sequence,
+    ...(turnScope ? { turnScope } : {}),
     body: { kind: 'status', ...body } as never
+  }
+}
+
+function makeTurnItem(
+  sequence: number,
+  body: Record<string, unknown>,
+  itemId = `turn-${sequence}`
+): AgentJournalRenderItem {
+  return {
+    itemId,
+    revision: 1,
+    sequence,
+    observedAt: 1000 + sequence,
+    body: { kind: 'turn', ...body } as never
   }
 }
 
@@ -207,6 +223,91 @@ describe('native-chat-compaction-feedback (detection & 3-locale toast formatting
       message: '上下文压缩失败：手动压缩结果保存失败，已保留当前对话上下文。'
     })
   })
+
+  it('settles Pi manual /compact on turn.end success and warning/compaction-skipped status rows', () => {
+    const piSuccess = detectCompactionSettlement(
+      [
+        makeTurnItem(
+          10,
+          { turnId: 'compact:pi-1', state: 'completed', outcome: 'success' },
+          'turn-pi-compact-1'
+        )
+      ],
+      9
+    )
+    expect(piSuccess).toEqual({
+      kind: 'compacted',
+      text: '',
+      sequence: 10,
+      itemId: 'turn-pi-compact-1'
+    })
+    expect(
+      formatCompactionResultToast(piSuccess!, null, makeTranslator(zhOverlay) as never)
+    ).toEqual({
+      variant: 'success',
+      message: '上下文压缩完成。'
+    })
+
+    // Pi skipped with AGENT_SESSION_COMPACTION_SKIPPED_PRESENTATION wins over turn.end(success).
+    const piSkippedTagged = detectCompactionSettlement(
+      [
+        makeStatusItem(
+          11,
+          {
+            text: 'Nothing to compact (session too small)',
+            tone: 'warning',
+            presentation: AGENT_SESSION_COMPACTION_SKIPPED_PRESENTATION
+          },
+          'status-pi-skip-1',
+          { kind: 'turn', turnItemId: 'turn-pi-compact-2' }
+        ),
+        makeTurnItem(
+          12,
+          { turnId: 'compact:pi-2', state: 'completed', outcome: 'success' },
+          'turn-pi-compact-2'
+        )
+      ],
+      10
+    )
+    expect(piSkippedTagged?.kind).toBe('skipped')
+    expect(
+      formatCompactionResultToast(piSkippedTagged!, null, makeTranslator(enOverlay) as never)
+    ).toEqual({
+      variant: 'info',
+      message: 'Nothing to compact (session too small)'
+    })
+
+    // Scoped warning row without explicit presentation still settles as skipped (not compacted);
+    // unrelated warning rows outside compactTurnIds do NOT falsely trigger settlement.
+    const piSkippedWarningScoped = detectCompactionSettlement(
+      [
+        makeStatusItem(
+          13,
+          { text: 'Nothing to compact (session too small)', tone: 'warning' },
+          'status-pi-warn-1',
+          { kind: 'turn', turnItemId: 'turn-pi-compact-3' }
+        ),
+        makeTurnItem(
+          14,
+          { turnId: 'compact:pi-3', state: 'completed', outcome: 'success' },
+          'turn-pi-compact-3'
+        )
+      ],
+      12
+    )
+    expect(piSkippedWarningScoped?.kind).toBe('skipped')
+
+    const unrelatedWarning = detectCompactionSettlement(
+      [
+        makeStatusItem(15, { text: 'Unrelated warning', tone: 'warning' }, 'status-other-warn', {
+          kind: 'turn',
+          turnItemId: 'turn-normal-chat'
+        })
+      ],
+      14
+    )
+    expect(unrelatedWarning).toBeNull()
+  })
 })
 
 describe('useNativeChatComposerLoopClosure manual compaction lifecycle', () => {
@@ -315,7 +416,7 @@ describe('useNativeChatComposerLoopClosure manual compaction lifecycle', () => {
     expect(toastMock.success).not.toHaveBeenCalled()
     expect(result.current.compacting).toBe(false)
 
-    // Start another compaction in sess-B and verify 60s safety timeout clears cleanly.
+    // Start another compaction in sess-B and verify 60s timeout replaces loading toast with localized info toast.
     await act(async () => {
       await result.current.onCompactNow?.()
     })
@@ -324,7 +425,17 @@ describe('useNativeChatComposerLoopClosure manual compaction lifecycle', () => {
       vi.advanceTimersByTime(60_000)
     })
     expect(result.current.compacting).toBe(false)
-    expect(toastMock.dismiss).toHaveBeenCalledTimes(2)
+    expect(toastMock.dismiss).toHaveBeenCalledTimes(1)
+    expect(toastMock.info).toHaveBeenCalledWith(
+      '上下文压缩仍在后台进行，请留意对话内的最终压缩结果。',
+      { id: 'toast-compact-1' }
+    )
+    expect(makeTranslator(enOverlay)('pelago.composer.compactStillRunning')).toBe(
+      'Context compaction is still running — check the chat timeline for the final result.'
+    )
+    expect(makeTranslator(zhHantOverlay)('pelago.composer.compactStillRunning')).toBe(
+      '上下文壓縮仍在背景進行，請留意對話內的最終壓縮結果。'
+    )
     unmount()
   })
 })

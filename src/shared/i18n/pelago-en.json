@@ -6010,6 +6010,7 @@
       "compactDoneSimple": "Context compacted.",
       "compactSkipped": "Nothing to compact — conversation is already concise.",
       "compactCancelled": "Context compaction cancelled.",
+      "compactStillRunning": "Context compaction is still running — check the chat timeline for the final result.",
       "compactFailedWithReason": "Context compaction failed: {{reason}}",
       "compactFailed": "Could not compact context."
     },

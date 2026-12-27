@@ -179,7 +179,14 @@ export function useNativeChatComposerLoopClosure({
     const toastId = toast.loading(t('pelago.composer.compactInProgress', 'Compacting context…'))
     const timer = setTimeout(() => {
       if (pendingCompactionRef.current?.runId === runId) {
-        clearPendingCompaction(true)
+        clearPendingCompaction(false)
+        toast.info(
+          t(
+            'pelago.composer.compactStillRunning',
+            'Context compaction is still running — check the chat timeline for the final result.'
+          ),
+          { id: toastId }
+        )
       }
     }, MANUAL_COMPACTION_TIMEOUT_MS)
     pendingCompactionRef.current = { runId, sessionId, baselineSeq, toastId, timer }

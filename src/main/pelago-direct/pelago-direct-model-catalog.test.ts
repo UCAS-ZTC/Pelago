@@ -222,5 +222,32 @@ describe('pelago-direct-model-catalog global default resolution', () => {
       downgraded: true,
       selection: { providerId: 'deepseek', modelId: 'deepseek-chat' }
     })
+
+    // 7. Deleting a model entry from an active provider causes restarted sessions to fall back cleanly,
+    //    while explicitUserModelOption continues to allow custom/unlisted model IDs on active providers.
+    const deepseekProvider = providers.find((p) => p.id === 'deepseek')!
+    deepseekProvider.models = [{ id: 'deepseek-reasoner', enabled: true, tier: 'frontier' }]
+    record = { ...record, options: { model: 'deepseek/deepseek-chat' }, modelFabric: undefined }
+    const afterModelDeletedSession = makeSession()
+    const opened5 = await afterModelDeletedSession.open()
+    expect(opened5.reportedOptions.model).toBe('anthropic/claude-sonnet-4')
+
+    const fallbackToGlobal = await resolvePelagoDirectSelection({
+      savedModelOption: 'deepseek/deepseek-chat',
+      globalDefaultModelFabric: { providerId: 'openai', modelId: 'gpt-4o-mini' }
+    })
+    expect(fallbackToGlobal).toEqual({
+      selection: { providerId: 'openai', modelId: 'gpt-4o-mini' },
+      explicit: false
+    })
+
+    const explicitCustomPick = await resolvePelagoDirectSelection({
+      explicitUserModelOption: 'deepseek/deepseek-custom-preview',
+      botModelFabric: bot.modelFabric
+    })
+    expect(explicitCustomPick).toEqual({
+      selection: { providerId: 'deepseek', modelId: 'deepseek-custom-preview' },
+      explicit: true
+    })
   })
 })
