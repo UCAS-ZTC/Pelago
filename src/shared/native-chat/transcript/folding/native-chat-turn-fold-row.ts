@@ -6,7 +6,9 @@ import { NATIVE_CHAT_GOAL_CHECK_SUMMARY } from '../turns/native-chat-thread-goal
 import { AGENT_SESSION_ORCA_STOP_PRESENTATION } from '../../../agent-session/lifecycle/stopping/agent-session-orca-stop'
 import { AGENT_SESSION_TURN_NOTICE_PRESENTATION } from '../../../agent-session/journal/agent-session-turn-notice'
 import { isAgentSessionReplyBoundaryBlock } from '../../../agent-session/journal/agent-session-reply-boundary'
+import { BOT_CONTEXT_NOTE_PRESENTATION } from '../../../bots/bot-context-note'
 import { isQuietBotResult } from '../../../bot-quiet-result'
+import { isFoldableSettledCommandTaskBlock } from '../../input/task-lists/native-chat-background-task-row'
 import { NATIVE_CHAT_ADVISOR_PRESENTATION } from '../notices/native-chat-notice'
 import {
   deriveNativeChatRowContent,
@@ -105,6 +107,10 @@ function deriveTurnFoldRow(
 ): NativeChatTurnFoldRow {
   const content = deriveNativeChatRowContent(message.blocks)
   const asks = hasNativeChatAskCall(message.blocks)
+  const hasFoldableCommandTasks = content.backgroundTasks.some(isFoldableSettledCommandTaskBlock)
+  const failedCommandTaskCount = content.backgroundTasks.filter(
+    (block) => isFoldableSettledCommandTaskBlock(block) && block.state === 'blocked'
+  ).length
   const facts = {
     goalCheckAnswer: message.goalCheckAnswer === true,
     turnKey,
@@ -117,7 +123,7 @@ function deriveTurnFoldRow(
       message.blocks.some(
         (block) =>
           isSubagentGroupBlock(block) ||
-          isBackgroundTaskBlock(block) ||
+          (isBackgroundTaskBlock(block) && !isFoldableSettledCommandTaskBlock(block)) ||
           isStoppedBeforeStartBlock(block)
       ),
     reportsFailure: message.blocks.some(
@@ -138,7 +144,8 @@ function deriveTurnFoldRow(
             block.presentation === AGENT_SESSION_TURN_NOTICE_PRESENTATION ||
             block.presentation === AGENT_SESSION_HOOK_SENT_BACK_PRESENTATION ||
             block.presentation === AGENT_SESSION_GOAL_CHECK_PRESENTATION ||
-            block.presentation === NATIVE_CHAT_GOAL_CHECK_SUMMARY)
+            block.presentation === NATIVE_CHAT_GOAL_CHECK_SUMMARY ||
+            block.presentation === BOT_CONTEXT_NOTE_PRESENTATION)
       ) ||
       (message.blocks.some(isGeneratedImageOperation) &&
         message.blocks.some((block) => block.type === 'image-ref')),
@@ -156,11 +163,11 @@ function deriveTurnFoldRow(
     ),
     failedHook: message.blocks.some(isFailedHookBlock),
     asks,
-    hasFoldableTools: content.tools.length > 0 && !asks,
+    hasFoldableTools: (content.tools.length > 0 || hasFoldableCommandTasks) && !asks,
     failedToolCount:
-      content.tools.length > 0
+      (content.tools.length > 0
         ? nativeChatToolRunOutcome(content.tools, { activeTurnIsWorking: false }).failedCallCount
-        : 0
+        : 0) + failedCommandTaskCount
   }
   const speaks =
     message.role === 'assistant' &&
@@ -168,5 +175,12 @@ function deriveTurnFoldRow(
     content.hasText &&
     !facts.outlivesTurn &&
     !facts.explainsTurn
-  return { ...facts, replyEnd: speaks ? (content.tools.length > 0 ? 'work' : 'words') : undefined }
+  return {
+    ...facts,
+    replyEnd: speaks
+      ? content.tools.length > 0 || hasFoldableCommandTasks
+        ? 'work'
+        : 'words'
+      : undefined
+  }
 }

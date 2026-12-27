@@ -1,5 +1,10 @@
 import { expect, it } from 'vitest'
-import type { NativeChatMessage } from '../../../../../../shared/native-chat/native-chat-types'
+import { BOT_CONTEXT_NOTE_PRESENTATION } from '../../../../../../shared/bots/bot-context-note'
+import { backgroundTaskJournalBody } from '../../../../../../shared/native-chat/input/task-lists/native-chat-background-task-row'
+import type {
+  NativeChatBackgroundTaskBlock,
+  NativeChatMessage
+} from '../../../../../../shared/native-chat/native-chat-types'
 import {
   buildNativeChatTranscript,
   buildNativeChatTranscriptSlots
@@ -184,6 +189,141 @@ it('excludes inline tool height from estimatedHeight when mixed-row tools are fo
       turnStatuses: {
         active: null,
         completedByTurn: { ask: { startedAt: 0, thinking: false, workedSeconds: 4 } }
+      },
+      turnDiffs: new Map(),
+      expandedTurnKeys: expanded ? new Set(['ask']) : new Set(),
+      isWorking: false,
+      lifecycleWorking: false
+    }).find((slot) => slot.kind === 'message' && slot.message.id === 'reply')
+
+  const collapsed = buildFor(false)
+  const expanded = buildFor(true)
+  expect(collapsed?.kind === 'message' && collapsed.foldedTools).toBe(true)
+  expect(expanded?.kind === 'message' && expanded.foldedTools).toBeFalsy()
+  expect(collapsed!.estimatedHeight).toBeLessThan(expanded!.estimatedHeight)
+})
+
+it('folds Antigravity ACP settled command background-task rows behind the turn bar while keeping notice, final prose, running commands, and background agents visible', () => {
+  const commandRow = (
+    id: string,
+    label: string,
+    state: NativeChatBackgroundTaskBlock['state'],
+    kind: NativeChatBackgroundTaskBlock['kind'] = 'command'
+  ): NativeChatMessage => {
+    const body = backgroundTaskJournalBody({
+      type: 'background-task',
+      taskId: id,
+      parentToolUseId: id,
+      kind,
+      label,
+      state,
+      ...(state === 'blocked' ? { error: 'exit 1' } : { summary: 'ok' })
+    })
+    return row(id, body.role, body.blocks)
+  }
+
+  const notice = row('soul-notice', 'system', [
+    {
+      type: 'text',
+      text: 'Updated soul applied · Memory edited outside this chat',
+      presentation: BOT_CONTEXT_NOTE_PRESENTATION,
+      botContext: { botId: 'b1', changed: ['soul', 'memory'] }
+    }
+  ])
+  const settledCommands = [
+    commandRow('cmd-1', 'pelago bot governance matrix', 'done'),
+    commandRow('cmd-2', 'pelago bot org tree', 'done'),
+    commandRow('cmd-3', 'pelago bot list', 'done'),
+    commandRow('cmd-4', 'pelago bot inspect lead', 'done'),
+    commandRow('cmd-5', 'pelago bot group list', 'done'),
+    commandRow('cmd-6', 'pelago bot connectors', 'blocked'),
+    commandRow('cmd-7', 'pelago bot channels', 'done'),
+    commandRow('cmd-8', 'pelago bot memory list', 'done')
+  ]
+  const runningCmd = commandRow('cmd-live', 'pnpm dev', 'working', 'command')
+  const bgAgent = commandRow('agent-1', 'Reviewer agent', 'done', 'agent')
+  const rows = [
+    say('ask', 'user', '巡检所有 bot 状态'),
+    notice,
+    ...settledCommands,
+    runningCmd,
+    bgAgent,
+    say('final', 'assistant', '巡检完成，1 项连接异常。')
+  ]
+
+  const build = (expanded: boolean) =>
+    buildNativeChatTranscriptSlots({
+      messages: rows,
+      turnKeys: rows.map(() => 'ask'),
+      liveTurnKey: undefined,
+      receipts: new Map(),
+      turnStatuses: {
+        active: null,
+        completedByTurn: { ask: { startedAt: 0, thinking: false, workedSeconds: 44 } }
+      },
+      turnDiffs: new Map(),
+      expandedTurnKeys: expanded ? new Set(['ask']) : new Set(),
+      isWorking: false,
+      lifecycleWorking: false
+    })
+
+  const collapsedSlots = build(false)
+  const collapsedIds = collapsedSlots.flatMap((slot) =>
+    slot.kind === 'message' && slot.drawsMessage ? [slot.message.id] : []
+  )
+  // All 8 settled command rows fold; user prompt, soul/memory notice, running command, background agent, and final prose stay visible.
+  expect(collapsedIds).toEqual(['ask', 'soul-notice', 'cmd-live', 'agent-1', 'final'])
+  const askSlot = collapsedSlots.find((slot) => slot.kind === 'message' && slot.message.id === 'ask')
+  expect(askSlot?.kind === 'message' && askSlot.turnFolds).toBe(true)
+  expect(askSlot?.kind === 'message' && askSlot.foldedFailedToolCount).toBe(1)
+
+  const expandedSlots = build(true)
+  const expandedIds = expandedSlots.flatMap((slot) =>
+    slot.kind === 'message' && slot.drawsMessage ? [slot.message.id] : []
+  )
+  expect(expandedIds).toEqual([
+    'ask',
+    'soul-notice',
+    'cmd-1',
+    'cmd-2',
+    'cmd-3',
+    'cmd-4',
+    'cmd-5',
+    'cmd-6',
+    'cmd-7',
+    'cmd-8',
+    'cmd-live',
+    'agent-1',
+    'final'
+  ])
+  const askExpanded = expandedSlots.find(
+    (slot) => slot.kind === 'message' && slot.message.id === 'ask'
+  )
+  expect(askExpanded?.kind === 'message' && askExpanded.foldedFailedToolCount).toBeUndefined()
+})
+
+it('excludes settled command background-task height from estimatedHeight when mixed-row tools are folded', () => {
+  const mixed = row('reply', 'assistant', [
+    {
+      type: 'background-task',
+      taskId: 'cmd-mixed',
+      parentToolUseId: 'cmd-mixed',
+      kind: 'command',
+      label: 'pelago bot list',
+      state: 'done'
+    },
+    { type: 'text', text: 'Final concise prose answer.' }
+  ])
+  const rows = [say('ask', 'user', 'Check bots'), mixed]
+  const buildFor = (expanded: boolean) =>
+    buildNativeChatTranscriptSlots({
+      messages: rows,
+      turnKeys: ['ask', 'ask'],
+      liveTurnKey: undefined,
+      receipts: new Map(),
+      turnStatuses: {
+        active: null,
+        completedByTurn: { ask: { startedAt: 0, thinking: false, workedSeconds: 6 } }
       },
       turnDiffs: new Map(),
       expandedTurnKeys: expanded ? new Set(['ask']) : new Set(),

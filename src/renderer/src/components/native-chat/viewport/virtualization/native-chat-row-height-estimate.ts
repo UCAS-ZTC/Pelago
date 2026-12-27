@@ -3,6 +3,7 @@ import { nativeChatProseToMarkdown } from '../../../../../../shared/native-chat/
 
 import { NATIVE_CHAT_TURN_DIFF_FILE_LIMIT } from '../../../../../../shared/native-chat/tools/native-chat-turn-diffs'
 import { agentMessageIsCompact } from '../../../../../../shared/agent-session/view/messages/agent-message-presentation'
+import { isFoldableSettledCommandTaskBlock } from '../../../../../../shared/native-chat/input/task-lists/native-chat-background-task-row'
 import type { NativeChatMessage } from '../../../../../../shared/native-chat/native-chat-types'
 import { withoutSentImagePromptMarkers } from '../../../../../../shared/native-chat/transcript/images/native-chat-sent-image-prompt-markers'
 import { deriveNativeChatRowContent } from '../../../../../../shared/native-chat/transcript/row-content/native-chat-row-content'
@@ -23,6 +24,10 @@ export type NativeChatRowContentMetrics = {
   toolCount: number
   /** One closed summary row per subagent group; its rows exist only once opened. */
   subagentGroupCount: number
+  /** Settled command background-task rows hidden when `foldedTools` is active. */
+  foldableBackgroundTaskCount?: number
+  /** Durable or in-flight background-task rows that remain visible outside tool folding. */
+  durableBackgroundTaskCount?: number
 }
 
 export type NativeChatRowChromeMetrics = {
@@ -119,6 +124,10 @@ export function nativeChatRowContentMetrics(
     content.prose,
     Math.max(601, Math.ceil(maxLines * Math.max(1, typography.charsPerLine)))
   )
+  const foldableBackgroundTaskCount = content.backgroundTasks.filter(
+    isFoldableSettledCommandTaskBlock
+  ).length
+  const durableBackgroundTaskCount = content.backgroundTasks.length - foldableBackgroundTaskCount
   const metrics: NativeChatRowContentMetrics = {
     role: message.role,
     compactAgentMessage: agentMessageIsCompact(message),
@@ -126,7 +135,9 @@ export function nativeChatRowContentMetrics(
     userFolds: message.role === 'user' && nativeChatUserMessageFolds(markdown),
     imageCount: content.prose.filter((block) => block.type === 'image-ref').length,
     toolCount: content.tools.length,
-    subagentGroupCount: content.subagentGroups.length
+    subagentGroupCount: content.subagentGroups.length,
+    foldableBackgroundTaskCount,
+    durableBackgroundTaskCount
   }
   metricsCache.set(message, {
     charsPerLine: typography.charsPerLine,
@@ -174,7 +185,10 @@ export function estimateNativeChatRowHeight(
     height = RECEIPT_PX * scale
     partCount = 1
   } else if (chrome.folded === true) {
-    height = content.subagentGroupCount * STATUS_ROW_PX * scale
+    height =
+      (content.subagentGroupCount + (content.durableBackgroundTaskCount ?? 0)) *
+      STATUS_ROW_PX *
+      scale
     partCount = height > 0 ? 1 : 0
   } else if (content.compactAgentMessage) {
     height = COMPACT_AGENT_MESSAGE_PX * scale
@@ -198,7 +212,10 @@ export function estimateNativeChatRowHeight(
       // A run is one collapsed header by default; its members only exist while open.
       height += TOOL_RUN_CHROME_PX * scale + 2 * typography.lineHeightPx
     }
-    height += content.subagentGroupCount * STATUS_ROW_PX * scale
+    const visibleBackgroundTasks =
+      (content.durableBackgroundTaskCount ?? 0) +
+      (chrome.foldedTools === true ? 0 : (content.foldableBackgroundTaskCount ?? 0))
+    height += (content.subagentGroupCount + visibleBackgroundTasks) * STATUS_ROW_PX * scale
     partCount = height > 0 ? 1 : 0
   }
   if (chrome.hasStatus) {

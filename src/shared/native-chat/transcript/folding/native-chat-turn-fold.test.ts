@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import type { NativeChatBlock, NativeChatMessage } from '../../native-chat-types'
+import { BOT_CONTEXT_NOTE_PRESENTATION } from '../../../bots/bot-context-note'
+import { backgroundTaskJournalBody } from '../../input/task-lists/native-chat-background-task-row'
+import type {
+  NativeChatBackgroundTaskBlock,
+  NativeChatBlock,
+  NativeChatMessage
+} from '../../native-chat-types'
 import { foldToolMessages } from '../../tools/native-chat-tool-fold'
 import { NATIVE_CHAT_ADVISOR_PRESENTATION } from '../notices/native-chat-notice'
 import { isWordlessProviderFrameBlock } from '../notices/native-chat-provider-frame-summary'
@@ -208,5 +214,240 @@ describe('nativeChatTurnFold', () => {
     })
     expect([...running.foldedToolRows]).toEqual([])
     expect([...running.foldableTurnKeys]).toEqual([])
+  })
+
+  it('folds all 8 Antigravity ACP settled command background-task rows behind the turn bar while keeping the soul/memory notice and final prose visible', () => {
+    const commands = [
+      'pelago bot governance matrix',
+      'pelago bot org tree',
+      'pelago bot list',
+      'pelago bot inspect lead',
+      'pelago bot group list',
+      'pelago bot connectors',
+      'pelago bot channels',
+      'pelago bot memory list'
+    ]
+    const soulUpdatedNotice: NativeChatMessage = {
+      id: 'notice-1',
+      role: 'system',
+      timestamp: 1001,
+      source: 'transcript',
+      blocks: [
+        {
+          type: 'text',
+          text: 'Updated soul applied · Memory edited outside this chat',
+          presentation: BOT_CONTEXT_NOTE_PRESENTATION,
+          botContext: { botId: 'bot-1', changed: ['soul', 'memory'] }
+        }
+      ]
+    }
+    const commandRows: NativeChatMessage[] = commands.map((command, idx) => {
+      const failed = command === 'pelago bot connectors'
+      const block: NativeChatBackgroundTaskBlock = {
+        type: 'background-task',
+        taskId: `call-${idx}`,
+        parentToolUseId: `call-${idx}`,
+        kind: 'command',
+        label: command,
+        state: failed ? 'blocked' : 'done',
+        startedAt: 1010 + idx * 1000,
+        settledAt: 1510 + idx * 1000,
+        ...(failed ? { error: 'Command failed: exit code 1' } : { summary: 'ok' })
+      }
+      const journalBody = backgroundTaskJournalBody(block)
+      return {
+        id: `cmd-${idx}`,
+        role: journalBody.role,
+        blocks: journalBody.blocks,
+        timestamp: 1010 + idx * 1000,
+        source: 'transcript'
+      }
+    })
+    const messages: NativeChatMessage[] = [
+      { id: 'u1', role: 'user', blocks: [text('巡检一下')], timestamp: 1000, source: 'transcript' },
+      soulUpdatedNotice,
+      ...commandRows,
+      {
+        id: 'a-final',
+        role: 'assistant',
+        blocks: [text('巡检完成，connectors 有 1 项异常。')],
+        timestamp: 10_000,
+        source: 'transcript'
+      }
+    ]
+
+    for (const noticeTurnKey of ['t1', undefined] as const) {
+      const foldRows = messages.map((message, index) =>
+        nativeChatTurnFoldRow(message, index === 1 ? noticeTurnKey : 't1', undefined)
+      )
+      expect(foldRows[1]?.explainsTurn).toBe(true)
+
+      const collapsed = nativeChatTurnFold({
+        rows: foldRows,
+        settledTurnKeys: new Set(['t1']),
+        expandedTurnKeys: new Set()
+      })
+      expect([...collapsed.foldedRows].sort((a, b) => a - b)).toEqual([2, 3, 4, 5, 6, 7, 8, 9])
+      expect([...collapsed.foldedToolRows]).toEqual([])
+      expect([...collapsed.foldableTurnKeys]).toEqual(['t1'])
+      expect(collapsed.foldedFailedToolCounts.get('t1')).toBe(1)
+
+      const expanded = nativeChatTurnFold({
+        rows: foldRows,
+        settledTurnKeys: new Set(['t1']),
+        expandedTurnKeys: new Set(['t1'])
+      })
+      expect([...expanded.foldedRows]).toEqual([])
+      expect([...expanded.foldableTurnKeys]).toEqual(['t1'])
+      expect(expanded.foldedFailedToolCounts.size).toBe(0)
+    }
+  })
+
+  it('folds settled command background-task blocks on mixed prose rows and folds earlier narration+command rows before a final answer', () => {
+    const doneCmd: NativeChatBackgroundTaskBlock = {
+      type: 'background-task',
+      taskId: 'cmd-done',
+      parentToolUseId: 'cmd-done',
+      kind: 'command',
+      label: 'pelago bot list',
+      state: 'done'
+    }
+    const blockedCmd: NativeChatBackgroundTaskBlock = {
+      type: 'background-task',
+      taskId: 'cmd-blocked',
+      parentToolUseId: 'cmd-blocked',
+      kind: 'command',
+      label: 'pelago bot connectors',
+      state: 'blocked',
+      error: 'exit 1'
+    }
+    const rows = [
+      nativeChatTurnFoldRow(
+        { id: 'u1', role: 'user', blocks: [text('Check bots')], timestamp: 1, source: 'transcript' },
+        't1',
+        undefined
+      ),
+      nativeChatTurnFoldRow(
+        {
+          id: 'a-pre',
+          role: 'assistant',
+          blocks: [text('Checking list first.'), doneCmd],
+          timestamp: 2,
+          source: 'transcript'
+        },
+        't1',
+        undefined
+      ),
+      nativeChatTurnFoldRow(
+        {
+          id: 'a-final',
+          role: 'assistant',
+          blocks: [text('Summary with inline command.'), blockedCmd],
+          timestamp: 3,
+          source: 'transcript'
+        },
+        't1',
+        undefined
+      )
+    ]
+
+    expect(rows[1]?.replyEnd).toBe('work')
+    expect(rows[2]?.replyEnd).toBe('work')
+    expect(rows[2]?.hasFoldableTools).toBe(true)
+    expect(rows[2]?.failedToolCount).toBe(1)
+
+    const collapsed = nativeChatTurnFold({
+      rows,
+      settledTurnKeys: new Set(['t1']),
+      expandedTurnKeys: new Set()
+    })
+    // Pre-work narration row folds whole; final answer keeps prose visible and folds its inline command task.
+    expect([...collapsed.foldedRows]).toEqual([1])
+    expect([...collapsed.foldedToolRows]).toEqual([2])
+    expect([...collapsed.foldableTurnKeys]).toEqual(['t1'])
+    expect(collapsed.foldedFailedToolCounts.get('t1')).toBe(1)
+  })
+
+  it('keeps in-flight commands and non-command background tasks (agent, workflow, monitor) outliving the turn and unfolded', () => {
+    const runningCmd: NativeChatBackgroundTaskBlock = {
+      type: 'background-task',
+      taskId: 'cmd-live',
+      kind: 'command',
+      label: 'pnpm dev',
+      state: 'working'
+    }
+    const waitingCmd: NativeChatBackgroundTaskBlock = {
+      type: 'background-task',
+      taskId: 'cmd-wait',
+      kind: 'command',
+      label: 'await deploy',
+      state: 'waiting'
+    }
+    const settledAgent: NativeChatBackgroundTaskBlock = {
+      type: 'background-task',
+      taskId: 'agent-1',
+      kind: 'agent',
+      label: 'Code reviewer',
+      state: 'done'
+    }
+    const settledMonitor: NativeChatBackgroundTaskBlock = {
+      type: 'background-task',
+      taskId: 'mon-1',
+      kind: 'monitor',
+      label: 'CI watcher',
+      state: 'done'
+    }
+    const settledWorkflow: NativeChatBackgroundTaskBlock = {
+      type: 'background-task',
+      taskId: 'wf-1',
+      kind: 'workflow',
+      label: 'Release pipeline',
+      state: 'blocked'
+    }
+    const settledIdleCmd: NativeChatBackgroundTaskBlock = {
+      type: 'background-task',
+      taskId: 'cmd-idle',
+      kind: 'command',
+      label: 'sleep 60',
+      state: 'idle'
+    }
+    const rows = [
+      ['user', [text('Run background jobs')]],
+      ['system', backgroundTaskJournalBody(runningCmd).blocks],
+      ['system', backgroundTaskJournalBody(waitingCmd).blocks],
+      ['system', backgroundTaskJournalBody(settledAgent).blocks],
+      ['system', backgroundTaskJournalBody(settledMonitor).blocks],
+      ['system', backgroundTaskJournalBody(settledWorkflow).blocks],
+      ['system', backgroundTaskJournalBody(settledIdleCmd).blocks],
+      ['assistant', [text('All tasks launched.')]]
+    ].map(([role, blocks], index) =>
+      nativeChatTurnFoldRow(
+        {
+          id: `m${index}`,
+          role: role as NativeChatMessage['role'],
+          blocks: blocks as NativeChatBlock[],
+          timestamp: null,
+          source: 'transcript'
+        },
+        't1',
+        undefined
+      )
+    )
+
+    expect(rows[1]?.outlivesTurn).toBe(true)
+    expect(rows[2]?.outlivesTurn).toBe(true)
+    expect(rows[3]?.outlivesTurn).toBe(true)
+    expect(rows[4]?.outlivesTurn).toBe(true)
+    expect(rows[5]?.outlivesTurn).toBe(true)
+    expect(rows[6]?.outlivesTurn).toBe(false)
+
+    const collapsed = nativeChatTurnFold({
+      rows,
+      settledTurnKeys: new Set(['t1']),
+      expandedTurnKeys: new Set()
+    })
+    // Only the settled idle command (index 6) folds; live commands and agent/monitor/workflow rows never fold.
+    expect([...collapsed.foldedRows]).toEqual([6])
+    expect(collapsed.foldedFailedToolCounts.size).toBe(0)
   })
 })
