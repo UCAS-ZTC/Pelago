@@ -234,6 +234,7 @@ export async function applyDepartmentMemberAssign(
     throw new InvalidArgumentError(graphCheck.message)
   }
   const botSnapshots: BotOrgSnap[] = []
+  const afterBotSnapshots: BotOrgSnap[] = []
   const touchedDeptIds = new Set<string>(dept ? [dept.deptId] : [])
   try {
     for (const botId of uniqueIds) {
@@ -246,13 +247,13 @@ export async function applyDepartmentMemberAssign(
         touchedDeptIds.add(org.departmentId)
       }
       botSnapshots.push({ botId: live.id, org: live.org ?? null })
-      await runtime.bots.update(live.id, {
-        org: buildBotOrgRecord(org, {
-          departmentId: dept ? dept.deptId : null,
-          department: dept ? dept.name : null,
-          ...(followDepartmentLine ? { managerBotId: null } : {})
-        })
+      const nextOrg = buildBotOrgRecord(org, {
+        departmentId: dept ? dept.deptId : null,
+        department: dept ? dept.name : null,
+        ...(followDepartmentLine ? { managerBotId: null } : {})
       })
+      const updated = await runtime.bots.update(live.id, { org: nextOrg })
+      afterBotSnapshots.push({ botId: live.id, org: updated?.org ?? nextOrg })
     }
   } catch (error) {
     for (const snap of botSnapshots.toReversed()) {
@@ -265,6 +266,10 @@ export async function applyDepartmentMemberAssign(
   return {
     updatedCount: botSnapshots.length,
     before: { botSnapshots },
-    after: { deptId: dept?.deptId ?? null, botIds: botSnapshots.map((entry) => entry.botId) }
+    after: {
+      deptId: dept?.deptId ?? null,
+      botIds: botSnapshots.map((entry) => entry.botId),
+      botSnapshots: afterBotSnapshots
+    }
   }
 }

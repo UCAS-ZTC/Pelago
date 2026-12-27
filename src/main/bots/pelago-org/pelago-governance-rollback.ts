@@ -4,14 +4,17 @@ import type {
   PelagoRollbackDetail
 } from '../../../shared/ztc-bots/pelago-governance-contract'
 import type { PelagoBotOrg } from '../../../shared/ztc-bots/pelago-org-schema'
+import { normalizeBotOrg } from '../../../shared/ztc-bots/pelago-org-tree'
 import type { ZtcSharedBotDefaults } from '../../../shared/ztc-bots/ztc-shared-defaults-schema'
 import type { ZtcEventRule } from '../../../shared/ztc-events/ztc-event-types'
+import { invalidatePelagoDirectMcpForBot } from '../../pelago-direct/pelago-direct-mcp-registry'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { InvalidArgumentError } from '../../runtime/rpc/core'
 import { deleteBotWithSecurityCleanup } from '../bot-delete-cleanup'
 import { writeZtcSharedDefaults } from '../ztc-shared/ztc-shared-defaults-and-skills'
 import { writeZtcSharedSoul } from '../ztc-shared/ztc-shared-bot-store'
 import { syncAffectedPelagoDepartmentChannels } from './pelago-department-channel-sync'
+import { buildBotOrgRecord } from './pelago-department-mutations'
 import { rollbackDepartmentAudit } from './pelago-department-rollback'
 import { rollbackBotConfigureAudit } from './pelago-governance-bot-rollback'
 import { rollbackSubordinateStagedWriteAudit } from './pelago-subordinate-staged-write'
@@ -92,6 +95,7 @@ export async function rollbackPelagoAuditRecordWithDetail(
           throw new InvalidArgumentError('No previous shared SOUL snapshot available to roll back.')
         }
         await writeZtcSharedSoul(before.text)
+        runtime.notifyBotsChanged?.({ kinds: ['settings'] })
         break
       }
       case 'shared_defaults.set': {
@@ -101,6 +105,8 @@ export async function rollbackPelagoAuditRecordWithDetail(
           )
         }
         await writeZtcSharedDefaults(before.defaults as ZtcSharedBotDefaults)
+        runtime.pelagoDesktopBriefing?.syncFromDefaults()
+        runtime.notifyBotsChanged?.({ kinds: ['settings'] })
         break
       }
       case 'event_rule.upsert':
@@ -132,19 +138,35 @@ export async function rollbackPelagoAuditRecordWithDetail(
         if (!target) {
           throw new InvalidArgumentError(`Target bot no longer exists: ${audit.targetId}`)
         }
+        if (!('org' in before)) {
+          throw new InvalidArgumentError(
+            'No previous org assignment snapshot available to roll back.'
+          )
+        }
+        const liveDeptIds =
+          typeof runtime.pelagoOrg?.listDepartments === 'function'
+            ? new Set((await runtime.pelagoOrg.listDepartments()).map((d) => d.deptId))
+            : null
+        const sanitizeOrg = (org: PelagoBotOrg | null): PelagoBotOrg | null =>
+          org && org.departmentId && liveDeptIds && !liveDeptIds.has(org.departmentId)
+            ? buildBotOrgRecord(normalizeBotOrg({ org }), { departmentId: null, department: null })
+            : org
         // Restore previous chief FIRST (managerBotId: null) so restoring target underneath it does not cycle.
         const prevChief = before.prevChief as
           | { botId?: string; org?: PelagoBotOrg | null }
           | undefined
         if (prevChief?.botId && runtime.bots.list().some((b) => b.id === prevChief.botId)) {
-          await runtime.bots.update(prevChief.botId, { org: prevChief.org ?? null })
+          await runtime.bots.update(prevChief.botId, { org: sanitizeOrg(prevChief.org ?? null) })
         }
-        const prevOrg = (before.org ?? null) as PelagoBotOrg | null
+        const prevOrg = sanitizeOrg((before.org ?? null) as PelagoBotOrg | null)
         await runtime.bots.update(audit.targetId, { org: prevOrg })
         await syncAffectedPelagoDepartmentChannels(runtime, [
           target.org?.departmentId,
           prevOrg?.departmentId
         ])
+        if (target.org?.departmentId !== prevOrg?.departmentId) {
+          await invalidatePelagoDirectMcpForBot(audit.targetId).catch(() => {})
+        }
         break
       }
       case 'bot.configure': {

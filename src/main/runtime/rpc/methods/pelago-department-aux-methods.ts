@@ -15,6 +15,7 @@ import {
   writePelagoDepartmentMemoryChecked
 } from '../../../bots/pelago-org/pelago-department-memory'
 import { authorizePelagoGovernance } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
+import { serializeScrubbedAuditSnapshot } from '../../../bots/pelago-org/pelago-shared-hub-governance'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { defineMethod, InvalidArgumentError } from '../core'
 import { getContextBotCliAuth } from '../server/bot-cli-auth-tokens'
@@ -56,7 +57,7 @@ export const queueDepartmentProposal = (
     })
     .then((proposal) => ({ pendingApproval: true as const, proposal }))
 
-export const recordDepartmentAudit = (
+export const recordDepartmentAudit = async (
   runtime: OrcaRuntimeService,
   gate: DeptGate,
   action: PelagoGovernanceAction,
@@ -76,8 +77,8 @@ export const recordDepartmentAudit = (
     targetId,
     summary,
     reason: reason ?? null,
-    beforeJson: JSON.stringify(before),
-    afterJson: JSON.stringify(after)
+    beforeJson: await serializeScrubbedAuditSnapshot(before),
+    afterJson: await serializeScrubbedAuditSnapshot(after)
   })
 
 export const PELAGO_DEPARTMENT_AUX_METHODS = [
