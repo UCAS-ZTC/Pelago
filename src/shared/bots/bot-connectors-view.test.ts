@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { GoogleDefaultRead } from '../google/google-bot-accounts'
 import type { GoogleAccountView } from '../google/google-connect-types'
-import { botConnectorServices } from './bot-connectors-view'
+import { botConnectorServices, formatBotConnectors } from './bot-connectors-view'
 
 const account = (email: string): GoogleAccountView => ({
   email,
@@ -47,5 +47,27 @@ describe('orca bot connectors, Google', () => {
       unreadable: 'Keychain denied.'
     })?.detail
     expect(detail).toBe('Me@Work.com: Gmail ready; me@gmail.com: Gmail ready')
+  })
+
+  it('clearly distinguishes GitHub CLI access from webhook/event wake and uses pelago CLI hints', () => {
+    const services = botConnectorServices(
+      { slack: null, linear: null, github: null, google: false },
+      { gh: 'signed-in', linear: false, google: [], googleApp: false }
+    )
+    const rendered = formatBotConnectors({ bot: 'Ops', services, workspaces: [] })
+    expect(rendered).toContain('GitHub CLI access (active commands): `gh`, as your owner. Signed in.')
+    expect(rendered).toContain('GitHub webhook/event wake (automatic triggers — requires webhook/event rule): Not configured.')
+    expect(rendered).toContain('`pelago bot connectors --offer github`')
+    expect(rendered).toContain('`pelago event list`')
+    expect(rendered).toContain('`pelago linear`')
+    expect(rendered).toContain('`pelago slack`')
+    expect(rendered).not.toContain('orca ')
+
+    const wakingServices = botConnectorServices(
+      { slack: null, linear: null, github: { repos: [] } as never, google: false },
+      { gh: 'signed-in', linear: true }
+    )
+    const wakingText = formatBotConnectors({ bot: 'Ops', services: wakingServices, workspaces: [] })
+    expect(wakingText).toContain('GitHub webhook/event wake (automatic triggers): Connected — Pelago wakes Ops')
   })
 })

@@ -5,6 +5,7 @@ import { isOrcaSessionId } from '../../../../shared/agent-session/identity/orca-
 import { isBotBackgroundRun } from '../../../bots/bot-background-run-records'
 import { botOfCaller } from '../../../bots/bot-of-caller'
 import { botOfSession } from '../../../bots/bot-session-tabs'
+import { sameSession } from '../../../bots/bot-turn-for'
 import { BotItemError } from '../../../bots/bot-item-error'
 import type { BotItemBotActor } from '../../../bots/bot-items-input'
 import type { BotItemSource } from '../../../bots/bot-items-schema'
@@ -12,7 +13,9 @@ import { createCanonicalOrcaSessionResolver } from '../../orchestration/addressi
 import { readAgentSessionRecordStore } from '../../orchestration/addressing/session-lineage/structured-session-lineage'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { InvalidArgumentError, type RpcContext } from '../core'
+import { getContextBotCliAuth } from '../server/bot-cli-auth-tokens'
 import { isBotOwnChat } from '../../../bots/bot-own-chat'
+import { assertNonBrowserNonPluginCaller, resolveBotForBotCliSession } from './bots-caller-gates'
 
 export type BotItemWriter = {
   bot: Bot
@@ -28,24 +31,41 @@ type CallerRuntime = Pick<
 >
 
 const ONLY_BOT_CHATS =
-  "Only a bot writes items, from one of its own chats. Run this from the bot's chat; your owner changes items in Orca."
+  "Only a bot writes items, from one of its own chats. Run this from the bot's chat; your owner changes items in Pelago."
 const BACKGROUND_READ_ONLY =
   'Look around and Tidy-up runs read items but never change them. Suggest the change instead.'
 
-/** The session a caller claims, honored only from this host's own CLI. */
+/** Transport-bound bot-cli session first, then local explicit callerSessionId; paired claims name none. */
 function claimedSession(
   callerSessionId: string | undefined,
   context: Pick<RpcContext, 'pairedDeviceId'>
-) {
-  return context.pairedDeviceId === undefined ? callerSessionId : undefined
+): string | undefined {
+  const botCliAuth = getContextBotCliAuth(context)
+  const explicit =
+    context.pairedDeviceId === undefined ? callerSessionId?.trim() || undefined : undefined
+  if (botCliAuth?.kind === 'shared-tool-process') {
+    return undefined
+  }
+  if (botCliAuth?.kind === 'session') {
+    if (explicit && !sameSession(botCliAuth.sessionId, explicit)) {
+      throw new InvalidArgumentError(
+        'callerSessionId does not match the authenticated bot session.'
+      )
+    }
+    return context.pairedDeviceId === undefined ? botCliAuth.sessionId : undefined
+  }
+  return explicit
 }
 
 /** The bot whose items a read is for: `--bot` names one, else the calling chat's or run's bot. */
 export function itemsReader(
   params: { botId?: string; callerSessionId?: string },
-  context: Pick<RpcContext, 'runtime' | 'pairedDeviceId'>
+  context: Pick<RpcContext, 'runtime' | 'pairedDeviceId' | 'caller' | 'plugin' | 'callerScope'>
 ): Bot {
+  assertNonBrowserNonPluginCaller(context, "Run this from a bot's chat.")
   const { runtime } = context
+  const botCliAuth = getContextBotCliAuth(context)
+  const sessionId = claimedSession(params.callerSessionId, context)
   if (params.botId) {
     const named = runtime.bots.list().find((bot) => bot.id === params.botId)
     if (!named) {
@@ -53,9 +73,15 @@ export function itemsReader(
     }
     return named
   }
-  const bot = botOfCaller(runtime, params.callerSessionId, context.pairedDeviceId)
+  const bot =
+    botOfCaller(runtime, sessionId, context.pairedDeviceId) ??
+    resolveBotForBotCliSession(runtime, sessionId, context.pairedDeviceId)
   if (!bot) {
-    throw new InvalidArgumentError('Name the bot with --bot, or run this from the bot’s chat.')
+    throw new InvalidArgumentError(
+      botCliAuth?.kind === 'shared-tool-process'
+        ? "Run this from a bot's chat."
+        : "Run this from a bot's chat, or name the bot with --bot."
+    )
   }
   return bot
 }

@@ -53,7 +53,9 @@ export function writerOf(params: { callerSessionId?: string }, context: RpcConte
       "Only a bot writes items, from one of its own chats. Run this from the bot's chat."
     )
   }
-  const sessionId = sessionCallerOf(context.orchestrationCaller)?.sessionId ?? undefined
+  const sessionId =
+    sessionCallerOf(context.orchestrationCaller)?.sessionId ??
+    (botCliAuth?.kind === 'session' ? botCliAuth.sessionId : undefined)
   if (
     !sessionId ||
     (botCliAuth?.kind === 'session' && !sameSession(botCliAuth.sessionId, sessionId)) ||
@@ -77,8 +79,8 @@ export async function resolveItem(store: BotItemsRemote, ref: string): Promise<B
     throw new BotItemError(
       'not_found',
       /^\d+$/.test(trimmed)
-        ? `No item ${trimmed} on this computer. \`orca bot item list --all\` lists them.`
-        : `Item ${trimmed} was never made: a request named it, but making it failed. If it is still wanted, add it with \`orca bot item add\`.`
+        ? `No item ${trimmed} on this computer. \`pelago bot item list --all\` lists them.`
+        : `Item ${trimmed} was never made: a request named it, but making it failed. If it is still wanted, add it with \`pelago bot item add\`.`
     )
   }
   return item

@@ -22,9 +22,13 @@ export const AUTOMATION_COMMAND_SPECS: CommandSpec[] = [
   {
     path: ['automations', 'list'],
     summary: 'List scheduled Orca automations',
-    usage: 'orca automations list [--json]',
-    allowedFlags: [...GLOBAL_FLAGS],
-    examples: ['orca automations list', 'orca automations list --json']
+    usage: 'orca automations list [--bot <name|id>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'bot'],
+    examples: [
+      'orca automations list',
+      'orca automations list --bot <name>',
+      'orca automations list --json'
+    ]
   },
   {
     path: ['automations', 'show'],
