@@ -22,10 +22,11 @@ function workRunRow(slot: NativeChatTranscriptSlot): NativeChatWorkRunRow {
     return { member: null, draws: true, scope: undefined }
   }
   return {
-    member: slot.drawsMessage
-      ? // The live line owns the open thought.
-        nativeChatWorkRunMember(slot.message, slot.receipt !== undefined, false)
-      : null,
+    member:
+      slot.drawsMessage && slot.foldedTools !== true
+        ? // The live line owns the open thought.
+          nativeChatWorkRunMember(slot.message, slot.receipt !== undefined, false)
+        : null,
     draws: true,
     scope: `${agentJournalItemSubagentId(slot.message)}:${slot.turnKey}`
   }

@@ -154,4 +154,59 @@ describe('nativeChatTurnFold', () => {
     // Only pre-tool narration (1) and tool result (2) fold; partial assistant prose (3) and error row (4) stay visible!
     expect(folded).toEqual([1, 2])
   })
+
+  it('folds inline tools on a mixed tool+prose Antigravity answer row and tracks collapsed failed tool count', () => {
+    const mixedBlocks: NativeChatBlock[] = [
+      { type: 'tool-call', callId: 'c1', name: 'Bash', input: { command: 'pelago bot org tree' }, state: 'completed' },
+      { type: 'tool-result', callId: 'c1', output: 'ok' },
+      { type: 'tool-call', callId: 'c2', name: 'Bash', input: { command: 'pelago bot list' }, state: 'completed' },
+      { type: 'tool-result', callId: 'c2', output: 'ok' },
+      { type: 'tool-call', callId: 'c3', name: 'Bash', input: { command: 'pelago bot connectors' }, state: 'failed' },
+      { type: 'tool-result', callId: 'c3', output: 'exit 1', isError: true },
+      text('直接执行：已完成组织巡检。')
+    ]
+    const rows = [
+      nativeChatTurnFoldRow(
+        { id: 'u1', role: 'user', blocks: [text('巡检一下')], timestamp: 1, source: 'transcript' },
+        't1',
+        undefined
+      ),
+      nativeChatTurnFoldRow(
+        { id: 'a1', role: 'assistant', blocks: mixedBlocks, timestamp: 2, source: 'transcript' },
+        't1',
+        undefined
+      )
+    ]
+
+    // Settled & collapsed: prose row stays drawn, inline tools fold, caret is offered, 1 failure recorded.
+    const collapsed = nativeChatTurnFold({
+      rows,
+      settledTurnKeys: new Set(['t1']),
+      expandedTurnKeys: new Set()
+    })
+    expect([...collapsed.foldedRows]).toEqual([])
+    expect([...collapsed.foldedToolRows]).toEqual([1])
+    expect([...collapsed.foldableTurnKeys]).toEqual(['t1'])
+    expect(collapsed.foldedFailedToolCounts.get('t1')).toBe(1)
+
+    // Settled & expanded: inline tools expand, caret stays offered, collapsed failure count clears.
+    const expanded = nativeChatTurnFold({
+      rows,
+      settledTurnKeys: new Set(['t1']),
+      expandedTurnKeys: new Set(['t1'])
+    })
+    expect([...expanded.foldedRows]).toEqual([])
+    expect([...expanded.foldedToolRows]).toEqual([])
+    expect([...expanded.foldableTurnKeys]).toEqual(['t1'])
+    expect(expanded.foldedFailedToolCounts.size).toBe(0)
+
+    // Active/running turn: never folded while streaming.
+    const running = nativeChatTurnFold({
+      rows,
+      settledTurnKeys: new Set(),
+      expandedTurnKeys: new Set()
+    })
+    expect([...running.foldedToolRows]).toEqual([])
+    expect([...running.foldableTurnKeys]).toEqual([])
+  })
 })

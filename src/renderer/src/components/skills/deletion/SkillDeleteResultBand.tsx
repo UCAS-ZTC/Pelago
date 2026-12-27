@@ -9,9 +9,11 @@ import { SKILLS_PAGE_COLUMN } from '../catalog/skills-page-column'
 /** Keep grouped delete failures visible until acted on; a transient toast would lose actionable details. */
 export function SkillDeleteResultBand({
   result,
+  embedded = false,
   onDismiss
 }: {
   result: SkillDeleteResult
+  embedded?: boolean
   onDismiss: () => void
 }): React.JSX.Element | null {
   const t = useTranslate()
@@ -20,8 +22,17 @@ export function SkillDeleteResultBand({
     return null
   }
   return (
-    <div className="shrink-0 border-b border-border bg-muted/40">
-      <div className={cn(SKILLS_PAGE_COLUMN, 'flex items-start gap-2 py-2')} role="status">
+    <div
+      className={
+        embedded
+          ? 'shrink-0 rounded-xl border border-border bg-muted/40 px-4 py-2'
+          : 'shrink-0 border-b border-border bg-muted/40'
+      }
+    >
+      <div
+        className={cn(!embedded && SKILLS_PAGE_COLUMN, 'flex items-start gap-2', !embedded && 'py-2')}
+        role="status"
+      >
         <ul className="min-w-0 flex-1 space-y-0.5 text-xs text-muted-foreground">
           {lines.map((line) => (
             <li key={line.key} className="truncate">

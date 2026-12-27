@@ -68,11 +68,13 @@ function toSharedDiscoveredSkill(
 export function PelagoSharedSkillsCard({
   runtimeTarget,
   refreshNonce = 0,
+  embedded = false,
   onSharedSkillsDirResolved,
   onCreateLocalSkill
 }: {
   runtimeTarget: RuntimeClientTarget | null
   refreshNonce?: number
+  embedded?: boolean
   onSharedSkillsDirResolved?: (skillsDir: string | null) => void
   onCreateLocalSkill?: () => void
 }): React.JSX.Element {
@@ -183,7 +185,7 @@ export function PelagoSharedSkillsCard({
   }
 
   return (
-    <div className={cn(SKILLS_PAGE_COLUMN, 'pb-3')} data-pelago-shared-skills-card="">
+    <div className={embedded ? 'w-full' : cn(SKILLS_PAGE_COLUMN, 'pb-3')} data-pelago-shared-skills-card="">
       <div className="flex flex-col gap-2.5 rounded-xl border border-border bg-card p-3.5 shadow-2xs">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="flex min-w-0 items-start gap-2">

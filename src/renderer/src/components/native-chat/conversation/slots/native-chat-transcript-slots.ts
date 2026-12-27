@@ -85,6 +85,10 @@ export type NativeChatMessageSlot = {
   leaving?: 'row' | 'bar'
   /** Fold prose/tools behind turn status while retaining work that outlives the turn. */
   folded: boolean
+  /** Answer row keeps its prose visible while its inline tool calls fold behind the turn bar. */
+  foldedTools?: boolean
+  /** Count of failed tool calls currently hidden inside this collapsed turn's disclosure. */
+  foldedFailedToolCount?: number
   /** False when only turn chrome draws: empty/folded rows or reasoning owned by the live line. */
   drawsMessage: boolean
   /** Whether this row's turn hides anything, so its status row offers a caret. */
@@ -138,22 +142,10 @@ export function buildNativeChatTranscript(
   quietTurnKeys: ReadonlySet<string>
 } {
   const {
-    imageSources = nativeChatMarkdownImageSources,
-    unresolvedRowIds,
-    typography,
-    turnKeys,
-    liveTurnKey,
-    receipts,
-    turnStatuses,
-    turnDiffs,
-    openedPullRequests: openedPullRequestsByTurn,
-    expandedTurnKeys,
-    isWorking,
-    lifecycleWorking,
-    subagentHeads = NO_SUBAGENT_HEADS,
-    liveReasoningId = null,
-    forkOffer,
-    usageLimitNoticeDraws
+    imageSources = nativeChatMarkdownImageSources, unresolvedRowIds, typography, turnKeys,
+    liveTurnKey, receipts, turnStatuses, turnDiffs, openedPullRequests: openedPullRequestsByTurn,
+    expandedTurnKeys, isWorking, lifecycleWorking, subagentHeads = NO_SUBAGENT_HEADS,
+    liveReasoningId = null, forkOffer, usageLimitNoticeDraws
   } = input
   const settledTurnKeys = new Set(
     Object.entries(turnStatuses.completedByTurn)
@@ -188,7 +180,7 @@ export function buildNativeChatTranscript(
   const foldRows = messages.map((message, index) =>
     nativeChatTurnFoldRow(message, turnKeys[index], receipts.get(message.id), input.botAnswers)
   )
-  const { foldedRows, foldableTurnKeys } = nativeChatTurnFold({
+  const { foldedRows, foldedToolRows, foldableTurnKeys, foldedFailedToolCounts } = nativeChatTurnFold({
     rows: foldRows,
     settledTurnKeys,
     expandedTurnKeys
@@ -242,6 +234,9 @@ export function buildNativeChatTranscript(
     const browserTakeover = endsTurn ? browserTakeoversByTurn.get(turnKey) : undefined
     // An undrawn answer draws only its bar, as a folded row does.
     const folded = foldedRows.has(index) || undrawn.rows.has(index)
+    const foldedTools = !folded && foldedToolRows.has(index)
+    const foldedFailedToolCount =
+      status !== undefined && turnKey !== undefined ? foldedFailedToolCounts.get(turnKey) : undefined
     // Exclude nondrawing folded rows so virtualized estimates cannot leave empty gaps.
     const drawsRow =
       receipt !== undefined ||
@@ -264,6 +259,8 @@ export function buildNativeChatTranscript(
           ? { leaving: 'row' as const }
           : status !== undefined && leaving.turns.has(turnKey!) && { leaving: 'bar' as const }),
         folded,
+        ...(foldedTools ? { foldedTools: true } : {}),
+        ...(foldedFailedToolCount && foldedFailedToolCount > 0 ? { foldedFailedToolCount } : {}),
         drawsMessage: drawsRow,
         turnFolds: turnKey !== undefined && foldableTurnKeys.has(turnKey),
         ...(turnKey !== undefined && automationTurns.has(turnKey) && { inAutomationTurn: true }),

@@ -369,6 +369,7 @@ export function PelagoOrgDepartmentInspector({
               <PelagoDepartmentCharterField
                 id="pelago-di-charter" deptName={name} kind={kind} kindLabel={kindLabel}
                 parentName={parentDeptId ? (departments.find((d) => d.deptId === parentDeptId)?.name ?? null) : null}
+                memberNames={assignableBots.filter((b) => memberIds.includes(b.id) || b.id === effectiveHeadBotId).map((b) => b.name)}
                 value={charter} rows={4} disabled={saving} target={target} onChange={setCharter}
               />
 

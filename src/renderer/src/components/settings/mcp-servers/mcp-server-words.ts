@@ -50,6 +50,35 @@ function formatProblemDetail(detail: string | undefined): string | null {
   return cleaned || null
 }
 
+const LOST_LOGIN_DETAIL_RE =
+  /^(?:Orca|Pelago)\s+can['’]t find this tool['’]s saved sign-in or key on this computer\./i
+const UNREADABLE_LOGIN_DETAIL_RE =
+  /^(?:Orca|Pelago)\s+can['’]t open this server['’]s saved sign-in or key on this computer\./i
+
+/** Localizes known host lost-login / unreadable-credential problem strings across UI locales. */
+export function localizeMcpProblemDetail(
+  detail: string | undefined,
+  t: Translate
+): string | null {
+  const formatted = formatProblemDetail(detail)
+  if (!formatted) {
+    return null
+  }
+  if (LOST_LOGIN_DETAIL_RE.test(formatted)) {
+    return t(
+      'pelago.mcp.lostLoginDetail',
+      'Pelago can’t find this tool’s saved sign-in or key on this computer. Sign in again, or enter its key again, in Pelago.'
+    )
+  }
+  if (UNREADABLE_LOGIN_DETAIL_RE.test(formatted)) {
+    return t(
+      'pelago.mcp.unreadableLoginDetail',
+      'Pelago can’t open this server’s saved sign-in or key on this computer. Sign in again, or enter its key again, in Pelago’s MCP servers settings.'
+    )
+  }
+  return formatted
+}
+
 export type McpRowStatus = {
   label: string
   /** success: no dot; attention: amber; failed: red. */
@@ -88,7 +117,7 @@ export function mcpServerStatus(
     }
   }
   if (problem?.kind === 'failed') {
-    const detail = formatProblemDetail(problem.detail)
+    const detail = localizeMcpProblemDetail(problem.detail, t)
     const label =
       server.transport === 'command'
         ? detail && COMMAND_NOT_FOUND_PATTERN.test(detail)

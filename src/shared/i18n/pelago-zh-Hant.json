@@ -8366,8 +8366,12 @@
       "employeeAssignFailed": "員工已建立，但未能自動加入部門「{{dept}}」。",
       "charterGenerateBtn": "AI 產生章程",
       "charterGenerating": "產生中…",
-      "charterGeneratedAi": "已由 AI（{{model}}）起草簡要章程，可自由修改。",
-      "charterGeneratedDefault": "未偵測到可用模型，已自動填入對應部門預設規則，可自由修改。",
+      "charterGeneratedAi": "已由 AI（{{model}}）生成，可自由修改。",
+      "charterGeneratedDefault": "「模型路由中心」暫未偵測到已啟用模型，已先填入參考規則，可自由修改。",
+      "charterFallbackNoModel": "「模型路由中心」暫未偵測到已啟用模型，已先填入參考規則，可自由修改。",
+      "charterFallbackTimeout": "模型回應逾時，已先填入參考規則，可點擊「AI 產生章程」重試或直接修改。",
+      "charterFallbackError": "模型呼叫暫未成功（{{detail}}），已先填入參考規則，可點擊重試或直接修改。",
+      "charterFallbackErrorNoDetail": "模型呼叫暫未成功，已先填入參考規則，可點擊重試或直接修改。",
       "charterOverwriteAsk": "覆蓋目前內容？",
       "charterOverwriteConfirm": "確認覆蓋",
       "charterEmptyHint": "留空將自動填充簡要部門規則（模型可用時 AI 客製，不可用時填入預設通用規則；絕不覆蓋手寫內容）。",
@@ -9391,6 +9395,13 @@
       "readAloud": "朗讀內容",
       "stopReadAloud": "停止朗讀",
       "synthesizing": "正在合成語音…"
+    },
+    "mcp": {
+      "lostLoginDetail": "Pelago 在本機找不到此工具已儲存的登入資訊或金鑰，請在 Pelago 中重新登入或重新填寫金鑰。",
+      "unreadableLoginDetail": "Pelago 無法在本機讀取此伺服器已儲存的登入資訊或金鑰，請在 Pelago 的 MCP 伺服器設定中重新登入或重新填寫金鑰。"
+    },
+    "chat": {
+      "foldedFailedTools": "{{count}} 項執行異常"
     }
   },
   "crashReport": {

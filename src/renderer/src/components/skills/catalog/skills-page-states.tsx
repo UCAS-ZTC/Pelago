@@ -124,17 +124,29 @@ export function SkillsEmptyState({
 export function SkillsScanErrorBand({
   detail,
   disabled,
+  embedded = false,
   onRetry
 }: {
   detail?: string
   disabled: boolean
+  embedded?: boolean
   onRetry: () => void
 }): React.JSX.Element {
   const t = useTranslate()
   return (
-    <div className="border-b border-destructive/30 bg-destructive/10">
+    <div
+      className={
+        embedded
+          ? 'rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-2.5'
+          : 'border-b border-destructive/30 bg-destructive/10'
+      }
+    >
       <div
-        className={cn(SKILLS_PAGE_COLUMN, 'flex flex-wrap items-center justify-between gap-3 py-2')}
+        className={cn(
+          !embedded && SKILLS_PAGE_COLUMN,
+          'flex flex-wrap items-center justify-between gap-3',
+          !embedded && 'py-2'
+        )}
       >
         {/* Announce the detail with the headline. */}
         <div className="min-w-0 flex-1" role="alert">
@@ -157,17 +169,22 @@ export function SkillsScanErrorBand({
 }
 
 /** One page-level sentence instead of the same reason repeated on every row. */
-export function SkillsRemoteShareNotice({ hostLabel }: { hostLabel: string }): React.JSX.Element {
+export function SkillsRemoteShareNotice({
+  hostLabel,
+  embedded = false
+}: {
+  hostLabel: string
+  embedded?: boolean
+}): React.JSX.Element {
   const t = useTranslate()
-  return (
-    <RailPageNotice>
-      <p className="text-xs text-muted-foreground">
-        {t(
-          'auto.components.skills.SkillsPage.remoteShareNotice',
-          'These skills live on {{host}}. Open Skills on that machine to share them.',
-          { host: hostLabel }
-        )}
-      </p>
-    </RailPageNotice>
+  const content = (
+    <p className="text-xs text-muted-foreground">
+      {t(
+        'auto.components.skills.SkillsPage.remoteShareNotice',
+        'These skills live on {{host}}. Open Skills on that machine to share them.',
+        { host: hostLabel }
+      )}
+    </p>
   )
+  return embedded ? <div>{content}</div> : <RailPageNotice>{content}</RailPageNotice>
 }

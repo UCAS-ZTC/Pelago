@@ -20,9 +20,9 @@ export type BotToolLostLogin = 'missing' | 'unreadable'
 /** How a lost login is replaced: Orca's sign-in, or the key again; null while the server can't say. */
 export type BotToolLostLoginFix = 'sign-in' | 'key' | null
 
-/** What the relay tells an agent, and `orca bot tools` its owner, about a lost login. */
+/** What the relay tells an agent, and `pelago bot tools` its owner, about a lost login. */
 export const BOT_TOOL_LOST_LOGIN =
-  'Orca can’t find this tool’s saved sign-in or key on this computer. Sign in again, or enter its key again, in Orca.'
+  'Pelago can’t find this tool’s saved sign-in or key on this computer. Sign in again, or enter its key again, in Pelago.'
 
 export function lostBotToolLogin(
   reader: BotToolCredentialsReader,

@@ -163,19 +163,19 @@ function toolRunProps(
   content: ReturnType<typeof deriveNativeChatRowContent>,
   run: ReturnType<typeof useNativeChatWorkRun>
 ): React.ComponentProps<typeof NativeChatToolRun> | null {
+  const visibleTools = props.foldedTools === true ? [] : (run?.blocks ?? content.tools)
   if (
-    !run &&
-    content.tools.length === 0 &&
+    visibleTools.length === 0 &&
     content.subagentGroups.length === 0 &&
     content.backgroundTasks.length === 0
   ) {
     return null
   }
   return {
-    blocks: run?.blocks ?? content.tools,
+    blocks: visibleTools,
     previousTodoWrite: props.previousTodoWrite,
     previousUpdatePlan: props.previousUpdatePlan,
-    revealedDiff: run ? run.revealedDiff : props.revealedDiff,
+    revealedDiff: props.foldedTools === true ? undefined : run ? run.revealedDiff : props.revealedDiff,
     onRevealDiff: props.onScrollMessageToTop,
     subagentGroups: content.subagentGroups,
     onOpenSubagent: props.onOpenSubagent,
@@ -185,7 +185,7 @@ function toolRunProps(
     activeTurnIsWorking: props.activeTurnIsWorking,
     trailing: props.trailingRun,
     disclosureId: props.message.id,
-    asides: run?.asides,
+    asides: props.foldedTools === true ? undefined : run?.asides,
     runtimeContext: props.runtimeContext
   }
 }

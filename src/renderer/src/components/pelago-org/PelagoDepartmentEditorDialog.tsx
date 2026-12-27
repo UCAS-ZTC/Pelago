@@ -121,20 +121,9 @@ function DepartmentCreateForm(props: {
   onSaved: () => Promise<void>
 }): React.JSX.Element {
   const {
-    initialParentDeptId,
-    initialMemberIds,
-    target,
-    bots,
-    departments,
-    terms,
-    saving,
-    confirmDiscard,
-    onDirtyChange,
-    onKeepEditing,
-    onSavingChange,
-    onRequestClose,
-    onForceClose,
-    onSaved
+    initialParentDeptId, initialMemberIds, target, bots, departments, terms, saving,
+    confirmDiscard, onDirtyChange, onKeepEditing, onSavingChange, onRequestClose,
+    onForceClose, onSaved
   } = props
   const t = useTranslate()
   const parentChoices = departments.filter(
@@ -186,6 +175,9 @@ function DepartmentCreateForm(props: {
   }, [isDirty, onDirtyChange])
 
   const assignableBots = bots.filter((bot) => normalizeBotOrg(bot).role !== 'chief')
+  const selectedMemberNames = assignableBots
+    .filter((bot) => memberIds.includes(bot.id) || bot.id === headBotId)
+    .map((bot) => bot.name)
   const kindOptions = defaultKindOptions(terms, t)
 
   const toggleMember = (botId: string) => {
@@ -239,6 +231,7 @@ function DepartmentCreateForm(props: {
               kind,
               kindLabel: customLabel,
               parentName: parentDeptName,
+              memberNames: selectedMemberNames,
               fallbackCharter: resolved.autoDefaultCharter,
               locale: resolved.locale,
               target,
@@ -379,6 +372,7 @@ function DepartmentCreateForm(props: {
         kind={kind}
         kindLabel={kindLabel}
         parentName={parentDeptName}
+        memberNames={selectedMemberNames}
         value={charter}
         rows={3}
         disabled={saving}

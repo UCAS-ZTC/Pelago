@@ -21,6 +21,7 @@ import type { BotToolApp } from './bot-tool-apps'
 import { botAppLogoSource } from './bot-app-logo-source'
 import { botMcpAppLine } from '../../../../../shared/bots/bot-app-lines'
 import { botToolAppSignsIn } from '../../../../../shared/bots/bot-connector-entries'
+import { localizeMcpProblemDetail } from '../../settings/mcp-servers/mcp-server-words'
 
 /** A tool's or app's tile: its brand or Composio logo when one is known, else the generic tool icon. */
 export function BotToolLogo({
@@ -184,7 +185,9 @@ export function BotToolAppRow({
       ) : null}
       {signInAction.pasteBack ? <BotToolFinishSignIn bot={bot} name={tool.name} openAgain /> : null}
       {!owned && !keyFix && problem?.detail ? (
-        <p className="mt-2 font-mono text-xs leading-5 text-muted-foreground">{problem.detail}</p>
+        <p className="mt-2 font-mono text-xs leading-5 text-muted-foreground">
+          {localizeMcpProblemDetail(problem.detail, t) ?? problem.detail}
+        </p>
       ) : null}
     </BotConnectorRowFrame>
   )

@@ -106,21 +106,9 @@ export function computePelagoTopBarBudget({
       : 64
     : 0
   const railActionsReserve =
-    activeView === 'skills'
-      ? 400
-      : activeView === 'plugins'
-        ? 240
-        : activeView === 'automations'
-          ? 160
-          : 0
+    activeView === 'plugins' ? 240 : activeView === 'automations' ? 160 : 0
   const railStartReserve =
-    activeView === 'skills'
-      ? 140
-      : activeView === 'plugins'
-        ? 80
-        : activeView === 'automations'
-          ? 56
-          : 0
+    activeView === 'plugins' ? 80 : activeView === 'automations' ? 56 : 0
   const rightBudget =
     (showFullSearch ? 132 : 36) + extraRightReserve + sharedBrainReserve + railActionsReserve
   const inlineSubNavMinWidth = (isSharedBrain ? 610 : 620) + railStartReserve + rightBudget

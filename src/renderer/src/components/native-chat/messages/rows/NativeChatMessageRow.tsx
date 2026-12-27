@@ -97,6 +97,8 @@ export type MessageRowProps = {
   rewind?: NativeChatRewindSurface
   /** On a finished response of the chat's own agent: forks the chat through its turn. */
   fork?: NativeChatForkRowAction
+  /** When true, hide inline tool executions on this settled answer row while keeping its prose visible. */
+  foldedTools?: boolean
   /** All messages in this work run, message first; preserve row identity when a message becomes a run. */
   workRun?: readonly NativeChatMessage[]
 }

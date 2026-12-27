@@ -48,6 +48,7 @@ function formatUpdatedAt(
 
 export function SkillRow({
   skill,
+  embedded = false,
   selectionMode,
   selected,
   selectable,
@@ -67,6 +68,7 @@ export function SkillRow({
   onKeyDown
 }: {
   skill: DiscoveredSkill
+  embedded?: boolean
   selectionMode: boolean
   selected: boolean
   selectable: boolean
@@ -178,7 +180,8 @@ export function SkillRow({
             onKeyDown(event)
           }}
           className={cn(
-            'group flex w-full cursor-pointer items-start gap-3 border-b border-border/50 rail-page-row-gutter py-2.5 text-left transition-colors last:border-b-0 hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+            'group flex w-full cursor-pointer items-start gap-3 border-b border-border/50 py-2.5 text-left transition-colors last:border-b-0 hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+            embedded ? 'px-4' : 'rail-page-row-gutter',
             selected && 'bg-accent',
             selectionBlocked && 'opacity-60'
           )}

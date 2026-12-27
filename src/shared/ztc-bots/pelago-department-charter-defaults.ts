@@ -283,14 +283,9 @@ export const PelagoDepartmentGenerateCharterParams = lazyZodSchema(() => {
   return z.strictObject({
     name: noCtrl('Name cannot contain control characters.').pipe(z.string().min(1).max(48)),
     kind: z.enum(PELAGO_DEPARTMENT_KINDS).optional(),
-    kindLabel: noCtrl('Unit label cannot contain control characters.')
-      .pipe(z.string().max(24))
-      .nullable()
-      .optional(),
-    parentName: noCtrl('Parent name cannot contain control characters.')
-      .pipe(z.string().max(48))
-      .nullable()
-      .optional(),
+    kindLabel: noCtrl('Unit label cannot contain control characters.').pipe(z.string().max(24)).nullable().optional(),
+    parentName: noCtrl('Parent name cannot contain control characters.').pipe(z.string().max(48)).nullable().optional(),
+    memberNames: z.array(noCtrl('Member name cannot contain control characters.').pipe(z.string().min(1).max(48))).max(24).optional(),
     locale: noCtrl('Locale cannot contain control characters.').pipe(z.string().max(24)).optional()
   })
 })

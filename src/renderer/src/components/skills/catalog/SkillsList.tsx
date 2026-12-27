@@ -37,6 +37,7 @@ export function SkillsList({
   selectionMode,
   deleteSupported,
   deleteUnsupportedReason,
+  embedded = false,
   onSelectedChange,
   onSelectResults,
   onShare,
@@ -54,6 +55,7 @@ export function SkillsList({
   /** Disable deletion with a reason until the target resolves and advertises skills.delete.v1. */
   deleteSupported: boolean
   deleteUnsupportedReason: string | null
+  embedded?: boolean
   onSelectedChange: (skillId: string, selected: boolean) => void
   onSelectResults: (results: readonly DiscoveredSkill[]) => void
   onShare?: (skill: DiscoveredSkill) => void
@@ -161,6 +163,11 @@ export function SkillsList({
         aria-multiselectable={selectionMode !== null || undefined}
         aria-label={t('auto.components.skills.SkillsList.listLabel', 'Skills')}
         aria-orientation="vertical"
+        className={
+          embedded
+            ? 'overflow-hidden rounded-xl border border-border bg-card shadow-2xs'
+            : undefined
+        }
       >
         {skills.map((skill, index) => {
           const duplicateNameSelected =
@@ -172,6 +179,7 @@ export function SkillsList({
             <SkillRow
               key={skill.id}
               skill={skill}
+              embedded={embedded}
               selectionMode={selectionMode !== null}
               selected={selectedIds.has(skill.id)}
               selectable={deleting ? deleteEligible : shareEligible && !duplicateNameSelected}

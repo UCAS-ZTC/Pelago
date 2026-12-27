@@ -58,6 +58,7 @@ export function NativeChatWorkingStatus({
   estimatedContextTokens = null,
   awaitingFirstToken = true,
   expanded = false,
+  foldedFailedToolCount = 0,
   onToggleExpanded,
   actions,
   compactionBelow = false
@@ -72,6 +73,8 @@ export function NativeChatWorkingStatus({
   /** True while still waiting for the first streamed output token of the active turn. */
   awaitingFirstToken?: boolean
   expanded?: boolean
+  /** Count of failed tool calls hidden inside a collapsed settled turn. */
+  foldedFailedToolCount?: number
   onToggleExpanded?: () => void
   /** Controls at the line's end; the rule under the status spans them too. */
   actions?: ReactNode
@@ -130,6 +133,11 @@ export function NativeChatWorkingStatus({
   const formattedContextTokens = showTtftEstimate
     ? formatEstimatedContextTokenCount(estimatedContextTokens ?? 0)
     : ''
+  const showFoldedFailedBadge =
+    workedSeconds != null && !expanded && foldedFailedToolCount > 0
+  const foldedFailedLabel = showFoldedFailedBadge
+    ? t('pelago.chat.foldedFailedTools', '{{count}} failed', { count: foldedFailedToolCount })
+    : ''
   const content = (
     <>
       {identity}
@@ -148,6 +156,15 @@ export function NativeChatWorkingStatus({
           {t('pelago.direct.ttftContextEstimate', '· ~{{tokens}} tokens', {
             tokens: formattedContextTokens
           })}
+        </span>
+      ) : null}
+      {showFoldedFailedBadge ? (
+        <span
+          data-native-chat-turn-failed-tools={foldedFailedToolCount}
+          className="inline-flex shrink-0 items-center gap-1 rounded-full bg-destructive/10 px-1.5 py-0.5 text-2xs font-medium tabular-nums text-destructive"
+        >
+          <span aria-hidden="true">·</span>
+          <span>{foldedFailedLabel}</span>
         </span>
       ) : null}
       {caret}

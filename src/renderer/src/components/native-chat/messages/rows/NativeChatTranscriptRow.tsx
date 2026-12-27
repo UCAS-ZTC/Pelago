@@ -181,6 +181,7 @@ export const NativeChatTranscriptRow = memo(function NativeChatTranscriptRow({
       awaitingFirstToken={slot.activeTurnIsWorking ? context.awaitingFirstToken : false}
       compactionBelow={compactionBelow}
       expanded={expanded === true}
+      foldedFailedToolCount={slot.foldedFailedToolCount}
       onToggleExpanded={
         slot.turnFolds && turnKey ? () => context.onToggleExpandedTurn(turnKey) : undefined
       }
@@ -276,6 +277,7 @@ export const NativeChatTranscriptRow = memo(function NativeChatTranscriptRow({
               ? fork.rowAction
               : undefined
           }
+          foldedTools={slot.foldedTools === true}
           workRun={workRun}
         />
       )}

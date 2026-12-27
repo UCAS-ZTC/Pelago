@@ -15,6 +15,7 @@ export function SkillsSelectionHeader({
   actionLabel,
   destructive = false,
   busy = false,
+  embedded = false,
   selectedCount,
   eligibleCount,
   onSelectAll,
@@ -31,6 +32,8 @@ export function SkillsSelectionHeader({
   destructive?: boolean
   /** Keeps a slow remote submit from being fired twice. */
   busy?: boolean
+  /** Renders as an inline card inside the Company Desk hub canvas instead of a full-bleed RailPageBand. */
+  embedded?: boolean
   selectedCount: number
   eligibleCount: number
   onSelectAll: () => void
@@ -39,8 +42,8 @@ export function SkillsSelectionHeader({
   onSubmit: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  return (
-    <RailPageBand className="gap-2">
+  const content = (
+    <>
       <Tooltip>
         <TooltipTrigger asChild>
           <Button
@@ -102,6 +105,14 @@ export function SkillsSelectionHeader({
         {actionIcon}
         <span className="@max-[40rem]/rail-page:hidden">{actionLabel}</span>
       </Button>
-    </RailPageBand>
+    </>
   )
+  if (embedded) {
+    return (
+      <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-3.5 py-2 shadow-2xs">
+        {content}
+      </div>
+    )
+  }
+  return <RailPageBand className="gap-2">{content}</RailPageBand>
 }
