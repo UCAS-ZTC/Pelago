@@ -5,7 +5,9 @@ import { applyZtcSharedDefaultsToDraft } from '../../main/bots/ztc-shared/ztc-sh
 import {
   buildCreateBotToolPolicyFields,
   createToolPolicyDraftForPreset,
+  getPelagoRoleToolPreset,
   inferPelagoRoleToolPreset,
+  PELAGO_ROLE_TOOL_PRESET_IDS,
   resolveHostMcpWhitelistForPreset,
   type PelagoHostMcpCandidate
 } from './pelago-role-tool-presets'
@@ -100,5 +102,21 @@ describe('pelago-role-tool-presets (Issue 5f)', () => {
     // Existing legacy bot remains completely untouched.
     expect(existingBot.google).toBeUndefined()
     expect(existingBot.disabledHostMcpIds).toBeUndefined()
+  })
+
+  it('keeps preset capabilities strictly aligned with fields applied by bots.create', () => {
+    for (const id of PELAGO_ROLE_TOOL_PRESET_IDS) {
+      const preset = getPelagoRoleToolPreset(id)
+      expect(Object.keys(preset.capabilities).sort()).toEqual([
+        'googleEnabled',
+        'hostMcpEnabled',
+        'webAccessEnabled'
+      ])
+      const draft = createToolPolicyDraftForPreset(id, SAMPLE_HOST_MCPS)
+      const fields = buildCreateBotToolPolicyFields(draft)
+      expect(fields.webAccessEnabled).toBe(preset.capabilities.webAccessEnabled)
+      expect(fields.google).toBe(preset.capabilities.googleEnabled)
+      expect(fields.hostMcpServers).toBe(preset.capabilities.hostMcpEnabled)
+    }
   })
 })

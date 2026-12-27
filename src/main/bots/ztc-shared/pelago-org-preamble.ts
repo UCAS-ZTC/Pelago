@@ -67,7 +67,7 @@ async function formatBotLine(
 ): Promise<string> {
   const soul = await fs.readText(join(botHomeFolder(bot, botsRoot), 'SOUL.md'))
   const safeName = inlineUntrusted(bot.name)
-  const specialty = soulSpecialty(soul)
+  const specialty = soulSpecialty(soul, bot.description)
   const org = normalizeBotOrg(bot)
   const deptName =
     (org.departmentId ? deptById.get(org.departmentId)?.name : null) ?? org.department
@@ -296,7 +296,8 @@ export async function buildPelagoOrgRosterSection(input: {
     terms,
     directManager,
     directReports,
-    selfDept
+    selfDept,
+    departments
   })
   const useNativePeerCollab = (input.sessionAgent ?? self.agent) === 'pelago-direct'
   if (useNativePeerCollab) {

@@ -54,19 +54,31 @@ export type MatrixBotLike = {
   org?: PelagoBotOrg
 }
 
+export type MatrixDepartmentLike = { headBotId?: string | null }
+
+const makeEntry = (
+  action: PelagoGovernanceMatrixAction,
+  effect: PelagoGovernanceMatrixEffect,
+  scope: PelagoGovernanceMatrixScope,
+  explanation: string
+): PelagoGovernanceMatrixEntry => ({ action, effect, scope, explanation })
+
 function ownerEntries(): PelagoGovernanceMatrixEntry[] {
-  return PELAGO_GOVERNANCE_MATRIX_ACTIONS.map((action) => ({
-    action,
-    effect: 'direct',
-    scope: action.startsWith('subordinate.') || action.startsWith('bot.') ? 'any_bot' : 'global',
-    explanation: 'Founder/owner direct desktop action applies immediately without self-approval.'
-  }))
+  return PELAGO_GOVERNANCE_MATRIX_ACTIONS.map((action) =>
+    makeEntry(
+      action,
+      'direct',
+      action.startsWith('subordinate.') || action.startsWith('bot.') ? 'any_bot' : 'global',
+      'Founder/owner direct desktop action applies immediately without self-approval.'
+    )
+  )
 }
 
 /** Evaluates every governed action for `bot` (or `null` for founder/owner) under `policy`. */
 export function buildPelagoGovernanceMatrix(
   bot: MatrixBotLike | null,
-  policy: PelagoGovernancePolicy = 'balanced'
+  policy: PelagoGovernancePolicy = 'balanced',
+  departments?: readonly MatrixDepartmentLike[]
 ): PelagoGovernanceMatrixResult {
   if (!bot) {
     return {
@@ -80,6 +92,8 @@ export function buildPelagoGovernanceMatrix(
   }
   const org = normalizeBotOrg(bot)
   const auth = effectiveBotAuthority(bot, policy)
+  const headsDepartment =
+    Boolean(bot.id) && Boolean(departments?.some((dept) => dept.headBotId === bot.id))
   const subScope: PelagoGovernanceMatrixScope = !auth.manageSubordinates
     ? 'none'
     : auth.role === 'chief'
@@ -95,198 +109,175 @@ export function buildPelagoGovernanceMatrix(
     noun: string
   ): PelagoGovernanceMatrixEntry =>
     auth.manageSubordinates
-      ? {
+      ? makeEntry(
           action,
-          effect: 'staged_approval',
-          scope: subScope,
-          explanation: `Writes complete staged ${noun} for ${subScopeLabel} immediately; live version stays unchanged until founder approves to activate.`
-        }
-      : {
+          'staged_approval',
+          subScope,
+          `Writes complete staged ${noun} for ${subScopeLabel} immediately; live version stays unchanged until founder approves to activate.`
+        )
+      : makeEntry(
           action,
-          effect: 'denied',
-          scope: 'none',
-          explanation: `Only upper-tier managers (Chief/Lead) may stage ${noun} changes for subordinates.`
-        }
+          'denied',
+          'none',
+          `Only upper-tier managers (Chief/Lead) may stage ${noun} changes for subordinates.`
+        )
 
   const entries: PelagoGovernanceMatrixEntry[] = [
     auth.manageSubordinates
-      ? {
-          action: 'subordinate.inspect',
-          effect: 'direct',
-          scope: subScope,
-          explanation: `Direct read access to SOUL.md, description, scrubbed private memory, and private skills for ${subScopeLabel}.`
-        }
-      : {
-          action: 'subordinate.inspect',
-          effect: 'denied',
-          scope: 'none',
-          explanation: 'Members cannot inspect peers, superiors, or other bots.'
-        },
+      ? makeEntry(
+          'subordinate.inspect',
+          'direct',
+          subScope,
+          `Direct read access to SOUL.md, description, scrubbed private memory, and private skills for ${subScopeLabel}.`
+        )
+      : makeEntry(
+          'subordinate.inspect',
+          'denied',
+          'none',
+          'Members cannot inspect peers, superiors, or other bots.'
+        ),
     stagedSubordinateEntry('subordinate.soul.write', 'SOUL.md'),
     stagedSubordinateEntry('subordinate.description.write', 'roster description'),
     stagedSubordinateEntry('subordinate.private_memory.write', 'private MEMORY.md / memory topics'),
     stagedSubordinateEntry('subordinate.private_skill.write', 'private SKILL.md'),
     auth.manageSubordinates
-      ? {
-          action: 'bot.configure.flags',
-          effect: globalEffect,
-          scope: subScope,
-          explanation:
-            globalEffect === 'approval'
-              ? `Pause and shared-inheritance flag changes for ${subScopeLabel} queue for founder approval (Mode C).`
-              : `Pause and shared-inheritance flag changes for ${subScopeLabel} apply directly with audit rollback.`
-        }
-      : {
-          action: 'bot.configure.flags',
-          effect: 'denied',
-          scope: 'none',
-          explanation: 'Only upper-tier managers may update subordinate pause or inheritance flags.'
-        },
+      ? makeEntry(
+          'bot.configure.flags',
+          globalEffect,
+          subScope,
+          globalEffect === 'approval'
+            ? `Pause and shared-inheritance flag changes for ${subScopeLabel} queue for founder approval (Mode C).`
+            : `Pause and shared-inheritance flag changes for ${subScopeLabel} apply directly with audit rollback.`
+        )
+      : makeEntry(
+          'bot.configure.flags',
+          'denied',
+          'none',
+          'Only upper-tier managers may update subordinate pause or inheritance flags.'
+        ),
     auth.manageSubordinates
-      ? {
-          action: 'bot.configure.model',
-          effect: policy === 'autonomous' ? 'direct' : 'approval',
-          scope: subScope,
-          explanation:
-            policy === 'autonomous'
-              ? `Permanent default model updates for ${subScopeLabel} apply directly in Mode B (autonomous) within department policy.`
-              : `Permanent default model updates for ${subScopeLabel} require founder approval.`
-        }
-      : {
-          action: 'bot.configure.model',
-          effect: 'denied',
-          scope: 'none',
-          explanation: 'Only upper-tier managers may change subordinate default models.'
-        },
+      ? makeEntry(
+          'bot.configure.model',
+          policy === 'autonomous' ? 'direct' : 'approval',
+          subScope,
+          policy === 'autonomous'
+            ? `Permanent default model updates for ${subScopeLabel} apply directly in Mode B (autonomous) within department policy.`
+            : `Permanent default model updates for ${subScopeLabel} require founder approval.`
+        )
+      : makeEntry(
+          'bot.configure.model',
+          'denied',
+          'none',
+          'Only upper-tier managers may change subordinate default models.'
+        ),
     auth.manageSubordinates
-      ? {
-          action: 'bot.org.assign',
-          effect: globalEffect,
-          scope: subScope,
-          explanation:
-            globalEffect === 'approval'
-              ? `Reporting-line updates for ${subScopeLabel} queue for founder approval (Mode C).`
-              : auth.role === 'chief'
-                ? 'May assign reporting lines and non-chief roles directly with audit rollback.'
-                : 'May reassign member reporting lines inside own subtree directly with audit rollback.'
-        }
-      : {
-          action: 'bot.org.assign',
-          effect: 'denied',
-          scope: 'none',
-          explanation: 'Members cannot modify org reporting lines.'
-        },
+      ? makeEntry(
+          'bot.org.assign',
+          globalEffect,
+          subScope,
+          globalEffect === 'approval'
+            ? `Reporting-line updates for ${subScopeLabel} queue for founder approval (Mode C).`
+            : auth.role === 'chief'
+              ? 'May assign reporting lines and non-chief roles directly with audit rollback.'
+              : 'May reassign member reporting lines inside own subtree directly with audit rollback.'
+        )
+      : makeEntry('bot.org.assign', 'denied', 'none', 'Members cannot modify org reporting lines.'),
     !auth.manageSubordinates
-      ? {
-          action: 'bot.create',
-          effect: 'denied',
-          scope: 'none',
-          explanation: 'Members cannot create subordinate bots directly.'
-        }
+      ? makeEntry('bot.create', 'denied', 'none', 'Members cannot create subordinate bots directly.')
       : auth.allowAutoCreateSubordinates && !auth.requiresOwnerApprovalForGlobalConfig
-        ? {
-            action: 'bot.create',
-            effect: 'direct',
-            scope: subScope,
-            explanation: 'May create subordinate bots directly in Mode B (autonomous) with audit rollback.'
-          }
-        : {
-            action: 'bot.create',
-            effect: 'approval',
-            scope: subScope,
-            explanation: 'Subordinate bot creation queues for founder approval.'
-          },
+        ? makeEntry(
+            'bot.create',
+            'direct',
+            subScope,
+            'May create subordinate bots directly in Mode B (autonomous) with audit rollback.'
+          )
+        : makeEntry(
+            'bot.create',
+            'approval',
+            subScope,
+            'Subordinate bot creation queues for founder approval.'
+          ),
     auth.manageSharedHub
-      ? {
-          action: 'department.upsert',
-          effect: globalEffect,
-          scope: 'global',
-          explanation:
-            globalEffect === 'approval'
-              ? 'Department creation and updates queue for founder approval (Mode C).'
-              : 'Department creation and updates apply directly with audit rollback.'
-        }
-      : {
-          action: 'department.upsert',
-          effect: 'denied',
-          scope: 'none',
-          explanation: 'Requires org/shared-hub management authority.'
-        },
-    auth.manageSharedHub || org.role === 'lead'
-      ? {
-          action: 'department.memory.set',
-          effect: globalEffect,
-          scope: auth.manageSharedHub ? 'global' : 'department_head',
-          explanation:
-            globalEffect === 'approval'
-              ? 'Department MEMORY.md edits queue for founder approval (Mode C).'
-              : auth.manageSharedHub
-                ? 'May update department MEMORY.md directly with audit rollback.'
-                : 'May update MEMORY.md directly for departments you head.'
-        }
-      : {
-          action: 'department.memory.set',
-          effect: 'denied',
-          scope: 'none',
-          explanation: 'Only Chief or the department head may edit department MEMORY.md.'
-        },
+      ? makeEntry(
+          'department.upsert',
+          globalEffect,
+          'global',
+          globalEffect === 'approval'
+            ? 'Department creation and updates queue for founder approval (Mode C).'
+            : 'Department creation and updates apply directly with audit rollback.'
+        )
+      : makeEntry(
+          'department.upsert',
+          'denied',
+          'none',
+          'Requires org/shared-hub management authority.'
+        ),
+    auth.manageSharedHub || headsDepartment
+      ? makeEntry(
+          'department.memory.set',
+          globalEffect,
+          auth.manageSharedHub ? 'global' : 'department_head',
+          globalEffect === 'approval'
+            ? 'Department MEMORY.md edits queue for founder approval (Mode C).'
+            : auth.manageSharedHub
+              ? 'May update department MEMORY.md directly with audit rollback.'
+              : 'May update MEMORY.md directly for departments you head.'
+        )
+      : makeEntry(
+          'department.memory.set',
+          'denied',
+          'none',
+          'Only Chief or the department head may edit department MEMORY.md.'
+        ),
     auth.manageSharedHub
-      ? {
-          action: 'shared_soul.set',
-          effect: globalEffect,
-          scope: 'global',
-          explanation:
-            globalEffect === 'approval'
-              ? 'Global shared SOUL.md edits queue for founder approval (Mode C).'
-              : 'Global shared SOUL.md edits apply directly with audit rollback.'
-        }
-      : {
-          action: 'shared_soul.set',
-          effect: 'denied',
-          scope: 'none',
-          explanation: 'Requires Shared Hub management authority.'
-        },
+      ? makeEntry(
+          'shared_soul.set',
+          globalEffect,
+          'global',
+          globalEffect === 'approval'
+            ? 'Global shared SOUL.md edits queue for founder approval (Mode C).'
+            : 'Global shared SOUL.md edits apply directly with audit rollback.'
+        )
+      : makeEntry('shared_soul.set', 'denied', 'none', 'Requires Shared Hub management authority.'),
     auth.manageSharedHub
-      ? {
-          action: 'shared_defaults.set',
-          effect: globalEffect,
-          scope: 'global',
-          explanation:
-            globalEffect === 'approval'
-              ? 'Global shared defaults edits queue for founder approval (Mode C).'
-              : 'Global shared defaults edits apply directly (privilege policy changes remain founder-only).'
-        }
-      : {
-          action: 'shared_defaults.set',
-          effect: 'denied',
-          scope: 'none',
-          explanation: 'Requires Shared Hub management authority.'
-        },
+      ? makeEntry(
+          'shared_defaults.set',
+          globalEffect,
+          'global',
+          globalEffect === 'approval'
+            ? 'Global shared defaults edits queue for founder approval (Mode C).'
+            : 'Global shared defaults edits apply directly (privilege policy changes remain founder-only).'
+        )
+      : makeEntry(
+          'shared_defaults.set',
+          'denied',
+          'none',
+          'Requires Shared Hub management authority.'
+        ),
     auth.manageEventRules
-      ? {
-          action: 'event_rule.upsert',
-          effect: globalEffect,
-          scope: 'global',
-          explanation: auth.requiresOwnerApprovalForShellRules
+      ? makeEntry(
+          'event_rule.upsert',
+          globalEffect,
+          'global',
+          auth.requiresOwnerApprovalForShellRules
             ? 'Non-shell event rules follow global mode; shell command routes require founder approval.'
             : 'Event rules (including shell routes) apply directly with audit rollback.'
-        }
+        )
       : auth.manageScopedEventRules
-        ? {
-            action: 'event_rule.upsert',
-            effect: globalEffect,
-            scope: 'subtree',
-            explanation:
-              globalEffect === 'approval'
-                ? 'Scoped non-shell event rules within subtree queue for founder approval (Mode C).'
-                : 'Scoped non-shell event rules within self/subtree apply directly; shell routes denied.'
-          }
-        : {
-            action: 'event_rule.upsert',
-            effect: 'denied',
-            scope: 'none',
-            explanation: 'Requires event-rule authority or a delegated manage_own_rules grant.'
-          }
+        ? makeEntry(
+            'event_rule.upsert',
+            globalEffect,
+            'subtree',
+            globalEffect === 'approval'
+              ? 'Scoped non-shell event rules within subtree queue for founder approval (Mode C).'
+              : 'Scoped non-shell event rules within self/subtree apply directly; shell routes denied.'
+          )
+        : makeEntry(
+            'event_rule.upsert',
+            'denied',
+            'none',
+            'Requires event-rule authority or a delegated manage_own_rules grant.'
+          )
   ]
 
   return {

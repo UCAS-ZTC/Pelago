@@ -177,10 +177,20 @@ export function PelagoModelTierSlotsSection({
         >
           <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
           <span>
-            {t(
-              'w35.modelHealth.frontierEmptyAdvisory',
-              'No healthy models are currently available in the Frontier tier. Complex tasks will automatically fall back to Balanced; configure a Frontier model in Model Routing Center.'
-            )}
+            {resolvedTierHealth.frontier.fallbackTarget === 'balanced'
+              ? t(
+                  'w35.modelHealth.frontierEmptyAdvisory',
+                  'No healthy models are currently available in the Frontier tier. Complex tasks will automatically fall back to Balanced; configure a Frontier model in Model Routing Center.'
+                )
+              : resolvedTierHealth.frontier.fallbackTarget === 'economy'
+                ? t(
+                    'w35.modelHealth.frontierEmptyAdvisoryEconomy',
+                    'No healthy models are currently available in the Frontier tier. Complex tasks will automatically fall back to Economy; configure a Frontier model in Model Routing Center.'
+                  )
+                : t(
+                    'w35.modelHealth.frontierEmptyAdvisoryNone',
+                    'No healthy models are currently available in the Frontier tier, and no healthy fallback tier is available. Configure a model in Model Routing Center.'
+                  )}
           </span>
         </div>
       ) : null}

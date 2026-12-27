@@ -99,7 +99,7 @@ export function createBotSessionMentions(deps: {
           return {
             id: bot.id,
             name: bot.name,
-            purpose: soulSpecialty(soul),
+            purpose: soulSpecialty(soul, bot.description),
             ...(chat ? { chat } : {})
           }
         })

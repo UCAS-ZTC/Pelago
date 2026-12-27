@@ -1,7 +1,7 @@
 // Symlink-safe O_NOFOLLOW bot-home file I/O, slug validation, DLP checks, and CAS diff helpers.
 import { createHash, randomUUID } from 'node:crypto'
 import { constants as fsConstants } from 'node:fs'
-import { lstat, mkdir, open, realpath, rename, unlink } from 'node:fs/promises'
+import { lstat, mkdir, open, realpath, rename, rmdir, unlink } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import {
   PELAGO_SUBORDINATE_SLUG_RE,
@@ -188,6 +188,9 @@ export async function removeBotHomeRegularFileSafe(
       throw new InvalidArgumentError(`Unsafe path segment "${seg}".`)
     }
     cursor = join(cursor, seg)
+    if (!isDescendantOrEqual(resolve(cursor), resolve(realHome))) {
+      throw new InvalidArgumentError('Target path escapes subordinate bot home.')
+    }
     const st = await lstat(cursor).catch((err: unknown) =>
       isENOENT(err) ? null : Promise.reject(err)
     )
@@ -199,6 +202,23 @@ export async function removeBotHomeRegularFileSafe(
     }
   }
   await unlink(cursor).catch((err: unknown) => (isENOENT(err) ? undefined : Promise.reject(err)))
+}
+
+export async function removeEmptyBotHomeDirSafe(
+  homeDir: string,
+  relSegments: readonly string[]
+): Promise<void> {
+  const resolved = await resolveSafePathUnderHome(homeDir, relSegments)
+  if (!resolved) {
+    return
+  }
+  const st = await lstat(resolved.targetPath).catch((err: unknown) =>
+    isENOENT(err) ? null : Promise.reject(err)
+  )
+  if (!st || st.isSymbolicLink() || !st.isDirectory()) {
+    return
+  }
+  await rmdir(resolved.targetPath).catch(() => {})
 }
 
 /** Rejects secret-shaped tokens or active vault credentials before staging or writing. */

@@ -12,9 +12,10 @@ import { BOT_ORCA_CLI } from '../bot-cli-command'
 function buildLiveGovernanceMatrixSummary(
   self: Bot,
   policy: PelagoGovernancePolicy,
-  ownerLabel: string
+  ownerLabel: string,
+  departments?: readonly PelagoDepartmentRecord[]
 ): string {
-  const matrix = buildPelagoGovernanceMatrix(self, policy)
+  const matrix = buildPelagoGovernanceMatrix(self, policy, departments)
   const byEffect = (effect: 'direct' | 'staged_approval' | 'approval') =>
     matrix.entries.filter((entry) => entry.effect === effect).map((entry) => entry.action)
   const direct = byEffect('direct')
@@ -50,8 +51,10 @@ export function buildPelagoHierarchyCommandHints(input: {
   directManager: Bot | null
   directReports: readonly Bot[]
   selfDept: PelagoDepartmentRecord | undefined
+  departments?: readonly PelagoDepartmentRecord[]
 }): string[] {
-  const { self, sessionAgent, policy, terms, directManager, directReports, selfDept } = input
+  const { self, sessionAgent, policy, terms, directManager, directReports, selfDept, departments } =
+    input
   const selfOrg = normalizeBotOrg(self)
   const auth = effectiveBotAuthority(self, policy)
   const useNativeCollab = (sessionAgent ?? self.agent) === 'pelago-direct'
@@ -84,7 +87,14 @@ export function buildPelagoHierarchyCommandHints(input: {
         `- **Live governance permission matrix**: \`${BOT_ORCA_CLI} bot governance matrix [--bot <subordinate>]\`.`
       )
     }
-    hints.push(buildLiveGovernanceMatrixSummary(self, policy, terms.ownerLabel))
+    hints.push(
+      buildLiveGovernanceMatrixSummary(
+        self,
+        policy,
+        terms.ownerLabel,
+        departments ?? (selfDept ? [selfDept] : [])
+      )
+    )
     const createNote =
       policy === 'approval' || !auth.allowAutoCreateSubordinates
         ? ' (queues for owner approval under active governance policy)'

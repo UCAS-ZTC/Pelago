@@ -114,5 +114,35 @@ describe('orca bot connectors', () => {
     await expect(
       BOT_CONNECTORS_METHOD.handler({ callerSessionId: 'chat-1' }, pairedCtx)
     ).rejects.toThrow("Run this from a bot's chat.")
+
+    // 7. Plugin caller -> fails closed even with explicit callerSessionId!
+    const pluginCtx = {
+      ...makeCtx(),
+      plugin: { id: 'third-party-plugin' }
+    } as unknown as RpcContext
+    await expect(
+      BOT_CONNECTORS_METHOD.handler({ callerSessionId: 'chat-1' }, pluginCtx)
+    ).rejects.toThrow("Run this from a bot's chat.")
+    expect(() => resolveBotSessionIdFromRpcContext(pluginCtx, 'chat-1')).toThrow(
+      "Run this from a bot's chat."
+    )
+
+    // 8. Browser-paired caller -> fails closed even with explicit callerSessionId!
+    const browserCtx = {
+      ...makeCtx(),
+      caller: { kind: 'paired-device', deviceId: 'web-1', agent: false },
+      callerScope: { kind: 'runtime-paired', browser: true }
+    } as unknown as RpcContext
+    await expect(
+      BOT_CONNECTORS_METHOD.handler({ callerSessionId: 'chat-1' }, browserCtx)
+    ).rejects.toThrow("Run this from a bot's chat.")
+
+    // 9. Missing caller identity -> fails closed even with explicit callerSessionId!
+    const callerlessCtx = {
+      runtime: makeCtx().runtime
+    } as unknown as RpcContext
+    await expect(
+      BOT_CONNECTORS_METHOD.handler({ callerSessionId: 'chat-1' }, callerlessCtx)
+    ).rejects.toThrow("Run this from a bot's chat.")
   })
 })

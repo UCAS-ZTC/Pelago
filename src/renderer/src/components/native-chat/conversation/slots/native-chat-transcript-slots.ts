@@ -270,7 +270,7 @@ export function buildNativeChatTranscript(
         ...(browserTakeover ? { browserTakeover } : {}),
         estimatedHeight: nativeChatMessageSlotHeight(
           message,
-          { receipt, status: status ?? undefined, turnDiff, openedPullRequests, folded },
+          { receipt, status: status ?? undefined, turnDiff, openedPullRequests, folded, foldedTools },
           typography
         )
       })

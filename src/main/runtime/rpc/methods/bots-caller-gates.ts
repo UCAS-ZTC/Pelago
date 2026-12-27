@@ -137,6 +137,7 @@ export function resolveBotSessionIdFromRpcContext(
   explicitCallerSessionId?: string | null,
   refusal = "Run this from a bot's chat."
 ): string {
+  assertNonBrowserNonPluginCaller(context, refusal)
   const explicit = explicitCallerSessionId?.trim() || undefined
   const botCliAuth = getContextBotCliAuth(context)
   if (botCliAuth !== null) {

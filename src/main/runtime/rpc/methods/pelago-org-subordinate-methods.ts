@@ -6,6 +6,7 @@ import {
   PelagoSubordinateMemoryWriteParams,
   PelagoSubordinateSkillWriteParams
 } from '../../../../shared/ztc-bots/pelago-subordinate-rw-contract'
+import { botTurnFor } from '../../../bots/bot-turn-for'
 import {
   authorizePelagoGovernance,
   isLocalHumanCliCaller,
@@ -41,18 +42,25 @@ export const PELAGO_ORG_SUBORDINATE_METHODS = [
       const resolved = resolveCallerBotFromRpc(context, params)
       const isOwnerCaller = !resolved.isAgent || isLocalHumanCliCaller(context, params, resolved)
       if (!isOwnerCaller) {
-        if (!resolved.callerBot || resolved.callerBot.paused) {
+        if (!resolved.callerBot || resolved.callerBot.paused || !resolved.verifiedSessionId) {
           throw new InvalidArgumentError(
             'Access denied: subordinate inspection requires an active authenticated manager session.'
           )
         }
         if (
-          resolved.verifiedSessionId &&
-          (context.runtime.lookAround?.botOfLook?.(resolved.verifiedSessionId) ||
-            context.runtime.lookAround?.botOfTidyUp?.(resolved.verifiedSessionId))
+          context.runtime.lookAround?.botOfLook?.(resolved.verifiedSessionId) ||
+          context.runtime.lookAround?.botOfTidyUp?.(resolved.verifiedSessionId)
         ) {
           throw new InvalidArgumentError(
             'Subordinate inspection is unavailable during background look-around or tidy-up runs.'
+          )
+        }
+        const turnFor = await botTurnFor(context.runtime, resolved.verifiedSessionId, {
+          verifiedSessionId: resolved.verifiedSessionId
+        })
+        if (turnFor !== 'owner') {
+          throw new InvalidArgumentError(
+            'Access denied: subordinate inspection requires verified owner turn provenance (blocked for external triggers).'
           )
         }
       }
@@ -162,7 +170,7 @@ export const PELAGO_ORG_SUBORDINATE_METHODS = [
             policy: defaults.governancePolicy
           })
         }
-        return buildPelagoGovernanceMatrix(targetBot, defaults.governancePolicy)
+        return buildPelagoGovernanceMatrix(targetBot, defaults.governancePolicy, departments)
       }
       if (!isOwnerCaller && !resolved.callerBot) {
         throw new InvalidArgumentError(
@@ -171,7 +179,8 @@ export const PELAGO_ORG_SUBORDINATE_METHODS = [
       }
       return buildPelagoGovernanceMatrix(
         isOwnerCaller ? null : resolved.callerBot,
-        defaults.governancePolicy
+        defaults.governancePolicy,
+        departments
       )
     }
   })

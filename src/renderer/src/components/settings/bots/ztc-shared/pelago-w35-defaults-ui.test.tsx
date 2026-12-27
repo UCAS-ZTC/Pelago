@@ -92,7 +92,43 @@ describe('W3.5 UI checks (5f, 5g-2, 5g-3)', () => {
       />
     )
     expect(document.querySelector('[data-pelago-frontier-pool-advisory]')).not.toBeNull()
+    expect(document.querySelector('[data-pelago-frontier-pool-advisory]')?.textContent).toContain('Balanced')
     expect(document.querySelector('[data-pelago-tier-pool-health="frontier"]')?.textContent).toContain('0/0')
+
+    const economyOnly = [makeCatalogEntry({ key: 'codex::mini', modelId: 'mini', tier: 'economy', health: 'healthy' })]
+    rerender(
+      <PelagoModelTierSlotsSection
+        entries={economyOnly}
+        tierHealthSummary={summarizePelagoTierHealth(economyOnly)}
+        policy={{}}
+        busy={false}
+        hasOverrides={false}
+        onUpdatePolicy={vi.fn()}
+        onAutoRecommend={vi.fn()}
+        onExportJson={vi.fn()}
+        onImportJson={vi.fn()}
+        onRequestResetAll={vi.fn()}
+      />
+    )
+    expect(document.querySelector('[data-pelago-frontier-pool-advisory]')?.textContent).toContain('Economy')
+
+    rerender(
+      <PelagoModelTierSlotsSection
+        entries={[]}
+        tierHealthSummary={summarizePelagoTierHealth([])}
+        policy={{}}
+        busy={false}
+        hasOverrides={false}
+        onUpdatePolicy={vi.fn()}
+        onAutoRecommend={vi.fn()}
+        onExportJson={vi.fn()}
+        onImportJson={vi.fn()}
+        onRequestResetAll={vi.fn()}
+      />
+    )
+    const noFallbackText = document.querySelector('[data-pelago-frontier-pool-advisory]')?.textContent ?? ''
+    expect(noFallbackText).toContain('no healthy fallback tier')
+    expect(noFallbackText).not.toContain('Balanced')
 
     const withFrontier = [
       ...balancedOnly,

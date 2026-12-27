@@ -86,7 +86,18 @@ export async function ensurePelagoMv3BrowserBridgeStarted(): Promise<PelagoMv3Br
           extensionInstallPath: 'extensions/pelago-browser-mv3'
         })
       }
-      await singletonBridge.start()
+      try {
+        await singletonBridge.start()
+      } catch (err: unknown) {
+        const code = (err as NodeJS.ErrnoException | null)?.code
+        if (code === 'EADDRINUSE') {
+          console.warn(
+            '[mv3-bridge] unable to bind local bridge port (EADDRINUSE); continuing without MV3 bridge.'
+          )
+          return singletonBridge
+        }
+        throw err
+      }
       return singletonBridge
     })().finally(() => {
       startPromise = null

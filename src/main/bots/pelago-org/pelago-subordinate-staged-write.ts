@@ -8,7 +8,7 @@ import type { PelagoStagedWritePayload } from '../../../shared/ztc-bots/pelago-s
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { InvalidArgumentError } from '../../runtime/rpc/core'
 import { botHomeFolder } from '../bot-home'
-import { linkBotOwnSkills } from '../bot-own-skills'
+import { linkBotOwnSkills, unlinkBotOwnSkillLinks } from '../bot-own-skills'
 import type { PelagoGovernanceDecision } from './pelago-governance-types'
 import {
   assertNoSecretsInStagedWrite,
@@ -16,6 +16,7 @@ import {
   formatStagedWriteQueuedMessage,
   readBotHomeRegularFileSafe,
   removeBotHomeRegularFileSafe,
+  removeEmptyBotHomeDirSafe,
   sha256Utf8,
   validateSubordinateSlug,
   verifyStagedArtifactCas,
@@ -282,10 +283,14 @@ export async function rollbackSubordinateStagedWriteAudit(
   }
   const action =
     audit.action === 'bot.private_skill.write' ? 'bot.private_skill.write' : 'bot.private_memory.write'
-  const { relSegments } = resolveArtifactTarget(action, before)
+  const { isSkill, slug, relSegments } = resolveArtifactTarget(action, before)
   const home = botHomeFolder(targetBot, botsRoot)
   if (before.existedBefore === false) {
     await removeBotHomeRegularFileSafe(home, relSegments)
+    if (isSkill && slug) {
+      await removeEmptyBotHomeDirSafe(home, ['skills', slug])
+      await unlinkBotOwnSkillLinks(home, slug).catch(() => {})
+    }
     return
   }
   if (typeof before.beforeContent !== 'string') {

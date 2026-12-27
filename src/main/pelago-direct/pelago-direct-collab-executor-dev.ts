@@ -20,6 +20,25 @@ export function reqBoundedStr(args: Record<string, unknown>, key: string, maxLen
   return trimmed
 }
 
+function reqRawBoundedStr(
+  args: Record<string, unknown>,
+  key: string,
+  maxLen: number,
+  options?: { allowEmpty?: boolean }
+): string {
+  const val = args[key]
+  if (typeof val !== 'string') {
+    throw new Error(`Missing or non-string argument "${key}".`)
+  }
+  if (!options?.allowEmpty && !val.trim()) {
+    throw new Error(`Missing or empty string argument "${key}".`)
+  }
+  if (val.length > maxLen) {
+    throw new Error(`Argument "${key}" exceeds maximum length of ${maxLen} characters.`)
+  }
+  return val
+}
+
 export function optBoundedStr(args: Record<string, unknown>, key: string, maxLen: number): string | undefined {
   const val = args[key]
   if (val === undefined || val === null || val === '') {
@@ -246,7 +265,9 @@ export async function executeDirectSubordinateCollabTool(
         bot: reqBoundedStr(args, 'bot', 120),
         target,
         mode: optEnum(args, 'mode', ['replace', 'append'] as const),
-        content: reqBoundedStr(args, 'content', 120_000),
+        content: reqRawBoundedStr(args, 'content', 120_000, {
+          allowEmpty: target === 'description'
+        }),
         topic: optBoundedStr(args, 'topic', 64),
         skill: optBoundedStr(args, 'skill', 64),
         reason: optBoundedStr(args, 'reason', 400),

@@ -552,4 +552,23 @@ describe('PelagoMv3BrowserBridge Zero-Trust Origin+Host+Token security & Sensiti
     await stopPelagoMv3BrowserBridge()
     expect(getPelagoMv3BrowserBridgeIfStarted()).toBeNull()
   })
+
+  it('handles EADDRINUSE on the requested port gracefully without uncaught WebSocketServer error', async () => {
+    const blocker = http.createServer((_req, res) => res.end('busy'))
+    await new Promise<void>((resolve) => blocker.listen(0, '127.0.0.1', () => resolve()))
+    const addr = blocker.address()
+    const occupiedPort = typeof addr === 'object' && addr ? addr.port : 0
+    expect(occupiedPort).toBeGreaterThan(0)
+
+    const bridge = new PelagoMv3BrowserBridge({ port: occupiedPort })
+    try {
+      const started = await bridge.start()
+      expect(started.port).toBeGreaterThan(0)
+      expect(started.port).not.toBe(occupiedPort)
+      expect(bridge.getPort()).toBe(started.port)
+    } finally {
+      await bridge.stopServer()
+      await new Promise<void>((resolve) => blocker.close(() => resolve()))
+    }
+  })
 })

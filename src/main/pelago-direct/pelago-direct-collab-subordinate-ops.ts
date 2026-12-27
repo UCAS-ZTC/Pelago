@@ -16,7 +16,8 @@ import {
   executeSubordinateMemoryWrite,
   executeSubordinateSkillWrite,
   formatStagedWriteQueuedMessage,
-  verifyStagedArtifactCas
+  verifyStagedArtifactCas,
+  writeBotHomeRegularFileSafe
 } from '../bots/pelago-org/pelago-subordinate-staged-write'
 import { readZtcSharedDefaults } from '../bots/ztc-shared/ztc-shared-defaults-and-skills'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
@@ -179,6 +180,44 @@ export async function writeCollabSubordinate(
     }
   }
 
+  if (gate.verdict === 'allow' && isSoul) {
+    await writeBotHomeRegularFileSafe(home, ['SOUL.md'], afterContent)
+    const snapBot = (soulText: string | null) =>
+      JSON.stringify({
+        agent: targetBot.agent,
+        launch: targetBot.launch ?? null,
+        launchByAgent: targetBot.launchByAgent ?? null,
+        modelFabric: targetBot.modelFabric ?? null,
+        soulText,
+        description: targetBot.description ?? null,
+        paused: targetBot.paused ?? false,
+        inheritSharedSoul: targetBot.inheritSharedSoul ?? true,
+        inheritSharedMemory: targetBot.inheritSharedMemory ?? true,
+        inheritSharedSkills: targetBot.inheritSharedSkills ?? true
+      })
+    await runtime.pelagoOrg.recordAudit({
+      actorKind: gate.actorKind,
+      actorBotId: gate.actorBot?.id ?? null,
+      actorBotName: gate.actorBot?.name ?? null,
+      authorizedByBotId: gate.authorizedByBotId,
+      delegationId: gate.delegationId,
+      action: 'bot.configure',
+      targetId: targetBot.id,
+      summary: `Configured ${targetBot.name} (${targetLabel})`,
+      reason: input.reason ?? null,
+      beforeJson: snapBot(liveSoul!.exists ? liveSoul!.text : null),
+      afterJson: snapBot(afterContent)
+    })
+    return {
+      applied: true,
+      targetBotId: targetBot.id,
+      targetBotName: targetBot.name,
+      targetLabel,
+      sha256: diff.afterSha256,
+      diffSummary: diff.diffSummary
+    }
+  }
+
   const proposal = await runtime.pelagoOrg.createProposal({
     actorBotId: gate.actorBot!.id,
     actorBotName: gate.actorBot!.name,
@@ -232,5 +271,5 @@ export async function getCollabGovernanceMatrix(
     }
     targetBot = found
   }
-  return buildPelagoGovernanceMatrix(targetBot, defaults.governancePolicy)
+  return buildPelagoGovernanceMatrix(targetBot, defaults.governancePolicy, departments)
 }

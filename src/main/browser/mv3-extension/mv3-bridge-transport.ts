@@ -104,8 +104,25 @@ export class Mv3BridgeTransport {
       }
     })
     wss.on('connection', (ws, req) => this.handleWsConnection(ws, req))
+    // WebSocketServer re-emits `server` errors (including EADDRINUSE during listen); attach an error
+    // listener before listen() so port conflicts never trigger an uncaught exception in main process.
+    wss.on('error', (err: NodeJS.ErrnoException) => {
+      if (err.code === 'EADDRINUSE' && this.boundPort === null) {
+        return
+      }
+      console.warn('[mv3-bridge] WebSocket server error:', err.message)
+    })
 
-    await this.listenWithFallback(server)
+    try {
+      await this.listenWithFallback(server)
+    } catch (err) {
+      wss.close()
+      server.close()
+      throw err
+    }
+    server.on('error', (err: NodeJS.ErrnoException) => {
+      console.warn('[mv3-bridge] HTTP server error:', err.message)
+    })
     this.server = server
     this.wss = wss
     return this.boundPort!
@@ -143,6 +160,9 @@ export class Mv3BridgeTransport {
 
     return bindOn(this.requestedPort).catch((err: NodeJS.ErrnoException) => {
       if (this.requestedPort !== 0 && err.code === 'EADDRINUSE') {
+        console.warn(
+          `[mv3-bridge] port ${this.requestedPort} is already in use; falling back to an ephemeral port.`
+        )
         return bindOn(0)
       }
       throw err

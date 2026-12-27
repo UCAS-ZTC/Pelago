@@ -13,6 +13,7 @@ import { readGoogleDefaultAccount } from '../../../google/google-credential-stor
 import { botOfSession } from '../../../bots/bot-session-tabs'
 import { defineMethod, InvalidArgumentError } from '../core'
 import {
+  assertNonBrowserNonPluginCaller,
   resolveBotForBotCliSession,
   resolveBotSessionIdFromRpcContext
 } from './bots-caller-gates'
@@ -43,6 +44,7 @@ export const BOT_CONNECTORS_METHOD = defineMethod({
   permission: 'workspace',
   params: BotConnectors,
   handler: async ({ callerSessionId }, context): Promise<BotConnectorsView> => {
+    assertNonBrowserNonPluginCaller(context, "Run this from a bot's chat.")
     const { runtime, pairedDeviceId } = context
     runtime.bots.assertEnabled()
     const sessionId = resolveBotSessionIdFromRpcContext(context, callerSessionId)

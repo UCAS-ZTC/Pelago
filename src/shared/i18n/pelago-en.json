@@ -6278,7 +6278,9 @@
     },
     "modelHealth": {
       "poolBadge": "{{healthy}}/{{total}} healthy",
-      "frontierEmptyAdvisory": "No healthy models are currently available in the Frontier tier. Complex tasks will automatically fall back to Balanced; configure a Frontier model in Model Routing Center."
+      "frontierEmptyAdvisory": "No healthy models are currently available in the Frontier tier. Complex tasks will automatically fall back to Balanced; configure a Frontier model in Model Routing Center.",
+      "frontierEmptyAdvisoryEconomy": "No healthy models are currently available in the Frontier tier. Complex tasks will automatically fall back to Economy; configure a Frontier model in Model Routing Center.",
+      "frontierEmptyAdvisoryNone": "No healthy models are currently available in the Frontier tier, and no healthy fallback tier is available. Configure a model in Model Routing Center."
     },
     "quickInit": {
       "title": "One-Click Team Ops Baseline",

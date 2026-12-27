@@ -3,8 +3,8 @@
 // missing link there: it never removes, replaces or rewrites anything in an agent's folder, so a
 // skill taken out of skills/ leaves its links dangling. Skills an agent's folder holds itself (older
 // bots) stay where they are and load for that agent only.
-import { lstat, mkdir, readdir, realpath, symlink } from 'node:fs/promises'
-import { join } from 'node:path'
+import { lstat, mkdir, readdir, readlink, realpath, symlink, unlink } from 'node:fs/promises'
+import { dirname, join, resolve } from 'node:path'
 import {
   BOT_AGENT_SKILLS_FOLDERS,
   BOT_OWN_SKILLS_FOLDER,
@@ -130,6 +130,41 @@ export async function linkBotOwnSkills(home: string): Promise<void> {
           console.warn('[bots] a skill link could not be made', folder, skill.entry, error.code)
         }
       })
+    }
+  }
+}
+
+/** Removes agent-folder symlinks/junctions that point specifically to `skills/<skillEntry>` (used on rollback). */
+export async function unlinkBotOwnSkillLinks(home: string, skillEntry: string): Promise<void> {
+  if (!skillEntry || skillEntry === '.' || skillEntry === '..' || /[/\\]/.test(skillEntry)) {
+    return
+  }
+  const realHome = await realpath(home).catch(() => null)
+  if (!realHome) {
+    return
+  }
+  const normalizePath = (p: string): string => {
+    const cleaned = resolve(p).replace(/[\\/]+$/, '')
+    return process.platform === 'win32' ? cleaned.toLowerCase() : cleaned
+  }
+  const expectedTarget = normalizePath(join(realHome, BOT_OWN_SKILLS_FOLDER, skillEntry))
+  for (const [, folder] of AGENT_FOLDERS) {
+    const segments = folder.split('/')
+    if ((await realFolderUnderRoot(home, realHome, segments)) !== 'real') {
+      continue
+    }
+    const linkPath = join(realHome, ...segments, skillEntry)
+    const st = await lstat(linkPath).catch(() => null)
+    if (!st?.isSymbolicLink()) {
+      continue
+    }
+    const rawTarget = await readlink(linkPath).catch(() => null)
+    if (!rawTarget) {
+      continue
+    }
+    const resolvedTarget = normalizePath(resolve(dirname(linkPath), rawTarget))
+    if (resolvedTarget === expectedTarget) {
+      await unlink(linkPath).catch(() => {})
     }
   }
 }

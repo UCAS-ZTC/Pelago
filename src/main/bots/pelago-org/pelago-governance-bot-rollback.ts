@@ -13,7 +13,10 @@ import { linkBotOwnSkills } from '../bot-own-skills'
 import { releaseHeldBotMail } from '../bot-paused-mail'
 import { syncBotActiveSessionsAfterModelUpdate } from '../pelago-bot-provider-switch'
 import { syncZtcSharedSkillsForBot } from '../ztc-shared/ztc-shared-defaults-and-skills'
-import { writeBotHomeRegularFileSafe } from './pelago-subordinate-staged-write'
+import {
+  removeBotHomeRegularFileSafe,
+  writeBotHomeRegularFileSafe
+} from './pelago-subordinate-fs-safe'
 
 export async function rollbackBotConfigureAudit(
   runtime: OrcaRuntimeService,
@@ -133,5 +136,7 @@ export async function rollbackBotConfigureAudit(
   }
   if (typeof before.soulText === 'string') {
     await writeBotHomeRegularFileSafe(botHomeFolder(target), ['SOUL.md'], before.soulText)
+  } else if (before.soulText === null && (typeof after.soulText === 'string' || !('soulText' in after))) {
+    await removeBotHomeRegularFileSafe(botHomeFolder(target), ['SOUL.md'])
   }
 }

@@ -21,8 +21,6 @@ export type PelagoHostMcpCandidate = {
 
 export type PelagoRoleCapabilities = {
   webAccessEnabled: boolean
-  controlledBrowserEnabled: boolean
-  codingShellEnabled: boolean
   googleEnabled: boolean
   hostMcpEnabled: boolean
 }
@@ -37,8 +35,6 @@ export const PELAGO_ROLE_TOOL_PRESETS: Record<PelagoRoleToolPresetId, PelagoRole
     id: 'chief_of_staff',
     capabilities: {
       webAccessEnabled: true,
-      controlledBrowserEnabled: true,
-      codingShellEnabled: false,
       googleEnabled: true,
       hostMcpEnabled: true
     }
@@ -47,8 +43,6 @@ export const PELAGO_ROLE_TOOL_PRESETS: Record<PelagoRoleToolPresetId, PelagoRole
     id: 'engineering',
     capabilities: {
       webAccessEnabled: true,
-      controlledBrowserEnabled: true,
-      codingShellEnabled: true,
       googleEnabled: false,
       hostMcpEnabled: true
     }
@@ -57,8 +51,6 @@ export const PELAGO_ROLE_TOOL_PRESETS: Record<PelagoRoleToolPresetId, PelagoRole
     id: 'content_ops',
     capabilities: {
       webAccessEnabled: true,
-      controlledBrowserEnabled: true,
-      codingShellEnabled: false,
       googleEnabled: false,
       hostMcpEnabled: true
     }
@@ -67,8 +59,6 @@ export const PELAGO_ROLE_TOOL_PRESETS: Record<PelagoRoleToolPresetId, PelagoRole
     id: 'research',
     capabilities: {
       webAccessEnabled: true,
-      controlledBrowserEnabled: true,
-      codingShellEnabled: false,
       googleEnabled: false,
       hostMcpEnabled: true
     }
@@ -77,8 +67,6 @@ export const PELAGO_ROLE_TOOL_PRESETS: Record<PelagoRoleToolPresetId, PelagoRole
     id: 'operations',
     capabilities: {
       webAccessEnabled: true,
-      controlledBrowserEnabled: false,
-      codingShellEnabled: false,
       googleEnabled: true,
       hostMcpEnabled: true
     }
@@ -87,8 +75,6 @@ export const PELAGO_ROLE_TOOL_PRESETS: Record<PelagoRoleToolPresetId, PelagoRole
     id: 'custom_all',
     capabilities: {
       webAccessEnabled: true,
-      controlledBrowserEnabled: true,
-      codingShellEnabled: true,
       googleEnabled: true,
       hostMcpEnabled: true
     }

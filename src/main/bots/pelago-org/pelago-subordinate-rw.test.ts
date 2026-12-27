@@ -1,9 +1,10 @@
 // Comprehensive tests for hierarchical subordinate inspect, staged write -> approve -> CAS -> rollback, roster description sync, governance matrix & dry-run.
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Bot } from '../../../shared/bot-types'
+import { botMentionToken } from '../../../shared/bots/bot-mention-context'
 import { soulSpecialty } from '../../../shared/bot-roster'
 import { buildPelagoGovernanceMatrix } from '../../../shared/ztc-bots/pelago-governance-matrix'
 import type * as BotHomeModule from '../bot-home'
@@ -13,7 +14,8 @@ import type * as ZtcSharedDefaultsSchemaModule from '../../../shared/ztc-bots/zt
 const testState = vi.hoisted(() => ({
   botsRootOverride: null as string | null,
   vaultSecrets: [] as string[],
-  governancePolicy: 'balanced' as 'balanced' | 'autonomous' | 'approval'
+  governancePolicy: 'balanced' as 'balanced' | 'autonomous' | 'approval',
+  turnFor: 'owner' as 'owner' | 'other' | 'none'
 }))
 
 vi.mock('../bot-home', async () => {
@@ -43,17 +45,23 @@ vi.mock('../ztc-shared/ztc-shared-defaults-and-skills', async () => {
     })
   }
 })
-vi.mock('../bot-own-skills', () => ({
-  linkBotOwnSkills: vi.fn(async () => {})
+vi.mock('../bot-turn-for', () => ({
+  botTurnFor: vi.fn(async () => testState.turnFor)
 }))
 
 import { PELAGO_CONFIGURE_BOT_METHOD } from '../../runtime/rpc/methods/pelago-org-configure-method'
 import { PELAGO_ORG_SUBORDINATE_METHODS } from '../../runtime/rpc/methods/pelago-org-subordinate-methods'
+import { attachBotCliAuthToContext } from '../../runtime/rpc/server/bot-cli-auth-tokens'
+import { executeDirectSubordinateCollabTool } from '../../pelago-direct/pelago-direct-collab-executor-dev'
 import {
   getCollabGovernanceMatrix,
   inspectCollabSubordinate,
   writeCollabSubordinate
 } from '../../pelago-direct/pelago-direct-collab-subordinate-ops'
+import { createBotSessionMentions } from '../bot-session-mentions'
+import { localBotHomeFilesystem } from '../bot-home'
+import { botToolRelay } from '../tool-relay/bot-tool-relay'
+import { buildPelagoOrgRosterSection } from '../ztc-shared/pelago-org-preamble'
 import { rollbackPelagoAuditRecord } from './pelago-governance-executor'
 import { inProcessPelagoOrg } from './pelago-org-ops'
 import { PelagoOrgStore } from './pelago-org-store'
@@ -123,6 +131,7 @@ function createHarness() {
 
   const runtime = {
     bots: {
+      enabled: () => true,
       list: () => [...botsMap.values()],
       update: vi.fn(async (botId: string, patch: Record<string, unknown>) => {
         const cur = botsMap.get(botId)!
@@ -157,8 +166,14 @@ function createHarness() {
       markAuditRolledBack: async (id: string) => remote.markAuditRolledBack(id),
       onBotUnavailable: vi.fn(async () => {})
     },
+    lookAround: {
+      botOfLook: () => null,
+      botOfTidyUp: () => null
+    },
     pelagoPipelines: {
-      onBotUnavailable: vi.fn()
+      onBotUnavailable: vi.fn(),
+      getBoundBotIdForSession: (sid: string) =>
+        [...botsMap.values()].find((b) => b.chatSessionId === sid)?.id ?? null
     }
   }
 
@@ -168,9 +183,11 @@ function createHarness() {
 beforeEach(() => {
   testState.vaultSecrets = []
   testState.governancePolicy = 'balanced'
+  testState.turnFor = 'owner'
 })
 
 afterEach(() => {
+  vi.restoreAllMocks()
   testState.botsRootOverride = null
   testState.vaultSecrets = []
   while (tempDirs.length > 0) {
@@ -462,5 +479,217 @@ describe('Hierarchical Subordinate Read + Staged Write + Governance Matrix', () 
     expect(ownerDry.dryRun).toBe(true)
     expect(ownerDry.predictedEffect).toBe('direct')
     expect(readFileSync(join(root, 'fe', 'MEMORY.md'), 'utf8')).not.toContain('Dry-run fact')
+  })
+
+  it('(e) [P1-1] bots.org.subordinate.inspect enforces Gate 1 owner provenance and verifiedSessionId', async () => {
+    const { botsMap, runtime } = createHarness()
+    const fe = botsMap.get('fe')!
+    const inspectMethod = PELAGO_ORG_SUBORDINATE_METHODS.find(
+      (m) => m.name === 'bots.org.subordinate.inspect'
+    )!
+
+    // 1. External trigger turn (botTurnFor !== 'owner') is rejected even with transport-bound session auth
+    testState.turnFor = 'other'
+    const externalCtx = { runtime: runtime as never, caller: { kind: 'local-cli' } } as never
+    attachBotCliAuthToContext(externalCtx, { kind: 'session', sessionId: 'sess-lead-eng' })
+    await expect(
+      inspectMethod.handler({ botId: fe.id, includeMemory: true, includeSkills: true }, externalCtx)
+    ).rejects.toThrow(/verified owner turn provenance/i)
+
+    // 2. Token-only call without verifiedSessionId is rejected fail-closed even when turnFor === 'owner'
+    testState.turnFor = 'owner'
+    vi.spyOn(botToolRelay, 'botOf').mockReturnValue('lead-eng')
+    const tokenOnlyCtx = { runtime: runtime as never, caller: { kind: 'local-cli' } } as never
+    await expect(
+      inspectMethod.handler({ botId: fe.id, botToken: 'tok-lead-only' }, tokenOnlyCtx)
+    ).rejects.toThrow(/active authenticated manager session/i)
+
+    // 3. Verified owner-initiated session turn succeeds
+    const ownerTurnCtx = { runtime: runtime as never, caller: { kind: 'local-cli' } } as never
+    attachBotCliAuthToContext(ownerTurnCtx, { kind: 'session', sessionId: 'sess-lead-eng' })
+    const res = await inspectMethod.handler({ botId: fe.id }, ownerTurnCtx)
+    expect(res.profile.id).toBe('fe')
+    expect(res.soul).toContain('Original soul for Frontend')
+  })
+
+  it('(f) [P1-2] approved staged description immediately reflects in Org Preamble and @mention roster', async () => {
+    const { root, botsMap, runtime } = createHarness()
+    const leadEng = botsMap.get('lead-eng')!
+    const staged = (await writeCollabSubordinate(runtime as never, leadEng, 'sess-lead-eng', {
+      bot: 'Frontend',
+      target: 'description',
+      content: 'Design system & accessibility specialist'
+    })) as { proposal: { proposalId: string } }
+    await decideAndApplyPelagoProposal(runtime as never, {
+      proposalId: staged.proposal.proposalId,
+      decision: 'approved'
+    })
+
+    const preamble = await buildPelagoOrgRosterSection({
+      selfBotId: 'lead-eng',
+      allBots: runtime.bots.list(),
+      departments: [],
+      policy: 'balanced',
+      fs: localBotHomeFilesystem,
+      botsRoot: root
+    })
+    expect(preamble).toContain('Design system & accessibility specialist')
+
+    const resolveMentions = createBotSessionMentions({
+      botById: (id) => botsMap.get(id)
+    })
+    const mentionCtx = await resolveMentions('sess-lead-eng', {
+      kind: 'message',
+      role: 'user',
+      blocks: [{ type: 'text', text: `Ask ${botMentionToken(botsMap.get('fe')!)} to review tokens.` }]
+    } as never)
+    expect(mentionCtx).toContain('Design system &amp; accessibility specialist')
+  })
+
+  it('(g) [P2-4] rolling back newly created SOUL.md and private_skill removes files, empty skill dir, and dangling agent skill links', async () => {
+    const { root, botsMap, runtime } = createHarness()
+    const leadEng = botsMap.get('lead-eng')!
+    const feSoulPath = join(root, 'fe', 'SOUL.md')
+
+    // 1. Newly created SOUL.md (beforeJson.soulText === null) is unlinked on rollback
+    rmSync(feSoulPath, { force: true })
+    expect(existsSync(feSoulPath)).toBe(false)
+    const stagedSoul = (await writeCollabSubordinate(runtime as never, leadEng, 'sess-lead-eng', {
+      bot: 'Frontend',
+      target: 'soul',
+      content: '# Frontend\n\nCreated fresh.\n'
+    })) as { proposal: { proposalId: string } }
+    const soulApproved = await decideAndApplyPelagoProposal(runtime as never, {
+      proposalId: stagedSoul.proposal.proposalId,
+      decision: 'approved'
+    })
+    expect(soulApproved.ok).toBe(true)
+    expect(existsSync(feSoulPath)).toBe(true)
+    if (soulApproved.ok) {
+      await rollbackPelagoAuditRecord(runtime as never, soulApproved.audit!)
+      expect(existsSync(feSoulPath)).toBe(false)
+    }
+
+    // 2. Newly created private_skill removes SKILL.md, empty skills/<slug> dir, and agent-folder symlinks
+    const skillDir = join(root, 'fe', 'skills', 'fresh-audit')
+    const claudeLink = join(root, 'fe', '.claude', 'skills', 'fresh-audit')
+    const agentsLink = join(root, 'fe', '.agents', 'skills', 'fresh-audit')
+    const stagedSkill = (await writeCollabSubordinate(runtime as never, leadEng, 'sess-lead-eng', {
+      bot: 'Frontend',
+      target: 'private_skill',
+      skill: 'fresh-audit',
+      content: '---\nname: Fresh Audit\ndescription: Checks regressions\n---\n\nRun checks.\n'
+    })) as { proposal: { proposalId: string } }
+    const skillApproved = await decideAndApplyPelagoProposal(runtime as never, {
+      proposalId: stagedSkill.proposal.proposalId,
+      decision: 'approved'
+    })
+    expect(skillApproved.ok).toBe(true)
+    expect(existsSync(join(skillDir, 'SKILL.md'))).toBe(true)
+    if (skillApproved.ok) {
+      await rollbackPelagoAuditRecord(runtime as never, skillApproved.audit!)
+      expect(existsSync(skillDir)).toBe(false)
+      expect(() => lstatSync(claudeLink)).toThrow()
+      expect(() => lstatSync(agentsLink)).toThrow()
+    }
+  })
+
+  it('(h) [P2-5] preserves file whitespace, allows empty description clear, aligns manage_own_soul dryRun/exec, and keys department.memory.set on headBotId', async () => {
+    const { root, botsMap, runtime } = createHarness()
+    const fe = botsMap.get('fe')!
+    const leadEng = botsMap.get('lead-eng')!
+    const chief = botsMap.get('chief')!
+
+    // 1. executeDirectSubordinateCollabTool allows "" for description and keeps raw whitespace on soul
+    const captured: { target: string; content: string }[] = []
+    await executeDirectSubordinateCollabTool(
+      'subordinate_write',
+      { bot: 'Frontend', target: 'description', content: '' },
+      { sessionId: 'sess-lead-eng', initialBotId: 'lead-eng' },
+      {
+        writeSubordinate: async (_c, input) => {
+          captured.push({ target: input.target, content: input.content })
+          return { ok: true }
+        }
+      } as never
+    )
+    await executeDirectSubordinateCollabTool(
+      'subordinate_write',
+      { bot: 'Frontend', target: 'soul', content: '  # Frontend\nLine 2\n\n' },
+      { sessionId: 'sess-lead-eng', initialBotId: 'lead-eng' },
+      {
+        writeSubordinate: async (_c, input) => {
+          captured.push({ target: input.target, content: input.content })
+          return { ok: true }
+        }
+      } as never
+    )
+    expect(captured).toEqual([
+      { target: 'description', content: '' },
+      { target: 'soul', content: '  # Frontend\nLine 2\n\n' }
+    ])
+
+    // 2. manage_own_soul self-edit in Mode A (balanced): dryRun predicts 'direct' AND non-dryRun applies directly
+    runtime.pelagoOrg.findActiveDelegationForSession = async () =>
+      ({
+        delegationId: 'D-own-soul',
+        issuerBotId: 'lead-eng',
+        assigneeBotId: 'fe',
+        grantScopes: ['manage_own_soul']
+      }) as never
+    const drySelf = (await writeCollabSubordinate(runtime as never, fe, 'sess-fe', {
+      bot: 'Frontend',
+      target: 'soul',
+      content: '# Frontend\n\nSelf-updated in Mode A.\n',
+      dryRun: true
+    })) as { predictedEffect: string }
+    expect(drySelf.predictedEffect).toBe('direct')
+    const execSelf = (await writeCollabSubordinate(runtime as never, fe, 'sess-fe', {
+      bot: 'Frontend',
+      target: 'soul',
+      content: '# Frontend\n\nSelf-updated in Mode A.\n'
+    })) as { applied?: boolean; pendingApproval?: boolean }
+    expect(execSelf.applied).toBe(true)
+    expect(execSelf.pendingApproval).toBeUndefined()
+    expect(readFileSync(join(root, 'fe', 'SOUL.md'), 'utf8')).toContain('Self-updated in Mode A.')
+
+    // In Mode C (approval): dryRun predicts 'staged_approval' AND non-dryRun stages a proposal
+    testState.governancePolicy = 'approval'
+    const drySelfC = (await writeCollabSubordinate(runtime as never, fe, 'sess-fe', {
+      bot: 'Frontend',
+      target: 'soul',
+      content: '# Frontend\n\nSelf-updated in Mode C.\n',
+      dryRun: true
+    })) as { predictedEffect: string }
+    expect(drySelfC.predictedEffect).toBe('staged_approval')
+    const execSelfC = (await writeCollabSubordinate(runtime as never, fe, 'sess-fe', {
+      bot: 'Frontend',
+      target: 'soul',
+      content: '# Frontend\n\nSelf-updated in Mode C.\n'
+    })) as { pendingApproval?: boolean }
+    expect(execSelfC.pendingApproval).toBe(true)
+
+    // 3. governance matrix maps department.memory.set from actual headBotId (not solely org.role === 'lead')
+    const leadNotHead = buildPelagoGovernanceMatrix(leadEng, 'balanced', [
+      { headBotId: 'other-bot' }
+    ])
+    expect(leadNotHead.entries.find((e) => e.action === 'department.memory.set')?.effect).toBe(
+      'denied'
+    )
+    const leadIsHead = buildPelagoGovernanceMatrix(leadEng, 'balanced', [{ headBotId: leadEng.id }])
+    expect(leadIsHead.entries.find((e) => e.action === 'department.memory.set')).toMatchObject({
+      effect: 'direct',
+      scope: 'department_head'
+    })
+    const memberIsHead = buildPelagoGovernanceMatrix(fe, 'balanced', [{ headBotId: fe.id }])
+    expect(memberIsHead.entries.find((e) => e.action === 'department.memory.set')).toMatchObject({
+      effect: 'direct',
+      scope: 'department_head'
+    })
+    const chiefAlways = buildPelagoGovernanceMatrix(chief, 'balanced', [])
+    expect(chiefAlways.entries.find((e) => e.action === 'department.memory.set')).toMatchObject({
+      effect: 'direct',
+      scope: 'global'
+    })
   })
 })

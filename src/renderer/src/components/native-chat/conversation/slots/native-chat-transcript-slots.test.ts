@@ -168,3 +168,32 @@ it('builds again when a streamed answer becomes, or stops being, only the marker
   expect(withStreamedRows(build(partial), partial, marker)).toBeNull()
   expect(withStreamedRows(build(marker), marker, growing('NO_REPLY then more'))).toBeNull()
 })
+
+it('excludes inline tool height from estimatedHeight when mixed-row tools are folded', () => {
+  const mixed = row('reply', 'assistant', [
+    { type: 'tool-call', name: 'Read', input: { path: 'a.ts' }, callId: 'c1', state: 'completed' },
+    { type: 'text', text: 'Final concise prose answer.' }
+  ])
+  const rows = [say('ask', 'user', 'Check a.ts'), mixed]
+  const buildFor = (expanded: boolean) =>
+    buildNativeChatTranscriptSlots({
+      messages: rows,
+      turnKeys: ['ask', 'ask'],
+      liveTurnKey: 'ask',
+      receipts: new Map(),
+      turnStatuses: {
+        active: null,
+        completedByTurn: { ask: { startedAt: 0, thinking: false, workedSeconds: 4 } }
+      },
+      turnDiffs: new Map(),
+      expandedTurnKeys: expanded ? new Set(['ask']) : new Set(),
+      isWorking: false,
+      lifecycleWorking: false
+    }).find((slot) => slot.kind === 'message' && slot.message.id === 'reply')
+
+  const collapsed = buildFor(false)
+  const expanded = buildFor(true)
+  expect(collapsed?.kind === 'message' && collapsed.foldedTools).toBe(true)
+  expect(expanded?.kind === 'message' && expanded.foldedTools).toBeFalsy()
+  expect(collapsed!.estimatedHeight).toBeLessThan(expanded!.estimatedHeight)
+})

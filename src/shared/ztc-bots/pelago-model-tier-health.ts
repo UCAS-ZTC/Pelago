@@ -73,18 +73,8 @@ export function buildFrontierTierHealthAdvisory(
     return null
   }
   const fallbackTarget = summary.frontier.fallbackTarget
-  const fallbackEn =
-    fallbackTarget === 'balanced'
-      ? 'Balanced'
-      : fallbackTarget === 'economy'
-        ? 'Economy'
-        : 'no healthy fallback tier'
-  const fallbackZh =
-    fallbackTarget === 'balanced'
-      ? '\u5e73\u8861\u6863'
-      : fallbackTarget === 'economy'
-        ? '\u7ecf\u6d4e\u6863'
-        : '\u65e0\u53ef\u7528\u5065\u5eb7\u964d\u7ea7\u6863\u4f4d'
+  const fallbackEn = fallbackTarget === 'balanced' ? 'Balanced' : 'Economy'
+  const fallbackZh = fallbackTarget === 'balanced' ? '\u5e73\u8861\u6863' : '\u7ecf\u6d4e\u6863'
   return {
     code: 'frontier_pool_empty',
     tier: 'frontier',
@@ -94,8 +84,8 @@ export function buildFrontierTierHealthAdvisory(
         ? `Frontier tier currently has 0 healthy models; complex tasks will automatically fall back to ${fallbackEn}. Configure a Frontier model in Model Routing Center.`
         : 'Frontier tier currently has 0 healthy models and no healthy fallback tier is available. Configure a model in Model Routing Center.',
     messageZh:
-      fallbackTarget === 'balanced' || fallbackTarget === null
-        ? '\u5f53\u524d\u300c\u524d\u6cbf\u6863\u300d\u6682\u65e0\u53ef\u7528\u5065\u5eb7\u6a21\u578b\uff0c\u9ad8\u96be\u4efb\u52a1\u5c06\u81ea\u52a8\u964d\u7ea7\u81f3\u5e73\u8861\u6863\uff1b\u53ef\u5728\u6a21\u578b\u8def\u7531\u4e2d\u5fc3\u4e3a\u524d\u6cbf\u6863\u914d\u7f6e\u6a21\u578b\u3002'
-        : `\u5f53\u524d\u300c\u524d\u6cbf\u6863\u300d\u6682\u65e0\u53ef\u7528\u5065\u5eb7\u6a21\u578b\uff0c\u9ad8\u96be\u4efb\u52a1\u5c06\u81ea\u52a8\u964d\u7ea7\u81f3${fallbackZh}\uff1b\u53ef\u5728\u6a21\u578b\u8def\u7531\u4e2d\u5fc3\u4e3a\u524d\u6cbf\u6863\u914d\u7f6e\u6a21\u578b\u3002`
+      fallbackTarget !== null
+        ? `\u5f53\u524d\u300c\u524d\u6cbf\u6863\u300d\u6682\u65e0\u53ef\u7528\u5065\u5eb7\u6a21\u578b\uff0c\u9ad8\u96be\u4efb\u52a1\u5c06\u81ea\u52a8\u964d\u7ea7\u81f3${fallbackZh}\uff1b\u53ef\u5728\u6a21\u578b\u8def\u7531\u4e2d\u5fc3\u4e3a\u524d\u6cbf\u6863\u914d\u7f6e\u6a21\u578b\u3002`
+        : '\u5f53\u524d\u300c\u524d\u6cbf\u6863\u300d\u6682\u65e0\u53ef\u7528\u5065\u5eb7\u6a21\u578b\uff0c\u4e14\u5176\u4ed6\u6863\u4f4d\u5747\u65e0\u53ef\u7528\u5065\u5eb7\u6a21\u578b\u53ef\u964d\u7ea7\uff1b\u8bf7\u5728\u6a21\u578b\u8def\u7531\u4e2d\u5fc3\u914d\u7f6e\u53ef\u7528\u6a21\u578b\u3002'
   }
 }

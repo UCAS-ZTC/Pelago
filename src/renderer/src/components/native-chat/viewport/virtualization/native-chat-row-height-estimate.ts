@@ -33,6 +33,8 @@ export type NativeChatRowChromeMetrics = {
   hasOpenedPullRequests?: boolean
   /** Folded prose/tools paint only a roster and must not reserve their expanded height. */
   folded?: boolean
+  /** Answer row keeps prose visible while inline tool calls fold behind the turn bar. */
+  foldedTools?: boolean
 }
 
 export type NativeChatRowTypography = {
@@ -192,7 +194,7 @@ export function estimateNativeChatRowHeight(
     if (content.imageCount > 0) {
       height += IMAGE_STRIP_PX * scale
     }
-    if (content.toolCount > 0) {
+    if (content.toolCount > 0 && chrome.foldedTools !== true) {
       // A run is one collapsed header by default; its members only exist while open.
       height += TOOL_RUN_CHROME_PX * scale + 2 * typography.lineHeightPx
     }

@@ -9868,7 +9868,9 @@
     },
     "modelHealth": {
       "poolBadge": "{{healthy}}/{{total}} 健康",
-      "frontierEmptyAdvisory": "当前「前沿档」暂无可用健康模型，高难任务将自动降级至平衡档；可在模型路由中心为前沿档配置模型。"
+      "frontierEmptyAdvisory": "当前「前沿档」暂无可用健康模型，高难任务将自动降级至平衡档；可在模型路由中心为前沿档配置模型。",
+      "frontierEmptyAdvisoryEconomy": "当前「前沿档」暂无可用健康模型，高难任务将自动降级至经济档；可在模型路由中心为前沿档配置模型。",
+      "frontierEmptyAdvisoryNone": "当前「前沿档」暂无可用健康模型，且其他档位均无可用健康模型可降级；请在模型路由中心配置可用模型。"
     },
     "quickInit": {
       "title": "一键初始化团队运营基线",

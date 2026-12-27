@@ -69,5 +69,26 @@ describe('pelago-model-tier-health (Issue 5g-2)', () => {
       makeEntry({ key: 'claude::opus', agent: 'claude', modelId: 'opus', tier: 'frontier', health: 'healthy' })
     ])
     expect(buildFrontierTierHealthAdvisory(healthyFrontier, 'frontier')).toBeNull()
+
+    // Economy-only healthy pool accurately reports fallback to Economy (never Balanced).
+    const economyOnly = summarizePelagoTierHealth([
+      makeEntry({ key: 'codex::mini', modelId: 'mini', tier: 'economy', health: 'healthy' })
+    ])
+    const econAdvisory = buildFrontierTierHealthAdvisory(economyOnly, 'frontier')
+    expect(econAdvisory?.fallbackTarget).toBe('economy')
+    expect(econAdvisory?.message).toContain('Economy')
+    expect(econAdvisory?.messageZh).toContain('经济档')
+    expect(econAdvisory?.messageZh).not.toContain('平衡档')
+
+    // Zero healthy models across ALL tiers accurately reports no healthy fallback (never Balanced).
+    const noneHealthy = summarizePelagoTierHealth([
+      makeEntry({ key: 'claude::opus', agent: 'claude', modelId: 'opus', tier: 'frontier', health: 'rate_limited' })
+    ])
+    const noneAdvisory = buildFrontierTierHealthAdvisory(noneHealthy, 'frontier')
+    expect(noneAdvisory?.fallbackTarget).toBeNull()
+    expect(noneAdvisory?.message).toContain('no healthy fallback tier is available')
+    expect(noneAdvisory?.message).not.toContain('Balanced')
+    expect(noneAdvisory?.messageZh).toContain('无可用健康模型可降级')
+    expect(noneAdvisory?.messageZh).not.toContain('平衡档')
   })
 })
