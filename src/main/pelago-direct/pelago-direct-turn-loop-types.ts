@@ -90,6 +90,13 @@ export type PelagoDirectTurnParams = DirectReadSandboxOptions &
     supportsVision?: boolean
     overflowBaseDir?: string
     compactionStorageRoot?: string
+    /** Pre-turn journal anchor (`throughSequence <= replay.maxSequence`, strictly before current turn) for safe auto-L2 checkpoint persistence. */
+    replayCheckpointAnchor?: {
+      floorKey: string
+      epoch: string | null
+      throughSequence: number
+      priorCompactedMessages?: number
+    }
     enableL2EconomyCompaction?: boolean
     economyCompactionRunner?: EconomyCompactionRunner | null
     streamWatchdog?: DirectStreamWatchdog | DirectStreamWatchdogOptions

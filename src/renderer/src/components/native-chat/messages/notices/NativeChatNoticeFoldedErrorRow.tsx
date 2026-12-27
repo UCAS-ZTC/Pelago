@@ -6,6 +6,7 @@ import { NativeChatFoldedErrorCard } from '../diagnostics/NativeChatFoldedErrorC
 import { NativeChatSetupButton } from '../../host-access/NativeChatSetupButton'
 import { NativeChatNoticeAuthRecovery } from '../../antigravity-auth/NativeChatAntigravityAuthRecovery'
 import { NativeChatCompactionRow } from './NativeChatCompactionRow'
+import { formatCompactionDividerLabel } from './pelago-direct-compaction-notice-i18n'
 import {
   isPelagoDirectDiagnosticNotice,
   localizePelagoDirectTurnNotice
@@ -24,18 +25,7 @@ export function NativeChatCompactionDividerNotice({
     'components.native-chat.notices.compaction',
     NATIVE_CHAT_NOTICE_COPY.compaction
   )
-  const countMatch = /\b(\d+)\s+earlier\s+(?:session\s+)?message/i.exec(text)
-  const countNum = countMatch?.[1] ? Number(countMatch[1]) : 0
-  const label =
-    countNum > 0
-      ? t(
-          countNum === 1 ? 'pelago.direct.compactionCountOne' : 'pelago.direct.compactionCount',
-          countNum === 1
-            ? '{{base}} · {{count}} earlier message'
-            : '{{base}} · {{count}} earlier messages',
-          { base: baseLabel, count: countNum }
-        )
-      : baseLabel
+  const label = formatCompactionDividerLabel(text, baseLabel, t)
   const tooltip =
     text && text !== NATIVE_CHAT_NOTICE_COPY.compaction
       ? localizePelagoDirectTurnNotice(text, t)

@@ -101,6 +101,8 @@ export function splitEvictedAndKeptForAnchored(
   evicted: ModelFabricIrMessage[]
   kept: ModelFabricIrMessage[]
   pinnedMsgRef: ModelFabricIrMessage | null
+  evictedStrictlyPreTurn: boolean
+  preTurnKept: ModelFabricIrMessage[] | null
 } {
   const working: ModelFabricIrMessage[] = messages.map((m) => ({ role: m.role, parts: [...m.parts] }))
   let pinnedWorkingIdx = pinnedIndex >= 0 && pinnedIndex < working.length ? pinnedIndex : -1
@@ -140,7 +142,15 @@ export function splitEvictedAndKeptForAnchored(
     pinnedWorkingIdx >= 0 && pinnedWorkingIdx < working.length ? working[pinnedWorkingIdx]! : null
   const units = buildAtomicAnchoredUnits(working)
   if (units.length <= 1) {
-    return { previousCheckpoint, priorArchivePaths, evicted: [], kept: working, pinnedMsgRef }
+    return {
+      previousCheckpoint,
+      priorArchivePaths,
+      evicted: [],
+      kept: working,
+      pinnedMsgRef,
+      evictedStrictlyPreTurn: false,
+      preTurnKept: null
+    }
   }
 
   const tailBudget = Math.max(256, Math.floor(maxTokens * 0.55))
@@ -167,10 +177,14 @@ export function splitEvictedAndKeptForAnchored(
 
   const evicted: ModelFabricIrMessage[] = []
   const kept: ModelFabricIrMessage[] = []
+  let evictedPinnedOrAfter = pinnedUnitIdx <= 0
   for (let u = 0; u < units.length; u += 1) {
     if (keptUnits.has(u)) {
       kept.push(...units[u]!.messages)
     } else {
+      if (u >= pinnedUnitIdx) {
+        evictedPinnedOrAfter = true
+      }
       evicted.push(...units[u]!.messages)
     }
   }
@@ -186,9 +200,24 @@ export function splitEvictedAndKeptForAnchored(
     kept.length > 1 &&
     kept[0]!.parts.some((p) => p.kind === 'tool_result' && !keptCallIds.has(p.callId))
   ) {
-    evicted.push(kept.shift()!)
+    const popped = kept.shift()!
+    if (pinnedMsgRef && popped === pinnedMsgRef) {
+      evictedPinnedOrAfter = true
+    }
+    evicted.push(popped)
   }
-  return { previousCheckpoint, priorArchivePaths, evicted, kept, pinnedMsgRef }
+  const pinnedKeptIdx = pinnedMsgRef ? kept.indexOf(pinnedMsgRef) : -1
+  const evictedStrictlyPreTurn =
+    !evictedPinnedOrAfter && evicted.length > 0 && pinnedUnitIdx > 0 && pinnedKeptIdx >= 0
+  return {
+    previousCheckpoint,
+    priorArchivePaths,
+    evicted,
+    kept,
+    pinnedMsgRef,
+    evictedStrictlyPreTurn,
+    preTurnKept: evictedStrictlyPreTurn ? kept.slice(0, pinnedKeptIdx) : null
+  }
 }
 
 export function mergeCheckpointAndKeptMessages(

@@ -17,6 +17,7 @@ import type {
   AgentSessionSlashCommand
 } from '../../../../../../shared/agent-session/agent-session-wire'
 import type { StructuredAgentContextUsage } from '../../../../../../shared/agent-session/conversation-context/structured-agent-session-context-usage'
+import type { AgentJournalRenderItem } from '../../../../../../shared/agent-session/journal/agent-session-journal-types'
 import type { NativeChatComposerErrorDetail } from '../controls/native-chat-composer-error-detail'
 import type { StructuredAgentSessionTransitionReason } from '../../../../../../shared/agent-session/view/live-read/structured-agent-session-transition-reason'
 import type { NativeChatSideChat } from '../../messages/actions/use-native-chat-side-chat'
@@ -58,6 +59,8 @@ export type NativeChatStructuredComposerTransport = {
   acceptsImages?: boolean
   /** The session's context usage; null until the journal can state it. */
   contextUsage?: StructuredAgentContextUsage | null
+  /** Live journal tail rows for observing settled manual compaction outcomes across harnesses. */
+  liveJournalItems?: readonly AgentJournalRenderItem[]
   /** The agent's guess at the next prompt, absent while a queued message will be sent next. */
   promptSuggestion?: AgentSessionPromptSuggestion | null
   /** Presentation owner of a staged composer; its transport and attachments remain local. */

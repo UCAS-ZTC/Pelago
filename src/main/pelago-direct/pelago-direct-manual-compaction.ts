@@ -1,5 +1,8 @@
 // Manual one-click `/compact` execution for Pelago Direct structured sessions with durable checkpoint persistence.
+import { AGENT_SESSION_COMPACTION_SKIPPED_PRESENTATION } from '../../shared/agent-session/conversation-context/agent-session-compaction'
+import type { AgentSessionContextUsage } from '../../shared/agent-session/conversation-context/agent-session-context-usage'
 import { agentJournalItemKey } from '../../shared/agent-session/journal/agent-session-journal-item-key'
+import { formatContextTokenCount } from '../../shared/native-chat/native-chat-context-usage-summary'
 import { getHostModelFabricService } from '../model-fabric/model-fabric-runtime-service'
 import type {
   AgentSessionCommandAdmission,
@@ -16,6 +19,7 @@ import {
   estimateIrMessageTokens
 } from './pelago-direct-context-budget'
 import {
+  buildDirectContextUsage,
   getSessionCalibrationState,
   markCompactionExecuted,
   resolveDirectContextProfile,
@@ -102,12 +106,16 @@ export async function runPelagoDirectManualCompaction(
   const baseSecrets = await collectActiveModelFabricVaultSecrets().catch(() => [])
   const vaultSecrets = withDirectBotTokenSecret(baseSecrets, session.deps.botToolsToken)
 
-  const currentTokens = replayed.messages.reduce((sum, m) => sum + estimateIrMessageTokens(m), 0)
+  const beforeHistoryTokens = replayed.messages.reduce(
+    (sum, m) => sum + estimateIrMessageTokens(m),
+    0
+  )
+  const beforeTotalTokens = budget.overheadTokens + beforeHistoryTokens
   const currentBytes = replayed.messages.reduce((sum, m) => sum + estimateIrMessageBytes(m), 0)
   // Manual compaction explicitly shrinks active history even when below the automatic 80% window cap.
   const targetMaxTokens = Math.min(
     Math.max(512, Math.floor(budget.replayTokenBudget * 0.5)),
-    Math.max(256, Math.floor(currentTokens * 0.45))
+    Math.max(256, Math.floor(beforeHistoryTokens * 0.45))
   )
   const targetMaxBytes = Math.min(
     Math.max(2048, Math.floor(budget.replayMaxBytes * 0.5)),
@@ -151,12 +159,24 @@ export async function runPelagoDirectManualCompaction(
 
   let summaryText = 'Nothing to compact yet — conversation history is already concise.'
   let outcome: 'success' | 'failure' = 'success'
+  let effectiveSucceeded = false
+  let afterTotalTokens = beforeTotalTokens
 
   if (hasEffectiveCompaction && compacted) {
     const scrubbedMessages = scrubReplayedIrMessages(compacted.messages, vaultSecrets)
     const scrubbedCheckpoint = compacted.checkpointText
       ? scrubDirectToolText(compacted.checkpointText, vaultSecrets)
       : null
+    const afterHistoryTokens = scrubbedMessages.reduce(
+      (sum, m) => sum + estimateIrMessageTokens(m),
+      0
+    )
+    afterTotalTokens = budget.overheadTokens + afterHistoryTokens
+    const savedTokens = Math.max(0, beforeHistoryTokens - afterHistoryTokens)
+    const savedPercent =
+      beforeHistoryTokens > 0 ? Math.round((savedTokens / beforeHistoryTokens) * 100) : 0
+    const beforeFmt = formatContextTokenCount(beforeHistoryTokens)
+    const afterFmt = formatContextTokenCount(afterHistoryTokens)
     try {
       await saveSessionCompactionCheckpoint(
         {
@@ -183,10 +203,16 @@ export async function runPelagoDirectManualCompaction(
         sessionId,
         markCompactionExecuted(calState, scrubbedMessages.length)
       )
+      effectiveSucceeded = true
+      const metricsClause = `(${beforeFmt} -> ${afterFmt} tokens, -${savedPercent}%)`
       summaryText =
-        totalCompacted > 0
-          ? `Compacted ${totalCompacted} earlier message(s) to free context window.`
-          : `Cleared ${trimmedCount} earlier tool output(s) to free context window.`
+        compactedCount > 0
+          ? `Compacted ${totalCompacted} earlier message(s) ${metricsClause}.`
+          : trimmedCount > 0
+            ? `Cleared ${trimmedCount} earlier tool output(s) ${metricsClause}.`
+            : totalCompacted > 0
+              ? `Compacted ${totalCompacted} earlier message(s) ${metricsClause}.`
+              : `Compacted conversation context ${metricsClause}.`
     } catch {
       outcome = 'failure'
       summaryText = 'Manual compaction could not be persisted; keeping existing conversation context.'
@@ -194,16 +220,39 @@ export async function runPelagoDirectManualCompaction(
   }
 
   const completedAt = Date.now()
-  sink.appendItem(
-    command.resultIdentity,
-    {
-      kind: 'status',
-      text: summaryText,
-      tone: outcome === 'failure' ? 'warning' : 'neutral',
-      presentation: 'compaction'
-    },
-    { turnScope }
-  )
+  const refreshedContextUsage: AgentSessionContextUsage | undefined =
+    effectiveSucceeded && profile.contextWindowTokens > 0
+      ? buildDirectContextUsage(
+          {
+            inputTokens: Math.max(1, afterTotalTokens),
+            outputTokens: 0,
+            cacheReadTokens: 0,
+            cacheCreationTokens: 0
+          },
+          profile.contextWindowTokens,
+          completedAt
+        )
+      : undefined
+  const statusBody = effectiveSucceeded
+    ? {
+        kind: 'status' as const,
+        text: summaryText,
+        tone: 'neutral' as const,
+        presentation: 'compaction' as const
+      }
+    : outcome === 'failure'
+      ? {
+          kind: 'status' as const,
+          text: summaryText,
+          tone: 'error' as const
+        }
+      : {
+          kind: 'status' as const,
+          text: summaryText,
+          tone: 'warning' as const,
+          presentation: AGENT_SESSION_COMPACTION_SKIPPED_PRESENTATION
+        }
+  sink.appendItem(command.resultIdentity, statusBody, { turnScope })
   sink.appendItem(
     command.identity,
     {
@@ -211,10 +260,14 @@ export async function runPelagoDirectManualCompaction(
       state: 'completed',
       outcome,
       completedAt,
-      durationMs: Math.max(0, completedAt - startedAt)
+      durationMs: Math.max(0, completedAt - startedAt),
+      ...(refreshedContextUsage ? { contextUsage: refreshedContextUsage } : {})
     },
     { turnScope }
   )
+  if (refreshedContextUsage) {
+    sink.setContextUsage?.(refreshedContextUsage)
+  }
   sink.publish()
 
   return { state: 'accepted', providerIdentity: null }

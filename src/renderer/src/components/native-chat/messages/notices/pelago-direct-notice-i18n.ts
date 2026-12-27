@@ -1,5 +1,6 @@
 // Localizes structured Pelago Direct runtime turn-notices and upstream diagnostics emitted by main (R3-4, R2-12, R2-26).
 import type { Translate } from '@/i18n/use-translate'
+import { localizePelagoDirectCompactionNotice } from './pelago-direct-compaction-notice-i18n'
 
 const COMPACT_TOOLS_NOTICE_RE =
   /^Compact tool mode enabled for (.+?) \((.+?) context\): loaded (\d+) core tools with on-demand expansion\.$/
@@ -11,14 +12,6 @@ const CHAT_ONLY_CONFIGURED_RE =
   /^Model "(.+?)" is configured or detected as chat-only \(no native tool calling\)\./
 const OUTPUT_LIMIT_NOTICE_RE =
   /^Response reached the model output token limit and may be incomplete\./
-const COMPACTION_SESSION_RE =
-  /^Compacted (\d+) earlier session message\(s\) into a concise context summary\.$/
-const COMPACTION_INTURN_RE =
-  /^Compacted (\d+) earlier message\(s\) in-turn to stay within context limits\.$/
-const COMPACTION_EMERGENCY_RE =
-  /^Context window reached; automatically compacted (\d+) earlier message\(s\) to continue\.$/
-const COMPACTION_TRIMMED_RE =
-  /^Context window reached; automatically trimmed older context to continue\.$/
 const APPROVAL_WAIT_A2A_RE =
   /^Waiting for Founder approval before delegating to external A2A peer "(.+?)"(?: \((.+?)\))?\. Check Home Briefing, Org Governance, or IM\.$/
 const APPROVAL_WAIT_GENERIC_RE =
@@ -157,35 +150,9 @@ export function localizePelagoDirectTurnNotice(text: string, t: Translate): stri
       'Response reached the model output token limit and may be incomplete. Send "continue" if you want me to finish.'
     )
   }
-  const sessionCompact = COMPACTION_SESSION_RE.exec(trimmed)
-  if (sessionCompact?.[1]) {
-    return t(
-      'pelago.direct.compactionSessionTooltip',
-      'Compacted {{count}} earlier session message(s) into a concise context summary.',
-      { count: Number(sessionCompact[1]) }
-    )
-  }
-  const inTurnCompact = COMPACTION_INTURN_RE.exec(trimmed)
-  if (inTurnCompact?.[1]) {
-    return t(
-      'pelago.direct.compactionInTurnTooltip',
-      'Compacted {{count}} earlier message(s) in-turn to stay within context limits.',
-      { count: Number(inTurnCompact[1]) }
-    )
-  }
-  const emergencyCompact = COMPACTION_EMERGENCY_RE.exec(trimmed)
-  if (emergencyCompact?.[1]) {
-    return t(
-      'pelago.direct.compactionEmergencyTooltip',
-      'Context window reached; automatically compacted {{count}} earlier message(s) to continue.',
-      { count: Number(emergencyCompact[1]) }
-    )
-  }
-  if (COMPACTION_TRIMMED_RE.test(trimmed)) {
-    return t(
-      'pelago.direct.compactionTrimmedTooltip',
-      'Context window reached; automatically trimmed older context to continue.'
-    )
+  const localizedCompaction = localizePelagoDirectCompactionNotice(trimmed, t)
+  if (localizedCompaction !== null) {
+    return localizedCompaction
   }
   const a2aWait = APPROVAL_WAIT_A2A_RE.exec(trimmed)
   if (a2aWait?.[1]) {
