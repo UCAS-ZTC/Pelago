@@ -3,6 +3,7 @@ import { structuredAgentSessionPayloadFingerprint } from '../../../shared/agent-
 import type { Bot } from '../../../shared/bot-types'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
+import type { TurnRoutingHint } from '../../native-chat/agent-session-wire/journal-ingress/pelago-turn-routing-cache'
 import { isOrcaSessionId } from '../../../shared/agent-session/identity/orca-session-address'
 import { canonicalOrcaSessionId } from '../../runtime/orchestration/addressing/session-lineage/canonical-orca-session-id'
 import { mintAgentSessionOperationId } from '../../runtime/orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
@@ -154,17 +155,12 @@ export function buildPelagoSupervisorDeps(input: {
         tier?: 'economy' | 'balanced' | 'frontier'
         messageId?: string
         turnModelId?: string
-        routingHint?: import('../../native-chat/agent-session-wire/journal-ingress/pelago-turn-routing-cache').TurnRoutingHint
+        routingHint?: TurnRoutingHint
       }
     ) => {
       const runtime = input.runtime()
       const chats = runtimeBotChats(runtime)
-      let turnRoute:
-        | {
-            executionOptions?: Record<string, string>
-            routingHint?: import('../../native-chat/agent-session-wire/journal-ingress/pelago-turn-routing-cache').TurnRoutingHint
-          }
-        | undefined
+      let turnRoute: { executionOptions?: Record<string, string>; routingHint?: TurnRoutingHint } | undefined
       if (routing?.turnModelId || routing?.routingHint) {
         turnRoute = {
           ...(routing.turnModelId ? { executionOptions: { model: routing.turnModelId } } : {}),

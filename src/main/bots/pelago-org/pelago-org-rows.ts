@@ -108,16 +108,12 @@ function optNum(value: unknown): number | null {
 }
 
 function parseScopes(raw: unknown): PelagoDelegationGrantScope[] {
-  if (typeof raw !== 'string') {
-    return []
-  }
+  if (typeof raw !== 'string') { return [] }
   try {
     const parsed = JSON.parse(raw)
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: written by PelagoOrgStore from validated scopes.
     return Array.isArray(parsed) ? (parsed as PelagoDelegationGrantScope[]) : []
-  } catch {
-    return []
-  }
+  } catch { return [] }
 }
 
 export function auditRowToRecord(row: Record<string, unknown>): PelagoGovernanceAuditRecord {
@@ -166,14 +162,7 @@ function isRoutableTierVal(v: unknown): v is 'economy' | 'balanced' | 'frontier'
 }
 
 const VALID_SPECIALTIES = new Set([
-  'general',
-  'coding',
-  'debugging',
-  'reasoning',
-  'vision',
-  'long_context',
-  'writing',
-  'speed'
+  'general', 'coding', 'debugging', 'reasoning', 'vision', 'long_context', 'writing', 'speed'
 ])
 
 function parseRouting(raw: unknown): PelagoDelegationRecord['routing'] {
@@ -231,21 +220,15 @@ function parseRouting(raw: unknown): PelagoDelegationRecord['routing'] {
 }
 
 function parseRevisionHistory(raw: unknown): PelagoDelegationRevisionEntry[] | undefined {
-  if (typeof raw !== 'string' || !raw.trim()) {
-    return undefined
-  }
+  if (typeof raw !== 'string' || !raw.trim()) { return undefined }
   try {
     const parsed: unknown = JSON.parse(raw)
-    if (!Array.isArray(parsed) || parsed.length === 0) {
-      return undefined
-    }
+    if (!Array.isArray(parsed) || parsed.length === 0) { return undefined }
     return parsed.filter(
-      (entry): entry is PelagoDelegationRevisionEntry =>
-        Boolean(entry && typeof entry === 'object' && typeof (entry as { revision?: unknown }).revision === 'number')
+      (e): e is PelagoDelegationRevisionEntry =>
+        Boolean(e && typeof e === 'object' && typeof (e as { revision?: unknown }).revision === 'number')
     )
-  } catch {
-    return undefined
-  }
+  } catch { return undefined }
 }
 
 export function delegationRowToRecord(row: Record<string, unknown>): PelagoDelegationRecord {
