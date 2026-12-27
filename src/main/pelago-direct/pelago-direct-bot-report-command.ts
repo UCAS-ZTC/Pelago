@@ -5,6 +5,7 @@ import {
   tokenizeStrictSingleCommand,
   validateGovernedFlags as validateFlags
 } from './pelago-direct-command-tokenizer'
+import { matchGovernedBotModelOrConfigureCommand } from './pelago-direct-bot-model-command'
 import { isSafeLocalGitCommitCommand } from './pelago-direct-git-commit-command'
 import {
   matchGovernedWorkspaceOrOrchestrationCommand,
@@ -182,6 +183,9 @@ function matchGovernedCommand(
   if (sub.text === 'dispatch') {
     return validateFlags(tokens, 3, DISPATCH_SPEC, true)
   }
+  if (sub.text === 'model' || sub.text === 'configure') {
+    return matchGovernedBotModelOrConfigureCommand(tokens, validateFlags)
+  }
   if (sub.text === 'list') {
     return validateFlags(tokens, 3, BOT_LIST_SPEC, true)
   }
@@ -259,8 +263,8 @@ export function isSafeSingleBotReportCommand(rawCommand: string): boolean {
 }
 
 /**
- * Strict UTF-8 single-command parser for all server-governed Pelago delegation CLI operations:
- * `orca|pelago bot report`, `bot escalate`, `bot dispatch`, and `bot delegation (list|show|accept|reject|cancel)`.
+ * Strict UTF-8 single-command parser for all server-governed Pelago bot CLI operations:
+ * `bot report|escalate|dispatch|list|org tree|dept list|item|delegation|artifact|model|configure`.
  */
 export function isSafeSingleGovernedBotCommand(rawCommand: string): boolean {
   return matchGovernedCommand(rawCommand, true)

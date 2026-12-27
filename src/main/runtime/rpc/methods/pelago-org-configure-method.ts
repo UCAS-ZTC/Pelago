@@ -217,9 +217,11 @@ export const PELAGO_CONFIGURE_BOT_METHOD = defineMethod({
               : target.launchByAgent?.[nextAgent]?.model))
       await assertBotConfiguredModelAllowed(context.runtime, target, nextAgent, nextModel)
     }
+    const clearingModelFabric = touchesDefaultModel && Boolean(target.modelFabric)
     const updates = {
       ...(params.agent !== undefined ? { agent: params.agent } : {}),
       ...(params.launch !== undefined ? { launch: params.launch } : {}),
+      ...(clearingModelFabric ? { modelFabric: null } : {}),
       ...(nextDescription !== undefined ? { description: nextDescription } : {}),
       ...(params.paused !== undefined ? { paused: params.paused } : {}),
       ...(params.inheritSharedSoul !== undefined ? { inheritSharedSoul: params.inheritSharedSoul } : {}),
@@ -241,7 +243,8 @@ export const PELAGO_CONFIGURE_BOT_METHOD = defineMethod({
         routingSource: gate.actorKind === 'owner' ? 'user' : 'policy',
         routingReason: params.reason,
         preservePermissionMode: gate.actorKind === 'owner',
-        syncGroups: true
+        syncGroups: true,
+        ...(clearingModelFabric ? { outgoingModelFabricActive: true, forceRestart: true } : {})
       }).catch(() => undefined)
     }
     if (nextSoul !== undefined) {

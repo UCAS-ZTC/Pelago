@@ -78,12 +78,12 @@ export function buildPelagoHierarchyCommandHints(input: {
     if (useNativeCollab) {
       hints.push(
         `- **Inspect & edit subordinates (Native Tools)**: Call \`subordinate_inspect\` (\`bot\`, optional \`include_memory\`, \`include_skills\`, \`skill\`, \`topic\`) for direct read access; call \`subordinate_write\` (\`bot\`, \`target: "soul" | "description" | "private_memory" | "private_skill"\`, \`content\`, optional \`mode: "replace" | "append"\`, \`topic\`, \`skill\`, \`reason\`, \`dry_run\`, \`expected_base_sha256\`) to write a staged candidate version immediately (live file stays unchanged until ${inlineUntrusted(terms.ownerLabel)} approves); call \`governance_matrix\` (optional \`bot\`) to inspect live permissions.`,
-        `- **Configure subordinate flags**: \`${BOT_ORCA_CLI} bot configure --bot <subordinate> [--inherit-soul true|false] [--inherit-memory true|false] [--inherit-skills true|false] [--paused true|false] [--dry-run]\`.`
+        `- **Configure subordinate model & flags**: \`${BOT_ORCA_CLI} bot configure --bot <subordinate> [--agent <agent>] [--model <model|none>] [--inherit-soul true|false] [--inherit-memory true|false] [--inherit-skills true|false] [--paused true|false] [--dry-run]\`.`
       )
     } else {
       hints.push(
         `- **Inspect subordinates (direct read)**: \`${BOT_ORCA_CLI} bot inspect --bot <subordinate> [--include-memory] [--include-skills] [--skill <slug>] [--topic <slug>]\`.`,
-        `- **Edit subordinates (staged write -> approve to activate)**: \`${BOT_ORCA_CLI} bot configure --bot <subordinate> [--description "<one-line role>"] [--soul "<md>" | --append-soul "<rule>"] [--inherit-soul true|false] [--paused true|false] [--dry-run]\`, \`${BOT_ORCA_CLI} bot memory-write --bot <subordinate> (--text "<md>" | --append "<md>") [--topic <slug>] [--dry-run]\`, \`${BOT_ORCA_CLI} bot skill-write --bot <subordinate> --skill <slug> --text "<md>" [--dry-run]\`.`,
+        `- **Edit subordinates (staged write -> approve to activate)**: \`${BOT_ORCA_CLI} bot configure --bot <subordinate> [--agent <agent>] [--model <model|none>] [--description "<one-line role>"] [--soul "<md>" | --append-soul "<rule>"] [--inherit-soul true|false] [--paused true|false] [--dry-run]\`, \`${BOT_ORCA_CLI} bot memory-write --bot <subordinate> (--text "<md>" | --append "<md>") [--topic <slug>] [--dry-run]\`, \`${BOT_ORCA_CLI} bot skill-write --bot <subordinate> --skill <slug> --text "<md>" [--dry-run]\`.`,
         `- **Live governance permission matrix**: \`${BOT_ORCA_CLI} bot governance matrix [--bot <subordinate>]\`.`
       )
     }

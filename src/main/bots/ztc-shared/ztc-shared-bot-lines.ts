@@ -47,19 +47,24 @@ function buildDirectSharedToolLines(orgTier: BotPromptOrgTier = 'flat'): string[
     orgTier === 'member'
       ? `- Automation pipelines: inspect available company workflows with \`pipeline_list\`.`
       : `- Automation pipelines: discover and run company workflows with \`pipeline_list\`, \`pipeline_run\`, and \`pipeline_run_status\`.`,
-    `- Result-driven Event Engine & Multi-Model Toolbox: emit custom events via \`${cli} event emit <type> --payload '<json>'\` or return a trailing \`\`\`orca-result JSON block; inspect or invoke model tiers via \`${cli} bot model catalog|run|switch\`.`
+    `- Result-driven Event Engine & Multi-Model Toolbox: emit custom events via \`${cli} event emit <type> --payload '<json>'\` or return a trailing \`\`\`orca-result JSON block; inspect or invoke governed model routing via ONE standalone command: \`${cli} bot model catalog\`, \`${cli} bot model run --tier economy|balanced|frontier [--specialty <tag>] --prompt "..."\`, or \`${cli} bot model switch --reason "..." --tier <tier> [--scope next-turn|session|default]\`.`
   ]
 }
 
 function buildDirectSharedRuleLines(orgTier: BotPromptOrgTier = 'flat'): string[] {
   const cli = BOT_ORCA_CLI
+  const modelScopeHint =
+    orgTier === 'member'
+      ? ''
+      : ' (`--scope default` requires owner approval under governance)'
   return [
     `- Shared vs. private memory: prefer native \`shared_memory_write\` to record owner-wide conventions, team decisions, or department memory so teammates share them immediately; keep role-specific notes in your own MEMORY.md. Never store secrets in shared memory.`,
     `- Live Dashboard cards: when delivering executive briefings, tracking initiatives, metrics, or tables for the owner, publish or update a Home briefing card directly with \`dashboard_card_upsert\`.`,
     `- Event-driven handoffs: when finishing an automation or workflow task that other bots or rules may react to, emit a clean JSON return value using a trailing \`\`\`orca-result block with explicit status/metrics fields.`,
+    `- Smart model selection: models are your tools, not your identity. Prefer \`--tier\` (\`economy\`, \`balanced\`, \`frontier\`) or \`--specialty\` over raw model IDs, and invoke \`${cli} bot model catalog|run|switch\` as a single standalone command (no shell chaining). Use \`bot model run\` for standalone subtasks to keep prompt cache warm; use \`bot model switch\` only when multi-turn work stays on the new model${modelScopeHint}.`,
     orgTier === 'member'
-      ? `- Native collaboration first: always prefer native Pelago tools (\`delegation_report\`, \`delegation_escalate\`, \`teammate_send\`, \`teammate_reply\`, \`shared_memory_*\`, \`dashboard_card_upsert\`) over assembling \`${cli} bot ...\` shell commands.`
-      : `- Native collaboration first: always prefer native Pelago tools (\`delegation_*\`, \`dashboard_card_upsert\`, \`pipeline_*\`, \`shared_memory_*\`) over assembling \`${cli} bot ...\` shell commands.`
+      ? `- Native collaboration first: always prefer native Pelago tools (\`delegation_report\`, \`delegation_escalate\`, \`teammate_send\`, \`teammate_reply\`, \`shared_memory_*\`, \`dashboard_card_upsert\`) over assembling \`${cli} bot ...\` shell commands (use governed single-command \`${cli} bot model ...\` for model routing).`
+      : `- Native collaboration first: always prefer native Pelago tools (\`delegation_*\`, \`dashboard_card_upsert\`, \`pipeline_*\`, \`shared_memory_*\`) over assembling \`${cli} bot ...\` shell commands (use governed single-command \`${cli} bot model ...\` / \`${cli} bot configure ...\` for model routing and subordinate flags).`
   ]
 }
 

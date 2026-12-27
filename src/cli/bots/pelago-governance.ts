@@ -14,7 +14,7 @@ import type { CommandHandler } from '../dispatch/dispatch'
 import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { callBots, findBot } from './bot'
-import { formatStagedWriteCliOutput, type StagedWriteCliResponse } from './pelago-subordinate-cli'
+import { botConfigureHandler } from './pelago-bot-configure-cli'
 
 export function pelagoCliBotCaller(): { callerSessionId?: string; botToken?: string } {
   const callerSessionId = readInjectedAgentSessionId()
@@ -238,66 +238,5 @@ export const PELAGO_GOVERNANCE_HANDLERS: Record<string, CommandHandler> = {
     )
   },
 
-  'bot configure': async ({ flags, client, json }) => {
-    const selector = getOptionalStringFlag(flags, 'bot')?.trim()
-    if (!selector) {
-      throw new RuntimeClientError('invalid_argument', 'Missing --bot <subordinate>')
-    }
-    const target = await findBot(client, selector)
-    const soulFile = getOptionalStringFlag(flags, 'soul-file')
-    const rawSoul = flags.get('soul')
-    const soulText = soulFile
-      ? readUtf8FlagFileSync(soulFile, '--soul-file')
-      : typeof rawSoul === 'string'
-        ? rawSoul
-        : undefined
-    const appendSoul = getOptionalStringFlag(flags, 'append-soul')
-    const rawDesc = flags.get('description')
-    const description = typeof rawDesc === 'string' ? rawDesc.trim() : undefined
-    const paused = parseBoolFlag(getOptionalStringFlag(flags, 'paused'), '--paused')
-    const inheritSharedSoul = parseBoolFlag(
-      getOptionalStringFlag(flags, 'inherit-soul'),
-      '--inherit-soul'
-    )
-    const inheritSharedMemory = parseBoolFlag(
-      getOptionalStringFlag(flags, 'inherit-memory'),
-      '--inherit-memory'
-    )
-    const inheritSharedSkills = parseBoolFlag(
-      getOptionalStringFlag(flags, 'inherit-skills'),
-      '--inherit-skills'
-    )
-    if (
-      soulText === undefined &&
-      appendSoul === undefined &&
-      description === undefined &&
-      paused === undefined &&
-      inheritSharedSoul === undefined &&
-      inheritSharedMemory === undefined &&
-      inheritSharedSkills === undefined
-    ) {
-      throw new RuntimeClientError(
-        'invalid_argument',
-        'Provide at least one configuration flag (e.g. --soul, --append-soul, --description, --paused, --inherit-soul).'
-      )
-    }
-    const reason = getOptionalStringFlag(flags, 'reason')
-    const dryRun = flags.has('dry-run')
-    const res = await callBots<StagedWriteCliResponse>(client, 'bots.org.configureBot', {
-      botId: target.id,
-      ...(soulText !== undefined ? { soulText } : {}),
-      ...(appendSoul !== undefined ? { appendSoul } : {}),
-      ...(description !== undefined ? { description: description || null } : {}),
-      ...(paused !== undefined ? { paused } : {}),
-      ...(inheritSharedSoul !== undefined ? { inheritSharedSoul } : {}),
-      ...(inheritSharedMemory !== undefined ? { inheritSharedMemory } : {}),
-      ...(inheritSharedSkills !== undefined ? { inheritSharedSkills } : {}),
-      ...(dryRun ? { dryRun: true } : {}),
-      ...pelagoCliBotCaller(),
-      ...(reason ? { reason } : {})
-    })
-    printResult(res, json, (val) =>
-      formatStagedWriteCliOutput(val, `Configured bot ${val.bot?.name ?? target.name}.`)
-    )
-  }
+  'bot configure': botConfigureHandler
 }

@@ -151,12 +151,16 @@ export const PELAGO_ORG_COMMAND_SPECS: CommandSpec[] = [
   },
   {
     path: ['bot', 'configure'],
-    summary: 'Configure or stage updates to a subordinate bot SOUL.md, description, shared inheritance, or paused state',
+    summary:
+      'Configure or stage updates to a subordinate bot agent, model, SOUL.md, description, shared inheritance, or paused state',
     usage:
-      'orca bot configure --bot <name|id> [--soul <md> | --soul-file <path> | --append-soul <md>] [--description <str>] [--inherit-soul true|false] [--inherit-memory true|false] [--inherit-skills true|false] [--paused true|false] [--reason <why>] [--dry-run] [--json]',
+      'pelago bot configure [<name|id>] [--bot <name|id>] [--agent <agent>] [--model <model|none>] [--soul <md> | --soul-file <path> | --append-soul <md>] [--description <str>] [--inherit-soul true|false] [--inherit-memory true|false] [--inherit-skills true|false] [--paused true|false] [--reason <why>] [--dry-run] [--json]',
+    positionalArgs: ['bot'],
     allowedFlags: [
       ...GLOBAL_FLAGS,
       'bot',
+      'agent',
+      'model',
       'soul',
       'soul-file',
       'append-soul',
