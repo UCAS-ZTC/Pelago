@@ -221,6 +221,13 @@ export function assertBotCliHomeChatReset(
   }
 }
 
+export function assertModelSyncRetry(updates: BotUpdateParams['updates'], context: RpcContext): void {
+  assertBotManagementOwner(context, 'Only the owner can retry a model switch.')
+  if (Object.keys(updates).length) {
+    throw new InvalidArgumentError('Retry separately from editing settings.')
+  }
+}
+
 export function assertBotUpdateOwnerGates(
   updates: BotUpdateParams['updates'],
   context: RpcContext,

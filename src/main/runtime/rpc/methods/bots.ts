@@ -19,7 +19,7 @@ import { readSharedBotActivity } from '../../../bots/bot-activity-host'
 import { deleteBotWithSecurityCleanup } from '../../../bots/bot-delete-cleanup'
 import type { Bot } from '../../../../shared/bot-types'
 import { runtimeBotChats, startBotSession, botOnAgent } from '../../../bots/bot-chat-session'
-import { syncBotAfterOwnerModelUpdate } from '../../../bots/pelago-bot-provider-switch'
+import { retryBotModelSync, syncBotAfterOwnerModelUpdate } from '../../../bots/pelago-bot-provider-switch'
 import { readPairedBotRosters, withPairedBotRosters } from '../../../bots/paired-bot-rosters'
 import { connectedClientRosters } from '../../orchestration/federation/client-asks/client-ask-listeners'
 import { botOfSession } from '../../../bots/bot-session-tabs'
@@ -28,6 +28,7 @@ import {
   assertBotCliHomeChatReset,
   assertBotManagementOwner,
   assertBotUpdateOwnerGates,
+  assertModelSyncRetry,
   assertNonBrowserNonPluginCaller,
   resolveBotCliResetParams
 } from './bots-caller-gates'
@@ -50,8 +51,13 @@ import { OWNER_ACTS_FOR } from '../../../../shared/bots/bot-acts-for'
 import { orcaSignInServer } from '../../../bots/orca-sign-in-server'
 
 async function updateBot(params: BotUpdateParams, context: RpcContext) {
-  const u = params.updates
-  assertBotUpdateOwnerGates(u, context, params.botId)
+  const { updates: u, botId, retryModelSyncId } = params
+  assertBotUpdateOwnerGates(u, context, botId)
+  if (retryModelSyncId) {
+    assertModelSyncRetry(u, context)
+    const sync = await retryBotModelSync(context.runtime, botId, retryModelSyncId)
+    return { retried: true, modelSyncWarning: sync.ownerWarning ?? sync.warning }
+  }
   let previous: Bot | undefined
   const bot = await context.runtime.bots.update(params.botId, (current) => {
     previous = current
@@ -60,11 +66,9 @@ async function updateBot(params: BotUpdateParams, context: RpcContext) {
   if (u.skillProjects !== undefined) {
     await relinkBotSkills(bot, context.runtime.listRepos())
   }
-  await syncBotAfterOwnerModelUpdate(context.runtime, previous, bot, {
+  const sync = await syncBotAfterOwnerModelUpdate(context.runtime, previous, bot, {
     agent: u.agent !== undefined,
-    launch:
-      u.launch !== undefined ||
-      (u.launchByAgent !== undefined && Object.hasOwn(u.launchByAgent, bot.agent)),
+    launch: u.launch !== undefined || Object.hasOwn(u.launchByAgent ?? {}, bot.agent),
     modelFabric: u.modelFabric !== undefined,
     inheritSharedSkills: u.inheritSharedSkills !== undefined
   })
@@ -93,7 +97,7 @@ async function updateBot(params: BotUpdateParams, context: RpcContext) {
       botId: params.botId, source: key.source ?? 'slack', memberId: key.id, deviceId: context.pairedDeviceId ?? null
     })
   }
-  return { bot }
+  return { bot, ...(sync?.warning ? { modelSyncWarning: sync.ownerWarning ?? sync.warning } : {}) }
 }
 
 /** New Home Chat: from Orca, a script, or the bot's own Home Chat, whatever started its turn. */

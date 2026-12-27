@@ -10,7 +10,7 @@ import { normalizePelagoRoutingReason } from '../../shared/agent-session/lifecyc
 import type { Bot, BotAgent } from '../../shared/bot-types'
 import { botOnSetup } from '../../shared/bots/bot-agent-setup'
 import type { BotLaunch } from '../../shared/bots/bot-launch'
-import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
+import type { BotModelSyncWarning } from '../../shared/bots/bot-model-sync'
 import { redactSecretLike } from '../../shared/crash-reporting/crash-report-redaction'
 import { isManagedModelFabricAgent } from '../../shared/model-fabric/model-fabric-harness-capabilities'
 import { ztcBotSharedSkillsEnabled } from '../../shared/ztc-bots/ztc-shared-bot-contract'
@@ -21,14 +21,13 @@ import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { readZtcSharedDefaults } from './ztc-shared/ztc-shared-defaults-and-skills'
 import { botHomeFolder } from './bot-home'
 import { linkBotOwnSkills } from './bot-own-skills'
-import { runtimeBotGroups } from './bot-group-runtime'
+import { syncModelSessions, type SyncOptions } from './pelago-bot-model-sync'
 import { showBotSessionTab } from './bot-session-tab-show'
 import { botStartOptions } from './bot-start-options'
 import { requireStructuredHost } from './bot-structured-host'
 import { syncZtcSharedSkillsForBot } from './ztc-shared/ztc-shared-defaults-and-skills'
 
 const MAX_STALE_FENCE_ATTEMPTS = 3
-const syncQueues = new Map<string, Promise<void>>()
 
 export type SwitchBotSessionOptions = {
   targetAgent: BotAgent
@@ -46,12 +45,17 @@ export type SwitchBotSessionOptions = {
   modelFabric?: { providerId: string; modelId: string } | null | 'preserve'
   outgoingModelFabricActive?: boolean
   callerKey?: string
+  /** Never reapply an earlier default over a newer session selection. */
+  retryBefore?: number
 }
 
 export type BotSessionSyncSummary = {
   home?: AgentSessionSwitchProviderResult['applied'] | 'skipped' | 'failed'
   groupSessionsSwitched: number
   groupSessionsFailed: number
+  groupLookupFailed?: boolean
+  warning?: BotModelSyncWarning
+  ownerWarning?: BotModelSyncWarning
 }
 
 function resolveSeedOptions(
@@ -110,6 +114,9 @@ export async function switchBotSessionProviderInPlace(
     const record = host.deps.store.getRecord(sessionId)
     if (!record) {
       return { ok: false, error: 'session_not_found' }
+    }
+    if (input.retryBefore !== undefined && record.updatedAt >= input.retryBefore) {
+      return { ok: false, error: 'session_changed' }
     }
     const nextFabric = input.modelFabric === 'preserve' ? record.modelFabric : input.modelFabric
     const fabricField = nextFabric !== undefined ? { modelFabric: nextFabric } : {}
@@ -180,83 +187,38 @@ export async function switchBotSessionProviderInPlace(
   return { ok: false, error: 'agent_session_checkpoint_stale' }
 }
 
-function collectBotGroupMemberSessionIds(runtime: OrcaRuntimeService, botId: string): string[] {
-  const sessionIds = new Set<string>()
-  for (const group of runtimeBotGroups(runtime).store.list()) {
-    const allMembers = [...group.members, ...(group.threads ?? []).flatMap((t) => t.members)]
-    for (const member of allMembers) {
-      if (member.botId === botId) {
-        sessionIds.add(member.sessionId)
-      }
-    }
-  }
-  return [...sessionIds]
-}
-
-/**
- * Serialized per `bot.id`: always reads the latest stored `Bot` snapshot inside the lock so
- * concurrent updates (`A -> B` then `B -> C`) never overwrite newer sessions with stale targets.
- */
-export async function syncBotActiveSessionsAfterModelUpdate(
-  runtime: OrcaRuntimeService,
-  botSnapshot: Bot,
-  options: {
-    routingSource?: PelagoRoutingSource
-    routingReason?: string
-    preservePermissionMode?: boolean
-    syncGroups?: boolean
-    forceRestart?: boolean
-    preserveHomeModelFabric?: boolean
-    outgoingModelFabricActive?: boolean
-  } = {}
-): Promise<BotSessionSyncSummary> {
-  return runKeyedSerializedOperation(syncQueues, botSnapshot.id, async () => {
-    const bot = runtime.bots.list().find((entry) => entry.id === botSnapshot.id) ?? botSnapshot
-    const summary: BotSessionSyncSummary = {
-      home: 'skipped',
-      groupSessionsSwitched: 0,
-      groupSessionsFailed: 0
-    }
+function switchOne(runtime: OrcaRuntimeService) {
+  return (bot: Bot, sessionId: string, background: boolean, options: SyncOptions) => {
     const source = options.routingSource ?? 'user'
-    const preservePermissionMode = options.preservePermissionMode ?? source === 'user'
     const preserveFabric =
-      Boolean(options.preserveHomeModelFabric) && !options.forceRestart && isManagedModelFabricAgent(bot.agent)
-    const baseSwitchOptions = {
-      targetAgent: bot.agent, launch: bot.launch, routingSource: source, routingReason: options.routingReason,
-      preservePermissionMode, replaceOptions: true, preserveModelFabric: true,
+      options.preserveHomeModelFabric && !options.forceRestart && isManagedModelFabricAgent(bot.agent)
+    return switchBotSessionProviderInPlace(runtime, bot, sessionId, {
+      targetAgent: bot.agent,
+      launch: bot.launch,
+      background,
+      retryBefore: options.retryBefore,
+      routingSource: source,
+      routingReason: options.routingReason,
+      preservePermissionMode: options.preservePermissionMode ?? source === 'user',
+      replaceOptions: true,
+      preserveModelFabric: true,
       ...(preserveFabric ? { modelFabric: 'preserve' as const } : {}),
       ...(options.outgoingModelFabricActive ? { outgoingModelFabricActive: true } : {}),
       ...(options.forceRestart ? { forceRestart: true } : {})
-    }
-    const runSwitch = (sessionId: string, background: boolean) =>
-      switchBotSessionProviderInPlace(runtime, bot, sessionId, { ...baseSwitchOptions, background })
-        .catch((error: unknown) => ({ ok: false as const, error: error instanceof Error ? error.message : String(error) }))
+    })
+  }
+}
 
-    if (bot.chatSessionId) {
-      const res = await runSwitch(bot.chatSessionId, false)
-      if (res.ok) {
-        summary.home = res.result.applied
-      } else if (res.error !== 'session_not_found') {
-        summary.home = 'failed'
-        console.warn(`[bots] failed to switch Home Chat in place for ${bot.name}:`, res.error)
-      }
-    }
+export function syncBotActiveSessionsAfterModelUpdate(
+  runtime: OrcaRuntimeService,
+  bot: Bot,
+  options: SyncOptions = {}
+): Promise<BotSessionSyncSummary> {
+  return syncModelSessions(runtime, bot.id, { options }, switchOne(runtime))
+}
 
-    if (options.syncGroups !== false) {
-      let memberSessionIds: string[] = []
-      try { memberSessionIds = collectBotGroupMemberSessionIds(runtime, bot.id) } catch { memberSessionIds = [] }
-      for (const sessionId of memberSessionIds) {
-        const res = await runSwitch(sessionId, true)
-        if (res.ok) {
-          if (res.result.applied !== 'unchanged') { summary.groupSessionsSwitched += 1 }
-        } else if (res.error !== 'session_not_found') {
-          summary.groupSessionsFailed += 1
-          console.warn(`[bots] failed to switch group session ${sessionId}:`, res.error)
-        }
-      }
-    }
-    return summary
-  })
+export function retryBotModelSync(runtime: OrcaRuntimeService, botId: string, retryId: string) {
+  return syncModelSessions(runtime, botId, { retryId }, switchOne(runtime))
 }
 
 /** Re-links skills and syncs Home Chat + BotGroup sessions after an owner `bots.update`. */
@@ -265,7 +227,7 @@ export async function syncBotAfterOwnerModelUpdate(
   previous: Bot | undefined,
   updated: Bot,
   flags: { agent?: boolean; launch?: boolean; modelFabric?: boolean; inheritSharedSkills?: boolean }
-): Promise<void> {
+): Promise<BotSessionSyncSummary | undefined> {
   if (flags.agent) {
     void linkBotOwnSkills(botHomeFolder(updated)).catch(() => {})
   }
@@ -286,14 +248,12 @@ export async function syncBotAfterOwnerModelUpdate(
   if (!modelChanged) {
     return
   }
-  await syncBotActiveSessionsAfterModelUpdate(runtime, updated, {
+  return syncBotActiveSessionsAfterModelUpdate(runtime, updated, {
     routingSource: 'user',
     preservePermissionMode: true,
     syncGroups: true,
     ...(!flags.modelFabric && !flags.agent ? { preserveHomeModelFabric: true } : {}),
     ...(previous?.modelFabric ? { outgoingModelFabricActive: true } : {}),
     ...(modelFabricChanged ? { forceRestart: true } : {})
-  }).catch((error: unknown) => {
-    console.warn('[bots] lossless session sync after update failed:', error)
   })
 }

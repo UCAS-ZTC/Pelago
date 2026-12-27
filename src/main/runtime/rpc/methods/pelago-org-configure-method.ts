@@ -238,14 +238,16 @@ export const PELAGO_CONFIGURE_BOT_METHOD = defineMethod({
     if ((params.agent !== undefined && params.agent !== target.agent) || params.inheritSharedSkills !== undefined) {
       await syncZtcSharedSkillsForBot(botHomeFolder(bot), ztcBotSharedSkillsEnabled(bot)).catch(() => {})
     }
+    let modelSyncWarning
     if (touchesDefaultModel) {
-      await syncBotActiveSessionsAfterModelUpdate(context.runtime, bot, {
+      const sync = await syncBotActiveSessionsAfterModelUpdate(context.runtime, bot, {
         routingSource: gate.actorKind === 'owner' ? 'user' : 'policy',
         routingReason: params.reason,
         preservePermissionMode: gate.actorKind === 'owner',
         syncGroups: true,
         ...(clearingModelFabric ? { outgoingModelFabricActive: true, forceRestart: true } : {})
-      }).catch(() => undefined)
+      })
+      modelSyncWarning = sync?.warning
     }
     if (nextSoul !== undefined) {
       await writeBotHomeRegularFileSafe(home, ['SOUL.md'], nextSoul)
@@ -287,6 +289,6 @@ export const PELAGO_CONFIGURE_BOT_METHOD = defineMethod({
       beforeJson: snap(target, soulFile.exists ? prevSoul : null),
       afterJson: snap(bot, nextSoul ?? (soulFile.exists ? prevSoul : null))
     })
-    return { bot, soulUpdated: nextSoul !== undefined, descriptionUpdated: touchesDescription }
+    return { bot, ...(modelSyncWarning ? { modelSyncWarning } : {}), soulUpdated: nextSoul !== undefined, descriptionUpdated: touchesDescription }
   }
 })

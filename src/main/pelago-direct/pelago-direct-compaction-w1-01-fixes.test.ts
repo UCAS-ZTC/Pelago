@@ -4,6 +4,7 @@ import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setAppEnvironment } from '../../shared/app-lifecycle/app-environment'
+import { closeHostModelLedgerStore } from '../bots/pelago-model-routing/pelago-model-ledger-store'
 import { resolveSmartHandoffCheckpoint } from '../bots/pelago-model-routing/pelago-handoff-checkpoint'
 import { closeHostModelFabricService, getHostModelFabricService } from '../model-fabric/model-fabric-host-singleton'
 import { getHostModelFabricProviderStore } from '../model-fabric/model-fabric-provider-store'
@@ -77,6 +78,7 @@ describe('W1-01 Fixes: P0-01 Live Wiring, P0-02 Watermark, P0-03 Injection, P1-1
   afterEach(async () => {
     resetToolClearingWatermarksForTests()
     resetSessionCalibrationStatesForTests()
+    closeHostModelLedgerStore()
     await rm(tempRoot, { recursive: true, force: true })
   })
 

@@ -32,6 +32,14 @@ function makeTranslator(overlay: Record<string, unknown>) {
 }
 
 describe('localizePelagoDirectTurnNotice (W0-01 compact tools count localization)', () => {
+  it('explains a nonfatal automatic checkpoint failure in all three locales', () => {
+    const text = 'The automatic summary could not be saved. This turn can continue, but later turns may need to summarize again.'
+    for (const overlay of [enOverlay, zhOverlay, zhHantOverlay]) {
+      expect(localizePelagoDirectTurnNotice(text, makeTranslator(overlay) as never))
+        .toBe(overlay.pelago.direct.autoSummarySaveFailed)
+    }
+  })
+
   it('localizes "(37 tools available)" compact mode notices into zh, zh-Hant, and en', () => {
     const rawNotice =
       'Compact tool mode enabled for group/gm (37 tools available): loaded 9 core tools with on-demand expansion.'

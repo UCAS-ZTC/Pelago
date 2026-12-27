@@ -209,6 +209,7 @@ jobs:
             src/main/bots/pelago-vault \
             src/main/bots/pelago-model-routing \
             src/main/model-fabric \
+            src/main/pi/rpc/rpc-compaction.test.ts \
             src/main/bots/pelago-org \
             src/main/bots/pelago-pr-ci \
             src/main/bots/pelago-thread-brief \
@@ -216,6 +217,7 @@ jobs:
             src/main/bots/ztc-shared \
             src/main/bots/ztc-events \
             src/main/bots/pelago-bot-chat-merge-context.test.ts \
+            src/main/bots/pelago-bot-provider-switch.test.ts \
             src/main/bots/pelago-hotspot-team.test.ts \
             src/main/bots/pelago-employee-ide-persona.test.ts \
             src/main/bots/bot-new-record.test.ts \
@@ -230,6 +232,7 @@ jobs:
             src/main/agent-hooks/installation/scripts/hook-token-argv-isolation.test.ts \
             src/main/claude/hooks/claude-managed-event-hook.test.ts \
             src/main/native-chat/agent-session-journal/journal-domain-history-tombstones.test.ts \
+            src/main/native-chat/agent-session-wire/host/testing/structured-agent-session-pelago-direct-switch.test.ts \
             src/main/native-chat/agent-session-wire/observations/structured-agent-session-turn-completion-held.test.ts \
             src/main/ai-vault/discovery/pelago-direct-and-external-gate.test.ts \
             src/main/cli/packaged-assets/bundled-cli-launcher-path.test.ts \
@@ -240,6 +243,7 @@ jobs:
             src/main/runtime/rpc/methods/pelago-bot-create-governance.test.ts \
             src/main/runtime/rpc/methods/pelago-draft-cas-rpc.test.ts \
             src/main/runtime/rpc/methods/pelago-model-finops-method.test.ts \
+            src/main/runtime/rpc/methods/bots-caller-gates.test.ts \
             src/main/runtime/rpc/methods/pelago-model-routing-owner-auth.test.ts \
             src/main/runtime/rpc/methods/pelago-artifacts-methods.security.test.ts \
             src/main/runtime/rpc/methods/pelago-support-methods.test.ts \
@@ -288,6 +292,7 @@ jobs:
             src/cli/bots/bot-connectors-auth.test.ts \
             src/cli/bots/pelago-delegation.test.ts \
             src/cli/bots/pelago-model.test.ts \
+            src/cli/bots/pelago-governance-configure.test.ts \
             src/cli/bots/pelago-pipelines.test.ts \
             src/cli/bots/pelago-pipelines-v018.test.ts \
             src/cli/bots/ztc-shared-memory.test.ts \
@@ -311,6 +316,7 @@ jobs:
             src/renderer/src/components/native-chat-recovery/toast/PelagoUpdateRecoveryToastHost.test.tsx \
             src/renderer/src/components/native-chat/attachments/chips/native-chat-failed-attachment-retry.test.tsx \
             src/renderer/src/components/native-chat/composer/native-chat-composer-w2-01.test.tsx \
+            src/renderer/src/components/native-chat/composer/native-chat-compaction-feedback.test.tsx \
             src/renderer/src/components/native-chat/composer/controls/NativeChatBlindReviewToggle.test.tsx \
             src/renderer/src/components/native-chat/composer/submit/native-chat-morph-coyote-guard.test.tsx \
             src/renderer/src/components/native-chat/conversation/turns/native-chat-ttft-estimate.test.tsx \
@@ -376,6 +382,7 @@ jobs:
             src/renderer/src/lib/drafts \
             src/renderer/src/lib/editor/appearance/nebula-aura-default-theme.test.ts \
             src/renderer/src/lib/overlay-interaction/submenu-safe-triangle.test.tsx \
+            src/renderer/src/lib/bot-model-sync-warning.test.ts \
             src/renderer/src/lib/pelago-user-error.test.ts \
             src/renderer/src/lib/source-control/ai/pelago-direct-auto-launch.test.ts \
             src/renderer/src/pelago-shell \

@@ -1,4 +1,5 @@
 // CLI handler for `pelago bot configure` (subordinate agent/model, SOUL, description, inheritance, pause).
+import { modelSyncWarningText, type BotModelSyncWarning } from '../../shared/bots/bot-model-sync'
 import { BOT_AGENTS, type BotAgent } from '../../shared/bots/bot-agent-ids'
 import type { BotLaunch } from '../../shared/bots/bot-launch'
 import {
@@ -104,7 +105,7 @@ export const botConfigureHandler: CommandHandler = async ({ flags, client, json 
   }
   const reason = getOptionalStringFlag(flags, 'reason')
   const dryRun = flags.has('dry-run')
-  const res = await callBots<StagedWriteCliResponse>(client, 'bots.org.configureBot', {
+  const res = await callBots<StagedWriteCliResponse & { modelSyncWarning?: BotModelSyncWarning }>(client, 'bots.org.configureBot', {
     botId: target.id,
     ...(agent !== undefined ? { agent } : {}),
     ...(launch !== undefined ? { launch } : {}),
@@ -120,6 +121,6 @@ export const botConfigureHandler: CommandHandler = async ({ flags, client, json 
     ...(reason ? { reason } : {})
   })
   printResult(res, json, (val) =>
-    formatStagedWriteCliOutput(val, `Configured bot ${val.bot?.name ?? target.name}.`)
+    val.modelSyncWarning ? modelSyncWarningText(val.modelSyncWarning) : formatStagedWriteCliOutput(val, `Configured bot ${val.bot?.name ?? target.name}.`)
   )
 }

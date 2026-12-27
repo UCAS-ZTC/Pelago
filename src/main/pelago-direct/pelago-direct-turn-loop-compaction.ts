@@ -174,7 +174,13 @@ export async function applyDirectIterationCompaction(args: {
           updatedAt: Date.now()
         },
         args.params.compactionStorageRoot
-      ).catch(() => undefined)
+      ).catch(() => {
+        // The live context remains usable even when the checkpoint cannot be saved.
+        args.params.emitNotice?.(
+          'The automatic summary could not be saved. This turn can continue, but later turns may need to summarize again.',
+          'turn-notice'
+        )
+      })
     }
     const skipDuplicateIter1Divider =
       args.iteration === 1 && args.params.replayCompactedNoticeEmitted === true

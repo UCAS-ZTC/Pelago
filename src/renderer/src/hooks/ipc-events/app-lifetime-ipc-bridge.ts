@@ -4,6 +4,7 @@ import { observeJiraImageHostStatus } from '@/runtime/jira/runtime-jira-image-ca
 import { observeRuntimeHostStatusForPendingRemovals } from '@/store/repos/pending-runtime-repo-removal-replay'
 import type { RuntimeHostStatusSnapshot } from '../../../../shared/remote-runtime/host-status/runtime-host-status'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
+import { showModelSyncWarning } from '@/lib/bot-model-sync-warning'
 import { emitBotsChangedWindowEvent } from '@/lib/bots-changed-window-event'
 import { emitPeerMailReturnedWindowEvent } from '@/lib/peer-mail-returned-window-event'
 import { emitMcpServersChangedWindowEvent } from '@/lib/mcp-servers-changed-window-event'
@@ -90,9 +91,13 @@ export function installAppLifetimeIpcEvents(): () => void {
   )
   // This app's own runtime's bots; a paired server's arrive on its client-event stream.
   unsubs.push(
-    window.api.botChanges.onChanged((scope) =>
+    window.api.botChanges.onChanged((scope) => {
+      const id = scope?.botIds?.[0]
+      if (id && scope?.modelSyncWarning) {
+        showModelSyncWarning({ id, hostId: LOCAL_EXECUTION_HOST_ID }, scope.modelSyncWarning)
+      }
       emitBotsChangedWindowEvent(LOCAL_EXECUTION_HOST_ID, scope)
-    )
+    })
   )
   unsubs.push(installBotHostListing(useAppStore, isPairedWebClientWindow()))
   const stopSessionWorkerNotices = window.api.runtime.onOrchestrationSessionWorkersChanged?.(
