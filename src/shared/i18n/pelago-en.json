@@ -6229,5 +6229,39 @@
     "hotspotNoCommits": "No Git commits found in the last 30 days for this workspace.",
     "singleFamilyAdvisory": "Single model family configured",
     "heterogeneousReviewVerified": "Heterogeneous cross-review verified ({{families}} families)"
+  },
+  "w35": {
+    "toolPreset": {
+      "heading": "Default Tool Preset (Least Privilege)",
+      "inheritAll": "Inherit all",
+      "recommended": "Recommended",
+      "previewPrefix": "Enabled: ",
+      "previewNone": "Core workspace tools only",
+      "customizeTools": "Customize tools",
+      "capWebBrowser": "Web & Browser",
+      "capGoogle": "Google",
+      "capMcpCount": "Host MCP {{enabled}}/{{total}}",
+      "capMcpAny": "Host MCP",
+      "notConnected": "not connected",
+      "hostMcpListLabel": "Host MCP Servers",
+      "roleChief": "Chief of Staff",
+      "roleEngineering": "Engineering",
+      "roleContentOps": "Content & Social Ops",
+      "roleResearch": "Research & Papers",
+      "roleOperations": "Operations",
+      "roleCustomAll": "Inherit All"
+    },
+    "modelHealth": {
+      "poolBadge": "{{healthy}}/{{total}} healthy",
+      "frontierEmptyAdvisory": "No healthy models are currently available in the Frontier tier. Complex tasks will automatically fall back to Balanced; configure a Frontier model in Model Routing Center."
+    },
+    "quickInit": {
+      "title": "One-Click Team Ops Baseline",
+      "desc": "Optional setup: populate an editable starter guideline in Shared Instructions and enable a quiet Daily Executive Briefing (HEARTBEAT_OK suppressed when nothing needs attention).",
+      "action": "Initialize Baseline",
+      "dismiss": "Dismiss",
+      "appliedToast": "Team ops baseline initialized: starter guidelines saved and quiet Daily Briefing enabled.",
+      "failedToast": "Could not initialize team operations baseline."
+    }
   }
 }

@@ -25,6 +25,8 @@ import { BotWslSetupCard } from './BotWslSetupCard'
 import { BotWslNoAgentHint } from './BotWslNoAgentHint'
 import { PelagoBotModelFabricPicker } from './PelagoBotModelFabricPicker'
 import { PelagoNewBotInheritanceBanner } from './PelagoNewBotInheritanceBanner'
+import { PelagoNewBotToolPresetPicker } from './PelagoNewBotToolPresetPicker'
+import type { NewBotToolPresetController } from './use-new-bot-tool-preset'
 
 function computerErrorLabel(blocked: BotCreateHostBlock, updatable: boolean, t: Translate): string {
   switch (blocked) {
@@ -49,6 +51,7 @@ export function BotRunsOnPicker({
   onAddHost,
   onManageHosts,
   onDismissDialog,
+  toolPreset,
   showSubmitFeedback = false,
   chatDefault,
   agentAsked
@@ -67,6 +70,7 @@ export function BotRunsOnPicker({
   onAddHost?: (mode: 'ssh' | 'server') => void
   onManageHosts?: () => void
   onDismissDialog?: () => void
+  toolPreset?: NewBotToolPresetController
   showSubmitFeedback?: boolean
   /** Chat default as the Agent menu's first choice (`useBotAgentSetup`). */
   chatDefault?: BotAgentChatDefault
@@ -246,7 +250,14 @@ export function BotRunsOnPicker({
         />
       ) : null}
       {!host.blocked ? (
-        <PelagoNewBotInheritanceBanner hostId={host.hostId} onDismissDialog={onDismissDialog} />
+        toolPreset ? (
+          <PelagoNewBotToolPresetPicker
+            controller={toolPreset}
+            onDismissDialog={onDismissDialog}
+          />
+        ) : (
+          <PelagoNewBotInheritanceBanner hostId={host.hostId} onDismissDialog={onDismissDialog} />
+        )
       ) : null}
     </div>
   )

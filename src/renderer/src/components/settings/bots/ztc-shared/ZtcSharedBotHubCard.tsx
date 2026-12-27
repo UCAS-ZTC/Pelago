@@ -11,6 +11,7 @@ import { parseBotMemoryFacts } from '../../../../../../shared/bot-memory-lines'
 import { normalizeExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import type { Bot } from '../../../../../../shared/bot-types'
 import { PelagoSharedBrainSideRail } from './PelagoSharedBrainSideRail'
+import { PelagoTeamOpsQuickInitCard } from './PelagoTeamOpsQuickInitCard'
 import {
   PelagoSharedBrainInlineTabs,
   PelagoSharedBrainTopBarActions
@@ -281,7 +282,36 @@ export function ZtcSharedBotHubCard({
             modelsNode
           ) : (
             <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 @[58rem]/team-pane:grid-cols-[minmax(0,1fr)_clamp(18.5rem,22%,24rem)] @[58rem]/team-pane:items-stretch">
-              <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+              <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
+                {currentTab !== 'vault' ? (
+                  <PelagoTeamOpsQuickInitCard
+                    hostId={hostId ?? targetKey}
+                    target={stableTarget}
+                    soul={data.soul}
+                    soulSignature={data.soulSignature}
+                    schedule={data.defaults.operatingDigestSchedule}
+                    offline={offline}
+                    onApplied={({ soulText, soulSignature: nextSig, schedule }) => {
+                      setData((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              soul: soulText,
+                              soulSignature: nextSig ?? prev.soulSignature,
+                              defaults: {
+                                ...prev.defaults,
+                                operatingDigestSchedule: {
+                                  ...prev.defaults.operatingDigestSchedule,
+                                  ...schedule
+                                }
+                              }
+                            }
+                          : prev
+                      )
+                      setSoulDraft(soulText)
+                    }}
+                  />
+                ) : null}
                 <RecoverableRenderErrorBoundary
                   boundaryId={`pelago.shared.${currentTab}`}
                   surface="page"

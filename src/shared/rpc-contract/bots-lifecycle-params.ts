@@ -31,6 +31,7 @@ import { ModelFabricSelectionSchema } from '../model-fabric/model-fabric-schemas
 import { PelagoBotOrgSchema } from '../ztc-bots/pelago-org-schema'
 import { PelagoDepartmentIdSchema } from '../ztc-bots/pelago-department-schema'
 import { PelagoModelPolicySchema } from '../ztc-bots/pelago-model-registry-schema'
+import { ZtcBotDisabledHostMcpIdsSchema } from '../ztc-bots/ztc-bot-shared-defaults'
 
 /** Why a bots.* call refused. */
 export const BOT_ERROR_CODES = [
@@ -109,7 +110,12 @@ export const BotCreate = lazyZodSchema(() =>
     /** Optional Pelago hierarchy assignment when creating a subordinate bot. */
     org: PelagoBotOrgSchema.optional(),
     /** Optional Model Fabric BYOK provider/model selection (ownerOnly). */
-    modelFabric: ModelFabricSelectionSchema.optional()
+    modelFabric: ModelFabricSelectionSchema.optional(),
+    /** Optional least-privilege tool defaults chosen at bot creation (never alters existing bots). */
+    google: z.boolean().optional(),
+    hostMcpServers: z.boolean().optional(),
+    disabledHostMcpIds: ZtcBotDisabledHostMcpIdsSchema,
+    webAccessEnabled: z.boolean().optional()
   })
 )
 

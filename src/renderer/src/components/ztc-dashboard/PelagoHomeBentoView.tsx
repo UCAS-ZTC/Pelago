@@ -29,6 +29,7 @@ import { PelagoBriefingScheduleDialog } from './PelagoBriefingScheduleDialog'
 import { PelagoCardsSection } from './PelagoCardsSection'
 import { PelagoBriefingDigestMenu } from './PelagoDigestControls'
 import { PelagoHomeBentoSideStack } from './PelagoHomeBentoSideStack'
+import { PelagoHomeTeamOpsQuickInitBanner } from './PelagoHomeTeamOpsQuickInitBanner'
 import { PelagoNeedsYouInbox } from './PelagoNeedsYouInbox'
 import { PelagoSereneIdleHomeView } from './PelagoSereneIdleHomeView'
 import { PelagoStarterPipelinesStrip } from './PelagoStarterPipelinesStrip'
@@ -207,26 +208,22 @@ export function PelagoHomeBentoView(props: {
     featuredPipelines.length > 0 &&
     !starterStripDismissed &&
     (hasActiveStarterRun || !allFeaturedCompleted || cards.length === 0)
-  const starterPipelinesStrip =
-    featuredPipelines.length > 0 ? (
-      <PelagoStarterPipelinesStrip
-        offline={offline}
-        pipelines={featuredPipelines}
-        runs={pipelineRuns}
-        startingIds={startingIds}
-        onRunOneClick={handleRunOneClick}
-        onFocusRun={handleFocusRun}
-        onOpenPipelines={() => onNavigateSection('pipelines')}
-        onDismiss={
-          cards.length > 0
-            ? () => {
-                writeStarterStripDismissed(hostId, true)
-                setDismissedStarterHosts((prev) => ({ ...prev, [hostId]: true }))
-              }
-            : undefined
-        }
-      />
-    ) : null
+  const teamOpsBanner = (
+    <PelagoHomeTeamOpsQuickInitBanner hostId={hostId} target={target} offline={offline} hasBots={bots.length > 0} schedule={orgState?.operatingDigestSchedule} onApplied={onRefreshOrg} />
+  )
+  const starterPipelinesStrip = (
+    <>
+      {teamOpsBanner}
+      {featuredPipelines.length > 0 ? (
+        <PelagoStarterPipelinesStrip
+          offline={offline} pipelines={featuredPipelines} runs={pipelineRuns} startingIds={startingIds}
+          onRunOneClick={handleRunOneClick} onFocusRun={handleFocusRun}
+          onOpenPipelines={() => onNavigateSection('pipelines')}
+          onDismiss={cards.length > 0 ? () => { writeStarterStripDismissed(hostId, true); setDismissedStarterHosts((prev) => ({ ...prev, [hostId]: true })) } : undefined}
+        />
+      ) : null}
+    </>
+  )
 
   const mainBody = isSereneIdle ? (
     <PelagoSereneIdleHomeView
@@ -360,7 +357,7 @@ export function PelagoHomeBentoView(props: {
         />
       ) : null}
 
-      {showStarterStripInActive ? starterPipelinesStrip : null}
+      {showStarterStripInActive ? starterPipelinesStrip : teamOpsBanner}
 
       {pairSideStackWithCards ? (
         <div className="grid grid-cols-1 items-start gap-4 @[68rem]/rail-page:grid-cols-12">

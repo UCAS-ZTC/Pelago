@@ -238,8 +238,8 @@ export async function applyZtcSharedDefaultsToDraft(
       next.skillProjects = picked.slice(0, BOT_MAX_SKILL_PROJECTS)
     }
   }
-  if (!defaults.defaultGoogleEnabled) { next.google = false }
-  if (!defaults.defaultHostMcpEnabled) { next.hostMcpServers = false }
+  if (input.google === undefined && !defaults.defaultGoogleEnabled) { next.google = false }
+  if (input.hostMcpServers === undefined && !defaults.defaultHostMcpEnabled) { next.hostMcpServers = false }
   if (!defaults.defaultInheritSharedSoul) { next.inheritSharedSoul = false }
   if (!defaults.defaultInheritSharedMemory) { next.inheritSharedMemory = false }
   if (!defaults.defaultInheritSharedSkills) { next.inheritSharedSkills = false }

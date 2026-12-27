@@ -36,6 +36,7 @@ import {
   PelagoOrgSearchJumpContext,
   usePersistedOrgPanelState
 } from './pelago-org-panel-state'
+import { PELAGO_DEFAULT_DELEGATION_TIMEOUT_MINUTES } from '../../../../shared/ztc-bots/pelago-org-schema'
 import { ACTIVE_DELEGATION_STATUSES } from './pelago-org-pyramid-metrics'
 import {
   consumePelagoOrgRailNavigation,
@@ -170,7 +171,8 @@ export function PelagoOrgPanel({
   }
 
   const resolvedPolicy = state?.governancePolicy ?? 'balanced'
-  const timeoutMinutes = state?.defaultDelegationTimeoutMinutes ?? 15
+  const timeoutMinutes =
+    state?.defaultDelegationTimeoutMinutes ?? PELAGO_DEFAULT_DELEGATION_TIMEOUT_MINUTES
   const chiefGroupTriage = state?.chiefGroupTriage ?? true
   const pendingProposals = state?.pendingProposals ?? []
   const recentAudits = state?.recentAudits ?? []

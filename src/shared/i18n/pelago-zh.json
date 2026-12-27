@@ -9819,5 +9819,39 @@
     "hotspotNoCommits": "该工作区近 30 天内未发现 Git 提交记录。",
     "singleFamilyAdvisory": "当前仅配置了单一模型家族",
     "heterogeneousReviewVerified": "已启用异构模型交叉审查（{{families}} 个模型家族）"
+  },
+  "w35": {
+    "toolPreset": {
+      "heading": "默认工具授权模板（最小权限）",
+      "inheritAll": "全部继承",
+      "recommended": "推荐",
+      "previewPrefix": "已开启：",
+      "previewNone": "仅基础工作区工具",
+      "customizeTools": "自定义单项权限",
+      "capWebBrowser": "联网与受控浏览器",
+      "capGoogle": "Google 账号",
+      "capMcpCount": "宿主机 MCP {{enabled}}/{{total}}",
+      "capMcpAny": "宿主机 MCP",
+      "notConnected": "未连接",
+      "hostMcpListLabel": "宿主机共享 MCP 服务",
+      "roleChief": "幕僚长 / 总裁助理",
+      "roleEngineering": "工程研发",
+      "roleContentOps": "内容社媒运营",
+      "roleResearch": "科研论文调研",
+      "roleOperations": "通用运营支持",
+      "roleCustomAll": "全部继承"
+    },
+    "modelHealth": {
+      "poolBadge": "{{healthy}}/{{total}} 健康",
+      "frontierEmptyAdvisory": "当前「前沿档」暂无可用健康模型，高难任务将自动降级至平衡档；可在模型路由中心为前沿档配置模型。"
+    },
+    "quickInit": {
+      "title": "一键初始化团队运营基线",
+      "desc": "可选配置：为「共享指令」填入可审阅修改的起步运营准则，并开启轻量每日汇报（无新变化时通过 HEARTBEAT_OK 静默防打扰）。",
+      "action": "一键初始化",
+      "dismiss": "暂不需要",
+      "appliedToast": "团队运营基线已初始化：共享指令已填入并开启静默每日汇报。",
+      "failedToast": "初始化团队运营基线失败。"
+    }
   }
 }

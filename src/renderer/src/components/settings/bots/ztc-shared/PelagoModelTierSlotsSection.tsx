@@ -1,6 +1,6 @@
 // Top tier & collapsible specialty fallback-chain slot editor + Quick Actions bar.
 import React, { useMemo, useState } from 'react'
-import { ChevronDown, ChevronRight, Download, RotateCcw, Sparkles, Upload } from 'lucide-react'
+import { AlertTriangle, ChevronDown, ChevronRight, Download, RotateCcw, Sparkles, Upload } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
@@ -15,6 +15,10 @@ import {
   type PelagoRoutableTier
 } from '../../../../../../shared/ztc-bots/pelago-model-registry-schema'
 import {
+  summarizePelagoTierHealth,
+  type PelagoTierHealthSummary
+} from '../../../../../../shared/ztc-bots/pelago-model-tier-health'
+import {
   pelagoSpecialtyLabel,
   pelagoTierSlotHint,
   pelagoTierSlotTitle
@@ -23,6 +27,7 @@ import { PelagoModelChainSlotCard } from './PelagoModelChainSlotCard'
 
 export function PelagoModelTierSlotsSection({
   entries,
+  tierHealthSummary,
   policy,
   busy,
   hasOverrides,
@@ -33,6 +38,7 @@ export function PelagoModelTierSlotsSection({
   onRequestResetAll
 }: {
   entries: readonly PelagoModelCatalogEntry[]
+  tierHealthSummary?: PelagoTierHealthSummary
   policy: PelagoModelPolicy
   busy: boolean
   hasOverrides: boolean
@@ -53,6 +59,13 @@ export function PelagoModelTierSlotsSection({
     () => entries.filter((entry) => entry.tier !== 'excluded'),
     [entries]
   )
+  const resolvedTierHealth = useMemo(
+    () => tierHealthSummary ?? summarizePelagoTierHealth(entries),
+    [entries, tierHealthSummary]
+  )
+  const showEmptyFrontierAdvisory =
+    resolvedTierHealth.frontier.healthyCount === 0 &&
+    (policy.maxTier === undefined || policy.maxTier === 'frontier')
 
   const setTierChain = (tier: PelagoRoutableTier, next: PelagoModelRef[]): void => {
     const updated = { ...policy.tierChains }
@@ -156,6 +169,22 @@ export function PelagoModelTierSlotsSection({
         </div>
       </div>
 
+      {showEmptyFrontierAdvisory ? (
+        <div
+          role="status"
+          data-pelago-frontier-pool-advisory=""
+          className="flex items-start gap-2 rounded-lg border border-[var(--status-warning-border)] bg-[var(--status-warning-background)] px-3 py-2 text-2xs leading-relaxed text-[var(--status-warning-text)]"
+        >
+          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+          <span>
+            {t(
+              'w35.modelHealth.frontierEmptyAdvisory',
+              'No healthy models are currently available in the Frontier tier. Complex tasks will automatically fall back to Balanced; configure a Frontier model in Model Routing Center.'
+            )}
+          </span>
+        </div>
+      ) : null}
+
       <div className="grid grid-cols-1 gap-2.5 @[52rem]/team-pane:grid-cols-3">
         {PELAGO_ROUTABLE_TIERS.map((tier) => (
           <PelagoModelChainSlotCard
@@ -163,6 +192,7 @@ export function PelagoModelTierSlotsSection({
             title={pelagoTierSlotTitle(t, tier)}
             subtitle={pelagoTierSlotHint(t, tier)}
             accentClass={tierAccent[tier]}
+            poolHealth={resolvedTierHealth[tier]}
             chain={policy.tierChains?.[tier] ?? []}
             candidates={[
               ...routableEntries.filter((e) => e.tier === tier),

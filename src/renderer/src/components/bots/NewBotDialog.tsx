@@ -59,6 +59,7 @@ import {
   sharedPicturePng
 } from './sharing/new-bot-from-share'
 import { useShareOrigin } from './sharing/NewBotFromShareParts'
+import { useNewBotToolPreset } from './use-new-bot-tool-preset'
 
 export function NewBotDialog({
   open,
@@ -121,9 +122,9 @@ export function NewBotDialog({
   // From a template: what it comes with, its skills kept unless switched off; an older host takes the seed only.
   const template = botTemplate(proposal?.templateId)
   const templatePackages = useBotHostHas(hostId, BOTS_TEMPLATES_RUNTIME_CAPABILITY)
-  const [kept, setKept] = useState<ReadonlySet<BotTemplateSkill>>(
-    () => new Set(template?.skills ?? [])
-  )
+  const [kept, setKept] = useState<ReadonlySet<BotTemplateSkill>>(() => new Set(template?.skills ?? []))
+  const targetDeptName = (targetDepartment as (typeof targetDepartment & { name?: string }) | undefined)?.name
+  const toolPreset = useNewBotToolPreset({ hostId, enabled: open && !fromShare, templateId: template?.id, templateCategory: template?.category, departmentName: targetDeptName, name: trimmedName, purpose: draft.purpose })
 
   const hasUnsavedDraft = newBotDraft.hasUnsavedNewBotDraft(
     { typedName, draft, setupDirty: picture.dirty || agentSetup.dirty, skills: kept },
@@ -136,6 +137,7 @@ export function NewBotDialog({
     setAddHostMode(null)
     setDraft(newBotDraft.draftOf(proposal, initialPurpose))
     agentSetup.reset()
+    toolPreset.reset()
     picture.reset()
     intake.dismiss()
     // A run handed to the bot made goes on; any other ends here.
@@ -199,6 +201,7 @@ export function NewBotDialog({
               : { name: trimmedName }),
             botLanguage: newBotDraft.activeProposalLanguage(t),
             ...(targetDepartment ? { departmentId: targetDepartment.deptId } : {}),
+            ...toolPreset.createFields,
             ...agentSetup.setup,
             avatar: picture.avatar,
             avatarColor: picture.avatarColor,
@@ -358,6 +361,7 @@ export function NewBotDialog({
               onAddHost={hosts || offerAcceptance ? undefined : setAddHostMode}
               onManageHosts={handleManageHosts}
               onDismissDialog={close}
+              toolPreset={fromShare ? undefined : toolPreset}
               showSubmitFeedback={submitted}
               agentAsked={
                 agentAskedBy && initialAgent && agentSetup.initial
@@ -391,18 +395,9 @@ export function NewBotDialog({
             onTemplate={
               showTemplateLink
                 ? () => {
-                    const dept = targetDepartment as
-                      | (typeof targetDepartment & { name?: string })
-                      | undefined
-                    const deptOpts = dept
-                      ? {
-                          departmentId: dept.deptId,
-                          departmentName: dept.name?.trim() || dept.deptId,
-                          hostId: dept.hostId
-                        }
-                      : undefined
+                    const dept = targetDepartment as (typeof targetDepartment & { name?: string }) | undefined
                     close()
-                    openBotTemplates(undefined, deptOpts)
+                    openBotTemplates(undefined, dept ? { departmentId: dept.deptId, departmentName: dept.name?.trim() || dept.deptId, hostId: dept.hostId } : undefined)
                   }
                 : undefined
             }

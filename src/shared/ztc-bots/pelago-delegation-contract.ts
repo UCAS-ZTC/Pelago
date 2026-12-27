@@ -4,6 +4,8 @@ import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { pelagoBotCallerFields } from './pelago-governance-contract'
 import {
   PELAGO_DELEGATION_GRANT_SCOPES,
+  PELAGO_MAX_DELEGATION_TIMEOUT_MINUTES,
+  PELAGO_MIN_DELEGATION_TIMEOUT_MINUTES,
   type PelagoDelegationGrantScope
 } from './pelago-org-schema'
 import {
@@ -101,7 +103,12 @@ export const PelagoDelegationDispatchParams = lazyZodSchema(() =>
       parentDelegationId: z.string().trim().min(1).max(64).optional(),
       notifyPolicy: z.enum(PELAGO_DELEGATION_NOTIFY_POLICIES).optional(),
       grantScopes: z.array(z.enum(PELAGO_DELEGATION_GRANT_SCOPES)).max(5).optional(),
-      timeoutMinutes: z.number().int().min(1).max(1440).optional(),
+      timeoutMinutes: z
+        .number()
+        .int()
+        .min(PELAGO_MIN_DELEGATION_TIMEOUT_MINUTES)
+        .max(PELAGO_MAX_DELEGATION_TIMEOUT_MINUTES)
+        .optional(),
       maxRevisions: z.number().int().min(1).max(10).optional(),
       tier: z.enum(PELAGO_ROUTABLE_TIERS).optional(),
       specialty: z.enum(PELAGO_MODEL_SPECIALTIES).optional(),

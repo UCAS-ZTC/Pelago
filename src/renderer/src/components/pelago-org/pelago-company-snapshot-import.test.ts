@@ -131,7 +131,7 @@ function makeDefaultOrgState(
     departments: [],
     orgTerminology: { preset: 'pragmatic' },
     governancePolicy: 'balanced',
-    defaultDelegationTimeoutMinutes: 15,
+    defaultDelegationTimeoutMinutes: PELAGO_DEFAULT_DELEGATION_TIMEOUT_MINUTES,
     chiefGroupTriage: true,
     pendingProposals: [],
     recentAudits: [],

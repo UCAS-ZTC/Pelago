@@ -6,6 +6,7 @@ import {
   compareRoutableTiers,
   recommendModelPolicyFromCatalog
 } from '../../../../shared/ztc-bots/pelago-model-policy-resolution'
+import { buildFrontierTierHealthAdvisory, summarizePelagoTierHealth } from '../../../../shared/ztc-bots/pelago-model-tier-health'
 import {
   PelagoModelAutoRecommendParams,
   PelagoModelDeleteOverrideParams,
@@ -70,24 +71,16 @@ export const PELAGO_MODEL_ROUTING_METHODS = [
           )
         }
         const visible = catalog.entries.filter((entry) => entry.tier !== 'excluded')
-        return {
-          ...catalog,
-          entries: visible,
-          newDiscoveryCount: visible.filter((entry) => entry.isNewDiscovery).length
-        }
+        const tierHealthSummary = summarizePelagoTierHealth(visible)
+        return { ...catalog, entries: visible, tierHealthSummary, tierHealthAdvisory: buildFrontierTierHealthAdvisory(tierHealthSummary), newDiscoveryCount: visible.filter((entry) => entry.isNewDiscovery).length }
       }
       if (!targetBot) {
-        return { ...catalog, companyPolicy }
+        const tierHealthAdvisory = buildFrontierTierHealthAdvisory(catalog.tierHealthSummary, companyPolicy?.maxTier)
+        return { ...catalog, tierHealthAdvisory, companyPolicy }
       }
       const { effective } = await loadEffectiveModelPolicyForBot(context.runtime, targetBot)
-      const actsForOwner = await resolvePelagoActsForOwner(
-        context,
-        isOwner,
-        resolved.verifiedSessionId
-      )
-      const ceiling = actsForOwner
-        ? effective.maxTier
-        : clampTier(effective.externalMaxTier, effective.maxTier)
+      const actsForOwner = await resolvePelagoActsForOwner(context, isOwner, resolved.verifiedSessionId)
+      const ceiling = actsForOwner ? effective.maxTier : clampTier(effective.externalMaxTier, effective.maxTier)
       const filteredEntries = isOwner
         ? catalog.entries
         : catalog.entries.filter((entry) => {
@@ -99,9 +92,12 @@ export const PELAGO_MODEL_ROUTING_METHODS = [
             }
             return true
           })
+      const tierHealthSummary = summarizePelagoTierHealth(filteredEntries)
       return {
         ...catalog,
         entries: filteredEntries,
+        tierHealthSummary,
+        tierHealthAdvisory: buildFrontierTierHealthAdvisory(tierHealthSummary, ceiling),
         newDiscoveryCount: filteredEntries.filter((entry) => entry.isNewDiscovery).length,
         ...(isOwner ? { companyPolicy } : {}),
         botId: targetBot.id,

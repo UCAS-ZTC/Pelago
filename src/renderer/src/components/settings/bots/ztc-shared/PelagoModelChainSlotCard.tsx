@@ -14,6 +14,7 @@ import {
   type PelagoModelCatalogEntry,
   type PelagoModelRef
 } from '../../../../../../shared/ztc-bots/pelago-model-registry-schema'
+import type { PelagoTierPoolSummary } from '../../../../../../shared/ztc-bots/pelago-model-tier-health'
 import {
   modelRefKey,
   pelagoHealthDotClass,
@@ -24,6 +25,7 @@ export function PelagoModelChainSlotCard({
   title,
   subtitle,
   accentClass,
+  poolHealth,
   chain,
   candidates,
   entryByKey,
@@ -33,6 +35,7 @@ export function PelagoModelChainSlotCard({
   title: string
   subtitle?: string
   accentClass?: string
+  poolHealth?: PelagoTierPoolSummary
   chain: readonly PelagoModelRef[]
   candidates: readonly PelagoModelCatalogEntry[]
   entryByKey: ReadonlyMap<string, PelagoModelCatalogEntry>
@@ -120,9 +123,29 @@ export function PelagoModelChainSlotCard({
             <p className="mt-0.5 truncate text-3xs text-muted-foreground">{subtitle}</p>
           ) : null}
         </div>
-        <Badge variant="outline">
-          <span className="tabular-nums text-3xs">{chain.length}</span>
-        </Badge>
+        <div className="flex shrink-0 items-center gap-1">
+          {poolHealth ? (
+            <Badge
+              variant={poolHealth.healthyCount > 0 ? 'secondary' : 'outline'}
+              data-pelago-tier-pool-health={poolHealth.tier}
+            >
+              <span
+                className={cn(
+                  'tabular-nums text-3xs',
+                  poolHealth.healthyCount === 0 && 'text-[var(--status-warning-text)]'
+                )}
+              >
+                {t('w35.modelHealth.poolBadge', '{{healthy}}/{{total}} healthy', {
+                  healthy: poolHealth.healthyCount,
+                  total: poolHealth.totalCount
+                })}
+              </span>
+            </Badge>
+          ) : null}
+          <Badge variant="outline">
+            <span className="tabular-nums text-3xs">{chain.length}</span>
+          </Badge>
+        </div>
       </div>
 
       {keyedChain.length === 0 ? (

@@ -1,4 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  PELAGO_DEFAULT_DELEGATION_TIMEOUT_MINUTES,
+  PELAGO_MAX_DELEGATION_TIMEOUT_MINUTES,
+  PELAGO_MIN_DELEGATION_TIMEOUT_MINUTES
+} from '../../shared/ztc-bots/pelago-org-schema'
 import { findCommandSpec } from '../arguments/args'
 import { COMMAND_SPECS } from '../specs'
 import { PELAGO_DELEGATION_HANDLERS } from './pelago-delegation'
@@ -114,5 +119,87 @@ describe('pelago-delegation CLI --expected-count', () => {
       summary: 'Finished Q4 analysis',
       deliverablePaths: ['/shared/q4.md', '/shared/q4.csv', '/shared/extra.md']
     })
+  })
+
+  it('defaults delegation timeout to 30 minutes and enforces 5..240 bounds on --timeout and --timeout-minutes (Issue 5g-1)', async () => {
+    expect(PELAGO_DEFAULT_DELEGATION_TIMEOUT_MINUTES).toBe(30)
+    expect(PELAGO_MIN_DELEGATION_TIMEOUT_MINUTES).toBe(5)
+    expect(PELAGO_MAX_DELEGATION_TIMEOUT_MINUTES).toBe(240)
+
+    const spec = findCommandSpec(COMMAND_SPECS, ['bot', 'dispatch'])
+    expect(spec?.allowedFlags).toContain('timeout')
+    expect(spec?.allowedFlags).toContain('timeout-minutes')
+
+    const calls: { method: string; params: Record<string, unknown> }[] = []
+    const client = {
+      call: async (method: string, params: Record<string, unknown>) => {
+        calls.push({ method, params })
+        return {
+          result: {
+            delegation: {
+              delegationId: 'D-301',
+              assigneeBotId: 'worker-1',
+              title: 'Deep audit',
+              notifyPolicy: 'each'
+            }
+          }
+        }
+      }
+    } as never
+
+    for (const [flag, val, expected] of [
+      ['timeout', '5', 5],
+      ['timeout', '10', 10],
+      ['timeout', '60', 60],
+      ['timeout-minutes', '120', 120],
+      ['timeout', '240', 240]
+    ] as const) {
+      await PELAGO_DELEGATION_HANDLERS['bot dispatch']({
+        flags: new Map<string, string | boolean>([
+          ['to', 'worker-1'],
+          ['title', 'Deep audit'],
+          ['body', 'Run full verification'],
+          [flag, val]
+        ]),
+        client,
+        cwd: '/',
+        json: false,
+        rawArgs: []
+      })
+      expect(calls.at(-1)?.params.timeoutMinutes).toBe(expected)
+    }
+
+    for (const invalid of ['0', '4', '241', '999', '-10', 'abc']) {
+      await expect(
+        PELAGO_DELEGATION_HANDLERS['bot dispatch']({
+          flags: new Map<string, string | boolean>([
+            ['to', 'worker-1'],
+            ['title', 'Deep audit'],
+            ['body', 'Run full verification'],
+            ['timeout', invalid]
+          ]),
+          client,
+          cwd: '/',
+          json: false,
+          rawArgs: []
+        })
+      ).rejects.toThrow(/--timeout/i)
+    }
+
+    await expect(
+      PELAGO_DELEGATION_HANDLERS['bot dispatch']({
+        flags: new Map<string, string | boolean>([
+          ['to', 'worker-1'],
+          ['title', 'Deep audit'],
+          ['body', 'Run full verification'],
+          ['timeout', '30'],
+          ['timeout-minutes', '60']
+        ]),
+        client,
+        cwd: '/',
+        json: false,
+        rawArgs: []
+      })
+    ).rejects.toThrow(/not both/i)
   })
 })

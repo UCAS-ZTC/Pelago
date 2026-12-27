@@ -31,7 +31,35 @@ const ASK_CHIEF_DRAFT_STORAGE_KEY = 'pelago.askChiefDraft.v1'
 const DASHBOARD_FILTERS_STORAGE_KEY = 'pelago.dashboardFilters.v1'
 const DASHBOARD_SCROLL_KEY_PREFIX = 'pelago.dashboardScrollTop.v1:'
 const STARTER_STRIP_DISMISSED_KEY_PREFIX = 'pelago.starterStripDismissed.v1:'
+const TEAM_OPS_QUICK_INIT_DISMISSED_KEY_PREFIX = 'pelago.teamOpsQuickInitDismissed.v1:'
 const sectionScrollTopCache = new Map<string, number>()
+
+export function readTeamOpsQuickInitDismissed(hostId: string): boolean {
+  if (typeof window === 'undefined') {
+    return false
+  }
+  try {
+    return window.localStorage.getItem(`${TEAM_OPS_QUICK_INIT_DISMISSED_KEY_PREFIX}${hostId}`) === '1'
+  } catch {
+    return false
+  }
+}
+
+export function writeTeamOpsQuickInitDismissed(hostId: string, dismissed: boolean): void {
+  if (typeof window === 'undefined') {
+    return
+  }
+  try {
+    const key = `${TEAM_OPS_QUICK_INIT_DISMISSED_KEY_PREFIX}${hostId}`
+    if (dismissed) {
+      window.localStorage.setItem(key, '1')
+    } else {
+      window.localStorage.removeItem(key)
+    }
+  } catch {
+    // Ignore storage errors.
+  }
+}
 
 export function readStarterStripDismissed(hostId: string): boolean {
   if (typeof window === 'undefined') {

@@ -153,7 +153,7 @@ describe('Pelago Company Snapshot R2 pipeline remapping & diff alignment', () =>
       hasCompanyPolicy: false,
       hasCustomTerminology: true,
       liveGovernancePolicy: 'balanced' as const,
-      liveDefaultDelegationTimeoutMinutes: 15,
+      liveDefaultDelegationTimeoutMinutes: 30,
       liveChiefGroupTriage: true
     }
     const mkSnap = (patch: Partial<PelagoCompanySnapshot>): PelagoCompanySnapshot => ({
@@ -165,7 +165,7 @@ describe('Pelago Company Snapshot R2 pipeline remapping & diff alignment', () =>
     expect(computePelagoSnapshotDiff(mkSnap({ governancePolicy: 'autonomous' }), baseLive, 'merge').willUpdateGovernance).toBe(false)
     expect(computePelagoSnapshotDiff(mkSnap({ defaultDelegationTimeoutMinutes: 45 }), baseLive, 'merge').willUpdateGovernance).toBe(true)
     expect(computePelagoSnapshotDiff(mkSnap({ chiefGroupTriage: false }), baseLive, 'merge').willUpdateGovernance).toBe(true)
-    expect(computePelagoSnapshotDiff(mkSnap({ governancePolicy: 'balanced', defaultDelegationTimeoutMinutes: 15, chiefGroupTriage: true }), baseLive, 'merge').willUpdateGovernance).toBe(false)
+    expect(computePelagoSnapshotDiff(mkSnap({ governancePolicy: 'balanced', defaultDelegationTimeoutMinutes: 30, chiefGroupTriage: true }), baseLive, 'merge').willUpdateGovernance).toBe(false)
   })
 
   it('imports pipelines (children before parents) BEFORE eventRules and remaps run_pipeline onto live pipeline IDs', async () => {
@@ -174,7 +174,7 @@ describe('Pelago Company Snapshot R2 pipeline remapping & diff alignment', () =>
       orgState: {
         departments: [],
         governancePolicy: 'balanced',
-        defaultDelegationTimeoutMinutes: 15,
+        defaultDelegationTimeoutMinutes: 30,
         chiefGroupTriage: true,
         orgTerminology: { preset: 'pragmatic' }
       },

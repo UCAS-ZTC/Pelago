@@ -2,6 +2,8 @@
 import type { PelagoDelegationRecord } from '../../shared/ztc-bots/pelago-delegation-contract'
 import {
   PELAGO_DELEGATION_GRANT_SCOPES,
+  PELAGO_MAX_DELEGATION_TIMEOUT_MINUTES,
+  PELAGO_MIN_DELEGATION_TIMEOUT_MINUTES,
   type PelagoDelegationGrantScope
 } from '../../shared/ztc-bots/pelago-org-schema'
 import { getBooleanFlag, getOptionalStringFlag } from '../arguments/flags'
@@ -90,15 +92,19 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
     const grantScopes = parseGrantScopes(getOptionalStringFlag(flags, 'grant'))
     const tier = getOptionalStringFlag(flags, 'tier')?.trim()
     const specialty = getOptionalStringFlag(flags, 'specialty')?.trim()
-    const timeoutRaw = getOptionalStringFlag(flags, 'timeout-minutes')?.trim()
+    const timeoutShortRaw = getOptionalStringFlag(flags, 'timeout')?.trim()
+    const timeoutLongRaw = getOptionalStringFlag(flags, 'timeout-minutes')?.trim()
+    if (timeoutShortRaw !== undefined && timeoutLongRaw !== undefined) {
+      throw new RuntimeClientError('invalid_argument', 'Pass either --timeout or --timeout-minutes, not both.')
+    }
+    const timeoutRaw = timeoutShortRaw ?? timeoutLongRaw
     let timeoutMinutes: number | undefined
     if (timeoutRaw !== undefined) {
-      if (!/^\d+$/.test(timeoutRaw)) {
-        throw new RuntimeClientError('invalid_argument', '--timeout-minutes must be a positive integer.')
-      }
+      const rangeMsg = `--timeout must be an integer between ${PELAGO_MIN_DELEGATION_TIMEOUT_MINUTES} and ${PELAGO_MAX_DELEGATION_TIMEOUT_MINUTES} minutes.`
+      if (!/^\d+$/.test(timeoutRaw)) { throw new RuntimeClientError('invalid_argument', rangeMsg) }
       timeoutMinutes = Number.parseInt(timeoutRaw, 10)
-      if (!Number.isSafeInteger(timeoutMinutes) || timeoutMinutes < 1) {
-        throw new RuntimeClientError('invalid_argument', '--timeout-minutes must be a positive integer.')
+      if (!Number.isSafeInteger(timeoutMinutes) || timeoutMinutes < PELAGO_MIN_DELEGATION_TIMEOUT_MINUTES || timeoutMinutes > PELAGO_MAX_DELEGATION_TIMEOUT_MINUTES) {
+        throw new RuntimeClientError('invalid_argument', rangeMsg)
       }
     }
     const maxRevRaw = getOptionalStringFlag(flags, 'max-revisions')?.trim()

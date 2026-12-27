@@ -26,6 +26,12 @@ export function newBotRecord(
     ...(input.launch ? { launch: input.launch } : {}),
     ...(input.modelFabric ? { modelFabric: input.modelFabric } : {}),
     ...(input.permissionMode ? { permissionMode: input.permissionMode } : {}),
+    ...(input.google !== undefined ? { google: input.google } : {}),
+    ...(input.hostMcpServers !== undefined ? { hostMcpServers: input.hostMcpServers } : {}),
+    ...(input.disabledHostMcpIds?.length
+      ? { disabledHostMcpIds: [...new Set(input.disabledHostMcpIds)] }
+      : {}),
+    ...(input.webAccessEnabled !== undefined ? { webAccessEnabled: input.webAccessEnabled } : {}),
     avatar: input.avatar === undefined ? randomMascotAvatar(null) : input.avatar,
     ...(input.avatarColor ? { avatarColor: input.avatarColor } : {}),
     ...(input.avatarOutfit ? { avatarOutfit: input.avatarOutfit } : {}),

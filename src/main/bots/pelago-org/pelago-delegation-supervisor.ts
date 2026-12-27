@@ -10,10 +10,9 @@ import {
   effectiveBotAuthority
 } from '../../../shared/ztc-bots/pelago-org-authority'
 import {
-  PELAGO_DEFAULT_DELEGATION_TIMEOUT_MINUTES,
-  PELAGO_DEFAULT_MAX_REVISIONS,
-  PELAGO_MAX_DELEGATION_DEPTH,
-  type PelagoDelegationGrantScope
+  PELAGO_DEFAULT_DELEGATION_TIMEOUT_MINUTES, PELAGO_DEFAULT_MAX_REVISIONS,
+  PELAGO_MAX_DELEGATION_DEPTH, PELAGO_MAX_DELEGATION_TIMEOUT_MINUTES,
+  PELAGO_MIN_DELEGATION_TIMEOUT_MINUTES, type PelagoDelegationGrantScope
 } from '../../../shared/ztc-bots/pelago-org-schema'
 import { isOrgAncestor, resolveDynamicOrgBotTarget } from '../../../shared/ztc-bots/pelago-org-tree'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
@@ -162,6 +161,9 @@ export class PelagoDelegationSupervisor {
       input.expectedCount > 0
         ? input.expectedCount
         : null
+    if (input.timeoutMinutes !== undefined && (!Number.isInteger(input.timeoutMinutes) || input.timeoutMinutes < PELAGO_MIN_DELEGATION_TIMEOUT_MINUTES || input.timeoutMinutes > PELAGO_MAX_DELEGATION_TIMEOUT_MINUTES)) {
+      throw new Error(`timeoutMinutes must be an integer between ${PELAGO_MIN_DELEGATION_TIMEOUT_MINUTES} and ${PELAGO_MAX_DELEGATION_TIMEOUT_MINUTES}.`)
+    }
     const timeoutMinutes =
       input.timeoutMinutes ?? defaultTimeoutMinutes ?? PELAGO_DEFAULT_DELEGATION_TIMEOUT_MINUTES
     let route: DelegationSessionRouteBinding | null = null

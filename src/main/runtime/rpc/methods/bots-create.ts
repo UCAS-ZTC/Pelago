@@ -68,7 +68,10 @@ export const BOT_CREATE_METHOD = defineMethod({
         params.org?.role === 'chief' ||
           params.org?.authority !== undefined ||
           params.modelFabric !== undefined ||
-          params.permissionMode === 'full-access'
+          params.permissionMode === 'full-access' ||
+          params.google === true ||
+          params.hostMcpServers === true ||
+          params.webAccessEnabled === true
       )
       const gate = await authorizePelagoGovernance(
         context,

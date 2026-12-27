@@ -9819,5 +9819,39 @@
     "hotspotNoCommits": "此工作區近 30 天內未發現 Git 提交紀錄。",
     "singleFamilyAdvisory": "目前僅設定了單一模型家族",
     "heterogeneousReviewVerified": "已啟用異構模型交叉審查（{{families}} 個模型家族）"
+  },
+  "w35": {
+    "toolPreset": {
+      "heading": "預設工具授權範本（最小權限）",
+      "inheritAll": "全部繼承",
+      "recommended": "推薦",
+      "previewPrefix": "已開啟：",
+      "previewNone": "僅基礎工作區工具",
+      "customizeTools": "自訂單項權限",
+      "capWebBrowser": "聯網與受控瀏覽器",
+      "capGoogle": "Google 帳號",
+      "capMcpCount": "宿主機 MCP {{enabled}}/{{total}}",
+      "capMcpAny": "宿主機 MCP",
+      "notConnected": "未連線",
+      "hostMcpListLabel": "宿主機共享 MCP 服務",
+      "roleChief": "幕僚長 / 總裁助理",
+      "roleEngineering": "工程研發",
+      "roleContentOps": "內容社群營運",
+      "roleResearch": "科研論文調研",
+      "roleOperations": "通用營運支援",
+      "roleCustomAll": "全部繼承"
+    },
+    "modelHealth": {
+      "poolBadge": "{{healthy}}/{{total}} 健康",
+      "frontierEmptyAdvisory": "目前「前沿檔」暫無可用健康模型，高難度任務將自動降級至平衡檔；可在模型路由中心為前沿檔設定模型。"
+    },
+    "quickInit": {
+      "title": "一鍵初始化團隊營運基線",
+      "desc": "可選設定：為「共享指令」填入可審閱修改的起步營運準則，並開啟輕量每日簡報（無新變化時透過 HEARTBEAT_OK 靜默防打擾）。",
+      "action": "一鍵初始化",
+      "dismiss": "暫不需要",
+      "appliedToast": "團隊營運基線已初始化：共享指令已填入並開啟靜默每日簡報。",
+      "failedToast": "初始化團隊營運基線失敗。"
+    }
   }
 }

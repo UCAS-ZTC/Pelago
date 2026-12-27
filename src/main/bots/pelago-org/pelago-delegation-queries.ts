@@ -38,7 +38,7 @@ export function createDelegationRow(
     JSON.stringify(input.grantScopes ?? []),
     Math.max(1, input.depth ?? 1),
     Math.max(1, input.maxRevisions ?? 3),
-    Math.max(60_000, input.timeoutMs ?? 900_000),
+    Math.max(60_000, input.timeoutMs ?? 1_800_000),
     input.routingJson ?? null,
     now,
     now,

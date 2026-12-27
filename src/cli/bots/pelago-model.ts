@@ -6,6 +6,12 @@ import {
   PELAGO_MODEL_SPECIALTIES,
   PELAGO_ROUTABLE_TIERS
 } from '../../shared/ztc-bots/pelago-model-registry-schema'
+import {
+  buildFrontierTierHealthAdvisory,
+  summarizePelagoTierHealth,
+  type PelagoTierHealthAdvisory,
+  type PelagoTierHealthSummary
+} from '../../shared/ztc-bots/pelago-model-tier-health'
 import { getBooleanFlag, getOptionalStringFlag } from '../arguments/flags'
 import type { CommandHandler } from '../dispatch/dispatch'
 import { printResult } from '../output/command-result-output'
@@ -15,6 +21,8 @@ import { pelagoCliBotCaller } from './pelago-governance'
 
 type CatalogResponse = {
   entries: PelagoModelCatalogEntry[]
+  tierHealthSummary?: PelagoTierHealthSummary
+  tierHealthAdvisory?: PelagoTierHealthAdvisory | null
   botName?: string
   tierCeiling?: string
   actsForOwner?: boolean
@@ -114,12 +122,31 @@ async function readPromptInput(flags: Map<string, string | boolean>): Promise<st
   return text
 }
 
-function formatCatalogRows(res: CatalogResponse): string {
+function formatTierPoolPart(
+  label: string,
+  pool: { healthyCount: number; totalCount: number; fallbackTarget: string | null }
+): string {
+  const fb = pool.healthyCount === 0 && pool.fallbackTarget ? `->${pool.fallbackTarget}` : ''
+  return `${label}=${pool.healthyCount}/${pool.totalCount}${fb}`
+}
+
+export function formatCatalogRows(res: CatalogResponse): string {
   const header = res.botName
     ? `Available models for ${res.botName} (ceiling=${res.tierCeiling ?? 'frontier'}, ownerTurn=${String(res.actsForOwner ?? false)}):`
     : 'Pelago model catalog:'
+  const summary = res.tierHealthSummary ?? summarizePelagoTierHealth(res.entries)
+  const poolLine = `  Tier pool health: ${formatTierPoolPart('economy', summary.economy)}, ${formatTierPoolPart('balanced', summary.balanced)}, ${formatTierPoolPart('frontier', summary.frontier)}`
+  const ceiling =
+    res.tierCeiling === 'economy' || res.tierCeiling === 'balanced' || res.tierCeiling === 'frontier'
+      ? res.tierCeiling
+      : undefined
+  const advisory =
+    res.tierHealthAdvisory !== undefined
+      ? res.tierHealthAdvisory
+      : buildFrontierTierHealthAdvisory(summary, ceiling)
+  const advisoryLine = advisory ? `  Advisory: ${advisory.message}` : null
   if (res.entries.length === 0) {
-    return `${header}\n  (no models available under current policy)`
+    return [header, poolLine, ...(advisoryLine ? [advisoryLine] : []), '  (no models available under current policy)'].join('\n')
   }
   const lines = res.entries.map((entry) => {
     const tags = entry.specialties.length > 0 ? ` [${entry.specialties.join(',')}]` : ''
@@ -132,7 +159,7 @@ function formatCatalogRows(res: CatalogResponse): string {
           : 'api'
     return `  ${entry.tier.padEnd(8)} ${entry.key} (${entry.health}, ${billing}${entry.botToolsOff ? ', no-mcp' : ''})${tags}${note}`
   })
-  return `${header}\n${lines.join('\n')}`
+  return [header, poolLine, ...(advisoryLine ? [advisoryLine] : []), ...lines].join('\n')
 }
 
 export const PELAGO_MODEL_HANDLERS: Record<string, CommandHandler> = {

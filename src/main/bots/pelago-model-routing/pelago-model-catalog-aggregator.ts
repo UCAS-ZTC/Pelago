@@ -19,6 +19,7 @@ import type {
   PelagoModelClassificationOverride,
   PelagoModelHealthStatus
 } from '../../../shared/ztc-bots/pelago-model-registry-schema'
+import { summarizePelagoTierHealth, type PelagoTierHealthSummary } from '../../../shared/ztc-bots/pelago-model-tier-health'
 import { detectInstalledAgents } from '../../preflight/installed-agent-detection'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { requireStructuredHost } from '../bot-structured-host'
@@ -140,6 +141,7 @@ export type AggregatedModelCatalog = {
   overrides: PelagoModelClassificationOverride[]
   installedAgents: BotAgent[]
   newDiscoveryCount: number
+  tierHealthSummary: PelagoTierHealthSummary
   generatedAt: number
 }
 
@@ -307,6 +309,7 @@ export async function buildPelagoModelCatalog(
     overrides,
     installedAgents: [...installedSet].toSorted(),
     newDiscoveryCount: entries.filter((entry) => entry.isNewDiscovery).length,
+    tierHealthSummary: summarizePelagoTierHealth(entries),
     generatedAt: Date.now()
   }
 }

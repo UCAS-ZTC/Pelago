@@ -350,6 +350,7 @@ export function PelagoModelRegistryHubTab({
       />
       <PelagoModelTierSlotsSection
         entries={snapshot.entries}
+        tierHealthSummary={snapshot.tierHealthSummary}
         policy={policy}
         busy={readOnly}
         hasOverrides={snapshot.overrides.length > 0 || hasConfiguredPolicyChains(policy)}

@@ -3,6 +3,10 @@ import { ownBotHost } from '@/lib/bot-hosts'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import type { EffectivePelagoModelPolicy } from '../../../../../../shared/ztc-bots/pelago-model-policy-resolution'
 import type { PelagoModelFinopsSummary } from '../../../../../../shared/ztc-bots/pelago-model-finops-types'
+import type {
+  PelagoTierHealthAdvisory,
+  PelagoTierHealthSummary
+} from '../../../../../../shared/ztc-bots/pelago-model-tier-health'
 import {
   PELAGO_MAX_OVERRIDES,
   PelagoModelClassificationOverrideSchema,
@@ -25,6 +29,8 @@ export type PelagoModelCatalogSnapshot = {
   overrides: PelagoModelClassificationOverride[]
   installedAgents: string[]
   newDiscoveryCount: number
+  tierHealthSummary?: PelagoTierHealthSummary
+  tierHealthAdvisory?: PelagoTierHealthAdvisory | null
   companyPolicy?: PelagoModelPolicy | null
   botId?: string
   botName?: string
