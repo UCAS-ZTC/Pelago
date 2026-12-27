@@ -6,10 +6,12 @@ import {
   PelagoTtsUpdateConfigParams
 } from '../../../../shared/speech/tts-types'
 import { getHostCloudTtsService } from '../../../speech/tts/cloud-tts-service'
-import { assertHostDesktopOwner } from './bots-caller-gates'
+import { assertHostDesktopOwner, assertHumanOwner } from './bots-caller-gates'
 import { defineMethod, InvalidArgumentError } from '../core'
 
 const OWNER_REFUSAL = 'Only the desktop owner can configure Cloud TTS providers and credentials.'
+// Synthesis spends the owner's provider quota, and status carries the key tail and custom endpoint.
+const HUMAN_REFUSAL = 'Only the human owner can use Cloud TTS read-aloud.'
 
 function mapTtsError(error: unknown): never {
   if (error instanceof InvalidArgumentError) {
@@ -24,7 +26,10 @@ export const PELAGO_TTS_METHODS = [
     name: 'pelago.tts.status',
     permission: 'workspace',
     params: PelagoTtsStatusParams,
-    handler: async () => getHostCloudTtsService().getStatus().catch(mapTtsError)
+    handler: async (_params, context) => {
+      assertHumanOwner(context, HUMAN_REFUSAL)
+      return getHostCloudTtsService().getStatus().catch(mapTtsError)
+    }
   }),
 
   defineMethod({
@@ -41,6 +46,9 @@ export const PELAGO_TTS_METHODS = [
     name: 'pelago.tts.synthesize',
     permission: 'workspace',
     params: PelagoTtsSynthesizeParams,
-    handler: async (params) => getHostCloudTtsService().synthesize(params).catch(mapTtsError)
+    handler: async (params, context) => {
+      assertHumanOwner(context, HUMAN_REFUSAL)
+      return getHostCloudTtsService().synthesize(params).catch(mapTtsError)
+    }
   })
 ] as const

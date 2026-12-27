@@ -17,7 +17,7 @@ const state = vi.hoisted(() => ({
 }))
 
 vi.mock('./pelago-model-registry-store', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./pelago-model-registry-store')>()),
+  ...(await importOriginal<object>()),
   readCompanyModelPolicy: async () => state.policy,
   readModelCatalogOverrides: async () => {
     if (state.overrides instanceof Error) {
@@ -27,7 +27,7 @@ vi.mock('./pelago-model-registry-store', async (importOriginal) => ({
   }
 }))
 vi.mock('./pelago-handoff-checkpoint', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./pelago-handoff-checkpoint')>()),
+  ...(await importOriginal<object>()),
   registerHandoffCheckpointRunner: (runner: unknown) => {
     state.runner = runner
   }

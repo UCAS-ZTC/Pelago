@@ -7,9 +7,7 @@ import type { ModelFabricIrMessage } from '../model-fabric/model-fabric-ir-types
 
 const pick = vi.hoisted(() => vi.fn())
 vi.mock('../bots/pelago-model-routing/pelago-model-subrun-http', async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import('../bots/pelago-model-routing/pelago-model-subrun-http')
-  >()),
+  ...(await importOriginal<object>()),
   tryRunHandoffCheckpointViaModelFabric: pick
 }))
 

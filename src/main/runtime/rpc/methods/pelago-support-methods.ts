@@ -19,10 +19,6 @@ import { assertHostDesktopOwner } from './bots-caller-gates'
 const OWNER_REFUSAL =
   'Only the desktop owner can open, query, or export from the Pelago Troubleshooting Assistant.'
 
-function requireSupportOwner(context: RpcContext): void {
-  assertHostDesktopOwner(context, OWNER_REFUSAL)
-}
-
 async function mapSupportError(error: unknown, context: RpcContext): Promise<never> {
   const raw =
     error instanceof Error ? error.message : 'Troubleshooting Assistant request failed.'
@@ -37,7 +33,7 @@ export const PELAGO_SUPPORT_METHODS = [
     permission: 'workspace',
     params: PelagoSupportCreateSessionParams,
     handler: async (params, context): Promise<SupportSessionInfo> => {
-      requireSupportOwner(context)
+      assertHostDesktopOwner(context, OWNER_REFUSAL)
       return getRuntimeSupportService(context.runtime).createSession(params.locale ?? 'en')
     }
   }),
@@ -47,7 +43,7 @@ export const PELAGO_SUPPORT_METHODS = [
     permission: 'workspace',
     params: PelagoSupportDestroySessionParams,
     handler: async (params, context): Promise<{ destroyed: boolean }> => {
-      requireSupportOwner(context)
+      assertHostDesktopOwner(context, OWNER_REFUSAL)
       return {
         destroyed: getRuntimeSupportService(context.runtime).destroySession(params.sessionId)
       }
@@ -59,7 +55,7 @@ export const PELAGO_SUPPORT_METHODS = [
     permission: 'workspace',
     params: PelagoSupportSendMessageParams,
     handler: async (params, context): Promise<SupportSendMessageResult> => {
-      requireSupportOwner(context)
+      assertHostDesktopOwner(context, OWNER_REFUSAL)
       return getRuntimeSupportService(context.runtime)
         .sendMessage(params)
         .catch((err) => mapSupportError(err, context))
@@ -71,7 +67,7 @@ export const PELAGO_SUPPORT_METHODS = [
     permission: 'workspace',
     params: PelagoSupportHealthSnapshotParams,
     handler: async (params, context): Promise<SupportHealthSnapshot> => {
-      requireSupportOwner(context)
+      assertHostDesktopOwner(context, OWNER_REFUSAL)
       return getRuntimeSupportService(context.runtime)
         .getHealthSnapshot(params.locale ?? 'en')
         .catch((err) => mapSupportError(err, context))
@@ -83,7 +79,7 @@ export const PELAGO_SUPPORT_METHODS = [
     permission: 'workspace',
     params: PelagoSupportBuildBundleParams,
     handler: async (params, context): Promise<SupportDiagnosticBundle> => {
-      requireSupportOwner(context)
+      assertHostDesktopOwner(context, OWNER_REFUSAL)
       return getRuntimeSupportService(context.runtime)
         .buildDiagnosticBundle(params)
         .catch((err) => mapSupportError(err, context))
