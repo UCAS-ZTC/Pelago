@@ -129,12 +129,12 @@ jobs:
       - name: Run test shard
         env:
           TZ: UTC
+          # Balances shards by recorded durations. It also leaves out tests/e2e/cross-version-wire, whose suites
+          # compare against old upstream Orca release tags that this repository does not have.
+          ORCA_BALANCE_UNIT_SHARDS: '1'
         run: |
-          # The two excluded files compare against old upstream Orca release tags, which this repository does not have.
           node config/scripts/test-runtime/execution-policy/run-vitest.mjs run \
             --config config/vitest.config.ts \
-            --exclude tests/e2e/cross-version-wire/pairing/cross-version-paired-e2ee-handshake-core.unit.test.ts \
-            --exclude tests/e2e/cross-version-wire/workspace-identity/cross-version-worktree-identity-downgrade.unit.test.ts \
             --shard=${{ matrix.shard }}/8 \
             --reporter=default --reporter=json \
             --outputFile.json=vitest-${{ matrix.shard }}.json

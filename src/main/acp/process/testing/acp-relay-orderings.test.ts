@@ -448,7 +448,7 @@ function replaysInOrder(text: string, got: string): boolean {
 }
 
 describe('ACP relay orderings', () => {
-  // Thousands of seeded runs take a few seconds, past the default on slow runners.
+  // Thousands of seeded runs take a few seconds, but 32 to over 60 on a shared CI runner.
   it('saves every message whole across seeded orderings of output, acks, cuts and restarts', async () => {
     const failures: string[] = []
     for (let seed = 1; seed <= SEEDS && failures.length < 5; seed += 1) {
@@ -467,5 +467,5 @@ describe('ACP relay orderings', () => {
       }
     }
     expect(failures).toEqual([])
-  }, 60_000)
+  }, 240_000)
 })
