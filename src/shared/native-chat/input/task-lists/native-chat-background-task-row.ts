@@ -35,6 +35,19 @@ export function isSettledBackgroundTaskState(state: string): boolean {
   return !IN_FLIGHT_TASK_STATES.has(state)
 }
 
+/** Settled shell command background-task blocks (e.g. Antigravity ACP command executions) fold with
+ *  the turn's other settled tool work; in-flight tasks and non-command durable tasks (agents,
+ *  workflows, monitors) continue to outlive the turn and stay visible. */
+export function isFoldableSettledCommandTaskBlock(
+  block: NativeChatBlock
+): block is NativeChatBackgroundTaskBlock {
+  return (
+    isBackgroundTaskBlock(block) &&
+    block.kind === 'command' &&
+    isSettledBackgroundTaskState(block.state)
+  )
+}
+
 /** Settled rows cannot return to in-flight from straggler progress ticks. */
 export function canReplaceBackgroundTaskState(current: string, next: string): boolean {
   if (!isSettledBackgroundTaskState(current)) {
