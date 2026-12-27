@@ -62,7 +62,11 @@ function makeAutomation(overrides: Partial<Automation> & { id: string; name: str
   } as Automation
 }
 
-function makeContext(opts: { callerKind?: 'desktop' | 'local-cli'; botCliSessionId?: string } = {}): RpcContext {
+function makeContext(opts: {
+  callerKind?: 'desktop' | 'local-cli'
+  botCliSessionId?: string
+  sharedToolProcess?: boolean
+} = {}): RpcContext {
   const ctx = {
     caller: { kind: opts.callerKind ?? 'local-cli' },
     runtime: {
@@ -82,6 +86,8 @@ function makeContext(opts: { callerKind?: 'desktop' | 'local-cli'; botCliSession
   } as unknown as RpcContext
   if (opts.botCliSessionId) {
     attachBotCliAuthToContext(ctx, { kind: 'session', sessionId: opts.botCliSessionId })
+  } else if (opts.sharedToolProcess) {
+    attachBotCliAuthToContext(ctx, { kind: 'shared-tool-process', sessionId: null })
   }
   return ctx
 }
@@ -176,5 +182,61 @@ describe('Finding #4 (RPC): automation.list --bot filter and org read scope', ()
     await expect(
       filterAndEnrichAutomationList(listed, { botId: 'x-ops' }, chiefCtx)
     ).rejects.toThrow(/owner turn provenance/)
+  })
+
+  it('fails closed on unscoped list for unmapped botCliAuth session, deleted bot session, shared-tool-process, and non-bot local agent callerSessionId', async () => {
+    const listed = {
+      automations: sampleAutomations,
+      items: sampleAutomations.map((a) => ({ automationId: a.id, selector: { kind: 'self' as const } }))
+    }
+
+    // Unmapped botCliAuth session must never see other bots' automations
+    const unmappedRes = await filterAndEnrichAutomationList(
+      listed,
+      {},
+      makeContext({ botCliSessionId: 'sess-unmapped-bot' })
+    )
+    expect(unmappedRes.automations.map((a) => a.id)).toEqual(['auto-ws'])
+
+    // Deleted bot session must never see other bots' automations
+    testState.sessions.delete('sess-xops')
+    const deletedRes = await filterAndEnrichAutomationList(
+      listed,
+      {},
+      makeContext({ botCliSessionId: 'sess-xops' })
+    )
+    expect(deletedRes.automations.map((a) => a.id)).toEqual(['auto-ws'])
+
+    // shared-tool-process must never see any bot's automations
+    const sharedRes = await filterAndEnrichAutomationList(
+      listed,
+      {},
+      makeContext({ sharedToolProcess: true })
+    )
+    expect(sharedRes.automations.map((a) => a.id)).toEqual(['auto-ws'])
+
+    // Non-bot local workspace coding agent carrying callerSessionId must see zero bot automations and be denied --bot
+    const localCliCtx = makeContext({ callerKind: 'local-cli' })
+    const nonBotRes = await filterAndEnrichAutomationList(
+      listed,
+      { callerSessionId: 'sess-workspace-agent' },
+      localCliCtx
+    )
+    expect(nonBotRes.automations.map((a) => a.id)).toEqual(['auto-ws'])
+    await expect(
+      filterAndEnrichAutomationList(
+        listed,
+        { botId: 'x-ops', callerSessionId: 'sess-workspace-agent' },
+        localCliCtx
+      )
+    ).rejects.toThrow(/inspect its automations/)
+
+    // Pure human local CLI (no botCliAuth, no callerSessionId) still sees all automations
+    const ownerRes = await filterAndEnrichAutomationList(listed, {}, localCliCtx)
+    expect(ownerRes.automations.map((a) => a.id)).toEqual([
+      'auto-xops-disabled',
+      'auto-fin-enabled',
+      'auto-ws'
+    ])
   })
 })

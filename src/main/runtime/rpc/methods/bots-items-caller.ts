@@ -57,15 +57,35 @@ function claimedSession(
   return explicit
 }
 
+/** Validates read-caller identity and fails closed on shared-tool-process or unmapped bot/session claims. */
+export function assertItemsReadCaller(
+  params: { callerSessionId?: string },
+  context: Pick<RpcContext, 'runtime' | 'pairedDeviceId' | 'caller' | 'plugin' | 'callerScope'>
+): Bot | null {
+  assertNonBrowserNonPluginCaller(context, "Run this from a bot's chat.")
+  const { runtime } = context
+  const botCliAuth = getContextBotCliAuth(context)
+  if (botCliAuth?.kind === 'shared-tool-process') {
+    throw new InvalidArgumentError("Run this from a bot's chat.")
+  }
+  const sessionId = claimedSession(params.callerSessionId, context)
+  const callerBot = sessionId
+    ? (botOfCaller(runtime, sessionId, context.pairedDeviceId) ??
+      resolveBotForBotCliSession(runtime, sessionId, context.pairedDeviceId))
+    : null
+  if ((botCliAuth?.kind === 'session' || sessionId !== undefined) && !callerBot) {
+    throw new InvalidArgumentError("Run this from a bot's chat.")
+  }
+  return callerBot
+}
+
 /** The bot whose items a read is for: `--bot` names one, else the calling chat's or run's bot. */
 export function itemsReader(
   params: { botId?: string; callerSessionId?: string },
   context: Pick<RpcContext, 'runtime' | 'pairedDeviceId' | 'caller' | 'plugin' | 'callerScope'>
 ): Bot {
-  assertNonBrowserNonPluginCaller(context, "Run this from a bot's chat.")
+  const callerBot = assertItemsReadCaller(params, context)
   const { runtime } = context
-  const botCliAuth = getContextBotCliAuth(context)
-  const sessionId = claimedSession(params.callerSessionId, context)
   if (params.botId) {
     const named = runtime.bots.list().find((bot) => bot.id === params.botId)
     if (!named) {
@@ -73,17 +93,10 @@ export function itemsReader(
     }
     return named
   }
-  const bot =
-    botOfCaller(runtime, sessionId, context.pairedDeviceId) ??
-    resolveBotForBotCliSession(runtime, sessionId, context.pairedDeviceId)
-  if (!bot) {
-    throw new InvalidArgumentError(
-      botCliAuth?.kind === 'shared-tool-process'
-        ? "Run this from a bot's chat."
-        : "Run this from a bot's chat, or name the bot with --bot."
-    )
+  if (!callerBot) {
+    throw new InvalidArgumentError("Run this from a bot's chat, or name the bot with --bot.")
   }
-  return bot
+  return callerBot
 }
 
 /** The writing bot and chat; refused for anything but a bot's own chat on this host. */

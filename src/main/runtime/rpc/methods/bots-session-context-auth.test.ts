@@ -191,4 +191,50 @@ describe('Finding #7: transport-bound botCliAuth session context for bot chats, 
       )
     }
   })
+
+  it('rejects shared-tool-process, unmapped botCliAuth session, and unmapped callerSessionId even when params.botId is supplied', async () => {
+    const sharedCtx = makeContext({ sharedToolProcess: true })
+    const unmappedSessionCtx = makeContext({ botCliSessionId: 'sess-deleted-bot' })
+    const localCliCtx = makeContext({ callerKind: 'local-cli' })
+
+    for (const [label, ctx, extra] of [
+      ['shared-tool-process', sharedCtx, {}],
+      ['unmapped botCliAuth session', unmappedSessionCtx, {}],
+      ['non-bot callerSessionId', localCliCtx, { callerSessionId: 'sess-workspace-agent' }]
+    ] as const) {
+      await expect(
+        botsWorkListHandler({ botId: 'chief', ...extra }, ctx),
+        `bots.work.list denies ${label} with params.botId`
+      ).rejects.toThrow("Run this from a bot's chat.")
+      await expect(
+        botsItemsListHandler({ botId: 'chief', ...extra }, ctx),
+        `bots.items.list denies ${label} with params.botId`
+      ).rejects.toThrow("Run this from a bot's chat.")
+      await expect(
+        botsItemsShowHandler({ item: '1', botId: 'chief', ...extra }, ctx),
+        `bots.items.show denies ${label} with params.botId`
+      ).rejects.toThrow("Run this from a bot's chat.")
+      await expect(
+        botsChatsHandler({ botId: 'chief', ...extra }, ctx),
+        `bots.chats denies ${label} with params.botId`
+      ).rejects.toThrow("Run this from a bot's chat.")
+    }
+
+    // Pure human local CLI (no botCliAuth, no callerSessionId) with params.botId still succeeds
+    await expect(botsWorkListHandler({ botId: 'chief' }, localCliCtx)).resolves.toEqual({
+      botName: 'Chief',
+      items: []
+    })
+    await expect(botsItemsListHandler({ botId: 'chief' }, localCliCtx)).resolves.toMatchObject({
+      botId: 'chief',
+      botName: 'Chief'
+    })
+    await expect(
+      botsItemsShowHandler({ item: '1', botId: 'chief' }, localCliCtx)
+    ).resolves.toMatchObject({ item: { number: 1 } })
+    await expect(botsChatsHandler({ botId: 'chief' }, localCliCtx)).resolves.toEqual({
+      bot: 'Chief',
+      chats: []
+    })
+  })
 })

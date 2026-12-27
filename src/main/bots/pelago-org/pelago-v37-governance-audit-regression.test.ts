@@ -623,4 +623,57 @@ describe('v0.1.37 Finding #2: complete beforeJson/afterJson snapshots, rollback 
 
     store.dispose()
   })
+
+  it('applyApprovedBotOrgAssignProposal scrubs secrets in beforeJson/afterJson and records demoted prevChief in afterJson', async () => {
+    const { store, botsMap, runtime } = createHarness()
+    const syntheticKey = ['sk', 'proj', 'proposalOrgAssignSecret12345678'].join('-')
+    botsMap.set(
+      'lead',
+      makeBot('lead', 'EngLead', {
+        role: 'lead',
+        managerBotId: 'chief',
+        title: `Old title ${syntheticKey}`
+      })
+    )
+    const proposal = store.createProposal({
+      actorBotId: 'chief',
+      actorBotName: 'Chief',
+      action: 'bot.org.assign',
+      targetId: 'lead',
+      summary: 'Promote EngLead to chief',
+      reason: 'Succession',
+      payloadJson: JSON.stringify({
+        botId: 'lead',
+        org: { role: 'chief', managerBotId: null, title: `Chief ${syntheticKey}` },
+        demoteExistingChief: true
+      })
+    })
+    const approved = await decideAndApplyPelagoProposal(runtime as never, {
+      proposalId: proposal.proposalId,
+      decision: 'approved'
+    })
+    expect(approved.ok).toBe(true)
+    if (approved.ok) {
+      const beforeRaw = approved.audit!.beforeJson!
+      const afterRaw = approved.audit!.afterJson!
+      expect(beforeRaw).not.toContain(syntheticKey)
+      expect(afterRaw).not.toContain(syntheticKey)
+      const beforeParsed = JSON.parse(beforeRaw) as {
+        org: { role: string }
+        prevChief?: { botId: string; org: { role: string } }
+      }
+      const afterParsed = JSON.parse(afterRaw) as {
+        org: { role: string }
+        prevChief?: { botId: string; org: { role: string; managerBotId: string | null } }
+      }
+      expect(beforeParsed.org.role).toBe('lead')
+      expect(beforeParsed.prevChief).toMatchObject({ botId: 'chief', org: { role: 'chief' } })
+      expect(afterParsed.org.role).toBe('chief')
+      expect(afterParsed.prevChief).toMatchObject({
+        botId: 'chief',
+        org: { role: 'lead', managerBotId: 'lead' }
+      })
+    }
+    store.dispose()
+  })
 })

@@ -14,35 +14,35 @@ export function namedOrCallerBot(
   const { runtime } = context
   runtime.bots.assertEnabled()
   const botCliAuth = getContextBotCliAuth(context)
+  if (botCliAuth?.kind === 'shared-tool-process') {
+    throw new InvalidArgumentError("Run this from a bot's chat.")
+  }
   const explicit =
     context.pairedDeviceId === undefined ? params.callerSessionId?.trim() || undefined : undefined
   if (botCliAuth?.kind === 'session' && explicit && !sameSession(botCliAuth.sessionId, explicit)) {
     throw new InvalidArgumentError('callerSessionId does not match the authenticated bot session.')
   }
   const caller =
-    botCliAuth?.kind === 'shared-tool-process'
-      ? undefined
-      : botCliAuth?.kind === 'session'
-        ? context.pairedDeviceId === undefined
-          ? botCliAuth.sessionId
-          : undefined
-        : explicit
+    botCliAuth?.kind === 'session'
+      ? context.pairedDeviceId === undefined
+        ? botCliAuth.sessionId
+        : undefined
+      : explicit
   const callerBot = caller
     ? (botOfSession(runtime.bots, caller) ??
       (typeof runtime.bots.enabled === 'function'
         ? resolveBotForBotCliSession(runtime, caller, context.pairedDeviceId)
         : null))
     : null
+  if ((botCliAuth?.kind === 'session' || caller !== undefined) && !callerBot) {
+    throw new InvalidArgumentError("Run this from a bot's chat.")
+  }
   const bot = params.botId
     ? runtime.bots.list().find((entry) => entry.id === params.botId)
     : callerBot
   if (!bot) {
     throw new InvalidArgumentError(
-      params.botId
-        ? 'bot_not_found'
-        : botCliAuth?.kind === 'shared-tool-process'
-          ? "Run this from a bot's chat."
-          : "Run this from a bot's chat, or name the bot with --bot."
+      params.botId ? 'bot_not_found' : "Run this from a bot's chat, or name the bot with --bot."
     )
   }
   return { bot, caller, callerBot }

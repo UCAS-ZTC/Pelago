@@ -21,13 +21,13 @@ const AUTOMATION_STATE_FLAGS = [...AUTOMATION_STATE_SWITCHES, 'missed-run-grace-
 export const AUTOMATION_COMMAND_SPECS: CommandSpec[] = [
   {
     path: ['automations', 'list'],
-    summary: 'List scheduled Orca automations',
-    usage: 'orca automations list [--bot <name|id>] [--json]',
+    summary: 'List scheduled Pelago automations',
+    usage: 'pelago automations list [--bot <name|id>] [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'bot'],
     examples: [
-      'orca automations list',
-      'orca automations list --bot <name>',
-      'orca automations list --json'
+      'pelago automations list',
+      'pelago automations list --bot <name>',
+      'pelago automations list --json'
     ]
   },
   {

@@ -83,7 +83,7 @@ export async function assertCanInspectBotReadOnly(
   const { botCliAuth, sessionId } = resolveSessionIdForRead(params, context, refusal)
   const callerBot = resolveCallerBotForSession(runtime, sessionId, context.pairedDeviceId)
 
-  if (botCliAuth?.kind === 'session' && !callerBot) {
+  if ((botCliAuth?.kind === 'session' || sessionId !== undefined) && !callerBot) {
     throw new InvalidArgumentError(refusal)
   }
   if (!callerBot) {
@@ -138,6 +138,9 @@ export async function readableBotIdsForList(
   if (botCliAuth?.kind === 'shared-tool-process') {
     return new Set()
   }
+  if (context.caller?.kind === 'paired-device' && context.caller.agent === true) {
+    return new Set()
+  }
   const explicit =
     context.pairedDeviceId === undefined ? params.callerSessionId?.trim() || undefined : undefined
   const sessionId =
@@ -149,12 +152,16 @@ export async function readableBotIdsForList(
   if (botCliAuth?.kind === 'session' && explicit && !sameSession(botCliAuth.sessionId, explicit)) {
     throw new InvalidArgumentError('callerSessionId does not match the authenticated bot session.')
   }
-  if (!sessionId || !runtime.bots?.enabled?.()) {
+  const hasSessionClaim = botCliAuth?.kind === 'session' || sessionId !== undefined
+  if (!hasSessionClaim) {
     return null
+  }
+  if (!sessionId || !runtime.bots?.enabled?.()) {
+    return new Set()
   }
   const callerBot = resolveCallerBotForSession(runtime, sessionId, context.pairedDeviceId)
   if (!callerBot) {
-    return null
+    return new Set()
   }
   const allowed = new Set<string>([callerBot.id])
   if (

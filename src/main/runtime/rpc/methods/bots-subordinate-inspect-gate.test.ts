@@ -40,6 +40,7 @@ vi.mock('./connector-act', () => ({
 
 import { mutationTargetBot, readTargetBot } from './bots-tools-target'
 import { BOT_CONNECTORS_METHOD } from './bots-connectors'
+import { assertCanInspectBotReadOnly, readableBotIdsForList } from './bots-subordinate-inspect-gate'
 
 function makeBot(id: string, name: string, org: Bot['org'], paused = false): Bot {
   return {
@@ -285,5 +286,63 @@ describe('Finding #3: subordinate read-only inspection vs owner/self-only writes
         json: false
       })
     ).rejects.toThrow(/--bot is read-only/)
+  })
+
+  it('fails closed in assertCanInspectBotReadOnly and readableBotIdsForList for unmapped sessions, non-bot local coding agents, and shared-tool-process', async () => {
+    const localCliCtx = makeContext({ callerKind: 'local-cli' })
+
+    // Non-bot local workspace coding agent carrying an injected callerSessionId must NOT be promoted to owner
+    await expect(
+      assertCanInspectBotReadOnly(xOps, { callerSessionId: 'sess-workspace-agent' }, localCliCtx)
+    ).rejects.toThrow(/Access denied/)
+    await expect(
+      readTargetBot({ botId: 'x-ops', callerSessionId: 'sess-workspace-agent' }, localCliCtx)
+    ).rejects.toThrow(/inspect its tools/)
+    await expect(
+      BOT_CONNECTORS_METHOD.handler(
+        { botId: 'x-ops', callerSessionId: 'sess-workspace-agent' },
+        localCliCtx
+      )
+    ).rejects.toThrow(/inspect its connectors/)
+
+    // Unmapped / deleted bot botCliAuth session fails closed in both read gate and unscoped list
+    const unmappedBotCtx = makeContext({ botCliSessionId: 'sess-deleted-bot' })
+    await expect(assertCanInspectBotReadOnly(xOps, {}, unmappedBotCtx)).rejects.toThrow(
+      /Access denied/
+    )
+    const unmappedReadable = await readableBotIdsForList({}, unmappedBotCtx)
+    expect(unmappedReadable).not.toBeNull()
+    expect([...unmappedReadable!]).toEqual([])
+
+    // Deleted bot (session removed from roster) fails closed in readableBotIdsForList
+    testState.sessions.delete('sess-xops')
+    const deletedBotReadable = await readableBotIdsForList(
+      {},
+      makeContext({ botCliSessionId: 'sess-xops' })
+    )
+    expect(deletedBotReadable).not.toBeNull()
+    expect([...deletedBotReadable!]).toEqual([])
+
+    // Non-bot local agent session with explicit callerSessionId receives empty readable set (never null)
+    const nonBotReadable = await readableBotIdsForList(
+      { callerSessionId: 'sess-workspace-agent' },
+      localCliCtx
+    )
+    expect(nonBotReadable).not.toBeNull()
+    expect([...nonBotReadable!]).toEqual([])
+
+    // shared-tool-process receives empty readable set (never null)
+    const sharedReadable = await readableBotIdsForList({}, makeContext({ sharedToolProcess: true }))
+    expect(sharedReadable).not.toBeNull()
+    expect([...sharedReadable!]).toEqual([])
+
+    // Pure human desktop UI and local CLI (no botCliAuth, no callerSessionId) remain unrestricted owner
+    await expect(assertCanInspectBotReadOnly(xOps, {}, localCliCtx)).resolves.toEqual({
+      kind: 'owner',
+      sessionId: undefined,
+      callerBot: null
+    })
+    await expect(readableBotIdsForList({}, localCliCtx)).resolves.toBeNull()
+    await expect(readableBotIdsForList({}, makeContext({ callerKind: 'desktop' }))).resolves.toBeNull()
   })
 })

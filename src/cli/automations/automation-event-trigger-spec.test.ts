@@ -282,7 +282,10 @@ describe('--on trigger specs', () => {
     expect(older).not.toContain('github.ci_passed  when')
     expect(older).not.toContain('label=<name>')
     expect(older).toContain('github.ci_failed  when')
-    expect(older).toContain("Scout's Orca Cloud doesn't send github.ci_passed")
+    expect(older).toContain("Scout's cloud connector service doesn't send github.ci_passed")
+    expect(older).toContain('This list grows as connectors and Pelago update:')
+    expect(older).not.toContain('Orca Cloud')
+    expect(older).not.toContain('connectors and Orca update')
     expect(offeredEvents('github', bot)).not.toContain('ci_passed')
     expect(offeredEvents('github', bot)).toContain('ci_failed')
     const newer = { ...bot, githubEvents2: true }

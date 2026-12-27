@@ -18,7 +18,7 @@ function callerOf(callerSessionId: string | undefined, context: RpcContext): str
   const explicit =
     context.pairedDeviceId === undefined ? callerSessionId?.trim() || undefined : undefined
   if (botCliAuth?.kind === 'shared-tool-process') {
-    return undefined
+    throw new InvalidArgumentError("Run this from a bot's chat.")
   }
   if (botCliAuth?.kind === 'session') {
     if (explicit && !sameSession(botCliAuth.sessionId, explicit)) {
@@ -43,6 +43,9 @@ function botOf(params: { botId?: string; callerSessionId?: string }, context: Rp
         ? resolveBotForBotCliSession(runtime, caller, context.pairedDeviceId)
         : null))
     : null
+  if ((botCliAuth?.kind === 'session' || caller !== undefined) && !callerBot) {
+    throw new InvalidArgumentError("Run this from a bot's chat.")
+  }
   if (callerBot && params.botId && params.botId !== callerBot.id) {
     throw new InvalidArgumentError('A bot can reach only its own work.')
   }
@@ -50,11 +53,7 @@ function botOf(params: { botId?: string; callerSessionId?: string }, context: Rp
     ? runtime.bots.list().find((entry) => entry.id === params.botId)
     : callerBot
   if (!bot) {
-    throw new InvalidArgumentError(
-      botCliAuth?.kind === 'shared-tool-process'
-        ? "Run this from a bot's chat."
-        : "Run this from a bot's chat, or name the bot with --bot."
-    )
+    throw new InvalidArgumentError("Run this from a bot's chat, or name the bot with --bot.")
   }
   return bot
 }
@@ -81,6 +80,7 @@ export const BOT_WORK_METHODS = [
         'Only the owner or the bot itself can reset work history.'
       )
       context.runtime.bots.assertEnabled()
+      const botCliAuth = getContextBotCliAuth(context)
       const caller = callerOf(params.callerSessionId, context)
       const callerBot = caller
         ? (botOfSession(context.runtime.bots, caller) ??
@@ -88,6 +88,9 @@ export const BOT_WORK_METHODS = [
             ? resolveBotForBotCliSession(context.runtime, caller, context.pairedDeviceId)
             : null))
         : null
+      if ((botCliAuth?.kind === 'session' || caller !== undefined) && !callerBot) {
+        throw new InvalidArgumentError("Run this from a bot's chat.")
+      }
       if (callerBot) {
         assertBotCliSelfTarget(callerBot.id, context, 'A bot can only forget its own work.')
       }
