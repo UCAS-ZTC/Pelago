@@ -14,6 +14,7 @@ import { writeZtcSharedSoul } from '../ztc-shared/ztc-shared-bot-store'
 import { syncAffectedPelagoDepartmentChannels } from './pelago-department-channel-sync'
 import { rollbackDepartmentAudit } from './pelago-department-rollback'
 import { rollbackBotConfigureAudit } from './pelago-governance-bot-rollback'
+import { rollbackSubordinateStagedWriteAudit } from './pelago-subordinate-staged-write'
 import { rollbackSharedMemoryAudit } from './pelago-shared-memory-rollback'
 import { rollbackGitCommitAudit } from './pelago-exec-git-rollback'
 import {
@@ -148,6 +149,11 @@ export async function rollbackPelagoAuditRecordWithDetail(
       }
       case 'bot.configure': {
         await rollbackBotConfigureAudit(runtime, audit, before, parseSnapshot(audit.afterJson))
+        break
+      }
+      case 'bot.private_memory.write':
+      case 'bot.private_skill.write': {
+        await rollbackSubordinateStagedWriteAudit(runtime, audit, before)
         break
       }
       case 'bot.create': {

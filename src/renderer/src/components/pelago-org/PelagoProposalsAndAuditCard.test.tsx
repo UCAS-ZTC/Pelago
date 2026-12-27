@@ -257,4 +257,49 @@ describe('PelagoProposalsAndAuditCard bot.create rollback visibility', () => {
       expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/409 conflict/i))
     })
   })
+
+  it('renders collapsible staged before/after diff preview and Approve & Activate CTA for subordinate staged writes', () => {
+    const stagedProposal = {
+      proposalId: 'P-staged-1',
+      actorBotId: 'lead-1',
+      actorBotName: 'EngLead',
+      authorizedByBotId: null,
+      delegationId: null,
+      action: 'bot.private_skill.write' as const,
+      targetId: 'fe-1',
+      summary: 'Write Frontend skills/perf-audit/SKILL.md',
+      reason: 'Add performance checklist',
+      payloadJson: JSON.stringify({
+        kind: 'subordinate_staged_write',
+        artifactKind: 'private_skill',
+        targetBotId: 'fe-1',
+        targetBotName: 'Frontend',
+        targetLabel: 'skills/perf-audit/SKILL.md',
+        beforeContent: '',
+        afterContent: '# Perf Audit\nAlways measure before optimizing.',
+        baseSha256: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        afterSha256: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+        diffSummary: 'skills/perf-audit/SKILL.md: create (+2 lines)'
+      }),
+      status: 'pending' as const,
+      decisionNote: null,
+      decidedAt: null,
+      createdAt: 1_700_000_000_000
+    }
+    render(
+      <PelagoProposalsAndAuditCard
+        target={{ kind: 'local' }}
+        proposals={[stagedProposal]}
+        audits={[]}
+        sections="proposals"
+        onChanged={vi.fn(async () => {})}
+      />
+    )
+    expect(screen.getByRole('button', { name: /Approve & Activate/i })).toBeTruthy()
+    const toggle = screen.getByRole('button', { name: /Compare Changes/i })
+    fireEvent.click(toggle)
+    expect(screen.getByText(/Before \(Current Live\)/i)).toBeTruthy()
+    expect(screen.getByText(/After \(Activates Upon Approval\)/i)).toBeTruthy()
+    expect(screen.getByText(/Always measure before optimizing/i)).toBeTruthy()
+  })
 })

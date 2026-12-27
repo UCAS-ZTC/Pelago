@@ -1407,6 +1407,12 @@ import {
   PelagoStorageReclaimParams
 } from '../ztc-bots/pelago-storage-reclaim-contract'
 import {
+  PelagoGovernanceMatrixParams,
+  PelagoSubordinateInspectParams,
+  PelagoSubordinateMemoryWriteParams,
+  PelagoSubordinateSkillWriteParams
+} from '../ztc-bots/pelago-subordinate-rw-contract'
+import {
   PelagoArtifactExtractParams,
   PelagoArtifactGetParams,
   PelagoArtifactListParams,
@@ -1770,10 +1776,14 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.org.departments.memory.save': PelagoDepartmentMemorySaveParams,
   'bots.org.departments.syncChannel': PelagoDepartmentSyncChannelParams,
   'bots.org.departments.upsert': PelagoDepartmentUpsertParams,
+  'bots.org.governance.matrix': PelagoGovernanceMatrixParams,
   'bots.org.groupMeta.set': PelagoGroupMetaSetParams,
   'bots.org.hotspotTeamProposal': PelagoHotspotTeamProposalParams,
   'bots.org.proposals.decide': PelagoProposalDecideParams,
   'bots.org.state': PelagoOrgStateParams,
+  'bots.org.subordinate.inspect': PelagoSubordinateInspectParams,
+  'bots.org.subordinate.memoryWrite': PelagoSubordinateMemoryWriteParams,
+  'bots.org.subordinate.skillWrite': PelagoSubordinateSkillWriteParams,
   'bots.request.outcome': BotRequestOutcomeParams,
   'bots.roster': BotRoster,
   'bots.sendRunAgain': BotRunSendAgainParams,

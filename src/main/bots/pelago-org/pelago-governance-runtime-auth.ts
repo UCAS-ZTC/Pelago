@@ -34,6 +34,8 @@ function isPrivilegedGovernanceMutationForBrowser(request: PelagoGovernanceReque
     case 'pipeline.gate_approval':
     case 'bot.org.assign':
     case 'bot.configure':
+    case 'bot.private_memory.write':
+    case 'bot.private_skill.write':
     case 'bot.create':
     case 'department.upsert':
     case 'department.delete':

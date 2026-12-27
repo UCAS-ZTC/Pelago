@@ -2776,6 +2776,8 @@
         "event_rule.delete": "删除事件联动规则",
         "bot.org.assign": "调整组织架构",
         "bot.configure": "配置下级员工",
+        "bot.private_memory.write": "更新下级私有记忆",
+        "bot.private_skill.write": "更新下级私有技能",
         "bot.create": "创建下级员工",
         "department": {
           "upsert": "创建或更新部门",
@@ -2827,7 +2829,19 @@
         "impactA2aInvoke": "跨团队 A2A 委派会将脱敏后的请求发送给外部协作团队，发出后无法自动回滚。",
         "impactFileWrite": "执行前将自动保存修改前快照，支持在审计记录中一键恢复原文件。",
         "impactFileDelete": "删除前将自动保存快照（2 MB 以内），支持一键恢复被删文件。",
-        "impactGitCommit": "仅在隔离代码分支生成本地提交（绝不推送主分支），支持在审计记录中安全撤销。"
+        "impactGitCommit": "仅在隔离代码分支生成本地提交（绝不推送主分支），支持在审计记录中安全撤销。",
+        "approveAndActivate": "批准生效",
+        "stagedDiffHeading": "变更对比（修改前 → 批准后将生效的新版本）",
+        "stagedDiffShow": "查看变更对比",
+        "stagedDiffHide": "收起对比",
+        "stagedBeforeLabel": "修改前（当前线上版本）",
+        "stagedAfterLabel": "批准后将生效的新版本",
+        "stagedEmpty": "（空 / 新建文件）",
+        "stagedCleared": "（已清空）",
+        "artifactSoul": "SOUL.md",
+        "artifactDescription": "一句话简介",
+        "artifactPrivateMemory": "私有记忆",
+        "artifactPrivateSkill": "私有技能"
       },
       "externalCli": {
         "allowedToast": "已放行该外部 CLI 工具调用。",

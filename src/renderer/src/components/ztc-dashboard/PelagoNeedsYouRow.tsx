@@ -18,6 +18,10 @@ import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { parseDelegationUiDeliverables } from '@/components/pelago-org/PelagoDelegationDeliverablesStrip'
 import { isGovernanceProposalIrreversible } from '@/components/pelago-org/pelago-governance-format'
+import {
+  extractStagedWritePreview,
+  PelagoStagedWriteDiffPreview
+} from '@/components/pelago-org/PelagoStagedWriteDiffPreview'
 import type { PelagoCodeDeliverySummary } from '../../../../shared/ztc-bots/pelago-code-delivery-contract'
 import type { PelagoNeedsYouItem } from './use-pelago-needs-you-inbox'
 
@@ -70,6 +74,8 @@ export function PelagoNeedsYouRow({
   const passedCodeChecks = allCodeChecks.filter((c) => c.exitCode === 0 && !c.timedOut).length
   const isIrreversibleApproval =
     item.kind === 'approval' && isGovernanceProposalIrreversible(item.proposal)
+  const hasStagedDiffApproval =
+    item.kind === 'approval' && extractStagedWritePreview(item.proposal).length > 0
 
   return (
     <li
@@ -180,7 +186,11 @@ export function PelagoNeedsYouRow({
               onClick={() => onDecideProposal(item.proposal.proposalId, 'approved', item.screenAskId)}
             >
               <Check className="size-3" aria-hidden />
-              <span>{t('ztc.org.proposals.approve', 'Approve')}</span>
+              <span>
+                {hasStagedDiffApproval
+                  ? t('ztc.org.proposals.approveAndActivate', 'Approve & Activate')
+                  : t('ztc.org.proposals.approve', 'Approve')}
+              </span>
             </Button>
             <Button
               type="button"
@@ -301,6 +311,11 @@ export function PelagoNeedsYouRow({
           </Button>
         ) : null}
       </div>
+      {hasStagedDiffApproval && item.kind === 'approval' ? (
+        <div className="w-full pt-1">
+          <PelagoStagedWriteDiffPreview proposal={item.proposal} compact />
+        </div>
+      ) : null}
     </li>
   )
 }

@@ -214,6 +214,7 @@ export const BotUpdate = lazyZodSchema(() =>
         inheritSharedSoul: z.boolean().optional(),
         inheritSharedMemory: z.boolean().optional(),
         inheritSharedSkills: z.boolean().optional(),
+        description: z.string().trim().max(240).nullable().optional(),
         org: PelagoBotOrgSchema.nullable().optional()
       })
       // Strict so a phone's unknown key fails the phone gate instead of being dropped.

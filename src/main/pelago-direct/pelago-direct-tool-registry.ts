@@ -65,7 +65,10 @@ const BUILTIN_DIRECT_TOOL_DESCRIPTORS: readonly DirectToolDescriptor[] = [
   { name: 'code_branch_inspect', accessKind: 'collab', compactCategory: 'dev_code', untrustedOutput: false, readOnlyCollab: true },
   { name: 'artifact_inspect', accessKind: 'collab', compactCategory: 'dev_code', untrustedOutput: false, readOnlyCollab: true },
   { name: 'a2a_list_peers', accessKind: 'collab', compactCategory: 'a2a', untrustedOutput: true, readOnlyCollab: true },
-  { name: 'a2a_delegate', accessKind: 'collab', compactCategory: 'a2a', untrustedOutput: true }
+  { name: 'a2a_delegate', accessKind: 'collab', compactCategory: 'a2a', untrustedOutput: true },
+  { name: 'subordinate_inspect', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false, managerOnly: true, readOnlyCollab: true },
+  { name: 'subordinate_write', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false, managerOnly: true },
+  { name: 'governance_matrix', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false, readOnlyCollab: true }
 ]
 
 export class DirectToolRegistry {

@@ -2776,6 +2776,8 @@
         "event_rule.delete": "刪除事件聯動規則",
         "bot.org.assign": "調整組織架構",
         "bot.configure": "設定下級員工",
+        "bot.private_memory.write": "更新下級私有記憶",
+        "bot.private_skill.write": "更新下級私有技能",
         "bot.create": "建立下級員工",
         "department": {
           "upsert": "建立或更新部門",
@@ -2827,7 +2829,19 @@
         "impactA2aInvoke": "跨團隊 A2A 委派會將脫敏後的請求傳送給外部協作團隊，發出後無法自動回滾。",
         "impactFileWrite": "執行前將自動儲存修改前快照，支援在稽核紀錄中一鍵復原原檔案。",
         "impactFileDelete": "刪除前將自動儲存快照（2 MB 以內），支援一鍵復原遭刪檔案。",
-        "impactGitCommit": "僅在隔離程式碼分支產生本機提交（絕不推送主分支），支援在稽核紀錄中安全撤銷。"
+        "impactGitCommit": "僅在隔離程式碼分支產生本機提交（絕不推送主分支），支援在稽核紀錄中安全撤銷。",
+        "approveAndActivate": "批准生效",
+        "stagedDiffHeading": "變更對比（修改前 → 批准後將生效的新版本）",
+        "stagedDiffShow": "檢視變更對比",
+        "stagedDiffHide": "收合對比",
+        "stagedBeforeLabel": "修改前（目前線上版本）",
+        "stagedAfterLabel": "批准後將生效的新版本",
+        "stagedEmpty": "（空 / 新建檔案）",
+        "stagedCleared": "（已清空）",
+        "artifactSoul": "SOUL.md",
+        "artifactDescription": "一句話簡介",
+        "artifactPrivateMemory": "私有記憶",
+        "artifactPrivateSkill": "私有技能"
       },
       "externalCli": {
         "allowedToast": "已放行該外部 CLI 工具呼叫。",

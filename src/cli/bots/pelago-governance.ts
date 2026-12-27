@@ -14,6 +14,7 @@ import type { CommandHandler } from '../dispatch/dispatch'
 import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { callBots, findBot } from './bot'
+import { formatStagedWriteCliOutput, type StagedWriteCliResponse } from './pelago-subordinate-cli'
 
 export function pelagoCliBotCaller(): { callerSessionId?: string; botToken?: string } {
   const callerSessionId = readInjectedAgentSessionId()
@@ -251,6 +252,8 @@ export const PELAGO_GOVERNANCE_HANDLERS: Record<string, CommandHandler> = {
         ? rawSoul
         : undefined
     const appendSoul = getOptionalStringFlag(flags, 'append-soul')
+    const rawDesc = flags.get('description')
+    const description = typeof rawDesc === 'string' ? rawDesc.trim() : undefined
     const paused = parseBoolFlag(getOptionalStringFlag(flags, 'paused'), '--paused')
     const inheritSharedSoul = parseBoolFlag(
       getOptionalStringFlag(flags, 'inherit-soul'),
@@ -267,6 +270,7 @@ export const PELAGO_GOVERNANCE_HANDLERS: Record<string, CommandHandler> = {
     if (
       soulText === undefined &&
       appendSoul === undefined &&
+      description === undefined &&
       paused === undefined &&
       inheritSharedSoul === undefined &&
       inheritSharedMemory === undefined &&
@@ -274,29 +278,26 @@ export const PELAGO_GOVERNANCE_HANDLERS: Record<string, CommandHandler> = {
     ) {
       throw new RuntimeClientError(
         'invalid_argument',
-        'Provide at least one configuration flag (e.g. --soul, --append-soul, --paused, --inherit-soul).'
+        'Provide at least one configuration flag (e.g. --soul, --append-soul, --description, --paused, --inherit-soul).'
       )
     }
     const reason = getOptionalStringFlag(flags, 'reason')
-    const res = await callBots<{
-      bot?: { name: string }
-      pendingApproval?: boolean
-      proposal?: { proposalId: string }
-    }>(client, 'bots.org.configureBot', {
+    const dryRun = flags.has('dry-run')
+    const res = await callBots<StagedWriteCliResponse>(client, 'bots.org.configureBot', {
       botId: target.id,
       ...(soulText !== undefined ? { soulText } : {}),
       ...(appendSoul !== undefined ? { appendSoul } : {}),
+      ...(description !== undefined ? { description: description || null } : {}),
       ...(paused !== undefined ? { paused } : {}),
       ...(inheritSharedSoul !== undefined ? { inheritSharedSoul } : {}),
       ...(inheritSharedMemory !== undefined ? { inheritSharedMemory } : {}),
       ...(inheritSharedSkills !== undefined ? { inheritSharedSkills } : {}),
+      ...(dryRun ? { dryRun: true } : {}),
       ...pelagoCliBotCaller(),
       ...(reason ? { reason } : {})
     })
     printResult(res, json, (val) =>
-      val.pendingApproval
-        ? `Queued subordinate config change for owner approval (${val.proposal?.proposalId ?? 'pending'}).`
-        : `Configured bot ${val.bot?.name ?? target.name}.`
+      formatStagedWriteCliOutput(val, `Configured bot ${val.bot?.name ?? target.name}.`)
     )
   }
 }

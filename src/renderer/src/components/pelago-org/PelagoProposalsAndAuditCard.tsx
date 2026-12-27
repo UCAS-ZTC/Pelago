@@ -16,6 +16,10 @@ import type {
 } from '../../../../shared/ztc-bots/pelago-governance-contract'
 import { PelagoGovernanceAuditCard } from './PelagoGovernanceAuditCard'
 import {
+  extractStagedWritePreview,
+  PelagoStagedWriteDiffPreview
+} from './PelagoStagedWriteDiffPreview'
+import {
   extractExecutionProposalPreview,
   formatGovernanceDateTime,
   formatGovernanceReason,
@@ -192,6 +196,7 @@ export function PelagoProposalsAndAuditCard({
               const display = formatGovernanceRecordDisplay(item, t)
               const irreversible = isGovernanceProposalIrreversible(item)
               const execPreview = extractExecutionProposalPreview(item)
+              const hasStagedDiff = extractStagedWritePreview(item).length > 0
               const localizedReason = formatGovernanceReason(item.reason, irreversible, t)
               return (
                 <div
@@ -250,7 +255,11 @@ export function PelagoProposalsAndAuditCard({
                         ) : (
                           <Check className="size-3" aria-hidden />
                         )}
-                        <span>{t('ztc.org.proposals.approve', 'Approve')}</span>
+                        <span>
+                          {hasStagedDiff
+                            ? t('ztc.org.proposals.approveAndActivate', 'Approve & Activate')
+                            : t('ztc.org.proposals.approve', 'Approve')}
+                        </span>
                       </Button>
                       <Button
                         type="button"
@@ -290,6 +299,7 @@ export function PelagoProposalsAndAuditCard({
                       {execPreview}
                     </pre>
                   ) : null}
+                  {hasStagedDiff ? <PelagoStagedWriteDiffPreview proposal={item} /> : null}
                   {localizedReason ? (
                     <div className="min-w-0 break-words text-2xs text-muted-foreground">
                       {localizedReason}

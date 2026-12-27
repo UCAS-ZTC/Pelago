@@ -1,5 +1,4 @@
 // Approved proposal execution helpers for `bot.org.assign` and `bot.configure`.
-import { join } from 'node:path'
 import { BotLaunchSchema } from '../../../shared/bots/bot-launch'
 import { BOT_AGENTS, type BotAgent } from '../../../shared/bots/bot-record-schemas'
 import { isManagedModelFabricAgent } from '../../../shared/model-fabric/model-fabric-harness-capabilities'
@@ -12,13 +11,19 @@ import { ztcBotSharedSkillsEnabled } from '../../../shared/ztc-bots/ztc-shared-b
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { InvalidArgumentError } from '../../runtime/rpc/core'
 import { dropUnreadBotRequests } from '../../runtime/rpc/methods/orchestration/messaging/bot-request-outcome'
-import { botHomeFolder, localBotHomeFilesystem } from '../bot-home'
+import { botHomeFolder } from '../bot-home'
 import { linkBotOwnSkills } from '../bot-own-skills'
 import { releaseHeldBotMail } from '../bot-paused-mail'
 import { syncBotActiveSessionsAfterModelUpdate } from '../pelago-bot-provider-switch'
 import { syncZtcSharedSkillsForBot } from '../ztc-shared/ztc-shared-defaults-and-skills'
 import { syncAffectedPelagoDepartmentChannels } from './pelago-department-channel-sync'
 import { buildBotOrgRecord } from './pelago-department-mutations'
+import { readBotHomeRegularFileSafe } from './pelago-subordinate-read'
+import {
+  assertNoSecretsInStagedWrite,
+  verifyStagedArtifactCas,
+  writeBotHomeRegularFileSafe
+} from './pelago-subordinate-staged-write'
 import { invalidatePelagoDirectMcpForBot } from '../../pelago-direct/pelago-direct-mcp-registry'
 
 export type BotGovernanceApplyResult = {
@@ -97,8 +102,39 @@ export async function applyApprovedBotConfigureProposal(
   if (!prev) {
     throw new InvalidArgumentError(`Bot not found: ${botId}`)
   }
-  const soulPath = join(botHomeFolder(prev), 'SOUL.md')
-  const prevSoul = await localBotHomeFilesystem.readText(soulPath)
+  const home = botHomeFolder(prev)
+  const liveSoulFile = await readBotHomeRegularFileSafe(home, ['SOUL.md'])
+  const prevSoul = liveSoulFile.exists ? liveSoulFile.text : null
+  const prevDescription = prev.description?.trim() ?? ''
+  const stagedArtifacts = Array.isArray(payload.stagedArtifacts)
+    ? (payload.stagedArtifacts as { artifactKind?: string; baseSha256?: string; targetLabel?: string }[])
+    : []
+  for (const staged of stagedArtifacts) {
+    if (staged.artifactKind === 'soul' && typeof staged.baseSha256 === 'string') {
+      verifyStagedArtifactCas(liveSoulFile.text, staged.baseSha256, 'SOUL.md')
+    } else if (staged.artifactKind === 'description' && typeof staged.baseSha256 === 'string') {
+      verifyStagedArtifactCas(prevDescription, staged.baseSha256, 'description')
+    }
+  }
+  if (stagedArtifacts.length === 0 && typeof payload.baseSha256 === 'string') {
+    if (payload.artifactKind === 'description') {
+      verifyStagedArtifactCas(prevDescription, payload.baseSha256, 'description')
+    } else if (typeof payload.soulText === 'string') {
+      verifyStagedArtifactCas(liveSoulFile.text, payload.baseSha256, 'SOUL.md')
+    }
+  }
+  const nextDescription =
+    payload.description === null
+      ? null
+      : typeof payload.description === 'string'
+        ? payload.description.trim()
+        : undefined
+  if (typeof payload.soulText === 'string') {
+    await assertNoSecretsInStagedWrite(payload.soulText, 'SOUL.md')
+  }
+  if (typeof nextDescription === 'string' && nextDescription) {
+    await assertNoSecretsInStagedWrite(nextDescription, 'description')
+  }
   let parsedAgent: BotAgent | undefined
   if (payload.agent !== undefined) {
     if (
@@ -138,6 +174,7 @@ export async function applyApprovedBotConfigureProposal(
       launchByAgent: b.launchByAgent ?? null,
       modelFabric: b.modelFabric ?? null,
       soulText: soul,
+      description: b.description ?? null,
       paused: b.paused ?? false,
       inheritSharedSoul: b.inheritSharedSoul ?? true,
       inheritSharedMemory: b.inheritSharedMemory ?? true,
@@ -148,6 +185,7 @@ export async function applyApprovedBotConfigureProposal(
     ...(parsedAgent !== undefined ? { agent: parsedAgent } : {}),
     ...(parsedLaunch !== undefined ? { launch: parsedLaunch } : {}),
     ...(parsedFabric !== undefined ? { modelFabric: parsedFabric } : {}),
+    ...(nextDescription !== undefined ? { description: nextDescription } : {}),
     ...(typeof payload.paused === 'boolean' ? { paused: payload.paused } : {}),
     ...(typeof payload.inheritSharedSoul === 'boolean'
       ? { inheritSharedSoul: payload.inheritSharedSoul }
@@ -181,7 +219,7 @@ export async function applyApprovedBotConfigureProposal(
     }).catch(() => undefined)
   }
   if (typeof payload.soulText === 'string') {
-    await localBotHomeFilesystem.writeText(soulPath, payload.soulText)
+    await writeBotHomeRegularFileSafe(home, ['SOUL.md'], payload.soulText)
   }
   if (payload.paused === true) {
     await dropUnreadBotRequests(runtime, botId, 'paused')

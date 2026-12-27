@@ -261,6 +261,8 @@ export const BotSchema = lazyZodSchema(() =>
     templateNameShown: BotNameSchema.optional().catch(undefined),
     /** Pelago hierarchical role, reporting manager, and per-bot governance overrides. */
     org: PelagoBotOrgSchema.optional().catch(undefined),
+    /** Optional one-line roster description / role positioning summary synced with roster views. */
+    description: z.string().trim().max(240).optional().catch(undefined),
     createdAt: z.number(),
     updatedAt: z.number()
   })

@@ -19,7 +19,16 @@ import {
   PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOL_NAMES,
   PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOLS
 } from './pelago-direct-collab-tool-defs-dev'
-export { isPelagoDirectA2aToolName, isPelagoDirectDevAndArtifactToolName }
+import {
+  isPelagoDirectSubordinateToolName,
+  PELAGO_DIRECT_SUBORDINATE_TOOL_NAMES,
+  PELAGO_DIRECT_SUBORDINATE_TOOLS
+} from './pelago-direct-collab-tool-defs-subordinate'
+export {
+  isPelagoDirectA2aToolName,
+  isPelagoDirectDevAndArtifactToolName,
+  isPelagoDirectSubordinateToolName
+}
 
 export const PELAGO_DIRECT_COLLAB_TOOL_NAMES = [
   'delegation_dispatch', 'delegation_report', 'delegation_escalate', 'delegation_action',
@@ -27,7 +36,8 @@ export const PELAGO_DIRECT_COLLAB_TOOL_NAMES = [
   'pipeline_list', 'pipeline_run', 'pipeline_run_status',
   'shared_memory_read', 'shared_memory_write', 'im_send_file', 'draft_email',
   ...PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOL_NAMES,
-  ...PELAGO_DIRECT_A2A_TOOL_NAMES
+  ...PELAGO_DIRECT_A2A_TOOL_NAMES,
+  ...PELAGO_DIRECT_SUBORDINATE_TOOL_NAMES
 ] as const
 
 export type PelagoDirectCollabToolName = (typeof PELAGO_DIRECT_COLLAB_TOOL_NAMES)[number]
@@ -241,7 +251,8 @@ export const PELAGO_DIRECT_COLLAB_TOOLS: readonly ModelFabricIrTool[] = [
   },
   ...PELAGO_DIRECT_PIPELINE_AND_MEMORY_TOOLS,
   ...PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOLS,
-  ...PELAGO_DIRECT_A2A_TOOLS
+  ...PELAGO_DIRECT_A2A_TOOLS,
+  ...PELAGO_DIRECT_SUBORDINATE_TOOLS
 ]
 
 /** Selects role- and mode-scoped native collaboration tools for a bot-home or workspace-bound persona session. */

@@ -35,6 +35,7 @@ export type PelagoGovernanceRequest = {
   /** True when `bot.configure` changes a bot's permanent default `agent` or `launch` model. */
   touchesDefaultModel?: boolean
   touchesSoul?: boolean
+  touchesDescription?: boolean
   touchesPaused?: boolean
   touchesSharedInheritance?: boolean
   /** True when an event action (e.g. `events.replay`) requires global `manageEventRules` authority. */

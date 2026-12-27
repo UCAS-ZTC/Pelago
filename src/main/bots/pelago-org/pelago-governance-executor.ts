@@ -24,6 +24,7 @@ import {
   applyApprovedBotConfigureProposal,
   applyApprovedBotOrgAssignProposal
 } from './pelago-governance-bot-apply'
+import { applyApprovedSubordinateStagedWriteProposal } from './pelago-subordinate-staged-write'
 import { applyApprovedPipelineProposal } from '../pelago-pipelines/pelago-pipeline-governance-apply'
 import { applyApprovedSharedMemoryProposal } from './pelago-shared-memory-governance'
 import { resumeApprovedExecutionProposal } from './pelago-governance-exec-resume'
@@ -145,6 +146,14 @@ export async function applyApprovedPelagoProposal(
     }
     case 'bot.configure': {
       const applied = await applyApprovedBotConfigureProposal(runtime, proposal, payload)
+      beforeJson = applied.beforeJson
+      afterJson = applied.afterJson
+      auditTargetId = applied.auditTargetId
+      break
+    }
+    case 'bot.private_memory.write':
+    case 'bot.private_skill.write': {
+      const applied = await applyApprovedSubordinateStagedWriteProposal(runtime, proposal, payload)
       beforeJson = applied.beforeJson
       afterJson = applied.afterJson
       auditTargetId = applied.auditTargetId

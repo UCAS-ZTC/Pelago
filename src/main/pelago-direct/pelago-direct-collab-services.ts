@@ -36,6 +36,11 @@ import {
   runCollabPipeline
 } from './pelago-direct-collab-pipeline-ops'
 import {
+  getCollabGovernanceMatrix,
+  inspectCollabSubordinate,
+  writeCollabSubordinate
+} from './pelago-direct-collab-subordinate-ops'
+import {
   registerPelagoDirectRuntimeRecipientPredicate,
   replyCollabTeammateMessage,
   sendCollabTeammateMessage
@@ -241,6 +246,17 @@ export function createPelagoDirectCollabServices(
         caller.sessionId,
         input,
         signal
-      )
+      ),
+    inspectSubordinate: async (caller, input) =>
+      inspectCollabSubordinate(runtime, await requireVerifiedOwnerBot(runtime, caller), input),
+    writeSubordinate: async (caller, input) =>
+      writeCollabSubordinate(
+        runtime,
+        await requireVerifiedOwnerBot(runtime, caller),
+        caller.sessionId,
+        input
+      ),
+    getGovernanceMatrix: async (caller, input) =>
+      getCollabGovernanceMatrix(runtime, await requireVerifiedOwnerBot(runtime, caller), input)
   }
 }

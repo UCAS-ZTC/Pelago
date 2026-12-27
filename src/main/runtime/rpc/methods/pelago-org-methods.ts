@@ -29,6 +29,7 @@ import { PELAGO_ORG_AUDIT_METHODS } from './pelago-org-audit-methods'
 import { getContextBotCliAuth } from '../server/bot-cli-auth-tokens'
 import { PELAGO_CONFIGURE_BOT_METHOD } from './pelago-org-configure-method'
 import { PELAGO_ORG_HOTSPOT_TEAM_METHOD } from './pelago-org-hotspot-method'
+import { PELAGO_ORG_SUBORDINATE_METHODS } from './pelago-org-subordinate-methods'
 import { defineMethod, InvalidArgumentError } from '../core'
 import { ScreenAskConflictError } from '../../../../shared/approvals/screen-ask-id'
 import { agentHookServer } from '../../../agent-hooks/server/agent-hook-server'
@@ -232,6 +233,7 @@ export const PELAGO_ORG_METHODS = [
   }),
 
   PELAGO_CONFIGURE_BOT_METHOD,
+  ...PELAGO_ORG_SUBORDINATE_METHODS,
   PELAGO_ORG_HOTSPOT_TEAM_METHOD,
   ...PELAGO_DEPARTMENT_METHODS,
 

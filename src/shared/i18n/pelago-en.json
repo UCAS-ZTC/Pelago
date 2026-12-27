@@ -375,7 +375,19 @@
         "impactGitCommit": "Creates a local commit on the isolated branch (safely revertible via Audit Rollback; never pushes to main).",
         "approvedToast": "Approved and executed.",
         "rejectedToast": "Approval request rejected.",
-        "staleConflictToast": "Approval prompt changed or expired (409 conflict) — refreshed list to prevent approving the wrong command."
+        "staleConflictToast": "Approval prompt changed or expired (409 conflict) — refreshed list to prevent approving the wrong command.",
+        "approveAndActivate": "Approve & Activate",
+        "stagedDiffHeading": "Staged Diff (Before -> New Version Upon Approval)",
+        "stagedDiffShow": "Compare Changes",
+        "stagedDiffHide": "Hide Diff",
+        "stagedBeforeLabel": "Before (Current Live)",
+        "stagedAfterLabel": "After (Activates Upon Approval)",
+        "stagedEmpty": "(empty / new file)",
+        "stagedCleared": "(cleared)",
+        "artifactSoul": "SOUL.md",
+        "artifactDescription": "Description",
+        "artifactPrivateMemory": "Private Memory",
+        "artifactPrivateSkill": "Private Skill"
       },
       "externalCli": {
         "allowedToast": "CLI tool call allowed.",
@@ -398,7 +410,9 @@
         "exec.web_access": "Controlled Web Access",
         "exec.vault_proxy": "Controlled Vault Proxy",
         "exec.browser_action": "Controlled Browser Action",
-        "exec.a2a_invoke": "Cross-Team A2A Delegation"
+        "exec.a2a_invoke": "Cross-Team A2A Delegation",
+        "bot.private_memory.write": "Update Subordinate Private Memory",
+        "bot.private_skill.write": "Update Subordinate Private Skill"
       },
       "dispatchDialog": {
         "batchLabel": "Batch ID (optional)",

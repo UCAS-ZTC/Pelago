@@ -1,6 +1,7 @@
 // Argument parser and dispatcher for Pelago Direct's native coding, workspace, and artifact tools.
 import type { PelagoVerificationVerdict } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { PelagoDirectDevAndArtifactToolName } from './pelago-direct-collab-tool-defs-dev'
+import type { PelagoDirectSubordinateToolName } from './pelago-direct-collab-tool-defs-subordinate'
 import type {
   PelagoDirectCollabCaller,
   PelagoDirectCollabMetricInput,
@@ -202,6 +203,63 @@ export async function executeDirectDevAndArtifactCollabTool(
         ]),
         limit: optBoundedInt(args, 'limit', 1, 40),
         includeClaims: args.include_claims !== false
+      })
+    }
+  }
+}
+
+export async function executeDirectSubordinateCollabTool(
+  name: PelagoDirectSubordinateToolName,
+  args: Record<string, unknown>,
+  caller: PelagoDirectCollabCaller,
+  services: PelagoDirectCollabServices
+): Promise<Record<string, unknown>> {
+  switch (name) {
+    case 'subordinate_inspect': {
+      if (!services.inspectSubordinate) {
+        throw new Error('Subordinate inspect service is unavailable in this session.')
+      }
+      return services.inspectSubordinate(caller, {
+        bot: reqBoundedStr(args, 'bot', 120),
+        includeMemory: args.include_memory === true,
+        includeSkills: args.include_skills === true,
+        skillName: optBoundedStr(args, 'skill', 64),
+        topicName: optBoundedStr(args, 'topic', 64)
+      })
+    }
+    case 'subordinate_write': {
+      if (!services.writeSubordinate) {
+        throw new Error('Subordinate staged-write service is unavailable in this session.')
+      }
+      const target = optEnum(args, 'target', [
+        'soul',
+        'description',
+        'private_memory',
+        'private_skill'
+      ] as const)
+      if (!target) {
+        throw new Error(
+          'Argument "target" must be "soul", "description", "private_memory", or "private_skill".'
+        )
+      }
+      return services.writeSubordinate(caller, {
+        bot: reqBoundedStr(args, 'bot', 120),
+        target,
+        mode: optEnum(args, 'mode', ['replace', 'append'] as const),
+        content: reqBoundedStr(args, 'content', 120_000),
+        topic: optBoundedStr(args, 'topic', 64),
+        skill: optBoundedStr(args, 'skill', 64),
+        reason: optBoundedStr(args, 'reason', 400),
+        dryRun: args.dry_run === true,
+        expectedBaseSha256: optBoundedStr(args, 'expected_base_sha256', 64)
+      })
+    }
+    case 'governance_matrix': {
+      if (!services.getGovernanceMatrix) {
+        throw new Error('Governance matrix service is unavailable in this session.')
+      }
+      return services.getGovernanceMatrix(caller, {
+        bot: optBoundedStr(args, 'bot', 120)
       })
     }
   }

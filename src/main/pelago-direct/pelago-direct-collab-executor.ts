@@ -9,6 +9,7 @@ import {
 import type { ZtcCardStatus } from '../../shared/ztc-cards/ztc-card-types'
 import {
   executeDirectDevAndArtifactCollabTool,
+  executeDirectSubordinateCollabTool,
   optBoundedInt,
   optBoundedStr,
   optEnum,
@@ -169,9 +170,7 @@ export async function executeDirectCollabTool(
         break
       }
       case 'pipeline_list':
-        result = await ctx.services.listPipelines(caller, {
-          enabledOnly: args.enabled_only !== false
-        })
+        result = await ctx.services.listPipelines(caller, { enabledOnly: args.enabled_only !== false })
         break
       case 'pipeline_run':
         result = await ctx.services.runPipeline(caller, {
@@ -189,27 +188,19 @@ export async function executeDirectCollabTool(
         break
       case 'shared_memory_read': {
         const scope = optEnum(args, 'scope', ['company', 'department'] as const)
-        if (!scope) {
-          throw new Error('Argument "scope" must be "company" or "department".')
-        }
+        if (!scope) { throw new Error('Argument "scope" must be "company" or "department".') }
         result = await ctx.services.readSharedMemory(caller, {
-          scope,
-          departmentId: optBoundedStr(args, 'department_id', 80),
-          query: optBoundedStr(args, 'query', 240)
+          scope, departmentId: optBoundedStr(args, 'department_id', 80), query: optBoundedStr(args, 'query', 240)
         })
         break
       }
       case 'shared_memory_write': {
         const scope = optEnum(args, 'scope', ['company', 'department'] as const)
-        if (!scope) {
-          throw new Error('Argument "scope" must be "company" or "department".')
-        }
+        if (!scope) { throw new Error('Argument "scope" must be "company" or "department".') }
         result = await ctx.services.writeSharedMemory(caller, {
-          scope,
-          mode: optEnum(args, 'mode', ['append', 'replace'] as const) ?? 'append',
+          scope, mode: optEnum(args, 'mode', ['append', 'replace'] as const) ?? 'append',
           text: reqBoundedStr(args, 'text', scope === 'company' ? 2_000 : 120_000),
-          departmentId: optBoundedStr(args, 'department_id', 80),
-          reason: optBoundedStr(args, 'reason', 500),
+          departmentId: optBoundedStr(args, 'department_id', 80), reason: optBoundedStr(args, 'reason', 500),
           artifactId: optBoundedStr(args, 'artifact_id', 120)
         })
         break
@@ -243,6 +234,11 @@ export async function executeDirectCollabTool(
       case 'code_branch_inspect':
       case 'artifact_inspect':
         result = await executeDirectDevAndArtifactCollabTool(name, args, caller, ctx.services)
+        break
+      case 'subordinate_inspect':
+      case 'subordinate_write':
+      case 'governance_matrix':
+        result = await executeDirectSubordinateCollabTool(name, args, caller, ctx.services)
         break
       case 'a2a_list_peers': {
         if (!ctx.services.listA2aPeers) {

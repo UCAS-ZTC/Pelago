@@ -136,15 +136,28 @@ export function extractGovernanceDetailHint(
     }
     case 'bot.create':
     case 'bot.configure':
+    case 'bot.private_memory.write':
+    case 'bot.private_skill.write':
     case 'bot.org.assign': {
       const name =
+        cleanSnippet(payload?.targetBotName) ??
         cleanSnippet(payload?.name) ??
         cleanSnippet(payload?.botName) ??
         cleanSnippet(after?.name) ??
         extractQuotedName(strippedSummary) ??
-        /^Configure(?:d)?\s+([^\s(:]+)/i.exec(strippedSummary)?.[1] ??
+        /^(?:Configure(?:d)?|Write|Updated)\s+([^\s(:]+)/i.exec(strippedSummary)?.[1] ??
         /^(?:Update org assignment for|Assigned)\s+([^\s(:]+)/i.exec(strippedSummary)?.[1] ??
         target
+      const targetLabel =
+        cleanSnippet(payload?.targetLabel, 48) ?? cleanSnippet(after?.targetLabel, 48)
+      if (
+        (record.action === 'bot.private_memory.write' ||
+          record.action === 'bot.private_skill.write') &&
+        name &&
+        targetLabel
+      ) {
+        return `${name} · ${targetLabel}`
+      }
       const role =
         cleanSnippet(payload?.role) ??
         cleanSnippet(readNestedObject(after, 'org')?.role) ??

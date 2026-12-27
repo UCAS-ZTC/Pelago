@@ -1,5 +1,4 @@
 // Audit rollback helper for `bot.configure` governance entries.
-import { join } from 'node:path'
 import { BotLaunchSchema, type BotLaunch } from '../../../shared/bots/bot-launch'
 import { BOT_AGENTS, type BotAgent } from '../../../shared/bots/bot-record-schemas'
 import { modelFabricSelectionsEqual } from '../../../shared/model-fabric/model-fabric-identifiers'
@@ -9,11 +8,12 @@ import { ztcBotSharedSkillsEnabled } from '../../../shared/ztc-bots/ztc-shared-b
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { InvalidArgumentError } from '../../runtime/rpc/core'
 import { dropUnreadBotRequests } from '../../runtime/rpc/methods/orchestration/messaging/bot-request-outcome'
-import { botHomeFolder, localBotHomeFilesystem } from '../bot-home'
+import { botHomeFolder } from '../bot-home'
 import { linkBotOwnSkills } from '../bot-own-skills'
 import { releaseHeldBotMail } from '../bot-paused-mail'
 import { syncBotActiveSessionsAfterModelUpdate } from '../pelago-bot-provider-switch'
 import { syncZtcSharedSkillsForBot } from '../ztc-shared/ztc-shared-defaults-and-skills'
+import { writeBotHomeRegularFileSafe } from './pelago-subordinate-staged-write'
 
 export async function rollbackBotConfigureAudit(
   runtime: OrcaRuntimeService,
@@ -80,11 +80,18 @@ export async function rollbackBotConfigureAudit(
   const prevInheritSharedSoul = prevInheritFlag('inheritSharedSoul')
   const prevInheritSharedMemory = prevInheritFlag('inheritSharedMemory')
   const prevInheritSharedSkills = prevInheritFlag('inheritSharedSkills')
+  const prevDescription =
+    before.description === null
+      ? null
+      : typeof before.description === 'string'
+        ? before.description
+        : undefined
   const restored = await runtime.bots.update(audit.targetId, {
     ...(prevAgent !== undefined ? { agent: prevAgent } : {}),
     ...(prevLaunch !== undefined ? { launch: prevLaunch } : {}),
     ...(prevFabric !== undefined ? { modelFabric: prevFabric } : {}),
     ...(launchByAgentPatch !== undefined ? { launchByAgent: launchByAgentPatch } : {}),
+    ...(prevDescription !== undefined ? { description: prevDescription } : {}),
     ...(typeof before.paused === 'boolean' ? { paused: before.paused } : {}),
     ...(prevInheritSharedSoul !== undefined ? { inheritSharedSoul: prevInheritSharedSoul } : {}),
     ...(prevInheritSharedMemory !== undefined ? { inheritSharedMemory: prevInheritSharedMemory } : {}),
@@ -125,6 +132,6 @@ export async function rollbackBotConfigureAudit(
     }).catch(() => undefined)
   }
   if (typeof before.soulText === 'string') {
-    await localBotHomeFilesystem.writeText(join(botHomeFolder(target), 'SOUL.md'), before.soulText)
+    await writeBotHomeRegularFileSafe(botHomeFolder(target), ['SOUL.md'], before.soulText)
   }
 }

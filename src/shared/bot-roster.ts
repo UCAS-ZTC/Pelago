@@ -67,17 +67,32 @@ export function botAddressArgument(name: string): string {
   return /^[\w.@-]+$/u.test(name) ? address : `"${address.replace(/(["\\$`])/g, '\\$1')}"`
 }
 
-/** What a bot is for, from SOUL.md: its first paragraph, cut at a word near the cap. */
-export function soulSpecialty(soul: string | null): string | null {
-  const description = soul ? soulDescription(soul) : null
+/** Clamps a single-line bot description to BOT_SPECIALTY_MAX_LENGTH whole Unicode characters. */
+export function clampBotSpecialty(raw: string | null | undefined): string | null {
+  const trimmed = raw?.trim() ?? ''
+  if (!trimmed) {
+    return null
+  }
   // Whole characters, so a cut never splits one.
-  const chars = description ? Array.from(description.replace(/\p{Cc}/gu, ' ')) : []
-  if (!description || chars.length <= BOT_SPECIALTY_MAX_LENGTH) {
-    return description ? chars.join('') : null
+  const chars = Array.from(trimmed.replace(/\p{Cc}/gu, ' '))
+  if (chars.length <= BOT_SPECIALTY_MAX_LENGTH) {
+    return chars.join('').trim() || null
   }
   const cut = chars.slice(0, BOT_SPECIALTY_MAX_LENGTH - 1).join('')
   const space = cut.lastIndexOf(' ')
   return `${(space > BOT_SPECIALTY_MAX_LENGTH / 2 ? cut.slice(0, space) : cut).trimEnd()}…`
+}
+
+/** What a bot is for, preferring explicit `description` over SOUL.md's first paragraph. */
+export function soulSpecialty(
+  soul: string | null,
+  descriptionOverride?: string | null
+): string | null {
+  const explicit = clampBotSpecialty(descriptionOverride)
+  if (explicit) {
+    return explicit
+  }
+  return clampBotSpecialty(soul ? soulDescription(soul) : null)
 }
 
 /** A bot's line in the list, but for what it is for, which is read from its home. */

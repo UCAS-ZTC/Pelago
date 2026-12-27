@@ -174,15 +174,24 @@ export function evaluatePelagoGovernanceAccess(
       : deny(`${bot.name} can only edit MEMORY.md for a department it leads.`)
   }
 
-  // Subordinate configuration & org updates
-  if (action === 'bot.configure' || action === 'bot.org.assign') {
+  // Subordinate configuration, org updates, and staged private memory / skill writes
+  if (
+    action === 'bot.configure' ||
+    action === 'bot.org.assign' ||
+    action === 'bot.private_memory.write' ||
+    action === 'bot.private_skill.write'
+  ) {
     const isSelf = Boolean(targetBotId && targetBotId === bot.id)
     const isSubordinate = Boolean(
       targetBotId && isOrgAncestor(input.bots, bot.id, targetBotId, input.departments)
     )
     if (action === 'bot.configure' && isSelf) {
-      if (input.request.touchesPaused || input.request.touchesSharedInheritance) {
-        return deny(`${bot.name} cannot change its own pause state or shared inheritance flags.`)
+      if (
+        input.request.touchesPaused ||
+        input.request.touchesSharedInheritance ||
+        input.request.touchesDescription
+      ) {
+        return deny(`${bot.name} cannot change its own pause state, description, or shared inheritance flags.`)
       }
       const ownSoul = hasDelegationGrant(delegation, 'manage_own_soul')
       if (input.request.touchesSoul && !ownSoul) {
@@ -203,6 +212,15 @@ export function evaluatePelagoGovernanceAccess(
       (isSubordinate || (auth.role === 'chief' && targetBotId && !isSelf))
     if (!canManage) {
       return deny(`${bot.name} can only configure bots inside its subordinate reporting tree.`)
+    }
+    if (action === 'bot.private_memory.write' || action === 'bot.private_skill.write') {
+      // Hierarchical subordinate writes ALWAYS stage the written version for founder approval to activate.
+      return {
+        verdict: 'propose',
+        ...authMeta,
+        authorizedByBotId: null,
+        delegationId: null
+      }
     }
     if (action === 'bot.org.assign' && auth.role !== 'chief') {
       if (input.request.touchesDepartment && !auth.manageSharedHub) {
@@ -229,7 +247,11 @@ export function evaluatePelagoGovernanceAccess(
         }
       }
     }
+    const requiresStagedApproval =
+      action === 'bot.configure' &&
+      Boolean(input.request.touchesSoul || input.request.touchesDescription)
     const requiresApproval =
+      requiresStagedApproval ||
       auth.requiresOwnerApprovalForGlobalConfig ||
       (action === 'bot.configure' &&
         Boolean(input.request.touchesDefaultModel) &&

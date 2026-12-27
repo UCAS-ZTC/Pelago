@@ -209,6 +209,7 @@ export function applyBotUpdates(bot: Bot, updates: BotHostUpdates): Bot {
     modelPolicy,
     modelFabric,
     webAccessEnabled,
+    description,
     org,
     removeMember,
     removeMembers,
@@ -339,6 +340,11 @@ export function applyBotUpdates(bot: Bot, updates: BotHostUpdates): Bot {
     delete next.webAccessEnabled
   } else if (webAccessEnabled !== undefined) {
     next.webAccessEnabled = webAccessEnabled
+  }
+  if (description === null || (typeof description === 'string' && !description.trim())) {
+    delete next.description
+  } else if (description !== undefined) {
+    next.description = description.trim()
   }
   if (org === null) {
     delete next.org

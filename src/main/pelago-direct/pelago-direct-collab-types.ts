@@ -238,4 +238,32 @@ export type PelagoDirectCollabServices = {
     },
     signal?: AbortSignal
   ) => Promise<{ result: Record<string, unknown>; untrustedSourceLabel: string }>
+  inspectSubordinate?: (
+    caller: PelagoDirectCollabCaller,
+    input: {
+      bot: string
+      includeMemory?: boolean
+      includeSkills?: boolean
+      skillName?: string
+      topicName?: string
+    }
+  ) => Promise<Record<string, unknown>>
+  writeSubordinate?: (
+    caller: PelagoDirectCollabCaller,
+    input: {
+      bot: string
+      target: 'soul' | 'description' | 'private_memory' | 'private_skill'
+      mode?: 'replace' | 'append'
+      content: string
+      topic?: string
+      skill?: string
+      reason?: string
+      dryRun?: boolean
+      expectedBaseSha256?: string
+    }
+  ) => Promise<Record<string, unknown>>
+  getGovernanceMatrix?: (
+    caller: PelagoDirectCollabCaller,
+    input: { bot?: string }
+  ) => Promise<Record<string, unknown>>
 }

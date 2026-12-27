@@ -142,22 +142,55 @@ export const PELAGO_ORG_COMMAND_SPECS: CommandSpec[] = [
     allowedFlags: [...GLOBAL_FLAGS, 'dept', 'text', 'text-file', 'append', 'reason']
   },
   {
-    path: ['bot', 'configure'],
-    summary: 'Configure a subordinate bot SOUL.md, shared inheritance, or paused state',
+    path: ['bot', 'inspect'],
+    summary: 'Inspect a subordinate bot profile, SOUL.md, scrubbed private memory, and private skills',
     usage:
-      'orca bot configure --bot <name|id> [--soul <md> | --soul-file <path> | --append-soul <md>] [--inherit-soul true|false] [--inherit-memory true|false] [--inherit-skills true|false] [--paused true|false] [--reason <why>] [--json]',
+      'orca bot inspect --bot <name|id> [--include-memory] [--include-skills] [--skill <slug>] [--topic <slug>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'bot', 'include-memory', 'include-skills', 'skill', 'topic'],
+    booleanFlags: ['include-memory', 'include-skills']
+  },
+  {
+    path: ['bot', 'configure'],
+    summary: 'Configure or stage updates to a subordinate bot SOUL.md, description, shared inheritance, or paused state',
+    usage:
+      'orca bot configure --bot <name|id> [--soul <md> | --soul-file <path> | --append-soul <md>] [--description <str>] [--inherit-soul true|false] [--inherit-memory true|false] [--inherit-skills true|false] [--paused true|false] [--reason <why>] [--dry-run] [--json]',
     allowedFlags: [
       ...GLOBAL_FLAGS,
       'bot',
       'soul',
       'soul-file',
       'append-soul',
+      'description',
       'inherit-soul',
       'inherit-memory',
       'inherit-skills',
       'paused',
-      'reason'
-    ]
+      'reason',
+      'dry-run'
+    ],
+    booleanFlags: ['dry-run']
+  },
+  {
+    path: ['bot', 'memory-write'],
+    summary: 'Stage or apply an update to a subordinate bot private MEMORY.md or memory/<topic>.md',
+    usage:
+      'orca bot memory-write --bot <name|id> (--text <md> | --append <md> | --text-file <path>) [--topic <slug>] [--reason <why>] [--dry-run] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'bot', 'text', 'append', 'text-file', 'topic', 'reason', 'dry-run'],
+    booleanFlags: ['dry-run']
+  },
+  {
+    path: ['bot', 'skill-write'],
+    summary: 'Stage or apply an update to a subordinate bot private skills/<slug>/SKILL.md',
+    usage:
+      'orca bot skill-write --bot <name|id> --skill <slug> (--text <md> | --text-file <path>) [--reason <why>] [--dry-run] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'bot', 'skill', 'text', 'text-file', 'reason', 'dry-run'],
+    booleanFlags: ['dry-run']
+  },
+  {
+    path: ['bot', 'governance', 'matrix'],
+    summary: 'Inspect the live explainable governance permission matrix for the caller or a subordinate bot',
+    usage: 'orca bot governance matrix [--bot <name|id>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'bot']
   },
   {
     path: ['bot', 'dispatch'],

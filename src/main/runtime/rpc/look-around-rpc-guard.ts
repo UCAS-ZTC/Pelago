@@ -33,6 +33,8 @@ const LOOK_AROUND_BLOCKED_PELAGO_METHODS = new Set([
   'events.replay',
   'bots.org.assign',
   'bots.org.configureBot',
+  'bots.org.subordinate.memoryWrite',
+  'bots.org.subordinate.skillWrite',
   'bots.org.departments.upsert',
   'bots.org.departments.delete',
   'bots.org.departments.assign',
