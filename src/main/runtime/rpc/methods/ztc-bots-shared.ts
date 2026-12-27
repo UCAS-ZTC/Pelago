@@ -19,6 +19,16 @@ import {
   resolveCallerBotFromRpc
 } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import {
+  buildSharedDefaultsStagedPayload,
+  buildSharedSoulStagedPayload,
+  serializeScrubbedAuditSnapshot
+} from '../../../bots/pelago-org/pelago-shared-hub-governance'
+import {
+  assertNoSecretsInStagedWrite,
+  formatStagedWriteQueuedMessage,
+  sha256Utf8
+} from '../../../bots/pelago-org/pelago-subordinate-fs-safe'
+import {
   readZtcSharedSnapshot,
   writeZtcSharedSoul
 } from '../../../bots/ztc-shared/ztc-shared-bot-store'
@@ -94,6 +104,10 @@ export const ZTC_BOTS_SHARED_METHODS = [
           action: 'shared_defaults.set',
           touchesPrivilegePolicy
         })
+        const staged = buildSharedDefaultsStagedPayload(before, params.defaults)
+        if (gate.actorKind === 'bot') {
+          await assertNoSecretsInStagedWrite(staged.diff.afterContent, '_shared/defaults.json')
+        }
         if (gate.verdict === 'propose') {
           const proposal = await context.runtime.pelagoOrg.createProposal({
             actorBotId: gate.actorBot.id,
@@ -102,30 +116,38 @@ export const ZTC_BOTS_SHARED_METHODS = [
             delegationId: gate.delegationId,
             action: 'shared_defaults.set',
             targetId: '_shared/defaults.json',
-            summary: 'Update shared global bot defaults',
+            summary: `Update shared global bot defaults (${staged.diff.diffSummary})`,
             reason: params.reason ?? null,
-            payloadJson: JSON.stringify({ defaults: params.defaults })
+            payloadJson: JSON.stringify(staged.payload)
           })
-          return { defaults: before, pendingApproval: true, proposal }
+          return {
+            defaults: before,
+            pendingApproval: true,
+            staged: true,
+            proposal,
+            diffSummary: staged.diff.diffSummary,
+            baseSha256: staged.diff.baseSha256,
+            message: formatStagedWriteQueuedMessage(proposal.proposalId)
+          }
         }
         const next = await writeZtcSharedDefaults(
           mergeZtcSharedDefaultsPatch(before, params.defaults)
         )
         context.runtime.pelagoDesktopBriefing?.syncFromDefaults()
         context.runtime.notifyBotsChanged({ kinds: ['settings'] })
-        if (gate.actorKind === 'bot') {
+        if (typeof context.runtime.pelagoOrg?.recordAudit === 'function') {
           await context.runtime.pelagoOrg.recordAudit({
-            actorKind: 'bot',
-            actorBotId: gate.actorBot.id,
-            actorBotName: gate.actorBot.name,
+            actorKind: gate.actorKind,
+            actorBotId: gate.actorBot?.id ?? null,
+            actorBotName: gate.actorBot?.name ?? null,
             authorizedByBotId: gate.authorizedByBotId,
             delegationId: gate.delegationId,
             action: 'shared_defaults.set',
             targetId: '_shared/defaults.json',
             summary: 'Updated shared global bot defaults',
             reason: params.reason ?? null,
-            beforeJson: JSON.stringify({ defaults: before }),
-            afterJson: JSON.stringify({ defaults: next })
+            beforeJson: await serializeScrubbedAuditSnapshot({ defaults: before }),
+            afterJson: await serializeScrubbedAuditSnapshot({ defaults: next })
           })
         }
         return { defaults: next }
@@ -148,7 +170,22 @@ export const ZTC_BOTS_SHARED_METHODS = [
         action: 'shared_soul.set'
       })
       const before = await readZtcSharedSnapshot()
+      if (gate.actorKind === 'bot') {
+        await assertNoSecretsInStagedWrite(params.text, '_shared/SOUL.md')
+      }
       if (gate.verdict === 'propose') {
+        if (
+          params.expectedSignature !== undefined &&
+          params.expectedSignature !== before.soulSignature
+        ) {
+          return {
+            ok: false as const,
+            conflict: true as const,
+            soul: before.soul,
+            soulSignature: before.soulSignature
+          }
+        }
+        const staged = buildSharedSoulStagedPayload(before.soul, params.text)
         const proposal = await context.runtime.pelagoOrg.createProposal({
           actorBotId: gate.actorBot.id,
           actorBotName: gate.actorBot.name,
@@ -156,34 +193,44 @@ export const ZTC_BOTS_SHARED_METHODS = [
           delegationId: gate.delegationId,
           action: 'shared_soul.set',
           targetId: '_shared/SOUL.md',
-          summary: 'Update shared global bot instructions (SOUL.md)',
+          summary: `Update shared global bot instructions (${staged.diff.diffSummary})`,
           reason: params.reason ?? null,
-          payloadJson: JSON.stringify({ text: params.text })
+          payloadJson: JSON.stringify(staged.payload)
         })
         return {
           soul: before.soul,
           soulSignature: before.soulSignature,
           pendingApproval: true,
-          proposal
+          staged: true,
+          proposal,
+          diffSummary: staged.diff.diffSummary,
+          baseSha256: staged.diff.baseSha256,
+          message: formatStagedWriteQueuedMessage(proposal.proposalId)
         }
       }
       const result = await writeZtcSharedSoul(params.text, params.expectedSignature)
       if (result.ok) {
         context.runtime.notifyBotsChanged({ kinds: ['settings'] })
       }
-      if (result.ok && gate.actorKind === 'bot') {
+      if (result.ok && typeof context.runtime.pelagoOrg?.recordAudit === 'function') {
         await context.runtime.pelagoOrg.recordAudit({
-          actorKind: 'bot',
-          actorBotId: gate.actorBot.id,
-          actorBotName: gate.actorBot.name,
+          actorKind: gate.actorKind,
+          actorBotId: gate.actorBot?.id ?? null,
+          actorBotName: gate.actorBot?.name ?? null,
           authorizedByBotId: gate.authorizedByBotId,
           delegationId: gate.delegationId,
           action: 'shared_soul.set',
           targetId: '_shared/SOUL.md',
           summary: 'Updated shared global bot instructions (SOUL.md)',
           reason: params.reason ?? null,
-          beforeJson: JSON.stringify({ text: before.soul }),
-          afterJson: JSON.stringify({ text: params.text })
+          beforeJson: await serializeScrubbedAuditSnapshot({
+            text: before.soul,
+            baseSha256: sha256Utf8(before.soul)
+          }),
+          afterJson: await serializeScrubbedAuditSnapshot({
+            text: params.text,
+            afterSha256: sha256Utf8(params.text)
+          })
         })
       }
       return result

@@ -21,6 +21,10 @@ import {
 } from '../../../bots/pelago-org/pelago-department-policy-guard'
 import { decideAndApplyPelagoProposal } from '../../../bots/pelago-org/pelago-proposal-decision'
 import { authorizePelagoGovernance } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
+import {
+  sanitizeOrgStateAuditsForRestrictedCaller,
+  serializeScrubbedAuditSnapshot
+} from '../../../bots/pelago-org/pelago-shared-hub-governance'
 import { readZtcSharedDefaults } from '../../../bots/ztc-shared/ztc-shared-defaults-and-skills'
 import { isAgentRpcCaller } from '../callers/rpc-caller-identity'
 import { assertHumanOwner } from './bots-caller-gates'
@@ -69,17 +73,19 @@ export const PELAGO_ORG_METHODS = [
           context.runtime.pelagoOrg.listDepartments(),
           context.runtime.pelagoOrg.listGroupMeta()
         ])
+      const isUntrustedCaller = !context.caller || Boolean(context.plugin)
       const isRestrictedCaller =
-        !context.caller ||
-        Boolean(context.plugin) ||
+        isUntrustedCaller ||
         getContextBotCliAuth(context) !== null ||
         isAgentRpcCaller(context.caller)
-      const sanitizedAudits = isRestrictedCaller
+      const sanitizedAudits = isUntrustedCaller
         ? recentAudits.map((entry) => ({ ...entry, beforeJson: null, afterJson: null }))
-        : recentAudits.map((entry) => ({
-            ...entry,
-            beforeJson: stripLegacyInlineSnapshot(entry.beforeJson)
-          }))
+        : isRestrictedCaller
+          ? await sanitizeOrgStateAuditsForRestrictedCaller(recentAudits)
+          : recentAudits.map((entry) => ({
+              ...entry,
+              beforeJson: stripLegacyInlineSnapshot(entry.beforeJson)
+            }))
       const sanitizedProposals = isRestrictedCaller ? [] : pendingProposals
       const pendingExternalCliAsks = isRestrictedCaller
         ? []
@@ -199,14 +205,16 @@ export const PELAGO_ORG_METHODS = [
         nextOrg.role === 'chief' && params.demoteExistingChief !== false ? findChiefBot(bots) : null
       const bot = await context.runtime.bots.update(target.id, { org: nextOrg })
       let demotedChiefSnapshot: { botId: string; org: PelagoBotOrg | null } | null = null
+      let demotedChiefAfter: { botId: string; org: PelagoBotOrg | null } | null = null
       if (prevChief && prevChief.id !== target.id) {
         demotedChiefSnapshot = { botId: prevChief.id, org: prevChief.org ?? null }
-        await context.runtime.bots.update(prevChief.id, {
+        const demoted = await context.runtime.bots.update(prevChief.id, {
           org: buildBotOrgRecord(normalizeBotOrg(prevChief), {
             role: 'lead',
             managerBotId: target.id
           })
         })
+        demotedChiefAfter = { botId: demoted.id, org: demoted.org ?? null }
       }
       await syncAffectedPelagoDepartmentChannels(context.runtime, [
         prevOrg.departmentId,
@@ -222,11 +230,14 @@ export const PELAGO_ORG_METHODS = [
         targetId: target.id,
         summary: `Assigned ${target.name}: role=${nextOrg.role}, manager=${nextOrg.managerBotId ?? 'owner'}`,
         reason: params.reason ?? null,
-        beforeJson: JSON.stringify({
+        beforeJson: await serializeScrubbedAuditSnapshot({
           org: target.org ?? null,
           ...(demotedChiefSnapshot ? { prevChief: demotedChiefSnapshot } : {})
         }),
-        afterJson: JSON.stringify({ org: bot.org ?? null })
+        afterJson: await serializeScrubbedAuditSnapshot({
+          org: bot.org ?? null,
+          ...(demotedChiefAfter ? { prevChief: demotedChiefAfter } : {})
+        })
       })
       return { bot }
     }
