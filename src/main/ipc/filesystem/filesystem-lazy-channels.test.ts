@@ -12,12 +12,14 @@ const { handlers, groups } = vi.hoisted(() => {
 })
 
 vi.mock('../renderer-requests/main-renderer-sender-trust', async (importOriginal) => {
-  const { createUncheckedIpcRegistrar } = await import(
-    '../renderer-requests/unchecked-ipc-registrar.test-fixture'
-  )
+  type Registrar = { handle(channel: string, listener: unknown): void; on?(channel: string, listener: unknown): void }
   return {
     ...(await importOriginal<object>()),
-    createTrustedIpcRegistrar: createUncheckedIpcRegistrar
+    // Bare registrar: these cases call handlers directly; main-renderer-sender-trust.test.ts covers who may.
+    createTrustedIpcRegistrar: (ipc: Registrar) => ({
+      handle: (channel: string, _tier: string, listener: unknown) => ipc.handle(channel, listener),
+      on: (channel: string, _tier: string, listener: unknown) => ipc.on?.(channel, listener)
+    })
   }
 })
 vi.mock('electron', () => ({
