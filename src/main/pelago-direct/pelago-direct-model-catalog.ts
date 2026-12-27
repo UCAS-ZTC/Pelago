@@ -239,6 +239,24 @@ export function createPelagoDirectModelCatalogProbe(): AgentModelCatalogProbe {
   return probe
 }
 
+/** Resolves session-level persisted/in-memory model pick inputs for Pelago Direct selection. */
+export function resolvePelagoDirectSessionModelChoice(input: {
+  userPickedModel: boolean
+  userPickedAtRecordModel?: string
+  selectedModel?: string
+  record?: { options?: Readonly<Record<string, string>> } | null
+}): { explicitUserModelOption?: string; savedModelOption?: string } {
+  const persisted = input.record?.options?.model?.trim() || undefined
+  const explicitUserModelOption = input.userPickedModel
+    ? persisted && persisted !== input.userPickedAtRecordModel
+      ? persisted
+      : input.selectedModel?.trim() || persisted
+    : persisted
+  const savedModelOption =
+    explicitUserModelOption ?? (input.record ? undefined : input.selectedModel?.trim() || undefined)
+  return { explicitUserModelOption, savedModelOption }
+}
+
 /** Resolves the active Model Fabric selection with deterministic precedence, skipping disabled stale refs. */
 export async function resolvePelagoDirectSelection(input: {
   turnModelOption?: string
@@ -270,8 +288,8 @@ export async function resolvePelagoDirectSelection(input: {
   }[] = [
     { sel: parsePelagoDirectModelOptionId(input.explicitUserModelOption), explicit: true },
     { sel: input.recordModelFabric, explicit: true },
-    { sel: input.botModelFabric, explicit: false },
     { sel: parsePelagoDirectModelOptionId(input.savedModelOption), explicit: true },
+    { sel: input.botModelFabric, explicit: false },
     { sel: effectiveGlobalDefault, explicit: false, requireListedModel: true }
   ]
   for (const c of candidates) {

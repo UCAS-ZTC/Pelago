@@ -65,6 +65,7 @@ export type ZtcSharedTurnTrackerOptions = {
 
 type SharedSessionGiven = {
   botId: string
+  fromDelivered: boolean
   soul: string | null
   memory: string | null
   memoryText: string | null
@@ -77,6 +78,8 @@ type SharedSessionGiven = {
   terminologyKey: string | null
   terminologyPromise: Promise<string | null> | null
 }
+
+type SharedSessionTrack = { botId: string; active: SharedSessionGiven; byHandle: Map<string, SharedSessionGiven> }
 
 async function resolvePendingBaselines(entry: SharedSessionGiven, useMem: boolean): Promise<void> {
   if (useMem && entry.topics === null && entry.topicsPromise) {
@@ -107,7 +110,7 @@ export function createZtcSharedTurnTracker(
   botsRoot?: string,
   options?: ZtcSharedTurnTrackerOptions
 ) {
-  const sessions = new BoundedMap<string, SharedSessionGiven>({ maxEntries: 500 })
+  const sessions = new BoundedMap<string, SharedSessionTrack>({ maxEntries: 500 })
   const { listDepartments, getLocale } = options ?? {}
   const readTopics = (): Promise<BotMemoryTopics> =>
     readBotMemoryTopics(fs, ztcSharedBotsFolder(botsRoot))
@@ -125,31 +128,24 @@ export function createZtcSharedTurnTracker(
       sessions.delete(sessionId)
     },
 
-    launched(
-      sessionId: string,
-      botId: string,
-      shared: ZtcSharedRawFiles | null,
-      delivered: boolean
-    ): void {
-      if (!delivered && sessions.get(sessionId)?.botId === botId) {
-        return
+    launched(sessionId: string, botId: string, shared: ZtcSharedRawFiles | null, delivered: boolean, handleKey?: string): void {
+      const existing = sessions.get(sessionId)
+      const sameBot = existing?.botId === botId ? existing : undefined
+      const key = handleKey?.trim() || undefined
+      if (!delivered && sameBot) {
+        const priorForHandle = key ? sameBot.byHandle.get(key) : !sameBot.active.fromDelivered ? sameBot.active : undefined
+        if (priorForHandle) { sameBot.active = priorForHandle; return }
       }
       const flags = getFlags(botId)
       const useSoul = ztcBotSharedSoulEnabled(flags)
       const useMem = ztcBotSharedMemoryEnabled(flags)
       const seededTopics: BotMemoryTopics | null =
         delivered && useMem && shared?.topics
-          ? new Map(
-              shared.topics.map((t) => [
-                t.name,
-                { fingerprint: t.fingerprint ?? fingerprint(t.content), text: t.content }
-              ])
-            )
-          : !delivered && useMem
-            ? new Map()
-            : null
+          ? new Map(shared.topics.map((t) => [t.name, { fingerprint: t.fingerprint ?? fingerprint(t.content), text: t.content }]))
+          : !delivered && useMem ? new Map() : null
       const entry: SharedSessionGiven = {
         botId,
+        fromDelivered: delivered,
         soul: delivered && useSoul && hasMeaningfulSharedSoul(shared?.soul) ? fingerprint(shared?.soul ?? null) : null,
         memory: delivered && useMem && hasMeaningfulSharedMemory(shared?.memory) ? fingerprint(shared?.memory ?? null) : null,
         memoryText: delivered && useMem && hasMeaningfulSharedMemory(shared?.memory) ? botMemoryKnown(null, shared?.memory ?? null) : null,
@@ -188,11 +184,13 @@ export function createZtcSharedTurnTracker(
               .catch(() => null)
           : null
       }
-      sessions.set(sessionId, entry)
+      const byHandle = sameBot ? sameBot.byHandle : new Map<string, SharedSessionGiven>()
+      if (key) { byHandle.set(key, entry) }
+      sessions.set(sessionId, { botId, active: entry, byHandle })
     },
 
     async plan(sessionId: string): Promise<{ text: string; commit: () => void } | null> {
-      const entry = sessions.get(sessionId)
+      const entry = sessions.get(sessionId)?.active
       if (!entry) {
         return null
       }
@@ -244,8 +242,8 @@ export function createZtcSharedTurnTracker(
       return {
         text: parts.join('\n\n'),
         commit: () => {
-          const live = sessions.get(sessionId)
-          if (!live) {
+          const live = sessions.get(sessionId)?.active
+          if (!live || live !== entry) {
             return
           }
           if (useSoul && files) {
@@ -271,6 +269,10 @@ export function createZtcSharedTurnTracker(
   }
 }
 
+export type ZtcSharedBotTurnContext = Omit<BotTurnContext, 'launched'> & {
+  launched: (...args: [...Parameters<BotTurnContext['launched']>, provider?: string]) => void
+}
+
 /** Wraps an existing `BotTurnContext` with live shared-soul, shared-memory, and department charter/memory hot-reload. */
 export function withZtcSharedTurnContext(
   base: BotTurnContext,
@@ -278,12 +280,12 @@ export function withZtcSharedTurnContext(
   getFlags: (botId: string) => ZtcSharedBotFlags | null = () => null,
   botsRoot?: string,
   options?: ZtcSharedTurnTrackerOptions
-): BotTurnContext {
+): ZtcSharedBotTurnContext {
   const tracker = createZtcSharedTurnTracker(fs, getFlags, botsRoot, options)
   return {
     ...base,
-    launched: (sessionId, botId, folder, files, delivered, rules) => {
-      tracker.launched(sessionId, botId, files.shared ?? null, delivered)
+    launched: (sessionId, botId, folder, files, delivered, rules, provider) => {
+      tracker.launched(sessionId, botId, files.shared ?? null, delivered, provider)
       base.launched(sessionId, botId, folder, files, delivered, rules)
     },
     plan: async (sessionId, message, held, clientMessageId) =>

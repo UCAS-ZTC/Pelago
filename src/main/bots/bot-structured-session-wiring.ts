@@ -154,7 +154,19 @@ export function botStructuredSessionWiring(
         homeBot: homeBotOfRecord(record),
         personaBot: personaBotOfRecord(record),
         allBots: deps.store().getBots?.() ?? [],
-        turnContext,
+        turnContext: {
+          ...turnContext,
+          launched: (sessionId, botId, folder, files, delivered, rules) =>
+            turnContext.launched(
+              sessionId,
+              botId,
+              folder,
+              files,
+              delivered,
+              rules,
+              record.provider
+            )
+        },
         listDepartments: deps.listDepartments,
         listRegisteredWorkspaces,
         readUiLanguage,

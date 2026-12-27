@@ -80,12 +80,21 @@ export async function beginSubmissionHandover(
   const rideAlong = structuredAgentSessionRideAlong(ctx, submission, body)
   const outgoing = (): AgentJournalMessageItem => {
     const withRide = rideAlong.outgoing(carried ? withStoppedHistory(body, carried.messages) : body)
-    return providerHandoffText
+    return providerHandoffText && ctx.record?.()?.provider !== 'pelago-direct'
       ? withProviderHandoffContext(withRide, providerHandoffText)
       : withRide
   }
   const loadProviderHandoff = async (): Promise<void> => {
     const rec = ctx.record?.()
+    if (rec?.provider === 'pelago-direct') {
+      if (rec.providerHandoff) {
+        await ctx.clearProviderHandoff?.()
+      }
+      providerHandoffPending = false
+      providerHandoffPayload = null
+      providerHandoffText = null
+      return
+    }
     let needsHandoff = rec?.providerHandoff?.contextRequired === true && !isPromptCommand(body)
     if (
       needsHandoff &&

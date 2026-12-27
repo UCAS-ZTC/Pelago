@@ -12,6 +12,7 @@ import { botOnSetup } from '../../shared/bots/bot-agent-setup'
 import type { BotLaunch } from '../../shared/bots/bot-launch'
 import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
 import { redactSecretLike } from '../../shared/crash-reporting/crash-report-redaction'
+import { isManagedModelFabricAgent } from '../../shared/model-fabric/model-fabric-harness-capabilities'
 import { ztcBotSharedSkillsEnabled } from '../../shared/ztc-bots/ztc-shared-bot-contract'
 import { supportedStructuredSeedOptions } from '../runtime/agent-session/installation/structured-agent-runtime-metadata'
 import { mintAgentSessionOperationId } from '../runtime/orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
@@ -59,7 +60,8 @@ function resolveSeedOptions(
   targetAgent: BotAgent,
   launchOverride: BotLaunch | undefined,
   background: boolean,
-  preserveModelFabric = false
+  preserveModelFabric = false,
+  explicitModelFabric?: SwitchBotSessionOptions['modelFabric']
 ): Record<string, string> {
   const effectiveLaunch =
     launchOverride ?? (targetAgent === bot.agent ? bot.launch : bot.launchByAgent?.[targetAgent])
@@ -67,10 +69,11 @@ function resolveSeedOptions(
     bot,
     effectiveLaunch ? { agent: targetAgent, launch: effectiveLaunch } : { agent: targetAgent }
   )
-  const synthetic =
-    preserveModelFabric && targetAgent === bot.agent && bot.modelFabric
-      ? { ...baseSynthetic, modelFabric: bot.modelFabric }
-      : baseSynthetic
+  const effectiveFabric =
+    explicitModelFabric && explicitModelFabric !== 'preserve'
+      ? explicitModelFabric
+      : preserveModelFabric && targetAgent === bot.agent ? bot.modelFabric : undefined
+  const synthetic = effectiveFabric ? { ...baseSynthetic, modelFabric: effectiveFabric } : baseSynthetic
   const saved = botStartOptions(() => runtime.requireStore().getSettings(), synthetic, background)
   return supportedStructuredSeedOptions(targetAgent, saved)
 }
@@ -84,12 +87,8 @@ export async function switchBotSessionProviderInPlace(
 ): Promise<{ ok: true; result: AgentSessionSwitchProviderResult } | { ok: false; error: string }> {
   const host = await requireStructuredHost(runtime)
   const options = resolveSeedOptions(
-    runtime,
-    bot,
-    input.targetAgent,
-    input.launch,
-    input.background === true,
-    input.preserveModelFabric === true
+    runtime, bot, input.targetAgent, input.launch, input.background === true,
+    input.preserveModelFabric === true, input.modelFabric
   )
   const strictModeC = hasAppEnvironment()
     ? ((await readZtcSharedDefaults().catch(() => null))?.governancePolicy ?? 'approval') ===
@@ -220,24 +219,21 @@ export async function syncBotActiveSessionsAfterModelUpdate(
     }
     const source = options.routingSource ?? 'user'
     const preservePermissionMode = options.preservePermissionMode ?? source === 'user'
+    const preserveFabric =
+      Boolean(options.preserveHomeModelFabric) && !options.forceRestart && isManagedModelFabricAgent(bot.agent)
+    const baseSwitchOptions = {
+      targetAgent: bot.agent, launch: bot.launch, routingSource: source, routingReason: options.routingReason,
+      preservePermissionMode, replaceOptions: true, preserveModelFabric: true,
+      ...(preserveFabric ? { modelFabric: 'preserve' as const } : {}),
+      ...(options.outgoingModelFabricActive ? { outgoingModelFabricActive: true } : {}),
+      ...(options.forceRestart ? { forceRestart: true } : {})
+    }
+    const runSwitch = (sessionId: string, background: boolean) =>
+      switchBotSessionProviderInPlace(runtime, bot, sessionId, { ...baseSwitchOptions, background })
+        .catch((error: unknown) => ({ ok: false as const, error: error instanceof Error ? error.message : String(error) }))
 
     if (bot.chatSessionId) {
-      const res = await switchBotSessionProviderInPlace(runtime, bot, bot.chatSessionId, {
-        targetAgent: bot.agent,
-        launch: bot.launch,
-        background: false,
-        routingSource: source,
-        routingReason: options.routingReason,
-        preservePermissionMode,
-        replaceOptions: true,
-        preserveModelFabric: true,
-        ...(options.preserveHomeModelFabric ? { modelFabric: 'preserve' as const } : {}),
-        ...(options.outgoingModelFabricActive ? { outgoingModelFabricActive: true } : {}),
-        ...(options.forceRestart ? { forceRestart: true } : {})
-      }).catch((error: unknown) => ({
-        ok: false as const,
-        error: error instanceof Error ? error.message : String(error)
-      }))
+      const res = await runSwitch(bot.chatSessionId, false)
       if (res.ok) {
         summary.home = res.result.applied
       } else if (res.error !== 'session_not_found') {
@@ -248,31 +244,11 @@ export async function syncBotActiveSessionsAfterModelUpdate(
 
     if (options.syncGroups !== false) {
       let memberSessionIds: string[] = []
-      try {
-        memberSessionIds = collectBotGroupMemberSessionIds(runtime, bot.id)
-      } catch {
-        memberSessionIds = []
-      }
+      try { memberSessionIds = collectBotGroupMemberSessionIds(runtime, bot.id) } catch { memberSessionIds = [] }
       for (const sessionId of memberSessionIds) {
-        const res = await switchBotSessionProviderInPlace(runtime, bot, sessionId, {
-          targetAgent: bot.agent,
-          launch: bot.launch,
-          background: true,
-          routingSource: source,
-          routingReason: options.routingReason,
-          preservePermissionMode,
-          replaceOptions: true,
-          preserveModelFabric: true,
-          modelFabric: 'preserve',
-          ...(options.forceRestart ? { forceRestart: true } : {})
-        }).catch((error: unknown) => ({
-          ok: false as const,
-          error: error instanceof Error ? error.message : String(error)
-        }))
+        const res = await runSwitch(sessionId, true)
         if (res.ok) {
-          if (res.result.applied !== 'unchanged') {
-            summary.groupSessionsSwitched += 1
-          }
+          if (res.result.applied !== 'unchanged') { summary.groupSessionsSwitched += 1 }
         } else if (res.error !== 'session_not_found') {
           summary.groupSessionsFailed += 1
           console.warn(`[bots] failed to switch group session ${sessionId}:`, res.error)
