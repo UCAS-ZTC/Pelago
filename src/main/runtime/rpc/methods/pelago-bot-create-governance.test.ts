@@ -51,6 +51,7 @@ vi.mock('../../../bots/bot-home', async () => {
 })
 
 import { BOT_CREATE_METHOD } from './bots-create'
+import { rollbackBotConfigureAudit } from '../../../bots/pelago-org/pelago-governance-bot-rollback'
 import { PELAGO_CONFIGURE_BOT_METHOD } from './pelago-org-configure-method'
 
 function makeBot(id: string, name: string, overrides: Partial<Bot> = {}): Bot {
@@ -316,6 +317,147 @@ describe('bots.create governance wiring & pelago-org-configure-method lifecycle 
     expect(mocks.releaseHeldBotMail).toHaveBeenCalledWith(
       runtime,
       expect.objectContaining({ id: 'bot-worker', paused: false })
+    )
+    // Non-model updates (pause/resume) must NOT clear modelFabric.
+    expect(currentBot.modelFabric).toEqual({
+      providerId: 'prov-1',
+      modelId: 'deepseek-chat'
+    })
+  })
+
+  it('clears stale modelFabric on direct bots.org.configureBot model/agent changes, forces session restart, and restores via rollback', async () => {
+    const initialFabric = { providerId: 'prov-1', modelId: 'deepseek-chat' }
+    const chief = makeBot('chief-1', 'Chief', { org: { role: 'chief', managerBotId: null } })
+    let currentBot = makeBot('bot-worker', 'Worker', {
+      agent: 'pelago-direct',
+      modelFabric: initialFabric,
+      chatSessionId: 'sess-worker-home'
+    })
+    const updateSpy = vi.fn(async (_id: string, patch: Record<string, unknown>) => {
+      const next = { ...currentBot, ...patch } as Bot
+      if (patch.modelFabric === null) {
+        delete next.modelFabric
+      }
+      if (patch.launch === null) {
+        delete next.launch
+      }
+      currentBot = next
+      return currentBot
+    })
+    const recordedAudits: { beforeJson: string; afterJson: string; targetId: string }[] = []
+    const runtime = {
+      bots: {
+        list: () => [chief, currentBot],
+        update: updateSpy
+      },
+      pelagoOrg: {
+        listDepartments: async () => [],
+        onBotUnavailable: vi.fn(async () => {}),
+        recordAudit: vi.fn(async (entry: { beforeJson: string; afterJson: string; targetId: string }) => {
+          recordedAudits.push(entry)
+          return { auditId: `audit-${recordedAudits.length}` }
+        })
+      },
+      pelagoPipelines: {
+        onBotUnavailable: vi.fn()
+      }
+    }
+
+    // 1. Mode B autonomous bot caller switches pelago-direct (with modelFabric) -> claude + launch.model
+    mocks.authorizePelagoGovernance.mockResolvedValueOnce({
+      verdict: 'allow',
+      actorKind: 'bot',
+      actorBot: chief,
+      authorizedByBotId: null,
+      delegationId: null
+    })
+    await PELAGO_CONFIGURE_BOT_METHOD.handler(
+      {
+        botId: 'bot-worker',
+        agent: 'claude',
+        launch: { model: 'claude-sonnet-4-6' },
+        reason: 'Switch to Claude Sonnet'
+      } as never,
+      { runtime } as never
+    )
+    expect(updateSpy).toHaveBeenCalledWith(
+      'bot-worker',
+      expect.objectContaining({
+        agent: 'claude',
+        launch: { model: 'claude-sonnet-4-6' },
+        modelFabric: null
+      })
+    )
+    expect(currentBot.modelFabric).toBeUndefined()
+    expect(mocks.syncBotActiveSessionsAfterModelUpdate).toHaveBeenCalledWith(
+      runtime,
+      expect.objectContaining({ id: 'bot-worker', agent: 'claude' }),
+      expect.objectContaining({
+        routingSource: 'policy',
+        routingReason: 'Switch to Claude Sonnet',
+        preservePermissionMode: false,
+        syncGroups: true,
+        outgoingModelFabricActive: true,
+        forceRestart: true
+      })
+    )
+    const audit1 = recordedAudits[0]!
+    expect(JSON.parse(audit1.beforeJson).modelFabric).toEqual(initialFabric)
+    expect(JSON.parse(audit1.afterJson).modelFabric).toBeNull()
+
+    // 2. 1-click rollback restores agent, launch, and modelFabric cleanly
+    mocks.syncBotActiveSessionsAfterModelUpdate.mockClear()
+    await rollbackBotConfigureAudit(
+      runtime as never,
+      { auditId: 'audit-1', targetId: 'bot-worker' } as never,
+      JSON.parse(audit1.beforeJson),
+      JSON.parse(audit1.afterJson)
+    )
+    expect(currentBot.agent).toBe('pelago-direct')
+    expect(currentBot.modelFabric).toEqual(initialFabric)
+    expect(mocks.syncBotActiveSessionsAfterModelUpdate).toHaveBeenCalledWith(
+      runtime,
+      expect.objectContaining({ id: 'bot-worker', agent: 'pelago-direct', modelFabric: initialFabric }),
+      expect.objectContaining({
+        forceRestart: true,
+        syncGroups: true
+      })
+    )
+
+    // 3. Direct owner launch.model update without agent change ALSO clears stale modelFabric and forces restart
+    updateSpy.mockClear()
+    mocks.syncBotActiveSessionsAfterModelUpdate.mockClear()
+    mocks.authorizePelagoGovernance.mockResolvedValueOnce({
+      verdict: 'allow',
+      actorKind: 'owner',
+      actorBot: null,
+      authorizedByBotId: null,
+      delegationId: null
+    })
+    await PELAGO_CONFIGURE_BOT_METHOD.handler(
+      {
+        botId: 'bot-worker',
+        launch: { model: 'gpt-5' },
+        reason: 'Direct launch model override'
+      } as never,
+      { runtime } as never
+    )
+    expect(updateSpy).toHaveBeenCalledWith(
+      'bot-worker',
+      expect.objectContaining({
+        launch: { model: 'gpt-5' },
+        modelFabric: null
+      })
+    )
+    expect(mocks.syncBotActiveSessionsAfterModelUpdate).toHaveBeenCalledWith(
+      runtime,
+      expect.objectContaining({ id: 'bot-worker' }),
+      expect.objectContaining({
+        routingSource: 'user',
+        preservePermissionMode: true,
+        outgoingModelFabricActive: true,
+        forceRestart: true
+      })
     )
   })
 })
