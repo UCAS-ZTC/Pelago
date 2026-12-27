@@ -263,6 +263,7 @@ export async function executePelagoDirectSessionTurn(
         accessors,
         assembled,
         scrubbedHistory,
+        ...(replay.maxSequence && replay.maxSequence > 0 ? { replayCheckpointAnchor: { floorKey, epoch: replay.epoch ?? null, throughSequence: replay.maxSequence, priorCompactedMessages: replay.compactedMessages } } : {}),
         userParts: resolvedInput.parts,
         modelFabricService,
         replayCompactedNoticeEmitted,

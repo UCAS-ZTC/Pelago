@@ -9,7 +9,7 @@ type StandingSection = {
 }
 
 const TIER1_HEADING_RE =
-  /\b(soul|memory|charter|purpose|mission|identity|role|department|group|deliverable|shared deliverable)\b|\u7075\u9b42|\u4eba\u683c|\u8bb0\u5fc6|\u5baa\u7ae0|\u7ae0\u7a0b|\u804c\u8d23|\u5171\u4eab\u4ea4\u4ed8/i
+  /\b(soul|memory|charter|purpose|mission|identity|role|department|group|deliverable|shared deliverable|organization|hierarchy|command\s+chain|shared\s+instructions)\b|\u7075\u9b42|\u4eba\u683c|\u8bb0\u5fc6|\u5baa\u7ae0|\u7ae0\u7a0b|\u804c\u8d23|\u5171\u4eab\u4ea4\u4ed8|\u7ec4\u7ec7|\u6c47\u62a5|\u5171\u4eab\u6307\u4ee4/i
 const TIER3_HEADING_RE = /\b(tools|rules|cli|command|guidelines)\b|\u5de5\u5177\u8bf4\u660e|\u89c4\u5219/i
 
 function classifySectionPriority(heading: string, index: number): 1 | 2 | 3 {

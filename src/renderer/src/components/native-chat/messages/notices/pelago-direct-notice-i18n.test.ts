@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import enOverlay from '../../../../../../shared/i18n/pelago-en.json'
 import zhOverlay from '../../../../../../shared/i18n/pelago-zh.json'
 import zhHantOverlay from '../../../../../../shared/i18n/pelago-zh-Hant.json'
+import { formatCompactionDividerLabel } from './pelago-direct-compaction-notice-i18n'
 import { localizePelagoDirectTurnNotice } from './pelago-direct-notice-i18n'
 
 function makeTranslator(overlay: Record<string, unknown>) {
@@ -107,6 +108,63 @@ describe('localizePelagoDirectTurnNotice (W0-01 compact tools count localization
     )
     expect(localizePelagoDirectTurnNotice(runaway, makeTranslator(enOverlay) as never)).toBe(
       'Tool arguments degenerated into a repetitive loop and were stopped automatically — please retry.'
+    )
+  })
+
+  it('localizes manual compaction metrics, L1 tool-clearing, compaction-skipped, and persistence-failure notices across en, zh, and zh-Hant', () => {
+    const manualMsgs = 'Compacted 14 earlier message(s) (18.2k -> 6.4k tokens, -65%).'
+    expect(
+      formatCompactionDividerLabel(manualMsgs, '上下文已压缩', makeTranslator(zhOverlay) as never)
+    ).toBe('上下文已压缩 · 已压缩 14 条历史消息（18.2k → 6.4k，节省 65%）')
+    expect(
+      formatCompactionDividerLabel(
+        manualMsgs,
+        '上下文已壓縮',
+        makeTranslator(zhHantOverlay) as never
+      )
+    ).toBe('上下文已壓縮 · 已壓縮 14 則歷史訊息（18.2k → 6.4k，節省 65%）')
+    expect(
+      formatCompactionDividerLabel(
+        manualMsgs,
+        'Context compacted',
+        makeTranslator(enOverlay) as never
+      )
+    ).toBe('Context compacted · 14 earlier messages (18.2k → 6.4k, -65%)')
+
+    const manualTools = 'Cleared 6 earlier tool output(s) (14.5k -> 7.1k tokens, -51%).'
+    expect(
+      formatCompactionDividerLabel(manualTools, '上下文已压缩', makeTranslator(zhOverlay) as never)
+    ).toBe('上下文已压缩 · 已清理 6 条旧工具输出（14.5k → 7.1k，节省 51%）')
+    expect(localizePelagoDirectTurnNotice(manualTools, makeTranslator(zhOverlay) as never)).toBe(
+      '已清理 6 条旧工具输出（约 14.5k → 7.1k tokens，节省 51%）。'
+    )
+    expect(
+      localizePelagoDirectTurnNotice(manualTools, makeTranslator(zhHantOverlay) as never)
+    ).toBe('已清理 6 筆舊工具輸出（約 14.5k → 7.1k tokens，節省 51%）。')
+
+    const inTurnTools = 'Cleared 4 earlier tool output(s) to stay within context limits.'
+    expect(
+      formatCompactionDividerLabel(inTurnTools, '上下文已压缩', makeTranslator(zhOverlay) as never)
+    ).toBe('上下文已压缩 · 已清理 4 条旧工具输出')
+    expect(localizePelagoDirectTurnNotice(inTurnTools, makeTranslator(zhOverlay) as never)).toBe(
+      '本轮已自动清理更早的 4 条工具输出，以保持在上下文窗口范围内。'
+    )
+
+    const skipped = 'Nothing to compact yet — conversation history is already concise.'
+    expect(localizePelagoDirectTurnNotice(skipped, makeTranslator(zhOverlay) as never)).toBe(
+      '当前对话已足够精简，无需压缩。'
+    )
+    expect(localizePelagoDirectTurnNotice(skipped, makeTranslator(zhHantOverlay) as never)).toBe(
+      '目前對話已足夠精簡，無需壓縮。'
+    )
+
+    const failed =
+      'Manual compaction could not be persisted; keeping existing conversation context.'
+    expect(localizePelagoDirectTurnNotice(failed, makeTranslator(zhOverlay) as never)).toBe(
+      '手动压缩结果保存失败，已保留当前对话上下文。'
+    )
+    expect(localizePelagoDirectTurnNotice(failed, makeTranslator(zhHantOverlay) as never)).toBe(
+      '手動壓縮結果儲存失敗，已保留目前對話上下文。'
     )
   })
 })

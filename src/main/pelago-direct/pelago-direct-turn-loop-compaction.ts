@@ -1,5 +1,6 @@
 // Live per-iteration 3-tier context compaction and calibrated TTFT token publishing for Pelago Direct.
 import type { ModelFabricIrMessage, ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
+import { saveSessionCompactionCheckpoint } from './pelago-direct-compaction-checkpoint-store'
 import {
   computeDirectContextBudget,
   estimateIrMessageTokens,
@@ -8,7 +9,8 @@ import {
 import {
   compactDirectContextThreeTier,
   DEFAULT_COMPACTION_DIGEST_MAX_BYTES,
-  estimateIrMessageBytes
+  estimateIrMessageBytes,
+  scrubReplayedIrMessages
 } from './pelago-direct-context-compaction'
 import {
   estimateCalibratedContextTokens,
@@ -16,6 +18,7 @@ import {
   markCompactionExecuted,
   setSessionCalibrationState
 } from './pelago-direct-context-usage'
+import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import { capRecentToolResultImages } from './pelago-direct-turn-images'
 import type { PelagoDirectTurnParams } from './pelago-direct-turn-loop-helpers'
 
@@ -142,6 +145,37 @@ export async function applyDirectIterationCompaction(args: {
   ) {
     args.messages.splice(0, args.messages.length, ...compacted.messages)
     pinnedCurrentTurnIndex = compacted.pinnedCurrentTurnIndex
+    const anchor = args.params.replayCheckpointAnchor
+    if (
+      compacted.tierUsed === 'L2_anchored' &&
+      compacted.checkpointText &&
+      compacted.preTurnCheckpointMessages &&
+      compacted.preTurnCheckpointMessages.length > 0 &&
+      anchor &&
+      anchor.throughSequence > 0 &&
+      !args.params.signal.aborted
+    ) {
+      const scrubbedMessages = scrubReplayedIrMessages(
+        compacted.preTurnCheckpointMessages,
+        args.secrets
+      )
+      const scrubbedCheckpoint = scrubDirectToolText(compacted.checkpointText, args.secrets)
+      await saveSessionCompactionCheckpoint(
+        {
+          version: 1,
+          sessionId: args.params.sessionId,
+          floorKey: anchor.floorKey,
+          epoch: anchor.epoch,
+          throughSequence: anchor.throughSequence,
+          messages: scrubbedMessages,
+          checkpointText: scrubbedCheckpoint,
+          compactedMessages: (anchor.priorCompactedMessages ?? 0) + compacted.compactedMessages,
+          trimmedToolResults: compacted.trimmedToolResults,
+          updatedAt: Date.now()
+        },
+        args.params.compactionStorageRoot
+      ).catch(() => undefined)
+    }
     const skipDuplicateIter1Divider =
       args.iteration === 1 && args.params.replayCompactedNoticeEmitted === true
     if (

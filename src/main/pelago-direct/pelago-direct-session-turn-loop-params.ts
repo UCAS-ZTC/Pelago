@@ -80,13 +80,8 @@ export async function collectPelagoDirectTurnPrepInputs(input: {
       : Promise.resolve(null)
   ])
   return {
-    resolvedInput: res[0],
-    effectiveBudget: res[1],
-    companyPolicy: res[2],
-    botAllowedTiers: res[3],
-    deptSnap: res[4],
-    mcpSnap: res[5],
-    refreshedStanding: res[6]
+    resolvedInput: res[0], effectiveBudget: res[1], companyPolicy: res[2],
+    botAllowedTiers: res[3], deptSnap: res[4], mcpSnap: res[5], refreshedStanding: res[6]
   }
 }
 
@@ -146,6 +141,7 @@ export async function replayAndScrubDirectTurnHistory(input: {
     : undefined
   const replay = await replayJournalToIrMessagesWithMeta(args.reads(), {
     sessionId: args.sessionId,
+    ...(args.compactionStorageRoot ? { compactionStorageRoot: args.compactionStorageRoot } : {}),
     signal: args.controller.signal,
     skipItemIds: args.steering?.trackedUserItemIds ?? args.skipIds,
     maxTokens: contextBudget.replayTokenBudget,
@@ -166,9 +162,7 @@ export async function replayAndScrubDirectTurnHistory(input: {
     emitNotice(`Compacted ${replay.compactedMessages} earlier session message(s) into a concise context summary.`, 'compaction')
   }
   return {
-    replay,
-    floorKey,
-    replayCompactedNoticeEmitted,
+    replay, floorKey, replayCompactedNoticeEmitted,
     scrubbedHistory: scrubReplayedIrMessages(replay.messages, vaultSecrets)
   }
 }
@@ -206,6 +200,7 @@ export function buildPelagoDirectTurnLoopParams(input: {
     hasExposedMcp: boolean
   }
   scrubbedHistory: readonly ModelFabricIrMessage[]
+  replayCheckpointAnchor?: PelagoDirectTurnParams['replayCheckpointAnchor']
   userParts: readonly ModelFabricIrPart[]
   modelFabricService: ModelFabricRuntimeService
   replayCompactedNoticeEmitted: boolean
@@ -273,6 +268,9 @@ export function buildPelagoDirectTurnLoopParams(input: {
     ...(assembled.compactToolController ? { compactToolController: assembled.compactToolController } : {}),
     toolsDisabled: assembled.toolsDisabled,
     replayCompactedNoticeEmitted: input.replayCompactedNoticeEmitted,
+    ...(input.replayCheckpointAnchor ? { replayCheckpointAnchor: input.replayCheckpointAnchor } : {}),
+    ...(args.compactionStorageRoot ? { compactionStorageRoot: args.compactionStorageRoot } : {}),
+    ...(args.economyCompactionRunner !== undefined ? { economyCompactionRunner: args.economyCompactionRunner } : {}),
     maxToolResultBytes: assembled.contextBudget.perToolResultBytes,
     emitNotice: input.emitNotice,
     vaultSecrets: input.vaultSecrets,

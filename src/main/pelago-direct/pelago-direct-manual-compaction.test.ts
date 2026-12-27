@@ -3,6 +3,12 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { AGENT_SESSION_COMPACTION_SKIPPED_PRESENTATION } from '../../shared/agent-session/conversation-context/agent-session-compaction'
+import {
+  latestStructuredAgentContextFacts,
+  selectStructuredAgentContextUsage
+} from '../../shared/agent-session/conversation-context/structured-agent-session-context-usage'
+import { agentJournalItemKey } from '../../shared/agent-session/journal/agent-session-journal-item-key'
 import { PELAGO_DIRECT_AGENT } from './pelago-direct-agent-definition'
 import {
   loadSessionCompactionCheckpoint,
@@ -33,8 +39,9 @@ function makeFakeSession(args: {
   floor?: { epoch: string; sequence: number } | null
   epoch?: string
 }) {
-  const appended: { identity: unknown; body: unknown }[] = []
+  const appended: { identity: unknown; body: unknown; options?: unknown }[] = []
   const publish = vi.fn()
+  const setContextUsage = vi.fn()
   const epoch = args.epoch ?? 'ep-1'
   const reads = () => ({
     contextFloor: async () => args.floor ?? null,
@@ -62,7 +69,9 @@ function makeFakeSession(args: {
       sessionId: args.sessionId,
       standingInstructions: 'You are a helpful assistant.',
       sink: {
-        appendItem: (identity: unknown, body: unknown) => appended.push({ identity, body }),
+        appendItem: (identity: unknown, body: unknown, options?: unknown) =>
+          appended.push({ identity, body, options }),
+        setContextUsage,
         publish
       },
       reads,
@@ -71,7 +80,7 @@ function makeFakeSession(args: {
       readGlobalDefaultModelFabric: () => null
     }
   } as unknown as PelagoDirectSession
-  return { session, reads, appended, publish }
+  return { session, reads, appended, publish, setContextUsage }
 }
 
 function makeCompactCommand(id = 'cmd-1') {
@@ -122,12 +131,13 @@ describe('W2-01 Pelago Direct manual compaction (durable persistence)', () => {
       }
     }))
 
-    const { session, reads, appended, publish } = makeFakeSession({
+    const { session, reads, appended, publish, setContextUsage } = makeFakeSession({
       sessionId: 'sess-manual-compact-e2e',
       items
     })
 
-    const admission = await runPelagoDirectManualCompaction(session, makeCompactCommand('cmd-e2e'), {
+    const cmd = makeCompactCommand('cmd-e2e')
+    const admission = await runPelagoDirectManualCompaction(session, cmd, {
       storageRoot: tempRoot,
       economyRunner: async () => ({
         text: '## Goal\nKeep architecture lean.\n## Progress\nTurns 0-9 finished.\n## Decisions\nUse 0o600 checkpoint.\n## Next Steps\nProceed to Turn 12.',
@@ -139,9 +149,56 @@ describe('W2-01 Pelago Direct manual compaction (durable persistence)', () => {
     expect(publish).toHaveBeenCalledTimes(1)
     expect(appended).toHaveLength(2)
     expect((appended[0]!.body as { presentation?: string }).presentation).toBe('compaction')
-    expect((appended[0]!.body as { text?: string }).text).toMatch(/Compacted \d+ earlier message/)
-    expect((appended[1]!.body as { outcome?: string }).outcome).toBe('success')
+    expect((appended[0]!.body as { tone?: string }).tone).toBe('neutral')
+    expect((appended[0]!.body as { text?: string }).text).toMatch(
+      /^Compacted \d+ earlier message\(s\) \([^)\s]+ -> [^)\s]+ tokens, -\d+%\)\.$/
+    )
+    const turnBody = appended[1]!.body as { outcome?: string; contextUsage?: { used?: unknown; window?: unknown } }
+    expect(turnBody.outcome).toBe('success')
+    expect(turnBody.contextUsage?.used).toBeDefined()
+    expect(turnBody.contextUsage?.window).toBeDefined()
+    expect(setContextUsage).toHaveBeenCalledTimes(1)
     expect(getSessionCalibrationState('sess-manual-compact-e2e').compactionCount).toBe(1)
+
+    // Verify composer context ring immediately shows post-compaction estimated usage (NOT wiped to null!).
+    const cmdTurnItemId = agentJournalItemKey(cmd.identity)
+    const journalRows = [
+      {
+        itemId: 'prev-turn',
+        sequence: 12,
+        body: {
+          kind: 'turn',
+          turnId: 't-prev',
+          state: 'completed',
+          contextUsage: {
+            used: {
+              kind: 'estimate',
+              usage: { inputTokens: 90_000, outputTokens: 0, cacheReadInputTokens: 0, cacheCreationInputTokens: 0 },
+              capturedAt: 100
+            },
+            window: { tokens: 128_000, capturedAt: 100 }
+          }
+        }
+      },
+      {
+        itemId: cmdTurnItemId,
+        sequence: 13,
+        body: turnBody
+      },
+      {
+        itemId: agentJournalItemKey(cmd.resultIdentity),
+        sequence: 14,
+        turnScope: { kind: 'turn' as const, turnItemId: cmdTurnItemId },
+        body: appended[0]!.body
+      }
+    ]
+    const facts = latestStructuredAgentContextFacts(journalRows as never)
+    expect(facts.used).toBeDefined()
+    expect(facts.window).toBeDefined()
+    const summary = selectStructuredAgentContextUsage(journalRows as never)
+    expect(summary).not.toBeNull()
+    expect(summary!.usedTokens).toBeGreaterThan(0)
+    expect(summary!.usedTokens!).toBeLessThan(90_000)
 
     // Clear in-memory cache to prove the checkpoint actually persisted to disk (survives restart).
     resetCompactionCheckpointsForTests()
@@ -188,7 +245,7 @@ describe('W2-01 Pelago Direct manual compaction (durable persistence)', () => {
     expect(replayed.postFloorUserTexts?.some((t) => t.includes('UNIQUE_EARLY_MARKER_0'))).toBe(true)
   })
 
-  it('does NOT falsely report compaction or arm thrash cooldown when history is too short to compact', async () => {
+  it('does NOT falsely report compaction, emit compaction presentation, or wipe context ring when history is too short to compact', async () => {
     const items: FakeJournalItem[] = [
       {
         itemId: 'item-0',
@@ -201,20 +258,112 @@ describe('W2-01 Pelago Direct manual compaction (durable persistence)', () => {
         body: { kind: 'message', role: 'assistant', blocks: [{ type: 'text', text: 'Hi there!' }] }
       }
     ]
-    const { session, appended } = makeFakeSession({
+    const { session, appended, setContextUsage } = makeFakeSession({
       sessionId: 'sess-manual-compact-noop',
       items
     })
 
-    await runPelagoDirectManualCompaction(session, makeCompactCommand('cmd-noop'), {
+    const cmd = makeCompactCommand('cmd-noop')
+    await runPelagoDirectManualCompaction(session, cmd, {
       storageRoot: tempRoot,
       economyRunner: null
     })
 
-    const statusText = (appended[0]!.body as { text?: string }).text ?? ''
-    expect(statusText).not.toMatch(/Compacted \d+ earlier/i)
-    expect(statusText).toMatch(/Nothing to compact/i)
+    const statusBody = appended[0]!.body as { text?: string; tone?: string; presentation?: string }
+    expect(statusBody.text ?? '').not.toMatch(/Compacted \d+ earlier/i)
+    expect(statusBody.text ?? '').toMatch(/Nothing to compact/i)
+    expect(statusBody.presentation).toBe(AGENT_SESSION_COMPACTION_SKIPPED_PRESENTATION)
+    expect(statusBody.tone).toBe('warning')
+    expect(setContextUsage).not.toHaveBeenCalled()
     expect(getSessionCalibrationState('sess-manual-compact-noop').compactionCount).toBe(0)
     expect(await loadSessionCompactionCheckpoint('sess-manual-compact-noop', tempRoot)).toBeNull()
+
+    // Prior context usage MUST remain intact (never wiped by compaction-skipped!).
+    const facts = latestStructuredAgentContextFacts([
+      {
+        itemId: 'prev-turn',
+        sequence: 2,
+        body: {
+          kind: 'turn',
+          turnId: 't-prev',
+          state: 'completed',
+          contextUsage: {
+            used: {
+              kind: 'estimate',
+              usage: { inputTokens: 12_000, outputTokens: 0, cacheReadInputTokens: 0, cacheCreationInputTokens: 0 },
+              capturedAt: 100
+            },
+            window: { tokens: 128_000, capturedAt: 100 }
+          }
+        }
+      },
+      {
+        itemId: agentJournalItemKey(cmd.resultIdentity),
+        sequence: 3,
+        body: statusBody
+      }
+    ] as never)
+    expect(facts.used?.kind).toBe('estimate')
+  })
+
+  it('emits honest error status without compaction presentation and preserves context ring on persistence failure', async () => {
+    const items: FakeJournalItem[] = Array.from({ length: 12 }, (_, idx) => ({
+      itemId: `item-${idx}`,
+      sequence: idx + 1,
+      body: {
+        kind: 'message',
+        role: idx % 2 === 0 ? 'user' : 'assistant',
+        blocks: [{ type: 'text', text: `PERSIST_FAIL_${idx} ${'z'.repeat(2500)}` }]
+      }
+    }))
+    // Point storageRoot at a regular file so checkpoint directory creation fails deterministically.
+    const blockingFile = path.join(tempRoot, 'not-a-directory')
+    fs.writeFileSync(blockingFile, 'block')
+
+    const { session, appended, setContextUsage } = makeFakeSession({
+      sessionId: 'sess-manual-compact-fail',
+      items
+    })
+    const cmd = makeCompactCommand('cmd-fail')
+    await runPelagoDirectManualCompaction(session, cmd, {
+      storageRoot: blockingFile,
+      economyRunner: null
+    })
+
+    const statusBody = appended[0]!.body as { text?: string; tone?: string; presentation?: string }
+    const turnBody = appended[1]!.body as { outcome?: string; contextUsage?: unknown }
+    expect(statusBody.tone).toBe('error')
+    expect(statusBody.presentation).toBeUndefined()
+    expect(statusBody.text).toContain('could not be persisted')
+    expect(turnBody.outcome).toBe('failure')
+    expect(turnBody.contextUsage).toBeUndefined()
+    expect(setContextUsage).not.toHaveBeenCalled()
+
+    // Prior context usage MUST remain intact on persistence failure.
+    const facts = latestStructuredAgentContextFacts([
+      {
+        itemId: 'prev-turn',
+        sequence: 12,
+        body: {
+          kind: 'turn',
+          turnId: 't-prev',
+          state: 'completed',
+          contextUsage: {
+            used: {
+              kind: 'estimate',
+              usage: { inputTokens: 45_000, outputTokens: 0, cacheReadInputTokens: 0, cacheCreationInputTokens: 0 },
+              capturedAt: 100
+            },
+            window: { tokens: 128_000, capturedAt: 100 }
+          }
+        }
+      },
+      {
+        itemId: agentJournalItemKey(cmd.resultIdentity),
+        sequence: 13,
+        body: statusBody
+      }
+    ] as never)
+    expect(facts.used?.kind).toBe('estimate')
   })
 })

@@ -89,6 +89,8 @@ export type ThreeTierCompactionResult = {
   trimmedToolResults: number
   pinnedCurrentTurnIndex: number
   checkpointText: string | null
+  /** Strictly pre-turn compacted prefix (`<= replay.maxSequence`), present only when L2 evicted strictly pre-turn history. */
+  preTurnCheckpointMessages?: ModelFabricIrMessage[] | null
   modelUsed: string | null
   gapPassExecuted: boolean
   archivePaths: string[]

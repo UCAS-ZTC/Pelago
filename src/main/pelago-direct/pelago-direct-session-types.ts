@@ -22,6 +22,7 @@ import type {
 } from './pelago-direct-attachment-files'
 import type { buildDirectJournalIdentity } from './pelago-direct-journal-input'
 import type { PelagoDirectAttachedFilesCache } from './pelago-direct-local-commands'
+import type { EconomyCompactionRunner } from './pelago-direct-anchored-compaction'
 import type { PelagoDirectBackgroundJobRegistry } from './pelago-direct-background-promotion'
 import type { PelagoDirectMcpBridge } from './pelago-direct-mcp-bridge'
 import type { PelagoDirectPromptRegistry } from './pelago-direct-prompt-registry'
@@ -183,6 +184,8 @@ export type RunPelagoDirectSessionTurnParams = {
   isEnded: () => boolean
   rtkOutputCompression?: boolean
   rtkFinopsLedger?: RtkFinopsRecorderTarget | null
+  compactionStorageRoot?: string
+  economyCompactionRunner?: EconomyCompactionRunner | null
   controller: AbortController
   onDone: () => void
 }

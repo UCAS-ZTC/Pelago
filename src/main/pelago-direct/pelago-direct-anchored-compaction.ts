@@ -131,6 +131,10 @@ async function runAnchoredL2Step(args: {
   const allArchives = [...new Set([...split.priorArchivePaths, ...args.l1ArchivePaths, ...(turnsArchive ? [turnsArchive] : [])])]
   const checkpointText = buildAnchoredCheckpointMessageText(primary.modelUsed, finalized, allArchives)
   const merged = mergeCheckpointAndKeptMessages(checkpointText, split.kept, split.pinnedMsgRef)
+  const preTurnCheckpointMessages =
+    split.evictedStrictlyPreTurn && split.preTurnKept !== null
+      ? mergeCheckpointAndKeptMessages(checkpointText, split.preTurnKept, null).messages
+      : null
   const resetWm: SessionToolClearingWatermark = {
     ...createEmptyToolClearingWatermark(options.sessionId, now),
     archiveByCallId: { ...args.watermark.archiveByCallId }
@@ -139,16 +143,10 @@ async function runAnchoredL2Step(args: {
     await saveSessionToolClearingWatermark(resetWm, options.storageRoot, { reset: true }).catch(() => undefined)
   }
   return {
-    tierUsed: 'L2_anchored',
-    messages: merged.messages,
-    compactedMessages: split.evicted.length,
-    trimmedToolResults: args.l1ClearedCount,
-    pinnedCurrentTurnIndex: merged.pinnedCurrentTurnIndex,
-    checkpointText,
-    modelUsed: primary.modelUsed,
-    gapPassExecuted,
-    archivePaths: allArchives,
-    watermark: resetWm,
+    tierUsed: 'L2_anchored', messages: merged.messages, compactedMessages: split.evicted.length,
+    trimmedToolResults: args.l1ClearedCount, pinnedCurrentTurnIndex: merged.pinnedCurrentTurnIndex,
+    checkpointText, preTurnCheckpointMessages, modelUsed: primary.modelUsed, gapPassExecuted,
+    archivePaths: allArchives, watermark: resetWm,
     calibrationState: args.calibration ? markCompactionExecuted(args.calibration, merged.messages.length, now) : null,
     decision: args.decision
   }
