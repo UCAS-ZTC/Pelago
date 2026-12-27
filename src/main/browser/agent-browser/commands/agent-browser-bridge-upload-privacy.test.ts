@@ -16,7 +16,7 @@ import {
 const mocks = vi.hoisted(() => ({
   exec: vi.fn(),
   fromId: vi.fn(),
-  exists: vi.fn(() => false),
+  exists: vi.fn((_path: string) => false),
   read: vi.fn(() => Buffer.from('')),
   stdin: new Array<string>(),
   proxies: new Array<{ elementCapture: CdpElementCapture }>()
@@ -65,6 +65,8 @@ beforeEach(async () => {
     stdinWrites: mocks.stdin,
     cdpWsProxyInstances: mocks.proxies
   })
+  // Slim builds carry no browser CLI, and a session is refused unless one is installed.
+  mocks.exists.mockImplementation((path) => /[\\/]agent-browser(\.exe)?$/.test(path))
   directory = await mkdtemp(join(tmpdir(), 'orca-private-upload-'))
   file = join(directory, 'upload.txt')
   await writeFile(file, 'synthetic upload')

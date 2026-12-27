@@ -373,7 +373,10 @@ describe('a launch counts as taken once its agent has the prompt', () => {
     const { dispatcher, results } = agentIdentityDispatcher(unusedChats(), groupRoom())
     const service = new AutomationService(store, { botDispatcher: dispatcher })
 
-    const run = await failThenWake(service, store, automation.id, LIMIT, started.release)
+    // Admission waits for the room's routing policy, read from disk while the clock is faked.
+    const run = await failThenWake(service, store, automation.id, LIMIT, started.release, () =>
+      expect(host.committed).toEqual(['prompt'])
+    )
 
     expect(run).toMatchObject({ status: 'completed' })
     expect(host.committed).toEqual(['prompt'])
