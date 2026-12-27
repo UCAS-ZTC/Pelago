@@ -11,6 +11,15 @@ const { handlers, groups } = vi.hoisted(() => {
   return { handlers: new Map<string, Listener>(), groups }
 })
 
+vi.mock('../renderer-requests/main-renderer-sender-trust', async (importOriginal) => {
+  const { createUncheckedIpcRegistrar } = await import(
+    '../renderer-requests/unchecked-ipc-registrar.test-fixture'
+  )
+  return {
+    ...(await importOriginal<object>()),
+    createTrustedIpcRegistrar: createUncheckedIpcRegistrar
+  }
+})
 vi.mock('electron', () => ({
   app: { getPath: () => '/tmp/orca-test', on: vi.fn(), isPackaged: false },
   shell: {},

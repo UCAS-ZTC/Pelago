@@ -48,7 +48,9 @@ function setUp(railOn: boolean, sidebarOpen: boolean): void {
   useAppStore.setState({
     settings: {
       ...(initial.settings ?? getDefaultSettings('/fixture-home')),
-      experimentalAppRail: railOn
+      experimentalAppRail: railOn,
+      // The plugins page opens only with cloud compatibility on.
+      pelagoCloudCompatEnabled: true
     },
     activeView: 'terminal',
     sidebarOpen,

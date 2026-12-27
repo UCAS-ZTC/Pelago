@@ -9,6 +9,7 @@ import {
   envelope,
   STRUCTURED_CLIENT
 } from '../protocol/structured-agent-session-rpc-client.test-fixture'
+import { DESKTOP_RPC_CALLER } from '../../../callers/rpc-caller-identity'
 import { STRUCTURED_AGENT_SESSION_PROMPT_RESPONSE_METHODS } from './structured-agent-session-prompt-response'
 
 const release = vi.hoisted(() => ({ on: false }))
@@ -35,11 +36,14 @@ beforeEach(() => {
 })
 afterEach(clearStructuredHostStub)
 
+const OWNER_CLIENT = { ...STRUCTURED_CLIENT, caller: DESKTOP_RPC_CALLER }
+
 function requestSwitch() {
   return call(
     'agentSession.switchProvider',
     { envelope: envelope(), agent: 'claude' },
-    STRUCTURED_CLIENT,
+    // Only the owner may switch agents.
+    OWNER_CLIENT,
     { resolveStructuredAgentAccountHome: vi.fn() },
     STRUCTURED_AGENT_SESSION_PROMPT_RESPONSE_METHODS
   )

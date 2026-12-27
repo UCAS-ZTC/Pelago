@@ -5,6 +5,7 @@ import type { RpcCallerScope } from '../../callers/rpc-caller-scope'
 import { OrcaRuntimeService } from '../../../orca-runtime'
 import { SSH_EDITABLE_TARGET_FIELDS } from '../../../../../shared/remote-runtime/ssh/ssh-target-management'
 import { SSH_METHODS } from './ssh'
+import { installFakeAppEnvironment } from '../../../../../../config/scripts/test-runtime/environment/vitest-host-ports-setup'
 
 const mocks = vi.hoisted(() => ({
   getRegisteredSshState: vi.fn(),
@@ -19,6 +20,7 @@ vi.mock('../../../../ssh/targets/ssh-target-registry', () => ({
   getRegisteredSshState: mocks.getRegisteredSshState,
   getRegisteredSshTargetMutations: () => mocks.mutations,
   getSshConnectionManager: mocks.getSshConnectionManager,
+  getSshTargetRegistryStore: () => null,
   listRegisteredRemovedSshTargetLabels: vi.fn(() => ({})),
   listRegisteredSshTargets: mocks.listRegisteredSshTargets
 }))
@@ -49,6 +51,8 @@ const storedTarget = {
   owner: undefined
 }
 
+// The runtime resolves its data folder as it is built, before any beforeEach runs.
+installFakeAppEnvironment()
 const runtime = new OrcaRuntimeService()
 
 function dispatch(method: string, params?: unknown, callerScope?: RpcCallerScope) {

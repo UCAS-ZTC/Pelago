@@ -13,6 +13,13 @@ import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../shared/workspace-layout/layout-
 import { warnIfLayoutOwnerFlagMoved } from './desktop-layout-owner-flag'
 import { settleServerLayoutOwnerEnv } from './host-layout-owner'
 
+const readFileSpy = vi.hoisted(() => vi.fn())
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const actual = await importOriginal<{ readFile: (...args: unknown[]) => unknown }>()
+  readFileSpy.mockImplementation(actual.readFile)
+  return { ...actual, readFile: readFileSpy, default: { ...actual, readFile: readFileSpy } }
+})
+
 describe.runIf(!ORCA_LAYOUT_OWNER_IS_MAIN)(
   'switch-off parity: startup banner, flag read, and env mutation',
   () => {
@@ -91,18 +98,16 @@ describe.runIf(!ORCA_LAYOUT_OWNER_IS_MAIN)(
 
     it('shipped warnIfLayoutOwnerFlagMoved does not read layout-owner-mode on a switch-off build', async () => {
       expect(ORCA_LAYOUT_OWNER_IS_MAIN).toBe(false)
-      const fsp = await import('node:fs/promises')
       const dir = mkdtempSync(path.join(tmpdir(), 'dormant-audit-flag-'))
       const scope: Record<string, unknown> = globalThis
       const prevFlagDir = scope[LAYOUT_OWNER_FLAG_DIR_KEY]
-      const readFileSpy = vi.spyOn(fsp, 'readFile')
+      readFileSpy.mockClear()
       try {
         writeFileSync(path.join(dir, LAYOUT_OWNER_FLAG_FILE_NAME), 'main\n', 'utf8')
         scope[LAYOUT_OWNER_FLAG_DIR_KEY] = path.join(dir, 'other')
         await warnIfLayoutOwnerFlagMoved(dir)
         expect(readFileSpy).not.toHaveBeenCalled()
       } finally {
-        readFileSpy.mockRestore()
         if (prevFlagDir === undefined) {
           delete scope[LAYOUT_OWNER_FLAG_DIR_KEY]
         } else {

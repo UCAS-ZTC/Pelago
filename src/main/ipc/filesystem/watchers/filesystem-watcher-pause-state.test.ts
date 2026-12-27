@@ -5,6 +5,15 @@ const { handleMock, subscribeMock, stallListener } = vi.hoisted(() => {
   return { handleMock: vi.fn(), subscribeMock: vi.fn(), stallListener }
 })
 
+vi.mock('../../renderer-requests/main-renderer-sender-trust', async (importOriginal) => {
+  const { createUncheckedIpcRegistrar } = await import(
+    '../../renderer-requests/unchecked-ipc-registrar.test-fixture'
+  )
+  return {
+    ...(await importOriginal<object>()),
+    createTrustedIpcRegistrar: createUncheckedIpcRegistrar
+  }
+})
 vi.mock('electron', () => ({
   ipcMain: { handle: handleMock },
   BrowserWindow: { getAllWindows: () => [] }

@@ -40,7 +40,8 @@ vi.mock('../../../bots/bot-home', async (importOriginal) => {
   const original = await importOriginal<{ botHomeFolder: typeof botHomeFolder }>()
   return {
     ...original,
-    botsRootFolder: () => homes.getStore(),
+    // Stores built outside a host's scope still need a folder to resolve against.
+    botsRootFolder: () => homes.getStore() ?? join(root, 'unscoped', 'bots'),
     botHomeFolder: (bot: Parameters<typeof botHomeFolder>[0], root?: string) =>
       original.botHomeFolder(bot, root ?? homes.getStore())
   }
@@ -420,7 +421,7 @@ describe('paired bot offer acceptance', () => {
     const reservation = await reserve()
     const submit = { reservation, create }
     await expect(source.call('bots.offer.create', submit)).rejects.toThrow(
-      'different Orca installation'
+      'different Pelago installation'
     )
     await expect(
       destination.call('bots.offer.create', { reservation, create: { ...create, name: 'Edited' } })

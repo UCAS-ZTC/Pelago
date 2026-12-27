@@ -8,6 +8,15 @@ const { handleMock, subscribeMock, statMock } = vi.hoisted(() => ({
   statMock: vi.fn()
 }))
 
+vi.mock('../../renderer-requests/main-renderer-sender-trust', async (importOriginal) => {
+  const { createUncheckedIpcRegistrar } = await import(
+    '../../renderer-requests/unchecked-ipc-registrar.test-fixture'
+  )
+  return {
+    ...(await importOriginal<object>()),
+    createTrustedIpcRegistrar: createUncheckedIpcRegistrar
+  }
+})
 vi.mock('electron', () => ({ ipcMain: { handle: handleMock } }))
 vi.mock('node:fs/promises', () => ({ stat: vi.fn(async () => ({ isDirectory: () => true })) }))
 vi.mock('../../../filesystem/asar-transparent-fs', () => ({ statWithoutArchiveLock: statMock }))

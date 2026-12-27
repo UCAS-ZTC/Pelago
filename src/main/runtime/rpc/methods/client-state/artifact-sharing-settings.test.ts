@@ -122,7 +122,10 @@ it('refuses publishing changes from a browser and persists paired desktop consen
       transport: 'direct',
       v2TokenCapabilities: true
     })
-    const browser = new WebSocket(connection.endpoint, { origin: 'https://orca.example.test' })
+    // A paired browser is served its page by this host, so its Origin is the host's own.
+    const browser = new WebSocket(connection.endpoint, {
+      origin: new URL(connection.endpoint.replace(/^ws/, 'http')).origin
+    })
     const desktop = new RemoteRuntimeRequestConnection(connection)
     try {
       await once(browser, 'open', { signal: AbortSignal.timeout(5_000) })

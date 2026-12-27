@@ -19,6 +19,9 @@ vi.mock('electron', () => ({
   BrowserWindow: { fromWebContents: () => null },
   dialog: { showOpenDialog: vi.fn() },
   ipcMain: {
+    on: vi.fn(),
+    removeAllListeners: vi.fn(),
+    removeHandler: vi.fn(),
     handle: (channel: string, fn: (...args: unknown[]) => unknown) => {
       state.handlers.set(channel, fn)
     }
