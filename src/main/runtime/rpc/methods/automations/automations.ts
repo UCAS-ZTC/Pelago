@@ -4,6 +4,7 @@ import type { AutomationOwnerPrecondition } from '../../../../../shared/automati
 import { remoteRpcContentBudget } from '../../../../../shared/remote-runtime/rpc/remote-rpc-content-budget'
 import { defineMethod, type RpcContext } from '../../core'
 import { assertAutomationMutationCaller } from './automation-caller-auth'
+import { filterAndEnrichAutomationList } from './automation-list-bot-scope'
 import { previewAutomationRunsPage } from './automation-runs-preview-page'
 import {
   AutomationCreate,
@@ -60,15 +61,21 @@ export const AUTOMATION_METHODS = [
     permission: 'workspace',
     params: AutomationList,
     // The projection retains `automations`, so old clients ignore the added owner metadata.
-    handler: (params, context) => {
-      const listed = context.runtime.listAutomationsForScope(params)
-      const fired = firedWaits(context.runtime, listed.automations)
+    handler: async (params, context) => {
+      const listed = context.runtime.listAutomationsForScope(
+        params.selector ? { selector: params.selector } : {}
+      )
+      const scoped = await filterAndEnrichAutomationList(listed, params, context)
+      const fired = firedWaits(context.runtime, scoped.automations)
       return {
-        ...listed,
+        ...scoped,
         ...(readsGoogleRules(context)
           ? {}
           : {
-              automations: listed.automations.map((entry) => automationForClient(entry, context))
+              automations: scoped.automations.map((entry) => ({
+                ...automationForClient(entry, context),
+                botName: entry.botName ?? null
+              }))
             }),
         ...(fired.length > 0 ? { firedWaits: fired } : {})
       }

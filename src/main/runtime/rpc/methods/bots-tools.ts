@@ -30,7 +30,12 @@ import type { OrcaRuntimeService } from '../../orca-runtime'
 import { appendOrcaChatCard } from '../../orca-chat-card'
 import { invalidatePelagoDirectMcpForBot } from '../../../pelago-direct/pelago-direct-mcp-bridge'
 import { defineMethod, InvalidArgumentError } from '../core'
-import { botToolServerOf, mutationTargetBot, rejectVaultRefInBotPrivateTool, targetBot } from './bots-tools-target'
+import {
+  botToolServerOf,
+  mutationTargetBot,
+  readTargetBot,
+  rejectVaultRefInBotPrivateTool
+} from './bots-tools-target'
 export { botToolServerOf } from './bots-tools-target'
 
 const botToolSignInFolder = (botId: string): string =>
@@ -137,7 +142,7 @@ export const BOT_TOOLS_METHODS = [
     permission: 'workspace',
     params: BotToolsList,
     handler: async (params, context) => {
-      const bot = targetBot(params, context)
+      const bot = await readTargetBot(params, context)
       return enrichZtcBotToolsList(
         bot,
         await botToolsHost.listBotTools(await botToolsHome(context.runtime, bot))
@@ -212,7 +217,7 @@ export const BOT_TOOLS_METHODS = [
     permission: 'workspace',
     params: BotToolsList,
     handler: async (params, context) => {
-      const cli = await botToolsHome(context.runtime, targetBot(params, context))
+      const cli = await botToolsHome(context.runtime, await readTargetBot(params, context))
       return { folder: cli.folder, platform: process.platform, agent: cli.agent }
     }
   }),
@@ -222,7 +227,7 @@ export const BOT_TOOLS_METHODS = [
     params: BotToolTarget,
     handler: async (params, ctx) =>
       readBotToolDetails(
-        (await botToolsHome(ctx.runtime, targetBot(params, ctx))).folder,
+        (await botToolsHome(ctx.runtime, await readTargetBot(params, ctx))).folder,
         params.name
       )
   }),
@@ -297,7 +302,7 @@ export const BOT_TOOLS_METHODS = [
     permission: 'workspace',
     params: BotToolTarget,
     handler: async (params, context) => {
-      const bot = targetBot(params, context)
+      const bot = await readTargetBot(params, context)
       return (
         (await ownedSignIn.ownedBotToolSignInStatus(botHomeFolder(bot), params.name)) ?? {
           status: botSignIn.botToolSignInStatus(bot.id, params.name)

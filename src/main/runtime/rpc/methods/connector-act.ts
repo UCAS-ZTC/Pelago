@@ -50,7 +50,7 @@ function searchedWorkspace(key: { source: string; externalId: string } | undefin
   if (!workspace) {
     throw new ConnectorActError(
       'connector_invalid_request',
-      'Name the Slack workspace to search: `orca slack find --search "<words>" --workspace <name>` (`orca bot connectors` lists them).'
+      'Name the Slack workspace to search: `pelago slack find --search "<words>" --workspace <name>` (`pelago bot connectors` lists them).'
     )
   }
   return `slack:${workspace}:workspace`
@@ -167,7 +167,7 @@ export async function actAsBot(
   if (verb === 'places' && !features.has('places' satisfies ConnectorCloudFeature)) {
     throw new ConnectorActError(
       'cloud_lacks_places',
-      "Orca Cloud can't list the bot's workspaces yet. Update Orca, and find Slack channels with `orca slack find <name|link>`."
+      "Pelago Cloud can't list the bot's workspaces yet. Update Pelago, and find Slack channels with `pelago slack find <name|link>`."
     )
   }
   // A titled post is an issue; a canvas or a list is titled too, and needs only Slack's verbs.
@@ -186,7 +186,7 @@ export async function actAsBot(
   if (args.search && !features.has('find.search' satisfies ConnectorCloudFeature)) {
     throw new ConnectorActError(
       'cloud_lacks_search',
-      "Orca Cloud can't search yet. Find a channel by its name or link with `orca slack find`."
+      "Pelago Cloud can't search yet. Find a channel by its name or link with `pelago slack find`."
     )
   }
   if (

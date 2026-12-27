@@ -14,6 +14,7 @@ import {
   assertNonBrowserNonPluginCaller,
   resolveBotForBotCliSession
 } from './bots-caller-gates'
+import { assertCanInspectBotReadOnly } from './bots-subordinate-inspect-gate'
 
 /** A pasted URL, or the command line that starts a server; its name from the URL or package. */
 export function botToolServerOf(source: string, name?: string): BotToolServer {
@@ -84,6 +85,18 @@ export function refuseFromLook(params: BotToolsTargetParams, context: RpcContext
       throw new InvalidArgumentError(LOOK_AROUND_REFUSAL)
     }
   }
+}
+
+/** Resolves the target bot for a read-only `bots.tools.*` call (owner, self, or authorized manager). */
+export async function readTargetBot(
+  params: BotToolsTargetParams,
+  context: RpcContext
+): Promise<Bot> {
+  const refusal = 'Only the owner, the bot itself, or an authorized manager can inspect its tools.'
+  assertNonBrowserNonPluginCaller(context, refusal)
+  const bot = targetBot(params, context)
+  await assertCanInspectBotReadOnly(bot, params, context, refusal)
+  return bot
 }
 
 /** Resolves the target bot for a mutating/probing `bots.tools.*` call and blocks browser/plugin/cross-bot/paused callers. */

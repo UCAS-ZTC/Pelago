@@ -75,7 +75,7 @@ export const PLACE_WORDS: Record<ConnectorEventSource, string> = {
   slack: 'Slack channels: a #name, a pasted channel link, a channel id (C0123ABCD) or a ref',
   github: 'repos: owner/name, a link or a ref',
   linear:
-    'Linear teams or whole workspaces: a team key (ENG), a team or workspace name, or a ref from `orca bot connectors`'
+    'Linear teams or whole workspaces: a team key (ENG), a team or workspace name, or a ref from `pelago bot connectors`'
 }
 
 export const SUBJECT_WORDS: Record<ConnectorEventSource, string> = {
