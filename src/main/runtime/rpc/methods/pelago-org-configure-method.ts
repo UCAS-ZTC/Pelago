@@ -258,7 +258,7 @@ export const PELAGO_CONFIGURE_BOT_METHOD = defineMethod({
       releaseHeldBotMail(context.runtime, bot)
     }
 
-    const snap = (b: typeof target, soul: string) =>
+    const snap = (b: typeof target, soul: string | null) =>
       JSON.stringify({
         agent: b.agent,
         launch: b.launch ?? null,
@@ -281,8 +281,8 @@ export const PELAGO_CONFIGURE_BOT_METHOD = defineMethod({
       targetId: target.id,
       summary: `Configured ${target.name}${summarySuffix}`,
       reason: params.reason ?? null,
-      beforeJson: snap(target, prevSoul),
-      afterJson: snap(bot, nextSoul ?? prevSoul)
+      beforeJson: snap(target, soulFile.exists ? prevSoul : null),
+      afterJson: snap(bot, nextSoul ?? (soulFile.exists ? prevSoul : null))
     })
     return { bot, soulUpdated: nextSoul !== undefined, descriptionUpdated: touchesDescription }
   }
