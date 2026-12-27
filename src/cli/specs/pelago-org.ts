@@ -143,11 +143,21 @@ export const PELAGO_ORG_COMMAND_SPECS: CommandSpec[] = [
   },
   {
     path: ['bot', 'inspect'],
-    summary: 'Inspect a subordinate bot profile, SOUL.md, scrubbed private memory, and private skills',
+    summary:
+      'Inspect a bot profile, SOUL.md, scrubbed private memory, and private skills (self or subordinate)',
     usage:
-      'orca bot inspect --bot <name|id> [--include-memory] [--include-skills] [--skill <slug>] [--topic <slug>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'bot', 'include-memory', 'include-skills', 'skill', 'topic'],
-    booleanFlags: ['include-memory', 'include-skills']
+      'pelago bot inspect --bot <name|id> [--include-memory] [--include-skills] [--no-memory] [--no-skills] [--skill <slug>] [--topic <slug>] [--json]',
+    allowedFlags: [
+      ...GLOBAL_FLAGS,
+      'bot',
+      'include-memory',
+      'include-skills',
+      'no-memory',
+      'no-skills',
+      'skill',
+      'topic'
+    ],
+    booleanFlags: ['include-memory', 'include-skills', 'no-memory', 'no-skills']
   },
   {
     path: ['bot', 'configure'],

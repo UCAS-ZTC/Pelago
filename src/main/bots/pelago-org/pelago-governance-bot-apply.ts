@@ -18,7 +18,10 @@ import { syncBotActiveSessionsAfterModelUpdate } from '../pelago-bot-provider-sw
 import { syncZtcSharedSkillsForBot } from '../ztc-shared/ztc-shared-defaults-and-skills'
 import { syncAffectedPelagoDepartmentChannels } from './pelago-department-channel-sync'
 import { buildBotOrgRecord } from './pelago-department-mutations'
-import { readBotHomeRegularFileSafe } from './pelago-subordinate-read'
+import {
+  readBotHomeRegularFileSafe,
+  resolveEffectiveBotDescription
+} from './pelago-subordinate-read'
 import {
   assertNoSecretsInStagedWrite,
   verifyStagedArtifactCas,
@@ -105,7 +108,7 @@ export async function applyApprovedBotConfigureProposal(
   const home = botHomeFolder(prev)
   const liveSoulFile = await readBotHomeRegularFileSafe(home, ['SOUL.md'])
   const prevSoul = liveSoulFile.exists ? liveSoulFile.text : null
-  const prevDescription = prev.description?.trim() ?? ''
+  const prevDescription = resolveEffectiveBotDescription(prev, liveSoulFile.text)
   const stagedArtifacts = Array.isArray(payload.stagedArtifacts)
     ? (payload.stagedArtifacts as { artifactKind?: string; baseSha256?: string; targetLabel?: string }[])
     : []

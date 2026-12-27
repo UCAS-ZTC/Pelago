@@ -239,6 +239,10 @@ export async function assertNoSecretsInStagedWrite(
   }
 }
 
+function normalizeDiffLineEndings(text: string): string {
+  return text.replace(/\r\n/g, '\n').replace(/\r/g, '\n')
+}
+
 export function buildStagedWriteArtifactDiff(input: {
   artifactKind: PelagoStagedArtifactKind
   targetLabel: string
@@ -250,11 +254,13 @@ export function buildStagedWriteArtifactDiff(input: {
 }): PelagoStagedArtifactDiff {
   const baseSha256 = sha256Utf8(input.beforeContent)
   const afterSha256 = sha256Utf8(input.afterContent)
+  const normalizedBefore = normalizeDiffLineEndings(input.beforeContent)
+  const normalizedAfter = normalizeDiffLineEndings(input.afterContent)
   const diff = buildBoundedDirectDiff(
     input.targetLabel,
     input.targetLabel,
-    input.beforeContent,
-    input.afterContent
+    normalizedBefore,
+    normalizedAfter
   )
   let added = 0
   let removed = 0
@@ -270,9 +276,11 @@ export function buildStagedWriteArtifactDiff(input: {
   const diffSummary =
     baseSha256 === afterSha256
       ? `${input.targetLabel}: no content changes`
-      : input.existedBefore === false
-        ? `${input.targetLabel}: create (+${added} lines)`
-        : `${input.targetLabel}: +${added} / -${removed} lines`
+      : normalizedBefore === normalizedAfter
+        ? `${input.targetLabel}: no content changes (line endings only)`
+        : input.existedBefore === false
+          ? `${input.targetLabel}: create (+${added} lines)`
+          : `${input.targetLabel}: +${added} / -${removed} lines`
   return {
     artifactKind: input.artifactKind,
     targetLabel: input.targetLabel,

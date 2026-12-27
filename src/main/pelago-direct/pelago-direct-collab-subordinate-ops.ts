@@ -8,7 +8,8 @@ import { evaluatePelagoGovernanceAccess } from '../bots/pelago-org/pelago-govern
 import {
   assertCanReadSubordinate,
   inspectSubordinateBot,
-  readBotHomeRegularFileSafe
+  readBotHomeRegularFileSafe,
+  resolveEffectiveBotDescription
 } from '../bots/pelago-org/pelago-subordinate-read'
 import {
   assertNoSecretsInStagedWrite,
@@ -52,16 +53,19 @@ export async function inspectCollabSubordinate(
     readZtcSharedDefaults()
   ])
   const targetBot = resolveTargetBot(runtime, input.bot, callerBot.id, departments)
+  const bots = runtime.bots.list()
   assertCanReadSubordinate({
     isOwnerCaller: false,
     callerBot,
     targetBot,
-    bots: runtime.bots.list(),
+    bots,
     departments,
     policy: defaults.governancePolicy
   })
   return inspectSubordinateBot({
     targetBot,
+    bots,
+    departments,
     includeMemory: input.includeMemory,
     includeSkills: input.includeSkills,
     skillName: input.skillName,
@@ -148,8 +152,10 @@ export async function writeCollabSubordinate(
 
   const isSoul = input.target === 'soul'
   const home = botHomeFolder(targetBot)
-  const liveSoul = isSoul ? await readBotHomeRegularFileSafe(home, ['SOUL.md']) : null
-  const beforeContent = isSoul ? liveSoul!.text : (targetBot.description?.trim() ?? '')
+  const liveSoul = await readBotHomeRegularFileSafe(home, ['SOUL.md'])
+  const beforeContent = isSoul
+    ? liveSoul.text
+    : resolveEffectiveBotDescription(targetBot, liveSoul.text)
   const afterContent = isSoul
     ? input.mode === 'append'
       ? `${beforeContent.trimEnd()}\n\n${input.content.trim()}\n`
@@ -167,7 +173,7 @@ export async function writeCollabSubordinate(
     targetLabel,
     beforeContent,
     afterContent,
-    existedBefore: isSoul ? liveSoul!.exists : beforeContent.length > 0
+    existedBefore: isSoul ? liveSoul.exists : beforeContent.length > 0
   })
 
   if (input.dryRun) {
