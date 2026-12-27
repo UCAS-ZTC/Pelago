@@ -72,6 +72,15 @@ jobs:
             --project=config/tsconfig.cli.json \
             --project=config/tsconfig.tc.web.json
 
+      # The phone app relies on exhaustive switches, so an unhandled case only shows up in its own typecheck.
+      - name: Mobile typecheck and tests
+        run: |
+          pnpm --dir mobile run typecheck
+          pnpm --dir mobile run test
+
+      - name: Dependency security audit
+        run: pnpm run check:dependencies
+
       - name: Every test file has a runner
         run: pnpm run check:test-file-runners
 
