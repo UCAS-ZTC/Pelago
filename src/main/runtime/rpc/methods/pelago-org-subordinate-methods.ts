@@ -78,6 +78,8 @@ export const PELAGO_ORG_SUBORDINATE_METHODS = [
       })
       return inspectSubordinateBot({
         targetBot,
+        bots,
+        departments,
         includeMemory: params.includeMemory,
         includeSkills: params.includeSkills,
         skillName: params.skillName,

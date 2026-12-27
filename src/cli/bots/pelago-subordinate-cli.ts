@@ -47,12 +47,33 @@ export function formatStagedWriteCliOutput(
   return val.diffSummary ? `${fallbackApplied} (${val.diffSummary})` : fallbackApplied
 }
 
-function formatInspectOutput(val: PelagoSubordinateInspectResult): string {
+function formatEffectiveManager(org: PelagoSubordinateInspectResult['profile']['org']): string {
+  const managerLabel = org.effectiveManagerName ?? org.effectiveManagerBotId
+  if (org.managerAssignment === 'owner' || !managerLabel) {
+    return 'Founder / Owner'
+  }
+  if (org.managerAssignment === 'default_chief') {
+    return `${managerLabel} (default -> Chief of Staff)`
+  }
+  if (org.managerAssignment === 'department_head') {
+    return `${managerLabel} (department head)`
+  }
+  return `${managerLabel} (explicit)`
+}
+
+export function formatInspectOutput(val: PelagoSubordinateInspectResult): string {
   const { profile } = val
+  const descSuffix =
+    profile.descriptionSource === 'soul_derived'
+      ? ' (derived from SOUL.md)'
+      : profile.descriptionSource === 'stored'
+        ? ' (stored)'
+        : ''
   const lines: string[] = [
     `${profile.name} <${profile.org.role}>  id=${profile.id}  agent=${profile.agent}${profile.paused ? ' (paused)' : ''}`,
-    `Description: ${profile.description ?? '(none)'}`,
-    `Org: title=${profile.org.title ?? '-'} level=${profile.org.level ?? '-'} dept=${profile.org.department ?? '-'} manager=${profile.org.managerBotId ?? 'owner'}`,
+    `Description: ${profile.description ? `${profile.description}${descSuffix}` : '(none)'}`,
+    `Org: title=${profile.org.title ?? '-'} level=${profile.org.level ?? '-'} dept=${profile.org.department ?? '-'}`,
+    `Manager: ${formatEffectiveManager(profile.org)}`,
     `Inherit shared: soul=${profile.inheritSharedSoul} memory=${profile.inheritSharedMemory} skills=${profile.inheritSharedSkills}`,
     `SOUL.md (sha256=${val.soulSha256.slice(0, 12)}):`,
     val.soul.trim() || '(empty)'
@@ -60,9 +81,14 @@ function formatInspectOutput(val: PelagoSubordinateInspectResult): string {
   if (val.memory !== undefined) {
     lines.push(
       '',
-      `MEMORY.md (sha256=${(val.memorySha256 ?? '').slice(0, 12)}):`,
+      `Private Memory (MEMORY.md, sha256=${(val.memorySha256 ?? '').slice(0, 12)}):`,
       val.memory.trim() || '(empty)',
       `Memory topics: ${val.memoryTopics?.length ? val.memoryTopics.join(', ') : '(none)'}`
+    )
+  } else {
+    lines.push(
+      '',
+      'Private Memory: (omitted; re-run without --no-memory or pass --include-memory)'
     )
   }
   if (val.topic) {
@@ -75,12 +101,17 @@ function formatInspectOutput(val: PelagoSubordinateInspectResult): string {
   if (val.skills !== undefined) {
     lines.push(
       '',
-      `Private skills (${val.skills.length}):`,
+      `Private Skills (${val.skills.length}):`,
       ...(val.skills.length > 0
         ? val.skills.map(
             (s) => `- ${s.slug} (${s.name})${s.description ? `: ${s.description}` : ''}`
           )
         : ['(none)'])
+    )
+  } else {
+    lines.push(
+      '',
+      'Private Skills: (omitted; re-run without --no-skills or pass --include-skills)'
     )
   }
   if (val.skill) {
@@ -102,15 +133,15 @@ export const PELAGO_SUBORDINATE_CLI_HANDLERS: Record<string, CommandHandler> = {
     const target = await findBot(client, selector)
     const skillName = getOptionalStringFlag(flags, 'skill')?.trim()
     const topicName = getOptionalStringFlag(flags, 'topic')?.trim()
-    const includeMemory = flags.has('include-memory')
-    const includeSkills = flags.has('include-skills')
+    const includeMemory = flags.has('include-memory') || !flags.has('no-memory')
+    const includeSkills = flags.has('include-skills') || !flags.has('no-skills')
     const res = await callBots<PelagoSubordinateInspectResult>(
       client,
       'bots.org.subordinate.inspect',
       {
         botId: target.id,
-        ...(includeMemory ? { includeMemory: true } : {}),
-        ...(includeSkills ? { includeSkills: true } : {}),
+        includeMemory,
+        includeSkills,
         ...(skillName ? { skillName } : {}),
         ...(topicName ? { topicName } : {}),
         ...pelagoCliBotCaller()

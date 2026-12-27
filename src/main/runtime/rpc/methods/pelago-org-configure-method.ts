@@ -8,7 +8,10 @@ import { releaseHeldBotMail } from '../../../bots/bot-paused-mail'
 import { syncBotActiveSessionsAfterModelUpdate } from '../../../bots/pelago-bot-provider-switch'
 import { assertBotConfiguredModelAllowed } from '../../../bots/pelago-org/pelago-department-policy-guard'
 import { authorizePelagoGovernance } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
-import { readBotHomeRegularFileSafe } from '../../../bots/pelago-org/pelago-subordinate-read'
+import {
+  readBotHomeRegularFileSafe,
+  resolveEffectiveBotDescription
+} from '../../../bots/pelago-org/pelago-subordinate-read'
 import {
   assertNoSecretsInStagedWrite,
   buildStagedWriteArtifactDiff,
@@ -57,7 +60,7 @@ export const PELAGO_CONFIGURE_BOT_METHOD = defineMethod({
         : params.appendSoul !== undefined
           ? `${prevSoul.trimEnd()}\n\n${params.appendSoul.trim()}\n`
           : undefined
-    const prevDescription = target.description?.trim() ?? ''
+    const prevDescription = resolveEffectiveBotDescription(target, prevSoul)
     const nextDescription =
       params.description === null
         ? null
