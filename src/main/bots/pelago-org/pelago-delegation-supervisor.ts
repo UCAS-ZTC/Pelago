@@ -14,7 +14,8 @@ import {
   PELAGO_MAX_DELEGATION_DEPTH, PELAGO_MAX_DELEGATION_TIMEOUT_MINUTES,
   PELAGO_MIN_DELEGATION_TIMEOUT_MINUTES, type PelagoDelegationGrantScope
 } from '../../../shared/ztc-bots/pelago-org-schema'
-import { isOrgAncestor, resolveDynamicOrgBotTarget } from '../../../shared/ztc-bots/pelago-org-tree'
+import { isOrgAncestor } from '../../../shared/ztc-bots/pelago-org-tree'
+import { resolveDelegationDispatchTarget } from './pelago-delegation-target'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
 import { BOT_ORCA_CLI } from '../bot-preamble'
 import {
@@ -87,15 +88,7 @@ export class PelagoDelegationSupervisor {
   }): Promise<PelagoDelegationRecord> {
     const bots = this.deps.listBots()
     const departments = this.deps.listDepartments ? await this.deps.listDepartments() : undefined
-    const target = resolveDynamicOrgBotTarget(
-      bots,
-      input.toBot,
-      input.issuerBot?.id ?? null,
-      departments
-    )
-    if (!target) {
-      throw new Error(`Target bot not found: ${input.toBot}`)
-    }
+    const target = resolveDelegationDispatchTarget(bots, input.toBot, input.issuerBot, departments)
     if (target.paused) {
       throw new Error(`Cannot dispatch to paused bot "${target.name}". Unpause it first.`)
     }

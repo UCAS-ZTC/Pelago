@@ -25,6 +25,21 @@ const COMMAND_SCOPED_FLAG_HELP: Record<string, Record<string, string>> = {
   'bot item comment': { text: "--text <text>          The comment's text" },
   'bot item link': { ref: '--ref <ref>            A worker, PR, URL or file to link' },
   'bot item list': { cursor: '--cursor <c>           Cursor printed with the previous page' },
+  'bot dispatch': {
+    to: '--to <target>          Subordinate bot name/id or dept:<department> (requires active head or single active member)',
+    title: '--title <text>         Concise title for the delegated task',
+    body: '--body <text>          Detailed task instructions and context',
+    criteria: '--criteria <text>      Acceptance criteria for verifying completion',
+    batch: '--batch <id>           Group multiple dispatches into a fan-out batch',
+    'expected-count': '--expected-count <n>   Total delegations expected in this batch before barrier notification',
+    parent: '--parent <D-xxx>       Parent delegation ID when decomposing a directive',
+    notify: '--notify <policy>      Superior wake policy: each (default), batch_all, or fail_fast_cancel',
+    grant: '--grant <scopes>       Temporary comma-separated config grants (e.g. manage_own_rules,manage_own_soul)',
+    tier: '--tier <tier>          Requested model tier: economy, balanced, or frontier',
+    specialty: '--specialty <tag>      Preferred model specialty (coding, debugging, reasoning, writing, etc.)',
+    timeout: '--timeout <5..240>     Stall timeout in minutes before escalating to superior',
+    'max-revisions': '--max-revisions <1..10> Maximum rework rejection rounds before auto-escalation'
+  },
   'agent list': {
     state: '--state <state>        Only agents in this state: working, blocked, waiting or done'
   },

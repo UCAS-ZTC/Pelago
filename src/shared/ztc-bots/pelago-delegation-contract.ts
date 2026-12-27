@@ -58,6 +58,18 @@ export type PelagoDelegationRoutingMeta = {
   escalationCount?: number
 }
 
+export type PelagoDelegationRevisionEntry = {
+  revision: number
+  status: PelagoDelegationStatus
+  summary: string | null
+  resultJson?: string | null
+  autoCaptured?: boolean
+  feedback: string | null
+  sessionId?: string | null
+  settledAt?: number | null
+  rejectedAt: number
+}
+
 export type PelagoDelegationRecord = {
   delegationId: string
   batchId: string | null
@@ -84,6 +96,7 @@ export type PelagoDelegationRecord = {
   lastError: string | null
   feedback: string | null
   routing?: PelagoDelegationRoutingMeta | null
+  revisionHistory?: PelagoDelegationRevisionEntry[]
   lastActivityAt: number
   createdAt: number
   updatedAt: number

@@ -1,8 +1,9 @@
 // Superior wake routing and Fan-Out / Fan-In batch barrier notifications for Pelago delegations.
 import type { Bot } from '../../../shared/bot-types'
-import type {
-  PelagoDelegationRecord,
-  PelagoDelegationStatus
+import {
+  PELAGO_TERMINAL_DELEGATION_STATUSES,
+  type PelagoDelegationRecord,
+  type PelagoDelegationStatus
 } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import { resolveEscalationTargetBot } from '../../../shared/ztc-bots/pelago-org-tree'
@@ -18,6 +19,7 @@ import {
   type PelagoSuperiorWakeKind
 } from './pelago-delegation-prompts'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
+import { buildDelegationWakeMessageId } from './pelago-delegation-wake-guard'
 
 export const ACTIVE_DELEGATION_STATUS_SET = new Set<PelagoDelegationStatus>([
   'assigned',
@@ -59,21 +61,43 @@ export async function wakeDelegationSuperior(
   kind: PelagoSuperiorWakeKind,
   detail: string
 ): Promise<void> {
+  // Guard against stale/out-of-order wakes if the delegation already settled or moved to a newer revision.
+  const latest = await Promise.resolve(deps.store().getDelegation(delegation.delegationId)).catch(
+    () => null
+  )
+  if (
+    latest &&
+    (PELAGO_TERMINAL_DELEGATION_STATUSES.includes(latest.status) ||
+      latest.revisionCount > delegation.revisionCount)
+  ) {
+    return
+  }
+  const effectiveDelegation = latest ?? delegation
   const bots = deps.listBots()
   const departments = deps.listDepartments ? await deps.listDepartments() : undefined
-  const target = resolveSuperiorTargetForDelegation(bots, delegation, departments)
+  const target = resolveSuperiorTargetForDelegation(bots, effectiveDelegation, departments)
   if (!target.bot) {
     return
   }
-  const assignee = bots.find((entry) => entry.id === delegation.assigneeBotId)
+  const messageId = buildDelegationWakeMessageId(
+    effectiveDelegation.delegationId,
+    effectiveDelegation.revisionCount,
+    kind
+  )
+  await deps
+    .withdrawQueuedDelegationWakes?.(target.bot, target.sessionId, effectiveDelegation.delegationId, {
+      keepMessageId: messageId
+    })
+    .catch(() => undefined)
+  const assignee = bots.find((entry) => entry.id === effectiveDelegation.assigneeBotId)
   const prompt = buildPelagoSuperiorWakePrompt(
-    delegation,
-    assignee?.name ?? delegation.assigneeBotId,
+    effectiveDelegation,
+    assignee?.name ?? effectiveDelegation.assigneeBotId,
     kind,
     detail,
     { useNativeCollabTools: target.bot.agent === 'pelago-direct' }
   )
-  await deps.sendToBotSession(target.bot, target.sessionId, prompt)
+  await deps.sendToBotSession(target.bot, target.sessionId, prompt, { messageId })
 }
 
 export function isBatchDelegationPolicy(policy: PelagoDelegationRecord['notifyPolicy']): boolean {

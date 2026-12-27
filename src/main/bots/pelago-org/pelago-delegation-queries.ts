@@ -95,7 +95,7 @@ export function updateDelegationRow(
       `UPDATE pelago_delegations SET
          assignee_session_id = ?, status = ?, auto_captured = ?, revision_count = ?,
          stall_notified_at = ?, summary = ?, result_json = ?, last_error = ?, feedback = ?,
-         routing_json = ?, last_activity_at = ?, updated_at = ?, settled_at = ?, revision_started_at = ?
+         routing_json = ?, revision_history_json = ?, last_activity_at = ?, updated_at = ?, settled_at = ?, revision_started_at = ?
        WHERE delegation_id = ?${casClause}`
     )
     .run(
@@ -112,6 +112,11 @@ export function updateDelegationRow(
         ? patch.routingJson
         : current.routing
           ? JSON.stringify(current.routing)
+          : null,
+      patch.revisionHistoryJson !== undefined
+        ? patch.revisionHistoryJson
+        : current.revisionHistory
+          ? JSON.stringify(current.revisionHistory)
           : null,
       patch.lastActivityAt ?? now,
       now,

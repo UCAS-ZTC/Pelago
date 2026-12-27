@@ -8,6 +8,8 @@ export type CommandSpec = {
   summary: string
   usage: string
   allowedFlags: string[]
+  // Deprecated/compatibility flag aliases accepted by parser but omitted from `--help` output.
+  hiddenFlags?: string[]
   // Flag repeatability varies by command, even for the same flag name.
   repeatableFlags?: string[]
   // Per-command overrides of CLI_BOOLEAN_FLAGS, which stays the default: switches here, and flags

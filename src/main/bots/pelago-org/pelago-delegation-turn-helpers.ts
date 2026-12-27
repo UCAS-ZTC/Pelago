@@ -170,33 +170,49 @@ export async function deliverPelagoReworkTurn(args: {
     const escalated =
       deps.resolveDelegationEscalation && (record.routing?.escalationCount ?? 0) < 1
         ? await deps
-            .resolveDelegationEscalation(assignee, rejected, 'Rework requested.')
+            .resolveDelegationEscalation(assignee, rejected, 'Rework requested.', 'rework_rejected')
             .catch(() => null)
         : null
     if (escalated) {
-      const bots = deps.listBots()
-      const issuer = record.issuerBotId
-        ? (bots.find((b) => b.id === record.issuerBotId) ?? null)
-        : null
-      const baseDirective = buildPelagoDirectivePrompt(rejected, issuer, {
-        useNativeCollabTools: escalated.bot.agent === 'pelago-direct'
-      })
+      const currentAgent = record.routing?.agent ?? assignee.agent
+      const canContinueInPlace =
+        Boolean(record.assigneeSessionId) && escalated.bot.agent === currentAgent
       const reworkSection = buildPelagoReworkPrompt(
         record.delegationId,
         nextRevision,
         record.maxRevisions,
         feedback ?? reworkHintFor(escalated.bot.agent)
       )
-      const fullEscalatedPrompt = `${baseDirective}\n\n[Pelago auto-escalation on rework (${record.routing?.tier ?? 'balanced'} -> ${escalated.meta.tier})]\n${reworkSection}`
-      const escalatedSessionId = await deps.startSubordinateSession(
-        assignee,
-        fullEscalatedPrompt,
-        escalated
-      )
+      const escalationNote = `[Pelago auto-escalation on rework (${record.routing?.tier ?? 'balanced'} -> ${escalated.meta.tier})]`
+      let nextSessionId: string
+      if (canContinueInPlace) {
+        const deliveredId = await deps.sendToBotSession(
+          assignee,
+          record.assigneeSessionId,
+          `${escalationNote}\n${reworkSection}`,
+          {
+            taskKind: escalated.meta.taskKind,
+            tier: escalated.meta.tier,
+            ...(escalated.turnModelId ? { turnModelId: escalated.turnModelId } : {}),
+            ...(escalated.routingHint ? { routingHint: escalated.routingHint } : {})
+          }
+        )
+        nextSessionId = deliveredId || record.assigneeSessionId!
+      } else {
+        const bots = deps.listBots()
+        const issuer = record.issuerBotId
+          ? (bots.find((b) => b.id === record.issuerBotId) ?? null)
+          : null
+        const baseDirective = buildPelagoDirectivePrompt(rejected, issuer, {
+          useNativeCollabTools: escalated.bot.agent === 'pelago-direct'
+        })
+        const fullEscalatedPrompt = `${baseDirective}\n\n${escalationNote}\n${reworkSection}`
+        nextSessionId = await deps.startSubordinateSession(assignee, fullEscalatedPrompt, escalated)
+      }
       const updated = await store.updateDelegation(
         rejected.delegationId,
         {
-          assigneeSessionId: escalatedSessionId,
+          assigneeSessionId: nextSessionId,
           routingJson: JSON.stringify(escalated.meta),
           lastActivityAt: now
         },
@@ -204,7 +220,7 @@ export async function deliverPelagoReworkTurn(args: {
         RECOVERABLE_DELEGATION_STATUSES
       )
       if (!updated) {
-        await deps.cancelSessionTurn?.(escalatedSessionId, rejected.delegationId).catch(() => undefined)
+        await deps.cancelSessionTurn?.(nextSessionId, rejected.delegationId).catch(() => undefined)
         const latest = (await store.getDelegation(rejected.delegationId)) ?? rejected
         return { rejected: latest, deliveryError: null }
       }
@@ -218,7 +234,8 @@ export async function deliverPelagoReworkTurn(args: {
           delegationId: rejected.delegationId,
           fromTier: record.routing?.tier ?? 'balanced',
           toTier: escalated.meta.tier,
-          reason: 'rework_rejected'
+          reason: 'rework_rejected',
+          reusedSession: canContinueInPlace
         }
       })
     } else {

@@ -280,8 +280,9 @@ async function sendFailoverAutoRetryTurn(
       { messageId: `${PELAGO_FAILOVER_RETRY_MSG_PREFIX}${randomUUID()}` }
     )
     return (
-      delivered.outcome.kind === 'sent' &&
-      delivered.outcome.submission?.dispatchState !== 'rejected'
+      delivered.outcome.kind === 'queued' ||
+      (delivered.outcome.kind === 'sent' &&
+        delivered.outcome.submission?.dispatchState !== 'rejected')
     )
   } catch {
     return false

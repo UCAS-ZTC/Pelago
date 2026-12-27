@@ -241,9 +241,17 @@ export async function resolveTaskRouteForBot(
     : budgetHardLocked || decision.cappedByBudget || decision.cappedByExternal
       ? 'policy'
       : 'auto-route'
+  const tierFallbackNote =
+    routedTier &&
+    decision.tier !== routedTier &&
+    !budgetHardLocked &&
+    !decision.cappedByExternal
+      ? `fallback=${routedTier}->${decision.tier} (no healthy ${routedTier} model)`
+      : undefined
   const reasonParts = [
     `task=${req.taskKind}`,
     `tier=${decision.tier}`,
+    ...(tierFallbackNote ? [tierFallbackNote] : []),
     ...(explicitSpecialty ? [`specialty=${explicitSpecialty}`] : []),
     ...((trustedSlashTier || heuristicTier) && localHint?.reason ? [localHint.reason] : []),
     ...(budgetHardLocked ? ['budget-hard-cap'] : []),

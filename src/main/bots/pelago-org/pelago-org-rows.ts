@@ -2,6 +2,7 @@
 import type {
   PelagoDelegationNotifyPolicy,
   PelagoDelegationRecord,
+  PelagoDelegationRevisionEntry,
   PelagoDelegationStatus
 } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import type {
@@ -87,7 +88,8 @@ CREATE TABLE IF NOT EXISTS pelago_delegations (
   batch_notified_at INTEGER,
   expected_count INTEGER,
   routing_json TEXT,
-  revision_started_at INTEGER
+  revision_started_at INTEGER,
+  revision_history_json TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_pelago_del_session ON pelago_delegations (assignee_session_id, status);
 CREATE INDEX IF NOT EXISTS idx_pelago_del_assignee ON pelago_delegations (assignee_bot_id, status, updated_at DESC);
@@ -228,7 +230,26 @@ function parseRouting(raw: unknown): PelagoDelegationRecord['routing'] {
   }
 }
 
+function parseRevisionHistory(raw: unknown): PelagoDelegationRevisionEntry[] | undefined {
+  if (typeof raw !== 'string' || !raw.trim()) {
+    return undefined
+  }
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    if (!Array.isArray(parsed) || parsed.length === 0) {
+      return undefined
+    }
+    return parsed.filter(
+      (entry): entry is PelagoDelegationRevisionEntry =>
+        Boolean(entry && typeof entry === 'object' && typeof (entry as { revision?: unknown }).revision === 'number')
+    )
+  } catch {
+    return undefined
+  }
+}
+
 export function delegationRowToRecord(row: Record<string, unknown>): PelagoDelegationRecord {
+  const revisionHistory = parseRevisionHistory(row.revision_history_json)
   return {
     delegationId: String(row.delegation_id),
     batchId: optStr(row.batch_id),
@@ -261,6 +282,7 @@ export function delegationRowToRecord(row: Record<string, unknown>): PelagoDeleg
     lastError: optStr(row.last_error),
     feedback: optStr(row.feedback),
     routing: parseRouting(row.routing_json),
+    ...(revisionHistory ? { revisionHistory } : {}),
     lastActivityAt: Number(row.last_activity_at),
     createdAt: Number(row.created_at),
     updatedAt: Number(row.updated_at),
