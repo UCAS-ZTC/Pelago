@@ -1,14 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
+import type { Bot } from '../../shared/bot-types'
 import {
   PELAGO_ROUTE_GROUP_PROVIDER_ID,
   type ModelFabricProvider,
   type ModelFabricRouteGroup
 } from '../../shared/model-fabric/model-fabric-schemas'
 import * as providerStoreModule from '../model-fabric/model-fabric-provider-store'
+import { enforcePelagoDirectModelPolicy } from './pelago-direct-model-policy'
 import {
   listPelagoDirectModelOptions,
   resolvePelagoDirectSelection
 } from './pelago-direct-model-catalog'
+import { PelagoDirectSession } from './pelago-direct-session-state'
 
 function makeProvider(
   id: string,
@@ -103,6 +107,120 @@ describe('pelago-direct-model-catalog global default resolution', () => {
     expect(resolvedFromUnlisted).toEqual({
       selection: { providerId: 'openai', modelId: 'gpt-4o' },
       explicit: false
+    })
+  })
+
+  it('persists inline Pelago Direct model picks across restart/eviction, allows Bot Settings override, enforces policy, and falls back on removed models', async () => {
+    const providers = [
+      makeProvider('openai', ['gpt-4o', 'gpt-4o-mini'], {
+        models: [
+          { id: 'gpt-4o', enabled: true, tier: 'frontier' },
+          { id: 'gpt-4o-mini', enabled: true, tier: 'economy' }
+        ]
+      }),
+      makeProvider('deepseek', ['deepseek-chat', 'deepseek-reasoner'], {
+        models: [
+          { id: 'deepseek-chat', enabled: true, tier: 'balanced' },
+          { id: 'deepseek-reasoner', enabled: true, tier: 'frontier' }
+        ]
+      }),
+      makeProvider('anthropic', ['claude-sonnet-4'], {
+        models: [{ id: 'claude-sonnet-4', enabled: true, tier: 'frontier' }]
+      })
+    ]
+    const providerStore = {
+      listProviders: async () => ({ providers, routeGroups: [] as ModelFabricRouteGroup[] })
+    }
+    vi.spyOn(providerStoreModule, 'getHostModelFabricProviderStore').mockReturnValue(
+      providerStore as ReturnType<typeof providerStoreModule.getHostModelFabricProviderStore>
+    )
+
+    let record = {
+      schemaVersion: 2,
+      sessionId: 'sess-direct-persist',
+      provider: 'pelago-direct',
+      location: { executionHostId: 'local', workspaceId: 'fw-bot', wslDistro: null },
+      launchDirectory: '/tmp/bot',
+      accountHome: { variable: 'PELAGO_DIRECT_HOME', path: '/tmp/direct' },
+      providerHandleChain: [],
+      lease: { runtimeFence: 1, ownerProcess: null, claimStatus: 'released', provenHandleLinkId: null },
+      modelFabric: { providerId: 'openai', modelId: 'gpt-4o' },
+      options: {},
+      createdAt: 1,
+      updatedAt: 1
+    } as unknown as AgentSessionRecord
+    let bot = {
+      id: 'bot-1',
+      agent: 'pelago-direct',
+      modelFabric: { providerId: 'openai', modelId: 'gpt-4o' }
+    } as Bot
+
+    const makeSession = () =>
+      new PelagoDirectSession({
+        sessionId: record.sessionId,
+        fence: record.lease.runtimeFence,
+        spawnToken: 'spawn-1',
+        generation: 'gen-1',
+        launchDirectory: '/tmp/bot',
+        readOnlyMode: null,
+        standingInstructions: null,
+        sink: { appendItem: vi.fn(), publish: vi.fn() } as never,
+        reads: () => ({ contextFloor: vi.fn(), visitItems: vi.fn(), cursor: vi.fn() }) as never,
+        readRecord: () => record,
+        readBot: () => bot,
+        readGlobalDefaultModelFabric: () => ({ providerId: 'openai', modelId: 'gpt-4o-mini' }),
+        onLifecycle: vi.fn(),
+        initialOptions: record.options ?? {}
+      })
+
+    // 1. Initial open uses bot/record modelFabric A (openai/gpt-4o).
+    const firstSession = makeSession()
+    const opened1 = await firstSession.open()
+    expect(opened1.reportedOptions.model).toBe('openai/gpt-4o')
+
+    // 2. User picks model B inline -> persisted into record.options.model AND set on live session.
+    record = { ...record, options: { ...record.options, model: 'deepseek/deepseek-chat' } }
+    firstSession.setOption('model', 'deepseek/deepseek-chat')
+    expect(firstSession.selected.get('model')).toBe('deepseek/deepseek-chat')
+
+    // 3. App restarts / session evicts -> new PelagoDirectSession (userPickedModel=false) STILL resolves model B!
+    const reopenedSession = makeSession()
+    const opened2 = await reopenedSession.open()
+    expect(opened2.reportedOptions.model).toBe('deepseek/deepseek-chat')
+
+    // 4. Bot Settings later changes default model to C -> replaceOptions clears record.options.model & record.modelFabric.
+    bot = { ...bot, modelFabric: { providerId: 'anthropic', modelId: 'claude-sonnet-4' } }
+    record = { ...record, options: undefined, modelFabric: undefined }
+    const afterSettingsSession = makeSession()
+    const opened3 = await afterSettingsSession.open()
+    expect(opened3.reportedOptions.model).toBe('anthropic/claude-sonnet-4')
+
+    // 5. Invalid/removed persisted pick falls back gracefully to bot.modelFabric (C).
+    record = { ...record, options: { model: 'deleted-provider/gone-model' } }
+    const fallbackSession = makeSession()
+    const opened4 = await fallbackSession.open()
+    expect(opened4.reportedOptions.model).toBe('anthropic/claude-sonnet-4')
+
+    // 6. Policy fence still enforces allowedTiers on a persisted frontier inline pick after restart.
+    record = { ...record, options: { model: 'deepseek/deepseek-reasoner' } }
+    const persistedFrontier = await resolvePelagoDirectSelection({
+      explicitUserModelOption: record.options?.model,
+      botModelFabric: bot.modelFabric
+    })
+    expect(persistedFrontier).toEqual({
+      selection: { providerId: 'deepseek', modelId: 'deepseek-reasoner' },
+      explicit: true
+    })
+    const enforced = await enforcePelagoDirectModelPolicy({
+      selection: persistedFrontier!.selection,
+      allowedTiers: ['economy', 'balanced'],
+      providerStore,
+      overrides: []
+    })
+    expect(enforced).toMatchObject({
+      ok: true,
+      downgraded: true,
+      selection: { providerId: 'deepseek', modelId: 'deepseek-chat' }
     })
   })
 })

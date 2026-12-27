@@ -745,4 +745,97 @@ describe('ZTC shared prompt and shared memory engine', () => {
     })
     expect(cliFlatSection).toContain('orchestration send --to bot:')
   })
+
+  it('delivers T0 -> T1 shared brain and department charter/memory diffs when resuming a Tier 1 pooled claude handle after opencode', async () => {
+    const root = tempRoot()
+    await ensureZtcSharedBotFolder(localBotHomeFilesystem, root)
+    const memoryRecord = createBotMemoryRecord(localBotHomeFilesystem)
+    await writeZtcSharedSoul('# Shared Instructions\n\nT0 shared rule.', undefined, localBotHomeFilesystem, root)
+    await addZtcSharedMemoryFact(
+      memoryRecord,
+      { text: 'T0 shared fact', sourceLabel: 'Owner', by: { kind: 'bot', sessionId: 's-seed' } },
+      localBotHomeFilesystem,
+      root
+    )
+    let currentCharter = 'T0 charter: review every migration.'
+    await writePelagoDepartmentMemory('dept-eng', '- T0 dept rule', localBotHomeFilesystem, root)
+    const listDepartments = async (): Promise<readonly PelagoDepartmentRecord[]> => [
+      {
+        deptId: 'dept-eng',
+        name: 'Engineering',
+        kind: 'department',
+        kindLabel: null,
+        parentDeptId: null,
+        headBotId: null,
+        linkedGroupId: null,
+        autoSyncChannel: false,
+        charter: currentCharter,
+        accentToken: 'primary',
+        sortOrder: 0,
+        modelPolicy: null,
+        createdAt: 1,
+        updatedAt: 1
+      }
+    ]
+
+    const tracker = createZtcSharedTurnTracker(
+      localBotHomeFilesystem,
+      () => ({ inheritSharedSoul: true, inheritSharedMemory: true, org: { departmentId: 'dept-eng' } }),
+      root,
+      { listDepartments }
+    )
+    const sharedT0 = await readZtcSharedRawFiles(localBotHomeFilesystem, root)
+
+    // 1. Claude launches fresh at T0 (delivered = true) and resolves baseline.
+    tracker.launched('sess-tier1', 'bot-eng', sharedT0, true, 'claude')
+    expect(await tracker.plan('sess-tier1')).toBeNull()
+
+    // 2. Shared brain + department charter/memory mutate to T1 before switching to opencode.
+    await writeZtcSharedSoul('# Shared Instructions\n\nT1 shared rule.', undefined, localBotHomeFilesystem, root)
+    await addZtcSharedMemoryFact(
+      memoryRecord,
+      { text: 'T1 shared fact', sourceLabel: 'OpsBot', by: { kind: 'bot', sessionId: 's-ops' } },
+      localBotHomeFilesystem,
+      root
+    )
+    currentCharter = 'T1 charter: require dual approval for production.'
+    await writePelagoDepartmentMemory(
+      'dept-eng',
+      '- T0 dept rule\n- T1 dept incident channel: #eng-p0',
+      localBotHomeFilesystem,
+      root
+    )
+    const sharedT1 = await readZtcSharedRawFiles(localBotHomeFilesystem, root)
+
+    // 3. Opencode launches with instructionsEachStart=true (delivered = true) at T1 -> sees no diff.
+    tracker.launched('sess-tier1', 'bot-eng', sharedT1, true, 'opencode')
+    expect(await tracker.plan('sess-tier1')).toBeNull()
+
+    // 4. Switch back to Tier 1 pooled claude handle (delivered = false): claude still only had T0!
+    tracker.launched('sess-tier1', 'bot-eng', sharedT1, false, 'claude')
+    const resumedPlan = await tracker.plan('sess-tier1')
+    expect(resumedPlan).not.toBeNull()
+    expect(resumedPlan?.text).toContain('T1 shared rule.')
+    expect(resumedPlan?.text).toContain('T1 shared fact')
+    expect(resumedPlan?.text).toContain('T1 charter: require dual approval for production.')
+    expect(resumedPlan?.text).toContain('T1 dept incident channel: #eng-p0')
+
+    // 5. After commit, normal keep-alive turns and same-provider warm resumes emit zero duplicate spam.
+    resumedPlan?.commit()
+    expect(await tracker.plan('sess-tier1')).toBeNull()
+    tracker.launched('sess-tier1', 'bot-eng', sharedT1, false, 'claude')
+    expect(await tracker.plan('sess-tier1')).toBeNull()
+
+    // 6. Without handleKey (legacy 4-arg caller), an intervening delivered=true also invalidates stale resume baseline.
+    tracker.launched('sess-legacy', 'bot-eng', sharedT1, true)
+    expect(await tracker.plan('sess-legacy')).toBeNull()
+    await writeZtcSharedSoul('# Shared Instructions\n\nT2 shared rule.', undefined, localBotHomeFilesystem, root)
+    currentCharter = 'T2 charter: freeze deploys before release.'
+    const sharedT2 = await readZtcSharedRawFiles(localBotHomeFilesystem, root)
+    tracker.launched('sess-legacy', 'bot-eng', sharedT2, true)
+    tracker.launched('sess-legacy', 'bot-eng', sharedT2, false)
+    const legacyResumed = await tracker.plan('sess-legacy')
+    expect(legacyResumed?.text).toContain('T2 shared rule.')
+    expect(legacyResumed?.text).toContain('T2 charter: freeze deploys before release.')
+  })
 })

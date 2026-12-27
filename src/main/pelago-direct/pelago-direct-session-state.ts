@@ -22,7 +22,7 @@ import {
   type PelagoDirectAttachedFilesCache
 } from './pelago-direct-local-commands'
 import { PelagoDirectMcpBridge } from './pelago-direct-mcp-bridge'
-import { resolvePelagoDirectSelection } from './pelago-direct-model-catalog'
+import { resolvePelagoDirectSelection, resolvePelagoDirectSessionModelChoice } from './pelago-direct-model-catalog'
 import { isPelagoDirectPipelineCommand } from './pelago-direct-pipeline-command'
 import { PelagoDirectPromptRegistry } from './pelago-direct-prompt-registry'
 import {
@@ -68,6 +68,7 @@ export class PelagoDirectSession {
   readonly backgroundJobs: PelagoDirectBackgroundJobRegistry
   private readonly effectiveWindowCapByModel = new Map<string, number>()
   private userPickedModel = false
+  private userPickedAtRecordModel: string | undefined
   private dispatchLaunchPromise: Promise<void> | null = null
   permissionChoice: AgentChatPermissionChoice
   activeTurn: ActiveDirectTurn | null = null
@@ -98,20 +99,21 @@ export class PelagoDirectSession {
   waitForBackgroundJob = (jobId: string, timeoutMs?: number) => this.backgroundJobs.waitForJob(jobId, timeoutMs)
   cancelBackgroundJob = (jobId: string, reason?: string) => this.backgroundJobs.cancelJob(jobId, reason)
 
+  private modelChoice = (record: ReturnType<PelagoDirectSessionDeps['readRecord']>) =>
+    resolvePelagoDirectSessionModelChoice({
+      userPickedModel: this.userPickedModel, userPickedAtRecordModel: this.userPickedAtRecordModel,
+      selectedModel: this.selected.get('model'), record
+    })
+
   async open(): Promise<StructuredAgentSessionProviderOpenResult> {
     if (this.closed) { throw new Error('Pelago Direct session closed before open.') }
     const record = this.deps.readRecord()
     const { models, defaultModelId, nextModel } = await loadPelagoDirectOpenCatalog({
-      explicitUserModelOption: this.userPickedModel ? this.selected.get('model') : undefined,
-      recordModelFabric: record?.modelFabric,
+      ...this.modelChoice(record), recordModelFabric: record?.modelFabric,
       botModelFabric: this.deps.readBot()?.modelFabric,
-      savedModelOption: this.selected.get('model'),
       globalDefaultModelFabric: this.deps.readGlobalDefaultModelFabric?.() ?? null
     })
-    if (nextModel) {
-      this.selected.set('model', nextModel)
-      syncPelagoDirectSelectedEffort(this.selected, nextModel)
-    }
+    if (nextModel) { this.selected.set('model', nextModel); syncPelagoDirectSelectedEffort(this.selected, nextModel) }
     this.opened = true
     return {
       ...buildDirectProviderHandleLink(this.deps.sessionId, this.deps.fence, record),
@@ -121,10 +123,11 @@ export class PelagoDirectSession {
   }
 
   setOption(key: string, value: string): Readonly<Record<string, string>> {
-    if (key === 'model') { this.userPickedModel = true }
-    if (key === 'blindReviewMode') {
-      setSessionBlindReviewMode(this.deps.sessionId, value === 'true')
+    if (key === 'model') {
+      this.userPickedModel = Boolean(value.trim())
+      this.userPickedAtRecordModel = this.deps.readRecord()?.options?.model?.trim() || undefined
     }
+    if (key === 'blindReviewMode') { setSessionBlindReviewMode(this.deps.sessionId, value === 'true') }
     return applyPelagoDirectOption(this.selected, key, value)
   }
 
@@ -164,12 +167,10 @@ export class PelagoDirectSession {
 
   private async resolveDispatchTarget(input: DirectDispatchInput, bot: Bot | null, isLocalCommand: boolean) {
     if (isLocalCommand) { return null }
+    const record = this.deps.readRecord()
     return resolvePelagoDirectSelection({
-      turnModelOption: input.executionOptions?.model,
-      explicitUserModelOption: this.userPickedModel ? this.selected.get('model') : undefined,
-      recordModelFabric: this.deps.readRecord()?.modelFabric,
-      botModelFabric: bot?.modelFabric,
-      savedModelOption: this.selected.get('model'),
+      turnModelOption: input.executionOptions?.model, ...this.modelChoice(record),
+      recordModelFabric: record?.modelFabric, botModelFabric: bot?.modelFabric,
       globalDefaultModelFabric: this.deps.readGlobalDefaultModelFabric?.() ?? null
     })
   }

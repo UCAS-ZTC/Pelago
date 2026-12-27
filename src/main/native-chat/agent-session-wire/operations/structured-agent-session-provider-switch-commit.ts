@@ -94,7 +94,7 @@ export async function commitProviderSwitchOnRecord(
   const switchBoundaryOperationId = `switch:${now}:${nextAgentSessionFence(record.lease)}:${target.provider}`
   const routing = extractRoutingMetadata(target)
   const baseHandoff =
-    hasHistory && !restorePrevious
+    hasHistory && !restorePrevious && target.provider !== 'pelago-direct'
       ? {
           ...buildProviderSwitchHandoff({
             record,
