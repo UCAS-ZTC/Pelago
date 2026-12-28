@@ -15,6 +15,8 @@ const OUTPUT_LIMIT_NOTICE_RE =
   /^Response reached the model output token limit and may be incomplete\./
 const APPROVAL_WAIT_A2A_RE =
   /^Waiting for Founder approval before delegating to external A2A peer "(.+?)"(?: \((.+?)\))?\. Check Home Briefing, Org Governance, or IM\.$/
+const STREAM_RESET_RETRY_RE =
+  /^Model connection dropped before a reply arrived; trying again \((\d+)\/(\d+)\)\.$/
 const BG_JOB_PROMOTED_RE =
   /^Promoted (.+) to background job ([^\s]+) to handle your new steering message\.$/
 const BG_JOB_SETTLED_RE =
@@ -165,6 +167,14 @@ export function localizePelagoDirectTurnNotice(text: string, t: Translate): stri
   const approvalWait = localizeApprovalWaitNotice(trimmed, t)
   if (approvalWait !== null) {
     return approvalWait
+  }
+  const resetRetry = STREAM_RESET_RETRY_RE.exec(trimmed)
+  if (resetRetry?.[1] && resetRetry[2]) {
+    return t(
+      'pelago.direct.streamResetRetry',
+      'Model connection dropped before a reply arrived; trying again ({{attempt}}/{{total}}).',
+      { attempt: resetRetry[1], total: resetRetry[2] }
+    )
   }
   const bgPromoted = BG_JOB_PROMOTED_RE.exec(trimmed)
   if (bgPromoted?.[1] && bgPromoted[2]) {

@@ -22,6 +22,7 @@ import {
 } from '../../../../shared/execution-host/execution-host'
 import { isQuietHeartbeatText } from '../../../../shared/ztc-bots/pelago-attention-triage'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
+import { usePelagoChatWaitAlert } from './use-pelago-chat-wait-alert'
 
 const ATTENTION_DELEGATION_STATUSES = new Set<PelagoDelegationRecord['status']>([
   'failed',
@@ -197,6 +198,8 @@ export function usePelagoRailAttention(): PelagoRailAttentionCounts {
       clearPelagoApprovalAlert(activeHostId)
     }
   }, [activeHostId, activeHostIsLive])
+
+  usePelagoChatWaitAlert(activeHostId, dashboard.cards)
 
   const hostAccessRequestCount = useMemo(
     () => accessRequests.filter((req) => req.hostId === activeHostId).length,

@@ -39,6 +39,7 @@ import {
   checkDirectTurnBudgetHardLock
 } from './pelago-direct-turn-loop-completion'
 import { prepareDirectTurnLoopState } from './pelago-direct-turn-loop-setup'
+import { createDirectStreamResetRetry } from './pelago-direct-stream-reset-retry'
 import { streamDirectWithRecovery } from './pelago-direct-turn-recovery'
 
 export type {
@@ -118,6 +119,7 @@ export async function runPelagoDirectTurnLoop(
   let activeWindowTokens = contextProfile.contextWindowTokens
   let sseOverflowRetries = 0
   let reasoningOnlyRetries = 0
+  const resetRetry = createDirectStreamResetRetry(params)
   let effectiveMaxIterations = maxIterations
   const steeringMaxCap = maxIterations + MAX_STEERING_EXTRA_ITERATIONS
   for (let iteration = 1; iteration <= effectiveMaxIterations; iteration += 1) {
@@ -186,7 +188,7 @@ export async function runPelagoDirectTurnLoop(
       const observedStream = {
         ...stream,
         events: (async function* () {
-          for await (const ev of stream.events) { malformedFrameCount += readMalformedFrameCount(ev); yield ev }
+          for await (const ev of resetRetry.observe(stream.events)) { malformedFrameCount += readMalformedFrameCount(ev); yield ev }
         })()
       }
       try {
@@ -202,6 +204,7 @@ export async function runPelagoDirectTurnLoop(
           messageCount: dispatchedMessageCount, estimatedTotalTokens: dispatchedHeuristicTokens
         })
         if (params.signal.aborted) { return interrupted(iteration) }
+        if (await resetRetry.retryAfter(error, iteration < effectiveMaxIterations)) { continue }
         return failed(iteration, scrubDirectToolText(error instanceof Error ? error.message : 'Upstream stream interrupted.', secrets))
       }
       const iterUsage = stream.getUsage()
@@ -216,6 +219,7 @@ export async function runPelagoDirectTurnLoop(
       return interrupted(iteration)
     }
     if (iterOut.streamError) {
+      if (await resetRetry.retryAfter(`${iterOut.streamErrorCode ?? ''} ${iterOut.streamError}`, iteration < effectiveMaxIterations)) { continue }
       const errOutcome = await handleDirectSseStreamError({
         params,
         iterOut,

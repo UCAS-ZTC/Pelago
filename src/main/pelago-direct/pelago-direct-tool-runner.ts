@@ -118,6 +118,13 @@ function resolveSessionBridge(ctx: DirectToolRunContext) {
   return getSessionWorkspaceBridge(ctx.sessionId) ?? new LocalWorkspaceBridge(ctx.launchDirectory)
 }
 
+/** Models often need the length they wrote; without it they count with a shell command, which asks the owner. */
+function describeTextLength(text: string): string {
+  const characters = [...text].filter((char) => char.trim()).length
+  const han = text.match(/\p{Script=Han}/gu)?.length ?? 0
+  return `${characters} characters without spaces${han > 0 ? `, ${han} of them Chinese` : ''}`
+}
+
 async function execWriteFile(
   args: Record<string, unknown>,
   ctx: DirectToolRunContext
@@ -129,7 +136,7 @@ async function execWriteFile(
     writableAllowedDirs: ctx.writableAllowedDirs
   })
   return {
-    text: `${res.created ? 'Created' : 'Wrote'} ${res.displayPath} (${res.byteLength} bytes).`,
+    text: `${res.created ? 'Created' : 'Wrote'} ${res.displayPath} (${res.byteLength} bytes, ${describeTextLength(content)}).`,
     isError: false,
     ...(res.diff ? { diff: res.diff } : {})
   }

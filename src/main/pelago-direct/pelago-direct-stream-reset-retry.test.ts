@@ -1,0 +1,57 @@
+import { describe, expect, it, vi } from 'vitest'
+import { UpstreamStreamResetError } from '../model-fabric/model-fabric-sse-stall-watch'
+import type { ModelFabricStreamEvent } from '../model-fabric/model-fabric-stream-ir-types'
+import { createDirectStreamResetRetry } from './pelago-direct-stream-reset-retry'
+
+const reset = new UpstreamStreamResetError('ECONNRESET')
+const START: ModelFabricStreamEvent = { kind: 'stream_start', id: 's', model: 'm' }
+const TEXT: ModelFabricStreamEvent = { kind: 'block_start', blockKey: 't', blockKind: 'text' }
+
+function setup(signal = new AbortController().signal) {
+  const emitNotice = vi.fn()
+  return { emitNotice, retry: createDirectStreamResetRetry({ signal, emitNotice, delayMs: 0 }) }
+}
+
+async function play(
+  retry: ReturnType<typeof createDirectStreamResetRetry>,
+  events: ModelFabricStreamEvent[]
+): Promise<void> {
+  const source = (async function* () {
+    yield* events
+  })()
+  for await (const event of retry.observe(source)) {
+    void event
+  }
+}
+
+describe('retry after a dropped model connection', () => {
+  it('asks again up to twice in one turn while nothing of the reply arrived', async () => {
+    const { retry, emitNotice } = setup()
+    const results: boolean[] = []
+    for (let i = 0; i < 3; i += 1) {
+      await play(retry, [START])
+      results.push(await retry.retryAfter(reset, true))
+    }
+    expect(results).toEqual([true, true, false])
+    expect(emitNotice.mock.calls.map(([text]) => text)).toEqual([
+      expect.stringContaining('(1/2)'),
+      expect.stringContaining('(2/2)')
+    ])
+  })
+
+  it('never repeats a call whose reply had started, but may retry the next call', async () => {
+    const { retry } = setup()
+    await play(retry, [START, TEXT])
+    expect(await retry.retryAfter(reset, true)).toBe(false)
+    await play(retry, [])
+    expect(await retry.retryAfter(reset, true)).toBe(true)
+  })
+
+  it('leaves other errors, the last iteration, and stopped turns alone', async () => {
+    expect(await setup().retry.retryAfter(new Error('401 bad key'), true)).toBe(false)
+    expect(await setup().retry.retryAfter(reset, false)).toBe(false)
+    const stopped = new AbortController()
+    stopped.abort()
+    expect(await setup(stopped.signal).retry.retryAfter(reset, true)).toBe(false)
+  })
+})

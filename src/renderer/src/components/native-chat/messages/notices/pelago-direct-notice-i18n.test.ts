@@ -208,3 +208,14 @@ function makeNestedTranslator(overlay: Record<string, unknown>) {
       ? (actions[key.slice('ztc.org.actions.'.length)] ?? key)
       : base(key, fallback, vars)
 }
+
+describe('dropped connection retry notice', () => {
+  it('is shown in the chat language', () => {
+    expect(
+      localizePelagoDirectTurnNotice(
+        'Model connection dropped before a reply arrived; trying again (1/2).',
+        makeTranslator(zhOverlay) as never
+      )
+    ).toBe('模型连接在回复之前断开，正在自动重试（1/2）。')
+  })
+})

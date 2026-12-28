@@ -171,6 +171,58 @@ describe('[R1-24] Pelago Direct turn loop SSE partial-malformed warning & mid-st
     expect(JSON.stringify(frames)).toContain('Streamed prefix')
   })
 
+  it('asks the model again when the connection drops before any reply, and finishes the turn', async () => {
+    const svc = await seedMockProvider()
+    const { sink, frames } = makeCapturingSink()
+    const notices: string[] = []
+    let calls = 0
+    vi.spyOn(svc, 'streamIr').mockImplementation(async () => {
+      calls += 1
+      const dropped = calls === 1
+      return {
+        providerId: 'mock-openai',
+        modelId: 'gpt-4.1',
+        protocol: 'openai-chat',
+        events: (async function* () {
+          if (dropped) {
+            throw new UpstreamStreamResetError('ECONNRESET')
+          }
+          yield { kind: 'block_start', blockKey: 't0', blockKind: 'text' } as const
+          yield { kind: 'block_delta', blockKey: 't0', deltaType: 'text', text: 'Second try worked.' } as const
+          yield { kind: 'block_stop', blockKey: 't0' } as const
+          yield buildStreamEndEvent('end_turn', { inputTokens: 5, outputTokens: 4, cacheReadTokens: 0, cacheCreationTokens: 0 }, 0)
+        })(),
+        getUsage: () => ({ inputTokens: 5, outputTokens: 4, cacheReadTokens: 0, cacheCreationTokens: 0 })
+      }
+    })
+
+    const res = await runPelagoDirectTurnLoop({
+      sessionId: 'sess-reset-retry',
+      agent: 'pelago-direct',
+      launchDirectory: makeTempDir('pelago-reset-retry-'),
+      turnScope: { kind: 'turn', turnItemId: 't-reset-retry' },
+      selection: { providerId: 'mock-openai', modelId: 'gpt-4.1' },
+      explicitSelection: true,
+      systemPrompts: ['system'],
+      history: [],
+      userParts: [{ kind: 'text', text: 'hello' }],
+      permissionMode: 'ask',
+      interactionMode: 'default',
+      readOnlyMode: null,
+      alwaysAllowed: new Set(),
+      prompts: new PelagoDirectPromptRegistry(),
+      sink,
+      modelFabricService: svc,
+      signal: new AbortController().signal,
+      emitNotice: (text) => notices.push(text)
+    })
+
+    expect(calls).toBe(2)
+    expect(res.outcome).toBe('completed')
+    expect(JSON.stringify(frames)).toContain('Second try worked.')
+    expect(notices.some((text) => text.includes('trying again (1/2)'))).toBe(true)
+  })
+
   it('[R2-26] retries once when model produces reasoning-only zero-body completion and recovers on retry 2', async () => {
     const svc = await seedMockProvider()
     const ws = makeTempDir('pelago-r2-26-recover-')

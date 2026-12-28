@@ -15,7 +15,8 @@ import { LOCAL_EXECUTION_HOST_ID as HOST } from '../../../../shared/execution-ho
 import {
   clearPelagoApprovalAlert,
   markPelagoApprovalSeen,
-  syncPelagoApprovalAlert
+  syncPelagoApprovalAlert,
+  syncPelagoChatWaitAlert
 } from './pelago-approval-alert'
 import { sensitiveReadProposal } from './pelago-approval-fixture'
 
@@ -92,6 +93,22 @@ describe('syncPelagoApprovalAlert', () => {
 
     syncPelagoApprovalAlert(HOST, [c!, sensitiveReadProposal({ proposalId: 'unseen-d' })], [])
     expect(warning).toHaveBeenCalledTimes(2)
+  })
+
+  it('shows a chat that waits for an answer next to the approvals, and opens that chat', () => {
+    const open = vi.fn()
+    syncPelagoApprovalAlert(HOST, [sensitiveReadProposal({ proposalId: 'with-chat' })], [])
+    const approvals = lastAlert().options.id
+    syncPelagoChatWaitAlert(HOST, [{ id: 'chat-1', botName: 'Writer', open }])
+    const { title, options } = lastAlert()
+    expect(title).toBe('An employee is waiting for you in chat')
+    expect(options.description).toBe('Writer needs your answer to go on')
+    expect(options.id).not.toBe(approvals)
+    options.action.onClick()
+    expect(open).toHaveBeenCalledTimes(1)
+
+    syncPelagoChatWaitAlert(HOST, [])
+    expect(dismiss.mock.calls).toEqual([[options.id]])
   })
 
   it('stays quiet for routine memory digests', () => {
