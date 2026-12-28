@@ -431,6 +431,7 @@
         "code_task": "Start Coding Task"
       },
       "proposals": {
+        "departmentMemoryChanged": "The department memory changed after this request was made, so approving it would undo the newer changes. Reject the request and have the employee send it again.",
         "protectedFileShort": "Protected file",
         "rawRecord": "Raw record (for troubleshooting)",
         "title": "Pending Governance & Execution Approvals",
@@ -525,6 +526,7 @@
         "disabled": "Disable"
       },
       "audit": {
+        "rollbackSecretRemoved": "This change can’t be rolled back. A key or password was removed from its saved copy, so restoring it would write incomplete text. Edit the content by hand instead.",
         "title": "Governance & Execution Audit (Real Rollback)",
         "desc": "Tracks employee configuration edits, project/shared file writes, isolated branch commits, and external commands — with 1-click real rollback for files and branches.",
         "empty": "No employee governance, file, or branch changes recorded yet.",

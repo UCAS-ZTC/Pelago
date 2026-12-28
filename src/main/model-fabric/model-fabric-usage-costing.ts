@@ -209,6 +209,8 @@ export async function persistModelFabricUsageRecord(
   record: ModelFabricUsageRecord,
   persistNonBotUsage = false
 ): Promise<boolean> {
+  // Taken before any read: the call belongs to the turn it ended in, however late its row lands.
+  const createdAt = Date.now()
   const bot = record.botId && botResolver ? (botResolver(record.botId) ?? null) : null
   if (!bot && !persistNonBotUsage) {
     return false
@@ -253,6 +255,7 @@ export async function persistModelFabricUsageRecord(
     routingReason: record.routingReason,
     escalatedFromTier: record.escalatedFromTier,
     usageScope: isSystemSource ? 'system' : bot ? 'company' : 'engineering',
-    tokenSource: record.tokenSource ?? (record.tokensEstimated ? 'char_estimate' : 'gateway')
+    tokenSource: record.tokenSource ?? (record.tokensEstimated ? 'char_estimate' : 'gateway'),
+    createdAt
   })
 }

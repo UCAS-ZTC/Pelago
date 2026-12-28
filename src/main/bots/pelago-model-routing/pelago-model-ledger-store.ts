@@ -292,7 +292,7 @@ export class PelagoModelLedgerStore {
     return roundUsd(safeNonNegNumber(row?.total_usd))
   }
 
-  readSessionUsage(sessionId: string, sinceMs: number, untilMs: number) { return this.closed || !sessionId ? null : readSessionUsageTotals(this.db, sessionId, sinceMs, untilMs) }
+  readSessionUsage(sessionId: string, sinceMs: number, untilMs: number, turnId?: string) { return this.closed || !sessionId ? null : readSessionUsageTotals(this.db, sessionId, sinceMs, untilMs, turnId) }
 
   recordOutputCompressionEvent(event: PelagoOutputCompressionEventInput): boolean {
     if (this.closed) { return false }

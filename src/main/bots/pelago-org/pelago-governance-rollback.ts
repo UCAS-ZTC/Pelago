@@ -17,6 +17,8 @@ import { syncAffectedPelagoDepartmentChannels } from './pelago-department-channe
 import { buildBotOrgRecord } from './pelago-department-mutations'
 import { rollbackDepartmentAudit } from './pelago-department-rollback'
 import { rollbackBotConfigureAudit } from './pelago-governance-bot-rollback'
+import { rollbackSecretRemovedText } from './pelago-governance-refusal-copy'
+import { auditSnapshotLostSecrets } from './pelago-shared-hub-governance'
 import { rollbackSubordinateStagedWriteAudit } from './pelago-subordinate-staged-write'
 import { rollbackSharedMemoryAudit } from './pelago-shared-memory-rollback'
 import { rollbackGitCommitAudit } from './pelago-exec-git-rollback'
@@ -84,6 +86,9 @@ export async function rollbackPelagoAuditRecordWithDetail(
   inFlightRollbacks.add(audit.auditId)
   try {
     const before = parseSnapshot(audit.beforeJson)
+    if (auditSnapshotLostSecrets(audit.action, before, parseSnapshot(audit.afterJson))) {
+      throw new InvalidArgumentError(rollbackSecretRemovedText())
+    }
     let rollbackDetail: PelagoRollbackDetail = {
       kind: 'config_restored',
       summary: `Rolled back ${audit.action}`

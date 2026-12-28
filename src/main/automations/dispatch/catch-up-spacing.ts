@@ -3,7 +3,7 @@ import type { Automation } from '../../../shared/automations/automation-definiti
 import type { AutomationRunStatus } from '../../../shared/automations/history/automation-run'
 import { SCHEDULED_START_WINDOW_MS } from '../../../shared/automations/scheduling/automation-schedule-spread'
 import type { AutomationTriggerRunContext } from '../automation-trigger-runs'
-import { missedBeyondGrace } from './dispatch-refusal'
+import { LATE_START_TOLERANCE_MS, missedBeyondGrace } from './dispatch-refusal'
 
 /** Sites that watch for bursts block an account that posts several batches in one minute. */
 export const CATCH_UP_SPACING_MS = 5 * 60 * 1000
@@ -17,8 +17,9 @@ const NEVER_RAN: ReadonlySet<AutomationRunStatus> = new Set([
 ])
 
 /**
- * Whether a late run waits because its bot started another scheduled run a moment ago. It stays due,
- * so a later tick starts it or, once past its grace, records it as missed. A run on time never waits.
+ * Whether a late run waits because its bot started another late run a moment ago. It stays due, so a
+ * later tick starts it. A run on time never waits, and neither does one that would be past its grace
+ * once the gap is over: waiting would lose it.
  */
 export function holdsForCatchUpSpacing(
   ctx: Pick<AutomationTriggerRunContext, 'store' | 'wakeGateDelayMs'>,
@@ -33,24 +34,39 @@ export function holdsForCatchUpSpacing(
   if (now - ctx.wakeGateDelayMs - scheduledFor <= SCHEDULED_START_WINDOW_MS) {
     return false
   }
-  const spreadMs = ctx.store.getAutomationScheduleSpreadMs(automation, scheduledFor)
-  const { wakeGateDelayMs } = ctx
-  if (missedBeyondGrace({ automation, scheduledFor, now, wakeGateDelayMs, spreadMs })) {
-    return false
-  }
-  return ctx.store
+  const gapEndsAt = catchUpGapEnd(ctx.store, automation.id, botId, now)
+  return (
+    gapEndsAt !== null &&
+    !missedBeyondGrace({
+      automation,
+      scheduledFor,
+      // The tolerance is left for the tick that comes after the gap, and the wake gate's credit is
+      // for this tick alone.
+      now: gapEndsAt + LATE_START_TOLERANCE_MS,
+      wakeGateDelayMs: 0,
+      spreadMs: ctx.store.getAutomationScheduleSpreadMs(automation, scheduledFor)
+    })
+  )
+}
+
+/** When the gap after the bot's last late start ends; null when none is open. Runs on time are no catch-up. */
+function catchUpGapEnd(
+  store: AutomationTriggerRunContext['store'],
+  automationId: string,
+  botId: string,
+  now: number
+): number | null {
+  const lateStarts = store
     .listAutomations()
-    .some(
-      (other) =>
-        other.id !== automation.id &&
-        other.bot?.botId === botId &&
-        ctx.store
-          .listAutomationRuns(other.id)
-          .some(
-            (run) =>
-              run.trigger === 'scheduled' &&
-              !NEVER_RAN.has(run.status) &&
-              now - run.createdAt < CATCH_UP_SPACING_MS
-          )
+    .filter((other) => other.id !== automationId && other.bot?.botId === botId)
+    .flatMap((other) => store.listAutomationRuns(other.id))
+    .filter(
+      (run) =>
+        run.trigger === 'scheduled' &&
+        !NEVER_RAN.has(run.status) &&
+        run.createdAt - run.scheduledFor > SCHEDULED_START_WINDOW_MS &&
+        now - run.createdAt < CATCH_UP_SPACING_MS
     )
+    .map((run) => run.createdAt)
+  return lateStarts.length > 0 ? Math.max(...lateStarts) + CATCH_UP_SPACING_MS : null
 }

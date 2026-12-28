@@ -81,6 +81,9 @@ export function trackPendingModelFabricUsage(
 
 const inflightGatewayRequests = new Map<string, Set<Promise<void>>>()
 
+/** How long after a turn's end the gateway may still report its last call. */
+export const GATEWAY_USAGE_WAIT_MS = 500
+
 /** Registers an active loopback-gateway HTTP request so `turnEnded` waits briefly for SSE EOF usage before falling back. */
 export function trackInflightGatewayRequest(sessionId: string, done: Promise<void>): void {
   if (!sessionId) { return }
@@ -97,7 +100,7 @@ export function trackInflightGatewayRequest(sessionId: string, done: Promise<voi
 export async function consumePendingModelFabricUsage(sessionId: string): Promise<boolean> {
   const inflight = inflightGatewayRequests.get(sessionId)
   if (inflight && inflight.size > 0) {
-    await Promise.race([Promise.allSettled(inflight), new Promise<void>((r) => setTimeout(r, 500))])
+    await Promise.race([Promise.allSettled(inflight), new Promise<void>((r) => setTimeout(r, GATEWAY_USAGE_WAIT_MS))])
   }
   while (true) {
     const bucket = pendingFabricUsage.get(sessionId)
@@ -231,6 +234,8 @@ export async function recordBotModelUsageSafe(input: {
   escalatedFromTier?: PelagoRoutableTier | null
   usageScope?: PelagoUsageScope
   tokenSource?: PelagoTokenSource
+  /** When the call ended, for a caller that records it later; now when absent. */
+  createdAt?: number
 }): Promise<boolean> {
   try {
     const overrides = await readModelCatalogOverrides().catch(() => [])
@@ -293,7 +298,8 @@ export async function recordBotModelUsageSafe(input: {
       routingReason: input.routingReason ?? null,
       escalatedFromTier: input.escalatedFromTier ?? null,
       usageScope: inferredScope,
-      tokenSource: inferredTokenSource
+      tokenSource: inferredTokenSource,
+      ...(input.createdAt === undefined ? {} : { createdAt: input.createdAt })
     })
     if (recorded) {
       scheduleModelUsageNotification(input.bot?.id)

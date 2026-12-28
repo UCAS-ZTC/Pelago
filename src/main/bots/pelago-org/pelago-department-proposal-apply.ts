@@ -15,9 +15,15 @@ import { applyDepartmentUpsert } from './pelago-department-governance'
 import {
   readPelagoDepartmentMemory,
   withPelagoDepartmentMemoryLock,
-  writePelagoDepartmentMemory
+  writePelagoDepartmentMemory,
+  writePelagoDepartmentMemoryChecked
 } from './pelago-department-memory'
+import {
+  DEPARTMENT_MEMORY_APPEND_MAX_CHARS,
+  departmentMemoryStates
+} from './pelago-department-memory-proposal'
 import { applyDepartmentDelete, applyDepartmentMemberAssign } from './pelago-department-mutations'
+import { departmentMemoryChangedText } from './pelago-governance-refusal-copy'
 import { serializeScrubbedAuditSnapshot } from './pelago-shared-hub-governance'
 
 export const hasLiveDepartmentGroup = (runtime: OrcaRuntimeService, groupId: string): boolean =>
@@ -111,7 +117,7 @@ export async function applyApprovedDepartmentProposal(
     }
     if (op === 'append') {
       const rawText = typeof payload.text === 'string' ? payload.text.trim() : ''
-      if (!rawText || rawText.length > 2_000) {
+      if (!rawText || rawText.length > DEPARTMENT_MEMORY_APPEND_MAX_CHARS) {
         throw new InvalidArgumentError('Invalid department.memory.set append text.')
       }
       const cleanLine = rawText.replace(/\r?\n+/g, ' ').replace(/^[-*]\s+/, '').trim()
@@ -125,9 +131,7 @@ export async function applyApprovedDepartmentProposal(
       const formatted = `- [${botMemoryDate(new Date())}] ${cleanLine}${sourceLabel ? ` · from: ${sourceLabel}` : ''}`
       return withPelagoDepartmentMemoryLock(rawDeptId, async () => {
         const prev = await readPelagoDepartmentMemory(rawDeptId)
-        const alreadyPresent = prev
-          .split(/\r?\n/)
-          .some((line) => line.toLowerCase().includes(cleanLine.toLowerCase()))
+        const alreadyPresent = departmentMemoryStates(prev, cleanLine)
         const nextText = alreadyPresent
           ? prev
           : prev.trimEnd()
@@ -159,10 +163,18 @@ export async function applyApprovedDepartmentProposal(
     )
     return withPelagoDepartmentMemoryLock(parsed.deptId, async () => {
       const prev = await readPelagoDepartmentMemory(parsed.deptId)
-      const next = await writePelagoDepartmentMemory(parsed.deptId, parsed.text)
+      // A request queued before signatures were kept has none and applies as it always did.
+      const saved = await writePelagoDepartmentMemoryChecked(
+        parsed.deptId,
+        parsed.text,
+        parsed.expectedSignature
+      )
+      if (!saved.ok) {
+        throw new InvalidArgumentError(departmentMemoryChangedText())
+      }
       return {
         beforeJson: await serializeScrubbedAuditSnapshot({ deptId: parsed.deptId, text: prev }),
-        afterJson: await serializeScrubbedAuditSnapshot({ deptId: parsed.deptId, text: next }),
+        afterJson: await serializeScrubbedAuditSnapshot({ deptId: parsed.deptId, text: saved.text }),
         auditTargetId: parsed.deptId
       }
     })

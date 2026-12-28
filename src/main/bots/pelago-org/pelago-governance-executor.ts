@@ -19,7 +19,9 @@ import {
 } from './pelago-governance-bot-apply'
 import {
   applyApprovedSharedDefaultsProposal,
-  applyApprovedSharedSoulProposal
+  applyApprovedSharedSoulProposal,
+  scrubAuditJson,
+  scrubAuditText
 } from './pelago-shared-hub-governance'
 import { applyApprovedSubordinateStagedWriteProposal } from './pelago-subordinate-staged-write'
 import { applyApprovedPipelineProposal } from '../pelago-pipelines/pelago-pipeline-governance-apply'
@@ -254,8 +256,8 @@ export async function applyApprovedPelagoProposal(
         proposal.targetId,
         payload
       )
-      beforeJson = applied.beforeJson
-      afterJson = applied.afterJson
+      beforeJson = await scrubAuditJson(applied.beforeJson)
+      afterJson = await scrubAuditJson(applied.afterJson)
       auditTargetId = applied.auditTargetId
       break
     }
@@ -269,8 +271,8 @@ export async function applyApprovedPelagoProposal(
     delegationId: proposal.delegationId,
     action: proposal.action,
     targetId: auditTargetId,
-    summary: `[Approved ${proposal.proposalId}] ${proposal.summary}`,
-    reason: proposal.reason,
+    summary: await scrubAuditText(`[Approved ${proposal.proposalId}] ${proposal.summary}`),
+    reason: proposal.reason && (await scrubAuditText(proposal.reason)),
     beforeJson,
     afterJson
   })
