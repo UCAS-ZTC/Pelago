@@ -1,6 +1,7 @@
 // Executable 1-click playbook runners for the Pelago Command Center Quick Start tab.
 import { toast } from 'sonner'
 import type { Translate } from '@/i18n/use-translate'
+import type { Bot } from '../../../../shared/bot-types'
 import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-core'
 import { addZtcSharedMemory } from '../settings/bots/ztc-shared/ztc-shared-bot-client'
 import {
@@ -13,6 +14,7 @@ import {
   getZtcWebhookStatus,
   upsertZtcEventRule
 } from '../ztc-events/ztc-events-client'
+import { buildFailureTriageRule } from './pelago-failure-triage-rule'
 import { buildZtcDemoCardPayload } from './ztc-sample-card'
 import { upsertZtcCard, type ZtcCardsRuntimeTarget } from './ztc-cards-client'
 
@@ -28,6 +30,8 @@ export type PelagoPlaybookId =
 export type PelagoPlaybookContext = {
   target: ZtcCardsRuntimeTarget
   firstBotId: string
+  /** Who looks into failures; null without a working employee. */
+  triageBot?: Pick<Bot, 'id' | 'name'> | null
   t: Translate
   onNavigateSection: (section: ZtcDashboardSection) => void
   onCardsChanged: () => Promise<void>
@@ -54,47 +58,21 @@ export async function executePelagoPlaybook(
   }
 
   if (id === 'failure-triage') {
-    if (!firstBotId) {
+    const { triageBot } = ctx
+    if (!triageBot) {
       toast.info(
         t('ztc.commandCenter.guide.scenarios.needBotHint', 'Please create at least one bot first.')
       )
       return false
     }
-    await upsertZtcEventRule(
-      {
-        id: 'pelago-playbook-failure-triage',
-        name: t(
-          'ztc.commandCenter.guide.scenarios.failureRuleName',
-          'Routine & Worker Failure Triage'
-        ),
-        description: t(
-          'ztc.commandCenter.guide.scenarios.failureRuleDesc',
-          'Automatically wake your bot when any routine or worker fails.'
-        ),
-        eventTypes: ['automation.failed', 'worker.failed'],
-        matchMode: 'first',
-        maxDepth: 4,
-        cooldownMs: 10_000,
-        routes: [
-          {
-            id: 'triage-failure',
-            name: t('ztc.commandCenter.guide.scenarios.failureRouteName', 'Wake triage bot'),
-            action: {
-              kind: 'wake_bot',
-              botId: firstBotId,
-              promptTemplate: t(
-                'ztc.commandCenter.guide.scenarios.failurePrompt',
-                'Routine/worker failed ({{event.type}}), result: {{result}}. Please analyze and suggest a fix.'
-              )
-            }
-          }
-        ]
-      },
-      target
-    )
+    await upsertZtcEventRule(buildFailureTriageRule(triageBot.id, t), target)
     await onEventsChanged()
     toast.success(
-      t('ztc.commandCenter.guide.scenarios.failureTriageDone', 'Failure triage rule enabled.')
+      t(
+        'ztc.commandCenter.guide.scenarios.failureTriageDone',
+        'Failure triage rule enabled. {{bot}} will look into failures.',
+        { bot: triageBot.name }
+      )
     )
     onNavigateSection('events')
     return true

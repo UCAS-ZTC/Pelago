@@ -16,6 +16,11 @@ import {
 import { readAgentSessionRecordStore } from '../../runtime/orchestration/addressing/session-lineage/structured-session-lineage'
 import { collectAutomationRunUsage } from './run-usage-collection'
 
+const readSessionUsage = vi.hoisted(() => vi.fn())
+vi.mock('../../bots/pelago-model-routing/pelago-model-ledger-store', () => ({
+  getHostModelLedgerRemote: () => ({ readSessionUsage })
+}))
+
 vi.mock(
   '../../runtime/orchestration/addressing/session-lineage/structured-session-lineage',
   () => ({
@@ -112,4 +117,33 @@ it("matches a chat run's Claude usage by the head of its record's provider handl
     providerSessionId: BOT_CLAUDE_SESSION_ID,
     totalTokens: 1500
   })
+})
+
+it('reads what a built-in agent run spent from the Model Routing Center', async () => {
+  const collect = () =>
+    collectAutomationRunUsage({
+      automation: { ...AUTOMATION, agentId: 'pelago-direct' } as Automation,
+      run: CHAT_RUN,
+      claudeUsage: null,
+      codexUsage: null
+    })
+  readSessionUsage.mockResolvedValueOnce({
+    calls: 3,
+    model: 'gateway/model',
+    inputTokens: 100,
+    outputTokens: 20,
+    cacheReadTokens: 30,
+    cacheWriteTokens: 5,
+    costUsd: 0.12
+  })
+  expect(await collect()).toMatchObject({
+    status: 'known',
+    provider: 'pelago-direct',
+    model: 'gateway/model',
+    totalTokens: 155,
+    estimatedCostUsd: 0.12
+  })
+  expect(readSessionUsage).toHaveBeenCalledWith('session-alpha-1', BOT_RUN_STARTED_AT, expect.any(Number))
+  readSessionUsage.mockResolvedValueOnce(null)
+  expect(await collect()).toMatchObject({ status: 'unavailable', unavailableReason: 'no_matching_session' })
 })

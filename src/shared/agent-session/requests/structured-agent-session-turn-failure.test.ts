@@ -1,6 +1,11 @@
 import { expect, it } from 'vitest'
 import { agentSessionFailureFact } from '../failures/agent-session-failure'
-import { structuredAgentSessionRefusalLine } from './structured-agent-session-turn-failure'
+import type { AgentJournalRenderItem } from '../journal/agent-session-journal-types'
+import {
+  structuredAgentSessionRefusalLine,
+  structuredAgentSessionTurnErrorLine,
+  structuredAgentSessionTurnFailureLine
+} from './structured-agent-session-turn-failure'
 
 it('names the provider detail once, whether or not the sentence already quotes it', () => {
   const line = (fact: ReturnType<typeof agentSessionFailureFact>) =>
@@ -31,4 +36,24 @@ it('names the provider detail once, whether or not the sentence already quotes i
       })
     )
   ).toBe("Codex couldn't start: boot failed: NOTION_TOKEN=[redacted]")
+})
+
+it("gives a plain error row as the reason, but leaves it out of the provider's failure line", () => {
+  const row = (tone: 'error' | 'notice', text: string, turnItemId = 'turn') =>
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the fields the reader reads.
+    ({
+      itemId: text,
+      body: { kind: 'status', tone, text },
+      turnScope: { kind: 'turn', turnItemId }
+    }) as AgentJournalRenderItem
+  const items = [
+    row('error', 'another turn', 'other'),
+    row('notice', 'trying again (1/2)'),
+    row('error', 'Upstream request failed with HTTP 502 (502 Bad Gateway).\nmore')
+  ]
+  expect(structuredAgentSessionTurnErrorLine(items, 'turn')).toBe(
+    'Upstream request failed with HTTP 502 (502 Bad Gateway).'
+  )
+  expect(structuredAgentSessionTurnFailureLine(items, 'turn')).toBeUndefined()
+  expect(structuredAgentSessionTurnErrorLine(items.slice(0, 2), 'turn')).toBeUndefined()
 })

@@ -19,7 +19,14 @@ import { deleteAutomationRecordingCancelledWait } from '../../../../bots/bot-wai
 import { automationForClient, readsGoogleRules } from '../../google-rules-for-client'
 import { targetInCallerChat } from './runs-in-caller-chat'
 import type { Automation } from '../../../../../shared/automations/automation-definition'
+import type { AutomationRun } from '../../../../../shared/automations/history/automation-run'
+import { sanitizePelagoUserText } from '../../../../../shared/i18n/pelago-brand-copy'
 import { onceClaimed } from '../../../../../shared/automation-once'
+
+/** Stored errors keep the wording older builds wrote; callers read the product's name. */
+function withProductName(run: AutomationRun): AutomationRun {
+  return run.error ? { ...run, error: sanitizePelagoUserText(run.error) } : run
+}
 
 function mutationOwner(
   id: string,
@@ -224,14 +231,19 @@ export const AUTOMATION_METHODS = [
         )
       }
       if (params.limit !== undefined || params.cursor !== undefined) {
-        return runtime.listAutomationRunsPage(
+        const page = runtime.listAutomationRunsPage(
           params.automationId,
           params.expectedOwner,
           params.limit,
           params.cursor
         )
+        return { ...page, runs: page.runs.map(withProductName) }
       }
-      return { runs: runtime.listAutomationRuns(params.automationId, params.expectedOwner) }
+      return {
+        runs: runtime
+          .listAutomationRuns(params.automationId, params.expectedOwner)
+          .map(withProductName)
+      }
     }
   })
 ]

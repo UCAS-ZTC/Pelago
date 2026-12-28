@@ -40,6 +40,10 @@ const COMMAND_SCOPED_FLAG_HELP: Record<string, Record<string, string>> = {
     timeout: '--timeout <5..240>     Stall timeout in minutes before escalating to superior',
     'max-revisions': '--max-revisions <1..10> Maximum rework rejection rounds before auto-escalation'
   },
+  'automations watch-pr': {
+    for: '--for <length>         How long to wait before running anyway, e.g. 45m or 1h30m (default 2h)',
+    by: '--by <time>            ISO time to run at if nothing came first'
+  },
   'agent list': {
     state: '--state <state>        Only agents in this state: working, blocked, waiting or done'
   },

@@ -77,7 +77,7 @@ export async function executePelagoDirectSessionTurn(
       : !isBotHomeSession && liveBot === null
     const turnActsForOwner =
       conversationActsForOwner && isBotHomeSession && args.pelagoDirectCollab?.isOwnerActingTurn
-        ? await args.pelagoDirectCollab.isOwnerActingTurn(args.sessionId).catch(() => false)
+        ? await args.pelagoDirectCollab.isOwnerActingTurn(args.sessionId, args.turnId).catch(() => false)
         : conversationActsForOwner
     const actsForOwner = conversationActsForOwner && turnActsForOwner
     const readEffectiveActsForOwner = () =>

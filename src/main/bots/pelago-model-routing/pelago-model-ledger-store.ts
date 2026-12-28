@@ -33,6 +33,7 @@ import {
   buildUsageSummaryWhereClause,
   mapRecentRouteRows,
   readHandoffCheckpointRow,
+  readSessionUsageTotals,
   writeHandoffCheckpointRow,
   type CachedHandoffCheckpoint,
   type RawRecentRouteRow,
@@ -290,6 +291,8 @@ export class PelagoModelLedgerStore {
       .get(sessionId, Math.max(0, Math.floor(sinceMs))) as { total_usd: number } | undefined
     return roundUsd(safeNonNegNumber(row?.total_usd))
   }
+
+  readSessionUsage(sessionId: string, sinceMs: number, untilMs: number) { return this.closed || !sessionId ? null : readSessionUsageTotals(this.db, sessionId, sinceMs, untilMs) }
 
   recordOutputCompressionEvent(event: PelagoOutputCompressionEventInput): boolean {
     if (this.closed) { return false }

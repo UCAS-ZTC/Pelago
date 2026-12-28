@@ -18,6 +18,7 @@ import type { ZtcCardsHost } from '../ztc-cards/ztc-cards-host'
 import { wakeBotFromZtcEvent } from './ztc-event-bot-wake'
 import { runEventPipelineRoute, runSandboxedEventCommand } from './ztc-event-command-runner'
 import { ZtcEventEngine } from './ztc-event-engine'
+import { automationRunErrorText, turnFailureOwner, turnFailureResult } from './ztc-event-failure-facts'
 import { ztcEventsStoreFile, type ZtcEventsRemote } from './ztc-events-ops'
 import { ZtcLocalWebhookServer } from './ztc-local-webhook'
 
@@ -168,7 +169,7 @@ export class ZtcEventsHost {
       status: run.status,
       ok: !failed,
       durationMs,
-      error: run.error ?? null,
+      error: automationRunErrorText(run),
       outputPreview: outputText.slice(0, 500),
       ...fenced,
       ...explicit
@@ -202,8 +203,7 @@ export class ZtcEventsHost {
     const explicit = this.engine.takeExplicitReturn(input.sessionId, 'turn')
     const fenced = explicit ? null : extractZtcStructuredResult(input.assistantText)
     const mergedResult = {
-      outcome: input.outcome,
-      ok: !failed,
+      outcome: input.outcome, ok: !failed, ...turnFailureResult(failed, input),
       outputPreview: (input.assistantText ?? '').slice(0, 500),
       ...fenced,
       ...explicit
@@ -235,7 +235,7 @@ export class ZtcEventsHost {
             botId: input.botId,
             sessionId: input.sessionId,
             turnId: input.turnId,
-            ...(failed && activeDel ? { delegationHandled: true } : {})
+            ...turnFailureOwner(runtime, { sessionId: input.sessionId, failed, delegated: Boolean(activeDel), homeChatId: runtime.bots.list().find((bot) => bot.id === input.botId)?.chatSessionId })
           },
           result: mergedResult
         }))

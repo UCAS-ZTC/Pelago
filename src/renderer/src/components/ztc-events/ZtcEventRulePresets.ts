@@ -106,7 +106,8 @@ export function createEmptyRoute(defaultBotId: string, t: Translate): ZtcEventRo
 
 export function buildZtcEventPresets(
   defaultBotId: string,
-  t: Translate
+  t: Translate,
+  triageBotId = defaultBotId
 ): { label: string; draft: ZtcRuleDraft }[] {
   return [
     {
@@ -178,7 +179,7 @@ export function buildZtcEventPresets(
             name: t('ztc.events.editor.route.presetWorkerRoute', 'Wake triage bot'),
             action: {
               kind: 'wake_bot',
-              botId: defaultBotId,
+              botId: triageBotId,
               promptTemplate: t(
                 'ztc.events.editor.route.presetWorkerPrompt',
                 'Worker {{payload.fromHandle}} failed (dispatch {{payload.dispatchId}}). Summary: {{result.summary}}'

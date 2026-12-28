@@ -10,6 +10,7 @@ import {
 } from '../../shared/ztc-bots/pelago-pipeline-slash-parser'
 import type { StructuredAgentSessionEventSink } from '../native-chat/agent-session-wire/journal-ingress/structured-agent-session-event-sink'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
+import { isTurnRecorded } from '../bots/bot-turn-recorded'
 import { readBotTurn } from '../runtime/rpc/methods/orchestration/messaging/bot-recipient'
 import { withDirectBotTokenSecret } from './pelago-direct-bot-token'
 import type { PelagoDirectCollabServices } from './pelago-direct-collab-types'
@@ -91,7 +92,7 @@ export async function runPelagoDirectLocalPipelineTurn(args: {
     } else {
       const res = await args.pelagoDirectCollab.executeOwnerPipelineSlashCommand({
         sessionId: args.sessionId, workspaceId: args.workspaceId,
-        rawText: args.text, botToolsToken: args.botToolsToken
+        rawText: args.text, turnId: args.turnId, botToolsToken: args.botToolsToken
       })
       emit(res.replyText)
     }
@@ -108,6 +109,8 @@ export async function executeOwnerPipelineSlashCommand(args: {
   sessionId: string
   workspaceId: string | null
   rawText: string
+  /** The turn the command opened; the check of who typed it must read this one. */
+  turnId?: string
   botToolsToken?: string
 }): Promise<{ replyText: string; startedRunId?: string }> {
   const { runtime, sessionId, workspaceId, rawText, botToolsToken } = args
@@ -133,6 +136,9 @@ export async function executeOwnerPipelineSlashCommand(args: {
       (await runtime.pelagoPipelines.findActiveStepBySession(sessionId)) !== null
     ) {
       return { replyText: '`/pipeline` commands are only allowed in direct desktop owner sessions.' }
+    }
+    if (args.turnId !== undefined && !(await isTurnRecorded(runtime, sessionId, args.turnId))) {
+      return { replyText: '`/pipeline` commands must be typed directly by the desktop owner.' }
     }
     const { turn } = await readBotTurn(runtime, runtime.getOrchestrationDb(), sessionId)
     if (

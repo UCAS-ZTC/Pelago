@@ -129,6 +129,10 @@ describe('R2-14 bots-db-worker model ledger isolation & WAL unification', () => 
     const sessionSpend = await getHostModelLedgerRemote().readSessionSpendUsd('sess-pipe-1', now - 1000)
     expect(sessionSpend).toBeCloseTo(6.5, 4)
     expect(recordedOps).toContain('modelLedger.readSessionSpendUsd')
+    const used = await getHostModelLedgerRemote().readSessionUsage('sess-pipe-1', now - 1000, now + 1000)
+    expect(used).toMatchObject({ calls: expect.any(Number), costUsd: expect.closeTo(6.5, 4) })
+    expect(used!.calls).toBeGreaterThan(0)
+    expect(await getHostModelLedgerRemote().readSessionUsage('sess-pipe-1', 0, now - 1000)).toMatchObject({ calls: 0, model: null })
 
     // 4. Operating digest context summarizes company FinOps via worker.
     const fakeRuntime = {
