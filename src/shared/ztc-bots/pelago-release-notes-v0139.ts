@@ -15,6 +15,17 @@ export const PELAGO_V0139_RELEASE_NOTE: PelagoReleaseNoteEntry = {
   releaseNotesUrl: `${PELAGO_RELEASES_URL}/tag/v0.1.39`,
   highlights: [
     {
+      titleZh: '第一次使用更容易，定时任务一眼就能找到',
+      titleZhHant: '第一次使用更容易，定時任務一眼就能找到',
+      titleEn: 'Easier first use, and scheduled tasks are easy to find',
+      summaryZh:
+        '首页会提示怎么接入 AI 模型，填好密钥后立即检查能不能用，不能用时说明原因。左侧“自动化”打开的就是定时任务，新建时默认交给员工，并有早上的待办清单、每日资讯简报、每周工作总结和整理文件四个模板。',
+      summaryZhHant:
+        '首頁會提示怎麼接入 AI 模型，填好金鑰後立即檢查能不能用，不能用時說明原因。左側「自動化」打開的就是定時任務，新建時預設交給員工，並有早上的待辦清單、每日資訊簡報、每週工作總結和整理檔案四個範本。',
+      summaryEn:
+        'Home shows how to connect an AI model. Your key is checked at once, and if it does not work you are told why. Automations now opens scheduled tasks. A new task goes to an employee by default, with four templates: morning to-do list, daily news, weekly summary and tidying files.'
+    },
+    {
       titleZh: '升级后派活恢复正常，汇报会送达上级',
       titleZhHant: '升級後派工恢復正常，回報會送達上級',
       titleEn: 'Delegation works after upgrading, and reports reach the manager',
@@ -30,22 +41,22 @@ export const PELAGO_V0139_RELEASE_NOTE: PelagoReleaseNoteEntry = {
       titleZhHant: '審批按事項，不再一步一問',
       titleEn: 'One approval per matter instead of one per step',
       summaryZh:
-        '读写普通文件不需要审批，密钥、凭据和其他员工的私人目录仍受保护。需要审批时，卡片会写明谁要做什么、为什么，同一件事只需同意一次；识别到删除、发布、联网这类操作仍会单独问你。员工在等你时会有明显提醒，不再只是一个数字气泡。',
+        '读写普通文件不需要审批，密钥、凭据和其他员工的私人目录仍受保护。需要审批时，卡片会写明谁要做什么、为什么，同一件事只需同意一次；识别到删除、发布、联网这类操作仍会单独问你。审批卡片直接出现在聊天里，当场就能同意或拒绝。聊天权限为“完全访问”时，执行命令和使用外部工具不会询问。',
       summaryZhHant:
-        '讀寫普通檔案不需要審批，金鑰、憑證和其他員工的私人目錄仍受保護。需要審批時，卡片會寫明誰要做什麼、為什麼，同一件事只需同意一次；識別到刪除、發布、連網這類操作仍會單獨問你。員工在等你時會有明顯提醒，不再只是一個數字氣泡。',
+        '讀寫普通檔案不需要審批，金鑰、憑證和其他員工的私人目錄仍受保護。需要審批時，卡片會寫明誰要做什麼、為什麼，同一件事只需同意一次；識別到刪除、發布、連網這類操作仍會單獨問你。審批卡片直接出現在聊天裡，當場就能同意或拒絕。聊天權限為「完全存取」時，執行命令和使用外部工具不會詢問。',
       summaryEn:
-        'Ordinary reads and writes need no approval; keys, credentials and other employees\u2019 private folders stay protected. When approval is needed, the card says who wants to do what and why, and one answer covers the matter, except commands recognised as deleting, publishing or using the network. You get a clear alert when an employee is waiting, not just a number on a badge.'
+        'Ordinary reads and writes need no approval; keys, credentials and other employees\u2019 private folders stay protected. When approval is needed, the card says who wants to do what and why, and one answer covers the matter, except commands recognised as deleting, publishing or using the network. The card appears in the chat, so you can answer on the spot. With chat permission set to full access, commands and external tools run without asking.'
     },
     {
       titleZh: '自动化失败有人排查，花费看得见',
       titleZhHant: '自動化失敗有人排查，花費看得見',
       titleEn: 'Automation failures are followed up, and costs are visible',
       summaryZh:
-        '一键设置由哪位员工排查失败，失败原因按实际错误记录，不会循环触发。关机期间错过的例行任务会错开补跑，每次运行都记录用量和估算费用。',
+        '一键设置由哪位员工排查失败，失败原因按实际错误记录，不会循环触发。关机期间错过的定时任务会错开补跑，每次运行都记录用量和估算费用。',
       summaryZhHant:
-        '一鍵設定由哪位員工排查失敗，失敗原因按實際錯誤記錄，不會循環觸發。關機期間錯過的例行任務會錯開補跑，每次執行都記錄用量和估算費用。',
+        '一鍵設定由哪位員工排查失敗，失敗原因按實際錯誤記錄，不會循環觸發。關機期間錯過的定時任務會錯開補跑，每次執行都記錄用量和估算費用。',
       summaryEn:
-        'Choose with one click which employee looks into failures. The real error is recorded, and a failure does not trigger itself again. Routines missed while Pelago was closed are run one after another, and every run records its usage and estimated cost.'
+        'Choose with one click which employee looks into failures. The real error is recorded, and a failure does not trigger itself again. Scheduled tasks missed while Pelago was closed are run one after another, and every run records its usage and estimated cost.'
     },
     {
       titleZh: '模型不稳定时说清楚，共享大脑先查密钥',

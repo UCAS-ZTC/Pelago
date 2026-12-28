@@ -80,11 +80,11 @@ describe('who a new scheduled task is for', () => {
   it('keeps the choices already made when the employee changes', () => {
     const target = employeeTarget(employee('b'), {
       botId: 'a',
-      runsIn: 'same',
+      runsIn: 'chat',
       resultsTo: 'none',
       letBotReact: true
-    } as AutomationDraft['bot'])
-    expect(target.bot).toEqual({ botId: 'b', runsIn: 'same', resultsTo: 'none', letBotReact: true })
+    })
+    expect(target.bot).toEqual({ botId: 'b', runsIn: 'chat', resultsTo: 'none', letBotReact: true })
     expect(target.projectId).toBe('')
   })
 
