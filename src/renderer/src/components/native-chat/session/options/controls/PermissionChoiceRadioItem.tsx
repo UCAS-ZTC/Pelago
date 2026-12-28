@@ -11,25 +11,28 @@ const INLINE_ONLY_WHEN_NEEDED = '[@media(width>=48rem)_and_(hover:hover)]:hidden
 const TOOLTIP_ONLY_WHEN_ROOM = 'max-md:hidden [@media(hover:none)]:hidden'
 
 /**
- * One-line permission row. Its description is a hoverable side tooltip, inline when the menu was
- * opened by touch or there is no room, and always the row's accessible description.
+ * One-line permission row. Its description is a hoverable side tooltip, inline when asked for, when the
+ * menu was opened by touch or there is no room, and always the row's accessible description.
  */
 export function PermissionChoiceRadioItem({
   value,
   description,
+  describeInline = false,
   disabled,
   onSelect,
   children
 }: {
   value: string
   description: string
+  /** Always shows the description under the name: the names alone do not say what may happen. */
+  describeInline?: boolean
   disabled?: boolean
   onSelect: () => void
   children: React.ReactNode
 }): React.JSX.Element {
   const descriptionId = useId()
   const closeMenu = useDropdownMenuClose()
-  const [inline, setInline] = useState(lastPressWasTouch)
+  const [inline, setInline] = useState(() => describeInline || lastPressWasTouch())
   const inlineRef = useRef<HTMLDivElement>(null)
   const [tooltipOpen, setTooltipOpen] = useState(false)
   // Why: leaving a row moves menu focus to the menu itself; that blur must not close the

@@ -178,24 +178,24 @@ export function formatGovernanceReason(
   if (/^Irreversible external execution action$/i.test(trimmed)) {
     return irreversibleBannerShown
       ? null
-      : t('ztc.org.audit.reasonIrreversible', 'Irreversible external or terminal execution action.')
+      : t('ztc.org.audit.reasonIrreversible', 'Ran a command or an external tool.')
   }
   if (/^Terminal commands may have arbitrary side effects/i.test(trimmed)) {
     return irreversibleBannerShown
       ? null
-      : t('ztc.org.proposals.impactShell', 'Terminal commands cannot be automatically rolled back.')
+      : t('ztc.org.proposals.impactShell', 'What a terminal command changes cannot be undone automatically.')
   }
   if (/^External MCP\/extension side effects/i.test(trimmed)) {
     return irreversibleBannerShown
       ? null
-      : t('ztc.org.proposals.impactMcp', 'External MCP or extension calls cannot be automatically rolled back.')
+      : t('ztc.org.proposals.impactMcp', 'What an external tool changes cannot be undone automatically.')
   }
   if (/^Outbound web (?:requests|search queries)/i.test(trimmed)) {
     return irreversibleBannerShown
       ? null
       : t(
           'ztc.org.proposals.impactWebAccess',
-          'Outbound web requests cannot be automatically rolled back once sent; localhost/intranet/metadata targets remain strictly blocked.'
+          'A web request cannot be taken back once it is sent. Addresses on this computer and your local network are always blocked.'
         )
   }
   if (/^Authenticated credential proxy requests/i.test(trimmed)) {
@@ -203,7 +203,7 @@ export function formatGovernanceReason(
       ? null
       : t(
           'ztc.org.proposals.impactVaultProxy',
-          'Authenticated credential proxy requests call external APIs on your behalf and cannot be rolled back once sent; plaintext tokens are never disclosed to the model.'
+          'Calls an outside service in your name with a saved password or key. It cannot be taken back once sent. The AI model never sees the password or key.'
         )
   }
   if (/^Browser clicks and form submissions modify state/i.test(trimmed)) {
@@ -211,7 +211,7 @@ export function formatGovernanceReason(
       ? null
       : t(
           'ztc.org.proposals.impactBrowserAction',
-          'Browser clicks and form submissions modify state on external web applications and cannot be automatically rolled back.'
+          'Clicks and forms on a website take effect there and cannot be undone automatically.'
         )
   }
   if (/^Cross-team A2A delegations send scrubbed task requests/i.test(trimmed)) {
@@ -219,7 +219,7 @@ export function formatGovernanceReason(
       ? null
       : t(
           'ztc.org.proposals.impactA2aInvoke',
-          'Cross-team A2A delegations send scrubbed requests to an external partner team and cannot be automatically rolled back once dispatched.'
+          'Sends the task to an outside team, with secrets removed first. It cannot be taken back once sent.'
         )
   }
   if (/^A pre-write snapshot will be captured/i.test(trimmed)) {
@@ -243,7 +243,7 @@ export function formatGovernanceReason(
   if (/^Main worktree change \(irreversible\)$/i.test(trimmed)) {
     return t(
       'ztc.org.audit.reasonMainWorktree',
-      'Main worktree change (cannot be automatically rolled back).'
+      'Changed the main project folder. This cannot be undone automatically; please check it yourself.'
     )
   }
   if (/^Snapshot exceeded 2 MB limit/i.test(trimmed)) {
@@ -257,12 +257,12 @@ export function formatGovernanceReason(
     return backupMatch[1]
       ? t(
           'ztc.org.audit.reasonBackupRollbackOf',
-          'Conflict-override rollback of {{auditId}} (previous disk copy backed up).',
+          'Undid {{auditId}} over a later change (that version was backed up first).',
           { auditId: backupMatch[1].trim() }
         )
       : t(
           'ztc.org.audit.reasonBackupRollback',
-          'Conflict-override rollback (previous disk copy backed up).'
+          'Undone over a later change (that version was backed up first).'
         )
   }
   return trimmed

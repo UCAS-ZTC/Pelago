@@ -19,11 +19,11 @@ export const PELAGO_V0139_RELEASE_NOTE: PelagoReleaseNoteEntry = {
       titleZhHant: '第一次使用更容易，定時任務一眼就能找到',
       titleEn: 'Easier first use, and scheduled tasks are easy to find',
       summaryZh:
-        '首页会提示怎么接入 AI 模型，并给出创建密钥的网页链接；填好后立即检查能不能用，不能用时说明原因。各页面的说明换成了大白话，“bot”统一叫“员工”。左侧“自动化”打开的就是定时任务，新建时默认交给员工，并有早上的待办清单、每日资讯简报、每周工作总结和整理文件四个模板。',
+        '首页会提示怎么接入 AI 模型，并给出创建密钥的网页链接；填好后立即检查能不能用，不能用时说明原因，改好保存就会重新检查。各页面的说明换成了大白话，“bot”统一叫“员工”。左侧“自动化”打开的就是定时任务，新建时默认交给员工，并有早上的待办清单、每日资讯简报、每周工作总结和整理文件四个模板。',
       summaryZhHant:
-        '首頁會提示怎麼接入 AI 模型，並給出建立金鑰的網頁連結；填好後立即檢查能不能用，不能用時說明原因。各頁面的說明換成了白話，「bot」統一叫「員工」。左側「自動化」打開的就是定時任務，新建時預設交給員工，並有早上的待辦清單、每日資訊簡報、每週工作總結和整理檔案四個範本。',
+        '首頁會提示怎麼接入 AI 模型，並給出建立金鑰的網頁連結；填好後立即檢查能不能用，不能用時說明原因，改好儲存就會重新檢查。各頁面的說明換成了白話，「bot」統一叫「員工」。左側「自動化」打開的就是定時任務，新建時預設交給員工，並有早上的待辦清單、每日資訊簡報、每週工作總結和整理檔案四個範本。',
       summaryEn:
-        'Home shows how to connect an AI model, with a link to the page where you create a key. The key is checked at once, and if it does not work you are told why. Page texts are rewritten in plain words. Automations now opens scheduled tasks. A new task goes to an employee by default, with four templates: morning to-do list, daily news, weekly summary and tidying files.'
+        'Home shows how to connect an AI model, with a link to the page where you create a key. The key is checked at once, and if it does not work you are told why and can correct it on the spot. Page texts are rewritten in plain words. Automations now opens scheduled tasks. A new task goes to an employee by default, with four templates: morning to-do list, daily news, weekly summary and tidying files.'
     },
     {
       titleZh: '升级后派活恢复正常，汇报会送达上级',

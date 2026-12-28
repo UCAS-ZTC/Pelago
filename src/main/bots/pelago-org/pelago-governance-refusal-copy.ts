@@ -14,6 +14,6 @@ export function rollbackSecretRemovedText(): string {
   const translate = getRuntimeDesktopSurface().translateNotification ?? englishTranslate
   return translate(
     'ztc.org.audit.rollbackSecretRemoved',
-    'This change can\u2019t be rolled back. A key or password was removed from its saved copy, so restoring it would write incomplete text. Edit the content by hand instead.'
+    'This change cannot be undone. A key or password was removed from its saved copy, so restoring it would write incomplete text. Edit the content by hand instead.'
   )
 }

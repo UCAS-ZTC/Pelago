@@ -279,7 +279,7 @@ export function ZtcSharedDefaultsTab({
             label={t('ztc.shared.defaults.hostMcp', 'Share Host MCP Servers by default')}
             description={t(
               'ztc.shared.defaults.hostMcpDesc',
-              'Newly created bots inherit all enabled Settings -> MCP Servers (can still mute per bot).'
+              'New employees can use every tool that is on under Automations → Integrations. You can turn tools off for a single employee.'
             )}
             checked={defaults.defaultHostMcpEnabled !== false}
             disabled={controlsDisabled}

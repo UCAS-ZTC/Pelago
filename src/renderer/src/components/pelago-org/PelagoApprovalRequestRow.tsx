@@ -98,7 +98,7 @@ export function PelagoApprovalRequestRow({
             </Badge>
           ) : irreversible ? (
             <Badge variant="warning" data-pelago-irreversible-badge="">
-              {t('ztc.org.proposals.irreversibleShort', 'Irreversible')}
+              {t('ztc.org.proposals.irreversibleShort', 'Cannot be undone automatically')}
             </Badge>
           ) : null}
         </div>

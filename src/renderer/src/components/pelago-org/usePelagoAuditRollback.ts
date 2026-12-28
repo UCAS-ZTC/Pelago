@@ -99,7 +99,7 @@ export function usePelagoAuditRollback({
             toast.info(
               t(
                 'ztc.org.audit.conflict.resolvedReadyToast',
-                'Conflict cleared — you can run standard 1-click rollback now.'
+                'The conflict is gone. You can undo the change now.'
               )
             )
           }

@@ -131,11 +131,11 @@ export function PelagoAuditShellChangesBox({
         {changes.listTruncated || changes.scanTruncated
           ? t(
               'ztc.org.audit.shellChanges.manualNoticeTruncated',
-              'List truncated for safety. Terminal file edits cannot be auto-rolled back — please review manually or revert via your Git branch.'
+              'Only some of the files are listed. Files changed by a command cannot be restored automatically. Please check them yourself, or restore them with your code branch.'
             )
           : t(
               'ztc.org.audit.shellChanges.manualNotice',
-              'Terminal file edits cannot be auto-rolled back — please review manually or revert via your Git branch.'
+              'Files changed by a command cannot be restored automatically. Please check them yourself, or restore them with your code branch.'
             )}
       </p>
     </div>

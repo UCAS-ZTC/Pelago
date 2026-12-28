@@ -110,7 +110,7 @@ export function ZtcSharedSoulEditor({
       title: t('ztc.shared.discardSoulTitle', 'Discard unsaved SOUL.md edits?'),
       description: t(
         'ztc.shared.discardSoulDesc',
-        'Your unsaved changes to shared instructions will be lost.'
+        'Your changes to the shared instructions are not saved and will be lost.'
       )
     })
     if (!ok) {

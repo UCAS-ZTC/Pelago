@@ -242,7 +242,7 @@ export function PelagoIdeUnifiedComposer({
           )}
         >
           <p className={hasSetupAttention ? 'font-medium text-destructive' : undefined}>
-            {launchError ?? t('pelago.ide.directNeedsProvider', 'No Model Routing Center provider is configured yet. Add an API key or local Ollama model, or switch to another coding agent below.')}
+            {launchError ?? t('pelago.ide.directNeedsProvider', 'No AI model is connected yet. Add an API key or a local Ollama model in the Model Routing Center, or choose another coding agent below.')}
           </p>
           {onOpenModelFabricSettings ? (
             <button

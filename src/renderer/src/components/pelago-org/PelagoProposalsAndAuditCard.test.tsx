@@ -80,7 +80,7 @@ describe('PelagoProposalsAndAuditCard bot.create rollback visibility', () => {
     const btn = screen.getByRole('button', { name: /Rollback/i })
     fireEvent.click(btn)
     expect(rollbackMock).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: /Confirm Rollback/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Undo this change/i }))
     expect(rollbackMock).toHaveBeenCalledWith('A-1', { kind: 'local' })
   })
 

@@ -121,7 +121,7 @@ export function PelagoNeedsYouRow({
             </span>
             {isIrreversibleApproval ? (
               <Badge variant="warning" data-pelago-irreversible-badge="" className="shrink-0">
-                {t('ztc.org.proposals.irreversibleShort', 'Irreversible')}
+                {t('ztc.org.proposals.irreversibleShort', 'Cannot be undone automatically')}
               </Badge>
             ) : null}
           </span>

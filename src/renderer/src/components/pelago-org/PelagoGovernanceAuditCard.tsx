@@ -170,7 +170,7 @@ export function PelagoGovernanceAuditCard({
                               ) : (
                                 <RotateCcw className="size-3" aria-hidden />
                               )}
-                              <span>{t('ztc.org.audit.confirmRollback', 'Confirm Rollback')}</span>
+                              <span>{t('ztc.org.audit.confirmRollback', 'Undo this change')}</span>
                             </Button>
                             <Button
                               type="button"
@@ -207,10 +207,10 @@ export function PelagoGovernanceAuditCard({
                           data-pelago-audit-irreversible=""
                           title={t(
                             'ztc.org.audit.irreversibleHint',
-                            'External or terminal action cannot be automatically rolled back.'
+                            'What a command or external tool changed cannot be undone automatically.'
                           )}
                         >
-                          {t('ztc.org.audit.irreversibleBadge', 'Irreversible')}
+                          {t('ztc.org.audit.irreversibleBadge', 'Cannot be undone automatically')}
                         </Badge>
                       ) : null}
                     </div>

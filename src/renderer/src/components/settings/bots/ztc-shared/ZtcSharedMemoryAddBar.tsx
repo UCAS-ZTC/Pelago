@@ -47,7 +47,7 @@ export function ZtcSharedMemoryAddBar({
           aria-label={t('ztc.shared.memory.inputAria', 'Add shared memory fact')}
           placeholder={t(
             'ztc.shared.memory.placeholder',
-            'Add a shared fact remembered by all bots (e.g. Always run pnpm check:changed)'
+            'Something every employee should remember, for example: answer briefly'
           )}
           disabled={busy || offline}
           className="min-w-48 flex-1"
