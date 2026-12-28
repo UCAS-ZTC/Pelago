@@ -10,6 +10,7 @@ import { InvalidArgumentError } from '../../runtime/rpc/core'
 import { botHomeFolder } from '../bot-home'
 import { linkBotOwnSkills, unlinkBotOwnSkillLinks } from '../bot-own-skills'
 import type { PelagoGovernanceDecision } from './pelago-governance-types'
+import { scrubAuditText, serializeScrubbedAuditSnapshot } from './pelago-shared-hub-governance'
 import {
   assertNoSecretsInStagedWrite,
   buildStagedWriteArtifactDiff,
@@ -82,7 +83,10 @@ async function stageOrApplySingleFileWrite(input: {
       kind: 'subordinate_staged_write',
       targetBotId: targetBot.id,
       targetBotName: targetBot.name,
-      ...diff
+      ...diff,
+      // The old text may hold a secret; the new one was checked above and is written as it stands.
+      beforeContent: await scrubAuditText(diff.beforeContent),
+      ...(diff.diffPreview ? { diffPreview: await scrubAuditText(diff.diffPreview) } : {})
     }
     const proposal = await runtime.pelagoOrg.createProposal({
       actorBotId: gate.actorBot.id,
@@ -124,7 +128,7 @@ async function stageOrApplySingleFileWrite(input: {
     targetId: targetBot.id,
     summary: `Updated ${targetBot.name} ${input.targetLabel}`,
     reason: input.reason ?? null,
-    beforeJson: JSON.stringify({
+    beforeJson: await serializeScrubbedAuditSnapshot({
       ...meta,
       beforeContent: input.beforeContent,
       existedBefore: input.existedBefore,
@@ -265,7 +269,12 @@ export async function applyApprovedSubordinateStagedWriteProposal(
   }
   return {
     auditTargetId: targetBot.id,
-    beforeJson: JSON.stringify({ ...meta, beforeContent: live.text, existedBefore: live.exists, baseSha256: live.sha256 }),
+    beforeJson: await serializeScrubbedAuditSnapshot({
+      ...meta,
+      beforeContent: live.text,
+      existedBefore: live.exists,
+      baseSha256: live.sha256
+    }),
     afterJson: JSON.stringify({ ...meta, afterContent, afterSha256: sha256Utf8(afterContent) })
   }
 }

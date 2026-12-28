@@ -287,6 +287,35 @@ describe('Hierarchical Subordinate Read + Staged Write + Governance Matrix', () 
     }
   })
 
+  it('keeps a secret of the old text out of the proposal and the audit, and does not restore what is left of it', async () => {
+    const { root, botsMap, runtime } = createHarness()
+    const leaked = ['sk', 'proj', 'syntheticTestSecret9876543210'].join('-')
+    const memoryPath = join(root, 'fe', 'MEMORY.md')
+    writeFileSync(memoryPath, `# Memory\n\n- Key ${leaked}\n- Old rule\n`)
+
+    const staged = (await writeCollabSubordinate(
+      runtime as never,
+      botsMap.get('lead-eng')!,
+      'sess-lead-eng',
+      { bot: 'Frontend', target: 'private_memory', mode: 'replace', content: '- New rule\n', reason: 'Tidy' }
+    )) as { proposal: { proposalId: string; payloadJson: string } }
+    expect(staged.proposal.payloadJson).toContain('Old rule')
+    expect(staged.proposal.payloadJson).not.toContain(leaked)
+
+    const approved = await decideAndApplyPelagoProposal(runtime as never, {
+      proposalId: staged.proposal.proposalId,
+      decision: 'approved'
+    })
+    expect(readFileSync(memoryPath, 'utf8')).toBe('- New rule\n')
+    if (!approved.ok) {
+      throw new Error('expected the staged write to apply')
+    }
+    expect(approved.audit!.beforeJson).toContain('Old rule')
+    expect(approved.audit!.beforeJson).not.toContain(leaked)
+    await expect(rollbackPelagoAuditRecord(runtime as never, approved.audit!)).rejects.toThrow()
+    expect(readFileSync(memoryPath, 'utf8')).toBe('- New rule\n')
+  })
+
   it('(b) stages subordinate SOUL/description/memory/skill writes without mutating live files, activates atomically on approval, detects CAS conflict, rolls back, and discards on rejection', async () => {
     const { root, botsMap, runtime } = createHarness()
     const leadEng = botsMap.get('lead-eng')!
