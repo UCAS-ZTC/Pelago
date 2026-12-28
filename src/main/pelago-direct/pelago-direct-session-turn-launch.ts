@@ -1,7 +1,7 @@
 // Turn-launch execution wiring extracted from PelagoDirectSession to keep session state concise.
 import type { AgentChatPermissionChoice } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import type { Bot } from '../../shared/bot-types'
-import type { ModelFabricSelectionRef } from '../../shared/model-fabric/model-fabric-identifiers'
+import type { PelagoDirectResolvedSelection } from './pelago-direct-model-catalog'
 import type { NativeChatBlock } from '../../shared/native-chat/native-chat-types'
 import { registerActivePelagoDirectTurn } from './pelago-direct-active-turns-registry'
 import { collectPelagoDirectSessionAttachmentFiles } from './pelago-direct-attachment-files'
@@ -66,7 +66,7 @@ export function startPelagoDirectActiveTurn(input: {
   requestedAt: number
   text: string
   userBlocks: readonly NativeChatBlock[]
-  resolved: { selection: ModelFabricSelectionRef; explicit: boolean } | null
+  resolved: PelagoDirectResolvedSelection | null
   effort?: string
   interactionMode: PelagoDirectInteractionMode
   bot: Bot | null
@@ -152,6 +152,7 @@ export function startPelagoDirectActiveTurn(input: {
     userBlocks: input.userBlocks,
     selection: resolved.selection,
     explicit: resolved.explicit,
+    passedOverSelection: resolved.passedOver,
     ...(input.effort ? { reasoningEffort: input.effort } : {}),
     interactionMode: input.interactionMode,
     skipIds: new Set([input.userItemId]),

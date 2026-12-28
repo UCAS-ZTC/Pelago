@@ -243,7 +243,7 @@ export function claimSessionModeNoticeOnce(
   sessionId: string,
   providerId: string,
   modelId: string,
-  mode: 'compact-tools' | 'chat-only'
+  mode: 'compact-tools' | 'chat-only' | 'model-fallback'
 ): boolean {
   const key = `${sessionId}::${providerId.trim().toLowerCase()}::${modelId.trim().toLowerCase()}::${mode}`
   if (sessionModeNoticeSeen.has(key)) {

@@ -209,6 +209,19 @@ function makeNestedTranslator(overlay: Record<string, unknown>) {
       : base(key, fallback, vars)
 }
 
+describe('model stand-in notice', () => {
+  it('names both models in the chat language', () => {
+    expect(
+      localizePelagoDirectTurnNotice(
+        'The chosen model mine/big is not available right now; this chat uses other/group/small instead.',
+        makeTranslator(zhOverlay) as never
+      )
+    ).toBe(
+      '指定的模型 mine/big 当前不可用，本对话改用 other/group/small。请到模型路由中心检查它的网关。'
+    )
+  })
+})
+
 describe('dropped connection retry notice', () => {
   it('is shown in the chat language', () => {
     expect(

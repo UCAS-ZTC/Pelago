@@ -238,7 +238,8 @@ describe('pelago-direct-model-catalog global default resolution', () => {
     })
     expect(fallbackToGlobal).toEqual({
       selection: { providerId: 'openai', modelId: 'gpt-4o-mini' },
-      explicit: false
+      explicit: false,
+      passedOver: { providerId: 'deepseek', modelId: 'deepseek-chat' }
     })
 
     const explicitCustomPick = await resolvePelagoDirectSelection({

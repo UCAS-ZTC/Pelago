@@ -259,6 +259,13 @@ export function resolvePelagoDirectSessionModelChoice(input: {
   return { explicitUserModelOption, savedModelOption }
 }
 
+export type PelagoDirectResolvedSelection = {
+  selection: ModelFabricSelectionRef
+  explicit: boolean
+  /** The model picked for this chat or employee, when it cannot run and `selection` stands in for it. */
+  passedOver?: ModelFabricSelectionRef
+}
+
 /** Resolves the active Model Fabric selection with deterministic precedence, skipping disabled stale refs. */
 export async function resolvePelagoDirectSelection(input: {
   turnModelOption?: string
@@ -267,7 +274,7 @@ export async function resolvePelagoDirectSelection(input: {
   botModelFabric?: ModelFabricSelectionRef | null
   savedModelOption?: string
   globalDefaultModelFabric?: ModelFabricSelectionRef | null
-}): Promise<{ selection: ModelFabricSelectionRef; explicit: boolean } | null> {
+}): Promise<PelagoDirectResolvedSelection | null> {
   const snapshot = await getHostModelFabricProviderStore()
     .listProviders()
     .catch(() => ({ providers: [], routeGroups: [] }))
@@ -301,6 +308,7 @@ export async function resolvePelagoDirectSelection(input: {
     { sel: input.botModelFabric, explicit: false },
     { sel: effectiveGlobalDefault, explicit: false, requireListedModel: true }
   ]
+  let passedOver: { passedOver?: ModelFabricSelectionRef } = {}
   for (const c of candidates) {
     const normalized = normalizePelagoDefaultModelFabric(c.sel)
     if (
@@ -310,9 +318,12 @@ export async function resolvePelagoDirectSelection(input: {
         requireListedIfCataloged: c.requireListedIfCataloged
       })
     ) {
-      return { selection: normalized, explicit: c.explicit }
+      return { selection: normalized, explicit: c.explicit, ...passedOver }
+    }
+    if (normalized && !passedOver.passedOver && c.sel !== effectiveGlobalDefault) {
+      passedOver = { passedOver: normalized }
     }
   }
   const { defaultSelection } = await listPelagoDirectModelOptions(effectiveGlobalDefault)
-  return defaultSelection ? { selection: defaultSelection, explicit: false } : null
+  return defaultSelection ? { selection: defaultSelection, explicit: false, ...passedOver } : null
 }

@@ -7088,6 +7088,7 @@
       "compactionSkippedNotice": "当前对话已足够精简，无需压缩。",
       "compactionPersistFailedNotice": "手动压缩结果保存失败，已保留当前对话上下文。",
       "waitingApprovalNotice": "正在等待创始人审批后继续执行：{{summary}}（可前往首页简报或组织治理查看详情并批准）。",
+      "modelFallback": "指定的模型 {{chosen}} 当前不可用，本对话改用 {{used}}。请到模型路由中心检查它的网关。",
       "streamResetRetry": "模型连接在回复之前断开，正在自动重试（{{attempt}}/{{total}}）。",
       "waitingApprovalA2aNotice": "正在等待创始人审批后向外部伙伴团队「{{peer}}」派发任务（可在首页简报、组织治理或飞书/电报审批）。",
       "modelNotSelected": "尚未在「模型路由中心」配置可用的模型源。请先添加 API 密钥或连接本地 Ollama，然后点击重试。",
