@@ -4,13 +4,19 @@ import { isBotModelSyncWarning, type BotModelSyncWarning } from '../../../shared
 import { readHostBots } from './bot-catalog-snapshot'
 import { callBotRpc, type BotRef } from './bot-hosts'
 
+/** The app shows three notices at a time, so more choices than that go into one. */
+const MAX_SEPARATE_NOTICES = 3
+const MAX_NAMED_ROOMS = 8
+
 export function showModelSyncWarning(bot: BotRef, warning: BotModelSyncWarning): void {
   if (!isBotModelSyncWarning(warning)) {
     return
   }
   const name = readHostBots(bot.hostId).find((entry) => entry.id === bot.id)?.name ??
     translate('pelago.direct.modelSyncEmployee', 'this employee')
-  const choices = warning.targets?.length ? warning.targets : [undefined]
+  const targets = warning.targets ?? []
+  const choices =
+    targets.length > 0 && targets.length <= MAX_SEPARATE_NOTICES ? targets : [undefined]
   for (const choice of choices) {
     const description = choice
       ? choice.room
@@ -35,14 +41,19 @@ export function showModelSyncWarning(bot: BotRef, warning: BotModelSyncWarning):
 }
 
 function describeFailures(warning: BotModelSyncWarning): string {
+  const rooms = (warning.targets ?? []).flatMap((target) => target.room ?? [])
+  const more = rooms.length - MAX_NAMED_ROOMS
+  const named = rooms.slice(0, MAX_NAMED_ROOMS).join(', ') + (more > 0 ? ` (+${more})` : '')
   return [
     warning.homeFailed && translate('pelago.direct.modelSyncHome', 'The main chat did not switch.'),
     warning.lookupFailed && translate('pelago.direct.modelSyncLookup', 'Group chats could not be checked.'),
-    warning.groupFailures > 0 && translate(
-      'pelago.direct.modelSyncGroups',
-      'Group sessions that did not switch: {{count}}.',
-      { count: warning.groupFailures }
-    )
+    rooms.length > 0
+      ? translate('pelago.direct.modelSyncRoom', '{{room}} did not switch.', { room: named })
+      : warning.groupFailures > 0 && translate(
+          'pelago.direct.modelSyncGroups',
+          'Group sessions that did not switch: {{count}}.',
+          { count: warning.groupFailures }
+        )
   ].filter(Boolean).join(' ')
 }
 

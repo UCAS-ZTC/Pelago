@@ -32,6 +32,7 @@ export function PelagoNeedsYouRow({
   selected,
   busy,
   canOpenEngineeringReview = false,
+  canApproveMatter,
   onFocusRow,
   onActivate,
   onDecideProposal,
@@ -45,6 +46,8 @@ export function PelagoNeedsYouRow({
   selected: boolean
   busy: boolean
   canOpenEngineeringReview?: boolean
+  /** The host accepts an answer for the whole matter from its own desktop only. */
+  canApproveMatter: boolean
   onFocusRow: () => void
   onActivate: () => void
   onDecideProposal: (
@@ -77,7 +80,8 @@ export function PelagoNeedsYouRow({
   const passedCodeChecks = allCodeChecks.filter((c) => c.exitCode === 0 && !c.timedOut).length
   const isIrreversibleApproval =
     item.kind === 'approval' && isGovernanceProposalIrreversible(item.proposal)
-  const matterEffect = item.kind === 'approval' ? approvalMatterEffect(item.proposal, t) : null
+  const matterEffect =
+    canApproveMatter && item.kind === 'approval' ? approvalMatterEffect(item.proposal, t) : null
   const hasStagedDiffApproval =
     item.kind === 'approval' && extractStagedWritePreview(item.proposal).length > 0
 

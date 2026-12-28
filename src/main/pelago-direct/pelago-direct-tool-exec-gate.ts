@@ -187,7 +187,8 @@ export async function evaluateExecutionGovernanceGate(
       })
     : null
   const actorBotId = ctx.botId ?? ctx.initialBotId ?? undefined
-  const filePath = resolvedFile?.absPath ?? null
+  // The saved path is the real file, also when a short name or a link was given.
+  const filePath = preApprovalSnap?.path ?? resolvedFile?.absPath ?? null
   if (
     isRestorablePlainDelete({
       toolName: call.name,
@@ -205,6 +206,7 @@ export async function evaluateExecutionGovernanceGate(
     toolName: call.name,
     action: decision.action,
     command: readDirectArgStr(parsedArgs, 'command'),
+    cwd: shellCwd,
     domain: extractWebAccessProposalFields(call.name, parsedArgs).domain,
     mcpMeta,
     filePath,

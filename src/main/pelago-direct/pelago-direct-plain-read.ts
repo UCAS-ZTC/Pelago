@@ -71,8 +71,13 @@ function grantedRelativePath(rawPath: string, scope: DirectReadScope): string | 
   return null
 }
 
+/** Windows also opens `.env` as `ENV~1`, so such a name says nothing about the file behind it. */
+export function hasShortNameSegment(path: string): boolean {
+  return path.split('/').some((segment) => /^[^~]{1,6}~\d/.test(segment))
+}
+
 /** An ordinary file in the employee's own home or a shared company folder: no dot-file or dot-folder on the
- *  way, and no secret name. */
+ *  way, no short name, and no secret name. */
 export function isPlainEmployeeFile(rawPath: string, scope: DirectReadScope): boolean {
   if (scope.actsForOwner === false) {
     return false
@@ -82,6 +87,9 @@ export function isPlainEmployeeFile(rawPath: string, scope: DirectReadScope): bo
     relative !== null &&
     relative !== '' &&
     !relative.split('/').some((segment) => segment.trim().startsWith('.')) &&
+    !hasShortNameSegment(relative) &&
+    // `server.pem::$DATA` opens `server.pem`.
+    !relative.includes(':') &&
     !isSensitiveWorkspaceSecretPath(relative)
   )
 }

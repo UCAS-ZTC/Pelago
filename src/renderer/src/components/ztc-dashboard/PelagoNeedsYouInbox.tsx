@@ -339,6 +339,7 @@ export function PelagoNeedsYouInbox({
             selected={idx === safeIdx}
             busy={busyIds.has(item.id)}
             canOpenEngineeringReview={hostId === LOCAL_EXECUTION_HOST_ID}
+            canApproveMatter={hostId === LOCAL_EXECUTION_HOST_ID}
             onFocusRow={() => setSelectedIdx(idx)}
             onActivate={() => {
               setSelectedIdx(idx)

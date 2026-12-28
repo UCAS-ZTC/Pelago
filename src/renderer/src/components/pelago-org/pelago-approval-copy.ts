@@ -44,7 +44,7 @@ export const APPROVAL_EFFECT_COPY: Record<ApprovalEffectKey, string> = {
 
 /** What stays approved after "approve this matter"; i18n key `ztc.org.matter.<kind>`. */
 export const MATTER_EFFECT_COPY: Record<PelagoMatterScopeKind, string> = {
-  work: 'More commands and file changes run without asking. Commands Pelago recognizes as deleting, publishing, using the network or reading secrets still ask each time; a script that does this may not be recognized.',
+  work: 'More commands and file changes run without asking. Commands Pelago recognizes as deleting, publishing, installing packages, using the network or reading secrets still ask each time; a script that does this may not be recognized.',
   tool: 'This external tool can be used again without asking.',
   site: 'This website can be opened again without asking.',
   search: 'More web searches run without asking.'
@@ -107,17 +107,25 @@ export function approvalMatterEffect(
   proposal: PelagoApprovalRequestInput & { delegationId: string | null },
   t: Translate
 ): string | null {
-  const scope = parsePelagoApprovalPayload(proposal.payloadJson)?.matterScope
+  const payload = parsePelagoApprovalPayload(proposal.payloadJson)
+  const scope = payload?.matterScope
   if (typeof scope !== 'string' || !Object.hasOwn(MATTER_EFFECT_COPY, scope)) {
     return null
   }
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: checked against the keys above.
   const kind = scope as PelagoMatterScopeKind
+  const largerTask = payload?.matterTaskTitle
   const until = proposal.delegationId
-    ? t(
-        'ztc.org.matter.untilTaskEnds',
-        'Covers everyone working on this task. Ends when the task ends, after 24 hours at most.'
-      )
+    ? typeof largerTask === 'string' && largerTask.trim()
+      ? t(
+          'ztc.org.matter.untilLargerTaskEnds',
+          'Covers everyone working on the larger task "{{task}}", which this task is part of. Ends when that task ends, after 24 hours at most.',
+          { task: largerTask.trim() }
+        )
+      : t(
+          'ztc.org.matter.untilTaskEnds',
+          'Covers everyone working on this task. Ends when the task ends, after 24 hours at most.'
+        )
     : t('ztc.org.matter.untilChatExpires', 'Covers this chat only. Ends after 4 hours.')
   return `${t(`ztc.org.matter.${kind}`, MATTER_EFFECT_COPY[kind])} ${until}`
 }

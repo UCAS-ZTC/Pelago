@@ -195,6 +195,7 @@ export function PelagoProposalsAndAuditCard({
                     ? (delegations?.find((d) => d.delegationId === item.delegationId)?.title ?? null)
                     : null
                 }
+                canApproveMatter={target.kind === 'local'}
                 busyDecision={busyDecisionById.get(item.proposalId) ?? null}
                 note={proposalNotes[item.proposalId] ?? ''}
                 onNoteChange={(note) =>

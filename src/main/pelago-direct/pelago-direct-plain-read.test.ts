@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -108,14 +108,47 @@ describe('reads inside an employee home', () => {
     for (const path of ['bot.json', join(home, 'bot.json')]) {
       const granted = collectApprovedSensitiveReadPaths('read_file', { path }, scope)
       const opened = await withApprovedSensitiveReadPath(granted, () =>
-        resolveSandboxedReadPath(home, path)
+        resolveSandboxedReadPath(home, path, scope)
       )
       expect(opened.displayPath).toBe('bot.json')
       await expect(
-        withApprovedSensitiveReadPath(granted, () => resolveSandboxedReadPath(home, '.env'))
+        withApprovedSensitiveReadPath(granted, () => resolveSandboxedReadPath(home, '.env', scope))
       ).rejects.toThrow(/without explicit approval/)
     }
   })
+
+  it.each(['ENV~1', 'ORCA~1/bot-tools.json', 'server.pem::$DATA'])(
+    'does not take the other name %s for an ordinary file',
+    (path) => {
+      const scope = { launchDirectory: WINDOWS_HOME, actsForOwner: true }
+      expect(isPlainEmployeeFile(path, scope)).toBe(false)
+      expect(isPlainEmployeeFile(`${WINDOWS_HOME}\\${path}`, scope)).toBe(false)
+    }
+  )
+
+  // Windows gives `.env` the second name `ENV~1`; a link does the same here.
+  it.skipIf(process.platform === 'win32')(
+    'refuses a protected file that is opened by another name',
+    async () => {
+      const root = mkdtempSync(join(tmpdir(), 'pelago-short-name-'))
+      tempDirs.push(root)
+      const home = join(root, '.orca', 'bots', 'bot-2')
+      mkdirSync(join(home, '.orca'), { recursive: true })
+      writeFileSync(join(home, '.env'), 'A=1')
+      writeFileSync(join(home, '.orca', 'bot-tools.json'), '{}')
+      symlinkSync(join(home, '.env'), join(home, 'ENV~1'))
+      symlinkSync(join(home, '.env'), join(home, 'notes.md'))
+      symlinkSync(join(home, '.orca'), join(home, 'ORCA~1'))
+      const scope = { launchDirectory: home, actsForOwner: true }
+      const names = ['ENV~1', 'notes.md', 'ORCA~1/bot-tools.json']
+      for (const path of [...names, ...names.map((name) => join(home, name))]) {
+        const granted = collectApprovedSensitiveReadPaths('read_file', { path }, scope)
+        await expect(
+          withApprovedSensitiveReadPath(granted, () => resolveSandboxedReadPath(home, path, scope))
+        ).rejects.toThrow(/without explicit approval/)
+      }
+    }
+  )
 })
 
 describe('reads in shared company folders', () => {

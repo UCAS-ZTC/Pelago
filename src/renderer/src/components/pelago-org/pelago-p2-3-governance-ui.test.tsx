@@ -87,6 +87,7 @@ describe('P2-3 execution governance & rollback UI', () => {
     const inboxHtml = renderToStaticMarkup(
       <ul>
         <PelagoNeedsYouRow
+          canApproveMatter
           item={{
             id: 'approval:P-shell01',
             kind: 'approval',

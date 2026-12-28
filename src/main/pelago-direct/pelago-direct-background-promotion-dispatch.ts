@@ -12,7 +12,7 @@ import {
 } from './pelago-direct-background-promotion'
 import { buildDirectJournalIdentity } from './pelago-direct-journal-input'
 import { buildDirectJournalPayload, scrubDirectToolText } from './pelago-direct-output-sanitizer'
-import { type DirectReadScope, isPlainEmployeeFile } from './pelago-direct-plain-read'
+import type { DirectReadScope } from './pelago-direct-plain-read'
 import { isSensitiveWorkspaceSecretPath } from './pelago-direct-path-sandbox'
 import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
 import {
@@ -160,12 +160,9 @@ export function collectApprovedSensitiveReadPaths(
         : ''
       : ''
   const approved: string[] = []
-  // Both gates let a plain home or shared file through, and the sandbox judges it by its full `.orca` path.
-  if (
-    sensitiveReadArg &&
-    (isSensitiveWorkspaceSecretPath(sensitiveReadArg) ||
-      isPlainEmployeeFile(sensitiveReadArg, liveCtx))
-  ) {
+  // Only a name the gates saw as protected was put to the owner. Any other name may stand for a protected file
+  // (`ENV~1` is `.env`), so the sandbox has to judge what it really opens.
+  if (sensitiveReadArg && isSensitiveWorkspaceSecretPath(sensitiveReadArg)) {
     approved.push(sensitiveReadArg)
     if (isAbsolute(sensitiveReadArg) && liveCtx.launchDirectory) {
       const rel = relative(resolve(liveCtx.launchDirectory), resolve(sensitiveReadArg)).replaceAll(

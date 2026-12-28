@@ -7,12 +7,17 @@ import { PelagoApprovalRequestRow } from './PelagoApprovalRequestRow'
 import { PROTECTED_PATH, sensitiveReadProposal } from './pelago-approval-fixture'
 import { formatGovernanceRecordDisplay } from './pelago-governance-format'
 
-function renderRow(item: PelagoGovernanceProposalRecord, taskTitle: string | null = null) {
+function renderRow(
+  item: PelagoGovernanceProposalRecord,
+  taskTitle: string | null = null,
+  canApproveMatter = true
+) {
   const onDecide = vi.fn()
   const view = render(
     <PelagoApprovalRequestRow
       item={item}
       taskTitle={taskTitle}
+      canApproveMatter={canApproveMatter}
       busyDecision={null}
       note=""
       onNoteChange={vi.fn()}
@@ -110,6 +115,26 @@ describe('PelagoApprovalRequestRow', () => {
     expect(screen.queryByRole('button', { name: 'Just this once' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }))
     expect(alone.onDecide).toHaveBeenLastCalledWith('approved')
+  })
+
+  it('names the larger task a whole-matter approval covers', () => {
+    const payload = { command: 'npm test', matterScope: 'work', matterTaskTitle: 'Publish the site' }
+    const { container } = renderRow({ ...execProposal('exec.shell', payload), delegationId: 'D-1' })
+    expect(container.textContent).toContain('larger task "Publish the site"')
+  })
+
+  it('does not offer the whole matter for another computer, which would refuse it', () => {
+    const payload = { command: 'npm test', matterScope: 'work' }
+    const { onDecide } = renderRow(execProposal('exec.shell', payload), null, false)
+    expect(screen.queryByRole('button', { name: /Just this once/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }))
+    expect(onDecide).toHaveBeenCalledWith('approved')
+  })
+
+  it('shows all of a long command', () => {
+    const command = `node build.mjs ${'--page intro '.repeat(100)}--last-option`
+    const { container } = renderRow(execProposal('exec.shell', { command }))
+    expect(container.textContent).toContain('--last-option')
   })
 
   it('promises a restore only when the file change can be restored', () => {

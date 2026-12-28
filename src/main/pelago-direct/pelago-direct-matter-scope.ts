@@ -5,6 +5,7 @@ import type {
   PelagoMatterScopeKind
 } from '../../shared/ztc-bots/pelago-governance-contract'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
+import { reachesBeyondOwnFolder, runsSingleApprovalGitCommand } from './pelago-direct-command-reach'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import {
   type DirectReadScope,
@@ -20,7 +21,8 @@ export type MatterScope = {
 
 /** Files that define who the employee is; removing one is never routine. */
 const EMPLOYEE_IDENTITY_FILE_RE = /(?:^|[\\/])(?:bot\.json|(?:soul|agents|claude|memory|user)\.md)$/i
-const MAX_SCANNED_COMMAND_LENGTH = 4000
+/** What a person can still read on the card; a longer command stands alone. */
+const MAX_MATTER_COMMAND_LENGTH = 1200
 
 const END = String.raw`(?:\.(?:exe|cmd|bat|ps1|com))?(?=$|[\s;&|)"'\x60])`
 /** The name anywhere it stands as a word of its own, also after a folder path or inside quotes. */
@@ -42,6 +44,7 @@ const SINGLE_APPROVAL_COMMANDS: readonly RegExp[] = [
   anywhere('rm|rmdir|del|remove-item|rimraf|shred|unlink|clear-content'),
   asCommand('rd|ri|erase|truncate|dd|format'),
   /\brmtree\b|\brmsync\b|\bunlinksync\b|\bos\.(?:remove|unlink)\b|\s-delete\b/i,
+  /\brobocopy\b[^;&|\n]*\s\/(?:mir|purge|mov|move)\b/i,
   /\bdrop\s+(?:table|database|schema)\b|\bdelete\s+from\b/i,
   // System and other processes
   anywhere('mkfs[.\\w]*|diskpart|sudo|doas|runas|regedit|schtasks|crontab|systemctl|launchctl|setx|netsh'),
@@ -49,9 +52,6 @@ const SINGLE_APPROVAL_COMMANDS: readonly RegExp[] = [
   anywhere('new-service|register-scheduledtask|restart-computer|stop-computer'),
   asCommand('su|shutdown|reboot|reg|sc|at|service|kill'),
   // Publishing and remote state
-  /\bgit(?:\.exe)?(?:\s+-c\s+\S+|\s+--?\S+){0,4}\s+(?:push|clean|config|remote|filter-branch|filter-repo|update-ref|stash|restore)(?=$|\s)/i,
-  /\bgit\b[^;&|\n]*\s(?:--force\S*|--hard|-D|--delete)(?=$|\s)/i,
-  /\bgit\b[^;&|\n]*\scheckout\b[^;&|\n]*\s(?:--|\.)(?=$|\s)/i,
   /\b(?:npm|pnpm|yarn|bun|cargo|twine|poetry|uv|docker|podman|helm|gem|dotnet|nuget|mvn|gradle)\b[^;&|\n]*\s(?:publish|unpublish|push|upload|login|adduser|token)\b/i,
   anywhere('kubectl|terraform|pulumi|ansible-playbook|gcloud|vercel|netlify|wrangler|flyctl|heroku|firebase'),
   asCommand('gh|glab|helm|ansible|aws|az|fly'),
@@ -60,6 +60,14 @@ const SINGLE_APPROVAL_COMMANDS: readonly RegExp[] = [
   anywhere('curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod|start-bitstransfer|bitsadmin|certutil'),
   anywhere('scp|sftp|rsync|rclone|ncat|netcat|socat|telnet|sendmail|send-mailmessage'),
   asCommand('ssh|ftp|nc|mail'),
+  // Installing packages by name runs code from the network. Installing what the project lists is part of the work.
+  /\b(?:npm|pnpm|yarn|bun)(?:\.cmd|\.exe)?\s+(?:-\S+\s+(?:[^-\s]\S*\s+)?)*(?:install|i|add|dlx|create|init)\s+(?:-\S+\s+)*[^-\s;&|<>]/i,
+  /\bnpx(?:\.cmd)?\s+(?:-(?:y|p)|--yes|--package\S*|(?:-\S+\s+)*@?[^-\s@]+@\S+)(?=$|\s)/i,
+  /\bpip[\d.]*(?:\.exe)?\s+(?:install|download)\s+(?:-(?!r\b|e\b|-requirement\b|-editable\b)\S+\s+)*[^-\s;&|<>.]/i,
+  /\buv\s+(?:add|tool)\b|\buv\s+run\s[^;&|\n]*--with\b|\bdotnet\s+(?:add|tool|workload)\b/i,
+  /\b(?:cargo|go|gem)\s+(?:install|get|add)\s+(?:-\S+\s+)*[^-\s;&|<>.]/i,
+  /\b(?:winget|choco|scoop|brew|apt|apt-get|dnf|yum|conda|mamba)\b[^;&|\n]*\s(?:install|add|upgrade|remove|uninstall)\b/i,
+  anywhere('bunx|uvx|pnpx|pipx'),
   // Hidden or generated commands
   anywhere('iex|invoke-expression|mshta|rundll32|regsvr32'),
   asCommand('eval'),
@@ -79,13 +87,25 @@ function namesProtectedPath(command: string, scope: DirectReadScope): boolean {
 }
 
 /** True when a command must be approved on its own even while the rest of the matter is approved. */
-export function needsSingleApproval(command: string, scope: DirectReadScope = {}): boolean {
+export function needsSingleApproval(
+  command: string,
+  scope: DirectReadScope = {},
+  cwd?: string
+): boolean {
   const text = command.trim()
+  if (text === '' || text.length > MAX_MATTER_COMMAND_LENGTH) {
+    return true
+  }
+  // The shell drops these before it looks for the program: `r""m`, `g^it`.
+  const plain = text.replace(/["'`^\\]/g, '')
   return (
-    text === '' ||
-    text.length > MAX_SCANNED_COMMAND_LENGTH ||
-    SINGLE_APPROVAL_COMMANDS.some((pattern) => pattern.test(text)) ||
-    namesProtectedPath(text, scope)
+    [text, plain].some(
+      (form) =>
+        SINGLE_APPROVAL_COMMANDS.some((pattern) => pattern.test(form)) ||
+        runsSingleApprovalGitCommand(form)
+    ) ||
+    namesProtectedPath(text, scope) ||
+    reachesBeyondOwnFolder(text, scope, cwd)
   )
 }
 
@@ -94,6 +114,8 @@ export function matterScopeForRequest(input: {
   toolName: string
   action: PelagoExecutionGovernanceAction
   command: string
+  /** Folder the command runs in, when the employee named one. */
+  cwd?: string
   domain?: string
   mcpMeta?: PelagoDirectMcpToolMeta
   filePath: string | null
@@ -115,7 +137,8 @@ export function matterScopeForRequest(input: {
       if (input.toolName === 'code_task_start') {
         return { kind: 'work', key: 'work' }
       }
-      return input.toolName === 'run_shell' && !needsSingleApproval(input.command, input.scope)
+      return input.toolName === 'run_shell' &&
+        !needsSingleApproval(input.command, input.scope, input.cwd)
         ? { kind: 'work', key: 'work' }
         : null
     case 'exec.file_write':

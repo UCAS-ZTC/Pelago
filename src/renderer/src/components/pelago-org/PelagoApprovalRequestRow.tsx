@@ -42,6 +42,7 @@ function a2aFullRequest(item: PelagoGovernanceProposalRecord): string | null {
 export function PelagoApprovalRequestRow({
   item,
   taskTitle,
+  canApproveMatter,
   busyDecision,
   note,
   onNoteChange,
@@ -49,6 +50,8 @@ export function PelagoApprovalRequestRow({
 }: {
   item: PelagoGovernanceProposalRecord
   taskTitle: string | null
+  /** The host accepts an answer for the whole matter from its own desktop only. */
+  canApproveMatter: boolean
   busyDecision: 'approved' | 'rejected' | null
   note: string
   onNoteChange: (note: string) => void
@@ -62,6 +65,7 @@ export function PelagoApprovalRequestRow({
   const irreversible = isGovernanceProposalIrreversible(item)
   const display = formatGovernanceRecordDisplay(item, t)
   const about = describeApproval(item, irreversible, t)
+  const matterEffect = canApproveMatter ? about.matterEffect : null
   const sensitiveRead = about.kind === 'sensitive_read'
   const warn = irreversible || about.kind === 'build_script'
   const hasStagedDiff = extractStagedWritePreview(item).length > 0
@@ -145,8 +149,8 @@ export function PelagoApprovalRequestRow({
             {about.rejectEffect}
           </Fact>
         ) : null}
-        {about.matterEffect ? (
-          <Fact label={t('ztc.org.approvalField.matter', 'Whole matter')}>{about.matterEffect}</Fact>
+        {matterEffect ? (
+          <Fact label={t('ztc.org.approvalField.matter', 'Whole matter')}>{matterEffect}</Fact>
         ) : null}
       </dl>
 
@@ -156,7 +160,7 @@ export function PelagoApprovalRequestRow({
           size="xs"
           disabled={busy}
           onClick={() =>
-            about.matterEffect ? onDecide('approved', 'matter') : onDecide('approved')
+            matterEffect ? onDecide('approved', 'matter') : onDecide('approved')
           }
         >
           {busyDecision === 'approved' ? (
@@ -165,14 +169,14 @@ export function PelagoApprovalRequestRow({
             <Check className="size-3" aria-hidden />
           )}
           <span>
-            {about.matterEffect
+            {matterEffect
               ? t('ztc.org.matter.approve', 'Approve this matter')
               : hasStagedDiff
                 ? t('ztc.org.proposals.approveAndActivate', 'Approve & Activate')
                 : t('ztc.org.proposals.approve', 'Approve')}
           </span>
         </Button>
-        {about.matterEffect ? (
+        {matterEffect ? (
           <Button
             type="button"
             size="xs"

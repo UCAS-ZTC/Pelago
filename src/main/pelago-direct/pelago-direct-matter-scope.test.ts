@@ -28,7 +28,19 @@ describe('commands one matter approval covers', () => {
     'mkdir -p out && cp notes.md out/',
     'echo done > status.txt',
     'python C:/Users/owner/.orca/bots/writer/tools/sum.py',
-    'ffmpeg -i in.mp4 -vf scale=640:-1 out.mp4'
+    'ffmpeg -i in.mp4 -vf scale=640:-1 out.mp4',
+    'npm install && npm test',
+    'npm ci --no-audit',
+    'pnpm install --frozen-lockfile',
+    'pip install -r requirements.txt',
+    'uv pip install -r requirements.txt',
+    'npx vitest run',
+    'go run main.go',
+    'npm run build -- --base ./docs/../dist',
+    'git diff HEAD~2',
+    'git log main..dev --format="%h %s"',
+    'git commit -m "add push support, clean up"',
+    'git pull'
   ])('covers %s', (command) => {
     expect(needsSingleApproval(command, scope)).toBe(false)
   })
@@ -48,6 +60,31 @@ describe('commands one matter approval covers', () => {
     'git -c user.name=x push --force',
     'git reset --hard HEAD~1',
     'git clean -fd',
+    'git -C "my repo" push',
+    'git "push"',
+    'git --work-tree . push',
+    '& "C:\\Program Files\\Git\\cmd\\git.exe" -C "my repo" push',
+    'powershell -Command "git \'push\'"',
+    'g^it pu^sh',
+    'git -C "my repo" reset --hard',
+    'git -C "my repo" checkout -- .',
+    'git switch --discard-changes main',
+    'git clone https://example.com/a.git',
+    'git fetch https://example.com/a.git',
+    'npm install left-pad',
+    'npm --prefix web i left-pad',
+    'pnpm add -D left-pad',
+    'npm create vite',
+    'npx -y cowsay',
+    'npx cowsay@1.6.0',
+    'pip install requests',
+    'pip install -U requests',
+    'uv add requests',
+    'uvx ruff',
+    'cargo install ripgrep',
+    'dotnet add package X',
+    'winget install Git.Git',
+    'robocopy src out /MIR',
     'git branch -D old',
     'git checkout -- .',
     'npm publish',
@@ -74,17 +111,60 @@ describe('commands one matter approval covers', () => {
     'pelago bot configure --bot x',
     '"C:\\Program Files\\Pelago\\orca.cmd" status',
     '',
-    `echo ${'a'.repeat(5000)}`
+    `echo ${'a'.repeat(1200)}`
   ])('asks separately for %s', (command) => {
     expect(needsSingleApproval(command, scope)).toBe(true)
   })
 
   it('stays fast on long hostile input', () => {
     const started = performance.now()
-    for (const unit of ['git -C ', 'npm ', '| ', 'base64 ', '/a']) {
-      needsSingleApproval(unit.repeat(Math.floor(3900 / unit.length)), scope)
+    for (const unit of ['git -C ', 'npm ', 'npm -a ', '| ', 'base64 ', '/a', '"a ', '\'a "', '- ']) {
+      needsSingleApproval(unit.repeat(Math.floor(1190 / unit.length)), scope)
     }
     expect(performance.now() - started).toBeLessThan(1500)
+  })
+})
+
+describe('commands that reach other folders', () => {
+  const shared = {
+    ...scope,
+    readonlyAllowedDirs: ['C:/Users/owner/.orca/bots/_shared/exports']
+  }
+  it.each([
+    ['cat ../other/MEMORY.md', undefined],
+    ['type ..\\other\\bot.json', undefined],
+    ['cd .. && dir other', undefined],
+    ['cat ../../writer2/a.md', 'notes'],
+    ['cat ../a.md', '../other/notes'],
+    ['cat C:/work/../Users/owner/x.md', undefined],
+    ['dir ~/', undefined],
+    ['cat $HOME/x.md', undefined],
+    ['type %USERPROFILE%\\x.md', undefined],
+    ['Get-Content $env:APPDATA\\x.json', undefined],
+    ['type ENV~1', undefined],
+    ['type ORCA~1\\bot-tools.json', undefined],
+    ['npm test', '.orca'],
+    ['npm test', 'C:/Users/owner/.orca/bots/other'],
+    ['npm test', '..']
+  ])('asks separately for %s in folder %s', (command, cwd) => {
+    expect(needsSingleApproval(command, shared, cwd)).toBe(true)
+  })
+
+  it.each([
+    ['cat ../a.md', 'notes'],
+    ['npm test', 'web'],
+    ['npm test', HOME],
+    ['dir', 'C:\\Users\\owner\\.orca\\bots\\_shared\\exports'],
+    ['cat ../_shared/exports/week.csv', undefined],
+    ['cp C:/Users/owner/.orca/bots/_shared/exports/week.csv data/', undefined]
+  ])('covers %s in folder %s', (command, cwd) => {
+    expect(needsSingleApproval(command, shared, cwd)).toBe(false)
+  })
+
+  it('leaves coding sessions free to use their own relative paths, but not short names', () => {
+    const repo = { launchDirectory: 'C:/work/app', actsForOwner: true }
+    expect(needsSingleApproval('node ../tools/build.mjs', repo)).toBe(false)
+    expect(needsSingleApproval('type ENV~1', repo)).toBe(true)
   })
 })
 
@@ -96,6 +176,8 @@ describe('matterScopeForRequest', () => {
     expect(request({ toolName: 'code_task_start', command: '' })).toEqual(work)
     const file = { toolName: 'write_file', action: 'exec.file_write', command: '' } as const
     expect(request({ ...file, filePath: `${HOME}/notes.md` })).toEqual(work)
+    expect(request({ cwd: 'web' })).toEqual(work)
+    expect(request({ cwd: '../other' })).toBeNull()
   })
 
   it('never covers unrecoverable, protected or identity files', () => {
