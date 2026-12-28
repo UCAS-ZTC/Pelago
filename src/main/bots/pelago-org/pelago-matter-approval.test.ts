@@ -27,6 +27,7 @@ import {
   TASK_GRANT_TTL_MS
 } from './pelago-matter-approval-grants'
 import { decideAndApplyPelagoProposal } from './pelago-proposal-decision'
+import type { ProposalDecisionExtra } from './pelago-proposal-queries'
 
 type Delegation = {
   delegationId: string
@@ -44,12 +45,18 @@ let audits: Record<string, unknown>[] = []
 let delegations: Record<string, Delegation> = {}
 let sessionTask: Record<string, string> = {}
 let beforeCreate: (() => void) | null = null
+let waitsFor: string | null = null
 
 const pending = () => proposals.filter((p) => p.status === 'pending')
-const settle = (id: string, status: 'approved' | 'rejected' | 'pending', note: string | null) => {
+const settle = (
+  id: string,
+  status: 'approved' | 'rejected' | 'pending',
+  note: string | null,
+  extra?: ProposalDecisionExtra
+) => {
   const row = proposals.find((p) => p.proposalId === id)
   if (row) {
-    Object.assign(row, { status, decisionNote: note })
+    Object.assign(row, { status, decisionNote: note, ...extra })
   }
   return row ?? null
 }
@@ -69,14 +76,25 @@ const runtime = {
     store: () => ({ getDelegation: async (id: string) => delegations[id] ?? null }),
     createProposal: async (input: Record<string, unknown>) => {
       beforeCreate?.()
-      const row = { ...input, status: 'pending', decisionNote: null, decidedAt: null, createdAt: 1 }
+      const row = {
+        ...input,
+        approverBotId: waitsFor,
+        status: 'pending',
+        decisionNote: null,
+        decidedAt: null,
+        createdAt: 1
+      }
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: input carries the remaining record fields.
       proposals.push(row as never)
       return row
     },
     getProposal: async (id: string) => proposals.find((p) => p.proposalId === id) ?? null,
-    decideProposal: async (id: string, status: 'approved' | 'rejected', note: string | null) =>
-      settle(id, status, note),
+    decideProposal: async (
+      id: string,
+      status: 'approved' | 'rejected',
+      note: string | null,
+      options?: { extra?: ProposalDecisionExtra }
+    ) => settle(id, status, note, options?.extra),
     revertProposalToPending: async (id: string) => settle(id, 'pending', null),
     notifyProposalDecided: () => undefined,
     recordAudit: async (input: Record<string, unknown>) => void audits.push(input)
@@ -151,6 +169,7 @@ beforeEach(() => {
     }
   }
   beforeCreate = null
+  waitsFor = null
   sessionTask = { lead: 'D-root', writer: 'D-child', other: 'D-other' }
 })
 
@@ -216,6 +235,44 @@ describe('approving a whole matter', () => {
     void run('lead', 'npm test', 'lead').gate
     await nextPending()
     expect(proposals).toHaveLength(2)
+  })
+
+  it('does not carry a manager\u2019s approval of one task on to what was handed on from it', async () => {
+    const first = run('lead', 'npm run build', 'lead')
+    const asked = await nextPending()
+    asked.approverBotId = 'chief'
+    await decideAndApplyPelagoProposal(runtime, {
+      proposalId: asked.proposalId,
+      decision: 'approved',
+      scope: 'matter',
+      origin: 'manager',
+      managerBotId: 'chief'
+    })
+    await expect(first.gate).resolves.toMatchObject({ kind: 'approved' })
+    await expect(run('lead', 'npm test', 'lead').gate).resolves.toMatchObject({ kind: 'approved' })
+    void run('writer', 'npm test').gate
+    expect((await nextPending()).actorBotId).toBe('writer')
+  })
+
+  it('records a request a manager\u2019s approval covers late as theirs, not as the owner\u2019s', async () => {
+    waitsFor = 'lead'
+    const first = run('writer', 'npm run build')
+    const { proposalId } = await nextPending()
+    await decideAndApplyPelagoProposal(runtime, {
+      proposalId,
+      decision: 'approved',
+      origin: 'manager',
+      managerBotId: 'lead'
+    })
+    await first.gate
+    beforeCreate = () =>
+      recordMatterGrant({ matterKey: 'own:D-child', scopeKey: 'work', governancePolicy: 'balanced' }, proposalId)
+    await expect(run('writer', 'npm test').gate).resolves.toMatchObject({ kind: 'approved' })
+    expect(proposals[1]).toMatchObject({
+      status: 'approved',
+      approverBotId: 'lead',
+      decisionNote: `Covered by ${proposalId}`
+    })
   })
 
   it('answers a request that was still being written when the owner approved the matter', async () => {

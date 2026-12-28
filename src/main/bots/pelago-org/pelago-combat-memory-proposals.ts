@@ -21,7 +21,8 @@ import {
 } from './pelago-combat-memory-dedup'
 
 const MAX_SUGGESTIONS_PER_RUN = 3
-const REJECTED_COOLDOWN_MS = 30 * 24 * 60 * 60 * 1000
+/** A refused note is not suggested again for this long. */
+export const REFUSED_NOTE_COOLDOWN_MS = 30 * 24 * 60 * 60 * 1000
 
 type ConsolidationInput = {
   runtime: OrcaRuntimeService
@@ -32,10 +33,8 @@ type ConsolidationInput = {
   sharedMemoryText: string
   deptMemoryPreviews: ReadonlyMap<string, string>
   departments: readonly PelagoDepartmentRecord[]
-  pendingProposals: readonly PelagoGovernanceProposalRecord[]
-  rejectedProposals: readonly PelagoGovernanceProposalRecord[]
-  /** Approved sheets: the notes taken out of them count as refused. */
-  approvedProposals: readonly PelagoGovernanceProposalRecord[]
+  /** Memory requests that still wait or were answered lately. */
+  earlierProposals: readonly PelagoGovernanceProposalRecord[]
   secrets: readonly string[]
 }
 
@@ -69,18 +68,17 @@ function blockedTexts(input: ConsolidationInput): Map<string | null, string[]> {
     const single = extractProposalMemoryText(proposal)
     return notes.length > 0 ? notes.map((note) => note.text) : single ? [single] : []
   }
-  const isRecent = (proposal: PelagoGovernanceProposalRecord): boolean =>
-    (proposal.decidedAt ?? proposal.createdAt) >= input.now - REJECTED_COOLDOWN_MS
-  for (const proposal of input.pendingProposals) {
-    block(proposal, textsOf(proposal))
-  }
-  for (const proposal of input.rejectedProposals.filter(isRecent)) {
-    block(proposal, textsOf(proposal))
-  }
-  for (const proposal of input.approvedProposals.filter(isRecent)) {
+  for (const proposal of input.earlierProposals) {
+    const decidedAt = proposal.decidedAt ?? proposal.createdAt
+    if (proposal.status !== 'pending' && decidedAt < input.now - REFUSED_NOTE_COOLDOWN_MS) {
+      continue
+    }
+    // Saved notes are in the memory itself; of an approved sheet only those taken out count as refused.
     block(
       proposal,
-      droppedMemoryNotes(proposal).map((note) => note.text)
+      proposal.status === 'approved'
+        ? droppedMemoryNotes(proposal).map((note) => note.text)
+        : textsOf(proposal)
     )
   }
   return blocked

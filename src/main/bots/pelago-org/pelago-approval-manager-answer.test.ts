@@ -8,19 +8,15 @@ import { memoryNotesFields } from '../../../shared/ztc-bots/pelago-memory-notes'
 import type { PelagoGovernancePolicy } from '../../../shared/ztc-bots/pelago-org-schema'
 import { parseManagerAnswer } from '../../pelago-direct/pelago-direct-collab-approval-args'
 import type * as BotHomeModule from '../bot-home'
-import type * as SharedDefaultsModule from '../ztc-shared/ztc-shared-defaults-and-skills'
 
-const state = vi.hoisted(() => ({ botsRoot: '', policy: 'balanced' }))
+const state = vi.hoisted(() => ({ botsRoot: '' }))
 
 vi.mock('../bot-home', async (importOriginal) => ({
   ...(await importOriginal<typeof BotHomeModule>()),
   botsRootFolder: () => state.botsRoot
 }))
-vi.mock('../ztc-shared/ztc-shared-defaults-and-skills', async (importOriginal) => ({
-  ...(await importOriginal<typeof SharedDefaultsModule>()),
-  readZtcSharedDefaults: async () => ({ governancePolicy: state.policy })
-}))
 
+import { PelagoApprovalDesk } from './pelago-approval-desk'
 import { answerApprovalAsManager, type ManagerAnswer } from './pelago-approval-manager-answer'
 import { readPelagoDepartmentMemory, writePelagoDepartmentMemory } from './pelago-department-memory'
 import { rollbackDepartmentAudit } from './pelago-department-rollback'
@@ -34,10 +30,29 @@ const START = '# Core\n\n- 2026-11-01 Ship on Mondays.\n'
 const NOTES = ['Use the short logo', 'Ask legal about photos', 'Never mail on Sunday'].map(
   (text) => ({ text, sourceLabel: null, reason: null })
 )
-// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the answer reads only these members.
-const lead = { id: 'lead', name: 'Lead' } as unknown as Bot
+const bot = (id: string, name: string, org: Record<string, unknown>): Bot =>
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the answer reads only these members.
+  ({ id, name, agent: 'pelago-direct', paused: false, org }) as unknown as Bot
+const lead = bot('lead', 'Lead', { role: 'lead', managerBotId: 'chief' })
+const chief = bot('chief', 'Chief', { role: 'chief' })
 let store: PelagoOrgStore
-const passOn = vi.fn()
+let desk: PelagoApprovalDesk
+let policy: PelagoGovernancePolicy
+const askOwner = vi.fn()
+
+function openDesk(): PelagoApprovalDesk {
+  const org = inProcessPelagoOrg(() => store)
+  return new PelagoApprovalDesk({
+    store: () => org,
+    listBots: () => [chief, lead],
+    listDepartments: () => org.listDepartments(),
+    readPolicy: async () => policy,
+    send: async () => ({ delivered: true }),
+    withdraw: async () => undefined,
+    askOwner,
+    changed: () => undefined
+  })
+}
 
 // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the decision path uses only these members.
 const runtime = () =>
@@ -46,7 +61,7 @@ const runtime = () =>
     notifyBotsChanged: vi.fn(),
     pelagoOrg: {
       ...inProcessPelagoOrg(() => store),
-      approvals: { passOn },
+      approvals: desk,
       decideProposalWithScreenAskId: undefined,
       decideProposal: async (
         id: string,
@@ -59,10 +74,11 @@ const runtime = () =>
     }
   }) as never
 
-const ask = (approverBotId: string | null = 'lead'): string =>
+const ask = (approverBotId: string | null = 'lead', authorizedByBotId: string | null = null): string =>
   store.createProposal({
-    actorBotId: 'chief',
-    actorBotName: 'Chief',
+    actorBotId: 'writer',
+    actorBotName: 'Writer',
+    authorizedByBotId,
     action: 'department.memory.set',
     targetId: DEPT,
     summary: 'Suggest department memory for Core',
@@ -77,14 +93,16 @@ const memory = () => readPelagoDepartmentMemory(DEPT)
 
 beforeEach(async () => {
   state.botsRoot = mkdtempSync(join(tmpdir(), 'pelago-manager-answer-'))
-  state.policy = 'balanced' satisfies PelagoGovernancePolicy
-  passOn.mockReset().mockResolvedValue({ name: 'Chief' })
+  policy = 'balanced'
+  askOwner.mockReset()
   store = PelagoOrgStore.open(':memory:')
-  store.upsertDepartment({ deptId: DEPT, name: 'Core' })
+  store.upsertDepartment({ deptId: DEPT, name: 'Core', headBotId: 'lead' })
+  desk = openDesk()
   await writePelagoDepartmentMemory(DEPT, START)
 })
 
 afterEach(() => {
+  desk.dispose()
   store.dispose()
   rmSync(state.botsRoot, { recursive: true, force: true })
 })
@@ -122,10 +140,11 @@ describe('a manager approving notes', () => {
     expect(text).not.toContain('Ask legal about photos')
   })
 
-  it.each([[[0]], [[4]]])('refuses note numbers that are not on the sheet: %j', async (keep) => {
+  it.each([[[]], [[0]], [[4]]])('saves nothing for note numbers that are not on the sheet: %j', async (keep) => {
     const id = ask()
     await expect(answer(id, { keep })).rejects.toThrow('1 to 3')
     expect(store.getProposal(id)?.status).toBe('pending')
+    expect(await memory()).toBe(START)
   })
 })
 
@@ -151,20 +170,39 @@ describe('a manager who may not or does not want to answer', () => {
       ok: true,
       passed_to: 'Chief'
     })
-    expect(passOn).toHaveBeenCalledWith(expect.objectContaining({ proposalId: id }), 'Lead: Not my area')
+    expect(store.getProposal(id)).toMatchObject({
+      status: 'pending',
+      approverBotId: 'chief',
+      decisionNote: 'Lead: Not my area'
+    })
   })
 
   it('no longer decides once the owner chose to approve everything', async () => {
-    state.policy = 'approval'
-    passOn.mockResolvedValue(null)
+    policy = 'approval'
     await expect(answer(ask())).resolves.toEqual({ ok: true, passed_to: 'the owner' })
     expect(await memory()).toBe(START)
   })
+
+  it.each(['approve', 'reject'] as const)(
+    'no longer decides (%s) once the department has another head',
+    async (decision) => {
+      const proposalId = ask()
+      store.upsertDepartment({ deptId: DEPT, name: 'Core', headBotId: 'chief' })
+      await expect(answer(proposalId, { decision, note: 'As before' })).resolves.toEqual({
+        ok: true,
+        passed_to: 'the owner'
+      })
+      expect(await memory()).toBe(START)
+      expect(askOwner).toHaveBeenCalledTimes(1)
+      expect(store.getProposal(proposalId)).toMatchObject({ status: 'pending', approverBotId: null })
+    }
+  )
 })
 
 describe('the owner', () => {
   it('can answer a request that waits for a manager', async () => {
-    const proposalId = ask()
+    // The writer may ask for this because Lead said so; that does not make Lead the one who approved it.
+    const proposalId = ask('lead', 'lead')
     await decideAndApplyPelagoProposal(runtime(), { proposalId, decision: 'approved', keep: [1] })
     expect(await memory()).toContain('Ask legal about photos')
     expect(await memory()).not.toContain('Use the short logo')

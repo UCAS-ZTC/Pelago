@@ -15,7 +15,10 @@ import {
   parseCombatMemoryCandidatesStrict,
   type CombatMemoryConsolidationResult
 } from './pelago-combat-memory-dedup'
-import { persistDedupedCombatMemoryProposals } from './pelago-combat-memory-proposals'
+import {
+  persistDedupedCombatMemoryProposals,
+  REFUSED_NOTE_COOLDOWN_MS
+} from './pelago-combat-memory-proposals'
 import {
   invokeCombatMemoryDistiller,
   resolvePolicyGatedConsolidationRoute
@@ -160,11 +163,9 @@ async function executeCombatMemoryConsolidation(
     }
   }
 
-  const [sharedSnap, pendingProposals, rejectedProposals, approvedProposals] = await Promise.all([
+  const [sharedSnap, earlierProposals] = await Promise.all([
     readZtcSharedSnapshot().catch(() => ({ memory: '' })),
-    runtime.pelagoOrg.listProposals('pending', 100).catch(() => []),
-    runtime.pelagoOrg.listProposals('rejected', 150).catch(() => []),
-    runtime.pelagoOrg.listProposals('approved', 150).catch(() => [])
+    runtime.pelagoOrg.listMemoryProposals(now - REFUSED_NOTE_COOLDOWN_MS).catch(() => [])
   ])
   const deptMemoryPreviews = new Map<string, string>()
   for (const dept of corpus.departments) {
@@ -205,9 +206,7 @@ async function executeCombatMemoryConsolidation(
     sharedMemoryText: sharedSnap.memory,
     deptMemoryPreviews,
     departments: corpus.departments,
-    pendingProposals,
-    rejectedProposals,
-    approvedProposals,
+    earlierProposals,
     secrets: corpus.secrets
   })
 

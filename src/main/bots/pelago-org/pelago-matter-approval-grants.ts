@@ -13,7 +13,7 @@ const MAX_DELEGATION_DEPTH = 16
 export type ApprovalMatter = {
   /** `task:<topmost open delegation>` or `chat:<session>`. */
   matterKey: string
-  /** `task:<own delegation>`; absent in a chat. */
+  /** `own:<own delegation>`: this employee's part only, never what they hand on. Absent in a chat. */
   taskKey?: string
   scopeKey: string
   governancePolicy: PelagoGovernancePolicy
@@ -52,7 +52,7 @@ export async function resolveApprovalMatter(
     }
     return {
       matterKey: `task:${current.delegationId}`,
-      taskKey: `task:${own.delegationId}`,
+      taskKey: `own:${own.delegationId}`,
       ...(current === own ? {} : { largerTaskTitle: current.title })
     }
   } catch {
@@ -70,7 +70,7 @@ export function recordMatterGrant(
       grants.delete(id)
     }
   }
-  const ttl = matter.matterKey.startsWith('task:') ? TASK_GRANT_TTL_MS : CHAT_GRANT_TTL_MS
+  const ttl = matter.matterKey.startsWith('chat:') ? CHAT_GRANT_TTL_MS : TASK_GRANT_TTL_MS
   grants.set(grantId(matter), { ...matter, proposalId, expiresAt: now + ttl })
 }
 

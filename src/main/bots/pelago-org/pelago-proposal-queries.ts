@@ -103,6 +103,19 @@ export function listProposalRows(
   return rows.map(proposalRowToRecord)
 }
 
+/** Memory requests that still wait or were answered after `since`; other requests never crowd them out. */
+export function listMemoryProposalRows(
+  db: SyncDatabase,
+  since: number
+): PelagoGovernanceProposalRecord[] {
+  return db
+    .prepare(
+      "SELECT * FROM pelago_governance_proposals WHERE action IN ('shared_memory.edit', 'department.memory.set') AND (status = 'pending' OR COALESCE(decided_at, created_at) >= ?) ORDER BY created_at DESC LIMIT 1000"
+    )
+    .all(since)
+    .map(proposalRowToRecord)
+}
+
 /** The requests that wait for the owner; a manager's are left out before the limit counts. */
 export function listOwnerProposalRows(
   db: SyncDatabase,

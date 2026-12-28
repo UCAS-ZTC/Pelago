@@ -69,6 +69,8 @@ describe('what a manager may answer', () => {
     expect(managerMayAnswer(notes(), 'balanced')).toBe(true)
     expect(managerMayAnswer(work(), 'balanced')).toBe(true)
     expect(managerMayAnswer(work(), 'autonomous')).toBe(true)
+    // `matterScopeForRequest` marks a delete as work only when Pelago can put the file back.
+    expect(managerMayAnswer(work({}, { action: 'exec.file_delete' }), 'balanced')).toBe(true)
   })
 
   it('leaves everything to the owner in the mode where the owner approves everything', () => {
@@ -77,7 +79,8 @@ describe('what a manager may answer', () => {
   })
 
   it.each([
-    ['deleting, publishing or using the network', work({ matterScope: undefined })],
+    ['publishing or using the network', work({ matterScope: undefined })],
+    ['a delete for good', work({ matterScope: undefined }, { action: 'exec.file_delete' })],
     ['an external tool', work({ matterScope: 'tool' }, { action: 'exec.mcp_tool' })],
     ['a website', work({ matterScope: 'site' }, { action: 'exec.web_access' })],
     ['a chat the owner is having with the employee', work({}, { delegationId: null })],

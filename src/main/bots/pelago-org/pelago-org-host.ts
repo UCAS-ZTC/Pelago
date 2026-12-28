@@ -216,6 +216,7 @@ export class PelagoOrgHost {
   listManagerProposals = async () => (await this.hasActiveStore()) ? this.store().listManagerProposals() : []
   listProposals = async (status?: PelagoProposalStatus, limit = 50) =>
     (await this.hasActiveStore()) ? this.store().listProposals(status, limit) : []
+  listMemoryProposals = async (since: number) => (await this.hasActiveStore()) ? this.store().listMemoryProposals(since) : []
   listPendingPipelineProposals = async () =>
     (await this.hasActiveStore()) ? this.store().listPendingPipelineProposals() : []
   getProposal = async (id: string) => ((await this.hasActiveStore()) ? this.store().getProposal(id) : null)

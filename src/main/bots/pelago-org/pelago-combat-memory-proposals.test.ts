@@ -8,7 +8,11 @@ import {
   withKeptMemoryNotes
 } from '../../../shared/ztc-bots/pelago-memory-notes'
 import type { CombatMemoryCandidate } from './pelago-combat-memory-dedup'
-import { persistDedupedCombatMemoryProposals } from './pelago-combat-memory-proposals'
+import {
+  persistDedupedCombatMemoryProposals,
+  REFUSED_NOTE_COOLDOWN_MS
+} from './pelago-combat-memory-proposals'
+import { PelagoOrgStore } from './pelago-org-store'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const NOW = 100 * DAY_MS
@@ -26,7 +30,7 @@ const candidate = (text: string, deptId: string | null = 'web'): CombatMemoryCan
 
 async function review(
   candidates: CombatMemoryCandidate[],
-  approvedProposals: PelagoGovernanceProposalRecord[] = []
+  earlierProposals: PelagoGovernanceProposalRecord[] = []
 ) {
   const created: Record<string, unknown>[] = []
   const result = await persistDedupedCombatMemoryProposals({
@@ -46,9 +50,7 @@ async function review(
     sharedMemoryText: '',
     deptMemoryPreviews: new Map(),
     departments,
-    pendingProposals: [],
-    rejectedProposals: [],
-    approvedProposals,
+    earlierProposals,
     secrets: []
   })
   return { ...result, created: created as unknown as PelagoGovernanceProposalRecord[] }
@@ -103,5 +105,40 @@ describe('suggestions from one review', () => {
     const again = [candidate('Logo files live in the brand folder')]
     expect((await review(again, [sheet(NOW - DAY_MS)])).created).toHaveLength(0)
     expect((await review(again, [sheet(NOW - 31 * DAY_MS)])).created).toHaveLength(1)
+  })
+
+  it('still knows a refused note after many other requests, and forgets it after 30 days', async () => {
+    const store = PelagoOrgStore.open(':memory:')
+    try {
+      const answered = (action: 'exec.shell' | 'department.memory.set', payload: object, at: number) => {
+        const { proposalId } = store.createProposal(
+          {
+            actorBotId: 'writer',
+            actorBotName: 'Writer',
+            action,
+            targetId: 'web',
+            summary: 'Asked',
+            payloadJson: JSON.stringify(payload)
+          },
+          at
+        )
+        store.decideProposal(proposalId, action === 'exec.shell' ? 'approved' : 'rejected', null, at)
+      }
+      const text = 'Logo files live in the brand folder'
+      answered(
+        'department.memory.set',
+        memoryNotesFields([{ text, sourceLabel: null, reason: null }]),
+        NOW - 20 * DAY_MS
+      )
+      for (let index = 0; index < 250; index += 1) {
+        answered('exec.shell', { command: `npm run ${index}` }, NOW - 10 * DAY_MS + index)
+      }
+      const earlier = (now: number) => store.listMemoryProposals(now - REFUSED_NOTE_COOLDOWN_MS)
+      expect(earlier(NOW)).toHaveLength(1)
+      expect((await review([candidate(text)], earlier(NOW))).created).toHaveLength(0)
+      expect(earlier(NOW + 11 * DAY_MS)).toHaveLength(0)
+    } finally {
+      store.dispose()
+    }
   })
 })

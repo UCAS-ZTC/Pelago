@@ -10,6 +10,7 @@ export const PELAGO_ORG_OPS = [
   'createProposal',
   'getProposal',
   'listProposals',
+  'listMemoryProposals',
   'listOwnerProposals',
   'listManagerProposals',
   'listPendingPipelineProposals',

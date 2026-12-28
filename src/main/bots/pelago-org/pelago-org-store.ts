@@ -202,6 +202,7 @@ export class PelagoOrgStore {
   getProposal = (proposalId: string) => proposalQ.getProposalRow(this.db, proposalId)
   listPendingPipelineProposals = () => proposalQ.listPendingPipelineProposalRows(this.db)
   listProposals = (status?: PelagoProposalStatus, limit = 50) => proposalQ.listProposalRows(this.db, status, limit)
+  listMemoryProposals = (since: number) => proposalQ.listMemoryProposalRows(this.db, since)
   listOwnerProposals = (limit = 50) => proposalQ.listOwnerProposalRows(this.db, limit)
   listManagerProposals = () => proposalQ.listManagerProposalRows(this.db)
   passProposalOn = (input: { proposalId: string; from: string; to: string | null; note: string | null }) =>

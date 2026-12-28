@@ -79,6 +79,12 @@ export class PelagoApprovalDesk {
     return managers[0]?.id ?? null
   }
 
+  /** Whether this employee may still answer it: the line, the task or the mode may have changed meanwhile. */
+  async mayAnswer(request: ManagedRequest, botId: string): Promise<boolean> {
+    const managers = await this.managersFor(request).catch(() => [])
+    return managers.some((bot) => bot.id === botId)
+  }
+
   /** Puts a waiting request in front of its manager. */
   async ask(
     proposal: PelagoGovernanceProposalRecord,

@@ -1,11 +1,9 @@
 // A manager's answer to a request that waits for them.
 import type { Bot } from '../../../shared/bot-types'
-import { managerMayAnswer } from '../../../shared/ztc-bots/pelago-approval-managers'
 import type { PelagoGovernanceProposalRecord } from '../../../shared/ztc-bots/pelago-governance-contract'
 import { memoryNotesOfProposal } from '../../../shared/ztc-bots/pelago-memory-notes'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { InvalidArgumentError } from '../../runtime/rpc/core'
-import { readZtcSharedDefaults } from '../ztc-shared/ztc-shared-defaults-and-skills'
 import { decideAndApplyPelagoProposal } from './pelago-proposal-decision'
 
 export type ManagerAnswer = {
@@ -62,10 +60,8 @@ export async function answerApprovalAsManager(
   if (answer.decision === 'pass_up') {
     return passUp(runtime, proposal, note && `${manager.name}: ${note}`)
   }
-  // The owner may have changed the company's mode since the manager was asked.
-  const policy =
-    (await readZtcSharedDefaults().catch(() => null))?.governancePolicy ?? 'approval'
-  if (!managerMayAnswer(proposal, policy)) {
+  // The owner may have moved the employee or changed the company's mode since the manager was asked.
+  if (!(await runtime.pelagoOrg.approvals.mayAnswer(proposal, manager.id))) {
     return passUp(runtime, proposal, null)
   }
   if (answer.decision === 'reject' && !note) {
@@ -73,8 +69,14 @@ export async function answerApprovalAsManager(
   }
   const notes = memoryNotesOfProposal(proposal)
   const keep = notes.length > 0 ? answer.keep : undefined
-  if (keep?.some((number) => number < 1 || number > notes.length)) {
-    throw new InvalidArgumentError(`\`keep\` takes the numbers 1 to ${notes.length} of the notes.`)
+  if (
+    answer.decision === 'approve' &&
+    keep &&
+    (keep.length === 0 || keep.some((number) => number < 1 || number > notes.length))
+  ) {
+    throw new InvalidArgumentError(
+      `\`keep\` takes the numbers 1 to ${notes.length} of the notes. To keep none, reject the request.`
+    )
   }
   const outcome = await decideAndApplyPelagoProposal(runtime, {
     proposalId: proposal.proposalId,
@@ -82,7 +84,7 @@ export async function answerApprovalAsManager(
     note,
     origin: 'manager',
     managerBotId: manager.id,
-    ...(keep && keep.length > 0 ? { keep: keep.map((number) => number - 1) } : {}),
+    ...(keep ? { keep: keep.map((number) => number - 1) } : {}),
     ...(answer.wholeTask && notes.length === 0 ? { scope: 'matter' as const } : {})
   })
   if (!outcome.ok) {
@@ -93,7 +95,7 @@ export async function answerApprovalAsManager(
     proposal_id: proposal.proposalId,
     status: outcome.proposal.status,
     ...(notes.length > 0 && answer.decision === 'approve'
-      ? { notes_saved: keep?.length ? new Set(keep).size : notes.length }
+      ? { notes_saved: keep ? new Set(keep).size : notes.length }
       : {})
   }
 }
