@@ -87,6 +87,24 @@ afterEach(() => {
   cleanup()
 })
 
+describe('PelagoDelegationsCard list', () => {
+  it('scrolls instead of squashing the rows, which would hide their review buttons', () => {
+    render(
+      <PelagoDelegationsCard
+        target={{ kind: 'local' }}
+        delegations={['D-1', 'D-2'].map((delegationId) => makeDelegation({ delegationId }))}
+        botNameById={new Map([['bot-qa', 'QA Bot']])}
+        onChanged={vi.fn(async () => {})}
+      />
+    )
+    const list = document.querySelector('.max-h-96')!
+    expect(list.children).toHaveLength(2)
+    for (const row of list.children) {
+      expect(row.classList).toContain('shrink-0')
+    }
+  })
+})
+
 describe('PelagoDelegationsCard session jump', () => {
   it('opens the assignee structured session when clicking Open Session or the delegation title', async () => {
     render(

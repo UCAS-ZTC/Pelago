@@ -124,7 +124,7 @@ export function PelagoDelegationRow({
         : t('ztc.modelRegistry.tier.balanced', 'Balanced')
 
   return (
-    <div className="flex min-w-0 flex-col gap-1.5 overflow-hidden rounded-lg border border-border/70 bg-muted/15 p-2.5">
+    <div className="flex shrink-0 min-w-0 flex-col gap-1.5 overflow-hidden rounded-lg border border-border/70 bg-muted/15 p-2.5">
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-1.5">
         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
           <span className="max-w-full break-all font-mono text-2xs text-muted-foreground">
