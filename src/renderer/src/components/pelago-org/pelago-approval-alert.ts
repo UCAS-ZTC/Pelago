@@ -1,5 +1,5 @@
 // In-app alert for approvals an employee is waiting on: one toast per host that stays until they are
-// decided or the owner closes it, and comes back only when a new approval arrives.
+// decided, seen on their own cards, or closed, and comes back only when a new approval arrives.
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
 import { useAppStore } from '@/store'
@@ -13,6 +13,8 @@ import { requestPelagoOrgRailNavigation } from './pelago-org-rail-navigation'
 type HostAlert = { known: Set<string>; showing: boolean }
 
 const alerts = new Map<ExecutionHostId, HostAlert>()
+/** Approvals whose card has been on screen; an alert for them would only cover the card. */
+const seen = new Set<string>()
 
 function toastId(hostId: ExecutionHostId): string {
   return `pelago-approvals:${hostId}`
@@ -28,6 +30,22 @@ function isBackgroundProposal(proposal: PelagoGovernanceProposalRecord): boolean
 function openApprovals(): void {
   requestPelagoOrgRailNavigation({ tab: 'approvals', focus: 'proposals' })
   useAppStore.getState().openZtcDashboardPage('org')
+}
+
+function dismissAlert(hostId: ExecutionHostId, alert: HostAlert): void {
+  if (alert.showing) {
+    alert.showing = false
+    toast.dismiss(toastId(hostId))
+  }
+}
+
+export function markPelagoApprovalSeen(approvalId: string): void {
+  seen.add(approvalId)
+  for (const [hostId, alert] of alerts) {
+    if ([...alert.known].every((id) => seen.has(id))) {
+      dismissAlert(hostId, alert)
+    }
+  }
 }
 
 export function syncPelagoApprovalAlert(
@@ -48,13 +66,10 @@ export function syncPelagoApprovalAlert(
   ]
   const alert = alerts.get(hostId) ?? { known: new Set<string>(), showing: false }
   alerts.set(hostId, alert)
-  const newest = waiting.find((entry) => !alert.known.has(entry.id))
+  const newest = waiting.find((entry) => !alert.known.has(entry.id) && !seen.has(entry.id))
   alert.known = new Set(waiting.map((entry) => entry.id))
-  if (waiting.length === 0) {
-    if (alert.showing) {
-      alert.showing = false
-      toast.dismiss(toastId(hostId))
-    }
+  if (waiting.every((entry) => seen.has(entry.id))) {
+    dismissAlert(hostId, alert)
     return
   }
   if (!newest && !alert.showing) {
@@ -85,8 +100,9 @@ export function syncPelagoApprovalAlert(
 
 /** For a host no longer on screen; its approvals alert again when it returns. */
 export function clearPelagoApprovalAlert(hostId: ExecutionHostId): void {
-  if (alerts.get(hostId)?.showing) {
-    toast.dismiss(toastId(hostId))
+  const alert = alerts.get(hostId)
+  if (alert) {
+    dismissAlert(hostId, alert)
   }
   alerts.delete(hostId)
 }

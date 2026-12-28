@@ -12,7 +12,11 @@ vi.mock('@/store', () => ({ useAppStore: { getState: () => ({ openZtcDashboardPa
 vi.mock('./pelago-org-rail-navigation', () => ({ requestPelagoOrgRailNavigation: navigate }))
 
 import { LOCAL_EXECUTION_HOST_ID as HOST } from '../../../../shared/execution-host/execution-host'
-import { clearPelagoApprovalAlert, syncPelagoApprovalAlert } from './pelago-approval-alert'
+import {
+  clearPelagoApprovalAlert,
+  markPelagoApprovalSeen,
+  syncPelagoApprovalAlert
+} from './pelago-approval-alert'
 import { sensitiveReadProposal } from './pelago-approval-fixture'
 
 type AlertOptions = {
@@ -70,6 +74,24 @@ describe('syncPelagoApprovalAlert', () => {
     syncPelagoApprovalAlert(HOST, [sensitiveReadProposal()], [])
     syncPelagoApprovalAlert(HOST, [], [])
     expect(dismiss).toHaveBeenCalledWith(lastAlert().options.id)
+  })
+
+  it('leaves once every waiting card has been on screen, and does not cover a card already open', () => {
+    const [a, b, c] = ['seen-a', 'seen-b', 'seen-c'].map((proposalId) =>
+      sensitiveReadProposal({ proposalId })
+    )
+    syncPelagoApprovalAlert(HOST, [a!, b!], [])
+    markPelagoApprovalSeen('seen-a')
+    expect(dismiss).not.toHaveBeenCalled()
+    markPelagoApprovalSeen('seen-b')
+    expect(dismiss).toHaveBeenCalledTimes(1)
+
+    markPelagoApprovalSeen('seen-c')
+    syncPelagoApprovalAlert(HOST, [a!, b!, c!], [])
+    expect(warning).toHaveBeenCalledTimes(1)
+
+    syncPelagoApprovalAlert(HOST, [c!, sensitiveReadProposal({ proposalId: 'unseen-d' })], [])
+    expect(warning).toHaveBeenCalledTimes(2)
   })
 
   it('stays quiet for routine memory digests', () => {

@@ -19,6 +19,7 @@ import {
   formatPrettyJson,
   isGovernanceProposalIrreversible
 } from './pelago-governance-format'
+import { useMarkApprovalSeen } from './use-mark-approval-seen'
 
 const PRE_CLASS =
   'scrollbar-sleek overflow-x-auto overflow-y-auto whitespace-pre-wrap break-words rounded-md bg-background/80 font-mono text-foreground'
@@ -55,6 +56,7 @@ export function PelagoApprovalRequestRow({
   const t = useTranslate()
   const locale = useIntlLocale()
   const [expanded, setExpanded] = useState(false)
+  const rootRef = useMarkApprovalSeen(item.proposalId)
   const busy = busyDecision !== null
   const irreversible = isGovernanceProposalIrreversible(item)
   const display = formatGovernanceRecordDisplay(item, t)
@@ -72,6 +74,7 @@ export function PelagoApprovalRequestRow({
 
   return (
     <div
+      ref={rootRef}
       data-pelago-proposal-id={item.proposalId}
       data-pelago-approval-kind={about.kind}
       className="flex shrink-0 min-w-0 flex-col gap-2 overflow-hidden rounded-lg border border-border bg-muted/20 p-2.5"
