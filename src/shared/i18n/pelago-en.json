@@ -1755,7 +1755,7 @@
       "title": "New AI Employee"
     },
     "linear": {
-      "howToAsk": "Mention <code>@Pelago {{handle}}</code> on an issue, or add the label <code>bot:{{handle}}</code>."
+      "howToAsk": "Mention <code>@Orca {{handle}}</code> on an issue, or add the label <code>bot:{{handle}}</code>."
     },
     "firstScreen": {
       "stepCreate": "Create employee",

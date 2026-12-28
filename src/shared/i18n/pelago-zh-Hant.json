@@ -4827,7 +4827,7 @@
         "unreachable": "無法連線至雲端中繼（可選）。請檢查網路連線，然後重試",
         "wrongAccount": "此登入是從另一個上游相容雲帳號發起的。請從目前帳號重新連線 Linear"
       },
-      "howToAsk": "在議題中提及 <code>@Pelago {{handle}}</code>，或新增標籤 <code>bot:{{handle}}</code>。"
+      "howToAsk": "在議題中提及 <code>@Orca {{handle}}</code>，或新增標籤 <code>bot:{{handle}}</code>。"
     },
     "firstScreen": {
       "stepCreate": "建立員工",

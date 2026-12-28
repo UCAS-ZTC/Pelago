@@ -58,10 +58,10 @@ export function resolveSubtitleModeLabel(
     return authorName ? `${prefix} · ${authorName}` : prefix
   }
   return locale === 'zh'
-    ? '零 Token 快速快照'
+    ? '仅数字汇总'
     : locale === 'zh-Hant'
-      ? '零 Token 快速快照'
-      : 'Zero-token snapshot'
+      ? '僅數字彙總'
+      : 'Numbers only'
 }
 
 export function getLocalizedHostDigestLabels(locale: PelagoDigestLocale): Partial<PelagoDigestLabels> {
@@ -145,28 +145,27 @@ export function formatDigestFallbackNote(
   const map: Record<PelagoDigestLocale, Record<PelagoDigestFallbackReason, string>> = {
     en: {
       no_model:
-        '> AI executive summary skipped (no Model Routing Center provider ready yet) — showing verified zero-token counts.',
+        '> The AI summary was skipped because no AI model is connected yet. The numbers below are complete.',
       chief_paused:
-        '> AI executive summary skipped (Chief of Staff or all employees are currently paused) — showing verified zero-token counts.',
+        '> The AI summary was skipped because the Chief of Staff or all employees are paused. The numbers below are complete.',
       budget_locked:
-        '> AI executive summary skipped (budget hard limit reached) — showing verified zero-token counts.',
-      timeout: '> AI executive summary timed out — showing verified zero-token counts.',
-      llm_error:
-        '> AI executive summary temporarily unavailable — showing verified zero-token counts.'
+        '> The AI summary was skipped because the spending limit is reached. The numbers below are complete.',
+      timeout: '> The AI summary took too long and was left out. The numbers below are complete.',
+      llm_error: '> The AI summary could not be written this time. The numbers below are complete.'
     },
     zh: {
-      no_model: '> 当前尚未配置可用的模型路由中心服务，已自动降级为零 Token 快速计数快照。',
-      chief_paused: '> 总助或全部员工当前处于暂停状态，已自动降级为零 Token 快速计数快照。',
-      budget_locked: '> 已触发预算上限保护，已自动降级为零 Token 快速计数快照。',
-      timeout: '> AI 经营研判生成超时，已自动回退为零 Token 快速计数快照。',
-      llm_error: '> AI 经营研判暂时不可用，已自动回退为零 Token 快速计数快照。'
+      no_model: '> 还没有接入可用的 AI 模型，所以这次没有 AI 总结。下面的数字是完整的。',
+      chief_paused: '> 总助或全部员工已暂停，所以这次没有 AI 总结。下面的数字是完整的。',
+      budget_locked: '> 已达到花费上限，所以这次没有 AI 总结。下面的数字是完整的。',
+      timeout: '> AI 总结用时过长，这次没有写出来。下面的数字是完整的。',
+      llm_error: '> AI 总结这次没有写成。下面的数字是完整的。'
     },
     'zh-Hant': {
-      no_model: '> 目前尚未設定可用的模型路由中心服務，已自動降級為零 Token 快速計數快照。',
-      chief_paused: '> 總助或全部員工目前處於暫停狀態，已自動降級為零 Token 快速計數快照。',
-      budget_locked: '> 已觸發預算上限保護，已自動降級為零 Token 快速計數快照。',
-      timeout: '> AI 經營研判產生逾時，已自動回退為零 Token 快速計數快照。',
-      llm_error: '> AI 經營研判暫時無法使用，已自動回退為零 Token 快速計數快照。'
+      no_model: '> 還沒有接入可用的 AI 模型，所以這次沒有 AI 總結。下面的數字是完整的。',
+      chief_paused: '> 總助或全部員工已暫停，所以這次沒有 AI 總結。下面的數字是完整的。',
+      budget_locked: '> 已達到花費上限，所以這次沒有 AI 總結。下面的數字是完整的。',
+      timeout: '> AI 總結用時過長，這次沒有寫出來。下面的數字是完整的。',
+      llm_error: '> AI 總結這次沒有寫成。下面的數字是完整的。'
     }
   }
   return map[locale][reason]

@@ -4827,7 +4827,7 @@
         "unreachable": "无法连接到云端中继（可选）。请检查网络连接，然后重试",
         "wrongAccount": "此登录是从另一个上游兼容云账号发起的。请从当前账号重新连接 Linear"
       },
-      "howToAsk": "在议题中提及 <code>@Pelago {{handle}}</code>，或添加标签 <code>bot:{{handle}}</code>"
+      "howToAsk": "在议题中提及 <code>@Orca {{handle}}</code>，或添加标签 <code>bot:{{handle}}</code>"
     },
     "firstScreen": {
       "stepCreate": "创建员工",
