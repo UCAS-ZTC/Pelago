@@ -1,17 +1,17 @@
-name: Pelago dev2 Full Tests
+name: Pelago Full Tests
 
-# Runs every Vitest file for the dev2 branch. Pelago Core CI only runs a hand-picked subset, and only for main.
+# Runs every Vitest file for each pull request into main. Pelago Core CI only runs a hand-picked subset.
 # Read-only token: this workflow never tags, publishes or writes to the repository.
 on:
-  push:
-    branches: [dev2]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: pelago-dev2-tests-${{ github.ref }}
+  group: pelago-full-tests-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -53,16 +53,18 @@ jobs:
       - name: Build internal workspace packages
         run: pnpm run build:packages
 
+      - name: Find where this branch left main
+        run: echo "BASE=$(git merge-base origin/main HEAD)" >> "$GITHUB_ENV"
+
       - name: Privacy leak check
         run: |
           node config/scripts/ztc/ztc-privacy-guard.mjs --all
-          # Everything dev2 adds on top of the v0.1.36 release commit.
-          node config/scripts/ztc/ztc-privacy-guard.mjs --commit-range 3eda4f2e..HEAD
+          node config/scripts/ztc/ztc-privacy-guard.mjs --commit-range "$BASE..HEAD"
 
-      - name: Lint files changed since v0.1.36
+      - name: Lint files changed on this branch
         run: |
           set -euo pipefail
-          mapfile -t FILES < <(git diff --name-only --diff-filter=AMR 3eda4f2e HEAD -- '*.ts' '*.tsx' '*.mjs')
+          mapfile -t FILES < <(git diff --name-only --diff-filter=AMR "$BASE" HEAD -- '*.ts' '*.tsx' '*.mjs')
           if [[ "${#FILES[@]}" -gt 0 ]]; then pnpm exec oxlint "${FILES[@]}"; fi
 
       - name: TypeScript typecheck (Node, CLI & Web)
