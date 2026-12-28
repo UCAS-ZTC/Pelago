@@ -49,6 +49,9 @@ export function resolveGatewayErrorStyle(rawUrl: string): GatewayErrorStyle {
 
 const STATUS_PREFIXED_ERRORS = new Set([402, 429, 503, 529])
 
+const HTML_PAGE_RE = /^(?:<!--[\s\S]{0,2000}?-->\s*)?<(?:!doctype\s+html|html|head|body)\b/i
+const HTML_TITLE_RE = /<title[^>]{0,200}>([^<]{1,500})/i
+
 function withStatusPrefix(message: string, status: number): string {
   if (!STATUS_PREFIXED_ERRORS.has(status) || new RegExp(`\\b${status}\\b`).test(message)) {
     return message
@@ -79,6 +82,11 @@ export function extractUpstreamErrorMessage(redactedBody: string, status: number
         }
       }
     } catch {
+      if (HTML_PAGE_RE.test(trimmed)) {
+        // A proxy's error page: only its title says anything.
+        const title = HTML_TITLE_RE.exec(trimmed)?.[1]?.replace(/\s+/g, ' ').trim().slice(0, 120)
+        return `Upstream request failed with HTTP ${status}${title ? ` (${title})` : ''}.`
+      }
       return withStatusPrefix(trimmed.slice(0, 500), status)
     }
   }

@@ -188,6 +188,7 @@ export async function applyEmergencyOverflowCompaction(args: {
  * 1. Chat-only models rejecting native `tools` (switches cleanly to tool-free chat mode).
  * 2. Context-window overflow HTTP 400/413 errors (emergency compaction + retry up to 2x).
  * 3. Non-vision models rejecting tool-result screenshots (strips screenshots + retry).
+ * 4. Gateway errors before any reply (short wait + retry up to 2x per turn).
  */
 export async function streamDirectWithRecovery(args: {
   params: PelagoDirectTurnParams
@@ -202,6 +203,7 @@ export async function streamDirectWithRecovery(args: {
   secrets: readonly string[]
   getActiveTools: (toolsDisabled: boolean) => readonly ModelFabricIrTool[]
   buildIr: (toolsDisabled: boolean) => ModelFabricIrRequest
+  retryGatewayError?: (error: unknown) => Promise<boolean>
   emitNotice?: (text: string, presentation?: 'turn-notice' | 'compaction') => void
 }): Promise<StreamWithRecoveryOutcome> {
   let toolsDisabled = args.toolsDisabled
@@ -293,6 +295,8 @@ export async function streamDirectWithRecovery(args: {
         strippedImages = true
         continue
       }
+      if (await args.retryGatewayError?.(error)) { continue }
+      if (args.params.signal.aborted) { return { kind: 'interrupted' } }
       return {
         kind: 'failed',
         errorMessage: scrubDirectToolText(

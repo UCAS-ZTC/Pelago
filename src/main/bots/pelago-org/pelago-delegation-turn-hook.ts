@@ -18,6 +18,7 @@ import {
 } from './pelago-delegation-turn-helpers'
 import {
   RECOVERABLE_DELEGATION_STATUSES,
+  REPORTABLE_DELEGATION_STATUSES,
   abortBatchSiblingsOnFailFast,
   notifyBatchBarrierIfComplete,
   notifySuperiorOnDelegationSettlement,
@@ -109,11 +110,12 @@ export async function reportPelagoDelegationLocked(
       autoCaptured: false,
       summary: safeSummary,
       resultJson: resultPayload ? JSON.stringify(resultPayload) : null,
+      ...(record.status === 'failed' ? { lastError: null } : {}),
       settledAt: now,
       lastActivityAt: now
     },
     now,
-    RECOVERABLE_DELEGATION_STATUSES
+    REPORTABLE_DELEGATION_STATUSES
   )
   if (!updated) {
     throw new Error(

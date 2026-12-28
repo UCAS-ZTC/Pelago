@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { ModelFabricInProcessError } from '../model-fabric/model-fabric-inprocess-body'
 import { UpstreamStreamResetError } from '../model-fabric/model-fabric-sse-stall-watch'
 import type { ModelFabricStreamEvent } from '../model-fabric/model-fabric-stream-ir-types'
 import { createDirectStreamResetRetry } from './pelago-direct-stream-reset-retry'
@@ -45,6 +46,22 @@ describe('retry after a dropped model connection', () => {
     expect(await retry.retryAfter(reset, true)).toBe(false)
     await play(retry, [])
     expect(await retry.retryAfter(reset, true)).toBe(true)
+  })
+
+  it('asks again when a gateway in front of the model fails, sharing the two tries of the turn', async () => {
+    const { retry, emitNotice } = setup()
+    const busy = (status: number, code?: string) =>
+      retry.retryGatewayError(new ModelFabricInProcessError('x', status, 'gm', code))
+    expect(await busy(400)).toBe(false)
+    expect(await busy(401)).toBe(false)
+    expect(await busy(429)).toBe(false)
+    expect(await busy(502, 'upstream_html_response')).toBe(false)
+    expect(await retry.retryGatewayError(new Error('HTTP 502'))).toBe(false)
+    expect(await busy(502)).toBe(true)
+    expect(emitNotice).toHaveBeenCalledWith(expect.stringContaining('HTTP 502'))
+    await play(retry, [])
+    expect(await retry.retryAfter(reset, true)).toBe(true)
+    expect(await busy(504)).toBe(false)
   })
 
   it('leaves other errors, the last iteration, and stopped turns alone', async () => {

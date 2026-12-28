@@ -172,7 +172,8 @@ export async function runPelagoDirectTurnLoop(
       const opened = await streamDirectWithRecovery({
         params, streamMeta, activeSelection, messages, pinnedCurrentTurnIndex, toolsDisabled,
         contextWindowTokens: activeWindowTokens, liveTurnTokenBudget: iterBudget.liveTurnTokenBudget,
-        digestMaxBytes: iterBudget.digestMaxBytes, secrets, getActiveTools, buildIr, emitNotice: params.emitNotice
+        digestMaxBytes: iterBudget.digestMaxBytes, secrets, getActiveTools, buildIr, emitNotice: params.emitNotice,
+        retryGatewayError: resetRetry.retryGatewayError
       })
       if (opened.kind === 'interrupted') { return interrupted(iteration) }
       if (opened.kind === 'failed') { return failed(iteration, opened.errorMessage, opened.failure) }
