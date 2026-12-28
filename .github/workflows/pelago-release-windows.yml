@@ -153,10 +153,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - slot: darwin-x64
-            os: macos-15-intel
-          - slot: darwin-arm64
-            os: macos-latest
           - slot: win32-x64
             os: windows-2022
           - slot: win32-arm64

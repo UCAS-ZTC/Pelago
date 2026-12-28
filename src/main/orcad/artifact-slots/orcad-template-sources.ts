@@ -20,6 +20,14 @@ import {
 } from './orcad-template-manifest'
 import { OrcadHostUnsupportedError } from '../diagnostics/orcad-host-unavailable'
 
+function missingTargetError(target: NodeRuntimeTarget): OrcadHostUnsupportedError {
+  return new OrcadHostUnsupportedError(
+    target.startsWith('darwin-')
+      ? 'This version of Pelago cannot work on a remote Mac. Use a Windows or Linux computer instead.'
+      : `Packaged orcad template does not support ${target}`
+  )
+}
+
 export function resolveTemplateArtifactSources(
   templateDir: string,
   target: NodeRuntimeTarget,
@@ -34,7 +42,7 @@ export function resolveTemplateArtifactSources(
         'This host has Linux glibc below 2.28, which the standalone Orca server does not support (minimum glibc 2.28 required).'
       )
     }
-    throw new OrcadHostUnsupportedError(`Packaged orcad template does not support ${target}`)
+    throw missingTargetError(target)
   }
   const packagedRipgrep = orcadTemplatePackagedRipgrep(
     manifest.schemaVersion,
@@ -93,7 +101,7 @@ export function resolveExpectedTemplateSha256(
         'This host has Linux glibc below 2.28, which the standalone Orca server does not support (minimum glibc 2.28 required).'
       )
     }
-    throw new OrcadHostUnsupportedError(`Packaged orcad template does not support ${target}`)
+    throw missingTargetError(target)
   }
   const standalone = isStandaloneBunTemplateManifest(manifest)
   const expected = new Map<string, ExpectedSha256>()
