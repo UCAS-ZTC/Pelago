@@ -260,7 +260,7 @@ export function ZtcSharedDefaultsTab({
                 ? 'rounded-lg border border-border/70 bg-muted/20 px-3.5 py-2.5 pelago-inset-well'
                 : 'gap-x-8 @[72rem]/team-pane:border-b @[72rem]/team-pane:border-border/70'
             }
-            label={t('ztc.shared.defaults.teamRoster', 'Inject compact Team Roster into every bot')}
+            label={t('ztc.shared.defaults.teamRoster', 'Tell every employee who is on the team')}
             description={t(
               'ztc.shared.defaults.teamRosterDesc',
               'Includes active teammate names and specialties in each bot’s prompt for effortless @mention & handoff collaboration.'

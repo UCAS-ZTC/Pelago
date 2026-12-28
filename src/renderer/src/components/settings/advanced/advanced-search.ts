@@ -121,7 +121,7 @@ export const getAdvancedSearchEntry = createLocalizedCatalog(
         title: translate('pelago.storage.settingsGroupTitle', 'Storage & Data'),
         description: translate(
           'pelago.storage.settingsGroupDesc',
-          'Inspect local SQLite, WAL, search index, and Model Routing Center ledger disk usage and reclaim unused space safely.'
+          'See how much disk space Pelago\'s records, search index and model usage history take on this computer, and free unused space safely.'
         ),
         keywords: [
           ...translateSearchKeyword('pelago.storage.keywords.storage', 'storage'),

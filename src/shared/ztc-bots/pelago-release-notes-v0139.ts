@@ -43,7 +43,7 @@ export const PELAGO_V0139_RELEASE_NOTE: PelagoReleaseNoteEntry = {
       summaryZh:
         '读写普通文件不需要审批，密钥、凭据和其他员工的私人目录仍受保护。需要审批时，卡片会写明谁要做什么、为什么，同一件事只需同意一次；识别到删除、发布、联网这类操作仍会单独问你。审批卡片直接出现在聊天里，当场就能同意或拒绝。聊天权限为“完全访问”时，执行命令和使用外部工具不会询问。',
       summaryZhHant:
-        '讀寫普通檔案不需要審批，金鑰、憑證和其他員工的私人目錄仍受保護。需要審批時，卡片會寫明誰要做什麼、為什麼，同一件事只需同意一次；識別到刪除、發布、連網這類操作仍會單獨問你。審批卡片直接出現在聊天裡，當場就能同意或拒絕。聊天權限為「完全存取」時，執行命令和使用外部工具不會詢問。',
+        '讀寫普通檔案不需要審批，金鑰、憑證和其他員工的私人目錄仍受保護。需要審批時，卡片會寫明誰要做什麼、為什麼，同一件事只需同意一次；識別到刪除、發布、連網這類操作仍會單獨問你。審批卡片直接出現在聊天裡，當場就能同意或拒絕。聊天權限為「完整存取權」時，執行命令和使用外部工具不會詢問。',
       summaryEn:
         'Ordinary reads and writes need no approval; keys, credentials and other employees\u2019 private folders stay protected. When approval is needed, the card says who wants to do what and why, and one answer covers the matter, except commands recognised as deleting, publishing or using the network. The card appears in the chat, so you can answer on the spot. With chat permission set to full access, commands and external tools run without asking.'
     },

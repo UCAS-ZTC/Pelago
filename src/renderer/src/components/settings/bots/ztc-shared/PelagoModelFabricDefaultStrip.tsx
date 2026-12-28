@@ -116,7 +116,7 @@ export function PelagoModelFabricDefaultStrip({
         {stale ? (
           <Badge variant="outline">
             <span className="text-3xs text-muted-foreground">
-              {t('pelago.modelFabric.default.staleBadge', 'Unavailable · auto-fallback active')}
+              {t('pelago.modelFabric.default.staleBadge', 'Not available · using another model')}
             </span>
           </Badge>
         ) : null}

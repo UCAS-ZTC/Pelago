@@ -283,7 +283,7 @@ export function PelagoMemorySuggestionsBar({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-foreground">
               <span>
-                {t('ztc.shared.memory.suggestionsTitle', 'Combat Memory Distillation & Suggestions')}
+                {t('ztc.shared.memory.suggestionsTitle', 'Suggested memories to confirm')}
               </span>
               {memoryProposals.length > 0 ? (
                 <Badge variant="default">

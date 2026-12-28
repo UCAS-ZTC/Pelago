@@ -225,13 +225,13 @@ export function formatGovernanceReason(
   if (/^A pre-write snapshot will be captured/i.test(trimmed)) {
     return t(
       'ztc.org.proposals.impactFileWrite',
-      'A pre-write snapshot will be captured so this file change can be rolled back in 1 click.'
+      'A backup is kept first, so you can undo this change with one click.'
     )
   }
   if (/^File deletion will be snapshotted/i.test(trimmed)) {
     return t(
       'ztc.org.proposals.impactFileDelete',
-      'File deletion will be snapshotted prior to removal and can be rolled back if under 2 MB.'
+      'A backup is kept first if the file is under 2 MB, so you can restore it with one click.'
     )
   }
   if (/^Creates a local commit on the isolated branch/i.test(trimmed)) {
@@ -249,7 +249,7 @@ export function formatGovernanceReason(
   if (/^Snapshot exceeded 2 MB limit/i.test(trimmed)) {
     return t(
       'ztc.org.audit.reasonOversized',
-      'File exceeded 2 MB snapshot limit (cannot be automatically rolled back).'
+      'The file is over 2 MB, so no backup was kept and it cannot be undone automatically.'
     )
   }
   const backupMatch = /^Backup-and-restore rollback(?:\s+of\s+(.+))?$/i.exec(trimmed)

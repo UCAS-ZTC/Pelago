@@ -232,7 +232,7 @@ export function AdvancedPane({ settings, updateSettings }: AdvancedPaneProps): R
         title={t('pelago.storage.settingsGroupTitle', 'Storage & Data')}
         description={t(
           'pelago.storage.settingsGroupDesc',
-          'Inspect local SQLite, WAL, search index, and Model Routing Center ledger disk usage and reclaim unused space safely.'
+          'See how much disk space Pelago\'s records, search index and model usage history take on this computer, and free unused space safely.'
         )}
       >
         <SearchableSetting {...getAdvancedSearchEntry().storageReclaim} id="advanced-storage-reclaim">
