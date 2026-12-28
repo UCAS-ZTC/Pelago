@@ -11,7 +11,7 @@ import { DEFAULT_OPEN_IN_APPLICATIONS } from '../editor/launch/open-in-applicati
 import { DEFAULT_NATIVE_CHAT_IDLE_STOP_MINUTES } from '../native-chat/settings/native-chat-idle-stop'
 import { DEFAULT_BROWSER_MEMORY_SAVER_HOURS } from '../browser/guest-lifecycle/browser-memory-saver'
 import { DEFAULT_DISABLED_TUI_AGENTS } from '../agent-launch/catalog/tui-agent-selection'
-import { NEW_INSTALL_AGENT_PERMISSION } from '../agent-launch/permissions/tui-agent-permission-choice'
+import { newInstallPermissionSettings } from '../agent-launch/permissions/tui-agent-permission-choice'
 import { UI_LANGUAGE_SYSTEM } from '../i18n/ui-language'
 import { DEFAULT_LEFT_SIDEBAR_TINT_COLOR, DEFAULT_LEFT_SIDEBAR_TINT_OPACITY } from '../sidebar-list/appearance/left-sidebar-appearance'
 import { DEFAULT_SOURCE_CONTROL_GROUP_ORDER } from '../source-control/listing/source-control-group-order'
@@ -170,8 +170,7 @@ export function buildDefaultSettings(args: {
     nativeChatInheritShellEnvironment: true,
     nativeChatShellEnvironmentVariables: [],
     nativeChatSessionOptions: {},
-    // New chats of agents on their own settings; others start in their agent permission.
-    nativeChatPermissionMode: NEW_INSTALL_AGENT_PERMISSION,
+    ...newInstallPermissionSettings(),
     openInApplications: [...DEFAULT_OPEN_IN_APPLICATIONS],
     rightSidebarOpenByDefault: true,
     showGitIgnoredFiles: true,
@@ -278,8 +277,6 @@ export function buildDefaultSettings(args: {
     agentLaunchChoices: {},
     agentDefaultEnv: {},
     agentYoloDefaultsMigrated: true,
-    agentPermissionDefault: NEW_INSTALL_AGENT_PERMISSION,
-    agentPermissionOverrides: {},
     agentStatusHooksEnabled: true,
     agentStateRulesLiveUpdates: false,
     claudeSubagentNavigationEnabled: true,

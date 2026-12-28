@@ -159,6 +159,17 @@ export function applyAllAgentsPermission(
   return { agentPermissionDefault: choice, agentPermissionOverrides: overrides }
 }
 
+export function newInstallPermissionSettings(): Required<AgentPermissionGlobalSettings> & {
+  /** New chats of agents on their own settings; others start in their agent permission. */
+  nativeChatPermissionMode: AgentChatPermissionMode
+} {
+  return {
+    nativeChatPermissionMode: NEW_INSTALL_AGENT_PERMISSION,
+    agentPermissionDefault: NEW_INSTALL_AGENT_PERMISSION,
+    agentPermissionOverrides: {}
+  }
+}
+
 /** A one-switch choice of Full access for every agent. Off keeps a choice that already asks. */
 export function applyFullAccessSwitch(
   settings: AgentPermissionSettings,
