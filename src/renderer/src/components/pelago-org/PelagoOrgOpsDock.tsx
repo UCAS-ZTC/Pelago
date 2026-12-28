@@ -118,7 +118,7 @@ export function PelagoOrgOpsDock({
             <span className="flex min-w-0 items-center gap-2 text-xs font-semibold text-foreground">
               <History className="size-3.5 shrink-0 text-primary" aria-hidden />
               <span className="truncate">
-                {t('ztc.org.strip.auditSummary', 'Approvals & Audit Rollback')}
+                {t('ztc.org.strip.auditSummary', 'Approvals and changes')}
               </span>
             </span>
             {showAudit ? (
@@ -129,7 +129,7 @@ export function PelagoOrgOpsDock({
           </span>
           <span className="flex w-full items-end justify-between gap-2">
             <span className="text-2xs text-muted-foreground tabular-nums">
-              {t('ztc.org.dock.pendingSubtitle', '{{pending}} pending · {{logs}} audit logs', {
+              {t('ztc.org.dock.pendingSubtitle', '{{pending}} to approve · {{logs}} changes', {
                 pending: pendingProposals.length,
                 logs: recentAudits.length
               })}

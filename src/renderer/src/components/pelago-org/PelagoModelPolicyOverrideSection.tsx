@@ -62,7 +62,7 @@ export function PelagoModelPolicyOverrideSection({
 
   const summaryText = useMemo(() => {
     if (!hasOverride || !effectivePolicy) {
-      return t('ztc.modelOverride.inheriting', 'Inheriting parent policy')
+      return t('ztc.modelOverride.inheriting', 'Same as the team')
     }
     const parts: string[] = []
     if (effectivePolicy.routingMode) {
@@ -108,7 +108,7 @@ export function PelagoModelPolicyOverrideSection({
             className="size-3.5 shrink-0 text-muted-foreground"
             aria-hidden="true"
           />
-          <span className="truncate">{t('ztc.modelOverride.title', 'Model Toolbox & Budget')}</span>
+          <span className="truncate">{t('ztc.modelOverride.title', 'Model and spending limit')}</span>
         </span>
         <Badge variant={hasOverride ? 'secondary' : 'outline'}>
           <span className="max-w-36 truncate text-3xs" title={summaryText}>

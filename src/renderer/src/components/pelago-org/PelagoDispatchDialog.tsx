@@ -119,7 +119,7 @@ export function PelagoDispatchDialog({
           await onDispatched()
         } catch (err) {
           toast.error(
-            err instanceof Error ? err.message : t('ztc.org.dispatchFailed', 'Dispatch failed.')
+            err instanceof Error ? err.message : t('ztc.org.dispatchFailed', 'The task was not handed over.')
           )
         }
       },

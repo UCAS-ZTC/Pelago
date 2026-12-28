@@ -341,7 +341,7 @@
       "soulConflictTitle": "SOUL.md changed on disk — your draft was preserved"
     },
     "org": {
-      "loadFailed": "Failed to load organization status.",
+      "loadFailed": "Could not load the organisation.",
       "remoteUnsupported": "This remote host runs an older version without Pelago organization support. Update the remote host to manage it here.",
       "policy": {
         "ownerOnlyBadge": "Founder only",
@@ -355,7 +355,7 @@
         "autoFollowManager": "Auto (→ {{name}})"
       },
       "edit": {
-        "desc": "Configure this employee’s title, department, and founder-only governance authority overrides."
+        "desc": "Set this employee's title, team and what they may do. Only you can change this."
       },
       "approvalAlert": {
         "chatTitleOne": "An employee is waiting for you in chat",
@@ -436,10 +436,10 @@
         "protectedFileShort": "Protected file",
         "chatGroup": "Waiting for your approval",
         "rawRecord": "Raw record (for troubleshooting)",
-        "title": "Pending Governance & Execution Approvals",
+        "title": "Waiting for your approval",
         "desc": "High-risk actions (Mode A) or file edits, terminal commands, external MCP tools & org changes (Mode C) appear here and on IM for 1-click approval.",
         "empty": "No pending governance proposals or execution requests.",
-        "emptyCompact": "No pending governance proposals",
+        "emptyCompact": "Nothing is waiting for your approval",
         "irreversibleShort": "Irreversible",
         "irreversibleWarn": "Irreversible external or terminal action — cannot be automatically rolled back. Please double-check before approving.",
         "impactShell": "Terminal commands cannot be automatically rolled back.",
@@ -451,7 +451,7 @@
         "impactFileWrite": "A pre-write snapshot will be captured so this file change can be rolled back in 1 click.",
         "impactFileDelete": "File deletion will be snapshotted prior to removal and can be rolled back if under 2 MB.",
         "impactGitCommit": "Creates a local commit on the isolated branch (safely revertible via Audit Rollback; never pushes to main).",
-        "approvedToast": "Approved and executed.",
+        "approvedToast": "Approved. It is being carried out.",
         "rejectedToast": "Approval request rejected.",
         "staleConflictToast": "Approval prompt changed or expired (409 conflict) — refreshed list to prevent approving the wrong command.",
         "approveAndActivate": "Approve & Activate",
@@ -529,9 +529,9 @@
       },
       "audit": {
         "rollbackSecretRemoved": "This change can’t be rolled back. A key or password was removed from its saved copy, so restoring it would write incomplete text. Edit the content by hand instead.",
-        "title": "Governance & Execution Audit (Real Rollback)",
-        "desc": "Tracks employee configuration edits, project/shared file writes, isolated branch commits, and external commands — with 1-click real rollback for files and branches.",
-        "empty": "No employee governance, file, or branch changes recorded yet.",
+        "title": "What employees changed (you can undo it)",
+        "desc": "Lists changed settings, files and code, and the commands that were run. File and code changes can be undone with one click.",
+        "empty": "Employees have not changed anything yet.",
         "approvedPrefix": "Approved · {{text}}",
         "confirmRollback": "Confirm Rollback",
         "irreversibleBadge": "Irreversible",
@@ -2987,7 +2987,7 @@
         "aria": "Organization settings and cost panel",
         "tabsAria": "Governance rail sections",
         "overview": "Overview",
-        "approvals": "Approvals",
+        "approvals": "Needs you",
         "finops": "FinOps",
         "finopsShortTitle": "7-day Model FinOps",
         "callsShort": "· {{calls}} calls",
@@ -3984,7 +3984,7 @@
         "invalidContext": "Enter a valid integer context window (512 to 10,000,000 tokens), or leave blank for Auto."
       },
       "picker": {
-        "title": "Model Source (BYOK / Model Routing Center)",
+        "title": "Which model to use",
         "nativeBadge": "Native CLI",
         "nativeOption": "Use native CLI model (default)",
         "customModelId": "Enter custom model ID…",
@@ -3999,7 +3999,7 @@
         "applyCustomModelBtn": "Apply",
         "manualModelAria": "Custom model ID",
         "directDefaultBadge": "Pelago Direct",
-        "directDefaultOption": "Use global default Pelago Direct / Model Routing Center model",
+        "directDefaultOption": "The default model",
         "warnMissingDirect": "Selected provider was deleted. Pick another model or revert to the global default.",
         "searchPlaceholder": "Search provider or model…",
         "showMoreModels": "Show {{count}} more models…"

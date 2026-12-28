@@ -53,7 +53,7 @@ export function PelagoProposalsAndAuditCard({
         <div className="flex min-w-0 items-center gap-2">
           <ShieldQuestion className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
           <span className="truncate text-xs font-medium text-muted-foreground">
-            {t('ztc.org.proposals.emptyCompact', 'No pending governance proposals')}
+            {t('ztc.org.proposals.emptyCompact', 'Nothing is waiting for your approval')}
           </span>
         </div>
         <Badge variant="secondary" className="shrink-0">
@@ -71,7 +71,7 @@ export function PelagoProposalsAndAuditCard({
             <ShieldQuestion className="size-4 shrink-0 text-status-warning-text" aria-hidden />
             <div className="min-w-0">
               <CardTitle>
-                {t('ztc.org.proposals.title', 'Pending Governance & Execution Approvals')}
+                {t('ztc.org.proposals.title', 'Waiting for your approval')}
               </CardTitle>
               <CardDescription>
                 {t(

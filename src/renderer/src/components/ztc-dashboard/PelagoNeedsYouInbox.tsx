@@ -164,7 +164,7 @@ export function PelagoNeedsYouInbox({
       scope === 'matter'
         ? t('ztc.org.matter.approvedToast', 'Approved for the whole matter.')
         : decision === 'approved'
-        ? t('ztc.org.proposals.approvedToast', 'Proposal approved and applied.')
+        ? t('ztc.org.proposals.approvedToast', 'Approved. It is being carried out.')
         : t('ztc.org.proposals.rejectedToast', 'Proposal rejected.'),
       () => decidePelagoProposal({ proposalId, decision, expectedScreenAskId, ...(scope ? { scope } : {}) }, target)
     )

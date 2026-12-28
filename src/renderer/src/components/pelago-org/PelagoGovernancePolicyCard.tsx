@@ -98,7 +98,7 @@ export function PelagoGovernancePolicyCard({
           await onSaved()
           toast.success(successMsg)
         } catch (err) {
-          toast.error(err instanceof Error ? err.message : t('ztc.org.saveFailed', 'Save failed.'))
+          toast.error(err instanceof Error ? err.message : t('ztc.org.saveFailed', 'Could not save the settings.'))
         }
       },
       () => setSaving(false)
@@ -184,7 +184,7 @@ export function PelagoGovernancePolicyCard({
                   if (picked.id !== policy && !saving) {
                     void updateSettings(
                       { governancePolicy: picked.id },
-                      t('ztc.org.policy.updated', 'Governance policy updated.')
+                      t('ztc.org.policy.updated', 'Approval settings updated.')
                     )
                   }
                 }
@@ -205,7 +205,7 @@ export function PelagoGovernancePolicyCard({
                     if (!active) {
                       void updateSettings(
                         { governancePolicy: opt.id },
-                        t('ztc.org.policy.updated', 'Governance policy updated.')
+                        t('ztc.org.policy.updated', 'Approval settings updated.')
                       )
                     }
                   }}

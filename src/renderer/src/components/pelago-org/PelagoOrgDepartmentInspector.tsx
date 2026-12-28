@@ -200,7 +200,7 @@ export function PelagoOrgDepartmentInspector({
         try {
           await fn()
         } catch (err) {
-          toast.error(err instanceof Error ? err.message : t('ztc.org.saveFailed', 'Save failed.'))
+          toast.error(err instanceof Error ? err.message : t('ztc.org.saveFailed', 'Could not save the settings.'))
         }
       },
       () => setBusy(false)

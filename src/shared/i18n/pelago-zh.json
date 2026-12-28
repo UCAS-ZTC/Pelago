@@ -887,8 +887,8 @@
         "ExperimentalPane": {
           "activityCenter": {
             "title": "活动中心",
-            "description": "应用栏上的统一收件箱，汇集需要你关注的智能体和 bot",
-            "copy": "在应用栏中添加“活动”收件箱，汇集等待你处理的智能体、未读的完成通知和 bot 请求。需要启用应用栏",
+            "description": "应用栏上的统一收件箱，汇集需要你关注的智能体和员工",
+            "copy": "在应用栏中添加“活动”收件箱，汇集等待你处理的智能体、未读的完成通知和员工请求。需要启用应用栏",
             "toggleLabel": "切换活动中心",
             "confirmAppRailTitle": "要为活动中心开启应用栏吗？",
             "confirmAppRailDescription": "活动中心位于应用栏上。开启它会同时开启“应用栏”实验性功能",
@@ -928,13 +928,13 @@
           "search": {
             "activityCenter": {
               "title": "活动中心",
-              "description": "应用栏上的统一收件箱，汇集需要你关注的智能体和 bot",
+              "description": "应用栏上的统一收件箱，汇集需要你关注的智能体和员工",
               "activity": "活动",
               "activityCenter": "活动中心",
               "inbox": "收件箱",
               "notifications": "通知",
               "agents": "智能体",
-              "bots": "bot"
+              "bots": "员工"
             }
           }
         },
@@ -2677,19 +2677,19 @@
       "teamHandoffPrompt": "请结合团队名册，将本任务中最适合交接的部分整理清楚并 @对应队友协助处理。"
     },
     "org": {
-      "loadFailed": "加载组织架构与治理状态失败。",
+      "loadFailed": "没有加载出组织架构。",
       "remoteUnsupported": "当前远端主机版本过旧，暂不支持 Pelago 组织架构功能，请更新远端主机。",
-      "saveFailed": "保存治理配置失败。",
+      "saveFailed": "设置没有保存成功。",
       "assignFailed": "更新组织架构失败。",
       "dispatchSent": "任务已派出。员工完成、停下来或出错时，Pelago 会自动告诉你。",
-      "dispatchFailed": "派发指令失败。",
+      "dispatchFailed": "任务没有派出去。",
       "actionFailed": "操作执行失败。",
       "loading": "正在加载团队架构…",
       "paused": "已暂停",
       "setAsChief": "设为总裁助理",
       "reportsToOwner": "直属创始人",
       "reportsToBot": "汇报给 {{name}}",
-      "dispatchAction": "派发指令",
+      "dispatchAction": "派任务",
       "ownerLabel": "创始人",
       "roles": {
         "chief": "总裁助理",
@@ -2700,7 +2700,7 @@
         "cardTitle": "{{label}}可以自己决定哪些事",
         "cardDesc": "选择{{label}}能不能自己修改共享中心、部门架构、联动规则和下级员工的设置。可以随时切换，员工做的改动可以还原。",
         "ownerOnlyBadge": "仅创始人可改",
-        "updated": "组织治理模式已更新。",
+        "updated": "审批设置已更新。",
         "balancedBadge": "模式 A · 默认推荐",
         "balancedTitle": "平衡治理模式",
         "balancedDesc": "共享交付文件、隔离代码分支改动与常规组织配置由{{label}}直接生效并保留真实快照回滚；删除普通文件可一键还原，无需审批；终端命令与外部 MCP 工具按事项审批一次；对外发布、读取密钥、识别到的批量删除与新建员工仍逐次审批。聊天权限为「完全访问」时（安装后的默认值），终端命令与外部工具会直接执行，不再询问。",
@@ -2734,18 +2734,18 @@
       "edit": {
         "button": "头衔与权限",
         "title": "组织资料与权限 · {{name}}",
-        "desc": "配置该员工的头衔、部门以及仅创始人可调的治理权限覆盖。",
+        "desc": "设置这位员工的头衔、部门和权限。只有你能改。",
         "titleLabel": "头衔（可选）",
         "titlePlaceholder": "例如：增长负责人 / 前端架构",
         "departmentLabel": "部门（可选）",
         "departmentPlaceholder": "例如：研发部 / 运维组",
-        "authorityTitle": "细粒度治理权限覆盖",
-        "authorityDesc": "默认按角色与模式 A/B/C 自动继承；切换开关可为当前员工单独放行或收紧。",
-        "authManageSharedHub": "管理团队共享中心（共享指令 / 默认配置 / 记忆）",
-        "authManageEventRules": "管理全局事件联动规则",
-        "authManageSubordinates": "配置并向下级员工派发指令",
-        "authAllowShell": "允许直接创建本地 Shell 命令事件规则",
-        "authAllowAutoCreate": "允许自动创建下级员工",
+        "authorityTitle": "这位员工可以做什么",
+        "authorityDesc": "默认由角色决定。用开关可以单独给这位员工放开或收紧。",
+        "authManageSharedHub": "修改所有员工共用的内容（指令、默认设置、记忆）",
+        "authManageEventRules": "修改「事件联动」里的规则",
+        "authManageSubordinates": "设置下级员工并给他们派任务",
+        "authAllowShell": "创建会在这台电脑上执行命令的规则",
+        "authAllowAutoCreate": "不用问你就能招聘下级员工",
         "save": "保存配置",
         "saved": "已更新组织资料与权限配置。",
         "overrideBadge": "{{count}} 项自定义权限"
@@ -2884,7 +2884,7 @@
         "protectedFileShort": "受保护文件",
         "chatGroup": "等你批准",
         "rawRecord": "原始记录（排查问题用）",
-        "title": "待创始人审批的治理与执行请求",
+        "title": "等你批准的事",
         "desc": "模式 A 的高危操作或模式 C 的文件改动、终端命令、外部工具与组织变更会汇总在此，支持桌面与手机 IM 一键批准或驳回。",
         "empty": "当前没有等待审批的提案或执行请求。",
         "inspect": "查看详情",
@@ -2893,10 +2893,10 @@
         "notePlaceholder": "可选审批备注（批准或驳回时一并记录）…",
         "approve": "批准生效",
         "reject": "驳回",
-        "approvedToast": "已批准并放行生效。",
+        "approvedToast": "已批准，马上执行。",
         "rejectedToast": "已驳回该请求。",
         "staleConflictToast": "审批内容已变化或过期（409 冲突），已刷新列表以防误批错误命令。",
-        "emptyCompact": "暂无待审批治理提案",
+        "emptyCompact": "没有等你批准的事",
         "irreversibleShort": "不可自动回滚",
         "irreversibleWarn": "不可逆的外部或终端操作 — 执行后无法自动回滚，请在批准前仔细核对。",
         "impactShell": "终端命令可能产生外部副作用，执行后无法自动回滚。",
@@ -2927,9 +2927,9 @@
       },
       "audit": {
         "rollbackSecretRemoved": "这项变更无法回滚。它的存档副本中已移除密钥或密码，恢复会写入不完整的内容。请改为手动编辑。",
-        "title": "员工治理与执行审计（支持真实回滚）",
-        "desc": "记录员工的配置变更、共享与项目文件写入、隔离代码分支提交及外部命令调用；文件与分支提交均支持一键真实回滚。",
-        "empty": "暂无员工执行的治理或文件/代码变更记录。",
+        "title": "员工改过什么（可以撤销）",
+        "desc": "这里列出员工改过的设置、文件和代码，以及执行过的命令。文件和代码的改动可以一键撤销。",
+        "empty": "员工还没有改过任何东西。",
         "showDiff": "查看快照",
         "hideDiff": "收起快照",
         "beforeLabel": "变更前快照",
@@ -3054,8 +3054,8 @@
         "triageOn": "由主管先回复",
         "triageOff": "全员自由回复",
         "pending": "{{count}} 条待审批",
-        "governanceBtn": "治理策略",
-        "auditSummary": "审批提案与审计回滚",
+        "governanceBtn": "审批设置",
+        "auditSummary": "审批和改动记录",
         "auditCount": "{{count}} 条记录",
         "delegationsSummary": "进行中和最近派出的任务",
         "totalCount": "共 {{count}} 条"
@@ -3173,7 +3173,7 @@
         "stageAria": "可交互公司组织架构图画布",
         "noChief": "拖拽或点击下方员工任命{{label}}",
         "noDeptsYet": "尚未创建{{unit}}",
-        "noDeptsHint": "创建{{unit}}以构建金字塔层级，并自动同步部门协作频道。",
+        "noDeptsHint": "建一个{{unit}}，把员工分组。每个{{unit}}都有自己的群聊。",
         "activeSummary": "{{count}} 项运行中",
         "subSummary": "{{count}} 个下级",
         "appointedHead": "已任命为 {{dept}} 的{{lead}}。",
@@ -3184,7 +3184,7 @@
         "attachAllBtn": "一键归入 {{chief}}",
         "groupIntoDeptBtn": "新建{{unit}}编组",
         "dismissLater": "稍后再说",
-        "tidyPrompt": "检测到 {{count}} 位成员仍直属{{owner}}。可一键归入 {{chief}} 或新建{{unit}}，开启事件驱动自动汇报与监管。",
+        "tidyPrompt": "有 {{count}} 位员工直接向{{owner}}汇报。可以把他们归到{{chief}}名下或新建{{unit}}，由上级替你汇总结果。",
         "unassignedPool": "待分配人员池（{{count}}）",
         "dragHint": "拖拽到任意{{unit}}卡片编组，或点击查看详情",
         "dropMembersHint": "拖拽{{member}}到此处编入",
@@ -3206,7 +3206,7 @@
         "purposeLabel": "协作目标（可选）",
         "purposePlaceholder": "例如：Q2 版本发布跨部门联调与进度同步。",
         "promoteTitle": "转为正式{{unit}}",
-        "promoteDesc": "将该{{squad}}纳入公司金字塔架构图，自动建立汇报线并开启独立{{unit}} MEMORY.md。",
+        "promoteDesc": "把这个{{squad}}加进组织架构图，有自己的汇报关系和{{unit}}记忆。",
         "promoteBtn": "转为正式{{unit}}",
         "promoted": "已将「{{name}}」转为正式{{unit}}。",
         "linkedDeptNote": "已关联正式{{unit}}：{{name}}。",
@@ -3236,7 +3236,7 @@
         "delegationsSubtitle": "{{active}} 进行中 · 共 {{total}} 项",
         "efficiencyBtn": "效能 ({{count}})",
         "finopsSubtitle": "{{spend}}（7 天）· {{calls}} 次调用",
-        "pendingSubtitle": "{{pending}} 待审批 · {{logs}} 条审计日志",
+        "pendingSubtitle": "{{pending}} 件等你批准 · {{logs}} 条改动记录",
         "regionAria": "组织运营停靠栏"
       },
       "role": {
@@ -3972,8 +3972,8 @@
       "failoverRetryingNotice": "{{from}} 触发配额限流，已自动无损切换至 {{to}}（{{tier}}），并正在安全重试您的消息。"
     },
     "modelOverride": {
-      "title": "模型工具箱与预算",
-      "inheriting": "继承上级策略",
+      "title": "模型和花费上限",
+      "inheriting": "和上级一样",
       "inheritOpt": "继承上级",
       "custom": "已自定义",
       "agentCount": "{{count}} 个来源",
@@ -3987,7 +3987,7 @@
       "restrictAgents": "限制可用模型来源",
       "reset": "恢复继承",
       "apply": "应用策略",
-      "saved": "模型工具箱覆盖策略已保存。",
+      "saved": "模型和花费上限已保存。",
       "cleared": "已恢复继承上级模型策略。",
       "saveFailed": "保存模型策略覆盖失败。",
       "perDaySummary": "${{usd}}/天",
@@ -4377,7 +4377,7 @@
         "does": "按新增、修复、变更三组，为用户起草发行说明",
         "reports": "在这里，你提出要求时",
         "example1": "1.5 草稿：4 项新增，9 项修复，2 项变更",
-        "example2": "最大变化：bots 可以分享技能"
+        "example2": "最大变化：员工可以分享技能"
       },
       "ci-failures": {
         "name": "CI 失败",
@@ -4386,7 +4386,7 @@
         "watches": "你所选仓库中的检查运行",
         "does": "区分偶发失败和真实失败，解释每次失败，并维护一份不稳定检查的清单",
         "reports": "在这里，每周一上午 9 点以及检查失败时",
-        "needsSetup": "GitHub 暂时无法按分支筛选失败，因此 bot 会查看仓库中的每一次失败，并跳过无关的失败。每次都会消耗一个回合",
+        "needsSetup": "GitHub 暂时无法按分支筛选失败，因此员工会查看仓库中的每一次失败，并跳过无关的失败。每次都会消耗一个回合",
         "example1": "#4130 typecheck：导出被重命名，漏改了两处调用。修复只需一次提交",
         "example2": "本周最不稳定：terminal-resize 测试，30 次运行中失败 4 次",
         "schedules": {
@@ -4427,7 +4427,7 @@
         "does": "列出未被回答的问题并附上链接，并注明哪些已有对应的 Linear 议题",
         "reports": "在这里，工作日每 2 小时一次",
         "example1": "自上午 11 点以来 #help 中有 3 个新问题。最早的一个：SSH 远程连接一直断开，已等待 2 小时",
-        "example2": "“可以导出 bot 吗？”已有 SUP-212",
+        "example2": "“可以导出员工吗？”已有 SUP-212",
         "schedules": {
           "unanswered": {
             "when": "工作日上午 9 点至下午 5 点，每 2 小时一次",
@@ -4443,7 +4443,7 @@
         "does": "将反馈按主题归类，附上引述和数量，并关联已有的 Linear 议题",
         "reports": "在这里，每周一上午 9 点",
         "example1": "最大主题：在 Windows 终端中粘贴，7 人反馈，已关联 ORC-640",
-        "example2": "本周新增：3 人希望能导出 bot",
+        "example2": "本周新增：3 人希望能导出员工",
         "schedules": {
           "weekly-themes": {
             "when": "每周一上午 9 点",
@@ -4522,7 +4522,7 @@
         "watches": "你交给它的 Slack 话题和文档",
         "does": "起草一页规格说明：问题、决策、范围、待定问题",
         "reports": "在这里，你提出要求时",
-        "example1": "草稿：“Bot 分享 v2”。3 项决策，2 个待定问题",
+        "example1": "草稿：“员工分享 v2”。3 项决策，2 个待定问题",
         "example2": "已作为文档保存到你的云端硬盘"
       },
       "backlog-cleanup": {
@@ -4701,7 +4701,7 @@
     },
     "slack": {
       "setup": {
-        "prepare": "继续为此 Bot 配置 Slack 应用，然后在 Slack 中批准。",
+        "prepare": "继续为此员工配置 Slack 应用，然后在 Slack 中批准。",
         "continue": "继续设置"
       },
       "token": {
@@ -4757,10 +4757,10 @@
       "newSuggestions_one": "{{count}} 条新建议 · 点击查看"
     },
     "options": {
-      "activeFilters_one": "Bot 选项（已启用 {{count}} 个筛选条件）",
-      "hideSleepingBots": "隐藏休眠中的 Bot",
-      "hideSleepingBotsAria": "隐藏没有运行中任务、没有待你处理事项、也没有未读内容的 bots",
-      "noneMatch": "没有符合这些筛选条件的 Bot。"
+      "activeFilters_one": "员工选项（已启用 {{count}} 个筛选条件）",
+      "hideSleepingBots": "隐藏休眠中的员工",
+      "hideSleepingBotsAria": "隐藏没有运行中任务、没有待你处理事项、也没有未读内容的员工",
+      "noneMatch": "没有符合这些筛选条件的员工。"
     },
     "panel": {
       "showNeedYou_one": "显示面板 · {{count}} 个需要你"
@@ -4874,7 +4874,7 @@
         "deleted": "已删除"
       },
       "composer": {
-        "botCount_one": "{{count}} 个 bot",
+        "botCount_one": "{{count}} 位员工",
         "fileCount_one": "{{count}} 个文件"
       },
       "tool": {
@@ -5068,7 +5068,7 @@
           "inactiveDescription_one": "1 天没有活动。",
           "matchesCount_one": "当前匹配 1 个工作区",
           "botWorkspaces": "删除已完成的 AI 员工工作区",
-          "botWorkspacesDescription": "Bot 创建的临时工作区，在其工作完成且不会丢失任何本地内容后自动清理。"
+          "botWorkspacesDescription": "员工创建的临时工作区，在其工作完成且不会丢失任何本地内容后自动清理。"
         },
         "activity": {
           "notListed_one": "另有 1 个保留的工作区未列出。",
@@ -5080,16 +5080,16 @@
           "description_one": "当前有 1 个工作区匹配。开启后几秒内会将其删除。"
         },
         "reason": {
-          "botWorkspace": "Bot 工作区"
+          "botWorkspace": "员工工作区"
         },
         "keep": {
-          "botWorkActive": "Bot 任务仍在进行中",
-          "botWorkspaceShared": "仍有 Bot 需要此工作区",
-          "botStorageUnverified": "无法验证 Bot 状态",
+          "botWorkActive": "员工任务仍在进行中",
+          "botWorkspaceShared": "仍有员工需要此工作区",
+          "botStorageUnverified": "无法验证员工状态",
           "openPr": "拉取请求仍处于开启状态"
         },
         "search": {
-          "bots": "bot"
+          "bots": "员工"
         },
         "status": {
           "lastRunFreed_one": "上次运行（{{when}}）移除了 1 个工作区，释放了 {{size}}。",
@@ -5100,7 +5100,7 @@
           "description_one": "此更改会让当前多出 1 个匹配的工作区。应用后几秒内会将其删除。"
         },
         "summary": {
-          "botWorkspaces": "已完成的 Bot 工作区"
+          "botWorkspaces": "已完成的员工工作区"
         },
         "disableIgnoredFiles": {
           "matches_one": "如果不固定，关闭保护几秒后将额外删除 {{count}} 个工作区"
@@ -5146,9 +5146,9 @@
           "readyCount_one": "找到 {{count}} 个工作区"
         },
         "candidateRow": {
-          "botWorkActiveBlocker": "Bot 任务进行中",
-          "botWorkspaceSharedBlocker": "有 Bot 需要此工作区",
-          "botStorageUnverifiedBlocker": "Bot 状态未验证",
+          "botWorkActiveBlocker": "员工任务进行中",
+          "botWorkspaceSharedBlocker": "有员工需要此工作区",
+          "botStorageUnverifiedBlocker": "员工状态未验证",
           "openPrBlocker": "存在未关闭的拉取请求"
         },
         "confirm": {
@@ -6386,7 +6386,7 @@
         "aria": "组织设置与花费侧栏",
         "tabsAria": "治理侧栏分区",
         "overview": "概览",
-        "approvals": "审批",
+        "approvals": "待我处理",
         "finops": "成本",
         "finopsShortTitle": "7 天模型成本",
         "callsShort": "· {{calls}} 次调用",
@@ -7383,7 +7383,7 @@
         "invalidContext": "请输入有效的整数上下文窗口（512 至 10,000,000 Token），留空则恢复自动。"
       },
       "picker": {
-        "title": "模型来源（BYOK / 模型路由中心）",
+        "title": "使用哪个模型",
         "nativeBadge": "原生 CLI",
         "nativeOption": "使用原生 CLI 模型（默认）",
         "customModelId": "手动输入自定义模型 ID…",
@@ -7398,7 +7398,7 @@
         "applyCustomModelBtn": "应用",
         "manualModelAria": "自定义模型 ID",
         "directDefaultBadge": "内置直连",
-        "directDefaultOption": "使用全局默认模型路由中心模型（内置直连）",
+        "directDefaultOption": "使用默认模型",
         "warnMissingDirect": "所选供应商已被删除，请改选其他模型或恢复为全局默认模型。",
         "searchPlaceholder": "搜索提供商或模型…",
         "showMoreModels": "再显示 {{count}} 个模型…"
@@ -8993,7 +8993,7 @@
       "enableLabel": "启用本地 Computer Use（桌面操控）",
       "localControlTitle": "本地桌面操控",
       "macMasterDesc": "此 Mac 上本地桌面查看与自动化操控的总开关。",
-      "nonMacMasterDesc": "{{platform}} 没有系统级隐私弹窗；除非明确允许本地代理操作桌面窗口，否则请保持关闭。隔离的 Bot CLI 会话始终禁止桌面操控。",
+      "nonMacMasterDesc": "{{platform}} 没有系统级隐私弹窗；除非明确允许本地代理操作桌面窗口，否则请保持关闭。隔离的员工 CLI 会话始终禁止桌面操控。",
       "platformLinux": "Linux 桌面自动化",
       "platformMac": "macOS 本地桌面控制",
       "platformWindows": "Windows 桌面 UI 自动化",
@@ -9001,8 +9001,8 @@
       "statusEnabled": "已启用"
     },
     "deepLink": {
-      "botAccessRequestBlocked": "请在「设置 → 高级」中开启云端兼容模式，以审核云端 Bot 访问请求。",
-      "botShareBlocked": "请在「设置 → 高级」中开启云端兼容模式，以打开云端共享 Bot 链接。",
+      "botAccessRequestBlocked": "请在「设置 → 高级」中开启云端兼容模式，以审核云端员工访问请求。",
+      "botShareBlocked": "请在「设置 → 高级」中开启云端兼容模式，以打开云端共享员工链接。",
       "cloudCompatRequiredTitle": "未开启云端兼容模式",
       "connectorLinkBlocked": "请在「设置 → 高级」中开启云端兼容模式，以完成云端 GitHub 或 Linear 连接器绑定。",
       "openAdvancedAction": "打开高级设置",
@@ -9899,9 +9899,9 @@
     }
   },
   "activityInbox": {
-    "openInBotMacHint": "在 Bot 中打开（⌘-点击）",
-    "openInBotOtherHint": "在 Bot 中打开（Ctrl-点击）",
-    "openInBot": "在 Bot 中打开",
+    "openInBotMacHint": "在员工中打开（⌘-点击）",
+    "openInBotOtherHint": "在员工中打开（Ctrl-点击）",
+    "openInBot": "在员工中打开",
     "showRead": "显示已读活动",
     "select": "选择",
     "markRead": "标为已读",

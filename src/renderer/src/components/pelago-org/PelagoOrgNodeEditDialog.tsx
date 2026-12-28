@@ -30,27 +30,27 @@ const AUTHORITY_ITEMS: readonly { key: AuthorityKey; labelKey: string; fallback:
   {
     key: 'manageSharedHub',
     labelKey: 'ztc.org.edit.authManageSharedHub',
-    fallback: 'Manage Team Shared Hub (SOUL, defaults, memory)'
+    fallback: 'Change what all employees share (instructions, defaults, memory)'
   },
   {
     key: 'manageEventRules',
     labelKey: 'ztc.org.edit.authManageEventRules',
-    fallback: 'Manage global Event Engine rules'
+    fallback: 'Change the rules in Event Links'
   },
   {
     key: 'manageSubordinates',
     labelKey: 'ztc.org.edit.authManageSubordinates',
-    fallback: 'Configure & dispatch to subordinate bots'
+    fallback: 'Set up their team members and give them tasks'
   },
   {
     key: 'allowShellEventRules',
     labelKey: 'ztc.org.edit.authAllowShell',
-    fallback: 'Create shell `run_command` event rules directly'
+    fallback: 'Create rules that run commands on this computer'
   },
   {
     key: 'allowAutoCreateSubordinates',
     labelKey: 'ztc.org.edit.authAllowAutoCreate',
-    fallback: 'Create subordinate bots automatically'
+    fallback: 'Hire new team members without asking'
   }
 ]
 
@@ -133,7 +133,7 @@ export function PelagoOrgNodeEditDialog({
             <DialogDescription>
               {t(
                 'ztc.org.edit.desc',
-                'Set title, department, and optional Owner-only governance authority overrides.'
+                'Set this employee\'s title, team and what they may do. Only you can change this.'
               )}
             </DialogDescription>
           </DialogHeader>
@@ -171,12 +171,12 @@ export function PelagoOrgNodeEditDialog({
           <div className="flex flex-col gap-2 rounded-lg border border-border/70 bg-muted/15 p-3">
             <div>
               <div className="text-xs font-medium text-foreground">
-                {t('ztc.org.edit.authorityTitle', 'Fine-Grained Governance Authority')}
+                {t('ztc.org.edit.authorityTitle', 'What this employee may do')}
               </div>
               <div className="text-2xs text-muted-foreground">
                 {t(
                   'ztc.org.edit.authorityDesc',
-                  'Inherits from role + Mode A/B/C by default. Toggle to explicitly override for this bot.'
+                  'The role decides this by default. Use the switches to allow or forbid something for this employee only.'
                 )}
               </div>
             </div>

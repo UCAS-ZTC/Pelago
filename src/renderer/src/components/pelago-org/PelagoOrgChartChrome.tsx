@@ -158,7 +158,7 @@ export function PelagoOrgTidyBanner({
         <span>
           {t(
             'ztc.org.pyramid.tidyPrompt',
-            '{{count}} bot(s) still report directly to {{owner}}. Group them under {{chief}} or a {{unit}} to activate event-driven supervision.',
+            '{{count}} employees report directly to {{owner}}. Move them under {{chief}} or into a new {{unit}}, so that their results are collected for you.',
             {
               count: detachedCount,
               owner: terms.ownerLabel,

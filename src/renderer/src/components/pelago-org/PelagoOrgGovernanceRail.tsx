@@ -135,7 +135,7 @@ export function PelagoOrgGovernanceRail({
     { id: 'overview', label: t('pelago.org.rail.overview', 'Overview') },
     {
       id: 'approvals',
-      label: t('pelago.org.rail.approvals', 'Approvals'),
+      label: t('pelago.org.rail.approvals', 'Needs you'),
       count: approvalsBadgeCount > 0 ? approvalsBadgeCount : undefined
     },
     { id: 'finops', label: t('pelago.org.rail.finops', 'FinOps') }

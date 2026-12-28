@@ -241,7 +241,7 @@ function formatOrgError(err: unknown, t: ReturnType<typeof useTranslate>): strin
         'ztc.org.remoteUnsupported',
         'This remote host runs an older version that does not support Pelago Org & Governance yet. Update the remote host to enable it.'
       )
-    : rawMsg || t('ztc.org.loadFailed', 'Failed to load organization state.')
+    : rawMsg || t('ztc.org.loadFailed', 'Could not load the organisation.')
 }
 
 export function usePelagoOrgState(options?: {
