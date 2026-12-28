@@ -9,6 +9,12 @@ afterEach(() => {
   delete (window as { api?: unknown }).api
 })
 
+function clickBeside(): void {
+  fireEvent.pointerDown(document.body, { button: 0, pointerType: 'mouse' })
+  fireEvent.pointerUp(document.body, { button: 0, pointerType: 'mouse' })
+  fireEvent.click(document.body)
+}
+
 function makePipeline(): PelagoPipelineDefinition {
   return {
     pipelineId: 'pipe_pdf_audit',
@@ -46,6 +52,29 @@ function makePipeline(): PelagoPipelineDefinition {
 }
 
 describe('PelagoPipelineRunInputDialog', () => {
+  it('keeps typed text when the reader clicks beside the dialog', async () => {
+    const onClose = vi.fn()
+    render(
+      <PelagoPipelineRunInputDialog
+        pipeline={makePipeline()}
+        hostId="local"
+        offline={false}
+        busy={false}
+        onRun={vi.fn()}
+        onClose={onClose}
+      />
+    )
+    // Radix starts listening for outside clicks one tick after opening.
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    fireEvent.change(screen.getByDisplayValue('Q4 Report'), { target: { value: 'My topic' } })
+    clickBeside()
+    expect(onClose).not.toHaveBeenCalled()
+
+    fireEvent.change(screen.getByDisplayValue('My topic'), { target: { value: 'Q4 Report' } })
+    clickBeside()
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
   it('prefills defaultState, shows local Browse button when desktop bridge is present, and submits entered inputs', async () => {
     ;(window as { api?: unknown }).api = {
       fs: { getPathForFile: (file: File) => `C:\\picked\\${file.name}` }

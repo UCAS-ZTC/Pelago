@@ -12,6 +12,7 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import { useTranslate } from '@/i18n/use-translate'
+import { preventOutsideDismissWhenDirty } from '@/lib/overlay-interaction/outside-dismiss-guard'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type {
@@ -203,7 +204,13 @@ export function PelagoPipelineRunInputDialog({
 
   return (
     <Dialog open={pipeline !== null} onOpenChange={(open) => !open && !isBusy && onClose()}>
-      <DialogContent size="form" busy={isBusy}>
+      <DialogContent
+        size="form"
+        busy={isBusy}
+        onInteractOutside={preventOutsideDismissWhenDirty(() =>
+          vars.some((spec) => (drafts[spec.key] ?? '') !== spec.defaultValue)
+        )}
+      >
         <DialogHeader>
           <DialogTitle>
             {pipeline

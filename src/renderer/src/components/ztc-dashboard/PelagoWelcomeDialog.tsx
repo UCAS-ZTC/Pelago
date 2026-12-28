@@ -279,6 +279,8 @@ export function PelagoWelcomeDialog({
         size="form"
         showCloseButton
         busy={actions.busy}
+        // Coming back from the browser with a copied key often starts with a click beside the guide.
+        onInteractOutside={(event) => event.preventDefault()}
         data-pelago-welcome-wizard=""
         className="flex max-h-[calc(100dvh-3rem)] flex-col overflow-hidden sm:max-w-3xl"
       >

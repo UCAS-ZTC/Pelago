@@ -3537,8 +3537,8 @@
       "modeZenDesc": "隐藏或恢复左导轨、侧栏与底部状态栏，进入无干扰专注态。",
       "openDiskSpaceTitle": "打开工作区磁盘空间管理",
       "openDiskSpaceDesc": "查看并清理工作区与 Git Worktree 占用的磁盘空间。",
-      "openWelcomeTitle": "打开 Pelago 4 步快速上手向导",
-      "openWelcomeDesc": "挑选主题、检测 CLI 引擎、选择 AI 公司蓝图并启动总裁助理。",
+      "openWelcomeTitle": "打开新手引导",
+      "openWelcomeDesc": "共四步：语言和外观、AI 模型、团队、开始使用。",
       "openAutomationsTitle": "打开定时任务"
     },
     "domainSubBar": {

@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { useTranslate } from '@/i18n/use-translate'
+import { preventOutsideDismissWhenDirty } from '@/lib/overlay-interaction/outside-dismiss-guard'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { PelagoDelegationNotifyPolicy } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import { dispatchPelagoDelegation, type PelagoOrgRpcTarget } from './pelago-org-client'
@@ -129,7 +130,14 @@ export function PelagoDispatchDialog({
 
   return (
     <Dialog open={bot !== null} onOpenChange={(open) => !open && resetAndClose()}>
-      <DialogContent size="form" busy={sending} className="@container">
+      <DialogContent
+        size="form"
+        busy={sending}
+        onInteractOutside={preventOutsideDismissWhenDirty(() =>
+          Boolean(title.trim() || body.trim() || criteria.trim())
+        )}
+        className="@container"
+      >
         <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-3">
           <DialogHeader>
             <DialogTitle>
