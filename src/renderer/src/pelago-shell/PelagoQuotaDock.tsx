@@ -29,7 +29,7 @@ import { useAppStore } from '@/store/index'
 import { selectFrontTab } from '@/store/slices/tabs/active-tab-selection'
 import { isOwnedSshTargetId } from '../../../shared/execution-host/execution-host'
 import { isListedRemoteServer } from '../../../shared/remote-runtime/host-catalog/runtime-environments'
-import { PelagoBottomBarPulse, useActiveBotCount } from './PelagoBottomBarPulse'
+import { PelagoBottomBarPulse } from './PelagoBottomBarPulse'
 import {
   DockFloatingTerminalButton,
   DockQuickSearchButton,
@@ -47,6 +47,7 @@ import { usePelagoSidebarMode, usePelagoStatusBarQuietMeta } from './pelago-atel
 import { usePelagoProjectsTreeOpen } from './pelago-shell-preferences'
 import { usePelagoSidebarDockSlot } from './pelago-sidebar-dock-slot'
 import { useNarrowShellViewport } from './pelago-stage-geometry'
+import { useActiveEmployees } from './use-active-employees'
 import { useFloatingCapsuleLeftPx } from './use-floating-capsule-left'
 
 const SshStatusSegment = lazyWithRetry(() =>
@@ -236,7 +237,7 @@ export function PelagoFloatingQuotaCapsule({
   )
   const isTeamWorkspace = useActiveTeamChatHostId() !== null
   const attention = usePelagoPublishedAttention()
-  const activeBotCount = useActiveBotCount()
+  const { count: activeBotCount } = useActiveEmployees()
   const workingAgents = attention.workingAgents ?? 0
   const activeDelegations = attention.activeDelegations ?? 0
   const connected = controller.rosterProviders.filter((p) => !isOwnerNotSetUpPlaceholder(p))

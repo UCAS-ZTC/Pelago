@@ -1,9 +1,11 @@
 import { Minus } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import type { ChangelogData } from '../../../../../shared/updater/update-status-types'
 import { getReleaseNotesUrlForVersion } from '../../../../../shared/updater/release-channel'
 import { Button } from '../../ui/button'
 import { Progress } from '../../ui/progress'
 import { useTranslate } from '@/i18n/use-translate'
+import { localizedRelease } from '@/lib/release-note-language'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 
 function isAnimatedGif(url: string | undefined): boolean {
@@ -34,16 +36,18 @@ export function UpdateDownloadingContent({
   showReleaseNotes: boolean
 }): React.JSX.Element {
   const t = useTranslate()
+  const { i18n } = useTranslation()
   const release = changelog?.release
+  const words = release && localizedRelease(release, i18n.resolvedLanguage ?? i18n.language)
   const releaseNotesUrl = release ? release.releaseNotesUrl : getReleaseNotesUrlForVersion(version)
   const showMedia =
     release?.mediaUrl && !mediaFailed && !(prefersReducedMotion && isAnimatedGif(release.mediaUrl))
   return (
     <div className="flex flex-col gap-3 p-4">
       <div className="flex items-start justify-between gap-2">
-        {release ? (
+        {words ? (
           <h3 className="text-sm font-semibold">
-            {t('auto.components.UpdateCard.f58b5c57a6', 'New:')} {release.title}
+            {t('auto.components.UpdateCard.f58b5c57a6', 'New:')} {words.title}
           </h3>
         ) : (
           <h3 className="text-sm font-semibold">
@@ -79,8 +83,8 @@ export function UpdateDownloadingContent({
         </div>
       )}
       <p className="text-sm text-muted-foreground">
-        {release
-          ? release.description
+        {words
+          ? words.description
           : t('auto.components.UpdateCard.93794ea932', 'Pelago v{{value0}} is downloading.', {
               value0: version
             })}

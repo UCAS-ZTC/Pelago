@@ -3,7 +3,7 @@ import type { Bot } from '../../../../shared/bot-types'
 import { botFirstKickoff } from '../../../../shared/bots/bot-import'
 import { releaseReplacedHomes } from '../../../bots/bot-home-chat-name'
 import { retryBotKickoff } from '../../../bots/bot-kickoff-retry'
-import { BotSessionRefusedError } from '../../../bots/bot-session-refused-error'
+import { BotSendRejectedError, BotSessionRefusedError } from '../../../bots/bot-session-refused-error'
 import { requireStructuredHost, runtimeBotChats } from '../../../bots/bot-chat-session'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
 import { assertBotManagementOwner, localDesktopOwnerOnly } from './bots-caller-gates'
@@ -125,9 +125,11 @@ export const BOT_KICKOFF_METHODS = [
         delivered.outcome.kind === 'sent' &&
         delivered.outcome.submission?.dispatchState === 'rejected'
       ) {
-        throw new InvalidArgumentError(
-          delivered.outcome.submission.reason || 'Message delivery was rejected by the bot session.'
-        )
+        const { reason, rejection } = delivered.outcome.submission
+        const words = reason || 'Message delivery was rejected by the bot session.'
+        throw rejection
+          ? new BotSendRejectedError(words, rejection)
+          : new InvalidArgumentError(words)
       }
       return { sessionId: delivered.sessionId }
     }

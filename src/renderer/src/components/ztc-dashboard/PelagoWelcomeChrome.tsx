@@ -49,7 +49,7 @@ export function resolvePelagoWelcomeSubtitle(
   if (step === 2) {
     return t(
       'pelago.onboarding.step2.subtitle',
-      'Connect your API keys or local model service (Ollama supported) and pick your workflow focus. Every feature stays 100% available.'
+      'Connect an AI model with an API key, or use Ollama on this computer. Then choose what you will mostly do; you can change it later.'
     )
   }
   if (step === 3) {

@@ -1842,7 +1842,7 @@
         "1cd25673df": "手机端协同配对",
         "1e761cff2b": "移动设备模拟器",
         "3d65d3f1b9": "为 Pelago 与编码 Agent 配置 Android / iOS 模拟器支持",
-        "automationsTitle": "定时例程",
+        "automationsTitle": "定时任务",
         "de0c2907a1": "远端服务器",
         "b351014180": "Pelago Direct 与模型路由中心 Token 用量、FinOps 成本追踪及可选外部 CLI 统计。",
         "0505d0df29": "开始使用 Pelago",
@@ -2046,7 +2046,7 @@
           "demoCardAction": "一键生成示例卡片",
           "demoCardDone": "已生成示例卡片，正在切换到「简报」查看。",
           "failureTriageTitle": "2. 例程/Worker 失败自动唤醒排查员工",
-          "failureTriageDesc": "当定时例程、后台 Worker 或员工的对话轮次失败时，自动携带错误摘要，唤醒负责系统或工程的员工分析定位。负责人可在事件规则里更改。",
+          "failureTriageDesc": "当定时任务、后台 Worker 或员工的对话轮次失败时，自动携带错误摘要，唤醒负责系统或工程的员工分析定位。负责人可在事件规则里更改。",
           "failureTriageAction": "一键启用故障排查联动",
           "failureTriageDone": "已启用故障自动排查，失败时会唤醒「{{bot}}」。",
           "evalRouterTitle": "3. 返回值分级路由（零 Token 记曲线 + 异常派单）",
@@ -2145,8 +2145,8 @@
       },
       "liveRoutines": {
         "loading": "正在加载例程与自动化…",
-        "empty": "暂未配置定时例程。",
-        "openAutomations": "前往定时例程",
+        "empty": "暂未配置定时任务。",
+        "openAutomations": "前往定时任务",
         "enabled": "已启用",
         "paused": "已暂停",
         "started": "已启动「{{name}}」",
@@ -2201,7 +2201,7 @@
     "events": {
       "manageRules": "事件联动规则",
       "rulesTitle": "事件联动规则",
-      "rulesDesc": "在定时例程、员工对话、Worker、卡片点击或本地脚本执行完毕后，根据结构化返回值自动唤醒指定员工或零 Token 更新卡片。",
+      "rulesDesc": "在定时任务、员工对话、Worker、卡片点击或本地脚本执行完毕后，根据结构化返回值自动唤醒指定员工或零 Token 更新卡片。",
       "emitTest": "发送测试事件",
       "newRule": "新建规则",
       "noRulesTitle": "还没有配置事件联动规则",
@@ -2364,7 +2364,7 @@
           "actionWakeBot": "唤醒指定员工执行指令",
           "actionPatchCard": "追加图表数据点（零 Token）",
           "actionUpsertCard": "创建/更新状态卡片（零 Token）",
-          "actionRunAutomation": "触发定时例程",
+          "actionRunAutomation": "触发定时任务",
           "actionRunCommand": "运行本地 Shell 命令",
           "actionEmitEvent": "发出下游链式事件",
           "selectBot": "选择目标员工（支持动态上级）…",
@@ -3296,7 +3296,7 @@
         "heading": "直连{{label}} · {{name}}",
         "modeChat": "对话",
         "modeDispatch": "事件监管派单",
-        "dispatchPlaceholder": "向「{{name}}」派发正式目标（自动收割汇报与异常冒泡）…",
+        "dispatchPlaceholder": "写下要交给「{{name}}」的任务，做完会向你汇报…",
         "chatPlaceholder": "用自然语言吩咐「{{name}}」统筹员工、调整事件规则或修改共享大脑…",
         "inputAria": "向{{label}}下达自然语言指令",
         "sendDispatch": "立即派单",
@@ -3436,7 +3436,7 @@
       "integrationsTitle": "工具与外部集成",
       "tabs": {
         "events": "事件联动",
-        "schedules": "定时例程",
+        "schedules": "定时任务",
         "skills": "技能",
         "plugins": "插件",
         "mcpLink": "工具与集成"
@@ -3513,7 +3513,7 @@
       "openPlaybooksDesc": "一键装配多员工协同场景与公司蓝图模板。",
       "openEventsTitle": "打开事件联动与本地 Webhook",
       "openEventsDesc": "配置返回值路由规则、本地回环 Webhook 与事件因果追踪。",
-      "openSchedulesTitle": "打开定时例程",
+      "openSchedulesTitle": "打开定时任务",
       "openSchedulesDesc": "创建并管理周期性定时执行的 Agent 自动化例程。",
       "openSkillsTitle": "打开技能库",
       "openSkillsDesc": "在编码智能体与 AI 员工之间管理可复用技能。",
@@ -3539,7 +3539,7 @@
       "openDiskSpaceDesc": "查看并清理工作区与 Git Worktree 占用的磁盘空间。",
       "openWelcomeTitle": "打开 Pelago 4 步快速上手向导",
       "openWelcomeDesc": "挑选主题、检测 CLI 引擎、选择 AI 公司蓝图并启动总裁助理。",
-      "openAutomationsTitle": "打开定时例程"
+      "openAutomationsTitle": "打开定时任务"
     },
     "domainSubBar": {
       "shareSkillsSettings": "分享设置",
@@ -3565,7 +3565,7 @@
       "skipStepBtn": "跳过此步",
       "nextBtn": "下一步",
       "step1": {
-        "subtitle": "确认本机已安装的编码 CLI 引擎、界面语言与首要工作重心；无论怎么选，全部能力始终 100% 可用。",
+        "subtitle": "看看这台电脑上装了哪些编程工具，再选界面语言和你主要想做什么。之后随时可以改。",
         "cliTitle": "已探测到的 Agent CLI",
         "cliScanning": "扫描中…",
         "cliCount": "{{count}} 个就绪",
@@ -3578,7 +3578,7 @@
         "bothTitle": "两者都要",
         "bothDesc": "默认进入总控台：顶部总控栏 + 统一待办收件箱 + 实时卡片，随时一键切到工程代码。",
         "teamTitle": "指挥多员工团队",
-        "teamDesc": "聚焦公司金字塔架构（总裁助理 → 部门负责人 → 成员）、团队共享大脑与零 Token 事件驱动监管。",
+        "teamDesc": "让总裁助理把工作分给各部门的员工，做完自动向你汇报；团队资料大家共用。",
         "codeTitle": "AI 并行写代码",
         "codeDesc": "直达类 Cursor 四栏编码 IDE 工作台，随时与公司模式一键切换。"
       },
@@ -5438,7 +5438,7 @@
         "chipQuickChat": "简要告诉我目前各位员工都在忙什么，有没有人处于空闲状态。",
         "modeAssignTask": "交办任务",
         "modeDirectChat": "直接对话",
-        "modeDispatchHint": "在首页简报生成实时进度卡，自动汇总下属代码改动与证据，支持一键评审与验收结单。",
+        "modeDispatchHint": "进度和结果会显示在首页，做完后由你确认或要求修改。",
         "modeChatHint": "直接打开「{{name}}」的聊天窗做快速沟通（不会在首页生成任务简报卡）。",
         "switchToDispatchHint": "切换为「交办任务」",
         "sendAssignTask": "派发任务",
@@ -5484,7 +5484,7 @@
       "projects": "项目工作区",
       "sharedBrain": "共享大脑",
       "automations": "自动化",
-      "schedules": "定时例程",
+      "schedules": "定时任务",
       "skills": "技能库",
       "plugins": "插件",
       "tasks": "任务",
@@ -7076,8 +7076,8 @@
       "compactionDividerMetrics": "{{base}} · {{before}} → {{after}}（节省 {{percent}}%）",
       "compactToolsNotice": "已为 {{model}}（{{window}} 上下文）启用精简工具模式：首轮加载 {{count}} 个核心工具，其余能力按需动态展开。",
       "compactToolsCountNotice": "已为 {{model}}（共 {{total}} 个可用工具）启用精简工具模式：首轮加载 {{count}} 个核心工具，其余能力按需动态展开。",
-      "plainChatFallbackNotice": "模型「{{model}}」不支持原生工具调用，已自动切换为纯聊天模式；如需文件、联网或团队协作工具，请在「模型路由中心」选择支持工具的模型。",
-      "chatOnlyConfiguredNotice": "模型「{{model}}」已配置或识别为仅纯聊天（不支持原生工具调用），本次对话不加载工作区与联网工具。",
+      "plainChatFallbackNotice": "模型「{{model}}」不会使用工具，本次只能文字聊天，不能读写文件、上网或与同事协作。需要这些功能时，请在「模型路由中心」换一个模型。",
+      "chatOnlyConfiguredNotice": "模型「{{model}}」只能文字聊天，不能读写文件或上网。需要这些功能时，请在「模型路由中心」换一个模型。",
       "outputLimitNotice": "本次回复已达到单轮输出长度上限，内容可能尚未写完；如需补充完整，请回复「继续」。",
       "compactionManualMessagesTooltip": "已压缩 {{count}} 条历史消息（约 {{before}} → {{after}} tokens，节省 {{percent}}%）。",
       "compactionManualToolsTooltip": "已清理 {{count}} 条旧工具输出（约 {{before}} → {{after}} tokens，节省 {{percent}}%）。",
@@ -7196,12 +7196,12 @@
         "title": "添加模型供应商",
         "desc": "连接本地兼容网关，或添加加密存储的自有 API 端点。",
         "submitBtn": "添加供应商",
-        "createdToast": "已添加供应商“{{label}}”。",
         "createFailed": "添加供应商失败。",
-        "createdAndSyncedToast": "已添加厂商「{{label}}」（写入 {{keys}} 个密钥，自动同步 {{models}} 个模型）。",
-        "createdAndSyncedNoKeysToast": "已添加厂商「{{label}}」（自动同步 {{models}} 个模型）。",
         "discardDesc": "未保存的接口配置与 API 密钥将被清空。",
-        "discardTitle": "放弃新建模型提供商草稿？"
+        "discardTitle": "放弃新建模型提供商草稿？",
+        "advanced": "高级设置：名称、地址和鉴权方式",
+        "keyRequired": "请先填写 API 密钥。登录 {{label}} 的网站，在账号里可以创建。",
+        "checking": "正在保存并检查连接…"
       },
       "sheet": {
         "endpointTitle": "端点与故障转移",
@@ -7449,6 +7449,20 @@
         "failBadge": "连接失败",
         "okToast": "「{{label}}」连通正常（延迟 {{ms}}ms · 发现 {{count}} 个模型）。",
         "failToast": "连通性测试失败。"
+      },
+      "check": {
+        "usable": "“{{label}}”已连通，它的模型现在就能用。",
+        "keyRefused": "“{{label}}”不接受这个 API 密钥。请检查是否复制完整、是否已失效，然后重新填写。",
+        "noKey": "“{{label}}”还不能用：没有 API 密钥。请添加一个；如果这个服务不需要密钥，把“鉴权头模式”改为“无（免密钥）”。",
+        "noQuota": "“{{label}}”现在不能用：账号余额或额度已用完。请到供应商网站充值，再重新测试。",
+        "busy": "“{{label}}”现在请求太多。请等几分钟再测试。",
+        "region": "“{{label}}”不向你所在的地区提供服务。请换一家供应商。",
+        "privateAddress": "“{{label}}”在你的局域网里。请在它的设置中打开“允许私网局域网地址”，再重新测试。",
+        "unreachable": "连不上“{{label}}”，它的模型暂时不能用。请检查网络和 Base URL；如果它装在这台电脑上，请确认已经启动。",
+        "serverError": "“{{label}}”那边出了问题，你的设置可能没错。请稍后再测试。",
+        "wrongAddress": "“{{label}}”有回应，但不像模型服务。请检查 Base URL 是否填对。",
+        "noModels": "“{{label}}”已连通，但还没有启用任何模型。请点“同步 /v1/models”；如果仍然没有，先在那个服务里添加或下载一个模型。",
+        "unchecked": "“{{label}}”已保存，但它不支持检查密钥。给员工发一条消息试试就知道了。"
       }
     },
     "imBridge": {
@@ -7583,7 +7597,7 @@
         "failFastDesc": "委派任务或员工对话出错/超时停滞时立即告警",
         "delegationsTitle": "委派任务完成汇报",
         "delegationsDesc": "下级委派任务完成时推送 0-Token 摘要卡片",
-        "briefingTitle": "每日运营晨报与定时例程摘要",
+        "briefingTitle": "每日运营晨报与定时任务摘要",
         "briefingDesc": "每日按设定本地时间推送经营早报（支持总助 AI 研判或零 Token 快速计数）及定时任务摘要到私聊",
         "briefingTimeLabel": "每日推送时间",
         "sendBriefingNow": "立即发送晨报",
@@ -8469,7 +8483,7 @@
         "hintBuiltIn": "Nebula Aura Light 与 Violet 已内置为 Pelago 默认浅色/深色主题，无需从插件市场安装，可随时在「设置 → 外观」中调整。"
       },
       "step2": {
-        "subtitle": "接入你的 API 密钥或本地模型服务（支持 Ollama），并选择日常工作重心；全部能力始终 100% 可用。"
+        "subtitle": "用 API 密钥接入一个 AI 模型，或使用这台电脑上的 Ollama。再选你主要想做什么，之后随时可以改。"
       },
       "directReadySummary": "模型路由中心已就绪。你可随时补充备用 API 密钥、自定义端点或本地 Ollama 模型。",
       "externalCliOptional": "可选 · 随时在设置中按需开启"
@@ -9535,6 +9549,16 @@
     },
     "chat": {
       "foldedFailedTools": "{{count}} 项执行异常"
+    },
+    "connectModel": {
+      "title": "还差一步：接入 AI 模型",
+      "desc": "员工要靠 AI 模型才能思考和干活。选一家供应商并填入 API 密钥，或使用这台电脑上的 Ollama。",
+      "action": "去接入模型",
+      "toast": "还没有接入可用的 AI 模型，员工无法回答。请先接入一个，再重新发送。",
+      "summaryNone": "接入 AI 模型后，员工才能开始工作",
+      "summarySome": "{{ready}} 位员工就绪 · {{waiting}} 位等待接入模型",
+      "dockNone": "请先接入模型",
+      "dockSome": "{{ready}} 就绪 · {{waiting}} 待接模型"
     }
   },
   "crashReport": {
@@ -9992,8 +10016,8 @@
       "frontierEmptyAdvisoryNone": "当前「前沿档」暂无可用健康模型，且其他档位均无可用健康模型可降级；请在模型路由中心配置可用模型。"
     },
     "quickInit": {
-      "title": "一键初始化团队运营基线",
-      "desc": "可选配置：为「共享指令」填入可审阅修改的起步运营准则，并开启轻量每日汇报（无新变化时通过 HEARTBEAT_OK 静默防打扰）。",
+      "title": "一键设置团队基本规则",
+      "desc": "可选。给所有员工写好一份工作规则（你可以修改），并开启每日汇报；没有新情况的日子不会打扰你。",
       "action": "一键初始化",
       "dismiss": "暂不需要",
       "appliedToast": "团队运营基线已初始化：共享指令已填入并开启静默每日汇报。",

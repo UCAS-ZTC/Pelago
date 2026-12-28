@@ -135,12 +135,8 @@ export function getPelagoNavigationQuickActions(): CmdJQuickAction[] {
       'ztc.cmdJ.openSchedulesDesc',
       'Create and manage recurring scheduled agent routines.',
       CalendarClock,
-      'automations schedules cron 定时例程 自动化 例程 定時排程 自動化',
-      nav((s) =>
-        s.settings?.pelagoCloudCompatEnabled === true
-          ? s.openAutomationsPage()
-          : s.openZtcDashboardPage('pipelines')
-      )
+      'automations schedules cron 定时任务 定时例程 自动化 例程 定時任務 定時排程 自動化',
+      nav((s) => s.openAutomationsPage())
     ),
     makeAction(
       'pelago-open-skills',

@@ -118,7 +118,8 @@ export function usePelagoCompanySidebarNav({
         label: t('pelago.nav.automations', 'Automations'),
         icon: Zap,
         active: isAutomations,
-        onClick: () => runNav((s) => s.openZtcDashboardPage('pipelines'), onAfterNavigate)
+        // Doing something at a set time is what most people come here for.
+        onClick: () => runNav((s) => s.openAutomationsPage(), onAfterNavigate)
       }
     ]
   }, [

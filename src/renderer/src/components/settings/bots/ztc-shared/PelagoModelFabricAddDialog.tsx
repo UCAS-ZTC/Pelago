@@ -14,6 +14,7 @@ import type {
   ModelFabricProvider
 } from '../../../../../../shared/model-fabric/model-fabric-schemas'
 import { PelagoModelFabricAddFormBody } from './PelagoModelFabricAddFormBody'
+import type { ModelFabricCheck } from './pelago-model-fabric-check'
 import { usePelagoUnsavedConfirm } from './use-pelago-unsaved-confirm'
 import type { ZtcSharedRuntimeTarget } from './ztc-shared-bot-client'
 
@@ -34,7 +35,7 @@ export function PelagoModelFabricAddDialog({
   target?: ZtcSharedRuntimeTarget
   onOpenChange: (open: boolean) => void
   onPartialSave: (provider: ModelFabricProvider) => void
-  onCreated: (provider: ModelFabricProvider) => void
+  onCreated: (provider: ModelFabricProvider, check: ModelFabricCheck) => void
 }): React.JSX.Element {
   const t = useTranslate()
   const confirmDiscard = usePelagoUnsavedConfirm()
@@ -125,10 +126,10 @@ export function PelagoModelFabricAddDialog({
             onDirtyChange={handleDirtyChange}
             onCancel={() => void requestClose()}
             onPartialSave={onPartialSave}
-            onCreated={(provider) => {
+            onCreated={(provider, check) => {
               setSaving(false)
               dirtyRef.current = false
-              onCreated(provider)
+              onCreated(provider, check)
               onOpenChange(false)
             }}
           />

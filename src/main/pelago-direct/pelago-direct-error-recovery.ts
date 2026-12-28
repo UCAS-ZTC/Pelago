@@ -8,7 +8,7 @@ const MAX_UNSUPPORTED_TOOLS_CACHE_ENTRIES = 256
 const MAX_SESSION_NOTICE_CACHE_ENTRIES = 512
 const PERSIST_FILENAME = 'pelago-model-tools-unsupported.json'
 
-type SessionModeNoticeKind = 'compact-tools' | 'chat-only' | 'model-fallback'
+type SessionModeNoticeKind = 'chat-only' | 'model-fallback'
 
 const unsupportedToolsCache = new Map<string, number>()
 const sessionModeNoticeSeen = new Map<string, { sessionId: string; mode: SessionModeNoticeKind }>()

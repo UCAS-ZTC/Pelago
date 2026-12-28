@@ -13,6 +13,10 @@ describe('updater-changelog', () => {
     })
     expect(fetchMock).not.toHaveBeenCalled()
     expect(res?.release?.title).toBe(newest.titleEn)
+    expect(res?.release?.chinese).toEqual({
+      'zh-Hans': { title: newest.titleZh, description: newest.descriptionZh },
+      'zh-Hant': { title: newest.titleZhHant, description: newest.descriptionZhHant }
+    })
     expect(res?.releasesBehind).toBe(1)
   })
 

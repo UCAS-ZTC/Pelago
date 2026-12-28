@@ -191,6 +191,12 @@ export function buildPelagoTopBarSubNav({
     ariaLabel: t('pelago.nav.automations', 'Automations'),
     tabs: [
       {
+        id: 'automations',
+        label: t('pelago.nav.schedules', 'Schedules'),
+        active: activeView === 'automations',
+        onClick: () => runNav((s) => s.openAutomationsPage())
+      },
+      {
         id: 'pipelines',
         label: t('pelago.nav.pipelines', 'Pipelines'),
         active: activeView === 'ztc-dashboard' && ztcSection === 'pipelines',
@@ -208,16 +214,6 @@ export function buildPelagoTopBarSubNav({
         active: activeView === 'ztc-dashboard' && ztcSection === 'integrations',
         onClick: () => runNav((s) => s.openZtcDashboardPage('integrations'))
       },
-      ...(effectiveCloudCompat
-        ? [
-            {
-              id: 'automations',
-              label: t('pelago.nav.schedules', 'Schedules'),
-              active: activeView === 'automations',
-              onClick: () => runNav((s) => s.openAutomationsPage())
-            }
-          ]
-        : []),
       {
         id: 'skills',
         label: t('pelago.nav.skills', 'Skills'),

@@ -208,6 +208,10 @@ export async function fetchChangelog(
       release: {
         title: entry.titleEn,
         description: entry.descriptionEn,
+        chinese: {
+          'zh-Hans': { title: entry.titleZh, description: entry.descriptionZh },
+          'zh-Hant': { title: entry.titleZhHant, description: entry.descriptionZhHant }
+        },
         releaseNotesUrl: entry.releaseNotesUrl
       },
       releasesBehind

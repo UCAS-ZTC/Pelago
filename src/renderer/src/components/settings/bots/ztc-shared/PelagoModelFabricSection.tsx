@@ -15,6 +15,7 @@ import type {
   ModelFabricProvider,
   ModelFabricRouteGroup
 } from '../../../../../../shared/model-fabric/model-fabric-schemas'
+import { checkNeedsSettings } from './pelago-model-fabric-check'
 import { listModelFabricProviders } from './pelago-model-fabric-client'
 import {
   DESTRUCTIVE_TEXT_CLASS,
@@ -330,9 +331,11 @@ function ModelFabricSectionBody({
         target={target}
         onOpenChange={(open) => setAddDialog((prev) => ({ ...prev, open }))}
         onPartialSave={(saved) => upsertLocal(saved, targetKey)}
-        onCreated={(created) => {
+        onCreated={(created, check) => {
           upsertLocal(created, targetKey)
-          setSelectedId(created.id)
+          if (checkNeedsSettings(check)) {
+            setSelectedId(created.id)
+          }
         }}
       />
 

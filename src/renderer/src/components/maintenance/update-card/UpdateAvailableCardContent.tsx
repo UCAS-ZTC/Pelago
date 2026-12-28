@@ -1,8 +1,10 @@
+import { useTranslation } from 'react-i18next'
 import type { ChangelogData } from '../../../../../shared/updater/update-status-types'
 import { Button } from '../../ui/button'
 import { NoticeCloseButton } from '../../ui/notice-close-button'
 import { useAppStore } from '../../../store/index'
 import { useTranslate } from '@/i18n/use-translate'
+import { localizedRelease } from '@/lib/release-note-language'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 
 function isAnimatedGif(url: string | undefined): boolean {
@@ -46,6 +48,8 @@ export function UpdateAvailableRichContent({
   externallyManaged?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
+  const { i18n } = useTranslation()
+  const words = localizedRelease(release, i18n.resolvedLanguage ?? i18n.language)
   const showMedia =
     release.mediaUrl && !mediaFailed && !(prefersReducedMotion && isAnimatedGif(release.mediaUrl))
   return (
@@ -55,7 +59,7 @@ export function UpdateAvailableRichContent({
         onClick={onClose}
       />
       <h3 className="text-sm font-semibold">
-        {t('auto.components.UpdateCard.f58b5c57a6', 'New:')} {release.title}
+        {t('auto.components.UpdateCard.f58b5c57a6', 'New:')} {words.title}
       </h3>
       {showMedia && (
         <div className="relative overflow-hidden rounded-md">
@@ -76,7 +80,7 @@ export function UpdateAvailableRichContent({
         </div>
       )}
       <p className="text-sm text-muted-foreground">
-        {release.description}
+        {words.description}
         {releasesBehind !== null && releasesBehind > 1 && (
           <>
             {' '}

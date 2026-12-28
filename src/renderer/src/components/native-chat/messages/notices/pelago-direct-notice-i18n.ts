@@ -140,7 +140,7 @@ export function localizePelagoDirectTurnNotice(text: string, t: Translate): stri
   if (fallbackMatch?.[1]) {
     return t(
       'pelago.direct.plainChatFallbackNotice',
-      'Model "{{model}}" does not support native tool calling. Automatically switched to plain-chat mode; select a tool-capable model in Model Routing Center when you need file, web, or collaboration tools.',
+      'The model “{{model}}” cannot use tools, so this chat is text only: no files, web or teamwork. To use them, choose another model in Model Routing Center.',
       { model: fallbackMatch[1] }
     )
   }
@@ -148,7 +148,7 @@ export function localizePelagoDirectTurnNotice(text: string, t: Translate): stri
   if (chatOnlyMatch?.[1]) {
     return t(
       'pelago.direct.chatOnlyConfiguredNotice',
-      'Model "{{model}}" is configured or detected as chat-only (no native tool calling). Running without workspace or web tools.',
+      'The model “{{model}}” is set to text chat only: it cannot open files or the web here. To do that, choose another model in Model Routing Center.',
       { model: chatOnlyMatch[1] }
     )
   }
