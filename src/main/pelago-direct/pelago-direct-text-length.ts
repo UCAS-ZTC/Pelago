@@ -12,7 +12,7 @@ function lengthOf(text: string): string {
  *  A length limit usually leaves the title out, so a text with headings gets both numbers. */
 export function describeTextLength(text: string): string {
   const body = text.replace(HEADING_LINE_RE, '')
-  return body === text
-    ? lengthOf(text)
-    : `${lengthOf(text)}; without heading lines: ${lengthOf(body)}`
+  const length =
+    body === text ? lengthOf(text) : `${lengthOf(text)}; without heading lines: ${lengthOf(body)}`
+  return `counted exactly, no need to recount: ${length}`
 }
