@@ -185,7 +185,7 @@ export function PelagoTeamOrgNodeRow({
               <span className="flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-destructive px-1 text-3xs font-semibold text-destructive-foreground tabular-nums">
                 {taskBadge!.stalled}
                 <span className="sr-only">
-                  {t('ztc.org.pyramid.stalledSr', ' active tasks (stalled)')}
+                  {t('ztc.org.pyramid.stalledSr', ' active tasks (some without progress)')}
                 </span>
               </span>
             ) : unreadActive ? (

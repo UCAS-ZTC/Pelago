@@ -91,10 +91,10 @@ export function PelagoHomeBentoSideStack({
 
   const mixAriaLabel =
     tierShares.length > 0
-      ? `${t('ztc.home.bento.finopsTitle', 'Model Mix & FinOps')}: ${tierShares
+      ? `${t('ztc.home.bento.finopsTitle', 'Model use and cost')}: ${tierShares
           .map((s) => `${tierLabel(s.tier)} ${s.label}`)
           .join(', ')}`
-      : t('ztc.home.bento.finopsTitle', 'Model Mix & FinOps')
+      : t('ztc.home.bento.finopsTitle', 'Model use and cost')
 
   return (
     <div
@@ -189,7 +189,7 @@ export function PelagoHomeBentoSideStack({
             <p className="px-1 pt-0.5 text-center text-2xs text-muted-foreground">
               {t(
                 'ztc.home.bento.noDeptsYet',
-                'No {{unit}} units yet — build your pyramid in Organization.',
+                'No {{unit}} yet. You can add one in Organization.',
                 { unit: terms.departmentLabel }
               )}
             </p>
@@ -214,20 +214,20 @@ export function PelagoHomeBentoSideStack({
 
       {showFinopsCard ? (
         <section
-          aria-label={t('ztc.home.bento.finopsTitle', 'Model Mix & FinOps')}
+          aria-label={t('ztc.home.bento.finopsTitle', 'Model use and cost')}
           className="pelago-surface-card flex flex-col justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-xs"
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
               <Coins className="size-3.5 text-muted-foreground" aria-hidden />
-              <span>{t('ztc.home.bento.finopsTitle', 'Model Mix & FinOps')}</span>
+              <span>{t('ztc.home.bento.finopsTitle', 'Model use and cost')}</span>
             </div>
             <Badge variant="secondary">{t('ztc.home.bento.window7d', '7d')}</Badge>
           </div>
 
           {offline ? (
             <p className="rounded-lg border border-dashed border-border/80 bg-muted/20 px-3 py-3 text-center text-2xs text-muted-foreground">
-              {t('ztc.home.bento.finopsOffline', 'Connect host to view live 7-day routing spend.')}
+              {t('ztc.home.bento.finopsOffline', 'Connect the host to see the cost of the last 7 days.')}
             </p>
           ) : hasRealFinops && finops ? (
             <div className="flex flex-col gap-2.5">
@@ -299,11 +299,11 @@ export function PelagoHomeBentoSideStack({
               {finopsError === 'upgrade'
                 ? t(
                     'ztc.finops.upgradeRequired',
-                    'This remote host needs Pelago v0.0.4 or newer to view model FinOps.'
+                    'This remote host needs Pelago v0.0.4 or newer to show model use.'
                   )
                 : t(
                     'ztc.home.bento.finopsUnavailable',
-                    'Could not load 7-day routing metrics right now.'
+                    'The use of the last 7 days cannot be loaded right now.'
                   )}
             </p>
           )}
@@ -311,7 +311,7 @@ export function PelagoHomeBentoSideStack({
           <div className="flex items-center justify-between gap-2">
             <span className="text-3xs text-muted-foreground tabular-nums">
               {hasRealFinops && finops
-                ? t('ztc.home.bento.callsCount', '{{count}} routed calls', {
+                ? t('ztc.home.bento.callsCount', '{{count}} model calls', {
                     count: finops.totalCalls
                   })
                 : null}

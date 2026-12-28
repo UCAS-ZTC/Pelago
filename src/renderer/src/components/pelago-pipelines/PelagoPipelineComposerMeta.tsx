@@ -302,7 +302,7 @@ export function PelagoPipelineComposerMeta({
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-3xs font-medium text-muted-foreground">
-                {t('pelago.pipelines.catchUpLabel', 'Wake Catch-Up:')}
+                {t('pelago.pipelines.catchUpLabel', 'Run after a missed time:')}
               </span>
               {CATCH_UP_OPTIONS.map((opt) => (
                 <Button

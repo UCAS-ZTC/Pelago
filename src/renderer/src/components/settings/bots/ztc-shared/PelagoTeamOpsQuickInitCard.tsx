@@ -104,7 +104,7 @@ export function PelagoTeamOpsQuickInitCard({
             toast.success(
               t(
                 'w35.quickInit.appliedToast',
-                'Team ops baseline initialized: starter guidelines saved and quiet Daily Briefing enabled.'
+                'Team rules are saved and the daily report is on.'
               )
             )
           }
@@ -112,7 +112,7 @@ export function PelagoTeamOpsQuickInitCard({
           toast.error(
             err instanceof Error
               ? err.message
-              : t('w35.quickInit.failedToast', 'Could not initialize team operations baseline.')
+              : t('w35.quickInit.failedToast', 'Could not set up the team rules.')
           )
         }
       },
@@ -153,7 +153,7 @@ export function PelagoTeamOpsQuickInitCard({
           ) : (
             <Sparkles className="size-3.5" aria-hidden />
           )}
-          <span>{t('w35.quickInit.action', 'Initialize Baseline')}</span>
+          <span>{t('w35.quickInit.action', 'Set up rules')}</span>
         </Button>
         <Button
           type="button"

@@ -186,7 +186,7 @@ describe('ArtifactsPage standalone local verified artifacts browser', () => {
     expect(screen.getByText('Unverified')).toBeTruthy()
 
     // Inspect opens PelagoEvidenceDrawer with the artifact id.
-    fireEvent.click(screen.getByRole('button', { name: /Inspect/i }))
+    fireEvent.click(screen.getByRole('button', { name: /See sources/i }))
     expect(screen.getByTestId('evidence-drawer').textContent).toBe('Q1 Revenue Audit:art-q1-report')
 
     // Delete opens confirmation dialog and invokes pelago.artifacts.remove.
@@ -206,7 +206,7 @@ describe('ArtifactsPage standalone local verified artifacts browser', () => {
     })
   })
 
-  it('runs 0-Token Verify from the manual local-file dialog and opens PelagoEvidenceDrawer immediately', async () => {
+  it('runs the local quote check from the manual local-file dialog and opens PelagoEvidenceDrawer immediately', async () => {
     const created = makeFullArtifact('art-manual-verify', 'Q1 Memo Check', 'docs/memo.md')
     mocks.listArtifacts.mockResolvedValue({ artifacts: [] })
     mocks.verifyArtifact.mockResolvedValue({ artifact: created })
@@ -256,7 +256,7 @@ describe('ArtifactsPage standalone local verified artifacts browser', () => {
     })
   })
 
-  it('runs AI Grounded Extract from the manual dialog and opens PelagoEvidenceDrawer', async () => {
+  it('runs Extract with AI from the manual dialog and opens PelagoEvidenceDrawer', async () => {
     const extracted = makeFullArtifact('art-manual-extract', 'board.pdf', 'board.pdf')
     mocks.listArtifacts.mockResolvedValue({ artifacts: [] })
     mocks.extractArtifact.mockResolvedValue({ artifact: extracted })
@@ -272,7 +272,7 @@ describe('ArtifactsPage standalone local verified artifacts browser', () => {
     })
 
     fireEvent.click(screen.getAllByRole('button', { name: /Verify \/ Extract File/i })[0]!)
-    fireEvent.click(screen.getByRole('tab', { name: /AI Grounded Extract/i }))
+    fireEvent.click(screen.getByRole('tab', { name: /Extract with AI and cite/i }))
     fireEvent.change(screen.getByLabelText(/Local file path/i), {
       target: { value: '/tmp/board.pdf' }
     })
@@ -282,7 +282,7 @@ describe('ArtifactsPage standalone local verified artifacts browser', () => {
     fireEvent.change(screen.getByLabelText(/Schema categories/i), {
       target: { value: 'metric, date' }
     })
-    fireEvent.click(screen.getByRole('button', { name: /Extract & ground/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Extract and cite/i }))
 
     await waitFor(() => {
       expect(mocks.extractArtifact).toHaveBeenCalledWith(
@@ -485,7 +485,7 @@ describe('ArtifactsPage standalone local verified artifacts browser', () => {
     })
 
     fireEvent.click(screen.getAllByRole('button', { name: /Verify \/ Extract File/i })[0]!)
-    fireEvent.click(screen.getByRole('tab', { name: /AI Grounded Extract/i }))
+    fireEvent.click(screen.getByRole('tab', { name: /Extract with AI and cite/i }))
     fireEvent.click(screen.getByRole('radio', { name: /Paste Text/i }))
     fireEvent.change(screen.getByLabelText(/Source text/i), {
       target: { value: 'Q4 revenue hit $8.5M with 22% YoY growth.' }
@@ -497,7 +497,7 @@ describe('ArtifactsPage standalone local verified artifacts browser', () => {
       target: { value: 'Extract revenue and growth' }
     })
     fireEvent.click(screen.getByRole('radio', { name: /Frontier/i }))
-    fireEvent.click(screen.getByRole('button', { name: /Extract & ground/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Extract and cite/i }))
 
     await waitFor(() => {
       expect(mocks.extractArtifact).toHaveBeenCalledWith(

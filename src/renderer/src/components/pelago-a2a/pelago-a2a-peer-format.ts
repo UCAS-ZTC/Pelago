@@ -125,11 +125,11 @@ export function formatA2aPingSummary(
   const transport = card?.capabilities.streaming
     ? t('pelago.a2a.transportSse', 'SSE streaming')
     : t('pelago.a2a.transportJsonRpc', 'JSON-RPC')
-  return t(
-    'pelago.a2a.pingSummary',
-    'Online · {{ms}}ms · {{skills}} skill(s) · {{transport}} (0-cost Agent Card check)',
-    { ms: latencyMs, skills: skillCount, transport }
-  )
+  return t('pelago.a2a.pingSummary', 'Online · {{ms}}ms · {{skills}} skill(s) · {{transport}}', {
+    ms: latencyMs,
+    skills: skillCount,
+    transport
+  })
 }
 
 /** Formats both `task.status.message.parts` and `task.artifacts` so test runs display full deliverables. */

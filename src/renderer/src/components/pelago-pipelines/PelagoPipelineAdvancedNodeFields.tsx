@@ -144,7 +144,7 @@ export function PelagoPipelineRemoteStepFields({
             >
               <SelectTrigger size="sm" density="compact" className="h-7">
                 <SelectValue
-                  placeholder={t('pelago.pipelines.pickA2aPeer', 'Select A2A peer...')}
+                  placeholder={t('pelago.pipelines.pickA2aPeer', 'Choose a partner team…')}
                 />
               </SelectTrigger>
               <SelectContent>
@@ -234,7 +234,7 @@ export function PelagoPipelineRemoteStepFields({
           <span className="text-3xs text-muted-foreground">
             {t(
               'pelago.pipelines.remoteVerifySourceLabel',
-              'Local Source Path for 0-Token Grounding (optional)'
+              'Local file to check the result against (optional)'
             )}
           </span>
           <Input

@@ -186,7 +186,7 @@ export function usePelagoStarterPipelinesRunner({
             ),
             {
               action: {
-                label: t('pelago.home.starterPipelines.viewTrace', 'View trace'),
+                label: t('pelago.home.starterPipelines.viewTrace', 'See steps'),
                 onClick: () => {
                   if (hostIdRef.current === startedHost) {
                     handleFocusRun(res.run.runId)
@@ -200,7 +200,7 @@ export function usePelagoStarterPipelinesRunner({
             toast.error(
               err instanceof Error
                 ? err.message
-                : t('pelago.home.starterPipelines.startFailed', 'Failed to start workflow.')
+                : t('pelago.home.starterPipelines.startFailed', 'Could not start the pipeline.')
             )
           }
         }

@@ -79,7 +79,7 @@ export function PelagoA2aPeerRow(props: {
             disabled={disabled}
             title={t(
               'pelago.a2a.pingZeroCostTooltip',
-              'Zero-cost reachability check via Agent Card (does not invoke remote LLM skills)'
+              'Checks that the other side can be reached. It does not run their model and costs nothing'
             )}
             onClick={props.onPing}
           >

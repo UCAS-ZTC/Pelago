@@ -138,7 +138,7 @@ export function PelagoLocalArtifactRow({
       <div className="flex shrink-0 items-center gap-1">
         <Button type="button" variant="ghost" size="xs" onClick={onInspect}>
           <Eye className="size-3.5" aria-hidden />
-          {t('pelago.artifacts.inspect', 'Inspect')}
+          {t('pelago.artifacts.inspect', 'See sources')}
         </Button>
         <Button
           type="button"
@@ -245,7 +245,7 @@ export function PelagoLocalArtifactDeleteDialog({
           <DialogDescription>
             {t(
               'pelago.artifacts.deleteConfirmBody',
-              '“{{title}}” and its local grounding snapshot will be permanently removed from this computer.',
+              '“{{title}}” and its saved source text will be permanently removed from this computer.',
               { title: target?.title ?? '' }
             )}
           </DialogDescription>

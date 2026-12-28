@@ -7,13 +7,34 @@ export const ZTC_LOCAL_WEBHOOK_DEFAULT_PORT = 47831
 export const ZTC_LOCAL_WEBHOOK_DEFAULT_TOPIC = 'local.webhook'
 
 const BUILT_IN_EVENT_TRIGGER_FALLBACKS: Readonly<Record<string, string>> = {
+  'automation.completed': 'Scheduled task finished',
+  'automation.failed': 'Scheduled task failed',
+  'bot.turn.completed': 'Employee replied',
+  'bot.turn.failed': 'Employee reply failed',
+  'worker.done': 'Background task finished',
+  'worker.failed': 'Background task failed',
+  'bot.item.changed': 'Employee task updated',
+  'card.action': 'Card button clicked',
+  'local.webhook': 'Notice from a local program',
+  'local.git.changed': 'Local code changed',
+  'local.pr.checks_finished': 'Pull request checks finished',
+  'bot.custom': 'Custom event',
+  'delegation.assigned': 'Delegated task sent',
+  'delegation.reported': 'Delegated task reported',
+  'delegation.failed': 'Delegated task failed',
+  'delegation.escalated': 'Help asked from manager',
+  'delegation.rejected': 'Sent back by manager',
+  'delegation.stalled': 'Delegated task without progress',
+  'delegation.accepted': 'Accepted by manager',
+  'delegation.canceled': 'Delegated task canceled',
+  'delegation.batch.completed': 'Whole batch finished',
   'pipeline.run.started': 'Pipeline Started',
   'pipeline.run.completed': 'Pipeline Completed',
   'pipeline.run.failed': 'Pipeline Failed',
   'pipeline.run.paused': 'Pipeline Paused',
   'pipeline.run.canceled': 'Pipeline Canceled',
   'pipeline.step.completed': 'Pipeline Step Completed',
-  'pipeline.gate.failed': 'Pipeline Gate Missed'
+  'pipeline.gate.failed': 'Pipeline check not passed'
 }
 
 export function translateEventTriggerLabel(t: Translate, eventType: string): string {
@@ -21,6 +42,18 @@ export function translateEventTriggerLabel(t: Translate, eventType: string): str
     `ztc.events.editor.triggerLabels.${eventType}`,
     BUILT_IN_EVENT_TRIGGER_FALLBACKS[eventType] ?? eventType
   )
+}
+
+export type EventTriggerChip = { label: string; eventTypes: string }
+
+/** Short chips for a rule template: each name once, with the exact event names kept for the tooltip. */
+export function eventTriggerChips(t: Translate, eventTypes: readonly string[]): EventTriggerChip[] {
+  const byLabel = new Map<string, string[]>()
+  for (const eventType of eventTypes) {
+    const label = translateEventTriggerLabel(t, eventType.replace(/\.\*$/, ''))
+    byLabel.set(label, [...(byLabel.get(label) ?? []), eventType])
+  }
+  return [...byLabel].map(([label, types]) => ({ label, eventTypes: types.join(', ') }))
 }
 
 export function resolveWebhookCurlPlatform(override?: NodeJS.Platform | null): NodeJS.Platform {
@@ -91,7 +124,7 @@ export function createInitialRuleDraft(
 export function createEmptyRoute(defaultBotId: string, t: Translate): ZtcEventRoute {
   return {
     id: `route-${Date.now().toString(36).slice(-4)}`,
-    name: t('ztc.events.editor.route.emptyRouteName', 'Wake Bot on Match'),
+    name: t('ztc.events.editor.route.emptyRouteName', 'Ask an employee when the conditions match'),
     when: { path: 'result.ok', op: '=', value: false },
     action: {
       kind: 'wake_bot',
@@ -111,12 +144,12 @@ export function buildZtcEventPresets(
 ): { label: string; draft: ZtcRuleDraft }[] {
   return [
     {
-      label: t('ztc.events.editor.presetEval', 'Eval regression → Update summary and wake employee'),
+      label: t('ztc.events.editor.presetEval', 'Low task score: ask an employee to look'),
       draft: {
-        name: t('ztc.events.editor.route.presetEvalName', 'Eval Return Router'),
+        name: t('ztc.events.editor.route.presetEvalName', 'Tell an employee when a task scores low'),
         description: t(
           'ztc.events.editor.route.presetEvalDesc',
-          'Update the summary card with the latest score (0 tokens) and wake an employee if the score is below 90.'
+          'After each scheduled task, its score goes on a Home card at no model cost. Below 90, an employee is asked to find out why. The task result must contain a score.'
         ),
         eventTypes: ['automation.completed'],
         matchMode: 'all',
@@ -127,7 +160,7 @@ export function buildZtcEventPresets(
             id: 'upsert-eval-card',
             name: t(
               'ztc.events.editor.route.presetEvalRoute1',
-              'Update Eval Summary card on Dashboard (0-token)'
+              'Put the score on a Home card'
             ),
             action: {
               kind: 'upsert_card',
@@ -135,19 +168,19 @@ export function buildZtcEventPresets(
               shared: true,
               titleTemplate: t(
                 'ztc.events.editor.route.presetEvalCardTitle',
-                'Eval Summary · {{payload.automationName}}'
+                'Task score · {{payload.automationName}}'
               ),
               statusTemplate: 'ok',
               markdownTemplate: t(
                 'ztc.events.editor.route.presetEvalDetail',
-                'Run `{{payload.runId}}` finished with score **{{result.score}}** (`{{result.status}}`).'
+                'The run (`{{payload.runId}}`) finished with a score of **{{result.score}}** and status `{{result.status}}`.'
               ),
               tags: ['eval', 'metrics']
             }
           },
           {
             id: 'wake-on-regression',
-            name: t('ztc.events.editor.route.presetEvalRoute2', 'Wake bot when result.score < 90'),
+            name: t('ztc.events.editor.route.presetEvalRoute2', 'Below 90, ask an employee to look'),
             when: { path: 'result.score', op: '<', value: 90 },
             action: {
               kind: 'wake_bot',
@@ -162,12 +195,12 @@ export function buildZtcEventPresets(
       }
     },
     {
-      label: t('ztc.events.editor.presetWorker', 'Worker Failed -> Triage Bot'),
+      label: t('ztc.events.editor.presetWorker', 'Background task failed: ask an employee to look'),
       draft: {
-        name: t('ztc.events.editor.route.presetWorkerName', 'Worker Failure Triage'),
+        name: t('ztc.events.editor.route.presetWorkerName', 'Tell an employee when a background task fails'),
         description: t(
           'ztc.events.editor.route.presetWorkerDesc',
-          'Wake a specialist bot immediately whenever a background worker fails.'
+          'When a background task fails, the employee you choose gets the error summary right away and looks into it.'
         ),
         eventTypes: ['worker.failed'],
         matchMode: 'first',
@@ -176,7 +209,7 @@ export function buildZtcEventPresets(
         routes: [
           {
             id: 'triage-worker',
-            name: t('ztc.events.editor.route.presetWorkerRoute', 'Wake triage bot'),
+            name: t('ztc.events.editor.route.presetWorkerRoute', 'Ask an employee to look'),
             action: {
               kind: 'wake_bot',
               botId: triageBotId,
@@ -190,12 +223,12 @@ export function buildZtcEventPresets(
       }
     },
     {
-      label: t('ztc.events.editor.presetWebhook', 'Local Webhook -> Live Card'),
+      label: t('ztc.events.editor.presetWebhook', 'Another program sends data: update a card'),
       draft: {
-        name: t('ztc.events.editor.route.presetWebhookName', 'Local Webhook -> Live Card'),
+        name: t('ztc.events.editor.route.presetWebhookName', 'Update a card with data from another program'),
         description: t(
           'ztc.events.editor.route.presetWebhookDesc',
-          'Auto-create and update a shared live card at 0 LLM cost whenever a local script posts JSON.'
+          'When a script or program on your computer sends data, a Home card is created or updated at no model cost. Turn on receiving below first.'
         ),
         eventTypes: ['local.webhook', 'local.webhook.*'],
         matchMode: 'all',
@@ -206,7 +239,7 @@ export function buildZtcEventPresets(
             id: 'upsert-from-webhook',
             name: t(
               'ztc.events.editor.route.presetWebhookRoute',
-              'Upsert live card from webhook payload'
+              'Update the card with the data received'
             ),
             action: {
               kind: 'upsert_card',
@@ -214,7 +247,7 @@ export function buildZtcEventPresets(
               shared: true,
               titleTemplate: t(
                 'ztc.events.editor.route.presetWebhookCardTitle',
-                'Local Webhook · {{event.type}}'
+                'From a local program · {{event.type}}'
               ),
               statusTemplate: 'ok',
               markdownTemplate: t(
@@ -228,15 +261,15 @@ export function buildZtcEventPresets(
       }
     },
     {
-      label: t('ztc.events.editor.presetHierarchy', 'Delegation Fail/Stall -> Alert Card'),
+      label: t('ztc.events.editor.presetHierarchy', 'Delegated task in trouble: note it on a card'),
       draft: {
         name: t(
           'ztc.events.editor.route.presetHierarchyName',
-          'Delegation Failure / Stall → Live Alert Card'
+          'Note delegated tasks in trouble on a card'
         ),
         description: t(
           'ztc.events.editor.route.presetHierarchyDesc',
-          'Record failed, stalled, or escalated subordinate delegations on a shared Live Alert Card (managers are already notified automatically by the Delegation Supervisor).'
+          'When a delegated task fails, stops making progress or needs a manager, it is noted on a Home card. The direct manager is told separately and automatically.'
         ),
         eventTypes: ['delegation.failed', 'delegation.stalled', 'delegation.escalated'],
         matchMode: 'first',
@@ -247,7 +280,7 @@ export function buildZtcEventPresets(
             id: 'upsert-delegation-alert-card',
             name: t(
               'ztc.events.editor.route.presetHierarchyRoute',
-              'Update shared Delegation Alert card (0-token)'
+              'Update the alert card'
             ),
             action: {
               kind: 'upsert_card',
@@ -255,12 +288,12 @@ export function buildZtcEventPresets(
               shared: true,
               titleTemplate: t(
                 'ztc.events.editor.route.presetHierarchyCardTitle',
-                'Delegation Alert · {{event.type}}'
+                'Delegated task alert · {{event.type}}'
               ),
               statusTemplate: 'error',
               markdownTemplate: t(
                 'ztc.events.editor.route.presetHierarchyPrompt',
-                'Subordinate **{{payload.actor.name}}** triggered `{{event.type}}` on delegation `{{payload.delegationId}}`.\n\nDetail: {{result}}'
+                'The task of {{payload.actor.name}} (`{{payload.delegationId}}`) has a problem: `{{event.type}}`.\n\nDetails: {{result}}\n\nYou can retry it or give it to someone else.'
               ),
               tags: ['delegation', 'alert']
             }

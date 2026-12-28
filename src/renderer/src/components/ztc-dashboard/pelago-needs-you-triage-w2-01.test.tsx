@@ -38,7 +38,11 @@ vi.mock('../pelago-org/pelago-org-client', () => ({
 }))
 
 import { PelagoNeedsYouInbox } from './PelagoNeedsYouInbox'
-import { filterPelagoCards, isQuietHeartbeatBriefingCard } from './pelago-dashboard-card-filter'
+import {
+  filterPelagoCards,
+  isQuietHeartbeatBriefingCard,
+  readerCardTags
+} from './pelago-dashboard-card-filter'
 import type { ZtcCardRecord } from '../../../../shared/ztc-cards/ztc-card-types'
 
 function makeOrgState(): PelagoOrgStateSnapshot {
@@ -252,5 +256,11 @@ describe('PelagoNeedsYouInbox W2-01 3-tier triage', () => {
 
     const filtered = filterPelagoCards([baseCard, realCard, pinnedPatrolCard], 'all', null, '')
     expect(filtered.map((c) => c.cardId)).toEqual(['card-q3', 'card-patrol-pinned'])
+  })
+})
+
+describe('card tags shown to the reader', () => {
+  it('leaves out the tags Pelago writes for itself', () => {
+    expect(readerCardTags(['directive', 'briefing', 'zero-token', 'sales'])).toEqual(['sales'])
   })
 })

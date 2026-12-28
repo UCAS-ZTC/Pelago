@@ -248,9 +248,8 @@ export function PelagoHomeBentoView(props: {
     activeRuleCount > 0 ||
     recentEventCount > 0
   const showEfficiency =
-    Boolean(orgState) &&
-    (Boolean(orgState?.delegations.some((d) => d.status !== 'canceled')) ||
-      (showOverview && (orgState?.departments?.length ?? 0) > 0))
+    (orgState?.departments?.length ?? 0) > 0 &&
+    (showOverview || Boolean(orgState?.delegations.some((d) => d.status !== 'canceled')))
 
   const cardsSection = (
     <PelagoCardsSection

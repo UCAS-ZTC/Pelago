@@ -96,7 +96,7 @@ export function PelagoStatsFinopsSection({
               /method_not_found|unknown method/i.test(msg)
                 ? t(
                     'ztc.finops.upgradeRequired',
-                    'This remote host needs Pelago v0.0.4 or newer to view model FinOps.'
+                    'This remote host needs Pelago v0.0.4 or newer to show model use.'
                   )
                 : msg ||
                     t('pelago.stats.finopsLoadFailed', 'Could not load Model Routing Center FinOps.')
@@ -233,7 +233,7 @@ export function PelagoStatsFinopsSection({
             variant="ghost"
             size="icon-xs"
             disabled={loading}
-            aria-label={t('ztc.finops.refreshAria', 'Refresh FinOps summary')}
+            aria-label={t('ztc.finops.refreshAria', 'Refresh model use')}
             onClick={() => void loadSummary(windowDays, scope)}
           >
             <RefreshCw

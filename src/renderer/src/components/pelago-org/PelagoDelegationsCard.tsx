@@ -67,7 +67,7 @@ export function PelagoDelegationsCard({
               setReworkFeedback('')
             }
             toast.success(
-              t('ztc.org.delegation.reworkSent', 'Rework feedback sent to subordinate session.')
+              t('ztc.org.delegation.reworkSent', 'Your feedback was sent to the employee.')
             )
           } else if (action === 'cancel') {
             toast.success(
@@ -103,12 +103,12 @@ export function PelagoDelegationsCard({
             <Activity className="mt-0.5 size-4 shrink-0 text-ztc-chart-2" aria-hidden />
             <div className="min-w-0 flex-1">
               <CardTitle className="break-words">
-                {t('ztc.org.delegation.title', 'Event-Driven Delegation Supervision (Zero-Token)')}
+                {t('ztc.org.delegation.title', 'Delegated tasks')}
               </CardTitle>
               <CardDescription className="break-words">
                 {t(
                   'ztc.org.delegation.desc',
-                  'Tracks every top-down directive. Silent completions are auto-harvested and failures bubble up to superiors immediately without polling bots.'
+                  'See how far each delegated task has got. If an employee stops without reporting, Pelago collects the result. If a task fails, the direct manager is told right away.'
                 )}
               </CardDescription>
             </div>
@@ -132,7 +132,7 @@ export function PelagoDelegationsCard({
             <p className="py-3 text-center text-xs text-muted-foreground">
               {t(
                 'ztc.org.delegation.empty',
-                'No delegations yet. Click "Dispatch" on any employee above or let your Chief of Staff dispatch tasks.'
+                'No delegated tasks yet. Click “Dispatch” on an employee above or let your Chief of Staff hand out work. Progress appears here.'
               )}
             </p>
           ) : (

@@ -78,7 +78,7 @@ export function PelagoDashboardPageHeader({
               variant={showOverview ? 'secondary' : 'outline'}
               onClick={onToggleOverview}
             >
-              {t('ztc.commandCenter.tasksAndRoutines', 'Tasks & Routines')}
+              {t('ztc.commandCenter.tasksAndRoutines', 'Tasks & schedules')}
             </Button>
           ) : null}
           {isTeam ? (

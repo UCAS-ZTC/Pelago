@@ -325,7 +325,7 @@ export function PelagoBriefingScheduleDialog({
                 onClick={() => updateMode('zero_token')} className="min-w-0 justify-start"
               >
                 <Zap className="size-3.5 shrink-0" aria-hidden />
-                <span className="truncate">{t('pelago.digest.modeZeroToken', 'Zero-Token Quick Counts')}</span>
+                <span className="truncate">{t('pelago.digest.modeZeroToken', 'Counts only (no AI)')}</span>
               </Button>
             </div>
           </div>

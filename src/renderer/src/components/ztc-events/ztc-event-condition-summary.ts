@@ -97,16 +97,16 @@ function summarizeNode(node: unknown, depth = 0): EventConditionSummary | null {
 
 export function summarizeZtcEventCondition(cond: unknown, t: Translate): EventConditionSummary {
   if (cond === undefined) {
-    const text = t('pelago.events.flow.alwaysMatch', 'Any payload')
+    const text = t('pelago.events.flow.alwaysMatch', 'Always')
     return { kind: 'any', display: text, full: text }
   }
   const parsed = summarizeNode(cond)
   if (!parsed || parsed.kind === 'never') {
-    const text = t('pelago.events.flow.neverMatch', 'Never matches')
+    const text = t('pelago.events.flow.neverMatch', 'Never')
     return { kind: 'never', display: text, full: text }
   }
   if (parsed.kind === 'any') {
-    const text = t('pelago.events.flow.alwaysMatch', 'Any payload')
+    const text = t('pelago.events.flow.alwaysMatch', 'Always')
     return { kind: 'any', display: text, full: text }
   }
   return parsed

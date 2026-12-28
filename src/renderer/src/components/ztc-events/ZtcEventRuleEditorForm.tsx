@@ -307,7 +307,7 @@ export function ZtcEventRuleEditorForm({
             onChange={(e) => setDraft((p) => ({ ...p, name: e.target.value }))}
             placeholder={t(
               'ztc.events.editor.ruleNamePlaceholder',
-              'e.g. Route Eval Result to Bot'
+              'For example: ask an employee when the score is below 90'
             )}
           />
         </div>

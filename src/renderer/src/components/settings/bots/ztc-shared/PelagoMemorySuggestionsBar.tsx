@@ -200,7 +200,7 @@ export function PelagoMemorySuggestionsBar({
             toast.info(
               t(
                 'ztc.shared.memory.consolidateNoSignals',
-                'No new verified IM, delegation, pipeline, or war-room signals found yet.'
+                'Nothing new worth remembering yet.'
               )
             )
           } else {
@@ -294,7 +294,7 @@ export function PelagoMemorySuggestionsBar({
             <p className="text-2xs text-muted-foreground">
               {t(
                 'ztc.shared.memory.suggestionsDesc',
-                'Automatically distills verified Feishu/Telegram owner instructions, accepted delegations, completed pipelines, and war-room conclusions into reviewable company & department facts.'
+                'Pelago looks for things worth remembering in your Feishu or Telegram instructions, accepted tasks, finished pipelines and war-room conclusions. Nothing is saved until you approve it.'
               )}
             </p>
           </div>

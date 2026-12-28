@@ -122,7 +122,7 @@ export function PelagoBriefingHeader({
           onClick={onToggleOverview}
         >
           <ListTodo className="size-3.5" aria-hidden />
-          <span>{t('ztc.commandCenter.tasksAndRoutines', 'Tasks & Routines')}</span>
+          <span>{t('ztc.commandCenter.tasksAndRoutines', 'Tasks & schedules')}</span>
         </Button>
         <Button
           type="button"

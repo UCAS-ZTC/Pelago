@@ -37,7 +37,7 @@ const ACTION_FALLBACKS: Record<PelagoGovernanceAction, string> = {
   'pipeline.upsert': 'Save SOP Pipeline',
   'pipeline.toggle': 'Toggle SOP Pipeline',
   'pipeline.delete': 'Delete SOP Pipeline',
-  'pipeline.gate_approval': 'Approve SOP Pipeline Gate',
+  'pipeline.gate_approval': 'Decide whether an SOP pipeline continues',
   'im.outbound_file_blocked': 'Blocked IM Outbound File',
   'exec.file_write': 'Write Project / Shared File',
   'exec.file_delete': 'Delete File',

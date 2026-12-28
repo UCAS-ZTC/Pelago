@@ -14,7 +14,7 @@ export function buildRiskTriageBranchRoot(
       {
         id: 'triage-score',
         kind: 'agent_step',
-        title: t('pelago.pipelines.bp.risk.scoreTitle', 'Score Daily Risk Signals'),
+        title: t('pelago.pipelines.bp.risk.scoreTitle', 'Look for risks today'),
         botTarget: roles.analyst ?? '$chief',
         executionMode: 'delegation',
         personaMode: 'inherit',
@@ -27,7 +27,7 @@ export function buildRiskTriageBranchRoot(
       {
         id: 'triage-schema-gate',
         kind: 'gate_step',
-        title: t('pelago.pipelines.bp.risk.schemaGateTitle', '0-Token Risk Schema Gate'),
+        title: t('pelago.pipelines.bp.risk.schemaGateTitle', 'Check the result is complete'),
         gate: {
           kind: 'json_path',
           condition: { path: 'steps.triage-score.risk', op: 'in', value: ['high', 'normal'] },
@@ -38,13 +38,13 @@ export function buildRiskTriageBranchRoot(
       {
         id: 'risk-branch',
         kind: 'branch',
-        title: t('pelago.pipelines.bp.risk.branchTitle', 'High-Risk Escalation Branch'),
+        title: t('pelago.pipelines.bp.risk.branchTitle', 'Act on the level of risk'),
         when: { path: 'steps.triage-score.risk', op: '=', value: 'high' },
         thenSteps: [
           {
             id: 'chief-escalate',
             kind: 'agent_step',
-            title: t('pelago.pipelines.bp.risk.escalateTitle', 'Chief Escalation Plan'),
+            title: t('pelago.pipelines.bp.risk.escalateTitle', 'Chief of Staff writes a plan'),
             botTarget: roles.chief ?? '$chief',
             executionMode: 'direct_http',
             tier: 'balanced',
@@ -55,14 +55,14 @@ export function buildRiskTriageBranchRoot(
                 kind: 'upsert_card',
                 cardId: 'sop-daily-risk-triage',
                 shared: true,
-                titleTemplate: t('pelago.pipelines.bp.risk.highCardTitle', 'Daily Risk Triage · HIGH RISK'),
+                titleTemplate: t('pelago.pipelines.bp.risk.highCardTitle', 'Daily risk check · High risk'),
                 statusTemplate: 'error',
                 markdownTemplate: '{{prev.summary}}',
                 tags: ['risk', 'escalation', 'sop']
               },
               {
                 kind: 'notify_im',
-                titleTemplate: t('pelago.pipelines.bp.risk.imTitle', 'High-Risk Triage Alert'),
+                titleTemplate: t('pelago.pipelines.bp.risk.imTitle', 'High risk found'),
                 messageTemplate: '{{prev.summary}}',
                 severity: 'critical'
               }
@@ -73,7 +73,7 @@ export function buildRiskTriageBranchRoot(
           {
             id: 'quiet-digest',
             kind: 'agent_step',
-            title: t('pelago.pipelines.bp.risk.digestTitle', 'Publish Quiet Digest'),
+            title: t('pelago.pipelines.bp.risk.digestTitle', 'Leave a short note'),
             botTarget: roles.analyst ?? '$chief',
             executionMode: 'direct_http',
             tier: 'economy',
@@ -83,7 +83,7 @@ export function buildRiskTriageBranchRoot(
                 kind: 'upsert_card',
                 cardId: 'sop-daily-risk-triage',
                 shared: true,
-                titleTemplate: t('pelago.pipelines.bp.risk.normalCardTitle', 'Daily Risk Triage · Normal'),
+                titleTemplate: t('pelago.pipelines.bp.risk.normalCardTitle', 'Daily risk check · Normal'),
                 statusTemplate: 'ok',
                 markdownTemplate: '{{prev.summary}}',
                 tags: ['risk', 'digest', 'sop']
@@ -107,7 +107,7 @@ export function buildPartnerA2aAuditRoot(
       {
         id: 'partner-gather-if-missing',
         kind: 'branch',
-        title: t('pelago.pipelines.bp.partnerA2a.gatherBranchTitle', 'Gather Primary Material When No Source Provided'),
+        title: t('pelago.pipelines.bp.partnerA2a.gatherBranchTitle', 'Prepare material if none was given'),
         when: {
           all: [
             { any: [{ path: 'input.sourceFile', op: '!exists' }, { path: 'input.sourceFile', op: '=', value: '' }] },
@@ -118,7 +118,7 @@ export function buildPartnerA2aAuditRoot(
           {
             id: 'partner-source-gather',
             kind: 'agent_step',
-            title: t('pelago.pipelines.bp.partnerA2a.gatherTitle', 'Prepare Verifiable Source Brief'),
+            title: t('pelago.pipelines.bp.partnerA2a.gatherTitle', 'Prepare the material to check'),
             botTarget: roles.chief ?? '$chief',
             executionMode: 'delegation',
             personaMode: 'inherit',
@@ -135,7 +135,7 @@ export function buildPartnerA2aAuditRoot(
       {
         id: 'partner-verify-loop',
         kind: 'loop',
-        title: t('pelago.pipelines.bp.partnerA2a.loopTitle', 'Partner A2A Grounded Audit Loop'),
+        title: t('pelago.pipelines.bp.partnerA2a.loopTitle', 'Partner check, then source check'),
         maxIterations: 2,
         onExhausted: 'escalate',
         escalateBotTarget: '$chief',
@@ -144,7 +144,7 @@ export function buildPartnerA2aAuditRoot(
           {
             id: 'remote-partner-audit',
             kind: 'remote_agent_step',
-            title: t('pelago.pipelines.bp.partnerA2a.remoteTitle', 'Request Partner A2A Audit'),
+            title: t('pelago.pipelines.bp.partnerA2a.remoteTitle', 'Send to the partner team'),
             peerId: roles.a2aPeer?.trim() || 'a2apeer_partner',
             promptTemplate: t('pelago.pipelines.bp.partnerA2a.remotePrompt', 'Audit the submitted artifact for "{{input.topic}}" (context: {{input.context}}) and quote verbatim evidence from the provided source excerpt. {{loop.feedback}}'),
             inputTemplate: {
@@ -158,7 +158,7 @@ export function buildPartnerA2aAuditRoot(
           {
             id: 'local-grounding-gate',
             kind: 'gate_step',
-            title: t('pelago.pipelines.bp.partnerA2a.gateTitle', 'Local 0-Token Grounding Gate (>= 95%)'),
+            title: t('pelago.pipelines.bp.partnerA2a.gateTitle', 'Check sources on this computer'),
             gate: {
               kind: 'grounding',
               minGroundingRate: 0.95,
@@ -172,7 +172,7 @@ export function buildPartnerA2aAuditRoot(
       {
         id: 'chief-partner-brief',
         kind: 'agent_step',
-        title: t('pelago.pipelines.bp.partnerA2a.briefTitle', 'Chief Verified Partner Summary'),
+        title: t('pelago.pipelines.bp.partnerA2a.briefTitle', 'Chief of Staff writes the summary'),
         botTarget: roles.chief ?? '$chief',
         executionMode: 'direct_http',
         tier: 'balanced',
@@ -182,7 +182,7 @@ export function buildPartnerA2aAuditRoot(
             kind: 'upsert_card',
             cardId: 'sop-partner-a2a-audit',
             shared: true,
-            titleTemplate: t('pelago.pipelines.bp.partnerA2a.cardTitle', 'Verified Partner Audit · {{input.topic}}'),
+            titleTemplate: t('pelago.pipelines.bp.partnerA2a.cardTitle', 'Partner check result · {{input.topic}}'),
             statusTemplate: 'ok',
             markdownTemplate: '{{prev.summary}}',
             tags: ['a2a', 'grounded', 'sop'],
@@ -206,7 +206,7 @@ export function buildA2aReadOnlyBriefRoot(
       {
         id: 'a2a-brief-draft',
         kind: 'agent_step',
-        title: t('pelago.pipelines.bp.a2aReadOnly.draftTitle', 'Synthesize Read-Only Structured Brief'),
+        title: t('pelago.pipelines.bp.a2aReadOnly.draftTitle', 'Write the answer'),
         botTarget: roles.analyst ?? '$chief',
         executionMode: 'direct_http',
         personaMode: 'stateless',
@@ -218,7 +218,7 @@ export function buildA2aReadOnlyBriefRoot(
       {
         id: 'a2a-brief-gate',
         kind: 'gate_step',
-        title: t('pelago.pipelines.bp.a2aReadOnly.gateTitle', '0-Token JSON Structure Gate'),
+        title: t('pelago.pipelines.bp.a2aReadOnly.gateTitle', 'Check the answer is complete'),
         gate: {
           kind: 'json_path',
           condition: { path: 'prev.summary', op: 'exists' },

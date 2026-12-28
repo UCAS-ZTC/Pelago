@@ -165,12 +165,12 @@ export function ZtcEventsPanel({
   const handleEmitTestEvent = () =>
     runExclusive(async (callScope) => {
       const confirmed = await confirm({
-        title: t('ztc.events.confirmTestTitle', 'Send a live test event?'),
+        title: t('ztc.events.confirmTestTitle', 'Send a test event?'),
         description: t(
           'ztc.events.confirmTestDescription',
-          'This records an automation.completed event with a score of 84.5. Matching rules will run and may update cards, wake employees or trigger other actions.'
+          'Pelago acts as if a scheduled task had finished with a score of 84.5. Matching rules really run and may update cards, ask employees to act or do other things.'
         ),
-        confirmLabel: t('ztc.events.emitTest', 'Emit Test Event'),
+        confirmLabel: t('ztc.events.emitTest', 'Send test event'),
         cancelLabel: t('pelago.common.cancel', 'Cancel')
       })
       if (!confirmed || !isCurrent(callScope)) {
@@ -194,7 +194,7 @@ export function ZtcEventsPanel({
           return
         }
         setNotice(
-          t('ztc.events.testEmitted', 'Emitted test event -> {{count}} dispatch(es).', {
+          t('ztc.events.testEmitted', 'Test event sent. It produced {{count}} action record(s).', {
             count: res.dispatches.length
           })
         )
@@ -250,7 +250,7 @@ export function ZtcEventsPanel({
                 <div className="flex min-w-0 items-center gap-2">
                   <Zap className="size-3.5 shrink-0 text-primary" aria-hidden />
                   <h2 className="truncate text-xs font-semibold tracking-tight text-foreground">
-                    {t('ztc.events.rulesTitle', 'Result-Driven Event Rules')}
+                    {t('ztc.events.rulesTitle', 'Event rules')}
                   </h2>
                   <Badge variant="secondary">
                     <span className="tabular-nums">{rules.length}</span>
@@ -265,7 +265,7 @@ export function ZtcEventsPanel({
                     onClick={() => void handleEmitTestEvent()}
                   >
                     <Play className="size-3" aria-hidden />
-                    <span>{t('ztc.events.emitTest', 'Emit Test Event')}</span>
+                    <span>{t('ztc.events.emitTest', 'Send test event')}</span>
                   </Button>
                   <Button type="button" size="xs" disabled={controlsDisabled} onClick={openNewRule}>
                     <Plus className="size-3.5" aria-hidden />
@@ -276,7 +276,7 @@ export function ZtcEventsPanel({
               <p className="max-w-[68ch] text-2xs leading-relaxed text-muted-foreground">
                 {t(
                   'ztc.events.rulesDesc',
-                  'Route completed automations, bot turns, worker finishes, card clicks, and local webhooks based on structured JSON return values.'
+                  'When something finishes or fails, Pelago can do the next thing for you, such as asking an employee to handle it or updating a card on Home. Scheduled tasks, employee replies, background tasks, card buttons and other programs on your computer can start a rule.'
                 )}
               </p>
             </div>

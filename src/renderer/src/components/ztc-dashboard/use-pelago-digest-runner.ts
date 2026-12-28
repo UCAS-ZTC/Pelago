@@ -130,7 +130,7 @@ export function usePelagoDigestRunner({
             toast.success(
               mode === 'ai'
                 ? t('pelago.digest.modeSwitchedAi', 'Switched operating briefings to AI Executive Briefing (Desktop & IM).')
-                : t('pelago.digest.modeSwitchedZero', 'Switched operating briefings to Zero-Token Quick Counts (Desktop & IM).')
+                : t('pelago.digest.modeSwitchedZero', 'Briefings on the desktop, Feishu and Telegram now show counts only, without AI.')
             )
           } else {
             clearOptimisticHost(startedHost)
@@ -198,7 +198,7 @@ export function usePelagoDigestRunner({
                 toast.info(
                   t(
                     'pelago.digest.fallbackZeroToast',
-                    'Updated with zero-token quick counts (AI summary unavailable right now).'
+                    'The AI summary is not available right now, so only the counts were updated.'
                   )
                 )
               } else {

@@ -209,7 +209,7 @@ export function PelagoSupportDialog({
           <DialogDescription>
             {t(
               'pelago.support.dialogDesc',
-              'Zero-privilege 30-minute in-memory support session with bidirectional local DLP and offline 0-token diagnostics.'
+              'Describe your problem. The chat lasts 30 minutes, is not written to disk, and the assistant cannot act on your computer.'
             )}
           </DialogDescription>
         </DialogHeader>
@@ -261,8 +261,8 @@ export function PelagoSupportDialog({
               <WifiOff className="size-3" aria-hidden />
               <span>
                 {offlineOnly
-                  ? t('pelago.support.mode.offlineOn', 'Offline 0-Token: On')
-                  : t('pelago.support.mode.auto', 'Auto / Offline')}
+                  ? t('pelago.support.mode.offlineOn', 'On this computer only: on')
+                  : t('pelago.support.mode.auto', 'Automatic')}
               </span>
             </Button>
             <Button type="button" size="xs" variant="ghost" onClick={() => void handleResetSession()}>
@@ -309,13 +309,13 @@ export function PelagoSupportDialog({
                   <p className="font-medium text-foreground">
                     {t(
                       'pelago.support.emptyTitle',
-                      'Describe your issue — works online via Model Routing Center and 100% offline with 0 tokens.'
+                      'Tell me what went wrong. Checks also work offline and without a model.'
                     )}
                   </p>
                   <p>
                     {t(
                       'pelago.support.emptyHint',
-                      'This session never writes to disk, holds zero system tools, and automatically blocks API keys or Vault secrets before anything leaves your device.'
+                      'This chat is not written to disk and the assistant cannot act on your computer. API keys are blocked before anything leaves it.'
                     )}
                   </p>
                 </div>
@@ -338,7 +338,7 @@ export function PelagoSupportDialog({
                       {msg.role === 'assistant' ? (
                         <Badge variant={msg.mode === 'offline' ? 'secondary' : 'success'}>
                           {msg.mode === 'offline'
-                            ? t('pelago.support.modeBadgeOffline', 'Offline 0-Token')
+                            ? t('pelago.support.modeBadgeOffline', 'On this computer only')
                             : t('pelago.support.modeBadgeOnline', 'Model Routing Center')}
                         </Badge>
                       ) : null}

@@ -29,9 +29,9 @@ const FILTER_OPTIONS: readonly {
 }[] = [
   { id: 'all', labelKey: 'pelago.pipelines.filterAll', fallback: 'All' },
   { id: 'manual', labelKey: 'pelago.pipelines.filterManual', fallback: 'Manual' },
-  { id: 'schedule', labelKey: 'pelago.pipelines.filterSchedule', fallback: 'Cron' },
+  { id: 'schedule', labelKey: 'pelago.pipelines.filterSchedule', fallback: 'Scheduled' },
   { id: 'event', labelKey: 'pelago.pipelines.filterEvent', fallback: 'Event' },
-  { id: 'a2a', labelKey: 'pelago.pipelines.filterA2a', fallback: 'A2A' }
+  { id: 'a2a', labelKey: 'pelago.pipelines.filterA2a', fallback: 'Partner' }
 ]
 
 function matchesTriggerFilter(kind: PelagoPipelineTriggerKind, filter: TriggerFilter): boolean {
@@ -66,15 +66,15 @@ function triggerKindTag(
 ): string | null {
   switch (kind) {
     case 'schedule':
-      return t('pelago.pipelines.triggerSchedule', 'cron')
+      return t('pelago.pipelines.triggerSchedule', 'scheduled')
     case 'event':
       return t('pelago.pipelines.triggerEvent', 'event')
     case 'a2a':
-      return t('pelago.pipelines.triggerA2a', 'a2a')
+      return t('pelago.pipelines.triggerA2a', 'partner')
     case 'subpipeline':
-      return t('pelago.pipelines.triggerSubpipeline', 'sub')
+      return t('pelago.pipelines.triggerSubpipeline', 'pipeline')
     case 'im':
-      return t('pelago.pipelines.triggerIm', 'im')
+      return t('pelago.pipelines.triggerIm', 'chat app')
     default:
       return null
   }
@@ -235,7 +235,7 @@ export function PelagoRecentRunsList({
                   {t('pelago.pipelines.statusFilterCompleted', 'Completed')}
                 </SelectItem>
                 <SelectItem value="paused">
-                  {t('pelago.pipelines.statusFilterPaused', 'Paused / Gate')}
+                  {t('pelago.pipelines.statusFilterPaused', 'Paused / Needs you')}
                 </SelectItem>
                 <SelectItem value="failed">
                   {t('pelago.pipelines.statusFilterFailed', 'Failed / Canceled')}
@@ -269,12 +269,12 @@ export function PelagoRecentRunsList({
           </div>
           <div className="space-y-1">
             <div className="text-xs font-semibold text-foreground">
-              {t('pelago.pipelines.noRunsTitle', 'Live trajectory ready')}
+              {t('pelago.pipelines.noRunsTitle', 'No runs yet')}
             </div>
             <p className="mx-auto max-w-[32ch] text-2xs leading-relaxed text-muted-foreground">
               {t(
                 'pelago.pipelines.noRunsYet',
-                'No pipeline runs yet. Deploy a blueprint or click Run to watch live step execution.'
+                'Create a pipeline from a template and run it. The progress of each step appears here.'
               )}
             </p>
           </div>
@@ -327,7 +327,7 @@ export function PelagoRecentRunsList({
                         ) : null}
                         {item.dryRunSinks ? (
                           <Badge variant="outline">
-                            <span>{t('pelago.pipelines.dryRunTag', 'eval')}</span>
+                            <span>{t('pelago.pipelines.dryRunTag', 'test run')}</span>
                           </Badge>
                         ) : null}
                       </div>

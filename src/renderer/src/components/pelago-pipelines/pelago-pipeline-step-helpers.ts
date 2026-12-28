@@ -149,7 +149,7 @@ export function createComposerTopLevelNode(
         {
           id: nextPelagoNodeId('gate'),
           kind: 'gate_step',
-          title: t('pelago.pipelines.presetGrounding90', '0-Token Grounding >= 90%'),
+          title: t('pelago.pipelines.presetGrounding90', 'At least 90% of conclusions have a source'),
           gate: { kind: 'grounding', minGroundingRate: 0.9, requireSchemaValid: true },
           onFail: 'loop_continue'
         }

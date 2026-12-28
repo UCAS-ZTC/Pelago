@@ -29,13 +29,13 @@ export function PelagoSupportSettingsCard(): React.JSX.Element {
         <div className="text-sm font-medium text-foreground">
           {t(
             'pelago.support.settingsRowTitle',
-            'Zero-Privilege Troubleshooting & Sanitized Diagnostics'
+            'Troubleshooting assistant & diagnostic bundle'
           )}
         </div>
         <p className="text-xs text-muted-foreground">
           {t(
             'pelago.support.settingsRowDesc',
-            '30-minute in-memory assistant with zero tools, offline 0-token diagnostics, bidirectional DLP secret defense, and reviewable bundle export.'
+            'The chat lasts 30 minutes, is not written to disk and cannot act on your computer. Keys are blocked before sending. You choose what goes into the diagnostic bundle.'
           )}
         </p>
       </div>

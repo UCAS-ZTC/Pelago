@@ -9,10 +9,13 @@ export function buildFailureTriageRule(
 ): Parameters<typeof upsertZtcEventRule>[0] & Pick<ZtcEventRule, 'eventTypes' | 'routes'> {
   return {
     id: 'pelago-playbook-failure-triage',
-    name: t('ztc.commandCenter.guide.scenarios.failureRuleName', 'Routine & Worker Failure Triage'),
+    name: t(
+      'ztc.commandCenter.guide.scenarios.failureRuleName',
+      'Ask an employee to look when something fails'
+    ),
     description: t(
       'ztc.commandCenter.guide.scenarios.failureRuleDesc',
-      'Automatically wake your bot when any routine, worker or chat turn fails.'
+      'When a scheduled task, a background task or an employee reply fails, the chosen employee looks for the cause.'
     ),
     eventTypes: ['automation.failed', 'worker.failed', 'bot.turn.failed'],
     matchMode: 'first',
@@ -21,7 +24,7 @@ export function buildFailureTriageRule(
     routes: [
       {
         id: 'triage-failure',
-        name: t('ztc.commandCenter.guide.scenarios.failureRouteName', 'Wake triage bot'),
+        name: t('ztc.commandCenter.guide.scenarios.failureRouteName', 'Ask an employee to look'),
         // A failed delegation or routine already reports itself, and nobody looks into their own failed turn:
         // with the model service down that would wake them forever.
         when: {

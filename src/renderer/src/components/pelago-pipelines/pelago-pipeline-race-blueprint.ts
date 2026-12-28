@@ -8,13 +8,12 @@ export const PELAGO_RACE_PIPELINE_BLUEPRINT: PelagoPipelineBlueprint = {
   id: 'parallel-race-review',
   accentToken: 'chart-5',
   titleKey: 'raceBlueprint.title',
-  titleFallback: 'Parallel Race & Heterogeneous Review',
+  titleFallback: 'Two employees compete, the better answer wins',
   summaryKey: 'raceBlueprint.summary',
   summaryFallback:
-    'Dispatches competing tracks in parallel across heterogeneous model families, then a blind cross-review judge scores and publishes the winner.',
+    'Two employees do the same task with AI models of different levels. A third employee scores both without knowing who wrote them, picks the better one and puts a summary on Home.',
   flowPreviewKey: 'raceBlueprint.flow',
-  flowPreviewFallback:
-    'Parallel [Racer A || Racer B] -> Blind Heterogeneous Judge -> 0-Token Verdict Gate -> Live Card',
+  flowPreviewFallback: 'Both do the task → Scored without names → Result published',
   hasShellGate: false,
   defaultState: {
     task: 'Design and implement the optimal solution with clear trade-offs and tests.'
@@ -23,21 +22,21 @@ export const PELAGO_RACE_PIPELINE_BLUEPRINT: PelagoPipelineBlueprint = {
     {
       slotId: 'racerA',
       labelKey: 'raceBlueprint.roleRacerA',
-      labelFallback: 'Competitor A',
+      labelFallback: 'First employee',
       preferredKeywords: ['code', 'dev', 'engineer', '研发', '开发'],
       fallbackSelector: '$chief'
     },
     {
       slotId: 'racerB',
       labelKey: 'raceBlueprint.roleRacerB',
-      labelFallback: 'Competitor B',
+      labelFallback: 'Second employee',
       preferredKeywords: ['architect', 'analyst', 'backend', '架构', '分析'],
       fallbackSelector: '$chief'
     },
     {
       slotId: 'judge',
       labelKey: 'raceBlueprint.roleJudge',
-      labelFallback: 'Cross-Review Judge',
+      labelFallback: 'Judge',
       preferredKeywords: ['qa', 'review', 'chief', 'audit', '审查', '质检', '幕僚'],
       fallbackSelector: '$chief'
     }
@@ -59,13 +58,13 @@ export const PELAGO_RACE_PIPELINE_BLUEPRINT: PelagoPipelineBlueprint = {
       judgeBotTarget: roleTargets.judge ?? '$chief',
       judgeTier: 'frontier',
       labels: {
-        parallelTitle: t('raceBlueprint.parallelTitle', 'Parallel Competing Solutions (Race)'),
-        racerATitle: t('raceBlueprint.racerATitle', 'Competitor A (Primary Track)'),
-        racerBTitle: t('raceBlueprint.racerBTitle', 'Competitor B (Heterogeneous Challenger)'),
-        judgeTitle: t('raceBlueprint.judgeTitle', 'Heterogeneous Cross-Review Judge'),
-        gateTitle: t('raceBlueprint.gateTitle', '0-Token Race Verdict Schema Gate'),
-        publishTitle: t('raceBlueprint.publishTitle', 'Publish Verified Race Verdict Card'),
-        cardTitle: t('raceBlueprint.cardTitle', 'Race Cross-Review Verdict · {{input.task}}')
+        parallelTitle: t('raceBlueprint.parallelTitle', 'Both do the task'),
+        racerATitle: t('raceBlueprint.racerATitle', 'First answer'),
+        racerBTitle: t('raceBlueprint.racerBTitle', 'Second answer'),
+        judgeTitle: t('raceBlueprint.judgeTitle', 'Score without names'),
+        gateTitle: t('raceBlueprint.gateTitle', 'Check the scores are complete'),
+        publishTitle: t('raceBlueprint.publishTitle', 'Publish the result'),
+        cardTitle: t('raceBlueprint.cardTitle', 'Which answer is better · {{input.task}}')
       }
     })
 }

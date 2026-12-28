@@ -257,6 +257,18 @@ describe('PelagoHomeBentoView isSereneIdle vs PelagoNeedsYouInbox', () => {
     // 1 pending approval + 1 real delegation = 2 (quiet HEARTBEAT_OK excluded).
     expect(mocks.headerProps?.pendingApprovalCount).toBe(2)
   })
+
+  it('shows the figures by department only when there is a department', () => {
+    const delegations = [
+      { delegationId: 'D-1', assigneeBotId: 'bot-1', status: 'submitted', title: 'Report' }
+    ] as unknown as PelagoDelegationRecord[]
+    const { unmount } = renderBento(makeOrgState({ delegations }))
+    expect(screen.queryByTestId('efficiency-card')).toBeNull()
+    unmount()
+    const departments = [{ deptId: 'd1', name: 'Sales' }] as unknown as PelagoOrgStateSnapshot['departments']
+    renderBento(makeOrgState({ delegations, departments }))
+    expect(screen.getByTestId('efficiency-card')).toBeTruthy()
+  })
 })
 
 describe('PelagoHomeBentoView without a usable AI model', () => {

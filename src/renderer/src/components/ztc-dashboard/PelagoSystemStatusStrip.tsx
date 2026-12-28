@@ -67,7 +67,7 @@ export function PelagoSystemStatusStrip({
       },
       {
         id: 'mcp',
-        label: t('ztc.home.status.tileMcp', 'Shared MCPs'),
+        label: t('ztc.home.status.tileMcp', 'Shared tools'),
         value: mcpLoading ? '…' : String(mcpCount),
         badge: null,
         icon: Plug,
@@ -76,7 +76,7 @@ export function PelagoSystemStatusStrip({
       },
       {
         id: 'rules',
-        label: t('ztc.home.status.tileRules', 'Active Rules'),
+        label: t('ztc.home.status.tileRules', 'Event rules on'),
         value: String(activeRuleCount),
         badge: null,
         icon: Zap,
@@ -85,7 +85,7 @@ export function PelagoSystemStatusStrip({
       },
       {
         id: 'events',
-        label: t('ztc.home.status.tileEvents', 'Recent Events'),
+        label: t('ztc.home.status.tileEvents', 'Recent event records'),
         value: String(recentEventCount),
         badge: null,
         icon: Activity,
@@ -196,7 +196,7 @@ export function PelagoSystemStatusStrip({
       <Button size="xs" variant="ghost" onClick={() => onNavigateSection('events')}>
         <Zap className="size-3.5 text-muted-foreground" />
         <span>
-          {t('ztc.home.status.rulesAndEvents', '{{rules}} Rules · {{events}} Recent Events', {
+          {t('ztc.home.status.rulesAndEvents', '{{rules}} event rules · {{events}} event records', {
             rules: activeRuleCount,
             events: recentEventCount
           })}

@@ -159,7 +159,7 @@ export function PelagoRunStepTimeline({
                     </span>
                     {isGate ? (
                       <Badge variant="secondary">
-                        <span>{t('pelago.pipelines.zeroTokensPill', '0 tokens')}</span>
+                        <span>{t('pelago.pipelines.zeroTokensPill', 'No model usage')}</span>
                       </Badge>
                     ) : null}
                   </div>
@@ -239,7 +239,7 @@ export function PelagoRunStepTimeline({
               {active.feedback && !isGate ? (
                 <div className="min-w-0 break-words [overflow-wrap:anywhere] rounded-md border border-[var(--status-warning-border)] bg-[var(--status-warning-background)] px-2.5 py-1.5 text-3xs text-foreground">
                   <span className="font-semibold">
-                    {t('pelago.pipelines.reworkFeedbackLabel', 'Injected 0-Token Feedback:')}
+                    {t('pelago.pipelines.reworkFeedbackLabel', 'Why it was sent back:')}
                   </span>{' '}
                   {active.feedback}
                 </div>
@@ -313,7 +313,7 @@ export function PelagoRunStepTimeline({
                         onClick={() =>
                           onInspectEvidence(
                             { artifactId: artId, verdict: ver.verdict },
-                            `${summary?.title ?? group.nodeTitle} · ${t('pelago.evidence.drawerTitle', 'Source Provenance Inspector')}`
+                            `${summary?.title ?? group.nodeTitle} · ${t('pelago.evidence.drawerTitle', 'See the source text')}`
                           )
                         }
                       />

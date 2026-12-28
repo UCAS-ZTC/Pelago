@@ -97,7 +97,7 @@ export function PelagoPipelineAgentStepFields({
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="$chief">
-              {t('pelago.pipelines.targetChief', '$chief (Chief of Staff)')}
+              {t('pelago.pipelines.targetChief', 'Chief of Staff')}
             </SelectItem>
             <SelectItem value="$manager">
               {t('pelago.pipelines.targetManager', '$manager (Manager)')}
@@ -120,7 +120,7 @@ export function PelagoPipelineAgentStepFields({
               {t('pelago.pipelines.outJson', 'Output: Structured JSON')}
             </SelectItem>
             <SelectItem value="verified_artifact">
-              {t('pelago.pipelines.outArtifact', 'Output: VerifiedArtifact (extract_grounded)')}
+              {t('pelago.pipelines.outArtifact', 'Output: results with sources')}
             </SelectItem>
           </SelectContent>
         </Select>

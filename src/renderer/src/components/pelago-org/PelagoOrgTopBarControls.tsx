@@ -69,9 +69,9 @@ export function PelagoOrgTopBarControls({
   const governanceLabel = t('ztc.org.strip.governanceBtn', 'Governance')
   const newDeptLabel = t('ztc.org.dept.newBtn', 'New {{unit}}', { unit: terms.departmentLabel })
   const refreshLabel = t('ztc.commandCenter.refresh', 'Refresh dashboard')
-  const timeoutText = t('ztc.org.strip.timeout', 'Watchdog {{min}}m', { min: timeoutMinutes })
+  const timeoutText = t('ztc.org.strip.timeout', 'Alert after {{min}} min', { min: timeoutMinutes })
   const triageText = chiefGroupTriage
-    ? t('ztc.org.strip.triageOn', 'Leader triage on')
+    ? t('ztc.org.strip.triageOn', 'Lead replies first')
     : t('ztc.org.strip.triageOff', 'All-member replies')
 
   const startNode = (

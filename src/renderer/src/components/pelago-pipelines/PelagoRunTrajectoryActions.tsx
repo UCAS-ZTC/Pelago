@@ -74,7 +74,7 @@ export function PelagoRunTrajectoryActions({
         return res
       },
       hasPendingGate
-        ? t('pelago.pipelines.gateApprovedResumed', 'Gate approved & resumed.')
+        ? t('pelago.pipelines.gateApprovedResumed', 'Approved. The run continues.')
         : note
           ? t('pelago.pipelines.resumedWithFeedback', 'Resumed with feedback.')
           : t('pelago.pipelines.runResumed', 'Pipeline run resumed.')
@@ -166,7 +166,7 @@ export function PelagoRunTrajectoryActions({
                         void onRunAction(
                           () =>
                             decidePelagoPipelineGate(run.runId, 'rejected', feedbackNote, target),
-                          t('pelago.pipelines.gateRejected', 'Gate rejected.')
+                          t('pelago.pipelines.gateRejected', 'Rejected.')
                         )
                         setFeedbackNote('')
                       }}

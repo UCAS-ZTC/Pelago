@@ -153,7 +153,7 @@ export function PelagoPipelineLoopCard({
                 {t('pelago.pipelines.escalateTargetDefault', 'Owner / Default Escalation')}
               </SelectItem>
               <SelectItem value="$chief">
-                {t('pelago.pipelines.targetChief', '$chief (Chief of Staff)')}
+                {t('pelago.pipelines.targetChief', 'Chief of Staff')}
               </SelectItem>
               <SelectItem value="$manager">
                 {t('pelago.pipelines.targetManager', '$manager (Manager)')}
@@ -211,7 +211,10 @@ export function PelagoPipelineLoopCard({
                 {
                   id: nextPelagoNodeId('gate'),
                   kind: 'gate_step',
-                  title: t('pelago.pipelines.presetGrounding90', '0-Token Grounding >= 90%'),
+                  title: t(
+                    'pelago.pipelines.presetGrounding90',
+                    'At least 90% of conclusions have a source'
+                  ),
                   gate: { kind: 'grounding', minGroundingRate: 0.9, requireSchemaValid: true },
                   onFail: 'loop_continue'
                 }
@@ -220,7 +223,7 @@ export function PelagoPipelineLoopCard({
           }
         >
           <ShieldCheck className="size-3" aria-hidden />
-          {t('pelago.pipelines.addLoopGate', 'Add 0-Token Gate')}
+          {t('pelago.pipelines.addLoopGate', 'Add check')}
         </Button>
         <PelagoPipelineAddChildMenu
           depth={depth}

@@ -98,7 +98,7 @@ export function PelagoBriefingDigestMenu({
         <DropdownMenuLabel>
           {digestMode === 'ai'
             ? t('pelago.digest.menuHeadingAi', 'AI Executive Briefing')
-            : t('pelago.digest.menuHeading', 'Zero-token snapshot')}
+            : t('pelago.digest.menuHeading', 'Counts only (no AI)')}
         </DropdownMenuLabel>
         <DropdownMenuItem
           disabled={busy || offline}
@@ -147,7 +147,7 @@ export function PelagoBriefingDigestMenu({
               >
                 <span className="inline-flex items-center gap-1.5">
                   <Zap className="size-3 text-muted-foreground" aria-hidden />
-                  <span>{t('pelago.digest.modeZeroToken', 'Zero-Token Quick Counts')}</span>
+                  <span>{t('pelago.digest.modeZeroToken', 'Counts only (no AI)')}</span>
                 </span>
               </DropdownMenuRadioItem>
             </DropdownMenuRadioGroup>
@@ -214,8 +214,8 @@ export function PelagoDigestCardFooter({
   const terms = usePelagoOrgTerminology(rawTerminology, hostId)
   const scheduleLabel =
     period === 'daily'
-      ? t('pelago.digest.scheduleDaily', 'Schedule daily routine')
-      : t('pelago.digest.scheduleWeekly', 'Schedule weekly routine')
+      ? t('pelago.digest.scheduleDaily', 'Schedule daily')
+      : t('pelago.digest.scheduleWeekly', 'Schedule weekly')
   const askChiefDisabled = !hasChief || chiefPaused || busy || offline
   const askChiefTitle = !hasChief
     ? t('pelago.digest.askChiefNoChief', 'Appoint a {{label}} first to request a review', {
@@ -241,7 +241,7 @@ export function PelagoDigestCardFooter({
         <Badge variant={cardMode === 'ai' ? 'secondary' : 'outline'}>
           {cardMode === 'ai'
             ? t('pelago.digest.badgeAi', 'AI Briefing')
-            : t('pelago.digest.badgeZero', '0-Token')}
+            : t('pelago.digest.badgeZero', 'Counts only')}
         </Badge>
       ) : null}
       <Button
@@ -267,7 +267,7 @@ export function PelagoDigestCardFooter({
           title={
             alternateMode === 'ai'
               ? t('pelago.digest.oneShotAiHint', 'Regenerate this card once with AI summary')
-              : t('pelago.digest.oneShotZeroHint', 'Regenerate this card once as 0-token counts')
+              : t('pelago.digest.oneShotZeroHint', 'Update this card with counts only, just this once')
           }
           onClick={() => onRegenerateWithMode(alternateMode)}
         >
@@ -279,7 +279,7 @@ export function PelagoDigestCardFooter({
           <span>
             {alternateMode === 'ai'
               ? t('pelago.digest.switchToAiBtn', 'AI summary')
-              : t('pelago.digest.switchToZeroBtn', '0-Token counts')}
+              : t('pelago.digest.switchToZeroBtn', 'Counts only')}
           </span>
         </Button>
       ) : null}

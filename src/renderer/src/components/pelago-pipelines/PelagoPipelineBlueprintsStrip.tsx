@@ -155,10 +155,7 @@ export function PelagoPipelineBlueprintsStrip({
         }
         if (saved.proposed) {
           toast.info(
-            t(
-              'pelago.pipelines.proposedNotice',
-              'Pipeline queued for Owner approval under governance policy.'
-            )
+            t('pelago.pipelines.proposedNotice', 'Submitted. It takes effect after you approve it.')
           )
           forceCloseDialog()
           return
@@ -171,7 +168,7 @@ export function PelagoPipelineBlueprintsStrip({
           )
           if (inputVars.length > 0 && onRunPipeline) {
             toast.success(
-              t('pelago.pipelines.bpDeployed', 'Deployed SOP blueprint "{{name}}".', {
+              t('pelago.pipelines.bpDeployed', 'Created "{{name}}" from the template.', {
                 name: title
               })
             )
@@ -192,7 +189,7 @@ export function PelagoPipelineBlueprintsStrip({
               target
             )
             toast.success(
-              t('pelago.pipelines.bpDeployedAndRun', 'Deployed and started "{{name}}".', {
+              t('pelago.pipelines.bpDeployedAndRun', 'Created "{{name}}" and started it.', {
                 name: title
               })
             )
@@ -211,7 +208,7 @@ export function PelagoPipelineBlueprintsStrip({
           }
         }
         toast.success(
-          t('pelago.pipelines.bpDeployed', 'Deployed SOP blueprint "{{name}}".', { name: title })
+          t('pelago.pipelines.bpDeployed', 'Created "{{name}}" from the template.', { name: title })
         )
         forceCloseDialog()
         onDeployed(pid)
@@ -253,7 +250,7 @@ export function PelagoPipelineBlueprintsStrip({
                     </div>
                     {isDeployed ? (
                       <Badge variant="secondary">
-                        <span>{t('pelago.pipelines.deployed', 'Deployed')}</span>
+                        <span>{t('pelago.pipelines.deployed', 'Created')}</span>
                       </Badge>
                     ) : null}
                   </div>
@@ -272,8 +269,8 @@ export function PelagoPipelineBlueprintsStrip({
                     >
                       <Sparkles className="size-3" aria-hidden />
                       {isDeployed
-                        ? t('pelago.pipelines.deployCopy', 'Deploy Copy')
-                        : t('pelago.pipelines.useBlueprint', 'Use Blueprint')}
+                        ? t('pelago.pipelines.deployCopy', 'Create another')
+                        : t('pelago.pipelines.useBlueprint', 'Use this template')}
                     </Button>
                   </div>
                 </div>
@@ -289,13 +286,13 @@ export function PelagoPipelineBlueprintsStrip({
                     <Plus className="size-4" aria-hidden />
                   </span>
                   <h3 className="text-xs font-semibold tracking-tight text-foreground">
-                    {t('pelago.pipelines.composeCustomTitle', 'Compose Custom Pipeline')}
+                    {t('pelago.pipelines.composeCustomTitle', 'Start from scratch')}
                   </h3>
                 </div>
                 <p className="text-2xs leading-relaxed text-muted-foreground">
                   {t(
                     'pelago.pipelines.composeCustomDesc',
-                    'Chain sequential steps, parallel fan-out, 0-token quality gates, and human approval checkpoints — or import a shared JSON blueprint.'
+                    'Set the steps yourself: who goes first, who works at the same time, what gets checked and where you approve. You can also import a pipeline file someone shared.'
                   )}
                 </p>
               </div>
@@ -309,7 +306,7 @@ export function PelagoPipelineBlueprintsStrip({
                     onClick={onOpenImport}
                   >
                     <Upload className="size-3" aria-hidden />
-                    <span>{t('pelago.pipelines.importJson', 'Import')}</span>
+                    <span>{t('pelago.pipelines.importJson', 'Import file')}</span>
                   </Button>
                 ) : null}
                 <Button type="button" size="xs" disabled={offline} onClick={onNewPipeline}>

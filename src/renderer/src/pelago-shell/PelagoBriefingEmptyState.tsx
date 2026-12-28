@@ -60,7 +60,7 @@ export function PelagoBriefingEmptyState({
       title: t('pelago.briefing.stepBrainTitle', 'Set Company Charter & Shared Memory'),
       desc: t(
         'pelago.briefing.stepBrainDesc',
-        'Define shared SOUL.md rules and facts automatically inherited on every employee turn.'
+        'Write down company rules and facts. Every employee uses them from the next reply on.'
       ),
       onClick: onOpenSharedBrain ?? onHireEmployee
     },
@@ -101,10 +101,10 @@ export function PelagoBriefingEmptyState({
       title: t('pelago.briefing.capBrainTitle', 'Shared Brain & Memory'),
       desc: t(
         'pelago.briefing.capBrainDesc',
-        'Share company instructions, persistent team memory, and grounded artifacts automatically.'
+        'Company rules, memory and finished files that every employee can use.'
       ),
       bullets: [
-        t('pelago.briefing.capBrainBullet1', 'Company-wide SOUL.md hot-reloaded on every turn'),
+        t('pelago.briefing.capBrainBullet1', 'Company rules (SOUL.md) apply to everyone from the next reply on'),
         t('pelago.briefing.capBrainBullet2', 'Isolated per-department MEMORY.md to cut noise'),
         t('pelago.briefing.capBrainBullet3', 'OS-encrypted local Credential Vault with ACLs')
       ],
@@ -121,11 +121,11 @@ export function PelagoBriefingEmptyState({
         'Run repeatable workflows while routing calls across Economy, Balanced, and Frontier tiers.'
       ),
       bullets: [
-        t('pelago.briefing.capPipelinesBullet1', '0-token grounding & quality gates with auto-retry'),
-        t('pelago.briefing.capPipelinesBullet2', 'Result-driven event rules & local loopback webhook'),
-        t('pelago.briefing.capPipelinesBullet3', 'Multi-provider key pools with 7-day FinOps ledger')
+        t('pelago.briefing.capPipelinesBullet1', 'Each step can be checked and is redone if it does not pass'),
+        t('pelago.briefing.capPipelinesBullet2', 'One finished job can start the next, and other programs on your computer can send notices'),
+        t('pelago.briefing.capPipelinesBullet3', 'Connect several model providers and see the cost of the last 7 days')
       ],
-      cta: t('pelago.briefing.capPipelinesCta', 'Explore Pipelines'),
+      cta: t('pelago.briefing.capPipelinesCta', 'See SOP Pipelines'),
       onClick: onOpenPipelines ?? onOpenBlueprints
     }
   ]

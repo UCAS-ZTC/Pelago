@@ -162,7 +162,7 @@ export function PelagoOrgGovernanceRail({
   return (
     <aside
       data-pelago-org-governance-rail=""
-      aria-label={t('pelago.org.rail.aria', 'Organization governance and FinOps panel')}
+      aria-label={t('pelago.org.rail.aria', 'Organization settings and cost panel')}
       className={cn(
         'flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-muted/20 shadow-xs',
         fillHeight

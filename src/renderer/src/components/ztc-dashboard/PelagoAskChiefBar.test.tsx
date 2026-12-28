@@ -41,9 +41,10 @@ vi.mock('../pelago-org/pelago-org-display', () => ({
 vi.mock('@/pelago-shell/pelago-topbar-context', () => ({
   usePelagoTopBarMounted: () => true
 }))
+const storeRepos = vi.hoisted(() => ({ current: [] as unknown[] }))
 vi.mock('@/store/index', () => ({
-  useAppStore: (selector: (s: { openModal: () => void }) => unknown) =>
-    selector({ openModal: vi.fn() })
+  useAppStore: (selector: (s: { openModal: () => void; repos: unknown[] }) => unknown) =>
+    selector({ openModal: vi.fn(), repos: storeRepos.current })
 }))
 
 import { RuntimeRpcCallError } from '@/runtime/rpc/calls/runtime-rpc-result'
@@ -81,6 +82,29 @@ afterEach(() => {
 })
 
 describe('PelagoAskChiefBar', () => {
+  it('suggests everyday tasks, and a code task only when there is a project', () => {
+    const chips = (): string[] => {
+      cleanup()
+      render(
+        <PelagoAskChiefBar
+          chiefBot={makeChief(false)}
+          target={{ kind: 'local' }}
+          onNavigateSection={vi.fn()}
+          onDispatched={vi.fn(async () => undefined)}
+        />
+      )
+      return screen.getAllByRole('button').map((button) => button.textContent ?? '')
+    }
+    storeRepos.current = []
+    expect(chips()).toEqual(
+      expect.arrayContaining(['Write a document', 'Collect information', 'Plan my week'])
+    )
+    expect(chips()).not.toContain('Change code and test it')
+    storeRepos.current = [{ id: 'repo-1' }]
+    expect(chips()).toContain('Change code and test it')
+    storeRepos.current = []
+  })
+
   it('shows paused badge & banner with Resume action and blocks submit while chief is paused', async () => {
     const onDispatched = vi.fn(async () => undefined)
     mocks.updateBot.mockResolvedValue(makeChief(false))

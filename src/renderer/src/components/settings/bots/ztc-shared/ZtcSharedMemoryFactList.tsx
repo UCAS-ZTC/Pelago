@@ -176,7 +176,7 @@ export function ZtcSharedMemoryFactList({
               <Brain className="size-5" aria-hidden />
             </div>
             <p className="max-w-[48ch] text-xs leading-relaxed text-muted-foreground">
-              {t('ztc.shared.memory.empty', 'No shared facts yet. Facts added here or by any bot hot-reload into all active bot sessions on their next turn.')}
+              {t('ztc.shared.memory.empty', 'No shared memory yet. Add something here or ask an employee to remember a rule. Every employee uses it from the next reply on.')}
             </p>
           </div>
           {onPickStarter ? (

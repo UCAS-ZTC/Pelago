@@ -61,7 +61,7 @@ const CLASSIFICATION_RULES: readonly ClassificationRule[] = [
     category: 'runaway-tool-args',
     key: 'pelago.uxGuards.errorRunawayToolArgs',
     fallback:
-      'Tool arguments degenerated into a repetitive loop and were stopped automatically — please retry.',
+      'The AI kept repeating itself, so Pelago stopped this reply. Try again or choose another model.',
     suggestRetry: true,
     suggestModelRouting: true,
     matches: (_t, l) =>

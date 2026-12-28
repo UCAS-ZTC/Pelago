@@ -19,7 +19,7 @@ export function formatLocalizedDelegationNote(
   if (stalled) {
     return t(
       'ztc.org.delegation.systemError.stalled',
-      'No progress for {{elapsed}} min (timeout {{timeout}}m).',
+      'No progress for {{elapsed}} min (alert after {{timeout}} min).',
       { elapsed: stalled[1]!, timeout: stalled[2]! }
     )
   }
@@ -30,7 +30,7 @@ export function formatLocalizedDelegationNote(
     const reason = failFast[2]!.trim()
     return t(
       'ztc.org.delegation.systemError.failFastCanceled',
-      'Canceled by batch fail-fast ({{triggerId}}): {{reason}}',
+      'Canceled because another task in the batch failed ({{triggerId}}): {{reason}}',
       { triggerId: failFast[1]!.trim(), reason }
     )
   }

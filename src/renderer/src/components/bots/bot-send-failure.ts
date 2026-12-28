@@ -23,21 +23,26 @@ function rejectionOf(error: unknown): AgentSessionFailureFact | undefined {
     : undefined
 }
 
-function toastConnectModelFirst(): void {
-  toast.warning(
-    translate(
-      'pelago.connectModel.toast',
-      'No AI model is connected yet, so employees cannot answer. Connect one, then send your message again.'
-    ),
-    {
-      id: 'connect-model-first',
-      duration: 15_000,
-      action: {
-        label: translate('pelago.connectModel.action', 'Connect a model'),
-        onClick: openModelRoutingCenter
-      }
-    }
+export function connectModelFirstText(): string {
+  return translate(
+    'pelago.connectModel.toast',
+    'No AI model is connected yet, so employees cannot answer. Connect one, then send your message again.'
   )
+}
+
+function toastConnectModelFirst(): void {
+  toast.warning(connectModelFirstText(), {
+    id: 'connect-model-first',
+    duration: 15_000,
+    action: {
+      label: translate('pelago.connectModel.action', 'Connect a model'),
+      onClick: openModelRoutingCenter
+    }
+  })
+}
+
+function lacksModel(rejection: AgentSessionFailureFact | undefined, bot: SendingBot): boolean {
+  return rejection?.kind === 'modelNotSelected' && bot.agent === 'pelago-direct'
 }
 
 /** True when this bot has no model to answer with; the reader has then been told what to do.
@@ -54,19 +59,26 @@ export async function stopSendWithoutModel(
   return true
 }
 
-export function toastBotSendFailure(error: unknown, bot: SendingBot): void {
+/** Why the message was not taken, for a place that shows the reason itself instead of in a toast. */
+export function botSendFailureText(error: unknown, bot: SendingBot): string {
   const rejection = rejectionOf(error)
-  if (rejection?.kind === 'modelNotSelected' && bot.agent === 'pelago-direct') {
-    toastConnectModelFirst()
-    return
+  if (lacksModel(rejection, bot)) {
+    return connectModelFirstText()
   }
   if (rejection) {
     const parts = structuredAgentSessionRejectionParts(null, 'send', rejection, {
       agentName: botAgentLabel(bot.agent)
     })
-    toast.error(agentSessionWriteNoticeText(parts))
-    return
+    return agentSessionWriteNoticeText(parts)
   }
   const fromHost = error instanceof RuntimeRpcCallError || !(error instanceof Error)
-  toast.error(fromHost ? botErrorMessage(error) : error.message)
+  return fromHost ? botErrorMessage(error) : error.message
+}
+
+export function toastBotSendFailure(error: unknown, bot: SendingBot): void {
+  if (lacksModel(rejectionOf(error), bot)) {
+    toastConnectModelFirst()
+    return
+  }
+  toast.error(botSendFailureText(error, bot))
 }

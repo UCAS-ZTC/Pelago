@@ -75,7 +75,7 @@ export function PelagoPipelineBlueprintDeployDialog({
           <DialogDescription>
             {t(
               'pelago.pipelines.bpDialogDesc',
-              'Review auto-matched employee bindings before creating this SOP pipeline.'
+              'Pelago has picked an employee for each role. Change them if you like, then create or run the pipeline.'
             )}
           </DialogDescription>
         </DialogHeader>
@@ -106,7 +106,7 @@ export function PelagoPipelineBlueprintDeployDialog({
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="$chief">
-                        {t('pelago.pipelines.targetChief', '$chief (Chief of Staff)')}
+                        {t('pelago.pipelines.targetChief', 'Chief of Staff')}
                       </SelectItem>
                       {bots.map((bot) => (
                         <SelectItem key={bot.id} value={bot.id} disabled={bot.paused}>
@@ -121,7 +121,7 @@ export function PelagoPipelineBlueprintDeployDialog({
                 <p role="alert" className="text-xs text-foreground">
                   {t(
                     'pelago.pipelines.bpUnstaffed',
-                    'Assign an active employee to {{role}} before running. You can still save this pipeline disabled.',
+                    'Choose a working employee for {{role}} before running. You can also create it now and run it later.',
                     { role: missingRole }
                   )}
                 </p>
@@ -130,7 +130,7 @@ export function PelagoPipelineBlueprintDeployDialog({
                 enabledPeers.length > 0 ? (
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 px-3 py-2">
                     <span className="text-xs font-medium text-foreground">
-                      {t('pelago.pipelines.bpA2aPeerLabel', 'Remote A2A Peer')}
+                      {t('pelago.pipelines.bpA2aPeerLabel', 'Partner team')}
                     </span>
                     <Select value={effectivePeerId} onValueChange={onChangePeerId}>
                       <SelectTrigger
@@ -139,7 +139,7 @@ export function PelagoPipelineBlueprintDeployDialog({
                         className="w-full min-w-[11rem] max-w-60"
                       >
                         <SelectValue
-                          placeholder={t('pelago.pipelines.pickA2aPeer', 'Select A2A peer...')}
+                          placeholder={t('pelago.pipelines.pickA2aPeer', 'Choose a partner team…')}
                         />
                       </SelectTrigger>
                       <SelectContent>
@@ -157,7 +157,7 @@ export function PelagoPipelineBlueprintDeployDialog({
                     <span>
                       {t(
                         'pelago.pipelines.bpNoA2aPeers',
-                        'No enabled A2A peers registered on this host yet. You can create the blueprint now and bind a peer after configuring Cross-Team A2A.'
+                        'No partner team is connected yet. You can create this now, connect a team under Integrations, Cross-Team A2A, and run it later.'
                       )}
                     </span>
                   </div>
@@ -168,7 +168,7 @@ export function PelagoPipelineBlueprintDeployDialog({
                   <div className="flex flex-col gap-2 rounded-lg border border-border/60 px-3 py-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs font-medium text-foreground">
-                        {t('pelago.pipelines.bpWorkspaceLabel', 'Target Project Workspace')}
+                        {t('pelago.pipelines.bpWorkspaceLabel', 'Project to change')}
                       </span>
                       <div className="w-full min-w-[11rem] max-w-60">
                         <PelagoPipelineWorkspaceSelect
@@ -192,7 +192,7 @@ export function PelagoPipelineBlueprintDeployDialog({
                     <span>
                       {t(
                         'pelago.pipelines.bpNoWorkspaces',
-                        'Add a Git repository or local folder workspace before running this pipeline. You can still save the blueprint now.'
+                        'There is no project yet. Add a code repository or a local folder before running. You can still create this now.'
                       )}
                     </span>
                   </div>
@@ -214,7 +214,7 @@ export function PelagoPipelineBlueprintDeployDialog({
             {deployMode === 'create' ? (
               <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
             ) : null}
-            {t('pelago.pipelines.createOnly', 'Create Pipeline')}
+            {t('pelago.pipelines.createOnly', 'Create only')}
           </Button>
           <Button
             size="sm"
@@ -232,7 +232,7 @@ export function PelagoPipelineBlueprintDeployDialog({
             ) : (
               <Play className="size-3.5" aria-hidden />
             )}
-            {t('pelago.pipelines.createAndRun', 'Create & Run Now')}
+            {t('pelago.pipelines.createAndRun', 'Create and run')}
           </Button>
         </DialogFooter>
       </DialogContent>

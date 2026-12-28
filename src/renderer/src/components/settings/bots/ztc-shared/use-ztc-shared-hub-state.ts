@@ -249,7 +249,7 @@ export function useZtcSharedHubState({
           setSoulConflict(null)
           setSoulRestored(null)
           setData((prev) => (prev ? { ...prev, soul: draftToSave, soulSignature: nextSignature } : prev))
-          toast.success(t('ztc.shared.soulSaved', 'Shared global instructions saved (hot-reloads on bots’ next turn)'))
+          toast.success(t('ztc.shared.soulSaved', 'Shared instructions saved. Every employee uses them from the next reply on.'))
         } catch (err: unknown) {
           if (mountedRef.current && targetKeyRef.current === callTarget) {
             toast.error(err instanceof Error ? err.message : t('ztc.shared.soulSaveFailed', 'Could not save shared instructions'))

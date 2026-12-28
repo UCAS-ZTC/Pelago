@@ -42,7 +42,7 @@ export function ZtcEventRouteActionPill({
     const name = bot?.name ?? action.botId
     const label = missing
       ? t('pelago.events.flow.wakeMissing', 'Missing employee · {{id}}', { id: action.botId })
-      : t('pelago.events.flow.wakeBot', 'Wake {{name}}', { name })
+      : t('pelago.events.flow.wakeBot', 'Ask {{name}}', { name })
     return (
       <span
         title={label}
@@ -64,7 +64,7 @@ export function ZtcEventRouteActionPill({
     )
   }
   if (action.kind === 'patch_card') {
-    const label = t('pelago.events.flow.patchCard', 'Update card · {{id}}', { id: action.cardId })
+    const label = t('pelago.events.flow.patchCard', 'Add to chart · {{id}}', { id: action.cardId })
     return (
       <span className={baseClass} title={label}>
         <BarChart3 className="size-3 shrink-0 text-primary" aria-hidden />
@@ -73,7 +73,7 @@ export function ZtcEventRouteActionPill({
     )
   }
   if (action.kind === 'upsert_card') {
-    const label = t('pelago.events.flow.upsertCard', 'Upsert card · {{id}}', { id: action.cardId })
+    const label = t('pelago.events.flow.upsertCard', 'Update card · {{id}}', { id: action.cardId })
     return (
       <span className={baseClass} title={label}>
         <FilePlus2 className="size-3 shrink-0 text-primary" aria-hidden />
@@ -82,7 +82,7 @@ export function ZtcEventRouteActionPill({
     )
   }
   if (action.kind === 'run_automation') {
-    const label = t('pelago.events.flow.runRoutine', 'Run routine · {{id}}', {
+    const label = t('pelago.events.flow.runRoutine', 'Run scheduled task · {{id}}', {
       id: action.automationId
     })
     return (
@@ -102,7 +102,9 @@ export function ZtcEventRouteActionPill({
     )
   }
   if (action.kind === 'emit_event') {
-    const label = t('pelago.events.flow.emitEvent', 'Emit · {{type}}', { type: action.eventType })
+    const label = t('pelago.events.flow.emitEvent', 'Send event · {{type}}', {
+      type: action.eventType
+    })
     return (
       <span className={baseClass} title={label}>
         <Send className="size-3 shrink-0 text-primary" aria-hidden />
@@ -111,7 +113,7 @@ export function ZtcEventRouteActionPill({
     )
   }
   if (action.kind === 'run_pipeline') {
-    const label = t('pelago.events.flow.runPipeline', 'Run SOP · {{id}}', {
+    const label = t('pelago.events.flow.runPipeline', 'Run SOP pipeline · {{id}}', {
       id: action.pipelineId
     })
     return (
@@ -127,8 +129,10 @@ export function ZtcEventRouteActionPill({
         ? action.channels[0] === 'feishu'
           ? t('pelago.events.flow.notifyImFeishu', 'Feishu')
           : t('pelago.events.flow.notifyImTelegram', 'Telegram')
-        : t('pelago.events.flow.notifyImAll', 'IM Owner DM')
-    const label = t('pelago.events.flow.notifyIm', 'Notify · {{target}}', { target: targetText })
+        : t('pelago.events.flow.notifyImAll', 'your direct chat')
+    const label = t('pelago.events.flow.notifyIm', 'Message you · {{target}}', {
+      target: targetText
+    })
     return (
       <span className={baseClass} title={label}>
         <Bell className="size-3 shrink-0 text-primary" aria-hidden />

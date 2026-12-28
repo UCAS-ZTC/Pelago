@@ -124,10 +124,7 @@ export function usePelagoPipelineActions({
         const res = await togglePelagoPipeline(pipe.pipelineId, enabled, target)
         if (res.proposed) {
           toast.info(
-            t(
-              'pelago.pipelines.proposedNotice',
-              'Pipeline queued for Owner approval under governance policy.'
-            )
+            t('pelago.pipelines.proposedNotice', 'Submitted. It takes effect after you approve it.')
           )
         }
         onRefresh()
@@ -167,10 +164,7 @@ export function usePelagoPipelineActions({
         )
         if (res.proposed) {
           toast.info(
-            t(
-              'pelago.pipelines.proposedNotice',
-              'Pipeline queued for Owner approval under governance policy.'
-            )
+            t('pelago.pipelines.proposedNotice', 'Submitted. It takes effect after you approve it.')
           )
         } else {
           toast.success(t('pelago.pipelines.duplicated', 'Duplicated pipeline.'))
@@ -193,10 +187,7 @@ export function usePelagoPipelineActions({
         const res = await deletePelagoPipeline(pipe.pipelineId, target)
         if (res.proposed) {
           toast.info(
-            t(
-              'pelago.pipelines.proposedNotice',
-              'Pipeline queued for Owner approval under governance policy.'
-            )
+            t('pelago.pipelines.proposedNotice', 'Submitted. It takes effect after you approve it.')
           )
         } else {
           toast.success(t('pelago.pipelines.deleted', 'Deleted "{{name}}".', { name: pipe.name }))
@@ -225,7 +216,7 @@ export function usePelagoPipelineActions({
         )
       } else {
         toast.success(
-          t('pelago.pipelines.exportedBlueprint', 'Exported blueprint {{file}}.', {
+          t('pelago.pipelines.exportedBlueprint', 'Exported pipeline {{file}}.', {
             file: exported.filename
           })
         )
@@ -234,7 +225,7 @@ export function usePelagoPipelineActions({
       toast.error(
         err instanceof Error
           ? err.message
-          : t('pelago.pipelines.exportFailed', 'Failed to export pipeline blueprint.')
+          : t('pelago.pipelines.exportFailed', 'Could not export the pipeline.')
       )
     }
   }

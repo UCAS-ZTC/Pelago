@@ -162,7 +162,7 @@ export function PelagoAskChiefBar({
             toast.success(
               t(
                 'ztc.home.askChief.dispatchSuccess',
-                'Dispatched to {{name}} with zero-token event supervision.',
+                '{{name}} has the task. You will be told when it is done.',
                 { name: chiefBot.name, label: terms.chiefLabel }
               )
             )

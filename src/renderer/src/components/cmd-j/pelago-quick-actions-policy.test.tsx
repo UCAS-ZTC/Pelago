@@ -129,13 +129,12 @@ describe('[P1-13] Ctrl+K quick actions & Appearance Status Bar Plan A / Company 
     expect(useAppStore.getState().activeView).toBe('ztc-dashboard')
     expect(useAppStore.getState().ztcDashboardSection).toBe('shared')
 
-    // Standalone Pelago mode routes pelago-open-schedules to unified SOP Pipelines; cloud-compat opens legacy Automations.
+    // Scheduled tasks have their own page, with and without cloud compatibility.
     setPelagoWorkspaceTier('pro')
     const openSchedules = actions.find((a) => a.id === 'pelago-open-schedules')!
     await openSchedules.run(makeContext({ activeView: 'terminal', activeWorktreeId: 'wt-1' }))
     expect(getEffectivePelagoWorkspaceTier()).toBe('simple')
-    expect(useAppStore.getState().activeView).toBe('ztc-dashboard')
-    expect(useAppStore.getState().ztcDashboardSection).toBe('pipelines')
+    expect(useAppStore.getState().activeView).toBe('automations')
 
     useAppStore.setState((state) => ({
       settings: state.settings

@@ -121,7 +121,7 @@ export function usePelagoPipelineComposerState({
         title: t('pelago.pipelines.discardComposerTitle', 'Discard unsaved SOP pipeline changes?'),
         description: t(
           'pelago.pipelines.discardComposerDesc',
-          'Your unsaved steps and settings in this pipeline composer will be lost.'
+          'Steps and settings you have not saved will be lost.'
         )
       })
       if (ok) {
@@ -200,7 +200,7 @@ export function usePelagoPipelineComposerState({
             toast.info(
               t(
                 'pelago.pipelines.proposedNotice',
-                'Pipeline queued for Owner approval under governance policy.'
+                'Submitted. It takes effect after you approve it.'
               )
             )
             onClose()

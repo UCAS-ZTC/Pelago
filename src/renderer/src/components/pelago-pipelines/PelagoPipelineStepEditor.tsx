@@ -140,7 +140,7 @@ export function PelagoPipelineStepEditor({
           />
           <Badge variant="secondary">
             <span>
-              {t('pelago.pipelines.parallelBarrierBadge', 'Parallel Fan-Out · 0-Token Join')}
+              {t('pelago.pipelines.parallelBarrierBadge', 'At the same time, then continue when all are done')}
             </span>
           </Badge>
           {headerControls}

@@ -109,13 +109,13 @@ describe('localizePelagoDirectTurnNotice (W0-01 compact tools count localization
     const runaway =
       'runaway_tool_args: Tool call "write_file" arguments degenerated into "loop " repeated across 16384 characters; stream aborted by runaway circuit breaker.'
     expect(localizePelagoDirectTurnNotice(runaway, makeTranslator(zhOverlay) as never)).toBe(
-      '工具调用参数陷入重复循环，已自动熔断中止 — 请重试或切换模型。'
+      'AI 一直在重复同样的内容，Pelago 已停止这次回复。请重试，或换一个模型。'
     )
     expect(localizePelagoDirectTurnNotice(runaway, makeTranslator(zhHantOverlay) as never)).toBe(
-      '工具呼叫參數陷入重複迴圈，已自動熔斷中止 — 請重試或切換模型。'
+      'AI 一直在重複同樣的內容，Pelago 已停止這次回覆。請重試，或換一個模型。'
     )
     expect(localizePelagoDirectTurnNotice(runaway, makeTranslator(enOverlay) as never)).toBe(
-      'Tool arguments degenerated into a repetitive loop and were stopped automatically — please retry.'
+      'The AI kept repeating itself, so Pelago stopped this reply. Try again or choose another model.'
     )
   })
 

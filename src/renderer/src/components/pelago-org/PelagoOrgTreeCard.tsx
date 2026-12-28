@@ -348,7 +348,7 @@ export function PelagoOrgTreeCard({
             <p className="mt-0.5 text-xs text-muted-foreground">
               {t(
                 'ztc.org.tree.desc',
-                'Define who leads and who reports to whom. Directives flow downward; completions, silent stops, and crashes bubble upward automatically.'
+                'Decide who reports to whom. Managers hand tasks to their team, and Pelago tells the manager when a task is finished, fails or stops.'
               )}
             </p>
           </div>
@@ -371,7 +371,7 @@ export function PelagoOrgTreeCard({
           ) : null}
           {tree.length === 0 ? (
             <div className="rounded-xl border border-dashed border-border bg-muted/20 px-4 py-8 text-center text-xs text-muted-foreground">
-              {t('ztc.org.tree.empty', 'Create at least one bot to build your team hierarchy.')}
+              {t('ztc.org.tree.empty', 'Create at least one employee first. Then arrange departments and reporting lines here.')}
             </div>
           ) : (
             <div className="flex flex-col gap-2.5">

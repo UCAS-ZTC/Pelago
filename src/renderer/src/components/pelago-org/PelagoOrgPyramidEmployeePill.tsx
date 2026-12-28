@@ -167,7 +167,7 @@ export function PyramidEmployeePill({
           {taskBadge.active}
           <span className="sr-only">
             {taskBadge.stalled > 0
-              ? t('ztc.org.pyramid.stalledSr', ' active tasks (stalled)')
+              ? t('ztc.org.pyramid.stalledSr', ' active tasks (some without progress)')
               : t('ztc.org.pyramid.activeSr', ' active tasks')}
           </span>
         </span>

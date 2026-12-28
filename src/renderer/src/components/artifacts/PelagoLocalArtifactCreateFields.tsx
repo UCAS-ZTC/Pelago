@@ -50,7 +50,7 @@ export function PelagoLocalArtifactCreateModeTabs({
       >
         <span className="inline-flex items-center gap-1.5">
           <FileCheck2 className="size-3.5 shrink-0" aria-hidden />
-          <span>{t('pelago.artifacts.modeVerify', '0-Token Verify')}</span>
+          <span>{t('pelago.artifacts.modeVerify', 'Check quotes (no AI)')}</span>
         </span>
         <Badge variant="secondary">{t('pelago.artifacts.badgeOffline', 'Offline')}</Badge>
       </button>
@@ -64,7 +64,7 @@ export function PelagoLocalArtifactCreateModeTabs({
       >
         <span className="inline-flex items-center gap-1.5">
           <Sparkles className="size-3.5 shrink-0" aria-hidden />
-          <span>{t('pelago.artifacts.modeExtract', 'AI Grounded Extract')}</span>
+          <span>{t('pelago.artifacts.modeExtract', 'Extract with AI and cite')}</span>
         </span>
         <Badge variant="outline">{t('pelago.artifacts.badgeModelFabric', 'Model')}</Badge>
       </button>
@@ -168,7 +168,7 @@ export function PelagoLocalArtifactCreateModeFields({
         <p className="text-2xs text-muted-foreground">
           {t(
             'pelago.artifacts.claimsHint',
-            'Use optional "category: exact quote" syntax. Runs deterministically with 0 tokens and no API key.'
+            'One per line. You can also write "category: exact quote". The check runs on this computer, uses no model credit and needs no API key.'
           )}
         </p>
       </div>

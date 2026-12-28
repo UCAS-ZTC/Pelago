@@ -8,8 +8,9 @@ import { useTranslate } from '@/i18n/use-translate'
 import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
 import { setPelagoIdeRightAgentOpen } from '@/pelago-shell/pelago-ide-layout-store'
 import { exitPelagoZenMode } from '@/app-shell/appearance/pelago-experience-mode-store'
-import { openBotHomeTab, useBots } from '@/lib/bot-catalog'
+import { useBots } from '@/lib/bot-catalog'
 import { normalizeBotOrg } from '../../../../shared/ztc-bots/pelago-org-tree'
+import { sendCapsulePromptToChief } from './focus-capsule-chief-send'
 import {
   resolveFocusCapsuleVisibility,
   type FocusCapsuleVisibilityInput
@@ -19,7 +20,8 @@ export type FocusChatCapsuleProps = FocusCapsuleVisibilityInput & {
   activeWorktreeId: string | null
   isWorking?: boolean
   workingLabel?: string | null
-  onSubmitPrompt?: (prompt: string) => void
+  /** False means the message was not taken, so the text goes back into the input. */
+  onSubmitPrompt?: (prompt: string) => void | Promise<boolean>
   onExpandToFullChat?: () => void
 }
 
@@ -90,9 +92,16 @@ export function FocusChatCapsule({
       return
     }
     setPrompt('')
+    const restoreUnlessSent = (sent: boolean): void => {
+      if (!sent) {
+        setPrompt((current) => current || trimmed)
+        setExpanded(true)
+      }
+    }
     if (onSubmitPrompt) {
-      onSubmitPrompt(trimmed)
+      const submitted = onSubmitPrompt(trimmed)
       setExpanded(false)
+      void submitted?.then(restoreUnlessSent)
       return
     }
     // Expand the AI chat pane or route to Chief of Staff if no engineering worktree agent pane is mounted.
@@ -106,8 +115,8 @@ export function FocusChatCapsule({
     }
     const chief = bots.find((bot) => normalizeBotOrg(bot).role === 'chief')
     if (chief) {
-      void openBotHomeTab(chief, { send: trimmed })
       setExpanded(false)
+      void sendCapsulePromptToChief(chief, trimmed).then(restoreUnlessSent)
       return
     }
     void window.api.quickChat?.open()
