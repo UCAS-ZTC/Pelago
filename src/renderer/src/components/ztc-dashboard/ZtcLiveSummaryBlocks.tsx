@@ -16,7 +16,9 @@ import type { Automation } from '../../../../shared/automations/automation-defin
 import type { BotItem } from '../../../../shared/bots/bot-items'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { ZtcDrillDown } from '../../../../shared/ztc-cards/ztc-card-types'
+import { formatUiAutomationSchedule } from '../automations/details/automation-schedule-label'
 import { listAutomationsForTarget } from '../automations/hosts/automation-host-client'
+import { botItemStatusName } from '../bots/items/bot-item-status-name'
 import type { ZtcCardsRuntimeTarget } from './ztc-cards-client'
 
 type TaskRow = { botId: string; botName: string; item: BotItem }
@@ -161,11 +163,11 @@ export function ZtcLiveTasksBlock({
           onClick={() =>
             onSelectDrillDown?.({
               title: item.title,
-              subtitle: `${botName} · #${item.number} · ${item.status}`,
+              subtitle: `${botName} · #${item.number} · ${botItemStatusName(item.status, t)}`,
               markdown:
                 item.description ||
                 t('ztc.cards.liveTasks.statusLabel', 'Status: **{{status}}**', {
-                  status: item.status
+                  status: botItemStatusName(item.status, t)
                 }),
               links: [
                 {
@@ -196,7 +198,7 @@ export function ZtcLiveTasksBlock({
               </Badge>
             ) : null}
             <Badge variant={item.status === 'needs_you' ? 'warning' : 'secondary'}>
-              {item.status.replace('_', ' ')}
+              {botItemStatusName(item.status, t)}
             </Badge>
           </div>
         </button>
@@ -346,7 +348,7 @@ export function ZtcLiveRoutinesBlock({
                 {auto.enabled
                   ? t('ztc.cards.liveRoutines.enabled', 'Enabled')
                   : t('ztc.cards.liveRoutines.paused', 'Paused')}
-                {auto.rrule ? ` · ${auto.rrule}` : ''}
+                {auto.rrule ? ` · ${formatUiAutomationSchedule(auto.rrule, t)}` : ''}
               </div>
             </div>
           </div>

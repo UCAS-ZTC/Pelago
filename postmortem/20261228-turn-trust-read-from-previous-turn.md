@@ -15,7 +15,7 @@ Found on 2026-12-28 in an isolated test team running a `dev2` build. The check w
 - An event woke an employee right after an owner message. The event turn ran `pelago bot model run` through `run_shell`, which external triggers may not do.
 - The owner then wrote to the same employee after an event turn. `pelago bot list` was refused with "blocked on external/untrusted triggers (requires verified owner provenance)".
 
-It does not happen every time: a later event turn, delivered from the queue after an owner turn, was refused as it should be.
+With owner messages and failure events sent in turn to an idle employee, all 6 turns were judged by the turn before: 3 of 3 owner turns were refused and 3 of 3 event turns were allowed. An event that waited in the queue behind a running owner turn was refused as it should be, so the result depends on how fast the chat saves the new turn.
 
 ## 2. Root Cause
 
