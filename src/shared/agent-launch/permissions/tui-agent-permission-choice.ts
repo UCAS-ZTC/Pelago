@@ -19,6 +19,10 @@ export const AGENT_PERMISSION_CHOICES = [
   'full-access'
 ] as const satisfies readonly AgentPermissionChoice[]
 
+/** What a new installation starts with: agents change files, and ask before they run commands. A
+ *  profile saved by an earlier version keeps its own choice, which was `full-access` untouched. */
+export const NEW_INSTALL_AGENT_PERMISSION = 'accept-edits' satisfies AgentPermissionChoice
+
 export type AgentPermissionGlobalSettings = {
   /** Every agent's permission in terminals and new chats, unless it has its own below. Absent on
    *  profiles saved before permissions were stored apart from Arguments. */
@@ -153,6 +157,19 @@ export function applyAllAgentsPermission(
     }
   }
   return { agentPermissionDefault: choice, agentPermissionOverrides: overrides }
+}
+
+/** A one-switch choice of Full access for every agent. Off keeps a choice that already asks. */
+export function applyFullAccessSwitch(
+  settings: AgentPermissionSettings,
+  fullAccess: boolean
+): Required<AgentPermissionSettings> {
+  const current = settings.agentPermissionDefault
+  const asks = current !== undefined && current !== 'full-access' && current !== 'auto'
+  return applyAllAgentsPermission(
+    settings,
+    fullAccess ? 'full-access' : asks ? current : NEW_INSTALL_AGENT_PERMISSION
+  )
 }
 
 /** Sets agents' own choices; `'default'` makes them follow the all-agents choice again. */

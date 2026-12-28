@@ -16939,8 +16939,6 @@
           "9c163bb0e0": "Kurulum talimatları",
           "1eee1c7bd8": "PATH'inizde algılanan ajan yok. Daha sonra kurmak için bir tane seçin veya boş bir terminalle devam edin.",
           "hideAgents": "Ajanları gizle",
-          "yoloModeLabel": "Yolo modu",
-          "yoloPermissionsDescription": "Ajanlar sormadan komut çalıştırır ve dosyaları düzenler; bazıları da korumalı alanlarını atlar. Yalnızca güvendiğiniz projelerde kullanın.",
           "showMoreAgents_other": "{{count}} ajan daha göster →",
           "showMoreAgents_one": "{{count}} ajan daha göster →",
           "agentNotOnPath": "<agent>{{agent}}</agent> henüz PATH'inizde yok. Orca bunu varsayılan olarak ayarlayacak; istediğiniz zaman kurabilirsiniz.",
@@ -21238,12 +21236,10 @@
         }
       },
       "yoloPermissions": {
-        "overrideDescription": "Bu ajanlar izin istemeden komut çalıştırmaya ve dosya düzenlemeye devam edebilir. Kendi ayarları Yolo modundan önceliklidir.",
         "fullAccessOverride": "{{agent}} hâlâ tam erişime sahip",
         "useAgentOwnSettings": "{{agent}} için kendi ayarlarını kullan",
         "useOwnSettings": "Ajanın kendi ayarlarını kullan",
-        "saveError": "İzinler değiştirilemedi. Yeniden deneyin.",
-        "ownSettingsDescription": "Bu seçenek kapalıyken her ajanın kendi ayarları kullanılır. Ajana özel izinler bu ayardan öncelikli olabilir."
+        "saveError": "İzinler değiştirilemedi. Yeniden deneyin."
       },
       "agentStep": {
         "worksInChat": "Sohbet arayüzünde çalışır",

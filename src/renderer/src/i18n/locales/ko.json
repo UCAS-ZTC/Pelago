@@ -16179,8 +16179,6 @@
           "9c163bb0e0": "설치 지침",
           "1eee1c7bd8": "PATH에서 에이전트를 찾지 못했습니다. 나중에 설치할 항목을 선택하거나 빈 터미널로 계속 진행하세요.",
           "hideAgents": "에이전트 숨기기",
-          "yoloModeLabel": "Yolo 모드",
-          "yoloPermissionsDescription": "에이전트가 묻지 않고 명령을 실행하고 파일을 편집하며, 일부는 샌드박스도 우회합니다. 신뢰할 수 있는 프로젝트에서만 사용하세요.",
           "showMoreAgents_one": "에이전트 {{count}}개 더 보기 →",
           "showMoreAgents_other": "에이전트 {{count}}개 더 보기 →",
           "agentNotOnPath": "<agent>{{agent}}</agent>이(가) 아직 PATH에 없습니다. Orca가 기본값으로 설정하며, 언제든 설치할 수 있습니다.",
@@ -20494,12 +20492,10 @@
         }
       },
       "yoloPermissions": {
-        "overrideDescription": "이 에이전트들은 여전히 확인 없이 명령을 실행하고 파일을 편집할 수 있습니다. 각 에이전트의 개별 설정이 Yolo 모드보다 우선합니다.",
         "fullAccessOverride": "{{agent}}은(는) 여전히 전체 권한이 있습니다",
         "useAgentOwnSettings": "{{agent}}의 자체 설정 사용",
         "useOwnSettings": "자체 설정 사용",
-        "saveError": "권한을 변경할 수 없습니다. 다시 시도하세요.",
-        "ownSettingsDescription": "끄면 각 에이전트의 자체 설정을 사용합니다. 개별 에이전트 권한이 이 스위치보다 우선할 수 있습니다."
+        "saveError": "권한을 변경할 수 없습니다. 다시 시도하세요."
       },
       "agentStep": {
         "worksInChat": "채팅 UI에서 작동",

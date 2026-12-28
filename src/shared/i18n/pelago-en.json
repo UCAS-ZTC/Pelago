@@ -5123,7 +5123,14 @@
         "subtitle": "Connect an AI model with an API key, or use Ollama on this computer. Then choose what you will mostly do; you can change it later."
       },
       "directReadySummary": "Your AI model is connected. You can add another one as a backup.",
-      "externalCliOptional": "Optional"
+      "externalCliOptional": "Optional",
+      "fullAccess": {
+        "label": "Let agents work without asking",
+        "on": "Agents change files and run commands without asking you. Use this only with projects you trust.",
+        "off": "Agents ask you before they run a command. Some also ask before they change a file.",
+        "stillOn": "These agents still work without asking, because they have their own setting.",
+        "later": "You can change this later in Settings, for all agents or for one agent."
+      }
     },
     "meta": {
       "localeCode": "en"

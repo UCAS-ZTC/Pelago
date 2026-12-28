@@ -8522,7 +8522,14 @@
         "subtitle": "用 API 密钥接入一个 AI 模型，或使用这台电脑上的 Ollama。再选你主要想做什么，之后随时可以改。"
       },
       "directReadySummary": "AI 模型已经接入。可以再加一个备用。",
-      "externalCliOptional": "可以不装"
+      "externalCliOptional": "可以不装",
+      "fullAccess": {
+        "label": "让智能体直接做事，不用每次问我",
+        "on": "智能体改文件、运行命令都不会问你，只在你信任的项目里打开",
+        "off": "智能体运行命令前会先问你，有些智能体改文件前也会问",
+        "stillOn": "这些智能体有自己的设置，仍然不会问你",
+        "later": "以后可以在“设置”里更改，可以统一改，也可以只改某一个智能体"
+      }
     },
     "meta": {
       "localeCode": "zh"

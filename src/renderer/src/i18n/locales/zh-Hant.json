@@ -16742,8 +16742,6 @@
           "9c163bb0e0": "安裝說明",
           "1eee1c7bd8": "PATH 中未偵測到代理程式。可選擇一個稍後安裝，或使用空白終端機繼續。",
           "hideAgents": "隱藏代理程式",
-          "yoloModeLabel": "Yolo 模式",
-          "yoloPermissionsDescription": "代理程式會在不詢問的情況下執行命令和編輯檔案，部分代理程式還會繞過沙箱。僅在你信任的專案中使用。",
           "showMoreAgents_other": "再顯示 {{count}} 個代理程式 →",
           "agentNotOnPath": "<agent>{{agent}}</agent> 尚未加入 PATH。Orca 會將其設為預設，你可以隨時安裝。",
           "showMoreAgents": "再顯示 {{value0}} 個代理程式 →"
@@ -20984,12 +20982,10 @@
         }
       },
       "yoloPermissions": {
-        "overrideDescription": "這些代理程式仍可在不詢問的情況下執行命令和編輯檔案。它們的個別設定會覆寫 Yolo 模式。",
         "fullAccessOverride": "{{agent}} 仍具有完整存取權限",
         "useAgentOwnSettings": "使用 {{agent}} 自己的設定",
         "useOwnSettings": "使用此代理程式自己的設定",
-        "saveError": "無法變更權限。請再試一次。",
-        "ownSettingsDescription": "關閉時會使用各代理程式自己的設定。個別代理程式的權限可以覆寫此開關。"
+        "saveError": "無法變更權限。請再試一次。"
       },
       "agentStep": {
         "worksInChat": "可在聊天介面中使用",

@@ -46,13 +46,18 @@ export function YoloPermissionsControl({
       <div className="flex items-center justify-between gap-6">
         <label htmlFor={switchId} className="min-w-0 cursor-pointer space-y-0.5">
           <span className="block text-sm font-medium text-foreground">
-            {t('auto.components.onboarding.AgentStep.yoloModeLabel', 'Yolo mode')}
+            {t('pelago.onboarding.fullAccess.label', 'Let agents work without asking')}
           </span>
           <span className="block text-xs text-muted-foreground">
-            {t(
-              'auto.components.onboarding.AgentStep.yoloPermissionsDescription',
-              'Agents run commands and edit files without asking, and some also bypass their sandbox. Use only in projects you trust.'
-            )}
+            {yoloPermissions
+              ? t(
+                  'pelago.onboarding.fullAccess.on',
+                  'Agents change files and run commands without asking you. Use this only with projects you trust.'
+                )
+              : t(
+                  'pelago.onboarding.fullAccess.off',
+                  'Agents ask you before they run a command. Some also ask before they change a file.'
+                )}
           </span>
         </label>
         <Switch
@@ -69,8 +74,8 @@ export function YoloPermissionsControl({
         >
           <p>
             {t(
-              'components.onboarding.yoloPermissions.overrideDescription',
-              'These agents can still run commands and edit files without asking. Their individual settings override Yolo mode.'
+              'pelago.onboarding.fullAccess.stillOn',
+              'These agents still work without asking, because they have their own setting.'
             )}
           </p>
           {fullAccessAgents.map((agent) => (
@@ -110,8 +115,8 @@ export function YoloPermissionsControl({
       )}
       <p className="text-xs text-muted-foreground">
         {t(
-          'components.onboarding.yoloPermissions.ownSettingsDescription',
-          'Off uses each agent’s own settings. Individual agent permissions can override this switch.'
+          'pelago.onboarding.fullAccess.later',
+          'You can change this later in Settings, for all agents or for one agent.'
         )}
       </p>
     </div>

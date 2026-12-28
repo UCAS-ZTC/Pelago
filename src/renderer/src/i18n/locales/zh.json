@@ -16146,8 +16146,6 @@
           "9c163bb0e0": "安装说明",
           "1eee1c7bd8": "PATH 中未检测到代理，可选择一个稍后安装，或使用空白终端继续",
           "hideAgents": "隐藏代理",
-          "yoloModeLabel": "Yolo 模式",
-          "yoloPermissionsDescription": "智能体会在不询问的情况下运行命令和编辑文件，部分智能体还会绕过沙箱，仅在你信任的项目中使用",
           "showMoreAgents_other": "再显示 {{count}} 个智能体 →",
           "agentNotOnPath": "<agent>{{agent}}</agent> 尚未添加到 PATH。Orca 会将其设为默认，你可以随时安装",
           "showMoreAgents": "显示另外 {{value0}} 个代理→"
@@ -22699,12 +22697,10 @@
         }
       },
       "yoloPermissions": {
-        "overrideDescription": "这些智能体仍会在不询问的情况下运行命令和编辑文件，它们各自的设置会覆盖 Yolo 模式",
         "fullAccessOverride": "{{agent}} 仍拥有完全访问权限",
         "useAgentOwnSettings": "使用 {{agent}} 自己的设置",
         "useOwnSettings": "使用各自的设置",
-        "saveError": "无法更改权限，请重试",
-        "ownSettingsDescription": "关闭时使用各智能体自己的设置，单个智能体的权限设置可覆盖此开关"
+        "saveError": "无法更改权限，请重试"
       },
       "agentStep": {
         "worksInChat": "支持聊天界面",

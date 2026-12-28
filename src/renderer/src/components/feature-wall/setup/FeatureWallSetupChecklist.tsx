@@ -28,7 +28,7 @@ import type { AgentSurface } from '../../onboarding/use-onboarding-flow-types'
 import { agentSurfaceSettingsUpdate } from '../../onboarding/onboarding-flow-state'
 import { onboardingChatPermissionSetting } from '../../onboarding/use-onboarding-flow-persistence'
 import { savedYoloPermissions } from '../../onboarding/use-onboarding-yolo-permissions'
-import { applyAllAgentsPermission } from '../../../../../shared/agent-launch/permissions/tui-agent-permission-choice'
+import { applyFullAccessSwitch } from '../../../../../shared/agent-launch/permissions/tui-agent-permission-choice'
 import { NotificationStep } from '../../onboarding/NotificationStep'
 import { useAppStore } from '@/store/index'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
@@ -227,7 +227,7 @@ function DefaultAgentAction(): React.JSX.Element {
       return
     }
     void updateSettings({
-      ...applyAllAgentsPermission(settings, enabled ? 'full-access' : 'own'),
+      ...applyFullAccessSwitch(settings, enabled),
       ...onboardingChatPermissionSetting(settings.nativeChatPermissionMode, enabled, true)
     })
   }

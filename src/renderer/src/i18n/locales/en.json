@@ -17438,8 +17438,6 @@
           "9c163bb0e0": "Install instructions",
           "1eee1c7bd8": "No agents detected on your PATH. Pick one to install later, or continue with a blank terminal.",
           "hideAgents": "Hide agents",
-          "yoloModeLabel": "Yolo mode",
-          "yoloPermissionsDescription": "Agents run commands and edit files without asking, and some also bypass their sandbox. Use only in projects you trust.",
           "showMoreAgents_one": "Show {{count}} more agent →",
           "showMoreAgents_other": "Show {{count}} more agents →",
           "agentNotOnPath": "<agent>{{agent}}</agent> isn't on your PATH yet. Orca will set it as your default and you can install it any time.",
@@ -21799,12 +21797,10 @@
         }
       },
       "yoloPermissions": {
-        "overrideDescription": "These agents can still run commands and edit files without asking. Their individual settings override Yolo mode.",
         "fullAccessOverride": "{{agent}} still has full access",
         "useAgentOwnSettings": "Use {{agent}}’s own settings",
         "useOwnSettings": "Use own settings",
-        "saveError": "Could not change permissions. Try again.",
-        "ownSettingsDescription": "Off uses each agent’s own settings. Individual agent permissions can override this switch."
+        "saveError": "Could not change permissions. Try again."
       },
       "agentStep": {
         "worksInChat": "Works in Chat UI",

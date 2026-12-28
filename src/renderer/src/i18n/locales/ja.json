@@ -16024,8 +16024,6 @@
           "9c163bb0e0": "インストール手順",
           "1eee1c7bd8": "PATH 上に Agent が検出されませんでした。後でインストールするものを選択するか、空のターミナルを使用して続行します。",
           "hideAgents": "Agent を非表示にする",
-          "yoloModeLabel": "Yolo モード",
-          "yoloPermissionsDescription": "Agent は確認なしでコマンドを実行しファイルを編集します。一部はサンドボックスも回避します。信頼できるプロジェクトでのみ使用してください。",
           "showMoreAgents_other": "Agent をさらに {{count}} 件表示 →",
           "agentNotOnPath": "<agent>{{agent}}</agent> はまだ PATH にありません。Orca がデフォルトに設定します。インストールはいつでも可能です。",
           "showMoreAgents": "{{value0}} 件の Agent をさらに表示 →"
@@ -20283,12 +20281,10 @@
         }
       },
       "yoloPermissions": {
-        "overrideDescription": "これらの Agent は引き続き確認なしでコマンドを実行し、ファイルを編集できます。個別の設定が Yolo モードより優先されます。",
         "fullAccessOverride": "{{agent}} は引き続きフルアクセスを持ちます",
         "useAgentOwnSettings": "{{agent}} 独自の設定を使用",
         "useOwnSettings": "独自の設定を使用",
-        "saveError": "権限を変更できませんでした。もう一度お試しください。",
-        "ownSettingsDescription": "オフにすると各 Agent 独自の設定を使用します。個々の Agent の権限は、このスイッチより優先される場合があります。"
+        "saveError": "権限を変更できませんでした。もう一度お試しください。"
       },
       "agentStep": {
         "worksInChat": "チャット UI で使用可能",

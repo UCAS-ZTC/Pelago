@@ -16939,8 +16939,6 @@
           "9c163bb0e0": "Installationsanleitung",
           "1eee1c7bd8": "Keine Agenten im PATH gefunden. Einen Agenten zur späteren Installation auswählen oder mit einem leeren Terminal fortfahren.",
           "hideAgents": "Agenten ausblenden",
-          "yoloModeLabel": "Yolo-Modus",
-          "yoloPermissionsDescription": "Agenten führen Befehle aus und bearbeiten Dateien ohne Rückfrage. Einige umgehen dabei auch ihre Sandbox. Nur in vertrauenswürdigen Projekten verwenden.",
           "showMoreAgents_one": "{{count}} weiteren Agenten anzeigen →",
           "showMoreAgents_other": "{{count}} weitere Agenten anzeigen →",
           "agentNotOnPath": "<agent>{{agent}}</agent> ist noch nicht im PATH. Orca legt ihn als Standard fest; die Installation ist jederzeit möglich.",
@@ -21238,12 +21236,10 @@
         }
       },
       "yoloPermissions": {
-        "overrideDescription": "Diese Agenten können weiterhin ohne Nachfrage Befehle ausführen und Dateien bearbeiten. Ihre individuellen Einstellungen haben Vorrang vor dem Yolo-Modus.",
         "fullAccessOverride": "{{agent}} hat weiterhin Vollzugriff",
         "useAgentOwnSettings": "Eigene Einstellungen von {{agent}} verwenden",
         "useOwnSettings": "Eigene Einstellungen verwenden",
-        "saveError": "Berechtigungen konnten nicht geändert werden. Versuche es erneut.",
-        "ownSettingsDescription": "„Aus“ verwendet die eigenen Einstellungen jedes Agenten. Individuelle Agentenberechtigungen können diesen Schalter überschreiben."
+        "saveError": "Berechtigungen konnten nicht geändert werden. Versuche es erneut."
       },
       "agentStep": {
         "worksInChat": "Funktioniert in der Chat-Oberfläche",
