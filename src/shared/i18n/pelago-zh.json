@@ -9647,6 +9647,23 @@
       "titleMany": "{{total}} 个定时任务没有完成",
       "dismiss": "知道了",
       "open": "查看原因"
+    },
+    "toolWords": {
+      "imSendFile": "发送文件到聊天软件",
+      "vaultHttpRequest": "用已保存的密钥连接",
+      "vaultListCredentials": "查看保存了哪些密钥",
+      "webSearch": "搜索网页",
+      "webFetch": "打开网页",
+      "workspaceList": "查看工作区",
+      "codeTaskStart": "启动独立的编程任务",
+      "codeBranchInspect": "查看分支上的改动",
+      "artifactInspect": "查看交付的文件",
+      "delegationDispatch": "派任务",
+      "delegationReport": "汇报任务",
+      "delegationAction": "处理汇报",
+      "delegationList": "查看派出的任务",
+      "a2aListPeers": "查看外部团队",
+      "a2aDelegate": "派任务给外部团队"
     }
   },
   "crashReport": {

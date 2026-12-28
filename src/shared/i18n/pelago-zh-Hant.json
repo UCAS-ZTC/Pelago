@@ -9647,6 +9647,23 @@
       "titleMany": "{{total}} 個定時任務沒有完成",
       "dismiss": "知道了",
       "open": "查看原因"
+    },
+    "toolWords": {
+      "imSendFile": "傳送檔案到聊天軟體",
+      "vaultHttpRequest": "用已儲存的金鑰連線",
+      "vaultListCredentials": "查看儲存了哪些金鑰",
+      "webSearch": "搜尋網頁",
+      "webFetch": "開啟網頁",
+      "workspaceList": "查看工作區",
+      "codeTaskStart": "啟動獨立的程式任務",
+      "codeBranchInspect": "查看分支上的改動",
+      "artifactInspect": "查看交付的檔案",
+      "delegationDispatch": "派任務",
+      "delegationReport": "回報任務",
+      "delegationAction": "處理回報",
+      "delegationList": "查看派出的任務",
+      "a2aListPeers": "查看外部團隊",
+      "a2aDelegate": "派任務給外部團隊"
     }
   },
   "crashReport": {

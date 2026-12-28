@@ -6248,6 +6248,23 @@
       "titleMany": "{{total}} scheduled tasks did not finish",
       "dismiss": "Got it",
       "open": "See what happened"
+    },
+    "toolWords": {
+      "imSendFile": "Send a file to a chat app",
+      "vaultHttpRequest": "Connect with a saved key",
+      "vaultListCredentials": "See which keys are saved",
+      "webSearch": "Search the web",
+      "webFetch": "Open a web page",
+      "workspaceList": "Look at the workspaces",
+      "codeTaskStart": "Start a separate coding task",
+      "codeBranchInspect": "Look at the changes on a branch",
+      "artifactInspect": "Look at a delivered file",
+      "delegationDispatch": "Assign a task",
+      "delegationReport": "Report on a task",
+      "delegationAction": "Review a report",
+      "delegationList": "Look at assigned tasks",
+      "a2aListPeers": "Look at outside teams",
+      "a2aDelegate": "Assign a task to an outside team"
     }
   },
   "crashReport": {

@@ -20,7 +20,10 @@ const PRIMARY_ARG_KEYS = [
   'command',
   'cmd',
   'url',
-  'description'
+  'description',
+  // A task Pelago assigns or reports on: its words, rather than its raw arguments.
+  'title',
+  'summary'
 ] as const
 const BRIEF_ARG_KEYS = ['query', 'pattern', 'directory', 'command', 'cmd', 'url'] as const
 const COMMAND_ARG_KEYS = ['command', 'cmd'] as const

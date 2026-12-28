@@ -27,6 +27,7 @@ import {
   focusExistingMainWindow,
   safelyRevealWindow
 } from '../../window/activation/focus-existing-window'
+import { isWindowlessLaunch } from '../../window/activation/foreground-activation-policy'
 import { mainProcessState as state } from '../main-process-state'
 import { quitTeardownStartGate } from '../quit/quit-teardown-start-gate'
 import { getDashboardPopoutWindow } from '../../window/dashboard-popout-window'
@@ -281,6 +282,10 @@ export function createSystemTrayDeferred(
       return
     }
     trayCreated = true
+    // A launch that shows no window must not leave an icon the user could open it from either.
+    if (isWindowlessLaunch()) {
+      return
+    }
     if (process.platform === 'darwin') {
       syncMacMenuBarIcon(state.store.getSettings().showMenuBarIcon !== false, onCreated)
       return

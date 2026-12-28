@@ -30,6 +30,7 @@ export function nativeChatToolRunHeader(
     trailing?: boolean
     /** An ask split off before these blocks arrived is still waiting. */
     askPending?: boolean
+    ownToolWords?: (toolName: string) => string | null
   }
 ): NativeChatToolRunHeader {
   const { activeTurnIsWorking, trailing } = context
@@ -53,7 +54,7 @@ export function nativeChatToolRunHeader(
     live,
     callCount,
     fallbackLabel: callCount === 0 ? 'result' : callCount === 1 ? 'countOne' : 'countN',
-    latestCallLabel: latestCall ? describeLatestToolCall(latestCall) : null,
+    latestCallLabel: latestCall ? describeLatestToolCall(latestCall, context.ownToolWords) : null,
     // Whole-run category; completion state belongs to the trailing mark.
     iconName: nativeChatToolRunIconName(work.filter(isToolCallBlock))
   }

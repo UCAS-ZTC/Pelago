@@ -17,6 +17,7 @@ import {
 import { isRenderableSubagentGroup } from '../../../../../../shared/native-chat/transcript/subagents/native-chat-subagent-summary'
 import type { NativeChatDiffReveal } from '../../../../../../shared/native-chat/tools/native-chat-turn-diffs'
 import { nativeChatToolRunSentence } from './native-chat-tool-run-label'
+import { pelagoToolWords } from './pelago-tool-words'
 import { NATIVE_CHAT_TOOL_ACTIVITY_COPY } from '../../../../../../shared/native-chat/tools/native-chat-tool-activity'
 import { nativeChatToolRunHeader } from '../../../../../../shared/native-chat/tools/native-chat-tool-run-header'
 import { nativeChatAskRunSubject } from '../../../../../../shared/native-chat/input/questions/native-chat-ask-row'
@@ -123,8 +124,13 @@ export function NativeChatToolRun({
     failedCallCount,
     interruptedCallCount
   } = useMemo(
-    () => nativeChatToolRunHeader(blocks, { activeTurnIsWorking, trailing }),
-    [activeTurnIsWorking, blocks, trailing]
+    () =>
+      nativeChatToolRunHeader(blocks, {
+        activeTurnIsWorking,
+        trailing,
+        ownToolWords: (toolName) => pelagoToolWords(toolName, t)
+      }),
+    [activeTurnIsWorking, blocks, trailing, t]
   )
   const viewedImages = useMemo(() => nativeChatToolRunViewedImages(headerBlocks), [headerBlocks])
   const hasAskCall = asks.length > 0
