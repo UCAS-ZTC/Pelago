@@ -8,9 +8,9 @@ import { readAutomationRunMessage } from './automations/automation-run-message'
 import { readBotItemOwner } from './bots/bot-item-owner'
 
 /** Who sent a user-role message other than the person typing it here: another agent or
- *  an employee whose work Pelago passed on (`from`), someone Orca delivered for through a connector (`asker`), a bot automation's run
- *  (`automationRun`), or another person on their paired computer (`typedByOther`). Each is read
- *  from a host of any version, and only beside its origin. */
+ *  an employee whose work Pelago passed on (`from`), someone Orca delivered for through a connector
+ *  (`asker`), a bot automation's run (`automationRun`), or another person on their paired computer
+ *  (`typedByOther`). Each is read from a host of any version, and only beside its origin. */
 export function nativeChatMessageSenderFields(
   body: AgentJournalRenderItem['body'],
   role: NativeChatMessage['role']

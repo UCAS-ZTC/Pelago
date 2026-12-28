@@ -25,8 +25,7 @@ import {
   type AgentSessionQueuedMessage,
   type AgentSessionQueuePause
 } from '../requests/agent-session-queued-message-wire'
-import type { AgentMessageSource } from '../journal/agent-session-message-source'
-import { shownMessageSource } from './messages/shown-message-source'
+import { shownMessageSource, type ShownMessageSource } from './messages/shown-message-source'
 import { normalizeBotItemOwner, type BotItemOwner } from '../../bots/bot-item-owner'
 import { handedOffQueuedMessageIds } from './structured-agent-session-draft-hand-off'
 import { queuedMessageIsWaitingAgentMail } from './structured-agent-session-waiting-agent-mail'
@@ -67,7 +66,7 @@ export type QueuedMessageCard = {
   returnedReason?: string | null
   /** The typed fact the returned card's submission settled with; read like its `rejection`. */
   returnedRejection?: UnreadAgentSessionFailureFact
-  from?: AgentMessageSource
+  from?: ShownMessageSource
   /** Owning bot preserved on an edited item-mail card after `from` is removed. */
   itemOwner?: BotItemOwner
   /** Typed by someone other than the host's owner, on their paired computer. */

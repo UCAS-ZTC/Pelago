@@ -6,10 +6,8 @@ import type { RuntimeFileOperationArgs } from '@/runtime/files/runtime-file-clie
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { NativeChatMessage } from '../../../../../../shared/native-chat/native-chat-types'
 import { botItemMailOwner, isBotItemMailSource } from '../../../../../../shared/bots/bot-item-owner'
-import {
-  agentMessageSendersShown,
-  type AgentMessageSource
-} from '../../../../../../shared/agent-session/journal/agent-session-message-source'
+import { agentMessageSendersShown } from '../../../../../../shared/agent-session/journal/agent-session-message-source'
+import type { ShownMessageSource } from '../../../../../../shared/agent-session/view/messages/shown-message-source'
 import {
   agentMessageHeading,
   agentMessagePrimarySender,
@@ -80,7 +78,7 @@ function kindWord(heading: AgentMessageHeading, t: Translate): string | null {
 
 type AgentMessageCardProps = {
   message: NativeChatMessage
-  from: AgentMessageSource
+  from: ShownMessageSource
   runtimeContext?: RuntimeFileOperationArgs | null
   textAttachmentContent?: string
   onRefolded: () => void

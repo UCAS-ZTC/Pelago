@@ -3,6 +3,7 @@ import type {
   OrchestrationMailMessage
 } from '../../journal/agent-session-message-source'
 import { orchestrationMailDisplayText } from './orchestration-mail-display-text'
+import type { ShownMessageSource } from './shown-message-source'
 import type { NativeChatBlock } from '../../../native-chat/native-chat-types'
 import { nativeChatProseToMarkdown } from '../../../native-chat/transcript/row-content/native-chat-prose'
 import { pelagoWorkNoticeText } from '../../../ztc-bots/pelago-work-notice'
@@ -17,7 +18,7 @@ const mailBodies = new WeakMap<
 /** Display only: providers, queue editors and context readers retain the original input. */
 export function agentMessageDisplayText(
   blocks: readonly NativeChatBlock[],
-  from?: AgentMessageSource,
+  from?: ShownMessageSource,
   shortened = false
 ): string | undefined {
   if (from?.workNotice) {
@@ -93,7 +94,7 @@ function foldedMailDisplayText(
 
 export function agentMessageTranscriptText(
   blocks: NativeChatBlock[],
-  from?: AgentMessageSource,
+  from?: ShownMessageSource,
   shortened = false
 ): string {
   return agentMessageDisplayText(blocks, from, shortened) ?? nativeChatProseToMarkdown(blocks)

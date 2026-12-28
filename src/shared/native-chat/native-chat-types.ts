@@ -37,7 +37,7 @@ import type { AutomationRunMessage } from '../automations/automation-run-message
 import type { BotItemOwner } from '../bots/bot-item-owner'
 import type { WaitEnding } from '../automation-once'
 import type { BotAutomationFacts } from '../bots/bot-automation-rows'
-import type { AgentMessageSource } from '../agent-session/journal/agent-session-message-source'
+import type { ShownMessageSource } from '../agent-session/view/messages/shown-message-source'
 import type { ConnectorMessageAsker } from '../connector-message-asker'
 import type { OtherPersonTypist } from '../agent-session/journal/agent-journal-typed-by'
 import type { BotItemNoteItem, BotItemNoteView } from '../bots/bot-item-note'
@@ -287,7 +287,7 @@ export type NativeChatMessage = AgentJournalProducerLinkage & {
   /** On a conversation command the user sent, such as `/compact`: the command it names. */
   command?: { name: string }
   /** On a user-role message another agent sent through Orca: who, as the journal recorded it. */
-  from?: AgentMessageSource
+  from?: ShownMessageSource
   /** On a user-role message Orca delivered from a connector: who asked and where, for its tag. */
   asker?: ConnectorMessageAsker
   /** On a person's message typed by someone other than the host's owner, on their paired computer. */

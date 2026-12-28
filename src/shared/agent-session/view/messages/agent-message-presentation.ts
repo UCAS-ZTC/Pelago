@@ -9,6 +9,7 @@ import {
   type PelagoWorkHeading
 } from '../../../ztc-bots/pelago-work-notice'
 import { agentMessageTranscriptText } from './agent-message-display-text'
+import type { ShownMessageSource } from './shown-message-source'
 import {
   pairedLabelParts,
   selfNamedSenderName,
@@ -52,7 +53,7 @@ export type AgentMessageSenderView = Readonly<{
 /** Takes the message's creation flags and text together, and requires them, so no caller can show a
  *  creation card as a plain message, a handoff as a started worker, or a handoff with no task as work handed over. */
 export function agentMessageHeading(
-  from: AgentMessageSource,
+  from: ShownMessageSource,
   creation: Pick<NativeChatMessage, 'agentStart' | 'agentHandoff' | 'agentFollowUp' | 'blocks'>
 ): AgentMessageHeading {
   if (creation.agentStart) {
