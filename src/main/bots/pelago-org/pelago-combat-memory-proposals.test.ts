@@ -7,8 +7,9 @@ import {
   memoryNotesOfProposal,
   withKeptMemoryNotes
 } from '../../../shared/ztc-bots/pelago-memory-notes'
-import type { CombatMemoryCandidate } from './pelago-combat-memory-dedup'
+import { buildConsolidationPrompts, type CombatMemoryCandidate } from './pelago-combat-memory-dedup'
 import {
+  notesNotToRepeat,
   persistDedupedCombatMemoryProposals,
   REFUSED_NOTE_COOLDOWN_MS
 } from './pelago-combat-memory-proposals'
@@ -136,6 +137,22 @@ describe('suggestions from one review', () => {
       const earlier = (now: number) => store.listMemoryProposals(now - REFUSED_NOTE_COOLDOWN_MS)
       expect(earlier(NOW)).toHaveLength(1)
       expect((await review([candidate(text)], earlier(NOW))).created).toHaveLength(0)
+      // Reworded it would pass that check, so the model is told what was turned down.
+      const asked = notesNotToRepeat(earlier(NOW), NOW)
+      expect(asked).toEqual([{ place: 'web', texts: [text] }])
+      const { userPrompt } = buildConsolidationPrompts({
+        corpus: {
+          snippets: [],
+          departments: [],
+          secrets: [],
+          counts: { imOwner: 0, desktopOwner: 0, delegations: 0, pipelines: 0, warRooms: 0 }
+        },
+        existingSharedMemory: '',
+        deptMemoryPreviews: new Map(),
+        askedNotes: asked.flatMap(({ texts }) => texts),
+        locale: 'en'
+      })
+      expect(userPrompt).toContain(`- ${text}`)
       expect(earlier(NOW + 11 * DAY_MS)).toHaveLength(0)
     } finally {
       store.dispose()

@@ -5,7 +5,8 @@ import type {
   PelagoGovernancePolicy,
   PelagoOrgRole
 } from './pelago-org-schema'
-import { normalizeBotOrg } from './pelago-org-tree'
+import type { PelagoDepartmentRecord } from './pelago-department-schema'
+import { type OrgBotLike, isOrgAncestor, normalizeBotOrg } from './pelago-org-tree'
 
 export type EffectiveBotAuthority = {
   role: PelagoOrgRole
@@ -51,6 +52,21 @@ export function effectiveBotAuthority(
     requiresOwnerApprovalForGlobalConfig: policy === 'approval',
     requiresOwnerApprovalForShellRules: !allowShellEventRules || policy === 'approval'
   }
+}
+
+/** Whose profile, memory and work files a manager may read: the chief everybody's, others those below them. */
+export function managerMayReadEmployee(
+  manager: OrgBotLike,
+  target: Pick<OrgBotLike, 'id'>,
+  bots: readonly OrgBotLike[],
+  departments: readonly PelagoDepartmentRecord[]
+): boolean {
+  const authority = effectiveBotAuthority(manager)
+  return (
+    manager.id !== target.id &&
+    authority.manageSubordinates &&
+    (authority.role === 'chief' || isOrgAncestor(bots, manager.id, target.id, departments))
+  )
 }
 
 /** Whether `issuer` may delegate a temporary `scope` to a subordinate (Principle of Attenuation). */

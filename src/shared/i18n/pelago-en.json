@@ -519,9 +519,9 @@
         "accentTeal": "Teal",
         "accentIndigo": "Indigo",
         "accentEmerald": "Emerald",
-        "discardMemoryDesc": "You have unsaved edits in department MEMORY.md that will be lost.",
+        "discardMemoryDesc": "You have unsaved edits in the department memory that will be lost.",
         "discardMemoryTitle": "Discard unsaved department memory?",
-        "memoryExternalUpdate": "Department MEMORY.md changed externally. Your unsaved edits were preserved."
+        "memoryExternalUpdate": "The department memory was changed elsewhere. Your unsaved edits are kept."
       },
       "summary": {
         "enabled": "Enable",

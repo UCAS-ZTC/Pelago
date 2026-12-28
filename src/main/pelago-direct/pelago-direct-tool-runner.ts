@@ -75,6 +75,7 @@ export type DirectToolRunContext = {
   pinnedBrowserTarget?: ControlledBrowserPinnedTargetExpectation | null
   resolveCallerVaultScope?: () => Promise<VaultProxyCallerScope>
   readonlyAllowedDirs?: readonly string[]
+  subordinateHomes?: readonly string[]
   readonlyAllowedFiles?: readonly string[]
   writableAllowedDirs?: readonly string[]
   readonlyAllowedWorkspaces?: readonly RegisteredReadableWorkspace[]

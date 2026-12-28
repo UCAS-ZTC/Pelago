@@ -2784,7 +2784,7 @@
           "delete": "刪除部門",
           "assign": "調整部門成員",
           "memory": {
-            "set": "更新部門 MEMORY.md"
+            "set": "更新部門記憶"
           }
         },
         "group_meta": {
@@ -3117,11 +3117,11 @@
         "headLabel": "{{lead}}（負責人）",
         "kindLabel": "單元類型",
         "membersLabel": "直屬成員（已選 {{count}} 人）",
-        "memoryAria": "{{name}} MEMORY.md",
+        "memoryAria": "{{name}}的部門記憶",
         "memoryDesc": "只有{{name}}的員工會讀到這裡的記憶，不會干擾其他部門。",
-        "memoryLoadFailed": "無法載入部門 MEMORY.md。",
+        "memoryLoadFailed": "沒能開啟部門記憶。",
         "memoryPlaceholder": "例如：品牌語氣規範、平台禁用詞、複用檢查清單、本週目標…",
-        "memorySaved": "部門 MEMORY.md 已儲存。",
+        "memorySaved": "部門記憶已儲存。",
         "nameLabel": "名稱",
         "namePlaceholder": "例如：成長與新媒體部",
         "nameRequired": "請輸入部門名稱。",
@@ -3142,9 +3142,9 @@
         "accentTeal": "青色",
         "accentIndigo": "靛紫",
         "accentEmerald": "翠綠",
-        "discardMemoryDesc": "部門 MEMORY.md 中有未儲存的編輯，繼續操作將會遺失。",
+        "discardMemoryDesc": "部門記憶裡有未儲存的修改，繼續會遺失。",
         "discardMemoryTitle": "放棄未儲存的部門記憶？",
-        "memoryExternalUpdate": "部門 MEMORY.md 已被外部修改，你未儲存的編輯已保留。"
+        "memoryExternalUpdate": "部門記憶剛在別處改過，你未儲存的修改還在。"
       },
       "inspector": {
         "effectiveLine": "實際彙報對象：{{manager}}",

@@ -69,7 +69,7 @@ export function PelagoDepartmentMemoriesHubSection({
         title: t('ztc.org.dept.discardMemoryTitle', 'Discard unsaved department memory?'),
         description: t(
           'ztc.org.dept.discardMemoryDesc',
-          'You have unsaved edits in department MEMORY.md that will be lost.'
+          'You have unsaved edits in the department memory that will be lost.'
         )
       })
       if (confirmed) {

@@ -2784,7 +2784,7 @@
           "delete": "删除部门",
           "assign": "调整部门成员",
           "memory": {
-            "set": "更新部门 MEMORY.md"
+            "set": "更新部门记忆"
           }
         },
         "group_meta": {
@@ -3117,11 +3117,11 @@
         "headLabel": "{{lead}}（负责人）",
         "kindLabel": "单元类型",
         "membersLabel": "直属成员（已选 {{count}} 人）",
-        "memoryAria": "{{name}} MEMORY.md",
+        "memoryAria": "{{name}}的部门记忆",
         "memoryDesc": "只有{{name}}的员工会读到这里的记忆，不会干扰其他部门。",
-        "memoryLoadFailed": "无法加载部门 MEMORY.md。",
+        "memoryLoadFailed": "没能打开部门记忆。",
         "memoryPlaceholder": "例如：品牌语气规范、平台禁用词、复用检查清单、本周目标…",
-        "memorySaved": "部门 MEMORY.md 已保存。",
+        "memorySaved": "部门记忆已保存。",
         "nameLabel": "名称",
         "namePlaceholder": "例如：增长与新媒体部",
         "nameRequired": "请输入部门名称。",
@@ -3142,9 +3142,9 @@
         "accentTeal": "青色",
         "accentIndigo": "靛紫",
         "accentEmerald": "翠绿",
-        "discardMemoryDesc": "部门 MEMORY.md 中有未保存的编辑，继续操作将会丢失。",
+        "discardMemoryDesc": "部门记忆里有没保存的修改，继续会丢失。",
         "discardMemoryTitle": "放弃未保存的部门记忆？",
-        "memoryExternalUpdate": "部门 MEMORY.md 已被外部修改，你未保存的编辑已保留。"
+        "memoryExternalUpdate": "部门记忆刚在别处改过，你没保存的修改还在。"
       },
       "inspector": {
         "effectiveLine": "实际汇报对象：{{manager}}",

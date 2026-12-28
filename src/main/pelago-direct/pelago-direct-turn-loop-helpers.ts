@@ -186,7 +186,14 @@ export async function executeDirectIterationTools(input: {
         ? (msg) => params.emitNotice?.(msg, 'turn-notice')
         : undefined,
       ...(liveActsForOwner !== true
-        ? { writableAllowedDirs: [], readonlyAllowedWorkspaces: [] }
+        ? {
+            writableAllowedDirs: [],
+            readonlyAllowedWorkspaces: [],
+            subordinateHomes: [],
+            readonlyAllowedDirs: params.readonlyAllowedDirs?.filter(
+              (folder) => !params.subordinateHomes?.includes(folder)
+            )
+          }
         : {}),
       permissionMode: params.getPermissionMode ? params.getPermissionMode() : params.permissionMode,
       secrets,

@@ -75,8 +75,8 @@ export function buildPelagoNeedsYouItems({
     const formatted = formatGovernanceRecordDisplay(proposal, t)
     const isA2aApproval = proposal.action === 'exec.a2a_invoke'
     const rawPreview = isA2aApproval ? extractExecutionProposalPreview(proposal) : null
-    let briefTitle =
-      memoryNotesOfProposal(proposal).length > 1 ? approvalHeadline(proposal, t) : formatted.title
+    const notes = memoryNotesOfProposal(proposal)
+    let briefTitle = notes.length > 0 ? approvalHeadline(proposal, t) : formatted.title
     if (isA2aApproval) {
       try {
         const parsed = JSON.parse(proposal.payloadJson || '{}') as {
@@ -91,7 +91,13 @@ export function buildPelagoNeedsYouItems({
         briefTitle = formatted.title
       }
     }
-    let briefSubtitle = `${actor} · ${formatted.actionLabel}`
+    let briefSubtitle =
+      notes.length > 0
+        ? notes
+            .map((note) => note.text)
+            .join(' · ')
+            .slice(0, 140)
+        : `${actor} · ${formatted.actionLabel}`
     if (isA2aApproval && rawPreview) {
       const promptIdx = rawPreview.indexOf('\nprompt:')
       const promptPart =

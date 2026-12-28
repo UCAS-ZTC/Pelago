@@ -16,6 +16,10 @@ import {
   splitSharedDeliverableDirs,
   type SharedDeliverableZone
 } from '../bots/pelago-shared-deliverables'
+import {
+  appendSubordinateWorkFoldersSection,
+  subordinateWorkFolders
+} from '../bots/pelago-org/pelago-subordinate-work-folders'
 import { appendZtcTeamRoster } from '../bots/ztc-shared/ztc-shared-defaults-and-skills'
 import type { StructuredAgentLaunchSources } from '../runtime/agent-session/launch/structured-agent-launch-composition'
 import { discoverPelagoDirectSkills } from './pelago-direct-skills'
@@ -23,6 +27,7 @@ import { discoverPelagoDirectSkills } from './pelago-direct-skills'
 export type DirectStandingInstructionsSnapshot = {
   standingInstructions: string | null
   readonlyAllowedDirs?: readonly string[]
+  subordinateHomes?: readonly string[]
   writableAllowedDirs?: readonly string[]
   readonlyAllowedWorkspaces?: readonly RegisteredReadableWorkspace[]
 }
@@ -113,6 +118,7 @@ export async function refreshDirectStandingInstructions(args: {
     : []
   let readonlyAllowedWorkspaces: readonly RegisteredReadableWorkspace[] = []
   let sharedZones: SharedDeliverableZone[] = []
+  let subordinateHomes: string[] = []
   if (!toolFreeSession(readOnlyMode) && !personaUnavailable) {
     try {
       const linked = args.sources.resolveLinkedSkills
@@ -148,7 +154,17 @@ export async function refreshDirectStandingInstructions(args: {
       }).catch(() => [])
       const split = splitSharedDeliverableDirs(sharedZones)
       writableAllowedDirs = split.writableDirs
-      readonlyAllowedDirs = mergeUniqueAllowedDirs(readonlyAllowedDirs, split.readonlyDirs)
+      subordinateHomes = await subordinateWorkFolders({
+        manager: liveBot,
+        bots: args.listBots?.() ?? [],
+        departments,
+        botsRoot: args.botsRoot
+      }).catch(() => [])
+      readonlyAllowedDirs = mergeUniqueAllowedDirs(
+        readonlyAllowedDirs,
+        split.readonlyDirs,
+        subordinateHomes
+      )
     } else {
       writableAllowedDirs = []
     }
@@ -185,13 +201,17 @@ export async function refreshDirectStandingInstructions(args: {
           'pelago-direct',
           args.actsForOwner === true && !liveBot.paused
         )
-        const withShared = appendSharedDeliverablesSection(refreshed ?? withSkills, sharedZones)
+        const withShared = appendSharedDeliverablesSection(
+          appendSubordinateWorkFoldersSection(refreshed ?? withSkills, subordinateHomes),
+          sharedZones
+        )
         return {
           standingInstructions: appendRegisteredWorkspacesSection(
             withShared,
             readonlyAllowedWorkspaces
           ),
           readonlyAllowedDirs,
+          subordinateHomes,
           writableAllowedDirs,
           readonlyAllowedWorkspaces
         }
@@ -202,6 +222,7 @@ export async function refreshDirectStandingInstructions(args: {
     return {
       standingInstructions: args.fallbackStandingInstructions,
       readonlyAllowedDirs,
+      subordinateHomes,
       writableAllowedDirs,
       readonlyAllowedWorkspaces
     }

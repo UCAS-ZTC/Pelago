@@ -113,7 +113,8 @@ export function collectAuthorizedDepartmentsForDeliverables(
     .slice(0, MAX_DEPARTMENT_DELIVERABLE_ZONES)
 }
 
-async function resolveCanonicalDir(
+/** The real folder behind `rawPath`; null when it is missing, a link, or outside the given root. */
+export async function resolveCanonicalDir(
   rawPath: string,
   ensureExists: boolean,
   mustStayInsideRealRoot?: string | null

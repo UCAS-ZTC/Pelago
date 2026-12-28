@@ -372,6 +372,33 @@ describe('approving a whole matter', () => {
   })
 })
 
+describe('reading a protected file', () => {
+  const read = (path: string) => {
+    const args = { path }
+    const call = { callId: 'c', name: 'read_file', argsJson: JSON.stringify(args) }
+    return evaluateExecutionGovernanceGate(call, args, contextFor('writer') as never, false)
+  }
+
+  it('asks nobody when the read would fail anyway', async () => {
+    const other = join(root, '.orca', 'bots', 'peer')
+    mkdirSync(other, { recursive: true })
+    writeFileSync(join(other, 'sum.md'), '5050')
+    await expect(read(join(other, 'sum.md'))).resolves.toMatchObject({
+      kind: 'deny',
+      reason: expect.stringContaining('escapes workspace')
+    })
+    await expect(read('.env')).resolves.toMatchObject({
+      kind: 'deny',
+      reason: expect.stringContaining('There is no file')
+    })
+    expect(proposals).toHaveLength(0)
+
+    writeFileSync(join(home, '.env'), 'A=1')
+    void read('.env')
+    expect((await nextPending()).action).toBe('exec.vault_proxy')
+  })
+})
+
 describe('reading a text file', () => {
   it('gives its length, so nobody needs a command to count it', async () => {
     writeFileSync(join(home, 'note.md'), '# \u7ad9\u4f1a\n\u6bcf\u5929 10 \u5206\u949f\n')

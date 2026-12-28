@@ -193,10 +193,8 @@ export async function writeZtcSharedSoul(
 
 /** One line of memory with where it came from; a source written into the text itself is not taken for one. */
 export function taggedFactText(fact: { text: string; sourceLabel?: string }): string {
-  const cleanText = fact.text
-    .trim()
-    .replace(/\r?\n+/g, ' ')
-    .replace(/\s*\u00b7\s*from:/gi, ' - from:')
+  const oneLine = fact.text.trim().replace(/\r?\n+/g, ' ')
+  const cleanText = oneLine.replace(/\s*\u00b7\s*from:/gi, ' - from:')
   return fact.sourceLabel ? `${cleanText} · from: ${fact.sourceLabel}` : cleanText
 }
 

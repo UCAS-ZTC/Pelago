@@ -173,7 +173,7 @@ export async function execDirectExtractGrounded(
       resolvedDisplayPath = remoteRes.displayPath
       resolvedTargetPath = 'targetPath' in remoteRes ? remoteRes.targetPath : remoteRes.displayPath
     } else {
-      const resolved = await resolveSandboxedReadPath(ctx.launchDirectory, rawFilePath, { readonlyAllowedDirs: ctx.readonlyAllowedDirs, readonlyAllowedFiles: ctx.readonlyAllowedFiles, writableAllowedDirs: ctx.writableAllowedDirs, actsForOwner: ctx.actsForOwner })
+      const resolved = await resolveSandboxedReadPath(ctx.launchDirectory, rawFilePath, { readonlyAllowedDirs: ctx.readonlyAllowedDirs, subordinateHomes: ctx.subordinateHomes, readonlyAllowedFiles: ctx.readonlyAllowedFiles, writableAllowedDirs: ctx.writableAllowedDirs, actsForOwner: ctx.actsForOwner })
       parsedDoc = await readGroundedDocumentFile(resolved.targetPath, resolved.displayPath, PELAGO_ARTIFACT_MAX_SOURCE_BYTES, undefined, parseOpts)
       resolvedDisplayPath = resolved.displayPath
       resolvedTargetPath = resolved.targetPath

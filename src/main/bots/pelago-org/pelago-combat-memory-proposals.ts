@@ -38,6 +38,26 @@ type ConsolidationInput = {
   secrets: readonly string[]
 }
 
+/** Notes that wait for an answer or were refused lately, with the memory they were meant for (`null`: the
+ *  company's). Notes that were saved are in the memory itself. */
+export function notesNotToRepeat(
+  earlierProposals: readonly PelagoGovernanceProposalRecord[],
+  now: number
+): { place: string | null; texts: string[] }[] {
+  return earlierProposals.flatMap((proposal) => {
+    const isRecent = (proposal.decidedAt ?? proposal.createdAt) >= now - REFUSED_NOTE_COOLDOWN_MS
+    if (proposal.status !== 'pending' && !isRecent) {
+      return []
+    }
+    const notes =
+      proposal.status === 'approved' ? droppedMemoryNotes(proposal) : memoryNotesOfProposal(proposal)
+    const single = proposal.status === 'approved' ? null : extractProposalMemoryText(proposal)
+    const texts = notes.length > 0 ? notes.map((note) => note.text) : single ? [single] : []
+    const place = proposal.action === 'department.memory.set' ? proposal.targetId : null
+    return texts.length > 0 ? [{ place, texts }] : []
+  })
+}
+
 /** Texts a new note must not repeat, per department and for the company (`null`). */
 function blockedTexts(input: ConsolidationInput): Map<string | null, string[]> {
   const blocked = new Map<string | null, string[]>([
@@ -52,34 +72,8 @@ function blockedTexts(input: ConsolidationInput): Map<string | null, string[]> {
         .filter((line) => Boolean(line) && !/^#{1,6}\s/.test(line))
     )
   }
-  const block = (proposal: PelagoGovernanceProposalRecord, texts: readonly string[]): void => {
-    const place =
-      proposal.action === 'shared_memory.edit'
-        ? null
-        : proposal.action === 'department.memory.set'
-          ? proposal.targetId
-          : undefined
-    if (place !== undefined) {
-      blocked.set(place, [...(blocked.get(place) ?? []), ...texts])
-    }
-  }
-  const textsOf = (proposal: PelagoGovernanceProposalRecord): string[] => {
-    const notes = memoryNotesOfProposal(proposal)
-    const single = extractProposalMemoryText(proposal)
-    return notes.length > 0 ? notes.map((note) => note.text) : single ? [single] : []
-  }
-  for (const proposal of input.earlierProposals) {
-    const decidedAt = proposal.decidedAt ?? proposal.createdAt
-    if (proposal.status !== 'pending' && decidedAt < input.now - REFUSED_NOTE_COOLDOWN_MS) {
-      continue
-    }
-    // Saved notes are in the memory itself; of an approved sheet only those taken out count as refused.
-    block(
-      proposal,
-      proposal.status === 'approved'
-        ? droppedMemoryNotes(proposal).map((note) => note.text)
-        : textsOf(proposal)
-    )
+  for (const { place, texts } of notesNotToRepeat(input.earlierProposals, input.now)) {
+    blocked.set(place, [...(blocked.get(place) ?? []), ...texts])
   }
   return blocked
 }
@@ -107,9 +101,7 @@ function cleanNote(
     : {
         text,
         reason: clean(candidate.reason).slice(0, 260) || null,
-        sourceLabel: candidate.evidenceSource
-          ? clean(candidate.evidenceSource).slice(0, 80)
-          : 'Combat Memory'
+        sourceLabel: clean(candidate.evidenceSource ?? '').slice(0, 80) || null
       }
 }
 

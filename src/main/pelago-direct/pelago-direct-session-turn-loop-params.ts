@@ -208,6 +208,7 @@ export function buildPelagoDirectTurnLoopParams(input: {
   vaultSecrets: readonly string[]
   resolveCallerVaultScope: PelagoDirectTurnParams['resolveCallerVaultScope']
   liveReadonlyAllowedDirs?: readonly string[]
+  liveSubordinateHomes?: readonly string[]
   liveWritableAllowedDirs?: readonly string[]
   liveReadonlyAllowedWorkspaces?: readonly RegisteredReadableWorkspace[]
   readonlyAllowedFiles: readonly string[]
@@ -278,6 +279,7 @@ export function buildPelagoDirectTurnLoopParams(input: {
     vaultProxyEnabled: assembled.hasVaultProxy,
     ...(assembled.hasControlledBrowser !== undefined ? { hasControlledBrowser: assembled.hasControlledBrowser } : {}),
     ...(input.liveReadonlyAllowedDirs?.length ? { readonlyAllowedDirs: input.liveReadonlyAllowedDirs } : {}),
+    ...(input.liveSubordinateHomes?.length ? { subordinateHomes: input.liveSubordinateHomes } : {}),
     ...(input.liveWritableAllowedDirs?.length ? { writableAllowedDirs: input.liveWritableAllowedDirs } : {}),
     ...(input.liveReadonlyAllowedWorkspaces?.length ? { readonlyAllowedWorkspaces: input.liveReadonlyAllowedWorkspaces } : {}),
     ...(liveReadonlyFiles.length > 0 || (args.steering && input.actsForOwner) ? { readonlyAllowedFiles: liveReadonlyFiles } : {}),

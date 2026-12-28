@@ -141,7 +141,7 @@ export async function execDirectReadFile(
   let isExternalReadonly = false
   if (overflowRes.kind === 'not-overflow' && !isRemoteBridge) {
     const resolved = await resolveSandboxedReadPath(ctx.launchDirectory, rawPath, {
-      readonlyAllowedDirs: ctx.readonlyAllowedDirs,
+      readonlyAllowedDirs: ctx.readonlyAllowedDirs, subordinateHomes: ctx.subordinateHomes,
       readonlyAllowedFiles: ctx.readonlyAllowedFiles,
       writableAllowedDirs: ctx.writableAllowedDirs,
       actsForOwner: ctx.actsForOwner

@@ -144,7 +144,7 @@ export function classifyDirectToolPolicy(
     interactionMode: PelagoDirectInteractionMode
     readOnlyMode: ReadOnlySessionMode | null
     alwaysAllowed: ReadonlySet<string>
-    sessionId?: string; launchDirectory?: string; readonlyAllowedDirs?: readonly string[]; writableAllowedDirs?: readonly string[]
+    sessionId?: string; launchDirectory?: string; readonlyAllowedDirs?: readonly string[]; subordinateHomes?: readonly string[]; writableAllowedDirs?: readonly string[]
     secrets?: readonly string[]
     platform?: NodeJS.Platform
     mcpToolMeta?: ReadonlyMap<string, PelagoDirectMcpToolMeta>

@@ -13,7 +13,12 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { collectApprovedSensitiveReadPaths } from './pelago-direct-background-promotion-dispatch'
 import { classifyExecutionGovernanceGate } from './pelago-direct-governance-policy'
 import { isPlainEmployeeFile } from './pelago-direct-plain-read'
-import { resolveSandboxedReadPath, withApprovedSensitiveReadPath } from './pelago-direct-path-sandbox'
+import { matterScopeForRequest } from './pelago-direct-matter-scope'
+import {
+  resolveSandboxedReadPath,
+  resolveSandboxedWritePath,
+  withApprovedSensitiveReadPath
+} from './pelago-direct-path-sandbox'
 import { classifyDirectToolPolicy } from './pelago-direct-tool-policy'
 
 const WINDOWS_HOME = 'C:\\Users\\owner\\.orca\\bots\\bot-2'
@@ -39,7 +44,7 @@ function decide(
   path: string,
   launchDirectory: string,
   actsForOwner = true,
-  folders: Partial<typeof SHARED> = {}
+  folders: Partial<typeof SHARED> & { subordinateHomes?: string[] } = {}
 ) {
   const args = { path }
   return {
@@ -240,6 +245,68 @@ describe('reads in shared company folders', () => {
       await expect(open(path, false)).rejects.toThrow(/external\/untrusted trigger/)
       await expect(open(path)).rejects.toThrow(/without explicit approval/)
     }
+  })
+
+  describe('the homes of the employees below a manager', () => {
+    const below = `${bots}\\bot-4`
+    const manager = { readonlyAllowedDirs: [below], subordinateHomes: [below] }
+
+    it.each(['sum.md', 'drafts\\plan.md', 'MEMORY.md'])('lets the manager read %s without asking', (name) => {
+      expect(decide(`${below}\\${name}`, WINDOWS_HOME, true, manager)).toEqual({
+        governance: 'pass',
+        policy: 'allow'
+      })
+    })
+
+    it.each([
+      ['a secret file', `${below}\\.env`],
+      ['a key', `${below}\\server.pem`],
+      ['settings in a dot-folder', `${below}\\.claude\\settings.json`],
+      ['a path climbing out', `${below}\\..\\bot-5\\sum.md`],
+      ['somebody who is not below them', `${bots}\\bot-5\\sum.md`]
+    ])('still asks for %s', (_name, path) => {
+      expect(decide(path, WINDOWS_HOME, true, manager)).toEqual({
+        governance: 'governance_proposal',
+        policy: 'ask'
+      })
+    })
+
+    it('stays closed to an external trigger', () => {
+      expect(decide(`${below}\\sum.md`, WINDOWS_HOME, false, manager)).toEqual({
+        governance: 'deny',
+        policy: 'deny'
+      })
+    })
+
+    it('covers looking only: a command that changes something there is asked on its own', () => {
+      const scope = { launchDirectory: WINDOWS_HOME, actsForOwner: true, ...manager }
+      const matter = (command: string) =>
+        matterScopeForRequest({
+          toolName: 'run_shell',
+          action: 'exec.shell',
+          command,
+          filePath: null,
+          fileIrreversible: false,
+          scope
+        })
+      expect(matter('node build.mjs --out notes.md')).toMatchObject({ kind: 'work' })
+      expect(matter(`node build.mjs --out ${below}\\sum.md`)).toBeNull()
+    })
+
+    it('opens the file for real, and never for writing', async () => {
+      const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'pelago-below-')))
+      tempDirs.push(root)
+      const [home, member] = ['bot-2', 'bot-4'].map((id) => join(root, '.orca', 'bots', id)) as [string, string]
+      mkdirSync(home, { recursive: true })
+      mkdirSync(join(member, '.orca'), { recursive: true })
+      writeFileSync(join(member, 'sum.md'), '5050')
+      writeFileSync(join(member, '.env'), 'A=1')
+      const scope = { actsForOwner: true, readonlyAllowedDirs: [member], subordinateHomes: [member] }
+      const open = (name: string) => resolveSandboxedReadPath(home, join(member, name), scope)
+      expect(await open('sum.md')).toMatchObject({ displayPath: 'sum.md', isExternalReadonly: true })
+      await expect(open('.env')).rejects.toThrow(/Refusing to read sensitive/)
+      await expect(resolveSandboxedWritePath(home, join(member, 'sum.md'))).rejects.toThrow(/escapes/)
+    })
   })
 
   it('opens a file through a link to the granted folder, but no secret behind it', async () => {

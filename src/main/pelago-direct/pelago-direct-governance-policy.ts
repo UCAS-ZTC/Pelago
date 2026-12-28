@@ -23,7 +23,7 @@ import {
   directFileToolForReadCommand,
   directFileToolRedirectReason
 } from './pelago-direct-file-read-command'
-import { type DirectReadScope, isEmployeeHome, sharedReadFolders } from './pelago-direct-plain-read'
+import { type DirectReadScope, isEmployeeHome, readableFolders } from './pelago-direct-plain-read'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import { sanitizeMcpSingleLineLabel } from './pelago-direct-mcp-schema'
 import {
@@ -71,7 +71,7 @@ function buildShellGovernanceProposal(
   const fileTool = directFileToolForReadCommand(
     rawCmd,
     scope.launchDirectory,
-    sharedReadFolders(scope)
+    readableFolders(scope)
   )
   if (fileTool) {
     return { mode: 'deny', reason: directFileToolRedirectReason(fileTool) }
@@ -134,6 +134,7 @@ export function classifyExecutionGovernanceGate(input: {
   sessionId?: string
   launchDirectory?: string
   readonlyAllowedDirs?: readonly string[]
+  subordinateHomes?: readonly string[]
   writableAllowedDirs?: readonly string[]
   governancePolicy: PelagoGovernancePolicy
   permissionMode: PelagoDirectPermissionMode

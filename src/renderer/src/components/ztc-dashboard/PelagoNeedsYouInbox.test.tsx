@@ -225,6 +225,7 @@ describe('PelagoNeedsYouInbox memory sheet', () => {
     expect(
       screen.getByText('Ops Lead suggests saving work experience to the memory of Web (2)')
     ).toBeTruthy()
+    expect(screen.getByText('Ship on Mondays · Use the short logo')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Read and choose' }))
     expect(onNavigateSection).toHaveBeenCalledWith('org')

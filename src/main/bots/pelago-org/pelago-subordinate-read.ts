@@ -4,9 +4,9 @@ import type { Bot } from '../../../shared/bot-types'
 import { soulSpecialty } from '../../../shared/bot-roster'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import { resolveEffectiveManager } from '../../../shared/ztc-bots/pelago-department-manager-resolution'
-import { effectiveBotAuthority } from '../../../shared/ztc-bots/pelago-org-authority'
+import { managerMayReadEmployee } from '../../../shared/ztc-bots/pelago-org-authority'
 import type { PelagoGovernancePolicy } from '../../../shared/ztc-bots/pelago-org-schema'
-import { findChiefBot, isOrgAncestor, normalizeBotOrg } from '../../../shared/ztc-bots/pelago-org-tree'
+import { findChiefBot, normalizeBotOrg } from '../../../shared/ztc-bots/pelago-org-tree'
 import {
   PELAGO_SUBORDINATE_SLUG_RE,
   type PelagoDescriptionSource,
@@ -56,9 +56,7 @@ export function assertCanReadSubordinate(input: {
   if (caller.id === input.targetBot.id) {
     return
   }
-  const auth = effectiveBotAuthority(caller, input.policy)
-  const isSubordinate = isOrgAncestor(input.bots, caller.id, input.targetBot.id, input.departments)
-  if (!auth.manageSubordinates || (!isSubordinate && auth.role !== 'chief')) {
+  if (!managerMayReadEmployee(caller, input.targetBot, input.bots, input.departments)) {
     throw new InvalidArgumentError(
       `Access denied: ${caller.name} may only inspect subordinates inside its reporting tree.`
     )

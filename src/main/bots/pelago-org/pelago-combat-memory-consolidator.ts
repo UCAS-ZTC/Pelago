@@ -16,6 +16,7 @@ import {
   type CombatMemoryConsolidationResult
 } from './pelago-combat-memory-dedup'
 import {
+  notesNotToRepeat,
   persistDedupedCombatMemoryProposals,
   REFUSED_NOTE_COOLDOWN_MS
 } from './pelago-combat-memory-proposals'
@@ -177,6 +178,7 @@ async function executeCombatMemoryConsolidation(
     corpus,
     existingSharedMemory: sharedSnap.memory,
     deptMemoryPreviews,
+    askedNotes: notesNotToRepeat(earlierProposals, now).flatMap(({ texts }) => texts),
     locale: options.locale ?? resolveHostDigestLocale(runtime)
   })
 

@@ -7,6 +7,7 @@ import type { PelagoDirectA2aPrecheckSuccess } from './pelago-direct-collab-a2a-
 import { classifyExecutionGovernanceGate } from './pelago-direct-governance-policy'
 import { resolveSandboxedDirPath } from './pelago-direct-path-sandbox'
 import { isRestorablePlainDelete, matterScopeForRequest } from './pelago-direct-matter-scope'
+import { readFailureReason } from './pelago-direct-read-precheck'
 import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
 import {
   hasDirectSessionFileWrites,
@@ -92,6 +93,7 @@ export async function evaluateExecutionGovernanceGate(
     sessionId: ctx.sessionId,
     launchDirectory: ctx.launchDirectory,
     readonlyAllowedDirs: ctx.readonlyAllowedDirs,
+    subordinateHomes: ctx.subordinateHomes,
     writableAllowedDirs: ctx.writableAllowedDirs,
     governancePolicy,
     permissionMode: ctx.permissionMode,
@@ -136,6 +138,11 @@ export async function evaluateExecutionGovernanceGate(
     if (folderError) {
       return { kind: 'deny', reason: `Nothing was run. ${folderError}` }
     }
+  }
+
+  const readFailure = await readFailureReason(call.name, parsedArgs, ctx)
+  if (readFailure) {
+    return { kind: 'deny', reason: `Nothing was read. ${readFailure}` }
   }
 
   let precheckedVault: VaultProxyPrecheckSuccess | null = null

@@ -175,6 +175,7 @@ export function resolveDirectTurnAccessSnapshot(args: {
 }): {
   liveStandingInstructions: string | null
   liveReadonlyAllowedDirs: readonly string[]
+  liveSubordinateHomes: readonly string[]
   liveWritableAllowedDirs: readonly string[]
   liveReadonlyAllowedWorkspaces: readonly RegisteredReadableWorkspace[]
 } {
@@ -192,6 +193,10 @@ export function resolveDirectTurnAccessSnapshot(args: {
   return {
     liveStandingInstructions: args.personaUnavailable ? null : snap.standingInstructions,
     liveReadonlyAllowedDirs: botActiveForReadonly ? (snap.readonlyAllowedDirs ?? []) : [],
+    liveSubordinateHomes:
+      ownerHomeActive && args.refreshedStanding && typeof args.refreshedStanding === 'object'
+        ? (args.refreshedStanding.subordinateHomes ?? [])
+        : [],
     liveWritableAllowedDirs: ownerHomeActive ? (snap.writableAllowedDirs ?? []) : [],
     liveReadonlyAllowedWorkspaces: ownerHomeActive ? (snap.readonlyAllowedWorkspaces ?? []) : []
   }

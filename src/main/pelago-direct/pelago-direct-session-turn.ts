@@ -121,6 +121,7 @@ export async function executePelagoDirectSessionTurn(
     const {
       liveStandingInstructions,
       liveReadonlyAllowedDirs,
+      liveSubordinateHomes,
       liveWritableAllowedDirs,
       liveReadonlyAllowedWorkspaces
     } = resolveDirectTurnAccessSnapshot({
@@ -273,6 +274,7 @@ export async function executePelagoDirectSessionTurn(
         vaultSecrets,
         resolveCallerVaultScope,
         liveReadonlyAllowedDirs,
+        liveSubordinateHomes,
         liveWritableAllowedDirs,
         liveReadonlyAllowedWorkspaces,
         readonlyAllowedFiles,
