@@ -116,7 +116,7 @@ describe('[R1-50] Org Chart clickable empty Chief slot & responsive top-bar labe
     expect(props.onAppointChief).toHaveBeenCalledWith('bot-alice')
   })
 
-  it('keeps Terminology and Governance text labels visible at 840px top-bar width', () => {
+  it('keeps the Terminology and Approval settings labels visible at 840px top-bar width', () => {
     const startEl = document.createElement('div')
     const endEl = document.createElement('div')
     document.body.append(startEl, endEl)
@@ -143,7 +143,7 @@ describe('[R1-50] Org Chart clickable empty Chief slot & responsive top-bar labe
     )
 
     expect(endEl.textContent).toContain('Terminology')
-    expect(endEl.textContent).toContain('Governance')
+    expect(endEl.textContent).toContain('Approval settings')
     expect(endEl.textContent).toContain('New Department')
     topBarSlotsMock.startEl = null
     topBarSlotsMock.endEl = null

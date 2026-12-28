@@ -3,6 +3,7 @@ import { AlertTriangle, ClipboardList, Crown, Loader2, MessageSquare, Play, Sear
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
+import { isGitRepoKind } from '../../../../shared/repository/repo-kind'
 import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-core'
 import type { AskChiefDraftMode } from './pelago-dashboard-session-storage'
 
@@ -47,7 +48,8 @@ export function PelagoAskChiefQuickChips({
   onSelect: (mode: AskChiefDraftMode, prompt: string) => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const hasProject = useAppStore((state) => state.repos.length > 0)
+  // The home folder is always listed as a project; only a Git one holds code.
+  const hasProject = useAppStore((state) => state.repos.some(isGitRepoKind))
   const quickPrompts: readonly { id: string; mode: AskChiefDraftMode; label: string; prompt: string }[] = [
     {
       id: 'write-document',

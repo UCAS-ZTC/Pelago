@@ -160,10 +160,10 @@ describe('PelagoProposalsAndAuditCard bot.create rollback visibility', () => {
     )
     const strip = container.querySelector('[data-pelago-proposals-empty-strip]')
     expect(strip).not.toBeNull()
-    expect(strip?.textContent).toContain('No pending governance proposals')
+    expect(strip?.textContent).toContain('Nothing is waiting for your approval')
     expect(strip?.textContent).toContain('0')
-    expect(screen.queryByText('Governance & Execution Audit (Real Rollback)')).toBeNull()
-    expect(screen.queryByText('Pending Governance & Execution Approvals')).toBeNull()
+    expect(screen.queryByText('What employees changed (you can undo it)')).toBeNull()
+    expect(screen.queryByText('Waiting for your approval')).toBeNull()
   })
 
   it('renders full proposals card without audit log when sections="proposals" has items, and audit-only when sections="audit" (V22-04)', () => {
@@ -192,8 +192,8 @@ describe('PelagoProposalsAndAuditCard bot.create rollback visibility', () => {
         onChanged={vi.fn(async () => {})}
       />
     )
-    expect(screen.getByText('Pending Governance & Execution Approvals')).toBeTruthy()
-    expect(screen.queryByText('Governance & Execution Audit (Real Rollback)')).toBeNull()
+    expect(screen.getByText('Waiting for your approval')).toBeTruthy()
+    expect(screen.queryByText('What employees changed (you can undo it)')).toBeNull()
 
     rerender(
       <PelagoProposalsAndAuditCard
@@ -204,8 +204,8 @@ describe('PelagoProposalsAndAuditCard bot.create rollback visibility', () => {
         onChanged={vi.fn(async () => {})}
       />
     )
-    expect(screen.getByText('Governance & Execution Audit (Real Rollback)')).toBeTruthy()
-    expect(screen.queryByText('Pending Governance & Execution Approvals')).toBeNull()
+    expect(screen.getByText('What employees changed (you can undo it)')).toBeTruthy()
+    expect(screen.queryByText('Waiting for your approval')).toBeNull()
   })
 
   it('forwards expectedScreenAskId on Approve and refreshes with staleConflictToast on 409 screen_ask_conflict (P1-17)', async () => {

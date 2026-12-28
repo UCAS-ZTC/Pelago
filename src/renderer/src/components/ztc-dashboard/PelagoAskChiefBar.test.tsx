@@ -100,6 +100,8 @@ describe('PelagoAskChiefBar', () => {
       expect.arrayContaining(['Write a document', 'Collect information', 'Plan my week'])
     )
     expect(chips()).not.toContain('Change code and test it')
+    storeRepos.current = [{ id: 'home', kind: 'folder' }]
+    expect(chips()).not.toContain('Change code and test it')
     storeRepos.current = [{ id: 'repo-1' }]
     expect(chips()).toContain('Change code and test it')
     storeRepos.current = []
