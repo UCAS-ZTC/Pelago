@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // Component tests for QuickChatWindowRoot (privacy-first context chip, send, expand)
 // and PipMonitorWindowRoot (live frame, animated virtual cursor trail, Emergency Stop, Takeover).
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { QuickChatStateSnapshot } from '../../../../shared/window-surfaces/quick-chat-types'
 import type { PipMonitorWindowSnapshot } from '../../../../shared/window-surfaces/pip-monitor-types'
@@ -133,6 +133,19 @@ describe('QuickChatWindowRoot', () => {
     ;(window as unknown as { api: Record<string, unknown> }).api = {
       quickChat: quickChatMock
     }
+  })
+
+  it('keeps what a click changed when the state read on opening arrives late', async () => {
+    const opened = state
+    let deliverFirst = (): void => undefined
+    quickChatMock.getState.mockImplementationOnce(
+      () => new Promise((resolve) => (deliverFirst = () => resolve(opened)))
+    )
+    render(<QuickChatWindowRoot />)
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle active window context chip' }))
+    await waitFor(() => expect(screen.getByTestId('quick-chat-context-chip')).toBeTruthy())
+    await act(async () => deliverFirst())
+    expect(screen.getByTestId('quick-chat-context-chip')).toBeTruthy()
   })
 
   it('hides foreground context chip by default, reveals on opt-in, sends message, and expands to main', async () => {

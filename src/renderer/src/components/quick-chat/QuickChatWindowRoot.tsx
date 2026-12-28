@@ -1,6 +1,6 @@
 // Borderless, always-on-top Global Floating Quick Chat ("Ask Chief") window root.
 // Uses strictly minimal least-privilege window.api.quickChat.* channels and Nebula Aura semantic tokens.
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   AppWindow,
   ArrowUp,
@@ -20,6 +20,13 @@ import { applyWindowSurfaceAppearance } from './apply-surface-appearance'
 export function QuickChatWindowRoot(): React.JSX.Element {
   const t = useTranslate()
   const [snapshot, setSnapshot] = useState<QuickChatStateSnapshot | null>(null)
+  // The state read on opening may arrive after a click or a change already brought a newer one.
+  const hasStateRef = useRef(false)
+  const showState = useCallback((next: QuickChatStateSnapshot): void => {
+    hasStateRef.current = true
+    setSnapshot(next)
+    applyWindowSurfaceAppearance(next.appearance)
+  }, [])
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
   const inputRef = useRef<HTMLTextAreaElement | null>(null)
@@ -31,20 +38,24 @@ export function QuickChatWindowRoot(): React.JSX.Element {
       return
     }
     let disposed = false
-    const applyNext = (next: QuickChatStateSnapshot): void => {
-      if (disposed) {
-        return
+    const off = api.onStateChanged((next) => {
+      if (!disposed) {
+        showState(next)
       }
-      setSnapshot(next)
-      applyWindowSurfaceAppearance(next.appearance)
-    }
-    const off = api.onStateChanged(applyNext)
-    void api.getState().then(applyNext).catch(() => undefined)
+    })
+    void api
+      .getState()
+      .then((first) => {
+        if (!disposed && !hasStateRef.current) {
+          showState(first)
+        }
+      })
+      .catch(() => undefined)
     return () => {
       disposed = true
       off()
     }
-  }, [])
+  }, [showState])
 
   useEffect(() => {
     if (snapshot?.visible) {
@@ -80,7 +91,7 @@ export function QuickChatWindowRoot(): React.JSX.Element {
         includeContext: snapshot?.foregroundContextEnabled === true,
         context: snapshot?.activeContext ?? null
       })
-      setSnapshot(next)
+      showState(next)
     } finally {
       setSending(false)
       inputRef.current?.focus()
@@ -88,11 +99,13 @@ export function QuickChatWindowRoot(): React.JSX.Element {
   }
 
   const handleToggleContextOptIn = async (): Promise<void> => {
-    if (!window.api.quickChat || !snapshot) {
+    if (!window.api.quickChat) {
       return
     }
-    const next = await window.api.quickChat.setContextOptIn(!snapshot.foregroundContextEnabled)
-    setSnapshot(next)
+    const next = await window.api.quickChat.setContextOptIn(
+      snapshot?.foregroundContextEnabled !== true
+    )
+    showState(next)
   }
 
   const handleDismissContext = async (): Promise<void> => {
@@ -100,7 +113,7 @@ export function QuickChatWindowRoot(): React.JSX.Element {
       return
     }
     const next = await window.api.quickChat.dismissContext()
-    setSnapshot(next)
+    showState(next)
   }
 
   const handleExpand = (): void => {
